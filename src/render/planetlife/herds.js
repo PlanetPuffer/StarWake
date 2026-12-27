@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { radialFog } from '../fog.js';
 import { GRAZERS } from './beasts.js';
 import { createHomes, createSlots, surveyLand } from './land.js';
-import { CROWD_GLSL, crowd, living } from './living.js';
+import { CROWD_GLSL, crowd, daylight, living } from './living.js';
 import { createHerd } from './roam.js';
 
 /**
@@ -23,7 +23,6 @@ const SEEN = { reach: 800, fade: 140 }, SEEN_GIANT = { reach: 1300, fade: 260 };
 const OFF = 200;     // …and a home is at least this far from every target's ground (index.js)
 const HALF = 240;    // and has this much land each way
 const ROCKS = 0.33;  // the stones near a herd are looked for anew this often, in seconds
-const NOON = 1.7; // the sun's strength at noon, as surface.js makes it
 const SHADE = 0.5, LEAN = 2.4; // how dark its shadow is at noon, and how long at most, by its height
 
 /** A beast's own walk: how far a leg swings and lifts, how far it nods to graze, by its length. */
@@ -36,7 +35,7 @@ vec3 stepped(vec3 p, float big) {
   return p;
 }`;
 
-export function createHerds({ terrain, seed, shared, puffs, sun, fill, cut, fought, barsNear, thingsNear, looseStones }) {
+export function createHerds({ terrain, seed, shared, puffs, sun, fill, cut, fought, barsNear, thingsNear, looseStones, takenNear, settled }) {
   const { biome } = terrain.plan, kind = HERDS[biome];
   if (!kind) return null;
   const giant = biome === 'alien', geometry = GRAZERS[biome](), count = kind.herds * kind.of, told = crowd(geometry, count), group = new THREE.Group(), keep = kind.long[1] * 0.5 + 7;
@@ -65,8 +64,9 @@ export function createHerds({ terrain, seed, shared, puffs, sun, fill, cut, foug
     cell: kind.apart, fought: (x, z) => fought(x, z, OFF), round: 60,
     likely: (x, z, y, rough) => (rough < 60 * kind.steep * 2 && y > (terrain.plan.liquid?.level ?? -Infinity) + kind.dry ? rough : null),
     *settle({ x, z, rng }) {
-      const land = yield* surveyLand(terrain, x, z, { half: HALF, bars: barsNear(x, z, HALF * Math.SQRT2, 14 + (giant ? 50 : 0)), cut, steep: kind.steep, dry: kind.dry, keep });
+      const land = yield* surveyLand(terrain, x, z, { half: HALF, bars: [...barsNear(x, z, HALF * Math.SQRT2, 14 + (giant ? 50 : 0)), ...yield* takenNear(x, z, HALF * Math.SQRT2)], cut, steep: kind.steep, dry: kind.dry, keep });
       if (land.area < kind.needs || fought(land.mid.x, land.mid.z, OFF)) return null;
+      settled.push({ x: land.mid.x, z: land.mid.z, r: HALF * 0.75 });
       return { x: land.mid.x, z: land.mid.z, things: giant ? [] : yield* thingsNear(x, z, HALF), land, rng };
     },
   });
@@ -77,13 +77,13 @@ export function createHerds({ terrain, seed, shared, puffs, sun, fill, cut, foug
   }, (i) => { herds[i] = null; for (let k = 0; k < kind.of; k++) told.hide(i * kind.of + k); if (puffs) puffs.off(i); });
   const runs = (b) => b.speed > kind.run * 0.45;
   let stoneTurn = 0, since = 0;
-  const way = new THREE.Vector3(), shine = () => Math.max(sun.color.r, sun.color.g, sun.color.b) * sun.intensity;
+  const way = new THREE.Vector3();
   /** Which way what stands under the sun throws its shadow now, and how dark beside noon's. */
   function shadows() {
     way.subVectors(sun.position, sun.target.position).normalize();
     const flat = Math.hypot(way.x, way.z) || 1, lean = Math.min(LEAN, flat / Math.max(0.05, way.y));
     lay.value.set((-way.x / flat) * lean, (-way.z / flat) * lean);
-    dark.opacity = SHADE * Math.min(1, shine() / NOON);
+    dark.opacity = SHADE * daylight(sun);
   }
   function draw(herd, i) {
     const { land } = herd;
@@ -96,8 +96,8 @@ export function createHerds({ terrain, seed, shared, puffs, sun, fill, cut, foug
   }
   return {
     object: group, herds,
-    update(dt, ship, steps) {
-      slots.follow(dt, ship, steps);
+    update(dt, ship, budget) {
+      slots.follow(dt, ship, budget);
       group.visible = herds.some(Boolean);
       if (!group.visible) return;
       if ((since += dt) > ROCKS / kind.herds) {

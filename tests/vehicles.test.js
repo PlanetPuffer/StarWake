@@ -21,7 +21,7 @@ function run(sim, seconds, { until = () => false, each = () => {} } = {}) {
 }
 /** A base's fight where nothing comes, and squads set down by hand at `from`. */
 function field({ base = baseWith({}, { free: false }), from = [], seed = 1, ...more } = {}) {
-  const sim = baseSim({ quiet: true, base, seed, ...more });
+  const sim = baseSim({ quiet: true, base, seed, sector: 6, ...more }); // (from 7 one of its loads is a stalker: stalkerfight.test.js)
   sim.player.flight.position.set(0, 800, 0);
   const had = {}, squads = from.map((id) => {
     const on = LANDINGS.find((l) => l.id === id), n = (had[id] = (had[id] ?? -1) + 1), long = Math.hypot(on.x, on.z), aside = n ? 60 : 0;
@@ -180,7 +180,7 @@ test('hidden, or out of reach, you are shot at no more, and a flak tank loses yo
 test('squads: two tanks, then a siege gun or a flak tank in turn; the three jobs in turn; the hulls and speeds of the table', () => {
   assert.deepEqual([0, 1, 2].map((n) => squadOf(n)[2]), ['siegegun', 'flaktank', 'siegegun']);
   assert.deepEqual(JOBS.map(([first]) => first), ['tower', 'gun', 'building']);
-  assert.deepEqual(Object.values(VEHICLES).map((v) => [v.hull, v.speed, v.reach]), [[150, 9, 200], [110, 7, 420], [110, 9, 450]]);
+  assert.deepEqual(Object.values(VEHICLES).map((v) => [v.hull, v.speed, v.reach]), [[150, 9, 200], [110, 7, 420], [110, 9, 450], [720, 10, 200]]);
 });
 
 test("a tank at the end of its way, at the tower's foot, fires on the tower whatever its squad came for", () => {

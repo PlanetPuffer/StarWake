@@ -11,6 +11,7 @@ import { FLAK_WALL, POPUP, SMOKE_GUN } from './groundguns.js';
 import { ROCKETS } from './groundcrew.js';
 import { ON_AIM, gunPoint, pivotPoint, reachLeft, turnPivot } from './pivots.js';
 import { shipHit } from './boss.js';
+import { hypot2 } from './hypot.js';
 import { SMOKE_BOMB, SMOKE_TELL, inSmoke, mayBeSent, sendTo } from './smoke.js';
 
 /** What a defence's level (I, II, III) makes of its hull, and of its fire. */
@@ -113,7 +114,7 @@ export function fieldgun(ship, sim, dt, helm) {
 
 /** How far up over the straight line from `from` to `to` a flak gun's shell leaves, a share of the way there: over your wall, if it stands between. */
 function riseOver(from, to) {
-  const far = Math.hypot(to.x - from.x, to.z - from.z), top = LEVEL + BASTION + FLAK_GROUND.clear, n = Math.ceil(far / WALL_STEP);
+  const far = hypot2(to.x - from.x, to.z - from.z), top = LEVEL + BASTION + FLAK_GROUND.clear, n = Math.ceil(far / WALL_STEP);
   let rise = FLAK_GROUND.over, off = false; // (`off`: past the wall it stands on itself)
   for (let i = 1; i < n; i++) {
     const t = i / n, by = offWall(from.x + (to.x - from.x) * t, from.z + (to.z - from.z) * t) < WALL_STEP;
@@ -130,7 +131,7 @@ export function flakLow(ship, sim, dt, helm) {
   pivotPoint(ship, 0, _from);
   _to.copy(q.flight.velocity).multiplyScalar(_from.distanceTo(q.flight.position) / FLAK_GROUND.speed).add(q.flight.position);
   _way.copy(_to).sub(_from);
-  _way.y += Math.hypot(_way.x, _way.z) * riseOver(_from, _to);
+  _way.y += hypot2(_way.x, _way.z) * riseOver(_from, _to);
   turnPivot(ship, 0, _way.normalize(), dt);
   if (ai.timer > 0 || reachLeft(ship, 0, _way) > ON_AIM) return helm.HOLD;
   ai.timer = FLAK_GROUND.every;
@@ -182,7 +183,7 @@ export function screen(ship, sim, dt, helm) {
  * 0 where it would have to climb: a gun behind your wall, or whose barrel does not come down so far, fires over it.
  */
 export function fallTo(from, way, speed, to) {
-  const flat = Math.hypot(way.x, way.z) * speed, t = Math.hypot(to.x - from.x, to.z - from.z) / flat;
+  const flat = hypot2(way.x, way.z) * speed, t = hypot2(to.x - from.x, to.z - from.z) / flat;
   return Math.max(0, (2 * (way.y * speed * t - (to.y - from.y))) / t ** 2);
 }
 
