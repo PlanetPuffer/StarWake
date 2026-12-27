@@ -482,6 +482,8 @@ export const SCENES = {
   ovarch: BOSS('ovarch', 290),
   ironmaw: BOSS('ironmaw', 260),
   devilfish: BOSS('devilfish', 330),
+  devilfishguns: `${BOSS('devilfish', 330)} { // all fourteen of its guns lit, their glows between you and it
+    const { ai } = sw.sim.boss; ai.rest = Infinity; ai.act = { what: 'cross', who: sw.sim.player, mode: 'tell', t: 0.7, side: 1, ghost: null, goes: 1 }; sw.advance(0.05); if (ai.lit.ports.some((k) => k < 0.5)) throw new Error('its guns are not lit'); }`,
   maelstrom: BOSS('maelstrom', 420),
   maelstromnear: BOSS('maelstrom', 170), // close by: its hull and ball at their largest on screen
   maelstrombeams: `${BOSS('maelstrom', 420)} { // a volley of its last stage's burning, twelve beams or more
