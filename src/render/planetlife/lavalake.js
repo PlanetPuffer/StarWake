@@ -34,7 +34,7 @@ void main() {
     float up = sqrt(2.0 * ${FALL.toFixed(1)} * how.y) * (0.5 + 0.5 * aGob.z), flight = 2.0 * up / ${FALL.toFixed(1)} + 0.35, turn = floor(t / flight - aGob.y), thrown = (turn + aGob.y) * flight, age = t - thrown, k = push(thrown);
     float a = own(aGob.w + turn * 0.37) * 6.2832, out1 = how.z / flight * sqrt(own(aGob.z * 3.0 + turn * 0.71)) * (1.25 - 0.45 * aGob.z), s = sqrt(k);
     vec3 dir = vec3(cos(a), 0.0, sin(a)); go = dir * out1 * s + vec3(0.0, up * s - ${FALL.toFixed(1)} * age, 0.0); p = dir * (2.5 + out1 * s * age) + vec3(0.0, up * s * age - 0.5 * ${FALL.toFixed(1)} * age * age - 0.6, 0.0);
-    size = k > 0.02 ? mix(0.26, 1.5, pow(aGob.w, 5.0)) * (1.0 - 0.3 * age / flight) : 0.0; heat = 1.0 - 0.6 * age / flight;
+    size = k > 0.02 ? mix(0.26, 1.5, pow(max(aGob.w, 0.0), 5.0)) * (1.0 - 0.3 * age / flight) : 0.0; heat = 1.0 - 0.6 * age / flight;
   }
   vec3 n = position * (1.0 + 0.3 * sin(position.zxy * 3.4 + aGob.w * 40.0).x) * vec3(0.8, 1.0, 1.1), f = normalize(go), side = normalize(cross(f, vec3(0.31, 0.12, 0.94))), top = cross(side, f); float quick = aGob.y < 0.0 ? 1.0 : 1.0 + 0.13 * length(go);
   vec3 local = side * n.x + top * n.z + f * n.y * quick * (n.y < 0.0 ? 1.35 : 0.9); vOn = position * (0.5 + size * 0.5) + aGob.w * 7.0; vHeat = vec2(heat, size);

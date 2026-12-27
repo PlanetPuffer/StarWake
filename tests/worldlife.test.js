@@ -154,7 +154,7 @@ test('banners fly on the roofs of what is lived in, over the streets', () => {
     for (const [x, y, z, size] of all) {
       const p = roofs.find((o) => { const r = o.tiers?.at(-1)[0], q = Math.hypot(o.x - x, o.z - z); return r ? q < r && Math.abs(o.y + o.height - r + Math.sqrt(r * r - q * q) - y) < 0.01 : q < 0.01 && Math.abs(o.y + o.height - y) < 0.01; }); // (a round tower's roof is a cap)
       assert.ok(p && p.height >= BANNERS.over[0] && p.height <= BANNERS.over[1] && /tower|slab/.test(p.kind) && size <= BANNERS.size[1], `${seed}: ${x},${y},${z}`);
-      if (p.tiers) assert.ok(Math.hypot(p.x - x, p.z - z) > 3, `${seed}: through the board in the middle of its roof`);
+      if (p.tiers) assert.ok(Math.hypot(p.x - x, p.z - z) > 6, `${seed}: through the board in the middle of its roof`);
     }
   }
   assert.ok(seen / 5 > 8, `${seen / 5} at once`);
