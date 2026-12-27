@@ -9,5 +9,5 @@
 ### Changed
 
 - **With everything bought, its ships too, Cairn holds about four attacks in five by itself**; without its ships about half. A smaller base still needs you.
-- Field guns, and flak guns against tanks, hit a quarter harder. At most two guns turn to what you hit; the rest stay on what is nearest to them.
+- Field guns, and flak guns against tanks, hit a quarter harder. At most four guns turn to what you hit; the rest stay on what is nearest to them.
 - **Beam towers burn twice as hard**, and they and pop-up guns shoot at the tanks on the ground before a dropship still in its shield.

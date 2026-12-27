@@ -7,4 +7,4 @@
 - After an attack, a ship that was lost stands burnt at its place till you fix it.
 - While it stands there being mended, sparks fly off it.
 - With beam towers on the wall, watch them take the tanks on the ground, not the dropship still in its shield above them.
-- Shoot a tank while another stands nearer to your guns: two of them, no more, turn to yours. See whether that feels like help enough.
+- Shoot a tank while another stands nearer to your guns: four of them, no more, turn to yours. See whether that feels like help enough.

@@ -1250,8 +1250,9 @@ on, right?"
   fliers first, the base held 10 of 24 at 8 and 12 at 12 (24 fights each), as without any ships, and six times the harm to dropships did not mend it (10.5 and 13.5, 16 fights each). So it stays.
 - **Everything built, nobody firing** (the owner's 18 to 20 of 24), over 96 fights at each sector, seeds 501 to 596: 20.3 of 24 at 8 and 19.3 at 12; without its ships 10.5 and 11.8 (10 to 14; seeds 401 to 496).
   Runs of 48 fights differ by one and a half by chance, of 24 by two.
-- **At most two guns turn to what you hit** (`LAY_MOST`), the rest stay on what is nearest to them, it too once it is that: without a limit you had 32% of the force at 12, with four 38%.
-  Now an average pilot over everything built does 47% of it himself at 8 and 41% at 12 (48 fights each, seeds 601 to 648; his floor: 40).
+- **At most four guns turn to what you hit** (`LAY_MOST`), the rest stay on what is nearest to them, it too once it is that: without a limit you had 32% of the force at 12.
+  *Open:* an average pilot over everything built does @8% of it himself at 8 and @12% at 12 (48 fights each, seeds 501 to 548; his floor: 40, held over the two together). What holds it down at 12 is the guns' own pace, which the
+  owner's 18 to 20 sets. Two guns gave 47 and 41%, but then three field guns behind a wall were worth too little and the share over the bands' own fights fell to 38%.
 - **They wear out:** 0.45 of a wingman's hull of their kind (`BASE_SHIP_HULL`), so that they come home to be mended and those that wait have their turn. At full hull none was ever lost and the base held 21 to 23 of 24.
 - **The strip is shared:** with several hurt at once a landing and a take-off take turns.
 - **The Hangar broken in the fight**, its ships stand before it, and set out from there. **The base held**, none of its ships is lost any more.
@@ -1268,7 +1269,7 @@ what guns on the wall are measured beside. That one lone field gun made it worse
 - **A field gun's hit does a quarter more** (`fire` 14, 11 before) and a flak gun's at the ground too (`FLAK_GROUND.damage` 6.3, 5 before): three field guns gave a pilot one and a half fights of 24 at 12. At 17 a flak gun was
   worth a seventh of one against a tank; it is held to a fifth at least.
 - **What the base does by itself keeps pace with the sector:** `BASE_FIRE` is 0.0192 times what the sector makes of the attackers' hulls (0.033 at 8, 0.038 at 12: 0.029 to 0.037 at each were flown; it was 0.045 at every one), so that everything
-  built but its ships wins about half at 8 and at 12 alike. On what you have hit it is 0.33 (`SPOTTED_FIRE`, 0.45 before): with the ships up his own share of the force had gone under 40%.
+  built but its ships wins about half at 8 and at 12 alike. On what you have hit it is 0.345 (`SPOTTED_FIRE`, 0.45 before): with the ships up his own share of the force had gone under 40%.
 
 An average pilot behind a whole wall at I with the free two guns, 48 fights each, seeds 501 to 548, fights won of 24:
 
