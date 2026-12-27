@@ -58,7 +58,7 @@ fit() {
 }
 
 # (Not local, as the traps read them: the branch and worktree it makes, what it has made so far, what runs and what is merged.)
-name='' tree='' made='' pushed='' running='' merged=''
+name='' tree='' made='' pushed='' running='' merged='' merging=''
 tidy() {
   [ -z "$made" ] || { git worktree remove --force "$tree" 2>/dev/null || true; git branch -qD "$name" 2>/dev/null || true; }
   [ -z "$pushed" ] || git push -q origin --delete "$name" 2>/dev/null || true
@@ -78,7 +78,7 @@ stop() {
   local run
   [ -z "$running" ] || { kill -TERM "$running" && wait "$running"; } 2>/dev/null || true
   [ -z "$pushed" ] || for run in $(ghp run list --branch "$name" --json databaseId,status --jq '.[]|select(.status!="completed").databaseId' 2>/dev/null); do ghp run cancel "$run" >/dev/null 2>&1 || true; done
-  echo "land: stopped.${merged:+ On main now:$merged}" >&2 || true
+  echo "land: stopped.${merged:+ On main now:$merged.}${merging:+ PR #$merging was being merged: look whether it went in.}" >&2 || true
   exit "$1"
 }
 trap 'stop 129' HUP; trap 'stop 130' INT; trap 'stop 143' TERM
@@ -127,12 +127,13 @@ main() {
   can "$@"
   for n in "$@"; do
     settled "$n"
+    merging="$n"
     why="$(bash "$here/merge-pr.sh" "$n" 2>&1)" || {
       [ "$(ghp pr view "$n" --json state --jq .state)" != MERGED ] || merged="$merged #$n" # it stopped after the merge itself
       refuse "stopped at PR #$n: $why"$'\n'"land: on main now:${merged:- none of them}.${merged:+ Main may hold what was not tested as it is: run its suite (gh workflow run tests.yml --ref main)}"
     }
     echo "$why"
-    merged="$merged #$n"
+    merged="$merged #$n" merging=''
   done
   [ "$(git rev-parse 'origin/main^{tree}')" = "$tested" ] || refuse "merged$merged, but main is not what was tested: run its suite (gh workflow run tests.yml --ref main)"
   echo 'land: main is exactly what was tested'
