@@ -32,6 +32,7 @@ import { INTERCEPT_TIME } from '../sim/intercept.js';
 import { PLAY_TIME } from '../sim/voyage.js';
 import { RECORDINGS, headOf } from '../sim/voyagewords.js';
 import { ENVIRONMENT_NAMES } from '../gen/scene.js';
+import { GAS } from '../gen/terrain.js';
 import { THINGS } from './basemodel.js';
 import { SIDE_MARKS } from './sidemarks.js';
 import { scoreText, signedText } from './figures.js';
@@ -89,10 +90,15 @@ export const clock = (seconds) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 };
 
+/** What there is to do on a planet of `biome`, as the goal line has it. */
+export const groundGoal = (biome) => (biome === GAS ? 'DESTROY THE TARGETS ON THE WORKS' : 'DESTROY THE GROUND TARGETS');
+/** The biome of the planet below, for a planet sector still in space. */
+export const biomeBelow = (sim) => sim.plan?.planets?.[sim.plan.descent]?.type;
+
 /** Where a sector is: its environment, or on a surface its biome. */
 export function placeLabel(sim) {
   if (sim.baseFight) return 'CAIRN';
-  return (sim.terrain ? `${sim.terrain.plan.biome} surface` : ENVIRONMENT_NAMES[sim.plan.environment]).toUpperCase();
+  return (sim.terrain ? (sim.terrain.plan.biome === GAS ? 'gas giant' : `${sim.terrain.plan.biome} surface`) : ENVIRONMENT_NAMES[sim.plan.environment]).toUpperCase();
 }
 
 /** A side's short name. */
@@ -400,7 +406,7 @@ export function arrivalGoal(sim) {
   const waves = n === 1 ? 'CLEAR THE WAVE' : `CLEAR ${n} WAVES`;
   if (sim.stage === 'space') return n === 0 ? 'DESCEND' : `${waves}, THEN DESCEND`;
   if (sim.landing) return LANDING_GOAL;
-  if (sim.terrain && sim.objective) return 'DESTROY THE GROUND TARGETS';
+  if (sim.terrain && sim.objective) return groundGoal(sim.terrain.plan.biome);
   return n > 0 ? waves : 'ARRIVING';
 }
 
@@ -791,7 +797,7 @@ export function messageFor(ev, sim) {
     case 'domeDown': return ev.guarding && !ev.yours ? { news: news('good', 'SHIELD DOME DOWN · ITS TARGET IS OPEN') } : null;
     case 'objectiveDone':
       return { turn: turn(SMALL, 'good', sim.landing ? 'GROUND HELD' : 'TARGETS DOWN', `+${scoreText(ev.bonus)}${ev.deduction > 0 ? ` · −${scoreText(ev.deduction)} escaped` : ''}`) };
-    case 'descent': return { turn: turn(SMALL, 'plain', 'DESCEND', homeGround(sim.territory, sim.ship?.side) ? 'Defend the nests' : 'Destroy the ground targets') };
+    case 'descent': return { turn: turn(SMALL, 'plain', 'DESCEND', homeGround(sim.territory, sim.ship?.side) ? 'Defend the nests' : biomeBelow(sim) === GAS ? 'Destroy the targets on the works' : 'Destroy the ground targets') };
     case 'gateOpen': // a warp hole opens on a lost battle, which has said so; a duel's way out says which it is
       if (ev.snare) return { news: news('good', 'WARP GATE OPEN') };
       if (ev.breakOff) return { news: news('plain', 'BREAK OFF HOLE ASTERN · LEAVE IF YOU MUST') };

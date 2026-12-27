@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { RISE, TILE, createSeaBake } from './bake.js';
 
+const INSIDE = 40;         // units under the level at which the light has wholly turned to come from above
 export const BOLTS = 3;    // the lightnings it can glow from at once
 export const SHADERS = 4;  // the works whose shade falls on it
 /** Of the frame's height, how much the march has, its most steps and how long they are: by quality. */
@@ -176,7 +177,7 @@ uniform sampler2D tCloud, tFar;
 uniform mat4 uToWorld;
 uniform vec3 uEye, uAhead;
 uniform vec2 uNearFar;
-uniform float uShift;
+uniform float uShift, uUnder;
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 void main() {
   vec4 c = texture2D(tCloud, vUv);
@@ -184,9 +185,11 @@ void main() {
   vec3 far = texture2D(tFar, vUv).xyz;
   float u = fract(ign(gl_FragCoord.xy) + uShift), d = max(u < 0.5 ? mix(far.y - (far.y - far.x) * 0.8, far.y, u * 2.0) : mix(far.y, far.y + min(far.z - far.y, 160.0) * 1.6, u * 2.0 - 1.0), 2.0);
   vec4 far4 = uToWorld * vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
-  float z = max(d * dot(normalize(far4.xyz / far4.w - uEye), uAhead), uNearFar.x * 1.01);
+  vec3 way = normalize(far4.xyz / far4.w - uEye);
+  float z = max(d * dot(way, uAhead), uNearFar.x * 1.01);
   gl_FragDepth = clamp((uNearFar.y / (uNearFar.y - uNearFar.x)) * (1.0 - uNearFar.x / z), 0.0, 0.99999);
   gl_FragColor = vec4(c.rgb / c.a, 1.0); // as thick cloud is seen; then as much of it as there is
+  gl_FragColor.rgb *= mix(1.0, exp2(way.y * (way.y > 0.0 ? 0.95 : 1.7)), uUnder); // down inside it the light comes from above, so you know the way out
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   gl_FragColor = vec4(gl_FragColor.rgb, 1.0) * c.a;
@@ -232,13 +235,20 @@ export function createCloudSea({ level, sunDir, tones, wind, seed, fog }) {
   const laid = new THREE.ShaderMaterial({
     vertexShader: SCREEN, fragmentShader: LAID, transparent: true, depthWrite: true, fog: false, toneMapped: true,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
-    uniforms: { tCloud: { value: null }, tFar: { value: null }, uToWorld: toWorld, uEye: eye, uAhead: { value: new THREE.Vector3() }, uNearFar: { value: new THREE.Vector2() }, uShift: shift },
+    uniforms: { tCloud: { value: null }, tFar: { value: null }, uToWorld: toWorld, uEye: eye, uAhead: { value: new THREE.Vector3() }, uNearFar: { value: new THREE.Vector2() }, uShift: shift, uUnder: { value: 0 } },
   });
   const object = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), laid);
   object.name = 'sea of cloud';
   object.userData.bolts = bolts; // for whoever films a flash
   object.frustumCulled = false;
   object.renderOrder = -5; // after all that is solid, before all else that is see-through
+
+  // Never seen: what it is worked out with, in the scene so that a view compiles it with the rest, before it is first drawn.
+  for (const material of [...Object.values(marches), settle]) {
+    const swatch = new THREE.Mesh(object.geometry, material);
+    swatch.visible = false;
+    object.add(swatch);
+  }
 
   const wasClip = new THREE.Matrix4(), wasEye = new THREE.Vector3(0, 1e9, 0), size = new THREE.Vector2();
   const seen = { uSeaLight: laid.uniforms.tCloud, uSeaFar: laid.uniforms.tFar, uSeaFrame: { value: size } };
@@ -292,6 +302,7 @@ export function createCloudSea({ level, sunDir, tones, wind, seed, fog }) {
       u.tCloud.value = next.textures[0]; u.tFar.value = next.textures[1];
       camera.getWorldDirection(u.uAhead.value);
       u.uNearFar.value.set(camera.near, camera.far);
+      u.uUnder.value = Math.min(1, Math.max(0, (level - eye.value.y) / INSIDE));
       renderer.setRenderTarget(target);
     },
     dispose() {

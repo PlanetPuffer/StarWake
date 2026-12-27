@@ -94,13 +94,13 @@ export const GUARD_FROM = Object.freeze({ battery: 3, flak: 4, radar: 4, mortar:
 /**
  * The defences that stand in for another (docs/superpowers/specs/2026-12-25-new-ground-defences-design.md): from sector
  * `from`, at `odds` of the sites with a guard of role `for`, one such guard is this in its place. Dealt in this order, so
- * where two come up for one guard the first has it. On a `never` biome it stands nowhere.
+ * where two come up for one guard the first has it. On a biome of its `never` it stands nowhere.
  */
 export const STAND_INS = Object.freeze({
   flakbattery: Object.freeze({ for: 'flak', from: 7, odds: 1 / 3 }),
   popup: Object.freeze({ for: 'flak', from: 5, odds: 1 / 3 }),
-  rocketcarrier: Object.freeze({ for: 'battery', from: 6, odds: 1 / 3 }),
-  repairrig: Object.freeze({ for: 'radar', from: 5, odds: 1 / 2, never: 'ocean' }), // (whose steep isles it could not leave)
+  rocketcarrier: Object.freeze({ for: 'battery', from: 6, odds: 1 / 3, never: Object.freeze(['gas']) }), // (it drives, and the works' decks have no room to)
+  repairrig: Object.freeze({ for: 'radar', from: 5, odds: 1 / 2, never: Object.freeze(['ocean', 'gas']) }), // (an ocean's steep isles it could not leave)
   smokegun: Object.freeze({ for: 'mortar', from: 5, odds: 1 / 2 }),
 });
 /**
@@ -110,7 +110,7 @@ export const STAND_INS = Object.freeze({
 export function standIn(guards, sector, biome, r) {
   for (const [role, s] of Object.entries(STAND_INS)) {
     const chosen = r.chance(s.odds), guard = guards.find((g) => g.role === s.for);
-    if (chosen && guard && sector >= s.from && biome !== s.never && !livingGround(biome)) guard.role = role;
+    if (chosen && guard && sector >= s.from && !s.never?.includes(biome) && !livingGround(biome)) guard.role = role;
   }
 }
 /**
