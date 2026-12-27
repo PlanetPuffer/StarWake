@@ -10,6 +10,8 @@ import { RIDE, ride } from './organwave.js';
 
 /** Every other group of the fliers is of guards, while any hangs, this many together: about as many as another group is. */
 export const WORKS_GUARDS = 2;
+/** And a whole rack let go at once stands for one group. */
+export const WORKS_RACK = RACK.hooks.length;
 /** No more Anvils come while this many fly, but off the works that is hit: they are slow, and would fill the sky by works nobody is at. */
 export const ANVILS_OUT = 2;
 /** An Anvil holds this far out from its works' middle toward whoever it is on, this far over the works, or over them where they are higher, but no higher than `most` over it. */

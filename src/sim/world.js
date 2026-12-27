@@ -28,7 +28,7 @@ import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmospher
 import { GAS, SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
 import { createFloats, floatRoom } from './gasfloats.js';
 import { createDive, createWorks, dealSeats, stepDive } from './gasgiant.js';
-import { WORKS_GUARDS, createWorksGuard, hurtOn } from './worksguard.js';
+import { WORKS_GUARDS, WORKS_RACK, createWorksGuard, hurtOn } from './worksguard.js';
 import { BASE_PLAN, DOME_REACH, LEVEL, wallAt } from '../gen/baseplan.js';
 import { createProps, fieldChunks } from '../gen/props.js';
 import { GROUND_SINK, GUARD_FROM, GUARD_GROW, PAD_RADIUS, PAD_RIM, STRUCTURES, TARGET_GROW, groundRole, livingGround, planSites, structureSpheres } from '../gen/sites.js';
@@ -2343,7 +2343,7 @@ export function createSim({
     const w = sim.worksGuard.called ? null : sim.works.find((o) => o.hurt.at > -Infinity);
     if (w) sim.worksGuard.call(w);
     const n = sim.worksGuard.answer(fieldMax - freeEnemies());
-    if (n > 0) sim.spawnTimer = Math.max(0, sim.spawnTimer) + (n / WORKS_GUARDS) * rng.range(...SURFACE_GAP); // in place of the groups that would have come
+    if (n > 0) sim.spawnTimer = Math.max(0, sim.spawnTimer) + (n / WORKS_RACK) * rng.range(...SURFACE_GAP); // a rack in place of the group that would have come
   }
 
   /** What is told of warden `e` as it begins: that it comes up, and that its lamps are lit for a burst. */
@@ -11141,8 +11141,7 @@ export function createSim({
     if (!sim.objective || sim.objective.done || sim.walker?.mode === 'fight') return;
     sim.spawnTimer -= dt;
     if (sim.spawnTimer > 0) return;
-    if (sim.worksGuard && !nextFlier && sim.worksGuard.due()) {
-      if (fieldMax - freeEnemies() < WORKS_GUARDS) return;
+    if (sim.worksGuard && !nextFlier && fieldMax - freeEnemies() >= WORKS_GUARDS && sim.worksGuard.due()) { // (with room for one, another goes before them)
       sim.worksGuard.send();
       sim.spawnTimer = rng.range(...SURFACE_GAP);
       return;

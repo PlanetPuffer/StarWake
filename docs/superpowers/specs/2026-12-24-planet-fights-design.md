@@ -814,21 +814,23 @@ The owner, on its film: a few more things floating, and the Organ's Forks and An
 - **Lightning** strikes clear of the great ones that stand. Nothing arrives in one, and no gate opens in one or on the barges' way.
 - **The guards** (`src/sim/worksguard.js`): a rack of a Fork, an Anvil and a Fork under every works' stern. Every other group of fliers is two guards off
   the rack nearest you, while any hang (one by one they were a fifth less to fight than the fliers they stood for). The first works hit lets go all of
-  its own at once, or as fast as the field has room, each two in place of a later group. But for those, no Anvil comes while two fly.
+  its own at once, or as fast as the field has room, in place of one later group. But for those, no Anvil comes while two fly. In a sky with no room for two, another group goes before them. None come
+  once the last target is down.
 - **An Anvil** stands about 205 out from its works toward whoever it is on, and moves to its next standing works when its own has no target left. **A Fork** flies rounds from
   works to works, up to 24 seconds, till somebody comes within 420 or a works is hit; then it attacks as in the Organ's bay.
 - **Whom they go for:** whoever hurt their works or a guard of it in the last 6 seconds, you or a squadmate; else as a strafer chooses.
 - **The Organ's own** are as they were: `simtrace organ`, three fights of 150 seconds, the same to the last bit; so are the seven other planets.
 - **Field guide:** Guards is a new kind of its own (Fork, Anvil); the three that fall are under Ground.
 - **Cost:** `gpuframe`, best of 14, High: 8.3 to 8.4 ms, 8.0 to 8.2 and 8.4 to 8.6, before and after, from high, low and in the billows; in a fight 8.5 to 8.6.
-- **Difficulty**, scripted hands (`surfacefight --biomes gas`), 192 flights a side and hand, the same seeds, before and after:
+- **Difficulty**, scripted hands (`surfacefight --biomes gas`), 192 flights a side and hand, the same seeds, before and after. The size and timing of the
+  groups were chosen on other seeds, out of five ways tried:
 
 | Sectors 5 / 8 / 12 | Average hands | Good hands |
 |---|---|---|
-| Time, median, before | 63 / 85 / 94 s | 48 / 61 / 65 s |
-| after | 71 / 91 / 100 s | 49 / 60 / 68 s |
-| Damage taken, mean, before | 217 / 280 / 278 | 127 / 140 / 189 |
-| after | 205 / 227 / 264 | 134 / 133 / 171 |
+| Time, median, before | 67 / 86 / 94 s | 47 / 59 / 68 s |
+| after | 67 / 90 / 103 s | 49 / 57 / 70 s |
+| Damage taken, mean, before | 211 / 284 / 342 | 122 / 147 / 199 |
+| after | 180 / 272 / 295 | 134 / 144 / 171 |
 
-  Over all sectors average hands take 10% longer (give or take 3) and 10% less damage (6), good hands 5% longer (3) and 4% less damage (6). The other planets took 100 / 130 / 118 s
-  and 66 / 92 / 85 s at step 14. The hands never shoot at what floats, and never take cover.
+  Over all sectors average hands take 3% longer (standard error 3) and 11% less damage (6), good hands 4% longer (3) and 4% less damage (6): a little lighter, if
+  anything. The other planets took 100 / 130 / 118 s and 66 / 92 / 85 s at step 14. The hands never shoot at what floats, and never take cover.

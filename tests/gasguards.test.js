@@ -112,7 +112,7 @@ test('the works you hit first lets go all of its own, and the call is heard and 
   const events = on(sim, 0.2);
   assert.deepEqual(w.hung, [false, false, false]);
   assert.equal(guards(sim).filter((g) => g.mount?.host === w).length, 3);
-  assert.ok(sim.spawnTimer > wait + 7, 'they come on top of the fliers, not in their place');
+  assert.ok(sim.spawnTimer > wait + 5.5, 'they come on top of the fliers, not in their place');
   const calls = (list) => [list.filter((e) => e.type === 'worksGuard' && e.what === 'called').length, list.filter((e) => e.type === 'callout' && /guards/.test(e.text ?? '')).length];
   assert.deepEqual(calls(events), [1, 1]);
   shoot(sim, sim.works[0].targets[0], 1);
@@ -154,20 +154,24 @@ test('hit with the field full, the rack goes as places open, and still in place 
   assert.ok(!w.hung.some(Boolean));
 });
 
-test('their turn waits for room, as any group\'s does; and with the last target down no more come', () => {
+test('another group goes before them where there is no room for two, and they after it; and with the last target down no more come', () => {
   const sim = over(8, 5);
   still(sim);
   on(sim, 0.5);
   const fliers = () => sim.enemies.filter((e) => e.alive && !e.grounded), was = hung(sim);
-  while (fliers().length < sim.fieldMax - 1) sim.spawnGroup('strafer', new Vector3(fliers().length * 60 - 240, 700, 0), 1);
+  while (fliers().length < sim.fieldMax) sim.spawnGroup('strafer', new Vector3(fliers().length * 60 - 240, 700, 0), 1);
   sim.spawnTimer = 0;
   on(sim, 3);
-  assert.equal(fliers().length, sim.fieldMax - 1, 'another group took their turn');
-  fliers()[0].alive = false;
+  assert.equal(hung(sim), was);
+  const clear = () => { for (const e of fliers()) e.alive = false; };
+  clear();
+  on(sim, 0.1);
+  assert.ok(fliers().length > 0 && hung(sim) === was);
+  sim.spawnTimer = 0;
   on(sim, 0.1);
   assert.equal(hung(sim), was - WORKS_GUARDS);
   sim.objective.done = true;
-  for (const e of fliers()) e.alive = false;
+  clear();
   hurtOn(sim.works[0], sim.player.id, sim.time);
   assert.ok(!on(sim, 1).some((e) => e.type === 'worksGuard'));
   assert.equal(hung(sim), was - WORKS_GUARDS);
