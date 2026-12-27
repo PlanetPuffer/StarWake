@@ -145,7 +145,7 @@ export function parseEvents(text) {
       const m = /^(\w+) (\d+)$/.exec(e.message);
       if (m && m[1] in counts) counts[m[1]] = Number(m[2]);
     } else if (e.t === 'fail' && e.type !== 'subtestsFailed') {
-      failures.push(e.signal ? { name: `${basename(e.file)} ${death(e.signal)}`, file: e.file } : { name: e.name, file: e.file, line: e.line });
+      failures.push(e.signal ? { name: `${basename(e.file)} ${death(e.signal)}`, file: e.file } : { name: e.name, file: e.file, line: e.line, ...(e.error && { error: e.error }) });
     }
   }
   return { counts, failures, took };
@@ -169,4 +169,39 @@ export function summaryLines({ commit, counts, failures, flaky = [], slow = [], 
   let listed = failures.map((f) => clip(`FAIL ${said(f)}`));
   if (listed.length > room) listed = [...listed.slice(0, room - 1), `FAIL ... ${listed.length - room + 1} more in the log`];
   return [...head, ...listed, ...tail];
+}
+
+/** What `npm run t` says: commit, counts, every failing test in full (what was thrown), the log and the exit code. */
+export function fullLines({ commit, counts, failures, flaky = [], log, code }) {
+  return [`commit ${commit}`, `${counts.tests} tests: ${counts.pass} pass, ${counts.fail} fail, ${counts.cancelled} cancelled, ${counts.skipped} skipped`,
+    ...(flaky.length ? [`flaky perf, failed in the run and passed alone: ${flaky.map(said).join('; ')}`] : []),
+    ...failures.flatMap((f) => [`FAIL ${said(f)}`, ...(f.error ? f.error.trimEnd().split('\n').map((l) => `  ${l}`) : [])]),
+    `log ${log}`, `exit ${code}`];
+}
+
+const VALUED = ['--test-name-pattern', '--test-skip-pattern', '--test-timeout'];
+/** Longer than this and `npm run t` names GitHub as the way. */
+export const SLOW_SECONDS = 60;
+
+/**
+ * `npm run t`'s arguments as `{ options, files }`: what starts with `-` goes to node --test; the rest are test files (a
+ * path `exists` knows) or patterns on the names in tests/ (a part of the name, `*` for anything). Throws for one that
+ * matches nothing.
+ */
+export function picked(args, names, exists) {
+  const options = [], files = new Set();
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a.startsWith('-')) {
+      options.push(VALUED.includes(a) ? `${a}=${args[++i]}` : a);
+    } else if (exists(a)) files.add(a);
+    else {
+      const like = new RegExp(a.replace(/^tests\//, '').replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*'));
+      const found = names.filter((n) => n.endsWith('.test.js') && like.test(n));
+      if (!found.length) throw new Error(`no test file like ${a}`);
+      for (const n of found) files.add(`tests/${n}`);
+    }
+  }
+  if (!files.size) throw new Error('no test file named');
+  return { options, files: [...files] };
 }
