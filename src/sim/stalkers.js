@@ -28,7 +28,7 @@ export const CROUCHED = 2.2;
 export const BAIL = Object.freeze({ out: 150, drifts: 2.5, springs: 260, hull: 0.4, hard: 0.15, counts: 0.5 });
 const SPRUNG = { after: 0.3, at: 0.55 }; // s after its landing, crouched from the blow, it is as far into its leap as this…
 const SPRINGS = SPRUNG.after + WHEN.go - SPRUNG.at; // …and so goes up so long after it
-const CLEARS = 8, SPIRE = 45; // units it comes down clear of whatever it falls past, and how wide of the tower's spire
+const CLEARS = 8; // units it comes down clear of whatever it falls past
 const AT = WHEN.go - 0.2;    // …held here in its leap, as low as it goes
 const TURNS = 2.5;           // s one that falls turns in, from how its ship lay to how it lands
 const STARTS = 0.7;          // s from standing to its full pace, and back
@@ -91,10 +91,10 @@ export function tearLeg(ship, pos, vel, amount, by) {
 }
 
 /**
- * How the stalkers of one attack walk, leap and lie: `fit(v)` one just set down. `world`: `{ emit, ground(x, z), surface(x, z) (the top of what stands there), list (every vehicle), wallGone(v) (whether the section
+ * How the stalkers of one attack walk, leap and lie: `fit(v)` one just set down. `world`: `{ emit, ground(x, z), surface(x, z) (the top of what stands there), tall(x, z) (whether that is too high to be fallen past, `surface` or not), list (every vehicle), wallGone(v) (whether the section
  * before `v` is down), onward(v) (it goes on along its lane from inside the wall), spent(ship, by) (it is burnt out, by whose doing) }`.
  */
-export function createStalkers({ emit, ground, surface, list, wallGone, onward, spent }) {
+export function createStalkers({ emit, ground, surface, tall, list, wallGone, onward, spent }) {
   let leaps = 0, bails = 0;
   const fit = (v) => { v.walker = v.ship.ai.walker = walkerOf(); v.rig = rigOf(v.ship); v.leap = v.fall = null; stand(v); };
   /** `v` as high as its legs hold it over the ground it is on, level but for how it hangs. */
@@ -189,7 +189,7 @@ export function createStalkers({ emit, ground, surface, list, wallGone, onward, 
       const slow = Math.min(1, (3 * far) / (Math.hypot(s.x, s.z) * how.long + 1e-6)), l = { ...how, t: 0, x: p.x, z: p.z, vx: s.x * slow, vz: s.z * slow, to, y, high, springs, from: quaternion.clone(), dials: leaping() }; // (never past it and back)
       for (let i = 1; i < 16; i++) {
         const t = (how.long * i) / 16, { x, z } = along(l, t, _at), low = y + fallAt(ATTACKERS[plan.design].rig, l, high, t, l.dials).up;
-        if ((i < 14 && low < surface(x, z) + CLEARS) || Math.hypot(x, z) < SPIRE) return null;
+        if ((i < 14 && low < surface(x, z) + CLEARS) || tall(x, z)) return null;
       }
       return l;
     },

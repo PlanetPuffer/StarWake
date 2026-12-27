@@ -11,6 +11,7 @@
 // or jointed, pieces hung on each other and posed by the drawing (the way the mockups draw machines):
 //   { name, pieces: { key: { draw, at?, on?, stood? } }, pose(state, parts), travel: { dial: [from, to] }, base?: state, allow? }
 // The first piece with no `on` is the body everything else hangs from.
+// or drawn from the base's own shapes (src/render/base/soup.js), a stiff body: { name, soup: (c) => {…}, allow? }, `c` as movers.js hands it.
 //
 // `ground`, the height of the ground for what stands on it: all that reaches down to it is held by it.
 //
@@ -22,6 +23,7 @@ import { createKit, SLOTS } from '../../src/gen/shipkit/kit.js';
 import { createMoves, restState } from '../../src/gen/shipkit/motion.js';
 import { WALKER_DESIGNS } from '../../src/gen/walkers/index.js';
 import { HOW, WHEN, createRig } from '../../src/gen/warships/fittings.js';
+import { createSite } from '../../src/render/base/parts.js';
 import { SWIFT } from '../../src/render/warship.js';
 
 /** Gaps and depths as shares of the model's longest side: what is under them cannot be seen. */
@@ -227,7 +229,14 @@ function readWarship(model) {
   return { bodies, poses, empty };
 }
 
-const read = (model) => (model.warship ? readWarship(model) : model.pieces ? readJointed(model) : readKit(model));
+/** A shape of the base's, as movers.js or a site of build.js draws it: one body that stands still. */
+function readSoup(model) {
+  const c = createSite();
+  model.soup({ ...c, limb: (k, high, draw) => draw(), lamp() {} });
+  const p = Float64Array.from([...c.s.pos, ...c.glow.pos]);
+  return { bodies: [{ name: 'the hull', carrier: null, p, slot: Array(p.length / 9).fill('hull') }], poses: [{ label: 'at rest', place: (body, out) => { out.set(body.p); return out; }, key: () => '' }], empty: [] };
+}
+const read = (model) => (model.soup ? readSoup(model) : model.warship ? readWarship(model) : model.pieces ? readJointed(model) : readKit(model));
 
 // ---------- triangles ----------
 

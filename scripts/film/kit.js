@@ -19,11 +19,12 @@ const turned = (to, up = v(0, 1, 0)) => f.quaternion.clone().setFromRotationMatr
 
 // ---------- getting the game to a state ----------
 const taken = () => { sim = sw.sim; f = sim.player.flight; fight = sim.baseFight; sim.invincible = true; };
+const OWN_TRACKS = ['tractor', 'afterburner', 'plating', 'workshop', 'baffles', 'hangar', 'mounts', 'loaders']; // each ship reads its own: without it a figure of its flight is no number
 /** From the next sector on you fly `ship` with these at level 5 (secondaries and modules in their slots), for `side` (null: none). */
 export function inShip(ship, { primary = 'pulse', secondaries = ['seeker'], shield = 'standard', modules = [], side = null } = {}) {
   const { progress, run } = sw, at = (id) => (id ? { id, level: 5 } : null);
   for (const id of [primary, shield, ...secondaries, ...modules]) progress.items[id] = 5;
-  if (ship === 'starwake') { progress.voyage.ship = true; run.given = true; } else progress.fleet[ship] ??= progress.fleet.wayfarer;
+  if (ship === 'starwake') { progress.voyage.ship = true; run.given = true; } else progress.fleet[ship] ??= { ...progress.fleet.wayfarer, tracks: { ...Object.fromEntries(OWN_TRACKS.map((t) => [t, 0])), ...progress.fleet.wayfarer.tracks } };
   Object.assign(run, { ship, side, hull: null });
   progress.side = side;
   run.loadouts = { ...run.loadouts, [ship]: { primary: at(primary), secondarySlots: 4, secondaries: secondaries.map(at), shield: at(shield), moduleSlots: 3, modules: modules.map(at), consumables: [null, null, null], abilities: {} } };
@@ -67,6 +68,27 @@ export function attackBase({ n = 12, seed = 4242, by = null, how = 'fight' } = {
   sector(n, { sectorSeed: seed });
   if (!sw.attackBase(how, by)) throw new Error('no attack on the base');
   taken();
+}
+/** Cairn at peace as you take off: your base in `state` (render/base/showing.js), your ship in the air over it. Keep it under 500 high, or it is in the cloud. */
+export function overCairn(state = 'full') {
+  sw.showBase(state, 'strip');
+  document.querySelector('.dock-launch').click();
+  for (let t = 0; sw.takeoff?.phase !== 'air'; t++) { if (t > 60) throw new Error('never took off'); sw.advance(0.5); }
+  taken();
+}
+/** `seconds` later for what only the view moves: Cairn's traffic, birds and water. */
+export const later = (seconds) => sw.view.frame(seconds, 1, f.quaternion);
+/** Cairn's movers as its glows have them: the time, and the picture of their ways (src/render/base/movers.js). */
+const movers = () => { let light = null; sw.gfx.scene.traverse((o) => { if (o.name === 'glows') light = o.material.uniforms; }); return { time: light.uTime.value, data: light.uWays.value.image.data, wide: light.uWays.value.image.width, deep: light.uWays.value.image.height }; };
+/** On to second `s` of the round of Cairn's traffic (`tests/tools/cairntraffic.mjs --when`), `round` seconds long. */
+export const roundAt = (s, round = 768) => later((((s - movers().time) % round) + round) % round);
+/** The mover that is nearest to `at` ([x, y, z]) at second `s` of its round, and where it is as it goes: a function giving a Vector3. */
+export function moverBy(at, s) {
+  const KEYS = 256, { data, wide, deep } = movers(), how = (row) => data.subarray((row * wide + KEYS * 2) * 4, (row * wide + KEYS * 2) * 4 + 4);
+  const place = (row, time = movers().time) => { const [period, phase, , all] = how(row), u = (((time / period + phase) % 1) + 1) % 1 * all, i = Math.floor(u), key = (k) => { const j = k % all, p = ((row + Math.floor(j / KEYS)) * wide + (j % KEYS) * 2) * 4; return v(data[p], data[p + 1], data[p + 2]); }; return key(i).lerp(key(i + 1), u - i); };
+  let best = 0, least = Infinity;
+  for (let row = 0; row < deep; row += how(row)[3] / KEYS) { const far = how(row)[3] > KEYS ? place(row, s).distanceTo(v(...at)) : Infinity; if (far < least) { least = far; best = row; } }
+  return () => place(best);
 }
 /** Boss `role` (maelstrom, stormfort, ghost, ...) ahead of you in space. */
 export function boss(role, { n = 12, ahead = 400, ...changes } = {}) {

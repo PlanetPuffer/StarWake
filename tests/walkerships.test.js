@@ -4,11 +4,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SHIP_IDS } from '../src/sim/progress.js';
 import { sample } from './sample.js';
-import { GROUNDS, fightWalker } from './walkerkit.js';
+import { GROUNDS, biomesOf, fightWalker } from './walkerkit.js';
 
-for (const walker of ['siege', 'keep']) {
+for (const walker of ['siege', 'keep', 'gantry']) {
   const fights = Object.fromEntries(SHIP_IDS.map((ship) => [ship, sample(`${walker}, ${ship}`, Array.from({ length: 12 }, (_, i) => i), (i) => {
-    const biome = ['desert', 'ice'][i % 2], turn = i >> 1, seeds = GROUNDS[biome];
+    const biome = biomesOf(walker)[i % 2], turn = i >> 1, seeds = GROUNDS[biome];
     return fightWalker({ who: 'good', sector: 8, biome, seed: seeds[turn % seeds.length], turn, ship, walker }).won;
   })]));
   test(`any ship can bring the ${walker} down: flown well, each wins at least half its fights`, () => {

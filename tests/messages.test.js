@@ -597,10 +597,13 @@ test('a boss\'s attack on a squadmate puts nothing in the middle, of any kind: o
   }
 });
 
-test("a great walker's words: the Keep's own as it turns on you, and a side of it gone blind", () => {
+test("a great walker's words: the Keep's own as it turns on you, a side of it gone blind, the gantry's and its beam gun gone", () => {
   const said = (ev) => messageFor({ type: 'walker', ...ev }, simOf())?.news?.text;
   assert.match(said({ what: 'woken', walker: 'siege' }), /KNEES FIRST/);
   assert.match(said({ what: 'woken', walker: 'keep' }), /KNEES, OR ITS GUNS/);
   assert.match(said({ what: 'gun', blind: true }), /BLIND/);
   assert.equal(said({ what: 'gun', blind: false }), undefined);
+  assert.match(said({ what: 'woken', walker: 'gantry' }), /BEAM GUN/);
+  assert.match(said({ what: 'gun', gun: 'beam', blind: false }), /NO MORE SWEEPS/);
+  assert.equal(said({ what: 'gun', gun: 'turret-1', blind: false }), undefined);
 });

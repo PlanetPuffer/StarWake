@@ -9,11 +9,14 @@ import { DEFENCES, ZONES } from '../src/sim/base.js';
 import { BASTION, DOME_REACH, LANDINGS, LEVEL, SPOTS, offWall } from '../src/gen/baseplan.js';
 import { BASE_REPAIR, REPAIR } from '../src/sim/groundcrew.js';
 import { closedBy } from '../src/sim/targeting.js';
-import { BASE_FIRE, FLAK_GROUND, GUNS, LAY_MOST, LEVEL_FIRE, LEVEL_HULL, SIEGE, SPOTTED_FIRE, SPOTTED_FOR, foeOf } from '../src/sim/baseguns.js';
+import { BASE_FIRE, FLAK_GROUND, GUNS, LAY_MOST, LEVEL_FIRE, LEVEL_HULL, SIEGE, SPOTTED_FIRE, foeOf as pickFoe } from '../src/sim/baseguns.js';
+import { SPOTTED_FOR } from '../src/sim/spotted.js';
 
 /** The first spot a defence of `id` may stand on, clear of where the tests put the rest. */
 const spotFor = (id) => ({ wall: 'w4', inside: 'i4', outside: 'o2', strip: 's2' })[Object.keys(ZONES).find((z) => ZONES[z].includes(id))];
 const gunAt = (sim, at) => sim.baseFight.guns.guns.find((g) => g.at === at).ship;
+/** Whom `gun` is for now, as the fight asks it. */
+const foeOf = (gun, sim) => pickFoe(gun, sim, { guns: sim.baseFight.guns.guns, tower: sim.standing[0] });
 const layers = (s) => s.dmg.hull + s.dmg.shield + s.dmg.flesh;
 
 /** `ship` held where it is, with hull to spare and nothing it can do. */
