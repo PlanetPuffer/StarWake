@@ -725,11 +725,12 @@ export const FINALE_PAY = 1 / FINALE_SCALE;
  * by an elite from sector 1: one is added (withLoneElite, on a fork of its own: `eliteRng`'s, else the waves' own)
  * where the odds brought none, before the kits are drawn, so it carries one; that lead's group is marked `finale: true`
  * (it pays as a plain ship, see FINALE_PAY). With the elite twist the final wave is the elite wave, ELITE_SHARE of its
- * finale's size, every group elite and no lead. Without `finale` a plan is as ever.
+ * finale's size, every group elite and no lead. Without `finale` a plan is as ever. With `crescent` the Bloom's cruiser leads that
+ * wave (see crescent.js), and no elite does.
  */
 export function planWaves(rng, s, environment = null, {
   spaceWaves = null, twist = null, eliteRng = null, kitRng = null, shift = mixShift(s), territory = null, mix = null, sideRng = null, raidRng = null,
-  reaverRng = null, weight = 1, veterans = 0, you, finale = false,
+  reaverRng = null, weight = 1, veterans = 0, you, finale = false, crescent = false,
 } = {}) {
   const bloom = bloomHeld(territory);
   const refill = you === 'bloom' && territory?.kind === 'border'; // a Bloom pilot's border: the creatures' room the navies', and fuller (see below)
@@ -764,7 +765,8 @@ export function planWaves(rng, s, environment = null, {
       if (shift.secondElite > 0 && eliteRng.chance(shift.secondElite)) waves[w] = withLoneElite(eliteRng, waves[w]);
     }
   }
-  if (finale && eliteWave < 0 && !waves[total - 1].some((g) => g.lead)) { // the final wave's lead, marked as the finale's (it pays as a plain ship: see FINALE_PAY)
+  if (crescent) waves[total - 1] = waves[total - 1].map(({ lead, ...g }) => g); // it leads
+  if (finale && !crescent && eliteWave < 0 && !waves[total - 1].some((g) => g.lead)) { // the final wave's lead, marked as the finale's (it pays as a plain ship: see FINALE_PAY)
     waves[total - 1] = withLoneElite((eliteRng ?? rng).fork('finale'), waves[total - 1]).map((g) => (g.lead ? { ...g, finale: true } : g));
   }
   if (kitRng) {

@@ -366,6 +366,7 @@ export function* buildView(sim, gfx, base = null) {
     *settle() {
       yield* capitals.build(gfx.quality);
       yield* cruiserFight.build();
+      if (sim.crescentDue) crescent.ready();
       yield* actors.read(gfx.quality);
       early = place(0, 1, sim.player.flight.quaternion, 0, AT_REST, true);
     },

@@ -8,9 +8,12 @@ import { DYING } from '../src/gen/cruiserplan.js';
 import { MOUTHS, UNIT } from '../src/gen/warships/crescent.js';
 import { hullGap, hullPoint, shipHit } from '../src/sim/boss.js';
 import { CAPITAL_ARRIVAL, CAPITAL_SPEED } from '../src/sim/capital.js';
-import { AT_ONCE, BRINGS, IN_ALL, IN_THE_GATE, LINE, PASSAGE, RING } from '../src/sim/crescent.js';
+import { AT_ONCE, CRESCENT_FROM, IN_ALL, IN_THE_GATE, LINE, PASSAGE, RING, bringsFor } from '../src/sim/crescent.js';
 import { CRUISER_PACE } from '../src/sim/cruiser.js';
 import { closedBy } from '../src/sim/targeting.js';
+import { SOLO } from '../src/sim/sectormix.js';
+import { shipStats, startingProgress } from '../src/sim/progress.js';
+import { createSim } from '../src/sim/world.js';
 import { DT, arena, controls, openSpace, shoot as fire } from './simkit.js';
 
 const step = (sim) => { sim.step(DT, controls(sim)); return sim.drainEvents(); };
@@ -51,7 +54,7 @@ test('it jumps in with two wrecks on its lines, four winches, two spitters and a
   const { c } = here();
   assert.equal(c.vital.length, 4);
   assert.deepEqual(c.parts.map((p) => p.role).sort(), ['linewinch', 'linewinch', 'linewinch', 'linewinch', 'pdturret', 'pdturret', 'sterngate']);
-  assert.equal(c.lines.filter((l) => l.wreck).length, BRINGS.length);
+  assert.equal(c.lines.filter((l) => l.wreck).length, 2);
   assert.equal(closedBy({ domes: [] }, c.gate), 'shut');
 });
 
@@ -185,4 +188,41 @@ test('while its gate is whole what is inside is safe', () => {
 test('each winch stands clear of its hull, where a shot can meet it', () => {
   const { c } = here();
   c.vital.forEach((p, i) => assert.ok(hullGap(c, hullPoint(c, new Vector3(...MOUTHS[i]).multiplyScalar(UNIT), new Vector3())) > 0, p.of));
+});
+
+/** The last wave of a Bloom incursion with no boss, just begun: sector `number`. */
+function incursion({ number = 8, seed = 4, side = 'compact' } = {}) {
+  const sim = createSim({
+    seed, environment: 'nebula', ship: shipStats({ ...startingProgress(1), side }),
+    sector: { number, boss: null, planet: false, twist: null, capital: null, battle: null, territory: { kind: 'rival', sides: ['bloom'] }, mix: SOLO },
+  });
+  sim.invincible = true;
+  for (let i = 0; i < 60 * 240 && !sim.crescent; i++) {
+    step(sim);
+    if (i % 60 === 0) sim.skipWave();
+  }
+  return sim;
+}
+test('it leads the last wave of a Bloom incursion with no boss, in place of an elite, and the wave is over when it and its ships are down', () => {
+  const sim = incursion(), c = sim.crescent;
+  assert.ok(c && sim.waveIndex === sim.waveTotal - 1);
+  assert.equal(c.wave, sim.waveIndex);
+  const early = run(sim, 8);
+  assert.ok(!early.some((e) => e.type === 'eliteArrive'));
+  for (const e of sim.enemies) if (e.alive && !e.mount && e.role !== 'husk') harm(sim, e);
+  run(sim, 2);
+  assert.ok(!sim.cleared, 'not while it is here');
+  for (const p of c.vital) breakPart(sim, p);
+  const events = [];
+  for (let i = 0; i < 90 && !sim.cleared; i++) {
+    for (const e of sim.enemies) if (e.alive && !e.mount) harm(sim, e);
+    events.push(...run(sim, 0.5));
+  }
+  assert.ok(sim.cleared);
+});
+test('it brings more of its own where its wave has little to wake: four with none, never under two', () => {
+  assert.deepEqual([0, 2, 3, 5, 12].map((n) => bringsFor(n).length), [4, 4, 3, 2, 2]);
+});
+test('no sector but such a one brings it, and none before CRESCENT_FROM', () => {
+  assert.ok(!incursion({ number: CRESCENT_FROM - 1 }).crescent);
 });
