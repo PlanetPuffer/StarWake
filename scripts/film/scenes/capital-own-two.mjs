@@ -21,6 +21,7 @@ function home(side, own, calm = true) {
   pilot(side, own);
   sector(9, { territory: { kind: 'yours', sides: [FOE[side]] }, mix: { kind: 'squadron', role: 'defence', wing: side === 'bloom' ? 0 : 2, capital: DESIGN[side] } });
   if (calm) sim.phaseTimer = 1e9;
+  document.body.dataset.mode = 'playing'; // the HUD: after a tab's scene in the same page it is still the hangar's
   run(calm ? 4 : 0.2);
 }
 /** The hangar's tab for `side`, nothing of its own bought. */
