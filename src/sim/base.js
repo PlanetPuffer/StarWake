@@ -94,7 +94,7 @@ function pricesOf(id) {
 }
 
 /** All a thing costs as it stands: every level of it. */
-const worth = ({ id, level }) => pricesOf(id).slice(0, level).reduce((sum, p) => sum + p, 0);
+export const worth = ({ id, level }) => pricesOf(id).slice(0, level).reduce((sum, p) => sum + p, 0);
 
 /** The level of building `id` as it counts: 0 with none, or with it broken. */
 export function levelOf(base, id) {

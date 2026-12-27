@@ -18,20 +18,114 @@ import { arena, dartAhead, high, inRun, settle, shoot, topOf, openRun, openStruc
 
 const ids = (title) => ENCOUNTER_SECTIONS.find((s) => s.title === title).ids;
 
-test('the encounters are 77, in nine sections, each once', () => {
-  assert.deepEqual(ENCOUNTER_SECTIONS.map((s) => s.title), ['Ships', 'Machines', 'Creatures', 'Satellites', 'Ground', 'Guards', 'Bosses', 'Capital ships', 'Cruisers']);
+/**
+ * What each section holds, each with its place in the order shown (the Bloom's own first: its fighter, then its rider).
+ * One a line, in alphabetical order, and a new one takes a number between its neighbours, so that two branches adding
+ * different enemies merge by themselves.
+ */
+const HELD = {
+  Ships: {
+    aegis: 120,
+    courier: 70,
+    dart: 10,
+    frigate: 80,
+    grazer: 30,
+    gunboat: 100,
+    minelayer: 60,
+    rammer: 40,
+    reaver: 130,
+    shielder: 90,
+    sniper: 50,
+    strafer: 20,
+    tether: 140,
+    warden: 110,
+  },
+  Machines: {
+    buzzsaw: 30,
+    pulsedrone: 10,
+    scavenger: 20,
+  },
+  Creatures: {
+    barbshell: 90,
+    jelly: 40,
+    leech: 30,
+    mimic: 60,
+    needlefin: 70,
+    rider: 20,
+    skimmer: 10,
+    spore: 50,
+    veilwing: 80,
+  },
+  Satellites: {
+    derelict: 10,
+    relay: 20,
+    tender: 30,
+  },
+  Ground: {
+    balloon: 243,
+    battery: 30,
+    beamtower: 40,
+    burner: 170,
+    crawler: 200,
+    dropship: 160,
+    eggsac: 150,
+    flak: 20,
+    flakbattery: 90,
+    gasbarge: 246,
+    generator: 10,
+    hive: 130,
+    mast: 230,
+    mortar: 50,
+    pod: 220,
+    pointdef: 60,
+    popup: 80,
+    radar: 70,
+    railcar: 190,
+    repairrig: 110,
+    rocketcarrier: 100,
+    silo: 240,
+    smokegun: 120,
+    spitter: 140,
+    tank: 210,
+    truck: 180,
+    walkercore: 250,
+    waybuoy: 241,
+  },
+  Guards: {
+    anvil: 20,
+    fork: 10,
+  },
+  Bosses: {
+    arsenal: 30,
+    carrier: 10,
+    devilfish: 40,
+    dreadnought: 20,
+    droneswarm: 70,
+    ghost: 90,
+    ironmaw: 120,
+    maelstrom: 80,
+    organ: 60,
+    ovarch: 100,
+    prism: 110,
+    stormfort: 50,
+  },
+  'Capital ships': {
+    bastion: 20,
+    hiveark: 30,
+    meridian: 10,
+  },
+  Cruisers: {
+    bombard: 30,
+    crescent: 10,
+    vigil: 20,
+  },
+};
+
+test('the encounters are in nine sections, each in its own, none lost and each once', () => {
+  assert.deepEqual(ENCOUNTER_SECTIONS.map((s) => s.title), Object.keys(HELD));
   assert.deepEqual(ENCOUNTER_IDS, ENCOUNTER_SECTIONS.flatMap((s) => s.ids));
-  assert.equal(ENCOUNTER_IDS.length, 77);
-  assert.equal(new Set(ENCOUNTER_IDS).size, 77);
-  assert.deepEqual(ids('Creatures'), ['skimmer', 'rider', 'leech', 'jelly', 'spore', 'mimic', 'needlefin', 'veilwing', 'barbshell'], "the Bloom's own first: its fighter, then its rider");
-  assert.deepEqual(ids('Capital ships'), ['meridian', 'bastion', 'hiveark']);
-  assert.deepEqual(ids('Cruisers'), ['crescent', 'vigil', 'bombard']);
-  assert.deepEqual(ids('Ships'), ['dart', 'strafer', 'grazer', 'rammer', 'sniper', 'minelayer', 'courier', 'frigate', 'shielder', 'gunboat', 'warden', 'aegis', 'reaver', 'tether']);
-  assert.deepEqual(ids('Machines'), ['pulsedrone', 'scavenger', 'buzzsaw']);
-  assert.deepEqual(ids('Guards'), ['fork', 'anvil']);
-  assert.deepEqual(ids('Satellites'), ['derelict', 'relay', 'tender']);
-  assert.deepEqual(ids('Bosses'), ['carrier', 'dreadnought', 'arsenal', 'devilfish', 'stormfort', 'organ', 'droneswarm', 'maelstrom', 'ghost', 'ovarch', 'prism', 'ironmaw']);
-  assert.deepEqual(ids('Ground'), ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig', 'smokegun', 'hive', 'spitter', 'eggsac', 'dropship', 'burner', 'truck', 'railcar', 'crawler', 'tank', 'pod', 'mast', 'silo', 'waybuoy', 'balloon', 'gasbarge', 'walkercore']);
+  assert.equal(new Set(ENCOUNTER_IDS).size, ENCOUNTER_IDS.length);
+  for (const [title, held] of Object.entries(HELD)) assert.deepEqual(ids(title), Object.keys(held).sort((a, b) => held[a] - held[b]), title);
   assert.ok(isEncounter('dart') && isEncounter('silo') && isEncounter('devilfish'));
   for (const id of ['turret', 'leviathan', 'player', 'toString', '__proto__', 'constructor', '']) assert.equal(isEncounter(id), false, id);
 });

@@ -79,6 +79,8 @@ const LOOKS = {
   shell: { player: look(SHAPES.shell, ENEMY_BOLT), enemy: look(SHAPES.shell, ENEMY_BOLT), wing: look(SHAPES.shell, ENEMY_BOLT) },
   slug: { player: look(SHAPES.slug, SLUG), enemy: look(SHAPES.slug, SLUG), wing: look(SHAPES.slug, SLUG) },
   turret: { player: look(SHAPES.turret, CHARGE), enemy: look(SHAPES.turret, ENEMY_BOLT), wing: look(SHAPES.turret, WING_BOLT) }, // a mirror plate turns one back
+  twinblue: { player: look(SHAPES.turret, WING_BOLT), enemy: look(SHAPES.turret, ENEMY_BOLT), wing: look(SHAPES.turret, WING_BOLT) }, // the two guns' (sim/twoguns.js), each in its navy's light
+  twinamber: { player: look(SHAPES.turret, CHARGE), enemy: look(SHAPES.turret, ENEMY_BOLT), wing: look(SHAPES.turret, WING_BOLT) },
   barb: { player: look(SHAPES.barb, BARB), enemy: look(SHAPES.barb, BARB), wing: look(SHAPES.barb, BARB) },
   thorn: { player: look(SHAPES.thorn, THORN), enemy: look(SHAPES.thorn, THORN), wing: look(SHAPES.thorn, THORN) },
   beamlet: { player: look(SHAPES.beamlet, BEAMLET), enemy: look(SHAPES.beamlet, BEAMLET), wing: look(SHAPES.beamlet, BEAMLET) },
@@ -528,6 +530,10 @@ export function createEffects(scene) {
     /** A lick of flame venting from a damaged hull: short-lived, its size and colour flickering. */
     damageFlame(p, sz) {
       light.spawn(p, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, FIRE[Math.floor(Math.random() * FIRE.length)], sz * (0.6 + Math.random() * 0.7), 0.08 + Math.random() * 0.1, 2);
+    },
+    /** A puff of black smoke going up from a wreck that burns on the ground, `sz` big. */
+    pyre(p, sz) {
+      smoke.spawn(p, off(2), 9 + Math.random() * 6, off(2), DAMAGE_SMOKE.black, sz * (0.7 + Math.random() * 0.6), 2.8, 0.35, 0, 2.2);
     },
     /** A small pop on a damaged hull, `sz` across: a flash, a few hot sparks and a puff of smoke. */
     pop(p, sz) {

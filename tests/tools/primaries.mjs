@@ -27,6 +27,9 @@ import {
   BANDS, BOSSLESS_FROM, BOSSLESS_OVER, GEAR_FITS, LAST, PRIMARY_ENVELOPE, PRIMARY_FITS, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, finaleOf,
   overBoss, pilot, rankFor, sectorWaves,
 } from '../curvekit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const args = process.argv.slice(2), squads = args.includes('--squad'), flat = args.includes('--flat'), landed = args.find((a) => a.startsWith('--landed='))?.slice(9), oneSide = args.find((a) => a.startsWith('--side='))?.slice(7), fit = { flat, ...(landed ? { landed: Number(landed) } : {}) }, [json, only] = args.filter((a) => !a.startsWith('--'));
 for (const [id, o] of Object.entries(JSON.parse(json ?? '{}'))) for (const [k, v] of Object.entries(o)) {

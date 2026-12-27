@@ -8,7 +8,22 @@ import { RAIDER_SIDES, SIDE_ROLES, buildersOf, planRole, planSideShip } from '..
 import { pickSidePalette } from '../src/gen/sidepaints.js';
 import { RAIDER_FINISH, typeColor, wornPaints } from '../src/gen/palettes.js';
 
-const ROLES = ['dart', 'strafer', 'grazer', 'rammer', 'sniper', 'minelayer', 'courier', 'frigate', 'shielder', 'gunboat', 'warden', 'pulsedrone', 'scavenger', 'buzzsaw'];
+const ROLES = [
+  'buzzsaw',
+  'courier',
+  'dart',
+  'frigate',
+  'grazer',
+  'gunboat',
+  'minelayer',
+  'pulsedrone',
+  'rammer',
+  'scavenger',
+  'shielder',
+  'sniper',
+  'strafer',
+  'warden',
+];
 const SHAPES = new Set(['box', 'cone', 'cylinder', 'sphere', 'chamfer', 'plate', 'ring', 'disc']);
 const MATERIALS = new Set(['body', 'accent', 'dark', 'patch', 'scrap', 'glow', 'heat', 'engine', 'mark']);
 /** Every side's plan of every shared role over `n` seeds, with where it came from. */

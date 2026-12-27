@@ -16,6 +16,9 @@ import { createRun, difficulty, sectorOptions } from '../../src/sim/run.js';
 import { SOLO } from '../../src/sim/sectormix.js';
 import { TUNING_DEFAULTS } from '../../src/sim/tuning.js';
 import { createSim } from '../../src/sim/world.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const [mode, ...argv] = process.argv.slice(2), opts = {};
 for (let i = 0; i < argv.length; i += 2) opts[argv[i].slice(2)] = argv[i + 1];

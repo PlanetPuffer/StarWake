@@ -11,6 +11,9 @@
 //     past its guns or shooting them and the crates: the shield and hull lost, the guns broken and the consumables got
 //   node tests/tools/wreckflight.mjs --camp [--sectors 4,8] [--seeds 8] [--hands average,good]   a sector fought from its middle hall, out round it, and with none there
 import { fightThere, flyThrough, flyWreck } from '../wreckkit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const args = process.argv.slice(2), opt = (n, d) => (args.includes(`--${n}`) ? args[args.indexOf(`--${n}`) + 1] : d);
 const list = (n, d) => opt(n, d).split(',');
