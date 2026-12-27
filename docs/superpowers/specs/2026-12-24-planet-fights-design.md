@@ -396,19 +396,18 @@ In other ships and with other guns, an average pilot at sector 8, 48 fights each
 
 | Ship | Wins | Gun (starting ship) | Wins |
 |---|---|---|---|
-| Nightjar | 85% | Beam carbine | 92% |
-| Gunship, Switchblade | 81% | Rail, needle gun, acid sprayer | 88% |
-| Tendership | 79% | Scatter, mass driver | 81% |
-| Interceptor | 75% | Arc caster, ricochet | 79% |
-| Grafter | 71% | | |
-| Shepherd | 56% | | |
-| Ironclad | 54% | | |
-| Mattock | 38% | | |
+| Tendership | 85% | Rail | 96% |
+| Interceptor, Gunship, Nightjar | 83% | Needle gun | 92% |
+| Switchblade | 75% | Beam carbine | 90% |
+| Grafter | 73% | Acid sprayer | 88% |
+| Shepherd | 67% | Scatter, arc caster, mass driver | 85% |
+| Ironclad | 54% | Ricochet | 81% |
+| Mattock | 40% | | |
 
 **Heavy ships find it hardest:** the hands fly every ship alike, in and away, and the slow ones cannot get off its line or away from its turrets
 in time. A good pilot wins 79% in the Mattock and 88% in the Ironclad and the Shepherd (`tests/walkerships.test.js` flies every ship). No ship and no gun is shut out.
 
-With a wing called the average pilot won 77, 77 and 79% at 5, 8 and 12 (48 fights each). `tests/walkerbalance.test.js` holds the limits, and that
+With a wing called the average pilot won 75, 75 and 81% at 5, 8 and 12 (48 fights each). `tests/walkerbalance.test.js` holds the limits, and that
 a ship circling it, near, far, high or low (at the edge of its gun's lift too, and to 1200 out), standing or on its knees, loses at least half its shield and hull a
 minute. At 300 out and 800 up behind it as it stands it is about 0.3.
 Two faults of the hands themselves were mended first: they dived into the ground to leave its missiles, and did not see cliffs
