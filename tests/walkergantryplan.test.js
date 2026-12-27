@@ -16,4 +16,11 @@ test('its guns shot out, any of them or all, there is still no safe spot', () =>
   }
 });
 
+test('nor about where its spread rockets pass over you and under you, in any of the fights they were found in', () => {
+  for (const [seed, out, up, round, guns] of [[1, 180, 110, 4, [0, 1]], [1, 160, 130, 4, [0, 1]], [1, 160, 130, 4, [0, 1, 2]], [2, 180, 110, 5, [0, 1]], [2, 200, 90, 0, [0, 1]], [2, 200, 90, 5, [0, 1]], [2, 240, 110, 2, [0, 1, 2]]]) {
+    const lost = heldAt({ walker: 'gantry', seed, out, up, round: (round * Math.PI) / 4, guns });
+    assert.ok(lost >= 0.5, `seed ${seed}, guns ${guns} gone, ${out} out, ${up} up, ${round * 45} degrees round: ${lost.toFixed(2)}`);
+  }
+});
+
 heldPlan('gantry', 'its beam gun first, then the turret at the end that went with it, flown by an average pilot,', { average: 128 });
