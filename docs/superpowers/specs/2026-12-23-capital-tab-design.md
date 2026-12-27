@@ -731,7 +731,7 @@ As "Upgrades of its own: Foundry, Veil and Old codes" has it: `src/sim/capitalow
 | Both | 52 / 27 (223) | 55 / 28 (228) | 22 / 55 (278) | 21 / 50 (257) |
 
 - **Foundry is worth nothing to these pilots**: the same battles to the last figure. They never land and use no items.
-- **Veil pays for staying near**: about 12 to 18 missiles lost a flight and a tenth to a seventh less damage; roaming, 5 to 7 missiles and a twentieth less.
+- **Veil pays for staying near**: 16 to 18 missiles lose you a flight and a tenth to a seventh less damage; roaming, 5 to 7 and a twentieth less.
 - **Old codes win these pilots nothing** beyond chance, and 1 to 3 in 100 less damage. The order goes out in half to three quarters of the
   flights, 2 to 3 minutes in; they only fly on through the 20 seconds, where a person can land, mend or finish the half that came.
 - No band or limit was changed. Without them bought, 115 of 115 scenarios of `simtrace` are the same to the last bit.
