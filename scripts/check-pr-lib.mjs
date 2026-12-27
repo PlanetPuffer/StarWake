@@ -113,19 +113,71 @@ const isSlow = (file) => isPerf(file) || /^tests\/curve[^/]*\.test\.js$/.test(fi
 /** The longest (seconds) a related test may take, by scripts/test-times.json, to be run here. */
 const RELATED_SECONDS = 40;
 
+/** The files under src/gen that lay out a planet's surface, and what a line of world.js that places something there names. */
+const LAYOUT = /^src\/gen\/(\w*plan|terrain|sites|convoys|ruins|landmarks|districts|overlays|props|walkerpath|diverloop)\.js$/;
+const PLACES = /\bplan(Surface|Sites|ConvoySites|Airfield|FieldSites|Beat|Loop|Landmark|Ruins|Hazards)\b|\b(createTerrain|createProps|surfacePlan|siting|sites|structures)\b/;
+const COMMENT = /^\s*(\/\/|\/?\*|$)/;
+
+/** Whether the `changes` (see parseDiff) change how a planet's surface is laid out. */
+export const laysOutSurface = (changes) => changes.some((c) => !COMMENT.test(c.text) && (LAYOUT.test(c.file) || (c.file === 'src/sim/world.js' && PLACES.test(c.text))));
+
+/** What source that makes a planet's surface says: a sim asked for one (or a run's planet leg), or its ground built. */
+const MAKES = /\bsurface\s*:\s*(\{|\w+\s*[?&|,}])|[{,]\s*surface\s*[,}]|\bstage:\s*'surface'|\bplanet:\s*true|\bcreate\w*Terrain\(|\bplanSurface\(|\bbuildBase\(/;
+const bare = (source) => source.replace(/^\s*(\/\/|\/?\*).*$|\s\/\/ .*$/gm, '');
+const says = (text, word) => new RegExp(`(?<![\\w$.])${word.replace(/[.$]/g, '\\$&')}(?![\\w$])`).test(text);
+
+/** A module's top-level declarations, exported or not, as `[name, its text]`. */
+function declarations(source) {
+  const lines = source.split('\n'), found = [];
+  for (const [i, line] of lines.entries()) {
+    const name = DECLARED.exec(line)?.[2];
+    if (!name) continue;
+    let to = i + 1;
+    while (to < lines.length && !TOP.test(lines[to])) to += 1;
+    found.push([name, lines.slice(i, to).join('\n')]);
+  }
+  return found;
+}
+
+/**
+ * The test files of `sources` (`{path: text}`, the tests and their helpers) that make a planet's surface: by their own words,
+ * or by using something of a helper's that does (a kit's function that flies over one, and what calls that).
+ */
+export function surfaceTests(sources) {
+  const modules = Object.entries(sources).map(([path, source]) => {
+    const text = bare(source);
+    return { path, text, imports: reads(text, posix.dirname(path)), decls: path.endsWith('.test.js') ? [] : declarations(text) };
+  });
+  const makers = new Set(), uses = (m, text) => m.imports.filter(([from, name]) => makers.has(`${from} ${name}`)).some(([, , local]) => says(text, local));
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const m of modules) {
+      for (const [name, text] of m.decls) {
+        const key = `${m.path} ${name}`;
+        if (!makers.has(key) && (MAKES.test(text) || uses(m, text) || m.decls.some(([other]) => other !== name && makers.has(`${m.path} ${other}`) && says(text, other)))) {
+          makers.add(key);
+          grew = true;
+        }
+      }
+    }
+  }
+  return modules.filter((m) => m.path.endsWith('.test.js') && (MAKES.test(m.text) || uses(m, m.text))).map((m) => m.path).sort();
+}
+
 /**
  * The tests to run for a change, in order: of the changed test files (`changedTests`) and those of `sources` (`{path: text}`)
  * that import a changed file, first the short ones (as in the quick step), then the changed, then the nearest: a changed file
  * counts for less the more tests import it. Those that `times` puts over RELATED_SECONDS, the curves and the timing tests
  * are only named (`slow`).
  */
-export function relatedTests(sources, changed, changedTests, times) {
+export function relatedTests(sources, changed, changedTests, times, surface = []) {
   const importers = Object.entries(sources).filter(([f]) => !changedTests.includes(f))
     .map(([f, text]) => ({ f, hits: new Set(imports(text, posix.dirname(f)).filter((i) => changed.includes(i))) })).filter((t) => t.hits.size);
   const near = ({ hits }) => [...hits].reduce((sum, i) => sum + 1 / importers.filter((t) => t.hits.has(i)).length, 0);
   const short = (f) => f in times && lengthOf(times[f]) < QUICK_SECONDS;
-  const found = [...changedTests.map((f) => ({ f, near: Infinity })), ...importers.map((t) => ({ f: t.f, near: near(t) }))]
-    .sort((a, b) => short(b.f) - short(a.f) || (a.near === b.near ? a.f.localeCompare(b.f) : b.near - a.near)).map((t) => t.f);
+  const nearness = new Map([...surface.map((f) => [f, 0]), ...importers.map((t) => [t.f, near(t)]), ...changedTests.map((f) => [f, Infinity])]);
+  const must = (f) => surface.includes(f); // all of them run, however long that takes: so before the others
+  const found = [...nearness].sort(([a, x], [b, y]) => must(b) - must(a) || short(b) - short(a) || (x === y ? a.localeCompare(b) : y - x)).map(([f]) => f);
   const slow = found.filter((f) => isSlow(f) || (f in times && lengthOf(times[f]) > RELATED_SECONDS));
   return { run: found.filter((f) => !slow.includes(f)), slow };
 }
@@ -218,11 +270,11 @@ export function bearing(sources, names, times, ran = []) {
   }).filter((t) => t.score).sort((a, b) => b.score - a.score || a.file.localeCompare(b.file)).map(({ file, why }) => ({ file, why }));
 }
 
-/** `run(file)` for each of `files` in order, `slots` side by side, none begun after `until` (ms): `{ results, left }`. */
-export async function runWithin(files, run, { slots, until, now = Date.now }) {
+/** `run(file)` for each of `files` in order, `slots` side by side, none but those of `must` begun after `until` (ms): `{ results, left }`. */
+export async function runWithin(files, run, { slots, until, must = [], now = Date.now }) {
   const left = [...files], results = [];
   await Promise.all(Array.from({ length: slots }, async () => {
-    while (left.length && now() < until) results.push(await run(left.shift()));
+    while (left.length && (now() < until || must.includes(left[0]))) results.push(await run(left.shift()));
   }));
   return { results, left };
 }

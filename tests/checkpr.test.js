@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MAX_LINES, areas, attribution, bandsRange, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, relatedTests, report, runTest, runWithin, timesCarried, unpushed, bearing, changedExports, clashes, slowRun } from '../scripts/check-pr-lib.mjs';
+import { MAX_LINES, areas, attribution, bandsRange, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, relatedTests, report, runTest, runWithin, timesCarried, unpushed, bearing, changedExports, clashes, slowRun, laysOutSurface, surfaceTests } from '../scripts/check-pr-lib.mjs';
 
 test('files are summed by area', () => {
   const got = areas([{ path: 'src/sim/a.js', add: 3, del: 1 }, { path: 'src/sim/b.js', add: 10, del: 0 }, { path: 'CLAUDE.md', add: 1, del: 1 }]);
@@ -194,4 +194,41 @@ test('the open PRs a PR conflicts with are named with their files, but not for w
   assert.equal(clashes(git, 'main', head, others), 'clashes with open PRs: #2 (a, b)');
   commit('main', { a: 'moved' }); // and this one in a too
   assert.equal(clashes(git, 'main', head, others), 'clashes with open PRs: #2 (b)');
+});
+
+test('a surface is laid out anew by a plan, the ground, its sites, or a line of world.js that places something there', () => {
+  const lays = (file, text = 'x = 1;') => laysOutSurface([{ file, sign: '+', line: 1, text }]);
+  for (const f of ['src/gen/airfieldplan.js', 'src/gen/diverplan.js', 'src/gen/terrain.js', 'src/gen/sites.js']) assert.equal(lays(f), true, f);
+  assert.equal(lays('src/sim/world.js', '  const plan = planAirfield(terrain, seed);'), true);
+  assert.equal(lays('src/sim/world.js', '  for (const s of sites) keepOff(s);'), true);
+  assert.equal(lays('src/sim/world.js', '  player.hull -= damage;'), false);
+  assert.equal(lays('src/sim/world.js', '  // what planSites leaves'), false);
+  assert.equal(lays('src/sim/ai.js', '  planSites(a);'), false);
+  assert.equal(lays('src/gen/palettes.js'), false);
+});
+
+test('a test makes a surface by its own words or through a helper, however many calls down, and by no helper that only has one elsewhere', () => {
+  const sources = {
+    'tests/kit.js': "const over = (seed) => createSim({ seed, surface: { biome: 'ice' } });\nexport const fight = (seed) => over(seed);\nexport const belt = () => createSim({ seed: 1 });\n",
+    'tests/kit2.js': "import { fight } from './kit.js';\nexport function twice() { return [fight(1), fight(2)]; }\n",
+    'tests/own.test.js': "const t = createTerrain(planSurface(1, 'rocky'));\n",
+    'tests/short.test.js': 'createSim({ seed, surface, sector });\n',
+    'tests/down.test.js': "createSim({ sector: { planet: true, stage: 'space' } });\n",
+    'tests/kit.test.js': "import { fight } from './kit.js';\nfight(3);\n",
+    'tests/deep.test.js': "import { twice } from './kit2.js';\ntwice();\n",
+    'tests/all.test.js': "import * as kit from './kit.js';\nkit.fight(1);\n",
+    'tests/belt.test.js': "import { belt } from './kit.js';\nbelt();\n",
+    'tests/said.test.js': "// on a surface: { nothing }\nassert.equal(pay({ surface: sim.bonus }), 1);\nopenStructures(surface, 'silo');\n",
+  };
+  assert.deepEqual(surfaceTests(sources), ['all', 'deep', 'down', 'kit', 'own', 'short'].map((n) => `tests/${n}.test.js`));
+});
+
+test('every test that makes a surface is run, before the others and past the time, the slow ones only named', async () => {
+  const tests = { 'tests/near.test.js': "import '../src/gen/sites.js';", 'tests/ground.test.js': '', 'tests/long.test.js': '' };
+  const times = { 'tests/near.test.js': 1, 'tests/ground.test.js': 20, 'tests/long.test.js': 500 };
+  const got = relatedTests(tests, ['src/gen/sites.js'], [], times, ['tests/ground.test.js', 'tests/long.test.js']);
+  assert.deepEqual(got, { run: ['tests/ground.test.js', 'tests/near.test.js'], slow: ['tests/long.test.js'] });
+  let clock = 0;
+  const ran = await runWithin(['a', 'b', 'c', 'd'], (f) => { clock += 1; return f; }, { slots: 1, until: 1, must: ['a', 'b', 'c'], now: () => clock });
+  assert.deepEqual(ran, { results: ['a', 'b', 'c'], left: ['d'] });
 });
