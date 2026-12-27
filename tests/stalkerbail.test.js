@@ -67,7 +67,13 @@ test('its fall as numbers: down from where it was to the ground, never a jump, i
 });
 
 for (const by of ['hegemony', 'compact']) test(`${by}: shot down on its way in, the stalker gets out hurt, falls with its jets lit, lands clear of the city and walks on`, () => {
-  const { sim, k, ship } = loaded({ by }), from = ship.flight.position.clone(), said = shoot(sim, ship), v = walkerOf(sim);
+  let sim, k, ship, from, said, v;
+  for (let seed = 1; seed < 9 && (!v || v.fall.springs); seed++) { // (one that would come down near a wall springs over it: the next test)
+    ({ sim, k, ship } = loaded({ by, seed }));
+    from = ship.flight.position.clone();
+    said = shoot(sim, ship);
+    v = walkerOf(sim);
+  }
   assert.ok(v, 'it got out');
   assert.equal(said.filter((e) => e.type === 'stalkerBail').length, 1);
   assert.ok(v.ship.flight.position.distanceTo(from) < 15, 'from where its ship was');
