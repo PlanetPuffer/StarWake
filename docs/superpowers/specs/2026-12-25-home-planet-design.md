@@ -1466,6 +1466,29 @@ An average pilot behind a whole wall at I with the free two guns, 48 fights each
 
 The usual base, an average pilot, sectors 5, 8 and 12: all 144 won, the base does 13, 36 and 48% of the force (48 fights each), 32% over the three (35 at most).
 
+### The store, first half: the rules, the save, the ships' line, the mended guns (base-store)
+
+§12a's first PR; its screen is the second. `sim/base.js` (the rules and the save), `sim/baseattack.js`, `sim/baseships.js`, `gen/baseberths.js`, `sim/baseguns.js`, `ui/basemodel.js`, `ui/basemap.js`.
+
+- **One limit rule** (`over(base, after)`) for buying, moving and fixing: an act is refused only if it takes the number that stand, or that stand whole, above both what is allowed and what it was.
+- **Who is on duty is read, not kept:** `onDuty` is the first whole ships of the line, as many as the Hangar has places; `standingOf` is what an attack may reach. *(Ruling)* In the course of one
+  attack it is who was on duty as it began: the reserve steps up for the next, or a fight that shot four down would have broken four more that never flew.
+- **The yard's mark** is on the thing itself and found again wherever an act has put it, not counted along the list.
+- **Berths go by the place on duty** (`berthsOf`), the burnt ones on what berths are left; a ship is drawn by its own `look`.
+- **A defence of an old save that fits nowhere** goes behind what is in the store. Only a second building of a kind is still paid back.
+- **Field gun:** `groundRise` looks along the ground twice a second and the shot leaves up over it (`projectiles.js` has a `fall`); where the ground is clear it flies as it did. By the strip it now hits
+  13 of 13 of what it takes (2 before), outside 37 of 37, inside 45 of 47, on the wall 43 of 44.
+- **Rocket carrier:** `straight`; it hits all it takes, from every spot, and leaves a quarter to a third of what is in its reach to others.
+- **What drives round the pads** *(Ruling, not the design's)*: each ship on a pad is shut to it by 7, not each pad by 14. The pads as wholes shut the one way along the strip: a rig at s1 then reached nothing at all.
+- **Misses left**, named in `tests/baseguns.test.js`: a field gun at i3 and i6 at the tower's west foot (its shot grazes the tower), at w3 at the stop right under it, a beam tower at s1 at the west ground (a
+  beam is straight). A smoke gun outside and point defence in its new places against real shelling are still not tried.
+- **On today's screen:** with nothing picked the panel is the store and what is sold into it; a spot lists `In store`, then `For sale`; `Take down` (T), `Sell` (S), `Place`; the ships in three parts, each
+  with `Fly sooner`, `Fly later`, `To reserve` or `Put on duty` on its page. `Ships` and `Store` along the top open their lists. Take off stays in sight under a long list.
+- **Left to the second PR:** one click to buy onto a spot, dragging from and to the panel, arrows over lit places only, Shift and an arrow for the line, the wider panel, the words of §12a's top line.
+- **Taking the guns down before a skipped attack** costs more to mend than leaving them (400 attacks each): everything built 6,200 against 1,900, a middle base 2,400 and 700, after a tenth run 1,300 and 550, the
+  first small one 400 and 280. What skipping costs a base with nothing in store (`basepace.mjs`) is the same to the last figure.
+@@FLAK@@
+
 ### Day and night
 
 The owner, 26 December: "I do want day and night cycling the planet"; "is the solar system it's in, a consistent design? Just so we aren't randomizing that." Approved from a

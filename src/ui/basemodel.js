@@ -15,7 +15,7 @@ export const VIEW = Object.freeze([-685, -699, 1370, 1110]);
 /** Each thing's name and what it does, in a line. */
 export const THINGS = Object.freeze({
   flak: ['Flak gun', 'For fliers first, then what drives in.'],
-  fieldgun: ['Field gun', 'One straight shot at a time, the cheap answer to tanks.'],
+  fieldgun: ['Field gun', 'One hard shot at a time, the cheap answer to tanks.'],
   popup: ['Pop-up gun', 'Hides between shots, so it is hard to break.'],
   pointdef: ['Point defence', 'Shoots down what is fired at its part of the base.'],
   smokegun: ['Smoke gun', 'Lays a cloud over what is shelled, so guns lose it.'],
