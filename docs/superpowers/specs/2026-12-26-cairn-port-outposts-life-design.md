@@ -326,7 +326,7 @@ A and C make a patch version's worth each, B, D and E a minor one.
 
 ### A, the city moves (`cairn-moves`)
 
-Moves by day and night: 11 craft in the air's timetable in the first base and 16 in the full one, each on one errand; five to ten carts, two lift cars at the cliff, two falls of water, seven crew at the first ship on the strip's second pad (with none there, round a small plane; clear of it while it is in scaffolding), a tug that takes another from stand to stand, 110 birds
+Moves by day and night: 11 craft in the air's timetable in the first base and 16 in the full one, each on one errand; five to ten carts, two lift cars at the cliff, two falls of water, seven crew behind and before the ships on the strip's second pad (with none there, round a small plane; away while one there is in scaffolding), a tug that takes another from stand to stand, 110 birds
 in two flocks; and by what is broken, the yard's cart and four hands at each of the two dearest things. Every way is worked out once into a picture (`src/render/base/movers.js`); a frame hands over only the time.
 Four draws: the movers, the water, the birds, and the lamps' glow by night.
 
@@ -338,6 +338,7 @@ Where it differs from the drawing, and why:
   The errands (`errands` in `traffic.js`), read from what the base has:
   - **freight:** two freighters come down from space to the lift, whose boxes lift off on a frame with fans of its own, are put down on its bridge, and which go up empty;
   - **ammunition:** a hauler takes a rack of shells from the lift to the guns by the strip and outside, another to those inside, sets it down on the gun's plate and leaves without it;
+  - nothing lands, stands or drives where the base's own ships stand: a plate too near one before a broken Hangar is left, a road that runs under one is shut;
   - **parts:** a hauler takes an engine and plates from the Workshop to the Hangar; without a Workshop from the lift, without a Hangar to the crew by the strip; and while the Builders' yard mends something, from the yard to that;
   - **people:** shuttles between the Homes, the houses, the strip's crew and the tower, one for each, five at most: three people walk out to it and in at a door by the tower;
   - **visitors:** three skiffs from space to the tower's lower terraces, whose people walk in there too;

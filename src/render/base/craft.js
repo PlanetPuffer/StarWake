@@ -172,6 +172,13 @@ export function gear(c) {
   for (let k = 0; k < 8; k++) s.rod(hose(k / 8), hose((k + 1) / 8), 0.13, P.dark, 0.13, 4);
   for (const e of [-1, 1]) { s.rod([e * 8, 0, 6], [e * 8, 4.6, 6], 0.12, P.metal, 0.12, 4); s.box([1.4, 0.8, 0.5], [e * 8, 4.4, 5.9], P.steel); s.box([1, 0.5, 0.2], [e * 8, 4.55, 5.6], LIT.white); c.lamp([e * 8, 4.8, 5.3], 13, LIT.white); }
 }
+/** What a crew has behind two ships that stand side by side on a pad, their tails to +z: crates, a trolley, a drum, two lamps on poles. In the world's own units. */
+export function stores(c) {
+  const { s } = c;
+  crate(c, [-4.6, 0, 6.6], [2.4, 1.1, 1.3], 1); crate(c, [-1.4, 0, 6.6], [2.4, 1.1, 1.3], 2);
+  s.box([1.6, 0.7, 1.1], [2.6, 0, 6.6], TRADES[1].flat, { cut: 0.2 }); s.lathe([6.4, 0, 6.6], [[0.55, 0], [0.55, 1.4], [0.01, 1.55]], P.edge, { seg: 8 });
+  for (const e of [-1, 1]) { s.rod([e * 9.4, 0, 6.6], [e * 9.4, 2.8, 6.6], 0.08, P.metal, 0.08, 4); s.box([0.9, 0.5, 0.3], [e * 9.4, 2.7, 6.5], P.steel); s.box([0.6, 0.3, 0.12], [e * 9.4, 2.8, 6.3], LIT.white); c.lamp([e * 9.4, 2.9, 6.1], 8, LIT.white); }
+}
 /** The lift's car: a railed floor on its hangers, two boxes of freight. */
 export function liftCar(c) {
   const { s } = c;

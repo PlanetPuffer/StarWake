@@ -8,25 +8,27 @@ import { inOneGo } from '../../core/steps.js';
 import { worth } from '../../sim/base.js';
 import { flock, glowSkin, glowsOf } from './air.js';
 import { CARS, water } from './cliff.js';
-import { COATS, cart, fireCart, gear, hand, liftCar, plane, tug } from './craft.js';
+import { COATS, cart, fireCart, gear, hand, liftCar, plane, stores, tug } from './craft.js';
 import { createMovers, ease, movingSkin, road, round } from './movers.js';
 import { TAU } from './soup.js';
-import { level, offWays, timetable, traffic } from './traffic.js';
+import { SHIP_OUT, level, offShips, offWays, timetable, traffic } from './traffic.js';
 
 const DEG = Math.PI / 180, BIRDS = 110;
 const FLOCKS = [[-60, LEVEL - 24, 470, 95], [500, LEVEL + 12, 335, 62]]; // by the lift and the falls, and past the end of the strip, where a take-off goes by
 const onGround = (x, z, up = 0.3) => [x, topAt(x, z) + up, z];
 
 const people = (m) => COATS.forEach((coat, k) => m.shape(`hand ${k}`, hand(coat)));
-/** By the strip: a crew at the second pad, at the first ship that stands there or, with none, a small plane, and its cart; and a tug that tows another plane round. */
+/** By the strip: a crew at the second pad, behind and before the ships that stand there or, with none, round a small plane; a cart; and a tug that tows another plane round. */
 function crew(m, { ships }) {
-  const [x, z] = PADS[1], y = topAt(x, z) + 1, K = 0.62, spot = ([a, b]) => [x - b * K, y, z + a * K]; // (the ships are small beside the houses)
-  people(m); m.shape('gear', gear); m.shape('plane', plane); m.shape('tug', tug); m.shape('cart 0', cart(0));
-  if (!ships.some((s, i) => i % PADS.length === 1 && s.mending)) { // (what the yard has in scaffolding is not theirs)
-    m.add('gear', () => ({ at: [x, y, z], yaw: -Math.PI / 2 }), { size: K });
-    if (!ships[1]) m.add('plane', () => ({ at: [x, y, z], yaw: -Math.PI / 2 }), { size: 0.9 });
-    const jobs = [[[3.4, -1.6], [3.4, -2.6], 1], [[-2.6, -0.8], [-3.6, -0.8], 0], [[-5.4, -2], [-2.8, 1.4], 2], [[5.4, 3.6], [5.4, 7.4], 1], [[-5.4, 3], [-5.6, -6], 3], [[7.5, -1], [7.8, 5], 2], [[0.6, 14.8], [-1.4, 14.6], 0]];
-    jobs.forEach(([a, b, coat], i) => m.add(`hand ${coat}`, road([[...spot(a), 0], [...spot(b), 0.2], [...spot(b), 0.5], [...spot(a), 0.7], [...spot(a), 1]]), { period: 13 + 3 * i, phase: i * 0.29, step: 8, size: 0.72 }));
+  const [x, z] = PADS[1], y = topAt(x, z) + 1, K = 0.62;
+  people(m); m.shape('plane', plane); m.shape('tug', tug); m.shape('cart 0', cart(0));
+  const work = (spot, jobs) => jobs.forEach(([a, b, coat], i) => m.add(`hand ${coat}`, road([[...spot(a), 0], [...spot(b), 0.2], [...spot(b), 0.5], [...spot(a), 0.7], [...spot(a), 1]]), { period: 13 + 3 * i, phase: i * 0.29, step: 8, size: 0.72 }));
+  if (!ships[1]) {
+    m.shape('gear', gear); m.add('gear', () => ({ at: [x, y, z], yaw: Math.PI / 2 }), { size: K }); m.add('plane', () => ({ at: [x, y, z], yaw: Math.PI / 2 }), { size: 0.9 });
+    work(([a, b]) => [x + b * K, y, z - a * K], [[[3.4, -1.6], [3.4, -2.6], 1], [[-2.6, -3], [-2.6, -4], 0], [[-5.4, -2], [-2.8, 1.4], 2], [[4.6, 3.6], [2.6, 4.4], 1], [[-5.2, 3], [-5.4, -6], 3], [[7.5, -1], [7.8, 5], 2], [[0.6, 7.4], [-1.4, 7.2], 0]]);
+  } else if (!ships.some((s, i) => i % PADS.length === 1 && s.mending)) { // (what the yard has in scaffolding is not theirs)
+    m.shape('stores', stores); m.add('stores', () => ({ at: [x, y, z] }));
+    work(([a, b]) => [x + a, y, z + b], [[[-3.6, 5.1], [-5.4, 4.9], 1], [[0.6, 5.1], [5, 4.9], 2], [[-5, -4.9], [-3.8, -5.1], 0], [[5.2, -4.9], [3, -5.2], 1], [[7.6, 5], [6.4, 4.9], 3], [[-9.8, -1], [-9.8, 2.4], 2], [[-0.9, -5.2], [0.6, -5.2], 0]]);
   }
   m.add('cart 0', () => ({ at: onGround(-9.5, 304), yaw: 0.05 }), { size: 0.85 });
   // On the open rock between the pads and the lift: from stand to stand, and a long wait at each.
@@ -43,13 +45,14 @@ function broken({ tower, lots, spots, walls }) {
   for (const { id, sides } of SECTIONS) if (walls[id]?.broken) out.push([worth({ id: 'wall', level: walls[id].level }), ...mid(sides[0]), 16]);
   return out.sort((a, b) => b[0] - a[0]).map(([, ...at]) => at);
 }
-/** The yard's cart and four of its hands by each of the two dearest things broken, on level ground off the carts' way. */
+/** The yard's cart and four of its hands by each of the two dearest things broken, on level ground off the carts' way and clear of the ships that stand there. */
 function mending(m, state, top) {
+  const off = offShips(state);
   people(m); m.shape('fire cart', fireCart);
   for (const [x, z, wide] of broken(state).slice(0, 2)) {
     let at = null;
     for (let d = wide + 6; d < wide + 40 && !at; d += 4) for (let k = 0; k < 24 && !at; k++) { // on the south side first, where it is seen
-      const a = 90 * DEG + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 15 * DEG, p = [x + Math.cos(a) * d, z + Math.sin(a) * d], y = offWays(p, 9) ? level(top, p, 7) : null;
+      const a = 90 * DEG + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 15 * DEG, p = [x + Math.cos(a) * d, z + Math.sin(a) * d], y = offWays(p, 9) && off(p) > 7 + SHIP_OUT ? level(top, p, 7) : null;
       if (y !== null && Math.abs(y - topAt(...p)) < 1) at = [p[0], y, p[1]];
     }
     if (!at) continue;
