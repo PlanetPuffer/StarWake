@@ -1,0 +1,95 @@
+# The Devilfish: a great horned ray that never stops
+
+It takes the Leviathan's place: the same sectors, the same place in the pay, the same key (`Tab+-`).
+
+The owner, 26 December: on the Leviathan, "Honestly it looks very wormy and the attacks are so simple"; "I don't want it to throw
+rocks, I feel like that's too flimsy"; "We need more ways they attack would be great"; "No going dark - that's the Ghost's ability";
+"I like the new Ray D1 with its attacks. Can we use more of the original Rays design? For its tail, we can make it so it's a ranged
+attack ... Same for its wings, no more detaching and reattaching"; and on the fourth round, with its film: "Yeah let's build this
+leviathan into the ray - rename it something else."
+
+The drawing is round four of `docs/mockups/leviathan-look` on the branch `leviathan-look`. This file turns it into rules. **The name is a
+proposal**: "Devilfish" is the old word for a manta. Shown to the player it stands in one place a kind: `BOSS_NAMES` (`src/ui/messages.js`)
+for the bar and the comms, `encounterfacts.js` for the guide. Everything else calls it by its role, `devilfish`.
+
+# 1. The look
+
+445 across, 500 long with its tail, one warship of the ship kit (`src/gen/warships/devilfish.js`, drawn by `warship.js` as the other
+warship bosses are): one mesh, 17 moving parts, about 26,000 triangles.
+
+- Two long slim horns, two lengths each, turning level from the hull; seven guns along the front of each wing, each with a mouth that
+  lights; sixteen red feathers lapped behind each wing; a tail of three lengths with a lit eye between three red fins; a red keel; pale plates.
+- **The two marks against the drawing, mended.** Its burns read as camouflage: they were the ship kit's scattered scorch marks, and it
+  has none now. It is hurt only where a part tore off or its hull opens, at few places, each a dark hole with embers. Tail up and horns
+  forward it called a scorpion to mind: its horns now shut into one prow before its tail rises, and the tail rises in one long shallow
+  arc with its wings held high, never curled over its back.
+
+# 2. How it moves: the wheel
+
+It is always flying, and always round whoever it goes for (you, but for an attack that is a squadmate's). A round, about 14 s:
+
+1. **The turn:** banked, its back to you, from 330 out drawing in to 230, a good half circle.
+2. **Over:** across you, 62 over your back.
+3. **Down:** on past, below your level, and about.
+4. **Under:** back beneath you, 62 under, and up and out into the next turn, the other way round.
+
+170 a second over what you fly, 110 at its tightest, never under 90. Its wings beat, faster the harder it works. To fire ahead it comes round
+onto you and comes on; it is never still and never turns on the spot. It flies by a rule of its own (`devilfishflight.js`): a heading that
+turns so fast and no faster, and a roll that follows the turn. It keeps clear of rocks and bodies as any ship does.
+
+| What it lost | How it flies |
+|---|---|
+| an outer wing | turns a third wider to that side: the wheel has a slow side |
+| both horns | it no longer comes close: over and under at 150, the turn at 380, more ripples |
+| both outer wings | no more wheel: straight at you, on past, about, and again |
+
+# 3. The attacks
+
+Stages at 100, 60 and 30% of its hull. Harm is before the sector's scale. A stock ship that does not boost does 20 units from level in
+0.8 s, 30 in 1.0 s, 40 in 1.2 s; **no way out needs a boost.**
+
+| Attack | Stage | You see | It does | You do | With the part gone |
+|---|---|---|---|---|---|
+| **Ripple** | 1 | a wing lifts, its guns light from the root out, one stays dark: 0.9 s | seven guns in that order over 0.5 s, 7 bolts each: a sheet of lanes 34 apart, 330 fast, reach 700, 4 each. Stage 2: the other wing 1.6 s later | the dark gun's lane, at most 30 from you; or over or under | outer wing: three guns, none dark, clear beyond them |
+| **Drill** | 1 | 1,000 off it lines up and starts to roll, six guns lit: 1.2 s | at you at 170, rolling 80° a second, both wings firing 2.4 s: two lanes that turn round a middle laid 60 to one side of you and drifting on that way at 40; 380 fast, 4 each | go with the middle, or outside its tips | outer wing: that lane is half as wide |
+| **Horns** | 1 | at a close pass they swing wide, inner edges lit: 0.9 s | shut in 0.3 s: level, 240 across, 30 thick, to 180 ahead: 30, thrown 60. Stage 2: it may hold instead: 12, then 6 a second, 3 s at most | over or under. Held: boost, or 60 of damage into that horn, from anyone | one: half as wide, no hold. Both: none |
+| **Lance** | 1 | whoever sits in the 40° behind its tail, 120 to 900 off, for 0.7 s: the fins spread, light runs to the eye, a thin line follows them 1.5 s, still for the last 0.8 | one beam down that line, 0.6 s, 9 thick, reach 900: 40. Stage 3: it sweeps once, level, 15° in 0.8 s | aside once the line is still; of a sweep, over or under | tail: none |
+| **Whip** | 1 | horns shut, the tail rises, its eye gathers: 1.2 s | lashes for 1.8 s: a flat ribbon that weaves 200 from bend to bend, 300 fast, reach 900, 4 a bolt | over or under | tail: none |
+| **Cross** | 2 | both wings forward, all guns lit: 0.9 s | each wing fires across to your other side; the two walls meet at you as one with holes 48 wide; three times, 1 s apart, the holes half a step on. 320 fast, 4 each | from hole to hole, or over | outer wing: that side is open past 150 |
+| **Breach** | 2 | it dives under you, an amber light on your belly, white as the place is fixed: 1.6 s, then 1.6 s to rise | straight up through that place: 40, thrown 80 | across the bar of light | both horns: narrower, 25 |
+| **Noose** | 2 | a wing tip burns: 1 s | once round where you will be, 180 out at 230, drawing a line of fire 32 high; closed, it draws tight in 2.2 s: 24 | over or under at any time, or out of the mouth | both outer wings: none |
+| **Shears** | 3 | horns wide, a thin line from each: 1 s | a beam from each, 9 thick, reach 900, 35° out either side; they shut in 1.8 s where you were: 30 | over or under | a horn: one beam. Both: none |
+| **Wrap** | once at 60%, then stage 3 | from 900 off it rolls on its side, everything lit: 2.4 s, **the one attack said in the middle of the screen** | at 280, steering no more for the last 500 (1.8 s); horns and wings shut on the place you were: 70. Then 3 s straight with its joints open: half as much again to its hull | out over its back, 40 | each horn or wing gone is a gap |
+
+**Never a fixed round.** Free to attack, it scores those it has: the right distance and side, the part whole, how long since each was
+used; its last two are out, so it never does the same twice running. One at a time in stage 1; in stage 3 a second may start while a first ends, never two you leave the
+same way (whip, shears, horns, a level ripple).
+
+**Who they are for** (`bossquarry.js`): the lance whoever is behind it; the horns whoever it passes; the ripple, whip, cross, drill, breach
+and noose you, one in four a squadmate; the shears and the wrap you. Anyone in the way of any is hurt. Sitting far off brings the drill,
+the whip, the shears and the wrap, as hard as near; sitting behind brings the lance.
+
+# 4. Parts
+
+| Part | Role | Strength, of a hull of 1,480 | Lost |
+|---|---|---|---|
+| each horn | `rayhorn` | 120 | see the tables; a dark stump |
+| each outer wing, four guns | `raywing` | 130 | see the tables; a red joint, and it turns wide that way |
+| the tail | `raytail` | 100 | no lance, no whip |
+
+Any order, or none: they guard nothing, and its hull can be hurt by any gun from first to last. A part lost tears a share off the hull.
+Hull 1,480, knee and free share as the Leviathan's to start from, then measured: the Leviathan's bands hold for it, and none is loosened.
+
+**How it dies.** In the wheel: one wing stops beating, the turn tightens to a spin, and it winds in on itself and breaks.
+
+# 5. What goes, what stays
+
+Goes: the Leviathan's head, segments and nodes, its trail, its wake, charge, lunge, bite and spit, their sounds, words, tools and tests.
+Stays: the acid cloud and the globs, which are the Ovarch's and your spore pods'. A save that names the Leviathan (kills, the guide, records) names
+the Devilfish from the next time it is read.
+
+# 6. Steps, one PR
+
+1. This, the hull and how it moves, the old boss gone, saves. 2. The attacks. 3. Balance, squadmates, parts. 4. Sounds, words, film, review.
+
+# Built
