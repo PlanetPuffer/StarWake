@@ -5381,6 +5381,7 @@ export const SCENARIOS = {
         { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(6), open, FRAMES(200), { shot: '1-arrive' },
         by(9, 5, 24), { shot: '2-near' }, by(0, 3, 22, 'e.guarding.left = 6; e.guarding.open = 1'), FRAMES(3), by(4, 3, 22), { shot: '3-star' }, by(-10, 6, -22), { shot: '4-behind' },
         FRAMES(500), { shot: '5-fight' }, by(10, 5, 26, 'e.dmg.shield = 0; e.dmg.hull = e.dmg.hullMax * 0.3'), FRAMES(3), by(-10, 5, 26), { shot: '6-hurt' },
+        by(-12, 4, 20), { call: `(() => { const sw = starwake, s = sw.sim, e = s.enemies.find((x) => x.plan.role === 'oldguard'); for (let i = 0; i < 900 && !(e.guarding.glows > 0.8); i++) sw.advance(1 / 60); return e.guarding.glows > 0.8 ? 'ok' : 'FAIL: no thorns'; })()` }, by(-12, 4, 20), { shot: '6b-thorns' },
         { call: `(() => { const s = starwake.sim, e = s.enemies.find((x) => x.plan.role === 'oldguard'); s.projectiles.spawn({ pos: e.flight.position.clone().add({ x: 0, y: 7, z: 0 }), vel: e.flight.velocity.clone().add({ x: 0, y: -420, z: 0 }), damage: 1e6, owner: 'player', life: 1, radius: 0.6 }); return 'ok'; })()` },
         FRAMES(200), by(-10, 5, 26), { shot: '7-voice' }, FRAMES(420), by(-10, 5, 26), { shot: '8-free' }, FRAMES(180), { shot: '9-lit' },
       ];

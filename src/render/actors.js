@@ -18,6 +18,7 @@ import { flightWant } from './playership.js';
 import { openPlates, wholeWings } from '../gen/shipkit/starwake.js';
 import { raidersAhead } from './raidersahead.js';
 import { grazerLamps, grazerWake } from './grazerwake.js';
+import { thornLight } from './thornlight.js';
 import { wardenSigns } from './wardenwash.js';
 import { landerLook } from './landerlook.js';
 import { createLanderShields } from './landershield.js';
@@ -180,6 +181,7 @@ const broodLook = (ship) => (ship.brood ? { stage: ship.brood.stage, own: true }
  * How each creature, lit ground target, lit boss part and glowing raider moves and glows, per frame: `t` is the time,
  * offset per ship so they do not beat together.
  */
+const THORN_BLAZE = 9;
 const LOOKS = {
   rammer(ship, mesh, t) { // it glows as it closes on you (its charge), flickering faster the nearer it comes
     const { charge } = ship.ai;
@@ -220,6 +222,9 @@ const LOOKS = {
   scavenger(ship, mesh, t) { // its maw burns hotter for what it has chewed, and it fattens with its hoard
     mesh.scale.setScalar(hoardSwell(ship));
     mesh.userData.setHeat(mawHeat(ship, t));
+  },
+  rival(ship, mesh, t) { // the living hull on the old guard blazes as its thorns are due (see lastwatch.js)
+    if (ship.guarding) mesh.userData.setHeat(ship.guarding.glows * (THORN_BLAZE + 2 * Math.sin(t * 34)));
   },
   launcher(ship, mesh) { // its rack of nine as it empties, the blade in its mouth from its spin-up through its burst, its lamps out while jammed
     const { ai } = ship;
@@ -1004,6 +1009,7 @@ export function* buildActors(sim, root, shade = null) {
           grazerWake(entry, dt, sim.terrain, effects);
           grazerLamps(entry, dt, effects);
         }
+        if (ship.guarding) thornLight(entry, dt, effects);
         if (ship.role === 'warden') wardenSigns(entry, dt, sim.terrain, effects);
         if (LOOKS[ship.role]) LOOKS[ship.role](ship, mesh, time + ship.id, sim.time);
         if (ship.ai?.walker) stalkers.update(entry, dt, time, sim.terrain?.surfaceAt ?? null);

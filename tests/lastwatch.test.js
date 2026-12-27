@@ -9,6 +9,7 @@ import { advanceRun, createRun, routeCards } from '../src/sim/run.js';
 import { WATCH_MIX, offerStory } from '../src/sim/storycard.js';
 import { RELICS, relicsOf } from '../src/sim/storyrelics.js';
 import { voyageAfter } from '../src/sim/voyage.js';
+import { thornLight } from '../src/render/thornlight.js';
 import { phaseLabel } from '../src/ui/hud.js';
 import { arrivalGoal, messageFor } from '../src/ui/messages.js';
 import { DT, controls } from './simkit.js';
@@ -169,6 +170,19 @@ test('the living hull on him wakes as he is hurt: near him it glows, then throws
   assert.ok(winds.length >= 2 && thrown.length >= winds.length - 1);
   thrown.forEach((e, i) => assert.ok(Math.abs(e.at - winds[i].at - THORNS.wind) < 2 * DT));
   assert.equal(his(far, held(far, [0, 0, THORNS.near + 60], 12, { hurt: 0.7 }), 'thornWind').length, 0);
+});
+
+test('the thorns are seen coming: a green light on the grown side of him that swells till they fly', () => {
+  const him = guard(watchSim()), entry = { ship: him, mesh: { position: him.flight.position, quaternion: him.flight.quaternion }, own: {} };
+  const shown = (glows) => {
+    const out = [];
+    him.guarding.glows = glows;
+    thornLight(entry, 1, { lamp: (p, size) => out.push({ x: p.clone().sub(him.flight.position).applyQuaternion(him.flight.quaternion.clone().invert()).x, size }) });
+    return out;
+  };
+  assert.deepEqual(shown(0), []);
+  const [low] = shown(0.1), [high] = shown(1);
+  assert.ok(low.x < 0 && high.size > 2 * low.size);
 });
 
 test('nearly beaten he presses you: a second slug on the heels of each, its rails alight before it too', () => {

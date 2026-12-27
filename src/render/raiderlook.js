@@ -59,6 +59,8 @@ export function raiderLook(plan, palette, role) {
     paints,
     /** Whether what heats it (playership.js setHeat) is a furnace, seen between its plates. */
     furnace: tone === 'boss',
+    /** …or the living hull grown over it, whose light swells in its seams (the old guard's, as its thorns are due). */
+    grown: role === 'oldguard',
     /** A version of it as built (kitship.js assembleKitShip): as much of its paint given off as it needs, and as many rings as its bounty has. */
     dress(v) {
       v.hull.material.userData.u.uFill.value = hard ? HARD_FILL : FILL[tone];

@@ -38,8 +38,8 @@ export const shipOf = (held) => ({ plan: planShip(createRng(4), 'oldguard', null
  */
 export const POST = Object.freeze({ lasts: 6, rests: 14, opens: 0.55, round: 1.15, takes: 0.25, turns: 0.5, draws: 500 });
 
-/** His post as it stands: `open` how far (0 to 1), `left` the seconds it has yet to be held, `wait` those until it can be again, and how far it `draws`. */
-export const createPost = (wait = 0) => ({ open: 0, left: 0, wait, draws: POST.draws });
+/** His post as it stands: `open` how far (0 to 1), `left` the seconds it has yet to be held, `wait` those until it can be again, and how far it `draws`; and how far the living hull on him `glows` for its thorns (0 to 1: lastwatch.js). */
+export const createPost = (wait = 0) => ({ open: 0, left: 0, wait, draws: POST.draws, glows: 0 });
 
 /** One step of `post`, taken up when it may be and he `wants` to: true on the step he does. */
 export function stepPost(post, wants, dt) {

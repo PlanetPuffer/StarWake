@@ -68,6 +68,7 @@ export function createLastWatch(sim, foe, { emit, free, light, thorns }) {
   };
   /** The living hull on him a step on (see THORNS): a stun or his star stops nothing of it. */
   function stepThorns(dt) {
+    foe.guarding.glows = wind > 0 ? 1 - wind / THORNS.wind : 0;
     if (wind > 0) {
       if ((wind -= dt) <= 0) {
         rest = THORNS.every;
@@ -103,7 +104,7 @@ export function createLastWatch(sim, foe, { emit, free, light, thorns }) {
       if (m.done) return;
       Object.assign(m, { done: true, won: true, saved: 1, beaten: 0 });
       foe.holdUntil = Infinity;
-      foe.guarding.left = 0;
+      foe.guarding.left = foe.guarding.glows = 0;
       emit({ type: 'guardBeaten', id: foe.id });
     },
     step(dt) {
