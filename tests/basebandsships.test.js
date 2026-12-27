@@ -1,31 +1,33 @@
 // The rest of tests/basebands.test.js, beside it so that no file takes long: everything built, the base's own ships with it, and what one more gun is worth.
+// Its fights are samples, which machines share: many of them, as chance is wide in a few (24 fights of one base came out two or three wins apart by their seeds alone).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BARE, BASES, withMore } from './basefightkit.js';
-import { atLeast, atMost, flown, share } from './basepilots.js';
+import { atLeast, atMost, flownSample, share } from './basepilots.js';
 
-const won = (r) => r.won;
+const won = (r) => r.won, LATE = [8, 12];
+const alone = flownSample('alone', 'away', BASES.full, LATE, 24), without = flownSample('alone without ships', 'away', BARE, LATE, 24), weak = flownSample('weak', 'weak', BASES.full, LATE, 6);
+const none = flownSample('no more guns', 'average', BASES.walled, [12], 12), more = [['fieldgun', 3], ['beamtower', 2]].map(([id, n]) => [id, flownSample(id, 'average', withMore(BASES.walled, id, n), [12], 12)]);
 
 // The owner, 26 December 2026, of everything built: "if all is bought, then we need to make it win 18-20 fights without me. There is a reason for the
 // upgrades we are spending so much on, right?" (of 24). Till then everything built had to be lost by who sat out (9 in 10) and to destroy 55% of the force at most.
-test('everything built, its ships too, holds alone most of the time (18 to 20 of 24), at sectors 8 and 12, more than without its ships', () => {
-  const all = flown('away', BASES.full, [8, 12], 16);
-  atLeast(all, won, 0.62);
-  atMost(all, won, 0.94);
-  assert.ok(share(all, won) > share(flown('away', BARE, [8, 12], 8), won));
+test('everything built, its ships too, holds alone 18 to 20 times in 24, at sectors 8 and 12, more than without its ships', () => {
+  const all = alone();
+  atLeast(all, won, 0.67);
+  atMost(all, won, 0.92);
+  assert.ok(share(all, won) > share(without(), won));
 });
 
 test('a weak pilot with everything built wins, and still destroys a good part of the force himself (a fifth)', () => {
-  const all = flown('weak', BASES.full, [8, 12], 6);
-  atLeast(all, won, 0.9);
-  atLeast(all, (r) => r.yours, 0.2);
+  atLeast(weak(), won, 0.9);
+  atLeast(weak(), (r) => r.yours, 0.2);
 });
 
 test('no gun makes a base worse: field guns and beam towers beside the free two, behind a whole wall, leave an average pilot at 12 more of his tower, and no fewer fights won', () => {
-  const none = flown('average', BASES.walled, [12], 12);
-  for (const [id, n] of [['fieldgun', 3], ['beamtower', 2]]) {
-    const more = flown('average', withMore(BASES.walled, id, n), [12], 12);
-    assert.ok(share(more, (r) => r.tower) > share(none, (r) => r.tower) + 0.05, `${id}: tower ${share(none, (r) => r.tower).toFixed(2)}, then ${share(more, (r) => r.tower).toFixed(2)}`);
-    assert.ok(share(more, won) >= share(none, won), `${id}: won ${share(none, won).toFixed(2)}, then ${share(more, won).toFixed(2)}`);
+  const tower = share(none(), (r) => r.tower), wins = share(none(), won);
+  for (const [id, fights] of more) {
+    const all = fights();
+    assert.ok(share(all, (r) => r.tower) > tower + 0.05, `${id}: tower ${tower.toFixed(2)}, then ${share(all, (r) => r.tower).toFixed(2)}`);
+    assert.ok(share(all, won) >= wins, `${id}: won ${wins.toFixed(2)}, then ${share(all, won).toFixed(2)}`);
   }
 });
