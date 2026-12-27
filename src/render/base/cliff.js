@@ -37,10 +37,10 @@ export function lift(c) {
     hang(c, [-13, -1.4, 2], [-13, -1.4, 30], 8, 0.5);
   });
 }
-/** Where on its bridge a shuttle may land: [x, z]. */
-export const BRIDGE = (([x, , z]) => [x, z])(LIFT.put([0, 0, 22]));
-/** Where a ferry lies, on the side `e` of the bridge, clear of the rock: [x, y, z]. */
-export const berthBy = (e) => LIFT.put([e * 39, 2.5, 46]);
+/** Where on its bridge a hauler stands, the two places by it where a freighter lies, on the side `e`, clear of the rock, and where its freight is set down there: { at, yaw }, { at, yaw }, [x, y, z]. */
+export const BRIDGE = { at: LIFT.put([0, 0.8, 4]), yaw: LIFT.yaw };
+export const berthBy = (e) => ({ at: LIFT.put([e * 39, 2.5, 46]), yaw: LIFT.yaw });
+export const stackBy = (e) => LIFT.put([e * 6, 0.8, 31]);
 /** What of it a tree would stand in: [x, z, how far round]. */
 export const CLEAR = [[LIFT, -31, 62, 18], [LIFT, 0, 69, 26], [LIFT, 28, 66, 16], [LIFT, 0, 0, 20], [LIFT, 0, 30, 20], [FALLS, 0, 54, 26], [FALLS, 0, 84, 16], [FALLS, 0, 6, 16]].map(([{ put }, x, z, r]) => { const p = put([x, 0, z]); return [p[0], p[2], r]; });
 const RUNS = [0.03, 0.17, 0.44, 0.56, 0.71, 0.93], RUN = 0.065; // when in their round the cars change places, after waits of no one length, and how long that takes
