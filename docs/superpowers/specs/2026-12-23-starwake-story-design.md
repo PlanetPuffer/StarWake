@@ -397,7 +397,7 @@ Answered: the story *(Owner: "I like the story")*, its theme (beacons, not lamps
 closing line, "We all came here on one ship. The gates are the road it left.", shows once all four are heard, so the chapter
 comes to an end of its own. Nothing hints at a sector, a page, a relic or a later chapter.
 
-**The switch.** `CHAPTERS_OUT` in `src/sim/voyage.js`: how many chapters are out, 1 today. A chapter not out has no recordings
+**The switch.** `CHAPTERS_OUT` in `src/sim/voyage.js`: how many chapters are out. A chapter not out has no recordings
 and is not in the log at all, whatever your rank. PRs 4, 5, 6 and 8 each raise it by one. PR 3 leaves it, and sets
 `voyage.done` as its sector is won: that alone brings chapter 1's page and relic into the log.
 

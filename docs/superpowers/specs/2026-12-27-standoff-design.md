@@ -102,7 +102,7 @@ curves), one plainly Hegemony (dark and orange, slabs), with its own engine. To 
 | Fire | The one that fires kicks back, its jaws open, light runs along its coils and its breech glows; then it settles |
 | Boost | Fold, close in on your sides and stream 3 further back; out again as you let go |
 | Leave them alone | Drift each in its own time; look themselves over in turn, breech open, every 11 s; point where you steer |
-| Meet somebody | Open while an enemy is within 260 or so; the one on that side turns its head to whoever comes within 170 |
+| Meet somebody | Open while an enemy is within 420; the one on that side turns its head to whoever comes within 170 |
 | End a fight | Roll once round, one after the other, and fold |
 | Launch, land, jump | One gun over your tail; they part a second after you have the stick |
 
@@ -126,7 +126,7 @@ that is not your enemy. A boss's shut parts and armour stop it as they stop any 
 | The Shepherd's or a brood's pack | They join no pack and take no orders from its perks. The pack circles 25 to 35 out, well past them |
 | The wreck drones, and the living hull's menders | Never out together: one relic is fitted at a time, and the living hull comes before this one is yours |
 | A barrier, point defence, the squad's beams | The barrier stands 26 ahead of your nose, well past their muzzles; the others start at your hull or your mates' and hit only enemies |
-| A swarm | Nothing special: the blast takes those near the one you shoot, and its 4 seconds keep it from clearing the wall for you |
+| A swarm | Its command drones alone take a mark; the blast on one takes the drones near it |
 | A planet | They fly and fire as in space, at ground targets too, and rise over ground that their side of the ship would dip them into |
 | The Nightjar's cloak, or the module's | They fade with you and hold fire: a shot would give you away |
 

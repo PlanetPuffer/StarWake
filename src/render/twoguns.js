@@ -25,6 +25,7 @@ export function* twoGunShapes() {
   }
 }
 
+const NO_HANDS = Object.freeze({ fire: false, aimDir: new THREE.Vector3() });
 const RINGS = 24, THICK = 0.026;
 const LONG = 0.62;              // seconds a blast's rings take to go out
 const MARK = { from: 1.75, to: 1.25, in: 0.25, light: 0.9 }; // a mark's ring, in radii of what it is on: drawn in as it lands
@@ -80,6 +81,7 @@ export function createTwoGunsView(sim, scene, effects, drawnAt) {
   rings.name = 'two guns rings';
   scene.add(rings);
   const blasts = Array.from({ length: 2 }, () => ({ at: new THREE.Vector3(), born: -Infinity, wide: 0 }));
+  const stood = new THREE.Vector3(), slid = new THREE.Vector3(); // where your ship was drawn as they were placed; how far it is drawn from there
   let flame = 0.3, last = 0, opacity = 1;
 
   function ring(at, radius, color, light, camera, angle, over = 0) {
@@ -91,7 +93,18 @@ export function createTwoGunsView(sim, scene, effects, drawnAt) {
     rings.setColorAt(rings.count++, _c.copy(color).multiplyScalar(light));
   }
 
-  return {
+  /** Your ship may be drawn from where it is, dropping out of a jump, or not at all. */
+  function follow() {
+    const ship = drawnAt(sim.player);
+    slid.copy(ship.position).sub(stood);
+    stood.copy(ship.position);
+    for (const v of views) {
+      v.holder.position.add(slid);
+      v.holder.visible = sim.player.alive && ship.visible !== false;
+    }
+  }
+
+  const view = {
     /** Gun `i`'s shot is away, from `pos`: its flash and a wisp of smoke. */
     shot(i, pos, quality) {
       effects.muzzle(null, pos, COLORS[i]);
@@ -103,13 +116,23 @@ export function createTwoGunsView(sim, scene, effects, drawnAt) {
       const b = blasts[0].born <= blasts[1].born ? blasts[0] : blasts[1];
       b.at.copy(pos);
       b.wide = wide;
-      b.born = sim.time;
+      b.born = sim.twoGuns.time;
       effects.flame(pos, WHITE, wide * 0.2, 0.07);
       for (const i of [0, 1]) for (let n = quality === 'high' ? -2 : 0; n <= (quality === 'high' ? 2 : 0); n++) {
         const a = n * 0.52, s = i ? 1 : -1;
         effects.bounceSpark(_p.set(s * Math.cos(a), Math.sin(a), 0).multiplyScalar(wide * 0.2).add(pos), HOT[i]);
       }
     },
+    /** The frames of a jump out, when the sim stands still: they come in and join, by your ship as it is drawn. */
+    tow(dt) {
+      const { player } = sim;
+      sim.twoGuns.step(dt, NO_HANDS, player.primary.shot);
+      view.update(1, dt, opacity);
+      stood.copy(player.flight.position);
+      follow();
+    },
+    /** Whether `object` is one of them, for the tunnel, which you fly alone. */
+    has: (object) => views.some((v) => v.holder === object),
     /** `alpha`: how far between the sim's last two steps; `see`: how solid you are drawn (cloaked, less than 1). */
     update(alpha, dt, see) {
       const { player } = sim, speed = player.flight.velocity.length();
@@ -117,8 +140,6 @@ export function createTwoGunsView(sim, scene, effects, drawnAt) {
       last = speed;
       for (let i = 0; i < 2; i++) {
         const g = guns[i], v = views[i], st = v.state;
-        v.holder.visible = player.alive;
-        if (!player.alive) continue;
         v.holder.position.lerpVectors(g.prev, g.pos, alpha);
         v.holder.quaternion.slerpQuaternions(g.prevQuat, g.quat, alpha);
         st.act = g.act;
@@ -139,10 +160,12 @@ export function createTwoGunsView(sim, scene, effects, drawnAt) {
         }
       }
       opacity = see;
+      stood.copy(drawnAt(player).position);
     },
-    /** The rings turned to `camera`, once that is placed. */
+    /** Once your ship and `camera` are placed: they go where it is drawn, and the rings turn to you. */
     draw(camera) {
-      const { time } = sim;
+      if (sim.phase !== 'warped') follow();
+      const { time } = sim.twoGuns;
       rings.count = 0;
       for (const m of marks) {
         if (m.until <= time || !m.ship.alive || m.ship.hidden) continue;
@@ -172,4 +195,5 @@ export function createTwoGunsView(sim, scene, effects, drawnAt) {
       rings.dispose();
     },
   };
+  return view;
 }

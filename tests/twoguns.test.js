@@ -224,13 +224,12 @@ test('they are one gun over the tail as a sector begins and to land, and come ou
   assert.deepEqual(guns.map((g) => g.fired), before, 'and hold their fire');
 });
 
-test('the same swing whatever the frame rate, and one step makes no garbage worth the name', () => {
+test('the same swing whatever the frame rate', () => {
   const swing = (dt) => {
     const sim = flown('wayfarer'), f = sim.player.flight, turn = new Vector3(0, 1, 0);
-    sim.time = 5;
+    sim.twoGuns.time = 5;
     for (let t = 0; t < 2 - 1e-9; t += dt) {
       f.quaternion.multiply(sim.twoGuns.guns[0].quat.clone().setFromAxisAngle(turn, (t < 1 ? 1.2 : 0) * dt));
-      sim.time += dt;
       sim.twoGuns.step(dt, controls(sim), sim.player.primary.shot);
     }
     return sim.twoGuns.guns.flatMap((g) => [g.x, g.y, g.z, g.yaw, g.roll]);
@@ -264,4 +263,45 @@ test('the relic: found in the third chapter, one of those fitted at a time, save
   assert.equal(sectorOptions(run).sector.twoGuns, true);
   assert.equal(sectorOptions({ ...run, voyage: { ...run.voyage, relic: 'gatekey' } }).sector.twoGuns, undefined);
   assert.equal(flown('wayfarer', { guns: false }).twoGuns, null);
+});
+
+test('drawn, they go where your ship is drawn: dropping in behind its place, hidden with it, and joined over its tail into a jump and the tunnel', async () => {
+  const { Group, Object3D, PerspectiveCamera } = await import('three'), { createTwoGunsView } = await import('../src/render/twoguns.js');
+  const sim = flown('wayfarer'), group = new Group(), ship = new Object3D(), camera = new PerspectiveCamera(), f = sim.player.flight, { joined } = berthOf(sim.player.plan);
+  fly(sim, 3, () => ({}));
+  const view = createTwoGunsView(sim, group, {}, () => ship), holders = [0, 1].map((i) => group.getObjectByName(`two guns ${i}`));
+  const beside = () => holders.map((h) => h.position.clone().sub(ship.position).applyQuaternion(f.quaternion.clone().invert()));
+  const there = sim.twoGuns.guns.map((g) => local(sim, g.pos));
+  for (const back of [0, 280]) {
+    ship.position.copy(f.position);
+    view.update(1, DT, 1);
+    ship.position.add(new Vector3(0, 0, back).applyQuaternion(f.quaternion));
+    view.draw(camera);
+    beside().forEach((at, i) => assert.ok(at.distanceTo(there[i]) < 1e-3, `${back} back: ${at.toArray()} for ${there[i].toArray()}`));
+  }
+  ship.visible = false;
+  view.draw(camera);
+  assert.ok(holders.every((h) => !h.visible));
+  ship.visible = true;
+  sim.phase = 'warped';
+  for (let i = 1; i <= 90; i++) {
+    ship.position.copy(f.position).add(new Vector3(0, 0, -5 * i).applyQuaternion(f.quaternion));
+    view.tow(DT);
+    if (i % 2) view.draw(camera);
+  }
+  assert.equal(sim.twoGuns.joined, 1);
+  beside().forEach((at, i) => assert.ok(at.distanceTo(new Vector3((i * 2 - 1) * joined[0], joined[1], joined[2])) < 0.1, `${at.toArray()}`));
+  assert.ok(holders.every((h) => h.visible && view.has(h)));
+  view.dispose();
+});
+
+test('another ship taken aboard a capital: they fly where that one has room', () => {
+  const sim = flown('mattock');
+  fly(sim, 3, () => ({}));
+  sim.player.landing = { phase: 'aboard', cap: null };
+  assert.equal(sim.changeShip(shipStats(startingProgress(3), 'starwake'), sim.loadout, []), true);
+  sim.player.landing = null;
+  fly(sim, 4, () => ({}));
+  const { out } = berthOf(sim.player.plan);
+  for (const g of sim.twoGuns.guns) assert.ok(Math.abs(g.side * g.x - out[0]) < 1, `${g.x.toFixed(2)} for ${out[0]}`);
 });

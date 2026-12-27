@@ -22,6 +22,7 @@ export function reflectBolt(bolt, at, dir, rule, source, owner = 'enemy', kind =
   bolt.taper = null; // turned back, it keeps what it struck with
   bolt.damageKind = kind;
   bolt.pierce = 1;
+  bolt.twin = -1; // one of the two guns' marks nobody now
   bolt.burst = 0; // a shell turned back must strike, as any shot of yours
   bolt.clearOf = null; // and may strike the hull it left
   bolt.hits.length = 0;

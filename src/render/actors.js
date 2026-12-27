@@ -1122,8 +1122,10 @@ export function* buildActors(sim, root, shade = null) {
     struck: wreckage.struck,
     soloPlayer() {
       const p = ships.get(sim.player.id).mesh;
-      for (const child of group.children) child.visible = child === p;
+      for (const child of group.children) child.visible = child === p || Boolean(twoGuns?.has(child));
     },
+    /** A frame of the jump out, your ship drawn where it is now (view.js): what flies with it comes too. */
+    tow: (dt) => twoGuns?.tow(dt),
     dispose() {
       for (const id of [...ships.keys()]) removeShip(id);
       fins.dispose();

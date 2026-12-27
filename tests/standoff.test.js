@@ -18,7 +18,7 @@ import { SPECIAL_KINDS } from '../src/sim/sectormix.js';
 import { ANGER, ANSWERS, GAP, HALF, HOLD_TIME, ROOM, SHIPS, START_OFF, STRIKES, layStandoff, offLine, planStrikes } from '../src/sim/standoff.js';
 import { STANDOFF_MIX, offerStory } from '../src/sim/storycard.js';
 import { fillTerritory } from '../src/sim/territory.js';
-import { CHAPTERS_OUT, voyageAfter } from '../src/sim/voyage.js';
+import { voyageAfter } from '../src/sim/voyage.js';
 import { createSim } from '../src/sim/world.js';
 import { raidersAhead } from '../src/render/raidersahead.js';
 import { phaseLabel } from '../src/ui/hud.js';
@@ -164,7 +164,6 @@ test('its card: dealt once the third chapter is out, on every second sector from
   const voyage = { heard: 12, done: 2, rank: 6 };
   const at = (sector, mates = []) => ({ ...createRun(12, [], 'wayfarer', 'compact', {}, 0, [], mates), sector, route: Array(sector - 1).fill(0) });
   const offered = (sector, out, mates) => { const run = at(sector, mates); return offerStory(routeCards(run), { run, k: sector + 1, voyage, out, mates: mates?.length }).filter((c) => c.mix.kind === 'standoff'); };
-  if (CHAPTERS_OUT < 3) for (const s of [4, 5, 6]) assert.equal(offered(s, CHAPTERS_OUT).length, 0, 'the chapter is not in the game yet');
   assert.deepEqual([3, 4, 5, 6, 7].map((s) => offered(s, 3).length), [0, 1, 0, 1, 0]);
   const [card] = offered(4, 3);
   assert.deepEqual([card.mix.wing, card.territory.kind, card.boss, card.twist], [0, 'open', null, null]);
@@ -256,8 +255,8 @@ test('its card brings only the mates still fit: one shot down in the sector just
   const mates = matesAt('compact', 'regular', 3), run = { ...createRun(12, [], 'wayfarer', 'compact', {}, 0, [], mates), sector: 4, route: Array(3).fill(0) };
   const wing = (log) => offerStory(routeCards(run), { run, k: 5, voyage: { heard: 12, done: 2, rank: 6 }, out: 3, mates: fitMates(run, log).length }).find((c) => c.mix.kind === 'standoff').mix.wing;
   assert.deepEqual([wing({}), wing({ [mates[0].id]: { downed: true } })], [3, 2]);
-  // The route's own cards say so too, once the chapter is in the game.
-  if (CHAPTERS_OUT >= 3) assert.equal(routeCards(run, undefined, { [mates[0].id]: { downed: true } }, run.home, { heard: 12, done: 2, rank: 6 }).find((c) => c.mix.kind === 'standoff').mix.wing, 2);
+  // The route's own cards say so too.
+  assert.equal(routeCards(run, undefined, { [mates[0].id]: { downed: true } }, run.home, { heard: 12, done: 2, rank: 6 }).find((c) => c.mix.kind === 'standoff').mix.wing, 2);
 });
 
 test('your squadron flies it with you, all of them named, and brings bigger strikes', () => {

@@ -8,7 +8,7 @@
 import { Euler, Quaternion, Vector3 } from 'three';
 import { MOUTH } from '../gen/shipkit/twoguns.js';
 
-export const TWO_GUNS = { // not frozen: tests/tools/storygifts.mjs tries other numbers
+export const TWO_GUNS = Object.freeze({
   every: 0.5,    // seconds between their shots, taken in turn
   reach: 450,    // the furthest they fire at anything
   shot: 0.005,   // a shot's harm, as a share of what your main gun does in a second if every shot lands
@@ -16,7 +16,7 @@ export const TWO_GUNS = { // not frozen: tests/tools/storygifts.mjs tries other 
   marked: 3,     // seconds a hit marks what it hit
   wait: 4,       // seconds from one blast to the next at the least
   wide: 10,      // how far from its middle a blast reaches
-};
+});
 
 /** A spring `quick` (radians a second) and `loose` (0 rings for ever, 1 never swings past): the same whatever the step. */
 function spring(quick, loose) {
@@ -88,36 +88,42 @@ export function createTwoGuns(sim, berth, io) {
     guns, marks,
     /** How far they are joined over your tail, 0 to 1. */
     joined: 1,
+    /** Its own clock: seconds stepped. It goes on through a jump, when the sim stands still and the view alone steps the pair (render/twoguns.js `tow`). */
+    time: 0,
+    /** Your ship has changed (aboard a capital): `places` beside the one you have now. */
+    beside(places) { berth = places; },
     /** The mouth of gun `i` in the world, into `out`. */
     mouth: (i, out) => out.set(guns[i].side * MOUTH[0], MOUTH[1], MOUTH[2]).applyQuaternion(guns[i].quat).add(guns[i].pos),
     /** One of gun `i`'s shots has hit `ship` at `at`: marked by both, it sets off the blast. */
     struck(i, ship, at) {
       let mine = null, other = null;
-      for (const m of marks) if (m.ship === ship && m.until > sim.time) m.i === i ? (mine = m) : (other = m);
-      if (other && ship.alive && sim.time < ready) other.until = sim.time + TWO_GUNS.marked; // (held while the blast is not ready)
-      else if (other && sim.time >= ready) {
-        ready = sim.time + TWO_GUNS.wait;
+      for (const m of marks) if (m.ship === ship && m.until > pair.time) m.i === i ? (mine = m) : (other = m);
+      if (other && ship.alive && pair.time < ready) other.until = pair.time + TWO_GUNS.marked; // (held while the blast is not ready)
+      else if (other && pair.time >= ready) {
+        ready = pair.time + TWO_GUNS.wait;
         for (const m of marks) if (m.ship === ship) m.until = 0;
         io.blast(at, TWO_GUNS.wide, power * TWO_GUNS.blast);
         return;
       }
       if (!ship.alive) return;
-      mine ??= marks.find((m) => m.until <= sim.time) ?? (marks.push({ i, ship, since: 0, until: 0 }), marks.at(-1));
-      if (mine.until <= sim.time) mine.since = sim.time;
-      Object.assign(mine, { i, ship, until: sim.time + TWO_GUNS.marked });
+      mine ??= marks.find((m) => m.until <= pair.time) ?? (marks.push({ i, ship, since: 0, until: 0 }), marks.at(-1));
+      if (mine.until <= pair.time) mine.since = pair.time;
+      Object.assign(mine, { i, ship, until: pair.time + TWO_GUNS.marked });
     },
     /** One step: `controls` yours, `shot` your main gun's as it is now (guns.js primaryShot). */
     step(dt, controls, shot) {
       const f = player.flight;
+      pair.time += dt;
       power = (shot.damage * shot.pellets) / shot.period;
       // How your ship turned, in its own frame.
       _q.copy(was).invert().multiply(f.quaternion);
       was.copy(f.quaternion);
       const k = (2 * Math.sign(_q.w || 1)) / dt, nose = clamp(_q.x * k, 4), turn = clamp(_q.y * k, 4), lean = clamp(_q.z * k, 5);
-      const flies = player.alive && !player.landing && sim.time > LAUNCH;
+      const flies = player.alive && !player.landing && sim.phase !== 'warped' && pair.time > LAUNCH;
       pair.joined = Math.min(1, Math.max(0, pair.joined + (flies ? -dt : dt) / 0.9));
       shed = toward(shed, flies && f.boosting ? 1 : 0, dt, 0.16);
       folded = toward(folded, player.wings && !player.wings.open ? 1 - player.wings.t : 0, dt, 0.07); // (out of a blade's way as it starts to open, in only as it folds)
+      const close = player.wings ? Math.min(shed, folded) : shed; // (never in under blades still open)
       const j = ease(pair.joined), free = 1 - j, fires = flies && pair.joined < 0.05 && controls.fire && !player.cloaked;
 
       // Whom they see: an enemy near keeps them open, and one that comes close is glanced at.
@@ -128,18 +134,17 @@ export function createTwoGuns(sim, berth, io) {
           if (!io.foe(e)) continue;
           const far = e.flight.position.distanceTo(f.position);
           if (far > NEAR + e.radius) continue;
-          fought = sim.time;
+          fought = pair.time;
           if (far > GLANCE + e.radius || e === player.target || free < 1) continue;
           _v.copy(e.flight.position).sub(f.position).applyQuaternion(_q.copy(f.quaternion).invert());
           const g = guns[_v.x < 0 ? 0 : 1];
-          if (_v.z > 0.6 * far || g.rests > sim.time || g.looks === e) continue; // (behind you it cannot turn to it)
+          if (_v.z > 0.6 * far || g.rests > pair.time || g.looks === e) continue; // (behind you it cannot turn to it)
           g.looks = e;
-          g.until = sim.time + GLANCE_FOR;
+          g.until = pair.time + GLANCE_FOR;
           g.rests = g.until + GLANCE_REST;
         }
       }
-      if (fought > over && sim.time - fought > QUIET) over = sim.time;
-      const rolls = sim.time - over < FLOURISH ? (sim.time - over) / FLOURISH : 1;
+      if (fought > over && pair.time - fought > QUIET) over = pair.time;
 
       // What they aim at: your target, led, while it is in reach; else where your own guns point (and with those at rest, where you steer).
       const t = player.target, held = t?.alive && io.fair(t) && !player.cloaked && t.flight.position.distanceTo(f.position) - t.radius <= Math.min(TWO_GUNS.reach, shot.speed * shot.life);
@@ -149,15 +154,16 @@ export function createTwoGuns(sim, berth, io) {
       let away = null;
       for (let n = 0; n < 2; n++) {
         const g = guns[n], s = g.side, wide = 1 - 0.7 * shed;
+        const rolls = Math.min(1, Math.max(0, (pair.time - over - 0.25 * n) / FLOURISH)); // the fight over, one after the other
         g.prev.copy(g.pos);
         g.prevQuat.copy(g.quat);
         // Its place, and what your flying does to it: late by as far as you have turned, the outer one thrown wide.
-        let x = s * mix(mix(berth.out[0], berth.folded[0], folded), berth.stream[0], shed), y = mix(mix(berth.out[1], berth.folded[1], folded), berth.stream[1], shed), z = mix(mix(berth.out[2], berth.folded[2], folded), berth.stream[2], shed);
+        let x = s * mix(mix(berth.out[0], berth.folded[0], folded), berth.stream[0], close), y = mix(mix(berth.out[1], berth.folded[1], folded), berth.stream[1], close), z = mix(mix(berth.out[2], berth.folded[2], folded), berth.stream[2], close);
         const outer = s * turn > 0, swing = outer ? Math.min(WIDE_MOST, WIDE * Math.abs(turn)) : -Math.min(TUCK_MOST, TUCK * Math.abs(turn));
         const lateX = soft((y * lean - z * turn) * LATE, FAR[0]), lateY = soft((z * nose - x * lean) * LATE - 0.5 * nose * free, FAR[1]), lateZ = soft((x * turn - y * nose) * LATE, FAR[2]);
         const inward = s * lateX < 0 ? 0.3 : 1; // (what would bring it in on your hull is let through less)
         const aside = -s * g.yaw * (g.yaw * s < 0 ? 1.8 : -0.9) + 0.9 * Math.max(0, Math.abs(g.roll) - 0.25); // turned aside or rolled, it moves out for its tail, its barrel or its bow, which come in
-        const at = sim.time + 40 * n, idle = free * (1 - shed);
+        const at = pair.time + 40 * n, idle = free * (1 - shed);
         x += (s * (swing * wide + aside) + lateX * inward) * free + s * idle * (0.05 + 0.05 * Math.sin(0.71 * at));
         y += lateY * free + idle * (0.12 * Math.sin(0.93 * at) + 0.05 * Math.sin(2.3 * at));
         z += lateZ * free + idle * 0.12 * Math.sin(0.57 * at + 1);
@@ -170,7 +176,7 @@ export function createTwoGuns(sim, berth, io) {
         let yaw = 0, pitch = 0, roll = (BANK * turn - LEAN * lean) * (free * 0.85 + 0.15), sure = false;
         if (free > 0) {
           pair.mouth(n, _v);
-          const glance = g.looks && sim.time < g.until && g.looks.alive && !fires;
+          const glance = g.looks && pair.time < g.until && g.looks.alive && !fires;
           if (glance) _dir.copy(g.looks.flight.position).sub(g.pos);
           else if (held && io.lead(_v, t, shot.speed, _to)) _dir.copy(_to).sub(_v);
           else _dir.copy(fires || controls.aimDir.lengthSq() < 1e-9 ? _aim : controls.aimDir).multiplyScalar(io.apart).add(f.position).sub(_v);
@@ -183,7 +189,7 @@ export function createTwoGuns(sim, berth, io) {
           pitch = (pitch - nose * 0.1) * free * (1 - 0.8 * shed);
         }
         // Left alone it looks itself over: out to its side and back, its breech let open and shut.
-        const calm = idle > 0.9 && sim.time - fought > OUT_FOR && rolls === 1, turnOf = (sim.time + n * (CHECK_EVERY / 2)) % CHECK_EVERY / CHECK_FOR;
+        const calm = idle > 0.9 && pair.time - fought > OUT_FOR && rolls === 1, turnOf = (pair.time + n * (CHECK_EVERY / 2)) % CHECK_EVERY / CHECK_FOR;
         const check = calm && turnOf < 1 ? Math.sin(Math.PI * turnOf) : 0;
         if (check > 0) { yaw -= s * 0.5 * check * Math.sin(Math.PI * turnOf); roll -= s * 0.5 * check; }
 
@@ -207,8 +213,8 @@ export function createTwoGuns(sim, berth, io) {
           g.z = _v.z;
         }
 
-        const since = sim.time - g.fired;
-        g.act = toward(g.act, j > 0.5 || since < OUT_FOR || (sim.time - fought < OUT_FOR && shed < 0.5) || rolls < 1 ? 1 : 0, dt, 0.13);
+        const since = pair.time - g.fired;
+        g.act = toward(g.act, j > 0.5 || since < OUT_FOR || (pair.time - fought < OUT_FOR && shed < 0.5) || rolls < 1 ? 1 : 0, dt, 0.13);
         g.kick = since < 0.03 ? since / 0.03 : Math.exp(-(since - 0.03) / 0.13);
         g.recoil = since < OPENS ? since / OPENS : 1 - ease((since - OPENS) / SHUTS);
         g.feed = since < RUNS ? 0.9 * Math.sin((Math.PI * since) / RUNS) : 0;
@@ -224,7 +230,7 @@ export function createTwoGuns(sim, berth, io) {
       if (held && io.lead(_v, t, shot.speed, _to)) _dir.copy(_to).sub(_v).normalize();
       else _dir.copy(_aim).multiplyScalar(io.apart).add(f.position).sub(_v).normalize();
       if (!io.fire(away.i, _v, _dir, power * TWO_GUNS.shot)) return;
-      away.fired = sim.time;
+      away.fired = pair.time;
       away.vz += KICK;
       away.vpitch += FLIP;
       away.vyaw -= away.side * 0.5 * FLIP;

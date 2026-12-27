@@ -9869,6 +9869,7 @@ export function createSim({
     refreshPlayerParams(false);
     const look = playerLook(next, loadout);
     Object.assign(player, { plan: look.plan, palette: look.palette, pivots: createPivots(look.plan), hull: hullOf(look.plan) });
+    sim.twoGuns?.beside(berthOf(look.plan));
     armLoadout(hull, slot);
     player.consumables = copyCarry(consumables);
     const at = player.consumables.findIndex((c) => c.id === kind);

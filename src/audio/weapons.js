@@ -163,7 +163,7 @@ export const WEAPON_SOUNDS = Object.freeze({
     k.burst(t, 0.05, 0.05, 'lowpass', 1500, 400, out);
   } },
   /** One of the two guns beside you, under your own: the Compact's (0) a round note with a ring to it, the Hegemony's (1) lower, a knock; then its breech shutting. */
-  twinShot: { bus: 'yours', takes: 1, dur: 0.42, play(k, t, out, i) {
+  twinShot: { bus: 'yours', takes: 1, dur: 0.4, play(k, t, out, i) {
     const f = (i ? 190 : 300) * k.about(0.02);
     k.tone('thump', i ? 104 : 142, i ? 40 : 58, t, 0.17, 0.2, out);
     k.tone(i ? 'square' : 'triangle', f, f * 0.46, t, 0.13, i ? 0.035 : 0.09, out);
@@ -171,7 +171,7 @@ export const WEAPON_SOUNDS = Object.freeze({
     k.tone('triangle', i ? 620 : 940, i ? 560 : 900, t + 0.3, 0.05, 0.022, out);
   } },
   /** Both have hit it: their two notes met as one, and a soft thud under them. */
-  twinBlast: { bus: 'yours', takes: 0, dur: 0.75, play(k, t, out) {
+  twinBlast: { bus: 'yours', takes: 0, dur: 0.55, play(k, t, out) {
     k.tone('thump', 92, 30, t, 0.42, 0.34, out);
     for (const [from, to] of [[300, 446], [596, 448]]) k.tone('triangle', from, to, t, 0.5, 0.06, out, { a: 0.008 });
     k.burst(t, 0.3, 0.16, 'bandpass', 900, 240, out, { q: 0.7, a: 0.004 });

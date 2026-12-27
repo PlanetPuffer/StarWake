@@ -118,7 +118,7 @@ export function berthIn({ points, fires }) {
 const known = new Map();
 /** The places for `plan`'s ship, worked out once for each ship as it is armed (some 40 ms): the three, and `folded`, `out` while a Switchblade's blades are in (any other's is its `out`). */
 export function berthOf(plan) {
-  const key = JSON.stringify([plan.design, plan.radius, plan.fitted.primary, plan.fitted.secondaries.map((s) => s?.id), plan.fitted.turrets]);
+  const key = JSON.stringify([plan.design, plan.radius, plan.fitted.primary, plan.fitted.secondaries.map((s) => s?.id), plan.fitted.turrets, plan.pivots?.map((p) => p.at)]);
   if (!known.has(key)) {
     const berth = berthIn(shapeOf(plan)), shut = plan.swept ? berthIn(shapeOf(plan, { states: STATES.filter((s) => !s.act) })) : berth;
     known.set(key, Object.freeze({ ...berth, folded: shut.out }));
