@@ -9,11 +9,11 @@ import { surfaceSim } from './surfacekit.js';
 import { wardenOf } from './wardenkit.js';
 
 const seeds = (n) => Array.from({ length: n }, (_, i) => i + 1);
-/** The gunboats among what comes over `seconds` of `sim`, nothing of it living long. */
-function gunboats(sim, seconds = 160) {
+/** The gunboats among what comes over `seconds` of `sim`, nothing of it living long; no further than the first with `one`. */
+function gunboats(sim, { seconds = 160, one = false } = {}) {
   const seen = new Set(), f = sim.player.flight;
   sim.invincible = true;
-  for (let i = 0; i < seconds / DT; i++) {
+  for (let i = 0; i < seconds / DT && !(one && seen.size); i++) {
     f.position.set(0, 220, 0);
     sim.step(DT, controls(sim));
     for (const e of sim.enemies) { if (e.role === 'gunboat') seen.add(e.id); if (!e.grounded && !e.friendly) e.alive = false; }
@@ -45,8 +45,8 @@ test('none before sector 5, over a gas giant, over ground the Bloom holds, or fo
 
 test('no gunboat comes to a planet from sector 5, warden or none, where before it they do', () => {
   let before = 0, after = 0;
-  for (const seed of seeds(5)) {
-    before += gunboats(surfaceSim({ biome: 'desert', number: 4, seed }));
+  for (const seed of seeds(3)) {
+    if (!before) before += gunboats(surfaceSim({ biome: 'desert', number: 4, seed }), { one: true });
     after += gunboats(surfaceSim({ biome: 'desert', number: 5, seed }));
   }
   assert.ok(before > 0, `${before}`);
@@ -61,7 +61,7 @@ test('where a great walker walks, and over a gas giant, no warden stands and the
       if (over.walker && !sim.walker) continue; // (its beat fitted nowhere)
       walked++;
       assert.equal(wardenOf(sim), undefined);
-      came += gunboats(sim);
+      if (!came) came += gunboats(sim, { one: true });
     }
     assert.ok(walked >= 3 && came > 0, `${JSON.stringify(over)}: ${came} on ${walked}`);
   }

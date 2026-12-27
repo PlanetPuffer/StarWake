@@ -164,7 +164,7 @@ export function warden(ship, sim, dt, helm, t) {
     const { site } = ai, dx = t.position.x - site.x, dz = t.position.z - site.z, far = Math.hypot(dx, dz), a = Math.atan2(dz, dx) + WEAVES * Math.sin(ai.swing);
     const out = Math.max(40, Math.min(WARDEN.leash - EDGE, far - WARDEN.stand));
     _want.set(site.x + Math.cos(a) * out - p.x, 0, site.z + Math.sin(a) * out - p.z).multiplyScalar(EASE).clampLength(0, params.maxSpeed);
-    if ((ai.look -= dt) <= 0) [ai.look, ai.clear] = [LOOKS, clearLine(ground, p, t.position, 5)];
+    if ((ai.look -= dt) <= 0) [ai.look, ai.clear] = [LOOKS, !sim.terrain || clearLine(ground, p, t.position, 5)];
     ai.lift = Math.max(0, Math.min(LIFTS, ai.lift + (ai.clear ? -0.3 : 1) * LIFTING * dt));
     hold(ship, sim, ground, _want, WARDEN.high + ai.lift, params.accel, t.position.y + ai.lift + LAYS * Math.hypot(t.position.x - p.x, t.position.z - p.z));
     _way.copy(t.position).sub(p);
