@@ -760,4 +760,17 @@ The owner picked way A of `docs/mockups/bolt-on-armour/`: the axe plates, clampe
   its place, near the ship and out of its guns' lines.
 - The plates are tipped a little more toward the tail than what they lie on, so that you see their faces from where you fly.
 
-MEASURED
+**Measured** on GitHub (`fleetwar.mjs --mortal 1 --own armour`, sector 8, for the Hegemony, the same 96 battles for each figure; chance moves one
+by about 5). You fly on your own hull.
+
+| Of 96 battles | Average: won / shot down | Weak: won / shot down |
+|---|---|---|
+| Without | 54 / 10 | 23 / 49 |
+| Bolt-on armour | 54 / 10 | 29 / 38 |
+
+- **It helps the weak pilot most**: 6 battles more in 96, and 11 fewer shot down; an average one wins as many as before. These pilots never land, so
+  they have only the set they launch in: one who comes back for more has more of it.
+- `gpuframe` on High: 5.4 ms with plates, 5.6 without (chance), 40 draws either way. Without the upgrade 115 of 115 scenarios of `simtrace`
+  are the same to the last bit. No band or limit was changed.
+
+**Not checked**: by a person at the keyboard; whether 10,000 feels fair; the clang, heard in a fight. The ship shown in the hangar has no plates.
