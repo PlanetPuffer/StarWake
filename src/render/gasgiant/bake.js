@@ -8,7 +8,7 @@ export const TILE = 8192;  // the map's side, in units
 const MAP = 1024;          // …and in pixels
 const BLOCK = 64;          // the noise's side, in cells
 /** The most the sea stands over or under its level, of the map alone. */
-export const RISE = Object.freeze({ high: 430, low: -190 });
+export const RISE = Object.freeze({ high: 520, low: -190 });
 
 // Noise that repeats every `per` cells, 2D and 3D, of gradients and of the distance to the nearest of scattered points.
 const REPEATING = /* glsl */ `
@@ -81,7 +81,8 @@ void main() {
   // Nothing tall by the middle, where the works float.
   vec2 m = (u - 0.5) * ${TILE.toFixed(1)};
   tower *= smoothstep(1150.0, 1900.0, length(m));
-  h += smoothstep(0.0, 0.62, tower) * (150.0 + 150.0 * mid + 60.0 * small) + tower * 150.0;
+  float foot = smoothstep(0.0, 0.3, tower);
+  h += foot * (70.0 + 110.0 * mid + 46.0 * small) + 330.0 * tower * (0.55 + 0.75 * mid);
   h -= 60.0 * smoothstep(0.35, 0.0, abs(soft2(u * 9.0, 9.0, 31.0)) * 6.0) * (1.0 - smoothstep(0.0, 0.2, tower)); // clefts
   float tone = clamp(0.2 + 0.62 * smoothstep(0.05, 0.8, belt) + 0.55 * soft2(q * vec2(9.0, 31.0), 31.0, 41.0) + 0.14 * broad, 0.0, 1.0);
   gl_FragColor = vec4(clamp(h, ${RISE.low.toFixed(1)}, ${RISE.high.toFixed(1)}), tone, 0.0, 1.0);

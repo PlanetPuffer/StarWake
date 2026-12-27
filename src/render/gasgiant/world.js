@@ -90,7 +90,7 @@ export function createGasWorld(sim, root, scene, gfx) {
   const sea = createCloudSea({
     level: mean, sunDir, seed: [r.int(1, 4000), r.int(1, 40)], fog: 3300,
     wind: new THREE.Vector2(Math.cos(plan.wind) * WIND, Math.sin(plan.wind) * WIND),
-    tones: { sun: sunColor.clone().multiplyScalar(0.95), sky: lit(0xb79a8c, 0.42), deep: lit(0x7a4a34, 0.12), umber: new THREE.Color(umber), cream: new THREE.Color(cream), haze: horizon },
+    tones: { sun: sunColor.clone().multiplyScalar(1.3), sky: lit(0xb79a8c, 0.4), deep: lit(0xb8a08a, 0.5), umber: new THREE.Color(umber), cream: new THREE.Color(cream), haze: horizon },
   });
   root.add(sea.object);
   const forget = gfx.bake(sea.bake);

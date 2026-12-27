@@ -73,7 +73,7 @@ const BIOME = {
   // A gas giant (GAS): no ground at all but the sea of cloud, whose level its mean is. Tones: umber, the belts between, cream.
   gas: {
     mean: 0,
-    ground: [[0x8a5a44, 0xc79a70, 0xf0dcb8]],
+    ground: [[0x86604c, 0xc79a70, 0xf2e2c6]],
     skies: [[0x5b4a58, 0xd8b48a]],
     liquid: null,
   },

@@ -35,16 +35,20 @@ uniform vec2 uFog;
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 
 // How thick it is at p (over the level), under the top the map gives it: 0 to 1.
-float thick(vec3 p, float top, float far, out float deep) {
+float thick(vec3 p, float top, float far, out float deep, out float grain) {
   vec3 q = (p + vec3(uDrift.x, 0.0, uDrift.y)) / 430.0;
   vec4 n = texture(uNoise, q);
   float lifted = top + (n.r - 0.5) * 118.0;
   deep = lifted - p.y;
+  grain = n.r;
   if (deep < -26.0) return 0.0;
   float fine = far * 0.62;
   if (fine > 0.02) {
     vec4 m = texture(uNoise, (p + vec3(uDrift.x * 1.6, -uTime * 2.2, uDrift.y * 1.6)) / 104.0);
     deep -= (1.0 - m.g) * 46.0 * fine - 9.0 * fine;
+    grain = mix(grain, m.g, 0.45);
+    float close = far * 6.0 - 5.0; // shreds, near by
+    if (close > 0.0) deep -= (1.0 - texture(uNoise, (p + vec3(uDrift.x * 2.2, -uTime * 3.0, uDrift.y * 2.2)) / 33.0).g) * 17.0 * close - 6.0 * close;
   }
   return smoothstep(0.0, 1.0, deep / 26.0);
 }
@@ -87,21 +91,23 @@ void main() {
       t += last * (0.9 + 0.2 * jitter);
       continue;
     }
-    float deep, near = clamp(1.0 - t / 2600.0, 0.0, 1.0), d = thick(p, m.r, near, deep);
+    float deep, grain, near = clamp(1.0 - t / 2600.0, 0.0, 1.0), d = thick(p, m.r, near, deep, grain);
     if (d > 0.0) {
       d *= smoothstep(${PARTED[0].toFixed(1)}, ${PARTED[1].toFixed(1)}, t);
-      float a = 1.0 - exp(-d * fineStep * 0.05);
+      float lie = clamp(deep / 90.0, 0.0, 1.0), knot = smoothstep(0.38, 0.78, grain);
+      float a = 1.0 - exp(-d * mix(0.35 + 1.3 * grain, 0.12 + 1.5 * knot, lie) * fineStep * 0.048);
       // Sunward of here: the shade of the great shapes, off the map, and of the billow it is in, a sample on.
-      float sun = smoothstep(-34.0, 30.0, p.y - m.g), beyond;
+      float sun = smoothstep(-34.0, 30.0, p.y - m.g), beyond, still;
       if (sun > 0.0) {
         vec3 s = p + uSunDir * 24.0;
-        float o = thick(s, texture(uMap, s.xz / ${TILE.toFixed(1)} + 0.5).r, 0.0, beyond);
+        float o = thick(s, texture(uMap, s.xz / ${TILE.toFixed(1)} + 0.5).r, 0.0, beyond, still);
         sun *= mix(1.0, exp(-max(0.0, beyond + 14.0) * 0.026), 0.9);
       }
       for (int k = 0; k < ${SHADERS}; k++) { vec3 o = p + vec3(0.0, uLevel, 0.0) - uWorks[k].xyz; float down = dot(o, uSunDir); if (down < 0.0) { vec3 off = o - uSunDir * down; sun *= 1.0 - 0.62 * (1.0 - smoothstep(uWorks[k].w * 0.45, uWorks[k].w, length(off))) * exp(down / 700.0); } }
-      float lie = clamp(deep / 90.0, 0.0, 1.0), open = m.a * (1.0 - 0.72 * lie);
+      float open = m.a * (1.0 - 0.72 * lie);
       vec3 tone = mix(uUmber, uCream, m.b);
-      vec3 c = tone * (uSunLight * sun * glow + uSkyLight * open) + uDeep * tone * (0.25 + 0.75 * (1.0 - lie));
+      // In the thick of it what is left is the day let down through it, thinner the deeper, and light and dark as it is thin and thick.
+      vec3 c = tone * (uSunLight * sun * glow + uSkyLight * open + uDeep * exp(min(0.0, p.y - 20.0) / 150.0) * (1.5 - 1.05 * knot));
       for (int k = 0; k < ${BOLTS}; k++) if (uBolt[k].w > 0.0) { vec3 o = p - uBolt[k].xyz; float r2 = dot(o, o); c += vec3(1.0, 0.93, 0.86) * uBolt[k].w * exp(-r2 / 68000.0) * (0.5 + 1.6 * exp(-r2 / 7000.0)); }
       float haze = 1.0 - exp(-pow(t / uFog.x, 1.6));
       c = mix(c, uHaze * (1.0 + 0.5 * pow(max(sunward, 0.0), 5.0)), haze);
