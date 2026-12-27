@@ -75,7 +75,7 @@ function rim(k, side) {
 /** One of the pair `i` that closes it, on `side`: a plate that lies back under the rim, and is turned about the bow's axis to meet the other. */
 function shutter(k, i, side) {
   const { u, v } = pairAt(i), half = TEAR / PAIRS, reach = Math.max(...[-1, 0, 1].map((s) => { const [a, b] = woundAt(u + s * half * 0.9); return side > 0 ? b - v : v - a; })) + 0.045;
-  const tip = (s) => (s === 0 ? -0.008 : 0.012) * (i % 2 ? 1 : -1) * side; // the two bite into one another
+  const tip = (s) => (s === 0 ? -0.009 : 0.011) * (i % 2 ? 1 : -1) - 0.003 * side; // one line for both, so that they bite into one another
   k.move(axisAt(u), (st) => ({ turn: [side * (1 - pairShut(i, st.act)) * reach * BOW, 0, 0] }), () => {
     const rows = [0, 0.5, 1].map((t) => [-1, 0, 1].map((s) => S(u + s * half * 1.04, v + tip(s) * (1 - t) * 3 + side * reach * t, -1.9 - 0.25 * Math.abs(s) - (side > 0 ? 0.5 : 0))));
     shell(k, rows, axisAt(u), 0.9, { paint: hash(i, side) < 0.25 ? 'patch' : 'body', edge: 'metal', inner: 'dark' });
@@ -128,8 +128,8 @@ function bones(k) {
   for (let i = 0; i < N; i++) {
     const u = lerp(-0.96, 0.96, i / (N - 1)), end = (s) => s * (0.86 + 0.32 * hash(i, 12 + s)), over = Math.abs(u) < TEAR * 0.95;
     const vs = Array.from({ length: k.fine ? 11 : 6 }, (_, j) => lerp(end(-1), end(1), j / (k.fine ? 10 : 5)));
-    const deep = i % 4 === 0 ? 5.4 : 3.6;
-    const run = (list) => list.length > 1 && beam(k, list.map((v) => S(u, v, -3.6 - deep / 2)), [[i % 4 === 0 ? 2.6 : 1.7, deep]], { side: [1, 0, 0], paint: i % 4 === 0 ? 'patch' : 'metal' });
+    const deep = i % 4 === 2 ? 5.4 : 3.2;
+    const run = (list) => list.length > 1 && beam(k, list.map((v) => S(u, v, -3.6 - deep / 2)), [[i % 4 === 2 ? 2.6 : 1.6, deep]], { side: [1, 0, 0], paint: i % 4 === 2 ? 'patch' : 'metal' });
     if (!over) run(vs);
     else { const [a, b] = woundAt(u); run([...vs.filter((v) => v < a - 0.03), a - 0.01 - 0.05 * hash(i, 1)]); run([b + 0.01 + 0.05 * hash(i, 2), ...vs.filter((v) => v > b + 0.03)]); }
   }
@@ -200,6 +200,12 @@ export function drawHullSeams(k) {
       piece([[u0, v, 0.9], [(u0 + u1) / 2, v, 1.2], [u1, v, 0.9]], 0.62);
     }
   }
+  k.tag(SEAMS + 1, () => { // the hold's own: strands from its far wall, and beads where they part
+    for (let i = 0; i < 9; i++) {
+      const u = lerp(-0.4, 0.4, i / 8), v0 = -0.3 + 0.5 * hash(i, 31);
+      beam(k, curve([0, 0.3, 0.7, 1].map((t, q) => S(u + 0.05 * Math.sin(i + 2 * t), v0 + 0.34 * (t - 0.4), -17 + 6 * Math.sin(Math.PI * t) - q % 2)), 3), [[0.5, 0.5], [1.1, 1.1], [0.35, 0.35]], { n: 5, paint: 'lamp', ends: ['lamp', 'lamp'] });
+    }
+  });
   for (const s of [1, -1]) for (let i = 0; i < 30; i++) { // a line of it round the rim
     const at = (t) => { const u = TEAR * (2 * t - 1), [a, b] = woundAt(u); return [u, (s > 0 ? b : a) + s * 0.055, 3.35]; };
     piece([at(i / 30), at((i + 0.5) / 30), at((i + 0.92) / 30)], 0.7);

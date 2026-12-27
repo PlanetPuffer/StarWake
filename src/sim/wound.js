@@ -14,8 +14,8 @@ export const HULL_TOUGH = 1.9;
 export const HULL_ROOM = 330;
 /** …from where you start, this far off its torn side… */
 export const START_OFF = 235;
-/** …the first attack coming in beyond it, this far round from you (radians). */
-const START_ROUND = 2.2;
+/** …where its star lights that side, but at least this far round from the first attack (radians), which comes in beyond it. */
+const START_ROUND = 1.7;
 /** The Reaver's group, the last attack's. */
 const REAVER = Object.freeze({ role: 'reaver', count: 1, side: 'rogue' });
 
@@ -38,9 +38,10 @@ export function planWound(rng, s, held) {
   return { ...plan, attacks: attacks.map((a, i) => (i < last ? a : { ...a, groups: [...a.groups, REAVER] })) };
 }
 
-/** Where you start with the hull at `at` and the first attack coming from `heading` (escort.js routeAt's): `{ pos, facing }`, facing the hull, which turns its wound to you. */
-export function woundStart(at, heading) {
-  const a = heading + START_ROUND, facing = new Vector3(-Math.sin(a), 0, Math.cos(a));
+/** Where you start with the hull at `at`, the first attack coming from `heading` (escort.js routeAt's) and the star at `star`: `{ pos, facing }`, facing the hull, which turns its wound to you. */
+export function woundStart(at, heading, star) {
+  const sun = Math.atan2(star[0] - at.x, at.z - star[2]) - heading, round = sun - 2 * Math.PI * Math.floor(sun / (2 * Math.PI)); // 0 to a whole turn, on from the attack's
+  const a = heading + Math.min(2 * Math.PI - START_ROUND, Math.max(START_ROUND, round)), facing = new Vector3(-Math.sin(a), 0, Math.cos(a));
   return { pos: at.clone().addScaledVector(facing, -START_OFF), facing };
 }
 

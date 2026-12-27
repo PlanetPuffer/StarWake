@@ -25,6 +25,8 @@ import { createScramble } from './scramble.js';
 import { createFinisherView } from './finisher.js';
 import { createGate } from './gate.js';
 import { beaconShapes, createFirstBeacon, createRoadBeacon } from './gatebeacon.js';
+import { createDrones } from './drones.js';
+import { createHullLight } from './livinghull.js';
 import { createSnareView } from './snare.js';
 import { createWalkerView } from './walkerview.js';
 import { createDeadShipView } from './deadship.js';
@@ -190,6 +192,8 @@ export function* buildView(sim, gfx, base = null) {
   const walker = sim.walker ? createWalkerView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000), effects) : null;
   yield* beaconShapes();
   const beacon = base && !sim.baseFight ? null : sim.mission?.kind === 'beacon' ? createFirstBeacon(sim, root, gate) : createRoadBeacon(sim, root);
+  const drones = base ? null : createDrones(sim, root, (ship) => actors.meshOf(ship)), hullLight = createHullLight(sim, root);
+  yield;
   const snare = sim.snare ? createSnareView(sim, root) : null;
   if (snare) yield* snare.build();
   const deadShip = sim.deadShip ? createDeadShipView(sim.deadShip, root, sim.plan.star) : null;
@@ -320,6 +324,8 @@ export function* buildView(sim, gfx, base = null) {
     deadShip?.sync(camera, gfx.quality, time);
     spaceEvents.update(time, gfx.quality, alpha);
     gate.update(time);
+    hullLight?.update(time);
+    drones?.sync(time, dt, camera);
     gfx.renderer.toneMappingExposure = beacon?.update(time) ?? 1; // the picture brightens a moment as the beacon fires
     weather?.update(dt, camera, gfx.renderer.domElement.height, gfx.quality);
     pickups.sync(sim.pickups, time);
@@ -466,6 +472,8 @@ export function* buildView(sim, gfx, base = null) {
       burners?.dispose();
       walker?.dispose();
       beacon?.dispose();
+      drones?.dispose();
+      hullLight?.dispose();
       weather?.dispose();
       swatches.dispose();
       kit.userData.dispose();
