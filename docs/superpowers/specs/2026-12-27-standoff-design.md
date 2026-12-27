@@ -137,22 +137,39 @@ effects' own pool and add no draw.
 ## Built
 ### Step 1: the sector (branch `story-standoff`)
 `sim/standoff.js`, its lines in `sim/standofflines.js`, the heat in `render/gunheat.js`. The chapter is still switched off (`voyage.js`
-CHAPTERS_OUT); Tab + O reaches the sector after the living hull. The relic, the radio's lines in ordinary runs and a film of the real thing are step 2.
+CHAPTERS_OUT); Tab + O reaches the sector after the living hull. Its numbers were set again in step 2, below.
 
 - **The ships** are the game's own two, armed and held (`holding`), so their guns train on each other by the fleet battle's own
   rules, laid up to fire. Nose to nose no broadside bears by itself: only a lost temper lays one. No rock or wreck within 260 of their line.
-- **Anger** is `cap.anger`. A rogue's hit adds its damage, as in the first sector, over 1,150. *(Ruling: by who fired it: a dart's in full, a
-  gunboat's by half, a frigate's missile six times over. Unweighted, a gunboat did four fifths of all the harm, and shooting darts
-  was worth nothing.)* Unhit for 6 s it cools by 0.006 a second.
+- **Anger** is `cap.anger`. A rogue's hit adds its damage, as in the first sector, over 1,650. *(Ruling: by who fired it: a dart's in full, a
+  gunboat's by half, a frigate's missile twenty times over, a fifth of a ship's temper. Unweighted, a gunboat did four fifths of all the
+  harm, and shooting darts was worth nothing.)* Unhit for 6 s it cools by 0.006 a second.
 - **Your own shots** stop on the hull and anger nobody, nor do your mates' *(as designed)*.
 - **The clock** is 2:30 from the first step, the 12 quiet seconds in it: strikes at 0:12, 0:45, 1:20 and 1:55 *(Ruling: a defend's length)*.
-  From sector 8 a strike has one dart more, two from 11, three from 14.
-- **Your squadron:** the card brings up to three of yours and no strangers; the strikes grow as a defend's do. Alone, none. *(Ruling: mates pick
+  Every sector past the fifth adds a fifth of a dart to each strike, three at most.
+- **Your squadron:** the card brings up to three of yours and no strangers; the strikes grow by about a sixth for each. Alone, none. *(Ruling: mates pick
   their own fights as in any sector; they are not told off one to each ship.)*
 - **Who a strike goes for:** each rogue sent at a ship has one of its great guns as its mark. One that you or a mate hits turns on whoever
-  is near for 4 s. The rest hunt you and your squad from the start.
+  is near for 4 s, then goes back to its ship, and does not turn again until 8 s after that hit. The rest hunt you and your squad from the start.
 - **Lost:** the angry ship's lanes light for 2 s, the other answers 1.4 s later, and each fires again every 9 s until you leave. The gate
   opens after 7 s, nothing is taken off your pay, and the card comes again.
 - **Won:** the guns drop at the speed they always move, the ships turn away at theirs (a degree and a half a second, so you leave
   before they are round), hardly under way at first so that they do not meet.
 - **In the middle of the screen:** only "BASTION ABOUT TO FIRE" (or MERIDIAN). Close to firing with none of its guns in view, an orange arrow at the edge.
+
+### Step 2: its balance, the radio and the film (the relic waits for its look)
+- **Why the Grafter and the Ironclad were shot down** (42 and 26 of 100 weak pilots; a Wayfarer of the same hull 10): their stolen
+  guns and turrets fire by themselves, so they kept hitting a gunboat, and every hit held it on them for 4 s more. It never went
+  back to its ship. *(Ruling: a rogue turns on you for 4 s in every 8 at most, whoever hits it. No rule is for one ship.)*
+- **Why weak pilots lost and average ones hardly did**: a weak one lets rogues pile up, and each fired for the rest of the fight.
+  *(Ruling: the frigate's missile counts for far more and all else for less, over a longer temper: letting the frigate live
+  costs anybody the fight, the pile-up less.)*
+- **By sector**: a whole dart more a strike at sectors 8 and 11 took a weak pilot from 6 wins of 20 to 3. It now grows a little each sector.
+- **With a squadron**: a mate shoots rogues down as you do, so each brings 15% more of the strikes over what a mate adds anywhere
+  else. The frigate still comes alone: two of them beat average pilots half the time.
+- **Room for 15 rogues at once** alone and 19 with a squadron (13 and 14 before): with less, a pilot who did nothing filled the field, and the
+  last strike never came.
+- **On the radio**, the chapter done: three lines a squadmate may say as a sector is cleared and one a rival may meet you with, in
+  place of others. Nothing is added to ordinary sectors.
+
+FIGURES

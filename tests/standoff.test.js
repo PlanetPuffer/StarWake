@@ -174,12 +174,13 @@ test('one you hit is turned for four seconds and then back at its ship, however 
   one.dmg.hull = one.dmg.hullMax = 1e6;
   sim.player.flight.position.copy(one.flight.position).add(new Vector3(0, 80, 0));
   for (let t = 0; t < 16; t += DT) {
-    sim.projectiles.spawn({ pos: one.flight.position.clone().add(new Vector3(0, 6, 0)), vel: new Vector3(0, -60, 0), damage: 0.1, owner: 'player', side: null, ttl: 0.2 });
+    sim.projectiles.spawn({ pos: one.flight.position.clone().add(new Vector3(0, 8, 0)), vel: new Vector3(0, -400, 0).add(one.flight.velocity), damage: 0.1, owner: 'player', side: null, ttl: 1, life: 1, radius: 1 });
+    sim.player.flight.position.copy(one.flight.position).add(new Vector3(0, 80, 0));
     sim.step(DT, controls(sim));
     on.push(one.ai.quarry === sim.player);
   }
   const share = on.filter(Boolean).length / on.length;
-  assert.ok(on.slice(0, 60 * 5).some(Boolean) && share > 0.3 && share < 0.7, `${share}`);
+  assert.ok(on.slice(0, 60 * 5).some(Boolean) && share > 0.3 && share < 0.7, `${share}, hit ${one.spottedAt}`);
 });
 
 test('the strikes grow a little with every sector and with each of your squadron, in darts and gunboats, about a third of the darts for you', () => {
