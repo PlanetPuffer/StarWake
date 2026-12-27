@@ -6,6 +6,6 @@
   Lose it and nothing is taken from you: there are others.
 - **Repair drones at every wreck.** Small drones weld away at the wrecks of any sector, and scatter behind them as you come near.
   Once the wound is shut they know you, and stay. They are never a target.
-- **The graft, your second relic.** Finish the chapter and fit it in Loadout: once a run, on the route screen, it moves a sector's
-  twist, with its danger and its pay, to another card.
+- **The wreck drones, your second relic.** Finish the chapter and fit them in Loadout. Hurt, left alone for a moment and near a
+  wreck, its drones fly over and weld your hull: up to 15% of it from each wreck in a sector. A hit sends them home.
 - **New words for it all**: lines on the radio, a page in the Log, and a note in Encounters.
