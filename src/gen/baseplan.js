@@ -43,7 +43,7 @@ export const PAVED = STRIP_DECK + 1.9, TAXI_HALF = 4.5, TAXI_BACK = 322, TAXI_SO
 export const APRONS = Object.freeze([[-130, -87.5, -77, []], [-26, 16.5, 27, [[2, 338, 9], [34, 342, 13.5]]]].map(([from, pads, lane, by]) => Object.freeze({ from, pads, lane, to: lane + TAXI_HALF, by })));
 export const apronAt = (x) => APRONS.find(({ from, to }) => x > from && x < to);
 /** Whether (x, z) is within `by` of an apron's paving, or between it and the strip. */
-export const onApron = (x, z, by = 0) => z > STRIP.z && APRONS.some(({ from, to }) => Math.hypot(Math.max(0, from - x, x - to), Math.max(0, z - TAXI_SOUTH)) < by);
+export const onApron = (x, z, by = 0) => z > STRIP.z && APRONS.some(({ from, to }) => Math.hypot(Math.max(0, from - x, x - to), Math.max(0, z - TAXI_SOUTH)) <= by);
 const SLOPE = Object.freeze([STRIP.z + STRIP.half + 4, STRIP.z + STRIP.half + 20]); // from the strip's edge up to the pads
 /** How high the paving lies at z, on an apron, on the strip or before the halls. */
 export const pavedAt = (z) => mix(STRIP_DECK, PAVED, Math.min(1, Math.max(0, (z - SLOPE[0]) / (SLOPE[1] - SLOPE[0]))));
