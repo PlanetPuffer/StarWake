@@ -140,6 +140,13 @@ more to load.
   moves; the heights stay. `sunDir` is read as the shade is made, so it would need a way to say it has moved, and your ship's shadow a dusk to fade by.
 - **On Low** nothing is drawn, measured or kept: turned off in flight, High's pictures go.
 
-Milliseconds of GPU a frame on High, before and after (`framesplit`, least of 10, other builds at work): rocky 5.6 and 6.0, ice 5.5 and 5.9, desert
-6.3 and 6.8, lava 5.4 and 5.7, ocean 6.8 and 7.5, alien 5.6 and 6.0, a full site 6.1 and 6.8, beside a walker 6.3 and 6.7, city 7.2 and 7.2.
-A frame that draws tiles anew takes 0.1 to 0.5 more, the first 3.5 in all. A planet takes 0 to 30 ms more to load, 9 in the middle.
+Milliseconds of GPU a frame on High, before and after (`framesplit`, least of 10, on a busy machine): rocky 5.9 and 6.3, ice 6.0 and 6.4, desert
+6.5 and 7.0, lava 5.5 and 5.9, ocean 6.9 and 7.6, alien 5.9 and 6.3, a full site 6.5 and 7.2, beside a walker 6.1 and 6.5, city 7.2 and 7.2.
+A frame that draws tiles anew takes 0.1 to 0.5 more, the first 3.5 in all.
+Loading (`planetload`, medians a landmark, three runs on a very busy machine): lava about 20 ms more (-2 to 35), the others -18 to 54, where main against
+itself gave -37 to 37. The 30 ms allowed is likely met, not proven: to be timed again on a quiet machine.
+
+**One check it misses:** `groundlit` asks that a convoy stand 15 (ΔE) off the ground behind it. On ice that was 16 to 17 and is 5 to 6. The tool
+takes the convoy away and leaves its shadow, so it now measures the convoy against its own shadow; against the snow around it (within 12 pixels) it
+was 16 to 18 and is 14 to 16. Every other ground passes. No shadow of a convoy on snow that can be seen would pass it as it is written: the tool's
+question, or convoys without a shadow on ice, is for the owner's side to choose.
