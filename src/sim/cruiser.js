@@ -41,7 +41,7 @@ const SETTLE = 0.5;    // …its way changing by this share a second
 const MIN_BAR = 1;     // a bar's last point, which no shot of its takes
 
 const ORIGIN = new Vector3();
-const _f = new Vector3(), _at = new Vector3(), _want = new Vector3(), _was = new Vector3(), _toward = new Vector3();
+const _f = new Vector3(), _at = new Vector3(), _want = new Vector3(), _was = new Vector3(), _toward = new Vector3(), _gun = new Vector3();
 const _q = new Quaternion(), _wasTurn = new Quaternion();
 const _m = new Matrix4();
 const _near = [], _missiles = [];
@@ -290,10 +290,10 @@ export function createCruisers(world) {
     const at = c.flight.position, along = MARKS[c.shots % MARKS.length];
     lieOf(c, at, hullPoint(c.foe, _toward.set(0, 0, along), _toward), c.aim);
     for (let i = 0; i < 2; i++) { // laid on where its mark will be, then from where that puts its muzzle
-      _was.fromArray(c.plan.muzzle).applyQuaternion(c.aim).add(at);
-      shotMark(_was, c.foe, s, along, _toward);
-      _was.set(0, c.plan.muzzle[1], 0).applyQuaternion(c.aim).add(at); // its barrel runs over its middle
-      c.aim.setFromRotationMatrix(_m.lookAt(_was, _toward, c.up));
+      _gun.fromArray(c.plan.muzzle).applyQuaternion(c.aim).add(at);
+      shotMark(_gun, c.foe, s, along, _toward);
+      _gun.set(0, c.plan.muzzle[1], 0).applyQuaternion(c.aim).add(at); // its barrel runs over its middle
+      c.aim.setFromRotationMatrix(_m.lookAt(_gun, _toward, c.up));
     }
     return along;
   }
@@ -304,7 +304,7 @@ export function createCruisers(world) {
     c.whole = breech.dmg.hull;
     f.velocity.set(0, 0, 0);
     const along = layGun(c, s);
-    c.volley = layShot(_was.fromArray(c.plan.muzzle).applyQuaternion(c.aim).add(f.position), c.foe, { at: s, along });
+    c.volley = layShot(_gun.fromArray(c.plan.muzzle).applyQuaternion(c.aim).add(f.position), c.foe, { at: s, along });
     c.volley.great = true;
     emit({ type: 'cruiserCharge', id: c.id, side: c.side, pos: breech.flight.position.clone(), time: s });
   }
