@@ -727,3 +727,23 @@ of those. So the mark is 0.30, which a weak pilot's own capital seldom reaches.
   until there is room again. By the time anyone calls the fleets have thinned.
 - **One hurt that gets home is mended and comes out as any of the fleet's.** So does its fire: only the wave as it came goes through to a hull.
 - **Said on the radio**, by a squadmate, else your side's control; nothing in the middle of the screen. The music's drum fill marks it.
+
+**What it does to who wins** (`fleetwar`, sector 8, two mates; Compact / Hegemony, battles won; not the same seeds):
+
+| | strong | average | weak |
+|---|---|---|---|
+| no wave, seeds 7001 on (72, 144 and 96 a side) | 94 / 100% | 44 / 52% | 27 / 32% |
+| **built**, seeds 10001 on (96, 60 and 120, 120 a side) | 57 / 74% | 52 / 65% | 34 / 30% |
+| asked | about 70% | 50 to 55% | about 30% |
+| their capital calls | 77 / 99% | 0 / 0% | 0 / 0% |
+| yours calls | 0 / 0% | 7 / 0% | 12 / 0% |
+| mean length, no wave then built (minutes) | 6.9, 5.6 then 6.7, 5.2 | 6.9, 7.3 then 6.9, 7.0 | 6.3, 6.5 then 6.3, 6.7 |
+
+Nobody called in the average Hegemony pilot's 120 battles, so its 65% is those seeds' and not the wave's. Chance alone moves a figure by 5 in 100 at 96
+battles and by 4 at 120.
+
+**Open.**
+
+- **`tests/battlemodel.test.js` "win rates by pilot" fails**: strong wins 3 of its 8 battles (seeds 1 to 4 a side) and it asks for 5. It was set when a strong
+  pilot won nearly all. One that wins two in three falls short of 5 in 8 about one time in four by luck alone. Left as it is, for the owner to rule on.
+- **The strong scripted pilot never turns on the wave.** One that does (`fleetwar --answers`) was flown only on an earlier, weaker wave.
