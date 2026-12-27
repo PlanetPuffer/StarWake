@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { LOCAL_TOOLS, SHARDS, argSets, checkTool, failuresOf, gather, hasResults, ownCheckFiles, parseRemote, pieceOf, pieces, repeats, sampled, split, stretches, suiteLine, suiteRun, timesOf, where } from '../scripts/ci-lib.mjs';
+import { LOCAL_TOOLS, MEASURE_JOBS, RUN_JOBS, SHARDS, argSets, checkTool, failuresOf, gather, hasResults, heldBack, myTurn, ownCheckFiles, parseRemote, pieceOf, pieces, repeats, sampled, split, stretches, suiteLine, suiteRun, timesOf, where } from '../scripts/ci-lib.mjs';
 import { summaryLines } from '../scripts/test-queue-lib.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -182,6 +182,41 @@ test('the run that answers for a head: one still going, else the newest with a r
   assert.match(suiteLine(null), /^no run for this head: /);
 });
 
+test('a measurement waits while a suite has shards not started, and for room among all measurements; not for a suite under way', () => {
+  const suite = (status = 'in_progress') => ({ path: '.github/workflows/tests.yml', status, id: 1, head_branch: 'land-1-2' });
+  const measure = (title, status = 'in_progress') => ({ path: '.github/workflows/measure.yml', status, display_title: title });
+  const jobs = (...status) => () => status.map((s, i) => ({ name: `shard ${i + 1}`, status: s }));
+  const sets = (...status) => () => [{ name: 'plan', status: 'completed' }, ...status.map((s, i) => ({ name: `set ${i}`, status: s }))];
+  const never = () => assert.fail('asked GitHub for the jobs of no suite');
+  assert.equal(heldBack([], never, RUN_JOBS), null);
+  assert.match(heldBack([suite()], jobs('completed', 'in_progress', 'queued'), 1), /land-1-2 has 2 of 3 machines/);
+  assert.match(heldBack([suite('queued')], jobs(), 1), /land-1-2 has none of its machines/);
+  assert.equal(heldBack([suite()], jobs('completed', 'in_progress'), RUN_JOBS), null, 'all of it has started');
+  assert.equal(heldBack([suite('completed')], never, 1), null);
+  const two = [measure('measure picks [a] x4'), measure('measure clears [b] x3')];
+  assert.match(heldBack(two, sets(), 2), /2 measurements have 7 of the 8 machines/, 'its sets not planned yet');
+  assert.equal(heldBack(two, sets(), 1), null);
+  assert.equal(heldBack(two, sets('completed', 'in_progress', 'in_progress'), 4), null, 'a run with fewer sets left takes fewer');
+  assert.match(heldBack(two, sets('queued', 'queued', 'queued', 'queued', 'queued'), 2), /have 7 of/);
+  assert.equal(heldBack([two[0], measure('measure old [b]', 'completed')], sets(), 4), null);
+  assert.match(heldBack([measure('measure of an older branch [a]')], sets(), 4), /has 5 of/, 'one that does not say how many');
+  assert.ok(RUN_JOBS <= MEASURE_JOBS && SHARDS + 4 <= 20, 'one alone always has room');
+});
+
+test('a measurement waits its turn here before it asks GitHub, says why once, and never waits without end', async () => {
+  let clock = 0;
+  const said = [], slept = [], turn = (ahead, held) => myTurn({ ahead, held, say: (l) => said.push(l), until: 100000, now: () => clock, sleep: async (ms) => { slept.push(ms); clock += ms; } });
+  const before = [2, 1, 0, 0, 0, 0], why = ['the suite', 'the suite', new Error('502'), null];
+  assert.equal(await turn(() => Array(before.shift()).fill({ branch: 'other' }), () => { const w = why.shift(); if (w instanceof Error) throw w; return w; }), true);
+  assert.equal(why.length, 0, 'GitHub is asked only by the first in line');
+  assert.deepEqual(said.map((l) => /: (.*)$/.exec(l)[1]), ['2 asked for before this one (other)', '1 asked for before this one (other)', 'the suite', 'GitHub did not answer (502)']);
+  assert.ok(slept.slice(2).every((ms) => ms >= 30000), 'and seldom');
+  said.length = 0;
+  assert.equal(await turn(() => [], () => 'the suite'), false);
+  assert.ok(clock < 150000);
+  assert.match(said.at(-1), /has waited long enough/);
+});
+
 test('a run whose results have expired counts for nothing; a PR that changes its own checks is told apart', () => {
   assert.ok(hasResults([{ name: 'shard-1', expired: false }]));
   assert.ok(!hasResults([{ name: 'shard-1', expired: true }]));
@@ -206,4 +241,7 @@ test('the workflows: read-only, no secrets, first-party actions pinned to a comm
   assert.ok(file >= 15 && file <= job - 10, 'a hung file must fail by name before its job is cut off');
   const shards = /shard: \[([\d, ]+)\]/.exec(readFileSync(join(dir, 'tests.yml'), 'utf8'))[1].split(',').length;
   assert.equal(shards, SHARDS);
+  const measure = readFileSync(join(dir, 'measure.yml'), 'utf8');
+  assert.match(measure, /^run-name: .* x\$\{\{ inputs\.machines \}\}$/m, 'heldBack reads there how many machines a run takes');
+  assert.match(measure, /max-parallel: \$\{\{ fromJSON\(inputs\.machines\) \}\}/);
 });

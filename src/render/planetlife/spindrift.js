@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { createRng, hashSeed } from '../../core/rng.js';
 import { radialFog } from '../fog.js';
-import { crowd, slowNoise } from './living.js';
+import { crowd, letGo, slowNoise } from './living.js';
 
 /** The side of the squares looked at, with one ribbon each at most, and tries in each; how far over the mean ground a crest is (grounddetail.js's snow); how far the ground falls behind it, within how far; how long one is; how far off they are drawn; how far from a target's ground. */
 export const DRIFT = Object.freeze({ cell: 110, tries: 2, over: 205, falls: 13, within: 26, long: [40, 66], reach: 1000, off: 60 });
@@ -81,6 +81,6 @@ export function createSpindrift({ terrain, seed, shared, fought }) {
       geometry.instanceCount = n;
       told.send();
     },
-    dispose() { geometry.dispose(); plane.dispose(); material.dispose(); },
+    dispose() { geometry.dispose(); plane.dispose(); letGo(material); },
   };
 }

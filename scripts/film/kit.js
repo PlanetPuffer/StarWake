@@ -4,7 +4,7 @@
 // A scene: { words, seconds, set(), fly(u), eye(u), at(u), up(), hud: 'comms', seat: true, rigid: true, cut: true, fov }. `set`
 // runs once; then each frame `fly` (your ship), `eye` and `at` (the camera's place and what it looks at), with `u` the
 // scene's share gone, 0 to 1. `fly` may be left out (your ship parked far off). `seat`: the pilot's own camera and HUD,
-// no `eye` or `at`. `hud: 'comms'` shows the comms. `rigid`: the camera looks straight where `at` says (else it eases
+// no `eye` or `at` (`hud: false`: its camera alone). `hud: 'comms'` shows the comms. `rigid`: the camera looks straight where `at` says (else it eases
 // there); `cut`: it eases, but jumps to a target over 150 away.
 import { fillTerritory } from '../../src/sim/territory.js';
 
@@ -43,6 +43,14 @@ export function planet(biome, { n = 9, ...changes } = {}) {
   }
   if (sw.sim.terrain?.plan.biome !== biome) throw new Error(`no ${biome} planet`);
   taken();
+}
+/** Over the gas giant (Tab+Enter), its look alone: nothing of a sector is there. */
+export function gasGiant(changes = {}) {
+  sector(9, changes);
+  for (const [code, down] of [['Tab', true], ['Enter', true], ['Enter', false], ['Tab', false]]) key(code, down);
+  if (sw.sim.terrain?.plan.biome !== 'gas') throw new Error('no gas giant');
+  taken();
+  sw.advance(1 / 60);
 }
 /** Great walker `id` on a planet of `biome`, or where that has no beat for it, on a desert; the rest as planet's. */
 export function walker(biome, { id = 'siege', ...changes } = {}) {
@@ -227,9 +235,10 @@ export function roll(scenes, rate) {
       if (airless) clearAir(false);
       sw.input.fire = false;
       say(c.words ?? '');
-      document.body.dataset.film = c.seat ? 'on' : c.hud ?? '';
+      const hud = c.seat && c.hud !== false;
+      document.body.dataset.film = hud ? 'on' : c.hud || '';
       c.set();
-      Object.assign(words.style, c.seat ? { top: `${c.top ?? (sw.sim.boss ? 92 : 84)}px`, bottom: 'auto' } : { top: 'auto', bottom: '40px' }); // (clear of the HUD, a boss's bar on it; a battle's bars are taller: its scene says `top`)
+      Object.assign(words.style, hud ? { top: `${c.top ?? (sw.sim.boss ? 92 : 84)}px`, bottom: 'auto' } : { top: 'auto', bottom: '40px' }); // (clear of the HUD, a boss's bar on it; a battle's bars are taller: its scene says `top`)
       sw.loop.setPaused(true);
       look(c, 0, true);
     },

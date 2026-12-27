@@ -200,6 +200,55 @@ export function suiteRun(runs, sha) {
   return mine.find((r) => r.status !== 'completed') ?? mine.find((r) => r.conclusion === 'success' || r.conclusion === 'failure' || r.conclusion === 'timed_out') ?? null;
 }
 
+/** The machines all measurements (`npm run remote`) take at once, and those one run does: the rest is a landing's to start on. */
+export const MEASURE_JOBS = 8;
+export const RUN_JOBS = 4;
+const MEASURE_WORKFLOW = '.github/workflows/measure.yml';
+/** The machines a measurement's `run` takes: what its title says (measure.yml's run-name; one by an older measure.yml does not, and took 5), or its sets left. */
+const machinesOf = (run, jobs) => {
+  const most = Number(/ x(\d+)$/.exec(run.display_title)?.[1] ?? 5), sets = jobs.filter((j) => j.name.startsWith('set '));
+  return sets.length ? Math.min(most, sets.filter((j) => j.status !== 'completed').length) : most;
+};
+
+/**
+ * Why a measurement on `wanted` machines must not start now, or null: a suite has shards that wait for a machine, or the
+ * measurements there are leave too few. `runs` as the API gives them, `jobsOf(run)` a run's jobs.
+ */
+export function heldBack(runs, jobsOf, wanted) {
+  const going = runs.filter((r) => r.status !== 'completed');
+  for (const run of going.filter((r) => r.path === SUITE_WORKFLOW)) {
+    const shards = jobsOf(run).filter((j) => j.name.startsWith('shard ')), begun = shards.filter((j) => j.status === 'in_progress' || j.status === 'completed').length;
+    if (!shards.length || begun < shards.length) return `the suite on ${run.head_branch} has ${shards.length ? `${begun} of ${shards.length}` : 'none of its'} machines`;
+  }
+  const others = going.filter((r) => r.path === MEASURE_WORKFLOW), taken = sum(others.map((r) => machinesOf(r, jobsOf(r))));
+  return taken + wanted > MEASURE_JOBS ? `${others.length === 1 ? 'a measurement has' : `${others.length} measurements have`} ${taken} of the ${MEASURE_JOBS} machines for them` : null;
+}
+
+/** How long a measurement waits for its turn at most; after that it starts, on one machine. */
+export const TURN_MINUTES = 20;
+/**
+ * Waits until a measurement may start: true, or false when `until` (ms) has passed and it goes ahead out of turn. `ahead()`: the
+ * tickets before it in the queue on this machine, the only thing all but the first in line look at; `held()`: heldBack, by GitHub.
+ */
+export async function myTurn({ ahead, held, say, until, now = Date.now, sleep = (ms) => new Promise((ok) => setTimeout(ok, ms)) }) {
+  for (let said = null; ;) {
+    const before = ahead();
+    let why;
+    try {
+      why = before.length ? `${before.length} asked for before this one (${before[0].branch})` : held();
+    } catch (e) {
+      why = `GitHub did not answer (${e.message.split('\n')[0]})`;
+    }
+    if (!why) return true;
+    if (now() >= until) {
+      say(`has waited long enough, so starts on one machine; it waited for this: ${why}`);
+      return false;
+    }
+    if (why !== said) say(`waits to start, at most ${Math.ceil((until - now()) / 60000)} minutes more: ${said = why}`);
+    await sleep(before.length ? 5000 : 30000);
+  }
+}
+
 /** The tests that failed in a job, by its `annotations` (scripts/ci-suite.mjs makes one of each; GitHub keeps ten a step). */
 export const failuresOf = (annotations) => annotations.filter((a) => a.annotation_level === 'failure' && a.title === 'FAIL').map((a) => a.message);
 

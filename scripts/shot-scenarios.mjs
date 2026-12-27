@@ -1607,6 +1607,15 @@ const CONVOY_SHOTS = [
   { call: LOOK_ALONG_ROAD(SHELTER_DOOR, 120, 60) }, { shot: 'shelter' },
 ];
 
+/** Over the gas giant (Tab+Enter), in your seat at `from` with your nose to `to` ([x, over the level, z] each), two thirds of a second there. */
+const GAS_SEAT = (from, to) => `(() => {
+  const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, up = sim.terrain.mean;
+  const at = new V(${from[0]}, up + ${from[1]}, ${from[2]}), way = new V(${to[0]}, up + ${to[1]}, ${to[2]}).sub(at).normalize(), yaw = Math.atan2(-way.x, -way.z), pitch = Math.asin(way.y);
+  f.quaternion.setFromAxisAngle(new V(0, 1, 0), yaw).multiply(f.quaternion.clone().setFromAxisAngle(new V(1, 0, 0), pitch));
+  for (let k = 0; k < 40; k++) { f.position.copy(at).addScaledVector(way, k * 0.9 - 36); f.velocity.copy(way).multiplyScalar(54); sw.aim.reset(f.quaternion); sw.advance(1 / 60); }
+  sw.view.redraw();
+})()`;
+const GAS_KEY = [{ key: 'Tab+Enter', until: "starwake.sim.terrain?.plan.biome === 'gas'", max: 2 }];
 /** L until the surface's biome is `biome` and (if `test`, a page expression over `sim`) it holds. */
 const SURFACE = (biome, test = 'true') => [
   { key: 'KeyL', until: `starwake.sim.terrain?.plan.biome === '${biome}' && ((sim) => ${test})(starwake.sim)`, max: 14 },
@@ -6452,6 +6461,17 @@ export const SCENARIOS = {
         ...launchRun(side, Math.max(sector, 9)), ...invincible,
         ...biomes.flatMap((biome) => [...SURFACE(biome), CALM, { settle: 1 }, ...shots(biome, ''), QUALITY('low'), ...shots(biome, '-low'), QUALITY('high')]),
       ];
+    },
+  },
+  gasgiant: {
+    describe: 'the gas giant: high over its sea of cloud, towards the sun and away, low over the billows, half in them, down inside and out again; High and then Low (use --gpu)',
+    steps: ({ side, sector }) => {
+      const views = [
+        ['high', [0, 420, 300], [-200, 60, -900]], ['away', [0, 260, 0], [700, 160, 700]], ['low', [200, 95, 500], [-300, 70, -900]],
+        ['half', [0, 5, 0], [-600, 10, -500]], ['inside', [300, -90, 0], [-600, -80, -500]],
+      ];
+      const shots = (as) => views.flatMap(([name, from, to]) => [{ call: GAS_SEAT(from, to) }, { shot: `${name}${as}` }]);
+      return [...launchRun(side, Math.max(sector, 9)), ...invincible, ...GAS_KEY, { settle: 1 }, ...shots(''), QUALITY('low'), ...shots('-low'), QUALITY('high')];
     },
   },
   defences: {
