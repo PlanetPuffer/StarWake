@@ -144,13 +144,16 @@ const gfx = createRenderer(canvas, { quality: storage.get('quality', 'high') ===
 let frameRate = frameRateOf(storage.get('frameRate', null)); // '60' or 'display'
 const rate = (idle) => drawRate(frameRate, gfx.quality === 'low', idle); // see platform/loop.js
 let spare = false; // whether this display draws fewer frames at Low than at High
+let sharper = false; // …and the setting lets it, so Low has them to spare
 /** Low is sharper where it draws fewer frames than High would: not the route screen, which waits at the same rate at either. */
-const sizeLow = () => gfx.setSpare(graphicsOf(frameRate, true, spare).sharper && mode !== 'route');
+const sizeLow = () => gfx.setSpare(sharper && mode !== 'route');
 /** The quality and the frame rate as they are set, and what they come to on this display: told to the picture and the pause screen. */
 function showGraphics() {
+  const graphics = graphicsOf(frameRate, gfx.quality === 'low', spare);
+  ({ sharper } = graphics);
   sizeLow();
   screens.setQuality(gfx.quality);
-  screens.setFrameRate(graphicsOf(frameRate, gfx.quality === 'low', spare).shown);
+  screens.setFrameRate(graphics.shown);
 }
 const audio = createAudio(globalThis.AudioContext, { volume: mergeVolume(storage.get(VOLUME_KEY, null), storage.get('muted', true)) }); // 'muted': a save from before the sliders
 const heard = createHearing(gfx.camera);
