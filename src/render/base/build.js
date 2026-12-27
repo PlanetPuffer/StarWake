@@ -3,7 +3,7 @@
 // bought. Each piece is drawn from the part of the base's state it shows, and from nothing else, so what is unchanged is kept
 // (see render/base.js).
 import { createRng } from '../../core/rng.js';
-import { FILL, LEVEL, LOTS, PADS, SECTIONS, SPOTS, STRIP, STRIP_DECK, WALL, brink, edgeX, grownBy, spotHigh, topAt, wallAt } from '../../gen/baseplan.js';
+import { FILL, LEVEL, LOTS, PADS, SECTIONS, SPOTS, STRIP, STRIP_DECK, WALL, brink, edgeX, grownBy, sideOf, spotHigh, topAt, wallAt } from '../../gen/baseplan.js';
 import { BUILDINGS, HIGH, TOWN, emptyLot } from './buildings.js';
 import { L, P, berth, cliffs, corners, createSite, hang, hash, heart, mast, mix3, rubble, scaffold, spot, terraceTop, wall, within } from './parts.js';
 import { SECTION, TAU, upright } from './soup.js';
@@ -24,18 +24,23 @@ export function piecesOf(state) {
   const reach = SECTIONS.map(({ id }) => levelOf(walls[id]) > 1 && !walls[id].broken);
   return {
     land: {},
-    tower: { hurt: Boolean(tower.hurt) },
+    tower: { hurt: Boolean(tower.hurt), armour: levelOf(tower), mending: Boolean(tower.mending) },
     town: { homes, reach, dark: state.dark ?? 0 },
     yard: { lots: LOTS.map(({ id }) => lots[id] ?? null), inside: stands('inside'), dark: state.dark ?? 0 },
     fill: { owned, dark: state.dark ?? 0 },
     outside: { outside: stands('outside'), strip: stands('strip'), pads },
-    ...Object.fromEntries(SECTIONS.map(({ id }) => [`wall${id}`, { level: levelOf(walls[id]), broken: Boolean(walls[id]?.broken), on: spots[`w${id}`] ?? null }])),
+    ...Object.fromEntries(SECTIONS.map(({ id }) => [`wall${id}`, { level: levelOf(walls[id]), broken: Boolean(walls[id]?.broken), mending: Boolean(walls[id]?.mending), on: spots[`w${id}`] ?? null }])),
   };
 }
 
 const DRAW = {
   land(c, _, free) { cliffs(c, createRng(12), free); slot(c); },
-  tower(c, { hurt }) { spire(c); if (hurt) hurtTower(c); },
+  tower(c, { hurt, armour: level, mending }) {
+    spire(c);
+    if (level > 1) armour(c, level);
+    if (hurt) hurtTower(c);
+    else if (mending) within(c, [0, LEVEL + 57, 0], FACING, () => scaffold(c, [36, 30, 28]));
+  },
   town(c, { homes, reach, dark }) { town(c, homes, (deg) => reach[SECTIONS.findIndex((_, k) => inSection(k, deg))]); lightsOut(c, dark); },
   fill(c, { owned, dark }) {
     FILL.forEach(({ x, z, yaw, what, from }, i) => { if (owned >= from) within(c, [x, LEVEL + 0.2, z], yaw, () => TOWN[what](c, i, Math.min(1, 0.6 + (owned - from) / 14))); });
@@ -57,10 +62,21 @@ const DRAW = {
 export function drawPiece(name, part, free) {
   const c = createSite();
   if (DRAW[name]) DRAW[name](c, part, free);
-  else wall(c, SECTIONS[Number(name.slice(4)) - 1], part.level, part.on && !part.on.broken ? part.on.id : null, part.broken);
+  else {
+    const section = SECTIONS[Number(name.slice(4)) - 1];
+    wall(c, section, part.level, part.on && !part.on.broken ? part.on.id : null, part.broken);
+    if (part.mending) wallWorks(c, section);
+  }
   return c;
 }
 
+/** Wall section `s` in scaffolding: a stretch of it on each of its sides, a crane by each. */
+function wallWorks(c, { sides }) {
+  for (const i of sides) {
+    const [[ax, az], [bx, bz]] = sideOf(i), x = (ax + bx) / 2, z = (az + bz) / 2;
+    within(c, [x, topAt(x, z) - 1, z], Math.atan2(az - bz, bx - ax), () => scaffold(c, [Math.min(40, Math.hypot(bx - ax, bz - az) * 0.5), 15, 26]));
+  }
+}
 const lightsOut = (c, dark) => { if (dark) c.s.dim((x, y, z) => hash(Math.round(x / 13) + Math.round(y / 9) * 3, Math.round(z / 13)) < dark); };
 /** Lot `i` with `thing` on it ({ id, level, broken, mending }), or empty. */
 function building(c, { x, z, yaw }, thing, i) {
@@ -79,6 +95,7 @@ function stand(c, at, thing, i) {
   const { x, z, r } = at, y = spotHigh(at) - 0.6;
   spot(c, [x, y + 0.6, z], r, thing ? (thing.broken ? 'taken' : thing.id) : null, Math.atan2(x, z));
   if (thing?.broken) { rubble(c, [x, y + 1, z], 6, 3.4, i + 40); c.burns.push([x, y, z, 24]); }
+  if (thing?.mending) within(c, [x, y + 0.6, z], Math.atan2(x, z), () => scaffold(c, [r * 1.7, 10, r * 1.7]));
 }
 /** Whether section `n` of the wall is the one at `deg` degrees round. */
 const inSection = (n, deg) => { const at = (k) => { const [x, z] = WALL[SECTIONS[k % 8].sides[0]]; return (Math.atan2(z, x) / Math.PI) * 180; }, to = (v) => ((v % 360) + 360) % 360; return to(at(n) - deg) < to(at(n) - at(n + 1)); };
@@ -175,6 +192,51 @@ function spire(c) {
     s.rod([0, 0, 145], [0, 0, 190], 0.9, P.metal, 0.15); glow.box([1, 1, 1], [0, 0, 190], L.rose); for (const z of [158, 166]) s.hull([[z, 9 - (z - 158) * 0.3, 9 - (z - 158) * 0.3], [z + 0.6, 9 - (z - 158) * 0.3, 9 - (z - 158) * 0.3]], P.metal, { section: SECTION.round });
   })));
   heart(c, [0, Y + 85, 0], 9.8, FACING);
+}
+
+/**
+ * The tower's armour at level II or III, standing off its blades on struts, and never over the heart: at II plates round their feet and a swept
+ * shield outside each, dark against the white, edged in the base's pink; at III a second, taller tier over those, a collar under the deck, and
+ * four ribs from the rock up to it.
+ */
+function armour(c, level) {
+  const { s, glow } = c, Y = LEVEL + 57;
+  within(c, [0, Y, 0], FACING, () => s.turned(upright, () => glow.turned(upright, () => {
+    for (const k of [-1, 1]) {
+      const wrap = (a, b) => (k > 0 ? [a, b] : [4 + a, 4 + b]), off = s.hull([[2, 13, 17, k * 8.5], [27, 10, 13.6, k * 7], [38, 9.4, 12.6, k * 6.8], [56, 8.4, 11.4, k * 8]], () => null); // where the plates lie: round the blade, clear of it
+      const tier = (z, span, p = P.armour) => { s.plate(off, z, wrap(...span), p, 1.5); s.plate(off, [z[1] - 1.8, z[1] + 0.4], wrap(span[0] + 0.05, span[1] - 0.05), P.rose, 2.1); };
+      tier([3, 15], [-0.42, 0.92]); tier([3, 15], [1.08, 1.92]); tier([3, 15], [2.08, 3.42]);
+      tier([16.5, 28], [-0.3, 0.92]); tier([16.5, 28], [1.08, 1.92]); tier([16.5, 28], [2.08, 3.3]);
+      tier([39, 53], [0.05, 0.92]); tier([39, 53], [2.08, 2.95]);
+      // The shield: a slab bent round the blade's outer side, drawn up to a point past the heart.
+      shield(c, k, [[56, 7, 13.5], [68, 9.5, 19], [82, 10, 23], [98, 8.6, 22], [116, 4.6, 15.5], [130, 0.8, 11.5]], 2.2);
+      for (const z of [70, 92]) for (const y of [-5, 5]) s.rod([k * 15, y * 0.6, z], [k * 20.5, y, z + 1.5], 0.9, P.steel, 0.7, 5);
+      if (level < 3) continue;
+      tier([39, 53], [1.08, 1.92]);
+      shield(c, k, [[34, 5.4, 15.4], [48, 8.6, 19.6], [62, 9.4, 22.6], [76, 6.4, 25.4], [90, 0.8, 27]], 2.4, 1); // the outer tier, its point standing out over the first
+      for (const e of [-1, 1]) {
+        s.sweep((t) => { const a = Math.atan2(e * 0.62, k * 0.9), r = 31 - 19.5 * t ** 0.62, h = 2 + 112 * t ** 1.35; return { x: Math.cos(a) * r, y: Math.sin(a) * r, z: h, nx: -Math.sin(a), nz: 0, wide: 1.5 - 0.7 * t }; }, [[1.6, 0], [0.5, 2.6], [-0.5, 2.6], [-1.6, 0], [1.6, 0]], [P.armour, P.rose, P.armour, P.armour], { steps: 14 });
+        glow.box([0.9, 0.9, 0.9], [k * 13, e * 7.6, 112], L.gold);
+      }
+      glow.box([1.1, 1.1, 1.1], [k * 26.6, 0, 91], L.gold);
+    }
+    if (level < 3) return;
+    const deck = s.hull([[108, 11.5, 9], [116, 16.4, 12.6], [118, 16.4, 12.6]], () => null);
+    for (let j = 0; j < 8; j++) { s.plate(deck, [108.5, 117], [j + 0.07, j + 0.93], P.armour, 1.2); s.plate(deck, [115.8, 117.6], [j + 0.1, j + 0.9], P.rose, 1.7); }
+  })));
+}
+/** A slab of armour on the outer side of blade `k`, through `keys` ([height, half its width, how far out its middle stands]), `thick`; bent back at its edges, its rim in pink. */
+function shield(c, k, keys, thick, tier = 0) {
+  const { s } = c, N = 6, bend = 0.34;
+  const at = ([z, w, out], i, o) => { const u = (i / N) * 2 - 1; return [k * (out - bend * w * u * u + o), u * w, z]; };
+  const face = (o) => keys.map((key) => Array.from({ length: N + 1 }, (_, i) => at(key, i, o))), outer = face(thick), inner = face(0);
+  for (let a = 0; a < keys.length - 1; a++) for (let i = 0; i < N; i++) {
+    const rim = i === 0 || i === N - 1 || a === keys.length - 2, mid = !tier && a === 2 && (i === 2 || i === 3);
+    s.quad(outer[a][i], outer[a][i + 1], outer[a + 1][i + 1], outer[a + 1][i], rim ? P.rose : mid ? P.white : P.armour);
+    s.quad(inner[a][i], inner[a][i + 1], inner[a + 1][i + 1], inner[a + 1][i], P.dark);
+  }
+  for (const i of [0, N]) for (let a = 0; a < keys.length - 1; a++) s.quad(inner[a][i], outer[a][i], outer[a + 1][i], inner[a + 1][i], P.edge);
+  for (const a of [0, keys.length - 1]) for (let i = 0; i < N; i++) s.quad(inner[a][i], outer[a][i], outer[a][i + 1], inner[a][i + 1], P.edge);
 }
 
 /** The tower after a fight: soot, wounds in its blades, and the builders' scaffolding round its foot and up its hurt side. */

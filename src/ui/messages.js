@@ -78,7 +78,8 @@ export const SWARM_SAYS = Object.freeze({
 const swarmSays = (what, sim, tone = 'plain') => ({ news: news(tone, SWARM_SAYS[what][(sim.boss?.look ?? 0) % SWARM_SAYS[what].length], { key: `swarm ${what}` }) });
 
 /** What of your base has broken, by name, or counted past two. */
-const brokenAt = (all) => (all.length > 2 ? `${all.length} THINGS BROKEN` : `${all.map((b) => (b.thing === 'wall' ? `WALL ${b.at.slice(4)}` : THINGS[b.thing][0].toUpperCase())).join(', ')} BROKEN`);
+const thingName = ({ at, thing }) => (thing === 'wall' ? `WALL ${at.slice(4)}` : THINGS[thing][0].toUpperCase());
+const brokenAt = (all) => (all.length > 2 ? `${all.length} THINGS BROKEN` : `${all.map(thingName).join(', ')} BROKEN`);
 
 /** `seconds` as the HUD's clock, rounded up: '2:30', '0:07'. */
 export const clock = (seconds) => {
@@ -346,6 +347,8 @@ export const takeoffMessage = (part) => ({ news: news('plain', {
 export const hurtMessage = (n) => ({ news: news('bad', `CAIRN IS HURT · ${n} BROKEN`) });
 /** How an attack on it that you skipped ended (`held`, see run.js), said in the sector after. */
 export const heldMessage = ({ by, broken }) => ({ news: news(broken ? 'bad' : 'good', `CAIRN HELD OFF THE ${shortName(by).toUpperCase()} · ${broken || 'NOTHING'} BROKEN`) });
+/** What its yard mended as the last sector was cleared, said in the one after. */
+export const yardMessage = (mended) => ({ news: news('good', `YOUR YARD MENDED ${thingName(mended)}`) });
 
 /** What a Bloom pilot's own ground asks (see landingforce.js). */
 export const LANDING_GOAL = 'DEFEND THE NESTS · DOWN THE LANDING FORCE';
@@ -607,6 +610,7 @@ export function messageFor(ev, sim) {
     case 'decoysOut': return ev.first ? { news: news('plain', 'OUR CAPITAL THREW DECOYS') } : null;
     case 'flaresOut': return ev.first ? { news: news('plain', 'OUR CAPITAL THREW FLARES') } : null;
     case 'dronesMended': return ev.first ? { news: news('good', `OUR DRONES MENDED A ${ev.role === BAY ? 'BAY' : 'GUN'}`) } : null;
+    case 'rivalHeals': return { news: news('plain', 'THEIR CREWS MEND DAMAGED PARTS') };
     case 'salvaged': return ev.first ? { news: news('money', `OUR TUG BROUGHT IN A WRECK · +${ev.credits} CREDITS`) } : { kit: pickupNote({ kind: 'credits', credits: ev.credits }) }; // then as a chip is
     case 'repairDone': return { news: news('good', ev.kind === 'hull' ? 'OUR HULL IS PATCHED' : `OUR ${repairName(ev).toUpperCase()} REPAIRED`) };
     case 'repairLost': return { news: news('bad', `REPAIR LOST · OUR ${repairName(ev).toUpperCase()}${creditsBack(ev.amount)}`) };
@@ -752,6 +756,7 @@ export function messageFor(ev, sim) {
     case 'baseBroken': return { news: news('bad', brokenAt([ev]), { key: 'base broken', value: ev, join: brokenAt }) };
     case 'towerWarn': return { news: news('bad', `TOWER AT ${Math.round(100 * ev.share)}%`, { key: 'tower' }) };
     case 'towerLeft': return { news: news('bad', `${ev.dropship ? 'DROPSHIP' : 'TANK'} AT THE TOWER · DRIVE IT OFF`, { key: 'tower left' }) };
+    case 'baseShips': return { news: news('good', `BEACON LIT · ${ev.count === 1 ? '1 SHIP COMES' : `${ev.count} SHIPS COME`} TO CAIRN`) };
     case 'gunsLay': return { news: news('good', 'YOUR GUNS FIRE AT WHAT YOU HIT') };
     case 'towerDown': return { turn: turn(NOW, 'bad', 'CAIRN HAS FALLEN', `The ${shortName(ev.by)} brought the tower down`) };
     case 'stationWarn': return { news: news('bad', defendText(ev), { key: 'station' }) };

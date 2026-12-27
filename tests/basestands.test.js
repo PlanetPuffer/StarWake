@@ -10,7 +10,7 @@ import { hullOf } from '../src/sim/boss.js';
 import { solidGap } from '../src/sim/solids.js';
 import { createTops, standsOf } from '../src/sim/basestands.js';
 
-const levels = (level) => ({ ...BASE_STATES.full, spots: {}, lots: Object.fromEntries(Object.entries(BASE_STATES.full.lots).map(([k, l]) => [k, { ...l, level }])), walls: Object.fromEntries(Object.entries(BASE_STATES.full.walls).map(([k]) => [k, { level }])) });
+const levels = (level) => ({ ...BASE_STATES.full, tower: { level }, spots: {}, lots: Object.fromEntries(Object.entries(BASE_STATES.full.lots).map(([k, l]) => [k, { ...l, level }])), walls: Object.fromEntries(Object.entries(BASE_STATES.full.walls).map(([k]) => [k, { level }])) });
 /** Points all over the drawn triangles of piece `name` of `state`. */
 function drawn(state, name) {
   const p = drawPiece(name, piecesOf(state)[name], bare).s.pos, out = [];
