@@ -26,7 +26,7 @@ export const BASE_SHIP_HULL = 0.45;
  * To a dropship that has come for the tower one of those bought counts as this many times as far off as it is: it came for the tower, and eight ships
  * about it would keep its domes off that for good. Those the Beacon brings, as the tower falls, do draw them.
  */
-export const PRESS_SHY = 1.25;
+export const PRESS_SHY = 1.33;
 /** Every third of them never goes further than this from the tower. */
 export const KEEPS = 500;
 /** How many of those bought fly at once. */

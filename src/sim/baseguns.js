@@ -23,7 +23,7 @@ export const LEVEL_FIRE = Object.freeze([1, 1.15, 1.3]);
  * holds alone, about half the time without its ships (the owner's rule: the design's §4, tests/basebandsweak.test.js and basebandsships.test.js); and this much for SPOTTED_FOR seconds after you hit it: they lay on what you shoot. A flier takes it whole.
  */
 export const BASE_FIRE = 0.0192;
-export const SPOTTED_FIRE = 0.36;
+export const SPOTTED_FIRE = 0.33;
 export const SPOTTED_FOR = 8;
 /** What a hit on `e` by one of your base's guns is worth, their hulls `tough` times what they are at first. */
 export const baseFire = (e, now, tough) => (isSpotted(e, now) ? SPOTTED_FIRE : BASE_FIRE * tough);
@@ -32,7 +32,7 @@ const isSpotted = (e, now) => now - e.spottedAt <= SPOTTED_FOR; // (never hit by
 export const spotted = (e, now) => Boolean(e.ofLanding) && e.alive && isSpotted(e, now);
 /** One you have hit counts as this much of its distance to a gun that picks a foe: they turn to it. */
 const SPOTTED_NEAR = 0.25;
-/** …as long as fewer than this many others are on it: the rest of a great base's guns see to what else comes, and leave you your part. */
+/** …as long as fewer than this many others are on it: the rest of a great base's guns stay on whatever is nearest to them (it, too, once it is that), and leave you more of your part. */
 export const LAY_MOST = 4;
 /** To a gun that hits the ground too, a dropship still in its shield is this many times as far off: nearly all of what is spent on that shield is lost as it lands (see lander.js shieldFails). */
 const SHIELDED_FAR = 6;
