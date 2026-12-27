@@ -28,6 +28,7 @@ You are working alone; nobody can answer questions. Make rulings, state them in 
 - gh: always its own Bash command, `GH_TOKEN=$(gh auth token --user PlanetPuffer) gh ...`. Never combine gh with a heredoc or a push in one command. Never switch or touch the global gh account. PR bodies via `--body-file <scratchpad file>` (on Windows, `"$(cygpath -w <file>)"`).
 - Never commit `.claude/launch.json`.
 - Browser: do not open, reload or touch any browser tab on ports 5173, 5182 or 5183, never use the preview tool's start-by-name, and never change saved tuning, quality or loadout storage there. To check a look, first use `npm run shot -- <scenario>` (headless, its own port, PNGs in `shots/`; see `CLAUDE.md`), and add a scenario to `scripts/shot-scenarios.mjs` when yours is missing; read the PNGs. The shared browser is for what a still cannot show (feel, motion). A browser check is optional; if you do one, build and serve your own build on the port your brief names.
+- Before you open the PR, `npm run test:quick` passes: the quick files, among them ones you would not think to run.
 - The full suite is run as your PR lands, by the coordinating session (`scripts/land.sh`), together with other finished
   PRs: do not start one. Hand over with every test your change can reach green: the files you touched, those that cover
   what you touched (grep for who imports it), the difficulty bands (`tests/curve*.js`) if you moved a number a fight feels, and

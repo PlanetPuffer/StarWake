@@ -5,6 +5,7 @@ import * as THREE from 'three';
 
 const COLOR = new THREE.Color(0x6ff3ff);
 const HOLE_COLOR = new THREE.Color(0xb46cff);
+const DEAD = new THREE.Color(0x3d454d);
 const RING = 30;       // the drawn ring at scale 1; show() scales it to the gate's radius
 const TUBE = 1.6;
 const SPOKES = 6;      // short struts around the ring, so its turning reads from any angle
@@ -37,22 +38,35 @@ export function createGate() {
   object.visible = false;
 
   let hole = false;
+  /** Set where `gate` is, and as big. */
+  function place(gate) {
+    object.position.copy(gate.pos);
+    object.quaternion.setFromUnitVectors(Z, gate.normal);
+    object.scale.setScalar((gate.radius ?? RING) / RING);
+    object.visible = true;
+  }
   return {
     object,
+    /** A gate that stands dead at `gate` ({ pos, normal }): its ring and struts dark, nothing in it. */
+    stand(gate) {
+      ring.material.color.copy(DEAD);
+      spokeMaterial.color.copy(DEAD);
+      disc.visible = false;
+      place(gate);
+    },
     /** Open the gate: `gate` is the sim's `{ pos, normal, radius, hole }`. */
     show(gate) {
       hole = gate.hole === true;
       const color = hole ? HOLE_COLOR : COLOR;
       ring.material.color.copy(color).multiplyScalar(2.5);
       disc.material.color.copy(color).multiplyScalar(hole ? 0.9 : 0.6);
+      spokeMaterial.color.copy(COLOR).multiplyScalar(1.4);
       spokes.visible = !hole;
-      object.position.copy(gate.pos);
-      object.quaternion.setFromUnitVectors(Z, gate.normal);
-      object.scale.setScalar(gate.radius / RING);
-      object.visible = true;
+      disc.visible = true;
+      place(gate);
     },
     update(time) {
-      if (!object.visible) return;
+      if (!object.visible || !disc.visible) return;
       spokes.rotation.z = time * 0.4;
       disc.material.opacity = hole ? 0.3 + 0.12 * Math.sin(time * 5) : 0.12 + 0.06 * Math.sin(time * 2.2);
     },

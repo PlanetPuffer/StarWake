@@ -1,7 +1,7 @@
 // How long a boss lasts (the boss presence design, §3 and §5): flown in the sim by the survey's scripted pilot
 // (bosstimekit.js), the quicker of straight at the hull and guards first, at the first sector of 1, 4, 8 and 12 each
 // boss can come at and at 12 (a warship's fight grows with the sector: at all of them). The tool tests/tools/bossfights.mjs prints the same table over three seeds.
-import test from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LOADOUTS, SURVEY_FROM, killOrders, loadFights, spreadOf } from './bosstimekit.js';
 

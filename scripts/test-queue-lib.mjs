@@ -19,6 +19,23 @@ const TICKET = /^(\d{8})\.json$/;
 /** True for a timing test file: rerun alone when it fails. */
 export const isPerf = (file) => basename(file).endsWith('perf.test.js');
 
+/** A file the quick step leaves to the full suite whatever its time: a timing test or a difficulty band. */
+const notQuick = (file) => isPerf(file) || /^curve|bands\w*[-.]/.test(basename(file));
+/** The longest (seconds) a file may take, by scripts/test-times.json, to be part of the quick step. */
+const QUICK_SECONDS = 3;
+/** Longer than that and still run: what catches a slip nothing quicker does (a field given late, an event not listed). */
+const ALWAYS = ['tests/shipshape.test.js', 'tests/soundevents.test.js'];
+
+/**
+ * The quick step's files, of the `names` in tests/: those `times` puts under three seconds, those it does not know yet,
+ * and those of ALWAYS whatever their time.
+ */
+export function quickFiles(names, times) {
+  const seconds = (t = 0) => (Array.isArray(t) ? t.reduce((sum, [, s]) => sum + s, 0) : t); // a long file: its parts
+  const quick = (f) => !notQuick(f) && (ALWAYS.includes(f) || seconds(times[f]) < QUICK_SECONDS);
+  return partition(names.map((n) => `tests/${n}`)).main.filter(quick);
+}
+
 /** `files` as package.json's `test` script runs them: all but `*?perf.test.js` together, then those one at a time. */
 export function partition(files) {
   const tests = files.filter((f) => f.endsWith('.test.js')).sort();
