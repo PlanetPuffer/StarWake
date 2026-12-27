@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
 import { radialFog } from '../fog.js';
 import { REST, afloat, createHomes, createSlots } from './land.js';
-import { crowd, living, slowNoise } from './living.js';
+import { crowd, letGo, living, slowNoise } from './living.js';
 import { lavaBeast } from './worldbodies.js';
 
 /** One in a square of `apart` at most, `near` you; how high it throws and how far out; seconds from one time to the next, and how long it lasts; how far from a target's ground; how wide the lake must be round it, how deep, and how clear of all that stands in it. */
@@ -82,7 +82,7 @@ function createStirs(shared, count) {
   const told = crowd(g, count), material = shaded(shared, STIR_VERTEX, STIR_FRAGMENT, { transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), mesh = new THREE.Mesh(g, material);
   mesh.frustumCulled = false;
   mesh.renderOrder = -2; // under all smoke
-  return { mesh, set(i, x, y, z, wide, solid, luck, rings) { told.set(i, x, y, z, wide, 1, 0, 0, 0, solid, luck, rings, 0); }, send: told.send, dispose() { g.dispose(); disc.dispose(); material.dispose(); } };
+  return { mesh, set(i, x, y, z, wide, solid, luck, rings) { told.set(i, x, y, z, wide, 1, 0, 0, 0, solid, luck, rings, 0); }, send: told.send, dispose() { g.dispose(); disc.dispose(); letGo(material); } };
 }
 
 export function createFountains({ terrain, seed, shared, fought, barsNear, takes }) {
@@ -126,7 +126,7 @@ export function createFountains({ terrain, seed, shared, fought, barsNear, takes
       clots.visible = stirs.mesh.visible = any;
       if (any) stirs.send();
     },
-    dispose() { ball.dispose(); g.dispose(); material.dispose(); stirs.dispose(); },
+    dispose() { ball.dispose(); g.dispose(); letGo(material); stirs.dispose(); },
   };
 }
 
@@ -187,7 +187,7 @@ export function createLavaBeast({ terrain, seed, shared, fill, fought, barsNear,
       if (now && !go(dt)) now = null;
       mesh.visible = stirs.mesh.visible = Boolean(now);
     },
-    dispose() { geometry.dispose(); material.dispose(); stirs.dispose(); },
+    dispose() { geometry.dispose(); letGo(material); stirs.dispose(); },
   };
   group.userData.part = part; // (for the films)
   return part;

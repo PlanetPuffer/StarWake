@@ -102,6 +102,17 @@ export function living(shared, { name, fill, uniforms = {}, both = '', pars = ''
   return material;
 }
 
+const held = new Map(); // one material of each of life's programs: three drops a program with its last material, and the next planet would compile it anew
+const programOf = (m) => [m.type, m.customProgramCacheKey(), m.vertexShader, m.fragmentShader].join('\n');
+/** The material that keeps `material`'s program compiled, or undefined. */
+export const heldFor = (material) => held.get(programOf(material));
+/** `material`, its planet left: freed, unless it is the first of its program, which is never let go. */
+export function letGo(material) {
+  const key = programOf(material);
+  if (!held.has(key)) held.set(key, material);
+  if (held.get(key) !== material) material.dispose();
+}
+
 const NOON = 1.7; // the sun's strength at noon, as surface.js makes it
 /** How much of noon's light `sun` gives as it stands, 0 to 1. */
 export const daylight = (sun) => Math.min(1, (Math.max(sun.color.r, sun.color.g, sun.color.b) * sun.intensity) / NOON);

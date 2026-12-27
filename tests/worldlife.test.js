@@ -10,6 +10,7 @@ import { CUPS } from '../src/render/planetlife/cups.js';
 import { FOUNTAINS, PLATED, boiling } from '../src/render/planetlife/lavalake.js';
 import { BANNERS, ROUNDS, along, lengthOf } from '../src/render/planetlife/overcity.js';
 import { AIRSHIP, LINER, airship, banner, cup, lavaBeast, liner } from '../src/render/planetlife/worldbodies.js';
+import { heldFor } from '../src/render/planetlife/living.js';
 
 const SEEDS = [1, 2, 3, 4, 5].map((n) => n * 7919), WORLDS = ['alien', 'lava', 'city'];
 const each = (geometry, name = 'aAt') => { const a = geometry.attributes[name].array; return Array.from({ length: geometry.instanceCount }, (_, i) => [...a.slice(i * 4, i * 4 + 4)]); };
@@ -182,3 +183,13 @@ test('the land is read a little a frame, and nothing is made or read on Low', ()
 test('all it made is freed on leaving', () => { allFreed(lakes[4].a, 'lava'); allFreed(cities[4].a, 'city'); const a = alive(landed('alien', SEEDS[4])); cups(a, 0, 0); allFreed(a, 'alien'); });
 
 test('every body is sound and in nobody\'s red or amber', () => { for (const [name, draw, size] of [['cup', cup, 8], ['lava beast', lavaBeast, 26], ['liner', liner, 1], ['airship', airship, 1], ['banner', banner, 1]]) soundBody(name, draw, size); });
+
+test('the next planet of a kind finds its programs still compiled: one material of each is never let go, all the rest are', () => {
+  for (const biome of ['desert', 'alien', 'lava', 'city']) {
+    const made = () => { const a = alive(landed(biome, 7919)), all = new Set(); a.fly(0, 90, 0, 60, 0, 2); a.root.traverse((o) => { if (o.material) all.add(o.material); }); const freed = new Set(); for (const m of all) m.addEventListener('dispose', () => freed.add(m)); a.life.dispose(); return { all, freed }; };
+    made();
+    const second = made();
+    assert.equal(second.freed.size, second.all.size, `${biome}: a later planet's materials go with it`);
+    for (const m of second.all) assert.ok(heldFor(m) && heldFor(m) !== m, `${biome}: no material holds the program of ${m.customProgramCacheKey().slice(0, 40)}`);
+  }
+});

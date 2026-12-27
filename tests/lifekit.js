@@ -5,6 +5,7 @@ import { createProps } from '../src/gen/props.js';
 import { createSim } from '../src/sim/world.js';
 import { checkModel } from '../scripts/studio/check.js';
 import { createPlanetLife } from '../src/render/planetlife/index.js';
+import { heldFor } from '../src/render/planetlife/living.js';
 
 export const landed = (biome, seed) => createSim({ seed, environment: 'belt', surface: { biome }, sector: { number: 9, boss: 'dreadnought', hull: null, score: 0, slot: 0 } });
 export const ONE = new THREE.Color(1, 1, 1);
@@ -46,12 +47,14 @@ export function soundBody(name, draw, size) {
   const a = g.attributes.color.array;
   for (let i = 0; i < a.length; i += 3) { c.setRGB(a[i], a[i + 1], a[i + 2]).getHSL(hsl, THREE.SRGBColorSpace); assert.ok(!((hsl.h < 0.14 || hsl.h > 0.94) && hsl.s > 0.62 && hsl.l > 0.32 && hsl.l < 0.9), `${name} ${c.getHexString()}`); }
 }
-/** Fails unless the life of `a` frees all it made and leaves nothing behind. */
+/** Whether `x` is a material not to be freed: the one held for its program (living.js). */
+export const kept = (x) => Boolean(x.isMaterial) && heldFor(x) === x;
+/** Fails unless the life of `a` frees all it made, but the materials held for their programs, and leaves nothing behind. */
 export function allFreed({ life, root }, say) {
   const held = new Set(), freed = new Set(), note = (o) => { for (const x of [o.geometry, o.material]) if (x && !held.has(x)) { held.add(x); x.addEventListener('dispose', () => freed.add(x)); } };
   root.traverse(note);
   life.dispose();
-  assert.equal(freed.size, held.size, say);
+  for (const x of held) assert.ok(freed.has(x) || kept(x), `${say}: not freed`);
   assert.equal(root.children.length, 0);
 }
 /** Fails if the life of `sim` reads more than `most` heights of the land in a frame, or anything at all on Low. */

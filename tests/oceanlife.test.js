@@ -13,6 +13,7 @@ import { BOATS, VILLAGES, along, sailing } from '../src/render/planetlife/seafol
 import { LOW } from '../src/render/planetlife/shore.js';
 import { LEAP, REST, WHALES } from '../src/render/planetlife/whales.js';
 import { createWater } from '../src/render/water.js';
+import { kept } from './lifekit.js';
 
 const SEEDS = [1, 2, 3, 4, 5, 6].map((n) => n * 7919), BODIES = { whale, boat, house, walk, palm };
 const landed = (seed, biome = 'ocean') => createSim({ seed, environment: 'belt', surface: { biome }, sector: { number: 9, boss: 'dreadnought', hull: null, score: 0, slot: 0 } });
@@ -270,7 +271,7 @@ test('lamps shine more as the sun goes, and all it made is freed on leaving', ()
   a.root.traverse((o) => { for (const thing of [o.geometry, o.material]) if (thing) { left.add(thing); thing.addEventListener('dispose', () => left.delete(thing)); } });
   assert.ok(left.size > 12);
   a.life.dispose();
-  assert.deepEqual([left.size, a.root.children.length], [0, 0]);
+  assert.deepEqual([[...left].filter((x) => !kept(x)).length, a.root.children.length], [0, 0]);
 });
 
 test('every body is sound, small, and in nobody\'s red or amber', () => {

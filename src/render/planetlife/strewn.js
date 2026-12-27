@@ -1,7 +1,7 @@
 // What stands on the land all round you, one kind in one draw: laid a few squares of it a frame, the nearest first, the same for a seed, and those that stand
 // packed together, so that only they are drawn. Each wears `living`'s shader, whose place lines may read uShip (your ship) and fade by the distance.
 import * as THREE from 'three';
-import { crowd } from './living.js';
+import { crowd, letGo } from './living.js';
 
 /**
  * `grow(i, j)` gives what stands in the square of `cell` at (i, j): { x, y, z, size, turn, how: four numbers of its own }, at most `most` in sight at once, out to `reach`;
@@ -39,6 +39,6 @@ export function createStrewn({ name, geometry, material, uShip = null, cell, rea
       mesh.visible = n > 0;
       told.send();
     },
-    dispose() { geometry.dispose(); material.dispose(); },
+    dispose() { geometry.dispose(); letGo(material); },
   };
 }

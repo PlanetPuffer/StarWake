@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { radialFog } from '../fog.js';
 import { GRAZERS } from './beasts.js';
 import { createHomes, createSlots, surveyLand } from './land.js';
-import { CROWD_GLSL, crowd, daylight, living } from './living.js';
+import { crowd, CROWD_GLSL, daylight, letGo, living } from './living.js';
 import { createHerd } from './roam.js';
 
 /**
@@ -121,6 +121,6 @@ export function createHerds({ terrain, seed, shared, puffs, sun, fill, cut, foug
       });
       told.send();
     },
-    dispose() { geometry.dispose(); material.dispose(); dark.dispose(); },
+    dispose() { geometry.dispose(); letGo(material); letGo(dark); },
   };
 }

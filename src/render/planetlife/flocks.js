@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { FLIERS } from './beasts.js';
 import { createHomes, createSlots, surveyLand } from './land.js';
-import { crowd, living } from './living.js';
+import { crowd, letGo, living } from './living.js';
 
 /** Per planet: flocks near you, of how many; how wide a bird is; its ring; how high over all that stands under it, least and most; its speed; `down`: the share of flocks that sit until you come, where there is open ground. */
 export const FLOCKS = Object.freeze({
@@ -114,6 +114,6 @@ export function createFlocks({ terrain, seed, shared, fill, fought, barsNear, to
       });
       told.send();
     },
-    dispose() { geometry.dispose(); material.dispose(); },
+    dispose() { geometry.dispose(); letGo(material); },
   };
 }

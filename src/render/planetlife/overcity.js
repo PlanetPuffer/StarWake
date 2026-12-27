@@ -5,7 +5,7 @@ import { CITY_BLOCK } from '../../gen/city.js';
 import { PROP_CHUNK } from '../../gen/props.js';
 import { createRng, hashSeed } from '../../core/rng.js';
 import { landMaterial } from './landbodies.js';
-import { crowd, lamplight } from './living.js';
+import { crowd, lamplight, letGo } from './living.js';
 import { createStrewn } from './strewn.js';
 import { AIRSHIP, LINER, airship, banner, liner } from './worldbodies.js';
 
@@ -77,7 +77,7 @@ export function createOverCity({ terrain, seed, shared, sun, fill, fought, barsN
         if (on.length) told.send();
       }
     },
-    dispose() { for (const { geometry } of fleets) geometry.dispose(); material.dispose(); },
+    dispose() { for (const { geometry } of fleets) geometry.dispose(); letGo(material); },
   };
 }
 
