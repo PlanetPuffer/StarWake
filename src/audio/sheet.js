@@ -78,6 +78,8 @@ export const SHEET = Object.freeze({
   foe: (kind) => FOE[kind],
   hit,
   hitYou: (shield) => (shield ? 1.15 : 0.855),
+  plateHit: 1.1,
+  plateOff: 0.85,
   breach: (link) => (link > 0 ? 3 : 1), // each ship it chains to: heard over the hit it starts from
   explosion: 1,
   killed: 1,

@@ -137,6 +137,8 @@ const warnings = () => [
   entry('Warnings', 'An enemy locking on to you', 'An enemy locks or paints you, faster as it nears', 2.4, frames(0, 2, 'lockWarn', (p) => [p])),
   entry('Warnings', 'A missile on you', 'A missile homes on you', 2, frames(0, 1.6, 'missileWarn', () => [false])),
   entry('Warnings', 'A missile about to hit you', 'A missile is in its last second', 1.5, frames(0, 1.1, 'missileWarn', () => [true])),
+  twice('Hits', 'You are hit on a plate', 'A shot lands on the armour the Bastion bolted on you', 'plateHit'),
+  twice('Hits', 'A plate shot off you', 'One of the plates the Bastion bolted on you breaks off', 'plateOff'),
   twice('Warnings', 'Your shield is down', 'Your shield breaks', 'shieldDown'),
   twice('Warnings', 'A shell coming in', 'A shell falls toward its marked ring', 'shellWarn'),
   twice('Warnings', 'A big attack coming', 'A boss’s attack or a sniper’s aim (as long as the wait), or your own mortar strike’s mark', 'tell', 1.6),

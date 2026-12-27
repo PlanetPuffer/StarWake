@@ -353,8 +353,7 @@ and its price, or `Yours`.
 
 # Upgrades of its own: Foundry, Veil and Old codes (the Hegemony's and the Bloom's; designed and built 2026-12-27)
 
-As the Compact's: 10,000 credits each, once, for good, whatever is broken, in the same row of the tab. The Hegemony's Bolt-on armour is
-still being drawn: until it is built the Bastion's row has one, "Only the Bastion has this".
+As the Compact's: 10,000 credits each, once, for good, whatever is broken, in the same row of the tab. The Hegemony's Bolt-on armour came after them (PR 8, below): with it the Bastion's row has two.
 
 **Foundry, the Bastion** *(Ruling)*
 - **When you are on the deck** the ship hands you **one item**, free. Being flung out before that (the ship falling) gives none; the opening
@@ -737,3 +736,41 @@ As "Upgrades of its own: Foundry, Veil and Old codes" has it: `src/sim/capitalow
 - No band or limit was changed. Without them bought, 115 of 115 scenarios of `simtrace` are the same to the last bit.
 
 **Not checked**: any of the three by a person at the keyboard; whether 10,000 feels fair for each; the sounds, heard in a fight.
+
+## PR 8, Bolt-on armour (2026-12-27)
+The owner picked way A of `docs/mockups/bolt-on-armour/`: the axe plates, clamped on. 10,000 credits, the Hegemony only.
+`src/sim/boltarmour.js` holds what they do and where they are, `src/gen/shipkit/boltplates.js` and `axeplates.js` how they are drawn.
+
+**The rules** *(Ruling)*
+- **A whole set each time you leave the Bastion's bay**, the launch into a sector or battle that starts aboard it too, for nothing. None in
+  flight. Six plates; four on the Switchblade and the Shepherd.
+- **Your shield first, then the plates, then the hull.** What gets past the shield goes to the plate nearest to where it lands; if that one
+  has gone, to the nearest of the rest. What burns, presses or drains (a star's heat, lava, a gas
+  giant's depths, a leech) lands nowhere and goes to the hull. An enemy's weapon is a blow, however steady its fire (the Forge's column).
+- **A plate takes blows worth 8% of your hull** (12% where there are four), a whole set 48%; then it is shot off. What is over goes through, so
+  a great blow (a boss's, the Devilfish's) is made less and not undone. A plate is never worth less than 10 on a light hull, a little over
+  an ordinary bolt, so a stray one takes none and a hail of them does not strip you at a blink; there is no pause or timer.
+- **What is left goes with you** to the next sector; the Bastion lost or not yours, you get no new ones and keep those until they are shot off.
+- **No weight, no words on the screen**: you see a plate tumble away, its clamps stay with a torn corner in them, and you hear the clang.
+
+**Rulings while building**
+- **Each plate is hidden as a rack hides a spent round** (`kit.js` `BOLTED`), so it takes none of a ship's 28 moving parts: the Starwake has
+  all of them in use. One that comes off is cut out of the ship's mesh and flies off (`wreckage.js` `shed`).
+- **A ship drawn again takes its plates with it**: they lie on what its own drawing has under them. `tests/boltplates.test.js` holds each to
+  its place, near the ship and out of its guns' lines.
+- The plates are tipped a little more toward the tail than what they lie on, so that you see their faces from where you fly.
+
+**Measured** on GitHub (`fleetwar.mjs --mortal 1 --own armour`, sector 8, for the Hegemony, the same 96 battles for each figure; chance moves one
+by about 5). You fly on your own hull.
+
+| Of 96 battles | Average: won / shot down | Weak: won / shot down |
+|---|---|---|
+| Without | 54 / 10 | 23 / 49 |
+| Bolt-on armour | 54 / 10 | 29 / 38 |
+
+- **It helps the weak pilot most**: 6 battles more in 96, and 11 fewer shot down; an average one wins as many as before. These pilots never land, so
+  they have only the set they launch in: one who comes back for more has more of it.
+- `gpuframe` on High: 5.4 ms with plates, 5.6 without (chance), 40 draws either way. Without the upgrade 115 of 115 scenarios of `simtrace`
+  are the same to the last bit. No band or limit was changed.
+
+**Not checked**: by a person at the keyboard; whether 10,000 feels fair; the clang, heard in a fight. The ship shown in the hangar has no plates.

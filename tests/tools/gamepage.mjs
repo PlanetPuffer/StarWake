@@ -228,6 +228,8 @@ const RAIDERS = (far, roles = COMMON) => SPACE('belt', 4, `{
 
 /** `then` (a scene) flown in the Starwake (setScene puts you back in the Wayfarer before the next). */
 const STARWAKE = (then) => `chord('KeyW'); if (sw.run.ship !== 'starwake') throw new Error('not in the Starwake'); ${then}`;
+/** You for the Hegemony, wearing all of the Bastion's armour, in the scene `then` sets up. */
+const ARMOUR = (then) => `for (const r of [sw.run, sw.run.entry ?? {}]) r.plates = [1, 1, 1, 1, 1, 1]; sw.progress.side = sw.run.side = 'hegemony'; ${then}`;
 /** You turned about after a boost, looking back down your wake at its longest from between its bands. */
 const LOOK_BACK = `{ const f = sw.sim.player.flight;
   f.throttle = 1;
@@ -376,6 +378,7 @@ export const SCENES = {
   raidersfar: RAIDERS(4), // the same four times as far off, at fighting distance
   starwake: STARWAKE(SPACE('belt', 1, LOOK_BACK)), // the Starwake, its wake at its longest across the view
   starwakefight: STARWAKE(RAIDERS(1)), // …and in a full fight, to set beside `raiders`
+  armour: ARMOUR(SPACE('belt', 6)), // you in the Bastion's Bolt-on armour
   beasts: RAIDERS(1, ['leech', 'jelly', 'barbshell', 'rider']), // the wild animals
   odd: RAIDERS(1, ODD), // the odd ones, the parts they carry on them
   oddfar: RAIDERS(4, ODD),
