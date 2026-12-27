@@ -53,13 +53,13 @@ const FLARES = { first: 3, every: 9, near: 190, thrown: { count: 4, burn: 4, see
 export const GHOST_TEARS = 0.025;
 /**
  * Its phase jump, from its second phase on. Pinned (hit for `share` of its hull in the last few seconds, in `steady` of the
- * SLOTS at least) and with `needs` of boost, it gathers for `tell`: hit for `breaks` of its hull in that, the jump is broken,
+ * SLOTS at least) and with `needs` of boost (a dark due as it runs `waits` so long for that), it gathers for `tell`: hit for `breaks` of its hull in that, the jump is broken,
  * and it is stunned for `stun` and soft as long after. It lands `far` from where it was (least and most), at one of `spots`
  * round its mark (an angle off their tail, how high, how far from them), never within `near` of you or yours, going `speed`;
  * nothing hits it for `phased`. It is `soft` then, its guns shut for `guns`; `leaves` is all the boost it has, and none comes
  * back for `dry`, nor by a trick for `spent`; it does not fade for `veil`. The next is `every` later, and a dark later, at least. Each engine it has lost leaves its tank smaller, so that takes it longer to fill.
  */
-export const JUMP = { share: 0.05, steady: 3, needs: 50, tell: 0.7, breaks: 0.08, stun: 1.2, far: [200, 300], near: 90, spots: [[1.3, 0.1, 150], [0.6, 0.15, 135], [1.5, -0.1, 180], [0.9, 0.25, 140], [1.1, 0.2, 200], [0.4, 0.3, 190]], speed: 50, phased: 0.25, soft: 1.5, guns: 1.2, leaves: 5, dry: 2, spent: 4, veil: 5, every: 19 };
+export const JUMP = { share: 0.05, steady: 3, needs: 50, waits: 2, tell: 0.7, breaks: 0.08, stun: 1.2, far: [200, 300], near: 90, spots: [[1.3, 0.1, 150], [0.6, 0.15, 135], [1.5, -0.1, 180], [0.9, 0.25, 140], [1.1, 0.2, 200], [0.4, 0.3, 190]], speed: 50, phased: 0.25, soft: 1.5, guns: 1.2, leaves: 5, dry: 2, spent: 4, veil: 5, every: 19 };
 const SLOTS = { count: 6, long: 0.5 }; // the fire it has taken lately, by the half second
 const LOSES = 0.13;            // each engine gone: this share of its speed, boost and turn
 const HUNT = { close: 75, most: 8, boost: 330, keeps: 25 }; // it passes them this near, or runs after so long; it boosts from farther off than this; behind them and near, it flies this much slower than they do
@@ -431,8 +431,10 @@ export function pinned({ ai: { pin }, dmg }) {
   return slots >= JUMP.steady && sum >= JUMP.share * dmg.hullMax;
 }
 
-/** Whether it has a jump to make but for its boost, pinned as it is: it keeps what it has for that, and does not slip aside. */
-const wantsJump = (ship) => ship.ai.phase > 0 && !ship.ai.jump.done && ship.ai.jump.rest <= 0 && pinned(ship);
+/** Whether it has a jump to make by now, if it is pinned for it: with one, a run ahead of you is no time to fade yet. */
+const hasJump = ({ ai }) => ai.phase > 0 && !ai.jump.done && ai.jump.rest <= 0;
+/** Whether it wants but for the boost to jump, pinned as it is: it keeps what it has for that, and does not slip aside. */
+const wantsJump = (ship) => hasJump(ship) && pinned(ship);
 
 /** Pinned, and with the boost for it, it gathers to jump: the places round its mark it could reach are the world's to choose among (`opens`). */
 function gathers(ship) {
@@ -576,7 +578,7 @@ const MODES = {
       return c;
     }
     if (ai.t > ai.runs) go(ai, 'hunt');
-    else if (ai.veil <= 0 && ai.t > 1 && left(ship, 'veilmast') > 0) fades(ship);
+    else if (ai.veil <= (hasJump(ship) ? -JUMP.waits : 0) && ai.t > 1 && left(ship, 'veilmast') > 0) fades(ship);
     return c;
   },
 

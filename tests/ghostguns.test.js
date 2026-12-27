@@ -135,7 +135,7 @@ test("it mines the dark of its second phase, and no other's", () => {
 test('from its second phase it brakes with you close behind it, once it is soft no more, and then turns on you', () => {
   let braked = 0;
   for (const seed of SEEDS) {
-    let brake = 0;
+    let brake = 0, mode = null;
     dogfight({ hand: 'good', seed, each: (sim, { ai, phase, flight: f }) => {
       if (ai.brake > 0 && brake <= 0) {
         braked++;
@@ -143,8 +143,8 @@ test('from its second phase it brakes with you close behind it, once it is soft 
         const back = f.position.clone().sub(sim.player.flight.position), d = back.length();
         assert.ok(d < 240 && back.dot(forwardOf(f.quaternion, new Vector3())) > 0.6 * d, `you ${d.toFixed(0)} off, not behind it`);
       }
-      if (brake > 0 && ai.brake <= 0) assert.equal(ai.mode, 'hunt');
-      brake = ai.brake;
+      if (mode === 'run' && brake > 0 && ai.brake <= 0) assert.ok(ai.mode === 'hunt' || ai.mode === 'jump', ai.mode); // or pinned as it brakes, it jumps
+      [brake, mode] = [ai.brake, ai.mode];
     } });
   }
   assert.ok(braked > 2, `${braked}`);
