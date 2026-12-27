@@ -2,13 +2,13 @@
 // it lasts and by how much it is won, with nobody flying and with three scripted pilots (tests/battlepilots.js).
 //
 //   node tests/tools/fleetwar.mjs [--hands unaided,idle,strong,average,weak] [--side compact,hegemony] [--seeds n] [--from n]
-//                                 [--sector n] [--rank n] [--set '{"battle.js":{"DEFENCE_GAIN":0.8}}'] [--jobs n] [--short] [--launches] [--dodge]
+//                                 [--sector n] [--rank n] [--set '{"battle.js":{"DEFENCE_GAIN":0.8}}'] [--jobs n] [--short] [--launches] [--dodge] [--answers]
 //                                 [--buy none,fighters,elite,veteran,bombers,all,elite+veteran+bombers] [--way with,attack,cover]
-//                                 [--leads] [--ours '{"hull":0.5,"only":["bay"]}'] [--theirs '{...}'] [--hurt] [--healed] [--levels '{"bays":2}'] [--mates n] [--no-rivals]
+//                                 [--leads] [--raw] [--ours '{"hull":0.5,"only":["bay"]}'] [--theirs '{...}'] [--hurt] [--healed] [--levels '{"bays":2}'] [--mates n] [--no-rivals]
 //
 // Each pilot and side: battles won, the mean margin (your bar less the rival's as the first falls, a share of a full
 // one), the largest either way, how many end past 0.15 (the unaided limit), the length, the score (yours and your fleet's), and the named pilots shot down a battle (your mates / theirs; you are never lost here), and how many broadside shells struck you a battle and their share of all
-// you took (`--dodge`: a pilot that flies out of a lane a third of a second after it lights round it). Then, mean over the seeds, the ships
+// you took (`--answers`: a pilot that turns on the rival's extra wave, extrawave.js; `--dodge`: a pilot that flies out of a lane a third of a second after it lights round it). Then, mean over the seeds, the ships
 // out a side through each half minute, the fleet ships lost in each minute and the seconds with no bomber out, yours /
 // theirs (`--short` leaves them out). `--launches` lists what each side sent and when, seed by seed (`*` one of its last
 // twelve, `+` with its side's own warship, `>you` sent after you). `--buy` also sends ships out of your capital's bay 90 s
@@ -22,7 +22,8 @@
 // yours was gone at the end and which of its four parts that breaks (capitalstate.js), battles won and lost apart; `--healed` the
 // hull points a battle that each capital's parts healed (partsheal.js), by role; `--leads` how the lead runs: for each
 // of LEADS, how many battles have either side that far behind (a share of a bar) after the first minute with its own bar
-// still over a quarter, when it first is (the median), what both bars are then, and how often that side won after all; `--levels` what yours is improved to. `--set` tries numbers: exported constants of `src/sim`
+// still over a quarter, when it first is (the median), what both bars are then, and how often that side won after all; `--raw` each battle's own line, its bars every
+// BARS_EVERY; `--levels` what yours is improved to. `--set` tries numbers: exported constants of `src/sim`
 // by file, in a copy.
 // `idle` does nothing in the battle a pilot flies (two mates, the rival squadron), which `unaided` is not: put a pilot
 // beside it, never beside `unaided`, to see what flying is worth. `--mates 0` and `--no-rivals` leave out either squadron. `tests/battlemodel.test.js` holds the bands. Battles are flown `--jobs` at once (default 4); one
@@ -49,7 +50,7 @@ async function main() {
   const buys = list('buy', 'none').flatMap((name) => (name === 'none' ? [{ name, way: 'with' }] : list('way', 'with').map((way) => ({ name, way }))));
   const rows = list('hands', 'unaided,strong,average,weak').flatMap((hands) => list('side', 'compact,hegemony').flatMap((side) =>
     buys.map(({ name, way }) => ({ hands, side, name, buy: orders(name), way }))));
-  const flights = rows.flatMap((row) => seeds.map((seed) => ({ row, spec: { ...row, seed, number: Number(opts.sector ?? 8), rank: Number(opts.rank ?? 0), dodge: opts.dodge === true, mates: Number(opts.mates ?? 2), rivals: opts['no-rivals'] !== true, levels: JSON.parse(opts.levels ?? '{}'), ours: opts.ours ? JSON.parse(opts.ours) : null, theirs: opts.theirs ? JSON.parse(opts.theirs) : null } })));
+  const flights = rows.flatMap((row) => seeds.map((seed) => ({ row, spec: { ...row, seed, number: Number(opts.sector ?? 8), rank: Number(opts.rank ?? 0), dodge: opts.dodge === true, answers: opts.answers === true, mates: Number(opts.mates ?? 2), rivals: opts['no-rivals'] !== true, levels: JSON.parse(opts.levels ?? '{}'), ours: opts.ours ? JSON.parse(opts.ours) : null, theirs: opts.theirs ? JSON.parse(opts.theirs) : null } })));
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(flights.length, Number(opts.jobs ?? 4)) }, async () => {
     while (next < flights.length) {

@@ -77,8 +77,8 @@ export function battleFor({ side = 'compact', hands = 'unaided', seed = 1, numbe
 
 const _aim = new Vector3(), _rel = new Vector3(), _to = new Vector3(), _up = new Vector3(), _side = new Vector3(), _axis = new Vector3(), _spot = new Vector3(), _off = new Vector3();
 
-/** A pilot's controls, a step at a time: `(sim) => controls`. */
-function pilotOf(hands, seed) {
+/** A pilot's controls, a step at a time: `(sim) => controls`. `answers`: it goes for the rival's extra wave (extrawave.js), its heavy ships first, while any flies. */
+function pilotOf(hands, seed, answers = false) {
   const { trigger, wander } = BATTLE_PILOTS[hands];
   const rng = createRng(seed).fork('battle hands'), phase = Array.from({ length: 4 }, () => rng.range(0, 2 * Math.PI));
   const out = new Vector3();
@@ -98,6 +98,8 @@ function pilotOf(hands, seed) {
     const parts = theirs?.core ? [] : (theirs?.parts ?? []).filter((p) => p.alive && !p.hidden), can = parts.filter(open);
     if (hands !== 'strong' && !theirs?.core && theirs?.cruiser?.alive) for (const p of theirs.cruiser.vital) if (p.alive) { parts.push(p); can.push(p); }
     const ships = sim.enemies.filter((e) => e.alive && !e.mount && !e.friendly && !(e.arrival > 0));
+    const wave = answers ? ships.filter((e) => e.extra) : [];
+    if (wave.length > 0) return near(wave.filter((e) => e.bomber)) ?? near(wave);
     if (hands === 'strong') return near(can.filter((p) => opens(p) || p.role === ENGINE)) ?? near(can.filter((p) => p.role === NODE)) ?? near(can) ?? near(ships);
     if (hands === 'average') return (Math.floor(t / TURN_ABOUT) % 2 ? near(ships) ?? near(can) : near(can) ?? near(ships));
     return near([...parts, ...ships]);
@@ -257,13 +259,13 @@ const shipsOf = (sim, cap) => sim.enemies.filter((e) => e.alive && !e.mount && e
  * `called` is when each capital called its extra wave (s, null: it did not) and `pierced` what that took off the other's bar
  * (extrawave.js); `bars` is both hull bars, yours first, a share of a full one, every BARS_EVERY.
  * `shells` is how many of the capitals' broadsides struck you and `taken` all you took, shield and hull; `dodge`: you fly
- * out of their lanes (see dodging). `ours` and `theirs`: what each capital comes to the battle as (see comesAs).
+ * out of their lanes (see dodging); `answers`: you turn on their extra wave (see pilotOf). `ours` and `theirs`: what each capital comes to the battle as (see comesAs).
  */
-export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy: all = [], way = 'with', dodge = false, ours = null, theirs = null, ...options } = {}) {
+export function flyBattle({ hands = 'unaided', seed = 1, each = null, buy: all = [], way = 'with', dodge = false, answers = false, ours = null, theirs = null, ...options } = {}) {
   const buy = all.filter((id) => !isFix(id)), fixes = all.filter(isFix);
   let mended = 0, lost = 0;
   const sim = battleFor({ hands, seed, ...options, hires: toHire(options.side ?? 'compact', buy.filter((id) => TIERS.includes(id)), seed) });
-  const hand = BATTLE_PILOTS[hands]?.trigger ? pilotOf(hands, seed) : (s) => controls(s), fly = dodge ? dodging(hand) : hand;
+  const hand = BATTLE_PILOTS[hands]?.trigger ? pilotOf(hands, seed, answers) : (s) => controls(s), fly = dodge ? dodging(hand) : hand;
   const out = { ours: [], theirs: [] }, wrecks = { ours: [], theirs: [] }, launched = { ours: new Set(), theirs: new Set() }, sent = { ours: [], theirs: [] }, bare = { ours: 0, theirs: 0 };
   let caps = null, from = 0, bought = buy.length === 0;
   const away = new Set(); // the orders that got a ship out
