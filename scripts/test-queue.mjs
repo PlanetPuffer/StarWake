@@ -247,8 +247,9 @@ let twice = [];
 async function part(title, files, n) {
   if (!files.length) return true; // node --test with no file would go looking for some
   // Timing files go one run each: the pool is free between them, for a landing.
-  const since = Date.now(), r = { failures: [] };
-  for (const some of n === 1 && files.every(runsAlone) ? files.map((f) => [f]) : [files]) {
+  // (`since`: each then waits as long as the part has; for any other file the pool is first come first served.)
+  const timing = n === 1 && files.every(runsAlone), since = timing ? Date.now() : undefined, r = { failures: [] };
+  for (const some of timing ? files.map((f) => [f]) : [files]) {
     const got = await run(some.length === files.length ? title : `${title} ${some[0]}`, some, n, since);
     for (const k of Object.keys(counts)) counts[k] += got.counts[k];
     r.failures.push(...got.failures);

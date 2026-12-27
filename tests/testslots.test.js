@@ -110,6 +110,17 @@ test('two checkouts at once share one pool, and never run more files than it hol
   assert.deepEqual(standing(join(sharedDir(a, {}), 'slots')), []);
 });
 
+test('a run that began earlier does not stay ahead of one that asks later', async (t) => {
+  const named = (name) => busy.replaceAll("'in\\n'", `'${name}\\n'`);
+  const { a, b, log } = checkouts(t, Object.fromEntries(['a1', 'a2', 'a3', 'a4', 'b1'].map((n) => [`${n}.test.js`, named(n)])));
+  const env = { RAN: log, STARWAKE_SLOTS: '1', STARWAKE_TEST_CONCURRENCY: '2' };
+  const first = t_(a, ['a1', 'a2', 'a3', 'a4'], env);
+  await until('its first file', () => existsSync(log));
+  for (const r of await Promise.all([first, t_(b, ['b1'], env)])) assert.equal(r.code, 0, r.out);
+  const order = readFileSync(log, 'utf8').split('\n').filter((l) => l && l !== 'out');
+  assert.ok(order.indexOf('b1') < order.indexOf('a4'), order.join(' '));
+});
+
 test('a run killed outright starts none of the files it had waiting', async (t) => {
   const { a, log } = checkouts(t, { 'one.test.js': busy, 'two.test.js': busy, 'three.test.js': busy });
   const env = { ...process.env, RAN: log, STARWAKE_SLOTS: '1' };
