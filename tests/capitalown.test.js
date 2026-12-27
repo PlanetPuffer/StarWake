@@ -7,6 +7,7 @@ import { hullGap } from '../src/sim/boss.js';
 import { PULL_HULL, SHELTER_RATE, SHELTER_REACH, nearestBay } from '../src/sim/capitalown.js';
 import { bayOpen, docksOf } from '../src/sim/landing.js';
 import { endRun, sectorOptions } from '../src/sim/run.js';
+import { TRUST } from '../src/sim/story.js';
 import { messageFor } from '../src/ui/messages.js';
 import { battleSector, capitalsOf, launched } from './battlekit.js';
 import { squadron } from './baykit.js';
@@ -158,13 +159,32 @@ test('Pull-back: a ship that falls between the hit and the bay leaves you where 
   sim.projectiles.spawn({ pos: sim.player.flight.position.clone().add(new Vector3(0, 0, -3)), vel: new Vector3(0, 0, 300), damage: HUGE, owner: 'enemy', life: 1, radius: 0.6 });
   for (let i = 0; i < 5 && !sim.player.perkUses.pullback; i++) sim.step(DT, controls(sim));
   sim.home.cap.closed = true;
-  run(sim, 0.1, () => controls(sim));
+  const was = sim.player.flight.position.clone(), events = run(sim, 0.1, () => controls(sim));
   assert.ok(sim.player.alive);
   assert.equal(sim.player.landing, null);
+  assert.ok(sim.player.flight.position.distanceTo(was) < 30, 'not at the ship');
+  assert.equal(count(events, 'pulledBack'), 0, 'and nothing says you are');
 });
 
-test('never two for one hit: Second wind waits for a hit you live through', () => {
-  const sim = beside(['pullback']), d = sim.player.dmg;
+test('a hit past the edge of the arena: in the bay you are told to turn back no more', () => {
+  const sim = beside(['pullback']);
+  putAt(sim, 700);
+  sim.player.outside = true;
+  hit(sim, HUGE);
+  run(sim, 3, () => controls(sim));
+  assert.equal(sim.player.landing.phase, 'aboard');
+  assert.equal(sim.player.outside, false);
+});
+
+test('never two for one hit: Second wind and a mate who would come for you wait for a hit you live through', () => {
+  const sim = beside(['pullback'], { mates: 1 }), d = sim.player.dmg;
+  const mate = sim.wing.find((w) => w.mate);
+  mate.mate.trust = TRUST.most;
+  const comes = beside([], { mates: 1 }); // the same mate, a hit you live through: they do come
+  comes.wing.find((w) => w.mate).mate.trust = TRUST.most;
+  putAt(comes, 700);
+  hit(comes, comes.player.dmg.hullMax * 0.8);
+  assert.ok(comes.player.perkUses.rescue);
   sim.ship.secondWind = 0.2;
   putAt(sim, 700);
   hit(sim, HUGE);

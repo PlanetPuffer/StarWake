@@ -319,7 +319,7 @@ average scripted pilot, five minutes at most. "Near" is within 900 of the ship. 
 
 Only the Meridian can have these ("Added by the owner", above). 10,000 credits each, bought once, for good, in the tab, either first.
 They belong to no part of the ship: a broken part puts neither to sleep. The Hegemony's two and the Bloom's two come later as
-entries in the same list (`src/sim/capitalown.js` `OWN_UPGRADES`, and their words in `src/ui/capitalmodel.js`); until then those
+entries in the same list (`src/sim/capitalstate.js` `OWN_UPGRADES`, and their words in `src/ui/capitalmodel.js`); until then those
 sides' tabs show nothing of it.
 
 **Shelter** *(Ruling)*
@@ -342,7 +342,8 @@ sides' tabs show nothing of it.
 - **It is a landing**: it counts as one for prices, you repair, rearm and launch as after any, and the bay clears you out after a
   minute. What had hold of you lets go, as at any landing.
 - **Never two for one hit.** Second wind (the shield refills at a fifth of the hull) answers a hit you live through, Pull-back one you do
-  not. The hit that pulls you back sets off no Second wind and calls no squadron mate to your side; both are still there for a later hit.
+  not. The hit that pulls you back sets off no Second wind and calls no squadron mate to your side; both are still there: Second wind for the next hit, a mate once you have repaired, as they come when
+  your hull falls under a third.
 - The drones that mend your ship from a wreck, and the capital's own, save nobody from a hit. They are as they were.
 - **You alone**: a squadron mate is shot down as before (the ward is theirs).
 - **No death is counted**, in the run, the war's record or a rival pilot's deeds. The hull damage is real, so a flawless sector is over.

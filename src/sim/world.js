@@ -9707,6 +9707,7 @@ export function createSim({
   /** You are in bay `bay` of `cap`'s mouth, at `speed` against it: the glide in, the sector's count of landings and what lets go of you. */
   function comeIn(cap, bay, speed) {
     player.landing = startGlide(cap, bay, player.flight, player.radius, speed);
+    player.outside = false; // pulled back from past the edge
     sim.landings++;
     cancelHolds();
     for (const e of sim.enemies) if (e.alive && e.latch?.host === player) shed(e); // a leech or a rider on yours only

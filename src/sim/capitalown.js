@@ -64,17 +64,16 @@ export function createOwn(sim, own, { emit, leap, board }) {
       player.dmg.dead = false;
       player.dmg.hull = PULL_HULL * player.dmg.hullMax;
       player.guard = Math.max(player.guard, PULL_GUARD);
-      emit({ type: 'pulledBack', capital: due.cap.id, pos: player.flight.position.clone() });
       return { ...r, destroyed: false, pulled: true };
     },
     /** First in each step: into the bay with you, if you are pulled back; and whether the ship shelters you. */
     step(dt) {
       if (due) {
-        const { cap, bay } = due, { flight } = sim.player;
+        const { cap, bay } = due;
         due = null;
         if (holdsAboard(cap, sim.ship.side)) { // it may have fallen since the hit: then you are where you were, and alive
+          emit({ type: 'pulledBack', capital: cap.id }); // now, not at the hit: you may have been through the warp gate in that step
           leap(sim.player, offMouth(cap, bay, PULL_OUT, new Vector3()));
-          flight.velocity.copy(cap.flight.velocity);
           board(cap, bay, 0);
         }
       }
