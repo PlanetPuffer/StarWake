@@ -33,6 +33,9 @@ import { TUNING_DEFAULTS } from '../../src/sim/tuning.js';
 import { createRng } from '../../src/core/rng.js';
 import { SOLO } from '../../src/sim/sectormix.js';
 import { LIGHTER, LOADOUTS } from '../bosstimekit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const DT = 1 / 60, LIMIT = 100, DEEP = 1e7;
 const WANDER = 1.2, CALM = 0.35;

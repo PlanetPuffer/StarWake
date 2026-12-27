@@ -8,6 +8,9 @@ import { Vector3 } from 'three';
 import { LONE, SOUND } from '../../src/sim/organfight.js';
 import { SPEED } from '../../src/sim/organfront.js';
 import { DOCKED, LOOSE, wayOuts } from '../organways.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const opts = {};
 for (let i = 2; i < process.argv.length; i += 2) opts[process.argv[i].slice(2)] = process.argv[i + 1];

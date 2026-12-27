@@ -24,6 +24,9 @@ import * as stages from '../../src/sim/stages.js';
 import { LIGHTER, LOADOUTS, bossFights } from '../bosstimekit.js';
 import { DT } from '../simkit.js';
 import { HANDS, STAGE, byStage, flown, swarmSim } from '../swarmkit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const args = process.argv.slice(2);
 const opt = (name, otherwise) => { const i = args.indexOf(`--${name}`); return i < 0 ? otherwise : args[i + 1]; };

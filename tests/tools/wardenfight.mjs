@@ -17,6 +17,9 @@ import { shooter } from '../handskit.js';
 import { DT, controls } from '../simkit.js';
 import { clearOfGround } from '../surfacekit.js';
 import { flyOn, put, wardenSim } from '../wardenkit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const args = process.argv.slice(2), opt = (name, or) => { const i = args.indexOf(`--${name}`); return i < 0 ? or : args[i + 1]; }, list = (name, or) => opt(name, or).split(',');
 const seeds = +opt('seeds', 8), number = +opt('sector', 8), biomes = list('biomes', 'desert,ice,rocky,lava');

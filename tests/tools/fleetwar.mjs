@@ -38,6 +38,7 @@ import { SHELL_DAMAGE } from '../../src/sim/broadside.js';
 import { CAPITAL_PARTS } from '../../src/sim/capitalstate.js';
 import { BARS_EVERY } from '../battlepilots.js';
 import { tuned } from './tuned.mjs';
+import { fightSlot, holdSlot } from '../../scripts/test-slots.mjs';
 
 const args = process.argv.slice(2), opts = {};
 for (let i = 0; i < args.length; i++) opts[args[i].slice(2)] = args[i + 1] === undefined || args[i + 1].startsWith('--') ? true : args[++i];
@@ -64,12 +65,20 @@ async function main() {
   for (const row of rows) report(row, flights.filter((f) => f.row === row).map((f) => f.result));
 }
 
-const one = (at, spec) => new Promise((done, fail) => {
-  const child = spawn(process.execPath, [import.meta.filename, '--one', JSON.stringify(spec), '--root', at], { stdio: ['ignore', 'pipe', 'inherit'] });
-  let text = '';
-  child.stdout.on('data', (d) => { text += d; });
-  child.on('close', (code) => (code === 0 ? done(JSON.parse(text)) : fail(new Error(`${JSON.stringify(spec)} failed`))));
-});
+const one = async (at, spec) => {
+  const slot = await fightSlot();
+  return new Promise((done, fail) => {
+    const child = spawn(process.execPath, [import.meta.filename, '--one', JSON.stringify(spec), '--root', at], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, ...slot.env } });
+    slot.child(child.pid);
+    let text = '';
+    child.stdout.on('data', (d) => { text += d; });
+    child.on('close', (code) => {
+      slot.release();
+      if (code === 0) done(JSON.parse(text));
+      else fail(new Error(`${JSON.stringify(spec)} failed`));
+    });
+  });
+};
 
 function report({ hands, side, name, way }, all) {
   const mean = (xs) => xs.reduce((a, b) => a + b, 0) / Math.max(1, xs.length), margins = all.map((r) => r.margin), minutes = all.map((r) => r.length / 60);
@@ -101,6 +110,7 @@ function report({ hands, side, name, way }, all) {
   console.log(`    no bomber out, seconds: ${['ours', 'theirs'].map((who) => `${mean(all.map((r) => r.bare[who])).toFixed(0)} (most ${Math.max(...all.map((r) => r.bare[who])).toFixed(0)})`).join(' / ')}`);
 }
 
+if (opts.one) await holdSlot();
 if (opts.one) { // one battle, in a process of its own
   const { flyBattle } = await import(pathToFileURL(join(opts.root, 'tests/battlepilots.js')));
   const spec = JSON.parse(opts.one), { sim, ...result } = flyBattle(spec);

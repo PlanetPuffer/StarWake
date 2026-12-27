@@ -15,6 +15,9 @@ import { basename, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { fullAttack } from '../baseattackkit.js';
 import { checkout } from './checkout.mjs';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const args = process.argv.slice(2);
 const flag = (name, otherwise) => {

@@ -13,6 +13,9 @@ import { createSim } from '../../src/sim/world.js';
 import { COMET, FLARE } from '../../src/sim/spaceevents.js';
 import { fly, pilot, stage } from '../spacekit.js';
 import { quiet } from '../flightkit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const args = process.argv.slice(2);
 const opt = (name, value) => { const i = args.indexOf(`--${name}`); return i < 0 ? value : args[i + 1]; };

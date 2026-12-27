@@ -17,6 +17,7 @@ import { broodWave } from '../../src/sim/brood.js';
 import { rankPerks } from '../../src/sim/ranks.js';
 import { KINDS_HELD, MIXES, REGROWN_AT, REGROWN_PRESENCE, heldAt } from '../broodbands.js';
 import { BANDS, BOSSLESS_FROM, BOSSLESS_OVER, GEAR_FITS, LAST, PRIMARY_FITS, REFERENCE_SECTOR, STOCK, armedCost, bossSoak, cost, finaleOf, flownBy, flying, racksOf, overBoss, pilot, rankFor, regrownIn, sectorWaves } from '../curvekit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
 
 const args = process.argv.slice(2);
 const option = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);
@@ -29,6 +30,7 @@ if (slots.length > 1) {
   }
   process.exit(0);
 }
+await holdSlot(); // after the split: each kind's process takes its own
 const sectors = Array.from({ length: LAST }, (_, i) => i + 1);
 const ref = cost(REFERENCE_SECTOR, STOCK, { waves: sectorWaves(REFERENCE_SECTOR), boss: bossSoak(REFERENCE_SECTOR) });
 const WAVES = [0, 1, 2, 3];

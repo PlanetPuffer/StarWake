@@ -1,5 +1,6 @@
 // `node scripts/check-pr.mjs <n> [--slow]`: what a coordinating session checks in a build's PR, in at most 40 lines: its state,
-// files by area, commit authors, attribution lines, any difficulty band or performance limit changed (as the changed
+// the other open PRs it conflicts with and in which files (not those in which either
+// conflicts with main already), files by area, commit authors, attribution lines, any difficulty band or performance limit changed (as the changed
 // lines), lines added that must not be public (home and scratch paths, email addresses), changed tests whose numbers
 // against a limit moved, the changelog fragment and checklist line, tests added and changed, the quick test files that relate to it run (three at a time, two minutes, the slow ones named), the few longer
 // files left out that read an exported name the PR changes (`--slow`: run those on GitHub, `npm run remote -- testfiles`,
@@ -16,7 +17,7 @@ import { ownCheckFiles, suiteLine } from './ci-lib.mjs';
 import { github } from './github.mjs';
 import { lengthOf } from './test-queue-lib.mjs';
 import { poolEnv, runsAlone, watchWait } from './test-slots.mjs';
-import { TELLING, areas, attribution, bandsRange, bearing, changedExports, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, relatedTests, report, runTest, runWithin, slowRun, timesCarried, unpushed } from './check-pr-lib.mjs';
+import { TELLING, areas, attribution, bandsRange, bearing, changedExports, clashes, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, relatedTests, report, runTest, runWithin, slowRun, timesCarried, unpushed } from './check-pr-lib.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SLOTS = 3, MINUTES = 2, LIMIT = 60; // the related tests: side by side, how long more are begun, and the seconds one may take
@@ -52,7 +53,9 @@ const token = exec('gh', ['auth', 'token', '--user', 'PlanetPuffer']).trim();
 const pr = JSON.parse(exec('gh', ['pr', 'view', n, '--json', 'state,mergeable,isDraft,title,headRefOid,headRefName,baseRefName,body,isCrossRepository'],
   { cwd: root, env: { ...process.env, GH_TOKEN: token } }));
 const head = pr.headRefOid;
-git('fetch', '-q', 'origin', pr.baseRefName, `refs/pull/${n}/head`);
+const others = JSON.parse(exec('gh', ['pr', 'list', '--state', 'open', '--limit', '100', '--json', 'number,headRefOid'],
+  { cwd: root, env: { ...process.env, GH_TOKEN: token } })).filter((o) => o.number !== Number(n)).map((o) => ({ number: o.number, head: o.headRefOid }));
+git('fetch', '-q', 'origin', pr.baseRefName, ...[n, ...others.map((o) => o.number)].map((k) => `refs/pull/${k}/head`));
 const base = git('merge-base', `origin/${pr.baseRefName}`, head).trim();
 
 const status = new Map(git('diff', '--no-renames', '--name-status', base, head).split('\n').filter(Boolean).map((l) => l.split('\t').reverse()));
@@ -139,6 +142,7 @@ console.log(report({
     `${pr.state}${pr.isDraft ? ' (draft)' : ''}, ${pr.mergeable}; ${pr.headRefName} ${head.slice(0, 7)} into ${pr.baseRefName}; ${files.length} files in ${commits.length} commit${commits.length === 1 ? '' : 's'}`,
     ...(pr.isCrossRepository ? [] : unpushed(git, pr.headRefName, head)),
     ...timesCarried([...status.keys()]),
+    clashes(git, `origin/${pr.baseRefName}`, head, others),
   ],
   sections: [
     ['files', areas(files)],

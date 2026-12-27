@@ -7,6 +7,9 @@
 import { BASES, usualAt } from '../basefightkit.js';
 import { flyBaseFight } from '../basepilots.js';
 import { DT } from '../simkit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const opts = { hands: 'weak,average,good,away', sectors: '8,12', bases: 'usual', seeds: '8' }, args = process.argv.slice(2);
 for (let i = 0; i < args.length; i += 2) {

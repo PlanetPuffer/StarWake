@@ -6,8 +6,9 @@ import { execFileSync, spawn } from 'node:child_process';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { picked } from '../scripts/test-queue-lib.mjs';
-import { acquire, grantable, poolSize, runsAlone, sharedDir, standing } from '../scripts/test-slots.mjs';
+import { acquire, fightSlot, grantable, poolSize, runsAlone, sharedDir, standing } from '../scripts/test-slots.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const temp = (t) => {
@@ -63,6 +64,71 @@ test('a timing part counts its wait from its first file, so the next one is not 
   const held = ask(1, { held: true, at: 900 }), next = ask(3, { alone: true, at: 800 });
   assert.deepEqual(may([held, ask(2, { at: 950 }), next], 4, 1000), []);
   assert.deepEqual(may([held, ask(2, { landing: true, at: 950 }), next], 4, 1000), [2]);
+});
+
+test('a tool may hold for long: once a timing test has waited, no further tool starts, but tests go on', () => {
+  const tool = ask(1, { held: true, tool: true }), timing = ask(2, { alone: true }), test_ = ask(3), another = ask(4, { tool: true });
+  assert.deepEqual(may([tool, timing, test_, another], 4), [3, 4], 'not yet waited long');
+  assert.deepEqual(may([tool, timing, test_, another], 4, 1100), [3]);
+  assert.deepEqual(may([ask(1, { held: true }), timing, test_, another], 4, 1100), [], 'no tool left: the door is shut');
+  assert.deepEqual(may([timing, another], 4, 1100), [2]);
+});
+
+/** A tool of its own process that takes its slot and stays `ms`, on a pool of one in `dir`: `{ child, said() }`. */
+function tool(t, dir, { ms = 60000, env = {} } = {}) {
+  const clean = { ...process.env };
+  delete clean.GITHUB_ACTIONS;
+  delete clean.STARWAKE_IN_SLOT;
+  const child = spawn(process.execPath, ['--input-type=module', '-e',
+    `import { holdSlot } from ${JSON.stringify(pathToFileURL(join(root, 'scripts/test-slots.mjs')).href)}; await holdSlot(); console.log('flying ' + (process.env.STARWAKE_IN_SLOT ?? 'without')); setTimeout(() => {}, ${ms});`],
+  { env: { ...clean, STARWAKE_QUEUE_DIR: dir, STARWAKE_SLOTS: '1', ...env } });
+  let out = '', err = '';
+  child.stdout.on('data', (d) => { out += d; });
+  child.stderr.on('data', (d) => { err += d; });
+  t.after(() => child.kill('SIGKILL'));
+  return { child, out: () => out, err: () => err };
+}
+const gone = (child) => new Promise((ok) => (child.exitCode === null && child.signalCode === null ? child.once('exit', ok) : ok()));
+
+test('a tool waits for a slot, saying so once, and gives it back when it ends or is killed', async (t) => {
+  const dir = temp(t), slots = join(dir, 'slots'), held = await acquire({ dir: slots, size: 1 }, { what: 'a.test.js', branch: 'b' });
+  const first = tool(t, dir, { ms: 300 });
+  await until('the wait', () => first.err().includes('\n'));
+  await sleep(1000); // two more looks at the pool
+  assert.equal(first.out(), '');
+  assert.match(first.err(), /^\S+: waiting for a test slot: 1 of 1 held: a\.test\.js \(b, pid \d+\)\n$/);
+  held();
+  await gone(first.child);
+  assert.equal(first.out(), `flying ${slots}\n`);
+  assert.deepEqual(standing(slots), [], 'given back at its end');
+  const second = tool(t, dir);
+  await until('the second', () => second.out());
+  assert.equal(second.err(), '', 'a free pool: no wait');
+  assert.deepEqual(standing(slots).map((r) => [r.held, r.tool, r.pid]), [[true, true, second.child.pid]]);
+  second.child.kill('SIGKILL');
+  await gone(second.child);
+  assert.deepEqual(standing(slots), []);
+});
+
+test('a tool takes no slot on GitHub, or under a process that holds one', async (t) => {
+  const dir = temp(t), slots = join(dir, 'slots'), held = await acquire({ dir: slots, size: 1 }, { what: 'a.test.js', branch: 'b' });
+  for (const [env, said] of [[{ GITHUB_ACTIONS: 'true' }, 'without'], [{ STARWAKE_IN_SLOT: slots }, slots]]) {
+    const run = tool(t, dir, { ms: 0, env });
+    await gone(run.child);
+    assert.equal(run.out(), `flying ${said}\n`);
+  }
+  held();
+});
+
+test('a spawner holds a slot for each child, which the child does not take again', async (t) => {
+  const dir = temp(t), slots = join(dir, 'slots'), env = { STARWAKE_QUEUE_DIR: dir, STARWAKE_SLOTS: '2' };
+  const slot = await fightSlot({ env });
+  assert.deepEqual(slot.env, { STARWAKE_IN_SLOT: slots });
+  slot.child(process.pid);
+  assert.deepEqual(standing(slots).map((r) => [r.tool, r.child]), [[true, process.pid]]);
+  assert.deepEqual((await fightSlot({ env: { ...env, ...slot.env } })).env, {});
+  slot.release();
+  assert.deepEqual(standing(slots), []);
 });
 
 /** A scratch repository holding these scripts, and a second checkout of it. */
