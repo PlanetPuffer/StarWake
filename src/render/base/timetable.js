@@ -108,7 +108,7 @@ export function wayFrom(a, b, { fast, slope = 0.5, high, via = [], over, domes =
   if (!ground) for (let k = 1; k < count; k++) {
     const [p, q] = [keys[k - 1], keys[k + 1]], go = Math.hypot(q.at[0] - p.at[0], q.at[2] - p.at[2]) / (2 * BEAT), rate = (q.yaw - p.yaw) / (2 * BEAT);
     keys[k].roll = between(-0.6, 0.6, (-go * rate) / 16);
-    keys[k].pitch = -0.6 * Math.atan2(q.at[1] - p.at[1], 2 * BEAT * Math.max(go, fast * 0.4)) * Math.min(1, go / (fast * 0.5));
+    keys[k].pitch = between(-0.26, 0.26, -0.6 * Math.atan2(q.at[1] - p.at[1], 2 * BEAT * Math.max(go, fast * 0.4))) * Math.min(1, go / (fast * 0.5)); // (what climbs steeply does it on its fans, not on its tail)
     for (const { run, at } of [a, b]) if (run) { const up = ease((keys[k].at[1] - at[1] - 3) / 12); keys[k].roll *= up; keys[k].pitch *= up; } // level on the runway
   } else for (let k = 0; k <= count; k++) { const [p, q] = [keys[Math.max(0, k - 1)], keys[Math.min(count, k + 1)]]; keys[k].pitch = -Math.atan2(q.at[1] - p.at[1], Math.hypot(q.at[0] - p.at[0], q.at[2] - p.at[2]) || 1); }
   if (b.yaw !== undefined) { // set down in line with what stands or waits there
@@ -180,7 +180,7 @@ export const second = (lead, { late, gap, by: [aside, up, ahead] }) => {
     return { ...p, at: [p.at[0] + (x * c + z * s) / long, p.at[1] + y, p.at[2] + (z * c - x * s) / long] };
   });
 };
-const STAYS = 26, GOES = 4, SHIFT = 16; // keys what was set down stands there once its carrier has gone, those it takes to be stowed under the plate, and those to go from its carrier to a place beside it
+const STAYS = 26, GOES = 4, SHIFT = 13; // keys what was set down stands there once its carrier has gone, those it takes to be stowed under the plate, and those to go from its carrier to a place beside it
 /**
  * What `craft` carries on those of its trips that say so ({ carry }): set down where it lands (`down(place)`: [x, y, z] if that is not under it), stowed there once the craft
  * has gone, and up again at the next place before it comes. Keys as a craft's, `stowed` those it is under the plate or on its way there.

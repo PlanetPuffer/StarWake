@@ -69,6 +69,18 @@ export function overCairn(state = 'full') {
 }
 /** `seconds` later for what only the view moves: Cairn's traffic, birds and water. */
 export const later = (seconds) => sw.view.frame(seconds, 1, f.quaternion);
+/** Cairn's movers as its glows have them: the time, and the picture of their ways (src/render/base/movers.js). */
+const movers = () => { let light = null; sw.gfx.scene.traverse((o) => { if (o.name === 'glows') light = o.material.uniforms; }); return { time: light.uTime.value, data: light.uWays.value.image.data, wide: light.uWays.value.image.width, deep: light.uWays.value.image.height }; };
+/** On to second `s` of the round of Cairn's traffic (`tests/tools/cairntraffic.mjs --when`), `round` seconds long. */
+export const roundAt = (s, round = 768) => later((((s - movers().time) % round) + round) % round);
+/** The mover that is nearest to `at` ([x, y, z]) at second `s` of its round, and where it is as it goes: a function giving a Vector3. */
+export function moverBy(at, s) {
+  const KEYS = 256, { data, wide, deep } = movers(), how = (row) => data.subarray((row * wide + KEYS * 2) * 4, (row * wide + KEYS * 2) * 4 + 4);
+  const place = (row, time = movers().time) => { const [period, phase, , all] = how(row), u = (((time / period + phase) % 1) + 1) % 1 * all, i = Math.floor(u), key = (k) => { const j = k % all, p = ((row + Math.floor(j / KEYS)) * wide + (j % KEYS) * 2) * 4; return v(data[p], data[p + 1], data[p + 2]); }; return key(i).lerp(key(i + 1), u - i); };
+  let best = 0, least = Infinity;
+  for (let row = 0; row < deep; row += how(row)[3] / KEYS) { const far = how(row)[3] > KEYS ? place(row, s).distanceTo(v(...at)) : Infinity; if (far < least) { least = far; best = row; } }
+  return () => place(best);
+}
 /** Boss `role` (maelstrom, stormfort, ghost, ...) ahead of you in space. */
 export function boss(role, { n = 12, ahead = 400, ...changes } = {}) {
   sector(n, { boss: role, ...changes });

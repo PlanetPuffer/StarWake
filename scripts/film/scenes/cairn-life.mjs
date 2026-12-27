@@ -1,20 +1,22 @@
-// Cairn alive: long quiet looks at the city from the strip, from 60 and 150 over it and from View city, by day, dusk and night, long enough to
-// follow a craft from where it lifts to where it lands.
-import { hour, later, overCairn, park, run, v } from '../kit.js';
+// Cairn alive: craft of the city each followed on its errand, from where it sets off to what it is for, then the city whole. The seconds are those
+// of the traffic's round over the full base: node tests/tools/cairntraffic.mjs --states full --when.
+import { hour, moverBy, overCairn, park, roundAt, run, v } from '../kit.js';
 
-const AWAY = () => park(v(900, 320, 900)), RAD = Math.PI / 180;
-/** `from`: the second of the traffic's round it begins at (`tests/tools/cairntraffic.mjs`). */
-const scene = (words, seconds, h, from, eye, at, fov = 60, state = 'full') => ({
-  words, seconds, rigid: true, fov,
-  set: () => { overCairn(state); hour(h); AWAY(); later(from); run(3); }, fly: AWAY, eye: (u) => v(...eye(u)), at: (u) => v(...(typeof at === 'function' ? at(u) : at)),
-});
-/** Round the city from bearing `a` to `b`, `far` off at height `y`. */
-const about = (a, b, far, y) => (u) => { const t = (a + (b - a) * u) * RAD; return [Math.cos(t) * far, y, 20 + Math.sin(t) * far]; };
-const slow = (from, to) => (u) => from.map((p, i) => p + (to[i] - p) * u);
+const AWAY = () => park(v(900, 320, 900));
+let craft = null, held = null;
+const base = (h, from) => { overCairn('full'); hour(h); AWAY(); roundAt(from); run(1); };
+/** The craft that stands by `at` at second `when`, from second `from`, seen from `off` it, the view easing after it; `look`: what else stays in sight, by its share. */
+const follow = (words, seconds, from, when, at, off, { h = 11, fov = 50, look = null, share = 0.25 } = {}) => {
+  const goal = () => (look ? craft().lerp(v(...look), share) : craft());
+  return { words, seconds, rigid: true, fov, set: () => { base(h, from); craft = moverBy(at, when); held = goal(); }, fly: AWAY, eye: (u) => { held.lerp(goal(), 0.06); return held.clone().add(v(...off(u))); }, at: () => held.clone() };
+};
+const slow = (a, b) => (u) => a.map((p, i) => p + (b[i] - p) * u);
 
 export const SCENES = {
-  strip: scene('From the strip', 7, 10, 386, slow([262, 207, 274], [268, 211, 273]), [334, 201, 266], 64),
-  up60: scene('60 up, by day', 20, 12, 253, about(68, 60, 500, 262), [0, 245, 40]),
-  up150: scene('150 up, at dusk', 12, 18.9, 359, about(76, 86, 540, 350), [0, 225, 40]),
-  city: scene('View city, by night', 10, 22, 243, about(55, 61, 408, 410), [0, 245, 20], 48),
+  freight: follow('A freighter from space sets its freight down at the lift', 12, 169, 176, [-58, 203, 426], slow([80, 46, 66], [44, 34, 46])),
+  shells: follow('A hauler takes shells from the lift to a gun by the strip', 15, 131, 130, [-87, 201, 376], slow([34, 24, 52], [22, 20, 48])),
+  empty: follow('and leaves without them', 4, 157.5, 155, [-19, 194, 318], slow([30, 24, 48], [40, 34, 56])),
+  people: follow('A shuttle brings people from the houses to the tower', 15, 93, 92, [75, 200, -155], slow([40, 26, -34], [52, 24, -30])),
+  patrol: follow('The patrol leaves from the strip', 6.5, 106, 105, [-80, 191, 268], slow([66, 30, 36], [50, 30, 66])),
+  wide: { words: 'The city at work', seconds: 8.5, rigid: true, fov: 58, set: () => base(12, 275), fly: AWAY, eye: (u) => v(50 - 50 * u, 290, 520 - 20 * u), at: () => v(-60, 215, 200) },
 };
