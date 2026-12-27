@@ -18,7 +18,7 @@ export const BASE_SHIP_FIRE = 0.15;
 /**
  * What of that a dropship or a vehicle of the attack takes, whether you shoot at it too or not: they are there for what flies, and to a dropship they
  * are what draws its fire (see PRESS_SHY). The base's guns lay on what
- * you have hit (baseguns.js baseFire); eight ships doing so as well would leave you little of the force.
+ * you have hit (baseguns.js SPOTTED_FIRE); eight ships doing so as well would leave you little of the force.
  */
 export const SHIP_ON_FORCE = 0.01;
 /** How much hull those bought have, of a wingman's of their kind (the Beacon's have all of it): the attack wears them down, so that they come home to be mended, and those that wait have their turn. */

@@ -6,7 +6,7 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { DEFENCES, fall, keysOf, thingAt } from '../src/sim/base.js';
 import { breaks, drawBroken, drops, guardOf } from '../src/sim/baseattack.js';
 import { FLIERS_MOST, ON_TOWER, RAIDS, VEHICLES_MOST, leftAtTower, towerFire } from '../src/sim/basefight.js';
-import { SPOTTED_FOR } from '../src/sim/baseguns.js';
+import { SPOTTED_FOR } from '../src/sim/spotted.js';
 import { battlePay } from '../src/sim/bosspay.js';
 import { createRng } from '../src/core/rng.js';
 import { pickQuarry } from '../src/sim/ai.js';

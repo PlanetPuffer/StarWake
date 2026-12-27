@@ -1,7 +1,7 @@
 // The attacks on Cairn that tools/simtrace.mjs flies hold what they are there to compare.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { spotted } from '../src/sim/baseguns.js';
+import { spotted } from '../src/sim/spotted.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import * as progress from '../src/sim/progress.js';
 import { TRACED, tracedAttack } from './baseattackkit.js';

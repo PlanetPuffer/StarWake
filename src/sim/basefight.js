@@ -7,13 +7,15 @@ import { createRng } from '../core/rng.js';
 import { LANDINGS, LEVEL, WAYS } from '../gen/baseplan.js';
 import { BEACON_SHIPS, breakAt, fall, levelLeft, thingAt } from './base.js';
 import { breaks, drawBroken, drops, forceAt, guardOf } from './baseattack.js';
-import { createBaseGuns, spotted } from './baseguns.js';
-import { createBaseShips } from './baseships.js';
+import { BASE_FIRE, SPOTTED_FIRE, createBaseGuns } from './baseguns.js';
+import { SHIP_ON_FORCE, createBaseShips } from './baseships.js';
 import { SPIRE_SPAN, createBaseStands } from './basestands.js';
+import { baseGround } from './basevehicles.js';
 import { createDropships, createLanding, landingWaves } from './dropships.js';
 import { OPENS, SHUT, fitOut, setAct, shieldFails } from './lander.js';
 import { extraGroup, roleMix } from './run.js';
 import { inSmoke } from './smoke.js';
+import { gunFire, spotted } from './spotted.js';
 import { stalkersAmong } from './stalkers.js';
 import { VEHICLES, createVehicles } from './vehicles.js';
 
@@ -70,14 +72,14 @@ const PRESS = Object.freeze([0, LEVEL + 130, 0]); // where a dropship circles on
  */
 export function createBaseFight(world, { seed, sector, by, base, from = null, quiet = false }) {
   const { sim, emit, clear, dropship } = world, rng = createRng(seed).fork('base fight');
-  const ground = (x, z) => sim.terrain.surfaceAt(x, z), broken = [], stands = createBaseStands(world, { base, broken }), guns = createBaseGuns(world, { base, broken }), ships = createBaseShips(world, { rng: rng.fork('base ships'), base, broken });
+  const ground = (x, z) => sim.terrain.surfaceAt(x, z), broken = [], stands = createBaseStands(world, { base, broken }), guns = createBaseGuns(world, { base, broken, tower: () => sim.standing[0] }), ships = createBaseShips(world, { rng: rng.fork('base ships'), base, broken });
   const mix = roleMix(sector, null, 1, { [by]: 1 }), fliers = [], landings = [], waves = landingWaves(drops(sector));
   const force = forceAt(sector);
   let wave = 0, wait = FIRST, gap = FLIERS_FIRST, next = null, over = null, falling = 0, told = 0, warned = 0, called = false;
   const raids = mix.filter(([role]) => RAIDS.roles.includes(role)), light = raids.reduce((n, [, p]) => n + p, 0), raidMix = raids.map(([role, p]) => [role, p / light]);
   let sent = 0, due = RAIDS.groups(sector), laid = false;
   const stalkers = stalkersAmong(createRng(seed).fork('stalkers'), sector, drops(sector));
-  const driven = createVehicles({ sim, emit, spent: world.spent, drawn: world.drawn, vehicle: world.vehicle, arms: world.arms, clear: world.open }, { guns, rng, stalkers }), vehicles = driven.list;
+  const driven = createVehicles({ sim, emit, spent: world.spent, drawn: world.drawn, vehicle: world.vehicle, arms: world.arms, clear: world.open }, { ground: baseGround(sim, guns), rng, stalkers }), vehicles = driven.list;
 
   /** A dropship stands with its nose along the way its squad takes, `k.way`, so that they drive straight out onto it; open till the last is out. */
   function faces(k, out) {
@@ -215,6 +217,14 @@ export function createBaseFight(world, { seed, sector, by, base, from = null, qu
     get over() { return over; },
     /** How far the tower has come down, 0 to 1. */
     get down() { return over === 'fell' ? 1 - falling / FALLING : 0; },
+    /** Whether `ship` is of what it is fought over: what stands there, the guns and the base's own ships. */
+    holds: (ship) => (ship.friendly && ship.class === 'structure') || ship.ofBase,
+    /** What of it ships and shots meet. */
+    solid: stands.solid,
+    /** A hit of yours on `ship`: your guns lay on it (spotted.js), and a tank or a dropship at the tower is no longer left alone (see towerFire). */
+    mark(ship) { ship.spottedAt = sim.time; },
+    /** What a hit on `ship` by gun or ship `source` of the base's is worth: more of a gun's on a dropship or a vehicle that you have marked; a flier takes it whole. */
+    takes: (ship, source) => (!ship.ofLanding ? 1 : ships.has(source) ? SHIP_ON_FORCE : gunFire(ship, sim.time, SPOTTED_FIRE, BASE_FIRE * sim.difficulty.hull)),
     /** The share of what the attack pays for its force that destroying `ship` pays: a dropship shot down loaded, its squad's with it. */
     worth(ship) {
       const all = drops(sector) * (1 + SQUAD), k = landings.find((l) => l.ship === ship);
