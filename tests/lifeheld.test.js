@@ -24,9 +24,13 @@ function visit(biome) {
 // (the first test: the materials held are those of the first planet of each kind this process lands on)
 test('what is held for the next planet holds nothing of the one it came from', async () => {
   const lands = BIOMES.map((biome) => [biome, visit(biome).land]);
-  await new Promise((done) => setTimeout(done, 0)); // (a WeakRef lets go no sooner than the next turn)
-  gc();
-  assert.deepEqual(lands.filter(([, land]) => land.deref()).map(([biome]) => biome), []);
+  const held = () => lands.filter(([, land]) => land.deref()).map(([biome]) => biome);
+  // Asked again for two seconds: the engine itself may hold the last planet a moment longer (4 times in 72, let go within 300 ms). One held by the game stays.
+  for (let i = 0; i < 40 && (i === 0 || held().length); i++) {
+    await new Promise((done) => setTimeout(done, i ? 50 : 0)); // (a WeakRef lets go no sooner than the next turn)
+    gc();
+  }
+  assert.deepEqual(held(), []);
 });
 
 test('the next planet of a kind finds its programs still compiled: one material of each is never let go, all the rest are', () => {

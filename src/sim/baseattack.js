@@ -18,8 +18,10 @@ const NO_WARSHIP = new Set(['leviathan', 'ovarch', 'droneswarm']);
 const NAVIES = Object.keys(CAPITALS);
 
 /** The dropships that come over sector `s` (its place on the curve), and the most there ever are. */
-export const drops = (s) => Math.min(DROPS_MOST, Math.max(1, 4 + Math.floor((s - 4) / 2)));
-export const DROPS_MOST = 8;
+export const drops = (s) => Math.min(DROPS_MOST, Math.max(1, 3 + Math.floor((s - 4) / 2)));
+export const DROPS_MOST = 5; // most of them land, each with three to fight: more than this and the tower goes
+/** The force of an attack at `s`, what it breaks with nobody to meet it: it grows on where its dropships no longer do. */
+export const forceAt = (s) => 2 * Math.min(8, Math.max(1, 4 + Math.floor((s - 4) / 2)));
 
 /**
  * The navy the sector just cleared, `done`, hurt so badly that it comes for your base, or null: the one whose warship `boss` was
@@ -70,7 +72,7 @@ export function attackCard({ seed, k, curve, by }) {
   return {
     index: 'base', sectorSeed: seedFor('belt', own), environment: 'belt', planet: true, biome: null, boss: null, twist: null, capital: null, battle: null, spaceWaves: null,
     leg: kind === 'ground' || first === 'ground' ? 'surface' : 'space', mix: BASE_MIX, territory: Object.freeze({ kind: 'open', sides: Object.freeze([by]) }),
-    fight: { by, kind, first, drops: drops(curve), from, seed: own },
+    fight: { by, kind, first, drops: drops(curve), force: forceAt(curve), from, seed: own },
   };
 }
 
@@ -82,8 +84,6 @@ export function knownOf(base, { by, drops: n, from }) {
 /** The navy `base`'s Radar station sees coming, at level III, a sector before its attack is offered at the warp to sector `k` (`wrath`: the run's), or null. */
 export const seenSooner = (base, wrath, k) => (wrath?.at === k + 1 && levelOf(base, 'radar') >= 3 && worthTaking(base) ? wrath.by : null);
 
-/** What a dropship and a vehicle weigh in an attack's force. */
-export const FORCE = Object.freeze({ dropship: 2, vehicle: 2 / 3 });
 const BIG = new Set(['battery', 'flakbattery', 'rocketcarrier', 'beamtower', 'generator']);
 const BY_LEVEL = Object.freeze([0, 1, 1.25, 1.5]), ARMOUR = Object.freeze([0, 0, 2, 3]);
 const WALL = 0.25;       // a section's guard, a level
@@ -126,7 +126,7 @@ export function drawBroken(base, n, rng) {
 }
 
 /** `fight` skipped: `base` holds it off alone, its tower never falling: `{ by, fell, broken (how many things), base }`, the same every time. */
-export function settleAlone(base, { by, drops: n, seed }) {
-  const keys = drawBroken(base, breaks(n * FORCE.dropship, guardOf(base)), createRng(seed).fork('alone'));
+export function settleAlone(base, { by, force, seed }) {
+  const keys = drawBroken(base, breaks(force, guardOf(base)), createRng(seed).fork('alone'));
   return { by, fell: false, broken: keys.length, base: keys.reduce(breakAt, base) };
 }
