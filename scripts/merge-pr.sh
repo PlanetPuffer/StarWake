@@ -4,6 +4,8 @@
 #
 #   scripts/merge-pr.sh <n> [title] [--dry]      --dry checks and says what it would do, changing nothing
 #
+# The squash's subject is the title given, else the PR's, without a leading "DO NOT MERGE", "WIP" or "Draft".
+#
 # Refuses unless PR <n> is open, mergeable and into main, a worktree has its branch at the PR's head with nothing
 # uncommitted, and the main checkout is on main. Then: squash, confirm MERGED, pull main in the main checkout, rebuild
 # it, remove the worktree, delete the local and the remote branch. A step that fails stops the script there.
@@ -12,6 +14,22 @@ set -euo pipefail
 refuse() { echo "merge-pr: $*" >&2; exit 1; }
 ghp() { GH_TOKEN="$token" gh "$@"; }
 pr_fields() { ghp pr view "$n" --json state,mergeable,headRefName,headRefOid,baseRefName --jq '[.state,.mergeable,.headRefName,.headRefOid,.baseRefName]|@tsv'; }
+
+# $1 without what says a PR is not to be merged yet, which would stay in main's history.
+clean_title() {
+  local title="$1" before='' tail='[[:space:]]*((:|—|–|-)[[:space:]]+)?(.*)$'
+  local marked='^[[:space:]]*(\[(do not merge( yet)?|wip|draft)\]|\((do not merge( yet)?|wip|draft)\)|(do not merge( yet)?|wip|draft)[[:space:]]*(:|—|–|-[[:space:]]))'
+  # Without brackets or a mark after them the words may be the title's own, so only in capitals are they cut.
+  local shouted='^[[:space:]]*(DO NOT MERGE( YET)?|WIP)([[:space:]]+|$)'
+  while [ "$title" != "$before" ]; do
+    before="$title"
+    shopt -s nocasematch
+    [[ ! "$title" =~ $marked$tail ]] || title="${BASH_REMATCH[${#BASH_REMATCH[@]} - 1]}"
+    shopt -u nocasematch
+    [[ ! "$title" =~ $shouted$tail ]] || title="${BASH_REMATCH[${#BASH_REMATCH[@]} - 1]}"
+  done
+  printf '%s' "$title"
+}
 
 main() {
   local dry='' title='' a
@@ -42,15 +60,14 @@ main() {
   loose="$(git -C "$tree" status --porcelain)"
   [ -z "$loose" ] || refuse "$tree is not clean:"$'\n'"$(head -5 <<<"$loose")"
 
-  local subject=()
-  if [ -n "$title" ]; then
-    [[ "$title" == *"(#$n)"* ]] || title="$title (#$n)"
-    subject=(--subject "$title")
-  fi
+  [ -n "$title" ] || title="$(ghp pr view "$n" --json title --jq .title)" || refuse "cannot read PR #$n's title"
+  title="$(clean_title "$title")"
+  [ -n "$title" ] || refuse "PR #$n's title says nothing but that it is not to be merged: give one"
+  [[ "$title" == *"(#$n)"* ]] || title="$title (#$n)"
 
   if [ -n "$dry" ]; then
     echo "PR #$n passes: $branch at ${oid:0:7}. Would, in order:"
-    echo "  squash it${title:+ as \"$title\"} and confirm it is MERGED"
+    echo "  squash it as \"$title\" and confirm it is MERGED"
     echo "  pull main in $root and build it (npm run build)"
     echo "  remove the worktree $tree"
     echo "  delete branch $branch, here and on origin"
@@ -60,7 +77,7 @@ main() {
   step=''
   trap 'code=$?; [ $code -eq 0 ] || echo "merge-pr: failed at: $step. The steps after it were not run." >&2' EXIT
   step='squash'
-  ghp pr merge "$n" --squash --match-head-commit "$oid" ${subject[@]+"${subject[@]}"}
+  ghp pr merge "$n" --squash --match-head-commit "$oid" --subject "$title"
   step='confirm MERGED'
   local i after=''
   for i in 1 2 3 4 5; do

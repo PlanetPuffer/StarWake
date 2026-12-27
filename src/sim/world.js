@@ -124,6 +124,7 @@ import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CAPITAL_GRIND, capitalDrift, capitalHull, clearBroadside, createCapital, stepCapital } from './capital.js';
 import { sectionDrift } from './capitalbreak.js';
 import { createCruisers } from './cruiser.js';
+import { CRESCENT_FROM, IN_ALL, IN_THE_GATE, bringsFor, createCrescents } from './crescent.js';
 import {
   APPROACH, BAY, BAY_VIEW, BAY_WAIT, ESCORT_OUT, ESCORT_SPREAD, FLARE_TIME, FOLLOWER, FOLLOW_BEHIND, FOLLOW_CLEAR, HAUNT_OUT, IDLE_PARTS, LAUNCH_GAP, LAUNCH_RIPPLE, LINED_UP, RAID_AHEAD, REPAIR_TIME, RETREAT_AT, ENGINE, SCRAMBLE, HIVE_FOLLOWER, SECTION_ROLL, TURRET, behindDoor, crippled, driveOf, keeperOf, open as openPart, paidParts, raidJob, scrambleOf, sectionOf, settle, stepsOf, works,
   shielded,
@@ -199,6 +200,7 @@ export const EVENT_TYPES = [
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
   'playerHit', 'shieldDown', 'arc', 'ricochet', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
+  'crescentIn', 'lineThrown', 'lineHeld', 'lineLost', 'cradleShut', 'raiderOut', 'raiderClear',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown',
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'trailMend', 'trailShake', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply', 'sporeBurst', 'brood',
@@ -272,7 +274,7 @@ export const POINTS = Object.freeze({
   reflector: 200,
   reaver: 400, scrap: 50, // the rogues' frigate, above a gunboat; a plate it bolted on
   pdturret: 60, terracegun: 150, bay: 300, engine: 300, emitter: 250, firenode: 400, coolant: 200, // a capital ship's parts, paid as a boss's are (see capitalPay)
-  lampgun: 150, breech: 500, recoilram: 250, // a cruiser's (see cruiser.js)
+  lampgun: 150, breech: 500, recoilram: 250, linewinch: 150, sterngate: 150, // a cruiser's (see cruiser.js, crescent.js)
   coupling: 0, forge: 0, // its finisher's: the finishing bonus pays for them (see finisher.js)
   root: 0, // a Hive-ark sac's, bared: its sac paid
   wingman: 150, // a wingman the Bloom has fused (see fuseHost), paid as the fighter it now is: a strafer's; yours pays nothing
@@ -1059,6 +1061,7 @@ export function createSim({
   // instead: its last ground target down clears it, with no climb back to orbit (see clearSurface).
   const ordinary = Boolean(sector) && !dueling && sector.planet !== true && !raidDesign && !battleRival && !escort && !defend && !interception;
   const finale = ordinary && !sector.boss;
+  const crescentDue = finale && bloomHeld(territory) && sector.number >= CRESCENT_FROM && twist !== 'elite'; // the Bloom's cruiser leads an incursion's last wave (see crescent.js)
   const endsOnSurface = sector?.planet === true && !sector.boss;
   // A planet sector's space waves before its descent (its card's flow, see run.js planetFlow; one where none is
   // given, as before the flow was drawn): with none it opens in orbit, the descent open at once (see openStraightDown).
@@ -1067,7 +1070,7 @@ export function createSim({
   const broodShare = 1 + broodWave(sector?.brood?.map((m) => m.stage) ?? []); // the waves, and your own ground's fliers, larger with a brood beside you
   // The sector's waves as mix `of` has them with `mates` flying: its own, and a wing grown by your orders (see bayorders.js).
   const planFor = (of, mates = flying) => planWaves(createRng(seed).fork('waves'), curve, plan.environment, {
-    finale,
+    finale, crescent: crescentDue,
     spaceWaves, twist: trapped ? sector.twist : twist, eliteRng: createRng(seed).fork('elites'), kitRng: createRng(seed).fork('kits'),
     territory, mix: of, sideRng: createRng(seed).fork('wave sides'), raidRng: createRng(seed).fork('rogue raid'),
     reaverRng: createRng(seed).fork('reaver'), veterans: waveWorth(mates), you: ship.side,
@@ -1266,6 +1269,8 @@ export function createSim({
     home: null,
     capitals: [],       // the capital ships in the sector (see capital.js): not enemies; only a fleet battle's fight hurts one (see capitalfight.js)
     cruisers: [],       // a fleet battle's, one a side (see cruiser.js), each till the battle is over, a wreck once it has come apart
+    crescentDue,        // whether the Bloom's cruiser leads this sector's last wave; read only
+    crescent: null,     // the Bloom's cruiser (see crescent.js), from its jump in, a wreck once it has come apart
     capitalWrecks: [],  // the sections of a capital broken up (see capitalbreak.js), solid as its hull while they last
     finisher: null,     // a capital's finisher once open, a raid's or a fleet battle's (see finisher.js)
     snare: null,        // a jump trap's Snare (see snare.js), with its joints `parts` and its claws `broken`, or null
@@ -1699,6 +1704,8 @@ export function createSim({
       }
       updatePhase(boss, true);
     },
+    /** Debug: the Crescent jumps in from the way of `from` (a direction from the sector's middle), or null (see callCrescent). */
+    callCrescent: (from) => callCrescent(from),
     /** Debug: `ship` is destroyed (unscored) and the Bloom claims its wreck, anywhere in space and whenever, past WAKE_CAP. */
     wakeWreck(ship) {
       forced = true;
@@ -1870,14 +1877,19 @@ export function createSim({
    * ai.js leftToYou); a fenced shooter's (`side` null) only your side. A ship still jumping in is none of them: what
    * is fired passes through it. The wing's, the cover's and the enemies' are a list of their own each call, so one
    * held while ships are hurt never changes under its holder; the player's is the enemies' own list, or a list of its
-   * own while one of them is still jumping in or is your side's, or a wingman is turned.
+   * own while one of them is still jumping in or is your side's, a wingman is turned, or the Crescent is here, whose
+   * hull your side's fire wears down too.
    */
   function foesOf(owner, side = null) {
-    if (owner === 'player' && !sim.enemies.some(passedBy) && !sim.wing.some(turnedWing)) return sim.enemies;
+    if (owner === 'player' && !sim.crescent?.alive && !sim.enemies.some(passedBy) && !sim.wing.some(turnedWing)) return sim.enemies;
     const foes = foesBefore(owner, side, []);
     for (const e of sim.enemies) if (enemyFoe(owner, side, e)) foes.push(e);
     return foesAfter(owner, foes);
   }
+
+  const one = [null];
+  /** The Crescent as a list of its own, or none. */
+  const crescentAlone = () => ((one[0] = sim.crescent) ? one : NONE);
 
   /** Whether enemy `e` is among the foes of `owner`'s fire for `side` (see foesOf). */
   const enemyFoe = (owner, side, e) => (owner === 'player' ? !passedBy(e)
@@ -1903,9 +1915,11 @@ export function createSim({
     return out;
   }
 
-  /** The foes of `owner`'s fire listed after the enemies (see foesOf), onto `out`: for your side's, each wingman a rider has turned; none for an enemy's. */
+  /** The foes of `owner`'s fire listed after the enemies (see foesOf), onto `out`: for your side's, each wingman a rider has turned and the Crescent's hull; none for an enemy's. */
   function foesAfter(owner, out) {
-    if (ourFire(owner)) for (const w of sim.wing) if (turnedWing(w)) out.push(w);
+    if (!ourFire(owner)) return out;
+    for (const w of sim.wing) if (turnedWing(w)) out.push(w);
+    if (sim.crescent?.alive && !arriving(sim.crescent)) out.push(sim.crescent);
     return out;
   }
 
@@ -3524,7 +3538,7 @@ export function createSim({
    * your hit, until its time is up, smoking (`burning`) every BURN_PUFF.
    */
   function stepBurns(dt) {
-    for (const ships of [sim.enemies, sim.wing]) {
+    for (const ships of [sim.enemies, sim.wing, crescentAlone()]) {
       for (const e of ships) {
         if (!e.burn) continue;
         if (!burnsOn(e)) {
@@ -3628,9 +3642,9 @@ export function createSim({
     if (!running(a, 'ramprow') || !player.alive || !p.boosting) return;
     a.struck ??= new Set(); // this run's (letGo clears it), and so a run carried into a planet sector's next leg's
     const reach = player.radius * COLLIDE_SCALE + CONTACT_GAP;
-    for (const met of sim.enemies) {
+    for (const met of foesOf('player')) {
       const e = shutInto(met); // one strike for a boss's hull and what is shut into it
-      if (!met.alive || passedBy(met) || a.struck.has(e.id) || shipGap(met, p.position, 1) > reach) continue;
+      if (!met.alive || a.struck.has(e.id) || shipGap(met, p.position, 1) > reach) continue;
       a.struck.add(e.id);
       closeCalls.touched(e);
       const at = hullEntry(e, p.position) ?? p.position.clone().lerp(e.flight.position, 0.5), dir = awayFrom(e, p.position, new Vector3());
@@ -4184,6 +4198,33 @@ export function createSim({
     answer: (cap) => broke(fleetOf(cap).commander, sim.time), lost: () => battle?.over === 'lost',
   });
 
+  /** The Bloom's cruiser (see crescent.js), and what it needs of the world. */
+  const crescents = createCrescents({
+    sim, seed, emit, bodies, grind, addPart, newId: () => nextId++, withdraw: withdrawPart, destroy: (ship, by) => destroy(ship, by),
+    blast: (pos, { damage, radius }) => blastShips([player, ...sim.wing, ...sim.enemies.filter((e) => !e.mount)], pos, radius, damage, null),
+    claim(w) {
+      const h = growOn({ ...w, hulk: null, pos: w.pos.clone(), quaternion: w.quaternion.clone() });
+      h.claim.hauled = true;
+      return h;
+    },
+    defeat: (design) => defeat(design),
+    drop(h) {
+      h.alive = false;
+      emit({ type: 'despawn', id: h.id });
+    },
+    hatch: (w, pos, quaternion, velocity) => wokenShip({ role: w.as.role, host: w.as.host, plan: withoutBounty(w.plan), palette: w.palette, look: w.look }, pos.clone(), quaternion.clone(), velocity, w.wave),
+  });
+  /** The Crescent jumps in from the way of `from`, of wave `wave` with `wakeable` ships in it that could wake, a few wrecks already on its lines (bringsFor): null with one here, or on a surface. */
+  function callCrescent(from, wave = null, wakeable = IN_ALL) {
+    if (terrain || sim.crescent) return null;
+    const draws = createRng(seed).fork('crescent brings'), host = SIDE_IDS.find((id) => id !== sim.ship.side);
+    const brings = bringsFor(wakeable).map((role) => {
+      const look = draws.int(0, 0xffffffff), looks = createRng(look), body = planSideShip(looks, role, host, { bounty: 0 });
+      return { as: { role, host }, plan: body, palette: pickSidePalette(looks, host, role), look, radius: body.radius };
+    });
+    return crescents.stand(from, { wave, brings, palette: pickPalette(createRng(seed).fork('crescent paint'), 'creature', 'husk') });
+  }
+
   const fight = { capitals: sim.capitals, wrecks: sim.capitalWrecks, rng: capitalBreakRng, emit, newId: () => nextId++, bodies };
 
   /**
@@ -4217,6 +4258,7 @@ export function createSim({
     sim.solidHulls.length = 0;
     for (const cap of sim.capitals) if (!arriving(cap)) sim.solidHulls.push(cap, ...cap.guards.filter((g) => g.solid));
     for (const c of sim.cruisers) if (!arriving(c) && !c.apart) sim.solidHulls.push(c);
+    if (sim.crescent && !arriving(sim.crescent) && !sim.crescent.apart) sim.solidHulls.push(sim.crescent);
     for (const s of sim.capitalWrecks) if (s.solid) sim.solidHulls.push(s);
     if (sim.snare) sim.solidHulls.push(sim.snare);
     if (sim.walker) sim.solidHulls.push(sim.walker.body);
@@ -5015,9 +5057,11 @@ export function createSim({
     if (ship.ai?.held) tractorLetGo(ship, 'down'); // a Tether lets go as it dies, before it is cleared from the field
     if (ship.role === 'rider' && ship.latch) release(ship); // what it held is freed at once
     if (sim.ship.rack) rack.died(ship);
-    const wreck = bodily(ship) && !ship.stand ? breakUp(ship) : null; // a boss in several bodies has none of its own to break up
+    const hauls = !razing && !terrain && crescents.wants() ? wakeAs(ship) : null; // left whole for the Crescent, a burnt hull adrift
+    if (hauls) crescents.wreck({ of: ship.id, as: hauls, plan: ship.plan, palette: ship.wing ? null : ship.palette, look: ship.look ?? ship.id, radius: ship.radius }, ship.flight.position, ship.flight.quaternion, ship.flight.velocity);
+    const wreck = !hauls && bodily(ship) && !ship.stand ? breakUp(ship) : null; // a boss in several bodies has none of its own to break up
     emit({ type: 'explode', pos: ship.flight.position.clone(), size: ship.radius, id: ship.id, role: ship.role, wreck, ...(ship.disarmed && riding(ship) && { torn: true }) }); // torn: a big ship's gun, off it whole (see disarm)
-    if (!noteClaim(ship, wreck)) {
+    if (!hauls && !noteClaim(ship, wreck)) {
       noteFallen(ship, wreck);
       smallCraft?.fell(ship, wreck);
     }
@@ -5129,6 +5173,7 @@ export function createSim({
    * cripples it (see capitalraid.js crippled) says so, and counts it defeated if it was yours (as a boss's kill does).
    */
   function capitalPartDown(cap, part, by) {
+    if (cap === sim.crescent) return void crescents.partDown(cap, part, by);
     if (cap.flagship) return void cruisers.partDown(cap, part, by);
     if (!cap.alive) return; // broken up: its parts went down with it
     cap.drive = driveOf(cap);
@@ -5255,7 +5300,7 @@ export function createSim({
 
   /** Dead `ship` (its wreck `wreck`, see breakUp) is noted for the Bloom to claim, if it may wake here and now: whether it was. */
   function noteClaim(ship, wreck) {
-    if (razing || terrain || (!forced && (sim.wakes >= WAKE_CAP || !wakesIn(sim.territory, sim.phase)))) return false;
+    if (sim.crescent?.alive || razing || terrain || (!forced && (sim.wakes >= WAKE_CAP || !wakesIn(sim.territory, sim.phase)))) return false;
     const as = wakeAs(ship);
     if (!as) return false;
     const hulks = (wreck?.cells ?? []).map((c) => c.hulk).filter(Boolean);
@@ -5278,20 +5323,25 @@ export function createSim({
       sim.wakes--;
       return;
     }
-    const look = ship.look ?? ship.id;
+    const h = growOn({ of: ship.id, as, hulk, plan: ship.plan, palette: ship.wing ? null : ship.palette, look: ship.look ?? ship.id, radius: ship.radius, pos: hulk ? hulk.pos.clone() : c.pos, quaternion: c.quaternion, wave: c.wave });
+    if (hulk) Object.assign(hulk, { side: 'bloom', claimed: true });
+    emit({ type: 'wakeClaim', id: h.id, of: ship.id, pos: h.flight.position.clone(), big: hulk !== null, callsign: ship.wing ? ship.callsign : null });
+  }
+
+  /** The Bloom's growth stands on a wreck, at `pos`: of ship `of`, `radius` big, to rise as `as` in its own hull (`plan`), paint and look; on `hulk`, or null. Its husk. */
+  function growOn({ of, as, hulk, plan: body, palette: paint, look, radius: size, pos, quaternion, wave }) {
     const grown = fusionStats(as.role, as.host);
     const dmg = createDamageable({ hull: HUSK_SHARE * WAKE_HULL * (grown.hull + grown.flesh) * sim.difficulty.hull });
-    const radius = hulk ? hulk.radius * HUSK_OVER : ship.radius * HUSK_SIZE;
+    const radius = hulk ? hulk.radius * HUSK_OVER : size * HUSK_SIZE;
     const plan = growthPlan(createRng(look).fork('growth'), radius);
     const palette = pickPalette(createRng(look).fork('growth paint'), 'creature', 'husk');
-    const h = makeShip('husk', plan, palette, ROLE_STATS.husk.flight, dmg, hulk ? hulk.pos.clone() : c.pos, c.quaternion, { side: 'bloom', class: 'creature' });
+    const h = makeShip('husk', plan, palette, ROLE_STATS.husk.flight, dmg, pos, quaternion, { side: 'bloom', class: 'creature' });
     // What it claims: the dead ship's id, the hulk it rides (or null), what it rises as, and its hull, paint and look.
-    h.claim = { of: ship.id, hulk, role: as.role, host: as.host, plan: withoutBounty(ship.plan), palette: ship.wing ? null : ship.palette, look };
-    Object.assign(h, { fusion: null, erratic: null, wave: c.wave, look, hidden: false, elite: false });
-    if (hulk) Object.assign(hulk, { side: 'bloom', claimed: true });
+    h.claim = { of, hulk, role: as.role, host: as.host, plan: withoutBounty(body), palette: paint, look, hauled: false, shutIn: false }; // `hauled`: on the Crescent's line, `shutIn`: inside it (see crescent.js)
+    Object.assign(h, { fusion: null, erratic: null, wave, look, hidden: false, elite: false });
     sim.enemies.push(h);
     emit({ type: 'spawn', ship: h });
-    emit({ type: 'wakeClaim', id: h.id, of: ship.id, pos: h.flight.position.clone(), big: hulk !== null, callsign: ship.wing ? ship.callsign : null });
+    return h;
   }
 
   /**
@@ -5303,7 +5353,7 @@ export function createSim({
     for (const c of claims) beginClaim(c);
     claims.length = 0;
     for (const h of sim.enemies) {
-      if (!h.alive || h.role !== 'husk') continue;
+      if (!h.alive || h.role !== 'husk' || h.claim.hauled) continue;
       const { hulk } = h.claim;
       if (hulk && !hulk.alive) {
         h.alive = false;
@@ -5330,14 +5380,20 @@ export function createSim({
     const c = h.claim;
     h.alive = false;
     if (c.hulk?.alive) removeHulk(c.hulk);
-    const e = addEnemy(c.role, h.flight.position.clone(), h.flight.quaternion.clone(), c.look, { host: c.host, body: c.plan, paint: c.palette });
-    for (const k of ['hull', 'hullMax', 'flesh', 'fleshMax', 'fleshRate']) e.dmg[k] *= WAKE_HULL;
-    e.flight.velocity.copy(h.flight.velocity);
-    e.woken = true;
-    e.elite = false;
-    e.wave = h.wave;
+    const e = wokenShip(c, h.flight.position.clone(), h.flight.quaternion.clone(), h.flight.velocity, h.wave);
     emit({ type: 'wakeRise', id: e.id, of: c.of, husk: h.id, pos: h.flight.position.clone() });
     emit({ type: 'despawn', id: h.id });
+  }
+
+  /** The ship claim `c` wakes as, at `pos`, of wave `wave`. */
+  function wokenShip(c, pos, quaternion, velocity, wave) {
+    const e = addEnemy(c.role, pos, quaternion, c.look, { host: c.host, body: c.plan, paint: c.palette });
+    for (const k of ['hull', 'hullMax', 'flesh', 'fleshMax', 'fleshRate']) e.dmg[k] *= WAKE_HULL;
+    e.flight.velocity.copy(velocity);
+    e.woken = true;
+    e.elite = false;
+    e.wave = wave;
+    return e;
   }
 
   /** Husk `h` is destroyed, by `by` (see destroy): its claim is stopped, the wreck under it gone too; it pays nothing. */
@@ -5549,7 +5605,8 @@ export function createSim({
    * hit would break jams what it drives instead (see jamGear). `vel`: the way a bolt, a missile, an arc's leap or a flare flew as it met it, for the piece its line goes on through (see losePiece); a blast's or a beam's is from whoever fired it.
    */
   function hurt(ship, amount, hitPos, fromDir, by, kind = null, source = -1, weak = 1, pastShield = false, vel = null) {
-    if (!ship.alive || arriving(ship)) return; // nothing hurts a ship still jumping in
+    if (!ship.alive || arriving(ship) || ship.claim?.shutIn) return; // nothing hurts a ship still jumping in, nor a wreck shut in the Crescent
+    if (ship.onStrip?.host === sim.crescent && sim.crescent) amount *= IN_THE_GATE;
     if (BY_ITSELF.has(source) && !pack.mayHit(ship)) return; // nothing that fires by itself takes a challenge, quarter or one on one from you
     if (ship === player && source >= 0 && by === null) { // who is shooting at you, whatever it takes (a guardian's charge)
       sim.hurtYou.by = source;
@@ -5658,6 +5715,7 @@ export function createSim({
     if (sim.boss && sim.wing.length > 0 && (by === 'player' || by === 'wing') && (ship === sim.boss || ship.mount?.host === sim.boss)) noteHarm(sim.boss, by === 'player' ? player.id : source, r.shieldDamage + r.hullDamage, sim.time);
     if (sim.wing.length > 0 && (by === 'player' || by === 'wing') && sim.walker?.has(ship)) noteHarm(sim.walker.core, by === 'player' ? player.id : source, r.hullDamage, sim.time);
     const of = ship.mount?.host;
+    if (sim.crescent && (of === sim.crescent || ship === sim.crescent) && (by === 'player' || by === 'wing')) noteHarm(sim.crescent, by === 'player' ? player.id : source, r.shieldDamage + r.hullDamage, sim.time);
     if (of?.split?.bodies.includes(ship)) { // a body's hit is its boss's
       if (by === 'wing') noteHarm(ship, source, r.hullDamage, sim.time); // which of them your wing is on (see prismfight.js toCover)
       sealAtMark(ship);
@@ -5690,7 +5748,9 @@ export function createSim({
       h.at = sim.time;
     }
     REVEALS[ship.role]?.(ship, by);
-    if (r.destroyed && ROLE_STATS[ship.role]?.jam) jamGear(ship);
+    if (ship === sim.crescent) {
+      if (r.destroyed) crescents.down(ship, by);
+    } else if (r.destroyed && ROLE_STATS[ship.role]?.jam) jamGear(ship);
     else if (r.destroyed) {
       const killer = ship === player || ship.wing ? pilotShips.get(source) ?? null : null; // a named pilot downing your side
       if (killer) {
@@ -5881,7 +5941,7 @@ export function createSim({
     const points = ship.woken
       ? POINTS[ship.role] * WAKE_SCORE // a woken wreck, at its share (it never carries a kit)
       : POINTS[ship.role] * (!ship.kit || ship.finaleLead ? 1 : ship.ace ? ACE_POINTS : ELITE_POINTS);
-    return Math.round(finale && ship.wave === waves.length - 1 ? points * FINALE_PAY : points);
+    return Math.round(finale && !crescentDue && ship.wave === waves.length - 1 ? points * FINALE_PAY : points); // the Crescent's has none of the ships that share is for
   }
 
   /**
@@ -9943,7 +10003,7 @@ export function createSim({
    */
   function fuelBlast(center, { radius, damage, damageKind }) {
     emit({ type: 'burst', kind: 'fuel', pos: center.clone(), radius });
-    blastShips([player, ...sim.enemies.filter((e) => !e.friendly)], center, radius, damage, 'player', damageKind);
+    blastShips([player, ...foesOf('player').filter((e) => !e.wing)], center, radius, damage, 'player', damageKind);
     blastStructures(center, radius, damage, damageKind);
   }
 
@@ -10064,7 +10124,7 @@ export function createSim({
         const t = groundHit(b.prev, b.pos);
         if (t !== null && t < stopT) { stopT = t; rock = null; ground = true; }
       }
-      const hull = capitalEntry(b.prev, b.pos, b.radius, b.clearOf, ofBase(b.owner, b.side ?? null)), hullT = hull?.t ?? null, guard = hull?.cap.struck;
+      const hull = capitalEntry(b.prev, b.pos, b.radius, b.clearOf, ofBase(b.owner, b.side ?? null)), hullT = hull?.t ?? null, guard = hull?.cap.struck, worn = ourFire(b.owner) && hull?.cap === sim.crescent ? hull.cap : null; // the Crescent's, which a shot of yours wears down as it stops there
       if (hullT !== null && hullT < stopT) { stopT = hullT; rock = null; ground = true; } // a capital's hull: a puff where it struck, as the ground
       if (b.owner === 'player') {
         for (const o of _hostile) {
@@ -10087,6 +10147,7 @@ export function createSim({
       _boltStop = stopT;
       _hitN = 0;
       eachMet(foesFor(b.owner, b.side), b.prev, b.pos, b.burst || b.radius, HIT_SCALE, metBolt); // a shell bursts short of a ship
+      if (worn && worn.alive && hullT === stopT && !hasMet(b, worn)) [_hitTs[_hitN], _hitShips[_hitN++]] = [hullT, worn];
       const n = _hitN;
       // the drones in front of all that (see droneswarm.js)
       if (b.owner !== 'enemy' && sim.swarm?.takeBolt(b, Math.min(1, stopT, n > 0 ? _hitTs[0] : 1))) return void _hitShips.fill(null, 0, n);
@@ -10128,7 +10189,7 @@ export function createSim({
         if (b.taper && stood && !body.alive && sim.kills > kills && b.flown < b.taper.full) refillBoost(b.taper.refillShare); // a close kill: a ship, not a part
         if (yours && burnt.alive && layersOf(burnt) < was) sprayBurn(burnt); // what a droplet hurt burns
         if (b.leaps && layersOf(met) < leapt) { arcLeap(b, ship); b.leaps = 0; } // an arc leaps on from the first ship it hurts
-        if (--b.pierce <= 0) {
+        if (--b.pierce <= 0 || ship === worn) {
           _at.copy(b.prev).lerp(b.pos, _hitTs[i]);
           if (b.bounces) ricochet(b, _at, _bounce.copy(_at).sub(ship.flight.position), false); // a Ricochet slug glances off
           else sim.projectiles.kill(b, _at);
@@ -10215,6 +10276,7 @@ export function createSim({
     const last = index === waves.length - 1;
     emit({ type: 'waveStart', index, total: sim.waveTotal, ambush, elite: twist === 'elite' && last, finale: finale && last });
     waveSaid(queue);
+    if (last && crescentDue) callCrescent(forwardOf(player.flight.quaternion, new Vector3()), index, queue.reduce((n, g) => n + (g.host || g.side === 'rogue' ? g.count : 0), 0));
     if (distress?.wave === index) arriveDistress(distress, index);
   }
 
@@ -10817,6 +10879,7 @@ export function createSim({
     for (const a of _near) if (a.alive) room = Math.min(room, a.pos.distanceTo(p) - a.radius - reach);
     for (const cap of sim.capitals) room = Math.min(room, hullGap(cap, p) - capitalDrift(cap) - reach);
     for (const c of sim.cruisers) if (!c.apart) room = Math.min(room, hullGap(c, p) - reach); // it lies where it is once the fight is done
+    if (sim.crescent && !sim.crescent.apart) room = Math.min(room, hullGap(sim.crescent, p) - reach);
     if (sim.walker) for (const b of sim.walker.beat.places) room = Math.min(room, Math.hypot(p.x - b.x, p.z - b.z) - sim.walker.body.radius - reach); // it walks on after the gate opens
     if (deadShip) room = Math.min(room, hullGap(deadShip, p) - reach); // which puts it outside: no hall is that wide
     for (const s of sim.capitalWrecks) room = Math.min(room, s.flight.position.distanceTo(p) - s.radius - sectionDrift(s) - reach);
@@ -11042,16 +11105,22 @@ export function createSim({
       if (h !== null) reach = Math.min(reach, h);
     }
     const hull = capitalEntry(_from, _to, st.beamRadius);
-    if (hull) reach = Math.min(reach, hull.t);
+    let worn = null; // the hull it stops on, if that is one it wears down (the Crescent's)
+    if (hull && hull.t < reach) {
+      reach = hull.t;
+      worn = hull.cap;
+    }
     const foes = foesOf(owner, firesFor(shooter));
     const stop = fireStop(owner, firesFor(shooter), _from, _to);
-    if (stop && stop.t < reach) stopAtDome(stop.dome, _from, _to, stop.t, _to, damage, owner);
-    else _to.lerp(_from, 1 - reach);
+    if (stop && stop.t < reach) {
+      stopAtDome(stop.dome, _from, _to, stop.t, _to, damage, owner);
+      worn = null;
+    } else _to.lerp(_from, 1 - reach);
     if (owner !== 'enemy') sim.swarm?.beam(_from, _to, damage, shooter.id);
     const hits = [];
     for (const e of foes) {
       if (!e.alive) continue;
-      const h = shipHit(e, _from, _to, st.beamRadius, HIT_SCALE);
+      const h = e === worn ? 1 : shipHit(e, _from, _to, st.beamRadius, HIT_SCALE);
       if (h !== null) hits.push({ ship: e, amount: damage, at: _from.clone().lerp(_to, h), from: _fwd.clone().negate() });
     }
     strike(hits, credit(owner), kind, shooter.id);
@@ -11755,6 +11824,7 @@ export function createSim({
     }
 
     stepArrivals(dt); // first, so a ship takes its part on the step its arrival is up
+    crescents.step(dt);
     stepCapitals(dt);
     guards?.step(dt);
     smallCraft?.step(dt);
@@ -11777,7 +11847,7 @@ export function createSim({
     for (const e of sim.enemies) if (e.ai?.held) reeled.add(e.ai.held);
     const shaking = (s, c) => ((ridden.has(s) || reeled.has(s)) && !(s.stun > 0) ? { ...c, boost: true } : c);
     stepSquads(dt);
-    const crew = sim.capitals.length > 0 || sim.boss?.deck ? sim.enemies.filter((e) => !e.idle) : sim.enemies; // who thinks, flies and fires this step
+    const crew = sim.capitals.length > 0 || sim.boss?.deck || sim.crescent ? sim.enemies.filter((e) => !e.idle) : sim.enemies; // who thinks, flies and fires this step
     const enemyControls = crew.map((e) => (arriving(e) ? holdCourse(e) : e.lift ? liftControls(e) : shaking(e, e.role === 'rival' ? rivalControls(e, dt) : aiControls(e, sim, dt * (e.ai?.haste ?? 1), e.flying?.dodge ? dodgeControls : null))));
     if (sim.lead) stepTurns(sim, dt, hasPrey);
     const wingmenControls = sim.wing.map((w) => {

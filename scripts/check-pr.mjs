@@ -2,7 +2,7 @@
 // files by area, commit authors, attribution lines, any difficulty band or performance limit changed (as the changed
 // lines), lines added that must not be public (home and scratch paths, email addresses), changed tests whose numbers
 // against a limit moved, the changelog fragment and checklist line, tests added and changed, the related test files run, what the
-// PR says it did not check, and the GitHub suite's result for the head. It changes nothing on GitHub. The tests run in
+// PR says it did not check, the GitHub suite's result for the head, and whether the branch's worktree here holds commits not pushed. It changes nothing on GitHub. The tests run in
 // the PR's own worktree when that is at its head and clean, else in a temporary one (`npm ci`, removed afterwards).
 // `gh` runs as PlanetPuffer.
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -12,7 +12,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ownCheckFiles, suiteLine } from './ci-lib.mjs';
 import { github } from './github.mjs';
-import { areas, attribution, bandsRange, limitChanges, movedLimits, notChecked, parseDiff, privateLines, relatedTests, report } from './check-pr-lib.mjs';
+import { areas, attribution, bandsRange, limitChanges, movedLimits, notChecked, parseDiff, privateLines, relatedTests, report, unpushed } from './check-pr-lib.mjs';
 import { HEAP, parseEvents } from './test-queue-lib.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -127,6 +127,7 @@ console.log(report({
   head: [
     `PR #${n}: ${pr.title}`,
     `${pr.state}${pr.isDraft ? ' (draft)' : ''}, ${pr.mergeable}; ${pr.headRefName} ${head.slice(0, 7)} into ${pr.baseRefName}; ${files.length} files in ${commits.length} commit${commits.length === 1 ? '' : 's'}`,
+    ...(pr.isCrossRepository ? [] : unpushed(git, pr.headRefName, head)),
   ],
   sections: [
     ['files', areas(files)],
