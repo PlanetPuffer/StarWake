@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MAX_LINES, areas, attribution, bandsRange, limitChanges, movedLimits, notChecked, parseDiff, privateLines, relatedTests, report, unpushed } from '../scripts/check-pr-lib.mjs';
+import { MAX_LINES, areas, attribution, bandsRange, limitChanges, movedLimits, notChecked, parseDiff, privateLines, relatedTests, report, runWithin, timesCarried, unpushed } from '../scripts/check-pr-lib.mjs';
 
 test('files are summed by area', () => {
   const got = areas([{ path: 'src/sim/a.js', add: 3, del: 1 }, { path: 'src/sim/b.js', add: 10, del: 0 }, { path: 'CLAUDE.md', add: 1, del: 1 }]);
@@ -36,16 +36,31 @@ test('a perf limit is a constant in capitals or an assertion of a timing file', 
   assert.deepEqual(limitChanges(parseDiff(diff('tests/aim.test.js', '1', '1', '+assert.ok(1);'))), []);
 });
 
-test('related tests: the changed ones first, then importers of a changed source, the slow ones named and not run', () => {
+test('related tests: every quick importer of a changed source, the short ones first, then the changed, then the nearest; the slow ones named', () => {
+  const ai = "import { x } from '../src/sim/ai.js';";
   const tests = {
-    'tests/a.test.js': "import { x } from '../src/sim/ai.js';\nimport '../src/sim/other.js';",
-    'tests/b.test.js': "const m = await import('../src/sim/ai.js');",
-    'tests/c.test.js': "import { y } from '../src/sim/unchanged.js';",
-    'tests/new.test.js': '',
-    'tests/curve.test.js': "import '../src/sim/ai.js';",
+    'tests/a.test.js': `${ai}\nimport '../src/sim/other.js';`, 'tests/b.test.js': "const m = await import('../src/sim/rare.js');", 'tests/c.test.js': "import '../src/sim/other.js';",
+    'tests/short.test.js': ai, 'tests/untimed.test.js': ai, 'tests/new.test.js': '', 'tests/long.test.js': ai, 'tests/parts.test.js': ai, 'tests/changed.test.js': ai, 'tests/curve.test.js': ai, 'tests/aiperf.test.js': ai,
   };
-  const got = relatedTests(tests, ['src/sim/ai.js'], ['tests/new.test.js'], 1);
-  assert.deepEqual(got, { run: ['tests/new.test.js', 'tests/b.test.js'], capped: 1, slow: ['tests/curve.test.js'] });
+  const times = { 'tests/a.test.js': 20, 'tests/b.test.js': 40, 'tests/short.test.js': 2, 'tests/long.test.js': 41, 'tests/parts.test.js': [[0, 30], [3, 20]], 'tests/changed.test.js': 90, 'tests/curve.test.js': 1, 'tests/aiperf.test.js': 1 };
+  assert.deepEqual(relatedTests(tests, ['src/sim/ai.js', 'src/sim/rare.js'], ['tests/new.test.js', 'tests/changed.test.js'], times), {
+    run: ['tests/short.test.js', 'tests/new.test.js', 'tests/b.test.js', 'tests/a.test.js', 'tests/untimed.test.js'],
+    slow: ['tests/aiperf.test.js', 'tests/curve.test.js', 'tests/changed.test.js', 'tests/long.test.js', 'tests/parts.test.js'],
+  });
+});
+
+test('the related tests run side by side, and none is begun once the time is up', async () => {
+  let at = 0, most = 0, clock = 0;
+  const run = async (f) => { most = Math.max(most, ++at); await null; clock += 1; at--; return f; };
+  assert.deepEqual(await runWithin(['a', 'b', 'c', 'd', 'e', 'f', 'g'], run, { slots: 3, until: 4, now: () => clock }), { results: ['a', 'b', 'c', 'd', 'e', 'f'], left: ['g'] });
+  assert.equal(most, 3);
+});
+
+test('the times of the tests are refreshed by a PR of their own, and carried by no other', () => {
+  const times = 'scripts/test-times.json';
+  assert.deepEqual(timesCarried([times, 'src/sim/ai.js']), ['TAKE IT OUT: scripts/test-times.json is refreshed by a PR of its own (git checkout origin/main -- scripts/test-times.json)']);
+  assert.equal(timesCarried([times, 'tests/a.test.js']).length, 1);
+  assert.deepEqual([timesCarried([times]), timesCarried([times, 'docs/tools.md']), timesCarried(['src/sim/ai.js'])], [[], [], []]);
 });
 
 test('the PR\'s "Not checked" is its section, or else its lines that say so', () => {

@@ -244,7 +244,7 @@ export async function myTurn({ ahead, held, say, until, now = Date.now, sleep = 
       say(`has waited long enough, so starts on one machine; it waited for this: ${why}`);
       return false;
     }
-    if (why !== said) say(`waits to start, until ${new Date(until).toLocaleTimeString()} at most: ${said = why}`);
+    if (why !== said) say(`waits to start, at most ${Math.ceil((until - now()) / 60000)} minutes more: ${said = why}`);
     await sleep(before.length ? 5000 : 30000);
   }
 }

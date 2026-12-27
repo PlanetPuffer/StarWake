@@ -22,7 +22,7 @@ export const isPerf = (file) => basename(file).endsWith('perf.test.js');
 /** A file the quick step leaves to the full suite whatever its time: a timing test or a difficulty band. */
 const notQuick = (file) => isPerf(file) || /^curve|bands\w*[-.]/.test(basename(file));
 /** The longest (seconds) a file may take, by scripts/test-times.json, to be part of the quick step. */
-const QUICK_SECONDS = 3;
+export const QUICK_SECONDS = 3;
 /** Longer than that and still run: what catches a slip nothing quicker does (a field given late, an event not listed, a sound that says it is over
  * when it is not, a role or structure of no class). */
 const ALWAYS = ['tests/shipshape.test.js', 'tests/soundevents.test.js', 'tests/mix.test.js', 'tests/matchups.test.js'];

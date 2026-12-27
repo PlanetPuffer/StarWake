@@ -1,22 +1,22 @@
 // `node scripts/check-pr.mjs <n>`: what a coordinating session checks in a build's PR, in at most 40 lines: its state,
 // files by area, commit authors, attribution lines, any difficulty band or performance limit changed (as the changed
 // lines), lines added that must not be public (home and scratch paths, email addresses), changed tests whose numbers
-// against a limit moved, the changelog fragment and checklist line, tests added and changed, the related test files run, what the
+// against a limit moved, the changelog fragment and checklist line, tests added and changed, the quick test files that relate to it run (three at a time, two minutes, the slow ones named), what the
 // PR says it did not check, the GitHub suite's result for the head, and whether the branch's worktree here holds commits not pushed. It changes nothing on GitHub. The tests run in
 // the PR's own worktree when that is at its head and clean, else in a temporary one (`npm ci`, removed afterwards).
 // `gh` runs as PlanetPuffer.
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ownCheckFiles, suiteLine } from './ci-lib.mjs';
 import { github } from './github.mjs';
-import { areas, attribution, bandsRange, limitChanges, movedLimits, notChecked, parseDiff, privateLines, relatedTests, report, unpushed } from './check-pr-lib.mjs';
+import { areas, attribution, bandsRange, limitChanges, movedLimits, notChecked, parseDiff, privateLines, relatedTests, report, runWithin, timesCarried, unpushed } from './check-pr-lib.mjs';
 import { HEAP, parseEvents } from './test-queue-lib.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const CAP = 12;
+const SLOTS = 3, MINUTES = 2, LIMIT = 60; // the related tests: side by side, how long more are begun, and the seconds one may take
 const exec = (cmd, args, opts) => execFileSync(cmd, args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...opts });
 const git = (...args) => exec('git', ['-C', root, ...args]);
 
@@ -40,16 +40,24 @@ function checkout(head) {
   return { tree, done };
 }
 
-/** Run `files` in `tree`; the counts and the failing tests. */
-function runTests(tree, files) {
-  const env = { ...process.env };
+/** Run one test `file` in `tree`: its counts and failing tests, or `stopped` when it was still running after LIMIT. */
+async function runTest(tree, file) {
+  const env = { ...process.env }, script = (name) => pathToFileURL(join(root, 'scripts', name)).href;
   delete env.NODE_TEST_CONTEXT;
-  const script = (name) => pathToFileURL(join(root, 'scripts', name)).href;
-  const r = spawnSync(process.execPath, [HEAP, `--import=${script('test-limit.mjs')}`, '--test', '--test-concurrency=4', `--test-reporter=${script('test-reporter.mjs')}`,
-    '--test-reporter-destination=stdout', ...files], { cwd: tree, env, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  const got = parseEvents(r.stdout ?? '');
-  if (r.status !== 0 && !got.failures.length) got.failures.push({ name: `node --test exited ${r.status}` });
-  return got;
+  const note = join(tmpdir(), `starwake-check-${process.pid}-${file.replace(/\W/g, '_')}`);
+  env.STARWAKE_UNTIMED = JSON.stringify({ files: [join(tree, file)], seconds: LIMIT, note });
+  const child = spawn(process.execPath, [HEAP, `--import=${script('test-limit.mjs')}`, '--test', `--test-reporter=${script('test-reporter.mjs')}`,
+    '--test-reporter-destination=stdout', file], { cwd: tree, env, stdio: ['ignore', 'pipe', 'ignore'] });
+  const chunks = [], code = await new Promise((ok, fail) => {
+    child.stdout.on('data', (d) => chunks.push(d));
+    child.once('error', fail).once('close', ok);
+  });
+  const stopped = existsSync(note);
+  rmSync(note, { force: true });
+  if (stopped) return { file, stopped };
+  const { counts, failures } = parseEvents(Buffer.concat(chunks).toString());
+  if (code !== 0 && !failures.length) failures.push({ name: `${file} exited ${code}` });
+  return { file, counts, failures };
 }
 
 const n = process.argv[2];
@@ -100,14 +108,16 @@ try {
     .map((f) => [`tests/${f}`, readFileSync(join(tree, 'tests', f), 'utf8')]));
   const changed = [...status].filter(([p, s]) => s !== 'D' && /^(src|scripts)\//.test(p)).map(([p]) => p);
   const changedTests = [...status].filter(([p, s]) => s !== 'D' && isTest(p)).map(([p]) => p);
-  const { run, capped, slow } = relatedTests(sources, changed, changedTests, CAP);
-  if (!run.length) related = ['no quick test file relates'];
-  else {
-    const { counts, failures } = runTests(tree, run);
-    related = [`ran ${run.length} files${capped ? ` (${capped} more importers over the cap of ${CAP})` : ''}: ${counts.pass} pass, ${counts.fail} fail of ${counts.tests}`,
-      ...failures.map((f) => `FAIL ${f.name}`)];
-  }
-  if (slow.length) related.push(`not run (slow): ${slow.map((p) => p.slice('tests/'.length)).join(', ')}`);
+  const times = JSON.parse(readFileSync(join(tree, 'scripts/test-times.json'), 'utf8'));
+  const { run, slow } = relatedTests(sources, changed, changedTests, times);
+  const { results, left } = await runWithin(run, (f) => runTest(tree, f), { slots: SLOTS, until: Date.now() + MINUTES * 60000 });
+  const ran = results.filter((r) => !r.stopped), sum = (k) => ran.reduce((all, r) => all + r.counts[k], 0);
+  const named = (why, files) => (files.length ? [`${why}: ${list(files)}`] : []);
+  related = [`ran ${ran.length} of ${run.length + slow.length} files: ${sum('pass')} pass, ${sum('fail')} fail of ${sum('tests')}`,
+    ...ran.flatMap((r) => r.failures).map((f) => `FAIL ${f.name}`),
+    ...named(`not run, ${MINUTES} minutes were up`, left),
+    ...named(`stopped after ${LIMIT} s`, results.filter((r) => r.stopped).map((r) => r.file)),
+    ...named('not run (slow)', slow)];
 } finally {
   done();
 }
@@ -128,6 +138,7 @@ console.log(report({
     `PR #${n}: ${pr.title}`,
     `${pr.state}${pr.isDraft ? ' (draft)' : ''}, ${pr.mergeable}; ${pr.headRefName} ${head.slice(0, 7)} into ${pr.baseRefName}; ${files.length} files in ${commits.length} commit${commits.length === 1 ? '' : 's'}`,
     ...(pr.isCrossRepository ? [] : unpushed(git, pr.headRefName, head)),
+    ...timesCarried([...status.keys()]),
   ],
   sections: [
     ['files', areas(files)],
@@ -141,7 +152,7 @@ console.log(report({
     ['tests added', [list(tests('A'))]],
     ['tests changed', [list(tests('M'))]],
     ['tests deleted', [list(tests('D'))]],
-    ['related tests', related],
+    ['related tests', related, true],
     ['the PR says not checked', notChecked(pr.body)],
   ],
 }).join('\n'));
