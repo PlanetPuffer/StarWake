@@ -3,12 +3,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
-import { THORNS } from '../src/gen/warships/crescent.js';
+import { createMoves, restState } from '../src/gen/shipkit/motion.js';
+import { CRESCENT, THORNS } from '../src/gen/warships/crescent.js';
+import { get } from '../src/render/kitbuild.js';
 import { hullGap, hullPoint, shipHit } from '../src/sim/boss.js';
 import { SHARE } from '../src/sim/bossquarry.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { THORN, THORN_TELL } from '../src/sim/crescentthorns.js';
-import { pivotPoint } from '../src/sim/pivots.js';
+import { gunPoint, pivotPoint } from '../src/sim/pivots.js';
+import { dodgeControls } from '../src/sim/wing.js';
 import { SPITS_BEAR } from './curvekit.js';
 import { squadronSim } from './handskit.js';
 import { DT, arena, controls, openSpace } from './simkit.js';
@@ -93,7 +96,7 @@ test('with the two spitters of one flank shot off, that side has one left at mos
   assert.ok(before > 0.95 && after < 0.02, `${before} before, ${after} after`);
 });
 
-test('its spitters turn on you wherever you go, and fire from where their barrels are drawn', () => {
+test('its spitters turn on you wherever you go', () => {
   const { sim, c } = alone();
   const s = spit(c, 3), shots = [];
   for (const at of [new Vector3(200, 60, -150), new Vector3(200, 60, 200)]) {
@@ -108,17 +111,39 @@ test('its spitters turn on you wherever you go, and fire from where their barrel
   assert.ok(Math.abs(shots[0] - shots[1]) > 1, `it swung from ${shots[0]} to ${shots[1]}`);
 });
 
-test('no place near it is safe for a minute, nor any so far off as its guns reach', () => {
+test('a spitter fires from the end of the barrel you see, however it is turned', () => {
+  const { c } = alone(), shape = get({ warship: CRESCENT }, true), moves = createMoves(shape.parts), { position, part } = shape.geometry.attributes;
+  const fittings = Object.fromEntries(CRESCENT.fittings.map((f) => [f.name, { open: 0, heat: 0, spent: 0, gone: false, yaw: 0, pitch: 0, kick: 0 }]));
+  const back = c.flight.quaternion.clone().invert(), p = new Vector3();
+  for (const [yaw, pitch] of [[0, 0], [1.1, 0.5], [-2.3, -0.2]]) {
+    for (const s of spits(c)) { Object.assign(s.pivots[0], { yaw, pitch }); Object.assign(fittings[s.of], { yaw, pitch }); }
+    moves.set({ ...restState(), fittings });
+    for (const s of spits(c)) {
+      const mouth = gunPoint(s, 0, new Vector3()).sub(c.flight.position).applyQuaternion(back), mid = new Vector3();
+      let n = 0;
+      for (let i = 0; i < position.count; i++) {
+        const k = Math.round(part.getX(i));
+        if (k < 0) continue;
+        moves.carry(p.fromBufferAttribute(position, i), k);
+        if (p.multiplyScalar(CRESCENT.unit).distanceTo(mouth) < 4) { mid.add(p); n++; }
+      }
+      assert.ok(n > 0 && mid.divideScalar(n).distanceTo(mouth) < 0.5, `${s.of} at ${yaw}, ${pitch}: ${n} points`);
+    }
+  }
+});
+
+test('no place near it is safe for a minute, nor any so far off as its guns reach, and none kills you at once', () => {
   const places = [[0, 200, 220], [0, -210, 200], [0, 20, 330], [0, 0, -330], [170, 0, 0], [-170, 90, -40], [0, 60, -130], [60, 230, -60], [150, -200, -100], [420, 60, 0], [-30, -20, 480]];
   for (const p of places) {
     const { sim, c } = alone(), at = new Vector3(...p);
     let harm = 0;
     run(sim, 60, () => { hold(sim, c, at); const was = life(sim); harm += sim.player.dmg.hullMax + sim.player.dmg.shieldMax - was; heal(sim); });
     assert.ok(harm > 12, `${p}: ${harm.toFixed(0)} in a minute`);
+    assert.ok(harm < 8 * 60, `${p}: ${harm.toFixed(0)} in a minute, sitting still`);
   }
 });
 
-test('a horn lights, then throws its thorns at whom it lit for: straight on you are hit, out of their plane you are not', () => {
+test('a horn lights, then throws its thorns at whom it lit for: straight on you are hit, and the same small turn leaves them out of their plane, not along it', () => {
   const at = new Vector3(230, 20, -60), along = (n) => new Vector3(...THORNS[n].at(-1)).sub(new Vector3(...THORNS[n][0])).normalize();
   for (const [name, drift, hit] of [['straight on', new Vector3(0, 0, 40), true], ['turned off across the row', new Vector3(0, 0, 40), false], ['turned off along the row', new Vector3(0, 0, 40), true]]) {
     const { sim, c } = alone({ quiet: true });
@@ -137,7 +162,7 @@ test('a horn lights, then throws its thorns at whom it lit for: straight on you 
         if (e.type === 'thornsLit' && !lit) lit = { e, t: sim.time };
         if (e.type === 'thornsThrown' && !thrown) { thrown = { e, t: sim.time }; left = 3; }
       }
-      if (c.thorns.aim && name.startsWith('turned off')) v.set(0, 0, 0).add(name.endsWith('across the row') ? new Vector3(0, 0, -40) : along(c.thorns.horn).multiplyScalar(9).add(drift)); // as the light reaches the tip
+      if (c.thorns.aim && name.startsWith('turned off')) v.copy(name.endsWith('across the row') ? along(c.thorns.horn).cross(at).normalize() : along(c.thorns.horn)).multiplyScalar(9).add(drift); // as the light reaches the tip
       if (thrown) left -= DT;
     }
     assert.ok(lit && thrown, name);
@@ -192,4 +217,22 @@ test("a squadmate working on it is thrown at too, and the warning says so", () =
   assert.ok(thrown.length > 15);
   assert.ok(mates > SHARE * 0.3 && mates < SHARE * 2.2, `${mates} of them a squadmate's`);
   for (const e of thrown) assert.equal(e.mate, said[said.indexOf(e) - 1].mate);
+});
+
+test('a squadmate thrown at breaks across the line from the ship to them', () => {
+  const { sim, c } = alone({ quiet: true, wing: 1 }), [w] = sim.wing, f = w.flight;
+  hullPoint(c, new Vector3(240, 0, 0), f.position);
+  const line = f.position.clone().sub(c.flight.position).normalize(), nose = line.clone().cross(new Vector3(0, 1, 0)).normalize(); // abeam of it, flying past
+  f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), nose);
+  w.flying.habit = 'break';
+  Object.assign(w.flying.dodge, { left: 1, t: 0, sign: 1, by: c.id });
+  const turn = dodgeControls(w, sim, { pitch: 0, yaw: 0, roll: 0, throttle: 0.5 }, DT);
+  assert.ok(Math.abs(turn.yaw) < 0.75, `${turn.yaw}: on across it, not round to fly along it`);
+});
+
+test("a throw of one horn leaves the other's growing", () => {
+  const { sim, c } = alone({ quiet: true }), times = [-Infinity, -Infinity];
+  const thrown = run(sim, 30, () => { hold(sim, c, new Vector3(240, 0, -60)); heal(sim); assert.ok(c.thorns.thrown.every((t, n) => t >= times[n])); times.splice(0, 2, ...c.thorns.thrown); });
+  assert.ok(new Set(thrown.filter((e) => e.type === 'thornsThrown').map((e) => e.horn)).size === 2);
+  assert.ok(times.every(Number.isFinite) && times[0] !== times[1], `${times}`);
 });

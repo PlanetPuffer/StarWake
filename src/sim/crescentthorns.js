@@ -1,7 +1,7 @@
 // The Crescent's thorns (see crescent.js): what its horns throw at whoever works on its winches or sits by it. The inner
 // edge of one horn lights from root to tip, holds a moment, its aim laid as the light reaches the tip, and throws its
-// thorns in one flat row that closes on whom it went for: along the horn they cannot be outrun, out of the row's plane they are
-// left. A horn throws while a winch of its own stands. Pure of drawing.
+// thorns in one flat row that closes on whom it went for: a small turn leaves them out of the row's plane, along the row it takes
+// about twice as much. A horn throws while a winch of its own stands. Pure of drawing.
 import { Vector3 } from 'three';
 import { THORNS } from '../gen/warships/crescent.js';
 import { hullPoint, shipHit } from './boss.js';
@@ -25,8 +25,8 @@ const _from = new Vector3(), _chord = new Vector3(), _way = new Vector3(), _to =
 /** Each horn's own way, root to tip, and its middle thorn. */
 const CHORDS = THORNS.map((l) => new Vector3(...l.at(-1)).sub(new Vector3(...l[0])).normalize()), MIDDLES = THORNS.map((l) => new Vector3(...l[l.length >> 1]));
 
-/** What a Crescent keeps of its thorns: the horn lit (0 the upper, 1 the lower, -1 neither) and for how long, whom for, where it is laid once it is; seconds to its next, and the horn that threw last. */
-export const createThorns = () => ({ horn: -1, t: 0, at: null, aim: null, next: THORN.from, last: 1, thrown: -Infinity });
+/** What a Crescent keeps of its thorns: the horn lit (0 the upper, 1 the lower, -1 neither) and for how long, whom for, where it is laid once it is; seconds to its next, the horn that threw last, and when each threw. */
+export const createThorns = () => ({ horn: -1, t: 0, at: null, aim: null, next: THORN.from, last: 1, thrown: [-Infinity, -Infinity] });
 
 /** Whether horn `n` of `c` throws at all: a winch of its own stands (its winches are in order from the top, two to a horn). */
 export const armed = (c, n) => c.vital[2 * n].alive || c.vital[2 * n + 1].alive;
@@ -90,7 +90,7 @@ export function stepThorns(c, { sim, emit, seen }, dt) {
   });
   if (thrown === 0) return void rest(c, sim, LOOKS * 4); // they got behind the ship itself: its light goes out
   s.last = s.horn;
-  s.thrown = sim.time;
+  s.thrown[s.horn] = sim.time;
   emit({ type: 'thornsThrown', id: c.id, horn: s.horn, thrown, pos: hullPoint(c, MIDDLES[s.horn], new Vector3()), ...(s.at !== sim.player && { mate: s.at.id }) });
   rest(c, sim, restAfter(c, ATTACK, THORN.every, sim.time));
 }

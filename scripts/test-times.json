@@ -193,6 +193,7 @@
 "tests/creaturehunt.test.js":3.2,
 "tests/creatures.test.js":2.2,
 "tests/crescent.test.js":8.3,
+"tests/crescentguns.test.js":3.8,
 "tests/cruiser.test.js":76.8,
 "tests/cruiserfight.test.js":7.9,
 "tests/cruisergpu.test.js":17.6,
