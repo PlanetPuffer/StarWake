@@ -12,7 +12,7 @@ import { phaseLabel, rosterRows } from '../src/ui/hud.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { fillTerritory } from '../src/sim/territory.js';
 import { BEACON_ROUTE, DOCK_TIME, LIGHT_TIME, planBeacon } from '../src/sim/beacon.js';
-import { BEACON_MIX } from '../src/sim/beaconcard.js';
+import { BEACON_MIX } from '../src/sim/storycard.js';
 import { createRng } from '../src/core/rng.js';
 import { OBJECTIVES, isObjective, objectiveCard } from '../src/sim/objectives.js';
 import { SPECIAL_KINDS } from '../src/sim/sectormix.js';

@@ -205,8 +205,10 @@ export function escortText(ev) {
 /**
  * What a defend says (see defend.js): the station warning as its health falls past a share (stationWarn), and the
  * defend decided, held (the timer out with it standing) or lost with what that costs (see objectives.js settleObjective).
+ * `wound`: the story's living hull (wound.js), which costs nothing to lose.
  */
-export function defendText(ev) {
+export function defendText(ev, wound = false) {
+  if (wound) return ev.type === 'stationWarn' ? `THE HULL AT ${Math.round(100 * ev.share)}%` : ev.type === 'stationHeld' ? 'THE WOUND IS CLOSED' : 'THE HULL IS LOST · THERE ARE OTHERS';
   switch (ev.type) {
     case 'stationWarn': return `STATION AT ${Math.round(100 * ev.share)}%`;
     case 'stationHeld': return 'STATION HELD';
@@ -337,7 +339,7 @@ export function arrivalMessage(sim, opens = false) {
   if (sim.snare) return { news: news('bad', 'SNARED · BREAK ITS THREE CLAWS') };
   const where = whereText(sim);
   const role = isSquadron(sim.mix) && !sim.duel ? (sim.mix.role === 'defence' ? 'DEFENCE' : 'ATTACK') : null;
-  const kind = sim.stage === 'space' ? 'PLANET SECTOR' : role ? (sim.mix.wing === 0 ? 'HOME DEFENCE' : `SQUADRON ${role}`) : ['escort', 'defend', 'intercept', 'beacon'].includes(sim.mission?.kind) ? sim.mission.kind.toUpperCase() : null;
+  const kind = sim.stage === 'space' ? 'PLANET SECTOR' : role ? (sim.mix.wing === 0 ? 'HOME DEFENCE' : `SQUADRON ${role}`) : ['escort', 'defend', 'intercept', 'beacon', 'wound'].includes(sim.mission?.kind) ? sim.mission.kind.toUpperCase() : null;
   // `opens`: a fleet battle or a capital raid, whose own opening line says where it is (one line, not two).
   const head = opens ? undefined : sim.duel ? turn(SMALL, 'plain', 'SQUADRON DUEL', 'Break them before they break you') : kind ? turn(SMALL, 'plain', kind, where) : turn(SMALL, 'plain', `SECTOR ${sim.sector}`, placeLabel(sim));
   const lines = [];
@@ -371,6 +373,7 @@ export function arrivalGoal(sim) {
   const kind = sim.mission?.kind;
   if (kind === 'escort') return 'GET THE CONVOY THROUGH';
   if (kind === 'beacon') return 'GUARD THE TENDER UNTIL THE BEACON FIRES';
+  if (kind === 'wound') return 'KEEP THE SCRAPPERS OFF UNTIL THE WOUND CLOSES';
   if (kind === 'defend') return `HOLD THE STATION ${clock(DEFEND_TIME)}`;
   if (kind === 'intercept') return `STOP THE COURIER · ${clock(INTERCEPT_TIME)}`; // short: the courier's bar is beside it
   const n = sim.waveTotal - (sim.firstWave ?? 0); // after a jump trap, its first wave is behind you
@@ -409,6 +412,7 @@ function clearedBy(ev) {
   const o = ev.objective;
   if (o?.kind === 'intercept') return o.won ? 'COURIER DOWN' : 'COURIER ESCAPED';
   if (o?.kind === 'escort') return o.won ? `ESCORT WON · ${o.saved}/${o.total} THROUGH` : 'ESCORT LOST';
+  if (o?.kind === 'wound') return o.won ? 'THE HULL IS WHOLE' : 'THE HULL IS LOST';
   if (o?.kind === 'beacon') return o.won ? 'THE ROAD IS OPEN' : 'THE BEACON STAYS DARK';
   if (o?.kind === 'defend') return !o.won ? 'STATION LOST' : o.saved < o.total ? `STATION HELD · ${o.saved}/${o.total} STANDING` : 'STATION HELD';
   if (ev.battle === 'won') return `BATTLE WON${ev.finished ? ' · YOU FINISHED IT' : ''}`;
@@ -624,6 +628,7 @@ export function messageFor(ev, sim) {
     case 'orderRefunded': return { news: news('bad', `NOT SENT · ${ev.amount} CREDITS BACK`) };
     case 'decoysOut': return ev.first ? { news: news('plain', 'OUR CAPITAL THREW DECOYS') } : null;
     case 'flaresOut': return ev.first ? { news: news('plain', 'OUR CAPITAL THREW FLARES') } : null;
+    case 'crewMend': return { news: news('good', 'THE WRECK\'S DRONES ARE MENDING YOUR HULL') };
     case 'dronesMended': return ev.first ? { news: news('good', `OUR DRONES MENDED A ${ev.role === BAY ? 'BAY' : 'GUN'}`) } : null;
     case 'rivalHeals': return { news: news('plain', 'THEIR CREWS MEND DAMAGED PARTS') };
     case 'salvaged': return ev.first ? { news: news('money', `OUR TUG BROUGHT IN A WRECK · +${ev.credits} CREDITS`) } : { kit: pickupNote({ kind: 'credits', credits: ev.credits }) }; // then as a chip is
@@ -765,7 +770,7 @@ export function messageFor(ev, sim) {
       if (ev.snare) return { news: news('good', 'WARP GATE OPEN') };
       if (ev.breakOff) return { news: news('plain', 'BREAK OFF HOLE ASTERN · LEAVE IF YOU MUST') };
       if (ev.hole && sim.duel) return null; // lost with no room astern all duel long: the comms have said the way out is open
-      return ev.hole ? { news: news('plain', 'WARP HOLE OPEN · OR STAY AND FIGHT', { ends: true }) } : { turn: turn(SMALL, 'plain', 'WARP GATE OPEN') };
+      return ev.hole ? { news: news('plain', 'WARP HOLE OPEN · OR STAY AND FIGHT', { ends: true }) } : { turn: turn(SMALL, 'plain', 'WARP GATE OPEN', ev.mends ? 'Its light mends your hull' : undefined) };
     case 'pickup': return { kit: pickupNote(ev, sim.ship?.side) };
     case 'supply': return { kit: supplyNote(ev.id, ev.stowed, sim.ship?.side) };
     case 'distress': return { news: news('bad', distressText(ev), { ends: true }) };
@@ -784,9 +789,9 @@ export function messageFor(ev, sim) {
     case 'stalkerBail': return ev.first ? { news: news('bad', 'A STALKER GOT OUT · COMING DOWN') } : null;
     case 'stalkerCrouch': return ev.first ? { news: news('bad', "THEY'RE COMING OVER THE WALL") } : null;
     case 'towerDown': return { turn: turn(NOW, 'bad', 'CAIRN HAS FALLEN', `The ${shortName(ev.by)} brought the tower down`) };
-    case 'stationWarn': return { news: news('bad', defendText(ev), { key: 'station' }) };
-    case 'stationHeld': return { news: news('good', defendText(ev), { ends: true }) };
-    case 'stationLost': return { news: news('bad', defendText(ev), { ends: true }) };
+    case 'stationWarn': return { news: news('bad', defendText(ev, sim.mission?.kind === 'wound'), { key: 'station' }) };
+    case 'stationHeld': return { news: news('good', defendText(ev, sim.mission?.kind === 'wound'), { ends: true }) };
+    case 'stationLost': return { news: news('bad', defendText(ev, sim.mission?.kind === 'wound'), { ends: true }) };
     case 'courierCharge': return { turn: turn(NOW, 'bad', 'COURIER CHARGING', 'Its jump') };
     case 'courierDown': return { news: news('good', interceptText(ev), { ends: true }) };
     case 'courierJump': return { news: news('bad', interceptText(ev), { ends: true }) };
