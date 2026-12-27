@@ -164,6 +164,7 @@ try {
         await tab.evaluate(([n, sectorSeed]) => {
           starwake.jumpToSector(n, { planet: true, spaceWaves: 1, boss: null, battle: null, capital: null, territory: null, sectorSeed });
           starwake.sim.invincible = true;
+          for (const _ of starwake.view.settle()); // as a jump makes a sector ready: what is known to be coming is built
           starwake.loop.setPaused(false);
         }, [DESCENTS, seedDownTo(biome, 100 * (j + 1))]);
         await tab.waitForTimeout(1500);

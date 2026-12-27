@@ -7,7 +7,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { HOME_LINE, berthOf, glideIn, onWay, runsClear, wayIn, wayOut } from '../gen/baseberths.js';
 import { HALLS, LEVEL } from '../gen/baseplan.js';
-import { MEDICAL, levelLeft } from './base.js';
+import { MEDICAL, berthsOf, levelLeft, onDuty } from './base.js';
 import { REPAIR_TIME, RETREAT_AT } from './capitalraid.js';
 import { SHIPS } from './progress.js';
 import { CROWD, SWITCH, WING_GUN, fair } from './wing.js';
@@ -49,8 +49,8 @@ const GEAR = Object.freeze([
   { primary: item('pulse'), secondarySlots: 1, secondaries: [item('seeker')], shield: item('standard'), moduleSlots: 0, modules: [] },
   { primary: item('scatter'), secondarySlots: 2, secondaries: [item('seeker'), item('swarm')], shield: item('bulwark'), moduleSlots: 1, modules: [item('flares')] },
 ]);
-/** What the base's ship at place `i` of its list, a `ship` at `level`, is drawn from, standing or flying: `{ look, loadout }`. */
-export const drawnAs = (i, level) => ({ look: 7001 + 13 * i, loadout: GEAR[level - 1] });
+/** What the base's ship of number `look` (its own for good, see base.js), at `level`, is drawn from, standing or flying: `{ look, loadout }`. */
+export const drawnAs = (look, level) => ({ look: 7001 + 13 * look, loadout: GEAR[level - 1] });
 const gunOf = (level = 1) => ({ rate: WING_GUN.rate, damage: WING_GUN.damage * BASE_SHIP_FIRE * FIRE[level - 1] });
 const TEMPER = Object.freeze({ spot: 'above', roam: Infinity, repick: 0, linger: 0 });
 const BETWEEN = 1.2;            // s at least between two that set out
@@ -102,7 +102,7 @@ export function baseThink(w, sim) {
 }
 
 /**
- * The roster of the base's ships in a fight over it: those of `base` that are whole, and the Beacon's. `broken`: what has broken in the fight,
+ * The roster of the base's ships in a fight over it: those of `base` on duty, in the order of its line, and the Beacon's. `broken`: what has broken in the fight,
  * by its key in the save; one lost for good is added. `world`: `{ sim, emit, ship(spec, at, to, launched) (one of them made at `at`, its nose to
  * `to`: warping in, or `launched`, standing there) }`.
  */
@@ -110,10 +110,14 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
   const ships = [], ids = new Set(), _in = new Vector3(), _at = new Vector3(), _to = new Vector3(), _q = new Quaternion(), _turn = new Quaternion(), AHEAD = new Vector3(0, 0, -1);
   // One of the base's own: `at` 'stands', 'sent' (on its way to the air), 'up', 'home' (making for the strip), 'in' (down on it, to its berth),
   // 'mends', 'bay' (shot down, a new hull coming) or 'gone'; `left` seconds of a mend or a wait; `again`: the Medical bay has sent it up once.
-  const own = base.ships.flatMap(({ ship: id, level, broken: was }, i) => (was ? [] : [{ i, id, level, at: 'stands', left: 0, again: false, w: null, way: null, t: 0, set: 0, berth: berthOf(i), out: wayOut(i) }]));
+  // `i`: its place in the line, its key in the save; `n`: its place on duty, whose berth it has.
+  const own = onDuty(base).map((key, n) => {
+    const i = Number(key.slice(4)), { ship: id, level, look } = base.ships[i];
+    return { i, n, id, level, look, at: 'stands', left: 0, again: false, w: null, way: null, t: 0, set: 0, berth: berthOf(n), out: wayOut(n) };
+  });
   const turn = [...own];        // those that stand whole, whoever goes next first
-  const stands = base.ships.map(({ broken: was }) => Boolean(was)); // what is seen at its berth, by its place in the list
-  for (const o of own) stands[o.i] = true;
+  const stands = base.ships.map(() => false); // what is seen at its berth, by its place in the line: all that have one, at first
+  for (const { i } of berthsOf(base)) stands[i] = true;
   let changed = 0, strip = null, last = null, now = 0, landed = false; // who comes down on the strip, and has it to itself; who set out last; s; whether the strip's last use was a landing
   const seen = (o, yes) => { stands[o.i] = yes; changed++; };
   const bay = () => levelLeft(base, 'medical', broken);
@@ -122,17 +126,17 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
   function enrol(w, n) {
     w.keeps = n % 3 === 2;
     w.beat = n;
-    if (n < base.ships.length) w.pressShy = PRESS_SHY;
     ids.add(w.id);
     ships.push(w);
     return w;
   }
   /** `o` sets out: from its berth to the strip, down it and off. */
   function send(o) {
-    const { berth: { at, yaw } } = o, { look, loadout } = drawnAs(o.i, o.level);
+    const { berth: { at, yaw } } = o, { look, loadout } = drawnAs(o.look, o.level);
     _at.set(...at);
     _to.set(Math.sin(yaw), 0, Math.cos(yaw)).add(_at);
-    o.w = enrol(ship({ ship: o.id, look, loadout, callsign: '', temper: TEMPER, gun: gunOf(o.level), tough: BASE_SHIP_HULL * SHIPS[o.id].hull * TOUGH[o.level - 1], ofBase: true }, _at, _to, true), o.i);
+    o.w = enrol(ship({ ship: o.id, look, loadout, callsign: '', temper: TEMPER, gun: gunOf(o.level), tough: BASE_SHIP_HULL * SHIPS[o.id].hull * TOUGH[o.level - 1], ofBase: true }, _at, _to, true), o.n);
+    o.w.pressShy = PRESS_SHY;
     Object.assign(o, { at: 'sent', t: 0, set: now, way: o.out, yaw, flat: 0, ...LEVELLED });
     last = o;
     landed = false;
@@ -142,7 +146,7 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
   /** Down on the strip, `o` goes back to its berth. */
   function land(o) {
     const { position, velocity, quaternion } = o.w.flight, f = _to.copy(AHEAD).applyQuaternion(quaternion);
-    const down = glideIn(position, velocity, Math.atan2(f.x, f.z)), rest = wayIn(o.i), from = down[1].t;
+    const down = glideIn(position, velocity, Math.atan2(f.x, f.z)), rest = wayIn(o.n), from = down[1].t;
     o.way = { keys: [down[0], ...rest.keys.map((k) => ({ ...k, t: k.t + from }))], down: from, clear: from + rest.clear };
     Object.assign(o, { at: 'in', t: 0, yaw: down[0].yaw, flat: Math.hypot(velocity.x, velocity.z), ...LEVELLED });
     o.w.dock = null;
@@ -217,7 +221,7 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
     ships,
     /** Whether ship `id` is, or was, one of them. */
     has: (id) => ids.has(id),
-    /** What stands at each berth now, by its place in the list; `changed` counts up whenever that does. */
+    /** What stands at its berth now, by its place in the line; `changed` counts up whenever that does. */
     stands,
     get changed() { return changed; },
     call(n) {

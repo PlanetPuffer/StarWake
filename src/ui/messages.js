@@ -142,6 +142,13 @@ const walkerSays = (ev) => {
   const said = WALKER_SAYS[ev.what === 'woken' ? WALKER_WOKEN[ev.walker] ?? 'woken' : ev.what === 'gun' ? (ev.blind ? 'blind' : ev.gun === 'beam' && 'beamless') : ev.what];
   return said ? { news: news(...said) } : null;
 };
+/** The same of a diving warship's. */
+const DIVER_ON = Object.freeze({ missiles: 'MISSILES', spout: 'A SPOUT', shells: 'BIG GUNS' });
+const DIVER_SAYS = Object.freeze({
+  woken: ['plain', "IT'S TURNED ON YOU · HIT ITS VENTS WHEN THEY OPEN"],
+  calm: ['plain', "IT'S GONE BACK TO ITS WORK"],
+  flinch: ['plain', 'YOU HURT IT · IT DIVES EARLY, FIRING'],
+});
 /** A boss's big attack on a wingman (`mate`, see sim/bossquarry.js): one line in the comms, the newest in its place, nothing in your way. */
 const onMate = (ev, sim, what) => {
   const callsign = sim.wing.find((w) => w.id === ev.mate)?.callsign;
@@ -384,8 +391,8 @@ export const takeoffMessage = (part) => ({ news: news('plain', {
 }[part]) });
 /** …and to anyone whose base has \`n\` things broken. */
 export const hurtMessage = (n) => ({ news: news('bad', `CAIRN IS HURT · ${n} BROKEN`) });
-/** What the first beacon's sector says (see beacon.js): the tender in its berth, the beacon lit, or the tender lost, which costs nothing. */
-export const beaconText = ({ type }) => (type === 'tenderDocked' ? 'THE TENDER IS IN · HOLD THEM OFF WHILE IT STARTS' : type === 'beaconLit' ? 'THE BEACON IS LIT' : 'THE TENDER IS LOST · THERE ARE OTHERS');
+/** What the first beacon's sector says (see beacon.js): the tender in its berth, the reactor held by fire, the beacon lit, or the tender lost, which costs nothing. */
+export const beaconText = ({ type }) => (type === 'tenderDocked' ? 'THE TENDER IS IN · HOLD THEM OFF WHILE IT STARTS' : type === 'beaconStall' ? 'THE REACTOR STOPS UNDER FIRE · GET THEM OFF THE TENDER' : type === 'beaconLit' ? 'THE BEACON IS LIT' : 'THE TENDER IS LOST · THERE ARE OTHERS');
 
 /** How an attack on it that you skipped ended (`held`, see run.js), said in the sector after. */
 export const heldMessage = ({ by, broken }) => ({ news: news(broken ? 'bad' : 'good', `CAIRN HELD OFF THE ${shortName(by).toUpperCase()} · ${broken || 'NOTHING'} BROKEN`) });
@@ -735,6 +742,9 @@ export function messageFor(ev, sim) {
     case 'walker': // a planet's great walker; that it is there is said on the radio
       if (ev.mate) return WALKER_ON[ev.what] ? onMate(ev, sim, WALKER_ON[ev.what]) : null;
       return walkerSays(ev);
+    case 'diver': // an ocean's diving warship, likewise
+      if (ev.mate) return DIVER_ON[ev.what] ? onMate(ev, sim, DIVER_ON[ev.what]) : null;
+      return DIVER_SAYS[ev.what] && ev.first !== false ? { news: news(...DIVER_SAYS[ev.what]) } : null;
     case 'storm':
       if (ev.mate) return STORM_ON[ev.what] ? onMate(ev, sim, STORM_ON[ev.what]) : null;
       return ev.first && STORM_FIRST[ev.what] ? { news: news(ev.what === 'coil' ? 'good' : 'plain', STORM_FIRST[ev.what]) } : null;
@@ -824,6 +834,8 @@ export function messageFor(ev, sim) {
     case 'freighterSafe': return { news: news('good', distressText(ev), { ends: true }) };
     case 'freighterLost': return { news: news('bad', ev.tender ? beaconText(ev) : ev.left === null ? distressText(ev) : escortText(ev), { ends: true }) }; // a convoy's says how many are left
     case 'tenderDocked': return { news: news('plain', beaconText(ev)) };
+    case 'beaconStall': return { news: news('bad', beaconText(ev)) };
+    case 'woundTorn': return { news: news('bad', 'THEY CUT THE WOUND OPEN AGAIN · KEEP THEM OFF THE HULL') };
     case 'beaconLit': return { news: news('good', beaconText(ev), { ends: true }) };
     case 'convoySafe': return { news: news('good', escortText(ev)) };
     case 'convoyThrough': return { news: news('good', escortText(ev), { ends: true }) };

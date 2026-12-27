@@ -14,9 +14,10 @@ whole. Each tool's own header says more.
 - `node tests/tools/escorts.mjs [--kinds escort,beacon,defend,wound] [--sides ...] [--shares 0,0.25,0.5] [--sectors 4,8,12] [--seeds 8] [--tough n]`: how often
   an escort's convoy, the story's beacon tender, a station and the story's living hull get through, side by side, with you idle and with a stand-in who does a share of
   the model pilot's damage. For a change to either (see that file).
-- `node tests/tools/standofffight.mjs [--hands weak,average,good,idle,far] [--ships wayfarer,...|all] [--primary pulse,...|all] [--sectors 5,8,12] [--mates 0]
-  [--sides none] [--seeds 1-20] [--temper n] [--hits]`: how often the harness's hands hold the peace in the story's standoff, by pilot, ship, sector and
-  side, how angry the ships got and when it was lost. For a change to its strikes or its anger (see that file).
+- `node tests/tools/storyfight.mjs [--chapter 1|2|3] [--hands weak,average,good,idle,far] [--ships wayfarer,...|all] [--primary pulse,...|all]
+  [--sectors 5,8,12] [--mates 0] [--sides none] [--seeds 1-20] [--set temper=2150,...] [--each] [--hits]`: how often the harness's hands win the
+  story's first beacon, wound or standoff, by pilot, ship, gun, sector and side, how near it was, how long it took and how it was lost. For a change
+  to any of the three (see that file).
 - `node tests/tools/storygifts.mjs [--gifts none,gate,drones,both,story,guns,lamp,lamp-chance,lamp-always,drones-stay,drones-seek] [--hands average,good] [--from 4] [--most 12] [--seeds 1-24] [--hurt 0.4]`:
   what the story's gifts (the lit gate's 5%, the wreck drones, the two guns) are worth over a run: sectors won with and without them on the same
   seeds, or (`--hurt`) single wreck fields begun hurt, for a change to either number (see that file).
@@ -261,6 +262,13 @@ whole. Each tool's own header says more.
   [--walker siege|keep|gantry] [--plan 2] [--launchers seeker,swarm] [--set sweep.damage=130] | --spots [--down]`: a planet's great walker fought by scripted pilots: won, died, the lowest a middle won fight got to and how long; `--spots`: what
   a ship held circling at each of 28 places round it loses in a minute, standing or (`--down`) on its knees, for "no safe spot"; `--hits`: its damage scale, to try another; `--wing`: with a wing called; `--plan`: so many of the Keep's guns, or the gantry's beam gun (1) and a turret (2), shot out first; `--launchers`: the secondaries flown (one seeker); `--set`: numbers of its own attacks tried without touching the source. For any change to
   `src/sim/walker*.js`.
+- `node tests/tools/diverfight.mjs [--who never,average,good] [--sectors 5,8,12] [--fights 24] [--ships a,b] [--guns a,b] [--plan guns,vents] [--by] [--hits n] [--wing] [--jobs 4] [--set spout.damage=30,flinch.share=0.3]`:
+  how the diving warship's fight goes, as `walkerfight.mjs` for the walkers (its hands: `tests/diverkit.js`); `--spots [--gone 1]`: what a ship circling at each of 28 places round it loses in a
+  minute. After any change to `src/sim/diverattacks.js` or `diverfight.js`.
+- `node tests/tools/surfacefight.mjs [--hands weak,average,good] [--biomes ...] [--sectors 5,8,12] [--seeds 12] [--from 1] [--held rival1] [--wing] [--rows] [--read <file>] [--against <file>] [--by]`:
+  whole ordinary planet surfaces flown by scripted hands to their last target: time, what lands, how often it would down them, ships met, by biome
+  and sector; `--rows` and `--against` set two checkouts side by side. Run it for any change to what flies or stands on a planet (no band covers
+  one) and keep each median within 10%; many seeds by `npm run remote`.
 - `node tests/tools/wardenflight.mjs [--biomes rocky,ice,...] [--planets 20] [--from 1] [--seconds 60] [--sector 8]`: wardens on many
   planets with somebody passing round them: on how many one keeps a site, how many wait where the ground hides them, the least room
   under one, how far it goes from its site, what it fires. For any change to `src/sim/warden.js`, a planet's ground or its sites.
@@ -285,7 +293,7 @@ whole. Each tool's own header says more.
 - `npm run film -- walkers <out folder>`: the three great walkers walking, firing, kneeling and falling on desert and ice, 40 s.
 - `npm run film -- ground-guns <out folder> --guns <role,role>` (was `groundfilm`): ground defences as a player meets them,
   `--slow` to see what they do, `--near` each gun close by as well (see `scripts/film/scenes/ground-guns.mjs`).
-- `node tests/tools/basefight.mjs [--hands ...] [--bases ...] [--sectors ...] [--seeds 1-16] [--ships all] [--wing] [--plus none,flak:3]`: the attack on your base flown to its
+- `node tests/tools/basefight.mjs [--hands ...] [--bases ...] [--sectors ...] [--seeds 1-16] [--ships all] [--wing] [--plus none,flak:3] [--all none,flak]`: the attack on your base flown to its
   end many times by scripted pilots: how often it is won, what it breaks, the tower's hull left, how many dropships land and who shoots down the rest, the base's share and what more of a
   defence is worth (see that file); for any number of that fight. Many fights: `npm run remote -- basefight`.
 - `node tests/tools/stalkerseen.mjs [--hands weak,average,good,away] [--sectors 8,12] [--bases usual] [--seeds 8]`: how often a stalker gets out of its dropship,
@@ -301,6 +309,8 @@ whole. Each tool's own header says more.
   shot down in a battle and in its bay (Pull-back), out again. `npm run shot -- capital-own` is the tab alone.
 - `npm run film -- two-guns <out folder>`: the relic of the story's third chapter beside your ship, 53 s: joined, a lean, a turn, a shot, the blast, a boost, left
   alone, with the wingman drone on two more ships. `two-guns-ships --stills`: from your seat in every ship, the drone out, a row each: for where the guns stand.
+- `npm run film -- story-hard <out folder>`: the hardest moments of the story's first three missions, 46 s: the ambush on the road, the reactor stopped by fire,
+  the Reaver, the wound cut open again, the standoff's pack and its last strike.
 - `npm run film -- standoff <out folder>`: the story's third chapter, 59 s: the two warships as you arrive, a strike beaten, their guns heating,
   one held just short of firing, both standing down and turning away; then the peace lost.
 - `npm run film -- basefight <out folder>` (was `basefilm`): the attack on your base on the ground, a film of 56 s with

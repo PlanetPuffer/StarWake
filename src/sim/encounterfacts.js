@@ -289,6 +289,11 @@ const ENTRIES = {
     description: "A machine of war that walks its own beat, never your target: it leaves you alone until you hit it or fly too close. The siege gun, on six legs, kills from far off, with a great shell down a red line and a cone of shot nearer in. The Keep, on five, has no front: two of its five guns are on you wherever you go, and they find you for its flak, which bursts where you are heading, and for the missiles from its crown; and once a knee is gone all its guns swing round together. The gantry, a bridge on four legs, sweeps a beam across your path at your own height, and back again for each knee gone; it has ten rockets for whoever is before it and a curtain of fire under its belly. All of them stamp when you fly low and have missiles for whoever is over them.",
     tip: "Any three knees bring it down and open its core: strike there, and pull off when it glows white. Turn off the siege gun's red line once it stops moving. Never settle into one turn round the Keep. Shoot out two of its guns side by side and the leg between them goes too, and that side stays quiet until it has slowly turned: come back in there. Climb or dive when the gantry's red line stops: the dashes run the way the beam will go, level with you. Its beam gun can be shot out, low, from before or behind. Fly far off and any of them goes back to its work.",
   },
+  divercore: { // a diving warship, by its core likewise (see diverfight.js)
+    name: 'Diving warship',
+    description: "A warship that dives, never your target: it leaves you alone until you hit it or fly too close while it is up. It fights in rounds of 22 seconds. Under the water nothing you fire reaches it, and it sends missiles up at you and throws columns of water where you are heading. Then the sea boils, it comes up, and its two gun houses and its small guns all fire. It cannot go on for long without cooling: two long lids lift off its glowing vents, and that is when to hit it. They shut with a blast of steam, and down it goes.",
+    tip: "Shoot the vents while the lids are up, and be clear of them when they shake and whistle. Hurt them badly in one go and it shuts them early and dives, a great salvo of missiles behind it. While it is under, turn off wherever the sea boils white ahead of you, or fly over 150, where only its missiles reach. A gun house shot out stops half its shells, but what is left comes quicker, with one missile more. Fly far off and it goes back to its work.",
+  },
   carrier: {
     name: 'Carrier', description: 'A command ship with a flight deck, an island aft and a hangar bay in each quarter, that runs past you on long straight legs and comes about level for the next. Deck guns guard it first, and the fighters standing on its deck roll to the catapults and take off two at a time. Hurt, its fore deck is torn off: it lies side-on to you and its bays open. Nearly broken, the shutters drop from its bridge, and it opens the range and scrambles its reserve from hatches in its belly, an elite among them. Flak guns on its hull burst shells where you are heading. Deeper in, mines drop from its keel and escorts guard its bays.',
     tip: `Its hull is armoured while a deck gun stands, then while a bay does. Fly low along the deck, where its guns cannot reach, and shoot the fighters where they stand: each is one fewer to take off. Come at its sides for the bays. Then go for the bridge: what lands on it does half as much again. When a red ring appears ahead, turn off it at once. Its flares come only off a side with a bay standing, never over the deck, burn ${SIDE_FLARES.life} seconds and chase you within ${SIDE_FLARES.leash} of its hull.`,
@@ -434,6 +439,7 @@ const ENTRIES = {
   core: { name: 'Beam core', description: 'The open breech of its beam, bare once its bow has fallen away. It never breaks: what you land on it hurts the hull half as much again.' },
   walkerknee: { name: 'Knee', description: `A joint of its legs, with a lit lamp. Any ${countWords(KNEES_TO_OPEN)} gone, in any order, bring it down and open its core. Each one gone, its attacks come closer together.` },
   walkergun: { name: "The Keep's gun", description: `One of its five. Where none of them points, its flak and its missiles cannot find you either, until it has slowly turned. Shot out, a gun goes up with its shells and breaks half of each knee beside it: two side by side bring down the leg between. It pays nothing itself, and leaves a gap when all of them swing round.` },
+  divergun: { name: 'Gun house', description: 'One before its tower and one astern, two long guns in each. Neither has to go before its vents can be hit. Each one gone, the rest of its attacks come a quarter faster.' },
 };
 
 /** An encounter's (or a part's) name alone, for a line drawn every frame: none of encounterFacts' work. */
@@ -460,6 +466,7 @@ function statsOf(id) {
     const { class: cls, hull, shield } = ROLE_STATS[id];
     return { class: cls, hull: hull + KNEES_TO_OPEN * ROLE_STATS.walkerknee.hull, shield, explodes: false, points: 10 * walkerPay(WALKER_FROM) };
   }
+  if (id === 'divercore') return { class: ROLE_STATS[id].class, hull: ROLE_STATS[id].hull, shield: 0, explodes: false, points: 10 * walkerPay(WALKER_FROM) };
   const s = bossStats(id, Infinity); // a boss with forms at its last, the one it is met in longest
   return { class: s.class, hull: s.hull, shield: s.shield, explodes: false, points: POINTS[id] };
 }
@@ -550,6 +557,7 @@ function foundOf(id, section) {
     return { from, places: [`The boss of ${BOSS_DRAW[id] > 1 ? 'some' : 'a few'} of the sectors from ${from}; the route card says which`] };
   }
   if (LANDING_ROLES.includes(id)) return { from: Math.max(PLANET_FROM, MIX_FROM), places: ["A Bloom pilot's own ground, in a home defence with a planet"] };
+  if (id === 'divercore') return { from: WALKER_FROM, places: ['Half of all ocean worlds, sailing its round off to one side of the targets'] };
   if (id === 'walkercore') return { from: WALKER_FROM, places: ['Some rocky, icy and desert worlds with no convoy, walking its beat off to one side of the targets'] };
   if (section === 'Ground') return groundPlaces(id);
   if (section === 'Guards') return { from: GAS_FROM, places: ['Gas giants, on racks under the works', 'The bay of an Organ'] };
@@ -667,6 +675,7 @@ const GANTRY_GUNS = Object.freeze([
 ]);
 
 function partsOf(id) {
+  if (id === 'divercore') return [{ role: 'divergun', ...ENTRIES.divergun, weaknesses: weaknessesOf(ROLE_STATS.divergun) }];
   if (id === 'walkercore') return [['walkerknee'], ['walkergun'], ...GANTRY_GUNS.map((entry) => ['walkergun', entry])].map(([role, entry = ENTRIES[role]]) => ({ role, ...entry, weaknesses: weaknessesOf(ROLE_STATS[role]) }));
   const { shatter, bodies, plating: hide } = ROLE_STATS[id] ?? {}, ships = shatter?.into ?? (bodies ? [bodies.into] : []), plating = hide?.into;
   const roles = [...new Set(id === CRESCENT_PLAN.design ? CRESCENT_PLAN.parts.map((p) => PART_ROLES[p.kind]) : Object.hasOwn(CRUISER_PLANS, id) ? CRUISER_PLANS[id].parts.map((p) => NAVY_ROLES[p.kind]) : bossParts(planOf(id), 0).map((p) => p.role)), ...ships, ...(plating ? [plating] : [])];
@@ -703,7 +712,7 @@ export function encounterFacts(id) {
     id, section, ...ENTRIES[id], class: stats.class, traits, color: typeColor(id), hull: stats.hull, shield: stats.shield,
     // a boss's pay grows with the sector (see bosspay.js), and a capital ship's
     points: section === 'Bosses' ? 10 * bossPay(id, found.from) : section === 'Capital ships' ? 10 * capitalPay(found.from) : stats.points,
-    weaknesses: weaknessesOf(stats), staying: section === 'Bosses' ? stayingOf(id) : null, found, parts: section === 'Capital ships' || section === 'Cruisers' || id === 'walkercore' || (ROLE_STATS[id] && (hostsParts(planOf(id)) || ROLE_STATS[id].plating || ROLE_STATS[id].bodies)) ? partsOf(id) : [],
+    weaknesses: weaknessesOf(stats), staying: section === 'Bosses' ? stayingOf(id) : null, found, parts: section === 'Capital ships' || section === 'Cruisers' || id === 'walkercore' || id === 'divercore' || (ROLE_STATS[id] && (hostsParts(planOf(id)) || ROLE_STATS[id].plating || ROLE_STATS[id].bodies)) ? partsOf(id) : [],
     elite: eliteOf(id),
   };
 }

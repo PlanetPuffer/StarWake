@@ -125,6 +125,26 @@ const WALKER = (id, knees, far, sees = 'true', up = 25) => SURFACE('desert', 0, 
   for (let t = 0; !seen(w.attacks); t += 0.05) { if (t > 60) throw new Error('never seen'); held(); sw.advance(0.05); }
   held();
 }`);
+/** Page code: the diving warship in its fight on an ocean, stepped until `there` (page code of `w`, it, and `a`, its attacks) holds, `sunk` first if so, your ship `far` off its side looking at it. */
+const DIVER = (there, far, sunk = false) => SURFACE('ocean', 0, `{
+  for (let k = 0; k < 4 && !sw.sim.diver; k++) {
+    for (const [type, code] of [['keydown', 'Tab'], ['keydown', 'Backquote'], ['keyup', 'Backquote'], ['keyup', 'Tab']]) window.dispatchEvent(new KeyboardEvent(type, { code }));
+    sw.advance(0.05);
+  }
+  const w = sw.sim.diver, a = w?.attacks;
+  if (!w) throw new Error('no diving warship');
+  sw.sim.invincible = true;
+  for (const e of sw.sim.enemies) if (e.alive && !w.has(e)) e.alive = false;
+  w.takes(w.core, 'player');
+  const held = () => { const { x, z } = w.body.flight.position, turn = w.place.yaw + 1.1; ${FACE(`{ x: x - Math.sin(turn) * ${far}, y: w.water + 70, z: z - Math.cos(turn) * ${far} }`, '{ x, y: w.water + 15, z }')} };
+  let t = 0;
+  for (; t < 90 && !(${there}); t += 0.05) {
+    if (${sunk} && w.open && w.core.alive) { w.core.alive = false; w.down(w.core, 'player'); }
+    held(); sw.advance(0.05);
+  }
+  if (t >= 90) throw new Error('it never came to that');
+  held();
+}`);
 const XYZ = ([x, y, z]) => ({ x, y, z });
 const AT = (arr) => `(${XYZ})(${arr})`;
 /** Page code: your ship \`far\` off the middle of the first capital ship that \`pick\` holds for, looking at its side. */
@@ -657,6 +677,10 @@ export const SCENES = {
   siegedown: WALKER('siege', [0, 2, 4], 150),    // …and on its knees, burning, its core open
   keep: WALKER('keep', [], 210),       // the Keep the same, every gun of it
   keepdown: WALKER('keep', [0, 2, 3], 170), // …and on its knees
+  diver: DIVER("w.stage === 'open' && w.lids >= 1", 190),                     // the diving warship up, its lids open
+  diverrises: DIVER("w.stage === 'under' && w.depth < 0.45", 190), // …coming up out of the boil
+  diverspout: DIVER('a.spouts.some((s) => s.t > 0.1)', 190),                    // …under the sea, a spout going up by you
+  diversinks: DIVER("w.mode === 'dead' && sw.sim.time - w.sunkAt > 4", 190, true), // …its back broken, burning
   gantrybeam: WALKER('gantry', [], 230, 'a.sweep?.t > 0.4'),           // the gantry the same, its beam going across
   gantrypours: WALKER('gantry', [], 55, 'a.curtain?.t > 0.4', -60), // …its curtain coming down before you
   gantrydown: WALKER('gantry', [0, 1, 2], 170), // …and on its knees

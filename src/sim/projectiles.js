@@ -23,6 +23,7 @@ export function createProjectiles(max = 400) {
     // Your scatter pellet's (see guns.js taperAt): `damage` follows how far it has `flown`, from `full` at `muzzle`
     // speed. null: flat damage.
     taper: null, full: 0, muzzle: 0, flown: 0,
+    fall: 0, // how hard it falls (units a second, each second); 0: it flies straight
     // A Needle dart's homing (see steer): the ship it curves toward (by `targetId`, so a recycled ship is never
     // chased), `turn` radians a second at most, while it lies within `seek` radians of its heading. null: none.
     target: null, targetId: -1, turn: 0, seek: 0,
@@ -72,7 +73,7 @@ export function createProjectiles(max = 400) {
     max,
     activeCount: 0,
     strikes,
-    spawn({ pos, vel, damage, owner, life, radius, kind = 'bolt', pierce = 1, damageKind = null, source = -1, side = null, target = null, turn = 0, seek = 0, leaps = 0, leap = 0, falloff = 0, bounces = 0, bounce = null, burst = 0, clearOf = null, taper = null, muzzle = 0, twin = -1 }) {
+    spawn({ pos, vel, damage, owner, life, radius, kind = 'bolt', pierce = 1, damageKind = null, source = -1, side = null, target = null, turn = 0, seek = 0, leaps = 0, leap = 0, falloff = 0, bounces = 0, bounce = null, burst = 0, clearOf = null, taper = null, muzzle = 0, twin = -1, fall = 0 }) {
       const s = free.pop();
       if (!s) return false;
       s.serial++;
@@ -83,6 +84,7 @@ export function createProjectiles(max = 400) {
       s.taper = taper;
       s.full = damage;
       s.muzzle = muzzle;
+      s.fall = fall;
       s.flown = 0;
       s.damage = taper ? damage * taperAt(taper, 0) : damage;
       s.owner = owner;
@@ -150,6 +152,10 @@ export function createProjectiles(max = 400) {
         }
         s.prev.copy(s.pos);
         s.pos.addScaledVector(s.vel, dt);
+        if (s.fall > 0) { // a shot over the ground between (see baseguns.js fallTo)
+          s.pos.y -= (s.fall * dt * dt) / 2;
+          s.vel.y -= s.fall * dt;
+        }
       }
     },
     forEachActive(fn) {
