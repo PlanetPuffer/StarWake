@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MAX_LINES, areas, attribution, bandsRange, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, relatedTests, report, runTest, runWithin, timesCarried, unpushed } from '../scripts/check-pr-lib.mjs';
+import { MAX_LINES, areas, attribution, bandsRange, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, relatedTests, report, runTest, runWithin, timesCarried, unpushed, bearing, changedExports, slowRun } from '../scripts/check-pr-lib.mjs';
 
 test('files are summed by area', () => {
   const got = areas([{ path: 'src/sim/a.js', add: 3, del: 1 }, { path: 'src/sim/b.js', add: 10, del: 0 }, { path: 'CLAUDE.md', add: 1, del: 1 }]);
@@ -129,4 +129,41 @@ test("commits in the branch's worktree that the PR's head has not are said", (t)
   git('commit', '-qm', 'second', '--allow-empty');
   assert.deepEqual(unpushed(git, 'work', head), ["NOT PUSHED: the worktree of work is 1 commit ahead of the PR's head"]);
   assert.deepEqual(unpushed(git, 'gone', head), []);
+});
+
+test('the exported names a change touches: a table that grew, a name that is gone, a function edited; comments aside', () => {
+  const base = { 'src/a.js': 'export const RADIUS = {\n  a: 1,\n};\nexport const GONE = 2;\n// said\nexport function f() {\n  return 1;\n}\nfunction own() {}\nexport const SAME = 3;' };
+  const head = { 'src/a.js': 'export const RADIUS = {\n  a: 1,\n  b: 2,\n};\n// said again\nexport function f() {\n  return 2;\n}\nfunction own() { return 0; }\nexport const SAME = 3;' };
+  const changes = [{ file: 'src/a.js', sign: '+', line: 3, text: '  b: 2,' }, { file: 'src/a.js', sign: '-', line: 4, text: 'export const GONE = 2;' },
+    { file: 'src/a.js', sign: '+', line: 5, text: '// said again' }, { file: 'src/a.js', sign: '+', line: 7, text: '  return 2;' },
+    { file: 'src/a.js', sign: '+', line: 9, text: 'function own() { return 0; }' }];
+  assert.deepEqual(changedExports(base, head, changes).map((n) => `${n.name} ${n.gone} ${n.table}`),
+    ['RADIUS false true', 'GONE true false', 'f false false']);
+});
+
+test('the longer tests a change bears on: a name gone first, then a walked table, then the rarer name; quick and run ones left out', () => {
+  const from = (names) => `import { ${names} } from '../src/a.js';\n`;
+  const sources = {
+    'tests/plain.test.js': from('f'), 'tests/walk.test.js': `${from('RADIUS as R')}Object.entries(R);`,
+    'tests/gone.test.js': from('GONE'), 'tests/index.test.js': `${from('RADIUS')}RADIUS.a;`,
+    'tests/quick.test.js': from('GONE'), 'tests/ran.test.js': from('GONE'), 'tests/star.test.js': "import * as a from '../src/a.js';\na.f();",
+    'tests/other.test.js': "import { f } from '../src/b.js';",
+  };
+  const names = [{ file: 'src/a.js', name: 'RADIUS', table: true }, { file: 'src/a.js', name: 'GONE', gone: true }, { file: 'src/a.js', name: 'f' }];
+  const got = bearing(sources, names, { 'tests/quick.test.js': 1, 'tests/plain.test.js': 50 }, ['tests/ran.test.js']);
+  assert.deepEqual(got.map((t) => `${t.file.slice(6, -8)}: ${t.why}`),
+    ['gone: GONE (gone)', 'walk: RADIUS (walked)', 'index: RADIUS', 'plain: f', 'star: f']);
+});
+
+test('--slow runs the named files on GitHub only for the pushed head, and says what failed', () => {
+  const ran = [];
+  const run = (stdout, status) => (cmd, args) => {
+    ran.push(args);
+    return args.includes('ls-remote') ? { stdout: 'abc\trefs/heads/b\n' } : { stdout, status };
+  };
+  assert.match(slowRun('.', 'b', 'def', ['tests/x.test.js'], run('', 0))[0], /not the PR's head/);
+  assert.equal(ran.length, 1);
+  const got = slowRun('.', 'b', 'abc', ['tests/x.test.js'], run('✔ fine (1ms)\n  ✖ it breaks (3.5ms)\n✖ failing tests:\n✖ it breaks (3.5ms)\n', 1));
+  assert.match(got[0], /^on GitHub: FAILED \(exit 1\)/);
+  assert.deepEqual(got.slice(1), ['FAIL it breaks']);
 });
