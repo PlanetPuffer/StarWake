@@ -162,7 +162,7 @@ export const ROLE_STATS = {
   // Met only over a planet, where it keeps one site (see warden.js): a gunboat's fire in bursts from behind a plough that
   // stops what comes from ahead, so less hull; its long guns shoot truer, and land on whoever flies straight. It hovers (`hovers`: it flies the space step over a planet, with no stall).
   warden: {
-    class: 'armoured', hull: 100, shield: 20, fireInterval: 0.14, boltDamage: 4, boltSpeed: 300, spread: 1, hovers: true,
+    class: 'armoured', hull: 100, shield: 20, fireInterval: 0.14, boltDamage: 1.5, boltSpeed: 300, spread: 1, hovers: true,
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 50, minSpeed: 0, accel: 30, pitchRate: 0.35, yawRate: 0.35, rollRate: 0.8, alignRate: 1.5 },
   },
   // The Aegis (the Compact's alone, see sides.js OWN_SIDE): a frigate whose ring (`aegisring`, a breakable part) wards

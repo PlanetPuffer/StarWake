@@ -727,7 +727,7 @@ the whole screen, against 620 to 780 to rocky, 650 to ice and 220 to 420 to ocea
   (15 of 24 fell in two minutes). Guns alone: 15 and 16. Every kind of primary and secondary fells it. A gunboat takes 2 to 3.
 - **Its plough** stops shots, missiles, blasts and the breach and shield stripping of a penetration missile from the 90 degrees ahead; burns
   already on it go on. It turns 0.35 radians a second, half that with a lift engine off.
-- **Its long guns shoot truer than a gunboat's** (spread 1 degree, not 4; 300 a second; 4 a bolt, not 6): of its bolts at one who flies straight past, 62%
+- **Its long guns shoot truer than a gunboat's** (spread 1 degree, not 4; 300 a second; 1.5 a bolt, not 6): of its bolts at one who flies straight past, 62%
   land at 200, 38% at 300 and 22% at 420; at one who turns from side to side 23, 11 and 5%. A gunboat's own: 5, 2 and 1% either way.
 - **Your wing goes over it**, not into its plough (`wayRound`; the way they fly at anything else is as it was). A beacon's two, you 500 off and
   silent, felled 6 of 24 in the 40 seconds they stay; a gunboat, none of 16. It goes for whoever is nearest, you first, and sooner for who hurts it.
