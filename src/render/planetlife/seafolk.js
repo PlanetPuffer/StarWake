@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { radialFog } from '../fog.js';
 import { afloat, createHomes, createSlots } from './land.js';
-import { CROWD_GLSL, LAMPS, crowd, lamplight, living, slowNoise } from './living.js';
+import { crowd, CROWD_GLSL, lamplight, LAMPS, letGo, living, slowNoise } from './living.js';
 import { HOUSE, boat, house, walk } from './seabodies.js';
 
 /** The side of the squares with one village each at most; how many near you; its houses, least and most; the depth they stand in; how much the bed may fall under one; how far from a target's ground. */
@@ -175,6 +175,6 @@ export function createSeaFolk({ terrain, seed, shared, sun, fill, fought, barsNe
       boats.told.send();
       foam.told.send();
     },
-    dispose() { for (const { geometry, material } of Object.values(kinds)) { geometry.dispose(); material.dispose(); } },
+    dispose() { for (const { geometry, material } of Object.values(kinds)) { geometry.dispose(); letGo(material); } },
   };
 }

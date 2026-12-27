@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
 import { REST } from './land.js';
 import { landMaterial, sandBeast } from './landbodies.js';
-import { crowd } from './living.js';
+import { crowd, letGo } from './living.js';
 import { createPuffs } from './puffs.js';
 
 /** How long it is; seconds from one time to the next; how far off it comes; how far from a target's ground, and from a village or the middle of a herd's land. */
@@ -87,7 +87,7 @@ export function createSandBeast({ terrain, seed, shared, fill, cut, fought, bars
       mesh.visible = Boolean(now);
       puffs.show();
     },
-    dispose() { geometry.dispose(); material.dispose(); puffs.dispose(); },
+    dispose() { geometry.dispose(); letGo(material); puffs.dispose(); },
   };
   group.userData.part = part; // (for the films)
   return part;

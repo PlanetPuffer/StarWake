@@ -1,5 +1,6 @@
 // What a raider's moving parts show of what it is about to do (gen/shipkit/raiders.js, oddraiders.js), by its role, read off what the sim
 // already says of it: `act`, 0 at rest to 1 as it attacks, `spin`, and a kick that is not a gun's.
+import { woundClosed } from '../sim/wound.js';
 import { BLADES } from '../sim/ironmawfight.js';
 import { landerTell } from './landerlook.js';
 import { MINE_GAP, ROLE_STATS, TENDER_TELL, emitterTell, sawRevs, spitTell, stripSpot } from '../sim/ai.js';
@@ -90,6 +91,7 @@ const TELLS = {
     const m = sim.mission, want = Number(m.progress > 0.93 && m.docked < 2.5);
     out.act = own.claws = (own.claws ?? 0) + Math.sign(want - (own.claws ?? 0)) * Math.min(Math.abs(want - (own.claws ?? 0)), dt / 1.5);
   },
+  livinghull(out, entry, sim) { out.act = sim.mission.won ? 1 : woundClosed(sim.mission); }, // its plates shut over the wound, pair by pair
   ironmaw(out, { ship }) { // its bow's halves, as far as they stand parted
     out.act = ship.ai.open;
   },
