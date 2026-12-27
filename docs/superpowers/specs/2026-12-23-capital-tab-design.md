@@ -711,6 +711,29 @@ As "Upgrades of its own: Foundry, Veil and Old codes" has it: `src/sim/capitalow
   new is drawn: a missile that loses you gives the sparks one gives in the Starwake's wake.
 - **`tests/tools/homeown.mjs`** flies the ark's home sectors with and without its two; `fleetwar.mjs --own foundry` the Bastion's battles.
 
-@@MEASURED
+**Measured** on GitHub, 96 flights a figure, the same seeds with and without; chance moves one by about 5. You fly on your own hull.
+
+*Foundry*, whole fleet battles for the Hegemony (`fleetwar.mjs --mortal 1 --own foundry`, sector 8):
+
+| Of 96 battles | Average: won / shot down | Weak: won / shot down |
+|---|---|---|
+| Without | 54 / 10 | 23 / 49 |
+| Foundry | 54 / 10 | 23 / 49 |
+
+*Veil and Old codes*, home sectors with the ark (`homeown.mjs`, sectors 5, 8 and 12, either navy, one creature), as the ark is in no fleet battle.
+"Stays near" is a pilot who turns back once 600 off the ark. What is not cleared or shot down was still flying after 7 minutes.
+
+| Of 96: cleared / shot down (hull and shield lost a minute) | Average | Average, stays near | Weak | Weak, stays near |
+|---|---|---|---|---|
+| Neither | 51 / 28 (244) | 50 / 36 (271) | 23 / 58 (293) | 15 / 58 (288) |
+| Veil | 52 / 26 (229) | 58 / 24 (233) | 24 / 57 (282) | 18 / 50 (259) |
+| Old codes | 52 / 29 (237) | 47 / 40 (264) | 23 / 55 (290) | 18 / 57 (283) |
+| Both | 52 / 27 (223) | 55 / 28 (228) | 22 / 55 (278) | 21 / 50 (257) |
+
+- **Foundry is worth nothing to these pilots**: the same battles to the last figure. They never land and use no items.
+- **Veil pays for staying near**: about 12 to 18 missiles lost a flight and a tenth to a seventh less damage; roaming, 5 to 7 missiles and a twentieth less.
+- **Old codes win these pilots nothing** beyond chance, and 1 to 3 in 100 less damage. The order goes out in half to three quarters of the
+  flights, 2 to 3 minutes in; they only fly on through the 20 seconds, where a person can land, mend or finish the half that came.
+- No band or limit was changed. Without them bought, 115 of 115 scenarios of `simtrace` are the same to the last bit.
 
 **Not checked**: any of the three by a person at the keyboard; whether 10,000 feels fair for each; the sounds, heard in a fight.
