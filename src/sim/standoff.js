@@ -16,7 +16,7 @@ import { forwardOf } from './flight.js';
 import { mainGuns } from './mainguns.js';
 import { objectiveSizing } from './objectives.js';
 import { createScatter } from './scatter.js';
-import { waveScale } from './sectormix.js';
+import { waveScale, wingOf } from './sectormix.js';
 import { LINES, WHO } from './standofflines.js';
 
 /** Hold this long (s) and it is won. */
@@ -54,8 +54,12 @@ export const STRIKES = Object.freeze([
 ]);
 /** They jump in this far out from the ship they come for. */
 export const STRIKE_RANGE = Object.freeze([650, 780]);
-/** A bigger sector's strikes bring more darts: one more a strike for every so many sectors past the first it is dealt in. */
-export const GROWS = Object.freeze({ from: 5, every: 3, most: 3 });
+/**
+ * How the strikes grow: a bigger sector's bring one dart more each for every so many sectors past the first it is dealt
+ * in; and each of your squadron flying brings `mate` of them all again (over waveScale's, which is for waves fought
+ * to the end: here a mate that shoots one down spares the ships its fire as you do). An object, as ANGER.
+ */
+export const GROWS = { from: 5, every: 3, most: 3, mate: 0.15 };
 
 /** Lost, the other ship answers the first this long after it, and each fires again every VOLLEY_EVERY (s). */
 export const ANSWERS = 1.4, VOLLEY_EVERY = 9;
@@ -109,15 +113,17 @@ export const clearOfShips = (plan, lay) => ({ ...plan, wrecks: plan.wrecks.filte
  * groups: [{ to (0 or 1: the ship; 'hot' or 'cool'), role, count, hunt, way (the way they come from, seen from it) }] }]`.
  */
 export function planStrikes(rng, s, { territory, mix, veterans = 0 }) {
-  const near = rng.int(0, 1), scale = (objectiveSizing(mix, territory)?.weight ?? 1) * waveScale(mix, veterans), more = Math.min(GROWS.most, Math.floor(Math.max(0, s - GROWS.from) / GROWS.every));
+  const near = rng.int(0, 1), scale = (objectiveSizing(mix, territory)?.weight ?? 1) * (waveScale(mix, veterans) + GROWS.mate * wingOf(mix)), more = Math.min(GROWS.most, Math.floor(Math.max(0, s - GROWS.from) / GROWS.every));
+  const part = { dart: 0, gunboat: 0, frigate: 0 }; // of a ship, left over by the groups before
   return STRIKES.map(({ at, groups }, i) => {
     const flank = i === 0 ? -1 : (rng.chance(0.5) ? 1 : -1); // the first from beyond the gap, so that you see it come
     let owed = more; // darts more, with the strike's last darts
     return { at, groups: groups.toReversed().map(({ to, role, count, hunt = 0 }) => {
       const extra = role === 'dart' ? owed : 0;
       if (role === 'dart') owed = 0;
-      const n = Math.max(1, Math.round(count * scale)) + extra;
-      return { to: to === 'near' ? near : to === 'far' ? 1 - near : to, role, count: n, hunt: Math.min(n, hunt + Math.ceil(extra / 3)), flank, back: rng.range(0.1, 0.7), rise: rng.range(-0.35, 0.45), range: rng.range(...STRIKE_RANGE) };
+      const due = count * scale + part[role], n = Math.round(due) + extra;
+      part[role] = due + extra - n;
+      return { to: to === 'near' ? near : to === 'far' ? 1 - near : to, role, count: n, hunt: Math.min(n, Math.round(hunt * scale) + Math.ceil(extra / 3)), flank, back: rng.range(0.1, 0.7), rise: rng.range(-0.35, 0.45), range: rng.range(...STRIKE_RANGE) };
     }).reverse() };
   });
 }

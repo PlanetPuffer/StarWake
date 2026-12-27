@@ -91,7 +91,7 @@ export const OBJECTIVES = Object.freeze({
   standoff: Object.freeze({
     share: 0, wingOdds: 0, wing: 3,
     sizing: Object.freeze({ open: Object.freeze({ weight: 1, field: 5 }) }),
-    wingField: 1,
+    wingField: 4,
     found: (t) => t.kind === 'open',
     won: null, lost: null,
   }),

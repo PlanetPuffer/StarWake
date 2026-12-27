@@ -4,7 +4,7 @@
 // of flown, how many times the pilot was shot down, how angry the angrier ship got (the median of the peaks), when it
 // was lost (the median, s), and the rogues shot down of those that came. For a change to its strikes or its anger.
 //   node tests/tools/standofffight.mjs [--hands weak,average,good,idle,far] [--ships wayfarer,...|all] [--primary pulse]
-//     [--sectors 5,8,12] [--mates 0] [--sides none] [--seeds 1-20] [--temper n] [--cools n] (standoff.js ANGER's)
+//     [--sectors 5,8,12] [--mates 0] [--sides none] [--seeds 1-20] [--temper n] [--again n] [--mate n] (standoff.js ANGER's and GROWS')
 import { Vector3 } from 'three';
 import { DUEL_HANDS as HANDS } from '../duelkit.js';
 import { matesAt, shooter } from '../handskit.js';
@@ -15,7 +15,7 @@ import { forwardOf } from '../../src/sim/flight.js';
 import { mergeLoadout } from '../../src/sim/loadout.js';
 import { SHIP_IDS, shipStats, startingProgress, trackIds } from '../../src/sim/progress.js';
 import { createRun, sectorOptions } from '../../src/sim/run.js';
-import { ANGER } from '../../src/sim/standoff.js';
+import { ANGER, GROWS } from '../../src/sim/standoff.js';
 import { STANDOFF_MIX } from '../../src/sim/storycard.js';
 import { fillTerritory } from '../../src/sim/territory.js';
 import { TUNING_DEFAULTS } from '../../src/sim/tuning.js';
@@ -25,7 +25,7 @@ const args = process.argv.slice(2);
 const opt = (name, value) => { const i = args.indexOf(`--${name}`); return i < 0 ? value : args[i + 1]; };
 const list = (name, value) => opt(name, value).split(',');
 const [first, last] = opt('seeds', '1-20').split('-').map(Number), MATES = +opt('mates', 0), PRIMARY = opt('primary', 'pulse');
-for (const k of Object.keys(ANGER)) ANGER[k] = +opt(k, ANGER[k]);
+for (const of of [ANGER, GROWS]) for (const k of Object.keys(of)) of[k] = +opt(k, of[k]);
 
 /** The sector, for `hull` in the gear of `level`, `side` (null: nobody) and `mates` regulars of theirs (only a navy has a squadron). */
 function sectorOf({ hull, level, side, number, seed, mates }) {
