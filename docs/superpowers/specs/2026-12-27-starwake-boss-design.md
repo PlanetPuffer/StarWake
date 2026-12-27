@@ -1,38 +1,110 @@
-# The last boss: the great wreck, then the Starwake
+# The last boss: the Gate, then the Starwake
 
 *(Owner, 27 December 2026, on the story's last chapter)* "Can we make it some mega boss fight? Hardest one we can find? Like bad
 or even normal players will lose to it?"
 
-This replaces "there is no boss" in `2026-12-23-starwake-story-design.md`, Part 3, "The last sector". Only the sentence above is the
-owner's. **Everything else here is a proposal, not yet approved**, the two halves of the fight included. Every number is a starting value for a
-build to measure; where a figure was measured it says so. Pictures: `docs/mockups/starwake-boss/` (`design.jpg`, the models, the film's scenes;
-the film is drawn by `npm run round -- docs/mockups/starwake-boss/design.js <out> --film`).
+*(Owner, 27 December 2026, on the first round's three wrecks)* "For C, can we make it so it's more combined together, the ships? Also, can
+we have different stages of it, 5 stages, with 16 different ways it attacks (could be varying weapons?) It also need to look more Bloom like
+right?" They are still deciding on the boss.
+
+This replaces "there is no boss" in `2026-12-23-starwake-story-design.md`, Part 3, "The last sector". Only the sentences above are the
+owner's. **Everything else is a proposal, not yet approved.** Every number is a starting value for a build to measure; where a figure was
+measured it says so. Pictures: `docs/mockups/starwake-boss/` (`design.jpg`; the models are in `gate.js`; the film is drawn by
+`npm run round -- docs/mockups/starwake-boss/design.js <out> --film`).
 
 ## The fight in short
 
-1. **The great wreck** (6 to 7 minutes). Warships of both navies grown together round one small ship, still mending and still taking ships in.
-   It is a war machine made of warships, lit from inside. Three stages, three wrecks to choose from: A, B or C.
-2. **The Starwake** (2 to 3 minutes). Broken open, the small ship at its heart tears free and fights you: the ship you are about to win.
+1. **The Gate** (about 8 1/2 minutes). One great ring that has swallowed the warships of both navies. Five stages, each a new shape; sixteen attacks.
+2. **The Starwake** (about 2 minutes). Broken open, the small ship at its heart tears free and fights you: the ship you are about to win.
+   *(My reading of the owner's five stages: they are the Gate's, and the duel stays after them.)*
 3. **It is not killed.** Beaten, it hears the last watch say "You can come in now", and stops. You fly it out.
 
-## What holds for all three wrecks
+## The Gate
 
-Its trick is the hull's three rules, and no other boss has it: **it mends, and it takes in what is outside.**
+**One thing, not six ships.** Six great shells of lapped plates, each standing over the next one's front, make one closed ring with a round door in
+the middle and three long horns that sweep out of it. A warship lies inside each shell, the two navies by turns, and none is whole. The Compact's three lie *bent
+round the ring*: their decks come up through a long opening in the shell, one great turret on each, the stern half already under the Bloom's plates, and their bows have
+become the horns. The Hegemony's three show only where a blunt brown bow leaves the ring as a tooth. A few plates of theirs are left among the Bloom's own.
+About 1,300 across shut, 2,150 with its horns out, 400 deep, and a hole 430 wide.
+
+**It is the game's own Bloom.** The Crescent's bone plates with their thick lips, plum beneath, red light in the seams and under every lid, green in its
+engines and grown guns, drawn with the Crescent's own parts (`crescentkit.js`); the horns are the Crescent's curve. Only the heart is gold: the Starwake's light, seen nowhere else on it.
+
+| Version | What you see |
+|---|---|
+| **C1** | Half and half: each warship's whole deck side is bare, held from beneath and behind by the Bloom. White and brown share the ring with bone |
+| **C2** *(my pick)* | Nearly all Bloom: shut, it is one ring of bone armour. It opens, and the warships are found inside |
+
+**Why C2:** it answers "more Bloom like" the plainest; it is one shape from any distance; and it has something to reveal: the guns of
+both navies coming up out of a Bloom shell is the second stage. C1 shows its hand at once, and at a distance its colours cut the ring into six again.
+
+**It moves** as a wheel: its engines burn along the rim, so it never stops rolling, and it flies face about, on its edge, over you and round. It never
+stands off and floats.
+
+## Its five stages
+
+Each is a new outline, so a pilot far off knows the stage without a word. Its hull says when (the marks are starting values).
+
+| Stage | Hull | What it looks like | How it moves | Time |
+|---|---|---|---|---|
+| **1. Asleep** | to 86% | A shut disc of bone, its horns folded along the rim, its guns drawn in, hardly lit | Rolls slowly, comes straight on | 1:15 |
+| **2. Awake** | to 62% | The door folds back on a green light, lids stand open on the warships' decks and turrets, the horns lift, six grown guns push out | Rolls quicker, passes over you and turns | 2:00 |
+| **3. Unfolded** | to 38% | Three horns and three bows swing right out: a great throwing star, over half as wide again as it was asleep | On its edge as often as on its face | 2:00 |
+| **4. Broken** | to 16% | The ring breaks into six arcs: two wheels of three, one in the other, turning against each other round the shut door | The wheels lean over; the whole drifts and lunges | 1:45 |
+| **5. The heart** | to nothing | The arcs drift dead. The throat grows a coat of plates, throws its six petals wide for a star of blades, and its gold heart hangs bare on three arms | Small and quick, a fighter's turns; it lunges | 0:50 |
+
+**Between stages, a breath of ten seconds** while it changes: it fires nothing, and the change is a thing to watch. Its hull still takes harm. Each
+change shakes one old lifeboat loose with its lamp lit; fly by it and it mends 10% of your hull. It waits 30 seconds, and nothing asks you to take it.
+
+**The whole:** 7:50 of stages, 40 seconds of breaths, 2:00 of duel and a few seconds to break open: **about 10 1/2 minutes, 12 at the most**. If it runs longer in
+the build, stages 2 and 3 give first.
+
+## Its sixteen attacks
+
+| # | From stage | Attack | Weapon, and who for | You see | The way out |
+|---|---|---|---|---|---|
+| 1 | 1, 2 | **The closing ring** | Six grown guns; you, one in four at a squadmate | Six mouths push out and go green, 0.9 s | The bolts start as wide as the ring and close on where you were: move, or slip out between two |
+| 2 | 1, 2 | **Over you** | Its own body; you | It turns its face to you and comes, 3 s | Wide of it, over it or under it. From stage 2, through the hole as well |
+| 3 | 1 | **Pinwheel** | Its engines: a flat sheet of green fire, 270 out from the rim; all | The engines swing out and whiten, 1.3 s | Leave the ring's plane, before it or behind it |
+| 4 | 2 | **Both navies** | The Compact's three great turrets and the guns in the Hegemony's bows, by turns; whoever is near or hurting it | The one that is about to fire lights up, 0.6 s | The Compact's slugs are fast and flat: climb or dive. The Hegemony's shells are slow and burst at a set range: come nearer or go off |
+| 5 | 2, 4 | **Lifeboats** | Eight small boats it swallowed; each clings and slows a ship by 8%, three at the most; all | Warm lamps in the hole, or in a broken end | One or two hits each, or a boost and a roll throws them off |
+| 6 | 2, 3 | **The door** | Six petals that shut; whoever is in the hole | Green light round the rim, 1.4 s | Go on through. Caught, you are thrown out behind, hurt and spinning, never held |
+| 7 | 2 to 5 | **The road** | Its shells, out of three to five small gates grown round you; you or a squadmate | Each gate opens and draws a thin line where it will fire, 1.3 s | Off the lines, or shoot a gate shut (30) |
+| 8 | 3 | **Horns and bows** | Each horn and bow fires down its own length, three green and three of the Hegemony's slugs, in a star; all | It lays its plane across you, and six still lines stand for 1.1 s | Between two lines, or out of its plane |
+| 9 | 3 | **Cartwheel** | The horns and bows themselves, as spokes: it rolls across the sector on its edge; you | It turns on its edge and rolls on the spot, 1.5 s | Aside: it is 400 deep and cannot turn. Or between two spokes |
+| 10 | 3 | **A wall with a door in it** | The Hegemony's time fuses: a wall of bursts before you with one round gap; you or a squadmate | The gap is drawn first, a green ring, 1.4 s | Through the gap, round the wall, or wait 3 s |
+| 11 | 4 | **Two wheels** | The arcs' ends, passing like shears; whoever is between the wheels | The gap about to close goes red, 1 s | In or out of the wheels, or along with them |
+| 12 | 4 | **Let go** | One whole arc, on its own engines, guns firing; you or a squadmate | Its threads part and its engines light, 1.2 s | It comes once, turns wide and goes home. Shot down on its way, it never does |
+| 13 | 4 | **The lost fleet** | Eight old hulls out of the door in line; all in the lane | The door opens and the lane is lit from end to end, 2 s | Out of the lane, or weave between two. They aim at nobody |
+| 14 | 5 | **The lunge** | The heart itself, three times running; you, the third at whoever last hit it | Its petals fold back and its engines go white, 0.8 s | Aside late; it cannot turn once it has started |
+| 15 | 5 | **Petals** | Its six petals fly off in a flat star and come home by the same way; all | They stand out from the ring and spin up, 1 s | Between two, both times. While they are out it is soft all round |
+| 16 | 5 | **Thorns** | Six slow grown darts that follow; you and two others, two each | Six ivory points rise out of its collar, 1.2 s | Shoot them, flares, or lead them past the heart: they burst on it as well |
+
+Live at once: three attacks in stage 1, six in 2, five in 3, five in 4, four in 5, never more than two of them in the air together. **New ones each stage:** 3, 4, 3, 3, 3.
+Seven of the sixteen are from the first round's list, some changed (2, 3, 5, 6, 7, 12, 13).
+
+**The small gates are not the Swarm's rings.** They are three to five solid grown things, each turned to its target with one line, each one shootable; never a closed
+ring round you: at least a third of the sky is left open.
+**The threads between the arcs in stage 4 are light only:** they show which arcs make a wheel, and harm nobody.
+
+## Its trick: it mends, and it takes in what is outside
+
+The hull's three rules, and no other boss has them.
 
 | The rule | What it does | What you can do |
 |---|---|---|
-| **Close the wound** | A ship or gun shot off leaves a gap lit from inside, soft: half as much harm again. Its lips close from both ends to the middle in 40 s, and the part is back at half strength, once and no more | Shoot the gap; any hit holds the lips still for 3 s. Or leave it and shoot elsewhere |
-| **Keep them warm** | Kindness that harms: lamps, lifeboats, a warm hold. Each attack made of it slows or holds more than it burns | Shake it off, or shoot it |
-| **Leave nobody outside** | What was shot off drifts for 6 s, lights its engines and flies home along a line drawn for all to see. It also goes to a wreck and closes round it | Keep off the line, or shoot the piece: what dies on its way never comes back |
+| **Close the wound** | A turret, horn, bow or lid shot off leaves a gap lit red, soft: half as much harm again. Plates close over it from both ends in 40 s, and the part is back at half strength, once and no more | Shoot the gap; any hit holds the plates still for 3 s. Or leave it and shoot elsewhere |
+| **Keep them warm** | Kindness that harms: the lifeboats, the door | Shake it off, or go on through |
+| **Leave nobody outside** | A horn or bow shot off drifts for 6 s, lights its engines and flies home along a line drawn for all to see | Keep off the line, or shoot it: what dies on its way never comes back |
 
 **Mending never shuts a ship out.** Its hull comes back only after 8 s in which nobody has hit it (the Starwake's own rule), 0.3% a second, and
-never past the last stage's mark. So one hit in every 8 s, from any gun, holds all of it. No gun has to be fast enough to beat the mending.
+never past the last stage's mark. So one hit in every 8 s, from any gun, holds all of it.
 
-**Fair to every way of flying.** No part must go first, and the hull always takes harm. A gap, an open door or a bare heart is quicker, never required.
-Nothing asks you to hide. Reach: every wreck comes to you, so a short gun and a long one both get their turn.
+**Fair to every way of flying.** No part must go first, and the hull always takes harm, shut or open. A gap, an open lid or the bare heart is quicker, never required.
+Nothing asks you to hide. It comes to you, so a short gun and a long one both get their turn.
 
 **Who it goes for.** `bossquarry.js`, as every boss: small guns at whoever is near or hurting it, favouring you; one aimed attack in four at a
-squadmate, whose warning is on them. Lifeboats and the attacks marked "all" go for everyone. A pilot who hangs far off still draws three aimed attacks in four.
+squadmate, whose warning is on them. The attacks marked "all" go for everyone. A pilot who hangs far off still draws three aimed attacks in four.
 
 **Not used, because another boss has it:** thrown rocks, going dark, jumps and mines (Ghost), sweeping beams, a rolling broadside
 (Dreadnought), a pull or jaws (Ironmaw), orbs and laid beams (Maelstrom), coming apart into three (Prism), sound (Organ), gas, lightning and
@@ -41,72 +113,9 @@ bubbles (Storm Fort), acid and eggs (Ovarch), drones (Swarm), missile doors (Ars
 
 **Warnings.** A light on the part itself, then the thing. Only what is about to hit you is said in the middle of the screen; the rest is in the comms.
 
-## A. The Arrowhead
-
-**Outline:** a broad blade. Six capital hulls side by side, every bow to the front, the Compact's three on one side and the Hegemony's on the
-other, twelve engines along its back, two tails. 1,400 across, 910 long. The heart is the lit seam between the navies.
-
-**It moves** as a heavy fighter does: always under way, long passes, wide banked turns, over you and round again. It never hovers.
-
-| Stage | Attack | Kind, and who for | You see | The way out |
-|---|---|---|---|---|
-| 1 | **Left hand, right hand** | Guns; near or hurting it | It banks, and that half's guns light, 1 s | The Compact half's slugs are fast and flat: climb or dive. The Hegemony's shells are slow and burst at a set range: come nearer or go off |
-| 1 | **Comes through** | Its whole hull; you | It lines up from 1,500 off, bow lights on, 3 s | Over or under: it is thin. Its belly is in your sights as it goes by |
-| 1 | **Twelve engines** | Fire and a shove; whoever is within 500 behind | All twelve throats go white, 1.2 s | Leave the cone, or be on its flank |
-| 2 | **A ship leaves** | A ram under its own engines; you or a squadmate | The gap round an outer hull glows, 0.8 s, then its engines light | Step aside late: it turns wide, once. Shoot its engines and it drifts, lost. The gap is soft while it is out |
-| 2 | **Taken in** | A hold; mostly a squadmate | A lit seam runs round the ship it closes on, 1.5 s | Boost clear before it shuts. Held 10 s at most: 60 of harm to the seam by anyone frees them |
-| 2 | **Home** | What you shot off flies back; all on its line | The line, 2 s | Off the line, or kill the piece |
-| 3 | **The clap** | Crushing; whoever is between | The two halves swing apart about the nose in 1.1 s, the heart bare, and hold 3 s | Shoot the heart from outside, or dive in and be out before it claps |
-| 3 | **Old reactor** | A burst 200 across; all | A sphere dropped astern swells and whitens for 4 s | Shoot it early for a small burst, or fly on |
-| 3 | **All ships away** | Every hull still on it leaves in turn, 1.5 s apart, crosses the sky in line and comes home, 12 s | All the gaps glow at once, 2 s | Fly between two. The heart is alone meanwhile, its best window |
-
-## B. The Citadel
-
-**Outline:** a crown standing up. Six warships on their sterns round a seventh, bows to the sky, a ring of great guns at the waist and seven
-engines beneath. 1,090 tall, 990 across. The heart is in the middle of the crown.
-
-**It moves** end over end, in strides: it pushes off on its engines, turns right over, and its bows come down 600 further on. It leans before each
-stride, so you can read where it goes. Between strides it drifts and turns; it does not stand.
-
-| Stage | Attack | Kind, and who for | You see | The way out |
-|---|---|---|---|---|
-| 1 | **Four corners** | Shells on four sides of you, then one in the middle; you | Four marks, then the fifth 1 s later | Out between two of them before the fifth |
-| 1 | **Bows down** | Its whole weight; where you are going | It leans, and a band of light lies along where the bows will fall, 2.5 s | Sideways out of the band |
-| 1 | **Lift** | Fire beneath it; whoever is under it | Its seven throats whiten, 1.2 s | Not under it as it pushes off |
-| 1 | **Lifeboats** | Eight small boats that cling, each slowing a ship by 8%, three at the most; all | Lamps drift out, one warm light each | One or two hits each, or a boost and a roll throws them off |
-| 2 | **Six bows** | The crown opens and each bow fires down its own length at another ship; two for you | Each bow lights for 1.5 s, its line still for the last 0.8 | Off the line. The heart shows for 5 s |
-| 2 | **Takes one in** | It goes to a wreck and closes on it; that ship's gun is then its own | It turns toward the wreck, the lips light, 6 s | Shoot the wreck or the lips, or let it: a new part is one more thing to shoot |
-| 2 | **Scaffold** | Ribs of living hull grown across your way; you | Two ends light and grow to the middle, 3 s | Through the middle first, round it, or burn through (60) |
-| 3 | **Come inside** | The crown shuts round whoever is in it: warm, 5 a second; all | The bows lean in, 2 s | Out between two bows. Shut in, 80 of harm to any wall opens it, and the heart is beside you |
-| 3 | **A bow falls** | One ship lets go at the top of a stride and comes down like a spear; you or a squadmate | Its foot glows as the stride starts, 1.5 s | Aside. It stands on its nose 4 s, soft, before it goes home |
-| 3 | **Three strides** | It crosses the whole sector without a rest; you | It crouches, all lights on, 2 s | Turn across it each time, not along it |
-
-## C. The Gate (my pick)
-
-**Outline:** a ring with teeth. Six warships, the navies by turns, each chasing the next one's stern round a living rim, and a hole you can fly
-through. 1,380 across, 500 deep. It is the first gate, and the road still runs through it.
-
-**It moves** as a wheel: the six ships' own engines burn along the rim, so it never stops rolling, and it flies on its rim's edge and face about,
-over you and round. It is always coming to put you through the hole.
-
-| Stage | Attack | Kind, and who for | You see | The way out |
-|---|---|---|---|---|
-| 1 | **Top gun** | The ship at the top of the ring fires, one every 2.2 s: Compact slugs, then Hegemony shells; near or hurting it | Its guns light as it comes up, 0.6 s | A beat you learn: climb for one, change range for the next. Shoot a ship's guns off and that beat is silent |
-| 1 | **Over you** | The rim, 100 thick; you | It turns its face to you and comes, 3 s | Through the hole, or wide of it. Through is quicker, and you come out behind it |
-| 1 | **Pinwheel** | A flat sheet of fire, 250 out from the rim; all | The six engines swing out and whiten, 1.4 s | Leave the ring's plane: before it, behind it, or in the hole |
-| 1 | **Lifeboats** | As B's, out of the hole; all | Lamps in the hole | As B's |
-| 2 | **The road** | Three to five small gates open round you, and its shells come out of them; you or a squadmate | Each gate a lit ring with a line to where its shells will go, 1.2 s | Off the lines, or shoot a gate shut (30). Where the big ring is does not matter |
-| 2 | **The door** | Twelve plates grow in from the rim; whoever is in the hole | The rim lights from both sides, 1.4 s | Go on through. The heart sits in the shut door, bare |
-| 2 | **Let go** | A ship flung off the rim by its turning, under its own engines; you or a squadmate | Its knot glows for one eighth of a turn | It goes off straight, then comes wide round and home. The ring has a gap till then |
-| 2 | **Home, by the road** | What you shot off comes back out of a small gate near you | The gate, and the line | As in "What holds for all three" |
-| 3 | **The lost fleet** | Eight old hulls come out of the hole in line and cross the sector; all in the lane | The lane is lit from end to end, 2 s | Weave between two or leave the lane. They aim at nobody |
-| 3 | **Draws in** | The ring tightens round the shut door and rolls at twice the speed, all six firing outward in turn, 8 s | The rim shortens, 2 s | Stay far, where the shots spread apart, or sit before the bare heart |
-
-Most of its ten come from what only a gate can do. The hole is always a choice: it is the short way round, never the only one.
-
 ## The Starwake, one on one
 
-The built model (`src/gen/shipkit/starwake.js`), at its own size, 15.5 across, in no side's paint. The wreck falls dark round you and is the only cover.
+The built model (`src/gen/shipkit/starwake.js`), at its own size, 15.5 across, in no side's paint. The Gate falls dark round you and is the only cover.
 Your wing keeps both navies off. *(Proposal: they neither hurt it nor are hurt, so nobody can win it for you by your sitting out.)*
 
 It flies by the game's own flight, with the handling in the story design: turning 1.62 and top speed 1.38, against your ship's own. All of it is what
@@ -139,44 +148,53 @@ down the road, and you fly out along them with the wake behind you for the first
 | Average | 2 to 3 |
 | Strong | about 10 |
 
-- **8 to 10 minutes** for a win. Losing costs that run only, and the last sector is offered again in the next.
+- **10 to 12 minutes** for a win. Losing costs that run only, and the last sector is offered again in the next.
 - **Lost to what can be learned.** Every attack has one warning and one way out that never change; order varies, shape does not. At most two aimed
   attacks at you at once, never both from behind. No single hit takes more than 40% of a stock ship from full.
-- **What makes it hard:** its length without a rest, attacks that overlap from stage 2, mending that punishes a pause, and a duel after it all. Your
-  hull is mended 30% as the wreck breaks, once.
+- **What makes it hard:** its length, attacks that overlap from stage 2, mending that punishes a pause, and a duel after it all. The four lifeboats mend
+  10% each and the Gate's end 20%: with the breaths they are the levers that can make it softer.
 - **Every stock ship can win it:** the strong pilot must win with each at least 3 times in 20.
-- **To measure, in the build:** the three pilots over 20 seeds, each stock ship, with and without a wing, and a passive pilot far off (must win 0).
+- **To measure, in the build:** the three pilots over 20 seeds, each stock ship, with and without a wing, each part shot first, and a passive pilot far off (must win 0).
   If it is too hard, the first lever is how far attacks overlap, then how often; the warnings stay.
 
 ## Cost
 
-Limit 12 ms a frame on High. **None of the three has been measured in the game.** The rough models have, in triangles, before any saving:
-A 296,000, B 198,000, C 204,000. The Storm Fort and the Organ hold 90,000, so each must come down to about that near and a third of it far:
+Limit 12 ms a frame on High. **Not measured in the game.** The rough model of C2 has **59,100 triangles**, against 204,000 for the first round's C and a limit of about
+90,000; C1 has 153,600, since its decks are bare. So the build has some 30,000 to spend on finish, first on the ships' decks and the horns. Everything but the throat and the heart
+is a repeat, three or six times over:
 
-| | How it would be drawn | The risk |
+| Part | Triangles, each | Times |
 |---|---|---|
-| **All** | One geometry for each kind of hull, drawn plain, stood several times (instances); rim, webs and gun houses as one more; two paints. No capital ship of either navy is drawn beside it, only their fighters, eight at most | Gaps and lips are drawn in the hull's own shader, as wounds are today |
-| **A** | Two kinds, three of each: about six draws | Its belly fills the screen as it passes; no see-through layer there |
-| **B** | Five kinds for seven ships: about nine draws, the most | Many kinds, few repeats: the hardest to bring down |
-| **C** | Two kinds, three of each, one plate twelve times, one small gate five times: about seven draws | The light in the hole is see-through and fills the screen as you go through: it must fade within 60 of your eye, as the wake does |
+| Shell with its engines, and its grown gun | 2,300 to 2,400, and 280 | 6 |
+| The Compact's deck and great turret, and its two lids | 5,160, and 426 | 3 |
+| Horn | 1,090 | 3 |
+| The Hegemony's bow, and the plates over its root | 5,144, and 736 | 3 |
+| Petal | 570 | 6 |
+| Throat; heart | 1,200; 976 | 1 |
+| Stage 5's coat and arms | about 3,000 | 1, never together with the arcs |
 
-The duel costs one ship and its wake, both in the game. The wreck round it is dark and still. `npm run gpuframe` on the pick before any fight is built.
+About ten draws in instances, in the Bloom's paint and the two navies'. **Far off, a third of it, 20,000 to 30,000:** decks and bows as plain blocks, the shells without their raised plates, and no grown
+guns. No capital ship of either navy is drawn beside it, only their fighters, eight at most. Two dangers: the green light in the hole is see-through and fills the screen as you go through, so it
+must fade within 60 of your eye, as the wake does; and in stage 3 the root of a horn still cuts some 60 deep into its own shell as it swings, out of sight in the rough model, for the build to
+clear. `npm run gpuframe` before any fight is built.
 
-## My pick: C, the Gate
+**What fresh eyes said.** Two readers saw only the pictures, beside the Crescent, the Ovarch and the Hive-ark. The first drawing: "a ring-gate or turbine", a doughnut, too many small guns,
+too red. It was redrawn: horns, purple in place of red, a domed door, half the guns. The second reader: "a round armoured wheel packed with guns and curved blades round a green star eye", the same
+fleet by "plates, plum, green light and sickle horns", but still busy, asleep and awake too alike, and the ships "scraps". Redrawn again: three decks in place of six, larger and grown over, a
+door that opens wider, horns that fold flat, half the red. It then said the green eye is
+"clearly the target" and the fleet is right. **What still fails for it:** the ships inside read as "turrets and scraps", even with their sterns grown over; the back is a ringed doughnut; asleep and awake
+are told apart by the green light more than by the outline. Its advice for the finish: one whole bow and bridge, large, on the front, with thick plate biting over its back half.
 
-- **It is the most its own.** No other boss has a door you fly through, and shells from small gates are a new kind of attack, not a new pattern.
-- **It is the story.** The gates are the trail this ship left. The last boss is the first gate, still trying to bring everybody home.
-- **It cannot just stop.** A wheel rolls. And two kinds of hull make it the cheapest to draw well.
+## The wrecks not chosen
 
-**Against it:** the small gates fire from all round, as the Swarm's rings do; the lines and the shootable gates must keep them apart. Seen edge on it
-is thin and says less. The reader who saw only the pictures called it "a stargate".
-**A is second**, and that reader's first after it was redrawn: the plainest war machine and the best seen from above. But it flies passes over you as the new
-Leviathan does, so the two would feel nearer each other. **B is third**: the boldest move, the most to draw, and open it can look like a claw.
+**A, the Arrowhead:** six hulls side by side as one broad blade that flies passes over you. **B, the Citadel:** six ships on their sterns round a seventh, coming on end over
+end. Both are drawn and written up in full in this file's first version (commit `c2978dc4`).
 
 ## Open with the owner
 
-1. Which wreck: A, B or C? *Pick: C.* A part of another can be moved over: A's clap or B's lifeboats, for one.
-2. Is the Starwake itself, as the second half, right? *Pick: yes.* It makes the ship yours by beating it and not by finding it.
-3. Lost in the duel, does the next try start at the wreck again? *Pick: yes*, as the hardest fight in the game; the softer way keeps the duel for you.
-4. Does your wing stay out of the duel? *Pick: yes*, and only there.
-5. Are 0, 2 to 3 and 10 wins in 20 the hardness you mean?
+1. C1 or C2? *Pick: C2.*
+2. Do the five stages and the sixteen attacks read as you meant? Any attack can go, or be put in another stage.
+3. Is the Starwake itself, after the five stages, right? *Pick: yes.* It makes the ship yours by beating it and not by finding it.
+4. Lost in the duel, does the next try start at the Gate again? *Pick: yes*, as the hardest fight in the game; the softer way keeps the duel for you.
+5. Does your wing stay out of the duel? *Pick: yes*, and only there.
+6. Are 0, 2 to 3 and 10 wins in 20 the hardness you mean?
