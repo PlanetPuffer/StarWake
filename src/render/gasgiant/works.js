@@ -61,7 +61,7 @@ function createRoute(r, plan) {
   };
 }
 
-/** The works of the gas giant of `seed`, its cloud's level at `level`, and what floats round them (`afloat`: see floats.js), its guards on their racks (`works`, the world's, each with its `hung`) in the paint of the side `raiders`: `{ object, objects, update(time), dispose() }`; the `sea` (cloudsea.js) is told where each stands, for its shade. */
+/** The works of the gas giant of `seed`, its cloud's level at `level`, and what floats round them (`afloat`: see floats.js), its guards on their racks (`works`, the world's, each with its `hung`; null over a bare one, which has none) in the paint of the side `raiders`: `{ object, objects, update(time), dispose() }`; the `sea` (cloudsea.js) is told where each stands, for its shade. */
 export function createGasWorks(seed, level, { works, afloat, raiders }, { sea, lit, dark, wind }) {
   const object = new THREE.Group(), plan = planWorks(seed), r = createRng(seed).fork('gas works look');
   const { material, moves } = worksMaterial();
@@ -91,7 +91,7 @@ export function createGasWorks(seed, level, { works, afloat, raiders }, { sea, l
   object.add(floats.object);
   // The guards that hang yet: one draw for the Forks and one for the Anvils, over every works. Those that ride are ships.
   const racks = Object.keys(racked).map((role) => {
-    const places = works.flatMap((w, i) => RACK.hooks.flatMap((h, hook) => (h.role === role ? [{ w, i, hook, at: new THREE.Matrix4().makeRotationY(Math.PI).setPosition(...h.at).scale(new THREE.Vector3().setScalar(GUARD[role] / UNIT)) }] : [])));
+    const places = (works ?? []).flatMap((w, i) => RACK.hooks.flatMap((h, hook) => (h.role === role ? [{ w, i, hook, at: new THREE.Matrix4().makeRotationY(Math.PI).setPosition(...h.at).scale(new THREE.Vector3().setScalar(GUARD[role] / UNIT)) }] : [])));
     const paint = sea.veil(shipMaterial(raiderPaints({ side: raiders }, role).paints, { moves })), mesh = new THREE.InstancedMesh(shapeOf(`racked ${role}`, racked[role]), paint, places.length);
     paint.userData.u.uFill.value = 0.3;
     mesh.name = `racked ${role}`;
