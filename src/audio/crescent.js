@@ -2,6 +2,7 @@
 // throat. What matters most is the cradle's: its lids go by one after another, higher each time, for as long as you
 // have to reach the gate before what it woke is out.
 import { PASSAGE } from '../sim/crescent.js';
+import { THORN, THORN_TELL } from '../sim/crescentthorns.js';
 
 const LIDS = 4, LIFT = 98; // its bays, and the first one's note, Hz
 const THROUGH = PASSAGE.shut + PASSAGE.aft; // s from the cradle's shutting to a raider in the gate
@@ -14,6 +15,19 @@ export const CRESCENT_SOUNDS = Object.freeze({
       k.tone('triangle', f * 2, f * 1.56, t + d, 1.8, 0.1, out, { a: 0.6 });
     }
     k.burst(t, 2.8, 0.09, 'lowpass', 240, 90, out, { deep: true, a: 0.8 }); } },
+  /** A horn lights to throw its thorns: a rattle that climbs from its root to its tip, and holds there. */
+  thornsLit: { bus: 'warn', takes: 0, dur: THORN_TELL + 0.1, play(k, t, out) {
+    for (let i = 0; i < 9; i++) {
+      const at = t + (THORN.light * i) / 9, f = 392 * 1.09 ** i;
+      k.burst(at, 0.05, 0.16, 'bandpass', f * 4, f * 3, out, { q: 6 });
+      k.tone('triangle', f, f * 1.06, at, 0.12, 0.07, out);
+    }
+    k.buzz('sawtooth', 185, 370, 1.5, 1, t, THORN_TELL, 0.07, out, { a: 0.5, slide: THORN.light }); } },
+  /** Its thorns go: nine dry snaps run together, and the air they tear. */
+  thornsThrown: { bus: 'ships', takes: 0, dur: 0.8, play(k, t, out) {
+    for (let i = 0; i < 5; i++) k.burst(t + i * 0.018, 0.05, 0.2, 'highpass', 1900 + i * 240, 900, out);
+    k.tone('thump', 150, 55, t, 0.22, 0.3, out);
+    k.burst(t + 0.03, 0.7, 0.16, 'bandpass', 2400, 500, out, { q: 1.6, a: 0.02 }); } },
   /** A line thrown: a wet crack, and the length of it whipping out. */
   lineThrown: { bus: 'ships', takes: 0, dur: 0.75, play(k, t, out) {
     k.tone('thump', 170, 62, t, 0.2, 0.3, out);

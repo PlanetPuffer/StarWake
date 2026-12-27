@@ -46,7 +46,7 @@ const SHAPES = {
   rocket: [2, 2, 7],   // an Arsenal's: short and thick, to be told from a rail's streak
   slug: [1.6, 1.6, 22],  // the rail driver's: a long streak, as fast as it is
   barb: [1.5, 1.5, 4.5], // a barbshell's: fat and short, slow enough to see coming
-  thorn: [1.7, 1.7, 13], // the Crescent's: a long spike, a row of them seen edge on as a row
+  thorn: [2.3, 2.3, 16], // the Crescent's: a long spike, a row of them seen edge on as a row
   beamlet: [1.3, 1.3, 70],  // a carbine tick a mirror plate turned back: a thin line, as long as a step of its flight
   driver: [2.2, 2.2, 8],     // the mass driver's: heavy, short slugs
   spray: [1.2, 1.2, 3],      // the acid sprayer's: fat little droplets, a stream of them

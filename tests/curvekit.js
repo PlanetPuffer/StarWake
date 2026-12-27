@@ -45,6 +45,8 @@ import { FLIER_GAP, WAVE_GAP, planLanding } from '../src/sim/landingforce.js';
 import { CAPITAL_PLANS } from '../src/gen/capitalplan.js';
 import { CRESCENT_PLAN } from '../src/gen/crescentplan.js';
 import { AT_ONCE, BRINGS, CRESCENT_FROM, IN_ALL } from '../src/sim/crescent.js';
+import { THORN, THORN_TELL } from '../src/sim/crescentthorns.js';
+import { THORNS } from '../src/gen/warships/crescent.js';
 import { BATTERY, BAY, COOLANT, EMITTER, NODE, RAIDED, SCRAMBLE, TURRET, scrambleOf } from '../src/sim/capitalraid.js';
 import { REGROW_TOUGH, ROOT } from '../src/sim/hiveark.js';
 import { WING_GUN, eliteCount, eliteOdds, wingGrowth } from '../src/sim/wing.js';
@@ -420,6 +422,8 @@ export const LANDS = { bolt: 0.25, beam: 0.5, missile: 0.4, mine: 0.15, astern: 
 const BOLT = TUNING_DEFAULTS.enemyBoltDamage;
 const at = (damage, every, lands) => (damage / every) * LANDS[lands];
 const mid = ([lo, hi]) => (lo + hi) / 2;
+/** How many of the Crescent's six spitters bear on a place 140 to 250 off its hull, the mean all round it (tests/crescentguns.test.js holds it to this). */
+export const SPITS_BEAR = 2.3;
 const CRESCENT_PARTS = (kind) => CRESCENT_PLAN.parts.filter((p) => p.kind === kind).length;
 /** A dart's break-off and a strafer's attack run, as the model takes them: each ends early most times (see ai.js). */
 const DART_BREAK = 4;  // up to BREAK_TIME 8, most end once it is out past its range
@@ -460,7 +464,8 @@ export const THREAT = Object.freeze({
   tether: at(BOLT, ROLE_STATS.tether.fireInterval, 'bolt') * (1 - TETHER_HELD) + at(BOLT, ROLE_STATS.tether.fireInterval, 'contact') * TETHER_HELD,
   dropship: at(BOLT, ROLE_STATS.dropship.fireInterval, 'bolt'), // its domes in turn, held on the player as a gunboat's turret is (as if it were never still landing)
   flak: at(BOLT, ROLE_STATS.flak.fireInterval, 'bolt'), // a beachhead's, held on the player as if they never left its cone
-  linewinch: at((BOLT * CRESCENT_PARTS('spit')) / CRESCENT_PARTS('winch'), CRESCENT_PLAN.fireEvery.pdturret, 'bolt'), // the Crescent's (see shipsOf): its share of its spitters' fire, as if you never left them
+  // The Crescent's (see shipsOf): its share of the fire of the spitters that bear on a place near it, as if you never left them, and of its thorns, a row each time one is due.
+  linewinch: (at(BOLT * SPITS_BEAR, CRESCENT_PLAN.fireEvery.pdturret, 'bolt') + at(THORN.damage * THORNS[0].length, THORN.every + THORN_TELL, 'barb')) / CRESCENT_PARTS('winch'),
   burner: 0, // it burns the ground, never you
   rider: 0, // it deals nothing: on you it takes your gun's (see RIDER_GUN), on another ship it takes the ship
 });

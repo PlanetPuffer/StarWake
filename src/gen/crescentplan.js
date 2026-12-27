@@ -45,11 +45,11 @@ const MOUTH = box('mouth', [0, 0, 0], [1.05, 1.05, 0.3]);
 /**
  * `length`, `solids` with the gate shut and `open` ones with it shot off; `parts`, each `vital` one's loss a quarter of the
  * ship; `hull`, what breaks it if you shoot at nothing else; `breaks`, the roots of its horns, and `drift`, how its three
- * pieces go; `fireEvery`, seconds between a spitter's shots, as the Hive-ark's; `petals`, its open gate's own solids, and `mouth`, what lies between them.
+ * pieces go; `fireEvery`, seconds between a spitter's shots: slower than the Hive-ark's, as two or three bear on you at once; `petals`, its open gate's own solids, and `mouth`, what lies between them.
  */
 export const CRESCENT_PLAN = Object.freeze({
   design: 'crescent', side: 'bloom', name: 'Crescent', length: CRESCENT.length, hull: 1700,
   petals: Object.freeze(PETALS), mouth: MOUTH, solids: Object.freeze([...SOLIDS, PLUG]), open: Object.freeze(SOLIDS), parts: Object.freeze(parts),
   breaks: Object.freeze(CRESCENT.fittings.filter((f) => f.kind === 'break').map((f) => f.at)), drift: DRIFT,
-  fireEvery: Object.freeze({ pdturret: 1.15 }),
+  fireEvery: Object.freeze({ pdturret: 2 }),
 });

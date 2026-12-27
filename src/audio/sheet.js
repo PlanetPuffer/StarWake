@@ -169,6 +169,8 @@ export const SHEET = Object.freeze({
   bubbleBursts: 0.8,
   crescentCalls: 1.3,
   lineThrown: 1,
+  thornsLit: 1,
+  thornsThrown: 1,
   lineHeld: 1.5,
   lineLost: 1,
   cradleShut: 1,

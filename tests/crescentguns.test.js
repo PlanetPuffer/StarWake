@@ -9,6 +9,7 @@ import { SHARE } from '../src/sim/bossquarry.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
 import { THORN, THORN_TELL } from '../src/sim/crescentthorns.js';
 import { pivotPoint } from '../src/sim/pivots.js';
+import { SPITS_BEAR } from './curvekit.js';
 import { squadronSim } from './handskit.js';
 import { DT, arena, controls, openSpace } from './simkit.js';
 
@@ -69,12 +70,15 @@ function bearing(c, at) {
 
 test('two spitters or more bear on nearly every place round it, and one at least on all but a few', () => {
   const { c } = alone();
+  let sum = 0;
   for (const [far, two, one] of [[140, 0.93, 1], [250, 0.93, 1], [70, 0.8, 0.96]]) {
     const n = around(c, far).map((at) => bearing(c, at).length), share = (least) => n.filter((k) => k >= least).length / n.length;
     assert.ok(share(2) >= two, `${far} off: two bear on ${share(2)}`);
     assert.ok(share(1) >= one, `${far} off: one bears on ${share(1)}`);
     assert.ok(n.filter((k) => k > 3).length / n.length < 0.08, `${far} off: more than three on ${n.filter((k) => k > 3).length}`); // dead astern and dead ahead, where both flanks see you
+    if (far > 70) sum += n.reduce((a, b) => a + b, 0) / n.length / 2;
   }
+  assert.ok(Math.abs(sum - SPITS_BEAR) < 0.15, `${sum} bear on a place, the mean: the difficulty model has ${SPITS_BEAR}`);
 });
 
 test('with the two spitters of one flank shot off, that side has one left at most', () => {
