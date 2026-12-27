@@ -200,7 +200,7 @@ test('and a point defence of it shoots down that many more, no more', () => {
 const KINDS = ['interceptor', 'gunship', 'wayfarer', 'mattock', 'nightjar', 'shepherd'];
 const owned = (n, more = {}) => ({ ...baseWith({}), lots: { l5: { id: 'hangar', level: 3 }, ...more }, ships: Array.from({ length: n }, (_, i) => ({ ship: KINDS[i % KINDS.length], level: 1 + (i % 3) })) });
 const upNow = (sim) => sim.wing.filter((w) => w.ofBase && w.alive);
-const free = (sim) => upNow(sim).filter((w) => !w.led);
+const free = (sim) => upNow(sim).filter((w) => !w.taxi);
 const kill = (w) => { w.dmg.hull = 0; w.alive = false; };
 
 test('the ships bought roll off the strip one after another till eight are up; the rest stand at their berths, and nothing can hit those', () => {
@@ -212,8 +212,8 @@ test('the ships bought roll off the strip one after another till eight are up; t
     most = Math.max(most, up.length);
     assert.equal(stands.filter(Boolean).length, 16 - up.length, 'one that is up leaves its place');
     for (const w of up) {
-      if (w.led && Math.abs(w.flight.position.z - STRIP.z) < 1 && w.flight.position.y < LEVEL - 5) rolled.add(w.id);
-      for (const o of up) if (o !== w && (o.led || w.led)) near = Math.min(near, o.flight.position.distanceTo(w.flight.position));
+      if (w.taxi && Math.abs(w.flight.position.z - STRIP.z) < 1 && w.flight.position.y < LEVEL - 5) rolled.add(w.id);
+      for (const o of up) if (o !== w && (o.taxi || w.taxi)) near = Math.min(near, o.flight.position.distanceTo(w.flight.position));
     }
   });
   assert.equal(most, UP_MOST);
@@ -250,7 +250,7 @@ test('one badly hurt comes home to the strip, is mended at its berth, and goes u
   let down = false, still = 0, welds = 0;
   fly(sim, 60, () => {
     for (const e of sim.drainEvents()) if (e.type === 'weld' && e.pos.distanceTo(new Vector3(...berthOf(0, {}).at)) < 6) welds++;
-    if (w.alive && w.led && w.flight.position.y < LEVEL - 5) down = true; if (sim.baseFight.ships.stands[0]) still++; });
+    if (w.alive && w.taxi && w.flight.position.y < LEVEL - 5) down = true; if (sim.baseFight.ships.stands[0]) still++; });
   assert.ok(down && !w.alive, 'down on the strip and gone in');
   assert.ok(still > 5 * 60, `it stood there ${(still / 60).toFixed(1)} s`);
   assert.ok(welds >= 10, `and is seen to be mended: ${welds} sprays of sparks`);
@@ -258,6 +258,50 @@ test('one badly hurt comes home to the strip, is mended at its berth, and goes u
   assert.equal(upNow(sim).length, 1);
   assert.equal(upNow(sim)[0].dmg.hull, upNow(sim)[0].dmg.hullMax);
   assert.deepEqual(sim.baseFight.broken, []);
+});
+
+test('one takes off between two that land: with many hurt at once the strip is shared', () => {
+  const sim = baseSim({ base: owned(16), quiet: true });
+  while (free(sim).length < UP_MOST) fly(sim, 1);
+  const first = new Set(upNow(sim));
+  for (const w of first) w.dmg.hull = 0.3 * w.dmg.hullMax;
+  let landed = 0, went = 0, most = 0, since = 0;
+  const seen = new Set();
+  fly(sim, 300, () => {
+    for (const w of upNow(sim)) if (!first.has(w) && !seen.has(w)) { seen.add(w); went++; since = 0; }
+    const down = [...first].filter((w) => !w.alive).length;
+    if (down > landed) { since += down - landed; landed = down; }
+    most = Math.max(most, since);
+  });
+  assert.equal(landed, 8, `all eight came down: ${landed}`);
+  assert.ok(went >= 8 && most <= 2, `${went} went up, never more than ${most} down before the next`);
+});
+
+test('the base held, nothing of it breaks any more: none of its ships is lost, whatever still flies there', () => {
+  const sim = baseSim({ base: owned(4), sector: 5 }), fight = sim.baseFight;
+  while (free(sim).length < 4) fly(sim, 1);
+  for (let n = 0; n < 400 && fight.over === null; n++) {
+    for (const { ship } of [...fight.landings, ...fight.vehicles]) ship.alive = false;
+    sim.player.dmg.hull = sim.player.dmg.hullMax;
+    fly(sim, 1);
+  }
+  assert.equal(fight.over, 'won');
+  const [w] = upNow(sim), had = w.dmg.hull, was = fight.broken.length;
+  sim.projectiles.spawn({ pos: w.flight.position.clone().add(new Vector3(0, 12, 0)), vel: new Vector3(0, -600, 0), damage: 1e6, owner: 'enemy', side: 'hegemony', source: 9999, life: 1, radius: 3 });
+  fly(sim, 0.2);
+  assert.ok(w.alive && w.dmg.hull === had, `${w.dmg.hull} of ${had}`);
+  assert.equal(fight.broken.length, was);
+});
+
+test('with the Hangar broken in the fight those in it stand before it, where the picture has them, and set out from there', () => {
+  const base = { ...owned(16), lots: { l5: { id: 'hangar', level: 3 } } }, sim = baseSim({ base, quiet: true }), fight = sim.baseFight;
+  fly(sim, 1);
+  fight.broken.push('l5');
+  fly(sim, 40);
+  for (const w of free(sim)) kill(w);
+  let seen = 0;
+  fly(sim, 60, () => { for (const w of upNow(sim)) if (w.beat >= ON_PADS && w.taxi && w.taxi.t < 0.05) { seen++; assert.ok(w.flight.position.distanceTo(new Vector3(...berthOf(w.beat, { l5: { id: 'hangar', level: 3, broken: true } }).at)) < 3, `ship ${w.beat}`); } });
+  assert.ok(seen > 0);
 });
 
 test('the Medical bay sends one shot down up again, once a fight, after 60, 45 or 30 s; broken, it sends none', () => {

@@ -413,14 +413,14 @@ test("your guns hit a dropship or a vehicle hardest for a while after you have h
     return had - layers(e);
   };
   const guns = { owner: 'enemy', side: sim.player.side, source: 1e6 }, yours = { owner: 'player' };
-  assert.ok(Math.abs(lost(tank, guns) - 100 * BASE_FIRE) < 1e-6);
+  assert.ok(Math.abs(lost(tank, guns) - 100 * BASE_FIRE * sim.difficulty.hull) < 1e-6);
   const whole = lost(flier, guns);
   lost(tank, yours);
   lost(flier, yours);
   assert.ok(Math.abs(lost(tank, guns) - 100 * SPOTTED_FIRE) < 1e-6);
   assert.ok(Math.abs(lost(flier, guns) - whole) < 1e-6);
   run(sim, [], SPOTTED_FOR + 0.5);
-  assert.ok(Math.abs(lost(tank, guns) - 100 * BASE_FIRE) < 1e-6);
+  assert.ok(Math.abs(lost(tank, guns) - 100 * BASE_FIRE * sim.difficulty.hull) < 1e-6);
 });
 
 test('your repair rig mends the tower from its foot, a part of its hull a charge, hit or not, once nothing is worse hurt or it is under half', () => {
@@ -457,6 +457,6 @@ test('a siege mortar shells a squad where the most of it stands, and hurts all o
   const held = [lone, ...squad.map((ship) => ({ ship, at: ship.flight.position.clone() }))];
   run(sim, held, 14);
   const lost = squad.map((e) => 1e6 - e.dmg.hull);
-  assert.ok(lost.every((l) => l > SIEGE.damage * BASE_FIRE), `each of the squad: ${lost.map(Math.round)}`);
+  assert.ok(lost.every((l) => l > SIEGE.damage * BASE_FIRE * sim.difficulty.hull), `each of the squad: ${lost.map(Math.round)}`);
   assert.equal(lone.ship.dmg.hull, 1e6);
 });

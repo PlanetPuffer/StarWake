@@ -5,7 +5,7 @@ import { attackBase, fight, park, sim, tough, until, v } from '../kit.js';
 
 let one, foe;
 const at = (w) => w.flight.position;
-const up = () => fight.ships.ships.filter((w) => w.alive && !w.led && !w.dock);
+const up = () => fight.ships.ships.filter((w) => w.alive && !w.taxi && !w.dock);
 /** Everything built, attacked by `by`, `t` seconds in; you out of the way and your guns still. */
 const begins = (t = 0, by = 'hegemony') => { attackBase({ by, how: 'full' }); park(); const from = sim.time; until(() => sim.time - from >= t); };
 const away = () => park(v(-200, 760, 700));
@@ -17,7 +17,7 @@ const toward = (w, to) => at(w).clone().add(to ? to.clone().sub(at(w)).setLength
 const inFight = (kind = () => true) => up().filter((w) => w.mind.foe && kind(w.mind.foe)).sort((a, b) => at(a).distanceTo(at(a.mind.foe)) - at(b).distanceTo(at(b.mind.foe)))[0];
 
 /** One of them is badly hurt; it is on its last leg home. */
-const comesHome = () => { begins(24); one = up()[0]; one.dmg.hull = 0.2 * one.dmg.hullMax; until(() => one.dock?.leg > 2 || one.dock === null && one.led, 90); };
+const comesHome = () => { begins(24); one = up()[0]; one.dmg.hull = 0.2 * one.dmg.hullMax; until(() => one.dock?.leg > 2 || one.dock === null && one.taxi, 90); };
 
 export const SCENES = {
   stand: {
