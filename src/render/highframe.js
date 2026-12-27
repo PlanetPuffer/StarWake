@@ -47,6 +47,21 @@ export function blurWeights(radius) {
   return Array.from({ length: Math.ceil(radius * TAILS) }, (_, i) => Math.exp((-0.5 * i * i * all) / spread));
 }
 
+// The bloom's own buffers hold 4 bytes a pixel, not the 8 of half floats: as wide a range, no alpha, 6 bits of each number kept
+// (of blue 5). Only what whole, solid screens write may be so small: the GPU cuts a number down to the step under it at
+// every write, so where layer on layer is blended, as in the scene's own buffer, faint ones would add nothing.
+const SMALL = { format: THREE.RGBFormat, internalFormat: 'R11F_G11F_B10F' };
+// Half a step more first, of a float's 23 bits, makes the step written the nearest: cut down pass after pass, the glow would
+// come out dimmer. Zero stays zero, and no light goes past the most these hold (it would be an infinity).
+const TO_NEAREST = 'gl_FragColor.rgb = uintBitsToFloat( floatBitsToUint( min( gl_FragColor.rgb, vec3( 64512.0 ) ) ) + uvec3( 0x10000u, 0x10000u, 0x20000u ) );';
+
+/** `material`, a whole screen's, ending with `text`. */
+function ending(material, text) {
+  const end = material.fragmentShader.lastIndexOf('}');
+  material.fragmentShader = `${material.fragmentShader.slice(0, end)}\t${text}\n}`;
+  return material;
+}
+
 /**
  * three's bloom, its wide blurs whole bells (see blurWeights), with its own last step left out: it blends its light over
  * the buffer it read, which for the scene's multisampled one means writing every sample again and resolving them all a
@@ -56,15 +71,20 @@ export function blurWeights(radius) {
 class Bloom extends UnrealBloomPass {
   constructor(...args) {
     super(...args);
-    for (const target of [this.renderTargetBright, ...this.renderTargetsHorizontal, ...this.renderTargetsVertical]) target.depthBuffer = false; // whole screens, nothing to hide
+    for (const target of [this.renderTargetBright, ...this.renderTargetsHorizontal, ...this.renderTargetsVertical]) {
+      target.depthBuffer = false; // whole screens, nothing to hide
+      Object.assign(target.texture, SMALL);
+    }
+    ending(this.materialHighPassFilter, TO_NEAREST);
+    // Weighted by its alpha, as three's additive blend of it was: its mips' weights summed, not 1.
+    ending(this.compositeMaterial, `gl_FragColor.rgb *= gl_FragColor.a;\n\t${TO_NEAREST}`);
   }
 
   /** three's constructor makes its blurs with this, by this name; the shader divides by the weights' sum. */
   getSeperableBlurMaterial(radius) {
-    if (radius < WIDE) return super.getSeperableBlurMaterial(radius);
-    const weights = blurWeights(radius), blur = super.getSeperableBlurMaterial(weights.length);
-    blur.uniforms.gaussianCoefficients.value = weights;
-    return blur;
+    const weights = radius < WIDE ? null : blurWeights(radius), blur = super.getSeperableBlurMaterial(weights?.length ?? radius);
+    if (weights) blur.uniforms.gaussianCoefficients.value = weights;
+    return ending(blur, TO_NEAREST);
   }
 
   get light() { return this.renderTargetsHorizontal[0].texture; }
@@ -112,8 +132,7 @@ const BENT_READ = `vec4 seen = texture2D( tDiffuse, vUv );
 				if (bent.a < 0.99) seen = bent; // never what stands before the front, or beside it
 			}
 			gl_FragColor = vec4(seen.rgb, 1.0);`; // the canvas is laid on the page by its alpha
-// Weighted by its alpha, as the additive blend this replaces was: the bloom's alpha is its mips' weights summed, not 1.
-const ADD_LIGHT = 'vec4 light = texture2D( tLight, vUv );\n\t\t\tgl_FragColor.rgb += light.rgb * light.a;';
+const ADD_LIGHT = 'gl_FragColor.rgb += texture2D( tLight, vUv ).rgb;';
 
 /** three's output pass (tone mapping, then the screen's colour space) adding `light`, the bloom's, to what it reads, bent as BEND says. */
 function createOutput(light) {

@@ -44,6 +44,16 @@ export function planet(biome, { n = 9, ...changes } = {}) {
   if (sw.sim.terrain?.plan.biome !== biome) throw new Error(`no ${biome} planet`);
   taken();
 }
+/** Great walker `id` on a planet of `biome`, or where that has no beat for it, on a desert; the rest as planet's. */
+export function walker(biome, { id = 'siege', ...changes } = {}) {
+  planet(biome, changes);
+  for (let i = 0; i < 4 && sim.walker?.id !== id; i++) {
+    for (const [type, code] of [['keydown', 'Tab'], ['keydown', 'Backquote'], ['keyup', 'Backquote'], ['keyup', 'Tab']]) window.dispatchEvent(new KeyboardEvent(type, { code }));
+    sw.advance(1 / 60);
+    taken();
+  }
+  if (sim.walker?.id !== id) throw new Error(`no ${id}`);
+}
 /** The attack on your base, on the ground at Cairn, by the other navy or `by`. */
 export function attackBase({ n = 12, seed = 4242, by = null } = {}) {
   sector(n, { sectorSeed: seed });
@@ -87,6 +97,8 @@ export function until(done, most = 200) {
   for (; t < most && !done(); t += 0.1) { park(); mend(); sw.advance(0.1); }
   if (t >= most) throw new Error(`never came in ${most} s: ${done}`);
 }
+/** The hour at your base (0 to 24), held: noon in every film till a scene says. For a day that goes by, say it each frame, in `fly`. */
+export const hour = (h) => sw.day.set(((h % 24) + 24) % 24);
 /** Slow motion from here: 0.5 is half speed (the sim steps 60 times a second, so under half it shows). */
 export const slow = (k) => { scale = k; };
 export const tough = (e, n) => { e.dmg.hull = e.dmg.hullMax *= n; };
@@ -215,7 +227,7 @@ export function roll(scenes, rate) {
       if (airless) clearAir(false);
       sw.input.fire = false;
       say(c.words ?? '');
-      Object.assign(words.style, c.seat ? { top: '40px', bottom: 'auto' } : { top: 'auto', bottom: '40px' }); // (clear of the HUD)
+      Object.assign(words.style, c.seat ? { top: '84px', bottom: 'auto' } : { top: 'auto', bottom: '40px' }); // (from your seat, over the ship's own bars)
       document.body.dataset.film = c.seat ? 'on' : c.hud ?? '';
       c.set();
       sw.loop.setPaused(true);

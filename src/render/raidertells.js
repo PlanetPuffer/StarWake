@@ -80,6 +80,10 @@ const TELLS = {
     const { ai } = ship.mount.host;
     out.act = ai.mode === 'aim' ? ai.charge : 0;
   },
+  beacontender(out, { ship, own }, sim, since, dt) { // its claws open as it nears its berth, and close on the collar there
+    const m = sim.mission, want = Number(m.progress > 0.93 && m.docked < 2.5);
+    out.act = own.claws = (own.claws ?? 0) + Math.sign(want - (own.claws ?? 0)) * Math.min(Math.abs(want - (own.claws ?? 0)), dt / 1.5);
+  },
   ironmaw(out, { ship }) { // its bow's halves, as far as they stand parted
     out.act = ship.ai.open;
   },

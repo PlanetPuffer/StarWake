@@ -36,7 +36,7 @@ const LANCE_LONGER = 174;
  * side flares (it keeps no range: it flies a course, see course.js). The dreadnought's: its beam's pattern (seconds
  * between sweeps, `cooldown`, Infinity while it is not out, passes per sweep, the arc's width in radians and the beams
  * in its fan, `split`), seconds between its racks' missiles (Infinity: none) and what a phase adds to the seconds
- * between its broadsides (`reload`); it flies a course too, and in a phase that `closes` it bears down on you for its
+ * between its broadsides (`reload`; in its last, its form's `last`); it flies a course too, and in a phase that `closes` it bears down on you for its
  * beam, to that near (see dreadnought.js). The Arsenal's are what its doors go by (see launchdoors.js). The leviathan's: seconds
  * between charges and between its spits (each a tenth shorter for each node it has lost), the spores its tail sheds as a charge starts, and whether it `coil`s round
  * the player between charges (it has no turrets; `fire` keeps its parts' fire interval a number). The
@@ -68,7 +68,7 @@ export const BOSS_PHASES = Object.freeze({
   dreadnought: Object.freeze([
     Object.freeze({ at: 1, cooldown: Infinity, salvo: Infinity, reload: 0, fire: 1 }),
     Object.freeze({ at: 0.65, cooldown: Infinity, salvo: 9, reload: -1, fire: 2 / 3 }),
-    Object.freeze({ at: 0.3, cooldown: 4, passes: 2, arc: (120 * Math.PI) / 180, split: 1, salvo: Infinity, reload: 2, fire: 0.5, closes: 420 }),
+    Object.freeze({ at: 0.3, cooldown: 4, passes: 2, arc: (120 * Math.PI) / 180, split: 1, salvo: Infinity, fire: 0.5, closes: 420 }),
   ]),
   leviathan: Object.freeze([
     Object.freeze({ at: 1, cooldown: 7, spores: 0, spit: 6, coil: false, fire: 1, range: 220 }),
@@ -105,8 +105,8 @@ export const BOSS_PHASES = Object.freeze({
 const carrierForm = ({ from, fit, hull, knee, free, gun, bay, every, flak, mines = false, escort = null }) => ({ from, fit, hull, knee, free, flak, mines, escort, parts: {
   deckgun: { stage: 1, hull: gun, fire: every }, hangar: { stage: 2, hull: bay }, bridge: { stage: 3 },
 } });
-/** One of the Dreadnought's forms: its small turrets fire `small` times as slowly, its slabs' and racks' hull is `guard`. */
-const dreadnoughtForm = ({ from, fit, knee, free, guard, shell, every, small }) => ({ from, fit, hull: 1400, knee, free, parts: {
+/** One of the Dreadnought's forms: its small turrets fire `small` times as slowly, its slabs' and racks' hull is `guard`; one that `rolls` does so in its second stage (dreadnought.js), and its great guns rest `last` seconds longer in its last: less where it rolls, for held level for its beam its small turrets seldom reach one off its side. */
+const dreadnoughtForm = ({ from, fit, knee, free, guard, shell, every, small, last, rolls = false }) => ({ from, fit, hull: 1400, knee, free, rolls, last, parts: {
   slab: { stage: 1, hull: guard }, rack: { stage: 2, hull: guard }, core: { stage: 3 }, broadside: { damage: shell, every }, turret: { fire: small },
 } });
 /**
@@ -126,9 +126,9 @@ export const BOSS_FORMS = {
     carrierForm({ from: 8, fit: 3, hull: 1380, knee: 0.0044, free: 0.0066, gun: 45, bay: 120, every: 1.11, flak: 2.15, mines: true, escort: 'gunboat' }),
   ],
   dreadnought: [
-    dreadnoughtForm({ from: 1, fit: 1, knee: 0.014, free: 0.01, guard: 110, shell: 7.5, every: 6, small: 0.7 }),
-    dreadnoughtForm({ from: 4, fit: 2, knee: 0.008, free: 0.0075, guard: 110, shell: 6, every: 7, small: 0.8 }),
-    dreadnoughtForm({ from: 8, fit: 3, knee: 0.0044, free: 0.0066, guard: 85, shell: 6, every: 8, small: 1.1 }),
+    dreadnoughtForm({ from: 1, fit: 1, knee: 0.014, free: 0.01, guard: 110, shell: 7.5, every: 6, small: 0.7, last: 2 }),
+    dreadnoughtForm({ from: 4, fit: 2, knee: 0.008, free: 0.0075, guard: 110, shell: 6, every: 7, small: 0.8, last: -0.5, rolls: true }),
+    dreadnoughtForm({ from: 8, fit: 3, knee: 0.0044, free: 0.0066, guard: 85, shell: 6, every: 8, small: 1.1, last: 1, rolls: true }),
   ],
   organ: [{ from: 1, fit: 1, hull: 2000, knee: 0.02, free: 0.006, parts: {} }, { from: 8, fit: 1, hull: 4000, knee: 0.019, free: 0.003, parts: {} }, { from: 12, fit: 1, hull: 3600, knee: 0.018, free: 0.0035, parts: {} }], // one hull; no part of it is a guard
 };
@@ -259,6 +259,41 @@ export function clustersOf(hull) {
   const place = new Map(hull.solids.map((s, i) => [s, i]));
   for (const leaf of leaves) leaf.at = leaf.solids.map((s) => place.get(s));
   return (hull.clusters = { leaves, nodes });
+}
+
+/** Cluster `n`'s box and spread grown to hold a solid, a box or a round one, the spread returned: the turned box's half-widths, not its corners, as this is done every step. */
+function growBy({ min, max, spread }, { center: c, half, outer, turn }) {
+  const x = outer ?? half.x, y = outer ?? half.y, z = outer === undefined ? half.z : half, e = _turned.makeRotationFromQuaternion(turn ?? UNTURNED).elements;
+  const a = Math.abs(e[0]), b = Math.abs(e[4]), d = Math.abs(e[8]), f = Math.abs(e[1]), g = Math.abs(e[5]), h = Math.abs(e[9]), i = Math.abs(e[2]), j = Math.abs(e[6]), k = Math.abs(e[10]);
+  const wide = a * x + b * y + d * z, high = f * x + g * y + h * z, deep = i * x + j * y + k * z;
+  min.set(Math.min(min.x, c.x - wide), Math.min(min.y, c.y - high), Math.min(min.z, c.z - deep));
+  max.set(Math.max(max.x, c.x + wide), Math.max(max.y, c.y + high), Math.max(max.z, c.z + deep));
+  return Math.max(spread, a + b + d, f + g + h, i + j + k);
+}
+const _turned = new Matrix4(), UNTURNED = new Quaternion();
+
+/** A hull whose solids have moved (a great walker's legs, each step; boxes and round ones): its bounds, its reach and its clusters' boxes about them again, in place; which solids go together stays as it was. */
+export function refitHull(hull) {
+  const { nodes } = clustersOf(hull);
+  for (let k = nodes.length - 1; k >= 0; k--) { // a whole's halves come after it
+    const n = nodes[k];
+    n.min.setScalar(Infinity);
+    n.max.setScalar(-Infinity);
+    n.spread = 1;
+    if (n.solids) {
+      for (let i = 0; i < n.solids.length; i++) n.spread = growBy(n, n.solids[i]);
+      continue;
+    }
+    const a = nodes[k + 1], b = nodes[a.past];
+    n.min.copy(a.min).min(b.min);
+    n.max.copy(a.max).max(b.max);
+    n.spread = Math.max(a.spread, b.spread);
+  }
+  hull.min.copy(nodes[0].min);
+  hull.max.copy(nodes[0].max);
+  hull.spread = nodes[0].spread;
+  hull.reach = 0;
+  for (const s of hull.solids) hull.reach = Math.max(hull.reach, s.center.length() + s.extent);
 }
 
 /** A cluster of `solids`: the box, in the hull's frame, that holds every one, and the most a pad grows one past it (see solids.js solidSpread). */

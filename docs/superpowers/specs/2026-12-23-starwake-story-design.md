@@ -430,6 +430,51 @@ and is not in the log at all, whatever your rank. PRs 4, 5, 6 and 8 each raise i
   (`voices/facts.js`), outside `FACTS`, which is the squad's.
 - No rank part waits on anything now, so the "coming with" machinery is gone from `ranks.js` and the Shop.
 
+### PR 3, first half: the first beacon's sector
+
+The plan is `docs/superpowers/plans/2026-12-26-story-chapter-one.md`; the beacons at every gate, the road on the map, the lines
+and the gate key are its second half, below.
+
+- **An escort of one** (`sim/beacon.js`). The route is 2,100 long, a convoy's 2,800, since docking (4 s) and the reactor (30 s)
+  come after it: about two minutes in all. It is in open space whoever holds the front, so its attackers are always rogues,
+  and no wing comes with it *(Ruling: every pilot flies the same sector)*.
+- **The last attack** comes as the tender docks. As the beacon fires the rogues left jump away one by one, unpaid for, and 3 s
+  after it the gate opens where it stood dead *(Ruling: the moment is not to be spent hunting stragglers)*.
+- **The card** takes the place of another on every odd sector from 3 while the chapter waits: an objective's first, so no
+  draw is all objectives, then a plain sector's, a squadron's, a planet's, and a great battle's only where there is no other.
+  Nothing else drawn shifts.
+- **Winning is kept** the moment it fires: dying after loses nothing. **Losing it** takes nothing off your kill pay, as a lost
+  escort does; it pays as an escort of one when won. The war does not hear of it.
+- **How hard**: the tender is TENDER_TOUGH times an escort's freighter, set by `tests/tools/escorts.mjs`, which flies both for
+  every side.
+- **The look**: the tower is three blades wound round an open middle, not a drum with rings. The tender is named on its flank,
+  as its logbook says. Three draws while the beacon stands: tower, lights, and all three columns in one.
+- **Not solid**: ships and shots pass through the tower *(Ruling: it stands at the end of the road past the field, and the pilots
+  and rogues would need it in their steering for one minute of one sector)*.
+- **Its sound** as it fires is a capital's departure, until the sound design gives it one.
+
+### PR 3, second half: what the chapter leaves behind
+
+- **A gate beacon at every warp gate** (`render/gatebeacon.js`), dead until the chapter is done, then lit from the next sector
+  on: its lights climb in 0.7 s as the gate opens and its column fires. It stands 62 to one side of the gate, all of it inside the
+  room any gate is found with, on the side clearer of rocks and of the ground. *(Ruling: none beside a warp hole, a duel's way
+  out or a jump trap's tear: those are not the road's.)*
+- **Quieter than the first**: a sixth as long, half as wide, about a third as bright once it has fired, and the picture as a
+  whole does not brighten. Three draws, only while the gate is open. It is made with the view and drawn once unseen, so the gate
+  opens without a frame lost; its shapes are made once a visit to the page.
+- **The run tells the sim `lit`** (`voyage.js roadLit`), which only the radio and what is drawn read.
+- **The old road** is one faint warm line on the war map, under everything but the ground, the same whoever you fly for and
+  wherever the front stands.
+- **On the radio**: three lines a squadmate may say as a sector is cleared and one a rival may meet you with, all in place of
+  others. **Encounters**: the derelict satellite's entry says a gate stays shut while there is fighting near it, since a gate has no
+  entry of its own; the Maelstrom's says the ball in its arms is a gate engine, still running.
+- **The relic row** is in Loadout under the consumables, from the first relic you have: a click fits it or takes it out. What
+  is fitted is saved (`progress.relic`), kept through a reset, and taken by a run at launch, so it is fixed for that run.
+- **The gate key** is a button under the warp shop, gone once used. The run keeps the sector it redrew, and `routeCards`
+  draws that sector's cards from streams of their own; the sector after deals as if nothing had happened. What is owed (the
+  story's card, a planet or battle overdue) and an attack on your base stay. It has no number key *(Ruling: none could be spared)*.
+- **The sound** as the first beacon fires is still a capital's departure; the others are heard only as the gate's chime.
+
 ### PR 7, step 1: the ship's model
 
 Drawn with the ship kit (`src/gen/shipkit/starwake.js`), so it is painted, hurt, wrecked and armed as every ship you fly is. Nothing
