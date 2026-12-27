@@ -13,6 +13,9 @@
 import { GANTRY } from '../../src/sim/walkergantry.js';
 import { GREAT_GUN } from '../../src/sim/walkergreatgun.js';
 import { KEEP } from '../../src/sim/walkerkeep.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const args = process.argv.slice(2), has = (name) => args.includes(`--${name}`);
 const opt = (name, fallback) => { const i = args.indexOf(`--${name}`); return i < 0 ? fallback : args[i + 1]; };

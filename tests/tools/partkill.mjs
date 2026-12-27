@@ -13,6 +13,9 @@
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Quaternion, Vector3 } from 'three';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const RANGE = 350, WANDER = 1.2, CALM = 0.35; // units; degrees (one standard deviation, each way); seconds its aim holds a wander
 const PARTS = 3, HANDS = 8, LONGEST = 60;     // parts of a kind tried, hands tried on each, seconds before giving up

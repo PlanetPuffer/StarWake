@@ -12,6 +12,9 @@ import { ITEMS } from '../../src/sim/arsenal.js';
 import { createPrimary } from '../../src/sim/guns.js';
 import { PILOTS, squadronSim } from '../handskit.js';
 import { DT, arena, controls, landed } from '../simkit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const args = process.argv.slice(2);
 const option = (name, or) => {

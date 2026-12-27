@@ -10,6 +10,9 @@
 import { resolve, join } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { TRACED, fullAttack, tracedAttack } from '../baseattackkit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const args = process.argv.slice(2);
 const flag = (name, otherwise) => {

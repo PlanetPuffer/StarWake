@@ -6,6 +6,7 @@
 //   node tests/tools/battleparts.mjs [--side hegemony,compact] [--hands unaided,average] [--seeds n] [--from n] [--jobs n]
 //                                    [--buy elite+bombers --way attack --rank 3]   (as fleetwar.mjs's)
 import { spawn } from 'node:child_process';
+import { fightSlot, holdSlot } from '../../scripts/test-slots.mjs';
 
 const args = process.argv.slice(2), opts = {};
 for (let i = 0; i < args.length; i++) opts[args[i].slice(2)] = args[++i];
@@ -50,12 +51,20 @@ async function one({ side, hands, seed, ...bought }) {
 }
 
 /** `one` of it in a process of its own. */
-const apart = (what) => new Promise((done, fail) => {
-  const c = spawn(process.execPath, [import.meta.filename, '--one', JSON.stringify(what)], { stdio: ['ignore', 'pipe', 'inherit'] });
-  let said = '';
-  c.stdout.on('data', (d) => { said += d; });
-  c.on('close', (code) => (code ? fail(new Error(`seed ${what.seed} failed`)) : done(JSON.parse(said))));
-});
+const apart = async (what) => {
+  const slot = await fightSlot();
+  return new Promise((done, fail) => {
+    const c = spawn(process.execPath, [import.meta.filename, '--one', JSON.stringify(what)], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, ...slot.env } });
+    slot.child(c.pid);
+    let said = '';
+    c.stdout.on('data', (d) => { said += d; });
+    c.on('close', (code) => {
+      slot.release();
+      if (code) fail(new Error(`seed ${what.seed} failed`));
+      else done(JSON.parse(said));
+    });
+  });
+};
 
 const falls = (o, small) => Object.entries(o.fell).filter(([k]) => k.startsWith(SMALL) === small).map(([, t]) => t);
 /** What `all` the battles say of capital `w`. */
@@ -70,6 +79,7 @@ function tell(all, w) {
   console.log(`         something a repair mends fell in ${mends.length} of ${all.length}${mends.length ? `, first at ${mean(first).toFixed(0)} s, by half the battle's length in ${mends.filter((a, i) => first[i] < a.length / 2).length}` : ''}; only small guns in ${none.filter((a) => falls(a[w], true).length > 0).length}; nothing in ${none.filter((a) => falls(a[w], true).length === 0).length}`);
 }
 
+if (opts.one) await holdSlot();
 if (opts.one) console.log(JSON.stringify(await one(JSON.parse(opts.one))));
 else {
   for (const hands of (opts.hands ?? 'unaided').split(',')) for (const side of (opts.side ?? 'hegemony').split(',')) {

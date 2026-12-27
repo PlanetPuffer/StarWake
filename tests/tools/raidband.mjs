@@ -9,6 +9,9 @@
 // `--tests` is another checkout's `tests`, to compare. `tests/curve.test.js` stays the authority.
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const args = process.argv.slice(2), json = args.find((a) => a.startsWith('{'));
 const at = args.indexOf('--tests'), tests = resolve(at >= 0 ? args[at + 1] : join(import.meta.dirname, '..'));
