@@ -565,6 +565,21 @@ There is no capital here to shell and there are no missiles of a fleet's to burn
 - **Rulings on the way.** The Bombard first went round the middle of the sector: the pilots fought half the wave out of its guns' reach, and
   sitting far off paid. It now goes round its mark. Bow on, it hid its breech behind its own length: it lies side on. The Vigil leans its deck, or
   its keel, to its mark, or one plane round it met no gun.
+- **Measured** (`crescentfight --rival`, 60 fights a row, no squad: weak / average / good / full kit), the wave it replaces -> with the cruiser:
+
+  | | Won, in 100 | Died | Seconds to win |
+  |---|---|---|---|
+  | Vigil, sector 4 | 22/63/95 -> 45/70/95 | 67/23/3 -> 55/28/3 | 268/93/48 -> 189/83/58 |
+  | sector 6 | 12/52/88/97 -> 20/52/95/90 | 82/42/10/3 -> 77/45/5/10 | 192/169/79/53 -> 219/111/63/51 |
+  | sector 9 | 7/52/90/98 -> 7/47/90/90 | 87/38/8/2 -> 78/50/8/10 | 369/286/94/51 -> 291/142/96/63 |
+  | sector 12 | 10/53/93/93 -> 17/63/97/93 | 83/40/5/7 -> 80/37/3/7 | 303/211/88/44 -> 386/163/94/97 |
+  | Bombard, sector 4 | 27/82/98 -> 32/92/100 | 52/13/2 -> 68/8/0 | 219/98/64 -> 212/116/61 |
+  | sector 6 | 15/62/98/97 -> 22/77/98/98 | 75/27/2/3 -> 75/23/2/2 | 422/135/76/42 -> 285/167/75/74 |
+  | sector 9 | 18/60/92/97 -> 12/57/100/93 | 72/22/7/3 -> 82/28/0/7 | 426/188/78/43 -> 302/166/90/83 |
+  | sector 12 | 15/65/97/98 -> 27/73/100/93 | 75/17/3/2 -> 72/17/0/7 | 365/182/86/52 -> 411/169/97/88 |
+
+  Many of the old wave's fights ended at the 900 s the tool gives them, neither won nor lost: the cruiser comes to you, so few do now. The pilot
+  with everything bought won the old wave in under a minute; a hull to wear down takes that one up to 45 s more.
 - **The guide.** Each has its page (`encounters.js`), staged with its real weapons, the Vigil with gunboats to cover. One you break counts, in a
   wave or in a fleet battle.
 - **Your own capital in the sector** stops the Bombard's shot, as a planet does, and neither cruiser runs into it.
