@@ -283,6 +283,8 @@ export const ROLE_STATS = {
   // The Crescent's (see crescent.js): a winch that throws a line, and the gate at its stern.
   linewinch: { class: 'armoured', big: true, hull: 190, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   crescent: { class: 'structure', big: true, untargeted: true, hull: 1, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // the ship itself, on no list of enemies: what your fire wears down (its plan says how much), and never locks
+  hornpeak: { class: 'armoured', big: true, hull: 70, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // the end of a horn, its beam's; and one of its lower engines
+  sterndrive: { class: 'armoured', big: true, hull: 100, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   sterngate: { class: 'armoured', big: true, hull: 120, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   coolant: { class: 'structure', big: true, hull: 180, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   // A capital's finisher (see finisher.js): a ring's coupling, and the Bastion's forge.
@@ -2070,7 +2072,8 @@ function capitalGun(ship, sim, dt) {
 function turret(ship, sim, dt, turnOf = null) {
   const { host, up, cone } = ship.mount;
   if (host.battle) turretQuarry(ship, sim, dt);
-  else if (host === sim.boss || host === sim.crescent) pickGunMark(ship, host, sim, dt, (f) => inSights(ship, f.position));
+  else if (host === sim.boss) pickGunMark(ship, host, sim, dt, (f) => inSights(ship, f.position));
+  else if (host === sim.crescent) pickGunMark(ship, host, sim, dt, (f) => inSights(ship, f.position) && shipHit(host, pivotPoint(ship, 0, _a), f.position, GRAZE, 1) === null); // past its own horns too
   const t = goesFor(ship, sim);
   if (!t) return HOLD; // your side's with no quarry: nothing it may aim at (see visible)
   if (!sights(ship, sim, up, TURRET_RANGE, cone, t) || track(ship, sim, dt, t, turnOf?.(ship.ai.quarry ?? sim.player)) >= ON_AIM) return HOLD;
@@ -2985,7 +2988,7 @@ const prismShip = (ship, sim, dt) => flyPrism(ship, sim, dt, HELM);
 const BEHAVIOURS = {
   dart, strafer, rammer, sniper, minelayer, courier, frigate, shielder, gunboat, aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought: (ship, sim, dt) => dreadnought(ship, sim, dt, HELM), turret: (ship, sim, dt) => (ship.mount?.host.ai.doors ? deckGun(ship, turret(ship, sim, dt)) : turret(ship, sim, dt)), deckgun: turret, hangar, vent: () => HOLD, broadside: (ship, sim, dt) => greatGun(ship, sim, dt, HELM), slab: () => HOLD, rack: () => HOLD, core: () => HOLD, bridge: () => HOLD,
   arsenal: (ship, sim, dt) => arsenal(ship, sim, dt, HELM), frame: () => HOLD, hatch: () => HOLD, rockets: () => HOLD,
-  pdturret: capitalGun, terracegun: capitalGun, bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, firenode: () => HOLD, coolant: () => HOLD, coupling: () => HOLD, forge: () => HOLD, root: () => HOLD, lampgun: () => HOLD, breech: () => HOLD, recoilram: () => HOLD, linewinch: () => HOLD, sterngate: () => HOLD,
+  pdturret: capitalGun, terracegun: capitalGun, bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, firenode: () => HOLD, coolant: () => HOLD, coupling: () => HOLD, forge: () => HOLD, root: () => HOLD, lampgun: () => HOLD, breech: () => HOLD, recoilram: () => HOLD, linewinch: () => HOLD, sterngate: () => HOLD, hornpeak: () => HOLD, sterndrive: () => HOLD,
   leviathan, coil: () => HOLD, node: () => HOLD,
   ghost: (ship, sim, dt) => ghost(ship, sim, dt, HELM), nose: () => HOLD, drive: () => HOLD, tailgun: () => HOLD, veilmast: () => HOLD,
   stormfort: (ship, sim, dt) => stormfort(ship, sim, dt, HELM), stormcoil: () => HOLD, speargun: () => HOLD, stormrod: () => HOLD,
@@ -3213,13 +3216,15 @@ function escapeLow(ship, terrain, params, floats, throttle, dir, floor, hold = n
   e.spin.copy(f.spin);
   Object.assign(e, { throttle: f.throttle, boost: f.boost, boosting: f.boosting, boostLatch: f.boostLatch, refillTimer: f.refillTimer, knock: f.knock, knockMax: f.knockMax });
   let low = Infinity;
+  _escC.throttle = throttle;
   for (let t = ESCAPE_STEP; t <= wait + ESCAPE_TIME + 1e-9; t += ESCAPE_STEP) {
-    const steer = t <= wait + 1e-9 ? hold : steerTo(e, dir, SKY_UP, STEER_GAIN, ATMOSPHERE.bank);
-    _escC.pitch = steer.pitch;
-    _escC.yaw = steer.yaw;
-    _escC.roll = steer.roll;
-    _escC.throttle = throttle;
-    _escC.boost = steer === hold && hold.boost;
+    const held = t <= wait + 1e-9;
+    if (held) {
+      _escC.pitch = hold.pitch;
+      _escC.yaw = hold.yaw;
+      _escC.roll = hold.roll;
+    } else steerTo(e, dir, SKY_UP, STEER_GAIN, ATMOSPHERE.bank, _escC);
+    _escC.boost = held && hold.boost;
     fly(e, _escC, params, ESCAPE_STEP);
     const gap = e.position.y - terrain.surfaceAt(e.position.x, e.position.z) - ship.radius;
     if (gap < low) low = gap;

@@ -740,6 +740,9 @@ export function messageFor(ev, sim) {
       const text = wakeText(ev);
       return text === null ? null : { news: news(ev.type === 'wakeStop' ? 'good' : 'bad', text) };
     }
+    case 'crescentTurns': return ev.mate ? onMate(ev, sim, 'THE CRESCENT') : ev.first ? { news: news('bad', 'THE CRESCENT IS TURNING ON YOU · GET OFF ITS LINE') } : null;
+    case 'crescentSpent': return ev.first ? { news: news('good', 'ITS CHARGE IS SPENT · ITS FLANKS ARE OPEN') } : null;
+    case 'broodStirs': return ev.first ? { news: news('bad', 'NO WRECKS LEFT TO HAUL · THE CRESCENT BREEDS ITS OWN') } : null;
     case 'crescentIn': return { news: news('bad', 'THE CRESCENT IS HERE · IT WAKES WHAT DIES NEAR IT') };
     case 'raiderOut': return ev.first ? { news: news('bad', "THE DEAD COME OUT AT ITS STERN · HIT THEM IN THE GATE") } : null;
     case 'cruiserDown': return ev.design === 'crescent' ? { news: news('good', 'THE CRESCENT IS BREAKING UP', { ends: true }) } : null;
@@ -780,9 +783,11 @@ export function messageFor(ev, sim) {
     case 'convoyLost': return { news: news('bad', escortText(ev), { ends: true }) };
     case 'baseBroken': return { news: news('bad', brokenAt([ev]), { key: 'base broken', value: ev, join: brokenAt }) };
     case 'towerWarn': return { news: news('bad', `TOWER AT ${Math.round(100 * ev.share)}%`, { key: 'tower' }) };
-    case 'towerLeft': return { news: news('bad', `${ev.dropship ? 'DROPSHIP' : 'TANK'} AT THE TOWER · DRIVE IT OFF`, { key: 'tower left' }) };
+    case 'towerLeft': return { news: news('bad', `${ev.what.toUpperCase()} AT THE TOWER · DRIVE IT OFF`, { key: 'tower left' }) };
     case 'baseShips': return { news: news('good', `BEACON LIT · ${ev.count === 1 ? '1 SHIP COMES' : `${ev.count} SHIPS COME`} TO CAIRN`) };
     case 'gunsLay': return { news: news('good', 'YOUR GUNS FIRE AT WHAT YOU HIT') };
+    case 'stalkerBail': return ev.first ? { news: news('bad', 'A STALKER GOT OUT · COMING DOWN') } : null;
+    case 'stalkerCrouch': return ev.first ? { news: news('bad', "THEY'RE COMING OVER THE WALL") } : null;
     case 'towerDown': return { turn: turn(NOW, 'bad', 'CAIRN HAS FALLEN', `The ${shortName(ev.by)} brought the tower down`) };
     case 'stationWarn': return { news: news('bad', defendText(ev, sim.mission?.kind === 'wound'), { key: 'station' }) };
     case 'stationHeld': return { news: news('good', defendText(ev, sim.mission?.kind === 'wound'), { ends: true }) };

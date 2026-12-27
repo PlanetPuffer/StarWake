@@ -55,7 +55,6 @@ export function createGate() {
 
   let hole = false, from = null; // when the light set off round it, or null with none
   let unseen = null; // drawn once too small to see, before it is ever shown (see ready): whether that drawing is still to come, or null
-  ring.frustumCulled = false;    // or that drawing would leave it out
   const paintSpokes = (color, bright) => { for (const m of spokes.children) m.material.color.copy(color).multiplyScalar(bright); };
   /** The struts the light has gone by, warm from now on. */
   function warmSpokes() {

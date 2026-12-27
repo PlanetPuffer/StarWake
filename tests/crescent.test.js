@@ -36,6 +36,7 @@ function here({ bare = false, seed = 3, side = null } = {}) {
   const c = sim.callCrescent(new Vector3(0, 0, -1));
   assert.ok(c);
   run(sim, CAPITAL_ARRIVAL + 0.1);
+  c.charge.next = c.pack.next = Infinity; // it neither charges nor bears any: crescentcharge.test.js has those
   if (bare) for (const l of c.lines) if (l.wreck) harm(sim, l.wreck.husk, 1e6);
   if (bare) run(sim, 0.1);
   return { sim, c };
@@ -55,10 +56,10 @@ function kill(sim, c, at, role = 'strafer') {
   return c.wrecks.find((w) => w.of === e.id);
 }
 
-test('it jumps in with two wrecks on its lines, four winches, two spitters and a gate that is shut', () => {
+test('it jumps in with two wrecks on its lines, four winches, six spitters, two peaks, two engines to shoot at and a gate that is shut', () => {
   const { c } = here();
   assert.equal(c.vital.length, 4);
-  assert.deepEqual(c.parts.map((p) => p.role).sort(), ['linewinch', 'linewinch', 'linewinch', 'linewinch', 'pdturret', 'pdturret', 'sterngate']);
+  assert.deepEqual(c.parts.map((p) => p.role).sort(), [...Array(4).fill('linewinch'), ...Array(6).fill('pdturret'), 'hornpeak', 'hornpeak', 'sterndrive', 'sterndrive', 'sterngate'].sort());
   assert.equal(c.lines.filter((l) => l.wreck).length, 2);
   assert.equal(closedBy({ domes: [] }, c.gate), 'shut');
 });

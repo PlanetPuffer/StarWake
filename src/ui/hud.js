@@ -56,6 +56,7 @@ import { repairName } from '../sim/battlerepairs.js';
 import { ENGINE, TRAIL_TIME, jobOf, raidMarks, sectionOf, sectionWord, stepsOf } from '../sim/capitalraid.js';
 import { nextPart } from '../sim/battlenext.js';
 import { inLane } from '../sim/broadside.js';
+import { inTheWay } from '../sim/crescentcharge.js';
 import { broadsideWarns } from '../sim/dreadnought.js';
 import { mateOf } from '../sim/bossquarry.js';
 import { litShare, tenderShare } from '../sim/beacon.js';
@@ -548,10 +549,12 @@ export function tractorWarning(sim) {
   return '';
 }
 
-/** The warning under the reticle while you are in the way of a capital's broadside (see broadside.js: its lane glows round you, or its shell is on its way), or a Dreadnought's guns are laid on you (dreadnought.js). '' otherwise. */
+const CHARGE_WARNS = 2.4; // seconds before a Crescent's charge is on you
+/** The warning under the reticle while you are in the way of a capital's broadside (see broadside.js: its lane glows round you, or its shell is on its way), or a Dreadnought's guns are laid on you (dreadnought.js), or a Crescent's charge is about to be on you (crescentcharge.js). '' otherwise. */
 export function broadsideWarning(sim) {
   const p = sim.player;
   const at = p.flight.position, laned = inLane(sim.capitals, at, p.radius) || inLane(sim.cruisers, at, p.radius);
+  if (p.alive && !p.landing && sim.crescent && inTheWay(sim.crescent, at, CHARGE_WARNS)) return 'BREAK ASIDE';
   return p.alive && !p.landing && (laned || (sim.boss?.role === 'dreadnought' && broadsideWarns(sim.boss, sim.time))) ? 'BROADSIDE' : '';
 }
 
@@ -769,7 +772,7 @@ export function descentMark(sim) {
 }
 
 /** The top-left status line: the sector's number and its place (its seed is the pause screen's). */
-export const runLabel = (sim) => `SECTOR ${sim.sector} · ${placeLabel(sim)}`;
+export const runLabel = (sim) => (sim.sector === null ? placeLabel(sim) : `SECTOR ${sim.sector} · ${placeLabel(sim)}`); // no sector: a place only looked at
 
 /** An attack on your base's goal line: what of it is left. */
 function attackLeft(fight) {
@@ -834,7 +837,7 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
       const p = sim.player, o = sim.objective, { x, y, z } = p.flight.position;
       if (!p.alive) return '';
       if (sim.baseFight) return attackLeft(sim.baseFight);
-      const alt = `ALT ${Math.round(y - sim.terrain.surfaceAt(x, z))}`;
+      const alt = `ALT ${Math.round(y - (sim.terrain.cloud ?? sim.terrain.surfaceAt(x, z)))}`;
       if (sim.stage === 'surface' && sim.endsOnSurface) {
         if (sim.terrain.ceiling - y < CEILING_WARN) return 'CEILING · IT TURNS YOU BACK';
       } else if (sim.stage === 'surface') {

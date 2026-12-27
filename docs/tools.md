@@ -14,9 +14,9 @@ whole. Each tool's own header says more.
 - `node tests/tools/escorts.mjs [--kinds escort,beacon,defend,wound] [--sides ...] [--shares 0,0.25,0.5] [--sectors 4,8,12] [--seeds 8] [--tough n]`: how often
   an escort's convoy, the story's beacon tender, a station and the story's living hull get through, side by side, with you idle and with a stand-in who does a share of
   the model pilot's damage. For a change to either (see that file).
-- `node tests/tools/storygifts.mjs [--gifts none,gate,drones,both,drones-stay,drones-seek] [--hands average,good] [--from 4] [--most 12] [--seeds 1-24]`:
+- `node tests/tools/storygifts.mjs [--gifts none,gate,drones,both,drones-stay,drones-seek] [--hands average,good] [--from 4] [--most 12] [--seeds 1-24] [--hurt 0.4]`:
   what the story's gifts (the lit gate's 5%, the wreck drones) are worth over a run: sectors won with and without them on the same
-  seeds, for a change to either number (see that file).
+  seeds, or (`--hurt`) single wreck fields begun hurt, for a change to either number (see that file).
 - `node tests/tools/clears.mjs [--sectors 6,8] [--wing 3] [--tail]`: how sectors go for a scripted pilot (won, died,
   clear time, what the last few alive are doing), an incursion beside ordinary sectors (see that file).
 - `node tests/tools/incursion.mjs ['<json>'] [unaligned compact hegemony] [--gear] [--brief]`: Bloom incursions against
@@ -41,7 +41,9 @@ whole. Each tool's own header says more.
   ship with wings that do nothing and the Wayfarer: what it lands and takes, the time open, and what the wings are worth
   (`curvekit.js` WINGS), for a change to its numbers (see that file); `tests/switchbladebands.test.js` holds the bands.
 - `node tests/tools/groundlit.mjs`: how ground targets read from their shaded side (near black, L*, ΔE to the
-  ground) for every convoy paint on every ground, with a sheet of them, from real shots on the GPU (see that file).
+  ground, their shadow taken away with them, and to what is round them) for every convoy paint on every ground (`--grounds ice`), with a sheet of them, from real shots on the GPU (see that file).
+- `node tests/tools/placelight.mjs <out dir> --html main=a.html,new=b.html [--planets rocky,ice]`: how light each planet's pictures are, one build beside
+  another, from the same five places low over its ground, the most shaded among them: for a change to the ground's light, its shade or the air (see that file).
 - `node tests/tools/starheat.mjs`: how much NPCs fly in (and die in) a star's heat in corona sectors (see that file).
 - `node tests/tools/capitalclear.mjs`: how near capital ships are placed and fly to the bodies (see that file).
 - `node tests/tools/domeclear.mjs ['<overrides>']`: breakable shield domes, the time to break one and to clear a
@@ -162,8 +164,9 @@ whole. Each tool's own header says more.
   costs the page's own code here and there, in processor instructions (which other programs hardly move) and matrices worked
   out, facing a scene and turned away from it, for a change meant to draw the same for less (see that file; on GitHub with
   `--software --size 480x270 --ratio 1`, for the time).
-- `node tests/tools/planetload.mjs <before.html> <after.html> [--biomes rocky,ice] [--seeds n]`: how long a planet takes to load in
-  two builds, landing on the same planets in turn, by the landmark met, for a change to what a planet is made of (see that file).
+- `node tests/tools/planetload.mjs <before.html> <after.html> [--biomes rocky,ice] [--seeds n] [--each]`: how long a planet takes to load in
+  two builds, landing on the same planets in turn, by the landmark met (`--each`: planet by planet, best of 4), for a change to what a planet is made of (see that file). `--gas`: the ocean
+  beside the gas giant.
 - `node tests/tools/jumpframes.mjs [--jumps N] [--from N] [--quality high,low] [--html before=x.html,after=y.html] [--card raid]
   [--ground] [--launch] [--visit] [--trap] [--wreck] [--why]`: the frames that come late in the jump between sectors, or the
   take-off (hands off, low over the city, Boost held; `--way Boost` that alone; two builds flown in turn), or in a visit to your base (`--visit`, each with an ordinary jump after it), `--why` with what our code was at, how late and in which part of it, for
@@ -237,15 +240,20 @@ whole. Each tool's own header says more.
 - `node tests/tools/sitefight.mjs [--guards plain,dealt,all:<role>] [--sectors 7,9] [--hands average,good] [--heed] [--flit] [--leave <role>]`: what a
   planet's ground guns land on a scripted pilot and how long its sites take to clear, with the stand-ins and without
   them (see that file); for a new ground defence or a change to one.
+- `npm run film -- gas-giant <out folder>`: over the gas giant's sea of cloud, between its works, at boost, into the cloud and out, 46 s.
 - `npm run film -- walkers <out folder>`: the three great walkers walking, firing, kneeling and falling on desert and ice, 40 s.
 - `npm run film -- ground-guns <out folder> --guns <role,role>` (was `groundfilm`): ground defences as a player meets them,
   `--slow` to see what they do, `--near` each gun close by as well (see `scripts/film/scenes/ground-guns.mjs`).
 - `node tests/tools/basefight.mjs [--hands ...] [--bases ...] [--sectors ...] [--seeds 1-16] [--ships all] [--plus none,flak:3]`: the attack on your base flown to its
   end many times by scripted pilots: how often it is won, what it breaks, the tower's hull left, the base's share and what more of a
   defence is worth (see that file); for any number of that fight. Many fights: `npm run remote -- basefight`.
+- `node tests/tools/stalkerseen.mjs [--hands weak,average,good,away] [--sectors 8,12] [--bases usual] [--seeds 8]`: how often a stalker gets out of its dropship,
+  shot down or landed, crouches and leaps your wall in that fight, and how long it lives; for a change to when they come or their numbers.
 - `node tests/tools/basepace.mjs [--runs 600]`: how often your base is attacked, by pilot and length of run, what a skipped attack breaks and
   what fixing it costs against the pay of defending, and what ten runs of skipping cost; for a change to what brings one or to any price of
   the base. The model is `tests/basepacekit.js`.
+- `node tests/tools/yardpaper.mjs [--sectors 6,8] [--off]`: the walker yard on paper (the ground war's design, section 8): how long each way of taking
+  it lasts and how many gun-seconds of the ring it meets, low and high, for two ships; for a change to the yard's hulls, shutters or what sees you.
 - `node tests/tools/nightfoes.mjs [--side compact] [--hours 0,18.6] [--far 60,150,300,500] [--foes 4] [--shots <dir>]`: how far the enemies attacking your base
   stand out from what is round them at each hour, beside noon, fliers and vehicles, for a change to the hours' light or to how an enemy is lit (see that file).
 - `npm run film -- standoff <out folder>`: a proposal for the story's third chapter, two capital ships nose to nose with their guns heating, 40 s;
@@ -255,7 +263,7 @@ whole. Each tool's own header says more.
 - `node tests/tools/killtime.mjs <role>[:plates],... [<src folder>]`: how long a raider takes to kill in the sim, by gun
   and by how steady the pilot's aim is, for a change to its size or flight, which the curve cannot see (see that file);
   pass another checkout's `src` to compare. `--hits`: each gun's hit rate and damage a second landed at 100, 200 and 400.
-- `node tests/tools/crescentfight.mjs [--sides none,compact,hegemony] [--sectors 3,6,10] [--hands weak,average,good,full] [--wing 0] [--seeds 24]
+- `node tests/tools/crescentfight.mjs [--sides none,compact,hegemony] [--sectors 3,6,10] [--hands weak,average,good,full] [--ships wayfarer|all] [--wing 0] [--seeds 24]
   [--whole] [--alone] [--at hull] [--hull 1] [--taken]`: a boss-less incursion's last wave, which the Bloom's cruiser leads, by a scripted
   pilot: how often won, its time and pay, how long the Crescent stood, what broke it and how many it woke, for a change to
   it or its wave (see that file); in a checkout without it, the wave as it was.
@@ -284,11 +292,15 @@ whole. Each tool's own header says more.
   (`--regrow`: one fallen and bought back, in minutes, with an 8 GB heap), for tuning its numbers (see that file); `tests/broodbands-*.test.js` (and `broodregrow-*`) stay the authority.
 - `npm run remote -- testfiles --branch <b> -- tests/<name>.test.js [...] [--times n] [--only <pattern>]`: a few test files on GitHub without the
   whole suite, for one that passes here and fails there (a timing test, a layout; see `tests/tools/testfiles.mjs`).
+- `node scripts/ci-suite.mjs times <dir> ...`: how the suite is split over GitHub's machines (`scripts/test-times.json`), afresh from the results of
+  landing runs, five or so as machines differ by twice (`gh run download <run> -D <dir>`, kept three days), in a PR of its own: no other changes it. A file over four minutes is run in
+  parts, cut between its tests; one whose time goes on samples (`tests/sample.js`: battles by seed, asked of as a whole) has
+  its runs flown in shares and its tests asked once, of all of them. One new test that is long: make it a sample, or several tests.
 - `node tests/tools/battleparts.mjs [--side hegemony,compact] [--hands unaided,average] [--seeds n] [--from n] [--jobs n] [--buy ... --way ... --rank n]`: where a fleet battle's
   result comes from: for each capital what its parts lose by kind, when each falls, the share of its defences and engines down, what is
   landed on it, and how often something falls that a repair mends, for a change to where a capital's parts stand (see that file; many seeds on GitHub).
-- `node tests/tools/stepcost.mjs [--fight bought|battle|prism|meridian|bastion] [--seeds 7,1] [--steps n] [--top n]`, `--against <checkout or
-  sha>`: what a fleet battle's step (or a squadron sector's with your capital, at its boss) goes on (its dearest functions, what allocates, how much there is of each thing), or
+- `node tests/tools/stepcost.mjs [--fight bought|battle|prism|meridian|bastion|base] [--seeds 7,1] [--steps n] [--top n] [--lines f,g] [--under f,g]`, `--against <checkout or
+  sha>`: what a fleet battle's step (or a squadron sector's with your capital, at its boss, or the attack on your base) goes on (its dearest functions, those of `--lines` line by line and what those of `--under` call, what allocates, how much there is of each thing), or
   the step timed here and there in turn beside the prism's fight, for a change meant to make it cheaper (see that file).
   The times are for GitHub (`npm run remote -- stepcost`) or a quiet machine; run `simtrace.mjs` first.
 - `scripts/restack.sh <worktree> <squash commit>`: for a branch stacked on a PR since squashed into main, merges main

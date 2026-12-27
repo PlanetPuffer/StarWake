@@ -29,11 +29,18 @@ export function body() {
       for (let i = 0; i + 1 < ps.length; i++) for (let k = 0; k < sides; k++) { const a = from[i] + k, c = from[i] + ((k + 1) % sides), d = from[i + 1] + k, e = from[i + 1] + ((k + 1) % sides); index.push(a, c, d, c, e, d); }
       for (const [i, turn] of [[0, 1], [ps.length - 1, 0]]) { const m = put(ps[i], hue(back, i), move(ps[i])); for (let k = 0; k < sides; k++) { const a = from[i] + k, c = from[i] + ((k + 1) % sides); index.push(...(turn ? [m, c, a] : [m, a, c])); } }
     },
-    /** A thin skin between two lines of as many points, the same from both sides; `back` and `under` its colours, `edge` the second line's. */
-    sheet(one, two, { back = 0x888888, under = back, edge = back, move = () => [0, 0, 0, 0] } = {}) {
-      for (const [face, tint] of [[1, back], [0, under]]) {
-        const a = one.map((p) => put(V(p), rgb(tint), move(V(p)))), b = two.map((p) => put(V(p), rgb(edge), move(V(p))));
+    /** A thin skin between two lines of as many points, the same from both sides; `back` and `under` its colours, `edge` the second line's (`rim`: its underside's, for a material that draws front faces alone). */
+    sheet(one, two, { back = 0x888888, under = back, edge = back, rim = edge, move = () => [0, 0, 0, 0] } = {}) {
+      for (const [face, tint, last] of [[1, back, edge], [0, under, rim]]) {
+        const a = one.map((p) => put(V(p), rgb(tint), move(V(p)))), b = two.map((p) => put(V(p), rgb(last), move(V(p))));
         for (let i = 0; i + 1 < a.length; i++) index.push(...(face ? [a[i], b[i], a[i + 1], a[i + 1], b[i], b[i + 1]] : [a[i], a[i + 1], b[i], a[i + 1], b[i + 1], b[i]]));
+      }
+    },
+    /** A box round (x, y, z), `w` by `h` by `d`, its `back` colour over its `belly`. */
+    box([x, y, z], [w, h, d], { back = 0x888888, belly = back, move = () => [0, 0, 0, 0] } = {}) {
+      for (let axis = 0; axis < 3; axis++) for (const s of [-1, 1]) {
+        const four = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([u, v]) => { const q = [0, 0, 0]; q[axis] = s; q[(axis + 1) % 3] = u; q[(axis + 2) % 3] = v; const p = V([x + (q[0] * w) / 2, y + (q[1] * h) / 2, z + (q[2] * d) / 2]); return put(p, rgb(q[1] > 0 ? back : belly), move(p)); });
+        index.push(...(s > 0 ? [four[0], four[1], four[2], four[0], four[2], four[3]] : [four[0], four[2], four[1], four[0], four[3], four[2]]));
       }
     },
     /** It, made 1 long along `axis` (0 across, 2 nose to tail), or with none as large as it was drawn. */
@@ -94,6 +101,25 @@ export function living(shared, { name, fill, uniforms = {}, both = '', pars = ''
   material.customProgramCacheKey = () => `life ${name}`;
   return material;
 }
+
+const held = new Map(); // one material of each of life's programs: three drops a program with its last material, and the next planet would compile it anew
+const programOf = (m) => [m.type, m.customProgramCacheKey(), m.vertexShader, m.fragmentShader].join('\n');
+/** The material that keeps `material`'s program compiled, or undefined. */
+export const heldFor = (material) => held.get(programOf(material));
+/** `material`, its planet left: freed, unless it is the first of its program, which is never let go. */
+export function letGo(material) {
+  const key = programOf(material);
+  if (!held.has(key)) held.set(key, material);
+  if (held.get(key) !== material) material.dispose();
+}
+
+const NOON = 1.7; // the sun's strength at noon, as surface.js makes it
+/** How much of noon's light `sun` gives as it stands, 0 to 1. */
+export const daylight = (sun) => Math.min(1, (Math.max(sun.color.r, sun.color.g, sun.color.b) * sun.intensity) / NOON);
+
+/** A village's lamps, for `living`: pale white, set by its place lines' `vLamp` and shining more as the light goes (`uLamps`: lamplight). */
+export const LAMPS = Object.freeze({ both: 'varying float vLamp; uniform float uLamps;', glow: 'totalEmissiveRadiance += vec3(0.95, 0.92, 0.76) * vLamp * uLamps;' });
+export const lamplight = (sun) => 1.15 - 0.75 * daylight(sun);
 
 let slow = null;
 /** Noise that tiles, 0 to 1, coarse in red and finer in green: one picture for the page, made the first time a planet wants it. */

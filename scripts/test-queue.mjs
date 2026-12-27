@@ -5,13 +5,13 @@
 //   npm run test:queue -- --files tests/a.test.js ...  only those files, at once, no waiting
 //   npm run test:queue -- --wait --files ...           only those files, but in the queue
 //   npm run test:quick                                 (--quick) the files that take under three seconds, the new ones,
-//                                                      shipshape and soundevents, never timing tests or bands: what a small slip
+//                                                      and ALWAYS (test-queue-lib.mjs), never timing tests or bands: what a small slip
 //                                                      breaks, before a landing does. Four at once, one such run at a
 //                                                      time, in a queue of its own; first checks that the game loads. A
 //                                                      new one still running after 30 s is stopped and named, no failure
 //   npm run test:queue -- --remote [--fresh]           the suite on GitHub for the pushed head (the run there is, or one
-//                                                      started now; --fresh: a new one), then only the files that stay
-//                                                      local (timing tests) here, in the queue
+//                                                      started now; --fresh: a new one), and while it runs only the files
+//                                                      that stay local (timing tests) here, in the queue
 //
 // Stdout is at most ten lines: commit, counts, each failing test, the log's path (the whole output of the run) and the
 // exit code. A failing timing test (*perf.test.js) is rerun once alone and said to be flaky if it then passes. What it
@@ -25,9 +25,9 @@ import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, 
 import { availableParallelism, tmpdir, uptime } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { gather, pieces, where } from './ci-lib.mjs';
+import { gather, pieces, sampled, where } from './ci-lib.mjs';
 import { github } from './github.mjs';
-import { HEAP, UNTIMED_SECONDS, enqueue, fileMinutes, finish, isPerf, parseEvents, partition, quickFiles, setChild, summaryLines, ticketsAhead, untimed } from './test-queue-lib.mjs';
+import { HEAP, UNTIMED_SECONDS, enqueue, fileMinutes, finish, isPerf, parseEvents, partition, pidAlive, quickFiles, said, setChild, summaryLines, ticketsAhead, untimed } from './test-queue-lib.mjs';
 
 const scripts = dirname(fileURLToPath(import.meta.url));
 const script = (name) => pathToFileURL(join(scripts, name)).href;
@@ -35,15 +35,6 @@ const root = resolve(execFileSync('git', ['rev-parse', '--show-toplevel'], { enc
 const git = (...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' }).trim();
 const POLL_MS = 3000;
 const KEPT_LOGS = 30;
-
-const pidAlive = (pid) => {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (e) {
-    return e.code === 'EPERM';
-  }
-};
 
 const args = process.argv.slice(2);
 const quick = args.length === 1 && args[0] === '--quick';
@@ -90,7 +81,7 @@ for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   });
 }
 
-/** The suite on GitHub for the pushed head, waited for: `{ at, counts, failures, note, text }`, `at` what it tested. */
+/** The suite on GitHub for the pushed head, started: `{ at, done }`, `at` what it tests, `done` its results in the end (`{ counts, failures, twice, note, text }`). */
 async function onGitHub() {
   const say = (line) => console.error(`test:queue ${line}`);
   if (git('status', '--porcelain')) throw new Error('uncommitted changes: GitHub tests what is pushed');
@@ -98,16 +89,24 @@ async function onGitHub() {
   const sha = hub.pushed(branch);
   if (git('rev-parse', 'HEAD') !== sha) throw new Error(`origin/${branch} is at ${sha.slice(0, 7)}, not your HEAD: push first`);
   const at = commit();
-  let run = await hub.startSuite(branch, sha, { fresh, say });
+  const run = await hub.startSuite(branch, sha, { fresh, say });
   if (!run) throw new Error('the GitHub run did not appear: see the Actions tab');
-  run = await hub.wait(run, say);
+  return { at, done: results(hub, run, say) };
+}
+
+/** A suite run's results, waited for. */
+async function results(hub, started, say) {
+  const run = await hub.waitSuite(started, say);
   const dir = mkdtempSync(join(tmpdir(), 'starwake-remote-'));
   try {
     const found = hub.download(run, dir) ? readdirSync(dir, { recursive: true }) : [];
     const read = (ext) => found.filter((f) => new RegExp(`shard-\\d+\\.${ext}$`).test(f)).map((f) => readFileSync(join(dir, f), 'utf8'));
-    const got = gather(pieces(where(readdirSync(join(root, 'tests'))).remote, JSON.parse(readFileSync(join(root, 'scripts/test-times.json'), 'utf8'))), read('json').map((t) => JSON.parse(t)));
+    const files = where(readdirSync(join(root, 'tests'))).remote, times = JSON.parse(readFileSync(join(root, 'scripts/test-times.json'), 'utf8'));
+    const got = gather([...pieces(files, times), ...sampled(files, times)], read('json').map((t) => JSON.parse(t)));
+    if (!got.failures.length) got.failures.push(...run.failed.map((name) => ({ name }))); // named by a shard whose results were then lost
     if (run.conclusion !== 'success' && !got.failures.length) got.failures.push({ name: `the GitHub run ended ${run.conclusion}` });
-    return { ...got, at, note: `GitHub run ${run.id} ${run.conclusion}`, text: `${run.html_url}\n${read('log').join('')}` };
+    if (got.failures.length) say(['GitHub has failed; only the timing tests here may still be running', ...got.failures.map((f) => `FAIL ${said(f)}`)].join('\n'));
+    return { ...got, note: `GitHub run ${run.id} ${run.conclusion}`, text: `${run.html_url}\n${read('log').join('')}` };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -134,15 +133,12 @@ if (quick) {
   }
 }
 
-let there = null;
-if (remote) {
-  try {
-    there = await onGitHub();
-  } catch (e) {
-    console.error(`test:queue ${e.message}`);
-    process.exit(1);
-  }
-}
+const giveUp = (e) => {
+  console.error(`test:queue ${e.message}`);
+  process.exit(1);
+};
+const there = remote ? await onGitHub().catch(giveUp) : null;
+const far = there?.done.catch((e) => ({ error: e })); // read once the files here have been run, which is meanwhile
 
 if (!named || wait) {
   ticket = enqueue(queue, { pid: process.pid, branch, worktree: root });
@@ -210,6 +206,7 @@ const counts = { tests: 0, pass: 0, fail: 0, cancelled: 0, skipped: 0 };
 const failures = [];
 const flaky = [];
 const slow = [];
+let twice = [];
 /** Run a part; its failing timing tests get one more run, their file alone. True when nothing is left failing. */
 async function part(title, files, n) {
   if (!files.length) return true; // node --test with no file would go looking for some
@@ -221,19 +218,24 @@ async function part(title, files, n) {
   }
   const left = [];
   for (const f of r.failures) (again.get(f.file)?.failures.length === 0 ? flaky : left).push(f);
+  for (const f of left) console.error(`test:queue FAIL ${said(f)}`); // at once
   failures.push(...left);
   return left.length === 0;
 }
 
 let note;
 if (there) {
-  writeSync(fd, `\n=== on GitHub ===\n${there.text}`);
-  for (const k of Object.keys(counts)) counts[k] += there.counts[k];
-  failures.push(...there.failures);
   const { main, perf } = partition(where(readdirSync(join(root, 'tests'))).local); // perf.test.js goes with the rest
-  note = commit() === at ? there.note : `${there.note}; the checkout changed while waiting, so the local files ran on ${commit()}`;
-  if (await part('local only', main, concurrency)) await part('timing', perf, 1);
-  else note += '; timing part not run';
+  const here = commit(), whole = await part('local only', main, concurrency) && (await part('timing', perf, 1), true);
+  const moved = [here, commit()].find((c) => c !== at);
+  release(); // the turn is another's while GitHub finishes
+  const got = await far;
+  if (got.error) giveUp(got.error);
+  writeSync(fd, `\n=== on GitHub ===\n${got.text}`);
+  for (const k of Object.keys(counts)) counts[k] += got.counts[k];
+  failures.push(...got.failures);
+  twice = got.twice;
+  note = `${got.note}${moved ? `; the checkout changed meanwhile, so the local files ran on ${moved}` : ''}${whole ? '' : '; timing part not run'}`;
 } else if (named) {
   await part(quick ? 'quick files' : 'named files', named, concurrency);
 } else {
@@ -244,5 +246,5 @@ if (there) {
 closeSync(fd);
 release();
 const code = failures.length ? 1 : 0;
-console.log(summaryLines({ commit: at, counts, failures, flaky, slow, note, log, code }).join('\n'));
+console.log(summaryLines({ commit: at, counts, failures, flaky, slow, twice, note, log, code }).join('\n'));
 process.exitCode = code;

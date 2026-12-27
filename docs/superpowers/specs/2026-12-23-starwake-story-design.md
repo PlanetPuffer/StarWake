@@ -129,7 +129,7 @@ your hull (27 December), so that one does. The others touch no number. The diffi
 | Relic | Its rule | What it is worth |
 |---|---|---|
 | The gate key | Once a run, redraw your route cards | The new cards come from the same odds. The run saves that it redrew, or the seed would deal the same cards again |
-| The wreck drones | Drones at a wreck come to your ship and mend its hull | *(Owner, 27 December, in place of the graft, which moved a sector's twist: "small repair drones can be found on wrecks that come heal you".)* It is stronger, by the owner's word: @D@. Built note "The gate's light and the wreck drones" has its figures |
+| The wreck drones | Drones at a wreck come to your ship and mend its hull | *(Owner, 27 December, in place of the graft, which moved a sector's twist: "small repair drones can be found on wrecks that come heal you".)* It is stronger, by the owner's word: about 1 more fight won in 100 in a wreck field entered hurt, 4 for a pilot who breaks off to a wreck. Built note "The gate's light and the wreck drones" has its figures |
 | The shipwright's tag | Once a run, change ship on the route screen | Your share of damage goes with you, and the ship must be yours |
 | The old chart | Each card shows what kinds of sector lie behind it | It shows, it does not change; the seed has already fixed them. All but duels, which hang on who is left in your wing, so it leaves those out |
 | The berth | Begin a run at sector 4 | The first three sectors pay nothing: no credits, no standing, and no part in the run's weight in the war, which today goes by the sector you reach |
@@ -519,12 +519,36 @@ light is good. Also make it so user gains a small hull repair 5% of total hull."
   from the wreck. A hit sends them back, and they may come again. One crew mends 15% of the hull a sector, all its
   legs together, then stays home; one crew comes at a time. Hull only.
 - **Drones at a hull are smaller than at a wreck**, at the living hull too, so that they hide neither your ship nor the crosshair.
+- **The drone is a machine** (`gen/shipkit/repairdrone.js`), redrawn on 27 December: the first, lapped plates and four jointed arms,
+  read as a grasshopper. It is a small service tug, a squat white body banded in one orange, a lamp in its nose, one welding arm, a
+  coil of plate, and two thrusters that swing. *(Ruling: one model at the living hull and at every wreck. They are the hull's own
+  old repair machines, which it makes from its own plate and never stopped making; no word of the story changes.)* Its thrusters
+  swing and burn by the way it is really driven, so ahead of it as it brakes; its arm folds as it goes and reaches as it welds. At a
+  ship each keeps a quarter of it, over the wing, clear of the crosshair and the bars, and goes from place to place there; the
+  weld's flash is under half as wide as it was. Still two draws (its jets are in the sparks' one), and 536 triangles a drone with
+  its lights where there were 538.
 - **You alone are mended** *(Ruling: a crew has one ship's worth to give, and sharing it out would need a rule on the screen)*.
 - **What tells you**: the drones and their sparks on your hull, the hull bar climbing, and one line in the comms the first time in
   a run; the gate's is a second line under "Warp gate open", the first time you are hurt as one opens. The run remembers what was said.
 - **Old saves**: one with the graft fitted has the wreck drones in its place.
 - **Balance**. The difficulty limits fly with no story done: the fights are the same to the last bit as before it (`simtrace.mjs`).
-  Measured by `tests/tools/storygifts.mjs`, @M@
+  Measured by `tests/tools/storygifts.mjs`, the same
+  seeds with and without:
+
+  | Pilot | With none | The gate's 5% | The wreck drones | Both |
+  |---|---|---|---|---|
+  | Average, whole runs from sector 4 (120 runs): sectors won | 297 of 414 | 297 | 297 | 297 |
+  | Good, whole runs from sector 4 (60 runs): sectors won | 397 of 428 | 397 | 397 | 397 |
+  | Average, a wreck field begun at 40% of the hull (360 fights): won | 61.1% | 61.9% | 62.2% | 63.6% |
+  | The same, breaking off to a wreck when under half | 45.0% | | 49.4% | 50.3% |
+
+  Whole runs, the measure first chosen, show nothing: these pilots start most sectors whole and are shot down within one. The
+  hull is mended, by 0.01 to 0.04 of a whole one a run, and never where it would have saved them. The last two rows were added
+  after that, to find where the gifts do matter: fights begun hurt, which an ordinary run seldom gives these pilots. There the
+  relic alone is worth 1.1 fights in 100, and 4.4 to the pilot who breaks off (who wins less than one who fights on, with it or
+  without). Both together are worth 2.5 and 5.3: that last is past the 5 in 100 aimed at for the relic, which by itself is under it,
+  and the gate's 5% is the owner's figure, so the amounts stand. A difference of a point is a handful of fights and may be chance.
+  These are scripted hands, not people; what a careful player gains is not measured. Wreck fields are about 15 sectors in 100.
 
 ### PR 7, step 1: the ship's model
 

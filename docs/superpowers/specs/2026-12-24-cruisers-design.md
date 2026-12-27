@@ -415,7 +415,7 @@ conversion"). Where this page and `docs/mockups/bloom-cruiser/README.md` differ,
 
 **The numbers settled:**
 
-- **Four raiders, not six, and a wave seven tenths its size** (`IN_ALL` in `crescent.js`, `CRESCENT_WAVE` in `run.js`), with no elite lead and none of the
+- **Four raiders, not six, and a wave seven tenths its size** (0.65 since build 5) (`IN_ALL` in `crescent.js`, `CRESCENT_WAVE` in `run.js`), with no elite lead and none of the
   ships a boss-less last wave adds. With six and the wave at its plain size, an incursion's step into a boss-less sector came to 1.28 to 1.32
   where 1.23 is allowed. Now it is 1.16 at most, and that sector weighs what it did before the Crescent (attrition 1.78, 1.81 and 1.89 of the
   reference against 1.80, 1.83 and 1.90). No band was moved.
@@ -449,3 +449,82 @@ goes for it first, the step would be 1.45 to 1.49. The flown fights are why the 
 same run: 6.7 and 2.0; budget 12). In the step it adds 0.02 ms to a sector's 0.04, a tenth of the busiest boss's fight.
 
 **It comes in clear of every body**, a little round from the way it is called where one lies there; a raider in its gate holds its fire until it is clear.
+
+## Build 5: the Crescent's defences (`crescent-guns`, 2026-12-26)
+
+The owner, on its film: "Crescent is good as it is, but it can't really defend itself right? Should we add some defenses to it." How it looks,
+hauls and wakes stays. It had two fixed spitters, of which 0.5 to 0.7 bore on a place near it on average, and none on half of all places.
+`npm run shot -- crescent-guns`, `npm run film -- crescent-guns <out>`; the plan is `docs/superpowers/plans/2026-12-26-crescent-guns.md`.
+
+| File | What it holds |
+|---|---|
+| `src/gen/warships/crescent.js`, `crescentkit.js`, `src/gen/crescentplan.js` | Six spitters that turn (two at the stern, two on each horn's flanks), nine thorns a horn |
+| `src/sim/crescentthorns.js` | The thorns' rules (`THORN`); `src/sim/crescent.js` steps them, `src/sim/wing.js` has a squadmate dodge them |
+| `src/render/crescentview.js`, `src/audio/crescent.js` | Barrels as the sim turns them, the light along a horn, two sounds |
+| `tests/crescentguns.test.js` | What bears where, the warning and the throw, a silent horn, no safe place, muzzles where they are drawn |
+
+- **Spitters:** 2.3 bear on a place near it on average; at 140 and 250 off, two or more on at least 93 places in 100 and one on all. Each fires every
+  2.6 s (1.15 before). Two shot off one flank leave that side one at most.
+- **Thorns:** every 7 s at the least, 0.9 s for the light to run up the horn and 0.35 s held, nine thorns of 8 at 210 a second, within 500. They close on one
+  place in a row 44 wide, so one or two land. The aim is laid as the light reaches the tip: a turn worth 3 to 5 units a second across the row leaves
+  them; along it, 15 to 30. A horn with both winches off is silent, and so is one its own hull hides you from.
+- **What made room:** the wave it leads, from 0.7 of its size to 0.65. The raiders (four) and every band stand as they were.
+- **Broken first** (the reckoning the model does not use), an incursion's worst sector read by `incursion` comes to 2.27 of the reference (Compact) and 2.43
+  (Hegemony), against 2.28 and 2.43 before.
+- **The model counts its thorns on the strict side:** `barb`'s share of nine is near two, where one is usual.
+
+**The wave flown** (`crescentfight`, as above, 60 fights a cell; won in 100, before in brackets):
+
+| Pilot | Sector 3, Compact | Hegemony | Sector 6, Compact | Hegemony | Sector 10, Compact | Hegemony |
+|---|---|---|---|---|---|---|
+| Weak | 83 (87) | 85 (88) | 62 (62) | 60 (58) | 65 (57) | 58 (58) |
+| Average | 98 (98) | 95 (93) | 92 (92) | 88 (92) | 93 (90) | 88 (83) |
+| Good | 100 (98) | 100 (100) | 100 (100) | 100 (100) | 100 (100) | 100 (98) |
+
+**Harm from the ship itself, a fight** (its spitters, and now its thorns 2 to 11 of it): weak 178 to 292 (79 to 156 before), average 98 to 161 (42 to 75),
+good 64 to 102 (26 to 46): about twice what it was. The scripted pilots keep 250 to 400 off and the thorns seldom reach them there;
+they are for whoever sits by its winches.
+
+## Build 6: the Crescent's own brood, and its charge (`crescent-charge`, 2026-12-26)
+
+The owner: "If no wrecks are nearby, make it so it creates the bloom creatures straight from its back - pack of 3 at a time. Also make it have this
+sequence where it turns to face us, both peaks shoot a beam together and it goes for us." `npm run shot -- crescent-charge`,
+`npm run film -- crescent-charge <out>`; the plan is `docs/superpowers/plans/2026-12-26-crescent-charge.md`.
+
+| File | What it holds |
+|---|---|
+| `src/sim/crescentbrood.js` | The pack's rules (`PACK`) |
+| `src/sim/crescentcharge.js` | The charge's rules (`CHARGE`, `BEAM`): the turn, the wind-up, the run, the spent spell, what burns |
+| `src/gen/warships/crescent.js`, `src/gen/crescentplan.js` | Its two peaks and two engines as parts that come off, the light's path up each horn |
+| `src/render/crescentbeams.js`, `crescentview.js`, `src/audio/crescent.js` | The beams, the horns lighting, the gate and lids; six sounds |
+| `tests/crescentcharge.test.js` | Every rule below |
+
+- **The brood:** five seconds with no wreck in reach or on a line, and the gate glows and parts for 1.6 s; three skimmers come out 0.55 s apart. A pack
+  every 28 s, never while any of its brood live, nor while ships of the wave have still to come in. In the gate they take double. The first two packs pay a woken wreck's share, those after nothing
+  at all: no credits, no combo, no drops. The gate shot off ends it. All of them die with the ship.
+- **The charge:** the first 16 s after it comes, then every 38 s down to 20 as its hull goes, never under 14. Its mark is 240 to 820 off, with no body or
+  great hull between. It swings at 0.42 a second (its spitters still firing; past 9 s it gives up), winds up for 1.8 s, and runs at 115.
+- **The beams** leave the peaks and meet 430 ahead. Each is 6 wide and does 12, the point 15 wide, the hull 16, at most one of them each 0.7 s. They
+  are fixed to the ship, which turns 0.035 a second at most as it runs, and not at all after who is out of its way. A cruise aside as the horns are
+  lit, or a boost 0.4 s into the run from 640 off, takes nothing.
+- **Spent:** six seconds adrift, flank lids and gate open, spitters quiet, and all that lands on it does double.
+- **Shot off:** a peak is a beam less, both a charge without beams; an engine is a quarter off its pace. Each takes twice its own hull off the ship.
+- **What made room:** each spitter fires every 3.2 s (2.6 before). Its wave and every band stand as they were.
+- **The middle of the screen** says BREAK ASIDE only with it 2.4 s from you or less.
+
+**The wave flown** (`crescentfight`, 60 fights a cell; won in 100, Build 5's in brackets). The scripted pilots never dodge a charge:
+
+| Pilot | Sector 3, Compact | Hegemony | Sector 6, Compact | Hegemony | Sector 10, Compact | Hegemony |
+|---|---|---|---|---|---|---|
+| Weak | 88 (83) | 87 (85) | 75 (62) | 60 (60) | 63 (65) | 57 (58) |
+| Average | 100 (98) | 98 (95) | 95 (92) | 85 (88) | 92 (93) | 90 (88) |
+| Good | 100 (100) | 100 (100) | 98 (100) | 100 (100) | 98 (100) | 100 (100) |
+
+**By ship**, an average pilot at sector 6, Compact and Hegemony (60 fights; 30 before): Interceptor 97 and 97 (97, 97), Gunship 95 and 83 (80, 77),
+Tendership 88 and 92 (77, 90), Nightjar 98 and 98 (97, 97), Mattock 87 and 73 (57, 73), Switchblade 95 and 98 (87, 97), Shepherd 95 and 95 (87, 97),
+Ironclad 92 and 82 (80, 93).
+
+**Harm from the ship itself, a fight** (spitters, thorns and the charge, 13 to 80 of it): weak 208 to 326 (178 to 292 before), average 105 to 213 (98 to
+161), good 59 to 112 (64 to 102). Its brood adds 1 to 41. It runs 0.9 to 4.3 times a fight and lands 0.2 to 1.6 of them.
+
+**Drawn** (`gpuframe`, High, ratio 2): the Crescent at work 5.6 ms (5.7 before); in mid-charge 5.3 to 5.4 with its beams, 5.2 to 5.5 without. Low 1.3 to 1.4.
