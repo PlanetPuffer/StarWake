@@ -2,17 +2,25 @@
 // safe spot round it:
 //
 //   node tests/tools/walkerfight.mjs [--who never,average,good] [--sectors 5,8,12] [--fights 24] [--from 0] [--biomes desert,ice (the gantry's: desert,rocky)]
-//     [--ships wayfarer,gunship] [--guns pulse,rail] [--launchers seeker,lance] [--seconds 300] [--by] [--hits 1.4] [--wing] [--walker keep] [--plan 2]
+//     [--ships wayfarer,gunship] [--guns pulse,rail] [--launchers seeker,lance] [--seconds 300] [--by] [--hits 1.4] [--wing] [--walker keep] [--plan 2] [--set sweep.hold=1.9,sweep.damage=140]
 //   node tests/tools/walkerfight.mjs --spots [--sectors 5] [--down] [--walker keep]
 //
 // The first flies scripted pilots at it (tests/walkerkit.js) and prints, a line for each kind of pilot, ship, gun and sector: the
 // share they won, died in, and neither within `--seconds`; the middle win's lowest shield and hull; the middle fight's seconds.
-// `--launchers`: the secondaries flown, the pilot turning from one that is empty to one that is loaded (a seeker alone; no ship takes two of a kind). `--walker`: which (the siege gun). `--plan`: so many of the Keep's guns shot out first, side by side; 1: the gantry's beam gun, 2: and a turret. `--hits`: its damage's scale tried in place of its own (walkerfight.js walkerHits). `--wing`: with a wing called. `--by`: what a fight cost them by the walker and by crashes. `--spots`: what a ship circling at each of 28 places loses in a
+// `--launchers`: the secondaries flown, the pilot turning from one that is empty to one that is loaded (a seeker alone; no ship takes two of a kind). `--walker`: which (the siege gun). `--plan`: so many of the Keep's guns shot out first, side by side; 1: the gantry's beam gun, 2: and a turret. `--hits`: its damage's scale tried in place of its own (walkerfight.js walkerHits). `--set`: numbers of its own attacks tried in place of its table's. `--wing`: with a wing called. `--by`: what a fight cost them by the walker and by crashes. `--spots`: what a ship circling at each of 28 places loses in a
 // minute, in whole shields and hulls, standing or (`--down`) on its knees ('hill': one a gun of yours has no shot from). Long sets go on GitHub: `npm run remote -- walkerfight`.
-import { GROUNDS, biomesOf, fightWalker, heldAt, shootsFrom } from '../walkerkit.js';
+import { GANTRY } from '../../src/sim/walkergantry.js';
+import { GREAT_GUN } from '../../src/sim/walkergreatgun.js';
+import { KEEP } from '../../src/sim/walkerkeep.js';
 
 const args = process.argv.slice(2), has = (name) => args.includes(`--${name}`);
 const opt = (name, fallback) => { const i = args.indexOf(`--${name}`); return i < 0 ? fallback : args[i + 1]; };
+for (const [, attack, what, to] of opt('set', '').matchAll(/(\w+)\.(\w+)=([\d.]+)/g)) { // before walkerattacks.js reads them
+  const table = { siege: GREAT_GUN, keep: KEEP, gantry: GANTRY }[opt('walker', 'siege')];
+  if (table[attack]?.[what] === undefined) throw new Error(`no ${attack}.${what} of its own`);
+  table[attack][what] = Number(to);
+}
+const { GROUNDS, biomesOf, fightWalker, heldAt, shootsFrom } = await import('../walkerkit.js');
 const list = (name, fallback) => opt(name, fallback).split(',');
 const middle = (xs) => { const s = [...xs].sort((a, b) => a - b); return s.length ? s[Math.floor(s.length / 2)] : NaN; }, mean = (xs) => xs.reduce((a, b) => a + b, 0) / (xs.length || 1);
 const walker = opt('walker', 'siege');
