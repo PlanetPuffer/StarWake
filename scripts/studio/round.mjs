@@ -38,10 +38,11 @@
 //   };
 //
 // `eye` and `look` are places in the model's own drawing (a scene's eye goes from one to the other, and its look if it has two; either may be a function of the second); `things` ([{ model, at }])
-// in place of `model` stands several, at one scale; `keys` are the states it moves through, by the second. What a model's `load`
+// in place of `model` stands several, at one scale; a shot with `outline: true` is their shape alone, black on a pale sky, and one with `picture` (a JPEG's path, cut to the
+// cell's shape already) is that picture; `keys` are the states it moves through, by the second. What a model's `load`
 // gives rides in it here too. `blasts` ([[second, place, size]]) are the game's own explosions. `--stills` draws three pictures of
 // each scene on one sheet, to look at before filming.
-import { mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { FPS, join as joinFilm, rateFor, reel } from '../film/encode.mjs';
@@ -109,7 +110,7 @@ export function laidOut({ rows }, models = []) {
   for (const { title, height, shots } of rows) {
     if (title) y += HEAD;
     const w = Math.floor((WIDTH - GAP * (shots.length - 1)) / shots.length);
-    shots.forEach((s, i) => cells.push({ x: i * (w + GAP), y, w, h: height, ...(i === 0 && title && { title }), says: s.label, shot: { things: stood(s, models), eye: s.eye, look: s.look ?? [0, 0, 0], fov: s.fov ?? 40, zoom: s.zoom ?? 1 } }));
+    shots.forEach((s, i) => cells.push({ x: i * (w + GAP), y, w, h: height, ...(i === 0 && title && { title }), says: s.label, ...(s.picture ? { url: `data:image/jpeg;base64,${readFileSync(s.picture).toString('base64')}` } : { shot: { things: stood(s, models), eye: s.eye, look: s.look ?? [0, 0, 0], fov: s.fov ?? 40, zoom: s.zoom ?? 1, outline: s.outline ?? false } }) }));
     y += height + GAP;
   }
   return { cells, height: y };
