@@ -36,7 +36,7 @@ const inAir = (name) => !/^(cart|load)/.test(name), apart = (p, q) => Math.hypot
 const aloft = ({ here, goes }, k) => here(k) && goes(k);
 const domesOn = (...ids) => ({ ...BASE_STATES.full, spots: { ...Object.fromEntries(Object.entries(BASE_STATES.full.spots).filter(([, s]) => s.id !== 'generator')), ...Object.fromEntries(ids.map((id) => [id, { id: 'generator', level: 1 }])) } });
 /** Bases at peace, and `full` with its domes on other spots, which cover other places to land. */
-const PEACE = [...Object.entries(BASE_STATES).filter(([, s]) => !s.fight), ...[['i2'], ['i4', 'i7'], ['i5', 'i8'], ['i3', 'i5']].map((ids) => [`domes on ${ids}`, domesOn(...ids)])];
+const PEACE = [...Object.entries(BASE_STATES).filter(([, s]) => !s.fight), ...[['i1', 'i2'], ['i3'], ['i4', 'i7'], ['i5', 'i6'], ['i6', 'i8']].map((ids) => [`domes on ${ids}`, domesOn(...ids)])];
 
 test('nothing that moves goes through anything that stands, whatever has been built or broken', () => {
   const { floor, round } = Math, key = (x, y, z) => (floor(x) + 1024) * 4194304 + (floor(y) + 512) * 2048 + floor(z) + 1024, turn = new THREE.Euler(0, 0, 0, 'YXZ'), p = new THREE.Vector3();
@@ -164,6 +164,15 @@ test('nothing that moves crosses the strip where ships run, nor the way in from 
   }
 });
 
+test('no craft turns on the spot in the air', () => {
+  for (const [name, state] of PEACE) for (const c of flying(stood(state).m, inAir)) for (let k = 0; k < ROUND; k++) {
+    const [p, q, r] = [0, 1, 2].map((n) => c.at(k + n)), a = [q[0] - p[0], q[2] - p[2]], b = [r[0] - q[0], r[2] - q[2]];
+    if (![0, 1, 2, 3].every((n) => c.here(k + n)) || Math.min(Math.hypot(...a), Math.hypot(...b)) < 6) continue; // it stands, goes straight up or is gone
+    const turn = Math.abs(Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1]));
+    assert.ok(turn < 1.2, `${name}: ${c.what} turns ${turn.toFixed(2)} at ${q.map(Math.round)}`);
+  }
+});
+
 test('no craft flies through a dome', () => {
   for (const [name, state] of PEACE) for (const c of flying(stood(state).m, inAir)) for (let k = 0; k < ROUND; k += 0.5) {
     const p = c.at(k);
@@ -177,7 +186,7 @@ test('its places in the picture are the way it was given, to half a unit', () =>
 });
 
 test('the glows are drawn by night only; none in a fight, and on Low nothing is made till it is High', () => {
-  const life = createLife(new THREE.Texture()), eye = { position: new THREE.Vector3(0, 300, 500) }, { top } = stood(BASE_STATES.full), fog = new THREE.Color();
+  const life = createLife(new THREE.Texture()), eye = { position: new THREE.Vector3(0, 300, 500) }, { top } = stood(BASE_STATES.full), fog = { color: new THREE.Color(), near: 700, far: 2150 };
   const drawn = (state, quality, lamps) => { inOneGo(life.showing(state, [[0, 210, 0, 1, '#ffffff', 0]], top, quality)); life.update(1, eye, quality, lamps, fog, 900); return life.object.visible ? life.object.children.filter((o) => o.visible).map((o) => o.name) : []; };
   const movers = life.object.children.find((o) => o.name === 'movers');
   assert.deepEqual(drawn(BASE_STATES.full, 'low', 0), []);

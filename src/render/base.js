@@ -308,7 +308,7 @@ export function* buildBase(gfx, clock) {
       for (const { near, far } of ships) { near.visible = near.position.distanceTo(camera.position) < WHOLE; far.visible = !near.visible; }
       relight();
       world.update(time, camera, quality);
-      life.update(time, camera, bared ? 'low' : quality, LAMPS.value, air.fog.color, gfx.renderer.domElement.height);
+      life.update(time, camera, bared ? 'low' : quality, LAMPS.value, air.fog, gfx.renderer.domElement.height);
     },
     /** How an enemy is drawn to stand out in this light as at noon: { dark, pale } (see playership.js setNight). */
     foes,

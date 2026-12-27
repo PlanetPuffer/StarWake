@@ -7,10 +7,10 @@ import { TAU } from './soup.js';
 
 /** Rows of the picture (movers.js) a craft takes, the keys in them, the seconds from one to the next. */
 export const ROWS = 4, ROUND = KEYS * ROWS, BEAT = 0.75;
-const STEP = 9, FINE = 3, LIFT = 7, TURN = 7, OFF = 4; // units between two points of a way as it is laid and as it is flown, straight up first, keys it turns in, once it is this many off the ground
+const STEP = 9, FINE = 3, LIFT = 7, TURN = 7, OFF = 4, SHARP = 1; // units between two points of a way as it is laid and as it is flown, straight up first, keys it turns in, once it is this many off the ground, the most it turns in two points of a way
 const between = (a, b, v) => Math.min(b, Math.max(a, v)), swing = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-/** The line on the map from `a` to `b` by `via`, bent round `discs` [x, z, r], the last of them for certain: over the others it may have to climb. */
+/** The line on the map from `a` to `b` by `via`, bent round `discs` [x, z, r]. */
 function bent(a, b, via, discs) {
   const line = new THREE.CatmullRomCurve3([a, ...via, b].map((p) => new THREE.Vector3(p[0], 0, p.at(-1))), false, 'centripetal'), n = Math.max(2, Math.round(line.getLength() / STEP));
   const from = line.getSpacedPoints(n).map(({ x, z }) => [x, z]), out = from.map((p) => [...p]), met = [];
@@ -44,6 +44,13 @@ function evenly(line) {
   let i = 0;
   return Array.from({ length: n + 1 }, (_, k) => { const d = (k / n) * far.at(-1); while (i < line.length - 2 && far[i + 1] < d) i++; const f = (d - far[i]) / (far[i + 1] - far[i] || 1); return [0, 1].map((j) => line[i][j] + (line[i + 1][j] - line[i][j]) * f); });
 }
+/** Whether a pilot would fly `line`: no sharp turn in it, and nowhere `barred(x, z)`. */
+const flies = (line, barred) => line.every(([x, z], i) => {
+  if (barred(x, z)) return false;
+  if (i < 2 || i > line.length - 3) return true;
+  const [p, q] = [line[i - 2], line[i + 2]];
+  return Math.abs(swing(Math.atan2(q[0] - x, q[1] - z) - Math.atan2(x - p[0], z - p[1]))) < SHARP;
+});
 /** Each point of `y` no lower than a slope of `steep` down from any other allows. */
 function eased(y, steep) {
   const out = [...y];
@@ -61,10 +68,10 @@ function smoothed(points, wide) {
 }
 /**
  * A way from place `a` to `b` ({ at, gone, yaw: how it stands there, either way about }), a key every BEAT: { at, yaw, pitch, roll, size } each. `high`: how high it is flown, `over(x, z)` the
- * least it may be there; `fast` units a second, `slope` its climb; `ground(x, z)`, for what drives, the height of its road instead.
+ * least it may be there; it goes round the `domes` where that is a way to fly, else over them, and always round the `tower`, never where `barred(x, z)`; `fast` units a second, `slope` its climb; `ground(x, z)`, for what drives, the height of its road instead.
  */
-export function wayFrom(a, b, { fast, slope = 0.5, high, via = [], over, discs = [], ground = null, soft = 5 }) {
-  const flat = ground ? [a.at, ...via, b.at].map((p) => [p[0], p.at(-1)]) : bent(a.at, b.at, via, discs), n = flat.length - 1;
+export function wayFrom(a, b, { fast, slope = 0.5, high, via = [], over, domes = [], tower, barred, ground = null, soft = 5 }) {
+  const flat = ground ? [a.at, ...via, b.at].map((p) => [p[0], p.at(-1)]) : [[...domes, tower], [tower]].map((discs) => bent(a.at, b.at, via, discs)).find((l, i) => i || flies(l, barred)), n = flat.length - 1;
   let line;
   if (ground) line = smoothed(flat.map(([x, z]) => [x, 0, z]), soft).map(([x, , z]) => [x, ground(x, z), z]);
   else {

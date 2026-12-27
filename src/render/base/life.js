@@ -70,7 +70,7 @@ export function* gathering(state, top) {
 /** The life of the base: `noise` its noise's picture. `object` goes into its scene. */
 export function createLife(noise) {
   const object = new THREE.Group(), at = (value) => ({ value });
-  const light = { uTime: at(0), uWays: at(null), uDusk: at(0), uTall: at(1), uFogTone: at(new THREE.Color()), uShip: at(new THREE.Vector3(0, -999, 0)), uWas: at(new THREE.Vector3(0, -999, 0)) };
+  const light = { uTime: at(0), uWays: at(null), uDusk: at(0), uTall: at(1), uFogTone: at(new THREE.Color()), uHaze: at(new THREE.Vector2(700, 2150)), uShip: at(new THREE.Vector3(0, -999, 0)), uWas: at(new THREE.Vector3(0, -999, 0)) };
   const falls = water(noise, light), birds = flock(FLOCKS, BIRDS, light), skin = movingSkin(noise, { uTime: light.uTime, uWays: light.uWays });
   const moving = Object.assign(new THREE.Mesh(new THREE.BufferGeometry(), skin), { name: 'movers', frustumCulled: false, receiveShadow: true });
   const glow = Object.assign(new THREE.Points(new THREE.BufferGeometry(), glowSkin(light)), { name: 'glows', frustumCulled: false, renderOrder: 9 });
@@ -95,14 +95,14 @@ export function createLife(noise) {
       owed = quality === 'low' ? make : null;
       if (!owed) yield* make();
     },
-    /** Each frame drawn: `lamps` 0 by day to 1 by night, `fog` its colour, `tall` the picture's height in pixels. */
+    /** Each frame drawn: `lamps` 0 by day to 1 by night, `fog` the scene's, `tall` the picture's height in pixels. */
     update(time, { position }, quality, lamps, fog, tall) {
       object.visible = !still && quality !== 'low';
       if (!object.visible) return;
       if (owed) { inOneGo(owed()); owed = null; }
       const { uTime, uShip, uWas } = light, gone = Math.min(0.1, Math.max(0, time - uTime.value));
       uTime.value = time; light.uDusk.value = lamps; light.uTall.value = tall;
-      light.uFogTone.value.copy(fog);
+      light.uFogTone.value.copy(fog.color); light.uHaze.value.set(fog.near, fog.far);
       uShip.value.copy(position);
       if (uWas.value.distanceToSquared(position) > 300 ** 2) uWas.value.copy(position); else uWas.value.lerp(position, 1 - Math.exp(-gone / 1.2)); // where you lately were
       glow.visible = lamps > 0.02;

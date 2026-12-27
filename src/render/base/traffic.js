@@ -111,12 +111,12 @@ function* flown(state, top) {
   };
   yield null;
   for (const f of FLIGHTS) {
-    const least = over(f.room > 20 ? f.room : Math.max(8, f.room)), discs = [...domes.map(({ x, z }) => [x, z, DOME_REACH + 12]), [0, 0, 60]];
+    const least = over(f.room > 20 ? f.room : Math.max(8, f.room)), round = { domes: domes.map(({ x, z }) => [x, z, DOME_REACH + 12]), tower: [0, 0, f.pair ? 60 + f.room : 60], barred: (x, z) => x > 180 && Math.abs(z - 268) < 60 };
     // Its round laid twice, not quite alike: it goes them by turns.
     const rounds = [0, 1].map((turn) => f.round.map(([where, wait, high, ...rest], i) => {
       const next = f.round[(i + 1) % f.round.length][0], y = LEVEL + high * (1 + 0.16 * turn), aside = [turn * 34 * Math.sin(i * 2.4 + f.from), turn * 34 * Math.cos(i * 2.4 + f.from)];
       const end = (w, deg) => (w.leaves === undefined ? at[w] : { at: [polar(deg, AWAY)[0], y, polar(deg, AWAY)[1]], gone: true }), via = rest.filter(Array.isArray).map(([x, z]) => [x + aside[0], z + aside[1]]);
-      return { keys: wayFrom(end(where, where.returns), end(next, next.leaves), { ...f, high: y, via, over: least, discs }), wait, gone: where.leaves !== undefined, carry: rest.includes('carry') };
+      return { keys: wayFrom(end(where, where.returns), end(next, next.leaves), { ...f, high: y, via, over: least, ...round }), wait, gone: where.leaves !== undefined, carry: rest.includes('carry') };
     }));
     yield { ...f, rounds, times: Math.max(1, Math.round((ALOFT * ROUND) / rounds[0].reduce((n, { keys }) => n + keys.length, 0))) };
   }

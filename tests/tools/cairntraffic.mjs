@@ -20,6 +20,18 @@ const tops = states.map((state) => { const shade = createShade(); for (const [pi
 const laid = (n) => { const steps = timetable(states[n], tops[n]); let most = 0, all = 0; for (;;) { const t = performance.now(), { done, value } = steps.next(), took = performance.now() - t; all += took; most = Math.max(most, took); if (done) return { sky: value, all, most }; } };
 const flying = (sky) => sky.filter((c) => !c.drives).flatMap((c) => (c.pair ? [c.keys, beside(c, c.pair)] : [c.keys]));
 const goes = (keys, k) => keys[k].size > 0 && far(keys[k].at, keys[(k + 1) % ROUND].at) > 0.01;
+/** The sharpest turn in the air (radians a key), the nearest to the tower's mast above the terraces, and the keys spent over the strip's way in and out. */
+function flown(all) {
+  let turn = 0, mast = 999, strip = 0;
+  for (const keys of all) for (let k = 0; k < ROUND; k++) {
+    const four = [0, 1, 2, 3].map((n) => keys[(k + n) % ROUND]), [[px, , pz], [x, y, z], [qx, , qz]] = four.map((p) => p.at), a = [x - px, z - pz], b = [qx - x, qz - z];
+    if (!four.every((p) => p.size > 0)) continue;
+    if (Math.min(Math.hypot(...a), Math.hypot(...b)) >= 6) turn = Math.max(turn, Math.abs(Math.atan2(a[0] * b[1] - a[1] * b[0], a[0] * b[0] + a[1] * b[1])));
+    if (y > 300) mast = Math.min(mast, Math.hypot(x, z));
+    if (x > 200 && Math.abs(z - 268) < 40) strip++;
+  }
+  return `sharpest turn ${turn.toFixed(2)}, ${mast.toFixed()} from the mast, ${strip} over the strip`;
+}
 /** The four that stand in a row at even gaps for two looks running, how often in the round. */
 function rows(all) {
   let count = 0, before = new Set();
@@ -50,7 +62,7 @@ function judged() {
 names.forEach((name, n) => {
   const { sky, all, most } = laid(n);
   const up = Array.from({ length: ROUND }, (_, k) => flying(sky).filter((keys) => goes(keys, k)).length).sort((a, b) => a - b);
-  console.log(`${name}: ${up[0]} to ${up.at(-1)} on their way, ${up[ROUND / 2]} mostly; ${FLIGHTS.length - sky.filter((c) => !c.drives).length} left out; laid in ${all.toFixed()} ms, ${most.toFixed()} in the longest step; ${sky.filter((c) => c.drives).length} carts`);
+  console.log(`${name}: ${up[0]} to ${up.at(-1)} on their way, ${up[ROUND / 2]} mostly; ${FLIGHTS.length - sky.filter((c) => !c.drives).length} left out; ${flown(flying(sky))}; laid in ${all.toFixed()} ms, ${most.toFixed()} in the longest step; ${sky.filter((c) => c.drives).length} carts`);
   if (names.length < 3) for (const c of sky) { const share = (of) => `${Math.round((100 * c.keys.filter(of).length) / ROUND)}%`; console.log(`  ${c.what.padEnd(10)} ways of ${[...new Set(c.trips.map((t) => Math.round(t.keys.length * BEAT)))].join(', ')} s; on its way ${share((_, k) => goes(c.keys, k))}, gone ${share((k) => !k.size)}`); }
 });
 let best = judged();

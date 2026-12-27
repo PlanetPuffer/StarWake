@@ -13,9 +13,8 @@ const about = (a, b, far, y) => (u) => { const t = (a + (b - a) * u) * RAD; retu
 const slow = (from, to) => (u) => from.map((p, i) => p + (to[i] - p) * u);
 
 export const SCENES = {
-  strip: scene('From the strip', 8, 10, 386, slow([262, 207, 274], [268, 211, 273]), [334, 201, 266], 64),
-  up60: scene('60 up, by day', 11, 12, 758, about(68, 60, 500, 262), [0, 245, 40]),
-  up150: scene('150 up, at dusk', 11, 18.9, 357, about(76, 86, 540, 350), [0, 225, 40]),
+  strip: scene('From the strip', 7, 10, 386, slow([262, 207, 274], [268, 211, 273]), [334, 201, 266], 64),
+  up60: scene('60 up, by day', 20, 12, 253, about(68, 60, 500, 262), [0, 245, 40]),
+  up150: scene('150 up, at dusk', 12, 18.9, 359, about(76, 86, 540, 350), [0, 225, 40]),
   city: scene('View city, by night', 10, 22, 243, about(55, 61, 408, 410), [0, 245, 20], 48),
-  bridge: scene("The lift's bridge", 10, 14, 254, slow([60, 236, 510], [36, 238, 520]), [-80, 205, 400], 54),
 };
