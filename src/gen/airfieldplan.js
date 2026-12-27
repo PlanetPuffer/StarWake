@@ -121,7 +121,7 @@ export function planAirfield(terrain, seed, { sites, clear = [], start }) {
       if (!lane) continue;
       return {
         kind: 'airfield', nest: false, x: c.x, z: c.z, approach: 0, pads, clear: [...pads.map((p) => ({ x: p.x, z: p.z, r: p.radius + p.rim })), ...way],
-        targets: [{ role: 'airfield', x: c.x, z: c.z, approach: 0, level }], pieces: [], guards: [], links: [], dome: null, at, lane,
+        targets: [{ role: 'airfield', ...spot(MIDDLE[2], MIDDLE[0]), approach: -yaw, level }], pieces: [], guards: [], links: [], dome: null, at, lane,
       };
     }
   }
