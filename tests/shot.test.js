@@ -2,17 +2,31 @@
 // No browser here: `npm run shot` is run by hand.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { OWNER_PORTS, SHEET, chromeCandidates, findChrome, imageStats, isOwnerPort, parseArgs, pickPort, sheetLayout, sheetTries } from '../scripts/shot-lib.mjs';
+import { OWNER_PORTS, SHEET, chromeCandidates, findChrome, holdHour, imageStats, isOwnerPort, parseArgs, pickPort, sheetLayout, sheetTries } from '../scripts/shot-lib.mjs';
 import { SCENARIOS } from '../scripts/shot-scenarios.mjs';
 
 test('parseArgs: defaults and every option', () => {
   const d = parseArgs(['title']);
   assert.deepEqual([d.scenario, d.side, d.seed, d.sector, d.out, d.port], ['title', 'compact', null, 1, 'shots', null]);
   assert.deepEqual(d.size, { width: 1280, height: 720 });
-  const o = parseArgs(['route', '--side', 'bloom', '--seed=42', '--sector', '9', '--size', '800x600', '--out', 'x', '--port', '5300', '--gpu', '--fonts']);
+  const o = parseArgs(['route', '--side', 'bloom', '--seed=42', '--sector', '9', '--size', '800x600', '--out', 'x', '--port', '5300', '--hour', '17.5', '--gpu', '--fonts']);
   assert.deepEqual([o.scenario, o.side, o.seed, o.sector, o.out, o.port, o.gpu, o.fonts], ['route', 'bloom', 42, 9, 'x', 5300, true, true]);
   assert.deepEqual(o.size, { width: 800, height: 600 });
+  assert.deepEqual([d.hour, o.hour], [12, 17.5]);
+  assert.throws(() => parseArgs(['x', '--hour', '25']), /0 to 24/);
   assert.equal(parseArgs(['--list']).list, true);
+});
+
+test('the hour is held from the moment the page has a game, before it draws', () => {
+  const set = [], day = { set: (...a) => set.push(a) }, window = {};
+  new Function('window', holdHour(18.5))(window);
+  assert.equal(window.starwake, undefined);
+  window.starwake = { day, sim: 1 };
+  assert.deepEqual([set, window.starwake.sim], [[[18.5, false]], 1]);
+  const old = {};
+  new Function('window', holdHour(0, true))(old);
+  old.starwake = { sim: 2 }; // a build from before it had a day
+  assert.equal(old.starwake.sim, 2);
 });
 
 test('parseArgs: refuses bad input with a message', () => {
