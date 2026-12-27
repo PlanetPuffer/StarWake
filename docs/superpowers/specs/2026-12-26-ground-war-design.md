@@ -90,11 +90,12 @@ The mast stands 40 beside the middle lane, the bunker and the gun between the ou
 | Theirs, at your vehicles and stands | 0.2 |
 | Either, at a wall or gate | 0.5 |
 | Anyone's at you or your wing | whole |
-| Great rockets, the arc gun, a walker's shot, a bombing run | their figures are what arrives: no share is taken |
+| Their great rockets, arc gun and walker; a bombing run | their figures are what arrives: no share is taken |
+| Your side's great rockets, arc gun and walker | the same at what you have hit; 0.15 at anything else |
 
 - **Won** when their last place falls, or when their army is spent (no squad to come, no vehicle left) and no gun or bunker of theirs stands; so a pilot who bombs everything alone wins too.
 - **Lost** when your place 1 falls. When your last squad is spent, theirs come on with what they have.
-- **Both armies spent** and posts still standing: you can go on and break theirs. If nothing of theirs has been broken for 60 seconds it is over. You have won if you hold more places than they do **and you and your wing have broken a fifth of their force** (by its share of the pay); else it is lost. Without the second half a pilot who sits out would win a defence, which starts at four places to one.
+- **Both armies spent** and posts still standing: you can go on and break theirs. If nothing of theirs has been broken for 60 seconds it is over. You have won if you hold more places than they do **and you and your wing have broken a fifth of their force** (by its share of the pay; what a bombing run you earned breaks counts as yours); else it is lost. Without the second half a pilot who sits out would win a defence, which starts at four places to one.
 - **There is no clock.** Armies run out of squads instead, and that ends it: 4 to 6 minutes. *(Ruling: "no countdown objectives yet".)*
 - **After it** the gate opens over your end, won or lost. The losers drive back to their end and stand there, guns down, no longer targets.
 
@@ -198,8 +199,8 @@ stand on it. Place 5 is **the town**: a hall, a barracks, a depot and a fuel sto
 people in it: each has 700 hull.
 
 - **Lost when the hall falls.** Each other building lost takes an eighth off the pay for winning.
-- **Won when their squads are spent**: theirs is the finite army, so holding is enough. Your guns are weak alone and strong where you shoot.
-- Only two things can break a town past a whole wall: siege guns, whose shells can be shot down, and the walker's great shell, which you hear coming.
+- **Won when their squads are spent**: theirs is the finite army, so holding is enough, **if you and your wing broke a fifth of their force**, as in section 3; else it is lost. Your guns are weak alone and strong where you shoot.
+- What breaks a town past a whole wall: siege guns, whose shells can be shot down; the walker's great shell, which you hear coming; great rockets, seen as they rise; and stalkers, which leap it.
 
 **The attack, by the minute** (a Hegemony pilot at sector 8)
 
@@ -224,12 +225,12 @@ people in it: each has 700 hull.
 | 4:00 | They are at the wall, the town in reach of their siege guns. Your wing and their fliers in the smoke over it | "They're at the gate!" (once) | |
 | 5:10 | The last tank burns before the gate. The walker, alone, turns and walks away | "They're done. It held." | |
 
-**Stalkers** *(Proposal)* come in the defence alone, from sector 6: one squad in three is three of them. They leap your wall where it still stands (`stalkerleap.js`) and go for the buildings, so the wall is worth holding against tanks and not enough by itself. Nothing in the game sets one down yet.
+**Stalkers** *(Proposal)* come in the defence alone, from sector 6: one squad in three is three of them, by the lanes only (a dropship has room for one). They leap your wall where it still stands (`stalkerleap.js`) and go for the buildings, so the wall is worth holding against tanks and not enough by itself. Nothing in the game drives one yet, and `VEHICLES` has no row for it: hull, speed and gun are for its PR.
 
 ## 6. The walkers
 
 **Today** a walker stands on one planet in seven from sector 5 (the design said one in three; measured over 9,000 runs, about 0.1 a run), and shells something nobody can see.
-From the sixth step of section 14 it stands only in a battle or a yard. That makes them about **two and a half times as common as now** (0.28 a run to 0.11, section 9), and every one has a reason.
+From the sixth step of section 14 it stands on the desert only in a battle or a yard, and from the eleventh everywhere. That makes them about **two and a half times as common as now** (0.28 a run to 0.11, section 9), and every one has a reason.
 
 - **When it comes:** you attack, and it walks out of the haze beside place 5 as you take their second place; you defend, and it sets out with their third squad; both push, with their fourth. It walks its own way at the edge of the strip and
   stops 150 behind the first of their tanks. It is one of three as now: the siege gun mostly the Hegemony's, the gantry mostly the Compact's, the keep the rest.
@@ -271,7 +272,7 @@ From the sixth step of section 14 it stands only in a battle or a yard. That mak
 | **Quick guns** (the flak tank), light, 3 | nothing | six bursts within 450, then a rest | its guns turn to you; black bursts walk up to you | the rest between; low and close, it turns slowly |
 | **Siege gun**, light, 3 | breaks bunkers, walls, buildings, from 420 off | nothing | stands still on its legs; coils light one by one; a slow glowing arc | it cannot run: 2 seconds to pack up; its shells can be shot down |
 | **Rocket rack**, light, 6 | twelve rockets in a ripple over 2.4 seconds on 60 of ground, every 14 seconds | the same, at you, if you are within 350 and have hit it: three lanes, as the rocket carrier's | the slab stands up over the stern, a second; smoke | cross the lanes; hit it as it stands up, or empty: 8 seconds with nothing |
-| **Great rockets**, heavy, 7 | two; each 160 to all within 35: a post's gun and bunker, a wall section, a knot of tanks. Then 40 seconds to load | none, unless you have done it 60 of damage: then the second is for you. It turns slowly (0.6 a second) and flies 130 | the rails rise for 4 seconds, lamps running up them, steam; then a column of smoke | **shoot the rockets on their rails** (60 hull): they blow and take all within 45 with them. In the air: 30 hull, or turn inside it, or your flares |
+| **Great rockets**, heavy, 7 | two; each 160 to all within 35: a post's gun and bunker, most of a wall section, a knot of tanks. Then 40 seconds to load | none, unless you have done it 60 of damage: then the second is for you. It turns slowly (0.6 a second) and flies 130 | the rails rise for 4 seconds, lamps running up them, steam; then a column of smoke | **shoot the rockets on their rails** (60 hull): they blow and take all within 45 with them. In the air: 30 hull, or turn inside it, or your flares |
 | **Arc gun**, heavy, 8 | 45 to one, and it jumps to two more within 45 of it, at half: it breaks up a knot | the same within 160: at you, and from you to a squadmate near you | the horns fill with light for 1.5 seconds, a rising whine | stay over 160; keep your wing apart; its coils stand open on its back, hit twice as hard |
 | **The shield**, heavy, 5 | see below | nothing | a wall of light | |
 
@@ -289,7 +290,7 @@ From the sixth step of section 14 it stands only in a battle or a yard. That mak
 | C. Thrown plates | four plates fly up to where shots come from | lively | from the seat one cannot say why a shot did nothing |
 
 - **A's numbers:** the sheet stops shots, missiles and shells that come at its front, below its top; ships and whatever comes from behind go through. It bursts at 140 of damage in all, from you or your army, for 10 seconds, then stands again; nothing leaks back between hits. So any gun opens it, and none has to.
-  A tank 30 behind its truck: from 60 up and 150 off your shots meet the wall; from 100 up at the same distance they go over it. That is the whole of the lesson. At most one a side.
+  A tank 30 behind its truck: from 60 up and 150 off your shots meet the wall; from 100 up at the same distance they go over it. That is the whole of the lesson. At most one in the line; the crawler's guard has its own.
 - **What it is in the code:** `fireStop` in `world.js` asks `domes.js` alone today. A flat, moving stop is a second kind of the same thing (a place, a facing, a width, a height), which bursts by the same rule: not a dome with exceptions. And **who is stopped must go by side**: today all fire of computer-flown ships, your side's too, is `owner: 'enemy'`, and `fireStop` lets it through every dome that is not yours. So your army's shells would pass this wall and the town's dome.
 
 **The bunker** stays as in the first round: a low dome of concrete with a lit gun slit, 260 hull, two light guns within 300 to one side only.
@@ -322,7 +323,7 @@ a mast with two rings of light that beat. It drives in with the first squads and
 - **The flares are the game's own**: `capitalflares.js` throws a capital's when three missiles come, four times a battle, 25 seconds apart. It counts only `owner: 'enemy'` missiles aimed at a part on a capital, so what throws, whose missiles count, what counts as aimed at it, from which racks and by what numbers are handed in; the rest is the same code, picture and sound. The crawler's have no last throw, as a battle is longer.
 - **It pays** as eight tanks do in the shared half, a part shot off as half a tank.
 - **Yours** *(Ruling: "the same holds for your own side's crawler")*: the same parts and guard. From sector 8 one lot of theirs in three, and their great rockets, go for it. Alone it holds for **at least 90 seconds** and then falls; the comms say so twice, at half and at a quarter
-  ("The crawler's taking hits. We could use you back there."). Lost, two of your squads never set out. In a defence it stands before the town.
+  ("The crawler's taking hits. We could use you back there."). Lost, two of your squads never set out. In a siege's defence it stands beside the town.
 
 ## 8. The walker yard
 
@@ -489,7 +490,7 @@ The yard has the siege rows' ships and guns, two orders (walker first, walker ne
 | `baseguns.js` `spotted`, `baseFire`, `BASE_FIRE`, `SPOTTED_FIRE`; `world.js` `hurt`, where it asks `sim.baseFight` | the base's guns | a file of its own, `spotted.js`, the two numbers handed in; `hurt` asks whoever runs the fight |
 | `basefight.js` `sendFliers`, `aimRaid` and the raids' step, `RAIDS` | its tower and buildings as marks | `groundfliers.js`: the lots, the raids and their shells, with what they go for handed in |
 | `baseships.js` `baseThink`, `far`, `KEEPS` | the way round the tower | the mind stays; where they gather is handed in |
-| `basestands.js` | wall sections and gate on Cairn's ring | the wall in a straight line, from a plan handed in |
+| `basestands.js` | wall sections and gate on Cairn's ring | the wall in a straight line, from a plan handed in; and a side: `world.js` `standThing` makes only your own hulls, and a siege's are the enemy's |
 | `world.js` `fireStop`, `stopAtDome`; `domes.js` | a dome only; whose fire it stops goes by `owner` and `yours` | a stop asks its own side and the shot's side, `blast` too; then a flat, moving stop beside the dome (section 7b). Cairn's domes stop the same shots as before |
 | `capitalflares.js` `createFlares`, `FLARE_RACKS` | a capital's racks and numbers, `cap.design`, `cap.crew`, only the enemy's missiles, only at parts on it | all handed in (section 7c) |
 | `groundcrew.js` `rocketcarrier` | its salvo and its driving in one | the salvo apart, for the rack |
@@ -525,7 +526,7 @@ the price, a quarter and a half more hull, 15 and 30% more fire.
 - **When buying, the first word on the card says what it shoots**: `Ground`, `Air`, `Air and ground`, `Nothing: shields`, in the same place and words as on today's defences *(Owner asked for that)*.
 - **They count within the defences the Homes allow** (4, 10, 18, 26), a heavy one as two. Without that they would add to a full base, and the base alone may not destroy more than 55% at sector 8: it destroys 53 now. So they are another way to spend a place, not more places.
 - **Balance as Cairn's rules have it:** 0.05 of their damage alone, 0.65 at what you hit (`baseFire`). A place in a tank should be worth a place in a field gun: a tank is hit more and can be moved, a gun stands on the wall. `basefight.mjs --base` gets a row with the hall in place of guns, inside the same limits.
-- **Where they stand and drive.** In peace each has its own stand on the open ground by the hall and the gate, in plain sight, crew lamps lit, as the bought ships stand by the strip *(Owner, of the ships)*; not in one row. When a dropship is sent, the way its squad will take is known (`WAYS`), and they drive out to it. **Only the east and the
+- **Where they stand and drive.** In peace each has its own stand on the open ground, in plain sight, crew lamps lit, half by the west gate and the hall, half by the east gate (round from the west one to the east ways takes a tank 104 to 123 seconds, too long; from the east gate 6 to 14), as the bought ships stand by the strip *(Owner, of the ships)*; not in one row. When a dropship is sent, the way its squad will take is known (`WAYS`), and they drive out to it. **Only the east and the
   west gate lie on a way; the other six ways meet plain wall, and the north has no gate.** So they leave by the nearer of those two, go round outside the wall (`sim.terrain.wayTo`, as `reroute` does), and
   stand 60 to 120 before the wall, in the lanes beside the enemy's, never on them. A gate is one solid today: it must open for them, a gap in what stops a vehicle and leaves drawn swung in, and shut behind the last; an open gate stops shots no less. Between landings they go to the next. They never chase beyond the landing ground, and none goes past the brink. What cannot reach its place in time fires from where it is.
 - **Repaired and lost:** hurt, it is mended free when the fight is over. Shot down, it lies burnt where it was, and is one more broken thing: a quarter of its price makes it whole, the yard mends it in its turn, or you salvage it for a quarter. Hall broken: those that stand still fight, none can be bought or mended. **Their hulls are fought for:** attackers' tanks shoot whichever stands nearest.
@@ -552,9 +553,9 @@ Those marked **W** edit `world.js`: one at a time. Each is for one builder, and 
 | 8 | **W. The heavy hull and its shield**, both navies: the flat stop | a new vehicle, in the armies and at Cairn | middle |
 | 9 | **W. Great rockets and arc gun** | two more | middle |
 | 10 | **W. The command crawler**, its parts, flares and guard; yours and theirs | a fight in the battle | middle |
-| 11 | **Defence on the front line**, and what losing costs; lava, ice, rocky | the third role, four kinds of planet | middle |
+| 11 | **W. Defence on the front line**, and what losing costs; lava, ice, rocky | the third role, four kinds of planet | middle |
 | 12 | **W. The siege, attack**: wall, gate, town, dome (the design of section 5 first) | | large |
-| 13 | **The siege, defence**: your town; the stalkers | | middle |
+| 13 | **W. The siege, defence**: your town; the stalkers | | large |
 | 14 | **The Motor hall at Cairn**: the building, what is bought, how it stands there | your own vehicles in sight | middle |
 | 15 | **W. They fight**: out by the gate, their places, lost and mended, measured | | middle |
 | 16 | **W. The walker yard**, and what a wrecked one means | | large |
