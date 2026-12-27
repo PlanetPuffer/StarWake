@@ -15,7 +15,7 @@ import { LANE_RADIUS, LANE_TIME, lanePoint, layLane, openShot, shellAt, shellMee
 import { CAPITAL_ARRIVAL, CAPITAL_GRIND } from './capital.js';
 import { segmentSphereHit } from './collision.js';
 import { CRESCENT_FROM } from './crescent.js';
-import { GREAT_GUN, LAMP, armCruiser, braking, breakUp, breechOf, comeApart, isSmallGun, isSpoiled, makeCruiser, waitOf } from './cruiser.js';
+import { GREAT_GUN, LAMP, armCruiser, breakUp, breechOf, comeApart, isSmallGun, isSpoiled, makeCruiser, waitOf } from './cruiser.js';
 import { ROLE_STATS } from './ai.js';
 import { createBreach } from './breach.js';
 import { createDamageable, loseHull } from './damage.js';
@@ -30,9 +30,12 @@ export const NAVY_FROM = 4;
 /**
  * The Bombard's great gun in a wave: a shot every `every` s (the first `first` s after it is here), for `harm` before the
  * sector's scale, down a lane `reach` long. It goes its way after its mark at `pace` till it is `off` from them, then round them, side on, its deck rolled to you (`lean`: a tangent; over one, right over for one under it), and from
- * `turns` s before its breech opens swings its gun after its mark at `swing` radians a second.
+ * `turns` s before its breech opens swings its gun after its mark at `swing` radians a second; over the last `brake` of them it slows
+ * to a stand, and lies so till the shot has gone, so that its lane starts at its muzzle and lies still.
  */
-export const SIEGE = Object.freeze({ every: 15, first: 13, harm: 60, off: 380, turns: 6, swing: 0.24, lean: 1.5, reach: 2200, pace: 28 });
+export const SIEGE = Object.freeze({ every: 15, first: 13, harm: 60, off: 380, turns: 6, swing: 0.24, lean: 1.5, reach: 2200, pace: 28, brake: 4 });
+/** The share of its pace Bombard `c`, leading a wave, may make, its next shot near: none from the moment its breech opens. */
+export const braking = (c) => (breechOf(c).alive && !c.unmarked ? Math.min(1, Math.max(0, (c.wait - GREAT_GUN.charge) / SIEGE.brake)) : 1);
 /** What a lamp's light leaves of a hit on the ship it covers, one of its wave within LAMP.reach. */
 export const COVER = Object.freeze({ takes: 0.7 });
 /** A free lamp's burn: one from the ship every `gap` s, a lamp's own every `every`, the first `first` s after it is here, down a line as lineshot.js has it. */
@@ -208,7 +211,7 @@ export function createWaveCruiser(world) {
         const mark = markFor(c, sim, 'siege', { seen: world.sees(c), may: anywhere, squad: true });
         if (mark && c.unmarked) { // found again: it stops to fire, as for any shot
           c.unmarked = false;
-          c.wait = GREAT_GUN.charge + GREAT_GUN.brake;
+          c.wait = GREAT_GUN.charge + SIEGE.brake;
         } else if (mark) {
           holdMark(c, 'siege', sim.time);
           c.wait = GREAT_GUN.charge;

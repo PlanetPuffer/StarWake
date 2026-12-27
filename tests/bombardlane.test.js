@@ -7,7 +7,7 @@ import { Vector3 } from 'three';
 import { lanePoint, shellAt } from '../src/sim/broadside.js';
 import { CAPITAL_KEEP, bodyGap } from '../src/sim/bodyclear.js';
 import { CAPITAL_ARRIVAL, CAPITAL_SPEED } from '../src/sim/capital.js';
-import { CRUISER_PACE, GREAT_GUN, braking } from '../src/sim/cruiser.js';
+import { CRUISER_PACE, GREAT_GUN } from '../src/sim/cruiser.js';
 import { squadronSim } from './handskit.js';
 import { DT, arena, controls, openSpace } from './simkit.js';
 import { battleSector, capitalsOf, launched } from './battlekit.js';
@@ -82,12 +82,12 @@ test('with nobody it can see, it goes on after where you were, and stops to fire
 });
 
 
-test('stopping to fire close by a planet, it is not thrown out of its place', () => {
+test('about to fire close by a planet, it is not thrown out of its place', () => {
   const { sim } = battle('compact', 3), c = sim.cruisers.find((k) => k.design === 'bombard'), was = new Vector3();
   const way = c.flight.velocity.clone().normalize(), radius = 200;
   let planet = null, most = 0;
   for (let i = 0; i < 60 / DT && c.shots < 1; i++) {
-    if (!planet && braking(c) < 1) { // square in its way, as near as it may come to one
+    if (!planet && c.wait < GREAT_GUN.charge + 4) { // square in its way, as near as it may come to one
       planet = { kind: 'planet', pos: c.flight.position.clone().addScaledVector(way, radius + 200), radius, harm: radius };
       planet.pos.addScaledVector(way, CAPITAL_KEEP - bodyGap(c.hull, c.flight.position, c.flight.quaternion, planet));
       sim.bodies.push(planet);

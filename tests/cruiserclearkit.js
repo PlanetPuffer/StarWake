@@ -4,7 +4,8 @@
 import { Vector3 } from 'three';
 import { hullGap, shipHit } from '../src/sim/boss.js';
 import { isSpent } from '../src/sim/crescentcharge.js';
-import { GREAT_GUN, braking } from '../src/sim/cruiser.js';
+import { GREAT_GUN } from '../src/sim/cruiser.js';
+import { braking } from '../src/sim/cruiserwave.js';
 import { DT, controls } from './simkit.js';
 import { wreckSim } from './wreckkit.js';
 
