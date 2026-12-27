@@ -169,6 +169,8 @@ import { HURT_SHARE, KILL_COUNTS, LAST_HULL, RADIO_GAP, createRadio } from './ra
 import { createOnAir } from './voices/onair.js';
 import { createVoyage } from './voyage.js';
 import { HULL_ROOM, HULL_TOUGH, clearOfHull, createWound, planWound, woundMission, woundStart } from './wound.js';
+import { createWreckCrews } from './wreckcrews.js';
+import { gateMends } from './litgate.js';
 import { NO_AID, createAid } from './aid.js';
 import { answeredRoom, createOrders, extraShips, liftControls } from './bayorders.js';
 import { createRepairs } from './battlerepairs.js';
@@ -221,7 +223,7 @@ export const EVENT_TYPES = [
   'quarterAsked', 'quarterGiven', 'quarterRefused', 'calledOut', 'challengeTaken', 'challengePassed', 'challengeOff', 'challengeWon', 'rivalHolds',
   'warpIn', 'arrived', 'wingOut', 'wingLeaving', 'wingDown', 'allyRetreat', 'allyDocked', 'allyLaunched', 'callout', 'recording',
   'distress', 'freighterSafe', 'freighterLost',
-  'tenderArrive', 'tenderDocked', 'beaconLit', 'droneMend',
+  'tenderArrive', 'tenderDocked', 'beaconLit', 'droneMend', 'crewMend',
   'convoyArrive', 'convoySafe', 'convoyThrough', 'convoyLost',
   'courierArrive', 'courierCharge', 'courierDown', 'courierJump',
   'formUp', 'duelOver', 'droneDown', 'wakeClaim', 'wakeRise', 'wakeStop', 'boostRefill', 'tendril', 'tendrilSlip', 'gunTaken', 'rogueRaid', 'stationWarn', 'stationHeld', 'stationLost', 'standDown', 'baseBroken', 'towerWarn', 'towerLeft', 'gunsLay', 'baseShips', 'towerDown', 'baseBlast', 'baseFell',
@@ -1243,7 +1245,9 @@ export function createSim({
     waveTotal: escort ? escort.attacks.length : defend ? defend.attacks.length : interception ? interception.attacks.length : waves.length,
     duel: null,         // a squadron duel's state (see duelfight.js createDuelFight), else null
     tame: sector?.tame === true, // the repair drones at the wrecks know you (voyage.js dronesTame): drawn (render/drones.js) and spoken of, and nothing in the fight
-    lit: sector?.lit === true, // the old road's beacons are lit (voyage.js roadLit): what is drawn beside the gate (render/gatebeacon.js), and nothing in the fight
+    lit: sector?.lit === true, // the story's first beacon is lit (voyage.js roadLit): so is every gate of the road, which mends you as you pass (litgate.js)
+    said: [...(sector?.said ?? [])], // what the comms have told of the story's gifts this run: 'gate', 'crew' (voyage.js voyageAfter)
+    wreckCrews: null, // the wrecks' drones as they come to mend you (see wreckcrews.js); null without that relic, or with no wreck here
     gate: null,         // { pos, normal, radius, hole } once the boss is down; a warp hole (`hole`) once a fleet battle is lost (see directBattle)
     objective: null,    // on a surface in a run: its ground targets, { total, left, done }
     // On a surface: where props and the mimics' spots keep out, [{ x, z, r }]: the start's, the landmark's and the
@@ -2079,6 +2083,7 @@ export function createSim({
     if (sim.home) sim.home.count = came.length;
   }
   const beacon = lighting ? createBeacon(sim, { emit, flee }) : null, wound = wounded ? createWound(sim, { emit, flee }) : null;
+  if (sector?.mends && derelictHulks.length > 0) sim.wreckCrews = createWreckCrews(sim, { emit });
   if (escort) arriveConvoy(); // and an escort's convoy beside you
   if (interception) arriveCourier(); // and an intercept's courier at its route's start
 
@@ -10996,9 +11001,11 @@ export function createSim({
   function openGate(hole = false, { pos, normal } = { pos: findGateSpot(), normal: null }) {
     normal = normal?.clone() ?? player.flight.position.clone().sub(pos);
     if (normal.lengthSq() < 1e-6) forwardOf(player.flight.quaternion, normal).negate();
-    sim.gate = { pos, normal: normal.normalize(), radius: GATE_RADIUS, hole };
+    const lit = sim.lit && !hole, mends = lit && player.dmg.hull < player.dmg.hullMax && !sim.said.includes('gate');
+    sim.gate = { pos, normal: normal.normalize(), radius: GATE_RADIUS, hole, lit, given: 0 };
     if (!hole) sim.phase = 'gate';
-    emit({ type: 'gateOpen', pos: pos.clone(), hole });
+    if (mends) sim.said.push('gate');
+    emit({ type: 'gateOpen', pos: pos.clone(), hole, ...(mends && { mends }) });
   }
 
   /** The step from `from` to `to` passes through the gate's ring (either way). */
@@ -11898,6 +11905,7 @@ export function createSim({
     player.stormed = stormy(player.flight.position);
     if (sim.smoke) stepClouds(dt);
     if (sim.trail) stepWake(dt);
+    sim.wreckCrews?.step(dt);
     const ridden = hostsOf(sim.enemies, 'leech'); // a ship a leech rides (see latch.js) boosts to shake it off, and one a Tether holds to break free, unless stunned (a rider's host is limp, then the Bloom's)
     const reeled = new Set();
     for (const e of sim.enemies) if (e.ai?.held) reeled.add(e.ai.held);
@@ -12095,7 +12103,9 @@ export function createSim({
     if (twist === 'salvage') driftSalvage(dt);
     stepPickups(dt);
     // Only a ship still alive at the end of its step warps: one that died crossing the ring stays dead.
-    if (sim.gate && player.alive && !player.landing && crossesGate(_prevPos, player.flight.position)) {
+    const through = sim.gate !== null && player.alive && !player.landing && crossesGate(_prevPos, player.flight.position);
+    if (sim.gate?.lit && player.alive && !player.landing) gateMends(sim.gate, player.dmg, through ? 0 : player.flight.position.distanceTo(sim.gate.pos));
+    if (through) {
       rescue.warped();
       for (const f of sim.freighters) if (f.alive && isCall(f)) freighterSafe(f); // a warp before its jump counts as safe (a convoy is through before the gate opens)
       if (sim.duel && !sim.duel.over) sim.duel.over = 'left'; // through the way out, the duel not decided

@@ -628,6 +628,7 @@ export function messageFor(ev, sim) {
     case 'orderRefunded': return { news: news('bad', `NOT SENT · ${ev.amount} CREDITS BACK`) };
     case 'decoysOut': return ev.first ? { news: news('plain', 'OUR CAPITAL THREW DECOYS') } : null;
     case 'flaresOut': return ev.first ? { news: news('plain', 'OUR CAPITAL THREW FLARES') } : null;
+    case 'crewMend': return { news: news('good', 'THE WRECK\'S DRONES ARE MENDING YOUR HULL') };
     case 'dronesMended': return ev.first ? { news: news('good', `OUR DRONES MENDED A ${ev.role === BAY ? 'BAY' : 'GUN'}`) } : null;
     case 'rivalHeals': return { news: news('plain', 'THEIR CREWS MEND DAMAGED PARTS') };
     case 'salvaged': return ev.first ? { news: news('money', `OUR TUG BROUGHT IN A WRECK · +${ev.credits} CREDITS`) } : { kit: pickupNote({ kind: 'credits', credits: ev.credits }) }; // then as a chip is
@@ -766,7 +767,7 @@ export function messageFor(ev, sim) {
       if (ev.snare) return { news: news('good', 'WARP GATE OPEN') };
       if (ev.breakOff) return { news: news('plain', 'BREAK OFF HOLE ASTERN · LEAVE IF YOU MUST') };
       if (ev.hole && sim.duel) return null; // lost with no room astern all duel long: the comms have said the way out is open
-      return ev.hole ? { news: news('plain', 'WARP HOLE OPEN · OR STAY AND FIGHT', { ends: true }) } : { turn: turn(SMALL, 'plain', 'WARP GATE OPEN') };
+      return ev.hole ? { news: news('plain', 'WARP HOLE OPEN · OR STAY AND FIGHT', { ends: true }) } : { turn: turn(SMALL, 'plain', 'WARP GATE OPEN', ev.mends ? 'Its light mends your hull' : undefined) };
     case 'pickup': return { kit: pickupNote(ev, sim.ship?.side) };
     case 'supply': return { kit: supplyNote(ev.id, ev.stowed, sim.ship?.side) };
     case 'distress': return { news: news('bad', distressText(ev), { ends: true }) };

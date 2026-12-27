@@ -10,7 +10,6 @@ import { markOf } from './mapplaces.js';
 import { PLATE, drawWarMap } from './warmap.js';
 import { bloomHeld } from '../sim/territory.js';
 import { RELICS } from '../sim/storyrelics.js';
-import { TWISTS } from '../sim/twists.js';
 import { SIDE_MARKS } from './sidemarks.js';
 
 const FADE = 0.6; // seconds the cards take to fade in, as they can be chosen
@@ -43,9 +42,9 @@ function place(button, c, i, { k }) {
  * purchase; `update(dt)` each frame while it shows; `choose(i)` picks card `i` (a number key, see frontmapmodel.js
  * routeKey), which calls `onChoose(card, way)` once the cards can be chosen, `way` the map's with the card's own place on
  * it (mapplaces.js markOf); a click on an offer calls `onBuy(id)` then
- * too, or `onRefused()` where it can't be bought; with `key` the gate key's button is under the shop, and calls `onRedraw()`; with `moves` (graft.js graftMoves) the graft's, one a move, each calling `onGraft(move)`; your base picked calls `onVisit()`, or under attack `onDefend(attack, way)`, and `again` puts the same up after it; `hide()` takes it down.
+ * too, or `onRefused()` where it can't be bought; with `key` the gate key's button is under the shop, and calls `onRedraw()`; your base picked calls `onVisit()`, or under attack `onDefend(attack, way)`, and `again` puts the same up after it; `hide()` takes it down.
  */
-export function createRouteScreen(root, { onChoose, onBuy, onVisit, onDefend, onRefused, onRedraw = () => {}, onGraft = () => {} }) {
+export function createRouteScreen(root, { onChoose, onBuy, onVisit, onDefend, onRefused, onRedraw = () => {} }) {
   let state = null;
   let way = [];      // the sectors flown, as the map has them (frontmapmodel.js routeMapView)
   let marks = [];    // where each card's sector would be on it
@@ -103,20 +102,18 @@ export function createRouteScreen(root, { onChoose, onBuy, onVisit, onDefend, on
     return strip;
   }
 
-  /** Relic `id`'s one use, under the shop: `uses`, each `[name, what it does]`, a button each. */
-  function relicOffer(parent, id, uses) {
-    el('h3', 'route-shop-title', parent, RELICS[id].name.toUpperCase());
-    for (const [name, use] of uses) {
-      const button = el('button', 'route-offer route-redraw', parent);
-      button.type = 'button';
-      el('span', 'route-offer-name', button, name);
-      el('span', 'route-offer-held', button, 'Once a run');
-      button.addEventListener('click', () => { if (state?.open()) use(); });
-    }
+  /** The gate key's one use, under the shop. */
+  function keyOffer(parent) {
+    el('h3', 'route-shop-title', parent, RELICS.gatekey.name.toUpperCase());
+    const button = el('button', 'route-offer route-redraw', parent);
+    button.type = 'button';
+    el('span', 'route-offer-name', button, 'Redraw the route');
+    el('span', 'route-offer-held', button, 'Once a run');
+    button.addEventListener('click', () => { if (state?.open()) onRedraw(); });
   }
 
   return {
-    show(dealt, base, warning, sector, shop, map, ship, again = false, key = false, moves = []) {
+    show(dealt, base, warning, sector, shop, map, ship, again = false, key = false) {
       const cards = [...dealt, base], delay = again ? AGAIN_DELAY : ROUTE_DELAY;
       state = createRouteState(cards, delay);
       way = map.way;
@@ -175,8 +172,7 @@ export function createRouteScreen(root, { onChoose, onBuy, onVisit, onDefend, on
       front.appendChild(detail);
       showCard(null);
       const strip = shopStrip(shop, body);
-      if (key) relicOffer(strip, 'gatekey', [['Redraw the route', onRedraw]]);
-      if (moves.length > 0) relicOffer(strip, 'graft', moves.map((m) => [`${TWISTS[m.twist].name}: from ${m.from + 1} to ${m.to + 1}`, () => onGraft(m)]));
+      if (key) keyOffer(strip);
       el('p', 'route-hint', box, `CLICK A DESTINATION OR PRESS 1–${cards.length}`);
     },
     setShop,

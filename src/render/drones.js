@@ -1,7 +1,8 @@
 // The repair drones (the story design, Part 4 and "The wound, in 2"): what the living hull grew, still at work on every
 // wreck, up to CREW to one, from the first run. They scatter behind it as you come near, until the second chapter is done
-// (`sim.tame`): then they stay, and turn their lights to you. In that chapter's own sector they shut the hull's wound and
-// come to mend your ship (sim/wound.js `mending`). They are only drawn, so nothing can aim at one, hit it or fly into it:
+// (`sim.tame`): then they stay, and turn their lights to you; and with the relic some of a crew leave it to mend your ship
+// (sim/wreckcrews.js). In that chapter's own sector they shut the hull's wound and come to mend yours (sim/wound.js
+// `mending`). They are only drawn, so nothing can aim at one, hit it or fly into it:
 // each goes by a formula of the time, from one spot on its work to the next. Two draws whatever their number: them, and
 // their sparks.
 import * as THREE from 'three';
@@ -17,8 +18,10 @@ import { paintsOf, shipMaterial } from './kitship.js';
 export const CREW = 8, MOST = 40, AT_WOUND = 20;
 /** You are this near a wreck's drone and it is off, for this long after you have gone. */
 export const SHY = 150, SHY_FOR = 3;
-const MENDERS = 3, MENDED = 2; // come to a ship of yours, and the ships they come to at once
-const SIZE = 1.5;              // of the kit's drone, 3.5 long
+const MENDERS = 3, MENDED = 2; // come from the wound to a ship of yours, and the ships they come to at once
+const COME = 4;                // of a wreck's crew come to yours
+const SIZE = 1.5, AT_SHIP = 0.36; // of the kit's drone, 3.5 long; and how much of it at a ship's hull
+const AT_WELD = 0.62;          // a spark there, of 3.2 at a wreck
 const STAND = 2.2;             // off what it works on
 const JOB = 6;                 // spots a gang does round one place
 const LIT = 1, DARK = 0.12, HAILS = 2.6; // its lamps at work, hidden, and turned to you
@@ -136,6 +139,22 @@ export function createDrones(sim, root, drawnAt) {
     return burst < 0.55 ? 0.35 + 0.65 * rand(i, Math.floor(time * 24)) : 0;
   }
 
+  /** Where the `k`th of `n` drones works over a ship `radius` big, drawn at `at`, into `_eye`: round it, clear of it, never still. */
+  function over(at, radius, k, n, time) {
+    const a = (k / n) * 6.28 + 0.9 + 0.5 * Math.sin(time * 0.8 + k * 2), r = radius * 0.75 + 1;
+    return _eye.set(Math.cos(a) * r * 1.25, Math.sin(a) * r * 0.75, -0.4 + 1.5 * Math.sin(time * 0.6 + k * 2.4)).applyQuaternion(at.quaternion).add(at.position);
+  }
+  /** How hard the `k`th sparks at a ship's hull. */
+  const welds = (k, time) => (fract(time * 1.3 + k * 0.37) < 0.6 ? 0.3 + 0.5 * rand(k, Math.floor(time * 24)) : 0);
+
+  /** Drone `d`, the `k`th of its crew, `share` of the way from its work to your ship drawn at `at`, in a low arc. */
+  function comes(d, k, at, share, time) {
+    const s = ease(share), far = d.pos.distanceTo(over(at, sim.player.radius, k, COME, time));
+    d.pos.lerp(_eye, s).addScaledVector(UP, Math.sin(Math.PI * s) * Math.min(14, far * 0.12));
+    facing(_way.copy(at.position).sub(d.pos), _turn);
+    d.lit = LIT;
+  }
+
   /** Off behind its wreck `w` as you come; or, tame, turned to you. */
   function minds(d, w, you, time, dt) {
     const near = you && d.pos.distanceToSquared(you) < SHY * SHY;
@@ -203,10 +222,15 @@ export function createDrones(sim, root, drawnAt) {
     object: bodies,
     drones,
     sync(time, dt, camera) {
-      const you = sim.player.alive ? drawnAt(sim.player)?.position ?? sim.player.flight.position : null;
+      const yours = drawnAt(sim.player) ?? sim.player.flight, you = sim.player.alive ? yours.position : null, crews = sim.wreckCrews;
       let i = 0;
       for (let w = 0; w < wrecks.length; w++) for (let k = 0; k < crew; k++, i++) {
-        const d = drones[i], spark = work(d, i, wrecks[w], k, time, 7 + 4 * rand(i, 1));
+        const d = drones[i], spark = work(d, i, wrecks[w], k, time, 7 + 4 * rand(i, 1)), share = crews && k < COME ? crews.out[w] : 0;
+        if (share > 0) {
+          comes(d, k, yours, share, time);
+          write(i, d, share === 1 ? welds(k, time) : 0, dt, camera, SIZE * (1 + (AT_SHIP - 1) * ease(share)), AT_WELD);
+          continue;
+        }
         minds(d, wrecks[w], you, time, dt);
         write(i, d, spark, dt, camera);
       }
@@ -228,13 +252,12 @@ export function createDrones(sim, root, drawnAt) {
           for (let k = 0; k < MENDERS; k++, i++) {
             const d = drones[i], s = ease(v.near);
             if (!at || v.near === 0) { d.placed = false; d.pos.copy(st.flight.position); write(i, d, 0, dt, camera, 0); continue; }
-            const a = (k / MENDERS) * 6.28 + 0.9 + 0.5 * Math.sin(time * 0.8 + k * 2), r = v.ship.radius * 0.75 + 1.7;
-            _eye.set(Math.cos(a) * r * 1.25, Math.sin(a) * r * 0.75, 0.7 + 1.5 * Math.sin(time * 0.6 + k * 2.4)).applyQuaternion(at.quaternion).add(at.position);
+            over(at, v.ship.radius, k, MENDERS, time);
             hullSpot(st, closed, k * 5, 0, _a);
             d.pos.copy(_a.pos).lerp(_eye, s);
             facing(_way.copy(at.position).sub(d.pos), _turn);
             d.lit = LIT;
-            write(i, d, s > 0.95 && fract(time * 1.3 + k * 0.37) < 0.6 ? 0.3 + 0.5 * rand(k, Math.floor(time * 24)) : 0, dt, camera, SIZE * 0.62 * Math.min(1, v.near * 4), 1);
+            write(i, d, s > 0.95 ? welds(k, time) : 0, dt, camera, SIZE * AT_SHIP * Math.min(1, v.near * 4), AT_WELD);
           }
         }
       }

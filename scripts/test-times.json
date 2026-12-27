@@ -271,7 +271,7 @@
 "tests/friendly.test.js":1.1,
 "tests/frontmap.test.js":1.4,
 "tests/fusion.test.js":2.3,
-"tests/gatebeacon.test.js":2.7,
+"tests/firstbeacon.test.js":2.7,
 "tests/gateclear.test.js":43.5,
 "tests/gear.test.js":1.6,
 "tests/ghost.test.js":8.5,

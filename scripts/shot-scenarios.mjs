@@ -6254,22 +6254,18 @@ export const SCENARIOS = {
       { call: `(() => { document.querySelector('.route-redraw').click(); return document.querySelector('.route-redraw') ? 'FAIL: still there' : 'ok'; })()` }, FRAMES(60), { wait: 1500 }, { shot: 'redrawn' },
     ],
   },
-  'gate-beacon': {
-    describe: 'the gate beacon beside an ordinary gate as it opens (a boss-less sector 5): dead, then lit as it fires and burning on, under a dark, a bright and a red sky, and over every open ground and a city',
+  'gate-ring': {
+    describe: 'the gate of an ordinary sector (a boss-less sector 5) as it opens: before the first chapter, then lit, the light a third round, nearly round and settled, under a dark, a bright and a red sky',
     steps: ({ side }) => {
       const story = (done) => `voyage: { ...starwake.run.voyage, heard: 4, done: ${done} }`;
-      const opens = { call: `(() => { const sw = starwake; for (let i = 0; i < 150 && !sw.sim.gate; i++) { sw.sim.killAllEnemies(); sw.advance(2); } return sw.sim.gate ? 'ok' : 'FAIL: no gate, ' + sw.sim.phase; })()` };
-      const seen = (name, done) => (done ? [FRAMES(66), { shot: `${name}-fires` }, FRAMES(240), { shot: `${name}-burns` }] : [FRAMES(66), { shot: `${name}-dead` }]);
+      const opens = { call: `(() => { const sw = starwake; for (let i = 0; i < 150 && !sw.sim.gate; i++) { sw.sim.killAllEnemies(); sw.advance(2); } const { gate, player: { flight: f } } = sw.sim; if (!gate) return 'FAIL: no gate, ' + sw.sim.phase;
+        f.position.copy(gate.pos).addScaledVector(gate.normal, 110); f.velocity.set(0, 0, 0); f.throttle = 0; f.quaternion.setFromUnitVectors(new f.position.constructor(0, 0, -1), gate.normal.clone().negate()); return 'ok'; })()` };
       return [
         ...launchRun(side, 5), ...invincible,
         ...Object.entries(SKIES).flatMap(([sky, seed]) => (sky === 'dark' ? [0, 1] : [1]).flatMap((done) => [
           { call: JUMP(5, `{ boss: null, planet: false, twist: null, battle: null, capital: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: ${seed}, ${story(done)} }`, `starwake.sim.lit === ${done === 1}`) },
-          opens, ...seen(sky, done),
+          opens, ...(done ? [FRAMES(34), { shot: `${sky}-third` }, FRAMES(50), { shot: `${sky}-round` }, FRAMES(120), { shot: `${sky}-stays` }] : [FRAMES(60), { shot: `${sky}-before` }]),
         ])),
-        ...[...OPEN_BIOMES, 'city'].flatMap((biome) => [
-          { call: JUMP(5, `{ boss: null, twist: null, battle: null, capital: null, ${story(1)} }`, 'starwake.sim.lit') },
-          ...SURFACE(biome), { call: TARGETS_DOWN }, opens, ...seen(biome, 1).slice(2),
-        ]),
       ];
     },
   },

@@ -24,7 +24,7 @@ import { createCapitalFight } from './capitalfight.js';
 import { createScramble } from './scramble.js';
 import { createFinisherView } from './finisher.js';
 import { createGate } from './gate.js';
-import { beaconShapes, createFirstBeacon, createRoadBeacon } from './gatebeacon.js';
+import { beaconShapes, createFirstBeacon } from './firstbeacon.js';
 import { createDrones, droneShapes } from './drones.js';
 import { createHullLight, hullShapes } from './livinghull.js';
 import { createSnareView } from './snare.js';
@@ -190,8 +190,9 @@ export function* buildView(sim, gfx, base = null) {
   const gate = createGate();
   root.add(gate.object);
   const walker = sim.walker ? createWalkerView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000), effects) : null;
-  yield* beaconShapes();
-  const beacon = base && !sim.baseFight ? null : sim.mission?.kind === 'beacon' ? createFirstBeacon(sim, root, gate) : createRoadBeacon(sim, root);
+  const lighting = sim.mission?.kind === 'beacon';
+  if (lighting) yield* beaconShapes();
+  const beacon = lighting ? createFirstBeacon(sim, root, gate) : null;
   yield* droneShapes();
   yield* hullShapes(sim);
   const drones = base ? null : createDrones(sim, root, (ship) => actors.meshOf(ship)), hullLight = createHullLight(sim, root);
@@ -245,8 +246,7 @@ export function* buildView(sim, gfx, base = null) {
     smoke?.handle(ev);
     switch (ev.type) {
       case 'gateOpen':
-        gate.show(sim.gate);
-        beacon?.open(ev, time);
+        gate.show(sim.gate, time);
         break;
       case 'closeCall': closeRoll.kick(ev.side); break;
       case 'pickup': {
