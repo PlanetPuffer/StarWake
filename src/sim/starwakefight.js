@@ -69,7 +69,7 @@ const WHO = 'The Starwake', SAYS = 'Hold still.', ROAD_SAYS = 'It is dark here. 
 const BUCKETS = 12, SHOT_LIFE = 2.5; // (of its slow shots in Communion)
 
 /**
- * The duel in `sim` against `foe`, armed here. `io`: `emit`; `clears()` what it has in the air is gone; `empties()` so are the sector's rocks and bodies; `burn(share)` you lose that share of a stock ship's full hull; `spend()` that, and all your own goes out too; `hunted()` a
+ * The duel in `sim` against `foe`, armed here. `io`: `emit`; `clears()` what it has in the air is gone; `empties()` so are the sector's rocks, its sun and its planets, and `returns()` has sun and planets again, everybody back by them as they were then; `burn(share)` you lose that share of a stock ship's full hull; `spend()` that, and all your own goes out too; `hunted()` a
  * homing missile of yours is close on it; `flares()`; `leap(to)` and `clear(from, to)` its blink; `plan(main, second)` its ship so armed; `second(stats, shot)` fires its second gun, whether it could;
  * `lightFires(shade, shot)` its light fires; `arc()` its arc burst strikes; `takes()` whether its clamp can hold you; `strike(k)` lobs shell `k` of its strike; `dart(pos, vel, life, bundle)` one of a breath's shots flies; `bursts(at)` one of its stars does; `star(at)` one stands there that will charge, and any shot brings down; `twin(at, facing)` your violet self stands there, a real ship: it is returned, and `unmakes(it)`; `board()` it is yours, and you fly it; `rng` its own stream; `answers`: the only ones it may give (a measurement's).
  */
@@ -84,7 +84,7 @@ export function createStarwakeFight(sim, foe, io) {
   let changes = 0;
   const gun = { main: null, second: null, next: null }, s = {
     outrun: false, change: 'none', t: 0, nextAt: CHANGE.every, hold: 0, trigger: 0, held: false,
-    mode: 'fight', until: 0, sign: 1, shunned: 0, under: 0, lull: Infinity, leg: 'in', legT: 0, side: 1, high: 0.5, tailRest: 0, tailed: 0, arc: 0, reaches: 0, tow: 0, strain: 0, over: 0, surge: 0, cloaked: 0, burnt: 0, burn: 0, silenced: 0, falters: 0, emp: 0, lays: false, bucket: 0, bucketT: 0, pressed: false, spent: false, inWake: false, wander: 0,
+    mode: 'fight', until: 0, sign: 1, shunned: 0, under: 0, lull: Infinity, leg: 'in', legT: 0, side: 1, high: 0.5, tailRest: 0, tailed: 0, arc: 0, reaches: 0, tow: 0, strain: 0, over: 0, surge: 0, cloaked: 0, burnt: 0, burn: 0, silenced: 0, falters: 0, emp: 0, lays: false, bucket: 0, bucketT: 0, emptied: false, pressed: false, spent: false, inWake: false, wander: 0,
   };
   const OVERDRIVE = { id: 'overdrive', stats: statsFor('overdrive', PILOT.kit.level), active: 0, cooldown: Infinity }; // (as a kit's module: the world runs it down and its fins glow)
   const phases = [0, 1, 2, 3].map(() => rng.range(0, 2 * Math.PI));
@@ -526,7 +526,8 @@ export function createStarwakeFight(sim, foe, io) {
       trail.broken = true; // (nothing joins where it was to where it stands)
     },
     mends: (part) => { const { hull, hullMax } = foe.dmg; if (share() > LAST.at + 1e-6) foe.dmg.hull = Math.max(hull, Math.min(COMMUNION.most * hullMax, hull + part * hullMax)); },
-    empties: io.empties,
+    empties() { s.emptied = true; io.empties(); },
+    homes() { if (s.emptied) io.returns(); s.emptied = false; },
     fires: (pos, vel) => io.dart(pos, vel, SHOT_LIFE, null),
   };
   /** The sky opens: nothing else is in the air, and nothing marks it. */
@@ -583,6 +584,7 @@ export function createStarwakeFight(sim, foe, io) {
     for (const { shell, serial } of road.stars.stars) if (shell?.active && shell.serial === serial) sim.ordnance.kill(shell);
     foe.hidden = s.cloaked > 0;
     dark = null;
+    opened.homes(); // (cut short)
     road.end();
   }
   /** Your violet self is shot down. */
@@ -762,6 +764,8 @@ export function createStarwakeFight(sim, foe, io) {
     },
     /** Whether it is yours now, and you fly it down the road. */
     get aboard() { return m.beaten >= END.aboard; },
+    /** Whether the sun and planets are gone, for Communion's sky. */
+    get emptied() { return s.emptied; },
     /** Whether the sector has no edge: on that road, and under the open sky. */
     get endless() { return this.aboard || road.communion.on; },
     /** Its controls this step. */

@@ -949,6 +949,7 @@ export function* buildActors(sim, root, shade = null) {
       case 'jawsSlam': effects.debris(ev.pos, 10); ordnance.shockwave(ev.pos, 24); break;
       case 'emp': ordnance.emp(ev.pos, ev.radius); break;
       case 'arcBurst': ordnance.shockwave(ev.pos, ev.radius); effects.sparks(ev.pos, true, 'strong'); break; // your side ability's ring
+      case 'starwakeHome': for (const entry of ships.values()) entry.prevPos.add(ev.by); break; // everybody at once elsewhere, and nobody has moved
       case 'blink': // a phase blink leaves and lands, and is nowhere between
         effects.warpFlash(ev.from);
         effects.warpFlash(ev.to);

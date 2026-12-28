@@ -118,11 +118,13 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
   root.add(dust.object);
   yield;
   return {
-    /** Whether the stars are drawn: not while Communion's sky lies over all of it (starwakesky.js); and once it has, there is no body nor cloud left before them. */
-    hide(hidden) {
+    /** Whether the stars are drawn: not while Communion's sky lies over all of it (starwakesky.js); and whether the bodies and clouds before them are, which its light then lies over. */
+    hide(hidden, emptied) {
       backdrop.object.visible = !hidden;
-      if (hidden) for (const { object } of [clouds, star, ...planets]) object.visible = false;
+      for (const { object } of [clouds, star, ...planets]) object.visible = !emptied;
     },
+    /** What of the bodies and clouds is seen through comes before anything else that is. */
+    sinks() { for (const { object } of [clouds, star, ...planets]) object.traverse((o) => { o.renderOrder -= 10; }); },
     /** Its lights down by the share `k`: what stands before Communion's light is dark. */
     dim(k) { for (const [light, full] of lights) light.intensity = full * (1 - k); },
     /** Its stars bent where `bends(eye, out)` says they are (warshipview.js). */
@@ -200,6 +202,7 @@ export function* buildView(sim, gfx, base = null) {
     forgetSky.push(gfx.bake(tile));
     yield WAIT;
   }
+  if (itsSky) world.sinks();
   const itsMany = itsSky && createStarwakeMany(sim, root, itsSky);
   const itsWake = sim.starwake ? createTrailView(root, ITS_WAKE) : null; // the Starwake's you fight (starwakefight.js)
   const drawWake = (alpha) => {
@@ -371,7 +374,7 @@ export function* buildView(sim, gfx, base = null) {
     if (itsSky) {
       itsSky.update(dt, camera, gfx.renderer.domElement.height);
       itsMany.update(dt, poseOf(sim.player).position, camera);
-      world.hide(itsSky.covers);
+      world.hide(itsSky.covers, sim.starwake.emptied);
       world.dim(itsSky.look.dark);
     }
     drawWake(alpha);

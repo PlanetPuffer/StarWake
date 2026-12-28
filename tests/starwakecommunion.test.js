@@ -186,3 +186,30 @@ test('a shot of yours finds the real one without a lock; you lost or it beaten, 
   step1(lost);
   assert.ok(!lost.c.on);
 });
+
+test('its light hides the sky it brings back: the same sun and planets, everybody by them as they were when it shut; cut short, they are there too', () => {
+  for (const cut of [false, true]) {
+    const at = opened(), { c, star, sim, you, foe } = at, bodies = [...sim.bodies];
+    assert.ok(bodies.length > 0);
+    on(at, 8, () => c.v >= COMMUNION.shuts - DT);
+    const shut = you.flight.position.clone();
+    on(at, 10, () => c.mode === 'many');
+    assert.ok(sim.bodies.length === 0 && star.emptied);
+    on(at, 20, () => false, { throttle: 1, boost: true });
+    assert.ok(you.flight.position.distanceTo(shut) > 1000);
+    const from = seenAt(at);
+    if (cut) star.beaten();
+    else {
+      for (let k = 0; k < 3; k++) { on(at, 2); star.struck(10); }
+      const events = [];
+      on(at, COMMUNION.homes - DT, () => false, {}, () => assert.equal(sim.bodies.length, 0));
+      from.copy(seenAt(at));
+      on(at, 3 * DT, () => !star.emptied, {}, (evs) => events.push(...evs));
+      assert.equal(events.filter((e) => e.type === 'starwakeHome').length, 1);
+    }
+    assert.deepEqual(sim.bodies, bodies);
+    assert.ok(!star.emptied && you.flight.position.distanceTo(shut) < 6, `${you.flight.position.distanceTo(shut)}`);
+    assert.ok(seenAt(at).distanceTo(from) < 12, `${seenAt(at).distanceTo(from)}`);
+    assert.ok(foe.alive);
+  }
+});

@@ -8,15 +8,15 @@ import { Vector3 } from 'three';
 import { leadTarget } from './ai.js';
 
 /**
- * The sky opens for `turn` s, and `shuts` s in, its folds hide all that was there, which is gone for good: the end of the road is empty but for you two. Then the many stand, for `lasts` s at the most or until the `hits`rd hit, no two within `apart` s. Meanwhile it mends `mends` of its hull a second, to `most` and no further.
+ * The sky opens for `turn` s, and `shuts` s in, its folds hide all that was there. Then the many stand, for `lasts` s at the most or until the `hits`rd hit, no two within `apart` s. Meanwhile it mends `mends` of its hull a second, to `most` and no further.
  * It keeps between `near` and `far` of you, drifting to the heart at `drift`, swaying `sways` (aside, up); struck, it goes `aside` of a turn round you, at up to `speed`.
- * Every `fires` s it fires `shots`, `gap` s apart, at `shot` a second. Then the light, for `light` s, and `rests` s in which it fires nothing yet.
+ * Every `fires` s it fires `shots`, `gap` s apart, at `shot` a second. Then the light, for `light` s, and `rests` s in which it fires nothing yet; `homes` s into it, at its height, when it hides everything, you are both back where the sky shut, under the sun and the planets that were there.
  */
 export const COMMUNION = Object.freeze({
   turn: 13, shuts: 6.2, hits: 3, apart: 1.5, lasts: 40, mends: 0.01, most: 0.32,
   near: 55, far: 150, drift: 14, sways: Object.freeze([34, 15]), aside: 1.15, speed: 190,
   fires: 6, first: 3, shots: 5, gap: 0.16, shot: 190,
-  light: 9.2, rests: 2,
+  light: 9.2, homes: 6.7, rests: 2,
 });
 /** The way to the great eye, the one place in the sky with no star in it, and how far it reaches (radians). */
 export const HEART = Object.freeze(new Vector3(0.05, 0.13, -1).normalize().toArray()), REACH = 0.33;
@@ -59,10 +59,10 @@ export function createCommunion(rng) {
       }
       return true;
     },
-    /** `flight` its own, `you` yours; `tell` `{ stands(at) it is put there, empties(), mends(share), fires(pos, vel) }`. */
+    /** `flight` its own, `you` yours; `tell` `{ stands(at) it is put there, empties(), homes() that sky is back, mends(share), fires(pos, vel) }`. */
     step(dt, flight, you, tell) {
       if (s.mode === 'none') return;
-      const was = s.v;
+      const was = s.v, wasT = s.t;
       s.t += dt;
       s.v += dt;
       if (was < COMMUNION.shuts && s.v >= COMMUNION.shuts) tell.empties();
@@ -83,8 +83,10 @@ export function createCommunion(rng) {
           s.fireAt = s.salvo === 0 ? s.fireAt - (COMMUNION.shots - 1) * COMMUNION.gap + COMMUNION.fires : s.t + COMMUNION.gap;
         }
         if (s.t >= COMMUNION.lasts) go('light');
-      } else if (s.mode === 'light' && s.t >= COMMUNION.light) go('rests');
-      else if (s.mode === 'rests' && s.t >= COMMUNION.rests) s.end();
+      } else if (s.mode === 'light') {
+        if (wasT < COMMUNION.homes && s.t >= COMMUNION.homes) tell.homes();
+        if (s.t >= COMMUNION.light) go('rests');
+      } else if (s.mode === 'rests' && s.t >= COMMUNION.rests) s.end();
     },
     /** How it flies this step: its velocity into `drift`, the way its nose goes into `nose`. */
     flies(dt, flight, you, drift, nose) {

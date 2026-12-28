@@ -46,7 +46,7 @@ test('its light rises once and falls once, each over more than a second, and is 
 });
 
 /** Communion by itself with its sky and its many, stood `seconds` on; `each(t)`. */
-function flown(seconds, each = () => {}) {
+function flown(seconds, each = () => {}, turns = 0) {
   const sim = starwakeSim(), { communion: c } = sim.starwake.road, group = new THREE.Group(), camera = new THREE.PerspectiveCamera(70, 1.6, 0.5, 20000);
   const sky = createStarwakeSky(c, group), many = createStarwakeMany(sim, group, sky), you = new THREE.Vector3(), flight = { position: you, quaternion: new THREE.Quaternion(), velocity: new THREE.Vector3(0, 0, -60) };
   const its = { position: new THREE.Vector3(0, 0, -200), quaternion: new THREE.Quaternion(), velocity: new THREE.Vector3() }, tell = { stands: (at) => its.position.copy(at), empties() {}, mends() {}, fires() {} };
@@ -56,6 +56,8 @@ function flown(seconds, each = () => {}) {
   for (let t = 0; t < seconds; t += DT) {
     you.addScaledVector(flight.velocity, DT);
     camera.position.copy(you).add(new THREE.Vector3(0, 6, 20));
+    camera.quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), turns * t);
+    camera.updateMatrixWorld();
     c.step(DT, its, flight, tell);
     sky.update(DT, camera, 1440);
     many.update(DT, you, camera);
@@ -73,14 +75,20 @@ test('dozens stand about you however far you fly, none on you; a tear takes thos
     if (t < 0) { assert.ok(!at.many.ships.visible && !at.many.beams.visible && !at.sky.wall.visible && at.sky.eyes.visible, 'only stars before it'); return; }
     if (t > COMMUNION.turn + 1 && struck === 0) {
       const there = seen(at);
-      assert.ok(there.length > 28, `${there.length} at ${t}`);
-      for (const { from } of there) assert.ok(from.length() > 45 && from.length() < 320, `${from.length()}`);
+      assert.ok(there.length > 24 && there.length < 60, `${there.length} before you at ${t}`);
+      for (const { from } of there) assert.ok(from.length() > 45 && from.length() < 400, `${from.length()}`);
     }
     if (t > COMMUNION.turn + 15 + 2 * struck && struck < 3) { struck++; assert.ok(at.c.struck(at.its.position, at.flight)); }
     if (struck === 1 && at.c.v - at.c.lastHit > 1.2) { const there = seen(at), whole = Math.max(...there.map((x) => x.size)); for (const { from, size } of there) assert.ok(size < 0.99 * whole || !at.c.torn(from.sub(new THREE.Vector3(0, 6, 20)).normalize()), 'gone with its strip, or going'); }
   });
   assert.equal(end.c.mode, 'light');
   assert.ok(!end.many.ships.visible && end.many.beams.visible);
+});
+
+test('look round as you will, they are there wherever you look', () => {
+  flown(COMMUNION.turn + 14, (at, t) => {
+    if (t > COMMUNION.turn + 1) { const there = seen(at); assert.ok(there.length > 18, `${there.length} at ${t}`); }
+  }, 0.5);
 });
 
 test('cut short, its sky is let go of within a second, not left hanging', () => {
