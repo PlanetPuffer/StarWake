@@ -34,6 +34,8 @@ export const FLIES = Object.freeze({ speed: SHIPS.starwake.speed, turn: SHIPS.st
 /** The one you fight is this much larger than the one you will fly, so that you see it: its hull, what a shot hits of it, and how far apart its wake's bands are. */
 export const SIZE = 1.5;
 export const HIT = SHIPS.starwake.hit * SIZE;
+/** No one hit takes more of your hull than this share, whatever adds to it: a gun its class is weak to, its missile that opens it. */
+export const MOST = 0.4;
 /** Whoever crosses its wake loses this share of a stock ship's full hull a second. */
 export const BURNS = 0.12;
 /** It waits this far ahead of you, speaks, and fires on you from then on (s). */
@@ -84,10 +86,13 @@ export function createStarwakeFight(sim, foe, io) {
   foe.kit.secondaries = [];
   foe.dmg.staying = createStaying(foe.dmg.hullMax, HARDENS.knee, [LAST.at], HARDENS.free);
   f.boost = foe.params.boostMax;
+  you.dmg.hitCap = Math.min(you.dmg.hitCap, MOST);
 
   const say = (text, name = WHO) => emit({ type: 'callout', what: STARWAKE, name, text, foe: true });
   const once = (key, text, name) => { if (!said.has(key)) { said.add(key); say(text, name); } };
   const share = () => foe.dmg.hull / foe.dmg.hullMax;
+  /** At the last of its hull nothing takes more of it, whatever it is about, until the last pass has gone by. */
+  const holds = () => { if (share() <= LAST.at + 1e-6) foe.dmg.staying.seal = Infinity; };
   const inFight = () => you.alive && !you.unseen && !you.landing;
   /** Where it takes you to be, and flying how: `at`, `vel`, your nose `yours` and your `right`; what it last saw while you are unseen. */
   const there = { at: you.flight.position.clone(), vel: new Vector3(), right: rightOf(you.flight.quaternion, new Vector3()), up: upOf(you.flight.quaternion, new Vector3()) };
@@ -401,7 +406,6 @@ export function createStarwakeFight(sim, foe, io) {
       if (s.cloaked > 0) uncloak();
       Object.assign(s, { arc: 0, reaches: 0, tow: 0, over: 0, change: 'none', nextAt: Infinity, held: false });
       if (gun.next) arm();
-      foe.dmg.staying.seal = Infinity; // it holds there
       great.lightOut();
       great.begin(0);
       once('last', LAST_SAYS);
@@ -591,10 +595,11 @@ export function createStarwakeFight(sim, foe, io) {
     },
     /** A shot of its main gun has left it. */
     fires() { fired = true; },
-    /** It has lost `hull`. */
-    struck(hull) {
+    /** It has lost `hull`, to a `shot` or to what burns on it. */
+    struck(hull, shot = true) {
       lostIn[s.bucket] += hull;
-      s.lull = 0;
+      if (shot) s.lull = 0;
+      holds();
     },
     /** A shot of its main gun has hurt you: the acid sprayer's goes on burning. */
     seared() { const g = MAIN[gun.main]; if (g?.burn) { s.burnt = g.burnTime; s.burn = g.burn; } },
@@ -686,6 +691,7 @@ export function createStarwakeFight(sim, foe, io) {
           great.beside(f);
         }
         if (m.elapsed >= SPEAKS) stepUnderWay(dt);
+        holds();
         stepStaying(foe.dmg.staying, dt);
         if (you.alive && !m.done && s.burnt > 0) {
           s.burnt -= dt;

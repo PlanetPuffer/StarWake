@@ -6179,7 +6179,7 @@ export function createSim({
     let r = applyDamage(ship.dmg, passed, mult, (ship.form ? armour : 1) * weak, pastShield, ship === player ? capitalOwn.plated(hitPos, fromDir, burns) : null);
     if (ship === player) r = capitalOwn.spare(r);
     ship.hurtAt = sim.time;
-    if (ship.star) ship.star.struck(r.hullDamage);
+    if (ship.star) ship.star.struck(r.hullDamage, hitPos !== null);
     else if (ship === player && kind === 'acid' && source === starFight?.foe.id) starFight.seared();
     if (ship.lander && r.destroyed) ship.lander.blow = passed / ship.dmg.hullMax; // (how hard: see stalkers.js BAIL)
     if (ship.lander && hitPos && r.hullDamage > 0 && !r.destroyed) tearLander(ship, hitPos, r.hullDamage, by);

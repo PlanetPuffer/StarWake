@@ -15,7 +15,7 @@ export const ANSWERS = Object.freeze([
   Object.freeze({ id: 'beamsurge', after: 25, under: 1, sees: (it) => it.faced >= SURGE.faced, does: (it) => it.surge() }),
 ]);
 /** Its cloak: at so much of its hull lost within `within` seconds, for `lasts`. */
-export const CLOAKS = Object.freeze({ at: 0.035, within: 3, lasts: 3.5 });
+export const CLOAKS = Object.freeze({ at: 0.026, within: 3, lasts: 3.5 });
 /** Its blink: a volley of `harm` at the least, `soon` seconds from it, or fire that has not let it go for `under` s, no more than `lull` between two hits (an arc or a beam is there as it is fired: nobody sees one coming). It leaps so far `aside`, across your nose, toward the flank of yours it is nearer. */
 export const BLINKS = Object.freeze({ soon: 0.3, harm: 30, under: 0.7, lull: 0.3, aside: 85 });
 
