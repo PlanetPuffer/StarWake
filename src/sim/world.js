@@ -107,9 +107,10 @@ import { MINE_DRAG, createOrdnance } from './ordnance.js';
 import { bearsDown, clingsFor, jointsOpen, RAY, stepRay } from './devilfishattacks.js';
 import { RAY_TEARS, standRay } from './devilfishfight.js';
 import { flyRay } from './devilfishflight.js';
-import { GATE, gapTakes, layGate, losePart, stepGateBody } from './gatebody.js';
+import { GATE, gapTakes, layGate, losePart, stepGateBody, strays } from './gatebody.js';
 import { flyGate } from './gateflight.js';
-import { attacking, burnGate, lightFire, ofGate, throughIt } from './gateattacks.js';
+import { attacking, burnGate, ofGate, throughIt } from './gateattacks.js';
+import { lightFire } from './gatehelm.js';
 import { stepGuns } from './gateguns.js';
 import { startBurst, stepBurst, BURST } from './ovarch.js';
 import { GLOB, stepAcid } from './ovarchfight.js';
@@ -6070,7 +6071,7 @@ export function createSim({
       hurt(ship.mount.host, amount * relay, hitPos, fromDir, by, kind, source, ROLE_STATS[ship.role].weak);
       return;
     }
-    const passes = ship.mount && ROLE_STATS[ship.role]?.passes;
+    const passes = ship.mount && !strays(ship) && ROLE_STATS[ship.role]?.passes;
     if (passes) { // a part that breaks, and passes its host a share besides (an Ironmaw's launcher)
       hurt(ship.mount.host, amount * passes, hitPos, fromDir, by, kind, source);
       if (!ship.alive) return;

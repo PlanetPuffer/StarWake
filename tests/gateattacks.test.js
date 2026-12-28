@@ -12,9 +12,10 @@ import { warned } from '../src/sim/bossquarry.js';
 import { GUNS, stepGuns } from '../src/sim/gateguns.js';
 import { bossGrowth, difficulty } from '../src/sim/run.js';
 import { gate as mind } from '../src/sim/gatefight.js';
+import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
 import { flyBoss } from './bossquarrykit.js';
 import { shootOff, still } from './gatekit.js';
-import { ATTACKS, attacked, gate } from './gateways.js';
+import { ATTACKS, SIDES, attacked, flownBy, gate } from './gateways.js';
 import { madeBy } from './madekit.js';
 import { messageFor } from '../src/ui/messages.js';
 import { DT, controls } from './simkit.js';
@@ -62,24 +63,24 @@ function left({ sim, boss }, seconds, each) {
     each(sim, boss, sim.drainEvents().filter((e) => e.type === 'greatgate'));
   }
 }
-/** Its fires still to come to `you`: a wall 140 past burns nobody there any more (the sim lets its next come at 150). */
-const inTheAir = ({ ai }, you) => ai.fire.filter((f) => !f.gone).filter((f) => f.kind !== 'wall' || f.t < FIRE.wall.warns || you.clone().sub(f.at).dot(new Vector3(0, 0, -1).applyQuaternion(f.turn)) + 140 > FIRE.wall.from + FIRE.wall.speed * (f.t - FIRE.wall.warns)).length;
+/** Its fires still to come to `you`: a wall 140 past burns nobody there any more (the sim lets its next come at 150); its three cuts, which stand together, are one attack. */
+const inTheAir = ({ ai }, you) => ai.fire.filter((f) => !f.gone).filter((f, i, all) => f.kind !== 'cut' || all.findIndex((o) => o.kind === 'cut') === i).filter((f) => f.kind !== 'wall' || f.t < FIRE.wall.warns || you.clone().sub(f.at).dot(new Vector3(0, 0, -1).applyQuaternion(f.turn)) + 140 > FIRE.wall.from + FIRE.wall.speed * (f.t - FIRE.wall.warns)).length;
 
-for (const stage of [1, 2]) test(`stage ${stage}: each of its attacks comes, never the same twice running, and never more than ${AT_ONCE[stage - 1]} in the air (but for a lid whoever it was for is out of, as it burns down)`, () => {
+for (const stage of [1, 2, 3]) test(`stage ${stage}: each of its attacks comes, never the same twice running, and never more than ${AT_ONCE[stage - 1]} in the air (but for a lid whoever it was for is out of, as it burns down)`, () => {
   const came = [];
   for (const seed of [3, 4]) {
     const kit = gate({ stage, seed }), own = [];
     let chained = false;
     left(kit, 110, (sim, boss, events) => {
-      boss.dmg.hull = boss.dmg.hullMax * (stage === 1 ? 1 : BOSS_PHASES.greatgate[1].at); // (it stays in this stage, whatever you hit)
-      for (const e of events) if (e.what === 'sign' && !(chained && e.kind === 'filled')) own.push(e.of); // (the hollow barrel's eye taking light is that attack going on)
+      boss.dmg.hull = boss.dmg.hullMax * (stage === 1 ? 1 : BOSS_PHASES.greatgate[stage - 1].at); // (it stays in this stage, whatever you hit)
+      for (const e of events) if (e.what === 'sign' && !(chained && e.kind === 'filled') && !(e.of === 'cuts' && boss.ai.act.many > 1)) own.push(e.of); // (the hollow barrel's eye taking light, and its second and third cuts, are that attack going on)
       chained = boss.ai.act?.chains === true;
       assert.ok(inTheAir(boss, sim.player.flight.position) <= AT_ONCE[stage - 1], `${boss.ai.fire.map((f) => `${f.of} ${f.t.toFixed(2)} of ${f.ends ?? ''}`)} at once`);
     });
     own.forEach((what, i) => assert.ok(i === 0 || own[i - 1] !== what, `the ${what} twice running`));
     came.push(...own);
   }
-  assert.deepEqual([...new Set(came)].sort(), Object.keys(ATTACKS).filter((w) => ATTACKS[w].likes[stage - 1] > 0).sort());
+  assert.deepEqual([...new Set(came)].filter((w) => stage < 3 || w !== 'wall').sort(), Object.keys(ATTACKS).filter((w) => ATTACKS[w].likes[stage - 1] > 0.05).sort()); // (the wall comes in stage 3 for want of others only)
   assert.ok(came.length >= 2 * 7, `${came.length} in 220 s`);
 });
 
@@ -107,22 +108,56 @@ test('whoever its door catches goes through it and is out behind it, hurt by it 
   assert.ok(sim.player.alive);
 });
 
-test('between its attacks its small guns fire, a pair at a time lit before it does; none while an attack shows or burns from its body', () => {
+test('between its attacks its small guns fire, a pair at a time lit before it does; while an attack has its body none in stage 1, and from stage 2 as before and straighter', () => {
   for (const stage of [1, 2]) {
     const kit = gate({ stage, at: new Vector3(0, 0, -700) }), { boss } = kit, lit = [0, 0, 0];
-    let goes = 0;
+    let goes = 0, through = 0;
     boss.ai.guns.forEach((g) => { g.t = 1; });
     left(kit, 60, (sim, b, events) => {
       boss.ai.rest = Math.max(boss.ai.rest, goes < 6 ? 1 : 0);
+      boss.dmg.hull = boss.dmg.hullMax * BOSS_PHASES.greatgate[stage - 1].at; // (it stays in this stage, whatever you hit)
       const busy = boss.ai.act !== null && boss.ai.act.mode !== 'set';
       goes += events.filter((e) => e.what === 'gun').length;
-      if (busy && boss.ai.act.mode === 'do') assert.ok(!events.some((e) => e.what === 'gun'), 'a pair opened up in the middle of an attack');
+      if (busy && boss.ai.act.mode === 'do') through += events.filter((e) => e.what === 'gun').length;
       boss.ai.guns.forEach((g, i) => {
         if (g.fired === 1 && lit[i] !== null) { assert.ok(lit[i] >= GUNS.lit - 3 * DT, `lit ${lit[i].toFixed(2)} s before it fired`); lit[i] = null; }
         if (g.fired === 0) lit[i] = g.lit > 0 ? (lit[i] ?? 0) + DT : 0;
       });
     });
     assert.ok(goes >= 6, `${goes} goes`);
+    if (stage === 1) assert.equal(through, 0, 'a pair opened up in the middle of an attack'); else assert.ok(through >= 2, `${through} goes in the middle of an attack`);
+  }
+  const { sim, boss } = gate({ stage: 2, at: new Vector3(0, 0, -700) });
+  sim.step(DT, controls(sim));
+  sim.player.flight.velocity.setScalar(0);
+  const wide = [false, true].map((busy) => {
+    let most = 0;
+    for (let k = 0; k < 40; k++) {
+      Object.assign(boss.ai.guns[0], { t: 0, fired: 1, lit: 1 });
+      stepGuns(boss, sim, 0, busy, { bolt(ship, from, dir) { most = Math.max(most, dir.angleTo(sim.player.flight.position.clone().sub(from))); }, emit() {} });
+    }
+    return most;
+  });
+  assert.ok(wide[0] > 0.02 && wide[1] < 0.5 * wide[0], `${wide.map((a) => a.toFixed(3))} off, between attacks and during one`);
+});
+
+test('from stage 2 its next attack is not long in coming, whatever it is, and one who flies straight at it cannot keep its door from beginning', () => {
+  for (const stage of [2, 3]) {
+    const kit = gate({ stage, seed: 6 });
+    let waited = 0, signs = 0;
+    kit.sim.plan.arena = BATTLE_ARENA_RADIUS; // (as large as its own sector: at the edge of a small one it could make no room)
+    left(kit, 110, (sim, boss, events) => {
+      boss.dmg.hull = boss.dmg.hullMax * BOSS_PHASES.greatgate[stage - 1].at;
+      signs += events.filter((e) => e.what === 'sign').length;
+      if (boss.ai.act === null || boss.ai.act.mode === 'set') waited += DT;
+    });
+    assert.ok(waited / signs < 4, `stage ${stage}: ${(waited / signs).toFixed(1)} s between them`);
+  }
+  for (const side of SIDES) {
+    const kit = gate({ stage: 2, at: side.clone().multiplyScalar(600) }), to = new Vector3();
+    kit.sim.plan.arena = BATTLE_ARENA_RADIUS;
+    const r = attacked(kit, 'door', { hands: (boss) => flownBy(kit.sim, to.copy(boss.flight.position).sub(kit.sim.player.flight.position).normalize()) });
+    assert.ok(r.began !== null && r.began < 6, `begun after ${r.began?.toFixed(1)} s`);
   }
 });
 
@@ -158,7 +193,7 @@ test('the wingman a slot is for is told of it till it has burnt out', () => {
   assert.ok(told > 60, `${told} steps`);
 });
 
-test('no attack but its door takes it out of the sector, however near the edge you are and wherever you fly', () => {
+test('no attack but its door and its cartwheel, which go over you, takes it out of the sector, however near the edge you are and wherever you fly', () => {
   for (const what of ['lid', 'pinwheel', 'oldwar', 'wall']) {
     const { sim, boss } = gate({ stage: stageOf(what) }), room = 2600, edge = new Vector3(room - 60, 0, 0);
     sim.plan.arena = room;

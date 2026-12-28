@@ -49,16 +49,15 @@ export function attacked({ sim, boss, full }, what, { throttle = 0, out = false,
   for (let k = 0; k < 90; k++) sim.step(DT, controls(sim, { throttle, fire: true })); // (a Nightjar that fires is seen)
   sim.drainEvents();
   if (form) ai.filled = form === 'filled';
+  for (const gun of ai.guns) Object.assign(gun, { t: Infinity, fired: 0 }); // (its small guns are silent: a bolt that hits as the attack does is no part of its blow)
   const act = begin(boss, what, player);
-  let warned = null, began = null, hits = 0, most = 0, lost = 0, way = null, last;
+  let warned = null, began = null, hits = 0, most = 0, lost = 0, way = null;
   for (let t = 0; t < seconds; t += DT) {
     if (out && began !== null && t - began >= late) way = act.fire && ai.fire.includes(act.fire) ? WAYS_OUT[what](sim, boss, act) : null;
     const was = player.dmg.hull;
     sim.step(DT, controls(sim, { throttle, fire: true, ...(way && flownBy(sim, way, boost)), ...hands?.(boss, act) }));
     for (const ev of sim.drainEvents()) if (ev.type === 'greatgate') events.push({ ...ev, t });
-    const lit = act.fire, struck = lit?.struck.get(player.id);
-    const took = struck !== undefined && struck !== last ? (was - player.dmg.hull) / full : 0; // (its hull flown into is none of it)
-    last = struck;
+    const took = ai.fire.some((f) => f.of && f.struck.get(player.id) === f.t) ? (was - player.dmg.hull) / full : 0; // (its hull flown into is none of it)
     if (began === null && act.mode !== 'set') [began, act.chains] = [t, false]; // (one form of the barrel at a time)
     if (took > 0) { hits++; most = Math.max(most, took); lost += took; warned ??= t - began; }
     watch?.({ sim, boss, act, t, took });
