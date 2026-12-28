@@ -172,7 +172,7 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
     came: (ships, _raid, far) => { if (far) posts.came(ships); },
     far: () => (list.length > 1 ? waves.wave > 0 && !waves.breath : landings.length > 1) ? posts.raid() : null, // with the attack's second wave, or a raid's second dropship
     tell: SOONER.raid,
-    ...(posts.looksOut && { soon: (job, port) => emit({ type: 'raidSoon', at: nextRaidAt(job, port) }) }),
+    soon: (job, port) => { if (posts.looksOut) emit({ type: 'raidSoon', at: nextRaidAt(job, port) }); },
     raid: { roles: RAIDS.roles, load: RAIDS.load(sector) / RAIDS.groups(sector), bomb: RAIDS.bomb, aim: aimRaid, port: () => atPort.chance(RAIDS.port), hidden: (to) => to.stand?.kind !== 'tower' && inSmoke(sim.smoke, to.flight.position) },
   }), { fliers } = lots;
   lots.owe(RAIDS.groups(sector));
@@ -317,8 +317,8 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
         lots.leaveOff();
         return;
       }
-      if (waves.breath && !as.always && !lots.pending) return;
-      lots.next(dt);
+      if (waves.breath && !as.always && !lots.pending) lots.hold(waves.next);
+      else lots.next(dt);
     },
   };
 }

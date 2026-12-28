@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { OUTPOSTS, POST_FLOOR, POST_STRIP, onPost } from '../../gen/baseplan.js';
 import { TOWN } from './buildings.js';
 import { LIT, crate, plane } from './craft.js';
-import { L, P, dish, hang, hash, lampAt, mast, rubble, scaffold, within } from './parts.js';
+import { L, P, dish, hash, lampAt, mast, rubble, scaffold, within } from './parts.js';
 import { TAU } from './soup.js';
 
 const { off: Z, long: LONG, half: HALF } = POST_STRIP, LAMPS = 9; // of the strip: its line, how far it goes each way, half its width; its lamps on a side

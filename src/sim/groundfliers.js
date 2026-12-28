@@ -17,6 +17,13 @@ export function createFlierLots({ sim, rng, mix, most, first, every, raid, fly, 
   /** Whether the next raid goes for the trade port: drawn once a raid, as it is told of or sets out. */
   const atPort = () => (port ??= raid.port?.() ?? false);
 
+  /** The next raid told of, once, as it is to come within `tell` s; a lot sent far off comes before it. */
+  function tellOf(wait) {
+    if (!soon || due === 0 || said || away || wait > tell) return;
+    said = true;
+    soon(sent, atPort());
+  }
+
   /** The next lot, once there is room for all of it. */
   function send() {
     const raids = due > 0 && !away;
@@ -65,9 +72,11 @@ export function createFlierLots({ sim, rng, mix, most, first, every, raid, fly, 
     next(dt) {
       gap -= dt;
       if (!next && !away && due === 0 && gap <= tell) away = far();
-      if (soon && due > 0 && !said && gap <= tell) { said = true; soon(sent, atPort()); }
+      tellOf(gap);
       if (gap <= 0) send();
     },
+    /** None comes for `wait` s yet, and what was left of the time till the next runs on after. */
+    hold(wait) { tellOf(wait + Math.max(0, gap)); },
     /** There is nothing left to raid. */
     leaveOff() { for (const e of fliers) e.raid = e.raids = null; },
   };

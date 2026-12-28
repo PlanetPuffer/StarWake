@@ -456,6 +456,9 @@ What it does (`src/sim/baseposts.js`, asked by `basefight.js`). Rulings, and whe
   trees of the plateau.
 - **Its strip's lamps** are a draw of their own for all four, there on Low too: while its shield is to be had they run along the strip in the shields' blue, by day as well; else they stand warm and still; burnt they are out.
 - **Burnt:** the houses cut down and black, two holes in the strip, fires, two columns of smoke that are seen from Cairn. Being mended: scaffolding and a crane, no fire.
+- **Told of in time:** in the breath between two waves no raid comes, but the time till the next is known, so it is told of 10 s ahead there too; the raid at an outpost, still to come, goes first and the base's is told of after it. In a raid's breath,
+  where they do come, it can be less. Each ground told of keeps its own mark till its dropship is down. An outpost broken tells of nothing more from then on.
+- **The edge** is moved out in the air alone: in space a ship is still brought round from 900.
 - **The moods:** the alarm's dark goes on past the wall and reaches the outposts at 8 to 10 s; the quarters dark for what is broken are the town's alone. No beam, rocket or repair craft goes there: like the port it shows its own damage.
 - **Its plane** flies people to the strip and back in the round all traffic goes by, one for each outpost that stands whole; it comes in over Cairn's strip from the west and leaves that way. In a fight there is none.
 - **Solid as drawn**: six boxes in a fight, a small grid each in a take-off, with a grid of their hill's ground (`baseground.js`).

@@ -166,13 +166,13 @@ test('what a craft brings goes with it to where it is for and stays there: it le
   }
 });
 
-/** Whether what `by` names stands in `state`, or is being mended, and (x, z) is right by it. */
 /** The ground, or what stands on it, that whoever walks at (x, y, z) has under them: off the plateau, an outpost's own; on the strip its deck. */
 function underfoot(top, x, y, z) {
-  if (Math.abs(z - STRIP.z) < 18 && y < STRIP_DECK + 2) return STRIP_DECK;
+  if (Math.abs(z - STRIP.z) < STRIP.half + 1 && y < STRIP_DECK + 2) return STRIP_DECK;
   const post = OUTPOSTS.find((o) => Math.hypot(x - o.x, z - o.z) < 62);
   return post ? post.top + POST_FLOOR : Math.max(topAt(x, z), top(x, z));
 }
+/** Whether what `by` names stands in `state`, or is being mended, and (x, z) is right by it. */
 function servedAt(by, x, z, state, reach) {
   if (/^post/.test(by)) return OUTPOSTS.some(({ id, x: p, z: q }) => by === `post${id}` && state.posts?.[id] && !state.posts[id].broken && Math.hypot(x - p, z - q) < 62);
   const near = (p, r) => Math.hypot(x - p.x, z - p.z) < r + reach, thing = state.lots[by] ?? state.spots[by], whole = thing && (!thing.broken || thing.mending);

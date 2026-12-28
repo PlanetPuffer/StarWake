@@ -23,7 +23,7 @@ const LANDS = 2.5;          // s after the last shell is let go of, by when it i
 export function createBasePosts({ sim, emit, down }, { base, posts, stands, landings, rng }) {
   const mine = OUTPOSTS.filter(({ id }) => levelStands(base.posts?.[id]) > 0), at = (side) => stands.posts.find((s) => s.stand.at === postKey(side) && s.alive);
   const lamps = Object.fromEntries(mine.map(({ id }) => [id, 0])); // by side, how long you have been low over its strip; gone once its shield is taken
-  const target = postFor(base, posts), marks = [], landing = { at: new Vector3(), what: 'landing' }, pin = { at: new Vector3(), what: 'post' };
+  const target = postFor(base, posts), marks = [], pin = { at: new Vector3(), what: 'post' };
   let phase = target ? 'waits' : 'none', raiders = [], hits = 0, falling = 0, toldLot = -1;
   const mark = (m, on) => { const i = marks.indexOf(m); if (on && i < 0) marks.push(m); else if (!on && i >= 0) marks.splice(i, 1); };
   function ends(as) {
@@ -64,19 +64,19 @@ export function createBasePosts({ sim, emit, down }, { base, posts, stands, land
       const s = at(target), p = s.flight.position;
       if (Math.hypot(center.x - p.x, center.z - p.z) > NEAR || center.y > p.y + OVER || ++hits <= POST_RAID.stands) return;
       ends('broken');
+      for (const e of raiders) e.raid = e.raids = null; // what they have left is for you
       down(s);
     },
     /** The next dropship sets out in `wait` s for landing ground `ground`, the `n`th; `room`: whether it may. */
     next(wait, ground, n, room) {
-      if (toldLot >= n || wait > SOONER.landing || !room || !mine.some((o) => o.sees.includes(ground))) return;
+      if (toldLot >= n || wait > SOONER.landing || !room || !mine.some((o) => o.sees.includes(ground) && at(o.id))) return;
       toldLot = n;
       const { x, z } = LANDINGS.find(({ id }) => id === ground);
-      landing.at.set(x, sim.terrain.surfaceAt(x, z), z);
-      mark(landing, true);
+      marks.push({ at: new Vector3(x, sim.terrain.surfaceAt(x, z), z), what: 'landing', n });
       emit({ type: 'landingSoon', from: ground });
     },
-    /** Whether the raids on the base are told of. */
-    get looksOut() { return mine.some(({ id }) => id === 'south'); },
+    /** Whether the raids on the base are told of: while the south one stands. */
+    get looksOut() { return Boolean(at('south')); },
     /** The attack is won: what was not broken holds. */
     over() {
       if (phase === 'told' || phase === 'on') ends('held');
@@ -88,8 +88,10 @@ export function createBasePosts({ sim, emit, down }, { base, posts, stands, land
       marks.length = 0;
     },
     step(dt) {
-      const k = landings[toldLot];
-      if (k && (k.phase !== 'glide' || !k.ship.alive)) mark(landing, false); // it is down there, or shot down
+      for (let i = marks.length - 1; i >= 0; i--) {
+        const k = landings[marks[i].n];
+        if (k && (k.phase !== 'glide' || !k.ship.alive)) marks.splice(i, 1); // it is down there, or shot down
+      }
       if (phase === 'on') {
         falling = raiders.some((e) => e.alive && e.raid) ? 0 : falling + dt;
         if (falling > LANDS) ends('held');

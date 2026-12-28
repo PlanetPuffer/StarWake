@@ -174,6 +174,50 @@ test('it tells of a landing on its own side 15 s before the dropship starts, the
   assert.ok(said.every((e) => e.from.includes('west')) && said.length < soon.length);
 });
 
+/** `side`'s outpost broken in `sim` by the shells of a raid at it. */
+function hitAt(sim, side) {
+  const { posts, stands } = sim.baseFight;
+  posts.raid();
+  posts.came([{ id: 777, alive: true, raid: { far: true } }]);
+  for (let i = 0; i <= POST_RAID.stands; i++) posts.burst(stands.posts.find((s) => s.stand.at === `post${side}`).flight.position, 777);
+}
+
+test('broken, it tells of nothing more that comes', () => {
+  for (const [side, says] of [['west', 'landingSoon'], ['south', 'raidSoon']]) {
+    const [whole, broken] = [false, true].map((hit) => { const sim = baseSim({ base: withPosts(BASES.full, [side]), posts: [side], seed: 2 }); if (hit) hitAt(sim, side); return typed(fly(sim, 130), says).length; });
+    assert.ok(whole > 0, `${side}: ${whole}`);
+    assert.equal(broken, 0, side);
+  }
+});
+
+test('a raid on the base is told of 10 s before it comes, after a breath too, and never long before', () => {
+  const ahead = [];
+  for (const [size, seed] of [['assault', 1], ['assault', 4], ['siege', 4], ['siege', 13]]) {
+    const sim = baseSim({ base: withPosts(BASES.full), posts: ['west'], size, seed }), seen = new Set(), came = [];
+    const events = fly(sim, 300, { until: () => sim.baseFight.over !== null, each: () => {
+      const raid = sim.baseFight.fliers.filter((f) => f.raid && !f.raid.far && !seen.has(f.id));
+      if (raid.length) came.push(sim.time);
+      for (const f of raid) seen.add(f.id);
+    } });
+    for (const { t } of typed(events, 'raidSoon')) { const at = came.find((c) => c >= t); if (at || sim.time > t + SOONER.raid + 6) ahead.push([size, seed, t, at - t]); }
+  }
+  const later = ahead.filter(([, , t]) => t > 1); // (the first comes 3 s into the attack)
+  assert.ok(later.length > 6, `${later.length}`);
+  for (const [size, seed, t, by] of later) assert.ok(by > SOONER.raid - 0.1 && by < SOONER.raid + 6, `${size} ${seed}: told at ${t}, ${by} s before`);
+});
+
+test('each ground told of is marked till its own dropship is down', () => {
+  const sim = baseSim({ base: withPosts(BASES.start), size: 'siege', seed: 1 }), { landings, posts } = sim.baseFight, marked = () => posts.marks.filter((m) => m.what === 'landing');
+  let most = 0;
+  fly(sim, 200, { until: () => sim.baseFight.over !== null, each: () => {
+    if (sim.baseFight.over !== null) return;
+    const gliding = landings.filter((k) => k.phase === 'glide' && k.ship.alive).length;
+    assert.ok(marked().length >= gliding && marked().length <= gliding + 1, `${marked().length} marks, ${gliding} gliding at ${sim.time}`);
+    most = Math.max(most, marked().length);
+  } });
+  assert.ok(most > 1, `${most}`);
+});
+
 test('the radar: the ground told of, and the outpost that is gone for held in at its rim till it is over', () => {
   const sim = baseSim({ base: withPosts(BASES.start), posts: ['west'], quiet: true }), me = { position: new Vector3(500, 300, 0), quaternion: sim.player.flight.quaternion }, out = createBlips();
   const shown = () => out.slice(0, radarBlips(sim, me, [], out)).filter((b) => b.pinned);
@@ -197,9 +241,9 @@ test('left before it is settled it breaks as often as one nobody guards; won, it
   }
   assert.ok(hit > N * 0.2 && hit < N * 0.6, `${hit}`);
   const sim = baseSim({ base: withPosts(BASES.start), posts: ['east'] });
-  fly(sim, 400, { until: () => sim.baseFight.over !== null, each: () => { for (const k of sim.baseFight.landings) if (k.ship.alive) k.ship.dmg.hull = 0.01, sim.projectiles.spawn({ pos: k.ship.flight.position.clone().setY(k.ship.flight.position.y + 12), vel: new Vector3(0, -900, 0), damage: 1e6, life: 1, radius: 2, owner: 'player' }); for (const v of sim.baseFight.vehicles) sim.projectiles.spawn({ pos: v.ship.flight.position.clone().setY(v.ship.flight.position.y + 12), vel: new Vector3(0, -900, 0), damage: 1e6, life: 1, radius: 2, owner: 'player' }); } });
+  fly(sim, 400, { until: () => sim.baseFight.over !== null, each: () => { for (const e of sim.baseFight.fliers) if (e.raid?.far) e.raid.wait = 9; for (const k of sim.baseFight.landings) if (k.ship.alive) k.ship.dmg.hull = 0.01, sim.projectiles.spawn({ pos: k.ship.flight.position.clone().setY(k.ship.flight.position.y + 12), vel: new Vector3(0, -900, 0), damage: 1e6, life: 1, radius: 2, owner: 'player' }); for (const v of sim.baseFight.vehicles) sim.projectiles.spawn({ pos: v.ship.flight.position.clone().setY(v.ship.flight.position.y + 12), vel: new Vector3(0, -900, 0), damage: 1e6, life: 1, radius: 2, owner: 'player' }); } });
   assert.equal(sim.baseFight.over, 'won');
-  if (!sim.baseFight.broken.includes('posteast')) assert.ok(!sim.baseFight.settle().base.posts.east.broken);
+  assert.ok(!sim.baseFight.settle().base.posts.east.broken);
   assert.equal(onDuty(sim.baseFight.settle().base).length, 0);
 });
 

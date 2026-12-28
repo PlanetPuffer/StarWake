@@ -114,7 +114,7 @@ export function drawSize(rng, k, { line = 0, last = null } = {}) {
 }
 
 /** Whether anything you bought is whole at `base`, or a level of the port or of an outpost stands: the store and the reserve too, or an empty base with a full store would never be attacked. */
-export const worthTaking = (base) => levelStands(base.port) > 0 || Object.values(base.posts ?? {}).some((o) => levelStands(o) > 0) || keysOf(base).some((at) => { const t = thingAt(base, at); return !t.broken && !(t.free && t.level === 1); });
+export const worthTaking = (base) => levelStands(base.port) > 0 || keysOf(base).some((at) => { const t = thingAt(base, at); return !t.broken && !(t.free && t.level === 1); });
 
 const KINDS = Object.freeze([['ground', 9], ['both', 6], ['space', 5]]), BOTH_FROM = 7; // of 20
 /** Where an attack at sector `k` is fought, `{ kind, first }`: on the ground, in space or both, `first` (both alone) where it begins. */
