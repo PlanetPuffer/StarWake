@@ -16,7 +16,7 @@ const DRAWN = Object.freeze(['siege', 'gantry', 'keep']), ICY = Object.freeze(DR
 const OWN = 0.5;                  // a side's own walker comes in this share of its meetings, the others in the rest evenly
 
 export const BEAT = Object.freeze({ least: 500, most: 900, near: 600, far: 1200, targets: 450 }); // its length; how far it is from where you arrive; from every required target
-const STEP = 30;                   // it is stood this often along a beat
+export const STEP = 30;                   // it is stood this often along a beat
 const LEAST = BEAT.least / STEP + 1, MOST = BEAT.most / STEP + 1;
 const TRIES = 200;                 // middles tried
 const TURNS = [0, 0.05, -0.05, 0.11, -0.11]; // how much it may turn from one place to the next, the straightest that will do
@@ -62,26 +62,26 @@ export function planBeat(terrain, seed, shapes, { start, targets, clear }) {
   return null;
 }
 
-function beatFor(terrain, r, id, { start, targets, clear }) {
+/**
+ * The way of a walker that marches with an army (sim/warwalker.js) along `road` ([{ x, z }], STEP apart, from where it comes to where it may go), as far as it can walk it, `least` places at least: the first of `shapes` that can, `{ id, places, length }` as planBeat's, or null.
+ */
+export function planMarch(terrain, shapes, road, least) {
+  for (const id of shapes) {
+    const stands = footing(terrain, id), places = [];
+    for (let i = 0; i + 1 < road.length; i++) {
+      const { x, z } = road[i], yaw = Math.atan2(x - road[i + 1].x, z - road[i + 1].z);
+      if (!stands(x, z, yaw)) break;
+      places.push({ x, z, yaw });
+    }
+    if (places.length >= least) return { id, places, length: (places.length - 1) * STEP };
+  }
+  return null;
+}
+
+/** `(x, z, yaw) =>` whether walker `id` can stand and turn there on `terrain`, looking `yaw`. */
+function footing(terrain, id) {
   const plan = WALKERS[id], g = createGait(plan), steep = Math.tan(plan.slope * DEG);
   const barrel = plan.barrel ? -(plan.guns[0].at[2] + plan.guns[0].mouths[0][2]) : 0;
-  const inside = (x, z) => Math.max(Math.abs(x), Math.abs(z)) < SURFACE.half - EDGE && hypot2(x - start.x, z - start.z) >= BEAT.near
-    && targets.every((t) => hypot2(x - t.x, z - t.z) >= BEAT.targets) && clear.every((c) => hypot2(x - c.x, z - c.z) >= c.r + APART);
-  /** Whether it can stand and turn at (x, z), looking `yaw`. */
-  const stands = (x, z, yaw) => {
-    if (!inside(x, z)) return false;
-    // By the ground's slope first, which is cheap: two of its four sides may lie over a crack.
-    const y = terrain.heightAt(x, z);
-    let off = 0;
-    for (let k = 0; k < 4; k++) if (Math.abs(terrain.heightAt(x + (k % 2 ? 0 : k - 1) * SIDE, z + (k % 2 ? k - 2 : 0) * SIDE) - y) > steep * SIDE) off++;
-    if (off > 2) return false;
-    for (let k = 0; k < (plan.ways ?? 1); k++) if (!holds(x, z, k === 0 ? yaw : yaw + (k * Math.PI) / plan.ways)) return false;
-    for (let k = 0; barrel && k < SWEEP; k++) { // whichever way it turns there, room for its gun
-      const a = (k / SWEEP) * 2 * Math.PI;
-      if (terrain.heightAt(x + Math.sin(a) * barrel, z + Math.cos(a) * barrel) > g.pos[1] - 16 + barrel * Math.tan(LIFT)) return false;
-    }
-    return true;
-  };
   /** Whether the ground there holds its feet, looking `yaw`. */
   const holds = (x, z, yaw) => {
     placeGait(g, terrain.surfaceAt, x, z, yaw);
@@ -96,6 +96,27 @@ function beatFor(terrain, r, id, { start, targets, clear }) {
     }
     return true;
   };
+  return (x, z, yaw) => {
+    // By the ground's slope first, which is cheap: two of its four sides may lie over a crack.
+    const y = terrain.heightAt(x, z);
+    let off = 0;
+    for (let k = 0; k < 4; k++) if (Math.abs(terrain.heightAt(x + (k % 2 ? 0 : k - 1) * SIDE, z + (k % 2 ? k - 2 : 0) * SIDE) - y) > steep * SIDE) off++;
+    if (off > 2) return false;
+    for (let k = 0; k < (plan.ways ?? 1); k++) if (!holds(x, z, k === 0 ? yaw : yaw + (k * Math.PI) / plan.ways)) return false;
+    for (let k = 0; barrel && k < SWEEP; k++) { // whichever way it turns there, room for its gun
+      const a = (k / SWEEP) * 2 * Math.PI;
+      if (terrain.heightAt(x + Math.sin(a) * barrel, z + Math.cos(a) * barrel) > g.pos[1] - 16 + barrel * Math.tan(LIFT)) return false;
+    }
+    return true;
+  };
+}
+
+function beatFor(terrain, r, id, { start, targets, clear }) {
+  const footed = footing(terrain, id);
+  const inside = (x, z) => Math.max(Math.abs(x), Math.abs(z)) < SURFACE.half - EDGE && hypot2(x - start.x, z - start.z) >= BEAT.near
+    && targets.every((t) => hypot2(x - t.x, z - t.z) >= BEAT.targets) && clear.every((c) => hypot2(x - c.x, z - c.z) >= c.r + APART);
+  /** Whether it can stand and turn at (x, z), looking `yaw`, clear of all it keeps off. */
+  const stands = (x, z, yaw) => inside(x, z) && footed(x, z, yaw);
   /** The place STEP on from `at` (`way` 1 ahead, -1 back), or null where it can go no farther. */
   const next = (at, way) => {
     for (const turn of TURNS) {

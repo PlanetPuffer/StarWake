@@ -69,6 +69,7 @@ import { SPORE_PUFF, createCloudView } from './cloud.js';
 import { createDebrisView } from './debris.js';
 import { gantryLines } from './gantrylines.js';
 import { filling } from '../sim/abilities.js';
+import { walkerMark } from './walkermark.js';
 import { abilityLines, createLines, lineShotLines, raiderLines, walkerLines } from './lines.js';
 import { createOrganSound } from './organsound.js';
 import { createOrganRing } from './organring.js';
@@ -945,6 +946,10 @@ export function* buildActors(sim, root, shade = null) {
         if (ev.kind === 'acid') ordnance.acidBurst(ev.pos, ev.radius);
         else if (ev.kind === 'smoke') effects.smokeBurst(ev.pos);
         else if (ev.kind === 'great') ordnance.greatBurst(ev.pos, ev.radius); // a great rocket's
+        else if (ev.quake) { // a great walker's salvo coming down together
+          ordnance.greatBurst(ev.pos, ev.radius);
+          for (let k = 0; k < 4; k++) effects.soot(ev.pos, 6, 2.2);
+        }
         else if (ev.kind === 'star') effects.sparks(ev.pos, false, 'strong'); // its fire is starwakeroad.js's: no ring, for it is often on you
         else if (ev.kind === 'rocket') rippleLands(effects, ev.pos); // a rack's, on the ground
         else if (ev.wall || (ev.kind === 'flak' && ev.by === (sim.walker ?? sim.diver ?? sim.fort)?.core.id)) { // (its gun may have been destroyed since it fired)
@@ -1191,6 +1196,7 @@ export function* buildActors(sim, root, shade = null) {
       abilityLines(lines, sim, poseOf);
       lineShotLines(lines, sim.lines, time);
       walkerLines(lines, sim.walker);
+      walkerMark(lines, sim);
       gantryLines(lines, sim);
       fortLines(lines, sim);
       rayLight.sync(sim, time, poseOf, lines);
