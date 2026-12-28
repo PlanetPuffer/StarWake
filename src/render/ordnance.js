@@ -34,6 +34,7 @@ const _great = new THREE.Color();
 const MORTAR_SHELL = 2.4; // a siege mortar's shell is drawn this many times a flak shell's size
 const TRACER_SPACING = 2.5; // a flak shell's
 const FLAK = new THREE.Color(1.0, 0.9, 0.4).multiplyScalar(3);
+const BOMB = 1.7, IRON = new THREE.Color(0.035, 0.03, 0.028); // what falls from a ship is a dark lump, not a light
 const ALLY = new THREE.Color(ALLY_COLOR);
 const LEAP_RIMS = { player: new THREE.Color(0x6000d8), enemy: new THREE.Color(0xd00014), wing: new THREE.Color(0x0050d0) };
 const MAX_STRIKES = 24, STRIKE_HOLD = 0.14, STRIKE_SPREAD = 0.1, STRIKE_DIM = 0.6, MISS_DIM = 0.4, ARC_RIM = 0.0028;
@@ -504,7 +505,7 @@ export function createOrdnanceView(scene, effects, max) {
         }
         d.copy(o.vel).normalize();
         q.setFromUnitVectors(Z, d);
-        m.compose(o.pos, q, s.setScalar(o.kind === 'shell' ? MORTAR_SHELL : o.size)); // a mortar's shell: a flak shell, bigger
+        m.compose(o.pos, q, s.setScalar(o.bomb ? BOMB : o.kind === 'shell' ? MORTAR_SHELL : o.size)); // a mortar's shell: a flak shell, bigger
         const i = o.index;
         follow(o);
         if (o.kind === 'missile') {
@@ -525,9 +526,9 @@ export function createOrdnanceView(scene, effects, max) {
           carry[i] = emitAlong(last[i], o.pos, GREAT.apart, carry[i], embers[o.side ?? 'hegemony']);
         } else {
           const charge = o.source === TURRET_SOURCE;
-          shells.setColorAt(ns, charge ? CHARGE : FLAK);
+          shells.setColorAt(ns, o.bomb ? IRON : charge ? CHARGE : FLAK);
           shells.setMatrixAt(ns++, m);
-          carry[i] = emitAlong(last[i], o.pos, TRACER_SPACING, carry[i], charge ? chargeTracer : tracer);
+          if (!o.bomb) carry[i] = emitAlong(last[i], o.pos, TRACER_SPACING, carry[i], charge ? chargeTracer : tracer);
         }
         last[i].copy(o.pos);
       });

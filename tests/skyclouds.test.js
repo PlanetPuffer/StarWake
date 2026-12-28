@@ -122,17 +122,20 @@ test("a city's clouds take each palette's sky, and are always lighter lit than i
 test('the war further off stands past the edge of the ground you can fly over, all of it, on every planet', () => {
   for (const biome of BIOMES) {
     for (let seed = 1; seed <= 40; seed++) {
-      const plan = planSurface(seed, biome), { smokes, flashes, lines } = planFarWar(createTerrain(plan));
+      const plan = planSurface(seed, biome), { smokes, flashes, lines, pairs } = planFarWar(createTerrain(plan), true);
       assert.ok(smokes.length >= 2 && smokes.length <= 3, `${smokes.length} columns of smoke`);
       assert.ok(flashes.length > 0 && lines.length > 0);
+      assert.equal(pairs.length, 8, 'ships that fight, over two armies');
       // A column of smoke at its foot, and where the wind has leaned its top to.
       const past = (x, z) => Math.max(Math.abs(x), Math.abs(z)) - SURFACE.half, lean = (s) => ({ ...s, x: s.x + Math.cos(plan.wind) * s.high * LEAN, z: s.z + Math.sin(plan.wind) * s.high * LEAN });
-      const parts = [...smokes, ...smokes.map(lean), ...flashes, ...lines];
+      const parts = [...smokes, ...smokes.map(lean), ...flashes, ...lines, ...pairs];
       for (const { x, z, reach } of parts) assert.ok(past(x, z) > reach, `${biome} ${seed}: ${past(x, z).toFixed(0)} past the edge, and ${reach.toFixed(0)} wide`);
       assert.ok(parts.every(({ y, reach }) => Number.isFinite(y) && reach > 100));
     }
   }
 });
+
+test('no ships fight past the edge of a planet with targets alone', () => assert.equal(planFarWar(createTerrain(planSurface(3, 'desert'))).pairs.length, 0));
 
 test('a planet with targets has a war further off, one without has none', () => {
   const sim = inSector('rocky'), bare = createSim({ seed: 3, surface: { biome: 'rocky' } });
