@@ -514,6 +514,7 @@ const MAX_FLARES = 32;         // a press burns out before the next (level 5: 12
 const GREAT_LIFE = 9, GREAT_SIZE = 3, GREAT_CLEARS = 45; // a great rocket at whoever flies burns so long (s); how large a mark it is; and how far it goes up its rail's way before it turns
 const MISSILE_FUSE = 2;        // a missile hits inside a ship's radius plus this
 const LAUNCH_AHEAD = 1.2;      // ordnance leaves this many ship radii ahead of the centre (a mine: behind)
+const _rackUp = new Vector3();
 const SWARM_SPREAD = 20;       // degrees: micro-missiles fan out from the nose, then home
 const KEEL_DROP = 30;          // a carrier's keel mine falls from its hatch at this, then drags to a stop
 const OVER_DECK = Object.freeze({ high: 25, wide: 60 }); // over a carrier's flight deck: this far above its middle, this near its spine
@@ -12317,7 +12318,8 @@ export function createSim({
 
   /**
    * `per` missiles at each of `targets` (null: fly straight), from `shooter`'s nose, fanned out by `spread` degrees,
-   * dealing `kind`; a penetration missile's (`st.breachFactor`) breach what they hit.
+   * dealing `kind`; a penetration missile's (`st.breachFactor`) breach what they hit. `st.aside`: they leave so far off the
+   * nose (radians), one to a side and one to the other, and come round (the Starwake's, see starwakeguns.js).
    */
   function launchMissiles(shooter, st, targets, per, spread, kind, weapon) {
     const each = (t) => (t?.drone === undefined ? per : 1); // one dart to a drone
@@ -12329,6 +12331,7 @@ export function createSim({
     for (const t of targets) {
       for (let k = 0; k < each(t); k++) {
         const dir = spread > 0 ? spreadDirection(_fwd, spread, rng, _w) : _w.copy(_fwd);
+        if (st.aside) dir.applyAxisAngle(upOf(f.quaternion, _rackUp), k % 2 === 0 ? st.aside : -st.aside);
         sim.ordnance.spawn({
           kind: 'missile', pos: _from, vel: dir.multiplyScalar(st.speed), damage: st.damage, life: st.life,
           turnRate: st.turnRate, speed: st.speed, target: t, targetId: t ? t.id : -1, owner, damageKind: kind,

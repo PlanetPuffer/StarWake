@@ -13,7 +13,7 @@ export const KINDS = Object.freeze(['plain', 'bursts', 'charges', 'opens']);
 /** `count` stars, one cast every `each` s, `flies` s on its way from the ship; joined for `joins` s, white; then the first does its work and the others after it, `every` s apart. */
 export const STARS = Object.freeze({ count: 8, each: 0.21, flies: 0.3, joins: 0.65 });
 /** Fire runs along a line in `every` s, `harm` of a stock hull to whoever it finds there, and burns on for `burns` s, `sears` a second, as `wide` as that (each way). */
-export const PLAIN = Object.freeze({ every: 0.26, burns: 2.4, harm: 0.25, sears: 0.12, wide: 3.5, far: 105, least: 26 });
+export const PLAIN = Object.freeze({ every: 0.26, burns: 2.4, harm: 0.2, sears: 0.1, wide: 3.5, far: 105, least: 26 });
 /** A star swells for `swells` s and bursts, `wide` each way, for `harm` (of 100) at its heart. */
 export const BURSTS = Object.freeze({ every: 0.34, swells: 0.6, harm: 26, wide: 46, far: 112, least: 20 });
 /** A star tears loose and is where you will be `flies` s on, where it bursts, `wide` each way, for `harm` (of 100). One good hit brings it down: `size` how large it is to a shot. */
