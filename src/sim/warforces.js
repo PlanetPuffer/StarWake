@@ -17,22 +17,27 @@ const STAGES = [5, 8, 12];
 const IN_WAVES = Object.freeze({ 6: [2, 2, 2], 7: [2, 2, 3], 8: [2, 3, 3], 9: [2, 3, 4], 10: [2, 2, 3, 3], 11: [2, 3, 3, 3] });
 /** A wave ends with less than this share of it left or so long after it came, then there is a breath before the next; one squad of it sets out so long after the one before it (s). */
 export const PACE = Object.freeze({ lasts: 75, breath: Object.freeze([15, 25]), share: 1 / 3, apart: 4 });
+/**
+ * Of every wave but the first so many squads ride down in dropships (sim/wardrops.js), theirs more from sector `from` on. Their third is a flak tank: nothing longer or wider stands in a hold beside two tanks.
+ * The first sets out `ahead` s before its wave begins, to be down within its first seconds, the next `apart` s later.
+ */
+export const DROPS = Object.freeze({ theirs: 1, more: 2, from: 8, yours: 1, third: 'flaktank', ahead: 20, apart: 9 });
 /** Where there was no ground for one it is tried again after so long (s). */
 const NO_GROUND = 1.5;
 /** The wave a kind first comes in, from 0: the first is tanks and flak tanks, the second has guns and rockets with them, the heavy ones come from the third. */
 const COMES_IN = Object.freeze({ flaktank: 0, siegegun: 1, rack: 1, shield: 2, greatrockets: 2, arcgun: 2 });
 
-/** How many squads a side has: `{ theirs, yours }`, each its waves. */
+/** How many squads a side has: `{ theirs, yours }`, each its waves, and how many of each wave come by dropship (`drops`, the same two). */
 export function forcesOf(role, sector) {
   const stage = STAGES.filter((s) => sector >= s).length, { theirs, yours } = SQUADS[role];
-  return { theirs: IN_WAVES[theirs[stage]], yours: IN_WAVES[yours[stage]] };
+  return { theirs: IN_WAVES[theirs[stage]], yours: IN_WAVES[yours[stage]], drops: { theirs: sector >= DROPS.from ? DROPS.more : DROPS.theirs, yours: DROPS.yours } };
 }
 
 /**
  * One army's waves, `counts` squads in each. `thirds`: what may be a squad's third at this sector; `has(kind)`: whether it has one of that kind now, of which it has one at a time if it is heavy; `comesIn`: the wave each kind first comes in;
- * `send(kinds, w)`: a squad of these sets out, of wave `w`, and whether there was ground for it; `told(w)`: the breath before wave `w` begins.
+ * `drops`: how many of each wave but the first come by dropship. `send(kinds, w, drops)`: a squad of these sets out, of wave `w` (`drops`: by dropship), and whether there was ground for it; `told(w)`: the breath before wave `w` begins.
  */
-export function createForces(counts, { thirds, rng, pace: { apart, ...pace } = PACE, comesIn = COMES_IN, has, send, told }) {
+export function createForces(counts, { thirds, rng, pace: { apart, ...pace } = PACE, comesIn = COMES_IN, drops = 0, has, send, told }) {
   const sent = Object.fromEntries(thirds.map((kind) => [kind, 0])), owed = [], alike = [];
   let again = 0; // s till one that found no ground is tried again
   /** The third of the next squad of wave `w`: of those that come by then the one that has come least, the newest first. */
@@ -48,12 +53,17 @@ export function createForces(counts, { thirds, rng, pace: { apart, ...pace } = P
     }
     return rng.pick(alike);
   }
-  const waves = createWaves(counts.map((n, w) => Array.from({ length: n }, (_, i) => ({ count: SQUAD, after: w > 0 ? i * apart : 0 }))), { first: 0, ...pace }, rng, { send: (_, w) => owed.push(w), told });
+  /** The `n` squads of wave `w`, as they set out: first those that are flown down. */
+  function lotsOf(n, w) {
+    const down = w > 0 ? Math.min(n, drops) : 0;
+    return Array.from({ length: n }, (_, i) => ({ count: SQUAD, flown: i < down, after: w === 0 ? 0 : i < down ? i * DROPS.apart - DROPS.ahead : (i - down) * apart }));
+  }
+  const waves = createWaves(counts.map(lotsOf), { first: 0, ...pace }, rng, { send: ({ flown }, w) => owed.push({ w, flown }), told });
   /** Those that are due set out, as there is ground for them. */
   function goes() {
     while (owed.length) {
-      const kind = third(owed[0]);
-      if (!send(squadOf(0, [kind]), owed[0])) { again = NO_GROUND; return; }
+      const [{ w, flown }] = owed, kind = flown ? DROPS.third : third(w);
+      if (!send(squadOf(0, [kind]), w, flown)) { again = NO_GROUND; return; }
       sent[kind]++;
       owed.shift();
     }

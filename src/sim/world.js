@@ -2737,6 +2737,13 @@ export function createSim({
         return Object.assign(e, { ofLanding: !e.friendly });
       },
       gun: (side, x, z, yaw) => { const e = sim.spawnGround('flak', x, z, looks.int(0, 0xffffffff), { objective: false, side, yaw, paint: { ...DEFENCE_PAINTS[side] } }); return Object.assign(e, { ofLanding: !e.friendly }); },
+      dropship(side, at, facing) { // one of either army's (see bothSides), as much larger as their vehicles are
+        const mine = side === ship.side, look = looks.int(0, 0xffffffff), e = addEnemy('dropship', at, facing, look, { side, body: planLander(createRng(look), side, LARGER), paint: { ...DROPSHIP_PAINTS[side] }, draws: looks });
+        e.dmg = createDamageable({ hull: e.dmg.hullMax * DROPSHIP_HULL, shield: e.dmg.shieldMax * DROPSHIP_SHIELD });
+        e.dmg.regenRate = 0;
+        e.ai.power = DROPSHIP_FIRE * (mine ? OURS_FIRE * wingGrowth(sim.difficulty.damage) : sim.difficulty.damage);
+        return e;
+      },
       arms, lob: arms.lob, open: isClearSpawn, leave, flee, newId: () => nextId++, say: (text) => saySpace(text, true),
       addPart(host, role, { at, normal, hull, radius }) {
         const part = addPart(host, planShip(looks, role), { kind: role, pos: at, normal }, { paid: true });
@@ -12092,7 +12099,7 @@ export function createSim({
     const part = tear(ship, pos, amount);
     if (!part) return;
     emit({ type: 'landerTorn', id: ship.id, part, ...tornFrom(ship, part) });
-    const share = part === 'deck' ? sim.groundFight.spill(ship) : 0;
+    const share = part === 'deck' ? sim.groundFight.spill(ship, by) : 0;
     if (by === 'player' || by === 'wing') payShare(share);
   }
 

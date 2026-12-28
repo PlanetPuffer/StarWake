@@ -11,7 +11,7 @@ function scene(side = 'hegemony') {
   const root = new THREE.Group(), shields = createLanderShields(root), mesh = new THREE.Object3D();
   mesh.position.set(100, 50, -20);
   mesh.rotation.y = 1;
-  const ship = { id: 7, alive: true, dmg: { shield: 100, shieldMax: 100 }, lander: { side, shielded: true } }, entries = new Map([[7, { ship, mesh }]]);
+  const ship = { id: 7, alive: true, dmg: { shield: 100, shieldMax: 100 }, lander: { size: 1, side, shielded: true } }, entries = new Map([[7, { ship, mesh }]]);
   const shown = () => root.children.filter((c) => c.visible), ripples = () => shown()[0].material.uniforms.uRipple.value.filter((r) => r.w >= 0).length;
   return { root, shields, ship, mesh, entries, shown, ripples };
 }

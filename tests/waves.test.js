@@ -61,3 +61,13 @@ test('what is still to come, and that it is spent once the last lot is out', () 
   const done = run([[one(1)], [one(2)]], RULE).waves;
   assert.deepEqual([done.left, done.spent, done.breath], [0, true, false]);
 });
+
+test('a lot may set out in the breath: so long before its wave begins, no sooner than the breath, and with no room for it the wave waits as long', () => {
+  const list = [[one(1)], [one(2, -20), one(2, -5), one(1)]];
+  const on = (rule, more) => { const { sent, told, quiet } = run(list, { ...RULE, ...rule }, { standing: () => 0, ...more }); return { at: sent.slice(1).map((s) => s.t - told[0].t), quiet: quiet.filter((t) => t >= told[0].t).length * DT }; };
+  assert.deepEqual(on({}).at, [40, 55, 60]);
+  assert.equal(on({}).quiet, 60, 'the breath is no shorter for it');
+  assert.deepEqual(on({ breath: [15, 15] }).at, [0.5, 10.5, 15.5]);
+  const late = on({}, { room: (t, sent) => sent !== 1 || t > 100 });
+  assert.ok(late.at[0] > 70 && Math.abs(late.at[2] - late.at[0] - 20) <= DT && Math.abs(late.at[1] - late.at[0] - 15) <= DT, `${late.at}`);
+});

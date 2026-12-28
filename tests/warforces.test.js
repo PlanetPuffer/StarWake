@@ -12,10 +12,10 @@ import { DT, controls, landed } from './simkit.js';
 const sum = (list) => list.reduce((a, b) => a + b, 0);
 
 /** The waves of `counts` at `sector`, with an army that loses all of a wave `lives` s after it came: `[{ t, w, kinds }]` as they set out, and when each was told of. */
-function flown(counts, sector, { lives = Infinity, room = Infinity, seconds = 600, seed = 1 } = {}) {
+function flown(counts, sector, { lives = Infinity, room = Infinity, seconds = 600, seed = 1, drops = 0 } = {}) {
   const sent = [], told = [], up = [];
   let t = 0;
-  const f = createForces(counts, { thirds: thirdsAt(sector), rng: createRng(seed), has: (kind) => up.some((s) => s.kinds.includes(kind)), told: (w) => told.push({ t, w }), send(kinds, w) { sent.push({ t, w, kinds }); up.push({ t, kinds }); return true; } });
+  const f = createForces(counts, { drops, thirds: thirdsAt(sector), rng: createRng(seed), has: (kind) => up.some((s) => s.kinds.includes(kind)), told: (w) => told.push({ t, w }), send(kinds, w, down) { sent.push({ t, w, kinds, down }); up.push({ t, kinds }); return true; } });
   f.begin();
   for (; t < seconds; t += 0.1) {
     while (up.length && t - up[0].t > lives) up.shift();
@@ -46,6 +46,22 @@ test('a wave comes 75 s after the last or once a third of it is left, and there 
   assert.ok(quick.told[0].t < 32, 'all of it gone, nobody waits');
   assert.equal(slow.sent.length, 7);
   assert.equal(slow.left, 0);
+});
+
+test('of every wave but the first one squad of theirs is flown down, two from sector 8, and one of yours: tanks and a flak tank, set out in the breath, the second a while after', () => {
+  assert.deepEqual([3, 5, 8, 12].map((s) => forcesOf('attack', s).drops), [{ theirs: 1, yours: 1 }, { theirs: 1, yours: 1 }, { theirs: 2, yours: 1 }, { theirs: 2, yours: 1 }]);
+  for (let seed = 1; seed < 9; seed++) {
+    const { sent, told, left } = flown([2, 3, 4], 12, { seed, drops: 2 });
+    assert.equal(left, 0);
+    assert.deepEqual(sent.map(({ w, down }) => `${w}${down ? ' flown' : ''}`), ['0', '0', '1 flown', '1 flown', '1', '2 flown', '2 flown', '2', '2']);
+    for (const { w, t } of told) {
+      const [a, b, first] = sent.filter((s) => s.w === w);
+      for (const s of [a, b]) assert.deepEqual(s.kinds, ['tank', 'tank', 'flaktank']);
+      assert.ok(first.t - a.t > 14.8 && first.t - a.t < 20.2, `${first.t - a.t} s before the rest`);
+      assert.ok(b.t - a.t > 3.9 && first.t - b.t > 10.8, 'one after the other');
+      assert.ok(first.t - t >= 14.9 && first.t - t <= 25.2, 'the breath is as long as without');
+    }
+  }
 });
 
 test('tanks and flak first, guns and rockets with the second, the heavy ones from the third, one of each at a time', () => {

@@ -115,6 +115,12 @@ function joined(first, whole, i) {
 const UP = new Vector3(0, 1, 0), RIGHT = new Vector3(1, 0, 0), _nose = new Quaternion(), _to = new Vector3(), _from = new Vector3(), _dir = new Vector3(), _at = new Vector3(), _ahead = new Vector3(), _mine = { x: 0, z: 0, yaw: 0, long: 0, wide: 0 }, _other = { ..._mine };
 const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 
+/** The points the `i`th of `n` drives by out of a dropship (`{ side, size }`) that stands at `position`, turned by `quaternion`, from where it stands in it: `up`, how high over the ground each is. */
+export function wayOut({ side, size }, { position, quaternion }, i, n) {
+  const { hold: { way }, foot } = DROPSHIPS[side], [x, y, z] = placesIn(side, n)[i];
+  return [[x, y, z], ...way.map(([, v, w]) => [x, v, w])].map(([a, up, c]) => { _at.set(a * size, 0, c * size).applyQuaternion(quaternion).add(position); return { x: _at.x, z: _at.z, up: (up + foot) * size }; });
+}
+
 /**
  * The vehicles of one attack: `list`, those alive, and what they do. `world`: `{ sim, drawn(kind) (one's `{ plan, paint }`), vehicle(hull, x, z, yaw, plan, paint) (one made), arms: { shell, light, lob,
  * flak, rocket, great, rails, arc } (a shot of `ship`'s from `from` the way `dir`, or in the time `flies`, by its numbers `st`) and `lead(from, mark, st, out)` (the way to where `mark` will be), clear(from, to, except) (whether nothing that stands
@@ -176,15 +182,18 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   function setDown(id, spot, cargo = null, from = null, w = wayFrom(id)) {
     const { n, all } = cargo ?? load(); // (its way is picked first, as the fight does)
     const squad = all.map(({ kind, plan, paint }, i) => {
-      const whole = laneFor(w, kind, i, i > 0 && all[0].kind === 'shield'), [first] = whole.points, [mx, mz] = ways[w].points[0];
+      const whole = laneFor(w, kind, i, i > 0 && all[0].kind === 'shield');
       let lane, exits = 0;
       if (from) {
-        const out = wayOut(from, i, all.length), end = out.at(-1), far = (k) => hypot2(whole.points[k].x - end.x, whole.points[k].z - end.z);
+        const out = wayOut(from.lander, from.flight, i, all.length), end = out.at(-1), far = (k) => hypot2(whole.points[k].x - end.x, whole.points[k].z - end.z);
         let near = JOINS;
         for (let k = JOINS; k < whole.hold - ONWARD; k++) if (far(k) < far(near)) near = k;
-        lane = joined(out, whole, near + ONWARD);
+        lane = joined(out, whole, pace ? 1 : near + ONWARD); // (a battle's lane begins where its ramp ends)
         exits = out.length;
-      } else lane = joined([{ x: spot.x + first.x - mx, z: spot.z + first.z - mz }], whole, JOINS);
+      } else {
+        const [first] = whole.points, [mx, mz] = ways[w].points[0];
+        lane = joined([{ x: spot.x + first.x - mx, z: spot.z + first.z - mz }], whole, JOINS);
+      }
       return made({ kind, plan, paint }, lane, { n, i, from, exits });
     });
     if (!pace && squad[0].wall) [squad[1].lead, squad[0].covers] = [squad[0], squad[1]];
@@ -221,16 +230,11 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     }
     return null;
   }
-  /** The points the `i`th of `n` drives out of dropship `from` by, from where it stands in it: `up`, how high over the ground each is. */
-  function wayOut(from, i, n) {
-    const { hold: { way }, foot } = DROPSHIPS[from.lander.side], { position, quaternion } = from.flight, [x, y, z] = placesIn(from.lander.side, n)[i];
-    return [[x, y, z], ...way.map(([, v, w]) => [x, v, w])].map(([a, up, c]) => { _at.set(a, 0, c).applyQuaternion(quaternion).add(position); return { x: _at.x, z: _at.z, up: up + foot }; });
-  }
   /** Whether `v` is still in the dropship that brought it, or so near its ramp that it may not shut. */
   function aboard(v) {
     if (!v.from || !v.ship.alive) return false;
     const [, , tip] = DROPSHIPS[v.from.lander.side].hold.way[1];
-    return _at.copy(v.ship.flight.position).sub(v.from.flight.position).dot(_dir.set(0, 0, 1).applyQuaternion(v.from.flight.quaternion)) > tip - CLEAR;
+    return _at.copy(v.ship.flight.position).sub(v.from.flight.position).dot(_dir.set(0, 0, 1).applyQuaternion(v.from.flight.quaternion)) > tip * v.from.lander.size - CLEAR;
   }
 
   // ---------- driving ----------
