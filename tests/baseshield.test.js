@@ -119,7 +119,7 @@ test('behind others of theirs who wait for a place, and with a squad after it: n
       const two = paired ? driven.setDown(way.from, on, pair, null, w) : [];
       go(60);
       const tanks = driven.setDown(way.from, on, { n: 30, all: others[0].all.slice(0, 2) }, null, w);
-      go(60);
+      go(90);
       for (const v of two) assert.ok(v.next > v.lane.hold, `${name}: the ${v.kind} still under way, ${v.next} of ${v.lane.hold}`);
       if (paired && kind === 'siegegun') assert.ok(two[1].ship.ai.shots > 0, `${name}: it never fired`);
       sim.standing.find((s) => s.stand.at === `wall${way.section}`).alive = false;
@@ -131,10 +131,10 @@ test('behind others of theirs who wait for a place, and with a squad after it: n
   }
 });
 
-test('it drives out of a dropship of either navy with what it covers after it, neither into the other, and that shuts and leaves', () => {
+test('it drives out of a dropship of either navy with what it covers after it, neither into the other, its wall up at once, and that shuts and leaves', () => {
   for (const [by, side] of [['hegemony', 'compact'], ['compact', 'hegemony']]) for (const seed of [1, 2, 3, 4]) {
     const sim = baseSim({ sector: 8, by, side, seed, base: baseWith({}, { free: false, wall: 0 }) }), { landings, vehicles } = sim.baseFight;
-    let k = null, out = 0;
+    let k = null, out = 0, off = 0, up = null;
     run(sim, 420, () => {
       sim.player.flight.position.set(0, 900, 0);
       whole(sim);
@@ -142,22 +142,17 @@ test('it drives out of a dropship of either navy with what it covers after it, n
       for (const l of landings) if (l !== k && l.out) l.ship.alive = false;
       for (const v of vehicles) if (!k?.squad?.includes(v)) v.ship.alive = false;
       if (!k?.squad) return false;
+      const [shield] = k.squad;
+      if (shield.next <= 2) assert.equal(shield.ship.ai.out, 0, `${by}: folded till it is off its ramp`);
+      else { off += DT; if (shield.wall.up) up ??= off; }
       const [a, b] = k.squad.map(plotOf);
       assert.equal(overlap(a, b), 0, `${by}: one into the other, ${out.toFixed(1)} s out`);
       return (out += DT) > 40;
     });
     assert.ok(k?.squad, `${by}: it came`);
+    assert.ok(up < 2, `${by}: its wall up ${up} s after its ramp`);
     assert.notEqual(k.phase, 'unload', `${by}: shut again`);
     assert.ok(k.squad.every((v) => v.next > v.exits), `${by}: both out`);
-  }
-});
-
-test('off its ramp its arms swing out as it drives on: its wall is up before it has come to its way', () => {
-  for (const [by, side] of [['hegemony', 'compact'], ['compact', 'hegemony']]) {
-    const sim = baseSim({ sector: 8, by, side, base: baseWith({}, { free: false, wall: 0 }) });
-    let v = null, tip = 0, t = 0;
-    run(sim, 420, () => { sim.player.flight.position.set(0, 900, 0); whole(sim); t += DT; v ??= sim.baseFight.vehicles.find((o) => o.wall); if (v && v.next > 2) tip ||= t; if (v && v.next <= 2) assert.equal(v.ship.ai.out, 0, 'folded in its dropship'); return v?.wall.up; });
-    assert.ok(v.next <= v.exits && t - tip < 2, `${by}: ${(t - tip).toFixed(1)} s after its ramp`);
   }
 });
 

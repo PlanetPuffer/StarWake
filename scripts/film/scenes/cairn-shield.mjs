@@ -35,20 +35,20 @@ const by = (ahead, side, up) => { const { x, y, z } = sh.ship.flight.position, s
 const seat = (from, to) => { eye = eye ? eye.lerp(from, 0.06) : from.clone(); f.position.copy(eye); point(to); f.velocity.copy(nose()).multiplyScalar(60); };
 const stopped = () => sh.next > sh.lane.hold && sh.wall.up;
 const still = () => { if (!sh && !k.ship.lander.cargo) find(); alone(); park(); if (sh) { tough(sh.ship, 30); tough(gun.ship, 30); } };
-const HOLD = { hegemony: [-46, 4, -84], compact: [-34, 22, -78] };
-const out = (side, words) => ({ words, seconds: 7.5, cut: true, set: () => { lands(side); for (let i = 0; i < 60; i++) { sw.advance(1 / 30); still(); } }, fly: still, eye: (u) => { const [x, y, z] = HOLD[side]; return about(x + 12 * u, y + 6 * u, z - 12 * u); }, at: (u) => about(0, -10, -18 - 14 * u) });
+const HOLD = { hegemony: [-84, 24, -52], compact: [-76, 30, -58] };
+const out = (side, words) => ({ words, seconds: 7, cut: true, set: () => { lands(side); for (let i = 0; i < 110; i++) { sw.advance(1 / 30); still(); } }, fly: still, eye: (u) => { const [x, y, z] = HOLD[side]; return about(x, y + 4 * u, z - 12 * u); }, at: (u) => about(0, -10, -26 - 14 * u) });
 export const SCENES = {
   'hegemony-out': out('hegemony', "With a squad's siege gun or flak tank, in the place of its tanks"),
   'compact-out': out('compact', "The Compact's, let down on its raft"),
-  up: { words: 'Up to your wall, its siege gun behind the light', seconds: 5, cut: true, set: () => sets('hegemony', 1, () => sh.next > 16 && sh.wall.up), fly: still, eye: (u) => by(62 - 14 * u, 84, 34 + 4 * u), at: () => by(-22, 6, 4) },
+  up: { words: 'Up to your wall, its siege gun behind the light', seconds: 5, cut: true, set: () => sets('hegemony', 1, () => sh.next > 16 && sh.wall.up), fly: still, eye: (u) => by(14 - 14 * u, 78, 36 + 4 * u), at: () => by(-10, 6, 4) },
   before: { words: 'From behind it, the gun shells your base', seconds: 5, cut: true, set: () => sets('compact', 1, stopped), fly: still, eye: (u) => by(-92 + 8 * u, -46, 36), at: () => by(30, 4, 4) },
-  front: { words: 'From the front it stops all you have', seconds: 5, seat: true, set: () => sets('hegemony', 1, stopped), fly: () => { still(); seat(by(120, 6, 58), by(-10, 0, 4)); sw.input.fire = true; } },
-  above: { words: 'From above you hit what is behind it', seconds: 5, seat: true, set: () => sets('hegemony', 1, stopped), fly: (u) => { still(); seat(by(30 - 24 * u, 46 - 6 * u, 74), gun.ship.flight.position); sw.input.fire = true; } },
+  front: { words: 'From the front it stops all you have, till it bursts', seconds: 5, seat: true, set: () => sets('hegemony', 1, stopped), fly: () => { still(); seat(by(120, 6, 58), by(-10, 0, 4)); sw.input.fire = true; } },
+  above: { words: 'From above you hit what is behind it', seconds: 5, seat: true, set: () => sets('hegemony', 1, stopped), fly: (u) => { still(); seat(by(-22 - 10 * u, 50 - 6 * u, 46), gun.ship.flight.position); sw.input.fire = true; } },
   side: { words: 'Hit it from the side: it turns its wall to you', seconds: 5.5, seat: true, set: () => sets('compact', 1, stopped), fly: (u) => { still(); seat(by.fixed ??= by(8, 120, 34), sh.ship.flight.position); sw.input.fire = u > 0.08; } },
   guns: {
     words: 'and your guns have what it stood before', seconds: 5.5, cut: true,
     set: () => { sets('compact', 1, stopped, { tame: false }); gun.ship.dmg.hull = 150; by.from = by(-64, 74, 46); }, eye: () => by.from, at: () => gun.ship.flight.position.clone().lerp(sh.ship.flight.position, 0.4),
     fly: () => { alone(); f.position.copy(by.off ??= by(20, 260, 60)); f.velocity.set(0, 0, 0); tough(sh.ship, 30); Object.assign(sh, { struck: sim.player, since: sim.time + 5 }); gun.ship.spottedAt = sim.time; },
   },
-  night: { words: 'By night', seconds: 4.5, cut: true, set: () => { sets('hegemony', 1, () => sh.next > 22 && sh.wall.up); hour(22.5); }, fly: still, eye: (u) => by(74 - 10 * u, 78, 46), at: () => by(-16, 0, 6) },
+  night: { words: 'By night', seconds: 4.5, cut: true, set: () => { sets('hegemony', 1, () => sh.next > 16 && sh.wall.up); hour(22.5); }, fly: still, eye: (u) => by(26 - 10 * u, 78, 42), at: () => by(-10, 0, 6) },
 };
