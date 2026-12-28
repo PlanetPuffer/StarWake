@@ -15,7 +15,7 @@ import { SHIPS } from './progress.js';
 import { CROWD, WING_GUN, fair, nearestFoe } from './wing.js';
 import { hypot2 } from './hypot.js';
 
-/** What a shot of theirs does, of a wingman's: the one number for all the base's ships, a flier takes it whole. */
+/** What a shot of theirs does, of a wingman's: the one number for all the base's ships, a flier takes it whole (in space each kind takes it so many times over: basespace.js). */
 export const BASE_SHIP_FIRE = 0.15;
 /**
  * What of that a dropship or a vehicle of the attack takes, whether you shoot at it too or not: they are there for what flies, and to a dropship they
@@ -97,7 +97,7 @@ export const STRIP_HOST = Object.freeze({ id: -1, flight: Object.freeze({ veloci
 /** In space, how many times as far off as it is each of these counts for one that goes for it first (`firstFor`, 'cruiser' or 'dropship'): a part of their cruiser, the gun it fires on the base, a dropship on its way. */
 export const FIRST_FOR = Object.freeze({ cruiser: 0.3, gun: 0.15, dropship: 0.3 });
 const pull = (w, e) => (w.firstFor === 'cruiser' && e.mount?.host.errand ? (e === errandGun(e.mount.host) ? FIRST_FOR.gun : FIRST_FOR.cruiser) : w.firstFor === 'dropship' && e.landing ? FIRST_FOR.dropship : 1);
-/** How far `e` counts as for base ship `w`: as it is, farther with another of the base's on it; Infinity where `w` may not go for it, or it is not within `most` as it is. */
+/** How far `e` counts as for base ship `w`: as it is, farther with another of the base's on it; Infinity where `w` may not go for it, or it does not count as within `most`. */
 function far(w, e, sim, most = Infinity) {
   const as = e.flight.position.distanceTo(w.flight.position) * pull(w, e); // (weighed before `most` is: that is what another weighed)
   if (as >= most || !fair(e) || e.arrival > 0 || (w.keeps && hypot2(e.flight.position.x - w.keeps.x, e.flight.position.z - w.keeps.z) > w.keeps.r) || (w.guards && e.landing && e.flight.position.distanceTo(w.guards.at) > w.guards.r)) return Infinity;

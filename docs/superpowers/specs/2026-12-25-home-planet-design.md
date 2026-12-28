@@ -1569,8 +1569,8 @@ The owner on the film of PR 9, 27 December: "For the ships we by at the strip vi
 `sim/basespace.js` (the fight, which answers what `basefight.js` does), `sim/baseshipsup.js` (the base's ships, with the planet as home), `sim/cruiserwave.js` (its `errand`:
 a cruiser that holds a place and fires on Cairn), `render/cairnground.js` and `cairnbelow.js` (Cairn from up there, and what is done to it).
 
-- **As designed:** you come out over the planet; dropships in twos behind raiders cross to the way down; the cruiser comes at 60 s, aims from 90 s and is spoiled at its gun; what gets past breaks one
-  thing; the eighth shot fells the tower; up to eight ships rise, dive home at 40% and come up again. They come up about ten seconds in, close before you, into your view.
+- **As designed:** you come out over the planet; dropships in twos behind raiders cross to the way down; the cruiser comes at 60 s, its first shot leaves at some 92 and is spoiled at its gun; what gets past breaks one
+  thing; the eighth shot fells the tower; up to eight ships rise, dive home at 40% and come up again. They set out five seconds in and come up close before you, into your view, at about 14.
 - *(Rulings)* **The waves are the ground attack's**, as many and as large, not one every 35 s. **A raid has no cruiser.** A cruiser counts as two dropships of the attack's force, in what you are paid and in what is
   left if you leave. **The outposts' ships stay home.** One drawn "both" is flown on the ground till PR 11. **The base's guns do nothing up here** *(open: the owner)*.
 - **What a base ship's shot does** is set for each kind it meets: 16 times over on a dropship, 4.4 on the cruiser, and on a raider all that a wingman's does. At their own share a raider's shield grew back

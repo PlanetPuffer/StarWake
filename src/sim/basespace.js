@@ -32,7 +32,7 @@ const COMES = Object.freeze({ spread: 0.7, far: 1580, high: 0.24 }); // units ou
 const YOU = Object.freeze({ back: 860, over: 40 });
 const AIR = 240;                    // units over the planet that a raider keeps: lower, nobody could get under or over it, and it would never be shot
 const ROCKS = 750;                  // units round the way down and the lanes to it with no rocks in them
-const PAIR = 70;                    // units between two that cross side by side
+const PAIR = 70;                    // units each of two that cross together keeps to its own side
 const PACE = 42;                    // u/s: a dropship's own speed
 const CLEAR = 460;                  // units: one with nothing left to land circles this far out from the way down
 /** s, by size: how long a wave lasts and the breath after it, as a ground attack's (waves.js); between the two of a pair; between two groups of raiders. */

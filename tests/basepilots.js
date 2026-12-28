@@ -238,7 +238,7 @@ export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hu
         out[who] += share;
         if (who === 'base' && out.seconds < EARLY) out.early += share;
       }
-      else out.fliers[who]++;
+      else if (!e.mount) out.fliers[who]++; // (nor a part of their cruiser)
       alive.delete(e);
     }
     for (const k of fight.landings) {

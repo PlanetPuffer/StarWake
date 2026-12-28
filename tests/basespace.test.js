@@ -6,7 +6,7 @@ import { breaks, drops, forceAt, guardOf } from '../src/sim/baseattack.js';
 import { onDuty, thingAt } from '../src/sim/base.js';
 import { CAIRN, CRUISER, OVER, THROUGH } from '../src/sim/basespace.js';
 import { GUARD } from '../src/sim/baseshipsup.js';
-import { errandGun } from '../src/sim/cruiserwave.js';
+import { FIRES, errandGun } from '../src/sim/cruiserwave.js';
 import { REPAIR_TIME } from '../src/sim/capitalraid.js';
 import { BASES, baseSim, usualAt } from './basefightkit.js';
 import { arrivalMessage } from '../src/ui/messages.js';
@@ -132,6 +132,7 @@ for (const by of ['hegemony', 'compact']) {
     fight.landings.push = () => 0;
     go(CRUISER.at + 1, clear);
     const c = fight.cruiser;
+    assert.equal(c.fireEvery.pdturret, CRUISER.rests * FIRES[c.design].pdturret, 'its small guns slower than those of one that comes for you');
     assert.equal(c.design, by === 'hegemony' ? 'bombard' : 'vigil');
     go(CRUISER.first + 4, clear);
     const [warned] = of('cruiserCharge'), [hit] = of('baseStruck');
