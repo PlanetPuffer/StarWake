@@ -78,14 +78,25 @@ test('drawn: its fans turn, its jaws go dark with none left to launch, what is l
 
 test('its pieces burn out before the ground, low over it, and take their fires with them', () => {
   const sim = world(), { fort } = sim, group = new Scene(), eye = new Vector3(0, 400, -300);
-  sim.terrain = { surfaceAt: () => 230 };
+  let ground = 0;
+  sim.terrain = { surfaceAt: () => ground };
   const view = createFortView(sim, group, new Vector3(300, 800, 200), { explosion() {} }), draw = (dt) => view.sync(dt, sim.time, 'high', eye), pieces = () => group.children.filter((o) => o.name.endsWith('piece') && o.visible);
   const flames = () => { let n = 0; group.traverse((o) => { if (o.visible && o.geometry?.isInstancedBufferGeometry) n += o.geometry.instanceCount; }); return n; };
   fort.lose(0); fort.lose(1);
   go(sim, 11, draw);
   assert.ok(flames() > 0, 'its fans do not burn');
+  ground = fort.body.flight.position.y - 170; // as low as it ever hangs
   fort.die();
-  go(sim, BURNS + 0.2, (dt) => { draw(dt); for (const p of pieces()) assert.ok(p.position.y > 230, `a piece is ${p.position.y - 230} over the ground`); });
+  const at = new Vector3(), lowest = (piece) => {
+    let y = Infinity;
+    piece.updateMatrixWorld(true);
+    const [mesh] = piece.children, { index, attributes } = mesh.geometry; // (its own corners, of the points all the pieces share)
+    for (let i = 0; i < index.count; i++) y = Math.min(y, at.fromBufferAttribute(attributes.position, index.getX(i)).applyMatrix4(mesh.matrixWorld).y);
+    return y;
+  };
+  let n = 0, seen = 0;
+  go(sim, BURNS + 0.2, (dt) => { draw(dt); if (n++ % 6 === 0) for (const p of pieces()) { seen++; assert.ok(lowest(p) > ground, `a piece is ${ground - lowest(p)} into the ground`); } });
+  assert.ok(seen > 50, 'no pieces fell');
   assert.equal(pieces().length, 0);
   assert.equal(flames(), 0, 'flames hang where a piece was');
   view.dispose();

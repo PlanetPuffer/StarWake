@@ -1,7 +1,7 @@
 // A sky fortress drawn (sim/fort.js) as it stands in the sim: the ship (gen/forts/), its fans turning and tipping to steer, its guns as
 // they are laid, its jaws, its rockets' lids, its hatches and the plates over its core, what is lit to warn of each attack, what of
 // it is shot out and burns, and its end: it breaks into its pieces in the air, and each burns out before the ground.
-import { Quaternion, Vector3 } from 'three';
+import { Box3, Matrix4, Quaternion, Vector3 } from 'three';
 import { FORT } from '../gen/fortplan.js';
 import { FORTS, SCARS } from '../gen/forts/index.js';
 import { BURNS } from '../sim/fort.js';
@@ -16,8 +16,8 @@ const HURT = [0.75, 0.5, 0.25]; // its hull opens, scar by scar, as its core is 
 const BLASTS = [0, 0.3, 0.7, 1.0, 1.4]; // seconds after its core goes at which something else in it does
 const BREAKS = 1.5;  // …and then it comes apart
 const FALL = 11;     // how fast its pieces gather speed down
-const LOW = 30;      // this far over the ground it does so at once
-const GOES = [6.4, 5.6, 7.2, 4.6, 5.9, 5.1, 6.8]; // seconds after that each piece burns out, by the plan's order
+const GOES = [6.4, 5.6, 7.2, 4.6, 5.9, 5.1, 6.8]; // seconds after that each piece burns out, by the plan's order, or sooner,
+const LOW = 6;       // its lowest corner this far over the ground
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const toward = (v, to, by) => (v < to ? Math.min(to, v + by) : Math.max(to, v - by));
@@ -73,11 +73,11 @@ export function createFortView(sim, group, sun, effects) {
     if (t < BREAKS) return;
     if (!pieces) {
       pieces = ship.breakUp();
-      group.add(...pieces.map((p) => p.object));
-      flung = pieces.map(({ at: mid }, i) => { // out from where its core was, the fans hardest, each turning over its own way
+      flung = pieces.map(({ object: piece, at: mid }, i) => { // out from where its core was, the fans hardest, each turning over its own way
         const way = new Vector3(mid.x, (mid.y + 30) * 0.5, mid.z).applyQuaternion(object.quaternion).setLength(i > 2 ? 24 : 9), axis = new Vector3(mid.z, 0.4 * mid.x, -mid.x).normalize();
-        return { way, axis, rate: i > 2 ? 0.75 : 0.2, out: false };
+        return { way, axis, rate: i > 2 ? 0.75 : 0.2, box: new Box3().setFromObject(piece), out: false };
       });
+      group.add(...pieces.map((p) => p.object));
       effects.explosion(object.position, 10);
     }
     const s = t - BREAKS;
@@ -89,8 +89,8 @@ export function createFortView(sim, group, sun, effects) {
       piece.position.y -= (FALL * s * s) / 2;
       piece.quaternion.copy(object.quaternion).multiply(spin);
       if (Math.random() < dt * 1.6) effects.explosion(at.copy(piece.position).add(_off.set(some(20), some(8), some(20))), 1.5 + 2 * Math.random());
-      const { x, y, z } = piece.position;
-      if (s >= GOES[i] || y < sim.terrain?.surfaceAt(x, z) + LOW) {
+      const { x, y, z } = piece.position, low = y + _box.copy(f.box).applyMatrix4(_turn.makeRotationFromQuaternion(piece.quaternion)).min.y;
+      if (s >= GOES[i] || low < sim.terrain?.surfaceAt(x, z) + LOW) {
         f.out = true;
         burning = burning.filter((b) => b.mesh !== pieces[i].stand); // (its fires go with it)
         piece.visible = false; effects.explosion(piece.position, i > 2 ? 6 : 9);
@@ -123,4 +123,4 @@ export function createFortView(sim, group, sun, effects) {
     },
   };
 }
-const _off = new Vector3();
+const _off = new Vector3(), _box = new Box3(), _turn = new Matrix4();
