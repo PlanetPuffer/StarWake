@@ -40,6 +40,7 @@ const HIGH = Object.freeze({ gunboat: [210, 260], frigate: [230, 300], sniper: [
 const DEEP = 90, UNDER = 230; // …and no more than this above that; the rest fight under this
 const TO_CRAWLER = 3, HOME = Object.freeze({ behind: [100, 420], aside: 200 }); // one lot of theirs in three goes for your command crawler; and where a lot that a crawler calls for comes from, behind it and to either side
 const COMES = Object.freeze({ light: [70, 190], ahead: [560, 760], ours: [240, 420], aside: 270, clear: 380 }); // over the ground, how far behind its own front a lot begins, how far aside, and no nearer to you than this
+const OUT = [0.3, 1.2];  // the battle won, theirs jump out one so long after another (s)
 const LOOK = 0.5;        // s between two looks for whom to fight
 const TURNS = 6;         // s one of theirs that one of your navy's has hit goes for that one
 const ON_YOU = 4;        // …and one you hit, for you
@@ -50,9 +51,9 @@ const FOREMOST = 5;      // a raid picks among so many of your foremost vehicles
 const _way = new Vector3(), _at = new Vector3(), _to = new Vector3();
 
 /**
- * `war`: `{ armies (yours first), places, field }` as groundwar.js has them. `world`: `{ sim, emit, lob, open(p) (is there room at p), fly(side, role, count, at, to) (a lot made at `at`, its nose to `to`), leave(ship) }`.
+ * `war`: `{ armies (yours first), places, field, crawlers, walker, quiet() (whether it is the breath between two waves of theirs) }` as groundwar.js has them. `world`: `{ sim, emit, lob, open(p) (is there room at p), fly(side, role, count, at, to) (a lot made at `at`, its nose to `to`), leave(ship), flee(ship) (it jumps out) }`.
  */
-export function createWarAir({ sim, emit, lob, open, fly, leave }, { armies, places, field, crawlers = null, walker = null }, { rng, sector }) {
+export function createWarAir({ sim, emit, lob, open, fly, leave, flee }, { armies, places, field, crawlers = null, walker = null, quiet = () => false }, { rng, sector }) {
   const { at } = field, [mine, foe] = armies, ground = (x, z) => sim.terrain.surfaceAt(x, z), p = sim.player;
   const along = (a, u) => (a.way > 0 ? u : (PLACES - 1) * APART - u); // (each army counts from its own end)
   const lots = [], bombers = [], bombing = new Set(), mix = roleMix(sector, null, 1, { [foe.side]: 1 });
@@ -181,7 +182,14 @@ export function createWarAir({ sim, emit, lob, open, fly, leave }, { armies, pla
     for (const q of places) if (q.side === foe.side) for (const e of [q.gun, q.bunker]) if (e?.alive) return e;
     return null;
   }
-  let owed = 0;
+  let owed = 0, over = null, outs = 1;
+  /** Those of theirs that are left jump out, one after another. */
+  function goHome(dt) {
+    if ((outs -= dt) > 0) return;
+    outs = rng.range(...OUT);
+    const e = theirs.fliers.find((o) => o.alive);
+    if (e) flee(e);
+  }
   /** Two strafers set out from behind you for `on`, low. */
   function set(on) {
     const to = on.flight.position, dir = _way.copy(to).sub(p.flight.position).setY(0), off = dir.length();
@@ -262,9 +270,16 @@ export function createWarAir({ sim, emit, lob, open, fly, leave }, { armies, pla
       spare++;
       if (++broken % WINS === 0) owed++;
     },
+    /** The battle is over: no more come, nobody bombs anything, and theirs go home if they lost it. */
+    ends(how) {
+      over = how;
+      theirs.leaveOff();
+      owed = 0;
+    },
     step(dt) {
       theirs.step(dt);
-      if (!walker?.busy()) theirs.next(dt); // (while their walker is at you no more of them come)
+      if (over) { if (over === 'won') goHome(dt); return void bombs(dt); }
+      if (!walker?.busy() && !quiet()) theirs.next(dt); // (while their walker is at you no more of them come, nor in the breath between two waves)
       send(dt);
       if (owed > 0 && !bombers.length) { const on = foremost(); if (on && set(on)) owed--; }
       bombs(dt);

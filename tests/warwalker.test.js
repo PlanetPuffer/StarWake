@@ -5,8 +5,11 @@ import { Vector3 } from 'three';
 import { APART, PLACES, ROAD } from '../src/gen/battlefield.js';
 import { WALKERS } from '../src/gen/walkerplan.js';
 import { SHOTS, WAR_WALKER } from '../src/sim/warwalker.js';
-import { warSim } from './groundwarkit.js';
+import { ENDLESS, warSim as anyWar } from './groundwarkit.js';
 import { DT, controls } from './simkit.js';
+
+/** A battle without end whose third wave, and the walker with it, is due after SENT s: a squad fewer of theirs stands there at first, so that there is room for the second. */
+const SENT = 100, warSim = (as) => anyWar({ forces: { ...ENDLESS, theirs: [3, 1, 90] }, ...as });
 
 const SHAPES = Object.keys(WALKERS), END = (PLACES - 1) * APART;
 /** `seconds` of `sim`, `each(events, t)` a step; you hang where you are and nothing hurts you. */
@@ -55,7 +58,7 @@ test('it stands in the haze till it is sent, then comes up behind their first ta
   let near = Infinity, foot = Infinity, last = 0;
   runs(sim, 260, (events, t) => {
     for (const e of events) if (e.type === 'callout') said.push([t, e.text]);
-    if (t < WAR_WALKER.after - 1) assert.ok(uOf(g, body) > ROAD.to - 5, 'it went before its time');
+    if (t < SENT - 1) assert.ok(uOf(g, body) > ROAD.to - 5, 'it went before its time');
     near = Math.min(near, uOf(g, body) - (END - g.armies[1].fore));
     for (const l of w.gait.legs) if (l.t >= 1) for (const a of g.armies) for (const { ship: { flight: { position: p }, alive } } of a.driven.list) if (alive) foot = Math.min(foot, Math.hypot(p.x - l.foot[0], p.z - l.foot[2]));
     last = uOf(g, body);
@@ -210,11 +213,11 @@ test('break off and it lets you go: far from it for ten seconds, it goes back to
 test('down, a place falls to you and their army holds its fire and gives ground for ten seconds, then fights on', () => {
   const { sim, g, w } = out('keep'), [mine, theirs] = g.armies, held = g.places.filter((p) => p.side === g.yours).length, id = new Set();
   w.down(w.core, 'player');
-  let shots = 0, later = 0, said = 0;
+  let shots = 0, later = 0, said = 0, taken = 0;
   const from = new Map();
   runs(sim, 30, (events, t) => {
     for (const v of theirs.driven.list) id.add(v.ship.id);
-    if (t < 1) for (const v of theirs.driven.list) from.set(v, v.war.u);
+    if (t < 1) { taken = g.places.filter((p) => p.side === g.yours).length; for (const v of theirs.driven.list) from.set(v, v.war.u); }
     for (const e of events) {
       if (e.type === 'shot' && id.has(e.id)) if (t > 0.1 && t < WAR_WALKER.shaken - 0.1) shots++; else later++;
       if (e.type === 'callout' && /falling back/.test(e.text)) said++;
@@ -227,7 +230,7 @@ test('down, a place falls to you and their army holds its fire and gives ground 
   assert.equal(shots, 0);
   assert.ok(later > 0, 'they never fired again');
   assert.equal(said, 1);
-  assert.ok(g.places.filter((p) => p.side === g.yours).length > held);
+  assert.ok(taken > held);
   assert.ok(mine.driven.list.length);
 });
 

@@ -1,0 +1,47 @@
+// How a battle on the ground ends (the ground war design, §3): what each thing of theirs is worth of their whole force, who broke it,
+// and whether it is won, lost or run dry. It pays nothing and moves nobody: groundwar.js asks it once a step, and what the
+// sums are for is the run's.
+import { SQUAD } from './warforces.js';
+import { PLACES_OF } from './vehicles.js';
+
+/** What breaking one is worth, a light vehicle one, a heavy one as the places it takes; a command crawler and a dropship without what rides in it. */
+export const WORTH = Object.freeze({ gun: 1, bunker: 2, crawler: 4, dropship: 1 });
+export const worthOf = (kind) => WORTH[kind] ?? PLACES_OF[kind] ?? 1;
+/** With both armies spent it is over once nothing of theirs has been broken for so long (s), and yours if you hold more places than they do and you and your wing broke this share of their force. */
+export const DRY = Object.freeze({ after: 60, share: 0.2 });
+
+/**
+ * The reckoning of a battle between `yours` and `theirs`: `squads` they have in all, `ships` of theirs that come loaded, `stands` and `others` the worth of their guns and bunkers, and of a crawler and its guard.
+ */
+export function createReckoning({ yours, theirs, squads, ships = 0, stands, others = 0 }) {
+  const force = squads * SQUAD + ships * WORTH.dropship + stands + others, broken = { you: 0, wing: 0, army: 0 };
+  let last = 0, over = null, dry = false;
+  return {
+    /** The worth of all they have. */
+    force, broken,
+    /** The share of it that you and your wing have broken, what a bombing run you earned broke with it. */
+    get share() { return (broken.you + broken.wing) / force; },
+    /** 'won' or 'lost' once it is over, else null. */
+    get over() { return over; },
+    /** Whether it ended with both armies spent, not by a place or by theirs. */
+    get dry() { return dry; },
+    /** Something of theirs worth `worth` was broken at `time`, by 'player', 'wing' or anyone else. */
+    fell(worth, by, time) {
+      if (over) return;
+      broken[by === 'player' ? 'you' : by === 'wing' ? 'wing' : 'army'] += worth;
+      last = time;
+    },
+    /** Whether it is over at `time`: `held(side)` places of a side, `spent(side)` whether it has no squad to come and no vehicle left, `guarded` whether any gun or bunker of theirs stands, `home` who holds your first place. */
+    settle(time, { held, spent, guarded, home }) {
+      if (over) return over;
+      if (home === theirs) over = 'lost';
+      else if (held(theirs) === 0 || (spent(theirs) && !guarded)) over = 'won';
+      else if (!spent(yours) || !spent(theirs)) last = time; // (the minute runs from when both are)
+      else if (time - last > DRY.after) {
+        dry = true;
+        over = held(yours) > held(theirs) && broken.you + broken.wing >= DRY.share * force ? 'won' : 'lost';
+      }
+      return over;
+    },
+  };
+}

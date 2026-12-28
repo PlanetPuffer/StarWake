@@ -46,7 +46,7 @@ test('theirs come by the lot, at most eight, every raider their own navy\'s; fou
 
 test('they come out of the haze, never beside you, and keep to their layers: the big ones high, the rest under them', () => {
   const at = { big: [], rest: [] };
-  for (const seed of [3, 4]) {
+  for (const seed of [3, 7]) {
     const sim = war({ sector: 12, seed, side: 'hegemony' }), { air } = sim.groundFight, met = new Set();
     fly(sim, 90, (_, i) => {
       for (const e of [...air.theirs, ...air.ours]) if (!met.has(e)) { met.add(e); assert.ok(e.flight.position.distanceTo(sim.player.flight.position) > 300, 'beside you'); }

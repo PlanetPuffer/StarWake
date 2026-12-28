@@ -102,8 +102,8 @@ test('lying loaded or bare it is only a hull; and one lost another way with them
 });
 
 /** One that has a target on the ground and has taken `owed` of you, run till its second has left: `{ ..., rocket (the second), events }`. */
-function provoked(owed) {
-  const it = alone('greatrockets', 1, { n: 1 }), { sim, foes, before, run, stay } = it;
+function provoked(owed, first = 1) {
+  const it = alone('greatrockets', 1, { n: 1, first }), { sim, foes, before, run, stay } = it;
   stay(before(120, 160, 190));
   shoot(sim, it.it.ship.flight.position.clone(), new Vector3(0, -1, 0), 1, owed * sim.difficulty.hull);
   run(0.3);
@@ -164,7 +164,7 @@ test('its tank lost, it still fires once it has loaded: it calls for an exchange
 });
 
 test('it reaches somebody who does not move, and does 60 to them, not 160', () => {
-  const { sim, run } = provoked(61);
+  const { sim, run } = provoked(61, 9);
   sim.invincible = false;
   const p = sim.player.dmg;
   p.shield = p.shieldMax = 0;

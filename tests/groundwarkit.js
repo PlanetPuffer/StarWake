@@ -13,10 +13,12 @@ export const fitted = (level, { primary = 'pulse', secondary = 'seeker' } = {}) 
   loadout: mergeLoadout({ primary: { id: primary, level }, secondaries: secondary.split(',').map((id) => ({ id, level })), secondarySlots: secondary.split(',').length, shield: { id: 'standard', level } }),
   fleet: { wayfarer: { secondarySlots: secondary.split(',').length, moduleSlots: 1, tracks: Object.fromEntries(trackIds('wayfarer').map((t) => [t, level])) } },
 });
-/** The battle of `seed` at `sector`, `side` against the other navy, `role` as groundwar.js ROLES has them; `walker`: a great walker leads theirs (true, or its shape). */
-export const warSim = ({ seed = 5, sector = 5, side = 'compact', role = 'push', biome = 'desert', walker = false, loadout, fleet = {} } = {}) => createSim({
+/** Armies that never run out, a squad every nine seconds as there is room, any kind from the first: for what a test asks of a battle under way, whoever wins it. The game's own come in waves (warforces.js). */
+export const ENDLESS = Object.freeze({ yours: [4, 1, 90], theirs: [4, 1, 90], pace: Object.freeze({ lasts: 50, breath: [0, 0], share: 0, apart: 9 }), comesIn: {} });
+/** The battle of `seed` at `sector`, `side` against the other navy, `role` as groundwar.js ROLES has them; `walker`: a great walker leads theirs (true, or its shape); `forces`: null for the squads and waves the game sends. */
+export const warSim = ({ seed = 5, sector = 5, side = 'compact', role = 'push', biome = 'desert', walker = false, forces = ENDLESS, loadout, fleet = {} } = {}) => createSim({
   seed, ...(loadout && { loadout: { ...DEFAULT_LOADOUT, ...loadout } }), ship: shipStats({ ship: 'wayfarer', shipSeed: 0, fleet, mastery: {}, side, standing: {} }), surface: { biome },
-  sector: { number: sector, curve: sector, boss: null, stage: 'surface', planet: true, score: 0, hull: null, slot: 0, front: { theirs: side === 'compact' ? 'hegemony' : 'compact', role, walker } },
+  sector: { number: sector, curve: sector, boss: null, stage: 'surface', planet: true, score: 0, hull: null, slot: 0, front: { theirs: side === 'compact' ? 'hegemony' : 'compact', role, walker, forces } },
 });
 
 /** The places the vehicles of army `a` take of its twelve: a heavy one two. */
@@ -68,9 +70,9 @@ export function hullGap(v, o) {
 }
 
 /** A battle stilled round one vehicle of `kind` of army `a`, which stands and fires while nobody else does anything: `{ sim, it (the vehicle), foes (`n` tanks of the other army), before(d, aside, up) (a place d before it), run(seconds, each) (its events) }`. */
-export function alone(kind, a = 1, { n = 3, sector = 8, side = 'compact' } = {}) {
+export function alone(kind, a = 1, { n = 3, first = 1, sector = 8, side = 'compact' } = {}) {
   let sim = null, it = null;
-  for (let seed = 1; seed < 40 && !it; seed++) {
+  for (let seed = first; seed < 60 && !it; seed++) {
     sim = warSim({ sector, seed, side });
     it = sim.groundFight.armies[a].driven.list.find((v) => v.kind === kind);
   }

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ARMY, FIRE, TAKES } from '../src/sim/groundwar.js';
 import { phaseLabel } from '../src/ui/hud.js';
-import { placesOf, hullGap, warSim } from './groundwarkit.js';
+import { ENDLESS, placesOf, hullGap, warSim } from './groundwarkit.js';
 import { DT, controls } from './simkit.js';
 
 const fly = (sim, seconds, each = () => {}) => { for (let i = 0; i < seconds / DT; i++) { sim.step(DT, controls(sim)); each(sim.drainEvents(), i); } };
@@ -33,7 +33,7 @@ test('who holds what as it begins goes by the role', () => {
 
 test('they come in knots, not rows, never into one another nor into a pit, and break: both sides lose some and more come', () => {
   let lined = 0, pairs = 0;
-  for (const seed of [1, 4, 6]) {
+  for (const seed of [1, 4, 7]) {
     const sim = war({ seed }), { armies, field: { at, pits } } = sim.groundFight, gone = { compact: 0, hegemony: 0 }, sides = new Map(sim.enemies.map((e) => [e.id, e.side]));
     fly(sim, 200, (events, i) => {
       for (const e of sim.enemies) sides.set(e.id, e.side);
@@ -213,13 +213,12 @@ test('the armies begin apart in every role, none on the bare slope of another\'s
 });
 
 test('no squad is set down on one that still stands at the end of the strip, and one comes as soon as there is room', () => {
-  const sim = war(), { armies: [mine], field: { at } } = sim.groundFight, u = (v) => at.u(v.ship.flight.position.x, v.ship.flight.position.z), [v] = mine.driven.list;
+  const sim = war({ forces: { ...ENDLESS, pace: { ...ENDLESS.pace, lasts: 0 } } }), { armies: [mine], field: { at } } = sim.groundFight, u = (v) => at.u(v.ship.flight.position.x, v.ship.flight.position.z), [v] = mine.driven.list;
   raze(sim, mine.driven.list.slice(3).map((o) => o.ship));
   const x = at.x(-70, 0), z = at.z(-70, 0);
   Object.assign(v.ship.flight.position, { x, z });
   v.stands = v.war.holds = 1e9;
   v.war.backs = 0;
-  mine.next = 0;
   let came = false;
   fly(sim, 6, () => { for (const o of mine.driven.list.slice(3)) if (!came) { came = true; for (const e of mine.driven.list) if (e !== v) assert.ok(Math.hypot(e.ship.flight.position.x - x, e.ship.flight.position.z - z) > 30 || u(e) > 0, 'clear of it'); } });
   assert.ok(came);

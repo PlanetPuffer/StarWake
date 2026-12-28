@@ -859,7 +859,7 @@ export function createSim({
   // A surface in a run: the roles of its required targets first, which decide its sites; the sites, planned on the
   // ground as it is (round the start at the centre); then the ground with their pads levelled.
   const onBase = surface && sector?.fight ? sector.fight : null, attack = onBase ?? overhead; // over your own base (see basefight.js), whose ground is its own: `{ by, base }`, the navy that attacks and the base as the save has it
-  const front = surface && !attack && sector?.front ? sector.front : null; // two armies fight over this ground (see groundwar.js): `{ theirs, role, walker }`, the navy yours is up against, who holds what, and whether a great walker leads theirs (true, or its shape)
+  const front = surface && !attack && sector?.front ? sector.front : null; // two armies fight over this ground (see groundwar.js): `{ theirs, role, walker, forces }`, the navy yours is up against, who holds what, whether a great walker leads theirs (true, or its shape), and the armies in place of the usual ones (warforces.js)
   const groundRng = surface && sector && !attack && !front ? createRng(seed).fork('ground') : null;
   const home = Boolean(groundRng) && surface.biome === 'alien' && homeGround(sector.territory ?? null, ship.side); // a Bloom pilot's own ground (see landingforce.js)
   const overCloud = surface?.biome === GAS; // over a gas giant: its works carry what stands on the ground elsewhere (see gasgiant.js)
@@ -2737,7 +2737,7 @@ export function createSim({
         return Object.assign(e, { ofLanding: !e.friendly });
       },
       gun: (side, x, z, yaw) => { const e = sim.spawnGround('flak', x, z, looks.int(0, 0xffffffff), { objective: false, side, yaw, paint: { ...DEFENCE_PAINTS[side] } }); return Object.assign(e, { ofLanding: !e.friendly }); },
-      arms, lob: arms.lob, open: isClearSpawn, leave, newId: () => nextId++, say: (text) => saySpace(text, true),
+      arms, lob: arms.lob, open: isClearSpawn, leave, flee, newId: () => nextId++, say: (text) => saySpace(text, true),
       addPart(host, role, { at, normal, hull, radius }) {
         const part = addPart(host, planShip(looks, role), { kind: role, pos: at, normal }, { paid: true });
         part.dmg = createDamageable({ hull: hull * sim.difficulty.hull, shield: 0 });
@@ -2762,7 +2762,7 @@ export function createSim({
         return (sim.walker = createWalker(miniIo('walker', theirs, null), beat, theirs, army));
       },
       strikes: walkerStrikes(),
-    }, { seed, sector: curve, yours: ship.side, theirs: front.theirs, role: front.role, field });
+    }, { seed, sector: curve, yours: ship.side, theirs: front.theirs, role: front.role, field, forces: front.forces });
   }
 
   /** What a great walker at the head of an army does to yours (see warwalker.js), its `core` the ship each comes from: `damage` on the ground within `blast`, `air` to whoever flies there. */
@@ -6433,7 +6433,7 @@ export function createSim({
     }
     if (ship.wing && ship.side === player.side && pilotShips.has(source)) amount *= RIVAL_ON_MATE;
     const { groundFight } = sim;
-    if (groundFight?.over === 'won' && groundFight.holds(ship)) return; // it is held: nothing of it breaks any more
+    if ((groundFight?.over === 'won' || groundFight?.over === 'lost') && groundFight.holds(ship)) return; // it is held, or a battle on the ground is over: nothing of it breaks any more
     if (lighting && ship.freighter && sim.mission.fired !== null) return; // the beacon is lit: nothing takes its tender any more
     if (ship.stand?.kind === 'tower') amount *= towerFire(attackers.get(source), sim.time);
     const baseShip = by === 'wing' && sim.baseFight !== null && sim.baseFight.ships.has(source); // one of the base's own ships: what it destroys pays nothing, as with its guns
@@ -11380,7 +11380,7 @@ export function createSim({
     if (!player.alive) return;
     if (sim.phase === 'surface') {
       if (attack) return void (sim.baseFight.over === 'won' && clearBase()); // its fliers and its end are its own
-      if (front) return; // (nothing ends it yet)
+      if (front) return void (sim.groundFight.over && openGate(false, { pos: sim.groundFight.wayOut, normal: null }));
       if (stage === 'surface' && endsOnSurface && (!sim.objective || sim.objective.done)) clearSurface();
       else if (stage === 'surface' && !endsOnSurface && player.flight.position.y > terrain.ceiling) leaveLeg(false);
       else directSurface(dt);

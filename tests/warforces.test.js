@@ -1,0 +1,111 @@
+// The armies of a battle on the ground (src/sim/warforces.js): how many squads, in which waves and of which kinds; and how it ends (src/sim/warend.js).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRng } from '../src/core/rng.js';
+import { DRY, createReckoning } from '../src/sim/warend.js';
+import { PACE, SQUAD, createForces, forcesOf } from '../src/sim/warforces.js';
+import { thirdsAt } from '../src/sim/vehicles.js';
+import { ARMY } from '../src/sim/groundwar.js';
+import { warSim } from './groundwarkit.js';
+import { DT, controls } from './simkit.js';
+
+const sum = (list) => list.reduce((a, b) => a + b, 0);
+
+/** The waves of `counts` at `sector`, with an army that loses all of a wave `lives` s after it came: `[{ t, w, kinds }]` as they set out, and when each was told of. */
+function flown(counts, sector, { lives = Infinity, room = Infinity, seconds = 600, seed = 1 } = {}) {
+  const sent = [], told = [], up = [];
+  let t = 0;
+  const f = createForces(counts, { thirds: thirdsAt(sector), rng: createRng(seed), has: (kind) => up.some((s) => s.kinds.includes(kind)), told: (w) => told.push({ t, w }), send(kinds, w) { sent.push({ t, w, kinds }); up.push({ t, kinds }); return true; } });
+  f.begin();
+  for (; t < seconds; t += 0.1) {
+    while (up.length && t - up[0].t > lives) up.shift();
+    f.step(0.1, up.length * SQUAD, room - up.length * SQUAD);
+  }
+  return { sent, told, left: f.left };
+}
+
+test('each side has the squads of the table, the first two on the ground as it begins', () => {
+  for (const [role, sector, theirs, yours] of [['attack', 3, 6, 8], ['attack', 12, 9, 10], ['push', 5, 8, 7], ['push', 8, 9, 8], ['defend', 12, 11, 8]]) {
+    const f = forcesOf(role, sector);
+    assert.deepEqual([sum(f.theirs), sum(f.yours)], [theirs, yours], `${role} at ${sector}`);
+    assert.equal(f.theirs[0], 2);
+    for (const l of [f.theirs, f.yours]) l.forEach((n, i) => assert.ok(i === 0 || n >= l[i - 1], 'no wave smaller than the last'));
+  }
+  const { armies } = warSim({ forces: null }).groundFight;
+  for (const a of armies) assert.equal(a.driven.list.length, 6);
+});
+
+test('a wave comes 75 s after the last or once a third of it is left, and there is a breath of 15 to 25 s before it, told as it begins', () => {
+  const slow = flown([2, 2, 3], 5), quick = flown([2, 2, 3], 5, { lives: 30 });
+  assert.deepEqual(slow.told.map(({ w }) => w), [1, 2]);
+  assert.ok(Math.abs(slow.told[0].t - PACE.lasts) < 1);
+  for (const { told, sent } of [slow, quick]) for (const { t, w } of told) {
+    const first = sent.find((s) => s.w === w).t - t;
+    assert.ok(first >= 14.9 && first <= 25.2, `a breath of ${first}`);
+  }
+  assert.ok(quick.told[0].t < 32, 'all of it gone, nobody waits');
+  assert.equal(slow.sent.length, 7);
+  assert.equal(slow.left, 0);
+});
+
+test('tanks and flak first, guns and rockets with the second, the heavy ones from the third, one of each at a time', () => {
+  for (let seed = 1; seed < 9; seed++) {
+    const { sent } = flown([2, 2, 3, 3], 12, { seed });
+    for (const { w, kinds } of sent) {
+      if (w === 0) assert.deepEqual(kinds, ['tank', 'tank', 'flaktank']);
+      if (w < 2) assert.equal(kinds.length, 3);
+    }
+    assert.ok(sent.some(({ w, kinds }) => w === 1 && kinds.some((k) => k === 'siegegun' || k === 'rack')));
+    const heavy = sent.filter(({ kinds }) => kinds.length === 2).map(({ kinds }) => kinds[0]);
+    assert.ok(heavy.length >= 2 && new Set(heavy).size === heavy.length, `${heavy}`);
+  }
+});
+
+test('a wave there is no room for goes on arriving as room is made', () => {
+  const { sent } = flown([2, 2, 3], 5, { room: 9, lives: 100 });
+  assert.ok(sent.length === 7);
+});
+
+test('won with no place of theirs left, or their army spent and no gun of theirs standing; lost as your first place falls', () => {
+  const yours = 'compact', theirs = 'hegemony', of = () => createReckoning({ yours, theirs, squads: 2, stands: 4 });
+  const at = (more) => ({ held: (s) => (s === yours ? 2 : 2), spent: () => false, guarded: true, home: yours, ...more });
+  assert.equal(of().settle(1, at()), null);
+  assert.equal(of().settle(1, at({ held: (s) => (s === yours ? 5 : 0) })), 'won');
+  assert.equal(of().settle(1, at({ spent: (s) => s === theirs })), null, 'their guns stand');
+  assert.equal(of().settle(1, at({ spent: (s) => s === theirs, guarded: false })), 'won');
+  assert.equal(of().settle(1, at({ home: theirs })), 'lost');
+});
+
+test('both armies spent: a minute with nothing broken ends it, for whoever holds more, if you and yours did a fifth of the work', () => {
+  const yours = 'compact', theirs = 'hegemony', state = (mine, rest) => ({ held: (s) => (s === yours ? mine : rest), spent: () => true, guarded: true, home: yours });
+  const run = (did, mine, rest) => {
+    const r = createReckoning({ yours, theirs, squads: 2, stands: 4 }); // ten in all
+    for (let i = 0; i < did; i++) r.fell(1, 'player', 5);
+    for (let i = 0; i < 4; i++) r.fell(1, null, 6);
+    for (let t = 6; t < 6 + DRY.after; t++) assert.equal(r.settle(t, state(mine, rest)), null);
+    return r.settle(7 + DRY.after, state(mine, rest));
+  };
+  assert.equal(run(2, 3, 2), 'won');
+  assert.equal(run(1, 3, 2), 'lost', 'who sat out has not won it');
+  assert.equal(run(4, 2, 3), 'lost');
+});
+
+test('over, nobody on the ground fires or can be shot, who lost drives back, and the way out opens over your end', () => {
+  const sim = warSim({ seed: 3, role: 'attack', forces: null }), g = sim.groundFight, { at } = g.field, u = (v) => at.u(v.ship.flight.position.x, v.ship.flight.position.z);
+  sim.invincible = true;
+  const run = (seconds) => { const all = []; for (let i = 0; i < seconds / DT; i++) { sim.player.flight.position.set(at.x(0, 0), 900, at.z(0, 0)); sim.player.flight.velocity.set(0, 0, 0); sim.step(DT, controls(sim)); all.push(...sim.drainEvents()); } return all; };
+  run(20);
+  for (const p of g.places) p.side = g.yours;
+  const first = run(0.1), they = g.armies[1].driven.list.map((v) => [v, u(v)]);
+  assert.equal(first.filter((e) => e.type === 'warOver' && e.how === 'won').length, 1);
+  assert.equal(g.over, 'won');
+  assert.equal(first.filter((e) => e.type === 'gateOpen').length, 1);
+  assert.ok(Math.abs(at.u(sim.gate.pos.x, sim.gate.pos.z)) < 60 && sim.phase === 'gate');
+  const ground = new Set(g.armies.flatMap((a) => a.driven.list.map((v) => v.ship.id))), was = they[0][0].ship.dmg.hull;
+  const later = run(20);
+  assert.equal(later.filter((e) => e.type === 'shot' && ground.has(e.id)).length, 0, 'nobody fires');
+  assert.ok(they.every(([v]) => v.ship.alive && v.ship.dmg.hull === was || v.ship.dmg.hull > 0));
+  assert.ok(they.filter(([v, from]) => u(v) > from + 15).length >= they.length / 2, 'they go back');
+  assert.equal(g.air.theirs.filter((e) => e.alive).length, 0, 'their ships are gone');
+  assert.ok(g.armies.every((a) => a.driven.list.length <= ARMY));
+});
