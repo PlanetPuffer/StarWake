@@ -19,8 +19,8 @@ export const FLIGHT = Object.freeze([
 ].map(Object.freeze));
 const ACCEL = [60, 80, 80, 170, 320];  // u/s it gains or loses a second
 const SPINS = 0.15;                    // radians a second it gains or loses of its roll, a second
-const EDGE = 0.95;                     // …and past this one no attack takes it farther out
 const HOME = 0.82;                     // past this share of the arena it comes about whatever it was doing
+const EDGE = 0.95;                     // …and past this one no attack takes it farther out
 const LOOKS = 520;                     // so near whom it passes it turns flat to them, or edge on
 
 const UP = new Vector3(0, 1, 0), AXIS = new Vector3(0, 0, 1);

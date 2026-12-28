@@ -276,8 +276,8 @@ Tests `tests/gateattacks.test.js` (when, for whom, what a blow does), `gatewayso
 - *Its hull* is 3,300, not the first guess of 9,000, and a hit on one of its hoods passes three quarters of it.
 - *The pinwheel* cannot be turned with: its way out is out of its plane. Its sign is 1.5 s, its arms thinner, and it burns 30 a second. It leaves only once its arms are out: going sooner, it carried them over whoever had just got out.
 - *The lid's* sign is 1.45 s; it comes over ahead of you, shuts like an iris, and goes on past whoever is under it by its reach and 105.
-- *The hollow barrel's* sign is 2.3 s, its wall laid on you, and it burns 26 a second; it keeps its distance meanwhile, as coming on it burnt who had got out. *The filled one's* is 4 s: the Mattock on boost, from the very middle, was still caught in 1 of 12 at 3.6 s and never at 3.7, and 0.3 s more.
-- *The door* comes at 480 a second, from 1,200 off or more, its hole passing behind you.
+- *The hollow barrel's* sign is 2.3 s, its wall laid on you, and it burns 26 a second; it comes on at only 20 a second meanwhile: at 45 it burnt who had got out of it. *The filled one's* is 4 s: the Mattock on boost, from the very middle, was still caught in 1 of 12 at 3.6 s and never at 3.7, and 0.3 s more.
+- *The door* comes at 480 a second, from 1,200 off or more, its hole passing behind you. Its petals shut behind whoever it is for, too late to burn them: only somebody farther along its way can be caught by them.
 - *The old war's* rivers are brought over you with its roll held; *the slot* is laid 110 above or below you, and does not come once the Hegemony ship's great guns are shot off.
 - *Two in the air:* a lid whoever it was for has got out of still burns down where it is, beside its next attack.
 

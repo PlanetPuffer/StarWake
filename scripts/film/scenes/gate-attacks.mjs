@@ -21,11 +21,12 @@ function hold() {
 const inside = () => { const to = put(SAFE.hollow(act.fire.t + 0.5, inFire(act.fire, f.position)).at).sub(f.position); return to.divideScalar(Math.max(50, to.length())); };
 /**
  * You a frame on: from second `from` of its fire (never: null) till second `till` its way out, boosting with `boost`, `lean` of the way turned to it, so that it
- * stays on the screen; before and after, turned to `faces()`, or to it (after `till` it holds still).
+ * stays on the screen; before and after, turned to `more.faces()`, or to it (after `till` it holds still).
  */
-function fly(what, { from = 0.5, till = Infinity, faces = null, lean = 0, boost = false }, ease = 1) {
+function fly(what, more, ease = 1) {
+  const { from = 0.5, till = Infinity, lean = 0, boost = false } = more;
   hold();
-  const lit = act?.fire && b.ai.fire.includes(act.fire), on = lit && from !== null && act.fire.t > from && act.fire.t < till, at = lit && faces ? faces() : b.flight.position;
+  const lit = act?.fire && b.ai.fire.includes(act.fire), on = lit && from !== null && act.fire.t > from && act.fire.t < till, at = lit && more.faces ? more.faces() : b.flight.position;
   way = !on ? null : act.fire.kind === 'hollow' ? inside() : WAYS_OUT[what](sim, b, act);
   if (way && way.length() <= 0.3) way = null;
   if (way) steer(way.clone().normalize().addScaledVector(b.flight.position.clone().sub(f.position).normalize(), lean).multiplyScalar(300).add(f.position), 0.12 * ease); else steer(at, 0.07 * ease);
@@ -67,21 +68,21 @@ const ringOf = (r, z, x = 0, y = 0) => Array.from({ length: 41 }, (_, k) => [x +
 const _out = {}, _mid = [0, 0];
 /** Where each attack leaves you be, in its fire's frame, now: `line` round it, and `at`, the middle of it. */
 const SAFE = {
-  wall(t) {
+  wall: (t) => {
     const w = wallAt(t, _out), a = FIRE.wall.open, on = (r, d) => [r * Math.cos(w.open + d), r * Math.sin(w.open + d), -w.ahead];
     return { line: [on(80, 0), ...Array.from({ length: 9 }, (_, k) => on(w.wide, (k / 4 - 1) * a)), on(80, 0)], at: on(0.6 * w.wide, 0) };
   },
-  pinwheel(t, p) { const z = -act.side * 320; return { line: ringOf(190, z, p.x, p.y), at: [p.x, p.y, z] }; },
-  lid(t, p) { const z = -act.fire.deep - 110; return { line: ringOf(420, z), at: [p.x, p.y, z] }; },
-  hollow(t, p) { barrelMid(-p.z, t, _mid); return { line: ringOf(250, p.z, ..._mid), at: [..._mid, p.z] }; },
-  filled(t, p) {
+  pinwheel: (t, p) => { const z = -act.side * 320; return { line: ringOf(190, z, p.x, p.y), at: [p.x, p.y, z] }; },
+  lid: (t, p) => { const z = -act.fire.deep - 110; return { line: ringOf(420, z), at: [p.x, p.y, z] }; },
+  hollow: (t, p) => { barrelMid(-p.z, t, _mid); return { line: ringOf(250, p.z, ..._mid), at: [..._mid, p.z] }; },
+  filled: (t, p) => {
     barrelMid(-p.z, t + FIRE.filled.sways, _mid);
     const x = p.x - _mid[0], y = p.y - _mid[1], r = Math.hypot(x, y) || 1, at = [_mid[0] + 400 * x / r, _mid[1] + 400 * y / r, p.z];
     return { line: ringOf(110, p.z, at[0], at[1]), at };
   },
   door: () => ({ line: ringOf(235, -FIRE.face.ahead), at: [0, 0, -FIRE.face.ahead] }),
   oldwar: () => ({ line: [0, 1, 2, 0].map((n) => [0.72 * RIVERS[n].ax, 0.72 * RIVERS[n].ay, -WAR_DEEP]), at: [0, 0, -WAR_DEEP] }),
-  slot(t, p) {
+  slot: (t, p) => {
     const s = slotAt(t, _out), c = Math.cos(s.roll), q = Math.sin(s.roll), on = (x, y) => [x * c - y * q, x * q + y * c, p.z], h = s.high - 45;
     return { line: [on(-650, -h), on(650, -h), on(650, h), on(-650, h), on(-650, -h)], at: on(0, 0) };
   },
