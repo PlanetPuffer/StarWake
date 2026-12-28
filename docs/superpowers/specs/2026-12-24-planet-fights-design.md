@@ -975,32 +975,44 @@ navies' cuts in `index.js`), `src/sim/fort.js` how it flies, lists, sinks and la
 - **When and where:** half of the cities, lava worlds and gas giants with no convoy, from sector 5: of 150 planets of each at sector 8, 34% of all cities, 39% of lava worlds and 49% of gas giants (which have no convoys). It takes the
   warden's turn there: a free city had a warden in 53 of 100 and a lava world in 62, and now half of them have the fortress and the other half their warden as before. A gas giant had only its gunboats.
 - **It hangs higher over bare ground than was asked for:** its keel 130 over it once it has sunk, not 40 (still 40 over whatever stands there). Over lava and the cloud there was no room to come up at the core, and 4 to 13 fights in 100 never
-  ended: the pilot flew round it with nothing to hit. Of all the fights below, only OPEN ran out of time.
+  ended: the pilot flew round it with nothing to hit. Of the 2,016 fights below none ran out of time.
 - **Hurt badly, it answers:** as a fan goes, and for each quarter of its core, its flak, rockets and missiles are ready at once, for three seconds at whoever it can see, each still showing its whole sign first. Said once in the comms: "YOU HURT IT · NOW IT
-  FIRES EVERYTHING". So the better you hit it, the more it answers, and the shield has no quiet half minute to mend in.
+  FIRES EVERYTHING". So the better you hit it, the more it answers.
 
 **Departures from section 1:**
 
 - **The flak** reaches 1500, not 950 (your rail reaches 1400), and is four shells about the ring's middle, 12 each, not one of 13; it shows for 1 second, not 0.9, and rests 3.4. **The missiles** go for anybody past 450 as well as whoever is
   over its back, two pairs past there, 10 each, every 6 seconds; **its flak shot out, for anybody anywhere:** else a pilot who shot its guns out first had a safe ring from 150 to 520 off.
-- **The rockets** hit for 14, not 11, and rest 6 seconds, not 4.5: fewer and heavier. With everything oftener instead, a good pilot spent the fight turning away and it lasted three minutes.
+- **The rockets** hit for 14, not 11, and rest 6 seconds, not 4.5: fewer and heavier. With everything oftener instead, a good pilot spent the fight turning away and it lasted up to three minutes.
 - **The beam** is for whoever is within 360 of its middle, not 260, and rests 3.4 seconds, not 4.2: coming up at the core you start from about there.
 - **Its damage grows as the walkers' does,** not as a boss's.
-- **240 a fan stands:** the average fight is LENGTH.
+- **240 a fan stands:** the average fight is 97 to 110 seconds.
 
 How it goes (`tests/tools/fortfight.mjs`; share won, the middle win's lowest shield and hull, the middle fight's seconds; pulse; two fans, then the core):
 
-TABLE
+| Pilot, ship | Sector 5 | Sector 8 | Sector 12 |
+| --- | --- | --- | --- |
+| Average, Wayfarer | 84%, 43%, 101 s | 76%, 30%, 110 s | 79%, 41%, 97 s |
+| Good, Wayfarer | 98%, 52%, 108 s | 98%, 50%, 134 s | 94%, 48%, 150 s |
+| Never dodges, Wayfarer: dies | 100%, 29 s | 100%, 28 s | 100%, 28 s |
+| Average, Wayfarer, one wingman | 88%, 42%, 93 s | 67%, 42%, 103 s | 92%, 43%, 101 s |
+| Good, Wayfarer, one wingman | 96%, 61%, 107 s | 98%, 55%, 134 s | 92%, 56%, 128 s |
+| Average, Gunship | 92%, 40%, 97 s | 79%, 38%, 100 s | 81%, 34%, 96 s |
+| Good, Gunship | 100%, 60%, 114 s | 98%, 53%, 150 s | 94%, 48%, 157 s |
+| Average, Mattock | 40%, 29%, 72 s | 17%, 26%, 68 s | 29%, 33%, 66 s |
+| Good, Mattock | 88%, 50%, 113 s | 79%, 47%, 127 s | 67%, 25%, 113 s |
+| Average, Ironclad | 60%, 26%, 83 s | 40%, 25%, 72 s | 46%, 39%, 73 s |
+| Good, Ironclad | 96%, 49%, 98 s | 94%, 45%, 116 s | 85%, 38%, 127 s |
 
-96 fights a sector for the Wayfarer, 48 else, none of them part of the tuning. Before this, at sectors 5, 8 and 12: who never dodges died in 75, 88 and 92 of 100; the average won 96, 83 and 88, falling to 58%; the good one 100, 96 and 96, falling to 67 to 80%.
+96 fights a sector for the Wayfarer, 48 else, none of them part of the tuning. With three wingmen (flown as its launches still came 14 seconds apart, not 12): the average won 88, 77 and 79, the good one 96, 98 and 96. Before this build's balancing, at sectors 5, 8 and 12: who never dodges died in 75, 88 and 92 of 100; the average won 96, 83 and 88, falling to 58%; the good one 100, 96 and 96, falling to 67 to 80%.
 
-- **The good pilot loses GOODLOSS in a hundred, not the 5 to 20 asked for,** as with the warship and for the same reason: what takes more of them takes it from the heavy ships first. A second pair of missiles near by, or its flak every 2.8 seconds with a sign of 0.9, left the
-  average Mattock 10 wins in 100 and the Ironclad 25.
+- **The good pilot loses 2 to 6 in a hundred, not the 5 to 20 asked for,** as with the warship and for the same reason: what takes more of them takes it from the heavy ships first. With its flak every 2.8 seconds, 13 a shell, and a sign of 0.9 it still won 85 to 92,
+  while the average Mattock was left 10 wins in 100 and the average Ironclad 25.
 - **Who never dodges** dies nearly always, as at every other mini-boss (98 to 100 there), more than the 60 to 75 in 100 aimed at: what an average pilot must dodge half of cannot leave alive one who dodges nothing.
-- **No safe spot:** circled at 40 places round it, whole, with one fan gone or two, it takes 0.8 to 6 whole shields and hulls a minute. With all seven guns shot out as well, 0.7 and more, but for one: tight under its keel it is 0.25 to 0.6
+- **No safe spot:** circled at 40 places round it, whole, with one fan gone or two, it takes 0.7 to 6 whole shields and hulls a minute. With all seven guns shot out as well, 0.7 and more, but for one: tight under its keel it is 0.2 to 0.6
   with its fans whole (when its core is sealed), 0.4 to 1.1 with two gone.
 - **The planet itself** (57 flights of an average pilot at its targets, 57 of a good one, each planet with the fortress gone, left alone, and woken all the while): left alone, the same (time 92 and 92 s, damage taken 252 and 252, never downed in
-  79 and 81 of 100). Woken, and not fought, the damage doubles (552; never downed in 54 of 100; the good one 82, from 96). It forgets you 900 off.
-- **Cost:** on High 7.8 ms a frame with it filling the view against 7.6 without, hurt 7.1 against 7.3; on Low 2.5 and 2.3 (the limit on High is 12).
+  79 and 81 of 100). Woken, and not fought, the damage doubles (555; never downed in 53 of 100; the good one 82, from 96). It forgets you 900 off.
+- **Cost:** on High 7.3 ms a frame with it filling the view against 7.4 without, hurt and burning 7.2 against 7.1; on Low 2.4 and 2.2 (the limit on High is 12).
 - **Its film:** `npm run film -- fortfight <out> --mb 12`, 50 s.
 
