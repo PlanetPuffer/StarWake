@@ -1,4 +1,5 @@
-// The duel's third film: the end of the road in rounds (see duel.js and end.js for the first two). Only what is new.
+// The duel's fourth film: the end of the road in rounds (see duel.js and end.js for the first two). Only what is new.
+// The third is its guns and its answers (guns.mjs, in the real game) and then what comes from its story (story.js).
 //
 //   npm run round -- docs/mockups/starwake-duel/rounds.js <out folder> [--stills | --film]
 import { FX } from '../starwake-boss/fx.js';
@@ -25,6 +26,4 @@ export const ROUND = roundOf([
   ['real', 'You, again: made real', 'Now it is a ship. Yours, in violet, with your guns', [0.2, 2.6], 2.0],
   ['beside', 'You, and the Starwake', 'Two against you. Shoot it down, and the Starwake falters', [0.2, 4.6], 1.5],
   ['pass', 'The last pass', 'Alone. Then with one of its ghosts. Then with two: up', [0.5, 4.3], 3.75],
-  ['door', 'The breaking wreck: a door', 'It lights, leaves its frame, and comes at you', [0.3, 3.0], 2.0],
-  ['lamp', 'Idea: the light left on', 'It mends you while you stay. Three flickers, and it comes', [0.5, 5.2], 2.0],
 ], ROUNDS);

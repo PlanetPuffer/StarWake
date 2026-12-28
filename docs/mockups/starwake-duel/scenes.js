@@ -41,20 +41,9 @@ const piece = (things, fx, i, at, T, N, t, { scale = 1, glow = 1 } = {}) => { co
 const litter = (fx, c, t, n = 120, wide = 900) => { for (let i = 0; i < n; i++) { const p = add(c, [hash(i, 1) - 0.5, hash(i, 2) - 0.5, hash(i, 3) - 0.5], wide); put(fx, 'ember', [add(p, [hash(i, 4) - 0.5, hash(i, 5) - 0.5, hash(i, 6) - 0.5], 22 * t), 0.7 + 1.6 * hash(i, 7), i % 4 ? RUST : GOLD, 0.35 + 0.8 * Math.max(0, Math.sin(t * 3 + i))]); } };
 const farWreck = (things, fx, t) => { piece(things, fx, 1, [-560, 190, -1050], [0.7, 1, 0.2], [0.8, -0.4, 0.4], t); piece(things, fx, 0, [620, -260, -1250], [1, 0.35, 0.3], [0.2, 1, 0.2], t); };
 
-/** A sheet of its light over a gap `w` by `h` at `at`, facing `d`: torn at the edges. */
-function door(fx, at, d, w, h, k, t, salt) {
-  const z = unit(d), x = unit([z[2], 0, -z[0]]), y = [0, 1, 0], edge = (a) => 1 + 0.1 * Math.sin(a * 5 + salt) + 0.07 * Math.sin(a * 11 + salt * 3);
-  const spot = (a, r) => { const c = Math.cos(a), s = Math.sin(a), q = Math.max(Math.abs(c), Math.abs(s)) ** 0.75; return add(add(at, x, (c / q) * r * w * 0.5 * edge(a)), y, (s / q) * r * h * 0.5 * edge(a)); };
-  put(fx, 'curtain', { hex: 0xff9a40, k: 0.3 * k, rows: range(5, (i) => range(49, (j) => [...spot((j / 48) * TAU, i / 4), 0.6 + 0.4 * (i / 4)])) });
-  put(fx, 'fire', { hex: 0xffb050, k: 0.7 * k, grain: 1.1, salt, cells: 9, rows: range(9, (i) => range(49, (j) => [...spot((j / 48) * TAU, (i / 8) ** 0.8), 0.55 + 0.5 * (i / 8) ** 3])) });
-  put(fx, 'curtain', { hex: SUN, k: 1.5 * k, rows: [0.94, 0.985, 1.03].map((r, i) => range(65, (j) => [...spot((j / 64) * TAU, r), i === 1 ? 1 : 0])) });
-}
-
 // ---- The jump ----
 const tunnel = (things, t, more = {}) => things.push({ model: 'tunnel', at: [0, 0, 0], state: { travel: 0.7 * t, shine: 0.45, ...more } });
 const RUN = 620; // how fast the wall runs by, a second
-
-const DOORS = [-340, 0, 340].map((x) => [x, 10, -430]), SHUT = [0.85, 1.85, 2.85], BLOW = [3.65, 4.35, 5.05];
 
 export const SCENES = {
   // ---- All through ----
@@ -94,21 +83,6 @@ export const SCENES = {
     pilot(things, fx, path, t, t > 3.6 ? 1.1 : 0.4); if (t > 4.3) { const p = path(t), u = ease((t - 5.4) / 1); return { eye: add(p, [6, 26 + 40 * u, 46 + 60 * u]), look: add(p, [0, -22 - 30 * u, -40]) }; } // from over it, as the pieces meet
     return chase(path, t, { far: 26, up: 7, to: [0, -10, -330], w: 0.62 });
   },
-  doors(t, things, fx, aside = false) { // it shuts three gaps behind it, one, two, three; then the doors come in, one, two, three
-    const line = way([[-0.6, [-440, 40, -120]], [0.15, [-380, 20, -290]], [0.85, [-340, 10, -430]], [1.35, [-160, 40, -540]], [1.85, [0, 10, -430]], [2.35, [170, -10, -300]], [2.85, [340, 10, -430]], [3.5, [430, 60, -620]], [4.6, [420, 120, -900]]]), pose = (q) => poseOf(line, q, 700);
-    const path = way([[0, [20, -20, 40]], [3.5, [0, -5, -75]], [4.25, [98, 0, -100]], [4.6, [104, 0, -118]], [5.1, [14, 14, -140]], [5.45, [0, 16, -165]], [5.95, [-88, 8, -205]], [6.5, [-60, 6, -290]], [7.4, [0, 10, -430]]]), feet = [path(3.5), path(4.1), path(4.75)];
-    [[-515, 2], [-170, 0], [170, 2], [515, 0]].forEach(([x, i], q) => piece(things, fx, i, [x, q % 2 ? 20 : -20, -430], [0.05 * (q - 1.5), 1, 0.06], [0.1, 0, -1], t, { scale: 0.44 })); litter(fx, [0, 0, -250], t);
-    if (t < 4) { starwake(things, fx, pose(t), { gun: 3, boost: 1, breath: 1 }); bands(fx, (age) => pose(t - age), { life: 4, k: 0.8 }); }
-    DOORS.forEach((c, i) => {
-      const age = t - SHUT[i], out = t - BLOW[i]; if (age < 0) return; const d = unit(sub(feet[i], c)), home = [0, 0, 1], turn = ease(out / 0.3), far = out > 0 ? 230 * out + 230 * out * out : 0; if (far > 760) return;
-      const swell = up01(t, BLOW[i] - 0.55, 0.55) * (out < 0 ? 1 : 1); door(fx, add(add(c, d, far), [0, 0, 7]), lerp(home, d, turn), mix(190, 105, turn), 330 * mix(1, 0.62, turn), clamp(age / 0.25) * (0.5 + 0.55 * swell + 0.4 * Math.exp(-age * 5)) * (1 - ease((far - 560) / 200)), t, i + 1);
-    });
-    pilot(things, fx, path, t, t > 3.8 ? 0.9 : 0.4);
-    if (aside) return { eye: [150, 150, 110], look: [-70, -20, -200] };
-    return chase(path, t, { far: 30, up: 7, to: [0, 0, -430], w: 0.94, shake: 2 * [...BLOW].reduce((s, b) => s + Math.exp(-((t - b - 0.75) ** 2) * 40), 0) });
-  },
-  /** From aside: the doors leave their frames and cross the room to where you were. */
-  doorsAside(t, things, fx) { return SCENES.doors(t, things, fx, true); },
   breaks(t, things, fx) { // the wreck flies apart; it tears the jump open, and you both go in
     const u = ease((t - 0.2) / 2.4), open = ease((t - 0.35) / 0.9), c = [30, 10, -420], line = way([[0, [-120, 30, -170]], [0.7, [-10, 24, -260]], [1.4, [28, 12, -400]], [2, [32, 10, -640]]]), pose = (q) => poseOf(line, q), pull = clamp((t - 1.3) / 1.3) ** 2.2, path = (q) => lerp([-6, -6, 40 - 26 * q], [30, 8, -430], clamp((q - 1.2) / 1.5) ** 2.2);
     piece(things, fx, 0, [-300 - 190 * u, 60 + 60 * u, -380], [0.1, 1, 0.5 * u], [-1, 0.2 * u, 0], t); piece(things, fx, 2, [340 + 190 * u, -30 - 80 * u, -420], [-0.2 - 0.5 * u, 1, 0.1], [1, 0.1, 0], t); piece(things, fx, 1, [60, 330 + 170 * u, -620], [1, 0.2 * u, 0.1], [0, 1, 0.2], t);
