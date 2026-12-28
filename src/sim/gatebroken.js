@@ -149,6 +149,8 @@ function parted(ai, to, dt) {
 }
 /** Seconds its wheels take to draw together, and to come apart. */
 const GATHERS = 0.8;
+/** How quickly its warships' wheel, on its way home, comes to its speed (a second, a second). */
+const HOMES = 150;
 /**
  * Its two wheels a step on, as `row`, what it is at, has them (`wheels`): 'still', each arc between two of the other wheel's; 'gather', so, and drawn in flat; 'part', its own affair till it is over. With none they turn against each
  * other, and the warships' comes home, wide first.
@@ -160,7 +162,10 @@ export function stepWheels({ ai }, row, dt) {
   const off = Math.round(body.roll / (TAU / 6)) * (TAU / 6) - body.roll, stops = how === 'still' || how === 'gather';
   if (stops) ai.wheels = clamp(3 * off, -0.6, 0.6);
   else ai.wheels += body.gather > 0.05 && back ? -ai.wheels : clamp(ai.spins - ai.wheels, -0.4 * dt, 0.4 * dt);
-  if (back && body.mill > 0) { if (body.gather < 0.3) parted(ai, Math.max(0, body.mill - (body.mill > TURNED ? 15 + 1.6 * Math.min(60, body.mill) : 30) * dt), dt); else ai.mills = 0; }
+  if (back && body.mill > 0) {
+    const most = body.mill > TURNED ? 15 + 1.6 * Math.min(60, body.mill) : 30;
+    if (body.gather < 0.3) parted(ai, Math.max(0, body.mill - Math.min(most, Math.max(0, -ai.mills) + HOMES * dt) * dt), dt); else ai.mills = 0;
+  }
   const want = how === 'gather' ? body.mill === 0 && Math.abs(off) < 0.01 : ai.act?.gathers === true && how === 'part';
   if (body.gather !== Number(want)) {
     body.gather = clamp(body.gather + (want ? 1 : -1) * dt / GATHERS);

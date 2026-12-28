@@ -87,6 +87,22 @@ test('a thrown warship is a hull like any other, that stops a shot', () => {
   assert.notEqual(shipHit(o, at.clone().add(out), at.clone().sub(out), 0.6, 1), null);
 });
 
+test('its warships\' wheel comes home from rest, not at a leap', () => {
+  const { sim, boss } = gate({ stage: 4 }), { ai } = boss;
+  ai.body.mill = 48;
+  ai.mills = 0;
+  let was = ai.body.mill, went = 0, jerk = 0, took = 0;
+  for (; ai.body.mill > 0 && took < 6; took += DT) {
+    ai.rest = 5; // (nothing begun meanwhile)
+    sim.step(DT, controls(sim));
+    const goes = (was - ai.body.mill) / DT;
+    jerk = Math.max(jerk, goes - went);
+    [was, went] = [ai.body.mill, goes];
+  }
+  assert.ok(ai.body.mill === 0 && took > 0.5 && took < 3, `home in ${took.toFixed(1)} s`);
+  assert.ok(jerk < 5, `${jerk.toFixed(0)} faster in a step`);
+});
+
 test('its two wheels go back to where they turn when an attack that moved them is over', () => {
   for (const what of ['letgo', 'millstones', 'geysers']) {
     const kit = gate({ stage: 4, at: new Vector3(0, 0, -far(ATTACKS[what])) }), { sim, boss } = kit;
