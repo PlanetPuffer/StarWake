@@ -75,11 +75,12 @@ for (const [name, wall] of [['with no wall', () => ({})], ['with the whole wall'
           });
         });
       } });
-      assert.equal(vehicles.length, 12);
+      assert.equal(vehicles.reduce((n, v) => n + v.counts, 0), 12);
       for (const v of vehicles) {
         const p = v.ship.flight.position, d = Math.hypot(p.x, p.z);
         if (v.kind === 'tank') assert.ok(d < TOWN_FOOT + 75, `${seed} ${v.lane.way.from} ${v.lane.way.section}: a tank ended ${d.toFixed(0)} out`);
-        else assert.ok(d - wallAt(Math.atan2(p.z, p.x)) > 15 && d - wallAt(Math.atan2(p.z, p.x)) < 130, `${v.kind} ended ${(d - wallAt(Math.atan2(p.z, p.x))).toFixed(0)} outside the wall`);
+        // (a shield vehicle wants more room, and stops behind one that has its place)
+        else assert.ok(d - wallAt(Math.atan2(p.z, p.x)) > 15 && d - wallAt(Math.atan2(p.z, p.x)) < (v.kind === 'shield' ? 165 : 130), `${v.kind} ended ${(d - wallAt(Math.atan2(p.z, p.x))).toFixed(0)} outside the wall`);
         assert.ok(Math.abs(p.y - v.high - sim.terrain.surfaceAt(p.x, p.z)) < 0.5, 'on the ground');
       }
     }
