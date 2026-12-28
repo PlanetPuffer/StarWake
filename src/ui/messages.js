@@ -875,6 +875,7 @@ export function messageFor(ev, sim) {
     case 'freighterLost': return { news: news('bad', ev.tender ? beaconText(ev) : ev.left === null ? distressText(ev) : escortText(ev), { ends: true }) }; // a convoy's says how many are left
     case 'tenderDocked': return { news: news('plain', beaconText(ev)) };
     case 'beaconStall': return { news: news('bad', beaconText(ev)) };
+    case 'huntersBehind': return { news: news('bad', 'HUNTERS COMING IN BEHIND YOU') };
     case 'woundTorn': return { news: news('bad', 'THEY CUT THE WOUND OPEN AGAIN · KEEP THEM OFF THE HULL') };
     case 'beaconLit': return { news: news('good', beaconText(ev), { ends: true }) };
     case 'convoySafe': return { news: news('good', escortText(ev)) };

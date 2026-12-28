@@ -28,6 +28,9 @@ export function planStoryStrikes(rng, strikes, { s, from }) {
   }) }));
 }
 
+/** A group that comes in `behind` you does so this far off your tail, facing it, and the comms say so (`huntersBehind`): time to turn on them. */
+export const BEHIND_YOU = 420;
+
 /** At most so many hunt you at once in the first two (the standoff has its own HUNTED): more go for what you guard until one of those is gone, so that a slow pilot is not simply buried. */
 export const HUNT_MOST = 3;
 
