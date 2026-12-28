@@ -1,7 +1,7 @@
 // The war round two armies as it is drawn (the ground war design, §3c; where it lies is warline.js): smoke that stands on the front,
 // shells that throw the ground up and leave it black, tank traps, wire and stakes, the hulks of days before and of this hour, and a
 // glow on every vehicle in its navy's colour. A draw each, moved by their shaders; every buffer is made once. But for
-// those glows it is brown, black and grey; the fire between the two is warfire.js's.
+// those glows and a shell's flash it is brown, black and grey; the fire between the two is warfire.js's.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRng } from '../core/rng.js';
