@@ -23,7 +23,7 @@ export const AT_ONCE = [1, 2, 2, 2, 2];
 /** So much of what its great fires do burns the hull through the shield, up or not. */
 export const THROUGH = 0.2;
 /** Seconds it rests after an attack, by its stage; and before its first. */
-const RESTS = [0.8, 0, 0, 0.9, 0.9], FIRST = 2.5;
+const RESTS = [0.8, 0, 0, 0.3, 0.4], FIRST = 2.5;
 /** From stage 2, while what it let go still burns, it takes sooner what it can begin from where it is, so that both are in the air: one it would have to move so far for is half as dear. */
 const NEARER = 300;
 /** It gives up getting into place after this long, and takes another. */
