@@ -2569,7 +2569,7 @@ export function createSim({
       },
       /** Whether there is room for `n` rockets more. */
       room: (n) => sim.ordnance.max - sim.ordnance.activeCount >= n,
-      /** The `n`th rocket of a rack's salvo, from `from` straight along `dir`, or with `at` (a place on the ground), up as steep as the slab stands and down there, where it bursts. */
+      /** The `n`th rocket of a rack's salvo, from `from` straight along `dir`, or with `at` (a place on the ground), up as steep as the slab stands and down there, where it bursts: those are small (render/warshots.js RIPPLE); what comes at whoever flies looks like any missile. */
       rocket(ship, n, from, dir, at, st) {
         let life = (st.air * 1.2) / st.shot, fall = 0;
         _w.copy(dir).multiplyScalar(st.shot);
@@ -2581,7 +2581,7 @@ export function createSim({
           _w.y += (4 * high) / life;
           life += 1; // (it goes on till it meets the ground)
         }
-        if (!sim.ordnance.spawn({ kind: 'missile', pos: from, vel: _w, fall, life, turnRate: 0, speed: st.shot, target: null, damage: st.damage * damageScale(ship), blast: at ? st.blast : 0, rack: true, size: 0.75, owner: 'enemy', source: ship.id, damageKind: fireOf(ship), side: firesFor(ship) })) return;
+        if (!sim.ordnance.spawn({ kind: 'missile', pos: from, vel: _w, fall, life, turnRate: 0, speed: st.shot, target: null, damage: st.damage * damageScale(ship), blast: at ? st.blast : 0, rack: Boolean(at), size: at ? 0.75 : 1.2, owner: 'enemy', source: ship.id, damageKind: fireOf(ship), side: firesFor(ship) })) return;
         const pos = from.clone();
         emit({ type: 'missile', pos, mouths: [pos], count: 1, homing: false, owner: 'enemy', friendly: ship.friendly, quiet: n % 3 !== 1 });
       },
@@ -6147,7 +6147,7 @@ export function createSim({
       if (shooter?.task) amount *= FLEET_FIRE;
       if (shooter) wasHit(task, shooter);
     }
-    if (ship.ai?.hitBy !== undefined) ship.ai.hitBy = source; // an attacker's vehicle turns on a gun that hits it (see vehicles.js)
+    if (ship.ai?.hitBy !== undefined) ship.ai.hitBy = by === 'player' ? player.id : source; // an attacker's vehicle turns on a gun that hits it, and a rocket rack on you (see vehicles.js)
     if (ship.strike) ship.strike.hitBy = (by === 'player' ? player : shipOf(source)) ?? ship.strike.hitBy;
     const fleetShot = by === null && battle?.ships.get(source)?.friendly === true;
     if (fleetShot) by = 'wing'; // your fleet's damage is your side's, its kills paid in full (see scoreWingKill)

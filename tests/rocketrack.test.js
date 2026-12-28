@@ -18,7 +18,7 @@ function battle({ sector = 8, a = 1, seed = 1, ...over } = {}) {
   return { sim, fly, racks };
 }
 /** Its rocket leaving, among `events`: those of the ordnance that is its own and new. */
-const rocketsOf = (sim, id) => { const out = []; sim.ordnance.forEachActive((o) => { if (o.source === id && o.rack) out.push(o); }); return out; };
+const rocketsOf = (sim, id) => { const out = []; sim.ordnance.forEachActive((o) => { if (o.source === id && o.kind === 'missile') out.push(o); }); return out; };
 
 test('a salvo sets for its second, sends its rockets one after another and lies down empty', () => {
   const s = salvoState(0), sent = [];
@@ -82,7 +82,7 @@ test('at you only within 350 and once you have hit it: three lanes, straight, a 
     fly(16, () => {
       place();
       if (hit && v.salvo.mode === 'pack') v.ship.ai.hitBy = sim.player.id; // (as world.js hurt has it)
-      for (const o of rocketsOf(sim, v.ship.id)) if (!known.has(o.serial * 1000 + o.index)) { known.add(o.serial * 1000 + o.index); if (o.blast === 0) ways.push(o.vel.clone().normalize()); }
+      for (const o of rocketsOf(sim, v.ship.id)) if (!known.has(o.serial * 1000 + o.index)) { known.add(o.serial * 1000 + o.index); if (o.blast === 0) { ways.push(o.vel.clone().normalize()); assert.ok(o.size > 1 && !o.rack, 'drawn as large as any missile'); } }
     }, at);
     assert.equal(ways.length, wanted ? 12 : 0, `${far} ${hit}`);
     if (!wanted) continue;
@@ -92,14 +92,15 @@ test('at you only within 350 and once you have hit it: three lanes, straight, a 
   }
 });
 
-test('a hit of yours is told to the rack it falls on', () => {
-  const { sim, fly, racks } = battle();
-  let v = null;
-  fly(1);
-  v = racks()[0];
-  const p = v.ship.flight.position;
-  sim.projectiles.spawn({ pos: p.clone().add(new Vector3(0, 40, 0)), vel: new Vector3(0, -400, 0), damage: 1, owner: 'player', life: 1, radius: 1, source: sim.player.id, side: sim.player.side });
-  fly(0.4, () => {}, p.clone().add(new Vector3(0, 300, 0)));
+test('a hit of your own gun is told to the rack it falls on', () => {
+  const { sim, racks } = battle(), v = racks()[0], f = sim.player.flight, down = new Vector3();
+  for (let i = 0; i < 3 / DT && v.struck === null; i++) {
+    const p = v.ship.flight.position;
+    f.position.copy(p).add(new Vector3(0, 110, 0));
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), down.copy(p).sub(f.position).normalize());
+    sim.step(DT, controls(sim, { fire: true }));
+  }
   assert.equal(v.struck, sim.player);
   assert.ok(v.since > sim.time);
 });

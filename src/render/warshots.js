@@ -18,10 +18,10 @@ export const SHOTS = Object.freeze({
 /** A siege gun's shell: the one great shot. `glow`: the light it is, `ember` what it leaves behind it, every `apart`, for `burns` (s); `earth` as above, `ring` how much further than its blast its ring runs. */
 export const GREAT = Object.freeze({ glow: 13, ember: 2.6, apart: 5, burns: 1, earth: 2.1, ring: 1.6 });
 /**
- * A rocket rack's salvo: twelve small quick rockets, one after another, and small bursts walking over the ground. `puff`: the smoke each leaves, and the flame in it, every `apart`; `blast`, `soot`: the fireball of
- * one that comes down, and its smoke; `earth` as above.
+ * A rocket rack's salvo: twelve small quick rockets, one after another, and small bursts walking over the ground. `puff`: the smoke each leaves, and the flame in it, every `apart`; `flash`: how large the
+ * light where one comes down, and how long (s), `soot`: the puffs of smoke it leaves; `earth` as above.
  */
-export const RIPPLE = Object.freeze({ puff: [0.42, 0.4], apart: 3.6, blast: 0.45, soot: 3, earth: 0.3 });
+export const RIPPLE = Object.freeze({ puff: [0.6, 0.7], apart: 3.6, flash: [12, 0.2], soot: 4, earth: 0.42 });
 const HOT = new THREE.Color(2.3, 2, 1.6);
 
 /** The flash and smoke of one shot, by its event `ev` (`arm`, `side`, `pos`, `dir`), through `effects`. */
@@ -31,5 +31,11 @@ export function flashes(effects, { arm, side, pos, dir }) {
   if (!soot) return;
   effects.flame(pos, NAVY[side], size * 1.5, lasts * 1.6);
   for (let k = 0; k < soot; k++) effects.soot(_at.copy(pos).addScaledVector(dir, 2.5 * k), 2.4, 0.9);
+}
+/** A rack's rocket comes down at `pos`: small, and gone at once, for the next is right behind it. */
+export function rippleLands(effects, pos) {
+  effects.flame(pos, HOT, ...RIPPLE.flash);
+  effects.sparks(pos, false);
+  for (let k = 0; k < RIPPLE.soot; k++) effects.soot(pos, 3.2, 1.2);
 }
 const _at = new THREE.Vector3();

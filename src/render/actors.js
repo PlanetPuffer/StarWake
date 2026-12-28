@@ -53,7 +53,7 @@ import { HUSK_OVER } from '../sim/wake.js';
 import { RIPPLE_RADII, slideOffset } from './arrival.js';
 import { STRUCTURES } from '../gen/sites.js';
 import { createEffects, muzzleColor } from './effects.js';
-import { RIPPLE, flashes } from './warshots.js';
+import { flashes, rippleLands } from './warshots.js';
 import { bankLevels } from './organview.js';
 import { createThrusters, easeLevels, jetLevels, shipMotion } from './thrusters.js';
 import { createDamageLook } from './damagelook.js';
@@ -911,7 +911,7 @@ export function* buildActors(sim, root, shade = null) {
       case 'burst':
         if (ev.kind === 'acid') ordnance.acidBurst(ev.pos, ev.radius);
         else if (ev.kind === 'smoke') effects.smokeBurst(ev.pos);
-        else if (ev.kind === 'rocket') { effects.sparks(ev.pos, false); effects.explosion(ev.pos, RIPPLE.blast); effects.soot(ev.pos, RIPPLE.soot, 1.2); } // a rack's rocket on the ground: small, and gone at once, for the next is right behind it
+        else if (ev.kind === 'rocket') rippleLands(effects, ev.pos); // a rack's, on the ground
         else if (ev.wall || (ev.kind === 'flak' && ev.by === (sim.walker ?? sim.diver ?? sim.fort)?.core.id)) { // (its gun may have been destroyed since it fired)
           ordnance.markedBurst(ev.pos, ev.radius, true);
           effects.smoke(ev.pos, WALL_SMOKE);

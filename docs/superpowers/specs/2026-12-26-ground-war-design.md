@@ -1062,7 +1062,14 @@ Before is seeds 1 to 6, now 1 to 200. In 3 of the 200 someone stood for a moment
   10 of 7a: the heavy hull's place on a deck has to allow for that.
 - **The rocket rack** (`VEHICLES.rack`), both navies, by one rule with the rocket carrier (`src/sim/rocketsalvo.js`): a second to stand up, twelve rockets
   0.2 s apart over 60 of ground, then nothing for 10.6 s. At a ship only if it has hit the rack and is within 350: three lanes. From sector 6 it is a squad's
-  third in turn (`thirdsAt`), in the two armies only: Cairn's attackers do not bring it.
+  third in turn (`thirdsAt`), in the two armies.
+- **In the quiet of 3b**: it stands some 65 behind its tanks, fires at the ground only while its squad is in an exchange, and one rack an army at a time (`begins`, in `warexchange.js`,
+  the rule the great shells have). @@FORM@@
+- **Its look** is a row of `warshots.js` (`RIPPLE`): small rockets with a thin trail, each a short flash and a little earth, no ring. Those that come at you are as large and trail as much as any missile.
+- **A gun of yours was not known to what it hit** (`ai.hitBy` was -1 for the player's own shots), so no rack would ever have answered you: put right in `world.js`. It changes nothing at Cairn, where the vehicles turn on guns alone.
+- **Wrecks**: the new hull and both racks burn out as their own hulks, and lie so.
+- **From 150 up, without names** (`npm run film -- vehicle-kinds <out>`), @@BLIND@@
+- **At Cairn** @@CAIRN@@
 
 ### PR 16, attacks on Cairn in waves and in three sizes (ground-waves)
 
