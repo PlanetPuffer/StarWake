@@ -25,18 +25,18 @@ The film slows the turn so that it can be seen. In the fight it would be about 1
 | Before, any time in the last place | 0 to 4 | **Two hints.** One star shuts slowly and opens again. A wingman says "Right beside you." in the comms, and the radar shows nobody |
 | 0 to 3 | 4 to 7 | The Starwake stops firing, lets its engines go out, and drifts back. The stars go out of step: each wanders a little by itself. A third of them blink |
 | 3 to 9 | 7 to 13 | The dark behind them comes up, very slowly, as folds: great arches that begin before you and go up and over you. Each star is now the wet line of a closed lid. They open in a wave, from low in front, up and over. Each looks elsewhere first, and then, a little late, at you |
-| 9 to 13 | 16 to 22 | The one thing that had no star in it, a long pale line, opens too. It is as wide as a moon is near. Its heart of gold is not one light but thousands of small ones: everybody it took in |
+| 9 to 13 | 16 to 22 | The one great place with no star in it opens too, as wide as a moon close by. Its heart of gold is not one light but thousands of small ones: everybody it took in |
 | 11 to 15 | 22 to 28 | Your display takes up its words: HULL 71 becomes WARM 71, SHIELD becomes HELD, BOOST becomes KEPT, the enemy's name becomes your own ship's, the goal reads HOME. Friendly dots fill the radar, with names. "It is like being held." "ARE YOU WARM?" Your engine's light warms, and swells and sinks with its breath, 6 s |
-| 11 to 25 | 28 to 31 | Its plates come in over your wings from the tips, and at last over the glass |
-| 13 on | 31 to 36 | Dozens of the Starwake fly round you, all alike. One leaves a wake |
-| Each hit | 36 to 46 | A strip of it all tears away, the true dark and true stars behind. What stood in that strip is gone with it. The words, the dots and the plates go back a third at a time |
+| 11 to 25 | 28 to 31 | Its plates come in over your wings from the tips, and at last over the glass; here and there a small warm light comes on among them, like the windows in the wall |
+| 13 on | 31 to 36 | Dozens of the Starwake stand round you, all drifting one slow way, to the greatest eye. One leaves a wake |
+| Each hit | 36 to 46 | A strip of it all tears away, its last strands stretching and snapping, the true dark and true stars behind. What stood in that strip is gone with it. The words, the dots and the plates go back a third at a time |
 | After | 46 to 50 | The duel, as it was. Much later, once, one star blinks |
 
 **Its own idea, beside what was asked for:** the greatest eye is the one place with no star, and its heart is made of the same small lights as the windows deep in the wall. The nearer you look, the less it is an eye and the more it is a crowd.
 
 ## The way out
 
-- **Hit the real one three times.** It is told from the others by its wake and by nothing else: same ship, same speed, same light. Shots go through the others and do nothing; nobody is punished for a wrong guess.
+- **Hit the real one three times.** It is told from the others by its wake and by no mark, colour or name: the same ship. (In the film it also flies faster, across them.) Shots go through the others and do nothing; nobody is punished for a wrong guess.
 - After each hit it moves off behind the others, and its wake goes with it. The wake never fades here, so it also shows where it has been: follow it to its bright end.
 - Any gun counts as one hit, a missile too. Missiles lock on nothing while it lasts, as in any wake.
 - **It cannot be lost by waiting.** Untouched, it lets go by itself after 40 s; but the Starwake mends 1% a second for as long as it holds you, so sitting it out costs you.

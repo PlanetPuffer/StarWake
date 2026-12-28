@@ -28,9 +28,11 @@ const STRIPS = [[unit([0.55, 0.83, 0.1]), 0.06, 0.17], [unit([-0.72, 0.62, -0.1]
 /** What both the wall and the eyes are cut by: over 0 it is torn away here. `tear`: how far each strip is open; `gone`: how much of the rest has fallen after them. */
 const TORN = `${NOISE_GLSL}
   uniform vec3 tear; uniform float gone, time;
-  float strip(vec3 d, vec3 n, float off, float wide, float k, float jag) { return k <= 0.0 ? -1.0 : wide * k * (1.0 + 0.5 * jag) - abs(dot(d, n) - off + 0.12 * jag) - 0.02 * (1.0 - k); }
+  float strip(vec3 d, vec3 n, float off, float wide, float k, float jag) { if (k <= 0.0) return -1.0; vec3 u = normalize(cross(n, vec3(0.3, 0.1, 1.0))), v = cross(n, u); float across = dot(d, n) - off, along = atan(dot(d, v), dot(d, u));
+    float strand = smoothstep(0.72 + 0.26 * k, 1.0, 1.0 - abs(snoise(vec3(along * 11.0 + across * 2.5, across * 2.2, off * 30.0)))) * smoothstep(1.0, 0.8, k);
+    return wide * k * (1.0 + 0.5 * jag) - abs(across + 0.12 * jag) - 0.02 * (1.0 - k) - strand * wide * 1.6; }
   float torn(vec3 d) {
-    float jag = snoise(d * 4.0) * 0.55 + snoise(d * vec3(9.0, 26.0, 9.0)) * 0.35 + snoise(d * vec3(30.0, 90.0, 30.0)) * 0.2;
+    float jag = snoise(d * 4.0) * 0.55 + snoise(d * vec3(8.0, 15.0, 8.0)) * 0.32 + snoise(d * 34.0) * 0.07;
     float s = -1.0; ${STRIPS.map(([n, off, wide], i) => `s = max(s, strip(d, ${vec(n)}, ${off.toFixed(3)}, ${wide.toFixed(3)}, tear.${'xyz'[i]}, jag));`).join(' ')}
     return max(s, gone * 1.5 - 0.75 + 0.35 * jag - 0.35 * (1.0 - gone));
   }`;
@@ -67,7 +69,7 @@ const WALL = {
           float pane = smoothstep(0.26, 0.16, abs(f.x)) * smoothstep(0.17, 0.09, abs(f.y)) * step(0.45, who) * street * step(h2(vec2(c1, row + 7.0)), lamps) * smoothstep(0.42, 0.62, q.x);
           c += vec3(1.0, 0.50, 0.18) * pane * (0.35 + 0.65 * h2(vec2(c1 + 3.0, row))) * (0.8 + 0.2 * air) * 0.62;
           c += vec3(0.030, 0.014, 0.024) * smoothstep(-0.2, 0.9, fbm(d * 1.6 + vec3(0.0, time * 0.015, 9.0), 3)) * (0.7 + 0.3 * air); // (its air, thick far off)
-          c = c * shown + (tear.x + gone > 0.0 ? vec3(0.80, 0.42, 0.26) * (exp(s * 230.0) * 0.55 + exp(s * 26.0) * 0.10) : vec3(0.0)) * (1.0 - gone);
+          c = c * shown + (tear.x + gone > 0.0 ? vec3(0.62, 0.20, 0.22) * (exp(s * 200.0) * 0.55 + exp(s * 24.0) * 0.12) : vec3(0.0)) * (1.0 - gone);
           gl_FragColor = vec4(c, min(1.0, shown * 3.0)); }` }));
     m.frustumCulled = false; m.renderOrder = -0.45; m.userData.dark = true; return m;
   } } },
@@ -78,13 +80,14 @@ const WALL = {
 /** Each: where it lies, how far it reaches, how it is turned, its own number, and when in the wave it opens (from low before you, up and over). */
 const EYES = (() => {
   const eyes = [{ d: E, r: MOON, tilt: 0.05, own: 0.5, order: 0, great: true }], cells = new Map();
-  const sizes = (i) => (i < 9 ? mix(0.075, 0.11, hash(i, 1)) : i < 150 ? mix(0.03, 0.06, hash(i, 1)) : i < 1100 ? mix(0.013, 0.028, hash(i, 1) ** 1.6) : mix(0.0055, 0.012, hash(i, 1)));
+  const sizes = (i) => (i < 12 ? mix(0.07, 0.125, hash(i, 1)) : i < 90 ? mix(0.03, 0.065, hash(i, 1) ** 1.5) : i < 1100 ? mix(0.013, 0.028, hash(i, 1) ** 1.6) : mix(0.0055, 0.012, hash(i, 1)));
+  const shoal = ([x, y, z]) => clamp(0.5 + 0.5 * (Math.sin(x * 5.1 + 2.2 * Math.sin(y * 4.3)) + Math.sin(y * 6.1 + 1.9 * Math.sin(z * 3.7)) + Math.sin(z * 5.3 + 2.1 * Math.sin(x * 4.9))) / 1.6);
   const near = ([x, y, z]) => [x, y, z].map((q) => Math.floor(q / 0.4));
-  for (let i = 1; i < 9000 && eyes.length < 3600; i++) {
+  for (let i = 1; i < 16000 && eyes.length < 3600; i++) {
     const r = sizes(eyes.length - 1), y = 2 * hash(i, 11) - 1, a = hash(i, 13) * TAU, q = Math.sqrt(1 - y * y), d = [Math.cos(a) * q, y, Math.sin(a) * q], [cx, cy, cz] = near(d);
     let free = Math.acos(clamp(dot(d, E), -1, 1)) > MOON * 1.12 + r;
     for (let x = cx - 1; free && x <= cx + 1; x++) for (let y = cy - 1; free && y <= cy + 1; y++) for (let z = cz - 1; free && z <= cz + 1; z++) free = !(cells.get(`${x},${y},${z}`) ?? []).some((o) => Math.hypot(...sub(o.d, d)) < (o.r + r) * 0.98);
-    if (!free) continue;
+    if (!free || r < 0.03 && hash(i, 27) > 0.25 + 1.1 * shoal(d)) continue;
     const eye = { d, r, own: hash(i, 17), tilt: 0.5 * (hash(i, 19) - 0.5), order: clamp((1 - dot(d, unit([0.25, -0.35, -1]))) / 1.5) * 0.75 + 0.25 * hash(i, 23), shut: r < 0.05 && hash(i, 29) < 0.16 };
     // Turned as the folds run: across the way to the greatest eye.
     const east = unit([-d[2], 0, d[0]]), north = [d[1] * east[2] - d[2] * east[1], d[2] * east[0] - d[0] * east[2], d[0] * east[1] - d[1] * east[0]], to = sub(E, d); eye.tilt += Math.atan2(dot(to, north), dot(to, east)) + Math.PI / 2; eye.east = east; eye.north = north;
@@ -94,7 +97,7 @@ const EYES = (() => {
   return eyes;
 })();
 /** The stars that blink before anything is wrong: where, and when (the duel's seconds). */
-const HINT = EYES.findIndex((e) => !e.great && e.r > 0.012 && e.r < 0.03 && Math.abs(e.d[0] - 0.36) < 0.06 && Math.abs(e.d[1] - 0.17) < 0.05 && e.d[2] < 0), LAST = EYES.findIndex((e) => !e.great && e.r > 0.012 && e.r < 0.03 && Math.abs(e.d[0] + 0.36) < 0.07 && Math.abs(e.d[1] - 0.2) < 0.05 && e.d[2] < 0);
+const HINT = EYES.findIndex((e) => !e.great && e.r > 0.012 && e.r < 0.03 && Math.abs(e.d[0] - 0.3) < 0.08 && Math.abs(e.d[1] - 0.35) < 0.05 && e.d[2] < 0), LAST = EYES.findIndex((e) => !e.great && e.r > 0.012 && e.r < 0.03 && Math.abs(e.d[0] + 0.3) < 0.1 && Math.abs(e.d[1] - 0.38) < 0.06 && e.d[2] < 0);
 /** How far shut a slow blink begun at `at` holds it, `long` seconds in all. */
 const blink = (v, at, long = 0.55) => { const u = (v - at) / long; return u <= 0 || u >= 1 ? 0 : Math.sin(Math.PI * u) ** 0.6; };
 const LIDS = {
@@ -110,12 +113,12 @@ const LIDS = {
           vP = position.xy * 1.25; vLook = look; vShape = shape; float wide = max(shape.x, 0.0062) * (1.0 + 0.02 * air); vec3 d = place + (x * vP.x + y * vP.y) * wide + east * move.x + north * move.y; vD = d; gl_Position = projectionMatrix * modelViewMatrix * vec4(d * 2540.0, 1.0); }`,
       fragmentShader: `${TORN} uniform float shown, air; varying vec2 vP; varying vec4 vLook, vShape; varying vec3 vD;
         void main() {
-          vec2 p = vP; float open = vLook.x, own = vShape.z, great = vShape.w, px = fwidth(p.x), s = torn(normalize(vD)), fleshy = s > 0.0 ? 0.0 : shown;
+          vec2 p = vP; if (vShape.w > 0.5) { p.y += 0.075 * snoise(vec3(p.x * 1.5, 0.4, 7.0)) + 0.018 * snoise(vec3(p * 5.0, 3.0)) + 0.09 * p.x; p.x += 0.10 * (1.0 - p.x * p.x) * 0.9; } float open = vLook.x, own = vShape.z, great = vShape.w, px = fwidth(p.x), s = torn(normalize(vD)), fleshy = s > 0.0 ? 0.0 : shown;
           vec4 c = vec4(0.0);
           if (fleshy > 0.0) {
             float r = length(p * vec2(1.0, 1.25)), ax = min(1.0, abs(p.x)), arch = pow(max(0.0, 1.0 - pow(ax, 2.1)), 0.9);
             float up = (0.07 + 0.55 * open) * arch - 0.07, low = -(0.42 * open) * arch - 0.07 * arch * 0.6, seam = -0.03 * arch;
-            up = mix(seam, up, smoothstep(0.0, 0.12, open)); low = mix(seam, low, smoothstep(0.0, 0.12, open));
+            if (great > 0.5) up -= 0.05 * open * abs(sin(p.x * 7.0 + 1.0)) * arch; up = mix(seam, up, smoothstep(0.0, 0.12, open)); low = mix(seam, low, smoothstep(0.0, 0.12, open));
             float hole = min(up - p.y, p.y - low), soft = max(px * 1.2, 0.006), into = smoothstep(0.0, soft, hole) * step(ax, 0.995) * smoothstep(0.0, 0.03, open);
             // The lids: folds that follow the slit, pale along their lips.
             float off = p.y > (up + low) * 0.5 ? p.y - up : low - p.y, folds = abs(sin(sqrt(max(off, 0.0)) * 13.0 + own * 3.0)), dome = sqrt(max(0.0, 1.0 - r * r * 0.8));
@@ -126,21 +129,21 @@ const LIDS = {
             lid *= 0.35 + 0.65 * smoothstep(0.0, 0.06, off + (1.0 - into) * 0.02);
             float body = smoothstep(1.0, mix(0.62, 0.42, great), r);
             // The eye: black and wet, the Bloom's green round a heart of gold.
-            vec2 g = p - vLook.yz; float q = length(g) / mix(0.52, 0.80, great), turn = atan(g.y, g.x), fib = snoise(vec3(cos(turn) * 6.0, sin(turn) * 6.0, q * 1.2 + own * 30.0)), fine = snoise(vec3(cos(turn) * 19.0, sin(turn) * 19.0, q * 2.0 + own * 9.0));
+            vec2 g = p - vLook.yz; float q = length(g) / mix(mix(0.36, 0.70, fract(own * 13.0)), 0.80, great), turn = atan(g.y, g.x), fib = snoise(vec3(cos(turn) * 6.0, sin(turn) * 6.0, q * 1.2 + own * 30.0)), fine = snoise(vec3(cos(turn) * 19.0, sin(turn) * 19.0, q * 2.0 + own * 9.0));
             vec3 wet = vec3(0.010, 0.006, 0.014) + vec3(0.05, 0.014, 0.03) * smoothstep(0.3, 1.0, ax);
             float iris = smoothstep(1.0, mix(0.90, 0.55, great), q), heart = smoothstep(0.36, 0.20, q + 0.03 * fib), ring = smoothstep(0.30, 0.42, q + 0.05 * fine);
-            heart = mix(heart, smoothstep(0.34, 0.10, q), great); ring = mix(ring, smoothstep(0.16, 0.40, q + 0.03 * fine), great);
+            heart *= mix(1.0, 0.25, step(0.72, fract(own * 5.0))); heart = mix(heart, smoothstep(0.34, 0.10, q), great); ring = mix(ring, smoothstep(0.16, 0.40, q + 0.03 * fine), great);
             vec3 green = mix(vec3(0.115, 0.215, 0.030), vec3(0.012, 0.060, 0.022), smoothstep(0.32, 0.9, q)) * (0.55 + 0.42 * fib + 0.42 * fine) * (0.8 + 0.2 * air);
             green += vec3(0.26, 0.19, 0.03) * smoothstep(0.66, 0.34, q) * ring * (0.55 + 0.6 * fine); green *= mix(1.0, 0.55 + 0.45 * smoothstep(0.75, 0.3, q), great);
             vec3 gold = vec3(0.95, 0.52, 0.14) * (0.65 + 0.35 * smoothstep(0.3, 0.0, q)) * (0.85 + 0.15 * air);
             if (great > 0.5) { // near to, the greatest one's heart is small lights, thousands: everybody it took in
-              vec2 k = g * 92.0, i = floor(k), f = fract(k) - 0.5; float who = fract(sin(dot(i, vec2(12.9898, 78.233))) * 43758.5453); f += 0.8 * (vec2(who, fract(who * 57.0)) - 0.5);
-              gold = vec3(0.16, 0.075, 0.015) * smoothstep(0.34, 0.0, q) + vec3(1.0, 0.60, 0.20) * exp(-dot(f, f) * 34.0) * smoothstep(0.5, 0.35, max(abs(fract(k.x) - 0.5), abs(fract(k.y) - 0.5))) * step(q * 2.6 - 0.1, who) * (0.35 + 0.9 * fract(who * 91.0)) * (0.8 + 0.2 * sin(time * 0.8 + who * 40.0)); heart = smoothstep(0.42, 0.22, q); ring = max(ring, 0.12); }
-            green *= mix(1.0, 0.72, great); vec3 eye = vec3(0.012, 0.006, 0.012) * great + mix(wet, mix(green * ring, gold, heart), iris) * mix(0.25, 1.0, smoothstep(0.0, 0.24, up - p.y)) * mix(0.5, 1.0, smoothstep(0.0, 0.08, p.y - low));
+              vec2 k = g * 54.0, i = floor(k), f = fract(k) - 0.5; float who = fract(sin(dot(i, vec2(12.9898, 78.233))) * 43758.5453); f += 0.62 * (vec2(who, fract(who * 57.0)) - 0.5);
+              gold = vec3(0.050, 0.020, 0.006) * smoothstep(0.4, 0.0, q) + vec3(1.0, 0.56, 0.18) * exp(-dot(f, f) * 60.0) * step(q * 2.2 - 0.05, who) * (0.25 + 1.3 * fract(who * 91.0)) * (0.8 + 0.2 * sin(time * 0.8 + who * 40.0)); heart = smoothstep(0.44, 0.33, q + 0.05 * fib); ring = max(ring, 0.1); green *= smoothstep(0.34, 0.62, q); }
+            green *= mix(mix(0.35, 1.15, fract(own * 23.0)), 0.62, great); green = mix(green, green.grr * vec3(0.9, 0.8, 0.5), 0.55 * step(0.8, fract(own * 31.0)) * (1.0 - great)); vec3 eye = vec3(0.012, 0.006, 0.012) * great + mix(wet, mix(green * ring, gold, heart), iris) * mix(0.25, 1.0, smoothstep(0.0, 0.24, up - p.y)) * mix(0.5, 1.0, smoothstep(0.0, 0.08, p.y - low));
             c = vec4(mix(lid * (0.85 + 0.15 * air), eye, into), mix(body, 1.0, into) * smoothstep(0.1, 0.75, fleshy)); c.rgb *= mix(smoothstep(0.0, 1.0, fleshy), 1.0, into);
           }
           // The star it was: a glint on the wet slit, and then on the eye itself.
-          vec2 at = vec2((own - 0.5) * 0.5, mix(-0.02, 0.17, open)); vec2 w = (p - at) / px; float slit = smoothstep(0.1, 0.7, fleshy) * (1.0 - open); w.x /= 1.0 + slit * 5.0;
+          vec2 at = vec2((own - 0.5) * 0.5, mix(-0.02, 0.17, open)); vec2 w = (p - at) / px; float slit = smoothstep(0.1, 0.7, fleshy) * (1.0 - open); w.x /= 1.0 + slit * 2.6; w /= sqrt(max(1.0, vLook.w));
           float star = exp(-dot(w, w) / (great > 0.5 ? 14.0 : mix(1.6, 5.0, smoothstep(0.006, 0.03, vShape.x)))) * vLook.w * mix(1.0, 0.32, slit) * mix(1.0, 0.30, open);
           c.rgb = c.rgb * c.a + mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.93, 0.85), fleshy) * star * mix(0.2, 1.3, pow(fract(own * 7.0), 1.6)); c.a = max(c.a, 0.0);
           gl_FragColor = c; }`, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, premultipliedAlpha: true }));
@@ -151,14 +154,14 @@ const LIDS = {
     const m = all.children[0], u = m.material.uniforms, look = m.geometry.attributes.look, move = m.geometry.attributes.move;
     u.shown.value = shown; u.air.value = breath(v); u.time.value = v; u.tear.value.set(...tear); u.gone.value = gone;
     EYES.forEach((e, i) => {
-      const own = e.own, opens = e.great ? GREAT[0] : WAKES[0] + WAKES[1] * e.order, long = e.great ? GREAT[1] : 1.1 + 1.3 * hash(i, 31) + e.r * 14, far = e.great ? low : 0.62 + 0.38 * hash(i, 37);
+      const own = e.own, opens = e.great ? GREAT[0] : WAKES[0] + WAKES[1] * e.order, long = e.great ? GREAT[1] : 1.1 + 1.3 * hash(i, 31) + e.r * 14, far = e.great ? low : 0.28 + 0.72 * hash(i, 37);
       let open = e.shut ? 0 : ease((v - opens) / long) * far;
       if (!e.great) open *= 1 - blink((v - opens - long) % (9 + 14 * own), 5 * own + 2, 0.7);
       const turned = ease((v - opens - long * 0.45 - 0.7 * hash(i, 41)) / (e.great ? 2.2 : 1.3)), a = hash(i, 43) * TAU, wide = e.great ? [-0.3, -0.1] : [Math.cos(a) * 0.34, Math.sin(a) * 0.14];
       let star = e.great ? 0 : 1; // (its slit has none: it is found last)
       if (v < 6) star *= 1 - blink(v, 1.6 + 3.4 * hash(i, 47), 0.6) * (hash(i, 53) < 0.35 ? 1 : 0);
-      for (const [j, at] of hints) if (j === i) star *= 3.2 * (1 - blink(v, at, 0.7));
-      look.setXYZW(i, open, wide[0] * (1 - turned) + you[0] * turned, wide[1] * (1 - turned) + you[1] * turned, star);
+      for (const [j, at] of hints) if (j === i) star *= 7 * (1 - blink(v, at, 0.9));
+      look.setXYZW(i, open, wide[0] * (1 - turned) + (you[0] + (e.great ? 0 : 0.16 * (hash(i, 57) - 0.5))) * turned, wide[1] * (1 - turned) + (you[1] + (e.great ? 0 : 0.10 * (hash(i, 59) - 0.5))) * turned, star);
       const stray = 0.022 * ease(v / 3) * (1 - ease((v - 2.6) / 3.4)); move.setXY(i, Math.sin(v * (0.5 + own) + own * 40) * stray, Math.cos(v * (0.4 + 0.8 * own) + own * 70) * stray * (v > 0 ? 1 : 0));
     });
     look.needsUpdate = move.needsUpdate = true;
@@ -171,7 +174,7 @@ const GROWN = {
   name: 'grown', origin: true, unit: 1,
   pieces: { all: { object() {
     const ship = buildShipMesh(planShip(createRng(3), 'wayfarer', null, null), wornPalette(createRng(3), 'compact')); ship.updateMatrixWorld(true);
-    const ray = new THREE.Raycaster(), g = new THREE.Group(), box = new THREE.Box3().setFromObject(ship), spots = [], step = 0.23;
+    const ray = new THREE.Raycaster(), g = new THREE.Group(), box = new THREE.Box3().setFromObject(ship), spots = [], step = 0.19;
     for (let x = box.min.x; x <= box.max.x; x += step) for (let z = box.min.z; z <= box.max.z; z += step * 1.15) {
       const i = spots.length, px = x + (hash(Math.round(x * 50), Math.round(z * 50)) - 0.5) * 0.16, pz = z + (hash(Math.round(z * 50), Math.round(x * 50) + 3) - 0.5) * 0.16;
       ray.set(new THREE.Vector3(px, box.max.y + 5, pz), new THREE.Vector3(0, -1, 0)); const hit = ray.intersectObject(ship, true).find((h) => h.object.isMesh && h.face); if (!hit) continue;
@@ -179,15 +182,16 @@ const GROWN = {
       spots.push({ at: hit.point.clone().addScaledVector(n, 0.03), n, when: 1 - Math.abs(px) / Math.max(box.max.x, 0.1), own: hash(i, 61), i });
     }
     // One plate: a thin scale, a keel along its back, its point behind and lifted over the next; dark, pale along its keel and its lip.
-    const s = new THREE.BufferGeometry(), at = [], color = [], index = [], dim = new THREE.Color(0x3a2340), bone = new THREE.Color(0xa89c90), c = new THREE.Color(), A = 14, B = 9;
+    const s = new THREE.BufferGeometry(), at = [], color = [], index = [], dim = new THREE.Color(0x24102a), bone = new THREE.Color(0x7a5a72), c = new THREE.Color(), A = 14, B = 9;
     for (let j = 0; j <= A; j++) for (let i = 0; i <= B; i++) { const z = j / A, x = (i / B) * 2 - 1, wide = 0.46 * Math.sin(Math.PI * Math.min(1, z * 0.92 + 0.2) ** 1.25) ** 0.8, lift = 0.02 + 0.13 * z; at.push(x * wide, lift + 0.09 * (1 - Math.abs(x)) ** 1.5 * (1 - 0.6 * z) - 0.05 * x * x, z * 1.5 - 0.6); c.copy(dim).lerp(bone, clamp(0.12 + 0.75 * clamp((Math.abs(x) - 0.72) * 5) + 0.55 * clamp(1 - Math.abs(x) * 7) + 0.5 * clamp((z - 0.8) * 5))); color.push(c.r, c.g, c.b); if (j < A && i < B) { const q = j * (B + 1) + i; index.push(q, q + B + 1, q + 1, q + 1, q + B + 1, q + B + 2); } }
     s.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); s.setAttribute('color', new THREE.Float32BufferAttribute(color, 3)); s.setIndex(index); s.computeVertexNormals();
-    const m = new THREE.InstancedMesh(s, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.15, side: THREE.DoubleSide, emissive: 0x1c0a16 }), spots.length); m.frustumCulled = false; m.userData.spots = spots; g.add(m); return g;
+    const m = new THREE.InstancedMesh(s, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.15, side: THREE.DoubleSide, emissive: 0x1c0a16 }), spots.length); m.frustumCulled = false; m.userData.spots = spots; g.add(m);
+    const lamps = new THREE.InstancedMesh(new THREE.BoxGeometry(0.075, 0.03, 0.045).translate(0, 0.2, 0.1), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 0.75, 0.25), toneMapped: false }), spots.length); lamps.frustumCulled = false; g.add(lamps); return g;
   } } },
   pose({ k = 0 }, { all }) {
-    const m = all.children[0].children[0], M = new THREE.Matrix4(), Q = new THREE.Quaternion(), T = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
-    m.userData.spots.forEach(({ at, n, when, own }, i) => { const big = ease((k * 1.35 - when * 0.95 - 0.2 * own) / 0.2) * (0.50 + 0.28 * own); Q.setFromUnitVectors(UP, n).multiply(T.setFromAxisAngle(UP, (own - 0.5) * 0.45 + 0.35 * Math.sign(at.x))); M.compose(at, Q, new THREE.Vector3(big, big * (0.8 + 0.5 * own), big)); m.setMatrixAt(i, M); });
-    m.instanceMatrix.needsUpdate = true;
+    const [m, lamps] = all.children[0].children, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), T = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
+    m.userData.spots.forEach(({ at, n, when, own }, i) => { const big = ease((k * 1.35 - when * 0.95 - 0.2 * own) / 0.2) * (0.40 + 0.24 * own); Q.setFromUnitVectors(UP, n).multiply(T.setFromAxisAngle(UP, (own - 0.5) * 0.45 + 0.35 * Math.sign(at.x))); M.compose(at, Q, new THREE.Vector3(big, big * (0.8 + 0.5 * own), big)); m.setMatrixAt(i, M); const lamp = hash(i, 67) < 0.16 ? 1 : 0; lamps.setMatrixAt(i, M.compose(at, Q, new THREE.Vector3(1, 1, 1).multiplyScalar(lamp * ease(big * 3 - 0.6)))); });
+    m.instanceMatrix.needsUpdate = lamps.instanceMatrix.needsUpdate = true;
   },
 };
 
@@ -198,17 +202,17 @@ function drawHud(g, { on: shown = 1, warm = 0, vitals = [42, 71, 88], boss = 0.5
   g.clearRect(0, 0, W, H); g.globalAlpha = shown; g.textBaseline = 'alphabetic';
   const text = (s, x, y, size, color, { align = 'left', face = FACE, weight = 600, a = 1 } = {}) => { g.globalAlpha = shown * a; g.font = `${weight} ${size}px ${face}`; g.textAlign = align; g.fillStyle = color; g.fillText(s, x, y); g.globalAlpha = shown; };
   /** One word goes softly as the other comes. */
-  const turn = (a, b, u, ...rest) => { const o = rest[4] ?? {}; const { a: own = 1 } = o; text(u < 0.5 ? a : b, ...rest.slice(0, 4), { ...o, a: own * Math.abs(1 - 2 * u) }); };
+  const turn = (a, b, u, ...rest) => { const o = rest[4] ?? {}; const { a: own = 1 } = o; text(u < 0.5 ? a : b, ...rest.slice(0, 4), { ...o, a: own * Math.min(1, 2.5 * Math.abs(1 - 2 * u)) }); };
   const w = (i) => clamp(warm * 6 - i), box = (x, y, bw, bh, c = PLATE) => { g.fillStyle = c; g.fillRect(x, y, bw, bh); };
   // The goal, and its bar.
   box(20, 20, 212, 44); text('PAST THE LAST BEACON', 30, 36, 11, MUTE, { face: MONO, weight: 500 }); turn(goal, 'HOME', w(4), 30, 57, 18, '#9fe2ff');
   box(452, 18, 376, 38); turn('THE STARWAKE', 'WAYFARER', w(3), 464, 35, 13, w(3) > 0.5 ? '#9fe2ff' : '#ff8074', { weight: 700 }); g.fillStyle = 'rgba(163,180,198,.22)'; g.fillRect(464, 42, 352, 6); g.fillStyle = w(3) > 0.5 ? '#e8b878' : '#ff5547'; g.fillRect(464, 42, 352 * boss, 6);
   // Shield, hull and boost: the figures are always true.
-  box(426, 606, 428, 46);
+  box(426, 606, 428, 46, 'rgba(6,10,17,.93)');
   const bar = (x, y, bw, bh, u, c) => { g.fillStyle = 'rgba(163,180,198,.22)'; g.fillRect(x, y, bw, bh); g.fillStyle = c; g.fillRect(x, y, bw * u, bh); };
-  turn('SHIELD', 'HELD', w(1), 436, 626, 12, MUTE); bar(486, 614, 88, 13, vitals[0] / 115, '#5fb2ff'); text(`${vitals[0]}`, 616, 628, 19, INK, { align: 'right', face: MONO, weight: 700 });
-  turn('HULL', 'WARM', w(0), 640, 626, 12, w(0) > 0.5 ? '#ffd9a0' : MUTE); bar(686, 614, 108, 13, vitals[1] / 90, '#ffb24a'); text(`${vitals[1]}`, 844, 628, 19, INK, { align: 'right', face: MONO, weight: 700 });
-  turn('BOOST', 'KEPT', w(2), 436, 646, 12, MUTE); bar(486, 638, 308, 6, vitals[2] / 100, '#c4a2ff'); text(`${vitals[2]}`, 844, 646, 13, INK, { align: 'right', face: MONO, weight: 700 });
+  turn('SHIELD', 'HELD', w(1), 436, 626, 12, '#c3d0df'); bar(486, 614, 88, 13, vitals[0] / 115, '#5fb2ff'); text(`${vitals[0]}`, 616, 628, 19, INK, { align: 'right', face: MONO, weight: 700 });
+  turn('HULL', 'WARM', w(0), 640, 626, 12, w(0) > 0.5 ? '#ffd9a0' : '#c3d0df'); bar(686, 614, 108, 13, vitals[1] / 90, '#ffb24a'); text(`${vitals[1]}`, 844, 628, 19, INK, { align: 'right', face: MONO, weight: 700 });
+  turn('BOOST', 'KEPT', w(2), 436, 646, 12, '#c3d0df'); bar(486, 638, 308, 6, vitals[2] / 100, '#c4a2ff'); text(`${vitals[2]}`, 844, 646, 13, INK, { align: 'right', face: MONO, weight: 700 });
   const tile = (x, key, name, to) => { box(x, 658, 60, 46); g.strokeStyle = 'rgba(159,226,255,.55)'; g.lineWidth = 1.5; g.strokeRect(x + 0.5, 658.5, 59, 45); box(x + 4, 662, 15, 15, INK); text(key, x + 11.5, 674, 12, '#07101c', { align: 'center', face: MONO, weight: 700 }); turn(name, to, w(5), x + 30, 697, 11, INK, { align: 'center' }); };
   tile(574, '1', 'SEEKER', 'STAY'); tile(646, 'Q', 'CLOAK', 'REST');
   // The radar. Its one mark is your enemy; then friends come, each with a name.
@@ -217,7 +221,7 @@ function drawHud(g, { on: shown = 1, warm = 0, vitals = [42, 71, 88], boss = 0.5
   const dot = (x, y, c, a = 1) => { g.globalAlpha = shown * a; g.fillStyle = c; g.beginPath(); g.arc(x, y, 3.4, 0, TAU); g.fill(); g.globalAlpha = shown; };
   if (foes) { g.save(); g.translate(X + foe[0] * R, Y + foe[1] * R); g.rotate(Math.PI / 4); g.fillStyle = '#ff5547'; g.fillRect(-4, -4, 8, 8); g.restore(); }
   for (let i = 0; i < 46; i++) { const a = clamp(crew * 50 - i); if (a <= 0) continue; const q = hash(i, 71) * TAU + v * 0.03, r = R * (0.18 + 0.76 * Math.sqrt(hash(i, 73))); dot(X + Math.cos(q) * r, Y + Math.sin(q) * r, '#7cb2ff', a * 0.95); }
-  CREW.slice(0, 8).forEach((name, i) => { const a = clamp(crew * 10 - i); if (a <= 0) return; const y = 592 + i * 14.5; dot(154, y - 4, '#7cb2ff', a); text(name, 163, y, 12, '#a9ccff', { a, face: MONO }); });
+  CREW.slice(0, 8).forEach((name, i) => { const a = clamp(crew * 10 - i); if (a <= 0) return; const y = 592 + i * 14.5; dot(160, y - 4, '#7cb2ff', a); text(name, 170, y, 12.5, '#a9ccff', { a, face: MONO }); });
   // What is said: over the radar.
   log.forEach(({ name, text: line, color = '#7cb2ff', k = 1 }, i) => { if (k <= 0) return; const y = 562 - (log.length - 1 - i) * 27; g.globalAlpha = shown * k; g.font = `600 16px ${FACE}`; const nw = name ? g.measureText(name).width + 10 : 0; g.font = `500 16px ${FACE}`; const lw = g.measureText(line).width; g.fillStyle = PLATE; g.fillRect(24, y - 17, nw + lw + 22, 24); g.fillStyle = color; g.fillRect(24, y - 17, 3, 24); if (name) text(name, 35, y, 16, color, { a: k }); text(line, 35 + nw, y, 16, INK, { a: k, weight: 500 }); });
   // The sight and what it is on.
@@ -292,7 +296,7 @@ const SCENES = {
   /** Dozens of it, all flying alike; one leaves a wake. Then three hits, and what each tears away. `c`: the seconds of both. */
   many(t, things, fx, c = t) {
     const v = 30 + c, low = 0.42, warm = 1 - ease((c - HITS[0]) / 6), tear = tears(c), fall = fell(c); vision(things, v, { tear, gone: fall, low, you: [0.1 * Math.sin(c * 0.8 - 0.6), -0.05] });
-    for (const m of MANY) { const w = m.way + m.bend * c, at = add(m.at, [Math.cos(m.way) * 1.0, 0.25 * Math.sin(m.way * 3), Math.sin(m.way) * 1.0], 11 * c); if (!gone(unit(at), c)) starwake(things, fx, { at, yaw: -w - Math.PI / 2, pitch: 0.12 * Math.sin(m.way * 5), roll: 0.25 * m.bend * 5 }, { gun: 4, tornL: 6, tornR: 6, burn: 0.26, speed: 0.3 }); }
+    for (const m of MANY) { const to = unit(add(sub(add([0, 0, 0], E, 1400), m.at), [Math.cos(m.way), 0.4 * Math.sin(m.way * 3), 0], 300)), at = add(m.at, to, 7 * c); if (!gone(unit(at), c)) starwake(things, fx, { at, ...heading(to, m.bend * 1.2 + 0.06 * Math.sin(c * 0.9 + m.way)) }, { gun: 4, tornL: 6, tornR: 6, burn: 0.1, speed: 0.1 }); }
     const pose = (q) => poseOf(REAL, q, 900); starwake(things, fx, pose(c), { gun: 4, tornL: 6, tornR: 6, burn: 0.26, speed: 0.3 }); trail(fx, pose, c, -3, { k: 2.6, n: 150 });
     const aim = lerp(REAL(c - 0.35), [10, 40, -300], 0.45), cam = { ...chase(STRAIGHT, c * 0.4, { far: 26, up: 8, to: aim, w: 0.75, lean: 0 }), fov: 64 }, [x, y] = seen(REAL(c), cam), found = quiet(HITS[0] - 1.1, 99, c, 0.3);
     const o = me(things, fx, STRAIGHT, c * 0.4, { v, cam, warm, dim: mix(1, 0.8, warm), k: clamp(1 - up01(c, HITS[0], 6.4)) }); if (warm > 0) motes(fx, STRAIGHT(c * 0.4), v, warm);
