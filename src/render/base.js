@@ -11,18 +11,20 @@
 //   ships  [{ ship: 'gunship', level: 2, look: 4, i: 1, berth: 0, broken, mending }, …]   its own ships that have a berth (gen/baseberths.js), `i` their place in the line, `look` what they are drawn by
 //   feast  sectors the town still feasts for an attack won
 //   port   { level, broken, mending }   the trade port on the cliff, or null
+//   posts  { west: { level, broken, mending }, … }   the outposts, by side
 //   shields  whether its domes are up
 import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
 import { HOME } from '../gen/homesystem.js';
-import { BASE_PLAN, DOME_REACH, LEVEL, SPOTS, STANDS, STAND_X, STRIP, STRIP_DECK, bare } from '../gen/baseplan.js';
+import { BASE_PLAN, DOME_REACH, LEVEL, OUTPOSTS, SPOTS, STANDS, STAND_X, STRIP, STRIP_DECK, bare } from '../gen/baseplan.js';
 import { DEFENCE_PAINTS } from '../gen/palettes.js';
 import { GROUND } from '../gen/shipkit/ground.js';
 import { planShip } from '../gen/shipplan.js';
 import { createTerrain } from '../gen/terrain.js';
-import { drawPiece, piecesOf } from './base/build.js';
+import { drawPiece, isPost, piecesOf } from './base/build.js';
 import { createGroundPicture, groundShape } from './base/ground.js';
 import { createLife } from './base/life.js';
+import { createStripLamps } from './base/outpost.js';
 import { landings } from './base/traffic.js';
 import { createPlants } from './base/plants.js';
 import { createShade } from './base/shade.js';
@@ -123,7 +125,9 @@ export function* buildBase(gfx, clock) {
   object.add(sky.mesh, mist.group, plants.group);
   yield;
   const life = createLife(noise.map.texture);
-  object.add(life.object);
+  const strips = createStripLamps();
+  let attack = null; // the one flown over it now (see react)
+  object.add(life.object, strips.points);
   yield;
 
   // The light goes with the hour (base/hours.js), and the shadows (base/daylight.js).
@@ -157,11 +161,14 @@ export function* buildBase(gfx, clock) {
   /** Whether piece `name` is there: the lift and the spout, and the port's cranes, which swing where things move (life.js). */
   const isUp = (name) => (name === 'cliff' ? !bared || Boolean(shown?.fight) : name === 'cranes' ? bared || (Boolean(shown?.fight) && !life.back) : true);
   const HUNG = ['port', 'cranes']; // what reaches down the cliff, under the plateau's own grid (basesolids.js)
-  const upNow = (hung) => [...pieces].flatMap(([name, p]) => (isUp(name) && HUNG.includes(name) === hung ? [p.points] : []));
+  const upNow = (hung) => [...pieces].flatMap(([name, p]) => (isUp(name) && !isPost(name) && HUNG.includes(name) === hung ? [p.points] : []));
+  const postOf = (name) => OUTPOSTS.find(({ id }) => name === `post${id}`);
 
   const clear = (o) => o.traverse((m) => { if (m.userData.dispose) m.userData.dispose(); m.geometry?.dispose(); m.material?.dispose(); });
   const halo = (at, R) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: light, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); s.position.set(...at); s.scale.setScalar(R * 5.4); return s; };
 
+  /** The shade on an outpost's own ground: it lies far off the map of the plateau. */
+  const postShade = (name, points) => { const { x, z } = postOf(name), own = createShade([x, z], 99, 176); own.add(points); return own.open; };
   function* build(state) {
     const parts = Object.entries(piecesOf(state)), changed = [];
     for (const m of pieces.get('tower')?.meshes ?? []) { m.position.y = 0; m.rotation.set(0, 0, 0); } // up again after a fall (see topple)
@@ -185,8 +192,8 @@ export function* buildBase(gfx, clock) {
       const p = pieces.get(name), made = [], soups = name === 'town' || name === 'yard' || name === 'fill' ? soup.quarters() : [soup]; // round the tower, only the side you face is drawn
       for (const part of soups) {
         if (part.pos.length === 0) continue;
-        const m = new THREE.Mesh(yield* part.finishing(0.5, shade.open), skin);
-        m.castShadow = m.receiveShadow = true;
+        const m = new THREE.Mesh(yield* part.finishing(0.5, isPost(name) ? postShade(name, p.points) : shade.open), skin);
+        m.castShadow = m.receiveShadow = !isPost(name); // (an outpost lies out of the shadows' picture)
         m.geometry.computeBoundingSphere();
         made.push(m);
         yield;
@@ -203,9 +210,11 @@ export function* buildBase(gfx, clock) {
     if (!kept || !state.fight) kept = landings(state, shade.top); // (none fly in a fight: where they came down is left as it was)
     yield;
     plants.terraces(shade.top, kept);
+    plants.round(state.posts);
     picture.heights.needsUpdate = true;
     yield;
     life.show(state, all('lamps'), shade.top);
+    strips.show(state.posts);
     yield;
     // What stands on it that is the game's own: defences, smoke, light and domes; and the ships at their berths.
     clear(works);
@@ -307,7 +316,8 @@ export function* buildBase(gfx, clock) {
       finish(); // what is solid is what was bought, though it was still being stood
       bared = gfx.quality === 'low';
       flown = true;
-      return buildSolids(terrain, upNow(false), [...pieces.values()].flatMap(({ site }) => site.guns.map(({ x, y, z }) => [x, y, z, 5])).concat(berthsIn(shown).map(({ berth: { at: [x, y, z] } }) => [x, y - 1, z, 4])), upNow(true));
+      return buildSolids(terrain, upNow(false), [...pieces.values()].flatMap(({ site }) => site.guns.map(({ x, y, z }) => [x, y, z, 5])).concat(berthsIn(shown).map(({ berth: { at: [x, y, z] } }) => [x, y - 1, z, 4])), upNow(true),
+        [...pieces].flatMap(([name, { points }]) => (isPost(name) && points.length ? [{ x: postOf(name).x, z: postOf(name).z, points }] : [])));
     },
     update(time, camera, quality) {
       sky.mesh.position.copy(camera.position);
@@ -319,9 +329,10 @@ export function* buildBase(gfx, clock) {
       relight();
       world.update(time, camera, quality);
       life.update(time, camera, bared ? 'low' : quality, LAMPS.value, air.fog, gfx.renderer.domElement.height);
+      strips.update(time, attack, LAMPS.value, gfx.renderer.domElement.height);
     },
     /** The attack on it that is flown now (sim/basefight.js), or null: the city takes it as base/mood.js says; `hear` what that sounds like. */
-    react: life.react, hear: life.hear,
+    react(fight) { life.react(attack = fight); }, hear: life.hear,
     /** How an enemy is drawn to stand out in this light as at noon: { dark, pale } (see playership.js setNight). */
     foes,
     /** How smoke is lit now, `{ way, tone }`, and the tint of the clouds you fly into, in CSS: white by day. Both follow the hour. */

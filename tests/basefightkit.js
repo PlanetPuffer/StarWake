@@ -21,11 +21,14 @@ export function baseWith(guns = {}, { wall = 1, free = true } = {}) {
   return base;
 }
 
-/** The attack of `size` by `by` on `base` met by a pilot of `side`, invincible, at `sector`. `quiet`: nothing comes: the test brings it. */
-export function baseSim({ seed = 1, sector = 8, side = 'compact', by = 'hegemony', base = BASE_STATES.fight, size = 'assault', invincible = true, quiet = false, ship = {}, loadout = null } = {}) {
+/** `base` with an outpost at level I on each of `sides`. */
+export const withPosts = (base, sides = ['west', 'north', 'east', 'south']) => ({ ...base, posts: Object.fromEntries(sides.map((side) => [side, { level: 1 }])) });
+
+/** The attack of `size` by `by` on `base` met by a pilot of `side`, invincible, at `sector`. `posts`: the outposts it goes for, in turn (baseattack.js drawPosts). `quiet`: nothing comes: the test brings it. */
+export function baseSim({ seed = 1, sector = 8, side = 'compact', by = 'hegemony', base = BASE_STATES.fight, size = 'assault', posts = null, invincible = true, quiet = false, ship = {}, loadout = null } = {}) {
   const run = { ...createRun(seed, [], Object.keys(SHIPS)[0], side), sector, planet: true, leg: 'surface', twist: null, boss: null, territory: { kind: 'open', sides: [by] }, mix: { kind: 'solo' } };
   const options = sectorOptions(run);
-  const sim = createSim({ ...options, surface: { biome: 'base' }, sector: { ...options.sector, fight: { by, base, size, quiet } }, ...(loadout && { loadout }), ship: { ...shipStats({ ...startingProgress(seed), side }), ...ship } });
+  const sim = createSim({ ...options, surface: { biome: 'base' }, sector: { ...options.sector, fight: { by, base, size, posts, quiet } }, ...(loadout && { loadout }), ship: { ...shipStats({ ...startingProgress(seed), side }), ...ship } });
   sim.invincible = invincible;
   return sim;
 }

@@ -71,7 +71,7 @@ function named(k, seed, { side = 'compact', n = 2, ace = false }) {
 const HABITS = ['hunter', 'jinker', 'guardian', 'grudge', 'wingmate', 'stubborn'];
 
 const WHOLE = 500; // s: as long as such an attack lasts, but for the longest sieges
-const FULL = [4, 1, 5, 6, 7, 9, 12, 13]; // attacks that fill
+const FULL = [4, 1, 2, 3, 7, 8, 9, 11]; // attacks that fill (on the land as it is: a change to it changes which do)
 
 /** The scenarios: a name, `(k, seed) => sim` in the checkout `k`, and how long it flies at least (s). */
 const SCENARIOS = [];

@@ -742,7 +742,7 @@ function route(ev, cleared, arrivals) {
     case 'falseOrder': audio.swarmOrders(); break; // the ticks of an order, sent by your ark
     case 'pulledBack': audio.phaseblink(); break; // the jump into the bay (see capitalown.js)
     case 'salvaged': audio.pickup('credits'); break;
-    case 'supply': audio.pickup('consumable'); break;
+    case 'supply': case 'postShield': audio.pickup('consumable'); break;
     case 'lock': audio.lockTone(); break;
     case 'paint': audio.paint(); break;
     case 'storm': hearStorm.told(ev, sim.boss?.phase ?? 1); break; // a Storm Fort's: audio/stormear.js
@@ -1712,7 +1712,7 @@ function debugAirfield() {
  * Debug: an attack on your base on the ground (sim/basefight.js), as this sector of the run, by a navy against
  * yours, of `size`; the base is a usual one, not yours (`how`, one of BASE_STATES). Nothing of it is kept, and N leaves it.
  */
-function debugBaseFight(how = 'fight', who = null, size = 'assault') {
+function debugBaseFight(how = 'fight', who = null, size = 'assault', posts = null) {
   if (!sim.player.alive || !base) return;
   run = foldLeg({ ...run, side: who && who === run.side ? SIDE_IDS.find((id) => id !== who && id !== 'bloom') : run.side, planet: true, snared: false, deadShip: false }, behind(), 'surface');
   const state = { ...BASE_STATES[how], shields: false, fight: true }, options = sectorOptions(run), by = who ?? (run.side === 'compact' ? 'hegemony' : 'compact');
@@ -1720,7 +1720,7 @@ function debugBaseFight(how = 'fight', who = null, size = 'assault') {
   base.show(state);
   base.settle(FIGHT_START);
   const own = runShip(run);
-  show(createSim({ tuning, ...own, ship: { ...own.ship, side: run.side }, ...options, surface: { biome: 'base' }, sector: { ...options.sector, boss: null, fight: { by, base: state, size } } }), null, base);
+  show(createSim({ tuning, ...own, ship: { ...own.ship, side: run.side }, ...options, surface: { biome: 'base' }, sector: { ...options.sector, boss: null, fight: { by, base: state, size, posts } } }), null, base);
   hud.clear();
   hud.debug('YOUR BASE UNDER ATTACK');
 }
@@ -2333,8 +2333,8 @@ window.starwake = {
     frame(0, 1);
     return true;
   },
-  /** Debug (the same): the attack on your base (Tab+A), from the run, on a base in one of BASE_STATES, by the other navy or `by`, of `size` (an assault). */
-  attackBase(how, by, size) { debugBaseFight(how, by, size); return Boolean(sim.baseFight); },
+  /** Debug (the same): the attack on your base (Tab+A), from the run, on a base in one of BASE_STATES, by the other navy or `by`, of `size` (an assault), going for the first that is whole of the outposts `posts`. */
+  attackBase(how, by, size, posts) { debugBaseFight(how, by, size, posts); return Boolean(sim.baseFight); },
   /** Debug (the same): the two armies (Tab+PgUp), `role` as groundwar.js ROLES. */
   groundWar(role, sector) { debugGroundWar(role, sector); return Boolean(sim.groundFight?.places); },
   /** Debug (the same): navy `by` comes for your base at the next warp, as if you had hurt it two sectors ago. */
