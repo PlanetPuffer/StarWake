@@ -32,3 +32,16 @@ export function circle(sim) {
   f.position.set(x, sim.terrain.surfaceAt(x, z) + 130, z);
   f.velocity.copy(f.position).sub(was).multiplyScalar(60).clampLength(0, 90);
 }
+
+const HULL = [10.6, 7.6]; // half a vehicle's length and width in a battle
+/** How far apart the hulls of vehicles `v` and `o` are, seen from above (units; below 0: one stands in the other). */
+export function hullGap(v, o) {
+  const p = v.ship.flight.position, q = o.ship.flight.position, dx = q.x - p.x, dz = q.z - p.z;
+  if (Math.hypot(dx, dz) > 30) return Math.hypot(dx, dz) - 27;
+  let gap = -Infinity;
+  for (const yaw of [v.yaw, v.yaw + Math.PI / 2, o.yaw, o.yaw + Math.PI / 2]) {
+    const x = Math.sin(yaw), z = Math.cos(yaw), reach = [v, o].reduce((n, e) => n + HULL[0] * Math.abs(Math.sin(e.yaw) * x + Math.cos(e.yaw) * z) + HULL[1] * Math.abs(Math.cos(e.yaw) * x - Math.sin(e.yaw) * z), 0);
+    gap = Math.max(gap, Math.abs(dx * x + dz * z) - reach);
+  }
+  return gap;
+}

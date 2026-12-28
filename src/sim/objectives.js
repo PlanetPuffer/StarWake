@@ -95,6 +95,14 @@ export const OBJECTIVES = Object.freeze({
     found: (t) => t.kind === 'open',
     won: null, lost: null,
   }),
+  // The last duel (starwakefight.js): one enemy, and you alone against it. On no card yet: a debug key hands it out.
+  starwake: Object.freeze({
+    share: 0, wingOdds: 0, wing: 0,
+    sizing: Object.freeze({ open: Object.freeze({ weight: 1, field: 1 }) }),
+    wingField: 0,
+    found: () => false,
+    won: null, lost: null,
+  }),
   // The last watch (lastwatch.js), the story's fourth: one enemy, and you alone against him.
   lastwatch: Object.freeze({
     share: 0, wingOdds: 0, wing: 0,

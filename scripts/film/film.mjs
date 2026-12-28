@@ -1,11 +1,11 @@
 // A film of the built game, from a file that holds only its scenes (see kit.js for what they are made of), on the GPU,
 // your ship flown by the scenes, no port used and no save touched. Needs ffmpeg for a film.
 //
-//   npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--mb n] [--html x.html]
+//   npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--mb n] [--quality low] [--html x.html]
 //
 // <name>: a file of scripts/film/scenes. Writes `<name>.mp4`
 // (1280x720, 60 fps, under 20 MB) and `<name>-frames.jpg`, 20 of its frames. `--stills`: no film but `<name>-stills.jpg`, three pictures a scene:
-// look at that before filming. `--only`: those scenes. `--mb`: about how large the film is to be (18). `--html`: another build. Any other `--key value` goes to the
+// look at that before filming. `--only`: those scenes, in that order. `--mb`: about how large the film is to be (18). `--quality`: `low`, not High. `--html`: another build. Any other `--key value` goes to the
 // scene file, which says what it takes.
 //
 // A Chrome that stalls or crashes is ended and its scene filmed again in a fresh one; twice, and the run ends with the
@@ -19,7 +19,7 @@ import { builtPage, openGame } from '../../tests/tools/gamepage.mjs';
 import { FPS, join as joinFilm, rateFor, reel } from './encode.mjs';
 import { address, writeSheet } from './sheet.mjs';
 
-const here = dirname(fileURLToPath(import.meta.url)), usage = 'usage: npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--html x.html]';
+const here = dirname(fileURLToPath(import.meta.url)), usage = 'usage: npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--mb n] [--html x.html]';
 
 /** `argv` as the names given and the `--key value` (or bare `--key`) options. */
 export function parse(argv) {
@@ -61,7 +61,7 @@ async function main(argv) {
   const parts = only.map((id, i) => join(dir, `.${title}-${i}.mp4`)), pictures = only.map(() => []), failed = [], queue = only.map((_, i) => i), writers = new Set();
   const open = async (browser) => {
     const tab = await openGame(browser, html, { size: [1280, 720], ratio: 1 });
-    await tab.evaluate(() => { if (starwake.gfx.quality !== 'high') starwake.gfx.setQuality('high'); });
+    await tab.evaluate((quality) => { if (starwake.gfx.quality !== quality) starwake.gfx.setQuality(quality); }, opts.quality ?? 'high');
     await tab.addScriptTag({ content: code });
     return tab;
   };

@@ -56,9 +56,9 @@ const _tip = new THREE.Vector3();
 
 /**
  * The wake in `group`: `update(sim, mesh, alpha, quality, slid)` each frame, `mesh` the ship as it is drawn, `slid` from where
- * it is (as it drops out of a jump: its wake slides in with it); `hide()` while no Starwake flies.
+ * it is (as it drops out of a jump: its wake slides in with it); `strength`: how bright, to yours; `hide()` while no Starwake flies.
  */
-export function createTrailView(group) {
+export function createTrailView(group, { strength = 1 } = {}) {
   const data = new Float32Array((MOST + 3) * RECORD), buffer = new THREE.InstancedInterleavedBuffer(data, RECORD).setUsage(THREE.DynamicDrawUsage);
   const geometry = new THREE.InstancedBufferGeometry(), corners = [], index = [];
   for (const band of [0, 1]) {
@@ -125,7 +125,7 @@ export function createTrailView(group) {
       material.uniforms.uTime.value = now;
       material.uniforms.uThin.value = quality === 'low' ? 1 : 0;
       light.set(player.palette.glow);
-      light.setRGB(light.r ** DEEP, light.g ** DEEP, light.b ** DEEP); // lamps are nearly white: a band of it is the side's colour
+      light.setRGB(light.r ** DEEP, light.g ** DEEP, light.b ** DEEP).multiplyScalar(strength); // lamps are nearly white: a band of it is the side's colour
     },
     hide() { mesh.visible = false; },
     dispose() {

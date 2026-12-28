@@ -24,9 +24,9 @@ export const OURS_FIRE = 0.5;
 export const OURS_HULL = 0.4;
 /**
  * Over a battle they fire a few shots and stop, so that each can be followed from who fires it to whom it is meant for: so many `shots` at a time, then so long a `rest` (s), each of
- * them doing `hits` times what one does elsewhere, a little less in all. A dart snaps three off, a strafer rakes, a gunboat's guns speak one after another; a frigate has its missiles and a sniper its beam.
+ * them doing `hits` times what one does elsewhere, a little less in all, and one that has missed `lives` no longer than so many s. A dart snaps three off, a strafer rakes, a gunboat's guns speak one after another; a frigate has its missiles and a sniper its beam.
  */
-export const SALVOS = Object.freeze({ dart: Object.freeze({ shots: 3, rest: 1, hits: 2 }), strafer: Object.freeze({ shots: 6, rest: 0.7, hits: 1.8 }), gunboat: Object.freeze({ shots: 3, rest: 1.8, hits: 2.3 }) });
+export const SALVOS = Object.freeze({ dart: Object.freeze({ shots: 3, rest: 1, hits: 2, lives: 1.3 }), strafer: Object.freeze({ shots: 6, rest: 0.7, hits: 1.8, lives: 1.3 }), gunboat: Object.freeze({ shots: 3, rest: 1.8, hits: 2.3 }) });
 /** A raid of theirs drops so many shells, each doing what those that fall on your base do, but dark, and let go of without a flash: they fall from a ship you can see. */
 export const LOAD = 8, BOMB = Object.freeze({ ...RAIDS.bomb, falls: true });
 /** A bombing run of yours: how many strafers, how many shells each and what one does (OURS_FIRE of it), how low they come (over the ground), from how far behind you, and the most and least they fly to it. */

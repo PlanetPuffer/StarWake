@@ -25,7 +25,7 @@ import { landerLook } from './landerlook.js';
 import { createLanderShields } from './landershield.js';
 import { createStalkerLook } from './stalkerlook.js';
 import { raiderTell } from './raidertells.js';
-import { buildSlices, pending, wantBoss, wantPilot, wantPlated, wantRaiders } from './kitbuild.js';
+import { buildSlices, pending, specOf, want, wantBoss, wantPilot, wantPlated, wantRaiders } from './kitbuild.js';
 import { createPackView } from './pack.js';
 import { wantDiver } from './diverview.js';
 import { wantFort } from './fortview.js';
@@ -53,6 +53,7 @@ import { HUSK_OVER } from '../sim/wake.js';
 import { RIPPLE_RADII, slideOffset } from './arrival.js';
 import { STRUCTURES } from '../gen/sites.js';
 import { createEffects, muzzleColor } from './effects.js';
+import { flashes } from './warshots.js';
 import { bankLevels } from './organview.js';
 import { createThrusters, easeLevels, jetLevels, shipMotion } from './thrusters.js';
 import { createDamageLook } from './damagelook.js';
@@ -111,9 +112,12 @@ const COMMAND_BLAST = 5; // a command drone's while another lives: small enough 
 const FITTING_BLAST = 8; // a great ship's fitting blows no bigger than one this big: several go at once, on a hull that stays
 const LOAD_PUFF = 2; // the smoke a vehicle trails that falls out of a dropship shot down with it aboard
 const FIELD_BLAST = 3.5; // the first of an airfield's blasts, over the rest that come (airfieldBurst)
+const DIM = 0.22; // how much of its engines' flame is left the Starwake with its boost spent
+const TURRETS = Object.freeze(Array.from({ length: 12 }, (_, i) => `turret${i}`)); // its guns on their mounts, by name
 const LANDER_BLAST = 16; // a dropship over your base: its hull stays to fall and burn, seen, not hidden in a flash as wide as it is
 const FALLS_BLAST = 0.25; // of its size, the blast of one that burns on as it falls over a battle
 const FLAK_HEART = Object.freeze({ yours: new THREE.Color(0.5, 0.95, 2.4), theirs: new THREE.Color(2.6, 1.1, 0.3) }); // what a flak burst's middle glows in over a battle
+const WAR_BLAST = 3; // a vehicle's between two armies: four or five go up a minute, and the earth with each (render/groundwar.js)
 const FUME_UP = new THREE.Vector3(0, 1, 0); // a ship your spit burns fumes all round (a flung sphere's axis)…
 const CLING_EVERY = 0.3;  // a boss's acid on you fumes this often, seconds, while it lasts…
 const CLING_DROPS = 6;    // …this many droplets
@@ -234,6 +238,7 @@ const LOOKS = {
   },
   rival(ship, mesh, t) { // the living hull on the old guard blazes as its thorns are due (see lastwatch.js)
     if (ship.guarding) mesh.userData.setHeat(ship.guarding.glows * (THORN_BLAZE + 2 * Math.sin(t * 34)));
+    if (ship.star) mesh.userData.setCloak(ship.cloaked ? cloakOpacity(t) : 1);
   },
   launcher(ship, mesh) { // its rack of nine as it empties, the blade in its mouth from its spin-up through its burst, its lamps out while jammed
     const { ai } = ship;
@@ -542,7 +547,8 @@ export function* buildActors(sim, root, shade = null) {
     // Both ease, so a knock flashes neither the flame nor its glow.
     entry.flame = entry.flame === undefined ? target : easeFlame(entry.flame, target, dt);
     entry.steady = entry.steady === undefined ? steady : easeFlame(entry.steady, steady, dt);
-    mesh.userData.setEngines(entry.flame, entry.steady);
+    const dim = ship.dim ? DIM : 1; // the Starwake's, its boost spent
+    mesh.userData.setEngines(entry.flame * dim, entry.steady * dim);
   }
 
   /** A kit ship's own motion, by its design (the spec's table): whether what sets it off is so. A design not here has none. What it must remember is its entry's `own`, begun anew with each ship drawn. */
@@ -744,6 +750,11 @@ export function* buildActors(sim, root, shade = null) {
       case 'despawn': removeShip(ev.id); break;
       case 'bossWarning': wantBoss(ev.role); warships.want(ev.role, sim.curve ?? 1, ev.side); gate.want(ev.role); droneSwarm.want(ev.role, ev.side); break; // its hull is built while it is on its way
       case 'refit': refitShip(ev.id); break;
+      case 'starwakeNext': want(specOf(ev.plan), false); break; // the Starwake's next guns, made before they are due
+      case 'starwakeBare': ships.get(ev.id)?.mesh.userData.lose?.(TURRETS); break;
+      case 'starwakeArm': for (const g of ships.get(ev.id)?.ship.plan.guns ?? []) effects.warpFlash(_seenAt.fromArray(g).applyQuaternion(ships.get(ev.id).ship.flight.quaternion).add(ev.pos)); break; // a white flash at each mount
+      case 'starwakeCloak': case 'starwakeSpent': case 'starwakeStops': effects.sparks(ev.pos, true); break;
+      case 'starwakeSears': effects.sparks(ev.pos, false); break;
       case 'wingOut': case 'freighterSafe': case 'fleetOut': case 'pilotOut': case 'convoySafe': case 'courierJump': effects.warpFlash(ev.pos); break; // an ally leaves (a convoy freighter through its warp point), a beaten fleet's ship, or an intercept's courier jumps
       case 'arrived': // a ship in from hyperspace
         effects.arrivalFlash(ev.pos, ev.radius);
@@ -770,6 +781,7 @@ export function* buildActors(sim, root, shade = null) {
       case 'twinBlast': twoGuns.blast(ev.pos, ev.radius, quality); break;
       case 'shot': {
         if (ev.twin !== undefined) { twoGuns.shot(ev.twin, ev.pos, quality); break; }
+        if (ev.arm) { flashes(effects, ev); break; } // between two armies: by its weapon
         const entry = ev.drone ? null : ships.get(ev.id);
         if (ev.weapon === 'beamcarbine' && ev.owner === 'player') { // no flash a tick: the beam has its own glow at the nose
           const gun = sim.player.primary.shot;
@@ -815,7 +827,7 @@ export function* buildActors(sim, root, shade = null) {
           effects.debris(ev.pos, ev.size * 0.4);
           break;
         }
-        const size = ev.role === 'airfield' ? FIELD_BLAST : entry?.whole ? Math.min(ev.size, ev.role === 'frame' ? FRAME_BLAST : FITTING_BLAST) : entry?.ship.lander ? LANDER_BLAST : ev.role === 'commanddrone' && sim.boss?.alive ? Math.min(ev.size, COMMAND_BLAST) : ev.size; // the last of them goes up as a boss does
+        const size = ev.role === 'airfield' ? FIELD_BLAST : entry?.whole ? Math.min(ev.size, ev.role === 'frame' ? FRAME_BLAST : FITTING_BLAST) : entry?.ship.lander ? LANDER_BLAST : ev.role === 'vehicle' && sim.groundFight?.places ? Math.min(ev.size, WAR_BLAST) : ev.role === 'commanddrone' && sim.boss?.alive ? Math.min(ev.size, COMMAND_BLAST) : ev.size; // the last of them goes up as a boss does
         if (ev.wreck?.falls) { // over a battle, where they go down one after another and burn on as they fall: a burst about as large as the ship, and no ring
           effects.explosion(ev.pos, Math.max(1, size * FALLS_BLAST));
           break;
@@ -908,12 +920,13 @@ export function* buildActors(sim, root, shade = null) {
           ordnance.markedBurst(ev.pos, ev.radius, true);
           effects.smoke(ev.pos, WALL_SMOKE);
         } else if (ev.kind === 'flak' && MARKED_FLAK.has(ships.get(ev.by)?.ship.role)) ordnance.markedBurst(ev.pos, ev.radius);
-        else if (sim.groundFight?.places && (ev.kind === 'shell' || ev.kind === 'flak') && ev.by !== sim.player.id && !sim.wing.some((w) => w.id === ev.by)) { // between two armies, where they burst by the dozen: a siege gun's throws the ground up (wararound.js), a flak tank's leaves a dark puff
-          if (ev.kind === 'shell') effects.explosion(ev.pos, 1);
+        else if (sim.groundFight?.places && (ev.kind === 'shell' || ev.kind === 'flak') && ev.by !== sim.player.id && !sim.wing.some((w) => w.id === ev.by)) { // between two armies: a siege gun's is the great moment (the ground goes up with it: wararound.js), a flak tank's leaves dark puffs
+          if (ev.bomb) effects.explosion(ev.pos, 1);
+          else if (ev.kind === 'shell') ordnance.greatBurst(ev.pos, ev.radius);
           else { // theirs black with an orange heart, yours grey with a blue one (its gun may be gone since it fired)
             const own = sim.groundFight.sideOf(ev.by) === sim.groundFight.yours;
-            effects.flame(ev.pos, own ? FLAK_HEART.yours : FLAK_HEART.theirs, 5, 0.22);
-            for (let k = 0; k < 4; k++) if (own) effects.smoke(ev.pos, 4.5); else effects.soot(ev.pos, 5, 2.4);
+            effects.flame(ev.pos, own ? FLAK_HEART.yours : FLAK_HEART.theirs, 3.6, 0.2);
+            for (let k = 0; k < 3; k++) if (own) effects.smoke(ev.pos, 3.4); else effects.soot(ev.pos, 3.6, 1.4);
           }
         }
         else ordnance.burst(ev.pos, ev.radius);
@@ -1056,6 +1069,7 @@ export function* buildActors(sim, root, shade = null) {
         mesh.position.lerpVectors(entry.prevPos, ship.flight.position, alpha);
         mesh.quaternion.slerpQuaternions(entry.prevQuat, ship.flight.quaternion, alpha);
         if (ship.pieces?.flight) limp(entry, dt);
+        if (ship === sim.player || ship.wing) mesh.userData.setClung?.(ship.dmg.clung);
         const sliding = arrive(entry, alpha);
         if (entry.jets) fireJets(entry, sliding, stepDt, dt, time);
         burn(entry, stepDt, dt);

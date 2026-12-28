@@ -5,7 +5,7 @@ import { extraGroup } from './run.js';
 
 /**
  * `mix`: the roles they are drawn from; `most` of them at once; `first`, `every`: s till the first lot, and between two. `fly(role, count)`: a lot made, the ships that came (none: no clear spot this step).
- * `raid`: `{ roles, load (shells of a lot, shared over its ships), bomb ({ reach, every, flies, … }: see world.js lob), aim(e) (what raider `e` goes for: `e.raid.job`, how many raids came before it), hidden(to) }`.
+ * `raid`: `{ roles, load (shells of a lot, shared over its ships), bomb ({ reach, every, flies, … }: see world.js lob), aim(e) (what raider `e` goes for: `e.raid.job`, how many raids came before it, `e.raid.port`), port() (whether a lot is sent at the trade port, asked once a lot; none without it), hidden(to) }`.
  * `came(ships, raid)`: a lot is here.
  */
 export function createFlierLots({ sim, rng, mix, most, first, every, raid, fly, lob, came = () => {} }) {
@@ -22,7 +22,8 @@ export function createFlierLots({ sim, rng, mix, most, first, every, raid, fly, 
     fliers.push(...ships);
     next = null;
     if (raids) {
-      ships.forEach((e, i) => { e.raid = { job: sent, wait: 0, left: Math.floor((raid.load + i) / ships.length) }; }); // each its part, whole shells
+      const port = raid.port?.() ?? false;
+      ships.forEach((e, i) => { e.raid = { job: sent, port, wait: 0, left: Math.floor((raid.load + i) / ships.length) }; }); // each its part, whole shells
       sent++;
       due--;
     }

@@ -240,7 +240,7 @@ test('planets in space come in six types, the five wild surfaces and gas giants:
   const types = new Set();
   for (let seed = 1; seed <= 200; seed++) for (const p of planSector(seed, 'belt').planets) types.add(p.type);
   assert.deepEqual([...types].sort(), ['desert', 'gas', 'ice', 'lava', 'ocean', 'rocky']);
-  assert.deepEqual(WILDS, BIOMES.filter((b) => b !== 'city' && b !== 'alien'));
+  assert.deepEqual(WILDS, BIOMES.filter((b) => !['city', 'alien', 'forest'].includes(b)));
 });
 
 test('debug L steps through the biomes in turn, past the city before CITY_FROM, as no sector plans one there', () => {
@@ -252,7 +252,8 @@ test('debug L steps through the biomes in turn, past the city before CITY_FROM, 
   assert.deepEqual(tour(CITY_FROM), BIOMES, 'from CITY_FROM, every biome');
   assert.deepEqual(tour(CITY_FROM - 1), [...BIOMES.filter((b) => b !== 'city'), BIOMES[0]], 'before it, round again without the city');
   assert.equal(nextBiome('ocean', 1), 'alien');
-  assert.equal(nextBiome('alien', 1), 'rocky');
+  assert.equal(nextBiome('alien', 1), 'forest');
+  assert.equal(nextBiome('forest', 1), 'rocky');
   assert.equal(nextBiome('city', CITY_FROM), 'alien');
 });
 

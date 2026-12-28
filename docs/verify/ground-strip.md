@@ -1,6 +1,6 @@
 ## Two armies on the ground (ground-strip)
 
-In flight, Tab+PgDn; again for the next role (attack, push, defend).
+In flight, Tab+PgUp; again for the next role (attack, push, defend).
 
 - [ ] From 150 up: does it read as a war, and can you tell which side is winning by where the smoke, wrecks and tracer are?
 - [ ] From 60 up: the vehicles' size, their shots' colours (blue the Compact's, orange the Hegemony's), and how they lean on the slopes.

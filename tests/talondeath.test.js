@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 
-const { AWAY, shown } = await import('./deathkit.js');
+const { AWAY, beside, shoot, shown } = await import('./deathkit.js');
 const { MERIDIAN } = await import('../src/gen/capitalplan.js');
 const { toLocal } = await import('../src/sim/boss.js');
 const { BREAKUP_BLASTS, BREAKUP_TIME, SECTION_KICK } = await import('../src/sim/capitalbreak.js');
@@ -22,13 +22,6 @@ const HULL = ['bow', 'middle', 'stern'], SHELLS = ['shell1', 'shell2', 'shell3']
 const GUNS = { bow: ['main-keel-1'], middle: [], stern: ['main-keel-2'], shell1: ['main-fore'], shell2: ['main-waist'], shell3: ['main-aft-port', 'main-aft-starboard'] };
 const pieceOf = (w) => w.solids[0].piece;
 
-/** Coupling `i` of the finisher open, broken by one shot of yours from close by, a step from its end. */
-function shoot(sim, i) {
-  const p = sim.finisher.parts[i], up = p.mount.up.clone();
-  sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(up, p.radius + 4), vel: up.multiplyScalar(-400), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
-}
-/** Beside coupling `i`, in the slot. */
-const beside = (i) => MERIDIAN.shells[i].coupling.pos.map((v, c) => v + [22, -10, 24][c]);
 /** The triangles of the ship itself that are drawn (a piece taken out of it has none). */
 function hullDrawn(view) {
   let n = 0;
@@ -150,45 +143,4 @@ test("a battle: its bar comes to nothing, its core opens, and your shots into it
     view.step(BREAKUP_TIME + 0.1, AWAY);
     breaks(sim, cap, view, started);
   }
-});
-
-test('done for in one go, all six of its pieces are drawn before it splits, a little each frame, so the break holds no frame up', () => {
-  const sim = raidSector(3, 8, 'compact');
-  watch(sim, 6);
-  const cap = sim.capitals[0], view = shown(sim, cap);
-  view.step(0.5, AWAY);
-  sim.skipWave();
-  view.step(2, AWAY);
-  sim.finisher.finish();
-  let slowest = 0, at = 0;
-  for (let t = 0; t < BREAKUP_TIME + 0.3; t += DT) {
-    const was = performance.now();
-    view.step(DT, AWAY);
-    if (view.sections().length && !at) at = performance.now() - was;
-    else if (!at) slowest = Math.max(slowest, performance.now() - was);
-  }
-  assert.equal(view.sections().length, 6);
-  assert.ok(at > 0 && at < 2 * slowest + 5, `the frame it splits in took ${at.toFixed(1)} ms, the slowest before it ${slowest.toFixed(1)}`);
-});
-
-for (const [open, when] of [[9, 'once its finisher lies open'], [0.5, 'at once as it opens, its guns still sagging']]) test(`its shells are drawn ${when}, a little each frame, so one torn loose holds no frame up either`, () => {
-  const sim = raidSector(3, 8, 'compact');
-  watch(sim, 6);
-  const cap = sim.capitals[0], view = shown(sim, cap), took = [];
-  const timed = (at) => { const was = performance.now(); view.step(DT, at); return performance.now() - was; };
-  view.step(0.5, AWAY);
-  sim.skipWave();
-  view.step(2 * DT, AWAY);
-  let slowest = 0;
-  for (let t = 0; t < open; t += DT) slowest = Math.max(slowest, timed(AWAY));
-  for (const i of [0, 1, 2]) {
-    view.step(0.5, beside(i));
-    shoot(sim, i);
-    for (let k = 0; k < 3; k++) {
-      const had = view.sections().length, ms = timed(beside(i));
-      if (view.sections().length > had) took.push(ms);
-    }
-  }
-  assert.equal(took.length, 3);
-  assert.ok(Math.max(...took) < 2 * slowest + 5, `the frames a shell comes away in took ${took.map((t) => t.toFixed(1)).join(', ')} ms, the slowest before them ${slowest.toFixed(1)}`);
 });

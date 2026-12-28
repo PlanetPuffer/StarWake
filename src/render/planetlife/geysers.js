@@ -27,8 +27,8 @@ export function createGeysers({ terrain, seed, shared, fill, cut, fought, barsNe
   const homes = createHomes(terrain, seed, 'geysers', {
     cell: GEYSERS.apart, round: 25, tries: 12, fought: (x, z) => fought(x, z, GEYSERS.off), likely: (x, z, y, rough) => (rough < 9 ? rough : null),
     *settle({ x, z, rng }) {
-      const ground = drawnGround(terrain), { wide } = GEYSERS, all = Array.from({ length: 9 }, (_, k) => [x + (k < 8 ? Math.cos(k * 0.785) * wide : 0), z + (k < 8 ? Math.sin(k * 0.785) * wide : 0)]), ys = all.map((p) => ground.at(...p)), low = Math.min(...ys), high = Math.max(...ys);
-      yield ground.reads;
+      const ground = drawnGround(terrain), { reads } = ground, { wide } = GEYSERS, all = Array.from({ length: 9 }, (_, k) => [x + (k < 8 ? Math.cos(k * 0.785) * wide : 0), z + (k < 8 ? Math.sin(k * 0.785) * wide : 0)]), ys = all.map((p) => ground.at(...p)), low = Math.min(...ys), high = Math.max(...ys);
+      yield ground.reads - reads;
       if (high - low > GEYSERS.fall || low < (terrain.plan.liquid?.level ?? -Infinity) + 1 || (cut && all.some(([a, b], k) => cut(a, b, ys[k]) < ys[k] - 0.02))) return null;
       if ([...barsNear(x, z, 30, 45), ...yield* takenNear(x, z, 30), ...yield* thingsNear(x, z, 30, true)].some((b) => !(b.from > high) && Math.hypot(b.x - x, b.z - z) < b.r + wide + 4)) return null;
       return { x, y: (low + high) / 2, z, high: rng.range(...GEYSERS.high), every: rng.range(...GEYSERS.every), luck: rng.next(), bars: [{ x, z, r: wide + 4, to: high + 4 }] };

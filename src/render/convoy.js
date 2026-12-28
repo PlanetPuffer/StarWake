@@ -21,7 +21,7 @@ import { GROUND } from '../gen/shipkit/ground.js';
 const SHADE = 0.06; // each corner's colour is up to this share lighter or darker
 /** By biome, a road's plates and its kerbs: pale plates between dark kerbs, so what drives on it stands out from it (tests/tools/groundlit.mjs). */
 const TRACKS = {
-  rocky: [0xb0b0ab, 0x3a3d40], ice: [0xcfd8e0, 0x4a5563], desert: [0xcdb588, 0x4c453c], lava: [0xa8a4a0, 0x3c3b3a],
+  rocky: [0xb0b0ab, 0x3a3d40], forest: [0xb0a68c, 0x4a4236], ice: [0xcfd8e0, 0x4a5563], desert: [0xcdb588, 0x4c453c], lava: [0xa8a4a0, 0x3c3b3a],
 };
 const KERB = 5.5, PLATE = 2; // a road's half width, its kerbs in it; a plate is this many points long
 const STEEL = { crown: 0xa9aeb3, side: 0x5b6167, clamp: 0x4b4f55, foot: 0x95928a }; // the rail's

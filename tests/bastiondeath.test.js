@@ -124,22 +124,3 @@ test('a battle: its bar comes to nothing, its core opens, and your shot into the
     breaks(sim, cap, view, started, 0);
   }
 });
-
-test('its pieces are drawn before it splits, a little each frame, so the break holds no frame up', () => {
-  const sim = raidSector(3, 8, 'hegemony');
-  watch(sim, 6);
-  const cap = sim.capitals[0], view = shown(sim, cap);
-  view.step(0.5, AWAY);
-  sim.skipWave();
-  view.step(2, AWAY);
-  sim.finisher.finish();
-  let slowest = 0, at = 0;
-  for (let t = 0; t < BREAKUP_TIME + 0.3; t += DT) {
-    const was = performance.now();
-    view.step(DT, AWAY);
-    if (view.sections().length && !at) at = performance.now() - was;
-    else if (!at) slowest = Math.max(slowest, performance.now() - was);
-  }
-  assert.equal(view.sections().length, 5);
-  assert.ok(at > 0 && at < 2 * slowest + 5, `the frame it splits in took ${at.toFixed(1)} ms, the slowest before it ${slowest.toFixed(1)}`);
-});

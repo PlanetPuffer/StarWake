@@ -206,7 +206,7 @@ function walk(seed, steps) {
   const rng = createRng(seed).fork('cairn').next, START = 2_000_000, done = {};
   let p = { ...mergeProgress(null, 7), credits: START }, paid = 0, got = 0;
   const any = (list) => list[Math.floor(rng() * list.length)];
-  const PLACES = [...Object.keys(SPOT_AT), ...Array.from({ length: 9 }, (_, i) => `l${i + 1}`), ...Array.from({ length: 8 }, (_, i) => `wall${i + 1}`), 'ship', 'store', 'tower'];
+  const PLACES = [...Object.keys(SPOT_AT), ...Array.from({ length: 9 }, (_, i) => `l${i + 1}`), ...Array.from({ length: 8 }, (_, i) => `wall${i + 1}`), 'ship', 'store', 'port', 'tower'];
   const IDS = [...Object.keys(DEFENCES), ...Object.keys(BUILDINGS), ...Object.keys(SHIP_PRICES)];
   for (let i = 0; i < steps; i++) {
     const roll = rng(), there = keysOf(p.base), at = there.length && roll > 0.3 ? any(there) : any(PLACES);
@@ -256,6 +256,7 @@ test('a purchase changes only its own pieces of the scene', () => {
   const b = built();
   assert.deepEqual(changed(b, run(b, buy('wall2')).base), ['fill', 'wall2']);
   assert.deepEqual(changed(b, run(b, buy('o1', 'popup')).base), ['fill', 'outside']);
+  assert.deepEqual(changed(b, run(b, buy('port')).base), ['port', 'cranes', 'fill']);
   assert.deepEqual(piecesOf(sceneOf(newBase())).fill.owned, 0, 'the two given are not what you bought');
 });
 
@@ -337,7 +338,7 @@ test('with Homes broken the yard mends no fifth defence, and mends Homes', () =>
 });
 
 test('what the yard is on stands in scaffolding, and nothing else', () => {
-  const lit = (base) => { const s = sceneOf(base); return [...Object.entries(s.lots), ...Object.entries(s.spots), ...Object.entries(s.walls), ['tower', s.tower]].filter(([, t]) => t.mending).map(([at]) => at); };
+  const lit = (base) => { const s = sceneOf(base); return [...Object.entries(s.lots), ...Object.entries(s.spots), ...Object.entries(s.walls), ['port', s.port], ['tower', s.tower]].filter(([, t]) => t?.mending).map(([at]) => at); };
   assert.deepEqual(lit(hurtTown(1)), ['2']);
   assert.deepEqual(lit(yardOn(hurtTown(3))), ['o1']);
   assert.deepEqual(lit(hurtTown(0)), []);
