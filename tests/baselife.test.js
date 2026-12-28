@@ -379,7 +379,8 @@ test('each mood from how the base stands and the fight over it', () => {
   assert.ok(both.name === 'won' && both.hurt > 0, 'it may feast and be hurt at once');
 });
 
-test('the beams go round as an attack begins, as each next wave does and while the tower is under half, and rest between', () => {
+test('the beams go round for a while as an attack begins, as each next wave does and once as the tower falls under half, and rest between', () => {
+  assert.deepEqual([BEAMS, STIR], [8, 4]);
   const windows = new THREE.Vector4(), mood = createMood(windows), fight = attack(), T = 100;
   mood.stand(fighting);
   mood.step(T - 1, null);
@@ -399,7 +400,8 @@ test('the beams go round as an attack begins, as each next wave does and while t
   fight.breath = false;
   assert.ok(on(70) && on(70 + STIR - 0.1) && !on(70 + STIR + 0.1), 'the next wave');
   fight.tower = 0.49;
-  assert.ok(on(120));
+  assert.ok(on(120) && on(120 + BEAMS - 0.1) && !on(120 + BEAMS + 0.1), 'as it falls under half');
+  assert.ok(!on(200), 'and never without end');
   Object.assign(fight, { over: 'won', tower: 1 });
   assert.ok(!on(130) && mood.now.name === 'won');
   mood.step(T + 130 + SHUT[1], fight);
@@ -521,7 +523,7 @@ test('what moves at peace is laid after an attack that came before it ever was, 
   life.show(fighting, [], top); inOneGo(life.laying('high'));
   life.react(attack());
   at(1);
-  const { position } = life.object.getObjectByName('beams').geometry.attributes, up = () => { let n = 0; for (let i = 0; i < position.count; i += 24) if (position.getY(i) > 0) n++; return n; }, all = up();
+  const { position } = life.object.getObjectByName('beams').geometry.attributes, up = () => { let n = 0; for (let i = 0; i < position.count; i += 12) if (position.getY(i) > 0) n++; return n; }, all = up();
   assert.equal(all, sirensOn(top).length);
   life.show(fighting, [], (x, z) => (z > 200 ? 200 : top(x, z)));
   assert.ok(up() < all && up() > 4, `${up()} of ${all} sirens`);

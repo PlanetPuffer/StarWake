@@ -78,7 +78,8 @@ const GAP = 22;            // …and are in this near to where its lane goes thr
 const LEANS = 0.2, LEAN_BY = 7, LEAN_IN = 5; // s between two looks at the slope it stands on, how far to each side of it (units), and how fast it leans (a second)
 /** A gun fires with its barrel within this of its aim (radians): a flak gun's wider, for one that passes close over it. */
 const ON = 0.12, ON_FLAK = 0.2, ON_ARC = 0.3; // (…and a stroke leaps)
-const LOADS = 2.4;         // s: a rack's rockets stand in it again over the last of its rest
+const LOADS = 2.4;         // s: the second great rocket stands on its rail again so long before it may fire
+const FULL = 0.5;          // s: a rack's last rocket is back in it so long before it may fire
 const DIES = 2.2;         // s: an arc gun whose mark has got away has let its horns die, and may fill them again
 const GATHERS = 1.1;       // s: a tank's coils light over the last of its reload
 
@@ -139,7 +140,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     // `hitBy`: the id of who last hit it; for how it is drawn: `out` (0 packed to 1), `tuck` (1 as narrow as it rides down, to 0), `charge` (0 to 1) and the `shots` its main gun has fired.
     Object.assign(ship.ai, { hitBy: -1, out: 0, tuck: from ? 1 : 0, charge: 0, shots: 0 });
     const v = { ship, kind, st, swings: ATTACKERS[plan.design].swings, squad: n, lane, next: 1, job: jobOf(kind, n), counts: kind === 'stalker' ? COUNTS : 1, main: plan.pivots[0].guns.length, yaw, high: ship.flight.position.y - ground(a.x, a.z), look: rng.range(0, LOOK), wait: rng.range(0.5, 2), light: rng.range(0, 1), at: new Vector3(), near: null, rakes: 0, mark: null, late: 0, lights: false, glance: 0, skew: 0, barred: 0, gap: 0, stood: 0, aim: null, turned: null, until: 0, lit: 0, shots: 0, i, waits: false, stands: false, found: { e: null, kind: null }, slope: leans ? { up: new Vector3(0, 1, 0), to: new Vector3(0, 1, 0), wait: 0 } : null, from, exits, up: a.up ?? 0, tip: 0 };
-    if (kind === 'rack') Object.assign(v, { salvo: salvoState(v.wait), over: new Vector3(), foe: null, struck: null, since: 0 }); // `foe`: whom its salvo is for, or null for the ground at `over`; `struck`: who hit it last, till `since`
+    if (kind === 'rack') Object.assign(v, { salvo: salvoState(v.wait), over: new Vector3(), foe: null, struck: null, since: 0, kept: v.main, rests: 0 }); // `foe`: whom its salvo is for, or null for the ground at `over`; `struck`: who hit it last, till `since`; `kept`: rockets in it as it began to rest, `rests` s
     if (kind === 'shield') Object.assign(v, { wall: arms.wall(ship, size, v.st.holds), faces: null, struck: null, since: 0, idle: Infinity }); // `faces`: the yaw it turns to; `struck`: who of you hit it last, till `since`; `idle`: s with nobody to face
     if (kind === 'greatrockets') { // `over`: where the next is to come down; `crowd`: whom it would fire at now, loaded, for which its squad may open an exchange; `spot`: where the first was sent; `owed`: what whoever of you has done to it since it last answered; `skin`: what its rockets still take on their rails; `down`: who brought it down
       Object.assign(v, { salvo: salvoState(v.wait), over: new Vector3(), spot: new Vector3(), crowd: null, owed: 0, skin: 0, down: { by: null, source: -1 } });
@@ -534,6 +535,19 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     v.ship.ai.hitBy = -1;
     if (e) [v.struck, v.since] = [e, sim.time + (v.st.rest ?? 0) + TURN_ON]; // (till it has loaded, if it is empty)
   }
+  /** How many rockets stand in rack `v`: what it has not fired, and while it rests with its slab down the others, back one by one. */
+  function racked({ salvo: s, main, st, kept, rests }) {
+    if (s.mode === 'set') return main;
+    if (s.mode === 'fire') return main - s.sent;
+    if (s.mode === 'stow') return kept;
+    return kept + Math.floor((main - kept) * Math.max(0, Math.min(1, (rests - st.salvo.stow - s.timer) / (rests - st.salvo.stow - FULL))));
+  }
+  /** Rack `v`'s salvo is broken off (see breakSalvo), and it rests with what it has not fired. */
+  function quit(v) {
+    const { salvo: s, main, st } = v;
+    if (s.mode === 'set' || s.mode === 'fire') [v.kept, v.rests] = [s.mode === 'fire' ? main - s.sent : main, st.rest];
+    breakSalvo(s, st.rest);
+  }
   /** A rocket rack stands to fire: its slab goes up for a second, then its rockets leave one after another, over the ground or in three lanes at who has hit it, and it lies down with nothing left. */
   function rack(v, dt) {
     const { ship, st, salvo: s } = v, { ai } = ship, count = v.main;
@@ -546,22 +560,22 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
         v.late = 0;
         if (v.foe) v.since = 0; // (a hit is answered once: another brings another)
       }
-    } else if (v.foe && !sees(v.foe, sight(v, _from), st.air)) breakSalvo(s, st.rest);
+    } else if (v.foe && !sees(v.foe, sight(v, _from), st.air)) quit(v);
     const up = s.mode === 'set' || s.mode === 'fire';
     if (up && v.foe) arms.lead(sight(v, _from), v.foe, st, _dir);
     else if (up) { _dir.copy(v.over).sub(sight(v, _from)).setY(0).normalize().multiplyScalar(Math.cos(st.loft)); _dir.y = Math.sin(st.loft); }
     const off = lay(v, 0, up ? _dir : null, dt);
     if (s.mode === 'fire' && off > ON_FLAK) { // it cannot come round to them
       v.late += dt;
-      if (v.late > LOOK) breakSalvo(s, st.rest);
+      if (v.late > LOOK) quit(v);
     } else {
       const did = s.mode === 'pack' ? null : stepSalvo(s, st.salvo, count, dt);
       if (did === 'rocket' || did === 'last') launch(v);
-      if (did === 'last') s.timer = st.rest * slow();
+      if (did === 'last') [s.timer, v.rests, v.kept] = [st.rest * slow(), st.rest * slow(), 0];
     }
     v.stands = s.mode !== 'pack';
     ai.out = s.up;
-    ai.charge = s.mode === 'fire' ? 1 - s.sent / count : s.mode === 'stow' ? 0 : Math.max(0, 1 - s.timer / LOADS);
+    ai.charge = racked(v) / count; // the view stands so many in it (groundlook.js)
   }
   /** The rocket of rack `v`'s salvo that has just gone. */
   function launch(v) {
@@ -641,7 +655,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     if (did === 'packed') v.stands = false;
     ai.out = s.up;
     ai.charge = fuelled(v) ? s.up : 0; // the lamps run up the rails
-    ai.loaded = s.mode === 'fire' ? v.main - s.sent : s.mode === 'stow' || s.timer > LOADS ? 0 : v.main;
+    ai.loaded = s.mode === 'fire' ? v.main - s.sent : s.timer > st.rest / 2 ? 0 : s.timer > LOADS ? 1 : v.main; // one is back half way, the pair shortly before
   }
   /** How long one of `v`'s takes up and over to where it is laid (s). */
   const flightOf = ({ ship, over, st }) => hypot2(over.x - ship.flight.position.x, over.z - ship.flight.position.z) / (st.shot * Math.cos(st.loft));

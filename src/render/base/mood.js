@@ -4,8 +4,8 @@ import { FEAST } from '../../sim/base.js';
 import { broken } from './mending.js';
 
 const { min, max } = Math;
-/** s: the alarm's beams go round for so long as it begins, and as each next wave does; the windows go out from the tower to the wall between these; the first rockets of a fight won come for so long. */
-export const BEAMS = 20, STIR = 8, SHUT = [1.5, 6.5], FIRST_NIGHT = 20;
+/** s: the alarm's beams go round for so long as it begins and once as the tower falls under half, and for STIR as each next wave does; the windows go out from the tower to the wall between these; the first rockets of a fight won come for so long. */
+export const BEAMS = 8, STIR = 4, SHUT = [1.5, 6.5], FIRST_NIGHT = 20;
 const WALL = 640, LAST = 1250; // units: past the last window from the tower, the port's at level V; and past the outposts', to which it goes on
 /** The share of the windows out while the tower is down or burnt; with one thing broken, and for each more. */
 const DARK = { tower: 0.72, one: 0.2, more: 0.05, most: 0.6 };
@@ -27,21 +27,22 @@ export function moodOf(state, fight = null) {
  * they are: the dark goes out from the tower as an attack begins, and the light the same way as it is won.
  */
 export function createMood(windows) {
-  let state = null, fight = null, over = null, now = CALM, began = 0, until = 0, wave = 0, won = 0;
+  let state = null, fight = null, over = null, now = CALM, began = 0, until = 0, wave = 0, halved = false, won = 0;
   const reach = (t) => min(LAST, WALL * max(0, (t - SHUT[0]) / (SHUT[1] - SHUT[0]))), think = () => { now = state.fight && !fight ? CALM : moodOf(state, fight); };
   return {
     get now() { return now; },
     /** s since the attack began, and since it was won. */
     since: (time) => time - began, sinceWon: (time) => time - won,
-    /** Whether the beams go round: as an attack begins, as each next wave of it does, and while the tower is under half; between, only the lamps blink. */
-    beams: (time) => now.name === 'alarm' && (time < until || fight.towerShare() < 0.5),
+    /** Whether the beams go round: a while as an attack begins, as each next wave of it does, and once as the tower falls under half; between, only the lamps blink. */
+    beams: (time) => now.name === 'alarm' && time < until,
     /** How many of the rockets go up, 0 to 1: as a fight is won all of them for FIRST_NIGHT, then so many for whoever still flies there. */
     get rockets() { return (fight ? 0.4 : 1) * now.feast; },
     stand(next) { state = next; if (!next.fight) fight = over = null; think(); },
     step(time, given) {
-      if (given !== fight && state.fight) { fight = given; over = null; began = time; until = time + BEAMS; wave = 0; think(); }
+      if (given !== fight && state.fight) { fight = given; over = null; began = time; until = time + BEAMS; wave = 0; halved = false; think(); }
       if (fight && fight.over !== over) { over = fight.over; won = time; think(); }
       if (now.name === 'alarm' && fight.wave !== wave && !fight.breath) { wave = fight.wave; until = max(until, time + STIR); }
+      if (now.name === 'alarm' && !halved && fight.towerShare() < 0.5) { halved = true; until = max(until, time + BEAMS); }
       windows.set(fight && over !== 'fell' ? reach(time - began) : 0, over === 'won' ? reach(time - won) : 0, now.hurt, now.feast);
     },
   };
