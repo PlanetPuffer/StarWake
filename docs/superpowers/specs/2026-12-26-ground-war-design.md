@@ -540,9 +540,10 @@ Measured over 1,500 runs of each navy and length, a card drawn at random at ever
 - **Every other planet** is as today, but for walkers.
 - One run in two sees a battle. The first round had one rival planet in three, which made it two runs in three without one.
 
-**No boss in orbit, and one space wave at most, in a sector with a ground battle.** *(Proposal.)* Today a planet has up to three waves before it and, 55 times in 100, a boss after. With 5 minutes of battle that is a sector of
-12 minutes. The battle is the big fight there and pays like it. It leaves the row of boss-less sectors as it was, as an objective does (`bosslessAfter`), is never dealt where the run is owed a boss, counts 2 for mastery as a boss sector does, and
-keeps its one wave where the card has a twist, which is met there. The step that does this counts bosses and money a run (`tests/tools/clears.mjs`, the boss odds tests, `economykit`): if a band moves, the boss stays and only the waves go.
+**A real fight in space first, always.** *(Owner: "as a sector (where we fight above in the galaxy, then fly down onto the planet for the ground war)".)* A front line or a siege met as a sector always has a fight above its planet before the way down
+opens: never none, and never one thin wave. This takes the place of the first round's "one space wave at most". *(Proposal, for the step that deals the sectors:)* two waves of the sector's own size, or its one where that is a fleet battle, and no boss in orbit, or a sector would take
+12 minutes; the battle below is the big fight there and pays like it. It leaves the row of boss-less sectors as it was, as an objective does (`bosslessAfter`), is never dealt where the run is owed a boss, and counts 2 for mastery as a boss sector does. A card's twist is met in the
+space fight. That step counts bosses and money a run (`tests/tools/clears.mjs`, the boss odds tests, `economykit`): if a band moves, the boss stays and the fight above it with it.
 
 **Pay**, in credits, beside the sector's own clear, 50 times the sector and 100 (`CLEAR_BONUS`, `SECTOR_CREDITS`; 350 at 5):
 
@@ -926,6 +927,30 @@ The five rows of section 12 marked 1. Nothing seen or felt is changed: every sce
 - **`sim.groundFight`** beside `sim.baseFight`, for now the same thing. Besides the list in section 12 it answers `fell(ship)` and `step(dt)`, `holds(ship)` (is it of what is fought over), `solid`, `mark(ship)` (a hit of yours) and `takes(ship, source)` (what a hit of your side's guns is worth: since `base-ships` one of the base's own ships does another share than a gun, so the world asks for the share and not for a file).
 - **Who still asks `sim.baseFight`:** the tower's bar and the ships beside it, `leavingLoses`, the siege mortar's way over the tower, the taxiing ships and whose kill it was, "nothing hurts you once the tower is down", `clearBase`; and, against the table, `messages.js` (it says CAIRN), `view.js` (Cairn's own scene) and `main.js` (the debug key that attacks it).
 - **For the battle's PRs:** `hud.js` `attackLeft` says DEFEND CAIRN, `run.js` puts what `settle` gives under `base`, and a dropship or vehicle is known by `ofLanding`.
+
+### PR 2, the strip and two armies (ground-strip)
+
+Behind a debug key alone (Tab+PgDn: each press the next of attack, push and defend; `starwake.groundWar(role, sector)`). Cairn fights to the bit as before.
+
+- **The ground** is `src/gen/battlefield.js`: `planBattlefield(seed, heightAt)` lays the strip where the land is easiest and gives one height function, which the armies drive on and the picture is drawn from (`surface.js` draws it in 5-unit cells near the strip, and sews them to the coarser ones beyond).
+  Lowering the relief alone left mesas' edges up to 52 degrees steep across a lane, so the strip's own land is a soft surface through points of the real one, with 15% of its relief and at most 16 units of it. No lane is meant to be over 18 degrees; desert, lava and ice hold it. **Rocky does not yet: 15 of 40 seeds had a lane over 18.** The debug key uses desert; the step that opens rocky lowers what it keeps.
+- **Five lanes** 80 apart, five places 300 apart, each with a gun, a bunker and a mast. The mast's lamp is its holder's colour, dark when nobody's, and blinks while it is being taken.
+- **The battle** is `src/sim/groundwar.js`. One `createVehicles` an army, so Cairn's and these drive by the same code; `ground` has five hooks for a battle (`prey`, `pace`, `aimUp`, `leans`, `size`). `sim.groundFight` answers it, `sim.baseFight` stays null. A place falls with its gun and bunker gone, a vehicle of theirs at it and none of its own, for 4 seconds, and only in order.
+- **What a hit is worth** (`FIRE`): 0.65 on what you marked, 0.15 of your army's and 0.2 of theirs otherwise, 0.6 of that on whoever is dug in. On you and your wing the whole.
+- **A quarter larger** (`LARGER`), on the strip alone: drawn, hit and driven. From 150 up they were small.
+- **Read from the ground:** tracer in each navy's colour, larger than a fighter's; wrecks that burn and smoke where they died, so the smoke stands where the line has been. A siege gun's ring is not drawn here: they fall by the dozen, and on nobody who flies.
+- **Not yet:** squads come without end, every 7 to 12 seconds while an army is under 12 (waves: PR 5); nobody wins it; your wing leaves the ground alone; your flak tanks have nothing to fire at until there are fliers (PR 4). The Compact's vehicles stand on today's hull, not on the approved one (`docs/mockups/ground-war/compact.js`).
+
+**Measured, before anything else is built on it.** With both armies whole and firing, alone in their sector (no wing, no fliers, no drawn war yet), 1,200 steps timed in turn with the others, two rounds:
+
+| | |
+|---|---|
+| A step, two armies (four seeds) | 0.07 to 0.09 ms; a full fleet battle 0.33 to 0.37, the busiest boss's fight 0.21 to 0.22 |
+| Allocated a step | about 72 KB, sampled, most of it the world's own step; a fleet battle 162. The armies' own is not nothing: closures in `vehicles.js` `held` are left, as Cairn uses them |
+| A frame on High (`gpuframe`, ratio 2) | 7.3 ms from 150 up, 7.1 from 60, 6.8 at ground's height (limit 12); 2.0 to 2.2 on Low; 166 to 178 draws |
+| Making the ground | the plan 12 to 15 ms; the torn ground drawn 230 to 270 ms where plain ground takes 50 to 60. The whole load of the sector is not measured |
+
+Nothing has to give way for now. `tests/groundwarperf.test.js` holds the step within the fleet battle's own margin; `gpuframe` has the scenes `groundwar`, `groundwarlow` and `groundwarin`, `stepcost` the fight `ground`.
 
 ### PR 16, attacks on Cairn in waves and in three sizes (ground-waves)
 

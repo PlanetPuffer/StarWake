@@ -69,7 +69,8 @@ export function createGroundWar(world, { seed, yours, theirs, role = 'push', fie
 
   /** Whether something of theirs, on the lane `v` drives, is close ahead. */
   function meets(a, v, u) {
-    for (const o of a.foe.driven.list) if (o.ship.alive && o.war.lane === v.war.lane) { const d = on(a, along(o.ship)) - u; if (d > 0 && d < MEETS) return true; }
+    const { list } = a.foe.driven;
+    for (let i = 0; i < list.length; i++) if (list[i].ship.alive && list[i].war.lane === v.war.lane) { const d = on(a, along(list[i].ship)) - u; if (d > 0 && d < MEETS) return true; }
     return false;
   }
   /** How many times its speed `v` of army `a` drives at now (see createVehicles' `pace`). */
@@ -161,14 +162,18 @@ export function createGroundWar(world, { seed, yours, theirs, role = 'push', fie
     bunkers.push({ ship: p.bunker, a, look: rng.range(0, LOOK), wait: rng.range(0, 1), foe: null });
     for (const e of [p.gun, p.bunker]) { stands.push(e); a.foe.marks.push({ e, kind: 'stand' }); }
   }
+  /** Whether any vehicle of `a` is at place `p`. */
+  function standsAt({ driven: { list } }, p) {
+    for (let i = 0; i < list.length; i++) if (list[i].ship.alive && Math.abs(along(list[i].ship) - p.u) < TAKES.near) return true;
+    return false;
+  }
   /** Whoever stands at the places over `dt`, and any that falls to them. */
   function hold(dt) {
     for (const a of armies) {
       const p = goal(a);
       if (!p) continue;
-      let here = false, kept = guarded(p);
-      if (!kept) for (const b of armies) for (const v of b.driven.list) if (v.ship.alive && Math.abs(along(v.ship) - p.u) < TAKES.near) { if (b === a) here = true; else kept = true; }
-      p.by = here && !kept ? a.side : p.by === a.side ? null : p.by;
+      const here = !guarded(p) && standsAt(a, p) && !standsAt(a.foe, p);
+      p.by = here ? a.side : p.by === a.side ? null : p.by;
       if (p.by !== a.side) { if (p.by === null) p.held = 0; continue; }
       p.held += dt;
       if (p.held < TAKES.for) continue;
@@ -181,7 +186,8 @@ export function createGroundWar(world, { seed, yours, theirs, role = 'push', fie
   function lines() {
     for (const a of armies) {
       a.fore = -Infinity;
-      for (const v of a.driven.list) if (v.kind === 'tank' && v.ship.alive) a.fore = Math.max(a.fore, on(a, along(v.ship)));
+      const { list } = a.driven;
+      for (let i = 0; i < list.length; i++) if (list[i].kind === 'tank' && list[i].ship.alive) a.fore = Math.max(a.fore, on(a, along(list[i].ship)));
       if (a.fore === -Infinity) a.fore = 0;
       const p = goal(a);
       a.limit = (p ? on(a, p.u) : (PLACES - 1) * APART) + PAST;
