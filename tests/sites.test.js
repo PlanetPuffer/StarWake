@@ -273,6 +273,7 @@ test('guards never displace targets, pieces or flak', () => {
 
 test("a structure's spheres fill its footprint and height, and the destructible kinds pay", () => {
   for (const [kind, k] of Object.entries(STRUCTURES)) {
+    if (k.afloat) continue; // (no site's: gasfloats.test.js)
     const spheres = structureSpheres({ kind, x: 10, z: -20, yaw: 0.7 }, 5);
     assert.ok(spheres.length > 0, kind);
     const top = Math.max(...spheres.map((s) => s.pos[1] + s.radius)), reach = Math.max(...spheres.map((s) => Math.hypot(s.pos[0] - 10, s.pos[2] + 20) + s.radius));
@@ -312,8 +313,8 @@ test('in a run, every required target stands at its site and counts, and the opt
   for (const [biome, seed] of [['rocky', 1], ['ocean', 2], ['ice', 3], ['lava', 4], ['desert', 5]]) {
     const sim = inRun(biome, 9, seed), where = `${biome} seed ${seed}`;
     assert.equal(sim.convoy, null, where);
-    const required = sim.enemies.filter((e) => e.objective), optional = sim.enemies.filter((e) => e.grounded && !e.objective && !e.relay);
-    assert.equal(sim.sites.length, 3, where);
+    const required = sim.enemies.filter((e) => e.objective), optional = sim.enemies.filter((e) => e.grounded && !e.objective && !e.relay && !sim.airfield?.guns.includes(e) && !(sim.walker ?? sim.diver)?.has(e));
+    assert.equal(sim.sites.length, sim.airfield ? 4 : 3, where); // (an airfield is a site of its own, and so are its guns: airfieldguns.test.js)
     assert.equal(required.length, 6, where);
     assert.deepEqual(sim.objective, { total: 6, left: 6, done: false, escaped: 0, bonus: 0, deduction: 0 }, where);
     for (const t of sim.sites.flatMap((s) => s.targets)) {
@@ -522,31 +523,10 @@ test('an enemy breaking a nova shield never sets off a tank beside the player', 
   assert.equal(tank.hp, tank.hpMax, 'the nova hurt a tank');
 });
 
-test("a grinding body never breaks a structure: a leviathan's coil through a tank leaves it standing", () => {
-  const sim = inRun('rocky', 6, 1);
-  const tank = sim.structures.find((s) => s.alive && s.kind === 'tank');
-  const at = tank.spheres[0].pos.clone();
-  const coil = sim.spawnEnemy('coil', at.clone());
-  // A segment alone (no leviathan comes to a surface) clear of the ground, so only the tank is touched, and still in it.
-  at.y = Math.max(at.y, sim.terrain.surfaceAt(at.x, at.z) + coil.radius + 0.5);
-  assert.ok(tank.spheres.some((e) => e.pos.distanceTo(at) < e.radius + coil.radius), 'the coil is not in the tank');
-  const hold = high(sim);
-  for (let i = 0; i < 10; i++) {
-    coil.flight.position.copy(at);
-    coil.flight.velocity.set(0, 0, 0);
-    coil.stun = 1e3;
-    sim.player.flight.position.copy(hold);
-    sim.step(DT, controls(sim));
-  }
-  assert.ok(tank.alive, 'the coil ground the tank down');
-  assert.equal(tank.hp, tank.hpMax);
-  assert.ok(tank.spheres.every((e) => e.alive), "the coil broke one of the tank's spheres");
-});
-
 test('no boss comes to a surface, so no boss meets its structures', () => {
   const sim = inRun('rocky', 6, 1);
   assert.ok(sim.structures.length > 0);
-  for (const role of ['carrier', 'dreadnought', 'leviathan']) assert.equal(sim.spawnBoss(undefined, role), null, `a ${role} came down`);
+  for (const role of ['carrier', 'dreadnought', 'devilfish']) assert.equal(sim.spawnBoss(undefined, role), null, `a ${role} came down`);
   assert.equal(sim.boss, null);
 });
 

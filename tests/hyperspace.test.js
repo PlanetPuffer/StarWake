@@ -256,12 +256,7 @@ test('no enemy takes an arriving ally as its quarry or fires at one; a raid flie
   assert.equal(typed(during, 'shot').filter((e) => ids.has(e.id)).length, 0, 'the raid holds fire');
 });
 
-test("an arriving leviathan lays no acid wake, and flying into an arriving boss neither crashes nor lashes you", () => {
-  const sim = arena();
-  const boss = sim.spawnBoss(new Vector3(0, 0, -400), 'leviathan');
-  run(sim, (ARRIVAL_STEPS - 1) * DT, () => controls(sim));
-  assert.ok(arriving(boss));
-  assert.equal(sim.cloud.activeCount, 0);
+test("flying into an arriving boss neither crashes nor lashes you", () => {
   const hit = arena();
   hit.invincible = false;
   const fort = hit.spawnBoss(new Vector3(0, 0, -400), 'dreadnought');

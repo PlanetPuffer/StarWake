@@ -155,7 +155,7 @@ test("the bloom takes a pixel that is not a finite number as black, so one can n
   assert.ok(read >= 0 && guard > read, 'the guard runs on the texel the high pass reads, before it is used');
   assert.ok(guard < fs.indexOf('luminance( texel.xyz )'), 'and before its brightness is taken');
   assert.match(fs, /if \(any\(equal\(floatBitsToUint\(texel\) & uvec4\(0x7f800000u\), uvec4\(0x7f800000u\)\)\)\) texel = vec4\(0\.0\);/);
-  assert.equal(fs.split('floatBitsToUint').length, 2, 'guarded once');
+  assert.equal(fs.split('floatBitsToUint(texel)').length, 2, 'guarded once');
   assert.deepEqual([bloom.strength, bloom.radius, bloom.threshold], [0.85, 0.55, BLOOM_THRESHOLD], "the bloom's look is unchanged");
   // A three whose high pass reads its texel otherwise would leave the frame unguarded: that fails loudly.
   bloom.materialHighPassFilter.fragmentShader = 'void main() { gl_FragColor = vec4(1.0); }';

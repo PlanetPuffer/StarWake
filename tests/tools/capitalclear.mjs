@@ -17,6 +17,9 @@ import { createRun, sectorOptions } from '../../src/sim/run.js';
 import { shipStats, startingProgress } from '../../src/sim/progress.js';
 import { mergeLoadout } from '../../src/sim/loadout.js';
 import { SOLO } from '../../src/sim/sectormix.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const DT = 1 / 60, ENVIRONMENTS = ['belt', 'ringed', 'corona', 'nebula', 'wrecks'];
 const seeds = Number(process.argv[2] ?? 20);

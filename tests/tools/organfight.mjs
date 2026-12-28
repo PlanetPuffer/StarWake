@@ -13,6 +13,7 @@
 import { spawn } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fightSlot, holdSlot } from '../../scripts/test-slots.mjs';
 
 const args = process.argv.slice(2), mode = args[0], opts = {};
 const KNOWN = ['pilots', 'sectors', 'seeds', 'ships', 'misses', 'limit', 'jobs', 'root', 'one'];
@@ -60,6 +61,7 @@ function teller() {
 }
 const row = (by, secs, key) => PARTS.map((p) => `${p} ${((60 * by[p][key]) / Math.max(secs, 1)).toFixed(0)}`).join(', ');
 
+if (mode === 'held' || opts.one) await holdSlot();
 if (mode === 'held') {
   const { PILOTS, averaged } = await load('tests/fightkit.js');
   for (const sector of sectors) for (const name of list(opts.pilots ?? 'strafer,far,ace')) for (const phase of [1, 2, 3]) {
@@ -99,12 +101,17 @@ if (mode === 'held') {
 } else if (mode === 'ships') {
   const { SHIPS } = await load('src/sim/progress.js'), ships = (opts.ships ?? 'all') === 'all' ? Object.keys(SHIPS) : list(opts.ships), out = {};
   const rest = [...ships], one = async () => {
-    for (let ship; (ship = rest.shift()); ) await new Promise((done) => {
-      const child = spawn(process.execPath, [fileURLToPath(import.meta.url), ...args, '--one', ship], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, ORGANFIGHT_SHIP: ship } });
-      out[ship] = '';
-      child.stdout.on('data', (b) => { out[ship] += b; });
-      child.on('close', done);
-    });
+    for (let ship; (ship = rest.shift()); ) {
+      const slot = await fightSlot();
+      await new Promise((done) => {
+        const child = spawn(process.execPath, [fileURLToPath(import.meta.url), ...args, '--one', ship], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, ...slot.env, ORGANFIGHT_SHIP: ship } });
+        slot.child(child.pid);
+        out[ship] = '';
+        child.stdout.on('data', (b) => { out[ship] += b; });
+        child.on('close', done);
+      });
+      slot.release();
+    }
   };
   await Promise.all(Array.from({ length: Math.min(Number(opts.jobs ?? 6), ships.length) }, one));
   for (const ship of ships) process.stdout.write(out[ship]);

@@ -20,6 +20,9 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Vector3 } from 'three';
 import { LIGHTER, LOADOUTS } from '../bosstimekit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const DT = 1 / 60, LIMIT = 900, DEEP = 1e7;
 const WANDER = 1.2, CALM = 0.35;       // degrees (one standard deviation, each way); seconds its aim holds a wander

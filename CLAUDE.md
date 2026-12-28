@@ -9,23 +9,32 @@ when the way of working changes (edit it in a PR like any other file).
 - `npm ci`: install (in every worktree; never symlink node_modules from another checkout).
 - `npm run build`: builds `dist/starwake.html`.
 - `node serve.mjs`: serves the build (`PORT=<n>` to pick the port).
-- `node --test tests/<file>.test.js`: one test file. Use targeted files while working.
+- `npm run t -- <files or patterns> [--test-name-pattern x]`: targeted tests while working: a summary, each failure in full, a log.
+  Every test file of `t`, `test:quick` and `test:queue`, and every fight process of a tool in `tests/tools`, takes a slot of
+  one pool for the whole machine (timing tests get it to themselves, a landing goes first), so never plain `node --test` beside other builds (`scripts/test-slots.mjs`).
+- `npm run test:quick`: the test files that take seconds, the new ones (stopped at 30 s), shipshape, soundevents, mix and matchups (no timing tests or bands): run it
+  before you open a PR. `scripts/land.sh` runs it first too.
 - `npm run test:queue`: the full suite (what `npm test` runs), about 10 minutes and over 4,000 tests, one at a time
   across every worktree on this machine, first come first served: **the way to run it on this
   machine** (in the background; never wait for a quiet machine yourself). Ten lines of result, the whole output in a
   log it names; a failed timing test is rerun once alone and reported as flaky. A test process gets an 8 GB heap, and a file that runs out of it or past 30 minutes
-  fails by name instead of hanging the run. `-- --files a b` runs just those at once. See `scripts/test-queue.mjs`.
-- `npm run test:queue -- --remote`: the full suite on GitHub (`.github/workflows/tests.yml`, about 7 minutes) for your
-  pushed head, all but the timing tests, which then run here in the queue; the same ten lines. Commit and push first.
+  fails by name instead of hanging the run. See `scripts/test-queue.mjs`.
+- `npm run test:queue -- --remote`: the full suite on GitHub (`.github/workflows/tests.yml`, about 10 minutes) for your
+  pushed head, all but the timing tests, which run here in the queue meanwhile; the same ten lines, and what fails is named as
+  its job ends. Commit and push first. A file the time limit stopped or a lost machine took is run once more and named; one that failed never is.
   `--fresh` starts a new run instead of reading the one there is. A push starts none, and a build need not ask for one:
-- `scripts/land.sh <n> [<n> ...]`: **every PR goes through the full suite here, on its way into main.** The coordinating session
+- `scripts/land.sh [--dry] <n> ...` (`--dry`: only whether they can merge and fit together): **every PR goes through the full suite here, on its way into main.** The coordinating session
   runs it on finished PRs: two or three are tested together, merged with main, and go in only if everything passes.
-  A build hands over with its touched tests and the timing tests its change bears on green (`--files`). GitHub runs two
-  suites at a time, so one asked for early keeps finished work waiting. The split over GitHub's jobs is by
-  `scripts/test-times.json`; when the shards drift apart, refresh it (`scripts/ci-suite.mjs times`).
+  A build hands over with its touched tests and the timing tests its change bears on green (`npm run t`). GitHub runs one
+  suite at a time (16 of the account's 20 jobs), so one asked for early keeps finished work waiting. The split is by `scripts/test-times.json`. **No branch
+  changes that file**, or `scripts/test-runs.json` beside it (`check-pr` says so of one that does): a test it does not know gets a guess. The coordinating session refreshes it from
+  landing runs, in a PR of its own, about every ten PRs or when the shards drift apart (`scripts/ci-suite.mjs times`).
+  A test over a long sample (battles by seed) flies it with `tests/sample.js`, so that machines can share it.
 - `npm run remote -- <tool> --branch <b> -- <args set 1> -- <args set 2>`: **long measurements go here**, not on this
   machine: one of `tests/tools` on a pushed branch, a GitHub job for each argument set, printed back here
-  (`scripts/remote.mjs`). The figures are the same as here. Not for `heat`, `gpuframe`, `groundlit` or `simtrace`.
+  (`scripts/remote.mjs`). A landing's suite goes first, and all measurements share eight machines, four to a run: it says what it
+  waits for, up to 20 minutes, so run it in the background. The figures are the same as here.
+  Not for `heat`, `gpuframe`, `groundlit` or `simtrace`.
 - `npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--out dir] [--fonts]`: headless
   screenshots of a game state (`-- --list` names the scenarios, `scripts/shot-scenarios.mjs` holds them)
   into the gitignored `shots/`, from the installed Chrome (`CHROME`
@@ -49,7 +58,9 @@ when the way of working changes (edit it in a PR like any other file).
   and in a checkout of the base, compared step for step to the last bit, for a change meant to leave the sim's behaviour
   alone (a cheaper step, a refactor); `--ignore` for event fields a change adds; see that file.
 - `node scripts/check-pr.mjs <n>`: a PR in 40 lines before merging it: files by area, authors, attribution lines,
-  private lines, band, perf and test limit changes, tests and the related ones run, what it did not check (see that file).
+  private lines, the open PRs it conflicts with, band, perf and test limit changes, tests, the quick test files that relate to it run
+  (two to three minutes, the nearest first; it names those it left), the longer ones that read a changed export
+  (`--slow`: run those on GitHub and wait, before a landing), what it did not check (see that file).
 - `scripts/merge-pr.sh <n> [title] [--dry]`: squash, pull, rebuild, remove the worktree and branches, after its
   refusals (see that file). Only on the owner's say to merge. It tests nothing: `scripts/land.sh` does, and calls it.
 - `node scripts/fold-changes.mjs`: folds `changes/*.md` fragments into `CHANGELOG.md` (see `changes/README.md`).
@@ -57,19 +68,10 @@ when the way of working changes (edit it in a PR like any other file).
 - **Films** by `npm run film -- <name> <out>` (`--stills` first), **design rounds** by `npm run round -- <design> <out>`, the
   owner's pictures filed by `node scripts/file-design.mjs`: never a script of your own for these.
 
-**The other tools** (some seventy, for one subject each) are in `docs/tools.md`. Before writing a script or measuring something, look
-there for your subject, and read only its lines: `grep -n -i -A4 "<subject>" docs/tools.md`. By subject:
-
-- *how hard, how long*: `clears`, `closecalls`, `squadmix`, `incursion`, `killtime`, `partkill`, `aceduel`, `duelfight`, `flightfight`, `wingshare`, `wingfire`, `aid`, `callhome`
-- *bosses*: `bossfights`, `fightsectors`, `bossflight`, `bossquarry`, `swarmfight`, `stormfight`, `organfight`, `organways`, `picks`
-- *capitals and fleet battles*: `raid`, `raidband`, `finisher`, `fleetwar`, `improvedwins`, `readfight`, `coverlanded`, `battleparts`, `wreckcount`, `capitalclear`
-- *planets*: `siteclear`, `sitefight`, `domeclear`, `groundlanded`, `groundlit`, `basefight`, `basepace`, `planetload`
-- *guns, gear and ships*: `primaries`, `scatter`, `ricochet`, `missiles`, `mines`, `bloomgear`, `sideships`, `nightjar`, `switchblade`, `broodfeed`, `regrowth`, `broodmargins`
-- *events and flying*: `spaceevents`, `snarefight`, `wreckflight`, `starheat`
-- *story, radio, words*: `radiorepeat`, `radiorun`, `parleyrates`, `storyrates`, `middlewords`
-- *drawing*: `draw` (the studio), `samedrawing`, `hiddenfaces`, `mapshapes`, `mapfit`, `arsenal`, `grafterlook`, `shiphurt`, `raiderlooks`, `warshiplook`, `capitallook`, `picture-sheet`
-- *cost*: `drawcost`, `stepcost`, `jumpframes`, `jumpbreaks`; *a test file or two on GitHub*: `testfiles`
-- *sound*: `soundcheck`, `soundrecord`, `soundlibrary`
+**The other tools** (some hundred, for one subject each) are in `docs/tools.md`, which is their only index: no name of one is
+listed here. Before writing a script or measuring something, look there for your subject, and read only its lines:
+`grep -n -i -A4 "<subject>" docs/tools.md`, with a word like *clear, sector, boss, capital, fleet, planet, base, walker, gun,
+missile, mine, squad, ace, event, story, radio, model, picture, frame, load, jump, sound, times, test file*.
 
 ## Where the state lives (read these, not old chats)
 
@@ -144,7 +146,7 @@ there for your subject, and read only its lines: `grep -n -i -A4 "<subject>" doc
 - When a script, check, harness or command is needed a second time (by you, by a build, or across sessions), build it
   into the repository instead of rewriting it in a scratchpad: `scripts/` for workflow tools, `tests/tools/` for
   checks run by hand, an `npm run` entry when it is used often. Give it a header comment (what it does, how to run
-  it) and list it in `docs/tools.md`, its name in the index above.
+  it) and list it in `docs/tools.md`.
 - A build that writes such a tool in its scratchpad and uses it more than once commits it in its PR (or says in its
   report that it should be committed).
 - A scratchpad is for one-off work only.
@@ -155,7 +157,7 @@ there for your subject, and read only its lines: `grep -n -i -A4 "<subject>" doc
   a repeated mistake shows a rule is missing, update `CLAUDE.md` (and `docs/build-rules.md` for build rules) in a PR
   in the same session. Do not leave the rule only in chat or local memory: the next session may be on another
   computer.
-- When a new tool lands, add it to `docs/tools.md` and its name to the index under Commands: this file is read into every session and every helper, so it stays short. When a rule here turns out wrong or stale, fix or delete it.
+- When a new tool lands, add it to `docs/tools.md` (`tests/tooldocs.test.js` checks it is there), not here: this file is read into every session and every helper, so it stays short. When a rule here turns out wrong or stale, fix or delete it.
 - Keep it short: a rule a session can follow, not history. Detail belongs in `docs/build-rules.md` or the specs.
 
 ## Quality and performance, efficiently
@@ -190,6 +192,6 @@ Efficiency never buys a weaker result. Spend less by doing less redundant work, 
 
 `window.starwake` in the browser console (sim, view, gfx, run, progress; `advance(seconds)` steps and draws one frame
 when the tab is throttled). Keys: I invincible, N next sector, L surface and biome cycle, Y territory, Tab+X,
-Tab+Z, Tab+H, Tab+B (call a beacon wing, spending no beacon), Tab+A (an attack on a usual base). The boss keys are Tab+9 0 - [ ] \ ; M (the Arsenal), T (the Storm Fort), S (the Ghost), Q (the Organ) and = (the Swarm). Tab works
+Tab+Z, Tab+H, Tab+Backspace (the Crescent), Tab+Enter (this sector's surface over a gas giant), Tab+B (call a beacon wing, spending no beacon), Tab+A (an attack on a usual base). The boss keys are Tab+9 0 - [ ] \ ; M (the Arsenal), T (the Storm Fort), S (the Ghost), Q (the Organ) and = (the Swarm). Tab works
 in flight only (Shift there is the brake); in the dock between runs Shift+C gives credits and Shift+B shows your base in the middle, full, broken, then as it starts. `src/input/debugkeys.js` is
 the full list; `warpToRoute()`, `jumpToSector(n)` and `settleJump()` (the jump under way over at once) are hooks for `npm run shot`.

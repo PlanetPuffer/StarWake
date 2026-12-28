@@ -3,18 +3,19 @@
 // keep it alive are broken. The Compact's Vigil burns down the missiles fired near it, a lamp gun a missile; the
 // Hegemony's Bombard charges for six seconds in plain sight, its lane lit, and takes one great shot at the enemy
 // capital's bar. Their small guns are their capitals' own turrets (ai.js capitalGun). A cruiser is a host of parts as a
-// capital is, with no sections, shields or doors: `flagship`, the capital it flies with, marks one. Pure of drawing: the
+// capital is, with no sections, shields or doors: `cruiser` marks one, `flagship` is the capital it flies with. Pure of drawing: the
 // world hands in what it needs, and draws from no stream but the one it is handed.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { CRUISER_OF, CRUISER_PLANS, DYING, PART_ROLES } from '../gen/cruiserplan.js';
 import { planShip } from '../gen/shipplan.js';
 import { bodiesNear, bodyClearance, holdClear, CAPITAL_KEEP } from './bodyclear.js';
 import { hullOf, hullPoint } from './boss.js';
-import { layShot, stepVolley } from './broadside.js';
+import { layLane, layShot, shotMark, stepVolley } from './broadside.js';
 import { CAPITAL_GRIND, CAPITAL_SPEED } from './capital.js';
 import { TURRET } from './capitalraid.js';
 import { forwardOf, upOf } from './flight.js';
 import { arriving } from './hyperspace.js';
+import { ON_AIM } from './pivots.js';
 import { hostile } from './sides.js';
 import { createRng } from '../core/rng.js';
 
@@ -39,13 +40,13 @@ const SETTLE = 0.5;    // …its way changing by this share a second
 const MIN_BAR = 1;     // a bar's last point, which no shot of its takes
 
 const ORIGIN = new Vector3();
-const _f = new Vector3(), _at = new Vector3(), _want = new Vector3(), _was = new Vector3(), _toward = new Vector3();
+const _f = new Vector3(), _at = new Vector3(), _want = new Vector3(), _was = new Vector3(), _toward = new Vector3(), _gun = new Vector3();
 const _q = new Quaternion(), _wasTurn = new Quaternion();
 const _m = new Matrix4();
 const _near = [], _missiles = [];
 
 /** Whether ship `e` is a small gun of a cruiser's: it shoots back, and keeps nothing alive. */
-export const isSmallGun = (e) => e.role === TURRET && Boolean(e.mount?.host.flagship);
+export const isSmallGun = (e) => e.role === TURRET && Boolean(e.mount?.host.flagship ?? e.mount?.host.leads);
 
 /** The nearest to `from` of cruiser `c`'s parts that keep it alive, or null. */
 export function vitalPart(c, from) {
@@ -77,9 +78,75 @@ function lieOf(c, position, mark, out) {
   return out.setFromRotationMatrix(_m);
 }
 
+/** A cruiser of `plan`, flying for `side` in `palette`, `arrival` seconds from here, with `more` of its own (a battle's: `stand` below; a wave's: cruiserwave.js). Its parts are still to come (armCruiser). */
+export function makeCruiser(world, plan, { side, palette, arrival, ...more }) {
+  const hull = hullOf(plan);
+  return {
+    id: world.newId(), design: plan.design, side, plan, hull, radius: hull.reach, palette,
+    alive: true, capital: true, cruiser: true, fenced: false,
+    arrival, grind: 0, doors: [],
+    crippled: false, core: null, shields: new Set(), silent: new Set(), fallen: new Set(), engaged: null, // as a capital's: `crippled` is its guns silent
+    flight: { position: new Vector3(), quaternion: new Quaternion(), velocity: new Vector3() },
+    parts: [], vital: [],
+    lamps: [], look: 0, burnt: 0,           // the Vigil's
+    wait: GREAT_GUN.every, unmarked: false, whole: 0, shots: 0, spoilt: 0, volley: null, aim: new Quaternion(), // the Bombard's: seconds to its shot, its breech's hull as it opened
+    dying: null, apart: false,              // seconds since it was broken, and whether it has come apart
+    ...more,
+  };
+}
+
+/** Cruiser `c`'s parts pinned on it, their looks by `rng`: a battle's `paid`, so they pay nothing; its small guns' mounts of `cone`, if any (see ai.js turret). */
+export function armCruiser(world, c, rng, { paid = false, cone } = {}) {
+  const looks = {};
+  for (const p of c.plan.parts) {
+    const role = PART_ROLES[p.kind], look = (looks[role] ??= rng.int(0, 0xffffffff));
+    const plan = planShip(createRng(look), role), under = cone !== undefined && role === TURRET;
+    if (under) plan.pivots = [{ ...plan.pivots[0], pitch: [Math.asin(cone) - ON_AIM / 2, Math.PI / 2] }];
+    const part = world.addPart(c, plan, { kind: role, pos: p.pos, normal: p.normal, ...(under && { cone }) }, { paid });
+    part.arrival = c.arrival;
+    part.idle = role !== TURRET;
+    part.mending = false;
+    part.dmg.hull = part.dmg.hullMax = p.hull * world.sim.difficulty.hull;
+    part.of = p.name; // which of its plan's it is, for its view
+    if (p.vital) c.vital.push(part);
+    if (p.kind === 'lamp') c.lamps.push({ part, wait: 0, lit: 0, shot: null, serial: 0 });
+  }
+}
+
+export const breechOf = (c) => c.parts.find((p) => p.role === PART_ROLES.breech);
+/** Seconds from one shot of `c`'s to the next: more for each ram broken. */
+export const waitOf = (c, every = GREAT_GUN.every) => every + GREAT_GUN.ram * c.parts.reduce((n, p) => n + (p.role === PART_ROLES.ram && !p.alive), 0);
+/** Whether `breech` of `c`'s, open, has lost enough hull that the shot is spoiled. */
+export const isSpoiled = (c, breech) => c.whole - breech.dmg.hull >= GREAT_GUN.spoil * breech.dmg.hullMax;
+
+/** The lamps let go of what they hold: their ship is done with. */
+const lampsOut = (c) => { for (const l of c.lamps) l.shot = null; };
+/** Every part of `c` still standing is taken off it, unscored. */
+const strip = (world, c) => { for (const p of c.parts) if (p.alive) world.withdraw(p); };
+
+/** `c`'s last part that counts is down, by `by`: it is broken, and comes apart in DYING seconds. */
+export function breakUp(world, c, by) {
+  c.alive = false;
+  c.dying = 0;
+  lampsOut(c);
+  strip(world, c);
+  if (by === 'player') world.defeat(c.design);
+  world.emit({ type: 'cruiserDown', id: c.id, design: c.design, side: c.side, by, ...(c.leads && { leads: true }), pos: c.flight.position.clone() });
+}
+
+/** `c`, broken, drifts and dies: at DYING it comes apart, a blast at each break; its pieces are scenery. */
+export function comeApart(world, c, dt) {
+  if (c.apart) return;
+  c.dying += dt;
+  if (c.dying < DYING - 1e-9) return;
+  c.apart = true;
+  c.flight.velocity.set(0, 0, 0);
+  for (const z of c.plan.breaks) world.blast(hullPoint(c, _at.set(0, 0, z), new Vector3()), CRUISER_BLAST);
+}
+
 /**
  * The cruisers of a sector's battle, kept in `world.sim.cruisers`. `world`: `{ sim, seed, emit, newId(), addPart(host,
- * plan, mount, place), withdraw(part), grind(c), blast(pos, damage, radius), bodies, answer(cap), lost() }`, `answer`
+ * plan, mount, place), withdraw(part), grind(c), blast(pos, damage, radius), bodies, defeat(design), answer(cap), lost() }`, `answer`
  * telling capital `cap`'s commander you broke a part that counts, `lost` whether your side's battle is lost and the enemy's cruiser may yet shoot at you.
  */
 export function createCruisers(world) {
@@ -90,19 +157,10 @@ export function createCruisers(world) {
   function stand(cap, foe) {
     const plan = CRUISER_PLANS[CRUISER_OF[cap.side]];
     if (!plan) return null;
-    const hull = hullOf(plan);
-    const c = {
-      id: world.newId(), design: plan.design, side: cap.side, plan, hull, radius: hull.reach, palette: cap.palette,
-      alive: true, capital: true, flagship: cap, battle: true, fenced: false, // its parts are a battle capital's: who may break them, how they shoot
-      cap, foe, arrival: cap.arrival, grind: 0, doors: [],
-      crippled: false, core: null, shields: new Set(), silent: new Set(), fallen: new Set(), engaged: null, // as a capital's: `crippled` is its guns silent
-      flight: { position: new Vector3(), quaternion: new Quaternion(), velocity: new Vector3() },
-      toward: new Vector3(), along: new Vector3(), up: new Vector3(), hand: 1, over: 1, // its frame (see stationOf): over its capital, or under it (-1)
-      parts: [], vital: [],
-      lamps: [], look: 0, burnt: 0,           // the Vigil's
-      wait: GREAT_GUN.every, whole: 0, shots: 0, spoilt: 0, volley: null, aim: new Quaternion(), // the Bombard's: seconds to its shot, its breech's hull as it opened
-      dying: null, apart: false,              // seconds since it was broken, and whether it has come apart
-    };
+    const c = makeCruiser(world, plan, {
+      side: cap.side, palette: cap.palette, arrival: cap.arrival, flagship: cap, battle: true, // its parts are a battle capital's: who may break them, how they shoot
+      cap, foe, toward: new Vector3(), along: new Vector3(), up: new Vector3(), hand: 1, over: 1, // its frame (see stationOf): over its capital, or under it (-1)
+    });
     stationOf(c, c.flight.position);
     c.hand = c.up.dot(upOf(cap.flight.quaternion, _at)) < 0 ? -1 : 1;
     let room = -Infinity;
@@ -111,25 +169,14 @@ export function createCruisers(world) {
       c.over = over;
       stationOf(c, _at);
       lieOf(c, _at, foe.flight.position, _q);
-      const gap = bodyClearance(hull, _at, _q, bodies, CAPITAL_KEEP * 2);
+      const gap = bodyClearance(c.hull, _at, _q, bodies, CAPITAL_KEEP * 2);
       if (gap <= room) { c.over = held; continue; }
       room = gap;
       c.flight.position.copy(_at);
       c.flight.quaternion.copy(_q);
     }
     stationOf(c, _at);
-    const looks = {};
-    for (const p of plan.parts) {
-      const role = PART_ROLES[p.kind], look = (looks[role] ??= rng.int(0, 0xffffffff));
-      const part = world.addPart(c, planShip(createRng(look), role), { kind: role, pos: p.pos, normal: p.normal }, { paid: true }); // what they pay is still to come (the design, §12: build 3)
-      part.arrival = c.arrival;
-      part.idle = role !== TURRET;
-      part.mending = false;
-      part.dmg.hull = part.dmg.hullMax = p.hull * sim.difficulty.hull;
-      part.of = p.name; // which of its plan's it is, for its view
-      if (p.vital) c.vital.push(part);
-      if (p.kind === 'lamp') c.lamps.push({ part, wait: 0, lit: 0, shot: null, serial: 0 });
-    }
+    armCruiser(world, c, rng, { paid: true }); // what they pay is still to come (the design, §12: build 3)
     cap.cruiser = c;
     sim.cruisers.push(c);
     return c;
@@ -138,7 +185,7 @@ export function createCruisers(world) {
   /** Whether cruiser `c` does its job: whole enough, here, and both bars up. */
   const working = (c) => c.alive && !arriving(c) && c.cap.alive && c.foe.alive && c.cap.hullBar.hp > 0 && c.foe.hullBar.hp > 0;
 
-  /** Cruiser `c` a step on toward its place; charging, on as it goes, its gun coming to bear along its lane. */
+  /** Cruiser `c` a step on toward its place; charging, on as it goes. A Bombard's gun lies on its shot all the while: the next, or the one in its lane. */
   function fly(c, dt) {
     const f = c.flight, charging = c.volley?.shells[0].state === 'laid';
     _was.copy(f.position);
@@ -152,7 +199,14 @@ export function createCruisers(world) {
         _want.clampLength(0, CRUISER_PACE * CAPITAL_SPEED);
       }
       f.velocity.lerp(_want, Math.min(1, SETTLE * dt));
-      if (!sim.battleOver) lieOf(c, f.position, c.foe.flight.position, c.aim);
+    }
+    if (c.alive && !sim.battleOver) {
+      if (c.design !== 'bombard') lieOf(c, f.position, c.foe.flight.position, c.aim);
+      else if (c.volley) bear(c, f.position, c.volley.shells[0].to);
+      else {
+        sight(c, GREAT_GUN.charge);
+        bear(c, f.position, _toward);
+      }
     }
     f.position.addScaledVector(f.velocity, dt);
     if (c.alive) f.quaternion.rotateTowards(c.aim, CRUISER_TURN * dt);
@@ -202,18 +256,11 @@ export function createCruisers(world) {
     _missiles.length = 0;
   }
 
-  /** The lamps let go of what they hold: their ship is done with. */
-  const lampsOut = (c) => { for (const l of c.lamps) l.shot = null; };
-
-  const breechOf = (c) => c.parts.find((p) => p.role === PART_ROLES.breech);
-  /** Seconds from one shot of `c`'s to the next: more for each ram broken. */
-  const waitOf = (c) => GREAT_GUN.every + GREAT_GUN.ram * c.parts.reduce((n, p) => n + (p.role === PART_ROLES.ram && !p.alive), 0);
-
   /** The great gun a step on: its wait, its breech open and its lane laid for the last of it, and its shot, unless it is spoiled. */
   function stepGun(c, dt, on) {
     const breech = breechOf(c), charging = c.volley?.shells[0].state === 'laid';
     if (on && breech.alive) {
-      if (charging && c.whole - breech.dmg.hull >= GREAT_GUN.spoil * breech.dmg.hullMax) {
+      if (charging && isSpoiled(c, breech)) {
         c.volley = null;
         c.wait = waitOf(c);
         c.spoilt++;
@@ -225,6 +272,7 @@ export function createCruisers(world) {
     }
     if (!c.volley) return;
     const [shell] = c.volley.shells;
+    if (shell.state === 'laid') holdLane(c);
     c.volley = stepVolley(c, dt, { off: shell.state === 'laid' && !(on && breech.alive), damage: GREAT_GUN.damage, emit, land(s) {
       const { hullBar: bar } = c.foe;
       if (!c.foe.alive || bar.hp <= MIN_BAR || c.cap.hullBar.hp <= 0) return; // a bar's last is its rival's, or yours
@@ -237,28 +285,41 @@ export function createCruisers(world) {
     }
   }
 
-  /** `c`'s breech opens: its lane is laid from where its muzzle will be as it fires, its ship going on as it goes and its gun laid along it. */
-  function charge(c, breech) {
-    const f = c.flight, s = Math.max(0, c.wait), along = MARKS[c.shots % MARKS.length];
-    c.whole = breech.dmg.hull;
-    _at.copy(f.position).addScaledVector(f.velocity, s);
-    lieOf(c, _at, hullPoint(c.foe, _toward.set(0, 0, along), _toward), c.aim);
-    for (let i = 0; i < 2; i++) { // laid on where its mark will be, then from where that puts its muzzle
-      _was.fromArray(c.plan.muzzle).applyQuaternion(c.aim).add(_at);
-      c.volley = layShot(_was, c.foe, { at: s, along });
-      const [{ to }] = c.volley.shells;
-      _was.set(0, c.plan.muzzle[1], 0).applyQuaternion(c.aim).add(_at); // its barrel runs over its middle
-      _m.lookAt(_was, to, c.up);
-      c.aim.setFromRotationMatrix(_m);
+  /** Bombard `c`, at `at`, is to lie with its barrel on `mark`: into `c.aim`. */
+  function bear(c, at, mark) {
+    _gun.set(0, c.plan.muzzle[1], 0).applyQuaternion(c.aim).add(at); // its barrel runs over its middle
+    c.aim.setFromRotationMatrix(_m.lookAt(_gun, mark, c.up));
+  }
+
+  /** Where the muzzle of `c` is, at `at` and turned `turn`, into `_gun`. */
+  const muzzleOf = (c, at, turn) => _gun.fromArray(c.plan.muzzle).applyQuaternion(turn).add(at);
+
+  /** Where a shot of `c`'s that leaves `s` seconds from now is to land, into `_toward`, `c` going on as it goes till then, and its muzzle by then, into `_gun`; returns how far along its foe's hull that is. */
+  function sight(c, s) {
+    const along = MARKS[c.shots % MARKS.length];
+    _at.copy(c.flight.position).addScaledVector(c.flight.velocity, s);
+    hullPoint(c.foe, _toward.set(0, 0, along), _toward);
+    for (let i = 0; i < 2; i++) { // on where its mark will be, then from where that puts its muzzle
+      bear(c, _at, _toward);
+      shotMark(muzzleOf(c, _at, c.aim), c.foe, s, along, _toward);
     }
-    _was.fromArray(c.plan.muzzle).applyQuaternion(c.aim).add(_at);
-    c.volley = layShot(_was, c.foe, { at: s, along });
+    bear(c, _at, _toward);
+    muzzleOf(c, _at, c.aim);
+    return along;
+  }
+
+  /** `c`'s breech opens: its lane is laid on its shot's mark, which lies still from now on; its near end goes with the muzzle (holdLane). */
+  function charge(c, breech) {
+    const s = Math.max(0, c.wait), along = sight(c, s);
+    c.whole = breech.dmg.hull;
+    c.volley = layShot(_gun, c.foe, { at: s, along });
     c.volley.great = true;
+    bear(c, c.flight.position, c.volley.shells[0].to);
     emit({ type: 'cruiserCharge', id: c.id, side: c.side, pos: breech.flight.position.clone(), time: s });
   }
 
-  /** Every part of `c` still standing is taken off it, unscored. */
-  const strip = (c) => { for (const p of c.parts) if (p.alive) world.withdraw(p); };
+  /** `c`'s lane, till its shot leaves, starts at its muzzle where that is now. */
+  const holdLane = (c) => layLane(c.volley, muzzleOf(c, c.flight.position, c.flight.quaternion), c.volley.shells[0].to);
 
   /** Part `part` of cruiser `c`'s is down, by `by`: one that kept it alive counts against you with its capital's commander, and the last of them ends it. */
   function partDown(c, part, by) {
@@ -266,21 +327,7 @@ export function createCruisers(world) {
     if (by === 'player') world.answer(c.cap);
     if (part.role === PART_ROLES.ram && c.volley?.shells[0].state !== 'laid') c.wait += GREAT_GUN.ram; // the shot waited for is later too
     if (c.vital.some((p) => p.alive)) return;
-    c.alive = false;
-    c.dying = 0;
-    lampsOut(c);
-    strip(c);
-    emit({ type: 'cruiserDown', id: c.id, design: c.design, side: c.side, by, pos: c.flight.position.clone() });
-  }
-
-  /** `c`, broken, dies: at DYING it comes apart, a blast at each break; its pieces are scenery. */
-  function die(c, dt) {
-    if (c.apart) return;
-    c.dying += dt;
-    if (c.dying < DYING - 1e-9) return;
-    c.apart = true;
-    c.flight.velocity.set(0, 0, 0);
-    for (const z of c.plan.breaks) world.blast(hullPoint(c, _at.set(0, 0, z), new Vector3()), CRUISER_BLAST);
+    breakUp(world, c, by);
   }
 
   return {
@@ -301,7 +348,7 @@ export function createCruisers(world) {
         if (c.alive) fly(c, dt);
         else {
           c.flight.position.addScaledVector(c.flight.velocity, dt);
-          die(c, dt);
+          comeApart(world, c, dt);
         }
         if (c.design === 'bombard') stepGun(c, dt, on);
         else if (on) stepLamps(c, dt);
@@ -316,7 +363,7 @@ export function createCruisers(world) {
       lampsOut(c);
       for (const s of c.volley?.shells ?? []) s.state = 'done'; // it goes with its ship: nothing steps it on
       c.volley = null;
-      strip(c);
+      strip(world, c);
       sim.cruisers.splice(sim.cruisers.indexOf(c), 1);
       emit({ type: 'cruiserOut', id: c.id, pos: c.flight.position.clone() });
     },

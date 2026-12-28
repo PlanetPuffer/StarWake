@@ -39,7 +39,7 @@ test('with no wing, a sector\'s enemies fly in space exactly as before', () => {
 });
 
 test('with no wing, a surface\'s fliers pull up exactly as before', () => {
-  const sim = createSim({ seed: 3, environment: 'belt', surface: { biome: 'rocky' }, sector: { number: 4, boss: 'carrier', hull: null, score: 0, slot: 0 } });
+  const sim = createSim({ seed: 3, environment: 'belt', surface: { biome: 'rocky', airfield: false }, sector: { number: 4, boss: 'carrier', hull: null, score: 0, slot: 0 } });
   sim.invincible = true;
   for (let i = 0; i < 60 * 20; i++) sim.step(DT, controls(sim));
   // Re-pinned when the ground guns came to turn and fire only on their aim, so their spread draws fell elsewhere; and

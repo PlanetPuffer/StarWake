@@ -6,6 +6,7 @@ import { addLightOnly } from './addedlight.js';
 import * as THREE from 'three';
 import { buildShipMesh } from './ships.js';
 import { PREVIEW_FLAME } from './flames.js';
+import { joinedGuns } from './twoguns.js';
 import { get, kitScale, specOf } from './kitbuild.js';
 import { assembleKitShip } from './kitship.js';
 import { restState } from '../gen/shipkit/motion.js';
@@ -13,6 +14,8 @@ import { createPacer } from '../platform/loop.js';
 
 export const FOV = 30;       // degrees, vertical
 const MARGIN = 0.82;         // the ship's sphere fills this much of the narrower half-view
+/** Milliseconds between a Starwake's breaths, turning in the hangar. */
+const BREATH_EVERY = 10000;
 export const TURN_SPEED = 0.35; // rad/s
 const BLUEPRINT = 0x9fe2ff;  // the HUD's cyan
 const EDGE_ANGLE = 30;       // degrees between faces before an edge is drawn
@@ -197,9 +200,9 @@ function blankPreview(canvas) {
 }
 
 /**
- * The preview: `show(plan, palette)` sets the ship; `play(make)` a show in its place (`make(compile)` stages it: `{
+ * The preview: `show(plan, palette, { guns })` sets the ship, with the two guns (twoguns.js) at its tail where they fly with it; `play(make)` a show in its place (`make(compile, bake)` stages it: `{
  * scene, camera, frame(dt, width, height), dispose() }`, see show.js, calling `compile(scene, camera)` to ready its
- * shaders whenever it stages; the preview draws its scene through its camera, frames it each animation frame with the
+ * shaders whenever it stages, and `bake(draw)` to have `draw(renderer)` draw a picture it reads; the preview draws its scene through its camera, frames it each animation frame with the
  * canvas's size in device pixels, disposes of it when it is replaced, and stages it afresh when a lost context comes
  * back); `clear()` nothing; `setView('turn' | 'blueprint')` how a ship is drawn (a show has its own camera);
  * `resize(w, h)` its size in CSS pixels (none: not shown); `start()` / `stop()` its animation frames (a ship's
@@ -228,9 +231,10 @@ export function createPreview({ onChange = () => {}, rate = () => Infinity, make
   scene.add(pivot);
 
   let build = null, radius = 0, view = 'turn', model = null; // build(view) makes the ship to show
-  let make = null, playing = null; // make(compile) stages the show to play, in place of a ship
+  let make = null, playing = null; // make(compile, bake) stages the show to play, in place of a ship
   let width = 0, height = 0;
   let running = false, frameId = 0, last = 0;
+  let breathed = 0; // the breaths begun, one each BREATH_EVERY
   const pacer = createPacer();
 
   function frame() {
@@ -254,7 +258,7 @@ export function createPreview({ onChange = () => {}, rate = () => Infinity, make
   /** The show, moved on `dt` seconds and framed for the canvas as it is now. */
   const play = (dt) => playing.frame(dt, canvas.width, canvas.height);
   /** A show's shaders, readied as it stages, so its first shot or blast stalls no frame. */
-  const compile = (s, c) => renderer.compile(s, c);
+  const compile = (s, c) => renderer.compile(s, c), bake = (draw) => draw(renderer);
 
   function rebuild() {
     if (model) {
@@ -266,7 +270,7 @@ export function createPreview({ onChange = () => {}, rate = () => Infinity, make
     playing = null;
     if (context.lost) return;
     if (make) {
-      playing = make(compile);
+      playing = make(compile, bake);
       if (width) play(0);
     } else if (build) {
       model = build(view);
@@ -282,7 +286,12 @@ export function createPreview({ onChange = () => {}, rate = () => Infinity, make
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     if (playing && !context.lost && width) play(dt);
-    else if (view === 'turn') pivot.rotation.y += TURN_SPEED * dt;
+    else if (view === 'turn') {
+      pivot.rotation.y += TURN_SPEED * dt;
+      const breaths = Math.floor(now / BREATH_EVERY);
+      model?.userData.breathe?.(dt, breaths > breathed);
+      breathed = breaths;
+    }
     draw();
   }
 
@@ -295,13 +304,14 @@ export function createPreview({ onChange = () => {}, rate = () => Infinity, make
   return {
     get status() { return context.lost ? 'lost' : 'ready'; },
     canvas,
-    show(plan, palette) {
+    show(plan, palette, { guns = false } = {}) {
       make = null;
       build = (v) => {
         radius = plan.radius;
         if (v === 'blueprint') return blueprintGroup(plan, palette);
         const ship = buildShipMesh(plan, palette);
         ship.userData.setEngines(PREVIEW_FLAME);
+        if (guns) ship.add(joinedGuns(plan));
         return ship;
       };
       rebuild();

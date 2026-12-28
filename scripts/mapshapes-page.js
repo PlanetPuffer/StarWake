@@ -3,9 +3,13 @@
 // boss, a capital or a ship you fly not even that; one that its side does not tell, a line in BEST): run it again.
 import * as THREE from 'three';
 import { createRng } from '../src/core/rng.js';
+import { createKit } from '../src/gen/shipkit/kit.js';
+import { drawBeacon } from '../src/gen/shipkit/beacon.js';
+import { drawLivingHull } from '../src/gen/shipkit/livinghull.js';
+import { buildKitShip } from '../src/render/kitship.js';
 import { planShip, planStation } from '../src/gen/shipplan.js';
 import { planRole } from '../src/gen/sidekits.js';
-import { wornPalette } from '../src/gen/palettes.js';
+import { hullPalette, tenderPalette, wornPalette } from '../src/gen/palettes.js';
 import { createActors } from '../src/render/actors.js';
 import { createCapitalView } from '../src/render/capitalview.js';
 import { createWarship } from '../src/render/warship.js';
@@ -19,7 +23,7 @@ import { buildShipMesh } from '../src/render/ships.js';
 import { BOSS_DRAW } from '../src/sim/run.js';
 import { RAIDED } from '../src/sim/capitalraid.js';
 import { encounterVariants } from '../src/sim/encountervariants.js';
-import { BASE_SHIP, SHIP_IDS } from '../src/sim/progress.js';
+import { BASE_SHIP, FLOWN_IDS } from '../src/sim/progress.js';
 import { stageShow } from '../src/sim/show.js';
 import { DEFAULT_LOADOUT } from '../src/sim/loadout.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
@@ -89,20 +93,26 @@ const BEST = {
   prism: { view: ABOVE, tells: 'abs(at.x) > 52.0 || (at.z < -60.0 && abs(at.x) < 14.0)' }, // its lance and its mirrors
   hiveark: { view: ABOVE, tells: '(abs(at.x) > 92.0 && at.y < -20.0) || (abs(at.x) < 50.0 && at.y > 100.0)' }, // its three old hulls about the growth
   organ: { view: { from: [0, 0, -1], up: [0, 1, 0], sun: [0, 1, -0.5] }, make: posed(ORGAN), tells: [fitted(ORGAN, /^sat/), ...HORNS.map((h) => `distance(at, vec3(${h.at.map((v) => (v * ORGAN_UNIT).toFixed(1))})) < ${(0.5 * Math.min(h.w, h.h) * ORGAN_UNIT).toFixed(1)}`)].join(' || ') }, // its bank of horns and its satellites, from in front
-  stormfort: { view: ABOVE }, ghost: { view: ABOVE }, leviathan: { view: ABOVE, flown: 11 },
+  stormfort: { view: ABOVE }, ghost: { view: ABOVE }, devilfish: { view: ABOVE },
 };
+/** The gate beacon: its tower alone. */
+const livingHull = () => { const k = createKit(); drawLivingHull(k); return settle(buildKitShip(k, { palette: hullPalette(), radius: 1, flame: 0 }).object); };
+const gateBeacon = () => { const k = createKit(); drawBeacon(k); return settle(buildKitShip(k, { palette: { ...tenderPalette(), rim: null }, radius: 1, flame: 0 }).object); };
 const STATIONS = { compact: QUARTER, hegemony: SIDE };
 /** Every shape: what builds it and its best view, its side where none is said. */
 export const SHAPES = {
   ...Object.fromEntries(Object.keys(BOSS_DRAW).filter((id) => id !== 'droneswarm').map((id) => [id, { make: () => boss(id, BEST[id]?.flown), ...BEST[id] }])),
   ...Object.fromEntries(Object.values(RAIDED).map((id) => [id, { make: () => capital(id), ...BEST[id] }])),
-  ...Object.fromEntries(SHIP_IDS.map((id) => [id, { make: () => mesh(planShip(createRng(3), id)), view: ABOVE }])),
+  ...Object.fromEntries(FLOWN_IDS.map((id) => [id, { make: () => mesh(planShip(createRng(3), id)), view: ABOVE }])),
   ...Object.fromEntries(['compact', 'hegemony', 'rogue'].flatMap((side) => [
     [`raider-${side}`, { make: () => raider('strafer', side), view: ABOVE }],
     [`courier-${side}`, { make: () => raider('courier', side), view: ABOVE }],
   ])),
   ...Object.fromEntries(['compact', 'hegemony'].map((side) => [`station-${side}`, { make: () => mesh(planStation(createRng(5), side), side), view: STATIONS[side] }])),
   freighter: { make: () => mesh(planShip(createRng(5), 'freighter')), view: ABOVE },
+  oldguard: { make: () => mesh(planShip(createRng(5), 'oldguard')), view: ABOVE },
+  gatebeacon: { make: gateBeacon, view: SIDE },
+  livinghull: { make: livingHull, view: FRONT },
   creature: { make: () => mesh(planShip(createRng(5), 'veilwing')), view: ABOVE },
   drone: { make: drone, view: QUARTER },
 };

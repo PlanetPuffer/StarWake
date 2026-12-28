@@ -35,6 +35,7 @@ const HELD = 10;        // …and a heading held off a leg this many
 const PASSING = 60;    // they fly across its line this fast before it goes the other way than its nose is on, to pass them
 const LEAN = 0.2;      // less than this of a level way to go on (it is over them, or its nose across their line): its axis gives one
 
+const AFT = new Vector3(0, 0, 1); // its long axis, which it rolls about
 const _at = new Vector3(), _nose = new Vector3(), _vel = new Vector3();
 const _inv = new Quaternion();
 const _ghost = createFlightState(); // a ship flown ahead of itself…
@@ -168,10 +169,10 @@ export function inWay(ship, way, mark, spec) {
   return _w.copy(mark).sub(at).dot(way) > 0 && passes(at, _p.copy(at).addScaledVector(way, WAY_AHEAD), mark) < halfBeam(ship, spec) + BERTH;
 }
 
-/** Whether `mark` is low over `ship`'s deck: in the room `deck` ([half as wide, how high, half as long], if it has one) over it, where they are not in its way. */
+/** Whether `mark` is low over `ship`'s deck: in the room `deck` ([half as wide, how high, half as long], if it has one) over it, where they are not in its way. That room stays upright as it rolls (`ai.roll`, a Dreadnought's). */
 export function aboard(ship, mark, deck) {
   if (!deck) return false;
-  const { x, y, z } = _w.copy(mark).sub(ship.flight.position).applyQuaternion(_inv.copy(ship.flight.quaternion).invert());
+  const { x, y, z } = _w.copy(mark).sub(ship.flight.position).applyQuaternion(_inv.copy(ship.flight.quaternion).invert()).applyAxisAngle(AFT, ship.ai.roll?.lean ?? 0);
   return Math.abs(x) < deck[0] && y > 0 && y < deck[1] && Math.abs(z) < deck[2];
 }
 

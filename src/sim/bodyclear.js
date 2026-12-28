@@ -3,7 +3,7 @@
 // capital is placed clear and steers clear (see capital.js); this is the floor neither it nor a section ever passes
 // (see docs/superpowers/specs/2026-11-26-capital-ships-design.md "Built: clear of the bodies").
 import { Quaternion, Vector3 } from 'three';
-import { hullGap } from './boss.js';
+import { hullGap, solidContact } from './boss.js';
 import { forwardOf } from './flight.js';
 
 /** A hull never comes nearer a body's harm than this, crawling, fighting, drifting or broken up. */
@@ -14,6 +14,7 @@ const _turned = new Quaternion();
 const _q = new Quaternion();
 // the ways holdClear tries turning a hull: about its top, either way, and about its side
 const TURNS = [new Vector3(0, 1, 0), new Vector3(0, -1, 0), new Vector3(1, 0, 0), new Vector3(-1, 0, 0)];
+const _out = new Vector3();
 const _probe = { hull: null, flight: { position: null, quaternion: null } };
 
 /** The bodies of `bodies` a hull `hull` at `position` may come within `within` of (past their harm), into `out`. */
@@ -29,6 +30,19 @@ export function bodyGap(hull, position, quaternion, b) {
   _probe.flight.position = position;
   _probe.flight.quaternion = quaternion;
   return hullGap(_probe, b.pos) - b.harm;
+}
+
+/** As bodyGap, with the way off `b` from where the hull is nearest it into `out`. */
+export function bodyWay(hull, position, quaternion, b, out) {
+  _probe.hull = hull;
+  _probe.flight.position = position;
+  _probe.flight.quaternion = quaternion;
+  let gap = Infinity;
+  for (const s of hull.solids) {
+    const off = solidContact(_probe, s, b.pos, _out, gap);
+    if (off < gap) [gap] = [off], out.copy(_out).negate();
+  }
+  return gap - b.harm;
 }
 
 /**

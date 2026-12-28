@@ -8,10 +8,10 @@ import { gunLocal } from '../sim/pivots.js';
 import { RAIL, ROLE_STATS } from '../sim/ai.js';
 import { BEAMS } from '../sim/boss.js';
 
-const AIM = new THREE.Color(1.6, 0.18, 0.12);
+export const AIM = new THREE.Color(1.6, 0.18, 0.12);
 const TETHER = new THREE.Color(0.25, 0.6, 1.4);
-const BEAM_GLOW = new THREE.Color(1.8, 0.45, 0.1);
-const BEAM_CORE = new THREE.Color(2.4, 1.7, 1.2);
+export const BEAM_GLOW = new THREE.Color(1.8, 0.45, 0.1);
+export const BEAM_CORE = new THREE.Color(2.4, 1.7, 1.2);
 const AIM_WIDTH = 0.12;
 const TETHER_WIDTH = 0.07;
 const CLAMP = new THREE.Color(1.6, 0.9, 0.25);
@@ -220,6 +220,13 @@ export function lineShotLines(lines, shots, time) {
     lines.add(from, to, SHOT_CORE, SHOT_CORE_SHARE * spec.width, BEAM_NEAR * spec.width);
   }
 }
+
+/** The red lines of a planet's great walker's guns (sim/walkerattacks.js) into `lines`: thin as one follows its mark, thick and bright once it stops. */
+export function walkerLines(lines, walker) {
+  if (walker) for (const { from, to, stopped } of walker.attacks.lines) lines.add(from, to, _color.copy(AIM).multiplyScalar(stopped ? 1.7 : 0.9), stopped ? WALKER_WIDTH : WALKER_WIDTH * 0.45, WALKER_NEAR);
+}
+const WALKER_WIDTH = 0.75; // (seen from far off)…
+const WALKER_NEAR = 60;    // …and it ends on you: nearer your eye than this it thins away
 
 function liveShip(sim, id) {
   for (const e of sim.enemies) if (e.id === id && e.alive) return e;

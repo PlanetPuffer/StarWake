@@ -1,5 +1,5 @@
 // Every sound the game makes once and lets go of (the held ones, the engine and its like, are in audio.js): your weapons
-// and powers (weapons.js), the fight round you (fight.js), what was silent (silent.js), the Storm Fort (storm.js), the Organ (organ.js), the Ghost (ghost.js), the Swarm (swarm.js), the dock (dock.js), ships coming and
+// and powers (weapons.js), the fight round you (fight.js), what was silent (silent.js), the Storm Fort (storm.js), the Organ (organ.js), the Ghost (ghost.js), the Swarm (swarm.js), the Crescent (crescent.js), the great walkers (walker.js), the diving warship (diver.js), the dock (dock.js), ships coming and
 // going and your jump (arrivals.js) and, here, the rest. Each:
 //   bus     which of the mix's buses it plays on (mix.js BUSES); one of `yours` that comes from someone else plays on `guns`
 //   takes   how many arguments of its own it has; the place it comes from (hearing.js) follows them, none being you
@@ -13,15 +13,21 @@
 // How loud each one is stands in sheet.js.
 import { TORN } from '../render/jumpbeats.js';
 import { ARRIVAL_SOUNDS } from './arrivals.js';
+import { CRESCENT_SOUNDS } from './crescent.js';
 import { TAKEOFF_SOUNDS } from './takeoff.js';
 import { DOCK_SOUNDS } from './dock.js';
 import { FIGHT_SOUNDS } from './fight.js';
 import { playHail } from './hail.js';
 import { SILENT_SOUNDS } from './silent.js';
+import { DEVILFISH_SOUNDS } from './devilfish.js';
 import { ORGAN_SOUNDS } from './organ.js';
 import { STORM_SOUNDS } from './storm.js';
 import { GHOST_SOUNDS } from './ghost.js';
 import { SWARM_SOUNDS } from './swarm.js';
+import { WALKER_SOUNDS } from './walker.js';
+import { AIRFIELD_SOUNDS } from './airfield.js';
+import { DIVER_SOUNDS } from './diver.js';
+import { WARDEN_SOUNDS } from './warden.js';
 import { POWER_SOUNDS, WEAPON_SOUNDS } from './weapons.js';
 
 const STEP = 1 / 60; // s; what comes of one shot in one step of the game is one sound, however many there were
@@ -164,8 +170,8 @@ export const SOUNDS = Object.freeze({
     k.tone('sawtooth', 90, 520, t, seconds, 0.09, out);
     k.tone('sine', 180, 1040, t, seconds, 0.08, out);
     k.burst(t, seconds, 0.04, 'bandpass', 300, 2400, out); } },
-  /** A leviathan poised to lunge: a growl rising through the `seconds` of its tell, the strike at its top. */
-  lungeTell: { bus: 'warn', takes: 1, dur: (seconds) => seconds * 1.07, duck: 'warn', play(k, t, out, seconds) {
+  /** A great living thing gathering itself: a growl rising through `seconds`, what it does at its top. */
+  groan: { bus: 'warn', takes: 1, dur: (seconds) => seconds * 1.07, duck: 'warn', play(k, t, out, seconds) {
     const step = seconds / 6;
     for (let i = 0; i < 6; i++) { // each tone dies away, so it climbs in steps, louder each time
       const f = 110 * 1.4 ** i, loud = 0.04 + 0.012 * i;
@@ -194,6 +200,20 @@ export const SOUNDS = Object.freeze({
     f.frequency.exponentialRampToValueAtTime(240, t + 1.3);
     f.connect(out);
     for (const hz of [73.4, 110]) k.tone('sawtooth', hz, hz, t, 1.35, 0.14, f, { a: 0.35 }); } },
+  /** A dropship's shield fails, shot through or let go as it opens: a sheet of it tears away, and its hum runs down. */
+  shieldTears: { bus: 'ships', takes: 0, dur: 1.1, play(k, t, out) {
+    k.burst(t, 0.45, 0.34, 'bandpass', 3800, 700, out, { q: 0.7 });
+    k.burst(t + 0.1, 0.8, 0.12, 'highpass', 5200, 2400, out);
+    k.buzz('sine', 520, 130, 1.41, 1.2, t + 0.04, 1, 0.09, out, { a: 0.03 }); } },
+  /** A stalker crouches before your wall: its legs groan down, then its jets light and whine up through the `seconds` till it leaps. */
+  jetsTell: { bus: 'warn', takes: 1, dur: (seconds) => seconds, play(k, t, out, seconds) {
+    k.tone('sawtooth', 96, 52, t, 0.7, 0.12, out, { a: 0.05 });
+    k.burst(t + 0.4, seconds - 0.4, 0.16, 'bandpass', 240, 1500, out);
+    k.tone('triangle', 220, 660, t + 0.4, seconds - 0.4, 0.1, out, { a: 0.5 }); } },
+  /** It goes: a hard kick of its jets, and their roar over the wall. */
+  jetLeap: { bus: 'ships', takes: 0, dur: 2.6, play(k, t, out) {
+    k.tone('thump', 90, 34, t, 0.4, 0.3, out, { slide: 0.2 });
+    k.burst(t, 2.6, 0.24, 'bandpass', 1300, 260, out); } },
   /** A jump trap takes you (render/jump.js TORN): the tunnel's hum bends down as it leans, then a crack, then quiet. */
   snareTear: { bus: 'ships', takes: 0, dur: TORN.crack + 0.2, play(k, t, out) {
     k.tone('sawtooth', 165, 49, t, TORN.crack, 0.05, out);
@@ -277,9 +297,15 @@ export const SOUNDS = Object.freeze({
   ...FIGHT_SOUNDS,
   ...SILENT_SOUNDS,
   ...STORM_SOUNDS,
+  ...DEVILFISH_SOUNDS,
   ...ORGAN_SOUNDS,
   ...GHOST_SOUNDS,
   ...SWARM_SOUNDS,
+  ...CRESCENT_SOUNDS,
+  ...WALKER_SOUNDS,
+  ...AIRFIELD_SOUNDS,
+  ...DIVER_SOUNDS,
+  ...WARDEN_SOUNDS,
   ...DOCK_SOUNDS,
   ...ARRIVAL_SOUNDS,
   ...TAKEOFF_SOUNDS,

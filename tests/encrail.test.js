@@ -9,7 +9,7 @@ test("flying for the Compact: the sides you fight, the rival's pilots, the big g
   assert.deepEqual(ids(encounterRail({}, 'compact')), [
     ['You fight', ['hegemony', 'rogue', 'bloom']],
     ['Pilots', ['hegemony-pilots']],
-    ['Big game', ['satellites', 'ground', 'bosses', 'capital-ships']],
+    ['Big game', ['satellites', 'ground', 'guards', 'bosses', 'capital-ships', 'cruisers']],
     ['Your side', ['compact', 'compact-pilots']],
   ]);
 });
@@ -30,6 +30,6 @@ test('unaligned: every side is one you fight, and there is no Your side group', 
 test('every page is in the rail once, each with its met count as the page bar had it', () => {
   const rail = encounterRail({ dart: 3 }, 'compact').flatMap((g) => g.pages);
   assert.equal(new Set(rail.map((p) => p.id)).size, rail.length);
-  assert.equal(rail.length, 10);
+  assert.equal(rail.length, 12);
   assert.ok(rail.find((p) => p.id === 'hegemony').met >= 1, 'a dart met counts on a side that builds it');
 });

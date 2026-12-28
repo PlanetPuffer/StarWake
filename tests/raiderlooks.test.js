@@ -8,11 +8,11 @@ import { stubCanvas } from './kithull.js';
 import { anyState, carried } from './kitpose.js';
 import { DT, arena } from './simkit.js';
 import { createRng } from '../src/core/rng.js';
-import { ROLE_RADIUS, planShip } from '../src/gen/shipplan.js';
+import { ROLE_RADIUS, planLander, planShip } from '../src/gen/shipplan.js';
 import { RAIDER_SIDES, planSideShip } from '../src/gen/sidekits.js';
 import { pickSidePalette } from '../src/gen/sidepaints.js';
 import { overgrow } from '../src/gen/fusion.js';
-import { pickPalette, wornPalette } from '../src/gen/palettes.js';
+import { oldGuardPalette, DROPSHIP_PAINTS, pickPalette, wornPalette } from '../src/gen/palettes.js';
 import { CARRIED, RAIDER_ROLES, buildersFor, layoutsOf } from '../src/gen/shipkit/raiders.js';
 import { createMoves, restState } from '../src/gen/shipkit/motion.js';
 import { barrel, createPivots } from '../src/sim/pivots.js';
@@ -32,19 +32,43 @@ const drawn = [];
 /** buildShipMesh's, let go once the test is over: a ship that is drawn keeps its geometry from being freed. */
 const shipOf = (...args) => { drawn.push(buildShipMesh(...args)); return drawn.at(-1); };
 afterEach(() => { for (const mesh of drawn.splice(0)) mesh.userData.dispose(); });
-const PARTS = Object.values(CARRIED), UNPLANNED = ['dropship', 'tender', ...PARTS]; // no side's look shapes their plans
+const PARTS = Object.values(CARRIED), UNPLANNED = ['dropship', 'tender', 'oldguard', ...PARTS]; // no side's look shapes their plans
 const every = function* () { for (const role of RAIDER_ROLES) for (const side of buildersFor(role)) for (const alt of layoutsOf(role)) yield { role, side, alt, name: `${role} ${side}${alt ? ', its other layout' : ''}` }; };
-const planOf = (role, side, seed = 3, bounty = 1) => (UNPLANNED.includes(role) ? planShip(createRng(seed), role) : planSideShip(createRng(seed), role, side, { bounty }));
+const planOf = (role, side, seed = 3, bounty = 1) => (role === 'lander' ? planLander(createRng(seed), side) : UNPLANNED.includes(role) ? planShip(createRng(seed), role) : planSideShip(createRng(seed), role, side, { bounty }));
 const HOST = Object.fromEntries(Object.entries(CARRIED).map(([host, part]) => [part, host]));
 /** A paint of `role`'s, a part's its host's. */
-const paletteOf = (seed, side, role) => (role === 'tender' ? pickPalette(createRng(seed), 'raider', role) : pickSidePalette(createRng(seed), side, HOST[role] ?? role));
+const paletteOf = (seed, side, role) => (role === 'lander' ? DROPSHIP_PAINTS[side] : role === 'oldguard' ? oldGuardPalette() : role === 'tender' ? pickPalette(createRng(seed), 'raider', role) : pickSidePalette(createRng(seed), side, HOST[role] ?? role));
 const triangles = (b) => b.geometry.attributes.position.count / 3 + (b.flames ? b.flames.index.count / 3 : 0);
 const luminance = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 
 // The design's triangles for each (its "Cost" table), the dearest builder's, and a twentieth more.
-const MOST = { dart: [2944, 1052], strafer: [3532, 1580], rammer: [2284, 964], sniper: [1734, 930], minelayer: [3956, 2012], frigate: [4852, 2852], gunboat: [5132, 2476], dropship: [7962, 3540],
-  shielder: [2246, 1246], pulsedrone: [3054, 1238], scavenger: [3820, 1684], buzzsaw: [2512, 1088], courier: [4544, 2032], aegis: [2592, 1156], tether: [2316, 1292], reaver: [4146, 2094], tender: [4288, 1956],
-  buzzblade: [984, 804], aegisring: [992, 584], tetherarm: [600, 320], scrap: [296, 200] };
+const MOST = {
+  aegis: [2592, 1156],
+  aegisring: [992, 584],
+  buzzblade: [984, 804],
+  buzzsaw: [2512, 1088],
+  courier: [4544, 2032],
+  dart: [2944, 1052],
+  dropship: [7962, 3540],
+  frigate: [4852, 2852],
+  grazer: [4634, 2466],
+  gunboat: [5132, 2476],
+  lander: [11528, 4376],
+  minelayer: [3956, 2012],
+  oldguard: [18600, 18600],
+  pulsedrone: [3054, 1238],
+  rammer: [2284, 964],
+  reaver: [4146, 2094],
+  scavenger: [3820, 1684],
+  scrap: [296, 200],
+  shielder: [2246, 1246],
+  sniper: [1734, 930],
+  strafer: [3532, 1580],
+  tender: [4288, 1956],
+  tether: [2316, 1292],
+  tetherarm: [600, 320],
+  warden: [11552, 5208],
+};
 
 test('each is two draws, or one with no engines, inside its triangles, near and far', (t) => {
   for (const { role, side, alt, name } of every()) {
@@ -127,7 +151,7 @@ test('its paint is its builder’s, its lamps its type’s; a dark one is lifted
   for (const role of RAIDER_ROLES) for (const side of buildersFor(role)) for (let seed = 0; seed < 6; seed++) {
     const palette = paletteOf(seed, side, role), { paints, tone } = raiderPaints(palette, role), dark = tone !== 'light';
     assert.equal(paints.lamp.getHex(), new THREE.Color(palette.glow).getHex());
-    assert.equal(tone, role === 'tender' ? 'moored' : side === 'compact' ? 'light' : 'dark', `${side} ${role}`);
+    assert.equal(tone, role === 'tender' ? 'moored' : side === 'compact' || role === 'lander' || role === 'oldguard' ? 'light' : 'dark', `${side} ${role}`);
     if (dark) for (const [slot, least] of [['body', 1.05], ['dark', 1.5]]) assert.ok(luminance(paints[slot]) > luminance(new THREE.Color(palette[slot])) * least, `${side} ${role}: its ${slot} no lighter than its paint`);
     assert.equal(shipOf(planOf(role, side), palette, { builder: side }).children[0].children[0].children[0].material.userData.u.uFill.value, { dark: 0.3, light: 0.12, moored: 0.2 }[tone], 'the share of its paint it gives off');
     if (!dark) assert.deepEqual(paints.accent.toArray(), new THREE.Color(palette.accent).toArray());
@@ -240,7 +264,9 @@ test('a jump out of time builds what is there, and leaves the raiders on their w
   sim.spawnEnemy('rammer', new THREE.Vector3(0, 0, -90), undefined, 5, { side: 'compact' });
   let steps = 0;
   for (; steps < 5000 && !read.next(true).done; steps++);
-  assert.ok(actors.meshOf(sim.enemies[0]).userData.version, 'one that is here can be seen');
+  const here = actors.meshOf(sim.enemies[0]).userData;
+  here.lod(new THREE.PerspectiveCamera(), 900); // its first frame, nothing more built
+  assert.ok(here.version, 'one that is here can be seen');
   assert.ok(pending() > 0, 'nothing is left for play');
   for (let i = 0; i < 5000 && pending() > 0; i++) actors.draw(DT, new THREE.PerspectiveCamera(), 900);
   assert.equal(pending(), 0);

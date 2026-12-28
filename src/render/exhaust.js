@@ -24,11 +24,12 @@ void main() {
   gl_FragColor = vec4(mix(uHot, uCool, smoothstep(0.0, 0.22, vAge)) * a, 1.0);
 }`;
 const FAR_PAST = -1e4;
+const JUMPED = 50; // a mouth this far from where it was last has not flown there: its line begins anew
 
 /**
  * `lines` of them in `group`, `most` points each, a point every `step` units, gone in `life` seconds; `hot` where they
  * leave and `cool` soon after, in linear light. `lay(l, at, time)`: line `l`'s mouth is at `at` (null: gone out, its line
- * ends there and a new one begins once it is lit again). `update(time)` each frame, after.
+ * ends there and a new one begins once it is lit again, or is somewhere else at once). `update(time)` each frame, after.
  */
 export function createExhaust(group, { lines, most, life, wide, step, hot, cool }) {
   const n = lines * most * 2, at = new Float32Array(n * 3), way = new Float32Array(n * 3), born = new Float32Array(n * 2).fill(FAR_PAST), index = [];
@@ -68,7 +69,7 @@ export function createExhaust(group, { lines, most, life, wide, step, hot, cool 
       if (!p) { row.lit = false; return; }
       last = time;
       moved = true;
-      if (!row.lit) { // a new line: the old one's points go, for it would be joined to them
+      if (!row.lit || row.last.distanceToSquared(p) > JUMPED * JUMPED) { // a new line: the old one's points go, for it would be joined to them
         Object.assign(row, { lit: true, count: 1 });
         row.last.copy(p);
         _d.set(0, 0, 1);

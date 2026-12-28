@@ -11,10 +11,13 @@
 // --seconds), the hull left on it, mates shot down a fight, hull and shield the wing lost, the same for you a minute, and
 // in how many you would have died (your hull is refilled, so the fight goes on). --each prints every seed too.
 import { flyBoss } from '../bossquarrykit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const args = process.argv.slice(2);
 const option = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);
-const bosses = (args[0] && !args[0].startsWith('--') ? args[0] : 'carrier,dreadnought,leviathan,maelstrom,ovarch,prism,ironmaw,arsenal,stormfort').split(',');
+const bosses = (args[0] && !args[0].startsWith('--') ? args[0] : 'carrier,dreadnought,devilfish,maelstrom,ovarch,prism,ironmaw,arsenal,stormfort').split(',');
 const sectors = option('--sectors', '5,8,12').split(',').map(Number), hands = option('--hands', 'away,back,idle,average,good').split(',');
 const wing = Number(option('--wing', 3)), tier = option('--tier', 'regular'), sides = option('--sides', 'compact').split(',');
 const seconds = Number(option('--seconds', 240)), from = Number(option('--from', 1));

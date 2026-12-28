@@ -11,6 +11,9 @@
 // bands are held with (tests/broodbands.js REGROWN_PRESENCE). For a change to the order, the brood's hull or its mending.
 import { HANDS, PILOTS, squadronSim } from '../handskit.js';
 import { DT } from '../simkit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const args = process.argv.slice(2);
 const option = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);

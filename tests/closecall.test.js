@@ -239,26 +239,6 @@ test("a launch out of your own capital's bay is no close call", () => {
   }
 });
 
-test("flying into a leviathan's head or body is a touch, though it pushes you off at its full size", () => {
-  for (const part of ['head', 'coil']) {
-    const sim = flying(), f = sim.player.flight;
-    sim.invincible = true;
-    const boss = sim.spawnBoss(off(sim, 600, 0), 'leviathan');
-    boss.arrival = 0;
-    boss.stun = 1000;
-    for (let i = 0; i < 30; i++) sim.step(DT, controls(sim));
-    sim.drainEvents();
-    const b = part === 'head' ? boss : boss.parts.find((q) => q.role === 'coil' && q.alive);
-    const full = b.radius + sim.player.radius * RIDE;
-    // straight across it, a graze inside its size
-    const at = b.flight.position.clone().addScaledVector(rightOf(f.quaternion, new Vector3()), -(full - 0.6))
-      .addScaledVector(forwardOf(f.quaternion, new Vector3()), -40);
-    f.position.copy(at);
-    const calls = fly(sim, 0.9, { each: () => { boss.stun = 1000; } });
-    assert.deepEqual(calls.filter((c) => c.kind === 'ship'), [], part);
-  }
-});
-
 test('a missile still coming at you is not missed, though you draw away from it', () => {
   const sim = flying(), f = sim.player.flight, r = sim.player.radius;
   sim.invincible = true;
@@ -317,4 +297,17 @@ test("the Snare is a hull, at its joints too: it counts by your speed, as a capi
   f.boost = 50;
   const calls = fly(sim, 1.8, { speed });
   assert.deepEqual(calls.map((c) => c.kind), ['hull']);
+});
+
+test("flying into the Devilfish's body is a touch, though it pushes you off at its full size", () => {
+  const sim = flying(), f = sim.player.flight;
+  sim.invincible = true;
+  const boss = sim.spawnBoss(off(sim, 600, 0), 'devilfish');
+  boss.arrival = 0;
+  const at = boss.flight.position.clone(), lies = boss.flight.quaternion.clone();
+  const held = () => { boss.flight.position.copy(at); boss.flight.quaternion.copy(lies); boss.flight.velocity.set(0, 0, 0); Object.assign(boss.ai, { rest: 1e9, act: null }); };
+  for (let i = 0; i < 30; i++) { held(); sim.step(DT, controls(sim)); }
+  sim.drainEvents();
+  f.position.copy(at).addScaledVector(forwardOf(f.quaternion, new Vector3()), -60);
+  assert.deepEqual(fly(sim, 0.9, { each: held }).filter((c) => c.kind === 'ship'), []);
 });

@@ -11,7 +11,7 @@ import { createRng } from '../src/core/rng.js';
 import { castFor, newWar, toggleMate } from '../src/sim/campaign.js';
 import { squadronFor } from '../src/sim/squadron.js';
 import { PILOT_BREAK } from '../src/sim/ai.js';
-import { WAKE_PUFF } from '../src/sim/cloud.js';
+import { LOB_PUFF } from '../src/sim/cloud.js';
 import { rankPerks } from '../src/sim/ranks.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { BANK, STREAK_TIME, createRadio, nameOf } from '../src/sim/radio.js';
@@ -212,7 +212,7 @@ test('your hull under a third is said, once as it goes', () => {
   d.shield = 0;
   asks.length = 0;
   run(sim, 1, () => {
-    sim.cloud.lay(sim.player.flight.position.clone(), WAKE_PUFF);
+    sim.cloud.lay(sim.player.flight.position.clone(), LOB_PUFF);
     return controls(sim);
   });
   assert.ok(d.hull < d.hullMax / 3 && d.hull > 0, 'the set-up: an acid cloud eats at you');

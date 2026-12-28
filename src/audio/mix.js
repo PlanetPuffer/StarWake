@@ -136,10 +136,14 @@ export function createMix(ctx, destination) {
     let least = null;
     for (const sound of bus.playing) if (!sound.sure && !(sound.loud >= least?.loud)) least = sound;
     if (!least) return false;
-    bus.playing.splice(bus.playing.indexOf(least), 1);
-    least.out.gain.setTargetAtTime(0, t, TURN);
-    over.push({ end: t, out: least.out });
+    end(bus, least, t);
     return true;
+  };
+  /** `sound` of `bus` faded out from `t`. */
+  const end = (bus, sound, t) => {
+    bus.playing.splice(bus.playing.indexOf(sound), 1);
+    sound.out.gain.setTargetAtTime(0, t, TURN);
+    over.push({ end: t, out: sound.out });
   };
   /** Turn `bus` down, and up again, as its `downs` ask from `t` on, `at` being where it is turned to now: at each of their beginnings and ends, to the deepest there is then. */
   const turn = (bus, t, at) => {
@@ -156,17 +160,21 @@ export function createMix(ctx, destination) {
   };
   return {
     /** Where a sound of bus `name` plays, `dur` long from `t`, `level` loud (see sheet.js), or null when its bus is full or turned off; one that is `sure` takes the place of the quietest instead. `near` 0 (out of hearing) to 1, `side` -1 (left) to 1. */
-    open(name, t, dur, { near = 1, side = 0, level = 1, sure = false } = {}) {
+    open(name, t, dur, { near = 1, side = 0, level = 1, sure = false, of = null } = {}) {
       const bus = buses[name];
       if (near < 0.02 || (effects === 0 && name !== 'music')) return null;
       sweep(t);
       if (bus.playing.length >= bus.cap + (near >= LOUD ? LOUD_SPARE : 0) && !(sure && makeRoom(bus, t))) return null;
       const g = ctx.createGain();
-      bus.playing.push({ end: t + dur, out: g, loud: near * level, sure });
+      bus.playing.push({ end: t + dur, out: g, loud: near * level, sure, of });
       const here = near >= 0.98 && Math.abs(side) < 0.05;
       g.gain.value = near * level * (here ? 1 : EVEN);
       g.connect(here ? bus.input : placeOf(bus, near, side));
       return g;
+    },
+    /** What plays `of` one that is gone, by its id, ends at `t`. */
+    cut(of, t) {
+      for (const bus of Object.values(buses)) for (const sound of bus.playing.filter((s) => s.of === of)) end(bus, sound, t);
     },
     /** Turn down what gives way to `kind` (see DUCKS) from `t` for `dur`. */
     duck(kind, t, dur) {

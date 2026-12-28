@@ -69,7 +69,7 @@ test('no ship is strictly better than another you could fly in its place: each o
 });
 
 test('a bought ship arrives with every track at 1 and its own slots open', () => {
-  const p = { ...owning([]), credits: 10000, defeated: { carrier: 1, leviathan: 2 } };
+  const p = { ...owning([]), credits: 10000, defeated: { carrier: 1, devilfish: 2 } };
   const t = buy(p, { kind: 'ship', id: 'tendership' }).progress.fleet.tendership;
   assert.deepEqual(t, { tracks: Object.fromEntries(trackIds('tendership').map((id) => [id, 1])), secondarySlots: 1, moduleSlots: 2 });
   const m = buy(p, { kind: 'ship', id: 'mattock' }).progress.fleet.mattock;
@@ -104,7 +104,7 @@ test('the gun tracks have their own ladder; the signature tracks share the hull 
 
 test('a milestone ship waits for its boss, then sells at its price', () => {
   const p = { ...owning([]), credits: 99999 };
-  for (const [id, boss, price] of [['tendership', 'carrier', 1800], ['nightjar', 'ghost', 2200], ['mattock', 'leviathan', 2600]]) {
+  for (const [id, boss, price] of [['tendership', 'carrier', 1800], ['nightjar', 'ghost', 2200], ['mattock', 'devilfish', 2600]]) {
     assert.equal(SHIPS[id].milestone, boss);
     assert.deepEqual(buy(p, { kind: 'ship', id }), { ok: false, reason: 'milestone' }, `${id} before the ${boss}`);
     assert.equal(priceOf(p, { kind: 'ship', id }), null);

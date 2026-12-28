@@ -1,4 +1,4 @@
-// The enemies as the game draws them (the fighters, common and odd, the wild animals, the leviathan and
+// The enemies as the game draws them (the fighters, common and odd, the wild animals and
 // the Ironmaw, each boss with its parts), this checkout's beside another's, headless on the GPU in the game's own
 // light: for a change to gen/shipkit/, render/creature.js, their paint (gen/sidepaints.js, gen/palettes.js) or how they
 // are lit (render/raiderlook.js).
@@ -21,7 +21,7 @@ import { chromium } from 'playwright-core';
 import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
 import { checkout } from './checkout.mjs';
 
-const BEASTS = ['leech', 'jelly', 'barbshell', 'rider', 'leviathan'], BOSSES = ['ironmaw'];
+const BEASTS = ['leech', 'jelly', 'barbshell', 'rider'], BOSSES = ['ironmaw'];
 const BUILDERS = { aegis: ['compact'], tether: ['hegemony'], reaver: ['rogue'], tender: ['rogue'], ...Object.fromEntries([...BEASTS, ...BOSSES].map((role) => [role, ['alone']])) }; // any other: all three
 const ROLES = ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'gunboat', 'dropship', 'shielder', 'pulsedrone', 'scavenger', 'buzzsaw', 'courier', ...Object.keys(BUILDERS)];
 const NAMES = { compact: 'Compact', hegemony: 'Hegemony', rogue: 'Rogue' };
@@ -63,13 +63,10 @@ const sun = new THREE.DirectionalLight(0xfff1dd, 2.6);
 sun.position.set(-550, 700, 450);
 scene.add(sky.object, sun, sun.target, new THREE.AmbientLight(0x2a3550, 0.9), new THREE.HemisphereLight(0x3a4a70, 0x120c08, 0.6));
 /** \`ships\` as they fly \`away\` off (0: close by), their tells at \`act\`, and the biggest's radius. */
-const BEASTS = new Set(${JSON.stringify(BEASTS)}), BOSSES = new Set(['leviathan', ...${JSON.stringify(BOSSES)}]);
+const BEASTS = new Set(${JSON.stringify(BEASTS)}), BOSSES = new Set(${JSON.stringify(BOSSES)});
 /** What the game's actors.js has each do at rest and at its tell (\`act\` 0 to 1), on its handle. */
 const TELLS = {
   jelly(ud, act) { if (ud.lod) ud.setSwell(0.4 * act); ud.setGlow(0.05 + act); },
-  leviathan(ud, act) { ud.setLid(0.31 * act); ud.setGlow(0.1 + 1.1 * act); },
-  coil(ud, act) { ud.setGlow(0.08 * Math.max(0, 1 - 1.6 * act), 0.6 * Math.max(0, 1 - 1.6 * act)); },
-  node(ud, act) { ud.setGlow(0.6 * Math.max(0, 1 - 1.6 * act), 0.6 * Math.max(0, 1 - 1.6 * act)); },
   barbshell(ud, act) { ud.setLid(0.7 * act); ud.setGlow(act); },
   leech(ud, act) { ud.setGlow(0.05 + 0.95 * act); },
   rider(ud, act) { ud.setGlow(0.05 + 0.95 * act); },
@@ -78,15 +75,8 @@ const TELLS = {
   pulser(ud, act) { ud.setGlow(0.2 + 0.8 * act); },
   gear(ud) { ud.setGlow(0.15); },
 };
-/** Where a swimming leviathan's trail runs \`d\` behind its head. */
-const trail = (d) => new THREE.Vector3(9 * Math.sin(d / 21), 4 * Math.sin(d / 27 + 0.4), d).multiply(new THREE.Vector3(Math.min(1, d / 30), Math.min(1, d / 30), 1));
 /** Stands \`part\` (sim/boss.js pin) on its host, or on \`base\`, the part it rides. */
 const seat = (part, role, plan, mount, base) => {
-  if (mount.kind === 'coil') {
-    part.position.copy(trail(mount.dist));
-    part.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), trail(mount.dist - 2).sub(part.position).normalize());
-    return;
-  }
   const on = createMount(null, mount);
   part.position.copy(on.offset).addScaledVector(on.normal, plan.radius * SEAT[role]);
   part.quaternion.copy(on.rest).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), on.spin));
@@ -143,10 +133,8 @@ window.draw = ({ ships, away, act, bright, w, h }) => {
   frame.setSize(Math.round(w * ratio), Math.round(h * ratio));
   camera.aspect = w / h;
   camera.fov = close ? 27 : 2 * Math.atan((h / times) * Math.tan(35 * Math.PI / 180) / 1080) * 180 / Math.PI;
-  const long = close && ships[0].role === 'leviathan'; // its body behind it in the picture too
-  if (close) camera.position.set(...(long ? [-0.9, 0.4, -0.55] : BOSSES.has(ships[0].role) ? [-0.6, 0.42, -0.72] : [-0.6, 0.42, 0.72])).multiplyScalar(radius * (long ? 9 : BOSSES.has(ships[0].role) ? 4.4 : 3.7)); else camera.position.set(0, 0, 0);
-  if (long) camera.position.z += radius * 2.5;
-  camera.lookAt(0, 0, long ? radius * 2.5 : close ? 0 : -1);
+  if (close) camera.position.set(...(BOSSES.has(ships[0].role) ? [-0.6, 0.42, -0.72] : [-0.6, 0.42, 0.72])).multiplyScalar(radius * (BOSSES.has(ships[0].role) ? 4.4 : 3.7)); else camera.position.set(0, 0, 0);
+  camera.lookAt(0, 0, close ? 0 : -1);
   camera.updateProjectionMatrix();
   sky.object.position.copy(camera.position);
   frame.render(renderer, scene, camera);
@@ -261,7 +249,7 @@ try {
       await sheet(`squad-${side}-${bright ? 'bright' : 'dark'}.jpg`, [{ h: 560, label: NAMES[side], ships, away: o.away, bright }]);
     }
   } else for (const role of o.roles) await sheet(`${role}.jpg`, (BUILDERS[role] ?? Object.keys(NAMES)).flatMap((side) => {
-    const off = { ships: [{ role, side, at: [0, 0, -o.away], turn: [0.25, 2.5, 0.2] }], away: o.away, h: [...BOSSES, 'leviathan'].includes(role) ? 400 : 200 };
+    const off = { ships: [{ role, side, at: [0, 0, -o.away], turn: [0.25, 2.5, 0.2] }], away: o.away, h: BOSSES.includes(role) ? 400 : 200 };
     return [{ h: 400, label: nameOf(role, side), ships: [{ role, side }] }, { label: `${o.away} off`, ...off }, { label: `${o.away} off`, bright: true, ...off }];
   }));
 } finally {

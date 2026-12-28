@@ -17,6 +17,9 @@ import { HANDS, shooter, squadronSim } from '../handskit.js';
 import { DT } from '../simkit.js';
 import { SIDE_IDS } from '../../src/sim/sides.js';
 import { TRUST } from '../../src/sim/story.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const { values: v, positionals: [mode = 'often'] } = parseArgs({ allowPositionals: true, options: {
   fight: { type: 'string', default: 'squadron' }, hands: { type: 'string', default: 'average' }, helps: { type: 'boolean', default: false },

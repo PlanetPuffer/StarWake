@@ -11,14 +11,19 @@ globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 
 const { buildShipMesh } = await import('../src/render/ships.js');
 const { MAX_CHUNKS, createWreckage, cutMesh } = await import('../src/render/wreckage.js');
+const { createFallen } = await import('../src/render/fallen.js');
 const { createEffects } = await import('../src/render/effects.js');
 const { createDamageLook } = await import('../src/render/damagelook.js');
 const { createActors } = await import('../src/render/actors.js');
 const { cutPlan } = await import('../src/sim/wreck.js');
 const { createRng } = await import('../src/core/rng.js');
+const { planVehicle } = await import('../src/gen/shipplan.js');
 const { planBuilt } = await import('./shipkit.js');
-const { broodPaint, pickPalette } = await import('../src/gen/palettes.js');
+const { VEHICLE_PAINTS, broodPaint, pickPalette } = await import('../src/gen/palettes.js');
 const { arena, DT, controls } = await import('./simkit.js');
+const { buildSlices } = await import('../src/render/kitbuild.js');
+const { baseSim, baseWith } = await import('./basefightkit.js');
+const { tornFrom } = await import('../src/sim/lander.js');
 
 const SUN = new THREE.Vector3(0, 0, 9000);
 
@@ -184,7 +189,7 @@ function brightest(mesh, group) {
 }
 
 test("a creature's wreck is flesh, unscorched and bleeding ichor; a machine's is scorched, smokes and throws embers", () => {
-  for (const [faction, role, flesh] of [['raider', 'frigate', false], ['creature', 'leviathan', true]]) {
+  for (const [faction, role, flesh] of [['raider', 'frigate', false], ['creature', 'ovarch', true]]) {
     const group = new THREE.Group(), fx = countingEffects(), wrecks = createWreckage(group, fx, SUN);
     const plan = planBuilt(createRng(4), role), palette = pickPalette(createRng(4), faction, role), mesh = buildShipMesh(plan, palette);
     assert.equal(palette.finish === 'flesh', flesh);
@@ -219,4 +224,72 @@ test('on a surface the chunks fall to the ground and come to rest on it', () => 
   });
   wrecks.dispose();
   mesh.userData.dispose();
+});
+
+test('a dropship shot down in the air strikes the ground once, wherever it comes down and however it flew, and lies level on it; one shot where it stands does not', () => {
+  const ground = (x, z) => 9.75 + 6 * Math.sin(x / 37) + 0.1 * z, group = new THREE.Group(), fallen = createFallen(group, SUN), turn = new THREE.Quaternion();
+  const falls = (pos, vel) => {
+    const geometry = new THREE.BoxGeometry(20, 20, 20).toNonIndexed();
+    geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geometry.attributes.position.count * 3), 3));
+    fallen.add(1, [{ geometry, center: new THREE.Vector3(), reach: 20 }], { velocity: vel, quaternion: turn, lies: 17, stays: true }, pos, 45);
+    const mesh = group.children.filter((o) => o.name === 'fallen').at(-1);
+    let times = 0;
+    for (let i = 0; i < 60 * 12; i++) { fallen.update(1 / 60, [], 'high', ground); times += fallen.struck.length; }
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(mesh.quaternion).y, over = mesh.position.y - 17 - ground(mesh.position.x, mesh.position.z);
+    fallen.raise(1);
+    return { times, up, over };
+  };
+  for (let n = 0; n < 60; n++) {
+    turn.setFromAxisAngle(new THREE.Vector3(Math.cos(n), 0, Math.sin(n)), 0.5);
+    const { times, up, over } = falls(new THREE.Vector3(31 * n, 90 + 3 * n, -17 * n), new THREE.Vector3(60 * Math.cos(2 * n), 0, 60 * Math.sin(2 * n)));
+    assert.equal(times, 1, `wreck ${n} strikes ${times} times`);
+    assert.ok(up > 0.9999 && Math.abs(over) < 1e-6, `wreck ${n}: ${up} ${over}`);
+  }
+  assert.equal(falls(new THREE.Vector3(0, ground(0, 0) + 17, 0), new THREE.Vector3()).times, 0);
+  fallen.dispose();
+});
+
+test('what a dropship carried falls away one by one, a cut a frame, each let go of once cut', () => {
+  const group = new THREE.Group(), wrecks = createWreckage(group, createEffects(group), SUN), at = new THREE.Vector3(30, 200, -40);
+  const flight = { position: at, quaternion: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.7), velocity: new THREE.Vector3(12, 0, 0) }, ship = new THREE.Group();
+  ship.position.copy(at);
+  ship.quaternion.copy(flight.quaternion);
+  group.add(ship);
+  let gone = 0;
+  const load = [-13, 0, 13].map((x) => {
+    const mesh = buildShipMesh(planVehicle(createRng(1), 'compact', 'tank'), { ...VEHICLE_PAINTS.compact }, { ground: true }), { dispose } = mesh.userData;
+    mesh.userData.dispose = () => { gone++; dispose(); };
+    mesh.position.set(x, -8, 1.6);
+    ship.add(mesh);
+    return mesh;
+  });
+  ship.updateMatrixWorld(true);
+  const stood = load.map((m) => m.getWorldPosition(new THREE.Vector3()));
+  for (const m of load) wrecks.spill({ flight }, m, 2);
+  group.remove(ship);
+  assert.equal(group.children.filter((o) => load.includes(o)).length, 3, 'drawn till they are cut');
+  for (let n = 1; n <= 3; n++) {
+    wrecks.update(DT, null);
+    assert.equal(wrecks.visual, n);
+    assert.equal(gone, n);
+  }
+  group.children.filter((o) => o.name === 'chunk').forEach((c, i) => assert.ok(c.position.distanceTo(stood[i]) < 5, `${i}: from where it stood`));
+  wrecks.dispose();
+});
+
+test("a dropship's deck shot off, and it shot down in the same frame: its wreck is without the deck that fell", () => {
+  const sim = baseSim({ side: 'hegemony', by: 'compact', base: baseWith({}, { free: false }) }), actors = createActors(sim, new THREE.Group()), { landings } = sim.baseFight, step = () => { sim.player.flight.position.set(0, 800, 0); sim.step(DT, controls(sim)); };
+  for (let i = 0; i < 80 / DT && landings[0]?.phase !== 'glide'; i++) step();
+  const { ship } = landings[0], camera = new THREE.PerspectiveCamera();
+  actors.sync(DT, 1, 0);
+  const mesh = actors.meshOf(ship), hull = [], c = new THREE.Color();
+  camera.position.copy(ship.flight.position).add(new THREE.Vector3(0, 0, 90));
+  for (let i = 0; i < 1000 && mesh.userData.version !== 'near'; i++) { buildSlices(0); mesh.userData.lod(camera, 1000); }
+  mesh.children[0].children.forEach((v) => v.traverseVisible((o) => { if (o.isMesh && o.userData.paintOf) hull.push(o); }));
+  const deck = hull.map((o) => { const on = mesh.userData.piece(['deck']); return Array.from({ length: o.geometry.attributes.position.count / 3 }, (_, t) => t).filter((t) => on(o.geometry, t)); });
+  const drawn = () => hull.reduce((n, o, i) => n + deck[i].filter((t) => o.userData.paintOf(t, c)).length, 0);
+  assert.ok(drawn() > 100);
+  sim.drainEvents = () => [{ type: 'landerTorn', id: ship.id, part: 'deck', ...tornFrom(ship, 'deck') }];
+  actors.read('high').next(); // told, and no frame drawn since
+  assert.equal(drawn(), 0);
 });

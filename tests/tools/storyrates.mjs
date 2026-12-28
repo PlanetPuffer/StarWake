@@ -6,6 +6,9 @@
 //
 // Three plays (weak, ordinary, strong), each alone and with three mates picked, so duels come.
 import { ORDINARY, STRONG, WEAK, mates, stories } from '../warkit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const args = process.argv.slice(2);
 const option = (name, or) => (args.includes(name) ? Number(args[args.indexOf(name) + 1]) : or);

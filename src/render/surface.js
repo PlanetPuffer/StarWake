@@ -12,12 +12,19 @@ import { LOOKS, cityLook } from './palettes.js';
 import { BUILDING_SHAPES } from '../gen/formations.js';
 import { createWater } from './water.js';
 import { createCityLife } from './citylife.js';
+import { FIXED_DT } from '../platform/loop.js';
+import { createCityLiners } from './cityliners.js';
 import { filmed, radialFog } from './fog.js';
 import { createCloudSheet, createHighCloud } from './skybake.js';
 import { CLOUDS, SKY_GLSL, cloudTones, createSkyClouds } from './skyclouds.js';
 import { createFarWar } from './farwar.js';
 import { roadCutting } from './convoy.js';
 import { NOISE_GLSL } from './glsl.js';
+import { RELIEF, bakeRelief } from './relief.js';
+import { createGroundShade, openSky } from './groundshade.js';
+import { AT_FIRST, createLitter } from './litter.js';
+import { createPlanetLife } from './planetlife/index.js';
+import { SPOT_CLEAR } from '../sim/world.js';
 
 const CHUNK = PROP_CHUNK; // a chunk's side, in units (the props are scattered in the same chunks)…
 const CELLS = 32;        // …in this many cells a side
@@ -36,7 +43,7 @@ const FOG_NEAR = { alien: 800, base: 700 }, FOG_FAR = { base: 2150 };
 export const surfaceFog = (biome) => [FOG_NEAR[biome] ?? SURFACE.fog[0], FOG_FAR[biome] ?? SURFACE.fog[1]];
 
 // Per biome, the heights (above the mean ground) over which the ground turns from its low colour to its high one.
-const BANDS = { rocky: [-80, 220], ice: [-40, 40], desert: [-20, 120], lava: [-10, 50], ocean: [0, 40], base: [0, 40], city: [-20, 30], alien: [-34, 66] };
+const BANDS = { rocky: [-80, 220], ice: [-40, 40], desert: [-20, 120], lava: [-10, 50], ocean: [0, 40], base: [0, 40], city: [-20, 30], alien: [-34, 66], gas: [-30, 10] }; // (a gas giant's cloud, in the encounters show alone)
 const LAVA = 0xff5a1a;
 
 /** The air inside a wall of dust (see storm.js): the fog's and the sky's colour at the horizon, and the sky's overhead. */
@@ -189,7 +196,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   scene.fog = new THREE.Fog(horizon, fogNear, fogFar);
 
   const sheet = createCloudSheet(CLOUDS[plan.biome].kind), highCloud = createHighCloud();
-  const forget = [bake(sheet.bake), bake(highCloud.bake)];
+  const forget = [bake(sheet.bake), bake(highCloud.bake), ...(plan.land ? [] : [bake((renderer) => bakeRelief(renderer))])]; // a land planned by hand has its own ground (base.js)
   const sky = new THREE.Mesh(
     new THREE.SphereGeometry(SKY_RADIUS, 32, 16),
     new THREE.ShaderMaterial({
@@ -209,8 +216,8 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   const sun = new THREE.DirectionalLight(sunColor, 1.7);
   sun.position.copy(sunDir).multiplyScalar(1000);
   root.add(sun, sun.target);
-  root.add(new THREE.HemisphereLight(new THREE.Color(plan.sky.zenith).lerp(new THREE.Color(0xffffff), 0.4), colors.low.clone().multiplyScalar(0.5), 0.75));
-  root.add(new THREE.AmbientLight(0xffffff, 0.1));
+  const open = new THREE.HemisphereLight(new THREE.Color(plan.sky.zenith).lerp(new THREE.Color(0xffffff), 0.4), colors.low.clone().multiplyScalar(0.5), 0.75), all = new THREE.AmbientLight(0xffffff, 0.1);
+  root.add(open, all);
 
   const detail = groundDetail(radialFog(new THREE.MeshLambertMaterial({ vertexColors: true })), terrain, sim.landmark, sim.landing?.fires);
   const ground = detail.material;
@@ -224,7 +231,8 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   const stands = sim.stands?.length ? new THREE.Mesh(standsOf(), buildingMaterial) : null;
   if (stands) root.add(stands);
   let life = look ? createCityLife(sim, look) : null;
-  if (life) root.add(life.object);
+  const liners = life ? createCityLiners(sim, sun) : null;
+  if (life) root.add(life.object, liners.object);
   detail.setDusk(look?.dusk ?? 0); // a city's street lamps light the road at dusk
   const cut = sim.convoy ? roadCutting(sim.convoy.plan, terrain) : null;
   /** A small prop (nothing hits one) on the ground as `cut` draws it. */
@@ -233,15 +241,28 @@ export function createSurfaceWorld(sim, root, scene, bake) {
     const y = terrain.heightAt(p.x, p.z);
     return { ...p, y: p.y + cut(p.x, p.z, y) - y };
   };
-  const chunks = new Map(); // key → the chunk's meshes: its ground, and its props when it has any
+  // Off the small clearings: a vent's, a buried creature's, a road's, where a craft lands. A site's wide one is kept off by its pads.
+  const litter = plan.land ? null : createLitter(terrain, sim.seed, sim.clearings.filter((c) => c.r <= SPOT_CLEAR), cut);
+  if (litter) root.add(litter.group);
+  // Its shadows (groundshade.js), on the wild grounds light enough to show them: a city's towers have their own way, and so has a land planned by hand.
+  const mood = RELIEF[plan.biome]?.shade;
+  const shade = mood ? createGroundShade(terrain, sunDir, { open: openSky(open.color.clone().multiplyScalar(open.intensity), sunColor.clone().multiplyScalar(sun.intensity), plan.sunElevation, mood[0]), lift: mood[1] }) : null;
+  if (shade) {
+    forget.push(bake((renderer) => shade.ready(renderer)));
+    shade.wear(ground, ['vDetailPos', 'vDetailNormal']);
+    for (const { material } of litter?.group.children ?? []) shade.wear(material);
+    if (ruins) shade.cast(ruins);
+  }
+  const chunks = new Map(); // key → the chunk's meshes: its ground, and its props when it has any; and `lift`, what takes its shadow away
   let wanted = [];
 
   /** The chunks round the camera at (x, z) now, nearest first, and those gone past DROP freed. */
   function want(x, z) {
     wanted = chunksAround(x, z, VIEW, CHUNK);
-    for (const [key, meshes] of chunks) {
+    for (const [key, { meshes, lift }] of chunks) {
       const [i, j] = key.split(',').map(Number);
       if (Math.hypot((i + 0.5) * CHUNK - x, (j + 0.5) * CHUNK - z) > DROP) {
+        lift?.();
         for (const mesh of meshes) {
           root.remove(mesh);
           mesh.geometry.dispose();
@@ -251,6 +272,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
     }
   }
 
+  const lifting = (lifts) => () => { for (const l of lifts) l(); };
   function build(limit) {
     let built = 0;
     for (const [i, j] of wanted) {
@@ -264,14 +286,14 @@ export function createSurfaceWorld(sim, root, scene, bake) {
       const city = buildingsGeometry(all.filter((p) => BUILDING_SHAPES.has(p.shape)), look ? { look } : undefined);
       if (city) meshes.push(new THREE.Mesh(city, buildingMaterial));
       root.add(...meshes);
-      chunks.set(key, meshes);
+      chunks.set(key, { meshes, lift: shade && lifting(meshes.map((m) => shade.cast(m))) });
       built++;
     }
   }
 
   let liquid = null, water = null;
   if (plan.liquid) {
-    if (plan.liquid.kind === 'water') water = createWater({ horizon, sunDir, sunColor });
+    if (plan.liquid.kind === 'water') water = createWater({ horizon, sunDir, sunColor, shade });
     const material = water ? water.material : radialFog(new THREE.MeshBasicMaterial({ color: LAVA }));
     liquid = new THREE.Mesh(new THREE.PlaneGeometry(DROP * 2.2, DROP * 2.2), material);
     liquid.rotation.x = -Math.PI / 2;
@@ -286,9 +308,10 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   if (war) root.add(war.mesh);
   if (water) liquid.renderOrder = -4; // see-through too, and under the war (-3), the clouds (-2) and all smoke (-1)
   const mist = new THREE.Color(), mistSeen = new THREE.Color(); // the air in a cloud, and as Low lays it on (see filmed)
+  let hourly = null; // the clouds' tones where the day passes (see `paint`)
   /** The clouds in the colours of the sky as it is now. */
   function paintClouds() {
-    const tones = cloudTones(plan.biome, { zenith, horizon }, look?.dusk);
+    const tones = hourly ?? cloudTones(plan.biome, { zenith, horizon }, look?.dusk);
     clouds.paint(tones);
     air.uHighTone.value.copy(tones.lit);
     // Never darker than the air outside: a cloud of smoke may hide the ground's targets, not blacken them.
@@ -299,12 +322,30 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   }
   paintClouds();
 
+  // What lives and moves here (see planetlife/), on every planet but one laid out by hand.
+  const wild = plan.land ? null : createPlanetLife(sim, root, { ground: [ground, buildingMaterial, ...(litter?.group.children.map((m) => m.material) ?? [])], sun, clouds: { lit: air.uHighTone.value, shade: mist }, stones: litter?.group.children[0] ?? null, props, cut, water });
+
   const start = sim.player.flight.position;
   want(start.x, start.z);
+  litter?.update(start, AT_FIRST);
   build(Infinity); // the ground in view is there from the first frame
 
   return {
-    sky, sun,
+    sky, sun, shade,
+    /** The colours of its air, open sky, sun and clouds as built, for the hours to start from (base/hours.js). */
+    get day() { return { horizon: horizon.clone(), zenith: zenith.clone(), sky: open.color.clone(), key: sunColor.clone(), clouds: cloudTones(plan.biome, { zenith, horizon }) }; },
+    /** In the light `l` of an hour ({ horizon, zenith, clouds, sun, key, up, sky, hemi, ambient }, see base/hours.js); how its sun shines on what stands there is the caller's (base/daylight.js). */
+    paint(l) {
+      hourly = l.clouds;
+      horizon.copy(l.horizon);
+      zenith.copy(l.zenith);
+      sunDir.copy(l.sun);
+      sunColor.copy(l.key).multiplyScalar(l.up);
+      open.color.copy(l.sky);
+      open.intensity = l.hemi;
+      all.intensity = l.ambient;
+      paintClouds();
+    },
     get look() { return look; },
     /** Every chunk in reach of (x, z) made at once: for a still view from there, after the camera was elsewhere. */
     settle(x, z) {
@@ -335,7 +376,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
       life.dispose();
       life = createCityLife(sim, look, life.layout);
       root.add(life.object);
-      for (const meshes of chunks.values()) for (const mesh of meshes) { root.remove(mesh); mesh.geometry.dispose(); }
+      for (const { meshes } of chunks.values()) for (const mesh of meshes) { root.remove(mesh); mesh.geometry.dispose(); }
       chunks.clear();
       build(Infinity);
       if (stands) {
@@ -344,17 +385,27 @@ export function createSurfaceWorld(sim, root, scene, bake) {
       }
       return look;
     },
-    update(time, camera, quality, dust = 0) {
+    update(time, camera, quality, dust = 0, alpha = 1) {
       detail.setQuality(quality);
       detail.setTime(time);
       detail.burn();
       water?.setQuality(quality);
       water?.setTime(time);
       buildingMaterial.userData.windows.uTime.value = time;
-      life?.update(time, sim.player.flight.position, quality);
+      if (life) {
+        const seen = sim.time - (1 - alpha) * FIXED_DT; // as its ships are drawn, between two steps
+        life.update(time, seen, quality);
+        liners.update(time, seen);
+      }
+      wild?.update(time, sim.player.flight, quality);
       const p = camera.position;
       want(p.x, p.z);
       build(BUILDS);
+      shade?.update(p, quality);
+      if (litter) {
+        litter.group.visible = quality !== 'low';
+        if (litter.group.visible) litter.update(p);
+      }
       sky.position.copy(p);
       const deep = clouds.update(time, camera, quality, dust);
       war?.update(time, (1 - dust) * (1 - deep));
@@ -381,11 +432,15 @@ export function createSurfaceWorld(sim, root, scene, bake) {
       highCloud.dispose();
     },
     dispose() {
-      for (const meshes of chunks.values()) for (const mesh of meshes) mesh.geometry.dispose();
+      for (const { meshes } of chunks.values()) for (const mesh of meshes) mesh.geometry.dispose();
       chunks.clear();
       ruins?.geometry.dispose();
       stands?.geometry.dispose();
       life?.dispose();
+      liners?.dispose();
+      litter?.dispose();
+      wild?.dispose();
+      shade?.dispose();
       for (const f of forget) f();
       clouds.dispose();
       war?.dispose();

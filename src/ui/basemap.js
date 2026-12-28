@@ -2,8 +2,8 @@
 // and one panel for what is picked. What it says is ui/basemodel.js; what a click or a key does to the save is handed out
 // (`onAct`), and the map is drawn again from the save that comes back. Mouse and keys.
 import { LANDINGS, PADS, SECTIONS, STRIP, STRIP_END, WALL, brink } from '../gen/baseplan.js';
-import { BASE_NAME, movesFor, placeOf, thingAt } from '../sim/base.js';
-import { VIEW, baseMapModel, nearest } from './basemodel.js';
+import { BASE_NAME, SHIP_PRICES, movesFor, placeOf, thingAt } from '../sim/base.js';
+import { VIEW, baseMapModel, nearest, shift, thingName } from './basemodel.js';
 import { scoreText } from './figures.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -38,7 +38,9 @@ export const SIGNS = Object.freeze({
   medical: ['M-10 4A5 5 0 0 1 -5 -1H5A5 5 0 0 1 10 4V9H-10Z', 'M-1.8 -10H1.8V-7.4H4.4V-3.8H1.8V-1.2H-1.8V-3.8H-4.4V-7.4H-1.8Z'],
   wall: ['M-12 7V-3H-8V-7H-3V-3H3V-7H8V-3H12V7Z', ''],
   tower: ['M0 -12C6 -5 6 5 3 10H-3C-6 5 -6 -5 0 -12Z', disc(0, -1, 2.8)],
+  ship: ['M0 -11L3 -1L11 4V8L2 5.6L0 10L-2 5.6L-11 8V4L-3 -1Z', 'M0 -6L1.6 1L0 3L-1.6 1Z'],
 });
+const signOf = (id) => SIGNS[Object.hasOwn(SHIP_PRICES, id) ? 'ship' : id];
 
 const node = (tag, attrs, to) => {
   const e = document.createElementNS(NS, tag);
@@ -100,8 +102,8 @@ function walls(to, list) {
 /** The sign of `id` drawn in `svg`, broken greyed. */
 function sign(svg, id, broken, transform = '') {
   const g = node('g', { transform }, svg);
-  node('path', { d: SIGNS[id][0], fill: broken ? '#5d5664' : ROSE }, g);
-  node('path', { d: SIGNS[id][1], fill: broken ? '#8f8794' : INK }, g);
+  node('path', { d: signOf(id)[0], fill: broken ? '#5d5664' : ROSE }, g);
+  node('path', { d: signOf(id)[1], fill: broken ? '#8f8794' : INK }, g);
 }
 /** The marks beside what a defence hits: a vehicle and a ship. */
 const MARKS = Object.freeze({ vehicle: 'M-10 2H10L8 8H-8ZM-6 -4H3V2H-6ZM3 -2H11V0H3Z', ship: 'M0 -10L3 -1L10 4V7L2 5L0 9L-2 5L-10 7V4L-3 -1Z' });
@@ -121,24 +123,31 @@ function spotButton(parent, p, tabbed) {
   b.tabIndex = tabbed ? 0 : -1;
   b.style.left = `${p.x * 100}%`;
   b.style.top = `${p.y * 100}%`;
+  if (p.next) sign(node('svg', { viewBox: '-13 -13 26 26', class: 'bm-next', 'aria-hidden': 'true' }, b), 'builders', false); // the yard's crane by it
   if (p.kind === 'wall' || !p.id) return;
   const svg = node('svg', { viewBox: '-16 -16 32 32', 'aria-hidden': 'true' }, b);
   if (p.kind !== 'tower') sign(svg, p.id, p.broken, `translate(0 -3) scale(${p.kind === 'lot' ? 1 : 0.9})`);
+  if (p.kind === 'ship') node('text', { x: 0, y: 14, class: 'bm-count' }, svg).textContent = p.count;
   if (p.broken) node('path', { d: 'M-4 -15L3 -5L-4 2L4 15', fill: 'none', stroke: RED, 'stroke-width': 2.6 }, svg);
-  else for (let i = 0; i < p.level; i++) node('circle', { cx: (i - (p.level - 1) / 2) * 5.4, cy: 11, r: 2.1, fill: GOLD }, svg);
+  else if (p.kind !== 'ship') for (let i = 0; i < p.level; i++) node('circle', { cx: (i - (p.level - 1) / 2) * 5.4, cy: 11, r: 2.1, fill: GOLD }, svg);
 }
 
 /** A button doing `b` (see basemodel.js), its price after its words; why not in its place when it cannot be. */
 function actButton(parent, b, cls = '') {
-  const e = make('button', `bm-do${cls ? ` ${cls}` : ''}${b.short ? ' short' : ''}`, parent);
+  // What stands in the way says it all: "Fix Wall 2 first", not "Fix Fix Wall 2 first". A bare price short of credits says how short.
+  const blocked = !b.ok && b.why && (!b.short || !b.label);
+  const e = make('button', `bm-do${blocked ? ' why' : cls ? ` ${cls}` : ''}${b.short ? ' short' : ''}`, parent);
   e.setAttribute('data-do', JSON.stringify(b.act));
   if (!b.ok) e.setAttribute('aria-disabled', 'true');
-  const blocked = !b.ok && !b.short && b.why; // what stands in the way says it all: "Fix Wall 2 first", not "Fix Fix Wall 2 first"
-  if (!blocked) make('span', null, e, b.label);
-  if (b.price || b.why) make('small', null, e, b.ok || b.short ? (b.asked ? `${b.price}?` : b.price) : b.why);
+  if (b.k) e.setAttribute('data-k', b.k);
+  if (b.title) e.setAttribute('aria-label', b.title);
+  if (!blocked && b.label) make('span', null, e, b.label);
+  if (b.price || b.why) make('small', null, e, b.ok || (b.short && !blocked) ? (b.asked ? `${b.price}?` : b.price) : b.why);
   if (b.short) e.title = b.why;
   return e;
 }
+/** A thing's level, as the map's gold dots. */
+const dots = (parent, level) => { for (let i = 0; i < level; i++) make('i', 'bm-dot', parent); };
 
 /**
  * The map, made once and drawn into the dock on every redraw: `onAct(act)` does one act on the save (the dock is then
@@ -150,13 +159,19 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
   root.tabIndex = -1; // a click beside a button leaves the keys here
   let visit = null; // on a visit, or before you defend it, with no dock round it: `{ hull, foe }` (see show)
   let progress = null, readOnly = false, model = null, drag = null, dragged = false;
+  let pointer = null, hold = null; // where the pointer last was on the screen, and the thing from the store that hangs at it
   let kept = null, pick = null, row = null, move = null, ask = null, at = 's1'; // `at`: the map's one tab stop
   const ui = () => ({ pick, move, ask });
+  /** What is off the ground or in hand (see basemodel.js). */
+  const held = () => model.held;
 
   /** The button on screen matching `selector`, focused. */
   const focus = (selector) => root.querySelector(selector)?.focus({ preventScroll: true });
   const focusAt = (key) => focus(`.bm-at[data-at="${key}"]`);
+  /** The focus on what is picked: its place on the map, or in the panel for the store and what is in it, which have none. */
+  const focusPick = () => (held() || (pick && placeOf(pick) !== 'store') ? focusAt(at) : (panelButtons()[0] ?? root).focus({ preventScroll: true }));
   const inPanel = () => root.querySelector('.bm-panel')?.contains(document.activeElement);
+  const shown = () => model.panel.parts.flatMap((p) => p.rows);
   const panelButtons = () => root.querySelector('.bm-panel').querySelectorAll('button');
   /** `e`, or what holds it, that has one of `names`; null outside the map. */
   const holding = (e, names) => {
@@ -165,8 +180,11 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
   };
 
   function draw() {
+    if (pick && placeOf(pick) === 'store' && !thingAt(progress.base, pick)) pick = null;
     model = baseMapModel(progress, ui(), { readOnly, foe: visit?.foe });
     const { top, places, walls: sections, panel } = model;
+    const lit = [...places, ...sections].filter((p) => p.lit);
+    if (model.held && lit.length && !lit.some((p) => p.at === at)) at = lit[0].at;
     if (!places.some((p) => p.at === at) && placeOf(at) !== 'wall') at = places[0].at;
     root.replaceChildren();
     const head = make('div', 'bm-top', root);
@@ -175,54 +193,87 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
       make('b', 'bm-credits', make('span', null, head, 'Credits'), scoreText(progress.credits));
     }
     make('b', null, make('span', null, head, 'Defences'), top.defences);
+    for (const [go, name, figure, on] of [['ship', 'Ships', top.ships, placeOf(pick) === 'ship'], ['store', 'In store', top.store, !pick && !move]]) { // each opens its list
+      const b = make('button', `bm-open${on ? ' on' : ''}`, head, name);
+      b.setAttribute('data-go', go);
+      make('b', null, b, figure);
+    }
+    if (top.yard) make('b', 'bm-yard', make('span', null, head, 'Yard'), top.yard);
     if (visit?.hull) actButton(head, visit.hull, 'mend');
     if (top.fixAll) actButton(head, top.fixAll, 'all');
-    const frame = make('div', `bm-map${move ? ' moving' : ''}`, root), sheet = make('div', 'bm-sheet', frame);
+    const frame = make('div', `bm-map${model.held ? ' moving' : ''}`, root), sheet = make('div', 'bm-sheet', frame);
     land(sheet, visit?.foe?.from);
     walls(sheet, sections);
     for (const p of [...places, ...sections]) spotButton(sheet, p, p.at === at);
 
     const side = make('div', 'bm-panel', root);
-    make('h3', null, side, panel.title);
+    dots(make('h3', null, side, panel.title), panel.level);
     if (panel.hits) hitsTag(side, panel.hits);
     if (panel.sub) make('p', 'bm-sub', side, panel.sub);
     if (panel.line) make('p', 'bm-line', side, panel.line);
-    for (const r of panel.rows) {
-      const box = make('div', `bm-row${r.id === row ? ' on' : ''}${r.ok ? '' : ' no'}`, side);
-      const b = make('button', 'bm-pick', box);
-      b.setAttribute('data-row', r.id);
-      b.setAttribute('aria-expanded', String(r.id === row));
-      icon(b, r.id);
-      const name = make('span', null, b, r.name);
-      if (r.hits) hitsTag(name, r.hits);
-      make('em', null, b, r.ok ? r.price : r.why);
-      if (r.id === row) {
-        make('p', null, box, r.line);
-        actButton(box, r, 'main');
-      }
-    }
-    side.querySelector('.bm-row.on')?.scrollIntoView?.({ block: 'nearest' }); // the list is longer than a short window
-    for (const t of panel.broken) {
-      const box = make('div', 'bm-broken', side);
-      const b = make('button', 'bm-go', box);
-      b.setAttribute('data-go', t.at);
-      icon(b, t.id);
-      make('span', null, b, t.name);
-      if (t.act) actButton(box, t);
-    }
+    if (panel.hint) make('p', 'bm-hint', side, panel.hint);
     if (panel.buttons.length) {
       const acts = make('div', 'bm-acts', side);
-      panel.buttons.forEach((b) => actButton(acts, b, b.act.do === 'salvage' ? '' : 'main'));
+      panel.buttons.forEach((b, i) => actButton(acts, b, i === 0 && ['fix', 'buy', 'improve'].includes(b.act.do) ? 'main' : ''));
     }
     if (panel.then) make('p', 'bm-then', side, panel.then);
+    for (const part of panel.parts) {
+      if (part.title) make('p', 'bm-sub bm-part', side, part.title);
+      if (part.empty) make('p', 'bm-sub', side, part.empty);
+      for (const r of part.rows) rowIn(side, r);
+    }
+    side.querySelector('.bm-row.on')?.scrollIntoView?.({ block: 'nearest' }); // the list is longer than a short window
     if (panel.note) make('p', 'bm-note', side, panel.note);
     if (visit) actButton(side, { act: { do: visit.foe ? 'go' : 'leave' }, label: visit.foe ? 'Go' : 'Take off', price: '', ok: true }, 'main leave');
+    hold = null;
+    if (model.held && placeOf(model.held) === 'store') {
+      const { id } = thingAt(progress.base, model.held);
+      hold = make('div', 'bm-hold', root);
+      icon(hold, id);
+      make('span', null, hold, thingName(id));
+      hang();
+    }
+  }
+
+  /** The thing in hand put by the pointer; out of sight till there is one. */
+  function hang() {
+    hold.hidden = !pointer;
+    if (!pointer) return;
+    const box = root.getBoundingClientRect();
+    hold.style.left = `${pointer[0] - box.left + 14}px`;
+    hold.style.top = `${pointer[1] - box.top + 10}px`;
+  }
+
+  /** One row of a list: the thing's name, its one button, and under it what it tells of itself or the picked ship's moves. */
+  function rowIn(side, r) {
+    if (r.before) make('p', 'bm-sub bm-line-after', side, r.before);
+    const told = !r.go && r.key === row;
+    const box = make('div', `bm-row${r.open || told ? ' on' : ''}${r.btn && !r.btn.ok && !r.btn.short ? ' no' : ''}${r.broken ? ' broken' : ''}${r.ship ? ' ship' : ''}`, side);
+    if (r.grip) box.setAttribute('data-ship', r.key);
+    const b = make('button', 'bm-pick', box);
+    b.setAttribute(r.go ? 'data-go' : 'data-row', r.go || r.key);
+    if (r.ship || told) b.setAttribute('aria-expanded', String(Boolean(r.open || told)));
+    b.setAttribute('aria-label', [r.name, r.level && `level ${r.level}`, r.n > 1 && `${r.n} alike`, ...r.tags].filter(Boolean).join(', '));
+    if (r.ship) make('b', 'bm-num', b, r.num);
+    icon(b, r.id, r.broken);
+    const words = make('span', null, b), name = make('span', 'bm-name', words);
+    make('span', null, name, r.name);
+    dots(name, r.level);
+    for (const tag of r.tags) make('small', null, name, tag);
+    if (r.n > 1) make('b', null, name, `×${r.n}`);
+    if (r.hits) hitsTag(words, r.hits);
+    if (r.btn) actButton(box, r.btn, r.cls);
+    if (told && r.line) make('p', null, box, r.line);
+    if (r.moves?.length) {
+      const moves = make('div', 'bm-moves', box);
+      for (const m of r.moves) actButton(moves, m, m.act.do === 'improve' ? 'main' : '');
+    }
   }
 
   /** Where the focus is, noted while what holds it is still on screen. */
   function note() {
     const was = root.contains(document.activeElement) ? document.activeElement : null;
-    kept = was && { key: ['data-at', 'data-row', 'data-do', 'data-go'].map((name) => [name, was.getAttribute(name)]).find(([, v]) => v !== null), panel: inPanel() };
+    kept = was && { key: ['data-at', 'data-k', 'data-row', 'data-do', 'data-go'].map((name) => [name, was.getAttribute(name)]).find(([, v]) => v !== null), panel: inPanel() };
   }
 
   /** Draw again, the focus kept on what it was on. */
@@ -237,19 +288,30 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
     const { key, panel } = kept;
     kept = null;
     const same = key && [...root.querySelectorAll(`button[${key[0]}]`)].find((b) => b.getAttribute(key[0]) === key[1]);
-    if (same) same.focus({ preventScroll: true });
-    else if (panel && panelButtons()[0]) panelButtons()[0].focus({ preventScroll: true });
+    // Its button gone: to the thing in hand, or the picked thing's row, or a row that costs nothing to press. Never to where Enter spends.
+    const free = (b) => { const go = b.getAttribute('data-go'); return go !== null && !shown().find((r) => r.go === go)?.btn?.price; };
+    const next = same ?? (panel && !held() ? [root.querySelector(`.bm-pick[data-go="${pick}"]`), ...panelButtons()].find((b) => b && free(b)) : null);
+    if (next) next.focus({ preventScroll: true });
+    else if (panel && pick && placeOf(pick) === 'store' && !held()) root.focus({ preventScroll: true }); // no place takes it: the keys stay with it
     else focusAt(at);
   }
 
   function choose(key) {
-    pick = key;
-    at = key ?? at;
+    pick = key === 'store' ? null : key; // (the store is what the panel shows with nothing picked)
+    if (key && placeOf(key) !== 'store') at = placeOf(key) === 'ship' ? 'ship' : key; // (the ships have one place on the map between them, the store none)
     row = null;
     ask = null;
   }
 
-  /** `act` done, if it may be: salvage is asked once more first. */
+  /** Where the ship at `i` in the line is once `act` (a `line`) is done. */
+  function after(i, { at: from, to }) {
+    const j = Number(from.slice(4));
+    if (i === j) return to;
+    const without = i > j ? i - 1 : i;
+    return without >= to ? without + 1 : without;
+  }
+
+  /** `act` done, if it may be: salvage is asked once more first. What is bought into the store is picked up at once. */
   function perform(act) {
     if (act.do === 'leave') {
       onLeave();
@@ -266,11 +328,15 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
       return;
     }
     ask = null;
-    if (act.do === 'salvage') pick = null;
+    const bought = act.do === 'buy' && act.at === 'store';
+    if (act.do === 'salvage') pick = placeOf(act.at) === 'ship' ? 'ship' : null;
+    if (act.do === 'line' && placeOf(pick) === 'ship' && pick !== 'ship') pick = `ship${after(Number(pick.slice(4)), act)}`;
+    if (bought) pick = `store${progress.base.store.length}`;
     row = null;
     const before = progress;
     onAct(act); // the dock is drawn again from the new save (see draw)
     if (progress === before) redraw();
+    if (bought) focusPick();
   }
 
   function refused(b) {
@@ -284,16 +350,18 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
     choose(key);
     move = key;
     redraw();
-    focusAt(key);
+    focusAt(at);
     return true;
   }
 
-  /** The thing moving put down at `key`, or (not a place that takes it) kept where it was. */
+  /** The thing in hand put down at `key`, or (not a place that takes it) kept where it was. */
   function drop(key) {
-    const from = move, ok = movesFor(progress.base, from).includes(key);
+    const from = held(), ok = movesFor(progress.base, from).includes(key);
     move = null;
     if (!ok) {
+      choose(from);
       redraw();
+      focusPick();
       return;
     }
     choose(key);
@@ -310,24 +378,29 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
     if (!b) return;
     const keyed = !e.detail; // Enter or Space on a button
     const act = b.getAttribute('data-do'), line = b.getAttribute('data-row'), go = b.getAttribute('data-go'), key = b.getAttribute('data-at');
+    if (keyed && (line ?? go) !== null) { // Enter on a row does what its button does
+      const r = shown().find((x) => (line !== null ? x.key === line : x.go === go));
+      if (r?.btn) {
+        if (line !== null) row = line;
+        if (r.btn.ok) perform(r.btn.act);
+        else { if (r.btn.short) onRefused(); redraw(); }
+        return;
+      }
+    }
     if (act !== null) {
       // The second click of a double-click lands on whatever took the button's place: one press does one thing.
       if (!(e.detail > 1) && !refused(b)) perform(JSON.parse(act));
     } else if (line !== null) {
-      if (keyed) { // Enter buys what the arrows chose
-        const r = model.panel.rows.find((x) => x.id === line);
-        row = line;
-        if (r.ok) perform(r.act);
-        else { if (r.short) onRefused(); redraw(); }
-      } else {
-        row = line;
-        redraw();
-      }
-    } else if (go !== null) {
-      choose(go);
+      row = line;
       redraw();
-      focusAt(go);
-    } else if (move) drop(key);
+    } else if (go !== null) {
+      const ship = placeOf(go) === 'ship' && go !== 'ship';
+      move = null;
+      choose(ship && pick === go ? 'ship' : go); // (the open ship's name shuts it)
+      redraw();
+      if (ship) focus(`[data-go="${go}"]`);
+      else focusPick();
+    } else if (held()) drop(key);
     else {
       choose(key);
       redraw();
@@ -336,22 +409,49 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
     }
   });
 
+  /** What a drag from `e` would take: a ship up or down its line, or a thing from its place on the map or in the store. */
+  function grip(e) {
+    if (holding(e.target, ['data-do'])) return null;
+    const ship = holding(e.target, ['data-ship'])?.getAttribute('data-ship');
+    if (ship) return { ship };
+    const b = holding(e.target, ['data-at', 'data-go', 'data-row']), key = b?.getAttribute('data-at') ?? b?.getAttribute('data-go') ?? b?.getAttribute('data-row');
+    const from = key && (b.getAttribute('data-at') !== null ? ['spot', 'lot'] : ['store']).includes(placeOf(key)) && thingAt(progress.base, key);
+    return from ? { key } : null;
+  }
   root.addEventListener('pointerdown', (e) => {
     dragged = false;
-    const key = holding(e.target, ['data-at'])?.getAttribute('data-at');
-    drag = key && e.button === 0 && !move && !readOnly && ['spot', 'lot'].includes(placeOf(key)) && thingAt(progress.base, key) ? { key, x: e.clientX, y: e.clientY } : null;
+    const taken = e.button === 0 && !move && !readOnly ? grip(e) : null;
+    drag = taken && { ...taken, x: e.clientX, y: e.clientY, on: false };
   });
   root.addEventListener('pointermove', (e) => {
-    if (!drag || move || Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+    pointer = [e.clientX, e.clientY];
+    if (hold) hang();
+    if (!drag || drag.on || Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
     if (!(e.buttons & 1)) { drag = null; return; }
-    if (!startMove(drag.key)) drag = null;
+    if (drag.ship || startMove(drag.key)) drag.on = true;
+    else drag = null;
   });
   root.addEventListener('pointerup', (e) => {
-    if (!drag || !move) { drag = null; return; }
+    const was = drag;
     drag = null;
-    const key = holding(e.target, ['data-at'])?.getAttribute('data-at') ?? null;
+    if (!was?.on) return;
     dragged = true; // the click that follows a drag is no click
-    drop(key);
+    if (was.ship) {
+      const onto = holding(e.target, ['data-ship'])?.getAttribute('data-ship');
+      if (onto && onto !== was.ship) perform({ do: 'line', at: was.ship, to: Number(onto.slice(4)) });
+      return;
+    }
+    if (!move) return; // (given up by a key meanwhile)
+    const key = holding(e.target, ['data-at'])?.getAttribute('data-at') ?? null;
+    const down = !key && placeOf(move) === 'spot' && root.querySelector('.bm-panel').contains(e.target); // back to the panel: into the store
+    if (!down) {
+      drop(key);
+      return;
+    }
+    const from = move;
+    move = null;
+    choose(from);
+    perform({ do: 'move', at: from, to: 'store' });
   });
 
   root.addEventListener('keydown', (e) => {
@@ -364,8 +464,16 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
     if (e.key === 'Escape') {
       took();
       if (ask) ask = null;
-      else if (move) move = null;
-      else if (inPanel() && pick) { focusAt(at); return; }
+      else if (held() && placeOf(held()) === 'store') { // back in the store, the keys on its row
+        const was = held();
+        choose(null);
+        move = null;
+        redraw();
+        const theirs = shown().find((r) => r.all.includes(was)); // (alike ones share a row)
+        if (theirs) focus(`.bm-pick[data-go="${theirs.key}"]`);
+        return;
+      } else if (move) { choose(move); move = null; redraw(); focusPick(); return; }
+      else if (inPanel() && pick && placeOf(pick) !== 'store') { focusAt(at); return; }
       else if (pick) choose(null);
       else { onLeave(); return; }
       redraw();
@@ -378,7 +486,8 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
         return;
       }
       if (key) {
-        const to = nearest([...model.places, ...model.walls], key, e.key);
+        const all = [...model.places, ...model.walls]; // (with a thing in hand, only where it may go)
+        const to = nearest(held() ? all.filter((p) => p.lit || p.at === key) : all, key, e.key);
         if (!to) return;
         root.querySelector(`.bm-at[data-at="${key}"]`).tabIndex = -1;
         at = to;
@@ -387,32 +496,58 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
         next.focus({ preventScroll: true });
         return;
       }
-      const list = [...panelButtons()], i = list.indexOf(here);
-      const step = e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1;
-      const rows = model.panel.rows.length ? list.filter((b) => b.getAttribute('data-row') !== null) : list;
-      const from = model.panel.rows.length ? model.panel.rows.findIndex((r) => r.id === (here.getAttribute('data-row') ?? row)) : i;
-      const next = rows[Math.min(rows.length - 1, Math.max(0, from + step))];
-      if (!next) return;
-      if (next.getAttribute('data-row') === null) next.focus({ preventScroll: true });
-      else {
-        row = next.getAttribute('data-row');
-        redraw();
-        focus(`[data-row="${row}"]`);
+      const back = e.key === 'ArrowUp' || e.key === 'ArrowLeft';
+      const ship = holding(here, ['data-ship'])?.getAttribute('data-ship');
+      if (e.shiftKey && ship) { // the ship up or down the line
+        const act = e.key.match(/Up|Down/) && !readOnly && shift(progress.base, ship, back ? -1 : 1);
+        if (!act) return;
+        perform(act);
+        focus(`[data-go="ship${act.to}"]`);
+        return;
       }
+      // Up and down the rows, and the buttons that are no row's.
+      const stops = [...panelButtons()].filter((b) => b.classList.contains('bm-pick') || !b.closest('.bm-row'));
+      const from = here.closest('.bm-row')?.querySelector('.bm-pick') ?? here;
+      const next = stops[Math.min(stops.length - 1, Math.max(0, stops.indexOf(from) + (back ? -1 : 1)))];
+      if (!next) return;
+      const line = next.getAttribute('data-row'), go = next.getAttribute('data-go');
+      if (line !== null) row = line;
+      else if (go !== null && placeOf(go) === 'ship') choose(go); // (a ship opens as it is come to)
+      else {
+        next.focus({ preventScroll: true });
+        return;
+      }
+      redraw();
+      focus(line !== null ? `[data-row="${line}"]` : `[data-go="${go}"]`);
       return;
     }
-    const letter = { KeyM: 'move', KeyF: 'fix', KeyS: 'salvage' }[e.code];
+    const letter = { KeyM: 'move', KeyF: 'fix', KeyS: 'salvage', KeyT: 'down', KeyN: 'mark' }[e.code];
     if (!letter) return;
     took(); // M is the sound elsewhere
-    const target = key ?? pick;
+    // A thing in hand from the store; or the place or row the focus is on; or what is picked (the ships have one place on the map between them).
+    const stored = held() && placeOf(held()) === 'store' ? held() : null, named = inPanel() ? here.closest('.bm-row')?.querySelector('.bm-pick') : null;
+    const on = named?.getAttribute('data-go') ?? named?.getAttribute('data-row'); // (a row on sale is no thing of yours)
+    const target = stored ?? (key === 'ship' && placeOf(pick) === 'ship' ? pick : key ?? (on && ['spot', 'lot', 'wall', 'store', 'ship'].includes(placeOf(on)) && thingAt(progress.base, on) ? on : pick));
     if (!target || readOnly || e.repeat) return;
     if (letter === 'move') {
       if (!startMove(target)) onRefused();
       return;
     }
-    if (move || !thingAt(progress.base, target)?.broken) return;
-    if (pick !== target) { choose(target); redraw(); focusAt(target); }
-    const b = model.panel.buttons.find((x) => x.act.do === letter);
+    const does = (act) => (letter === 'down' ? act.do === 'move' && act.to === 'store' : act.do === letter);
+    const panel = move ? null : baseMapModel(progress, { pick: target, ask }, { readOnly }).panel;
+    const acts = panel ? [...panel.buttons, ...panel.parts.flatMap((p) => p.rows).filter((r) => r.key === target).flatMap((r) => [r.btn, ...(r.moves ?? [])]).filter(Boolean)] : [];
+    const b = acts.find((x) => does(x.act));
+    if (!b) {
+      if (!move && thingAt(progress.base, target)?.broken) onRefused();
+      return;
+    }
+    if (pick !== target) {
+      choose(target);
+      redraw();
+      focusAt(target);
+      const does = JSON.stringify(b.act);
+      [...panelButtons()].find((x) => x.getAttribute('data-do') === does)?.focus({ preventScroll: true }); // Enter goes on with what the key began
+    }
     if (b.ok) perform(b.act);
     else onRefused();
   });
@@ -433,7 +568,7 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
     },
     /** As it first opens: nothing picked. */
     reset() {
-      pick = row = move = ask = null;
+      pick = row = move = ask = pointer = null;
       at = 's1';
     },
   };

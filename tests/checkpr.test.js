@@ -2,7 +2,11 @@
 // which tests relate to a changed file, the PR's own "Not checked" and the report's length.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { MAX_LINES, areas, attribution, bandsRange, limitChanges, movedLimits, notChecked, parseDiff, privateLines, relatedTests, report } from '../scripts/check-pr-lib.mjs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { MAX_LINES, areas, attribution, bandsRange, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, relatedTests, report, runTest, runWithin, timesCarried, unpushed, bearing, changedExports, clashes, slowRun, laysOutSurface, surfaceTests } from '../scripts/check-pr-lib.mjs';
 
 test('files are summed by area', () => {
   const got = areas([{ path: 'src/sim/a.js', add: 3, del: 1 }, { path: 'src/sim/b.js', add: 10, del: 0 }, { path: 'CLAUDE.md', add: 1, del: 1 }]);
@@ -32,16 +36,53 @@ test('a perf limit is a constant in capitals or an assertion of a timing file', 
   assert.deepEqual(limitChanges(parseDiff(diff('tests/aim.test.js', '1', '1', '+assert.ok(1);'))), []);
 });
 
-test('related tests: the changed ones first, then importers of a changed source, the slow ones named and not run', () => {
+test('related tests: every quick importer of a changed source, the short ones first, then the changed, then the nearest; the slow ones named', () => {
+  const ai = "import { x } from '../src/sim/ai.js';";
   const tests = {
-    'tests/a.test.js': "import { x } from '../src/sim/ai.js';\nimport '../src/sim/other.js';",
-    'tests/b.test.js': "const m = await import('../src/sim/ai.js');",
-    'tests/c.test.js': "import { y } from '../src/sim/unchanged.js';",
-    'tests/new.test.js': '',
-    'tests/curve.test.js': "import '../src/sim/ai.js';",
+    'tests/a.test.js': `${ai}\nimport '../src/sim/other.js';`, 'tests/b.test.js': "const m = await import('../src/sim/rare.js');", 'tests/c.test.js': "import '../src/sim/other.js';",
+    'tests/short.test.js': ai, 'tests/untimed.test.js': ai, 'tests/new.test.js': '', 'tests/long.test.js': ai, 'tests/parts.test.js': ai, 'tests/changed.test.js': ai, 'tests/curve.test.js': ai, 'tests/aiperf.test.js': ai,
   };
-  const got = relatedTests(tests, ['src/sim/ai.js'], ['tests/new.test.js'], 1);
-  assert.deepEqual(got, { run: ['tests/new.test.js', 'tests/b.test.js'], capped: 1, slow: ['tests/curve.test.js'] });
+  const times = { 'tests/a.test.js': 20, 'tests/b.test.js': 40, 'tests/short.test.js': 2, 'tests/long.test.js': 41, 'tests/parts.test.js': [[0, 30], [3, 20]], 'tests/changed.test.js': 90, 'tests/curve.test.js': 1, 'tests/aiperf.test.js': 1 };
+  assert.deepEqual(relatedTests(tests, ['src/sim/ai.js', 'src/sim/rare.js'], ['tests/new.test.js', 'tests/changed.test.js'], times), {
+    run: ['tests/short.test.js', 'tests/new.test.js', 'tests/b.test.js', 'tests/a.test.js', 'tests/untimed.test.js'],
+    slow: ['tests/aiperf.test.js', 'tests/curve.test.js', 'tests/changed.test.js', 'tests/long.test.js', 'tests/parts.test.js'],
+  });
+});
+
+test('the related tests run side by side, and none is begun once the time is up', async () => {
+  let at = 0, most = 0, clock = 0;
+  const run = async (f) => { most = Math.max(most, ++at); await null; clock += 1; at--; return f; };
+  assert.deepEqual(await runWithin(['a', 'b', 'c', 'd', 'e', 'f', 'g'], run, { slots: 3, until: 4, now: () => clock }), { results: ['a', 'b', 'c', 'd', 'e', 'f'], left: ['g'] });
+  assert.equal(most, 3);
+});
+
+test('a related test that fails is named, and one that runs on is stopped, in a checkout reached by a link too', { skip: process.platform === 'win32' && 'links' }, async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'starwake-checkpr-')), tree = join(dir, 'link');
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, 'real'));
+  symlinkSync(join(dir, 'real'), tree);
+  writeFileSync(join(tree, 'bad.test.js'), "require('node:test')('fine', () => {}); require('node:test')('broken', () => { throw new Error('no'); });");
+  writeFileSync(join(tree, 'long.test.js'), "require('node:test')('for ever', () => new Promise((ok) => setTimeout(ok, 20000)));");
+  const [bad, long] = await Promise.all([runTest(tree, 'bad.test.js', 20), runTest(tree, 'long.test.js', 2)]);
+  assert.deepEqual([bad.counts.pass, bad.counts.fail, bad.failures.map((f) => f.name)], [1, 1, ['broken']]);
+  assert.deepEqual(long, { file: 'long.test.js', stopped: true });
+});
+
+test('the tests left are named in at most three lines, and how many more', () => {
+  const files = (n) => Array.from({ length: n }, (_, i) => `tests/quitelongname${i}.test.js`);
+  assert.deepEqual(named('not run', []), []);
+  assert.deepEqual(named('not run', files(2)), ['not run: 2: quitelongname0 quitelongname1']);
+  const lines = named('not run', files(90)), shown = lines.join(' ').match(/quitelongname/g).length;
+  assert.equal(lines.length, 3);
+  assert.ok(lines.every((l) => l.length <= 198), 'none is cut by the report');
+  assert.match(lines[2], new RegExp(` and ${90 - shown} more$`));
+});
+
+test('the times of the tests are refreshed by a PR of their own, and carried by no other', () => {
+  const times = 'scripts/test-times.json';
+  assert.deepEqual(timesCarried([times, 'src/sim/ai.js']), ['TAKE IT OUT: scripts/test-times.json is refreshed by a PR of its own (git checkout origin/main -- scripts/test-times.json)']);
+  for (const other of ['tests/a.test.js', 'scripts/land.sh', 'bench/step.mjs']) assert.equal(timesCarried([times, other]).length, 1, other);
+  assert.deepEqual([timesCarried([times]), timesCarried([times, 'docs/tools.md']), timesCarried(['src/sim/ai.js'])], [[], [], []]);
 });
 
 test('the PR\'s "Not checked" is its section, or else its lines that say so', () => {
@@ -75,4 +116,122 @@ test('a changed test whose numbers against a limit moved is named', () => {
   const other = diff('tests/b.test.js', '3', '3', '-  const at = place(4);', '+  const at = place(5);');
   const reworded = diff('tests/c.test.js', '3', '3', '-  assert.equal(n, 2);', '+  assert.equal(count, 2);');
   assert.deepEqual(movedLimits(parseDiff([moved, other, reworded].join('\n'))), ['tests/a.test.js: assert.ok(ms < 4, `took ${ms}`); -> assert.ok(ms < 9, `took ${ms}`);']);
+});
+
+test("commits in the branch's worktree that the PR's head has not are said", (t) => {
+  const repo = mkdtempSync(join(tmpdir(), 'starwake-unpushed-'));
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  const git = (...a) => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' }).trim();
+  git('init', '-q', '-b', 'work');
+  git('commit', '-qm', 'first', '--allow-empty');
+  const head = git('rev-parse', 'HEAD');
+  assert.deepEqual(unpushed(git, 'work', head), []);
+  git('commit', '-qm', 'second', '--allow-empty');
+  assert.deepEqual(unpushed(git, 'work', head), ["NOT PUSHED: the worktree of work is 1 commit ahead of the PR's head"]);
+  assert.deepEqual(unpushed(git, 'gone', head), []);
+});
+
+test('the exported names a change touches: a table that grew, a name that is gone, a function edited; comments aside', () => {
+  const base = { 'src/a.js': 'export const RADIUS = {\n  a: 1,\n};\nexport const GONE = 2;\n// said\nexport function f() {\n  return 1;\n}\nfunction own() {}\nexport const SAME = 3;' };
+  const head = { 'src/a.js': 'export const RADIUS = {\n  a: 1,\n  b: 2,\n};\n// said again\nexport function f() {\n  return 2;\n}\nfunction own() { return 0; }\nexport const SAME = 3;' };
+  const changes = [{ file: 'src/a.js', sign: '+', line: 3, text: '  b: 2,' }, { file: 'src/a.js', sign: '-', line: 4, text: 'export const GONE = 2;' },
+    { file: 'src/a.js', sign: '+', line: 5, text: '// said again' }, { file: 'src/a.js', sign: '+', line: 7, text: '  return 2;' },
+    { file: 'src/a.js', sign: '+', line: 9, text: 'function own() { return 0; }' }];
+  assert.deepEqual(changedExports(base, head, changes).map((n) => `${n.name} ${n.gone} ${n.table}`),
+    ['RADIUS false true', 'GONE true false', 'f false false']);
+});
+
+test('the longer tests a change bears on: a name gone first, then a walked table, then the rarer name; quick and run ones left out', () => {
+  const from = (names) => `import { ${names} } from '../src/a.js';\n`;
+  const sources = {
+    'tests/plain.test.js': from('f'), 'tests/walk.test.js': `${from('RADIUS as R')}Object.entries(R);`,
+    'tests/gone.test.js': from('GONE'), 'tests/index.test.js': `${from('RADIUS')}RADIUS.a;`,
+    'tests/quick.test.js': from('GONE'), 'tests/ran.test.js': from('GONE'), 'tests/star.test.js': "import * as a from '../src/a.js';\na.f();",
+    'tests/other.test.js': "import { f } from '../src/b.js';",
+  };
+  const names = [{ file: 'src/a.js', name: 'RADIUS', table: true }, { file: 'src/a.js', name: 'GONE', gone: true }, { file: 'src/a.js', name: 'f' }];
+  const got = bearing(sources, names, { 'tests/quick.test.js': 1, 'tests/plain.test.js': 50 }, ['tests/ran.test.js']);
+  assert.deepEqual(got.map((t) => `${t.file.slice(6, -8)}: ${t.why}`),
+    ['gone: GONE (gone)', 'walk: RADIUS (walked)', 'index: RADIUS', 'plain: f', 'star: f']);
+});
+
+test('--slow runs the named files on GitHub only for the pushed head, and says what failed', () => {
+  const ran = [];
+  const run = (stdout, status) => (cmd, args) => {
+    ran.push(args);
+    return args.includes('ls-remote') ? { stdout: 'abc\trefs/heads/b\n' } : { stdout, status };
+  };
+  assert.match(slowRun('.', 'b', 'def', ['tests/x.test.js'], run('', 0))[0], /not the PR's head/);
+  assert.match(slowRun('.', 'b', 'abc', Array(13).fill('tests/x.test.js'), run('', 1))[0], /13 files.*nothing run.*test:queue -- --remote/);
+  assert.ok(ran.every((args) => args.includes('ls-remote')), 'neither ran a file');
+  const got = slowRun('.', 'b', 'abc', ['tests/x.test.js'], run('✔ fine (1ms)\n  ✖ it breaks (3.5ms)\n✖ failing tests:\n✖ it breaks (3.5ms)\n', 1));
+  assert.match(got[0], /^on GitHub: FAILED \(exit 1\)/);
+  assert.deepEqual(ran.at(-1).slice(-4), ['--branch', 'b', '--', 'tests/x.test.js']);
+  assert.deepEqual(got.slice(1), ['FAIL it breaks']);
+});
+
+test('the open PRs a PR conflicts with are named with their files, but not for what main has against either', (t) => {
+  const repo = mkdtempSync(join(tmpdir(), 'starwake-clashes-'));
+  t.after(() => rmSync(repo, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  const commit = (branch, files, from = 'main') => {
+    if (branch !== 'main') git('checkout', '-q', '-B', branch, from);
+    for (const [name, text] of Object.entries(files)) writeFileSync(join(repo, name), `${text}\n`);
+    git('add', '-A');
+    git('commit', '-qm', branch);
+    return git('rev-parse', 'HEAD');
+  };
+  git('init', '-q', '-b', 'main');
+  const start = commit('main', { a: 'a', b: 'b', c: 'c' });
+  const head = commit('mine', { a: 'mine', b: 'mine', c: 'mine' }, start);
+  const same = commit('same', { a: 'theirs', b: 'theirs' }, start), apart = commit('apart', { d: 'd' }, start), third = commit('third', { c: 'third' }, start);
+  const others = [{ number: 2, head: same }, { number: 3, head: apart }, { number: 4, head: third }];
+  assert.equal(clashes(git, 'main', head, others), 'clashes with open PRs: #2 (a, b), #4 (c)');
+  assert.equal(clashes(git, 'main', head, [others[1]]), 'clashes with open PRs: none');
+  const many = Array.from({ length: 12 }, (_, i) => ({ number: 100 + i, head: same })), line = clashes(git, 'main', head, many);
+  assert.deepEqual(report({ head: [line], sections: [] }), [line], 'every PR, however long the line');
+  git('checkout', '-q', 'main');
+  commit('main', { c: 'moved' }); // now this PR and the third conflict with main in c
+  assert.equal(clashes(git, 'main', head, others), 'clashes with open PRs: #2 (a, b)');
+  commit('main', { a: 'moved' }); // and this one in a too
+  assert.equal(clashes(git, 'main', head, others), 'clashes with open PRs: #2 (b)');
+});
+
+test('a surface is laid out anew by a plan, the ground, its sites, or a line of world.js that places something there', () => {
+  const lays = (file, text = 'x = 1;') => laysOutSurface([{ file, sign: '+', line: 1, text }]);
+  for (const f of ['src/gen/airfieldplan.js', 'src/gen/diverplan.js', 'src/gen/terrain.js', 'src/gen/sites.js']) assert.equal(lays(f), true, f);
+  assert.equal(lays('src/sim/world.js', '  const plan = planAirfield(terrain, seed);'), true);
+  assert.equal(lays('src/sim/world.js', '  for (const s of sites) keepOff(s);'), true);
+  for (const line of ['planConvoyDistricts(t, seed)', 'createBaseTerrain()', 'clearings.push(...districtClear(d))']) assert.equal(lays('src/sim/world.js', line), true, line);
+  assert.equal(lays('src/sim/world.js', '  player.hull -= damage;'), false);
+  assert.equal(lays('src/sim/world.js', '  // what planSites leaves'), false);
+  assert.equal(lays('src/sim/ai.js', '  planSites(a);'), false);
+  assert.equal(lays('src/gen/palettes.js'), false);
+});
+
+test('a test makes a surface by its own words or through a helper, however many calls down, and by no helper that only has one elsewhere', () => {
+  const sources = {
+    'tests/kit.js': "const over = (seed) => createSim({ seed, surface: { biome: 'ice' } });\nexport const fight = (seed) => over(seed);\nexport const belt = () => createSim({ seed: 1 });\n",
+    'tests/kit2.js': "import { fight } from './kit.js';\nexport function twice() { return [fight(1), fight(2)]; }\n",
+    'tests/own.test.js': "const t = createTerrain(planSurface(1, 'rocky'));\n",
+    'tests/short.test.js': 'createSim({ seed, surface, sector });\n',
+    'tests/show.test.js': "stageShow({ id: 'walkercore' });\n",
+    'tests/down.test.js': "createSim({ sector: { planet: true, stage: 'space' } });\n",
+    'tests/kit.test.js': "import { fight } from './kit.js';\nfight(3);\n",
+    'tests/deep.test.js': "import { twice } from './kit2.js';\ntwice();\n",
+    'tests/all.test.js': "import * as kit from './kit.js';\nkit.fight(1);\n",
+    'tests/belt.test.js': "import { belt } from './kit.js';\nbelt();\n",
+    'tests/said.test.js': "// on a surface: { nothing }\nassert.equal(pay({ surface: sim.bonus }), 1);\nopenStructures(surface, 'silo');\n",
+  };
+  assert.deepEqual(surfaceTests(sources), ['all', 'deep', 'down', 'kit', 'own', 'short', 'show'].map((n) => `tests/${n}.test.js`));
+});
+
+test('every test that makes a surface is run, before the others and past the time, the slow ones only named', async () => {
+  const tests = { 'tests/near.test.js': "import '../src/gen/sites.js';", 'tests/ground.test.js': '', 'tests/long.test.js': '' };
+  const times = { 'tests/near.test.js': 1, 'tests/ground.test.js': 20, 'tests/long.test.js': 500 };
+  const got = relatedTests(tests, ['src/gen/sites.js'], [], times, ['tests/ground.test.js', 'tests/long.test.js']);
+  assert.deepEqual(got, { run: ['tests/ground.test.js', 'tests/near.test.js'], slow: ['tests/long.test.js'] });
+  let clock = 0;
+  const ran = await runWithin(['a', 'b', 'c', 'd'], (f) => { clock += 1; return f; }, { slots: 1, until: 1, must: ['a', 'b', 'c'], now: () => clock });
+  assert.deepEqual(ran, { results: ['a', 'b', 'c'], left: ['d'] });
 });

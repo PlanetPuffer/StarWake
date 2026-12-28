@@ -8,7 +8,22 @@ import { RAIDER_SIDES, SIDE_ROLES, buildersOf, planRole, planSideShip } from '..
 import { pickSidePalette } from '../src/gen/sidepaints.js';
 import { RAIDER_FINISH, typeColor, wornPaints } from '../src/gen/palettes.js';
 
-const ROLES = ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'courier', 'frigate', 'shielder', 'gunboat', 'pulsedrone', 'scavenger', 'buzzsaw'];
+const ROLES = [
+  'buzzsaw',
+  'courier',
+  'dart',
+  'frigate',
+  'grazer',
+  'gunboat',
+  'minelayer',
+  'pulsedrone',
+  'rammer',
+  'scavenger',
+  'shielder',
+  'sniper',
+  'strafer',
+  'warden',
+];
 const SHAPES = new Set(['box', 'cone', 'cylinder', 'sphere', 'chamfer', 'plate', 'ring', 'disc']);
 const MATERIALS = new Set(['body', 'accent', 'dark', 'patch', 'scrap', 'glow', 'heat', 'engine', 'mark']);
 /** Every side's plan of every shared role over `n` seeds, with where it came from. */
@@ -74,8 +89,8 @@ test("every side's plate outline is a simple polygon inside its size", async () 
 
 // What each shared role works by, in every side's look: its guns, the guns on each turning mount, its mounted parts, a maw.
 const WORKS_BY = {
-  dart: { guns: 2 }, strafer: { guns: 2 }, rammer: {}, sniper: { guns: 1 }, minelayer: {}, courier: {}, frigate: { guns: 2, pivots: [[0, 1]] },
-  shielder: {}, gunboat: { guns: 6, pivots: [[0, 1], [2, 3], [4, 5]] }, pulsedrone: {}, scavenger: { maw: true }, buzzsaw: { mounts: ['buzzblade'] },
+  dart: { guns: 2 }, strafer: { guns: 2 }, grazer: { guns: 2, pivots: [[0, 1]] }, rammer: {}, sniper: { guns: 1 }, minelayer: {}, courier: {}, frigate: { guns: 2, pivots: [[0, 1]] },
+  shielder: {}, gunboat: { guns: 6, pivots: [[0, 1], [2, 3], [4, 5]] }, warden: { guns: 2, pivots: [[0, 1]] }, pulsedrone: {}, scavenger: { maw: true }, buzzsaw: { mounts: ['buzzblade'] },
 };
 
 test("a side's ship keeps what its role works by: its guns and mounts, an eye, its engines lit in the side's colour", () => {
@@ -155,7 +170,7 @@ const twinned = (x, parts) => parts.some((y) => y !== x && y.kind === x.kind && 
 /** Whether two parts' boxes (unrotated, as laid out) intersect. */
 const overlaps = (a, b) => [0, 1, 2].every((k) => Math.abs(a.pos[k] - b.pos[k]) < (a.size[k] + b.size[k]) / 2);
 const PATCHES = new Set(['patch', 'scrap']); // a rogue's replaced panels and bolted-on plates: paint, not airframe
-const WINGED = ['dart', 'strafer', 'rammer', 'sniper', 'frigate', 'gunboat', 'pulsedrone'];
+const WINGED = ['dart', 'strafer', 'grazer', 'rammer', 'sniper', 'frigate', 'gunboat', 'pulsedrone'];
 
 test('a rogue flies a sound airframe of one kit, symmetrical, its patching in panels and paint, its bounty ringed', () => {
   const kits = new Set();

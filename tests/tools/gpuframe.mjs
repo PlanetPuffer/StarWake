@@ -4,6 +4,8 @@
 //
 //   --scenes a,b        only these (--list names them)            --quality high,low   the qualities (default both)
 //   --rounds N          rounds, interleaved (default 5)           --frames N           frames a round (default 6)
+//   --hour H            the hour at your base (default 12, noon), which stands still;   --passes   it goes on a sixtieth of a second a frame, its
+//                       light and shadows drawn anew for each, as in play (the CPU's part of that is in the reading, in every build alike)
 //   --draws             also print the draw calls of a frame, every pass of it counted
 //   --ratio N           the device pixel ratio (default 2)        --size WxH           the window (default 1728x1000)
 //   --html a=x.html,b=y.html   compare builds (each a dist/starwake.html) instead of this checkout's: drawn in turn, so a
@@ -22,13 +24,12 @@
 // second of play costs, see heat.mjs; the pages and scenes are gamepage.mjs's.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { chromium } from 'playwright-core';
-import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
+import { LIMIT, keeper, startChrome, within } from '../../scripts/chrome.mjs';
 import { IDS_APART, SCENES, STAGED, builtPage, openGame, setScene, stagePage } from './gamepage.mjs';
 
 function options(argv) {
   const stage = argv.includes('--stage'), scenes = stage ? STAGED : SCENES;
-  const o = { stage, code: scenes, scenes: Object.keys(scenes), quality: ['high', 'low'], rounds: 5, frames: 6, ratio: 2, size: [1728, 1000], html: null, shots: null, turns: 0, draws: false, scripts: [IDS_APART] };
+  const o = { stage, code: scenes, scenes: Object.keys(scenes), quality: ['high', 'low'], rounds: 5, frames: 6, ratio: 2, size: [1728, 1000], html: null, shots: null, turns: 0, draws: false, hour: 12, passes: false, scripts: [IDS_APART] };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i], value = () => argv[++i] ?? (() => { throw new Error(`${flag} needs a value`); })();
     if (flag === '--list') { console.log(Object.keys(scenes).join('\n')); process.exit(0); }
@@ -38,6 +39,8 @@ function options(argv) {
     else if (flag === '--rounds') o.rounds = Number(value());
     else if (flag === '--frames') o.frames = Number(value());
     else if (flag === '--draws') o.draws = true;
+    else if (flag === '--hour') o.hour = Number(value());
+    else if (flag === '--passes') o.passes = true;
     else if (flag === '--ratio') o.ratio = Number(value());
     else if (flag === '--size') o.size = value().split('x').map(Number);
     else if (flag === '--html') o.html = value().split(',').map((s) => s.split('='));
@@ -50,17 +53,19 @@ function options(argv) {
 }
 
 /** Milliseconds a frame as the tab's scene stands at `quality`: `frames` drawn back to back, the GPU waited for. */
-const time = (tab, quality, frames) => tab.evaluate(([quality, frames]) => {
+const time = (tab, quality, frames, passes) => tab.evaluate(([quality, frames, passes]) => {
   const { gfx, view } = starwake, gl = gfx.renderer.getContext(), pixel = new Uint8Array(4);
   if (gfx.quality !== quality) { gfx.setQuality(quality); view.redraw(); }
   const wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
   gfx.render();
   wait();
   const t = performance.now();
-  for (let i = 0; i < frames; i++) gfx.render();
+  for (let i = 0; i < frames; i++) {
+    if (passes) { starwake.day?.pass(1 / 60); view.redraw(); } else gfx.render();
+  }
   wait();
   return (performance.now() - t) / frames;
-}, [quality, frames]);
+}, [quality, frames, passes]);
 
 /** The draw calls of a frame as the tab's scene stands at `quality`. */
 const draws = (tab, quality) => tab.evaluate((quality) => {
@@ -128,51 +133,62 @@ const o = options(process.argv.slice(2));
 if (!o.html) o.html = [['now', o.stage ? await stagePage() : builtPage()]];
 const save = (name, url) => writeFileSync(join(o.shots, name), Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
 if (o.shots) mkdirSync(o.shots, { recursive: true });
-const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: [...chromeArgs({ gpu: true }), '--disable-gpu-vsync', '--disable-frame-rate-limit'] });
-try {
+// A Chrome that stalls or crashes is ended and the scene measured again in a fresh one (scripts/chrome.mjs).
+const camera = keeper(async (browser) => {
   const tabs = [];
-  for (const [name, file] of o.html) tabs.push({ name, tab: await openGame(browser, file, o) });
-  const columns = tabs.flatMap(({ name }) => o.quality.map((q) => (tabs.length > 1 ? `${name} ${q}` : q)));
+  for (const [name, file] of o.html) tabs.push({ name, tab: await openGame(browser, file, { ...o, passes: false }) });
+  return tabs;
+}, () => startChrome({ args: ['--disable-gpu-vsync', '--disable-frame-rate-limit'] }));
+const on = (what, promise) => within(LIMIT.set, what, promise);
+try {
+  const columns = o.html.flatMap(([name]) => o.quality.map((q) => (o.html.length > 1 ? `${name} ${q}` : q)));
   console.log(`ms a frame, best (median) of ${o.rounds}, ${o.size.join('x')} at ${o.ratio}x`);
   console.log(['scene'.padEnd(10), ...columns.map((c) => c.padStart(16))].join(''));
   for (const scene of o.scenes) {
-    for (const { tab } of tabs) await setScene(tab, o.code[scene]);
-    if (o.shots) {
-      const urls = [];
-      for (const { name, tab } of tabs) {
-        urls.push(await shoot(tab, o.quality[0]));
-        save(`${scene}-${name}.png`, urls.at(-1));
+    await camera.use(`scene ${scene}`, async (tabs) => {
+      const day = (tab, passes) => on('the hour', tab.evaluate(([hour, passes]) => starwake.day?.set(hour, passes), [o.hour, passes])); // (none in a build from before it had a day)
+      for (const { tab } of tabs) {
+        await day(tab, false);
+        await on('the scene', setScene(tab, o.code[scene]));
+        await day(tab, o.passes);
       }
-      if (urls.length === 2) {
-        const d = await compare(tabs[0].tab, ...urls);
-        save(`${scene}-diff.png`, d.url);
-        console.log(`${scene.padEnd(10)} differs by ${d.mean.toFixed(3)} of 255 on average, ${d.max} at most; ${d.over2.toFixed(2)}% of pixels by over 2, ${d.over8.toFixed(3)}% by over 8`);
+      if (o.shots) {
+        const urls = [];
+        for (const { name, tab } of tabs) {
+          urls.push(await on('a picture', shoot(tab, o.quality[0])));
+          save(`${scene}-${name}.png`, urls.at(-1));
+        }
+        if (urls.length === 2) {
+          const d = await on('the difference', compare(tabs[0].tab, ...urls));
+          save(`${scene}-diff.png`, d.url);
+          console.log(`${scene.padEnd(10)} differs by ${d.mean.toFixed(3)} of 255 on average, ${d.max} at most; ${d.over2.toFixed(2)}% of pixels by over 2, ${d.over8.toFixed(3)}% by over 8`);
+        }
       }
-    }
-    if (o.draws) {
-      const counts = [];
-      for (const { tab } of tabs) for (const q of o.quality) counts.push(await draws(tab, q));
-      console.log([`${scene} draws`.padEnd(10), ...counts.map((n) => String(n).padStart(16))].join(''));
-    }
-    const times = new Map(columns.map((c) => [c, []]));
-    for (let r = 0; r < o.rounds; r++) {
-      let c = 0;
-      for (const { tab } of tabs) for (const q of o.quality) times.get(columns[c++]).push(await time(tab, q, o.frames));
-    }
-    const cell = (list) => { list.sort((a, b) => a - b); return `${list[0].toFixed(1)} (${list[list.length >> 1].toFixed(1)})`; };
-    if (o.rounds > 0) console.log([scene.padEnd(10), ...columns.map((c) => cell(times.get(c)).padStart(16))].join(''));
-    if (o.turns && tabs.length === 2) {
-      let same = 0;
-      for (let i = 0; i < o.turns; i++) {
-        const urls = [await turned(tabs[0].tab, i, o.quality[0]), await turned(tabs[1].tab, i, o.quality[0])];
-        if (urls[0] === urls[1]) { same++; continue; }
-        const d = await compare(tabs[0].tab, ...urls);
-        console.log(`${scene.padEnd(10)} turn ${i} differs by ${d.mean.toFixed(3)} of 255 on average, ${d.max} at most`);
-        if (o.shots) urls.forEach((url, k) => save(`${scene}-turn${i}-${tabs[k].name}.png`, url));
+      if (o.draws) {
+        const counts = [];
+        for (const { tab } of tabs) for (const q of o.quality) counts.push(await on('the draw calls', draws(tab, q)));
+        console.log([`${scene} draws`.padEnd(10), ...counts.map((n) => String(n).padStart(16))].join(''));
       }
-      console.log(`${scene.padEnd(10)} turning: ${same} of ${o.turns} frames the same to the last bit`);
-    }
+      const times = new Map(columns.map((c) => [c, []]));
+      for (let r = 0; r < o.rounds; r++) {
+        let c = 0;
+        for (const { tab } of tabs) for (const q of o.quality) times.get(columns[c++]).push(await on('the frames timed', time(tab, q, o.frames, o.passes)));
+      }
+      const cell = (list) => { list.sort((a, b) => a - b); return `${list[0].toFixed(1)} (${list[list.length >> 1].toFixed(1)})`; };
+      if (o.rounds > 0) console.log([scene.padEnd(10), ...columns.map((c) => cell(times.get(c)).padStart(16))].join(''));
+      if (o.turns && tabs.length === 2) {
+        let same = 0;
+        for (let i = 0; i < o.turns; i++) {
+          const urls = [await on('a turn', turned(tabs[0].tab, i, o.quality[0])), await on('a turn', turned(tabs[1].tab, i, o.quality[0]))];
+          if (urls[0] === urls[1]) { same++; continue; }
+          const d = await on('the difference', compare(tabs[0].tab, ...urls));
+          console.log(`${scene.padEnd(10)} turn ${i} differs by ${d.mean.toFixed(3)} of 255 on average, ${d.max} at most`);
+          if (o.shots) urls.forEach((url, k) => save(`${scene}-turn${i}-${tabs[k].name}.png`, url));
+        }
+        console.log(`${scene.padEnd(10)} turning: ${same} of ${o.turns} frames the same to the last bit`);
+      }
+    });
   }
 } finally {
-  await browser.close();
+  await camera.end();
 }

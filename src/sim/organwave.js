@@ -20,8 +20,9 @@ export const FAR = 900;
 
 /** The bay as the fort arrives: how far `open` its doors are, 0 to 1, whether it has been `told` to; the `rows` still racked, and the seconds since the last left; and the guards that live. */
 export const createBay = () => ({ told: false, open: 0, rows: WAVES.rows, since: Infinity, guards: [] });
-/** What a guard has beside what its flight needs: its `fort`; `ride`, seconds down its rail, Infinity once it is off it; `away`, seconds it still flies `way`; `rings`, seconds it still rings, and `rang`, the sound that last set it off; `glint`, an Anvil's warning, counted down, null with none. */
-export const createGuard = () => ({ fort: null, ride: Infinity, away: 0, way: new Vector3(), rings: 0, rang: -1, glint: null });
+/** What a guard has beside what its flight needs: its `fort`; `ride`, seconds down its rail, Infinity once it is off it; `away`, seconds it still flies `way`; `rings`, seconds it still rings, and `rang`, the sound that last set it off; `glint`, an Anvil's warning, counted down, null with none.
+ * One of a gas giant's works (worksguard.js) has the works it `holds` in place of a fort, and a Fork of theirs the seconds left of its `rounds` and the `next` works on them. */
+export const createGuard = () => ({ fort: null, ride: Infinity, away: 0, way: new Vector3(), rings: 0, rang: -1, glint: null, holds: null, rounds: 0, next: 0 });
 /** Seconds since the front row left that the rows behind take to move up: the racks' own drawing reads it too. */
 export const MOVES_UP = 1.5;
 
@@ -45,11 +46,11 @@ function launch(ship, io) {
   io.emit('wave', ship.flight.position.clone(), io.you, {});
 }
 
-/** Guard `g` a step down its rail, and let go at the foot of it: a ship of its own from then on. */
-function ride(g, ship, dt) {
+/** Guard `g` a step down its rail, `down` long, off `ship`, and let go at the foot of it: a ship of its own from then on. */
+export function ride(g, ship, dt, down = RIDE.down * UNIT) {
   const { ai, mount, flight } = g, from = ai.ride;
   ai.ride = Math.min(RIDE.secs, from + dt);
-  const down = RIDE.down * UNIT, was = ease(from / RIDE.secs), now = ease(ai.ride / RIDE.secs);
+  const was = ease(from / RIDE.secs), now = ease(ai.ride / RIDE.secs);
   mount.offset.y -= down * (now - was);
   mount.vel.set(0, (-down * (now - was)) / dt, 0).applyQuaternion(ship.flight.quaternion).add(ship.flight.velocity);
   if (ai.ride < RIDE.secs) return;

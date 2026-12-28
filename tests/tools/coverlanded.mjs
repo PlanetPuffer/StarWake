@@ -12,6 +12,9 @@
 // `--src` is another checkout's `src`, to compare; `--levels`, your capital's improvements (its gun platforms: PLATFORMS_LANDED). About a minute.
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const args = process.argv.slice(2);
 const opt = (name, otherwise) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : otherwise; };

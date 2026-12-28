@@ -11,7 +11,7 @@ import { ENCOUNTER_PAGES, entrySide, pageOf } from '../sim/encounterpages.js';
 import { ITEMS, MAX_LEVEL } from '../sim/arsenal.js';
 import { WEAPON_KINDS } from '../sim/matchups.js';
 import { BOSS_PHASES } from '../sim/boss.js';
-import { BASE_SHIP, RANKS, SHARED_SHIPS, SHIPS, SHIP_IDS, TRACKS, chosenPerks, flyable, listedShips, ownsShip, perksOf, rankOf, shipRecord, shipStats, startingProgress, trackIds } from '../sim/progress.js';
+import { BASE_SHIP, FLOWN_IDS, GIVEN_SHIP, RANKS, SHARED_SHIPS, SHIPS, SHIP_IDS, TRACKS, chosenPerks, flyable, listedShips, ownsShip, perksOf, rankOf, shipRecord, shipStats, startingProgress, trackIds } from '../sim/progress.js';
 import { PLAYABLE_SIDES, SIDES, sideCopy } from '../sim/sides.js';
 import { anchorsOf } from '../render/kitbuild.js';
 
@@ -64,8 +64,11 @@ export function tabStep(tabs, id, key) {
 export function viewAfter(viewed, before, after) {
   const bought = SHIP_IDS.find((id) => ownsShip(after, id) && !ownsShip(before, id));
   if (bought) return bought;
-  return (ownsShip(before, viewed) && !ownsShip(after, viewed)) || !listedShips(after).includes(viewed) ? after.ship : viewed;
+  return (ownsShip(before, viewed) && !ownsShip(after, viewed)) || !listedShips(after).includes(viewed) ? shopView(after.ship) : viewed;
 }
+
+/** The ship the Shop views for one flying `id`: that ship, or the Wayfarer for the given one, which the Shop never shows. */
+export const shopView = (id) => (id === GIVEN_SHIP ? 'wayfarer' : id);
 
 /** A ship number as a percentage of the stock Wayfarer's (whose every number is 1). */
 const percent = (v) => `${Math.round(v * 100)}%`;
@@ -174,10 +177,9 @@ export function shipSheet(progress, id) {
     const base = s[stat], at = owned ? now[stat] : base;
     const next = owned ? Object.fromEntries(tracks.filter((t) => own.includes(t)).map((t) => [t, nextOf(t)[stat]])) : {};
     const { scale, mean } = FLEET[stat];
-    return { stat, label, base, now: at, most: most[stat], next, scale, mean, above: base > mean + 1e-9, value: percent(at) };
+    return { stat, label, base, now: at, most: most[stat], next, scale: Math.max(scale, most[stat]), mean, above: base > mean + 1e-9, value: percent(at) };
   });
-  const sig = TRACKS[s.signature];
-  const does = sig.blurb.replace(/ per level\.$/, '');
+  const sig = TRACKS[s.signature], does = sig?.blurb.replace(/ per level\.$/, '');
   const { carry } = most; // the same whatever the levels
   const more = carry.kinds !== BASE_SHIP.carry.kinds || carry.each !== BASE_SHIP.carry.each;
   return {
@@ -186,7 +188,7 @@ export function shipSheet(progress, id) {
     carry: more ? `Carries ${carry.kinds} kinds of ${carry.each}` : null,
     traits: [...s.traits, ...(now?.pack ? chosenPerks(progress, id) : [])].map((t) => ({ name: t.name, rule: t.rule })),
     stances: stancesOf(now ?? shipStats(startingProgress(0), id)),
-    signature: `Signature track: ${sig.name}, ${does[0].toLowerCase()}${does.slice(1)}`,
+    signature: sig ? `Signature track: ${sig.name}, ${does[0].toLowerCase()}${does.slice(1)}` : 'It comes complete: nothing on it is bought.',
     rows,
   };
 }
@@ -228,7 +230,7 @@ export const sideShipReason = (id) => `Fly for the ${SIDES[SHIPS[id].side].short
 export function shipChoices(progress, flown, { midRun = false } = {}) {
   if (midRun) return null;
   const mine = shipStats(progress, flown);
-  return listedShips(progress).filter((id) => ownsShip(progress, id)).map((id) => {
+  return FLOWN_IDS.filter((id) => ownsShip(progress, id)).map((id) => {
     const stats = shipStats(progress, id);
     return {
       id, name: SHIPS[id].name, role: SHIPS[id].role, flying: id === flown,

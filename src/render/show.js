@@ -12,6 +12,11 @@ import { arriving } from '../sim/hyperspace.js';
 import { STRUCTURES } from '../gen/sites.js';
 import { advanceAccumulator } from '../platform/loop.js';
 import { createActors } from './actors.js';
+import { bakeRelief } from './relief.js';
+import { createCrescentView } from './crescentview.js';
+import { createCruisers } from './cruiser.js';
+import { createCruiserFight } from './cruiserfight.js';
+import { createCapitalFight } from './capitalfight.js';
 import { createCapitals } from './capital.js';
 import { createAsteroids } from './asteroids.js';
 import { createSatellites } from './satellites.js';
@@ -21,7 +26,11 @@ import { kitSwatch } from './playership.js';
 import { turretSwatch } from './turrets.js';
 import { rimSwatches } from './ships.js';
 import { groundPatch } from './surface.js';
+import { floatsAlone } from './gasgiant/floats.js';
 import { createBurnerFlames } from './burners.js';
+import { createAirfieldView } from './airfieldview.js';
+import { createDiverView } from './diverview.js';
+import { createWalkerView } from './walkerview.js';
 import { FOV, TURN_FROM, TURN_SPEED, fitDistance, fitPoints, previewLights } from './preview.js';
 
 export const EASE = 1.5;          // seconds after the opening over which a boss's or ground target's camera eases out
@@ -33,6 +42,7 @@ const TOWARD = 0.3;               // …and the look point leans this share of t
 const GROUND_FRAME = 45;          // a ground view frames this far round its target: the airspace its passes cross
 // A ground view looks from the side the stand-in comes in from, up 38°.
 const GROUND_FROM = new THREE.Vector3(0.45, 0.62, 0.64).normalize();
+const WALKER_FRAME = 0.95;        // …or this many of a great walker's radii, or a diving warship's
 const PATCH = 1.5;                // the ground patch reaches this many GROUND_FRAMEs from the target…
 const FADE_FROM = 0.7;            // …and fades out from this share of its radius
 const CHASE_CLIP = [0.5, 20000];  // the chase camera's near and far, as the game's…
@@ -61,6 +71,9 @@ function fadingGround(x, z, radius) {
   };
   return material;
 }
+
+/** How far round its target a ground view frames, by what stands on it. */
+const groundFrame = (sim) => (sim.walker || sim.diver ? (sim.walker ?? sim.diver).body.radius * WALKER_FRAME : GROUND_FRAME);
 
 const STAND_IN = -1; // the stand-in's key among what is framed
 
@@ -91,10 +104,29 @@ export function outlineOf(hull) {
   return points;
 }
 
-/** The capital ship staged, while it flies: it is framed by its hull alone (see fitPoints), its parts and escort on it. */
+/** A navy's cruiser of `sim` under `root`, drawn as the game's view draws it: the ship, its lamps' beams, its lane and its shell. */
+function createNavyCruiser(sim, root, effects, capitals) {
+  const ships = createCruisers(root, effects, new THREE.Vector3(...sim.plan.star.pos));
+  const views = [createCruiserFight(sim, root, effects, ships), createCapitalFight(sim, root, effects, capitals)], [ship, shots] = views;
+  return {
+    beforeStep: () => ship.beforeStep(),
+    handle(ev) { for (const v of views) v.handle(ev); },
+    sync(dt, alpha, eye, time) {
+      ship.sync(dt, alpha, eye);
+      ships.update(dt, time, 'high', eye);
+      shots.sync(dt, 'high', eye, alpha);
+    },
+    dispose() {
+      for (const v of views) v.dispose();
+      ships.dispose();
+    },
+  };
+}
+
+/** The capital ship staged, or the cruiser, while it flies: it is framed by its hull alone (see fitPoints), its parts and escort on it. */
 function capitalOf({ sim }) {
   for (const c of sim.capitals) if (c.alive) return c;
-  return null;
+  return sim.waveCruiser?.alive ? sim.waveCruiser : null;
 }
 
 /**
@@ -107,6 +139,14 @@ function capitalOf({ sim }) {
  */
 function membersOf({ sim, staged }, poseOf, out) {
   let n = 0;
+  const mini = sim.walker ?? sim.diver;
+  if (mini) { // a great walker or a diving warship whole, not a part of it
+    const { id, flight, radius } = mini.body, m = memberAt(out, n++);
+    m.key = id * 3;
+    m.at.copy(flight.position);
+    m.r = radius;
+    return n;
+  }
   for (const e of staged.ships) {
     if (!e.alive) continue;
     const m = memberAt(out, n++);
@@ -151,9 +191,10 @@ function reachOf(members, n, at) {
  * Show `options` (stageShow's: `{ id, variant, phase, pilot, ship, loadout, tuning }`) on screen: `{ scene, camera, show,
  * frame(dt, width, height), dispose() }`. `frame` steps the show (`dt` seconds since the last frame) and places the
  * camera for a canvas `width` × `height` device pixels, ready to render; `show` is the show staged now.
- * `compile(scene, camera)` readies the shaders of what is staged, each time it is (the renderer's, from the preview).
+ * `compile(scene, camera)` readies the shaders of what is staged, each time it is, and `bake(draw)`
+ * draws a picture it reads (the renderer's, from the preview).
  */
-export function createShowView({ compile = () => {}, ...options }) {
+export function createShowView({ compile = () => {}, bake = () => {}, ...options }) {
   const scene = new THREE.Scene();
   const lights = previewLights();
   scene.add(...lights);
@@ -163,7 +204,7 @@ export function createShowView({ compile = () => {}, ...options }) {
   scene.add(swatches.object, kit, gun);
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 4000);
 
-  let stage = null;
+  let stage = null, baked = false;
   let ground = null; // the patch under a ground entry: the same terrain every time it comes round, so built once
   let acc = 0;
 
@@ -187,8 +228,11 @@ export function createShowView({ compile = () => {}, ...options }) {
     const show = stageShow(options);
     const root = new THREE.Group();
     scene.add(root);
+    if (show.sim.terrain && !baked) { bake(bakeRelief); baked = true; } // a site's paving reads it (paving.js)
     const actors = createActors(show.sim, root);
     const capitals = createCapitals(show.sim, root, actors.effects, { atRest: true }); // a capital ship is drawn by its own view, not the actors'; shown at rest
+    const crescent = show.sim.crescent ? createCrescentView(show.sim, root, actors.effects, new THREE.Vector3(...show.sim.plan.star.pos)) : null;
+    const cruiser = show.sim.cruisers.length ? createNavyCruiser(show.sim, root, actors.effects, capitals) : null;
     const smoke = show.sim.enemies.some((e) => e.role === 'smokegun') ? createSmokeView(show.sim, root, scene, actors.effects) : null;
     for (const step of smoke?.ready() ?? []) void step;
     let rocks = null;
@@ -197,8 +241,9 @@ export function createShowView({ compile = () => {}, ...options }) {
       for (const r of rocks) root.add(r.object);
     }
     if (show.sim.terrain && !ground) {
-      const material = fadingGround(0, 0, GROUND_FRAME * PATCH);
-      const meshes = groundPatch(show.sim.terrain, 0, 0, GROUND_FRAME * PATCH).map((g) => {
+      const { x, z } = (show.sim.walker ?? show.sim.diver)?.body.flight.position ?? { x: 0, z: 0 }, wide = groundFrame(show.sim) * PATCH;
+      const material = fadingGround(x, z, wide);
+      const meshes = groundPatch(show.sim.terrain, x, z, wide).map((g) => {
         const mesh = new THREE.Mesh(g, material);
         mesh.userData.ground = true;
         mesh.renderOrder = GROUND_FIRST;
@@ -210,9 +255,14 @@ export function createShowView({ compile = () => {}, ...options }) {
       ground = { object, meshes, material };
     }
     const burners = options.id === 'burner' ? createBurnerFlames(show.sim, root, 1) : null;
+    const walker = show.sim.walker ? createWalkerView(show.sim, root, lights.find((l) => l.isDirectionalLight).position, actors.effects) : null;
+    const airfield = show.sim.airfield ? createAirfieldView(show.sim, root, lights.find((l) => l.isDirectionalLight).position, actors.effects, { meshOf: actors.meshOf }) : null;
+    const diver = show.sim.diver ? createDiverView(show.sim, root, lights.find((l) => l.isDirectionalLight).position, actors.effects) : null;
+    const floats = show.sim.afloat.length ? floatsAlone(show.sim.afloat, show.sim.terrain.mean) : null;
+    if (floats) root.add(floats.object);
     const n = membersOf(show, actors.poseOf, members);
     const capital = capitalOf(show);
-    stage = { show, root, actors, capitals, smoke, rocks, burners, outline: capital && outlineOf(capital.hull), centre: n ? middleOf(members, n, new THREE.Vector3()) : new THREE.Vector3() };
+    stage = { show, root, actors, capitals, crescent, cruiser, smoke, rocks, burners, walker, airfield, diver, floats, outline: capital && outlineOf(capital.hull), centre: n ? middleOf(members, n, new THREE.Vector3()) : new THREE.Vector3() };
     rig = createChaseRig();
     ready = false;
     acc = 0;
@@ -220,11 +270,17 @@ export function createShowView({ compile = () => {}, ...options }) {
     if (last) dropStage(last);
   }
 
-  function dropStage({ actors, capitals, smoke, rocks, burners, root }) {
+  function dropStage({ actors, capitals, crescent, cruiser, smoke, rocks, burners, walker, airfield, diver, floats, root }) {
+    walker?.dispose();
+    airfield?.dispose();
+    diver?.dispose();
+    floats?.dispose();
     actors.dispose();
     smoke?.dispose();
     burners?.dispose();
     capitals.dispose();
+    crescent?.dispose();
+    cruiser?.dispose();
     for (const r of rocks ?? []) r.dispose();
     scene.remove(root);
     root.traverse((o) => {
@@ -303,7 +359,7 @@ export function createShowView({ compile = () => {}, ...options }) {
       to = chase;
     } else if (show.sim.terrain) {
       chase.fov = FOV;
-      chase.position.copy(stage.centre).addScaledVector(GROUND_FROM, fitDistance(GROUND_FRAME, aspect));
+      chase.position.copy(stage.centre).addScaledVector(GROUND_FROM, fitDistance(groundFrame(show.sim), aspect));
       chase.up.copy(UP);
       chase.lookAt(stage.centre);
       to = chase;
@@ -331,21 +387,31 @@ export function createShowView({ compile = () => {}, ...options }) {
       for (let i = 0; i < r.steps; i++) {
         stage.actors.beforeStep();
         stage.capitals.beforeStep();
+        stage.crescent?.beforeStep();
+        stage.cruiser?.beforeStep();
         stage.show.step(FIXED_DT);
       }
       if (stage.show.ended) restage();
       const { sim } = stage.show;
-      const events = stage.actors.sync(dt, acc / FIXED_DT, sim.time); // its events go no further but a capital's arrival and a smoke gun's shots
+      const events = stage.actors.sync(dt, acc / FIXED_DT, sim.time); // its events go no further but a capital's, a cruiser's and a smoke gun's
       stage.capitals.sync(acc / FIXED_DT, 'high', sim.time);
+      stage.crescent?.sync(dt, acc / FIXED_DT, camera.position, 'high');
       for (const ev of events) {
         stage.capitals.handle(ev);
+        stage.cruiser?.handle(ev);
         stage.smoke?.handle(ev);
       }
+      stage.cruiser?.sync(dt, acc / FIXED_DT, camera.position, sim.time);
       for (const rocks of stage.rocks ?? []) rocks.update(sim.time);
       stage.burners?.update(sim.time);
+      stage.floats?.update(sim.time);
+      stage.walker?.sync(dt, sim.time, 'high', camera.position);
+      stage.airfield?.sync(dt, sim.time, 'high');
+      stage.diver?.sync(dt, sim.time, 'high', camera.position);
       placeCamera(width / height, dt);
       stage.smoke?.update(dt, sim.time, camera, 'high');
       stage.actors.draw(dt, camera, height);
+      stage.airfield?.draw(camera, height);
     },
     dispose() {
       dropStage(stage);

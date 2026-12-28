@@ -2,6 +2,7 @@
 // scenery, the last twelve of them, nothing solid; everywhere else a wreck is as it was.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { LANDINGS } from '../src/gen/baseplan.js';
 import { Box3, Group, Vector3 } from 'three';
 
 // Enough of a 2D canvas for the engine glow texture (see preview.test.js); there is no WebGL in node.
@@ -114,7 +115,7 @@ test('the last twelve stay: the oldest shrinks away as another falls', () => {
   assert.ok(!named(root, 'fallen').includes(first));
 });
 
-test('one a capital flies into goes; one your Wake raises goes with it', () => {
+test('one a capital flies into goes; one your Raise raises goes with it', () => {
   const b = drawn(), { sim, root, actors, draw } = b;
   fell(b, 'gunboat', new Vector3(0, 900, 300));
   const e = fell(b, 'gunboat', new Vector3(300, 900, 300));
@@ -136,7 +137,7 @@ test("an attacker's vehicle is left burning where it was shot, down on the groun
     const draw = (s) => { for (let t = 0; t < s; t += 1 / 30) actors.sync(1 / 30, 1, (time += 1 / 30)); };
     draw(1 / 30);
     while (pending() > 0) buildSlices(100);
-    sim.baseFight.driven.setDown('east', { x: 412, z: -8 });
+    sim.baseFight.driven.setDown('east', LANDINGS[0]);
     draw(1 / 30);
     assert.equal(pending(), 0, 'nothing is built as they come');
     for (const { ship } of [...sim.baseFight.vehicles]) {

@@ -59,6 +59,29 @@ export function layDeadShip(seed, plan) {
   return null;
 }
 
+/**
+ * Dead ship `ship` as the cruisers keep clear of it (see ring.js): as they do of the bodies, a row of balls `{ pos, harm }` that holds
+ * all of it, one to a piece of it and one to each length of its jaw.
+ */
+export function ballsOf(ship) {
+  const boxes = new Map();
+  for (const { part, piece, center, half, turn } of ship.plan.solids) {
+    const key = part === 'prow' ? center.join() : piece, box = boxes.get(key) ?? { corners: [], min: new Vector3(Infinity, Infinity, Infinity), max: new Vector3(-Infinity, -Infinity, -Infinity) };
+    boxes.set(key, box);
+    for (const x of [-1, 1]) for (const y of [-1, 1]) for (const z of [-1, 1]) {
+      const corner = new Vector3(x * half[0], y * half[1], z * half[2]);
+      if (turn) corner.applyQuaternion(turn);
+      box.corners.push(corner.add(new Vector3(...center)));
+      box.min.min(corner);
+      box.max.max(corner);
+    }
+  }
+  return [...boxes.values()].map(({ corners, min, max }) => {
+    const pos = min.add(max).multiplyScalar(0.5), harm = Math.max(...corners.map((c) => c.distanceTo(pos)));
+    return { pos: pos.applyQuaternion(ship.flight.quaternion).add(ship.flight.position), harm };
+  });
+}
+
 /** A sector's `plan` with its field out of dead ship `ship` and FIELD_ROOM round it. */
 export function clearRound(plan, ship) {
   const at = new Vector3();

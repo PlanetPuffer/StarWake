@@ -88,7 +88,7 @@ test('each thing main.js does in the dock, the bay, the warp shop and a trap ask
   const does = {
     repairInBay: ['mend'], rearmInBay: ['arm'], sendInBay: ['order'], mendInBay: ['mend'], fetchInBay: ['order'], hurryInBay: ['mend'], swapInBay: ['shipBought'],
     buyInWarp: ['buy'], callInBay: [], stayInBay: [], finishRun: ['soundGains'], arrive: ['snared'],
-    onBuy: ['soundPurchase'], onChooseShip: ['fit'], onChooseSide: [], onChoosePerk: ['fit'], onPickMate: ['fit'], onBuyMate: ['levelUp'], onFix: ['mend'], onImprove: ['soundPurchase'], onLoadout: ['fit'],
+    onBuy: ['soundPurchase'], onChooseShip: ['fit'], onChooseSide: [], onChoosePerk: ['fit'], onPickMate: ['fit'], onFitRelic: ['fit'], redrawRoute: ['fit'], onBuyMate: ['levelUp'], onFix: ['mend'], onImprove: ['soundPurchase'], onBuyOwn: ['soundPurchase'], onLoadout: ['fit'],
   };
   for (const [name, sounds] of Object.entries(does)) {
     const body = main.match(new RegExp(`\\n( *)(?:function )?${name}\\(.*\\) \\{.*(\\n[^]*?)\\n\\1\\}`))?.[2];

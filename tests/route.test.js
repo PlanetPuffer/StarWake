@@ -100,9 +100,9 @@ test('under attack your base wears the attacker\'s colours and reads Defend: wha
   const attack = attackCard({ seed: 4, k: 8, curve: 8, by: 'hegemony' }), radar = (level) => ({ ...newBase(), lots: level ? { l1: { id: 'radar', level } } : {}, walls: { 1: { level: 1 } } });
   const up = (level) => { const base = defendCard(attack, radar(level)); return shown([card(0), card(1)], {}, MAP, base, warningOf({ card: base, base: radar(level), wrath: null, sector: 8 })); };
   const { from } = attack.fight, landing = `landing ${from[0]}, then ${from[1]}, then ${from[2]}`;
-  for (const [level, more] of [[0, ''], [1, ' · 6 dropships'], [2, ` · 6 dropships, ${landing}`]]) assert.equal(all(up(level).root, 'route-attack')[0].textContent, `The Hegemony is coming for Cairn${more}`);
+  for (const [level, more] of [[0, ''], [1, ' · 5 dropships'], [2, ` · 5 dropships, ${landing}`]]) assert.equal(all(up(level).root, 'route-attack')[0].textContent, `The Hegemony is coming for Cairn${more}`);
   const { dests, screen, visits, chosen, root } = up(2);
-  assert.match(dests[2].getAttribute('aria-label'), new RegExp(`^3 Defend Cairn, Hegemony attack: HEGEMONY ATTACKS YOUR BASE · 6 DROPSHIPS, ${landing.toUpperCase()} · 563 CREDITS TO HOLD IT · ITS TOWER FALLS, THE RUN IS OVER · GO ELSEWHERE AND IT FIGHTS ALONE`));
+  assert.match(dests[2].getAttribute('aria-label'), new RegExp(`^3 Defend Cairn, Hegemony attack: HEGEMONY ATTACKS YOUR BASE · 5 DROPSHIPS, ${landing.toUpperCase()} · 563 CREDITS TO HOLD IT · ITS TOWER FALLS, THE RUN IS OVER · GO ELSEWHERE AND IT FIGHTS ALONE`));
   dests[2].dispatch('focus');
   assert.equal(all(root, 'route-line').length, 5);
   screen.choose(2);
@@ -221,4 +221,20 @@ test("the front's caption shows under the title, the warp shop beside the map", 
   assert.deepEqual(all(root, 'route-war').map((e) => e.textContent), ['WAR · OSTREL NARROWS']);
   const body = all(root, 'route-body')[0];
   assert.deepEqual(body.children.map((c) => c.className), ['route-front', 'route-shop']);
+});
+
+test('the gate key has a button under the shop only while it can be used, which waits for the cards as they do', () => {
+  const root = new FakeElement('div');
+  let redrawn = 0;
+  const screen = createRouteScreen(root, { onChoose() {}, onBuy() {}, onVisit() {}, onDefend() {}, onRefused() {}, onRedraw: () => { redrawn += 1; } });
+  const cards = [card(0), card(1)];
+  screen.show(cards, BASE_CARD, null, 3, shop({}), MAP, 'wayfarer', false, true);
+  const [button] = all(root, 'route-redraw');
+  button.dispatch('click');
+  assert.equal(redrawn, 0, 'not before they have faded in');
+  screen.update(ROUTE_DELAY);
+  button.dispatch('click');
+  assert.equal(redrawn, 1);
+  screen.show(cards, BASE_CARD, null, 3, shop({}), MAP, 'wayfarer', true);
+  assert.equal(all(root, 'route-redraw').length, 0);
 });

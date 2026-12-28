@@ -1,6 +1,8 @@
 // What a raider's moving parts show of what it is about to do (gen/shipkit/raiders.js, oddraiders.js), by its role, read off what the sim
 // already says of it: `act`, 0 at rest to 1 as it attacks, `spin`, and a kick that is not a gun's.
+import { woundClosed } from '../sim/wound.js';
 import { BLADES } from '../sim/ironmawfight.js';
+import { landerTell } from './landerlook.js';
 import { MINE_GAP, ROLE_STATS, TENDER_TELL, emitterTell, sawRevs, spitTell, stripSpot } from '../sim/ai.js';
 
 const COMES = 0.8;     // a ship flying with no raider's mind (one of your wing) has its guns out this long after a shot (s)
@@ -10,10 +12,13 @@ const ROLL = 0.5;      // a minelayer's next mine rolls up at this share of the 
 const LAND_FROM = 150, LANDED = 60; // a dropship's engines stand on end, its legs and ramp down, between these heights over the ground…
 const LAND_TIME = 1.6; // …taking at least this long (s)
 const RING = [0.5, 3];  // a shield drone's ring turns this fast at rest, and while it wards another (radians a second)
+const FANS = [16, 26];  // a grazer's lift fans: as it runs, and as it pops up
+const LIFT_FANS = [9, 14], RUN_OUT = 0.6; // a warden's lift fans: as it waits, and once it has risen; and its guns take this long to run out (s)
 const COIL = [1, 9];    // a rogue pulse drone's coil: at rest, and as its pulse is due
 const CHEW = 0.18, CHEW_RATE = 9; // a scavenger's jaws work this far (a share of their gape) and this fast (radians a second) on what it has caught
 const BLADE_RATE = 24; // a launcher's blade spins up to this (radians a second)
 const TURNS_BEFORE = 1; // a courier's load turns to its next mine over this long before it can drop it (s)
+const LIDS_FOR = 1.1, LIDS_TAKE = 0.22; // the old guard's launchers stay open this long after a swarm has left them, and take this long to open or shut (s)
 const share = (v, from, to) => Math.min(1, Math.max(0, (v - from) / (to - from)));
 
 /** A wheel of mines: `spin`, a whole number more for each one laid (told by its `clock`, which jumps up as it is), the next coming round over the clock's last `over` seconds. */
@@ -32,6 +37,16 @@ function wheel(out, own, clock, over) {
 const TELLS = {
   dart(out, { ship }, sim, since) { out.act = ship.ai ? Number(ship.ai.mode === 'attack') : Number(since < COMES); }, // its wings lie back as it comes at you, and stand out as it breaks off
   strafer(out, { ship }, sim, since) { out.act = ship.ai ? Number(ship.ai.mode === 'run') : Number(since < COMES); }, // its guns run out for its run
+  grazer(out, { ship, own }, sim, since, dt) { // its tips lift and its guns run out as it pops up; its fans turn all the while, faster then
+    const up = ship.ai ? Number(ship.ai.charge > 0) : Number(since < COMES); // (its lamps, till its burst is fired)
+    out.act = up;
+    out.spin = own.spun = ((own.spun ?? 0) + (FANS[0] + (FANS[1] - FANS[0]) * up) * dt) % (Math.PI * 2);
+  },
+  warden(out, { ship, own }, sim, since, dt) { // its guns run out as it rises, its fans turning faster
+    const up = ship.ai ? Number(ship.ai.up) : Number(since < COMES), was = own.out ?? up;
+    out.act = own.out = Math.max(0, Math.min(1, was + Math.sign(up - was) * (dt / RUN_OUT)));
+    out.spin = own.spun = ((own.spun ?? 0) + (LIFT_FANS[0] + (LIFT_FANS[1] - LIFT_FANS[0]) * out.act) * dt) % (Math.PI * 2);
+  },
   rammer(out, { ship }) { out.act = ship.ai?.charge ?? 0; },
   sniper(out, { ship, own }, sim, since, dt, kick) { // its barrel runs out as it charges, and is thrown back by the shot
     const { ai } = ship, aims = ai?.mode === 'aim';
@@ -59,6 +74,7 @@ const TELLS = {
     const most = dt / LAND_TIME;
     out.act = own.down = Math.min(1, Math.max(0, (own.down ?? 0) + Math.min(most, Math.max(-most, down - (own.down ?? 0)))));
   },
+  lander(out, entry, sim, since, dt) { landerTell(out, entry, dt); },
   shielder(out, { ship, own }, sim, since, dt) { // its ring turns, and its lamps brighten, while it shields another
     out.act = Number(ship.ai?.warding ?? false);
     out.spin = own.spun = (own.spun ?? 0) + RING[out.act] * dt;
@@ -78,6 +94,19 @@ const TELLS = {
     const { ai } = ship.mount.host;
     out.act = ai.mode === 'aim' ? ai.charge : 0;
   },
+  beacontender(out, { ship, own }, sim, since, dt) { // its claws open as it nears its berth, and close on the collar there
+    const m = sim.mission, want = Number(m.progress > 0.93 && m.docked < 2.5);
+    out.act = own.claws = (own.claws ?? 0) + Math.sign(want - (own.claws ?? 0)) * Math.min(Math.abs(want - (own.claws ?? 0)), dt / 1.5);
+  },
+  oldguard(out, { ship, own }, sim, since, dt, kick) { // its blades stand as the sim has them; its launchers' lids open as he paints with his swarm and stay so till it is away
+    out.act = ship.guarding?.open ?? 0;
+    const swarm = ship.kit?.secondaries.find((s) => s.id === 'swarm'), left = swarm?.charges ?? 0;
+    if (left < own.left) own.loosed = sim.time;
+    own.left = left;
+    const want = Number(swarm?.phase === 'painting' || sim.time - (own.loosed ?? -Infinity) < LIDS_FOR), was = own.lids ?? 0;
+    out.spin = own.lids = was + Math.sign(want - was) * Math.min(Math.abs(want - was), dt / LIDS_TAKE);
+  },
+  livinghull(out, entry, sim) { out.act = sim.mission.won ? 1 : woundClosed(sim.mission); }, // its plates shut over the wound, pair by pair
   ironmaw(out, { ship }) { // its bow's halves, as far as they stand parted
     out.act = ship.ai.open;
   },

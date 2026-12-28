@@ -146,8 +146,8 @@ void main() {
 const programs = new Map(); // by its shader, the first material drawn with it, never let go: the next surface waits for no compile
 const plane = new THREE.PlaneGeometry(2, 2), eye = new THREE.Camera();
 
-/** Draw `fragmentShader` with `uniforms` over all of `target`, once. */
-function drawOnce(renderer, target, fragmentShader, uniforms) {
+/** Draw `fragmentShader` with `uniforms` over all of `target` (its `layer`, of a block), once. */
+export function drawOnce(renderer, target, fragmentShader, uniforms, layer = 0) {
   if (!programs.has(fragmentShader)) {
     const own = Object.fromEntries(Object.keys(uniforms).map((k) => [k, { value: null }]));
     programs.set(fragmentShader, new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader, uniforms: own, depthTest: false, depthWrite: false, blending: THREE.NoBlending }));
@@ -157,7 +157,7 @@ function drawOnce(renderer, target, fragmentShader, uniforms) {
   kept.uniformsNeedUpdate = true;
   const quad = new THREE.Mesh(plane, kept), was = renderer.getRenderTarget();
   quad.frustumCulled = false;
-  renderer.setRenderTarget(target);
+  renderer.setRenderTarget(target, layer);
   renderer.render(quad, eye);
   renderer.setRenderTarget(was);
 }

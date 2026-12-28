@@ -1,9 +1,9 @@
 // What moves on a kit ship (gen/shipkit/motion.js): eased by time, still at rest, mirrored for the left hand.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createKit, PARTS } from '../src/gen/shipkit/kit.js';
+import { Vector3 } from 'three';
+import { createKit, PARTS, STOCKS } from '../src/gen/shipkit/kit.js';
 import { createMoves, easeState, restState } from '../src/gen/shipkit/motion.js';
-import { MAX_SECONDARY_SLOTS } from '../src/sim/loadout.js';
 
 const ASKED = { pitch: 1, yaw: -1, roll: 1, speed: 1, boost: 1, brake: 1, act: 1, kick: 0.5, spin: 2 };
 const run = (hz, seconds, calm) => { const s = restState(); for (let i = 0; i < Math.round(hz * seconds); i++) easeState(s, ASKED, 1 / hz, calm); return s; };
@@ -74,10 +74,28 @@ test('a named part comes off and goes back on', () => {
   assert.deepEqual(on(), [-1, -1]);
 });
 
-test('there is a part for each the kit may draw, and a rack for each slot a ship may open', () => {
+test('there is a part for each the kit may draw, a rack for each slot a ship may open, and a place for each plate bolted on it', () => {
   const { moves } = twinned();
   assert.equal(moves.uniforms.uAt.value.length, PARTS);
-  assert.equal(moves.uniforms.uStock.value.length, MAX_SECONDARY_SLOTS);
+  assert.equal(moves.uniforms.uStock.value.length, STOCKS);
   moves.stock(1, 2);
   assert.equal(moves.uniforms.uStock.value[1], 2);
+});
+
+test('where a part stands, as one matrix, is where each of its points is carried; none for one that flares, or rides on one that does', () => {
+  const k = createKit(), box = (at) => k.box([0.2, 0.2, 0.2], at);
+  k.move([1, 0, 0], (s) => ({ turn: [0.4 * s.roll, 0.3, 0.5 * s.roll], slide: [0.2 * s.brake, 0.1, 0.1 * s.yaw], size: [1.2, 0.8, 1 + s.brake] }), () => {
+    box([1, 0, 0]);
+    k.move([1.5, 0.5, 0], (s) => ({ turn: [0, s.pitch, 0], slide: [0, 0, 0.3] }), () => box([1.5, 0.5, 0]));
+  });
+  k.move([-1, 0, 0], () => ({ flare: 0.4 }), () => { box([-1, 0, 0]); k.move([-1, 0, 1], () => ({ turn: [0, 0, 1] }), () => box([-1, 0, 1])); });
+  k.finish();
+  const moves = createMoves(k.parts), flared = k.parts.map((p, i) => { for (let j = i; j >= 0; j = k.parts[j].on) if (k.parts[j].pose(restState()).flare) return true; return false; });
+  moves.set({ ...restState(), ...ASKED });
+  assert.ok(flared.includes(true) && flared.includes(false));
+  for (const [i, no] of [...flared.entries(), [-1, false]]) {
+    const m = moves.standing(i);
+    if (no) { assert.equal(m, null); continue; }
+    for (const at of [[0, 0, 0], [1, 2, 3], [-2, 0.5, 1]]) assert.ok(new Vector3(...at).applyMatrix4(m).distanceTo(moves.carry(new Vector3(...at), i)) < 1e-9, `part ${i}`);
+  }
 });

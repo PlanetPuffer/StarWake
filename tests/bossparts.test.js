@@ -6,7 +6,7 @@ import { hullGap, hullOf, shipHit, solidContact } from '../src/sim/boss.js';
 import { bossParts } from '../src/sim/bossparts.js';
 import { arena } from './simkit.js';
 
-const BOSSES = ['carrier', 'dreadnought', 'arsenal', 'leviathan', 'stormfort', 'ovarch', 'maelstrom', 'prism'];
+const BOSSES = ['carrier', 'dreadnought', 'arsenal', 'devilfish', 'stormfort', 'ovarch', 'maelstrom', 'prism'];
 
 test('the parts are the ones the sim pins on, with their plans and mounts', () => {
   for (const role of BOSSES) for (let seed = 0; seed < 5; seed++) {
@@ -19,7 +19,7 @@ test('the parts are the ones the sim pins on, with their plans and mounts', () =
       const real = boss.parts[i], m = real.mount;
       assert.deepEqual(p.plan, real.plan, `${at}: part ${i}'s plan`);
       assert.equal(p.mount.kind, m.kind, at);
-      assert.equal(p.mount.dist ?? 0, m.dist, at);
+      assert.equal(p.mount.joint ?? null, m.joint, at);
       assert.deepEqual(p.mount.pos ?? [0, 0, 0], m.offset.toArray(), at);
       assert.deepEqual(p.mount.normal ?? [0, 0, -1], m.normal.toArray(), at);
       assert.equal(p.mount.on ?? null, m.on ? boss.parts.indexOf(m.on) : null, at);

@@ -19,6 +19,7 @@ import { rideable } from '../src/sim/ai.js';
 import { createRng } from '../src/core/rng.js';
 import { DT, controls, run } from './simkit.js';
 import { pilot } from './curvekit.js';
+import { flyEscort, idle } from './escortkit.js';
 import { phaseLabel, rosterRows } from '../src/ui/hud.js';
 import { distressText, escortText } from '../src/ui/messages.js';
 import { arrivalSaid, turnSaid, newsSaid } from './messagekit.js';
@@ -48,13 +49,6 @@ function sink(sim, f) {
   sim.projectiles.spawn({ pos: from, vel: new Vector3(0, -400, 0), damage: 1e7, owner: 'enemy', life: 1, radius: 0.6, source: -1, side: null });
   sim.step(DT, controls(sim));
   return sim.drainEvents();
-}
-
-/** Your controls parked out of the fight: far above the route, still, nothing pressed. */
-function idle(sim) {
-  sim.player.flight.position.set(0, 1500, 0);
-  sim.player.flight.velocity.set(0, 0, 0);
-  return controls(sim);
 }
 
 /** Step until the convoy has arrived (out of hyperspace). */
@@ -259,32 +253,6 @@ test("the wing flies with the convoy: wingmen with no fight keep near it, not yo
   }
 });
 
-/**
- * Fly `sim`'s escort to its end with you idle out of the fight, or, with `defend` (a pilot from curvekit.js), as a
- * stand-in defender: every DEFEND_TICK the attacker nearest the convoy takes the pilot's model damage per second times
- * DEFEND_SHARE (on target that share of the time), in its kind. Returns the freighters through.
- */
-function flyEscort(sim, defend = null) {
-  let next = DEFEND_TICK;
-  for (let i = 0; i < 60 * 200 && !sim.mission.done; i++) {
-    next -= DT;
-    if (defend && next <= 0) {
-      next = DEFEND_TICK;
-      const fs = live(sim), near = (e) => Math.min(...fs.map((f) => f.flight.position.distanceTo(e.flight.position)));
-      const e = sim.enemies.filter((x) => x.alive && x.attacker && !x.arriving).sort((a, b) => near(a) - near(b))[0];
-      if (e) {
-        sim.projectiles.spawn({
-          pos: e.flight.position.clone().add(new Vector3(0, e.radius + 2, 0)), vel: new Vector3(0, -400, 0), damage: defend.dps * DEFEND_TICK * DEFEND_SHARE,
-          owner: 'player', life: 1, radius: 0.6, source: -1, side: null, damageKind: defend.kind,
-        });
-      }
-    }
-    sim.step(DT, idle(sim));
-    sim.drainEvents();
-  }
-  return sim.mission.saved;
-}
-const DEFEND_TICK = 0.25, DEFEND_SHARE = 0.5;
 /** The runs the anti-goals are measured over: both spaces, sectors 4, 8 and 12, seeds 1 to 4. */
 const RUNS = ['rival1', 'open'].flatMap((slot) => [4, 8, 12].flatMap((number) => [1, 2, 3, 4].map((seed) => ({ slot, number, seed }))));
 

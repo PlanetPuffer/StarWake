@@ -1,13 +1,18 @@
 // Proof that a change to the sim changes nothing that happens in it: the same fights flown in this checkout and in
 // another, step for step, compared after every step (every ship's position, turn, speed, hull and shield, every drone
 // and shot in the air, and every event), to the last bit. For a change meant only to make the step cheaper.
-//   node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s] [--ignore type.field,...]
-// --ignore: event fields left out of the comparison, for a change that tells the sim's events more.
+//   node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s] [--ignore type.field,type,...]
+// --ignore: event fields, or all events of a type, left out of the comparison, for a change that tells the sim's events more.
+// The six attacks on Cairn fly 200 s each whatever --seconds says, or no vehicle of theirs drives.
 // The other checkout (a `git worktree` of the base, with `npm ci` run in it) flies its own sim, kits and pilot. It
 // prints a line a scenario and exits 1 if any differs; a filter runs those whose name holds it, so parts can run at
 // once. Three seeds of every scenario, 40 s each, take some ten minutes in one process.
 import { resolve, join } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
+import { TRACED, fullAttack, tracedAttack } from '../baseattackkit.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const args = process.argv.slice(2);
 const flag = (name, otherwise) => {
@@ -20,17 +25,17 @@ const SEEDS = flag('--seeds', 3), SECONDS = flag('--seconds', 40);
 const ignoreAt = args.indexOf('--ignore');
 const ignored = new Set(ignoreAt < 0 ? [] : args.splice(ignoreAt, 2)[1].split(','));
 const [other, filter = ''] = args;
-if (!other) throw new Error('usage: node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s] [--ignore type.field,...]');
+if (!other) throw new Error('usage: node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s] [--ignore type.field,type,...]');
 
 /** The sim, kits and pilot of the checkout at `root`. */
 async function load(root) {
   const m = (p) => import(pathToFileURL(join(root, p)).href);
-  const [battlekit, pilots, bench, simkit, bosskit, hands, rivals, bay, run, world, territory, loadout, progress, landings, ground] = await Promise.all([
+  const [battlekit, pilots, bench, simkit, bosskit, hands, rivals, bay, run, world, territory, loadout, progress, landings, ground, basekit, basepilots, { SPOTS }] = await Promise.all([
     'tests/battlekit.js', 'tests/battlepilots.js', 'tests/benchkit.js', 'tests/simkit.js', 'tests/bosskit.js', 'tests/handskit.js', 'tests/rivalkit.js', 'tests/baykit.js', 'src/sim/run.js',
-    'src/sim/world.js', 'src/sim/territory.js', 'src/sim/loadout.js', 'src/sim/progress.js', 'tests/landingkit.js', 'tests/groundkit.js'].map(m));
+    'src/sim/world.js', 'src/sim/territory.js', 'src/sim/loadout.js', 'src/sim/progress.js', 'tests/landingkit.js', 'tests/groundkit.js', 'tests/basefightkit.js', 'tests/basepilots.js', 'src/gen/baseplan.js'].map(m));
   const { newWar, castFor } = await m('src/sim/campaign.js');
   const rivalKit = (seed) => castFor(newWar(seed).campaign, 'compact')[0].kit; // a rival's kit, as a war deals one
-  return { battlekit, pilots, bench, simkit, bosskit, hands, rivals, bay, rivalKit, run, world, territory, loadout, progress, landings, ground };
+  return { battlekit, pilots, bench, simkit, bosskit, hands, rivals, bay, rivalKit, run, world, territory, loadout, progress, landings, ground, attack: { ...basekit, ...basepilots, ...simkit, ...loadout, ...progress, SPOTS } };
 }
 
 /**
@@ -65,9 +70,11 @@ function named(k, seed, { side = 'compact', n = 2, ace = false }) {
 }
 const HABITS = ['hunter', 'jinker', 'guardian', 'grudge', 'wingmate', 'stubborn'];
 
-/** The scenarios: a name, and `(k, seed) => sim` in the checkout `k`. */
+const FULL = [4, 1, 5, 6, 7, 9, 12, 13]; // attacks that fill
+
+/** The scenarios: a name, `(k, seed) => sim` in the checkout `k`, and how long it flies at least (s). */
 const SCENARIOS = [];
-const add = (name, make) => SCENARIOS.push([name, make]);
+const add = (name, make, least = 0) => SCENARIOS.push([name, make, least]);
 for (const side of ['compact', 'hegemony']) {
   for (const number of [2, 8, 12, 18]) add(`solo ${side} ${number}`, (k, seed) => sector(k, seed, { side, number }));
   for (const slot of ['rival2', 'border']) add(`solo ${side} ${slot}`, (k, seed) => sector(k, seed, { side, number: 12, slot }));
@@ -122,11 +129,16 @@ for (const biome of ['rocky', 'ice', 'desert', 'lava', 'ocean', 'city', 'alien']
 }
 // A Bloom pilot's own ground: the first dropship is down 36 s in, the last not before 90 (give it --seconds 120).
 for (const holder of ['compact', 'hegemony']) for (const number of [5, 8]) add(`home ground ${holder} ${number}`, (k, seed) => k.ground.groundSim({ seed, sector: number, territory: { kind: 'yours', sides: [holder] } }));
+// Your base attacked, from its start (give it --seconds 200 for both dropships' and vehicles' part of it) and at its fullest.
+for (const [side, by] of [['compact', 'hegemony'], ['hegemony', 'compact'], ['bloom', 'compact']]) add(`your base ${side}`, (k, seed) => k.attack.baseSim({ seed, sector: 12, side, by, base: k.attack.BASES.full }));
+add('your base at its fullest', (k, seed) => fullAttack(k.attack, FULL[seed - 1]));
+// And from its start as it goes: squads ashore, a wall down, the base's guns on whom you hit (tests/simtrace.test.js counts them).
+for (const a of TRACED.attacks) add(`attack on Cairn ${a.by} ${a.sector}`, (k, seed) => tracedAttack(k.attack, a, seed), TRACED.seconds);
 add('surface squadron', (k, seed) => sector(k, seed, { number: 12, biome: 'rocky', mix: { kind: 'squadron', role: 'attack', wing: 3 }, mates: 3, more: { planet: true, leg: 'surface' } }));
 for (const environment of ['belt', 'ringed', 'corona', 'nebula', 'wrecks']) {
   add(`sector ${environment}`, (k, seed) => k.world.createSim({ seed, environment, sector: { number: 12, boss: null, hull: null, score: 0, slot: 0 } }));
 }
-for (const boss of ['carrier', 'dreadnought', 'leviathan', 'stormfort', 'ovarch', 'ironmaw', 'maelstrom', 'prism']) {
+for (const boss of ['carrier', 'dreadnought', 'devilfish', 'stormfort', 'ovarch', 'ironmaw', 'maelstrom', 'prism', 'organ']) {
   add(`boss ${boss}`, (k, seed) => k.bench.bossFight(boss, { seed }));
 }
 // The prism taken to where it parts, which no 40 s fight comes to: three ships that lock again and part again (give it
@@ -137,6 +149,14 @@ const shattering = (k, seed) => {
   sim.updateBossPhase();
   return sim;
 };
+// The dreadnought's first form, which bench's sector is past, taken to each of its stages.
+for (const number of [1, 3]) for (const [stage, share] of [[1, 1], [2, 0.65], [3, 0.3]]) add(`first dreadnought ${number} stage ${stage}`, (k, seed) => {
+  const sim = k.simkit.arena({}, {}, seed, { sector: { number, boss: 'dreadnought' } }), V = sim.player.flight.position.constructor;
+  const b = k.simkit.landed(sim.spawnBoss(new V(0, 0, -700), 'dreadnought'));
+  b.dmg.hull = share * b.dmg.hullMax;
+  sim.updateBossPhase();
+  return sim;
+});
 add('boss prism apart', shattering);
 add('boss prism losing ships', (k, seed) => {
   const sim = shattering(k, seed);
@@ -215,6 +235,7 @@ function state(sim) {
     for (const s of sim[list] ?? []) out.push(`${list} ${ship(s)}`);
   }
   for (const s of sim.structures ?? []) out.push(`structure ${structure(s)}`);
+  for (const s of sim.standing) out.push(`standing ${s.stand.at} ${s.alive} ${dmg(s.dmg)}`);
   if (sim.station) out.push(`station ${ship(sim.station)}`);
   for (const d of sim.pack.drones) if (d.alive) out.push(`drone ${d.index} ${vec(d.pos)} ${vec(d.vel)} ${d.hits} ${d.target?.id}`);
   sim.projectiles.forEachActive((p) => out.push(`shot ${p.owner} ${vec(p.pos)} ${vec(p.vel)} ${num(p.life)}`));
@@ -236,7 +257,7 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 const [here, there] = await Promise.all([load(root), load(resolve(other))]);
 let differing = 0, flown = 0;
 const roles = new Set(); // every kind of ship that was in a fight, to read the coverage by
-for (const [name, make] of SCENARIOS) {
+for (const [name, make, least] of SCENARIOS) {
   if (!name.includes(filter)) continue;
   let landed = 0, different = null, steps = 0, events = 0, most = 0;
   for (let seed = 1; seed <= SEEDS && !different; seed++) {
@@ -244,10 +265,10 @@ for (const [name, make] of SCENARIOS) {
     const sims = kits.map((k) => make(k, seed));
     // Every other seed you can be hurt and shot down.
     for (const sim of sims) sim.invincible = seed % 2 === 1;
-    for (let i = 0; i < SECONDS / here.simkit.DT; i++) {
+    for (let i = 0; i < Math.max(SECONDS, least) / here.simkit.DT; i++) {
       const [a, b] = sims.map((sim, j) => {
         sim.step(kits[j].simkit.DT, (sim.benchPilot ?? kits[j].bosskit.pilot)(sim));
-        const evs = sim.drainEvents(), got = evs.map((ev) => `event ${written(ev)}`);
+        const evs = sim.drainEvents().filter((ev) => !ignored.has(ev.type)), got = evs.map((ev) => `event ${written(ev)}`);
         events += j === 0 ? got.length : 0;
         landed += evs.filter((ev) => ev.type === 'landed').length;
         return [...state(sim), ...got];

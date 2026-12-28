@@ -57,6 +57,30 @@ const DRESS = {
 };
 const DRESS_FINISH = { finish: 'clean', glare: 0.3 };
 
+/**
+ * The Starwake's paint in each side's colours, and bare: there is one ship, so one paint a side. `body` and `patch` are its
+ * plates, `accent` the skin grown over them, `glow` its seams, fibres and engines.
+ */
+const STARWAKE = {
+  compact: { body: 0xe9e6dc, accent: 0x2a66b4, patch: 0x8f98a6, glow: 0xbfe6ff, dark: 0x22262d },
+  hegemony: { body: 0x7a818c, accent: 0xc8842e, patch: 0x4c525c, glow: 0xffc46a, dark: 0x1a1d22 },
+  bloom: { body: 0x8d7aa6, accent: 0x2f8a56, patch: 0x5c4c74, glow: 0x9dffb0, dark: 0x1e1628 },
+  none: { body: 0xdddcd5, accent: 0x43646f, patch: 0x7f8691, glow: 0xffe0a8, dark: 0x2a2d33 },
+};
+/** What the Starwake wears flown for `side` (null: for none). */
+export const starwakePalette = (side) => ({ ...STARWAKE[side ?? 'none'], ...WORN_FINISH });
+
+/** The beacon tender's (shipkit/beacon.js): the core's old cream worn thin over grey, its lamps amber, and the ally's rim. It is nobody's. */
+export const tenderPalette = () => ({ body: 0xdcd5c2, accent: 0xb8863a, patch: 0xa2a6ad, glow: 0xffc980, dark: 0x3b4047, rim: ALLY_COLOR, ...WORN_FINISH });
+
+/** The old guard's (shipkit/oldguard.js), the beacon road's and no navy's: old ivory, midnight, brass and amber; `growth`, the living hull's that has hold of him: plum, with its cold light. Yours, once he has come in, wears your side's edge light (`ally`). */
+export const oldGuardPalette = (ally = false) => ({ body: 0xe9dfc4, accent: 0xc79a3e, mark: 0xc79a3e, patch: 0x3d5880, glow: 0xffc070, dark: 0x474d55, ...(ally && { rim: ALLY_COLOR }), growth: { flesh: 0x8a5f94, vein: 0x9fe86a, skin: 0xb6a8bd, fibre: 0x9fe86a }, ...WORN_FINISH });
+
+/** The living hull's (shipkit/livinghull.js): the Starwake's own pale plates, older, over bone grey, amber in the seams. It is nobody's. */
+export const hullPalette = () => ({ body: 0xe6dfcd, accent: 0x5d8f95, patch: 0xa9aaa8, glow: 0xffc27a, dark: 0x24272c, ...WORN_FINISH });
+/** Its repair drones' (shipkit/repairdrone.js): clean white and one service orange, at the hull and at every wreck. They are nobody's. */
+export const dronePalette = () => ({ body: 0xf1eee6, accent: 0xe27a22, patch: 0x9fa6ad, glow: 0xffd9a0, dark: 0x24272c, ...WORN_FINISH });
+
 /** Side `side`'s marking paint (its dress's): a Colonel's own marking, and each squadron mate's. Null for none. */
 export const markPaint = (side) => DRESS[side]?.mark ?? null;
 
@@ -118,8 +142,8 @@ export const TYPE_COLORS = Object.freeze({
 
 // Each coloured type's group. A boss's parts wear the boss's palette; ground targets keep their own markers.
 const TYPE_GROUP = {
-  dart: 'red', strafer: 'red', fork: 'red', anvil: 'red', gunboat: 'red', dropship: 'red', rammer: 'amber', mimic: 'amber', sniper: 'violet',
-  frigate: 'orange', minelayer: 'orange', shielder: 'green', carrier: 'gold', dreadnought: 'gold', arsenal: 'gold', leviathan: 'gold', stormfort: 'gold', organ: 'gold', droneswarm: 'gold', commanddrone: 'gold', ghost: 'gold', maelstrom: 'gold', ovarch: 'gold', ironmaw: 'gold', prism: 'gold',
+  dart: 'red', strafer: 'red', grazer: 'red', fork: 'red', anvil: 'red', gunboat: 'red', warden: 'red', dropship: 'red', rammer: 'amber', mimic: 'amber', sniper: 'violet',
+  frigate: 'orange', minelayer: 'orange', shielder: 'green', carrier: 'gold', dreadnought: 'gold', arsenal: 'gold', devilfish: 'gold', greatgate: 'gold', stormfort: 'gold', organ: 'gold', droneswarm: 'gold', commanddrone: 'gold', ghost: 'gold', maelstrom: 'gold', ovarch: 'gold', ironmaw: 'gold', prism: 'gold',
   leech: 'lime', rider: 'lime', jelly: 'pink', spore: 'pink', relay: 'green', tender: 'orange', needlefin: 'amber', veilwing: 'amber', barbshell: 'red',
   pulsedrone: 'pink', // a pulse drone pulses a shockwave, as a jelly does
   scavenger: 'red', // a scavenger's spit is bolts
@@ -140,6 +164,8 @@ export const DEFENCE_PAINTS = Object.freeze(Object.fromEntries(Object.entries({
   rogue: { body: 0x5a5c63, patch: 0xa8a496, dark: 0x303238, metal: 0x7d8088, accent: 0xd8b032, fire: 0xff5c12, glow: 0xffd23a },
   base: { body: 0xe6d9c4, patch: 0xcdbda6, dark: 0x4a443f, metal: 0x9b9186, accent: 0xb8527a, concrete: 0xbfae98, fire: 0xffb060, glow: 0xffe0b0 },
 }).map(([side, paint]) => [side, Object.freeze({ concrete: 0x8a857b, ...paint, rim: 0x2c3442, finish: 'clean', glare: 0.55 })])));
+/** What your base's own ships wear, whoever you fly for. */
+export const BASE_SHIP_PAINT = Object.freeze({ body: 0xefe6da, ...Object.fromEntries(['accent', 'patch', 'dark', 'glow'].map((k) => [k, DEFENCE_PAINTS.base[k]])), finish: 'worn' });
 /**
  * What each navy paints the vehicles it lands to attack a base (shipkit/vehicles.js): the Hegemony's a grey light enough for
  * their shapes to show on grass, with orange heat; the Compact's pale, with blue lights. `charge` runs in their coils, and they
@@ -193,3 +219,9 @@ function worn(paint, faction, role) {
   const type = typeColor(role);
   return type ? { ...palette, glow: type.hex, rim: ROLE_PAINTS[role]?.rim ?? type.hex } : palette;
 }
+
+/** What each navy paints its dropships (shipkit/dropships.js): greys, and the Compact's ivory, light enough for their shapes to show over grass and against a dark sky. */
+export const DROPSHIP_PAINTS = Object.freeze({
+  hegemony: Object.freeze({ body: 0xadafb2, accent: 0xea7426, patch: 0x868b94, dark: 0x535963, glow: 0xffa030, engine: 0xffa030, rim: null }),
+  compact: Object.freeze({ body: 0xe9e5da, accent: 0x1f5fb8, patch: 0xa6abb2, dark: 0x565e6b, glow: 0x3a9cf0, engine: 0x3a9cf0, rim: null }),
+});

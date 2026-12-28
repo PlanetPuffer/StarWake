@@ -5,7 +5,7 @@
 // War tab shows it, and the warp screen (route.js) with the choices of the route and the way you came.
 import { hashSeed } from '../core/rng.js';
 import { mapSummary, zoneOf } from './frontmapmodel.js';
-import { LEFT, along, dotsOf, homeAt, homesOn, land, legsOf, lineOn, markOf, meets, placesOf, shoreOf, spotsFor, wayOver, youAt } from './mapplaces.js';
+import { LEFT, OLD_ROAD, along, dotsOf, homeAt, homesOn, land, legsOf, lineOn, markOf, meets, placesOf, shoreOf, spotsFor, wayOver, youAt } from './mapplaces.js';
 import { SHAPES } from './mapshapes.js';
 import { TONES, WORLDS, symbolOf } from './mapsymbols.js';
 
@@ -49,6 +49,7 @@ function world(x, y, r, look, [base, shade, mark], to) {
   const disc = node('g', { 'clip-path': `url(#${id})` }, g);
   node('circle', { r, fill: base }, disc);
   if (look === 'band') node('rect', { x: -r, y: -0.12 * r, width: 2 * r, height: 0.42 * r, fill: mark }, disc);
+  if (look === 'belts') for (const [y, h] of [[-0.62, 0.16], [-0.24, 0.3], [0.3, 0.2], [0.68, 0.12]]) node('rect', { x: -r, y: y * r, width: 2 * r, height: h * r, fill: mark }, disc);
   if (look === 'sea') node('path', { d: `M${-r} ${-0.1 * r}Q${-0.4 * r} ${-0.55 * r} ${0.1 * r} ${-0.1 * r}T${r} ${-0.2 * r}V${0.25 * r}Q${0.3 * r} ${0.6 * r} ${-0.2 * r} ${0.25 * r}T${-r} ${0.3 * r}Z`, fill: mark }, disc);
   if (look === 'cap') node('path', { d: `M${-r} ${-0.5 * r}Q0 ${-0.2 * r} ${r} ${-0.5 * r}V${-r}H${-r}Z`, fill: mark }, disc);
   if (look === 'spots') for (const [cx, cy, rx, ry] of [[-0.35, -0.3, 0.26, 0.2], [0.2, 0.35, 0.2, 0.15], [-0.5, 0.35, 0.12, 0.12]]) node('ellipse', { cx: cx * r, cy: cy * r, rx: rx * r, ry: ry * r, fill: mark }, disc);
@@ -143,6 +144,9 @@ function draw(parent, w, h, view, ship) {
   ground(0, 0, GROUNDS.compact.near, 'compact');
   ground(-lane, 0, GROUNDS.compact.far, 'compact');
   ground(lane, w, GROUNDS.hegemony.far, 'hegemony');
+  // The Starwake's old road, under all that has come since: the one line the war does not move.
+  const [from, ...bends] = OLD_ROAD.map(([x, y]) => `${n1(x * w)} ${n1(y * h)}`);
+  node('path', { class: 'war-map-road', d: `M${from}C${bends.join(' ')}`, fill: 'none', stroke: '#ffc98a', 'stroke-width': 3.5 * k, opacity: 0.3 }, svg);
   // Its ends are under the two strips, short of the map's edges.
   const line = (at, attrs) => node('path', { d: pathOf(down.slice(1, -1).map((y) => [at(y), y])), fill: 'none', stroke: INK, ...attrs }, svg);
   if (was) line(was, { class: 'war-map-was', 'stroke-width': 1.5, 'stroke-dasharray': '3 6', opacity: 0.5 });

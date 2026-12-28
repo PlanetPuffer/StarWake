@@ -74,6 +74,11 @@ async function drawn(sim) {
   const { createHud } = await import('../src/ui/hud.js');
   const { PerspectiveCamera } = await import('three');
   const root = document.createElement('div'), hud = createHud(root);
+  const wash = root.querySelector('.entry-wash').style;
+  hud.setEntry(1, '#7e9ab2');
+  assert.deepEqual([wash.opacity, wash['--cloud']], ['1.000', '#7e9ab2'], 'the cloud over your base has the hour\'s tint');
+  hud.setEntry(0);
+  assert.deepEqual([wash.opacity, wash['--cloud']], ['0.000', '#ffffff'], 'and any other its own');
   const camera = new PerspectiveCamera(70, 1280 / 720, 0.1, 1e6);
   camera.updateMatrixWorld(true);
   const view = { poseOf: (x) => ({ position: x.flight.position, quaternion: x.flight.quaternion }) };

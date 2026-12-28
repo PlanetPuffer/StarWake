@@ -13,6 +13,9 @@ import { DT, controls } from '../simkit.js';
 import { nextPart } from '../../src/sim/battlenext.js';
 import { ENGINE, open } from '../../src/sim/capitalraid.js';
 import { createBoard, messageFor } from '../../src/ui/messages.js';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const DPS = 40, SHOT_EVERY = 0.25, SPEED = 90, OFF = 200, REACH = 320, ROUND = 450, ROUND_TIME = 60;
 

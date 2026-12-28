@@ -59,7 +59,7 @@ rebuilt.
   bank that stops nothing. The look's twelve sides are shared out among the eight; its three gates are part of their section, shut
   in a fight: a way in is a section broken or not built. A wall stops vehicles and their flat shots; it never stops a ship or your
   fire.
-- **Three landing grounds** outside, each facing two or three sections, are kept bare. An enemy squad always comes from one of
+- **Three landing grounds** outside, 260 to 300 from the wall's line (125 to 135 till `cairn-wider`, §13), each facing two or three sections, are kept bare. An enemy squad always comes from one of
   these, so where you build matters.
 - Moving anything, whole or broken, to another free spot that takes it is free, at any time but in a fight.
 
@@ -80,7 +80,7 @@ fire grow with the sector at a wingman's half rate (`wingGrowth`), so a gun keep
 | Radar station | 800, 3,000, 8,000 | none: who. I: how many (from stage 4 also space, ground or both). II: which landing grounds. III: told a sector sooner |
 | Builders' yard | 1,500, 5,000, 12,000 | what is broken mends itself for nothing: one thing every 3, 2, 1 sectors cleared |
 | Gunnery school | 1,500, 5,000, 13,000 | the base's guns fire 8, 16, 25% faster |
-| Beacon | 2,000, 6,000, 14,000 | once an attack, as the tower falls under half: 2, 3, 4 friendly ships, by themselves |
+| Beacon | 2,000, 6,000, 14,000 | once an attack, as the tower falls under half: 1, 2, 3 friendly ships, by themselves |
 | Medical bay | 1,000, 3,500, 9,000 | a defending ship shot down flies again, once a fight: after 60, 45, 30 s |
 
 - **The yard** *(Owner: the city repairs itself)* counts sectors **cleared**, over runs, saved, and only while something is broken
@@ -88,7 +88,7 @@ fire grow with the sector at a wingman's half rate (`wingGrowth`), so a gun keep
   thing you mark to be next: guns, wall, ships and buildings alike, but nothing that could not be fixed by paying (Homes broken
   allow four). Broken itself, it stops till you pay for it. Paying still mends at once. What is next stands in scaffolding, with
   small cranes.
-- **The Beacon's ships** warp in as a beacon wing does (`arrive`), but always 2, 3 or 4, over the eight, in the base's paint for
+- **The Beacon's ships** warp in as a beacon wing does (`arrive`), but always 1, 2 or 3, over the eight, in the base's paint for
   every pilot, with no timer and no button. They fight as the defending ships do (below), but
   stay out when hurt.
 - **Broken, the last four give nothing** till fixed, in the middle of a fight too.
@@ -112,6 +112,8 @@ fire grow with the sector at a wingman's half rate (`wingGrowth`), so a gun keep
 | Beam tower | 1,400 | both | the longest, hardest single shot | `beamtower` |
 | Shield dome | 3,000 | neither | covers about a third of the town until worn down | `generator`, `domes.js` |
 
+*(Changed by §12a, not yet built: own as many as you like, and nearly every spot takes every defence.)*
+
 **The rest**
 
 | | I, II, III | What it gives |
@@ -131,8 +133,8 @@ it earns credits *(Owner)*, but for the trade port, which the owner added on 26 
   further than 500 from the tower (in space, from the way down). That is a mind of their own (`baseThink`, asked before
   `guardThink`): as `sim.station`'s guards they would turn back at `STATION_GUARD`, 320, short of the dropships, and hold your
   wing there with them.
-- **Their fire is one number for all of them**, `BASE_SHIP_FIRE`, 0.75 of a wingman's to begin with: eight then land what six
-  would. More places mean a base that lasts longer, not one that fights without you.
+- **Their fire is one number for all of them**, `BASE_SHIP_FIRE`, and what an attack's dropships take of it another, `SHIP_ON_FORCE` (§13, PR 9):
+  they are there for what flies. More places mean a base that lasts longer.
 
 **What a run earns** (`tests/economykit.js`, every sector cleared, combo 1.5, a boss in every other sector after the first, as
 `BOSS_ODDS` has it; twists, battles and rescues left out):
@@ -264,7 +266,7 @@ nothing, and a poor base would be the clever one)*. Hull and damage scale as eve
 
 | Sector (past 14 the pay goes on, the dropships stay 8) | 5 | 6 | 8 | 10 | 12 | 14 |
 |---|---|---|---|---|---|---|
-| Dropships, `min(8, 3 + ⌊(s − 4) / 2⌋)` | 3 | 4 | 5 | 6 | 7 | 8 |
+| Dropships, `min(8, 3 + ⌊(s − 4) / 2⌋)`; as built, `min(5, 3 + ⌊(s − 4) / 2⌋)` (§13) | 3 | 4 | 5 | 6 | 7 | 8 |
 | Vehicles, three each | 9 | 12 | 15 | 18 | 21 | 24 |
 | Won, `battlePay` (credits) | 750 | 950 | 1,350 | 1,750 | 2,150 | 2,550 |
 
@@ -374,7 +376,7 @@ and ships destroy, the Beacon's among them, counts for the win and pays nothing,
 
 **If you are shot down, end the run or close the page while defending** *(Ruling, or dying would be a way to save the tower)*:
 with the tower under half its hull, it falls (§6). At half or more it stands, and what is left of the enemy fights on without you:
-§5 with `F` 2 for each dropship still loaded or to come, ⅔ for each vehicle alive and 2 for a cruiser still standing (its gun
+§5 with `F` shared evenly over its dropships, for each still loaded or to come, a third of that for each vehicle alive and 2 for a cruiser still standing (its gun
 fires on), never more than the whole attack skipped, added to what is broken already. `F` 0, only fliers left, breaks nothing
 more. The pause screen says `Leave now and the tower falls` as it does for a battle (`leavingLoses`).
 
@@ -382,13 +384,18 @@ more. The pause screen says `Leave now and the tower falls` as it does for a bat
 
 | Limit | |
 |---|---|
-| Idle pilot in the air, everything built, sectors 8 and 12 | loses the tower or their ship at least 9 times in 10 |
-| Everything built, pilot not firing | destroys at most 55% of the force; Homes I, the free guns and four more, at most 30% |
+| Everything built, its ships too, pilot not firing, sectors 8 and 12 | wins 18 to 20 of 24 *(Owner, 26 December 2026; it was: destroys at most 55% of the force, and the tower falls)*; without its ships 10 to 14 |
+| Idle pilot in the air, a base usual for the sector, 8 and 12 | loses the tower or their ship at least 9 times in 10 *(it was: with everything built)* |
+| Homes I, the free guns and four more, pilot not firing | destroys at most 30% of the force |
 | The two free guns only, sector 5, average pilot | wins at least 65 in 100 |
 | A base usual for the sector: weak, average, good | 50, 80, 95 in 100 at least |
-| Everything built, average | at most 95 in 100, and at least 40% of the force is the pilot's own |
+| Everything built, average | wins at least 90 in 100 *(it was: at most 95)*, and at least 40% of the force is the pilot's own |
 | Each stock ship with each first gun, good pilot, usual base | wins at least 80 in 100 |
 | An average pilot's fight breaks, on average | no more than skipping it breaks, or one thing where that is less: going has its pay on top |
+
+The owner, 26 December 2026, told that the base won 22 of 24 fights with nobody firing and that the limit was 55% of the force: "Just FYI, if all is
+bought, then we need to make it win 18-20 fights without me. There is a reason for the upgrades we are spending so much on, right?" So everything
+built may hold alone; every smaller base still needs its pilot, and only what the pilot or their wing destroys is paid.
 
 *Everything built* has sixteen ships, the Gunnery school, the Beacon and the Medical bay at III (the ships and the bay from stage
 4), and what the base destroys is by guns and ships alike. A limit missed is put right there first: the ships' fire
@@ -399,7 +406,7 @@ more. The pause screen says `Leave now and the tower falls` as it does for a bat
 *(Owner)* The base fights by itself; its tower cannot fall. Settled the moment another card is taken (`baseattack.js`
 `settleAlone`), from the attack's own fork, so the same run always gives the same result.
 
-- **Force** `F` is twice the dropships. **Guard** `G` is the sum of what stands: a small defence 1, a big one (missile and flak
+- **Force** `F` (`forceAt`) is 8, 12, 16 at sectors 5, 8, 12, 16 at most: twice the dropships there were before they came shielded and fewer (the table below was reckoned with one dropship less a sector). **Guard** `G` is the sum of what stands: a small defence 1, a big one (missile and flak
   batteries, rocket carrier, beam tower, dome) 2, each 1.25 and 1.5 times at levels II and III; a wall section 0.25 a level; a
   ship 1.5, by level too, but only the eight best; Beacon and Medical bay 1 a level, tower armour 2 and 3 at II and III. The
   Gunnery school makes the defences' sum 1.08, 1.16, 1.25 times as much.
@@ -535,9 +542,9 @@ ms today, the fullest fleet battle 5.8; the rough base added about 0.6.
 
 | Scene, new in `gpuframe` | Limit on High |
 |---|---|
-| `base`: everything built, from the strip and from over the wall, 8 ships standing by the strip (the rest are inside the Hangar) | 8 ms |
-| `basefight`: that with 12 vehicles, 3 dropships, 8 fliers, 8 ships and the Beacon's 4, smoke and a dome | 10.5 ms |
-| `basespace`: the planet, cruiser, 4 dropships, 8 raiders, 8 ships and the Beacon's 4 | 8 ms |
+| `base`: everything built, from the strip and from over the wall, 8 ships standing by the strip (the rest are in the Hangar's halls) | 8 ms |
+| `basefight`: that with 12 vehicles, 3 dropships, 8 fliers, 8 ships and the Beacon's 3, smoke and a dome | 10.5 ms |
+| `basespace`: the planet, cruiser, 4 dropships, 8 raiders, 8 ships and the Beacon's 3 | 8 ms |
 
 - The town is one mesh a quarter (four), all it can grow by inside them, scaffolding and cranes one draw, the wall one a section,
   a defence one draw as today; trees get a cheap far shape. Broken is a second colouring of the same mesh and one pooled smoke,
@@ -582,9 +589,9 @@ raids, siege walkers landing (planet fights' §1), paint and gardens.
 
 ## 11. What must be drawn
 
-The plateau with **level ground (25 degrees at most) at least 180 deep past the wall on three sides** for the landing grounds:
+The plateau with **level ground (25 degrees at most) at least 290 deep past the wall on three sides** (180 till `cairn-wider`, §13) for the landing grounds:
 in the chosen look (`docs/mockups/home-look/`, its pictures `states.jpg`, `buildings.jpg`, `map.jpg`, `strip.jpg`) the wall runs
-217 to 306 out and the land reaches 495 to 526 there. `baseplan.js` takes its numbers from that folder's `places.js`;
+217 to 306 out and the land reached 495 to 526 there (672 to 688 now). `baseplan.js` takes its numbers from that folder's `places.js`;
 `land-check.mjs` prints them. To change in the build: the Medical bay's sign must be no cross (it is too near the Red Cross's,
 which the law keeps for them), and the start on the strip must show the drop beyond its end. Tower: whole, burning, falling,
 scaffolded, two armours. Wall section: bank, three levels, broken. Nine buildings at three levels, broken; scaffolding and small
@@ -635,6 +642,189 @@ PRs 5 and 6 are reached by debug keys alone until 7, so main never holds half an
 | 11. Both, either way round | the two legs in one (`foldLeg`, the base's roster and what it has used in it; its ships behind you through the clouds, down or up), the climb folded to `space` for a `fight` (`main.js`), the ceiling shut till the ground is clear, `first` drawn on the card's fork, the odds of §4, tuning over all three | `basefight.test.js`, for each order: nothing lost, used or broken in the first leg is back in the second; the dropships of the two legs add up to the table's and one; the pay the same. Ground first: the split of §4's table, no way up before the ground is clear and one after, those in orbit wait for you however long you take, one past you breaks one thing and never the tower, shot down up there counts those still waiting. `baseattack.test.js`: over many seeds half each, no other draw moved. A planet's own climb still goes to `orbit` (`simtrace` clean). `basefight.mjs --kind both --first space,ground` for §9's two orders side by side, bands for each; `basepace` over 40 runs; the owner's look |
 
 Each stage makes a minor version. Stage 3 is the longest: plan on it being half the project.
+
+## 12a. The store: what you own and what stands
+
+*(Owner, 26 December: "we can buy as many as we want of each type, and put it on any slot right? Same goes for the ships, we can have say abc equipped to
+fly when attacked right?"; to my outline of it: "Agreed on the inventory.")* Design only. What is marked Owner was in that outline; the rest are Rulings.
+It is built after the defending ships (`base-ships`, PR 9), whose `sim/base.js` and `sim/baseships.js` it changes. It replaces, in §2, the zones of the
+defences, "a whole thing can be moved, not sold" and the limits on *buying*; in §5, that the eight *best* ships count in a skipped attack; in §8, "16 at most, in the order bought". Pictures:
+`docs/mockups/base-store/store.jpg` (`draw.mjs` beside it draws them again over the real game).
+
+### The rules
+
+| Rule | Why |
+|---|---|
+| **Own as many defences as you like; the Homes, the Power station and the Workshop limit how many stand.** Putting in and taking out is free, levels are kept *(Owner)* | the answer to who attacks is then a choice, not a purchase |
+| **Any defence on any spot, but two** *(Owner)*: the wall's top takes flak gun, field gun, point defence and beam tower; the shield dome's generator stays inside | the wall's heads are narrow; a dome outside the wall would cover what comes |
+| **Buying straight onto a spot is one click.** A price in a spot's list buys and places; a price in the store's own list buys into the store. A click on a row's name only tells of it | the simple case is shorter than today's two clicks |
+| **Whatever stood there goes into the store**, whether what comes is bought, from the store or dragged from another spot | one rule for all three; no click loses anything |
+| **Broken stays broken in the store**, and only whole things go from it onto a spot. What stands broken may be moved to a free spot, as now, or into the store, but not onto a taken spot | else taking down and putting back is a free mend |
+| **It can be fixed there at the same price, improved, and mended by the Builders' yard.** The yard does everything else first, the store last, the cheapest first in each; a mark goes before all | a free mend should first be a stronger base |
+| **`Fix all` is for all that is broken but the store**, ships too (only ships that were on duty can be broken). The store is fixed one by one | the button answers "is my base whole"; its price must not grow with spares |
+| **An attack, a skipped one and the tower's fall break only what stands and who is on duty. The store and the reserve are never hit** | owning more must never cost more |
+| **Taking guns down before an attack is allowed; it does not pay** | measured, below |
+| **Anything in the store can be sold for a quarter of all it cost**, broken or whole, asked once more; what stands broken can be salvaged where it is, as now. No buildings, walls or armour | one number, the one salvage has; so low that trading guns is no game |
+| **A section of wall that falls breaks the gun on it, as now.** That gun can be taken into the store and fixed there without its section | it cannot go back up till the section stands |
+| **The two free guns are guns like any other.** A free one at level I cannot be sold; improved, it gives a quarter of what improving cost | they were never paid for |
+| **Homes, Power station or Workshop broken: what stands stays and works, and can still be moved or changed one for one.** An act is refused only if it takes the number that stand, or the number that stand whole, above both what is allowed and what it was. So nothing more goes up, and a whole gun cannot take a broken one's place past the limit: fixing in the store is no way round. Fixing in place as now | the owner's rule, "what stands keeps working" |
+| **Closed from `Go` till the fight is over, and in the dock while a run is on (it shows, as now). Open in the dock, on a visit, and before you go to defend** | by then the Radar has said where they land: moving a gun there is what it is for |
+| **What comes, and how strong, goes by the sector and the war; never by the store.** Only *whether* one comes asks that you own something, and there the store and the reserve count (`worthTaking`) | or an empty base with a full store would never be attacked |
+| **The town grows by all the defences you own**, the store too (`grownBy`) | else houses vanish as you take a gun down |
+
+**Ships: one line, in the order they take off.** Own as many as you like, with a Hangar or without *(Owner)*. **The first whole ones in the line are on
+duty, as many as the Hangar has places (2, 4, 8, 16); the rest are in reserve.** Eight at most fly at once; the next goes up as one falls. So there is no
+mark to set, and none to go wrong in the save.
+
+- A broken one is passed over and the first in reserve steps up by itself; fixed, it has its old place again.
+- `Put on duty` gives a reserve ship the last place on duty, and who had it becomes the first in reserve; `To reserve` is the same the other way. With
+  places to spare all are on duty and neither shows.
+- **A broken ship is neither on duty nor in reserve.** With the Hangar whole, or none built, any ship can be fixed, however many you own.
+- **Hangar broken:** its places count as built, so who is on duty stays, reserves and new ones step up; but no ship can be fixed while two or more are whole, as now.
+- A skipped attack reckons with the first eight on duty, those who would fly first, not the best eight as now: the line decides in both.
+- Reserve ships are under cover: not drawn, not hit, not in a skipped attack.
+- A ship keeps its look wherever it stands in the line. Today its look goes by its place (`drawnAs(i, level)`), so moving it would repaint it: it is saved
+  with a number of its own, one more than the highest in the line for a new ship.
+
+**The Garage's vehicles** (`2026-12-26-ground-war-design.md`, 13d) are the same line: the first whole ones that fit its 2, 4 or 6 places are on duty, a heavy one takes two,
+and one that does not fit is passed over for the next that does.
+
+### Every gun in every place
+
+Each new pair was fired in the sim from each spot, alone, at every way's stop before the wall, the landing grounds, three points at the tower's foot, and a
+flier over each landing ground (`baseSim`, walls at III, 14 s each). Your guns' shots pass your walls and houses (`capitalEntry`, `own`) and stop only at the
+tower and the ground. Every gun is narrower (9.2 at most) than its spot (11 to 13), so ways, wall and strip stay as clear as they are.
+
+| New place | Of what is in its reach it hits | Must be mended |
+|---|---|---|
+| Inside: field gun, point defence, beam tower, rocket carrier | field gun 44 of 62, rocket carrier 77 of 105, beam tower 66 of 105 (on the wall today: 67 of 101): the tower hides nearly all the rest | **rocket carrier** |
+| Outside: flak gun, point defence, smoke gun, missile battery, flak battery, beam tower | flak gun 38 of 39 on the ground (it fires steeply at fliers, everywhere), both batteries all, beam tower 55 of 68 | none |
+| By the strip: field gun, siege mortar, repair rig, rocket carrier, missile battery, flak battery, beam tower | mortar and both batteries all, rocket carrier 32 of 47, beam tower 23 of 47, **field gun 1 of 12** | **field gun, rocket carrier, repair rig** |
+
+- **Field gun by the strip.** The ground on that side lies up to 7 lower than the town, and its flat shot meets the rise. Stood 8 higher it hit all seven
+  places tried. Mend: its shell goes up and comes down as the flak gun's does (`flakLow`, `fallTo`), by as much as clears the ground on its way: `riseOver`
+  looks along the wall only and must look along `terrain.surfaceAt` too. Not a taller stand: every gun there would be on it.
+- **Rocket carrier: it fires at what stands behind the tower**, and all twelve rockets end in the terraces: 1 to 5 such targets from each inside spot, and
+  some from four of today's outside ones. Mend: `straight: true` in `GUNS.rocketcarrier`; `foeOf` then leaves such a foe to others.
+- **Rocket carrier and repair rig by the strip drive over the pads** (within 3 and 0 of a pad's middle), through the ships that stand there. Mend: the pads shut
+  to what drives (`gen/baseplan.js`; as built the aprons whole: `onApron`, §13).
+- **A repair rig at s1, s2 or s3 comes only to the strip's own spots**: the strip's cutting shuts it off from the town. At s4 it comes to w1, w7, w8 and o6.
+  No fault; the card of a rig that stands at the first three says `From here: only what stands by the strip`.
+- **Not tried:** a smoke gun outside, and point defence inside or outside, against real shelling. By their reach (375 and 250) they cover the wall beside them.
+
+### Is one gun the answer to everything?
+
+Everything built, 26 of one gun at III (on the wall's eight: what may stand there), nobody firing, 8 fights each, on main of 26 December. The base's
+strength alone is being raised elsewhere (18 to 20 of 24), so what counts is each beside the first row:
+
+| Guns | Of the force destroyed, sector 8 and 12 | Things broken | Price of the guns |
+|---|---|---|---|
+| **The mixed base** (`BASES.full`) | **59% and 39%** | 2.6 and 3.3 | about 133,000 |
+| Flak guns | 60% and 45% (won one of 16) | 12.5 and 15.0 | 42,900 |
+| Rocket carriers, field guns on the wall | 38% and 28% | 2.4 and 2.9 | 106,700 |
+| Siege mortars, field guns on the wall | 38% and 28% | 2.8 and 3.1 | 77,000 |
+| Pop-up guns, beam towers on the wall (two more than allowed) | 34% and 22% | 13.1 and 13.3 | 111,100 |
+| Missile batteries, flak guns on the wall | 24% and 16% | 14.4 and 14.3 | 102,300 |
+
+- **What holds against one gun:** the attack is fliers, dropships and vehicles at once, and no gun but the flak gun does well at all three; beam towers, domes
+  and rigs have limits of their own.
+- **The flak gun is the doubt.** Twenty-six of the cheapest gun destroy as much as the mix, though four times as much breaks. It is hardly the store's doing (it
+  may stand on 20 of 26 today), but the store makes it easy. If it still holds when this is built, its `fire`, or its worth against dropships, comes down. No
+  new limit by kind: that is a rule the player would have to learn.
+
+### What the save holds
+
+```
+progress.base = {
+  …,                                                       // spots, lots, walls, tower, quiet, yard, fell, starts as they are
+  store: [ { id: 'fieldgun', level: 3 }, { id: 'flakbattery', level: 1, broken: true }, … ], // `free: true` goes with a free gun
+  ships: [ { ship: 'nightjar', level: 3, look: 4 }, … ],   // any number; the line itself. `look`: its own number, for good
+}
+```
+
+- **Old saves lose nothing, and need no version number.** No `store`: an empty one. A ship without a `look` gets its place in the list, which is what it is drawn
+  by today. Every spot a gun was allowed on still takes it.
+- `mergeBase` puts into the store what it now pays back, a defence that can stand nowhere. A seventeenth ship stays in the line. `paidBack` remains for buildings
+  alone. **It takes nothing down for being over a limit**, as now: Homes broken or salvaged leave more standing than they allow, by the rules. Limits bind acts, not saves.
+- Keys: `store0` on, by place in the list, as ships have. Every act that takes a thing out of either list, or moves one in it, carries the yard's mark along
+  (`marked` does so today for a ship salvaged only).
+
+### The screen
+
+The map and the one panel beside it, as they are. No new page, and no column for the store (tried: with a spot picked the store then stood on the screen
+twice). The panel is 340 wide, not 300; the map loses 3% at 1600 by 900 and nothing at 1280 by 720, where its height sets its size.
+
+- **The top line:** `Defences 9 of 18`, then two buttons: `Ships 8 of 8 on duty`, `In store 7`. The store is also what the panel shows with nothing picked.
+- **Every list has the same two parts in the same order: `In store`, then `For sale`.** A row: sign, name, gold dots for the level as on the map, `×2` for two
+  alike (kind, level, whole or broken), and under it what it hits, as now. One button at the right: gold `Place`, rose with the price, or `Fix 250`. Where it
+  cannot be done, the reason stands in the button's place, as now (`Needs Power station II`).
+- **Nothing picked:** what stands broken first, as now; then all of the store; then all twelve on sale, bought into the store. What was just bought is picked
+  up at once, its places lit. With nothing in store, `Nothing in store.`
+- **A spot picked:** what is in store for it, then what is sold for it. A spot of the wall says `On the wall: light guns only`, so that nobody misses the rest. A
+  taken spot shows its gun as now (`Improve`, `Fix`) with `Take down`, then the same two lists; `Place` changes them.
+- **Something from the store picked:** its places light up, free ones as a full ring, taken ones dashed; it hangs at the pointer. `Pick a lit spot. On a dashed
+  one, the gun there goes into the store.` Lit is only what the rules above allow (`movesFor`): with no room left (18 of 18) the dashed
+  ones alone. `Improve`, `Fix`, `Sell for 550`.
+- **By mouse:** click, or drag: panel to spot, spot to spot, spot to panel to take it down.
+- **By keys:** as now, and `T` takes down what is picked; `S` sells or salvages. Enter on a row does what its button does; on one of the store's own, with nothing
+  picked, it picks it up: the arrows then go over the lit places only, Enter puts it down, Esc keeps it. `Tab` goes from the top line to the map to the panel.
+- **The ships:** numbered in the line's order, then `Broken`, then `In reserve`, each with `Put on duty`, then `For sale`. The picked one opens where it is: an
+  arrow up and one down, `To reserve`, `Improve`. Drag one up or down, or hold Shift and press an arrow. With sixteen on duty a thin line after the eighth says
+  `Next, as those fall`.
+- **Mid-run in the dock** it shows all of it, with no buttons, as now.
+
+### What to touch
+
+- `sim/base.js`: `ZONES` widened, all but the wall's row and the generator's. `newBase`, `placeOf`, `thingAt`, `put`, `record`, `marked` know `store0`. `keysOf` stays all
+  that is owned; new `onDuty(base)`, the keys of the ships on duty in turn, and `standingOf(base)`, what an attack may reach: spots, lots, walls, armour, `onDuty`. `over` goes from `buy`
+  at `store` and at `ship`; for a spot it gets what is replaced and holds the two counts of the rule above, all defences and each kind with a limit, in `buy`, `move` and `fix` alike. `ACTS`: `move` takes a store key as `at`, and `store` or a taken spot as `to`; `buy` at `store` or a taken
+  spot; `salvage` a whole thing in the store; new `line` (`{ at: 'ship5', to: 2 }`). `fall` goes by `standingOf`; `fixOrder`, `brokenIn` and the yard's first round by
+  `keysOf` without the store's; `fix` of a ship asks the Hangar only while it is broken. `movesFor`
+  gives the taken spots as well. `mergeBase`; `sceneOf` passes `store` and who has which berth.
+- `sim/baseattack.js`: `standing`, `guardOf`, `drawBroken` by `standingOf`, `flown` the first `UP_MOST` of `onDuty`; `worthTaking` by `keysOf`, as it is.
+- `sim/baseships.js`: `createBaseShips` takes `onDuty` in turn: berth, `keeps` and beat by the place on duty, `broken` still by the place in the line; `drawnAs` by `look`.
+- `gen/baseberths.js`, `render/base/parked.js`, `render/base/showing.js`, `berthsIn` in `render/base/build.js`: berths by the place on duty; the burnt ones on what berths are left. There are sixteen, and `berthOf`
+  fails past them: it must never be given a place in the line.
+- `gen/baseplan.js`: `onApron` in `drivable`; `grownBy` counts the store, and takes a state without one (`BASE_STATES`). `sim/baseguns.js`: `GUNS.rocketcarrier.straight`, `fieldgun` by `riseOver`. `sim/world.js`: a field gun's
+  falling shell, beside `flakLow`.
+- `ui/basemodel.js` (`panelOf`, `offers`, `shipOffers`, `lineOf`, `roomLine`, the `top` of `baseMapModel`), `ui/basemap.js` (`draw`, `drop`, `startMove`, `perform`, the pointer and key handlers), `.bm` in
+  `index.template.html` (`#visit .bm` is 340 already).
+- The Garage, if it is in first: `vehicles` as the ships' line; if not, its PR uses `onDuty`.
+
+### Tests
+
+Written first, in the files that are there:
+
+- `base.test.js`: buying to the store past every limit; store to spot, spot to store, spot to a taken spot, each keeping level, `free` and `broken`; after 2,000 random acts
+  nothing owned is lost or doubled; nothing broken goes onto a spot; no act on a base at its limit raises the count; Homes broken: whole for whole works, one more does not, nor a whole one for a broken one; seventeen ships and one broken: it can be fixed; a gun
+  off a fallen section is fixed in the store; sold for a quarter, a free one at I not at all; `Fix all` leaves the store; the yard does the store last; the mark follows its
+  thing through every act; `fall` spares store and reserve; who is on duty at each Hangar level, with broken ones in the line, and after `line`.
+- Old saves: each of `BASES`, with ships, through `mergeBase` as today but for `store: []` and `look`, and the same again the second time; what had no home is in the store; an over-full base
+  with its Homes broken, or salvaged, stays standing.
+- `baseattack.test.js`: 400 skipped attacks never name a store key or a reserve ship; the attack on a base with a full store is the same, card for card; an empty base with a full
+  store is still attacked; **on the full base, taking the guns down first costs more to fix than leaving them.** (Ships cannot be put away while there are places for them.)
+- `baseships.test.js`: they go up in the line's order; of twenty owned, sixteen on duty, four never fly.
+- `baseguns.test.js`: `spotFor` takes the first area that has a gun, which widening `ZONES` changes: name the spots. New: **every gun, from every spot it may stand on, hits what
+  its table says it hits**; a field gun from s1 to s4 hits each way's stop in its reach; a carrier never picks what is behind the tower; nothing drives over a pad.
+- `basemap.test.js`: one click from a price to a gun that stands; the same acts by keys; two alike are one row; the reason in the button's place; the ships' line by Shift and
+  arrow; nothing to press while `readOnly`.
+
+### What to measure
+
+- **Taking the guns down first** *(measured on `base-ships`, 400 skipped attacks each, mean cost to fix)*: everything built with 16 ships 1,900 as it stands, 6,400 with
+  the guns away; a middle base 650 and 2,600; after a tenth run 590 and 1,440; the first small one 280 and 400. Again once the attack's sizes are in.
+- **"Everything bought", for the owner's 18 to 20 of 24,** means every *place* full of the best at III: 26 defences with the limits of the Power station and the Workshop used up, the
+  wall, the tower and the buildings at III, sixteen ships on duty, the Garage's six places. What lies in the store counts for nothing. `BASES.full` is that mix but for one of its
+  three rigs and its ships: settle once, by measuring, which gun stands where.
+- `basefight.mjs --hands away --bases full --sectors 8,12 --seeds 1-24`, and beside it the same base with one gun everywhere, a row for each kind (the tool needs a new `--all <gun>`; `--plus` only
+  adds). **No base of one gun may win more than the mixed one.** With ten guns and an average pilot at sector 8 *(12 fights each)* all won here: the mix with 0.8 things broken,
+  the others 1.7 to 3.0.
+- `basebands*.test.js` hold as they stand. `withMore` spreads over more spots now, so earlier `--plus` figures cannot be set beside new ones.
+- `basepace.mjs`: what a skipped attack costs a base with nothing in store and no reserve must not change.
+- Drawing: no draw more in the scene. The panel with 40 different things in store redraws in under 8 ms.
+
+**Size:** two PRs, both full tier, each a minor version. First the rules, the save, the ships' line and the mended guns, on today's screen (about 550 lines with tests), safe alone: more is
+on sale for each spot, and a gun can be put on a taken one. Then the screen (about 500).
 
 ## 13. Built
 
@@ -784,7 +974,7 @@ Rulings:
 
 - **A gun of yours fires as its pilot's side does** (energy, kinetic or acid); with no side, kinetic. Its hull is the same whoever you fly for.
 - **The sector makes a base gun stronger as it does a wingman**, at half the raiders' rate (`wingGrowth`), hull and damage both.
-- **The field gun's first numbers**: reach 380, a shot every 3 s for 32, at 420. **The siege mortar's**: reach 700, no nearer than 60,
+- **The field gun's first numbers**: reach 380, a shot every 3 s for 32, at 420. **The siege mortar's**: reach 700 (830 since `cairn-wider`), no nearer than 60,
   every 6 s for 45. Its blast and what it does are PR 6's, below.
 - **A pop-up gun's shell and a carrier's rockets fall when their mark is on the ground**, so that they clear the wall.
 - **A base's smoke gun lays one cloud at a time over what is being hit**; raiders lose what is in it, your guns see out of it.
@@ -806,27 +996,27 @@ Measured: `gpuframe` on High, everything built, eight fliers and three dropships
 
 Where this differs from §4, this holds. Numbers are in `basefight.js`, `vehicles.js`, `baseguns.js` and `groundcrew.js`.
 
-- **Bigger**: a dropship more at every sector, `min(8, 4 + ⌊(s − 4) / 2⌋)`: 4, 6, 8 at 5, 8, 12 (§4's split of "both" is one more too).
-  The first comes 20 s after you, a lot every 100 s, or 48 s after the last is gone. **Two that come together land on different grounds.**
+- **Bigger**: a dropship more at every sector, `min(8, 4 + ⌊(s − 4) / 2⌋)`: 4, 6, 8 at 5, 8, 12 (§4's split of "both" is one more too);
+  3, 5, 5 since `dropship-shields`. The first comes 20 s after you, a lot every 95 s (100 before), or 60 s (48 before) after the last is gone. **Two that come together land on different grounds.**
 - **Raids on the base itself** (`RAIDS`): as many raids as there are lots of dropships, a group of fliers each (two from sector 7), one after another
   from the start and ahead of the groups that come for you, go for the tower, a gun and a building in turn. So at 12 the last lots come with none.
-  Each raid drops 12 shells between them (16 at 12) of 60, as a siege gun's: a shot, yours or point defence's, brings one down,
+  Each raid drops 12 shells between them of 60, as a siege gun's: a shot, yours or point defence's, brings one down,
   a dome stops it, smoke spoils its aim. Then they fight as the others do. One you hit turns on you for 4 s. They are what a fight costs whoever
   flies it: an average pilot shoots nearly every dropship down before it lands, so nothing a squad does ever reached him.
 - **Numbers**: a dropship 1.75 times an ordinary one's hull; vehicles 150, 110, 110, all growing at the raiders' own rate. A tank's shell 20, a siege
-  gun's 50 every 5 s. Fliers every 20 to 30 s, not 16 to 24. Smoke hides guns and buildings from vehicles too, never the tower.
+  gun's 50 every 5 s (0.6 of that since `dropship-shields`). Fliers every 20 to 30 s, not 16 to 24. Smoke hides guns and buildings from vehicles too, never the tower.
 - **Your guns lay on what you shoot.** They turn to a dropship or vehicle you have hit before one nearer, and for 8 s do 0.65 of their damage to it, 0.05
-  to the rest (`SPOTTED_FIRE`, `BASE_FIRE`); a flier takes them whole. With one number no setting let the base do its part of a fight you fly and
+  to the rest (`SPOTTED_FIRE`, `BASE_FIRE`; 0.45 and 0.045 since `dropship-shields`, and see PR 9); a flier takes them whole. With one number no setting let the base do its part of a fight you fly and
   yet fall when nobody does. **Shown**: a broken ring in your side's colour round what they lay on, for as long as they do; the first time, the comms say
   `YOUR GUNS FIRE AT WHAT YOU HIT`.
-- **The tower**: a hit does a quarter while you fight whoever fired it (hit in the last 25 s), 1.3 times its damage from one you have not hit, three
+- **The tower**: a hit does a quarter while you fight whoever fired it (hit in the last 25 s), 1.3 times its damage from one you have not hit, six
   times from a tank at its foot or a dropship over it left alone for 25 s. **Shown**: 15 s before that the comms say `TANK AT THE TOWER · DRIVE IT OFF`
   (or `DROPSHIP`), and it pulses in a ring on the radar till you hit it. The radar over your base wears each side's mark, your guns in your colour.
 - **Your repair rig mends the tower too** *(Ruling of the coordinating session: §2 said never)*: a repair gives it 8% of its hull over 5 s, hit or not,
   once it is under four fifths (`BASE_REPAIR`), and never past whole. The rig goes to the worst hurt thing, but to the tower first when that is under
   half. It works from the foot of the terraces, so only from the yard, and not from spot `i3`, whose way out between the houses is too narrow.
-- **Your siege mortar** aims where the most of a squad would be in its blast of 36, and does 0.3 of its damage to those you have not hit
-  (`SIEGE.share`; any other gun 0.05). With the tower between it lobs high over it: its shells used to burst on the spire.
+- **Your siege mortar** aims where the most of a squad would be in its blast of 36, and did 0.3 of its damage to those you have not hit (any other gun
+  0.05; since `dropship-shields` it is as any other gun). With the tower between it lobs high over it: its shells used to burst on the spire.
 - **A hit on the tower keeps its worth when whoever fired it has been shot down meanwhile.** Once the fight is won nothing of the base breaks.
 - **Defences changed**: your repair rig reaches 320, waits 1 s and mends twice as fast; your point defence fires every 1.2 s, not 0.35 (it stopped every
   shell); rocket carriers hit 1.4 times as hard.
@@ -940,7 +1130,7 @@ Not built: the tower's two armours are bought and count, but are not drawn.
 
 The owner, 26 December: "Can we have D for hegemony and E for Compact? And have the stalker as a fourth vehicle"; "Can we have the flak gun
 also shoot ground as well?"; "The drop ships look kinda bad too. Can we enhance it?" The stalker and the dropships' own new models are builds of
-their own: the stalker is drawn (`shipkit/stalkers.js`) and does not come yet; the dropship has its new size and still its old model.
+their own (below).
 
 **Built.** Six models in the ship kit: the Hegemony's `shipkit/breakers.js` (tracks, a ram, big turrets), the Compact's `shipkit/lances.js` (they
 hover), their common parts in `vehicleparts.js`, all named in `vehicles.js`. Each is planned as big as it is drawn (`shipplan.js` `planVehicle`), its shots leave
@@ -949,14 +1139,14 @@ the mouths it is drawn with, and its guns turn: a tank's light gun rides its tur
 Rulings:
 
 - **They drive at their own size**: a lane ends short of the tower's foot; a siege gun holds where it has room to turn round; one waits longer beside
-  another that stands across; a tank that queues shoots the wall where its lane goes through. Two squads come to one landing ground at least 100 s
+  another that stands across; a tank that queues shoots the wall where its lane goes through. Two squads come to one landing ground at least 95 s
   apart while the first lives.
 - **The flak gun** (`baseguns.js` `FLAK_GROUND`, `flakLow`): fliers and dropships first, even while you shoot a vehicle; with none in its reach, a vehicle
-  within 380. A shell every 1.2 s that hurts all within 14 of its burst: about 3 each at level I, 42 on what you have hit yourself (`damage` 8, then `GUNS.flak.fire` and `baseFire`). It is weaker against one tank than the field gun and worth something against three. It leaves
+  within 380. A shell every 1.2 s that hurts all within 14 of its burst: about 3 each at level I, 42 on what you have hit yourself (`damage` 8, 5 since `dropship-shields`: about 2 and 18; then `GUNS.flak.fire` and `baseFire`). It is weaker against one tank than the field gun and worth something against three. It leaves
   as steeply as it must to pass over the wall, from the yard or the strip. Its barrels come down to 11 degrees under level, on a mount of its own
   (`planBaseFlak`): flak guns elsewhere, and the Bloom's spitters, are as they were. The flak battery and the missile battery stay for the air alone.
-- **An attack's dropship is 45 big** (`basefight.js` `DROPSHIP_RADIUS`; 21 to 23 on a Bloom pilot's ground, where `simtrace` finds nothing changed), and is hit on its hold, its
-  engines and its tail, not in a ball round it (`planAttackDropship`: a new model brings its own boxes and the length of its legs). Its hull is 2.1 times
+- **An attack's dropship is 45 big** (now `shipplan.js` `LANDER_RADIUS`: see "The dropships in the fight"; 21 to 23 on a Bloom pilot's ground, where `simtrace` finds nothing changed), and is hit on its hold, its
+  engines, not in a ball round it. Its hull is 2.1 times
   one of those, not 1.75: twice as big, it is hit more. The three landing grounds are level for its length (`baseplan.js` `topAt`); its three
   vehicles stand under it as it sets them down.
 - **Shot down, a vehicle lies where it was hit** (`fallen.js` `LIES`): the three largest pieces of its own hull, black, on the ground, burning and smoking for 26 s, so gone before
@@ -987,3 +1177,424 @@ Rulings:
 - **Cost**: 4,840 to 6,718 triangles near, 2,128 to 2,902 far. `gpuframe` on High at the fight's fullest: 7.3 ms from over the strip, 8.5 from over the town (main 7.4, 8.6). Seen from
   the side away from the sun on the pale landing ground: 4 to 14% near black, L* 44 to 60, 14 to 21 off the ground's own tone (a convoy's floor is 15: the Compact's tank and
   siege gun are at it).
+
+### The dropships in the fight
+
+**Built.** An attack's dropships are `planLander` (`gen/shipplan.js`: radius 45, foot 17), worn and lit as big ships are, solid by their own hull, flying or landed; the older dropship is the Bloom
+pilot's landing force's alone. `sim/lander.js` is what one is in the fight: `ship.lander` holds how far it is open (`act`), its `cargo` and the parts shot `off` it.
+
+- **Landing** (`sim/dropships.js`, given a `stand`): `glide`, `settle`, `unload`, `shut`, `lift`. It comes in from any side its air is clear, as every dropship does, and turns over the last 6 s of its
+  glide and the first 4 of its descent to stand along the way its load will drive; opens over 1.5 s standing, and shuts when the last of them is clear, not after a set time: about 15 s on the ground for the Hegemony's (one behind another), 9.5 for the Compact's (abreast). The Bloom pilot's is as it was.
+- **The load** (`sim/vehicles.js`) drives out of it down its ramp, in turn, and does not fire till it is out.
+- **Parts** come off when the hits near one add up to its share of the hull (`HOLDS`: a gun 0.12, a fan 0.18, an engine 0.22, the jaw 0.3, the deck 0.4). A gun off is silent; the Hegemony's roof gun
+  does not fire low ahead over its open jaw. The Compact's deck shot off before its load is out takes the load with it, paid as if destroyed (`spill`), and the dropship lifts and fights on.
+  An engine or fan off slows it by a fifth (each) as it comes down, lifts and fights; coming down and lifting it hangs 0.16 rad low on that side, level on its legs (`limp`).
+- **Shot down** it breaks in its own three pieces (`cuts`), falls, and lies burning on the ground (`render/fallen.js`); its landing, and any wreck's fall to the ground, are heard.
+- **Why it turns**: at first each came in straight along its load's way, which is always from beyond the landing ground: out of reach of the base's guns and of whoever stays by the base (mean 505 to 1,062
+  off the pilot, against 398 to 698), and half as many were shot down before they landed. A good pilot in a stock ship then won 72 of 100 at sector 5 where the old dropship gave 91 (120 fights each). From any
+  side again: 90.6, shot down 4.6 (480 fights; the old one 91 and 5). How long the load is safe in the hold is worth nothing there that shows (76 with it out at once).
+- **A frigate sent at the base** kept 300 to 450 off what it was after, and its shells reach 300: most were never dropped. It now keeps 150 to 250 off (`FRIGATE_BOMBS`). At sector 5, with the old dropship,
+  that moved no figure (240 fights: 90 won of 100 for 89); the base with its two free guns alone at 12 is won about 4 times fewer in 100 for it (288 fights: 48 and 52).
+- **The Compact's hold is solid as it flies** (`solids.room`), empty or loaded, till its deck is off: every gun is laid on a ship's middle, and that was the open air between its hulls, so about one level
+  shot in eight went through it, and the load, drawn there, was never hit. That was what made the base with its two free guns alone so much harder at 12: against the Compact it was won 23 times in 100
+  for the old dropship's 54, against the Hegemony as often as ever (142 fights each). Now 48 of 100 in all, 49 on main (288 fights each).
+- **`DROPSHIP_FIRE` stays 0.6**: with the yard, school, Beacon and `ON_TOWER.alone` 6 the base alone, everything built, destroys 53% at sector 8 (96 fights; 49 at 0.7; the limit is 55), 35% at 12.
+
+| Won, with the usual base | 5 | 8 | 12 |
+|---|---|---|---|
+| Weak; average; good (32 fights each) | 97; 100; 100% | 94; 100; 100% | 97; 100; 100% |
+| Good, every stock ship with each first gun (264 fights; without the Starwake 240) | 89%; 88% | | |
+
+- **What a step costs**: whoever leaves the base, and the raiders after you, fly past the 1,440 out the ground was kept to, where each height was worked out anew, up to 300 a step: it is now kept, as it is asked for, to
+  2,400 (`baseground.js`; the arena ends at 2,000). `baseperf` holds the dearest of eight attacks to the limit it held one seed's to: how much is up as one fills is chance, and seed 3 no longer fills.
+- **What a dropship's end costs**: a loaded one shot down took one frame of 50 to 57 ms in the browser, its deck shot off 26 to 30. A cut hull now costs a quarter of what it did (`cutMesh`: the corners by one matrix a
+  part), for every ship; the load is cut one vehicle a frame, and falls away by itself. Now 16 to 25 and 6 to 16.
+
+### The stalkers, the fourth vehicle: the models
+
+The owner, 26 December: "have the stalker as a fourth vehicle (use the current one for hegemony and make one for compact)"; of three drawings for the Compact's, "Let's do H
+for the stalker"; on how it passes the wall, "jet leap". It comes alone in a dropship; the guns can hit it in the air.
+
+**Built** (in the fight: the next section): both in `shipkit/stalkers.js`, so `planVehicle(rng, 'compact', 'stalker')` plans one as it does a tank. Their legs are `shipkit/legs.js`: a foot that is
+down stays on its spot of ground whatever the speed, in a straight line. The leap is numbers, `shipkit/stalkerleap.js` `leapAt(rig, t, out, rise)`: 4.9 s from standing still 27 outside the wall to standing 27
+inside, in the air from 1.0 to 3.9 s, every corner of either at least 2 over an 18-high wall.
+
+- **Dials** beside the other vehicles': `walk` (units), `stride` (0 to 1, how high feet lift), `low` (units sunk; less than 0, risen), `tuck` (folded), `jet` (jets swung down). The body is drawn
+  where it stands: whoever walks it, or stands it folded, lowers it by `sunk(rig, state)` for its feet to be on the ground, and adds `dips` to `low` for the bob of its walk;
+  `leapAt`'s `up` has that taken off already. The view's `walkOn` (`actors.js`) counts every unit its mesh moves as walked: a stalker's `walk` must leave out its leap and its bob.
+- **The Hegemony's** is the one there was, its turret raised 0.6 and its hips 0.25 further out, so its guns go round over its knees.
+- **The Compact's** is drawing H, with the light gun every tank has added on a bridge over its breech, and its two jets lying back along its flanks till it leaps.
+- **Folded for the dropship**: the Hegemony's 11.8 wide, 11.4 high, 15.8 long in a hold 17.2 by 12.6 by 54; the Compact's 12.1 by 12.6 by 21.8 on a deck 38.2 by 25 with 14.8 over it.
+- **Cost**: 6,546 and 7,822 triangles near, 2,856 and 3,414 far (their tanks 6,444 and 4,840 near, 2,190 and 2,128 far); one comes alone.
+
+### The stalkers in the fight
+
+**Built** (`sim/stalkers.js`; `vehicles.js` drives it as the others; `render/stalkerlook.js` draws its legs, jets and dust):
+
+- **When**: one in an attack from sector 7, two from 10 (`STALKERS_FROM`), drawn on a stream of its own, never among the first two loads nor two running. It comes alone,
+  folded, in a dropship that would bring three vehicles, and counts as three: in the pay, in what is left of an attack you leave, and among the twelve that drive at once.
+- **Its numbers**: hull 720, 1,000 since `dropship-shields` (a tank has 150, and it comes in place of three vehicles), speed 10 (a tank 9). At 340 and 8.5, as first built, a usual base with nobody helping it broke all of twelve set down before they leapt; now 7 of 12 leap.
+- **Out**: it unfolds in 1.6 s where it stands in the hold, then walks out as the others drive. It takes a way that nobody of theirs is on, when there is one, and the middle of
+  it, or as near as its legs have room. Its pace comes and goes over 0.7 s.
+- **At a whole section** it stands 27 out. If nobody of theirs is where it would land it crouches, and holds that, jets lit, for 2.2 s inside the leap's own 4.9: 3.2 s from the first sign of it to
+  its leaving the ground *(Ruling: the leap's own crouch, 1 s, is no warning)*. The wall falling meanwhile, or a second leg lost, it does not leap. Once off, it always lands inside.
+- **In the air** (2.9 s) it is no ground target (`grounded`): your batteries, your wing and the base's ships may take it, field guns, mortars and rocket carriers not. What the shop says of each defence holds.
+  Its light gun fires on; its great guns wait. Domes and shields stop its shots and yours as they do for any vehicle; no vehicle is stopped by a dome.
+- **Shot down there** it falls the way it was going and lies burning. It harms nothing where it lands, as no wreck over the base does *(Ruling: the best answer to it must not cost you)*.
+- **Inside** it goes for the guns in its reach, then the tower, walking its way at half pace while it fires on a gun. At the tower's foot it does as a tank.
+- **Legs** *(the models' section said none; the brief asked for it)*: a leg takes the hits whose line passes through it, and comes off at 28% of the hull. One off: 0.55 of its pace, and it still leaps. Two: it
+  lies where it is, fires on, at the wall too, and burns out: a whole hull lasts 30 s, paid to whoever took the second leg. Without that it held up all who came behind it.
+- **Feet**: drawn, a foot that is down stays on its spot of ground however the body turns over it (`stepGait`); the leap and the bob are no part of its walk.
+- **Said and heard**: `THEY'RE COMING OVER THE WALL` in the comms for the first of an attack only; its jets whine up through the crouch, roar as it goes, and it lands with a thud. Shot down in its crouch,
+  the whine stops (`audio.cut`).
+- **Its dropship shot down, it gets out** *(coordinator's ruling: nearly all were shot down in their dropships, so none was seen)*. The ship breaks up, or the Compact's deck is shot off; the stalker unfolds as it
+  falls clear, lights its jets, brakes, and comes down with dust, with 0.4 of its hull, a leg off if the last blow was 15% of the ship's hull or more. It fires nothing on the way, and is hit there by you and by
+  the guns that hit ships. Vehicles go with their ship as before. Numbers: `BAIL` (`sim/stalkers.js`) and `FALL` (`stalkerleap.js`).
+- **Where**: never inside the wall. Below about 70 up it cannot brake and is lost with the ship. Its ship would have flown on for 2.5 s: if that is within 260 of a wall that stands, it lands 27 out from it and
+  springs over 0.75 s after it touches down; else it lands on a way in, 150 or more from the wall, and walks *(Ruling: those that landed far out were all shot before the wall, 0 leaps in 48 fights)*.
+- **The spring's warning** runs from the moment it gets out: the comms line and the whine, never less than the 3.2 s a crouch gives; with less, it does not spring.
+- **What is paid**: a dropship that held one pays 2.5 of its 4, and the stalker the other 1.5 when it is shot. What gets out counts as half a stalker. Said once an attack: `A STALKER GOT OUT · COMING DOWN`.
+
+**Balance** (`basefight`, the same 32 seeds a row; 16 with nobody fighting): with no stalkers, with stalkers lost in their dropships, and now that they get out. At sector 5, where none comes, every row is the same.
+
+| Pilot, base | Sector 8: won | Broken | Sector 12: won | Broken |
+|---|---|---|---|---|
+| weak, usual | 30, 30, 30 of 32 | 2.4, 2.7, 2.7 | 31, 30, 30 of 32 | 2.9, 3.0, 3.3 |
+| average, usual | 32, 32, 32 | 1.4, 1.4, 1.4 | 32, 32, 32 | 1.7, 1.7, 1.9 |
+| good, usual | 32, 32, 32 | 1.0, 1.0, 0.9 | 32, 32, 32 | 1.3, 1.3, 1.4 |
+| weak, full | 32, 32, 32 | 0.4, 0.4, 0.4 | 31, 31, 31 | 0.9, 0.9, 1.0 |
+| average, full | 31, 31, 32 | 0.4, 0.4, 0.4 | 32, 32, 32 | 0.7, 0.8, 0.5 |
+| good, full | 32, 32, 32 | 0.2, 0.2, 0.2 | 32, 32, 32 | 0.8, 0.8, 0.7 |
+| weak, as it starts | 3, 3, 4 | 2.8, 2.8, 2.8 | 0, 0, 0 | 2.9, 2.9, 2.9 |
+| average, as it starts | 29, 28, 28 | 1.4, 1.4, 1.4 | 13, 14, 13 | 2.5, 2.5, 2.5 |
+| good, as it starts | 32, 32, 32 | 1.1, 1.1, 1.1 | 31, 31, 31 | 1.7, 1.7, 1.7 |
+| nobody, full: the base's share of them | 55%, 53%, 54% | 2.4, 2.9, 2.9 | 35%, 34%, 34% | 2.6, 2.4, 2.4 |
+| nobody, usual: the same | 14%, 14%, 14% | 2.6, 2.6, 2.6 | 22%, 21%, 21% | 4.2, 4.1, 4.1 |
+
+With half its hull left, not 0.4, the average pilot on a starting base at 12 won 10.
+
+- **One load alone, nobody answering** (six fights each): a stalker breaks 0.8 things on a usual base at 8 (three vehicles 0.2), 0.7 at 12 (0.7), 0.7 on a full one at 12 (0).
+- **How many are met** (`stalkerseen`, 32 fights a row, usual base; fights in which one got out of its dropship as it was shot down, and in which one leapt or sprang over):
+
+| Pilot | Sector 8: got out | Over the wall | Sector 12: got out | Over the wall |
+|---|---|---|---|---|
+| weak | 14 | 11 | 27 | 14 |
+| average | 24 | 10 | 29 | 14 |
+| good | 23 | 4 | 31 | 5 |
+
+  Before, none leapt in 32 fights of an average or good pilot; now one does in 33 of 128.
+
+### The top wider: more room for the ground battle
+
+The owner, 26 December, after a film round Cairn: "A little small on the ground battle area."
+
+| | Before | Now |
+|---|---|---|
+| The top, as a circle of the same area; east to west; north to south | 953; 1,018; 922 | 1,184; 1,345; 1,086 |
+| From the tower to the brink, on the three sides an enemy lands on; by the strip | 508 to 526; 374 to 400 | 672 to 688; the same |
+| Ground outside the wall; of it on those three sides | 493,000; 366,000 | 881,000 (1.8 times); 745,000 (2 times) |
+| A landing ground's middle from the wall: east, north, west | 125, 134, 128 | 260, 304, 260 |
+| A tank's drive to the wall | 128 to 262 | 261 to 400 |
+
+Rulings:
+
+- **The brink stays close by the strip**, so all the new room lies where the enemy lands. The strip ends where it did (356 out), and with it the drop
+  before your ship, the roll, the bay a visit glides into and the view of both. A longer strip would have been a longer roll with less to see past it.
+- **Nothing that stands moved**: the town, the wall, the lots and all 26 spots. No gun spot was added outside.
+- **The hills near by stand back** from the wider lower table (none within 140 of its foot). Past 1,160 the land is as it was.
+- **Nothing grows within 32 of a way** outside the wall (a lane's 24 and half a vehicle): trees used to stand on them.
+- **Hardly more is drawn**: as many trees as before (620, 84 of them in the yard), so thinner outside. Grass is about as thick as it was: 17,000 tufts stand, not
+  11,000, but only those near you are drawn (2,300 at the most, 1,900 before). The ground's picture and the shade reach further, as fine as before; the shadow's frame is cut to
+  the land as the sun sees it (5,120 by 3,072, not 4,096 square): as sharp, with fewer texels.
+- **What a ship keeps clear of** (`basesolids.js`) reaches 720 out, not 570: the new cliffs are as solid as the old. It takes no longer to lay.
+- **The siege mortar reaches 830**, not 700: every landing ground from anywhere in the yard, as before. The other guns reach what they did, so each of them covers
+  fewer landing grounds: a squad is met on its way, not as it sets down.
+- **The build map shows all of the land.** Its marks keep their size against the land, so they are a sixth smaller across the sheet and about a quarter on the screen.
+- **Tanks** (`vehicles.js`): the second of a squad stops before a whole wall 24 behind the first, one waits a little sooner beside another (`BESIDE` 13, not 11), and one
+  that turns to a gap joins that lane past whoever has dug in beside it, and no longer turns back first. With longer lanes two came abreast more often and
+  touched; they did on main too, on seeds its tests do not fly. Now none touch in 36 fights of four squads, looked at every step.
+- **No speed or timing was changed**: the fight is as long as it was.
+
+**Balance**, the same seeds on the vehicles' branch and here, 24 fights a row with the usual base, 16 with everything built; before, then now:
+
+| Hands, base, sector | Won | Length (s) | Destroyed by the base | Tower left | Broken |
+|---|---|---|---|---|---|
+| Weak, usual, 5 | 24, 23 of 24 | 174, 165 | 20, 11% | 95, 93% | 1.4, 1.1 |
+| Weak, usual, 8 | 22, 24 | 268, 265 | 36, 34% | 70, 75% | 2.3, 1.6 |
+| Weak, usual, 12 | 24, 24 | 339, 346 | 49, 39% | 81, 83% | 2.5, 2.8 |
+| Average, usual, 5 | 24, 24 | 148, 151 | 5, 4% | 99, 99% | 0.9, 0.8 |
+| Average, usual, 8 | 24, 24 | 224, 221 | 18, 17% | 83, 81% | 1.4, 1.4 |
+| Average, usual, 12 | 24, 24 | 293, 303 | 24, 24% | 85, 88% | 1.9, 1.8 |
+| Average, everything, 8 | 16, 16 of 16 | 214, 217 | 34, 35% | 93, 95% | 0.4, 0.4 |
+| Good, everything, 8 | 16, 16 | 202, 205 | 14, 11% | 96, 94% | 0.3, 0.3 |
+| Nobody firing, everything, 8; the tower falls at | 0, 0 | 259, 270 | 50, 53% | 0, 0% | 4.6, 3.5 |
+| Nobody firing, everything, 12; the tower falls at | 0, 0 | 254, 264 | 34, 37% | 0, 0% | 4.5, 3.7 |
+
+The scripted pilots shoot most dropships down in the air, so they gain little by the room.
+
+**Frames** (`gpuframe`, High, ms a frame, the best of 12 to 14 in turn, before and now): from out over the drop 7.5, 7.4; over the city 7.8, 7.7; at the wall 7.3, 7.4; in the streets
+6.7, 6.7; the fight at its fullest, from over the strip 8.2, 8.3 and over the town 8.6, 8.3.
+The wall, the streets and the fight were read before the review's fixes; after them, on a busy machine, each was again the same as before within the noise.
+
+### PR 8: yard, school, Beacon, the tower's armour (base-works)
+
+- **The yard steps at the gate**, so a visit shows what it mended; the sector you hold the base in counts as one. What a skipped attack
+  breaks waits for the next. The cheapest goes first unless one is marked; a mark that cannot be mended yet waits. It mends armour too.
+- **The school** hurries a gun's mind and barrel; not the repair rig or the dome generator. It added nothing against what you had not hit yourself;
+  since `dropship-shields`, and the owner's word that everything built should hold by itself, it does.
+- **The Beacon's ships** are the base's own (`sim/baseships.js`), in no place of the wing, and pay nothing: 1, 2, 3 by level, not 2, 3, 4. A dropship
+  takes of their fire what it takes of the base's guns': most once you have hit it, less till then.
+- **An enemy left alone at the tower** does it twice the harm it did (`ON_TOWER.alone` 3 to 6). At 3, with all the above, everything built destroyed 64% of
+  the force alone at sector 8; the limit is 55%. Their ships' fire at 0.3 of a wingman's gave 63%; no Beacon at all 55%, no school at all 61%: what they buy the base is time,
+  more than kills. At 4, 4.5 and 5 it was 60, 57 and 52%. So the works' own figures stayed.
+- **The armour**: plates round the blades' feet and a shield outside each at II; a second tier, a collar and four ribs at III. Never over the heart.
+
+| 24 fights each (seeds 5001 to 5024) | The wider top | With the four works |
+|---|---|---|
+| Nobody firing, everything built, sector 8: destroyed in 5 min; the tower falls at | 50%; 261 s | 44%; 235 s |
+| The same, sector 12 | 33%; 256 s | 31%; 230 s |
+| Hanging in it, everything built, sectors 8 and 12: lost | 24 and 24 of 24 | 24 and 24 of 24 |
+| Average, everything built, sectors 5, 8, 12: won; the base's share | all; 22, 23, 29% | all; 33, 33, 44% |
+| Average, usual base, sectors 5, 8, 12: won; the base's share | all; 5, 13, 27% | all; 5, 15, 27% |
+| The same: things broken; the tower left | 1.4, 1.5, 1.9; 94, 83, 88% | 1.4, 1.5, 1.7; 94, 84, 88% |
+| Weak, usual base, sectors 5, 8, 12: won | 24, 24, 23 | 24, 22, 24 |
+
+(The usual bases have neither school nor Beacon: only what an enemy left at the tower does, and the way out below, can change them.)
+
+- **What a step costs**: with the Beacon's ships and a school the fullest attack took 2.8 to 3.1 times the prism's fight, its limit twice. Half of a step went on two things that are not these
+  works', and both are put right for all: past 840 from the tower every height was worked out from the land's noise, and since the wider top the raiders turn out there, so the ground is
+  now kept to 1,440 out, as fine as before, what is past 840 as it is asked for (`baseground.js`); and every ship over ground flew its way out ahead, 28 steps of it, at every step (`ai.js` `pullUp`). One found now stands for three
+  steps while the ship is further over the ground than it flies in 1.4 s, on every planet. At 0.6 s one wing in 200 flights touched the ground; at 1.4 none does. Now 1.8 times, and 1.3 to 2.0 over five such attacks: PR 9's eight ships have little room.
+
+An attack defended leaves 910 to 1,050 credits more than one skipped with a yard at any level (420 to 1,280 without): `basepace.mjs`.
+
+**Frames** (`gpuframe`, High, ms, the best of 8, the wider top and now): over the wall 7.4, 7.4; View city 7.9, 7.9; in the streets 6.6, 6.6; over the drop 7.6, 7.7. The yard's
+scaffolding 7.4. The fight at its fullest with the Beacon's three ships 8.2 and 7.9 (8.3 and 8.3 on the wider top without them).
+
+### The dropships' shields, and a base that holds by itself (dropship-shields)
+
+The owner, 26 December 2026: "Can we have the drop ships have more shield? So it can at least have a chance at dropping lol." And, told the base won 22 of 24
+fights with nobody firing: "if all is bought, then we need to make it win 18-20 fights without me. There is a reason for the upgrades we are spending so much
+on, right?"
+
+**Built.** `sim/lander.js` `shieldFails`, `basefight.js`, `render/landershield.js` over `render/shieldshell.js` (the Storm Fort's bubble, its shell now shared).
+
+- **The shield** is 12 times an ordinary dropship's (`DROPSHIP_SHIELD`; it was 2.1). It never recharges, and fails for good when it is shot through or as the
+  hold begins to open: on the ground, tanks rolling out, its hull takes your shots at once. An EMP or a penetration missile strips it whole. **Shown**: a pale shell that ripples
+  where it is hit, thins, gutters where it was last hit under 45%, and tears away with a sound of its own (`shieldTears`). It costs 0.2 ms a frame on High.
+- **Fewer of them**: 3, 5, 5 at sectors 5, 8, 12 (`drops`, five at most), for most now land with three to fight each. A lot every 95 s, or 60 (48 before) after the last
+  of the lot before is gone.
+- **Their vehicles hit 0.6 as hard**; their hulls are as they were. Raid shells 12 a raid at every sector to 12.
+- **The force stays** (`forceAt`: 8, 12, 16), so what a skipped attack breaks is as it was. *(Ruling: by the dropship it would have cost a third less at 12.)*
+- **The base's guns**: 0.045 of their damage on what you have not hit (0.05 before), 0.45 on what you have (0.65), one number for every gun: the siege mortar's
+  own 0.3 is gone. The Gunnery school now counts in full on what you have not hit.
+- **Flak is not the answer to everything**: on the ground its shell does 5, not 8. A flak gun at III on every one of the 26 spots, all else built and nobody firing, had won
+  13 and 5 of 24 at 8 and 12 beside the mixed base's 14 and 11; now 4 and 0 of 32 beside 16 and 14.
+- **A stalker's hull** is 1,000, not 720: it now comes out of a dropship on the ground, a whole walk from the wall, where it used to fall near it.
+- **Which of two vehicles is ahead** is told along the way they share (`rank`), not by whose lane is shorter, and one that still
+  drives is given a unit more room: with walls that last longer two tanks touched where their
+  lanes close up, in 2 of 12 fights.
+- **A siege gun stops no nearer a wall than 29**, not 24: on the way to section 8 its hull swung into it.
+- **Limits changed on the owner's word**: §4's table, for everything built and no other base: alone it may now hold; with an average pilot its share of the force has no
+  ceiling (it was 52%); his own floor of 40% still holds, at 42%. *(Ruling of the coordinating session: the second follows from the first.)*
+
+**Balance** (`basefight`, 32 fights a cell, before and now; sectors 5, 8, 12):
+
+| Pilot, base | Won, of 32: before | Now | Things broken, all fights: before | Now | Dropships landed: before | Now |
+|---|---|---|---|---|---|---|
+| weak, usual | 31, 30, 29 | 31, 28, 28 | 1.8, 2.7, 3.6 | 3.3, 3.2, 2.6 | 17, 36, 31% | 74, 93, 90% |
+| average, usual | 32, 32, 32 | 32, 32, 32 | 0.6, 1.4, 1.8 | 0.9, 1.9, 1.5 | 5, 6, 13% | 44, 61, 67% |
+| good, usual | 32, 32, 32 | 32, 32, 32 | 0.3, 0.9, 1.3 | 0.6, 1.6, 0.9 | 0, 0, 2% | 15, 24, 33% |
+| weak, the two free guns | 28, 1, 0 | 29, 0, 0 | 0.5, 2.9, 2.9 | 1.3, 2.9, 2.8 | 22, 49, 62% | 76, 98, 100% |
+| average, the two free guns | 31, 28, 10 | 31, 28, 8 | 0.4, 1.4, 2.7 | 0.4, 1.8, 2.2 | 4, 14, 28% | 40, 72, 93% |
+| average, everything | 32, 32, 32 | 32, 32, 32 | 0.1, 0.4, 0.7 | 0.2, 0.5, 0.4 | 2, 4, 6% | 29, 41, 48% |
+| nobody, usual | 0, 0, 0 | 0, 0, 0 | | | | |
+| nobody, everything but the ships | 13, 0, 0 | 32, 16, 14 | | | | |
+| nobody, flak at III on all 26 spots | | 31, 4, 0 | | | | |
+| good, every stock ship and first gun, of 132 | 120, 119 | 112, 117 | | | 33, 47% | 97, 98% |
+
+- **Past §13's wish, and not held by a limit**: a weak pilot's fight breaks 3.3 things at sector 5 and 3.2 at 8 (1.5 to 3 wanted), at 5 a little more than skipping it (3.2).
+- **What a gun is worth**, added to the two free ones, an average pilot at 12, won of 32, before and now: none 13, 8; two missile batteries 24, 24; two rocket carriers 16, 28; two
+  mortars 20, 22; two flak 13, 19; three pop-ups 15, 19; three field guns 14, 12; three beam towers 12, 8 (they reach little on their own). At 8 the free guns win 28 already, and field guns,
+  mortars or flak alone beside them made it 20 to 24 (not explained). The whole usual base takes the pilot from 8 to 32 at 12.
+- **What his ship takes a minute**, average, at 12: 147 with the free guns, 42 with the usual base, 30 with everything (71, 22, 18 before).
+- **Stalkers over the wall** (`stalkerseen`, fights of 24 in which one leapt; sectors 8, 12): weak 8, 10 before and 15, 15 now; average 9, 11 and 6, 7; good 4, 4 and 3, 4. Leaps a fight,
+  all three pilots together: 0.70 before, 0.85 now.
+
+### PR 9: the defending ships (base-ships)
+
+`sim/baseships.js` (the roster), `gen/baseberths.js` (where each stands, and its ways), `render/base/parked.js` (how they stand), `ui/basemodel.js`, `ui/basemap.js`.
+
+- **Where they are.** The first eight stand on the pads by the strip, two a pad; the rest in the Hangar's halls beside it (in and before the Hangar till base-taxi, below). Each is drawn as its own kind and level, lamps for the level;
+  one broken stands burnt, smoking, with scaffolding while the yard is on it. All of them are two draws.
+- **In the fight** they roll off the strip one after another, eight up at most, the rest in turn as others fall or come home. One badly hurt comes round over the drop, lands on the strip, goes back to its
+  place, is mended there with sparks off it, and goes up again. With a Medical bay one shot down flies again, once.
+- **They are there for what flies.** *(Ruling)* A dropship or vehicle takes a hundredth of their fire (`SHIP_ON_FORCE`), and no more when you have hit it: with the guns' own share, eight ships
+  swarmed whatever the pilot shot at and left him 35 to 38% of the force, under his floor of 40. A flier takes 0.15 of a wingman's (`BASE_SHIP_FIRE`; 0.75 was the plan's).
+- **What they are worth to a base nobody flies for is the tower.** Without them a dropship whose squad is gone, circling over the town, took three quarters of its hull (0.74 a fight at 8 and at 12, 6 fights each);
+  with them, under a quarter (0.22): it takes whatever is nearest, and eight ships about it were nearer. So one of those bought counts as 1.33 times as far off to it (`PRESS_SHY`); one the Beacon
+  brings, as the tower falls, as any ship. At 2 the base held 14 times of 24 at sector 8 where at 1 it held 21 or 22 (20 fights each); at 1.45 18.8 at 8 and 18.5 at 12 (96 fights each).
+  *Known:* so what they do for such a base is draw fire. They go for the nearest that flies, a dropship too, whose hull they hardly mark: some three fifths of their time with nobody firing. Sent at the other
+  fliers first, the base held 10 of 24 at 8 and 12 at 12 (24 fights each), as without any ships, and six times the harm to dropships did not mend it (10.5 and 13.5, 16 fights each). So it stays.
+- **Everything built, nobody firing** (the owner's 18 to 20 of 24), over 96 fights at each sector, seeds 501 to 596: 20.3 of 24 at 8 and 19.3 at 12; without its ships 10.5 and 11.8 (10 to 14; seeds 401 to 496).
+  Runs of 48 fights differ by one and a half by chance, of 24 by two.
+- **At most four guns turn to what you hit** (`LAY_MOST`), the rest stay on what is nearest to them, it too once it is that: without a limit you had 32% of the force at 12.
+  *Open:* an average pilot over everything built does 43% of it himself at 8 and 39% at 12 (48 fights each, seeds 501 to 548; his floor: 40, held over the two together). What holds it down at 12 is the guns' own pace, which the
+  owner's 18 to 20 sets. Two guns gave 47 and 41% (seeds 601 to 648), but 38% over the 20 fights of `tests/basebandsfull.test.js`, which asks 40.
+- **What a gun is worth** is asked of 48 fights each in `tests/basebandsships.test.js`, not 12, the limits as they were: over 12, two beam towers left the tower at 0.28 where none did too; over 48, at 0.43 against 0.24.
+- **They wear out:** 0.45 of a wingman's hull of their kind (`BASE_SHIP_HULL`), so that they come home to be mended and those that wait have their turn. At full hull none was ever lost and the base held 21 to 23 of 24.
+- **The strip is shared:** with several hurt at once a landing and a take-off take turns.
+- **The base held**, none of its ships is lost any more.
+- **In the shop** they have one place on the build map, south of the pads: those owned, those on sale, a page each. Each says it hits air, as each defence says what it hits.
+- **A skipped attack:** the first eight on duty guard (the best eight till base-store), and are at most half of what breaks.
+
+**Why two guns were weak, and what they are worth now.** The measure had been wrong, not the guns: it stood guns on the wall of a base that had no wall, where the shop sells none and the fight stands
+none, so three beam towers were no gun at all and three field guns were one. `withMore` now stands a gun only where the shop would, and `walled`, the free two behind a wall at I, is
+what guns on the wall are measured beside. That one lone field gun made it worse at 8 was chance: one gave an average pilot 15.0 wins of 24 where none gave 15.5, over 48 fights each, and one lone flak gun, which had read three wins worse over seeds 1 to 48, read two and a half better over 49 to 96. Two things were wrong in the game all the same:
+
+- **A gun that hits both ground and air spent itself on dropships' shields**, nearly all of which is lost as the shield fails on landing. A dropship in its shield now counts as six times as far off to a
+  beam tower or a pop-up (`SHIELDED_FAR`); a flak gun still takes what flies first.
+- **A beam tower did too little for 1,400**: two gave an average pilot at 12 three and a half fights of 24, three flak guns at a third of the price six and a half. It burns twice as hard.
+- **A field gun's hit does a quarter more** (`fire` 14, 11 before) and a flak gun's at the ground too (`FLAK_GROUND.damage` 6.3, 5 before): three field guns gave a pilot one and a half fights of 24 at 12. At 17 a flak gun was
+  worth a seventh of one against a tank; it is held to a fifth at least.
+- **What the base does by itself keeps pace with the sector:** `BASE_FIRE` is 0.0192 times what the sector makes of the attackers' hulls (0.033 at 8, 0.038 at 12: 0.029 to 0.037 at each were flown; it was 0.045 at every one), so that everything
+  built but its ships wins about half at 8 and at 12 alike. On what you have hit it is 0.345 (`SPOTTED_FIRE`, 0.45 before; 0.3 with the store, below): with the ships up his own share of the force had gone under 40%.
+
+An average pilot behind a whole wall at I with the free two guns (the beam tower's `fire` then 4), 48 fights each, seeds 501 to 548, fights won of 24:
+
+| more guns | none | 3 field guns | 2 beam towers | 3 pop-ups | 3 flak guns |
+|---|---|---|---|---|---|
+| sector 8 | 16.5 | 20.0 | 21.5 | 23.0 | 20.0 |
+| sector 12 | 9.5 | 15.5 | 13.5 | 18.0 | 17.5 |
+
+The usual base, an average pilot, sectors 5, 8 and 12: all 144 won, the base does 13, 36 and 48% of the force (48 fights each), 32% over the three (35 at most).
+
+### The store, first half: the rules, the save, the ships' line, the mended guns (base-store)
+
+§12a's first PR; its screen is the second. `sim/base.js` (the rules and the save), `sim/baseattack.js`, `sim/baseships.js`, `gen/baseberths.js`, `sim/baseguns.js`, `ui/basemodel.js`, `ui/basemap.js`.
+
+- **One limit rule** (`over(base, after)`) for buying, moving and fixing: an act is refused only if it takes the number that stand, or that stand whole, above both what is allowed and what it was.
+- **Who is on duty is read, not kept:** `onDuty` is the first whole ships of the line, as many as the Hangar has places; `standingOf` is what an attack may reach. *(Ruling)* In the course of one
+  attack it is who was on duty as it began: the reserve steps up for the next, or a fight that shot four down would have broken four more that never flew.
+- **The yard's mark** is on the thing itself and found again wherever an act has put it, not counted along the list.
+- **Berths go by the place on duty** (`berthsOf`), the burnt ones on what berths are left; a ship is drawn by its own `look`.
+- **A defence of an old save that fits nowhere** goes behind what is in the store. Only a second building of a kind is still paid back.
+- **Field gun:** `groundRise` looks along the ground twice a second and the shot leaves up over it (`projectiles.js` has a `fall`); where the ground is clear it flies as it did. By the strip it now hits
+  13 of 13 of what it takes (2 before), outside 37 of 37, inside 45 of 47, on the wall 43 of 44.
+- **Rocket carrier:** `straight`; it hits all it takes, from every spot, and leaves a quarter to a third of what is in its reach to others.
+- **What drives by the strip** *(Ruling)* keeps off the aprons whole, pads, slopes and the ways ships roll on, and goes round behind them (see base-taxi). As long as pads stood one behind the other that shut the only way along the strip, and each ship's own place alone was shut.
+- **Misses left**, named in `tests/baseguns.test.js`: a field gun at i3 and i6 at the tower's west foot (its shot grazes the tower), at w3 at the stop right under it, a beam tower at s1 at the west ground (a
+  beam is straight). A smoke gun outside and point defence in its new places against real shelling are still not tried.
+- **On today's screen:** with nothing picked the panel is the store and what is sold into it; a spot lists `In store`, then `For sale`; `Take down` (T), `Sell` (S), `Place`; the ships in three parts, each
+  with `Fly sooner`, `Fly later`, `To reserve` or `Put on duty` on its page. `Ships` and `Store` along the top open their lists. Take off stays in sight under a long list.
+- **Left to the second PR** was built in `store-screen` (below).
+- **Taking the guns down before a skipped attack** costs more to mend than leaving them (400 attacks each): everything built 6,200 against 1,900, a middle base 2,400 and 700, after a tenth run 1,300 and 550, the
+  first small one 400 and 280. What skipping costs a base with nothing in store (`basepace.mjs`) is the same to the last figure.
+- **Any gun on any spot, weighed** *(Ruling)*: the missile battery's `fire` is 1.5 (3 before) and the beam tower's 5 (4 before); no price moves. With 3, batteries on every spot won 24 of 24 at 8 and at 12 with
+  nobody firing, more than the mixed base, which §12a does not allow: they clear the sky and the wall's eight field guns the ground. Halved alone, the mixed base loses a little too, which six beam towers at 5 give back.
+  Everything built, nobody firing, won of 24 (96 fights each, seeds 501 to 596):
+
+  | | sector 8 | sector 12 |
+  |---|---|---|
+  | the mixed base before this PR | 20.3 | 19.3 |
+  | with the store and the mended guns, battery 3, beam tower 4 | 20.5 | 17.8 |
+  | **the mixed base now** | **19.3** | **19.3** |
+  | **missile batteries on every spot now** | **15.8** | **17.5** |
+
+- **Others flown** (48 fights at each sector, seeds 501 to 548, won of 24 at 8 and 12): battery at 1, the mix 18.5 and 17, batteries 6 and 4.5; siege mortar, rocket carrier and flak battery raised as well changed nothing. Battery 1.5, beam tower 4.5, flak
+  gun 9 and pop-up gun 14: 18.5 and 16.5. Battery 1.25, beam tower 6 and pop-up gun 14: 22 and 21 (96 each), too strong.
+- **The other guns on every spot** (seeds 1 to 24, won of 24 at 8 and 12): flak gun 6 and 3, pop-up gun 5 and 3, beam tower 3 and 3, field gun, siege mortar, rocket carrier, flak battery and point defence 0 and 0. The flak gun is as it was: no longer a doubt.
+- **A battery bought is still worth its price:** behind a whole wall at I with the free two guns an average pilot wins 9.5 of 24 at 12, with two batteries more 19.5, with two beam towers 14.5 (48 fights each, seeds 501 to 548).
+- **Batteries are held to the mixed base over the same fights** in `tests/basebandsships.test.js`, which flies it already.
+- **Sector 12 looked worse at first** (17.8 of 24 over seeds 501 to 596, 19.3 before this PR). No one thing in this PR explains it, and chance may be all of it but a little. At sector 12, the guns' worths as they were, won of 24: over 384 fights each (seeds 501 to 884) 20.1 before this PR and 19.0 with it (1.7 times what chance alone usually parts two such rows by). One thing put back at a time, 192 fights each (seeds 501 to 692; before 19.5, with all of it 18.5): the field gun as it was 18.5, the rocket carrier as it was 19.4; the ships' places on the pads open again, 96 fights, 17.8 as without. The order the ships take off in is no cause: a fight has always sent them in the order of the list. What was found is small: a rocket carrier that leaves what stands behind the tower fires a quarter fewer salvos and does 3% less harm, under 1% of what the base does (16 fights): some of those rockets hit whoever came out from behind it. Letting it drive to another stand instead of waiting was tried and gave no more salvos, so it is not built.
+- **Alike in the store** is alike in how it broke, in given or bought, and in what the yard mends next too: their prices differ, or what may be done with them.
+
+### The store, second half: the screen (store-screen)
+
+§12a's screen, as drawn in `docs/mockups/base-store/store.jpg`. `ui/basemodel.js`, `ui/basemap.js`, `.bm` in `index.template.html`; nothing in `sim`.
+
+- **As drawn:** the panel 340 wide everywhere; `Ships 8 of 8 on duty` and `In store 7` as buttons along the top; one kind of row in every list (sign, name, gold dots, `×2`, what it hits, one button); one click buys and places, or buys into the store; what was just bought is in hand; a thing of the store in hand lights its places and hangs at the pointer; drag from the store to a spot, spot to spot, spot to the panel, and a ship up or down its line.
+- **By keys** as the design has it. *(Rulings)* Arrows in the panel go over the rows, and a ship opens as it is come to (so Improve and Salvage are a Tab away). Shift and an arrow carry a ship over the end of those on duty, into the reserve and back. A letter on a row is for that row. When the button that had the focus is gone, the focus goes to what is in hand or picked, never to another button that spends.
+- *(Rulings, where the design or the picture does not say)*
+  - A thing of the store with nothing picked has no button but `Fix` while it is broken: a click on it, or Enter, picks it up. In a spot's list a click on its name only tells of it.
+  - With nothing picked the panel's heading is `In store` (with something broken, the broken come first under their count); the words `Cairn` and `Pick a place to build.` are gone.
+  - Short of credits, a price gives way to `Short 300`, as the lists said before. `Fix` and the buttons of a picked thing keep their price, greyed.
+  - `Sell for 550`, pressed, asks `Sell for 550?`.
+  - A picked ship in reserve opens to `Improve` alone (its `Put on duty` is on its row); a broken one to `Salvage`, and the yard's mark.
+  - A click on a place that does not take what is in hand keeps it in hand, as a move did before.
+  - `▲` on the first ship and `▼` on the last are greyed where there is no further to go.
+- **The panel's redraw**, in Chrome with 40 different things in store (`npm run shot -- cairn-store --gpu`), a press and the layout after it, 40 of each: the store 4.1 ms median and 5.8 worst, a row told 4.1 and 5.3, a thing picked up 2.1 and 3.2, a spot 3.8 and 10.6 (one press over the 8 ms asked; the rest under).
+
+### The ships roll to the strip (base-taxi)
+
+The owner on the film of PR 9, 27 December: "For the ships we by at the strip video, I don't like how to ships have to hop from their spot onto the strip."
+`gen/baseberths.js` (the ways), `gen/baseplan.js` (`APRONS`, `HALLS`, `pavedAt`), `render/base/taxiways.js` (the paving), `sim/baseships.js` `lead`.
+
+- **On the ground the whole way.** A ship leaves its place nose first, goes down a paved slope, turns onto the strip on a bend of 14, runs along it and lifts off where the rock ends. Home, it meets the strip as
+  before, brakes from 40 to 14, turns off it, goes round behind the pads and comes onto its own from the back, so that it stands ready to go: no turn on the spot, none backwards. No bend is under 7 of radius
+  (a ship is some 6 long). Its heading is where it goes, by the way it is worked out, so it cannot slide.
+- **How it stands is unchanged:** a hand's breadth over its deck, as every ship in the game stands. On its gear it leans out of a bend, dips by the nose as it brakes and settles as it stops.
+- **The plan is changed at the root** *(Ruling)*: two of the four pads stood behind the others, with rocks between all of them and the strip. They stand side by side now in two paved aprons, open down to the strip
+  before them, a way in at the side and round behind. The ground under them is levelled, the strip's kerb is open where they cross it, the rocks are gone there. Lamps along the edges; each painted line is
+  the very way a ship takes.
+- **The Hangar's eight stand in halls under the wall** *(Ruling)*, eight lit mouths in the strip's north side, across from the pads; one that comes home goes in at their gate, left of them, and comes to its place through the rock. No road
+  could truly go from the Hangar: it may be bought on any of nine lots, some behind the tower, and from there a ship would cross the carts' road, a gate and the enemy's own ways. A lift in it would need a hole in the ground of
+  each lot and a turn on the spot in the building. The Hangar itself is the works over the halls; no ship stands in or before it any more, and with it broken nothing changes for them. The town's
+  ways over the wall, the move out of a broken Hangar and its two tests are gone.
+- **It takes no longer:** from its place to the strip 4.4 s from a pad (6.7 before) and 3.4 from a hall (25 before), and 3 to 5 s more to the strip's end.
+- **The base is as strong as before:** everything built, nobody firing, 20.3 of 24 at sector 8 and 20.0 at 12 (20.3 and 19.3 before; 96 fights each, seeds 501 to 596; as many differ by some 0.9 by chance).
+  An average pilot does 46% of it himself at 8 and 36% at 12 (43 and 39 before; 48 fights each, seeds 501 to 548; 41 over the two together, his floor 40). No number of a gun or a ship was changed for it.
+- The crew's two landing plates (the traffic's `crew` and `hands`) lie behind the east apron now.
+
+### The store and the rolling ships together (base-store, after base-taxi)
+
+- **A ship's pad or hall goes by its place on duty**, the burnt ones on what is left: twenty bought, sixteen have one, and one that steps up from the reserve sets out from its own.
+- **No place of the store lies on the strip, an apron, its slope or before the halls**, and none of the eleven things that may stand by the strip reaches into a ship's way, sixteen ships out and home.
+- **No gun fires through ships as they roll.** Every gun from every spot at every place it was tried on (§12a's, on the ground and over the landing grounds): what passes over their ways passes at least
+  4.4 over the paving, a ship being under 3 tall; the lowest is a field gun at s2 (`tests/baseguns.test.js` holds 3.5). *Not looked at:* a flier low over the strip itself.
+- **A way round the walls and houses is looked at every unit** (`baseground.js` `straight`; every third before). The aprons shut whole, the way from s2 to s1 cut the west one's corner by less than that, which a rig is
+  refused, so it never went. A rig at each of s1, s2 and s3 now mends what stands at either of the others. A way asked for costs 4.5 ms, 3.2 before; it is kept till another is asked for.
+- **`simtrace`'s attacks on Cairn** are asked of a navy's three together, not each, whether a wall falls and guns follow a hit: in one fight that is chance. The three had all four at every start of the pilot's tried
+  (ten, 50 to 140 s), so the fixture has its first numbers again (100 s, the walls worn to a quarter).
+- **How strong the base is with both in** (the owner's 18 to 20 of 24): everything built, nobody firing, **20.0 of 24 at sector 8 and 19.0 at 12** (96 fights each, seeds 1101 to 1196); before a rig at s2 found its way to s1,
+  19.3 and 20.3 (seeds 1001 to 1096). As many fights differ by some 0.9 by chance. An average pilot over it wins all, and does 47% of the force himself at 8 and 44% at 12 (48 fights each, seeds 1101 to 1148; his floor 40 over both).
+  No gun's or ship's number was changed for it.
+  With both in, his own share of the force over everything built read 39.75% over 192 fights (seeds 101 to 196 at 8 and at 12; the 20 and 48 fights asked before read 39 too), under his floor of 40. So `SPOTTED_FIRE`, the
+  base's fire on what you have hit, went from 0.345 to 0.3: 47% at 8 and 39% at 12, 43% over both, all won. (0.25: 49 and 43%; 0.2: 55 and 49%.) It is nothing to a base alone, where nobody hits anything. The test asks all 192 now. On 192 other fights (seeds 2001 to 2096): 48 and 40%.
+  The usual base's part, 15 to 30% over the three sectors, is 29% at that fire (13, 30 and 43% at 5, 8 and 12; 48 fights each, all won). `tests/basebands.test.js` asks those 144 now: over 8 a sector it had read 36.
+
+
+### Day and night
+
+The owner, 26 December: "I do want day and night cycling the planet"; "is the solar system it's in, a consistent design? Just so we aren't randomizing that." Approved from a
+trial's film, with more daylight and enemies as easy to see by night as by day.
+
+- **One system** (`gen/homesystem.js`): Cairn goes round a ringed giant and keeps one face to it, so from the base the giant stands still, low in the north, and the sun and
+  stars go by. The sky over the base, its light, its shadows and the space over it read this file and nothing else. `spaceOver` lays out the giant and the sun as they stood
+  over the base when the ship left the strip. The attack in space is to call it too.
+- **A day is 12 minutes, 7 of them daylight** (`turnAt`): the sun keeps the path it had in the trial and goes along it at half its mean speed at noon, half as fast again at
+  midnight. *(Ruling: a path with a longer day was built and looked at first. To keep the noon it needs the sun only just under the northern horizon at midnight,
+  behind the giant, whose face is then black while the night is lit from its side. This way every hour's light is as it was approved.)* The stars go round with the sun.
+- **The hour** (`core/dayclock.js`) goes on while the game does, a run in space included, and stands still when it is paused or in the hangar, so the light never jumps and the
+  still hangar asks for no frame. View city, which draws anyway, lets it go on. A page opens at an hour off the computer's clock. Nothing the sim steps reads any of it
+  (tested).
+- **The light** (`render/base/hours.js`): by day the plan's own, to the number; then by how high the sun stands. Night is moonlight from the giant's side. All that is drawn in
+  the city's skin has its windows and lit rooms brighter by night with no line of its own (`LAMPS`): new buildings, scaffolds and piers too, if they use `L` and the kinds in `parts.js`. Lamps themselves are
+  no brighter by night, or the glow of the strip's lines hides your ship on them; the windows are, and more of them are lit. A smoke gun's cloud and the cloud you climb
+  into have the hour's light too (`base.smoke`, `base.cloud`).
+- **Shadows** (`render/base/daylight.js`) are drawn again whole each frame that the sun has moved. The picture's frame holds all of the top at every hour (tested): 5,376 by
+  3,072. For a few seconds after sunset and before sunrise nothing casts one.
+- **Enemies by night** (`kitship.js` `NIGHT`, told by `playership.js` `setNight`): a hull stood out less by night because what is round it is darker and its dark paint is not. So
+  its dark paint takes less light, its pale paint gives off a little of its own, and a faint moonlit line runs along the edges its plates meet in. *(Ruling: a light along
+  the edges alone was tried first in eight ways. Strong enough to count, it drew a wire frame on every hull; and brightening a dark ship brings it nearer the night
+  sky, not farther.)* It begins as the sun gets low, whose haze takes as much from a hull as the dark does. Only enemies have it, only here, and it costs no draw.
+- **The tools hold the hour**, at noon unless told, from before the page's first picture (`holdHour`): `--hour` in `shot` and `gpuframe`, `hour(h)` in a film. In `heat` the day goes by, from 10 or its `--hour`, and `gpuframe --passes` times one that does.
+- **For the other planets** (`planets-ground`): `createSurfaceWorld` has `day`, its colours to start from, and `paint(light)`, which puts an hour's light on its air, clouds and water;
+  `createDaylight` is what a moving sun's shadows need, once its frame (`SHADOW`, `SHADOW_MID`) is given and not the base's; `createHours(day)` works from any `day`, but its night
+  and dusk are Cairn's colours. An enemy there keeps its contrast if the world has `foes`.
+- **Measured** (High, the day going by, the machine busy with other builds; before to after, ms a frame at the best of 8): at noon `base` 6.3 to 6.8, `basewall` 7.2 to 7.8,
+  `basecity` 8.0 to 8.5, `basedrop` 7.8 to 8.4, `basefight` 7.8 to 8.3, `basefightover` 8.3 to 8.8; low sun the same within 0.1; at midnight, with no shadows to draw again,
+  within 0.4 either way. Low unchanged (1.5 to 3.0). No draw more. Noon's picture differs by 0.1 to 0.4 of 255. The idle title draws no frame, as before.
+  How far an enemy stands out at midnight, as a share of noon (`nightfoes`; in brackets without the light), at 100, 200 and 400 off: the Hegemony's fliers 93% (85), 103% (97),
+  150% (148), its vehicles 92% (78), 92% (76), 91% (77); the Compact's fliers 74% (64), 95% (83), 143% (134), its vehicles 118% (88), 124% (89), 133% (92). The Compact's
+  fliers at 100 are short of the 10% asked for: more light than this makes white hulls shine.

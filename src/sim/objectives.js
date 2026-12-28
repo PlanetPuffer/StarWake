@@ -70,6 +70,39 @@ export const OBJECTIVES = Object.freeze({
     found: (t) => t.kind === 'open' || ((t.kind === 'rival' || t.kind === 'border') && SIDE_IDS.includes(t.sides[0])),
     won: 'rivalCleared', lost: null,
   }),
+  // The first beacon (beacon.js), the story's first sector: an escort of one, in open space, for a pilot of any side or
+  // none, with no wing. Never drawn (it has no share): storycard.js puts its card on the route. The war does not hear of it.
+  beacon: Object.freeze({
+    share: 0, wingOdds: 0, wing: 0,
+    sizing: Object.freeze({ open: Object.freeze({ weight: 1, field: 1 }) }),
+    wingField: 0,
+    found: (t) => t.kind === 'open',
+    won: null, lost: null,
+  }),
+  // The living hull (wound.js), the story's second: a defend in open space, likewise.
+  wound: Object.freeze({
+    share: 0, wingOdds: 0, wing: 0,
+    sizing: Object.freeze({ open: Object.freeze({ weight: 1, field: 4 }) }),
+    wingField: 0,
+    found: (t) => t.kind === 'open',
+    won: null, lost: null,
+  }),
+  // The standoff (standoff.js), the story's third, likewise, but that your squadron flies it with you.
+  standoff: Object.freeze({
+    share: 0, wingOdds: 0, wing: 3,
+    sizing: Object.freeze({ open: Object.freeze({ weight: 1, field: 8 }) }),
+    wingField: 3,
+    found: (t) => t.kind === 'open',
+    won: null, lost: null,
+  }),
+  // The last watch (lastwatch.js), the story's fourth: one enemy, and you alone against him.
+  lastwatch: Object.freeze({
+    share: 0, wingOdds: 0, wing: 0,
+    sizing: Object.freeze({ open: Object.freeze({ weight: 1, field: 1 }) }),
+    wingField: 0,
+    found: (t) => t.kind === 'open',
+    won: null, lost: null,
+  }),
 });
 
 /** The map slot a card of `mix`'s kind is placed in whatever the map draws (an objective's `slot`; see territory.js drawTerritory), or null. */

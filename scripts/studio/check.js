@@ -10,7 +10,9 @@
 //   { name, draw: (k) => {…}, travel?: { dial: [from, to] }, allow? }
 // or jointed, pieces hung on each other and posed by the drawing (the way the mockups draw machines):
 //   { name, pieces: { key: { draw, at?, on?, stood? } }, pose(state, parts), travel: { dial: [from, to] }, base?: state, allow? }
-// The first piece with no `on` is the body everything else hangs from.
+// The first piece with no `on` is the body everything else hangs from. A piece may have `paints` of its own over the model's, or
+// be no drawing of the kit's but what `object()` gives, a THREE.Object3D (a shot, a glow: not checked, not counted).
+// or drawn from the base's own shapes (src/render/base/soup.js), a stiff body: { name, soup: (c) => {…}, allow? }, `c` as movers.js hands it.
 //
 // `ground`, the height of the ground for what stands on it: all that reaches down to it is held by it.
 //
@@ -20,7 +22,9 @@
 import * as THREE from 'three';
 import { createKit, SLOTS } from '../../src/gen/shipkit/kit.js';
 import { createMoves, restState } from '../../src/gen/shipkit/motion.js';
+import { WALKER_DESIGNS } from '../../src/gen/walkers/index.js';
 import { HOW, WHEN, createRig } from '../../src/gen/warships/fittings.js';
+import { createSite } from '../../src/render/base/parts.js';
 import { SWIFT } from '../../src/render/warship.js';
 
 /** Gaps and depths as shares of the model's longest side: what is under them cannot be seen. */
@@ -34,7 +38,7 @@ const ROUND = { spin: 16, time: 16, walk: 16 }; // and more for those that go ro
 
 // ---------- reading a model ----------
 
-const KIT_PIECES = ['hull', 'plate', 'wing', 'box', 'channel', 'sheet', 'fin', 'drum', 'bell', 'rod', 'other'];
+const KIT_PIECES = ['hull', 'plate', 'wing', 'box', 'channel', 'sheet', 'fin', 'drum', 'bell', 'rod', 'drape', 'other'];
 /** A kit that notes every shape it was asked for that drew nothing. */
 function watched(o) {
   const k = createKit(o), empty = [];
@@ -132,7 +136,7 @@ function readKit(model) {
 /** A jointed model: pieces in a tree, posed by `model.pose(state, parts)` as the mockups' rigs are. */
 function readJointed(model) {
   const root = new THREE.Group(), parts = {}, bodies = [], empty = [];
-  for (const [key, piece] of Object.entries(model.pieces)) {
+  for (const [key, piece] of Object.entries(model.pieces).filter(([, p]) => p.draw)) {
     const { k, empty: none } = watched();
     piece.draw(k);
     empty.push(...none.map((shape) => `${shape} of ${key}`));
@@ -170,7 +174,8 @@ function readJointed(model) {
 /**
  * A warship (gen/warships): its turrets are the kit's moving parts, and every other fitting is a piece that turns or
  * slides as its dial opens it and is there only while it stands, or only once it is gone. One whose hull `flies` is
- * moved by how it is flown too.
+ * moved by how it is flown too; one with dials of its own (a walker's leg) gives their `travel`, and `stateOf(values)`,
+ * what its parts are posed by with them there.
  */
 function readWarship(model) {
   const design = model.warship, { k, empty } = watched(), rig = createRig(k, design.fittings.map((f) => f.name));
@@ -198,11 +203,11 @@ function readWarship(model) {
     b.carrier = i === 0 || b.act ? null : Math.max(0, bodies.findIndex((o) => o.kit === ride && !o.act));
   });
   const moves = createMoves(k.parts), q = new THREE.Quaternion(), v = new THREE.Vector3(), axis = new THREE.Vector3();
-  const flown = design.flies ? FLOWN : [], travel = { open: [0, 1], turretYaw: [-1.6, 1.6], turretPitch: [-0.2, 1.3], ...Object.fromEntries(flown.map((d) => [d, KIT_DIALS[d]])) };
+  const flown = design.flies ? FLOWN : [], travel = { open: [0, 1], turretYaw: [-1.6, 1.6], turretPitch: [-0.2, 1.3], ...Object.fromEntries(flown.map((d) => [d, KIT_DIALS[d]])), ...design.travel };
   const whole = sweep(travel, Object.fromEntries(Object.keys(travel).map((d) => [d, 0])));
   const steps = [...whole, ...whole.filter((s) => s.values.open === 0).map(({ label, values }) => ({ label: `${label === 'at rest' ? '' : `${label}, `}its fittings shot off`, values: { ...values, gone: true } }))];
   const fittings = (values) => new Proxy({}, { get: () => ({ open: values.open, yaw: values.turretYaw, pitch: values.turretPitch, kick: 0 }) });
-  const set = (values) => moves.set({ ...restState(), ...Object.fromEntries(flown.map((d) => [d, values[d]])), fittings: fittings(values) });
+  const set = (values) => moves.set({ ...restState(), ...Object.fromEntries(flown.map((d) => [d, values[d]])), ...design.stateOf?.(values), fittings: fittings(values) });
   const poses = steps.map(({ label, values }) => ({
     label,
     has: (body) => !body.act || body.act.when === WHEN.always || (body.act.when === WHEN.gone) === Boolean(values.gone),
@@ -225,7 +230,14 @@ function readWarship(model) {
   return { bodies, poses, empty };
 }
 
-const read = (model) => (model.warship ? readWarship(model) : model.pieces ? readJointed(model) : readKit(model));
+/** A shape of the base's, as movers.js or a site of build.js draws it: one body that stands still. */
+function readSoup(model) {
+  const c = createSite();
+  model.soup({ ...c, limb: (k, high, draw) => draw(), lamp() {} });
+  const p = Float64Array.from([...c.s.pos, ...c.glow.pos]);
+  return { bodies: [{ name: 'the hull', carrier: null, p, slot: Array(p.length / 9).fill('hull') }], poses: [{ label: 'at rest', place: (body, out) => { out.set(body.p); return out; }, key: () => '' }], empty: [] };
+}
+const read = (model) => (model.soup ? readSoup(model) : model.warship ? readWarship(model) : model.pieces ? readJointed(model) : readKit(model));
 
 // ---------- triangles ----------
 
@@ -453,6 +465,10 @@ const KINDS = {
  * says, by, when, at }`, `by` in the drawing's own units.
  */
 export function checkModel(model) {
+  if (model.walker) { // a great walker is its body and one leg, each looked at alone
+    const { body, leg } = WALKER_DESIGNS[model.walker], [a, b] = [body, leg].map((warship) => checkModel({ name: model.name, warship, allow: model.allow }));
+    return { ...a, findings: [...a.findings, ...b.findings], declared: [...a.declared, ...b.declared], unused: a.unused.filter((u) => b.unused.includes(u)), poses: a.poses + b.poses, ms: a.ms + b.ms };
+  }
   const started = performance.now();
   const { bodies, poses, empty } = read(model), findings = new Map();
   const rest = poses[0], all = new THREE.Box3();

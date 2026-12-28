@@ -167,3 +167,23 @@ test('a piece to throw is the part and what rides on it, about its hinge', () =>
   piece.computeBoundingBox();
   assert.deepEqual([piece.boundingBox.min.y, piece.boundingBox.max.y], [-0.5, 1.5]);
 });
+
+test('a drawing in measures of its own: scaled and lowered, its sides each other’s mirror image still, its panels as large as any other’s', () => {
+  const draw = (k) => {
+    k.box([2, 1, 4], [3, 6, 0], { cut: 0 });
+    k.move([4, 5, 0], (s) => ({ turn: [0, s.act, 0] }), () => k.box([1, 1, 1], [4, 5, 1], { cut: 0 }), { name: 'arm' });
+    k.move([0, 8, 0], () => ({}), () => k.turned(([x, y, z]) => [x + 1, y, z], () => k.box([1, 1, 1], [0.5, 8, 0], { cut: 0, both: true }))); // moved aside, what it draws on both sides is one piece again
+  };
+  const plain = createKit(), big = createKit();
+  plain.measured(1, 0, () => draw(plain));
+  big.measured(4, 5, () => draw(big));
+  assert.deepEqual(big.parts.map((p) => p.name), ['arm', 'arm-left', null]);
+  assert.deepEqual(big.parts[1].at, [-1, 0, 0]);
+  const [a, b] = [plain, big].map((k) => k.finish({ shade: false }).attributes);
+  for (let i = 0; i < a.position.count; i++) {
+    assert.ok(Math.hypot(a.position.getX(i) / 4 - b.position.getX(i), (a.position.getY(i) - 5) / 4 - b.position.getY(i), a.position.getZ(i) / 4 - b.position.getZ(i)) < 1e-5);
+    assert.ok(Math.abs(a.uv.getX(i) / 4 - b.uv.getX(i)) < 1e-5);
+  }
+  big.box([1, 1, 1], [0, 0, 0], { cut: 0 }); // and what is drawn after it is in the kit's own
+  assert.equal(Math.max(...big.finish({ shade: false }).attributes.position.array.slice(-9).map(Math.abs)), 0.5);
+});

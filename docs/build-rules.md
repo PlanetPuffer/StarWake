@@ -28,12 +28,16 @@ You are working alone; nobody can answer questions. Make rulings, state them in 
 - gh: always its own Bash command, `GH_TOKEN=$(gh auth token --user PlanetPuffer) gh ...`. Never combine gh with a heredoc or a push in one command. Never switch or touch the global gh account. PR bodies via `--body-file <scratchpad file>` (on Windows, `"$(cygpath -w <file>)"`).
 - Never commit `.claude/launch.json`.
 - Browser: do not open, reload or touch any browser tab on ports 5173, 5182 or 5183, never use the preview tool's start-by-name, and never change saved tuning, quality or loadout storage there. To check a look, first use `npm run shot -- <scenario>` (headless, its own port, PNGs in `shots/`; see `CLAUDE.md`), and add a scenario to `scripts/shot-scenarios.mjs` when yours is missing; read the PNGs. The shared browser is for what a still cannot show (feel, motion). A browser check is optional; if you do one, build and serve your own build on the port your brief names.
+- Before you open the PR, `npm run test:quick` passes: the quick files, among them ones you would not think to run.
 - The full suite is run as your PR lands, by the coordinating session (`scripts/land.sh`), together with other finished
   PRs: do not start one. Hand over with every test your change can reach green: the files you touched, those that cover
   what you touched (grep for who imports it), the difficulty bands (`tests/curve*.js`) if you moved a number a fight feels, and
-  the timing tests (`tests/*perf.test.js`) if you added per-frame work, by `npm run test:queue -- --files ...`; name them in the PR.
+  the timing tests (`tests/*perf.test.js`) if you added per-frame work, by `npm run t -- ...`; name them in the PR.
+  Leave `scripts/test-times.json` as it is: a new test's time is a guess until the coordinating session refreshes them all.
   If the suite then finds a failure of yours, it comes back to you. Long measurements (many seeds or fights) run on GitHub with `npm run remote` (see
   `CLAUDE.md`); this machine is for focused tests. Never wait or poll for a quiet machine, and never run `npm test` beside another build's.
+- A failure seen only on GitHub is reproduced on its Node before it is mended: `npx node@22.23.5 --test tests/<name>.test.js`
+  (GitHub's is the one in `.github/workflows/tests.yml`; a figure of memory or time may differ from this computer's).
 - Waiting: run the slow command itself in the background and let its finish notify you. Never loop on `pgrep -f <pattern>`: the
   loop's own command line often matches it, and it never ends (16 such loops ran for a day). Any loop that waits has a limit.
   Before you report, stop every server, browser and waiting command you started.
@@ -42,7 +46,7 @@ You are working alone; nobody can answer questions. Make rulings, state them in 
   `node tests/tools/squadmix.mjs <side> [0|1]` for each side, with and without a capital, before you hand over.
 - Process (full tier): write a short implementation plan to `docs/superpowers/plans/` first, then build test-first (each test seen failing before the code that passes it), continuously. Targeted tests while building; the full suite runs as the PR lands. The harness bands (tests/curve*.js) must hold; if one cannot hold within the spec's shapes, prefer tuning a number the spec leaves to the builder over loosening a band, and record it. Never loosen a band the owner set without saying so prominently in your report.
 - Tools: if you write a script or check and use it more than once, commit it (`scripts/` or `tests/tools/`, with a
-  header comment) and add it to `docs/tools.md` and its name to the index in `CLAUDE.md`. If you hit a rule that is missing or wrong in `CLAUDE.md` or
+  header comment) and add it to `docs/tools.md`, beside the tools of its subject, not to `CLAUDE.md`. If you hit a rule that is missing or wrong in `CLAUDE.md` or
   here, fix it in your PR and say so in your report.
 - Computer only (the owner, 25 December 2026): keyboard and mouse, desktop windows; no phone or touch work or checks. What the
   code already has for phones stays unless it gets in the way.

@@ -2,7 +2,8 @@
 // nothing merged when they do not fit, the suite fails or a PR moves on meanwhile. Nothing here reaches GitHub.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -33,6 +34,7 @@ esac
 `;
 // The suite: what it was run on goes in \$FAKE/tested. \$FAKE_DURING happens while it runs.
 const NPM = `#!/usr/bin/env bash
+[[ "$*" != *test:quick* ]] || exit "\${FAKE_QUICK:-0}"
 [[ "$*" == *test:queue* ]] || exit 0
 cat [abc].txt > "$FAKE/tested"
 eval "$FAKE_DURING"
@@ -64,14 +66,15 @@ function setup(t, files) {
     writeFileSync(join(fake, 'bin', name), text);
     chmodSync(join(fake, 'bin', name), 0o755);
   }
-  const run = (env = {}) => spawnSync('bash', [script, ...files.map((_, i) => `${i + 1}`)], { cwd: main, encoding: 'utf8', env: { ...process.env, PATH: `${join(fake, 'bin')}:${process.env.PATH}`, FAKE: fake, LAND_WAIT: '0', ...env } });
+  const run = (env = {}, ...args) => spawnSync('bash', [script, ...args, ...files.map((_, i) => `${i + 1}`)], { cwd: main, encoding: 'utf8', env: { ...process.env, PATH: `${join(fake, 'bin')}:${process.env.PATH}`, FAKE: fake, LAND_WAIT: '0', ...env } });
+  const start = (env = {}) => spawn('bash', [script, ...files.map((_, i) => `${i + 1}`)], { cwd: main, detached: true, stdio: 'ignore', env: { ...process.env, PATH: `${join(fake, 'bin')}:${process.env.PATH}`, FAKE: fake, LAND_WAIT: '0', ...env } });
   const log = () => git(main, 'ls-remote', 'origin', 'main') && git(join(fake, 'origin.git'), 'log', '--format=%s', 'main').split('\n');
   const tidy = () => {
     assert.ok(!existsSync(join(fake, 'StarWake-land-1-2')), 'its worktree is gone');
     assert.equal(git(main, 'branch', '--list', 'land-*'), '');
     assert.equal(git(main, 'ls-remote', '--heads', 'origin', 'land-1-2'), '');
   };
-  return { fake, main, git, run, log, tidy };
+  return { fake, main, git, run, start, log, tidy };
 }
 const TWO = [['b.txt', 'one\n'], ['c.txt', 'two\n']];
 
@@ -113,7 +116,8 @@ test('land leaves alone a branch of its name that it did not make', { skip }, (t
 
 const MOVE_MAIN = 'git clone -q "$FAKE/origin.git" "$FAKE/other" && cd "$FAKE/other" && echo z > z && git add z && git -c user.name=t -c user.email=t@t commit -qm moved && git push -q origin main';
 for (const [what, files, env, message, log = ['first']] of [
-  ['two that do not fit together', [['a.txt', 'one\n'], ['a.txt', 'two\n']], {}, /PR #2 does not fit onto main with those before it: a\.txt/],
+  ['two that do not fit together', [['a.txt', 'one\n'], ['a.txt', 'two\n']], {}, /PR #2 does not fit with PR #1: a\.txt/],
+  ['the quick tests failed', TWO, { FAKE_QUICK: '1' }, /the quick tests failed on land-1-2/],
   ['the suite failed', TWO, { FAKE_SUITE: '1' }, /the suite failed on land-1-2/],
   ['one could not be merged after the other', TWO, { FAKE_DURING: 'echo loose > "$FAKE/tree2/loose"' }, /tree2 is not clean[^]*PR #2 cannot be merged: nothing was/],
   ['main moved meanwhile', TWO, { FAKE_DURING: MOVE_MAIN }, /main moved since they were tested/, ['moved', 'first']],
@@ -124,6 +128,41 @@ for (const [what, files, env, message, log = ['first']] of [
     assert.equal(r.status, 1, r.stdout + r.stderr);
     assert.match(r.stderr, message);
     assert.deepEqual(s.log(), log);
+    if (env.FAKE_QUICK) assert.ok(!existsSync(join(s.fake, 'tested')), 'the suite was not asked for');
     s.tidy();
   });
 }
+
+for (const [signal, group] of [['SIGTERM', false], ['SIGTERM', true], ['SIGINT', true], ['SIGHUP', false]]) {
+  test(`land stopped by ${signal}${group ? ', sent to all it runs too,' : ''} stops the suite and tidies its worktree and its branches away, here and on GitHub`, { skip }, async (t) => {
+    const f = setup(t, TWO), at = join(f.fake, 'at');
+    const land = f.start({ FAKE_DURING: 'echo $$ > "$FAKE/draft" && mv "$FAKE/draft" "$FAKE/at"; for _ in $(seq 300); do sleep 0.1; done' });
+    while (!existsSync(at) && land.exitCode === null) await new Promise((ok) => setTimeout(ok, 50));
+    const ended = once(land, 'exit');
+    process.kill(group ? -land.pid : land.pid, signal);
+    const [code] = await ended;
+    assert.ok(code > 128, `exit ${code}`);
+    f.tidy();
+    assert.throws(() => process.kill(Number(readFileSync(at, 'utf8')), 0), 'the suite is stopped');
+    assert.deepEqual(f.log(), ['first']);
+  });
+}
+
+test('land --dry says each can merge and that they fit, and makes, runs and merges nothing', { skip }, (t) => {
+  const s = setup(t, TWO), r = s.run({}, '--dry');
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /PR #1 can merge\nPR #2 can merge\nland: they fit onto main/);
+  assert.ok(!existsSync(join(s.fake, 'tested')));
+  assert.deepEqual(s.log(), ['first']);
+  s.tidy();
+});
+
+test('land --dry names the pair that clashes, past one that does not, and what cannot merge', { skip }, (t) => {
+  const s = setup(t, [['a.txt', 'one\n'], ['c.txt', 'two\n'], ['a.txt', 'three\n']]);
+  writeFileSync(join(s.fake, 'tree2', 'loose'), '');
+  const r = s.run({}, '--dry');
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /PR #2 cannot be merged/);
+  assert.match(r.stderr, /PR #3 does not fit with PR #1: a\.txt/);
+  assert.deepEqual(s.log(), ['first']);
+});

@@ -33,6 +33,7 @@ export function raiderPaints(palette, role) {
   const paints = { ...paintsOf({ patch: BARE, ...palette }), lamp: new THREE.Color(palette.glow) };
   const toward = (slot, [grey, by]) => { paints[slot] = paints[slot].clone().lerp(new THREE.Color(grey), by); };
   if (palette.mark !== undefined) toward('body', OFF_BLACK);
+  for (const [slot, paint] of Object.entries(palette.growth ?? {})) paints[slot] = new THREE.Color(paint); // the old guard's
   if (BOSS_DRAW[role]) paints.vein = FURNACE;
   const tone = role === 'tender' ? 'moored' : BOSS_DRAW[role] ? 'boss' : luminance(paints.body) < DARK_UNDER ? 'dark' : 'light';
   if (tone !== 'light' && !BOSS_WEAR[role]) for (const [slot, to] of Object.entries(tone === 'dark' ? LIFT : MOORED)) toward(slot, to);
@@ -52,12 +53,14 @@ export function raiderLook(plan, palette, role) {
   const { paints, tone } = raiderPaints(palette, role), hard = BOSS_WEAR[role];
   const [close, off] = hard ? HARD_EDGE : EDGE[tone];
   const rings = plan.parts.filter((p) => p.bounty).length;
-  // A worn boss and what is mounted on it are big enough to be seen: their lamps are lit machinery, never brighter far off.
-  const big = Object.keys(BOSS_WEAR).some((boss) => BOSS_PARTS[boss].includes(role));
+  // A worn boss and what is mounted on it, and a dropship over your base, are big enough to be seen: their lamps are lit machinery, never brighter far off.
+  const big = role === 'lander' || Object.keys(BOSS_WEAR).some((boss) => BOSS_PARTS[boss].includes(role));
   return {
     paints,
     /** Whether what heats it (playership.js setHeat) is a furnace, seen between its plates. */
     furnace: tone === 'boss',
+    /** …or the living hull grown over it, whose light swells in its seams (the old guard's, as its thorns are due). */
+    grown: role === 'oldguard',
     /** A version of it as built (kitship.js assembleKitShip): as much of its paint given off as it needs, and as many rings as its bounty has. */
     dress(v) {
       v.hull.material.userData.u.uFill.value = hard ? HARD_FILL : FILL[tone];
@@ -67,7 +70,7 @@ export function raiderLook(plan, palette, role) {
     risen: (away) => share(away, RISES),
     edge: (risen) => close + (off - close) * risen,
     /** Its lamps, `act` its tell and `lit` the glow set on it (playership.js setGlow: 1 as built, 0 out). */
-    lamps: (act, lit, risen) => (LAMP.rest + LAMP.tell * act + LAMP.lit * Math.max(0, lit - 1)) * Math.min(1, lit) * (1 + (big ? 0 : LAMP.far) * risen),
+    lamps: (act, lit, risen) => (LAMP.rest + (role === 'lander' ? 0 : LAMP.tell * act) + LAMP.lit * Math.max(0, lit - 1)) * Math.min(1, lit) * (1 + (big ? 0 : LAMP.far) * risen),
     /** How far its engines' glow has grown, `away` off. */
     glows: (away) => share(away, GLOWS),
   };

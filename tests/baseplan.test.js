@@ -46,17 +46,36 @@ test('everything stands on level ground, on the plateau, and nothing on another'
   }
 });
 
-test('three landing grounds, bare and level, 180 deep past the wall and more', () => {
+test('the top is some 1,190 across, four fifths of it outside the wall, and no wider by the strip', () => {
+  let all = 0, yard = 0;
+  for (let i = 0; i < 1440; i++) { all += (Math.PI / 1440) * B.brink((i / 4) * DEG) ** 2; yard += (Math.PI / 1440) * B.wallAt((i / 4) * DEG) ** 2; }
+  const across = 2 * Math.sqrt(all / Math.PI);
+  assert.ok(across > 1170 && across < 1210, `${across} across`);
+  assert.ok((all - yard) / all > 0.78, `${(all - yard) / all} of it outside the wall`);
+  assert.equal(B.STRIP_END, 356); // the drop is as near past your ship as the take-off and the view from the strip need it
+});
+
+test('three landing grounds, bare and level, well clear of the wall, with the top going on round them', () => {
   assert.deepEqual(B.LANDINGS.map((l) => l.id), ['east', 'north', 'west']);
   for (const l of B.LANDINGS) {
-    const mid = Math.atan2(l.z, l.x) / DEG;
+    const mid = Math.atan2(l.z, l.x) / DEG, deep = B.offWall(l.x, l.z) - l.r;
+    assert.ok(deep >= 170, `${l.id}: ${deep} of open ground before the wall`);
     for (let d = mid - 20; d <= mid + 20; d += 2) {
       const u = Math.cos(d * DEG), v = Math.sin(d * DEG), out = B.brink(d * DEG) - 4;
-      assert.ok(B.offWall(u * out, v * out) >= 180, `${l.id} at ${d}`);
+      assert.ok(B.offWall(u * out, v * out) >= 290, `${l.id} at ${d}`);
       for (let r = B.wallAt(d * DEG) + 14; r < out; r += 6) assert.ok(steep(u * r, v * r) < MOST, `${l.id} at ${d}, ${r} out`);
     }
-    assert.ok(Math.hypot(l.x, l.z) + l.r < B.brink(mid * DEG), l.id);
+    for (let k = 0; k < 24; k++) for (const r of [15, 30, 45]) assert.ok(steep(l.x + Math.cos(k) * r, l.z + Math.sin(k) * r) < 3, `${l.id} is not level`);
+    for (let d = 0; d < 360; d += 5) { const x = l.x + Math.cos(d * DEG) * (l.r + 20), z = l.z + Math.sin(d * DEG) * (l.r + 20); assert.ok(Math.hypot(x, z) < B.brink(Math.atan2(z, x)), `${l.id} hangs over the brink`); }
     assert.ok(l.faces.length === 2 || l.faces.length === 3);
+  }
+});
+
+test('the lower table lies all round the foot of the top, and no hill stands in it', () => {
+  for (let d = 0; d < 360; d += 3) {
+    const u = Math.cos(d * DEG), v = Math.sin(d * DEG), e = B.lowerBrink(d * DEG);
+    assert.ok(e > B.brink(d * DEG) + 40, `${d}`);
+    for (let r = e + 20; r < e + 140; r += 10) assert.ok(B.BASE_PLAN.land(u * r, v * r) < B.LOWER - 20, `a hill at ${d}, ${r} out`);
   }
 });
 
@@ -79,11 +98,35 @@ test('a way from every landing ground to each section it faces, and on to the to
   }
 });
 
+test('a vehicle has far to go to the wall, by open ground as wide as it is, where no tree grows', () => {
+  for (const w of B.WAYS) {
+    const name = `${w.from} ${w.section}`, before = w.points.slice(0, w.breach + 1);
+    let long = 0;
+    for (let i = 1; i < before.length; i++) {
+      long += Math.hypot(before[i][0] - before[i - 1][0], before[i][1] - before[i - 1][1]);
+      along(before[i - 1], before[i], (x, z) => {
+        if (B.offWall(x, z) < 24) return; // its breach
+        assert.ok(B.drivable(x, z, 7), `${name} is shut at ${x}, ${z}`);
+        for (const [u, v] of [[0, 0], [24, 0], [-24, 0], [0, 24], [0, -24]]) assert.ok(!B.bare(x + u, z + v, 7), `${name}: a tree may grow at ${x}, ${z}`);
+      });
+    }
+    assert.ok(long >= 230, `${name} is ${long} long`);
+  }
+});
+
 test('the strip runs from the yard out over the drop', () => {
   assert.ok(B.STRIP_END - B.STRIP.from > 500);
   const land = createTerrain(B.BASE_PLAN);
   for (const past of [30, 60]) assert.ok(land.heightAt(B.STRIP_END - B.STRIP.past + past, B.STRIP.z) < B.STRIP_DECK - 60, `${past} past the brink`);
   assert.ok(land.heightAt(B.STRIP_END + 120, B.STRIP.z) < 90);
+});
+
+test('no place for a gun or a building lies on the strip, its aprons and their slopes, or before the halls, nor may anything drive there', () => {
+  const paved = (x, z, by) => B.onApron(x, z, by) || (x < B.STRIP_END && B.offStrip(x, z) < B.STRIP.half + 4 + by) || (z > B.HALLS.mouth - by && z < B.STRIP.z && x > B.HALLS.lane - 6 - by && x < B.HALLS.from + B.HALLS.apart * B.HALLS.many + by);
+  for (const s of B.SPOTS) assert.ok(!paved(s.x, s.z, s.r), `${s.id} stands on the paving`);
+  for (const l of B.LOTS) assert.ok(!paved(l.x, l.z, Math.hypot(...B.LOT_HALF)), `${l.id} stands on the paving`);
+  for (const [x, z] of B.PADS) for (let q = B.STRIP.z; q < B.TAXI_SOUTH; q += 2) assert.ok(!B.drivable(x, q, 0), `something may drive over the way from the pad at ${x}`);
+  for (const { from, to } of B.APRONS) for (let x = from + 1; x < to; x += 2) assert.ok(!B.drivable(x, B.TAXI_BACK, 0) && B.drivable(x, B.TAXI_SOUTH + 8, 5), `${x}: shut on the way behind the pads, open to a rig behind that`);
 });
 
 test('the fixed plan is a surface like any other, and is never drawn as one', () => {

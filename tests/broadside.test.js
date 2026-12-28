@@ -94,15 +94,15 @@ test('a side fires together: a warning, then bow to stern, SHELLS from each gun,
   }
 });
 
-test('each broadside comes its form\'s `every` after the last, sooner in the second stage and later in the last', () => {
-  for (const phase of [1, 2, 3]) {
-    const world = sideOn({ phase }), { sim } = world, { every } = BOSS_FORMS.dreadnought[0].parts.broadside;
+test('each broadside comes its form\'s `every` after the last, sooner in the second stage, and in the last its form\'s `last` later', () => {
+  for (const [fit, wants] of [[1, [6, 5, 8]], [2, [7, 6, 6.5]], [3, [8, 7, 9]]]) for (const phase of [1, 2, 3]) {
+    const world = sideOn({ phase, fit }), { sim } = world, want = wants[phase - 1];
     untilWarned(world);
     const first = sim.time;
     fly(world, WARN + 0.1);
     untilWarned(world);
-    const gap = sim.time - first, want = every + BOSS_PHASES.dreadnought[phase - 1].reload;
-    assert.ok(Math.abs(gap - want) < 2 * DT, `stage ${phase}: ${gap.toFixed(2)}, not ${want}`);
+    const gap = sim.time - first;
+    assert.ok(Math.abs(gap - want) < 2 * DT, `form ${fit}, stage ${phase}: ${gap.toFixed(2)}, not ${want}`);
   }
 });
 

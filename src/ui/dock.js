@@ -38,7 +38,7 @@ import { rankTrack, shopCategories, sideBadge, switchCards } from './hangar.js';
 import { SLOTTED, consumableSlots, loadoutRows, pickLoadout, row as itemRow } from './loadout.js';
 import {
   SLOT_GROUPS, blueprintSlots, bossPhases, clockText, colorChip, damageKinds, destroyedLine, dockTabs, eliteBadge, encounterHeader, encounterPage, encounterRail, focusKey, foundLine, paneCaption,
-  masteryPanel, pinLayout, shipChoices, shipSheet, stepVariant, tabStep, timesDefeated, variantBar, viewAfter,
+  masteryPanel, pinLayout, shipChoices, shipSheet, shopView, stepVariant, tabStep, timesDefeated, variantBar, viewAfter,
 } from './dockmodel.js';
 import { capitalTab } from './capitalmodel.js';
 import { createBaseMap } from './basemap.js';
@@ -47,7 +47,8 @@ import { MATE_STAKES, mateUpgrades, squadPicker, warPages } from './squadmodel.j
 import { warTabView } from './frontmapmodel.js';
 import { drawWarMap, mapTitle } from './warmap.js';
 import { drawLogTab, logTab } from './log.js';
-import { voyageRank } from '../sim/voyage.js';
+import { storyNotes, voyageRank } from '../sim/voyage.js';
+import { RELICS, relicFitted, relicsOf } from '../sim/storyrelics.js';
 import { scoreText } from './figures.js';
 
 const PIN_INSET = 12;  // px from the blueprint's edge to its labels
@@ -56,9 +57,6 @@ const UNAVAILABLE = {  // why the preview draws nothing, for each status that dr
   lost: 'the graphics context was lost.',
 };
 const SVG = 'http://www.w3.org/2000/svg';
-
-/** What the derelict satellite's entry says besides, once you have heard a recording out of one. */
-const RELAYS = 'Some are relays the Starwake left along its road, and still hold a voice.';
 
 /** A tab's element id, which the tab panel is labelled by. */
 const tabId = (id) => `dock-tab-${id}`;
@@ -187,14 +185,14 @@ function drawMastery(parent, panel, ship, where) {
 
 /**
  * `tuning` is the live tuning, so the numbers shown are the ones the ship flies with. `onBuy(purchase)`,
- * `onChooseShip(id)`, `onChooseSide(id)`, `onChoosePerk(ship, rank, choice)`, `onPickMate(id)` (a pilot of your side into or out of your squadron), `onBuyMate(id, track)` (a squadron upgrade
+ * `onChooseShip(id)`, `onChooseSide(id)`, `onChoosePerk(ship, rank, choice)`, `onPickMate(id)` (a pilot of your side into or out of your squadron), `onFitRelic(id)` (a relic in, or out), `onBuyMate(id, track)` (a squadron upgrade
  * for a pilot of your side, see squadron.js buyMate) and `onReset()` (after the player confirms) ask main.js to change the progress; it then calls
  * `refresh`. `onLoadout(loadout)` gets the flown ship's loadout after every slot pick (the saved one between runs, the
  * run's mid-run; main.js keeps it): the pick applied to what it was (see loadout.js pickLoadout), so another side's gear
  * in another slot is kept; `draft` shows it armed. `onLaunch()` starts a run and `onResume()` flies on mid-run (aboard,
  * back to the bay). `rate(idle)` is the frames a second its preview draws at (see preview.js). Esc is main.js's: mid-run it goes back to the pause screen, or aboard to the bay.
  */
-export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onChooseSide, onChoosePerk, onPickMate = () => {}, onBuyMate = () => {}, onFix = () => {}, onImprove = () => {}, onBase = () => {}, onReset, onLaunch, onResume, onLoadout, onViewCity = () => {}, rate, saves = null }) {
+export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onChooseSide, onChoosePerk, onPickMate = () => {}, onFitRelic = () => {}, onBuyMate = () => {}, onFix = () => {}, onImprove = () => {}, onBuyOwn = () => {}, onBase = () => {}, onReset, onLaunch, onResume, onLoadout, onViewCity = () => {}, rate, saves = null }) {
   let progress = null, draft = null, midRun = false, tab = 'shop', confirming = false;
   let aboard = false;    // mid-run, landed on your capital: a pick is a refit at once, and the consumable kinds are open
   let inMaw = false;     // …and that capital the Hive-ark, whose maw the way back is named for
@@ -323,7 +321,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
   function drawFoot() {
     foot.replaceChildren();
     const wallet = el('div', 'dock-wallet', foot);
-    for (const [label, value] of [['Credits', scoreText(progress.credits)], ['Best', scoreText(progress.best)]]) {
+    for (const [label, value] of [['Credits', scoreText(progress.credits)], ['Best', scoreText(progress.best)], ...(progress.bestGiven > 0 ? [['Best in the Starwake', scoreText(progress.bestGiven)]] : [])]) {
       const item = el('span', 'dock-stat', wallet);
       el('span', 'dock-stat-label', item, label);
       el('span', 'dock-stat-value', item, value);
@@ -356,11 +354,12 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     const id = tab === 'shop' ? viewed : flown;
     const ship = shipStats(progress, id);
     const loadout = id === flown ? draft : armedLoadout(progress, loadouts[id] ?? null, id);
-    const key = JSON.stringify(['ship', ship.id, ship.seed, ship.side, ship.perks.dress, ship.turrets?.count, ship.rack?.count, loadout]); // the side and a Colonel's dress are its paint, Twin mounts its sponsons, Fourth slot the knot on its tail
+    const guns = relicFitted(progress) === 'twoguns';
+    const key = JSON.stringify(['ship', ship.id, ship.seed, ship.side, ship.perks.dress, ship.turrets?.count, ship.rack?.count, loadout, guns]); // the side and a Colonel's dress are its paint, Twin mounts its sponsons, Fourth slot the knot on its tail
     if (key === shownKey) return;
     shownKey = key;
     look = playerLook(ship, loadout);
-    preview.show(look.plan, look.palette);
+    preview.show(look.plan, look.palette, { guns });
   }
 
   /** The side whose look the chosen entry is staged in: its page's, where that side builds it (null for none). */
@@ -387,7 +386,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     if (key === shownKey) return;
     shownKey = key;
     const staging = { id, variant: shown, phase, pilot, ship, loadout: draft, tuning };
-    if (pilot || shown) preview.play((compile) => createShowView({ ...staging, compile }));
+    if (pilot || shown) preview.play((compile, bake) => createShowView({ ...staging, compile, bake }));
     else preview.clear();
   }
 
@@ -950,7 +949,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     const elite = eliteBadge(f, seen.elites);
     if (elite) el('span', 'enc-trait enc-elite', traits, elite.badge);
     el('p', 'enc-desc', card, f.description);
-    if (f.id === 'derelict' && seen.voyage?.heard > 0) el('p', 'enc-desc', card, RELAYS);
+    for (const text of storyNotes(f.id, seen.voyage)) el('p', 'enc-desc', card, text);
     el('h4', null, card, 'Weaknesses');
     drawWeaknesses(card, f.weaknesses);
     if (f.staying) {
@@ -1109,6 +1108,20 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     }
   }
 
+  /** The relics you have, one of them fitted at most: a click fits it, or takes it out. Nothing until you have one; mid-run it is only shown. */
+  function drawRelics(parent) {
+    const held = relicsOf(progress.voyage), carried = midRun ? run?.voyage?.relic ?? null : relicFitted(progress);
+    if (held.length === 0) return;
+    const sectionEl = el('section', 'dock-section relics', parent);
+    el('h3', null, sectionEl, midRun ? 'Relic · fixed for this run' : 'Relic · one fitted, for any ship');
+    const grid = el('div', 'dock-cards', sectionEl);
+    for (const id of held) {
+      const b = button(grid, 'card', '', { act: 'relic', id }, { pressed: id === carried, disabled: midRun });
+      el('span', 'card-name', b, RELICS[id].name);
+      el('span', 'card-level', b, RELICS[id].rule);
+    }
+  }
+
   /** The chosen kind slot: a card per consumable with how many you hold (one in another kind slot is disabled), and Empty. */
   function drawKind(parent, kind) {
     const sectionEl = el('section', 'dock-section', parent);
@@ -1157,6 +1170,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
       return { ...s, on, button: b };
     });
     drawKinds(mainCol, kinds);
+    drawRelics(mainCol);
     if (selected.group === 'ship') drawShips(sideCol, ships);
     else if (selected.group === 'consumable') drawKind(sideCol, kinds[selected.index]);
     else drawSlot(sideCol, rows.find((r) => r.group === selected.group && r.slot === selected.index));
@@ -1176,7 +1190,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     else preview.clear();
   }
 
-  /** A button that does `act` ('fix' or 'improve') to `part` ('all': everything broken) for its price (see capitalTab), called `label`; `locked`, not yet. */
+  /** A button that does `act` ('fix', 'improve' or 'buy-own') to `part` ('all': everything broken; an upgrade only this ship has) for its price (see capitalTab), called `label`; `locked`, not yet. */
   function capButton(parent, label, act, part, { price, afford, locked = false }) {
     const b = button(parent, 'cap-buy', `${label} ${scoreText(price)}`, { act, part }, { disabled: locked });
     if (!locked && !afford) {
@@ -1186,7 +1200,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     return b;
   }
 
-  /** The Capital tab: your side's ship filling it, its parts' names round it, and the chosen one's line with its fix. */
+  /** The Capital tab: your side's ship filling it, its parts' names round it, the chosen one's line with its fix, and the upgrades only it has. */
   function drawCapital() {
     const lay = el('div', 'cap', body), m = capital;
     if (!m.design) {
@@ -1202,7 +1216,10 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     const title = el('div', 'cap-title', view);
     el('h3', null, title, m.name);
     if (m.sub ?? m.note) el('p', null, title, m.sub ?? m.note);
-    if (!m.parts) return;
+    if (!m.parts) {
+      drawOwn(lay);
+      return;
+    }
     if (m.fixAll) capButton(view, 'Fix all', 'fix', 'all', m.fixAll).classList.add('all');
     const names = el('div', 'cap-parts', lay);
     for (const p of m.parts) {
@@ -1221,6 +1238,20 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     if (m.chosen.then) el('small', null, line, m.chosen.then);
     if (m.chosen.fix) capButton(told, 'Fix', 'fix', m.chosen.id, m.chosen.fix);
     if (m.chosen.improve) capButton(told, 'Improve', 'improve', m.chosen.id, m.chosen.improve);
+    drawOwn(lay);
+  }
+
+  /** The upgrades only your side's ship has, a row under the rest of the tab (`lay`): each one's words, and its price or that it is yours. */
+  function drawOwn(lay) {
+    const { name, own } = capital, only = el('div', 'cap-own', lay);
+    el('h4', null, only, `Only the ${name} has ${own.length > 1 ? 'these' : 'this'}`);
+    for (const up of own) {
+      const box = el('div', `cap-up ${up.id}`, only);
+      el('strong', null, box, up.name);
+      el('p', null, box, up.line).id = `cap-own-${up.id}`;
+      if (up.buy) capButton(box, 'Buy', 'buy-own', up.id, up.buy).setAttribute('aria-describedby', `cap-own-${up.id}`);
+      else el('span', 'cap-yours', box, 'Yours');
+    }
   }
 
   /** A mark at each part's place on the ship, with a line to it from its name where the names lie round it (a phone has them under it). */
@@ -1482,7 +1513,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
       }
       case 'ship':
         if (d.id === flown) break;
-        viewed = d.id; // the Shop views the ship you fly
+        viewed = shopView(d.id); // the Shop views the ship you fly
         onChooseShip(d.id);
         break;
       case 'slot':
@@ -1513,11 +1544,17 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
         onImprove(d.part);
         if (refocus) render();
         break;
+      case 'buy-own':
+        refocus = capital.chosen ? `.cap-part.${capital.chosen.id}` : '#dock-tab-capital'; // its button is gone once it is yours; the Hive-ark's has no parts
+        onBuyOwn(d.part);
+        if (refocus) render();
+        break;
       case 'page':
         page = d.page;
         render(); // the entry chosen stays in the pane, but on a Pilots page, which shows a pilot (see pilotOnShow)
         break;
       case 'mate': onPickMate(d.id); break;
+      case 'relic': onFitRelic(d.id); break;
       case 'mate-buy': onBuyMate(d.id, d.track); break;
       case 'brood-buy': onBuyMate(d.id, d.track); break;
       case 'chapter':
@@ -1640,7 +1677,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
       seen = recordSeen();
       loadouts = l;
       flown = ship;
-      viewed = ship;
+      viewed = shopView(ship);
       draft = armedLoadout(p, l[ship] ?? null, ship);
       midRun = m;
       aboard = a;

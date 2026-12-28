@@ -93,6 +93,43 @@ test('the gate is hidden until it opens, then sits at its spot facing along its 
   assert.doesNotThrow(() => gate.update(1.5));
 });
 
+test('a gate is drawn once, too small to see, as its sector is made ready, and then not till it opens', async () => {
+  const { createGate } = await import('../src/render/gate.js');
+  const { Vector3 } = await import('three');
+  const gate = createGate(), at = { pos: new Vector3(), normal: new Vector3(0, 0, 1), radius: 30 };
+  gate.ready();
+  gate.update(0);
+  assert.ok(gate.object.visible && gate.object.scale.x < 1e-3);
+  gate.update(0.1);
+  assert.equal(gate.object.visible, false);
+  gate.show(at, 1);
+  gate.update(1);
+  assert.ok(gate.object.visible && gate.object.scale.x === 1);
+  gate.stand(at);
+  gate.ready();
+  gate.update(2);
+  gate.update(3);
+  assert.ok(gate.object.visible, 'one that stands dead stays');
+});
+
+test('a lit gate has a light run once round its ring and stay; any other has none', async () => {
+  const { createGate } = await import('../src/render/gate.js');
+  const { Vector3 } = await import('three');
+  const at = { pos: new Vector3(), normal: new Vector3(0, 0, 1), radius: 30 }, gate = createGate();
+  gate.show({ ...at, lit: true }, 5);
+  const warm = () => gate.object.children[2].children.filter((m) => m.material.color.r > m.material.color.b).length;
+  const seen = [5, 6.1, 9, 60].map((t) => { for (let k = 0; k < 9; k++) gate.update(t - 0.01 * (8 - k)); return [gate.round, warm()]; });
+  assert.ok(seen[0][1] === 0 && seen[1][0] > 0.4 && seen[1][0] < 0.6 && seen[1][1] >= 2 && seen[1][1] <= 4, `${seen}`);
+  assert.ok(seen[2][0] > 1 && seen[2][1] === 6 && seen[3][1] === 6, `every strut it went by stays warm: ${seen}`);
+  assert.equal(gate.object.children.length, 3, 'nothing beside it');
+  for (const other of [{ ...at, lit: false }, { ...at, hole: true, lit: false }]) {
+    gate.show(other, 61);
+    gate.update(62);
+    assert.equal(gate.round, -1);
+    assert.equal(warm(), 0);
+  }
+});
+
 test("a fleet battle's warp hole is drawn apart from a gate: another colour, no struts", async () => {
   const { createGate } = await import('../src/render/gate.js');
   const { Vector3 } = await import('three');
@@ -129,7 +166,7 @@ test('every ship builds into clean geometry that stays near its collision sphere
   const { shipGeometries } = await import('../src/render/ships.js');
   const { planBuilt } = await import('./shipkit.js');
   const { createRng } = await import('../src/core/rng.js');
-  for (const role of ['wayfarer', 'interceptor', 'gunship', 'dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat', 'leech', 'jelly', 'spore', 'mimic', 'leviathan', 'coil']) for (let seed = 0; seed < 12; seed++) {
+  for (const role of ['wayfarer', 'interceptor', 'gunship', 'dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'shielder', 'gunboat', 'leech', 'jelly', 'spore', 'mimic']) for (let seed = 0; seed < 12; seed++) {
     const plan = planBuilt(createRng(seed), role);
     const geos = shipGeometries(plan);
     assert.ok(Object.keys(geos).length >= (role === 'mimic' ? 2 : 3), `${role}: ${Object.keys(geos)}`); // a mimic is rock and glow
@@ -174,7 +211,7 @@ async function plansByDesign(per = 2) {
   const { planShip } = await import('../src/gen/shipplan.js');
   const { createRng } = await import('../src/core/rng.js');
   const out = [];
-  for (const role of ['wayfarer', 'interceptor', 'gunship', 'leech', 'jelly', 'spore', 'mimic', 'leviathan', 'coil', 'node']) {
+  for (const role of ['wayfarer', 'interceptor', 'gunship', 'leech', 'jelly', 'spore', 'mimic', 'devilfish']) {
     const seen = {};
     for (let seed = 0; seed < 80; seed++) {
       const plan = planShip(createRng(seed), role);
@@ -486,7 +523,7 @@ test('a drawn structure is what the sim meets: nothing drawn past its spheres, n
   const { createSim } = await import('../src/sim/world.js');
   const POKE = 1, COLLAR = 1.5; // how far a drawn point may stand outside every sphere, and the spheres outside what is drawn
   const near = new THREE.Vector3();
-  for (const kind of Object.keys(STRUCTURES)) for (const yaw of [0, 0.7, 2.2]) {
+  for (const kind of Object.keys(STRUCTURES).filter((k) => !STRUCTURES[k].afloat)) for (const yaw of [0, 0.7, 2.2]) {
     const s = { kind, x: 10, y: 5, z: -20, yaw };
     const geo = sitesGeometry(s), pos = geo.attributes.position;
     for (const name of ['normal', 'color']) assert.equal(geo.attributes[name].count, pos.count, `${kind}: ${name}`);

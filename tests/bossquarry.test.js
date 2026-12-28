@@ -14,9 +14,10 @@ import { messageFor } from '../src/ui/messages.js';
 import { bossFight } from './benchkit.js';
 import { pilot } from './bosskit.js';
 import { bossSim, flyBoss } from './bossquarrykit.js';
+import { RAY } from '../src/sim/devilfishattacks.js';
 import { DT, controls, inPhase, landed } from './simkit.js';
 
-const BOSSES = ['carrier', 'dreadnought', 'leviathan', 'maelstrom', 'ovarch', 'prism', 'ironmaw', 'arsenal', 'stormfort'];
+const BOSSES = ['carrier', 'dreadnought', 'devilfish', 'maelstrom', 'ovarch', 'prism', 'ironmaw', 'arsenal', 'stormfort'];
 
 const ship = (id, x, more = {}) => ({ id, alive: true, arrival: 0, side: 'compact', flight: { position: new Vector3(x, 0, 0), velocity: new Vector3() }, ...more });
 /** A bare sector: `boss` at the middle, you `you` off it, wingmen at `mates`. */
@@ -230,7 +231,7 @@ test('alone, no boss chooses, draws or marks anything', () => {
   }
 });
 
-const WARNINGS = new Set(['gunsLaid', 'beamCharge', 'railCharge', 'railLock', 'lungeTell', 'leviathanCharge', 'spewGather']);
+const WARNINGS = new Set(['gunsLaid', 'beamCharge', 'railCharge', 'railLock', 'spewGather']);
 
 test('with a squadron every boss goes for it as well as for you, and a warning says whose it is', () => {
   const said = { yours: 0, theirs: 0 };
@@ -254,12 +255,12 @@ test('with a squadron every boss goes for it as well as for you, and a warning s
           if (!WARNINGS.has(ev.type)) continue;
           said[ev.mate ? 'theirs' : 'yours']++;
           if (ev.mate) assert.ok(sim.wing.some((w) => w.id === ev.mate), `${ev.type} names a wingman`);
-          const { centre, news } = messageFor(ev, sim) ?? {}, told = ['gunsLaid', 'beamCharge', 'railCharge', 'leviathanCharge'].includes(ev.type);
+          const { centre, news } = messageFor(ev, sim) ?? {}, told = ['gunsLaid', 'beamCharge', 'railCharge'].includes(ev.type);
           if (ev.mate) {
             assert.ok(!centre, `${ev.type} for a wingman puts nothing in your way`);
             if (told) assert.ok(news.text.endsWith(` ON ${sim.wing.find((w) => w.id === ev.mate).callsign}`), 'the comms say whose it is');
           }
-          else if (['beamCharge', 'railCharge', 'leviathanCharge'].includes(ev.type)) assert.ok(centre, `${ev.type} for you is told`);
+          else if (['beamCharge', 'railCharge'].includes(ev.type)) assert.ok(centre, `${ev.type} for you is told`);
         }
       } });
     }
@@ -320,7 +321,6 @@ test('a broadside for a wingman rests, reaches and flies by how far off they are
 test('a beam or a charge at a wingman is no danger of yours at the screen\'s edge', () => {
   const [w] = scene().wing, at = (role, ai, attack) => [null, w].map((on) => dangerous({ role, ai: { mode: 'x', ...ai, marks: { [attack]: { on, held: true } } } }));
   assert.deepEqual(at('dreadnought', { beam: { mode: 'charge' } }, 'lance'), [true, false]);
-  assert.deepEqual(at('leviathan', { mode: 'charge' }, 'strike'), [true, false]);
 });
 
 test('a Dreadnought\'s broadside warns only the one it is laid on', () => {
@@ -405,17 +405,6 @@ test("the Ovarch's jets and ring, and a lunge, strike a wingman in their way", (
     acid.sim.step(DT, controls(acid.sim));
   }
   assert.ok(health(acid.w) < had, 'struck by its ring');
-});
-
-test('a lunge strikes a wingman in its way', () => {
-  const { sim, w, b } = oneMate('leviathan');
-  let had = health(w);
-  Object.assign(b.ai, { mode: 'lunge', timer: 0.5, run: 200 });
-  b.ai.line.set(0, 0, -1);
-  w.flight.position.copy(b.flight.position).add(new Vector3(0, 0, -b.radius - 5));
-  sim.step(DT, controls(sim));
-  assert.ok(sim.drainEvents().some((e) => e.type === 'leviathanBite'));
-  assert.ok(health(w) < had);
 });
 
 test('the harm a boss remembers is what each of you did to it', () => {
@@ -570,4 +559,22 @@ test("an Ironmaw's blades go for you, and sometimes for a squadmate, whom the co
   assert.ok(spins.every(([e]) => e.first === (e === yours[0] ? true : undefined)), 'said once, at the first burst meant for you');
   assert.ok(mates.length > 0 && mates.length < spins.length, `${mates.length} of ${spins.length}`);
   for (const [, said] of mates) assert.match(said.news.text, /^BLADES ON /);
+});
+
+test("the Devilfish's horns shut on a wingman in their way, though they are for you, and may keep one of its own", () => {
+  const { sim, w, b } = oneMate('devilfish'), had = health(w), fwd = new Vector3(0, 0, -120).applyQuaternion(b.flight.quaternion);
+  const horns = (who, holds) => { b.ai.act = { what: 'horns', who, mode: 'do', t: RAY.horns.shuts - 0.001, side: 1, ghost: { position: who.flight.position.clone(), velocity: new Vector3(), turn: new Vector3() }, holds, snaps: 1, missed: 0, struck: new Set() }; };
+  horns(sim.player, false);
+  w.flight.position.copy(b.flight.position).add(fwd);
+  sim.step(DT, controls(sim));
+  assert.ok(sim.drainEvents().some((e) => e.type === 'ray' && e.what === 'hit' && e.mate === w.id));
+  assert.ok(health(w) < had);
+  w.dmg.hull = w.dmg.hullMax;
+  horns(w, true);
+  w.flight.position.copy(b.flight.position).add(fwd.set(0, 0, -120).applyQuaternion(b.flight.quaternion));
+  sim.step(DT, controls(sim));
+  assert.equal(b.ai.caught?.who, w);
+  w.alive = false; // lost in its hold
+  for (let k = 0; k < 60; k++) sim.step(DT, controls(sim));
+  assert.equal(b.ai.caught, null);
 });

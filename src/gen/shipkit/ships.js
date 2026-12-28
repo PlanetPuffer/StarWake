@@ -8,6 +8,7 @@
 
 import { foldingArm } from './shelf.js';
 import { grafter } from './grafter.js';
+import { starwake } from './starwake.js';
 import { switchblade } from './switchblade.js';
 
 /** A kill bar's width, height and depth, and the most there are (as gen/playerlook.js puts in the plan). */
@@ -474,4 +475,4 @@ function shepherd(k) {
   };
 }
 
-export const DRAW = { wayfarer, ironclad, interceptor, gunship, tendership, nightjar, mattock, shepherd, grafter, switchblade };
+export const DRAW = { wayfarer, ironclad, interceptor, gunship, tendership, nightjar, mattock, shepherd, grafter, switchblade, starwake };

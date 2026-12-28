@@ -15,11 +15,14 @@ import { FACING_AWAY, facing, sound } from './targeting.js';
 import { forwardOf, throttleFor } from './flight.js';
 import { bodily, hullGap, hullPoint } from './boss.js';
 import { warned } from './bossquarry.js';
+import { inLane } from './broadside.js';
+import { inTheWay } from './crescentcharge.js';
 import { wayOutOf } from './organfront.js';
 import { massFoe } from './droneswarm.js';
 import { planKit } from './kits.js';
 import { inSquad, leading } from './pairs.js';
 import { AMBUSH_REACH } from './brood.js';
+import { wayRound } from './warden.js';
 import { GUARD_REACH as COVER_CAPITAL_REACH } from './fleetjobs.js';
 
 export const MAX_WING = 4;            // wingmen out at once, whatever called them
@@ -80,7 +83,7 @@ const _line = new Vector3();
 const _across = new Vector3();
 const _over = new Vector3();
 const _up = new Vector3();
-const _seek = new Vector3();
+const _seek = new Vector3(), _round = new Vector3(), _post = new Vector3();
 
 /**
  * An arrival of `count` wingmen from the wing's stream `rng`: each one's ship (evenly over SHARED_SHIPS), look (a seed for
@@ -161,6 +164,8 @@ export const createMind = () => ({ doing: 'escort', foe: null, think: 0, spot: n
  * charge (see guardThink), whoever its wingmen are: the sector's kind decides it.
  */
 export const homeOf = (sim) => sim.freighters.find((f) => f.alive && f.convoy !== undefined) ?? (sim.station?.alive ? sim.station : sim.player);
+/** …and `w` of it: the old guard with you alone (see guardianThink). */
+const chargeOf = (w, sim) => (w.guard ? sim.player : homeOf(sim));
 /** In an escort a wingman's station is this far off the convoy freighter's hull (its spot, out past the radius)… */
 export const CONVOY_STATION = 30;
 /** …and it engages only an enemy this close to a freighter of the convoy… */
@@ -358,6 +363,10 @@ function pickSpot(w, rng) {
  * keeps to your shoulder but for coverFoe's enemy (see dutyOf). Draws from `rng` (the wing's stream) only for spots.
  */
 export function think(w, sim, rng, dt) {
+  if (w.guard) {
+    guardianThink(w, sim);
+    return;
+  }
   if (w.side !== sim.player.side) { // a rider's, before any job of yours
     turnedThink(w, sim);
     return;
@@ -418,6 +427,35 @@ export function think(w, sim, rng, dt) {
   if (m.doing !== 'escort' || m.spot === null || m.linger <= 0) pickSpot(w, rng);
   m.doing = 'escort';
   m.foe = null;
+}
+
+/** The old guard comes back to you from this far off, till he is this near. */
+const GUARD_LEASH = 260, GUARD_BACK = 90;
+/** His place beside you is his own, before your wing where you see him: the way to it in your frame, and how far. And holding his post for you he stands so far from you toward whom he holds it against, till he is within the last of these of it. */
+const GUARD_SPOT = Object.freeze([0.6, 0.25, -0.76]), GUARD_OFF = 28, GUARD_STANDS = 50, GUARD_THERE = 25;
+/** Within so far of his place he flies in formation with you, his nose on a point so far on along your way. */
+const GUARD_FORMS = 90, GUARD_LOOKS = 60;
+/**
+ * The old guard's mind while he helps you (see guardhelp.js), in any sector: he goes for whoever is on you (see guardOf), else for what
+ * you aim at, never past GUARD_LEASH from you; and with neither, or while you hit nothing (`quiet`), he flies his place beside you. While he
+ * holds the post he stands between you and them (see postWay).
+ */
+function guardianThink(w, sim) {
+  const m = w.mind, you = sim.player, off = w.flight.position.distanceTo(you.flight.position), mark = you.target;
+  m.back = off > (m.back ? GUARD_BACK : GUARD_LEASH);
+  const foe = w.leaving || (w.quiet && !holding(w)) || m.back ? null : guardOf(w, sim) ?? (mark && huntable(w, mark, sim) && mark.flight.position.distanceTo(you.flight.position) < w.temper.roam ? mark : null);
+  if (foe !== m.foe) m.pass = 0;
+  m.foe = foe;
+  m.doing = w.leaving ? 'break' : foe ? 'guard' : 'escort';
+}
+
+/** Whether `w` is the old guard, his star up for you. */
+const holding = (w) => Boolean(w.guard) && w.guarding.left > 0;
+/** The way from the old guard `w`, holding the post for you against `foe`, to where he stands to do it, into `out` (a unit vector); null once he is there. */
+function postWay(w, foe, sim, out) {
+  const you = sim.player.flight.position, gap = foe.flight.position.distanceTo(you);
+  out.subVectors(foe.flight.position, you).multiplyScalar(Math.min(GUARD_STANDS, gap / 2) / Math.max(1, gap)).add(you).sub(w.flight.position);
+  return out.length() > GUARD_THERE ? out.normalize() : null;
 }
 
 /**
@@ -597,14 +635,14 @@ function capitalFoe(w, sim) {
 }
 
 /**
- * Where `w`'s spot on the wing of whom it flies with (see homeOf) is now, into `out`: in that ship's frame, `range` out
+ * Where `w`'s spot on the wing of whom it flies with (see chargeOf) is now, into `out`: in that ship's frame, `range` out
  * (and a freighter's radius more off a convoy's), led by its velocity. On a surface a spot that would lie in the
  * ground (beside you on a slope) is lifted to LOW_CLEARANCE over it. While you are in the Hive-ark's maw (between its
  * prows, no room to fly) their spots are round a point MAW_STANDOFF out of it instead.
  */
 function spotPoint(w, sim, out) {
-  const home = homeOf(sim), f = home.flight, s = SPOTS[w.mind.spot];
-  const range = w.mind.range + (home === sim.player ? 0 : home.radius);
+  const home = chargeOf(w, sim), f = home.flight, s = w.guard ? GUARD_SPOT : SPOTS[w.mind.spot];
+  const range = (w.guard ? GUARD_OFF : w.mind.range) + (home === sim.player ? 0 : home.radius);
   const host = home === sim.player && sim.player.landing?.cap.plan.maw ? sim.player.landing.cap : null;
   if (host) {
     const { center, open } = host.plan.maw;
@@ -631,7 +669,7 @@ function keepApart(w, sim, out) {
  * The big ships' bulk, for a wingman to fly round as it does a rock: each freighter (a distress call's, a convoy's)
  * by its radius; a defend's station by its hull's reach; the boss's hull out to its reach (its radius, with no hull) while it has a body (see boss.js bodily),
  * and each part a ship is pushed out of too (a body of a boss in several by its hull or its
- * radius, a leviathan's coil by its radius). Never `w`, the ship that asks (the rescue shuttle flies as a freighter: see rescue.js). Empty with none.
+ * radius). Never `w`, the ship that asks (the rescue shuttle flies as a freighter: see rescue.js). Empty with none.
  */
 export function bulk(sim, w = null) {
   _bulk.length = 0;
@@ -643,7 +681,7 @@ export function bulk(sim, w = null) {
   for (const p of b.parts) {
     if (!p.alive) continue;
     if (p.hull) _bulk.push({ pos: p.flight.position, radius: p.hull.reach });
-    else if (p.role === 'coil' || b.split?.bodies.includes(p)) _bulk.push({ pos: p.flight.position, radius: p.radius });
+    else if (b.split?.bodies.includes(p)) _bulk.push({ pos: p.flight.position, radius: p.radius });
   }
   return _bulk;
 }
@@ -683,24 +721,31 @@ export function wingControls(w, sim, dt) {
     const off = great ? hullGap(body, f.position) : dist;
     if (m.pass > 0) m.pass = off > PASS_FAR ? 0 : m.pass - dt;
     else if (off < (great ? RUN_BREAK : PASS_NEAR) * press) m.pass = PASS_TIME * press;
+    const round = e.role === 'warden' ? wayRound(e, w, m.round, _round) : null; // its plough stops what they shoot from here
+    m.round = round !== null;
+    const holds = holding(w), post = holds ? postWay(w, e, sim, _post) : null;
+    if (round || holds) m.pass = 0;
     const passing = m.pass > 0;
     // Flying on past a small ship is clear; off a great one it breaks away from its middle, before the hull is close.
-    const steer = steerFor(w, sim, !passing ? dir : great ? _seek.copy(f.position).sub(body.flight.position).normalize().addScaledVector(_fwd, 0.4).normalize() : _fwd);
+    const steer = steerFor(w, sim, round ?? post ?? (!passing ? dir : great ? _seek.copy(f.position).sub(body.flight.position).normalize().addScaledVector(_fwd, 0.4).normalize() : _fwd));
     const angle = _fwd.angleTo(dir);
-    const throttle = dist > BOOST_FAR ? 1 : throttleFor(f, p, e.flight.velocity.length() + CLOSE_MARGIN);
-    const fire = !passing && dist < reach && angle < WING_GUN.cone;
-    c = { ...steer, throttle, boost: dist > BOOST_FAR && angle < BOOST_CONE, fire, aim: fire ? dir.clone() : null };
+    const throttle = holds ? throttleFor(f, p, sim.player.flight.velocity.length() + (post ? p.maxSpeed / 2 : 0)) : round || dist > BOOST_FAR ? 1 : throttleFor(f, p, e.flight.velocity.length() + (e.role === 'warden' ? 0 : CLOSE_MARGIN));
+    const fire = !round && !passing && dist < reach && angle < WING_GUN.cone;
+    c = { ...steer, throttle, boost: holds ? false : round ? _fwd.angleTo(round) < BOOST_CONE : dist > BOOST_FAR && angle < BOOST_CONE, fire, aim: fire ? dir.clone() : null };
     goal = { position: e.flight.position, reach: e.radius, floor: LOW_CLEARANCE };
   } else {
     const rival = w.role === 'rival';
     const cover = w.job === 'cover'; // it waits at your capital's guard post
     const at = rival ? rivalPoint(w, sim, _spot) : cover ? sim.home.fleet.post.position : w.rally ?? (w.leaving ? fleePoint(w, sim, _spot) : spotPoint(w, sim, _spot));
-    const to = _a.copy(at).sub(f.position), d = to.length();
-    if (d > 1e-6) to.divideScalar(d);
+    const to = _a.copy(at).sub(f.position), d = to.length(), formed = w.guard && !w.leaving && d < GUARD_FORMS;
+    const along = formed ? to.dot(forwardOf(sim.player.flight.quaternion, _post)) : 0;
+    if (formed) to.addScaledVector(_post, GUARD_LOOKS).normalize(); // near his place he flies as you do, ahead or behind it by his throttle alone, and never turns back for it
+    else if (d > 1e-6) to.divideScalar(d);
     else to.copy(_fwd);
     const steer = steerFor(w, sim, to);
     const away = rival || w.leaving || Boolean(w.rally);
-    const want = away ? p.maxSpeed : (cover ? sim.home.cap : homeOf(sim)).flight.velocity.length() + Math.min(d * 0.8, p.maxSpeed);
+    const faced = w.guard ? Math.max(0, _fwd.dot(to)) : 1; // the old guard slows to turn to his place beside you, not to circle it
+    const want = away ? p.maxSpeed : formed ? Math.max(0, sim.player.flight.velocity.length() + along * 0.8) : ((cover ? sim.home.cap : chargeOf(w, sim)).flight.velocity.length() + Math.min(d * 0.8, p.maxSpeed)) * faced;
     const e = away ? null : crossing(w, sim, reach); // a rival fires only on what they fight
     c = {
       ...steer, throttle: throttleFor(f, p, want), boost: d > (w.mind.duty ? CLOSE_FAR : BOOST_FAR) && _fwd.angleTo(to) < BOOST_CONE,
@@ -809,11 +854,13 @@ export const createDodge = (pace = 1, ways = DODGE) => ({ lined: 0, left: 0, res
 /**
  * Who has `w` in their sights: for a rival, an ace or a mate turned against you, you, with them as your target and your
  * lead on them within their dodge's `cone`; for a mate of yours, the first enemy hunting them (ai.js sideQuarry) within JINK_RANGE
- * with its nose within DODGE.cone of them, or a boss whose attack under way is for them (see bossquarry.js warned). Else null.
+ * with its nose within DODGE.cone of them, or a boss whose attack under way is for them (see bossquarry.js warned), or a wave's cruiser whose charge or lane they are in the way of. Else null.
  */
 function linedUpBy(w, sim) {
   const p = sim.player;
   if (!(w.wing && w.side === p.side)) return p.alive && p.target === w && p.leadAngle <= w.flying.dodge.ways.cone ? p : null;
+  const c = sim.waveCruiser;
+  if (c?.alive && (warned(c, w, sim.time) || (c === sim.crescent ? inTheWay(c, w.flight.position) : inLane(sim.cruisers, w.flight.position, w.radius)))) return c;
   for (const e of sim.enemies) {
     if (!fair(e)) continue;
     if (warned(e, w, sim.time)) return e;
@@ -828,7 +875,7 @@ function linedUpBy(w, sim) {
 function fireFrom(w, sim) {
   const p = sim.player;
   if (!(w.wing && w.side === p.side)) return p.alive ? p.flight.position : sim.lastSeen;
-  const e = sim.enemies.find((x) => x.id === w.flying.dodge.by && x.alive);
+  const { by } = w.flying.dodge, e = sim.waveCruiser?.alive && sim.waveCruiser.id === by ? sim.waveCruiser : sim.enemies.find((x) => x.id === by && x.alive);
   return e ? e.flight.position : _b.copy(w.flight.position).addScaledVector(forwardOf(w.flight.quaternion, _fwd), 1);
 }
 

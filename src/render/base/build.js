@@ -3,39 +3,50 @@
 // bought. Each piece is drawn from the part of the base's state it shows, and from nothing else, so what is unchanged is kept
 // (see render/base.js).
 import { createRng } from '../../core/rng.js';
-import { FILL, LEVEL, LOTS, PADS, SECTIONS, SPOTS, STRIP, STRIP_DECK, WALL, brink, edgeX, grownBy, spotHigh, topAt, wallAt } from '../../gen/baseplan.js';
+import { FILL, HALLS, LEVEL, LOTS, SECTIONS, SPOTS, STRIP, STRIP_DECK, WALL, brink, edgeX, grownBy, sideOf, spotHigh, topAt, wallAt } from '../../gen/baseplan.js';
 import { BUILDINGS, HIGH, TOWN, emptyLot } from './buildings.js';
-import { L, P, berth, cliffs, corners, createSite, hang, hash, heart, mast, mix3, rubble, scaffold, spot, terraceTop, wall, within } from './parts.js';
+import { lift, spout } from './cliff.js';
+import { berthsIn } from './parked.js';
+import { L, P, cliffs, corners, createSite, hang, hash, heart, mast, mix3, rubble, scaffold, spot, terraceTop, wall, within } from './parts.js';
 import { SECTION, TAU, upright } from './soup.js';
+import { FRONTS, LEVELS, among, taxiways } from './taxiways.js';
+import { offPlates } from './traffic.js';
 
 const FACING = 0.62, RAIL = 3.4; // the launch rails lie this far either side of the strip's middle
-const BERTHS = ['wayfarer', 'interceptor', 'gunship', 'nightjar']; // what stands on the pads
 
 const levelOf = (thing) => thing?.level ?? 0;
 /** What is owned past which nothing more grows: the last of FILL at its full size. */
 const OWNED_MOST = Math.max(...FILL.map(({ from }) => from)) + 6;
 /** What of `state` (see render/base.js) each piece shows: the pieces' names, each with the part its shapes come from. */
 export function piecesOf(state) {
-  const { lots, walls, spots, tower, pads } = state;
+  const { lots, walls, spots, tower } = state;
   const owned = Math.min(OWNED_MOST, grownBy(state)); // past OWNED_MOST the town is as full as it gets
   const homes = levelOf(Object.values(lots).find((l) => l.id === 'homes'));
   const stands = (zone) => SPOTS.filter((s) => s.zone === zone).map(({ id }) => spots[id] ?? null);
+  const berths = berthsIn(state).map(({ berth, level, broken, mending }) => ({ berth, level, broken: Boolean(broken), mending: Boolean(mending) }));
   // A bridge from the town reaches the wall where its section is whole and at level II or more.
   const reach = SECTIONS.map(({ id }) => levelOf(walls[id]) > 1 && !walls[id].broken);
   return {
     land: {},
-    tower: { hurt: Boolean(tower.hurt) },
+    cliff: {},
+    tower: { hurt: Boolean(tower.hurt), armour: levelOf(tower), mending: Boolean(tower.mending) },
     town: { homes, reach, dark: state.dark ?? 0 },
     yard: { lots: LOTS.map(({ id }) => lots[id] ?? null), inside: stands('inside'), dark: state.dark ?? 0 },
     fill: { owned, dark: state.dark ?? 0 },
-    outside: { outside: stands('outside'), strip: stands('strip'), pads },
-    ...Object.fromEntries(SECTIONS.map(({ id }) => [`wall${id}`, { level: levelOf(walls[id]), broken: Boolean(walls[id]?.broken), on: spots[`w${id}`] ?? null }])),
+    outside: { outside: stands('outside'), strip: stands('strip'), berths },
+    ...Object.fromEntries(SECTIONS.map(({ id }) => [`wall${id}`, { level: levelOf(walls[id]), broken: Boolean(walls[id]?.broken), mending: Boolean(walls[id]?.mending), on: spots[`w${id}`] ?? null }])),
   };
 }
 
 const DRAW = {
-  land(c, _, free) { cliffs(c, createRng(12), free); slot(c); },
-  tower(c, { hurt }) { spire(c); if (hurt) hurtTower(c); },
+  land(c, _, free) { cliffs(c, createRng(12), (x, z, w) => free(x, z, w) && offPlates(x, z, w)); slot(c); taxiways(c); },
+  cliff(c) { lift(c); spout(c); },
+  tower(c, { hurt, armour: level, mending }) {
+    spire(c);
+    if (level > 1) armour(c, level);
+    if (hurt) hurtTower(c);
+    else if (mending) within(c, [0, LEVEL + 57, 0], FACING, () => scaffold(c, [36, 30, 28]));
+  },
   town(c, { homes, reach, dark }) { town(c, homes, (deg) => reach[SECTIONS.findIndex((_, k) => inSection(k, deg))]); lightsOut(c, dark); },
   fill(c, { owned, dark }) {
     FILL.forEach(({ x, z, yaw, what, from }, i) => { if (owned >= from) within(c, [x, LEVEL + 0.2, z], yaw, () => TOWN[what](c, i, Math.min(1, 0.6 + (owned - from) / 14))); });
@@ -46,39 +57,59 @@ const DRAW = {
     SPOTS.filter((s) => s.zone === 'inside').forEach((s, i) => stand(c, s, inside[i], i));
     lightsOut(c, dark);
   },
-  outside(c, { outside, strip, pads }) {
+  outside(c, { outside, strip, berths }) {
     for (const [zone, on] of Object.entries({ outside, strip })) SPOTS.filter((s) => s.zone === zone).forEach((s, i) => stand(c, s, on[i], i + 8));
-    PADS.forEach(([x, z], i) => {
-      within(c, [x, topAt(x, z) + 0.4, z], Math.PI / 2, () => { c.s.box([19, 6, 21], [0, -5.4, 0], P.rock, { cut: 3, cap: P.deck }); for (const e of [-1, 1]) { c.s.box([1, 0.4, 14], [e * 8, 0.6, 0], P.edge); c.glow.box([0.6, 0.4, 0.6], [e * 8, 0.8, 8.6], L.lamp); } c.s.lathe([0, 0.7, 0], [[5, 0], [5.8, 0]], P.rose, { seg: 20 }); if (i < pads) berth(c, BERTHS[i], [0, 0.6, 0]); });
-    });
+    berths.forEach((b) => atBerth(c, b));
   },
 };
 /** Piece `name` drawn from `part` of the state (piecesOf): a site (createSite). `free(x, z, w)`: whether the plateau is bare there. */
 export function drawPiece(name, part, free) {
   const c = createSite();
   if (DRAW[name]) DRAW[name](c, part, free);
-  else wall(c, SECTIONS[Number(name.slice(4)) - 1], part.level, part.on && !part.on.broken ? part.on.id : null, part.broken);
+  else {
+    const section = SECTIONS[Number(name.slice(4)) - 1];
+    wall(c, section, part.level, part.on && !part.on.broken ? part.on.id : null, part.broken);
+    if (part.mending) wallWorks(c, section);
+  }
   return c;
 }
 
+/** Wall section `s` in scaffolding: a stretch of it on each of its sides, a crane by each. */
+function wallWorks(c, { sides }) {
+  for (const i of sides) {
+    const [[ax, az], [bx, bz]] = sideOf(i), x = (ax + bx) / 2, z = (az + bz) / 2;
+    within(c, [x, topAt(x, z) - 1, z], Math.atan2(az - bz, bx - ax), () => scaffold(c, [Math.min(40, Math.hypot(bx - ax, bz - az) * 0.5), 15, 26]));
+  }
+}
 const lightsOut = (c, dark) => { if (dark) c.s.dim((x, y, z) => hash(Math.round(x / 13) + Math.round(y / 9) * 3, Math.round(z / 13)) < dark); };
 /** Lot `i` with `thing` on it ({ id, level, broken, mending }), or empty. */
 function building(c, { x, z, yaw }, thing, i) {
-  const from = c.s.mark(), lit = c.glow.mark(), leaves = c.vines.mark(), ships = c.ships.length;
+  const from = c.s.mark(), lit = c.glow.mark(), leaves = c.vines.mark();
   within(c, [x, LEVEL + 0.3, z], yaw, () => (thing ? BUILDINGS[thing.id](c, thing.level) : emptyLot(c)));
   if (!thing?.broken) return;
   const h = HIGH[thing.id][thing.level - 1], none = () => -1e6;
-  c.s.wreck(from, (p, q) => LEVEL + 4 + h * Math.max(0, 0.34 + 0.9 * Math.sin(p * 0.21 + i) * Math.cos(q * 0.17) + 0.2 * Math.sin(p * 0.9 + q))); c.glow.wreck(lit, none); c.vines.wreck(leaves, none); c.ships.length = ships;
+  c.s.wreck(from, (p, q) => LEVEL + 4 + h * Math.max(0, 0.34 + 0.9 * Math.sin(p * 0.21 + i) * Math.cos(q * 0.17) + 0.2 * Math.sin(p * 0.9 + q))); c.glow.wreck(lit, none); c.vines.wreck(leaves, none);
   for (const [k, R] of [[0, 15], [1, 10], [2, 11]]) rubble(c, [x + (k ? 13 * Math.cos(k * 2.6 + i) : 0), LEVEL + 3, z + (k ? 13 * Math.sin(k * 2.6 + i) : 0)], R, 5 + 4 * hash(k, i), k + i * 5);
   c.burns.push([x, LEVEL + 5, z, 40]);
   if (thing.mending) within(c, [x, LEVEL + 3, z], yaw, () => scaffold(c, [40, Math.min(26, h * 0.8), 33]));
   else { c.smoke.push([x, LEVEL + 8, z, 1.7]); c.fires.push([x + 5, LEVEL + 6, z + 4, 5]); }
+}
+/** Before a ship at home as many lamps as its level; where a broken one stands, soot and a thin smoke; what the yard is on, in scaffolding. */
+function atBerth(c, { berth: { at: [x, y, z], yaw }, level, broken, mending }) {
+  within(c, [x, y - 1.2, z], yaw, () => {
+    for (let k = 0; k < level && !broken; k++) c.glow.box([0.7, 0.24, 0.7], [(k - (level - 1) / 2) * 1.5, 0.05, 5.2], L.gold);
+    if (mending) scaffold(c, [11, 6, 10]);
+  });
+  if (!broken) return;
+  c.burns.push([x, y - 1, z, 7]);
+  if (!mending) c.smoke.push([x, y, Math.max(z, HALLS.mouth + 2), 0.32]); // (from a hall it comes out at the mouth)
 }
 /** Marked spot `at` with `thing` on it ({ id, level, broken }), or empty. */
 function stand(c, at, thing, i) {
   const { x, z, r } = at, y = spotHigh(at) - 0.6;
   spot(c, [x, y + 0.6, z], r, thing ? (thing.broken ? 'taken' : thing.id) : null, Math.atan2(x, z));
   if (thing?.broken) { rubble(c, [x, y + 1, z], 6, 3.4, i + 40); c.burns.push([x, y, z, 24]); }
+  if (thing?.mending) within(c, [x, y + 0.6, z], Math.atan2(x, z), () => scaffold(c, [r * 1.7, 10, r * 1.7]));
 }
 /** Whether section `n` of the wall is the one at `deg` degrees round. */
 const inSection = (n, deg) => { const at = (k) => { const [x, z] = WALL[SECTIONS[k % 8].sides[0]]; return (Math.atan2(z, x) / Math.PI) * 180; }, to = (v) => ((v % 360) + 360) % 360; return to(at(n) - deg) < to(at(n) - at(n + 1)); };
@@ -177,6 +208,51 @@ function spire(c) {
   heart(c, [0, Y + 85, 0], 9.8, FACING);
 }
 
+/**
+ * The tower's armour at level II or III, standing off its blades on struts, and never over the heart: at II plates round their feet and a swept
+ * shield outside each, dark against the white, edged in the base's pink; at III a second, taller tier over those, a collar under the deck, and
+ * four ribs from the rock up to it.
+ */
+function armour(c, level) {
+  const { s, glow } = c, Y = LEVEL + 57;
+  within(c, [0, Y, 0], FACING, () => s.turned(upright, () => glow.turned(upright, () => {
+    for (const k of [-1, 1]) {
+      const wrap = (a, b) => (k > 0 ? [a, b] : [4 + a, 4 + b]), off = s.hull([[2, 13, 17, k * 8.5], [27, 10, 13.6, k * 7], [38, 9.4, 12.6, k * 6.8], [56, 8.4, 11.4, k * 8]], () => null); // where the plates lie: round the blade, clear of it
+      const tier = (z, span, p = P.armour) => { s.plate(off, z, wrap(...span), p, 1.5); s.plate(off, [z[1] - 1.8, z[1] + 0.4], wrap(span[0] + 0.05, span[1] - 0.05), P.rose, 2.1); };
+      tier([3, 15], [-0.42, 0.92]); tier([3, 15], [1.08, 1.92]); tier([3, 15], [2.08, 3.42]);
+      tier([16.5, 28], [-0.3, 0.92]); tier([16.5, 28], [1.08, 1.92]); tier([16.5, 28], [2.08, 3.3]);
+      tier([39, 53], [0.05, 0.92]); tier([39, 53], [2.08, 2.95]);
+      // The shield: a slab bent round the blade's outer side, drawn up to a point past the heart.
+      shield(c, k, [[56, 7, 13.5], [68, 9.5, 19], [82, 10, 23], [98, 8.6, 22], [116, 4.6, 15.5], [130, 0.8, 11.5]], 2.2);
+      for (const z of [70, 92]) for (const y of [-5, 5]) s.rod([k * 15, y * 0.6, z], [k * 20.5, y, z + 1.5], 0.9, P.steel, 0.7, 5);
+      if (level < 3) continue;
+      tier([39, 53], [1.08, 1.92]);
+      shield(c, k, [[34, 5.4, 15.4], [48, 8.6, 19.6], [62, 9.4, 22.6], [76, 6.4, 25.4], [90, 0.8, 27]], 2.4, 1); // the outer tier, its point standing out over the first
+      for (const e of [-1, 1]) {
+        s.sweep((t) => { const a = Math.atan2(e * 0.62, k * 0.9), r = 31 - 19.5 * t ** 0.62, h = 2 + 112 * t ** 1.35; return { x: Math.cos(a) * r, y: Math.sin(a) * r, z: h, nx: -Math.sin(a), nz: 0, wide: 1.5 - 0.7 * t }; }, [[1.6, 0], [0.5, 2.6], [-0.5, 2.6], [-1.6, 0], [1.6, 0]], [P.armour, P.rose, P.armour, P.armour], { steps: 14 });
+        glow.box([0.9, 0.9, 0.9], [k * 13, e * 7.6, 112], L.gold);
+      }
+      glow.box([1.1, 1.1, 1.1], [k * 26.6, 0, 91], L.gold);
+    }
+    if (level < 3) return;
+    const deck = s.hull([[108, 11.5, 9], [116, 16.4, 12.6], [118, 16.4, 12.6]], () => null);
+    for (let j = 0; j < 8; j++) { s.plate(deck, [108.5, 117], [j + 0.07, j + 0.93], P.armour, 1.2); s.plate(deck, [115.8, 117.6], [j + 0.1, j + 0.9], P.rose, 1.7); }
+  })));
+}
+/** A slab of armour on the outer side of blade `k`, through `keys` ([height, half its width, how far out its middle stands]), `thick`; bent back at its edges, its rim in pink. */
+function shield(c, k, keys, thick, tier = 0) {
+  const { s } = c, N = 6, bend = 0.34;
+  const at = ([z, w, out], i, o) => { const u = (i / N) * 2 - 1; return [k * (out - bend * w * u * u + o), u * w, z]; };
+  const face = (o) => keys.map((key) => Array.from({ length: N + 1 }, (_, i) => at(key, i, o))), outer = face(thick), inner = face(0);
+  for (let a = 0; a < keys.length - 1; a++) for (let i = 0; i < N; i++) {
+    const rim = i === 0 || i === N - 1 || a === keys.length - 2, mid = !tier && a === 2 && (i === 2 || i === 3);
+    s.quad(outer[a][i], outer[a][i + 1], outer[a + 1][i + 1], outer[a + 1][i], rim ? P.rose : mid ? P.white : P.armour);
+    s.quad(inner[a][i], inner[a][i + 1], inner[a + 1][i + 1], inner[a + 1][i], P.dark);
+  }
+  for (const i of [0, N]) for (let a = 0; a < keys.length - 1; a++) s.quad(inner[a][i], outer[a][i], outer[a + 1][i], inner[a + 1][i], P.edge);
+  for (const a of [0, keys.length - 1]) for (let i = 0; i < N; i++) s.quad(inner[a][i], outer[a][i], outer[a][i + 1], inner[a][i + 1], P.edge);
+}
+
 /** The tower after a fight: soot, wounds in its blades, and the builders' scaffolding round its foot and up its hurt side. */
 function hurtTower(c) {
   const Y = LEVEL + 57;
@@ -190,24 +266,25 @@ function slot(c) {
   const { s, glow } = c, { z: Z, from, past, half: H } = STRIP, edge = edgeX(Z), end = edge + past, top = STRIP_DECK;
   // The far wall, taller than the ground behind it, in faces that step in and out; halls for ships in it.
   let x = from - 40, i = 0;
-  while (x < edge - 8) { const w = Math.min(edge - 8 - x, 26 + 16 * hash(i, 5)), z0 = Z - H - 8 - 5 * hash(i, 6), h = LEVEL + 4 + 6 * hash(i, 7);
+  while (x < edge - 8) { const front = FRONTS.find(([a]) => a >= x); if (front?.[0] === x) { [, x] = front; i++; continue; } const w = Math.min(edge - 8 - x, 26 + 16 * hash(i, 5), front ? front[0] - x : Infinity), z0 = Z - H - 8 - 5 * hash(i, 6), h = LEVEL + 4 + 6 * hash(i, 7);
     c.s.turned(([a, b, d]) => [a, b, d - 1000], () => c.vines.turned(([a, b, d]) => [a, b, d - 1000], () => cutFace(c, [x, z0 + 1000], [x + w, z0 + 1000], top - 1, h, i + 70, { floors: 1, bay: Math.min(13, w - 6), deep: 5, batter: 1 })));
     s.quad([x, h, z0], [x + w, h, z0], [x + w, h, z0 - 9], [x, h, z0 - 9], P.rock); s.quad([x, h, z0 - 9], [x + w, h, z0 - 9], [x + w, LEVEL - 3, z0 - 22], [x, LEVEL - 3, z0 - 22], P.rock);
     for (const q of [x, x + w]) s.quad([q, top - 1, z0 + 1], [q, h, z0], [q, h, z0 - 9], [q, top - 1, z0 - 20], P.rock);
-    hang(c, [x, h, z0], [x + w, h, z0], 6, 0.5); if (i % 2) prow(c, [x, z0 - 2], top, h - top + 3, 5, i + 30); x += w; i++; }
+    hang(c, [x, h, z0], [x + w, h, z0], 6, 0.5); if (i % 2 && !among(FRONTS, x, 7)) prow(c, [x, z0 - 2], top, h - top + 3, 5, i + 30); x += w; i++; }
   // The near side: low broken rock, so the floor is seen.
   const rim = (q) => { let v = Z; while (v < Z + 44 && Math.hypot(q, v) < brink(Math.atan2(v, q)) - 3) v += 1; return v; }; // as far as the rock goes, at q along
-  for (let q = from - 36, k = 0; q < edge - 6; q += 11 + 7 * hash(k, 8), k++) { const z = Z + H + 9 + 2 * hash(k, 9); if (z + 10 < rim(q)) prow(c, [q, z + 4], top - 3, 6 + 4.5 * hash(k, 3), 8 + 3 * hash(k, 4), k + 60); }
-  for (let q = from - 46; q < edge; q += 8) {
-    const w = Math.min(8, edge - q), [a, b] = [rim(q), rim(q + w)], near = Z + H + 7, high = (v, k) => (v > near ? topAt(k, v) + 0.3 : top - 1);
-    s.quad([q, top - 1, Math.min(near, a)], [q + w, top - 1, Math.min(near, b)], [q + w, high(b, q + w), b], [q, high(a, q), a], P.rock);
+  for (let q = from - 36, k = 0; q < edge - 6; q += 11 + 7 * hash(k, 8), k++) { const z = Z + H + 9 + 2 * hash(k, 9); if (z + 10 < rim(q) && !among(LEVELS.south, q, 10)) prow(c, [q, z + 4], top - 3, 6 + 4.5 * hash(k, 3), 8 + 3 * hash(k, 4), k + 60); }
+  const cuts = (start, end_, step, ranges) => [...new Set([...Array.from({ length: Math.ceil((end_ - start) / step) }, (_, k) => start + k * step), end_, ...ranges.flat()])].sort((a, b) => a - b).flatMap((q, k, all) => (k ? [[all[k - 1], q]] : [])); // [from, to] of each length of it, none across a range's end
+  for (const [q, to] of cuts(from - 46, edge, 8, LEVELS.south)) {
+    const w = to - q, [a, b] = [rim(q), rim(q + w)], near = Z + H + 7, high = (v, k) => (v > near ? topAt(k, v) + 0.3 : top - 1);
+    if (!among(LEVELS.south, q + w / 2)) s.quad([q, top - 1, Math.min(near, a)], [q + w, top - 1, Math.min(near, b)], [q + w, high(b, q + w), b], [q, high(a, q), a], P.rock);
     s.quad([q, top - 0.6, Z], [q + w, top - 0.6, Z], [q + w, top - 0.6, Math.min(b, near + 2)], [q, top - 0.6, Math.min(a, near + 2)], P.stone);
   }
   // Its floor: plates between two kerbs; past the brink a tongue on its own keel.
   s.quad([from - 46, top - 0.6, Z - H - 15], [edge, top - 0.6, Z - H - 15], [edge, top - 0.6, Z], [from - 46, top - 0.6, Z], P.stone);
   const keel = (q) => 3 + 17 * Math.max(0, 1 - Math.abs(q - edge - 4) / (past * 0.95)), wide = (q) => (q > end - 34 ? H - 2.4 * ((q - end + 34) / 34) : H);
-  for (let q = from; q < end; q += 12) { const w = Math.min(12, end - q), row = (v) => { const k = wide(v); return [[k + 4, -1.4], [k + 4, 1], [k + 1, 1.2], [k, 0], [-k, 0], [-k - 1, 1.2], [-k - 4, 1], [-k - 4, -1.4], [-k * 0.3, -keel(v)], [k * 0.3, -keel(v)], [k + 4, -1.4]].map(([u, y]) => [v, top + y, Z + u]); }, [a, b] = [row(q), row(q + w)], skins = [P.white, P.edge, P.rose, P.deck, P.rose, P.edge, P.white, P.white, P.shell, P.white]; for (let j = 0; j < 10; j++) s.quad(a[j], a[j + 1], b[j + 1], b[j], skins[j]); if (q + w >= end) s.fan(b.slice(0, 10), P.rose); }
-  for (const k of [-1, 1]) { s.quad(...[[from + 34, -0.9], [end, -0.9], [end, 0.9], [from + 34, 0.9]].map(([a, b]) => [a, top + 0.1, Z + k * RAIL + b]), P.black); for (const e of [-0.7, 0.7]) s.box([end - from - 34, 0.3, 0.4], [(end + from + 34) / 2, top, Z + k * RAIL + e], P.metal); glow.box([end - from - 60, 0.4, 0.54], [(end + from + 60) / 2, top + 0.14, Z + k * RAIL], L.rail); for (let q = from + 40; q < end - 6; q += 9) glow.box([1.6, 0.3, 0.4], [q, top + 1.2, Z + k * (wide(q) + 0.8)], L.lamp); }
+  for (const [q, to] of cuts(from, end, 12, [...LEVELS.north, ...LEVELS.south])) { const w = to - q, [n, m] = [LEVELS.north, LEVELS.south].map((r) => (among(r, q + w / 2) ? 0 : 1)), row = (v) => { const k = wide(v); return [[k + 4, -1.4], [k + 4, m], [k + 1, 1.2 * m], [k, 0], [-k, 0], [-k - 1, 1.2 * n], [-k - 4, n], [-k - 4, -1.4], [-k * 0.3, -keel(v)], [k * 0.3, -keel(v)], [k + 4, -1.4]].map(([u, y]) => [v, top + y, Z + u]); }, [a, b] = [row(q), row(q + w)], skins = [P.white, m ? P.edge : P.deck, P.rose, P.deck, P.rose, n ? P.edge : P.deck, P.white, P.white, P.shell, P.white]; for (let j = 0; j < 10; j++) s.quad(a[j], a[j + 1], b[j + 1], b[j], skins[j]); if (q + w >= end) s.fan(b.slice(0, 10), P.rose); }
+  for (const k of [-1, 1]) { s.quad(...[[from + 34, -0.9], [end, -0.9], [end, 0.9], [from + 34, 0.9]].map(([a, b]) => [a, top + 0.1, Z + k * RAIL + b]), P.black); for (const e of [-0.7, 0.7]) s.box([end - from - 34, 0.3, 0.4], [(end + from + 34) / 2, top, Z + k * RAIL + e], P.metal); glow.box([end - from - 60, 0.4, 0.54], [(end + from + 60) / 2, top + 0.14, Z + k * RAIL], L.rail); for (let q = from + 40; q < end - 6; q += 9) glow.box([1.6, 0.3, 0.4], [q, top + (among(k < 0 ? LEVELS.north : LEVELS.south, q) ? 0 : 1.2), Z + k * (wide(q) + 0.8)], L.lamp); }
   for (let k = 0; k < 4; k++) for (const e of [-1, 1]) { const q = from + 66 + k * 9, w = 2.6; s.quad([q, top + 0.12, Z], [q + w, top + 0.12, Z], [q + w - 5, top + 0.12, Z + e * 2.6], [q - 5, top + 0.12, Z + e * 2.6], P.rose); }
   s.lathe([from + 36, top + 0.14, Z], [[7.6, 0], [8.4, 0]], P.edge, { seg: 40 }); s.lathe([from + 36, top + 0.14, Z], [[5.6, 0], [6.9, 0]], (j, k) => (k % 10 < 7 ? P.rose : null), { seg: 40 });
   // The mouth: a pair of plated horns where the rock ends; bridges over the cutting; blast wall behind you.

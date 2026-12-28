@@ -4,14 +4,16 @@
 // recording, and when what it says is heard. The words are voyagewords.js's. A sector reads it only for the comms and
 // what is drawn: nothing in a fight does, and it draws from streams of its own. (story.js is the rivals' and their oaths'.)
 import { createRng, hashSeed } from '../core/rng.js';
+import { cleanSaid } from './guardlines.js';
+import { relicFitted } from './storyrelics.js';
 import { standingRank } from './sides.js';
-import { CHAPTERS, RECORDINGS } from './voyagewords.js';
+import { CHAPTERS, NOTES, RECORDINGS } from './voyagewords.js';
 
 /**
  * How many chapters are in the game, from the first: the one switch. One not out has no recordings, and the log says
  * nothing of it. A build that adds a chapter's sector turns it (the design's build plan).
  */
-export const CHAPTERS_OUT = 1;
+export const CHAPTERS_OUT = 4;
 /** Recordings a chapter. */
 export const EACH = 4;
 /** The rank that opens chapter `n` (1 the first): 2, 4, 6, 8, 10. */
@@ -31,15 +33,23 @@ export const PLAY_TIME = 7;
 /** An exchange with a line still to come holds the air this long at most. */
 const TALK_MOST = 8;
 
-/** What is saved of the story: how many recordings you have opened (they come in order) and how many chapters are done. */
+/** What is saved of the story: how many recordings you have opened (they come in order) and how many chapters are done; and `ship: true` once it has given you the Starwake (giveShip), `amos` the lines the old guard has said as he helped you (guardlines.js), each absent until then. */
 export const newVoyage = () => ({ heard: 0, done: 0 });
 
 /** The same from whatever was saved: whole counts within the story, no chapter done with a recording of it unheard. */
 export function mergeVoyage(saved) {
   const count = (n, most) => (Number.isInteger(n) ? Math.min(most, Math.max(0, n)) : 0);
   const heard = count(saved?.heard, RECORDINGS.length);
-  return { heard, done: count(saved?.done, Math.floor(heard / EACH)) };
+  return { heard, done: count(saved?.done, Math.floor(heard / EACH)), ...given(saved) };
 }
+/** Of `voyage`, `ship` where the ship is given, and `amos` where the old guard has said anything; else nothing. */
+const given = (voyage) => ({ ...(voyage?.ship === true && { ship: true }), ...(cleanSaid(voyage?.amos).length > 0 && { amos: cleanSaid(voyage.amos) }) });
+
+/**
+ * The story's end: `voyage` with the Starwake yours, for good (progress.js ownsShip). Chapter 5 calls it as its last
+ * sector is won; until that is built only the debug key does.
+ */
+export const giveShip = (voyage) => ({ ...voyage, ship: true });
 
 /** The rank the story goes by: your highest standing with any side, or all your ships' mastery added up on the same ladder, whichever is more. */
 export function voyageRank({ standing, mastery }) {
@@ -47,11 +57,27 @@ export function voyageRank({ standing, mastery }) {
   return standingRank(Math.max(flown, ...Object.values(standing).map((s) => s.points)));
 }
 
-/** What a run takes of the story at launch from `progress`: what you have heard, and your rank. */
-export const voyageFor = (progress) => ({ ...progress.voyage, rank: voyageRank(progress) });
+/** What a run takes of the story at launch from `progress`: what you have heard, your rank, and the relic fitted (storyrelics.js), if any. */
+export function voyageFor(progress) {
+  const relic = relicFitted(progress);
+  return { ...progress.voyage, rank: voyageRank(progress), ...(relic && { relic }) };
+}
 
 /** Whether chapter `n` is open at `rank` with `done` chapters done: out, your rank enough and the one before it done. */
 export const chapterOpen = (n, { rank, done }, out = CHAPTERS_OUT) => n <= out && rank >= rankFor(n) && done >= n - 1;
+
+/** The chapter whose sector waits to be flown (1 the first): the one open and heard to its last recording, or null. */
+export const chapterDue = (voyage, out = CHAPTERS_OUT) => (voyage && voyage.heard >= EACH * (voyage.done + 1) && chapterOpen(voyage.done + 1, voyage, out) ? voyage.done + 1 : null);
+
+/** Whether the first beacon is lit in `voyage`: the first chapter done. */
+export const roadLit = (voyage) => (voyage?.done ?? 0) >= 1;
+/** Whether the repair drones know you for a friend in `voyage`: the second done, the living hull's wound shut. */
+export const dronesTame = (voyage) => (voyage?.done ?? 0) >= 2;
+/** Whether the two warships of the standoff parted in peace in `voyage`: the third done. */
+export const peaceKept = (voyage) => (voyage?.done ?? 0) >= 3;
+
+/** What Encounters says besides of `id`, as far as the story is known in `voyage`: a line each, in order. */
+export const storyNotes = (id, voyage) => (NOTES[id] ?? []).filter((n) => (voyage?.heard ?? 0) >= n.heard && (voyage?.done ?? 0) >= n.done).map((n) => n.text);
 
 /** The recording that comes next (its place in RECORDINGS), or null while its chapter is not open. */
 export function nextRecording({ heard, done, rank }, out = CHAPTERS_OUT) {
@@ -74,17 +100,23 @@ export function voyageHere(run) {
   return holds !== null || waiting.length > 0 ? { holds, waiting } : null;
 }
 
-/** The run's story after what `sim` did with it. */
-export function voyageAfter({ voyage, sector }, sim) {
-  const now = sim.voyage;
-  if (!voyage || !now) return voyage ?? null;
-  const next = { ...voyage, waiting: [...now.waiting] };
+/** The kind of mission that is each chapter's sector, the first at index 0. */
+const SECTORS = ['beacon', 'wound', 'standoff', 'lastwatch'];
+
+/** The run's story after what `sim` did with it: a chapter is done the moment its sector is won, whatever comes of you after. */
+export function voyageAfter({ voyage: had, sector }, sim) {
+  const now = sim.voyage, due = chapterDue(had);
+  const voyage = due !== null && sim.mission?.won === true && sim.mission.kind === SECTORS[due - 1] ? { ...had, done: due } : had;
+  if (!voyage) return null;
+  const on = { ...voyage, ...(sim.said?.length > 0 && { said: [...sim.said] }), ...sim.guardHelp?.carried };
+  if (!now) return on;
+  const next = { ...on, waiting: [...now.waiting] };
   return now.opened ? { ...next, heard: voyage.heard + 1, opened: voyage.opened + 1, openedIn: sector } : next;
 }
 
 /** What is saved once a run that ends with `voyage` banks: every recording opened, heard out or not. */
 export function bankVoyage(saved = newVoyage(), voyage) {
-  return voyage ? { heard: Math.max(saved.heard, voyage.heard), done: Math.max(saved.done, voyage.done) } : saved;
+  return voyage ? { heard: Math.max(saved.heard, voyage.heard), done: Math.max(saved.done, voyage.done), ...given(saved), ...given(voyage) } : saved;
 }
 
 /**

@@ -81,7 +81,7 @@ export function fieldChunks(half) {
 }
 
 /**
- * The props of `terrain` for `seed`, kept out of `clearings` ([{ x, z, r }]): `chunk(i, j)` gives chunk (i, j)'s
+ * The props of `terrain` for `seed`, kept out of `clearings` ([{ x, z, r }]; one `tall` lets the small ones lie): `chunk(i, j)` gives chunk (i, j)'s
  * (its formation's pieces and rubble, then its small scatter), the same every time; `big(i, j)` its formation's
  * pieces alone (what the sim needs).
  */
@@ -114,7 +114,7 @@ export function createProps(terrain, seed, clearings, rails) {
     }
     return [low, high];
   };
-  const cleared = (x, z, reach) => clearings.some((c) => Math.hypot(x - c.x, z - c.z) <= c.r + reach);
+  const cleared = (x, z, reach, small = false) => clearings.some((c) => !(small && c.tall) && Math.hypot(x - c.x, z - c.z) <= c.r + reach);
   /** Whether the ground at (x, z) suits a prop: dry for a dry one, water of the right depth for a wet one. */
   const footing = (wet, big, x, z) => {
     const depth = level - terrain.heightAt(x, z);
@@ -124,7 +124,7 @@ export function createProps(terrain, seed, clearings, rails) {
 
   /** A small prop of kind `k` at (x, z), or null where it cannot stand. */
   function small(k, x, z, s, yaw) {
-    if (!footing(k.wet, false, x, z) || (!k.wet && normalUp(terrain, x, z) < k.minUp) || cleared(x, z, s)) return null;
+    if (!footing(k.wet, false, x, z) || (!k.wet && normalUp(terrain, x, z) < k.minUp) || cleared(x, z, s, true)) return null;
     const [low, high] = relief([[x, z, s]], 1 + SMALL_JITTER, k.ring);
     if (high - low > RELIEF * s) return null;
     return { kind: k.name, shape: k.shape, big: false, wet: k.wet, x, y: low - SINK * s, z, size: s, height: Math.min(7.5, s * SMALL_HEIGHT[k.shape]), yaw, spheres: [] };

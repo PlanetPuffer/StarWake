@@ -6,6 +6,7 @@
 //
 // `{me}` is the speaker, `{who}` your pilot it concerns, `{n}` a count in words (`count` names which), `{ago}` how long
 // since, `{place}` a front or a sector (of your downing them; `{there}` and `{since}` of their downing you).
+import { STARWAKE } from './starwake.js';
 
 const asLine = (line) => (typeof line === 'string' ? { text: line } : line);
 const needs = (facts, line) => ({ ...asLine(line), needs: facts.split(' ') });
@@ -24,6 +25,7 @@ const ranked = (facts, ...lines) => lines.map((line) => needs(`ranked ${facts}`,
  */
 const call = (priority, chance, wait, more = {}) => Object.freeze({ priority, odds: 1, chance, wait, small: false, answers: null, ...more });
 export const RIVAL_CALLS = Object.freeze({
+  capitalWarns: call(2, 1 / 2, 20), // their capital ship, of the Starwake (as your own does: radio.js capitalSees)
   hail: call(2.25, 1, 3),
   ward: call(2, 1, 20),
   silence: call(1, 1 / 3, 5, { answers: 'hail' }),
@@ -41,6 +43,7 @@ export const RIVAL_CALLS = Object.freeze({
   acePaid: call(3, 1, 0),
   reaverArrive: call(1, 1, 5),
   reaverTurn: call(2, 1, 4),
+  reaverHull: call(2, 1, 5), // in place of its arrival's, come to cut up the living hull (sim/wound.js) with nobody beside you to speak of its drones
   // Quarter and the one on one (parley.js): what you do hangs on hearing them, and the moment does not wait, so each is
   // always said, over whatever has the air (but for the challenge let pass).
   asksQuarter: call(3, 1, 3, { again: true }),
@@ -54,7 +57,15 @@ export const RIVAL_CALLS = Object.freeze({
 });
 
 export const RIVAL_LINES = Object.freeze({
+  capitalWarns: { any: STARWAKE.theirCapital },
   hail: {
+    any: [
+      ...STARWAKE.stranger.map((line) => needs('starwake own', line)),
+      ...STARWAKE.known.map((line) => needs('starwake knows', line)),
+      needs('own peaceKept', 'You kept those two warships from firing. I had a brother on one.'),
+      needs('own dronesTame', 'You kept the scrappers off that old hull. Word gets round.'),
+      needs('own roadLit', 'You lit the old road. We fly by it too. Thank you for that.'),
+    ],
     compact: [
       ...ranked('own',
         'Grand Marshal. I have been told to take no chances with you.',
@@ -335,6 +346,7 @@ export const RIVAL_LINES = Object.freeze({
   reaverArrive: { any: [wry("Don't mind us. Just here for the metal."), wry('Are you using that hull?'),
       'We take what is left. Stay clear.',
     ] },
+  reaverHull: { any: ["They won't touch that one. Why won't they touch that one?"] },
   reaverTurn: { any: [wry('Leave it, leave it. Fine. Them first, then the scrap.'),
       'You fire on us, we fire on you.',
     ] },
@@ -398,7 +410,7 @@ export const RIVAL_FACTS = Object.freeze([
   'own', 'isRookie', 'score', 'youShot', 'youShotOnce', 'youShotMany', 'youShotAt', 'youShotAgo', 'bySlugs', 'byBeam', 'byBlast',
   'theyShot', 'theyShotAt', 'theyShotAgo', 'oneEach', 'mateGotThem', 'mateGotThemAt', 'mateGotThemAway', 'gotMate', 'abroad',
   'killedMate', 'killedFriend', 'alone', 'turned', 'turnedMany', 'outMany', 'shot', 'burned', 'thirdFall', 'friendOwed',
-  'ranked', 'owed', 'owedAt', 'downed', 'away', 'hurt', 'staying', 'swornYou', 'swornMate', 'settled', 'nemesis', 'nemesisOnce', 'nemesisTwice', 'oldFriend', 'leads', 'leadsAlone',
+  'starwake', 'knows', 'roadLit', 'dronesTame', 'peaceKept', 'ranked', 'owed', 'owedAt', 'downed', 'away', 'hurt', 'staying', 'swornYou', 'swornMate', 'settled', 'nemesis', 'nemesisOnce', 'nemesisTwice', 'oldFriend', 'leads', 'leadsAlone',
 ]);
 
 /** A turn of the speaker's (the rival or the ace) or your pilot's, `after` seconds after the one before. */

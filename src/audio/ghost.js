@@ -31,6 +31,11 @@ export const GHOST_SOUNDS = Object.freeze({
   ghostRises: { bus: 'warn', takes: 1, dur: (seconds) => seconds, duck: 'warn', hold: 1, play(k, t, out, seconds) {
     k.buzz('sawtooth', 58, 348, 2, 0.6, t, seconds, 0.09, out, { a: seconds * 0.9 });
     k.tone('sine', 116, 696, t, seconds, 0.08, out, { a: seconds * 0.92 }); } },
+  /** It gathers to jump: a thin breath and a note climbing to the jump, `seconds` off, from where it will come out. */
+  ghostGathers: { bus: 'warn', takes: 1, dur: (seconds) => seconds, duck: 'warn', hold: 0.7, play(k, t, out, seconds) {
+    k.tone('sine', 220, 1320, t, seconds, 0.1, out, { a: seconds * 0.9 });
+    k.tone('triangle', 330, 1980, t, seconds, 0.04, out, { a: seconds * 0.95 });
+    k.burst(t, seconds, 0.12, 'bandpass', 600, 5000, out, { a: seconds * 0.9, q: 1.6 }); } },
   /** Its wall of shells: one broad flat blow from its nose. */
   ghostWall: { bus: 'guns', takes: 0, dur: 0.9, play(k, t, out) {
     k.tone('thump', 128, 40, t, 0.5, 0.4, out, { slide: 0.16 });

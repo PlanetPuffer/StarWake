@@ -28,14 +28,14 @@ test("the run takes the state of its own side's ship at launch, and hands its se
   assert.deepEqual(sectorOptions(run).sector.yours, numbers('bays', 'decks'));
   assert.deepEqual(sectorOptions(launch(1)).sector.yours, WHOLE_PERKS);
   assert.equal(launch(1, null).home, null, 'no side, no ship');
-  assert.equal(launch(1, 'bloom').home, null, "the Hive-ark is not one of the navies'");
+  assert.deepEqual([launch(1, 'bloom').home, sectorOptions(launch(1, 'bloom')).sector.yours], [launchHome({ broken: [], levels: {} }), WHOLE_PERKS], 'the Hive-ark is always whole');
   assert.equal(sectorOptions(launch(1, null)).sector.yours, null);
 });
 
 test('a battle flown on from is felt in the next sector; any other leaves the ship as it was', () => {
   const run = launch(4, 'compact', ['engines'], { sector: 8, battle: BATTLE });
   const won = flownIn({ battleOver: 'won', battleLeft: ['bays'] }), next = advanceRun(run, won, routeCards(run)[0]);
-  assert.deepEqual(next.home, { broken: ['bays', 'engines'], hit: ['bays'], lost: false, levels: {} });
+  assert.deepEqual(next.home, { broken: ['bays', 'engines'], hit: ['bays'], lost: false, levels: {}, own: [] });
   assert.deepEqual(sectorOptions(next).sector.yours, numbers('bays', 'engines'));
   const plain = launch(4, 'compact', ['engines'], { sector: 3, mix: SQUAD });
   assert.deepEqual(advanceRun(plain, flownIn({ home: beside }), routeCards(plain)[0]).home, plain.home);

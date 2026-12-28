@@ -4,25 +4,29 @@
 import { BASE_PLAN, SPOTS, brink, drivable, topAt } from '../gen/baseplan.js';
 import { createTerrain } from '../gen/terrain.js';
 
-const HALF = 840, CELL = 6; // the grid's half side round the tower, as far out as most who attack it fly, and the units between the heights kept
-const M = (2 * HALF) / CELL + 1, EPS = 4;
+const LAID = 840, OUT = 2400, CELL = 6, EPS = 4; // the grid's half side round the tower and the units between the heights kept: laid ahead over the plateau and round its foot, and in a fight kept as they are asked for out to where whoever leaves it turns back
 
-/** The height of the ground over `terrain` (BASE_PLAN's), `floor(x, z)`, made in steps (a generator that yields between them). */
-export function* layFloor(terrain) {
-  const heights = new Float32Array(M * M), onTop = (x, z) => Math.hypot(x, z) < brink(Math.atan2(z, x));
-  for (let j = 0; j < M; j++) {
-    for (let i = 0; i < M; i++) { const x = i * CELL - HALF, z = j * CELL - HALF; heights[j * M + i] = onTop(x, z) ? topAt(x, z) : terrain.surfaceAt(x, z); }
-    if (j % 12 === 11) yield;
+/** The height of the ground over `terrain` (BASE_PLAN's), `floor(x, z)`, made in steps (a generator that yields between them); past `half` it is the land's own, worked out each time. */
+export function* layFloor(terrain, half = LAID) {
+  const m = (2 * half) / CELL + 1, heights = new Float32Array(m * m).fill(NaN), onTop = (x, z) => Math.hypot(x, z) < brink(Math.atan2(z, x));
+  const height = (k) => {
+    if (Number.isNaN(heights[k])) { const x = (k % m) * CELL - half, z = Math.floor(k / m) * CELL - half; heights[k] = onTop(x, z) ? topAt(x, z) : terrain.surfaceAt(x, z); }
+    return heights[k];
+  };
+  const from = (half - LAID) / CELL, to = (half + LAID) / CELL;
+  for (let j = from; j <= to; j++) {
+    for (let i = from; i <= to; i++) height(j * m + i);
+    if ((j - from) % 12 === 11) yield;
   }
   return function floor(x, z) {
-    const u = (x + HALF) / CELL, v = (z + HALF) / CELL, i = Math.floor(u), j = Math.floor(v);
-    if (i < 0 || j < 0 || i >= M - 1 || j >= M - 1) return terrain.surfaceAt(x, z);
-    const s = u - i, t = v - j, k = j * M + i;
-    return (heights[k] * (1 - s) + heights[k + 1] * s) * (1 - t) + (heights[k + M] * (1 - s) + heights[k + M + 1] * s) * t;
+    const u = (x + half) / CELL, v = (z + half) / CELL, i = Math.floor(u), j = Math.floor(v);
+    if (i < 0 || j < 0 || i >= m - 1 || j >= m - 1) return terrain.surfaceAt(x, z);
+    const s = u - i, t = v - j, k = j * m + i;
+    return (height(k) * (1 - s) + height(k + 1) * s) * (1 - t) + (height(k + m) * (1 - s) + height(k + m + 1) * s) * t;
   };
 }
 
-const LANE_HALF = 400, LANE_CELL = 5, LANES = (2 * LANE_HALF) / LANE_CELL + 1; // the grid ways are found on
+const LANE_HALF = 640, LANE_CELL = 5, LANES = (2 * LANE_HALF) / LANE_CELL + 1; // the grid ways are found on: out past the landing grounds
 const LANE_ROOM = 5, BY_GUN = 16; // units a way keeps clear on either side of walls and houses (a rig's own room, see groundcrew.js), and of a spot's middle
 const BESIDE = 24, WAY_ENDS = 45; // a way starts within the one of who asks (a gun's spot is shut to a way), and ends within the other of where it was to go
 const NEXT = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
@@ -58,17 +62,22 @@ function layLanes() {
     spread(i, (k) => part[k] === -1, (k) => { part[k] = parts; });
   }
   const gap = (i, x, z) => Math.hypot((i % LANES) * LANE_CELL - LANE_HALF - x, Math.floor(i / LANES) * LANE_CELL - LANE_HALF - z);
+  /** Tells `each` of every square that may be within `by` of (x, z), and how far off it is. */
+  const round = (x, z, by, each) => {
+    const span = (v) => [Math.max(0, Math.ceil((v - by + LANE_HALF) / LANE_CELL)), Math.min(LANES - 1, Math.floor((v + by + LANE_HALF) / LANE_CELL))], [i0, i1] = span(x), [j0, j1] = span(z);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) each(j * LANES + i, gap(j * LANES + i, x, z));
+  };
   /** The two ends of a way: of the parts open beside (ax, az), the one that comes nearest (bx, bz), at its square nearest each; null when none comes within WAY_ENDS. */
   function endsOf(ax, az, bx, bz) {
     const here = new Map(); // by part: its square nearest (ax, az)
-    for (let i = 0; i < part.length; i++) if (part[i] && gap(i, ax, az) < BESIDE && !(gap(here.get(part[i]), ax, az) <= gap(i, ax, az))) here.set(part[i], i);
-    let end = -1;
-    for (let i = 0; i < part.length; i++) if (here.has(part[i]) && gap(i, bx, bz) < (end < 0 ? WAY_ENDS : gap(end, bx, bz))) end = i;
+    round(ax, az, BESIDE, (i, d) => { if (part[i] && d < BESIDE && !(gap(here.get(part[i]), ax, az) <= d)) here.set(part[i], i); });
+    let end = -1, least = WAY_ENDS;
+    round(bx, bz, WAY_ENDS, (i, d) => { if (d < least && here.has(part[i])) [end, least] = [i, d]; });
     return end < 0 ? null : [here.get(part[end]), end];
   }
   const straight = ([ax, az], [bx, bz]) => {
-    const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 3);
-    for (let i = 1; i < n; i++) {
+    const n = Math.ceil(Math.hypot(bx - ax, bz - az)); // looked at every unit, every third first: whoever drives it is refused one that cuts a corner
+    for (let first = 1; first <= 3; first++) for (let i = first; i < n; i += 3) {
       const x = ax + ((bx - ax) * i) / n, z = az + ((bz - az) * i) / n;
       if (!drivable(x, z, LANE_ROOM) || SPOTS.some((s) => Math.hypot(s.x - x, s.z - z) < BY_GUN)) return false;
     }
@@ -99,12 +108,12 @@ function layLanes() {
 
 /** The base's surface for a sim: createTerrain's, with its grass for its ground, and `open(x, z, w)`, whether something `w` across the half may drive there, and `wayTo` (see layLanes). */
 export function createBaseTerrain() {
-  const land = createTerrain(BASE_PLAN), laying = layFloor(land);
+  const land = createTerrain(BASE_PLAN), laying = layFloor(land, OUT);
   let laid = laying.next();
   while (!laid.done) laid = laying.next();
   const floor = laid.value;
   return {
-    ...land, open: drivable, wayTo: layLanes(), heightAt: floor, surfaceAt: floor, liquidAt: (x, z) => (Math.abs(x) < HALF && Math.abs(z) < HALF ? null : land.liquidAt(x, z)),
+    ...land, open: drivable, wayTo: layLanes(), heightAt: floor, surfaceAt: floor, liquidAt: (x, z) => (Math.abs(x) < LAID && Math.abs(z) < LAID ? null : land.liquidAt(x, z)),
     normalAt: (x, z, out) => out.set(floor(x - EPS, z) - floor(x + EPS, z), 2 * EPS, floor(x, z - EPS) - floor(x, z + EPS)).normalize(),
   };
 }

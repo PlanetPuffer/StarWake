@@ -63,18 +63,19 @@ export function landmarkGeometry(landmark) {
   return merged;
 }
 
-/** The landmark of `sim` (on a surface) under `root`, a city's in `look`: `paint(look)` repaints it, `dispose()` takes it away and frees it. */
+/** The landmark of `sim` (on a surface) under `root`, a city's in `look`: `object` what is drawn of it, `paint(look)` repaints it, `dispose()` takes it away and frees it. */
 export function createLandmark(sim, root, look = null) {
   if (sim.landmark.relic) {
     const relic = createRelic(sim.landmark, look ?? undefined);
     root.add(relic.object);
-    return { paint: relic.paint, dispose() { root.remove(relic.object); relic.dispose(); } };
+    return { object: relic.object, paint: relic.paint, dispose() { root.remove(relic.object); relic.dispose(); } };
   }
   const material = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
   const mesh = new THREE.Mesh(landmarkGeometry(sim.landmark), material);
   mesh.geometry.computeBoundingSphere();
   root.add(mesh);
   return {
+    object: mesh,
     paint() {}, // only a city's are repainted, and they are relics
     dispose() {
       root.remove(mesh);

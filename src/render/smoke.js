@@ -12,7 +12,7 @@ import { bakeStormNoise, stormNoise } from './storm.js';
 import { sunDirection } from './surface.js';
 import { glowTexture } from './textures.js';
 
-const CLOUDS = 2, OVER_BASE = 1; // drawn at once: one sent for you and one for your wing (see sim/smoke.js send), over your base one of its own
+const CLOUDS = 2, ON_GROUND = 1; // drawn at once: one sent for you and one for your wing (see sim/smoke.js send), in a ground fight one of its own
 const BOMBS = 4;
 const SPARKS = 4;       // …and the places marked for them
 const CLEAR = 45;
@@ -37,7 +37,7 @@ const FRAGMENT = /* glsl */ `
 precision highp sampler3D;
 uniform sampler3D uNoise;
 uniform mat4 projectionMatrix;
-uniform vec3 uAt, uMid, uHalf, uSun, uWay, uHaze;
+uniform vec3 uAt, uMid, uHalf, uSun, uTone, uWay, uHaze;
 uniform vec2 uFog;
 uniform float uOpen, uTear, uGone, uAge, uInside, uSteps, uFine;
 varying vec3 vW;
@@ -89,7 +89,7 @@ void main() {
   cover *= 1.0 - smoothstep(0.55, 1.0, uGone);
   vec3 c = mix(vec3(0.011, 0.012, 0.015), vec3(0.098, 0.093, 0.089), smoothstep(0.08, 0.85, lit));
   c = mix(c, vec3(0.036, 0.035, 0.037), uInside * 0.6);
-  c = mix(c, uHaze, smoothstep(uFog.x, uFog.y, met) * 0.85);
+  c = mix(c * uTone, uHaze, smoothstep(uFog.x, uFog.y, met) * 0.85);
   float z = max(max(met, ${CLEAR.toFixed(1)}) * dot(rd, -vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2])), 0.5);
   gl_FragDepth = clamp(0.5 + 0.5 * (projectionMatrix[2][2] * -z + projectionMatrix[3][2]) / z, 0.0, 1.0);
   gl_FragColor = vec4(c, cover);
@@ -130,9 +130,9 @@ function inFront(dome, eye, pos) {
 
 /**
  * The smoke of the surface `sim` in `root`, its puffs and flashes `effects`'. Nothing of it is made before `ready()` (a
- * generator, in steps), which a surface with a smoke gun calls as it is built; else its first spark does.
+ * generator, in steps), which a surface with a smoke gun calls as it is built; else its first spark does. `light`, how it is lit, is kept and followed (base.js).
  */
-export function createSmokeView(sim, root, scene, effects) {
+export function createSmokeView(sim, root, scene, effects, light = { way: sunDirection(sim.terrain.plan), tone: new THREE.Color(1, 1, 1) }) {
   const actors = root.getObjectByName('actors'), domes = actors.getObjectByName('domes');
   const clouds = [], glows = [];
   let box = null, bombs = null;
@@ -146,10 +146,10 @@ export function createSmokeView(sim, root, scene, effects) {
     if (box) return;
     box = new THREE.BoxGeometry(2, 2, 2);
     const shared = {
-      uNoise: { value: stormNoise() }, uSun: { value: sunDirection(sim.terrain.plan) }, uHaze: { value: new THREE.Color() },
+      uNoise: { value: stormNoise() }, uSun: { value: light.way }, uTone: { value: light.tone }, uHaze: { value: new THREE.Color() },
       uFog: { value: new THREE.Vector2(1e6, 2e6) }, uFine: { value: 1 },
     };
-    for (let i = 0; i < (sim.baseFight ? OVER_BASE : CLOUDS); i++) {
+    for (let i = 0; i < (sim.groundFight ? ON_GROUND : CLOUDS); i++) {
       const own = { uAt: { value: new THREE.Vector3() }, uMid: { value: new THREE.Vector3() }, uHalf: { value: new THREE.Vector3() }, uWay: { value: new THREE.Vector3(1, 0, 0) } };
       for (const k of ['uOpen', 'uTear', 'uGone', 'uAge', 'uInside', 'uSteps']) own[k] = { value: 0 };
       const mesh = new THREE.Mesh(box, new THREE.ShaderMaterial({ uniforms: { ...shared, ...own }, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, side: THREE.BackSide, fog: false }));

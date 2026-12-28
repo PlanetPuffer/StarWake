@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { BOSS_PHASES, bossPhase } from '../src/sim/boss.js';
+import { BOSS_PHASES, bossPhase, shipGap } from '../src/sim/boss.js';
 import { BOSS_DRAW, bossGrowth, difficulty } from '../src/sim/run.js';
 import { ROLE_STATS } from '../src/sim/ai.js';
 import { createSim } from '../src/sim/world.js';
@@ -45,13 +45,16 @@ function fight(role, phase, curve, ring, seconds = 40) {
     for (const e of sim.enemies) if (e !== boss && e.mount?.host !== boss) e.alive = false; // every hit is the boss's own
     const before = d.hull;
     sim.step(DT, controls(sim, { aimDir, aimUp: upOf(p.quaternion, new Vector3()), throttle: 1 }));
-    sim.drainEvents();
-    if (before > d.hull) losses.push(before - d.hull);
+    const told = sim.drainEvents().some((e) => e.type === 'ray' && (e.what === 'hit' || e.what === 'held'));
+    if (before > d.hull && (told || !touching(boss, sim.player))) losses.push(before - d.hull);
     sim.projectiles.forEachActive((b) => { if (b.owner === 'enemy') shots.set(b, [own(b.source), b.damage]); });
     sim.ordnance.forEachActive((o) => { if (o.owner === 'enemy' && o.damage > 0) shots.set(`${o.index}:${o.serial}`, [own(o.source), o.damage]); });
   }
   return { sim, boss, losses, shots: [...shots.values()] };
 }
+
+/** Whether `boss` is a Devilfish whose hull or a part's is at `ship`: it flies by whoever circles it, and a bump is no attack of its own (what of it hits by body is told; its bolts are held to by the shots). */
+const touching = (boss, ship) => boss.role === 'devilfish' && [boss, ...boss.parts].some((e) => e.alive && shipGap(e, ship.flight.position, 1) < ship.radius + 8);
 
 /** How far out it is circled, where not 220 and 320: farther round a wider hull. */
 const RINGS = { carrier: [320, 420], dreadnought: [300, 340], stormfort: [300, 420], organ: [400, 520], prism: [420, 560] };
@@ -77,35 +80,6 @@ for (const role of BOSSES) {
       }
     }
     assert.ok(lost > 0);
-  });
-}
-
-// The coil hurts by touch, which a pilot circling at range never meets.
-for (const role of ['leviathan']) {
-  test(`a ${role}'s touch grows too`, () => {
-    const touch = (curve) => {
-      const sim = createSim({ seed: 3, environment: 'belt', bare: {} });
-      sim.difficulty = difficulty(8);
-      sim.curve = curve;
-      sim.invincible = false;
-      const boss = landed(sim.spawnBoss(new Vector3(0, 0, -600), role));
-      const part = boss.parts.find((p) => ROLE_STATS[p.role].contact);
-      const d = sim.player.dmg;
-      d.hull = d.hullMax = 1e6;
-      d.shield = d.shieldMax = 0;
-      sim.step(DT, controls(sim));
-      sim.drainEvents();
-      sim.player.flight.position.copy(part.flight.position);
-      part.touched = -Infinity;
-      for (const other of boss.parts) if (other !== part) other.stun = 1;
-      const before = d.hull;
-      sim.step(DT, controls(sim));
-      const hit = sim.drainEvents().filter((e) => e.type === 'contact');
-      assert.equal(hit.length, 1);
-      return { lost: before - d.hull, want: ROLE_STATS[part.role].contact.damage };
-    };
-    const a = touch(6), b = touch(19);
-    assert.ok(Math.abs(b.lost - a.lost - a.want * difficulty(8).damage * (GROWN - 1)) < 1e-6, `${a.lost} then ${b.lost}`);
   });
 }
 

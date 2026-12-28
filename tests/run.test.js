@@ -19,7 +19,7 @@ const near = (a, b) => Math.abs(a - b) < 1e-9;
 const sectorSim = (over = {}) => ({
   score: 1200, kills: 5, cleared: true, chips: 25, bounty: 0, rescue: 0, defeated: {}, elites: {}, sideDefeats: {}, stowed: {}, plan: { environment: 'belt' },
   scan: 0, wing: [], beacon: null, ship: BASE_SHIP, // the stock Wayfarer, as createRun's ship
-  player: { dmg: { hull: 30, hullMax: 100 }, secondaries: [{ slot: 0 }, { slot: 1 }], selected: 1, consumables: [], pick: 0, overcharge: 0 },
+  player: { dmg: { hull: 30, hullMax: 100 }, secondaries: [{ slot: 0 }, { slot: 1 }], selected: 1, consumables: [], pick: 0, overcharge: 0, plates: null },
   ...over,
 });
 
@@ -50,15 +50,15 @@ test('a run opens in a belt, a ringed field or the wrecks, against the carrier o
   assert.deepEqual([...seen].sort(), [...OPENING].sort());
 });
 
-test('bosses: the carrier and the dreadnought in sectors 1 and 2, the leviathan and the arsenal from sector 3, the Storm Fort from 4, the maelstrom from 5, the ovarch and the Organ from 6, the prism from 7, the Ironmaw from 8', () => {
+test('bosses: the carrier and the dreadnought in sectors 1 and 2, the Devilfish and the arsenal from sector 3, the Storm Fort from 4, the maelstrom from 5, the ovarch and the Organ from 6, the prism from 7, the Ironmaw from 8', () => {
   assert.deepEqual(bossPool(1), ['carrier', 'dreadnought']);
   assert.deepEqual(bossPool(2), ['carrier', 'dreadnought']);
-  assert.deepEqual(bossPool(3), ['carrier', 'dreadnought', 'leviathan', 'arsenal']);
-  assert.deepEqual(bossPool(4), ['carrier', 'dreadnought', 'leviathan', 'arsenal', 'stormfort']);
-  assert.deepEqual(bossPool(5), ['carrier', 'dreadnought', 'leviathan', 'arsenal', 'stormfort', 'maelstrom', 'ghost', 'droneswarm']);
-  assert.deepEqual(bossPool(6), ['carrier', 'dreadnought', 'leviathan', 'arsenal', 'stormfort', 'maelstrom', 'ghost', 'droneswarm', 'ovarch', 'organ']);
-  assert.deepEqual(bossPool(7), ['carrier', 'dreadnought', 'leviathan', 'arsenal', 'stormfort', 'maelstrom', 'ghost', 'droneswarm', 'ovarch', 'organ', 'prism']);
-  for (const s of [8, 9]) assert.deepEqual(bossPool(s), ['carrier', 'dreadnought', 'leviathan', 'arsenal', 'stormfort', 'maelstrom', 'ghost', 'droneswarm', 'ovarch', 'organ', 'prism', 'ironmaw']);
+  assert.deepEqual(bossPool(3), ['carrier', 'dreadnought', 'devilfish', 'arsenal']);
+  assert.deepEqual(bossPool(4), ['carrier', 'dreadnought', 'devilfish', 'arsenal', 'stormfort']);
+  assert.deepEqual(bossPool(5), ['carrier', 'dreadnought', 'devilfish', 'arsenal', 'stormfort', 'maelstrom', 'ghost', 'droneswarm']);
+  assert.deepEqual(bossPool(6), ['carrier', 'dreadnought', 'devilfish', 'arsenal', 'stormfort', 'maelstrom', 'ghost', 'droneswarm', 'ovarch', 'organ']);
+  assert.deepEqual(bossPool(7), ['carrier', 'dreadnought', 'devilfish', 'arsenal', 'stormfort', 'maelstrom', 'ghost', 'droneswarm', 'ovarch', 'organ', 'prism']);
+  for (const s of [8, 9]) assert.deepEqual(bossPool(s), ['carrier', 'dreadnought', 'devilfish', 'arsenal', 'stormfort', 'maelstrom', 'ghost', 'droneswarm', 'ovarch', 'organ', 'prism', 'ironmaw']);
 });
 
 test("the cards: 2, or 3 from sector 3, each its own environment, never the sector just flown's, nor its boss", () => {
@@ -321,19 +321,19 @@ test('advanceRun carries score, kills and hull with the warp repair (a Wayfarer:
   assert.deepEqual(run, {
     seed: 42, sector: 1, curveLag: 0, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
     over: false, squadronsCleared: 0, incursionStanding: 0, objectivesWon: 0, defeated: {}, elites: {}, sideDefeats: {}, planet: false, spaceWaves: null, leg: 'space', carry: null,
-    sectorSeed: run.sectorSeed, boss: run.boss, bossless: 0, route: [], lastPlanet: 0, twist: null, capital: null, capitalRaids: 0, battle: null, lastBattle: 0, snared: false, deadShip: false, afterEvent: false, lastTrap: 0, lastDuel: 0, battlesWon: {}, mix: SOLO, territory: run.territory, arena: 1600, sectorScore: 0, twistCredits: 0, rescueCredits: 0,
-    consumables: [], pick: 0, took: {}, stowed: {}, spent: 0, base: null, wrath: null, warped: false, attack: null, fight: null, held: null, attacksHeld: 0, baseSpent: 0, ship: 'wayfarer', side: null, loadouts: {}, mastery: {},
+    sectorSeed: run.sectorSeed, boss: run.boss, bossless: 0, route: [], lastPlanet: 0, twist: null, capital: null, capitalRaids: 0, given: false, battle: null, lastBattle: 0, snared: false, deadShip: false, afterEvent: false, lastTrap: 0, lastDuel: 0, battlesWon: {}, mix: SOLO, territory: run.territory, arena: 1600, sectorScore: 0, twistCredits: 0, rescueCredits: 0,
+    consumables: [], pick: 0, took: {}, stowed: {}, spent: 0, base: null, wrath: null, warped: false, attack: null, fight: null, held: null, attacksHeld: 0, yardMended: null, baseSpent: 0, ship: 'wayfarer', side: null, loadouts: {}, mastery: {},
     war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], squadron: [], hires: [], met: {}, forced: false },
     radio: { heard: '', said: '', turns: {} },
     voyage: null,
-    brood: null, seeds: [], rack: null, home: null,
-    entry: { brood: null, seeds: [], rack: null, kills: 0, defeated: {}, elites: {}, sideDefeats: {}, chips: 0, stowed: {}, twistCredits: 0, rescueCredits: 0, hull: null, slot: 0, consumables: [], pick: 0, war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], squadron: [], hires: [], met: {}, forced: false }, voyage: null },
+    brood: null, seeds: [], rack: null, plates: null, home: null,
+    entry: { brood: null, seeds: [], rack: null, plates: null, kills: 0, defeated: {}, elites: {}, sideDefeats: {}, chips: 0, stowed: {}, twistCredits: 0, rescueCredits: 0, hull: null, slot: 0, consumables: [], pick: 0, war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], squadron: [], hires: [], met: {}, forced: false }, voyage: null },
   });
   const card = routeCards(run)[1];
   const next = advanceRun(run, sectorSim(), card);
   assert.deepEqual(next, {
     ...run, sector: 2, curveLag: 0, environment: 'belt', score: 1200, kills: 5, sectorsCleared: 1, chips: 25, hull: 60, slot: 1,
-    sectorSeed: card.sectorSeed, boss: card.boss, bossless: card.boss ? 0 : 1, planet: false, spaceWaves: null, route: [1], lastPlanet: 0, twist: card.twist, capital: card.capital, capitalRaids: 0, mix: card.mix, territory: card.territory, arena: 1600, sectorScore: 1200,
+    sectorSeed: card.sectorSeed, boss: card.boss, bossless: card.boss ? 0 : 1, planet: false, spaceWaves: null, route: [1], lastPlanet: 0, twist: card.twist, capital: card.capital, capitalRaids: 0, given: false, mix: card.mix, territory: card.territory, arena: 1600, sectorScore: 1200,
     squadronsCleared: 0, // sector 1 is solo
     mastery: { wayfarer: 1 }, // the sector cleared, flown in the Wayfarer
     war: { ...run.war, rivalCleared: run.territory.kind === 'rival' ? 1 : 0, borderCleared: run.territory.kind === 'border' ? 1 : 0 },
@@ -478,7 +478,7 @@ test('a run records the ship it was launched in', () => {
 test('a banked run gives its ship 1 mastery per sector cleared and 1 per boss downed', () => {
   const run = { ...createRun(1, [], 'gunship'), sectorsCleared: 2, defeated: { carrier: 1, dreadnought: 1, dart: 9 } };
   const progress = { ...startingProgress(1), mastery: { gunship: { points: 4 }, wayfarer: { points: 2 } } };
-  const sim = sectorSim({ cleared: true, defeated: { leviathan: 1, rammer: 3 } });
+  const sim = sectorSim({ cleared: true, defeated: { devilfish: 1, rammer: 3 } });
   assert.equal(masteryGained(run, sim), 6, 'three sectors cleared, three bosses downed');
   const r = endRun(run, sim, progress);
   assert.deepEqual(r.progress.mastery, { gunship: { points: 10, perks: ['a'] }, wayfarer: { points: 2 } }, 'rank 1 reached: its first perk fitted');
@@ -506,7 +506,7 @@ test("each sector's mastery goes to the ship flying when it ended; the summary h
   assert.deepEqual(second.mastery, { gunship: 2 });
   // A swap aboard in sector 2: the interceptor flies from here, clears it with its boss (2), then dies in sector 3 after a boss (1).
   const swapped = { ...second, ship: 'interceptor' };
-  const third = advanceRun(swapped, leaving(swapped, { cleared: true, defeated: { leviathan: 1, dart: 4 } }), first(swapped));
+  const third = advanceRun(swapped, leaving(swapped, { cleared: true, defeated: { devilfish: 1, dart: 4 } }), first(swapped));
   assert.deepEqual(third.mastery, { gunship: 2, interceptor: 2 });
   const progress = { ...startingProgress(1), mastery: { gunship: { points: 9, perks: [] } } };
   const r = endRun(third, sectorSim({ cleared: false, defeated: { carrier: 1 } }), progress);
@@ -701,7 +701,7 @@ test("sectorOptions builds a sector's legs from the run, on the sector's seed: a
     spaceWaves: 1, // a planet run made without its flow flies one wave
     consumables: [], pick: 0, pilots: null, squadron: [], hires: [], yours: null,
     radio: { heard: '', said: '', turns: {}, line: null, met: {}, squadron: [], lost: 0 },
-      brood: null, seeded: false, rack: null,
+      brood: null, seeded: false, rack: null, plates: null,
   });
   assert.deepEqual(sectorOptions(run, { biome: 'lava' }).surface, { biome: 'lava', ground: null });
   assert.equal(sectorOptions({ ...run, leg: 'orbit' }).surface, null);

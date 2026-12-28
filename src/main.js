@@ -29,18 +29,22 @@ import { BREATH } from './sim/maelstromfight.js';
 import { ROLE_STATS } from './sim/ai.js';
 import { BURST } from './sim/ovarch.js';
 import { BOOSTED, THICK, THIN } from './sim/prismfight.js';
-import { LUNGE } from './sim/lunge.js';
 import { createSim } from './sim/world.js';
+import { CRUISER_OF } from './gen/cruiserplan.js';
+import { AIRFIELD_BIOMES } from './gen/airfieldplan.js';
+import { createFort } from './sim/fort.js';
+import { WALKERS } from './gen/walkerplan.js';
+import { GAS } from './gen/terrain.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
-import { SHIPS, armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
+import { GIVEN_SHIP, SHIPS, armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
 import { CONSUMABLE_IDS, MAX_LEVEL, MIN_LEVEL } from './sim/arsenal.js';
 import { broodOf, togglePick } from './sim/brood.js';
 import { broodQuote, buyBrood, buySeed } from './sim/broodshop.js';
-import { fixCapital, homeAfter, improveCapital, shipIn } from './sim/capitalstate.js';
+import { buyOwn, fixCapital, homeAfter, improveCapital, shipIn } from './sim/capitalstate.js';
 import { BOSS_DRAW, advanceRun, atWarp, attackBeside, bossPool, createRun, endRun, foldLeg, heldToTell, leavingLoses, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, pay, spendable, warpShop } from './sim/warpshop.js';
-import { voyageFor } from './sim/voyage.js';
+import { giveShip, voyageAfter, voyageFor } from './sim/voyage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
 import { FIGHT_START } from './sim/basefight.js';
 import { TAUGHT, baseAct, brokenIn, sceneOf, thingAt, tookOff } from './sim/base.js';
@@ -54,9 +58,11 @@ import { createInput, controlsFromInput, handsOff } from './input/input.js';
 import { keyText, mergeBindings, pressAction, setBindings } from './input/bindings.js';
 import { CHEAT_CREDITS, DEBUG_KEYS, debugCommand } from './input/debugkeys.js';
 import { createAimFrame } from './input/aimframe.js';
+import { createDayClock } from './core/dayclock.js';
+import { CRAFT_KINDS } from './sim/citytraffic.js';
 import { FIXED_DT, FRAME_RATE, IDLE_RATE, createLoop, frameRateOf } from './platform/loop.js';
 import { createStorage, defaultBacking } from './platform/storage.js';
-import { AUTOSAVE_ID, AUTOSAVE_NAME, BACKUP_ID, BACKUP_NAME, buildSave, cleanName, readAll, slugify, writeAll } from './platform/savefmt.js';
+import { AUTOSAVE_ID, AUTOSAVE_NAME, BACKUP_ID, BACKUP_NAME, buildSave, cleanName, readAll, slugify, worthSaving, writeAll } from './platform/savefmt.js';
 import { sanitizeSave } from './platform/savemerge.js';
 import { createSaveClient } from './platform/saveclient.js';
 import { createArrivalEar, createJumpEar } from './audio/arrivals.js';
@@ -66,6 +72,9 @@ import { soundGains, soundPurchase } from './audio/dock.js';
 import { createHearing } from './audio/hearing.js';
 import { createGroaning, windOn } from './audio/ambient.js';
 import { createGhostEar } from './audio/ghostear.js';
+import { createWalkerEar } from './audio/walkerear.js';
+import { createDiverEar } from './audio/diverear.js';
+import { createDevilfishEar } from './audio/devilfishear.js';
 import { createOrganEar } from './audio/organear.js';
 import { createStormEar } from './audio/stormear.js';
 import { createSwarmEar } from './audio/swarmear.js';
@@ -73,12 +82,14 @@ import { tellSeconds } from './audio/tells.js';
 import { SOUND_OF } from './audio/weapons.js';
 import { VOLUME_KEY, mergeVolume, moved, shown, silent, toggled } from './audio/volume.js';
 import { BOSS_NAMES, CAPITAL_NAMES, chargeState, createHud, enemyLock, entryLevel, ENTRY_SWAP, ENTRY_TIME, GENERATOR_BLINK, alarming, incomingMissiles } from './ui/hud.js';
-import { arrivalMessage, heldMessage, hurtMessage, takeoffMessage, messageFor, slotMessage, swapMessage } from './ui/messages.js';
+import { arrivalMessage, heldMessage, yardMessage, hurtMessage, takeoffMessage, messageFor, slotMessage, swapMessage } from './ui/messages.js';
 import { TWIST_IDS } from './sim/twists.js';
 import { SIDES, SIDE_IDS } from './sim/sides.js';
-import { bloomHeld, fillTerritory } from './sim/territory.js';
+import { alienWorld, bloomHeld, fillTerritory } from './sim/territory.js';
 import { SOLO, isSquadron } from './sim/sectormix.js';
 import { BATTLE_MIX } from './sim/battleroute.js';
+import { canRedraw, fitRelic, redraw } from './sim/storyrelics.js';
+import { BEACON_MIX, STANDOFF_MIX, WATCH_MIX, WOUND_MIX } from './sim/storycard.js';
 import { OBJECTIVES } from './sim/objectives.js';
 import { withCapital } from './sim/yourcapital.js';
 import { castFor, lineFor, toggleMate } from './sim/campaign.js';
@@ -96,17 +107,20 @@ import { createBaseVisit } from './ui/basevisit.js';
 import { createBay } from './ui/bay.js';
 import { createFrameStats, probeText } from './ui/perf.js';
 import { scoreText } from './ui/figures.js';
+import { LANE_TIME } from './sim/broadside.js';
 
 const AFAR = { least: 0.3 }; // a jump away, or what a boss or a capital does, is heard at least this loud however far
 const TELL = { least: 0.5 }; // a creature's warning, at least this
 const FULL = { least: 1 }; // at full however far, from its side: a big attack's warning, a capital breaking up or jumping away
 const SPAWN_AHEAD = 150;
 const RIDER_PREY = 60; // the gunboat Tab+E stages for its rider stands this far beyond it
-const BOSS_AHEAD_DEBUG = 350;
+const BOSS_AHEAD_DEBUG = 350, GATE_AHEAD_DEBUG = 1500; // the Gate is over a thousand across
 const CAPITAL_AHEAD_DEBUG = 300; // the debug key's capital ship arrives this far ahead, broadside: too near to fit the view (look along it), its widest flank 100 off
+const PIECE_BLAST = 2; // the blast an engine or a gun goes with, less than any ship's own (audio.explosion)
 const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
 const WING_SHOT = { level: 0.4 }; // a wingman's shot, and a drone's, beside your own
 const OPEN_GUNS = 0.3; // how much further levelled your guns sound with a Switchblade's wings open
+const LANDS = 5, CRASHES = 0.7; // how big a blast is heard as a dropship sets down over your base, and, of a wreck's size, as one falls to the ground
 const LOCK_SHAKE = { time: 0.16, amount: 0.5 }; // s, and of a full shake: the view as those wings lock
 const CREAK_EVERY = 0.13; // seconds between the creaks of a Grafter's tendril while it pulls
 const SKY_UP = new Vector3(0, 1, 0);
@@ -139,7 +153,7 @@ let frameRate = frameRateOf(storage.get('frameRate', null)); // '60' or 'display
 const rate = (idle = false) => (frameRate === 'display' ? Infinity : idle ? IDLE_RATE : FRAME_RATE);
 const audio = createAudio(globalThis.AudioContext, { volume: mergeVolume(storage.get(VOLUME_KEY, null), storage.get('muted', true)) }); // 'muted': a save from before the sliders
 const heard = createHearing(gfx.camera);
-const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning(), hearStorm = createStormEar(audio, heard), hearOrgan = createOrganEar(audio, heard), hearGhost = createGhostEar(audio, heard), hearSwarm = createSwarmEar(audio, heard);
+const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning(), hearStorm = createStormEar(audio, heard), hearOrgan = createOrganEar(audio, heard), hearRay = createDevilfishEar(audio, heard), hearGhost = createGhostEar(audio, heard), hearSwarm = createSwarmEar(audio, heard), hearWalker = createWalkerEar(audio, heard), hearDiver = createDiverEar(audio, heard);
 /** The place an event's sound comes from: none for your own, which are here. */
 const from = (ev, pos = ev.pos) => (ev.owner === 'player' ? undefined : heard(pos));
 /** How far your weapon `id` is levelled, 0 (level 1) to 1 (level 5): what it sounds like. A shade more with a Switchblade's wings open, so its guns are lower and fuller there. */
@@ -180,7 +194,7 @@ let takeoff = null; // the flight at your base under way, or null (see takeOff a
  */
 let visit = null;
 const behind = () => visit?.left ?? sim;
-let dealt = null; // what the warp's screen has up: { cards, map }, kept for after a visit
+let dealt = null; // what the warp's screen has up: { cards, more, attack, map } (see deal), kept for after a visit
 let cairnTold = false; // the run has been told of the quick way in
 
 /** The page mirrors the mode so CSS can hide the flight-only HUD on the other screens. */
@@ -198,8 +212,6 @@ let leaving = false; // a loaded save is about to reload the page: nothing may w
 
 /** The game as it stands in storage, as a save named `name`. */
 const currentSave = (name) => buildSave(name, readAll(backing, 'starwake'));
-/** A game with nothing banked yet is not worth an autosave (a fresh port must not overwrite a good one). */
-const worthSaving = (keys) => (keys.progress?.best ?? 0) > 0 || (keys.progress?.credits ?? 0) > 0;
 
 /** Write the Autosave: after each run, and (sendBeacon) when the page closes with progress this page made. */
 function autosave(beacon = false) {
@@ -277,6 +289,7 @@ function show(next, made = null, place = null) {
   if (mode !== 'takeoff' && !visit) audio.setMusic(sim.seed, sim.plan.environment);
 }
 
+const day = createDayClock(); // the hour at your base
 let base = null; // your base, made once and kept (see render/base.js): at rest, off the GPU, in a run
 
 const BACKDROP_BY = 15000; // ms after the page opened the backdrop waits for the GPU no more, whatever it says of its programs
@@ -331,7 +344,7 @@ function showBackdrop(state = sceneOf(progress.base)) {
 
 /** The first backdrop of the page, made in steps with the title up. */
 function* makeBackdrop() {
-  base = yield* buildBase(gfx);
+  base = yield* buildBase(gfx, day);
   yield* base.showing(sceneOf(progress.base));
   const at = shipAtBase(), made = yield* buildView(at, gfx, base);
   yield* warmSpace(gfx);
@@ -359,10 +372,10 @@ const runShip = (r) => ({ loadout: armedLoadout(progress, r.loadouts[r.ship] ?? 
 /**
  * The current sector of `r`, a run (its leg, in a planet sector), in the run's ship with the run's own loadout of it,
  * armed from what you own, carrying what the run carries (see sectorOptions); `biome` replaces the descent planet's
- * (debug).
+ * `walker` puts that great walker on it, and `airfield` an airfield (debug).
  */
-function sectorSim(r, { biome } = {}) {
-  return createSim({ tuning, ...runShip(r), ...sectorOptions(r, { biome }) });
+function sectorSim(r, { biome, walker, airfield } = {}) {
+  return createSim({ tuning, ...runShip(r), ...sectorOptions(r, { biome, walker, airfield }) });
 }
 
 /** Build the run's current sector and show it at once. */
@@ -434,6 +447,7 @@ function arrive(made) {
   announceSector();
   const held = heldToTell(run, sim);
   if (held) hud.show(heldMessage(held));
+  if (run.yardMended && !sim.snare) hud.show(yardMessage(run.yardMended));
   if (run.fight) passage = ENTRY_SWAP; // out of the clouds over your base
   if (pauseOnArrival) {
     setMode('playing'); // …for a moment, and not by play(), which would ask for the mouse the player has just let go of
@@ -466,6 +480,7 @@ function route(ev, cleared, arrivals) {
       if (ev.friendly || ev.owner === 'wing' || ev.owner === 'cover') audio.blaster(0, heard(ev.pos, WING_SHOT)); // an ally's, your fleet's, or your capital's turrets'
       else if (ev.owner === 'enemy') audio.foe(ev.kind, heard(ev.pos));
       else if (ev.drone) { if (!ev.quiet) audio.blaster(0, heard(ev.pos, WING_SHOT)); } // of a pack, one drone is heard
+      else if (ev.twin !== undefined) audio.twinShot(ev.twin);
       else if (ev.stolen) audio.stolenShot(ev.stolen === 'cannon');
       else if (ev.turret) audio.turretShot();
       else if (ev.weapon !== 'beamcarbine') audio[SOUND_OF[ev.weapon]](gunLevel(ev.weapon)); // the carbine's hum says it (see setCarbine)
@@ -473,10 +488,12 @@ function route(ev, cleared, arrivals) {
     case 'arc': audio.arcLeap(heard(ev.from)); break;
     case 'ricochet': audio.ricochet(heard(ev.pos)); break;
     case 'hit':
-      if (ev.targetId === sim.player.id) audio.hitYou(ev.shield);
+      if (ev.targetId === sim.player.id && ev.plate) audio.plateHit();
+      else if (ev.targetId === sim.player.id) audio.hitYou(ev.shield);
       else audio.hit(ev.shield ? 'shield' : ev.cls, ev.effect, heard(ev.pos));
       break;
     case 'explode':
+      audio.cut(ev.id);
       if (ev.wreck?.fall && ev.role === 'arsenal') audio.arsenalEnds(heard(ev.pos)); // its magazines, its back, its air
       else audio.explosion(ev.torn ? 1 : ev.size, heard(ev.pos)); // a gun torn off a big ship breaks away, no blast
       break;
@@ -486,8 +503,15 @@ function route(ev, cleared, arrivals) {
     case 'consumableRefused': case 'abilityRefused': case 'bayRefused': audio.refused(); break;
     case 'allyLaunched': case 'allyDocked': audio.order(heard(ev.pos)); break; // out of its bay, or in
     case 'wreckGunWakes': audio.tell(ev.delay, heard(ev.pos)); break; // one of the dead ship's guns turns to someone
+    case 'grazerRise': audio.tell(ev.delay, heard(ev.pos)); break; // a grazer pops up, its lamps lit
+    case 'airfieldScramble': audio.airfieldScramble(heard(ev.pos)); break; // a planet's airfield sends up two groups at once
+    case 'airfieldRun': audio.airfieldRun(heard(ev.pos)); break; // one of its fighters down the strip
+    case 'airfieldBurst': audio.explosion(3 * ev.size, heard(ev.pos)); break; // a piece of it going
+    case 'wardenRises': audio.wardenRises(heard(ev.pos)); break; // a warden comes up off the ground
+    case 'wardenLamps': audio.wardenLamps(ev.delay, heard(ev.pos)); break; // its lamps lit, its burst due
     case 'strikeMark': audio.tell(ev.delay, { level: 0.6 }); break; // your own mortars' mark
     case 'asteroidBreak': audio.explosion(Math.min(3, ev.radius / 8), heard(ev.pos)); break;
+    case 'traffic': if (ev.what !== 'hit') audio.explosion(CRAFT_KINDS[ev.kind].halves ? 3 : 1, heard(ev.pos)); break; // a craft over a city: it breaks, it lands
     case 'playerHit': hud.hitFlash(ev.fromDir, gfx.camera); break;
     case 'boostRefill': hud.boostRefill(); break;
     case 'closeCall': if (ev.back > 0) hud.boostRefill(); audio.closeCall({ level: 1, near: 1, side: ev.side }); break;
@@ -505,14 +529,22 @@ function route(ev, cleared, arrivals) {
       passage = null;
       after(SUMMARY_DELAY, finishRun);
       break;
+    case 'plateOff': audio.plateOff(); break;
+    case 'pieceOff': audio.explosion(PIECE_BLAST, heard(ev.pos)); audio.hit('armoured', 'strong', heard(ev.pos)); break; // an engine or a gun shot off a ship
     case 'stripped': audio.explosion(Math.min(3, ev.radius / 8), heard(ev.pos)); break; // a wreck torn apart
-    case 'spawn': case 'warpIn': case 'capitalIn': case 'bossFuse': { // ships coming in: all at once are heard as one
+    case 'spawn': case 'warpIn': case 'capitalIn': case 'cruiserIn': case 'bossFuse': { // ships coming in: all at once are heard as one
       const came = arrivals.get(ev);
       if (came) audio.arrival(came.kind, came.side, heard(came.pos, came));
       break;
     }
     case 'wingOut': case 'freighterSafe': case 'convoySafe': case 'courierJump': case 'pilotOut': audio.departure('ship', heard(ev.pos, AFAR)); break;
     case 'fleetOut': audio.departure('ship', heard(ev.pos)); break; // a beaten fleet goes ship by ship: those near you are enough
+    case 'beaconLit': audio.departure('capital', heard(ev.pos, FULL)); break; // as deep as a capital's leaving, until it has a sound of its own
+    case 'standoffWarn': if (ev.share >= 0.75) audio.stand(ev.side); break; // close to firing: its navy's alarm
+    case 'standoffLost': audio.lost(); audio.tell(LANE_TIME, { level: 1 }); break; // the peace is gone, and two seconds till the shells
+    case 'standoffWon': case 'guardFree': audio.mend(); break;
+    case 'thornWind': audio.thornsLit(heard(ev.pos, TELL)); break; // the living hull on him lights to throw its thorns
+    case 'holdPost': audio.bowDraw(heard(ev.pos, FULL)); break; // his blades open to a star
     case 'capitalJumpOut': audio.departure('capital', heard(ev.pos, FULL)); break;
     case 'landed': enterBay(); break;
     case 'launch': if (ev.forced) leaveBay(); break; // thrown out by the capital breaking up (see world.js flingOut)
@@ -523,17 +555,18 @@ function route(ev, cleared, arrivals) {
     case 'capitalCrippled': audio.explosion(3, heard(ev.pos)); break;
     case 'finisherOpen': audio.stand(sim.capitals.find((c) => c.id === ev.id)?.side); break; // its core laid open
     case 'shellTorn': audio.explosion(2, heard(ev.pos)); break;
-    case 'capitalRaid': if (ev.design === 'hiveark') audio.lungeTell(CAPITAL_ARRIVAL); break; // the Hive-ark groans as it comes
+    case 'capitalRaid': if (ev.design === 'hiveark') audio.groan(CAPITAL_ARRIVAL); break; // the Hive-ark groans as it comes
     case 'rootExposed': audio.sacBurst(heard(ev.pos)); break;
     case 'rootBurned': case 'sacRegrown': audio.spray(0, heard(ev.pos, AFAR)); break;
     case 'broadside': { // its guns, from where it lies
-      const cap = sim.capitals.find((c) => c.id === ev.id);
+      const cap = sim.capitals.find((c) => c.id === ev.id) ?? (sim.waveCruiser?.id === ev.id ? sim.waveCruiser : null);
       if (cap) audio.broadside(heard(cap.flight.position, FULL));
       break;
     }
     case 'decoysOut': case 'flaresOut': audio.swarm(0, heard(ev.pos)); break; // rockets leaving; flares' pops are flares'
     case 'broadsideHit': audio.broadsideHit(heard(ev.pos)); break;
     case 'coreExposed': case 'capitalDown': case 'capitalFinished': audio.section(heard(ev.pos, FULL)); break;
+    case 'cruiserDown': if (ev.design === 'crescent' || ev.leads) audio.section(heard(ev.pos, FULL)); break; // the fleet battle's have no sound yet (their design's build 3)
     case 'towerDown': audio.section(heard(ev.pos, FULL)); audio.lost(); break;
     case 'baseBlast': case 'capitalBlast': audio.explosion(Math.min(ev.size, 20), heard(ev.pos)); break; // ten of them: none turns the rest down (capitalBreaks does)
     case 'capitalBreak': audio.capitalBreaks(heard(ev.sections[0].position, FULL)); break; // she comes apart
@@ -543,7 +576,7 @@ function route(ev, cleared, arrivals) {
     case 'bossSeal': audio.bossSeal(heard(sim.boss?.hidden ? gfx.camera.position : ev.pos, AFAR)); break; // its hull takes nothing for a while: the bar says SEALED and for how long. In the dark it is heard all round you
     case 'beamCharge': case 'gunsLaid': case 'railCharge': case 'railLock':
     case 'jawsOpen': case 'sawRev': // its jaws' tell; a buzzsaw's: its dash comes next
-    case 'leviathanCharge': case 'snipe': case 'flakWall': case 'smokeMark': case 'ramTell':
+    case 'snipe': case 'flakWall': case 'smokeMark': case 'ramTell':
       if (ev.friendly || ev.mate) break; // your fleet's own Aegis taking aim is no warning of yours, nor a boss's attack on a wingman
       audio.tell(tellSeconds(ev, sim.enemies.find((e) => e.id === ev.id)), heard(ev.pos, FULL)); break;
     case 'bossShatter': audio.explosion(2, heard(ev.pos)); break;
@@ -574,7 +607,6 @@ function route(ev, cleared, arrivals) {
     case 'scramble': case 'clutch': audio.droneLaunch(heard(ev.pos, AFAR)); break;
     case 'bayFlare': audio.siren(heard(ev.pos, FULL)); break;
     case 'birth': audio.explosion(0.4, heard(ev.pos)); break; // its sac bursts
-    case 'spit': audio.breach(0, heard(ev.pos)); break; // a leviathan's spit
     case 'acidVolley': audio.acidGulp(ev.name, heard(ev.pos, TELL)); break; // the Ovarch's, a gulp of its own for each shape
     case 'acidJets': audio.acidJets(heard(ev.pos, TELL)); break;
     case 'maelstrom': // its breath: the arms' gears, the orbs drawn in, its lines and its beams
@@ -594,6 +626,25 @@ function route(ev, cleared, arrivals) {
     case 'riderShed': if (ev.you) audio.hitYou(false, { level: 0.6 }); break;
     case 'wakeClaim': audio.breach(0, heard(ev.pos)); break; // the Bloom claiming a wreck
     case 'wakeRise': audio.explosion(0.6, heard(ev.pos)); break;
+    case 'cruiserCharge': case 'lampTurns': // a navy's cruiser at the head of a wave, on you: its breech opening, a lamp following
+      if ((ev.leads || ev.type === 'lampTurns') && ev.mate === undefined) audio.tell(ev.time, heard(ev.pos, FULL));
+      break;
+    case 'shotSpoiled': if (ev.leads) audio.explosion(4, heard(ev.pos)); break;
+    case 'crescentIn': audio.crescentCalls(heard(ev.pos, FULL)); break;
+    case 'crescentTurns': audio.crescentTurns(heard(ev.pos, ev.mate === undefined ? TELL : undefined)); break;
+    case 'crescentWinds': audio.crescentWinds(heard(ev.pos, ev.mate === undefined ? TELL : undefined)); break;
+    case 'crescentCharges': audio.crescentCharges(heard(ev.pos, TELL)); break;
+    case 'crescentSpent': audio.crescentSpent(heard(ev.pos)); break;
+    case 'broodStirs': audio.broodStirs(heard(ev.pos, TELL)); break;
+    case 'broodOut': audio.broodOut(heard(ev.pos)); break;
+    case 'thornsLit': audio.thornsLit(heard(ev.pos, ev.mate === undefined ? TELL : undefined)); break; // yours is heard from as far as it reaches
+    case 'thornsThrown': audio.thornsThrown(heard(ev.pos)); break;
+    case 'lineThrown': audio.lineThrown(heard(ev.pos)); break;
+    case 'lineHeld': audio.lineHeld(heard(ev.pos)); break;
+    case 'lineLost': audio.lineLost(heard(ev.pos, AFAR)); break;
+    case 'cradleShut': audio.cradleShut(heard(ev.pos, TELL)); break; // the seconds you have to reach its gate
+    case 'raiderOut': audio.raiderOut(heard(ev.pos, TELL)); break;
+    case 'raiderClear': audio.raiderClear(heard(ev.pos)); break;
     case 'misfire': audio.hit('armoured', 'weak', { level: 0.3 }); break; // a rider on you jammed the shot: a dull clunk where it would have fired
     case 'tractorCue': if (ev.you) audio.tell(tellSeconds(ev), heard(ev.pos, FULL)); break; // a Tether aims its tractor at you
     case 'tractor': if (ev.you) audio.hitYou(true); break; // and takes hold (the HUD's warning says how to break it)
@@ -602,9 +653,6 @@ function route(ev, cleared, arrivals) {
     case 'mimicWake': audio.explosion(0.4, heard(ev.pos)); break;
     case 'sacTell': audio.sacTell(BURST.tell, heard(ev.pos, TELL)); break;
     case 'sacBurst': audio.sacBurst(heard(ev.pos, TELL)); break;
-    case 'lungeTell': if (!ev.mate) audio.lungeTell(LUNGE.tell, heard(ev.pos, TELL)); break;
-    case 'leviathanLunge': audio.explosion(0.5, heard(ev.pos)); break;
-    case 'leviathanBite': audio.explosion(0.35, heard(ev.pos)); break;
     case 'domeHit':
       audio.hit('shield', null, heard(ev.pos, { level: 0.5 }));
       if (ev.owner === 'player' && !domeTaught) { // once a run: the two ways through, and where its generator is
@@ -619,9 +667,16 @@ function route(ev, cleared, arrivals) {
     case 'domeDown': if (!ev.broken) audio.explosion(1.2, heard(ev.center)); break; // a broken one is already gone
     case 'objectiveDone': audio.gateChime(); break;
     case 'dropship': audio.dropship(); break;
+    case 'dropshipDown': case 'stalkerLand': audio.explosion(LANDS, heard(ev.pos, { level: 0.6 })); break;
+    case 'landerShield': audio.shieldTears(heard(ev.pos)); break;
+    case 'stalkerCrouch': audio.jetsTell(ev.seconds, heard(ev.pos, { ...TELL, of: ev.id })); break; // (shot down in it, it is heard no more: see 'explode')
+    case 'stalkerJets': case 'stalkerLeap': audio.jetLeap(heard(ev.pos, TELL)); break;
+    case 'legTorn': case 'landerTorn': audio.explosion(2 * ev.size, heard(ev.pos)); break;
     case 'nestBurning': audio.sacTell(0.8, heard(ev.pos, TELL)); break;
     case 'groundLost': audio.lost(); break;
     case 'gustTell': audio.gustTell(tellSeconds(ev)); break; // the wind, all round you
+    case 'boltTell': audio.boltTell(tellSeconds(ev), heard(ev.pos)); break;
+    case 'tooDeep': audio.tooDeep(); break;
     case 'geyserTell': case 'rockTell': audio.groundTell(tellSeconds(ev), heard(ev.pos)); break; // from where it will open or fall: none far off is a warning of yours
     case 'atmosphere':
       // Heat, shake and cloud, and under full cover the next leg: the surface going down, the orbit coming up.
@@ -640,12 +695,20 @@ function route(ev, cleared, arrivals) {
       break;
     case 'pickup': audio.pickup(ev.kind); break;
     case 'dronesMended': if (ev.first) audio.mend(); break;
+    case 'sheltered': audio.mend(); break;
+    case 'veiled': if (ev.first) audio.cloak(); break; // each after it is seen: its sparks
+    case 'falseOrder': audio.swarmOrders(); break; // the ticks of an order, sent by your ark
+    case 'pulledBack': audio.phaseblink(); break; // the jump into the bay (see capitalown.js)
     case 'salvaged': audio.pickup('credits'); break;
     case 'supply': audio.pickup('consumable'); break;
     case 'lock': audio.lockTone(); break;
     case 'paint': audio.paint(); break;
     case 'storm': hearStorm.told(ev, sim.boss?.phase ?? 1); break; // a Storm Fort's: audio/stormear.js
-    case 'organ': hearOrgan.told(ev, sim); break; // an Organ's: audio/organear.js
+    case 'organ': // an Organ's: audio/organear.js
+    case 'worksGuard': hearOrgan.told(ev, sim); break; // and the same guards' over a gas giant
+    case 'ray': hearRay.told(ev); break; // a Devilfish's: audio/devilfishear.js
+    case 'walker': hearWalker.told(ev); break; // a great walker's: audio/walkerear.js
+    case 'diver': hearDiver.told(ev); break; // an ocean's diving warship's: audio/diverear.js
     case 'ghost': hearGhost.told(ev); break; // a Ghost's: audio/ghostear.js
     case 'swarm': hearSwarm.told(ev); break; // the Swarm's: audio/swarmear.js
     case 'klaxon': audio.doorsOpen(heard(ev.pos)); break; // from the side that opens
@@ -682,10 +745,12 @@ function route(ev, cleared, arrivals) {
       if (ev.kind === 'nova') audio.nova(from(ev)); // a nova shield breaking
       else if (!ev.quiet) audio.explosion(ev.radius / (ev.kind === 'smoke' ? 30 : 15), heard(ev.pos));
       break;
+    case 'twinBlast': audio.twinBlast(); break;
     case 'mineDrop': if (ev.owner !== 'enemy') audio.mineDrop(ev.owner === 'player' ? gunLevel('mines') : 0, from(ev)); break; // a minelayer's are seen, not heard
     case 'mineArm': case 'mineWake': audio.mineArm(heard(ev.pos)); break; // one after you is then warned of where a missile is, as MINE
     case 'emp': audio.emp(ev.owner === 'player' ? gunLevel('emp') : 0, from(ev)); break;
     case 'geyser': audio.explosion(0.7, heard(ev.pos)); break;
+    case 'bolt': audio.boltStrike(heard(ev.pos)); break;
     case 'rockfall': case 'rockLand': audio.explosion(0.35, heard(ev.pos)); break; // boulders loosed and landing
     case 'wings': // a Switchblade's: folding, opening, and home
       if (ev.move === 'fold') audio.wingsFold();
@@ -725,6 +790,7 @@ function frame(dt, alpha, interval = null) {
   const t0 = probe ? performance.now() : 0;
   if (dt > 0 && mode !== 'route') fps += (1 / dt - fps) * 0.08; // the route's own pace is not the flight's
   jump.update(dt);
+  day.pass(dt);
   hearJump(jump.phase, sim.opening !== null);
   if (mode === 'takeoff') makeAhead();
   const wash = takeoff ? takeoff.flown.wash : passage === null ? 0 : entryLevel(passage), rough = takeoff ? wash * CLOUD_SHAKE : wash;
@@ -734,6 +800,8 @@ function frame(dt, alpha, interval = null) {
   if (mode === 'route') routeScreen.update(dt);
   const cleared = events.some((e) => e.type === 'waveClear'), arrivals = hearArrivals(events, sim);
   for (const ev of events) route(ev, cleared, arrivals);
+  for (const { pos, size } of view.struck) audio.explosion(size * CRASHES, heard(pos)); // a wreck comes down on the ground
+  view.struck.length = 0; // each heard once, though a frame draws no wreck
   runTimers();
   const p = sim.player;
   const boosting = p.alive && p.flight.boosting;
@@ -741,10 +809,13 @@ function frame(dt, alpha, interval = null) {
   wasBoosting = boosting;
   const { cover } = jump.look; // the tunnel shuts your engines and the wind out with the sector
   audio.setEngine(p.alive ? speedShare(p.flight.velocity.length(), sim.playerParams) * (1 - cover) : 0, boosting && cover < 0.5);
+  audio.setChord(p.alive && sim.trail && cover < 0.5 ? speedShare(p.flight.velocity.length(), sim.playerParams) : null, boosting);
   audio.setWind(Math.max(windOn(sim), takeoff ? takeoff.flown.wind : 0) * (1 - cover));
   hearStorm.listen(sim);
   hearOrgan.listen(sim);
   hearGhost.listen(sim);
+  hearWalker.listen(sim);
+  hearDiver.listen(sim);
   hearSwarm.listen(sim);
   if (groans(sim)) audio.hullGroan(heard(sim.deadShip.flight.position, FULL));
   audio.setBurner(sim.landing ? burnerRoar(sim, p.flight.position) : 0);
@@ -771,7 +842,7 @@ function frame(dt, alpha, interval = null) {
     bay.update(model);
     if (dock.isOpen) dock.setClock(model.timeLeft);
   }
-  hud.setEntry(wash);
+  hud.setEntry(wash, base?.cloud);
   hud.setJumpLight(jump.look.light, jump.look.calm);
   if (probe) recordFrame(interval, performance.now() - t0, events);
 }
@@ -1105,9 +1176,9 @@ function makeAhead() {
 }
 
 /** Space over your base, with nobody about: its sim, and that made ready to be seen in steps, as a sector is. */
-const spaceSim = () => spaceOver(createSim({ seed: SPACE_OVER, tuning, ...yourShip(), bare: { rocks: [] } }));
+const spaceSim = () => createSim({ seed: SPACE_OVER, tuning, ...yourShip(), bare: { rocks: [] } });
 function* makeSpace(over) {
-  const made = yield* buildView(over, gfx);
+  const made = yield* buildView(spaceOver(over, day.hour), gfx);
   yield* warmUp(gfx, made);
   return { sim: over, view: made };
 }
@@ -1225,15 +1296,29 @@ function enterRoute(more = []) {
   const left = behind();
   run = atWarp(run, left);
   sightings = sightingsAfter(sightings, run.war.met ?? {}, left.pilotLog ?? {}, Math.max(1, way.length)); // met in the sector just flown, the last of the way (the first is not on it yet)
-  const cards = routeCards(run, left.ship.perks, left.pilotLog, homeAfter(run.home, run.battle, left));
-  dealt = { cards: [...cards, ...more], attack: attackBeside(run, cards), map: routeMapView(progress, run, left, sightings, way) };
+  deal(left, more);
   showRoute();
+}
+
+/** The next sector's cards as the run has them, `more` beside them, and what else is offered at the warp out of `left`. */
+function deal(left, more) {
+  const cards = routeCards(run, left.ship.perks, left.pilotLog, homeAfter(run.home, run.battle, left), voyageAfter(run, left));
+  dealt = { cards: [...cards, ...more], more, attack: attackBeside(run, cards), map: routeMapView(progress, run, left, sightings, way) };
+}
+
+/** The gate key's one use: other cards in place of these. */
+function redrawRoute() {
+  if (!canRedraw(run)) return;
+  run = redraw(run);
+  deal(behind(), dealt.more);
+  audio.fit();
+  showRoute(true);
 }
 
 /** What was dealt at this warp on screen, `again` after a visit. */
 function showRoute(again = false) {
   const sector = run.sector + 1, yours = baseOf(run, progress), card = dealt.attack ? defendCard(dealt.attack, yours) : BASE_CARD;
-  routeScreen.show(dealt.cards, card, warningOf({ card, base: yours, wrath: run.wrath, sector }), sector, warpShop(run, behind(), progress), dealt.map, run.ship, again);
+  routeScreen.show(dealt.cards, card, warningOf({ card, base: yours, wrath: run.wrath, sector }), sector, warpShop(run, behind(), progress), dealt.map, run.ship, again, canRedraw(run));
 }
 
 let defence = null; // the attack you are about to meet, `{ card, flown }` (see takeRoute), while the build map is up before it
@@ -1270,7 +1355,7 @@ function backToChoices() {
 function visitBase() {
   releaseControls();
   routeScreen.hide();
-  visit ??= { left: sim };
+  visit ??= { left: behind() };
   jumpOff('visit', makeVisit(), comeIn);
 }
 
@@ -1310,6 +1395,7 @@ function dockAtBase() {
   releaseControls();
   loop.setPaused(true);
   audio.setEngine(0, false);
+  audio.setChord(null);
   audio.setWind(0);
   hud.clear();
   if (document.pointerLockElement) document.exitPointerLock();
@@ -1462,13 +1548,28 @@ function wakeAhead() {
   for (const e of wrecks) sim.wakeWreck(e);
 }
 
+/** Debug: a cruiser jumps in from the way you face, unless one is here: a navy's in its own space, else the Bloom's. */
+function callCruiserAhead() {
+  const p = sim.player, design = CRUISER_OF[sim.territory?.sides[0]] ?? 'crescent', from = forwardOf(p.flight.quaternion, new Vector3());
+  if (!p.alive) return;
+  if (design === 'crescent' ? sim.callCrescent(from) : sim.callCruiser(design, from)) hud.debug(`${design.toUpperCase()} INBOUND`);
+  else hud.debug(sim.terrain ? 'A CRUISER STAYS IN SPACE' : 'A CRUISER IS HERE ALREADY');
+}
+
 /** Debug: a boss of `role` ahead, unless a boss already flies. */
 function spawnBossAhead(role) {
   const p = sim.player;
   if (!p.alive) return;
-  const at = forwardOf(p.flight.quaternion, new Vector3()).multiplyScalar(BOSS_AHEAD_DEBUG).add(p.flight.position);
+  const at = forwardOf(p.flight.quaternion, new Vector3()).multiplyScalar(role === 'greatgate' ? GATE_AHEAD_DEBUG : BOSS_AHEAD_DEBUG).add(p.flight.position);
   if (sim.spawnBoss(at, role)) return;
   hud.debug(sim.terrain ? 'BOSSES STAY IN SPACE' : sim.boss ? `A ${BOSS_NAMES[sim.boss.role]} ALREADY FLIES` : `ENEMY LIMIT · ${sim.fieldMax}`);
+}
+
+/** Debug: the Gate ahead; with one here already, its hull worn to its next stage's mark. */
+function gateAhead() {
+  const { boss } = sim;
+  if (boss?.role !== 'greatgate') { spawnBossAhead('greatgate'); return; }
+  if (boss.ai.change === null && boss.arrival === 0) sim.wearGate(boss.phase + 1);
 }
 
 /**
@@ -1518,22 +1619,62 @@ function debugBattle() {
 function debugSurface() {
   if (!sim.player.alive) return;
   const biome = sim.terrain ? nextBiome(sim.terrain.plan.biome, run.sector) : null;
-  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, sim, 'surface');
+  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, behind(), 'surface');
   buildSector({ biome });
+}
+
+/** Debug: this sector's surface leg over a gas giant, whatever its planet is, but where every planet is alien (no run has one there); L goes on to the next kind of ground. */
+function debugGasGiant() {
+  if (!sim.player.alive || alienWorld(run.territory, run.side)) return;
+  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, behind(), 'surface');
+  buildSector({ biome: GAS });
+}
+
+/** Debug: this sector's surface with a mini-boss on it, whatever its lot: on an ocean the diving warship, else a great walker; with one there already, the next. A ground that has no beat for it gives way to a desert, then to ice. */
+function debugWalker() {
+  if (!sim.player.alive) return;
+  const ids = [...Object.keys(WALKERS), 'diver'], here = behind().terrain?.plan.biome ?? 'rocky';
+  const walker = sim.diver ? ids[0] : sim.walker ? ids[ids.indexOf(sim.walker.id) + 1] : here === 'ocean' ? 'diver' : ids[0];
+  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, behind(), 'surface');
+  for (const biome of walker === 'diver' ? ['ocean'] : [here, 'desert', 'ice']) {
+    buildSector({ biome, walker });
+    if (sim.walker ?? sim.diver) return;
+  }
+}
+
+/** Debug: this sector's surface with an airfield on it, whatever its lot; with one there already, the next ground that can have one. Before sector 4, and in the Bloom's space, there is none. */
+function debugAirfield() {
+  if (!sim.player.alive) return;
+  const from = AIRFIELD_BIOMES.indexOf(behind().terrain?.plan.biome) + (sim.airfield ? 1 : 0);
+  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, behind(), 'surface');
+  for (let i = 0; i < AIRFIELD_BIOMES.length; i++) {
+    buildSector({ biome: AIRFIELD_BIOMES[(Math.max(0, from) + i) % AIRFIELD_BIOMES.length], airfield: true });
+    if (sim.airfield) return;
+  }
+}
+
+/** Debug: a sky fortress stood ahead of you over a planet, clear of everything below it: the Hegemony's, then the Compact's, then none. It fights nobody yet (sim/fort.js). */
+function debugFort() {
+  if (!sim.player.alive || !sim.terrain) return;
+  const side = !sim.fort ? 'hegemony' : sim.fort.side === 'hegemony' ? 'compact' : null, { position, quaternion } = sim.player.flight;
+  const at = new Vector3(0, 0, -1).applyQuaternion(quaternion).setY(0).normalize().multiplyScalar(620).add(position);
+  at.y = Math.max(position.y + 60, sim.terrain.surfaceAt(at.x, at.z) + 260);
+  sim.fort = side && createFort(sim, side, at, Math.atan2(position.x - at.x, position.z - at.z) + 0.6 + Math.PI);
 }
 
 /**
  * Debug: an attack on your base on the ground (sim/basefight.js), as this sector of the run, by a navy against
  * yours; the base is a usual one, not yours (`how`, one of BASE_STATES). Nothing of it is kept, and N leaves it.
  */
-function debugBaseFight(how = 'fight') {
+function debugBaseFight(how = 'fight', who = null) {
   if (!sim.player.alive || !base) return;
-  run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, sim, 'surface');
-  const state = { ...BASE_STATES[how], shields: false, fight: true }, options = sectorOptions(run), by = run.side === 'compact' ? 'hegemony' : 'compact';
+  run = foldLeg({ ...run, side: who && who === run.side ? SIDE_IDS.find((id) => id !== who && id !== 'bloom') : run.side, planet: true, snared: false, deadShip: false }, behind(), 'surface');
+  const state = { ...BASE_STATES[how], shields: false, fight: true }, options = sectorOptions(run), by = who ?? (run.side === 'compact' ? 'hegemony' : 'compact');
   visit = null;
   base.show(state);
   base.settle(FIGHT_START);
-  show(createSim({ tuning, ...runShip(run), ...options, surface: { biome: 'base' }, sector: { ...options.sector, boss: null, fight: { by, base: state } } }), null, base);
+  const own = runShip(run);
+  show(createSim({ tuning, ...own, ship: { ...own.ship, side: run.side }, ...options, surface: { biome: 'base' }, sector: { ...options.sector, boss: null, fight: { by, base: state } } }), null, base);
   hud.clear();
   hud.debug('YOUR BASE UNDER ATTACK');
 }
@@ -1546,7 +1687,7 @@ function debugBaseFight(how = 'fight') {
 function debugRebuild(seed) {
   if (!sim.player.alive) return false;
   if (seed === undefined) {
-    run = advanceRun(run, sim, routeCards(run, sim.ship.perks).find((c) => !bloomHeld(c.territory))); // an incursion is only ever picked
+    run = advanceRun(run, behind(), routeCards(run, sim.ship.perks).find((c) => !bloomHeld(c.territory))); // an incursion is only ever picked
     buildSector();
   } else {
     run = restartSector(run, { sectorSeed: seed });
@@ -1601,17 +1742,17 @@ function debugCapitalRaid() {
  * Debug: this sector again from its space leg, as the run entered it, as an objective sector (no twist, no planet, no
  * capital raid, no fleet battle: an objective card never has them, see objectives.js), in turn: an escort in your
  * first rival's space, then one with its wing, then a defend in your space attacked by that rival (with its wing, as
- * its card always brings one), then an intercept in that rival's space (solo), then as it was drawn but solo; says
- * which. Only for a pilot flying for a side (whose convoy or station it is, and who intercepts). Once the ship is destroyed it does nothing (see debugRebuild).
+ * its card always brings one), then an intercept in that rival's space (solo), then the story's first beacon and its living hull, then as it was drawn but solo; says
+ * which. A pilot of the Bloom or of no side has the story's alone. Once the ship is destroyed it does nothing (see debugRebuild).
  */
 function debugObjective() {
   if (!sim.player.alive) return;
-  if (!SIDE_IDS.includes(run.side)) {
-    hud.debug(run.side ? `NO OBJECTIVES FOR THE ${SIDES[run.side].short.toUpperCase()}` : 'NO SIDE · NO OBJECTIVE');
-    return;
-  }
-  const kind = run.mix?.kind, rival = SIDE_IDS.find((id) => id !== run.side);
-  const next = kind === 'intercept' ? null
+  const kind = run.mix?.kind, rival = SIDE_IDS.find((id) => id !== run.side), all = SIDE_IDS.includes(run.side);
+  const next = kind === 'lastwatch' ? null
+    : kind === 'standoff' ? { mix: WATCH_MIX, territory: fillTerritory('open', run.side), says: 'THE LAST WATCH' }
+    : kind === 'wound' ? { mix: STANDOFF_MIX, territory: fillTerritory('open', run.side), says: 'THE STANDOFF' }
+    : kind === 'beacon' ? { mix: WOUND_MIX, territory: fillTerritory('open', run.side), says: 'THE LIVING HULL' }
+    : kind === 'intercept' || !all ? { mix: BEACON_MIX, territory: fillTerritory('open', run.side), says: 'THE FIRST BEACON' }
     : kind === 'defend' ? { mix: { kind: 'intercept', wing: 0 }, territory: fillTerritory('rival1', run.side), says: 'INTERCEPT' }
       : kind !== 'escort' ? { mix: { kind: 'escort', wing: 0 }, territory: fillTerritory('rival1', run.side), says: 'ESCORT' }
         : run.mix.wing === 0 ? { mix: { kind: 'escort', wing: OBJECTIVES.escort.wing }, territory: fillTerritory('rival1', run.side), says: 'ESCORT · WITH A WING' }
@@ -1689,6 +1830,24 @@ function debugCredits() {
   else hud.debug(`+${scoreText(CHEAT_CREDITS)} CREDITS`);
 }
 
+/** Debug: the Starwake yours, as the end of the story will give it, and flown; again, not yours: in the dock between runs, or in flight with this sector built again. */
+function debugGiven() {
+  if (mode !== 'hangar' && !sim.player.alive) return;
+  const { ship: had, ...voyage } = progress.voyage;
+  progress = chooseShip({ ...progress, ship: 'wayfarer', voyage: had ? voyage : giveShip(voyage) }, GIVEN_SHIP);
+  saveProgress();
+  saveLoadouts();
+  if (mode === 'hangar') {
+    dock.refresh(progress, loadouts);
+    showBackdrop();
+    return;
+  }
+  const { ship } = progress;
+  run = restartSector({ ...run, ship, given: run.given || !had, hull: null, loadouts: { ...run.loadouts, [ship]: run.loadouts[ship] ?? loadouts[ship] } }, {});
+  buildSector();
+  hud.debug(had ? 'THE WAYFARER' : 'THE STARWAKE');
+}
+
 /** Debug: a beacon wing called, spending no beacon; its use or refusal shows as a carried one's does. */
 function debugBeacon(how) {
   if (sim.player.alive) sim.callBeacon(how);
@@ -1752,6 +1911,7 @@ const DEBUG_COMMANDS = {
   invincible: debugInvincible,
   spawn: spawnAhead,
   boss: spawnBossAhead,
+  gate: gateAhead,
   rider: riderAhead,
   wake: wakeAhead,
   reaver: reaverAhead,
@@ -1760,6 +1920,7 @@ const DEBUG_COMMANDS = {
   battle: debugBattle,
   objective: debugObjective,
   deadShip: debugDeadShip,
+  cruiser: callCruiserAhead,
   killAll: () => sim.killAllEnemies(),
   skipWave: () => sim.skipWave(),
   loseBattle: () => sim.loseBattle(),
@@ -1769,9 +1930,14 @@ const DEBUG_COMMANDS = {
   territory: debugTerritory,
   arena: debugArena,
   surface: debugSurface,
+  gasGiant: debugGasGiant,
+  walker: debugWalker,
+  airfield: debugAirfield,
+  fort: debugFort,
   baseFight: debugBaseFight,
   look: () => view.nextLook(),
   credits: debugCredits,
+  given: debugGiven,
   base: debugBase,
   fill: debugFill,
   beacon: debugBeacon,
@@ -1788,7 +1954,7 @@ const bay = createBay(document.getElementById('landing-bay'), {
   onRefused: soundRefused, onCall: callInBay, onStay: stayInBay, onCallHurt: callHurtInBay, onHurry: hurryInBay, onSend: sendInBay, onMend: mendInBay, onFetch: fetchInBay, onLaunch: launchFromBay,
 });
 
-const routeScreen = createRouteScreen(document.getElementById('route'), { onChoose: takeRoute, onBuy: buyInWarp, onVisit: visitBase, onDefend: readyBase, onRefused: soundRefused });
+const routeScreen = createRouteScreen(document.getElementById('route'), { onChoose: takeRoute, onBuy: buyInWarp, onVisit: visitBase, onDefend: readyBase, onRefused: soundRefused, onRedraw: redrawRoute });
 
 const visitScreen = createBaseVisit(document.getElementById('visit'), { onAct: actAtBase, onRefused: soundRefused, onLeave: () => (defence ? backToChoices() : leaveBase()), onGo: goDefend });
 
@@ -1867,6 +2033,12 @@ const dock = createDock(document.getElementById('dock'), {
     saveProgress();
     dock.refresh(progress, loadouts);
   },
+  onFitRelic(id) {
+    progress = fitRelic(progress, id);
+    audio.fit();
+    saveProgress();
+    dock.refresh(progress, loadouts);
+  },
   onBuyMate(id, track) { // a squadron upgrade for a pilot of your side: between runs only, as the Shop
     if (liveRun()) return;
     const bloom = progress.side === 'bloom', { next } = (bloom ? broodQuote : mateQuote)(progress, id, track);
@@ -1902,6 +2074,15 @@ const dock = createDock(document.getElementById('dock'), {
     if (!r.ok) return;
     progress = r.progress;
     soundPurchase(audio, { kind: 'part', id: part }, progress);
+    saveProgress();
+    dock.refresh(progress, loadouts);
+  },
+  onBuyOwn(id) { // an upgrade only your side's capital has, for good: between runs only, as the Shop
+    if (liveRun()) return;
+    const r = buyOwn(progress, id);
+    if (!r.ok) return;
+    progress = r.progress;
+    soundPurchase(audio, { kind: 'own', id }, progress);
     saveProgress();
     dock.refresh(progress, loadouts);
   },
@@ -2064,6 +2245,8 @@ window.starwake = {
     jump.finish();
   }),
   get takeoff() { return takeoff?.flown ?? null; },
+  /** The hour at your base (core/dayclock.js): `set(hour)` holds it, for the tools' pictures and timings. */
+  day,
   /** Debug (the tools): whether all the land behind the hangar is there. */
   get landWhole() { return base.whole; },
   /** Debug (the screenshot tool, gpuframe): your base in one of BASE_STATES, from the strip or one of BASE_VIEWS. */
@@ -2073,8 +2256,8 @@ window.starwake = {
     frame(0, 1);
     return true;
   },
-  /** Debug (the same): the attack on your base (Tab+A), from the run, on a base in one of BASE_STATES. */
-  attackBase(how) { debugBaseFight(how); return Boolean(sim.baseFight); },
+  /** Debug (the same): the attack on your base (Tab+A), from the run, on a base in one of BASE_STATES, by the other navy or `by`. */
+  attackBase(how, by) { debugBaseFight(how, by); return Boolean(sim.baseFight); },
   /** Debug (the same): navy `by` comes for your base at the next warp, as if you had hurt it two sectors ago. */
   anger(by) { run = { ...run, wrath: { by, at: run.sector + 1 } }; return Boolean(run.base); },
   /** The frame probe's record (P), with its logged spikes, or null while it is off. */
@@ -2107,7 +2290,7 @@ window.starwake = {
   advance(seconds) {
     const dt = 1 / 60, steps = Math.round(seconds / dt);
     held(() => {
-      for (let i = 1; i < steps; i++) jump.update(dt); // the last with the frame
+      for (let i = 1; i < steps; i++) { jump.update(dt); day.pass(dt); } // the last with the frame
       for (let i = 0; i < steps; i++) step(dt);
       frame(dt, 1);
     });

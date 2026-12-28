@@ -4,7 +4,7 @@
 // the run while one is flown (run.js `home`); the sim is handed the numbers alone (capitalPerks). Pure: every draw is
 // from the stream it is handed.
 import { BAY, ENGINE, works } from './capitalraid.js';
-import { SIDE_IDS } from './sides.js';
+import { PLAYABLE_SIDES, SIDE_IDS } from './sides.js';
 
 /** The four parts, in the order its crews mend them. */
 export const CAPITAL_PARTS = Object.freeze(['bays', 'defences', 'engines', 'decks']);
@@ -14,6 +14,15 @@ export const FIX_PRICE = 800;
 export const IMPROVE_PRICES = Object.freeze([5000, 10000, 10000]);
 /** The improvements each part is sold, one after the other, for good. */
 export const LEVELS_MOST = Object.freeze({ bays: 3, defences: 3, engines: 3, decks: 3 });
+/** The upgrades each side's ship alone is sold (capitalown.js), of no part of it, in the tab's order; a side with none has no entry. */
+export const OWN_UPGRADES = Object.freeze({
+  compact: Object.freeze(['shelter', 'pullback']),
+  hegemony: Object.freeze(['foundry', 'armour']),
+  bloom: Object.freeze(['veil', 'oldcodes']),
+});
+const OWN_IDS = Object.values(OWN_UPGRADES).flat();
+/** What one costs, whichever it is, for good. */
+export const OWN_PRICE = 10000;
 /** A run must have cleared this many sectors for the crews to have had the time to mend a part. */
 export const MEND_SECTORS = 2;
 /** A battle breaks a part with this share or more of what it stands on down at its end… */
@@ -81,14 +90,14 @@ export function brokenBy(cap) {
   });
 }
 
-/** A ship as it is built, whole, nothing improved: what one with no record is. */
-export const AS_BUILT = Object.freeze({ broken: Object.freeze([]), levels: Object.freeze({}) });
+/** A ship as it is built, whole, nothing improved: what one with no record is. `own`: the upgrades only its side's has (capitalown.js), those bought. */
+export const AS_BUILT = Object.freeze({ broken: Object.freeze([]), levels: Object.freeze({}), own: Object.freeze([]) });
 
 /**
- * A run's capital as it launches with `broken` parts, improved to `levels`, which hold for the run: those, what the run
- * has broken since (`hit`), and whether a battle has cost it for the rest of the run (`lost`: towed home).
+ * A run's capital as it launches with `broken` parts, improved to `levels` and with its `own` upgrades, which hold for the
+ * run: those, what the run has broken since (`hit`), and whether a battle has cost it for the rest of the run (`lost`: towed home).
  */
-export const launchHome = ({ broken, levels }) => ({ broken: [...broken], hit: [], lost: false, levels: { ...levels } });
+export const launchHome = ({ broken, levels, own = [] }) => ({ broken: [...broken], hit: [], lost: false, levels: { ...levels }, own: [...own] });
 
 /**
  * The run's capital `home` after `sim`'s sector: with a fleet battle in it (`battle`) lost, or left while losing it (see
@@ -128,9 +137,10 @@ export function mended({ broken, hit }, cleared) {
  * its parts have in a battle (`tough`) and the share of them each part's own enter it with (`hulls`); what it puts out round itself
  * (`guards`: `plates`, `platforms` and `decoys`, see capitalguard.js) and its small craft (`crew`: `flares`, `drones` and `tug`, see
  * capitalcrew.js); whether you leave its bay on launch rails (`rails`, see the world's flingOut); and what it shows of them (`improved`: the `levels`
- * bought, and the parts of them that are `dark`).
+ * bought, and the parts of them that are `dark`); and what only its side's has (`own`: whether it has each of OWN_UPGRADES, see
+ * capitalown.js), whatever is broken.
  */
-export function capitalPerks({ broken, levels }) {
+export function capitalPerks({ broken, levels, own = [] }) {
   const has = (id) => broken.includes(id), at = (id) => (has(id) ? 0 : levels[id] ?? 0);
   const hull = (id) => (has(id) ? PART_FLOOR : 1);
   return {
@@ -146,12 +156,13 @@ export function capitalPerks({ broken, levels }) {
     crew: { flares: at('defences') > 2, drones: at('engines') > 2, tug: at('decks') > 2 },
     rails: at('bays') > 2,
     improved: { levels, dark: broken.filter((id) => levels[id] > 0) },
+    own: Object.fromEntries(OWN_IDS.map((id) => [id, own.includes(id)])),
   };
 }
 /** The numbers of a ship as it is built. */
 export const WHOLE_PERKS = Object.freeze(capitalPerks(AS_BUILT));
 
-/** Side `side`'s ship in the save `capitals`: `{ broken, levels }`, its broken parts and the levels of those improved. */
+/** Side `side`'s ship in the save `capitals`: `{ broken, levels, own }`, its broken parts, the levels of those improved, and the upgrades of its own. */
 export const shipIn = (capitals, side) => ({ ...AS_BUILT, ...capitals[side] });
 
 /** The save `capitals` with side `side`'s ship left with `broken` parts, what was bought for it kept; the other side's as it was. */
@@ -167,13 +178,16 @@ function mergeLevels(saved) {
   return out;
 }
 
-/** Each navy's ship from whatever was saved: its known broken parts, in order, and its improved ones' levels; one with neither is as built and not kept. */
+/** Of `ids`, whatever was saved, the upgrades side `side`'s ship alone is sold, once each, in order. */
+const ownOf = (side, ids) => (OWN_UPGRADES[side] ?? []).filter((id) => Array.isArray(ids) && ids.includes(id));
+
+/** Each side's ship from whatever was saved: a navy's known broken parts, in order, and its improved ones' levels (the Hive-ark has neither), and the upgrades of its own; one with none of them is as built and not kept. */
 export function mergeCapitals(saved) {
   const out = {};
-  for (const side of SIDE_IDS) {
-    const own = Object.hasOwn(Object(saved), side) ? saved[side] : null;
-    const broken = Array.isArray(own?.broken) ? partsIn(own.broken) : [], levels = mergeLevels(own?.levels), improved = Object.keys(levels).length > 0;
-    if (broken.length > 0 || improved) out[side] = { broken, ...(improved ? { levels } : {}) };
+  for (const side of PLAYABLE_SIDES) {
+    const own = Object.hasOwn(Object(saved), side) ? saved[side] : null, navy = SIDE_IDS.includes(side);
+    const broken = navy && Array.isArray(own?.broken) ? partsIn(own.broken) : [], levels = mergeLevels(navy ? own?.levels : null), improved = Object.keys(levels).length > 0, bought = ownOf(side, own?.own);
+    if (broken.length > 0 || improved || bought.length > 0) out[side] = { broken, ...(improved ? { levels } : {}), ...(bought.length > 0 ? { own: bought } : {}) };
   }
   return out;
 }
@@ -204,6 +218,13 @@ export function nextLevel(progress, part) {
 export function improveCapital(progress, part) {
   const next = nextLevel(progress, part);
   if (!next || next.locked || progress.credits < next.price) return { ok: false };
-  const { side, capitals } = progress, { broken, levels } = shipIn(capitals, side);
-  return { ok: true, progress: { ...progress, credits: progress.credits - next.price, capitals: { ...capitals, [side]: { broken, levels: { ...levels, [part]: next.level } } } } };
+  const { side, capitals } = progress, { levels } = shipIn(capitals, side);
+  return { ok: true, progress: { ...progress, credits: progress.credits - next.price, capitals: { ...capitals, [side]: { broken: [], ...capitals[side], levels: { ...levels, [part]: next.level } } } } };
+}
+
+/** Buy upgrade `id`, one only the ship of `progress`'s side has, for its price, for good: `{ ok, progress }`, or `{ ok: false }` when it is not that ship's, already bought or you are short. */
+export function buyOwn(progress, id) {
+  const { side, credits, capitals } = progress, { own } = shipIn(capitals, side);
+  if (!OWN_UPGRADES[side]?.includes(id) || own.includes(id) || credits < OWN_PRICE) return { ok: false };
+  return { ok: true, progress: { ...progress, credits: credits - OWN_PRICE, capitals: { ...capitals, [side]: { broken: [], ...capitals[side], own: ownOf(side, [...own, id]) } } } };
 }

@@ -27,7 +27,7 @@ import { mergeLoadout } from '../src/sim/loadout.js';
 /** The sector its boss is fought in: late enough for every boss and a full mix of adds. */
 export const BENCH_SECTOR = 12;
 /** The bosses today's sectors can end in. */
-export const BENCH_BOSSES = Object.freeze(['carrier', 'dreadnought', 'leviathan', 'stormfort', 'ovarch', 'ironmaw', 'maelstrom', 'prism']);
+export const BENCH_BOSSES = Object.freeze(['carrier', 'dreadnought', 'devilfish', 'stormfort', 'ovarch', 'ironmaw', 'maelstrom', 'prism']);
 /**
  * The busiest boss sector by its step time (bench/step.mjs), when the budgets were set against it: the prism's. They are
  * held against that fight still, its lance up: see yardstick.
@@ -104,6 +104,19 @@ export function capitalSector({ seed = 7, capital = true, design = 'meridian' } 
   sim.invincible = true;
   if (capital) warpBroadside(sim, design);
   for (let i = 0; i < 12 / DT; i++) { // the first waves come in
+    sim.step(DT, pilot(sim));
+    sim.drainEvents();
+  }
+  return sim;
+}
+
+/** A belt sector as capitalSector's, with the cruiser `design` that leads a wave at work in it (null: none), the fight round its hull: the Crescent with wrecks on its lines and raiders out of its gate, a navy's with its own guns, lamps or shot. */
+export function cruiserSector(design, { seed = 7 } = {}) {
+  const sim = createSim({ seed, environment: 'belt', sector: { number: BENCH_SECTOR, boss: BUSIEST_BOSS, hull: null, score: 0, slot: 0 } });
+  sim.invincible = true;
+  const from = new Vector3(0, 0, -1), c = design && (design === 'crescent' ? sim.callCrescent(from) : sim.callCruiser(design, from));
+  for (let i = 0; i < 12 / DT; i++) {
+    if (c) sim.player.flight.position.copy(c.flight.position).addScaledVector(c.flight.position, 0.4); // by it
     sim.step(DT, pilot(sim));
     sim.drainEvents();
   }

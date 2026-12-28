@@ -6,19 +6,19 @@ import { bossStats } from '../src/sim/stages.js';
 import { BOSS_PHASES, isShut } from '../src/sim/boss.js';
 import { BOSS_CLEAR_SHARE, BOSS_WEIGHT, bossPay } from '../src/sim/bosspay.js';
 import { ENCOUNTER_SECTIONS } from '../src/sim/encounters.js';
-import { PRICES, SHIPS } from '../src/sim/progress.js';
+import { PRICES, SHIP_IDS } from '../src/sim/progress.js';
 import { bossPool } from '../src/sim/run.js';
 import { ARRIVE_TIME, BOSS_DELAY, BREATHER, POINTS, createSim } from '../src/sim/world.js';
 import { DT, controls, landed, openDoors, run } from './simkit.js';
 import { SPEC_COMBO, runCredits, sectorCredits, shipMaxCost } from './economykit.js';
 
 /** The first sector whose pool holds `role`. */
-const joins = (role) => Array.from({ length: 20 }, (_, i) => i + 1).find((s) => bossPool(s).includes(role));
+const joins = (role) => Array.from({ length: 20 }, (_, i) => i + 1).find((s) => bossPool(s).includes(role)) ?? (role === 'greatgate' ? 8 : undefined); // (the story's last, in no pool)
 const ofType = (events, type) => events.filter((e) => e.type === type);
 const hold = (sim) => () => controls(sim);
 
-/** Every role that can fly as a stage boss: every boss a sector draws, every boss the Encounters tab lists, and spawnBoss's default. */
-const BOSS_ROLES = [...new Set([...bossPool(Infinity), ...ENCOUNTER_SECTIONS.find((s) => s.title === 'Bosses').ids, 'carrier'])];
+/** Every role that can fly as a stage boss: every boss a sector draws, every boss the Encounters tab lists, spawnBoss's default, and the story's last, which is in neither. */
+const BOSS_ROLES = [...new Set([...bossPool(Infinity), ...ENCOUNTER_SECTIONS.find((s) => s.title === 'Bosses').ids, 'carrier', 'greatgate'])];
 
 /** The owner's bands (credits at ×1 for a boss's whole take), by the sectors each holds for. */
 const BANDS = [[[1, 2], 150, 250], [[4, 5], 400, 500], [[8], 700, 900]];
@@ -32,8 +32,8 @@ test('every boss role has a weight, and nothing else does: a new boss must opt i
   assert.throws(() => bossPay('dart', 1), /no weight/);
 });
 
-test('the weights follow the bosses\' toughness: the order each joins the pool, the dreadnought above the carrier, the Arsenal between the leviathan and the Storm Fort', () => {
-  const ladder = ['carrier', 'dreadnought', 'leviathan', 'arsenal', 'stormfort', 'droneswarm', 'maelstrom', 'ghost', 'ovarch', 'organ', 'prism', 'ironmaw'];
+test('the weights follow the bosses\' toughness: the order each joins the pool, the dreadnought above the carrier, the Arsenal between the Devilfish and the Storm Fort', () => {
+  const ladder = ['carrier', 'dreadnought', 'devilfish', 'arsenal', 'stormfort', 'droneswarm', 'maelstrom', 'ghost', 'ovarch', 'organ', 'prism', 'ironmaw', 'greatgate'];
   assert.deepEqual([...BOSS_ROLES].sort((a, b) => BOSS_WEIGHT[a] - BOSS_WEIGHT[b]), ladder);
   assert.deepEqual([BOSS_WEIGHT.carrier, BOSS_WEIGHT.ironmaw], [0, 1], 'the weakest at the bottom of each band, the toughest at the top');
   const hp = (role) => bossStats(role, 1).hull + bossStats(role, 1).shield;
@@ -81,7 +81,7 @@ test('bosses are at most about 30% of a clearing 5-sector run\'s credits (at ×1
 test('a whole ship (every track, slot and unlock) is two to four good runs, at the economy\'s own combo assumption', () => {
   for (const combo of SPEC_COMBO) {
     const good = runCredits(5, { combo }).total; // a good run clears five sectors (the top of the mid-game's 3–5)
-    for (const id of Object.keys(SHIPS)) {
+    for (const id of SHIP_IDS) {
       const runs = shipMaxCost(id) / good;
       assert.ok(runs >= 2 && runs <= 4, `${id} at ×${combo}: ${runs.toFixed(2)} runs of ${Math.round(good)}`);
     }

@@ -1,5 +1,5 @@
 // What the secondaries look like: missiles (a built shape with a glowing tail, trailing smoke over a hot
-// flame), flak shells (hot tracers), mines (horned balls: yours dark with lit tips, an enemy's pale with red lamps, either trailing a flame as it hunts), an ovarch's eggs, a leviathan's
+// flame), flak shells (hot tracers), mines (horned balls: yours dark with lit tips, an enemy's pale with red lamps, either trailing a flame as it hunts), an ovarch's eggs and its
 // acid globs and thrown blades (spinning steel stars) (instanced, synced from the sim's ordnance pool each frame), lance beams that flicker and fade with a
 // flare at each end, and rings that grow out of bursts, EMP pulses and blown-up ships. Trails are laid by distance flown, so they look and cost the same at any frame rate.
 import * as THREE from 'three';
@@ -31,7 +31,6 @@ const WAKE_SPACING = 3, WAKE_SIZE = 0.9, WAKE_LIFE = 0.45; // a hunting mine's f
 const SMOKE_SPACING = 2.2; // a missile's trail: one puff of smoke (and flame) per this many units flown
 const MORTAR_SHELL = 2.4; // a siege mortar's shell is drawn this many times a flak shell's size
 const TRACER_SPACING = 2.5; // a flak shell's
-const MISSILE_GLOW = new THREE.Color(1.0, 0.7, 0.4).multiplyScalar(3);
 const FLAK = new THREE.Color(1.0, 0.9, 0.4).multiplyScalar(3);
 const ALLY = new THREE.Color(ALLY_COLOR);
 const LEAP_RIMS = { player: new THREE.Color(0x6000d8), enemy: new THREE.Color(0xd00014), wing: new THREE.Color(0x0050d0) };
@@ -73,7 +72,7 @@ const LAMP_HEAT = 0.4;                 // the lamps at full, of an armed mine's 
 const FAR_FROM = 200;                  // past this it is drawn larger with distance, to still be a few pixels…
 const FAR_GROW = 1.7;                  // …up to this many times
 const EGG = new THREE.Color(1.0, 0.75, 0.3).multiplyScalar(2.2); // an ovarch's egg glows as it flies, pulsing
-const GLOB = ACID.clone().multiplyScalar(0.8); // an acid glob (a leviathan's, an ovarch's), wobbling as it flies
+const GLOB = ACID.clone().multiplyScalar(0.8); // an acid glob (an ovarch's), wobbling as it flies
 const GLOB_MARK = ACID.clone().multiplyScalar(0.22); // where an ovarch's glob will burst: dim, so a wall of them reads as rings, not light
 const POD = new THREE.Color(0.9, 0.35, 1.0).multiplyScalar(1.6); // your spore pod: a mauve sac, pulsing as it flies…
 const SPORE_RING = new THREE.Color(0.8, 0.35, 0.95); // …and the ring its cloud breaks open in
@@ -105,6 +104,11 @@ function bladeGeometry() {
 }
 /** The hot puff along a missile's trail, either side's: its flame, which the radar's missile blips wear too. */
 export const MISSILE_FLAME = new THREE.Color(1.0, 0.6, 0.3);
+// A missile's body and the glow at its tail; `grown`: a Devilfish's, in its plum and its green, its flame green too.
+const MISSILE_LOOKS = {
+  plain: { body: new THREE.Color(0x8d949b), glow: new THREE.Color(1.0, 0.7, 0.4).multiplyScalar(3) },
+  grown: { body: new THREE.Color(0xa85a86), glow: new THREE.Color(0xb6f258).multiplyScalar(3), flame: new THREE.Color(0xb6f258).multiplyScalar(1.6) },
+};
 // Beams by owner: the player's lance blue-white, a sniper's red, an elite wingman's lance azure.
 export const BEAM_LOOKS = {
   player: { core: new THREE.Color(1.6, 1.8, 2.2), glow: new THREE.Color(0.25, 0.7, 1.4), flare: new THREE.Color(0.8, 1.3, 2.2) },
@@ -114,7 +118,7 @@ export const BEAM_LOOKS = {
 };
 const THIN_BEAM = 0.14;     // the stolen Lance beside a whole beam
 const WARN_RING = new THREE.Color(2.4, 0.45, 0.2); // where a carrier's flak will burst: danger red
-const WALL_RING = new THREE.Color(1.3, 0.3, 0.13); // …and where a flak battery's will, ten at once: dimmer, so their glow does not fill the screen as you pass
+const WALL_RING = new THREE.Color(1.3, 0.3, 0.13); // …and where a flak battery's will, ten at once, or a great walker's shell: dimmer, so their glow does not fill the screen as you pass
 const WALL_THINS = 9;                                      // …and thinning from this many radii of you in
 const BURST_RING = new THREE.Color(1.4, 0.8, 0.35);
 const EMP_RING = new THREE.Color(0.35, 0.8, 1.8);
@@ -236,8 +240,10 @@ export function lampBlink(time, index, hunting) {
 
 /** `max` is the sim's ordnance pool size, so every live missile, shell or mine has an instance. */
 export function createOrdnanceView(scene, effects, max) {
-  const missiles = instanced(missileGeometry(), new THREE.MeshStandardMaterial({ color: 0x8d949b, roughness: 0.45, metalness: 0.65 }), scene, max, 'missile');
-  const tails = instanced(new THREE.SphereGeometry(0.32, 8, 6), additive(MISSILE_GLOW, 1), scene, max, 'missileTail');
+  const missiles = instanced(missileGeometry(), new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.65 }), scene, max, 'missile');
+  missiles.setColorAt(0, MISSILE_LOOKS.plain.body); // as the mines': the colour buffers from the start
+  const tails = instanced(new THREE.SphereGeometry(0.32, 8, 6), additive(new THREE.Color(1, 1, 1), 1), scene, max, 'missileTail');
+  tails.setColorAt(0, MISSILE_LOOKS.plain.glow);
   const shells = instanced(new THREE.IcosahedronGeometry(0.7, 0), new THREE.MeshBasicMaterial({ toneMapped: false }), scene, max, 'shell');
   shells.setColorAt(0, FLAK); // as the mines': the colour buffer from the start
   const mines = instanced(mineGeometry(), new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }), scene, max, 'mine');
@@ -322,6 +328,10 @@ export function createOrdnanceView(scene, effects, max) {
     effects.smoke(p, 0.75);
     effects.flame(p, MISSILE_FLAME, 0.9);
   };
+  const grownPuff = (p) => {
+    effects.smoke(p, 0.75);
+    effects.flame(p, MISSILE_LOOKS.grown.flame, 0.9);
+  };
   const tracer = (p) => effects.flame(p, FLAK, 0.5, 0.22);
   const chargeTracer = (p) => effects.flame(p, CHARGE, 0.7, 0.22); // an Ironclad's broadside's
   const wakes = Object.fromEntries(Object.entries(MINE_LOOKS).map(([owner, { armed }]) => [owner, (p) => effects.flame(p, armed, WAKE_SIZE, WAKE_LIFE)])); // a hunting mine's thrust
@@ -405,10 +415,11 @@ export function createOrdnanceView(scene, effects, max) {
       mesh.material.opacity = 1 - share * share;
       mesh.visible = true;
     },
-    /** Where a carrier's or a Dreadnought's flak shell will burst in `life` seconds, out to `radius`: that ring, and one closing on it from within as the shell comes. */
-    flakMark(pos, radius, life) {
-      ring(pos, radius, WARN_RING, life, 'held');
-      ring(pos, radius * 0.97, WARN_RING, life, 'steady');
+    /** Where a carrier's or a Dreadnought's flak shell will burst in `life` seconds, out to `radius`: that ring, and one closing on it from within as the shell comes; `dim`, for a great walker's, which goes off all round you. */
+    flakMark(pos, radius, life, dim = false) {
+      const color = dim ? WALL_RING : WARN_RING;
+      ring(pos, radius, color, life, 'held');
+      ring(pos, radius * 0.97, color, life, 'steady');
     },
     /** One of the ten places a flak battery's shells will burst in `life` seconds, out to `radius`; gone if `off()`. */
     wallMark(pos, radius, life, off) {
@@ -490,11 +501,14 @@ export function createOrdnanceView(scene, effects, max) {
         follow(o);
         if (o.kind === 'missile') {
           if (o.ball) return; // lightning, not a missile (stormlight.js)
+          const tone = o.grown ? MISSILE_LOOKS.grown : MISSILE_LOOKS.plain;
           missiles.setMatrixAt(nm, m);
+          missiles.setColorAt(nm, tone.body);
+          tails.setColorAt(nm, tone.glow);
           m.compose(tail.copy(o.pos).addScaledVector(d, -0.85 * o.size), q, s.setScalar(o.size));
           tails.setMatrixAt(nm++, m);
           if (o.ribbon) ribbons.follow(o);
-          else carry[i] = emitAlong(last[i], o.pos, SMOKE_SPACING, carry[i], puff);
+          else carry[i] = emitAlong(last[i], o.pos, SMOKE_SPACING, carry[i], o.grown ? grownPuff : puff);
         } else {
           const charge = o.source === TURRET_SOURCE;
           shells.setColorAt(ns, charge ? CHARGE : FLAK);

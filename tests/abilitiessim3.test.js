@@ -298,7 +298,7 @@ test('a Tether holding you lets go once your rider takes it', () => {
   assert.notEqual(e.ai.held, sim.player, 'let go');
 });
 
-test("a Wake's or a Shoal's ships draw on their own stream: a use shifts none of the sim's draws", () => {
+test("a Raise's or a Shoal's ships draw on their own stream: a use shifts none of the sim's draws", () => {
   for (const id of ['callshoal', 'wakewreck']) {
     const draws = [false, true].map((use) => {
       const sim = fitted(id);

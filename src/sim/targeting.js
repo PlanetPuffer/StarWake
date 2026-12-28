@@ -37,9 +37,14 @@ function domed(sim, e) {
   return false;
 }
 
+/** Whether `e` is a mini-boss's core, still shut away: a great walker's house, a diving warship's lids (see walkerfight.js, diverfight.js). */
+const unopened = (sim, e) => (sim.walker?.core === e && !sim.walker.open) || (sim.diver?.core === e && !sim.diver.open);
+/** Whether `e` is a part of a diving warship's that lies under the water, where nothing reaches it (see diverfight.js). */
+const sunk = (sim, e) => sim.diver?.under === true && sim.diver.has(e);
+
 /**
  * The rule that keeps `e` from being hurt now, or null: 'shield', 'door', 'shut' (a boss's part whose stage has not
- * come), 'jammed' or 'domed'.
+ * come), 'under' (a diving warship's, under the water), 'sealed' (a mini-boss's core, shut away), 'jammed' or 'domed'.
  */
 export function closedBy(sim, e) {
   if (e.mount?.host.capital) {
@@ -47,6 +52,8 @@ export function closedBy(sim, e) {
     if (behindDoor(e)) return 'door';
   }
   if (isShut(e)) return 'shut';
+  if (sunk(sim, e)) return 'under';
+  if (unopened(sim, e)) return 'sealed';
   if (e.jam > 0) return 'jammed';
   return domed(sim, e) ? 'domed' : null;
 }
@@ -58,10 +65,10 @@ export function closedBy(sim, e) {
 export const sound = (e) => targetable(e) && !(e.jam > 0);
 
 /** Whether your side's weapons may take `e`: sound, and under no dome. */
-export const hurtable = (sim, e) => sound(e) && !domed(sim, e);
+export const hurtable = (sim, e) => sound(e) && !sunk(sim, e) && !unopened(sim, e) && !domed(sim, e);
 
-/** Whether part `e` faces `from` (a world point); what does not ride a host does, as does a body's segment, which has no face. */
-export const facing = (e, from) => !riding(e) || e.mount.kind === 'coil' || e.mount.up.dot(_face.copy(from).sub(e.flight.position)) > 0;
+/** Whether part `e` faces `from` (a world point); what does not ride a host does, as does a part that bends with its host's body (a Devilfish's), which has no face. */
+export const facing = (e, from) => !riding(e) || Boolean(e.mount.joint) || e.mount.up.dot(_face.copy(from).sub(e.flight.position)) > 0;
 const _face = new Vector3();
 
 /** A big enemy's part or a ground target: what reach and crossing your aim are judged by, as a ship in flight is not. */
@@ -172,7 +179,7 @@ export function createTargeting(sim, { capitalEntry, groundHit, obstaclesAt, bol
   /**
    * Choose the player's target for an aim along `aimDir`, firing the primary's `shot`: `player.target`
    * (what the guns converge on), or `player.closed` (what you point at and cannot hurt), and `player.why`: the closed
-   * one's reason ('shield', 'door', 'shut', 'jammed', 'domed', or what hides it: 'own', 'hull' or 'cover'), the target's
+   * one's reason ('shield', 'door', 'shut', 'under', 'jammed', 'domed', or what hides it: 'own', 'hull' or 'cover'), the target's
    * ('sealed' or 'far'), or null.
    * `wanted(e)` is whether `e` is a thing of the other side's to be seen at all.
    */
@@ -264,6 +271,7 @@ export function createTargeting(sim, { capitalEntry, groundHit, obstaclesAt, bol
     if (pointed && pointed !== current) { // what you point at and cannot hurt, said
       const rule = closedBy(sim, pointed), m = known(pointed);
       const seen = m.ok || (pointed === wasClosed && sim.time - m.seen < SIGHT_HOLD)
+        || rule === 'under' // (its dark hull is seen through the water)
         || (rule === 'door' && facing(pointed, pos)); // its door is what stands before it, seen from its mouth's side
       // A ship in flight you hold is aimed at ahead of it, so a closed thing your aim crosses there never takes it; a
       // held part gives way once your aim has rested, and so does a boss's hull to a part shut into that hull.

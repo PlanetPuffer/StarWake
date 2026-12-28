@@ -7,7 +7,7 @@ import { createRng } from '../../src/core/rng.js';
 import { planShip } from '../../src/gen/shipplan.js';
 import { SIDE_ROLES, planSideShip } from '../../src/gen/sidekits.js';
 import { ownSide } from '../../src/sim/sides.js';
-import { wornPalette, pickPalette } from '../../src/gen/palettes.js';
+import { oldGuardPalette, starwakePalette, wornPalette, pickPalette } from '../../src/gen/palettes.js';
 import { pickSidePalette } from '../../src/gen/sidepaints.js';
 import { createKit } from '../../src/gen/shipkit/kit.js';
 import { buildShipMesh } from '../../src/render/ships.js';
@@ -15,7 +15,11 @@ import { assembleKitShip, paintsOf } from '../../src/render/kitship.js';
 import { flamesOf } from '../../src/render/kitflames.js';
 import { createCruiser } from '../../src/render/cruiser.js';
 import { createGuard } from '../../src/render/capitalguards.js';
-import { createWarship } from '../../src/render/warship.js';
+import { buildCapitalMesh, setDoors } from '../../src/render/capital.js';
+import { CAPITAL_PLANS } from '../../src/gen/capitalplan.js';
+import { createWarship, flatOf } from '../../src/render/warship.js';
+import { posedWalker } from '../../src/render/walker.js';
+import { createWreckFire } from '../../src/render/wreckfire.js';
 import { KIT_BASE, kitState } from './check.js';
 
 const turn = new THREE.Quaternion(), ground = new THREE.Vector3(), built = new Map(), standing = [];
@@ -36,22 +40,65 @@ function drawn(model, draw) {
 /** `model` (check.js) as `{ object, set(state) }`: built the way the game builds it where it says how (`show`). */
 function build(model) {
   const { show } = model, still = (object) => ({ object, set() {} });
-  if (show?.kind === 'ship') return still(buildShipMesh(planShip(createRng(3), show.role, null, show.fitted), wornPalette(createRng(3), 'compact')));
+  if (show?.kind === 'ship') return still(buildShipMesh(planShip(createRng(3), show.role, null, show.fitted), show.role === 'starwake' ? starwakePalette('compact') : wornPalette(createRng(3), 'compact')));
   if (show?.kind === 'raider') {
     const { role, side } = show, sided = SIDE_ROLES.has(role) || ownSide(role) !== null;
     const plan = sided ? planSideShip(createRng(2), role, side) : planShip(createRng(2), role);
-    const paint = sided || role === 'dropship' ? pickSidePalette(createRng(3), side, role) : pickPalette(createRng(3), 'raider', role);
+    const paint = role === 'oldguard' ? oldGuardPalette(!show.alt) : sided || role === 'dropship' ? pickSidePalette(createRng(3), side, role) : pickPalette(createRng(3), 'raider', role);
     return still(buildShipMesh(plan, paint, { builder: side, far: false }));
+  }
+  if (show?.kind === 'capital') { // its bays open
+    const plan = CAPITAL_PLANS[show.id], ship = buildCapitalMesh(plan, 'high');
+    setDoors(ship, plan.bays.map(() => 1));
+    return still(ship);
   }
   if (show?.kind === 'cruiser') return still(createCruiser(show.id).object);
   if (show?.kind === 'guard') return still(createGuard(show.side, show.id).object);
+  if (model.walker) return posedWalker(model.walker, model);
   if (model.warship) {
-    const ship = createWarship(model.warship);
-    const set = ({ open = 0, turretYaw = 0, turretPitch = 0, gone = false, heat = 0 } = {}) => {
-      for (const [name, f] of Object.entries(ship.fittings)) Object.assign(f, { open, heat, yaw: turretYaw, pitch: turretPitch, gone: gone === true || Boolean(gone?.includes?.(name)) });
+    let ship = createWarship(model.warship);
+    const sites = new Set(model.warship.fittings.filter((f) => f.wound).map((f) => f.name));
+    const breaks = Object.fromEntries(model.warship.fittings.filter((f) => f.kind === 'break').map((f) => [f.name, true])); // gone, once it has come apart
+    let hurt = new Set(), pieces = null;
+    const object = new THREE.Group().add(ship.object);
+    // A number under a fitting's own name opens it alone, one under `heat <name>` lights it; what is in the list `gone` is shot off, its wound burning.
+    // `dress(ship, state)` is the design's own last touch: how a body that bends stands (`ship.flying`), or a finish tried on its material before the game has it.
+    const set = (state = {}) => {
+      if (pieces && !(state.broken > 0)) { // whole again: a ship come apart does not mend, so another
+        ship.dispose();
+        ship = createWarship(model.warship);
+        object.add(ship.object);
+        pieces = null;
+        hurt = new Set();
+      }
+      const { open = 0, turretYaw = 0, turretPitch = 0, gone = false, heat = 0 } = state, lost = new Set(Array.isArray(gone) ? gone.filter((n) => sites.has(n)) : []);
+      for (const name of hurt) if (!lost.has(name)) ship.mend(name);
+      for (const [name, f] of Object.entries(ship.fittings)) Object.assign(f, { open: state[name] ?? open, heat: state[`heat ${name}`] ?? heat, yaw: turretYaw, pitch: turretPitch, gone: gone === true || Boolean(gone?.includes?.(name)) || (Boolean(pieces) && name in breaks) });
+      for (const name of lost) if (!hurt.has(name)) ship.hurt(name);
+      hurt = lost;
+      model.dress?.(ship, state);
       ship.pose();
+      if (!(state.broken > 0)) return;
+      // Come apart these seconds ago, each piece drifting as `model.drift` says ({ way, spin }, units and radians a second).
+      if (!pieces) object.add(...(pieces = ship.breakUp()).map((p) => p.object));
+      pieces.forEach((p, i) => {
+        const { way, spin } = model.drift[i], axis = new THREE.Vector3(...spin), rate = axis.length();
+        p.object.position.copy(p.at).addScaledVector(new THREE.Vector3(...way), state.broken);
+        p.object.quaternion.setFromAxisAngle(axis.normalize(), rate * state.broken);
+      });
     };
-    return { object: ship.object, set };
+    /** Its fires as they burn where it now stands, long alight. */
+    const fires = () => {
+      if (!ship.fires.length) return [];
+      ship.object.updateWorldMatrix(true, false);
+      for (const f of ship.fires) f.age = 10;
+      ship.update(0);
+      const at = object.getWorldQuaternion(new THREE.Quaternion());
+      for (const { stand } of pieces ?? []) { stand.position.applyMatrix4(object.matrixWorld); stand.quaternion.premultiply(at); }
+      return ship.fires;
+    };
+    set();
+    return { object, set, fires };
   }
   if (model.pieces) {
     const object = new THREE.Group(), hinges = {};
@@ -59,7 +106,10 @@ function build(model) {
       const stood = new THREE.Group(), hinge = new THREE.Group();
       if (piece.at) stood.position.fromArray(piece.at);
       if (piece.stood) stood.rotation.set(...piece.stood, 'YXZ');
-      hinge.add(drawn(model, piece.draw).object);
+      if (piece.object) { // no drawing of the kit's (a shot, a glow): no part of the model's size or counts
+        hinge.add(piece.object());
+        hinge.traverse((o) => { o.userData.fire = true; });
+      } else hinge.add(drawn({ ...model, paints: { ...model.paints, ...piece.paints } }, piece.draw).object);
       stood.add(hinge);
       hinges[key] = hinge;
     }
@@ -79,14 +129,14 @@ function build(model) {
 
 /**
  * The model named `name`: `{ holder, set, radius, size, triangles, draws }`, built once. `holder`'s middle is the model's
- * (for one that stands on the ground, the ground under its middle), in the world's units (`unit` of them to one of its drawing's).
+ * (for one that stands on the ground, the ground under its middle; with `origin`, where it was drawn from), in the world's units (`unit` of them to one of its drawing's).
  * Another `key` builds it again, to stand it twice in one picture.
  */
 function made(name, key = name) {
   if (built.has(key)) return built.get(key);
   const model = window.DESIGN.MODELS.find((m) => m.name === name);
   if (!model) throw new Error(`no model named ${name}`);
-  const { object, set } = build(model), holder = new THREE.Group(), scaled = new THREE.Group().add(object);
+  const { object, set, fires = () => [] } = build(model), holder = new THREE.Group(), scaled = new THREE.Group().add(object);
   scaled.scale.setScalar(model.unit ?? 1);
   holder.add(scaled);
   holder.updateMatrixWorld(true);
@@ -100,12 +150,22 @@ function made(name, key = name) {
     triangles += ((g.index?.count ?? g.attributes.position.count) / 3) * (o.count ?? 1);
     draws++;
   });
+  if (model.size) { const [w, h, l] = model.size; box.set(new THREE.Vector3(-w / 2, 0, -l / 2), new THREE.Vector3(w / 2, h, l / 2)); } // one stood by its own legs says how much room it takes
   const middle = box.getCenter(new THREE.Vector3());
   if (model.ground !== undefined) middle.y = model.ground * (model.unit ?? 1);
+  if (model.origin) middle.set(0, 0, 0);
   scaled.position.sub(middle);
   const size = box.getSize(new THREE.Vector3());
-  built.set(key, { model, holder, set, size, radius: size.length() / 2, lift: model.ground === undefined ? 0 : size.y / 2, triangles: Math.round(triangles), draws });
+  built.set(key, { model, holder, set, fires, middle, size, radius: size.length() / 2, lift: model.ground === undefined ? 0 : size.y / 2, triangles: Math.round(triangles), draws });
   return built.get(key);
+}
+
+let fire = null;
+/** The fire and smoke of what of `models` (made) burns, where they stand now, at `time`. */
+function burn(models, time = 0) {
+  const all = models.flatMap((m) => m.fires());
+  if (all.length) fire ??= createWreckFire(starwake.gfx.scene, 400, new THREE.Vector3(...starwake.sim.plan.star.pos).normalize());
+  fire?.sync(all, time, 'high');
 }
 
 /** Take everything off the stage. */
@@ -120,6 +180,7 @@ function put(name, { state, spot = [0, 0, 0], yaw = 0, pitch = 0, keep = false }
   m.holder.quaternion.copy(turn).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ')));
   if (!standing.includes(m)) standing.push(m);
   starwake.gfx.scene.add(m.holder);
+  burn(standing, state?.time);
   return m;
 }
 
@@ -133,17 +194,18 @@ function stand(bearing) {
   park(at([4000, 4000, 4000]));
 }
 
+const GREAT = 60; // a model this far across is seen over what stands about it: only what is near its feet is in its way
 /**
  * How much the planet round (x, z) is in the way of a model `radius` across: the most the ground rises over the middle
  * as far out as the camera stands, or differs from it under the model, or anything solid stands that near.
  */
 function inTheWay(x, z, radius) {
   const t = starwake.sim.terrain, middle = t.surfaceAt(x, z);
-  const spot = new THREE.Vector3(x, middle, z), near = [], reach = radius * 5;
+  const spot = new THREE.Vector3(x, middle, z), near = [], far = radius > GREAT ? 2 : 5, reach = radius * far;
   starwake.sim.obstacleGrid.query(spot, reach, near);
   let worst = Math.max(0, ...near.filter((o) => o.alive).map((o) => reach - (o.pos.distanceTo(spot) - o.radius)));
   for (let ring = 1; ring <= 8; ring++) {
-    const out = (ring / 8) * radius * 5;
+    const out = (ring / 8) * radius * far;
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2, rise = t.surfaceAt(x + Math.sin(a) * out, z + Math.cos(a) * out) - middle;
       worst = Math.max(worst, out <= radius ? Math.abs(rise) : rise * 0.5);
@@ -217,20 +279,17 @@ const lin = (v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 /** CIE L* of a screen colour (0 to 255 each). */
 const lstar = (r, g, b) => { const y = 0.2126 * lin(r / 255) + 0.7152 * lin(g / 255) + 0.0722 * lin(b / 255); return y > 0.008856 ? 116 * Math.cbrt(y) - 16 : 903.3 * y; };
 
-const green = new THREE.MeshBasicMaterial({ color: 0x00a000, toneMapped: false, fog: false });
-// A warship's wrecks, not shown while it is whole, are left out of the green too.
-const greenShip = green.clone();
-greenShip.onBeforeCompile = (s) => { s.vertexShader = `attribute vec4 act;\n${s.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = act.y > 1.5 ? vec3(0.0) : position;')}`; };
+const GREEN = { color: 0x00a000, toneMapped: false, fog: false }, green = new THREE.MeshBasicMaterial(GREEN);
 
 /** The picture now with what stands drawn flat green, flames and glows out of it: its pixels, and whether pixel `k` is the model's. */
 function cutOut() {
   const meshes = [], flames = [];
   for (const s of standing) s.holder.traverse((o) => { if (o.isMesh && o.visible) (o.material.transparent || o.material.blending === THREE.AdditiveBlending ? flames : meshes).push([o, o.material]); });
   for (const [o] of flames) o.visible = false;
-  for (const [o] of meshes) o.material = o.geometry.attributes.act ? greenShip : green;
+  for (const [o, m] of meshes) o.material = o.geometry.attributes.act ? flatOf(m.userData.u, GREEN) : green; // a warship's, its parts where they stand and its wrecks left out
   starwake.view.redraw();
   const cut = pixels();
-  for (const [o, m] of meshes) o.material = m;
+  for (const [o, m] of meshes) { if (o.material !== green) o.material.dispose(); o.material = m; }
   starwake.view.redraw();
   const full = pixels();
   for (const [o] of flames) o.visible = true;
@@ -341,4 +400,4 @@ function frame(name, n, rate) {
   return { url: c.toDataURL('image/jpeg', 0.92), light };
 }
 
-window.studio = { made, at, turn, stand, land, put, look, tone, shot, sheet, frame, counts: (name) => { const { triangles, draws } = made(name); return { triangles, draws }; }, views: Object.keys(VIEWS) };
+window.studio = { made, burn, at, turn, stand, land, put, look, tone, shot, sheet, frame, counts: (name) => { const { triangles, draws } = made(name); return { triangles, draws }; }, views: Object.keys(VIEWS) };

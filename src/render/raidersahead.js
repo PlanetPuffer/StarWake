@@ -1,5 +1,5 @@
 // The raiders a sector is known to bring, so their ships are built in the jump and not as they come (kitbuild.js
-// wantRaiders): its waves, an escort's attackers, a landing's dropships, all that attacks your base, a raided capital's scramble, a battle's
+// wantRaiders): its waves, an escort's attackers, the standoff's rogues, a landing's dropships, all that attacks your base, a raided capital's scramble, a battle's
 // fleets and your capital's rescue shuttle.
 import { BATTLE_ESCORT } from '../sim/battle.js';
 import { FOLLOWER, HIVE_FOLLOWER, HIVE_SCRAMBLE, NAVY, SCRAMBLE } from '../sim/capitalraid.js';
@@ -12,10 +12,11 @@ const roleOf = (role, side) => (role === 'navy' ? NAVY[side] : role);
 /** `{ role, side, host }` of each kind `sim`'s sector brings, `opened` the events its first step gave (no side: its holder's; `host`: who built what the Bloom flies). */
 export function raidersAhead(sim, opened) {
   const groups = [...sim.waves.flat(), ...(sim.mission?.attacks ?? []).flatMap((a) => a.groups)];
+  for (const { groups: strike } of sim.mission?.strikes ?? []) for (const g of strike) groups.push({ role: g.role, side: 'rogue' }); // the standoff's
   groups.push({ role: 'dart' }); // a carrier's fighters, and what a relay calls
   if (sim.home) groups.push({ role: 'courier', side: sim.ship.side }); // your capital's rescue shuttle
   if (sim.landing) groups.push({ role: 'dropship' });
-  if (sim.baseFight) for (const what of sim.baseFight.brings) groups.push({ ...what, side: sim.baseFight.by });
+  if (sim.groundFight) for (const what of sim.groundFight.brings) groups.push({ ...what, side: sim.groundFight.by });
   for (const ev of opened) {
     if (ev.type === 'battleOpen') {
       const roles = new Set([...Object.keys(FLEET).flatMap((job) => JOBS[job]), ...BATTLE_ESCORT].map((s) => s.role));

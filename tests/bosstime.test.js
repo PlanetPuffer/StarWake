@@ -1,7 +1,7 @@
 // How long a boss lasts (the boss presence design, §3 and §5): flown in the sim by the survey's scripted pilot
 // (bosstimekit.js), the quicker of straight at the hull and guards first, at the first sector of 1, 4, 8 and 12 each
 // boss can come at and at 12 (a warship's fight grows with the sector: at all of them). The tool tests/tools/bossfights.mjs prints the same table over three seeds.
-import test from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LOADOUTS, SURVEY_FROM, killOrders, loadFights, spreadOf } from './bosstimekit.js';
 
@@ -12,16 +12,16 @@ const BOSS_CEILING = 60;
 /** A loadout must go on mattering: the poorest takes at least this many times as long as the best. */
 const SPREAD = 1.2;
 /** A boss whose own shape spreads the loadouts wider than the band, so its limits are its own (§3, "Where it lands"). */
-const OWN = { leviathan: [28, 62] };
+const OWN = { devilfish: [28, 62] };
 /** A fight that grows (the warship bosses design, §10, approved 2026-12-24): its band from each sector on. */
 const GROWS = { dreadnought: [[1, 30, 60], [4, 45, 80], [8, 60, 110]], carrier: [[1, 30, 60], [4, 45, 80], [8, 60, 110]], organ: [[1, 30, 60], [8, 60, 110]] };
 const bandOf = (role, sector) => GROWS[role]?.findLast(([at]) => sector >= at).slice(1) ?? OWN[role] ?? [BOSS_FLOOR, BOSS_CEILING];
 /** Of the ten full kits, this many at least must find its guards first the quicker way, in a fight that grows and has guards. */
 const GUARDS_FIRST = 8;
-/** The most a stock ship may take: at sector 1, and at a boss first met later; the leviathan's own. */
-const STOCK_FIRST = 90, STOCK_LATER = 150, STOCK_OWN = { leviathan: 210 };
+/** The most a stock ship may take: at sector 1, and at a boss first met later; the Devilfish's own. */
+const STOCK_FIRST = 90, STOCK_LATER = 150, STOCK_OWN = { devilfish: 210 };
 /** Fights that turn on when a coil's pass comes round are the median of this many seeds; the rest, one. */
-const SEEDS = { leviathan: 3, arsenal: 3, ghost: 3, prism: 3, droneswarm: 15 }; // (the Arsenal's design asks three tries, the Ghost draws its own times, a Prism's three fly about, and the Swarm chooses its shapes as it goes: the middle of five still moves by up to eight seconds)
+const SEEDS = { devilfish: 3, arsenal: 3, ghost: 3, prism: 3, droneswarm: 15 }; // (the Arsenal's design asks three tries, the Ghost draws its own times, a Prism's three fly about, and the Swarm chooses its shapes as it goes: the middle of five still moves by up to eight seconds)
 /** The sectors a boss is measured at, where not its first and 12: the Swarm's design (§10) holds it at all three, and the Organ's (§5). */
 const AT = { droneswarm: [5, 8, 12], organ: [6, 8, 12] };
 

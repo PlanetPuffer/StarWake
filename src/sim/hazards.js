@@ -2,12 +2,13 @@
 // the map and hide whoever is inside one, and two tornadoes, which are the ocean's waterspouts on sand; lava's vents tell
 // with a glow, then throw up a column of fire; ice's wind tells with a rising wind, then gusts, shoving the ship
 // sideways; the ocean's waterspouts wander the sea in plain sight, throwing what touches them; a rocky world's cliffs
-// near the player tell with a dust puff, then drop boulders. Planned from the seed and stepped here; what they do to
+// near the player tell with a dust puff, then drop boulders; a gas giant's cloud glows from inside at one spot, then a bolt
+// of lightning stands there. Planned from the seed and stepped here; what they do to
 // ships is the sim's (world.js), and every one is told before it acts.
 import { Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 
-export const HAZARD_OF = Object.freeze({ desert: 'storm', lava: 'geyser', ice: 'gust', ocean: 'spout', rocky: 'rockfall' });
+export const HAZARD_OF = Object.freeze({ desert: 'storm', lava: 'geyser', ice: 'gust', ocean: 'spout', rocky: 'rockfall', gas: 'lightning' });
 
 const ARENA = 1700;            // storms keep their centres this far in each way…
 const STORMS = 2;
@@ -72,6 +73,13 @@ const ROCK_LIFE = 8;           // …for at most this long, tumbling on down a f
 const ROCK_ROLL = 0.97;        // …keeping this share of their run each step they touch it…
 const ROCK_REST = 8;           // …and coming to rest where the ground eases (ROCK_LIP) once slower than this (u/s)
 export const BOULDER = Object.freeze({ radius: 5, hurt: 22, knock: 70 });
+const BOLT_IDLE = [4, 8];      // seconds between a gas giant's bolts
+export const BOLT_TELL = 1.8;  // the cloud glows this long where one will stand…
+export const BOLT_TIME = 0.35; // …and it stands this long, hurting a ship once
+export const BOLT = Object.freeze({ radius: 22.5, hurt: 25 });
+const BOLT_NEAR = 40;          // half of them stand this near where you will be if you fly straight on…
+const BOLT_ROUND = [90, 420];  // …and the rest this far round you
+const BOLT_LOOKS = 8;          // tries for a place clear of the works
 const BOULDER_FADE = 0.4;      // a boulder shrinks away over its last this many seconds, and stays this long once at rest
 
 /** A boulder's radius with `life` seconds left: whole, then shrinking away over BOULDER_FADE. What hits is what is drawn. */
@@ -85,13 +93,14 @@ const TRIES = 400;
  * (walls of dust) `[{ x, z, radius, heading, vx, vz, phase }]` (`heading` the way it faces, kept when it turns back;
  * `phase` its lobes'); the gust `{ timer, phase, dir: [x, z] }` or null; the spouts (a desert's are its tornadoes)
  * `[{ x, y, z, vx, vz, timer, funnel, sway }]` (y its sea's level or its sand's) and the circles they keep out of; the
- * rockfall `{ phase, timer, pos, dir }` or null, and its falling boulders `[{ pos, vel, life }]`.
+ * rockfall `{ phase, timer, pos, dir }` or null, and its falling boulders `[{ pos, vel, life }]`; a gas giant's lightning `{ phase, timer, x, z, met }`
+ * or null (`met`, the ids of the ships it has hurt), kept out of the circles too.
  */
 export function planHazards(terrain, seed, biome, { start, clear = [] }) {
   const kind = HAZARD_OF[biome];
   if (!kind) return null;
   const r = createRng(seed).fork('hazards');
-  const h = { kind, storms: [], vents: [], gust: null, spouts: [], rock: null, boulders: [], keepOut: [] };
+  const h = { kind, storms: [], vents: [], gust: null, spouts: [], rock: null, boulders: [], bolt: null, keepOut: [] };
   if (kind === 'storm') {
     for (let k = 0; k < STORMS; k++) {
       const radius = r.range(...STORM_RADIUS), reach = ARENA - radius, heading = r.range(0, Math.PI * 2), speed = r.range(...STORM_SPEED);
@@ -108,10 +117,26 @@ export function planHazards(terrain, seed, biome, { start, clear = [] }) {
     }
   } else if (kind === 'spout') {
     placeSpouts(h, terrain, r, { funnel: SPOUT, count: SPOUTS, start, clear });
+  } else if (kind === 'lightning') {
+    h.bolt = { phase: 'idle', timer: r.range(...BOLT_IDLE), x: 0, z: 0, met: new Set() };
+    h.keepOut = clear.map((c) => ({ x: c.x, z: c.z, r: c.r + BOLT.radius }));
   } else if (kind === 'rockfall') h.rock = { phase: 'idle', timer: r.range(...ROCK_IDLE), pos: null, dir: [1, 0] };
   else h.gust = { timer: r.range(...GUST_IDLE), phase: 'idle', dir: [1, 0] };
   return h;
 }
+
+/** Where the next bolt of `h` stands, for a ship at `focus` flying at `velocity`: half the time across its way. Null where the works leave it no place. */
+function boltPlace(h, rng, focus, velocity) {
+  const ahead = rng.chance(0.5), x = focus.x + (ahead ? velocity.x * BOLT_TELL : 0), z = focus.z + (ahead ? velocity.z * BOLT_TELL : 0);
+  for (let k = 0; k < BOLT_LOOKS; k++) {
+    const a = rng.range(0, Math.PI * 2), d = ahead ? rng.range(0, BOLT_NEAR) : rng.range(...BOLT_ROUND), at = { x: x + Math.cos(a) * d, z: z + Math.sin(a) * d };
+    if (h.keepOut.every((c) => Math.hypot(at.x - c.x, at.z - c.z) >= c.r)) return at;
+  }
+  return null;
+}
+
+/** Whether a ship `pad` round at (x, z) is in the bolt of `h` standing now: from the cloud up, so at any height. */
+export const inBolt = (h, x, z, pad = 0) => h.bolt?.phase === 'strike' && Math.hypot(x - h.bolt.x, z - h.bolt.z) < BOLT.radius + pad;
 
 /** How hard the wind of `h` blows, 0 to 1: rising over its tell, full while it gusts. */
 export const gustStrength = (h) => {
@@ -167,8 +192,8 @@ export function stormGap(s, mean, x, y, z) {
   return ((q - 1) * q) / Math.max(Math.hypot(u / (s.radius * short), v / (s.radius * long), w / round), 1e-3 / (s.radius * short));
 }
 
-/** Whether (x, y, z) is inside a wall of dust of `h` (null: no hazard). */
-export const inStorm = (h, terrain, x, y, z) => h !== null && h.storms.some((s) => stormGap(s, terrain.mean, x, y, z) < 0);
+/** Whether (x, y, z) is where nothing sees in or out: inside a wall of dust of `h` (null: no hazard), or in a gas giant's cloud. */
+export const inStorm = (h, terrain, x, y, z) => (terrain !== null && terrain.cloud !== null && y < terrain.cloud) || (h !== null && h.storms.some((s) => stormGap(s, terrain.mean, x, y, z) < 0));
 
 /** Whether a burning vent's column of `h` holds (x, y, z), to `pad` past its radius. */
 export const inFire = (h, x, y, z, pad = 0) =>
@@ -233,9 +258,9 @@ function seekCliff(terrain, rng, focus) {
  * null): walls of dust drift (going back the way they came at the arena's edge or short of a tornado), spouts wander the
  * sea or the open sand (turning back where they may not stand, see spoutMayStand),
  * vents, the wind and the rockfall run through rest, tell and act, and boulders fall. The events the step made:
- * `geyserTell` and `geyser` ({ pos }), `gustTell` and `gust` ({ dir }), `rockTell`, `rockfall` and `rockLand` ({ pos }).
+ * `geyserTell` and `geyser` ({ pos }), `gustTell` and `gust` ({ dir }), `rockTell`, `rockfall` and `rockLand` ({ pos }), `boltTell` and `bolt` ({ pos }). `velocity` is the player's.
  */
-export function stepHazards(h, terrain, rng, dt, focus = null) {
+export function stepHazards(h, terrain, rng, dt, focus = null, velocity = null) {
   const events = [];
   for (const s of h.storms) {
     const from = { x: s.x, z: s.z }, reach = ARENA - s.radius;
@@ -324,6 +349,17 @@ export function stepHazards(h, terrain, rng, dt, focus = null) {
       b.resting = true;
       b.vel.set(0, 0, 0);
       b.life = Math.min(b.life, BOULDER_FADE);
+    }
+  }
+  const b = h.bolt;
+  if (b && (b.timer -= dt) <= 0) {
+    const at = b.phase === 'idle' ? focus && boltPlace(h, rng, focus, velocity) : b;
+    if (b.phase === 'strike' || !at) Object.assign(b, { phase: 'idle', timer: b.timer + rng.range(...BOLT_IDLE) });
+    else {
+      const strikes = b.phase === 'tell';
+      Object.assign(b, { phase: strikes ? 'strike' : 'tell', timer: b.timer + (strikes ? BOLT_TIME : BOLT_TELL), x: at.x, z: at.z });
+      b.met.clear();
+      events.push({ type: strikes ? 'bolt' : 'boltTell', pos: new Vector3(b.x, terrain.mean, b.z) });
     }
   }
   const g = h.gust;

@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { ARSENAL } from '../gen/warships/arsenal.js';
 import { CARRIERS, CARRIER_PAINTS } from '../gen/warships/carrier.js';
+import { DEVILFISH } from '../gen/warships/devilfish.js';
 import { GHOST } from '../gen/warships/ghost.js';
 import { STORMFORT } from '../gen/warships/stormfort.js';
 import { ORGAN, ORGAN_PAINTS } from '../gen/warships/organ.js';
@@ -18,11 +19,12 @@ import { MAELSTROM } from '../gen/warships/maelstrom.js';
 import { PRISM, PRISM_SHIPS } from '../gen/warships/prism.js';
 import { DREADNOUGHTS, DREADNOUGHT_PAINTS } from '../gen/warships/dreadnought.js';
 import { FALLS, piecePose } from '../sim/breakup.js';
-import { RACK_TELL, gunWarning } from '../sim/dreadnought.js';
+import { RACK_TELL, ROLL, gunWarning } from '../sim/dreadnought.js';
 import { hatchOpen } from '../sim/arsenalfight.js';
 import { BOSS_PHASES, bossForm, isShut, phaseOf } from '../sim/boss.js';
 import { doorPose, gunsGlow } from '../sim/launchdoors.js';
 import { HULK_FADE, HULK_LIFE } from '../sim/wreck.js';
+import { createDevilfishView, devilfishDies, poseDevilfish } from './devilfishview.js';
 import { createGhostView, ghostDies, poseGhost } from './ghostview.js';
 import { peek, want } from './kitbuild.js';
 import { HARD_GLOW, SEAL_GLOW } from './tells.js';
@@ -48,6 +50,7 @@ const WARSHIPS = {
   organ: { designs: { 1: ORGAN }, paints: ORGAN_PAINTS, worn: [['blade', 0.88], ['stern', 0.7], ['cheek', 0.56], ['flank', 0.42], ['tower', 0.26], ['fang', 0.12]], pose: poseOrgan, rock: rockOrgan, more: createOrganMore, with: [ORGAN_SATS, ORGAN_RACKS], dies: organDies },
   prism: { designs: { 1: PRISM }, paints: {}, worn: PRISM_WORN, pose: posePrism, apart: Object.keys(PRISM_SHIPS) }, // nobody's
   ...Object.fromEntries(Object.entries(PRISM_SHIPS).map(([role, design]) => [role, { designs: { 1: design }, paints: {}, worn: PRISM_WORN, pose: posePrism }])),
+  devilfish: { designs: { 1: DEVILFISH }, paints: {}, worn: [['shoulder', 0.75], ['haunch', 0.5], ['back', 0.25]], pose: poseDevilfish, more: createDevilfishView, dies: devilfishDies }, // the Bloom's: one paint
   ghost: { designs: { 1: GHOST }, paints: {}, worn: [['claw', 0.75], ['back', 0.5], ['flank', 0.25]], pose: poseGhost, more: createGhostView, dies: ghostDies }, // nobody's
 };
 const MOST_FIRES = 260;      // tongues and trails: two of them burning from end to end
@@ -63,7 +66,8 @@ const range = ([lo, hi]) => lo + Math.random() * (hi - lo);
 const _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _way = new THREE.Vector3();
 
 /** What a part's place on a warship answers to, as a drawn ship does: it draws nothing of its own. */
-const PLACE = Object.freeze({ setEngines() {}, setGlow() {}, setPivot() {}, setPivotGlow() {}, setBrace() {}, setHeat() {}, setCloak() {}, dispose() {} });
+/** What is asked of anything drawn whole. */
+export const PLACE = Object.freeze({ setEngines() {}, setGlow() {}, setPivot() {}, setPivotGlow() {}, setBrace() {}, setHeat() {}, setCloak() {}, dispose() {} });
 /** The place of a warship's part, for a shield's flash or a gun's to sit on. */
 export function warshipPart() {
   const pose = new THREE.Object3D();
@@ -73,7 +77,7 @@ export function warshipPart() {
 
 /** Whether `ship` is drawn as a warship, and whether it is a part of one (a jump trap's joints are on a machine with no plan; an Organ's guard on its rail is a ship already). */
 export const isWarship = (ship) => Boolean(ship.plan.warship);
-export const onWarship = (ship) => Boolean(ship.mount?.host.plan?.warship) && ship.mount.kind !== 'rail';
+export const onWarship = (ship) => (Boolean(ship.mount?.host.plan?.warship) && ship.mount.kind !== 'rail') || ship.role === 'walkerknee' || ship.role === 'walkergun' || ship.role === 'walkercore' || ship.role === 'divergun' || ship.role === 'divercore'; // (a mini-boss's: walkerview.js and diverview.js draw it whole)
 
 /** Whether `part` had flown off its place when it was lost, so that nothing burns there: an Organ's satellite out of its berth. */
 const flownOff = (part) => part.ai.out > 0;
@@ -90,6 +94,14 @@ export function aimed(fitting, { yaw, pitch }, state) {
   const over = fitting.kind === 'turret' && fitting.normal[1] < 0 ? -1 : 1;
   state.yaw = (fitting.kind === 'gun' ? fitting.yaw : 0) + over * yaw;
   state.pitch = over * pitch;
+}
+
+const ROLLS = 0.15; // a Dreadnought's jets light from this share of its fastest roll
+/** How hard each of Dreadnought `ship`'s roll jets fires, 0 to 1, into `out`: those that turn it the way it is rolling, down one edge of its gun decks and up the other. */
+export function rollLevels({ ai: { roll }, plan: { thrusters } }, out) {
+  const level = Math.max(0, Math.abs(roll.rate) / ROLL.rate - ROLLS) / (1 - ROLLS);
+  for (let i = 0; i < thrusters.length; i++) out[i] = thrusters[i].at[0] * thrusters[i].dir[1] * roll.rate < 0 ? Math.min(1, level) : 0;
+  return out;
 }
 
 const TURN_BURN = 0.6;  // a ship coming about burns its engines this much longer

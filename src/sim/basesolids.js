@@ -5,7 +5,7 @@ import { LEVEL } from '../gen/baseplan.js';
 import { layFloor } from './baseground.js';
 
 /** The grid: half its side round the tower and its height over the plateau, in units; a cell. */
-const HALF = 570, FOOT = LEVEL - 40, TOP = LEVEL + 264, CELL = 2.5;
+const HALF = 720, FOOT = LEVEL - 40, TOP = LEVEL + 264, CELL = 2.5;
 const N = (2 * HALF) / CELL, H = Math.ceil((TOP - FOOT) / CELL);
 /** How near a ship's middle may come to what is drawn, beside it and over or under it, and to open ground: a ship is wide and flat. */
 export const CLEAR = 5, FLAT = 3, LOW = 4.5;

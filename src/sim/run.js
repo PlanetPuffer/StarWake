@@ -7,7 +7,8 @@ import { broodRoom } from './broodshop.js';
 import { BOUGHT, SEEDS, broodOf, hatch, mergeBrood, sectorBrood, settleBrood } from './brood.js';
 import { createRng, hashSeed } from '../core/rng.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, ENVIRONMENTS, environmentOf, planSector, seedFor } from '../gen/scene.js';
-import { SHIP_IDS, cleanAmount, isRecord, masteryEntry, rankOf, standingOf } from './progress.js';
+import { GAS } from '../gen/terrain.js';
+import { GIVEN_SHIP, SHIP_IDS, cleanAmount, isRecord, masteryEntry, rankOf, standingOf } from './progress.js';
 import { PLAYABLE_SIDES, SIDE_IDS, SIM_SIDES, ownSide, standingRank } from './sides.js';
 import { NO_PERKS, rankPerks } from './ranks.js';
 import { addCounts, addSideCounts } from './encounters.js';
@@ -23,21 +24,34 @@ import { CAPITALS, RAIDED, raidAt, raidCard } from './capitalraid.js';
 import { AS_BUILT, battleEnd, capitalPerks, homeAfter, launchHome, leftBeside, mended, partsIn, withBroken } from './capitalstate.js';
 import { withCapital, yourCapital } from './yourcapital.js';
 import { foldMet } from './pilots.js';
-import { bankVoyage, launchVoyage, voyageAfter, voyageHere } from './voyage.js';
+import { offerStory } from './storycard.js';
+import { crewsMend, guardComes, gunsFly } from './storyrelics.js';
+import { lampOf } from './guardhelp.js';
+import { bankVoyage, dronesTame, launchVoyage, peaceKept, roadLit, voyageAfter, voyageHere } from './voyage.js';
 import { DUEL, duelDue, duelTier, theirShips } from './duel.js';
 import { bankHeard } from './voices/heard.js';
 import { isObjective, objectiveCard } from './objectives.js';
 import { DEAD_SHIP_FROM, FIELD_TIMES, ODDS } from './deadship.js';
-import { QUIET, quieter } from './base.js';
+import { QUIET, quieter, thingAt, yardOn, yardWork } from './base.js';
 import { angered, attackCard, comesAt, isBaseFight, settleAlone, worthTaking } from './baseattack.js';
 
 /** Darts fly in packs of this many. */
 export const DART_PACK = 3;
 /** Skimmers (the Bloom's fighters) arrive in shoals of between these many, uneven by design (see planWaves). */
 export const SKIMMER_SHOAL = Object.freeze([2, 5]);
-/** The most of `role` that spawn together as one group: a dart pack, a skimmer shoal at its biggest, else one. */
-export const packOf = (role) => (role === 'dart' ? DART_PACK : role === 'skimmer' ? SKIMMER_SHOAL[1] : 1);
+/** The most of `role` that spawn together as one group: a dart pack, a skimmer shoal at its biggest, a pair of grazers, else one. */
+export const packOf = (role) => (role === 'dart' ? DART_PACK : role === 'grazer' ? 2 : role === 'skimmer' ? SKIMMER_SHOAL[1] : 1);
 export const PLANET_FROM = 3;      // planet sectors start at this sector…
+/**
+ * Grazers (grazer.js) fly over a planet from this sector, a pair in place of this share of its strafers' turns: two ships
+ * for one, the next group twice as long in coming, so half its strafers and never more ships (see the world's directSurface).
+ */
+export const GRAZERS_FROM = 3, GRAZER_TURNS = 1 / 3;
+/**
+ * A warden (warden.js) keeps one site of a surface from this sector, on this share of planets; whether it does or not, the
+ * turns that draw a gunboat pass empty there: about as many come as did gunboats, never more ships (see the world's planFliers).
+ */
+export const WARDENS_FROM = 5, WARDEN_ODDS = 0.6;
 const PLANET_ODDS = 1 / 3;  // …each one with these odds, never two in a row
 /**
  * The top of the curve: past this sector waves stop growing, enemies' damage stops and their hull grows more slowly;
@@ -57,12 +71,12 @@ const NONE = Object.freeze([]);
 /** Sector 1's environments: the corona's heat edge and the nebula's fog are kept for later sectors. */
 export const OPENING = Object.freeze(['belt', 'ringed', 'wrecks']);
 /** Each boss and the sector it joins the pool from: sectors 1 and 2 draw from the gentler two. */
-const BOSS_FROM = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 3, arsenal: 3, stormfort: 4, maelstrom: 5, ghost: 5, droneswarm: 5, ovarch: 6, organ: 6, prism: 7, ironmaw: 8 });
+const BOSS_FROM = Object.freeze({ carrier: 1, dreadnought: 1, devilfish: 3, arsenal: 3, stormfort: 4, maelstrom: 5, ghost: 5, droneswarm: 5, ovarch: 6, organ: 6, prism: 7, ironmaw: 8 });
 /**
  * How often each boss comes up beside the others in its sector's pool (the Arsenal design, §10): the warships most, the
  * odd ones a third as often. 0: known but never drawn (a boss still being built). Every boss has one.
  */
-export const BOSS_DRAW = Object.freeze({ carrier: 3, dreadnought: 3, leviathan: 1, arsenal: 3, stormfort: 2, maelstrom: 1, ghost: 3, droneswarm: 2, ovarch: 1, organ: 2, prism: 1, ironmaw: 2 });
+export const BOSS_DRAW = Object.freeze({ carrier: 3, dreadnought: 3, devilfish: 1, arsenal: 3, stormfort: 2, maelstrom: 1, ghost: 3, droneswarm: 2, ovarch: 1, organ: 2, prism: 1, ironmaw: 2 });
 const THIRD_CARD_FROM = 3; // from this sector a route has 3 cards…
 const THIRD_CARD_ODDS = 1 / 3; // …with these odds
 const PLANET_DUE = 3; // sectors flown from PLANET_FROM on with no planet, after which a route offers one at least
@@ -147,11 +161,12 @@ const routePlanet = (run) => run.planet && !isBaseFight(run.mix);
  * rest from its own stream (see extraCard), so no other card's draw shifts. A squadron card may be a squadron duel's
  * (see offerDuels), which `log`, the pilot log of the sector just flown (the sim's `pilotLog`), is asked about: a mate
  * downed in it is fit no longer. `homeNow` is your capital after that sector (homeAfter): how often it comes, and lost, never,
- * nor a battle to fly it in.
+ * nor a battle to fly it in. `voyage` is the story after that sector (voyageAfter): its chapter's sector may stand in for a card (storycard.js offerStory).
+ * Redrawn with the gate key (storyrelics.js redraw), every card is drawn anew from the same odds, but for the ones that are owed.
  */
-export function routeCards(run, perks = NO_PERKS, log = {}, homeNow = run.home) {
+export function routeCards(run, perks = NO_PERKS, log = {}, homeNow = run.home, voyage = run.voyage) {
   const k = run.sector + 1;
-  const route = run.route.join('.');
+  const route = `${run.route.join('.')}${run.voyage?.redrawn === k ? ' redrawn' : ''}`; // every stream below goes by it, so a redrawn deal is another of the same odds
   const rng = createRng(hashSeed(run.seed, 'route', k, route));
   const count = k >= THIRD_CARD_FROM && rng.chance(THIRD_CARD_ODDS) ? 3 : 2;
   const here = environmentOf(run.sectorSeed);
@@ -193,7 +208,7 @@ export function routeCards(run, perks = NO_PERKS, log = {}, homeNow = run.home) 
   const extra = run.territory?.kind === 'yours' ? Math.min(perks.routeExtra, envs.length - count) : 0;
   for (let i = 0; i < extra; i++) cards.push(extraCard(run, k, route, count + i, envs[count + i], allowed, bosses, odds));
   const placed = keepAWayOn(run, k, route, offerDuels(run, k, route, offerBattle(run, k, route, keepObjectives(run, k, cards), count, lost), log));
-  return withBossOdds(run, k, route, level, drawRaids(run, k, route, level, placed, count));
+  return offerStory(withBossOdds(run, k, route, level, drawRaids(run, k, route, level, placed, count)), { run, k, voyage, mates: fitMates(run, log).length });
 }
 
 /**
@@ -287,7 +302,7 @@ function offerBattle(run, k, route, cards, count, lost) {
 }
 
 /** The run's mates still fit: those it launched with but the ones downed, `log` the sector just flown's pilot log. */
-const fitMates = (run, log = {}) => {
+export const fitMates = (run, log = {}) => {
   const met = foldMet(run.war.met ?? {}, log);
   return (run.war.squadron ?? NONE).filter((m) => !met[m.id]?.downed);
 };
@@ -561,11 +576,16 @@ export const CREATURE_ROLES = new Set(['skimmer', ...[...Object.values(CREATURES
 /**
  * Sector `s`'s role odds on a surface of `biome` in `environment`: its field's, with no mix shift (the shift is the
  * space waves': on a surface the creatures it grows may not come, and their room would go to the heavies), and none
- * of its creatures in a city, which has nothing alive, nor for a pilot flying for the Bloom (`you`), whose creatures
- * they are (so there they sum to less than 1).
+ * of its creatures in a city or over a gas giant, which have nothing alive, nor for a pilot flying for the Bloom (`you`), whose creatures
+ * they are (so there they sum to less than 1; over a gas giant, with no hills to break a heavy ship's sight, darts take their room).
  */
-export const surfaceMix = (s, environment, biome, territory = null, you = null) => (bloomHeld(territory) ? BLOOM_SURFACE(s) : roleMix(s, environment, 1))
-  .filter(([role]) => (biome !== 'city' && you !== 'bloom') || !CREATURE_ROLES.has(role));
+export function surfaceMix(s, environment, biome, territory = null, you = null) {
+  const mix = (bloomHeld(territory) ? BLOOM_SURFACE(s) : roleMix(s, environment, 1))
+    .filter(([role]) => (biome !== 'city' && biome !== GAS && you !== 'bloom') || !CREATURE_ROLES.has(role));
+  if (biome !== GAS) return mix;
+  const left = 1 - mix.reduce((n, [, p]) => n + p, 0);
+  return mix.map(([role, p]) => [role, role === 'dart' ? p + left : p]);
+}
 
 /** The most of a role one wave holds; a pick past it becomes a dart pack. */
 export const WAVE_CAP = { gunboat: 1, shielder: 1, aegis: 1, tether: 1, pulsedrone: 1, scavenger: 1, buzzsaw: 2, sniper: 2, frigate: 2, mimic: 2, jelly: 2, leech: 3, needlefin: 1, veilwing: 1, barbshell: 2 };
@@ -683,6 +703,13 @@ export const BLOOM_BORDER_WEIGHT = 1.05;
  */
 export const FINALE_SCALE = 1.25;
 /**
+ * The wave the Crescent leads is this share of its size (in place of FINALE_SCALE, and of its lead): the ship's winches, its
+ * spitters, its thorns and what it wakes are the rest of it, so that a boss-less incursion weighs what the bands allow.
+ */
+export const CRESCENT_WAVE = 0.65;
+/** …and the wave a navy's cruiser leads (see cruiserwave.js), by its design. */
+export const CRUISER_WAVE = Object.freeze({ crescent: CRESCENT_WAVE, vigil: 0.8, bombard: 0.9 });
+/**
  * What each kill in a boss-less sector's final wave pays, as a share of its points: a normal wave's worth, so the ships
  * the final wave adds (FINALE_SCALE's extra) earn nothing more, and its lead pays as a plain ship (see world.js
  * pointsOf). The owner's choice of 2026-12-07, "Pay less for extra ships": so a boss sector pays more than a boss-less
@@ -725,11 +752,12 @@ export const FINALE_PAY = 1 / FINALE_SCALE;
  * by an elite from sector 1: one is added (withLoneElite, on a fork of its own: `eliteRng`'s, else the waves' own)
  * where the odds brought none, before the kits are drawn, so it carries one; that lead's group is marked `finale: true`
  * (it pays as a plain ship, see FINALE_PAY). With the elite twist the final wave is the elite wave, ELITE_SHARE of its
- * finale's size, every group elite and no lead. Without `finale` a plan is as ever.
+ * finale's size, every group elite and no lead. Without `finale` a plan is as ever. With `cruiser`, a design, that cruiser leads that
+ * wave (see crescent.js, cruiserwave.js) in place of the elite, and it is CRUISER_WAVE its size.
  */
 export function planWaves(rng, s, environment = null, {
   spaceWaves = null, twist = null, eliteRng = null, kitRng = null, shift = mixShift(s), territory = null, mix = null, sideRng = null, raidRng = null,
-  reaverRng = null, weight = 1, veterans = 0, you, finale = false,
+  reaverRng = null, weight = 1, veterans = 0, you, finale = false, cruiser = null,
 } = {}) {
   const bloom = bloomHeld(territory);
   const refill = you === 'bloom' && territory?.kind === 'border'; // a Bloom pilot's border: the creatures' room the navies', and fuller (see below)
@@ -742,7 +770,7 @@ export function planWaves(rng, s, environment = null, {
   const lone = you === null && territory?.kind === 'border' && bloomIn(territory);
   const scale = weight * waveScale(mix, veterans, territory?.sides?.[0]) * (refill ? BLOOM_BORDER_WEIGHT : 1) * (lone ? UNALIGNED_BLOOM_BORDER : 1);
   // Bloom space's own draws (its sizes, its shoals, its clumps) are each on a fork of their own.
-  const grow = (w) => (finale && w === total - 1 ? FINALE_SCALE : 1); // the final wave's (see `finale`)
+  const grow = (w) => (w < total - 1 ? 1 : cruiser ? CRUISER_WAVE[cruiser] : finale ? FINALE_SCALE : 1); // the final wave's (see `finale`, `cruiser`)
   const sizes = bloom
     ? bloomSizes(rng.fork('bloom sizes'), s, total, sized.bodies * (s < BORDER_FROM ? INCURSION_EARLY : 1)).map((n, w) => (grow(w) === 1 ? n : Math.max(1, Math.round(grow(w) * n))))
     : Array.from({ length: total }, (_, w) => Math.round(grow(w) * scale * waveSize(s, w)));
@@ -764,7 +792,8 @@ export function planWaves(rng, s, environment = null, {
       if (shift.secondElite > 0 && eliteRng.chance(shift.secondElite)) waves[w] = withLoneElite(eliteRng, waves[w]);
     }
   }
-  if (finale && eliteWave < 0 && !waves[total - 1].some((g) => g.lead)) { // the final wave's lead, marked as the finale's (it pays as a plain ship: see FINALE_PAY)
+  if (cruiser) waves[total - 1] = waves[total - 1].map(({ lead, ...g }) => g); // it leads
+  if (finale && !cruiser && eliteWave < 0 && !waves[total - 1].some((g) => g.lead)) { // the final wave's lead, marked as the finale's (it pays as a plain ship: see FINALE_PAY)
     waves[total - 1] = withLoneElite((eliteRng ?? rng).fork('finale'), waves[total - 1]).map((g) => (g.lead ? { ...g, finale: true } : g));
   }
   if (kitRng) {
@@ -813,7 +842,7 @@ export function planWaves(rng, s, environment = null, {
  * kept (`war.met`, see foldMet) for the bank to settle. `squadron` is your side's pilots who fly with it (squadron.js
  * squadronFor; none when not at war), fixed at launch; what becomes of them in its sectors is kept in `war.met` too.
  * `hires` is who else of your side's roster may be hired for a sector from your capital's bay (squadron.js hiresFor).
- * `capital` is your side's capital as it was left (capitalstate.js shipIn), a navy's: the run holds its state from here (`home`).
+ * `capital` is your side's capital as it was left (capitalstate.js shipIn): the run holds its state from here (`home`).
  * `heard` is what you have heard on the radio in the runs before (progress.js `heard`): what is said in this one is added as
  * it banks. `past` is what the radio takes of the war's memory (warpast.js pastFor). `voyage` is the story as you have it (voyage.js voyageFor). `base` is your base as saved (base.js), the run's own from launch as `home` is; with none nobody comes for it. What it took is recorded, so the stock is settled only when the run banks (see endRun).
  */
@@ -823,8 +852,10 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
   return entering({
     seed, sector: 1, curveLag: 0, environment: null, score: 0, kills: 0, sectorsCleared: 0, chips: 0, hull: null, slot: 0,
     over: false,
+    given: ship === GIVEN_SHIP, // the Starwake has flown in it, so its score is for a best of its own (see endRun)
     brood, // a Bloom pilot's creatures and their places, `{ members, slots }` (see brood.js), or null
     rack: ship === 'grafter' ? NONE : null, // the guns a Grafter has stolen this run, as it wears them (see rack.js), or null while none has flown
+    plates: null,  // what the Bastion bolted on the ship flown, as it wears it (see boltarmour.js), or null
     seeds: NONE, // the kinds of the seed pods collected, hatched as the run banks
     squadronsCleared: 0, // squadron sectors cleared (see sectormix.js), each a point of standing more
     incursionStanding: 0, // the standing its cleared Bloom incursions have earned at ×1, which INCURSION_PAY adds to
@@ -865,6 +896,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     spent: 0,      // credits paid in the warp shop, taken from what the run earns when it banks (see runCredits)
     base,          // your base as this run has it (see visit.js baseOf), or null for as it is saved
     wrath: null,   // the navy on its way to your base, `{ by, at }`, the sector it comes at (see baseattack.js), or null
+    yardMended: null, // what its yard mended as the last sector was cleared, `{ at, thing }`, or null
     warped: false, // this sector is left through its gate, and what it leads to is known (see atWarp)
     attack: null,  // the attack on your base offered at this warp: its card (see baseattack.js attackCard), or null
     fight: null,   // the attack on your base this sector is (its card's `fight`), till it is settled
@@ -875,7 +907,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     side,          // the side it was launched for, which its standing goes to (see endRun), or null
     loadouts: structuredClone(loadouts), // the run's own loadout of each ship, as saved at launch
     mastery: {},   // `{ [ship]: points }`: what the sectors behind have credited, each to the ship flying as it ended
-    home: SIDE_IDS.includes(side) ? launchHome(capital) : null, // your side's capital as this run has it (see capitalstate.js homeAfter); the Bloom's is not kept
+    home: side ? launchHome(capital) : null, // your side's capital as this run has it (see capitalstate.js homeAfter); the Bloom's is never broken
     war: { line, ...NO_TALLY, pilots: cast, squadron, hires, met: {}, forced: false, ...(past ? { past } : {}) }, // the front line at launch, what the sectors behind did to it (see campaign.js), the rival pilots it may meet, your squadron, what became of both, and whether its forced rival flight has flown (see seating.js), and what the radio takes of the war's memory (warpast.js pastFor)
     radio: { heard, said: '', turns: {} }, // what you had heard on the radio at launch, what you have heard since, and how often each mate has spoken (see radio.js createRadio)
     voyage: launchVoyage(voyage), // the story as this run has it (see voyage.js), or null
@@ -895,7 +927,7 @@ export const curveOf = (run) => run.sector - (run.curveLag ?? 0);
 export const curveAfter = (run) => curveOf(run) + (run.battle ? 0 : 1);
 
 /** What a run banks across a sector's legs besides its score (that is `sectorScore`): see foldLeg. */
-const BANKED = ['kills', 'defeated', 'elites', 'sideDefeats', 'chips', 'stowed', 'twistCredits', 'rescueCredits', 'hull', 'slot', 'consumables', 'pick', 'war', 'brood', 'seeds', 'rack', 'voyage'];
+const BANKED = ['kills', 'defeated', 'elites', 'sideDefeats', 'chips', 'stowed', 'twistCredits', 'rescueCredits', 'hull', 'slot', 'consumables', 'pick', 'war', 'brood', 'seeds', 'rack', 'plates', 'voyage'];
 
 /** `run` as it enters its sector, with `entry`: what it had banked then (BANKED), for restartSector. */
 const entering = (run) => ({ ...run, entry: Object.fromEntries(BANKED.map((k) => [k, run[k]])) });
@@ -950,12 +982,12 @@ const twistPaid = (run, sim) => {
 
 /**
  * The run as `sim`'s sector is left through its gate, before the next is chosen (the home-planet design's §4): the fight over your
- * base settled, if this was one, who comes for it for what was done here, and the attack offered now, if one comes for the next sector (`attack`, a card beside routeCards').
+ * base settled, if this was one, its yard a sector on, who comes for it for what was done here, and the attack offered now, if one comes for the next sector (`attack`, a card beside routeCards').
  * The same however often it is asked: once `warped`, nothing you do at your base on a visit changes what comes.
  */
 export function atWarp(run, sim) {
   if (run.warped) return run;
-  const now = baseSettled(run, sim), k = run.sector + 1;
+  const now = yardWorked(baseSettled(run, sim), sim), k = run.sector + 1;
   const comes = run.wrath?.at === k && worthTaking(now.base);
   return { ...now, warped: true, wrath: run.wrath ?? wrathFor(run, sim, sectorOn(now)), attack: comes ? attackCard({ seed: run.seed, k, curve: curveAfter(run), by: run.wrath.by }) : null };
 }
@@ -969,8 +1001,14 @@ export const attackBeside = (run, cards) => run.attack && { ...run.attack, battl
 /** The run with the fight over your base settled as it stands in `sim`. */
 function baseSettled(run, sim) {
   if (!run.fight) return run;
-  const { base, ...held } = sim.baseFight.settle();
+  const { base, ...held } = sim.groundFight.settle();
   return { ...run, fight: null, base, held };
+}
+
+/** The run with its base's yard a sector on, for one that was cleared; `yardMended`: what it mended, to tell in the next. */
+function yardWorked(run, sim) {
+  const work = run.base && sim.cleared ? yardWork(run.base) : null;
+  return work ? { ...run, base: yardOn(run.base), yardMended: work.left > 1 ? null : { at: work.at, thing: thingAt(run.base, work.at).id } } : { ...run, yardMended: null };
 }
 
 /** The run with the attack offered at its warp skipped: your base has held it off by itself (§5). */
@@ -1012,6 +1050,7 @@ export function advanceRun(flown, sim, card) {
     brood: settled(run.brood, sim, true),
     seeds: [...run.seeds, ...(sim.seeds ?? [])],
     rack: sim.rack?.guns ?? run.rack ?? null,
+    plates: sim.player.plates,
     mastery: creditMastery(run, sim),
     planet: card.planet,
     spaceWaves: card.spaceWaves ?? null,
@@ -1104,6 +1143,7 @@ export function foldLeg(run, sim, leg) {
     brood: settled(run.brood, sim, false),
     seeds: [...run.seeds, ...(sim.seeds ?? [])],
     rack: sim.rack?.guns ?? run.rack ?? null,
+    plates: sim.player.plates,
     hull: dmg.hull,
     slot: sim.player.secondaries[sim.player.selected]?.slot ?? 0,
     consumables: copyCarry(sim.player.consumables),
@@ -1115,7 +1155,7 @@ export function foldLeg(run, sim, leg) {
       modules: modules.map(({ slot, active, cooldown }) => ({ slot, active, cooldown })),
       ability: ability ? { id: ability.id, active: ability.active, cooldown: ability.cooldown } : null,
       dark: dark ? darkState(dark) : null,
-      wing: sim.wing.filter((w) => w.alive && !w.fusion && !w.brood && !w.spore).map((w) => ({ // one the Bloom fused is lost; one taken, its rider left behind, comes freed
+      wing: sim.wing.filter((w) => w.alive && !w.fusion && !w.brood && !w.spore && !w.ofBase && !w.guard).map((w) => ({ // one the Bloom fused is lost; one taken, its rider left behind, comes freed
         ship: w.shipId, look: w.look, callsign: w.callsign, temper: { ...w.temper }, hull: w.dmg.hull, shield: w.dmg.shield, flesh: w.dmg.flesh, beacon: w.beacon, // flesh: a Bloom pilot's fused wing's
         kit: w.kit?.plan ?? null, // an elite's kit as planned (see planKit)
         kitState: w.kit ? {
@@ -1126,6 +1166,7 @@ export function foldLeg(run, sim, leg) {
         job: w.job, called: w.called, built: w.built, gun: w.gun, // a called side fighter's (see abilities.js CALLS)
         pilot: w.mate ? trusting(w.mate, sim.pilotLog) : null, // a squadron mate's who they are (see squadron.js)
       })),
+      ...(crewsMend(run.voyage) && { crews: sim.wreckCrews?.gave() ?? run.carry?.crews }), // the ground has none, and the orbit after it remembers
       ...(sim.snare && { survivors: sim.survivors() }), // a jump trap's fighters left alive, waiting in the sector
       // A spore call whose creatures were all shot down is over.
       beacon: sim.beacon && !(sim.beacon.spore && !sim.wing.some((w) => w.spore && w.alive)) ? { ...sim.beacon } : null,
@@ -1139,15 +1180,19 @@ export function foldLeg(run, sim, leg) {
  * `biome` in its place, debug). Its `pilots` (see pilotsFor): the cast but those downed this run, the rivals
  * among them not met yet (`due`) and whether its forced flight has flown; null when the run meets none. Its `squadron`: the run's mates but those downed this
  * run (see squadron.js; the world flies them in a squadron sector), its `hires` those who may still be hired (see
- * createRun). Its `radio`: see airOf. Its `voyage`, where the story has something in it: see voyage.js voyageHere.
+ * createRun). Its `radio`: see airOf. Its `voyage`, where the story has something in it: see voyage.js voyageHere;
+ * `lit`, with the story's first chapter done: its gates are lit and mend you as you pass (litgate.js); `tame`, with its second: the repair drones stay by you (drawn and spoken of);
+ * `mends`, with the wreck drones fitted: they come and mend you (wreckcrews.js); `twoGuns`, with those fitted: they fly beside you (twoguns.js); `lamp`, with that fitted: the old guard may come (guardhelp.js). `said`: what the comms have told of those two this run.
  */
-export function sectorOptions(run, { biome = null } = {}) {
+export function sectorOptions(run, { biome = null, walker = null, airfield } = {}) {
   const seed = run.sectorSeed, voyage = voyageHere(run);
   let surface = run.fight ? { biome: 'base' } : null;
   if (!run.fight && run.planet && run.leg === 'surface') {
     const plan = planSector(seed, null, { descent: true, sector: run.sector, arena: run.arena, alien: alienWorld(run.territory, run.side) });
     const planet = plan.planets[plan.descent];
     surface = biome ? { biome, ground: null } : { biome: planet.type, ground: planet.ground };
+    if (walker) surface.walker = walker;
+    if (airfield !== undefined) surface.airfield = airfield; // one wherever it fits, or none (debug, and the tests' tools)
   }
   return {
     seed,
@@ -1168,7 +1213,15 @@ export function sectorOptions(run, { biome = null } = {}) {
       ...(run.fight && { fight: { ...run.fight, base: run.base } }),
       seeded: run.seeds.length > 0, // a run with a pod in hand finds no more
       rack: run.rack,
+      plates: run.plates,
       ...(voyage && { voyage }),
+      ...(roadLit(run.voyage) && { lit: true }),
+      ...(dronesTame(run.voyage) && { tame: true }),
+      ...(peaceKept(run.voyage) && { kept: true }),
+      ...(crewsMend(run.voyage) && { mends: true }),
+      ...(gunsFly(run.voyage) && { twoGuns: true }),
+      ...(guardComes(run.voyage) && { lamp: lampOf(run.voyage) }),
+      ...(run.voyage?.said && { said: run.voyage.said }),
     },
     surface,
   };
@@ -1423,7 +1476,7 @@ function masteryLine(mastery, ship, gained) {
 
 /**
  * End the run in `sim`'s sector and bank it: the bank gains runCredits (or pays, when the run spent more than it
- * earned); the best score rises when it is beaten; what the run defeated is added to the record; the
+ * earned); the best score rises when it is beaten (a run the Starwake flew in has a best of its own, `bestGiven`); what the run defeated is added to the record; the
  * consumables it is left carrying and those it stowed go to the stock, dying included (see bankStock); the recordings it opened are kept (voyage.js); each sector's
  * mastery goes to the ship that was flying as it ended, this one's to the ship flying now (see creditMastery); and the side it was launched for gains as much standing as all its ships (masteryGained: the
  * sides design, a side earns standing as a ship earns mastery) and a point more for each squadron sector cleared. The
@@ -1434,24 +1487,24 @@ function masteryLine(mastery, ship, gained) {
  */
 export function endRun(flown, sim, progress) {
   if (flown.over) return null;
-  const left = baseSettled({ ...flown, spent: flown.spent - (sim.ordersOwed?.() ?? 0) }, sim), here = sectorOn(left);
+  const settled = baseSettled({ ...flown, spent: flown.spent - (sim.ordersOwed?.() ?? 0) }, sim), left = flown.warped ? settled : yardWorked(settled, sim), here = sectorOn(left);
   const run = here.attack ? skipped(here) : here; // an attack offered and not flown is skipped
   const score = sim.score;
   const e = earnings(run, sim);
   const war = bankWar(progress.war, run, tallied(run, sim), metWith(run, sim), perksOf(progress, run.side), sim.player.alive === false);
   const credits = net(e) + war.pay.credits;
-  const newBest = score > progress.best;
-  const best = newBest ? score : progress.best;
+  const ownBest = run.given ? 'bestGiven' : 'best', was = progress[ownBest] ?? 0, newBest = score > was, best = Math.max(score, was);
   const gains = Object.entries(creditMastery(run, sim)).filter(([ship, gain]) => gain > 0 && SHIP_IDS.includes(ship));
   const mastery = gains.reduce((m, [ship, gain]) => addMastery(m, ship, gain), progress.mastery);
   const stood = standingGained(run, sim) + war.pay.standing;
   const standing = addStanding(progress.standing, run.side, stood);
   const pods = hatchPods(run, sim, { ...progress, standing }, bankBrood(run, sim, progress));
-  const sectorsCleared = run.sectorsCleared + (sim.cleared ? 1 : 0), broken = run.home ? mended(homeAtEnd(run, sim), sectorsCleared) : NONE;
+  const navy = SIDE_IDS.includes(run.side); // only theirs is ever broken: the Hive-ark heals itself
+  const sectorsCleared = run.sectorsCleared + (sim.cleared ? 1 : 0), broken = navy ? mended(homeAtEnd(run, sim), sectorsCleared) : NONE;
   return {
     run: { ...run, over: true },
     progress: {
-      ...progress, credits: progress.credits + credits + pods.paid, best, war: war.war,
+      ...progress, credits: progress.credits + credits + pods.paid, [ownBest]: best, war: war.war,
       // The brood as the run leaves it: only a cleared sector feeds it and counts toward a regrowth.
       brood: pods.brood,
       base: run.base ? { ...run.base, starts: progress.base.starts } : progress.base, // the take-offs flown are the save's alone
@@ -1460,7 +1513,7 @@ export function endRun(flown, sim, progress) {
       elites: addCounts(progress.elites, addCounts(run.elites, sim.elites)),
       sideDefeats: addSideCounts(progress.sideDefeats, addSideCounts(run.sideDefeats, sim.sideDefeats)),
       battlesWon: addCounts(progress.battlesWon, battlesWon(run, sim)),
-      capitals: run.home ? withBroken(progress.capitals, run.side, broken) : progress.capitals,
+      capitals: navy ? withBroken(progress.capitals, run.side, broken) : progress.capitals,
       warsWon: war.line?.resolved?.won ? { ...progress.warsWon, [run.side]: (progress.warsWon[run.side] ?? 0) + 1 } : progress.warsWon,
       heard: bankHeard(progress.heard ?? '', (sim.radio?.carried ?? run.radio)?.said),
       voyage: bankVoyage(progress.voyage, voyageAfter(run, sim)),
@@ -1468,7 +1521,7 @@ export function endRun(flown, sim, progress) {
       standing,
     },
     summary: {
-      score, best, was: progress.best, newBest, sector: run.sector, sectorsCleared,
+      score, best, was, newBest, ...(run.given && { given: true }), sector: run.sector, sectorsCleared,
       kills: run.kills + sim.kills, credits, ...e, fromWar: war.pay.credits,
       mastery: gains.map(([ship, gain]) => masteryLine(mastery, ship, gain)),
       standing: standing === progress.standing ? null : standingLine(standing, run.side, stood),
@@ -1476,12 +1529,12 @@ export function endRun(flown, sim, progress) {
       word: wordOf(run, sim),
       pods: pods.lines,
       capital: broken.length > 0 ? { design: CAPITALS[run.side], broken } : null,
-      ...((run.held ?? sim.baseFight) && { base: run.held ?? toldOf(sim.baseFight) }),
+      ...((run.held ?? sim.groundFight) && { base: run.held ?? toldOf(sim.groundFight) }),
     },
   };
 }
 
-/** The run's capital as it ends in `sim`'s sector: what the sector did to it, and a part of it broken by leaving it there uncleared. */
+/** The run's capital, a navy's, as it ends in `sim`'s sector: what the sector did to it, and a part of it broken by leaving it there uncleared. */
 function homeAtEnd(run, sim) {
   const home = homeAfter(run.home, run.battle, sim);
   if (run.battle || sim.cleared || !sim.home) return home;
@@ -1558,7 +1611,7 @@ export function mergeSummary(saved) {
   if (!isRecord(saved)) return null;
   const n = (k) => cleanAmount(saved[k]);
   return {
-    score: n('score'), best: n('best'), newBest: saved.newBest === true, sector: Math.max(1, n('sector')),
+    score: n('score'), best: n('best'), newBest: saved.newBest === true, ...(saved.given === true && { given: true }), sector: Math.max(1, n('sector')),
     sectorsCleared: n('sectorsCleared'), kills: n('kills'), credits: cleanWhole(saved.credits),
     fromScore: n('fromScore'), fromSectors: n('fromSectors'), fromChips: n('fromChips'), fromTwists: n('fromTwists'),
     fromRescues: n('fromRescues'), spent: n('spent'), baseSpent: cleanWhole(saved.baseSpent), fromWar: n('fromWar'),

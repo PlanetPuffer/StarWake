@@ -7,7 +7,7 @@ import { stubCanvas } from './kithull.js';
 import { planBuilt } from './shipkit.js';
 import { anyState, carried } from './kitpose.js';
 import { createRng } from '../src/core/rng.js';
-import { planShip } from '../src/gen/shipplan.js';
+import { planLander, planShip } from '../src/gen/shipplan.js';
 import { wornPalette } from '../src/gen/palettes.js';
 import { createKit } from '../src/gen/shipkit/kit.js';
 import { DRAW } from '../src/gen/shipkit/ships.js';
@@ -210,7 +210,7 @@ test('a ship not built yet neither smokes nor fails, and is hurt from its first 
 
 test('a raider of any size burns from its three wounds, a dropship as big as a boss too', () => {
   for (const role of RAIDER_ROLES) {
-    const p = planBuilt(createRng(3), role), mesh = buildShipMesh(p, PALETTE, { seed: 5 }), laid = [], fx = createEffects(new THREE.Group());
+    const p = role === 'lander' ? planLander(createRng(3), 'compact') : planBuilt(createRng(3), role), mesh = buildShipMesh(p, PALETTE, { seed: 5 }), laid = [], fx = createEffects(new THREE.Group());
     const look = createDamageLook({ ...fx, room: () => true, damageSmoke: (at) => laid.push(at.clone()) });
     const ship = { id: 5, role, plan: p, palette: PALETTE, radius: p.radius, alive: true, arrival: 0, hidden: false, flight: { velocity: new THREE.Vector3() }, dmg: { hull: 5, hullMax: 100 } };
     const entry = { ship, mesh };

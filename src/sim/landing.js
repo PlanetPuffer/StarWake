@@ -17,7 +17,7 @@ import { statsFor } from './arsenal.js';
 import { affords, pay, spendable, warpPrice } from './warpshop.js';
 import { copyCarry } from './consumables.js';
 import { darkReady } from './dark.js';
-import { SHIPS, SHIP_IDS, armedLoadout, flyable, shipStats } from './progress.js';
+import { FLOWN_IDS, GIVEN_SHIP, SHIPS, armedLoadout, flyable, shipStats } from './progress.js';
 import { works } from './capitalraid.js';
 import { repairName } from './battlerepairs.js';
 
@@ -285,7 +285,7 @@ export function swapAboard(run, sim, progress, id) {
     took[kind] = (took[kind] ?? 0) + count;
     return { id: kind, count };
   });
-  return { ok: true, run: { ...pay(run, price), ship: id, took }, ship, loadout, consumables };
+  return { ok: true, run: { ...pay(run, price), ship: id, given: run.given || id === GIVEN_SHIP, took }, ship, loadout, consumables };
 }
 
 /** A price as its place in the bay shows it. */
@@ -405,7 +405,7 @@ export function bayModel(run, sim, progress) {
     rearm: rearmJob(rearmPrice(sim), price, fullyArmed),
     timeLeft: bayLeft(sim),
     maw: Boolean((sim.player.landing?.cap ?? sim.home?.cap)?.plan.maw), // the Hive-ark's maw, which the panel names as it is
-    ships: SHIP_IDS.filter((id) => id !== sim.ship.id && flyable(progress, id)).map((id) => swapCard(id, swapQuote(run, sim, progress, id))),
+    ships: FLOWN_IDS.filter((id) => id !== sim.ship.id && flyable(progress, id)).map((id) => swapCard(id, swapQuote(run, sim, progress, id))),
     home: homeModel(run, sim, progress),
     send: sendModel(run, sim, progress),
     mend: mendModel(run, sim, progress),
@@ -445,11 +445,12 @@ function inOpening(bay, local, pad) {
 
 /**
  * Whether `cap` keeps a ship flying for `side` aboard: one of that side's, not fallen (its bar down, its core exposed
- * in a fleet fight, see capitalfight.js: the fleet battles design, §6, "you cannot land: your capital is gone"). One
+ * in a fleet fight, see capitalfight.js: the fleet battles design, §6, "you cannot land: your capital is gone"), nor
+ * `closed` to everyone (the story's standoff, whose peace you keep from outside it: see standoff.js). One
  * aboard that stops keeping you throws you out; one jumping in carries you (a fleet battle opens with you aboard, see
  * the world's openBattle).
  */
-export const holdsAboard = (cap, side) => cap.alive && !cap.core && side !== null && cap.side === side;
+export const holdsAboard = (cap, side) => cap.alive && !cap.core && !cap.closed && side !== null && cap.side === side;
 
 /** Whether `cap` takes in a ship flying for `side`: one that holds it aboard (see holdsAboard), here (not still jumping in). */
 export const takesIn = (cap, side) => holdsAboard(cap, side) && !arriving(cap);

@@ -61,7 +61,7 @@ export const LIGHTER = Object.freeze({
 });
 
 /** The first of sectors 1, 4, 8 and 12 each boss can come at (see run.js BOSS_FROM), but the Organ's own first: where it is measured, and at 12. */
-export const SURVEY_FROM = Object.freeze({ carrier: 1, dreadnought: 1, leviathan: 4, arsenal: 4, stormfort: 4, maelstrom: 8, ghost: 8, ovarch: 8, prism: 8, ironmaw: 8, droneswarm: 8, organ: 6 });
+export const SURVEY_FROM = Object.freeze({ carrier: 1, dreadnought: 1, devilfish: 4, arsenal: 4, stormfort: 4, maelstrom: 8, ghost: 8, ovarch: 8, prism: 8, ironmaw: 8, droneswarm: 8, organ: 6 });
 
 /** Every order of shooting down the ships of `roles`. */
 export const killOrders = (roles) => (roles.length < 2 ? [[...roles]] : roles.flatMap((r) => killOrders(roles.filter((x) => x !== r)).map((rest) => [r, ...rest])));
@@ -141,7 +141,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
   /** How squarely `part` looks at `from`: the cosine of the line to it off its outward way. */
   const facing = (part, from) => _to.copy(from).sub(part.flight.position).normalize().dot(part.mount.up);
 
-  /** Whether to fly round the hull to where `part` faces it: one slow to turn, facing away (a leviathan brings its own round). */
+  /** Whether to fly round the hull to where `part` faces it: one slow to turn, facing away (a Devilfish brings its own round). */
   const turnedAway = (boss, part, f, coming) => part !== boss && part.mount?.up && !part.mount.free && ai.ROLE_STATS[boss.role].flight.yawRate < SLOW_TURN
     && facing(part, f.position) < (coming ? FACED_OWN[boss.role] ?? FACED : FACING_OWN[boss.role] ?? FACING);
 
@@ -178,7 +178,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
    * `first`: a role of its parts, shot off it before all else.
    * `mortal`: the ship keeps its own hull, and `died` says it fell first (`time` Infinity). `share`: what part of every
    * hit lands, for a pilot who dodges the rest (the scripted one never does), shots off a boss's mirrors too. `misses`: it does get out of an
-   * Organ's sound, but for this share of them it never notices (organkit.js); a `mortal` ship's `left` is the share of its hull it ends with. `order`: the roles of a split boss's ships, in the order they are shot down. `watch(sim, boss, t, doing)` each step; `doing`: whether it was getting `out` of a sound's way, breaking `away`, or firing (`fires`).
+   * Organ's sound, but for this share of them it never notices (organkit.js); `amos`: the old guard is called to help with the first shot (guardhelp.js); a `mortal` ship's `left` is the share of its hull it ends with. `order`: the roles of a split boss's ships, in the order they are shot down. `watch(sim, boss, t, doing)` each step; `doing`: whether it was getting `out` of a sound's way, breaking `away`, or firing (`fires`).
    */
   function fight(role, name, opts) {
     // A mirrored shot carries your own damage, not the sector's, so its part of `share` is taken off the mirror.
@@ -191,9 +191,9 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
     }
   }
 
-  function flown(role, name, { sector, seed = 1, guards = false, limit = 240, dt = 1 / 60, mortal = false, share = 1, first: kind = null, order = null, watch = null, misses = null }) {
+  function flown(role, name, { sector, seed = 1, guards = false, limit = 240, dt = 1 / 60, mortal = false, share = 1, first: kind = null, order = null, watch = null, misses = null, amos = false }) {
     const { level, side, loadout, ship } = typeof name === 'object' ? name : LOADOUTS[name] ?? LIGHTER[name];
-    const sim = world.createSim({ seed, environment: 'belt', bare: {}, ship: shipAt(level, side, ship), loadout: L.mergeLoadout(loadout), raiders: 'rogue' });
+    const sim = world.createSim({ seed, environment: 'belt', bare: amos ? { lamp: { came: false, armed: true, said: [], sure: true } } : {}, ship: shipAt(level, side, ship), loadout: L.mergeLoadout(loadout), raiders: 'rogue' });
     const scale = run.difficulty(sector);
     sim.difficulty = { ...scale, damage: scale.damage * share };
     sim.curve = sector; // a boss's own attacks grow with it
@@ -241,6 +241,12 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
       const out = misses !== null && boss.role === 'organ' ? offTheSound(sim, boss, mind, dt, { hears: HEARS, stays: STAYS, misses, seed }) : null;
       if (out && gap < clear) out.add(offHull(boss, f.position, _to)).normalize();
       if (first < 0 && fire && !come && !out) first = t;
+      if (amos && first >= 0 && !sim.guardHelp.carried.lamp.came) { // he is called as the fight begins, by a hull that is low for that step alone
+        const whole = d.hull;
+        d.hull = 0.2 * d.hullMax;
+        sim.guardHelp.step(0);
+        d.hull = whole;
+      }
       const before = d.hull + d.shield;
       sim.step(dt, {
         aimDir: out ?? (away ? round(f, _aim, mind.side) : _aim), aimUp: flight.upOf(f.quaternion, _to), throttle: out || away || come || gap > hold ? 1 : -1, boost: come,

@@ -1,14 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera, Vector3 } from 'three';
-import { KINDS, comingIn } from '../src/audio/arrivals.js';
+import { comingIn } from '../src/audio/arrivals.js';
 import { createAudio } from '../src/audio/audio.js';
 import { createRng } from '../src/core/rng.js';
 import { createHearing } from '../src/audio/hearing.js';
 import { BUSES, DUCKS, createMix } from '../src/audio/mix.js';
 import { levelOf } from '../src/audio/sheet.js';
 import { SOUNDS } from '../src/audio/sounds.js';
-import { FOES } from '../src/audio/fight.js';
+import { ALSO, EARLY, WAYS } from './soundways.js';
 import { SOUND_OF, WEAPON_SOUNDS } from '../src/audio/weapons.js';
 import { fakeContext, fakeTimer } from './audiokit.js';
 import { battleSector, fly, launched } from './battlekit.js';
@@ -83,6 +83,14 @@ test('a sound that is over is unplugged once its last fade is out, and one still
   assert.equal(long.to.length, 1);
   mix.open('hits', 9, 1); // on whatever bus the next one is
   assert.equal(long.to.length, 0);
+});
+
+test('what plays of one that is gone ends with it, and nothing else does', () => {
+  const { mix } = mixed(), theirs = mix.open('warn', 0, 5, { of: 7 }), other = mix.open('warn', 0, 5, { of: 8 }), nobody = mix.open('ships', 0, 5);
+  mix.cut(7, 1);
+  assert.equal(mix.playing(1, 'warn'), 1);
+  mix.open('hits', 2, 1);
+  assert.deepEqual([theirs, other, nobody].map((s) => s.to.length), [0, 1, 1]);
 });
 
 test('each kind of moment turns down what gives way to it, and that comes back', () => {
@@ -201,7 +209,7 @@ test("where a sound comes from follows the camera's right, and it does not leap 
   assert.equal(heard(new Vector3(0, 0, 500)).near, 1);
   assert.equal(heard(new Vector3(0, 0, -500)).near, 0);
   assert.equal(heard(new Vector3(0, 0, -500), { least: 0.3 }).near, 0.3);
-  assert.deepEqual({ ...heard(new Vector3(0, 0, 500), { level: 0.4 }) }, { near: 1, side: 0, level: 0.4, theirs: true });
+  assert.deepEqual({ ...heard(new Vector3(0, 0, 500), { level: 0.4 }) }, { near: 1, side: 0, level: 0.4, theirs: true, of: null });
 });
 
 test("the same gun is on your bus when it is yours, and on everyone's when it is not", () => {
@@ -239,11 +247,10 @@ test("a penetration missile's breach is heard on every ship it chains to, all se
 });
 
 test('every sound is over when it says it is, so its bus counts it right', () => {
-  const ways = { gustTell: [[1.5]], glassNote: [[1.4, false], [1.8, true]], glassShot: [[false], [true]], boostTell: [[1.5]], lockingUp: [[5]], frameBlows: [[true], [false]], groundTell: [[1.5], [2]], gasLaid: [[0.9], [1.5]], satelliteSeeks: [[0.5], [0.1]], satelliteAims: [[0.5], [0.9]], hornsSwell: [['chord'], ['horns'], ['satellites']], soundLeaves: [[true], [false]], soundNears: [[0], [5]], hullRings: [[1], [6]], boltStrikes: [[true], [false]], ringSpins: [[3]], furnaceSwells: [[1.6]], furnaceRoar: [[1.6]], ghostRises: [[1.2]], swarmHum: [[{ seconds: 1, share: 1, from: 1, to: 1 }], [{ seconds: 0.4, share: 0.2, from: 1, to: 1.5 }]], wallLights: [[1]], spearDraws: [[1.3]], spearRoars: [[true], [false]], cageCloses: [[0, false], [1, true]], burstDives: [[false], [true]], rackEmpties: [[0.91]], swarmStops: [[false], [true]], foe: Object.keys(FOES).map((kind) => [kind]), hit: [['shield', 'strong'], ['light'], ['creature'], ['light', 'weak'], ['armoured', 'sealed'], ['creature', 'strong']], hitYou: [[true], [false]], explosion: [[0.5], [4], [12], [30], [66]], killed: [[false], [true]], tell: [[0.5], [1.6], [6]], inbound: [['compact'], ['hegemony'], ['bloom'], ['rogue']], stand: [['compact'], ['bloom']], snared: [['compact'], ['hegemony'], ['rogue']], breach: [[0], [2]], boost: [[true]], arrival: Object.keys(KINDS).flatMap((kind) => ['compact', 'hegemony', 'rogue', 'bloom'].map((side) => [kind, side])), departure: [['ship'], ['capital']], lockTick: [[1]], lockWarn: [[1]], missileWarn: [[true]], sacTell: [[1.6]], orbsDrawn: [[1.5]], beamLines: [[0], [9]], acidGulp: [['single'], ['fan'], ['string'], ['ring'], ['curtain']], lungeTell: [[1.1]], hail: [['compact'], ['hegemony']], pickup: [['hull']], levelUp: [[2], [3], [4], [5]], rankUp: [['compact'], ['hegemony'], ['bloom']], tendrilCreak: [[0], [1]] };
-  for (const [name, { takes }] of Object.entries(WEAPON_SOUNDS)) if (takes) ways[name] = [[0], [1]];
   for (const [name, { dur, takes }] of Object.entries(SOUNDS)) {
-    assert.equal(ways[name] !== undefined, takes > 0, `${name}: a sound with arguments wants them here`);
-    for (const args of ways[name] ?? [[]]) {
+    const ways = [...Object.entries(WAYS[name] ?? {}).filter(([label]) => !EARLY[name]?.includes(label)).map(([, args]) => args), ...(ALSO[name] ?? [])];
+    assert.equal(ways.length > 0, takes > 0, `${name}: a sound with arguments wants them in tests/soundways.js`);
+    for (const args of ways.length ? ways : [[]]) {
       const fake = fakeContext(), audio = createAudio(fake.Ctx, { volume: ON, ...fakeTimer() });
       audio.resume();
       fake.nodes.length = 0;

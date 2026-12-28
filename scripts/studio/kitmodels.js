@@ -1,33 +1,50 @@
 // Every model the game draws with the ship kit, as the check reads one (check.js): what draws it, and how the studio
 // stands it to measure how light it reads (`show`, stage.js).
 import { createRng } from '../../src/core/rng.js';
+import { DROPSHIP_PAINTS } from '../../src/gen/palettes.js';
 import { planShip } from '../../src/gen/shipplan.js';
 import { BOSS_DRAW } from '../../src/gen/shipkit/bosses.js';
 import { VEHICLES } from '../../src/gen/shipkit/convoy.js';
 import { ATTACKERS } from '../../src/gen/shipkit/vehicles.js';
 import { CREATURES, NESTLINGS } from '../../src/gen/shipkit/bloomground.js';
+import { DROPSHIPS, UNIT } from '../../src/gen/shipkit/dropships.js';
 import { DRAW } from '../../src/gen/shipkit/ships.js';
 import { PRIMARIES, SECONDARIES, arm } from '../../src/gen/shipkit/arsenal.js';
 import { DRAW_CRUISER } from '../../src/gen/shipkit/cruisers.js';
+import { FLAME, GUN_PAINT, UNIT as GUN_UNIT, drawHalf } from '../../src/gen/shipkit/twoguns.js';
 import { GROUND } from '../../src/gen/shipkit/ground.js';
 import { DRAW_GUARD } from '../../src/gen/shipkit/guards.js';
 import { drawGun, fitGun } from '../../src/gen/shipkit/guns.js';
 import { STOLEN_MODELS } from '../../src/gen/shipkit/grafter.js';
 import { SMOKE_PITCH } from '../../src/gen/shipkit/smokegun.js';
+import { CRADLE_MOUNT, WARDEN_MOUNT } from '../../src/gen/shipplan.js';
+import { TOPS } from '../../src/gen/gasworks.js';
+import { FLOATS } from '../../src/gen/shipkit/gasfloats.js';
+import { drawLighter, drawWorks } from '../../src/gen/shipkit/gasworks.js';
 import { RELIC_SHAPES } from '../../src/gen/shipkit/relics.js';
 import { RAIDER_ROLES, buildersFor, drawRaider, layoutsOf } from '../../src/gen/shipkit/raiders.js';
 import { ARSENAL } from '../../src/gen/warships/arsenal.js';
+import { DIVERS } from '../../src/gen/divers/index.js';
+import { FORTS } from '../../src/gen/forts/index.js';
+import { WALKER_DESIGNS, WALKER_ROOM } from '../../src/gen/walkers/index.js';
 import { CARRIERS } from '../../src/gen/warships/carrier.js';
 import { ORGAN } from '../../src/gen/warships/organ.js';
 import { ORGAN_RACKS, ROWS } from '../../src/gen/warships/organracks.js';
 import { ORGAN_SATS } from '../../src/gen/warships/organsats.js';
+import { CRESCENT } from '../../src/gen/warships/crescent.js';
 import { OVARCH } from '../../src/gen/warships/ovarch.js';
 import { MAELSTROM } from '../../src/gen/warships/maelstrom.js';
 import { DREADNOUGHTS } from '../../src/gen/warships/dreadnought.js';
+import { DEVILFISH } from '../../src/gen/warships/devilfish.js';
+import { GATE } from '../../src/gen/warships/gate/gate.js';
 import { GHOST } from '../../src/gen/warships/ghost.js';
 import { PRISM, PRISM_SHIPS } from '../../src/gen/warships/prism.js';
 import { COMMAND_UNIT, DRONE_UNIT, LAUNCH_SHIP, SWARM_PAINT, SWARM_PAINTS, drawCommand, drawDrone } from '../../src/gen/warships/swarm.js';
+import { PIECES } from '../../src/sim/pieces.js';
 import { hardware, specOf } from '../../src/render/kitbuild.js';
+
+/** Kit `k` with nothing drawn on its moving parts `names`. */
+const less = (k, names) => ({ ...k, get fine() { return k.fine; }, move: (at, pose, draw, o) => (names.includes(o?.name) ? undefined : k.move(at, pose, draw, o)) });
 
 const loadout = (primary, secondaries = []) => ({ primary: { id: primary, level: 5 }, secondaries: secondaries.map((id) => ({ id, level: 5 })) });
 
@@ -54,7 +71,17 @@ function raiderShow(role, side, alt) {
   return { kind: 'raider', role, side, alt };
 }
 
-const DESIGNS = Object.keys(DRAW);
+/** The Starwake, its breath and its wounds' plates taken through their travel as well: bare, then with every primary and every secondary there is, four at a time. */
+const PLATES = { travel: { breath: [0, 2], tornR: [0, 6], tornL: [0, 6] }, base: { breath: 0, tornR: 0, tornL: 0 } };
+const STARWAKES = [
+  { ...yours('starwake'), ...PLATES },
+  ...Object.keys(PRIMARIES).map((id, i) => {
+    const all = Object.keys(SECONDARIES), four = [0, 1, 2, 3].map((n) => all[(i + n * 2) % all.length]);
+    return { ...yours('starwake', { ...loadout(id, four), secondarySlots: 4, shield: { id: 'bulwark' }, moduleSlots: 3, modules: [{ id: 'drone' }, { id: 'coolant' }, { id: 'repair' }] }), ...PLATES, name: `starwake with ${id}, ${four.join(', ')}` };
+  }),
+];
+
+const DESIGNS = Object.keys(DRAW).filter((id) => id !== 'starwake');
 const FITTED = { ...loadout('rail', ['seeker', 'mines']), shield: { id: 'bulwark' }, moduleSlots: 2, modules: [{ id: 'drone' }, { id: 'coolant' }] };
 
 /** A turret's barrels run back into its house as they fire and lift, and its house turns down in its ring: as the check names them, by the height of each hinge. */
@@ -69,6 +96,9 @@ const turns = (house, barrels, { ring = true, dips = false } = {}) => {
 
 /** What is meant to stand free, or to pass into what it rides: by model, each part by the name the check gives it, and why. */
 const MEANT = {
+  // What the living hull left on, or has of, his left blades is drawn on those alone; the blade itself, and its hinge, are counted with the right one.
+  'oldguard rogue': [{ kind: 'carried', part: 'moving part 16 (hinge -0.42, 0.19, -0.1)', why: 'the weld on his upper left blade' }],
+  'oldguard rogue other layout': ['16 (hinge -0.42, 0.19, -0.1)', '17 (hinge -0.44, -0.11, -0.1)'].map((n) => ({ kind: 'carried', part: `moving part ${n}`, why: 'the living hull on his left blades' })),
   'turret pd compact': turns(-0.42, 1.69), 'turret pd hegemony': turns(-0.42, 1.69),
   'turret heavy compact': turns(1.37, 3.92, { ring: false, dips: true }), 'turret heavy hegemony': turns(1.37, 3.92, { dips: true }),
   'creature spitter': [
@@ -102,7 +132,7 @@ const GUNS = [['pd', 'pdturret'], ['heavy', 'terracegun']].flatMap(([kind, role]
 }));
 
 /** By defence, how far its guns are ever laid, where that is less than the check would try. */
-const LAID = { rocketcarrier: { turretPitch: [0.1, 1.31] }, smokegun: { turretPitch: [SMOKE_PITCH, SMOKE_PITCH] }, anvil: { turretPitch: [-1.4, 0.12] } };
+const LAID = { grazer: { turretYaw: CRADLE_MOUNT.yaw, turretPitch: CRADLE_MOUNT.pitch }, warden: { turretPitch: WARDEN_MOUNT.pitch }, rocketcarrier: { turretPitch: [0.1, 1.31] }, smokegun: { turretPitch: [SMOKE_PITCH, SMOKE_PITCH] }, anvil: { turretPitch: [-1.4, 0.12] } };
 
 /** What passes into another part on purpose in an attacker's vehicle. */
 const into = (part, over, why) => ({ kind: 'cuts', part: `moving part ${part}`, into: over && `moving part ${over}`, why });
@@ -113,10 +143,22 @@ const RUNS_IN = {
   'compact siegegun': [{ kind: 'cuts', part: 'moving part 4 (hinge 0, 4, 4.6)', into: 'the hull', why: 'the breech sinks into the well between its cheeks as the barrel rises' }],
   'compact flaktank': [into('2 (hinge 0, 5.1, 1.6)', '0 (hinge 0, 3.2, 1.6)', 'the tail of each wing dips past the turret as the barrels rise')],
 };
+const LOWS = Object.fromEntries(['hegemony', 'compact'].map((side) => { const { push, crouch, size } = ATTACKERS[`${side} stalker`].rig; return [side, [-push * size, 1.1 * crouch * size]]; }));
 const STILL = { turretYaw: [0, 0], turretPitch: [0, 0] };
-
+/** The Gate: what is left out of its swallowed ships, and what of it hangs or flies on nothing. */
+const GATE_MEANT = [
+  ...[0, 2, 4].flatMap((i) => [
+    ...[['ship', ['hull', 'plate', 'box', 'drum', 'other', ...(i === 2 ? [] : ['rod'])]], ['bow', ['hull', 'plate', 'box', 'drum', 'rod', 'other']], ['bow light', ['rod', 'other']], ['sheath', i === 4 ? ['rod', 'other'] : ['rod']]].flatMap(([of, shapes]) => shapes.map((shape) => ({ kind: 'flat', part: `${shape} of ship${i} ${of} ${i}`, why: 'what of the warship lies in the living hull, or on the other side of its cut, is left out' }))),
+  ]),
+  { kind: 'carried', part: 'hood03 hood 03', why: 'the hoods run out along each other, each from under the last' },
+  ...['carried', 'loose'].map((kind) => ({ kind, part: 'heart heart', why: 'hangs in the light behind the door, on nothing' })),
+  ...[0, 1, 2, 3, 4, 5].map((i) => ({ kind: 'carried', part: `arc${i} arc ${i % 2 ? 'horned' : 'held'}`, why: 'the ring breaks: its arcs fly on their own engines' })),
+  { kind: 'loose', part: 'coat coat', why: 'a speck in the middle of the hole till it grows' }, { kind: 'cuts', part: 'coat coat', into: 'body throat', why: 'its coat grows out of the throat' },
+  ...[0, 1, 2, 3, 4, 5].flatMap((j) => { const petal = `petal${j} petal ${j % 2 ? 'plum' : 'bone'}`; return [{ kind: 'cuts', part: 'coat coat', into: petal, why: 'a blade stands in the coat' }, { kind: 'carried', part: petal, why: 'grown into a blade, it stands in the coat' }]; }),
+];
 const ALL = [
   ...DESIGNS.map((id) => yours(id)),
+  ...STARWAKES,
   { ...yours('wayfarer', FITTED), name: 'wayfarer with a shield and modules' },
   ...Object.keys(PRIMARIES).map((id) => weapon(`gun ${id}`, id, [])),
   ...Object.keys(SECONDARIES).map((id) => weapon(`secondary ${id}`, 'pulse', [id])),
@@ -127,23 +169,38 @@ const ALL = [
     travel: LAID[role],
     show: raiderShow(role, side, alt),
   })))),
+  // The two that pieces are shot off (sim/pieces.js), with all of them gone: what is left must stand by itself.
+  ...Object.entries(PIECES).flatMap(([role, { list }]) => buildersFor(role).flatMap((side) => layoutsOf(role).map((alt) => ({
+    name: `stripped ${side} ${role}${alt ? ' abreast' : ''}`,
+    draw: (k) => drawRaider(less(k, list.map((p) => p.name)), { role, side, alt }),
+    show: raiderShow(role, side, alt),
+  })))),
   ...GUNS,
+  ...['compact', 'hegemony'].map((side, i) => ({ name: `two guns ${side}`, draw: (k) => drawHalf(k, i), unit: GUN_UNIT, palette: GUN_PAINT[i], flame: FLAME, base: { act: 1 }, allow: [{ kind: 'carried', part: 'light', why: 'a ring of light that runs along round the coils' }], poses: { Folded: { act: 0 }, 'As it fires': { act: 1, kick: 1, recoil: 1, feed: 0.5 } } })),
   ...Object.entries(DRAW_CRUISER).map(([id, draw]) => ({ name: `cruiser ${id}`, draw, show: { kind: 'cruiser', id } })),
   ...Object.entries(DRAW_GUARD).flatMap(([side, kinds]) => Object.entries(kinds).map(([kind, draw]) => ({ name: `guard ${side} ${kind}`, draw, show: { kind: 'guard', side, id: kind } }))),
+  ...TOPS.map((top) => ({ name: `gas ${top}`, draw: (k) => drawWorks(k, top) })),
+  { name: 'gas lighter', draw: drawLighter },
+  ...Object.entries(FLOATS).map(([kind, draw]) => ({ name: `gas ${kind}`, draw })),
   ...Object.entries(RELIC_SHAPES).map(([id, draw]) => ({ name: `relic ${id}`, draw, ground: 0 })),
-  ...Object.entries(GROUND).filter(([id]) => !VEHICLES[id] && !ATTACKERS[id]).map(([id, { draw }]) => ({ name: `defence ${id}`, draw, ground: 0, travel: LAID[id] })),
+  ...Object.entries(GROUND).filter(([id]) => !VEHICLES[id] && !ATTACKERS[id]).map(([id, { draw, field }]) => ({ name: `defence ${id}`, draw, ground: 0, travel: LAID[id] ?? (field ? (id.endsWith('falls') ? { falls: [0, 1] } : { left: [0, 20], door0: [0, 1], door1: [0, 1], door2: [0, 1], clock: [0, 6] }) : undefined) })),
   ...Object.entries(VEHICLES).map(([name, { draw }]) => ({ name: `convoy ${name}`, draw, ground: 0 })),
   ...Object.entries(ATTACKERS).map(([id, { draw, laid, kind, side }]) => ({ name: `attacker ${id}`, draw, ground: 0, allow: RUNS_IN[id],
     travel: { turretYaw: kind === 'siegegun' ? [0, 0] : [-3.1, 3.1], turretPitch: laid, ...(kind === 'flaktank' && { jab: [0, 1] }), ...(kind === 'stalker' && { jab: [0, 1], walk: [0, 6], stride: [0, 1], jet: [0, 1] }) } })),
-  ...[['packed', { tuck: [0, 1] }], ['low', { low: [0, 1] }]].map(([name, dial]) => ({ name: `attacker hegemony stalker ${name}`, draw: ATTACKERS['hegemony stalker'].draw, ground: 0, travel: { ...STILL, ...dial } })),
+  ...['hegemony', 'compact'].flatMap((side) => [
+    ['folded', { tuck: [0, 1], jet: [0, 1] }], ['sunk', { low: LOWS[side], jet: [0, 1] }],
+    ...['down', 'up'].map((way, i) => [`walking, its guns ${way}`, { walk: [0, 6], turretYaw: [-3.1, 3.1] }, { stride: 1, turretPitch: ATTACKERS[`${side} stalker`].laid[i] }]),
+  ].map(([name, dials, base]) => ({ name: `attacker ${side} stalker ${name}`, draw: ATTACKERS[`${side} stalker`].draw, ground: 0, base, travel: { ...STILL, ...(base && { turretPitch: [base.turretPitch, base.turretPitch] }), ...dials } }))),
   ...Object.entries(CREATURES).map(([name, { draw }]) => ({ name: `creature ${name}`, draw, ground: 0 })),
   ...Object.entries(NESTLINGS).map(([name, draw]) => ({ name: `nest ${name}`, draw, ground: 0 })),
+  ...Object.entries(DROPSHIPS).map(([side, { draw }]) => ({ name: `lander ${side}`, draw, unit: UNIT, palette: DROPSHIP_PAINTS[side], travel: { turretPitch: [-0.2, 1.2] }, poses: { Flying: { act: 0 }, 'Its engines up, its legs out': { act: 0.5 }, Landed: { act: 1 } } })),
   { name: 'arsenal', warship: ARSENAL, show: { kind: 'warship', id: 'arsenal' } },
   ...[1, 2, 3].map((n) => ({ name: `carrier ${n}`, warship: CARRIERS[n], show: { kind: 'warship', id: `carrier ${n}` } })),
   { name: 'organ', warship: ORGAN, show: { kind: 'warship', id: 'organ' }, allow: ['other', 'box', 'rod'].map((part) => ({ kind: 'flat', part, why: 'all of it buried in the hull, and left out (organparts.js buriedIn)' })).concat({ kind: 'inside-out', part: 'the hull', why: 'open where a face nobody sees is left out, which reads as its back' }) },
   { name: 'organ satellites', warship: ORGAN_SATS, allow: [1, 2, 3, 4, 5].map((n) => ({ kind: 'loose', part: `sat-${n}`, why: 'six that fly apart, in one drawing' })) },
   { name: 'organ racks', warship: ORGAN_RACKS, allow: [...ROWS, 'ladders'].map((part) => ({ kind: 'loose', part, why: 'guards that hang apart, their diamonds free between their prongs, on ladders the fort\'s own roof holds' })) },
   { name: 'ovarch', warship: OVARCH, show: { kind: 'warship', id: 'ovarch' }, allow: [{ kind: 'cuts', part: 'bays', why: 'its sacs swell out through the dark wall they lie in' }] },
+  { name: 'crescent', warship: CRESCENT },
   { name: 'maelstrom', warship: MAELSTROM, show: { kind: 'warship', id: 'maelstrom' }, allow: [
     ...[1, 2, 3].map((n) => ({ kind: 'loose', part: `clamp-${n} (wrecked)`, why: 'torn plate flung out of its wound' })),
     ...[1, 2, 3, 4, 5, 6].map((n) => ({ kind: 'loose', part: `turret-${n} (wrecked)`, why: 'torn plate flung out of its well' })),
@@ -153,7 +210,12 @@ const ALL = [
   ...Object.entries(PRISM_SHIPS).map(([id, warship]) => ({ name: `prism ${id}`, warship, show: { kind: 'warship', id } })),
   ...['compact', 'hegemony'].flatMap((side) => [['drone', drawDrone, DRONE_UNIT], ['command drone', drawCommand, COMMAND_UNIT]].map(([name, draw, unit]) => ({ name: `${name} ${side}`, draw, unit, paints: { ...SWARM_PAINT, ...SWARM_PAINTS[side] } }))),
   { name: 'launchship', warship: LAUNCH_SHIP, show: { kind: 'warship', id: 'launchship' } },
+  { name: 'devilfish', warship: DEVILFISH, show: { kind: 'warship', id: 'devilfish' } },
+  { ...GATE, allow: GATE_MEANT },
   { name: 'ghost', warship: GHOST, show: { kind: 'warship', id: 'ghost' }, tone: { bright: 35, dim: 27 } }, // slate, darker than most, but always seen when it is not veiled
+  ...Object.entries(WALKER_DESIGNS).flatMap(([id, { body, leg }]) => [{ name: `walker ${id}`, walker: id, ground: 0, size: WALKER_ROOM[id] }, { name: `walker ${id} body`, warship: body }, { name: `walker ${id} leg`, warship: leg }]),
+  ...Object.entries(FORTS).map(([side, warship]) => ({ name: `sky fortress ${side}`, warship })),
+  ...Object.entries(DIVERS).map(([side, warship]) => ({ name: `diver ${side}`, warship })),
   ...[1, 2, 3].map((n) => ({ name: `dreadnought ${n}`, warship: DREADNOUGHTS[n], show: { kind: 'warship', id: `dreadnought ${n}` } })),
 ];
 

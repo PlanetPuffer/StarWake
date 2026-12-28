@@ -1,5 +1,7 @@
 // Your base drawn from a state (src/render/base.js, src/render/base/): any mix of what may stand there, only what changed
 // drawn again, and the land kept from one view of the hangar to the next.
+import { berthOf } from '../src/gen/baseberths.js';
+import { berthsIn, createParked } from '../src/render/base/parked.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -11,6 +13,7 @@ import { BASE_STATES } from '../src/render/base/showing.js';
 import { inOneGo } from '../src/core/steps.js';
 import { FREE_START, ON_STRIP, STRIP_VIEW, buildBase } from '../src/render/base.js';
 import { createView } from '../src/render/view.js';
+import { createDayClock } from '../src/core/dayclock.js';
 import { createSim } from '../src/sim/world.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 
@@ -71,7 +74,7 @@ test('each thing changes only the piece it is drawn in', () => {
 });
 
 test('a purchase or another ship in the hangar makes no terrain and keeps the land; a run frees it', () => {
-  const { gfx, passes, lose } = stubGfx(), base = inOneGo(buildBase(gfx)), once = passes.length; // the clouds' own pictures (skybake.js)
+  const { gfx, passes, lose } = stubGfx(), base = inOneGo(buildBase(gfx, createDayClock())), once = passes.length; // the clouds' own pictures (skybake.js)
   const hangar = (ship) => { const sim = createSim({ seed: 3, tuning: { ...TUNING_DEFAULTS }, ship }); sim.player.flight.position.set(...ON_STRIP.position); const view = createView(sim, gfx, base); view.frame(0, 1, sim.player.flight.quaternion); return view; };
   base.show(FREE_START);
   const own = new Set(passes.slice(once));
@@ -103,7 +106,7 @@ test('a purchase or another ship in the hangar makes no terrain and keeps the la
 });
 
 test('the land round a view can be made at once, where View city left it elsewhere', () => {
-  const { gfx } = stubGfx(), base = inOneGo(buildBase(gfx)), camera = new THREE.PerspectiveCamera();
+  const { gfx } = stubGfx(), base = inOneGo(buildBase(gfx, createDayClock())), camera = new THREE.PerspectiveCamera();
   base.show(FREE_START);
   camera.position.set(-1500, 500, -1500);
   base.update(0, camera, 'high');
@@ -113,7 +116,7 @@ test('the land round a view can be made at once, where View city left it elsewhe
 });
 
 test("the picture lost while the base's own are being painted, or the painting left halfway: they are whole after", () => {
-  const { gfx, passes, lose } = stubGfx(), base = inOneGo(buildBase(gfx)), once = passes.length;
+  const { gfx, passes, lose } = stubGfx(), base = inOneGo(buildBase(gfx, createDayClock())), once = passes.length;
   const painted = []; // each strip as it was drawn: its picture, how wide, and whether the smaller copies were made
   const { render } = gfx.renderer;
   gfx.renderer.render = function (...a) { render.apply(this, a); const t = this.target; if (t) painted.push({ t, wide: t.scissorTest ? t.scissor.z : t.width, mips: t.texture.generateMipmaps }); };
@@ -133,9 +136,9 @@ test("the picture lost while the base's own are being painted, or the painting l
 test('a purchase stood in steps and overtaken by the next, or by a run, is whole all the same', () => {
   const walled = { ...FREE_START, walls: { 2: { level: 1 } } }, more = { ...walled, walls: { 2: { level: 1 }, 5: { level: 2 } } };
   const meshes = (base) => { let n = 0; base.object.traverse((o) => { if (o.isMesh) n++; }); return n; };
-  const fresh = (state) => { const base = inOneGo(buildBase(stubGfx().gfx)); base.show(state); return meshes(base); };
+  const fresh = (state) => { const base = inOneGo(buildBase(stubGfx().gfx, createDayClock())); base.show(state); return meshes(base); };
   for (const finish of [(base) => base.show(more), (base) => { base.finish(); base.show(more); }]) {
-    const base = inOneGo(buildBase(stubGfx().gfx));
+    const base = inOneGo(buildBase(stubGfx().gfx, createDayClock()));
     base.show(FREE_START);
     const steps = base.showing(walled);
     steps.next(); // its old section of wall is gone and the new not yet there
@@ -144,10 +147,102 @@ test('a purchase stood in steps and overtaken by the next, or by a run, is whole
     assert.ok(steps.next().done, 'the steps overtaken have nothing left to do');
   }
   for (const overtake of [(base) => base.rest(), (base) => base.solids()]) {
-    const base = inOneGo(buildBase(stubGfx().gfx));
+    const base = inOneGo(buildBase(stubGfx().gfx, createDayClock()));
     base.show(FREE_START);
     base.showing(walled).next();
     overtake(base);
     assert.equal(base.state, walled);
   }
+});
+
+test('Low or High chosen in a flight over the base hides nothing that is solid, nor shows what is not', () => {
+  const { gfx } = stubGfx(), base = inOneGo(buildBase(gfx, createDayClock())), camera = new THREE.PerspectiveCamera();
+  const stands = (quality) => { gfx.quality = quality; base.update(0, camera, quality); let n = 0; base.object.traverseVisible((o) => { if (o.isMesh && o.castShadow && o.receiveShadow && !o.isInstancedMesh) n++; }); return n; };
+  const moves = () => ['movers', 'water', 'birds'].filter((name) => { let seen = false; base.object.traverseVisible((o) => { seen ||= o.name === name; }); return seen; }).length;
+  const taking = (quality) => { gfx.quality = quality; inOneGo(base.solids()); };
+  gfx.quality = 'high';
+  base.show(FREE_START);
+  taking('high');
+  const whole = stands('high');
+  assert.equal(stands('low'), whole, 'the lift is gone from sight but not from the way');
+  taking('low');
+  const bared = stands('low');
+  assert.ok(bared < whole, 'on Low there is no lift');
+  assert.equal(stands('high'), bared, 'a lift that is not solid');
+  assert.equal(moves(), 0, 'cars and water without their lift and spout');
+  base.show(FREE_START); // back in the hangar
+  assert.equal(stands('high'), whole);
+  assert.equal(moves(), 3);
+  assert.equal(stands('low'), bared, 'chosen there, it is seen at once');
+  assert.equal(moves(), 0);
+});
+
+test('the light and its shadows go with the hour, and while that stands still nothing is drawn again', () => {
+  const { gfx } = stubGfx(), clock = createDayClock(), base = inOneGo(buildBase(gfx, clock)), camera = new THREE.PerspectiveCamera(), { shadowMap } = gfx.renderer;
+  const drawn = (hour) => { clock.set(hour); shadowMap.needsUpdate = false; base.update(0, camera, 'high'); return shadowMap.needsUpdate; };
+  const sun = () => { let light; base.object.traverse((o) => { if (o.isDirectionalLight) light = o; }); return light; };
+  base.show(FREE_START);
+  assert.equal(drawn(12), true, 'what casts was just made');
+  const noon = [sun().intensity, base.fog.color.getHex()];
+  assert.equal(drawn(12), false, 'the hangar: the hour stands still');
+  assert.equal(drawn(12.002), true, 'some frames later in play');
+  assert.equal(drawn(0), true);
+  assert.ok(sun().intensity < noon[0] / 2 && sun().intensity > 0 && base.fog.color.getHex() !== noon[1], 'moonlight');
+  assert.deepEqual(base.foes, { dark: 1, pale: 1 });
+  assert.ok(base.smoke.tone.r < 0.6 && new THREE.Color(base.cloud).r < 0.6, 'smoke and the cloud you climb into are dark too');
+  assert.equal(drawn(0.5), false, 'the moonlight stands still');
+  base.show({ ...FREE_START, walls: { 2: { level: 1 } } });
+  assert.equal(drawn(0.5), true, 'something new casts a shadow');
+  base.topple(0.3);
+  assert.equal(drawn(0.5), true, 'and the tower as it falls');
+  assert.equal(drawn(12), true);
+  assert.deepEqual([sun().intensity, base.fog.color.getHex()], noon, 'and noon is as it was');
+  assert.deepEqual(base.foes, { dark: 0, pale: 0 });
+  assert.deepEqual([base.smoke.tone.toArray(), base.cloud], [[1, 1, 1], '#ffffff']);
+  base.rest(); // in space, while the hour goes on
+  base.show(FREE_START);
+  assert.equal(drawn(0), true);
+  assert.ok(sun().intensity < noon[0] / 2, 'night when you are back');
+});
+
+test('every ship bought stands at its berth, all in two draws at most, and one that is up is left out of them', () => {
+  const lots = { l5: { id: 'hangar', level: 3 } }, ships = Array.from({ length: 16 }, (_, i) => ({ ship: ['wayfarer', 'gunship', 'interceptor', 'nightjar'][i % 4], level: 1 + (i % 3), look: i, i, berth: i, ...(i % 5 === 0 && { broken: true }) }));
+  const none = inOneGo(createParked({ ships: [], lots }));
+  assert.equal(none.meshes.length, 0);
+  const parked = inOneGo(createParked({ ships, lots })), drawn = () => parked.meshes.reduce((n, m) => n + (m.visible ? m.geometry.drawRange.count === Infinity ? m.geometry.index.count : Math.min(m.geometry.index.count, m.geometry.drawRange.count) : 0), 0);
+  assert.equal(parked.meshes.length, 2, 'the whole and the burnt');
+  const stands = ships.map(() => true), near = (mesh, [x, y, z]) => { // some of it drawn within a ship's length of that berth
+    const p = mesh.geometry.attributes.position, { index, drawRange } = mesh.geometry;
+    for (let k = 0; mesh.visible && k < Math.min(index.count, drawRange.count); k += 3) { const v = index.getX(k); if (Math.hypot(p.getX(v) - x, p.getY(v) - y, p.getZ(v) - z) < 4) return true; }
+    return false;
+  };
+  parked.only(stands);
+  const all = drawn();
+  berthsIn({ ships }).forEach((b, i) => assert.equal(parked.meshes.filter((m) => near(m, b.berth.at)).length, 1, `ship ${i} stands`));
+  stands[3] = false;
+  parked.only(stands);
+  assert.ok(drawn() < all && !parked.meshes.some((m) => near(m, berthOf(3).at)), 'its place is empty');
+  stands[3] = true;
+  parked.only(stands);
+  assert.equal(drawn(), all);
+});
+
+test('drawn anew in a fight, as one of them breaks, the ships that fly are at no berth for a frame either, and no step makes more than one of them', () => {
+  const lots = { l5: { id: 'hangar', level: 3 } }, state = { ...BASE_STATES.fight, lots, fight: true, ships: Array.from({ length: 12 }, (_, i) => ({ ship: 'wayfarer', level: 1, look: i, i, berth: i })) };
+  const base = inOneGo(buildBase(stubGfx().gfx, createDayClock())), stands = state.ships.map((_, i) => i > 7);
+  base.show(state);
+  const [x, y, z] = berthOf(0).at, shipAt = () => {
+    let found = false;
+    base.object.traverse((m) => {
+      const p = m.geometry?.attributes.position, index = m.geometry?.attributes.slot && m.geometry.index; // (a ship's alone have slots)
+      for (let k = 0; index && m.visible && k < Math.min(index.count, m.geometry.drawRange.count); k += 3) { const v = index.getX(k); if (Math.hypot(p.getX(v) - x, p.getY(v) - y, p.getZ(v) - z) < 4) found = true; }
+    });
+    return found;
+  };
+  assert.ok(shipAt());
+  base.standing(stands);
+  assert.ok(!shipAt());
+  let steps = 0;
+  for (const _ of base.showing({ ...state, ships: state.ships.map((s, i) => (i === 9 ? { ...s, broken: true } : s)) })) { steps++; assert.ok(!shipAt(), `step ${steps}`); }
+  assert.ok(steps >= state.ships.length, `${steps} steps`);
 });

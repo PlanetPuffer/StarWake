@@ -14,7 +14,7 @@ import { battleSector, fly } from './battlekit.js';
 import { DT, arena, controls, dartAhead } from './simkit.js';
 import { BUZZ_TELL, ROLE_STATS, TOWER_AIM } from '../src/sim/ai.js';
 import { BEAMS } from '../src/sim/boss.js';
-import { GEYSER_TELL, GUST_TELL, ROCK_TELL } from '../src/sim/hazards.js';
+import { BOLT_TELL, GEYSER_TELL, GUST_TELL, ROCK_TELL } from '../src/sim/hazards.js';
 
 const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 const route = main.slice(main.indexOf('\nfunction route('), main.indexOf('\n}\n', main.indexOf('\nfunction route(')));
@@ -25,7 +25,7 @@ function heardEvents() {
   for (const block of route.split(/\n(?= {4}(?:case '|default:))/)) {
     labels.push(...[...block.matchAll(/case '(\w+)':/g)].map(([, type]) => type));
     if (!block.replace(/case '\w+':|\/\/.*|[\s{]/g, '')) continue;
-    if (/audio[.[]|hear(?:Storm|Organ|Ghost|Swarm)\./.test(block)) for (const type of labels) heard.add(type);
+    if (/audio[.[]|hear(?:Storm|Organ|Ray|Ghost|Swarm|Walker|Diver)\./.test(block)) for (const type of labels) heard.add(type);
     labels = [];
   }
   return heard;
@@ -71,7 +71,7 @@ test('a tell is as long as what it warns of', () => {
   assert.equal(tellSeconds({ type: 'sawRev' }), BUZZ_TELL);
   assert.equal(tellSeconds({ type: 'jawsOpen' }), ROLE_STATS.ironmaw.jaws.tell);
   assert.equal(tellSeconds({ type: 'tractorCue' }), ROLE_STATS.tether.tractor.aim);
-  assert.deepEqual(['gustTell', 'geyserTell', 'rockTell'].map((type) => tellSeconds({ type })), [GUST_TELL, GEYSER_TELL, ROCK_TELL]);
+  assert.deepEqual(['gustTell', 'geyserTell', 'rockTell', 'boltTell'].map((type) => tellSeconds({ type })), [GUST_TELL, GEYSER_TELL, ROCK_TELL, BOLT_TELL]);
   for (const [role, beam] of Object.entries(BEAMS)) if (beam.charge) assert.equal(tellSeconds({ type: 'beamCharge', role }), beam.charge, role);
 });
 

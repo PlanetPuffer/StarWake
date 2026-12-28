@@ -55,7 +55,9 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   from right behind it, and when it is on your tail turn hard, slow down or boost;
   every so often it goes dark, so watch for its grey wisps and shoot where they
   lead, then get off its nose or into the gap as it strikes; shoot off its four
-  masts and it goes dark no more), and from sector 6
+  masts and it goes dark no more; worn down, it makes a phase jump out from under steady fire:
+  its lights run in to its middle first, so hit it hard then, or turn for the light where it
+  will come out), and from sector 6
   the **ovarch** (break the plates on its back and flanks to bare the glands
   under them, kill the glands to strip its armour, shoot its eggs before they
   hatch and get behind it when its maw lights). When the boss dies a
@@ -96,7 +98,11 @@ sectors that get harder until your ship is destroyed. There is no respawn.
   always offered), its card says it is dangerous, and it pays half again on the
   clear bonus, a capital ship's pay and your standing. Flying for a navy, from
   sector 8 each one without a planet is a raid on the Bloom's capital ship, the
-  **Hive-ark**, and its card says so. From sector 2 about one sector in four (three in five in
+  **Hive-ark**, and its card says so. An incursion with no boss ends, from sector 3, on the
+  Bloom's cruiser, the **Crescent**: it hauls in what dies near it and sends it out of its stern awake,
+  against you. Shoot off its four winches, or wear its hull down, or shoot what it hauls. Its six
+  spitters turn on whoever is near; two shot off one flank open that side. When one of its horns
+  lights from root to tip, thorns follow in a flat row: turn out of the row's plane. From sector 2 about one sector in four (three in five in
   open space) has a **rogue
   raid**: four rogues warp in mid-sector and go for everyone. Every rogue you
   or your wing shoot down pays a small bounty, shown by the red rings on its
@@ -320,6 +326,12 @@ shot takes a bite of its hull bar. Hurt the breech while it glows and the shot i
 rams and the ship breaks up. Stay out of the lane, as of a broadside's. The small guns on both shoot at you and need not be
 broken. The enemy's gunboats go for your cruiser before your capital. A new one comes with your next battle.
 
+From sector 4 a cruiser also leads the last wave of its navy's own space where that sector has no boss (never against a pilot of
+the Bloom's). It comes after you, and its attacks go for you or, now and then, a squadmate. The **Vigil's** lamps light the ships of its wave, which
+take less harm while they are lit, and a lamp with nobody to cover follows you with a thin line, holds it still and burns down it:
+turn as it holds. The **Bombard** shells you down a lane that swings after you and then lies still: get out of it, or hurt the
+glowing breech. Here each has a hull of its own as well as its parts: wear it down, or break the parts, in any order.
+
 In a fleet battle you can place two paid orders from the bay (Fighters, Elite, a named pilot or Bombers, each once); one
 with your capital's bays broken, three with them improved twice.
 
@@ -331,7 +343,20 @@ panel puts forward the repair worth most: `0` buys it, `-` shows the next. What 
 batteries or its coolant), fire control, a pair of bays or an engine takes its crews 25 to 40 seconds, goes on after you
 launch, and comes back at half its hull; a patch gives 2% of the hull bar at once. Until they are done the part stands
 weak and does nothing, and if the enemy breaks it again the repair is lost and half its price comes back. Three a battle,
-one at a time, the second at half as much again and the third at twice the price. The rival never repairs.
+one at a time, the second at half as much again and the third at twice the price. The rival buys none.
+
+In a fleet battle the damaged parts of both capitals heal, slowly: one that nothing has hit for 20 seconds gets its hull
+back bit by bit, up to what it came into the battle with (a repaired part, up to what the repair gave it), and any hit that
+hurts it stops it. So finish what you start. A part that is destroyed stays destroyed, unless you pay for its repair.
+
+In a fleet battle a capital that falls a third of a hull bar behind calls for help, once: more of its side's ships jump in
+behind it. The gunboats and frigates among them do harm to the other capital's hull itself, so shoot those first if the call is
+the enemy's; the fighters go for whoever has lately hurt their capital the most. Your own capital does the same for you.
+
+For the Hegemony the **Bolt-on armour** (10,000 credits, in the Capital tab, for good) puts armour plates on your ship each
+time you leave the Bastion's bay: six, or four on the Switchblade and the Shepherd. What gets past your shield hits the nearest plate
+first. A plate takes hits worth 8% of your hull (12% where there are four), then breaks off, and the rest of a bigger hit goes through.
+Heat, lava and drains go past them. Land and launch again for a whole set. Without the Bastion you keep those you have until they are shot off.
 
 What is broken of your capital when a battle is decided stays broken after it. So does one part of it if your run ends in a
 sector where it stands, before you clear it. The dock's **Capital** tab shows it: bays (one order fewer a sector), defences, engines (it joins
@@ -401,6 +426,16 @@ burn any ship, ice's gusts shove your ship sideways, the ocean's waterspouts
 wander the sea and throw whatever touches them, and a rocky world's cliffs near
 you puff dust before dropping boulders.
 
+From sector 4 about half the rocky, desert and icy planets have an **airfield**
+among their targets: a raised strip with three sheds and a control tower. Every
+dart, strafer and grazer on that planet comes off its strip, out of a reserve of
+ten ships in sector 4 and one more each sector up to twenty, and the lamps over
+its sheds show how many it has left. Hit it or come close and it sends up two
+groups at once. Its own guns, flak batteries and pop-up guns, stand along the
+strip and cannot fire through its sheds: come in low from behind them, or shoot
+the guns off first. Destroy it early and the rest are lost with it, or leave it until
+it runs dry: it is a target either way.
+
 From sector 5 a planet may be a **city**: paved plains cut by avenues, blocks of
 towers, slab blocks, raked blades, gates and towers on legs you can fly under,
 low halls and civic domes with lit windows, open plazas, and
@@ -437,12 +472,25 @@ required targets.
 Cairn tab or on a visit between two sectors (it is the last number on the warp map).
 
 - **Each defence that shoots says what it hits**, beside its name: ground, air or both; point defence stops shells and missiles.
-- **Homes** say how many defences you may have. The **Power station** allows beam towers and shield domes, the **Workshop** repair
+- **Own as many defences as you like.** What does not stand is in the **store**: click `Store` along the top of the build map, or pick nothing, to see it and to buy into it. Any defence goes
+  on any spot, but for two rules: the wall takes flak guns, field guns, point defence and beam towers alone, and a shield dome's generator stays inside. Put one on a taken spot and
+  the gun there goes into the store. Placing and taking down cost nothing (`M` moves, `T` takes down, `S` sells). An attack never reaches the store. What is broken stays broken in
+  there till you fix it, and anything in it sells for a quarter of what it cost.
+- **Homes** say how many defences may stand. The **Power station** allows beam towers and shield domes, the **Workshop** repair
   rigs and cheaper fixing, and the **Radar station** tells you more of an attack before it comes: how many, where they land, and at
   level III a sector sooner. **Armour** for the tower is bought on the tower itself.
+- The **Builders' yard** mends what is broken for nothing, one thing every 3, 2 or 1 sectors you clear, the cheapest first. `N` on
+  the build map marks what it mends next; the map says when, and it stands in scaffolding till then.
+- The **Gunnery school** makes your base's guns fire 8, 16 or 25% faster. The **Beacon** brings 1, 2 or 3 friendly ships, once an
+  attack, as the tower falls under half: they fight what flies, by themselves, and take no place in your wing.
+- **Defending ships** are bought at one place on the build map, by the strip, as many as you like. The first two of their line are on duty, 4, 8 or 16 with a **Hangar**; the rest are in
+  reserve, where nothing hits them, and step up as one on duty is broken. Set the line on each ship's page. Those on duty stand by the strip and in the Hangar's halls across it, and
+  in an attack roll out and take off by themselves in that order, eight at a time, for whatever flies. One badly hurt lands to be mended and goes up again; one shot down is broken till you fix it,
+  but a **Medical bay** sends it up once more.
+- **Broken buildings give nothing till they are mended.** With Homes broken every defence stays up, and can be changed one for one, but no more go up.
 - **Hurt a navy badly and it comes for Cairn**: down one of its warship bosses, cripple its capital or win a fleet battle against
   it, from sector 3 on. It needs a sector to gather, never comes before sector 5, and leaves you 6 sectors' quiet after. The Bloom
-  does not come, nor does anyone while nothing you bought is standing.
+  does not come, nor does anyone while you own nothing whole that you bought.
 - **The warp map warns you.** Choose `Defend Cairn` and its build map opens first, to build, mend and move things; `Go` flies you
   there, as your next sector. Shoot down the dropships before they land, then what they set down. Beat them all and you are paid
   as for a fleet battle.
@@ -454,14 +502,14 @@ Cairn tab or on a visit between two sectors (it is the last number on the warp m
 
 Debug keys, in flight (hold `Tab` for those written `Tab+`): `I` invincible, `Tab+1` / `Tab+2` / `Tab+3` spawn a dart
 pack / strafer / rammer ahead, `Tab+4` to `Tab+8` a sniper / minelayer /
-missile frigate / shield drone / gunboat, `Tab+,` / `Tab+.` / `Tab+/` a pulse drone / scavenger / buzzsaw, `Tab+F` a skimmer shoal, `Tab+9` / `Tab+0` / `Tab+Minus` / `Tab+[` / `Tab+T` / `Tab+S` a
+missile frigate / shield drone / gunboat, `Tab+,` / `Tab+.` / `Tab+/` a pulse drone / scavenger / buzzsaw, `Tab+F` a skimmer shoal, `Tab+Down` a pair of grazers, `Tab+Up` a warden, `Tab+Left` a surface with an airfield, `Tab+9` / `Tab+0` / `Tab+Minus` / `Tab+[` / `Tab+T` / `Tab+S` a
 carrier / a dreadnought / a leviathan / an ovarch / a Storm Fort / a Ghost, `K` destroy all
 enemies, `J` skip the wave (in the boss stage, destroy the boss or bring it in now),
 `N` jump to the next sector (by its first route card that is no incursion), `Tab+N` rebuild this sector as the next
 environment type, `T` rebuild this sector with the next twist (then none), `Y` rebuild this sector as the next kind (squadron defence, squadron attack, rival space, Bloom space, border, open space), `O` rebuild this sector in a fleet battle's larger arena (a radius of 2,600 against 1,600; again: back to the normal one), `L` drop to this sector's planet surface and its ground targets, as a planet sector
 (again: the next biome; climbing out goes on to the boss),
 `Tab+C` +1,000 credits (between runs, in the hangar: `Shift+C`), `Tab+R` fill the consumables
-carry (what is left banks with the run), `Tab+B` call a beacon wing without
+carry (what is left banks with the run), `Tab+Backspace` bring in the Crescent, the Bloom's cruiser, `Tab+B` call a beacon wing without
 spending a beacon, `Tab+V` an elite one, `Tab+G` bring a distress call now, `Tab+P` the solar flare or
 comet of this sector (with neither, a flare in a star corona, a comet elsewhere). Using any of
 them, or the tuning panel's seed (**Rebuild** replays the seed in the box,

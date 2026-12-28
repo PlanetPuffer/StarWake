@@ -10,30 +10,43 @@ const walls = (levels) => Object.fromEntries(levels.flatMap((level, i) => (level
 const zone = (letter, ids) => Object.fromEntries(ids.flatMap((id, i) => (id ? [[`${letter}${i + 1}`, { id, level: 1 }]] : [])));
 const spots = (inside, wall, outside, strip) => ({ ...zone('i', inside), ...zone('w', wall), ...zone('o', outside), ...zone('s', strip) });
 
+/** `n` of the base's own ships, every kind and level among them, those at `broken` burnt. */
+const fleet = (n, ...broken) => Array.from({ length: n }, (_, i) => ({ ship: KINDS[i % KINDS.length], level: 1 + (i * 2) % 3, look: i, i, berth: i, ...(broken.includes(i) && { broken: true }) }));
+const KINDS = ['interceptor', 'gunship', 'wayfarer', 'mattock', 'nightjar', 'shepherd', 'tendership', 'ironclad', 'switchblade'];
 const FULL = {
-  ships: [],
-  lots: lots(Object.fromEntries(ORDER.map((id) => [id, 3]))), walls: walls([3, 3, 3, 3, 3, 3, 3, 3]), tower: {}, pads: 4,
+  ships: fleet(16),
+  lots: lots(Object.fromEntries(ORDER.map((id) => [id, 3]))), walls: walls([3, 3, 3, 3, 3, 3, 3, 3]), tower: { level: 3 },
   spots: spots(['generator', 'flakbattery', 'mortar', 'battery', 'smokegun', 'mortar', 'repairrig', 'battery'], ['beamtower', 'flak', 'pointdef', 'beamtower', 'flak', 'pointdef', 'flak', 'beamtower'], ['popup', 'rocketcarrier', 'mortar', 'popup', 'rocketcarrier', 'repairrig'], ['flak', 'pointdef', 'flak', 'popup']),
 };
 const hurt = (list, how) => Object.fromEntries(Object.entries(list).map(([key, thing]) => [key, { ...thing, ...(how[key] ?? {}) }]));
 const lotOf = (id) => LOTS[ORDER.indexOf(id)].id, broken = { broken: true };
 
+const worksAt = (level) => hurt(FULL.lots, Object.fromEntries(['builders', 'gunnery', 'beacon'].map((id) => [lotOf(id), { level }])));
+
 export const BASE_STATES = Object.freeze({
   start: FREE_START,
   middle: {
-    lots: lots({ homes: 2, power: 1, hangar: 1, workshop: 2, radar: 1, builders: 1 }), walls: walls([2, 1, 1, 0, 0, 0, 0, 1]), tower: {}, pads: 3,
+    lots: lots({ homes: 2, power: 1, hangar: 1, workshop: 2, radar: 1, builders: 1 }), walls: walls([2, 1, 1, 0, 0, 0, 0, 1]), tower: {}, ships: fleet(4),
     spots: spots([null, 'battery', 'mortar', null, 'repairrig'], ['flak', 'pointdef', null, null, null, null, null, 'flak'], ['popup', null, null, null, null, 'rocketcarrier'], ['flak', null, 'flak', null]),
   },
   full: { ...FULL, shields: true },
   broken: {
-    ...FULL, pads: 2, dark: 0.72, tower: { hurt: true }, walls: hurt(FULL.walls, { 2: broken, 8: broken }), spots: hurt(FULL.spots, { s3: broken, o1: broken, i2: broken }),
+    ...FULL, ships: fleet(16, 1, 2, 5, 8, 9, 11, 13), dark: 0.72, tower: { hurt: true }, walls: hurt(FULL.walls, { 2: broken, 8: broken }), spots: hurt(FULL.spots, { s3: broken, o1: broken, i2: broken }),
     lots: hurt(FULL.lots, { [lotOf('workshop')]: broken, [lotOf('homes')]: { broken: true, mending: true }, [lotOf('beacon')]: broken }),
   },
   yard3: { ...FULL, spots: {} },
+  // Its yard, school and Beacon at level I with the tower bare, and all four at II (III is `full`); and what the yard mends next.
+  works1: { ...FULL, lots: worksAt(1), tower: {} }, works2: { ...FULL, lots: worksAt(2), tower: { level: 2 } },
+  mending: {
+    ...FULL, ships: fleet(8, 2).map((s, i) => (i === 2 ? { ...s, mending: true } : s)), walls: hurt(FULL.walls, { 2: broken, 8: { ...broken, mending: true } }), spots: hurt(FULL.spots, { o1: broken, i2: { ...broken, mending: true } }),
+    lots: hurt(FULL.lots, { [lotOf('workshop')]: { ...broken, mending: true }, [lotOf('beacon')]: broken }),
+  },
+  // Its ships: none, eight on the pads, sixteen (`full`), and some of them broken.
+  ships0: { ...FULL, ships: [] }, ships8: { ...FULL, ships: fleet(8) }, shipsburnt: { ...FULL, ships: fleet(16, 1, 4, 11) },
   // Attacked (sim/basefight.js), with what a pilot some ten runs in has bought: `fight`, its defences the fight's own to draw.
   fight: {
-    ships: [],
-    lots: lots({ homes: 2, power: 1, hangar: 1, workshop: 2, radar: 1, builders: 1 }), walls: walls([2, 2, 2, 2, 2, 2, 2, 2]), tower: {}, pads: 3, fight: true,
+    store: [], ships: [],
+    lots: lots({ homes: 2, power: 1, hangar: 1, workshop: 2, radar: 1, builders: 1 }), walls: walls([2, 2, 2, 2, 2, 2, 2, 2]), tower: {}, fight: true,
     spots: spots(['generator', 'smokegun', 'mortar', null, 'battery', 'repairrig', 'flakbattery'], ['flak', 'fieldgun', 'pointdef', 'fieldgun', 'beamtower', null, 'fieldgun', 'flak'], ['popup', null, 'rocketcarrier', null, 'fieldgun'], ['flak', 'flak', 'flak', null]),
   },
 });
@@ -49,10 +62,13 @@ function cityFar() {
 /** Views of it, as base.js's own is; none is its own. */
 export const BASE_VIEWS = Object.freeze({
   wide: { eye: [436, 366, 606], look: [2, 230, 46], fov: 37 },
+  tower: { eye: [150, LEVEL + 165, 190], look: [0, LEVEL + 112, 0], fov: 50 },
   wall: { eye: [330, LEVEL + 70, 190], look: [40, LEVEL + 30, 0], fov: 62 },
   // …and as it is flown over (sim/takeoff.js): in the yard between the buildings and the wall, and from out over the drop.
   low: { eye: [190, LEVEL + 24, 70], look: [120, LEVEL + 34, -60], fov: 70 },
   drop: { eye: [560, 300, 430], look: [0, 250, 60], fov: 70 },
+  pads: { eye: [38, LEVEL + 24, 372], look: [-40, LEVEL - 14, 310], fov: 48 }, // the ships that stand by the strip
+  halls: { eye: [34, LEVEL + 9, 316], look: [-14, LEVEL - 4, 250], fov: 56 }, // …and those in the Hangar's halls
   cityfar: cityFar(),
   ...Object.fromEntries(LOTS.map(({ x, z, yaw }, i) => [ORDER[i], { eye: [x + Math.sin(yaw + 0.3) * 78, LEVEL + 45, z + Math.cos(yaw + 0.3) * 78], look: [x, LEVEL + 17, z], fov: 48 }])),
 });

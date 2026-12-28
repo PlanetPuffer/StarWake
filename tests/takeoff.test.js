@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { inOneGo } from '../src/core/steps.js';
-import { BASE_PLAN, LEVEL, LOTS, STANDS, STAND_X, STRIP, STRIP_DECK, STRIP_END, bare, topAt } from '../src/gen/baseplan.js';
+import { brink, BASE_PLAN, LEVEL, LOTS, STANDS, STAND_X, STRIP, STRIP_DECK, STRIP_END, bare, topAt } from '../src/gen/baseplan.js';
 import { createTerrain } from '../src/gen/terrain.js';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
@@ -126,7 +126,7 @@ test('past the land no aim is turned home through straight down or up: it climbs
   for (const ground of [open, solids.full]) for (const pitch of [-80, -30, -6, -1.7, -0.5, 0.5, 1.7, 6]) for (const beside of [-4, -1, 0, 1, 4]) {
     const s = start({ ground });
     until(s, (x) => x.take.phase === 'air');
-    s.flight.position.set(400, 300, 0);
+    s.flight.position.set(brink(0) - 108, 300, 0); // out over the last of the top, with the drop before it
     s.flight.velocity.set(60, 0, 0);
     let sharpest = 0, far = 0, was = null, side = 0, turns = 0;
     const from = s.time;

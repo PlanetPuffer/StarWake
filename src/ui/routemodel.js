@@ -2,6 +2,7 @@
 // no card can be chosen and nothing bought until the cards have faded in (so a click or key held over from the gate
 // does nothing).
 import { ENVIRONMENT_NAMES } from '../gen/scene.js';
+import { GAS } from '../gen/terrain.js';
 import { BOSS_NAMES, CAPITAL_NAMES } from './hud.js';
 import { TWISTS, bountyFor } from '../sim/twists.js';
 import { SIDES } from '../sim/sides.js';
@@ -66,8 +67,8 @@ function holderText({ kind, sides }) {
  */
 function holderLines(territory, mix) {
   if (isObjective(mix)) {
-    const kind = { kind: 'objective', text: `${holderText(territory)} · ${mix.kind.toUpperCase()}` };
-    const wing = mix.kind === 'intercept' ? `${mix.wing} WINGMEN FLY WITH YOU` : `${mix.wing} WINGMEN GUARD THE ${CHARGE[mix.kind]}`;
+    const kind = { kind: 'objective', text: `${holderText(territory)} · ${mix.kind === 'lastwatch' ? 'LAST WATCH' : mix.kind.toUpperCase()}` };
+    const wing = mix.kind === 'intercept' || mix.kind === 'standoff' ? `${mix.wing} ${mix.wing === 1 ? 'WINGMAN FLIES' : 'WINGMEN FLY'} WITH YOU` : `${mix.wing} WINGMEN GUARD THE ${CHARGE[mix.kind]}`;
     return mix.wing > 0 ? [kind, { kind: 'wing', text: wing }] : [kind];
   }
   if (!isSquadron(mix)) return [{ kind: 'territory', text: `${holderText(territory)} · SOLO` }];
@@ -112,7 +113,7 @@ function incursionLines(card, aligned) {
 }
 
 /** What each objective puts at stake (and an escort's or a defend's wing guards), as a card says it. */
-const CHARGE = { escort: 'CONVOY', defend: 'STATION', intercept: 'COURIER' };
+const CHARGE = { escort: 'CONVOY', defend: 'STATION', intercept: 'COURIER', beacon: 'TENDER', wound: 'LIVING HULL', standoff: 'PEACE', lastwatch: 'LAST BEACON' };
 
 /**
  * What a card's sector ends in: its boss and what it pays (see bosspay.js bossPay), or with none (the boss odds design,
@@ -160,7 +161,7 @@ export function cardLines(card, sector, aligned = true) {
   return [
     ...(card.battle ? battleLines(card.territory, card.battle) : bloomHeld(card.territory) ? incursionLines(card, aligned) : holderLines(card.territory, card.mix)),
     { kind: 'environment', text: ENVIRONMENT_NAMES[card.environment].toUpperCase() },
-    ...(card.planet ? [{ kind: 'planet', text: `${card.biome === 'alien' && isSquadron(card.mix) && card.mix.wing === 0 ? 'YOUR GROUND · DEFEND THE NESTS' : `PLANET · ${card.biome.toUpperCase()}`}${openingText(card.spaceWaves)}` }] : []),
+    ...(card.planet ? [{ kind: 'planet', text: `${card.biome === 'alien' && isSquadron(card.mix) && card.mix.wing === 0 ? 'YOUR GROUND · DEFEND THE NESTS' : `PLANET · ${card.biome === GAS ? 'GAS GIANT' : card.biome.toUpperCase()}`}${openingText(card.spaceWaves)}` }] : []),
     bossLine(card, sector),
     ...(card.twist ? [{ kind: 'twist', text: TWISTS[card.twist].name }] : []),
     ...(reward ? [reward] : []),

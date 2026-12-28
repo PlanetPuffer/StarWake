@@ -7,7 +7,9 @@ import { hullGap, shipHit } from '../sim/boss.js';
 
 /** Where the chase camera sits, from the ship it follows, in the ship's axes. */
 export const CHASE = Object.freeze([0, 3.2, 11]);
-const OFFSET = new THREE.Vector3(...CHASE);
+/** …and behind a ship with a seat of its own: a fifth further back and higher for the Starwake, which is that much broader. */
+const SEATS = Object.freeze({ starwake: new THREE.Vector3(...CHASE).multiplyScalar(1.2) });
+const SEAT = new THREE.Vector3(...CHASE);
 const LOOK_AHEAD = 40;
 export const BASE_FOV = 70;
 const FOLLOW_RATE = 14; // light smoothing on the aim, so mouse turns feel immediate but not jittery
@@ -27,16 +29,16 @@ export function createChaseRig() {
 
 /**
  * Place the camera behind the ship, looking along the player's aim. The ship lags the aim, so it is drawn
- * swinging toward the screen centre while it turns.
+ * swinging toward the screen centre while it turns. `ship`: which ship it is (its id), for one with a seat of its own.
  */
-export function updateChaseCamera(camera, rig, position, aimQuaternion, dt, boostT, boostFov) {
+export function updateChaseCamera(camera, rig, position, aimQuaternion, dt, boostT, boostFov, ship = null) {
   if (!rig.ready) {
     rig.quaternion.copy(aimQuaternion);
     rig.ready = true;
   } else {
     rig.quaternion.slerp(aimQuaternion, 1 - Math.exp(-FOLLOW_RATE * dt));
   }
-  camera.position.copy(OFFSET).applyQuaternion(rig.quaternion).add(position);
+  camera.position.copy(SEATS[ship] ?? SEAT).applyQuaternion(rig.quaternion).add(position);
   camera.up.copy(upOf(rig.quaternion, _v));
   _t.copy(position).addScaledVector(forwardOf(rig.quaternion, _v), LOOK_AHEAD);
   camera.lookAt(_t);

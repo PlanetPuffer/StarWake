@@ -9,6 +9,7 @@ import { mergeSummary } from '../src/sim/run.js';
 import { startingProgress } from '../src/sim/progress.js';
 import { FLARE_THROWS } from '../src/sim/capitalflares.js';
 import { DECOY_THROWS } from '../src/sim/capitalguard.js';
+import { CODES_LATE, FOUNDRY_EVERY, FOUNDRY_MOST, SHELTER_RATE } from '../src/sim/capitalown.js';
 import { TOUGHER } from '../src/sim/capitalstate.js';
 
 const flying = (side, broken = [], credits = 5000, levels = {}) => ({ ...startingProgress(1), side, credits, capitals: { [side]: { broken, levels } } });
@@ -75,8 +76,10 @@ test('a broken part is fixed before it is improved, and what was bought for it w
   assert.equal(m.chosen.fix.price, 800);
 });
 
-test("the Bloom's Hive-ark heals itself: shown, with nothing to fix", () => {
-  assert.deepEqual(capitalTab(flying('bloom'), null), { design: 'hiveark', name: 'Hive-ark', note: 'It heals itself: nothing to fix.' });
+test("the Bloom's Hive-ark heals itself: shown, with nothing to fix and the upgrades only it has", () => {
+  const { own, ...m } = capitalTab(flying('bloom'), null);
+  assert.deepEqual(m, { design: 'hiveark', name: 'Hive-ark', note: 'It heals itself: nothing to fix.' });
+  assert.deepEqual(own.map((u) => u.id), ['veil', 'oldcodes']);
 });
 
 test("the run's end names what is broken in one line, and nothing for a whole ship", () => {
@@ -87,4 +90,15 @@ test("the run's end names what is broken in one line, and nothing for a whole sh
   const saved = mergeSummary({ sector: 3, score: 100, best: 200, capital: { design: 'meridian', broken: ['bays', 'defences'] } });
   assert.equal(summaryModel(saved).capital, 'Meridian: bays and defences broken');
   assert.equal(summaryModel(mergeSummary({ sector: 3, score: 100, best: 200 })).capital, null);
+});
+
+test("the upgrades only the Compact's ship has: words, price and whether they are bought; the other sides' their own, with the numbers they have", () => {
+  const m = capitalTab({ ...flying('compact', ['bays'], 12000), capitals: { compact: { broken: ['bays'], own: ['shelter'] } } }, null);
+  assert.deepEqual(m.own.map((u) => [u.id, u.name, u.buy]), [['shelter', 'Shelter', null], ['pullback', 'Pull-back', { price: 10000, afford: true }]]);
+  assert.match(m.own[0].line, new RegExp({ 2: 'twice as fast' }[SHELTER_RATE]), 'the number it has');
+  assert.equal(capitalTab(flying('compact'), null).own[1].buy.afford, false);
+  const [foundry, armour, ...more] = capitalTab(flying('hegemony'), null).own;
+  assert.deepEqual([foundry.id, foundry.name, armour.id, armour.name, more], ['foundry', 'Foundry', 'armour', 'Bolt-on armour', []]);
+  assert.ok(foundry.line.includes(`${FOUNDRY_EVERY} seconds`) && foundry.line.includes(`${{ 3: 'three' }[FOUNDRY_MOST]} a sector`));
+  assert.ok(capitalTab(flying('bloom'), null).own[1].line.includes(`${CODES_LATE} seconds`));
 });

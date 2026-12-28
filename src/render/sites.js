@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash } from './props.js';
 import { radialFog } from './fog.js';
+import { onPad, pavingMaterial } from './paving.js';
 import { BLOOM_PAINT, DEFENCE_PAINTS } from '../gen/palettes.js';
 import { createKit, SLOTS } from '../gen/shipkit/kit.js';
 import { FIT, WORKS } from '../gen/shipkit/works.js';
@@ -83,10 +84,11 @@ export function sitesGeometry({ kind, x, y, z, yaw }, paints = paintsFor(kind)) 
 
 /** Every one of `sites`' paving as one geometry, a disc on each pad; `ground` is the ground's low colour. */
 function pavingGeometry(sites, ground) {
-  const parts = sites.flatMap((site) => site.pads.map((pad) => paint(
+  const parts = sites.filter((site) => site.kind !== 'airfield').flatMap((site) => site.pads.map((pad) => onPad(paint(
     new THREE.CircleGeometry(pad.radius - 2, PAD_SIDES).rotateX(-Math.PI / 2).translate(pad.x, pad.level + PAD_LIFT, pad.z),
     new THREE.Color(PAVING[site.nest ? 'nest' : site.kind]).lerp(ground, PAD_BLEND),
-  )));
+  ), pad.x, pad.z, pad.radius - 2, site.nest))); // (an airfield's own: airfieldview.js)
+  if (!parts.length) return new THREE.BufferGeometry();
   const merged = mergeGeometries(parts);
   for (const g of parts) g.dispose();
   merged.computeBoundingSphere();
@@ -157,11 +159,11 @@ function worksMaterial(paints, rim) {
 /**
  * The sites of `sim` (on a surface) under `root`: their paving, and a mesh each for their structures. `remove(id)`
  * marks structure `id`'s site for a redraw without what has gone down, and `sync()` redraws each marked site once (a
- * chain of blasts can fell several in a frame); `dispose()` frees them.
+ * chain of blasts can fell several in a frame); `standing` the structures' meshes, `dispose()` frees them. What lies on the
+ * ground wears the ground's shadows (`shade`, see groundshade.js), where it has any.
  */
-export function createSites(sim, root) {
+export function createSites(sim, root, shade = null) {
   const ground = new THREE.Color(sim.terrain.plan.ground[0]);
-  const pavingMaterial = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
   // A site is built or a nest, so one material draws its structures.
   const paints = worksPaints(sim.raiders), built = worksMaterial(paints, DEFENCE_PAINTS[sim.raiders].rim);
   const flesh = bloomPaints(), grown = worksMaterial(flesh, BLOOM_PAINT.rim), lights = grown.userData.u;
@@ -169,9 +171,13 @@ export function createSites(sim, root) {
   lights.uVein.value = NEST_VEIN / VEIN_UNIT;
   const paintsAt = (i) => (sim.sites[i].nest ? flesh : paints);
   const standing = (i) => sim.structures.filter((s) => s.site === i && s.alive);
-  const paving = sim.sites.length ? new THREE.Mesh(pavingGeometry(sim.sites, ground), pavingMaterial) : null;
+  const paving = sim.sites.length ? new THREE.Mesh(pavingGeometry(sim.sites, ground), pavingMaterial(sim.terrain.plan.biome)) : null;
+  if (paving) shade?.wear(paving.material);
   const meshes = sim.sites.map((site, i) => new THREE.Mesh(standingGeometry(standing(i), paintsAt(i)), site.nest ? grown : built));
-  if (paving) paving.name = 'sitePaving';
+  if (paving) {
+    paving.name = 'sitePaving';
+    paving.renderOrder = -5; // see-through where the ground has taken it back: under the liquid (-4), the clouds and the smoke
+  }
   for (const m of meshes) m.name = 'siteStructures';
   if (paving) root.add(paving, ...meshes);
   const style = LINKS[sim.terrain.plan.biome] ?? LINKS.rocky, linkGeometry = linksGeometry(sim.sites, sim.terrain, style);
@@ -181,12 +187,15 @@ export function createSites(sim, root) {
   const links = linkGeometry ? new THREE.Mesh(linkGeometry, linkMaterial) : null;
   if (links) {
     links.name = 'siteLinks';
+    if (!style.glow) shade?.wear(linkMaterial);
     root.add(links);
   }
   const stale = new Set(); // sites with a structure down since the last sync
   return {
+    standing: meshes,
     remove(id) {
-      stale.add(sim.structures[id].site);
+      const { site } = sim.structures[id];
+      if (site !== null) stale.add(site); // (what floats is drawn by gasgiant/floats.js)
     },
     sync(time = 0) {
       lights.uLamp.value = (NEST_LAMP + NEST_BREATH * Math.sin(time * 2)) / LAMP_UNIT;
@@ -202,7 +211,7 @@ export function createSites(sim, root) {
         root.remove(mesh);
         mesh.geometry.dispose();
       }
-      pavingMaterial.dispose();
+      paving?.material.dispose();
       built.dispose();
       grown.dispose();
       linkMaterial?.dispose();

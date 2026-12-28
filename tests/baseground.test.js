@@ -2,7 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
-import { STRIP } from '../src/gen/baseplan.js';
+import { BASE_PLAN, SPOTS, STRIP } from '../src/gen/baseplan.js';
+import { createTerrain } from '../src/gen/terrain.js';
+import { createBaseTerrain } from '../src/sim/baseground.js';
 import { groundShape } from '../src/render/base/ground.js';
 import { cliffs, createSite, sinkRim } from '../src/render/base/parts.js';
 
@@ -41,4 +43,31 @@ test('no rock of the cliffs shows through the grass beside the strip', () => {
     }
   }
   assert.deepEqual(over.slice(0, 5), []);
+});
+
+test('past the plateau the ground kept is the land itself, no more than a grid\'s square to the side', () => {
+  const base = createBaseTerrain(), land = createTerrain(BASE_PLAN);
+  for (let i = 0; i < 3000; i++) {
+    const a = i * 2.39996, r = 845 + (i / 3000) * 1540, x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (Math.max(Math.abs(x), Math.abs(z)) > 2390) continue;
+    const by = []; // the land round about, within a square of the grid
+    for (let u = -6; u <= 6; u += 3) for (let v = -6; v <= 6; v += 3) by.push(land.surfaceAt(x + u, z + v));
+    const y = base.surfaceAt(x, z);
+    assert.ok(y >= Math.min(...by) - 1 && y <= Math.max(...by) + 1, `${y} at ${Math.round(x)}, ${Math.round(z)}, the land ${Math.min(...by)} to ${Math.max(...by)}`);
+  }
+});
+
+test('a way from any spot by the strip or outside to any other is open to a repair rig all along: no leg of it cuts a corner', () => {
+  const { wayTo, open } = createBaseTerrain(), RIG = 4.86, bad = []; // half its width as it drives by a wall (groundcrew.js NARROW)
+  let ways = 0;
+  for (const a of SPOTS.filter((s) => s.zone === 'strip' || s.zone === 'outside')) for (const b of SPOTS) {
+    const way = a === b ? null : wayTo(a.x, a.z, b.x, b.z);
+    if (way) ways++;
+    for (let i = 1; way && i < way.length; i++) {
+      const p = way[i - 1], q = way[i], n = Math.ceil(Math.hypot(q.x - p.x, q.z - p.z) * 5);
+      for (let k = 0; k <= n; k++) if (!open(p.x + ((q.x - p.x) * k) / n, p.z + ((q.z - p.z) * k) / n, RIG)) { bad.push(`${a.id} to ${b.id}, leg ${i}`); break; }
+    }
+  }
+  assert.ok(ways > 100, `${ways}`);
+  assert.deepEqual(bad, []);
 });

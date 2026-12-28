@@ -1022,7 +1022,7 @@ it), and add new deferred findings here in the PR that defers them.
 ## Fleet battles, PR 3 (the battle: both fleets, bombers, the tug of war, the hull bars)
 
 - The rank tilt is measured over six seeds; one seed's margin swings by up to a tenth of a bar, so the bound holds on
-  the mean only. `tests/battlemodel.test.js` flies 22 whole battles, the suite's slowest file.
+  the mean only. `tests/battlehands.test.js` flies 48 whole battles, `tests/battlemodel.test.js` 18: among the suite's slowest files.
 - Two capitals still drift about 1,200 over a battle (`HOLD_PACE`); the far one ends about 1,800 from the centre of a
   2,600 arena. A longer battle can reach the edge's turn-back, which turns the capital off its beam and silences its
   guns for a while. A battle-specific station-keeping rule would end it.
@@ -2158,6 +2158,7 @@ it), and add new deferred findings here in the PR that defers them.
 
 - A kit ship's parts give new small arrays for their poses every frame (`shipkit/motion.js` `set`): 18 raiders make about
   33 KB a frame, in 0.02 ms. Writing into kept vectors means changing every `move` of the kit, so it waits for a pass of its own.
+  The Starwake, with 28 moving parts, makes 2.3 KB a frame of it (the Gunship 2.0): the same code, looked at again with it and left for the same reason.
 - A frigate's missiles leave the sim's racks, up to a unit from the drawn ones; joining them needs what bolts have (`joinOf`).
 - The snare's stripe (`src/render/snare.js`) is still the Hegemony's old bronze.
 
@@ -2165,7 +2166,6 @@ it), and add new deferred findings here in the PR that defers them.
 
 - The digging wheel reaches 244 from its middle, so it crowds the ruins a little: 39 rocky surfaces of 42 that should have ruins have them
   from sector 6, where 40 had (see PR B of the overlays above for the root fix).
-- A dead walker must not stand on a planet with a live one. Step 1 of the planet fights holds that when it plans a live one.
 
 ## The Dreadnought (dreadnought-hull)
 
@@ -2231,3 +2231,31 @@ it), and add new deferred findings here in the PR that defers them.
 - A Bloom's `spew` (`src/sim/world.js`, its `leadCurve`) hands in its target's velocity less its own, so the lead bends its own speed round the target's turn
   and misses a turning pilot by more the faster it flies. `leadCurve` takes the shooter's velocity by itself now (`carried`); using it there makes the spew hit
   more, so it wants its band measured.
+
+## Cairn's top wider (`cairn-wider`)
+
+- **The take-off can weave in a hollow at the edge of the land.** Held nose down and outward for a minute, some 1,190 from the tower at a bearing of -40 degrees, the ship turns back and
+  forth between two hills (13 to 20 times) instead of settling on a way round. `takeoff.test.js` ("past the land no aim is turned home") allows 12 and starts from one place; started
+  10 to 30 further along it failed on main as well. It needs `homeward` to keep its side when a hill turns it, not another start.
+
+## The siege walker (walker-models)
+
+- A step of its fight makes some 3 to 6 KB of small garbage, spread over a dozen places (its hull's boxes, the ground under its barrel, whom each
+  attack is for), none of it worth pooling alone. The largest, asking four to ten times a step whether it sees you, is gone.
+- Heavy ships do worst against it in the scripted hands (the Mattock, the Ironclad): the hands fly every ship alike, a pass and away. See
+  whether a person finds the same before giving them more.
+
+## The Keep (walker-keep)
+
+- A step of its fight makes 1 to 3 KB of garbage more than one of the siege walker's, and up to 100 KB more while its wheel of fire's bolts are in the air: every
+  bolt over a planet asks how high the ground under it is each step, and that (`terrain.js`, `noise.js`) makes some 0.6 KB a time. Any storm of bolts on a planet does the
+  same. A height that makes no garbage would mend all of them.
+- An engine's fire can flash for one frame where a triangle is seen as a sliver: its `vLit` is read from outside its bounds and squared. Mended in `kitship.js` (`shade`, held
+  to 0 to 1); `warship.js`, `cruiser.js` and `swarmlook.js` do the same sum and are not.
+- `crescent-charge` and `crescent-guns` (films) set `sw.input.boost`, which nothing reads: a film boosts by `key('Space', true)`.
+
+## Cairn's own ships (base-ships)
+
+- With eight hurt at once the last waits some three minutes to land: one takes off between two that land.
+- Two squads from one landing ground that take the same way through a whole wall: the second's tanks stand behind the first's at the tower's foot for as long as those live, with nothing to do. Older than the
+  ships (`tests/vehicles.test.js`, whole wall, seeds 16 and 40, squads 48 s apart, a tower that cannot fall); not looked for in a real fight, where they are 95 s apart.

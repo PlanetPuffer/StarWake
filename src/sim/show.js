@@ -10,8 +10,11 @@ import { ENCOUNTER_SECTIONS } from './encounters.js';
 import { designLooks } from './encountervariants.js';
 import { BOSS_PHASES } from './boss.js';
 import { planKit } from './kits.js';
+import { spotAt } from '../gen/airfieldplan.js';
 import { ROW_GAP, STRUCTURES } from '../gen/sites.js';
+import { GAS } from '../gen/terrain.js';
 import { SATELLITE_MIDDLE } from '../gen/satellites.js';
+import { CRUISER_PLANS } from '../gen/cruiserplan.js';
 import { OPENING, showControls } from './showpilot.js';
 
 export { OPENING };
@@ -24,10 +27,13 @@ const SPACE = 'belt';          // where the show's space entries fly…
 const GROUND = 'ice';          // …and the ground its ground entries stand on: dry, and gentle enough to pass low over
 const AHEAD = 300;             // a flier or hostile satellite is staged this far ahead of the stand-in (a mimic
                                // wakes once it closes, just after the opening)…
+const CRUISER_AT = 520;       // …a cruiser this far…
 const DERELICT_AT = 160;       // …a derelict this far…
 const PERCH = [340, 40];       // …and the barbshell's rock this far, this big (PERCH_ROCK and PERCH_RANGE in the world)
 const ROW = 3;                 // a tank or pod row: this many, ROW_GAP apart (LAYOUTS' rows)
 const RUN_IN = [90, 420];      // over a ground entry the stand-in starts this high and this far out, heading in
+const FIELD_IN = [150, 110, -400]; // …and off an airfield, in its own frame (gen/airfieldplan.js)
+const WALKER_IN = [170, 620];  // …and over a great walker, or a diving warship
 const BROOD_SPREAD = 8;        // a brood of spores is staged this far apart, as freshly burst
 const ESCORT_GAP = 25;         // a shield drone or a pulse drone stands this far behind the group it guards
 /**
@@ -35,6 +41,8 @@ const ESCORT_GAP = 25;         // a shield drone or a pulse drone stands this fa
  * pack, a pulse drone a gunboat (it screens only ships it can keep up with, so never darts).
  */
 const ESCORTS = Object.freeze({ shielder: 'dart', aegis: 'dart', pulsedrone: 'gunboat' });
+/** The ship staged before a cruiser that covers its wave (the Vigil); its other lamps are free, to burn. */
+const COVERED = Object.freeze({ vigil: 'gunboat' });
 /** The drops staged past an encounter that hunts them (a scavenger), BAIT_GAP beyond it and BAIT_SPREAD apart. */
 const BAIT = Object.freeze({ scavenger: Object.freeze(['credits', 'hull', 'credits']) });
 const BAIT_GAP = 60;
@@ -115,27 +123,39 @@ function stageBoss(sim, id, variant, phase) {
 export function stageShow({ id, variant, phase = 1, pilot = null, ship, loadout, tuning }) {
   const section = pilot ? 'Pilots' : SECTION.get(id);
   if (!section) throw new Error(`unknown encounter '${id}'`);
-  const onGround = section === 'Ground';
+  const flies = id === 'grazer' || id === 'warden'; // the ships met only over a planet
+  const onGround = section === 'Ground' || flies;
   const rocks = id === 'derelict' ? [{ pos: [0, 0, -DERELICT_AT], radius: SATELLITE_MIDDLE, satellite: variant.design }]
     : id === 'barbshell' ? [{ pos: [0, 0, -PERCH[0]], radius: PERCH[1] }] : [];
   // A type a side builds flies for the side it is staged for (its variant's), with what it guards, as that side's
   // waves would hold them; and the stand-in, if it flies for that side, flies unaligned, so the two still fight.
-  const side = pilot ? pilot.side : variant.side;
+  const side = pilot ? pilot.side : CRUISER_PLANS[id]?.side ?? variant.holder ?? variant.side;
   const sim = createSim({
     seed: pilot ? hashSeed('encounter show', 'pilot', pilot.id) : hashSeed('encounter show', id, variant.key, phase), tuning, loadout: lend(id, loadout), ship: side && ship.side === side ? { ...ship, side: null } : ship,
-    ...(onGround ? { surface: { biome: GROUND } } : { environment: SPACE }), bare: { rocks }, ...(side ? { raiders: side } : {}),
+    ...(onGround ? { surface: { biome: id === 'divercore' ? 'ocean' : STRUCTURES[id]?.afloat ? GAS : GROUND, ...(id === 'walkercore' || id === 'divercore' ? { walker: variant.design } : {}), ...(id === 'airfield' ? { airfield: true } : {}) } } : { environment: SPACE }), bare: { rocks }, ...(side ? { raiders: side } : {}),
   });
   let bossFloor = null;
-  if (onGround) {
+  const mini = sim.walker ?? sim.diver;
+  if (mini) { // at its work on its beat: the stand-in's first shots, or its coming near, turn it on them
+    const { x, z } = mini.body.flight.position;
+    sim.player.flight.position.set(x, sim.terrain.surfaceAt(x, z + WALKER_IN[1]) + WALKER_IN[0], z + WALKER_IN[1]);
+  } else if (sim.airfield) { // in over its ramp, its fighters coming the other way
+    const { site } = sim.airfield, at = spotAt(site.at, ...FIELD_IN);
+    sim.player.flight.position.copy(at).setY(Math.max(at.y, sim.terrain.surfaceAt(at.x, at.z) + 40));
+    const { position, quaternion } = sim.player.flight, to = sim.airfield.e.flight.position;
+    quaternion.setFromAxisAngle(new Vector3(0, 1, 0), Math.atan2(position.x - to.x, position.z - to.z));
+  } else if (onGround) {
     const level = sim.terrain.surfaceAt(0, 0);
     sim.player.flight.position.set(0, level + RUN_IN[0], RUN_IN[1]);
-    if (Object.hasOwn(STRUCTURES, id)) {
+    if (STRUCTURES[id]?.afloat) sim.placeFloat(id, 0, 0);
+    else if (Object.hasOwn(STRUCTURES, id)) {
       // What goes up stands in a row, to go up in its chain, placed from its middle out so its site opens on the
       // levelled centre.
       const n = STRUCTURES[id].blast ? ROW : 1;
       const along = Array.from({ length: n }, (_, k) => (k - (n - 1) / 2) * ROW_GAP).sort((a, b) => Math.abs(a) - Math.abs(b));
       for (const x of along) sim.placeStructure(id, x, 0, 0);
-    } else {
+    } else if (flies) stageGroup(sim, id, variant);
+    else {
       sim.spawnGround(id, 0, 0, variant.look, { objective: false });
       (PATIENTS[id] ?? []).forEach((role, k) => {
         const { dmg } = sim.spawnGround(role, (2 * k - 1) * PATIENT_AT, 0, variant.look, { objective: false });
@@ -145,11 +165,17 @@ export function stageShow({ id, variant, phase = 1, pilot = null, ship, loadout,
   } else if (pilot) sim.spawnRival(pilot, new Vector3(0, 0, -AHEAD));
   else if (section === 'Bosses') bossFloor = stageBoss(sim, id, variant, phase);
   else if (section === 'Capital ships') sim.openCapitalRaid(id); // as its raid sector opens: ahead, its escort beside it
+  else if (section === 'Cruisers') { // jumping in: the Crescent with a wreck on two of its lines
+    const from = new Vector3(0, 0, -1), cruiser = Object.hasOwn(CRUISER_PLANS, id) ? sim.callCruiser(id, from) : sim.callCrescent(from);
+    cruiser.flight.position.setLength(CRUISER_AT);
+    if (COVERED[id]) sim.spawnGroup(COVERED[id], new Vector3(0, 0, -AHEAD), Infinity, undefined, designLooks(COVERED[id], sim.raiders)[0]);
+  }
   else if (id !== 'derelict') stageGroup(sim, id, variant);
 
   const staged = { ships: sim.enemies.filter((e) => e.alive), structures: [...sim.structures], rocks: [...sim.asteroids] };
   sim.player.dmg.floor = FLOOR;
   for (const e of staged.ships) e.dmg.floor = e === sim.boss ? bossFloor : FLOOR;
+  if (sim.waveCruiser) sim.waveCruiser.dmg.floor = FLOOR; // no ship of the list
   for (const s of staged.structures) if (!STRUCTURES[s.kind].blast) s.floor = FLOOR; // a tank or pod going up is its act
 
   const gone = () => staged.ships.every((e) => !e.alive) && staged.structures.every((s) => !s.alive) && staged.rocks.every((r) => !r.alive);

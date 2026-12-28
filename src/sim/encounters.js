@@ -1,20 +1,23 @@
 // The encounters: the enemies and breakable structures the dock's Encounters tab lists, and the record of how many
 // of each you have destroyed. A defeat is a player kill, a structure brought down or a derelict satellite your fire
 // broke open; a boss counts when the boss
-// itself dies (its parts are described in its entry, never counted on their own), and a capital ship when your fire
-// breaks the part that cripples it (see capitalraid.js).
+// itself dies (its parts are described in its entry, never counted on their own), a great walker or a diving warship when its core does, a capital ship when your fire
+// breaks the part that cripples it (see capitalraid.js), and a cruiser when you break it, in a wave
+// or a fleet battle (see cruiser.js, crescent.js).
 
 import { SIM_SIDES } from './sides.js';
 
 /** The kinds of encounter, in order, and the ids in each: the catalogue the Encounters tab's pages are made from (see encounterpages.js). */
 export const ENCOUNTER_SECTIONS = Object.freeze([
-  { title: 'Ships', ids: ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'courier', 'frigate', 'shielder', 'gunboat', 'aegis', 'reaver', 'tether'] },
+  { title: 'Ships', ids: ['dart', 'strafer', 'grazer', 'rammer', 'sniper', 'minelayer', 'courier', 'frigate', 'shielder', 'gunboat', 'warden', 'aegis', 'reaver', 'tether'] },
   { title: 'Machines', ids: ['pulsedrone', 'scavenger', 'buzzsaw'] },
   { title: 'Creatures', ids: ['skimmer', 'rider', 'leech', 'jelly', 'spore', 'mimic', 'needlefin', 'veilwing', 'barbshell'] },
   { title: 'Satellites', ids: ['derelict', 'relay', 'tender'] },
-  { title: 'Ground', ids: ['generator', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig', 'smokegun', 'hive', 'spitter', 'eggsac', 'dropship', 'burner', 'truck', 'railcar', 'crawler', 'tank', 'pod', 'mast', 'silo'] },
-  { title: 'Bosses', ids: ['carrier', 'dreadnought', 'arsenal', 'leviathan', 'stormfort', 'organ', 'droneswarm', 'maelstrom', 'ghost', 'ovarch', 'prism', 'ironmaw'] },
+  { title: 'Ground', ids: ['generator', 'airfield', 'flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig', 'smokegun', 'hive', 'spitter', 'eggsac', 'dropship', 'burner', 'truck', 'railcar', 'crawler', 'tank', 'pod', 'mast', 'silo', 'waybuoy', 'balloon', 'gasbarge', 'walkercore', 'divercore'] },
+  { title: 'Guards', ids: ['fork', 'anvil'] }, // an Organ's, and a gas giant's works'
+  { title: 'Bosses', ids: ['carrier', 'dreadnought', 'arsenal', 'devilfish', 'stormfort', 'organ', 'droneswarm', 'maelstrom', 'ghost', 'ovarch', 'prism', 'ironmaw'] },
   { title: 'Capital ships', ids: ['meridian', 'bastion', 'hiveark'] },
+  { title: 'Cruisers', ids: ['crescent', 'vigil', 'bombard'] },
 ]);
 
 export const ENCOUNTER_IDS = Object.freeze(ENCOUNTER_SECTIONS.flatMap((s) => s.ids));
@@ -32,13 +35,17 @@ export function addCounts(a, b) {
 
 const isRecord = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
 
-/** A defeat record from whatever was saved: only `ids` (the known ones) with a whole count above 0. */
+/** Names a record was once kept under, by the name it goes on under: the Devilfish came in the Leviathan's place. */
+const RENAMED = Object.freeze({ devilfish: 'leviathan' });
+const count = (saved, id) => (Object.hasOwn(saved, id) && Number.isSafeInteger(saved[id]) && saved[id] > 0 ? saved[id] : 0);
+
+/** A defeat record from whatever was saved: only `ids` (the known ones) with a whole count above 0, an old name's added to its new one's. */
 export function mergeDefeats(saved, ids = ENCOUNTER_IDS) {
   const out = {};
   if (!isRecord(saved)) return out;
   for (const id of ids) {
-    const n = Object.hasOwn(saved, id) ? saved[id] : undefined;
-    if (Number.isSafeInteger(n) && n > 0) out[id] = n;
+    const n = count(saved, id) + (RENAMED[id] ? count(saved, RENAMED[id]) : 0);
+    if (n > 0) out[id] = n;
   }
   return out;
 }

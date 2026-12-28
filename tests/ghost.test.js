@@ -2,10 +2,11 @@
 // shows itself, and how it falls. Its hull: ghosthull.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Group, PerspectiveCamera, Quaternion, Vector3, Vector4 } from 'three';
+import { Color, Group, PerspectiveCamera, Quaternion, Vector3, Vector4 } from 'three';
 import { BOSS_DRAW, bossPool } from '../src/sim/run.js';
 import { FALLS, piecePose } from '../src/sim/breakup.js';
 import { applyBreach } from '../src/sim/breach.js';
+import { JUMP } from '../src/sim/ghostfight.js';
 import { isGuarded } from '../src/sim/stages.js';
 import { debugCommand } from '../src/input/debugkeys.js';
 import { ENCOUNTER_IDS } from '../src/sim/encounters.js';
@@ -16,6 +17,9 @@ import { DT, arena, controls, landed, openSpace, run } from './simkit.js';
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
 const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addEventListener() {}, removeEventListener() {}, style: {}, width: 300, height: 150 });
 globalThis.document ??= { createElement: canvas, createElementNS: canvas };
+const { createExhaust } = await import('../src/render/exhaust.js');
+const { createJumpLight } = await import('../src/render/jumplight.js');
+const { veilOf } = await import('../src/render/ghostview.js');
 const { createActors } = await import('../src/render/actors.js');
 const { createWarshipViews } = await import('../src/render/warshipview.js');
 const { buildSlices, pending } = await import('../src/render/kitbuild.js');
@@ -159,7 +163,9 @@ test('in the dark nothing drawn round a boss shows it: no breach mark, no glow o
     if (what === 'breach') applyBreach(boss.breach, 1.5, sim.time, false);
     if (what === 'stun') boss.stun = 1;
     sim.drainEvents = () => (sim.drainEvents = drainEvents, events ? [events] : []);
-    draw(0.5);
+    const { random } = Math;
+    Math.random = () => 0; // whatever is drawn by chance is drawn: a spark missed by luck proves nothing, seen or in the dark
+    try { draw(0.5); } finally { Math.random = random; }
     assert.equal(Boolean(boss.hidden), mode === 'dark');
     actors.draw(DT, camera, 800);
     root.traverse((o) => { if (o.isLineLoop && o.visible) calls.push('mark'); });
@@ -223,12 +229,33 @@ test('it is made ahead while it is on its way, its lines with it, and only one o
   assert.equal(named('exhaust'), 0);
 });
 
+test('before a jump its lights run in and a light opens where it will come out; landed, its lines begin anew there', () => {
+  const out = veilOf({ mode: 'jump', t: 0 }, 100, 9), group = new Group(), light = createJumpLight(group), { mesh } = light;
+  const ends = out.meet;
+  assert.equal(out.aft, null, 'no veil');
+  assert.ok(ends > 25 && veilOf({ mode: 'jump', t: JUMP.tell }, 100, 9).meet < 1);
+  assert.equal(veilOf({ mode: 'hunt', t: 1 }, 100, 9).meet, null);
+  light.update(new Vector3(5, 6, 7), 0, Infinity);
+  assert.equal(mesh.visible, false);
+  light.update(new Vector3(5, 6, 7), 0.5, Infinity);
+  assert.ok(mesh.visible && mesh.position.x === 5);
+  light.update(new Vector3(5, 6, 7), 0, 0.1);
+  assert.ok(mesh.visible, 'going out');
+  light.update(new Vector3(5, 6, 7), 0, 1);
+  assert.equal(mesh.visible, false);
+  const lines = createExhaust(group, { lines: 1, most: 8, life: 1, wide: 1, step: 2, hot: new Color(), cool: new Color() }), xs = () => { const a = lines.mesh.geometry.attributes.position; return Array.from({ length: a.count }, (_, i) => a.getX(i)); };
+  for (let i = 0; i < 4; i++) lines.lay(0, new Vector3(3 * i, 0, 0), 0.1 * i);
+  assert.ok(new Set(xs()).size > 2);
+  lines.lay(0, new Vector3(250, 0, 0), 0.5);
+  assert.deepEqual([...new Set(xs())], [250], 'none drawn across the jump');
+});
+
 test('left before it arrives, nothing made ahead for it is left behind', () => {
   const group = new Group(), views = createWarshipViews(group);
   views.want('ghost', 1, 'rogue');
   while (pending() > 0) buildSlices(100);
   views.ready();
-  assert.equal(group.children.length, 3, 'its hull, its lines and its wisps');
+  assert.equal(group.children.length, 4, 'its hull, its lines, its wisps and the light it jumps to');
   views.dispose();
   assert.equal(group.children.length, 0);
 });

@@ -6,6 +6,10 @@
 // with a `name` can come off.
 import { landingLeg, roundLiftPod, squareLiftPod } from './shelf.js';
 import { BOSS_DRAW, BOSS_MOUNTS } from './bosses.js';
+import { MOUTH, drawOldGuard } from './oldguard.js';
+import { CRADLE, grazer } from './grazer.js';
+import { DECK, warden } from './warden.js';
+import { DROPSHIPS, UNIT } from './dropships.js';
 import { ODD, ODD_PARTS } from './oddraiders.js';
 import { accentBand, ball, bounty, engine, hoop, mine, spar, truss, turret, wanted } from './raiderparts.js';
 
@@ -492,6 +496,8 @@ const MOUNTS = {
     line: { compact: [[0, 1.32, -2.1], [0, 1.36, -0.27], [0, -1.32, 0]], hegemony: [[0, 1.22, -2.0], [0, 1.24, -0.26], [0, -1.3, 0]], rogue: [[0, 1.32, -2.1], [0, 1.36, -0.27], [0, -1.32, 0]] },
     abreast: { compact: DECK_ABREAST, hegemony: DECK_ABREAST, rogue: DECK_ABREAST },
   },
+  grazer: { compact: [CRADLE.at], hegemony: [CRADLE.at], rogue: [CRADLE.at] },
+  warden: { compact: [DECK.at], hegemony: [DECK.at], rogue: [DECK.at] },
   reaver: { rogue: [[0, 1.49, -0.23]] },
   dropship: { compact: [[0, 3.0, -3.6], [0, -2.9, -10.6]], hegemony: [[0, 3.0, -3.6], [0, -2.9, -10.6]], rogue: [[0, 3.0, -3.6], [0, -3.2, -10.6]] },
 };
@@ -499,28 +505,32 @@ const MOUNTS = {
 const GUNS = {
   dart: { compact: [[0.15, -0.18, -0.6]], hegemony: [[0.16, -0.2, -0.65]], rogue: [[0.15, -0.2, -0.62]] },
   strafer: { compact: [[3.05, 0, -0.7]], hegemony: [[3.05, 0, -0.7]], rogue: [[3.05, 0, -0.7]] },
+  grazer: Object.fromEntries(['compact', 'hegemony', 'rogue'].map((side) => [side, [[CRADLE.out, CRADLE.at[1], CRADLE.at[2] - CRADLE.long]]])),
+  warden: Object.fromEntries(['compact', 'hegemony', 'rogue'].map((side) => [side, [[DECK.out, DECK.at[1], DECK.at[2] - DECK.long]]])),
   sniper: { compact: [[0, -0.26, -2.9]], hegemony: [[0, -0.26, -2.9]], rogue: [[0, -0.26, -2.9]] },
   aegis: { compact: [[0, -0.34, -4.9]] },
   tether: { hegemony: [[0.36, -0.26, -4.85]] },
+  oldguard: { rogue: [MOUTH] },
 };
 /** How strong its engines' glow stands far off, a share of the rest's: less for a narrow ship, or one that burns several small fires. */
-const LIGHT = { strafer: 0.6, sniper: 0.5, minelayer: 0.7, aegis: 0.52, courier: 0.7, reaver: 0.6, tether: 0.9, ironmaw: 0.6 };
-const FLAME = { dropship: 5, ironmaw: 20 }; // its engines' drawn size, where a share of its radius does not suit
+const LIGHT = { strafer: 0.6, grazer: 0.28, warden: 0.5, sniper: 0.5, minelayer: 0.7, aegis: 0.52, courier: 0.7, reaver: 0.6, tether: 0.9, ironmaw: 0.6, oldguard: 0.7 };
+const FLAME = { dropship: 5, ironmaw: 20, oldguard: 1.15 }; // its engines' drawn size, where a share of its radius does not suit
 
-const DRAW = { dart, strafer, rammer, sniper, minelayer, frigate, gunboat, dropship, ...ODD, ...ODD_PARTS };
+const DRAW = { dart, strafer, grazer, rammer, sniper, minelayer, frigate, gunboat, warden, dropship, lander: (k, side) => DROPSHIPS[side].draw(k), ...ODD, ...ODD_PARTS, oldguard: (k, side, { alt }) => drawOldGuard(k, { grown: alt }) };
 /** The roles drawn here, those that are parts of another among them. */
 export const RAIDER_ROLES = Object.freeze(Object.keys(DRAW));
 /** The parts each host carries on mounts, drawn as ships of their own (oddraiders.js). */
 export const CARRIED = Object.freeze({ buzzsaw: 'buzzblade', aegis: 'aegisring', tether: 'tetherarm', reaver: 'scrap' });
 /** Who builds a role that only one does (the sim's own-side ships: sim/sides.js OWN_SIDE), and its parts; the tender, which any sector's raiders moor, is a rogue's work. */
-const BUILDER = { aegis: 'compact', aegisring: 'compact', tether: 'hegemony', tetherarm: 'hegemony', reaver: 'rogue', scrap: 'rogue', tender: 'rogue' };
+const BUILDER = { aegis: 'compact', aegisring: 'compact', tether: 'hegemony', tetherarm: 'hegemony', reaver: 'rogue', scrap: 'rogue', tender: 'rogue', oldguard: 'rogue' };
 /** Who builds `role`: a boss and its parts (bosses.js) are one of a kind. */
-export const buildersFor = (role) => (BOSS_DRAW[role] ? ['alone'] : BUILDER[role] ? [BUILDER[role]] : ['compact', 'hegemony', 'rogue']);
-/** Whether a plan has its role's other layout, for the roles whose plans have two: a gunboat's deck turrets abreast, a buzzsaw's saw on edge, a Reaver's plate cut square. */
+export const buildersFor = (role) => (BOSS_DRAW[role] ? ['alone'] : role === 'lander' ? Object.keys(DROPSHIPS) : BUILDER[role] ? [BUILDER[role]] : ['compact', 'hegemony', 'rogue']);
+/** Whether a plan has its role's other layout, for the roles whose plans have two: a gunboat's deck turrets abreast, a buzzsaw's saw on edge, a Reaver's plate cut square, the old guard's ship half grown over. */
 const ALT = {
   gunboat: (plan) => Math.abs(plan.pivots[0].at[0]) > 0.01,
   buzzsaw: (plan) => plan.mounts[0].normal[0] !== 0,
   scrap: (plan) => plan.design === 'square',
+  oldguard: (plan) => plan.design === 'oldguard-held',
 };
 export const altOf = (role, plan) => ALT[role]?.(plan) ?? false;
 export const layoutsOf = (role) => (ALT[role] ? [false, true] : [false]);
@@ -529,6 +539,10 @@ export const layoutsOf = (role) => (ALT[role] ? [false, true] : [false]);
 export function* raiderSteps(k, { role, side, alt = false }) {
   const more = (DRAW[role] ?? BOSS_DRAW[role])(k, side, { alt });
   if (more?.next) yield* more;
+  if (role === 'lander') { // the dropship of an attack on your base: its own numbers
+    const { guns, flame } = DROPSHIPS[side];
+    return { guns: [], mounts: guns.map(({ at, hinge }) => [at[0], hinge[1], at[2]].map((v) => v / UNIT)), light: 1, flame };
+  }
   const mounts = role === 'gunboat' ? MOUNTS.gunboat[alt ? 'abreast' : 'line'][side] : MOUNTS[role]?.[side] ?? BOSS_MOUNTS[role] ?? null;
   return { guns: GUNS[role]?.[side] ?? [], mounts, light: LIGHT[role] ?? 1, flame: FLAME[role] };
 }

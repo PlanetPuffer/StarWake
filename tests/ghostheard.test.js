@@ -106,6 +106,14 @@ test('a strike at you is heard however far off, one at a wingman only as near as
   assert.ok(yours[1].near === 0.3 && theirs[1].near < 0.01);
 });
 
+test('a jump is heard from where it will come out, then as your own; one broken, as its veil is', () => {
+  const { heard, hears } = listening(), { sim, boss } = met({}), pos = new Vector3(0, 0, 900);
+  sim.step(DT, controls(sim));
+  for (const what of ['opens', 'jumped', 'broken']) hears(sim, [{ type: 'ghost', what, id: boss.id, pos }]);
+  assert.deepEqual(heard.map(([name]) => name), ['ghostGathers', 'phaseblink', 'ghostForced']);
+  assert.ok(heard[0][1].near >= 0.3 && heard[1][1].near >= 0.3, 'however far off');
+});
+
 test('killed by your shot its end is heard once; gone alive, not', () => {
   const { sim, boss } = met({}), { named, hears } = listening(), f = sim.player.flight;
   const steps = (seconds) => { for (let t = 0; t < seconds; t += DT) { sim.step(DT, controls(sim)); hears(sim, sim.drainEvents()); } };

@@ -1,8 +1,12 @@
 // Your base, Cairn: what the save says of it (the home-planet design's §8), and every change to it. Pure, and the money
 // is all here: what each thing costs, how many may be had, what a broken one costs to fix or gives when salvaged. An act
 // is `{ do, at, id, to }`, `at` a key of the thing: a spot ('i1', 'w3', 'o2', 's1'), a building lot ('l1' to 'l9'), a
-// section of wall ('wall1' to 'wall8'), a ship by its place in the list ('ship0'; bought at 'ship') or the tower ('tower':
-// its armour). `do`: 'buy', 'improve', 'move' (to `to`), 'fix', 'salvage', 'fixAll'.
+// section of wall ('wall1' to 'wall8'), a ship by its place in the line ('ship0'; bought at 'ship'), a defence in the store by
+// its place there ('store0'; bought at 'store') or the tower ('tower': its armour). `do`: 'buy', 'improve', 'move' (to `to`, a
+// place or 'store'), 'line' (a ship to place `to` of the line), 'fix', 'salvage', 'mark' (for the yard to mend next), 'fixAll'.
+//
+// What you own is not what stands (§12a): any number of defences and ships may be had, the buildings limit how many stand and
+// how many ships are on duty, and an attack reaches only those (standingOf).
 import { LOTS, SECTIONS, SPOTS } from '../gen/baseplan.js';
 import { SIDES } from './sides.js';
 
@@ -15,12 +19,13 @@ export const QUIET = 6;
 
 /** What each defence costs at first. */
 export const DEFENCES = Object.freeze({ flak: 300, fieldgun: 400, popup: 500, pointdef: 500, smokegun: 500, mortar: 600, repairrig: 800, rocketcarrier: 900, battery: 900, flakbattery: 1000, beamtower: 1400, generator: 3000 });
-/** Which defences may stand on the spots of each zone. */
+const ANYWHERE = Object.freeze(Object.keys(DEFENCES).filter((id) => id !== 'generator'));
+/** Which defences may stand on the spots of each zone: any, but that the wall's heads are narrow and the shield dome's generator stays inside. */
 export const ZONES = Object.freeze({
-  inside: ['flak', 'popup', 'smokegun', 'mortar', 'repairrig', 'battery', 'flakbattery', 'generator'],
+  inside: ANYWHERE.concat('generator'), // (a dome outside the wall would cover what comes)
   wall: ['flak', 'fieldgun', 'pointdef', 'beamtower'],
-  outside: ['fieldgun', 'popup', 'mortar', 'repairrig', 'rocketcarrier'],
-  strip: ['flak', 'popup', 'pointdef', 'smokegun'],
+  outside: ANYWHERE,
+  strip: ANYWHERE,
 });
 /** What each of the nine buildings costs at levels I, II and III. */
 export const BUILDINGS = Object.freeze({
@@ -32,16 +37,22 @@ export const WALL_PRICES = Object.freeze([300, 900, 2400]);
 export const TOWER_PRICES = Object.freeze([0, 4000, 12000]);
 /** What each defending ship costs at first. */
 export const SHIP_PRICES = Object.freeze({ wayfarer: 1500, interceptor: 1500, gunship: 2000, tendership: 2000, nightjar: 2500, mattock: 2500, switchblade: 3000, shepherd: 3000, ironclad: 3000, grafter: 3000 });
-/** What is sold so far: every defence, the wall ('wall'), the tower's armour ('tower') and the buildings that do something yet. */
-export const ON_SALE = Object.freeze(['homes', 'power', 'workshop', 'radar', 'wall', 'tower', ...Object.keys(DEFENCES)]);
 
 const LEVELS = [1, 1.5, 3]; // of the first price, what a defence's or a ship's level I, II and III cost
 /** By what limits them: the building, and how many it allows by its level (none, I, II, III). */
 const LIMITS = Object.freeze({
   defences: ['homes', [4, 10, 18, 26]], ships: ['hangar', [2, 4, 8, 16]], beamtower: ['power', [0, 2, 4, 6]], generator: ['power', [0, 1, 2, 3]], repairrig: ['workshop', [0, 1, 2, 3]],
 });
+/** How many ships have a place to stand: as many as the best Hangar has on duty. */
+const BERTHS = LIMITS.ships[1].at(-1);
 const SHARE = Object.freeze({ fix: 1 / 4, fell: 1 / 8, salvage: 1 / 4 });
 export const WORKSHOP_OFF = Object.freeze([0, 10, 20, 30]); // % off fixing, by its level
+/** By its level (none, I, II, III): in how many sectors cleared the Builders' yard mends one thing, how many times as fast the Gunnery school makes the base's guns fire, and how many ships the Beacon brings. */
+export const YARD_EVERY = Object.freeze([0, 3, 2, 1]);
+export const SCHOOL = Object.freeze([1, 1.08, 1.16, 1.25]);
+export const BEACON_SHIPS = Object.freeze([0, 1, 2, 3]);
+/** Seconds till a ship of the base's shot down flies again, once a fight, by the Medical bay's level (none: it does not). */
+export const MEDICAL = Object.freeze([0, 60, 45, 30]);
 /** The order `Fix all` pays in: these buildings, then the walls, then the rest from the cheapest. */
 const FIRST = Object.freeze(['workshop', 'homes', 'power', 'hangar', 'builders']);
 
@@ -52,35 +63,46 @@ const LOT_IDS = LOTS.map(({ id }) => id), SECTION_IDS = SECTIONS.map(({ id }) =>
 const given = () => ({ s1: { id: 'flak', level: 1, free: true }, s3: { id: 'flak', level: 1, free: true } });
 
 /** The base every pilot starts with. */
-export const newBase = () => ({ spots: given(), lots: {}, walls: {}, ships: [], tower: {}, quiet: 0, yard: { cleared: 0, next: null }, fell: null, starts: 0 });
+export const newBase = () => ({ spots: given(), lots: {}, walls: {}, store: [], ships: [], tower: {}, quiet: 0, yard: { cleared: 0, next: null }, fell: null, starts: 0 });
 
 // ---------- what is there ----------
 
-/** The kind of place key `at` is: 'spot', 'lot', 'wall', 'ship', 'tower', or null. */
+/** The kind of place key `at` is: 'spot', 'lot', 'wall', 'ship', 'store', 'tower', or null. */
 export function placeOf(at) {
   if (Object.hasOwn(SPOT_AT, at)) return 'spot';
   if (LOT_IDS.includes(at)) return 'lot';
   if (typeof at === 'string' && at.startsWith('wall') && SECTION_IDS.includes(Number(at.slice(4)))) return 'wall';
   if (/^ship(\d+)?$/.test(at)) return 'ship';
+  if (/^store(\d+)?$/.test(at)) return 'store';
   return at === 'tower' ? 'tower' : null;
 }
 
-/** What stands at `at` ({ id, level, broken, free }), or null. */
-export function thingAt(base, at) {
+/** What the save keeps at `at` itself, or null. */
+function keptAt(base, at) {
   switch (placeOf(at)) {
     case 'spot': return base.spots[at] ?? null;
     case 'lot': return base.lots[at] ?? null;
-    case 'wall': { const w = base.walls[at.slice(4)]; return w ? { ...w, id: 'wall' } : null; }
-    case 'ship': { const s = at === 'ship' ? null : base.ships[Number(at.slice(4))]; return s ? { ...s, id: s.ship } : null; }
-    case 'tower': return base.tower.level ? { ...base.tower, id: 'tower' } : null;
+    case 'wall': return base.walls[at.slice(4)] ?? null;
+    case 'ship': return base.ships[at.slice(4)] ?? null; // (bare 'ship' and 'store' are where one is bought: nothing is there)
+    case 'store': return base.store[at.slice(5)] ?? null;
+    case 'tower': return base.tower.level ? base.tower : null;
     default: return null;
   }
 }
 
-/** Every key something stands at. */
-export const keysOf = (base) => [
-  ...Object.keys(base.spots), ...Object.keys(base.lots), ...Object.keys(base.walls).map((n) => `wall${n}`), ...base.ships.map((_, i) => `ship${i}`), ...(base.tower.level ? ['tower'] : []),
-];
+/** What is at `at` ({ id, level, broken, free }), or null. */
+export function thingAt(base, at) {
+  const t = keptAt(base, at);
+  return t && { ...t, id: t.id ?? t.ship ?? placeOf(at) };
+}
+
+const shipKeys = (base) => base.ships.map((_, i) => `ship${i}`), storeKeys = (base) => base.store.map((_, i) => `store${i}`);
+/** Every key a building, a wall, a gun on its spot or the armour is at. */
+const placed = (base) => [...Object.keys(base.spots), ...Object.keys(base.lots), ...Object.keys(base.walls).map((n) => `wall${n}`), ...(base.tower.level ? ['tower'] : [])];
+/** Every key of all that is owned but the store. */
+const outOfStore = (base) => [...placed(base), ...shipKeys(base)];
+/** Every key of all that is owned: what stands, every ship and the store. */
+export const keysOf = (base) => [...outOfStore(base), ...storeKeys(base)];
 
 /** The prices of the levels of `id`, each what that level alone costs. */
 function pricesOf(id) {
@@ -90,7 +112,7 @@ function pricesOf(id) {
 }
 
 /** All a thing costs as it stands: every level of it. */
-const worth = ({ id, level }) => pricesOf(id).slice(0, level).reduce((sum, p) => sum + p, 0);
+export const worth = ({ id, level }) => pricesOf(id).slice(0, level).reduce((sum, p) => sum + p, 0);
 
 /** The level of building `id` as it counts: 0 with none, or with it broken. */
 export function levelOf(base, id) {
@@ -98,34 +120,57 @@ export function levelOf(base, id) {
   return b && !b.broken ? b.level : 0;
 }
 
+/** The same in a fight, with what has `broken` in it (keys) gone. */
+export const levelLeft = (base, id, broken) => (broken.some((at) => base.lots[at]?.id === id) ? 0 : levelOf(base, id));
+
 /** What building `id` at `level` allows, `{ [a key of LIMITS]: how many }`. */
 export const allowsAt = (id, level) => Object.fromEntries(Object.entries(LIMITS).filter(([, [building]]) => building === id).map(([what, [, by]]) => [what, by[level]]));
+
+/** How many of the ships are on duty at most: a Hangar's places count while it is broken too. */
+export const dutyPlaces = (base) => LIMITS.ships[1][Object.values(base.lots).find((t) => t.id === 'hangar')?.level ?? 0];
+/** The keys of the ships on duty, in the order they take off: the first whole ones in the line. Whole ones past them are in reserve. */
+export const onDuty = (base) => shipKeys(base).filter((at) => !keptAt(base, at).broken).slice(0, dutyPlaces(base));
+/** What an attack may reach: all that stands, and the ships of `duty`. Never the store or the reserve: for what is done to a base in the course of an attack, `duty` is who was on duty as it began. */
+export const standingOf = (base, duty = onDuty(base)) => [...placed(base), ...duty];
+/** Which of the line stand at which berth (gen/baseberths.js), `{ i, berth }`: those on duty in turn, then the broken on what berths are left. */
+export function berthsOf(base) {
+  const broken = shipKeys(base).filter((at) => keptAt(base, at).broken);
+  return [...onDuty(base), ...broken].slice(0, BERTHS).map((at, berth) => ({ i: Number(at.slice(4)), berth }));
+}
 
 /** What `what` (a key of LIMITS) allows as the base stands. */
 export const allowed = (base, what) => LIMITS[what][1][levelOf(base, LIMITS[what][0])];
 
 const whole = (t) => !t.broken;
-/** How many of `base`'s defences (or those of kind `id`, or its ships) there are: all, or with `only` those that pass it. */
-export function countOf(base, what, only = () => true) {
-  const list = what === 'ships' ? base.ships : Object.values(base.spots).filter((t) => what === 'defences' || t.id === what);
-  return list.filter(only).length;
-}
+/** How many of `base`'s defences stand, or of those of kind `what`: all, or with `only` those that pass it. */
+export const countOf = (base, what, only = () => true) => Object.values(base.spots).filter((t) => (what === 'defences' || t.id === what) && only(t)).length;
 
-/** Why one more of `id` may not be had, counting those that pass `only`, or null: `{ need, level }`, the building's level that would allow it, or `{ broken }`. */
-function over(base, id, only) {
-  for (const what of id in SHIP_PRICES ? ['ships'] : ['defences', ...(id in LIMITS ? [id] : [])]) {
-    const count = countOf(base, what, only);
-    if (count < allowed(base, what)) continue;
+/**
+ * Why `base` may not become `after`, or null: `{ need, level }`, the building's level that would allow it, `{ broken }` or `{ most }`. No act may take the
+ * number that stand, or the number that stand whole, above both what is allowed and what it was: so what stands past a limit stays, and can be
+ * changed one for one, but nothing more goes up, and nothing whole in a broken one's place.
+ */
+function over(base, after) {
+  for (const what of Object.keys(LIMITS)) {
+    if (what === 'ships') continue; // (any number may be had)
     const [building, by] = LIMITS[what], b = Object.values(base.lots).find((t) => t.id === building);
-    if (b?.broken) return { broken: building };
-    const level = by.findIndex((n) => n > count);
-    return level < 0 ? { most: true } : { need: building, level };
+    for (const only of [undefined, whole]) {
+      const n = countOf(after, what, only);
+      if (n <= allowed(base, what) || n <= countOf(base, what, only)) continue;
+      if (b?.broken) return { broken: building };
+      const level = by.findIndex((most) => most >= n);
+      return level < 0 ? { most: true } : { need: building, level };
+    }
   }
   return null;
 }
 
-/** Whether a gun may be on the wall spot `at`: its section built and whole. Every other spot always. */
-const sectionUp = (base, at) => SPOT_AT[at]?.zone !== 'wall' || Boolean(base.walls[at.slice(1)] && !base.walls[at.slice(1)].broken);
+/** Why no gun may go on spot `at`: `{ wall }` or `{ wallFirst }`, its section's number, not built or broken; null where nothing is in the way. */
+function noSection(base, at) {
+  if (SPOT_AT[at].zone !== 'wall') return null;
+  const n = at.slice(1), section = base.walls[n];
+  return !section ? { wall: Number(n) } : section.broken ? { wallFirst: Number(n) } : null;
+}
 
 /** Whether `id` may stand at `at`, whatever is there now. */
 function takes(at, id) {
@@ -134,35 +179,29 @@ function takes(at, id) {
   return kind === 'lot' && Object.hasOwn(BUILDINGS, id);
 }
 
-/** The empty spots or lots the thing at `at` may be moved to. */
-export function movesFor(base, at) {
-  const t = thingAt(base, at), kind = placeOf(at);
-  if (!t || (kind !== 'spot' && kind !== 'lot')) return [];
-  return (kind === 'spot' ? Object.keys(SPOT_AT) : LOT_IDS).filter((to) => !thingAt(base, to) && takes(to, t.id) && (kind !== 'spot' || sectionUp(base, to)));
-}
-
 /** What mending the broken thing `t` costs, less the Workshop's share. */
 const fixPrice = (base, t) => Math.ceil((worth(t) * (t.broken === 'fell' ? SHARE.fell : SHARE.fix) * (100 - WORKSHOP_OFF[levelOf(base, 'workshop')])) / 100);
 /** What was paid for it: of the two guns given, all but the first level. */
 const paidFor = (t) => worth(t) - (t.free ? pricesOf(t.id)[0] : 0);
 /** What salvaging it gives. */
 const salvageOf = (t) => Math.floor(paidFor(t) * SHARE.salvage);
+/** What the defence at `at` in the store sells for, broken or whole; null for one that cannot be sold: a gun given, as it was given. */
+export const sellsFor = (base, at) => (paidFor(thingAt(base, at)) > 0 ? salvageOf(thingAt(base, at)) : null);
 
 // ---------- changing it ----------
 
-/** `base` with `thing` at `at` (null: gone). A ship salvaged leaves the list, the ones after it moving up. */
+/** `list` with `thing` at place `i` ('': a new one at its end), or without that place, the ones after it moving up. */
+const listed = (list, i, thing) => (i === '' ? [...list, thing] : thing ? list.with(Number(i), thing) : list.toSpliced(Number(i), 1));
+
+/** `base` with `thing` at `at` (null: gone). */
 function put(base, at, thing) {
   const without = (map, key) => { const { [key]: _, ...rest } = map; return thing ? { ...map, [key]: thing } : rest; };
   switch (placeOf(at)) {
     case 'spot': return { ...base, spots: without(base.spots, at) };
     case 'lot': return { ...base, lots: without(base.lots, at) };
     case 'wall': return { ...base, walls: without(base.walls, at.slice(4)) };
-    case 'ship': {
-      const i = at === 'ship' ? base.ships.length : Number(at.slice(4)), ships = [...base.ships];
-      if (thing) ships[i] = thing;
-      else ships.splice(i, 1);
-      return { ...base, ships };
-    }
+    case 'ship': return { ...base, ships: listed(base.ships, at.slice(4), thing) };
+    case 'store': return { ...base, store: listed(base.store, at.slice(5), thing) };
     default: return { ...base, tower: thing ?? {} };
   }
 }
@@ -176,70 +215,97 @@ function record(at, t, changes) {
   return next;
 }
 
-/** The yard's mark, kept on what it was on: gone with what is mended (`to` null) or salvaged (`gone` too), and following what moves. */
-function marked(base, from, to, gone = false) {
-  let next = base.yard.next;
-  if (next === null) return base;
-  if (next === from) next = to;
-  else if (gone && placeOf(from) === 'ship' && placeOf(next) === 'ship' && Number(next.slice(4)) > Number(from.slice(4))) next = `ship${Number(next.slice(4)) - 1}`;
-  return next === base.yard.next ? base : { ...base, yard: { ...base.yard, next } };
+const no = (why) => ({ ok: false, why });
+/** An act done: `base` is now `after`. The yard's mark stays on the very thing it was on, wherever that is now, and is gone with one mended or salvaged. */
+function done(base, after, cost) {
+  const { next } = base.yard, on = next && keptAt(base, next);
+  if (!on || keptAt(after, next) === on) return { ok: true, base: after, cost };
+  return { ok: true, base: { ...after, yard: { ...after.yard, next: keysOf(after).find((at) => keptAt(after, at) === on) ?? null } }, cost };
 }
 
-const no = (why) => ({ ok: false, why });
-const done = (base, cost) => ({ ok: true, base, cost });
+/** `t` set down on the spot `to` of `lifted` (`base` without it), what stood there gone into the store: an act's result. */
+function setDown(base, lifted, to, t, cost) {
+  const there = keptAt(base, to), after = put(there ? put(lifted, 'store', there) : lifted, to, t), why = noSection(base, to) ?? over(base, after);
+  return why ? no(why) : done(base, after, cost);
+}
+
+/** What is at `at` moved to `to`: a place that takes it, or 'store'. */
+function moved(base, at, to) {
+  const t = keptAt(base, at), from = placeOf(at), there = to !== 'store' && keptAt(base, to);
+  if (!t || at === to || !['spot', 'lot', 'store'].includes(from)) return no({ unknown: true });
+  const lifted = put(base, at, null);
+  if (from === 'spot' && to === 'store') return done(base, put(lifted, 'store', t), 0);
+  if (!takes(to, t.id) || (from === 'lot' && there)) return no({ zone: true });
+  if (from === 'lot') return done(base, put(lifted, to, t), 0);
+  if (t.broken && (from === 'store' || there)) return no({ fixFirst: true }); // (else taking down and putting back is a free mend)
+  return setDown(base, lifted, to, t, 0);
+}
+
+/** Where the thing at `at` may be set down: the free places, and spots with a gun on them, which then goes into the store. */
+export const movesFor = (base, at) => (placeOf(at) === 'lot' ? LOT_IDS : Object.keys(SPOT_AT)).filter((to) => moved(base, at, to).ok);
+
+/** Why no broken ship can be mended: the Hangar is broken, and as many are whole as may be had on duty without one. */
+const noHangar = (base) => (Object.values(base.lots).some((t) => t.id === 'hangar' && t.broken) && base.ships.filter(whole).length >= allowed(base, 'ships') ? { broken: 'hangar' } : null);
 
 const ACTS = {
   buy(base, { at, id }) {
     const kind = placeOf(at);
     if (kind === 'wall' || kind === 'tower') {
-      if (thingAt(base, at)) return no({ taken: true });
+      if (keptAt(base, at)) return no({ taken: true });
       const level = kind === 'wall' ? 1 : 2;
-      return done(put(base, at, { level }), pricesOf(kind)[level - 1]);
+      return done(base, put(base, at, { level }), pricesOf(kind)[level - 1]);
     }
     if (kind === 'ship') {
       if (at !== 'ship' || !Object.hasOwn(SHIP_PRICES, id)) return no({ unknown: true });
-      const full = over(base, id);
-      return full ? no(full) : done(put(base, at, { ship: id, level: 1 }), SHIP_PRICES[id]);
+      return done(base, put(base, at, { ship: id, level: 1, look: 1 + Math.max(-1, ...base.ships.map((s) => s.look)) }), SHIP_PRICES[id]);
     }
+    if (kind === 'store') return at === 'store' && Object.hasOwn(DEFENCES, id) ? done(base, put(base, at, { id, level: 1 }), DEFENCES[id]) : no({ unknown: true });
     if (!kind || !takes(at, id)) return no({ zone: true });
-    if (thingAt(base, at)) return no({ taken: true });
-    if (kind === 'lot') return Object.values(base.lots).some((t) => t.id === id) ? no({ built: true }) : done(put(base, at, { id, level: 1 }), BUILDINGS[id][0]);
-    if (!sectionUp(base, at)) return no(base.walls[at.slice(1)] ? { wallFirst: Number(at.slice(1)) } : { wall: Number(at.slice(1)) });
-    const full = over(base, id);
-    return full ? no(full) : done(put(base, at, { id, level: 1 }), DEFENCES[id]);
+    if (kind === 'spot') return setDown(base, base, at, { id, level: 1 }, DEFENCES[id]);
+    if (keptAt(base, at)) return no({ taken: true });
+    return Object.values(base.lots).some((t) => t.id === id) ? no({ built: true }) : done(base, put(base, at, { id, level: 1 }), BUILDINGS[id][0]);
   },
   improve(base, { at }) {
     const t = thingAt(base, at);
     if (!t) return no({ unknown: true });
     if (t.broken) return no({ fixFirst: true });
     const price = pricesOf(t.id)[t.level];
-    return price === undefined ? no({ most: true }) : done(put(base, at, record(at, t, { level: t.level + 1 })), price);
+    return price === undefined ? no({ most: true }) : done(base, put(base, at, record(at, t, { level: t.level + 1 })), price);
   },
-  move(base, { at, to }) {
-    if (!movesFor(base, at).includes(to)) return no({ zone: true });
-    const t = thingAt(base, at);
-    return done(marked(put(put(base, at, null), to, t), at, to), 0);
+  move: (base, { at, to }) => moved(base, at, to),
+  /** The ship at `at` takes place `to` in the line. */
+  line(base, { at, to }) {
+    const s = placeOf(at) === 'ship' ? keptAt(base, at) : null;
+    if (!s || !Number.isInteger(to) || to < 0 || to >= base.ships.length || at === `ship${to}`) return no({ unknown: true });
+    return done(base, { ...base, ships: listed(base.ships, at.slice(4), null).toSpliced(to, 0, s) }, 0);
   },
   fix(base, { at }) {
-    const t = thingAt(base, at);
+    const t = thingAt(base, at), kind = placeOf(at);
     if (!t?.broken) return no({ unknown: true });
-    const kind = placeOf(at);
-    if (kind === 'spot' && !sectionUp(base, at)) return no({ wallFirst: Number(at.slice(1)) });
-    const full = (kind === 'spot' || kind === 'ship') && over(base, t.id, whole);
-    if (full) return no(full);
-    return done(marked(put(base, at, record(at, t, { broken: false })), at, null), fixPrice(base, t));
+    const after = put(base, at, record(at, t, { broken: false }));
+    const why = kind === 'spot' ? noSection(base, at) ?? over(base, after) : kind === 'ship' ? noHangar(base) : null;
+    return why ? no(why) : done(base, after, fixPrice(base, t));
   },
+  /** What is broken given up where it is, or a defence sold out of the store. */
   salvage(base, { at }) {
-    const t = thingAt(base, at);
-    if (!t?.broken) return no({ unknown: true });
+    const t = thingAt(base, at), stored = placeOf(at) === 'store';
+    if (!t || (!t.broken && !stored)) return no({ unknown: true });
+    if (stored && sellsFor(base, at) === null) return no({ given: true });
     if (placeOf(at) === 'wall' && base.spots[`w${at.slice(4)}`]) return no({ gunOn: true });
-    return done(marked(put(base, at, null), at, null, true), -salvageOf(t));
+    return done(base, put(base, at, null), -salvageOf(t));
+  },
+  /** The yard's next, or (marked already) the cheapest again. */
+  mark(base, { at }) {
+    if (!thingAt(base, at)?.broken) return no({ unknown: true });
+    if (!levelOf(base, 'builders')) return no(Object.values(base.lots).some((t) => t.id === 'builders') ? { broken: 'builders' } : { need: 'builders', level: 1 });
+    const r = ACTS.fix(base, { at });
+    return r.ok ? { ok: true, base: { ...base, yard: { ...base.yard, next: base.yard.next === at ? null : at } }, cost: 0 } : r;
   },
 };
 
-/** The broken things in the order `Fix all` pays for them. */
+/** The broken things in the order `Fix all` pays for them: those in the store are not among them, its price is not to grow with spares. */
 function fixOrder(base) {
-  const broken = keysOf(base).filter((at) => thingAt(base, at).broken);
+  const broken = outOfStore(base).filter((at) => keptAt(base, at).broken);
   const rank = (at) => {
     const t = thingAt(base, at), first = placeOf(at) === 'lot' ? FIRST.indexOf(t.id) : -1;
     return first >= 0 ? first : placeOf(at) === 'wall' ? FIRST.length : FIRST.length + 1;
@@ -266,12 +332,12 @@ export function fixAll(base, wallet = Infinity) {
  * What `act` would do to `base` with `wallet` to pay from: `{ ok: true, base, cost }`, `cost` what leaves the wallet
  * (below 0: what comes back), or `{ ok: false, why, cost }`, `why` one of `{ short }`, `{ need, level }`,
  * `{ broken }` (the building), `{ most }`, `{ gunOn }`, `{ wall }` and `{ wallFirst }` (the section's number),
- * `{ fixFirst }`, `{ taken }`, `{ built }`, `{ zone }` or `{ unknown }`. `base` is never changed.
+ * `{ fixFirst }`, `{ given }` (it cannot be sold), `{ taken }`, `{ built }`, `{ zone }` or `{ unknown }`. `base` is never changed.
  */
 export function tryAct(base, act, wallet = Infinity) {
   if (act.do === 'fixAll') {
     const r = fixAll(base, wallet);
-    if (r.keys.length) return done(r.base, r.cost);
+    if (r.keys.length) return { ok: true, base: r.base, cost: r.cost };
     const every = fixAll(base);
     return every.keys.length ? { ok: false, why: { short: tryAct(base, { do: 'fix', at: every.keys[0] }).cost - wallet }, cost: every.cost } : no({ unknown: true });
   }
@@ -295,9 +361,9 @@ export function breakAt(base, at) {
   return placeOf(at) === 'wall' ? breakAt(next, `w${at.slice(4)}`) : next;
 }
 
-/** The tower has fallen to `by`: all that still stood is broken and marked so, and quiet follows. */
-export function fall(base, by) {
-  const now = keysOf(base).reduce((b, at) => {
+/** The tower has fallen to `by`: all that still stood, and every ship of `duty` (see standingOf), is broken and marked so, and quiet follows. */
+export function fall(base, by, duty) {
+  const now = standingOf(base, duty).reduce((b, at) => {
     const t = thingAt(b, at);
     return t.broken ? b : put(b, at, record(at, t, { broken: 'fell' }));
   }, base);
@@ -307,6 +373,27 @@ export function fall(base, by) {
 /** `base` with one more sector flown: one nearer to when an attack may come, and what brought its tower down forgotten by then. */
 export const quieter = (base) => (base.quiet > 0 ? { ...base, quiet: base.quiet - 1, fell: base.quiet > 1 ? base.fell : null } : base);
 
+// ---------- the Builders' yard ----------
+
+/** What the yard mends next and in how many sectors cleared, `{ at, left }`: what is marked, else the cheapest of what could be fixed by paying, the store after all else. Null with no yard, a broken one, or nothing for it. */
+export function yardWork(base) {
+  const every = YARD_EVERY[levelOf(base, 'builders')];
+  if (!every) return null;
+  const fixable = (keys) => keys.flatMap((at) => { const r = ACTS.fix(base, { at }); return r.ok ? [{ at, cost: r.cost }] : []; });
+  const marked = base.yard.next === null ? [] : fixable([base.yard.next]), out = marked.length ? marked : fixable(outOfStore(base)), can = out.length ? out : fixable(storeKeys(base));
+  if (!can.length) return null;
+  const { at } = can.reduce((a, b) => (b.cost < a.cost ? b : a));
+  return { at, left: Math.max(1, every - base.yard.cleared) };
+}
+
+/** `base` with one more sector cleared: what the yard is on nearer to whole, or mended for nothing. */
+export function yardOn(base) {
+  const work = yardWork(base);
+  if (!work) return base;
+  const now = work.left > 1 ? base : ACTS.fix(base, work).base;
+  return { ...now, yard: { ...now.yard, cleared: work.left > 1 ? base.yard.cleared + 1 : 0 } };
+}
+
 // ---------- the save ----------
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -315,14 +402,14 @@ const levelIn = (v, least = 1) => (Number.isInteger(v) && v >= least && v <= 3 ?
 const damage = (v) => (v === 'fell' ? 'fell' : v ? true : false);
 
 /**
- * `saved` made whole (an old save gets the free start), and `paidBack`: the credits owed for what could stand nowhere,
- * all that was paid for it if whole and its salvage if broken. A base that play made comes through as it is.
+ * `saved` made whole (an old save gets the free start), and `paidBack`: the credits owed for a building that could stand
+ * nowhere, all that was paid for it if whole and its salvage if broken; a defence that could goes into the store. Nothing is taken down for being over a
+ * limit: limits bind acts, not saves. A base that play made comes through as it is.
  */
 export function mergeBase(saved) {
   const src = isObject(saved) ? saved : {};
   let base = { ...newBase(), starts: count(src.starts, TAUGHT) }, paidBack = 0;
   if (isObject(src.spots)) base.spots = {};
-  const back = (t) => { paidBack += t.broken ? salvageOf(t) : paidFor(t); };
   let free = 0;
   /** A spot's or a lot's thing as saved, or null for one that is none. */
   const thing = (t) => {
@@ -342,8 +429,8 @@ export function mergeBase(saved) {
   const homeless = [];
   const mayStand = (at, t) => takes(at, t.id) && !(placeOf(at) === 'lot' && Object.values(base.lots).some((o) => o.id === t.id));
   /** `t` put at `at`, a gun on a broken section broken with it. */
-  const stand = (at, t) => { base = put(base, at, !t.broken && !sectionUp(base, at) ? { ...t, broken: true } : t); };
-  const built = (at) => SPOT_AT[at]?.zone !== 'wall' || Boolean(base.walls[at.slice(1)]);
+  const stand = (at, t) => { base = put(base, at, !t.broken && placeOf(at) === 'spot' && noSection(base, at) ? { ...t, broken: true } : t); };
+  const built = (at) => placeOf(at) === 'lot' || !noSection(base, at)?.wall;
   for (const [at, saved] of [...Object.entries(isObject(src.lots) ? src.lots : {}), ...Object.entries(isObject(src.spots) ? src.spots : {})]) {
     if (placeOf(at) !== 'spot' && placeOf(at) !== 'lot') continue;
     const t = thing(saved);
@@ -351,18 +438,22 @@ export function mergeBase(saved) {
     if (mayStand(at, t) && built(at) && !thingAt(base, at)) stand(at, t);
     else homeless.push(t);
   }
+  for (const saved of Array.isArray(src.store) ? src.store : []) {
+    const t = Object.hasOwn(DEFENCES, saved?.id) && thing(saved);
+    if (t) base = put(base, 'store', t);
+  }
   for (const t of homeless) {
-    const places = Object.hasOwn(BUILDINGS, t.id) ? LOT_IDS : Object.keys(SPOT_AT);
-    const to = places.find((at) => !thingAt(base, at) && mayStand(at, t) && sectionUp(base, at));
+    const building = Object.hasOwn(BUILDINGS, t.id);
+    const to = (building ? LOT_IDS : Object.keys(SPOT_AT)).find((at) => !thingAt(base, at) && mayStand(at, t) && (building || !noSection(base, at)));
     if (to) stand(to, t);
-    else back(t);
+    else if (building) paidBack += t.broken ? salvageOf(t) : paidFor(t);
+    else base = put(base, 'store', t);
   }
 
   for (const s of Array.isArray(src.ships) ? src.ships : []) {
     if (!Object.hasOwn(SHIP_PRICES, s?.ship) || !levelIn(s.level)) continue;
-    const next = damage(s.broken) ? { ship: s.ship, level: s.level, broken: damage(s.broken) } : { ship: s.ship, level: s.level };
-    if (base.ships.length < LIMITS.ships[1].at(-1)) base.ships.push(next);
-    else back({ ...next, id: s.ship });
+    const look = Number.isSafeInteger(s.look) && s.look >= 0 ? s.look : base.ships.length; // (an old save's: its place in the line, which it was drawn by)
+    base.ships.push({ ship: s.ship, level: s.level, ...(damage(s.broken) && { broken: damage(s.broken) }), look });
   }
   if (levelIn(src.tower?.level, 2)) base.tower = src.tower.broken ? { level: src.tower.level, broken: 'fell' } : { level: src.tower.level };
   base.quiet = count(src.quiet, QUIET);
@@ -375,11 +466,13 @@ export function mergeBase(saved) {
 /** `base` with another take-off flown. */
 export const tookOff = (base) => ({ ...base, starts: Math.min(TAUGHT, base.starts + 1) });
 
-/** `base` as the scene draws it (render/base.js): a pad with a ship for each whole one, and the tower's scaffolding while quiet follows its fall. */
+/** `base` as the scene draws it (render/base.js): of its ships those that have a berth, `i` their place in the line, broken or whole; the tower in its armour, or in scaffolding while quiet follows its fall, and what the yard is on in scaffolding too (`mending`). */
 export function sceneOf(base) {
-  const { spots, lots, walls, ships, fell } = base;
-  return { spots, lots, walls, tower: fell ? { hurt: true } : {}, pads: Math.min(4, ships.filter(whole).length) };
+  const { fell } = base, { at } = yardWork(base) ?? {}, on = at ? thingAt(base, at) : null;
+  const { spots, lots, walls, store, ships } = on && at !== 'tower' ? put(base, at, record(at, on, { mending: true })) : base;
+  const tower = fell ? { hurt: true } : { ...(base.tower.level && !base.tower.broken && { level: base.tower.level }), ...(at === 'tower' && { mending: true }) };
+  return { spots, lots, walls, store, ships: berthsOf(base).map(({ i, berth }) => ({ ...ships[i], i, berth })), tower };
 }
 
-/** How many things of `base` are broken: what the build map offers to fix. */
-export const brokenIn = (base) => keysOf(base).filter((at) => thingAt(base, at).broken).length;
+/** How many things of `base` are broken, but for the store's: what the build map offers to fix. */
+export const brokenIn = (base) => outOfStore(base).filter((at) => thingAt(base, at).broken).length;

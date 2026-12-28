@@ -13,13 +13,16 @@
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Quaternion, Vector3 } from 'three';
+import { holdSlot } from '../../scripts/test-slots.mjs';
+
+await holdSlot();
 
 const RANGE = 350, WANDER = 1.2, CALM = 0.35; // units; degrees (one standard deviation, each way); seconds its aim holds a wander
 const PARTS = 3, HANDS = 8, LONGEST = 60;     // parts of a kind tried, hands tried on each, seconds before giving up
 const DT = 1 / 60;
 const HOSTS = {
   capital: ['meridian', 'bastion'],
-  boss: ['carrier', 'dreadnought', 'stormfort', 'leviathan', 'ovarch', 'ironmaw', 'maelstrom'],
+  boss: ['carrier', 'dreadnought', 'stormfort', 'devilfish', 'ovarch', 'ironmaw', 'maelstrom'],
 };
 const args = process.argv.slice(2), json = args.find((a) => a.startsWith('{')), only = args.find((a) => HOSTS[a]);
 const src = resolve(args.find((a) => a !== json && a !== only) ?? join(import.meta.dirname, '../../src'));
@@ -28,7 +31,7 @@ const { createSim } = await load('sim/world.js'), { TUNING_DEFAULTS } = await lo
 const { mergeLoadout } = await load('sim/loadout.js'), { hullGap } = await load('sim/boss.js');
 const { createRng } = await load('core/rng.js'), { ROLE_STATS } = await load('sim/ai.js');
 const tries = JSON.parse(json ?? '{}');
-const SKIP = new Set(['coil', 'gear', 'gland', 'pulser']); // unbreakable, covered, or flying free
+const SKIP = new Set(['gear', 'gland', 'pulser']); // unbreakable, covered, or flying free
 
 /** An empty sector with `kind` in it at the origin, a capital flying as it does, a boss held limp by `clear()`, which also rids it of what it launches: `{ sim, host, clear }`. */
 function stage(kind, seed, aimAssist) {
@@ -57,7 +60,7 @@ function stage(kind, seed, aimAssist) {
 
 const P = new Vector3(), N = new Vector3();
 /** How far `p` is outside the host and its big parts (a ring, a body's segment): from their hulls' solids, or their spheres. */
-const gapOf = (host, p) => [host, ...host.parts.filter((s) => s.role === 'ring' || s.role === 'coil')]
+const gapOf = (host, p) => [host, ...host.parts.filter((s) => s.role === 'ring')]
   .reduce((gap, s) => Math.min(gap, s.hull ? hullGap(s, p) : p.distanceTo(s.flight.position) - s.radius), Infinity);
 
 /** A spot RANGE off `part`, as near its normal as has a clear line to it, or null: where it is shot from. */

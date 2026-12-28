@@ -530,3 +530,20 @@ For the release that carries it: a **minor** version. Its `world.js` PRs and the
 | 8 to 14 | run 1 | run 2 | 98% |
 
   The Dreadnought was beaten by run 2 at the latest by nine in ten of all of them. The Mattock's Leviathan, met from sector 3, takes 6, 4, 4 and 2 runs for the first half. So for whoever often ends about sector 5 the Nightjar is now a long wait. *(Owner)* The Ghost stays at sector 5 all the same.
+
+**The phase jump** (26 December). *(Owner)* "Can we also add the ghost's ability to also have the phased jump? ... Make it so that phased jump is tied into some condition or something."
+
+- **When**: from its second phase on (60% hull), pinned: hit for 5% of its hull within 3 s, in at least three of those six half seconds, so one great blow does not do it. As for being forced out of the dark, what counts is what it is hit for, by you or a
+  squadmate, a blast once. It must be hunting or running ahead of you, not soft, and have half a tank of boost. No sooner than 19 s after the last, and once at most between two darks.
+- **Warning**: for 0.7 s it flies straight on, silent, two bands of its veil's light running in from nose and tail to its middle, with a rising note from where a light has opened: the place it will come out. Hit for 8% of its hull in that time (the
+  dark's own share), or by an EMP, the jump is broken: 1.2 s stunned, then 1.2 s soft, and its boost is spent all the same.
+- **The jump** is the player's: one rule for where a ship lands clear and one move (`landsClear` and `leap` in `src/sim/world.js`), the same flash, the same sound (and a ship that has jumped, yours too, is drawn where it lands at once, not on its way there for a frame). 200 to 300 far, at one of six places on either side of its mark's tail, 135 to 200 from where
+  they will be, off your squadron if one is; whoever has come within 90 of the light pushes it out from them; nowhere clear, it does not jump. It lands facing its mark at 50 a second. For 0.25 s nothing hits it, and what homed on it has lost it.
+- **After**: soft for 1.5 s, all but no boost, none coming back for 2 s, no hard turn, slip, boost, chase or fade for 5, a phase's end or not; its guns fire no sooner than 1.2 s after it lands, their usual glow first.
+- **Told**: its edge arrow blinks for 2 s, and the comms say "IT JUMPED · BEHIND LEFT", no oftener than every 45 s; "JUMP BROKEN · IT IS STUNNED".
+- **Kept from it**: turn hard while it chases you, and its tank is too low as it runs. Pinned with a jump to make, it slips aside no more, or it would spend the boost on that every time.
+- **Rulings**: an engine gone leaves its tank smaller by the 13% it already costs, so it takes longer to have enough. The design had it lose the jump with its engines: but its pilots shoot all three off before or soon after the second
+  phase begins, and then it never jumped at all. So with none left it may still jump, off a tank nearly full. A jump while it brakes is allowed.
+- **Measured** (`tests/tools/ghostjumps.mjs`, with the jump and without): a stock ship meets 1.4 to 1.5 jumps a fight and keeps it from as many (too little boost); average and good hands about 1.2 and 1.2; an upgraded ship, whose fight is over some 25 s after
+  the second phase begins, 0.4 to 1.2 gatherings, half of them broken by its fire. The design aimed at two to four. What holds it down is that it never jumps while it is soft, which it is for two thirds of the time it can be seen, and that in its last
+  phase the next dark mostly comes first. Letting that dark wait 2 s gave a tenth more jumps, but took the pilot who dodges past the limit of 15 hull a minute, so it does not. Fights are as long as before: a stock ship 95, 104 s at sectors 5, 8 (96, 109 without).

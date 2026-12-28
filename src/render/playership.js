@@ -2,7 +2,8 @@
 // buildShipMesh gives any ship, and its own motion, its racks' rounds, its far version and where its guns are seen.
 import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
-import { DRIVEN, createMoves, easeState, restState } from '../gen/shipkit/motion.js';
+import { BOLTED } from '../gen/shipkit/kit.js';
+import { DRIVEN, breathAfter, createMoves, easeState, restState } from '../gen/shipkit/motion.js';
 import { woundsFrom } from '../gen/shipkit/spots.js';
 import { assembleKitShip, hurtHull, paintsOf, shipMaterial } from './kitship.js';
 import { bandsOf, get, gunOf, kitScale, peek, raiderOf, specOf, use, want } from './kitbuild.js';
@@ -28,6 +29,7 @@ const CORE_SPIN = 0.5;       // a shield generator's core goes round this fast (
 
 const share = (v, a, b) => (b > a ? Math.min(1, Math.max(0, (v - a) / (b - a))) : 0);
 const unit = (v) => Math.min(1, Math.max(-1, v));
+const DAY = Object.freeze({ dark: 0, pale: 0 });
 const _q = new THREE.Quaternion(), _at = new THREE.Vector3(), _from = new THREE.Vector3();
 let lessMotion; // the player's own setting, asked for once
 export const calm = () => (lessMotion ??= globalThis.matchMedia?.('(prefers-reduced-motion: reduce)') ?? { matches: false }).matches;
@@ -74,7 +76,9 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
   if (vehicle) Object.assign(state, DRIVEN());
   let firing = false, whirl = 0; // whether its flak guns are at it, and how fast their barrels go round
   let length = IDLE_FLAME, steady = IDLE_FLAME, lamps = 1, heat = 0, opacity = 1, docked = true, rim = 1;
+  let night = DAY;
   const stocks = []; // by slot, the rounds its rack holds
+  const lost = new Set(); // the names of the moving parts shot off it
   const group = new THREE.Group(), model = new THREE.Group();
   model.scale.set(mirrored && !plan.pivots?.length ? -scale : scale, scale, scale);
   group.add(model);
@@ -101,6 +105,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     v.rim = u.uRim.value.clone();
     for (let slot = 0; slot < stocks.length; slot++) if (stocks[slot] !== undefined) v.moves.stock(slot, stocks[slot]);
     v.moves.hide('drone', !docked);
+    for (const name of lost) v.moves.hide(name);
     model.add(v.object);
     return v;
   }
@@ -129,8 +134,9 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     u.uHeat.value = heat;
     hurtHull(u, hurt ?? 0);
     u.uGlow.value = 1 + 0.6 * share(hurt, 3, 4) + (calm() ? 0 : 0.18 * Math.sin(smoulder * 6.1) + 0.12 * Math.sin(smoulder * 15.7));
-    u.uVein.value = ground ? ground.vein(level, state.charge, state.time, state.act) : 1 - 0.85 * state.hurt + (raider?.furnace ? heat : 0); // a Grafter's veins dim as it is hurt; a boss's furnace burns hotter
+    u.uVein.value = ground ? ground.vein(level, state.charge, state.time, state.act) : 1 - 0.85 * state.hurt + (raider?.furnace || raider?.grown ? heat : 0); // a Grafter's veins dim as it is hurt; a boss's furnace burns hotter
     u.uRim.value.copy(v.rim).multiplyScalar(raider ? rim * raider.edge(risen) : rim);
+    u.uNight.value.set(night.dark, vehicle ? 0.85 * night.dark : night.pale); // on the ground there is no bright sky behind it, nor so much to stand out from
     u.uBrace.value = brace;
     v.pose(state, length, steady);
   }
@@ -206,6 +212,10 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
       state.act = asked.wings ?? state.act;
       state.turrets = turrets; // stood by setPivot and setPivotGlow
     },
+    /** Standing in the hangar for `dt`, a new breath `begun` or not: only a Starwake breathes (motion.js `breath`). */
+    breathe(dt, begun) {
+      state.breath = breathAfter(state.breath, begun && !calm(), dt);
+    },
     /** Its recoil (0 to 1, a share of a gun's full kick) and, while `firing`, its barrels' turn over `dt`. */
     recoil(share_, firing, dt) {
       state.kick = share_ * RECOIL;
@@ -230,6 +240,10 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     /** A radar's dish turned `angle` about its mast. */
     setTurn(angle) {
       state.turn = angle;
+    },
+    /** What an airfield's lamps, doors and radar go by, or its pieces as it falls (shipkit/airfield.js), as `values` says. */
+    setField(values) {
+      Object.assign(state, values);
     },
     /** A ground gun's own motion at `to` of the way (0 to 1; see ground.js GROUND). */
     setAct(to) {
@@ -273,6 +287,15 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
       docked = is;
       for (const v of Object.values(variants)) v.moves.hide('drone', !is);
     },
+    /** The plates bolted on it, how much of each is left (sim/boltarmour.js): one with none is not drawn, but its clamps. */
+    setPlates(left) { left.forEach((l, i) => this.stock(BOLTED + i, l > 0 ? 1 : 0)); },
+    /** Its parts `names` are shot off it (sim/pieces.js, sim/lander.js), with all that rides on them. */
+    lose(names) {
+      for (const name of names) {
+        lost.add(name);
+        for (const v of Object.values(variants)) v.moves.hide(name);
+      }
+    },
     /** The rack of secondary slot `slot` holds `count` rounds. */
     stock(slot, count) {
       stocks[slot] = count;
@@ -292,6 +315,8 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     setBrace(level, sealed = false, flash = 1) {
       brace.copy(sealed ? SEAL_GLOW : HARD_GLOW).multiplyScalar(level * flash);
     },
+    /** An enemy's, by night: `{ dark, pale }`, 0 to 1 each, how far its dark paint and, in the air, its pale are drawn as at midnight (kitship.js NIGHT). It is kept, and followed. */
+    setNight(to) { night = to; },
     setBeacon() {}, // (ships.js gives one that wears a beacon its own)
     /** Its drawn top over its origin, in the world's units (a defence's: its beacon stands over it). */
     get top() { return (variants[shown]?.built.top ?? 0) * scale; },
@@ -321,6 +346,14 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
         if (d < least) { least = d; best = m; }
       }
       return best ? out.fromArray(best).multiplyScalar(scale) : out.copy(local); // none drawn, or a frigate, whose missiles leave the sim's racks
+    },
+    /** Which triangles of its own hull's `geometry` are the plate's bolted on it whose number is `i` (gen/shipkit/boltplates.js; wreckage.js cuts it off alone). */
+    plate: (i) => (geometry, t) => geometry === variants[shown].built.geometry && geometry.attributes.round.getX(t * 3) === (BOLTED + i) * 16 + 1,
+    /** Which triangles of its own hull's `geometry` are of the moving parts `names`, or ride on them (wreckage.js cuts them off alone); none of anything it carries. */
+    piece: (names) => (geometry, t) => {
+      const { parts, geometry: own } = variants[shown].built;
+      for (let k = geometry === own ? geometry.attributes.part.getX(t * 3) : -1; k >= 0; k = parts[k].on) if (names.includes(parts[k].name)) return true;
+      return false;
     },
     /** Take the version that suits its size on screen: seen from `camera` on a canvas `heightPx` high. */
     lod(camera, heightPx) {

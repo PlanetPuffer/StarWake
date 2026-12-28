@@ -42,8 +42,20 @@ test('the output comes last, on the canvas, from the resolved frame and the bloo
   assert.equal(last.material.uniforms.tDiffuse.value, frame.target.texture);
   assert.equal(last.material.uniforms.tLight.value, draws.at(-2).target.texture, 'not the light the bloom drew last');
   const fs = last.material.fragmentShader;
-  const read = fs.indexOf('texture2D( tDiffuse'), light = fs.indexOf('light.rgb * light.a'), tone = fs.indexOf('ACESFilmicToneMapping( gl_FragColor');
+  const read = fs.indexOf('texture2D( tDiffuse'), light = fs.indexOf('texture2D( tLight'), tone = fs.indexOf('ACESFilmicToneMapping( gl_FragColor');
   assert.ok(read > 0 && light > read && tone > light, 'the light is not added before the tone mapping');
+});
+
+test('what is blended into is held in half floats with an alpha, what whole screens are written to in 4 bytes a pixel, and none of those is blended', () => {
+  const { frame, draws } = drawn(), { texture } = frame.target;
+  assert.deepEqual([texture.type, texture.format, texture.internalFormat], [THREE.HalfFloatType, THREE.RGBAFormat, null], 'faint layers are lost in anything smaller');
+  const bloom = draws.filter((d) => d.target && d.target !== frame.target);
+  for (const { target, material } of bloom) {
+    assert.equal(target.texture.internalFormat, 'R11F_G11F_B10F', target.texture.name);
+    assert.ok(!material.transparent && material.blending === THREE.NormalBlending, 'three blends nothing for a solid of the normal kind');
+    assert.match(material.fragmentShader, /gl_FragColor\.rgb = uintBitsToFloat\([^;]*;\s*}$/, 'the nearest step, last thing it does');
+  }
+  assert.ok(!draws.at(-1).material.fragmentShader.includes('uintBitsToFloat'), 'the canvas has steps of its own');
 });
 
 test('a front of sound bends what is seen through it as the frame goes out, by what it took from the alpha; the canvas has none of that', () => {

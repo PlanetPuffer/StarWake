@@ -1,5 +1,5 @@
 // Preallocated pool for the heavier things secondaries fire: homing missiles, flak
-// shells, smoke bombs, spore pods, mines, an ovarch's eggs, a leviathan's acid globs (flying straight) and an Ironmaw's thrown blades. Slots are reused; nothing is
+// shells, smoke bombs, spore pods, mines, an ovarch's eggs and its acid globs, and an Ironmaw's thrown blades. Slots are reused; nothing is
 // allocated per shot or per step. The pool only moves them (homing, a mine's chase, drag, arming, burning out); the
 // world does fusing and damage.
 import { Vector3 } from 'three';
@@ -34,6 +34,7 @@ export function createOrdnance(max = 160) {
     via: new Vector3(), climb: 0, // a missile's: the point it makes for before its mark, and seconds left to reach it
     ribbon: false, // drawn with a ribbon behind it (an Arsenal's missile)
     salvo: false,  // one of many that land at once: it lands in sparks, not in a blast that would wash the screen white
+    grown: false,  // a Devilfish's: in the Bloom's colours
     torpedo: false, // an Arsenal's: shot down beside it, it hurts it
     ball: false, // a Storm Fort's ball of lightning: a missile in all but its look (render/stormlight.js)
     damage: 0, blast: 0, fuse: 0, life: 0, arm: 0, justArmed: false, turnRate: 0, speed: 0, target: null, targetId: -1, owner: 'player',
@@ -49,7 +50,7 @@ export function createOrdnance(max = 160) {
     reach: 0, accel: 0, chase: 0, // what a mine hunts by, `speed` its most and its target whom it is after (see minehunt.js); 0: it lies still
     wall: false,  // one of a flak battery's ten, its burst drawn fainter
     quiet: false, // one of several shells fired as one, of which only the first is heard (a flak battery's)
-    puff: 0, // a leviathan's glob's: how big the puff of acid it bursts into is (see the world's splashAcid)
+    puff: 0, // an ovarch's glob's: how big the puff of acid it bursts into is (see the world's splashAcid)
     fall: 0, for: null, // a smoke bomb's: how hard it falls (units a second, each second), and whose it is (see smoke.js send)
     soft: false, // a shell that a shot brings down (a siege gun's: see vehicles.js)
     linger: 0, // a spore pod's: how long the cloud it bursts into hangs (see the world's sporeBurst)
@@ -99,6 +100,7 @@ export function createOrdnance(max = 160) {
       if (spec.via) s.via.copy(spec.via);
       s.ribbon = spec.ribbon ?? false;
       s.salvo = spec.salvo ?? false;
+      s.grown = spec.grown ?? false;
       s.torpedo = spec.torpedo ?? false;
       s.ball = spec.ball ?? false;
       s.damage = spec.damage ?? 0;

@@ -219,6 +219,18 @@ test("an elite's overdrive glows its guns hot while it runs and puts them back a
   actors.dispose();
 });
 
+test('by night at your base an enemy is drawn to stand out, you and your side are not', () => {
+  const sim = arena(), actors = createActors(sim, new THREE.Group()), foe = sim.spawnEnemy('dart', new THREE.Vector3(0, 0, -300)), ally = sim.spawnEnemy('dart', new THREE.Vector3(60, 0, -300));
+  ally.friendly = true;
+  frame(actors, 0);
+  const night = (e) => { let u = null; actors.meshOf(e).traverseVisible((o) => { u ??= o.material?.userData?.u?.uNight?.value ?? null; }); return u.toArray(); };
+  const under = (foes) => { for (const t of [DT, 2 * DT]) { actors.sync(DT, 1, t); actors.draw(DT, camera, 800, foes); } return [foe, ally, sim.player].map(night); };
+  assert.deepEqual(under(null), [[0, 0], [0, 0], [0, 0]], 'anywhere but there');
+  assert.deepEqual(under({ dark: 1, pale: 0.5 }), [[1, 0.5], [0, 0], [0, 0]]);
+  assert.deepEqual(under({ dark: 0, pale: 0 }), [[0, 0], [0, 0], [0, 0]], 'and by day no more');
+  actors.dispose();
+});
+
 test("a nova elite's rim flickers only while its armed shield is low and still up", () => {
   const sim = arena();
   const actors = createActors(sim, new THREE.Group());
@@ -461,29 +473,6 @@ test('a knock that takes a ship’s speed in one step dims its glow as gently as
   assert.ok(glow() > full * 0.9, `${glow()} from ${full}`);
   for (let i = 0; i < 120; i++) actors.sync(DT, 1, 2 * DT);
   assert.ok(glow() < full * 0.6, `${glow()} from ${full}`);
-  actors.dispose();
-});
-
-test('through a leviathan\'s tell its head lights up as its nodes and body go dark', async () => {
-  const { landed } = await import('./simkit.js');
-  const sim = arena();
-  const root = new THREE.Group();
-  const actors = createActors(sim, root);
-  const boss = landed(sim.spawnBoss(new THREE.Vector3(0, 0, -300), 'leviathan'));
-  boss.ai.timer = boss.ai.spit = Infinity;
-  step(sim, actors);
-  const hide = (ship) => actors.meshOf(ship).children[0].material.userData.creature, bright = (ship) => hide(ship).uShine.value.y; // its eyes' and veins' light
-  const node = boss.parts.find((p) => p.role === 'node');
-  frame(actors, DT);
-  const before = [bright(boss), bright(node)];
-  assert.equal(hide(boss).uShape.value.y, 0, 'its jaws hang open at rest');
-  boss.ai.mode = 'poise';
-  boss.ai.timer = 0.1;
-  frame(actors, DT);
-  const told = [bright(boss), bright(node)];
-  assert.ok(hide(boss).uShape.value.y > 0.4, 'its jaws have not parted');
-  assert.ok(told[0] > 2 * before[0], `its head ${before[0].toFixed(1)} to ${told[0].toFixed(1)}`);
-  assert.ok(told[1] < 0.1 * before[1], `a node ${before[1].toFixed(1)} to ${told[1].toFixed(1)}`);
   actors.dispose();
 });
 

@@ -2,6 +2,7 @@
 // one shape: space draws in, a tenth of a second of nothing, and it is there; longer and lower the bigger, its side in the
 // landing (glass, iron or flesh). Also what makes them sound: comingIn, which of a frame's events are ships coming in,
 // createArrivalEar, which of those are heard, and createJumpEar, the jump's parts.
+import { CRUISER_PLANS } from '../gen/cruiserplan.js';
 import { JUMP, LIGHT } from '../render/jumpbeats.js';
 import { HYPERSPACE_TIME, arriving } from '../sim/hyperspace.js';
 
@@ -130,6 +131,7 @@ function broughtIn(ev, sim) {
       return ship ? { kind: kindOf(ship), side: ship.side, pos: ev.pos } : null;
     }
     case 'bossFuse': return { kind: 'boss', side: sim.boss?.side ?? 'hegemony', pos: ev.pos }; // as a boss jumping in
+    case 'cruiserIn': return { kind: 'capital', side: CRUISER_PLANS[ev.design].side, pos: ev.pos };
     case 'capitalIn': return { kind: 'capital', side: sim.capitals.find((c) => c.id === ev.id)?.side ?? 'hegemony', pos: ev.pos };
     default: return null;
   }

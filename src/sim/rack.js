@@ -8,6 +8,7 @@ import { leadTarget } from './ai.js';
 import { inArc, mayFire } from './batteries.js';
 import { riding } from './boss.js';
 import { BATTERY } from './capitalraid.js';
+import { gunStands } from './pieces.js';
 import { ON_AIM, barrel, pivotPoint, turnPivot } from './pivots.js';
 
 /**
@@ -24,15 +25,15 @@ export const TENDRIL = { slack: 20, hurt: 0.5, light: 0.6, heavy: 1.5, fed: 1.5 
  * tests/tools/sideships.mjs sim --ship grafter`), for what they do beside your own gun.
  */
 export const STOLEN = {
-  repeater: { from: ['dart', 'strafer'], worth: 1, every: 0.5, damage: 1.25, reach: 300, speed: 600, spread: 6 },
+  repeater: { from: ['dart', 'strafer', 'grazer'], worth: 1, every: 0.5, damage: 1.25, reach: 300, speed: 600, spread: 6 },
   lance: { from: ['sniper', 'aegis'], worth: 2, every: 5, damage: 6.2, near: 200, reach: 600 },
-  cannon: { from: ['gunboat', 'tether', 'reaver'], worth: 3, every: 2.5, damage: 11.5, reach: 450, speed: 450, spread: 6 },
+  cannon: { from: ['gunboat', 'warden', 'tether', 'reaver'], worth: 3, every: 2.5, damage: 11.5, reach: 450, speed: 450, spread: 6 },
   launcher: { from: ['frigate'], worth: 3, every: 8, damage: 8, reach: 600, speed: 190, missiles: 2, turnRate: 2.6, life: 5 },
 };
 export const STOLEN_KINDS = Object.freeze(Object.keys(STOLEN));
 const CARRIED = new Map(STOLEN_KINDS.flatMap((kind) => STOLEN[kind].from.map((role) => [role, kind])));
 /** The ships the tendril has off in TENDRIL.light: the fighters. */
-const LIGHT = new Set(['dart', 'strafer', 'sniper']);
+const LIGHT = new Set(['dart', 'strafer', 'grazer', 'sniper']);
 /** A stolen gun's shot's `source` (see projectiles.js): no ship's id, so the world can tell it from your own gun's. */
 export const RACK_SOURCE = -4;
 /** The most stolen guns a ship wears. */
@@ -42,12 +43,12 @@ const MUZZLE = 0.3;  // a shot leaves this far out along the barrel, times the s
 
 const NO_GUN = new Set([BATTERY, 'launcher']); // a mouth in their plans that is no gun to take: a bay of missiles, a rail of blades
 /**
- * The kind of gun `ship` has for the tendril, or null: none on a ship already torn, nor on what flies for your side. A big
+ * The kind of gun `ship` has for the tendril, or null: none on a ship already torn or with every gun shot off (pieces.js), nor on what flies for your side. A big
  * ship's part, a boss's or a capital's, has a cannon if its plan has a gun; a Bastion's terrace battery is a raid's step to
  * break (capitalraid.js STEPS), twice the size of any other, and stays.
  */
 export function gunOn(ship) {
-  if (ship.disarmed || ship.friendly) return null;
+  if (ship.disarmed || ship.friendly || !gunStands(ship)) return null;
   if (riding(ship)) return ship.plan.guns.length > 0 && !NO_GUN.has(ship.role) && ship.mount.kind !== 'rail' ? 'cannon' : null; // a guard on its rail gives nothing up, as one in the air does not
   if (ship.ace) return 'cannon';
   return CARRIED.get(ship.role) ?? null;

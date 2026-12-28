@@ -413,3 +413,20 @@ test("a wave's ships count its rival flight: no 'only a few' while five pilots a
   assert.ok(!FACTS.many({ groups: [{ role: 'dart', count: 8 }] }) && FACTS.many({ groups: [{ ...flown[0], count: 8 }] }));
   assert.ok(FACTS.mostlyDarts({ groups: plain }) && !FACTS.mostlyDarts({ groups: flown }));
 });
+
+test('a squadmate has three lines for the lit road as a sector is cleared, and they wait until it is lit', () => {
+  const lines = BANK.clear.filter((l) => l.needs.includes('roadLit'));
+  assert.equal(lines.length, 3);
+  assert.ok(FACTS.roadLit({ sim: { lit: true } }) && !FACTS.roadLit({ sim: { lit: false } }));
+});
+
+test('a squadmate has three lines for the two warships that parted in peace, as a sector is cleared, once they have', () => {
+  assert.equal(BANK.clear.filter((l) => l.needs.includes('peaceKept')).length, 3);
+  assert.ok(FACTS.peaceKept({ sim: { kept: true } }) && !FACTS.peaceKept({ sim: { kept: false } }));
+});
+
+test('a squadmate has three lines for the drones that stay, as a wreck field is entered, once they are tame', () => {
+  assert.equal(BANK.arrive.filter((l) => l.needs.includes('dronesTame')).length, 3);
+  const at = (tame, wrecks) => FACTS.dronesTame({ sim: { tame, derelictHulks: wrecks } });
+  assert.deepEqual([at(true, [{}]), at(true, []), at(false, [{}])], [true, false, false]);
+});

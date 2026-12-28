@@ -19,7 +19,7 @@ export const CHAPTERS = Object.freeze([
     'Beacon 112. Years ago one of the children painted a name on me. It says Patience. I have looked after it.',
     'Beacon 203. Nobody has called for some time.',
     'Beacon 241. That was the last one they gave me. The first ones have gone dark by now. I will go back and start again, in case somebody is late.')),
-  chapter('The living hull', 'Its hull was alive. Somebody taught it to look after us.', 'The graft', [
+  chapter('The living hull', 'Its hull was alive. Somebody taught it to look after us.', 'Wreck drones', [
     recording(112, "The hull's engineer", 'The hull was grown, not built, so the crew call me the gardener.', 'Something tore it last night. By morning it had closed by itself.'),
     recording(118, "The hull's engineer", 'It has grown its own repair drones. We never drew them.', 'They carry and clean and weld. It must have been watching us.'),
     recording(131, "The hull's engineer", 'A man came loose outside today, and the hull reached out and took him in.', 'He came back warm. He says it was like being held.'),
@@ -27,7 +27,7 @@ export const CHAPTERS = Object.freeze([
   ], page('For whoever looks after the hull next',
     'Talk to it. It does not understand, but it heals better near voices. Never cut it when you are angry. Take the old drones apart every year, or there will be too many.',
     'There is one thing I never managed to teach it. It cannot tell us from the ship. When a pipe breaks, it mends the pipe. When you break your arm, it will try to mend that too. Be patient with it. It thinks we are part of the ship.')),
-  chapter('The split', 'We split over who should have it. That was the start of the war.', "The shipwright's tag", [
+  chapter('The split', 'We split over who should have it. That was the start of the war.', 'Two guns', [
     recording(241, 'A speaker for the council', 'We have arrived. There is ground here, and more worlds beyond.', 'Everyone is asking one question. Whose is the ship now?'),
     recording(246, 'A shipwright', 'The council took the law books. We took the yards and the tools.', 'We kept that ship flying. It should be ours.'),
     recording(249, 'A judge', 'The yards want to cut it open and learn how it grows.', 'It carried every one of us. You do not do that to it.'),
@@ -35,7 +35,7 @@ export const CHAPTERS = Object.freeze([
   ], page('Two messages, sent on the same day',
     'From the council of the core worlds, who became the Compact. The ship carried us all and belongs to us all. It must be kept safe. Nobody can be trusted with it but us.',
     'From the masters of the yards, who became the Hegemony. The ship carried us all and belongs to us all. It must be kept safe. Nobody can be trusted with it but us.')),
-  chapter('The last watch', 'The last of the crew took it away to stop the war. She was alone with it for a long time.', 'The old chart', [
+  chapter('The last watch', 'The last of the crew took it away to stop the war. She was alone with it for a long time.', "The old guard's lamp", [
     recording(260, 'The last watch', 'Five of us are left aboard. Both fleets say they are saving us.', 'The hull heals every hit. Each time, it takes a bit more in.'),
     recording(261, 'The last watch', 'It closed over a wrecked fighter today. The pilot was still inside.', 'It thinks she is one of ours. It is keeping her warm.'),
     recording(262, 'The last watch', 'They fight because they know where the ship is. So nobody will know.', 'I have sent the others back. I am taking it out into the dark.'),
@@ -59,3 +59,13 @@ export const RECORDINGS = Object.freeze(CHAPTERS.flatMap((c) => c.recordings));
 
 /** When recording `r` was made and who speaks, as the log and the comms head it: "Year 31 · A girl, six years old". */
 export const headOf = ({ year, who }) => (year === null ? who : `Year ${year} · ${who}`);
+
+/** What Encounters says besides of what the road left (the story design, Part 6), once so many recordings are `heard` and chapters `done`. */
+export const NOTES = Object.freeze({
+  derelict: [
+    { heard: 1, done: 0, text: 'Some are relays the Starwake left along its road, and still hold a voice.' },
+    { heard: 1, done: 1, text: 'They stand between its gates. A gate stays shut while there is fighting near it.' },
+  ],
+  leech: [{ heard: 1, done: 2, text: 'It clings to a hull as a repair drone does. It was one, and grew wild.' }],
+  maelstrom: [{ heard: 1, done: 1, text: 'The ball in its arms is a gate engine, still running.' }],
+});
