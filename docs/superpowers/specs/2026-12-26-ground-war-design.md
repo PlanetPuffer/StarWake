@@ -856,8 +856,8 @@ Those marked **W** edit `world.js`: one at a time. Each is for one builder, and 
 | # | | Stands on | Seen by a player | Size |
 |---|---|---|---|---|
 | 1 | **W. Vehicles for any ground.** The five rows of section 12 marked 1, hull and mount apart, after six attacks on Cairn are added to `simtrace`. Cairn fights to the bit as before | | nothing | middle |
-| 2 | **W. The strip and two armies**, behind a debug key: the ground eased and torn, lanes, posts, bunker, 12 a side driving and fighting. **Step and frame measured here, before anything else**, with a film for the owner | 1 | nothing | large |
-| 3 | **The war around it**: section 3c's drawn things and sounds, within the frame of 2; behind the same key | 2 | nothing | middle |
+| 2 | **W. The strip and two armies**, behind a debug key: the ground eased and torn, lanes, posts, bunker, 12 a side driving and fighting. **Step and frame measured here, before anything else** *(its film for the owner is made after 3)* | 1 | nothing | large |
+| 3 | **The war around it**: section 3c's drawn things and sounds, within the frame of 2; behind the same key, **with the film for the owner** *(moved here from 2)* | 2 | nothing | middle |
 | 4 | **W. The air over it**: their lots, your four, the layers, bombing runs, what falls; behind the same key, with a film | 2 | nothing | middle |
 | 5 | **W. The front line on the desert**: places, waves (`waves.js`, unless 16 has brought it), winning, attack and both push, pay, comms, the five marks, radar, the map's mark, the guide's page, the pilots that measure it. No boss after it | 3, 4 | **a battle, from sector 3** | large |
 | 6 | **W. Walkers lead armies** on the desert, and stand there nowhere else | 5 | the owner's question answered | middle |
@@ -946,9 +946,13 @@ Behind a debug key alone (Tab+PgDn: each press the next of attack, push and defe
 | | |
 |---|---|
 | A step, two armies (four seeds) | 0.07 to 0.09 ms; a full fleet battle 0.33 to 0.37, the busiest boss's fight 0.21 to 0.22 |
-| Allocated a step | about 72 KB, sampled, most of it the world's own step; a fleet battle 162. The armies' own is not nothing: closures in `vehicles.js` `held` are left, as Cairn uses them |
+| Allocated a step | about 64 KB, sampled, the world's own step; a fleet battle 162. What the armies had of their own (a closure for each vehicle, in `vehicles.js` `held`) is gone, `simtrace` the same in all 122 scenarios |
 | A frame on High (`gpuframe`, ratio 2) | 7.3 ms from 150 up, 7.1 from 60, 6.8 at ground's height (limit 12); 2.0 to 2.2 on Low; 166 to 178 draws |
-| Making the ground | the plan 12 to 15 ms; the torn ground drawn 230 to 270 ms where plain ground takes 50 to 60. The whole load of the sector is not measured |
+| Making the ground | LOADROW |
+
+**The film comes after PR 3, not here** *(the coordinating session, 27 Dec: the still from 150 is the right ground but a quiet desert, and the owner has already said "less war like")*: section 14's row 2 asks one of this step; what is filmed is this with the war around it.
+
+**The bunker** was drawn twice over (`mounted` drew it as hull and as mount), and its guns cut into its roof when laid up. It is drawn once, and its two guns stand on a turret on the roof, clear of it however they are laid. `modelcheck` finds nothing.
 
 Nothing has to give way for now. `tests/groundwarperf.test.js` holds the step within the fleet battle's own margin; `gpuframe` has the scenes `groundwar`, `groundwarlow` and `groundwarin`, `stepcost` the fight `ground`.
 

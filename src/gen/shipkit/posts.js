@@ -1,12 +1,12 @@
 // What stands at a front line's post beside its flak gun (the ground war design, §3 and §7b): the bunker, a low dome of concrete
-// round a lit slit with two guns in it, and the mast whose lamp says whose the post is. Numbers are game units; -z is the front.
+// round a lit slit, two guns on a turret on its roof, and the mast whose lamp says whose the post is. Numbers are game units; -z is the front.
 import { block, door, hoop, lamp, ngon, pipe, round, slab, stack, stand } from './groundparts.js';
 import { lifts, yaws } from './vehicleparts.js';
 
-const HINGE = [0, 5, -4.5], OUT = 3.4;
+const HINGE = [0, 11.6, 0], OUT = 5.2; // the guns lie to either side of the turret, and over the roof however they are laid
 /** The bunker, as vehicles.js has a vehicle: it is in its navy's paint, and its guns turn as a turret's do. */
 export const BUNKER = Object.freeze({
-  foot: 5, reach: 19, gun: HINGE, abreast: 1, muzzles: [[-OUT, 5.1, -18], [OUT, 5.1, -18]],
+  foot: 5, reach: 19, gun: HINGE, abreast: 1, muzzles: [[-OUT, HINGE[1], -15], [OUT, HINGE[1], -15]],
   draw(b) {
     stack(b, [[-3, ngon(10, 17, 1.15, 1)], [0.4, ngon(10, 16, 1.15, 1)], [1.8, ngon(10, 13, 1.15, 1)]], { paint: 'patch', ends: ['patch', 'patch'] });
     stack(b, [[1.2, ngon(8, 11, 1.2, 1)], [4.2, ngon(8, 10.6, 1.2, 1)]], { paint: 'body', ends: ['dark', 'dark'] });
@@ -14,15 +14,16 @@ export const BUNKER = Object.freeze({
     stack(b, [[5.5, ngon(8, 12, 1.2, 1)], [6.8, ngon(8, 12.2, 1.2, 1)], [8.8, ngon(8, 8.4, 1.2, 1)], [9.4, ngon(8, 5, 1.2, 1)]], { paint: (r) => (r === 1 ? 'body' : r ? 'patch' : 'dark'), ends: ['dark', 'body'] });
     round(b, 6, (i) => { if (i) slab(b, [[-14.7, 1], [-11.4, 4.4], [-9.8, 4.4], [-9.8, 1]], -1.2, 1.2, { paint: 'dark', ends: ['dark', 'dark'] }); });
     door(b, [0, 1.2, 10.8], 3.4, Math.PI, { lit: true });
-    block(b, [5.1, 0.3, 5.7], [0, 9.3, 0], { paint: 'dark' });
-    lamp(b, [4.4, 0.12, 5], [0, 9.6, 0]);
-    pipe(b, [0, 1.2, HINGE[2]], [0, 5, HINGE[2]], 1.4, { n: 8, paint: 'dark', ends: [true, true] });
+    stack(b, [[9.2, ngon(8, 4.7)], [10, ngon(8, 4.7)]], { paint: 'dark', ends: [null, 'dark'] });
     b.move(HINGE, yaws(0), () => {
-      pipe(b, [-OUT - 1, 5, HINGE[2]], [OUT + 1, 5, HINGE[2]], 0.7, { n: 8, paint: 'dark', ends: [true, true] });
+      stack(b, [[10, ngon(8, 4.2)], [11.9, ngon(8, 4.2)], [13.1, ngon(8, 2.6)]], { paint: 'body', ends: ['dark', 'patch'] });
+      lamp(b, [2.6, 0.14, 1.6], [0, 13.05, 0]);
       b.move(HINGE, lifts(0, 1.2), () => {
+        pipe(b, [-OUT - 0.4, HINGE[1], 0], [OUT + 0.4, HINGE[1], 0], 0.7, { n: 8, paint: 'dark', ends: [true, true] });
         for (const x of [-OUT, OUT]) {
-          pipe(b, [x, 5, -4], [x, 5.1, -17.6], 0.6, { n: 8, paint: 'metal', ends: [true, true] });
-          pipe(b, [x, 5.05, -15.4], [x, 5.1, -18], 0.95, { r1: 0.62, n: 8, paint: 'dark', ends: [true, true] });
+          block(b, [1.7, 1.8, 5.4], [x, HINGE[1] - 0.9, -1.1], { paint: 'body' });
+          pipe(b, [x, HINGE[1], -3.4], [x, HINGE[1], -14.6], 0.6, { n: 8, paint: 'metal', ends: [true, true] });
+          pipe(b, [x, HINGE[1], -12.6], [x, HINGE[1], -15], 0.95, { r1: 0.62, n: 8, paint: 'dark', ends: [true, true] });
         }
       });
     });

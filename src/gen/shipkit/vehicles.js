@@ -18,7 +18,7 @@ const mounted = ({ foot, reach, draw }, { back, ...mount }) => ({ ...mount, foot
 const makes = (side, { hulls, mounts }) => [
   ...Object.entries(mounts).map(([kind, mount]) => [`${side} ${kind}`, vehicle(side, kind, mounted(hulls.light, mount))]),
   [`${side} stalker`, vehicle(side, 'stalker', STALKERS[side])],
-  [`${side} bunker`, { ...vehicle(side, 'bunker', mounted(BUNKER, BUNKER)), hovers: false }],
+  [`${side} bunker`, { ...vehicle(side, 'bunker', { ...BUNKER, draw: (k) => BUNKER.draw(bench(k)) }), hovers: false }],
 ];
 
 export const ATTACKERS = Object.freeze(Object.fromEntries([...makes('hegemony', BREAKERS), ...makes('compact', LANCES)]));

@@ -27,6 +27,8 @@ const HEADINGS = 16, LEANS = [-35, -18, 0, 18, 35]; // the ways the strip is tri
 const LANE_ROOM = 17;           // to either side of a lane's middle nothing is dug
 const WANDER = 9;               // a lane leaves its middle by this much at the most
 const CRATERS = 104, SMALL = [7, 14], BIG = [14, 30]; // pits between the lanes, and past them where there is room for more
+const PIT = Math.sqrt(6);       // a pit's earth is thrown so many times its size
+const BIN = 20;                 // what is dug is looked up by where along the strip it is, in stretches this long
 const TRENCHES = Object.freeze([118, 228, 972, 1082]); // two lines a side, along, broken where a lane goes through
 const DUG = 5.5, TRENCH = 4.6;  // the deepest a pit goes; half a trench's width at its floor
 
@@ -152,10 +154,20 @@ function offLine(pts, u, v, out) {
   return out;
 }
 
+/** `list` by the stretches of the strip (BIN long) each of it bears on, `reach(one)` `[from, to]` along: `(u) =>` those to ask at `u`, in their order. */
+function byStretch(list, reach) {
+  const from = STRIP.from - STRIP.rim, bins = Array.from({ length: Math.ceil((STRIP.to + STRIP.rim - from) / BIN) + 1 }, () => []);
+  for (const one of list) {
+    const [a, b] = reach(one);
+    for (let i = Math.max(0, Math.floor((a - from) / BIN)); i <= Math.min(bins.length - 1, Math.floor((b - from) / BIN)); i++) bins[i].push(one);
+  }
+  return (u) => bins[clamp(Math.floor((u - from) / BIN), 0, bins.length - 1)];
+}
+
 /**
  * The battlefield on the ground whose own height is `heightAt`, for `seed`: `{ facing (the way you arrive, radians from -z toward +x), side, places: [{ u, mast, gun, bunker }] (each { x, z }), lanes: [{ v, points: [{ x, z, u }] }]
- * (from your end to theirs), scrapes: [{ lane, u, x, z }], at (its frame: x(u, v), z(u, v), u(x, z), v(x, z)), over(heightAt), near(x, z, room), soil(x, z, out) }`: `over` gives the land with the strip in it, `near` whether
- * (x, z) is within `room` of what it changes, `soil` how `black`, how freshly `turned` and how `worn` the earth is there (0 to 1 each) and how much of the strip's own it is (`own`).
+ * (from your end to theirs), scrapes: [{ lane, u, x, z }], at (its frame: x(u, v), z(u, v), u(x, z), v(x, z)), over(heightAt), torn(x, z, room), soil(x, z, out) }`: `over` gives the land with the strip in it, `torn` whether
+ * (x, z) is within `room` of the strip itself, `soil` how `black`, how freshly `turned` and how `worn` the earth is there (0 to 1 each) and how much of the strip's own it is (`own`).
  */
 export function planBattlefield(seed, heightAt) {
   const r = createRng(seed).fork('battlefield'), { at, line, facing, heading, side } = layStrip(heightAt, r.fork('lay')), own = softened(at, line, heightAt), dug = planDug(r.fork('dug'), side), off = [0, 0];
@@ -167,12 +179,14 @@ export function planBattlefield(seed, heightAt) {
   });
   const places = Array.from({ length: PLACES }, (_, p) => ({ u: p * APART, mast: spot(p * APART, POST.mast), gun: spot(p * APART, POST.gun), bunker: spot(p * APART, POST.bunker) }));
 
+  const pitsAt = byStretch(dug.pits, (p) => [p.u - p.r * PIT, p.u + p.r * PIT]), cutsAt = byStretch(dug.cuts, ({ line: [[u]] }) => [u - 34, u + 34]), scrapesAt = byStretch(dug.scrapes, ({ u }) => [u - 34, u + 34]);
   /** What is dug or heaped at (u, v), in units up; with `out`, what the earth there looks like is put in it. */
   function digs(u, v, out = null) {
     let h = 0, black = 0, turned = 0, worn = 0;
-    for (const { u: cu, v: cv, r: size } of dug.pits) {
-      const x = u - cu, y = v - cv, d2 = x * x + y * y;
-      if (d2 > size * size * 6) continue;
+    const pits = pitsAt(u), cuts = cutsAt(u), scrapes = scrapesAt(u); // (thousands of times as it loads, and in a fight: no iterators)
+    for (let k = 0; k < pits.length; k++) {
+      const { u: cu, v: cv, r: size } = pits[k], x = u - cu, y = v - cv, d2 = x * x + y * y;
+      if (d2 > size * size * PIT * PIT) continue;
       const t = Math.sqrt(d2) / size;
       if (t < 1) h -= Math.min(DUG, size * 0.42) * (1 - t * t);
       h += size * 0.13 * Math.exp(-(((t - 1.1) / 0.24) ** 2));
@@ -182,7 +196,8 @@ export function planBattlefield(seed, heightAt) {
         turned = Math.max(turned, 1 - smooth(1, 2.4, edge));
       }
     }
-    for (const { line: pts, way } of dug.cuts) {
+    for (let k = 0; k < cuts.length; k++) {
+      const { line: pts, way } = cuts[k];
       if (Math.abs(pts[0][0] - u) > 34 || v < pts[0][1] - 18 || v > pts.at(-1)[1] + 18) continue;
       const [d, s] = offLine(pts, u, v, off);
       if (d > 18) continue;
@@ -190,8 +205,8 @@ export function planBattlefield(seed, heightAt) {
       h += (s === way ? 3.2 : 1.7) * Math.exp(-(((d - 9) / 3) ** 2));
       if (out) { black = Math.max(black, 1 - smooth(TRENCH - 1, TRENCH + 2, d)); turned = Math.max(turned, 1 - smooth(9, 18, d)); }
     }
-    for (const s of dug.scrapes) {
-      const x = Math.abs(u - s.u), y = Math.abs(v - s.v);
+    for (let k = 0; k < scrapes.length; k++) {
+      const s = scrapes[k], x = Math.abs(u - s.u), y = Math.abs(v - s.v);
       if (x > 34 || y > 22) continue;
       const broad = 1 - smooth(SCRAPE.broad - 6, SCRAPE.broad + 5, y);
       h += broad * (SCRAPE.lip * Math.exp(-(((x - SCRAPE.long - 3) / 5) ** 2)) - SCRAPE.deep * (1 - smooth(4, SCRAPE.long, x)));
@@ -202,7 +217,7 @@ export function planBattlefield(seed, heightAt) {
         const d = Math.abs(v - LANES[l] - wander(l, u));
         if (d < 16) worn = Math.max(worn, (l === 2 ? 0.95 : 0.6) * Math.exp(-(((d - 5.2) / 2.6) ** 2)), l === 2 ? 0.5 * (1 - smooth(6, 13, d)) : 0);
       }
-      Object.assign(out, { black, turned, worn });
+      out.black = black; out.turned = turned; out.worn = worn;
     }
     return h;
   }
@@ -216,7 +231,7 @@ export function planBattlefield(seed, heightAt) {
   return {
     facing, heading, side, places, lanes, at,
     scrapes: dug.scrapes.map((s) => ({ ...s, ...spot(s.u, s.v) })),
-    near: (x, z, room = 0) => within(at.u(x, z), at.v(x, z), STRIP.rim + room),
+    torn: (x, z, room = 0) => within(at.u(x, z), at.v(x, z), room),
     /** The land `below` with the strip in it. Each point is worked out once, the first time it is asked for: in a fight it is a look-up. */
     over(below) {
       const known = new Float32Array(wide * deep).fill(NaN);

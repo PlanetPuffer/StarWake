@@ -196,15 +196,16 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   /** Whether someone with less of their way still to go than `v`, or who leaves their dropship before it, is in its way to (x, z): of any two only one ever waits. */
   function held(v, x, z) {
     const p = v.ship.flight.position, mine = leftFor(v, v.lane.rank), wx = x - p.x, wz = z - p.z, long = hypot2(wx, wz) || 1, more = v.walker ? 1 : 0;
-    return list.some((o) => {
-      if (o === v || !o.ship.alive) return false;
+    for (let i = 0; i < list.length; i++) { // (asked of each, each step: nothing is made here)
+      const o = list[i];
+      if (o === v || !o.ship.alive) continue;
       const q = o.walker ? walkers.at(o) : o.ship.flight.position, wide = o.walker || more, dx = q.x - p.x, dz = q.z - p.z, on = (dx * wx + dz * wz) / long;
       const mates = o.from && o.from === v.from && (leaving(o) || leaving(v)); // of three abreast in a hold the middle one lets the others go first
-      if (on > AHEAD * size + (wide ? WIDE.ahead : 0) || on < -BEHIND * size || Math.abs(dx * wz - dz * wx) / long > BESIDE * size + (arrived(o) ? 0 : SWINGS_OUT) + (wide ? WIDE.room : 0) + (mates ? ASKEW : ASKEW * Math.abs(Math.sin(o.yaw - v.yaw)))) return false;
-      if (mates) return o.i < v.i;
-      const left = leftFor(o, o.lane.rank);
-      return left < mine || (left === mine && o.ship.id < v.ship.id);
-    });
+      if (on > AHEAD * size + (wide ? WIDE.ahead : 0) || on < -BEHIND * size || Math.abs(dx * wz - dz * wx) / long > BESIDE * size + (arrived(o) ? 0 : SWINGS_OUT) + (wide ? WIDE.room : 0) + (mates ? ASKEW : ASKEW * Math.abs(Math.sin(o.yaw - v.yaw)))) continue;
+      const left = mates ? 0 : leftFor(o, o.lane.rank);
+      if (mates ? o.i < v.i : left < mine || (left === mine && o.ship.id < v.ship.id)) return true;
+    }
+    return false;
   }
 
   /** Whether another stands where `v` would start towards `to`. */

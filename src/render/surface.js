@@ -69,9 +69,9 @@ export function chunksAround(x, z, radius, size) {
   return out.sort((a, b) => a[2] - b[2]).map(([i, j]) => [i, j]);
 }
 
-const TORN = 64; // …and a chunk a battlefield lies in (gen/battlefield.js) in this many, the points it is worked out at: a trench shows in them
+const TORN = 64; // …and a chunk a battlefield's strip lies in (gen/battlefield.js) in this many, the points it is worked out at: a trench shows in them
 /** How many cells a side chunk (i, j) has. */
-const cellsOf = (terrain, i, j) => (terrain.field?.near((i + 0.5) * CHUNK, (j + 0.5) * CHUNK, CHUNK * 0.75) ? TORN : CELLS);
+const cellsOf = (terrain, i, j) => (terrain.field?.torn((i + 0.5) * CHUNK, (j + 0.5) * CHUNK, CHUNK * 0.75) ? TORN : CELLS);
 /** Along each side of a finer chunk (i, j) that meets a coarser one its heights `h` (`g` a row, a cell of border) are what the other's straight edge has there, so no gap shows. */
 function meetCoarser(terrain, i, j, h, g, cells) {
   if (cells === CELLS) return;
