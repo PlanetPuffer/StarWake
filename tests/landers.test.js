@@ -51,7 +51,7 @@ for (const [side, by] of NAVIES) {
           for (const p of at) assert.ok(places.three.some(([x, , z]) => Math.hypot(p.x - x, p.z - z) < 1), 'from where it was seen aboard');
           assert.ok(Math.abs(at[2].x) < 1, 'its siege gun or flak tank in the middle');
         }
-        const plots = out.map(plotOf);
+        const plots = out.map((v) => plotOf(v));
         out.forEach((v, a) => {
           for (let b = 0; b < a; b++) assert.ok(overlap(plots[a], plots[b]) < 0.3, `${k.on.id} ${v.kind} ${overlap(plots[a], plots[b]).toFixed(2)} into a ${out[b].kind} at ${within(ship, v).toArray().map(Math.round)}`);
           const p = within(ship, v), [, , tip] = DROPSHIPS[by].hold.way[1];

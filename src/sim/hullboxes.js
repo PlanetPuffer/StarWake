@@ -2,20 +2,22 @@
 // drawn: a siege gun's barrel and a pair of great rockets lift about their hinge, an arc gun's horns go round with its house. Pure.
 import { Quaternion, Vector3 } from 'three';
 import { ease } from '../gen/shipkit/vehicleparts.js';
-import { solidSpread, solidBounds } from './solids.js';
+import { refitHull } from './boss.js';
 
 const RIGHT = new Vector3(1, 0, 0), UP = new Vector3(0, 1, 0), _hinge = new Vector3(), _turn = new Quaternion();
 
 /** How far `ship`'s gun is turned from how it is drawn lying ahead, about its own axis (radians): `lifts` [at rest, standing, from and till which share of its setting out], or with its mount. */
 const angleOf = (ship, { lifts }) => (lifts ? lifts[0] + (lifts[1] - lifts[0]) * ease(ship.ai.out, lifts[2], lifts[3]) : ship.pivots[0].yaw);
 
-/** How far apart two hulls on the ground are, each `{ x, z, yaw, long, wide }` (its half length and width), below 0 one in the other. */
+/** Half of how far hull `o` reaches along the ground's direction (x, z). */
+const along = (o, x, z) => { const s = Math.sin(o.yaw), c = Math.cos(o.yaw); return o.long * Math.abs(s * x + c * z) + o.wide * Math.abs(c * x - s * z); };
+/** How far apart two hulls on the ground are, each `{ x, z, yaw, long, wide }` (its middle, its half length and width), below 0 one in the other. */
 export function apart(a, b) {
   const dx = b.x - a.x, dz = b.z - a.z;
   let gap = -Infinity;
   for (let i = 0; i < 4; i++) {
-    const yaw = (i < 2 ? a.yaw : b.yaw) + (i % 2) * (Math.PI / 2), x = Math.sin(yaw), z = Math.cos(yaw), of = (o) => { const s = Math.sin(o.yaw), c = Math.cos(o.yaw); return o.long * Math.abs(s * x + c * z) + o.wide * Math.abs(c * x - s * z); };
-    gap = Math.max(gap, Math.abs(dx * x + dz * z) - of(a) - of(b));
+    const yaw = (i < 2 ? a.yaw : b.yaw) + (i % 2) * (Math.PI / 2), x = Math.sin(yaw), z = Math.cos(yaw);
+    gap = Math.max(gap, Math.abs(dx * x + dz * z) - along(a, x, z) - along(b, x, z));
   }
   return gap;
 }
@@ -30,10 +32,5 @@ export function layGun(ship, moves) {
   solid.center.copy(gun.rest).sub(_hinge).applyQuaternion(_turn).add(_hinge);
   (solid.inv ??= new Quaternion()).copy(_turn).invert();
   solid.turn = (gun.turn ??= new Quaternion()).copy(_turn);
-  hull.min.set(Infinity, Infinity, Infinity);
-  hull.max.set(-Infinity, -Infinity, -Infinity);
-  hull.reach = 0;
-  for (const s of hull.solids) { solidBounds(s, hull.min, hull.max); hull.reach = Math.max(hull.reach, s.center.length() + s.extent); }
-  hull.spread = solidSpread(solid);
-  hull.clusters = null; // (they are made anew when next asked for)
+  refitHull(hull);
 }

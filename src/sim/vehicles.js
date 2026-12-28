@@ -56,8 +56,8 @@ const THIRDS = thirdsAt(0);
 export const squadOf = (n, thirds = THIRDS) => { const third = thirds[n % thirds.length]; return PLACES_OF[third] ? [third, 'tank'] : ['tank', 'tank', third]; };
 /** How far before its middle and behind it one of `design`, drawn `size` times Cairn's, keeps clear of others: half of AHEAD, or its own half length and a little. */
 export const roomOf = (design, size) => { const { long } = ATTACKERS[design]; return size * (long ? long + ROOM : AHEAD / 2); };
-/** Half the length and the width of the hull of one of `design`, drawn `size` times Cairn's. */
-const liesOf = (design, size) => { const { long = LIGHT_HULL.long, wide = LIGHT_HULL.wide } = ATTACKERS[design]; return { long: long * size, wide: wide * size }; };
+/** Half the length and the width of the hull of one of `design`, drawn `size` times Cairn's, and how far behind its own middle (`on`) that of its hull lies. */
+const liesOf = (design, size) => { const { long = LIGHT_HULL.long, wide = LIGHT_HULL.wide, boxes } = ATTACKERS[design]; return { long: long * size, wide: wide * size, on: long && boxes ? boxes[0][2] * size : 0 }; };
 /** One hit by a gun of yours it can reach turns on it for this long (s; fleetjobs.js TURN_TIME). */
 export const TURN_ON = 8;
 const LOOK = 0.5;          // s: how often one looks for something to shoot
@@ -319,13 +319,14 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     if (v.kind !== 'stalker' && (v.kind === 'tank' ? gap > -1 && gap <= SHORT[v.i] && whole(v.lane) : arrived(v))) return;
     const times = pace ? pace(v, dt) : 1;
     if (times <= 0) return void backOff(v, to, -times * v.st.speed * dt, dt);
-    v.waits = held(v, to.x, to.z);
+    const want = Math.atan2(p.x - to.x, p.z - to.z), off = wrap(want - v.yaw), most = (v.walker ? STRIDES_ROUND : v.st.turns ?? TURN) * dt, by = Math.min(most, Math.max(-most, off));
+    v.waits = held(v, to.x, to.z) || (v.long && strikes(v, by)); // (a long one with no room to swing round is barred as by who is in its way)
     v.barred = v.waits ? v.barred + dt : 0; // how long it has stood so (s)
     if (v.waits && !v.walker) return;
     const room = v.waits ? 0 : gap > 0 && whole(v.lane) ? Math.max(0, gap - LEAP.from) : leftFor(v);
     if (v.walker && gap > 0 && room < 0.05 && !v.waits && whole(v.lane)) return void (v.walker.pace = 0, walkers.over(v));
-    const want = Math.atan2(p.x - to.x, p.z - to.z), off = wrap(want - v.yaw), most = (v.walker ? STRIDES_ROUND : v.st.turns ?? TURN) * dt, left = hypot2(to.x - p.x, to.z - p.z);
-    v.yaw += Math.min(most, Math.max(-most, off));
+    const left = hypot2(to.x - p.x, to.z - p.z);
+    v.yaw += by;
     const speed = v.st.speed * times * (v.walker ? walkers.pace(v, room, v.st.speed, dt) : 1) * (hunter(v) && gap < 0 && v.aim && v.aim.kind === v.job[0] && v.next < v.lane.points.length - 1 && v.job[0] !== atGoal[0] ? SLOW : 1) * Math.max(0, Math.cos(off)); // (it drives on as it swings round, slower)
     const go = Math.min(left, speed * dt);
     if (left > 1e-6) {
@@ -364,25 +365,29 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     if (by > 0) v.stood = 0;
     p.y = ground(p.x, p.z) + v.high;
   }
+  /** The hull of `v` on the ground, were it turned to `yaw`, into `out`. */
+  function lies(v, yaw, out) {
+    const { x, z } = v.ship.flight.position, { long, wide, on } = v.lies;
+    out.x = x + Math.sin(yaw) * on; out.z = z + Math.cos(yaw) * on;
+    out.yaw = yaw; out.long = long; out.wide = wide;
+    return out;
+  }
   /** Whether `v`, a long one, would swing an end of its hull into another of its army by `by` radians more. */
-  function swings(v, by) {
+  function strikes(v, by) {
     const { x, z } = v.ship.flight.position;
-    Object.assign(_mine, { x, z, yaw: v.yaw, long: v.lies.long, wide: v.lies.wide });
     for (let i = 0; i < list.length; i++) {
       const o = list[i], p = o.ship.flight.position;
-      if (o === v || !o.ship.alive || hypot2(p.x - x, p.z - z) > v.lies.long + o.lies.long + SWUNG) continue;
-      Object.assign(_other, { x: p.x, z: p.z, yaw: o.yaw, long: o.lies.long, wide: o.lies.wide });
-      _mine.yaw = v.yaw + by;
-      const then = apart(_mine, _other);
-      _mine.yaw = v.yaw;
-      if (then < SWUNG && then < apart(_mine, _other)) return true;
+      if (o === v || !o.ship.alive || hypot2(p.x - x, p.z - z) > v.lies.long + o.lies.long + Math.abs(v.lies.on) + Math.abs(o.lies.on) + SWUNG) continue;
+      lies(o, o.yaw, _other);
+      const then = apart(lies(v, v.yaw + by, _mine), _other);
+      if (then < SWUNG && then < apart(lies(v, v.yaw, _mine), _other)) return true;
     }
     return false;
   }
   /** `v` turns toward `off` radians round from its front, as far as it can in `dt`, standing as the land does; a long one not into who stands beside it. */
   function turn(v, off, dt) {
     const most = (v.st.turns ?? TURN) * dt, by = Math.min(most, Math.max(-most, off));
-    if (v.long && swings(v, by)) return;
+    if (v.long && strikes(v, by)) return;
     v.yaw += by;
     if (v.slope) lean(v, dt);
     else v.ship.flight.quaternion.setFromAxisAngle(UP, v.yaw);

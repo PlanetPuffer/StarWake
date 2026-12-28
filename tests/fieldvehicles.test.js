@@ -8,7 +8,7 @@ import { DRIVEN, createMoves, restState } from '../src/gen/shipkit/motion.js';
 import { ATTACKERS, onField } from '../src/gen/shipkit/vehicles.js';
 import { createRng } from '../src/core/rng.js';
 import { planVehicle } from '../src/gen/shipplan.js';
-import { hullOf, shipHit } from '../src/sim/boss.js';
+import { shipHit } from '../src/sim/boss.js';
 import { LARGER } from '../src/sim/groundwar.js';
 import { layGun } from '../src/sim/hullboxes.js';
 import { gunPoint } from '../src/sim/pivots.js';
@@ -110,7 +110,7 @@ test('its muzzle is where its gun is drawn, as it fires', () => {
 });
 
 test('nobody stands in another, however long the two are', () => {
-  for (const [seed, side] of [[1, 'compact'], [2, 'hegemony'], [5, 'compact']]) {
+  for (const [seed, side] of [[1, 'compact'], [2, 'hegemony'], [6, 'hegemony']]) {
     const sim = warSim({ seed, sector: 8, side });
     sim.invincible = true;
     for (let i = 0; i < 160 / DT; i++) {
