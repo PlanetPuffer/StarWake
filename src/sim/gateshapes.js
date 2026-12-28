@@ -290,7 +290,7 @@ export const SHEETS = Object.freeze({
   } }],
   ship: [],
   mill: [0, 1].map((back) => ({ cols: 49, rows: 8, core: 0, lay(u, v, t, out, fire) { // a disc on the face of each; and then, of the first, the ring that goes out
-    const f = FIRE.mill, m = millAt(t, fire?.wide ?? 1400, _mill), a = u * TAU, r = m.shut ? mix(m.edge * 0.72, m.edge, v) : mix(f.hole, mix(f.hole, f.far, m.lit), v), open = (fire?.gone ?? []).some((q) => apart(a, q + (fire.rolls ?? 0)) < MILL_GAP);
+    const f = FIRE.mill, m = millAt(t, fire?.wide ?? 1400, _mill), a = u * TAU, r = m.shut ? mix(m.edge * 0.72, m.edge, v) : mix(f.hole, mix(f.hole, f.far, m.lit), v), open = inGap(a, fire?.gone, fire?.rolls ?? 0, 0);
     out[0] = Math.cos(a) * r; out[1] = Math.sin(a) * r; out[2] = -(m.shut ? f.meet / 2 : back ? m.off - f.face : f.face) - 12 * v * Math.sin(a * 7 + t * 5);
     out[3] = (m.shut ? (back ? 0 : 1.35 * m.lit * (0.5 + v)) : open ? 0 : m.lit * (1.35 - 0.75 * v)) * (v === 1 || (m.shut && v === 0) ? 0 : 1);
     out[4] = r / 320 + back; out[5] = u * 5;
@@ -314,15 +314,20 @@ export const SHEETS = Object.freeze({
     out[3] = s.lit * (Math.abs(e) === 1 || v === 1 ? 0 : 1 + 0.7 * e ** 4) * (0.9 + 0.6 * clamp((v - 0.8) / 0.2)) * (1 - 0.15 * w);
     out[4] = w * 3.4 + j * 0.31; out[5] = e * 0.7 + j * 0.17;
   } })),
-  whole: [{ cols: 65, rows: 9, core: 0, lay(u, v, t, out) {
+  whole: [{ cols: 65, rows: 9, core: 0, lay(u, v, t, out, fire) {
     const w = wholeAt(t, _whole), a = u * TAU, r = mix(w.from, w.edge, v) * (1 + 0.03 * v * Math.sin(a * 11 + t * 4));
     out[0] = Math.cos(a) * r; out[1] = Math.sin(a) * r; out[2] = -20 * v * Math.sin(a * 5 - t * 6) - (w.burst ? 0 : 140);
-    out[3] = w.lit * (v === 1 || v === 0 ? 0 : 0.95 + 0.9 * v);
+    out[3] = w.lit * (v === 1 || v === 0 || inGap(a, fire?.gone, 0, 0) ? 0 : 0.95 + 0.9 * v);
     out[4] = r / 330; out[5] = u * 7;
   } }],
 });
 /** A warship gone from the outer wheel leaves so much of it dark to each side of where her arc's middle was. */
 const MILL_GAP = 0.5;
+/** Whether angle `a` is in such a gap, one round each of `gone` and `rolls` on, `less` in from its edges. */
+export function inGap(a, gone, rolls, less) {
+  if (gone) for (let k = 0; k < gone.length; k++) if (apart(a, gone[k] + rolls) < MILL_GAP - less) return true;
+  return false;
+}
 /** Which pillar is drawn in place `n` at second `t`: the last lit of those that take it by turns. */
 const pillarIn = (n, t) => { const f = FIRE.geysers, last = Math.min(f.many - 1, Math.floor((t - f.shows) / f.every)); return n + PILLARS * Math.max(0, Math.floor((last - n) / PILLARS)); };
 /** How hot a cut is across it, from the horn's root to its point. */
@@ -439,8 +444,7 @@ export const BURNS = Object.freeze({
     const was = millAt(t - dt, wide, _mill).off, near = THICK + r, shift = (was - millAt(t, wide, _mill).off) / 2; // (it comes on itself by half of what they close)
     if (Math.abs(d - f.face - shift / 2) > near + shift && Math.abs(d - was + f.face + shift / 2) > near + shift) return 0;
     const a = Math.atan2(p.y, p.x);
-    for (const q of gone) if (apart(a, q + rolls) < MILL_GAP - near / far) return 0;
-    return 1;
+    return inGap(a, gone, rolls, near / far) ? 0 : 1;
   },
   geysers({ t, pillars }, p, r) {
     const f = FIRE.geysers, up = -p.z - f.from;
@@ -466,10 +470,10 @@ export const BURNS = Object.freeze({
     return false;
   },
   /** An arc of its ring on its way home; or what goes out as it bursts, less hard by what it has thrown (`less`). */
-  whole({ t, body, less }, p, r, dt, at) {
+  whole({ t, body, less, gone }, p, r, dt, at) {
     const f = FIRE.whole;
     if (t < f.shut) return Math.abs(p.z) < f.thick + r && hullGap(body, at, r + 12) < r + 12 ? 1 : 0;
     const w = wholeAt(t, _whole), far = lengthOf(p.x, p.y);
-    return w.burst && w.lit > 0.15 && far > w.from - r && far < w.edge + r && Math.abs(p.z) < f.high + r ? less : 0;
+    return w.burst && w.lit > 0.15 && far > w.from - r && far < w.edge + r && Math.abs(p.z) < f.high + r && !inGap(Math.atan2(p.y, p.x), gone, 0, r / far) ? less : 0;
   },
 });

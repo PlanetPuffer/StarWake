@@ -1,5 +1,5 @@
 // The Gate's body as the sim has it (docs/superpowers/specs/2026-12-27-starwake-boss-design.md): what it does with itself by its stage
-// and in the ten seconds between two, where that puts its hull's solids and its parts (gen/warships/gate), and the gaps its lost
+// and in the seconds between two, where that puts its hull's solids and its parts (gen/warships/gate), and the gaps its lost
 // parts leave, which close. A warship it throws (gatebroken.js) is off it for good, arc and all, a thing of its own (`thrown`). When its ring is
 // lost its arcs stay where they were, a dead thing of their own (`husk`): cover, no more. Its hull gone it breaks open, and stands (`breakOpen`).
 // No attack is here. It asks of the world only what `io` hands it (world.js gateIo).
@@ -218,7 +218,8 @@ export function breakOpen(boss, io) {
   const g = boss.ai, f = boss.flight;
   if (!g.husk) letGoRing(boss, io); // (killed before its last stage)
   const list = [...OWN, ...PARTS.filter((p) => p.role === 'gateheart').flatMap((p) => p.solids.map((solid) => ({ on: p.on, solid })))];
-  Object.assign(g, { list, act: null, fire: [], moved: true });
+  Object.assign(g, { list, act: null, fire: [], lets: null, moved: true });
+  for (const o of g.thrown) if (o.dead === null) o.dead = 0; // (the drive of one still on her way dies with it)
   return { id: io.newId(), role: 'wreck of the gate', thrown: true, side: boss.side, alive: true, friendly: false, arrival: 0, radius: boss.radius, plan: { radius: boss.radius }, hull: hullFor(list), dmg: null, mount: null, parts: [], ai: g, t: 0, from: { ...g.body },
     flight: { position: f.position.clone(), velocity: f.velocity.clone().clampLength(0, GATE.drift), quaternion: f.quaternion.clone() } };
 }
@@ -254,13 +255,17 @@ export function stepGateBody(boss, sim, dt, phases, io) {
   const g = boss.ai, { body } = g;
   if (g.change === null && g.at < boss.phase) {
     g.change = 0;
-    g.folded = body.unfold; // (an attack may have it drawn in as it changes)
+    g.folded = body.unfold; // (an attack may have it drawn in as it changes…
+    g.moves = { door: body.door - STAGES[g.at - 1].door, mill: body.mill, gather: body.gather }; // …or its door shut, its wheels apart or its arcs in)
     if (g.at === STAGES.length - 1) letGoRing(boss, io);
     io.emit('change', { stage: g.at + 1 });
   }
   if (g.change !== null) {
     g.change += dt;
+    const was = body.mill, left = 1 - ease(g.change / 1.2);
     changeAt(g.at, Math.min(1, g.change / changeOf(g.at)), body);
+    for (const k in g.moves) body[k] += g.moves[k] * left;
+    g.mills = (body.mill - was) / dt;
     body.unfold = unfoldsFrom(g.folded, STAGES[g.at - 1].unfold, STAGES[Math.min(g.at, STAGES.length - 1)].unfold, body.unfold, g.change);
     g.moved = true;
     if (g.change >= changeOf(g.at)) {

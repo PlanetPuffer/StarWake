@@ -187,6 +187,7 @@ function fires(ship, o, f, io) {
 /** The warships it has thrown a step on: each comes at them, goes by, burns, and is gone. */
 export function stepThrown(ship, dt, io) {
   const { ai } = ship;
+  if (ai.husk) ai.lets = null; // (its ring died as one was about to go)
   if (ai.lets) { // one lets go now
     const { arc, fire, deck, goes } = ai.lets, o = throwArc(ship, arc, io), way = goes.clone().sub(o.flight.position).normalize();
     ai.lets = null;
@@ -204,7 +205,7 @@ export function stepThrown(ship, dt, io) {
       f.velocity.addScaledVector(_way, more > 0 ? Math.min(1, THROWN.quick * dt / more) : 0);
       f.quaternion.rotateTowards(o.turn, THROWN.turns * dt);
       const left = _to.copy(o.fire.who.flight.position).sub(f.position).dot(o.way);
-      if (o.t >= o.next && left > THROWN.guns.near) { o.next += THROWN.guns.every; fires(ship, o, o.fire, io); }
+      if (o.t >= o.next && left > THROWN.guns.near && o.fire.who.alive && !o.fire.who.unseen) { o.next += THROWN.guns.every; fires(ship, o, o.fire, io); }
       if (left < -THROWN.past || o.t > THROWN.most) { // by them: her drive dies
         o.dead = 0;
         o.fire.ends = o.fire.t;

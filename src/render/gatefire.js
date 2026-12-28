@@ -3,7 +3,7 @@
 // them for one fire, a sheet thins out within NEAR of the eye, and nothing is made once it stands. A fire is lit by naming it in
 // the Gate's `ai.fire`. Its sparks, and the light where it comes from, are one more draw for all of them.
 import * as THREE from 'three';
-import { CUT, FIRE, NOWHERE, RIVERS, SHEETS, WAR_DEEP, barrelMid, barrelReach, cutArm, petalLine, petalsAt, millAt, pillarAt, ropeAt, slotAt, wholeAt } from '../sim/gateshapes.js';
+import { CUT, FIRE, NOWHERE, RIVERS, SHEETS, WAR_DEEP, barrelMid, barrelReach, cutArm, inGap, petalLine, petalsAt, millAt, pillarAt, ropeAt, slotAt, wholeAt } from '../sim/gateshapes.js';
 import { createRng } from '../core/rng.js';
 import { clamp, ease } from '../gen/warships/gate/rig.js';
 import { glowTexture } from './textures.js';
@@ -181,12 +181,12 @@ const SPARKS = {
     if (g > 0) for (let j = 0; j < 6; j++) { const a = j * Math.PI / 3 + f.turns * t; for (let i = 0; i < 12; i++) { const v = i / 12 * 0.42; petalLine(v, _m); put(Math.cos(a) * _m[0], Math.sin(a) * _m[0], -_m[1], (i ? 9 : 130), i ? GOLD : ORANGE, (i ? 2.4 * clamp(g * 1.6 - v) : 1.2 * g)); } }
     if (s.lit > 0) for (const sheet of SHEETS.petals) strewn(put, sheet, t, 115, 0.3, 70, GOLD, 2.8);
   },
-  whole(put, t) { // two rings of light, where its ring will shut; and then what the burst throws out
+  whole(put, t, fire) { // two rings of light, where its ring will shut; and then what the burst throws out
     const f = FIRE.whole, w = wholeAt(t, _s), g = clamp((t - 0.1) / 0.5) * (1 - ease((t - f.shut) / 0.4));
-    if (g > 0) for (const r of [f.ring - 120, f.ring + 210]) for (let i = 0; i < 150; i++) { const a = (i / 150 + t * 0.02) * 2 * Math.PI; put(Math.cos(a) * r, Math.sin(a) * r, 0, 11, ORANGE, 3 * g * (0.75 + 0.25 * Math.sin(t * 14))); }
+    if (g > 0) for (const r of [f.ring - 120, f.ring + 210]) for (let i = 0; i < 150; i++) { const a = (i / 150 + t * 0.02) * 2 * Math.PI; if (!inGap(a, fire.gone, 0, 0)) put(Math.cos(a) * r, Math.sin(a) * r, 0, 11, ORANGE, 3 * g * (0.75 + 0.25 * Math.sin(t * 14))); }
     if (t > f.shut && !w.burst) put(0, 0, -160, 300 + 700 * w.lit, GOLD, 1.3 * w.lit);
     if (w.burst) { const age = t - f.bursts; put(0, 0, 0, 1900, WHITE, 1.3 * Math.exp(-age * 5)); put(0, 0, 0, 800, GOLD, 0.9 * Math.exp(-age * 1.3)); }
-    if (t > f.shut) strewn(put, SHEETS.whole[0], t, 260, 0.3, 110, GOLD, 3);
+    if (t > f.shut) strewn(put, SHEETS.whole[0], t, 260, 0.3, 110, GOLD, 3, fire);
   },
   slot(put, t) { // the bursts its floor and its ceiling are made of, each a place of its own, over and over
     const f = FIRE.slot, s = slotAt(t, _s), long = 0.62, k = 1 - ease((t - f.ends + 0.4) / 0.4), c = Math.cos(s.roll), q = Math.sin(s.roll), g = clamp(t / 0.4) * (1 - ease((t - f.warns - 0.2) / 0.3));

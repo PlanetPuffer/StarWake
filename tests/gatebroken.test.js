@@ -3,9 +3,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { BOSS_PHASES } from '../src/sim/boss.js';
+import { BOSS_PHASES, shipHit } from '../src/sim/boss.js';
 import { GATE, changeOf, partOf, thrownOff } from '../src/sim/gatebody.js';
-import { FIRE } from '../src/sim/gateshapes.js';
+import { BURNS, FIRE, wholeAt } from '../src/sim/gateshapes.js';
+import { warned } from '../src/sim/bossquarry.js';
+import { windingUp } from '../src/ui/hud.js';
+import { flyBoss } from './bossquarrykit.js';
 import { HULLS } from '../src/gen/warships/gate/rig.js';
 import { BROKEN, THROWN, arcMiddle } from '../src/sim/gatebroken.js';
 import { LAST, deadArc } from '../src/sim/gateheart.js';
@@ -72,7 +75,7 @@ test('it has three to throw, half a minute apart at the least, and does without 
   assert.equal(BROKEN.letgo.needs(boss), false);
 });
 
-test('shot at, or flown into, a thrown warship is a hull like any other', () => {
+test('a thrown warship is a hull like any other, that stops a shot', () => {
   const kit = gate({ stage: 4, at: new Vector3(0, 0, -far(ATTACKS.letgo)) }), { sim, boss } = kit;
   begin(boss, 'letgo', sim.player);
   on(sim, 20, () => boss.ai.thrown.length > 0);
@@ -80,6 +83,8 @@ test('shot at, or flown into, a thrown warship is a hull like any other', () => 
   on(sim, 0.1);
   assert.ok(sim.solidHulls.includes(o));
   assert.ok(o.hull.solids.length > 3);
+  const { position: at, quaternion: turn } = o.flight, out = new Vector3(0, 600, 0).applyQuaternion(turn);
+  assert.notEqual(shipHit(o, at.clone().add(out), at.clone().sub(out), 0.6, 1), null);
 });
 
 test('its two wheels go back to where they turn when an attack that moved them is over', () => {
@@ -166,4 +171,64 @@ test('killed in any stage, one wreck stands: open, solid, drifting no faster tha
     assert.ok(sim.gateWreck.flight.velocity.length() <= GATE.drift + 1e-9);
     assert.ok(sim.gateWreck.ai.body.lost > 0.99 && sim.gateWreck.ai.husk);
   }
+});
+
+test('in the ring, whole again, is a gap for each ship it threw: no arc, and no fire as it bursts', () => {
+  const { sim, boss } = threw(), { ai } = boss, [{ arc }] = ai.thrown;
+  sim.wearGate(5, true);
+  ai.whole = 'due';
+  const act = begin(boss, 'whole', sim.player), p = new Vector3();
+  on(sim, 25, () => act.fire?.t > FIRE.whole.shut + 0.2);
+  const f = act.fire, burnt = (round, r) => BURNS.whole({ ...f, t: FIRE.whole.bursts + 0.6 }, p.set(r * Math.cos(round), r * Math.sin(round), 0), 6, DT, p);
+  arcMiddle(ai.stand, boss.flight, arc, p).sub(f.at).applyQuaternion(f.turn.clone().conjugate());
+  const gap = Math.atan2(p.y, p.x), { edge } = wholeAt(FIRE.whole.bursts + 0.6, {});
+  assert.ok(ai.husk.list.every((s) => s.on !== `arc${arc}`));
+  assert.equal(f.gone.length, 1);
+  assert.equal(burnt(gap, 0.9 * edge), 0);
+  for (const side of [1, 2, 3, 4, 5]) assert.ok(burnt(gap + side * Math.PI / 3, 0.9 * edge) > 0, `an arc ${side} on`);
+});
+
+test('its ring dies in the middle of an attack: nothing of it leaps, and no warship leaves a dead ring', () => {
+  for (const [what, wait] of [['millstones', 3.6], ['geysers', 3], ['letgo', FIRE.ship.warns]]) for (const more of what === 'letgo' ? [-2, -1, 0, 1].map((n) => n * DT) : [0]) {
+    const { sim, boss } = gate({ stage: 4, at: new Vector3(0, 0, -far(ATTACKS[what])) }), { ai } = boss, act = begin(boss, what, sim.player), at = new Vector3(), was = [];
+    on(sim, 25, () => act.fire?.t >= wait + more - 1e-6);
+    const put = () => HULLS.map((i) => arcMiddle(ai.stand, boss.flight, i, at).clone().sub(boss.flight.position));
+    was.push(put());
+    sim.wearGate(5);
+    for (let k = 0; k < 20; k++) {
+      sim.step(DT, controls(sim));
+      const now = put();
+      now.forEach((p, i) => assert.ok(p.distanceTo(was[0][i]) < 60, `${what}: an arc ${p.distanceTo(was[0][i]).toFixed(0)} off in a step`));
+      was[0] = now;
+    }
+    assert.ok(ai.thrown.every((o) => o.hull.solids.length > 6), 'none thrown but whole');
+    assert.ok(!ai.fire.some((f) => f.kind === 'ship' && !f.body), 'nor a sign left of one who never came');
+  }
+});
+
+test('a warship on her way as it dies burns and breaks up like any other', () => {
+  const { sim, boss } = gate({ stage: 4, at: new Vector3(0, 0, -far(ATTACKS.letgo)) });
+  begin(boss, 'letgo', sim.player);
+  on(sim, 20, () => boss.ai.thrown.length > 0);
+  boss.ai.whole = 'done';
+  sim.killAllEnemies();
+  on(sim, THROWN.burns + 0.5);
+  assert.ok(sim.gateWreck && !sim.gateWreck.ai.thrown[0].alive);
+});
+
+test('the second leap is told to whom it is for, and to nobody else', () => {
+  let seen = 0;
+  for (const seed of [1, 2, 3, 4]) flyBoss({ boss: 'greatgate', number: 12, wing: 3, mates: 3, tier: 'regular', hands: 'average', seed, roster: seed, seconds: 90, level: 5, watch(sim) {
+    const { boss, player } = sim;
+    if (!boss?.alive) return;
+    if (boss.ai.at < 5) sim.wearGate(5, true);
+    boss.dmg.hull = Math.max(boss.dmg.hull, 0.1 * boss.dmg.hullMax);
+    const { act } = boss.ai;
+    if (act?.what !== 'spring' || act.mode !== 'tell' || act.many !== 2) return;
+    seen++;
+    assert.equal(act.who, act.fire.who);
+    assert.equal(windingUp(boss), act.who === player);
+    for (const w of sim.wing) if (w.alive) assert.equal(warned(boss, w, sim.time), w === act.who, 'a wingman it is not for');
+  } });
+  assert.ok(seen > 300, `${seen} looks`);
 });

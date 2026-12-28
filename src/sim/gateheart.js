@@ -2,9 +2,9 @@
 // sixteen attacks", 14 to 16): rows of gateattacks.js ATTACKS, by whose terms they are written. In the last its dead ring (gatebody.js
 // `husk`) comes home: once, at its last quarter, and nothing gets through to it till that is over (`stepLast`).
 import { Quaternion, Vector3 } from 'three';
-import { HORNS, HULLS, STAGES, clamp, ease, mix } from '../gen/warships/gate/rig.js';
+import { HORNS, HULLS, STAGES, STEP, clamp, ease, mix } from '../gen/warships/gate/rig.js';
 import { BOSS_PHASES } from './boss.js';
-import { harmer, pointsAt } from './bossquarry.js';
+import { harmer, pointsAt, turnsFrom } from './bossquarry.js';
 import { GATE, thrownOff } from './gatebody.js';
 import { arcMiddle } from './gatebroken.js';
 import { FIRE, petalLine } from './gateshapes.js';
@@ -87,12 +87,13 @@ export const HEART = Object.freeze({
       fire.ends = fire.t + 0.35; // there
       act.lands = act.t;
       if (act.many > 1) return;
-      const from = harmer(ship, sim) ?? act.who, who = from.flight.position.distanceTo(f.position) > 420 ? from : act.who.flight.position.distanceTo(f.position) > 420 ? act.who : null;
+      const who = [harmer(ship, sim), act.who, sim.player].find((s) => s?.alive && s.flight.position.distanceTo(f.position) > 420);
       if (!who) { act.many = 2; return; } // (nobody is far enough from there to be leapt at)
       act.wreck = this.wreckOn(ship, who.flight);
       this.lay(ship, act, who);
-      if (who !== sim.player) pointsAt(sim, ship, 'spring', who, sim.time + this.tell + 0.8);
-      Object.assign(act, { mode: 'tell', t: 0, told: false });
+      turnsFrom(ship, 'spring'); // (its sign is on whom this one is for, and on nobody else)
+      pointsAt(sim, ship, 'leap', who, sim.time + this.tell + 0.8);
+      Object.assign(act, { who, turned: true, mode: 'tell', t: 0, told: false });
     },
     /** The dead arc most nearly behind them from where it is, or null. */
     wreckOn({ ai, flight }, q) {
@@ -155,13 +156,13 @@ export const HEART = Object.freeze({
       return far > this.near && far < this.far && fwd.angleTo(hold.face) < 0.1;
     },
     light(ship, act, q) {
-      const { ai } = ship, h = ai.husk.flight, hits = LAST.burst - LAST.less * ai.thrown.length;
-      lightFire(ship, 'whole', 0, { rides: 'whole', body: ai.husk, less: hits, gone: ai.thrown.map((o) => o.arc) });
+      const { ai } = ship, h = ai.husk.flight, hits = LAST.burst - LAST.less * ai.thrown.length, to = Math.round(ai.body.roll / STEP) * STEP; // (its ring shuts as its arcs go round in it: a gap for each ship it threw, and no fire there)
+      lightFire(ship, 'whole', 0, { rides: 'whole', body: ai.husk, less: hits, gone: ai.thrown.map((o) => o.arc * STEP - to) });
       ai.whole = 'coming';
       act.way.copy(forwardOf(ship.flight.quaternion, _at));
       act.goes.copy(q.position);
       act.runs = q.velocity.clone();
-      act.from = { at: h.position.clone(), turn: h.quaternion.clone(), roll: ai.body.roll, to: Math.round(ai.body.roll / (TAU / 6)) * (TAU / 6) };
+      act.from = { at: h.position.clone(), turn: h.quaternion.clone(), roll: ai.body.roll, to };
     },
     holds(ship, act, q, hold, dt) {
       const { ai, flight } = ship, f = act.fire;

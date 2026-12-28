@@ -110,6 +110,7 @@ import { flyRay } from './devilfishflight.js';
 import { breakOpen, changeOf, gapTakes, layGate, losePart, stepGateBody, stepWreck, strays } from './gatebody.js';
 import { flyGate } from './gateflight.js';
 import { attacking, burnGate, ofGate, throughIt } from './gateattacks.js';
+import { stepThrown } from './gatebroken.js';
 import { lightFire } from './gatehelm.js';
 import { SHOWN } from './gateshapes.js';
 import { stepGuns } from './gateguns.js';
@@ -12756,6 +12757,7 @@ export function createSim({
       burnGate(sim.boss, dt, gateFightIo);
       if (sim.boss) stepGuns(sim.boss, sim, dt, attacking(sim.boss), gateFightIo);
     }
+    if (sim.gateWreck) stepThrown(sim.gateWreck, dt, gateFightIo); // (one of its warships still on her way as it broke)
     if (sim.gateWreck && stepWreck(sim.gateWreck, dt)) emit({ type: 'greatgate', what: 'open', id: sim.gateWreck.id, pos: sim.gateWreck.flight.position.clone() });
     if (sim.boss?.role === 'organ') stepSound(sim.boss, dt, soundIo);
     if (orphans.length > 0) stepOrphans();

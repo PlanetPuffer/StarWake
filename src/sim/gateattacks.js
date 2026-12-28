@@ -411,7 +411,7 @@ function finish(ship, sim, did = true) {
 }
 
 /** Whether fire `f` still comes out of its body, or is only its sign. */
-const bodily = (f) => f.rides !== null || f.t < FIRE[f.kind].warns;
+const bodily = (f) => f.rides !== null || f.t < FIRE[f.kind].warns || (f.kind === 'ship' && !f.body);
 /** It changes: whatever it was at is off, and what burns from its body goes out; what it let go burns on. */
 export function dropAttacks(ship, sim) {
   const { ai } = ship;
@@ -444,7 +444,7 @@ export function think(ship, sim, dt, helm) {
     const who = markOf(ship, sim, act.what, helm, false);
     if (!who || act.t > PATIENCE) { finish(ship, sim, false); return; }
     act.who = who;
-  } else if (act.mode === 'tell') markOf(ship, sim, act.what, helm, true); // (kept: see bossquarry.js)
+  } else if (act.mode === 'tell' && !act.turned) markOf(ship, sim, act.what, helm, true); // (kept: see bossquarry.js)
   hold.flies = false;
   hold.home = !held ? true : row.through ? null : false;
   faced(hold);

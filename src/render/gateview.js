@@ -246,19 +246,20 @@ export function createGateView(group, effects) {
       }
     }
   }
-  /** Blasts along what is breaking up: one every `every` s of its `t` seconds, at a place `at(i, out)` in the world. */
+  /** Its wreck, which the world has let go of, out of the scene. */
+  function clearWreck() { const { mesh } = v; mesh.userData.dispose(); group.remove(mesh); blasts.clear(); }
+  /** Blasts along `o`, which is breaking up: one every `every` s of its `t` seconds, at a place `at(o, i, out)` in the world (alongHer, roundIt). */
   function burstsOf(o, t, every, size, at) {
     const due = Math.floor(t / every);
-    for (let i = blasts.get(o.id) ?? 0; i < due; i++) { at(i, _p); effects.explosion(_p, size); if (i % 2) effects.debris(_p, size * 0.7); }
+    for (let i = blasts.get(o.id) ?? 0; i < due; i++) { at(o, i, _p); effects.explosion(_p, size); if (i % 2) effects.debris(_p, size * 0.7); }
     if (due > (blasts.get(o.id) ?? 0)) blasts.set(o.id, due);
   }
   function breaking(ai, wreck) {
     for (const o of ai.thrown) {
-      const place = (i, out) => out.set(100 * Math.sin(i * 5.1), 70 * Math.sin(i * 3.7), 260 - 520 * ((i * 0.38) % 1)).applyQuaternion(o.flight.quaternion).add(o.flight.position);
-      if (o.dead !== null && o.alive) burstsOf(o, o.dead, 0.2, 11, place);
-      else if (!o.alive && blasts.get(o.id) !== Infinity) { blasts.set(o.id, Infinity); for (let i = 0; i < 5; i++) { place(i, _p); effects.explosion(_p, 26); effects.debris(_p, 24); } }
+      if (o.dead !== null && o.alive) burstsOf(o, o.dead, 0.2, 11, alongHer);
+      else if (!o.alive && blasts.get(o.id) !== Infinity) { blasts.set(o.id, Infinity); for (let i = 0; i < 5; i++) { alongHer(o, i, _p); effects.explosion(_p, 26); effects.debris(_p, 24); } }
     }
-    if (wreck) burstsOf(wreck, Math.min(wreck.t, GATE.opens), 0.16, 15, (i, out) => out.set(Math.cos(i * 2.4) * 370, Math.sin(i * 2.4) * 370, -90).applyQuaternion(wreck.flight.quaternion).add(wreck.flight.position));
+    if (wreck) burstsOf(wreck, Math.min(wreck.t, GATE.opens), 0.16, 15, roundIt);
   }
   /** Over each open gap two lids of new growth, drawn together as it closes. */
   function lids(ai, rows) {
@@ -409,6 +410,7 @@ export function createGateView(group, effects) {
     want: (role) => { if (role === 'greatgate') wantGate(); },
     /** Gate `ship`, come into the sector: what stands for it in the scene. */
     add(ship, place) {
+      if (v?.ship.role === 'wreck of the gate') clearWreck(); // (the debug key's second one takes its place)
       const { batches, lights: l, flames, road } = whole(), mesh = new THREE.Group();
       for (const { mesh: m } of batches) mesh.add(m);
       mesh.add(l.mesh, flames.mesh, road.mesh);
@@ -431,7 +433,7 @@ export function createGateView(group, effects) {
       if (wreck && v?.ship !== wreck) { // broken open, and standing
         if (v) v.mesh.userData.dispose();
         group.add(this.add(wreck, {}));
-      } else if (!wreck && v?.ship.role === 'wreck of the gate') { const { mesh } = v; mesh.userData.dispose(); group.remove(mesh); blasts.clear(); }
+      } else if (!wreck && v?.ship.role === 'wreck of the gate') clearWreck();
       if (!v) return;
       const { ship: { ai }, mesh } = v;
       if (wreck) { mesh.position.copy(wreck.flight.position).addScaledVector(wreck.flight.velocity, -late); mesh.quaternion.copy(wreck.flight.quaternion); }
@@ -460,3 +462,7 @@ export function createGateView(group, effects) {
   };
 }
 const FLIP = new THREE.Matrix4().makeRotationY(Math.PI);
+/** Where blast `i` of a warship it threw goes off, `o`, along her hull; and of its wreck, round its rim: into `out`. */
+const inPlace = ({ flight }, out) => out.applyQuaternion(flight.quaternion).add(flight.position);
+const alongHer = (o, i, out) => inPlace(o, out.set(100 * Math.sin(i * 5.1), 70 * Math.sin(i * 3.7), 260 - 520 * ((i * 0.38) % 1)));
+const roundIt = (o, i, out) => inPlace(o, out.set(Math.cos(i * 2.4) * 370, Math.sin(i * 2.4) * 370, -90));
