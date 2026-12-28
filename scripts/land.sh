@@ -25,7 +25,7 @@ fields() { ghp pr view "$1" --json mergeable,headRefName,headRefOid --jq '[.merg
 settled() {
   local i said
   for ((i = 0; i < (${2:+48} + 12); i++)); do
-    said="$(fields "$1")"
+    said="$(fields "$1" 2>/dev/null)" || said=UNKNOWN # GitHub did not answer: not yet, then
     if [ -n "${2:-}" ]; then [[ "$said" != MERGEABLE*"$2" ]] || return 0; else [[ "$said" == UNKNOWN* ]] || return 0; fi
     sleep "${LAND_WAIT:-5}"
   done
@@ -44,7 +44,7 @@ holds() { git merge-base --is-ancestor "$2" "$1"; } # commit $1 holds commit $2
 commit() { git -c user.name=PlanetPuffer -c user.email="$email" commit-tree "$@"; }
 # Merges commit $2 into `tip`, for PR $1, or refuses, naming the files and the PRs of `heads` it clashes with.
 join() {
-  local out code=0 files m old pair=''
+  local out code=0 files m pair=''
   ! holds "$tip" "$2" || return 0
   out="$(git merge-tree --write-tree --name-only --no-messages "$tip" "$2")" || code=$?
   if [ "$code" = 0 ]; then tip="$(commit "$out" -p "$tip" -p "$2" -m "Merge main for PR #$1")"; return; fi
@@ -52,17 +52,28 @@ join() {
   files="$(tail -n +2 <<<"$out")"
   for ((m = 0; m < ${#heads[@]}; m++)); do
     ! holds "$oid" "${heads[$m]}" || continue
-    old="$(git merge-base "$oid" "${heads[$m]}")"
-    holds "$from" "$old" || refuse "PR #$1 holds an older commit of PR #${prs[$m]} (${old:0:8}), not its last: merge that branch into it first ($(tr '\n' ' ' <<<"$files"))"
     git merge-tree --write-tree "$from" "$oid" >/dev/null || continue # it is main it does not fit
     ! git diff --name-only "$from...${heads[$m]}" | grep -qxF "$files" || pair="$pair PR #${prs[$m]}"
   done
   refuse "PR #$1 does not fit with${pair:- main}: $(tr '\n' ' ' <<<"$files")"
 }
 
+# Refuses where PR $1 and PR ${prs[$2]}, which it does not hold, share a commit that is not on main, nor in a PR it does hold, nor
+# in one merged before (whose squash main has): one is stacked on an older commit of the other, and squashed one after the
+# other it would undo, unseen where nothing clashes, what the other has mended since.
+apart() {
+  local b k in
+  for b in $(git merge-base --all "$oid" "${heads[$2]}"); do
+    ! holds "$from" "$b" || continue
+    for ((k = 0; k < ${#heads[@]}; k++)); do ! holds "$oid" "${heads[$k]}" || ! holds "${heads[$k]}" "$b" || continue 2; done
+    in="$(ghp api "repos/{owner}/{repo}/commits/$b/pulls" --jq 'any(.[]; .merged_at != null)')" || refuse "cannot ask GitHub which PRs hold ${b:0:8}"
+    [ "$in" = true ] || refuse "PR #$1 and PR #${prs[$2]} share ${b:0:8}, but neither holds the other's last commit: merge the one's branch into the other's first"
+  done
+}
+
 # Squashes each PR in turn onto origin's main, in git's objects alone (no worktree), and refuses at the first that does
 # not fit. Sets `from` (main as read), `combined` (the commit with all of them in) and, for each, `heads` (the commit
-# taken), `squashes` (main with it in), `on` (the PRs it is stacked on) and `tips` (its branch as it is to be squashed).
+# taken), `branches`, `squashes` (main with it in), `on` (the PRs it is stacked on) and `tips` (its branch as it is to be squashed).
 fit() {
   local n m k mergeable branch oid tip under
   prs=("$@")
@@ -76,7 +87,7 @@ fit() {
     tip="$oid" under=''
     for ((m = 0; m < ${#heads[@]}; m++)); do
       ! holds "${heads[$m]}" "$oid" || refuse "PR #$n is held by PR #${prs[$m]}: name it before that one"
-      holds "$oid" "${heads[$m]}" || continue
+      holds "$oid" "${heads[$m]}" || { apart "$n" "$m"; continue; }
       for ((k = 0; k < ${#heads[@]}; k++)); do # one held by another it holds comes with that one
         [ "$k" = "$m" ] || ! holds "$oid" "${heads[$k]}" || ! holds "${heads[$k]}" "${heads[$m]}" || continue 2
       done
@@ -88,24 +99,25 @@ fit() {
     if [ -n "$under" ]; then join "$n" "$combined"; else tip="$combined"; join "$n" "$oid"; fi
     combined="$(commit "$tip^{tree}" -p "$combined" -m "PR $n")"
     [ -n "$under" ] || tip="$oid"
-    heads+=("$oid") tips+=("$tip") squashes+=("$combined") on+=("$under")
+    heads+=("$oid") branches+=("$branch") tips+=("$tip") squashes+=("$combined") on+=("$under")
   done
 }
 # Once those that PR $1 (the $2th) is stacked on are on main: merges main into its branch with the files that were tested, in its worktree
 # and on origin. Main is the commit looked at after the last merge, not what origin's is by now: these files hold no more
 # than that, and would undo what else came. Sets `oid`, its new head.
 restack() {
-  local branch tree
-  branch="$(fields "$1" | cut -f2)"
-  tree="$(git worktree list --porcelain | awk -v ref="branch refs/heads/$branch" '/^worktree /{w=substr($0,10)} $0==ref{print w}')"
-  [ -n "$tree" ] || return 1
+  local branch="${branches[$2]}" home # (not `tree`: `tidy` removes that, and would see this one)
+  home="$(git worktree list --porcelain | awk -v ref="branch refs/heads/$branch" '/^worktree /{w=substr($0,10)} $0==ref{print w}')"
+  [ -n "$home" ] || refuse "PR #$1 has no worktree to merge main into.$(halfway)"
   oid="$(commit "${squashes[$2]}^{tree}" -p "${heads[$2]}" -p "$now" -m "Merge main, with$(sed 's/ #/ PR #/g' <<<"${on[$2]}") in it")"
-  [ -n "$oid" ] && git -C "$tree" merge -q --ff-only "$oid" && git push -q origin "$oid:refs/heads/$branch"
+  git -C "$home" merge -q --ff-only "$oid" || refuse "$home moved on from what was tested of PR #$1: it could not be merged with main.$(halfway)"
+  git push -q origin "$oid:refs/heads/$branch" || refuse "$home is merged with main, but not pushed: look whether $branch moved on, and push it.$(halfway)"
 }
 
 # (Not local, as the traps read them: the branch and worktree it makes, what it has made so far, what runs and what is merged.)
 name='' tree='' made='' pushed='' running='' merged='' merging='' left=''
 tidy() {
+  trap '' INT TERM HUP
   local run
   [ -z "$pushed" ] || for run in $(ghp run list --branch "$name" --json databaseId,status --jq '.[]|select(.status!="completed").databaseId' 2>/dev/null); do ghp run cancel "$run" >/dev/null 2>&1 || true; done
   [ -z "$made" ] || { git worktree remove --force "$tree" 2>/dev/null || true; git branch -qD "$name" 2>/dev/null || true; }
@@ -136,7 +148,7 @@ halfway() {
 }
 
 main() {
-  local root here n i mergeable branch oid from email combined now why prs heads=() tips=() squashes=() on=() dry='' bad=0
+  local root here n i mergeable branch oid from email combined now why prs heads=() branches=() tips=() squashes=() on=() dry='' bad=0
   [ "${1:-}" != --dry ] || { dry=1; shift; }
   [ $# -gt 0 ] || refuse 'usage: scripts/land.sh [--dry] <n> [<n> ...]'
   for n in "$@"; do [[ "$n" =~ ^[0-9]+$ ]] || refuse "$n is no PR number"; done
@@ -185,10 +197,10 @@ main() {
   left="$(printf ' #%s' "$@")" now="$from"
   for ((i = 0; i < $#; i++)); do
     n="${prs[$i]}" oid="${heads[$i]}"
-    [ -z "${on[$i]}" ] || restack "$n" "$i" || refuse "PR #$n's branch or worktree moved on: it could not be merged with main.$(halfway)"
+    [ -z "${on[$i]}" ] || restack "$n" "$i"
     settled "$n" "$oid"
     merging="$n"
-    why="$(bash "$here/merge-pr.sh" "$n" 2>&1)" || {
+    why="$(bash "$here/merge-pr.sh" "$n" --head="$oid" 2>&1)" || {
       [ "$(ghp pr view "$n" --json state --jq .state)" != MERGED ] || went "$n" # it stopped after the merge itself
       refuse "stopped at PR #$n: $why$(halfway)"
     }

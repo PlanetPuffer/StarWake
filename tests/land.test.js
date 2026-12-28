@@ -20,6 +20,7 @@ git=(git -c user.name=t -c user.email=t@t)
 case "$1 $2" in
   "auth token") echo token ;;
   "pr view")
+    if [ -e "$FAKE/merged" ] && [ "$3" = "$FAKE_BLIP" ] && [ ! -e "$FAKE/blipped" ]; then touch "$FAKE/blipped"; exit 1; fi
     if [ -e "$FAKE/merged" ] && grep -q ^OPEN "$FAKE/pr$3"; then
       echo >> "$FAKE/asked$3"
       if [ "$(wc -l < "$FAKE/asked$3")" -gt "\${FAKE_LATE:-0}" ]; then
@@ -41,6 +42,7 @@ case "$1 $2" in
     "\${git[@]}" merge -q --squash "origin/b$3"; "\${git[@]}" commit -qm "$8"; git push -q origin main
     touch "$FAKE/merged"; rm -f "$FAKE"/asked*; [ "$3" != "$FAKE_AFTER" ] || eval "$FAKE_THEN"
     sed -i.bak 's/^OPEN/MERGED/' "$FAKE/pr$3" ;;
+  "api "*) grep -q "$(cut -d/ -f5 <<<"$2")" "$FAKE/before" 2>/dev/null && echo true || echo false ;;
   "workflow run") echo "$5" > "$FAKE/suite" ;;
   "run list") [ ! -e "$FAKE/suite" ] || echo 77 ;;
   "run cancel") [ "$3" = 77 ] && rm "$FAKE/suite" ;;
@@ -48,6 +50,7 @@ esac
 `;
 // The suite: what it was run on goes in \$FAKE/tested. \$FAKE_DURING happens while it runs.
 const NPM = `#!/usr/bin/env bash
+[[ "$*" != *test:quick* ]] || [ -e "$FAKE/suite" ] || { echo 'the suite is not under way'; exit 1; }
 [[ "$*" != *test:quick* ]] || exit "\${FAKE_QUICK:-0}"
 [[ "$*" == *test:queue* ]] || exit 0
 cat [abcs].txt > "$FAKE/tested"
@@ -204,6 +207,18 @@ for (const [what, prs, tested, end, before = () => {}, env = {}] of [
   ['two on the same one', [...STACK, ['c.txt', 'three\n', 1]], 'two\nthree\n', 'two three'],
   ['one not of the stack between them', [STACK[0], ['c.txt', 'other\n'], ['a.txt', 'two\n', 1]], 'two\nother\n', 'two other'],
   ['one not of the stack first', [['c.txt', 'other\n'], STACK[0], ['a.txt', 'two\n', 2]], 'two\nother\n', 'two other'],
+  ['GitHub fails to answer once between the merges', STACK, 'two\n', 'two', undefined, { FAKE_BLIP: '2' }],
+  ['two that share a commit of one merged before', [['a.txt', 'one\n'], ['c.txt', 'two\n', 1]], 'three\ntwo\nmore\n', 'three two\nmore', (s) => {
+    // PR 0 is what b1 was cut to begin with: squashed into main, and main taken into both by restack.sh's way.
+    const old = s.git(s.main, 'rev-parse', 'b1');
+    s.git(s.main, 'merge', '-q', '--squash', 'b1');
+    s.git(s.main, 'commit', '-qm', 'zero');
+    s.git(s.main, 'push', '-q', 'origin', 'main');
+    writeFileSync(join(s.fake, 'before'), old);
+    for (const n of [1, 2]) s.git(join(s.fake, `tree${n}`), 'merge', '-q', '--no-edit', '-s', 'ours', 'main');
+    more(s, 1, 'a.txt', 'three\n');
+    more(s, 2, 'c.txt', 'two\nmore\n');
+  }],
   ['main has moved since they were cut', STACK, 'two\n', 'two z', (s) => execFileSync('bash', ['-c', elsewhere('z')], { env: { ...process.env, FAKE: s.fake } })],
   ['one on two that are not of one stack', [STACK[0], ['c.txt', 'other\n'], ['a.txt', 'two\n', 1]], 'two\nmine\n', 'two mine', (s) => {
     s.git(join(s.fake, 'tree3'), 'merge', '-q', '--no-edit', 'b2');
@@ -225,7 +240,11 @@ for (const [what, prs, tested, end, before = () => {}, env = {}] of [
 }
 
 for (const [what, prs, before, message] of [
-  ['the second holds an older commit of the first', STACK, (s) => more(s, 1, 'a.txt', 'one, mended\n'), /PR #2 holds an older commit of PR #1 \([0-9a-f]{8}\), not its last: merge that branch into it first \(a\.txt/],
+  ['the second holds an older commit of the first', STACK, (s) => more(s, 1, 'a.txt', 'one, mended\n'), /PR #2 and PR #1 share [0-9a-f]{8}, but neither holds the other's last commit/],
+  ['the same, though nothing would clash and the first\'s mend be undone', [['b.txt', 'one\n'], ['c.txt', 'two\n', 1]], (s) => {
+    s.git(join(s.fake, 'tree1'), 'rm', '-q', 'b.txt');
+    more(s, 1, 'c.txt', 'two\n');
+  }, /PR #2 and PR #1 share [0-9a-f]{8}/],
   ['they are named the wrong way round', [['a.txt', 'one\n'], ['c.txt', 'two\n']], (s) => {
     s.git(join(s.fake, 'tree1'), 'merge', '-q', '--no-edit', 'b2');
     more(s, 1, 'a.txt', 'over two\n');
@@ -248,8 +267,8 @@ for (const [what, env, message, end] of [
   ['the second cannot be squashed', { FAKE_MERGE_FAILS: '2' }, /stopped at PR #2[^]*on main now: #1\. Left: #2\./, 'one'],
   ['GitHub never says the second fits', { FAKE_LATE: '200' }, /stopped at PR #2[^]*on main now: #1\. Left: #2\./, 'one'],
   ['main moved as the first went in', { FAKE_AFTER: '1', FAKE_THEN: elsewhere('z') }, /PR #1 is merged, but main is not what was tested[^]*Left: #2\./, 'one z'],
-  ['the second was pushed to as the first went in', { FAKE_AFTER: '1', FAKE_THEN: '(cd "$FAKE/origin.git" && git update-ref refs/heads/b2 "$(git -c user.name=t -c user.email=t@t commit-tree b2^{tree} -p b2 -m new)")' }, /PR #2's branch or worktree moved on[^]*on main now: #1\. Left: #2\./, 'one'],
-  ['the second was committed to as the first went in', { FAKE_AFTER: '1', FAKE_THEN: 'git -C "$FAKE/tree2" -c user.name=t -c user.email=t@t commit -q --allow-empty -m new' }, /PR #2's branch or worktree moved on[^]*on main now: #1\. Left: #2\./, 'one'],
+  ['the second was pushed to as the first went in', { FAKE_AFTER: '1', FAKE_THEN: '(cd "$FAKE/origin.git" && git update-ref refs/heads/b2 "$(git -c user.name=t -c user.email=t@t commit-tree b2^{tree} -p b2 -m new)")' }, /merged with main, but not pushed[^]*on main now: #1\. Left: #2\./, 'one'],
+  ['the second was committed to as the first went in', { FAKE_AFTER: '1', FAKE_THEN: 'git -C "$FAKE/tree2" -c user.name=t -c user.email=t@t commit -q --allow-empty -m new' }, /moved on from what was tested of PR #2[^]*on main now: #1\. Left: #2\./, 'one'],
   ['main moved as the second went in', { FAKE_AFTER: '2', FAKE_THEN: elsewhere('z') }, /PR #2 is merged, but main is not what was tested[^]*on main now: #1 #2\. Left: none/, 'two z'],
 ]) {
   test(`land stops within a stack and says what is left: ${what}`, { skip }, (t) => {
@@ -257,9 +276,17 @@ for (const [what, env, message, end] of [
     assert.equal(r.status, 1, r.stdout + r.stderr);
     assert.match(r.stderr, message);
     assert.equal(files(s), end);
+    assert.equal(existsSync(join(s.fake, 'tree2')), !end.startsWith('two'), 'what is left keeps its worktree');
     s.tidy();
   });
 }
+
+test('land merges nothing pushed to a PR, stacked or not, while the one before it went in', { skip }, (t) => {
+  const s = setup(t, TWO), r = s.run({ FAKE_AFTER: '1', FAKE_THEN: '(cd "$FAKE/tree2" && echo untested > c.txt && git -c user.name=t -c user.email=t@t commit -qam new && git push -q origin b2)' });
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stderr, /PR #2 is at [0-9a-f]{7}, not [0-9a-f]{7}: it has moved on[^]*on main now: #1\. Left: #2\./);
+  assert.equal(files(s), 'main one');
+});
 
 test('land takes what is left of a stack in a run of its own', { skip }, (t) => {
   const s = setup(t, STACK);
