@@ -34,6 +34,7 @@ export const STAR_HANDS = Object.freeze({
   good: Object.freeze({ ...DUEL_HANDS.good, breaks: 0.75, late: 0.2, flares: 1, tail: 0.9 }),
 });
 const SIGNS = new Set(['glint', 'starwakeWinds', 'flakMark', 'empWind', 'starwakeDash']);
+const PLATE = 0.4; // a dash is broken from as its last plates lift, so long before it goes: it takes aim then (s)
 const BREAK_FOR = 0.9, BREAK_BY = 1.25, FAR = 560;
 
 /** One of STAR_HANDS at the stick: `fly(sim)` its controls, `saw(events)` what the step showed it. */
@@ -58,7 +59,7 @@ function hand(h, seed) {
     breaks: () => now >= breakAt && now < breakAt + BREAK_FOR,
     saw(events) {
       for (const ev of events) {
-        if (SIGNS.has(ev.type) && now > breakAt + BREAK_FOR && rng.chance(h.breaks)) turn(h.late);
+        if (SIGNS.has(ev.type) && now > breakAt + BREAK_FOR && rng.chance(h.breaks)) turn(h.late + (ev.type === 'starwakeDash' ? Math.max(0, ev.lasts - PLATE) : 0));
         if (ev.type === 'missile' && ev.owner === 'enemy' && rng.chance(h.flares)) flares = true;
       }
     },

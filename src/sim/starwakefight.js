@@ -378,8 +378,8 @@ export function createStarwakeFight(sim, foe, io) {
   }
   const UP = new Vector3(0, 1, 0);
 
-  /** It gives the sign of a dash no nearer than `near`, and before you: that share of the way off along your nose. */
-  const SIGNS = Object.freeze({ near: 130, before: 0.8 });
+  /** It gives the sign of a dash no nearer than `near` of the way it is to come from, and before you: that share of the way off along your nose. */
+  const SIGNS = Object.freeze({ near: 0.85, before: 0.8 });
   let store = 0; // of its boost, as its dash began
   /** It begins a great attack now, if it may: the last pass at the last of its hull, else the dash in its time, once it is before you, with nothing else under way. */
   function beginGreat() {
@@ -409,10 +409,10 @@ export function createStarwakeFight(sim, foe, io) {
     controls.throttle = 1;
     great.t += dt;
     if (great.mode === 'sets') {
-      const off = place(d, DASH.from, great.side * 50, 20), there_ = d > SIGNS.near && ahead > SIGNS.before * d && (off < 60 || d < 300); // (by its place, or far enough off, and before you)
+      const { from } = great, near = SIGNS.near * from, off = place(d, from, great.side * 50, 20), there_ = d > near && ahead > SIGNS.before * d && (off < 60 || d < 1.25 * from); // (by its place, or far enough off, and before you)
       if (off > 100) why = 'front';
       if (there_ && great.t > (last ? LAST.rests : 0)) great.sign(there.right);
-      else if (last ? great.t > LAST.sets && d > SIGNS.near : great.t > DASH.sets) {
+      else if (last ? great.t > LAST.sets && d > near : great.t > DASH.sets) {
         if (last) great.sign(there.right); // from wherever it is: it is never put off for good
         else { great.end(m.elapsed, 5); turnIn(d); }
       }

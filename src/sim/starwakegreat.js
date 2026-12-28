@@ -3,8 +3,8 @@
 // fight. Here is their course; starwakefight.js flies the ship by it, and the world does the harm.
 import { Quaternion, Vector3 } from 'three';
 
-/** The dash: it goes `from` before you, for `sets` s at the most, faces you `warns` s with its plates lifting, and goes at `speed` for where you will be and `past` it. Within `wide` of it you lose `harm` of a stock hull. The first `first` s in, then no nearer than `every` s apart. */
-export const DASH = Object.freeze({ from: 195, sets: 3.5, warns: 0.95, speed: 207, past: 70, harm: 0.35, wide: 12, first: 22, every: 12 });
+/** The dash: it goes before you, `off` seconds of its going away (so whoever is slow has the same time to get aside of a faster one), for `sets` s at the most, faces you `warns` s with its plates lifting, and goes at `speed` for where you will be and `past` it. Within `wide` of it you lose `harm` of a stock hull. The first `first` s in, then no nearer than `every` s apart. */
+export const DASH = Object.freeze({ off: 1.05, sets: 3.5, warns: 0.95, speed: 207, past: 70, harm: 0.35, wide: 12, first: 22, every: 12 });
 /** The last pass: at `at` of its hull, which holds there till the third has gone by. Its light beside it, `aside` of it: none, one side, both. `rests` s between; it takes `sets` s at the most to come before you each time. */
 export const LAST = Object.freeze({ at: 0.04, sets: 9, warns: Object.freeze([0.9, 0.7, 0.5]), speeds: Object.freeze([207, 260, 320]), harm: 0.35, light: 0.18, aside: 48, rests: 0.5 });
 /** Its light: at every second change of guns it runs back over its last `lasts` s in `back` s, and flies them again as you saw them, about you as you fly now (where it first flew them lies far behind you by then): its pass turns after you at `turns` a second, slower than you can; its shots do `harm` of theirs. */
@@ -29,6 +29,8 @@ export function createGreat() {
     get busy() { return g.mode !== 'none'; },
     get warns() { return g.pass === null ? DASH.warns : LAST.warns[g.pass]; },
     get speed() { return g.pass === null ? DASH.speed : LAST.speeds[g.pass]; },
+    /** How far before you it goes from. */
+    get from() { return DASH.off * g.speed; },
     begin(pass = null) { Object.assign(g, { mode: 'sets', t: 0, pass, lifts: 0 }); },
     /** Called off, or done, at `now`; the next no sooner than its time. */
     end(now, soon = DASH.every) { Object.assign(g, { mode: 'none', t: 0, lifts: 0, nextAt: now + soon, restsTill: now + 1 }); lights[1].on = lights[2].on = 0; },
