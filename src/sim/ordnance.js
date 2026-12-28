@@ -55,6 +55,7 @@ export function createOrdnance(max = 160) {
     fall: 0, for: null, // a smoke bomb's: how hard it falls (units a second, each second), and whose it is (see smoke.js send)
     soft: false, // a shell that a shot brings down (a siege gun's: see vehicles.js)
     bomb: false, // one that falls from a ship: drawn dark, with no tracer
+    skin: 0, air: 0, met: false, // a great rocket's (vehicles.js): what a shot must do to bring it down (0: any shot does), what it does to whoever flies in place of its `damage`, and whether it has had its mark before it
     linger: 0, // a spore pod's: how long the cloud it bursts into hangs (see the world's sporeBurst)
   }));
   const free = slots.slice().reverse();
@@ -76,8 +77,16 @@ export function createOrdnance(max = 160) {
       if (s.pos.distanceTo(s.via) < VIA_NEAR) s.climb = 0;
       return;
     }
+    if (s.skin > 0 && passed(s, t)) { s.target = null; return; } // (turned inside: it flies on)
     if (!leadTarget(s.pos, t.flight.position, t.flight.velocity, s.speed, _want)) _want.copy(t.flight.position);
     turnFor(s, _want, dt);
+  }
+
+  /** Whether great rocket `s`, having once come at `t`, is past it. */
+  function passed(s, t) {
+    const on = _line.copy(t.flight.position).sub(s.pos).dot(s.vel);
+    if (on > 0.7 * _line.length() * s.speed) s.met = true;
+    return s.met && on < 0;
   }
 
   /** `s` turns its velocity toward the point `at` by at most turnRate·dt, at its speed. */
@@ -137,6 +146,9 @@ export function createOrdnance(max = 160) {
       s.puff = spec.puff ?? 0;
       s.size = spec.size ?? 1;
       s.rack = spec.rack ?? false;
+      s.skin = spec.skin ?? 0;
+      s.air = spec.air ?? 0;
+      s.met = false;
       s.reach = spec.reach ?? 0;
       s.accel = spec.accel ?? 0;
       s.chase = spec.chase ?? 0;

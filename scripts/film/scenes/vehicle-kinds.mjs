@@ -4,7 +4,7 @@
 //   npm run film -- vehicle-kinds <out folder>
 import { eye, f, groundWar, label, overlay, park, sim, sw, v } from '../kit.js';
 
-export const KINDS = [[1, 'rack'], [0, 'siegegun'], [1, 'shield'], [0, 'tank'], [1, 'flaktank'], [0, 'rack'], [0, 'shield'], [1, 'tank'], [0, 'flaktank'], [1, 'siegegun']]; // (0 the Compact, 1 the Hegemony)
+export const KINDS = [[1, 'rack'], [0, 'siegegun'], [1, 'shield'], [0, 'tank'], [1, 'flaktank'], [0, 'rack'], [0, 'shield'], [1, 'tank'], [0, 'flaktank'], [1, 'siegegun'], [1, 'greatrockets'], [0, 'arcgun'], [0, 'greatrockets'], [1, 'arcgun']]; // (0 the Compact, 1 the Hegemony)
 let who = null;
 export const SCENES = Object.fromEntries(KINDS.map(([a, kind], i) => [`n${i + 1}`, {
   words: '', seconds: 1, fov: 50, rigid: true,

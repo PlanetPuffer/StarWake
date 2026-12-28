@@ -286,6 +286,7 @@ const LOOKS = {
     mesh.userData.setAct(out);
     if (!ship.ai.walker) mesh.userData.state.tuck = ship.ai.tuck ?? 0; // its shoulders come out as it leaves its dropship
     mesh.userData.setGlow(charge); // its coils light as its gun charges
+    if (ship.ai.loaded !== undefined) mesh.userData.stock(1, ship.ai.loaded); // the rockets on its rails
     mesh.userData.setHeat(HOT * Math.max(0, 1 - since / COOLING)); // its muzzle glows after a shot
     mesh.userData.setFire(shots, recoil(since), since < WHIRLS);
   },
