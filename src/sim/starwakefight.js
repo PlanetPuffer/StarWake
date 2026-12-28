@@ -488,6 +488,8 @@ export function createStarwakeFight(sim, foe, io) {
     steerTo(f, goal, UP, undefined, undefined, controls);
   }
 
+  /** A blow of the road's: the share of your hull, and your ship is seen and heard to take it. */
+  function strikes(harm) { io.burn(harm); emit({ type: 'starwakeRam', id: foe.id, pos: you.flight.position.clone() }); }
   /** What its great attacks at the end of the road do in the world (starwakebreath.js, starwakestars.js). */
   const breathes = {
     turns: (i) => emit({ type: 'starwakeTurns', id: foe.id, shell: i, lasts: BREATH.turns, pos: f.position.clone() }),
@@ -515,10 +517,11 @@ export function createStarwakeFight(sim, foe, io) {
       emit({ type: 'starwakeLoose', id: foe.id, pos: star.pos.clone() });
     },
     burns: io.burn,
+    strikes,
   }, returns = {
     leaves: (i) => emit({ type: 'starwakeAgain', id: foe.id, what: 'leaves', chase: i, pos: you.flight.position.clone() }),
     aims: (lasts) => emit({ type: 'starwakeAgain', id: foe.id, what: 'aims', lasts, pos: road.again.position.clone() }),
-    strikes(harm) { io.burn(harm); emit({ type: 'starwakeRam', id: foe.id, pos: you.flight.position.clone() }); },
+    strikes,
     gathers: () => emit({ type: 'starwakeAgain', id: foe.id, what: 'gathers', pos: road.again.position.clone() }),
     stands() {
       road.twin = io.twin(road.again.position, road.again.quaternion);

@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { DREADNOUGHTS } from '../src/gen/warships/dreadnought.js';
 import { stubCanvas } from './kithull.js';
 import { createStarwakeWindow, windowShapes } from '../src/render/starwakewindow.js';
 import { WORKS } from '../src/sim/starwakestars.js';
@@ -61,6 +62,20 @@ test('its shots are drawn as the sim has them: the front as wide, the lines laid
   const guns = drawn('dreadnought');
   guns.fly(WORKS + WINDOW.opens + SHELLS.warns + 2.5 * SHELLS.every);
   assert.equal(guns.look.lines.geometry.instanceCount, guns.w.shells.filter((s) => s.state === 'flies').length);
+});
+
+test('the guns the Dreadnought lights and kicks are those on the side it shows you, whichever way it is turned', () => {
+  for (const side of [1, -1]) {
+    const { look, w, fly, camera } = drawn('dreadnought'), { ship } = look.bosses.get('dreadnought');
+    fly(WORKS + 0.1);
+    w.side = side;
+    fly(WINDOW.opens + SHELLS.warns + 0.05);
+    look.root.updateMatrixWorld(true);
+    const off = ([x, y, z]) => ship.object.localToWorld(new THREE.Vector3(x, y, z)).distanceTo(camera.position);
+    const guns = DREADNOUGHTS[3].fittings.filter((f) => f.kind === 'gun'), lit = guns.filter((f) => ship.fittings[f.name].heat > 0);
+    assert.ok(lit.length >= 3 && guns.some((f) => ship.fittings[f.name].kick > 0), `${lit.length} lit`);
+    for (const { name, at: [x, y, z] } of lit) assert.ok(off([x, y, z]) < off([-x, y, z]), `side ${side}: ${name} is on the far side`);
+  }
 });
 
 test('everything of it is there for the one frame that makes it ready, and the next has it hidden', () => {

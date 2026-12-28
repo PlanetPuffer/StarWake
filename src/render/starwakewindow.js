@@ -163,11 +163,13 @@ function createBoss(boss) {
   ship.object.quaternion.copy(stand.turn);
   ship.object.scale.multiplyScalar(stand.size);
   if (stand.fill) ship.object.traverse((m) => { const u = m.material?.userData.u; if (u) u.uFill.value = stand.fill; });
-  const row = boss === 'dreadnought' ? design.fittings.filter((f) => f.kind === 'gun' && f.at[0] * (stand.side ?? 1) > 0).sort((a, b) => a.order - b.order).map((f) => ship.fittings[f.name]) : [];
+  const fittings = Object.values(ship.fittings);
+  /** The Dreadnought's guns down one flank, bow first: `rows[0]` is what it shows turned as it stands, `rows[1]` turned about. */
+  const rows = boss === 'dreadnought' ? [1, -1].map((flank) => design.fittings.filter((f) => f.kind === 'gun' && f.at[0] * flank > 0).sort((a, b) => a.order - b.order).map((f) => ship.fittings[f.name])) : [];
   const poses = {
     organ(w) {
       const full = ease(w.since / SOUND.warns) * (w.front ? 0.3 : 1);
-      for (const f of Object.values(ship.fittings)) f.heat = 0.25 + 0.75 * full;
+      for (let i = 0; i < fittings.length; i++) fittings[i].heat = 0.25 + 0.75 * full;
       ship.fittings.horns.open = full * Math.abs(Math.sin(w.t * 19));
     },
     maelstrom(w) {
@@ -175,11 +177,12 @@ function createBoss(boss) {
       more[0].material.uniforms.uHot.value = w.lot >= 0 && w.burning < LINES.burns ? clamp(1 + w.burning / LINES.warns) : 0;
     },
     dreadnought(w) { // its lamps light from the bow back, and each gun kicks as it fires
-      row.forEach((gun, k) => {
-        const mine = SHELLS.warns + Math.floor((k * SHELLS.guns) / row.length) * SHELLS.every, since = w.since - mine;
+      const row = rows[w.side > 0 ? 0 : 1];
+      for (let k = 0; k < row.length; k++) {
+        const gun = row[k], mine = SHELLS.warns + Math.floor((k * SHELLS.guns) / row.length) * SHELLS.every, since = w.since - mine;
         gun.heat = since > 0.3 ? 0 : clamp((w.since - 0.5 * (mine - SHELLS.warns)) / 0.4);
         gun.kick = since > 0 ? Math.exp(-5 * since) : 0;
-      });
+      }
     },
   };
   return {
@@ -228,6 +231,11 @@ export function createStarwakeWindow(road, group) {
     of.aFrom.setXYZ(n, from.x, from.y, from.z);
     of.aTo.setXYZW(n, end.x, end.y, end.z, wide);
     of.aTint.setXYZW(n++, tint.r * k, tint.g * k, tint.b * k, fades);
+  };
+  const starsLaid = () => {
+    let sum = 0;
+    for (let i = 0; i < stars.stars.length; i++) if (stars.stars[i].on >= 1) sum++;
+    return sum;
   };
   function showFires() {
     n = 0;
@@ -281,7 +289,7 @@ export function createStarwakeWindow(road, group) {
       const { uTint, uTurn, uLaid, uShut, uOpen, uTime } = rim.material.uniforms;
       uTint.value.set(stand.rim);
       uTurn.value = stars.wheel;
-      uLaid.value = stars.t < WORKS ? stars.stars.reduce((sum, s) => sum + (s.on >= 1 ? 1 : 0), 0) : STARS.count;
+      uLaid.value = stars.t < WORKS ? starsLaid() : STARS.count;
       uShut.value = ease((stars.t - WORKS + STARS.joins) / STARS.joins);
       uOpen.value = open;
       uTime.value = time;

@@ -19,8 +19,21 @@ function opens(at, boss) {
   only(at, 'opens', 4);
   return at.star.road.stars.window;
 }
-const LATE = 0.2;
-const answer = (at, boss, late = LATE) => { const mind = {}; return (sim) => { const { window: w } = at.star.road.stars; return w.on && w.t >= late ? WINDOW_WAYS[boss](sim, w, mind) : {}; }; };
+const LATE = 0.2; // a player's answer comes this long after the warning (s)
+const SLOW = ['mattock', 'ironclad']; // hulls that need their boost to be out of the Organ
+/** The way out, begun LATE after the warning. The Maelstrom warns twice: its first lot misses whoever flies on as they were; after the second warning, a swerve, braking. */
+const answer = (at, boss, ship) => (sim) => {
+  const { window: w } = at.star.road.stars;
+  if (boss === 'maelstrom') {
+    const since = w.since - LINES.every - LATE;
+    if (!w.on || since < 0 || w.burning > LINES.burns) return { throttle: 0.6 };
+    const on = w.at.clone().sub(sim.player.flight.position).normalize();
+    if (since < 0.4) on.addScaledVector(new Vector3(1, 0, 0).applyQuaternion(w.facing), 1.4).normalize();
+    return { aimDir: on, throttle: -0.5 };
+  }
+  if (!w.on || w.since < LATE) return {};
+  return { ...WINDOW_WAYS[boss](sim, w), boost: boss === 'organ' && SLOW.includes(ship) };
+};
 
 test('the wheel: eight stars even about a middle that keeps ahead of you and comes round to your nose; it hurts nobody, then opens where it stands', () => {
   const at = road(), w = opens(at, 'organ'), nose = new Vector3(), off = new Vector3();
@@ -61,23 +74,23 @@ test('it says whose it is as it opens and warns for a second or more before anyt
   }
 });
 
-test('each finds whoever flies straight on, and leaves every ship a way out without its boost, the Mattock too', () => {
-  for (const boss of BOSSES) for (const ship of ['wayfarer', 'nightjar', 'mattock']) {
+test('each finds whoever flies straight on, and leaves every ship a way out, answered after the warning; only the slowest needs its boost, for the Organ', () => {
+  for (const boss of BOSSES) for (const ship of ['wayfarer', 'nightjar', 'mattock', 'ironclad']) {
     const plain = road({ ship });
     opens(plain, boss);
     const straight = flown(plain, WHOLE);
     assert.ok(straight >= 12, `${boss}: ${straight} to a ${ship} that flies straight on`);
-    for (const seed of [1, 2, 3, 5]) {
+    for (const seed of [1, 2, 3, 5]) { // (at seed 4 a shot of the Starwake's own strikes just before the warning)
       const at = road({ ship, seed });
       opens(at, boss);
-      const harm = flown(at, WHOLE, answer(at, boss));
+      const harm = flown(at, WHOLE, answer(at, boss, ship));
       assert.ok(harm <= 1, `${boss}: ${harm} to a ${ship} on its way out (seed ${seed})`);
     }
   }
 });
 
 test('no two are escaped alike: what gets you out of one leaves you in the others', () => {
-  const swerves = (at) => (sim) => { const { window: w } = at.star.road.stars; return w.on && w.t >= LATE ? { aimDir: new Vector3(-w.side, 0, 0).applyQuaternion(w.facing), throttle: 1 } : {}; };
+  const swerves = (at) => (sim) => { const { window: w } = at.star.road.stars; return w.on && w.since >= LATE ? { aimDir: new Vector3(-w.side, 0, 0).applyQuaternion(w.facing), throttle: 1 } : {}; };
   const harm = {};
   for (const [name, fly] of [['aside', swerves], ['between', (at) => (sim) => { const { window: w } = at.star.road.stars; return w.on ? { aimDir: w.at.clone().sub(sim.player.flight.position).normalize(), throttle: 0.3 } : {}; }]]) for (const boss of BOSSES) {
     let sum = 0;
@@ -167,4 +180,14 @@ test('at its nearest the violet beat stays 3 dB and more under a missile\u2019s 
     return Math.max(...layers) * levelOf(name, step);
   };
   assert.ok(20 * Math.log10(loudest('violetNears', 7) / loudest('missileWarn')) <= -3);
+});
+
+test('a blow from a window is felt as any other: your ship is hit, not only drained', () => {
+  for (const boss of BOSSES) {
+    const at = road();
+    opens(at, boss);
+    let blows = 0;
+    flown(at, WHOLE, () => ({}), (events) => { blows += events.filter((e) => e.type === 'starwakeRam').length; });
+    assert.ok(blows >= 1 && blows <= SHELLS.guns, `${boss}: ${blows}`);
+  }
 });

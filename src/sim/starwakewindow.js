@@ -30,7 +30,7 @@ const _d = new Vector3(), _m = new Matrix4(), _was = new Vector3();
 
 /**
  * `{ boss (null: none), t (s since it opened, below 0 while it is a wheel), at, facing (a turn: its +Z to you, +X to your right), side (1 or -1: which way the Dreadnought's bow is, along +X), front, lines, shells }`.
- * `begin(boss, you, side)`; `opens()` the wheel has closed; `step(dt, you, radius, seen, tell)`: `tell` `{ warns(boss, lasts, lot), fires(boss, k), bursts(at), burns(share) }`, `burns` of a stock hull.
+ * `begin(boss, you, side)`; `opens()` the wheel has closed; `step(dt, you, radius, seen, tell)`: `tell` `{ warns(boss, lasts, lot), fires(boss, k), bursts(at), burns(share) }`, `strikes(share)` a blow and `burns(share)` what goes on burning, of a stock hull.
  */
 export function createWindow() {
   const lines = Array.from({ length: LINES.across * LINES.high }, () => new Vector3()), way = new Vector3(), mark = new Vector3(), right = new Vector3(), up = new Vector3(), out = new Vector3();
@@ -72,10 +72,11 @@ export function createWindow() {
       w.t += dt;
       if (w.since < 0) follow(you);
       else if (was < 0) lays(you);
-      if (w.since >= 0) ({ organ, maelstrom, dreadnought })[w.boss](dt, you, radius, seen, tell);
-      if (w.t > w.shutsAt + WINDOW.shuts && w.front === null && !shells.some((s) => s.state === 'flies')) w.end();
+      if (w.since >= 0) fire[w.boss](dt, you, radius, seen, tell);
+      if (w.t > w.shutsAt + WINDOW.shuts && w.front === null && !shells.some(flies)) w.end();
     },
   };
+  const fire = { organ, maelstrom, dreadnought }, flies = (s) => s.state === 'flies';
   /** It stands ahead of you, along `way`, its face to you. */
   function follow(you) {
     w.at.copy(you.position).addScaledVector(way, WINDOW.ahead);
@@ -103,7 +104,7 @@ export function createWindow() {
     if (!f) return;
     const flown = f.flown;
     f.flown += f.speed * dt;
-    if (seen && touched < 0 && passes(f, flown, _was.copy(you.position).addScaledVector(you.velocity, -dt), you.position, radius)) { touched = 0; tell.burns(SOUND.harm); }
+    if (seen && touched < 0 && passes(f, flown, _was.copy(you.position).addScaledVector(you.velocity, -dt), you.position, radius)) { touched = 0; tell.strikes(SOUND.harm); }
     if (f.flown > f.reach) w.front = null;
   }
   function maelstrom(dt, you, radius, seen, tell) {
@@ -121,7 +122,8 @@ export function createWindow() {
     for (const dir of lines) {
       const along = _d.copy(you.position).sub(w.ball).dot(dir);
       if (along < 0 || along > LINES.reach || _d.addScaledVector(dir, -along).lengthSq() > (LINES.wide + radius) ** 2) continue;
-      tell.burns(touched < w.lot ? LINES.harm : LINES.sears * dt);
+      if (touched < w.lot) tell.strikes(LINES.harm);
+      else tell.burns(LINES.sears * dt);
       touched = w.lot;
       return;
     }
@@ -155,7 +157,7 @@ export function createWindow() {
       if (seen && at.distanceTo(you.position) < SHELLS.blast + radius) {
         const harm = Math.min(SHELLS.harm, SHELLS.most - taken);
         taken += harm;
-        if (harm > 0) tell.burns(harm);
+        if (harm > 0) tell.strikes(harm);
       }
     }
   }
