@@ -1351,3 +1351,15 @@ Before the ground near it left you be, a weak hand at sector 8 won far less ofte
 - **Two tests asked of single battles what is only true of several.** *Nobody is left standing for want of a way:* one battle in some fifty has a tank wait its turn past 100 s, before this and after (mean of the longest wait 49 s in both, 48 battles). It now asks the thing itself: barred, no one backs off more than three times on one spot
   (12 to 35 times with the old fault put back), and of five battles one at the most past 100 s, none past 126. *Their great rockets land on your crawler:* 88 hits in 24 battles, 87 before, but none at all in a quarter of the battles, before as after. It now asks for a landing in three battles of eight, and that at most two of those flown send none.
 - **How light they read** (`modelcheck`): as the ones before, a little under what is asked under the dark sky, as they were; the shield vehicle least of all. The colours of 7e are the place for it.
+
+### Row 5, first half: the front line is won and lost (ground-front, under way)
+
+Behind the same key (Tab+PgUp). Not finished: dropships, what you see and hear of it, the bands, and the measured table are still to come.
+
+- **Waves** (`src/sim/warforces.js`, over `waves.js`): section 3's squads by role and sector in 3d's waves. The first wave, two squads a side, stands on the ground. A wave is told by an event as its breath begins, and in that breath no new fliers of theirs come.
+  Kinds: tanks and flak tanks first, siege guns and racks from the second wave, the heavy ones from the third; whoever has come least is next. The squads without end are gone from the game; tests that ask something of a battle under way hand it an army that never runs out (`ENDLESS`, `tests/groundwarkit.js`).
+- **The end** (`src/sim/warend.js`): won, lost and both spent as section 3 has it. *(Rulings: a crawler and its guard do not keep an army from being spent, as the walker does not. Their force is counted a light vehicle 1, a heavy one 2, a gun 1, a bunker 2, a crawler 4; what your bombing run breaks counts with your wing.)*
+  Over, nobody on the ground fires or can be hurt, the losers back off to their end, their ships jump out if they lost, and the gate opens over your end. Nothing is paid; `warOver` carries the sums.
+- **The walker** sets out with their third wave, or as two of their places are lost, in place of its 100 s; with its army spent it walks home.
+- **The wing** goes for what you have hit on the ground in the last 8 seconds, whoever flies first (counted 400 nearer), by one mark on the ship (`forWing`), which only a battle sets.
+- **A siege gun between two marks as far off as each other** turned from one to the other and never fired: in 54 of 160 set-ups. In a battle it now lays on one till that shell is away. At Cairn it is as it was (backlog).
