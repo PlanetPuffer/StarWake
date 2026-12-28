@@ -29,29 +29,34 @@ function meet(biome, side, loads, [out, round, up], wing = 0) {
     sw.advance(1 / 60);
   }
 }
-const watch = (ease = 0.3) => { steady(); sw.input.fire = false; steer(bow(), ease); f.throttle = 0.35; };
+/** At its bow, then after what has come out of it. */
+const watch = (u, till = 0.6) => {
+  steady(); sw.input.fire = false; f.throttle = 0.3;
+  if (u < till) steer(bow(), 0.3);
+  else steer(own().reduce((sum, s) => sum.add(s.flight.position), v(0, 0, 0)).divideScalar(Math.max(1, own().length)), 0.05);
+};
 /** At the nearest of what it launched. */
 const fight = () => { steady(); const e = own().sort((a, b) => a.flight.position.distanceTo(f.position) - b.flight.position.distanceTo(f.position))[0]; if (e) engage(e); else steer(bow(), 0.05); f.throttle = 0.6; };
 
 export const SCENES = () => ({
   six: {
     words: 'Its jaws open, and six come out', seconds: 7.5, seat: true,
-    set: () => meet('city', 'hegemony', [['dart', 'dart', 'rammer', 'buzzsaw', 'strafer', 'strafer'], ['dart', 'strafer']], [350, 26, 10]),
-    fly: () => watch(),
+    set: () => meet('city', 'hegemony', [['dart', 'dart', 'rammer', 'buzzsaw', 'strafer', 'strafer'], ['dart', 'strafer']], [400, 26, 10]),
+    fly: (u) => watch(u),
   },
   wing: {
     words: 'Your wing takes them on with you', seconds: 8.5, seat: true,
-    set: () => { meet('city', 'hegemony', [['dart', 'dart', 'rammer', 'sniper', 'strafer', 'strafer'], ['dart', 'strafer']], [450, 34, 10], 4); for (let t = 0; t < 4; t += 1 / 60) { watch(); sw.advance(1 / 60); } },
+    set: () => { meet('city', 'hegemony', [['dart', 'dart', 'rammer', 'sniper', 'strafer', 'strafer'], ['dart', 'strafer']], [450, 34, 10], 4); for (let t = 0; t < 4; t += 1 / 60) { watch(0); sw.advance(1 / 60); } },
     fly: () => fight(),
   },
   mix: {
     words: 'The next launch is never the same', seconds: 7, seat: true,
-    set: () => meet('gas', 'compact', [['dart', 'pulsedrone', 'sniper', 'minelayer', 'strafer'], ['dart', 'strafer']], [340, -28, 8]),
-    fly: () => watch(),
+    set: () => meet('gas', 'compact', [['dart', 'pulsedrone', 'sniper', 'minelayer', 'strafer'], ['dart', 'strafer']], [400, -28, 8]),
+    fly: (u) => watch(u),
   },
   dark: {
     words: 'Up to eight launches. Then its mouth goes dark', seconds: 8, seat: true,
-    set: () => meet('city', 'hegemony', [['dart', 'rammer', 'strafer']], [380, 18, 0]),
-    fly: () => watch(),
+    set: () => meet('city', 'hegemony', [['dart', 'rammer', 'strafer']], [430, 18, 0]),
+    fly: () => watch(0),
   },
 });
