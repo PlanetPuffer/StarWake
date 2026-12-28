@@ -37,6 +37,12 @@ export function createWalkerView(sim, group, sun, effects) {
     effects.flame(at.copy(b.vel).normalize().multiplyScalar(-6 - Math.random() * 4).add(b.pos), CUT, 2.8, 0.12);
     effects.smoke(at, 4);
   };
+  /** A great flame and a smoke that hangs behind each missile it has sent up at your army (warwalker.js), so the salvo is seen to climb and fall. */
+  const salvoTrail = (o) => {
+    if (o.kind !== 'missile' || o.source !== it.core.id) return;
+    effects.flame(at.copy(o.vel).normalize().multiplyScalar(-5 - Math.random() * 4).add(o.pos), CUT, 6, 0.15);
+    effects.billow(at, 0, 1, 0, 10, 2.4);
+  };
   /** What it throws up: its stamp's dust, its core's fire, the dust as it comes down (its guns' fire is drawn from their events: actors.js). */
   function throwUp(dt) {
     const { ring, vent, curtain, sweep } = attacks, { gait } = it;
@@ -55,7 +61,10 @@ export function createWalkerView(sim, group, sun, effects) {
       effects.flame(cut, CUT, 26, 0.5);
       for (let k = 0; k < 3; k++) effects.dustUp(cut, Math.random() - 0.5, Math.random() - 0.5, 60, 12, dust);
     }
-    for (puffs += SMOKES * dt; puffs >= 1; puffs--) sim.projectiles.forEachActive(trail);
+    for (puffs += SMOKES * dt; puffs >= 1; puffs--) {
+      sim.projectiles.forEachActive(trail);
+      if (it.army) sim.ordnance.forEachActive(salvoTrail);
+    }
     if (it.mode === 'dead' && !it.settled && gait.dying > GROAN + FALL * 0.7 && shook++ < 30) {
       const a = Math.random() * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), r = plan.girth * (0.6 + Math.random()), x = gait.pos[0] + c * r, z = gait.pos[2] + s * r;
       for (let i = 0; i < 4; i++) effects.dustUp(at.set(x, sim.terrain.surfaceAt(x, z) + 3, z), c, s, 40, 18, dust);

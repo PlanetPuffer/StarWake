@@ -46,15 +46,15 @@ const flown = (seconds, to, fire) => (u) => { ride(path, u * seconds); point(to(
 function strike() {
   const shot = w.army.shot;
   if (shot) mark = shot.at.clone();
-  if (shot?.phase === 'sends') sent += 1 / 60;
-  const crown = shot?.phase === 'sends' && sent < 1.4;
+  if (sent || shot?.phase === 'sends') sent += 1 / 60; // (from the first missile out of its crown, and on as they climb)
+  const crown = sent > 0 && sent < 1.5;
   return crown
     ? { eye: up(W().clone().add(v(-at().x(1, 0) + at().x(0, 0), 0, -at().z(1, 0) + at().z(0, 0)).multiplyScalar(190)), 60), at: W().clone().add(v(0, 85, 0)) }
     : { eye: beyond(mark, 120, 60, 62), at: up(mark.clone().lerp(W(), 0.22), 26) };
 }
 let view = null;
 const struck = (words, seconds, set) => ({
-  words, seconds, fov: 54, rigid: true, set() { set(); view = strike(); }, fly() { away(); view = strike(); }, eye: () => view.eye, at: () => view.at,
+  words, seconds, fov: 54, rigid: true, set() { sent = 0; set(); view = strike(); }, fly() { away(); view = strike(); }, eye: () => view.eye, at: () => view.at,
 });
 
 export const SCENES = {
