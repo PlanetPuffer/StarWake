@@ -18,7 +18,7 @@ It is called **Starfall**: your shots hang about you like stars, then fall on yo
 2. Every main gun. One that throws shots keeps its shot, look, kind of harm and rules (the scatter gun's pellets, the
    needle's darts). The beam carbine, the arc caster and the acid sprayer lay motes of their own colour, each with the
    harm a pull of the gun would have done. Secondaries fire as always. Shots that hang hit nothing, and are lost with you.
-3. Worth: each shot does 1.3 times its own, at every level; each level is worth more than the one before (see "Built"). As
+3. Worth: each shot does its own harm at level 1 and 1.3 times it at level 5; each level is worth more than the one before (see "Built"). As
    the prize for the whole story it may stand above the sides' abilities. At most 48 hang; the harm of the rest is folded into those there.
 4. It comes with the ship: no price, no levels, nothing in the Shop. It is one choice beside the flown side's own, and the
    loadout remembers the pick for each side. It carries from orbit to ground. It breaks a cloak as other striking abilities do.
@@ -31,13 +31,14 @@ The owner (28 December 2026), having seen it: "Yeah starfall looks good. Make it
 3-5? recharge in 45 seconds upgrade able to decreases down to 30?" Then: "Make it 1k,2k,4K, and 8k cost." This replaces
 "no price, no levels, nothing in the Shop" in 4.
 
-10. Five levels, even steps: at 1 it hangs 3 s and recharges in 45 s; at 5, 5 s and 30 s.
+10. Five levels, even steps: at 1 it hangs 3 s, recharges in 45 s and each shot does its own harm; at 5, 5 s, 30 s and 1.3 times.
 11. It comes with the ship at level 1, for nothing. Levels 2 to 5 cost 1000, 2000, 4000 and 8000 credits (15,000 in all).
     The level is one for all sides; a save that has the ship already begins at 1.
 12. It is sold only to who has the Starwake, unveiled: before that there is no row, price or name of it.
 13. Its card in the Shop (the Starwake's Upgrades) and in the Loadout shows the level and what the next one gives.
 
-The coordinating session's ruling: each shot does 1.3 times its own at every level. It is the prize for the whole story,
+The coordinating session's ruling: the harm of a hanging shot rises with the level too, level 5 staying at the 1.3 it had, so that
+each level is clearly better than the one before (it was 1.3 at every level, and a good hand gained next to nothing by the bought ones). It is the prize for the whole story,
 won after the last boss, so the higher levels may be worth more than any side's best ability: see "Built". (A first build
 took from each shot as the levels rose, to x1.0 at level 5, which left the bought levels worth little or nothing.)
 
@@ -60,7 +61,7 @@ All of 1 to 9 above. The shell is `src/sim/starfall.js`, the world's part in `wo
 `starfall`), the picture of the mystery `src/render/mysteryship.js`, its words `src/ui/mystery.js`.
 
 Rulings:
-- Numbers: 3 to 5 s, 45 to 30 s cooldown (the owner's), each shot 1.3 times its own at every level, 48 hang at
+- Numbers: 3 to 5 s, 45 to 30 s cooldown (the owner's), each shot 1, 1.075, 1.15, 1.225 and 1.3 times its own, 48 hang at
   most: past that, the harm of the rest is folded into those there.
 - Level prices are a row of their own (`PRICES.storyLevel`), asked for by the item (`prices`).
 - Shots still hanging are lost when you go down to a planet, come back up, are caught by a jump trap or land on a

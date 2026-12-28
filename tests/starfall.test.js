@@ -268,11 +268,11 @@ test('landing on your carrier ends the run: nothing hangs or falls from the deck
   assert.deepEqual([sim.player.ability.active, shell(sim).count], [0, 0]);
 });
 
-test('it has five levels, from 3 s held, 45 s of recharge and 1.1 times each shot to 5 s, 30 s and 1.3', () => {
+test('it has five levels, from 3 s held, 45 s of recharge and each shot its own harm to 5 s, 30 s and 1.3', () => {
   const at = [1, 2, 3, 4, 5].map((level) => statsFor('starfall', level));
   assert.deepEqual(at.map((a) => a.duration), [3, 3.5, 4, 4.5, 5]);
   assert.deepEqual(at.map((a) => a.cooldown), [45, 41.25, 37.5, 33.75, 30]);
-  assert.deepEqual(at.map((a) => Number(a.harm.toFixed(6))), [1.1, 1.15, 1.2, 1.25, 1.3]);
+  assert.deepEqual(at.map((a) => Number(a.harm.toFixed(6))), [1, 1.075, 1.15, 1.225, 1.3]);
 });
 
 test('its levels are sold to who has the ship, at 1000, 2000, 4000 and 8000, one level for every side', () => {
@@ -300,7 +300,7 @@ test('the Shop and the Loadout show its level and the next, and nothing of it be
   assert.deepEqual(upgrades(given()), [], 'won, not yet unveiled');
   const [card] = upgrades(unveiled({ ...given(), credits: 1000 }));
   assert.deepEqual([card.level, card.maxLevel, card.label], [1, 5, 'Level up 1000']);
-  assert.match(card.effect, /Starfall 1 → 2 · Holds 3 s → 3\.5 s · Cooldown 45 s → 41\.25 s · Damage of each shot ×1\.1 → ×1\.15$/);
+  assert.match(card.effect, /Starfall 1 → 2 · Holds 3 s → 3\.5 s · Cooldown 45 s → 41\.25 s · Damage of each shot ×1 → ×1\.08$/);
   const top = upgrades(unveiled({ ...given(), items: { ...given().items, starfall: 5 } }))[0];
   assert.match(top.effect, /^Starfall 5 · Holds 5 s · Cooldown 30 s · Damage of each shot ×1\.3$/);
 });
