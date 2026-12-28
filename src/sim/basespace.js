@@ -152,7 +152,7 @@ export function createBaseSpace(world, { seed, sector, by, base, size = 'assault
   const waves = createWaves(list, { first: FIRST, lasts: pace.lasts, breath: [pace.breath, pace.breath] }, rng, {
     send, told(w) { emit({ type: 'waveNext', n: w + 1, from: null }); },
   });
-  const raiders = createRaiders({ sim, rng: rng.fork('raiders'), mix, size, way, across, out: OUT, fly: world.fly, dropships: () => landings.filter((k) => k.phase === 'crosses' && k.ship.alive), cruiser: () => (cruiser?.alive ? cruiser : null), ours: () => ships.ships.length }), { fliers } = raiders;
+  const raiders = createRaiders({ sim, rng: rng.fork('raiders'), mix, size, way, across, out: OUT, fly: world.fly, dropships: () => landings.filter((k) => k.phase === 'crosses' && k.ship.alive), cruiser: () => (cruiser?.alive ? cruiser : null), ours: ships.up }), { fliers } = raiders;
   /** Whether any of the force is left or to come: a dropship with its load, or the cruiser. */
   const forceLeft = () => !waves.spent || landings.some((k) => k.phase === 'crosses' && k.ship.alive) || cruiserLeft();
   const up = () => landings.reduce((n, k) => n + k.ship.alive, 0);

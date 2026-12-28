@@ -31,7 +31,7 @@ export function createShipsUp({ sim, emit, ship }, { rng, base, broken, out, hom
   const own = onLine(base).map((o) => ({ ...o, at: 'waits', left: 0, again: false, w: null, t: 0, takes: 0, from: new Vector3(), out: new Vector3(), to: new Vector3(), on: new Vector3(), joins: false, by: new Vector3() })); // (`joins`: on its way up to you, wherever you are, to `by` from you)
   const turn = [...own];
   const guards = Object.freeze({ at: over, r: GUARD });
-  const free = [], shareDuties = createDuties(); // those that fly for themselves, by the line
+  const free = [], shareDuties = createDuties();
   let wait = FIRST, first = true, shares = 0;
   const bay = () => levelLeft(base, 'medical', broken);
   /** With nobody to fight: the next place on ship `w`'s round, its `n`th, `some(k)` a draw of its own. */
@@ -40,6 +40,13 @@ export function createShipsUp({ sim, emit, ship }, { rng, base, broken, out, hom
     to.copy(over).addScaledVector(way, Math.cos(a) * r).addScaledVector(side, Math.sin(a) * r).addScaledVector(out, BEAT.high[0] + (BEAT.high[1] - BEAT.high[0]) * some(3));
   } };
 
+  /** Those that are up and fight for themselves, by the line: none of the base's own on its way up, making for home hurt or diving. */
+  function flying() {
+    free.length = 0;
+    for (const o of own) if (o.at === 'up' && o.w.alive) free.push(o.w);
+    for (const w of ships) if (w.beat >= BEACONS && w.alive) free.push(w);
+    return free;
+  }
   function enrol(w, n) {
     Object.assign(w, { beat: n, home: beat, keeps: null, guards: null, withYou: null, firstFor: null });
     ids.add(w.id);
@@ -73,6 +80,8 @@ export function createShipsUp({ sim, emit, ship }, { rng, base, broken, out, hom
   return {
     ships,
     has: (id) => ids.has(id),
+    /** How many of them are up and fight: those the duties are shared among, not all of `ships`. */
+    up: () => flying().length,
     /** Those of the base's own, and what each is at. */
     own,
     call(n) {
@@ -132,10 +141,7 @@ export function createShipsUp({ sim, emit, ship }, { rng, base, broken, out, hom
       }
       if ((shares -= dt) <= 0) {
         shares = SHARES;
-        free.length = 0;
-        for (const o of own) if (o.at === 'up') free.push(o.w);
-        for (const w of ships) if (w.beat >= BEACONS && w.alive) free.push(w);
-        shareDuties(free, last ? null : guards, SHARES);
+        shareDuties(flying(), last ? null : guards, SHARES);
       }
       for (let i = ships.length - 1; i >= 0; i--) if (!ships[i].alive) ships.splice(i, 1);
       if (over_ || (wait -= dt) > 0 || turn.length === 0 || up >= UP_MOST) return;
