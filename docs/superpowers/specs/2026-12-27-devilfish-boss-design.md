@@ -255,7 +255,7 @@ circle is draws on us is too easy? Maybe make it fly faster to achieve it, and w
 | good, before | 48 | 48 | 48 | 45.5 |
 | good, now | 47 | 46 | 41 | 38.5 |
 | average, before | 45 | 37 | 31 | 19.6 |
-| average, now | 28.5 | 20.5 | 7.5 | 7 |
+| average, now | 29 | 20.5 | 8.5 | 7 |
 
 - **In a nebula's gas** it stood off nearer but could still begin a shape from as far as anywhere: once it slipped in from farther out, the ripple, noose, cross and whip began at 405 to 416, where their sign is hardly seen. It now slips on in, and begins none until it is within 380. In clear space nothing changed by it.
 - **Its knee is 0.0142** (0.015): at its quicker pace it holds more of itself out to a rail, which brought it down in 26.8 s at sector 4 (at least 28). Over nine fights each, a rail and lance there now take 31.4 s in the mean (29.1), a rail 29.4 (27.9); a pulse gun at sector 12 59.6 (58.6).
