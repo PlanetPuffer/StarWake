@@ -342,8 +342,9 @@ export function inApproach(t, p, radius) {
 function shotClear(terrain, t, a) {
   const sx = t.x + Math.cos(a) * APPROACH_REACH, sz = t.z + Math.sin(a) * APPROACH_REACH;
   const y0 = Math.max(t.level, terrain.surfaceAt(sx, sz)) + SHOT_RISE, y1 = t.level + SHOT_AIM;
-  for (let i = 1; i < 16; i++) {
-    const k = i / 16, d = APPROACH_REACH * (1 - k), x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d;
+  const steps = terrain.plan.biome === 'forest' ? 32 : 16; // (a ledge's crest there is narrower than the older worlds' hills, whose sites stay where they are)
+  for (let i = 1; i < steps; i++) {
+    const k = i / steps, d = APPROACH_REACH * (1 - k), x = t.x + Math.cos(a) * d, z = t.z + Math.sin(a) * d;
     const ground = d <= t.radius ? t.level : d <= t.radius + t.rim ? Math.max(t.level, terrain.surfaceAt(x, z)) : terrain.surfaceAt(x, z);
     if (ground > y0 + (y1 - y0) * k - 3) return false;
   }
