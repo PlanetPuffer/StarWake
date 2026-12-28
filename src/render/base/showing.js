@@ -44,6 +44,7 @@ export const BASE_STATES = Object.freeze({
   },
   // The trade port on its cliff, at each of its levels, and with that broken.
   ...Object.fromEntries([1, 2, 3, 4, 5].flatMap((level) => [[`port${level}`, { ...FULL, port: { level } }], [`port${level}broken`, { ...FULL, port: { level, broken: true } }]])),
+  fullport: { ...FULL, shields: true, port: { level: 5 } }, // `full` with it, for what it costs to draw
   // Its ships: none, eight on the pads, sixteen (`full`), and some of them broken.
   ships0: { ...FULL, ships: [] }, ships8: { ...FULL, ships: fleet(8) }, shipsburnt: { ...FULL, ships: fleet(16, 1, 4, 11) },
   // Attacked (sim/basefight.js), with what a pilot some ten runs in has bought: `fight`, its defences the fight's own to draw.
