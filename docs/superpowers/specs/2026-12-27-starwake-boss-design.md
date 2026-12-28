@@ -292,7 +292,7 @@ nobody can earn would never let the catalogue be full.
 | Average | 16 of 48 | 81% | 88 s | 136 s |
 | Good | 0 of 48 | 19% | 69 s | 115 s |
 
-Of each attack, how many land on the average and the good hand: wall in stage 1 48 and 20 in 100 (over the four samples of 48 fights flown with this sign, 42 and 26), lid 45 and 7, pinwheel 30 and 12, hollow barrel 36 and 26, filled 25 and 13, door 40 and 7, old war 30 and 13, slot 37 and 24, wall in stage 2 22 and 7.
+Of each attack, how many land on the average and the good hand: wall in stage 1 48 and 20 in 100 (over the four samples of 48 fights flown with this sign, 42 and 24), lid 45 and 7, pinwheel 30 and 12, hollow barrel 36 and 26, filled 25 and 13, door 40 and 7, old war 30 and 13, slot 37 and 24, wall in stage 2 22 and 7.
 With nothing past the shield (`THROUGH` 0, 48 good-hand fights) the good hand loses no hull at all: that fifth is all that wears them down.
 
 No stock ship that takes a way out at once is caught, from any side (`gateways.mjs`; the filled barrel's asks for boost).
