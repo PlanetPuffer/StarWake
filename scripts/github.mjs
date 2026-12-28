@@ -1,7 +1,7 @@
 // The local side of the GitHub runs, for scripts/remote.mjs, test-queue.mjs `--remote` and check-pr.mjs: `gh` as
 // PlanetPuffer, the pushed head of a branch, and finding, starting, waiting for and fetching workflow runs.
 import { execFileSync } from 'node:child_process';
-import { failuresOf, hasResults, heldBack, suiteRun } from './ci-lib.mjs';
+import { failuresOf, hasResults, heldBack, suiteRun, verdictOf } from './ci-lib.mjs';
 
 const POLL_MS = 15000;
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -69,11 +69,11 @@ export function github(root) {
         return now.status === 'completed' ? now : null;
       });
     },
-    /** As `wait`, for a suite run: says what failed as soon as the job it failed in ends, and returns those too, as `failed`. */
+    /** As `wait`, for a suite run: says what failed as soon as the job it failed in ends, and returns those too, as `failed`, and how the suite went as its `conclusion`. */
     async waitSuite(run, say) {
-      const read = new Set(), failed = [];
+      const read = new Set(), failed = [], jobs = () => api(`actions/runs/${run.id}/jobs?per_page=100`).jobs;
       const now = await this.wait(run, say, () => {
-        for (const job of api(`actions/runs/${run.id}/jobs?per_page=100`).jobs) {
+        for (const job of jobs()) {
           if (job.status !== 'completed' || read.has(job.id)) continue;
           const named = job.conclusion === 'success' ? [] : failuresOf(api(`check-runs/${job.id}/annotations?per_page=100`));
           read.add(job.id);
@@ -81,7 +81,7 @@ export function github(root) {
           failed.push(...named);
         }
       });
-      return { ...now, failed };
+      return { ...now, conclusion: verdictOf(now, jobs()), failed };
     },
     /** The run's artifacts into `dir`; false if it has none. */
     download(run, dir) {

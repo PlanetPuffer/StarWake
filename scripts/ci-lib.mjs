@@ -232,6 +232,9 @@ export function parseRemote(argv) {
   return o;
 }
 
+/** How a suite run went, from its `jobs`: as its job "all tests" did, which ran again what a stopped shard left. The run's own word is `cancelled` once the time limit has stopped any shard, whatever came of it. */
+export const verdictOf = (run, jobs) => jobs.find((job) => job.name === 'all tests')?.conclusion ?? run.conclusion;
+
 /**
  * Of the API's workflow `runs`, the suite run that answers for commit `sha`: the newest still going, else the newest
  * that reached a result (a cancelled one says nothing), else null.
