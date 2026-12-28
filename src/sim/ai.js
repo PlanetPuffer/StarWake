@@ -336,7 +336,7 @@ export const ROLE_STATS = {
   raywing: { class: 'creature', big: true, hull: 130, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   raytail: { class: 'creature', big: true, hull: 100, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   // The Gate, the story's last boss: a ring that has swallowed three warships (see gatefight.js). Its bows, great guns, hoods, horns and
-  // petals can be shot off it, guard nothing, and pass its hull half of what they take; its eye and its heart are its hull, and softer.
+  // petals can be shot off it, guard nothing, and pass its hull half of what they take (its hoods three quarters); its eye and its heart are its hull, and softer.
   greatgate: {
     class: 'creature', big: true, hull: 3300, shield: 0, fireInterval: Infinity, knee: 0.012, creature: true,
     holds: true, // its engines hold it against the bodies' pull

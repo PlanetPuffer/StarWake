@@ -19,6 +19,7 @@ export const FLIGHT = Object.freeze([
 ].map(Object.freeze));
 const ACCEL = [60, 80, 80, 170, 320];  // u/s it gains or loses a second
 const SPINS = 0.15;                    // radians a second it gains or loses of its roll, a second
+const EDGE = 0.95;                     // …and past this one no attack takes it farther out
 const HOME = 0.82;                     // past this share of the arena it comes about whatever it was doing
 const LOOKS = 520;                     // so near whom it passes it turns flat to them, or edge on
 
@@ -71,6 +72,13 @@ export function steerGate(ship, q, stage, room, avoid, draws, dt) {
     if (fly.hold.way && fly.hold.flies !== false) fly.way.copy(fly.hold.way);
     if (fly.hold.face) fly.face.copy(fly.hold.face);
     fly.pace = fly.hold.pace ?? fly.pace;
+    // Past the edge it goes no farther out, as nobody it is after can; getting into place (`home`) it comes back in. A door goes through with it.
+    const out = f.position.length() / room, along = fly.way.dot(_h.copy(f.position).normalize());
+    if (out > EDGE && fly.hold.flies !== false && fly.hold.home !== null && (along > 0 || fly.hold.home)) {
+      _h.multiplyScalar(-Math.max(0, along) - (fly.hold.home ? 5 * (out - EDGE) : 0)).add(fly.way);
+      const left = _h.length();
+      if (left < 0.05) fly.pace = 0; else { fly.way.copy(_h).divideScalar(left); fly.pace *= Math.min(1, left); }
+    }
   }
 }
 

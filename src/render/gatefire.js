@@ -115,7 +115,7 @@ const SPARKS = {
     const h = FIRE.hollow, g = clamp(t / h.warns) * (1 - ease((t - h.warns) / 0.3)); // rings of light where it will be
     if (g > 0) for (let q = 0; q < 9; q++) { barrelMid(150 + 270 * q, t + h.sways, _m); for (let i = 0; i < 40; i++) { const a = (i / 40) * 2 * Math.PI; put(_m[0] + Math.cos(a) * h.r, _m[1] + Math.sin(a) * h.r, -150 - 270 * q, 5, LIME, 1.5 * g); } }
     if (t < h.warns) return;
- strewn(put, SHEETS.hollow[0], t, 170, 0.7, 60, LIME, 2.4); },
+    strewn(put, SHEETS.hollow[0], t, 170, 0.7, 60, LIME, 2.4); },
   filled(put, t) {
     const f = FIRE.filled, full = ease(t / (f.warns - 0.25)) * (1 - ease((t - f.warns - f.comes - f.stands) / 0.4)), flicker = 0.88 + 0.12 * Math.sin(t * 31) * Math.sin(t * 17);
     put(0, 0, -240, 460 * full, ORANGE, 1.5 * full * flicker); // the hole fills with light before it burns, and spills over

@@ -1800,7 +1800,7 @@ export function createSim({
       }
       if (through) layGate(boss);
     },
-    /** The Gate's fire `kind` (gateshapes.js FIRE) lit, `t` seconds on (shots, films): it is only seen, as what it does is not built. */
+    /** The Gate's fire `kind` (gateshapes.js FIRE) lit, `t` seconds on (shots, films): it is only seen, as no attack is behind it. */
     lightGate(kind, t = 0) {
       if (sim.boss?.role === 'greatgate') lightFire(sim.boss, kind, t);
     },

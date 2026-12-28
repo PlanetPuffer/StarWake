@@ -5,8 +5,10 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { AT_ONCE, THROUGH, begin, burnGate } from '../src/sim/gateattacks.js';
 import { BOSS_PHASES } from '../src/sim/boss.js';
-import { GATE, gapAt, gapTakes } from '../src/sim/gatebody.js';
+import { GATE, gapAt, gapTakes, partOf } from '../src/sim/gatebody.js';
 import { FIRE } from '../src/sim/gateshapes.js';
+import { HULLS } from '../src/gen/warships/gate/rig.js';
+import { warned } from '../src/sim/bossquarry.js';
 import { GUNS, stepGuns } from '../src/sim/gateguns.js';
 import { bossGrowth, difficulty } from '../src/sim/run.js';
 import { gate as mind } from '../src/sim/gatefight.js';
@@ -63,7 +65,7 @@ function left({ sim, boss }, seconds, each) {
 /** Its fires still to come to `you`: a wall 140 past burns nobody there any more (the sim lets its next come at 150). */
 const inTheAir = ({ ai }, you) => ai.fire.filter((f) => !f.gone).filter((f) => f.kind !== 'wall' || f.t < FIRE.wall.warns || you.clone().sub(f.at).dot(new Vector3(0, 0, -1).applyQuaternion(f.turn)) + 140 > FIRE.wall.from + FIRE.wall.speed * (f.t - FIRE.wall.warns)).length;
 
-for (const stage of [1, 2]) test(`stage ${stage}: each of its attacks comes, never the same twice running, and never more than ${AT_ONCE[stage - 1]} in the air`, () => {
+for (const stage of [1, 2]) test(`stage ${stage}: each of its attacks comes, never the same twice running, and never more than ${AT_ONCE[stage - 1]} in the air (but for a lid whoever it was for is out of, as it burns down)`, () => {
   const came = [];
   for (const seed of [3, 4]) {
     const kit = gate({ stage, seed }), own = [];
@@ -121,6 +123,51 @@ test('between its attacks its small guns fire, a pair at a time lit before it do
       });
     });
     assert.ok(goes >= 6, `${goes} goes`);
+  }
+});
+
+test('its door shut behind you, its face goes out before it turns to its next', () => {
+  const kit = gate({ stage: 2 }), { boss } = kit;
+  let after = null, lit = null;
+  attacked(kit, 'door', { watch({ act, t }) { if (act.fire && boss.ai.act !== act) after ??= t; if (act.fire && boss.ai.fire.includes(act.fire)) lit = t; } });
+  assert.ok(lit !== null && after !== null && lit < after + 0.5, `lit till ${lit?.toFixed(1)}, done at ${after?.toFixed(1)}`);
+});
+
+test('what it meant to do next goes with its stage; the slot goes with the Hegemony ship\'s great guns', () => {
+  const { sim, boss } = gate();
+  boss.ai.next = 'lid';
+  sim.wearGate(2);
+  for (let t = 0; t < 1; t += DT) sim.step(DT, controls(sim));
+  assert.equal(boss.ai.next, null);
+  const two = gate({ stage: 2 }).boss;
+  assert.ok(ATTACKS.slot.needs(two));
+  for (const p of two.parts) if (p.role === 'gategun' && partOf(p).arc === HULLS[0]) p.alive = false;
+  assert.ok(!ATTACKS.slot.needs(two));
+});
+
+test('the wingman a slot is for is told of it till it has burnt out', () => {
+  let told = 0;
+  for (const seed of [1, 2, 3, 4, 5, 6]) flyBoss({ boss: 'greatgate', number: 12, wing: 3, mates: 3, tier: 'regular', hands: 'average', seed, roster: seed, seconds: 60, level: 3, watch(sim) {
+    const { boss } = sim;
+    if (!boss?.alive) return;
+    if (boss.ai.at === 1 && boss.ai.change === null) sim.wearGate(2, true);
+    boss.dmg.hull = Math.max(boss.dmg.hull, 0.7 * boss.dmg.hullMax);
+    if (!boss.ai.act) boss.ai.next = boss.ai.last === 'slot' ? 'wall' : 'slot'; // (one slot after another takes the mark of the last)
+    for (const f of boss.ai.fire) if (f.kind === 'slot' && f.who.wing && f.who.alive && f.t < FIRE.slot.ends - 0.1) { told++; assert.ok(warned(boss, f.who, sim.time), `${f.t.toFixed(2)} s in`); }
+  } });
+  assert.ok(told > 60, `${told} steps`);
+});
+
+test('no attack but its door takes it out of the sector, however near the edge you are and wherever you fly', () => {
+  for (const what of ['lid', 'pinwheel', 'oldwar', 'wall']) {
+    const { sim, boss } = gate({ stage: stageOf(what) }), room = 2600, edge = new Vector3(room - 60, 0, 0);
+    sim.plan.arena = room;
+    boss.flight.position.set(room - 900, 0, 0);
+    sim.player.flight.position.copy(edge);
+    const act = begin(boss, what, sim.player);
+    let most = 0;
+    for (let t = 0; t < 16 && boss.ai.act === act; t += DT) { sim.step(DT, controls(sim)); sim.player.flight.position.copy(edge); sim.player.flight.velocity.set(60, 0, 0); most = Math.max(most, boss.flight.position.length()); }
+    assert.ok(most < 1.04 * room, `the ${what}: ${most.toFixed(0)} out`);
   }
 });
 

@@ -245,7 +245,7 @@ Reached only by Tab+Right (again: its next stage) and by the shot, film and meas
 empty but for its fires; `gateshapes.js` the fires' shapes, which the hits must read too. `src/render/`: `gateview.js`, `gatefire.js`.
 
 **Rulings.** Its role is `greatgate`, as `gate` is the way out of a sector. It has no seal at its marks (100, 86, 62, 38 and 16 in 100): it changes for ten seconds, and is hurt all the while. A hit on a part passes half
-to the hull; the eye and the heart never break; the eye passes 1.2 and the heart one and a half. A bow shot off takes its great guns with it, and they come back no sooner than it does. The dead ring takes none of the hull with it, and lies there as cover till the fight ends.
+(a hood's three quarters) to the hull; the eye and the heart never break; the eye passes 1.2 and the heart one and a half. A bow shot off takes its great guns with it, and they come back no sooner than it does. The dead ring takes none of the hull with it, and lies there as cover till the fight ends.
 
 **Its look** was held beside `design.jpg` and `attacks.jpg` from the same places (`npm run shot -- last-boss --gpu --sheet`; in motion `npm run film -- last-boss`). It is drawn in full to 3,500 off, so all across its sector
 (the far version was plain enough to see at 1,800, and drawing all of it costs 0.1 ms more). A gap burns red until its plates are over it. Unlike the pictures: its fires are one sheet
@@ -272,12 +272,14 @@ Tests `tests/gateattacks.test.js` (when, for whom, what a blow does), `gatewayso
 
 **Changed from the design, by measure.** Stock ships do 49 to 71, not the hundreds some ways out asked for.
 
-- *Every attack* is laid where whoever it is for will be if they fly on, so doing nothing is hit and there is a way out near. A blow is a share of a stock hull (100, or the ship's own where that is less), whatever the sector.
+- *Every attack* is laid where whoever it is for will be if they fly on, so doing nothing is hit and there is a way out near. A blow is a share of a stock hull (100, or the ship's own where that is less), times the sector's scale of a boss's damage (1.5 at sector 12, 1.8 at the most).
+- *Its hull* is 3,300, not the first guess of 9,000, and a hit on one of its hoods passes three quarters of it.
 - *The pinwheel* cannot be turned with: its way out is out of its plane. Its sign is 1.5 s, its arms thinner, and it burns 30 a second. It leaves only once its arms are out: going sooner, it carried them over whoever had just got out.
 - *The lid's* sign is 1.45 s; it comes over ahead of you, shuts like an iris, and goes on past whoever is under it by its reach and 105.
 - *The hollow barrel's* sign is 2.3 s, its wall laid on you, and it burns 26 a second; it keeps its distance meanwhile, as coming on it burnt who had got out. *The filled one's* is 4 s: the Mattock on boost, from the very middle, was still caught in 1 of 12 at 3.6 s and never at 3.7, and 0.3 s more.
 - *The door* comes at 480 a second, from 1,200 off or more, its hole passing behind you.
-- *The old war's* rivers are brought over you with its roll held; *the slot* is laid 92 above or below you.
+- *The old war's* rivers are brought over you with its roll held; *the slot* is laid 110 above or below you, and does not come once the Hegemony ship's great guns are shot off.
+- *Two in the air:* a lid whoever it was for has got out of still burns down where it is, beside its next attack.
 
 **Past your shield.** A fifth of each blow of its great fires burns the hull, shield up or not (`THROUGH`), by the same way past a shield as the Organ's sound. Only the last boss has it.
 The comms say so the first time it burns you so. Its page of the field guide is written (`encounterfacts.js` `greatgate`) and says it too, but is not in the catalogue until its fight is in a run (step 4): a page
