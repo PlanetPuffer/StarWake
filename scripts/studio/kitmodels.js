@@ -147,6 +147,8 @@ const RUNS_IN = {
   'compact rack': slidIn([0, 1, 4, 5, 6, 7]),
   'compact flaktank': slidIn([0, 1, 4, 5, 6, 7]),
   'compact shield': slidIn([0, 1, 6, 7], HEAVY_SHOULDERS),
+  'compact greatrockets': slidIn([0, 1, 6, 7], HEAVY_SHOULDERS),
+  'compact arcgun': slidIn([1, 4], HEAVY_SHOULDERS),
 };
 const LOWS = Object.fromEntries(['hegemony', 'compact'].map((side) => { const { push, crouch, size } = ATTACKERS[`${side} stalker`].rig; return [side, [-push * size, 1.1 * crouch * size]]; }));
 const STILL = { turretYaw: [0, 0], turretPitch: [0, 0] };

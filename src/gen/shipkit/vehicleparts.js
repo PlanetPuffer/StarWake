@@ -124,3 +124,12 @@ const LEAVES = TUBES.map((_, i) => TUBES.length - 1 - (3 * (i % 4) + [1, 0, 2][M
 export const loaded = ({ load }, draw) => TUBES.forEach(([c, r], i) => load(0, LEAVES[i], () => draw(c, r)));
 /** A rack's slab about its hinge: as steep as its mount is laid, for as much as it is up. */
 export const stoodUp = () => posed((turn, _, s) => { turn[0] = s.turrets[0].pitch * ease(s.act); });
+
+/** An arc gun's four coils, which stand open on the back of its house from `y` up, `x` to either side of its middle and at each of `at` along it: three rings on a post, lit one after another as it fills (`load`), a cap over them. */
+export function openCoils({ rod, drum, load }, y, at, x, { ring = 'round', r = 1.15 } = {}) {
+  for (const q of at) {
+    rod([x, y - 0.4, q], [x, y + 3.4, q], 0.46, { both: true, seg: 8, paint: 'dark' });
+    for (let i = 0; i < 3; i++) { const h = y + 0.7 + i * 0.85; load(0, i, () => drum([x, 0], [[h, 0.44, 0.44, 'vein'], [h, r, r, 'vein'], [h + 0.42, r, r, 'vein'], [h + 0.42, 0.44, 0.44, 'vein']], { ring, seg: 12, both: true, stand: [0, q] })); }
+    drum([x, 0], [[y + 3.3, 0.4, 0.4, 'accent'], [y + 3.5, 0.95, 0.95, 'accent'], [y + 4.0, 0.75, 0.75, 'accent'], [y + 4.0, 0.001, 0.001, 'accent']], { ring, seg: 12, both: true, stand: [0, q] });
+  }
+}

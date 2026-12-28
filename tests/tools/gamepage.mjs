@@ -930,9 +930,19 @@ export const SCENES = {
       w.strain = 0; for (let i = 0; i < 60; i++) sw.advance(1 / 60); // (it opens in half a second)
       const s = w.sheet, at = new V(s.x, s.y + 14, s.z); f.position.set(s.x + 62 * s.nx, s.y + 24, s.z + 62 * s.nz); f.velocity.set(0, 0, 0);
       sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, at, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); }`,
+  // A great rocket leaving in its steam, near by, as an arc gun strikes beyond it (render/heavyfire.js).
+  groundheavy: `${SPACE('belt', 8)} sw.groundWar('push', 8); sw.sim.invincible = true; sw.advance(12);
+    { const { sim } = sw, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, all = () => sim.groundFight.armies.flatMap((a) => a.driven.list).filter((v) => v.ship.alive); let g = null, a = null;
+      for (let i = 0; i < 18000 && !(g && a); i++) { sw.advance(1 / 60); g = all().find((v) => v.kind === 'greatrockets' && (v.salvo.mode === 'fire' || (v.salvo.mode === 'stow' && v.salvo.up > 0.6))); a = all().find((v) => v.kind === 'arcgun' && v.lit > 0 && v.lit < 0.03); }
+      if (!g || !a) throw new Error('no launch and stroke at once');
+      const p = g.ship.flight.position, q = a.ship.flight.position, off = p.clone().sub(q).setY(0).normalize(); f.position.copy(p).addScaledVector(off, 60).add(new V(0, 26, 0)); f.velocity.set(0, 0, 0);
+      sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, p.clone().lerp(q, 0.3).add(new V(0, 14, 0)), new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`,
   // The same with the trade port at V, its cranes, carts and ships: beside `basecity`, `basedrop` and `basefight`, what it costs.
   portcity: `sw.showBase('fullport', 'cityfar');`, portdrop: `sw.showBase('fullport', 'drop');`, portview: `sw.showBase('fullport', 'port');`, portbare: `sw.showBase('full', 'port');`,
   portfight: ATTACKED('{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }', 'fullport'),
+  // The same with four outposts on their hills, one of them burnt: beside `portcity` and `portfight`, what they cost; and from over the north one, the town behind it, at peace and in the fight.
+  postcity: `sw.showBase('fullposts', 'cityfar');`, postfight: ATTACKED('{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }', 'fullposts'),
+  ...Object.fromEntries([['postnear', 'fullposts'], ['postbare', 'fullport']].map(([name, how]) => [name, ATTACKED('{ x: 150, y: 235, z: -1275 }', '{ x: 60, y: 180, z: -1000 }', how)])),
   // The city as it reacts (render/base/mood.js): the same two fights with the sirens' beams going round, and View city over a feast at its height.
   ...Object.fromEntries([['basealarm', 'full'], ['portalarm', 'fullport']].map(([name, how]) => [name, `${ATTACKED('{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }', how)} { const { dmg } = sw.sim.baseFight.stands.tower; dmg.hull = 0.45 * dmg.hullMax; for (let i = 0; i < 60; i++) sw.advance(1 / 60); }`])),
   portfeast: `sw.showBase('feastport', 'cityfar'); for (let i = 0; i < 120; i++) sw.advance(1 / 60);`,

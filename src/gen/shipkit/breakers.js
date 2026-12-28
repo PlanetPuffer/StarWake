@@ -1,7 +1,8 @@
 // The Hegemony's vehicles, Breakers (the attack on your base; vehicleparts.js has their state's dials): brutal. A ram for a
 // prow, four great track pods, a furnace showing through their sides, and one huge gun. Numbers are game units.
 import { TAU, slab } from './groundparts.js';
-import { TUBES, belt, dish, ease, lifts, loaded, posed, stoodUp, tracker, trackerAt, yaws } from './vehicleparts.js';
+import { TUBES, belt, dish, ease, lifts, loaded, openCoils, posed, stoodUp, tracker, trackerAt, yaws } from './vehicleparts.js';
+import { LAMPS, RAILS, bothRockets, railLamps, railMuzzles, railsUp } from './rails.js';
 import { ARMS, wallArms } from './wallarms.js';
 
 /** A pod's numbers at the light hull's size; `u` times that on the heavy one. */
@@ -113,6 +114,54 @@ function shield(b) {
       box([1.5, tall, 1.3], [x, mid, z], { paint: 'patch', cut: 0.3, both: true }); bl([0.6, tall - 1.4, 0.3], [x, mid, z - 0.72], { paint: 'vein' }); bl([0.3, tall - 1.4, 0.6], [x + 0.8, mid, z], { paint: 'vein' });
       for (const q of [lo, hi]) box([2.1, 0.9, 1.9], [x, q, z], { paint: 'accent', cut: 0.24, both: true });
     },
+  });
+}
+
+/** One great rocket lying along z about [x, y], its nose at `z0`: a fat warhead with a blunt cap, bands, a throat with fire deep in it; `ring` its section. */
+function greatRocket({ drum }, x, y, z0, ring, seg) {
+  const r = 1.36, row = (z, a, paint) => [z0 + z, a, a, paint];
+  drum([x, y], [row(0, 0.001, 'accent'), row(0, 0.5, 'accent'), row(0.9, 1.0, 'accent'), row(2.6, r + 0.08, 'accent'), row(3.4, r + 0.08, 'lamp'), row(3.7, r, 'dark'), row(4.3, r, 'body'), row(9.6, r, 'body'), row(9.8, r + 0.06, 'accent'), row(10.7, r + 0.06, 'accent'), row(10.9, r, 'body'), row(15.2, r, 'patch'), row(16.4, 1.05, 'metal'), row(17.6, 1.2, 'metal'), row(17.6, 0.9, 'soot')], { ring, seg, both: false });
+  drum([x, y], [row(17.6, 0.9, 'soot'), row(16.9, 0.7, 'fire'), row(16.9, 0.001, 'fire')], { ring, seg: 12, both: false });
+}
+/** Two rockets as long as the hull, side by side on rails that stand up over the ring. */
+function greatrockets(b) {
+  const { box, bl, move, pair, rod, drum, hose, vent } = b, { y, z, over, nose, tail } = RAILS, X = RAILS.aside.hegemony, up = y + over, Z = HEAVY.ring, long = nose + tail, mid = z - (nose - tail) / 2;
+  drum([0, 0], [[5.1, 2.9, 2.9, 'metal'], [5.6, 2.6, 2.6, 'dark']], { seg: 18, both: false, stand: [0, Z] });
+  pair((s) => slab(b, [[z - 2.2, 4.9], [z - 1.0, 6.9], [z + 1.0, 6.9], [z + 2.0, 4.9]], s * 4.0, s * 4.8, { paint: 'patch', ends: ['body', 'body'] })); rod([3.4, y, z], [5.1, y, z], 0.7, { both: true, seg: 10, paint: 'accent' });
+  box([5.0, 0.8, 1.6], [0, 5.3, -5.2], { both: false, paint: 'dark', cut: 0.14 });
+  move([0, y, z], railsUp(), () => {
+    box([7.2, 0.8, 2.0], [0, y, z], { both: false, paint: 'dark', cut: 0.14 });
+    box([0.9, 0.6, long - 2.4], [X, y + 0.55, mid - 0.4], { paint: 'body', cut: 0.12, both: true });
+    for (const q of [z - 11.4, z - 6.0, z - 0.8]) { box([7.4, 0.7, 1.0], [0, y + 0.45, q], { both: false, paint: 'dark', cut: 0.12 }); box([0.6, 2.7, 1.0], [3.75, y + 1.75, q], { paint: 'patch', cut: 0.14, both: true }); }
+    box([0.5, 0.6, long - 3.0], [3.8, up + 0.2, mid], { paint: 'dark', cut: 0.1, both: true });
+    bothRockets(b, 'hegemony', (x, h) => {
+      greatRocket(b, x, h, z - nose, 'round', 16);
+      for (const a of [0.55, Math.PI - 0.55]) if (Math.cos(a) * x > 0) bl([0.24, 1.5, 3.0], [x + Math.cos(a) * 1.5, h + Math.sin(a) * 1.7, z + tail - 3.4], { both: false, paint: 'accent', rot: [0, 0, a - Math.PI / 2], top: [1, 0.55] });
+      bl([0.24, 1.3, 3.0], [x, h + 1.9, z + tail - 3.4], { both: false, paint: 'accent', top: [1, 0.55] });
+    });
+    railLamps(b, (q) => bl([0.62, 0.3, 1.2], [3.8, up + 0.6, q], { paint: 'vein' }));
+  });
+  vent([2.6, 0.5], [0, 5.3, -6.02], { slats: 4, both: false });
+  hose([[2.6, 5.2, 5.4], [3.0, 6.0, 4.6], [3.1, 6.2, 3.6]], 0.18, { paint: 'metal' });
+}
+
+const ARC = { y: 8.6, hinge: [0, 8.6, HEAVY.ring - 2], tip: HEAVY.ring - 16 };
+/** Two horns curved out and in again, with the charge between them, on a turned house; four coils stand open on its back. */
+function arcgun(b) {
+  const { box, bl, move, hull, drum, rod, vent, load, hose } = b, { y } = ARC, Z = HEAVY.ring;
+  move([0, 5.2, Z], yaws(0), () => {
+    drum([0, 0], [[5.2, 3.0, 3.0, 'metal'], [5.7, 3.2, 3.2, 'body'], [7.5, 2.7, 2.7, 'dark']], { seg: 18, both: false, stand: [0, Z] });
+    box([5.6, 3.0, 6.0], [0, y, Z + 0.6], { both: false, cut: 0.5, nose: [0.8, 0.8], tail: [0.75, 0.7] }); box([1.0, 2.3, 4.6], [3.1, y - 0.1, Z + 0.6], { paint: 'patch', cut: 0.2, both: true }); bl([3.4, 0.4, 1.4], [0, y + 1.6, Z - 1.0], { both: false, paint: 'accent', cut: 0.1 });
+    vent([3.0, 1.2], [0, y - 0.2, Z + 3.66], { rot: [0, Math.PI, 0], slats: 4 });
+    openCoils(b, y + 1.0, [Z + 0.6, Z + 2.6], 1.5);
+    move(ARC.hinge, lifts(0), () => {
+      box([3.6, 1.7, 2.2], [0, y, Z - 2.9], { both: false, paint: 'dark', cut: 0.3 });
+      hull([[Z - 16.4, 0.3, 0.34, 0.34, 1.3, y], [Z - 14.8, 0.6, 0.7, 0.7, 2.1, y], [Z - 11.2, 0.85, 1.0, 1.0, 3.2, y], [Z - 7.2, 0.95, 1.15, 1.15, 3.2, y], [Z - 3.6, 0.95, 1.15, 1.15, 2.2, y]], { section: 'block', smooth: true, steps: 3, both: true, cuts: [Z - 13.4], paint: (q) => (q < Z - 13.4 ? 'accent' : 'body'), ends: ['metal', 'dark'] });
+      for (const [q, x] of [[Z - 12.2, 2.9], [Z - 10.0, 3.26], [Z - 7.8, 3.24], [Z - 5.6, 2.8]]) box([2.2, 2.6, 0.7], [x, y, q], { paint: 'dark', cut: 0.26, both: true });
+      [[Z - 5.0, 1.5, 0.3], [Z - 6.7, 1.95, 0.12], [Z - 8.9, 2.25, 0], [Z - 11.1, 2.2, -0.14], [Z - 13.2, 1.65, -0.26]].forEach(([q, x, r], i) => load(0, 3 + i, () => bl([0.34, 1.2, 1.4], [x, y, q], { paint: 'vein', rot: [0, r, 0] }))); // the charge runs out along their inner sides
+      drum([0, y], [[Z - 6.6, 0.01, 0.01, 'vein'], [Z - 6.2, 0.8, 0.8, 'vein'], [Z - 5.2, 1.1, 1.1, 'vein'], [Z - 4.4, 0.8, 0.8, 'metal'], [Z - 3.4, 0.9, 0.9, 'metal']], { seg: 12, both: false });
+      hose([[1.2, y + 0.9, Z - 3.4], [1.8, y + 1.6, Z - 4.6], [2.2, y + 1.0, Z - 5.8]], 0.18, { paint: 'metal' });
+    });
   });
 }
 
@@ -258,6 +307,8 @@ export const BREAKERS = Object.freeze({
   hulls: { light: { draw: body, foot: 3.4, reach: 8.6 }, heavy: { draw: heavy, foot: 4.4, reach: 13.6, light: trackerAt(HEAVY.light, HEAVY.lightSize) } },
   mounts: {
     shield: { hull: 'heavy', draw: shield, gun: [0, HEAVY.deck + 3, HEAVY.ring], muzzles: [] },
+    greatrockets: { hull: 'heavy', draw: greatrockets, gun: [0, RAILS.y, RAILS.z], muzzles: railMuzzles('hegemony'), plates: LAMPS },
+    arcgun: { hull: 'heavy', draw: arcgun, turns: HEAVY.ring, gun: ARC.hinge, muzzles: [[0, ARC.y, ARC.tip]], plates: 8 },
     tank: { draw: tank, turns: TANK.foot[2], gun: TANK.gun, muzzles: [[0, TANK.gun[1], TANK.tip]], light: trackerAt(TANK.light, TANK.lightSize) },
     siegegun: { draw: siegegun, gun: SIEGE.hinge, lift: SIEGE.lift, tip: SIEGE.tip - SIEGE.out, plates: SIEGE.coils },
     rack: { draw: rack, turns: RACK.ring, gun: RACK.hinge, plates: TUBES.length, muzzles: TUBES.map((at) => [...tubeAt(at), RACK.tip]) },

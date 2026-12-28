@@ -2,7 +2,8 @@
 // of a hull, low, on four lift fans sunk in square shoulders, and weapons of square rails with light between them, no part of it a point
 // longer than it is wide. Its shoulders tilt as it drives and slide in for the ride in a dropship. Game units; its belly is about 1 off the ground.
 import { TAU, slab } from './groundparts.js';
-import { TUBES, ease, lifts, loaded, posed, stoodUp, tracker, trackerAt, yaws } from './vehicleparts.js';
+import { TUBES, ease, lifts, loaded, openCoils, posed, stoodUp, tracker, trackerAt, yaws } from './vehicleparts.js';
+import { LAMPS, RAILS, bothRockets, railLamps, railMuzzles, railsUp } from './rails.js';
 import { ARMS, wallArms } from './wallarms.js';
 
 /** Flat armour that folds to a chine low down each flank. */
@@ -72,6 +73,44 @@ function shield(b) {
       box([1.3, tall + 0.4, 2.8], [x + 0.1, mid, z], { cut: 0.36, nose: [0.7, 1], both: true }); box([1.5, 1.5, 3.1], [x + 0.1, lo + 0.5, z], { paint: 'dark', cut: 0.3, both: true }); box([1.5, 1.5, 3.1], [x + 0.1, hi - 0.6, z], { paint: 'accent', cut: 0.3, both: true });
       bl([0.8, tall - 3, 0.3], [x + 0.1, mid, z - 1.42], { paint: 'vein' });
     },
+  });
+}
+
+/** Two broad square rockets, well apart, each in a trough of smooth armour that stands up over the ring. */
+function greatrockets(b) {
+  const { box, bl, move, pair, rod, drum } = b, { y, z, over, nose, tail } = RAILS, X = RAILS.aside.compact, up = y + over, long = nose + tail, mid = z - (nose - tail) / 2, D = HEAVY.D;
+  drum([0, 0], [[D, 3.3, 3.3, 'metal'], [D + 0.5, 3.5, 3.5, 'body'], [D + 1.0, 2.9, 2.9, 'dark']], { seg: 22, both: false, stand: [0, RING] });
+  pair((s) => slab(b, [[z - 2.6, D - 0.8], [z - 1.0, y + 0.8], [z + 1.0, y + 0.8], [z + 2.4, D - 0.8]], s * 4.9, s * 5.8, { paint: 'patch', ends: ['body', 'body'] })); rod([4.4, y, z], [6.1, y, z], 0.85, { both: true, seg: 12, paint: 'accent' });
+  move([0, y, z], railsUp(), () => {
+    box([10.4, 1.2, 2.2], [0, y, z], { both: false, paint: 'dark', cut: 0.2 });
+    box([3.2, 0.8, long - 2.2], [X, y + 0.55, mid - 0.2], { cut: 0.3, both: true });
+    box([0.7, 2.6, long - 2.0], [X + 1.7, y + 1.6, mid], { cut: 0.2, both: true }); for (const q of [z - 9.6, z - 4.6, z - 0.4]) box([0.9, 2.6, 1.2], [X + 1.75, y + 1.65, q], { paint: 'dark', cut: 0.26, both: true });
+    bothRockets(b, 'compact', (x, h) => {
+      const r = 1.32, z0 = z - nose, row = (q, a, paint) => [z0 + q, a, a, paint];
+      drum([x, h], [row(0, 0.001, 'accent'), row(0, 0.95, 'accent'), row(0.9, r, 'accent'), row(3.2, r, 'accent'), row(3.4, r - 0.06, 'lamp'), row(3.9, r - 0.06, 'lamp'), row(4.1, r, 'body'), row(11.4, r, 'body'), row(11.6, r + 0.05, 'patch'), row(15.4, r + 0.05, 'patch'), row(16.2, 1.1, 'metal'), row(17.6, 1.2, 'metal'), row(17.6, 0.9, 'soot')], { ring: 'square', seg: 16, both: false });
+      drum([x, h], [row(17.6, 0.9, 'soot'), row(16.9, 0.7, 'fire'), row(16.9, 0.001, 'fire')], { ring: 'square', seg: 12, both: false });
+      bl([0.4, 0.5, 5.6], [x, h + r + 0.12, z0 + 8.0], { both: false, paint: 'accent' });
+    });
+    railLamps(b, (q) => bl([0.5, 0.24, 1.2], [X + 1.7, y + 2.96, q], { paint: 'vein' }));
+  });
+}
+
+const ARC = { y: 7.6, hinge: [0, 7.6, RING - 2], tip: RING - 15.4 };
+/** Two broad blunt horns with the charge between them on a low folded house; four square coils stand open on its back. */
+function arcgun(b) {
+  const { box, bl, move, hull, drum, rod, load, vent } = b, { y } = ARC, D = HEAVY.D;
+  move([0, D, RING], yaws(0), () => {
+    drum([0, 0], [[D, 3.2, 3.2, 'metal'], [D + 0.5, 3.5, 3.5, 'body'], [y - 1.2, 2.9, 2.9, 'dark']], { seg: 22, both: false, stand: [0, RING] });
+    hull([[RING - 2.6, 2.4, 0.9, 0.9, 0, y], [RING - 1.2, 3.3, 1.5, 1.2, 0, y], [RING + 3.0, 3.5, 1.6, 1.2, 0, y], [RING + 4.4, 2.6, 0.9, 0.9, 0, y]], { section: FOLD, steps: 1, ends });
+    box([4.0, 0.4, 1.4], [0, y + 1.45, RING - 0.9], { both: false, paint: 'accent', cut: 0.12 }); vent([3.0, 0.9], [0, y, RING + 4.44], { rot: [0, Math.PI, 0], slats: 0, frame: 'metal', both: false });
+    openCoils(b, y + 1.3, [RING + 0.9, RING + 3.0], 1.75, { ring: 'square', r: 1.05 });
+    move(ARC.hinge, lifts(0), () => {
+      box([4.2, 1.6, 2.4], [0, y, RING - 3.4], { both: false, paint: 'dark', cut: 0.4 });
+      hull([[RING - 15.8, 0.75, 0.6, 0.6, 1.9, y], [RING - 14.6, 1.0, 0.85, 0.85, 2.3, y], [RING - 11.4, 1.15, 1.05, 1.05, 3.3, y], [RING - 6.8, 1.2, 1.15, 1.15, 3.3, y], [RING - 3.8, 1.1, 1.1, 1.1, 2.2, y]], { section: FOLD, steps: 2, both: true, cuts: [RING - 13.2], paint: (q) => (q < RING - 13.2 ? 'accent' : 'body'), ends: ['dark', 'dark'] });
+      for (const [q, x] of [[RING - 10.6, 3.35], [RING - 7.0, 3.35]]) box([2.7, 2.6, 1.3], [x, y, q], { paint: 'dark', cut: 0.4, both: true });
+      [[RING - 5.0, 1.55, 0.36], [RING - 6.7, 2.0, 0.06], [RING - 8.8, 2.12, 0], [RING - 11.0, 2.08, -0.1], [RING - 13.0, 1.6, -0.28]].forEach(([q, x, r], i) => load(0, 3 + i, () => bl([0.4, 1.0, 1.5], [x, y, q], { paint: 'vein', rot: [0, r, 0] })));
+      drum([0, y], [[RING - 6.8, 0.01, 0.01, 'vein'], [RING - 6.4, 0.9, 0.9, 'vein'], [RING - 5.4, 1.1, 1.1, 'vein'], [RING - 4.6, 0.9, 0.9, 'metal']], { ring: 'square', seg: 14, both: false });
+    });
   });
 }
 
@@ -166,6 +205,8 @@ export const LANCES = Object.freeze({
   hulls: { light: { draw: body(LIGHT), foot: 3.0, reach: 9.2, swings: 2.6 }, heavy: { draw: body(HEAVY), foot: 4.0, reach: 14, swings: 2.6, light: trackerAt(HEAVY.light, HEAVY.lightSize) } },
   mounts: {
     shield: { hull: 'heavy', draw: shield, gun: [0, HEAVY.D + 3, RING], muzzles: [] },
+    greatrockets: { hull: 'heavy', draw: greatrockets, gun: [0, RAILS.y, RAILS.z], muzzles: railMuzzles('compact'), plates: LAMPS },
+    arcgun: { hull: 'heavy', draw: arcgun, turns: RING, gun: ARC.hinge, muzzles: [[0, ARC.y, ARC.tip]], plates: 8 },
     tank: { draw: tank, turns: TANK.foot[2], gun: TANK.gun, muzzles: [[0, TANK.gun[1], TANK.tip]], light: trackerAt(TANK.light, TANK.lightSize) },
     siegegun: { draw: siegegun, gun: SIEGE.hinge, lift: SIEGE.lift, tip: SIEGE.tip, plates: SIEGE.coils },
     rack: { draw: rack, turns: RING, gun: RACK.hinge, plates: TUBES.length, muzzles: TUBES.map((at) => [...tubeAt(at), RACK.tip]) },
