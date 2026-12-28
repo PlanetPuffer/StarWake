@@ -675,7 +675,7 @@ hardest at sector 6 (5 of 20 there, 10 at sectors 4 and 10); before, it was hard
 
 The plan is `docs/superpowers/plans/2026-12-28-story-last-sector.md`; what happens in the sector is in the boss's spec, "In a run: the last sector".
 
-- **The card** comes as the other chapters' do, from sector 6 on every second draw, and is never the only one. *(Ruling)* It counts as a boss sector, and while the run is owed a boss it waits for its next draw. It is picked on a stream of its own.
+- **The card** comes as the other chapters' do, from sector 6 on every second draw, and is never the only one. *(Ruling)* It counts as a boss sector, and while the run is owed a boss it waits for its next draw: over 60 runs to sector 14 it came on 271 of its 300 draws, first at sector 6 in 52 of them and at 8 in the rest. It is picked on a stream of its own.
 - **Its sky** is always the one the Gate was drawn under; everything else is drawn from the seed of the card it took the place of, so no two tries are alike.
 - **What it pays** *(Ruling)*: the Gate as the hardest boss of the sector, its kill and parts as they fall and its clear's half at the end; and a chapter's own bonus. Losing it costs the run, as any death does, and nothing else.
 - **Yours from the moment it stops:** the chapter, the ship and the ending are saved then, not as the run ends, so closing the game loses nothing. The picks it came with are kept as its own.
