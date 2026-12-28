@@ -963,7 +963,7 @@ then the Compact's, then none. `npm run shot -- fort --gpu` (BIOMES=city,lava,ga
   The jaws open to launch, and go dark when its eight are spent. The guns stay within their arcs. The rockets' lids lift, the hatches of its pair of missiles open, the beam's lens lights. As its core is worn down its hull opens in three places. Killed, it comes apart in
   seven pieces (bow, middle, stern, four fans), each burning out before the ground.
 - **Amber is what to shoot:** round each standing fan, and the core once bare.
-- **Cost:** 18,600 triangles at most near (the limit), about 11,500 past 620 away; one draw whole, two or three hurt. On High, over a city and filling the view, 7 to 7.5 ms a frame with it and without it: not told apart.
+- **Cost:** 18,600 triangles at most near (the limit), about 11,500 past 620 away; one draw whole, two or three hurt. On High, over a city and filling the view, 7.4 ms a frame with it and 7.1 to 7.2 without, whole or hurt; on Low 0.1 to 0.3 more.
 - **What two readers of its pictures said** (they saw nothing else): both knew it for a flying fortress that launches craft, and both would shoot the fans first. Both named the Avengers' Helicarrier, which four fans will always call up;
   the jaws, the castle on its middle line, the braces and the keel are what is its own. Their other faults (the two navies alike but for paint, thin guns, a clean black hole for a wreck, broad blue bands like a toy's) were put right after; they have not seen it since.
 
