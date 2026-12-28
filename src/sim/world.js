@@ -6,7 +6,7 @@ import { createRng } from '../core/rng.js';
 import { planSector, ATMOSPHERE_SHELL, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../gen/scene.js';
 import { hulkSpheres } from '../gen/hulks.js';
 import { LANDER_RADIUS, OVARCH_GROWN, ROLE_RADIUS, planAirfieldFor, planBaseFlak, planLander, planShip, planStation, planVehicle } from '../gen/shipplan.js';
-import { BASE_SHIP_PAINT, DEFENCE_PAINTS, DROPSHIP_PAINTS, RAIDER_FINISH, VEHICLE_PAINTS, broodPaint, convoyPaint, markPaint, pickPalette, hullPalette, starwakeFoePalette, violetPalette, tenderPalette, wornPalette } from '../gen/palettes.js';
+import { BASE_SHIP_PAINT, DEFENCE_PAINTS, DROPSHIP_PAINTS, RAIDER_FINISH, VEHICLE_PAINTS, broodPaint, convoyPaint, fieldPaint, markPaint, pickPalette, hullPalette, starwakeFoePalette, violetPalette, tenderPalette, wornPalette } from '../gen/palettes.js';
 import { SIDE_ROLES, buildersOf, planSideShip, withoutBounty } from '../gen/sidekits.js';
 import { pickSidePalette } from '../gen/sidepaints.js';
 import { CRUISER_PLANS } from '../gen/cruiserplan.js';
@@ -2710,7 +2710,7 @@ export function createSim({
     const leave = (e) => { e.alive = false; emit({ type: 'despawn', id: e.id }); };
     return createGroundWar({
       sim, emit, spent: (e, by) => hurt(e, e.dmg.hullMax, null, null, by),
-      drawn: (side, kind) => ({ plan: planVehicle(looks, side, onField(side, kind), kind === 'bunker' ? 1 : LARGER), paint: { ...VEHICLE_PAINTS[side] } }),
+      drawn: (side, kind) => ({ plan: planVehicle(looks, side, onField(side, kind), kind === 'bunker' ? 1 : LARGER), paint: fieldPaint(side, kind) }),
       vehicle(side, hull, x, z, yaw, body, paint) {
         const e = sim.spawnGround('vehicle', x, z, looks.int(0, 0xffffffff), { objective: false, side, yaw, body, paint });
         e.dmg = createDamageable({ hull: hull * sim.difficulty.hull, shield: 0 });

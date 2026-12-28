@@ -3,12 +3,14 @@
 // ladder of light, two broad strands that wind round each other from the horns to whoever is struck, with rungs between, that opens and thins and is gone. One draw for the rockets, one for the arcs; nothing is made a frame.
 import * as THREE from 'three';
 import { RAILS } from '../gen/shipkit/rails.js';
+import { ATTACKERS, onField } from '../gen/shipkit/vehicles.js';
 import { pairAt } from '../sim/greatrockets.js';
 import { gunPoint } from '../sim/pivots.js';
 import { calm } from './playership.js';
 import { NAVY } from './warshots.js';
 
 const ROCKETS = 8, SIZE = 1.25;             // drawn at once, and how many times Cairn's size
+const lengthOf = (side) => ATTACKERS[`${side} ${onField(side, 'greatrockets')}`]?.rails ?? 1; // so many times as long, as they lie on their rails
 const COLUMN = Object.freeze({ apart: 4, wide: 8.5, stands: 6.5 }); // a puff every so many units behind one, how large, and for how long (s)
 const STEAMS = 0.05;                        // s between two puffs of steam as the rails rise
 const CLOUD = 16;                           // puffs thrown out over the ground as one leaves
@@ -115,12 +117,12 @@ export function createHeavyFire(scene, sim, effects) {
     if (o.kind !== 'missile' || !(o.skin > 0) || seen >= ROCKETS) return;
     const n = seen++;
     _d.copy(o.vel).normalize();
-    rockets.setMatrixAt(n, _m.compose(o.pos, _q.setFromUnitVectors(Z, _d), _s.setScalar(SIZE)));
+    rockets.setMatrixAt(n, _m.compose(o.pos, _q.setFromUnitVectors(Z, _d), _s.set(SIZE, SIZE, SIZE * lengthOf(o.side))));
     rockets.setColorAt(n, _c.copy(NAVY[o.side] ?? NAVY.hegemony));
     let was = null;
     for (const l of last) if (l.slot === o && l.serial === o.serial) was = l;
     if (!was) { was = last[0]; for (const l of last) if (!l.slot?.active || l.slot.serial !== l.serial) { was = l; break; } was.slot = o; was.serial = o.serial; was.left = 0; was.at.copy(o.pos); }
-    const tail = (RAILS.nose + RAILS.tail) * 0.5 * SIZE;
+    const tail = (RAILS.nose + RAILS.tail) * 0.5 * SIZE * lengthOf(o.side);
     effects.flame(_p.copy(o.pos).addScaledVector(_d, -tail - 1.5), FIRE, 9, 0.05);
     const gone = was.at.distanceTo(o.pos);
     for (was.left += gone; was.left >= COLUMN.apart; was.left -= COLUMN.apart) effects.billow(_p.copy(o.pos).addScaledVector(_d, -tail - 4 - was.left), 0, 1.4, 0, COLUMN.wide, COLUMN.stands);

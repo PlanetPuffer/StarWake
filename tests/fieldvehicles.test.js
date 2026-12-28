@@ -2,15 +2,18 @@
 // shape; shots meet the long ones by boxes, and who drives behind one goes by the length of both.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Quaternion, Vector3 } from 'three';
+import { Group, Matrix4, Quaternion, Vector3 } from 'three';
 import { createKit } from '../src/gen/shipkit/kit.js';
 import { DRIVEN, createMoves, restState } from '../src/gen/shipkit/motion.js';
 import { ATTACKERS, onField } from '../src/gen/shipkit/vehicles.js';
+import { createRng } from '../src/core/rng.js';
+import { planVehicle } from '../src/gen/shipplan.js';
 import { hullOf, shipHit } from '../src/sim/boss.js';
 import { LARGER } from '../src/sim/groundwar.js';
 import { layGun } from '../src/sim/hullboxes.js';
 import { gunPoint } from '../src/sim/pivots.js';
 import { VEHICLES } from '../src/sim/vehicles.js';
+import { createHeavyFire } from '../src/render/heavyfire.js';
 import { alone, hullGap, warSim } from './groundwarkit.js';
 import { DT, controls } from './simkit.js';
 import { outlineOf, overlap, plotOf } from './vehiclekit.js';
@@ -155,5 +158,25 @@ test('great rockets on their longer rails are met where they lie and where they 
     assert.ok(Math.abs(a.distanceTo(b) - 18 * rails * LARGER) < 0.01, `${a.distanceTo(b)}`);
     const up = new Quaternion().copy(ship.flight.quaternion).invert(), nose = b.sub(ship.flight.position).applyQuaternion(up);
     assert.ok(Math.abs(nose.z + (15.4 * rails - 2.6) * LARGER) < 0.01, `its nose ${nose.z}`);
+  }
+});
+
+test('a great rocket flies as long as it lay on its rails', () => {
+  for (const side of NAVIES) {
+    const { sim, it, foes, before, run } = alone('greatrockets', 1, { side }), { rails } = ATTACKERS[it.ship.plan.design], root = new Group();
+    foes.forEach((e, i) => e.flight.position.copy(before(300, 12 * i)));
+    const fire = createHeavyFire(root, sim, new Proxy({}, { get: () => () => {} })), drawn = root.children.find((o) => o.name === 'great rockets'), size = new Vector3(), m = new Matrix4();
+    for (let t = 0; t < 20 && !drawn.count; t += 0.1) { run(0.1); fire.update(0.1, t); }
+    assert.ok(drawn.count > 0, `${side}: one flies`);
+    drawn.getMatrixAt(0, m);
+    size.setFromMatrixScale(m);
+    assert.ok(Math.abs(size.x - LARGER) < 1e-6 && Math.abs(size.z - LARGER * rails) < 1e-6, `${side}: ${size.toArray()}`);
+  }
+});
+
+test('a wreck breaks by the hull it was: as long and as wide', () => {
+  for (const side of NAVIES) for (const kind of ['flaktank', 'rack', 'siegegun', ...HEAVY]) {
+    const { parts } = planVehicle(createRng(1), side, onField(side, kind), LARGER), over = (k) => Math.max(...parts.map((p) => Math.abs(p.pos[k]) + p.size[k] / 2)), { long, wide } = ATTACKERS[design(side, kind)];
+    assert.ok(Math.abs(over(0) / wide - LARGER) < 0.05 && over(2) / long > LARGER * 0.95 && over(2) / long < LARGER * 1.15, `${side} ${kind}: ${over(0)} by ${over(2)}, its hull ${wide} by ${long}`);
   }
 });

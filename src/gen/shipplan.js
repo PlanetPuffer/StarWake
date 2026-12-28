@@ -1157,11 +1157,17 @@ const ATTACKER_BULK = [[[9.6, 2.6, 14], [0, 2.1, -0.6], 'body'], [[5, 2.4, 6.4],
 /** …and of one on the heavy hull. */
 const HEAVY_BULK = [[[13, 3.6, 25], [0, 3, -0.6], 'body'], [[6.4, 5.6, 6.4], [0, 8, 1.2], 'patch']];
 
+/** `bulk` as long and as wide as a battle's own form of a kind (`long`, `wide`: half its hull's; vehicles.js `fielded`), which its wreck is broken by. */
+function fitted(bulk, long, wide) {
+  const [[[x, , z]]] = bulk, by = [(2 * wide) / x, 1, (2 * long) / z], fit = (p) => p.map((v, i) => v * by[i]);
+  return bulk.map(([size, at, ...rest]) => [fit(size), fit(at), ...rest]);
+}
+
 /** Defence `id` (ground.js GROUND) as `design`, with its one gun mount `mount` if it has guns, turning about its drawn hinge. */
 function defence(id, design, mount = null) {
-  const { foot, reach, guns = [], hinge, turnsAt = 0 } = GROUND[id];
+  const { foot, reach, guns = [], hinge, turnsAt = 0, long, wide } = GROUND[id], bulk = BULK[id] ?? (GROUND[id].reach > 12 && GROUND[id].vehicle ? HEAVY_BULK : ATTACKER_BULK);
   const shape = GROUND[id].bloom ? 'sphere' : 'box'; // a creature's bulk is round, a machine's square
-  const parts = (BULK[id] ?? (GROUND[id].reach > 12 && GROUND[id].vehicle ? HEAVY_BULK : ATTACKER_BULK)).map(([size, [x, y, z], material, on, kind = 'mass']) => part(kind, shape, size, [x, y - foot, z], { material, ...on }));
+  const parts = (long ? fitted(bulk, long, wide) : bulk).map(([size, [x, y, z], material, on, kind = 'mass']) => part(kind, shape, size, [x, y - foot, z], { material, ...on }));
   const built = { design, parts, engines: [], guns: guns.map(([x, y, z]) => [x, y - foot, z]), foot, reach };
   if (mount) built.pivots = [{ ...mount, at: [hinge[0], hinge[1] - foot, turnsAt], trunnion: turnsAt - hinge[2], guns: guns.map((_, k) => k) }];
   return built;
