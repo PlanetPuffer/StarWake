@@ -94,11 +94,12 @@ export function createSquads({ field, armies, rng, on }) {
       const spots = kinds.map((kind, i) => ({ back: shape[i][0] * loose + (TRAILS[kind] ?? 0) + rng.range(-OFF, OFF), side: turned * shape[i][1] * loose + rng.range(-OFF, OFF) }));
       const starts = spots.map(({ back, side }) => [Math.max(STRIP.from, lead - back), v0 + side]);
       if (!starts.every(([u, v], i) => free(a, u, v) && starts.every(([p, q], k) => k >= i || Math.hypot(p - u, q - v) > ROOM - 6))) continue;
-      const squad = { a, all: null, across, order: 'drive', left: 0, lead, exchange: null, rests: rng.range(0, 3), ...wishOf(a, lead, v0, across) };
+      const squad = { a, all: null, across, shelter: null, order: 'drive', left: 0, lead, exchange: null, rests: rng.range(0, 3), ...wishOf(a, lead, v0, across) };
       const wars = spots.map((spot, i) => ({ squad, ...spot, u: starts[i][0], v: starts[i][1], backs: 0, asked: false, hurt: false, bars: 0, barU: 0, barV: 0, holds: 0, dug: false, next: 0, scrapes: [], late: 0, still: false, looks: 0 }));
       a.paths = wars.map((war, i) => wayOn(a, war, ...starts[i], fallen));
       if (a.paths.includes(null)) continue;
       squad.all = a.driven.place(0, () => 0);
+      squad.shelter = squad.all.find((v) => v.wall) ?? null;
       squad.all.forEach((v, i) => { v.war = v.ship.ai.war = wars[i]; });
       a.squads.push(squad);
       return squad;
@@ -228,6 +229,7 @@ export function createSquads({ field, armies, rng, on }) {
     if (trails && squad.lead === Infinity) return war.u < a.fore - trails ? moves(v, times) : halts(v); // (its tanks are gone: behind anyone's)
     const off = war.u + war.back - squad.lead;
     if (trails) return off > STATION.off || war.u > a.fore - trails * 0.5 ? halts(v) : moves(v, off < -STATION.off ? times * STATION.quick : times);
+    if (squad.shelter?.ship.alive && squad.shelter !== v && off > 0) return halts(v); // (it keeps behind the wall)
     if (squad.order === 'hold') {
       if (war.late <= 0 && !(s && s.along - war.u < COVER && s.along - war.u > 1)) return halts(v);
     } else if (squad.order === 'rush') {

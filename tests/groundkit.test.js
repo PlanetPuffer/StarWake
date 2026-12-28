@@ -76,7 +76,8 @@ test('its shots leave the muzzles it is drawn with, at any turn and lift of its 
 test('a gun turns and lifts with its mount, its footing still', () => {
   for (const [id, plan] of Object.entries(PLANS)) {
     if (!plan.pivots || GROUND[id].kind === 'siegegun') continue; // (its hull turns it, and digging in lifts it)
-    const mesh = build(id), rest = createPivots(plan)[0].pitch, pose = (yaw, pitch) => { mesh.userData.setPivot(0, yaw, pitch, 0); return stood(mesh); };
+    const k = GROUND[id].kind === 'shield' ? 1 : 0; // (it has a light gun alone, on its hull)
+    const mesh = build(id), rest = createPivots(plan)[k].pitch, pose = (yaw, pitch) => { mesh.userData.setPivot(k, yaw, pitch, 0); return stood(mesh); };
     const at = pose(0, rest), turned = pose(1, rest), lifted = pose(0, rest + 0.3);
     assert.ok(moved(at, turned) > 0 && moved(at, turned) < at.length, `${id}: nothing turns, or everything does`);
     if (id !== 'mortar') assert.ok(moved(at, lifted) > 0 && moved(at, lifted) < moved(at, turned), `${id}: its barrels do not lift by themselves`);

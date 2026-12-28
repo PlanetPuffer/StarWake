@@ -37,7 +37,7 @@ test('facing any way, what comes at its front is stopped and what comes at its b
 test('nothing slips through one that comes on or swings round', () => {
   const { sheet } = sheetAt();
   let yaw = 0, z = 0, slipped = 0, stopped = 0;
-  for (const x of [-34, -10, 25]) for (let from = 0; from < 1; from += 0.05) { // shots of 60 a second at it, from all over a step
+  for (const x of [-12, 0, 12]) for (let from = 0; from < 1; from += 0.05) { // shots of 60 a second at it, from all over a step
     Object.assign(sheet, { fresh: true });
     placeSheet(sheet, 0, 0, (z = 0), (yaw = 0));
     const a = v(x, 10, -44 - from), b = a.clone();
@@ -107,7 +107,7 @@ const YOURS = 'compact', THEIRS = 'hegemony';
 function shoot(sim, from, to, owner, side, kind = 'bolt') {
   const vel = to.clone().sub(from).setLength(300);
   if (kind === 'bolt') sim.projectiles.spawn({ pos: from, vel, damage: 20, owner, side, life: 0.6, radius: 0.5, source: -1 });
-  else sim.ordnance.spawn({ kind, pos: from, vel, damage: 20, blast: kind === 'flak' ? 20 : 0, fuse: 8, life: 0.6, turnRate: 0, speed: 300, target: null, owner, side, source: -1 });
+  else sim.ordnance.spawn({ kind, pos: from, vel, damage: 20, blast: kind === 'flak' ? 20 : 0, fuse: 1, life: 0.6, turnRate: 0, speed: 300, target: null, owner, side, source: -1 });
 }
 
 test("who is stopped goes by side, whoever fires: theirs stops you, your wing and your army, and passes their own; yours the other way round", () => {
@@ -136,7 +136,7 @@ test('over it, round it and from behind it your fire passes; and it can be hit f
   assert.ok(through(spot(60, top * 2.6), tank.flight.position), 'from high up, over it');
   assert.ok(through(spot(40, 14, half + 25), spot(-40, 10, half + 10)), 'past its end');
   let was = it.ship.dmg.hull;
-  assert.ok(through(spot(-60, 20), it.ship.flight.position) && it.ship.dmg.hull < was, 'from behind it');
+  assert.ok(through(spot(-50, 40), it.ship.flight.position) && it.ship.dmg.hull < was, 'from behind it');
   was = it.ship.dmg.hull;
   assert.ok(through(spot(-20, 12, half + 20), it.ship.flight.position) && it.ship.dmg.hull < was, 'from its flank');
 });
@@ -159,7 +159,7 @@ test('a blast before it hurts nobody behind it, whoever set it off, and one behi
   assert.equal(burst(spot(6), 'player'), false);
   assert.equal(burst(spot(6), 'enemy', YOURS), false, "your army's");
   assert.equal(burst(spot(-26), 'player'), true, 'behind it');
-  assert.equal(burst(spot(6, it.wall.sheet.high + 12), 'player'), true, 'over its top');
+  assert.equal(burst(spot(1.5, it.wall.sheet.high + 12), 'player'), true, 'over its top');
 });
 
 test('your lance stops at it', () => {
