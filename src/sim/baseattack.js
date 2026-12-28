@@ -7,6 +7,7 @@ import { LANDINGS } from '../gen/baseplan.js';
 import { seedFor } from '../gen/scene.js';
 import { DEFENCES, SCHOOL, breakAt, keysOf, levelOf, onDuty, placeOf, standingOf, thingAt } from './base.js';
 import { UP_MOST } from './baseships.js';
+import { battlePay } from './bosspay.js';
 import { CAPITALS } from './capitalraid.js';
 
 /** An attack comes from this sector of a run on, for what was done from sector HURT_FROM on. */
@@ -18,30 +19,90 @@ export const isBaseFight = (mix) => mix?.kind === BASE_MIX.kind;
 const NO_WARSHIP = new Set(['devilfish', 'ovarch', 'droneswarm']);
 const NAVIES = Object.keys(CAPITALS);
 
-/** The dropships that come over sector `s` (its place on the curve), and the most there ever are. */
-export const drops = (s) => Math.min(DROPS_MOST, Math.max(1, 3 + Math.floor((s - 4) / 2)));
-export const DROPS_MOST = 5; // most of them land, each with three to fight: more than this and the tower goes
-/** The force of an attack at `s`, what it breaks with nobody to meet it: it grows on where its dropships no longer do. */
-export const forceAt = (s) => 2 * Math.min(8, Math.max(1, 4 + Math.floor((s - 4) / 2)));
-
+/** The first sector with sieges, and with the largest assaults. */
+const SIEGE_FROM = 8;
+/** An assault's dropships from sector SIEGE_FROM on, in whatever sector… */
+export const ASSAULT_DROPS = 6;
+/** …and over sector `s` (its place on the curve). */
+const assaultDrops = (s) => (s < SIEGE_FROM ? Math.max(1, 3 + Math.floor((s - 4) / 2)) : ASSAULT_DROPS); // most of them land, each with three to fight
 /**
- * The navy the sector just cleared, `done`, hurt so badly that it comes for your base, or null: the one whose warship `boss` was
- * downed where it holds or attacks, whose `capital` was crippled, or that lost a fleet battle (`beaten`). Never your own (`side`);
- * the Bloom does not come: it has nothing to land.
+ * The time in an attack of each size, in s: a wave ends `lasts` after its first dropship, or sooner with nothing of it left, then a `breath` before the next (waves.js); `next`: how long after a
+ * wave's first its second comes; `fliers`: between two groups of theirs.
  */
-export function angered({ sector, side, boss, territory, capital, beaten }) {
-  if (sector < HURT_FROM) return null;
-  const by = beaten ?? (capital ? NAVIES.find((n) => CAPITALS[n] === capital) : boss && !NO_WARSHIP.has(boss) ? territory?.sides[0] : null);
-  return NAVIES.includes(by) && by !== side ? by : null;
+export const PACE = Object.freeze({
+  raid: { lasts: 45, breath: 25, next: 10, fliers: [15, 20] }, assault: { lasts: 45, breath: 48, next: 19, fliers: [18, 25] }, siege: { lasts: 40, breath: 60, next: 15, fliers: [15, 22] },
+});
+/** A siege's dropships, in whatever sector. */
+export const SIEGE_DROPS = 9;
+/**
+ * The three sizes of attack (the ground war's design, section 13b), each at its PACE. `drops(s)`: the dropships over sector `s`; `force`, what skipping it meets, and `pay`, of an assault's; `waves(n)`:
+ * how many waves `n` of them come in, the later ones the larger; `always`: whether fliers come in a breath too; `light`: tanks and flak tanks alone, on two landing grounds; `minutes(s)`: about how long it
+ * takes a middling pilot, for its card.
+ */
+export const SIZES = Object.freeze({
+  raid: { name: 'Raid on', drops: (s) => Math.max(2, Math.ceil(assaultDrops(s) / 2)), force: 0.5, pay: 0.6, waves: (n) => (n < 3 ? 1 : 2), ...PACE.raid, always: true, light: true, minutes: () => 2 },
+  assault: { name: 'Assault on', drops: assaultDrops, force: 1, pay: 1, waves: () => 3, ...PACE.assault, minutes: (s) => (s < SIEGE_FROM ? 3 : 5) },
+  siege: { name: 'Siege of', drops: () => SIEGE_DROPS, force: 1.5, pay: 1.8, waves: () => 5, ...PACE.siege, minutes: () => 8 },
+});
+/** The dropships of an attack of `size` over sector `s`. */
+export const drops = (s, size = 'assault') => SIZES[size].drops(s);
+/** …and in waves, as waves.js takes them: a dropship a lot. */
+export function wavesOf(s, size) {
+  const n = drops(s, size), { next, waves } = SIZES[size], many = Math.min(n, waves(n));
+  return Array.from({ length: many }, (_, w) => Array.from({ length: Math.floor(n / many) + (many - w <= n % many ? 1 : 0) }, (_, i) => ({ count: 1, after: i * next })));
+}
+/** The most dropships that stand or fly at once: what a field has room for beside its fliers (world.js), and what a frame and a step are held to. */
+export const DROPS_MOST = 5;
+/** The force of an attack at `s`, what it breaks with nobody to meet it: it grows on where its dropships no longer do. */
+export const forceAt = (s, size = 'assault') => 2 * Math.min(8, Math.max(1, 4 + Math.floor((s - 4) / 2))) * SIZES[size].force;
+/** What an attack of `size` pays in sector `s`, in whole credits at ×1: an assault what a fleet battle does. */
+export const attackPay = (s, size = 'assault') => Math.round(battlePay(s) * SIZES[size].pay);
+/** The near landing grounds, by name, in an order drawn from `rng`: where an attack's waves come down first, in turn. */
+export function landingOrder(rng) {
+  const from = LANDINGS.filter(({ far }) => !far).map(({ id }) => id);
+  for (let i = from.length - 1; i > 0; i--) {
+    const j = rng.int(0, i);
+    [from[i], from[j]] = [from[j], from[i]];
+  }
+  return from;
 }
 
 /**
- * The sector the attack comes at for what was done in sector `n`: it has to gather first. Null where one may not come so soon, `quiet`
- * more sectors to be flown before the next: what you do in the quiet brings nothing.
+ * The navy the sector just cleared, `done`, was taken from or hurt in so that it comes for your base, or null: the one whose warship `boss` was
+ * downed where it holds or attacks, whose `capital` was crippled, that lost a fleet battle (`beaten`), or that holds the sector (`territory`). Never
+ * your own (`side`); the Bloom does not come: it has nothing to land.
  */
-export function comesAt(n, quiet) {
-  const at = Math.max(ATTACK_FROM, n + 2);
-  return at - n > quiet ? at : null;
+export function angered({ sector, side, boss, territory, capital, beaten }) {
+  if (sector < HURT_FROM) return null;
+  const downed = capital ? NAVIES.find((n) => CAPITALS[n] === capital) : boss && !NO_WARSHIP.has(boss) ? territory?.sides[0] : null;
+  return [beaten, downed, territory?.kind === 'rival' ? territory.sides[0] : null].find((by) => NAVIES.includes(by) && by !== side) ?? null;
+}
+
+/** The first sector the attack may come at for what was done in sector `n`: it has to gather first. */
+export const comesFrom = (n) => Math.max(ATTACK_FROM, n + 2);
+
+/** How far the front line is pushed towards the navy you fight (campaign.js, of 100) for its attacks to come oftener and larger. */
+export const PUSHED = 25;
+/** By the sector it is, from the `from`th on: the chance in 100 that an attack still owed comes at it, and the shares in 100 of the three sizes; and, the last row, with the line pushed from the start. */
+const ODDS = Object.freeze([
+  { from: 5, comes: 45, pushed: 65, sizes: { raid: 40, assault: 60, siege: 0 } }, { from: 8, comes: 65, pushed: 90, sizes: { raid: 35, assault: 40, siege: 25 } }, { from: 11, comes: 90, pushed: 90, sizes: { raid: 20, assault: 40, siege: 40 } },
+]);
+const rowAt = (k) => Math.max(0, ODDS.findLastIndex(({ from }) => k >= from));
+/**
+ * Whether the attack owed to the run from `seed` (`wrath`: `{ by, at }`, who comes and the first sector it may come at) comes at sector `k`, `quiet` sectors of peace left when it is asked, a sector before; `line`: how
+ * far the front is pushed. Drawn on a fork of its own, a sector ahead, so that your Radar station can tell of it.
+ */
+export function comesNext({ seed, k, wrath, quiet, line }) {
+  if (!wrath || wrath.at > k || quiet > 0) return false;
+  const { comes, pushed } = ODDS[rowAt(k)];
+  return createRng(hashSeed(seed, 'base attack comes', k)).chance((line >= PUSHED ? pushed : comes) / 100);
+}
+/** The size of an attack at sector `k`, by the sector and the line (`line`): the first of a save (`last`, the size of the one before, is null) is a raid, and no siege follows a siege. */
+export function drawSize(rng, k, { line = 0, last = null } = {}) {
+  if (last === null) return 'raid';
+  const { raid, assault, siege } = ODDS[Math.min(ODDS.length - 1, rowAt(k) + (line >= PUSHED ? 1 : 0))].sizes, big = k >= SIEGE_FROM && last !== 'siege' ? siege : 0;
+  const x = rng.range(0, raid + assault + siege);
+  return x < raid ? 'raid' : x < raid + big ? 'siege' : 'assault';
 }
 
 /** Whether anything you bought is whole at `base`: the store and the reserve too, or an empty base with a full store would never be attacked. */
@@ -60,30 +121,26 @@ const asBuilt = (_drawn) => GROUND;
 
 /**
  * The attack's card beside a route's, whole, for the run from `seed` at sector `k`, its place on the curve `curve`: going there is that
- * sector. Its `fight`: who comes, where it is fought, how many dropships, on
- * which landing grounds in turn, and the seed it is settled by if nobody flies it.
+ * sector. `line`: how far the front is pushed; `last`: the size of the attack before (see drawSize). Its `fight`: who comes, of what size, where it is fought, how many dropships, about how many minutes it takes, on
+ * which landing grounds each wave comes down first, in turn, and the seed it is settled by if nobody flies it.
  */
-export function attackCard({ seed, k, curve, by }) {
+export function attackCard({ seed, k, curve, by, line = 0, last = null }) {
   const own = hashSeed(seed, 'base attack', k), rng = createRng(own), { kind, first } = asBuilt(drawKind(rng.fork('kind'), k));
-  const from = LANDINGS.map(({ id }) => id), order = rng.fork('landings');
-  for (let i = from.length - 1; i > 0; i--) {
-    const j = order.int(0, i);
-    [from[i], from[j]] = [from[j], from[i]];
-  }
+  const size = drawSize(rng.fork('size'), k, { line, last }), from = landingOrder(rng.fork('landings')).slice(0, SIZES[size].light ? 2 : undefined);
   return {
     index: 'base', sectorSeed: seedFor('belt', own), environment: 'belt', planet: true, biome: null, boss: null, twist: null, capital: null, battle: null, spaceWaves: null,
     leg: kind === 'ground' || first === 'ground' ? 'surface' : 'space', mix: BASE_MIX, territory: Object.freeze({ kind: 'open', sides: Object.freeze([by]) }),
-    fight: { by, kind, first, drops: drops(curve), force: forceAt(curve), from, seed: own },
+    fight: { by, size, kind, first, drops: drops(curve, size), force: forceAt(curve, size), minutes: SIZES[size].minutes(curve), from, seed: own },
   };
 }
 
-/** What `base`'s Radar station tells of `fight` as it is offered: who; from level I how many dropships; from II the landing grounds, in turn. */
-export function knownOf(base, { by, drops: n, from }) {
+/** What `base`'s Radar station tells of `fight` as it is offered: who, of what size and how long; from level I how many dropships; from II the landing grounds, in turn. */
+export function knownOf(base, { by, size, minutes, drops: n, from }) {
   const radar = levelOf(base, 'radar');
-  return { by, ...(radar >= 1 && { drops: n }), ...(radar >= 2 && { from }) };
+  return { by, size, minutes, ...(radar >= 1 && { drops: n }), ...(radar >= 2 && { from }) };
 }
-/** The navy `base`'s Radar station sees coming, at level III, a sector before its attack is offered at the warp to sector `k` (`wrath`: the run's), or null. */
-export const seenSooner = (base, wrath, k) => (wrath?.at === k + 1 && levelOf(base, 'radar') >= 3 && worthTaking(base) ? wrath.by : null);
+/** The navy `base`'s Radar station sees coming, at level III, a sector before its attack is offered at the warp to sector `k` (`run`'s `wrath` and `due`), or null. */
+export const seenSooner = (base, { wrath, due }, k) => (wrath && due === k + 1 && levelOf(base, 'radar') >= 3 && worthTaking(base) ? wrath.by : null);
 
 const BIG = new Set(['battery', 'flakbattery', 'rocketcarrier', 'beamtower', 'generator']);
 const BY_LEVEL = Object.freeze([0, 1, 1.25, 1.5]), ARMOUR = Object.freeze([0, 0, 2, 3]);

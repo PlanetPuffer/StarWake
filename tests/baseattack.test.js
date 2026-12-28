@@ -3,8 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
-import { ATTACK_FROM, drawBroken, drops, drawKind, forceAt, guardOf, knownOf, seenSooner, settleAlone, worthTaking } from '../src/sim/baseattack.js';
-import { DEFENCES, QUIET, breakAt, brokenIn, fall, fixAll, keysOf, mergeBase, newBase, onDuty, placeOf, thingAt, tryAct } from '../src/sim/base.js';
+import { ATTACK_FROM, PUSHED, SIZES, attackCard, comesNext, drawBroken, drawSize, drops, drawKind, forceAt, guardOf, knownOf, seenSooner, settleAlone, worthTaking } from '../src/sim/baseattack.js';
+import { ATTACKS, BETWEEN, DEFENCES, QUIET, breakAt, brokenIn, fall, fixAll, keysOf, mergeBase, newBase, onDuty, placeOf, thingAt, tryAct } from '../src/sim/base.js';
 import { STAND_HULL, standsOf } from '../src/sim/basestands.js';
 import { BATTLE_MIX } from '../src/sim/battleroute.js';
 import { BOSS_DRAW, advanceRun, atWarp, attackBeside, createRun, endRun, heldToTell, isOrdinary, leavingLoses, mergeSummary, restartSector, routeCards, sectorOptions } from '../src/sim/run.js';
@@ -16,7 +16,7 @@ import { BASES, LENGTHS, PILOTS, pace, skippedAt, withYard, worthOf } from './ba
 
 const NAVY = { compact: 'hegemony', hegemony: 'compact', bloom: 'compact', null: 'hegemony' };
 const SIDES = ['compact', 'hegemony', 'bloom', null];
-const USUAL = BASES.usual;
+const USUAL = { ...BASES.usual, last: 'raid' }; // (attacked before: the first of a save is a raid)
 
 /** The fight over your base in a stood-in sim, as the world has it: it is the ground fight too. */
 const fought = (fight) => ({ baseFight: fight, groundFight: fight });
@@ -37,16 +37,19 @@ function on(run, sim = over(), { pick = (cards) => cards[0], plain = true } = {}
   return plain && !next.fight ? { ...next, ...PLAIN } : next;
 }
 const defend = (cards, attack) => attack;
+/** `run`, somebody owed an attack on its base, with the draw kept that it comes at the next sector. */
+const coming = (run) => { assert.ok(run.wrath); return { ...run, due: run.sector + 1 }; };
 
-test('a warship boss of a navy not yours, a capital crippled or a battle won brings that navy; nothing else does', () => {
+test('a sector taken from a navy not yours, a warship boss of its, a capital crippled or a battle won brings it; nothing else does', () => {
   for (const side of SIDES) for (const by of ['compact', 'hegemony']) if (by !== side) {
     for (const kind of ['rival', 'border', 'yours']) assert.deepEqual(on(at(4, { side, territory: { kind, sides: [by] } })).wrath, { by, at: 6 }, `${side} hurt ${by}`);
     assert.deepEqual(on(at(8, { side, boss: null, capital: { compact: 'meridian', hegemony: 'bastion' }[by] })).wrath, { by, at: 10 });
     assert.deepEqual(on(at(8, { side, mix: BATTLE_MIX, battle: { rival: by } }), over({ battleOver: 'won' })).wrath, { by, at: 10 });
   }
   const none = (run, sim) => assert.equal(on(run, sim).wrath, null);
-  for (const boss of Object.keys(BOSS_DRAW)) (['devilfish', 'ovarch', 'droneswarm'].includes(boss) ? none(at(5, { boss })) : assert.ok(on(at(5, { boss })).wrath, boss));
-  none(at(5, { boss: null }));                                     // no boss
+  for (const boss of Object.keys(BOSS_DRAW)) { const run = at(5, { boss, territory: { kind: 'border', sides: ['hegemony'] } }); if (['devilfish', 'ovarch', 'droneswarm'].includes(boss)) none(run); else assert.ok(on(run).wrath, boss); }
+  assert.deepEqual(on(at(5, { boss: null })).wrath, { by: 'hegemony', at: 7 }, 'a sector it held, cleared');
+  for (const kind of ['border', 'yours', 'open']) none(at(5, { boss: null, territory: { kind, sides: ['hegemony'] } }));
   none(at(2));                                                     // too early
   none(at(5), over({ cleared: false }));                           // not cleared
   none(at(5, { by: 'rogue' }));
@@ -56,25 +59,30 @@ test('a warship boss of a navy not yours, a capital crippled or a battle won bri
   none(at(8, { capital: 'hiveark', boss: null, territory: { kind: 'rival', sides: ['bloom'] } }));
 });
 
-test('it comes a sector later, never before sector 5, one at a time, and never within six sectors flown of the last', () => {
+test('it waits from two sectors on, never before sector 5, till it comes; one at a time, and two sectors at least between two', () => {
   assert.equal(on(at(3)).wrath.at, ATTACK_FROM);
-  let run = on(at(4));
-  assert.equal(atWarp(run, over()).attack.fight.by, 'hegemony', 'offered as sector 6 is chosen');
   const early = atWarp(at(4), over());
   assert.equal(early.attack, null, 'not at the warp of the sector that brought it');
-  assert.deepEqual(early.wrath, { by: 'hegemony', at: 6 }, 'where a Radar station III sees it already');
-  run = on({ ...run, boss: 'dreadnought', territory: { kind: 'rival', sides: ['hegemony'] } });
-  assert.equal(run.sector, 6);
-  assert.equal(run.wrath, null, 'what is done meanwhile brings no second');
-  assert.equal(run.base.quiet, QUIET);
-  for (let s = 6; s < 10; s++) {
-    run = on({ ...run, boss: 'carrier', territory: { kind: 'rival', sides: ['hegemony'] } });
-    assert.equal(run.wrath, null, `nor what is done in the quiet, in sector ${s}`);
+  assert.deepEqual(early.wrath, { by: 'hegemony', at: 6 });
+  assert.deepEqual(new Set(Array.from({ length: 30 }, (_, seed) => atWarp(at(4, { seed }), over()).due)), new Set([null, 6]), 'drawn at that warp, for the sector after the next');
+  let run = coming(on(at(4)));
+  assert.equal(atWarp(run, over()).attack.fight.by, 'hegemony', 'offered as sector 6 is chosen');
+  run = on({ ...run, territory: { kind: 'rival', sides: ['hegemony'] } });
+  assert.deepEqual([run.sector, run.wrath, run.due, run.base.quiet, run.base.last], [6, null, null, BETWEEN, SIZES[run.base.last] && run.base.last], 'skipped: what is done meanwhile brings no second');
+  run = on({ ...run, territory: { kind: 'rival', sides: ['hegemony'] } });
+  assert.deepEqual([run.wrath, run.due], [{ by: 'hegemony', at: 8 }, null], 'what you do in the quiet counts');
+  // Over many runs that take ground from it in every sector: never two in three, and one owed waits, past the sector it may first come at, till it does.
+  let waited = 0;
+  for (let seed = 0; seed < 60; seed++) {
+    let r = { ...at(3, { seed }) }, last = -9;
+    for (let k = 4; k < 16; k++) {
+      const owed = r.wrath;
+      r = on({ ...r, territory: { kind: 'rival', sides: ['hegemony'] } });
+      if (r.held) { assert.ok(k - last > BETWEEN, `seed ${seed}: at ${last} and ${k}`); assert.ok(k >= owed.at && k >= ATTACK_FROM); if (k > owed.at) waited++; last = k; } else if (owed) assert.deepEqual(r.wrath, owed, 'the first stands');
+    }
+    assert.ok(last > 0);
   }
-  assert.deepEqual([run.sector, run.base.quiet], [10, 2]);
-  run = on({ ...run, boss: 'carrier', territory: { kind: 'rival', sides: ['hegemony'] } });
-  assert.deepEqual([run.wrath, run.base.quiet], [{ by: 'hegemony', at: 12 }, 1], 'six sectors on from the one before');
-  assert.ok(atWarp(run, over()).attack);
+  assert.ok(waited > 20, `${waited} waited`);
   // …counted over runs: a sector you die in is one, the one the tower fell in is none.
   const died = endRun({ ...at(2), base: { ...USUAL, quiet: 4, fell: 'hegemony' } }, over({ cleared: false }), startingProgress(1)).progress.base;
   assert.deepEqual([died.quiet, died.fell], [3, 'hegemony']);
@@ -82,33 +90,33 @@ test('it comes a sector later, never before sector 5, one at a time, and never w
 });
 
 test('never while nothing you bought stands', () => {
-  const offered = (base) => atWarp(on(at(4, { base })), over()).attack;
+  const offered = (base) => atWarp(coming(on(at(4, { base }))), over()).attack;
   assert.equal(offered(newBase()), null, 'the two guns given are not bought');
   assert.equal(offered(fall({ ...USUAL, quiet: 0 }, 'hegemony')), null);
   assert.ok(offered(baseWith({}, { wall: 1 })));
-  assert.equal(on(on(at(4, { base: newBase() }))).wrath, null, 'and it does not wait for you to build');
+  assert.ok(on(coming(on(at(4, { base: newBase() })))).wrath, 'and it waits till there is something');
   assert.equal(on(at(4, { base: null })).wrath, null, 'a run with no base of its own');
 });
 
 test('its card is whole, and going is the next sector: a step on the curve, the war unmoved, nothing of the route counting it', () => {
   for (const side of SIDES) for (let seed = 0; seed < 12; seed++) {
-    const run = { ...on(at(6, { side, seed })), bossless: 1, lastPlanet: 5, lastBattle: 0, planet: false }, cards = routeCards(run);
+    const run = { ...coming(on(at(6, { side, seed }))), bossless: 1, lastPlanet: 5, lastBattle: 0, planet: false }, cards = routeCards(run);
     const attack = attackBeside(atWarp(run, over()), cards);
     assert.deepEqual({ ...attack, sectorSeed: 0, fight: 0 }, {
       index: 'base', sectorSeed: 0, environment: 'belt', planet: true, biome: null, boss: null, twist: null, capital: null, battle: null, spaceWaves: null, leg: 'surface',
       battleOffered: cards[0].battleOffered, mix: { kind: 'base' }, territory: { kind: 'open', sides: [NAVY[side]] }, fight: 0,
     });
     assert.equal(environmentOf(attack.sectorSeed), 'belt');
-    const { by, kind, first, drops: n, from } = attack.fight;
-    assert.deepEqual([by, kind, first, n], [NAVY[side], 'ground', null, drops(8)]);
-    assert.deepEqual([...from].sort(), ['east', 'north', 'west']);
+    const { by, size, kind, first, drops: n, from } = attack.fight;
+    assert.deepEqual([by, kind, first, n], [NAVY[side], 'ground', null, drops(8, size)]);
+    assert.ok(new Set(from).size === (size === 'raid' ? 2 : 3) && from.every((id) => ['east', 'north', 'west'].includes(id)));
     assert.deepEqual(attackBeside(atWarp(run, over()), cards), attack, 'the same whenever it is asked');
 
     const next = on(run, over(), { pick: defend });
     assert.deepEqual([next.sector, next.curveLag, next.leg, next.planet, next.fight, next.route.at(-1)], [8, 0, 'surface', true, attack.fight, 'base']);
     assert.deepEqual([next.bossless, next.lastPlanet, next.snared, next.deadShip, next.lastDuel], [1, 5, false, false, 0]);
     assert.equal(isOrdinary(next), false);
-    assert.deepEqual([next.wrath, next.base.quiet], [null, QUIET]);
+    assert.deepEqual([next.wrath, next.due, next.base.quiet, next.base.last], [null, null, BETWEEN, size]);
     const after = on({ ...next, lastPlanet: 0 }, over(fought({ settle: () => ({ by, fell: false, broken: 0, base: next.base }) })), { plain: false });
     assert.equal(after.lastPlanet, 0, 'no planet of the route');
     assert.equal(after.fight, null);
@@ -119,7 +127,7 @@ test('its card is whole, and going is the next sector: a step on the curve, the 
 });
 
 test('the sector is made of your base as the run has it, the attacker\'s ships over it', () => {
-  const next = on(on(at(6)), over(), { pick: defend }), { surface, sector } = sectorOptions(next);
+  const next = on(coming(on(at(6))), over(), { pick: defend }), { surface, sector } = sectorOptions(next);
   assert.deepEqual(surface, { biome: 'base' });
   assert.deepEqual(sector.fight, { ...next.fight, base: next.base });
   const sim = createSim(sectorOptions(next));
@@ -140,8 +148,8 @@ test('no draw of any other card moves: a run whose attacks are all skipped flies
       const card = cards[(seed + k) % cards.length];
       run = advanceRun(r, sim, card);
       bare = advanceRun(bare, sim, card);
-      const { base, wrath, held, yardMended, ...rest } = run;
-      assert.deepEqual({ ...rest, base: null, wrath: null, held: null, yardMended: null }, bare);
+      const { base, wrath, due, held, yardMended, ...rest } = run;
+      assert.deepEqual({ ...rest, base: null, wrath: null, due: null, held: null, yardMended: null }, bare);
     }
   }
   assert.ok(skipped > 40, `${skipped} skipped`);
@@ -160,15 +168,24 @@ test('ground, both or space, both from sector 7: drawn on its own fork; till the
   assert.ok(Math.abs(firsts.space / (firsts.space + firsts.ground) - 0.5) < 0.04);
 });
 
+test("an attack's card says about how long it takes, by its place on the curve as its dropships are: an assault longer from 8 on, where it brings six", () => {
+  const told = {};
+  for (const curve of [7, 8]) for (let seed = 0; seed < 40; seed++) {
+    const { size, minutes, drops: n } = attackCard({ seed, k: 8, curve, by: 'compact', last: 'raid' }).fight;
+    told[`${size} ${curve}`] = [minutes, n];
+  }
+  assert.deepEqual(told, { 'raid 7': [2, 2], 'assault 7': [3, 4], 'siege 7': [8, 9], 'raid 8': [2, 3], 'assault 8': [5, 6], 'siege 8': [8, 9] });
+});
+
 test('what the radar station knows', () => {
-  const fight = { by: 'compact', kind: 'ground', first: null, drops: 5, from: ['east', 'north', 'west'] }, radar = (level, broken = false) => ({ ...newBase(), lots: level ? { l1: { id: 'radar', level, broken } } : {} });
-  assert.deepEqual(knownOf(radar(0), fight), { by: 'compact' });
-  assert.deepEqual(knownOf(radar(1), fight), { by: 'compact', drops: 5 });
-  assert.deepEqual(knownOf(radar(2), fight), { by: 'compact', drops: 5, from: fight.from });
-  assert.deepEqual(knownOf(radar(3, true), fight), { by: 'compact' }, 'broken, nothing');
-  const wrath = { by: 'compact', at: 8 };
+  const fight = { by: 'compact', size: 'assault', minutes: 5, kind: 'ground', first: null, drops: 5, from: ['east', 'north', 'west'] }, radar = (level, broken = false) => ({ ...newBase(), lots: level ? { l1: { id: 'radar', level, broken } } : {} });
+  assert.deepEqual(knownOf(radar(0), fight), { by: 'compact', size: 'assault', minutes: 5 });
+  assert.deepEqual(knownOf(radar(1), fight), { by: 'compact', size: 'assault', minutes: 5, drops: 5 });
+  assert.deepEqual(knownOf(radar(2), fight), { by: 'compact', size: 'assault', minutes: 5, drops: 5, from: fight.from });
+  assert.deepEqual(knownOf(radar(3, true), fight), { by: 'compact', size: 'assault', minutes: 5 }, 'broken, nothing');
+  const wrath = { wrath: { by: 'compact', at: 7 }, due: 8 };
   assert.deepEqual([6, 7, 8].map((k) => seenSooner(radar(3), wrath, k)), [null, 'compact', null], 'the warp before the one it is offered at');
-  assert.deepEqual([seenSooner(radar(2), wrath, 7), seenSooner(radar(3), null, 7), seenSooner(radar(3, true), wrath, 7)], [null, null, null]);
+  assert.deepEqual([seenSooner(radar(2), wrath, 7), seenSooner(radar(3), { wrath: wrath.wrath, due: null }, 7), seenSooner(radar(3, true), wrath, 7)], [null, null, null]);
 });
 
 // ---------- skipped ----------
@@ -176,7 +193,7 @@ test('what the radar station knows', () => {
 test('skipped, the base fights by itself: the same result every time, some of it broken, the tower never down, and the run is told', () => {
   let broke = 0;
   for (let seed = 0; seed < 60; seed++) {
-    const run = on(at(4 + (seed % 8), { seed, side: SIDES[seed % 4] })), a = on(run), b = on(run, over(), { pick: (cards) => cards.at(-1) });
+    const run = coming(on(at(4 + (seed % 8), { seed, side: SIDES[seed % 4] }))), a = on(run), b = on(run, over(), { pick: (cards) => cards.at(-1) });
     assert.deepEqual([a.base, a.held], [b.base, b.held], 'whichever way you went');
     const gone = keysOf(a.base).filter((k) => thingAt(a.base, k).broken);
     assert.deepEqual(a.held, { by: run.wrath.by, fell: false, broken: gone.length });
@@ -191,7 +208,7 @@ test('skipped, the base fights by itself: the same result every time, some of it
 });
 
 test('the run ended with an attack offered has skipped it; one still on its way is over with the run', () => {
-  const progress = { ...startingProgress(1), base: { ...USUAL, starts: 2 } }, run = on(at(5));
+  const progress = { ...startingProgress(1), base: { ...USUAL, starts: 2 } }, run = coming(on(at(5)));
   const skipped = on(run), quit = endRun(atWarp(run, over()), over(), progress);
   assert.deepEqual(quit.progress.base, { ...skipped.base, starts: 2 }, 'what breaks is what breaks either way');
   assert.deepEqual(quit.summary.base, skipped.held);
@@ -202,15 +219,15 @@ test('the run ended with an attack offered has skipped it; one still on its way 
 });
 
 test('what a fight over it broke is kept, and its fall', () => {
-  const progress = { ...startingProgress(1), base: USUAL }, run = on(on(at(5)), over(), { pick: defend }), { by } = run.fight;
+  const progress = { ...startingProgress(1), base: USUAL }, run = on(coming(on(at(5))), over(), { pick: defend }), { by } = run.fight;
   const hurt = breakAt(breakAt(run.base, 'i2'), 'wall1');
   const left = (settled, sim = {}) => over({ cleared: false, ...fought({ over: null, towerShare: () => 1, settle: () => ({ by, ...settled }), ...sim }) });
   const won = left({ fell: false, broken: 3, base: hurt }, { over: 'won' });
   won.cleared = true;
   const next = on(run, won), kept = { ...hurt, yard: { cleared: 1, next: null } }; // the sector you hold it in is one cleared, for its yard
-  assert.deepEqual([next.base, next.held], [{ ...kept, quiet: QUIET - 1 }, null], 'told as it was won, so not again');
+  assert.deepEqual([next.base, next.held], [{ ...kept, quiet: BETWEEN - 1 }, null], 'told as it was won, so not again');
   assert.deepEqual(atWarp(run, won).base, kept, 'and shown at the warp already');
-  assert.deepEqual(endRun(run, won, progress).progress.base, { ...kept, quiet: QUIET - 1 });
+  assert.deepEqual(endRun(run, won, progress).progress.base, { ...kept, quiet: BETWEEN - 1 });
 
   const down = endRun(run, left({ fell: true, broken: 3, base: fall(hurt, by) }), progress);
   assert.deepEqual([down.progress.base.quiet, down.progress.base.fell, down.summary.base], [QUIET, by, { by, fell: true, broken: 3 }], 'six whole sectors more');
@@ -219,12 +236,12 @@ test('what a fight over it broke is kept, and its fall', () => {
 });
 
 test('leaving a fight over your base loses the tower only while it is under half', () => {
-  const run = on(on(at(5)), over(), { pick: defend }), sim = (share, ended = null) => ({ ...over({ cleared: false }), ...fought({ over: ended, towerShare: () => share }) });
+  const run = on(coming(on(at(5))), over(), { pick: defend }), sim = (share, ended = null) => ({ ...over({ cleared: false }), ...fought({ over: ended, towerShare: () => share }) });
   assert.deepEqual([leavingLoses(run, sim(0.49)), leavingLoses(run, sim(0.5)), leavingLoses(run, sim(0.3, 'won'))], [true, false, false]);
 });
 
 test('held, it pays as any sector does with 2 of standing and 1 more', () => {
-  const run = on(on(at(5)), over(), { pick: defend }), sim = (ended) => over({ cleared: ended === 'won', ...fought({ over: ended, towerShare: () => 1, settle: () => ({ by: 'hegemony', fell: false, broken: 0, base: run.base }) }) });
+  const run = on(coming(on(at(5))), over(), { pick: defend }), sim = (ended) => over({ cleared: ended === 'won', ...fought({ over: ended, towerShare: () => 1, settle: () => ({ by: 'hegemony', fell: false, broken: 0, base: run.base }) }) });
   const progress = startingProgress(1), won = endRun(run, sim('won'), progress).summary, left = endRun(run, sim(null), progress).summary;
   assert.equal(won.standing.gained - left.standing.gained, 3);
   assert.equal(won.mastery[0].gained - left.mastery[0].gained, 2);
@@ -260,24 +277,42 @@ test('no order of being attacked, skipping, falling, fixing, salvaging and reloa
   }
 });
 
-test('skipping breaks what the design\'s table says, and fixing it costs no more on average than defending would have paid, with any base', () => {
-  for (const [name, base] of Object.entries(BASES)) for (const s of [5, 8, 12, 14]) {
-    const r = skippedAt(base, s, 400);
-    assert.ok(r.fixing <= r.pay, `${name}, sector ${s}: ${Math.round(r.fixing)} against ${r.pay}`);
-    assert.ok(Math.abs(r.broken - Math.min(r.rule, Math.ceil(r.stands / 2))) < 0.35, `${name}, sector ${s}: ${r.broken} broken, ${r.rule} by the rule`);
+test('skipping breaks what the design\'s table says of each size, and fixing a raid or an assault costs no more on average than defending would have paid, with any base', () => {
+  for (const [name, base] of Object.entries(BASES)) for (const s of [5, 8, 12, 14]) for (const size of ATTACKS) {
+    if (size === 'siege' && s < 8) continue;
+    const r = skippedAt(base, s, size, 400);
+    assert.ok(r.fixing <= r.pay || size === 'siege', `${name}, sector ${s}, ${size}: ${Math.round(r.fixing)} against ${r.pay}`);
+    assert.ok(Math.abs(r.broken - Math.min(r.rule, Math.ceil(r.stands / 2))) < 0.35, `${name}, sector ${s}, ${size}: ${r.broken} broken, ${r.rule} by the rule`);
   }
+  for (const [name, s, want] of [['usual', 8, [1.0, 3.4, 6.7]], ['usual', 12, [1.7, 5.5, 10.6]], ['full', 8, [0.3, 1.1, 2.3]], ['full', 12, [0.5, 1.9, 4.0]]]) ATTACKS.forEach((size, i) => assert.ok(Math.abs(skippedAt(BASES[name], s, size, 1).rule - want[i]) < 0.15, `${name} ${s} ${size}: ${skippedAt(BASES[name], s, size, 1).rule}`));
 });
 
-test('how often it comes: about one sector in 10, half the ordinary runs, never oftener than one in six; and all skipped and paid for takes a small part of what is earned', () => {
-  const sum = (length, base, fix) => PILOTS.map((side) => pace({ side, base, length, runs: 60, fix })).reduce((a, b) => Object.fromEntries(Object.keys(a).map((k) => [k, a[k] + b[k]])));
-  for (const [length, from, to, seen] of [[LENGTHS.newer, 11, 17, 0.41], [LENGTHS.ordinary, 9.5, 13.5, 0.6], [LENGTHS.long, 8, 11, 0.94]]) {
-    const t = sum(length, BASES.usual), every = t.sectors / t.attacks;
-    assert.ok(every > from && every < to, `runs of ${length}: one in ${every.toFixed(1)}`);
-    assert.ok(Math.abs(t.seen / PILOTS.length - seen) < 0.1, `seen in ${t.seen / PILOTS.length}`);
+test('the size: a raid first of all, by the sector and the line then, no siege before sector 8 nor after a siege', () => {
+  assert.deepEqual(Object.keys(SIZES), ATTACKS);
+  const N = 4000, share = (k, how) => { const n = { raid: 0, assault: 0, siege: 0 }; for (let i = 0; i < N; i++) n[drawSize(createRng(i), k, how)]++; for (const size of ATTACKS) n[size] *= 100 / N; return n; };
+  assert.deepEqual(share(12, {}), { raid: 100, assault: 0, siege: 0 });
+  for (const [k, how, want] of [
+    [5, {}, [40, 60, 0]], [7, {}, [40, 60, 0]], [8, {}, [35, 40, 25]], [11, {}, [20, 40, 40]], [14, {}, [20, 40, 40]],
+    [7, { line: PUSHED }, [35, 65, 0]], [8, { line: PUSHED }, [20, 40, 40]], [8, { line: PUSHED - 1 }, [35, 40, 25]], [12, { line: 90 }, [20, 40, 40]], [12, { last: 'siege' }, [20, 80, 0]],
+  ]) { const got = share(k, { last: 'raid', ...how }); ATTACKS.forEach((size, i) => assert.ok(Math.abs(got[size] - want[i]) < 3, `${k} ${JSON.stringify(how)}: ${JSON.stringify(got)}`)); }
+});
+
+test('the chance that one owed comes: 45, 65 and 90 in 100 from sectors 5, 8 and 11, 65 and 90 with the line pushed, and none in the quiet', () => {
+  const N = 4000, wrath = { by: 'compact', at: 5 }, chance = (k, line = 0, more = {}) => { let n = 0; for (let seed = 0; seed < N; seed++) n += comesNext({ seed, k, wrath, quiet: 0, line, ...more }) ? 100 / N : 0; return n; };
+  for (const [k, line, want] of [[5, 0, 45], [7, 0, 45], [8, 0, 65], [10, 0, 65], [11, 0, 90], [5, PUSHED, 65], [8, PUSHED, 90], [12, PUSHED, 90]]) assert.ok(Math.abs(chance(k, line) - want) < 3, `${k}, ${line}: ${chance(k, line)}`);
+  assert.deepEqual([chance(8, 0, { quiet: 1 }), chance(8, 0, { wrath: null }), chance(8, 0, { wrath: { by: 'compact', at: 9 } })], [0, 0, 0]);
+});
+
+test('how often it comes: 0.8 a run for those that end at sector 4 to 10, and 2 at 8 to 14, more with the line pushed, never more than one sector in three; and all skipped and paid for takes under 15 in 100 of what is earned', () => {
+  const sum = (length, base, more) => PILOTS.map((side) => pace({ side, base, length, runs: 60, ...more })).reduce((a, b) => Object.fromEntries(Object.keys(a).map((k) => [k, a[k] + b[k]])));
+  for (const [length, line, from, to] of [[LENGTHS.ordinary, 0, 0.65, 0.95], [LENGTHS.long, 0, 1.75, 2.25], [LENGTHS.ordinary, PUSHED, 0.8, 1.2], [LENGTHS.long, PUSHED, 1.9, 2.5]]) {
+    const t = sum(length, BASES.usual, { line }), each = t.attacks / (60 * PILOTS.length);
+    assert.ok(each > from && each < to, `runs of ${length}, line ${line}: ${each.toFixed(2)} a run`);
+    assert.ok(t.sectors / t.attacks >= 3);
   }
-  for (const [name, length] of [['usual', LENGTHS.newer], ['full', LENGTHS.ordinary]]) {
-    const t = sum(length, BASES[name], true);
-    assert.ok(t.fixing < 0.1 * t.earned, `${name}: ${t.fixing} of ${t.earned}`);
+  for (const [name, length] of [['usual', LENGTHS.newer], ['usual', LENGTHS.long], ['full', LENGTHS.ordinary]]) for (const line of [0, PUSHED]) {
+    const t = sum(length, BASES[name], { fix: true, line });
+    assert.ok(t.fixing < 0.15 * t.earned, `${name}, ${length}, line ${line}: ${t.fixing} of ${t.earned}`);
   }
 });
 
@@ -359,7 +394,7 @@ test('an attack never reaches the store nor the reserve, and what comes goes by 
     assert.ok(base.ships.every((s, i) => !s.broken || duty.includes(`ship${i}`)), `seed ${seed}`);
   }
   for (let seed = 0; seed < 20; seed++) {
-    const [a, b] = [rich, four].map((base) => atWarp(on(at(4 + (seed % 8), { seed, base })), over()).attack);
+    const [a, b] = [rich, four].map((base) => atWarp(coming(on(at(4 + (seed % 8), { seed, base: { ...base, last: 'raid' } }))), over()).attack);
     assert.ok(a);
     assert.deepEqual(a, b, 'card for card');
   }

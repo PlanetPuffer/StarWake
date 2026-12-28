@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { LANDINGS } from '../src/gen/baseplan.js';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { DEFENCES, fall, keysOf, thingAt } from '../src/sim/base.js';
-import { breaks, drawBroken, drops, guardOf } from '../src/sim/baseattack.js';
+import { DROPS_MOST, SIZES, attackPay, breaks, drawBroken, drops, guardOf, wavesOf } from '../src/sim/baseattack.js';
 import { FLIERS_MOST, ON_TOWER, RAIDS, VEHICLES_MOST, leftAtTower, towerFire } from '../src/sim/basefight.js';
 import { SPOTTED_FOR } from '../src/sim/spotted.js';
 import { battlePay } from '../src/sim/bosspay.js';
@@ -48,18 +48,75 @@ test("the fliers are the navy's whole roster at every sector: every role of its 
 
 test('never past eight fliers or twelve vehicles, all of them of the attacking navy, and every dropship of the table comes', () => {
   const seen = new Set();
-  for (const [by, sector, seed] of [['hegemony', 5, 1], ['compact', 8, 2], ['hegemony', 12, 3], ['compact', 14, 4]]) {
-    const sim = baseSim({ by, side: by === 'compact' ? 'hegemony' : 'compact', sector, seed, base: BASE_STATES.full }), f = sim.baseFight;
-    fly(sim, 420, { until: () => f.over, each: () => {
+  for (const [by, sector, seed, size = 'assault'] of [['hegemony', 5, 1], ['compact', 8, 2], ['hegemony', 12, 3], ['compact', 14, 4], ['hegemony', 12, 5, 'siege'], ['compact', 12, 6, 'raid']]) {
+    const sim = baseSim({ by, side: by === 'compact' ? 'hegemony' : 'compact', sector, seed, size, base: BASE_STATES.full }), f = sim.baseFight;
+    fly(sim, 720, { until: () => f.over, each: () => {
       f.stands.tower.dmg.hull = f.stands.tower.dmg.hullMax; // (it goes on till they have all come)
       if (sim.time > 240) slay(sim)();
       if (Math.round(sim.time / DT) % 1500 === 0) for (const e of f.fliers) kill(sim, e); // room for more of them
       assert.ok(f.fliers.length <= FLIERS_MOST && f.vehicles.length <= VEHICLES_MOST);
       for (const e of f.fliers) { seen.add(e.role); assert.ok(e.side === by && !e.ace, `${e.role} of ${e.side}`); }
     } });
-    assert.deepEqual([f.over, f.landings.length], ['won', drops(sector)]);
+    assert.deepEqual([f.over, f.landings.length], ['won', drops(sector, size)]);
   }
   assert.ok(seen.size >= 8, [...seen].join());
+});
+
+/** The attack of `size` over `sector` to its end, every foe slain once it has stood `lives` s: when each dropship set out and where to, what the comms told and when, and when fliers came. */
+function waved(size, sector, { base = BASE_STATES.full, lives = 40, seed = 3 } = {}) {
+  const sim = baseSim({ size, sector, seed, base }), f = sim.baseFight, out = { sim, sent: [], told: [], fliers: [], most: 0 }, met = new Set(), since = new Map();
+  fly(sim, 900, { until: () => f.over, each: () => {
+    f.stands.tower.dmg.hull = f.stands.tower.dmg.hullMax;
+    for (const g of f.guns.guns) g.ship.dmg.hull = g.ship.dmg.hullMax; // (what stands in reach of a ground stays so)
+    for (const k of f.landings.slice(out.sent.length)) out.sent.push({ t: sim.time, on: k.on.id });
+    for (const e of [...f.fliers, ...f.landings.map((k) => k.ship), ...f.vehicles.map((v) => v.ship)]) if (e.alive) { if (!since.has(e)) since.set(e, sim.time); if (sim.time - since.get(e) > lives) kill(sim, e); }
+    for (const e of f.fliers) if (!met.has(e)) { met.add(e); out.fliers.push(sim.time); }
+    out.most = Math.max(out.most, f.landings.filter((k) => k.ship.alive).length);
+  } }).filter((e) => e.type === 'waveNext').forEach((e) => out.told.push(e));
+  return out;
+}
+/** How many of the guns of `sim`'s base stand within `far` of landing ground `id`. */
+const coverOf = (sim, id, far = 380) => { const l = LANDINGS.find((o) => o.id === id); return sim.baseFight.guns.guns.filter(({ ship: { flight: { position: p } } }) => Math.hypot(p.x - l.x, p.z - l.z) < far).length; };
+test('it comes in waves as its size says, the first at 20 s, the rest of a wave behind on the quietest grounds but where the next begins; the comms tell of the next as the breath begins, and no flier comes in it', () => {
+  for (const [size, sector] of [['assault', 2], ['assault', 5], ['assault', 8], ['siege', 8], ['siege', 12]]) {
+    const { sim, sent, told, fliers, most } = waved(size, sector), waves = wavesOf(sector, size), { breath, next: soon } = SIZES[size], name = `${size} ${sector}`;
+    assert.equal(sim.baseFight.over, 'won', name);
+    assert.equal(sent.length, drops(sector, size));
+    assert.ok(Math.abs(sent[0].t - 20) < 0.5, `${name}: the first at ${sent[0].t}`);
+    assert.deepEqual(told.map((e) => e.n), waves.slice(1).map((_, w) => w + 2), name);
+    assert.ok(most <= DROPS_MOST);
+    let i = 0;
+    waves.forEach((lots, w) => {
+      const all = sent.slice(i, i + lots.length), first = i;
+      i += lots.length;
+      assert.equal(new Set(all.map((s) => s.on)).size, all.length, `${name}: two of a wave on one ground`);
+      assert.ok(!LANDINGS.find((l) => l.id === all[0].on).far);
+      for (const s of all.slice(1)) assert.ok(s.t - all[0].t >= soon - 0.1, `${name}: ${s.t - all[0].t} s after its first`);
+      const next = sent[i]?.on, most = Math.max(...all.slice(1).map((s) => coverOf(sim, s.on))), left = LANDINGS.filter((l) => l.id !== next && !all.some((s) => s.on === l.id));
+      assert.ok(all.every((s) => s.on !== next), `${name}: wave ${w + 2} begins where wave ${w + 1} came`);
+      if (next && sim.baseFight.broken.every((at) => !/^[iwos]\d/.test(at))) for (const l of left) assert.ok(coverOf(sim, l.id) >= most, `${name}: ${l.id} was quieter`);
+      if (w === 0) return;
+      assert.notEqual(all[0].on, sent[first - wavesOf(sector, size)[w - 1].length].on, `${name}: wave ${w + 1} from the side of the last`);
+      assert.deepEqual(told[w - 1].from, all.map((s) => s.on), 'told, by a Radar station at III, where');
+      assert.ok(fliers.every((t) => t > all[0].t || t < all[0].t - breath + 1), `${name}: fliers in the breath before wave ${w + 1}`);
+    });
+  }
+});
+
+test('a raid: tanks and flak tanks alone, on two near grounds, 10 s apart, and fliers all the while', () => {
+  const { sim, sent, fliers, told } = waved('raid', 12), kinds = new Set(sim.baseFight.landings.flatMap((k) => k.squad.map((v) => v.kind)));
+  assert.equal(sim.baseFight.over, 'won');
+  assert.deepEqual([...kinds].sort(), ['flaktank', 'tank']);
+  assert.ok(new Set(sent.map((s) => s.on)).size === 2 && sent.every((s) => !LANDINGS.find((l) => l.id === s.on).far));
+  assert.ok(Math.abs(sent[2].t - sent[1].t - SIZES.raid.next) < 0.5);
+  assert.equal(told.length, 1);
+  assert.ok(fliers.some((t) => t > sent[1].t - SIZES.raid.breath + 1 && t < sent[1].t), 'in the breath too');
+});
+
+test('the comms: which wave comes, and where to only where a Radar station at II told of it', () => {
+  assert.equal(messageFor({ type: 'waveNext', n: 2, from: null }, {}).news.text, 'SECOND WAVE');
+  assert.equal(messageFor({ type: 'waveNext', n: 5, from: ['north', 'north-east'] }, {}).news.text, 'FIFTH WAVE · NORTH AND NORTH-EAST');
+  assert.equal(waved('assault', 5, { base: BASE_STATES.fight }).told[0].from, null);
 });
 
 test('won with the last of them gone: the sector clears, the gate opens, and what you destroyed pays the other half', () => {
@@ -72,6 +129,16 @@ test('won with the last of them gone: the sector clears, the gate opens, and wha
   const force = sim.score - clear.boss - clear.bonus - typed(events, 'kill').reduce((n, e) => n + e.points, 0);
   assert.ok(Math.abs(force - pay / 2) <= 5 * drops(8), `${force} of ${pay / 2}`);
   assert.ok(events.every((e) => e.type !== 'towerDown'));
+});
+
+test('a raid pays 0.6 of an assault, a siege 1.8, as shared between the win and the force', () => {
+  const paid = (size) => { const sim = baseSim({ sector: 8, size }), events = fly(sim, 900, { until: () => sim.gate, each: slay(sim) }), [clear] = typed(events, 'sectorClear'); return { win: clear.boss, force: sim.score - clear.boss - clear.bonus - typed(events, 'kill').reduce((n, e) => n + e.points, 0) }; };
+  for (const [size, share] of [['raid', 0.6], ['siege', 1.8]]) {
+    const { win, force } = paid(size), half = 5 * Math.round(battlePay(8) * share);
+    assert.equal(attackPay(8, size), Math.round(battlePay(8) * share));
+    assert.equal(win, half);
+    assert.ok(Math.abs(force - half) <= 5 * drops(8, size), `${size}: ${force} of ${half}`);
+  }
 });
 
 test("what the base's own guns destroy counts for the win and pays nothing", () => {

@@ -926,3 +926,37 @@ The five rows of section 12 marked 1. Nothing seen or felt is changed: every sce
 - **`sim.groundFight`** beside `sim.baseFight`, for now the same thing. Besides the list in section 12 it answers `fell(ship)` and `step(dt)`, `holds(ship)` (is it of what is fought over), `solid`, `mark(ship)` (a hit of yours) and `takes(ship, source)` (what a hit of your side's guns is worth: since `base-ships` one of the base's own ships does another share than a gun, so the world asks for the share and not for a file).
 - **Who still asks `sim.baseFight`:** the tower's bar and the ships beside it, `leavingLoses`, the siege mortar's way over the tower, the taxiing ships and whose kill it was, "nothing hurts you once the tower is down", `clearBase`; and, against the table, `messages.js` (it says CAIRN), `view.js` (Cairn's own scene) and `main.js` (the debug key that attacks it).
 - **For the battle's PRs:** `hud.js` `attackLeft` says DEFEND CAIRN, `run.js` puts what `settle` gives under `base`, and a dropship or vehicle is known by `ofLanding`.
+
+### PR 16, attacks on Cairn in waves and in three sizes (ground-waves)
+
+- **`src/sim/waves.js`** is section 3d's rule alone: a list of waves, each of lots, handed `first`, `lasts`, `breath` and `share`, and who calls it says how much of theirs still stands and whether there is room.
+  A wave never ends while a lot of it is still to come, and one that is due but has no room is no breath. Cairn's hands it `share` 0: a wave ends with nothing of it left, or `lasts` after its first dropship. So the
+  48 seconds after the last is gone or some 100 after it came are one rule: an assault's `lasts` 45, `breath` 48. The front line hands it a third, 75 and 15 to 25.
+- **The first dropship of a wave** comes down on the three near grounds in turn; the other 19 seconds after it (15 in a siege; `next` in `PACE`), on the ground with the fewest standing guns within 380 of those left, chosen as the breath begins, so
+  that the comms tell the truth. A near ground may be the quietest one; never the one the next wave begins on, so that each wave comes from another side than the last. A raid takes the first two of its order in turn, 10 seconds apart.
+- **Radar II** tells, before the fight, where the first of each wave lands, and in the breath every ground of the next wave. More it cannot know: the quietest is chosen by what stands then.
+- **The far grounds stand further in than planned**: north-east (324, -463) and north-west (-212, -524), 310 off the wall, not 345: at the planned places the bare ground hung over the brink. Their ways do not join the
+  near ones': where two joined, squads of both at a whole wall drove into each other. Each has a breach of its own, 258, -115 in section 4 and -274, -99 in section 7. `vehicles.test.js` drives them as it does the others.
+- **A tank turns to a nearer open way in only with nobody where it would start** (`TURNS`), else it swung into the one beside it, **and never to one another squad's tanks go in by**, where it would wait behind them.
+- **No fliers in the breath**, but in a raid. Two raids of theirs on the base go with each wave from sector 7, one before it: as many in an assault as before, but three at sector 5, where it was two.
+- **At most five dropships stand or fly at once** (`DROPS_MOST`), not three: that is how it was before, for those that have landed stay and press the tower. No more than three are ever on their way down. A wave waits for room for them
+  as for its vehicles. The step is measured at a siege's fullest (`baseperf.test.js`), within its limit as it was.
+- **How many come.** Section 13a's table (4, 6 and 8 at sectors 5, 8 and 12) is from before the dropships' shields, when their number was cut. An assault keeps what came since, but for a sixth from sector 8 on: 3, 6 and 6, in three waves of two there. A raid has half, rounded up: 2,
+  3 and 3. A siege has 9 from sector 8 on, in five waves (1, 2, 2, 2, 2). The force a skipped attack is reckoned by is the table's still (8, 12 and 16; a raid half, a siege half as much again): what skipping breaks is 13b's table.
+- **The card** says `Raid on Cairn`, `Assault on Cairn` or `Siege of Cairn` under your base on the map, and then who, about how many minutes and what it pays (0.6, 1 and 1.8 of what a fleet battle does).
+- **Anger waits.** `run.wrath` is `{ by, at }`, `at` the first sector it may come at; `run.due` the sector it does come at, drawn at the warp into the one before; `base.quiet` is `QUIET` (6) after the tower's fall alone and `BETWEEN` (2)
+  after any other attack, `base.last` the last size. With nothing you own standing it is not offered, and waits. A save from before has no `last`, so its next attack is a raid.
+- **How often** (`basepace.mjs`, 800 runs a row): 0.8 attacks a run for those that end at sector 4 to 10 and 2.0 at 8 to 14; with the line pushed 1.0 and 2.2. Every one skipped and mended by the usual base: 5.6% and 10.0% of what
+  the runs earn, pushed 7.7% and 11.9%; with everything built, at 8 to 14 and pushed, 14.8%, just under the 15 it is held to (`baseattack.test.js`).
+- **`simtrace`** (one seed, 20 s): against the branch it was made from only the attacks on Cairn and "your base" differ, as meant; the rest is the same to the last bit. It keeps no baseline: it compares two checkouts, so what is on main
+  is the next one's.
+- **Balance** (`basefight`; the last code on seeds none of the tuning saw, 7001 to 7096, the assault alone 8001 to 8096 too). Everything built and nobody firing holds **an assault 20.3 of 24 at sector 8 and
+  18.8 at 12** (the owner's 18 to 20; 192 fights each, chance alone some 0.7) and **a siege 10.8 and 12.0** (10 to 14; 96 each). An average pilot over it wins 191 of 192 assaults and does 51 and 44% of the force himself (40 at least).
+  With five dropships it held 21 to 23 of 24 however close the waves came, so that pace alone did not do it: hence the sixth, and an assault's waves some 7 seconds closer; the breath is as it was. A siege is
+  settled by its pace alone. No defence and no upgrade is changed.
+- **Two limits do not hold, and wait for a ruling** (seeds 1 to 96 at sectors 8 and 12, nothing loosened). *A flak gun on every spot, nobody firing* (25% at most): 47 and 17%, 32 over both; before the waves 27 and 14, 20 over both.
+  *A weak pilot with the usual base loses fewer things in a fight won than skipping it breaks* (3.8): 4.7 and 4.0, 4.3 over both; before the waves 3.7 and 3.2. They pull apart: with fewer fliers (every 24 to 34 s, or 34 to 46) the
+  weak pilot is at 4.3 and 4.1, still over, and flak wins 48 and 60% over both; with five dropships at the old pace, 3.9 and 44%, and the full base holds too often. So no pace and no number of dropships meets both.
+- **How long:** an average pilot with the usual base wins an assault in 171, 279 and 274 seconds at 5, 8 and 12 and a siege in 492 and 481; the card says about 3 minutes before sector 8 and 5 from it, 2 for a raid and 8 for a siege, by the place on the curve, as the dropships are.
+- **A siege mortar's shell** goes so high that it clears the tower where that stands on its way, not at the middle of it: from i2 and i3 to the far grounds every one had hit the tower's head. A beam tower by the strip takes who stands at the
+  north-western way's breach and cannot hit him over the rise, as it could not at the western ground (`MISSES`, `tests/baseguns.test.js`): left as it is.

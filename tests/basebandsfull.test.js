@@ -21,6 +21,7 @@ test('each step of the base is worth its price to an average pilot at 12: the fr
   assert.ok(share(usual, (r) => r.broken.length) > share(full, (r) => r.broken.length), 'and fewer things broken');
 });
 
+const flak = flownSample('all flak', 'away', allOf('flak'), [8, 12], 48);
 test('one gun is not the answer to everything: a flak gun on every spot, all else built and nobody firing, holds one time in four at most (the mixed base 18 to 20 of 24; missile batteries: basebandsships.test.js)', () => {
-  atMost(flown('away', allOf('flak'), [8, 12], 6), (r) => r.won, 0.25);
+  atMost(flak(), (r) => r.won, 0.25);
 });

@@ -10,12 +10,12 @@ const every = (spots) => ({
 });
 
 /**
- * The attack of `seed` at its fullest, every defence a base can hold bought: eight fliers, two dropships still on their way down or just down, and
- * vehicles; null if it never fills in FILLS seconds.
+ * The attack of `seed` at its fullest, a siege, every defence a base can hold bought: seven or eight fliers, a dropship still on its way down, vehicles, and most guns
+ * with something to fire at; null if it never fills in FILLS seconds.
  */
 export function fullAttack({ baseSim, baseWith, DT, controls, SPOTS }, seed) {
-  const sim = baseSim({ seed, sector: 16, base: { ...baseWith(every(SPOTS), { wall: 3 }), lots: { l1: { id: 'gunnery', level: 3 }, l2: { id: 'beacon', level: 3 } } } });
-  const full = ({ fliers, landings, vehicles }) => fliers.length >= 7 && landings.some((k) => k.ship.alive && k.phase === 'glide') && vehicles.length > 0;
+  const sim = baseSim({ seed, sector: 16, size: 'siege', base: { ...baseWith(every(SPOTS), { wall: 3 }), lots: { l1: { id: 'gunnery', level: 3 }, l2: { id: 'beacon', level: 3 } } } });
+  const full = ({ fliers, landings, vehicles, guns }) => fliers.length >= 7 && guns.guns.filter((g) => g.ship.ai.quarry).length > 14 && landings.some((k) => k.ship.alive && k.phase === 'glide') && vehicles.length > 0;
   for (let i = 0; !full(sim.baseFight); i++) {
     if (i > FILLS / DT) return null;
     for (const e of [...sim.baseFight.fliers, ...sim.baseFight.landings.map((k) => k.ship), ...sim.baseFight.vehicles.map((v) => v.ship)]) { e.dmg.hull = e.dmg.hullMax; e.dmg.shield = e.dmg.shieldMax; }
