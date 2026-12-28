@@ -44,9 +44,9 @@ export const ROCKETS = Object.freeze((() => {
 })());
 /** How many rockets a feast of `feast`, 0 to 1, sends up in a round. */
 export const rockets = (feast) => Math.ceil(ROCKETS.length * feast);
-/** Calls `each(at)` for every rocket of a feast of `feast` that bursts after `from` and by `to`, s of the feast's clock. */
-export function bursts(from, to, feast, each) {
-  for (let i = 0, n = rockets(feast); i < n; i++) { const { at, when } = ROCKETS[i], k = Math.floor((to - when) / ROUND); if (k >= 0 && k * ROUND + when > from) each(at); }
+/** Calls `each(at)` for every rocket of a feast of `feast` that bursts after `from` and by `to`, s of the feast's clock; till `full` all of them go up. */
+export function bursts(from, to, feast, each, full = 0) {
+  for (let i = 0, n = rockets(feast); i < ROCKETS.length; i++) { const { at, when } = ROCKETS[i], k = Math.floor((to - when) / ROUND), then = k * ROUND + when; if (k >= 0 && then > from && (i < n || then < full)) each(at); }
 }
 /** The lanterns the town hangs out for a feast, on what stands there by `top`: along the wall and the strip, on the terraces: [x, y, z] each, none in a row at even gaps. */
 export function lanterns(top) {
@@ -56,8 +56,8 @@ export function lanterns(top) {
   for (const e of [-1, 1]) for (let x = -170; x < 300; x += r.range(7, 24)) out.push([x, Math.max(top(x, STRIP.z + e * 17), STRIP_DECK) + 1.4, STRIP.z + e * 17]);
   return out;
 }
-/** A feast in one draw: its rockets, and `hung`, the lanterns. `light`: { uClock: the feast's, uTall, uPower: how many of the rockets, uFeast: how many of the lanterns, uDusk }. By day they stand before the sky and the stone, by night they are light. */
-export function fireworks({ uClock, uTall, uPower, uFeast, uDusk }, hung = []) {
+/** A feast in one draw: its rockets, and `hung`, the lanterns. `light`: { uClock: the feast's, uTall, uPower: how many of the rockets go up, uFull: till when on that clock all of them do, uFeast: how many of the lanterns, uDusk }. By day they stand before the sky and the stone, by night they are light. */
+export function fireworks({ uClock, uTall, uPower, uFull, uFeast, uDusk }, hung = []) {
   const r = createRng(3), at = [], way = [], tone = [], how = [];
   ROCKETS.forEach((o, i) => { for (let k = 0; k < SPARKS; k++) {
     const y = r.range(-1, 1), a = r.range(0, 6.283), q = Math.sqrt(1 - y * y), d = o.wide * (i % 3 === 1 ? 1 : r.range(0.7, 1));
@@ -66,13 +66,13 @@ export function fireworks({ uClock, uTall, uPower, uFeast, uDusk }, hung = []) {
   for (const p of hung) { at.push(...p); way.push(0, 0, 0, -1); tone.push(...TONES[Math.floor(r.range(0, 5))].map((v) => 0.8 * v ** 1.7)); how.push(r.range(0, 6), r.range(0, 1)); }
   const g = new THREE.BufferGeometry().setAttribute('position', floats(at, 3)).setAttribute('way', floats(way, 4)).setAttribute('tone', floats(tone, 3)).setAttribute('how', floats(how, 2));
   return seen(new THREE.Points(g, new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uClock, uTall, uPower, uFeast, uDusk },
-    vertexShader: `attribute vec4 way; attribute vec3 tone; attribute vec2 how; uniform float uClock, uTall, uPower, uFeast; varying vec4 vTone;
+    transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uClock, uTall, uPower, uFull, uFeast, uDusk },
+    vertexShader: `attribute vec4 way; attribute vec3 tone; attribute vec2 how; uniform float uClock, uTall, uPower, uFull, uFeast; varying vec4 vTone;
       void main() {
         float t = mod(uClock - how.x + ${RISE.toFixed(1)}, ${ROUND.toFixed(1)}) - ${RISE.toFixed(1)}; vec3 p = position; float a = 0.0, size = 4.2;
         if (way.w < 0.0) { a = how.y < uFeast ? 0.72 + 0.14 * sin(uClock * 1.3 + how.x) : 0.0; size = 5.0; }
-        else if (uClock > how.x - ${RISE.toFixed(1)} && how.y < uPower) {
-          if (t > 0.0) { p += way.xyz * (1.0 - exp(-2.3 * t)) - vec3(0.0, 4.0 * t * t, 0.0); a = smoothstep(${BURNS.toFixed(1)}, 0.8, t); size *= 1.0 + 1.6 * exp(-7.0 * t); }
+        else if (uClock > how.x - ${RISE.toFixed(1)} && (how.y < uPower || uClock - t < uFull)) {
+          if (t > 0.0) { p += way.xyz * (1.0 - exp(-2.3 * t)) - vec3(0.0, 4.0 * t * t, 0.0); a = 1.0 - smoothstep(0.8, ${BURNS.toFixed(1)}, t); size *= 1.0 + 1.6 * exp(-7.0 * t); }
           else if (way.w < 0.14) { float back = t - way.w * 2.2; p.y -= 62.0 * back * back; a = 0.7 * (1.0 - way.w * 6.0); } // its tail as it climbs
         }
         vec4 v = viewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * v;

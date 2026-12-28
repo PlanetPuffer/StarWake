@@ -11,7 +11,7 @@ import { COVER, LAMP, cover, sirensOn } from './cover.js';
 import { COATS, cart, fireCart, gear, hand, liftCar, mender, parts, plane, stores, tug, weld } from './craft.js';
 import { ROUND, beams, bursts, fireworks, lanterns } from './lights.js';
 import { MOST, broken, menders } from './mending.js';
-import { createMood } from './mood.js';
+import { FIRST_NIGHT, createMood } from './mood.js';
 import { createMovers, ease, movingSkin, road, round } from './movers.js';
 import { portMoves } from './port.js';
 import { WINDOWS } from './skin.js';
@@ -75,13 +75,13 @@ const LAY_FOR = 2; // ms of a frame drawn that go to laying what is owed
 export function createLife(noise) {
   const object = new THREE.Group(), city = new THREE.Group(), at = (value) => ({ value }), mood = createMood(WINDOWS.value);
   const light = { uTime: at(0), uWays: at(null), uDusk: at(0), uTall: at(1), uFogTone: at(new THREE.Color()), uHaze: at(new THREE.Vector2(700, 2150)), uShip: at(new THREE.Vector3(0, -999, 0)), uWas: at(new THREE.Vector3(0, -999, 0)) };
-  const alarm = { ...light, uTime: at(0), uWays: at(null), uDusk: at(1) }, air = { uTime: light.uTime, uTall: light.uTall, uDusk: light.uDusk, uPower: at(0), uSince: at(0), uClock: at(0) }, feast = { ...air, uPower: at(0), uFeast: at(0) };
+  const alarm = { ...light, uTime: at(0), uWays: at(null), uDusk: at(1) }, air = { uTime: light.uTime, uTall: light.uTall, uDusk: light.uDusk, uPower: at(0), uSince: at(0), uClock: at(0) }, feast = { ...air, uPower: at(0), uFull: at(0), uFeast: at(0) };
   const falls = water(noise, light), birds = flock(FLOCKS, BIRDS, light);
   /** All that moves by one picture of ways, and its lamps' glow. */
   const crowd = (by, names) => [Object.assign(new THREE.Mesh(new THREE.BufferGeometry(), movingSkin(noise, { uTime: by.uTime, uWays: by.uWays })), { name: names[0], frustumCulled: false, receiveShadow: true }), Object.assign(new THREE.Points(new THREE.BufferGeometry(), glowSkin(by)), { name: names[1], frustumCulled: false, renderOrder: 9 })];
   const [moving, glow] = crowd(light, ['movers', 'glows']), [hiding, blinks] = crowd(alarm, ['hiding', 'sirens']), sweep = beams([], air), rocketry = fireworks(feast);
-  let key = null, still = true, owed = null; // owed: the steps of what is to be laid since the base last changed, on Low left till it is High again
-  let shown = null, given = null, laid = null, back = false, posts = 0, rang = false, was = 0; // shown: what `show` was last given; given: the attack on it; laid: what moves at peace; back: whether that has come back after a fight won; posts: how much of the alarm's crowd stays
+  let key = null, still = true, owed = null, owing = null; // key: what is laid; owing: the key of what is under way; owed: the steps of what is to be laid since the base last changed, on Low left till it is High again
+  let shown = null, given = null, laid = null, back = false, out = false, sirens = null, posts = 0, rang = false, was = 0; // shown: what `show` was last given; given: the attack on it; laid: what moves at peace; back: whether that comes back, a fight won; out: whether it has, each as it was next at a stop; sirens: { m, at }, those that stand; posts: how much of the alarm's crowd stays
   const step = () => { if (owed.next().done) owed = null; };
   city.add(moving, falls, birds, glow);
   object.add(city, hiding, blinks, sweep, rocketry);
@@ -93,26 +93,40 @@ export function createLife(noise) {
     by.uWays.value = ways;
     for (const [o, g] of [[mesh, geometry], [points, glowsOf(all)]]) { o.geometry.dispose(); o.geometry = g; }
   }
-  function* peace({ state, lamps, top }) {
+  function* peace({ state, lamps, top }, now) {
     const m = yield* gathering(state, top);
     yield* dress(m, [moving, glow], light, lamps);
     rocketry.geometry.dispose();
     rocketry.geometry = fireworks(feast, lanterns(top)).geometry;
     laid = m;
+    key = now;
+    if (still && !out) m.since(light.uTime.value);
+    out = still;
   }
   function* alarmed({ state, top }) {
     const m = createMovers(), stay = yield* cover(m, state, top);
     yield* dress(m, [hiding, blinks], alarm);
     posts = m.corners(stay);
+    sirens = { m, at: sirensOn(top) };
     sweep.geometry.dispose();
-    sweep.geometry = beams(sirensOn(top).map(([x, y, z]) => [x, y + LAMP, z]), air).geometry;
+    sweep.geometry = beams(sirens.at.map(([x, y, z]) => [x, y + LAMP, z]), air).geometry;
+  }
+  /** The sirens on what has come down are down with it. */
+  function fallen(top) {
+    const { position } = sweep.geometry.attributes, each = position.count / sirens.at.length;
+    sirens.at.forEach(([x, y, z], n) => {
+      if (Math.max(top(x, z), topAt(x, z)) > y - 1.5) return;
+      sirens.m.drop(n);
+      for (let i = 0; i < each; i++) position.setY(n * each + i, -1e4);
+      position.needsUpdate = true;
+    });
   }
   /** What moves at peace is laid anew if the base has changed since it was. */
   function lay() {
     const { spots, lots, walls, tower, ships, port } = shown.state, now = JSON.stringify([spots, lots, walls, tower, ships, port, grownBy(shown.state)]);
-    if (now === key) return;
-    key = now;
-    owed = peace(shown);
+    if (now === (owed ? owing : key)) return;
+    owing = now;
+    owed = peace(shown, now);
   }
   return {
     object,
@@ -123,30 +137,34 @@ export function createLife(noise) {
       still = Boolean(fight);
       mood.stand(state);
       if (!fight) {
-        if (back) laid?.since(null);
-        back = false;
+        if (out) laid.since(null);
+        back = out = false;
         lay();
-      } else if (!given) owed = alarmed(shown);
-      else if (back) lay();
+      } else if (!given) {
+        back = out = false;
+        owing = null;
+        owed = alarmed(shown);
+      } else if (back) lay();
+      else if (sirens) fallen(top);
     },
     /** What is owed, laid, in steps; on Low none of it. */
     *laying(quality) { while (owed && quality !== 'low') { step(); yield; } },
     /** The attack that is flown over the base now (sim/basefight.js), or null. */
     react(fight) { given = fight; },
-    /** Whether what moves at peace is out, though the base was last shown in a fight: it has been won. */
-    get back() { return back; },
+    /** Whether what moves at peace is out again, though the base was last shown in a fight: it has been won. */
+    get back() { return out; },
     /** Each frame drawn: `lamps` 0 by day to 1 by night, `fog` the scene's, `tall` the picture's height in pixels. */
     update(time, { position }, quality, lamps, fog, tall) {
       const high = quality !== 'low', { uTime, uShip, uWas } = light, gone = Math.min(0.1, Math.max(0, time - uTime.value)), ringing = mood.now.name === 'alarm';
       mood.step(time, given);
       const { name } = mood.now, on = name === 'alarm', won = still && name === 'won', over = mood.since(time);
       if (on && !ringing) rang = true;
-      if (won && !back) { back = true; key = null; lay(); }
+      if (won && !back) { back = true; key = owed = null; lay(); }
       uTime.value = time; light.uTall.value = tall;
       object.visible = high;
       if (!high) return;
-      for (const until = performance.now() + LAY_FOR; owed && performance.now() < until;) if (step() , !owed && back) laid.since(time);
-      city.visible = !still || (back && !owed);
+      for (const until = performance.now() + LAY_FOR; owed && performance.now() < until;) step();
+      city.visible = !still || out;
       hiding.visible = blinks.visible = on && posts > 0;
       if (on) { alarm.uTime.value = Math.min(over, COVER * 0.99); hiding.geometry.setDrawRange(0, over < COVER ? Infinity : posts); }
       const turning = mood.beams(time);
@@ -155,7 +173,8 @@ export function createLife(noise) {
       air.uPower.value += ((turning ? 1 : 0) - air.uPower.value) * (1 - Math.exp(-gone * 3));
       sweep.visible = turning || (on && air.uPower.value > 0.02);
       was = feast.uClock.value;
-      feast.uPower.value = mood.rockets(time);
+      feast.uPower.value = mood.rockets;
+      feast.uFull.value = still ? FIRST_NIGHT : 0;
       feast.uFeast.value = mood.now.feast;
       feast.uClock.value = still ? mood.sinceWon(time) : time + ROUND;
       rocketry.visible = feast.uPower.value > 0 && !sweep.visible;
@@ -171,7 +190,7 @@ export function createLife(noise) {
       if (rang) siren();
       rang = false;
       const { value } = feast.uClock;
-      if (rocketry.visible && object.visible && value - was < 1) bursts(was, value, feast.uPower.value, rocket);
+      if (rocketry.visible && object.visible && value - was < 1) bursts(was, value, feast.uPower.value, rocket, feast.uFull.value);
       was = value;
     },
     rest() { light.uWays.value?.dispose(); alarm.uWays.value?.dispose(); },

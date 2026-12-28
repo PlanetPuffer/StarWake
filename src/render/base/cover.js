@@ -2,7 +2,7 @@
 // ships off over the drop. A few seconds, flown and driven by the ways they keep to at peace (traffic.js), only faster; then nothing of it is there.
 import { FILL, LEVEL, LOTS, SPOTS } from '../../gen/baseplan.js';
 import { siren } from './craft.js';
-import { ease } from './movers.js';
+import { KEYS, ease } from './movers.js';
 import { TAU } from './soup.js';
 import { cartsOf, craftOf, doorBy, errands, level, passing } from './traffic.js';
 import { BEAT, wayFrom } from './timetable.js';
@@ -11,7 +11,6 @@ import { BEAT, wayFrom } from './timetable.js';
 export const COVER = 15;
 const { min, max } = Math, swing = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const HASTE = { cart: 2.4, home: 2.6, off: 3.4 }, UNDER = 16; // how many times as fast as at peace; how far down a plate takes what stands on it
-const GONE = { at: [0, -500, 0], size: 0 };
 
 /** Where the sirens stand: on the wall, by the strip and in the town. */
 const SIRENS = [[-60, 218], [95, 216], [205, 184], [292, -50], [110, -232], [-60, -250], [-215, -190], [-300, -60], [-205, 178], [240, -150], [60, 120], [-70, 110], [0, -128]];
@@ -30,7 +29,7 @@ function along(keys, k) {
 /** Down its way to a plate by `by` s, and under it. */
 const home = (keys, by) => (t) => {
   const p = along(keys, keys.length - 1 - ((by - t) * HASTE.home) / BEAT), under = ease((t - by - 0.4) / 1.6);
-  return under >= 1 ? GONE : { ...p, at: [p.at[0], p.at[1] - UNDER * under, p.at[2]] };
+  return { ...p, at: [p.at[0], p.at[1] - UNDER * under, p.at[2]], size: under < 1 ? p.size : 0 };
 };
 /** Off by its way from `from` s on, out of sight before all are under cover. */
 const off = (keys, from) => (t) => { const k = max(0, t - from), p = along(keys, ((k * HASTE.off) / BEAT) * min(1, 0.4 + k / 6)); return { ...p, size: p.size * min(1, max(0, (COVER - 1 - t) / 1.5)) }; };
@@ -38,17 +37,18 @@ const off = (keys, from) => (t) => { const k = max(0, t - from), p = along(keys,
 const inside = (keys, by, door) => (t) => {
   if (t < by) return along(keys, keys.length - 1 - ((by - t) * HASTE.cart) / BEAT);
   const from = keys.at(-1), go = min(1, (t - by) / 1.5), yaw = Math.atan2(door[0] - from.at[0], door[2] - from.at[2]);
-  return go >= 1 ? GONE : { at: from.at.map((v, j) => v + (door[j] - v) * go ** 1.3), yaw: from.yaw + swing(yaw - from.yaw) * ease(go * 2), size: min(1, (1 - go) * 5) };
+  return { at: from.at.map((v, j) => v + (door[j] - v) * go ** 1.3), yaw: from.yaw + swing(yaw - from.yaw) * ease(go * 2), size: min(1, (1 - go) * 5) };
 };
 const MIDDLES = Object.fromEntries([...LOTS.map((l) => [l.id, [l.x, l.z]]), ...SPOTS.map((s) => [s.id, [s.x, s.z]]), ...FILL.map((f, i) => [`fill${i}`, [f.x, f.z]]), ['town', [0, 0]]]);
 
 /** The sirens first, which stay (`m.list` as far as it returns), then all that takes cover over `state`, into the crowd `m` (movers.js); in steps. */
 export function* cover(m, state, top) {
   const out = [], TIMES = Array.from({ length: COVER * 4 }, (_, i) => i / 4);
+  // (unseen, it is back where it began before its round ends: the picture runs from its last key into its first)
   /** One more takes cover by `way(late)`, a little later if it would come within `room` of another, or not at all: it was home already. */
   function lead(what, way, size, room) {
     for (let late = 0; late < 3; late += 0.6) {
-      const goes = way(late), keys = TIMES.map(goes);
+      const [now, begins] = [way(late), way(late)(0)], goes = (t) => (t > COVER * (1 - 5 / KEYS) ? { ...begins, size: 0 } : now(t)), keys = TIMES.map(goes);
       if (keys.at(-1).size !== 0 || out.some((o) => o.some((p, i) => p.size && keys[i].size && Math.hypot(...p.at.map((v, k) => v - keys[i].at[k])) < room))) continue;
       out.push(keys);
       m.shape(what, craftOf(what));

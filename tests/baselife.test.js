@@ -354,8 +354,10 @@ const attack = () => ({ over: null, wave: 0, breath: false, tower: 1, towerShare
 
 test('each mood from how the base stands and the fight over it', () => {
   assert.deepEqual(moodOf(full), { name: 'calm', hurt: 0, feast: 0 });
-  const one = moodOf({ ...full, port: { level: 2, broken: true } }), many = moodOf({ ...hurtBase, tower: {} }), down = moodOf(hurtBase);
+  const one = moodOf({ ...full, spots: { ...full.spots, o1: { ...full.spots.o1, broken: true } } }), many = moodOf({ ...hurtBase, tower: {} }), down = moodOf(hurtBase);
   for (const m of [one, many, down]) assert.equal(m.name, 'hurt');
+  assert.equal(one.hurt, 0.2, 'a fifth of its quarters with one thing broken');
+  assert.equal(moodOf({ ...full, port: { level: 2, broken: true } }).name, 'calm', 'no quarter is out where nobody comes to mend');
   assert.ok(one.hurt > 0 && one.hurt < many.hurt && many.hurt < down.hurt && down.hurt < 1, 'the more is broken, the more windows are out');
   assert.equal(moodOf(full, attack()).name, 'alarm');
   assert.equal(moodOf({ ...full, feast: 3 }, attack()).feast, 0, 'no feast in an attack');
@@ -374,9 +376,9 @@ test('the beams go round as an attack begins, as each next wave does and while t
   assert.equal(mood.now.name, 'calm', 'not before it is flown');
   mood.step(T, fight);
   assert.ok(mood.beams(T) && windows.x <= 0, 'its windows are lit as it begins');
-  const reach = [];
+  const reach = [], farthest = Object.entries(piecesOf(BASE_STATES.port5)).reduce((most, [name, part]) => { if (/^(port|cranes)$/.test(name)) { const { pos } = drawPiece(name, part, bare).s; for (let i = 0; i < pos.length; i += 3) most = Math.max(most, Math.hypot(pos[i], pos[i + 2])); } return most; }, 0);
   for (let t = 0; t <= SHUT[1]; t += 0.5) { mood.step(T + t, fight); reach.push(windows.x); }
-  assert.ok(reach.every((r, i) => !i || r >= reach[i - 1]) && reach.at(-1) > 460, `the dark goes out from the tower: ${reach.map(Math.round)}`);
+  assert.ok(reach.every((r, i) => !i || r >= reach[i - 1]) && reach.at(-1) > farthest + 24, `the dark goes out from the tower: ${reach.map(Math.round)}`);
   const on = (t) => { mood.step(T + t, fight); return mood.beams(T + t); };
   assert.ok(on(BEAMS - 0.1) && !on(BEAMS + 0.1));
   Object.assign(fight, { wave: 1, breath: true });
@@ -421,6 +423,19 @@ test('in an attack all that is out at peace is gone, all takes cover in time, an
   for (let i = 0; i < 200; i++) at(t += 0.1);
   assert.ok(seen(life).includes('fireworks') && heard.rockets > 5, `${heard.rockets} rockets heard`);
   assert.equal(heard.sirens, 1);
+  // A second attack in the same run, nothing shown at peace between: all of the first's end is gone.
+  life.react(null);
+  life.rest();
+  const again = attack(), birds = () => seen(life).includes('birds');
+  life.show({ ...fighting, feast: 1 }, [], top); inOneGo(life.laying('high'));
+  life.react(again);
+  assert.deepEqual(at(t = 3), ['hiding', 'sirens', 'beams']);
+  life.show({ ...hurtBase, tower: {}, fight: true }, [], top);
+  assert.deepEqual([at(t = 30), life.back, heard.sirens], [['hiding', 'sirens'], false, 2]);
+  again.over = 'won';
+  at(t += 0.1);
+  assert.ok(!birds() && !life.back, 'it comes back once it is laid');
+  while (!birds()) { at(t += 0.05); assert.ok(t < 400, 'the town never came back'); }
   life.react(null);
   life.show({ ...full, feast: 0 }, [], top); inOneGo(life.laying('high'));
   assert.ok(!at(t + 1).includes('fireworks') && !life.back);
@@ -449,6 +464,11 @@ test('all that takes cover does so by ways that are free, no two near each other
     assert.ok(stay >= 8 && out.length >= 7, `${name}: ${stay} sirens, ${out.length} take cover`);
     assert.ok(out.every((l) => !/hand|people/.test(l.name)));
     for (const l of m.list.slice(0, stay)) assert.ok(Math.abs(l.way(0).at[1] - Math.max(top(l.way(0).at[0], l.way(0).at[2]), topAt(l.way(0).at[0], l.way(0).at[2]))) < 0.6, `${name}: a siren in the air`);
+    m.finish();
+    for (const [i, l] of out.entries()) for (let k = 0; k < 2560; k++) { // as the shader has it, between the picture's keys too: none thrown off its way as it goes out of sight or begins
+      const u = k / 2560, p = l.way(u), q = m.at(stay + i, u * COVER);
+      if (p.size && l.way(Math.floor(u * 256) / 256).size) assert.ok(apart(p.at, q) < 3, `${name}: ${l.name} is ${apart(p.at, q).toFixed(1)} off its way at ${(u * COVER).toFixed(2)} s`);
+    }
     for (let t = 0; t < COVER; t += 0.1) {
       const now = out.map((l) => ({ what: l.name, ...l.way(t / COVER) }));
       for (const [i, p] of now.entries()) if (p.size) {
@@ -462,10 +482,29 @@ test('all that takes cover does so by ways that are free, no two near each other
   }
 });
 
+test('what moves at peace is laid after an attack that came before it ever was, and the sirens on what falls go with it', () => {
+  const life = createLife(new THREE.Texture()), { top } = stood(full), movers = life.object.getObjectByName('movers'), at = (t) => life.update(t, eye, 'high', 0, haze, 900);
+  life.show(full, [], top); // …on Low: owed
+  life.show(fighting, [], top); inOneGo(life.laying('high'));
+  life.react(attack());
+  at(1);
+  const { position } = life.object.getObjectByName('beams').geometry.attributes, up = () => { let n = 0; for (let i = 0; i < position.count; i += 24) if (position.getY(i) > 0) n++; return n; }, all = up();
+  assert.equal(all, sirensOn(top).length);
+  life.show(fighting, [], (x, z) => (z > 200 ? 200 : top(x, z)));
+  assert.ok(up() < all && up() > 4, `${up()} of ${all} sirens`);
+  life.react(null);
+  life.show(full, [], top); inOneGo(life.laying('high'));
+  assert.ok(movers.geometry.attributes.position, 'nothing moves for good');
+  life.rest();
+});
+
 test('the rockets of a feast: fewer as it wanes, each heard once, none over the strip where you fly', () => {
   const count = (feast, from, to, by) => { let n = 0; for (let t = from; t < to - 1e-9; t += by) bursts(t, t + by, feast, () => n++); return n; };
   assert.ok(rockets(1) > rockets(2 / 3) && rockets(2 / 3) > rockets(1 / 3) && rockets(1 / 3) > 5 && rockets(0) === 0);
   for (const feast of [1, 1 / 3]) assert.equal(count(feast, 5, 5 + 2 * FEAST_ROUND, 1 / 60), 2 * rockets(feast));
+  let early = 0;
+  bursts(0, 20, 0.4, () => early++, 20);
+  assert.equal(early, ROCKETS.filter(({ when }) => when > 0 && when < 20).length, 'all of them as a fight is won');
   for (const { at: [x, y, z] } of ROCKETS) assert.ok(y > LEVEL + 100 && !(x > 60 && Math.abs(z - STRIP.z) < 110));
 });
 
