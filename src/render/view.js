@@ -37,6 +37,7 @@ import { createShadowCasters } from './shadowcasters.js';
 import { createDeadShipView } from './deadship.js';
 import { createCruisers } from './cruiser.js';
 import { createCruiserFight } from './cruiserfight.js';
+import { createCairnBelow } from './cairnbelow.js';
 import { createCrescentView } from './crescentview.js';
 import { createPickups } from './pickups.js';
 import { createLostPods } from './lostpods.js';
@@ -225,6 +226,7 @@ export function* buildView(sim, gfx, base = null) {
   const deadShip = sim.deadShip ? createDeadShipView(sim.deadShip, root, sim.plan.star) : null;
   if (deadShip) yield* deadShip.build(gfx);
   const cruisers = createCruisers(root, effects, new THREE.Vector3(...sim.plan.star.pos)), cruiserFight = createCruiserFight(sim, root, effects, cruisers);
+  const cairn = sim.baseFight?.inSpace ? createCairnBelow(sim, root, effects) : null; // your base, far below the fight over it
   const crescent = createCrescentView(sim, root, effects, new THREE.Vector3(...sim.plan.star.pos));
   const pickups = createPickups(sim.pickups.length);
   root.add(pickups.object);
@@ -263,6 +265,7 @@ export function* buildView(sim, gfx, base = null) {
     capitals.handle(ev);
     capitalFight.handle(ev);
     cruiserFight.handle(ev);
+    cairn?.handle(ev);
     scramble.handle(ev);
     finisher.handle(ev);
     crewLook.handle(ev, sim.capitals);
@@ -347,6 +350,7 @@ export function* buildView(sim, gfx, base = null) {
     guards.sync(sim.capitals, alpha);
     crewLook.sync(dt, sim.capitals, camera.position);
     cruiserFight.sync(dt, alpha, camera.position);
+    cairn?.sync(dt, time);
     cruisers.update(dt, time, gfx.quality, camera.position);
     crescent.sync(dt, alpha, camera.position, gfx.quality);
     hazards?.update(dt, time, camera, gfx.quality);
@@ -373,11 +377,11 @@ export function* buildView(sim, gfx, base = null) {
     pickups.sync(sim.pickups, time);
     lostPods.sync(sim.pods, time);
     decoy.sync(sim.decoy, time);
-    if (sim.baseFight) actors.postGuns(camera.position);
+    if (base && sim.baseFight) actors.postGuns(camera.position);
     actors.draw(dt, camera, gfx.renderer.domElement.height, world.foes);
     airfield?.draw(camera, gfx.renderer.domElement.height, world.foes);
     world.bend?.(actors.bends);
-    if (sim.baseFight) {
+    if (base && sim.baseFight) {
       base.react(sim.baseFight);
       drawBroken();
       if (sim.baseFight.over === 'fell') base.topple(sim.baseFight.down);
@@ -436,7 +440,7 @@ export function* buildView(sim, gfx, base = null) {
       yield* capitals.build(gfx.quality);
       yield* cruiserFight.build();
       if (sim.cruiserDue === 'crescent') crescent.ready();
-      else if (sim.cruiserDue) yield* cruisers.prepare(sim.cruiserDue);
+      else if (sim.cruiserDue ?? sim.baseFight?.cruiserDue) yield* cruisers.prepare(sim.cruiserDue ?? sim.baseFight.cruiserDue);
       yield* actors.read(gfx.quality);
       beacon?.ready();
       gate.ready();
@@ -499,7 +503,7 @@ export function* buildView(sim, gfx, base = null) {
         burners?.update(time);
         casters?.sync(gfx.quality);
         world.update(time, camera, gfx.quality, hazards?.dust);
-        if (sim.baseFight) actors.postGuns(camera.position);
+        if (base && sim.baseFight) actors.postGuns(camera.position);
         casters?.lay(gfx.quality);
         world.bend?.(actors.bends);
         deadShip?.sync(camera, gfx.quality, time);
@@ -514,6 +518,7 @@ export function* buildView(sim, gfx, base = null) {
       capitals.dispose();
       capitalFight.dispose();
       cruiserFight.dispose();
+      cairn?.dispose();
       crescent.dispose();
       cruisers.dispose();
       guards.dispose();

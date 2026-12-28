@@ -1,0 +1,153 @@
+// The attack on your base fought in space, over it (src/sim/basespace.js; the home-planet design's §4 "In space").
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { breaks, forceAt, guardOf } from '../src/sim/baseattack.js';
+import { onDuty, thingAt } from '../src/sim/base.js';
+import { CAIRN, CRUISER, OVER } from '../src/sim/basespace.js';
+import { errandGun } from '../src/sim/cruiserwave.js';
+import { REPAIR_TIME } from '../src/sim/capitalraid.js';
+import { BASES, baseSim, usualAt } from './basefightkit.js';
+import { DT, controls } from './simkit.js';
+
+const over = (opts = {}) => {
+  const sim = baseSim({ kind: 'space', base: BASES.full, sector: 8, ...opts }), fight = sim.baseFight, seen = [];
+  const go = (seconds, each = null) => { for (let t = 0; t < seconds - 1e-9; t += DT) { each?.(); sim.step(DT, controls(sim)); seen.push(...sim.drainEvents().map((e) => ({ ...e, t: sim.time }))); } };
+  return { sim, fight, seen, go, of: (type) => seen.filter((e) => e.type === type) };
+};
+/** Whoever flies for them but `kept` is taken off, so that nothing hurts the ships under test. */
+const alone = (sim, kept = () => false) => () => { for (const e of sim.enemies) if (!e.friendly && !kept(e)) e.alive = false; };
+const flown = (fight) => fight.ships.own.filter((o) => o.w);
+
+test('up to eight of the base\'s ships rise from the planet five seconds after you, and pass you', () => {
+  const { sim, fight, go, of } = over({ quiet: true });
+  go(4.9);
+  assert.equal(fight.ships.ships.length, 0);
+  go(0.3);
+  assert.equal(fight.ships.ships.length, 8);
+  assert.deepEqual(of('baseRise').map((e) => e.count), [8]);
+  assert.ok(fight.ships.ships.every((w) => w.flight.position.distanceTo(CAIRN) < 120), 'off the ground below');
+  const near = new Map();
+  go(10, () => { for (const w of fight.ships.ships) near.set(w, Math.min(near.get(w) ?? Infinity, w.flight.position.distanceTo(sim.player.flight.position))); });
+  assert.ok([...near.values()].every((d) => d < 420 && d > 20), `${[...near.values()].map(Math.round)}`);
+  assert.ok(fight.ships.own.filter((o) => o.at === 'up').length === 8, 'and fly by themselves from there');
+});
+
+test('one that falls is followed by the next that waits, one badly hurt dives home and comes up again mended, and none is lost on the planet', () => {
+  const { sim, fight, go } = over({ quiet: true });
+  go(16);
+  const [first, second] = flown(fight);
+  first.w.dmg.hull = 0.35 * first.w.dmg.hullMax;
+  go(0.1);
+  assert.equal(first.at, 'home');
+  const was = first.w;
+  let gone = null;
+  go(40, () => { if (first.at === 'mends') gone ??= sim.time; });
+  assert.ok(gone !== null && !was.alive, 'the planet has it');
+  go(REPAIR_TIME + 2);
+  assert.ok(['waits', 'rises', 'up'].includes(first.at), first.at);
+  assert.equal(fight.broken.length, 0);
+  second.w.dmg.hull = 0; second.w.alive = false;
+  go(8);
+  assert.equal(flown(fight).length, 8, 'the next is up');
+});
+
+test('never more than eight fly at once, and all sixteen have their turn', () => {
+  const { fight, go } = over({ quiet: true }), had = new Set();
+  let most = 0;
+  go(200, () => {
+    const up = flown(fight);
+    most = Math.max(most, up.length);
+    for (const o of up) { had.add(o.i); if (o.at === 'up') o.w.dmg.hull = Math.min(o.w.dmg.hull, 0.3 * o.w.dmg.hullMax); }
+  });
+  assert.equal(most, 8);
+  assert.equal(had.size, onDuty(BASES.full).length);
+});
+
+test('a dropship that gets down breaks one thing, never the tower, and one shot down none', () => {
+  const { sim, fight, go, of } = over({ sector: 5, size: 'raid', seed: 3, base: BASES.start });
+  let shot = null;
+  go(70, () => {
+    for (const e of sim.enemies) if (!e.friendly && !e.ofLanding) e.alive = false;
+    shot ??= fight.landings[0]?.ship ?? null;
+    if (shot?.alive && fight.landings[0].gone > 300) shot.alive = false;
+  });
+  assert.equal(of('dropshipPast').length, 1);
+  assert.equal(fight.broken.length, 1);
+  assert.equal(of('baseBroken').length, 1);
+  assert.equal(fight.towerShare(), 1);
+  assert.equal(fight.over, 'won');
+  assert.ok(sim.gate, 'and the gate opens');
+});
+
+for (const by of ['hegemony', 'compact']) {
+  test(`the ${by}'s cruiser fires on Cairn from its place, each shot breaks one thing and takes an eighth of the tower, and the eighth fells it`, () => {
+    const { sim, fight, go, of } = over({ by, side: null, base: BASES.start });
+    const clear = alone(sim, (e) => e.mount?.host === fight.cruiser);
+    fight.landings.push = () => 0;
+    go(CRUISER.at + 1, clear);
+    const c = fight.cruiser;
+    assert.equal(c.design, by === 'hegemony' ? 'bombard' : 'vigil');
+    go(CRUISER.first + 4, clear);
+    const [warned] = of('cruiserCharge'), [hit] = of('baseStruck');
+    assert.ok(warned.errand && hit.t - warned.t > 6 && hit.t - warned.t < 9, `${warned.t} ${hit?.t}`);
+    assert.ok(Math.abs(c.flight.position.length() - CRUISER.off) < 60, `${c.flight.position.length()}`);
+    assert.ok(new Vector3(...OVER.middle).distanceTo(c.flight.position) > OVER.radius + 300);
+    assert.equal(fight.towerShare(), 7 / 8);
+    go(160, clear);
+    assert.equal(fight.over, 'fell');
+    assert.equal(of('baseStruck').length, 8);
+    assert.equal(of('baseFell').length, 1);
+  });
+}
+
+test('a quarter of its gun\'s hull lost in the warning spoils the shot, and its gun gone ends them', () => {
+  const { sim, fight, go, of } = over({ by: 'compact', base: BASES.start });
+  const clear = alone(sim, (e) => e.mount?.host === fight.cruiser);
+  go(CRUISER.at + CRUISER.first - 3, clear);
+  const c = fight.cruiser, gun = errandGun(c);
+  assert.equal(gun.role, 'keellens');
+  assert.ok(c.volley, 'its lane is lit');
+  gun.dmg.hull -= 0.26 * gun.dmg.hullMax;
+  go(6, clear);
+  assert.equal(of('shotSpoiled').length, 1);
+  assert.equal(of('baseStruck').length, 0);
+  gun.dmg.hull = 0; gun.alive = false;
+  go(60, clear);
+  assert.equal(of('baseStruck').length, 0);
+});
+
+test('a raid brings no cruiser', () => {
+  const { sim, fight, go } = over({ size: 'raid' });
+  go(90, alone(sim));
+  assert.equal(fight.cruiser, null);
+});
+
+test('what their dropships and cruiser are worth is the whole of the force\'s pay', () => {
+  const { sim, fight, go } = over({ base: BASES.start });
+  let sum = 0;
+  const met = new Set();
+  go(230, () => {
+    alone(sim, (e) => e.ofLanding || e.mount?.host === fight.cruiser)();
+    for (const k of fight.landings) if (!met.has(k)) { met.add(k); sum += fight.worth(k.ship); }
+    if (fight.cruiser && !met.has(fight.cruiser)) { met.add(fight.cruiser); for (const p of fight.cruiser.parts) sum += fight.worth(p); }
+  });
+  assert.ok(Math.abs(sum - 1) < 1e-9, `${sum}`);
+});
+
+test('gone from it undecided, what is left of them breaks what it would alone, and the tower falls if under half', () => {
+  const base = usualAt(8), { sim, fight, go } = over({ base });
+  const all = fight.settle(), alone8 = breaks(forceAt(8), guardOf(base));
+  assert.ok(!all.fell && Math.abs(all.broken - alone8) <= 1, `${all.broken} of ${alone8}`);
+  go(CRUISER.at + CRUISER.first + 90, alone(sim, (e) => e.mount?.host === fight.cruiser));
+  assert.ok(fight.towerShare() < 0.5 && fight.over === null);
+  assert.ok(fight.settle().fell);
+});
+
+test('the same attack twice is the same fight, and things break that are there', () => {
+  const [a, b] = [0, 1].map(() => { const o = over({ seed: 11, base: usualAt(8) }); o.go(140); return o; });
+  assert.deepEqual(a.fight.broken, b.fight.broken);
+  assert.deepEqual(a.sim.player.flight.position.toArray(), b.sim.player.flight.position.toArray());
+  for (const at of a.fight.broken) assert.ok(thingAt(usualAt(8), at), at);
+  assert.equal(new Set(a.fight.broken).size, a.fight.broken.length);
+});

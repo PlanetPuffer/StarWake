@@ -122,6 +122,7 @@ export function defender({ wander, lag, cone, reach }, seed, stays = false, { gu
 
 /** In space: what they go for first, as WANT; the cruiser's gun once its lane is lit, whose six seconds they are told of; and how they pass its hull. */
 const WANT_UP = Object.freeze({ charging: 0.25, dropship: 0.5, gun: 0.8, cruiser: 1.1, near: 1.2, flier: 4 }), SHIP = { from: 480, off: 230, most: 2.5 };
+const HIGH_UP = 700; // units over the way down: where one who is out of it all is kept
 const AIR_OVER = 90; // units over the planet's surface they turn up at
 /** The controls of a shooting hand in the fight over your base: it goes for the dropships, the cruiser's gun as it charges, the cruiser and whoever flies near, breaks off and comes round, and jinks as `defender` does. */
 export function skyDefender({ wander, lag, cone, reach }, seed) {
@@ -169,7 +170,7 @@ export function skyDefender({ wander, lag, cone, reach }, seed) {
     aim.lerp(want, 1 - Math.exp(-DT / lag)).normalize();
     const off = forwardOf(f.quaternion, nose).angleTo(clean), s = p.secondaries[p.selected], on = foe && !away && jink <= 0 && d < reach;
     return controls(sim, {
-      aimDir: aim.clone(), aimUp: UP, throttle: 1, brake: Boolean(on && d < EASE.within && off < cone * DEG && f.velocity.length() > EASE.to), boost: jink > 0 || (foe !== null && d > 700),
+      aimDir: aim.clone(), aimUp: UP, throttle: 1, brake: Boolean(on && d < EASE.within && off < cone * DEG && f.velocity.length() > EASE.to), boost: jink > 0 || (foe !== null && d > Math.min(700, reach)),
       fire: Boolean(on && off < cone * DEG), secondary: Boolean(on && s?.phase !== 'locked'),
     });
   };
@@ -208,8 +209,9 @@ export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hu
     sim.callWing();
     sim.beacon.left = seconds;
   }
+  const aside = kind === 'space' ? new Vector3(...PLANET.middle).normalize().multiplyScalar(-HIGH_UP) : new Vector3(0, LEVEL + 640, 0);
   for (; out.seconds < seconds && p.alive && !fight.over; out.seconds += DT) {
-    if (hands === 'away') p.flight.position.set(0, kind === 'space' ? 9000 : LEVEL + 640, 0);
+    if (hands === 'away') p.flight.position.copy(aside);
     const had = p.dmg.hull + p.dmg.shield;
     sim.step(DT, fly(sim));
     out.taken += Math.max(0, had - p.dmg.hull - p.dmg.shield);

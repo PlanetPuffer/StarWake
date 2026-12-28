@@ -57,5 +57,5 @@ export function homePlan(plan, below, radius, hour = 12) {
   const { cairn, giant, star } = HOME, seen = (way, far) => fromBase(way, below).map((v) => v * far);
   const planet = { ...cairn, pos: [...below], radius, rings: null, moon: false, ground: null };
   const ringed = { type: 'gas', pos: seen(giant.way, giant.far), radius: giant.far * Math.sin(giant.size), colors: giant.colors, axis: fromBase(RINGS, below), rings: true, moon: false, ground: null };
-  return { ...plan, planets: [planet, ringed], star: { ...plan.star, pos: seen(sunAt(hour), STAR_FAR), radius: (plan.star.radius * STAR_FAR) / STAR_NEAR, color: star.color } };
+  return { ...plan, planets: [planet, ringed], star: { ...plan.star, pos: seen(sunAt(hour), STAR_FAR), radius: (plan.star.radius * STAR_FAR) / STAR_NEAR, color: star.color }, nebula: { colors: [0x1b2a6b, 0x9a5cff], density: 0.5 } };
 }

@@ -50,7 +50,7 @@ export const SPACE_OVER = 11;
  * that goes round with, and the sun where it stands at `hour`. Its own steps read none of it.
  */
 export function spaceOver(sim, hour = 12) {
-  sim.plan = { ...homePlan(sim.plan, BELOW.pos, BELOW.radius, hour), wrecks: [], clouds: [], fog: null, nebula: { colors: [0x1b2a6b, 0x9a5cff], density: 0.5 } };
+  sim.plan = { ...homePlan(sim.plan, BELOW.pos, BELOW.radius, hour), wrecks: [], clouds: [], fog: null };
   return sim;
 }
 

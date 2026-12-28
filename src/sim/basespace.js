@@ -10,7 +10,7 @@ import { ATMOSPHERE_SHELL } from '../gen/scene.js';
 import { CRUISER_OF } from '../gen/cruiserplan.js';
 import { BEACON_SHIPS, breakAt, fall, levelLeft, onDuty } from './base.js';
 import { SIZES, breaks, drawBroken, drops, forceAt, guardOf, postLost, wavesOf } from './baseattack.js';
-import { FALLING, FLIERS_MOST, RAIDS, createTelling } from './basefight.js';
+import { FALLING, RAIDS, createTelling } from './basefight.js';
 import { createShipsUp } from './baseshipsup.js';
 import { createFlierLots } from './groundfliers.js';
 import { fitOut, shieldFails } from './lander.js';
@@ -26,22 +26,25 @@ const at = (up) => new Vector3(...OVER.middle).addScaledVector(OUT, RADIUS + up)
 export const CAIRN = Object.freeze(at(4)), THROUGH = Object.freeze(at(120));
 /** The base's giant stands out from Cairn that way, level: they come from within `spread` radians of it, so that its light is behind them. */
 const GIANT = (() => { const g = new Vector3(...fromBase([-0.16, 0.098, -0.98], OVER.middle)); return g.addScaledVector(OUT, -g.dot(OUT)).normalize(); })();
-const COMES = Object.freeze({ spread: 0.7, far: 1800, high: 0.24 }); // units a dropship crosses to the way down; and how steeply it comes down to it (radians)
+const COMES = Object.freeze({ spread: 0.7, far: 1580, high: 0.24 }); // units out from the way down a dropship sets out, some 1,800 from the planet's air; and how steeply it comes down to it (radians)
 /** You come out here: this far back from the way down and over it, Cairn below before you and they beyond it. */
-const YOU = Object.freeze({ back: 620, over: 90 });
+const YOU = Object.freeze({ back: 860, over: 40 });
 const ROCKS = 750;                  // units round the way down and the lanes to it with no rocks in them
 const PAIR = 70;                    // units between two that cross side by side
 const PACE = 42;                    // u/s: a dropship's own speed
 const CLEAR = 460;                  // units: one with nothing left to land circles this far out from the way down
 /** s, by size: how long a wave lasts and the breath after it, as a ground attack's (waves.js); between the two of a pair; between two groups of raiders. */
 export const SPACE_PACE = Object.freeze({
-  raid: { lasts: 40, breath: 20, next: 2, fliers: [15, 20] }, assault: { lasts: 45, breath: 30, next: 2, fliers: [18, 25] }, siege: { lasts: 42, breath: 28, next: 2, fliers: [15, 22] },
+  raid: { lasts: 40, breath: 20, next: 2, fliers: [15, 20] }, assault: { lasts: 45, breath: 30, next: 2, fliers: [22, 30] }, siege: { lasts: 42, breath: 28, next: 2, fliers: [20, 28] },
 });
+/** The most raiders at once: no gun of the base's helps you with them up here. */
+export const RAIDERS_MOST = 6;
 const FIRST = 16, FLIERS_FIRST = 4; // s: the first dropships after you arrive, the first raiders before them
 /** What a shot of the base's ships does to a dropship of theirs up here, and to the cruiser, of a wingman's of its level. */
-export const SHIP_ON_DROPSHIP = 0.1, SHIP_ON_CRUISER = 1;
+export const SHIP_ON_DROPSHIP = 18;
+export const SHIP_ON_CRUISER = 14;
 /** The cruiser: it comes at `at` s, holds `off` from the way down, `round` radians to a side of their way and `high` over level, having come in from `from` further out at `pace` u/s; its first shot `first` s after it is here, and how many shots fell the tower. */
-export const CRUISER = Object.freeze({ at: 60, off: 900, round: 0.75, high: 0.42, from: 620, pace: 24, first: 30, shots: 8, worth: 2, hull: Object.freeze({ assault: 1, siege: 1.5 }) });
+export const CRUISER = Object.freeze({ at: 60, off: 900, round: 0.75, high: 0.42, from: 620, pace: 24, first: 30, shots: 8, worth: 2, hull: Object.freeze({ assault: 0.7, siege: 1.1 }) });
 /** The base's ships come up to you so long after you (s). */
 export const RISE_AT = 5;
 const BEACON_AT = 0.5;
@@ -55,10 +58,10 @@ export function overCairn(plan) {
 
 /** Which way they come from, for the attack from `seed`: a level way out from Cairn. */
 const sideOf = (seed) => GIANT.clone().applyAxisAngle(OUT, createRng(seed).fork('comes from').range(-COMES.spread, COMES.spread));
-/** Where you come out over it, facing them with Cairn below: `{ pos, quaternion }`. */
+/** Where you come out over it, facing where they come from, with Cairn below to the side of your ship: `{ pos, quaternion }`. */
 export function spaceStart(seed) {
   const way = sideOf(seed), pos = way.clone().multiplyScalar(-YOU.back).addScaledVector(OUT, YOU.over);
-  return { pos, quaternion: new Quaternion().setFromRotationMatrix(_m.lookAt(pos, way.clone().multiplyScalar(500).addScaledVector(OUT, -60), OUT)) };
+  return { pos, quaternion: new Quaternion().setFromRotationMatrix(_m.lookAt(pos, way.clone().multiplyScalar(500).addScaledVector(OUT, -240).addScaledVector(new Vector3().crossVectors(OUT, way), 330), OUT)) };
 }
 
 /**
@@ -74,6 +77,8 @@ export function createBaseSpace(world, { seed, sector, by, base, size = 'assault
   const hitsLeft = () => Math.max(0, 1 - hits / CRUISER.shots);
   const telling = createTelling({ emit, base, broken, towerShare: hitsLeft });
 
+  /** Cairn below as the HUD marks it, its tower's hull for its own. */
+  const town = { id: -1, alive: true, radius: 40, flight: { position: CAIRN, quaternion: new Quaternion(), velocity: new Vector3() }, dmg: { get hull() { return hitsLeft(); }, hullMax: 1 } };
   /** One thing of the base's breaks: what stands outside the likelier, never the tower, nor a ship. */
   function breakOne() {
     broken.push(...drawBroken(broken.reduce(breakAt, base), 1, breaking, []));
@@ -86,7 +91,7 @@ export function createBaseSpace(world, { seed, sector, by, base, size = 'assault
     const from = way.clone().applyAxisAngle(OUT, bend).multiplyScalar(COMES.far * Math.cos(low)).addScaledVector(OUT, COMES.far * Math.sin(low)).addScaledVector(across, pair * PAIR);
     const to = THROUGH.clone().addScaledVector(across, pair * PAIR * 0.4), facing = new Quaternion().setFromRotationMatrix(_m.lookAt(from, to, OUT));
     const k = { from, to, facing, long: from.distanceTo(to), gone: 0, phase: 'crosses', out: false, ship: world.dropship(from, facing), lost: 0 };
-    fitOut(k.ship, by, []);
+    fitOut(k.ship, by, null); // (shut all the way: what is aboard is never seen)
     k.ship.landing = true; // held on its lane by `cross`, not its own flight (see the world's anchored)
     landings.push(k);
     emit({ type: 'dropship', id: k.ship.id, pos: from.clone() });
@@ -139,7 +144,7 @@ export function createBaseSpace(world, { seed, sector, by, base, size = 'assault
     send, told(w) { emit({ type: 'waveNext', n: w + 1, from: null }); },
   });
   const lots = createFlierLots({
-    sim, rng, mix, most: FLIERS_MOST, first: FLIERS_FIRST, every: pace.fliers, lob: null, raid: { ...RAIDS, load: 0 }, // (none of them goes for the base itself)
+    sim, rng, mix, most: RAIDERS_MOST, first: FLIERS_FIRST, every: pace.fliers, lob: null, raid: { ...RAIDS, load: 0 }, // (none of them goes for the base itself)
     fly: (role, count) => world.fly(role, count, { from: way.clone().multiplyScalar(rng.range(900, 1150)).addScaledVector(OUT, rng.range(120, 420)).addScaledVector(across, rng.range(-350, 350)), to: sim.player.flight.position }),
   }), { fliers } = lots;
   const up = () => landings.reduce((n, k) => n + k.ship.alive, 0);
@@ -153,7 +158,7 @@ export function createBaseSpace(world, { seed, sector, by, base, size = 'assault
   }
 
   return {
-    base, landings, fliers, ships, broken, by, inSpace: true, vehicles: [], solid: [],
+    base, landings, fliers, ships, broken, by, inSpace: true, town, vehicles: [], solid: [],
     /** The outposts' marks (see baseposts.js): none is gone for up here. */
     posts: { marks: [], burst() {} },
     brings: [...mix.map(([role]) => ({ role })), { role: 'lander' }],

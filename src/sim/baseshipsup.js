@@ -34,7 +34,7 @@ export function createShipsUp({ sim, emit, ship }, { rng, base, broken, out, hom
   } };
 
   function enrol(w, n) {
-    Object.assign(w, { beat: n, home: beat, keeps: null, atCruiser: n % 4 < 2 }); // (every other pair goes for the cruiser first)
+    Object.assign(w, { beat: n, home: beat, keeps: null, firstFor: n % 4 < 2 ? 'dropship' : 'cruiser' }); // (pair by pair, in turn)
     ids.add(w.id);
     ships.push(w);
     return w;

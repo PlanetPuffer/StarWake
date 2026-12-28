@@ -5503,6 +5503,31 @@ export const SCENARIOS = {
       return [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 400 }, ...launchFromDock(6), ...fight('day', 12), ...fight('night', 23)];
     },
   },
+  basespace: {
+    describe: "the attack on your base fought in space (--gpu, `--sector 8`): the way in, the ships rising past you, the dropships behind their raiders, the cruiser's lane lit and its shot landing on Cairn, one that gets past, from your seat and from beside it; `BY=compact` for the Vigil",
+    sheet: { columns: 3, kb: 700 },
+    steps: ({ side, sector }) => {
+      const by = process.env.BY ?? 'hegemony';
+      // Steps the fight till `until`, you held still where you came out and nothing hurting you; then the camera at `from` looking at `to` (of the sim), or your own.
+      const till = (until, shot, say, from = null, to = null, fov = 62) => [{ call: `(() => { const sw = starwake, s = sw.sim, p = s.player.flight, V = p.position.constructor; s.invincible = true; let n = 0; sw.loop.setPaused(true);
+        for (; n < 15000 && !(${until}); n++) { s.player.dmg.hull = s.player.dmg.hullMax; p.position.copy(sw.held ??= p.position.clone()); p.velocity.setLength(1); sw.advance(1 / 60); s.combo = 0; }
+        if (n === 15000) return 'FAIL: never ${shot}'; const f = s.baseFight, c = sw.gfx.camera;
+        ${from ? `c.position.copy(${from}); c.up.set(0.26, 0.836, 0.483); c.lookAt(${to}); c.fov = ${fov}; c.updateProjectionMatrix(); c.updateMatrixWorld(); sw.view.redraw();` : ''} return 'ok'; })()` }, { shot, say }];
+      const CAIRN = 'new V(-93.6, -301, -173.9)', gun = 'f.cruiser.flight.position';
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(sector > 1 ? sector : 8),
+        { call: `starwake.attackBase('full', '${by}', 'assault', null, 'space') ? 'ok' : 'FAIL'` }, { wait: 400 },
+        ...till('s.time > 1.5', '1-in', 'The way in: Cairn below you'),
+        ...till('s.time > 11.5', '2-rise', "Cairn's ships come up past you"),
+        ...till('f_(s).landings.some((k) => k.gone > 500)', '3-dropships', 'Dropships crossing to the way down', 'f.landings[0].ship.flight.position.clone().add(new V(60, 45, 60))', 'f.landings[0].ship.flight.position'),
+        ...till('f_(s).cruiser?.volley && f_(s).cruiser.wait < 2', '4-aims', 'The cruiser takes aim, from your seat'),
+        ...till('f_(s).cruiser?.volley && f_(s).cruiser.wait < 1', '5-aims-near', 'and from beside it', `${gun}.clone().multiplyScalar(1.28).add(new V(120, 120, 0))`, `${CAIRN}.lerp(${gun}, 0.4)`),
+        ...till('f_(s).towerShare() < 1 && (sw.hitAt ??= s.time) < s.time - 0.25', '6-lands', 'Its shot lands on Cairn', `${CAIRN}.multiplyScalar(-0.35).add(new V(160, 0, -120))`, CAIRN),
+        ...till('s.time > sw.hitAt + 3', '7-seat', 'Cairn under fire, from your seat'),
+        ...till("f_(s).landings.some((k) => k.phase === 'crosses' && k.long - k.gone < 70)", '8-past', 'One that gets past', "f.landings.findLast((k) => k.phase === 'crosses' && k.long - k.gone < 90).ship.flight.position.clone().add(new V(40, 60, 50))", CAIRN),
+      ].map((st) => (st.call ? { call: st.call.replaceAll('f_(s)', 's.baseFight') } : st));
+    },
+  },
   baselife: {
     describe: 'what moves over your base at peace (--gpu): from the strip, 60, 150 and 400 up and as View city has it, four shots six seconds apart each, by day, dusk and night; then near: the lift, what lands by its bridge, carts, crew, tug',
     steps: ({ side }) => {

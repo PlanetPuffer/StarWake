@@ -62,7 +62,7 @@ export function leadsLast({ territory, number, you, twist = null }) {
   return you !== 'bloom' && number >= NAVY_FROM ? CRUISER_OF[territory.sides[0]] ?? null : null;
 }
 
-const HOLDS_AT = Object.freeze({ ease: 0.12, settle: 0.6, turn: 0.12 }); // one with an errand makes for its place at this share of its distance a second, its way changing by this share, and turns so fast (rad/s)
+const HOLDS_AT = Object.freeze({ ease: 0.35, settle: 0.6, turn: 0.12 }); // one with an errand makes for its place at this share of its distance a second, its way changing by this share, and turns so fast (rad/s)
 /** The gun one with an errand fires on what lies below: the Bombard's great gun, or the lens under the Vigil's keel. */
 export const errandGun = (c) => c.parts.find((p) => p.role === 'breech' || p.role === 'keellens');
 

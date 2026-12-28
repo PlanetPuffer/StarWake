@@ -10,6 +10,7 @@ import { HOME_LINE, berthOf, glideIn, onWay, runsClear, wayIn, wayOut } from '..
 import { HALLS, LANDINGS, LEVEL, OUTPOSTS, POST_FLOOR, POST_PADS, onPost } from '../gen/baseplan.js';
 import { MEDICAL, berthsOf, levelLeft, onDuty, postLeft } from './base.js';
 import { REPAIR_TIME, RETREAT_AT } from './capitalraid.js';
+import { errandGun } from './cruiserwave.js';
 import { SHIPS } from './progress.js';
 import { CROWD, WING_GUN, fair, nearestFoe } from './wing.js';
 import { hypot2 } from './hypot.js';
@@ -93,13 +94,14 @@ const CLEARS = 4;               // s after one is down on the strip for its run 
 /** What it makes for home by, as an ally does for a capital's bay (wing.js dockControls): a home that stands still. */
 export const STRIP_HOST = Object.freeze({ id: -1, flight: Object.freeze({ velocity: Object.freeze(new Vector3()) }) });
 
-/** In space, to one that goes for their cruiser first (`atCruiser`), a part of it counts as this many times as far off as it is. */
-const AT_CRUISER = 0.3;
+/** In space, how many times as far off as it is each of these counts for one that goes for it first (`firstFor`, 'cruiser' or 'dropship'): a part of their cruiser, the gun it fires on the base, a dropship on its way. */
+export const FIRST_FOR = Object.freeze({ cruiser: 0.3, gun: 0.15, dropship: 0.3 });
+const pull = (w, e) => (w.firstFor === 'cruiser' && e.mount?.host.errand ? (e === errandGun(e.mount.host) ? FIRST_FOR.gun : FIRST_FOR.cruiser) : w.firstFor === 'dropship' && e.landing ? FIRST_FOR.dropship : 1);
 /** How far `e` counts as for base ship `w`: as it is, farther with another of the base's on it; Infinity where `w` may not go for it, or it is not within `most` as it is. */
 function far(w, e, sim, most = Infinity) {
   const d = e.flight.position.distanceTo(w.flight.position);
   if (d >= most || !fair(e) || e.arrival > 0 || (w.keeps && hypot2(e.flight.position.x - w.keeps.x, e.flight.position.z - w.keeps.z) > w.keeps.r)) return Infinity;
-  const as = w.atCruiser && e.mount?.host.leads ? d * AT_CRUISER : d;
+  const as = d * pull(w, e);
   return sim.wing.some((o) => o !== w && o.ofBase && o.alive && o.mind.foe === e) ? as * CROWD : as;
 }
 

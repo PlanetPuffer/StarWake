@@ -295,19 +295,21 @@ const CONVOY_NAMES = Object.freeze(Array.from({ length: CONVOY_SIZE }, (_, i) =>
 /**
  * Fill `out` with the ships that have an objective mark, in the order they are drawn, and return how many: an
  * intercept's courier while it flies, each live freighter (a distress call's, an escort's convoy, the rescue shuttle), then a defend's
- * standing station. Allocates nothing but the pushes into `out` (the HUD asks every frame).
+ * standing station, and your base below a fight over it. Allocates nothing but the pushes into `out` (the HUD asks every frame).
  */
 export function objectiveShips(sim, out) {
   out.length = 0;
   if (sim.courier?.alive) out.push(sim.courier);
   for (const f of sim.freighters) if (f.alive) out.push(f);
   if (sim.station?.alive) out.push(sim.station);
+  if (sim.baseFight?.inSpace && sim.baseFight.over !== 'won') out.push(sim.baseFight.town);
   return out.length;
 }
 
 /** What ship `s`, one of objectiveShips, is called: the roster's name for it, a convoy's numbered by its lane. */
 export function objectiveName(sim, s) {
   if (s === sim.courier) return COURIER_NAME;
+  if (s === sim.baseFight?.town) return 'CAIRN';
   if (s === sim.station) return sim.mission.kind === 'wound' ? HULL_NAME : STATION_NAME;
   if (s.shuttle) return SHUTTLE_NAME;
   if (sim.mission?.kind === 'beacon') return TENDER_NAME;
@@ -784,8 +786,8 @@ export const runLabel = (sim) => (sim.sector === null ? placeLabel(sim) : `SECTO
 /** An attack on your base's goal line: what of it is left. */
 function attackLeft(fight) {
   if (fight.over === 'fell') return '';
-  const d = fight.dropsLeft(), v = fight.vehicles.length, n = (k, word) => (k > 0 ? ` · ${k} ${word}${k > 1 ? 'S' : ''}` : '');
-  return `DEFEND CAIRN${n(d, 'DROPSHIP')}${n(v, 'VEHICLE')}`;
+  const d = fight.dropsLeft(), v = fight.vehicles.length + (fight.cruiser?.alive ? 1 : 0), n = (k, word) => (k > 0 ? ` · ${k} ${word}${k > 1 ? 'S' : ''}` : '');
+  return `DEFEND CAIRN${n(d, 'DROPSHIP')}${n(v, fight.inSpace ? 'CRUISER' : 'VEHICLE')}`;
 }
 
 /**
@@ -804,6 +806,7 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
   switch (sim.phase) {
     case 'arrive': return arrivalGoal(sim);
     case 'wave': case 'breather': {
+      if (sim.baseFight) return attackLeft(sim.baseFight);
       const last = sim.waveIndex === sim.waveTotal - 1;
       const name = waveName(sim.waveIndex, sim.waveTotal, { elite: sim.twist === 'elite' && last, final: sim.finale && last }); // final: a boss-less sector's
       return `${name}${sim.stage === 'space' ? ' · THEN DESCEND' : ''}`;
