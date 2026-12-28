@@ -20,6 +20,7 @@ const args = process.argv.slice(2), option = (name, or) => (args.includes(name) 
 const seeds = Number(option('--seeds', 6)), from = Number(option('--from', 1)), seconds = Number(option('--seconds', 300)), wing = Number(option('--wing', 0)), gone = option('--gone', '').split(','), aims = option('--aims', null), dodge = args.includes('--dodge'), brief = args.includes('--brief');
 for (const [i, a] of args.entries()) if (args[i - 1] === '--with') {
   const [, what, figure, value] = a.match(/^(\w+)\.(\w+)=(.+)$/);
+  if (RAY[what]?.[figure] === undefined) throw new Error(`no figure ${what}.${figure}`);
   RAY[what][figure] = JSON.parse(value);
 }
 const NEEDS_HORNS = new Set(['horns', 'shears']);

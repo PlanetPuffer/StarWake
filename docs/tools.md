@@ -71,7 +71,7 @@ whole. Each tool's own header says more.
   an Organ's sound, but for that share it never notices). The limits: `tests/bosstime.test.js`.
 - `node tests/tools/fightsectors.mjs [<boss>] [--sectors 6,10,14] [--pilots strafer,ring:150:heed] [--root <checkout>]`: what a boss's fight pilots lose
   to it a minute by phase at those sectors, here or in another checkout, for a change to its attacks (see that file).
-- `node tests/tools/devilfishfight.mjs [--hands average,good] [--sectors 5,10] [--seeds n] [--wing n] [--aims horns|hull] [--dodge] [--brief]`: how long the Devilfish
+- `node tests/tools/devilfishfight.mjs [--hands average,good] [--sectors 5,10] [--seeds n] [--wing n] [--aims horns|hull] [--dodge] [--brief] [--with horns.damage=70]`: how long the Devilfish
   lasts, whether you would have died, how many of each of its attacks come, land and what they take, and in how many of the fights that reach its
   stage each comes at all, for a change to its attacks or its mind; `--aims`: what going for its horns first is worth;
   `--dodge`: hands that take the way out of what they see coming, as a person would, where the bare hands never do (see that file).
