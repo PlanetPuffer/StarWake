@@ -22,7 +22,7 @@ export const QUICKER = 0.3;
  */
 export const ATTACKS = {
   guns: { to: 520, rest: 3, warn: 0.5, shots: 6, every: 0.12, speed: 260, spread: 1, damage: 6 },
-  flak: { to: 1500, rest: 3.4, warn: 1.1, every: 0.12, shots: 4, flies: 0.9, per: 1500, least: 0.35, apart: 16, blast: 26, size: 1.7, damage: 14 },
+  flak: { to: 1500, rest: 3.4, warn: 1.05, every: 0.12, shots: 4, flies: 0.9, per: 1500, least: 0.35, apart: 16, blast: 26, size: 1.7, damage: 13 },
   rockets: { to: 700, rest: 6, warn: 1.1, every: 0.07, high: 0.2, speed: 210, spread: 1.6, size: 1.6, damage: 14, kind: 'rocket' },
   missiles: { to: 1500, rest: 6, warn: 1.2, damage: 10, within: 4.5, beyond: 450, more: 1, tight: 80 },
   beam: { to: 620, rest: 3.4, warn: 1.6, stands: 0.4, lasts: 1.2, wide: 360, half: 8, creeps: 0.16, damage: 34 },
