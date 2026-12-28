@@ -409,6 +409,9 @@ export const hurtMessage = (n) => ({ news: news('bad', `CAIRN IS HURT · ${n} BR
 /** What the first beacon's sector says (see beacon.js): the tender in its berth, the reactor held by fire, the beacon lit, or the tender lost, which costs nothing. */
 export const beaconText = ({ type }) => (type === 'tenderDocked' ? 'THE TENDER IS IN · HOLD THEM OFF WHILE IT STARTS' : type === 'beaconStall' ? 'THE REACTOR STOPS UNDER FIRE · GET THEM OFF THE TENDER' : type === 'beaconLit' ? 'THE BEACON IS LIT' : 'THE TENDER IS LOST · THERE ARE OTHERS');
 
+/** An attack's waves, as the comms count them (see sim/basefight.js). */
+const NTH = Object.freeze(['FIRST', 'SECOND', 'THIRD', 'FOURTH', 'FIFTH']);
+
 /** How an attack on it that you skipped ended (`held`, see run.js), said in the sector after. */
 export const heldMessage = ({ by, broken }) => ({ news: news(broken ? 'bad' : 'good', `CAIRN HELD OFF THE ${shortName(by).toUpperCase()} · ${broken || 'NOTHING'} BROKEN`) });
 /** What its yard mended as the last sector was cleared, said in the one after. */
@@ -868,6 +871,7 @@ export function messageFor(ev, sim) {
     case 'towerWarn': return { news: news('bad', `TOWER AT ${Math.round(100 * ev.share)}%`, { key: 'tower' }) };
     case 'towerLeft': return { news: news('bad', `${ev.what.toUpperCase()} AT THE TOWER · DRIVE IT OFF`, { key: 'tower left' }) };
     case 'baseShips': return { news: news('good', `BEACON LIT · ${ev.count === 1 ? '1 SHIP COMES' : `${ev.count} SHIPS COME`} TO CAIRN`) };
+    case 'waveNext': return { news: news('bad', [`${NTH[ev.n - 1]} WAVE`, ev.from && ev.from.join(', ').replace(/, (?=[^,]*$)/, ' and ').toUpperCase()].filter(Boolean).join(' · ')) };
     case 'gunsLay': return { news: news('good', 'YOUR GUNS FIRE AT WHAT YOU HIT') };
     case 'stalkerBail': return ev.first ? { news: news('bad', 'A STALKER GOT OUT · COMING DOWN') } : null;
     case 'stalkerCrouch': return ev.first ? { news: news('bad', "THEY'RE COMING OVER THE WALL") } : null;

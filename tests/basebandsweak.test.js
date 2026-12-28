@@ -1,7 +1,7 @@
 // The rest of tests/basebands.test.js, beside it so that no file takes long: the base with nobody to fight for it, and the weak pilot.
 import { test } from 'node:test';
 import { BARE, BASES, usualAt } from './basefightkit.js';
-import { atLeast, atMost, flown, share } from './basepilots.js';
+import { atLeast, atMost, flown, flownSample, share } from './basepilots.js';
 
 // Everything built and its ships too holds most of the time by itself: tests/basebandsships.test.js, the owner's rule. Without them it wins about half.
 test('everything built but its ships holds alone about half the time (10 to 14 of 24), at sectors 8 and 12', () => {
@@ -21,10 +21,13 @@ test('a small base alone, nobody firing, destroys at most 30% of the force in fi
   atMost(flown('away', BASES.small, [5], 16), (r) => r.early, 0.3); // (what comes is drawn by the seed: two say nothing)
 });
 
-test('a weak pilot with the usual base wins (70 in 100 at sectors 5 and 8, 60 at 12), and a fight won costs him one and a half to three things, fewer than skipping it', () => {
-  const [five, eight, twelve] = [5, 8, 12].map((sector) => flown('weak', usualAt, [sector], 6)), won = [...eight, ...twelve].filter((r) => r.won);
+const weak = [5, 8, 12].map((sector) => flownSample(`weak usual ${sector}`, 'weak', usualAt(sector), [sector], 48)); // (what breaks in one fight is anything from none to a dozen things)
+// Till 27 December 2026 a fight won was to cost him no more things than skipping it. Attacks in waves cost him about four, and the owner then let it be up to one more
+// ("Yes to both of cairns limits"): what he defends for is the pay and the tower.
+test('a weak pilot with the usual base wins (70 in 100 at sectors 5 and 8, 55 at 12), and a fight won costs him at least one thing and at most one more than skipping it', () => {
+  const [five, eight, twelve] = weak.map((all) => all()), won = [...eight, ...twelve].filter((r) => r.won);
   atLeast([...five, ...eight], (r) => r.won, 0.7);
   atLeast(twelve, (r) => r.won, 0.55);
   atLeast(won, (r) => r.broken.length, 1);
-  atMost(won, (r) => r.broken.length, share(won, (r) => r.skipped));
+  atMost(won, (r) => r.broken.length, share(won, (r) => r.skipped) + 1);
 });
