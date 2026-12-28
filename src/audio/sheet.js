@@ -158,6 +158,7 @@ export const SHEET = Object.freeze({
   soundLeaves: 1,
   jetsCatch: 1,
   soundNears: 1,
+  violetNears: 0.14,
   keelOpens: 1,
   railsRun: 1,
   guardRings: 1,

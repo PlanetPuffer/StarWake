@@ -11,44 +11,8 @@ import { FALTERS } from '../src/sim/starwakefight.js';
 import { WARM } from '../src/sim/starwakewarm.js';
 import { STAYS, TRAIL, inTrail, keep, blow, newTrail, stepTrail } from '../src/sim/trail.js';
 import { DT, controls } from './simkit.js';
-import { starwakeSim } from './starwakekit.js';
+import { flown, only, road, starwakeSim } from './starwakekit.js';
 
-/** The duel at `share` of its hull, you flying straight on at full throttle, its guns, answers and boost still but for its great attacks. */
-function road({ share = 0.5, ship = 'wayfarer', seed = 7 } = {}) {
-  const sim = starwakeSim({ seed, ship, answers: [] }), star = sim.starwake, foe = star.foe;
-  star.road.communion.done = true; // (starwakecommunion.test.js has that one)
-  sim.invincible = true;
-  for (let i = 0; i < 5 * 60; i++) sim.step(DT, controls(sim, { throttle: 1 }));
-  foe.dmg.hull = share * foe.dmg.hullMax;
-  sim.drainEvents();
-  return { sim, star, foe, you: sim.player };
-}
-/** `seconds` flown by `fly(sim, t)` (controls), `each(events, t)` told of every step; the harm you took. Its guns are silent. */
-function flown({ sim, star, foe, you }, seconds, fly = () => ({}), each = () => {}) {
-  let harm = 0;
-  sim.invincible = false;
-  for (let i = 0; i * DT < seconds; i++) {
-    foe.kit.primary = null;
-    foe.kit.secondaries = [];
-    star.trail.born.fill(-Infinity);
-    you.dmg.hull = you.dmg.hullMax;
-    you.dmg.shield = 0;
-    const was = you.dmg.hull;
-    sim.step(DT, controls(sim, { throttle: 1, ...fly(sim, i * DT) }));
-    harm += Math.max(0, was - you.dmg.hull);
-    each(sim.drainEvents(), i * DT, was - you.dmg.hull);
-  }
-  return harm;
-}
-/** Only `what` of its great attacks, in round `round`, begun now. */
-function only(at, what, round = 0) {
-  const { road: r } = at.star, { projectiles, ordnance } = at.sim;
-  projectiles.forEachActive((b) => projectiles.kill(b));
-  ordnance.forEachActive((o) => ordnance.kill(o));
-  r.round = round;
-  at.foe.dmg.hull = (ROUNDS.each[round].to + 0.05) * at.foe.dmg.hullMax;
-  r.begin(what, at.you.flight);
-}
 const turning = (sim, aside = 1) => ({ aimDir: rightOf(sim.player.flight.quaternion, new Vector3()).multiplyScalar(aside).add(forwardOf(sim.player.flight.quaternion, new Vector3()).multiplyScalar(0.3)).normalize(), throttle: 1, boost: true });
 
 test('nothing of the road comes before half its hull is gone; then it says so, once, and breathes', () => {

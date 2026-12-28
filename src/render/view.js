@@ -58,8 +58,10 @@ import { createSmokeView } from './smoke.js';
 import { createStarwakeLights } from './starwakelights.js';
 import { createStarwakeMany } from './starwakemany.js';
 import { createStarwakeRoad } from './starwakeroad.js';
+import { windowShapes } from './starwakewindow.js';
 import { createStarwakePlates } from './starwakeplates.js';
 import { createStarwakeSky } from './starwakesky.js';
+import { SHELLS } from '../sim/starwakewindow.js';
 import { STAYS } from '../sim/trail.js';
 import { createTrailView } from './trail.js';
 import { bakeStormNoise } from './storm.js';
@@ -198,6 +200,7 @@ export function* buildView(sim, gfx, base = null) {
   const smoke = sim.smoke ? createSmokeView(sim, root, scene, effects, base?.smoke) : null;
   let wake = sim.trail ? createTrailView(root) : null; // the Starwake's, or made once one is boarded in mid-sector
   const itsLights = sim.starwake ? createStarwakeLights(sim, root) : null; // …and what stands there besides the two of you
+  if (sim.starwake) yield* windowShapes(sim.starwake.road.windows);
   const itsRoad = sim.starwake ? createStarwakeRoad(sim, root) : null; // …and what it hangs in the sky at the end of the road
   const itsSky = sim.starwake ? createStarwakeSky(sim.starwake.road.communion, root) : null, forgetSky = []; // …and the sky that opens there: its map is drawn now, a tile a frame
   for (const tile of itsSky?.bakes ?? []) {
@@ -295,6 +298,7 @@ export function* buildView(sim, gfx, base = null) {
       case 'gateOpen':
         gate.show(sim.gate, time);
         break;
+      case 'starwakeShell': itsRoad.burst(ev.pos, SHELLS.blast * 1.5); break;
       case 'starwakeHint': itsSky.hint(camera); break;
       case 'closeCall': closeRoll.kick(ev.side); break;
       case 'pickup': {
@@ -375,7 +379,7 @@ export function* buildView(sim, gfx, base = null) {
     hazards?.update(dt, time, camera, gfx.quality);
     smoke?.update(dt, time, camera, gfx.quality);
     itsLights?.update(dt);
-    itsRoad?.update(dt, poseOf(sim.player).position, poseOf(sim.starwake.foe).position, gfx.renderer.domElement.height, sim.starwake.road.twin?.alive ? poseOf(sim.starwake.road.twin) : null);
+    itsRoad?.update(dt, poseOf(sim.player).position, poseOf(sim.starwake.foe).position, gfx.renderer.domElement.height, sim.starwake.road.twin?.alive ? poseOf(sim.starwake.road.twin) : null, camera);
     if (itsSky) {
       itsSky.update(dt, camera, gfx.renderer.domElement.height, gfx.lessStrange);
       itsMany.update(dt, poseOf(sim.player).position, camera);
@@ -471,6 +475,7 @@ export function* buildView(sim, gfx, base = null) {
       yield* actors.read(gfx.quality);
       beacon?.ready();
       gate.ready();
+      itsRoad?.window.ready();
       early = place(0, 1, sim.player.flight.quaternion, 0, AT_REST, true);
     },
     /** A city surface redrawn in the next palette (a debug key); nothing elsewhere. */

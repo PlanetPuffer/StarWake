@@ -5,7 +5,7 @@
 // against a limit moved, the changelog fragment and checklist line, tests added and changed, the quick test files that relate to it run (three at a time, two minutes, the slow ones named), the few longer
 // files left out that read an exported name the PR changes (`--slow`: run those on GitHub, `npm run remote -- testfiles`,
 // and wait, or none where they are so many that the whole suite is sooner done; where the PR changes how a planet's surface
-// is laid out, every quick test file that makes one runs, and the slow ones are named first), what the
+// is laid out, every quick test file that makes one runs, and the slow ones are named first; where it changes the ship kit, kitgame and kitgpu), what the
 // PR says it did not check, the GitHub suite's result for the head, and whether the branch's worktree here holds commits not pushed. It changes nothing on GitHub. The tests run in
 // the PR's own worktree when that is at its head and clean, else in a temporary one (`npm ci`, removed afterwards).
 // `gh` runs as PlanetPuffer.
@@ -18,7 +18,7 @@ import { ownCheckFiles, suiteLine } from './ci-lib.mjs';
 import { github } from './github.mjs';
 import { lengthOf } from './test-queue-lib.mjs';
 import { poolEnv, runsAlone, watchWait } from './test-slots.mjs';
-import { TELLING, areas, attribution, bandsRange, bearing, changedExports, clashes, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, laysOutSurface, relatedTests, report, runTest, runWithin, slowRun, surfaceTests, timesCarried, unpushed } from './check-pr-lib.mjs';
+import { TELLING, areas, attribution, bandsRange, bearing, changedExports, clashes, kitTests, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, laysOutSurface, relatedTests, report, runTest, runWithin, slowRun, surfaceTests, timesCarried, unpushed } from './check-pr-lib.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SLOTS = 3, MINUTES = 2, LIMIT = 60; // the related tests: side by side, how long more are begun, and the seconds one may take
@@ -100,11 +100,12 @@ try {
   const laid = laysOutSurface(changes);
   const surface = laid ? surfaceTests(Object.fromEntries(['tests', 'tests/tools'].flatMap((dir) => readdirSync(join(tree, dir))
     .filter((f) => /\.m?js$/.test(f)).map((f) => [`${dir}/${f}`, readFileSync(join(tree, dir, f), 'utf8')])))) : [];
-  const { run, slow } = relatedTests(sources, changed, changedTests, times, surface);
+  const kit = kitTests([...status.keys()]), must = [...surface, ...kit];
+  const { run, slow } = relatedTests(sources, changed, changedTests, times, surface, kit);
   grounds = slow.filter((f) => surface.includes(f));
   const unwatch = watchWait(JSON.parse(process.env.STARWAKE_POOL), process.pid, (line) => console.error(`check-pr ${line}`));
-  const limit = (f) => (surface.includes(f) ? Math.max(LIMIT, 4 * lengthOf(times[f] ?? 0)) : LIMIT); // 40 s files, three side by side
-  const { results, left } = await runWithin(run, (f) => runTest(tree, f, limit(f)), { slots: SLOTS, must: surface, until: Date.now() + MINUTES * 60000 });
+  const limit = (f) => (must.includes(f) ? Math.max(LIMIT, 4 * lengthOf(times[f] ?? 0)) : LIMIT); // 40 s files, three side by side
+  const { results, left } = await runWithin(run, (f) => runTest(tree, f, limit(f)), { slots: SLOTS, must, until: Date.now() + MINUTES * 60000 });
   unwatch();
   const ran = results.filter((r) => !r.stopped), sum = (k) => ran.reduce((all, r) => all + r.counts[k], 0);
   const code = changes.filter((c) => /^(src|scripts)\/.*\.m?js$/.test(c.file)), paths = [...new Set(code.map((c) => posix.normalize(c.file)))];

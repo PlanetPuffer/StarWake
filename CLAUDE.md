@@ -13,7 +13,7 @@ when the way of working changes (edit it in a PR like any other file).
   Every test file of `t`, `test:quick` and `test:queue`, and every fight process of a tool in `tests/tools`, takes a slot of
   one pool for the whole machine (timing tests get it to themselves, a landing goes first), so never plain `node --test` beside other builds (`scripts/test-slots.mjs`).
 - `npm run test:quick`: the test files that take seconds, the new ones (stopped at 30 s), shipshape, soundevents, mix and matchups (no timing tests or bands): run it
-  before you open a PR. `scripts/land.sh` runs it first too.
+  before you open a PR. `scripts/land.sh` runs it too.
 - `npm run test:queue`: the full suite (what `npm test` runs), about 10 minutes and over 4,000 tests, one at a time
   across every worktree on this machine, first come first served: **the way to run it on this
   machine** (in the background; never wait for a quiet machine yourself). Ten lines of result, the whole output in a
@@ -24,7 +24,8 @@ when the way of working changes (edit it in a PR like any other file).
   its job ends. Commit and push first. A file the time limit stopped or a lost machine took is run once more and named; one that failed never is.
   `--fresh` starts a new run instead of reading the one there is. A push starts none, and a build need not ask for one:
 - `scripts/land.sh [--dry] <n> ...` (`--dry`: only whether they can merge and fit together): **every PR goes through the full suite here, on its way into main.** The coordinating session
-  runs it on finished PRs: two or three are tested together, merged with main, and go in only if everything passes.
+  runs it on finished PRs: two or three are tested together, merged with main, and go in only if everything passes. One may be
+  stacked on another named before it (its branch holds that one's last commit): `land.sh` merges main into it between the two.
   A build hands over with its touched tests and the timing tests its change bears on green (`npm run t`). GitHub runs one
   suite at a time (16 of the account's 20 jobs), so one asked for early keeps finished work waiting. The split is by `scripts/test-times.json`. **No branch
   changes that file**, or `scripts/test-runs.json` beside it (`check-pr` says so of one that does): a test it does not know gets a guess. The coordinating session refreshes it from
