@@ -1315,6 +1315,7 @@ export function createSim({
     walker: null,       // on a surface, its great walker if it has one (see walkerfight.js)
     airfield: null,     // on a surface in a run, its airfield if it has one (see airfield.js)
     diver: null,        // …or on an ocean its diving warship (see diverfight.js)
+    fort: null,         // a sky fortress (see fort.js): no sector has one yet, a debug key stands it
     convoy: null,       // on a surface in a run, its convoy if it has one: `{ plan, ships, gun, drive, said }` (see placeConvoy)
     stands: [],         // a city's districts' stands (see gen/districts.js), each with its `y` and its spheres, solid in the obstacle grid
     domes: [],          // one-way shield domes (see domes.js createDome): a city's districts' and a shield network's, each over its centre on the ground, powered by its sources
@@ -12577,6 +12578,7 @@ export function createSim({
     });
     stepFreighters(dt);
     mini()?.step(dt);
+    sim.fort?.step(dt);
     sim.airfield?.step(dt);
     if (sim.convoy) driveConvoy(dt); // before the shots, so they meet the vehicles where they are now
     for (const e of sim.enemies) if (e.grounded && e.alive && e.ai.drive) stepDrive(e, terrain, GROUND_SINK, dt);
