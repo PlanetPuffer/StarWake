@@ -31,17 +31,18 @@ export function createFortFight(world, loop, side, navy) {
   const { sim } = world, fort = createFort(sim, navy, loop), fly = fort.step, whole = hullOf(FORT), bared = hullOf({ solids: FORT.solids.filter((_, i) => i !== PLATES) });
   const body = Object.assign(fort.body, { id: world.id, role: 'fort', side, alive: true, friendly: false, arrival: 0, plan: { radius: FORT.radius }, hull: whole, dmg: null, mount: null });
   const states = [...fort.turrets, fort.flak], guns = [...FORT.turrets, FORT.flak];
+  const sector = sim.curve ?? 1;
   let away = 0, paid = 0, told = false, gone = 0, stings = 1 - ANSWER.core; // …its core worn down to so much, it answers again
   Object.assign(fort, {
     side, plan: FORT, beat: loop, gone: 0, attacks: null,
     fans: FORT.fans.map((f) => world.part('fortfan', f.size)), guns: guns.map((g) => world.part('fortgun', g.size)), core: world.part('fortcore', FORT.core.size),
-    hits: walkerHits(sim.curve ?? 1), // what its attacks' damage goes by
-    loads: planLaunches(world.fork('launches'), sim.curve ?? 1), // what each launch it still carries brings (roles)
+    hits: walkerHits(sector), // what its attacks' damage goes by
+    loads: planLaunches(world.fork('launches'), sector), // what each launch it still carries brings (roles)
     step, has, takes, down, remains, opensAt: FORT.core.hull / (FORT.core.hull + FORT.falls * FORT.fans[0].hull),
   });
   Object.defineProperty(fort, 'open', { get: () => fort.bare && fort.place.sunk >= FALLEN });
   body.struck = (shot) => { if (shot.owner === 'player') wake(); }; // its hull hit
-  fort.attacks = createAttacks(fort, { ...world, now: () => sim.time });
+  fort.attacks = createAttacks(fort, { ...world, sector, now: () => sim.time });
   stand();
 
   /** Everything of it where it hangs now. */

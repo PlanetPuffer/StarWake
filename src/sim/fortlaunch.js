@@ -6,10 +6,10 @@ import { Vector3 } from 'three';
 import { FORT } from '../gen/fortplan.js';
 
 /**
- * The first launch `first` seconds after it wakes, then one `every` so long (the opening of its jaws to the next), each once there is room for all of it: never more than `up` of its own in the air at once, and never past the game's own limit.
+ * The first launch `first` seconds after it wakes, then one `every` so long (the opening of its jaws to the next), each once there is room for all of it: never more than `up` of its own in the air at once (`late`, from sector 10), and never past the game's own limit.
  * Its jaws are open `opens` seconds before the first leaves, the rows come `apart`, and it holds them `holds` after the last is out. Of each launch the first `each` pay, up to `pays` in a fight.
  */
-export const LAUNCH = { first: 3, every: 8, opens: 1.3, apart: 0.8, holds: 0.5, up: 6, each: 2, pays: 8 };
+export const LAUNCH = { first: 3, every: 8, opens: 1.3, apart: 0.8, holds: 0.5, up: 6, late: 7, each: 2, pays: 8 };
 /** How many launches it carries. */
 export const LAUNCHES = 8;
 /**
@@ -20,8 +20,9 @@ export const CARRIES = Object.freeze({
   dart: { often: 5, most: 3 }, rammer: { often: 1.5, most: 1, odd: true }, pulsedrone: { often: 1.5, most: 1, odd: true, from: 9 }, buzzsaw: { often: 1.5, most: 1, odd: true, from: 6 },
   sniper: { often: 3, most: 2 }, strafer: { often: 4, most: 2 },
 });
+const LATE = 10; // the sector its largest launches come from
 /** The fewest and the most ships of a launch in sector `s`. */
-export const sizesAt = (s) => [s < 9 ? 2 : 3, s < 7 ? 4 : s < 10 ? 5 : 6];
+export const sizesAt = (s) => [s < 9 ? 2 : 3, s < 7 ? 4 : s < LATE ? 5 : 6];
 const RUNS = Object.freeze({ from: 14, to: 70 }); // units a second along its rail as it is seen first, and as it leaves
 const KINDS = Object.keys(CARRIES);
 
@@ -45,7 +46,7 @@ const _at = new Vector3(), _way = new Vector3(), _p = [0, 0, 0], AHEAD = new Vec
 const RAIL = FORT.jaws.rails, DOWN = new Vector3(...RAIL.to).sub(new Vector3(...RAIL.from)), LONG = DOWN.length(), GAINS = (RUNS.to ** 2 - RUNS.from ** 2) / (2 * LONG);
 DOWN.normalize();
 
-/** The launching deck of fortress `w`. `io` is the world's: `room()`, how many more may fly; `launch(role, at, way, pays)`, one made there, or null; `strain`; `tell`. */
+/** The launching deck of fortress `w`. `io` is the world's: `sector`, this one's number; `room()`, how many more may fly; `launch(role, at, way, pays)`, one made there, or null; `strain`; `tell`. */
 export function createDeck(w, io) {
   const out = [], ships = []; // on their rails; in the air
   let wait = LAUNCH.first, open = 0, load = null, side = 1, paid = 0, shuts = 0;
@@ -100,7 +101,7 @@ export function createDeck(w, io) {
       wait -= dt;
       if (w.bare || w.launching || wait > 0 || !w.loads.length) return;
       [load] = w.loads;
-      if (ships.length + load.length > LAUNCH.up || io.room() < load.length) return void (load = null);
+      if (ships.length + load.length > (io.sector < LATE ? LAUNCH.up : LAUNCH.late) || io.room() < load.length) return void (load = null);
       load.fresh ??= 0;
       wait = LAUNCH.every;
       open = shuts = 0;

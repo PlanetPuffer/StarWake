@@ -78,9 +78,12 @@ test('its launches keep their pause, never put more than so many up, and one wit
     if (free) for (const s of own) if (!s.onStrip) s.alive = false;
   };
   stay(sim, 60, hangBeside(sim, ...FAR), see);
-  assert.ok(most <= LAUNCH.up && most > LAUNCH.up - 6, `${most} up`);
+  assert.ok(most <= LAUNCH.late && most > LAUNCH.late - 6, `${most} up`);
   const held = begun.length;
   assert.ok(held < 60 / LAUNCH.every, 'the sky is full, and it launches still');
+  const early = woken({ sector: 8 }), up = [];
+  stay(early, 60, hangBeside(early, ...FAR), () => up.push(early.fort.attacks.ships.filter((s) => s.alive).length));
+  assert.ok(Math.max(...up) <= LAUNCH.up);
   free = true;
   stay(sim, 9 * LAUNCH.every, hangBeside(sim, ...FAR), see);
   assert.deepEqual(begun.map(([, n]) => n), plan, 'a launch was lost, or came twice');
