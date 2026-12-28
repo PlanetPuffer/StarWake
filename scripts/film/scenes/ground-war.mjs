@@ -23,11 +23,17 @@ function war() {
 /** The way over the strip from (u, w, up) to another, eased at both ends, at `t` of `all` seconds. */
 const along = (a, b, all) => (t) => { const k = t / all; return over(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k).setY(over(front, 0).y + a[2] + (b[2] - a[2]) * k * k * (3 - 2 * k)); };
 const theirs = () => fight.armies[1].driven.list.filter((x) => x.ship.alive && x.kind !== 'flaktank').map((x) => x.ship);
+/** The seat's camera behind you again, wherever you were put, before the scene begins. */
+function settle() {
+  const p = f.position.clone(), way = nose().multiplyScalar(55);
+  for (let i = 0; i < 40; i++) { f.position.copy(p); f.velocity.copy(way); sw.advance(1 / 60); }
+  f.position.copy(p);
+}
 /** At the nearest of them ahead of you, and on to the next; up and over when there is none, or the ground is near. */
 function strafe() {
   const ahead = (e) => e.flight.position.clone().sub(f.position).normalize().dot(nose()), p = f.position;
   if (!prey?.alive || ahead(prey) < 0.5 || prey.flight.position.distanceTo(p) < 85) prey = theirs().filter((e) => ahead(e) > 0.75 && e.flight.position.distanceTo(p) > 120).sort((a, b) => a.flight.position.distanceTo(p) - b.flight.position.distanceTo(p))[0] ?? null;
-  if (prey && p.y - sim.terrain.surfaceAt(p.x, p.z) > 34) { engage(prey); f.throttle = 0.35; return; }
+  if (prey && p.y - sim.terrain.surfaceAt(p.x, p.z) > 30) { engage(prey); f.throttle = 0.4; return; }
   sw.input.fire = false; f.throttle = 0.4;
   steer(p.clone().addScaledVector(nose().setY(0).normalize(), 100).add(v(0, 25, 0)), 0.12);
 }
@@ -42,11 +48,11 @@ const flown = (seconds) => (u) => ride(path, u * seconds);
 export const SCENES = {
   haze: {
     words: 'Two armies, and a front between them', seconds: 9, seat: true, hud: false,
-    set: () => { war(); path = along([front - 700, -90, 215], [front - 190, 10, 150], 9); ride(path, 0); }, fly: flown(9),
+    set: () => { war(); path = along([front - 700, -90, 215], [front - 190, 10, 150], 9); ride(path, 0); settle(); }, fly: flown(9),
   },
   down: {
     words: 'Down along it. Blue is yours, orange theirs', seconds: 10, seat: true, hud: false,
-    set: () => { war(); path = along([front - 400, -200, 150], [front - 20, 30, 58], 10); ride(path, 0); }, fly: flown(10),
+    set: () => { war(); path = along([front - 400, -200, 150], [front - 20, 30, 58], 10); ride(path, 0); settle(); }, fly: flown(10),
   },
   among: {
     words: 'Among the tanks', seconds: 6.5, fov: 55, rigid: true,
@@ -65,12 +71,12 @@ export const SCENES = {
   },
   column: {
     words: 'You, on a column of theirs', seconds: 8, seat: true, hud: false,
-    set: () => { war(); prey = theirs().sort((a, b) => field.at.u(b.flight.position.x, b.flight.position.z) - field.at.u(a.flight.position.x, a.flight.position.z))[2]; const p = prey.flight.position; f.position.copy(over(front - 420, field.at.v(p.x, p.z) - 50, 125)); point(over(front, field.at.v(p.x, p.z), 10)); f.velocity.copy(nose()).multiplyScalar(60); },
+    set: () => { war(); prey = null; f.position.copy(over(front - 330, -70, 120)); point(over(front + 40, -10, 5)); settle(); },
     fly: () => strafe(),
   },
   seat: {
     words: '', seconds: 9, seat: true,
-    set: () => { war(); f.position.copy(over(front - 430, 50, 120)); prey = null; point(over(front + 60, 20, 5)); f.velocity.copy(nose()).multiplyScalar(60); sim.invincible = true; },
+    set: () => { war(); prey = null; f.position.copy(over(front - 300, 60, 100)); point(over(front + 60, 20, 5)); settle(); sim.invincible = true; },
     fly: () => strafe(),
   },
 };

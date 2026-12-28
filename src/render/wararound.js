@@ -16,15 +16,15 @@ import { SKY_GLSL } from './skyclouds.js';
 import { createWarFire } from './warfire.js';
 import { COLUMNS, SHELLS, createWarLine } from './warline.js';
 
-const PUFFS = 30, RISE = 38;     // puffs in a column, and the s each takes to its top
+const PUFFS = 26, RISE = 38;     // puffs in a column, and the s each takes to its top
 const CLODS = 130, DUSTS = 5;    // of a shell: what it throws, and the puffs that hang after it
-const BURSTS = 4.6;               // s after which nothing of a shell is left
+const BURSTS = 4;                 // s after which nothing of a shell is left
 const SCARS = 40, SCAR = 7, WIDE = 11; // black places shells leave, so many corners a side, their half width (units)
 const WAKE = Object.freeze({ puffs: 180, every: 7, lasts: 3.4, back: 9 }); // dust behind the vehicles: so many puffs in all, one each so far it drives, each for so long (s), from so far behind its middle
 const HULKS = 24, OLD = 22;       // hulks of this hour that stay, and of days before
 const LEAVES = 24;               // a vehicle's own wreck lies this long (fallen.js, which shrinks away over its last two seconds); then its hulk does, in the same place, and burns on (groundwar.js)
 const BELTS = 26, STREWN = 300;  // clumps of what bars a tank's way, and the pieces in all
-const LAMP = Object.freeze({ size: 6.5, least: 0.011, high: 4, near: 7 }), LAMPS = 40; // the glow on a vehicle: its half width, never less than this share of how far it is, how high on it, and how far it shines through what is before it
+const LAMP = Object.freeze({ size: 6.5, least: 0.011, high: 0.5, near: 7 }), LAMPS = 40; // the glow on a vehicle: its half width, never less than this share of how far it is, how high on it, and how far it shines through what is before it
 const LIT = Object.freeze({ compact: [0.14, 0.5, 1.5], hegemony: [1.6, 0.42, 0.05] });
 const BURNT = Object.freeze({ body: 0x3a322d, patch: 0x4a3f37, metal: 0x2c2826, dark: 0x1a1715, lamp: 0x0c0b0a, glass: 0x0c0b0a, flesh: 0x231f1c }), IRON = Object.freeze({ metal: 0x3a3430, dark: 0x1d1a18, patch: 0x4a3f35 });
 
@@ -101,8 +101,8 @@ void main() {
       float t = clamp(age / ${BURSTS.toFixed(1)}, 0.0, 1.0), grown = 1.0 - exp(-age * 2.4), s = big * (9.0 + 20.0 * grown + 9.0 * t) * (0.7 + 0.6 * r1);
       at += vec3(cos(a) * r2 * 11.0 * grown, (4.0 + 34.0 * r3 * r3) * grown, sin(a) * r2 * 11.0 * grown) * big + vec3(uWind.x, 0.0, uWind.y) * age * 3.0;
       size = vec2(s);
-      share = step(0.0, age) * 0.55 * pow(max(1.0 - t, 0.0), 1.4);
-      tone = 0.1 + 0.8 * t;
+      share = step(0.0, age) * 0.75 * pow(max(1.0 - t, 0.0), 1.6);
+      tone = 0.04 + 0.7 * t;
       vUv = puffTile(vUv, floor(r3 * 3.99));
     } else {
       at.y += 3.0;
@@ -111,7 +111,7 @@ void main() {
     }
   }
   float far = distance(at, cameraPosition);
-  if (aHow.y < 2.5 || aHow.y > 3.5) share *= aHow.y > 0.5 && aHow.y < 1.5 ? smoothstep(8.0, 40.0, far) : smoothstep(12.0, 70.0, far); // flown into, it does not blind you
+  if (aHow.y < 2.5 || aHow.y > 3.5) share *= aHow.y > 0.5 && aHow.y < 1.5 ? smoothstep(8.0, 40.0, far) : smoothstep(40.0, 130.0, far); // flown into, it does not blind you
   at += right * p.x * size.x + up * p.y * size.y;
   vWorld = at;
   vDo = vec4(aHow.y, share, tone, 0.5 + 0.5 * dot(uSunDir, right));
@@ -325,7 +325,7 @@ export function createWarAround(sim, root, { sheet, air }) {
           was.px = p.x; was.pz = p.z;
         }
       });
-      for (const p of places) for (const e of [p.gun, p.bunker]) if (e?.alive) light(e, e.side, LAMP.high + 4);
+      for (const p of places) for (const e of [p.gun, p.bunker]) if (e?.alive) light(e, e.side, LAMP.high + 7);
       glow.instanceCount = lit;
       lampAt.needsUpdate = lampOf.needsUpdate = true;
       for (const [ship, was] of known) if (!ship.alive) { known.delete(ship); downs.push({ ...was, at: line.time + LEAVES }); }

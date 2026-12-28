@@ -14,12 +14,12 @@ export const COLUMNS = STANDS.front + STANDS.beyond + STANDS.posts + STANDS.bank
 /** The most rounds in a burst of the fire between the lines. */
 export const ROUNDS = 6;
 /** Shells in the air or bursting at once, how near you none ever comes down, and how near a vehicle. */
-export const SHELLS = 22, CLEAR = 60, SPARES = 20;
+export const SHELLS = 24, CLEAR = 60, SPARES = 20;
 
 const EASES = 5;                 // s in which the front comes to where the armies are (a tank lost at its head does not throw it back)
 const HEAVY = 3, STAYS = [18, 34]; // heavy places, and how long one lasts before the guns look for another (s)
 const FAR = 75;                  // or till the front has gone this far from it
-const SALVO = [4, 8], WITHIN = [0.1, 0.5], RESTS = [0.5, 1.9]; // shells in a salvo, how long after one the next comes (s), and the quiet after them
+const SALVO = [4, 8], WITHIN = [0.1, 0.5], RESTS = [0.3, 1.3]; // shells in a salvo, how long after one the next comes (s), and the quiet after them
 const SPREAD = [42, 30];         // how far from a heavy place's middle they fall, along and across
 const STRAY = 0.12;              // one in so many falls anywhere near the front instead
 const OFF_LANE = 24;             // columns stand this far off any lane's middle, so that no vehicle's lamp is lost in one's foot
@@ -94,7 +94,7 @@ export function createWarLine(sim) {
   }
   function shell() {
     const stray = r.chance(STRAY), u = stray ? front + r.range(-130, 130) : on.u + r.range(-1, 1) * SPREAD[0], v = stray ? r.range(-STRIP.half, STRIP.half) : on.v + r.range(-1, 1) * SPREAD[1], x = at.x(u, v), z = at.z(u, v);
-    if (spared(x, z)) strike(x, z, r.range(0.7, 1) * (r.chance(0.25) ? 1.5 : 1));
+    if (spared(x, z)) strike(x, z, r.range(0.85, 1.25) * (r.chance(0.25) ? 1.5 : 1));
   }
 
   /** A burst of fire from `from` to `to`, unless the land is in its way, or you. */
@@ -138,7 +138,7 @@ export function createWarLine(sim) {
     }
     if (walk && (walk.wait -= dt) <= 0) {
       const u = walk.u + r.range(-9, 9), x = at.x(u, walk.v), z = at.z(u, walk.v), on = r.range(...STRIDE);
-      if (spared(x, z)) strike(x, z, r.range(0.9, 1.25));
+      if (spared(x, z)) strike(x, z, r.range(1.1, 1.5));
       walk.v += walk.way * on;
       walk.u += walk.slant * on;
       walk.wait = r.range(...EVERY_STEP);

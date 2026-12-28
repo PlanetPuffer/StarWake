@@ -19,6 +19,10 @@ test('a hulk is left where each vehicle fell, a lamp burns over each that lives,
     view.update(DT, i * DT, 'high');
     burning = Math.max(burning, root.children.find((m) => m.name === 'wreckfire').geometry.instanceCount);
   }
+  const dust = root.children.find((m) => m.name === 'war smoke').geometry.attributes.aAt.array, fire = root.children.find((m) => m.name === 'war fire').geometry.attributes;
+  assert.ok(Array.from(dust).filter((v, i) => i % 4 === 3 && v > 190).length > 5, 'dust behind who drives');
+  assert.deepEqual([...new Set(Array.from(fire.aHow.array).filter((_, i) => i % 4 === 3))].sort(), [0, 1]);
+  for (const a of [fire.aFrom, fire.aTo, fire.aHow]) for (const v of a.array) assert.ok(Number.isFinite(v));
   assert.equal(root.children.length, drawn);
   assert.ok(fell.size > 6 && hulks.some((m, k) => m.count > old[k]), 'hulks of this hour');
   assert.ok(burning >= 3);
