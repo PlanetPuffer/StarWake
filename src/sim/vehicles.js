@@ -514,7 +514,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     v.look -= dt;
     if (v.look <= 0 && v.lit === 0) {
       v.look += LOOK;
-      if (!(v.lead && v.stands && v.wait === 0 && v.aim && may(v, v.aim.e, v.aim.kind))) v.aim = pick(v); // (behind a shield vehicle it lays on one till that shell is away: as it turns, another as far off would be the nearer, and then the first again)
+      if (!((v.lead || pace) && v.stands && v.wait === 0 && v.aim && may(v, v.aim.e, v.aim.kind))) v.aim = pick(v); // (behind a shield vehicle, and anywhere in a battle, it lays on one till that shell is away: as it turns, another as far off would be the nearer, and then the first again)
       if (v.aim && !(v.aim.kind === 'wall' && !may(v, v.aim.e, 'wall') && through(v, v.aim.e, v.at))) spotOn(v.aim.e, sight(v, _from), v.at);
       reroute(v);
     }

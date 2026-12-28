@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ARMY, FIRE, TAKES } from '../src/sim/groundwar.js';
 import { phaseLabel } from '../src/ui/hud.js';
-import { ENDLESS, placesOf, hullGap, warSim } from './groundwarkit.js';
+import { ENDLESS, alone, placesOf, hullGap, warSim } from './groundwarkit.js';
 import { DT, controls } from './simkit.js';
 
 const fly = (sim, seconds, each = () => {}) => { for (let i = 0; i < seconds / DT; i++) { sim.step(DT, controls(sim)); each(sim.drainEvents(), i); } };
@@ -249,4 +249,15 @@ test('a place half taken is let go when the army that took it may no longer have
   Object.assign(places[3], { by: 'compact', held: 2.5 }); // (theirs, and the one before it nobody's)
   fly(sim, 0.1);
   assert.deepEqual([places[3].by, places[3].held], [null, 0]);
+});
+
+test('a siege gun with two marks as far off as each other lays on one and fires, however its pivot moves as it turns', () => {
+  const waits = [[200, 180], [200, 220], [260, 220], [320, 180]].map(([d, aside]) => {
+    const { it, foes, before, run } = alone('siegegun', 1, { n: 2 });
+    foes.forEach((e, i) => e.flight.position.copy(before(d, i ? aside : -aside)));
+    const was = it.ship.ai.shots;
+    run(20);
+    return it.ship.ai.shots - was;
+  });
+  assert.ok(waits.every((n) => n >= 2), `${waits}`);
 });
