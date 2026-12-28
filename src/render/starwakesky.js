@@ -38,7 +38,7 @@ vec2 roundIt(vec3 d) {
   w = normalize(w);
   return vec2(acos(clamp(dot(w, E), -1.0, 1.0)), atan(dot(w, EY), dot(w, EX)));
 }
-float lobe(float x) { return pow(max(1e-5, abs(sin(x))), 0.62); }
+float lobe(float x) { return pow(max(0.00001, abs(sin(x))), 0.62); }
 // Great arches round the eye that go up and over you, thinner folds across them, and skin.
 float high(vec3 d) {
   vec2 q = roundIt(d);
@@ -174,7 +174,7 @@ void main() {
       lid = mix(lid, vec3(0.17, 0.115, 0.115) * (0.4 + 0.6 * light), smoothstep(mix(0.06, 0.016, great), 0.0, abs(off - mix(0.03, 0.010, great))) * mix(0.7, 0.5, great));
       if (great > 0.5) {
         float w = off * 34.0 + 2.2 * snoise(vec3(p * 2.2, 3.0)) + 0.6 * snoise(vec3(p * 9.0, 5.0));
-        lid = mix(lid, mix(vec3(0.006, 0.002, 0.009), vec3(0.080, 0.034, 0.072), pow(max(1e-4, abs(sin(w))), 0.7) * light) * 1.1, smoothstep(0.05, 0.12, off));
+        lid = mix(lid, mix(vec3(0.006, 0.002, 0.009), vec3(0.080, 0.034, 0.072), pow(max(0.0001, abs(sin(w))), 0.7) * light) * 1.1, smoothstep(0.05, 0.12, off));
       }
       lid *= 0.35 + 0.65 * smoothstep(0.0, 0.06, off + (1.0 - into) * 0.02);
     }
