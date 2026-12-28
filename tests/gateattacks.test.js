@@ -3,16 +3,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { AT_ONCE, STOCK } from '../src/sim/gateattacks.js';
-import { GATE } from '../src/sim/gatebody.js';
+import { AT_ONCE, THROUGH, begin, burnGate } from '../src/sim/gateattacks.js';
+import { BOSS_PHASES } from '../src/sim/boss.js';
+import { GATE, gapAt, gapTakes } from '../src/sim/gatebody.js';
 import { FIRE } from '../src/sim/gateshapes.js';
-import { GUNS } from '../src/sim/gateguns.js';
+import { GUNS, stepGuns } from '../src/sim/gateguns.js';
+import { bossGrowth, difficulty } from '../src/sim/run.js';
+import { gate as mind } from '../src/sim/gatefight.js';
 import { flyBoss } from './bossquarrykit.js';
+import { shootOff, still } from './gatekit.js';
 import { ATTACKS, SHIPS, SIDES, attacked, gate } from './gateways.js';
+import { madeBy } from './madekit.js';
 import { DT, controls } from './simkit.js';
 
 const stageOf = (what) => ATTACKS[what].likes.findIndex((l) => l > 0) + 1;
 const far = ({ near, far: most }) => (near + most) / 2;
+
+/** The game's scale of a boss's damage at sector `s`, and where it is greatest (these fights are at a scale of 1). */
+const scale = (s) => difficulty(s).damage * bossGrowth(s), HARDEST = scale(60);
 
 for (const what of Object.keys(ATTACKS)) {
   test(`the ${what}: it hits whoever flies on, and misses whoever goes the right way at once with no boost, in every stock ship and from every side`, () => {
@@ -26,17 +34,27 @@ for (const what of Object.keys(ATTACKS)) {
       came++;
       on += held.landed;
       if (held.landed) assert.ok(held.warned >= ATTACKS[what].tell - 2 * DT, `${from}: harm ${held.warned.toFixed(2)} s after its sign began`);
-      assert.ok(held.most <= 0.4 + 1e-6, `${from}: ${(100 * held.most).toFixed(0)}% in one blow`);
+      assert.ok(held.most * HARDEST <= 0.4, `${from}: ${(100 * held.most * HARDEST).toFixed(0)}% of its hull and shield in one blow, where they are hardest`);
     }));
     assert.ok(came >= 56, `it came in ${came} of 60`);
     assert.ok(on >= 0.9 * came, `${on} of the ${came} who flew on were hit`);
   });
 }
 
-test('a blow is a share of a stock hull, whatever the sector and however light the ship', () => {
-  assert.equal(STOCK, gate().full);
-  const lost = (curve) => { const kit = gate({ ship: 'interceptor' }); kit.sim.curve = curve; const r = attacked(kit, 'lid'); return r.most; };
-  assert.ok(Math.abs(lost(1) - ATTACKS.lid.takes) < 1e-6 && Math.abs(lost(18) - ATTACKS.lid.takes) < 1e-6);
+test('a blow grows by the scale of the sector, as any boss\'s; most of it the shield takes, and a set part burns through', () => {
+  const lost = (curve, shield) => {
+    const kit = gate(), { sim, full } = kit, d = sim.player.dmg;
+    Object.assign(sim, { curve, difficulty: { ...sim.difficulty, damage: difficulty(curve).damage } });
+    let hull = null, was = null;
+    attacked(kit, 'lid', { watch({ act }) {
+      if (shield && act.mode !== 'set' && was === null) { Object.assign(d, { shield: 1e4, shieldMax: 1e4 }); was = d.hull; }
+      if (was !== null && d.hull < was) hull ??= [was - d.hull, 1e4 - d.shield];
+    } });
+    return shield ? hull : null;
+  };
+  const [through, soaked] = lost(1, true), [far] = lost(18, true), blow = ATTACKS.lid.takes;
+  assert.ok(Math.abs(through - THROUGH * blow) < 1e-6 && Math.abs(soaked - (1 - THROUGH) * blow) < 1e-6, `${through.toFixed(1)} through, ${soaked.toFixed(1)} soaked`);
+  assert.ok(Math.abs(far - through * scale(18)) < 1e-6);
 });
 
 /** Let it choose for `seconds`: `each(sim, boss)` after every step. */
@@ -47,7 +65,7 @@ function left({ sim, boss }, seconds, each) {
     each(sim, boss, sim.drainEvents().filter((e) => e.type === 'greatgate'));
   }
 }
-const inTheAir = ({ ai }, you) => ai.fire.filter((f) => f.kind !== 'wall' || f.t < FIRE.wall.warns || you.clone().sub(f.at).dot(new Vector3(0, 0, -1).applyQuaternion(f.turn)) + 160 > FIRE.wall.from + FIRE.wall.speed * (f.t - FIRE.wall.warns)).length;
+const inTheAir = ({ ai }, you) => ai.fire.filter((f) => !f.gone).filter((f) => f.kind !== 'wall' || f.t < FIRE.wall.warns || you.clone().sub(f.at).dot(new Vector3(0, 0, -1).applyQuaternion(f.turn)) + 160 > FIRE.wall.from + FIRE.wall.speed * (f.t - FIRE.wall.warns)).length;
 
 for (const stage of [1, 2]) test(`stage ${stage}: each of its attacks comes, never the same twice running, and never more than ${AT_ONCE[stage - 1]} in the air`, () => {
   const came = [];
@@ -85,6 +103,13 @@ test('the filled barrel, begun with you in its very middle: every stock ship is 
     assert.ok(held.landed && held.warned >= FIRE.filled.warns - 2 * DT, `${ship}, side ${i}: it burns whoever stays, ${held.warned} s after its sign began`);
     assert.ok(!gone.landed, `${ship}, side ${i}: ${(100 * gone.lost).toFixed(0)}% lost on boost`);
   }));
+});
+
+test('…and the slowest ship of all, turned any way: 96 tries, and it is out in every one', () => {
+  for (let k = 0; k < 96; k++) {
+    const r = attacked(gate({ ship: 'mattock', stage: 2, at: SIDES[k % 6].clone().multiplyScalar(far(ATTACKS.barrel) + 40 * ((k >> 2) % 5 - 2)), seed: 20 + k }), 'barrel', { form: 'filled', throttle: (k >> 1) % 2, out: true, boost: true });
+    assert.ok(r.began !== null && !r.landed, `try ${k}: ${(100 * r.lost).toFixed(0)}% lost`);
+  }
 });
 
 test('whoever its door catches goes through it and is out behind it, hurt by it once and by its hull not at all', () => {
@@ -135,4 +160,69 @@ test('with a wing along, some of its aimed attacks are for a squadmate, their si
     } });
   }
   assert.ok(aimed >= 6 && mates >= 1 && mates < aimed, `${mates} of ${aimed}`);
+});
+
+test('never two at once from behind you: with one of its fires behind you, no other begins there', () => {
+  let begun = 0, back = 0;
+  const nose = new Vector3(), to = new Vector3(), behind = (you, at) => nose.set(0, 0, -1).applyQuaternion(you.quaternion).dot(to.copy(at).sub(you.position)) < 0;
+  for (const seed of [1, 2, 3, 4]) flyBoss({ boss: 'greatgate', arena: 2600, number: 12, wing: 0, mates: 0, tier: 'regular', hands: 'idle', seed, roster: seed, seconds: 110, level: 3, watch(sim, events) {
+    const { boss, player } = sim;
+    if (!boss?.alive) return;
+    if (boss.ai.at === 1 && boss.ai.change === null) sim.wearGate(2, true);
+    boss.dmg.hull = Math.max(boss.dmg.hull, 0.7 * boss.dmg.hullMax);
+    if (!events.some((e) => e.type === 'greatgate' && e.what === 'sign') || boss.ai.act?.t > 2 * DT) return;
+    begun++;
+    if (!behind(player.flight, boss.flight.position)) return;
+    back++;
+    const others = boss.ai.fire.filter((f) => f !== boss.ai.act.fire && f.of !== boss.ai.act.what && !f.gone && f.kind !== 'wall');
+    assert.ok(!others.some((f) => behind(player.flight, f.at)), `seed ${seed}, ${sim.time.toFixed(0)} s: the ${boss.ai.act.what} and the ${others.map((f) => f.of)}`);
+  } });
+  assert.ok(begun >= 40 && back >= 5, `${back} of ${begun} began behind them`);
+});
+
+for (const stage of [1, 2]) test(`stage ${stage}, as it fights: a part shot off leaves a gap that is softer and held open by a hit, and comes back at half its strength; its hull mends after 8 quiet seconds, no further than its stage's mark`, () => {
+  const kit = gate({ stage, seed: 4 }), { sim, boss } = kit, full = boss.dmg.hullMax, mark = BOSS_PHASES.greatgate[stage - 1].at * full;
+  const pass = (seconds, each = () => {}) => { for (let t = 0; t < seconds; t += DT) { sim.step(DT, controls(sim, { throttle: 0 })); each(); } };
+  pass(0.1);
+  const n = boss.parts.findIndex((p) => p.role === 'gatehorn' && p.alive), horn = boss.parts[n], gap = boss.ai.gaps[n], strong = horn.dmg.hullMax;
+  still(boss);
+  shootOff(sim, boss, horn);
+  boss.ai.fly.hold = null;
+  boss.ai.rest = 0;
+  assert.equal(gap.state, 'gap');
+  const at = () => gapAt(boss, n, new Vector3());
+  assert.equal(gapTakes(boss, at()), GATE.soft);
+  assert.equal(gapTakes(boss, at().addScaledVector(new Vector3(0, 0, 1).applyQuaternion(boss.flight.quaternion), 900)), 1);
+  pass(1);
+  gapTakes(boss, at());
+  const { shut } = gap;
+  pass(GATE.held - 0.1);
+  assert.equal(gap.shut, shut, 'held');
+  boss.dmg.hull = mark - 0.02 * full;
+  boss.ai.hitAt = sim.time;
+  const low = boss.dmg.hull;
+  pass(GATE.after - 0.1);
+  assert.equal(boss.dmg.hull, low, 'no mending so soon');
+  pass(4);
+  assert.ok(Math.abs(boss.dmg.hull - low - 3.9 * GATE.mends * full) < 0.1 * GATE.mends * full);
+  let fought = 0;
+  pass(GATE.closes, () => { fought += boss.ai.act !== null; });
+  assert.ok(boss.dmg.hull <= mark && boss.dmg.hull > mark - 1, 'to its mark, no further');
+  assert.equal(gap.state, 'whole');
+  assert.ok(Math.abs(boss.parts[n].dmg.hullMax - strong / 2) < 0.01 && boss.parts[n].alive);
+  assert.ok(fought > 0, 'and it was attacking meanwhile');
+});
+
+test('a frame of its attacks, getting into place, at their sign and at it, makes next to no objects, nor do its small guns', () => {
+  for (const what of Object.keys(ATTACKS)) for (const mode of ['set', 'tell', 'do']) {
+    const kit = gate({ stage: stageOf(what), at: new Vector3(0, 0, -far(ATTACKS[what]) - (mode === 'set' ? 500 : 0)) }), { sim, boss } = kit, { player } = sim;
+    sim.step(DT, controls(sim));
+    const act = begin(boss, what, player);
+    for (let t = 0; t < 20 && (act.mode !== mode || act.t < 0.1); t += DT) sim.step(DT, controls(sim));
+    if (boss.ai.act !== act || act.mode !== mode) continue; // (one whose fire is let go is over at once)
+    const io = { each(fn) { fn(player); }, radius: () => 5, damage() {}, bolt() {}, emit() {} }, helm = { HOLD: {}, draws: () => boss.ai.draws, visible: () => true, target: () => player.flight, avoidance: (ship, of, out) => out.set(0, 0, 0) };
+    const made = madeBy(() => { mind(boss, sim, 1e-9, helm); burnGate(boss, 1e-9, io); stepGuns(boss, sim, 1e-9, false, io); });
+    assert.equal(act.mode, mode);
+    assert.ok(made < 0.5, `the ${what}, ${mode}: ${made.toFixed(1)} a frame`);
+  }
 });

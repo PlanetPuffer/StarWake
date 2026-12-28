@@ -80,7 +80,7 @@ const yours = (doing) => Boolean(doing) && !doing.who.wing;
 /** Whether a Devilfish (its mind `ai`) is at you: its attack from its sign on, the last shots of one, its ring of fire, its hold. */
 const rayAtYou = ({ act, over, noose, caught }) => (act?.mode !== 'set' && yours(act)) || yours(over) || yours(noose) || yours(caught);
 /** Whether `e` is a Devilfish or the Gate winding up at you: its edge arrow blinks through the whole of the sign, for what you have turned from. */
-const windingUp = (e) => (e.role === 'devilfish' || e.role === 'greatgate') && e.ai.act?.mode === 'tell' && yours(e.ai.act);
+export const windingUp = (e) => (e.role === 'devilfish' || e.role === 'greatgate') && e.ai.act?.mode === 'tell' && yours(e.ai.act);
 /**
  * An enemy whose edge arrow warns of danger: one charging, aiming (a lance, a Tether's tractor), holding a ship in its
  * tractor, lunging, its lamps lit for a burst at you, about to rake, pulse or spit, coming with its saw, or opening to fire; and the Bloom's growth on a

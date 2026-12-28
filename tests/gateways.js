@@ -6,6 +6,7 @@ import { FIRE, barrelMid, slotAt, wallAt } from '../src/sim/gateshapes.js';
 import { createRng } from '../src/core/rng.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
+import { windingUp } from '../src/ui/hud.js';
 import { HANDS, shooter } from './handskit.js';
 import { SHIP_IDS, shipStats, startingProgress, trackIds } from '../src/sim/progress.js';
 import { DT, arena, controls, landed, openSpace } from './simkit.js';
@@ -25,8 +26,8 @@ export function gate({ seed = 5, at = new Vector3(0, 0, -1100), stage = 1, ship 
   if (stage > 1) sim.wearGate(stage, true);
   boss.flight.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), to);
   boss.flight.velocity.copy(to).multiplyScalar(60);
-  const full = sim.player.dmg.hullMax;
-  Object.assign(sim.player.dmg, { hull: DEEP, shield: 0, shieldMax: 0, shieldRegen: 0 }); // (its full hull is its own: blows are shares of it)
+  const full = sim.player.dmg.hullMax + sim.player.dmg.shieldMax;
+  Object.assign(sim.player.dmg, { hull: DEEP, shield: 0, shieldMax: 0, shieldRegen: 0 });
   boss.ai.rest = Infinity;
   return { sim, boss, full };
 }
@@ -89,10 +90,10 @@ export function flownBy(sim, way, boost = false) {
 }
 /**
  * `what` taken at you, till it is over and all it lit has gone. You fly on at `throttle`, or with `out` take its way out, `form`: which barrel, `late` seconds into its sign (with `boost`: boosting); `watch` is
- * shown each step. What came of it: `lost`, the share of a stock hull it took, `hits` the blows, `most` the greatest, `warned` the seconds from its sign to the first harm, `events` of it.
+ * shown each step. What came of it: `lost`, the share of your stock ship's full hull and shield it took, `hits` the blows, `most` the greatest, `warned` the seconds from its sign to the first harm, `events` of it.
  */
 export function attacked({ sim, boss, full }, what, { throttle = 0, out = false, late = 0.3, boost = false, watch = null, hands = null, seconds = 40, form = null } = {}) {
-  const { player } = sim, { ai } = boss, events = [], share = Math.min(100, full);
+  const { player } = sim, { ai } = boss, events = [];
   for (let k = 0; k < 90; k++) sim.step(DT, controls(sim, { throttle, fire: true })); // (a Nightjar that fires is seen)
   sim.drainEvents();
   if (form) ai.filled = form === 'filled';
@@ -104,7 +105,7 @@ export function attacked({ sim, boss, full }, what, { throttle = 0, out = false,
     sim.step(DT, controls(sim, { throttle, fire: true, ...(way && flownBy(sim, way, boost)), ...hands?.(boss, act) }));
     for (const ev of sim.drainEvents()) if (ev.type === 'greatgate') events.push({ ...ev, t });
     const lit = act.fire, struck = lit?.struck.get(player.id);
-    const took = struck !== undefined && struck !== last ? (was - player.dmg.hull) / share : 0; // (its hull flown into is none of it)
+    const took = struck !== undefined && struck !== last ? (was - player.dmg.hull) / full : 0; // (its hull flown into is none of it)
     last = struck;
     if (began === null && act.mode !== 'set') [began, act.chains] = [t, false]; // (one form of the barrel at a time)
     if (took > 0) { hits++; most = Math.max(most, took); lost += took; warned ??= t - began; }
@@ -117,7 +118,7 @@ export function attacked({ sim, boss, full }, what, { throttle = 0, out = false,
 
 /** How the hands of handskit.js heed its signs: the share of them they notice, how long that takes them (longer for one behind them, which only the mark at the screen's edge tells of), and how far off its way out they fly (radians, at most). */
 const HEEDS = { average: { sees: 0.75, late: 0.6, turns: 0.4, strays: 0.6 }, good: { sees: 0.92, late: 0.4, turns: 0.25, strays: 0.3 } };
-const HALF_SCREEN = 0.9; // radians off your nose that the screen shows
+const HALF_SCREEN = 0.6; // radians off your nose that the screen shows whichever way it is
 const canBoost = (sim) => sim.player.flight.boosting || sim.player.flight.boost >= TUNING_DEFAULTS.boostMinStart;
 /** …and fight it otherwise, as `(seed) => (sim) => controls`: a pilot who takes the way out of what they see coming, as a person might. */
 export const heeder = (hands) => (seed) => {
@@ -127,9 +128,10 @@ export const heeder = (hands) => (seed) => {
     const { boss, player } = sim, shoots = fly(sim), ai = boss?.role === 'greatgate' && boss.alive ? boss.ai : null;
     if (!ai) return shoots;
     const now = ai.act;
-    if (now && now.mode !== 'set' && now.fire !== fire && now.who === player) {
+    const seen = forwardOf(player.flight.quaternion, to).angleTo(_a.copy(boss.flight.position).sub(player.flight.position)) < HALF_SCREEN;
+    if (now && now.mode !== 'set' && now.fire !== fire && now.who === player && (seen || windingUp(boss))) { // only what is on the screen, or marked at its edge (tests/gateseen.test.js)
       [act, fire, notes, known.length] = [now, now.fire, rng.next() < sees, 0];
-      wait = late + (forwardOf(player.flight.quaternion, new Vector3()).angleTo(to.copy(boss.flight.position).sub(player.flight.position)) > HALF_SCREEN ? turns : 0);
+      wait = late + (seen ? 0 : turns);
       stray.set(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)).multiplyScalar(Math.tan(strays) / Math.sqrt(3));
     }
     if (fire && notes && ai.fire.includes(fire)) {

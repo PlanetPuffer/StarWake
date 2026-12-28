@@ -8,7 +8,8 @@
 import { Quaternion, Vector3 } from 'three';
 import { forwardOf } from './flight.js';
 import { HULLS, STAGES, STEP } from '../gen/warships/gate/rig.js';
-import { markFor, restAfter, spend } from './bossquarry.js';
+import { SHARE, markFor, restAfter, spend } from './bossquarry.js';
+import { partOf } from './gatebody.js';
 import { createGuns } from './gateguns.js';
 import { BURNS, FIRE, RIVERS, WAR_DEEP, barrelMid, wallAt } from './gateshapes.js';
 
@@ -29,7 +30,7 @@ const UP = new Vector3(0, 1, 0);
 const _to = new Vector3(), _fwd = new Vector3(), _a = new Vector3(), _b = new Vector3(), _u = new Vector3(), _p = new Vector3(), _q = new Quaternion(), _inv = new Quaternion(), Z = new Vector3(0, 0, 1), AHEAD = new Vector3(0, 0, -1);
 const _wall = {};
 
-/** What its mind keeps of its attacks. */
+/** What its mind keeps of its attacks (`told`: what you have been told of once, stormfortfight.js firstTime). */
 export const createAttacks = () => ({ act: null, rest: FIRST, last: null, used: {}, count: 0, told: new Set(), filled: false, through: new Map(), guns: createGuns(), steers: { way: new Vector3(), pace: null, face: new Vector3(), spin: null, tilts: null, quick: null, turn: null }, next: null });
 
 /** Its fire `kind` lit from where it is, `t` seconds on; `more`: whom it is for, and how it goes with it (`rides`: 'place', or 'whole', its roll too). */
@@ -50,7 +51,7 @@ const SHORT = 22;
 
 /**
  * Each attack: `likes`, how dear it is to it by its stage (0, or none: never); `all`: it is for everyone before it, and aimed at you (else one in four is a squadmate's);
- * `takes` a blow's harm, before the sector's scale (39 at the most: 40 in 100 of the lightest stock ship's hull and shield where that scale is greatest), or `burns` its harm a second; `near`, `far` how far off it is begun; `tell` and `does` its seconds, `frees` how long into
+ * `takes` a blow's harm, before the sector's scale (38 at the most: 40 in 100 of the lightest stock ship's hull and shield where that scale is greatest), or `burns` its harm a second; `near`, `far` how far off it is begun; `tell` and `does` its seconds, `frees` how long into
  * the second it needs its body (or `over`, whether it is done with it). `place` flies it there, true once it stands right; `light` begins its sign; `holds` flies it meanwhile.
  */
 export const ATTACKS = Object.freeze({
@@ -84,7 +85,7 @@ export const ATTACKS = Object.freeze({
       act.way.copy(act.goes).sub(ship.flight.position).normalize();
       if (act.fire.rides) aim(act.fire.turn, act.way);
       hold.face.copy(act.way);
-      Object.assign(hold, { spin: FIRE.wall.turns, tilts: 0.9, pace: 40, quick: 160 });
+      faced(hold, 40, 160, null, 0.9, FIRE.wall.turns);
     },
   },
   /** Six arms of fire from its rim, that turn with it: a wheel you are in the plane of. */
@@ -117,7 +118,7 @@ export const ATTACKS = Object.freeze({
       hold.way.copy(f.velocity).addScaledVector(act.way, -act.way.dot(f.velocity)).setLength(40).addScaledVector(act.way, off + act.runs);
       const pace = hold.way.length();
       hold.way.divideScalar(pace || 1);
-      Object.assign(hold, { flies: true, pace, quick: 300, turn: 4, tilts: 1.6, spin: 0.9, whirls: 0.7 });
+      flown(hold, pace, 300, 4, 1.6, 0.9, 0.7);
     },
     /** Its arms go out as whoever it is for has been out of its plane a while: it is after them again. */
     over(ship, act) {
@@ -141,7 +142,7 @@ export const ATTACKS = Object.freeze({
       _a.copy(q.velocity).multiplyScalar(1 / 45).sub(_to).setLength((this.near + this.far) / 2).add(q.position).addScaledVector(q.velocity, 0.5).sub(f.position);
       const left = _a.length();
       hold.way.copy(_a).divideScalar(left || 1);
-      Object.assign(hold, { flies: true, pace: Math.min(280, 40 + left), quick: 200, turn: 1.6, tilts: 0.9 });
+      flown(hold, Math.min(280, 40 + left), 200, 1.6, 0.9);
       return far > this.near && far < this.far && forwardOf(f.quaternion, _fwd).angleTo(_to) < 0.2 && _to.dot(q.velocity) < 0.3 * q.velocity.length();
     },
     light(ship, act, q) {
@@ -158,7 +159,7 @@ export const ATTACKS = Object.freeze({
       }
       hold.face.copy(act.way);
       hold.way.copy(pace > 1 ? act.goes : act.way).normalize();
-      Object.assign(hold, { flies: true, pace: Math.min(130, pace), quick: 260, turn: 4 });
+      flown(hold, Math.min(130, pace), 260, 4);
     },
     /** Whoever it is for has been out from under it a while: it burns out where it is, and it is after them again. */
     over(ship, act) {
@@ -207,7 +208,7 @@ export const ATTACKS = Object.freeze({
       onPlace(ship, act, f);
       hold.face.copy(act.way);
       hold.way.copy(act.way);
-      Object.assign(hold, { flies: true, pace: 45, quick: 200, turn: 4, tilts: 0.9 });
+      flown(hold, 45, 200, 4, 0.9);
       if (act.chains && f.t >= FIRE.filled.sways) { // its eye takes light as the wall dies: on them, wherever they went from it
         act.chains = false;
         ai.filled = false;
@@ -221,13 +222,13 @@ export const ATTACKS = Object.freeze({
   },
   /** Itself, its face ablaze: it comes over them, and its door shuts. */
   door: {
-    likes: [0, 1.3], all: true, fire: 'face', takes: 39, near: 800, far: 1300, tell: FIRE.face.warns, does: Infinity, pace: 480, leads: 0.7,
+    likes: [0, 1.3], all: true, fire: 'face', takes: 38, near: 800, far: 1300, tell: FIRE.face.warns, does: Infinity, pace: 480, leads: 0.7,
     place(ship, act, q, hold) {
       const right = faceOn(ship, q, hold, this, 1);
       return right && _to.copy(q.position).sub(ship.flight.position).length() + _to.normalize().dot(q.velocity) * 4 > this.near; // (one who flies at it meets it so much sooner)
     },
     /** How far off its hole goes by, `late` s on, one who flies `fast` at the most: as far into it for a slow ship as for a quick one. */
-    aside: (late, fast) => 255 + 0.78 * fast * (late - 1.4),
+    aside: (late, fast) => 255 + 0.84 * fast * (late - 1.4),
     /** Seconds from its sign till it goes by one `far` off. */
     late(far) { return FIRE.face.warns + 0.6 + Math.max(0, far - 140) / this.pace; },
     light(ship, act, q) {
@@ -244,7 +245,7 @@ export const ATTACKS = Object.freeze({
       if (act.mode === 'tell') onPlace(ship, act, act.fire);
       hold.face.copy(act.way);
       hold.way.copy(act.way);
-      Object.assign(hold, { flies: true, pace: act.mode === 'tell' ? 60 : this.pace, quick: 420, turn: 4, tilts: 1.5 });
+      flown(hold, act.mode === 'tell' ? 60 : this.pace, 420, 4, 1.5);
       act.fire.door = left > -1.1 ? 1 - ease01((-left - 0.3) / 0.3) : ease01((-left - 1.1) / 0.5);
       if (left < -0.4 && act.fire.ends > act.fire.t + 1) act.fire.ends = act.fire.t + 0.9;
       ai.body.door = act.fire.door;
@@ -257,7 +258,7 @@ export const ATTACKS = Object.freeze({
   /** Its three warships fire at each other, across whoever is between them. */
   oldwar: {
     likes: [0, 1.1], all: true, fire: 'war', takes: 11, again: 0.3, near: 0, far: 1700, tell: FIRE.war.warns, does: FIRE.war.ends - FIRE.war.warns, spin: 0.5, meets: 3, out: 0,
-    needs: (ship) => riversOf(ship).some(Boolean),
+    needs: (ship) => HULLS.some((i) => armed(ship, i)),
     /** It comes down over them till they are in the plane of its bows, just out from one of its rivers, which comes round to them `meets` seconds on. */
     place(ship, act, q, hold) {
       const f = ship.flight, fwd = forwardOf(f.quaternion, _fwd), w = RIVERS[act.river ?? this.river(ship, q)], r = w.far + this.out;
@@ -272,28 +273,28 @@ export const ATTACKS = Object.freeze({
       _a.multiplyScalar(1.1).add(q.velocity);
       const pace = _a.length();
       hold.way.copy(_a).divideScalar(pace || 1);
-      Object.assign(hold, { flies: true, pace: Math.min(300, pace), quick: 260, turn: 4, tilts: 1.2, spin: 0, whirls: 0.6 });
+      flown(hold, Math.min(300, pace), 260, 4, 1.2, 0, 0.6);
       return left < 30 && fwd.angleTo(act.way) < 0.1;
     },
     /** How far round it they are to be as its sign begins, for river `w` to come to them when it should. */
     roundFor(w) { return w.round + Math.acos((w.far - FIRE.war.half) / (w.far + this.out)) + this.spin * this.meets; },
     /** The river, of those it can fire, for which they are on the side they fly to: in from it is back the way they came. */
     river(ship, q) {
-      const on = riversOf(ship), v = _u.copy(q.velocity).applyQuaternion(_q.copy(ship.flight.quaternion).conjugate());
+      const on = riversOf(ship, _on), v = _u.copy(q.velocity).applyQuaternion(_q.copy(ship.flight.quaternion).conjugate());
       let best = 0, most = -Infinity;
       for (let n = 0; n < RIVERS.length; n++) { const a = this.roundFor(RIVERS[n]), along = v.x * Math.cos(a) + v.y * Math.sin(a); if (on[n] && along > most) [best, most] = [n, along]; }
       return best;
     },
     light(ship, act, q) {
-      lightFire(ship, 'war', 0, { rides: 'whole', rivers: riversOf(ship) });
+      lightFire(ship, 'war', 0, { rides: 'whole', rivers: riversOf(ship, []) });
       act.goes.copy(q.velocity);
     },
     holds(ship, act, q, hold) { // over them as they fly on
       const pace = act.goes.length();
       hold.face.copy(act.way);
       hold.way.copy(pace > 1 ? act.goes : act.way).normalize();
-      Object.assign(hold, { flies: true, pace, quick: 260, turn: 4, tilts: 1.2, spin: this.spin, whirls: 1.2 });
-      if (act.fire.t % 0.5 < 0.02) act.fire.rivers = riversOf(ship); // a gun shot off meanwhile is out of it
+      flown(hold, pace, 260, 4, 1.2, this.spin, 1.2);
+      if (act.fire.t % 0.5 < 0.02) riversOf(ship, act.fire.rivers); // a gun shot off meanwhile is out of it
     },
   },
   /** A floor of its Hegemony ship's bursts and a ceiling of them, and the slot between, which closes and tilts. */
@@ -310,7 +311,7 @@ export const ATTACKS = Object.freeze({
     holds(ship, act, q, hold) {
       if (act.fire.rides) onPlace(ship, act, act.fire);
       hold.face.copy(act.way);
-      Object.assign(hold, { pace: 60, quick: 120, tilts: 0.9 });
+      faced(hold, 60, 120, null, 0.9);
     },
   },
 });
@@ -338,7 +339,10 @@ function drawOff(ship, q, hold) {
   if (out > 0.6) hold.way.addScaledVector(_b.copy(f.position).normalize(), -Math.max(0, hold.way.dot(_b)) - 2 * (out - 0.6));
   if (hold.way.lengthSq() < 0.05) hold.way.crossVectors(f.position, UP);
   hold.way.normalize();
-  Object.assign(hold, { flies: true, pace: 330, quick: 220, turn: 1.6 });
+  hold.flies = true;
+  hold.pace = 330;
+  hold.quick = 220;
+  hold.turn = 1.6;
 }
 /** Its face brought round to where `q` will be, `leads` of its way ahead, from as far off as `row` asks: true once it stands right. */
 function faceOn(ship, q, hold, { near, far: most, tell }, leads) {
@@ -353,20 +357,51 @@ function onPlace(ship, act, f) {
   act.way.copy(act.goes).sub(ship.flight.position).normalize();
   aim(f.turn, act.way);
 }
-/** Which of the rivers it can still fire: one runs while either of its two ships has her great guns. */
-function riversOf(ship) {
-  const has = HULLS.map((i) => ship.parts.some((p) => p.alive && p.role === 'gategun' && p.mount.joint.endsWith(String(i))));
-  return RIVERS.map(({ ships: [i, j] }) => has[i] || has[j]);
+/** How it is to fly for an attack, its `hold.way` set (gateflight.js createGateFlight): how fast, and how quickly it comes to that, about, and round; what is not given is its stage's. */
+function flown(hold, pace, quick, turn, tilts, spin, whirls) {
+  hold.flies = true;
+  faced(hold, pace, quick, turn, tilts, spin, whirls);
 }
+/** …or its own way, only its face held (`hold.face`). */
+function faced(hold, pace = null, quick = null, turn = null, tilts = null, spin = null, whirls = null) {
+  hold.pace = pace;
+  hold.quick = quick;
+  hold.turn = turn;
+  hold.tilts = tilts;
+  hold.spin = spin;
+  hold.whirls = whirls;
+}
+/** Whether its warship on arc `i` has any of her great guns. */
+function armed(ship, i) {
+  for (const p of ship.parts) if (p.alive && p.role === 'gategun' && partOf(p).arc === i) return true;
+  return false;
+}
+/** Which of the rivers it can still fire, into `out`: one runs while either of its two ships has her great guns. */
+function riversOf(ship, out) {
+  for (let n = 0; n < RIVERS.length; n++) { const { ships } = RIVERS[n]; out[n] = armed(ship, ships[0]) || armed(ship, ships[1]); }
+  return out;
+}
+const _on = [false, false, false];
 
 /** Whether an attack of the Gate `ai` is at you: from its sign on, till what it lit has gone by. */
 export const gateAtYou = (ai) => (ai.act !== null && ai.act.mode !== 'set' && !ai.act.who.wing) || ai.fire.some((f) => f.who && !f.who.wing && !spent(f));
 /** Whether fire `f` has gone by whoever it was for, and all it does now is go away. */
 const spent = (f) => f.gone === true || (f.kind === 'wall' && f.who ? f.t > FIRE.wall.warns && wallAt(f.t, _wall).ahead > _to.copy(f.who.flight.position).sub(f.at).dot(forwardOf(f.turn, _fwd)) + 150 : false);
 /** How many of its fires are in the air. */
-const inAir = (ai) => ai.fire.reduce((n, f) => n + !spent(f), 0);
+function inAir(ai) {
+  let n = 0;
+  for (const f of ai.fire) if (!spent(f)) n++;
+  return n;
+}
 /** Whether point `at` is behind the pilot of `who`. */
 const behind = (who, at) => forwardOf(who.flight.quaternion, _fwd).dot(_b.copy(at).sub(who.flight.position)) < 0;
+
+/** Whether one more from where it stands would be the second from behind `who`: never both are. */
+function behindToo({ ai, flight }, who) {
+  if (ai.fire.length === 0 || !behind(who, flight.position)) return false;
+  for (const f of ai.fire) if (!spent(f) && behind(who, f.at)) return true;
+  return false;
+}
 
 /** The attack it takes next: each as dear as it is to its stage, and the dearer the longer it has not come; never the last again while there is another. */
 function choose(ship) {
@@ -427,12 +462,13 @@ export function think(ship, sim, dt, helm) {
     if (!who || act.t > PATIENCE) { finish(ship, sim, false); return; }
     act.who = who;
   } else if (act.mode === 'tell') markOf(ship, sim, act.what, helm, true); // (kept: see bossquarry.js)
-  Object.assign(hold, { flies: false, pace: null, spin: null, tilts: null, quick: null, turn: null, whirls: null });
+  hold.flies = false;
+  faced(hold);
   ai.fly.hold = hold;
   const q = act.who.flight;
   if (!held) {
     const right = row.place(ship, act, q, hold);
-    if (!right || inAir(ai) >= AT_ONCE[ai.at - 1] || (ai.fire.length > 0 && behind(act.who, ship.flight.position) && ai.fire.some((f) => !spent(f) && behind(act.who, f.at)))) return; // never both from behind
+    if (!right || inAir(ai) >= AT_ONCE[ai.at - 1] || behindToo(ship, act.who)) return;
     row.light(ship, act, q, sim);
     act.fire = ai.fire[ai.fire.length - 1];
     act.fire.who = act.who;
@@ -446,8 +482,16 @@ export function think(ship, sim, dt, helm) {
   if (act.mode === 'tell' && act.t >= (row.signs?.(act) ?? row.tell)) Object.assign(act, { mode: 'do', t: 0 });
   if (act.mode === 'do' && (row.over ? row.over(ship, act) : act.t >= row.does)) finish(ship, sim);
 }
+/** What bossquarry.js is asked by: one, made once. */
+const _asks = { at: null, seen: false, may: (f) => f.position.distanceToSquared(_asks.at) < REACH * REACH, held: false, share: SHARE };
 /** Whom attack `what` is for (bossquarry.js): one for all is aimed at you while it can be. */
-const markOf = (ship, sim, what, helm, held) => markFor(ship, sim, what, { seen: helm.visible(sim, ship), may: (f) => f.position.distanceToSquared(ship.flight.position) < REACH * REACH, held, ...(ATTACKS[what].all && { share: 0 }) });
+function markOf(ship, sim, what, helm, held) {
+  _asks.at = ship.flight.position;
+  _asks.seen = helm.visible(sim, ship);
+  _asks.held = held;
+  _asks.share = ATTACKS[what].all ? 0 : SHARE;
+  return markFor(ship, sim, what, _asks);
+}
 
 // ---------- what they do ----------
 
@@ -485,7 +529,7 @@ function strike(ship, o, what, harm, io, first) {
 export function burnGate(ship, dt, io) {
   const { ai, flight } = ship, { act } = ai;
   if (!ship.alive) return;
-  for (const [id, left] of ai.through) if (left > dt) ai.through.set(id, left - dt); else ai.through.delete(id);
+  if (ai.through.size > 0) for (const [id, left] of ai.through) if (left > dt) ai.through.set(id, left - dt); else ai.through.delete(id);
   if (act && act.mode === 'tell' && !act.told) {
     act.told = true;
     io.emit('sign', flight.position, act.who, { of: act.what, kind: act.fire.kind });

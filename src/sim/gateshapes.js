@@ -12,7 +12,7 @@ export const FIRE = Object.freeze({
   /** A bell from its rim: the hem falls to `deep`, draws shut like an iris under whoever is in it, and comes up through them. */
   lid: Object.freeze({ warns: 1.2, falls: 3.3, closes: 0.9, rises: 1.1, r: 720, flares: 40, from: 100, deep: 800, ends: 6.5 }),
   /** A floor and a ceiling of bursts: the slot between them closes from `high` to `low` (half its height) and rolls. */
-  slot: Object.freeze({ warns: 1.3, lays: 0.7, half: 1150, high: 235, low: 90, shuts: 2.8, long: 2200, from: 150, ends: 4.6, rolls: 0.5, pace: 1.15 }),
+  slot: Object.freeze({ warns: 1.3, lays: 0.7, half: 1150, high: 235, low: 90, shuts: 2.8, long: 2200, from: 150, ends: 4.6, rolls: 0.42, pace: 1.15 }),
   /** Its own face ablaze, from `r` to `r + wide` from its middle, `ahead` of it, till it has gone by (its fire says when: `ends`). */
   face: Object.freeze({ warns: 1.6, r: 285, wide: 480, ahead: 235, deep: 110, ends: 9 }),
   /** What its three warships fire at each other: three rivers, `half` as wide and `tall` as deep, from `off` before one's bow to as near the next's. */
@@ -166,17 +166,19 @@ export const SHEETS = Object.freeze({
 
 /** How far angle `a` is from `b`, either way round. */
 const apart = (a, b) => Math.abs((((a - b + Math.PI) % TAU) + TAU) % TAU - Math.PI);
+/** How long [x, y] is (Math.hypot makes an array of what it is given). */
+const lengthOf = (x, y) => Math.sqrt(x * x + y * y);
 const THICK = 14; // a sheet of fire is so thick to each side
 /** Whether fire `f` of each kind burns a ship `r` wide at `p` in its frame, `dt` after it was last asked: as it is drawn, no more. */
 export const BURNS = Object.freeze({
   wall({ t }, p, r, dt) {
-    const w = wallAt(t, _wall), d = -p.z, far = Math.hypot(p.x, p.y);
+    const w = wallAt(t, _wall), d = -p.z, far = lengthOf(p.x, p.y);
     if (!w.burns || d > w.ahead + THICK + r || d < w.ahead - FIRE.wall.speed * dt - THICK - r || far > w.wide + r || far + r < FIRE.wall.hole) return false;
     const c = Math.cos(w.open), s = Math.sin(w.open), along = p.x * c + p.y * s, aside = Math.abs(p.y * c - p.x * s);
     return along < 0 || (FIRE.wall.clear - aside < r && along * Math.sin(FIRE.wall.open) - aside * Math.cos(FIRE.wall.open) < r); // in neither its cut nor its cone
   },
   arms({ t, ends }, p, r) {
-    const f = FIRE.arms, a = armsAt(t, _arms, ends), far = Math.hypot(p.x, p.y), v = (far - f.root) / f.long;
+    const f = FIRE.arms, a = armsAt(t, _arms, ends), far = lengthOf(p.x, p.y), v = (far - f.root) / f.long;
     if (a.out <= 0 || a.lit < 0.3 || far < f.root - r || v > a.out) return false;
     const w = 0.8 * armWide(v), high = w * f.high + r, turn = armRound(0, far), slant = Math.cos(Math.atan(far * f.bend / 1000)), step = TAU / 6;
     if (Math.abs(p.z) > high) return false;
@@ -184,7 +186,7 @@ export const BURNS = Object.freeze({
     return (off / (w + r)) ** 2 + (p.z / high) ** 2 < 1;
   },
   lid({ t, deep }, p, r, dt) {
-    const f = FIRE.lid, d = -p.z, far = Math.hypot(p.x, p.y), was = lidAt(t - dt, deep ?? f.deep, _lid).deep, s = lidAt(t, deep ?? f.deep, _lid);
+    const f = FIRE.lid, d = -p.z, far = lengthOf(p.x, p.y), was = lidAt(t - dt, deep ?? f.deep, _lid).deep, s = lidAt(t, deep ?? f.deep, _lid);
     if (!s.burns) return false;
     if (d > f.from && d < s.deep && Math.abs(far - f.r - f.flares * (d - f.from) / Math.max(1, s.deep - f.from)) < THICK + r) return true;
     return far > s.hole - r && far < f.r + f.flares && d > Math.min(was, s.deep) - THICK - r && d < Math.max(was, s.deep) + THICK + r && s.hole < f.r + f.flares - 1;
@@ -195,7 +197,7 @@ export const BURNS = Object.freeze({
     if (d < _reach[0] || d > _reach[1]) return false;
     barrelMid(d, t + f.sways, _mid);
     const x = p.x - _mid[0], y = p.y - _mid[1];
-    return Math.abs(Math.hypot(x, y) - hollowEdge(Math.atan2(y, x), d, t)) < THICK + r;
+    return Math.abs(lengthOf(x, y) - hollowEdge(Math.atan2(y, x), d, t)) < THICK + r;
   },
   filled({ t }, p, r) {
     const f = FIRE.filled, d = -p.z;
@@ -203,11 +205,11 @@ export const BURNS = Object.freeze({
     if (d < _reach[0] || d > _reach[1]) return false;
     barrelMid(d, t + f.sways, _mid);
     const x = p.x - _mid[0], y = p.y - _mid[1];
-    return Math.hypot(x, y) < filledEdge(Math.atan2(y, x), d, (d - _reach[0]) / Math.max(1, _reach[1] - _reach[0]), _reach[1], t) + r;
+    return lengthOf(x, y) < filledEdge(Math.atan2(y, x), d, (d - _reach[0]) / Math.max(1, _reach[1] - _reach[0]), _reach[1], t) + r;
   },
   /** Its face; or, half as hard, its petals as they shut: `door` is how open they are. */
   face({ t, ends, door }, p, r) {
-    const f = FIRE.face, far = Math.hypot(p.x, p.y);
+    const f = FIRE.face, far = lengthOf(p.x, p.y);
     if (t > ends - 0.3 || p.z > 150 || p.z < -f.ahead - r) return 0;
     if (far > f.r - r) return far < f.r + f.wide + r ? 1 : 0;
     return Math.abs(p.z) < 90 && far > 270 - 260 * Math.cos(1.72 * door) - r ? 0.5 : 0;

@@ -6,7 +6,7 @@ import { POINTS, UNIT } from '../gen/warships/gate/rig.js';
 import { pickGunMark } from './bossquarry.js';
 
 /** `every` seconds (by its stage) a pair fires, `lit` so long before; `shots` at each go, `gap` apart, from each gun of it by turns; what a bolt does and how it flies; `cone`: how far off its face a pair can bear (its cosine). */
-export const GUNS = Object.freeze({ every: [4.2, 3.4, 3.2, 3.2, 3.2], lit: 0.45, shots: 4, gap: 0.12, damage: 4, speed: 380, reach: 950, radius: 3, cone: 0.25, strays: 0.03 });
+export const GUNS = Object.freeze({ every: [4.2, 3.4, 3.2, 3.2, 3.2], lit: 0.45, shots: 4, gap: 0.12, damage: 4, speed: 380, reach: 1200, radius: 3, cone: 0.25, strays: 0.03 });
 const PAIRS = [[0, 1], [2, 3], [4, 5]].map((p) => p.map((i) => POINTS[`mouth${i}`]));
 
 /** Three pairs, none ready at once. */
@@ -15,6 +15,13 @@ export const createGuns = () => PAIRS.map((mouths, n) => ({ mouths, ai: {}, flig
 const _at = new Vector3(), _dir = new Vector3(), _rel = new Vector3(), _fwd = new Vector3();
 /** Mouth `m` of `ship`'s as it stands, in the world, into `out`. */
 const mouthAt = ({ ai, flight }, m, out) => out.fromArray(m.at).applyMatrix4(ai.stand[m.on]).multiplyScalar(UNIT).applyQuaternion(flight.quaternion).add(flight.position);
+
+let _muzzle = null;
+/** Whether the pair at `_muzzle` bears on flight `f`, its face along `_fwd`. */
+function sights(f) {
+  const far = _rel.copy(f.position).sub(_muzzle).length();
+  return far < GUNS.reach * 0.85 && _rel.dot(_fwd) > GUNS.cone * far;
+}
 
 /** Its pairs a step on; `quiet`: an attack has it. `io.bolt(ship, from, dir, spec)`, `io.emit`. */
 export function stepGuns(ship, sim, dt, quiet, io) {
@@ -27,7 +34,7 @@ export function stepGuns(ship, sim, dt, quiet, io) {
       continue;
     }
     mouthAt(ship, gun.mouths[0], gun.flight.position);
-    const sights = (f) => { const far = _rel.copy(f.position).sub(gun.flight.position).length(); return far < GUNS.reach * 0.85 && _rel.dot(_fwd) > GUNS.cone * far; };
+    _muzzle = gun.flight.position;
     pickGunMark(gun, ship, sim, dt, sights);
     const who = gun.ai.quarry ?? sim.player, on = who.alive && !who.unseen && sights(who.flight);
     gun.t -= dt;

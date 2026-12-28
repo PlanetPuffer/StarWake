@@ -338,7 +338,7 @@ export const ROLE_STATS = {
   // The Gate, the story's last boss: a ring that has swallowed three warships (see gatefight.js). Its bows, great guns, hoods, horns and
   // petals can be shot off it, guard nothing, and pass its hull half of what they take; its eye and its heart are its hull, and softer.
   greatgate: {
-    class: 'creature', big: true, hull: 3500, shield: 0, fireInterval: Infinity, knee: 0.012, creature: true,
+    class: 'creature', big: true, hull: 3300, shield: 0, fireInterval: Infinity, knee: 0.012, creature: true,
     holds: true, // its engines hold it against the bodies' pull
     arrives: Object.freeze({ near: 1500, far: 1900, room: 900 }), // the whole of it in view
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 170, minSpeed: 0, accel: 80, boostSpeed: 420, boostMax: 1000, boostMinStart: 1, pitchRate: 0.4, yawRate: 0.4, rollRate: 0.6, alignRate: 1 },
