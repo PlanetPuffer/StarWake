@@ -192,7 +192,7 @@ const SIEGE_LONG = { ...SIEGE, hinge: [0, 5.8, 6.2], tip: -10.3, coils: 8, ring:
 /** One broad square barrel in collars of light, which lifts as it is made ready, on a low cradle open behind; four legs slide out of its flanks and stand. */
 const siegegun = (S) => (b) => {
   const { box, bl, move, pair, rod, drum, vent, load, hose } = b, [, y, z] = S.hinge, foot = y - 0.6, [l0, l1] = S.legs, leg = (l0 + l1) / 2;
-  drum([0, 0], [[foot - 1.6, 2.2, 2.2, 'metal'], [foot - 0.9, 2.6, 2.6, 'body'], [foot - 0.6, 2.2, 2.2, 'dark']], { seg: 18, both: false, stand: [0, S.ring] });
+  drum([0, 0], [[3.3, 2.2, 2.2, 'metal'], [foot - 0.9, 2.6, 2.6, 'body'], [foot - 0.6, 2.2, 2.2, 'dark']], { seg: 18, both: false, stand: [0, S.ring] });
   pair((s) => slab(b, [[z - 3.4, foot - 0.9], [z - 1.4, foot + 1.7], [z + 1.6, foot + 1.7], [z + 3.0, foot - 0.9]], s * 1.8, s * 2.7, { paint: 'patch', ends: ['body', 'body'] })); rod([1.7, y, z], [2.95, y, z], 0.8, { both: true, seg: 12, paint: 'accent' });
   move([5.2, 1.9, leg], posed((_, slide, s) => { slide[0] = -2.3 * (1 - ease(s.act, 0, 0.45)); }), () => {
     for (const q of S.legs) box([3.4, 0.8, 1.2], [5.9, 1.9, q], { cut: 0.18, paint: 'patch' });

@@ -123,13 +123,26 @@ test('nobody stands in another, however long the two are', () => {
   }
 });
 
-test('a wall of light stands clear of its vehicle\'s plough, as large as ever, and hides one tank behind it', () => {
+test('a wall of light stands clear of its vehicle\'s plough, as large as ever: no shell from before it, however thick, meets the hull first', () => {
   for (const side of NAVIES) {
-    const { it } = alone('shield', 1, { side }), { sheet } = it.wall, own = it.ship.plan.design.split(' ')[0];
+    const { sim, it, foes, before, run } = alone('shield', 1, { side }), { wall, ship } = it, { sheet } = wall, p = ship.flight.position, own = ship.plan.design.split(' ')[0];
     assert.equal(sheet.half, 37.5);
     assert.equal(sheet.high, 37.5);
-    const nose = -Math.min(...outlineOf(it.ship.plan.design).map(([, z]) => z)) * LARGER;
-    assert.ok(sheet.ahead > nose + 0.5 && sheet.ahead < nose + 6, `${own}: ${sheet.ahead} before its middle, its nose ${nose.toFixed(1)}`);
+    const nose = -Math.min(...outlineOf(ship.plan.design).map(([, z]) => z)) * LARGER;
+    assert.ok(sheet.ahead < nose + 6, `${own}: ${sheet.ahead} before its middle, its nose ${nose.toFixed(1)}`);
+    foes[0].flight.position.copy(before(250)); // (someone to have it up for)
+    run(4);
+    assert.ok(wall.up, `${own}: its wall is up`);
+    sim.groundFight.step = () => {};
+    wall.breakAt = Infinity;
+    let stops = 0;
+    for (let across = -8; across <= 8; across += 2) for (const up of [0, 2.5]) for (let on = 0; on < 4; on++) { // (so many places of a shell's as the step begins in which it gets there)
+      const had = ship.dmg.hull, far = 40 + on, side = [sheet.nz * across, -sheet.nx * across];
+      sim.projectiles.spawn({ pos: new Vector3(p.x + sheet.nx * (sheet.ahead + far) + side[0], p.y + up, p.z + sheet.nz * (sheet.ahead + far) + side[1]), vel: new Vector3(-sheet.nx, 0, -sheet.nz).multiplyScalar(220), damage: 15, owner: 'player', life: 1, radius: 2, source: -1 });
+      for (let i = 0; i < 0.5 / DT; i++) { sim.step(DT, controls(sim)); for (const e of sim.drainEvents()) if (e.type === 'wallHit' && e.id === ship.id) stops++; }
+      assert.equal(ship.dmg.hull, had, `${own}: a shell ${across} aside, ${up} up, stops at the wall`);
+    }
+    assert.equal(stops, 72, own);
   }
 });
 

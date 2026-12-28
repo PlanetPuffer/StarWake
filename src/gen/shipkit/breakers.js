@@ -370,7 +370,7 @@ export const BREAKERS = Object.freeze({
     rack: { hull: { draw: body(LIGHT.rack), foot: 3.4 }, size: 1.12, by: [1.57, 1.03, 1.12], to: [0.3, 0.3], reach: 9.4, long: 8.6, wide: 7.4 },
     siegegun: { hull: { draw: body(LIGHT.siegegun), foot: 3.4 }, size: 1.18, by: [1.18, 1.18, 1.18], reach: 14, long: 13.4, wide: 6.2, mount: { draw: siegegun(SIEGE_LONG), gun: SIEGE_LONG.hinge, lift: SIEGE.lift, tip: SIEGE_LONG.tip - SIEGE_LONG.out, plates: SIEGE_LONG.coils },
       boxes: [[0, 2.1, -1.6, 6.1, 2.1, 13.4], [0, 5.5, 8.7, 2.8, 1.7, 3.3], [0, 5.9, -2.6, 1.9, 1.9, 12.6]], moves: { lifts: [0, SIEGE.lift, 0.36, 0.78] } },
-    shield: { hull: longHull(cells, HEAVY.ring - 3.7), by: [1, 1, 1], to: [0, -3.7], ahead: 3.7, reach: 17.5, long: 18.1, wide: 7.0, boxes: [...LONG_BOXES, [0, 8.4, HEAVY.ring - 3.7, 3.2, 3.4, 3.2]] },
+    shield: { hull: longHull(cells, HEAVY.ring - 6.5), by: [1, 1, 1], to: [0, -6.5], ahead: 6.5, reach: 17.5, long: 18.1, wide: 7.0, boxes: [...LONG_BOXES, [0, 8.4, HEAVY.ring - 6.5, 3.2, 3.4, 3.2]] },
     greatrockets: { hull: longHull(deflector), by: [1, 1, 1.25], to: [0, -0.65], rails: 1.25, reach: 17.5, long: 18.1, wide: 7.0, boxes: [...LONG_BOXES, [0, 8.3, -5.4, 4.1, 2.4, 11.3]], moves: { lifts: [0, RAILS.lift, 0, 1] } },
     arcgun: { hull: longHull(dynamo), by: [1.15, 1.15, 1.15], to: [-0.77, -0.18], reach: 17.5, long: 18.1, wide: 7.0, boxes: [...LONG_BOXES, [0, 9.5, 2.3, 4.1, 5.0, 3.6], [0, 9.1, -10.1, 4.9, 1.5, 7.6]], moves: { turns: true } },
   },
