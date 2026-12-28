@@ -748,7 +748,7 @@ every other sign of its stage is known by stands out, at the worst moment for it
 
 **Levels and cost.** The signs are -17 to -21 dB, as the Devilfish's; the greatest blows (the clap, the burst, its end) -13 to -14; nothing over -5.8 dBFS; its fight at its busiest costs the audio thread 2.0 yardsticks, the Swarm's 2.9, 3.5 allowed.
 
-**Rulings.** A change of stage cuts whatever it was at, but not what it had let go: a wall or a ship on its way to you is heard till it is by. Its killing blow is its own sound and not a ship's blast; that is heard out (6.4 s; it
+**Rulings.** A change of stage cuts whatever it was at, but not what it had let go: a wall or a ship on its way to you is heard till it is by. Its killing blow is its own sound and not a ship's blast; that is heard out (6.3 s; it
 stands open at 2.6), then one far blow on iron, and nothing. *Still the game's own, as every boss's:* the alarm as it
 comes, the alarm of its last stage, the tone as its hull is sealed, and the blast of a part as it goes, under the tearing that is the Gate's.
 

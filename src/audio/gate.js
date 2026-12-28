@@ -6,7 +6,7 @@
 
 const HEART = 587.33; // Hz
 /** Seconds its end lasts. */
-export const ENDS = 6.4;
+export const ENDS = 6.32;
 
 /** Metal under strain: a growl from `f0` to `f1` and the plates' own groan over it. */
 function strain(k, t, dur, f0, f1, peak, out, o) {
@@ -207,21 +207,21 @@ export const GATE_SOUNDS = Object.freeze({
     k.tone('thump', 120, 36, t + 0.28, 0.6, 0.36, out, { slide: 0.2 });
     k.burst(t + 0.35, 1.6, 0.17, 'bandpass', 1500, 380, out, { q: 0.8, a: 0.1 }); } },
   /** The two wheels come together, `seconds` of it, and clap. */
-  gateClaps: { bus: 'blasts', takes: 1, dur: (seconds) => seconds + 2.2, play(k, t, out, seconds) {
+  gateClaps: { bus: 'blasts', takes: 1, dur: (seconds) => seconds + 2.12, play(k, t, out, seconds) {
     for (let i = 0; i < 9; i++) { const at = seconds * (1 - (1 - i / 9) ** 1.7); k.burst(t + at, Math.min(0.32, seconds - at), 0.16 + 0.02 * i, 'bandpass', 300 + 45 * i, 250 + 40 * i, out, { q: 4, a: 0.08 }); }
     strain(k, t, seconds, 46, 104, 0.12, out, { a: seconds * 0.95 });
     k.tone('thump', 80, 22, t + seconds, 1.3, 0.62, out, { slide: 0.35 });
     iron(k, 73, t + seconds, 2.1, 0.2, out);
     k.burst(t + seconds, 1.7, 0.36, 'lowpass', 1500, 110, out); } },
   /** Pillars of fire out of its plates, `n` of them, `every` so many seconds. */
-  gateSpouts: { bus: 'blasts', takes: 2, dur: (n, every) => n * every + 1.1, play(k, t, out, n, every) {
+  gateSpouts: { bus: 'blasts', takes: 2, dur: (n, every) => (n - 1) * every + 0.92, play(k, t, out, n, every) {
     for (let i = 0; i < n; i++) {
       const at = t + i * every, f = 1 + 0.12 * ((i * 5) % 7);
       k.tone('thump', 92 * f, 40, at, 0.28, 0.24, out, { slide: 0.12 });
       k.burst(at, 0.9, 0.17, 'bandpass', 480 * f, 1700 * f, out, { q: 0.8, a: 0.09, slide: 0.3 });
     } } },
   /** Whole again: the ring shuts `shuts` seconds on, for a breath every voice it has sounds at once, and `bursts` seconds on it bursts. */
-  gateIsWhole: { bus: 'blasts', takes: 2, dur: (shuts, bursts) => bursts + 3.1, duck: 'big', hold: 2.6, play(k, t, out, shuts, bursts) {
+  gateIsWhole: { bus: 'blasts', takes: 2, dur: (shuts, bursts) => bursts + 3.02, duck: 'big', hold: 2.6, play(k, t, out, shuts, bursts) {
     const breathes = bursts - shuts;
     k.burst(t, shuts, 0.26, 'lowpass', 260, 1300, out, { a: shuts * 0.95 });
     k.tone('thump', 74, 27, t + shuts, 1, 0.5, out, { slide: 0.3 });
@@ -257,7 +257,7 @@ export const GATE_SOUNDS = Object.freeze({
     k.tone('thump', 78, 24, t + seconds * 0.84, seconds * 0.16, 0.5, out, { slide: 0.35 });
     heart(k, t + seconds * 0.7, seconds * 0.3, 0.045, out, 1, { a: seconds * 0.12 }); } },
   /** To its fourth, `seconds` long: it draws in, shuts, and the ring breaks in six. */
-  gateBreaks: { bus: 'ships', takes: 1, dur: (seconds) => seconds + 1.6, duck: 'big', hold: 3, play(k, t, out, seconds) {
+  gateBreaks: { bus: 'ships', takes: 1, dur: (seconds) => seconds + 1.52, duck: 'big', hold: 3, play(k, t, out, seconds) {
     const breaks = seconds * 0.4;
     strain(k, t, breaks, 62, 131, 0.16, out, { a: breaks * 0.92 });
     k.tone('thump', 84, 21, t + breaks, 1.6, 0.62, out, { slide: 0.4 });
@@ -266,7 +266,7 @@ export const GATE_SOUNDS = Object.freeze({
     k.buzz('sawtooth', 87, 41, 1.02, 0.9, t + breaks + 0.4, seconds + 1.1 - breaks, 0.13, out, { a: 0.4 });
     heart(k, t + seconds, 1.5, 0.06, out, 1, { a: 0.5 }); } },
   /** To its fifth, `seconds` long: all that iron lets go of it, one long sigh, and there is its heart. */
-  gateBares: { bus: 'ships', takes: 1, dur: (seconds) => seconds + 1.6, duck: 'big', hold: 3, play(k, t, out, seconds) {
+  gateBares: { bus: 'ships', takes: 1, dur: (seconds) => seconds + 1.52, duck: 'big', hold: 3, play(k, t, out, seconds) {
     k.buzz('sawtooth', 78, 29, 1.02, 0.9, t, seconds * 0.8, 0.18, out, { a: 0.1 });
     for (let i = 0; i < 4; i++) iron(k, 104 / 1.19 ** i, t + seconds * 0.15 * i, 1.7, 0.13, out);
     breath(k, t, seconds * 0.9, 900, 150, 0.28, out, { a: 0.15 });
@@ -279,7 +279,7 @@ export const GATE_SOUNDS = Object.freeze({
     iron(k, 123, t + 0.05, 1.6, 0.11, out);
     k.buzz('sawtooth', 208, 87, 1.02, 0.7, t + 0.08, 1, 0.09, out, { a: 0.1 }); } },
   /** A warship it threw, past you: her drive dies, she burns for `seconds`, and breaks up. */
-  gateShipDies: { bus: 'blasts', takes: 1, dur: (seconds) => seconds + 1.7, play(k, t, out, seconds) {
+  gateShipDies: { bus: 'blasts', takes: 1, dur: (seconds) => seconds + 1.62, play(k, t, out, seconds) {
     k.buzz('sawtooth', 110, 33, 1.02, 0.8, t, seconds, 0.12, out);
     k.burst(t, seconds, 0.14, 'lowpass', 520, 900, out, { a: seconds * 0.8 });
     for (let i = 0; i < 3; i++) k.burst(t + seconds * (0.35 + 0.2 * i), 0.3, 0.2, 'bandpass', 800 - 130 * i, 220, out, { q: 0.8 });
@@ -287,7 +287,7 @@ export const GATE_SOUNDS = Object.freeze({
     k.burst(t + seconds, 1.6, 0.32, 'lowpass', 1500, 130, out);
     iron(k, 139, t + seconds + 0.06, 1.3, 0.11, out); } },
   /** Its dead ring, adrift: now and then a plate of it gives, far off. */
-  gateHusk: { bus: 'ships', takes: 0, dur: 3.2, play(k, t, out) {
+  gateHusk: { bus: 'ships', takes: 0, dur: 3.12, play(k, t, out) {
     const f = 62 * k.about(0.12);
     k.burst(t, 3, 0.1, 'bandpass', f * 5, f * 3.6, out, { q: 11, a: 1.2 });
     k.buzz('sawtooth', f, f * 0.8, 1.02, 0.8, t + 0.2, 2.9, 0.035, out, { a: 1.1 }); } },
@@ -306,13 +306,13 @@ export const GATE_SOUNDS = Object.freeze({
     k.buzz('sawtooth', 73, 24, 1.02, 0.9, t + 0.4, 4, 0.13, out, { a: 0.4 });
     breath(k, t + 1.6, 4.7, 620, 110, 0.18, out, { a: 0.9 }); } },
   /** It stands open, and dead: one blow on iron, a long way off, and nothing after it. */
-  gateStands: { bus: 'blasts', takes: 0, dur: 4.6, play(k, t, out) {
+  gateStands: { bus: 'blasts', takes: 0, dur: 4.42, play(k, t, out) {
     k.tone('thump', 58, 28, t, 1.4, 0.26, out, { slide: 0.5 });
     iron(k, 65, t, 4.4, 0.13, out); } },
 
   // ---- that it is there
   /** What is under all of it in `stage` 1 to 5, begun again every BED seconds: its iron, its breath, and its heart, farther or nearer. */
-  gateBed: { bus: 'ships', takes: 1, dur: 5.5, play(k, t, out, stage) {
+  gateBed: { bus: 'ships', takes: 1, dur: 5.42, play(k, t, out, stage) {
     const o = { a: 1.4, rel: 1.4 }, low = [43.65, 46.25, 49, 41.2, 0][stage - 1], air = [150, 210, 260, 180, 0][stage - 1], near = [0.0016, 0.003, 0.0048, 0.008, 0.017][stage - 1];
     if (low) {
       k.tone('thump', low, low, t, 4, 0.03, out, o);
