@@ -622,13 +622,13 @@ const ORDNANCE_ROLES = new Set(['frigate', 'minelayer', 'courier']);
 /**
  * What a Starfall's shell is worth over the gun it silences, in seconds of all your fire, and the seconds it is held, at
  * levels 1 and 5: measured, not tuned (`node tests/tools/starfall.mjs`, 72 seeds good and 48 average, its gain "by its own harm": the mean
- * of nine guns and the two hands, x1.066, x1.079 and x1.091 at levels 1, 3 and 5; by hand 1.053 to 1.113, a weak one's 1.225 to
- * 1.275). Hands let go once it is enough for the foes before them, long before its time is up, so a level pays mostly by the
- * recharge. Flown whole the enemies lose more than that (x1.212, x1.244, x1.287): a foe gone sooner is one the hands need
+ * of nine guns and the two hands, x1.053, x1.065 and x1.083 at levels 1, 3 and 5; by hand 1.040 to 1.104, a weak one's 1.184 to
+ * 1.270). Hands let go once it is enough for the foes before them, long before its time is up, so a level pays by the
+ * recharge and by how many foes it reaches. Flown whole the enemies lose more than that (x1.173, x1.226, x1.287): a foe gone sooner is one the hands need
  * not turn after, which the model, whose gun never stops and never misses, has no word for. Measure it again if its
  * numbers or its fall change.
  */
-export const FALL = Object.freeze({ l1: { worth: 3.09, held: 0.98 }, l5: { worth: 2.85, held: 0.96 } });
+export const FALL = Object.freeze({ l1: { worth: 2.43, held: 0.91 }, l5: { worth: 2.55, held: 0.96 } });
 export const PIERCE_FINDS = 0.3;
 export const STRIKE_CATCHES = 0.5;
 export const ARC_CATCHES = 0.75;

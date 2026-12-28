@@ -385,7 +385,7 @@ for (const [finale, shape] of [[false, 'in a boss sector'], [true, 'in a boss-le
 }
 
 test('the model gives it what hands were measured to gain by its harm, at every level flown', () => {
-  for (const [level, flown] of [[1, 1.066], [3, 1.079], [5, 1.091]]) {
+  for (const [level, flown] of [[1, 1.053], [3, 1.065], [5, 1.083]]) {
     const { gun } = abilityEffect(abilityOf('starfall', level), 'energy', {}, {});
     assert.ok(Math.abs(gun - flown) < 0.002, `L${level}: x${gun.toFixed(3)} against x${flown}`);
   }

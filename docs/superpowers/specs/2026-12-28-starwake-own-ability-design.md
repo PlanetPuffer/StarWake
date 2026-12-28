@@ -92,21 +92,25 @@ Rulings:
 - Why 45 to 30 s of recharge buys a good hand so little: no fault was found. A sector lasts them two minutes and the first fall is ready as it
   begins, so they let go 3.1 at level 1 and 3.9 at 5, where the clock allows 3.6 and 4.8 (an average hand 4.2 and 5.3, of 5.0 and 6.4); it stands
   ready some 14 to 20 s of a fight, over half of that with their target out of reach. Each fall is worth under 5 s of the gun.
-- So the harm rises too, x1 to x1.3, with even steps (x1.1 to x1.3 was flown first: smaller steps for average hands, and none from 1 to 3 for good ones).
-  What the enemies lose a second now, and the step over the level before it, with one standard error (72 seeds good, 48 average, 16 weak):
+- So the harm rises too, x1 to x1.3, with even steps. That alone moved a good hand little (0.005 +-0.010 from 1 to 3): a shell takes
+  110 to 130 from the foes at any harm, all that those before them have. So how far off the nose a foe may stand rises as well, 25 to 60
+  degrees, for more foes before a shell finds more to take. What the enemies lose a second now, and the step over the level
+  before it, with one standard error (72 seeds good, 48 average, 16 weak):
 
   | hands | level 1 | level 3 | level 5 | step 1 to 3 | step 3 to 5 |
   |---|---|---|---|---|---|
-  | good | x1.150 +-0.011 | x1.155 +-0.013 | x1.189 +-0.011 | 0.005 +-0.010 | 0.034 +-0.009 |
-  | average | x1.274 +-0.024 | x1.333 +-0.027 | x1.384 +-0.025 | 0.058 +-0.019 | 0.052 +-0.021 |
-  | weak | x1.86 +-0.07 | x2.05 +-0.08 | x2.06 +-0.08 | 0.19 +-0.07 | 0.00 +-0.06 |
+  | good | x1.121 +-0.012 | x1.147 +-0.013 | x1.189 +-0.011 | 0.026 +-0.010 | 0.043 +-0.010 |
+  | average | x1.224 +-0.023 | x1.305 +-0.024 | x1.384 +-0.025 | 0.081 +-0.021 | 0.080 +-0.020 |
+  | weak | x1.65 +-0.06 | x1.84 +-0.06 | x2.06 +-0.08 | 0.19 +-0.05 | 0.21 +-0.07 |
 
-  **A good hand's step from 1 to 3 is not beyond chance flown**; by the shells' own harm it is (0.009 +-0.001, then 0.006). Harm moves a good hand
-  little: a shell takes 120 to 130 from the foes at x1.0, x1.1 and x1.3 alike, all that those before them have, and is let go in under a second.
-  On the Dreadnought an average hand gained x1.17 and x1.22 at 1 and 5, with 1.3 at both. A hand that always holds to the last second gained x1.30 at every level then.
-- The model (`FALL` in `tests/curvekit.js`) is set by the shells' own harm, good and average hands: x1.066, x1.079, x1.091 at 1, 3 and
+  Every step is beyond chance, a good hand's from 1 to 3 the least surely (2.6 standard errors). Level 5 is as it was.
+  With 1.3 and 60 degrees at every level, on the Dreadnought an average hand gained x1.17 and x1.22 at 1 and 5, and a hand that always
+  holds to the last second x1.30 at every level; neither was flown again.
+- The model (`FALL` in `tests/curvekit.js`) is set by the shells' own harm, good and average hands: x1.053, x1.065, x1.083 at 1, 3 and
   5. The flown gain is larger, since a foe gone sooner is one the hands need not turn after, and the model's gun never misses.
-  It is above the sides' best (x1.053 at level 1) at every level, on purpose; the test holds each level above the one before and level 5 at no more than x1.115.
+  At level 1 it is even with the sides' best (x1.053) and above it from level 2, on purpose; the test holds each level above the one
+  before and level 5 at no more than x1.115. (The tool sets the gun alone beside every level in the seconds level 1 would have been
+  held, so level 5 reads a little lower than the x1.091 of before, though the ability there is the same.)
 - Won and not yet seen, `voyage.seen` is absent: the next opening of the hangar unveils it and sets it. A save from before
   this shows the lines its chapters have earned, and one that already has the ship sees the unveiling once.
 - Computer only.
