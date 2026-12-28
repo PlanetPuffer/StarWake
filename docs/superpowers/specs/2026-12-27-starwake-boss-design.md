@@ -733,4 +733,20 @@ The last half of its hull, still only by Tab+PgDn. The first half is as it was. 
 - *At the last 4% of its hull* what is in the air is flown to its end before the last pass, which is up to 12 s (the cold); a chase under way is the last, and no violet ship comes of it. Its hull holds meanwhile.
 - *Its own smoke* is two fifths of a ship's: below half its hull it hid the ship.
 
-**Measured** (28 December; 60 fights a cell, as above). MEASURED
+**Measured** (28 December; 60 fights a cell, as above). Wins of 60, the duel whole; chance alone moves a cell by some four.
+
+| Good hand, by main gun | Wins | | Good hand, by ship | Wins | | By hand | Wins |
+|---|---|---|---|---|---|---|---|
+| Acid sprayer | 44 | | Nightjar | 50 | | Good | 27 |
+| Scatter gun | 37 | | Interceptor | 40 | | Average | 5 |
+| Beam carbine | 34 | | Gunship | 34 | | Weak | 0 |
+| Needle gun | 30 | | Tendership | 30 | | Flying straight on | 0 |
+| Pulse blasters | 27 | | Wayfarer | 27 | | Hanging far off | 0 |
+| Arc caster | 20 | | Mattock | 11 | | | |
+| Mass driver | 19 | | | | | | |
+| Ricochet gun | 16 | | | | | | |
+| **Rail driver** | **11** | | | | | | |
+
+A win takes a good hand some 4:23 with the pulse (3:36 to 5:07 by gun), 2:31 of it on the road. The lost: 12 before the road, then 5, 2, 7, 4 and 3 in its five rounds. The violet ship flies in some six fights of ten and lasts 8 s.
+
+**Held:** the Wayfarer at 24 to 32, the average hand at 3 to 10, every ship at 6 or more. **Not held: no gun under 12.** The rail won 11 here, and over 240 fights 32, which is 8 of 60 (the pulse 27.5, the average hand 6). A hull of 9,000 gave it 9 and the pulse 32; 1.5 s between attacks 9.5, and 5 s 8. None of these mends it, so hull (9,500) and rest (3 s) stay as they were. It loses 42% of its fights before the road begins, the pulse 25%: its trouble lies in the first half.
