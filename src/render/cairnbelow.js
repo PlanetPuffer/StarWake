@@ -21,9 +21,9 @@ attribute vec3 iAt; attribute vec3 iLook; attribute float iBorn; // where its co
 uniform float uTime; varying vec2 vUv; varying vec3 vLook;
 void main() {
   float up = uTime * ${RISES} + iLook.x, age = fract(up), s = iLook.y * 6.28, there = step(age / ${RISES}, uTime - iBorn);
-  vec3 p = iAt + vec3(age * age * 44.0 + sin(s + age * 5.0) * 2.5 * age, pow(age, 0.8) * 78.0 * iLook.z, cos(s) * 6.0 * age);
+  vec3 p = iAt + vec3(age * age * 44.0 + sin(s + age * 5.0) * 2.5 * age, pow(max(age, 0.0), 0.8) * 78.0 * iLook.z, cos(s) * 6.0 * age);
   vec4 at = modelViewMatrix * vec4(p, 1.0);
-  at.xy += position.xy * mix(3.0, 17.0, pow(age, 0.6)) * iLook.z * there;
+  at.xy += position.xy * mix(3.0, 17.0, pow(max(age, 0.0), 0.6)) * iLook.z * there;
   vUv = position.xy; vLook = vec3(age, iLook.y, iLook.z);
   gl_Position = projectionMatrix * at;
 }`;
@@ -39,7 +39,7 @@ const ringVertex = 'varying vec2 vUv; void main() { vUv = position.xz; gl_Positi
 const ringFragment = /* glsl */ `
 uniform float uT; uniform vec3 uColor; varying vec2 vUv;
 void main() {
-  float d = length(vUv), ring = smoothstep(0.10, 0.0, abs(d - pow(uT, 0.55) * 0.92)) * (1.0 - uT);
+  float d = length(vUv), ring = smoothstep(0.10, 0.0, abs(d - pow(max(uT, 0.0), 0.55) * 0.92)) * (1.0 - uT);
   gl_FragColor = vec4(uColor * ring * 1.3, 1.0);
 }`;
 /** A light that always faces you, uWide units across from its middle; `burst`: how it is spread, of the point v (-1 to 1) and the time. */
@@ -47,10 +47,10 @@ const facing = (burst) => ({
   vertexShader: 'uniform float uWide; varying vec2 v; void main() { v = position.xy; vec4 at = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); at.xy += position.xy * uWide; gl_Position = projectionMatrix * at; }',
   fragmentShader: `uniform vec3 uColor; uniform float uT; uniform float uTime; varying vec2 v;\nvoid main() { float d = length(v), a = atan(v.y, v.x), k = 0.0; ${burst} gl_FragColor = vec4(uColor * k * smoothstep(1.0, 0.7, d), 1.0); }`,
 });
-const FLARE = facing('k = (exp(-d * d * 26.0) * 5.0 + exp(-d * 5.0) * 0.9) * pow(1.0 - uT, 1.6);'); // uT: how far it has gone out
+const FLARE = facing('k = (exp(-d * d * 26.0) * 5.0 + exp(-d * 5.0) * 0.9) * pow(max(1.0 - uT, 0.0), 1.6);'); // uT: how far it has gone out
 const BLAZE = facing('k = exp(-d * d * 5.0) * uT * (0.85 + 0.15 * sin(uTime * 9.0) * sin(uTime * 5.3));'); // uT: how much of the place burns
 const GATHERS = facing(/* glsl */ `// uT: how much of its light it has: rays that run in to the lens, and the lens itself
-  float run = fract(d * 1.3 + uTime * 1.4 + 0.37 * floor(a * 3.8197)), ray = pow(abs(sin(a * 12.0)), 10.0) * smoothstep(0.55, 1.0, run) * smoothstep(0.05, 0.3, d);
+  float run = fract(d * 1.3 + uTime * 1.4 + 0.37 * floor(a * 3.8197)), ray = pow(max(abs(sin(a * 12.0)), 0.0), 10.0) * smoothstep(0.55, 1.0, run) * smoothstep(0.05, 0.3, d);
   k = ray * 0.9 * uT + exp(-d * d * mix(160.0, 26.0, uT)) * (0.8 + 3.0 * uT) + exp(-d * 6.0) * 0.45 * uT;`);
 
 /** Cairn below, under `root`, for `sim`'s fight over it; its blasts through `effects`. `handle(ev)` its events, `sync(dt, time)` each frame. */

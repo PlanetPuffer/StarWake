@@ -48,7 +48,7 @@ export const SHIP_ON_CRUISER = 4.4;
 /** …and to a raider: all that a wingman's own does. On the ground the flak brings down what they have hurt; here at their own share its shield would grow back faster than they shoot it off, and a fight with one left would never end. */
 export const SHIP_ON_RAIDER = 1 / BASE_SHIP_FIRE;
 /** The cruiser: it comes at `at` s, holds `off` from the way down, `round` radians to a side of their way and `high` over level, having come in from `from` further out at `pace` u/s; its first shot `first` s after it is here; its small guns `rests` times as slow as one's that comes for you, raiders being about it; and how many shots fell the tower. */
-export const CRUISER = Object.freeze({ at: 60, off: 900, round: 0.75, high: 0.42, from: 620, pace: 24, first: 30, rests: 3, shots: 8, worth: 2, hull: Object.freeze({ assault: 0.77, siege: 1.13 }) });
+export const CRUISER = Object.freeze({ at: 60, off: 900, round: 0.75, high: 0.42, from: 620, pace: 24, first: 30, rests: 3, shots: 8, worth: 2, hull: Object.freeze({ assault: 0.72, siege: 1.13 }) });
 const BEACON_AT = 0.5;
 const _at = new Vector3(), _q = new Quaternion(), _m = new Matrix4();
 

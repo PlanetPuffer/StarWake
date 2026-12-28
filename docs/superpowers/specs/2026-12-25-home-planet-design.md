@@ -1564,6 +1564,28 @@ The owner on the film of PR 9, 27 December: "For the ships we by at the strip vi
   The usual base's part, 15 to 30% over the three sectors, is 29% at that fire (13, 30 and 43% at 5, 8 and 12; 48 fights each, all won). `tests/basebands.test.js` asks those 144 now: over 8 a sector it had read 36.
 
 
+### PR 10: the attack in space (base-space)
+
+`sim/basespace.js` (the fight, which answers what `basefight.js` does), `sim/baseshipsup.js` (the base's ships, with the planet as home), `sim/cruiserwave.js` (its `errand`:
+a cruiser that holds a place and fires on Cairn), `render/cairnground.js` and `cairnbelow.js` (Cairn from up there, and what is done to it).
+
+- **As designed:** you come out over the planet; dropships in twos behind raiders cross to the way down; the cruiser comes at 60 s, aims from 90 s and is spoiled at its gun; what gets past breaks one
+  thing; the eighth shot fells the tower; up to eight ships rise, dive home at 40% and come up again. They come up about ten seconds in, close before you, into your view.
+- *(Rulings)* **The waves are the ground attack's**, as many and as large, not one every 35 s. **A raid has no cruiser.** A cruiser counts as two dropships of the attack's force, in what you are paid and in what is
+  left if you leave. **The outposts' ships stay home.** One drawn "both" is flown on the ground till PR 11. **The base's guns do nothing up here** *(open: the owner)*.
+- **What a base ship's shot does** is set for each kind it meets: 16 times over on a dropship, 4.4 on the cruiser, and on a raider all that a wingman's does. At their own share a raider's shield grew back
+  faster than they shot it off, and a fight with one left never ended. For the same reason a raider keeps 240 over the planet (`AIR`), where somebody can get under it.
+- **They go for a dropship only within 760 of the way down** (`GUARD`): farther out it is yours.
+- **Fewer raiders than on the ground** (a group every 28 to 36 s, six at once), and the cruiser's small guns rest three times as long as those of one that comes for you: nothing up here helps a weak pilot with them.
+- **Hard as measured** (`basefight --kind space`), fights won, own share of the force, things broken beside what skipping breaks, pilots shot down:
+
+TABLE
+
+  *Open:* a weak pilot is shot down in some of these fights and on the ground in none. The base that wins alone loses more than on the ground, for each shot of the cruiser breaks one thing.
+- **How it looks:** Cairn is its island as the visit has it, drawn once, with coast, shallows and cloud, its lamps lit at night. A hit is a flash and a ring; then a column of smoke stays for each thing broken, fourteen at
+  most, and from eight the place burns. One that gets past goes down as a falling light. The Vigil has a lens under its keel that gathers light before it burns down.
+- **The frame** (High, 1728 by 1000 at 2, this machine under a load of 8 to 11): 5.6 to 6.0 ms from where you fly, 7.7 low over the island (`gpuframe`, `overcairn` and `overcairnlow`; 9 at most was asked). Its step is held to the base's own limit in `tests/baseperf.test.js`.
+
 ### Day and night
 
 The owner, 26 December: "I do want day and night cycling the planet"; "is the solar system it's in, a consistent design? Just so we aren't randomizing that." Approved from a

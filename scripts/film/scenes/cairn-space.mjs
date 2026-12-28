@@ -24,16 +24,16 @@ function at(e) {
 /** Off to `to`, your guns still. */
 const off = (to, ease = 0.03) => { sw.input.fire = false; bear(to, ease); };
 /** The attack on to `done()`, you held where you came out; `slain`: raiders and dropships fall as they come. */
-function on(done, { slain = false, spared = null } = {}) {
+const on = (done, { slain = false } = {}) => {
   held = f.position.clone();
   for (let t = 0; !done(); t += 1 / 30) {
     if (t > 240) throw new Error(`never came: ${done}`);
     sw.input.fire = false; f.position.copy(held); f.velocity.setLength(1);
-    if (slain) for (const e of [...fight.fliers, ...fight.landings.map((k) => k.ship)]) if (e.alive && e !== spared?.()) e.alive = false;
+    if (slain) for (const e of [...fight.fliers, ...fight.landings.map((k) => k.ship)]) e.alive = false;
     if (fight.cruiser?.alive) for (const e of [fight.cruiser, ...fight.cruiser.parts]) if (e.dmg) e.dmg.hull = e.dmg.hullMax;
     sw.advance(1 / 30);
   }
-}
+};
 const begin = (how = {}) => attackBase({ n: 8, how: 'full', kind: 'space', by: 'hegemony', ...how });
 const lens = () => fight.cruiser.parts.find((p) => p.role === 'breech' || p.role === 'keellens');
 const crossing = () => fight.landings.filter((k) => k.phase === 'crosses' && k.ship.alive);
