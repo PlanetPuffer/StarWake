@@ -72,22 +72,22 @@ function tank(b) {
   });
 }
 
-const FLAK = { gun: [0, 5.3, RING], barrels: 5, from: 2.42, apart: 0.74, tip: RING - 5.9 };
-/** Two hands of five barrels, side by side in one shroud each. */
+const FLAK = { gun: [0, 5.3, RING], tip: RING - 8.2, arm: 3.9, hand: [[-0.62, -0.42], [0.62, -0.42], [0, 0], [-0.62, 0.42], [0.62, 0.42]] }; // (`hand`: its five barrels about its arm's middle, as on a die: from above two pairs well apart, no comb)
+/** Two arms well off a narrow house, a hand of five long barrels on each. */
 function flaktank(b) {
   const { box, bl, move, rod, barrel, vent, detail } = b, [, y, z] = FLAK.gun;
   move([0, 3.4, z], yaws(0), () => {
-    rod([0, 3.3, z], [0, 4.0, z], 1.9, { both: false, seg: 18, paint: 'metal' }); box([3.4, 2.6, 4.4], [0, y - 0.3, z + 0.6], { both: false, cut: 0.4, nose: [0.8, 0.8] }); box([2.2, 0.5, 2.4], [0, y + 1.1, z + 0.9], { both: false, cut: 0.14, paint: 'accent' });
+    rod([0, 3.3, z], [0, 4.0, z], 1.9, { both: false, seg: 18, paint: 'metal' }); box([2.5, 2.6, 4.4], [0, y - 0.3, z + 0.6], { both: false, cut: 0.4, nose: [0.8, 0.8] }); box([1.5, 0.5, 2.4], [0, y + 1.1, z + 0.9], { both: false, cut: 0.14, paint: 'accent' });
     vent([2.0, 0.9], [0, y - 0.1, z + 2.86], { rot: [0, Math.PI, 0], slats: 3, both: false }); bl([1.6, 0.36, 0.3], [0, y + 0.3, z - 1.55], { both: false, paint: 'lamp' });
-    detail(() => rod([1.2, y + 1.0, z + 2.2], [1.3, y + 3.4, z + 2.7], 0.05, { seg: 4, paint: 'metal', both: true }));
+    detail(() => rod([0.7, y + 0.8, z + 2.0], [0.8, y + 3.4, z + 2.5], 0.05, { seg: 4, paint: 'metal', both: true }));
     move(FLAK.gun, lifts(0), () => {
-      rod([1.0, y, z], [2.6, y, z], 0.8, { both: true, seg: 12, paint: 'dark' });
-      box([3.9, 1.5, 3.6], [3.9, y, z - 0.4], { cut: 0.36, nose: [0.96, 0.8], tail: [0.8, 0.7] }); box([4.05, 1.62, 0.7], [3.9, y, z - 1.4], { cut: 0.36, paint: 'accent' }); box([3.6, 1.2, 1.4], [3.9, y, z - 2.7], { cut: 0.3, paint: 'dark' });
-      for (let i = 0; i < FLAK.barrels; i++) {
-        const x = FLAK.from + i * FLAK.apart;
-        move([x, y, z - 3], posed((_, slide, s) => { slide[2] = 0.6 * (s.jab[i] ?? 0); }), () => barrel([x, y], FLAK.tip, z - 3.1, [[0, 0.35, 'accent'], [0.24, 0.35, 'dark'], [0.26, 0.3, 'metal'], [1, 0.3, 'metal']], 0.18, { seg: 8, deep: 0.4 }), {});
-      }
-      bl([3.0, 0.2, 0.4], [3.9, y + 0.78, z + 0.5], { paint: 'lamp' });
+      rod([1.0, y, z], [3.2, y, z], 0.7, { both: true, seg: 12, paint: 'dark' });
+      box([2.6, 1.7, 3.2], [FLAK.arm, y, z + 0.1], { cut: 0.36, nose: [0.96, 0.8], tail: [0.8, 0.7] }); box([2.74, 1.82, 0.7], [FLAK.arm, y, z - 0.7], { cut: 0.36, paint: 'accent' }); box([2.2, 1.5, 0.7], [FLAK.arm, y, z - 1.7], { cut: 0.3, paint: 'dark' });
+      FLAK.hand.forEach(([out, up], i) => {
+        const x = FLAK.arm + out;
+        move([x, y + up, z - 3], posed((_, slide, s) => { slide[2] = 0.6 * (s.jab[i] ?? 0); }), () => barrel([x, y + up], FLAK.tip, z - 1.9, [[0, 0.38, 'accent'], [0.14, 0.38, 'accent'], [0.16, 0.26, 'metal'], [1, 0.28, 'metal']], 0.2, { seg: 6, deep: 0.4 }), {});
+      });
+      bl([1.9, 0.3, 0.4], [FLAK.arm, y + 0.8, z + 0.5], { paint: 'lamp' });
     });
   });
 }
@@ -116,10 +116,10 @@ function siegegun(b) {
   hose([[1.6, foot - 0.4, z + 2.6], [2.2, foot - 0.7, z + 3.4], [2.0, foot - 1.3, z + 3.8]], 0.14, { paint: 'metal' });
 }
 
-const RACK = { hinge: [0, 5.7, RING + 1.2], low: 6.82, apart: [1.64, 1.18], tip: RING - 3.55 };
+const RACK = { hinge: [0, 5.7, RING + 1.2], low: 6.82, apart: [1.64, 1.18], tip: RING - 4.6 };
 /** The middle row stands a little wider than the two beside it, as the case does. */
 const tubeAt = ([c, r]) => [c * RACK.apart[0] * (r === 1 ? 1 : 0.92), RACK.low + r * RACK.apart[1]];
-/** Twelve small rockets in a smooth case that stands up over the stern. */
+/** Twelve small rockets in a smooth case that stands up over the stern, open above: from the air the upper four lie side by side in it, and are gone one by one as they fire. */
 function rack(b) {
   const { box, bl, hull, move, pair, rod, drum, vent } = b, [, y, z] = RACK.hinge;
   move([0, 3.4, RING], yaws(0), () => {
@@ -127,10 +127,12 @@ function rack(b) {
     pair((s) => slab(b, [[RING - 0.9, y - 1.7], [z - 0.7, y + 0.7], [z + 0.7, y + 0.7], [RING + 2.2, y - 1.7]], s * 2.2, s * 2.8, { paint: 'patch', ends: ['body', 'body'] })); rod([2.0, y, z], [2.95, y, z], 0.55, { both: true, seg: 12, paint: 'accent' });
     move(RACK.hinge, stoodUp(), () => {
       box([3.6, 0.7, 5.2], [0, y - 0.1, z - 1.4], { both: false, paint: 'dark', cut: 0.14 });
-      hull([[z - 4.0, 3.4, 1.75, 1.75], [z - 3.7, 3.7, 2.0, 2.0], [z + 1.4, 3.7, 2.0, 2.0], [z + 2.2, 3.2, 1.6, 1.6], [z + 2.5, 2.4, 1.1, 1.1]].map((q) => [...q, 0, y + 2.3]), { section: FOLD, steps: 1, ends: ['soot', 'dark'] });
-      box([7.5, 4.1, 0.5], [0, y + 2.3, z - 2.6], { both: false, paint: 'accent', cut: 0.9 }); vent([3.4, 1.4], [0, y + 2.3, z + 2.54], { rot: [0, Math.PI, 0], slats: 4, frame: 'metal', both: false }); bl([0.14, 0.3, 2.6], [3.72, y + 2.3, z - 0.4], { paint: 'lamp' });
-      for (const at of TUBES) { const [x, h] = tubeAt(at); rod([x, h, z - 4.3], [x, h, z - 3.9], 0.5, { both: false, seg: 12, paint: 'metal' }); }
-      loaded(b, (c, r) => { const [x, h] = tubeAt([c, r]); rod([x, h, RACK.tip], [x, h, z - 4.2], 0.24, { both: false, r1: 0.4, seg: 10, paint: 'lamp' }); });
+      hull([[z - 4.0, 3.4, 0.9, 1.75], [z - 3.7, 3.7, 0.9, 2.0], [z + 1.2, 3.7, 0.9, 2.0], [z + 1.5, 3.7, 1.7, 2.0], [z + 2.2, 3.2, 1.6, 1.6], [z + 2.5, 2.4, 1.1, 1.1]].map((q) => [...q, 0, y + 2.3]), { section: FOLD, steps: 1, ends: ['soot', 'dark'] });
+      bl([5.8, 0.12, 5.0], [0, y + 3.16, z - 1.3], { both: false, paint: 'soot' }); bl([0.26, 0.6, 5.0], [0, y + 3.44, z - 1.3], { both: false, paint: 'metal' }); bl([0.26, 0.6, 5.0], [1.51, y + 3.44, z - 1.3], { paint: 'metal' }); box([0.6, 1.9, 5.6], [3.2, y + 3.05, z - 1.2], { cut: 0.3 }); box([0.72, 3.4, 0.5], [3.42, y + 2.4, z - 2.6], { paint: 'accent', cut: 0.2 });
+      for (const c of [-1.5, -0.5, 0.5, 1.5]) for (const h of [y + 1.8, y + 2.8]) { rod([c * 1.05, h, z + 2.4], [c * 1.05, h, z + 2.8], 0.42, { both: false, seg: 8, paint: 'metal' }); rod([c * 1.05, h, z + 2.7], [c * 1.05, h, z + 2.84], 0.27, { both: false, seg: 8, paint: 'soot' }); }
+      bl([0.14, 0.3, 2.6], [3.72, y + 2.3, z - 0.4], { paint: 'lamp' });
+      for (const at of TUBES) { const [x, h] = tubeAt(at); if (at[1] < 2) rod([x, h, z - 4.3], [x, h, z - 3.9], 0.5, { both: false, seg: 12, paint: 'metal' }); }
+      loaded(b, (c, r) => { const [x, h] = tubeAt([c, r]); rod([x, h, z - 4.1], [x, h, RACK.tip], 0.5, { both: false, r1: 0.12, seg: 10, paint: 'accent' }); if (r === 2) { rod([x, h, z + 1.3], [x, h, z - 2.3], 0.56, { both: false, seg: 10, paint: 'body' }); rod([x, h, z - 2.3], [x, h, z - 4.1], 0.56, { both: false, seg: 10, paint: 'accent' }); } });
     });
   });
 }
@@ -142,6 +144,6 @@ export const LANCES = Object.freeze({
     tank: { draw: tank, turns: TANK.foot[2], gun: TANK.gun, muzzles: [[0, TANK.gun[1], TANK.tip]], light: trackerAt(TANK.light, TANK.lightSize) },
     siegegun: { draw: siegegun, gun: SIEGE.hinge, lift: SIEGE.lift, tip: SIEGE.tip, plates: SIEGE.coils },
     rack: { draw: rack, turns: RING, gun: RACK.hinge, plates: TUBES.length, muzzles: TUBES.map((at) => [...tubeAt(at), RACK.tip]) },
-    flaktank: { draw: flaktank, abreast: 2, turns: FLAK.gun[2], gun: FLAK.gun, muzzles: Array.from({ length: FLAK.barrels }, (_, i) => [1, -1].map((s) => [s * (FLAK.from + i * FLAK.apart), FLAK.gun[1], FLAK.tip])).flat() },
+    flaktank: { draw: flaktank, abreast: 2, turns: FLAK.gun[2], gun: FLAK.gun, muzzles: FLAK.hand.flatMap(([out, up]) => [1, -1].map((s) => [s * (FLAK.arm + out), FLAK.gun[1] + up, FLAK.tip])) },
   },
 });

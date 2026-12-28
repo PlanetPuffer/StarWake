@@ -141,7 +141,6 @@ const RECOIL = 'the gun runs back into its housing as it fires';
 const slidIn = (parts) => parts.map((n) => ({ kind: 'cuts', part: `moving part ${n} (hinge ${n % 2 ? '-' : ''}4.14, ${n % 4 < 2 ? 1.57 : 3.15}, ${n < 4 ? -4.42 : 6.12})`, into: 'the hull', why: 'its shoulders slide in for the ride in a dropship' }));
 const RUNS_IN = {
   'hegemony tank': [into('11 (hinge 0, 4.9, -4)', '9 (hinge 0, 3.62, 0.5)', RECOIL), into('11 (hinge 0, 4.9, -4)', '10 (hinge 0, 4.9, -2.4)', RECOIL)],
-  'hegemony siegegun': [into('14 (hinge 0, 5, -4)', '13 (hinge 0, 5, 3.6)', RECOIL)],
   'compact tank': slidIn([0, 1]),
   'compact siegegun': [...slidIn([4, 5, 6, 7]), into('13 (hinge 0, 5.5, 1)', '12 (hinge 0, 5.5, 3)', RECOIL)],
   'compact rack': slidIn([0, 1, 4, 5, 6, 7]),

@@ -10,3 +10,7 @@
 - **The Compact's ground vehicles are redrawn.** A broad folded hull on four lift
   fans that tilt as it drives, for the tank, the quick guns and the siege gun,
   at Cairn too. The hull is a little wider to hit.
+- **Ground vehicles are easier to tell apart from the air.** Rockets lie open to
+  the sky on their racks and go one by one, the Compact's quick guns are two arms
+  of long barrels, and the Hegemony's siege gun shows a long barrel with a broad
+  muzzle when it lies flat, at Cairn too.
