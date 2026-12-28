@@ -1049,7 +1049,7 @@ How it goes (`tests/tools/fortfight.mjs`, as the table of step 12: share won, th
 
 96 fights a sector for the Wayfarer and the Mattock, 48 else. The pause and the number up were tried first, then what comes, last its own fire:
 
-- **Its flak hits for 9, not 12,** for the Mattock's sake; its guns are as they were (at 5 for 6 nobody won oftener).
+- **Its flak hits for 9, not 12,** for the Mattock's sake; its guns are as they were (at 5 and at 5.5 the same share won).
 - **How many launches a fight sees:** 1.3 to 2.1, some 5 ships, 4 to 5 of them up at once (before: 1.9 and 3.6). The scripted pilots have two fans out in half a minute and shoot at half of what flies at them. Who shoots down what it launches and leaves its fans alone meets 6 to 7 launches, 21 to 29 ships, in two and a half minutes.
 - **Pay of a won fight** in sectors 5, 8 and 12: 265, 431 and 664 credits, a rogue's bounties among them; 247, 420 and 656 before, without those. **Who only farms its launches** for 150 seconds: 147, 162 and 155 credits; 143, 168 and 154 before.
 - **Cost:** on High over a city 7.8 ms a frame with eight of its ships before your nose, 7.8 with none; on Low 2.6 and 2.6. (A busy computer read 9.1 and 8.5 the last time.)
