@@ -9,7 +9,7 @@ export const ANSWERS = Object.freeze([
   Object.freeze({ id: 'flares', after: 20, under: 1, sees: (it) => it.hunted(), does: (it) => it.flares() }),
 ]);
 /** Its cloak: at so much of its hull lost within `within` seconds, for `lasts`. */
-export const CLOAKS = Object.freeze({ at: 0.04, within: 3, lasts: 3.5 });
+export const CLOAKS = Object.freeze({ at: 0.05, within: 3, lasts: 3.5 });
 /** Its blink: a volley of `harm` at the least, `soon` seconds from it. It leaps so far `aside`, across your nose, toward the flank of yours it is nearer. */
 export const BLINKS = Object.freeze({ soon: 0.3, harm: 30, aside: 85 });
 

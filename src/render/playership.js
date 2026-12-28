@@ -282,6 +282,10 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     setHeat(level) {
       heat = level;
     },
+    /** What it carries (guns, racks) slid `stowed` of the way into its hull, 1 gone, and lit by `glow` (a colour, or null): starwakearms.js. */
+    setArms(stowed, glow) {
+      for (const v of Object.values(variants)) v.hull.material.userData.u.uArms.value.set(glow?.r ?? 0, glow?.g ?? 0, glow?.b ?? 0, stowed);
+    },
     setDocked(is) {
       if (is === docked) return;
       docked = is;

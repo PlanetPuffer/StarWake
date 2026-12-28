@@ -23,7 +23,7 @@ export const PILOT = Object.freeze({
   kit: Object.freeze({ primary: 'pulse', secondaries: Object.freeze(['seeker']), module: null, shield: 'standard', level: 3 }),
 });
 /** Its hull; it hardens under heavy fire as a boss's does (staying.js), so no gun makes it short and none hopeless. It has no shield. */
-export const HULL = 5600, HARDENS = Object.freeze({ knee: 0.035, free: 0.01 });
+export const HULL = 5000, HARDENS = Object.freeze({ knee: 0.012, free: 0.002 });
 /** What multiplies the flight numbers of a stock ship: its own ship's, but for how fast its boost fills. */
 export const FLIES = Object.freeze({ speed: SHIPS.starwake.speed, turn: SHIPS.starwake.turn, boost: SHIPS.starwake.boost, boostSpeed: 1, boostRefill: REFILL });
 export const HIT = SHIPS.starwake.hit;
@@ -35,10 +35,10 @@ export const AHEAD = 700, SPEAKS = 1.5, FIRES = 4;
 export const CHANGE = Object.freeze({ every: 15, comes: 3, before: 85, near: 120, bare: 0.5, fresh: 1 });
 /** Its guns are laid this far off its nose (radians) on where you will be, straying this share of the way there. */
 const LAYS = 0.12, STRAYS = 0.045, SWINGS = 0.5; // (SWINGS: how far off its nose the line of a rail may lie, rad)
-/** On its tail: within `far`, this far behind its beam (cosine), your nose within `nose` (cosine) of it. */
-const TAIL = Object.freeze({ far: 280, behind: -0.5, nose: Math.cos(0.3), hit: 0.8, breaks: 1.5, rests: 3 });
-/** It is past you nearer than `near` for `lasts` s, then comes round behind you, for `round` s at the most. */
-const PASS = Object.freeze({ near: 42, lasts: 0.7, round: 2.6, behind: 120 });
+/** On its tail: within `far`, this far behind its beam (cosine), your nose within `nose` (cosine) of it, for `sits` s and hitting it. */
+const TAIL = Object.freeze({ far: 280, behind: -0.5, nose: Math.cos(0.3), hit: 0.8, sits: 1.6, breaks: 1.1, rests: 5 });
+/** It flies where you can see it. In: it turns on itself and faces you, firing, still sliding on ahead of you, `sways` to and fro (units a second), as `near` as its gun likes, for `front` s; or comes at you from wherever else it is, for `blind` s. Then out across your nose, for `out` s at the most (`past` if it must come by you first), `aside` and `over` of its gun's `far` off it. From behind you it comes by you this far aside (`by`), and nearer than `room` it bears away from your line. */
+const PASS = Object.freeze({ front: 2.4, blind: 2.2, out: 2, past: 3.5, sways: 26, room: 45, aside: 0.42, over: 0.24, by: 38 });
 /** You hang far off past `far`, or run past `run`; it closes to `to`. */
 const CHASE = Object.freeze({ far: 350, run: 170, to: 200 });
 /** A heavy shell's fall, a mine and a lance's line it gets out of: so near, and for so long. */
@@ -63,11 +63,11 @@ export function createStarwakeFight(sim, foe, io) {
   const habits = createHabits(), how = [], drive = createDrive(), answers = createAnswers(), trail = newTrail();
   const lostIn = new Float64Array(BUCKETS), said = new Set();
   const to = new Vector3(), goal = new Vector3(), rel = new Vector3(), nose = new Vector3(), yours = new Vector3(), side = new Vector3(), up = new Vector3(), escape = new Vector3(), aim = new Vector3(), was = new Vector3(), mark = new Vector3();
-  const controls = { pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false, aim: null };
+  const controls = { pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false, aim: null, drift: null };
   const kitTargets = [you];
   const gun = { main: null, second: null, next: null }, s = {
     change: 'none', t: 0, nextAt: CHANGE.every, hold: 0, trigger: 0, held: false,
-    mode: 'fight', until: 0, sign: 1, tailRest: 0, cloaked: 0, burnt: 0, burn: 0, silenced: 0, emp: 0, lays: false, bucket: 0, bucketT: 0, pressed: false, spent: false, inWake: false, wander: 0,
+    mode: 'fight', until: 0, sign: 1, leg: 'in', legT: 0, side: 1, high: 0.5, tailRest: 0, tailed: 0, cloaked: 0, burnt: 0, burn: 0, silenced: 0, emp: 0, lays: false, bucket: 0, bucketT: 0, pressed: false, spent: false, inWake: false, wander: 0,
   };
   const phases = [0, 1, 2, 3].map(() => rng.range(0, 2 * Math.PI));
 
@@ -82,13 +82,14 @@ export function createStarwakeFight(sim, foe, io) {
   const share = () => foe.dmg.hull / foe.dmg.hullMax;
   const inFight = () => you.alive && !you.unseen && !you.landing;
   /** Where it takes you to be, and flying how: `at`, `vel`, your nose `yours` and your `right`; what it last saw while you are unseen. */
-  const there = { at: you.flight.position.clone(), vel: new Vector3(), right: rightOf(you.flight.quaternion, new Vector3()) };
+  const there = { at: you.flight.position.clone(), vel: new Vector3(), right: rightOf(you.flight.quaternion, new Vector3()), up: upOf(you.flight.quaternion, new Vector3()) };
   function look() {
     if (inFight()) {
       there.at.copy(you.flight.position);
       there.vel.copy(you.flight.velocity);
       forwardOf(you.flight.quaternion, yours);
       rightOf(you.flight.quaternion, there.right);
+      upOf(you.flight.quaternion, there.up);
     } else {
       there.at.copy(sim.lastSeen);
       there.vel.set(0, 0, 0);
@@ -236,42 +237,39 @@ export function createStarwakeFight(sim, foe, io) {
     const now = sim.time;
     let why = null, throttle = 1;
     controls.fire = false;
+    controls.drift = null;
     lookOut();
     if (danger && s.mode !== 'danger') at('danger', DANGER.lasts);
     const tailed = d < TAIL.far && to.dot(nose) < TAIL.behind * d && -to.dot(yours) > TAIL.nose * d;
     s.tailRest = Math.max(0, s.tailRest - dt);
-    if (s.mode !== 'danger' && s.mode !== 'tail' && tailed && now - foe.hurtAt < TAIL.hit && s.tailRest === 0) {
+    s.tailed = tailed ? s.tailed + dt : 0;
+    if (s.mode !== 'danger' && s.mode !== 'tail' && s.tailed > TAIL.sits && now - foe.hurtAt < TAIL.hit && s.tailRest === 0) {
       s.sign = rng.chance(0.5) ? 1 : -1;
       at('tail', TAIL.breaks);
-      escape.copy(side).multiplyScalar(s.sign).addScaledVector(up, rng.range(-0.8, 0.8)).addScaledVector(nose, 0.35).normalize();
+      escape.copy(there.right).multiplyScalar(s.sign).addScaledVector(there.up, rng.range(-0.6, 0.6)).addScaledVector(yours, 0.9).normalize();
     }
     if (now >= s.until && s.mode !== 'fight') {
       if (s.mode === 'tail') s.tailRest = TAIL.rests;
-      if (s.mode === 'past') at('round', PASS.round);
-      else s.mode = 'fight';
+      s.mode = 'fight';
+      turnIn(d);
     }
     if (s.mode === 'danger' || s.mode === 'tail') {
       if (s.mode === 'danger' && danger) s.until = Math.max(s.until, now + 0.2);
       goal.copy(escape);
       why = s.mode;
     } else if (s.cloaked > 0) { // unseen, it goes to your other side
-      goal.copy(yours).multiplyScalar(0.3).addScaledVector(there.right, s.sign).setLength(180).add(there.at).sub(f.position);
+      goal.copy(yours).addScaledVector(there.right, 0.6 * s.sign).setLength(140).add(there.at).sub(f.position);
       throttle = throttleFor(f, foe.params, there.vel.length() + goal.length());
       goal.normalize();
     } else if (s.change !== 'none' || s.hold > CHANGE.fresh / 2) { // before you, its back to you
-      goal.copy(yours).multiplyScalar(CHANGE.before).add(there.at).sub(f.position);
-      const off = goal.length(), ahead = goal.dot(yours);
-      if (off > 130 && s.change === 'comes' && goal.dot(nose) > 0.6 * off) why = 'front';
-      goal.multiplyScalar(1 / Math.max(off, 60)).addScaledVector(yours, 0.8).normalize();
+      const off = place(d, CHANGE.before, 0, 0), ahead = off * goal.dot(yours);
+      if (off > 130 && s.change === 'comes' && goal.dot(nose) > 0.6) why = 'front';
+      goal.multiplyScalar(Math.min(1, off / 60)).addScaledVector(yours, 0.8).normalize();
       throttle = throttleFor(f, foe.params, there.vel.length() + ahead * 0.9);
-    } else if (s.mode === 'past') goal.copy(escape);
-    else if (s.mode === 'round') {
-      goal.copy(yours).multiplyScalar(-PASS.behind).add(there.at).sub(f.position);
-      const off = goal.length();
-      if (off < 70 || (to.dot(nose) > 0.9 * d && d > 80)) s.mode = 'fight';
-      goal.divideScalar(Math.max(off, 1e-6));
-      if (off > 150 && goal.dot(nose) > 0.35) why = 'round';
-    } else throttle = hunt(d);
+    } else {
+      throttle = hunt(d, dt);
+      if (s.leg === 'out' && to.dot(yours) > 0 && goal.dot(nose) > 0.35) why = 'round';
+    }
     if (s.mode === 'fight' && s.cloaked <= 0 && s.change === 'none') {
       const opens = rel.copy(there.vel).sub(f.velocity).dot(to) > 0;
       if ((d > CHASE.far || (d > CHASE.run && opens && inFight() && you.flight.boosting) || (drive.on && drive.why === 'chase' && d > CHASE.to)) && goal.dot(nose) > 0.8) why = 'chase';
@@ -291,18 +289,39 @@ export function createStarwakeFight(sim, foe, io) {
   }
   const UP = new Vector3(0, 1, 0);
 
-  /** On you: its nose at where you will be, its distance its gun's own, and past you when it is too near. The throttle. */
-  function hunt(d) {
-    const near = gun.main ? MAIN[gun.main].near : 180;
-    if (d < PASS.near && to.dot(nose) > 0) {
-      escape.copy(to).normalize().cross(up).multiplyScalar(rng.chance(0.5) ? 0.6 : -0.6).add(nose).normalize();
-      at('past', PASS.lasts);
-      goal.copy(escape);
-      return 1;
-    }
-    goal.copy(mark).sub(f.position).normalize();
-    return throttleFor(f, foe.params, there.vel.length() * Math.max(0, yours.dot(nose)) + (d - near) * 0.7 + 10);
+  /** It comes in at you, or, too near for it, goes out first. */
+  const turnIn = (d) => leg(d < 60 ? 'out' : 'in');
+  function leg(way) {
+    s.leg = way;
+    s.legT = 0;
+    if (way === 'out') { s.side = -s.side; s.high = rng.range(-1, 1); }
   }
+  /** On you (PASS), or out before you. The throttle; `goal` the way its nose goes. */
+  function hunt(d, dt) {
+    const g = MAIN[gun.main] ?? MAIN.pulse, ahead = -to.dot(yours), before = ahead > 0.6 * d; // (how far before you it is)
+    s.legT += dt;
+    if (s.leg === 'in' ? s.legT > (before ? PASS.front : PASS.blind) || (!before && d < g.near) : ahead > g.far || s.legT > (ahead < 40 ? PASS.past : PASS.out)) leg(s.leg === 'in' ? 'out' : 'in');
+    if (s.leg === 'in') {
+      goal.copy(mark).sub(f.position).normalize();
+      if (before) { // sliding: your own way, to its place before you, swaying
+        controls.drift = slide.copy(there.vel).addScaledVector(to, (d - g.near) / d).addScaledVector(there.right, s.side * PASS.sways * Math.cos(2.2 * s.legT)).clampLength(0, foe.params.maxSpeed);
+        return 0;
+      }
+      return throttleFor(f, foe.params, there.vel.length() * Math.max(0, yours.dot(nose)) + (d - g.near) * 0.7 + 10);
+    }
+    place(d, g.far * 1.25, s.side * PASS.aside * g.far, s.high * PASS.over * g.far);
+    return 1;
+  }
+  /** `goal` the way to so far before you, aside and over; from behind you by you, never through you. How far off that place is. */
+  function place(d, far, aside, over) {
+    if (-to.dot(yours) < 15) goal.copy(yours).multiplyScalar(60).addScaledVector(there.right, (to.dot(there.right) > 0 ? -1 : 1) * PASS.by);
+    else goal.copy(yours).multiplyScalar(far).addScaledVector(there.right, aside).addScaledVector(there.up, over);
+    const off = goal.add(there.at).sub(f.position).length();
+    goal.divideScalar(Math.max(off, 1e-6));
+    if (d < PASS.room) goal.addScaledVector(rel.copy(yours).multiplyScalar(to.dot(yours)).sub(to), (2 * (PASS.room - d)) / (PASS.room * d)).normalize(); // aside, never back
+    return off;
+  }
+  const slide = new Vector3();
 
   /** Where its guns are laid: where you will be when a shot is there, straying a little and slowly. */
   function lay(d, dt) {
@@ -394,6 +413,8 @@ export function createStarwakeFight(sim, foe, io) {
     silence(lasts) { s.silenced = lasts; },
     get silenced() { return s.silenced > 0; },
     get changing() { return s.change; },
+    /** How it flies: 'in' at you, 'out' before you, 'danger' or 'tail' (it gets away), or 'change'. */
+    get flies() { return s.change !== 'none' ? 'change' : s.mode === 'fight' ? s.leg : s.mode; },
     /** Its hull is gone: it is not killed. Its engines go out, and it fires no more. */
     beaten() {
       if (m.done) return;
@@ -409,7 +430,7 @@ export function createStarwakeFight(sim, foe, io) {
     settles: () => m.done && m.beaten >= SETTLES,
     /** Its controls this step. */
     controls(dt) {
-      if (m.done) return Object.assign(controls, { pitch: 0, yaw: 0, roll: 0, throttle: -1, boost: false, fire: false });
+      if (m.done) return Object.assign(controls, { pitch: 0, yaw: 0, roll: 0, throttle: -1, boost: false, fire: false, drift: null });
       forwardOf(f.quaternion, nose);
       rightOf(f.quaternion, side);
       upOf(f.quaternion, up);

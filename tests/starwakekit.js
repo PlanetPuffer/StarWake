@@ -1,8 +1,9 @@
 // The last duel flown (sim/starwakefight.js), for tests/starwakefight.test.js and tests/tools/starwakefight.mjs: a scripted pilot
 // in any ship with any gun against the Starwake, in its own dark sector. Not a test file itself.
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { forwardOf, upOf } from '../src/sim/flight.js';
+import { CHASE, BASE_FOV } from '../src/render/camera.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { SHIPS, shipStats, startingProgress, trackIds } from '../src/sim/progress.js';
 import { createRun, sectorOptions } from '../src/sim/run.js';
@@ -52,6 +53,7 @@ function hand(h, seed) {
       if (flares) { c.modules = [true]; flares = false; }
       return c;
     },
+    breaks: () => now >= breakAt && now < breakAt + BREAK_FOR,
     saw(events) {
       for (const ev of events) {
         if (SIGNS.has(ev.type) && now > breakAt + BREAK_FOR && rng.chance(h.breaks)) turn(h.late);
@@ -62,7 +64,7 @@ function hand(h, seed) {
 }
 /** Two who do not fight it: one who flies straight on, firing at what crosses its nose; one who hangs far off, and fires from there. */
 const OTHERS = {
-  straight: () => ({ fly: (sim) => controls(sim, { throttle: 0.6, fire: true }), saw() {} }),
+  straight: () => ({ fly: (sim) => controls(sim, { throttle: 1, fire: true }), saw() {} }),
   far: (seed) => {
     const fly = shooter(DUEL_HANDS.good, seed, { hunts: true }), away = new Vector3();
     return { saw() {}, fly: (sim) => {
@@ -76,17 +78,30 @@ const OTHERS = {
 };
 export const FLYERS = [...Object.keys(STAR_HANDS), ...Object.keys(OTHERS)];
 
+const TAN = Math.tan((BASE_FOV * Math.PI) / 360), WIDE = 16 / 9, _seat = new Vector3();
+/** What the pilot of `you` sees of `foe` from the seat (camera.js), in a 16:9 window: its length as a share of the picture's height, 0 off the screen or cloaked. */
+function sizeOf(you, foe) {
+  _seat.set(...CHASE).applyQuaternion(you.flight.quaternion).add(you.flight.position).sub(foe.flight.position).negate().applyQuaternion(_turned.copy(you.flight.quaternion).invert());
+  const deep = -_seat.z;
+  return foe.hidden || deep < 1 || Math.abs(_seat.y) > deep * TAN || Math.abs(_seat.x) > deep * TAN * WIDE ? 0 : foe.radius / (deep * TAN);
+}
+const _turned = new Quaternion();
+/** The middle one of `list`, or that at `share` of it. */
+export const middle = (list, share = 0.5) => (list.length ? [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * share))] : 0);
+
 /**
  * The duel by `hands` of FLYERS: `{ won, died, seconds, left (its hull's share), took (your harm by the gun of its pair it is likest), wake, met (main guns, seconds),
- * boosts (by reason), boosted (s), spent (s), answers (by name), close (share within 150), changes (s) }`.
+ * boosts (by reason), boosted (s), spent (s), answers (by name), close (share within 150), changes (s),
+ * seen (share of the time it is on your screen), sizes (its length on it, of the picture's height, every tenth of a second it is there), offs (how far it is then),
+ * gone (each time it was off your screen, s), found (after each boost, how long till it is on it, s) }`.
  * `invincible`: you cannot die, so every flight runs its `seconds`.
  */
-export function starwakeFight({ hands = 'average', seconds = 480, seed = 1, invincible = false, ...of } = {}) {
+export function starwakeFight({ hands = 'average', seconds = 480, seed = 1, invincible = false, watch = null, ...of } = {}) {
   const sim = starwakeSim({ ...of, seed }), p = sim.player, d = p.dmg, star = sim.starwake, foe = star.foe;
   const who = STAR_HANDS[hands] ? hand(STAR_HANDS[hands], seed) : OTHERS[hands](seed);
   sim.invincible = invincible;
-  const out = { boosts: {}, boosted: 0, spent: 0, answers: star.answers.used, met: { main: [], second: [] }, changes: [], took: {}, wake: 0, close: 0 };
-  let i = 0, searing = false;
+  const out = { boosts: {}, boosted: 0, spent: 0, answers: star.answers.used, met: { main: [], second: [] }, changes: [], took: {}, wake: 0, close: 0, seen: 0, sizes: [], offs: [], gone: [], found: [] };
+  let i = 0, searing = false, away = 0, since = null;
   for (; i * DT < seconds && !sim.mission.done && p.alive; i++) {
     const was = d.hull + d.shield, c = who.fly(sim);
     sim.step(DT, c);
@@ -102,7 +117,19 @@ export function starwakeFight({ hands = 'average', seconds = 480, seed = 1, invi
     if (foe.flight.boosting) out.boosted += DT;
     if (star.drive.spent) out.spent += DT;
     if (foe.flight.position.distanceTo(p.flight.position) < 150) out.close += DT;
+    const size = sizeOf(p, foe);
+    watch?.(sim, size, who.breaks?.());
+    if (size > 0) {
+      out.seen += DT;
+      if (i % 6 === 0) { out.sizes.push(size); out.offs.push(foe.flight.position.distanceTo(p.flight.position)); }
+      if (away > 0) out.gone.push(away);
+      if (since !== null) out.found.push(since);
+      away = 0;
+      since = null;
+    } else away += DT;
+    if (since !== null) since += DT;
+    if (events.some((ev) => ev.type === 'starwakeBoost' && !ev.on)) since = 0;
   }
   const time = i * DT;
-  return { ...out, won: sim.mission.done, died: !p.alive, seconds: time, close: out.close / time, left: sim.mission.done ? 0 : foe.dmg.hull / foe.dmg.hullMax, done: foe.dmg.hullMax * (1 - foe.dmg.hull / foe.dmg.hullMax), yours: d.hullMax + d.shieldMax };
+  return { ...out, won: sim.mission.done, died: !p.alive, seconds: time, close: out.close / time, seen: out.seen / time, left: sim.mission.done ? 0 : foe.dmg.hull / foe.dmg.hullMax, done: foe.dmg.hullMax * (1 - foe.dmg.hull / foe.dmg.hullMax), yours: d.hullMax + d.shieldMax };
 }
