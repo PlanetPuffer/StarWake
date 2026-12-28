@@ -3,7 +3,7 @@
 // is a part named as the plan names it, so that it can turn, or come off when it is broken. `load(0, 0)`: the decks and
 // frames inside, drawn only once the hull is torn open (render/cruiser.js).
 import * as THREE from 'three';
-import { BOMBARD, CRESCENT, UNIT, VIGIL } from '../cruiserplan.js';
+import { BOMBARD, CRESCENT, UNIT, VIGIL, VIGIL_LENSED } from '../cruiserplan.js';
 
 const TAU = Math.PI * 2, RAM = 1.42; // how far out the Bombard's rams lie
 /** A fixed scatter in [0, 1). */
@@ -267,4 +267,15 @@ function bombard(k) {
   torn(k, K, aft, { decks: [0.6, -0.5, -1.6], w: 2.5, top: 0.8, foot: 1.1 });
 }
 
-export const DRAW_CRUISER = { vigil, bombard };
+/** The Vigil that burns a base from space: a lens hung under its keel, in a ring held on four arms, which its part `lens` (cruiserplan.js VIGIL_LENSED) breaks off. */
+function lensed(k) {
+  vigil(k);
+  const z = VIGIL_LENSED.parts.at(-1).pos[2] / UNIT, hung = { stand: [0, z], seg: 18, both: false };
+  k.move([0, -3.6, z], () => ({}), () => {
+    k.drum([0, 0], [[-3.4, 0.5, 0.5, 'dark'], [-3.9, 0.95, 0.95, 'body'], [-4.1, 1.5, 1.5, 'body'], [-4.5, 1.6, 1.6, 'accent'], [-4.75, 1.42, 1.42, 'metal'], [-4.6, 1.2, 1.2, 'dark']], hung);
+    k.drum([0, 0], [[-4.5, 1.22, 1.22, 'lamp'], [-4.8, 0.85, 0.85, 'lamp'], [-4.95, 0.01, 0.01, 'lamp']], hung);
+    for (const s of [1, -1]) { k.rod([0.35, -3.3, z + s * 0.5], [1.4, -4.3, z + s * 0.9], 0.12, { r1: 0.12, seg: 6, paint: 'metal', both: true }); }
+  }, { far: true, name: 'lens' });
+}
+
+export const DRAW_CRUISER = { vigil, bombard, lensed };

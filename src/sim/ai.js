@@ -299,6 +299,7 @@ export const ROLE_STATS = {
   crawlergun: { class: 'armoured', big: true, hull: 90, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   lampgun: { class: 'armoured', big: true, hull: 125, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   breech: { class: 'structure', big: true, hull: 630, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  keellens: { class: 'structure', big: true, hull: 420, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // (the lens under a Vigil that fires on your base)
   recoilram: { class: 'structure', big: true, hull: 310, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   // The Crescent's (see crescent.js): a winch that throws a line, and the gate at its stern.
   linewinch: { class: 'armoured', big: true, hull: 190, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
@@ -926,11 +927,11 @@ function push(ship, o, out) {
  * than into its heat. Once the path over LOOKAHEAD enters that sphere (grown by the ship's radius and AVOID_MARGIN), it
  * pushes away from the body at the path's nearest point to it, harder the sooner it enters (inside already, hardest)
  * and the deeper the path would go, full at BODY_DEPTH: a body is hundreds across, so a share of its size would barely
- * push at its rim.
+ * push at its rim. Over your base an enemy keeps out of the planet's `air` too (basespace.js), where nobody could follow it down and it would never be shot.
  */
 function bodyPush(ship, o, out) {
   const pos = ship.flight.position, vel = ship.flight.velocity;
-  const clearance = o.harm + (o.harm > o.radius ? HEAT_MARGIN : 0) + ship.radius + AVOID_MARGIN;
+  const clearance = o.harm + (o.harm > o.radius ? HEAT_MARGIN : 0) + (o.air && !ship.friendly ? o.air : 0) + ship.radius + AVOID_MARGIN;
   _b.copy(o.pos).sub(pos);
   const speed2 = vel.lengthSq(), along = _b.dot(vel) / speed2; // seconds to the path's nearest point to its centre
   const t = Math.max(0, Math.min(LOOKAHEAD, along));
@@ -2895,7 +2896,7 @@ const prismShip = (ship, sim, dt) => flyPrism(ship, sim, dt, HELM);
 const BEHAVIOURS = {
   dart, strafer, grazer: (ship, sim, dt) => grazer(ship, sim, dt, HELM, quarry(ship, sim)), rammer, sniper, minelayer, courier, frigate, shielder, gunboat, warden: (ship, sim, dt) => warden(ship, sim, dt, HELM, quarry(ship, sim)), aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought: (ship, sim, dt) => dreadnought(ship, sim, dt, HELM), turret: (ship, sim, dt) => (ship.mount?.host.ai.doors ? deckGun(ship, turret(ship, sim, dt)) : turret(ship, sim, dt)), deckgun: turret, hangar, vent: () => HOLD, broadside: (ship, sim, dt) => greatGun(ship, sim, dt, HELM), slab: () => HOLD, rack: () => HOLD, core: () => HOLD, bridge: () => HOLD,
   arsenal: (ship, sim, dt) => arsenal(ship, sim, dt, HELM), frame: () => HOLD, hatch: () => HOLD, rockets: () => HOLD,
-  pdturret: capitalGun, terracegun: capitalGun, bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, firenode: () => HOLD, coolant: () => HOLD, coupling: () => HOLD, forge: () => HOLD, root: () => HOLD, crawlerrack: () => HOLD, crawlergun: () => HOLD, lampgun: () => HOLD, breech: () => HOLD, recoilram: () => HOLD, linewinch: () => HOLD, sterngate: () => HOLD, hornpeak: () => HOLD, sterndrive: () => HOLD,
+  pdturret: capitalGun, terracegun: capitalGun, bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, firenode: () => HOLD, coolant: () => HOLD, coupling: () => HOLD, forge: () => HOLD, root: () => HOLD, crawlerrack: () => HOLD, crawlergun: () => HOLD, lampgun: () => HOLD, breech: () => HOLD, recoilram: () => HOLD, keellens: () => HOLD, linewinch: () => HOLD, sterngate: () => HOLD, hornpeak: () => HOLD, sterndrive: () => HOLD,
   devilfish: (ship, sim, dt) => devilfish(ship, sim, dt, HELM), rayhorn: () => HOLD, raywing: () => HOLD, raytail: () => HOLD,
   greatgate: (ship, sim, dt) => gate(ship, sim, dt, HELM), gatebow: () => HOLD, gategun: () => HOLD, gatehood: () => HOLD, gatehorn: () => HOLD, gatepetal: () => HOLD, gateeye: () => HOLD, gateheart: () => HOLD,
   ghost: (ship, sim, dt) => ghost(ship, sim, dt, HELM), nose: () => HOLD, drive: () => HOLD, tailgun: () => HOLD, veilmast: () => HOLD,

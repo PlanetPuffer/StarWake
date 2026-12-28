@@ -1,7 +1,7 @@
 // The dropship of an attack on your base as it is drawn beside its hull (gen/shipkit/dropships.js): what rides in it, till
 // that drives out, and what has been shot off it. sim/lander.js says how far it is open and what is gone.
 import * as THREE from 'three';
-import { DROPSHIPS, STAGES } from '../gen/shipkit/dropships.js';
+import { DROPSHIPS, STAGES, placesIn } from '../gen/shipkit/dropships.js';
 import { sunk } from '../gen/shipkit/legs.js';
 import { ATTACKERS } from '../gen/shipkit/vehicles.js';
 import { ease } from '../gen/shipkit/vehicleparts.js';
@@ -19,10 +19,10 @@ export function landerTell(out, { ship, own }, dt) {
 
 /** Its load, standing in its places: a deck let down brings it down with it, on the deck's own easing. */
 function loadUp({ side, cargo }) {
-  const { places } = DROPSHIPS[side].hold, group = new THREE.Group(), spots = cargo.all.length === 1 ? places.stalker : places.three, abreast = spots[0][2] === spots[1]?.[2];
+  const group = new THREE.Group(), spots = placesIn(side, cargo.all.length);
   group.userData.meshes = cargo.all.map(({ plan, paint }, i) => {
     const mesh = buildShipMesh(plan, paint, { ground: true });
-    const { rig, hovers } = ATTACKERS[plan.design], [x, y, z] = spots[abreast ? [0, 2, 1][i] : i];
+    const { rig, hovers } = ATTACKERS[plan.design], [x, y, z] = spots[i];
     if (rig || hovers) mesh.userData.state.tuck = 1; // it rides folded up, or its shoulders in
     mesh.position.set(x, y + plan.foot - (rig ? sunk(rig, mesh.userData.state) : 0), z);
     group.add(mesh);

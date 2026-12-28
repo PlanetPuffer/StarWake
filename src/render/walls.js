@@ -75,8 +75,8 @@ function sheetGeometry() {
   return g;
 }
 
-/** The walls of `sim`'s armies under `root`: `hit(ev)` for a `wallHit`, `update(dt, time, drawn)` each frame, `drawn(id)` where ship `id` is drawn in it (null: not yet). */
-export function createWalls(sim, root) {
+/** The walls of `sim`'s armies, or of whoever attacks your base (`sideOf(id)`: whose shield vehicle `id` is), under `root`: `hit(ev)` for a `wallHit`, `update(dt, time, drawn)` each frame, `drawn(id)` where ship `id` is drawn in it (null: not yet), `dispose()` to free them. */
+export function createWalls(sim, root, sideOf = sim.groundFight.sideOf) {
   const geometry = sheetGeometry();
   const shown = Array.from({ length: MOST }, () => {
     const uniforms = { uColor: { value: new THREE.Color() }, uState: { value: new THREE.Vector4() }, uRings: { value: Array.from({ length: RINGS }, () => new THREE.Vector4(0, 0, RING, 0)) } };
@@ -97,7 +97,7 @@ export function createWalls(sim, root) {
     s.wall = wall;
     s.state.set(0, 0, 0, 0);
     for (const r of s.rings) r.z = RING;
-    s.color.copy(NAVY[sim.groundFight.sideOf(wall.id)] ?? NAVY.hegemony).multiplyScalar(BRIGHT);
+    s.color.copy(NAVY[sideOf(wall.id)] ?? NAVY.hegemony).multiplyScalar(BRIGHT);
   }
   const drawnBy = (wall) => { for (const s of shown) if (s.wall === wall) return s; return null; };
 
@@ -131,6 +131,10 @@ export function createWalls(sim, root) {
         mesh.scale.setScalar(size);
         mesh.visible = true;
       }
+    },
+    dispose() {
+      geometry.dispose();
+      for (const { mesh } of shown) mesh.material.dispose();
     },
   };
 }

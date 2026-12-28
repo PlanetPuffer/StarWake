@@ -1,5 +1,7 @@
 # The Gate's body (step 1)
 
+Since the duel's first place, Tab+Right takes the sector to the last boss's: the Starwake waits there and comes when the Gate dies (duel-wreck).
+
 - [ ] In flight in space, Tab+Right: the Gate comes in 1,500 ahead. It never stops, and does not attack.
 - [ ] Tab+Right again, each time its change is over (ten seconds): awake, unfolded, broken, and the heart alone.
 - [ ] Awake or unfolded, fly through the hole in its middle: nothing pushes you.

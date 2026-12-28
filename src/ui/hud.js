@@ -25,6 +25,7 @@ import { createDeck, restart } from './deck.js';
 import { LABEL_HIGH, LABEL_RISE, clearLine, createPanels, meets, standArrow } from './panels.js';
 import { MODULE_ICONS } from './deckmodel.js';
 import { SHIPS } from '../sim/progress.js';
+import { WOUND } from '../sim/starwakewreck.js';
 import { MAX_FLIGHT } from '../sim/sectormix.js';
 import { MAX_FIELD, MAX_TARGETS, CONVERGE_RANGE, COMBO_WINDOW, FINS_PER_SLOT, MAX_SHOALS } from '../sim/world.js';
 import { MAX_RELAYS } from '../gen/sites.js';
@@ -296,19 +297,21 @@ const CONVOY_NAMES = Object.freeze(Array.from({ length: CONVOY_SIZE }, (_, i) =>
 /**
  * Fill `out` with the ships that have an objective mark, in the order they are drawn, and return how many: an
  * intercept's courier while it flies, each live freighter (a distress call's, an escort's convoy, the rescue shuttle), then a defend's
- * standing station. Allocates nothing but the pushes into `out` (the HUD asks every frame).
+ * standing station, and your base below a fight over it. Allocates nothing but the pushes into `out` (the HUD asks every frame).
  */
 export function objectiveShips(sim, out) {
   out.length = 0;
   if (sim.courier?.alive) out.push(sim.courier);
   for (const f of sim.freighters) if (f.alive) out.push(f);
   if (sim.station?.alive) out.push(sim.station);
+  if (sim.baseFight?.inSpace && sim.baseFight.over !== 'won') out.push(sim.baseFight.town);
   return out.length;
 }
 
 /** What ship `s`, one of objectiveShips, is called: the roster's name for it, a convoy's numbered by its lane. */
 export function objectiveName(sim, s) {
   if (s === sim.courier) return COURIER_NAME;
+  if (s === sim.baseFight?.town) return 'CAIRN';
   if (s === sim.station) return sim.mission.kind === 'wound' ? HULL_NAME : STATION_NAME;
   if (s.shuttle) return SHUTTLE_NAME;
   if (sim.mission?.kind === 'beacon') return TENDER_NAME;
@@ -773,10 +776,10 @@ export const descentShut = (total) => (total > 1 ? 'OPENS AFTER THE WAVES' : 'OP
 /**
  * The descent planet's marker on a planet sector's space leg: shut from arrival until the waves are down (open from
  * the start straight down), then open;
- * null on any other sector or leg, and once the ship is destroyed.
+ * null on any other sector or leg, over your base as they come for it, and once the ship is destroyed.
  */
 export function descentMark(sim) {
-  return sim.stage === 'space' && sim.player.alive ? { open: sim.phase === 'descend' } : null;
+  return sim.stage === 'space' && !sim.baseFight && sim.player.alive ? { open: sim.phase === 'descend' } : null;
 }
 
 /** The top-left status line: the sector's number and its place (its seed is the pause screen's). */
@@ -785,8 +788,8 @@ export const runLabel = (sim) => (sim.sector === null ? placeLabel(sim) : `SECTO
 /** An attack on your base's goal line: what of it is left. */
 function attackLeft(fight) {
   if (fight.over === 'fell') return '';
-  const d = fight.dropsLeft(), v = fight.vehicles.length, n = (k, word) => (k > 0 ? ` · ${k} ${word}${k > 1 ? 'S' : ''}` : '');
-  return `DEFEND CAIRN${n(d, 'DROPSHIP')}${n(v, 'VEHICLE')}`;
+  const d = fight.dropsLeft(), v = fight.vehicles.length + (fight.cruiser?.alive ? 1 : 0), n = (k, word) => (k > 0 ? ` · ${k} ${word}${k > 1 ? 'S' : ''}` : '');
+  return `DEFEND CAIRN${n(d, 'DROPSHIP')}${n(v, fight.inSpace ? 'CRUISER' : 'VEHICLE')}`;
 }
 
 /**
@@ -805,6 +808,7 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
   switch (sim.phase) {
     case 'arrive': return arrivalGoal(sim);
     case 'wave': case 'breather': {
+      if (sim.baseFight) return attackLeft(sim.baseFight);
       const last = sim.waveIndex === sim.waveTotal - 1;
       const name = waveName(sim.waveIndex, sim.waveTotal, { elite: sim.twist === 'elite' && last, final: sim.finale && last }); // final: a boss-less sector's
       return `${name}${sim.stage === 'space' ? ' · THEN DESCEND' : ''}`;
@@ -843,7 +847,7 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
       const m = sim.mission;
       return m.won ? 'THEY STAND DOWN' : m.done ? 'THE PEACE IS LOST · GET CLEAR' : `STANDOFF · ${clock(m.left)} · KEEP THE ROGUES OFF`;
     }
-    case 'starwake': return !sim.starwake.foe.alive ? 'FOLLOW THE BEACONS' : sim.mission.done ? 'IT HAS STOPPED' : sim.starwake.great.pass !== null ? 'IT COMES THREE TIMES · GET ASIDE' : sim.starwake.silenced ? 'YOUR GUNS ARE OUT' : sim.starwake.drive.spent ? 'ITS BOOST IS SPENT · GO FOR IT' : 'THE STARWAKE';
+    case 'starwake': return sim.starwake.waits ? 'BREAK THE GATE' : !sim.starwake.foe.alive ? 'FOLLOW THE BEACONS' : sim.mission.done ? 'IT HAS STOPPED' : sim.starwake.great.pass !== null ? 'IT COMES THREE TIMES · GET ASIDE' : sim.starwake.silenced ? 'YOUR GUNS ARE OUT' : sim.starwake.jump?.dark ? 'THE DARK BURNS · FASTER' : sim.starwake.drive.spent ? 'ITS BOOST IS SPENT · GO FOR IT' : 'THE STARWAKE';
     case 'lastwatch': {
       const m = sim.mission;
       return m.fired !== null ? 'THE BEACON IS LIT' : m.freed ? 'HE HAS COME IN' : m.done ? 'HE HOLDS HIS FIRE' : (sim.enemies.some((e) => e.guarding?.open > 0.5) ? 'HE HOLDS THE POST · FLY ROUND HIM' : 'BEAT THE OLD GUARD');
@@ -1082,8 +1086,8 @@ export function bossBar(sim, taken = null) {
   if (!b?.alive && sim.fort?.mode === 'fight') return { name: sim.fort.plan.name.toUpperCase(), hull: sim.fort.remains(), shield: 0, armored: false, hardened: false, sealed: 0, veiled: false, marks: [sim.fort.opensAt], fuse: null };
   if (!b?.alive && sim.diver?.mode === 'fight') return { name: sim.diver.plan.name.toUpperCase(), hull: sim.diver.left(), shield: 0, armored: false, hardened: false, sealed: 0, veiled: false, marks: [], fuse: null };
   const star = sim.starwake?.foe;
-  if (!b?.alive && star?.alive && !sim.mission.done) { // the last duel's, under your own ship's name while Communion has it so
-    return { name: taken?.name ? SHIPS[sim.ship.id].name.toUpperCase() : 'THE STARWAKE', ours: taken?.name === true, hull: star.dmg.hull / star.dmg.hullMax, shield: 0, armored: false, hardened: star.dmg.staying.hard, sealed: 0, veiled: false, marks: [], fuse: null };
+  if (!b?.alive && star?.alive && !sim.starwake.waits && !sim.mission.done) { // the last duel's, under your own ship's name while Communion has it so
+    return { name: taken?.name ? SHIPS[sim.ship.id].name.toUpperCase() : 'THE STARWAKE', ours: taken?.name === true, hull: star.dmg.hull / star.dmg.hullMax, shield: 0, armored: false, hardened: star.dmg.staying.hard, sealed: 0, veiled: false, marks: [], fuse: null, mends: sim.starwake.wreck?.closing ?? 0 };
   }
   if (!b?.alive) return null;
   const d = b.dmg, bodies = b.split?.bodies.filter((x) => x.alive), swarm = sim.swarm?.boss === b ? sim.swarm : null;
@@ -1611,10 +1615,10 @@ export function createHud(root) {
   const bossTag = el('span', 'boss-tag', bossTagRow);
   const bossTrack = el('div', 'boss-track', bossEl);
   const bossShield = el('div', 'boss-shield', bossTrack);
-  const bossHull = el('div', 'boss-hull', bossTrack);
+  const bossHull = el('div', 'boss-hull', bossTrack), bossMends = el('div', 'boss-mends', bossTrack);
   const bossFuse = el('div', 'boss-fuse', bossEl);
   const bossFuseFill = el('div', 'boss-fuse-fill', bossFuse);
-  let bossMarks = null;
+  let bossMarks = null; // of the bar shown, and which they are of: a Gate's are not the Starwake's that comes out of it
   bossEl.hidden = true;
   // Top centre through a fleet battle (see battleBars): your capital's hull bar on the left, the rival's on the right,
   // each with its name and state over it.
@@ -1943,7 +1947,11 @@ export function createHud(root) {
       const bar = bossBar(sim, taken);
       setHidden(bossEl, bar === null);
       if (bar) {
-        if (!bossMarks) bossMarks = bar.marks.map((m) => { const k = el('i', 'boss-mark', bossTrack); k.style.left = `${m * 100}%`; return k; });
+        const marks = bar.marks.join();
+        if (bossMarks?.of !== marks) {
+          bossMarks?.els.forEach((k) => k.remove());
+          bossMarks = { of: marks, els: bar.marks.map((m) => { const k = el('i', 'boss-mark', bossTrack); k.style.left = `${m * 100}%`; return k; }) };
+        }
         setText(bossName, bar.name);
         const tags = bossTags(bar);
         setText(bossTag, tags);
@@ -1952,6 +1960,8 @@ export function createHud(root) {
         bossEl.classList.toggle('ours', bar.ours === true);
         bossName.classList.toggle('veiled', bar.veiled);
         bossHull.style.transform = `scaleX(${bar.hull.toFixed(4)})`;
+        setHidden(bossMends, !(bar.mends > 0));
+        if (bar.mends > 0) bossMends.style.transform = `translateX(${(100 * bar.hull).toFixed(2)}%) scaleX(${(bar.mends * Math.min(WOUND.back, 1 - bar.hull)).toFixed(4)})`; // what it will have back, filling as its wound shuts
         bossShield.style.transform = `scaleX(${bar.shield.toFixed(4)})`;
         setHidden(bossFuse, bar.fuse === null);
         if (bar.fuse !== null) bossFuseFill.style.transform = `scaleX(${bar.fuse.toFixed(4)})`;

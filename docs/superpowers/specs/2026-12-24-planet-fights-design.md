@@ -960,7 +960,7 @@ navies' cuts in `index.js`), `src/sim/fort.js` how it flies, lists, sinks and la
 - **One machine, two navies.** Every part is in the same place on both. The Hegemony's is faceted, plated and ribbed, with funnels and raked fins; the Compact's round and smooth, with a visor for a bridge, a raked sail for a tower,
   broad blunt tails, and blue only on its lips and braces.
 - **What each part does:** the fans turn, tip to steer, and each shot out loses the outer half of its duct and burns. Two gone, it leans over them, sinks 90 in 9 seconds, and six plates under its keel fall open round the core.
-  The jaws open to launch, and go dark when its eight launches are spent. The guns stay within their arcs. The rockets' lids lift, the hatches of its pair of missiles open, the beam's lens lights. As its core is worn down its hull opens in three places. Killed, it comes apart in
+  The jaws open to launch, and go dark once two of its fans are gone. The guns stay within their arcs. The rockets' lids lift, the hatches of its pair of missiles open, the beam's lens lights. As its core is worn down its hull opens in three places. Killed, it comes apart in
   seven pieces (bow, middle, stern, four fans), each burning out before the ground.
 - **Amber is what to shoot:** round each standing fan, and the core once bare.
 - **Cost:** 18,600 triangles at most near (the limit), about 11,500 past 620 away; one draw whole, two or three hurt. On High, over a city and filling the view, 7.4 ms a frame with it and 7.1 to 7.2 without, whole or hurt; on Low 0.1 to 0.3 more.
@@ -1018,18 +1018,20 @@ How it goes (`tests/tools/fortfight.mjs`; share won, the middle win's lowest shi
 
 ## Built: what the sky fortress launches
 
-`src/sim/fortlaunch.js`: what it carries (`CARRIES`, `planLaunches`), when (`LAUNCH`) and how it leaves (`createDeck`). Drawn with the sector from the fight's own seed, so every kind is asked for before the fight (`render/raidersahead.js`).
+`src/sim/fortlaunch.js`: what it carries (`CARRIES`, `launchesFrom`), when (`LAUNCH`) and how it leaves (`createDeck`). Drawn from the fight's own seed, each as it is needed; every kind its sector may bring is asked for before the fight (`render/raidersahead.js`).
 
-- **Eight launches of 2 to 6.** Sectors 5 and 6: 2 to 4 ships; 7 and 8: 2 to 5; 9: 3 to 5; from 10: 3 to 6. At least two kinds in three ships or more, never the same mix twice running.
+- **Its first eight launches are of 2 to 6.** Sectors 5 and 6: 2 to 4 ships; 7 and 8: 2 to 5; 9: 3 to 5; from 10: 3 to 6. At least two kinds in three ships or more, never the same mix twice running.
+- **It does not run out.** *(Owner, 28 December, asked whether it should keep launching until its core is destroyed, in smaller groups after the eighth launch: "And yes to airship.")* From the ninth on it launches twos, and from sector 9, where its least is three, twos and threes,
+  of the same kinds by the same rules, one every 12 seconds: about the size and the pause the fight was first balanced with (two at a time, twelve seconds apart). The most in the air at once stays as it is, and a launch still waits for room.
 - **Its kinds:** darts, strafers, snipers, and at the most one odd one a launch: a rammer, from sector 6 a buzzsaw, from 9 a pulse drone. Each in its own navy's build.
 - **What it does not carry:** a minelayer or a frigate (36 fights a sector: a minelayer's mines cost you about 40 each and a frigate's missiles 110, a dart 5, a strafer 6; with both aboard the average pilot won 6 to 25 in 36),
   a shield drone (it would shelter the fans), a gunboat or a navy's own frigate (too wide for the jaws beside another), a grazer (it keeps to the ground).
 - **Down two rails** from behind the black wall of its hangar, a row of two every 0.8 seconds, each flown by the fortress till it is 18 clear of its bow. The jaws stand open and lit till the last is out.
 - **When:** the first 3 seconds after you wake it, then every 8 (it was 12), each once there is room for all of it: 6 of its own in the air at the most, 7 from sector 10 (with 8 the average Mattock won 26, 8 and 21 in 100, for 33, 17 and 24 before), and the game's own limit of 8 enemies still holds, those on the rails among them. A launch that waits is not lost.
   A shorter pause cost the average pilot nothing that could be measured: what holds a launch up is that the last one still flies.
-- **Two fans gone, it launches no more;** those on the rails get out, the rest stay aboard. The core gone, whatever is on the rails burns with it.
-- **Pay:** the first two of each launch pay, up to eight ships a fight, as its eight did. The rest pay and drop nothing, leave the combo as it was, and, a rogue's, wear no bounty ring.
-- **In the comms:** one line a launch ("FOUR COMING OUT OF ITS BOW"), and "ITS BOW IS DARK · NOTHING LEFT TO LAUNCH" as the jaws shut after the eighth.
+- **Two fans gone, it launches no more,** as before: its core is under its plates till then, so whoever goes for the core stops the launches on the way, and has earned it. Those on the rails get out, the rest stay aboard. The core gone, whatever is on the rails burns with it.
+- **Pay:** the first two of each launch pay, up to eight ships a fight, as its eight did: the first four launches have paid them all. The rest, and so all it launches past its eighth, pay and drop nothing, leave the combo as it was, and, a rogue's, wear no bounty ring.
+- **In the comms:** one line a launch ("FOUR COMING OUT OF ITS BOW"); in the ninth's place, once, "IT WON'T STOP TILL TWO FANS ARE GONE" (not "go for its core": that cannot be hit before); and with its second fan "IT LAUNCHES NO MORE · ITS CORE IS BARE, UNDER IT", where it said it was sinking, which you see.
 
 How it goes (`tests/tools/fortfight.mjs`, as the table of step 12: share won, the middle win's lowest shield and hull, the middle fight's seconds; before it, where flown on the same fights, the share won with two at a time):
 
@@ -1051,6 +1053,14 @@ How it goes (`tests/tools/fortfight.mjs`, as the table of step 12: share won, th
 
 - **Its flak hits for 9, not 12,** for the Mattock's sake; its guns are as they were (at 5 and at 5.5 the same share won).
 - **How many launches a fight sees:** 1.3 to 2.1, some 5 ships, 4 to 5 of them up at once (before: 1.9 and 3.6). The scripted pilots have two fans out in half a minute and shoot at half of what flies at them. Who shoots down what it launches and leaves its fans alone meets 6 to 7 launches, 21 to 29 ships, in two and a half minutes.
+- **Since it does not run out,** the three pilots' fights at the fans, 96 a sector at 5, 8 and 12, are the same in every figure: none lasts to a ninth launch. Who leaves its fans alone for four minutes (48 fights a sector) is not ended by it, no more than before (0 to 4% died, 0 to 4% before), but has more to shoot at for nothing:
+
+  | Leaves the fans alone, 240 s | Launches met, before and now (5, 8, 12) | Ships met | Credits |
+  | --- | --- | --- | --- |
+  | Average, Wayfarer | 6.6, 6.6, 6.8; now 12.7, 9.6, 7.8 | 19, 23, 31; now 31, 28, 34 | 137, 148, 162; now the same |
+  | Good, Wayfarer | 7.5, 7.5, 7.8; now 17.0, 16.6, 11.6 | 22, 26, 36; now 41, 44, 46 | 171, 175, 171; now 185, 181, 171 |
+
+  The few credits more are the share of a fan hit by chance while shooting at what flies past it; no ship after the eighth launch paid.
 - **Pay of a won fight** in sectors 5, 8 and 12: 265, 431 and 664 credits, a rogue's bounties among them; 247, 420 and 656 before, without those. **Who only farms its launches** for 150 seconds: 147, 162 and 155 credits; 143, 168 and 154 before.
 - **Cost:** on High over a city 7.8 ms a frame with eight ships of its kinds before your nose, as measured before the limit was 6 and 7, 7.8 with none; on Low 2.6 and 2.6. With six (`fortships`), on a busy computer, 9.1 and 8.5.
 - **Its film:** `npm run film -- fortlaunch <out> --mb 12`, 31 s.

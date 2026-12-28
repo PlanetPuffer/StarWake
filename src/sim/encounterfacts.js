@@ -92,8 +92,8 @@ const ENTRIES = {
     tip: 'Bring it down before it crosses. MINE with its time to impact means one is after you: boost away from it, or shoot it.',
   },
   dropship: {
-    name: 'Dropship', description: "A lander of the navy that attacks a Bloom pilot's home ground: a freighter's hull under armour, a gun on its back and one under its chin. It glides down, sets a flak gun and a burner on the ground, then climbs away to circle and fire. Those that attack Cairn are twice the size, carry tanks, and come down in a shield that never recharges and fails as they open.",
-    tip: 'Kill it on its way down and what it carries goes with it. Explosives crack its armour. At Cairn, what strips shields opens it early, and once it stands open it has none.',
+    name: 'Dropship', description: "A lander of the navy that attacks a Bloom pilot's home ground: a freighter's hull under armour, a gun on its back and one under its chin. It glides down, sets a flak gun and a burner on the ground, then climbs away to circle and fire. Those that attack Cairn are twice the size, carry tanks, and come down in a shield that never recharges and fails as they open. In a siege some bring a shield vehicle, whose wall of light stops all that is fired at its front.",
+    tip: 'Kill it on its way down and what it carries goes with it. Explosives crack its armour. At Cairn, what strips shields opens it early, and once it stands open it has none. A wall of light you pass over or round, or shoot until it bursts.',
   },
   courier: {
     name: 'Courier', description: `Built to run, not to fight: a long sealed hull with no guns, its cargo racked down its flanks and its jump ring astern. In an intercept it warps in with an escort, crosses the sector to a warp point and charges its jump there; ${INTERCEPT_TIME} seconds into the sector it is gone. While you are within ${ROLE_STATS.courier.mines.reach} of it, it drops a mine astern every ${ROLE_STATS.courier.mines.gap} seconds, each of which goes after you once you are near it.`,
@@ -303,7 +303,7 @@ const ENTRIES = {
   },
   fortcore: { // a sky fortress, by its core likewise (see fortfight.js)
     name: 'Sky fortress',
-    description: "A fortress on four great fans, drifting high over cities, lava and the gas giant. It is never your target: it leaves you alone until you hit it or fly too close. Then its bow opens, up to eight times, and two to six ships of mixed kinds come out of it. Three of its six guns are on whoever is near, and its flak bursts where you are heading. Rockets go up at whoever is above it, missiles at whoever is over its back or far off, and a beam burns straight down at whoever is under it. Two fans gone, it lists and sinks, its bow goes dark, and its core hangs bare under its keel.",
+    description: "A fortress on four great fans, drifting high over cities, lava and the gas giant. It is never your target: it leaves you alone until you hit it or fly too close. Then its bow opens, again and again, and two to six ships of mixed kinds come out each time, fewer after the eighth. Three of its six guns are on whoever is near, and its flak bursts where you are heading. Rockets go up at whoever is above it, missiles at whoever is over its back or far off, and a beam burns straight down at whoever is under it. Two fans gone, it lists and sinks, its bow goes dark, and its core hangs bare under its keel.",
     tip: "Shoot out any two fans, then come at the core from below, between beams. A violet line follows you first: once it stands still, fly straight on out of it, never back. Turn out of the ring where the flak will burst, and go across the rockets' path. Each fan gone, its attacks come closer together. Its guns and its flak can be shot out too, but without its flak its missiles come at you anywhere. Fly far off and it goes back to its drifting.",
   },
   carrier: {
@@ -440,6 +440,7 @@ const ENTRIES = {
   crawlergun: { name: "Crawler's gun", description: 'A quick gun, which shoots down a missile coming close and else fires at whoever is near, or a flak gun. Shot off, it is silent.' },
   lampgun: { name: 'Lamp gun', description: "One of the Vigil's six. In a fleet battle it burns down missiles, one every three seconds; where the Vigil leads a wave it covers a ship of it, or burns you or a squadmate if it has none to cover, and never touches your missiles. With all six broken the ship breaks up." },
   breech: { name: 'Breech', description: "The Bombard's: it opens and glows for six seconds before each shot. Hurt it then and the shot is spoiled; break it and the gun is silent." },
+  keellens: { name: 'Keel lens', description: 'The long lens a Vigil brings against a base. It gathers light, then burns down at it.' },
   recoilram: { name: 'Recoil ram', description: "One of the two that run the Bombard's great gun out again. Each broken makes its shots slower to come." },
   hornpeak: { name: 'Peak', description: "The end of one of the Crescent's horns, where its beam leaves it as it charges. Broken, that horn has no beam." },
   sterndrive: { name: 'Engine', description: 'One of the two engines of the Crescent that can be shot off. Each one gone, it goes and charges slower.' },

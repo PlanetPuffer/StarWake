@@ -48,7 +48,7 @@ test('the scoring events are known', () => {
     battery: 275,
     bay: 300,
     beamtower: 300,
-    breech: 500,
+    breech: 500, keellens: 0,
     broadside: 150,
     burner: 250,
     buzzsaw: 160,

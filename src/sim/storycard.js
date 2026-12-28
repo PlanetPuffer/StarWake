@@ -13,8 +13,10 @@ const CARDS = Object.freeze([
   { mix: Object.freeze({ kind: 'standoff', wing: 0 }), from: 5, stream: 'standoff card', squad: OBJECTIVES.standoff.wing },
   { mix: Object.freeze({ kind: 'lastwatch', wing: 0 }), from: 6, stream: 'last watch card' },
 ]);
-/** The last duel's sector, on no card yet (starwakefight.js). */
-export const STARWAKE_MIX = Object.freeze({ kind: 'starwake', wing: 0 });
+/** The last duel's sector, on no card yet (starwakefight.js); and the whole last boss's: the Gate is fought there first, and the duel begins in what is left of it. */
+export const STARWAKE_MIX = Object.freeze({ kind: 'starwake', wing: 0 }), LAST_BOSS_MIX = Object.freeze({ ...STARWAKE_MIX, gate: true });
+/** Its own seed, of a belt, for its sky: a white star and a violet cloud, by whose light the Gate's bone and purple are what they were drawn as. */
+export const STARWAKE_SEED = 47;
 export const [BEACON_MIX, WOUND_MIX, STANDOFF_MIX, WATCH_MIX] = CARDS.map((c) => c.mix);
 /** What card the story's takes the place of, the least missed first: an objective's (so no draw is all objectives), a plain sector's, a squadron's, a planet's, and last a great battle's. */
 const leastMissed = (c) => (c.capital || c.battle ? 4 : c.planet ? 3 : isObjective(c.mix) ? 0 : isSquadron(c.mix) ? 2 : 1);

@@ -36,19 +36,31 @@ export const PACE = Object.freeze({
 export const SIEGE_DROPS = 9;
 /**
  * The three sizes of attack (the ground war's design, section 13b), each at its PACE. `drops(s)`: the dropships over sector `s`; `force`, what skipping it meets, and `pay`, of an assault's; `waves(n)`:
- * how many waves `n` of them come in, the later ones the larger; `always`: whether fliers come in a breath too; `light`: tanks and flak tanks alone, on two landing grounds; `minutes(s)`: about how long it
+ * how many waves `n` of them come in, the later ones the larger; `shields`: how many of them bring a shield vehicle (see shieldsAmong); `always`: whether fliers come in a breath too; `light`: tanks and flak tanks alone, on two landing grounds; `minutes(s)`: about how long it
  * takes a middling pilot, for its card.
  */
 export const SIZES = Object.freeze({
-  raid: { name: 'Raid on', drops: (s) => Math.max(2, Math.ceil(assaultDrops(s) / 2)), force: 0.5, pay: 0.6, waves: (n) => (n < 3 ? 1 : 2), ...PACE.raid, always: true, light: true, minutes: () => 2 },
-  assault: { name: 'Assault on', drops: assaultDrops, force: 1, pay: 1, waves: () => 3, ...PACE.assault, minutes: (s) => (s < SIEGE_FROM ? 3 : 5) },
-  siege: { name: 'Siege of', drops: () => SIEGE_DROPS, force: 1.5, pay: 1.8, waves: () => 5, ...PACE.siege, minutes: () => 8 },
+  raid: { name: 'Raid on', over: 'Raid over', drops: (s) => Math.max(2, Math.ceil(assaultDrops(s) / 2)), force: 0.5, pay: 0.6, shields: 0, waves: (n) => (n < 3 ? 1 : 2), ...PACE.raid, always: true, light: true, minutes: () => 2 },
+  assault: { name: 'Assault on', over: 'Assault over', drops: assaultDrops, force: 1, pay: 1, shields: 0, waves: () => 3, ...PACE.assault, minutes: (s) => (s < SIEGE_FROM ? 3 : 5) },
+  siege: { name: 'Siege of', over: 'Siege over', drops: () => SIEGE_DROPS, force: 1.5, pay: 1.8, shields: 2, waves: () => 5, ...PACE.siege, minutes: () => 8 },
 });
+/**
+ * Which of the loads of an attack of `size` at `sector` come behind a wall of light, a shield vehicle in place of their squad's two tanks, by their place in it: never of the first wave, so that you have met what comes, never one of `stalkers`, and of
+ * two one in either half of the rest.
+ */
+export function shieldsAmong(rng, sector, size, stalkers) {
+  const { shields } = SIZES[size], lots = wavesOf(sector, size), n = lots.reduce((sum, lot) => sum + lot.length, 0), first = lots[0].length, out = new Set();
+  for (let i = 0; i < shields; i++) {
+    const from = first + Math.ceil(((n - first) * i) / shields), to = first + Math.ceil(((n - first) * (i + 1)) / shields), free = Array.from({ length: to - from }, (_, k) => from + k).filter((k) => !stalkers.has(k));
+    if (free.length) out.add(rng.pick(free));
+  }
+  return out;
+}
 /** The dropships of an attack of `size` over sector `s`. */
 export const drops = (s, size = 'assault') => SIZES[size].drops(s);
-/** …and in waves, as waves.js takes them: a dropship a lot. */
-export function wavesOf(s, size) {
-  const n = drops(s, size), { next, waves } = SIZES[size], many = Math.min(n, waves(n));
+/** …and in waves, as waves.js takes them: a dropship a lot, `next` s after the one before it. */
+export function wavesOf(s, size, next = SIZES[size].next) {
+  const n = drops(s, size), { waves } = SIZES[size], many = Math.min(n, waves(n));
   return Array.from({ length: many }, (_, w) => Array.from({ length: Math.floor(n / many) + (many - w <= n % many ? 1 : 0) }, (_, i) => ({ count: 1, after: i * next })));
 }
 /** The most dropships that stand or fly at once: what a field has room for beside its fliers (world.js), and what a frame and a step are held to. */
@@ -123,9 +135,13 @@ export function drawKind(rng, k) {
   const first = rng.chance(0.5) ? 'space' : 'ground', [kind] = KINDS.find(([, share]) => (left -= share) < 0) ?? KINDS[0];
   return kind !== 'both' ? { kind, first: null } : k < BOTH_FROM ? { kind: 'ground', first: null } : { kind, first };
 }
+/** About how long one in space takes a middling pilot, by size. */
+const SPACE_MINUTES = Object.freeze({ raid: 2, assault: 4, siege: 6 });
 const GROUND = Object.freeze({ kind: 'ground', first: null });
-/** Till the fights in space and in both are built (the design's PRs 10 and 11) every attack is flown and settled as one on the ground. */
-const asBuilt = (_drawn) => GROUND;
+/** Till the fight in both is built (the design's PR 11) one drawn so is flown on the ground. */
+const asBuilt = (drawn) => (drawn.kind === 'both' ? GROUND : drawn);
+/** Whether `fight` is flown in space, over the base (basespace.js), and not on it. */
+export const inSpace = (fight) => fight?.kind === 'space';
 
 /**
  * The attack's card beside a route's, whole, for the run from `seed` at sector `k`, its place on the curve `curve`: going there is that
@@ -138,14 +154,14 @@ export function attackCard({ seed, k, curve, by, line = 0, last = null }) {
   return {
     index: 'base', sectorSeed: seedFor('belt', own), environment: 'belt', planet: true, biome: null, boss: null, twist: null, capital: null, battle: null, spaceWaves: null,
     leg: kind === 'ground' || first === 'ground' ? 'surface' : 'space', mix: BASE_MIX, territory: Object.freeze({ kind: 'open', sides: Object.freeze([by]) }),
-    fight: { by, size, kind, first, drops: drops(curve, size), force: forceAt(curve, size), minutes: SIZES[size].minutes(curve), from, posts: drawPosts(rng.fork('outposts')), seed: own },
+    fight: { by, size, kind, first, drops: drops(curve, size), force: forceAt(curve, size), minutes: (kind === 'space' ? SPACE_MINUTES[size] : SIZES[size].minutes(curve)), from: kind === 'space' ? null : from, posts: kind === 'space' ? null : drawPosts(rng.fork('outposts')), seed: own },
   };
 }
 
-/** What `base`'s Radar station tells of `fight` as it is offered: who, of what size and how long; from level I how many dropships; from II the landing grounds, in turn, and the outpost it goes for, if any. */
-export function knownOf(base, { by, size, minutes, drops: n, from, posts }) {
+/** What `base`'s Radar station tells of `fight` as it is offered: who, of what size, whether in space, and how long; from level I how many dropships; from II the landing grounds, in turn, and the outpost it goes for, if any. */
+export function knownOf(base, { by, size, kind, minutes, drops: n, from, posts }) {
   const radar = levelOf(base, 'radar'), post = radar >= 2 ? postFor(base, posts) : null;
-  return { by, size, minutes, ...(radar >= 1 && { drops: n }), ...(radar >= 2 && { from }), ...(post && { post }) };
+  return { by, size, minutes, ...(kind === 'space' && { space: true }), ...(radar >= 1 && { drops: n }), ...(radar >= 2 && from && { from }), ...(post && { post }) };
 }
 /** The navy `base`'s Radar station sees coming, at level III, a sector before its attack is offered at the warp to sector `k` (`run`'s `wrath` and `due`), or null. */
 export const seenSooner = (base, { wrath, due }, k) => (wrath && due === k + 1 && levelOf(base, 'radar') >= 3 && worthTaking(base) ? wrath.by : null);

@@ -6,7 +6,7 @@
 // cover burns one of you, down a line that follows, holds still and burns (lineshot.js). A missile of yours no lamp ever
 // touches. Whom each attack is for: bossquarry.js. It is in `sim.cruisers`, which draws it, and is `sim.waveCruiser`.
 import { Matrix4, Quaternion, Vector3 } from 'three';
-import { CRUISER_OF, CRUISER_PLANS } from '../gen/cruiserplan.js';
+import { CRUISER_OF, CRUISER_PLANS, errandPlan } from '../gen/cruiserplan.js';
 import { createRng } from '../core/rng.js';
 import { CAPITAL_KEEP, bodiesNear, bodyClearance, holdClear } from './bodyclear.js';
 import { hullGap, shipHit } from './boss.js';
@@ -62,6 +62,10 @@ export function leadsLast({ territory, number, you, twist = null }) {
   return you !== 'bloom' && number >= NAVY_FROM ? CRUISER_OF[territory.sides[0]] ?? null : null;
 }
 
+const HOLDS_AT = Object.freeze({ ease: 0.35, settle: 0.6, turn: 0.12 }); // one with an errand makes for its place at this share of its distance a second, its way changing by this share, and turns so fast (rad/s)
+/** The gun one with an errand fires on what lies below: the Bombard's great gun, or the lens under the Vigil's keel. */
+export const errandGun = (c) => c.parts.find((p) => p.role === 'breech' || p.role === 'keellens');
+
 const _a = new Vector3(), _b = new Vector3(), _was = new Vector3(), _want = new Vector3(), _up = new Vector3();
 const _from = new Vector3(), _to = new Vector3();
 const _q = new Quaternion(), _wasTurn = new Quaternion(), _m = new Matrix4();
@@ -76,31 +80,38 @@ export function createWaveCruiser(world) {
   const { sim, emit, bodies, clearOf } = world;
   const rng = createRng(world.seed).fork('wave cruiser');
 
-  /** The cruiser `design` jumps in from the way of `from` (a direction from the middle; see ring.js wayIn), of wave `wave` (null: of none). Null with a cruiser or a battle here. */
-  function stand(design, from, { wave = null, palette }) {
+  /**
+   * The cruiser `design` jumps in from the way of `from` (a direction from the middle; see ring.js wayIn), of wave `wave` (null: of none). Null with a cruiser or a battle here.
+   * With a `errand` (basespace.js) it hunts nobody: from `errand.from` it makes for `errand.place` at `errand.pace`, holds there with `errand.up` over it, and fires its gun on
+   * `errand.mark`, the first shot `errand.first` s after it is here, its small guns resting `errand.rests` times as long between their shots; each that lands is `errand.landed(c)`. `hull`: so many times as tough. What it is worth is its errand's to say.
+   */
+  function stand(design, from, { wave = null, palette, errand = null, hull = 1 }) {
     if (sim.waveCruiser || sim.cruisers.length) return null;
-    const plan = CRUISER_PLANS[design], c = makeCruiser(world, plan, {
-      side: plan.side, palette, arrival: CAPITAL_ARRIVAL, flagship: null, battle: false, leads: true, wave, payScale: PAYS[design],
+    const plan = errand ? errandPlan(design) : CRUISER_PLANS[design], c = makeCruiser(world, plan, {
+      side: plan.side, palette, errand, arrival: CAPITAL_ARRIVAL, flagship: null, battle: false, leads: true, wave, payScale: PAYS[design],
       normal: null, rounds: null, ai: {}, harm: new Map(), hit: null, // the way round it goes; whom its attacks are for and who has lately hurt it (bossquarry.js); whom its shot has met
-      dmg: createDamageable({ hull: HULL[design] * sim.difficulty.hull }),
+      dmg: createDamageable({ hull: HULL[design] * hull * sim.difficulty.hull }),
       // What hurts a ship reads of it (see the world's hurt): its hull takes your side's fire as any ship's does.
       role: design, class: ROLE_STATS[design].class, friendly: false, mount: null, latch: null, breach: createBreach(), burn: null,
       wardedBy: null, wardTakes: 1, stun: 0, jam: 0, hurtAt: -Infinity,
       next: BURN.first, seen: false, turned: false,      // seconds to its lamps' next burn; whether its first charge and its first burn on you have been told
     });
     c.wait = SIEGE.first;
-    c.flight.position.copy(wayIn(c.hull, clearOf, from));
+    c.flight.position.copy(errand ? errand.from : wayIn(c.hull, clearOf, from));
     c.normal = wayRound(c.hull, clearOf, c.flight.position);
-    if (design === 'bombard') c.flight.quaternion.setFromRotationMatrix(_m.lookAt(c.flight.position, _a.set(0, 0, 0), c.normal));
+    if (errand) {
+      c.wait = errand.first;
+      lies(c, c.flight.quaternion);
+    } else if (design === 'bombard') c.flight.quaternion.setFromRotationMatrix(_m.lookAt(c.flight.position, _a.set(0, 0, 0), c.normal));
     else lieAt(c.flight.position, c.normal, c.flight.quaternion);
-    armCruiser(world, c, rng, { cone: GUN_CONE });
-    c.fireEvery = FIRES[design];
+    armCruiser(world, c, rng, { cone: GUN_CONE, paid: Boolean(errand) });
+    c.fireEvery = { pdturret: FIRES[design].pdturret * (errand?.rests ?? 1) };
     for (const p of c.parts) p.wave = wave;
-    for (const p of c.vital) p.dmg.hull = p.dmg.hullMax *= TOUGH[design];
+    for (const p of c.vital) p.dmg.hull = p.dmg.hullMax *= TOUGH[design] * hull;
     for (const l of c.lamps) l.on = null; // the ship it covers
     sim.waveCruiser = c;
     sim.cruisers.push(c);
-    emit({ type: 'cruiserIn', id: c.id, design, pos: c.flight.position.clone() });
+    emit({ type: 'cruiserIn', id: c.id, design, ...(errand && { errand: true }), pos: c.flight.position.clone() });
     return c;
   }
 
@@ -199,11 +210,8 @@ export function createWaveCruiser(world) {
     const breech = breechOf(c), up = c.alive && breech.alive, laid = c.volley?.shells[0].state === 'laid';
     if (up) {
       if (laid && isSpoiled(c, breech)) {
-        c.volley = null;
-        c.wait = waitOf(c, SIEGE.every);
-        c.spoilt++;
+        spoil(c, breech, SIEGE.every);
         spend(c, 'siege');
-        emit({ type: 'shotSpoiled', id: c.id, leads: true, first: c.spoilt === 1, pos: breech.flight.position.clone() });
         return;
       }
       c.wait -= dt;
@@ -241,7 +249,19 @@ export function createWaveCruiser(world) {
       c.wait = restAfter(c, 'siege', waitOf(c, SIEGE.every), sim.time, GREAT_GUN.charge);
       spend(c, 'siege');
     }
-    if (shell.state === 'laid') return;
+    if (shell.state !== 'laid') strikes(c, v, shell);
+  }
+
+  /** `c`'s shot under way is spoiled, `gun` of its hurt so much, and the next is `every` s off. */
+  function spoil(c, gun, every) {
+    c.volley = null;
+    c.wait = waitOf(c, every);
+    c.spoilt++;
+    emit({ type: 'shotSpoiled', id: c.id, leads: true, first: c.spoilt === 1, ...(c.errand && { errand: true }), pos: gun.flight.position.clone() });
+  }
+
+  /** `shell` of `c`'s volley `v`, on its way over the last step: it hits each of you it passes, once, and breaks the rocks in its lane. */
+  function strikes(c, v, shell) {
     for (const ship of [sim.player, ...sim.wing]) {
       if (c.hit.has(ship.id) || !ship.alive || arriving(ship) || (ship !== sim.player && !fairGame(ship, sim))) continue;
       const met = shellMeets(v, shell, ship.flight.position);
@@ -250,6 +270,49 @@ export function createWaveCruiser(world) {
       world.shell(ship, SIEGE.harm * sim.difficulty.damage, met, c.id);
     }
     if (c.volley) world.cut(lanePoint(shell, shellAt(v, shell, v.step), _a), lanePoint(shell, shellAt(v, shell), _b), LANE_RADIUS);
+  }
+
+  /** One with an errand lies, its gun on its mark: the Bombard with its whole length, the Vigil level, its bow that way. Into `out`. */
+  function lies(c, out) {
+    const { mark: { flight: { position: to } }, up } = c.errand, at = c.flight.position;
+    _to.copy(to);
+    if (c.design !== 'bombard') _to.addScaledVector(up, up.dot(_a.copy(at).sub(to)));
+    return out.setFromRotationMatrix(_m.lookAt(at, _to, up));
+  }
+
+  /** One with an errand: in to its place and still there, its gun coming onto its mark; it stands to fire. */
+  function holdPlace(c, dt) {
+    const f = c.flight, { place, pace } = c.errand;
+    if (c.volley?.shells[0].state === 'laid') f.velocity.set(0, 0, 0);
+    else f.velocity.lerp(_want.copy(place).sub(f.position).multiplyScalar(HOLDS_AT.ease).clampLength(0, pace), Math.min(1, HOLDS_AT.settle * dt));
+    f.quaternion.rotateTowards(lies(c, _q), HOLDS_AT.turn * dt);
+  }
+
+  /** …and its gun a step on, as stepSiege's: the wait, the warning with its lane lit, a shot that is spoiled, or one that goes down it and lands. */
+  function stepErrand(c, dt) {
+    const gun = errandGun(c), up = c.alive && gun.alive, laid = c.volley?.shells[0].state === 'laid';
+    if (up) {
+      if (laid && isSpoiled(c, gun)) return void spoil(c, gun, GREAT_GUN.every);
+      c.wait -= dt;
+      if (!c.volley && c.wait <= GREAT_GUN.charge + 1e-9) {
+        c.whole = gun.dmg.hull;
+        c.volley = openShot(c.errand.mark, c.wait);
+        c.volley.great = true;
+        c.volley.burns = c.design === 'vigil';
+        c.hit = new Set();
+        layLane(c.volley, _a.fromArray(c.plan.muzzle).applyQuaternion(c.flight.quaternion).add(c.flight.position), c.errand.mark.flight.position);
+        emit({ type: 'cruiserCharge', id: c.id, side: c.side, design: c.design, errand: true, first: c.shots + c.spoilt === 0, pos: gun.flight.position.clone(), time: c.wait });
+      }
+    }
+    const v = c.volley;
+    if (!v) return;
+    const [shell] = v.shells;
+    c.volley = stepVolley(c, dt, { off: shell.state === 'laid' && !up, damage: 0, emit, land: () => c.errand.landed(c) });
+    if (laid && shell.state !== 'laid') {
+      c.shots++;
+      c.wait = waitOf(c);
+    }
+    if (shell.state !== 'laid') strikes(c, v, shell);
   }
 
   /** Whether lamp `l` of `c`'s has `at` over its own plate with none of its ship between. */
@@ -333,13 +396,15 @@ export function createWaveCruiser(world) {
         c.arrival = Math.max(0, c.arrival - dt);
         return;
       }
-      if (c.alive) fly(c, dt, c.design === 'bombard' ? (t) => bear(c, t) : (t) => chase(c, t));
+      if (c.alive) fly(c, dt, c.errand ? (t) => holdPlace(c, t) : c.design === 'bombard' ? (t) => bear(c, t) : (t) => chase(c, t));
       else {
         if (!c.apart) c.flight.position.addScaledVector(c.flight.velocity, dt);
         comeApart(world, c, dt);
       }
-      if (c.design === 'bombard') stepSiege(c, dt);
-      else if (c.alive) stepBurn(c, dt);
+      if (c.errand) stepErrand(c, dt);
+      else if (c.design === 'bombard') stepSiege(c, dt);
+      if (c.design === 'bombard') return;
+      if (c.alive) stepBurn(c, dt);
     },
   };
 }
