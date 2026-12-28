@@ -470,7 +470,7 @@ It drives in with the first squads and stands **behind its side's last place, of
 - **Yours** *(Ruling: "the same holds for your own side's crawler")*: the same parts and guard. From sector 8 one lot of theirs in three, and their great rockets, go for it. Alone it holds for **at least 90 seconds** and then falls; the comms say so twice, at half and at a quarter
   ("The crawler's taking hits. We could use you back there."). Lost, two of your squads never set out. In a siege's defence it stands beside the town.
 
-### 7d. Sizes by kind (two choices drawn, neither built)
+### 7d. Sizes by kind (B, built)
 
 *(Owner, of the vehicles from above: "I'm thinking changing up the sizes so it's more clear? Right now they all seem the same size.")* They are: tank, siege gun, flak tank and rack stand on one hull. Two choices, in `docs/mockups/ground-war/sizes/`
 (`pages.mjs` builds the game with each in it, `scenes.mjs` is the scene, `sheets.mjs` the sheets). So many times a tank's size, today's heavy hull being 1.58 (Hegemony) and 1.52 (Compact) already:
@@ -498,7 +498,7 @@ It drives in with the first squads and stands **behind its side's last place, of
 - **Wrecks** are no cover: a vehicle leaves nothing solid. The burnt hulks on the ground are drawn from the same models, so they follow by themselves.
 - **Tests**: `groundwar`, `walloflight`, `greatrockets`, `rocketrack`, `warcrawler`, `lightvehicles`, `wararound`, `wreckage`; `HULL` in `groundwarkit.js` (one size for all) by kind; for B `groundkit` and `modelcheck` too, and the 29 moving parts a model may have.
 
-**The pick: B, on the strip only.** A is one builder's step; B two or three: the sizes and room, then the hulls of each navy at the finish of today's.
+**B, on the strip only.** *(Owner, 28 December: "Let's do B for the ground units.")* Built: see "Sizes by kind" under Built.
 
 ## 8. The walker yard
 
@@ -1316,3 +1316,18 @@ Before the ground near it left you be, a weak hand at sector 8 won far less ofte
 - **How long:** an average pilot with the usual base wins an assault in 171, 279 and 274 seconds at 5, 8 and 12 and a siege in 492 and 481; the card says about 3 minutes before sector 8 and 5 from it, 2 for a raid and 8 for a siege, by the place on the curve, as the dropships are.
 - **A siege mortar's shell** goes so high that it clears the tower where that stands on its way, not at the middle of it: from i2 and i3 to the far grounds every one had hit the tower's head. A beam tower by the strip takes who stands at the
   north-western way's breach and cannot hit him over the rise, as it could not at the western ground (`MISSES`, `tests/baseguns.test.js`): left as it is.
+
+### Sizes by kind, B (vehicle-sizes)
+
+- **A battle's own forms.** `field-<kind>` in `BREAKERS` and `LANCES` (`fields`), of every kind but the tank, drawn from the same parts on hulls of their own; `onField(side, kind)` gives the name. Cairn's drawings, numbers and fights are the same to the last bit (`simtrace`, every scenario).
+- **Hits.** A siege gun and the three heavy ones are met by boxes (`boxes`, `hullboxes.js`), the last of them lifting or turning with the gun; the flak tank, the tank and the rack by a ball as before. No hull points are changed.
+- **Driving.** Each keeps clear by its own half length and a little (`roomOf`), and a long one does not turn where it stands into who stands beside it. A squad is set down with as much more room.
+- **The wall of light** is as large as it was and stands further on, clear of the longer hull. The Hegemony's first stood 0.4 from its plough: a tank's shell, 1.2 thick, met the hull before the wall, so half of those meant for it went past a wall that was up (12 of 24 a battle, 1 of 23 before),
+  and the walls burst a third to a half as often. The turret now stands 2.8 further forward and the wall 3.2 clear, as the Compact's does, and all shells stop at it again.
+- **What is left of that** (`warform`, against the build before). With nobody marking them their walls burst as often as before: 3.33 a battle at sector 5 (3.33), 2.29 at sector 8 (2.17). With two of theirs marked all the time, 2.13 for 2.58 over 96 battles at sector 5, 1.21 for 1.67 over 24 at sector 8:
+  a fifth less, about twice what chance alone gives. Likely reasons, not proven: a long hull keeps some three units more from who drives before it, and the wall stands further forward, so that a siege gun's shell from near by comes down behind it. The front goes 145 for 140 at sector 5. Left so.
+- **Wrecks** break by the hull's own length and width (`fitted`, `shipplan.js`), and the hulks are the battle's forms. **A great rocket** is as long in flight as on its rails. **The light** under each is as large as its kind (`POOL.by`).
+- **Paint by kind** has one place, `FIELD_PAINTS` (`palettes.js`), empty until the colours of 7e are chosen.
+- **Two tests asked of single battles what is only true of several.** *Nobody is left standing for want of a way:* one battle in some fifty has a tank wait its turn past 100 s, before this and after (mean of the longest wait 49 s in both, 48 battles). It now asks the thing itself: barred, no one backs off more than three times on one spot
+  (12 to 35 times with the old fault put back), and of five battles one at the most past 100 s, none past 126. *Their great rockets land on your crawler:* 88 hits in 24 battles, 87 before, but none at all in a quarter of the battles, before as after. It now asks four battles: sent at it in three, landing in two.
+- **How light they read** (`modelcheck`): as the ones before, a little under what is asked under the dark sky, as they were; the shield vehicle least of all. The colours of 7e are the place for it.
