@@ -25,7 +25,7 @@ export const PILOT = Object.freeze({
   kit: Object.freeze({ primary: 'pulse', secondaries: Object.freeze(['seeker']), module: null, shield: 'standard', level: 3 }),
 });
 /** Its hull; it hardens under heavy fire as a boss's does (staying.js), so no gun makes it short and none hopeless. It has no shield. */
-export const HULL = 5000, HARDENS = Object.freeze({ knee: 0.012, free: 0.002 });
+export const HULL = 5800, HARDENS = Object.freeze({ knee: 0.012, free: 0.002 });
 /** What multiplies the flight numbers of a stock ship: its own ship's, but for how fast its boost fills. */
 export const FLIES = Object.freeze({ speed: SHIPS.starwake.speed, turn: SHIPS.starwake.turn, boost: SHIPS.starwake.boost, boostSpeed: 1, boostRefill: REFILL });
 /** The one you fight is this much larger than the one you will fly, so that you see it: its hull, what a shot hits of it, and how far apart its wake's bands are. */
@@ -136,7 +136,7 @@ export function createStarwakeFight(sim, foe, io) {
   }
 
   /** Its light: flown as it flew (`flight`), with the guns it has just put away. The world fires it as it fires the ship. */
-  const shade = Object.assign(Object.create(foe), { flight: great.lights[0], gunIndex: 0, pivots: [], draws: rng.fork('its light'), star: { drawn: () => true }, kit: { plan: foe.kit.plan, primary: null, laid: new Vector3() } });
+  const shade = Object.assign(Object.create(foe), { flight: great.lights[0], gunIndex: 0, pivots: [], draws: rng.fork('its light'), star: { drawn: () => true, fires() {} }, kit: { plan: foe.kit.plan, primary: null, laid: new Vector3() } });
   const lightFires = (at) => {
     if (!inFight() || m.done || great.busy) return;
     shade.kit.laid.copy(at);
@@ -281,7 +281,7 @@ export function createStarwakeFight(sim, foe, io) {
   }
 
   /** What is about to hurt it that it can fly out of: `escape` the way out; whether there is. */
-  let danger = false, fired = false; // (fired: its main gun, this step)
+  let danger = false, fired = false; // (fired: a shot of its main gun left it, this step)
   function heavy(o) {
     if (o.owner !== 'player') return;
     if (o.kind === 'shell') {
@@ -563,11 +563,12 @@ export function createStarwakeFight(sim, foe, io) {
     /** Its main gun's shot this step (the world's kitGun). */
     shot() {
       const shot = primaryShot(foe.kit.primary, sim.tuning);
-      fired = true;
       if (s.over > 0) shot.period /= DRIVES.rate;
       if (s.surge > 0) shot.pierce = (shot.pierce ?? 0) + 1;
       return shot;
     },
+    /** A shot of its main gun has left it. */
+    fires() { fired = true; },
     /** It has lost `hull`. */
     struck(hull) { lostIn[s.bucket] += hull; },
     /** A shot of its main gun has hurt you: the acid sprayer's goes on burning. */

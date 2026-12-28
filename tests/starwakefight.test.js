@@ -141,7 +141,7 @@ test('before you it turns on itself and faces you, sliding on ahead; behind you 
   flown(behind, 5);
   let least = Infinity, ahead = -Infinity;
   put(behind, -90);
-  flown(behind, 7, (sim) => { const f = sim.player.flight; to.copy(sim.starwake.foe.flight.position).sub(f.position); least = Math.min(least, to.length()); ahead = Math.max(ahead, to.dot(forwardOf(f.quaternion, nose))); return controls(sim, { throttle: 0.6 }); });
+  flown(behind, 14, (sim) => { const f = sim.player.flight; to.copy(sim.starwake.foe.flight.position).sub(f.position); least = Math.min(least, to.length()); ahead = Math.max(ahead, to.dot(forwardOf(f.quaternion, nose))); return controls(sim, { throttle: 0.6 }); });
   assert.ok(least > 15 && ahead > 40, `${least}, ${ahead}`);
 });
 
@@ -351,6 +351,15 @@ test('its light, at every second change: back over its wake, then its last pass 
   flown(sim, LIGHT.back + LIGHT.lasts + 0.2);
   assert.ok(!great.flying && great.lights[0].on === 0);
   assert.ok(!sim.enemies.includes(great.lights[0]));
+});
+
+test('its light fires a shot for each that left the ship, no more', () => {
+  const sim = safe({ answers: [] }), { great, foe } = sim.starwake, { keep } = great;
+  let marks = 0;
+  great.nextAt = Infinity;
+  great.keep = (f, mark, you) => { if (mark) marks++; keep(f, mark, you); };
+  const shots = flown(sim, 16).filter((e) => e.type === 'shot' && e.id === foe.id).length;
+  assert.ok(marks > 5 && marks <= shots, `${marks} kept of ${shots}`);
 });
 
 test('its light flies its pass before your eyes: on your screen most of its time, though you have flown on', () => {
