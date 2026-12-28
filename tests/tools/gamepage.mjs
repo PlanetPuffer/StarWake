@@ -976,6 +976,16 @@ export const SCENES = {
       w.strain = 0; for (let i = 0; i < 60; i++) sw.advance(1 / 60); // (it opens in half a second)
       const s = w.sheet, at = new V(s.x, s.y + 14, s.z); f.position.set(s.x + 62 * s.nx, s.y + 24, s.z + 62 * s.nz); f.velocity.set(0, 0, 0);
       sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, at, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); }`,
+  // The wall of light of an attack on your base, its fight going on: from before it, so near that it fills the view, and the same with the wall taken away.
+  ...Object.fromEntries([['baseshield', ''], ['baseshieldbare', 'v.wall.up = false; v.wall.down = 1e9; sw.advance(0.5);']].map(([name, then]) => [name, `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('full', null, 'siege')) throw new Error('no attack'); sw.sim.invincible = true;
+    { const s = sw.sim, f = s.player.flight, fight = s.baseFight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, on = () => fight.vehicles.find((v) => v.wall?.up && v.next > 14); let v = null;
+      for (let t = 0; t < 1600 && !((v = on()) && fight.fliers.length >= 5); t++) { f.position.set(-60, 460, 500); f.velocity.set(0, 0, 0); sw.advance(0.25);
+        for (const e of [...fight.fliers, ...fight.vehicles.filter((o) => on() || o.lead || o.wall || o.next < 40).map((o) => o.ship), ...fight.guns.guns.map((g) => g.ship), fight.stands.tower]) if (e.alive) { e.dmg.hull = e.dmg.hullMax; e.dmg.shield = e.dmg.shieldMax; }
+        for (const o of fight.vehicles) if (o.wall) o.wall.strain = 0; else if (!o.lead && o.next > 40 && !on()) o.ship.alive = false; }
+      if (!v) throw new Error('no wall of light came: ' + fight.vehicles.map((o) => o.kind));
+      sw.advance(0.5); ${then}
+      const { sheet } = v.wall, at = new V(sheet.x, sheet.y + 14, sheet.z); f.position.set(sheet.x + 62 * sheet.nx, sheet.y + 24, sheet.z + 62 * sheet.nz); f.velocity.set(0, 0, 0);
+      sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, at, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); }`])),
   // A great rocket leaving in its steam, near by, as an arc gun strikes beyond it (render/heavyfire.js).
   groundheavy: `${SPACE('belt', 8)} sw.groundWar('push', 8); sw.sim.invincible = true; sw.advance(12);
     { const { sim } = sw, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, all = () => sim.groundFight.armies.flatMap((a) => a.driven.list).filter((v) => v.ship.alive); let g = null, a = null;
