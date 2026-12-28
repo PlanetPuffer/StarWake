@@ -390,7 +390,7 @@ test('a defence added for a measure stands where the shop would let it: on the w
 });
 
 test('raiders go for the trade port as for a building; its top level broken, never again, in no wave, and no vehicle ever does', () => {
-  const base = { ...BASE_STATES.fight, port: { level: 3 } }, going = new Set(), after = [];
+  const base = { ...BASE_STATES.fight, lots: {}, port: { level: 3 } }, going = new Set(), after = [];
   let hit = 0;
   for (let seed = 1; seed <= 6 && !hit; seed++) {
     const sim = baseSim({ sector: 8, seed, base }), f = sim.baseFight, port = () => sim.standing.find((s) => s.stand.at === 'port');

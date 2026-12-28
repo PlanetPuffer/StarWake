@@ -4,7 +4,7 @@
 // (the world's solidHulls), and an enemy's shot hurts it. What breaks is solid no more: that is the gap they come in by.
 // The houses are never a target and never break (the home-planet design's §2).
 import { Quaternion, Vector3 } from 'three';
-import { DECK, LEAN, PORT_YAW, onPier, padWide, portAt, portPlan, rim } from '../gen/baseport.js';
+import { DECK, LEAN, PORT_YAW, onPier, padAt, padWide, portAt, portPlan, rim, standAt } from '../gen/baseport.js';
 import { BASTION, FILL, LEVEL, LOTS, SECTIONS, WALL, grownBy, sideOf, wallHigh } from '../gen/baseplan.js';
 
 /** The hull of the tower, a building and a section of wall, by level, before the sector's growth. */
@@ -82,8 +82,8 @@ function portSolids(plan, mid) {
       const [a, b] = [onPier(p, i * step), onPier(p, (i + 1) * step)], t = (i + 0.5) * step, [x, y, z] = onPier(p, t), deep = 4 + p.half * 2.1 * (1 - t) ** 0.8;
       turned(x, y + 0.6 - deep * 0.35, z, [p.half * (1 - 0.25 * t) + 2.2, deep * 0.35 + 0.6, Math.hypot(b[0] - a[0], b[2] - a[2]) / 2 + 1], Math.atan2(b[0] - a[0], b[2] - a[2]));
     }
-    for (const [t, kind] of p.pads) if (t < p.to) { const r = padWide(kind); round(onPier(p, t, p.half + r - 1.5), r + 0.6, -r * 0.24, 0.8); }
-    for (const t of p.cranes) if (t < p.to) round(onPier(p, t, -p.half - 5), 7, -1.8, 0.8);
+    for (const [t, kind] of p.pads) if (t < p.to) { const r = padWide(kind); round(padAt(p, t, kind), r + 0.6, -r * 0.24 - 0.4, 0.4); }
+    for (const t of p.cranes) if (t < p.to) round(standAt(p, t), 7, -2.2, 0.4);
     if (p.to === 1) { round(onPier(p, 1), p.half * 1.3, -7, 1.5); round(onPier(p, 1), p.half * 0.6, 1.5, 17); }
   }
   return out;

@@ -129,18 +129,18 @@ export function errands(state, top) {
  */
 function called({ port }, there) {
   if (!port) return [];
-  const { berths } = portPlan(port.level, port.broken), inTown = ['power', 'medical', 'gunnery', 'radar', 'beacon'].map(there.works).filter(Boolean), out = [];
+  const { berths } = portPlan(port.level, port.broken), inTown = ['medical', 'gunnery', 'power', 'beacon', 'radar'].map(there.works).filter(Boolean), out = [];
   let small = 0;
   berths.forEach(({ kind, at, yaw, mouth }, i) => {
     const place = { name: 'the port', by: 'port', at: portAt(at), yaw: PORT_YAW + yaw }, fly = PORT_CRAFT[kind], [near, far] = i % 2 ? [54 + 5 * (i % 5), 122 + 6 * (i % 4)] : [148 - 5 * (i % 5), 76 - 5 * (i % 4)];
     const stop = !mouth ? place : { ...place, yaw: PORT_YAW, run: fly.out, landed: fly.out, backs: fly.back, leaves: { ...place, run: fly.out, landed: fly.out } };
-    const to = kind === 'skiff' && ++small % 3 === 2 ? inTown[(small - 2) / 3] : null, from = 60 + i * 131;
+    const to = kind === 'skiff' && ++small % 4 === 2 ? inTown[(small - 2) / 4] : null, from = 60 + i * 131;
     if (to) out.push({ ...HAULER, from, errand: `goods from the port to ${to.name}`, load: 'parts', round: [{ ...to, wait: 4 }, { ...stop, carry: true, wait: 6 }] });
     else out.push({ ...fly, what: kind === 'bulker' ? kind : `${kind} ${i % 3}`, from, errand: 'goods from space to the port', round: [{ ...stop, wait: 9 }, { ...space(near, 260 + 20 * (i % 4)), leaves: space(far, 280) }] });
   });
   return out;
 }
-const WIDE = 456, CELL = 6, SIDE = (2 * WIDE) / CELL; // what the base stands on, and the squares it is looked at in
+const WIDE = 624, CELL = 6, SIDE = (2 * WIDE) / CELL; // what the base stands on, its port over the drop too, and the squares it is looked at in
 /** The highest thing in each square of the base: a mast between two looks at `top` would be missed. */
 function talls(top) {
   const map = new Float32Array(SIDE * SIDE).fill(-Infinity);

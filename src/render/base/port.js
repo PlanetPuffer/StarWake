@@ -73,7 +73,7 @@ function flank(c, x, e, Z, y0, y1) {
 function deck(c, p, steps = 18, lamps = 6) {
   const half = (t) => p.half * (1 - 0.25 * t), deep = (t) => 4 + p.half * 2.1 * (1 - t) ** 0.8, n = Math.round(steps * p.to);
   const row = (t) => {
-    const [x, y, z] = onPier(p, t), [a, b] = [onPier(p, Math.max(0, t - 0.01)), onPier(p, Math.min(1, t + 0.01))], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, nx = (b[2] - a[2]) / l, nz = -(b[0] - a[0]) / l, w = half(t), d = deep(t), rail = t < 0.2 || p.pads.some(([at]) => Math.abs(at - t) < 0.13) ? 0 : 1;
+    const [x, y, z] = onPier(p, t), [a, b] = [onPier(p, Math.max(0, t - 0.01)), onPier(p, Math.min(1, t + 0.01))], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, nx = (b[2] - a[2]) / l, nz = -(b[0] - a[0]) / l, w = half(t), d = deep(t), rail = t < 0.2 || p.pads.some(([at], i) => Math.abs(at - t) < (i ? 0.18 : 0.1)) ? 0 : 1;
     return [[w + 2.6, -1.8], [w + 2.4, 1.1 * rail], [w + 0.6, 1.3 * rail], [w, 0], [-w, 0], [-w - 0.6, 1.3 * rail], [-w - 2.4, 1.1 * rail], [-w - 2.6, -1.8], [-w * 0.72, -d * 0.55], [-w * 0.2, -d], [w * 0.2, -d], [w * 0.72, -d * 0.55], [w + 2.6, -1.8]].map(([u, v]) => [x + nx * u, y + v, z + nz * u]);
   };
   const skins = [P.shell, P.edge, P.rose, P.floor, P.rose, P.edge, P.shell, P.shell, P.shell, P.dim, P.shell, P.shell], rows = Array.from({ length: n + 1 }, (_, i) => row(i / steps));
@@ -150,7 +150,7 @@ function wrecked(c, { bays, piers }, mending) {
 const WAIT = 9; // s a cart stands at each end
 /** From the quay down pier `p` to a pad and back on the other side, a wait at each: a cart's way at share `u` of its `period`. */
 function rounds(p, period) {
-  const w = p.half * 0.45, far = p.pads.at(-1)[0] - 0.03, go = Array.from({ length: 15 }, (_, j) => mix(0.13, far, j / 14)), down = go.map((t) => portAt(onPier(p, t, -p.e * w, 0.35))), up = go.toReversed().map((t) => portAt(onPier(p, t, p.e * w, 0.35)));
+  const w = p.half * 0.45, far = p.pads.at(-1)[0] - 0.06, go = Array.from({ length: 15 }, (_, j) => mix(0.13, far, j / 14)), down = go.map((t) => portAt(onPier(p, t, -p.e * w, 0.35))), up = go.toReversed().map((t) => portAt(onPier(p, t, p.e * w, 0.35)));
   const long = (l) => l.slice(1).reduce((n, q, i) => n + Math.hypot(...q.map((v, k) => v - l[i][k])), 0), line = [...down, ...up], legs = [long(down), Math.hypot(...up[0].map((v, k) => v - down.at(-1)[k])), long(up), Math.hypot(...down[0].map((v, k) => v - up.at(-1)[k]))], all = legs.reduce((a, b) => a + b, 0), on = round(line);
   const turn = (legs[0] + legs[1] / 2) / all, end = 1 - legs[3] / 2 / all, idle = WAIT / period, half = 0.5 - idle;
   return (u) => on(u < idle ? end - 1 : u < 0.5 ? mix(end - 1, turn, ease((u - idle) / half)) : u < 0.5 + idle ? turn : mix(turn, end, ease((u - 0.5 - idle) / half)));

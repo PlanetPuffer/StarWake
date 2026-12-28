@@ -752,3 +752,22 @@ test('the store says `mended next` of what the yard is on, marked or not, and of
   assert.deepEqual(next(null), ['store1'], 'the cheapest, with none marked');
   assert.deepEqual(next('store0', { broken: true }), []);
 });
+
+test('the trade port is bought, improved to V and fixed from its own place at the brink; its card says what it pays and what a hit costs, and it is never sold or moved', () => {
+  const s = opened(60000), press = () => s.clickOn(s.q('.bm-do.main'));
+  s.clickOn(s.at('port'));
+  assert.match(s.text(), /Trade port.*Not built.*Pays for every sector you clear\..*Build.*800.*Level I: pays 10 a sector\./);
+  press();
+  assert.match(s.text(), /Level I.*Pays 10 a sector\. Hit, 200 to fix\..*Improve.*1,800.*Level II: pays 25 a sector, and a second bay\./);
+  for (let i = 0; i < 4; i++) press();
+  assert.deepEqual([s.progress.base.port, s.progress.credits], [{ level: 5 }, 60000 - 21600]);
+  assert.match(s.text(), /Level V.*Pays 100 a sector\. Hit, 2,250 to fix\..*At its best\./);
+  assert.doesNotMatch(s.text(), /Salvage|Take down|to move it/);
+  assert.match(s.at('port').getAttribute('aria-label'), /^Trade port, level 5/);
+  const hit = opened(60000, { base: breakAt(s.progress.base, 'port') });
+  hit.clickOn(hit.at('port'));
+  assert.match(hit.text(), /Broken.*Level V.*Level V broken\. Pays 75 till fixed\..*Fix.*2,250/);
+  assert.doesNotMatch(hit.text(), /Salvage/);
+  hit.clickOn([...hit.map.el.querySelectorAll('.bm-do')].find((b) => /^Fix(?! all)/.test(b.textContent)));
+  assert.deepEqual(hit.progress.base.port, { level: 5 });
+});
