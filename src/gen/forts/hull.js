@@ -25,9 +25,14 @@ export function hull(k, style) {
   const m = 2 * style.keel.length;
   clad(k, d, style, { salt: 31, over: (b, j) => j !== m / 2 - 1 && !(b === 2 && j === m - 1), size: 1.5 });
   style.skeg(k);
+  k.detail(() => { // along its bottom: a trench of pipes, and doors over what it is loaded by
+    for (const x of [-0.55, 0, 0.55]) pipe(k, [x, -6.16, -2.7], [x, -6.16, -1.95], 0.13, { n: 5, paint: 'metal', ends: [true, true] });
+    for (const z of [3.35, 7.2]) for (const s of SIDES) block(k, [0.75, 0.12, z > 5 ? 1.5 : 1.0], [s * 0.45, z > 5 ? -5.22 : -6.18, z], { paint: 'patch' });
+  });
   for (const s of SIDES) {
-    ports(k, s, [2.86, -2.62, -2.6], [2.86, -2.62, 3.8], 13);
+    ports(k, s, [2.86, -2.62, -2.6], [2.86, -2.62, 3.8], 13); ports(k, s, [2.86, -3.3, -2.6], [2.86, -3.3, 3.8], 13, { skip: (i) => i % 5 === 1 || i % 7 === 3 });
     k.detail(() => { for (const y of style.pipes) run(k, [[s * 3.7, y, -0.9], [s * 3.78, y, 0.2], [s * 3.78, y, 2.4], [s * 3.7, y, 3.4]], 0.08, { paint: 'metal' }); });
+    for (const z of [-2.4, 0.9, 3.6]) beam(k, [[s * 2.0, -2.2, z], [s * 4.6, -2.3, z * 1.25], [s * 5.6, -1.7, z * 1.4]], [[0.9, 1.3], [0.7, 0.9], [0.5, 0.6]], { paint: z < 0 ? 'patch' : 'body', side: [0, 0, 1] }); // the pylons its wings stand on
     block(k, [0.5, 0.7, 1.1], [s * 2.8, -4.6, -1.9], { paint: 'dark', top: [0.7, 0.8] }); // the ballast pumps' boxes, their outfall under them
     k.detail(() => { pipe(k, [s * 2.9, -4.5, -1.6], [s * 2.6, -6.3, -1.6], 0.13, { n: 6, paint: 'metal' }); pipe(k, [s * 2.9, -4.5, -2.2], [s * 2.6, -6.3, -2.2], 0.13, { n: 6, paint: 'metal' }); });
   }
@@ -81,18 +86,18 @@ export function wings(k, style) {
     up([[2.8, -0.9], [7.4, -0.1], [7.4, 1.9], [2.8, 2.7]], [[-2.1, 0.8], [-0.9, 1]], { paint: 'dark', ends: ['dark', null] });
     for (const z of [-0.2, 0.9, 2.0]) beam(k, [[s * 3.2, -2.3, z], [s * 5.2, -2.0, z], [s * 7.6, -0.9, z]], [[0.34, 0.5], [0.34, 0.5], [0.3, 0.4]], { paint: 'patch', side: [0, 0, 1] });
     const cheek = up([[3.3, -10.6], [4.9, -9.7], [5.9, -8.6], [3.2, -5.4]], [[-1.7, 0.72], [-0.3, 1.04], [0.8, 1], [1.5, 0.78]]), heel = up([[2.9, 7.6], [5.2, 9.4], [4.6, 11.8], [2.2, 11.9]], [[-1.4, 0.72], [-0.2, 1.04], [0.7, 1], [1.4, 0.78]]);
-    clad(k, cheek, style, { salt: 71, over: (b, j) => j < 3, size: 1.1, accent: (b, j, u) => b === 1 && j === 0 && u === 0 }); clad(k, heel, style, { salt: 81, size: 1.1, over: (b, j) => j < 3 });
+    clad(k, cheek, style, { salt: 71, over: (b, j) => j < 3, size: 1.1 }); clad(k, heel, style, { salt: 81, size: 1.1, over: (b, j) => j < 3 });
     k.detail(() => number(k, s > 0 ? cheek.face(1, 1) : [1, 0, 3, 2].map((i) => cheek.face(1, 1)[i]), style.number, [0.16, 0.84], [0.1, 0.92]));
     // The outer keep: a bastion between the two ducts, out past both, on a foot of its own.
-    const keep = [[8.3, 0.3], [11.2, -1.8], [13.2, -1.0], [13.4, 2.4], [11.2, 3.6], [8.3, 1.8]];
-    const b = up(keep, [[-2.3, 0.55], [-1.4, 0.9], [0.2, 1], [1.05, 0.93]]);
+    const keep = [[7.9, 0.2], [10.6, -1.5], [12.5, -0.8], [12.7, 2.2], [10.6, 3.2], [7.9, 1.8]];
+    const b = up(keep, [[-1.5, 0.6], [-0.7, 0.94], [0.3, 1], [1.05, 0.93]]);
     clad(k, b, style, { salt: 91, over: (e, j) => j > 0 && j < 4 && e > 0, size: 1.05 });
-    stack(k, [level(1.0, ngon(style.round, 1.5), s * 11.7, 0.9), level(1.5, ngon(style.round, 1.28), s * 11.7, 0.9)], { paint: 'patch', ends: [null, 'dark'] });
-    ports(k, s, [13.15, -0.5, -0.4], [13.27, -0.5, 1.8], 5);
-    rail(k, [[s * 8.9, 1.06, 2.5], [s * 11.2, 1.06, 3.4], [s * 12.9, 1.06, 2.4]]);
+    stack(k, [level(1.0, ngon(style.round, 1.5), s * 11.0, 0.9), level(1.5, ngon(style.round, 1.3), s * 11.0, 0.9)], { paint: 'patch', ends: [null, 'patch'] });
+    ports(k, s, [12.46, -0.1, -0.4], [12.58, -0.1, 1.8], 5);
+    rail(k, [[s * 8.6, 1.06, 2.2], [s * 10.6, 1.06, 2.95], [s * 12.2, 1.06, 2.1]]);
     k.detail(() => { for (const z of [-0.95, -0.7, 2.7, 2.95]) pipe(k, [s * 3.0, 1.42, z], [s * 6.3, 1.34, z * 0.8 + 0.2], 0.09, { n: 5, paint: 'metal' }); });
     k.detail(() => { block(k, [0.7, 0.34, 0.5], [s * 5.5, 1.34, -0.1], { paint: 'dark', top: [0.8, 0.8] }); });
-    if (style.lapped) k.detail(() => rungs(k, [s * 13.5, -1.4, 2.0], 6, 0.36, 0.5, -s * Math.PI / 2));
+    if (style.lapped) k.detail(() => rungs(k, [s * 12.75, -0.7, 1.4], 5, 0.36, 0.5, -s * Math.PI / 2));
     // The braces: from the castle's shoulders down to the duct before and the duct behind.
     for (const [from, to] of [[[1.95, 4.1, 1.9], [5.7, 1.5, -2.6]], [[1.95, 4.1, 6.6], [5.4, 1.5, 6.0]]]) brace(k, s, from, to, style);
   }
@@ -108,17 +113,12 @@ function brace(k, s, [ax, ay, az], [bx, by, bz], style) {
 
 /** The castle: three decks up from the hull's back, each stepped in from the one below, and a bridge wider than its neck. */
 export function castle(k, rig, style) {
-  const { deck } = style, tier = (rows, o) => stack(k, rows.map(([y, w, z0, z1, c]) => [y, deck(w, z0, z1, c)]), { ends: [null, 'dark'], paint: 'body', ...o }), n = deck(1, 0, 1, 0.1).length;
-  const a = tier([[1.6, 5.7, -4.9, 9.9, 0.9], [2.7, 5.4, -4.6, 9.5, 0.9], [3.1, 4.8, -4.2, 9.2, 0.8]]);
-  clad(k, a, style, { salt: 101 });
-  const b = tier([[3.1, 4.3, -0.2, 9.0, 0.7], [4.2, 3.9, 0.2, 8.7, 0.7], [4.5, 3.4, 0.6, 8.4, 0.6]]);
-  clad(k, b, style, { salt: 113 });
-  const c = tier([[4.5, 2.9, 2.3, 8.0, 0.55], [6.2, 2.4, 2.9, 7.4, 0.5]]);
-  clad(k, c, style, { salt: 127, size: 0.9, accent: (e, j, u, v, nu, nv) => j === 0 && v === nv - 1 && style.lapped });
+  const { deck } = style, tier = (rows, o) => stack(k, rows.map(([y, w, z0, z1, c]) => [y, deck(w, z0, z1, c)]), { ends: [null, 'dark'], paint: 'body', ...o });
+  style.tiers.forEach((rows, i) => clad(k, tier(rows), style, { salt: 101 + i * 12, size: i > 1 ? 0.9 : 1, accent: (b, j, u, v, nu, nv) => i === 2 && style.lapped && j === 0 && v === nv - 1 }));
   style.bridge(k);
   for (const s of SIDES) {
     ports(k, s, [2.8, 2.25, -3.2], [2.8, 2.25, 8.4], 16, { skip: (i) => i % 4 === 2 || (i > 4 && i < 8) });
-    ports(k, s, [2.09, 3.7, 3.0], [2.09, 3.7, 7.6], 7);
+    ports(k, s, [style.sill, 3.7, 3.0], [style.sill, 3.7, 7.6], 7);
     rail(k, [[s * 2.0, 1.92, -5.2], [s * 2.6, 1.86, -8.6]]);
     k.detail(() => { door(k, [s * 2.8, 1.92, 8.9], 0.6, s * -Math.PI / 2, { lit: true }); rungs(k, [s * 1.36, 4.55, 6.8], 5, 0.3, 0.36, s * -Math.PI / 2); });
     mast(k, [s * 1.6, 7.0, 5.4], 1.3);

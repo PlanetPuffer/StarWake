@@ -19,7 +19,7 @@ const gun = (name, at, rest, size, arc = 1.7) => ({ name, at, mouths: [[-2.7 * s
  * - `core`: under its keel, in plates that fall open. `solids`: what ships and shots stop on. `pieces`: what it breaks into as it dies.
  */
 export const FORT = deepFreeze({
-  name: 'Sky fortress', long: 282, beam: 272, top: 108, keel: 89, radius: 170, falls: 2,
+  name: 'Sky fortress', long: 293, beam: 272, top: 108, keel: 89, radius: 170, falls: 2,
   fans: [
     { name: 'fan-1', at: [83, 0, -48], r: 37, side: 1, turns: 1, size: 40, hull: 240 },
     { name: 'fan-2', at: [76, 0, 58], r: 31, side: 1, turns: -1, size: 34, hull: 240 },
@@ -27,26 +27,26 @@ export const FORT = deepFreeze({
     { name: 'fan-4', at: [-76, 0, 58], r: 31, side: -1, turns: 1, size: 34, hull: 240 },
   ],
   turrets: [
-    gun('turret-1', [117, 15.5, 9], -1.2, 1.1), gun('turret-2', [-117, 15.5, 9], 1.2, 1.1),
-    gun('turret-3', [18, 22, -70], -0.6, 0.85), gun('turret-4', [-18, 22, -70], 0.6, 0.85),
-    gun('turret-5', [15, 20.5, 104], -2.5, 0.85), gun('turret-6', [-15, 20.5, 104], 2.5, 0.85),
+    gun('turret-1', [110, 15.5, 9], -1.2, 1.2), gun('turret-2', [-110, 15.5, 9], 1.2, 1.2),
+    gun('turret-3', [18, 22, -70], -0.6, 1.05), gun('turret-4', [-18, 22, -70], 0.6, 1.05),
+    gun('turret-5', [15, 20.5, 104], -2.5, 1.0), gun('turret-6', [-15, 20.5, 104], 2.5, 1.0),
   ],
   flak: { at: [0, 32, -22], mouths: [-19.8, -15.4, 15.4, 19.8].map((x) => [x, 8, -46]), rest: 0, arc: Math.PI, dip: 0.1, lift: 1.3 },
   racks: [1, -1].map((s, i) => ({ name: `rack-${i + 1}`, at: [s * 41, 15, 9], tubes: [-7.5, -2.5, 2.5, 7.5].map((z) => [s * 41, 24, 9 + z]) })),
   hatches: [1, -1].map((s, i) => ({ name: `hatch-${i + 1}`, at: [s * 11, 45, 12] })),
-  jaws: { at: [0, -6, -140], way: [0, -0.2, -1] },
+  jaws: { at: [0, -6, -150], way: [0, -0.2, -1] },
   beam: { at: [0, -89, 6] },
   core: { at: [0, -70, 6], radius: 13 },
   solids: [
     { type: 'cylinder', center: [0, -4, 0], radius: 34, half: 98 },
     { type: 'box', center: [0, -42, 1], half: [26, 19, 60] },
-    { type: 'box', center: [0, 0, -118], half: [29, 17, 26] },
+    { type: 'box', center: [0, 0, -123], half: [29, 17, 31] },
     { type: 'box', center: [0, 32, 24], half: [25, 14, 66] },
     { type: 'box', center: [0, 58, 49], half: [17, 14, 27] },
     { type: 'cylinder', center: [0, -70, 6], radius: 24, half: 18, turn: UPRIGHT },
     ...[1, -1].flatMap((s) => [
       { type: 'cylinder', center: [s * 83, -3, -48], radius: 51, half: 20, turn: UPRIGHT }, { type: 'cylinder', center: [s * 76, -3, 58], radius: 45, half: 20, turn: UPRIGHT },
-      { type: 'box', center: [s * 110, 1, 8], half: [25, 13, 26] },
+      { type: 'box', center: [s * 103, 1, 8], half: [23, 11, 24] },
     ]),
   ],
   pieces: 7,

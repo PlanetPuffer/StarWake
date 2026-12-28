@@ -61,6 +61,15 @@ const FACE = (at, to) => `{
     sw.advance(1 / 60);
   }
 }`;
+/** Page code: over a city's towers, the sky fortress `side` filling the view with `then` done to it (`w`), your ship `off` from its middle; or, `there` false, the same view without it. */
+const FORTRESS = (then, off, there = true) => SURFACE('city', 0, `{
+  chord('Backslash');
+  const w = sw.sim.fort, at = w.body.flight.position;
+  at.set(0, sw.sim.terrain.surfaceAt(0, 0) + 330, 0);
+  w.going = 0; ${then}; sw.advance(3);
+  if (!${there}) { chord('Backslash'); chord('Backslash'); }
+  ${FACE(`{ x: at.x + ${off[0]}, y: at.y + ${off[1]}, z: at.z + ${off[2]} }`, 'at')}
+}`);
 /** Page code: a smoke gun's cloud at its thickest (sent for you by one near by), your ship `off` from its middle, looking through it; or, `there` false, the same view without it. */
 const SMOKED = (off, there = true) => SURFACE('ice', 0, `{
   const s = sw.sim, f = s.player.flight, V = f.position.constructor;
@@ -733,6 +742,10 @@ export const SCENES = {
   arcology: LANDMARK('city', 'arcology', 1234, 330, 190, 180),
   swallowed: LANDMARK('alien', 'swallowed', 1234, 280, 110, 90),
   city: SURFACE('city', 60),
+  fort: FORTRESS('', [-150, 60, -210]), // the sky fortress over a city, filling the view (no sector has it yet)…
+  fortnone: FORTRESS('', [-150, 60, -210], false), // …the same view without it…
+  forthurt: FORTRESS("w.lose(2); w.lose(3); w.left = 0.2; w.place.sunk = 90", [-150, 20, -120]), // …from close in, two of its fans out, its hull open and burning…
+  forthurtnone: FORTRESS('', [-150, 20, -120], false), // …and that view without it
   cityhigh: SURFACE('city', 0, FACE('{ x: -450, y: sw.sim.terrain.surfaceAt(-450, 300) + 320, z: 300 }', '{ x: 40, y: sw.sim.terrain.surfaceAt(40, -140) + 40, z: -140 }')), // over downtown
   cityport: SURFACE('city', 0, FACE('{ x: -330, y: sw.sim.terrain.surfaceAt(-330, 1330) + 120, z: 1330 }', '{ x: -534, y: sw.sim.terrain.surfaceAt(-534, 1532) + 20, z: 1532 }')), // at its spaceport
   cityday: `${SURFACE('city', 60)} chord('KeyL'); sw.advance(1 / 60);`, // the next palette: by day (the city scenes' own is a night one)

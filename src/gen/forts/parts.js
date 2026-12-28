@@ -44,12 +44,6 @@ export const number = (k, q, figures, [u0, u1], [v0, v1]) => k.detail(() => figu
   for (const s of STROKES[f]) { const [a, b, c, d] = BARS[s]; plate(k, q, [u0 + w * (i + 0.12 + 0.76 * a), u0 + w * (i + 0.12 + 0.76 * b)], [v0 + (v1 - v0) * c, v0 + (v1 - v0) * d], { rise: 0.11, slope: 0.01, paint: 'mark' }); }
 }));
 
-/** Torn metal along `pts`: burst plate and pipe ends, where something came off; there once `name` is gone. */
-export const stubs = (k, rig, name, pts, out, u = 0.5) => rig.act(name, { when: 'gone' }, () => pts.forEach((p, i) => {
-  const h = 0.6 + 0.8 * hash(i, 3), way = [out[0] + (hash(i, 1) - 0.5) * 0.9, out[1] + (hash(i, 2) - 0.5) * 0.9, out[2] + (hash(i, 5) - 0.5) * 0.9];
-  beam(k, [p, p.map((v, j) => v + way[j] * u * h), p.map((v, j) => v + way[j] * u * h * 1.7 + (j === 1 ? -0.2 * u : 0))], [[u * 1.1, u * 0.22], [u * 0.8, u * 0.14], [u * 0.2, u * 0.08]], { paint: i % 3 ? 'dark' : 'soot', side: [hash(i, 8), 0.2, 1] });
-}));
-
 /** The core hung from `at`, `r` round and `h` deep, the beam's lens under it in a ring of its own, and `n` plates shut round both that fall open. */
 export function belly(k, rig, style, at, { r, h, wide, deep, mouth }) {
   const [x, y, z] = at, n = style.petals;
@@ -101,7 +95,7 @@ export function gun(k, rig, g, style) {
   const w = -g.mouths[0][2] / 26, y = 0.46, TURN = { turn: [0, 0, 0] }, LAY = { turn: [0, 0, 0], slide: [0, 0, 0] };
   into(k, g.at.map((v) => v / 10), [w, w, w], () => {
     rig.act(g.name, {}, () => joint(k, [0, 0, 0], ({ fittings }) => { TURN.turn[1] = fittings[g.name].yaw; return TURN; }, () => {
-      stack(k, [[-0.05, ngon(style.round, 1.0)], [0.14, ngon(style.round, 0.9)]], { paint: 'dark', ends: [null, 'metal'] });
+      stack(k, [[-0.05, ngon(style.round, 1.0)], [0.14, ngon(style.round, 0.9)]], { paint: 'patch', ends: [null, 'patch'] });
       const h = solid(k, style.gunhouse, { ends: ['dark', 'dark'], paint: (b) => (b === 2 ? 'patch' : 'body') });
       plate(k, h.face(0, 2), [0.14, 0.86], [0.12, 0.96], { paint: 'accent', rise: 0.05 });
       plate(k, h.face(1, 2), [0.12, 0.88], [0.1, 0.9], { paint: 'patch', rise: 0.05 });
@@ -109,9 +103,9 @@ export function gun(k, rig, g, style) {
         pipe(k, [-0.41, y, -0.02], [0.41, y, -0.02], 0.17, { n: 6, paint: 'metal', ends: [true, true] });
         for (const s of SIDES) {
           const x = s * 0.27;
-          loft(k, [[-0.95, oct(x, y, 0.13)], [0.42, oct(x, y, 0.19)]], { paint: 'dark', ends: ['dark', 'dark'] });
-          pipe(k, [x, y, -0.9], [x, y, -2.4], 0.078, { r1: 0.062, n: 5, paint: 'metal', ends: [false, false] });
-          loft(k, [[-2.6, oct(x, y, 0.09)], [-2.3, oct(x, y, 0.13)], [-2.24, oct(x, y, 0.08)]], { paint: 'dark', ends: ['lamp', null] });
+          loft(k, [[-0.95, oct(x, y, 0.17)], [0.42, oct(x, y, 0.23)]], { paint: 'dark', ends: ['dark', 'dark'] });
+          pipe(k, [x, y, -0.9], [x, y, -2.4], 0.11, { r1: 0.092, n: 5, paint: 'metal', ends: [false, false] });
+          loft(k, [[-2.6, oct(x, y, 0.12)], [-2.26, oct(x, y, 0.165)], [-2.2, oct(x, y, 0.1)]], { paint: 'dark', ends: ['lamp', null] });
           block(k, [0.08, 0.08, 0.5], [x, y + 0.13, -0.34], { paint: 'lamp' });
         }
       });
@@ -126,7 +120,7 @@ export function gun(k, rig, g, style) {
 /** The flak battery `FORT.flak`: four long barrels abreast on one low drum, its yoke turning on the fitting `flak`. */
 export function flak(k, rig, at, style, u = 1.5) {
   const TURN = { turn: [0, 0, 0] }, LAY = { turn: [0, 0, 0], slide: [0, 0, 0] };
-  stack(k, [level(at[1] - 0.32, ngon(style.round, 1.42 * u), at[0], at[2]), level(at[1] - 0.05, ngon(style.round, 1.4 * u), at[0], at[2]), level(at[1] + 0.12, ngon(style.round, 1.22 * u), at[0], at[2])], { paint: (b) => (b ? 'metal' : 'dark'), ends: [null, 'dark'] });
+  stack(k, [level(at[1] - 0.32, ngon(style.round, 1.42 * u), at[0], at[2]), level(at[1] - 0.05, ngon(style.round, 1.4 * u), at[0], at[2]), level(at[1] + 0.12, ngon(style.round, 1.22 * u), at[0], at[2])], { paint: (b) => (b ? 'patch' : 'dark'), ends: [null, 'patch'] });
   rig.act('flak', {}, () => joint(k, at, ({ fittings }) => { TURN.turn[1] = fittings.flak.yaw; return TURN; }, () => k.turned((p) => p.map((v, i) => at[i] + v * u), () => {
     const h = solid(k, [[[-0.62, 0.1, -1.0], [0.62, 0.1, -1.0], [0.5, 0.42, -0.9], [-0.5, 0.42, -0.9]], [[-1.0, 0.1, -0.1], [1.0, 0.1, -0.1], [0.7, 0.98, 0.06], [-0.7, 0.98, 0.06]], [[-1.0, 0.1, 0.9], [1.0, 0.1, 0.9], [0.76, 0.92, 0.8], [-0.76, 0.92, 0.8]], [[-0.7, 0.24, 1.36], [0.7, 0.24, 1.36], [0.56, 0.66, 1.3], [-0.56, 0.66, 1.3]]], { ends: ['dark', 'dark'], paint: 'body' });
     for (const [b, j, p] of [[0, 2, 'patch'], [1, 2, 'body'], [0, 1, 'body'], [0, 3, 'body'], [2, 2, 'accent'], [1, 1, 'patch'], [1, 3, 'patch']]) plate(k, h.face(b, j), [0.08, 0.92], [0.1, 0.9], { paint: p, rise: 0.06 });
@@ -135,9 +129,9 @@ export function flak(k, rig, at, style, u = 1.5) {
       for (const s of SIDES) {
         solid(k, [[[s * 0.96, 0.26, 0.55], [s * 1.4, 0.26, 0.55], [s * 1.4, 0.78, 0.5], [s * 0.96, 0.78, 0.5]], [[s * 0.96, 0.22, -0.7], [s * 1.4, 0.22, -0.7], [s * 1.36, 0.8, -0.5], [s * 1.0, 0.8, -0.5]]], { paint: (b, j) => (j === 2 ? 'accent' : 'dark'), ends: ['dark', 'dark'] });
         for (const q of [1.03, 1.32]) {
-          pipe(k, [s * q, 0.52, -0.6], [s * q, 0.52, -2.95], 0.085, { r1: 0.07, n: 6, paint: 'metal' });
-          loft(k, [[-3.07, oct(s * q, 0.52, 0.09, 6)], [-3.02, oct(s * q, 0.52, 0.13, 6)], [-2.6, oct(s * q, 0.52, 0.13, 6)]], { paint: 'dark', ends: ['lamp', 'dark'] });
-          loft(k, [[-1.5, oct(s * q, 0.52, 0.12, 6)], [-0.6, oct(s * q, 0.52, 0.15, 6)]], { paint: 'dark', ends: ['dark', 'dark'] });
+          pipe(k, [s * q, 0.52, -0.6], [s * q, 0.52, -2.95], 0.125, { r1: 0.105, n: 6, paint: 'metal' });
+          loft(k, [[-3.07, oct(s * q, 0.52, 0.12, 6)], [-3.02, oct(s * q, 0.52, 0.17, 6)], [-2.6, oct(s * q, 0.52, 0.17, 6)]], { paint: 'dark', ends: ['lamp', 'dark'] });
+          loft(k, [[-1.5, oct(s * q, 0.52, 0.16, 6)], [-0.6, oct(s * q, 0.52, 0.15, 6)]], { paint: 'dark', ends: ['dark', 'dark'] });
         }
       }
     });
@@ -156,6 +150,12 @@ export function fan(k, rig, f, style) {
   const turns = k.fine ? style.round : 12, inner = Math.round(turns * 0.66), out = turns - inner; // (their pieces fewer far off)
   skin(arc(k, at, mid + half, mid + TAU - half, inner, P, o), inner, 7, false);
   rig.act(name, {}, () => skin(arc(k, at, mid - half, mid + half, out, P, o), out, 1, true));
+  // Great ribs round it, and its torn edge once its outer half is gone: broken frames, and plate curled off them.
+  if (style.rib) k.detail(() => { for (let i = 1; i < inner; i += 2) { const a = mid + half + ((TAU - 2 * half) * i) / inner; style.rib(k, at, a, r); } });
+  rig.act(name, { when: 'gone' }, () => { for (const e of SIDES) for (let i = 0; i < 4; i++) {
+    const a = mid + e * (half - 0.05 - 0.13 * i), q = r + 0.25 + 0.3 * hash(i, 2), y = [1.3, 0.2, -1.0, -2.1][i], l = 0.5 + 0.9 * hash(i, e + 5);
+    beam(k, [polar(mid + e * (half + 0.12), q + 0.4, y, at), polar(a, q + 0.35, y + 0.1, at), polar(a - e * 0.12 * l, q - 0.1, y - 0.35 * l, at)], [[0.5, 0.16], [0.42, 0.12], [0.06, 0.05]], { paint: i % 2 ? 'body' : 'dark', side: [0, 1, 0.2] });
+  } });
   // Lamps round its lip, underneath: lit while it stands, for that is what there is to shoot.
   rig.act(name, {}, () => { const n = k.fine ? 9 : 6; for (let i = 0; i < n; i++) { const a = mid + half + (i / n) * TAU; arc(k, at, a + 0.09, a + TAU / n - 0.09, 1, [[r + 0.12, P[1][1] - 0.02], [r + 0.42, P[1][1] - 0.1], [r + 0.42, P[1][1] + 0.12], [r + 0.12, P[1][1] + 0.2]], { paint: 'lamp', ends: [null, null] }); } });
   const TIP = { turn: [0, 0, 0] }, SPIN = { turn: [0, 0, 0] }, w = r / 3.8;
@@ -164,7 +164,7 @@ export function fan(k, rig, f, style) {
     for (const a of [0, Math.PI]) pipe(k, polar(a, r - 0.4, 0, at), polar(a, r + 0.12, 0, at), 0.24, { n: 5, paint: 'metal', ends: [true, true] });
     k.detail(() => { for (let i = 0; i < 3; i++) { // three arms hold its hub from below
       const a = (i / 3) * TAU + 0.4;
-      beam(k, [polar(a, r - 0.3, -0.5, at), polar(a, r * 0.55, -0.85, at), polar(a, 0.5, -0.8, at)], [[0.3, 0.3], [0.36, 0.34], [0.5, 0.46]], { paint: 'body', side: [Math.cos(a), 0, Math.sin(a)] });
+      beam(k, [polar(a, r - 0.3, -0.5, at), polar(a, r * 0.55, -0.85, at), polar(a, 0.5, -0.8, at)], [[0.42, 0.34], [0.5, 0.4], [0.62, 0.5]], { paint: 'metal', side: [Math.cos(a), 0, Math.sin(a)] });
     } });
     stack(k, [level(at[1] - 1.55, ngon(8, 0.24), at[0], at[2]), level(at[1] - 1.0, ngon(8, 0.68), at[0], at[2]), level(at[1] - 0.32, ngon(8, 0.78), at[0], at[2])], { paint: 'dark', ends: ['lamp', null] });
     joint(k, at, ({ fittings }) => { SPIN.turn[1] = fittings[name].yaw; return SPIN; }, () => {
@@ -177,8 +177,7 @@ export function fan(k, rig, f, style) {
       }
     });
   }));
-  // Shot out: the duct bitten open, its inside alight, a bent hub and the stumps of three blades.
-  for (const e of SIDES) stubs(k, rig, name, P.filter((_, i) => i % 3 === 1).map(([q, y]) => polar(mid + e * half, q - 0.2, y * 0.8, at)), [Math.cos(mid + e * half) * -e, 0.1, Math.sin(mid + e * half) * -e], 0.75);
+  // Shot out: a bent hub, the stumps of two blades, its inside still burning.
   rig.act(name, { when: 'gone' }, () => {
     for (let i = 0; i < 2; i++) { const a = mid + Math.PI - 0.5 + i; beam(k, [polar(a, r + 0.1, -0.5, at), polar(a, 0.4, -0.9, at)], [[0.34, 0.26], [0.5, 0.4]], { paint: 'dark', side: [Math.cos(a), 0, Math.sin(a)] }); }
     arc(k, at, mid + half + 0.1, mid + TAU - half - 0.1, 8, [[r - 0.12, -1.3], [r + 0.02, -1.4], [r + 0.02, 0.9], [r - 0.12, 0.7]], { paint: 'soot', ends: ['soot', 'soot'] });
