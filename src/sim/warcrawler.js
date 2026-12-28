@@ -20,7 +20,7 @@ export const CRAWLER = Object.freeze({ from: 8, hull: 1200, speed: 6, turns: 0.3
 /** Its flares: six as soon as `from` missiles are on their way to it and one is near (capitalflares.js FLARE_NEAR), then none for `gap` s; it never runs out. */
 export const CRAWLER_FLARES = Object.freeze({ throws: Infinity, from: 2, gap: 12 });
 /** A quick gun: a missile within `missiles` of it, one each `every` s (`skin` off one that takes more than a shot); with none, a few shots at a ship within `reach`, and a rest. */
-export const QUICK = Object.freeze({ missiles: 120, every: 0.6, skin: 25, reach: 200, shots: 6, apart: 0.12, rest: 3, damage: 4, shot: 260, spread: 1.6 });
+export const QUICK = Object.freeze({ missiles: 120, every: 0.6, skin: 25, reach: 200, shots: 6, apart: 0.12, rest: 5, damage: 4, shot: 260, spread: 1.6 });
 /** Its flak fires as a flak tank does; where it has two guns, each half as often. */
 const TWO = Object.freeze({ burst: 3, rest: [3.5, 4.9] });
 /** Its guard, `[kind, ahead, toward the lanes]` from its middle: none farther than 90. */

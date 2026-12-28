@@ -39,8 +39,9 @@ for (const way of arg('ways', 'rush,missiles,guard,late,never,idle').split(','))
     for (let i = 0; i < seconds / DT; i++) {
       if (!fly) circle(sim);
       const c = fly ? fly(sim) : controls(sim);
-      if (way === 'missiles') { // (the shared hands hold on to a rack run dry, and it never fires again: these let go of it, take up the next, and hold them while a wall stands between)
-        const s = p.secondaries[p.selected], other = s.phase === 'idle' && !s.charges ? p.secondaries.findIndex((q) => q.charges) : -1, at = theirs.ship.flight.position, near = p.flight.position.distanceTo(at) < NEAR && !sim.walls.some((w) => !w.yours && meets(w, p.flight.position, at) !== null);
+      if (way === 'missiles') { // (the shared hands hold on to a rack run dry, and it never fires again: these let go of it, take up the next, and climb over a wall that stands between)
+        const s = p.secondaries[p.selected], other = s.phase === 'idle' && !s.charges ? p.secondaries.findIndex((q) => q.charges) : -1, at = theirs.ship.flight.position, far = p.flight.position.distanceTo(at), walled = far < 900 && sim.walls.some((w) => !w.yours && meets(w, p.flight.position, at) !== null), near = far < NEAR && !walled;
+        if (walled) c.aimDir.copy(at).setY(at.y + 0.5 * far).sub(p.flight.position).normalize(); // (up, till it looks over the wall)
         Object.assign(c, { fire: false, select: other < 0 ? null : other, secondary: near && (s.phase === 'idle' ? (pressed = !pressed) : s.phase === 'locking' || (s.phase === 'painting' && s.painted.length < s.stats.targets)) });
       }
       sim.step(DT, c);

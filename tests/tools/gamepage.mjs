@@ -928,6 +928,11 @@ export const SCENES = {
       if (!g || !a) throw new Error('no launch and stroke at once');
       const p = g.ship.flight.position, q = a.ship.flight.position, off = p.clone().sub(q).setY(0).normalize(); f.position.copy(p).addScaledVector(off, 60).add(new V(0, 26, 0)); f.velocity.set(0, 0, 0);
       sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, p.clone().lerp(q, 0.3).add(new V(0, 14, 0)), new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`,
+  // Their command crawler and its guard from as near as one flies, its wall up, and the same in its smoke, two clouds that fill the view (sim/warcrawler.js).
+  ...Object.fromEntries([['groundcrawler', 1, 95], ['groundcrawlersmoke', 0.49, 80]].map(([name, left, far]) => [name, `${SPACE('belt', 8)} sw.groundWar('push', 8); sw.sim.invincible = true; sw.advance(16);
+    { const { sim } = sw, c = sim.groundFight.crawlers[1], p = c.ship.flight.position, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, at = new V(-${far} * 0.8 * Math.sign(c.site.v), 0, -${far} * 0.6).applyQuaternion(c.ship.flight.quaternion).add(p); at.y = Math.max(p.y, sim.terrain.surfaceAt(at.x, at.z)) + 34;
+      const stay = (s) => { for (let i = 0; i < s * 60; i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, p, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); } };
+      stay(4); if (!sim.walls.some((w) => w.up)) throw new Error('no wall up'); c.ship.dmg.hull = ${left} * c.ship.dmg.hullMax; stay(2); }`])),
   // The same with the trade port at V, its cranes, carts and ships: beside `basecity`, `basedrop` and `basefight`, what it costs.
   portcity: `sw.showBase('fullport', 'cityfar');`, portdrop: `sw.showBase('fullport', 'drop');`, portview: `sw.showBase('fullport', 'port');`, portbare: `sw.showBase('full', 'port');`,
   portfight: ATTACKED('{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }', 'fullport'),
