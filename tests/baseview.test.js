@@ -7,10 +7,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { installDom } from './domkit.js';
-import { LEVEL, LOTS, SECTIONS, SPOTS, bare } from '../src/gen/baseplan.js';
+import { BASE_PLAN, LEVEL, LOTS, OUTPOSTS, POST_FLOOR, POST_STRIP, SECTIONS, SPOTS, bare, onPost } from '../src/gen/baseplan.js';
 import { BUILDINGS, HIGH } from '../src/render/base/buildings.js';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
+import { createStripLamps } from '../src/render/base/outpost.js';
+import { createPlants } from '../src/render/base/plants.js';
+import { createTerrain } from '../src/gen/terrain.js';
 import { inOneGo } from '../src/core/steps.js';
 import { FREE_START, ON_STRIP, STRIP_VIEW, buildBase } from '../src/render/base.js';
 import { createView } from '../src/render/view.js';
@@ -71,6 +74,7 @@ test('each thing changes only the piece it is drawn in', () => {
   assert.deepEqual(changed({ ...FREE_START, lots: { l2: { id: 'radar', level: 1 } } }), ['yard', 'fill']);
   assert.deepEqual(changed({ ...FREE_START, spots: { ...FREE_START.spots, o4: { id: 'popup', level: 1 } } }), ['fill', 'outside']);
   assert.deepEqual(changed({ ...FREE_START, tower: { hurt: true } }), ['tower']);
+  assert.deepEqual(changed({ ...FREE_START, posts: { north: { level: 1 } } }), ['postnorth']);
   for (const [name, state] of Object.entries(BASE_STATES)) for (const id of Object.keys(state.spots)) assert.ok(SPOTS.some((s) => s.id === id), `${name}: ${id}`);
 });
 
@@ -171,6 +175,52 @@ test('the port is solid to a take-off down to its lowest floor and pier, and ope
   }
   base.show(FREE_START);
   assert.ok(inOneGo(base.solids()).clear(...up([0, -60, 60], 0)), 'nothing there without it');
+});
+
+test('an outpost is solid to a take-off where it is drawn, its hill bare without it; its ground is the hill\'s, and it costs one draw', () => {
+  const base = inOneGo(buildBase(stubGfx().gfx, createDayClock())), land = createTerrain(BASE_PLAN), at = (o, along, across, up) => { const [x, z] = onPost(o, along, across); return [x, o.top + POST_FLOOR + up, z]; };
+  base.show(FREE_START);
+  const none = inOneGo(base.solids()), before = base.object.children.length;
+  for (const broken of [false, true]) {
+    base.show({ ...FREE_START, posts: Object.fromEntries(OUTPOSTS.map(({ id }) => [id, { level: 1, broken }])) });
+    assert.equal(base.object.children.length - before, 4);
+    const { clear, floor } = inOneGo(base.solids());
+    for (const o of OUTPOSTS) {
+      assert.ok(!clear(...at(o, -26, -9, 4)), `${o.id}: through its houses`);
+      assert.ok(!clear(...at(o, 27, -20, 3)), `${o.id}: through its lookout`);
+      assert.ok(none.clear(...at(o, -26, -9, 8)), `${o.id}: something there before it is bought`);
+      for (let along = -50; along <= 50; along += 10) assert.ok(clear(...at(o, along, POST_STRIP.off, 7)), `${o.id}: shut over its strip at ${along}`);
+      for (let k = 0; k < 40; k++) { const x = o.x - 60 + k * 3, z = o.z + 50 - k * 2.5; assert.ok(Math.abs(floor(x, z) - land.surfaceAt(x, z)) < 3, `${o.id}: its ground ${floor(x, z) - land.surfaceAt(x, z)} off`); }
+    }
+  }
+  for (const part of [{ level: 1 }, { level: 1, broken: true }, { level: 1, broken: true, mending: true }]) { const c = drawPiece('postwest', part, () => true); assert.ok((c.s.pos.length + c.glow.pos.length) / 9 < 5000, `${JSON.stringify(part)}: ${(c.s.pos.length + c.glow.pos.length) / 9} triangles`); }
+});
+
+test('the lamps of an outpost\'s strip run while its shield is to be had, stand still else, and are out where it is burnt or not there', () => {
+  const strips = createStripLamps(), lit = new Set(['west', 'north', 'south']), fight = { over: null, posts: { lit: (id) => lit.has(id) } }, now = (f) => { strips.update(3, f, 0, 900); return strips.points.material.uniforms.uLit.value.toArray(); }; // west, north, east, south
+  strips.show({});
+  assert.equal(strips.points.visible, false);
+  strips.show({ west: { level: 1 }, north: { level: 1, broken: true }, east: { level: 1 } });
+  assert.ok(strips.points.visible);
+  assert.deepEqual(now(null), [1, 0, 1, 0]);
+  assert.deepEqual(now(fight), [2, 0, 1, 0]);
+  lit.delete('west');
+  assert.deepEqual(now(fight), [1, 0, 1, 0]);
+  lit.add('west'); fight.over = 'won';
+  assert.deepEqual(now(fight), [1, 0, 1, 0]);
+});
+
+test('the trees on an outpost\'s hill are felled where it stands, and no others', () => {
+  const plants = createPlants(createTerrain(BASE_PLAN)), [full, plain] = plants.group.children, m = new THREE.Matrix4(), eye = new THREE.Vector3();
+  for (const o of OUTPOSTS) {
+    const trees = (posts) => { plants.round(posts); plants.update(eye.set(o.x, o.top + 40, o.z), 'high'); return [full, plain].map((mesh) => Array.from({ length: mesh.count }, (_, i) => { mesh.getMatrixAt(i, m); return [m.elements[12], m.elements[14]]; })); };
+    const [near, far] = trees({}), [left, still] = trees({ [o.id]: { level: 1 } }), on = near.filter(([x, z]) => Math.hypot(x - o.x, z - o.z) < 40);
+    assert.ok(near.filter(([x, z]) => Math.hypot(x - o.x, z - o.z) < 170).length > 3, `${o.id}: a hill with no tree`);
+    assert.ok(on.length === 0 || left.length < near.length, `${o.id}: none felled`);
+    assert.equal(left.filter(([x, z]) => Math.hypot(x - o.x, z - o.z) < 45).length, 0, `${o.id}: a tree in its houses`);
+    assert.equal(still.length, far.length);
+    assert.equal(trees({})[0].length, near.length, `${o.id}: not there again`);
+  }
 });
 
 test('what is drawn anew is there all the while, the old till the new is whole', () => {

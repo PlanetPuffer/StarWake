@@ -1,7 +1,7 @@
 // The base at points of its life, one as it fights, and where to look at it from: for the debug keys, the screenshots and the frame's cost,
 // until what you own says how it stands. See render/base.js for what a state is.
 import { FREE_START } from '../base.js';
-import { LEVEL, LOTS } from '../../gen/baseplan.js';
+import { LEVEL, LOTS, OUTPOSTS } from '../../gen/baseplan.js';
 import { portAt } from '../../gen/baseport.js';
 import { CITY, createOrbit } from './orbit.js';
 
@@ -22,6 +22,8 @@ const FULL = {
 const hurt = (list, how) => Object.fromEntries(Object.entries(list).map(([key, thing]) => [key, { ...thing, ...(how[key] ?? {}) }]));
 const lotOf = (id) => LOTS[ORDER.indexOf(id)].id, broken = { broken: true };
 
+/** The four outposts, some of them as `how` has it. */
+const posts = (how = {}) => hurt(Object.fromEntries(OUTPOSTS.map(({ id }) => [id, { level: 1 }])), how);
 const worksAt = (level) => hurt(FULL.lots, Object.fromEntries(['builders', 'gunnery', 'beacon'].map((id) => [lotOf(id), { level }])));
 
 export const BASE_STATES = Object.freeze({
@@ -49,6 +51,9 @@ export const BASE_STATES = Object.freeze({
   // The trade port on its cliff, at each of its levels, and with that broken.
   ...Object.fromEntries([1, 2, 3, 4, 5].flatMap((level) => [[`port${level}`, { ...FULL, port: { level } }], [`port${level}broken`, { ...FULL, port: { level, broken: true } }]])),
   fullport: { ...FULL, shields: true, port: { level: 5 } }, // `full` with it, for what it costs to draw
+  // Its outposts on their hills: all four, and one of them hit, or being mended; and with all there is, for what it costs to draw.
+  outposts: { ...FULL, port: { level: 3 }, posts: posts() }, outpostburnt: { ...FULL, port: { level: 3 }, posts: posts({ west: broken }) }, outpostmended: { ...FULL, port: { level: 3 }, posts: posts({ west: { broken: true, mending: true } }) },
+  fullposts: { ...FULL, shields: true, port: { level: 5 }, posts: posts({ west: broken }) },
   // Its ships: none, eight on the pads, sixteen (`full`), and some of them broken.
   ships0: { ...FULL, ships: [] }, ships8: { ...FULL, ships: fleet(8) }, shipsburnt: { ...FULL, ships: fleet(16, 1, 4, 11) },
   // Attacked (sim/basefight.js), with what a pilot some ten runs in has bought: `fight`, its defences the fight's own to draw.

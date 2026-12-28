@@ -437,3 +437,45 @@ Where it differs, and why:
 - **The sounds** are told by the view (`base.hear`), so the sim has no new event: `townSiren`, a hand-wound pair of horns, 4.6 s, once; `rocket`, a dull thud and its sparks.
 - A repair craft is kept clear of by the rest: their ways go over it.
 
+
+### D, the outposts at level I (`cairn-outposts`)
+
+What it does (`src/sim/baseposts.js`, asked by `basefight.js`). Rulings, and where it differs:
+
+- **Level I is all there is**: one price in `POST_PRICES`, one chance in `POST_BREAKS`, no `POSTS_SOLD` and nothing of `G`: a second level is a second price there, added with its guns and ships by E.
+- **"The second lot of dropships" is the second wave** *(from before the three sizes)*: the group for the outpost is due from the first dropship of an attack's second wave, in an assault and a siege alike; a raid of one wave has it from its second
+  dropship. It takes the place of the next group that would have come for you, whenever that is; the raids on the base are owed as before and all come.
+- **Told 10 s before they come in, not as they do:** they come in 740 beyond it, not 900 (the land ends at 2,000), and drop their first shell 6 to 12 s later, so you have 16 to 22 s. One told of in the last of a wave still comes in the breath after it.
+- **Measured** (`tests/tools/basefight.mjs`, an outpost gone for in every fight), and left as designed. How often one breaks goes by who flies and where, some 0 to 35% of the attacks that go for one:
+
+  | who | fights | sector | won without outposts | won with four | broken, of those gone for |
+  |---|---|---|---|---|---|
+  | the full base alone | assault | 8 | 42 of 48 | 42 of 48 | 17 of 48 |
+  | | | 12 | 38 of 48 | 37 of 48 | 15 of 48 |
+  | | siege | 8 | 13 of 24 | 12 of 24 | 8 of 24 |
+  | | | 12 | 11 of 24 | 13 of 24 | 8 of 24 |
+  | average pilot, usual base | assault | 5 | 24 of 24 | 24 of 24 | 0 of 10 |
+  | | | 8 | 24 of 24 | 24 of 24 | 7 of 24 |
+  | | | 12 | 24 of 24 | 24 of 24 | 5 of 24 |
+
+  Main won 42 and 36 of the 48 assaults. The average pilot who goes to defend it lost it in 0, 4 and 2 and won every fight; one who fetches the shields won 24, 23 and 23 of 24.
+- **They drop from 20 over it at least**, or the shells of darts that had gone past met the hill's side.
+- **Its hull is a count**: it stands nine of their shells and breaks on the tenth, at every sector, wherever on it they burst. No other shot, shell or blast does anything to it, and it is in no list of what their raids or vehicles choose from.
+- **The two far landing grounds**, newer than the design, are each looked over by the outposts on both sides of them: the north west by west and north, the north east by north and east.
+- **On the radar** the ground told of is a hollow square in the attacker's colour, till the dropship is down or shot down; the outpost gone for a square in yours, held in at the rim.
+- **The four hills change a few fights, bought on or not**: whoever flies out there flies over other land. With the same land in both, every attack `simtrace` flies is the same to the last bit with no outpost bought.
+- **What is drawn** (`render/base/outpost.js`): the drawing's houses, strip, crates and wind sock, and changed from it: a green terrace that rolls over into the hill in place of its cut slab; a lookout with a mast and a dish, as it is what
+  tells of its side; a plane that always stands by the strip; beds of green. 3,100 triangles whole, under 5,000 burnt or mended, a draw each. The trees on a hill are felled where an outpost stands and where its planes come in, and near by they are the whole
+  trees of the plateau.
+- **Its strip's lamps** are a draw of their own for all four, there on Low too: while its shield is to be had they run along the strip in the shields' blue, by day as well; else they stand warm and still; burnt they are out.
+- **Burnt:** the houses cut down and black, two holes in the strip, fires, two columns of smoke that are seen from Cairn. Being mended: scaffolding and a crane, no fire.
+- **Told of in time:** in the breath between two waves no raid comes, but the time till the next is known, so it is told of 10 s ahead there too; the raid at an outpost, still to come, goes first and the base's is told of after it. In a raid's breath,
+  where they do come, it can be less. Each ground told of keeps its own mark till its dropship is down. An outpost broken tells of nothing more from then on.
+- **The edge** is moved out in the air alone: in space a ship is still brought round from 900.
+- **The moods:** the alarm's dark goes on past the wall and reaches the outposts at 8 to 10 s; the quarters dark for what is broken are the town's alone. No beam, rocket or repair craft goes there: like the port it shows its own damage.
+- **Its plane** flies people to the strip and back in the round all traffic goes by, one for each outpost that stands whole; it comes in over Cairn's strip from the west and leaves that way. In a fight there is none.
+- **Solid as drawn**: six boxes in a fight, a small grid each in a take-off, with a grid of their hill's ground (`baseground.js`).
+- **The landing plates** have 14 sides where they are small, not 20: with the port at V and all four outposts what moves is under its 30,000 triangles.
+- **On the build map** the defending ships' sign stands 26 further east, or the south outpost's would lie on it.
+- **What skipping costs** (`basepace.mjs --posts`, assaults): usual base, sector 8, 1,015 with none and 1,161 with one or four, against 1,350; sector 12, 1,676 and 1,809 of 2,150; everything built, 1,233 and 1,165 of 1,350, 2,076 and 2,049 of 2,150. Raids under half.
+  Sieges in a full base were over the pay before (2,526 of 2,430 and 4,269 of 3,870) and are a little less so with outposts.

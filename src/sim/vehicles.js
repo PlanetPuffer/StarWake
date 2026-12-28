@@ -5,9 +5,12 @@
 import { Quaternion, Vector3 } from 'three';
 import { DROPSHIPS } from '../gen/shipkit/dropships.js';
 import { LEAP } from '../gen/shipkit/stalkerleap.js';
+import { RAILS } from '../gen/shipkit/rails.js';
 import { ATTACKERS } from '../gen/shipkit/vehicles.js';
 import { awayFrom, shipGap } from './boss.js';
 import { markFor, restAfter, spend } from './bossquarry.js';
+import { atCoils } from './arcgun.js';
+import { meetsPair, pairAt } from './greatrockets.js';
 import { hypot2 } from './hypot.js';
 import { gunPoint, pivotPoint, reaches, turnPivot } from './pivots.js';
 import { RAMP } from './lander.js';
@@ -27,7 +30,8 @@ const HEAVY = Object.freeze({ hull: 330, speed: 6, turns: Math.PI / 3, heavy: tr
  * `flies` at least and rises `lob` a second of it. A flak tank fires `burst` shells, `apart`, then rests. A rocket rack stands its slab up as steep as `loft` (radians) and sends its rockets as `salvo` says (rocketsalvo.js), one after another over `wide` units of
  * ground, `aside` at most to either side, then has nothing for `rest`; at a ship that has hit it and is within `air` of it, straight, in three lanes. A stalker fights as a tank does, and goes over the wall (stalkers.js).
  * All but that one are a mount on a hull: a tank's is plated thicker, a siege gun slows it. A shield, on the heavy one, holds a wall of light up before it (walls.js) with any foe on the ground within `wards` of it, or whoever of you has hit it within `turnsTo`, and
- * turns it to them; with nobody there for `folds` seconds it folds its arms.
+ * turns it to them; with nobody there for `folds` seconds it folds its arms. Great rockets are a salvo of two, as steep as `loft`, at whatever stands closest together from `least` to `reach` off; the second for whoever of you has done them `owes` of damage within `air`, flying `shot` fast and turning `turn` (radians a second); each does `damage` to all on the ground within `blast` and `flier` to
+ * whoever flies, and is brought down by `skin`; on the rails the pair takes `rails.skin`, then takes all within `rails.blast` with it. An arc gun fills for `lit`, then strikes one within `reach`, who flies before who drives, and `jumps` more within `leap` of that for `share` of it; what strikes its back does `coils` times as much.
  */
 export const VEHICLES = Object.freeze({
   tank: { ...LIGHT, hull: 150, reach: 200, every: 2.5, damage: 12, shot: 220, light: { reach: 250, every: 0.8, damage: 2, shot: 260, spread: 1.6 } },
@@ -35,12 +39,15 @@ export const VEHICLES = Object.freeze({
   flaktank: { ...LIGHT, reach: 450, burst: 6, apart: 0.3, rest: [2.6, 4], damage: 3.6, blast: 16, fuse: 14, shot: 260, spread: 2.2 },
   rack: { ...LIGHT, reach: 340, air: 350, shot: 190, damage: 14, blast: 12, loft: 0.62, wide: 60, aside: 7, rest: 10.6, salvo: Object.freeze({ set: 1, every: 0.2, stow: 1 }) },
   shield: { ...HEAVY, wards: 330, turnsTo: 420, folds: 4, light: { reach: 250, every: 0.8, damage: 2, shot: 260, spread: 1.6 } },
+  greatrockets: { ...HEAVY, reach: 420, least: 130, air: 600, shot: 130, turn: 0.6, damage: 160, flier: 60, blast: 35, loft: RAILS.lift, owes: 60, skin: 30, rails: Object.freeze({ skin: 60, blast: 45 }), rest: 40, salvo: Object.freeze({ set: 4, every: 1.6, stow: 3 }), light: { reach: 250, every: 0.8, damage: 2, shot: 260, spread: 1.6 } },
+  arcgun: { ...HEAVY, reach: 160, every: 6, lit: 1.5, damage: 45, jumps: 2, leap: 60, share: 0.5, coils: 2, light: { reach: 250, every: 0.8, damage: 2, shot: 260, spread: 1.6 } },
   stalker: { hull: 1000, speed: 10, reach: 200, every: 1.6, damage: 16, shot: 220, light: { reach: 250, every: 0.8, damage: 2, shot: 260, spread: 1.6 } },
 });
 const abreast = (places) => places[0][2] === places[1][2];
-const FROM = Object.freeze({ siegegun: 0, flaktank: 0, rack: 6, shield: 5 });
+/** What comes from which sector, in the order they come: no two heavy ones one after the other. */
+const FROM = Object.freeze({ siegegun: 0, shield: 5, flaktank: 0, greatrockets: 7, rack: 6, arcgun: 8 });
 /** What takes two of a squad's three places: it comes with one tank, not two. */
-export const PLACES_OF = Object.freeze({ shield: 2 });
+export const PLACES_OF = Object.freeze({ shield: 2, greatrockets: 2, arcgun: 2 });
 /** What a squad's third may be in a battle at `sector`, in turn. */
 export const thirdsAt = (sector) => Object.keys(FROM).filter((kind) => sector >= FROM[kind]);
 const THIRDS = thirdsAt(0);
@@ -70,8 +77,9 @@ export const TUCKS = 0.9;  // s: the shoulders of one that hovers slide in or ou
 const GAP = 22;            // …and are in this near to where its lane goes through a wall (units)
 const LEANS = 0.2, LEAN_BY = 7, LEAN_IN = 5; // s between two looks at the slope it stands on, how far to each side of it (units), and how fast it leans (a second)
 /** A gun fires with its barrel within this of its aim (radians): a flak gun's wider, for one that passes close over it. */
-const ON = 0.12, ON_FLAK = 0.2;
+const ON = 0.12, ON_FLAK = 0.2, ON_ARC = 0.3; // (…and a stroke leaps)
 const LOADS = 2.4;         // s: a rack's rockets stand in it again over the last of its rest
+const DIES = 2.2;         // s: an arc gun whose mark has got away has let its horns die, and may fill them again
 const GATHERS = 1.1;       // s: a tank's coils light over the last of its reload
 
 // ---------- lanes ----------
@@ -96,7 +104,7 @@ const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 
 /**
  * The vehicles of one attack: `list`, those alive, and what they do. `world`: `{ sim, drawn(kind) (one's `{ plan, paint }`), vehicle(hull, x, z, yaw, plan, paint) (one made), arms: { shell, light, lob,
- * flak } (a shot of `ship`'s from `from` the way `dir`, or in the time `flies`, by its numbers `st`) and `lead(from, mark, st, out)` (the way to where `mark` will be), clear(from, to, except) (whether nothing that stands
+ * flak, rocket, great, rails, arc } (a shot of `ship`'s from `from` the way `dir`, or in the time `flies`, by its numbers `st`) and `lead(from, mark, st, out)` (the way to where `mark` will be), clear(from, to, except) (whether nothing that stands
  * or the ground is between) }`, `rng` the fight's stream; `stalkers`: which loads, by their number, are one of those alone; `squad(n)`: the three of any other.
  * `ground`, what they fight on: `ways`, `[{ from (the landing ground's id), points: [[x, z]], breach }]`; `lane(w, kind, i)`, the lane a `kind` drives of way number `w`, `i` of its squad: `{ way, points: [{ x, z }], breach (the
  * place on it where something may close it), hold (…where one that stays outside stops), left (leftOf's), rank (the same along the way's middle: of two on lanes beside each other, who is ahead) }`; `closes(way)`, what stands
@@ -133,6 +141,15 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     const v = { ship, kind, st, swings: ATTACKERS[plan.design].swings, squad: n, lane, next: 1, job: jobOf(kind, n), counts: kind === 'stalker' ? COUNTS : 1, main: plan.pivots[0].guns.length, yaw, high: ship.flight.position.y - ground(a.x, a.z), look: rng.range(0, LOOK), wait: rng.range(0.5, 2), light: rng.range(0, 1), at: new Vector3(), near: null, rakes: 0, mark: null, late: 0, lights: false, glance: 0, skew: 0, barred: 0, gap: 0, stood: 0, aim: null, turned: null, until: 0, lit: 0, shots: 0, i, waits: false, stands: false, found: { e: null, kind: null }, slope: leans ? { up: new Vector3(0, 1, 0), to: new Vector3(0, 1, 0), wait: 0 } : null, from, exits, up: a.up ?? 0, tip: 0 };
     if (kind === 'rack') Object.assign(v, { salvo: salvoState(v.wait), over: new Vector3(), foe: null, struck: null, since: 0 }); // `foe`: whom its salvo is for, or null for the ground at `over`; `struck`: who hit it last, till `since`
     if (kind === 'shield') Object.assign(v, { wall: arms.wall(ship, size), faces: null, struck: null, since: 0, idle: Infinity }); // `faces`: the yaw it turns to; `struck`: who of you hit it last, till `since`; `idle`: s with nobody to face
+    if (kind === 'greatrockets') { // `over`: where the next is to come down; `crowd`: whom it would fire at now, loaded, for which its squad may open an exchange; `spot`: where the first was sent; `owed`: what whoever of you has done to it since it last answered; `skin`: what its rockets still take on their rails; `down`: who brought it down
+      Object.assign(v, { salvo: salvoState(v.wait), over: new Vector3(), spot: new Vector3(), crowd: null, owed: 0, skin: 0, down: { by: null, source: -1 } });
+      ship.ai.loaded = v.main;
+      ship.struckHull = (...hit) => struckRails(v, ...hit);
+    }
+    if (kind === 'arcgun') {
+      v.foe = null; // whom its horns fill for
+      ship.struckHull = (amount, at, vel, from) => (atCoils(ship, vel, from) ? amount * st.coils : amount);
+    }
     ship.flight.position.y += v.up;
     if (kind === 'stalker') walkers.fit(v);
     if (v.slope) { lean(v, 0); v.slope.up.copy(v.slope.to); lean(v, 0); } // on the land from its first moment
@@ -431,6 +448,8 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     if (ship.stun > 0 || v.fall || (leaving(v) && !(v.walker && lies(ship)))) return;
     if (v.kind === 'flaktank') return flak(v, dt);
     if (v.wall) return ward(v, dt);
+    if (v.kind === 'greatrockets') return great(v, dt);
+    if (v.kind === 'arcgun') return arc(v, dt);
     if (v.kind === 'rack') provoked(v);
     v.look -= dt;
     if (v.look <= 0 && v.lit === 0) {
@@ -556,6 +575,121 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     arms.rocket(ship, sent, _from, _dir, _to, st);
   }
 
+  // Great rockets.
+
+  /** Whether `v`'s rockets stand fuelled: from when the rails begin to rise till the last has gone. */
+  const fuelled = ({ salvo: s }) => s.mode === 'set' || s.mode === 'fire';
+  /** What a hit of `amount` at `at`, going the way of `vel` (a blast's: from the way `from`), does to the hull of `v`: nothing where its rockets on their rails take it, all it has once they go up. */
+  function struckRails(v, amount, at, vel, from, by, source) {
+    Object.assign(v.down, { by, source });
+    if (by === 'player' || by === 'wing') v.owed += amount;
+    if (!fuelled(v) || !meetsPair(v.ship, size, v.salvo.up, at, vel, from)) return amount;
+    v.skin -= amount;
+    if (v.skin > 0) return 0;
+    return 10 * v.ship.dmg.hullMax;
+  }
+  /** Great rockets that were fuelled as `v` was lost take all round them with them. */
+  function goesUp(v) {
+    if (!fuelled(v)) return;
+    pairAt(v.ship, size, v.salvo.up, _from, _to);
+    arms.rails(v.ship, _at.lerpVectors(_from, _to, 0.4), v.ship.ai.loaded, v.st, v.down);
+  }
+  /** Whom of theirs the most others stand round, within `round`, of those `v` may shoot at from `least` off, but not where the first of a pair went (`not`, or null); null with none. A gun or a bunker counts as two. */
+  function crowd(v, round, least = 0, not = null) {
+    const p = v.ship.flight.position;
+    let best = null, most = -Infinity;
+    for (let i = 0; i < marks.length; i++) {
+      const { e, kind } = marks[i], q = e.flight.position, d = q.distanceTo(p);
+      if (d < least || (not && q.distanceTo(not) < 1.5 * round) || !may(v, e, kind)) continue;
+      let n = -d / (10 * v.st.reach);
+      for (let k = 0; k < marks.length; k++) if (marks[k].e.alive && marks[k].e.flight.position.distanceTo(q) < round) n += marks[k].kind === 'stand' ? 2 : 1;
+      if (n > most) [best, most] = [e, n];
+    }
+    return best;
+  }
+  /** Lays great rockets `v` on such a crowd, into `over`, elsewhere than `not`; whom, or null. */
+  function layOver(v, not = null) {
+    const e = crowd(v, v.st.blast, v.st.least, not);
+    if (e) v.over.copy(e.flight.position);
+    return e;
+  }
+  /** Great rockets stand to fire: the hull turns to where the first is to come down, the rails rise, both go up and over, and it lies bare till it has loaded. The second is for whoever of you has done it enough. */
+  function great(v, dt) {
+    const { ship, st, salvo: s } = v, { ai } = ship, p = ship.flight.position;
+    light(v, dt);
+    s.timer = Math.max(0, s.timer - dt);
+    if (s.mode === 'pack') {
+      v.look -= dt;
+      if (v.look <= 0) { v.look += LOOK; v.crowd = s.timer === 0 && arms.room(v.main) ? layOver(v) : null; v.stands = v.crowd !== null && fires(v); }
+      const off = v.stands ? wrap(Math.atan2(p.x - v.over.x, p.z - v.over.z) - v.yaw) : 0;
+      if (v.stands && Math.abs(off) > TRUE) turn(v, off, dt);
+      else if (v.stands) {
+        if (begins(v, st.salvo.set + st.salvo.every + flightOf(v))) {
+          s.mode = 'set';
+          v.crowd = null;
+          v.skin = st.rails.skin * sim.difficulty.hull;
+          emit({ type: 'rails', what: 'rise', id: ship.id, side: ship.side, pos: p.clone(), delay: st.salvo.set });
+        } else v.stands = false;
+      }
+    }
+    const did = s.mode === 'pack' ? null : stepSalvo(s, st.salvo, v.main, dt);
+    if (did === 'rocket' || did === 'last') sendGreat(v, did === 'last');
+    if (did === 'last') s.timer = st.rest;
+    v.stands = s.mode !== 'pack' || v.stands;
+    if (did === 'packed') v.stands = false;
+    ai.out = s.up;
+    ai.charge = fuelled(v) ? s.up : 0; // the lamps run up the rails
+    ai.loaded = s.mode === 'fire' ? v.main - s.sent : s.mode === 'stow' || s.timer > LOADS ? 0 : v.main;
+  }
+  /** How long one of `v`'s takes up and over to where it is laid (s). */
+  const flightOf = ({ ship, over, st }) => hypot2(over.x - ship.flight.position.x, over.z - ship.flight.position.z) / (st.shot * Math.cos(st.loft));
+  /** You, where `p` sees you within `reach`; else the nearest of your wing it sees; or null. */
+  function inAir(p, reach) {
+    if (sees(sim.player, p, reach)) return sim.player;
+    let best = null, least = reach;
+    for (const e of sim.wing) { const d = e.flight.position.distanceTo(p); if (d < least && e.arrival <= 0 && e.side === sim.player.side && sees(e, p, reach)) [best, least] = [e, d]; }
+    return best;
+  }
+  /** One of `v`'s two leaves: once you or yours have done it enough, the `last` at you, or with you out of reach at one of your wing; else at where most stand, for the last elsewhere than the first. */
+  function sendGreat(v, last) {
+    const { ship, st, salvo: { sent } } = v, foe = last && !prey && v.owed >= st.owes * sim.difficulty.hull ? inAir(ship.flight.position, st.air) : null;
+    ship.pivots[0].fired = sim.time;
+    ship.ai.shots++;
+    gunPoint(ship, sent - 1, _from);
+    _dir.set(0, Math.sin(st.loft), -Math.cos(st.loft)).applyQuaternion(ship.flight.quaternion);
+    if (foe) v.owed = 0;
+    else layOver(v, last ? v.spot : null); // (with nobody left there it goes where the first was laid)
+    v.spot.copy(v.over);
+    v.over.y = ground(v.over.x, v.over.z);
+    arms.great(ship, _from, _dir, v.over, foe, st);
+  }
+
+  // The arc gun.
+
+  /** An arc gun turns to whoever flies within its reach, or on the ground to whom the most others stand round (it waits for no exchange: it has a rest of its own); its horns fill, and it strikes, if they are in reach still. */
+  function arc(v, dt) {
+    const { ship, st } = v, { ai } = ship;
+    v.look -= dt;
+    if (v.lit === 0 && v.look <= 0) { v.look += LOOK; v.foe = overhead(v, 0, st.reach) ?? crowd(v, st.leap); }
+    const holds = v.foe && sees(v.foe, sight(v, _from), st.reach + (v.foe.grounded ? v.foe.radius : 0)) ? v.foe : null;
+    const off = lay(v, 0, holds ? _dir.copy(holds.flight.position).sub(_from).normalize() : null, dt);
+    light(v, dt);
+    ai.out = Math.min(1, ai.out + dt / READY);
+    if (v.lit === 0) {
+      ai.charge = 0;
+      if (!holds || v.wait > 0 || off > ON_ARC) return;
+      v.lit = st.lit;
+      emit({ type: 'warArc', what: 'fills', id: ship.id, side: ship.side, pos: ship.flight.position.clone(), delay: st.lit, target: holds.id });
+    }
+    v.lit = Math.max(0, v.lit - dt);
+    ai.charge = 1 - v.lit / st.lit;
+    if (v.lit > 0) return;
+    const struck = holds && off <= ON_ARC && clear(gunPoint(ship, 0, _from), holds.flight.position, holds);
+    v.wait = struck ? st.every : DIES;
+    if (struck) arms.arc(ship, leaves(v, 0, 0, null), holds, st);
+    else emit({ type: 'warArc', what: 'dies', id: ship.id, side: ship.side, pos: ship.flight.position.clone() });
+  }
+
   /** Does a vehicle at `at` still see ship `e`, within `reach`? */
   const sees = (e, at, reach) => e.alive && !e.unseen && e.flight.position.distanceTo(at) <= reach;
 
@@ -568,18 +702,22 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     }
     return best;
   }
-  /** Whom a tank's light gun goes for: the nearest ship of yours, you before another as near: of them only you can hurt it (your wing's fire is for what flies). */
-  function nearest(v, g) {
-    pivotPoint(v.ship, 1, _from);
+  /** Whom of those who fly gun mount `k` of `v` goes for within `reach`: the nearest ship of yours, you before another as near: of them only you can hurt it (your wing's fire is for what flies). */
+  function overhead(v, k, reach) {
+    pivotPoint(v.ship, k, _from);
+    if (prey) return flier(prey, _from, reach);
     const p = sim.player;
-    let best = null, least = g.reach;
-    if (prey) best = flier(prey, _from, g.reach);
-    else for (const e of [p, ...sim.wing]) {
-      if (!sees(e, _from, g.reach) || e.arrival > 0 || e.side !== p.side) continue;
+    let best = null, least = reach;
+    for (const e of [p, ...sim.wing]) {
+      if (!sees(e, _from, reach) || e.arrival > 0 || e.side !== p.side) continue;
       const far = e.flight.position.distanceTo(_from) * (e === p ? 0.6 : 1);
       if (far < least && clear(_from, e.flight.position, e)) [best, least] = [e, far];
     }
-    return best ?? (pace && v.aim?.e.alive && v.aim.e.flight.position.distanceTo(_from) <= g.reach ? v.aim.e : null);
+    return best;
+  }
+  /** Whom its light gun goes for: one of those, or with none, whom its big one is laid on, if it rakes. */
+  function nearest(v, g) {
+    return overhead(v, 1, g.reach) ?? (pace && v.aim?.e.alive && v.aim.e.flight.position.distanceTo(_from) <= g.reach ? v.aim.e : null);
   }
   function light(v, dt) {
     const g = v.st.light, { ship } = v;
@@ -634,7 +772,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   return {
     list, load, setDown, place, bailOut, aboard, wayFrom, nextStalks,
     step(dt) {
-      for (let i = list.length - 1; i >= 0; i--) if (!list[i].ship.alive) { if (list[i].wall) sim.walls.splice(sim.walls.indexOf(list[i].wall), 1); list.splice(i, 1); }
+      for (let i = list.length - 1; i >= 0; i--) if (!list[i].ship.alive) { if (list[i].kind === 'greatrockets') goesUp(list[i]); if (list[i].wall) sim.walls.splice(sim.walls.indexOf(list[i].wall), 1); list.splice(i, 1); }
       for (const v of list) draw(v, dt);
       for (const v of list) { drive(v, dt); if (v.ship.alive) fire(v, dt); } // (one that lies may burn out as it is driven)
     },

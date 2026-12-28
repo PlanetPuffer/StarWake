@@ -701,6 +701,10 @@ export function createEffects(scene) {
     smoke(p, sz) {
       smoke.spawn(p, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, TRAIL_SMOKE, sz * (0.7 + Math.random() * 0.6), 1.1, 1.2, 0, 1.6);
     },
+    /** A pale puff at `p` on its way (`x`, `y`, `z`), `sz` big as it leaves and spreading, for `l` seconds: steam, or a great rocket's smoke. */
+    billow(p, x, y, z, sz, l) {
+      smoke.spawn(p, x + off(1.5), y + off(1.5), z + off(1.5), STEAMS[2 + Math.floor(Math.random() * 5)], sz * (0.8 + Math.random() * 0.4), l * (0.8 + Math.random() * 0.4), 1.1, 0, 2.1);
+    },
     /** A puff of a smoke gun's soot, `sz` big, that spreads as it lingers `l` seconds: its bomb's thread. */
     soot(p, sz, l) {
       smoke.spawn(p, off(1.5), off(1.5), off(1.5), SOOT, sz * (0.8 + Math.random() * 0.4), l, 1.2, 0, 1.8);

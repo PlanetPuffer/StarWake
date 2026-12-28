@@ -12,7 +12,7 @@ import { BASE_SHIP, startingProgress } from '../src/sim/progress.js';
 import { environmentOf } from '../src/gen/scene.js';
 import { createSim } from '../src/sim/world.js';
 import { baseSim, baseWith } from './basefightkit.js';
-import { BASES, LENGTHS, PILOTS, pace, skippedAt, withYard, worthOf } from './basepacekit.js';
+import { BASES, LENGTHS, PILOTS, pace, skippedAt, withPosts, withYard, worthOf } from './basepacekit.js';
 
 const NAVY = { compact: 'hegemony', hegemony: 'compact', bloom: 'compact', null: 'hegemony' };
 const SIDES = ['compact', 'hegemony', 'bloom', null];
@@ -287,6 +287,15 @@ test('skipping breaks what the design\'s table says of each size, and fixing a r
     assert.ok(Math.abs(r.broken - Math.min(r.rule, Math.ceil(r.stands / 2))) < 0.35, `${name}, sector ${s}, ${size}: ${r.broken} broken, ${r.rule} by the rule`);
   }
   for (const [name, s, want] of [['usual', 8, [1.0, 3.4, 6.7]], ['usual', 12, [1.7, 5.5, 10.6]], ['full', 8, [0.3, 1.1, 2.3]], ['full', 12, [0.5, 1.9, 4.0]]]) ATTACKS.forEach((size, i) => assert.ok(Math.abs(skippedAt(BASES[name], s, size, 1).rule - want[i]) < 0.15, `${name} ${s} ${size}: ${skippedAt(BASES[name], s, size, 1).rule}`));
+});
+
+test('with outposts, one or four, fixing a raid or an assault skipped still costs no more on average than defending would have paid, and going is still the better', () => {
+  for (const n of [1, 4]) for (const name of ['usual', 'full']) for (const s of [8, 12]) for (const size of ['raid', 'assault']) {
+    const r = skippedAt(withPosts(BASES[name], n), s, size, 600);
+    assert.ok(r.fixing <= r.pay, `${n} at ${name}, sector ${s}, ${size}: ${Math.round(r.fixing)} against ${r.pay}`);
+  }
+  const worth = (go) => { const cells = PILOTS.map((side) => worthOf({ side, base: withPosts(USUAL, 4), length: LENGTHS.ordinary, runs: 40, go })), sum = (k) => cells.reduce((n, c) => n + c[k], 0); return (sum('pay') - sum('fixing')) / sum('attacks'); };
+  assert.ok(worth(true) > worth(false) + 300);
 });
 
 test('the size: a raid first of all, by the sector and the line then, no siege before sector 8 nor after a siege', () => {

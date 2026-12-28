@@ -15,6 +15,8 @@ export function createWaves(list, { first, lasts, breath, share = 0 }, rng, { se
   return {
     /** How much is still to set out. */
     get left() { return total - out; },
+    /** How long till the next lot of the wave that is on or next is due (s, below 0: it waits for room); null with none left of it. */
+    get next() { const lots = list[wave]; return lot < (lots?.length ?? 0) ? (lot === 0 ? wait : lots[lot].after - since) : null; },
     /** Whether all have set out. */
     get spent() { return wave >= list.length - 1 && lot >= (list.at(-1)?.length ?? 0); },
     /** Whether it is the breath between two waves: not before the first, nobody having fought yet, nor while a wave that is due waits for room. */

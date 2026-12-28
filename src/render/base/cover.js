@@ -64,7 +64,7 @@ export function* cover(m, state, top) {
   let homes = 0, away = 0, port = 0;
   for (const f of errands(state, top)) {
     const [a, b] = f.round, kind = f.what.split(' ')[0], [from, to] = kind === 'shuttle' || kind === 'hauler' ? [b, a] : [a, b.leaves ?? b];
-    if (kind === 'cutter' || (from.by === 'port' && (kind === 'hauler' || port++ > 5))) continue;
+    if (kind === 'cutter' || kind === 'plane' || (from.by === 'port' && (kind === 'hauler' || port++ > 5))) continue;
     const [p, q] = [from.at, to.at], mid = [(p[0] + q[0]) / 2 + (q[2] - p[2]) * 0.08, (p[2] + q[2]) / 2 - (q[0] - p[0]) * 0.08];
     const keys = wayFrom(from, to, { ...f, high: LEVEL + f.high, via: f.via ? [] : [mid], over: over(max(8, f.room)), ...round });
     if (to.gone) lead(f.what, (late) => off(keys, 0.4 + 0.45 * away + late), f.size, 13) && away++;

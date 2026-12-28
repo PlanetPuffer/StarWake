@@ -28,7 +28,7 @@ const PLANS = (() => {
 })();
 const build = (id) => {
   const mesh = buildShipMesh(PLANS[id], { ...DEFENCE_PAINTS.compact }, { ground: true });
-  if (id === 'popup' || id === 'rocketcarrier' || ['siegegun', 'rack'].includes(GROUND[id].kind)) mesh.userData.setAct(1); // out of the ground, or set and fanned, or dug in, or stood up, as it fires
+  if (id === 'popup' || id === 'rocketcarrier' || ['siegegun', 'rack', 'greatrockets'].includes(GROUND[id].kind)) mesh.userData.setAct(1); // out of the ground, or set and fanned, or dug in, or stood up, as it fires
   if (GROUND[id].kind === 'siegegun') mesh.userData.fly(2, {});
   return mesh;
 };
@@ -67,7 +67,7 @@ test('its shots leave the muzzles it is drawn with, at any turn and lift of its 
       for (const g of plan.pivots.flatMap((v) => v.guns)) {
         const muzzle = gunPoint(ship, g, new THREE.Vector3());
         const near = Math.min(...points.map((p) => p.distanceTo(muzzle)));
-        assert.ok(near < ({ smokegun: 1.35, 'hegemony siegegun': 0.8, 'compact tank': 0.8 }[id] ?? 0.7) * scale /* (a mouth is that wide: the mortar's, a smoke gun's, a siege gun's, and between a Compact tank's two rails) */, `${id}: gun ${g} fires ${near.toFixed(2)} from anything drawn`);
+        assert.ok(near < ({ smokegun: 1.35, 'hegemony siegegun': 0.8, 'compact tank': 0.8, 'hegemony arcgun': 1.2, 'compact arcgun': 1.25, 'hegemony greatrockets': 1.6, 'compact greatrockets': 1.6 }[id] ?? 0.7) * scale /* (a mouth is that wide: the mortar's, a smoke gun's, a siege gun's, between a Compact tank's two rails, an arc gun's light, between its horns, and a great rocket, from its own middle) */, `${id}: gun ${g} fires ${near.toFixed(2)} from anything drawn`);
       }
     }
   }
@@ -76,7 +76,7 @@ test('its shots leave the muzzles it is drawn with, at any turn and lift of its 
 test('a gun turns and lifts with its mount, its footing still', () => {
   for (const [id, plan] of Object.entries(PLANS)) {
     if (!plan.pivots || GROUND[id].kind === 'siegegun') continue; // (its hull turns it, and digging in lifts it)
-    const k = GROUND[id].kind === 'shield' ? 1 : 0; // (it has a light gun alone, on its hull)
+    const k = ['shield', 'greatrockets'].includes(GROUND[id].kind) ? 1 : 0; // (these turn a light gun alone, on their hull)
     const mesh = build(id), rest = createPivots(plan)[k].pitch, pose = (yaw, pitch) => { mesh.userData.setPivot(k, yaw, pitch, 0); return stood(mesh); };
     const at = pose(0, rest), turned = pose(1, rest), lifted = pose(0, rest + 0.3);
     assert.ok(moved(at, turned) > 0 && moved(at, turned) < at.length, `${id}: nothing turns, or everything does`);

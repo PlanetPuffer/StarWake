@@ -57,31 +57,29 @@ function* markAll({ mark }, p) {
   }
   yield;
 }
-/** A grid for what of `p` hangs under the plateau's, or null if nothing of it does. */
-function under(p) {
-  const least = [Infinity, Infinity, Infinity], most = [-Infinity, -Infinity, -Infinity];
+/** A grid of its own for the points `p`, as wide as they are, no higher than `top`. */
+function round(p, top = Infinity) {
+  const least = [Infinity, Infinity, Infinity], most = [-Infinity, -Infinity, -Infinity], by = CLEAR + 3 * CELL;
   for (let i = 0; i < p.length; i++) { const k = i % 3; least[k] = Math.min(least[k], p[i]); most[k] = Math.max(most[k], p[i]); }
-  const by = CLEAR + 3 * CELL;
-  return least[1] < FOOT ? createGrid(least.map((v) => v - by), [most[0] + by, Math.min(most[1] + by, FOOT + by), most[2] + by]) : null;
+  return least[1] < top ? createGrid(least.map((v) => v - by), [most[0] + by, Math.min(most[1], top) + by, most[2] + by]) : null;
 }
 
 /**
  * Made in steps, a generator that yields between them: the solids of `pieces` (each the points of drawn triangles, nine
  * numbers a triangle), of `posts` (`[x, y, z, r]`: a gun, a ship at rest) and of `hung`, pieces that reach down the cliff (the trade
- * port), on the ground of `terrain`. Returns `clear(x, y, z)`, whether a ship's middle may be there, and `floor(x, z)`, the ground under it.
+ * port), and of `off`, those that stand off the plateau, by where ({ x, z, points }: the outposts), on the ground of `terrain`. Returns `clear(x, y, z)`, whether a ship's middle may be there, and `floor(x, z)`, the ground under it.
  */
-export function* buildSolids(terrain, pieces, posts = [], hung = []) {
+export function* buildSolids(terrain, pieces, posts = [], hung = [], off = []) {
   const plateau = createGrid([-HALF, FOOT, -HALF], [HALF, TOP, HALF]), grids = [plateau];
   for (const p of [...pieces, ...hung]) yield* markAll(plateau, p);
   for (const [x, y, z, r] of posts) for (let a = -r; a <= r; a += CELL) for (let b = 0; b <= 2 * r; b += CELL) for (let c = -r; c <= r; c += CELL) plateau.mark(x + a, y + b, z + c);
-  for (const p of hung) {
-    const low = under(p);
-    if (!low) continue;
-    yield* markAll(low, p);
-    grids.push(low);
+  for (const [p, own] of [...hung.map((p) => [p, round(p, FOOT)]), ...off.map(({ points }) => [points, round(points)])]) {
+    if (!own) continue; // nothing of it hangs under the plateau's grid
+    yield* markAll(own, p);
+    grids.push(own);
   }
   for (const grid of grids) yield* grid.grow();
-  const floor = yield* layFloor(terrain);
+  const floor = yield* layFloor(terrain, undefined, off);
   return {
     floor,
     clear(x, y, z) {
