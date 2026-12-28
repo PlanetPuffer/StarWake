@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MAX_LINES, areas, attribution, bandsRange, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, relatedTests, report, runTest, runWithin, timesCarried, unpushed, bearing, changedExports, clashes, slowRun, laysOutSurface, surfaceTests } from '../scripts/check-pr-lib.mjs';
+import { MAX_LINES, areas, attribution, bandsRange, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, relatedTests, report, runTest, runWithin, timesCarried, unpushed, bearing, changedExports, clashes, slowRun, laysOutSurface, surfaceTests, kitTests } from '../scripts/check-pr-lib.mjs';
 
 test('files are summed by area', () => {
   const got = areas([{ path: 'src/sim/a.js', add: 3, del: 1 }, { path: 'src/sim/b.js', add: 10, del: 0 }, { path: 'CLAUDE.md', add: 1, del: 1 }]);
@@ -224,6 +224,15 @@ test('a test makes a surface by its own words or through a helper, however many 
     'tests/said.test.js': "// on a surface: { nothing }\nassert.equal(pay({ surface: sim.bonus }), 1);\nopenStructures(surface, 'silo');\n",
   };
   assert.deepEqual(surfaceTests(sources), ['all', 'deep', 'down', 'kit', 'own', 'short', 'show'].map((n) => `tests/${n}.test.js`));
+});
+
+test('a change to the ship kit runs the tests that have every kit ship drawn, however long they take and first', () => {
+  const kit = ['tests/kitgame.test.js', 'tests/kitgpu.test.js'];
+  assert.deepEqual(['src/gen/shipkit/parts.js', 'src/gen/shipkit/deep/x.js', 'src/render/kitship.js'].map((f) => kitTests(['a.js', f])), [kit, kit, kit]);
+  assert.deepEqual(kitTests(['src/gen/shipplan.js', 'src/render/actors.js']), []);
+  const got = relatedTests({ 'tests/near.test.js': "import '../src/render/kitship.js';", 'tests/kitgame.test.js': '', 'tests/kitgpu.test.js': '' }, ['src/render/kitship.js'], [],
+    { 'tests/near.test.js': 1, 'tests/kitgame.test.js': 50, 'tests/kitgpu.test.js': 13 }, [], kit);
+  assert.deepEqual(got, { run: [...kit, 'tests/near.test.js'], slow: [] });
 });
 
 test('every test that makes a surface is run, before the others and past the time, the slow ones only named', async () => {
