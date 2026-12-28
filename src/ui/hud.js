@@ -78,6 +78,8 @@ import { scoreText, signedText } from './figures.js';
 const yours = (doing) => Boolean(doing) && !doing.who.wing;
 /** Whether a Devilfish (its mind `ai`) is at you: its attack from its sign on, the last shots of one, its ring of fire, its hold. */
 const rayAtYou = ({ act, over, noose, caught }) => (act?.mode !== 'set' && yours(act)) || yours(over) || yours(noose) || yours(caught);
+/** Whether `e` is a Devilfish winding up at you: its edge arrow blinks through the whole of the sign, for what you have turned from. */
+export const windingUp = (e) => e.role === 'devilfish' && e.ai.act?.mode === 'tell' && yours(e.ai.act);
 /**
  * An enemy whose edge arrow warns of danger: one charging, aiming (a lance, a Tether's tractor), holding a ship in its
  * tractor, lunging, its lamps lit for a burst at you, about to rake, pulse or spit, coming with its saw, or opening to fire; and the Bloom's growth on a
@@ -95,9 +97,9 @@ export function dangerous(e) {
 
 /**
  * How far off an enemy's edge arrow still shows: ARROW_RANGE, or any distance for a barbshell, which may never come to
- * you. An intercept's courier has its own mark at any range (see objectiveShips).
+ * you, and for a Devilfish as it winds up at you. An intercept's courier has its own mark at any range (see objectiveShips).
  */
-export const arrowRange = (e) => (e.role === 'barbshell' ? Infinity : ARROW_RANGE);
+export const arrowRange = (e) => (e.role === 'barbshell' || windingUp(e) ? Infinity : ARROW_RANGE);
 
 /**
  * Edge arrows in the pool: one for every flier the field can hold, MAX_FIELD of room (the biggest field's), the fins
@@ -2025,7 +2027,7 @@ export function createHud(root) {
           arrow.classList.toggle('arrow-danger', dangerous(e));
           arrow.classList.toggle('arrow-warned', e === warned);
           arrow.classList.toggle('arrow-boss', e === sim.boss);
-          arrow.classList.toggle('arrow-tail', onYourTail(e) || justJumped(e, sim.time));
+          arrow.classList.toggle('arrow-tail', onYourTail(e) || justJumped(e, sim.time) || windingUp(e));
           arrow.classList.toggle('arrow-hidden', scan === 'hidden');
         } else {
           arrow.style.display = 'none';

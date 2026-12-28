@@ -300,7 +300,7 @@ test('between its shutting horns the lamps join pair by pair from the root, and 
   assert.equal(late(0.5, ['horn right']), 0, 'with a horn gone there is no web');
 });
 
-test('its horns shut on nobody open again and come on, three or four times, each with its whole sign; the way out, taken each time, is out of them all; once they have someone, no more', () => {
+test('its horns shut on nobody open again and come on, once or twice, each with its whole sign; the way out, taken each time, is out of them all; once they have someone, no more', () => {
   const flown = (at, seed, how, extra = {}) => {
     const kit = ray({ at, seed }), snaps = [];
     const r = attacked(kit, 'horns', { ...how, extra: { holds: false, ...extra } });
@@ -313,7 +313,7 @@ test('its horns shut on nobody open again and come on, three or four times, each
   };
   const many = new Set();
   for (const throttle of [0, 0.7]) SIDES.forEach((at, i) => {
-    for (const snaps of [3, 4]) {
+    for (const snaps of [2, 3]) {
       const out = flown(at, 5 + i, { throttle, out: true }, { snaps }), from = `${snaps} from side ${i} at throttle ${throttle}`;
       assert.equal(out.snaps.length, snaps, from);
       assert.equal(out.lost, 0, from);
@@ -322,7 +322,7 @@ test('its horns shut on nobody open again and come on, three or four times, each
     many.add(flown(at, 5 + i, { throttle, out: true }).snaps.length);
     assert.equal(flown(at, 5 + i, { throttle }).snaps.length, 1, `side ${i}: it has you`);
   });
-  assert.deepEqual([...many].sort(), [3, 4]);
+  assert.deepEqual([...many].sort(), [2, 3]);
 });
 
 test('whoever is in the web sees it dimmer than whoever is out of it: it does not blind', () => {

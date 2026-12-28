@@ -293,13 +293,13 @@ function flyIt(ship, act, q, dt, turn, helm) {
         break;
       }
       if (act.missed || (doing && bites(ship, act))) { // so near, it keeps off them and slips on round them, its horns to them, for the next
-        slipBy(ship, at, spec.keeps, act.side, PACE.tight);
+        slipBy(ship, at, spec.stands, act.side, PACE.tight);
         Object.assign(fly, { haste: 3, turn: 1.6, lean: UP, face: fly.toward.copy(at.position).sub(f.position).normalize() });
         break;
       }
       _way.copy(at.position).sub(f.position);
       const away = _way.length();
-      go(fly, _way, Math.min(280, Math.max(60, (away - (act.snaps > 1 ? spec.keeps : spec.stands)) / left)), at);
+      go(fly, _way, Math.min(280, Math.max(60, (away - spec.stands) / left)), at);
       Object.assign(fly, { haste: 3, turn: 1.6, lean: UP, face: fly.toward.copy(_way).normalize() });
       break;
     }

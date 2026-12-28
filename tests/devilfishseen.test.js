@@ -1,11 +1,16 @@
 // The Devilfish's attacks are seen from the seat as they were drawn: over many fights by hands that keep their nose on it, its
-// sign and its fire are on the screen, whole and not so near that it fills it (tests/rayseen.js says what reads).
+// sign and its fire are on the screen, whole and not so near that it fills it (tests/rayseen.js says what reads). Its horns come again so near that
+// it seldom is: then the HUD's arrow to it says so.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { PerspectiveCamera, Vector3 } from 'three';
+import { begin } from '../src/sim/devilfishmind.js';
 import { forwardOf } from '../src/sim/flight.js';
+import { createHud } from '../src/ui/hud.js';
 import { flyBoss } from './bossquarrykit.js';
+import { DT, controls } from './simkit.js';
 import { SIDES, RAY, attacked, ray } from './raykit.js';
+import { heeder } from './raypilots.js';
 import { READS, seenBy, summed } from './rayseen.js';
 
 /** Those that are a shape in front of you, and stand off for it. */
@@ -14,8 +19,8 @@ const SHAPES = Object.keys(RAY).filter((what) => RAY[what].holds);
 /** The share of `attacks` whose sign, and it with it, is on the screen within half a second of its beginning. */
 const begins = (attacks) => attacks.filter((a) => a.tell.slice(0, 10).some((s) => s.body >= READS.body && s.sign >= READS.sign)).length / attacks.length;
 
-/** All its attacks at you in some fights, held in each stage (more of them in the last, where its shears come but now and then; enough that a share near its limit is not one seed's luck). */
-const flown = [1, 2, 3].flatMap((stage) => ['average', 'good'].flatMap((hands) => Array.from({ length: stage === 3 ? 20 : 12 }, (_, i) => i + 1).flatMap((seed) => {
+/** All its attacks at `hands` in a fight held in `stage`. */
+function fought(stage, hands, seed) {
   const eye = seenBy();
   flyBoss({ boss: 'devilfish', number: 10, wing: 0, mates: 0, tier: 'regular', hands, seed, roster: seed, seconds: 75, level: 5, watch(sim) {
     const b = sim.boss;
@@ -23,18 +28,52 @@ const flown = [1, 2, 3].flatMap((stage) => ['average', 'good'].flatMap((hands) =
     eye.watch(sim);
   } });
   return eye.done();
-})));
+}
+/** All its attacks at you in some fights, held in each stage (more of them in the last, where its shears come but now and then; enough that a share near its limit is not one seed's luck). */
+const flown = [1, 2, 3].flatMap((stage) => ['average', 'good'].flatMap((hands) => Array.from({ length: stage === 3 ? 20 : 12 }, (_, i) => i + 1).flatMap((seed) => fought(stage, hands, seed))));
 
 // [of its signs, of its fire]: the least share that reads. The signs of its shapes and of its drill are to be read, all of them; its horns
 // swing wide and are upon you by the end of their sign, and its lance begins as you sit at its tail. Its body is on you as the horns, the
 // breach and the great move land, the noose is a ring round you, and the drill flies on over you as it fires; a pilot who flies at its shears is soon too near to see both.
 const LEAST = { ripple: [0.85, 0.75], drill: [0.85, 0.5], horns: [0.6, 0], lance: [0.6, 0.75], whip: [0.85, 0.75], cross: [0.85, 0.75], breach: [0.85, 0], noose: [0.85, 0], shears: [0.85, 0.55], wrap: [0.85, 0] };
 for (const [what, [sign, fire]] of Object.entries(LEAST)) test(`the ${what} reads from the seat`, () => {
-  const mine = flown.filter((a) => a.what === what), { tell, does } = summed(mine);
+  const mine = flown.filter((a) => a.what === what && !a.again), { tell, does } = summed(mine);
   assert.ok(mine.length >= 4, `${mine.length} of them came`);
   assert.ok(tell.reads >= sign, `${(100 * tell.reads).toFixed(0)}% of its signs read (at least ${100 * sign}), ${tell.off.toFixed(0)} off`);
   assert.ok(begins(mine) >= 0.8, `${(100 * begins(mine)).toFixed(0)}% of them are seen as they begin (at least 80)`);
   assert.ok(does.reads >= fire, `${(100 * does.reads).toFixed(0)}% of its fire (at least ${100 * fire}), ${does.off.toFixed(0)} off`);
+});
+
+test('as its horns come again, whoever got out of them the last time is told the whole of the sign: it is on the screen, or its arrow blinks at the edge', () => {
+  const again = ['average', 'good'].flatMap((hands) => [1, 2, 3, 4, 5, 6].flatMap((seed) => fought(1, heeder(hands), seed))).filter((a) => a.what === 'horns' && a.again && a.tell.length);
+  assert.ok(again.length >= 20, `${again.length} of them came`);
+  assert.ok(again.every((a) => a.again <= 2), 'twice at most');
+  assert.equal(again.filter((a) => a.tell.every((s) => s.told)).length, again.length);
+});
+
+test('its arrow at the edge of the screen blinks while it winds up at you, however far off, and not at a wingman nor before or after', async () => {
+  const { installDom } = await import('./domkit.js');
+  installDom();
+  document.body.toggleAttribute = () => {};
+  Object.assign(globalThis.window, { innerWidth: 1280, innerHeight: 720 });
+  const { sim, boss } = ray({ stage: 1 }), f = sim.player.flight, root = document.createElement('div'), hud = createHud(root), camera = new PerspectiveCamera(70, 1280 / 720, 0.1, 1e6);
+  sim.step(DT, controls(sim)); // its draws come with its first step
+  const act = begin(boss, 'horns', sim.player, 1), view = { poseOf: (x) => x.flight };
+  const blinks = (mode, off, who = sim.player) => {
+    Object.assign(act, { mode, who });
+    boss.flight.position.copy(f.position).addScaledVector(forwardOf(f.quaternion, new Vector3()), off);
+    camera.position.copy(f.position);
+    camera.quaternion.copy(f.quaternion);
+    camera.updateMatrixWorld(true);
+    hud.update(sim, view, camera, 60, 1 / 60, { locked: true, cursor: { x: 0, y: 0 }, steerArmed: true }, { lock: null, incoming: [], tell: null, seconds: 0 });
+    return root.querySelectorAll('.arrow-tail').filter((e) => e.style.display !== 'none').length;
+  };
+  assert.equal(blinks('set', -150), 0, 'before its sign');
+  assert.equal(blinks('tell', -150), 1);
+  assert.equal(blinks('tell', -1200), 1, 'far off');
+  assert.equal(blinks('do', -150), 0, 'its sign over');
+  assert.equal(blinks('tell', 300), 0, 'on the screen');
+  assert.equal(blinks('tell', -150, { wing: true, flight: f, alive: true }), 0, 'at a wingman');
 });
 
 test("in a nebula's gas, where you see but so far, it stands off nearer for them", () => {
