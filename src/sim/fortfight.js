@@ -96,7 +96,7 @@ export function createFortFight(world, loop, side, navy) {
       fort.attacks.end();
       fort.left = 0;
       fort.die();
-      body.hull = null; // (it comes apart: nothing is pushed out of it any more, nor stops on it)
+      body.alive = false; // (it comes apart: nothing is pushed out of it any more, nor stops on it)
       world.pay(whole_ - paid, ship, by);
       paid = whole_;
       world.patch(_v.copy(at));

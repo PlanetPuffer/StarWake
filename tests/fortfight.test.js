@@ -77,9 +77,9 @@ test('its pay: a fifth with each of the first two fans, all the rest with the co
     const events = stay(sim, 0.5, hangBeside(sim, ...FAR));
     assert.equal(sim.score - from, whole);
     assert.equal(told(events, 'broken').length, 1);
-    assert.equal(sim.pickups.filter((p) => p.kind === 'hull').length, 1);
+    assert.equal(sim.pickups.filter((p) => p.alive && p.kind === 'hull').length, 1);
     assert.ok([...fort.fans, ...fort.guns, fort.core].every((p) => !p.alive));
-    assert.ok(!sim.solidHulls.includes(fort.body) || fort.body.hull === null);
+    assert.ok(!sim.solidHulls.includes(fort.body), 'what is gone is still solid');
     stay(sim, 10, hangBeside(sim, ...FAR));
     assert.ok(fort.settled);
   }

@@ -2208,29 +2208,33 @@ const DIVER_FIGHT = (sees, turn, far, up, high, strike = null, wait = 60) => ({ 
   return w.side + ', ' + w.mode + ', ' + w.stage + ' after ' + t.toFixed(1) + ' s';
 })()` });
 /**
- * A sky fortress over the surface you are at, `side`'s, left so for `wait` seconds after `then` was done to it (`w`), seen past your own ship from `far` off its middle, `turn` degrees
- * round from its bow and `up` over it (below it, less than 0), your sight `high` over its middle.
+ * The sky fortress fought: `strike` shot out of it first (a list of fans, or 'core'), then your ship held `far` off its middle, `turn` degrees round from its bow and `up` over it (below
+ * it, less than 0), your sight `high` over its middle, till `sees` (of its attacks `a`, the fortress `w`) is so, or `wait` seconds.
  */
-const FORT_SEEN = (side, then, wait, turn, far, up, high = 0) => ({ call: `(() => {
-  const sw = starwake, { sim, gfx } = sw, f = sim.player.flight, V = f.position.constructor, M = gfx.camera.matrix.constructor, press = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code }));
-  sim.invincible = true;
-  for (let i = 0; i < 3 && sim.fort?.side !== '${side}'; i++) { for (const [t, c] of [['keydown', 'Tab'], ['keydown', 'PageUp'], ['keyup', 'PageUp'], ['keyup', 'Tab']]) press(t, c); sw.advance(0.05); }
-  const w = sim.fort;
-  if (w?.side !== '${side}') return 'FAIL: no fortress';
-  ${then};
-  for (let t = 0; t < ${wait}; t += 1 / 60) {
-    const { position: at } = w.body.flight, a = w.place.yaw + (${turn} * Math.PI) / 180;
-    for (const e of sim.enemies) e.alive = false;
-    f.position.set(at.x - Math.sin(a) * ${far}, Math.max(at.y + ${up}, sim.terrain.surfaceAt(at.x - Math.sin(a) * ${far}, at.z - Math.cos(a) * ${far}) + 25), at.z - Math.cos(a) * ${far});
+const FORT_FIGHT = (sees, turn, far, up, high = 0, strike = [], wait = 60) => ({ call: `(() => {
+  const sw = starwake, { sim, gfx } = sw, w = sim.fort, p = sim.player, f = p.flight, V = f.position.constructor, M = gfx.camera.matrix.constructor, strike = ${JSON.stringify(strike)};
+  if (!w) return 'FAIL: no fortress';
+  let t = 0;
+  for (; t < ${wait}; t += 1 / 60) {
+    const { position: at } = w.body.flight, a = w.place.yaw + (${turn} * Math.PI) / 180, x = at.x - Math.sin(a) * ${far}, z = at.z - Math.cos(a) * ${far};
+    if (w.mode === 'work') w.takes(w.core, 'player');
+    const part = strike === 'core' ? (w.open ? w.core : null) : w.fans[strike.find((i) => w.fans[i].alive)];
+    if (part?.alive) {
+      const to = part.flight.position, way = new V(0, part === w.core ? -1 : 1, 0);
+      sim.projectiles.spawn({ pos: to.clone().addScaledVector(way, part.radius + 30), vel: way.multiplyScalar(-300), damage: 1e5, owner: 'player', life: 0.3, radius: 0.6 });
+    }
+    for (const e of sim.enemies) if (e.alive && !w.has(e) && !w.attacks.ships.includes(e)) e.alive = false;
+    p.dmg.hull = p.dmg.hullMax;
+    f.position.set(x, Math.max(at.y + ${up}, sim.terrain.surfaceAt(x, z) + 25), z);
     f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, new V(at.x, at.y + ${high}, at.z), new V(0, 1, 0)));
     f.velocity.set(0, 0, -60).applyQuaternion(f.quaternion);
     sw.aim.reset(f.quaternion);
     sw.advance(1 / 60);
+    if (t > 0.5 && ((a, w) => ${sees})(w.attacks, w)) break;
   }
   sw.view.redraw();
   gfx.render();
-  const { calls, triangles } = gfx.renderer.info.render;
-  return w.side + ', ' + w.mode + ', ' + w.fans.filter((n) => n.alive).length + ' fans, ' + Math.round(w.body.flight.position.y - sim.terrain.surfaceAt(w.body.flight.position.x, w.body.flight.position.z)) + ' up';
+  return w.side + ', ' + w.mode + ', ' + w.fans.filter((n) => n.alive).length + ' fans, after ' + t.toFixed(1) + ' s';
 })()` });
 /** The great walker fought: `strike` done to it first (a list of knees to shoot out, its guns from 10 on, or 'core'), then your ship held as BY_WALKER holds it till `sees` (of its attacks `a`, the walker `w`) is so, or `wait` seconds. */
 const WALKER_FIGHT = (strike, sees, turn, far, up, high, wait = 25) => ({ call: `(() => {
@@ -6813,15 +6817,15 @@ export const SCENARIOS = {
       ].flatMap(([name, ...v]) => [DIVER_FIGHT(...v), { shot: name }]),
     ],
   },
-  fort: {
-    describe: 'the sky fortress of both navies, its look (no sector has it yet): whole, at work with all its doors open, from below with its beam lit, one fan out, two out and its core bare, and breaking up (BIOMES=city,lava,gas, default the city; add --gpu)',
-    steps: ({ side }) => [
-      ...launchRun(side, 8), ...invincible,
-      ...(process.env.BIOMES?.split(',') ?? ['city']).flatMap((biome) => [...(biome === 'gas' ? GAS_KEY : SURFACE(biome)), CALM, { settle: 1 }, ...['hegemony', 'compact'].flatMap((navy) => [
-        ['whole', '', 5, 35, 330, 90], ['side', '', 1, 90, 330, 20], ['work', 'w.launching = w.hatches = w.rockets.open = true; w.lit.guns = w.lit.flak = 1', 3, 24, 260, 70],
-        ['below', 'w.launching = w.hatches = w.rockets.open = false; w.lit.beam = 1', 3, 60, 230, -170], ['one', 'w.lose(0)', 2.5, -60, 280, 80],
-        ['two', 'w.lose(1); w.fighters = 0; w.left = 0.6', 11, -70, 300, -10], ['core', 'w.left = 0.2', 1, 150, 230, -150, -75], ['breaking', 'w.die()', 3.4, -40, 420, 60],
-      ].flatMap(([name, ...v]) => [FORT_SEEN(navy, ...v), { shot: `${biome}-${navy}-${name}` }]))]),
+  fortfight: {
+    describe: 'the sky fortress fighting: at its work, its guns, the ring where its flak will burst, its rockets\' lids and its rockets, its missiles, its jaws and its fighters, its beam\'s line and its beam, one fan out, its core bare, and breaking up (BIOMES=city,lava,gas, default the city; add --gpu)',
+    steps: ({ side, sector }) => [
+      ...launchRun(side, Math.max(sector ?? 0, 8)), ...invincible,
+      ...(process.env.BIOMES?.split(',') ?? ['city']).flatMap((biome) => [...(biome === 'gas' ? GAS_KEY : SURFACE(biome)), { key: 'Tab+Backquote', until: 'starwake.sim.fort', max: 4 }, CALM, { settle: 1 }, ...[
+        ['guns', 'a.lit.guns > 0.45', 60, 330, 60], ['flak', 'a.lit.flak > 0.8', 40, 420, 90], ['jaws', 'w.launching && a.ships.length > 0 && sim.time > 0', 12, 330, 30, -10], ['rockets', 'w.rockets.spent > 0.5', 50, 300, 210, 20], ['missiles', 'a.lit.missiles > 1', 40, 150, 260, 20],
+        ['line', 'a.beam && !a.beam.burns && a.lit.beam > 1.3', 70, 200, -190, -60], ['beam', 'a.beam?.burns > 0 && a.beam.burns < 0.9', 70, 200, -190, -60], ['fan', '!w.fans[0].alive && w.fans[1].alive', -50, 300, 80, 0, [0]], ['bare', 'w.place.sunk > 85', -60, 260, -150, -60, [0, 1]],
+        ['breaking', 'w.mode === "dead" && sim.time - w.diedAt > 3.4', -40, 420, 60, 0, 'core'],
+      ].flatMap(([name, ...v]) => [FORT_FIGHT(...v), { shot: `${biome}-${name}` }])]),
     ],
   },
   keepfight: {

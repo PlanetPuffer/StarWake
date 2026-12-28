@@ -4595,7 +4595,7 @@ export function createSim({
     if (sim.crescent && !arriving(sim.crescent) && !sim.crescent.apart) sim.solidHulls.push(sim.crescent);
     for (const s of sim.capitalWrecks) if (s.solid) sim.solidHulls.push(s);
     if (sim.snare) sim.solidHulls.push(sim.snare);
-    if (mini()?.body.hull) sim.solidHulls.push(mini().body);
+    if (mini()?.body.alive) sim.solidHulls.push(mini().body);
     if (sim.airfield) sim.solidHulls.push(sim.airfield.body);
     if (sim.works) for (const w of sim.works) sim.solidHulls.push(w);
     for (const o of sim.afloat) if (o.alive) sim.solidHulls.push(o);
@@ -5086,7 +5086,7 @@ export function createSim({
     if (sim.domes.some((d) => d.up && d.center.distanceTo(p) < d.radius + size + 20)) return false; // nor under a dome
     if (sim.snare && hullGap(sim.snare, p) < size + 20) return false; // nor inside the Snare
     if (deadShip && hullGap(deadShip, p) < size + FIELD_ROOM) return false; // nor in the dead ship
-    if (mini()?.body.hull && hullGap(mini().body, p) < size + 40) return false; // nor in the great walker's legs, the warship or the fortress
+    if (mini()?.body.alive && hullGap(mini().body, p) < size + 40) return false; // nor in the great walker's legs, the warship or the fortress
     if (sim.works?.some((w) => hullGap(w, p) < size + 40) || sim.afloat.some((o) => o.alive && hullGap(o, p) < size + 40)) return false; // nor in a floating works, or what floats round them
     if (terrain) return !outsideArena(p, 100 + size) && p.y > terrain.surfaceAt(p.x, p.z) + height + size;
     if (p.length() > plan.arena - 100 - size) return false;
@@ -12531,7 +12531,7 @@ export function createSim({
     for (const e of sim.enemies) if (e.ai?.held) reeled.add(e.ai.held);
     const shaking = (s, c) => ((ridden.has(s) || reeled.has(s)) && !(s.stun > 0) ? { ...c, boost: true } : c);
     stepSquads(dt);
-    const crew = sim.capitals.length > 0 || sim.boss?.deck || sim.waveCruiser || sim.airfield ? sim.enemies.filter((e) => !e.idle) : sim.enemies; // who thinks, flies and fires this step
+    const crew = sim.capitals.length > 0 || sim.boss?.deck || sim.waveCruiser || sim.airfield || sim.fort ? sim.enemies.filter((e) => !e.idle) : sim.enemies; // who thinks, flies and fires this step
     const enemyControls = crew.map((e) => (arriving(e) ? holdCourse(e) : e.lift ? liftControls(e) : shaking(e, e.role === 'rival' ? rivalControls(e, dt) : aiControls(e, sim, dt * (e.ai?.haste ?? 1), e.flying?.dodge ? dodgeControls : null))));
     if (sim.lead) stepTurns(sim, dt, hasPrey);
     const wingmenControls = sim.wing.map((w) => {

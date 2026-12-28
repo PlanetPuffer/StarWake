@@ -10,7 +10,7 @@ const gun = (name, at, rest, size, arc = 1.7) => ({ name, at, mouths: [[-2.7 * s
 
 /**
  * - `fans`, what holds it up, and what is shot at first: `at` the middle of the disc, `r` its blades' reach, `side` the way out from the hull (1 right), `turns` the way
- *   round it goes, `size` round as a target, its duct within it. Any `falls` of them gone and it lists, sinks and its core hangs bare; `hull` is each one's, set so that the fight is
+ *   round it goes, `size` round as a target, its duct within what a shot meets of it (nine tenths). Any `falls` of them gone and it lists, sinks and its core hangs bare; `hull` is each one's, set so that the fight is
  *   as long as the spec measured it with three engines of 160 to break.
  * - `turrets`, its six guns: `at` the pivot, `mouths` from there with the gun level and ahead, `rest` the way it looks at rest, `arc` how far either side of that
  *   it turns, `dip` and `lift` how far down and up (radians), `size` round as a target, over the hull it stands on. `flak`, its four long barrels abreast, the same; it turns right round.
@@ -21,10 +21,10 @@ const gun = (name, at, rest, size, arc = 1.7) => ({ name, at, mouths: [[-2.7 * s
 export const FORT = deepFreeze({
   name: 'Sky fortress', long: 293, wide: 270, top: 108, keel: 89, radius: 170, falls: 2, tips: 0.32,
   fans: [
-    { name: 'fan-1', at: [83, 0, -48], r: 37, side: 1, turns: 1, size: 55, hull: 240 },
-    { name: 'fan-2', at: [76, 0, 58], r: 31, side: 1, turns: -1, size: 49, hull: 240 },
-    { name: 'fan-3', at: [-83, 0, -48], r: 37, side: -1, turns: -1, size: 55, hull: 240 },
-    { name: 'fan-4', at: [-76, 0, 58], r: 31, side: -1, turns: 1, size: 49, hull: 240 },
+    { name: 'fan-1', at: [83, 0, -48], r: 37, side: 1, turns: 1, size: 62, hull: 240 },
+    { name: 'fan-2', at: [76, 0, 58], r: 31, side: 1, turns: -1, size: 56, hull: 240 },
+    { name: 'fan-3', at: [-83, 0, -48], r: 37, side: -1, turns: -1, size: 62, hull: 240 },
+    { name: 'fan-4', at: [-76, 0, 58], r: 31, side: -1, turns: 1, size: 56, hull: 240 },
   ],
   turrets: [
     gun('turret-1', [110, 15.5, 9], -1.2, 1.2), gun('turret-2', [-110, 15.5, 9], 1.2, 1.2),
