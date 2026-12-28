@@ -342,6 +342,7 @@ const MENDERS = `if (!sw.jumpToSector(5, { planet: false, twist: null, battle: n
       ${FACE('at', 'ball.pos')} }`;
 /** Page code: a fleet battle past its turning point, both fleets at their fullest, from between the capitals. */
 const FULL_BATTLE = `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(60);
+    if (sw.sim.capitals.length < 2 || sw.sim.capitals.some((c) => !c.hullBar)) throw new Error('no fleet battle: ' + sw.sim.phase + ', capitals ' + sw.sim.capitals.map((c) => c.design));
     for (const c of sw.sim.capitals) c.hullBar.hp = Math.min(c.hullBar.hp, c.hullBar.max / 2);
     sw.advance(60);
     ${FACE('sw.sim.capitals[0].flight.position.clone().lerp(sw.sim.capitals[1].flight.position, 0.25).add({ x: 0, y: 140, z: 0 })', 'sw.sim.capitals[1].flight.position')}`;
@@ -568,7 +569,7 @@ export const SCENES = {
   ovarchburst: `${BOSS('ovarch', 290)} { // its burst's wall about to reach you: a see-through shell over the whole screen
     const boss = sw.sim.boss;
     boss.stun = 100;
-    boss.ai.wave = { r: 225, center: boss.flight.position.clone(), frame: boss.flight.quaternion.clone(), done: true, struck: false };
+    boss.ai.wave = { r: 225, center: boss.flight.position.clone(), frame: boss.flight.quaternion.clone(), done: true, struck: false, met: new Set() };
     sw.advance(0.15);
   }`,
   ovarchacid: `${BOSS('ovarch', 290)} { // its acid at its fullest: three curtains on their way, their rings and the first one's clouds
