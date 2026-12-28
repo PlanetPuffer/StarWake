@@ -84,19 +84,25 @@ Rulings:
   hold only threw more away while the gun was silent. Much of that was the scripted hands' fault: they held to the last
   second whoever was there, and circled a near foe for minutes. They now let go when what hangs is enough, and use the kit's
   hand that runs the last ones down.
-- Now a foe takes 43 to 55% of a shell. What the enemies lose a second beside without it, the mean over nine guns (sectors 4, 8
-  and 12; 48 seeds, a weak hand 32; chance 0.013 for good hands, 0.025 average, 0.05 weak), and in brackets the old fall flown
-  by the same mended hands (10 seeds, weak 6):
+- Now a foe takes 43 to 55% of a shell. With 1.3 at every level, what the enemies lose a second beside without it (the mean over nine
+  guns, sectors 4, 8 and 12, 48 seeds, a weak hand 32) was x1.14, x1.14, x1.16 at levels 1, 3 and 5 for good hands, x1.30, x1.34, x1.38 for
+  average and x1.83, x1.97, x2.00 for weak; the old fall, flown by the same mended hands, x1.06 to 1.08, x1.21 to 1.27 and x1.91 to 2.12.
+- Why 45 to 30 s of recharge buys a good hand so little: no fault was found. A sector lasts them two minutes and the first fall is ready as it
+  begins, so they let go 3.1 at level 1 and 3.9 at 5, where the clock allows 3.6 and 4.8 (an average hand 4.2 and 5.3, of 5.0 and 6.4); it stands
+  ready some 14 to 20 s of a fight, over half of that with their target out of reach. Each fall is worth under 5 s of the gun.
+- So the harm rises too, x1 to x1.3, with even steps (x1.1 to x1.3 was flown first: smaller steps for average hands, and none from 1 to 3 for good ones).
+  What the enemies lose a second now, and the step over the level before it, with one standard error (72 seeds good, 48 average, 16 weak):
 
-  | hands | level 1 | level 3 | level 5 |
-  |---|---|---|---|
-  | good | x1.14 (1.06) | x1.14 (1.06) | x1.16 (1.08) |
-  | average | x1.30 (1.21) | x1.34 (1.27) | x1.38 (1.25) |
-  | weak | x1.83 (1.91) | x1.97 (1.98) | x2.00 (2.12) |
+  | hands | level 1 | level 3 | level 5 | step 1 to 3 | step 3 to 5 |
+  |---|---|---|---|---|---|
+  | good | x1.150 +-0.011 | x1.155 +-0.013 | x1.189 +-0.011 | 0.005 +-0.010 | 0.034 +-0.009 |
+  | average | x1.274 +-0.024 | x1.333 +-0.027 | x1.384 +-0.025 | 0.058 +-0.019 | 0.052 +-0.021 |
+  | weak | x1.86 +-0.07 | x2.05 +-0.08 | x2.06 +-0.08 | 0.19 +-0.07 | 0.00 +-0.06 |
 
-  For weak hands the two falls are the same within chance. No gun is worse for it with such hands (the least x1.03). On the Dreadnought an average hand gains x1.17 and x1.22 at 1 and 5. A
-  hand that always holds to the last second gains as much from the ability (x1.30) but nothing from its levels.
-- The model (`FALL` in `tests/curvekit.js`) is set by the shells' own harm, good and average hands: x1.078, x1.086, x1.095 at 1, 3 and
+  **A good hand's step from 1 to 3 is not beyond chance flown**; by the shells' own harm it is (0.009 +-0.001, then 0.006). Harm moves a good hand
+  little: a shell takes 120 to 130 from the foes at x1.0, x1.1 and x1.3 alike, all that those before them have, and is let go in under a second.
+  On the Dreadnought an average hand gained x1.17 and x1.22 at 1 and 5, with 1.3 at both. A hand that always holds to the last second gained x1.30 at every level then.
+- The model (`FALL` in `tests/curvekit.js`) is set by the shells' own harm, good and average hands: x1.066, x1.079, x1.091 at 1, 3 and
   5. The flown gain is larger, since a foe gone sooner is one the hands need not turn after, and the model's gun never misses.
   It is above the sides' best (x1.053 at level 1) at every level, on purpose; the test holds each level above the one before and level 5 at no more than x1.115.
 - Won and not yet seen, `voyage.seen` is absent: the next opening of the hangar unveils it and sets it. A save from before
