@@ -2712,7 +2712,7 @@ export function createSim({
         return Object.assign(e, { ofLanding: !e.friendly });
       },
       gun: (side, x, z, yaw) => { const e = sim.spawnGround('flak', x, z, looks.int(0, 0xffffffff), { objective: false, side, yaw, paint: { ...DEFENCE_PAINTS[side] } }); return Object.assign(e, { ofLanding: !e.friendly }); },
-      arms, lob: arms.lob, open: isClearSpawn, leave, newId: () => nextId++, say: saySpace,
+      arms, lob: arms.lob, open: isClearSpawn, leave, newId: () => nextId++, say: (text) => saySpace(text, true),
       addPart(host, role, { at, normal, hull, radius }) {
         const part = addPart(host, planShip(looks, role), { kind: role, pos: at, normal }, { paid: true });
         part.dmg = createDamageable({ hull: hull * sim.difficulty.hull, shield: 0 });
@@ -6442,7 +6442,7 @@ export function createSim({
   }
 
   /** An ovarch's gland while the plate it lies under stands: hidden, and whatever reaches it lands on the plate. */
-  function covered(e) { return e.mount?.under?.alive === true; } // (one of the two ground armies' crawlers has parts from the first)
+  function covered(e) { return e.mount?.under?.alive === true; } // (hoisted: the parts of two ground armies' crawlers are asked before this line is reached)
 
   /** A barbshell whose shell is shut, or a pop-up gun sunk under its lids: closed, and not breached (a breach lets damage through it while it holds). */
   const shut = (ship) => SHELLED.has(ship.role) && ship.ai.mode === 'shut' && !breached(ship.breach);
@@ -7154,9 +7154,9 @@ export function createSim({
     return sim.wing.filter((w) => w.alive && w.mate && w.pilot && w.side === player.side && !w.taken);
   }
 
-  /** A space event's line in the comms: a mate's, else your side's control where your side is in the sector, else your own ship's. */
-  function saySpace(text) {
-    const mate = voices()[0], control = SIDE_IDS.includes(player.side) && (sim.home || territory?.kind === 'yours');
+  /** A space event's line in the comms: a mate's, else your side's control where your side is in the sector, else your own ship's; `far`: from far behind you, always your control. */
+  function saySpace(text, far = false) {
+    const mate = far ? undefined : voices()[0], control = SIDE_IDS.includes(player.side) && (far || sim.home || territory?.kind === 'yours');
     emit({ type: 'callout', what: 'space', id: mate?.id ?? -1, name: mate?.callsign ?? (control ? `${SIDES[player.side].short} control` : SHIPS[sim.ship.id].name), text });
   }
 

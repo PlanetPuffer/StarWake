@@ -7,7 +7,7 @@ import { APART, PLACES } from '../gen/battlefield.js';
 import { ATTACKERS } from '../gen/shipkit/vehicles.js';
 import { hullPoint } from './boss.js';
 import { createFlares } from './capitalflares.js';
-import { gunPoint, pivotPoint, turnPivot } from './pivots.js';
+import { gunPoint, pivotPoint, reaches, turnPivot } from './pivots.js';
 import { hostile } from './sides.js';
 import { openCloud } from './smoke.js';
 import { createVehicles, leftOf } from './vehicles.js';
@@ -35,7 +35,7 @@ const EVEN = 70;                 // the ground so far round its place is looked 
 const SAYS = Object.freeze([[0.5, "The crawler's taking hits. We could use you back there."], [0.25, "The crawler won't last much longer. We could use you back there."]]);
 const LOST = Object.freeze({ yours: "We've lost the crawler. Two of our squads aren't coming.", theirs: "That's their crawler gone. Two of their squads aren't coming." });
 
-const _from = new Vector3(), _way = new Vector3(), _at = new Vector3();
+const _from = new Vector3(), _way = new Vector3(), _at = new Vector3(), _to = new Vector3();
 
 /** Where the crawler of army `a` stands on `field`, `high(x, z)` its ground: `{ u, v }`, the most even place clear of what is dug and strewn. */
 function siteOf(a, field, high) {
@@ -69,7 +69,7 @@ export function createWarCrawlers(world, { armies, field, ground, call, rng }) {
     const driven = createVehicles({ sim, emit, spent: world.spent, drawn: (kind) => world.drawn(a.side, kind), vehicle: (...of) => world.vehicle(a.side, ...of), arms: world.arms, clear: world.clear }, {
       ground: {
         ways, lane: (w, kind, i) => lane(i, ways[0]), closes: () => null, route: () => null, tall: () => false, marks: [], jobOf: () => [], atGoal: [], reached() {},
-        prey: a.prey, also: ground.also(a), pace: () => 1, weapons: { ...weapons, shield: { ...weapons.shield, ...WARD }, crawler: { ...weapons.flaktank, hull: CRAWLER.hull, speed: CRAWLER.speed, turns: CRAWLER.turns, leans: CRAWLER.leans } }, bears: () => false, aimUp: ground.aimUp, leans: true, size: ground.size, beside: ground.beside, foeBy,
+        prey: a.prey, also: ground.also(a), pace: () => 1, slow: () => a.slow, weapons: { ...weapons, shield: { ...weapons.shield, ...WARD }, crawler: { ...weapons.flaktank, hull: CRAWLER.hull, speed: CRAWLER.speed, turns: CRAWLER.turns, leans: CRAWLER.leans } }, bears: () => false, aimUp: ground.aimUp, leans: true, size: ground.size, beside: ground.beside, foeBy,
       }, rng: rng.fork(a.side), squad: () => kinds,
     });
     const [v, ...guard] = driven.place(0, () => 0), { ship } = v, look = ATTACKERS[ship.plan.design], s = ship.plan.radius / look.reach, two = look.turrets.filter((t) => t.of.startsWith('flak')).length > 1;
@@ -131,16 +131,18 @@ export function createWarCrawlers(world, { armies, field, ground, call, rng }) {
     for (const q of c.parts) q.hidden = hidden;
   }
 
-  /** The nearest missile coming within reach of `c`'s quick gun at `from`. */
-  let _c = null, _best = null, _least = 0;
-  const nearer = (o) => { if (!against(_c, o)) return; const d = o.pos.distanceTo(_from); if (d < _least) [_best, _least] = [o, d]; };
-  /** Whoever flies nearest within its reach that it may see. */
-  function overhead(c, from) {
+  /** Whether quick gun `k` of `c`, at `_from`, can turn to `to`: each has its own flank. */
+  const turnsTo = (c, k, to) => reaches(c.ship, k, _to.copy(to).sub(_from).normalize());
+  /** The nearest missile coming within reach of `c`'s quick gun `_k` at `_from`. */
+  let _c = null, _k = 0, _best = null, _least = 0;
+  const nearer = (o) => { if (!against(_c, o)) return; const d = o.pos.distanceTo(_from); if (d < _least && turnsTo(_c, _k, o.pos)) [_best, _least] = [o, d]; };
+  /** Whoever flies nearest within its gun `k`'s reach that it can turn to and may see. */
+  function overhead(c, k, from) {
     let best = null, least = QUICK.reach;
     const look = (e) => {
       if (!e.alive || e.unseen || e.arrival > 0) return;
       const d = e.flight.position.distanceTo(from);
-      if (d < least && world.clear(from, e.flight.position, e)) [best, least] = [e, d];
+      if (d < least && turnsTo(c, k, e.flight.position) && world.clear(from, e.flight.position, e)) [best, least] = [e, d];
     };
     if (c.a.prey) for (const e of c.a.prey) look(e);
     else { look(sim.player); for (const w of sim.wing) if (w.side === sim.player.side) look(w); }
@@ -151,7 +153,7 @@ export function createWarCrawlers(world, { armies, field, ground, call, rng }) {
     g.wait -= dt;
     g.look -= dt;
     pivotPoint(ship, g.k, _from);
-    [_c, _best, _least] = [c, null, QUICK.missiles];
+    [_c, _k, _best, _least] = [c, g.k, null, QUICK.missiles];
     sim.ordnance.forEachActive(nearer);
     if (_best) {
       const o = _best, off = turnPivot(ship, g.k, _way.copy(o.pos).sub(_from).normalize(), dt);
@@ -163,7 +165,7 @@ export function createWarCrawlers(world, { armies, field, ground, call, rng }) {
       else sim.ordnance.shootDown(o);
       return;
     }
-    if (g.look <= 0) { g.look += LOOK; g.near = c.v.blind ? null : overhead(c, _from); }
+    if (g.look <= 0) { g.look += LOOK; g.near = c.v.blind ? null : overhead(c, g.k, _from); }
     const e = !c.v.blind && g.near?.alive && !g.near.unseen ? g.near : null;
     const off = turnPivot(ship, g.k, e ? world.arms.lead(_from, e, QUICK, _way) : _way.set(0, 0, -1).applyQuaternion(ship.flight.quaternion), dt);
     if (!e || g.wait > 0 || off > ON) return;

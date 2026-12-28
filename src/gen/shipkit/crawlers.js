@@ -1,5 +1,5 @@
 // The two navies' command crawlers (the ground war's design, section 7c; vehicleparts.js has their state's dials): four times a tank's length, on the
-// game's own pods or lift fans, and what can be shot off them parts of their own, by the names in PARTS. Each turns its flak by turret 0 (and the Compact's second by 1), then its quick guns, right and left.
+// game's own pods or lift fans, and what can be shot off them parts of their own, by the names in their `parts`. Each turns its flak by turret 0 (and the Compact's second by 1), then its quick guns, right and left.
 // Game units; -z is the front.
 import { TAU, ngon, slab, stack, stand } from './groundparts.js';
 import { flakTurret, pods } from './breakers.js';

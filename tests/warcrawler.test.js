@@ -84,10 +84,12 @@ test('its quick guns shoot down one missile each 0.6 s within 120', () => {
   missile(sim, c, beside(c, 1, 140), { target: null, speed: 60 });
   assert.ok(run(sim, 2, away).some((e) => e.type === 'intercept' && e.id === c.ship.id));
   assert.equal(c.ship.dmg.hull, c.ship.dmg.hullMax, 'and none came through');
-  const many = battle();
-  for (let i = 0; i < 6; i++) missile(many.sim, many.theirs, beside(many.theirs, 1, 119, 10 + 6 * i), { target: null, speed: 1 });
-  const shots = run(many.sim, 1.5, many.away).filter((e) => e.type === 'intercept' && e.id === many.theirs.ship.id).length;
-  assert.ok(shots >= 1 && shots <= 2 * Math.ceil(1.5 / QUICK.every) , `${shots} shot down`);
+  const many = battle(), { sim: m, theirs: t } = many, fired = [];
+  for (let i = 0; i < 8; i++) missile(m, t, beside(t, 1, 100, 10 + 6 * i), { target: null, speed: 1 });
+  run(m, 2.5, () => { many.away(); fired.push(t.ship.pivots.map((q) => q.fired)); });
+  const [right, left] = t.quick.map((g) => new Set(fired.map((f) => f[g.k]).filter((at) => at > 11.1)).size);
+  assert.ok(Math.max(right, left) >= 3 && Math.max(right, left) <= 5, `${right} and ${left} in 2.5 s`);
+  assert.equal(Math.min(right, left), 0, 'the other flank cannot turn to them');
 });
 
 test('at half its hull it stands in smoke, once, and what was after it has lost it', () => {
@@ -161,4 +163,67 @@ test('parts shot off together come away one after another, and its wreck lies th
   sim.projectiles.spawn({ pos: c.ship.flight.position.clone().add(new Vector3(0, 90, 0)), vel: new Vector3(0, -300, 0), damage: 5, owner: 'player', life: 1, radius: 1 });
   const end = run(sim, 0.6, away).find((e) => e.type === 'explode' && e.id === c.ship.id);
   assert.equal(end.wreck.lasting, true);
+});
+
+test('a quick gun leaves what is on the other flank to the other one', () => {
+  const { sim, theirs: c, away } = battle(), at = [];
+  for (let i = 0; i < 4; i++) missile(sim, c, beside(c, -1, 70, 14 + 6 * i), { target: null, speed: 1 });
+  missile(sim, c, beside(c, 1, 100, 20), { target: null, speed: 1 });
+  run(sim, 1.4, () => { away(); let right = 0; sim.ordnance.forEachActive((o) => { if (o.kind === 'missile' && o.pos.distanceTo(beside(c, 1, 100, 20)) < 10) right++; }); at.push(right); });
+  assert.equal(at[0], 1);
+  assert.equal(at.at(-1), 0, 'shot down though four are nearer on the left');
+});
+
+test('with no missile near its quick guns fire at you within their reach, six shots and a rest', () => {
+  const { sim, theirs: c } = battle(), place = beside(c, 1, 130, 60), shots = [];
+  run(sim, 8, () => { sim.player.flight.position.copy(place); sim.player.flight.velocity.set(0, 0, 0); for (const g of c.quick) shots.push(g.shots); });
+  const most = Math.max(...shots);
+  assert.ok(most >= QUICK.shots && most <= 2 * QUICK.shots, `${most} shots in 8 s`);
+});
+
+test('its army slower: the flak tank of its own guard too, once it is lost', () => {
+  const shots = (slow) => {
+    const { sim, theirs: c } = battle(), flak = c.guard.find((g) => g.kind === 'flaktank').ship, place = beside(c, 1, 250, 120);
+    c.a.slow = slow;
+    run(sim, 40, () => { sim.player.flight.position.copy(place); sim.player.flight.velocity.set(0, 0, 0); });
+    return flak.ai.shots;
+  };
+  const usual = shots(1), slower = shots(CRAWLER.slower);
+  assert.ok(usual > 20 && slower < 0.85 * usual, `${slower} shots to ${usual}`);
+});
+
+test('a squad that never sets out is one its army sends no vehicle of', () => {
+  const { sim, theirs: c, away } = battle(), { armies: [, a] } = sim.groundFight;
+  a.skips = CRAWLER.squads;
+  let was = a.skips, had = a.driven.list.length, seen = 0;
+  run(sim, 90, () => {
+    away();
+    if (a.skips < was) { seen++; assert.ok(a.driven.list.length <= had, 'nobody came'); }
+    [was, had] = [a.skips, a.driven.list.length];
+    if (sim.time % 10 < DT) for (const v of a.driven.list) v.ship.dmg.hull = 0.01, sim.projectiles.spawn({ pos: v.ship.flight.position.clone().add(new Vector3(0, 40, 0)), vel: new Vector3(0, -300, 0), damage: 5, owner: 'player', life: 1, radius: 1 });
+  });
+  assert.equal(seen, CRAWLER.squads);
+  assert.ok(c.ship.alive);
+});
+
+test('yours hurt, your control calls you back at half its hull and at a quarter, once each', () => {
+  const { sim, yours: c, away } = battle();
+  const said = (share) => { c.ship.dmg.hull = share * c.ship.dmg.hullMax; return run(sim, 1, away).filter((e) => e.type === 'callout' && /crawler/.test(e.text)); };
+  assert.equal(said(0.6).length, 0);
+  const [half, ...more] = said(0.49), [quarter] = said(0.24);
+  assert.match(half.text, /use you back there/);
+  assert.match(half.name, /control/);
+  assert.equal(more.length, 0);
+  assert.notEqual(quarter.text, half.text);
+  assert.equal(said(0.2).length, 0);
+});
+
+test('their great rockets go for your crawler, from as far as they stand', () => {
+  const { sim, yours: c, away } = battle(), { armies: [, a] } = sim.groundFight, falls = [];
+  c.ship.dmg.hull = c.ship.dmg.hullMax = 1e6;
+  for (let t = 0; t < 200 && !falls.length; t += 5) run(sim, 5, () => { away(); for (const v of a.driven.list) if (v.kind === 'greatrockets' && v.salvo.mode !== 'pack' && v.over.distanceTo(c.ship.flight.position) < 40) falls.push(v); });
+  assert.ok(falls.length > 0);
+  const was = c.ship.dmg.hull;
+  run(sim, 20, away);
+  assert.ok(c.ship.dmg.hull < was - 100, 'and it lands');
 });

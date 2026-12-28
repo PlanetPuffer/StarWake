@@ -13,7 +13,7 @@ const ABOVE = 20; // units: what is sent at a place on a hill drops from so high
  */
 export function createFlierLots({ sim, rng, mix, most, first, every, raid, fly, lob, came = () => {}, far = () => null, soon = null, tell = 0 }) {
   const fliers = [], some = mix.filter(([role]) => raid.roles.includes(role)), all = some.reduce((n, [, p]) => n + p, 0), raidMix = some.map(([role, p]) => [role, p / all]);
-  let gap = first, next = null, away = null, sent = 0, due = 0, port = null, said = false;
+  let held = false, gap = first, next = null, away = null, sent = 0, due = 0, port = null, said = false;
   /** Whether the next raid goes for the trade port: drawn once a raid, as it is told of or sets out. */
   const atPort = () => (port ??= raid.port?.() ?? false);
 
@@ -26,7 +26,8 @@ export function createFlierLots({ sim, rng, mix, most, first, every, raid, fly, 
 
   /** The next lot, once there is room for all of it. */
   function send() {
-    const raids = due > 0 && !away && !raid.waits?.();
+    const waits = raid.waits?.() ?? false, raids = due > 0 && !away && !waits;
+    if (waits !== held) [held, next] = [waits, null]; // (what was drawn for the other kind of lot is not sent as this one)
     next ??= extraGroup(rng, raids || away ? raidMix : mix, fliers.map(({ role }) => ({ role, count: 1 })));
     if (fliers.length + next.count > most) return;
     const ships = fly(next.role, next.count, away, raids);

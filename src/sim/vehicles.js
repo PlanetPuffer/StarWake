@@ -30,7 +30,7 @@ const HEAVY = Object.freeze({ hull: 330, speed: 6, turns: Math.PI / 3, heavy: tr
  * `flies` at least and rises `lob` a second of it. A flak tank fires `burst` shells, `apart`, then rests. A rocket rack stands its slab up as steep as `loft` (radians) and sends its rockets as `salvo` says (rocketsalvo.js), one after another over `wide` units of
  * ground, `aside` at most to either side, then has nothing for `rest`; at a ship that has hit it and is within `air` of it, straight, in three lanes. A stalker fights as a tank does, and goes over the wall (stalkers.js).
  * All but that one are a mount on a hull: a tank's is plated thicker, a siege gun slows it. A shield, on the heavy one, holds a wall of light up before it (walls.js) with any foe on the ground within `wards` of it, or whoever of you has hit it within `turnsTo`, and
- * turns it to them; with nobody there for `folds` seconds it folds its arms. (One that `watches`, a crawler's, has it up toward whoever flies nearest within that, unhit, and its wall `holds` so many times as much.) Great rockets are a salvo of two, as steep as `loft`, at whatever stands closest together from `least` to `reach` off; the second for whoever of you has done them `owes` of damage within `air`, flying `shot` fast and turning `turn` (radians a second); each does `damage` to all on the ground within `blast` and `flier` to
+ * turns it to them; with nobody there for `folds` seconds it folds its arms. (One that `watches`, a crawler's, has it up toward whoever flies nearest within that, unhit, and its wall `holds` so many times as much.) Great rockets are a salvo of two, as steep as `loft`, at whatever stands closest together from `least` to `reach` off; one its army `wants` as far as `wanted`; the second for whoever of you has done them `owes` of damage within `air`, flying `shot` fast and turning `turn` (radians a second); each does `damage` to all on the ground within `blast` and `flier` to
  * whoever flies, and is brought down by `skin`; on the rails the pair takes `rails.skin`, then takes all within `rails.blast` with it. An arc gun fills for `lit`, then strikes one within `reach`, who flies before who drives, and `jumps` more within `leap` of that for `share` of it; what strikes its back does `coils` times as much.
  */
 export const VEHICLES = Object.freeze({
@@ -39,7 +39,7 @@ export const VEHICLES = Object.freeze({
   flaktank: { ...LIGHT, reach: 450, burst: 6, apart: 0.3, rest: [2.6, 4], damage: 3.6, blast: 16, fuse: 14, shot: 260, spread: 2.2 },
   rack: { ...LIGHT, reach: 340, air: 350, shot: 190, damage: 14, blast: 12, loft: 0.62, wide: 60, aside: 7, rest: 10.6, salvo: Object.freeze({ set: 1, every: 0.2, stow: 1 }) },
   shield: { ...HEAVY, wards: 330, turnsTo: 420, folds: 4, light: { reach: 250, every: 0.8, damage: 2, shot: 260, spread: 1.6 } },
-  greatrockets: { ...HEAVY, reach: 420, least: 130, air: 600, shot: 130, turn: 0.6, damage: 160, flier: 60, blast: 35, loft: RAILS.lift, owes: 60, skin: 30, rails: Object.freeze({ skin: 60, blast: 45 }), rest: 40, salvo: Object.freeze({ set: 4, every: 1.6, stow: 3 }), light: { reach: 250, every: 0.8, damage: 2, shot: 260, spread: 1.6 } },
+  greatrockets: { ...HEAVY, reach: 420, least: 130, wanted: 1500, air: 600, shot: 130, turn: 0.6, damage: 160, flier: 60, blast: 35, loft: RAILS.lift, owes: 60, skin: 30, rails: Object.freeze({ skin: 60, blast: 45 }), rest: 40, salvo: Object.freeze({ set: 4, every: 1.6, stow: 3 }), light: { reach: 250, every: 0.8, damage: 2, shot: 260, spread: 1.6 } },
   arcgun: { ...HEAVY, reach: 160, every: 6, lit: 1.5, damage: 45, jumps: 2, leap: 60, share: 0.5, coils: 2, light: { reach: 250, every: 0.8, damage: 2, shot: 260, spread: 1.6 } },
   stalker: { hull: 1000, speed: 10, reach: 200, every: 1.6, damage: 16, shot: 220, light: { reach: 250, every: 0.8, damage: 2, shot: 260, spread: 1.6 } },
 });
@@ -509,7 +509,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
       v.look += LOOK;
       const foe = sim.time < v.since && sees(v.struck, p, st.turnsTo) ? v.struck : nearestMark(v, st.wards) ?? (st.watches ? overhead(v, 1, st.watches) : null);
       v.faces = foe ? Math.atan2(p.x - foe.flight.position.x, p.z - foe.flight.position.z) : null;
-      v.stands = foe !== null && !foe.grounded; // (it stops to turn to you)
+      v.stands = foe !== null && !foe.grounded && (!st.watches || arrived(v)); // (it stops to turn to you; one of a crawler's guard first drives to its place, or the crawler would run into it)
     }
     if (v.stands) turn(v, wrap(v.faces - v.yaw), dt);
     v.idle = v.faces === null ? v.idle + dt : 0;
@@ -611,7 +611,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   /** Lays great rockets `v` on such a crowd, into `over`, elsewhere than `not`; whom, or null. */
   function layOver(v, not = null) {
     const first = wants?.(), far = first ? first.flight.position.distanceTo(v.ship.flight.position) : 0;
-    const e = first && far >= v.st.least && far <= v.st.reach && !(not && first.flight.position.distanceTo(not) < 1.5 * v.st.blast) ? first : crowd(v, v.st.blast, v.st.least, not);
+    const e = first && far >= v.st.least && far <= v.st.wanted && !(not && first.flight.position.distanceTo(not) < 1.5 * v.st.blast) ? first : crowd(v, v.st.blast, v.st.least, not);
     if (e) v.over.copy(e.flight.position);
     return e;
   }
