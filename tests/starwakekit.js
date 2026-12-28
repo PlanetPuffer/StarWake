@@ -17,13 +17,15 @@ import { inTrail } from '../src/sim/trail.js';
 import { LAST } from '../src/sim/starwakegreat.js';
 import { HEART } from '../src/sim/starwakecommunion.js';
 import { BURSTS, PLAIN } from '../src/sim/starwakestars.js';
+import { hullAvoidance } from '../src/sim/capital.js';
+import { GAPS, NEEDLE } from '../src/sim/starwakewreck.js';
 import { WARM } from '../src/sim/starwakewarm.js';
 import { shooter } from './handskit.js';
 import { DT, controls } from './simkit.js';
 
 /** Its sector for `ship` with every track and item at `level`: `primary`, a `secondary` in each of its first racks, a `module`, an `ability` of its side's and what it carries. `answers`: the only ones it may give; `communed`: you have been through its Communion before. */
-export function starwakeSim({ seed = 7, side = 'compact', ship = 'wayfarer', primary = 'pulse', secondary = 'seeker', level = 3, module = 'flares', ability = null, consumables = [], answers = null, communed = false } = {}) {
-  const run = { ...createRun(seed, [], ship, side, {}, 0, [], []), sector: 9, planet: false, twist: null, boss: null, capital: null, battle: null, territory: fillTerritory('open', side), mix: STARWAKE_MIX };
+export function starwakeSim({ seed = 7, side = 'compact', ship = 'wayfarer', primary = 'pulse', secondary = 'seeker', level = 3, module = 'flares', ability = null, consumables = [], answers = null, communed = false, dark = true } = {}) {
+  const run = { ...createRun(seed, [], ship, side, {}, 0, [], []), sector: 9, planet: false, twist: null, boss: null, capital: null, battle: null, territory: fillTerritory('open', side), mix: { ...STARWAKE_MIX, dark } };
   const start = startingProgress(seed), racks = SHIPS[ship].slots.secondary[0], own = { tracks: Object.fromEntries(trackIds(ship).map((t) => [t, level])), secondarySlots: racks, moduleSlots: 1 };
   const options = sectorOptions(run);
   return createSim({
@@ -42,6 +44,7 @@ export const STAR_HANDS = Object.freeze({
 const SIGNS = new Set(['glint', 'starwakeWinds', 'flakMark', 'empWind', 'starwakeDash', 'starwakeTurns', 'starwakeLoose', 'starwakeAims']);
 const AGAIN = 0.45; // a second sign of the road's is answered so long after the last break began: whoever has just turned turns again (s)
 const OFF_LINE = 16, OFF_STAR = 12, SEES = 0.9; // the road's constellation: how far off a line, and beyond a burst's edge, they think themselves safe; how long before its work they look at it (s)
+const SEES_HULL = 0.9; // so far ahead they see that they will hit a piece of the wreck (s)
 const PLATE = 0.4; // a dash is broken from as its last plates lift, so long before it goes: it takes aim then (s)
 const VIEW = 0.6; // so far off their nose the one with a wake is on their screen (radians)
 const BREAK_FOR = 0.9, BREAK_BY = 1.25, FAR = 560, LEAVES = 0.35;
@@ -104,6 +107,19 @@ function hand(h, seed) {
     if (off.length() < 2) { if (line) off.crossVectors(line, f_); else upOf(f.quaternion, off); }
     return off.normalize().multiplyScalar(1.1).add(f_).normalize().clone();
   }
+  /** In the wreck: up out of the gap it sews, before the two pieces are shut; the way there, or null. */
+  function outOfGap({ needle, turn, at }) {
+    if ((needle.mode !== 'sews' && needle.mode !== 'tight') || !answers(`needle ${needle.count}`)) return null;
+    const g = GAPS[needle.gap], over = along.set(0, 0, 0).setComponent(g.over, 1).applyQuaternion(turn), off_ = needle.over();
+    if (Math.abs(off_) > NEEDLE.wide + 15) return null;
+    return over.multiplyScalar(off_ < 0 ? -1 : 1).clone();
+  }
+  /** …and off a piece they are about to fly into, as anyone would who sees it. */
+  function offPieces(sim, c) {
+    along.set(0, 0, 0);
+    for (const cap of sim.solidHulls) hullAvoidance(sim.player, cap, SEES_HULL, 12, 1.6, along);
+    if (along.lengthSq() > 0) c.aimDir = (c.aimDir ?? forwardOf(sim.player.flight.quaternion, new Vector3())).clone().add(along).normalize();
+  }
   const many = { looked: 0, hits: 0 }, at_ = new Vector3(), sway = { one: (seed * 1.7) % 7, two: (seed * 2.9) % 7 };
   /** In Communion: they look at its heart as it opens, then about them till the one with a wake has been before them long enough, and shoot at that one, on no lock, until it is struck and has moved off. */
   function among(sim) {
@@ -143,6 +159,12 @@ function hand(h, seed) {
       const road = wayOnRoad(sim);
       if (road) Object.assign(c, { aimDir: road.to, throttle: 1, boost: road.boost, fire: road.fire ? c.fire : false });
       if (now >= breakAt && now < breakAt + BREAK_FOR) Object.assign(c, { aimDir: forwardOf(f.quaternion, new Vector3()).applyAxisAngle(upOf(f.quaternion, up), sign * BREAK_BY), throttle: 1, boost: true, fire: false });
+      const { wreck } = sim.starwake;
+      if (wreck) {
+        const up = outOfGap(wreck);
+        if (up) Object.assign(c, { aimDir: up, throttle: 1, boost: true, fire: false });
+        offPieces(sim, c);
+      }
       const s = sim.player.secondaries[sim.player.selected];
       if (s?.wasHeld && s.phase === 'idle') c.secondary = false; // a lock its pulse broke is begun again
       if (flares) { c.modules = [true]; flares = false; }
@@ -228,8 +250,8 @@ function refusal(s, heat, spare) {
  * landed, refused (what your hits were worth, and what of that its hull did not take).
  * `invincible`: you cannot die, so every flight runs its `seconds`. `hull`: another hull for it, `[points, knee, free]`.
  */
-export function starwakeFight({ hands = 'average', seconds = 480, seed = 1, invincible = false, watch = null, hull = null, ...of } = {}) {
-  const sim = starwakeSim({ ...of, seed }), p = sim.player, d = p.dmg, star = sim.starwake, foe = star.foe;
+export function starwakeFight({ hands = 'average', seconds = 480, seed = 1, invincible = false, watch = null, hull = null, dark = false, ...of } = {}) {
+  const sim = starwakeSim({ ...of, dark, seed }), p = sim.player, d = p.dmg, star = sim.starwake, foe = star.foe;
   const who = STAR_HANDS[hands] ? hand(STAR_HANDS[hands], seed) : OTHERS[hands](seed);
   sim.invincible = invincible;
   if (hull) Object.assign(foe.dmg, { hull: hull[0], hullMax: hull[0], staying: createStaying(hull[0], hull[1], [LAST.at], hull[2]) });

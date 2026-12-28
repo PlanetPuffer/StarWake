@@ -300,10 +300,21 @@ const ARSENAL = (n) => SPACE('belt', 12, `{
   }`);
 
 /** Page code: the last duel (src/sim/starwakefight.js) 24 s in, both your noses on each other, its wake all round you. */
-const DUEL = `if (!sw.jumpToSector(9, { planet: false, twist: null, battle: null, boss: null, capital: null, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'starwake', wing: 0 }, sectorSeed: 5 })) throw new Error('no duel');
+const DUEL = `if (!sw.jumpToSector(9, { planet: false, twist: null, battle: null, boss: null, capital: null, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'starwake', wing: 0, dark: true }, sectorSeed: 5 })) throw new Error('no duel');
   sw.settleJump();
   sw.sim.invincible = true;
   for (let i = 0; i < 24 * 30; i++) { const f = sw.sim.player.flight; f.throttle = 0.5; f.quaternion.setFromUnitVectors(f.position.clone().set(0, 0, -1), sw.sim.starwake.foe.flight.position.clone().sub(f.position).normalize()); sw.aim.reset(f.quaternion); sw.advance(1 / 30); }`;
+/** The duel's first place (src/sim/starwakewreck.js) as it sews: every piece of the dead Gate about you, you in a gap, its thread white. */
+const WRECK_SEWS = `${DUEL.replace(', dark: true', '')}
+  const { wreck, foe } = sw.sim.starwake, f = sw.sim.player.flight, p = wreck.pieces.find((o) => o.corner === 0), q = wreck.pieces.find((o) => o.corner === 5), mid = p.home.clone().add(q.home).multiplyScalar(0.5);
+  mid.y = 0;
+  const way = mid.clone().set(-1, 0, 0).applyQuaternion(wreck.turn), up = mid.clone().set(0, 0, 1).applyQuaternion(wreck.turn), at = mid.applyQuaternion(wreck.turn).add(wreck.at);
+  const stay = () => { f.position.copy(at).addScaledVector(way, -170); f.velocity.set(0, 0, 0); f.quaternion.setFromRotationMatrix(sw.gfx.camera.matrix.clone().lookAt(at.clone().set(0, 0, 0), way, up)); sw.aim.reset(f.quaternion); };
+  stay();
+  wreck.needle.nextAt = 0;
+  foe.dmg.hull = foe.dmg.hullMax;
+  for (let i = 0; i < 400 && !(wreck.needle.mode === 'tight' && wreck.needle.t > 1); i++) { if (wreck.needle.mode === 'none') foe.flight.position.copy(at).addScaledVector(up, 25); stay(); sw.advance(1 / 60); }
+  if (wreck.needle.mode !== 'tight') throw new Error('it does not sew');`;
 /** The end of the road (src/sim/starwakerounds.js) with all of it at once: the trail of a whole round, your violet self beside it, and `what` begun and `t` s on, before you. */
 const ROUND = (what, k, t) => `${DUEL}
   { const { sim } = sw, star = sim.starwake, { road, foe } = star, f = sim.player.flight; foe.dmg.hull = 0.45 * foe.dmg.hullMax; sim.invincible = true;
@@ -423,6 +434,7 @@ export const SCENES = {
   beacondark: BEACON(false), // the same before it is lit
   wound: WOUND(false), // the living hull with its wound half shut and its drones at it
   woundwhole: WOUND(true),
+  starwakewreck: WRECK_SEWS, // the last duel among the dead Gate's pieces, its thread drawn tight
   starwakeduel: DUEL, // the Starwake against you alone, close, its wake burning round you
   starwakebreath: ROUND('breath', 4, 3.1), // the end of its road: the trail of a whole round, your violet self, its last breath hanging inside a constellation, its lines burning
   starwakewarm: ROUND('warm', 1, 5), // …and the cold closed in, you in the warmth about it

@@ -110,7 +110,7 @@ import { MINE_DRAG, createOrdnance } from './ordnance.js';
 import { bearsDown, clingsFor, jointsOpen, RAY, stepRay } from './devilfishattacks.js';
 import { RAY_TEARS, standRay } from './devilfishfight.js';
 import { flyRay } from './devilfishflight.js';
-import { attacking, breakOpen, changeOf, gapTakes, layGate, losePart, stepGateBody, stepWreck, strays } from './gatebody.js';
+import { attacking, breakOpen, changeOf, deadGate, gapTakes, layGate, losePart, scatter, stepGateBody, stepWreck, strays } from './gatebody.js';
 import { flyGate } from './gateflight.js';
 import { burnGate, ofGate, throughIt } from './gateattacks.js';
 import { stepThrown } from './gatebroken.js';
@@ -148,7 +148,7 @@ import { createRivalSquad, squadLost, squadScored, stepRivalSquad } from './riva
 import { ACE_DODGE, ACE_FLYING, aceDodgeAt, fullName, pilotFlying, rivalFlying } from './pilots.js';
 import { MATE_HULL, flyingMates, mateArmour, mateShip, mateSpec, rivalToughness, waveWorth } from './squadron.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
-import { CAPITAL_GRIND, capitalDrift, capitalHull, clearBroadside, createCapital, stepCapital } from './capital.js';
+import { CAPITAL_GRIND, capitalDrift, capitalHull, clearBroadside, createCapital, hullAvoidance, stepCapital } from './capital.js';
 import { sectionDrift } from './capitalbreak.js';
 import { createCruisers } from './cruiser.js';
 import { createWaveCruiser, leadsLast } from './cruiserwave.js';
@@ -258,7 +258,7 @@ export const EVENT_TYPES = [
   'playerHit', 'shieldDown', 'arc', 'ricochet', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
   'cruiserIn', 'lampTurns', 'crescentIn', 'thornsLit', 'thornsThrown', 'lineThrown', 'lineHeld', 'lineLost', 'cradleShut', 'raiderOut', 'raiderClear',
-  'starwakeNext', 'starwakeOver', 'starwakeTurns', 'starwakeJoins', 'starwakeBreath', 'starwakeCasts', 'starwakeRuns', 'starwakeLoose', 'starwakeAgain', 'starwakeCommunion', 'starwakeHint', 'starwakeHome', 'starwakeFalters', 'starwakeClamp', 'starwakeDash', 'starwakeGoes', 'starwakeRam', 'starwakeLight', 'starwakeBare', 'starwakeArm', 'starwakeBoost', 'starwakeSpent', 'starwakeWinds', 'starwakeCloak', 'starwakeSears', 'starwakeStops',
+  'starwakeNext', 'starwakeOver', 'starwakeTurns', 'starwakeJoins', 'starwakeBreath', 'starwakeCasts', 'starwakeRuns', 'starwakeLoose', 'starwakeAgain', 'starwakeCommunion', 'starwakeHint', 'starwakeHome', 'starwakeWreck', 'starwakeFalters', 'starwakeClamp', 'starwakeDash', 'starwakeGoes', 'starwakeRam', 'starwakeLight', 'starwakeBare', 'starwakeArm', 'starwakeBoost', 'starwakeSpent', 'starwakeWinds', 'starwakeCloak', 'starwakeSears', 'starwakeStops',
   'broodStirs', 'broodOut', 'crescentTurns', 'crescentWinds', 'crescentCharges', 'crescentSpent',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown', 'wallHit', 'wallBreak', 'wallUp',
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'trailMend', 'trailShake', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
@@ -487,6 +487,7 @@ const COLLIDE_SCALE = 0.8;  // ships bump terrain at 80% of it
 const RESTITUTION = 0.1;  // of the closing speed, bounced back: a crash, not a ball
 const IMPACT_FULL = 40;   // closing speed (u/s) of the hardest knock and the most friction
 const FRICTION = 0.35;    // of the speed along the surface, lost at full severity
+const HEART_AHEAD = 1750, KNOT = 7, SLIDES = 70; // the last duel's: how far ahead the dead Gate's heart lies; the size of a knot of the thread there; how near a piece of it the Starwake begins to go along it
 const CRASH_SPEED = 2;    // closing speed above which a contact hurts and knocks
 const RAMMER_TRIGGER = 6;
 const RAMMER_BLAST_RADIUS = 14;
@@ -4741,7 +4742,7 @@ export function createSim({
     if (gate) { // a Gate's ring, once it is dead, the warships it has thrown, and what stands when it is broken
       if (gate === sim.gateWreck) sim.solidHulls.push(gate);
       if (gate.ai.husk) sim.solidHulls.push(gate.ai.husk);
-      for (const o of gate.ai.thrown) if (o.alive) sim.solidHulls.push(o);
+      for (const o of gate.ai.thrown) if (o.alive && o.solid !== false) sim.solidHulls.push(o);
     }
     if (sim.groundFight) for (const s of sim.groundFight.solid) sim.solidHulls.push(s);
     if (sim.swarm?.launch?.solid && !arriving(sim.swarm.boss)) { // what brought the Swarm, while it is there (see launchship.js): it breaks the rocks it touches, as a boss does
@@ -11515,10 +11516,42 @@ export function createSim({
         emit({ type: 'despawn', id: twin.id });
       },
       board: () => boardStarwake(foe),
+      pieces() {
+        if (sector.mix.dark) return null;
+        const at = foe.flight.position.addScaledVector(forwardOf(player.flight.quaternion, _v), HEART_AHEAD - STAR_AHEAD);
+        const ids = { newId: () => nextId++ };
+        sim.gateWreck = deadGate(at, player.flight.quaternion, ROLE_RADIUS.greatgate[0], ids);
+        scatter(sim.gateWreck, ids);
+        return sim.gateWreck;
+      },
+      touch: (from, to, pad) => capitalEntry(from, to, pad)?.t ?? null,
+      knot: (pos) => sim.ordnance.spawn({ kind: 'star', pos, vel: STILL, life: 60, damage: 0, blast: 1, fuse: 0, size: KNOT, owner: 'enemy', source: foe.id, side: firesFor(foe) }),
+      undo: (knot) => sim.ordnance.kill(knot),
+      shies(out) { for (const cap of sim.solidHulls) hullAvoidance(foe, cap, 0.9, 20, 1.6, out); return out; },
+      slides: () => slideOff(foe),
+      through() {
+        sim.gateWreck = null;
+        for (const a of asteroids) a.alive = false;
+        bodies.length = 0;
+      },
     });
     fight.road.plan = planShip(createRng(ship.seed ?? 0).fork('ship'), ship.id, null, kitLoadout(twinPilot(player.primary.id, player.secondaries[player.selected]?.id ?? null).kit)); // your violet self's
     sim.starwake = foe.star = fight;
     return fight;
+  }
+
+  /** Ship `ship` goes along the hull it is about to touch, never into it: the nearer, the less of its speed is left that way. */
+  function slideOff(ship) {
+    const { position: p, velocity: v } = ship.flight, least = ship.radius * COLLIDE_SCALE + 5;
+    for (const cap of sim.solidHulls) {
+      if (!nearHull(cap, p, SLIDES)) continue;
+      for (const solid of cap.hull.solids) {
+        const gap = solidContact(cap, solid, p, _n, SLIDES);
+        if (gap >= SLIDES) continue;
+        const into = -_n.dot(_v.copy(v).sub(cap.flight.velocity)), most = 3 * (gap - least);
+        if (into > most) v.addScaledVector(_n, into - most);
+      }
+    }
   }
 
   /** You, made real by the Starwake (see starwakeagain.js), at `at`: your ship and your two guns, violet; your whole shield, which comes back as yours does, a share of your hull, and as much of your harm. It fights to the end, and asks for nothing. `was`: the same one come back, as hurt and as armed as it was. */
@@ -13057,7 +13090,7 @@ export function createSim({
       if (sim.boss) stepGuns(sim.boss, sim, dt, attacking(sim.boss), gateFightIo);
     }
     if (sim.gateWreck) stepThrown(sim.gateWreck, dt, gateFightIo); // (one of its warships still on her way as it broke)
-    if (sim.gateWreck && stepWreck(sim.gateWreck, dt)) emit({ type: 'greatgate', what: 'open', id: sim.gateWreck.id, pos: sim.gateWreck.flight.position.clone() });
+    if (sim.gateWreck && !sim.starwake?.wreck && stepWreck(sim.gateWreck, dt)) emit({ type: 'greatgate', what: 'open', id: sim.gateWreck.id, pos: sim.gateWreck.flight.position.clone() });
     if (sim.boss?.role === 'organ') stepSound(sim.boss, dt, soundIo);
     if (orphans.length > 0) stepOrphans();
     stepLines(sim.lines, dt, lineIo);

@@ -96,6 +96,7 @@ import { BATTLE_MIX } from './sim/battleroute.js';
 import { canRedraw, fitRelic, redraw } from './sim/storyrelics.js';
 import { BEACON_MIX, STANDOFF_MIX, STARWAKE_MIX, WATCH_MIX, WOUND_MIX } from './sim/storycard.js';
 import { darkAt } from './sim/starwakeending.js';
+import { NEEDLE } from './sim/starwakewreck.js';
 import { OBJECTIVES } from './sim/objectives.js';
 import { withCapital } from './sim/yourcapital.js';
 import { castFor, lineFor, toggleMate } from './sim/campaign.js';
@@ -580,6 +581,14 @@ function route(ev, cleared, arrivals) {
     case 'starwakeCasts': audio.mineArm(heard(ev.pos, FULL)); break;
     case 'starwakeRuns': audio.beam(0, heard(ev.pos, FULL)); break;
     case 'starwakeLoose': audio.seeker(0, heard(ev.pos, FULL)); break;
+    case 'starwakeWreck': // the breaking wreck's (starwakewreck.js): its thread, its wound, the jump it tears
+      if (ev.what === 'sews') audio.boost(true, heard(ev.pos, FULL));
+      else if (ev.what === 'tight') audio.boostTell(NEEDLE.shuts, heard(ev.pos, FULL));
+      else if (ev.what === 'cut') audio.mineArm(heard(ev.pos, FULL));
+      else if (ev.what === 'shut' || ev.what === 'tears') audio.torpedoRun(heard(ev.pos, FULL));
+      else if (ev.what === 'mends') audio.armsGear(heard(ev.pos, FULL));
+      else if (ev.what === 'sears') audio.hitYou(true);
+      break;
     case 'starwakeRam': audio.hitYou(true); break;
     case 'starwakeLight': audio.uncloak(); break;
     case 'starwakeClamp': if (ev.what === 'reaches') audio.boostTell(ev.lasts, heard(ev.pos, FULL)); else if (ev.what === 'holds') audio.hitYou(true); break;
@@ -905,7 +914,7 @@ function frame(dt, alpha, interval = null) {
     if (dock.isOpen) dock.setClock(model.timeLeft);
   }
   hud.setEntry(wash, base?.cloud);
-  if (sim.starwake && mode !== 'jump') hud.setJumpLight(darkAt(sim.mission.beaten), true); // you go aboard, and it ends, in the dark
+  if (sim.starwake && mode !== 'jump') hud.setJumpLight(Math.max(darkAt(sim.mission.beaten), sim.starwake.dark), true); // you go aboard, and it ends, in the dark
   else hud.setJumpLight(jump.look.light, jump.look.calm);
   if (events.some((e) => e.type === 'starwakeOver')) { hud.setJumpLight(0, true); debugDuel(); } // the last duel is over: its sector as it was (the story's end will stand here)
   if (probe) recordFrame(interval, performance.now() - t0, events);

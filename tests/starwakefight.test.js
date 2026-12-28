@@ -549,9 +549,10 @@ test('its lights in the last pass stay on the sides they stood on, however you r
   assert.ok(g.lights[1].on && was.length() > 10 && g.lights[1].position.distanceTo(was) < 1e-9);
 });
 
+// (in open dark: among the pieces of the wreck, before the jump, it has no cloak yet)
 test('a good pilot sees its cloak: hurt as hard as they hurt it, it goes unseen once in some two minutes at the least', () => {
   let cloaks = 0, secs = 0;
-  for (let seed = 1; seed <= 12; seed++) { const g = starwakeFight({ hands: 'good', seed, seconds: 150, invincible: true }); cloaks += g.answers.cloak; secs += g.seconds; }
+  for (let seed = 1; seed <= 12; seed++) { const g = starwakeFight({ hands: 'good', seed, seconds: 150, invincible: true, dark: true }); cloaks += g.answers.cloak; secs += g.seconds; }
   assert.ok(cloaks / (secs / 60) > 0.35, `${cloaks} in ${secs.toFixed(0)} s`);
 });
 
