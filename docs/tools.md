@@ -115,6 +115,8 @@ whole. Each tool's own header says more.
   ten, in seconds, for a change to its lines or odds (see that file); `tests/radiorepeat.test.js` holds the targets.
 - `node tests/tools/flightfight.mjs [--sizes 1,2,3,4,5] [--sectors 5,8,12] [--wings 0,3] [--sworn]`, `--log`, `--meet [--runs n]`: how
   a rival flight fights, a transcript of one, and how often runs meet one (see that file).
+- `node tests/tools/starwakefight.mjs [--hands weak,average,good,straight,far] [--each ships|guns|seconds] [--level 1-5] [--seeds N] [--saves] [--time 120]`: the last duel, the Starwake against you
+  (`src/sim/starwakefight.js`): how many fights each hand wins, how long they last, how often and why it boosts, what it answers with and what its guns take; `--saves`, how much its answers save it. For a change to it.
 - `node tests/tools/watchduel.mjs [--hands weak,average,good] [--sectors 8] [--each ships|guns] [--level 1-5] [--gun 1-5] [--seeds N]`: the story's duel with the old guard (`src/sim/lastwatch.js`): how many fights a weak,
   an average and a good hand win, how long they last and what he lands, by sector, ship or gun (`tests/watchduel.test.js` holds the terms). For a change to him.
 - `node tests/tools/duelfight.mjs [--n 24] [--side s] [--hands good|average|weak] [--roster 0-3] [--from 1] [--sworn]`, `--log

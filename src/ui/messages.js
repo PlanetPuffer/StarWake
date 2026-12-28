@@ -416,6 +416,7 @@ export function arrivalGoal(sim) {
   if (kind === 'wound') return 'KEEP THE SCRAPPERS OFF UNTIL THE WOUND CLOSES';
   if (kind === 'standoff') return 'KEEP THE ROGUES OFF BOTH SHIPS';
   if (kind === 'lastwatch') return 'BEAT THE OLD GUARD';
+  if (kind === 'starwake') return 'THE STARWAKE';
   if (kind === 'defend') return `HOLD THE STATION ${clock(DEFEND_TIME)}`;
   if (kind === 'intercept') return `STOP THE COURIER · ${clock(INTERCEPT_TIME)}`; // short: the courier's bar is beside it
   const n = sim.waveTotal - (sim.firstWave ?? 0); // after a jump trap, its first wave is behind you

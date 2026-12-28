@@ -2,8 +2,8 @@
 // stepBoost); here is when it presses it. It boosts for a reason and never else, keeps a third of its store for getting
 // away, and once spent flies without till half is back, its engines dim: that is your chance.
 
-/** Its store fills at this share of the pace yours would: some 13 seconds from empty. */
-export const REFILL = 0.35;
+/** Its store fills at this share of the pace yours would: some 30 seconds from empty. */
+export const REFILL = 0.15;
 /** The share kept for getting away; and once spent, how much must be back before it boosts again. */
 export const KEEPS = 1 / 3, BACK = 0.5;
 /** A boost begun lasts this long at the least, and a reason gone holds it no longer (s); it begins one, but to get away, no sooner than this after the last (s). */

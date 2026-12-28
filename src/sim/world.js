@@ -5119,7 +5119,7 @@ export function createSim({
    * with room for its largest size, HOSTILE_RANGE from the start, all from the hostile satellites' stream.
    */
   function placeHostile() {
-    const role = sector && !terrain ? planHostile(hostileRng, curve, plan.environment, sector.planet === true) : null;
+    const role = sector && !terrain && !starDuel ? planHostile(hostileRng, curve, plan.environment, sector.planet === true) : null;
     if (!role) return;
     for (let attempt = 0; attempt < 24; attempt++) {
       const p = randomUnit(hostileRng, new Vector3()).multiplyScalar(hostileRng.range(...HOSTILE_RANGE[role])).add(startPoint);
@@ -11252,15 +11252,15 @@ export function createSim({
   /** The Starwake ahead of you in an empty sector, its nose on you, and the last duel's own part of the sim (see starwakefight.js). */
   function standStarwake() {
     const at = forwardOf(player.flight.quaternion, new Vector3()).multiplyScalar(STAR_AHEAD).add(player.flight.position);
-    const { look = 11 } = STAR_PILOT, plan = planShip(createRng(look).fork('ship'), 'starwake', null, kitLoadout({ ...STAR_PILOT.kit, primary: 'pulse' }));
-    const foe = seatRival(STAR_PILOT, { shipId: 'starwake', look, plan, palette: starwakePalette(null) }, 1, at, lookRotation(at, player.flight.position, new Quaternion()));
+    const look = 11, plan = (primary, second) => planShip(createRng(look).fork('ship'), 'starwake', null, kitLoadout({ ...STAR_PILOT.kit, primary, secondaries: [second] }));
+    const foe = seatRival(STAR_PILOT, { shipId: 'starwake', look, plan: plan('pulse', 'seeker'), palette: starwakePalette(null) }, 1, at, lookRotation(at, player.flight.position, new Quaternion()));
     Object.assign(foe.dmg, { hull: STAR_HULL, hullMax: STAR_HULL, shield: 0, shieldMax: 0, regenRate: 0 });
     scaledParams(tuning, STAR_FLIES, foe.params);
     Object.assign(foe, { hitRadius: STAR_HIT, nature: { asks: false, calls: false }, cloaked: false, dim: false, line: null });
     foe.flying.dodge = null;
     const near = (o) => 1.6 * o.speed, flares = statsFor('flares', STAR_PILOT.kit.level);
     const fight = createStarwakeFight(sim, foe, {
-      emit, rng: createRng(seed).fork('the last duel'), answers: sector.starwakeAnswers,
+      emit, rng: createRng(seed).fork('the last duel'), answers: sector.starwakeAnswers, plan,
       burn: (share) => drain(player, share * tuning.playerHull, foe.id),
       hunted: () => missileOn(foe, near),
       flares: () => throwFlares(foe, flares, FLARE_COUNT) > 0,

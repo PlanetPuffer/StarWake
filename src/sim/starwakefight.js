@@ -23,7 +23,7 @@ export const PILOT = Object.freeze({
   kit: Object.freeze({ primary: 'pulse', secondaries: Object.freeze(['seeker']), module: null, shield: 'standard', level: 3 }),
 });
 /** Its hull; it hardens under heavy fire as a boss's does (staying.js), so no gun makes it short and none hopeless. It has no shield. */
-export const HULL = 4800, HARDENS = Object.freeze({ knee: 0.035, free: 0.01 });
+export const HULL = 5600, HARDENS = Object.freeze({ knee: 0.035, free: 0.01 });
 /** What multiplies the flight numbers of a stock ship: its own ship's, but for how fast its boost fills. */
 export const FLIES = Object.freeze({ speed: SHIPS.starwake.speed, turn: SHIPS.starwake.turn, boost: SHIPS.starwake.boost, boostSpeed: 1, boostRefill: REFILL });
 export const HIT = SHIPS.starwake.hit;
@@ -54,7 +54,7 @@ const BUCKETS = 12;
 
 /**
  * The duel in `sim` against `foe`, armed here. `io`: `emit`; `burn(share)` you lose that share of a stock ship's full hull; `hunted()` a
- * homing missile of yours is close on it; `flares()`; `leap(to)` and `clear(from, to)` its blink; `second(stats, shot)` fires its second gun, whether it could;
+ * homing missile of yours is close on it; `flares()`; `leap(to)` and `clear(from, to)` its blink; `plan(main, second)` its ship so armed; `second(stats, shot)` fires its second gun, whether it could;
  * `rng` its own stream; `answers`: the only ones it may give (a measurement's).
  */
 export function createStarwakeFight(sim, foe, io) {
@@ -86,7 +86,7 @@ export function createStarwakeFight(sim, foe, io) {
   function pick() {
     shown(habits, how);
     gun.next = { main: takeNext(left.main, how, 'main', rng, gun.main), second: takeNext(left.second, how, 'second', rng, gun.second) };
-    emit({ type: 'starwakeNext', id: foe.id, main: gun.next.main, second: gun.next.second });
+    emit({ type: 'starwakeNext', id: foe.id, plan: gun.next.plan = io.plan(gun.next.main, gun.next.second) }); // (its model is made while it comes)
   }
   /** Its mounts empty: what it held or wound up is called off. */
   function bare() {
@@ -95,11 +95,12 @@ export function createStarwakeFight(sim, foe, io) {
     foe.kit.primary = null;
     foe.kit.secondaries = [];
     foe.line = null;
-    s.emp = 0;
+    s.emp = foe.kit.empWind = 0;
     emit({ type: 'starwakeBare', id: foe.id, pos: f.position.clone() });
   }
   /** The new pair on its mounts, said in the comms. */
   function arm() {
+    foe.plan = gun.next.plan;
     Object.assign(gun, { main: gun.next.main, second: gun.next.second, next: null });
     foe.kit.primary = arms.main[gun.main];
     foe.kit.primary.ramp = 0;
@@ -108,6 +109,7 @@ export function createStarwakeFight(sim, foe, io) {
     resetSecondary(st);
     Object.assign(st, { charges: st.stats.charges, rechargeT: 0, wasHeld: false });
     Object.assign(s, { hold: CHANGE.fresh, trigger: 0, held: false });
+    emit({ type: 'refit', id: foe.id });
     emit({ type: 'starwakeArm', id: foe.id, main: gun.main, second: gun.second, pos: f.position.clone() });
     say(`${ITEMS[gun.main].name} · ${ITEMS[gun.second].name}`);
   }
@@ -154,10 +156,8 @@ export function createStarwakeFight(sim, foe, io) {
       rightOf(you.flight.quaternion, side);
       const near = side.dot(rel.copy(f.position).sub(you.flight.position)) >= 0 ? 1 : -1;
       for (const sign of [near, -near]) {
-        goal.copy(you.flight.position).addScaledVector(side, sign * BLINKS.aside).addScaledVector(yours, BLINKS.ahead);
-        const far = goal.distanceTo(f.position);
-        if (far > BLINKS.most) goal.sub(f.position).multiplyScalar(BLINKS.most / far).add(f.position);
-        if (far < 40 || !io.clear(f.position, goal)) continue;
+        goal.copy(f.position).addScaledVector(side, sign * BLINKS.aside);
+        if (!io.clear(f.position, goal)) continue;
         io.leap(goal);
         s.mode = 'fight';
         return true;
@@ -324,6 +324,7 @@ export function createStarwakeFight(sim, foe, io) {
         if (s.emp > 0) {
           if (!able) s.emp = 0;
           else held = (s.emp -= dt) <= 0;
+          foe.kit.empWind = Math.max(0, s.emp);
         } else if (bears && w.charges > 0) {
           s.emp = g.wind;
           emit({ type: 'empWind', id: foe.id, radius: w.stats.radius, wind: g.wind });
