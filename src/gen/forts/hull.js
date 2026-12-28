@@ -18,7 +18,8 @@ const ports = (k, s, a, b, n, { w = 0.22, h = 0.12, skip = (i) => i % 4 === 2 } 
 export function hull(k, style) {
   const belt = (w, top, bot) => style.belt.map(([x, y]) => [x * w, y > 0 ? y * top : y * -bot]), n = style.belt.length, deck = n - 1;
   const h = loft(k, [[-9.2, 3.15, 1.75, -2.3], [-4.6, 3.75, 1.9, -2.5], [4.8, 3.75, 1.9, -2.5], [9.6, 3.1, 1.8, -2.1], [12.2, 2.3, 1.3, -1.3]].map(([z, w, t, b]) => row(z, belt(w, t, b))), { ends: ['soot', 'dark'], paint: (b, j) => (style.waist.includes(Math.min(j, 2 * n - 2 - j)) ? 'dark' : 'body') });
-  clad(k, h, style, { salt: 3, size: 1.35, over: (b, j) => j !== 2 * n - 1 && !style.waist.includes(Math.min(j, 2 * n - 2 - j)) && !(j === deck && b === 1), accent: (b, j, u, v, nu, nv) => style.sash(b, Math.min(j, 2 * n - 2 - j) === n - 2, v / nv) });
+  clad(k, h, style, { // (but where its wings' roots cover it)
+     salt: 3, size: 1.35, over: (b, j) => j !== 2 * n - 1 && !style.waist.includes(Math.min(j, 2 * n - 2 - j)) && !(j === deck && b === 1) && !(b === 1 && Math.min(j, 2 * n - 2 - j) === 3), accent: (b, j, u, v, nu, nv) => style.sash(b, Math.min(j, 2 * n - 2 - j) === n - 2, v / nv) });
   const keel = (w, y0, y1) => style.keel.map(([x, y]) => [x * w, y1 + (y0 - y1) * y]);
   const d = loft(k, [[-8.7, 1.3, -1.8, -2.7], [-6.2, 2.4, -1.9, -5.0], [-3.0, 2.85, -2.0, -6.1], [4.2, 2.85, -2.0, -6.1], [6.6, 2.1, -1.9, -5.3], [11.2, 0.9, -1.5, -2.8]].map(([z, w, a, b]) => row(z, keel(w, a, b))), { ends: ['dark', 'dark'], paint: (b, j) => (b === 2 && j % 2 ? 'patch' : 'body') });
   const m = 2 * style.keel.length;
@@ -60,10 +61,13 @@ export function jaws(k, rig, style) {
     }
     for (let i = 0; i < 3; i++) block(k, [0.7, 0.05, 0.5], [0, style.floor(-10 - i * 1.3), -10 - i * 1.3], { paint: i % 2 ? 'dark' : 'accent' });
   });
-  // The hangar behind: a black mouth in the hull, its door's frame, and two lit bays.
+  // The hangar behind: a black mouth in the hull, its doors' frame, a strip of light over each, and a fighter's worth of deck between.
   block(k, [4.7, 1.9, 0.3], [0, -1.0, -9.22], { paint: 'soot' });
-  for (const s of SIDES) { block(k, [0.3, 2.0, 0.4], [s * 2.35, -1.05, -9.36], { paint: 'dark' }); rig.act('jaws', {}, () => block(k, [1.5, 0.9, 0.2], [s * 1.1, -0.62, -9.4], { paint: 'lamp' })); }
-  block(k, [0.26, 1.9, 0.4], [0, -1.0, -9.36], { paint: 'dark' });
+  for (const x of [-2.35, 0, 2.35]) block(k, [0.28, 1.95, 0.42], [x, -1.0, -9.36], { paint: 'patch' });
+  for (const s of SIDES) {
+    rig.act('jaws', {}, () => { block(k, [1.6, 0.14, 0.24], [s * 1.18, 0.5, -9.42], { paint: 'lamp' }); block(k, [0.1, 1.1, 0.24], [s * 2.02, -0.85, -9.42], { paint: 'lamp' }); });
+    for (const y of [-0.9, -0.5, -0.1]) block(k, [1.5, 0.1, 0.2], [s * 1.18, y, -9.4], { paint: 'dark' });
+  }
 }
 
 /** What carries the fans: a root each side in two decks, a cheek before the front fan, a heel behind the aft one, and between them the outer keep with its gun. */
@@ -84,7 +88,7 @@ export function wings(k, style) {
     const b = up(keep, [[-2.3, 0.55], [-1.4, 0.9], [0.2, 1], [1.05, 0.93]]);
     clad(k, b, style, { salt: 91, over: (e, j) => j > 0 && j < 4 && e > 0, size: 1.05 });
     stack(k, [level(1.0, ngon(style.round, 1.5), s * 11.7, 0.9), level(1.5, ngon(style.round, 1.28), s * 11.7, 0.9)], { paint: 'patch', ends: [null, 'dark'] });
-    ports(k, s, [13.36, -0.5, -0.4], [13.42, -0.5, 1.8], 5);
+    ports(k, s, [13.15, -0.5, -0.4], [13.27, -0.5, 1.8], 5);
     rail(k, [[s * 8.9, 1.06, 2.5], [s * 11.2, 1.06, 3.4], [s * 12.9, 1.06, 2.4]]);
     k.detail(() => { for (const z of [-0.95, -0.7, 2.7, 2.95]) pipe(k, [s * 3.0, 1.42, z], [s * 6.3, 1.34, z * 0.8 + 0.2], 0.09, { n: 5, paint: 'metal' }); });
     k.detail(() => { block(k, [0.7, 0.34, 0.5], [s * 5.5, 1.34, -0.1], { paint: 'dark', top: [0.8, 0.8] }); });
@@ -105,14 +109,12 @@ function brace(k, s, [ax, ay, az], [bx, by, bz], style) {
 /** The castle: three decks up from the hull's back, each stepped in from the one below, and a bridge wider than its neck. */
 export function castle(k, rig, style) {
   const { deck } = style, tier = (rows, o) => stack(k, rows.map(([y, w, z0, z1, c]) => [y, deck(w, z0, z1, c)]), { ends: [null, 'dark'], paint: 'body', ...o }), n = deck(1, 0, 1, 0.1).length;
-  const roof = (y, w, z0, z1, o) => dress(k, [[-w / 2, y, z0], [-w / 2, y, z1], [w / 2, y, z1], [w / 2, y, z0]], style, { rise: 0.7, ...o });
   const a = tier([[1.6, 5.7, -4.9, 9.9, 0.9], [2.7, 5.4, -4.6, 9.5, 0.9], [3.1, 4.8, -4.2, 9.2, 0.8]]);
   clad(k, a, style, { salt: 101 });
-  roof(3.1, 4.2, 0.0 - 0.05, 9.0, { salt: 107 }); roof(3.1, 4.0, -4.0, -3.4, { salt: 109 });
   const b = tier([[3.1, 4.3, -0.2, 9.0, 0.7], [4.2, 3.9, 0.2, 8.7, 0.7], [4.5, 3.4, 0.6, 8.4, 0.6]]);
   clad(k, b, style, { salt: 113 });
   const c = tier([[4.5, 2.9, 2.3, 8.0, 0.55], [6.2, 2.4, 2.9, 7.4, 0.5]]);
-  clad(k, c, style, { salt: 127, size: 0.9, accent: (e, j, u, v, nu, nv) => j === 0 && v === nv - 1 || !style.lapped && v === nv - 1 });
+  clad(k, c, style, { salt: 127, size: 0.9, accent: (e, j, u, v, nu, nv) => j === 0 && v === nv - 1 && style.lapped });
   style.bridge(k);
   for (const s of SIDES) {
     ports(k, s, [2.8, 2.25, -3.2], [2.8, 2.25, 8.4], 16, { skip: (i) => i % 4 === 2 || (i > 4 && i < 8) });

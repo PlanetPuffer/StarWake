@@ -25,7 +25,7 @@ export function dress(k, q, style, { size = 1, salt = 0, accent = null, rise = 1
       const a = Math.max(gu, u / nu + off + gu / 2), b = Math.min(1 - gu, (u + 1) / nu + off - gu / 2);
       if ((b - a) * wide < 0.24) continue;
       const h = hash(salt + u * 3.1, v * 7.7 + salt), lit = accent?.(u, v, nu, nv);
-      plate(k, q, [a, b], [(v + 0) / nv + gv * 0.7, (v + 1) / nv - gv * 0.7], { rise: style.rise * rise * (0.6 + 0.8 * h), slope: 0.05, paint: lit ? 'accent' : paints[Math.floor(h * paints.length)] });
+      plate(k, q, [a, b], [v / nv + gv * 0.7, (v + 1) / nv - gv * 0.7], { rise: style.rise * rise * (0.6 + 0.8 * h), slope: 0.05, paint: lit ? 'accent' : paints[Math.floor(h * paints.length)] });
     }
   }
 }
@@ -87,8 +87,7 @@ export function rack(k, rig, name, [x, y, z], style) {
     stack(k, [level(y + 0.42, ngon(6, 0.18), ...c), level(y + 0.86, ngon(6, 0.18), ...c), level(y + 1.08, ngon(6, 0.03), ...c)], { paint: (b) => (b ? 'accent' : 'flesh'), ends: [null, 'accent'] });
   });
   for (const s of SIDES) rig.act(name, { how: 'turn', hinge: [x + s * 0.64, y + 0.82, z], axis: [0, 0, -s], turn: 1.85 }, () => {
-    const lid = solid(k, [[[0, 0.82, -L], [s * 0.64, 0.82, -L], [s * 0.64, 0.82, L], [0, 0.82, L]], [[0, 1.02, -L + 0.05], [s * 0.54, 0.97, -L + 0.05], [s * 0.54, 0.97, L - 0.05], [0, 1.02, L - 0.05]]].map((r) => r.map(([a, b, c]) => [a + x, b + y, c + z])), { paint: 'body', ends: ['dark', 'body'] });
-    void lid;
+    solid(k, [[[0, 0.82, -L], [s * 0.64, 0.82, -L], [s * 0.64, 0.82, L], [0, 0.82, L]], [[0, 1.02, -L + 0.05], [s * 0.54, 0.97, -L + 0.05], [s * 0.54, 0.97, L - 0.05], [0, 1.02, L - 0.05]]].map((r) => r.map(([a, b, c]) => [a + x, b + y, c + z])), { paint: 'body', ends: ['dark', 'body'] });
     block(k, [0.07, 0.04, L * 1.8], [x + s * 0.07, y + 0.8, z], { paint: 'lamp' });
     for (let i = 0; i < 2; i++) block(k, [0.3, 0.05, 0.3], [x + s * 0.3, y + 0.99, z - 0.5 + i], { paint: style.lapped ? 'patch' : 'accent' });
   });
@@ -162,7 +161,7 @@ export function fan(k, rig, f, style) {
   const TIP = { turn: [0, 0, 0] }, SPIN = { turn: [0, 0, 0] }, w = r / 3.8;
   rig.act(name, {}, () => joint(k, at, ({ fittings }) => { TIP.turn[0] = -Math.max(-0.32, Math.min(0.32, fittings[name].pitch)); TIP.turn[2] = -s * 0.3 * fittings[name].open; return TIP; }, () => {
     arc(k, at, 0, TAU, k.fine ? 14 : 10, [[r - 0.4, -0.34], [r - 0.2, -0.34], [r - 0.2, 0.34], [r - 0.4, 0.34]], { paint: 'accent', ends: [null, null] });
-    for (const a of [0, Math.PI]) pipe(k, polar(a, r - 0.4, 0, at), polar(a, r + 0.12, 0, at), 0.24, { n: 7, paint: 'metal', ends: [true, true] });
+    for (const a of [0, Math.PI]) pipe(k, polar(a, r - 0.4, 0, at), polar(a, r + 0.12, 0, at), 0.24, { n: 5, paint: 'metal', ends: [true, true] });
     k.detail(() => { for (let i = 0; i < 3; i++) { // three arms hold its hub from below
       const a = (i / 3) * TAU + 0.4;
       beam(k, [polar(a, r - 0.3, -0.5, at), polar(a, r * 0.55, -0.85, at), polar(a, 0.5, -0.8, at)], [[0.3, 0.3], [0.36, 0.34], [0.5, 0.46]], { paint: 'body', side: [Math.cos(a), 0, Math.sin(a)] });
@@ -183,8 +182,8 @@ export function fan(k, rig, f, style) {
   rig.act(name, { when: 'gone' }, () => {
     for (let i = 0; i < 2; i++) { const a = mid + Math.PI - 0.5 + i; beam(k, [polar(a, r + 0.1, -0.5, at), polar(a, 0.4, -0.9, at)], [[0.34, 0.26], [0.5, 0.4]], { paint: 'dark', side: [Math.cos(a), 0, Math.sin(a)] }); }
     arc(k, at, mid + half + 0.1, mid + TAU - half - 0.1, 8, [[r - 0.12, -1.3], [r + 0.02, -1.4], [r + 0.02, 0.9], [r - 0.12, 0.7]], { paint: 'soot', ends: ['soot', 'soot'] });
-    for (let i = 0; i < 9; i++) { const a = mid + half + 0.35 + i * 0.44, y = -0.9 + 1.3 * hash(i, 4); arc(k, at, a, a + 0.1 + 0.16 * hash(i, 7), 1, [[r - 0.16, y], [r - 0.1, y], [r - 0.1, y + 0.2], [r - 0.16, y + 0.12]], { paint: 'lamp', ends: ['soot', 'soot'] }); } // its inside still burning
+    for (let i = 0; i < 4; i++) { const a = mid + half + 0.4 + i * 0.95, y = -0.9 + 1.3 * hash(i, 4); arc(k, at, a, a + 0.12 + 0.2 * hash(i, 7), 1, [[r - 0.16, y], [r - 0.1, y], [r - 0.1, y + 0.2], [r - 0.16, y + 0.12]], { paint: 'lamp', ends: ['soot', 'soot'] }); } // its inside still burning
     stack(k, [[-1.6, 0.5], [-0.9, 0.8], [-0.1, 0.62]].map(([y, q]) => level(at[1] + y, ngon(9, q), at[0] + y * 0.2, at[2])), { paint: 'soot', ends: ['soot', 'soot'] });
-    k.detail(() => { for (const [a, l] of [[mid + 2.6, 0.55], [mid - 2.3, 0.75], [mid + 0.3, 0.4]]) beam(k, [polar(a, 0.5, -0.4, at), polar(a, r * l, -0.6, at), polar(a + 0.2, r * l * 1.25, -1.5, at)], [[0.7, 0.18], [1.1, 0.12], [0.5, 0.06]], { paint: 'dark', side: [Math.cos(a), 0.5, Math.sin(a)] }); });
+    k.detail(() => { for (const [a, l] of [[mid + 2.6, 0.55], [mid - 2.3, 0.75]]) beam(k, [polar(a, 0.5, -0.4, at), polar(a, r * l, -0.6, at), polar(a + 0.2, r * l * 1.25, -1.5, at)], [[0.7, 0.18], [1.1, 0.12], [0.5, 0.06]], { paint: 'dark', side: [Math.cos(a), 0.5, Math.sin(a)] }); });
   });
 }

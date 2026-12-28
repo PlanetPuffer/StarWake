@@ -4,16 +4,16 @@
 // strakes, a visor for a bridge, broad rounded tails. `FORTS[side]` is a design for render/warship.js.
 import { FORT, pieceOf } from '../fortplan.js';
 import { TAU, beam, block, ngon, pipe, rect, slab, solid, stack } from '../shipkit/groundparts.js';
-import { LOOK, SIDES, UNIT, WALKER_PAINTS, burns, funnel, lights, missileHatch, plate, units, withFar } from '../walkers/shared.js';
-import { arc, belly, clad, dress, fan, flak, gun, level, polar, rack } from './parts.js';
+import { LOOK, SIDES, UNIT, WALKER_PAINTS, burns, funnel, missileHatch, plate, units, withFar } from '../walkers/shared.js';
+import { belly, clad, dress, fan, flak, gun, level, rack } from './parts.js';
 import { castle, hull, jaws, stern, wings } from './hull.js';
 
 const deckAt = (w, z0, z1, line) => line.map(([x, z]) => [x, z + (z0 + z1) / 2]);
 /** A deck's outline with its corners rounded off, `c` round, in three pieces each. */
-const soft = (w, d, c) => [[1, -1], [1, 1], [-1, 1], [-1, -1]].flatMap(([sx, sz], i) => [0, 1, 2, 3].map((j) => { const a = (i - 1 + 1) * (TAU / 4) + (j / 3) * (TAU / 4); return [sx * (w / 2 - c) + Math.sin(a) * c, sz * (d / 2 - c) - Math.cos(a) * c]; }));
+const soft = (w, d, c) => [[1, -1], [1, 1], [-1, 1], [-1, -1]].flatMap(([sx, sz], i) => [0, 1, 2, 3].map((j) => { const a = i * (TAU / 4) + (j / 3) * (TAU / 4); return [sx * (w / 2 - c) + Math.sin(a) * c, sz * (d / 2 - c) - Math.cos(a) * c]; }));
 
 const HEGEMONY = {
-  round: 12, tile: [2.0, 1.3], gap: 0.07, rise: 0.075, lapped: true, quilt: ['body', 'body', 'patch', 'body', 'body', 'flesh', 'patch'], number: [4, 1], petals: 6, blades: 9, chord: [0.7, 1.35, 1.15],
+  round: 12, tile: [2.15, 1.45], gap: 0.07, rise: 0.075, lapped: true, quilt: ['body', 'body', 'patch', 'body', 'body', 'flesh', 'patch'], number: [4, 1], petals: 6, blades: 9, chord: [0.7, 1.35, 1.15],
   belt: [[0.5, -1], [0.92, -0.72], [1, -0.12], [1, 0.34], [0.9, 0.78], [0.68, 1]], waist: [2], keel: [[0.42, 0], [0.9, 0.3], [1, 0.72], [0.9, 1]],
   sash: (b, shoulder, t) => shoulder && b === 2 && t === 0, pipes: [-0.4, -0.12, 0.16],
   duct: (r) => [[r, -2.0], [r + 0.5, -2.45], [r + 1.2, -1.75], [r + 1.45, -0.1], [r + 1.2, 1.0], [r + 0.5, 1.55], [r, 1.25]], ductPaint: (i, j) => (j === 6 || j === 0 ? 'dark' : j === 5 ? 'metal' : 'body'), ductSkin: [2, 3, 4], flash: (b, m, outer) => outer && b === 1,
@@ -23,7 +23,7 @@ const HEGEMONY = {
   brow: (b) => (u, v) => b === 0 && v === 0,
   crest(k) { for (const s of SIDES) solid(k, [[[s * 0.1, 1.5, -12.3], [s * 0.7, 1.45, -12.3], [s * 0.7, 1.9, -9.6], [s * 0.1, 1.95, -9.6]], [[s * 0.2, 1.75, -11.9], [s * 0.56, 1.7, -11.9], [s * 0.6, 2.35, -9.7], [s * 0.16, 2.4, -9.7]]], { paint: 'patch', ends: [null, 'body'] }); }, // two strakes of armour on its brow
   skeg(k) {
-    const f = slab(k, [[6.0, -4.9], [8.2, -7.2], [10.6, -6.8], [11.6, -2.6]], -0.28, 0.28, { paint: 'dark' }); void f;
+    slab(k, [[6.0, -4.9], [8.2, -7.2], [10.6, -6.8], [11.6, -2.6]], -0.28, 0.28, { paint: 'dark' });
     for (const s of SIDES) dress(k, [[s * 0.29, -5.0, 6.4], [s * 0.29, -7.0, 8.3], [s * 0.29, -6.6, 10.5], [s * 0.29, -3.0, 11.3]][s > 0 ? 'slice' : 'toReversed'](), HEGEMONY, { salt: 41, size: 0.8 });
     const c = stack(k, [level(-6.9, rect(1.5, 2.2, 0.4), 0, -4.3), level(-5.2, rect(2.8, 3.4, 0.6), 0, -4.0)], { paint: 'body', ends: ['dark', null] }); clad(k, c, HEGEMONY, { salt: 45, size: 0.7 }); // a chin before its belly
   },
@@ -54,7 +54,7 @@ const COMPACT = {
   jawTaper: [0.62, 0.62], floor: (z) => (z > -12.4 ? -1.36 : -1.36 + (-12.4 - z) * 0.4),
   upper: [[-14.0, 1.7, 0.1, 0.42], [-13.3, 2.3, 0.3, 1.0], [-12.0, 2.75, 0.62, 1.55], [-9.2, 2.95, 0.95, 2.0]], lower: [[-14.3, 1.6, -0.55, -0.8], [-13.5, 2.3, -0.95, -1.45], [-12.0, 2.75, -1.4, -2.2], [-9.2, 2.95, -1.45, -2.75]],
   brow: (b) => (u, v, nu) => nu > 2 && u === 1 && b < 3,
-  crest(k) { const c = stack(k, [level(1.5, ngon(12, 0.8, 1, 1.3), 0, -10.4), level(1.95, ngon(12, 0.76, 1, 1.3), 0, -10.4), level(2.22, ngon(12, 0.4, 1, 1.3), 0, -10.4)], { paint: (b) => (b ? 'body' : 'dark'), ends: [null, 'mark'] }); void c; }, // a dome that listens
+  crest(k) { stack(k, [level(1.5, ngon(12, 0.8, 1, 1.3), 0, -10.4), level(1.95, ngon(12, 0.76, 1, 1.3), 0, -10.4), level(2.22, ngon(12, 0.4, 1, 1.3), 0, -10.4)], { paint: (b) => (b ? 'body' : 'dark'), ends: [null, 'mark'] }); }, // a dome that listens
   skeg(k) {
     for (const s of SIDES) solid(k, [[[s * 0.4, -4.4, 6.0], [s * 0.9, -4.2, 6.0], [s * 0.8, -2.6, 11.0], [s * 0.4, -2.7, 11.0]], [[s * 1.3, -6.5, 7.8], [s * 1.7, -6.4, 7.8], [s * 1.6, -6.0, 10.8], [s * 1.25, -6.1, 10.8]]], { paint: 'body', ends: [null, 'accent'] }); // two broad blunt keels
     stack(k, [level(-6.8, ngon(12, 0.7, 1, 1.3), 0, -4.3), level(-6.4, ngon(12, 1.25, 1, 1.3), 0, -4.2), level(-5.2, ngon(12, 1.6, 1, 1.35), 0, -4.0)], { paint: (b) => (b ? 'body' : 'glass'), ends: ['glass', null] }); // an eye under its chin
@@ -72,7 +72,7 @@ const COMPACT = {
     for (let i = 0; i < 3; i++) block(k, [0.7, 0.08, 0.06], [s * 1.0, 4.62 + i * 0.22, 9.03], { paint: 'vein' });
   },
   fin(k, s) { // broad tails, their corners taken off, canted out
-    const line = (x, out) => [[x, 1.1, 7.6], [x, 0.7, 12.4], [x + out * 0.55, 2.4, 13.4], [x + out, 3.8, 13.3], [x + out * 1.06, 4.1, 12.6], [x + out * 0.95, 3.7, 11.2], [x + out * 0.5, 2.3, 9.2]];
+    const line = (x, out) => [[1.1, 7.6], [0.7, 12.4], [2.4, 13.4], [3.8, 13.3], [4.1, 12.6], [3.7, 11.2], [2.3, 9.2]].map(([y, z]) => [x + out * 0.36 * (y - 1.1), y, z]);
     solid(k, [line(s * 2.35, s * 1.0), line(s * 2.75, s * 1.0)], { paint: 'body', ends: ['body', 'body'] });
     for (const e of [2.33, 2.77]) { const q = line(s * e, s * 1.0), band = [q[2], q[3], q[4], q[5]]; plate(k, (e > 2.5) === s > 0 ? band : band.toReversed(), [0.06, 0.94], [0.1, 0.9], { paint: 'accent', rise: 0.05 }); }
   },
@@ -124,4 +124,3 @@ const design = (side) => {
 };
 /** Its design by navy. */
 export const FORTS = Object.freeze({ hegemony: design('hegemony'), compact: design('compact') });
-void arc; void polar; void lights;

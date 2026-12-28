@@ -2,6 +2,7 @@
 // convoy's vehicles and a great walker. What stands still is drawn into the land's own picture till it falls; what moves is laid as thick lines.
 import { Vector3 } from 'three';
 import { forwardOf } from '../sim/flight.js';
+import { FORT } from '../gen/fortplan.js';
 import { LINE, LINES } from './groundshade.js';
 
 const STIRS = 0.5;  // a target that has moved this far since it was drawn into the land's picture is one that drives…
@@ -66,6 +67,15 @@ export function diverLines({ body: { flight: { position: p } }, place }, out) {
 }
 const DIVER_CASTS = [[-104, 4, 104, 4, 11], [-14, 12, -10, 36, 6]]; // along it and up from its waterline, to the same, and half how wide
 
+/** …and of the sky fortress `it` (sim/fort.js): its hull, and each of its fans as it hangs. */
+export function fortLines({ body: { flight: { position: p, quaternion } }, fans }, out) {
+  let count = 0;
+  const line = (a, b, wide) => { for (const v of [a, b]) { _f.fromArray(v).applyQuaternion(quaternion).add(p).toArray(out, count * LINE + (v === a ? 0 : 3)); } out[count * LINE + 6] = wide; out[count++ * LINE + 7] = DARK; };
+  line([0, 0, -118], [0, 0, 102], 30);
+  FORT.fans.forEach(({ at: [x, y, z], r, side }, i) => { if (fans[i].alive) line([x - side, y, z], [x + side, y, z], r + 13); });
+  return count;
+}
+
 /** Whether `e` stands over the ground now: a pop-up gun is under it but to fire. */
 const stands = (e) => e.role !== 'popup' || e.ai.up > 0.5;
 
@@ -105,7 +115,7 @@ export function createShadowCasters(sim, shade, meshOf, standing = []) {
   return {
     sync(quality) {
       if (quality === 'low') return;
-      const { walker, diver } = sim, you = sim.player.flight.position;
+      const { walker, diver, fort } = sim, you = sim.player.flight.position;
       for (const b of built) if (b.mesh.geometry !== b.shape) { b.lift?.(); b.shape = b.mesh.geometry; b.lift = shade.cast(b.mesh); }
       for (const [e, { lift }] of known) if (!e.alive || e.hidden) { lift?.(); known.delete(e); }
       moving.length = 0;
@@ -114,6 +124,7 @@ export function createShadowCasters(sim, shade, meshOf, standing = []) {
       let mid = null;
       if (walker && off(you, walker.gait.pos[0], walker.gait.pos[2]) < SEEN) { count = walkerLines(walker, lines); mid = { x: lines[0], z: lines[2] }; }
       else if (diver && !diver.under && diver.mode !== 'dead' && off(you, diver.body.flight.position.x, diver.body.flight.position.z) < SEEN) { count = diverLines(diver, lines); mid = diver.body.flight.position; }
+      else if (fort && fort.mode !== 'dead' && off(you, fort.body.flight.position.x, fort.body.flight.position.z) < SEEN) { count = fortLines(fort, lines); mid = fort.body.flight.position; }
       else for (const { flight: { position: p } } of moving) if (!mid || off(p, you.x, you.z) < off(mid, you.x, you.z)) mid = p;
       for (const e of moving) if (count < LINES && off(e.flight.position, mid.x, mid.z) < TOGETHER) vehicle(e, count++);
     },
