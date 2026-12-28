@@ -150,7 +150,7 @@ whole. Each tool's own header says more.
 - `npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--mb n] [--html x.html]`: **every film of the game**, from a
   file that holds only its scenes (all in `scripts/film/scenes/`, each named for what it shows; what a scene may use is
   `scripts/film/kit.js`: `inShip(ship, kit)` before `sector()` puts you in any ship you can fly, armed as you say; a scene's `up` is the
-  way up in the picture). `--stills` first: three pictures a scene on one sheet, in half a minute. The film is 1280x720, 60 fps,
+  way up in the picture). `--stills` first: three pictures a scene on one sheet, in half a minute. `--at 0.1,0.5,0.9`: at those shares of each scene instead; `--zoom n`: nearer. The film is 1280x720, 60 fps,
   under 20 MB, with a sheet of its frames beside it. See `scripts/film/film.mjs`. Film and round end a Chrome that stalls, try once more and then fail by name
   (`scripts/chrome.mjs`; `STARWAKE_WAIT_SCALE` stretches the limits).
 - `npm run round -- <design file> <out folder> [--film]`: **a design round for the owner** from rough kit models: one sheet (each

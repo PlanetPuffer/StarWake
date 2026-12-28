@@ -591,7 +591,7 @@ the door: there the hull about you fills the view and a fire is a sheet across i
 ### The duel, step 1, first half: in open dark
 
 Reached only by Tab+PgDn, the film and the measuring tool; nothing of it is in any run. `src/sim/starwakefight.js` its mind, `starwakeguns.js` its guns, `starwakeboost.js` its boost, `starwakeanswers.js` its answers.
-**In:** its flight, wake, eighteen guns by turns, boost, and the cloak, blink and flares. **Not in, the next PR:** the ghost, the dash, the last pass, the ending, the other answers; until then it stops with its engines out, and a gate opens.
+**In:** its flight, wake, eighteen guns by turns, boost, and the cloak, blink and flares. The ghost, the dash, the last pass, the ending and the other answers are the second half, below.
 
 **Rulings.**
 - *Your own weapon code.* Its guns are `createPrimary` and `createSecondary` at level 3, fired by the world's `fireKit` and `fireSecondary`; only harm, pace and warning are its own. Harm is of 100, a stock hull, whatever the sector. Four things those functions could not do for an enemy were added there: two seekers at once, a mortar that is there in 1.6 s with its ring, a lance along the line it has shown, spores that eat at you.
@@ -605,3 +605,18 @@ Reached only by Tab+PgDn, the film and the measuring tool; nothing of it is in a
 **Measured** (30 fights a hand, a Wayfarer with pulse and seeker, level 3 of 5; `tests/tools/starwakefight.mjs`), for the owner to judge, with no target set: a weak hand wins 1, an average one 9, a good one 16. A win takes some 3 minutes, a loss comes after some 80 to 90 s. Flying straight or hanging far off wins none.
 It boosts some 6 times a minute: off your tail 2.5, to be before you 1.5, after you 1.4, round behind you 0.5; its store is spent 9% of the time. Its answers save it 15%.
 With a good hand every ship wins 4 to 8 of 10. By main gun it is 6 to 8 of 10 for pulse, needles and acid, 3 for the scatter gun, 1 or 2 for the rail, arc, beam and mass driver, and none for the ricochet: ten fights each, so rough, and taken before the last fixes. Open, for when the ending is in.
+
+### The duel, step 1, second half: its great attacks, its other answers, the ending
+
+Still only Tab+PgDn, the film and the measuring tool. `src/sim/starwakegreat.js` the dash, its light and the last pass; `starwakeending.js` the ending; `src/render/starwakearms.js` and `starwakelights.js` how they look. This part stands over the first half's where they differ.
+**Not in:** the wreck, the jump, the rounds at the end of the road, Communion, the violet ship.
+
+**Rulings.**
+- *Its size* is 1.5 times its model, so that it reads as a ship at the distance it fights at; its hull has a light of its own (`starwakeFoePalette`) and a warm rim, and its wake is thinner near it and near you.
+- *The dash* starts from about 195, not 250, only from before you and never nearer than 130; stunned in it, it breaks it off. Its sign is 0.95 s, light running out along its wings.
+- *Its light* flies the pass as you saw it, about you as you fly now, and turns after you. On the very line it first flew, that line lay far behind you: it was on your screen 4% of its time.
+- *It fires from behind* only at a pilot who flies on and leaves it no way to get before him.
+- *The last pass* comes from before you; whoever keeps it from there for 9 s has it from wherever it is, with its whole sign. Its lights keep the sides they stood on as the sign began, however you roll. Your death ends it, unwon.
+- *Its answers:* all but the cloak come from the start, though "At first, little" has only two before the jump: this duel has no jump. To be looked at again when the jump is built. Countdowns are the table's again (cloak 25 s, blink 16, flares 14); the cloak comes at 3.5% of its hull in 3 s.
+- *Its hull* is 6,000, and hardens sooner under heavy fire (`HARDENS`), so that no gun of yours melts it.
+- *The ending:* it stops, shuts its plates and opens its canopy; in a moment's dark you are aboard, and fly out along nine beacons, all on one side. Then dark, and the plain sector again. No gate opens. From the moment it stops nothing leaves either ship: your modules, ability and consumables are off too.
