@@ -115,9 +115,9 @@ const FIELD_BLAST = 3.5; // the first of an airfield's blasts, over the rest tha
 const DIM = 0.22; // how much of its engines' flame is left the Starwake with its boost spent
 const TURRETS = Object.freeze(Array.from({ length: 12 }, (_, i) => `turret${i}`)); // its guns on their mounts, by name
 const LANDER_BLAST = 16; // a dropship over your base: its hull stays to fall and burn, seen, not hidden in a flash as wide as it is
-const FALLS_BLAST = 0.25; // of its size, the blast of one that burns on as it falls over a battle
+const FALLS_BLAST = 2; // the blast of a ship shot down over a battle, which burns on as it falls: its light is some 20 wide
 const FLAK_HEART = Object.freeze({ yours: new THREE.Color(0.5, 0.95, 2.4), theirs: new THREE.Color(2.6, 1.1, 0.3) }); // what a flak burst's middle glows in over a battle
-const WAR_BLAST = 3; // a vehicle's between two armies: four or five go up a minute, and the earth with each (render/groundwar.js)
+const WAR_BLAST = 3; // the most of a vehicle's between two armies: four or five go up a minute, and the earth with each (render/groundwar.js)
 const FUME_UP = new THREE.Vector3(0, 1, 0); // a ship your spit burns fumes all round (a flung sphere's axis)…
 const CLING_EVERY = 0.3;  // a boss's acid on you fumes this often, seconds, while it lasts…
 const CLING_DROPS = 6;    // …this many droplets
@@ -829,7 +829,7 @@ export function* buildActors(sim, root, shade = null) {
         }
         const size = ev.role === 'airfield' ? FIELD_BLAST : entry?.whole ? Math.min(ev.size, ev.role === 'frame' ? FRAME_BLAST : FITTING_BLAST) : entry?.ship.lander ? LANDER_BLAST : ev.role === 'vehicle' && sim.groundFight?.places ? Math.min(ev.size, WAR_BLAST) : ev.role === 'commanddrone' && sim.boss?.alive ? Math.min(ev.size, COMMAND_BLAST) : ev.size; // the last of them goes up as a boss does
         if (ev.wreck?.falls) { // over a battle, where they go down one after another and burn on as they fall: a burst about as large as the ship, and no ring
-          effects.explosion(ev.pos, Math.max(1, size * FALLS_BLAST));
+          effects.explosion(ev.pos, FALLS_BLAST);
           break;
         }
         effects.explosion(ev.pos, Math.max(1, size * 0.6));
