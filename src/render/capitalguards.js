@@ -95,7 +95,7 @@ export function createCapitalGuards(root, larger = {}) {
     },
     sync(capitals, alpha = 1) {
       seen.clear();
-      for (const cap of capitals) for (const list of [cap.guards, cap.crew]) for (const g of list) {
+      for (const cap of capitals) for (const list of [cap.guards, cap.crew]) if (list) for (const g of list) {
         if (!g.alive) continue;
         seen.add(g);
         if (!drawn.has(g)) {

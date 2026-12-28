@@ -5553,6 +5553,27 @@ export const SCENARIOS = {
       ];
     },
   },
+  groundcrawlers: {
+    describe: "The two armies' command crawlers (Tab+PgUp at sector 8; --gpu --sheet --sector 8): theirs with its guard from 150 up, close from the front and the side, its flares, its parts gone, its smoke and its end, then yours",
+    sheet: { columns: 2, kb: 1000 },
+    steps: ({ side, sector }) => {
+      // From `ahead`, `aside` and `up` of crawler `n` (0 yours), looking at its middle, `then` done to it first.
+      const at = (n, ahead, aside, up, then = '') => ({ call: `(() => { const sw = starwake, { sim } = sw, c = sim.groundFight.crawlers[${n}], f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, q = c.ship.flight.position; ${then};
+        f.position.set(${aside} * Math.sign(c.site.v) * (c.a.way > 0 ? -1 : 1), 0, ${-1} * ${ahead}).applyQuaternion(c.ship.flight.quaternion).add(q); f.position.y = q.y + ${up}; f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, q, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); return 'ok'; })()` });
+      const salvo = `const O = sim.ordnance; for (const k of [0, 1, 2]) { const from = new V(170, 60 + 14 * k, 30 * k).applyQuaternion(c.ship.flight.quaternion).add(q); O.spawn({ kind: 'missile', pos: from, vel: q.clone().sub(from).normalize().multiplyScalar(80), life: 8, damage: 1, blast: 0, turnRate: 1, speed: 80, target: c.ship, targetId: c.ship.id, owner: 'player' }); }`;
+      const breaks = (...names) => `for (const p of c.parts) if (${JSON.stringify(names)}.includes(p.of)) { p.dmg.hull = 0.01; sim.projectiles.spawn({ pos: p.flight.position.clone().add(new V(0, 40, 0)), vel: new V(0, -300, 0), damage: 5, owner: 'player', life: 1, radius: 1 }); }`;
+      const bare = { call: `(() => { document.getElementById('hud').style.display = 'none'; return 'ok'; })()` };
+      return [
+        ...launchRun(side, sector), { call: `(() => starwake.groundWar('push') ? 'ok' : 'FAIL')()` }, { wait: 400 }, ...invincible, bare, FRAMES(780),
+        at(1, 260, 150, 150), FRAMES(40), at(1, 260, 150, 150), { shot: '1-theirs-from-150', say: 'Theirs and its guard, from 150 up' }, at(1, 90, 60, 40), { shot: '2-theirs-close', say: 'Close' },
+        at(1, 30, 130, 60, salvo), FRAMES(26), { shot: '3-flares', say: 'Three missiles on their way: its flares' },
+        at(1, 30, 110, 60, breaks('flares', 'quick', 'flak')), FRAMES(24), { shot: '4-parts', say: 'A rack, a quick gun and its flak shot off' }, FRAMES(150), at(1, 30, 110, 60), { shot: '5-parts-gone', say: 'Without them' },
+        at(1, 150, 120, 90, 'c.ship.dmg.hull = c.ship.dmg.hullMax * 0.49'), FRAMES(70), { shot: '6-smoke', say: 'At half its hull: smoke' },
+        at(1, 120, 120, 80, "c.ship.dmg.hull = 0.01; sim.projectiles.spawn({ pos: q.clone().add(new V(0, 90, 0)), vel: new V(0, -300, 0), damage: 5, owner: 'player', life: 1, radius: 1 })"), FRAMES(40), { shot: '7-end', say: 'Its end' }, FRAMES(560), at(1, 90, 95, 55), { shot: '8-after', say: 'Its wreck, which stays' },
+        at(0, 260, 150, 150), FRAMES(40), at(0, 260, 150, 150), { shot: '9-yours-from-150', say: 'Yours and its guard, from 150 up' }, at(0, 90, 60, 40), { shot: '10-yours-close', say: 'Close' },
+      ];
+    },
+  },
   baseworks: {
     describe: "Cairn's Builders' yard, Gunnery school and Beacon and the tower's armour, for the owner (--gpu --fonts --sheet): each at its three levels close and from the seat, the Beacon's ships, what the yard mends in scaffolding, and the four in the shop",
     sheet: { columns: 3, kb: 1150 },

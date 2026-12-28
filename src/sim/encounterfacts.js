@@ -436,6 +436,8 @@ const ENTRIES = {
   forge: { name: 'Forge', description: "The Bastion's heart, open once it is crippled in a raid or beaten in a fleet battle. Only fire from close by harms it, between columns of flame; destroy it and the ship breaks up." },
   root: { name: 'Root', description: `Bared in the Hive-ark's flank where a sac burst, for ${ROOT_TIME} s. Burned, its pair of sacs is gone for good; left, they grow back.` },
   coolant: { name: 'Coolant line', description: "One of the two lines that cool the Bastion's forge, on the walls of its canyon. Both cut, only the canyon's fire control is left to break." },
+  crawlerrack: { name: 'Flare rack', description: "A command crawler's, one on each flank: six flares as soon as two missiles are on their way to it, and none again for twelve seconds. Shot off, that flank throws no more." },
+  crawlergun: { name: "Crawler's gun", description: 'A quick gun, which shoots down a missile coming close and else fires at whoever is near, or a flak gun. Shot off, it is silent.' },
   lampgun: { name: 'Lamp gun', description: "One of the Vigil's six. In a fleet battle it burns down missiles, one every three seconds; where the Vigil leads a wave it covers a ship of it, or burns you or a squadmate if it has none to cover, and never touches your missiles. With all six broken the ship breaks up." },
   breech: { name: 'Breech', description: "The Bombard's: it opens and glows for six seconds before each shot. Hurt it then and the shot is spoiled; break it and the gun is silent." },
   recoilram: { name: 'Recoil ram', description: "One of the two that run the Bombard's great gun out again. Each broken makes its shots slower to come." },

@@ -1,24 +1,28 @@
 // The attackers' ground vehicles, as ground.js GROUND has a defence: each navy's own make, a hull and the mount on it
 // (breakers.js, lances.js), and its stalker, which has none (stalkers.js), by `<side> <kind>`. The first `main` of its `guns` are its big gun's, `abreast` of them kicking as one, the rest its light one's, which stands on the hull itself if it is `fast`; a walker's `rig` and `jets` are its legs' and what it leaps on. Their numbers are game units: a vehicle is drawn as big as it is.
 import { BREAKERS } from './breakers.js';
+import { CRAWLERS } from './crawlers.js';
 import { LANCES } from './lances.js';
 import { BUNKER } from './posts.js';
 import { STALKERS } from './stalkers.js';
 import { bench } from './vehicleparts.js';
 
 /** Radians the guns of each kind can be laid down and up. */
-const LAID = { tank: [-0.12, 0.55], siegegun: [0, 0], flaktank: [-0.05, 1.1], rack: [0, 0.8], shield: [0, 0], greatrockets: [0, 0], arcgun: [-0.1, 1.0], bunker: [-0.2, 0.9], stalker: [-0.12, 0.45] };
+const LAID = { tank: [-0.12, 0.55], siegegun: [0, 0], flaktank: [-0.05, 1.1], rack: [0, 0.8], shield: [0, 0], greatrockets: [0, 0], arcgun: [-0.1, 1.0], bunker: [-0.2, 0.9], crawler: null, stalker: [-0.12, 0.45] };
 function vehicle(side, kind, { draw, abreast = 1, gun, turns = gun[2], muzzles, light = null, lift = 0, tip = 0, plates = 0, foot, reach, swings = 1, rig = null, jets = null, fast = false }) {
   // A siege gun fires as it stands set, its barrel up and run out: that is where its plan has its muzzle.
   const out = gun[2] - tip, guns = muzzles ?? [[0, gun[1] + out * Math.sin(lift), gun[2] - out * Math.cos(lift)]];
   return Object.freeze({ foot, reach, swings, draw, vehicle: true, side, kind, hinge: gun, turnsAt: turns, guns: [...guns, ...(light?.muzzles ?? [])], main: guns.length, abreast, light, fast, laid: LAID[kind], rest: 0, plates, hovers: side === 'compact' && !rig, rig, jets });
 }
+/** A command crawler, which has `turrets` of its own (crawlers.js) in place of a mount: `boxes` how shots meet it, `parts` what can be shot off it. */
+const crawler = (side, { draw, turrets, boxes, parts, ...hull }) => ({ ...vehicle(side, 'crawler', { ...hull, draw: (k) => draw(bench(k)), gun: turrets[0].at, muzzles: turrets.flatMap((t) => t.muzzles) }), main: turrets[0].muzzles.length, laid: turrets[0].pitch, turrets, boxes, parts });
 /** Mount `mount` on hull `hull`, as one drawing. */
 const mounted = ({ draw, ...hull }, { hull: _, ...mount }) => ({ ...mount, ...hull, fast: Boolean(hull.light), draw(k) { const b = bench(k); draw(b); mount.draw(b); } });
 const makes = (side, { hulls, mounts }) => [
   ...Object.entries(mounts).map(([kind, mount]) => [`${side} ${kind}`, vehicle(side, kind, mounted(hulls[mount.hull ?? 'light'], mount))]),
   [`${side} stalker`, vehicle(side, 'stalker', STALKERS[side])],
   [`${side} bunker`, { ...vehicle(side, 'bunker', { ...BUNKER, draw: (k) => BUNKER.draw(bench(k)) }), hovers: false }],
+  [`${side} crawler`, crawler(side, CRAWLERS[side])],
 ];
 
 export const ATTACKERS = Object.freeze(Object.fromEntries([...makes('hegemony', BREAKERS), ...makes('compact', LANCES)]));

@@ -722,7 +722,7 @@ function route(ev, cleared, arrivals) {
     case 'landerShield': audio.shieldTears(heard(ev.pos)); break;
     case 'stalkerCrouch': audio.jetsTell(ev.seconds, heard(ev.pos, { ...TELL, of: ev.id })); break; // (shot down in it, it is heard no more: see 'explode')
     case 'stalkerJets': case 'stalkerLeap': audio.jetLeap(heard(ev.pos, TELL)); break;
-    case 'legTorn': case 'landerTorn': audio.explosion(2 * ev.size, heard(ev.pos)); break;
+    case 'legTorn': case 'landerTorn': case 'crawlerTorn': audio.explosion(2 * ev.size, heard(ev.pos)); break;
     case 'nestBurning': audio.sacTell(0.8, heard(ev.pos, TELL)); break;
     case 'groundLost': audio.lost(); break;
     case 'placeTaken': if (ev.by === sim.groundFight.armies[0].side) audio.gateChime(); else audio.lost(); break; // one of two armies' five: as an objective done is heard, or ground lost
