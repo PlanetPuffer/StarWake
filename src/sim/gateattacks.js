@@ -56,7 +56,7 @@ const SHORT = 25;
 export const ATTACKS = Object.freeze({
   /** One wall as wide as itself, open in one slice, which turns. */
   wall: {
-    likes: [1, 0.6], all: true, fire: 'wall', takes: 0.35, near: 800, far: 1450, tell: FIRE.wall.warns, does: 0.2,
+    likes: [1, 0.6], all: true, fire: 'wall', takes: 0.35, near: 880, far: 1450, tell: FIRE.wall.warns, does: 0.2,
     place(ship, act, q, hold) {
       const far = leadTo(ship, q, _to);
       hold.face.copy(_to);
@@ -95,7 +95,7 @@ export const ATTACKS = Object.freeze({
       const f = ship.flight, far = _to.copy(q.position).sub(f.position).length(), fwd = forwardOf(f.quaternion, _fwd);
       _to.divideScalar(far);
       _a.crossVectors(_to, q.velocity);
-      if (_a.lengthSq() < 100) _a.copy(fwd).addScaledVector(_to, -fwd.dot(_to));
+      if (_a.length() < Math.max(10, 0.5 * q.velocity.length())) _a.copy(fwd).addScaledVector(_to, -fwd.dot(_to));
       if (_a.lengthSq() < 1e-3) _a.crossVectors(_to, Math.abs(_to.y) < 0.9 ? UP : Z);
       hold.face.copy(_a.normalize()).multiplyScalar(_a.dot(fwd) < 0 ? -1 : 1);
       hold.tilts = 1.6;
@@ -121,7 +121,7 @@ export const ATTACKS = Object.freeze({
   },
   /** Fire from its whole rim, that falls all round whoever is under it, shuts, and comes up through them. */
   lid: {
-    likes: [1, 0], fire: 'lid', takes: 0.3, near: 540, far: 720, tell: FIRE.lid.warns, does: FIRE.lid.ends - FIRE.lid.warns, room: 125,
+    likes: [1, 0], fire: 'lid', takes: 0.3, near: 540, far: 720, tell: FIRE.lid.warns, does: FIRE.lid.ends - FIRE.lid.warns, room: 105,
     /** How deep its hem falls round one `far` under it who goes down at `down`: farther than they would come by themselves, and no farther than the slowest ship can. */
     deepFor(far, down) { return far + this.room + down * (down > 0 ? 1.5 : 0.9); },
     place(ship, act, q, hold) {
@@ -191,10 +191,10 @@ export const ATTACKS = Object.freeze({
   },
   /** Itself, its face ablaze: it comes over them, and its door shuts. */
   door: {
-    likes: [0, 1.3], all: true, fire: 'face', takes: 0.4, near: 1250, far: 2100, tell: FIRE.face.warns, does: Infinity, pace: 480, aside: 330,
+    likes: [0, 1.3], all: true, fire: 'face', takes: 0.4, near: 1250, far: 2100, tell: FIRE.face.warns, does: Infinity, pace: 480, aside: 320,
     place(ship, act, q, hold) {
       const right = faceOn(ship, q, hold, this, 1);
-      return right && _to.copy(q.position).sub(ship.flight.position).length() + _to.normalize().dot(q.velocity) * 4 > this.near; // (one who flies at it meets it so much sooner)
+      return right && _to.copy(q.position).sub(ship.flight.position).length() + _to.normalize().dot(q.velocity) * 2.5 > this.near; // (one who flies at it meets it so much sooner)
     },
     /** Seconds from its sign till it goes by one `far` off. */
     late(far) { return FIRE.face.warns + 0.6 + Math.max(0, far - 140) / this.pace; },
@@ -224,7 +224,7 @@ export const ATTACKS = Object.freeze({
   },
   /** Its three warships fire at each other, across whoever is between them. */
   oldwar: {
-    likes: [0, 1.1], all: true, fire: 'war', takes: 0.08, again: 0.3, near: 0, far: 1700, tell: FIRE.war.warns, does: FIRE.war.ends - FIRE.war.warns, spin: 0.5, meets: 2.3, out: 10,
+    likes: [0, 1.1], all: true, fire: 'war', takes: 0.08, again: 0.3, near: 0, far: 1700, tell: FIRE.war.warns, does: FIRE.war.ends - FIRE.war.warns, spin: 0.5, meets: 2.6, out: 4,
     needs: (ship) => riversOf(ship).some(Boolean),
     /** It comes down over them till they are in the plane of its bows, just out from one of its rivers, which comes round to them `meets` seconds on. */
     place(ship, act, q, hold) {
@@ -266,7 +266,7 @@ export const ATTACKS = Object.freeze({
   },
   /** A floor of its Hegemony ship's bursts and a ceiling of them, and the slot between, which closes and tilts. */
   slot: {
-    likes: [0, 1.1], fire: 'slot', takes: 0.1, again: 0.5, near: 700, far: 1500, tell: FIRE.slot.warns, does: FIRE.slot.lays, aside: 120,
+    likes: [0, 1.1], fire: 'slot', takes: 0.1, again: 0.5, near: 700, far: 1500, tell: FIRE.slot.warns, does: FIRE.slot.lays, aside: 108,
     place(ship, act, q, hold) { return faceOn(ship, q, hold, this, LEADS); },
     light(ship, act, q) {
       const f = ship.flight, late = FIRE.slot.warns + 1.4, fire = lightFire(ship, 'slot', 0, { rides: 'place' });
