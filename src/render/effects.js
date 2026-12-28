@@ -115,6 +115,15 @@ export function boltShape(kind, owner) {
   return (LOOKS[kind] ?? LOOKS.bolt)[owner];
 }
 
+const VIOLET = new THREE.Color(0x9a40ff).multiplyScalar(2.2), violets = new Map(), VIOLETS = [VIOLET, new THREE.Color(0.75, 0.42, 1.5), new THREE.Color(0.35, 0.1, 1.1)]; // (made once a kind)
+/** Its end, by its radius: how wide the flash is, how fast its sparks fly out, how long they last (s) and how soon they slow. */
+export const VIOLET_BREAK = Object.freeze({ flash: 4, speed: 9, lasts: 0.55, drag: 2.6 });
+/** …fired by your violet self (sim/starwakeagain.js). */
+function violetShape(kind) {
+  if (!violets.has(kind)) violets.set(kind, look(boltShape(kind, 'enemy').scale, VIOLET));
+  return violets.get(kind);
+}
+
 /** How heavy projectile `b` is drawn: what its damage has come to of what it left with, 1 for one that never falls off. */
 export const boltWeight = (b) => (b.taper ? b.damage / b.full : 1);
 
@@ -620,6 +629,13 @@ export function createEffects(scene) {
       if (effect === 'strong') return burst(light, p, 20, 42, shield ? SHIELD_SPARKS : STRONG, 1.1, 0.4, 2.5);
       burst(light, p, 10, 30, shield ? SHIELD_SPARKS : HOT, 0.8, 0.35, 2.5);
     },
+    /** Violet sparks off your violet self, `strong` as its light gathers, is a ship, or goes. */
+    violetSparks(p, strong = false) { burst(light, p, strong ? 24 : 8, strong ? 34 : 24, VIOLETS, strong ? 0.8 : 0.6, 0.4, 2.5); },
+    /** Your violet self of `radius` shot down: it breaks up into its own light, no wider than three ships and soon gone, no white in it and no cloud. */
+    violetBreak(p, radius) {
+      light.spawn(p, 0, 0, 0, VIOLETS[2], VIOLET_BREAK.flash * radius, 0.3, 0);
+      burst(light, p, 50, VIOLET_BREAK.speed * radius, VIOLETS, 0.22 * radius, VIOLET_BREAK.lasts, VIOLET_BREAK.drag);
+    },
     /** A slug glancing off: a hard flash and a spray of sparks in its colour, where it turned. */
     bounceSpark(p, color) {
       light.spawn(p, 0, 0, 0, color, 7, 0.12, 0);
@@ -875,9 +891,10 @@ export function createEffects(scene) {
       projectiles.forEachActive((b) => {
         if (n >= MAX_BOLTS) return;
         if (b.kind === 'beamlet' && b.owner === 'player' && !b.turned) return; // your carbine's tick: its beam is drawn (carbinebeam.js)
+        if (b.kind === 'dart') return; // the Starwake's breath: starwakeroad.js's, thin where it passes your eye
         bd.copy(b.vel).normalize();
         bq.setFromUnitVectors(zAxis, bd);
-        const shape = boltShape(b.kind, b.owner);
+        const shape = b.violet ? violetShape(b.kind) : boltShape(b.kind, b.owner);
         const weight = boltWeight(b); // your scatter pellet: big and bright up close, thin and dim far off
         const at = offset?.(b, boltOff) ? boltOff.add(b.pos) : b.pos;
         if (b.star) {

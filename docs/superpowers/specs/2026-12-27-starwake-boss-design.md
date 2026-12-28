@@ -716,3 +716,40 @@ Still only Tab+PgDn, the film and the measuring tool. `src/sim/starwakegreat.js`
 
 A win takes a good hand 3:15 to 4:30, the shortest of all these 2:57; a loss comes after some two minutes, with about half its hull left. Its hull refuses 39% of what the pulse lands (27% of the arcs, 46% at most, a Nightjar's). Its answers save it 8% (at a hull of 8,500), the cloak the most of that.
 **Asked and held:** the Wayfarer at 27 to 36; every gun between half and 1.6 times the middle one, 32; every ship at least half the Wayfarer. **Nearest the edge:** the rail and the Mattock, by a fight or two. Over 120 fights with the same hull the Wayfarer won 64 and the Mattock 37.
+
+### The duel, step 2, first part: the end of the road
+
+The last half of its hull, still only by Tab+PgDn. The first half is as it was. `src/sim/starwakerounds.js` the five rounds, `starwakebreath.js` Starfall, `starwakestars.js` the constellation, `starwakewarm.js`, `starwakeagain.js` the chases (the ship is `standTwin` in `world.js`), `trail.js` the wake that stays; `src/render/starwakeroad.js` and `starwakefrost.js` how they look.
+**Not in:** Communion (round 3 stands without it), the constellation's window (round 5 takes its bursts and its charge again meanwhile), the wreck, the jump, the Gate.
+
+**Rulings.**
+- *A slice that lasts* gets two others after its own list, then its breath again, never the same twice running. From round 3 the first of the two is the chases, if no violet ship flies.
+- *Its breath goes where you go* until its sign begins; from then the shell drifts on as you flew then. So whoever turns or changes speed is out, in every ship. A shell takes 30% at most.
+- *The constellation is cast,* star by star, from the ship to where you will be when its work comes, and is not flown out line by line. The fire along a line runs through you once.
+- *It answers nothing, changes no gun and fires nothing* while a breath hangs or a constellation gives its sign. In the cold it has its main gun alone, at half its pace; as the light hunts you it only answers nothing.
+- *Stay warm:* the cold closes in 4 s to 120 round it, stands 7 s, and takes 4% of your hull a second. The Starwake holds still for it, nearly, and faces you.
+- *The chases* keep the table's distances and gains, but are on you in 4.2, 3.4 and 2.7 s at the most, or a slow ship would wait. It takes aim 1.2 s before you, once.
+- *Your violet self* is a veteran's hand. It pays nothing and is no kill, since it can come again. The Starwake's wake burns it as it burns you, and shakes the missiles you send at it.
+- *How your violet self looks* (`src/render/starwakeviolet.js`): the hull of the ship you fly, in its violet paint and lit of itself, a halo no wider than it, and your way violet behind it: two draws. It gathers patch by patch as streaks of light run in. Real, it keeps the halo and a short violet trail, so that it reads as a ship 150 off. It breaks up in its own light, no wider than three ships, with no white flash and no smoke.
+- *From your seat* it is a violet arrow at the screen's edge, which blinks once it has taken aim, a violet mark on the radar however far off, and its light on your own ship's edges as it closes. You hear it leave you, and again as it takes aim.
+- *The constellation's stars* are the brightest things in the sky as they are laid, and thin as they pass your eye.
+- *At the last 4% of its hull* what is in the air is flown to its end before the last pass, which is up to 12 s (the cold); a chase under way is the last, and no violet ship comes of it. Its hull holds meanwhile.
+- *Its own smoke* is two fifths of a ship's: below half its hull it hid the ship.
+
+**Measured** (28 December; 60 fights a cell, as above). Wins of 60, the duel whole; chance alone moves a cell by some four.
+
+| Good hand, by main gun | Wins | | Good hand, by ship | Wins | | By hand | Wins |
+|---|---|---|---|---|---|---|---|
+| Acid sprayer | 44 | | Nightjar | 50 | | Good | 27 |
+| Scatter gun | 37 | | Interceptor | 40 | | Average | 5 |
+| Beam carbine | 34 | | Gunship | 34 | | Weak | 0 |
+| Needle gun | 30 | | Tendership | 30 | | Flying straight on | 0 |
+| Pulse blasters | 27 | | Wayfarer | 27 | | Hanging far off | 0 |
+| Arc caster | 20 | | Mattock | 11 | | | |
+| Mass driver | 19 | | | | | | |
+| Ricochet gun | 16 | | | | | | |
+| **Rail driver** | **11** | | | | | | |
+
+A win takes a good hand some 4:23 with the pulse (3:36 to 5:07 by gun), 2:31 of it on the road. The lost: 12 before the road, then 5, 2, 7, 4 and 3 in its five rounds. The violet ship flies in some six fights of ten and lasts 8 s.
+
+**Held:** the Wayfarer at 24 to 32, the average hand at 3 to 10, every ship at 6 or more. **Not held: no gun under 12.** The rail won 11 here, and over 240 fights 32, which is 8 of 60 (the pulse 27.5, the average hand 6). A hull of 9,000 gave it 9 and the pulse 32; 1.5 s between attacks 9.5, and 5 s 8. None of these mends it, so hull (9,500) and rest (3 s) stay as they were. It loses 42% of its fights before the road begins, the pulse 25%: its trouble lies in the first half.

@@ -3,7 +3,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { DOME_DOWN, LINE_DRAIN, createDome, liveSources, powerLost, stepDome, strainDome } from '../src/sim/domes.js';
+import { LINE_DRAIN, createDome, liveSources, powerLost, stepDome } from '../src/sim/domes.js';
+import { STOP_DOWN, strainStop } from '../src/sim/stops.js';
 
 const sources = (...ids) => ids.map((id, k) => ({ id, from: new Vector3(300 + k, 0, 0) }));
 const run = (dome, seconds, occupied = false) => {
@@ -48,12 +49,12 @@ test('a source lost twice, or one the dome never had, changes nothing', () => {
 
 test('a broken dome comes back while any source stands, and never once the last has gone', () => {
   const d = createDome(new Vector3(), 150, sources(4, 5));
-  assert.ok(strainDome(d, 1e6));
+  assert.ok(strainStop(d, 1e6));
   powerLost(d, 4);
-  assert.deepEqual(run(d, DOME_DOWN + 0.2), ['back'], 'one source left did not bring it back');
-  assert.ok(strainDome(d, 1e6));
+  assert.deepEqual(run(d, STOP_DOWN + 0.2), ['back'], 'one source left did not bring it back');
+  assert.ok(strainStop(d, 1e6));
   powerLost(d, 5);
-  assert.deepEqual(run(d, DOME_DOWN + 1), ['down']);
+  assert.deepEqual(run(d, STOP_DOWN + 1), ['down']);
   assert.ok(!d.up && d.lost);
 });
 

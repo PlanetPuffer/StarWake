@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ARMY, FIRE, TAKES } from '../src/sim/groundwar.js';
 import { phaseLabel } from '../src/ui/hud.js';
-import { hullGap, warSim } from './groundwarkit.js';
+import { placesOf, hullGap, warSim } from './groundwarkit.js';
 import { DT, controls } from './simkit.js';
 
 const fly = (sim, seconds, each = () => {}) => { for (let i = 0; i < seconds / DT; i++) { sim.step(DT, controls(sim)); each(sim.drainEvents(), i); } };
@@ -15,7 +15,7 @@ const raze = (sim, list) => { for (const e of list) if (e?.alive) { e.dmg.hull =
 test('two armies of twelve stand on it as you arrive, yours your side\'s own, theirs your foes', () => {
   for (const side of ['compact', 'hegemony']) {
     const sim = war({ side }), { armies, places } = sim.groundFight;
-    assert.deepEqual(armies.map((a) => a.driven.list.length), [ARMY, ARMY]);
+    assert.deepEqual(armies.map(placesOf), [ARMY, ARMY]); // (a heavy one takes two places)
     for (const { v, a } of all(sim.groundFight)) {
       assert.equal(v.ship.side, a.side);
       assert.equal(v.ship.friendly, a.side === side);
@@ -236,9 +236,9 @@ test('an army thrown back to its end is still sent more: nobody stands in their 
   let since = 0, longest = 0;
   const were = new Set();
   fly(sim, 640, () => {
-    const { list } = sim.groundFight.armies[0].driven, n = were.size;
+    const [a] = sim.groundFight.armies, { list } = a.driven, n = were.size;
     for (const { squad } of list) were.add(squad);
-    since = were.size > n || list.length > ARMY - 3 ? 0 : since + DT;
+    since = were.size > n || placesOf(a) > ARMY - 3 ? 0 : since + DT;
     longest = Math.max(longest, since);
   });
   assert.ok(longest < 30, `${longest.toFixed(0)} s with room for a squad and none sent`);

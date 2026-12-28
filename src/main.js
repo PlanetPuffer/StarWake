@@ -193,6 +193,7 @@ let timers = []; // [{ at, fn }]: calls due at a sim time of the current sector
 let passage = null; // sim seconds into a passage through a planet's atmosphere (see ENTRY_TIME), or null
 let pauseOnArrival = false; // a pause asked for during a jump, which has nothing to pause: it holds as the sector is reached
 let domeTaught = false; // the run has shown shieldedText, on your first hit on a shield dome
+let wallTaught = false; // …and how to pass a wall of light, on your first hit on one
 
 let takeoff = null; // the flight at your base under way, or null (see takeOff and comeIn)
 /**
@@ -490,7 +491,7 @@ function runTimers() {
 
 /** `cleared`: the wave was cleared in the same frame, so a kill of yours in it was its last. `arrivals`: that frame's, as they are heard (see createArrivalEar). */
 function route(ev, cleared, arrivals) {
-  if (ev.type !== 'domeHit') hud.show(messageFor(ev, sim)); // its words, in their homes (the dome's once a run, below)
+  if (ev.type !== 'domeHit' && ev.type !== 'wallHit') hud.show(messageFor(ev, sim)); // its words, in their homes (a dome's and a wall's once a run, below)
   switch (ev.type) {
     case 'shot':
       if ((ev.friendly && ev.arm !== 'cannon') || ev.owner === 'wing' || ev.owner === 'cover') audio.blaster(0, heard(ev.pos, WING_SHOT)); // an ally's, your fleet's, or your capital's turrets'
@@ -566,6 +567,15 @@ function route(ev, cleared, arrivals) {
     case 'starwakeArm': audio.armsGear(heard(ev.pos, FULL)); break;
     case 'starwakeWinds': case 'starwakeDash': audio.boostTell(ev.lasts, heard(ev.pos, FULL)); break;
     case 'starwakeGoes': audio.boost(true, heard(ev.pos, FULL)); break;
+    case 'starwakeTurns': case 'starwakeJoins': audio.boostTell(ev.lasts, heard(ev.pos, FULL)); break; // the darts about you turn their points in; its stars are joined
+    case 'starwakeAgain': // your violet self: a sound of its own
+      if (ev.what === 'leaves') audio.phaseblink(); else if (ev.what === 'aims') audio.closeCall(); else if (ev.what === 'gathers') audio.overdrive(); else audio.uncloak();
+      break;
+    case 'starwakeFalters': audio.shieldTears(heard(ev.pos, FULL)); break;
+    case 'starwakeBreath': audio.torpedoRun(heard(ev.pos, FULL)); break;
+    case 'starwakeCasts': audio.mineArm(heard(ev.pos, FULL)); break;
+    case 'starwakeRuns': audio.beam(0, heard(ev.pos, FULL)); break;
+    case 'starwakeLoose': audio.seeker(0, heard(ev.pos, FULL)); break;
     case 'starwakeRam': audio.hitYou(true); break;
     case 'starwakeLight': audio.uncloak(); break;
     case 'starwakeClamp': if (ev.what === 'reaches') audio.boostTell(ev.lasts, heard(ev.pos, FULL)); else if (ev.what === 'holds') audio.hitYou(true); break;
@@ -688,6 +698,12 @@ function route(ev, cleared, arrivals) {
         hud.blinkTarget(ev.sources, GENERATOR_BLINK, sim.time);
       }
       break;
+    case 'wallHit':
+      audio.hit('shield', null, heard(ev.pos, { level: ev.owner === 'player' ? 0.5 : 0.25 }));
+      if (ev.owner === 'player' && !wallTaught) { wallTaught = true; hud.show(messageFor(ev, sim)); } // once a run: the ways past it
+      break;
+    case 'wallBreak': audio.shieldTears(heard(ev.pos)); break;
+    case 'wallUp': audio.hit('shield', null, heard(ev.pos, { level: 0.6 })); break;
     case 'domeBreak': audio.explosion(1, heard(ev.pos)); break;
     case 'domeBack': audio.hit('shield', null, heard(ev.center)); break;
     case 'domeDown': if (!ev.broken) audio.explosion(1.2, heard(ev.center)); break; // a broken one is already gone
@@ -1157,7 +1173,7 @@ function launch() {
     progress.side === 'bloom' ? { members: broodOf(progress), slots: perks.squadSlots } : null, hiresFor(campaign, progress.side, perks), shipIn(progress.capitals, progress.side), voyageFor(progress), progress.base);
   way = [];
   sightings = {};
-  domeTaught = false;
+  domeTaught = wallTaught = false;
   cairnTold = false;
   takeOff(next);
 }

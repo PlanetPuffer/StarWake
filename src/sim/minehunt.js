@@ -27,10 +27,10 @@ export function pursue(o, dt) {
 
 /**
  * `meet(mine)` for `sim`, each step once the mines have moved. The world hands in `foesFor` (whom a mine can hurt, see
- * broadphase.js), `passes` (whom your side's fire leaves alone: see passes.js), `hitsTerrain`, `burst`, `emit` and
+ * broadphase.js), `passes` (whom your side's fire leaves alone: see passes.js), `sheltered(shot, at, ship)` (behind a dome or a wall from there), `hitsTerrain`, `burst`, `emit` and
  * `scale`, the share of a ship's radius a hit reaches.
  */
-export function createMineHunt(sim, { foesFor, passes, hitsTerrain, burst, emit, scale }) {
+export function createMineHunt(sim, { foesFor, passes, sheltered, hitsTerrain, burst, emit, scale }) {
   const at = new Vector3();
   let mine = null, near = null, gap = 0, kept = false; // the mine being asked about, the nearest foe it may chase, and whether it still may its target
   /**
@@ -39,7 +39,7 @@ export function createMineHunt(sim, { foesFor, passes, hitsTerrain, burst, emit,
    */
   const spares = (e) => (mine.owner === 'enemy' ? !targetable(e) || Boolean(e.unseen) : passes(mine, mine.pos, e) || (mine.owner === 'wing' && Boolean(e.fenced)));
   const within = (e, d) => {
-    if (d < mine.fuse) return true;
+    if (d < mine.fuse && !sheltered(mine, mine.pos, e)) return true;
     if (mine.chase <= 0 || d > (e === mine.target ? mine.reach * LOSE : mine.reach) || spares(e)) return false;
     if (e === mine.target && e.id === mine.targetId) kept = true;
     if (d < gap) {

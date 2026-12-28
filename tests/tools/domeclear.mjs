@@ -16,7 +16,8 @@
 import { Quaternion, Vector3 } from 'three';
 import { createSim } from '../../src/sim/world.js';
 import { mergeLoadout } from '../../src/sim/loadout.js';
-import { DOME_BREAK, DOME_DOWN, DOME_LEAK } from '../../src/sim/domes.js';
+import { DOME_BREAK, DOME_LEAK } from '../../src/sim/domes.js';
+import { STOP_DOWN } from '../../src/sim/stops.js';
 import { holdSlot } from '../../scripts/test-slots.mjs';
 
 await holdSlot();
@@ -111,7 +112,7 @@ const median = (xs) => {
 };
 const fmt = (x) => (x === Infinity ? 'never' : x.toFixed(1));
 
-console.log(`DOME_BREAK ${over.DOME_BREAK ?? DOME_BREAK} · DOME_LEAK ${over.DOME_LEAK ?? DOME_LEAK} · DOME_DOWN ${DOME_DOWN} (medians over districts, seconds on the trigger)`);
+console.log(`DOME_BREAK ${over.DOME_BREAK ?? DOME_BREAK} · DOME_LEAK ${over.DOME_LEAK ?? DOME_LEAK} · STOP_DOWN ${STOP_DOWN} (medians over districts, seconds on the trigger)`);
 console.log('sector  loadout      break  through  gen   clear(gen)  clear(break)');
 for (const sector of [5, 9, 15]) {
   for (const [name, loadout] of Object.entries(LOADOUTS)) {
