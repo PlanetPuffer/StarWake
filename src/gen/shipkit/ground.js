@@ -495,5 +495,5 @@ export function groundOf({ role, design }) {
 /** Draws defence `id` into kit `k`, standing with its foot under the origin as its plan stands it. */
 export function drawGround(k, id) {
   const def = GROUND[id];
-  k.place([0, -def.foot, 0], 1, () => def.draw(k));
+  k.measured(1, def.foot, () => def.draw(k)); // (its two sides stay each other's mirror image, and what moves on each moves about its own hinge)
 }
