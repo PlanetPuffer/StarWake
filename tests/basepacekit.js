@@ -2,8 +2,9 @@
 // every sector but the last cleared, half the fleet battles won, a card at random at each warp: for tests/baseattack.test.js and
 // tests/tools/basepace.mjs. Not a test file itself.
 import { createRng, hashSeed } from '../src/core/rng.js';
-import { attackCard, attackPay, breaks, drawBroken, drops, forceAt, guardOf, settleAlone } from '../src/sim/baseattack.js';
-import { breakAt, brokenIn, fixAll, keysOf, newBase, thingAt, tryAct } from '../src/sim/base.js';
+import { OUTPOSTS } from '../src/gen/baseplan.js';
+import { attackCard, attackPay, breaks, drawBroken, drops, forceAt, guardOf, postFor, postLost, settleAlone } from '../src/sim/baseattack.js';
+import { breakAt, brokenIn, fixAll, keysOf, newBase, postKey, thingAt, tryAct } from '../src/sim/base.js';
 import { BASE_SHIP } from '../src/sim/progress.js';
 import { advanceRun, atWarp, createRun, routeCards } from '../src/sim/run.js';
 import { runCredits } from './economykit.js';
@@ -71,6 +72,9 @@ export function pace({ side, base, length: [from, to], runs, seed = 1, fix = fal
   return { sectors, attacks, seen: seen / runs, broken, fixing, earned };
 }
 
+/** `base` with its first `n` outposts, at level I. */
+export const withPosts = (base, n) => ({ ...base, posts: Object.fromEntries(OUTPOSTS.slice(0, n).map(({ id }) => [id, { level: 1 }])) });
+
 /** `base` with its Builders' yard at `level`, or (0) none. */
 export function withYard(base, level) {
   const lots = Object.fromEntries(Object.entries(base.lots).filter(([, t]) => t.id !== 'builders'));
@@ -87,10 +91,10 @@ export function portHit(level, s) {
 /**
  * What an attack is worth to a pilot of `side`, every one skipped or, `go`, every one won, over `runs` runs ending in sector `from` to `to`: nothing is
  * paid for till the next is offered, so that the yard mends what it can first, then all the rest. Each skipped one is that of the same card.
- * Gives `{ attacks, broken, yard (things it mended), fixing, pay }`, and with a trade port `port`, how often it was broken, `portFixing`, what of `fixing` was for it, and `portPay`, what it paid.
+ * Gives `{ attacks, broken, yard (things it mended), fixing, pay }`, and with outposts `posts`, how many broke (defended, as often as with nobody there, the dearest it can be), and `postFixing`; with a trade port `port`, how often it was broken, `portFixing`, what of `fixing` was for it, and `portPay`, what it paid.
  */
 export function worthOf({ side, base, length: [from, to], runs, go = false, seed = 1 }) {
-  const rng = createRng(hashSeed(seed, 'base worth', String(side))), draws = rng.fork('broken'), out = { attacks: 0, broken: 0, yard: 0, fixing: 0, pay: 0, port: 0, portFixing: 0, portPay: 0 }, hits = rng.fork('port');
+  const rng = createRng(hashSeed(seed, 'base worth', String(side))), draws = rng.fork('broken'), out = { attacks: 0, broken: 0, yard: 0, fixing: 0, pay: 0, posts: 0, postFixing: 0, port: 0, portFixing: 0, portPay: 0 }, hits = rng.fork('port');
   let now = base;
   for (let i = 0; i < runs; i++) {
     let run = createRun(rng.int(0, 2 ** 31), [], 'wayfarer', side, {}, 0, [], [], '', null, null, [], undefined, null, now);
@@ -100,6 +104,7 @@ export function worthOf({ side, base, length: [from, to], runs, go = false, seed
       out.yard += had - brokenIn(r.base);
       if (k === n) { now = { ...r.base, quiet: Math.max(0, r.base.quiet - 1) }; out.portPay += r.portPay ?? 0; break; }
       if (r.attack && r.base.port?.broken) out.portFixing += tryAct(r.base, { do: 'fix', at: 'port' }).cost;
+      if (r.attack) for (const [side, o] of Object.entries(r.base.posts)) if (o.broken) out.postFixing += tryAct(r.base, { do: 'fix', at: postKey(side) }).cost;
       const paid = r.attack ? fixAll(r.base) : { base: r.base, cost: 0 };
       out.fixing += paid.cost;
       run = advanceRun({ ...r, base: paid.base }, sim, rng.pick(routeCards(r)));
@@ -108,11 +113,14 @@ export function worthOf({ side, base, length: [from, to], runs, go = false, seed
       if (go) {
         const keys = drawBroken({ ...paid.base, port: null }, FOUGHT(run.sector), draws);
         if (paid.base.port && hits.chance(portHit(paid.base.port.level, run.sector))) keys.push('port');
+        const post = postLost(postFor(paid.base, r.attack.fight.posts), r.attack.fight.seed);
+        if (post) keys.push(post);
         run = { ...run, base: { ...keys.reduce(breakAt, paid.base), quiet: run.base.quiet, last: run.base.last } };
         out.pay += attackPay(run.sector, r.attack.fight.size);
       }
       out.broken += brokenIn(run.base);
       if (run.base.port?.broken) out.port++;
+      out.posts += Object.values(run.base.posts).filter((o) => o.broken).length;
     }
   }
   return out;

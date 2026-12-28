@@ -21,7 +21,7 @@ export const TAKEOFF = Object.freeze({
   haze: 505, cloud: 560, // heights: the cloud closes round you, and has you
   inCloud: 1.4,       // s in it at least…
   waits: 5,           // …and at most for what is over it to be made ready a little at a time: then at once (main.js)
-  edge: [900, 1500],  // units from the tower: the ship begins to come round, and is brought round whatever you hold
+  edge: [1300, 1700], // units from the tower, out past the outposts: the ship begins to come round, and is brought round whatever you hold
   gather: 2,          // s Boost is held in space to jump
   alone: 7,           // s in space with no hand on the controls before it boosts by itself
   clearing: 1.6,      // s the cloud takes to leave you in space
