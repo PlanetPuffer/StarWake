@@ -3,7 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, Vector3 } from 'three';
 import { BACK_SPEED, COLLAPSE, DOME_COLOR, FLOW_SPACING, FLOW_SPEED, MAX_RIPPLES, SHATTER, addRipple, backAt, chargeShows, collapse, createDomes, darkTo, flowPulse, planLines, shatter } from '../src/render/domes.js';
-import { LINE_DRAIN, createDome, powerLost, stepDome, strainDome } from '../src/sim/domes.js';
+import { LINE_DRAIN, createDome, powerLost, stepDome } from '../src/sim/domes.js';
+import { strainStop } from '../src/sim/stops.js';
 import { inRun } from './simkit.js';
 import { GENERATOR_BLINK } from '../src/ui/hud.js';
 import { shieldedText } from '../src/ui/messages.js';
@@ -130,7 +131,7 @@ test('the lines are one mesh; the generator wears the dome colour, its line flic
   assert.ok(flow[0].z > 0 && flow[0].z < look[0].z, 'no pulse home');
 
   const clock = flow[0].x;
-  strainDome(dome, dome.breakAt);
+  strainStop(dome, dome.breakAt);
   domes.broke({ center: dome.center });
   domes.update(0.1, 0.2);
   assert.ok(flow[0].x - clock > 0.15, 'a broken dome\'s line did not run fast');

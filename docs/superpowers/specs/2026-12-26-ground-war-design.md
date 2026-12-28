@@ -1110,6 +1110,33 @@ Behind the same key, on the ground war of PR 3b. In a file of its own (`src/sim/
 - **What a rack does about you.** It remembers a hit of yours till it has loaded and 8 seconds more, and answers it with one salvo. Its slab lies at 46 degrees at the most, or it would cut into its own ring: from steeper above it cannot come round to you, and it fires at the ground as if you were not there. *(Ruling: that is one of the ways to beat it.)*
 - **The frame** (`gpuframe`, High and Low, main and this one in turn on one machine): from 150 up 8.1 and 2.9 ms (8.1 and 2.9 before), from 60 7.9 and 2.7 (7.9 and 2.8), at 22 7.9 and 2.6 (8.1 and 2.7).
 
+### Row 8, the heavy hull and the wall of light (ground-heavy)
+
+- **One rule for what stops fire** (`src/sim/stops.js`): a dome and a wall are each a stop: whose it is, how a shot meets it, what bursts it, how it comes back. `fireStop` in `world.js` asks both and goes by the shot's side. Your side's
+  shots stop at theirs, whoever flies or drives what fired: you, your wing, your army. All else stops at yours. *(Ruling: this holds at a city's domes too, where a computer ship of your side used to shoot through an enemy dome.)*
+- **The wall** (`src/sim/walls.js`): 60 wide, 30 high, 16.6 ahead, and all of it 1.25 times that on the strip, where every vehicle is. It is met from its front alone. The sheet remembers where it stood a step ago, so nothing slips through one that drives or turns, stunned or not.
+  It bursts at 140 (times the sector's hull), does not mend in between, and is up again 10 s later. Beams, blasts, rockets and the stolen lance follow the same rule.
+- **A fuse is not set off through it**, nor through a dome: a flak shell used to go off before the wall for the vehicle behind it, and did nothing to either. It now flies on and strains the wall. A pod's spores still drift over and round it.
+- **The vehicle** (`VEHICLES.shield`, on `HEAVY`): hull 330, speed 6, half a turn in 3 s. It turns its wall to the nearest foe it has before it; hit it and it stops and turns to you for 8 s. With nobody near for 4 s it folds its arms. Its one light gun fires at whoever flies, never along the ground.
+- **In the armies**: from sector 5 a squad's third in turn, as two: the shield ahead, one tank close behind it, who fires through it. It counts as two of the twelve places, and an army has one at a time. **On the strip only** *(the table's "and at Cairn" waits: the coordinating session's brief)*, so a dropship has no place for it yet.
+- **Nobody is stuck for want of a way.** One whose way was barred and who found no other backed off again and again on one spot, for up to 200 s; tanks had it before, a shield vehicle most of all. It now goes on along its old way, and after three tries waits there.
+- **Measured** by `warform`, 200 s a seed, you standing back (before: the build without it):
+
+  | Sector 5, 24 seeds (you marking targets before: 14) | in the air | vehicles lost, yours and theirs | posts that change hands | how far the front goes |
+  |---|---|---|---|---|
+  | before | 11.4 | 13.3 and 4.8 | 1.2 | 166 |
+  | now | 10.8 | 10.4 and 3.2 | 1.5 | 116 |
+  | before, you marking targets | 10.3 | 9.7 and 11.9 | 1.7 | 150 |
+  | now, the same | 10.1 | 8.0 and 8.7 | 1.8 | 114 |
+
+  The front goes less far and changes hands a little oftener; one moment in 50 has nothing in the air, as before. A wall stands two thirds of the time, bursts 2.5 to 3 times in 200 s, and stops some 120 shots in that time. Sitting out still costs: the armies lose 10 to 3 without you, 8 to 9 with you marking.
+  At sector 8 (for the Hegemony) 12.0 in the air, 8.1 and 6.0 lost; with you over it all the time 15.7.
+- **The look**: two models (`hulls.heavy` and `mounts.shield` in `breakers.js` and `lances.js`, the arms once in `wallarms.js`), `modelcheck` clean. From 150 up a reader who was told nothing named both as shield carriers, of the right side, and the largest there.
+  The sheet (`src/render/walls.js`) is one draw: faint cells in a bright edge, a ring where a shot stops, a flicker as it nears bursting, and cells that go from the middle out. Its first draft was half as bright again and hid what stood behind it.
+- **The frame** (`gpuframe`, High): `groundwar` 8.1 ms, 8.1 without it; right before a wall (`groundwall`, new) 6.3.
+- **For row 9**: the light gun stands on the hull itself (`fast`), so the ring is free for another mount.
+- **Not seen**: the wall by night. The strip has only day so far.
+
 ### PR 16, attacks on Cairn in waves and in three sizes (ground-waves)
 
 - **`src/sim/waves.js`** is section 3d's rule alone: a list of waves, each of lots, handed `first`, `lasts`, `breath` and `share`, and who calls it says how much of theirs still stands and whether there is room.
