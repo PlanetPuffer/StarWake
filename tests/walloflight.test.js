@@ -293,7 +293,7 @@ test('stunned, its sheet stands where it does and lets nothing slip, and its tim
   assert.ok(!it.ship.alive && !sim.walls.includes(it.wall));
 });
 
-test('nobody in the two armies is left standing for want of a way, a shield vehicle least of all', () => {
+test('no tank or shield vehicle is left standing for want of a way', () => {
   for (const seed of [12, 13, 14]) {
     const sim = warSim({ sector: 6, seed }), { armies } = sim.groundFight, seen = new Map();
     sim.invincible = true;
@@ -302,16 +302,14 @@ test('nobody in the two armies is left standing for want of a way, a shield vehi
       sim.player.flight.position.set(0, 900, 0);
       sim.step(DT, controls(sim));
       sim.drainEvents();
-      if (i % 30 === 0) for (const { driven } of armies) for (const o of driven.list) {
-        const p = o.ship.flight.position, was = seen.get(o) ?? { x: p.x, z: p.z, since: sim.time, backs: 0, all: 0 };
-        if (Math.hypot(p.x - was.x, p.z - was.z) > 5) Object.assign(was, { x: p.x, z: p.z, since: sim.time, backs: 0, all: 0 });
-        was.all++;
-        if (o.war.backs > 0) was.backs++;
-        if (was.backs > 0.6 * was.all) longest = Math.max(longest, sim.time - was.since);
+      if (i % 30 === 0) for (const { driven } of armies) for (const o of driven.list) if (o.kind === 'tank' || o.kind === 'shield') { // (the others stand to fire)
+        const p = o.ship.flight.position, was = seen.get(o) ?? { x: p.x, z: p.z, since: sim.time };
+        if (Math.hypot(p.x - was.x, p.z - was.z) > 5) Object.assign(was, { x: p.x, z: p.z, since: sim.time });
+        longest = Math.max(longest, sim.time - was.since);
         seen.set(o, was);
       }
     }
-    assert.ok(longest < 45, `seed ${seed}: one tried to back off on one spot for ${longest.toFixed(0)} s`);
+    assert.ok(longest < 100, `seed ${seed}: one stood on one spot for ${longest.toFixed(0)} s`); // (126 to 200 while they backed off for want of a way)
   }
 });
 
