@@ -1,5 +1,5 @@
 // Two armies on the ground (src/sim/groundwar.js) must step no dearer than a full fleet battle may (tests/fleetperf.test.js):
-// within MARGIN of the busiest boss sector's fight, twelve vehicles a side, their posts' guns and bunkers, all of it firing.
+// within MARGIN of the busiest boss sector's fight, twelve vehicles a side, their posts' guns and bunkers, all of it firing, and the air over them full.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BUSIEST_BOSS, benchHeld, yardstick } from './benchkit.js';

@@ -115,7 +115,7 @@ test('they fire in exchanges, two or three places at once and each at whoever is
   fly(sim, 120, (events) => {
     for (const { a, v } of all(sim.groundFight)) {
       tanks.set(v.ship.id, { a, v });
-      assert.ok(v.light <= 1, 'a light gun is ever ready for whoever flies'); // (exchanges hold it on the ground alone)
+      if (v.kind === 'tank') assert.ok(v.light <= Math.max(1, v.st.light.every), 'a light gun is ever ready for whoever flies'); // (exchanges hold it on the ground alone)
     }
     for (const ev of events) if (ev.type === 'shot' && tanks.has(ev.id) && ev.arm !== 'tracer') { // (that is at you)
       const { a, v } = tanks.get(ev.id), way = at.u(ev.pos.x + ev.dir.x, ev.pos.z + ev.dir.z) - at.u(ev.pos.x, ev.pos.z);
@@ -129,7 +129,7 @@ test('they fire in exchanges, two or three places at once and each at whoever is
     assert.ok(exchanges.length <= 3);
     for (const x of exchanges) for (const y of exchanges) assert.ok(x === y || Math.abs(x.across - y.across) > 40);
     let n = 0;
-    sim.ordnance.forEachActive((o) => { if (o.kind === 'shell') n++; });
+    sim.ordnance.forEachActive((o) => { if (o.great) n++; }); // (a raid's bombs are shells too)
     great = Math.max(great, n);
   });
   assert.ok(shots > 100 && busy > steps * 0.3 && great >= 1 && great <= armies.length, `${shots} shots, ${(busy / steps).toFixed(2)} busy, ${great} great shells`);

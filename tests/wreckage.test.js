@@ -249,6 +249,33 @@ test('a dropship shot down in the air strikes the ground once, wherever it comes
   fallen.dispose();
 });
 
+test('a flier shot down over a battle goes down nose first along its way, burning, strikes once, lies there, and is gone in time', () => {
+  const ground = (x, z) => 4 + 5 * Math.sin(x / 41) + 0.05 * z, group = new THREE.Group(), fallen = createFallen(group, SUN), nose = new THREE.Vector3(), was = new THREE.Vector3();
+  for (let n = 0; n < 24; n++) {
+    const geometry = new THREE.BoxGeometry(8, 3, 12).toNonIndexed(), velocity = new THREE.Vector3(70 * Math.cos(n), 0, 70 * Math.sin(n));
+    geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geometry.attributes.position.count * 3), 3));
+    const quaternion = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, -1), velocity.clone().normalize());
+    fallen.add(n + 1, [{ geometry, center: new THREE.Vector3(), reach: 8 }], { velocity, quaternion, lies: 2, falls: true }, new THREE.Vector3(20 * n, 70 + 8 * n, -9 * n), 6);
+    const mesh = group.children.filter((o) => o.name === 'fallen').at(-1);
+    let times = 0, down = false;
+    for (let i = 0; i < 60 * 14; i++) {
+      was.copy(mesh.position);
+      fallen.update(1 / 60, [], 'high', ground);
+      times += fallen.struck.length;
+      down ||= times > 0;
+      if (down || i < 90) continue;
+      nose.set(0, 0, -1).applyQuaternion(mesh.quaternion);
+      const along = mesh.position.clone().sub(was).normalize().dot(nose);
+      assert.ok(along > 0.8, `wreck ${n} falls with its nose ${along.toFixed(2)} along its way`);
+    }
+    assert.equal(times, 1, `wreck ${n} strikes ${times} times`);
+    assert.ok(Math.abs(mesh.position.y - 2 - ground(mesh.position.x, mesh.position.z)) < 0.05, `wreck ${n} lies ${mesh.position.y} on ground ${ground(mesh.position.x, mesh.position.z)}`);
+  }
+  for (let i = 0; i < 60 * 50; i++) fallen.update(1 / 60, [], 'high', ground);
+  assert.equal(group.children.filter((o) => o.name === 'fallen').length, 0, 'a flier shot down lies there for ever');
+  fallen.dispose();
+});
+
 test('what a dropship carried falls away one by one, a cut a frame, each let go of once cut', () => {
   const group = new THREE.Group(), wrecks = createWreckage(group, createEffects(group), SUN), at = new THREE.Vector3(30, 200, -40);
   const flight = { position: at, quaternion: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), 0.7), velocity: new THREE.Vector3(12, 0, 0) }, ship = new THREE.Group();
