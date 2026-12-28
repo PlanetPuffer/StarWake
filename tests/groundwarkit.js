@@ -18,7 +18,7 @@ export function fullWar(seed, { DT = 1 / 60, seconds = 40 } = {}) {
   for (let i = 0; i < seconds / DT || armies.some((a) => a.driven.list.length < 12) || air.theirs.length + air.ours.length < THEIRS + YOURS - 2; i++) {
     if (i > 200 / DT) return null;
     for (const a of armies) for (const { ship } of a.driven.list) ship.dmg.hull = ship.dmg.hullMax;
-    for (const list of [air.theirs, air.ours]) for (const e of list) if (e.alive) e.dmg.hull = e.dmg.hullMax;
+    for (const list of [air.theirs, air.ours]) for (const e of list) if (e.alive) e.dmg.hull = e.dmg.hullMax = 1e5; // (your navy sends only so many)
     sim.step(DT, controls(sim));
     sim.drainEvents();
   }
