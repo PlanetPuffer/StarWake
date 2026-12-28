@@ -6,6 +6,7 @@ import { SOUNDS } from '../../src/audio/sounds.js';
 import { BOSS_SCENES, LAST, MOODS, SCENES, SECTOR } from '../../src/audio/score.js';
 import { createRng } from '../../src/core/rng.js';
 import { PLAYABLE_SIDES, SIM_SIDES } from '../../src/sim/sides.js';
+import * as shape from '../soundshape.js';
 import { WAYS } from '../soundways.js';
 import { SEED, TURNING, battleCues } from '../../docs/mockups/sound/src/items.js';
 import { createNow } from '../../docs/mockups/sound/src/now.js';
@@ -50,8 +51,8 @@ const HANDS = {
 };
 const band = (label, length, cues) => row(`band ${label}`, 'band', length, [[0, (h, t) => h.call(t, 'setMusic', SEED, 'belt')], ...cues.map(([at, ...call]) => [at, (h, t) => h.call(t, ...call)])], { music: true, seconds: length });
 const ITEMS = [
-  ...Object.entries(SOUNDS).flatMap(([name, { dur }]) => Object.entries(WAYS[name] ?? { '': [] }).map(([way, args]) => row(
-    `${name} ${way}`.trim(), 'sounds', (typeof dur === 'function' ? dur(...args) : dur) + 0.4, [[0, (h, t) => h.call(t, name, ...args)]]))),
+  ...Object.entries(SOUNDS).flatMap(([name, { dur, bus }]) => Object.entries(WAYS[name] ?? { '': [] }).map(([way, args]) => row(
+    `${name} ${way}`.trim(), 'sounds', (typeof dur === 'function' ? dur(...args) : dur) + 0.4, [[0, (h, t) => h.call(t, name, ...args)]], { bus }))),
   ...Object.entries(HELD).map(([id, call]) => row(id, 'held', 3, frames(3, ...call), { held: true })),
   ...Object.entries(BANDS).map(([label, state]) => band(label, 24, [[0, 'setScene', state]])),
   ...Object.entries(HANDS).map(([label, [length, ...cues]]) => band(label, length, cues)),
@@ -95,10 +96,38 @@ function swarmCues(h) {
 ITEMS.push({ id: 'swarm battle', name: 'swarm battle', group: 'battle', music: true, build: (h, which) => ({ length: 26, run: (until) => h[which].music(until),
   cues: [[0, (t) => { h[which].call(t, 'setMusic', SEED, 'belt'); h[which].call(t, 'setScene', boss('hegemony', 2)); }], ...swarmCues(h[which])] }) });
 
+/** The Gate's fight at its busiest: its bed, its six guns, two attacks at a time, signs over fires, a part shot off and a ship breaking up, you and four wingmen firing into it all the while; its last stand, and its end. More than any one moment of it. */
+function gateCues(h) {
+  const cues = [], rng = createRng(31), place = (near, side = 0) => ({ near, side, level: 1, theirs: true });
+  const add = (at, ...call) => cues.push([at, (t) => h.call(t, ...call)]), every = (from, to, step, fn) => { for (let t = from; t < to; t += step) fn(t); };
+  every(0, 19, 0.1, (t) => add(t, 'blaster', 1));
+  every(0, 19, 0.06, (t) => add(t, 'blaster', 0, { ...place(0.5 * rng.next(), rng.range(-1, 1)), level: 0.4 }));
+  every(0, 19, 0.2, (t) => add(t, 'hit', 'creature', null, place(0.5)));
+  every(0, 19, 1.1, (t) => add(t, 'gateGun', place(0.5, rng.range(-1, 1))));
+  every(0, 19, 4, (t) => add(t, 'gateBed', 4, place(0.5)));
+  every(2, 19, 4, (t) => add(t, 'hitYou', t < 10));
+  const YOURS = place(0.4), attack = (at, sign, seconds, ...fires) => { add(at, sign, seconds, ...(sign === 'gateSignStones' ? [0] : []), YOURS); if (sign === 'gateSignStones') add(at, sign, seconds, 1, YOURS); for (const call of fires) add(at + seconds, ...call, YOURS); };
+  attack(0.3, 'gateSignWall', 1.95, ['gateFire', 2.6, 0]);
+  every(0.6, 4, 0.5, (t) => add(t, 'gateOpenSide', 0.4, place(0.6, 0.6)));
+  attack(2.6, 'gateSignFuses', 1.3, ['gateBattery', 3.3, 1]);
+  attack(4.6, 'gateSignThreads', 1.6, ['gateRush', 2, 0.7], ['gateBattery', 2.5, 0]);
+  add(6.4, 'gateTears', place(0.5, -0.5));
+  attack(6.8, 'gateSignStones', 2.4, ['gateClaps', 2.2]);
+  add(8.5, 'gateShipDies', 2.6, place(0.5));
+  attack(9.8, 'gateSignKnocks', 2.3, ['gateSpouts', 12, 0.2]);
+  add(11, 'gateStrayTurns', 1.1, place(0.4));
+  add(13, 'gateLast', place(0.7));
+  attack(13.6, 'gateSignWhole', 4.8, ['gateIsWhole', 1.3, 2.6]);
+  add(22, 'gateDies', place(0.7));
+  return cues.sort((a, b) => a[0] - b[0]);
+}
+ITEMS.push({ id: 'gate battle', name: 'gate battle', group: 'battle', music: true, build: (h, which) => ({ length: 28, run: (until) => h[which].music(until),
+  cues: [[0, (t) => { h[which].call(t, 'setMusic', SEED, 'belt'); h[which].call(t, 'setScene', boss('bloom', 2)); }], ...gateCues(h[which])] }) });
+
 export function install(before) {
   const createHost = (ctx, destination) => {
     let now = null, was = null;
     return { get now() { return (now ??= createNow(ctx, destination)); }, get before() { return (was ??= createNow(ctx, destination, before)); } };
   };
-  globalThis.soundPage = { items: ITEMS.map(({ id, name, group, music, held, seconds }) => ({ id, name, group, music, held, seconds })), render: createRender(ITEMS, createHost), yardstick };
+  globalThis.soundPage = { items: ITEMS.map(({ id, name, group, music, held, seconds, bus }) => ({ id, name, group, music, held, seconds, bus })), shape, render: createRender(ITEMS, createHost), yardstick };
 }

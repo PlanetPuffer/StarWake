@@ -40,8 +40,8 @@ export const WALL_PRICES = Object.freeze([300, 900, 2400]);
 /** The trade port (the port's design's §3): what each of its five levels costs, and what it pays by its level (none, I to V) for a sector cleared. */
 export const PORT_PRICES = Object.freeze([800, 1800, 4000, 6000, 9000]);
 export const PORT_PAYS = Object.freeze([0, 10, 25, 50, 75, 100]);
-/** An outpost (the same design's §4): what each of its levels costs. The first alone, till the next are built. */
-export const POST_PRICES = Object.freeze([5000]);
+/** An outpost (the same design's §4): what each of its four levels costs. */
+export const POST_PRICES = Object.freeze([5000, 8000, 14000, 24000]);
 /** The tower as it stands is level I, free; II and III are its armour. */
 export const TOWER_PRICES = Object.freeze([0, 4000, 12000]);
 /** What each defending ship costs at first. */
@@ -143,6 +143,8 @@ export function levelOf(base, id) {
 
 /** The same in a fight, with what has `broken` in it (keys) gone. */
 export const levelLeft = (base, id, broken) => (broken.some((at) => base.lots[at]?.id === id) ? 0 : levelOf(base, id));
+/** The level the outpost on `side` of `base` works at with what has `broken` since, 0 with none: a hit takes its top one. */
+export const postLeft = (base, side, broken = []) => levelStands(base.posts?.[side]) - (broken.includes(postKey(side)) ? 1 : 0);
 
 /** What building `id` at `level` allows, `{ [a key of LIMITS]: how many }`. */
 export const allowsAt = (id, level) => Object.fromEntries(Object.entries(LIMITS).filter(([, [building]]) => building === id).map(([what, [, by]]) => [what, by[level]]));

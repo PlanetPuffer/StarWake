@@ -2,6 +2,7 @@
 // things that stand there: freight from space to the lift, ammunition from the lift to the guns, parts to the ships, people between the houses and
 // the tower and from space to it, a pair on patrol from the strip, and trade by the port. What is not bought, or is broken, is nobody's errand.
 import { BASE_PLAN, CARTWAYS, DOME_REACH, FILL, LEVEL, LOTS, LOT_HALF, OUTPOSTS, PADS, PLATES, POST_FLOOR, POST_STRIP, SPOTS, STRIP, STRIP_DECK, TOWN_FOOT, grownBy, offWay, onPost, plateSize, topAt } from '../../gen/baseplan.js';
+import { levelStands } from '../../sim/base.js';
 import { PORT_YAW, portAt, portPlan } from '../../gen/baseport.js';
 import { BRIDGE, berthBy, stackBy } from './cliff.js';
 import { BED, ammunition, bulker, cart, cutter, freight, freighter, hauler, pad, parts, party, plane, shuttle, skiff, trader } from './craft.js';
@@ -118,7 +119,7 @@ export function errands(state, top) {
   const by = (at, to) => ({ door: doorBy(at, to, top) });
   const lift = { name: 'the lift', by: 'lift', ...BRIDGE, brief: 16 }, carry = (o) => ({ ...o, carry: true });
   if ([-190, -135, -80, -20, 40, 110].every((x) => open(domesOf(state), [x, STRIP.z], 10))) out.push({ ...SKIFF, what: 'cutter', size: 1.7, fast: 56, room: 13, high: 120, from: 0, errand: 'patrol from the strip and back to it', pair: { late: 2, gap: 34, by: [-27, 5, 22] }, round: [runway, { ...space(215, 160), leaves: space(48) }], via: [[[175, 400]], [[-740, -160], [-640, 190]]] });
-  for (const [i, o] of OUTPOSTS.entries()) if (state.posts?.[o.id] && !state.posts[o.id].broken) {
+  for (const [i, o] of OUTPOSTS.entries()) if (levelStands(state.posts?.[o.id]) > 0) {
     const at = [-38, ...runway.at.slice(1)], strip = { ...runway, at, yaw: -Math.PI / 2, leaves: { ...runway, at } }; // (off again to the west: the other end is your ship's)
     out.push({ ...PLANE, from: 210 + i * 230, high: PLANE.high + 12 * i, errand: `people between the ${o.id} outpost and the strip`, load: 'people', round: [{ ...postStrip(o), carry: true, wait: 9 }, { ...strip, ...by(strip.at, [strip.at[0], STRIP.z - 60]), brief: 14 }], ...(VIA[o.id] && { via: VIA[o.id] }) });
   }

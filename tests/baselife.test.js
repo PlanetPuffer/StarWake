@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { inOneGo } from '../src/core/steps.js';
 import { BASE_PLAN, CARTWAYS, DOME_REACH, FILL, LEVEL, LOTS, OUTPOSTS, PADS, PLATES, POST_FLOOR, SPOTS, STRIP, STRIP_DECK, bare, brink, grownBy, offWay, plateSize, topAt } from '../src/gen/baseplan.js';
+import { levelStands } from '../src/sim/base.js';
 import { createTerrain } from '../src/gen/terrain.js';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
 import { createParked } from '../src/render/base/parked.js';
@@ -174,7 +175,7 @@ function underfoot(top, x, y, z) {
 }
 /** Whether what `by` names stands in `state`, or is being mended, and (x, z) is right by it. */
 function servedAt(by, x, z, state, reach) {
-  if (/^post/.test(by)) return OUTPOSTS.some(({ id, x: p, z: q }) => by === `post${id}` && state.posts?.[id] && !state.posts[id].broken && Math.hypot(x - p, z - q) < 62);
+  if (/^post/.test(by)) return OUTPOSTS.some(({ id, x: p, z: q }) => by === `post${id}` && levelStands(state.posts?.[id]) > 0 && Math.hypot(x - p, z - q) < 62);
   const near = (p, r) => Math.hypot(x - p.x, z - p.z) < r + reach, thing = state.lots[by] ?? state.spots[by], whole = thing && (!thing.broken || thing.mending);
   if (by === 'tower') return !state.tower.hurt && Math.hypot(x, z) < 100;
   if (by === 'town') return Math.hypot(x, z) < 156;

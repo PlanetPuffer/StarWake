@@ -591,7 +591,7 @@ No stock ship that takes a way out at once is caught, from any side (`gateways.m
 **Its film** (`npm run film -- gate-attacks`): each attack from aside, with what is safe marked by the film, then from the seat. A fresh reader of its stills could tell every attack and its way out from aside, but from the seat alone only
 the door: there the hull about you fills the view and a fire is a sheet across it. What tells a pilot is the sign, the line in the comms and the arrow at the edge.
 
-**Its sounds** are all borrowed from the Devilfish and others: none is its own yet. **Not in it:** its attacks in stages 4 and 5 (stage 3's: step 2b).
+**Its sounds:** "The Gate's sounds", below. **Not in it:** its attacks in stages 4 and 5 (stage 3's: step 2b).
 
 ### Step 2b: stage 3's attacks, and the horn that flies home
 
@@ -707,6 +707,50 @@ With its hull reached, it was three times as quick to kill, so it has more.
 - In the first three stages the good hand alone died in 30 of 264 (11 in 100), inside the 5 to 15 asked ("How hard").
 
 *Ruled by the coordinating session:* this is where it stays. The older rule of thumb, no ship over 1.6 times the Wayfarer, gives way to "every ship wins over a third in a good hand": the Mattock and the Switchblade die about twice as often as the Wayfarer.
+
+### The Gate's sounds
+
+**Where things are.** `src/audio/gate.js` the sounds, 41 of them; `gateear.js` when each is heard, by its events and, for what goes on between them, by how it stands. Tests `gatesound`. Names for the
+owner `tests/tools/gatecatalogue.js`. Film `npm run film -- gate-sounds <out> --sound effects`. *Nobody has heard any of it: it is judged by its levels, its pictures and the measures below.*
+
+**One voice in three:** old iron under strain, breath through a throat, and its heart's one clear note (587 Hz), which is under everything from stage 1, 21 dB lower than in stage 5 where it is alone.
+
+**A sign for each attack,** as long as its tell and fullest as it ends:
+
+| Attack | Its sign | Nearest other sign | Nearest other warning |
+|---|---|---|---|
+| The wall | three swells of one low voice, each higher and wider | 0.56 | 0.44 |
+| The pinwheel | five even strokes, each falling | 0.58 | 0.52 |
+| The lid | everything falls, link by link, on a chain | 0.69 | 0.68 |
+| The barrel, hollow | six bare strokes round a pipe that begins to hum | 0.74 | 0.64 |
+| The barrel, filled | rolls of low fire, quicker and quicker, 4.2 s | 0.61 | 0.66 |
+| The door | a train's horn: one short, one long, never changing | 0.64 | 0.50 |
+| The old war | three ships' horns: low, high, between | 0.64 | 0.57 |
+| The slot | two ticks, high and low, drawing together | 0.73 | 0.65 |
+| The cartwheel | iron spokes going over, quicker and quicker | 0.70 | 0.67 |
+| The rope | six strands plucked and strained, creaking | 0.84 | 0.71 |
+| The cuts | a blade drawn, with nothing under it | 0.73 | 0.64 |
+| Let go | four threads snap, and a drive lights | 0.64 | 0.53 |
+| The millstones | stone on stone, slow, one wheel to each side | 0.61 | 0.62 |
+| The geysers | knocks from under a plate, two and two, higher each time | 0.56 | 0.56 |
+| Wreck to wreck | its heart's note alone, then the octave; the wreck answers, struck three times | 0.85 | 0.79 |
+| The flower | six notes out from the middle, all of them staying | 0.69 | 0.58 |
+| Whole again | six blows, nearer together, over one long breath | 0.61 | 0.79 |
+
+*The measure* (`tests/soundshape.js`, `soundcheck.mjs --apart`): each sound's picture by tenths of a second and thirds of an octave, as the ear weighs them, 30 dB deep; how much of either is not in the other,
+0 the same and 1 nothing alike, wherever within 0.2 s they are most alike. The yardstick is the Devilfish's signs, which are on the game now: the two nearest have 0.54, and one of them is 0.25 from another boss's warning.
+
+**Which way.** *The wall* calls from its open side, a soft double note every half second till it has gone by, higher the higher the slice is over you, and from the middle once you are in it. *The pinwheel* is heard from the side its
+arms come from. *The lane* sounds at both its ends. *The millstones* sound from where each wheel will stand. The rest come from the Gate itself. Left and right only: the game's sound has no up and down, so the wall says it by pitch.
+
+**Two at once.** Most of its attacks are over before the next sign, and a sheet of fire is heard no longer than it burns. The wall, the lid, the slot, a cut, the clap and a thrown ship outlast their turn: over each of them, at least half of what
+every other sign of its stage is known by stands out, at the worst moment for it to begin (by the recipes, in the test). Its bed is some 15 dB under every sign, and nine tenths of each stands over it.
+
+**Levels and cost.** The signs are -17 to -21 dB, as the Devilfish's; the greatest blows (the clap, the burst, its end) -13 to -14; nothing over -5.8 dBFS; its fight at its busiest costs the audio thread 2.0 yardsticks, the Swarm's 2.9, 3.5 allowed.
+
+**Rulings.** A change of stage cuts whatever it was at, but not what it had let go: a wall or a ship on its way to you is heard till it is by. Its killing blow is its own sound and not a ship's blast; that is heard out (6.3 s; it
+stands open at 2.6), then one far blow on iron, and nothing. *Still the game's own, as every boss's:* the alarm as it
+comes, the alarm of its last stage, the tone as its hull is sealed, and the blast of a part as it goes, under the tearing that is the Gate's.
 
 ### The duel, step 1, first half: in open dark
 

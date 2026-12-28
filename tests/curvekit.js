@@ -615,7 +615,20 @@ const ORDNANCE_ROLES = new Set(['frigate', 'minelayer', 'courier']);
  * - Shed: while its husk is out (its `duration`), the field's quarry roles' fire on you (the waves' `quarryPerSlot`,
  *   what a decoy draws: ai.js sideQuarry) falls by HUSK_DRAWS (those within its reach). What it sheds and the drains
  *   it keeps off are not modelled: nothing latches onto a Bloom pilot today, and the curve has no drains.
+ * The Starwake's own (docs/superpowers/specs/2026-12-28-starwake-own-ability-design.md):
+ * - Starfall: each time it is ready, a shell worth FALL's `worth` seconds of your fire over what the gun would have done
+ *   while it was `held`.
  */
+/**
+ * What a Starfall's shell is worth over the gun it silences, in seconds of all your fire, and the seconds it is held, at
+ * levels 1 and 5: measured, not tuned (`node tests/tools/starfall.mjs`, 72 seeds good and 48 average, its gain "by its own harm": the mean
+ * of nine guns and the two hands, x1.053, x1.065 and x1.083 at levels 1, 3 and 5; by hand 1.040 to 1.104, a weak one's 1.184 to
+ * 1.270). Hands let go once it is enough for the foes before them, long before its time is up, so a level pays by the
+ * recharge and by how many foes it reaches. Flown whole the enemies lose more than that (x1.173, x1.226, x1.287): a foe gone sooner is one the hands need
+ * not turn after, which the model, whose gun never stops and never misses, has no word for. Measure it again if its
+ * numbers or its fall change.
+ */
+export const FALL = Object.freeze({ l1: { worth: 2.43, held: 0.91 }, l5: { worth: 2.55, held: 0.96 } });
 export const PIERCE_FINDS = 0.3;
 export const STRIKE_CATCHES = 0.5;
 export const ARC_CATCHES = 0.75;
@@ -836,7 +849,7 @@ export const flying = (ship, level, guns, side, perks = [], more = {}) => pilot(
 /** Ability `id` at `level` (see pilot's `ability`). */
 export function abilityOf(id, level) {
   const st = statsFor(id, level), cycle = st.duration + st.cooldown;
-  return { id, st, cycle, duty: st.duration / cycle };
+  return { id, level, st, cycle, duty: st.duration / cycle };
 }
 
 /**
@@ -854,6 +867,7 @@ export function abilityEffect(a, kind, kinds, { size, dealt, shots, ordnance, qu
   else if (a.id === 'phaseblink') out.taken = 1 - duty;
   else if (a.id === 'tractorclamp') out.taken = 1 - duty / size;
   else if (a.id === 'beamsurge') out.gun = kind === 'energy' ? 1 + duty * st.pierce * PIERCE_FINDS : 1;
+  else if (a.id === 'starfall') out.gun = 1 + atLevel(FALL.l1.worth, FALL.l5.worth, a.level) / (atLevel(FALL.l1.held, FALL.l5.held, a.level) + st.cooldown);
   else if (a.id === 'mortarstrike') out.strike = (st.shells * st.damage * STRIKE_CATCHES * kinds[kindOf(a.id)]) / cycle;
   else if (a.id === 'arcburst') out.strike = (st.damage * ARC_CATCHES * kinds[kindOf(a.id)]) / cycle;
   else if (a.id === 'aegisbubble') out.taken = 1 - Math.min(st.own, dealt * st.duration) / (dealt * cycle);

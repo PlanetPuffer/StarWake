@@ -354,6 +354,15 @@ export const ITEMS = {
     l1: { duration: 2.5, cooldown: 60, reach: 600 },
     l5: { duration: 3, cooldown: 55, reach: 800 },
   },
+  // The Starwake's own (starfall.js): the one ship that carries it has it from the start, at level 1; its levels are its
+  // own row of prices (`prices`, progress.js PRICES).
+  starfall: {
+    kind: 'ability', ship: 'starwake', name: 'Starfall',
+    blurb: 'For a few seconds the shots of your main gun stop and hang about you like stars. Then they all fall at once: on your target first, and what it does not need on the other foes before you. Press again to let go sooner.',
+    base: { most: 48 }, prices: 'storyLevel', // most: how many hang; at each level harm: what each shot does, times its own, and wide: degrees off your nose a foe may be for them
+    l1: { duration: 3, cooldown: 45, harm: 1, wide: 25 },
+    l5: { duration: 5, cooldown: 30, harm: 1.3, wide: 60 }, // (at level 5 over the sides' best: tests/starfall.test.js holds it)
+  },
   repairkit: {
     kind: 'consumable', name: 'Repair kit',
     blurb: 'Restores 40% of your maximum hull at once.',
@@ -400,8 +409,10 @@ export const SECONDARY_IDS = idsOf('secondary');
 export const SHIELD_IDS = idsOf('shield');
 export const MODULE_IDS = idsOf('module');
 export const CONSUMABLE_IDS = idsOf('consumable');
-/** The side abilities, in catalogue order: each side's ladder, rung by rung. */
-export const ABILITY_IDS = idsOf('ability');
+/** The side abilities, in catalogue order: each side's ladder, rung by rung. A ship's own (`ship`) is none of them. */
+export const ABILITY_IDS = idsOf('ability').filter((id) => !ITEMS[id].ship);
+/** Ship `ship`'s own ability, or null: it comes with the ship, whichever side it flies for. */
+export const ownAbility = (ship) => idsOf('ability').find((id) => ITEMS[id].ship === ship) ?? null;
 /** Side `side`'s abilities, in catalogue order (its ladder). */
 export const abilitiesOf = (side) => ABILITY_IDS.filter((id) => ITEMS[id].side === side);
 /** The side gear (see `side` above), in catalogue order: the side's items, not its abilities. */

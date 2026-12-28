@@ -18,6 +18,7 @@ import { summaryModel } from '../src/ui/summarymodel.js';
 import { GIVEN_PUSH, LINE_END, bankWar, mergeWar, mergeWarLine, shiftOf } from '../src/sim/campaign.js';
 import { LINE_MAX } from '../src/sim/radio.js';
 import { mayNotice, noticed } from '../src/sim/voices/facts.js';
+import { unveiled } from '../src/ui/mystery.js';
 import { STARWAKE_WORDS } from '../src/sim/voices/starwake.js';
 import { armedCost, flying } from './curvekit.js';
 import { DT, controls, openSpace } from './simkit.js';
@@ -35,11 +36,11 @@ test('it is nobody\'s until the story gives it, then yours for good on every sid
   const p = startingProgress(7);
   assert.equal(ownsShip(p, GIVEN_SHIP), false);
   assert.equal(chooseShip(p, GIVEN_SHIP), p, 'one who has not earned it cannot fly it');
-  assert.deepEqual(shipChoices(p, 'wayfarer').map((c) => c.id), ['wayfarer']);
+  assert.deepEqual(shipChoices(p, 'wayfarer').map((c) => c.id), ['wayfarer', 'unknown'], 'a ship with no name (mystery.js)');
   const mine = given();
   assert.equal(mine.ship, GIVEN_SHIP);
   for (const side of PLAYABLE_SIDES) assert.equal(chooseSide(mine, side).ship, GIVEN_SHIP, side);
-  assert.deepEqual(shipChoices(mine, GIVEN_SHIP).map((c) => c.id), ['wayfarer', GIVEN_SHIP]);
+  assert.deepEqual(shipChoices(unveiled(mine), GIVEN_SHIP).map((c) => c.id), ['wayfarer', GIVEN_SHIP]);
   assert.equal(viewAfter('wayfarer', p, mine), 'wayfarer');
 });
 

@@ -7,7 +7,7 @@ import { createRng } from '../core/rng.js';
 import { LANDINGS, LEVEL, WAYS } from '../gen/baseplan.js';
 import { BEACON_SHIPS, breakAt, fall, levelLeft, onDuty, thingAt } from './base.js';
 import { DROPS_MOST, SIZES, breaks, drawBroken, drops, forceAt, guardOf, landingOrder, postLost, wavesOf } from './baseattack.js';
-import { BASE_FIRE, SPOTTED_FIRE, createBaseGuns } from './baseguns.js';
+import { BASE_FIRE, SPOTTED_FIRE, createBaseGuns, createPostGuns } from './baseguns.js';
 import { SHIP_ON_FORCE, createBaseShips } from './baseships.js';
 import { SPIRE_SPAN, createBaseStands } from './basestands.js';
 import { SOONER, createBasePosts } from './baseposts.js';
@@ -75,12 +75,12 @@ const PRESS = Object.freeze([0, LEVEL + 130, 0]); // where a dropship circles on
  */
 export function createBaseFight(world, { seed, sector, by, base, size = 'assault', from = null, posts: goes = null, quiet = false }) {
   const { sim, emit, clear, dropship } = world, rng = createRng(seed).fork('base fight');
-  const ground = (x, z) => sim.terrain.surfaceAt(x, z), broken = [], stands = createBaseStands(world, { base, broken }), guns = createBaseGuns(world, { base, broken, tower: () => sim.standing[0] }), ships = createBaseShips(world, { rng: rng.fork('base ships'), base, broken });
+  const ground = (x, z) => sim.terrain.surfaceAt(x, z), broken = [], stands = createBaseStands(world, { base, broken }), tower = () => sim.standing[0], guns = createBaseGuns(world, { base, broken, tower }), postGuns = createPostGuns(world, { base, broken, tower }), ships = createBaseShips(world, { rng: rng.fork('base ships'), base, broken });
   const mix = roleMix(sector, null, 1, { [by]: 1 }), landings = [], as = SIZES[size], total = drops(sector, size), list = wavesOf(sector, size);
   const force = forceAt(sector, size), order = from ?? landingOrder(rng.fork('landings'));
   let over = null, falling = 0, told = 0, warned = 0, called = false;
   let laid = false;
-  const posts = createBasePosts(world, { base, posts: goes, stands, landings, rng: rng.fork('outposts') });
+  const posts = createBasePosts(world, { base, broken, posts: goes, stands, landings, rng: rng.fork('outposts') });
   const atPort = rng.fork('raids at the port'); // its own stream: the fight is the same without a port
   const stalkers = as.light ? new Set() : stalkersAmong(createRng(seed).fork('stalkers'), sector, total);
   const driven = createVehicles({ sim, emit, spent: world.spent, drawn: world.drawn, vehicle: world.vehicle, arms: world.arms, clear: world.open }, { ground: baseGround(sim, guns), rng, stalkers, squad: as.light ? () => LIGHT : squadOf }), vehicles = driven.list;
@@ -218,7 +218,7 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
   }
 
   return {
-    base, guns, stands, fliers, landings, posts,
+    base, guns, postGuns, stands, fliers, landings, posts,
     /** The base's own ships (see baseships.js). */
     ships,
     /** All that comes, `{ role }` or `{ vehicle }`, for it to be drawn ahead. */
@@ -241,8 +241,11 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
     solid: stands.solid,
     /** A hit of yours on `ship`: your guns lay on it (spotted.js), and a tank or a dropship at the tower is no longer left alone (see towerFire). */
     mark(ship) { ship.spottedAt = sim.time; },
-    /** What a hit on `ship` by gun or ship `source` of the base's is worth: more of a gun's on a dropship or a vehicle that you have marked; a flier takes it whole. */
-    takes: (ship, source) => (!ship.ofLanding ? 1 : ships.has(source) ? SHIP_ON_FORCE : gunFire(ship, sim.time, SPOTTED_FIRE, BASE_FIRE * sim.difficulty.hull)),
+    /**
+     * What a hit on `ship` by gun or ship `source` of the base's is worth: more of a gun's on a dropship or a vehicle that you have marked, and of an outpost's gun nothing on one you have not (so
+     * that outposts win no fight at the tower); a flier takes it whole.
+     */
+    takes: (ship, source) => (!ship.ofLanding ? 1 : ships.has(source) ? SHIP_ON_FORCE : gunFire(ship, sim.time, SPOTTED_FIRE, postGuns.has(source) ? 0 : BASE_FIRE * sim.difficulty.hull)),
     /** The share of what the attack pays for its force that destroying `ship` pays: a dropship shot down loaded, its squad's with it. */
     worth(ship) {
       const all = total * (1 + SQUAD), k = landings.find((l) => l.ship === ship);
@@ -273,13 +276,14 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
       let left = waves.left;
       for (const k of landings) if (k.ship.alive && !k.out) left++;
       const alone = Math.min(breaks((force * (left + load() / SQUAD)) / total, guardOf(now, duty)), breaks(force, guardOf(base)));
-      const more = drawBroken(now, alone, createRng(seed).fork('base left'), duty, postLost(posts.undecided, seed));
+      const more = drawBroken(now, alone, createRng(seed).fork('base left'), duty, postLost(base, posts.undecided, seed));
       return { by, fell: false, broken: broken.length + more.length, base: more.reduce(breakAt, now) };
     },
     step(dt) {
       for (const { at, kind } of stands.step()) { // a section of wall takes the gun on it down with it
         const on = kind === 'wall' && guns.guns.find((g) => g.at === `w${at.slice(4)}`);
         if (on) world.down(on.ship);
+        if (kind === 'post') postGuns.lose(at.slice(4));
         if (kind !== 'tower' || over) continue;
         over = 'fell';
         posts.fell();
@@ -288,8 +292,9 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
       }
       comeDown(dt);
       guns.step(dt);
+      postGuns.step(dt);
       driven.step(dt);
-      ships.step(dt, over !== null);
+      ships.step(dt, over !== null, landings[0]?.on.id ?? null);
       beacon();
       report();
       if (over === null) posts.step(dt);

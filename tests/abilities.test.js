@@ -57,24 +57,24 @@ test('an ability is sold only while you fly for its side, from its rank, and its
 });
 
 test('the loadout keeps one ability per side; a save from before abilities has none', () => {
-  assert.deepEqual(DEFAULT_LOADOUT.abilities, { compact: null, hegemony: null, bloom: null });
-  assert.deepEqual(mergeLoadout({}).abilities, { compact: null, hegemony: null, bloom: null });
+  assert.deepEqual(DEFAULT_LOADOUT.abilities, { compact: null, hegemony: null, bloom: null, none: null });
+  assert.deepEqual(mergeLoadout({}).abilities, { compact: null, hegemony: null, bloom: null, none: null });
   const l = mergeLoadout({
     abilities: { compact: { id: 'phaseblink', level: 9 }, hegemony: { id: 'arcburst', level: 1 }, bloom: { id: 'armoursurge', level: 1 }, rogue: { id: 'arcburst', level: 1 } },
   });
-  assert.deepEqual(l.abilities, { compact: { id: 'phaseblink', level: 5 }, hegemony: null, bloom: null }, "each side's own only");
-  assert.deepEqual(mergeLoadout({ abilities: 'x' }).abilities, { compact: null, hegemony: null, bloom: null });
+  assert.deepEqual(l.abilities, { compact: { id: 'phaseblink', level: 5 }, hegemony: null, bloom: null, none: null }, "each side's own only");
+  assert.deepEqual(mergeLoadout({ abilities: 'x' }).abilities, { compact: null, hegemony: null, bloom: null, none: null });
   assert.deepEqual(mergeLoadout({ abilities: { compact: { id: 'cloak', level: 1 } } }).abilities.compact, null, 'a module is not an ability');
 });
 
 test('only the flown side\'s ability is armed, if owned; switching away and back finds it where you left it', () => {
-  const saved = { ...DEFAULT_LOADOUT, abilities: { compact: { id: 'phaseblink', level: 1 }, hegemony: { id: 'armoursurge', level: 1 }, bloom: null } };
+  const saved = { ...DEFAULT_LOADOUT, abilities: { compact: { id: 'phaseblink', level: 1 }, hegemony: { id: 'armoursurge', level: 1 }, bloom: null, none: null } };
   const p = pilot('compact', 5, ['phaseblink', 'armoursurge']);
   p.items.phaseblink = 3;
-  assert.deepEqual(armedLoadout(p, saved).abilities, { compact: { id: 'phaseblink', level: 3 }, hegemony: null, bloom: null });
+  assert.deepEqual(armedLoadout(p, saved).abilities, { compact: { id: 'phaseblink', level: 3 }, hegemony: null, bloom: null, none: null });
   const heg = chooseSide(p, 'hegemony');
-  assert.deepEqual(armedLoadout(heg, saved).abilities, { compact: null, hegemony: { id: 'armoursurge', level: 1 }, bloom: null });
-  assert.deepEqual(armedLoadout({ ...p, side: null }, saved).abilities, { compact: null, hegemony: null, bloom: null }, 'unaligned: none');
+  assert.deepEqual(armedLoadout(heg, saved).abilities, { compact: null, hegemony: { id: 'armoursurge', level: 1 }, bloom: null, none: null });
+  assert.deepEqual(armedLoadout({ ...p, side: null }, saved).abilities, { compact: null, hegemony: null, bloom: null, none: null }, 'unaligned: none');
   assert.deepEqual(armedLoadout(chooseSide(heg, 'compact'), saved).abilities.compact, { id: 'phaseblink', level: 3 });
   const unowned = pilot('compact', 5);
   assert.equal(armedLoadout(unowned, saved).abilities.compact, null, 'not owned: nothing');
@@ -106,5 +106,5 @@ test('an older save merges cleanly: no abilities owned, none fitted; owned ones 
   assert.equal(kept.items.mortarstrike, undefined);
   assert.equal(kept.items.beamsurge, 5);
   const loadouts = mergeLoadouts({ wayfarer: { primary: { id: 'pulse', level: 1 } } }, null, old);
-  assert.deepEqual(loadouts.wayfarer.abilities, { compact: null, hegemony: null, bloom: null });
+  assert.deepEqual(loadouts.wayfarer.abilities, { compact: null, hegemony: null, bloom: null, none: null });
 });
