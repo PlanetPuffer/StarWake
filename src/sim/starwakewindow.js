@@ -17,9 +17,12 @@ export const WINDOW = Object.freeze({ wide: 95, ahead: 300, follows: 2.5, opens:
 /** The Organ's horns light `warns` s before they sound. Its front (organfront.js) flies at `speed` till it has flown `reach`, for `harm` of a stock hull. */
 export const SOUND = Object.freeze({ warns: 1.1, speed: 200, reach: 520, harm: 0.28, kind: Object.freeze({ mouth: 78, size: 88, grows: 0.04 }) });
 /** The Maelstrom's lines leave a ball `behind` the window and cross your place in a net of `across` by `high`, `apart`; laid for `warns` s, burning for `burns`; `lots` of them, one every `every` s. `harm` to whoever one first touches in its lot, `sears` a second after; `wide` each way. */
-export const LINES = Object.freeze({ lots: 2, warns: 1.05, burns: 0.7, every: 1.8, across: 7, high: 5, apart: 32, behind: 160, reach: 760, wide: 3.2, harm: 0.17, sears: 0.12 });
+export const LINES = Object.freeze({ lots: 2, warns: 1.05, burns: 0.7, every: 1.8, across: 5, high: 5, apart: 32, behind: 160, reach: 760, wide: 3.2, harm: 0.17, sears: 0.12 });
 /** The Dreadnought's `guns`, the bow's first, one every `every` s, `warns` s after its lamps begin to light. Each is laid on where you will be, `locks` s before it fires, but no nearer its bow than its stop: the first `stop` that way of where you were as the lamps lit, each after it `less`. A shell flies at `speed` and bursts beside you, `blast` each way, for `harm`; all of them never more than `most`. */
 export const SHELLS = Object.freeze({ guns: 8, every: 0.22, warns: 1.1, locks: 0.35, speed: 330, stop: 48, less: 22, blast: 17, harm: 0.07, most: 0.3 });
+/** Where the Dreadnought's gun `k` fires out of the window, along it toward its bow and up it (shares of half its width). */
+export const gunAt = (k) => 0.8 - (1.6 * k) / (SHELLS.guns - 1);
+export const GUNS_LOW = -0.06;
 /** How long each boss is at it, from its first warning till its last shot has left (s). */
 const AT_IT = Object.freeze({ organ: SOUND.warns, maelstrom: (LINES.lots - 1) * LINES.every + LINES.warns + LINES.burns, dreadnought: SHELLS.warns + (SHELLS.guns - 1) * SHELLS.every });
 
@@ -156,11 +159,9 @@ export function createWindow() {
       }
     }
   }
-  /** Where gun `k` stands in the window, along +X: the first at the bow. */
-  const gunAt = (k) => w.side * (0.86 - (1.72 * k) / (SHELLS.guns - 1)) * WINDOW.wide;
   /** Gun `k` is laid, `wait` s before it fires. */
   function lay(s, k, you, wait) {
-    s.from.copy(w.at).addScaledVector(right, gunAt(k)).addScaledVector(up, -4);
+    s.from.copy(w.at).addScaledVector(right, w.side * gunAt(k) * WINDOW.wide).addScaledVector(up, GUNS_LOW * WINDOW.wide);
     _was.copy(you.position).addScaledVector(you.velocity, wait);
     const flies = _was.distanceTo(s.from) / (SHELLS.speed + Math.max(0, you.velocity.dot(way)));
     _was.addScaledVector(you.velocity, flies);

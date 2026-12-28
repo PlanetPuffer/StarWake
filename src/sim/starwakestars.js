@@ -37,6 +37,8 @@ export function createStars() {
   const s = {
     kind: null, t: 0, stars, window, joined: false,
     get busy() { return s.kind !== null; },
+    /** How far the wheel has turned (radians): where its first star is. */
+    get wheel() { return turn + s.t * WINDOW.spin; },
     /** Its sign is not yet over: nothing of it has done its work; nor, if it opens, is its boss done with it. */
     get signs() { return s.kind !== null && (s.t < WORKS || window.fires); },
     begin(kind, lies, you, boss = null) {
@@ -97,7 +99,7 @@ export function createStars() {
   };
   /** Star `k` where it stands on the wheel, as that turns and goes where you go. */
   function onWheel(star, k) {
-    const a = turn + (k / stars.length) * 2 * Math.PI + s.t * WINDOW.spin;
+    const a = s.wheel + (k / stars.length) * 2 * Math.PI;
     star.at.set(Math.cos(a), Math.sin(a), 0).multiplyScalar(WINDOW.wide).applyQuaternion(window.facing).add(window.at);
   }
   /** Where star `k` is to stand, `soon` seconds before its work: about where you will be then. */
