@@ -97,4 +97,21 @@ export const WAYS_OUT = {
     f.pick = pick;
     return f.laid >= many && f.t > FIRE.geysers.ends - 0.4 ? null : best.length() > 0 ? outOf(f, best) : goes.clone().divideScalar(fast);
   },
+  /** Out of the lane, to whichever side is nearer. */
+  spring(sim, boss, { fire: f }) {
+    const p = inFire(f, sim.player.flight.position), v = across(sim, f), x = p.x + 2 * STAYS * v.x, y = p.y + 2 * STAYS * v.y, r = Math.hypot(x, y) || 1;
+    return f.ends !== undefined || r > FIRE.lane.half + 120 || f.far > -p.z + 150 ? null : outOf(f, new Vector3(x / r, y / r, 0));
+  },
+  /** In, close to it, under the petals; from beyond them, away. */
+  flower(sim, boss, { fire: f }) {
+    const p = inFire(f, sim.player.flight.position).addScaledVector(sim.player.flight.velocity.clone().applyQuaternion(f.turn.clone().conjugate()), STAYS), r = p.length();
+    const to = r < 1450 ? Math.min(0, 780 - r) : 200;
+    return outOf(f, p.normalize().multiplyScalar(to / Math.max(30, Math.abs(to))));
+  },
+  /** Out of its plane, whichever side is nearer as they fly, and on. */
+  whole(sim, boss, act) {
+    const p = inFire(act.fire, sim.player.flight.position), v = sim.player.flight.velocity.dot(forwardOf(act.fire.turn, _a));
+    act.fire.side ??= Math.sign(-p.z + v || 1);
+    return -p.z * act.fire.side > 420 ? null : forwardOf(act.fire.turn, new Vector3()).multiplyScalar(act.fire.side);
+  },
 };

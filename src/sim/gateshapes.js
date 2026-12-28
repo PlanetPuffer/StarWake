@@ -35,14 +35,16 @@ export const FIRE = Object.freeze({
   /** Pillars out of its plates, one every `every` s, `many` of them, each `shows` s after its plate glows: it stands `stands` s, `high` tall, `foot` wide at its foot and `head` at its top, from `from` before the ring's middle. */
   geysers: Object.freeze({ warns: 1.8, shows: 1.8, every: 0.2, many: 16, rises: 0.25, stands: 1.2, from: 125, high: 700, foot: 28, head: 66, ends: 6.2 }),
   /** The way it leaps, as wide as itself, `half`, till it is there (`ends`). */
-  lane: Object.freeze({ warns: 2.2, half: 430, ends: 9 }),
+  lane: Object.freeze({ warns: 2.6, half: 430, ends: 9 }),
   /** Six petals of fire that rise, curl over and come down all round it, each `half` radians to each side at its widest, and go round by `turns` a second. */
   petals: Object.freeze({ warns: 1.4, opens: 2.1, stands: 1.2, goes: 0.5, half: 0.41, turns: 0.2, ends: 5.2 }),
-  /** Its dead ring come home: its arcs burn as they come in from `warns` to `shut`; then it `bursts`, a ring of fire that dies `out` from it in `gone` s, `high` thick to each side. */
-  whole: Object.freeze({ warns: 3.4, shut: 4.7, bursts: 6, ring: 410, from: 280, out: 1700, gone: 2, high: 45, ends: 8 }),
+  /** Its dead ring come home: its arcs burn, `thick` to each side of its plane, as they come in from `warns` to `shut`; then it `bursts`, a ring of fire that dies `out` from it in `gone` s, `high` thick to each side. */
+  whole: Object.freeze({ warns: 4.8, shut: 6.1, bursts: 7.4, thick: 165, ring: 410, from: 280, out: 1700, gone: 2, high: 100, ends: 9.4 }),
 });
 /** How a horn slashes: from `back` of whom it is at to `through` past them (radians), `dish` out of flat. */
 export const CUT = Object.freeze({ back: -1.95, through: 1.75, dish: 0.3 });
+/** What fires that go by where they were begun are given to be looked at by themselves (the debug light, a picture). */
+export const SHOWN = Object.freeze({ ship: { long: 1500 }, lane: { long: 1500, far: 900, was: 860, wreck: null }, mill: { wide: 1400 }, geysers: { pillars: new Float32Array(32), laid: 1 } });
 /** Seconds the whole of `kind` takes. */
 export const lasts = (kind) => { const f = FIRE[kind]; return f.ends ?? f.warns + f.comes + f.stands + f.goes; };
 
@@ -466,7 +468,7 @@ export const BURNS = Object.freeze({
   /** An arc of its ring on its way home; or what goes out as it bursts, less hard by what it has thrown (`less`). */
   whole({ t, body, less }, p, r, dt, at) {
     const f = FIRE.whole;
-    if (t < f.shut) return hullGap(body, at, r + 12) < r + 12 ? 1 : 0;
+    if (t < f.shut) return Math.abs(p.z) < f.thick + r && hullGap(body, at, r + 12) < r + 12 ? 1 : 0;
     const w = wholeAt(t, _whole), far = lengthOf(p.x, p.y);
     return w.burst && w.lit > 0.15 && far > w.from - r && far < w.edge + r && Math.abs(p.z) < f.high + r ? less : 0;
   },

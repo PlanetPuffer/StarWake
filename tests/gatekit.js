@@ -20,7 +20,7 @@ export function gateFight({ seed = 5, off = new Vector3(0, 0, -2000), flies = fa
 export function still(boss) {
   boss.flight.velocity.set(0, 0, 0);
   boss.flight.quaternion.identity();
-  boss.ai.wheels = 0;
+  boss.ai.wheels = boss.ai.spins = 0;
   boss.ai.fly.hold = { way: new Vector3(0, 0, -1), face: new Vector3(0, 0, -1), pace: 0, spin: 0 };
 }
 /** `part` of it shot off as it flies and rolls, by a shot from near by: a few steps at the most. */

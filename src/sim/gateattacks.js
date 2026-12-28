@@ -1,5 +1,5 @@
 // What the Gate's attacks are and which comes when (docs/superpowers/specs/2026-12-27-starwake-boss-design.md, "Its sixteen attacks"):
-// a row each in ATTACKS, stages 1 and 2's here, stage 3's in gateunfolded.js and stage 4's in gatebroken.js. What each fire is shaped like, and so whom it burns, is
+// a row each in ATTACKS, stages 1 and 2's here, stage 3's in gateunfolded.js, stage 4's in gatebroken.js and stage 5's in gateheart.js. What each fire is shaped like, and so whom it burns, is
 // gateshapes.js's; the world steps `burnGate` once its body stands where it will be drawn.
 //
 // An attack is `ai.act`: { what, who (the ship it is for), mode ('set': getting into place; 'tell': its sign; 'do'), t (seconds into
@@ -13,6 +13,7 @@ import { partOf } from './gatebody.js';
 import { createGuns } from './gateguns.js';
 import { aim, drawOff, faced, faceOn, flown, hastes, lightFire, onPlace } from './gatehelm.js';
 import { STRAY, homing, inItsWay } from './gatestray.js';
+import { HEART, endsWhole, stepLast } from './gateheart.js';
 import { UNFOLDED, stepFold, stepLash } from './gateunfolded.js';
 import { BROKEN, stepThrown, stepWheels } from './gatebroken.js';
 import { BURNS, FIRE, RIVERS, WAR_DEEP, barrelMid, lasts, wallAt } from './gateshapes.js';
@@ -37,7 +38,7 @@ const _to = new Vector3(), _fwd = new Vector3(), _a = new Vector3(), _b = new Ve
 const _wall = {};
 
 /** What its mind keeps of its attacks (`told`: what you have been told of once, stormfortfight.js firstTime). */
-export const createAttacks = () => ({ act: null, rest: FIRST, last: null, used: {}, count: 0, told: new Set(), filled: false, through: new Map(), guns: createGuns(), steers: { way: new Vector3(), pace: null, face: new Vector3(), home: null, spin: null, tilts: null, quick: null, turn: null }, next: null, threw: Infinity, lets: null, mills: 0 });
+export const createAttacks = () => ({ act: null, rest: FIRST, last: null, used: {}, count: 0, told: new Set(), filled: false, through: new Map(), guns: createGuns(), steers: { way: new Vector3(), pace: null, face: new Vector3(), home: null, spin: null, tilts: null, quick: null, turn: null }, next: null, threw: Infinity, lets: null, mills: 0, whole: null });
 
 /** Seconds from its sign till the wall is `far` off. */
 const wallIn = (far) => FIRE.wall.warns + Math.max(0, far - FIRE.wall.from) / FIRE.wall.speed;
@@ -317,6 +318,7 @@ export const ATTACKS = Object.freeze({
   },
   ...UNFOLDED,
   ...BROKEN,
+  ...HEART,
 });
 
 /** Its door's petals begin to shut so many seconds before it is by whoever it is for: they burn whoever is far from the middle of its hole as it goes by. */
@@ -376,6 +378,7 @@ function behindToo({ ai, flight }, who) {
 /** The attack it takes next: each as dear as it is to its stage, and the dearer the longer it has not come; never the last again while there is another. */
 function choose(ship, sim) {
   const { ai } = ship, off = sim.player.flight.position.distanceTo(ship.flight.position);
+  if (ai.whole === 'due' && ai.husk) return 'whole';
   if (ai.next) return ai.next;
   let best = null, most = 0, again = null;
   for (const what in ATTACKS) {
@@ -403,6 +406,7 @@ function finish(ship, sim, did = true) {
   spend(ship, what);
   if (did) { ai.used[what] = ++ai.count; ai.last = what; } else ai.used[what] = ai.count; // (given up: something else first)
   if (what === 'door' && !ai.husk && ai.change === null) Object.assign(ai, { moved: true }).body.door = STAGES[ai.at - 1].door; // open again, as its stage has it
+  if (what === 'whole' && did) endsWhole(ai);
   ai.act = ai.fly.hold = null;
 }
 
@@ -423,6 +427,7 @@ export function think(ship, sim, dt, helm) {
   stepLash(ship, dt);
   stepFold(ship, ATTACKS[ai.act?.what]?.folds, dt);
   stepWheels(ship, ATTACKS[ai.act?.what], dt);
+  if (ai.whole === 'due' && ai.act?.mode === 'set' && ai.act.what !== 'whole') finish(ship, sim, false); // (its last is not to wait)
   if (!ai.act) {
     ai.rest -= dt;
     if (ai.rest > 0 || inAir(ai) >= AT_ONCE[ai.at - 1]) return;
@@ -517,7 +522,7 @@ function strike(ship, o, what, harm, io, first) {
 
 /**
  * What its fires do to the world, a step on. `io`: `each(fn)`, you and every wingman it may hit; `radius(ship)`, how near is a hit; `damage(ship,
- * amount, through, at, from, by)`; `bolt`, as gateguns.js asks; `newId`, `drop`, as gatebody.js throwArc does; `emit(what, pos, who, more)`.
+ * amount, through, at, from, by)`; `bolt`, as gateguns.js asks; `newId`, `drop`, as gatebody.js throwArc does; `seals(ship)`, its hull shut; `emit(what, pos, who, more)`.
  */
 export function burnGate(ship, dt, io) {
   const { ai, flight } = ship, { act } = ai;
@@ -528,6 +533,7 @@ export function burnGate(ship, dt, io) {
     io.emit('sign', flight.position, act.fire.who, { of: act.what, kind: act.fire.kind });
   }
   stepThrown(ship, dt, io);
+  if (stepLast(ship)) io.seals(ship);
   for (const { stray } of ai.gaps) if (stray && homing(stray)) { _ship = ship; _io = io; _stray = stray; io.each(rammed); if (!ship.alive) return; }
   for (const f of ai.fire) {
     const spec = FIRE[f.kind];
@@ -535,6 +541,7 @@ export function burnGate(ship, dt, io) {
       f.at.copy(flight.position);
       if (f.rides === 'whole') f.turn.copy(flight.quaternion);
     } else f.rides = null;
+    ATTACKS[f.of]?.steps?.(ship, f, dt);
     if (!f.of || f.t < spec.warns) continue;
     if (!f.burning) { f.burning = true; io.emit('fires', f.at, f.who, { of: f.of, kind: f.kind }); }
     _ship = ship;

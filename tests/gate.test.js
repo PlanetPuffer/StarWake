@@ -8,6 +8,7 @@ import { GATE, TEARS, changeOf, gapAt, partOf } from '../src/sim/gatebody.js';
 import { DOOR, REST, STAGES, UNIT, changeAt, createStand, standGate } from '../src/gen/warships/gate/rig.js';
 import { PARTS } from '../src/gen/warships/gate/body.js';
 import { bring, gateFight, hit, lineTo, partOn, pass, put, shootOff, still } from './gatekit.js';
+import { DT } from './simkit.js';
 
 const v = (x, y, z) => new Vector3(x, y, z), near = (a, b, by) => assert.ok(Math.abs(a - b) <= by, `${a} is not within ${by} of ${b}`);
 
@@ -226,15 +227,27 @@ test('its ring dead, its arcs lie where they were and its heart goes on; they st
   assert.ok(husk.flight.position.distanceTo(was) < 40);
 });
 
-test('killed, it takes its parts and its dead ring with it', () => {
+test('killed, it breaks open and stands there: its parts are dead, its wreck and its dead ring still stop you, and one event says so', () => {
   const { sim, boss } = gateFight();
   bring(sim, boss, 5);
   still(boss);
+  boss.ai.whole = 'done';
+  pass(sim, DT);
   boss.dmg.hull = 1;
+  const at = boss.flight.position.clone();
   hit(sim, boss, v(170, 300, -900), v(170, 300, 0), 60);
   assert.equal(sim.boss, null);
   assert.ok(boss.parts.every((p) => !p.alive));
-  pass(sim, 1);
+  assert.equal(sim.capitalWrecks.length, 0, 'no pieces of it adrift');
+  const said = [];
+  pass(sim, GATE.opens + 6, () => said.push(...sim.drainEvents().filter((e) => e.type === 'greatgate' && e.what === 'open')));
+  const w = sim.gateWreck;
+  assert.equal(said.length, 1);
+  assert.equal(said[0].id, w.id);
+  assert.equal(w.ai.body.open, 1);
+  assert.ok(sim.solidHulls.includes(w) && sim.solidHulls.includes(w.ai.husk));
+  assert.ok(w.flight.position.distanceTo(at) < 120, 'where it was');
+  assert.ok(!sim.enemies.includes(w), 'nothing to shoot at');
 });
 
 test('it never stops: it comes by you again and again, and rolls all the time', () => {

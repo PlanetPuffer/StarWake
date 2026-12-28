@@ -11,6 +11,7 @@ import { PAINTS, SHAPES } from '../gen/warships/gate/gate.js';
 import { DEG, DRIVE, ENGINE, HORN, HORNS, HULLS, N, POINTS, R, REST, UNIT, along, clamp, createStand, ease, mix, on, ringPiece, standGate, TAU } from '../gen/warships/gate/rig.js';
 import { pickSidePalette } from '../gen/sidepaints.js';
 import { FIRE } from '../sim/gateshapes.js';
+import { GATE, thrownOff, thrownWith } from '../sim/gatebody.js';
 import { STRAY, homing } from '../sim/gatestray.js';
 import { createGateFire } from './gatefire.js';
 import { paintsOf, shipMaterial } from './kitship.js';
@@ -18,7 +19,7 @@ import { glowTexture } from './textures.js';
 
 const NEAR = 4000;         // a piece nearer to the eye than this is drawn in full, on a screen a thousand pixels high: all across its sector, on any but a small window…
 const SLACK = 1.1;         // …and stays so until this much farther
-const LIGHTS = 150;        // lights at once, at most…
+const LIGHTS = 170;        // lights at once, at most…
 const FLAMES = 64;         // …flames and threads
 const SOFT = 60;           // a light fades within this of the eye
 const THREAD = 6;          // straight pieces to a thread from arc to arc
@@ -173,11 +174,12 @@ const SEAMS = [[-22, 44], [0, 34], [20, 44], [0, 22], [-14, 32], [14, 32]].map((
 const HORN_LIT = Array.from({ length: 10 }, (_, i) => along(4 + (i * (HORN + 2)) / 9).slice(0, 3));
 /** Each horn's place in its rig. */
 const HORN_OF = HORNS.map((i) => `horn${i}`);
-const TIED = [on(33 * DEG, R - 2, 0), on(-34 * DEG, R - 2, 0)], MIDDLE = [0, 0, 0];
+const TIED = [on(33 * DEG, R - 2, 0), on(-34 * DEG, R - 2, 0)], MIDDLE = [0, 0, 0], MIDDLE_OF_ARC = [R + 6, 0, -14];
 
 /** The Gate under `group`. */
 export function createGateView(group, effects) {
   let v = null, made = null, fire = null;
+  const blasts = new Map(); // what burns of it (a warship it threw, its wreck): how many blasts it has had
 
   /** Its batches and lights, made once and kept for the next. */
   const whole = () => {
@@ -192,6 +194,7 @@ export function createGateView(group, effects) {
   function pose(ai, late) {
     Object.assign(made.body, ai.body);
     if (ai.body.apart > 0.6 && ai.body.lost === 0) made.body.roll -= ai.wheels * late;
+    if (ai.body.mill > 0) made.body.mill = Math.max(0, made.body.mill - ai.mills * late);
     standGate(made.body, made.stand);
   }
   /** Where part `n`'s piece is as it `strays`, into `_m`. */
@@ -204,19 +207,58 @@ export function createGateView(group, effects) {
     const { stand } = made;
     for (const { mesh, rows } of made.batches) for (const r of rows) {
       if (r.name === 'lid') continue;
-      const stray = r.n >= 0 && !(r.ring && ai.husk) ? ai.gaps[r.n].stray : null; // off it, and coming home
-      const bare = r.n >= 0 && !stray && (r.ring && ai.husk ? ai.husk.bare[r.n] : ai.gaps[r.n].state !== 'whole');
+      const own = r.ring ? thrownWith(ai, r.piece) : null; // on a warship it has thrown
+      if (own && (!own.alive || (r.n >= 0 && own.bare[r.n]))) { mesh.setVisibleAt(r.id, false); continue; }
+      const stray = !own && r.n >= 0 && !(r.ring && ai.husk) ? ai.gaps[r.n].stray : null; // off it, and coming home
+      const bare = !own && r.n >= 0 && !stray && (r.ring && ai.husk ? ai.husk.bare[r.n] : ai.gaps[r.n].state !== 'whole');
       if (bare || (r.piece === 'coat' && made.body.grown <= 0)) { mesh.setVisibleAt(r.id, false); continue; }
-      if (stray) strayAt(stray, r.n, late); else _m.multiplyMatrices(r.ring && ai.husk ? _husk : SCALE, stand[r.piece]);
+      if (own) thrownAt(own, late).multiply(own.stand[r.piece]);
+      else if (stray) strayAt(stray, r.n, late); else _m.multiplyMatrices(r.ring && ai.husk ? _husk : SCALE, stand[r.piece]);
       mesh.setMatrixAt(r.id, _m);
       const d = _p.copy(r.middle).applyMatrix4(_m).distanceTo(_e) - r.wide * UNIT * 0.6;
       const close = d < near * (r.near ? SLACK : 1);
       mesh.setVisibleAt(r.id, close || r.far >= 0);
       if (close !== r.near && r.far >= 0) mesh.setGeometryIdAt(r.id, close ? r.fine : r.far);
       r.near = close;
-      const lit = r.ring && ai.husk ? DARK : LIVE;
+      const lit = (own ? own.dead !== null : (r.ring && ai.husk && ai.whole !== 'coming') || ai.body.open > 0) ? DARK : LIVE;
       if (r.lit !== lit) mesh.setColorAt(r.id, (r.lit = lit));
     }
+  }
+  /** Where thrown warship `o` is, into `_m`: its frame, as its `stand` is in. */
+  function thrownAt({ flight: f }, late) {
+    return _m.compose(_p.copy(f.position).addScaledVector(f.velocity, -late), f.quaternion, ONE).premultiply(_home).multiply(SCALE);
+  }
+  /** What a thrown warship burns: her drive, lit, as she comes; dead, fires along her, and blasts one after another until the last. */
+  function thrownLights(ai, time, late) {
+    const { lights: l, flames: f } = made;
+    for (const o of ai.thrown) {
+      if (!o.alive) continue;
+      thrownAt(o, late);
+      const drive = LIT[o.arc];
+      _d.setFromMatrixColumn(o.stand[drive.arc], 2).transformDirection(_m);
+      _a.set(drive.drive[0], drive.drive[1], drive.drive[2]).applyMatrix4(o.stand[drive.arc]).applyMatrix4(_m);
+      const k = o.dead === null ? clamp(o.t / 0.3) : Math.max(0, 1 - o.dead * 2.5) * flicker(time * 3, o.arc);
+      f.burn(_a, _d, DRIVE[2] * 11, 620 * k * flicker(time, o.arc), HUE.green, 1.3 * k);
+      l.put(_a, 330, HUE.green, 0.9 * k);
+      for (let i = 0; i < 12; i++) { // along her
+        _b.set(9 * Math.sin(i * 5.1), 6 * Math.sin(i * 3.7), 30 - 7.5 * i).applyMatrix4(_m);
+        l.put(_b, o.dead === null ? 40 : 90 + 60 * Math.sin(i * 7 + time * 9) ** 2, o.dead === null ? HUE.ice : i % 3 ? HUE.fire : HUE.gold, o.dead === null ? 0.5 : 1.2 * clamp(o.dead * 3 - i * 0.12) * flicker(time * 2, i));
+      }
+    }
+  }
+  /** Blasts along what is breaking up: one every `every` s of its `t` seconds, at a place `at(i, out)` in the world. */
+  function burstsOf(o, t, every, size, at) {
+    const due = Math.floor(t / every);
+    for (let i = blasts.get(o.id) ?? 0; i < due; i++) { at(i, _p); effects.explosion(_p, size); if (i % 2) effects.debris(_p, size * 0.7); }
+    if (due > (blasts.get(o.id) ?? 0)) blasts.set(o.id, due);
+  }
+  function breaking(ai, wreck) {
+    for (const o of ai.thrown) {
+      const place = (i, out) => out.set(100 * Math.sin(i * 5.1), 70 * Math.sin(i * 3.7), 260 - 520 * ((i * 0.38) % 1)).applyQuaternion(o.flight.quaternion).add(o.flight.position);
+      if (o.dead !== null && o.alive) burstsOf(o, o.dead, 0.2, 11, place);
+      else if (!o.alive && blasts.get(o.id) !== Infinity) { blasts.set(o.id, Infinity); for (let i = 0; i < 5; i++) { place(i, _p); effects.explosion(_p, 26); effects.debris(_p, 24); } }
+    }
+    if (wreck) burstsOf(wreck, Math.min(wreck.t, GATE.opens), 0.16, 15, (i, out) => out.set(Math.cos(i * 2.4) * 370, Math.sin(i * 2.4) * 370, -90).applyQuaternion(wreck.flight.quaternion).add(wreck.flight.position));
   }
   /** Over each open gap two lids of new growth, drawn together as it closes. */
   function lids(ai, rows) {
@@ -238,12 +280,15 @@ export function createGateView(group, effects) {
   }
   /** Point `at` of `piece`, both the rig's, as it stands. */
   const placed = (piece, at) => _p.set(at[0], at[1], at[2]).applyMatrix4(made.stand[piece]).multiplyScalar(UNIT);
+  /** …or, on its dead ring, as that lies. */
+  const onHusk = (p) => p.multiplyScalar(1 / UNIT).applyMatrix4(_husk);
   const flicker = (time, i) => 0.88 + 0.12 * Math.sin(time * 31 + i * 2.3) * Math.sin(time * 17 + i);
   /** What burns on its arcs: a slow beat of red that runs round its seams, its guns' mouths, and its engines on the rim and behind. */
-  function arcLights(time) {
+  function arcLights(ai, time) {
     const { lights: l, flames: f, stand, body } = made, burn = 0.3 + 0.45 * body.wake + 0.15 * body.apart, live = mix(0.5, 1.1, body.wake);
     for (let i = 0; i < N; i++) {
       const { arc, gun, mouth, engine, drive, seams } = LIT[i];
+      if (thrownOff(ai, i)) continue;
       for (const { before, behind, late } of seams) {
         const beat = 0.35 + 0.65 * Math.max(0, Math.sin(time * 2.6 - late)) ** 3;
         l.put(placed(arc, before), 95, HUE.red, 0.3 * live * beat);
@@ -261,7 +306,8 @@ export function createGateView(group, effects) {
       l.put(_p, DRIVE[2] * 11, HUE.green, 0.22 * burn);
     }
     const apart = ease((body.apart - 0.2) * 1.6) * (1 - ease(body.lost * 4));
-    if (apart > 0) for (let i = 0; i < N; i++) { // its two wheels' threads, from arc to arc, bowed outward
+    if (apart > 0) for (let i = 0; i < N; i++) { // its two wheels' threads, from arc to arc, bowed outward; none to one that is gone
+      if (thrownOff(ai, i) || thrownOff(ai, (i + 2) % N)) continue;
       _a.copy(placed(LIT[i].arc, TIED[0]));
       _b.copy(placed(LIT[(i + 2) % N].arc, TIED[1]));
       _c.copy(_a).add(_b).multiplyScalar(0.565);
@@ -298,6 +344,16 @@ export function createGateView(group, effects) {
         while (n >= 0 && ai.body.lash[n].fire !== f) n--;
         if (n >= 0) for (let q = 0; q < HORN_LIT.length; q++) l.put(placed(HORN_OF[n], HORN_LIT[q]), 95 - 4 * q, q % 2 ? HUE.gold : HUE.fire, 1.5 * k * clamp(k * 2.4 - q / 9));
       }
+      else if (f.kind === 'ship') { if (ai.act?.arc !== undefined && t < warns) { l.put(placed(LIT[ai.act.arc].arc, MIDDLE_OF_ARC), 420 * k, HUE.ice, 1.1 * k); l.put(placed(LIT[ai.act.arc].arc, LIT[ai.act.arc].drive), 260 * k, HUE.green, 1.5 * k); } }
+      else if (f.kind === 'mill') for (const { arc, mouth, gun } of LIT) { if (thrownOff(ai, Number(arc[3]))) continue; l.put(placed(gun, mouth), 130 * k, arc[3] % 2 ? HUE.fire : HUE.lime, 1.3 * k); }
+      else if (f.kind === 'lane' && f.wreck !== null && ai.husk && f.ends === undefined) l.put(onHusk(placed(LIT[f.wreck].arc, MIDDLE_OF_ARC)), 420, HUE.gold, 1.1 * clamp(t / 0.5)); // the wreck it goes for
+      else if (f.kind === 'whole' && ai.husk && t < FIRE.whole.bursts) for (const { arc, engine, seams } of LIT) { // each arc of it alive again, its engines burning as it comes
+        if (thrownOff(ai, Number(arc[3]))) continue;
+        const live = clamp(t * 2);
+        l.put(onHusk(placed(arc, MIDDLE_OF_ARC)), 260, arc[3] % 2 ? HUE.green : HUE.red, 0.9 * live);
+        l.put(onHusk(placed(arc, engine)), 150, HUE.lime, 1.4 * live);
+        l.put(onHusk(placed(arc, seams[0].before)), 110, HUE.fire, live);
+      }
       else if (f.kind === 'slot') l.put(placed(POINTS.point0.on, POINTS.point0.at), 180 * k, HUE.fire, 1.7 * k);
     }
     for (const { mouths, lit } of ai.guns) if (lit > 0.02) for (const m of mouths) l.put(placed(m.on, m.at), 25 + 45 * lit, HUE.lime, 1.4 * lit);
@@ -318,7 +374,8 @@ export function createGateView(group, effects) {
     const { lights: l, flames: f, road, body } = made, open = body.door * (1 - ease(body.grown * 2)), grown = ease(body.grown);
     l.begin();
     f.begin();
-    if (!ai.husk) arcLights(time);
+    if (!ai.husk) arcLights(ai, time);
+    thrownLights(ai, time, late);
     signs(ai, late);
     ai.gaps.forEach((gap, k) => { // an open gap burns, less and less as it closes
       const { root, role } = PARTS[k], left = 1 - gap.shut, wide = role === 'gatepetal' ? 60 : 110;
@@ -331,17 +388,17 @@ export function createGateView(group, effects) {
     road.set(time, 1.15 * open);
     l.put(_p.set(0, 0, 250), 260, HUE.green, 0.8 * open); // its eye
     l.put(_p.set(0, 0, 230), 70, HUE.pale, 1.1 * open);
-    const lit = flicker(time, 0), wakes = mix(0.25, 1, body.wake);
+    const lit = flicker(time, 0) * (1 - 0.55 * ease(body.open * 1.5 - 0.5)) * (1 + 1.2 * Math.sin(Math.PI * clamp(body.open * 1.4))), alive = 1 - body.open, wakes = mix(0.25, 1, body.wake);
     placed('heart', MIDDLE).z -= mix(40, 20, grown);
     l.put(_p, mix(mix(120, 90, body.door), 400, grown), HUE.gold, mix(0.7 * wakes, 1.1, grown) * lit);
     l.put(_p, mix(30, 100, grown), HUE.white, mix(0.5 * wakes, 1.1, grown));
     if (grown > 0) {
       l.put(_p, 150, HUE.gold, 1.2 * grown);
-      for (let i = 0; i < COAT; i++) { // the coat it grows: its seams, and its own engines
+      for (let i = 0; i < COAT && alive > 0; i++) { // the coat it grows: its seams, and its own engines
         const a = (i / COAT) * 2 * Math.PI, x = Math.cos(a), y = Math.sin(a);
-        l.put(_p.set(x * 360, y * 360, -90), 90, HUE.red, 0.4 * grown);
-        f.burn(_p.set(x * 345, y * 345, 90), _d.set(0, 0, 1), 34, 260 * grown * flicker(time, i), HUE.green, 0.8 * grown);
-        l.put(_p, 80, HUE.green, 0.45 * grown);
+        l.put(_p.set(x * 360, y * 360, -90), 90, HUE.red, 0.4 * grown * alive);
+        f.burn(_p.set(x * 345, y * 345, 90), _d.set(0, 0, 1), 34, 260 * grown * alive * flicker(time, i), HUE.green, 0.8 * grown * alive);
+        l.put(_p, 80, HUE.green, 0.45 * grown * alive);
       }
     }
     l.end();
@@ -369,10 +426,16 @@ export function createGateView(group, effects) {
     end(ship) {
       for (const p of ship.parts) if (p.role === 'gatepetal' || p.role === 'gateheart') { effects.explosion(p.flight.position, 14); effects.debris(p.flight.position, 12); }
     },
-    /** This frame: `late` seconds before the sim's own time, seen by `camera` on a screen `heightPx` high. */
-    draw(time, late, camera, heightPx) {
+    /** This frame, of the one here or of its `wreck`: `late` seconds before the sim's own time, seen by `camera` on a screen `heightPx` high. */
+    draw(time, late, camera, heightPx, wreck = null) {
+      if (wreck && v?.ship !== wreck) { // broken open, and standing
+        if (v) v.mesh.userData.dispose();
+        group.add(this.add(wreck, {}));
+      } else if (!wreck && v?.ship.role === 'wreck of the gate') { const { mesh } = v; mesh.userData.dispose(); group.remove(mesh); blasts.clear(); }
       if (!v) return;
       const { ship: { ai }, mesh } = v;
+      if (wreck) { mesh.position.copy(wreck.flight.position).addScaledVector(wreck.flight.velocity, -late); mesh.quaternion.copy(wreck.flight.quaternion); }
+      breaking(ai, wreck);
       pose(ai, late);
       mesh.updateMatrixWorld();
       _home.copy(mesh.matrixWorld).invert();
@@ -385,7 +448,7 @@ export function createGateView(group, effects) {
       lids(ai, v.lids);
       lights(ai, time, late);
       const beat = 0.5 + 0.5 * Math.sin(time * 2.6);
-      for (const b of made.batches) b.material.userData.u.uVein.value = mix(0.8, 1.7, beat * clamp(0.35 + ai.body.wake));
+      for (const b of made.batches) b.material.userData.u.uVein.value = mix(0.8, 1.7, beat * clamp(0.35 + ai.body.wake)) * (1 - 0.8 * ai.body.open);
       fire.draw(ai.fire, late);
     },
     dispose() {

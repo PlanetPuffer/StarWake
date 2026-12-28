@@ -107,10 +107,11 @@ import { MINE_DRAG, createOrdnance } from './ordnance.js';
 import { bearsDown, clingsFor, jointsOpen, RAY, stepRay } from './devilfishattacks.js';
 import { RAY_TEARS, standRay } from './devilfishfight.js';
 import { flyRay } from './devilfishflight.js';
-import { changeOf, gapTakes, layGate, losePart, stepGateBody, strays } from './gatebody.js';
+import { breakOpen, changeOf, gapTakes, layGate, losePart, stepGateBody, stepWreck, strays } from './gatebody.js';
 import { flyGate } from './gateflight.js';
 import { attacking, burnGate, ofGate, throughIt } from './gateattacks.js';
 import { lightFire } from './gatehelm.js';
+import { SHOWN } from './gateshapes.js';
 import { stepGuns } from './gateguns.js';
 import { startBurst, stepBurst, BURST } from './ovarch.js';
 import { GLOB, stepAcid } from './ovarchfight.js';
@@ -1343,6 +1344,7 @@ export function createSim({
     capitalWrecks: [],  // the sections of a capital broken up (see capitalbreak.js), solid as its hull while they last
     finisher: null,     // a capital's finisher once open, a raid's or a fleet battle's (see finisher.js)
     snare: null,        // a jump trap's Snare (see snare.js), with its joints `parts` and its claws `broken`, or null
+    gateWreck: null,    // what is left of the Gate, broken open (gatebody.js breakOpen): its flight, its hull, and its body (`ai`); 'greatgate' `open` says when it stands so
     deadShip,           // a dead ship adrift in the sector (see deadship.js), or null
     firstWave,          // the wave the sector opens at: 1 after a jump trap, else 0
     standing: [],       // over your own base, what of it can be hurt and still stands, the tower first (see basestands.js)
@@ -1444,6 +1446,7 @@ export function createSim({
      */
     spawnBoss(position, role = 'carrier', look) {
       if (sim.boss || terrain) return null; // bosses stay in space
+      if (role === 'greatgate') sim.gateWreck = null; // (the debug key's second one takes the first's place)
       const pay = bossPay(role, sim.sector ?? 1); // a boss without a weight is refused here
       const pos = position ?? findBossSpot(ROLE_STATS[role].arrives);
       // One that keeps upright (its course comes about) arrives heading your way, on no steeper a slope than it climbs.
@@ -1808,7 +1811,7 @@ export function createSim({
     },
     /** The Gate's fire `kind` (gateshapes.js FIRE) lit, `t` seconds on (shots, films): it is only seen, as no attack is behind it. */
     lightGate(kind, t = 0) {
-      if (sim.boss?.role === 'greatgate') lightFire(sim.boss, kind, t);
+      if (sim.boss?.role === 'greatgate') lightFire(sim.boss, kind, t, SHOWN[kind]);
     },
     killAllEnemies() {
       raze((e) => !e.friendly);
@@ -4601,9 +4604,11 @@ export function createSim({
     if (sim.works) for (const w of sim.works) sim.solidHulls.push(w);
     for (const o of sim.afloat) if (o.alive) sim.solidHulls.push(o);
     if (deadShip) sim.solidHulls.push(deadShip);
-    if (sim.boss?.role === 'greatgate') { // a Gate's ring, once it is dead, and the warships it has thrown
-      if (sim.boss.ai.husk) sim.solidHulls.push(sim.boss.ai.husk);
-      for (const o of sim.boss.ai.thrown) if (o.alive) sim.solidHulls.push(o);
+    const gate = sim.gateWreck ?? (sim.boss?.role === 'greatgate' ? sim.boss : null);
+    if (gate) { // a Gate's ring, once it is dead, the warships it has thrown, and what stands when it is broken
+      if (gate === sim.gateWreck) sim.solidHulls.push(gate);
+      if (gate.ai.husk) sim.solidHulls.push(gate.ai.husk);
+      for (const o of gate.ai.thrown) if (o.alive) sim.solidHulls.push(o);
     }
     if (sim.groundFight) for (const s of sim.groundFight.solid) sim.solidHulls.push(s);
     if (sim.swarm?.launch?.solid && !arriving(sim.swarm.boss)) { // what brought the Swarm, while it is there (see launchship.js): it breaks the rocks it touches, as a boss does
@@ -5661,6 +5666,7 @@ export function createSim({
    */
   function breakUp(ship) {
     const f = ship.flight, velocity = (ship.mount?.host ?? ship).flight.velocity.clone();
+    if (ship.role === 'greatgate') return { quaternion: f.quaternion.clone(), velocity, cells: [], stays: false, lies: null }; // it stands where it broke open (gateWreck)
     if (ship.plan.breaks) return { ...fallApart(ship), quaternion: f.quaternion.clone(), velocity };
     const kind = wreckClass(ship, !terrain), lies = ship.role === 'vehicle' || ship.lander ? ship.plan.foot : null, stays = lies !== null || (battle !== null && kind === 'big');
     const cells = cutPlan(ship.plan, wreckRng, WRECK_CHUNKS[kind]).map((c) => ({ ...c, hulk: null }));
@@ -5981,6 +5987,7 @@ export function createSim({
       emit({ type: 'explode', pos: hullPoint(boss, at, at), size: boss.radius * 0.2, id: -1, role: boss.role });
     }
     if (boss.role === 'ironmaw') ironmawEnds(boss);
+    if (boss.role === 'greatgate') sim.gateWreck = breakOpen(boss, gateIo);
     for (const e of sim.enemies) if (e.role === 'stormrod' || e.onStrip?.host === boss) destroy(e, null); // what stands on its deck burns with it
     if (boss.role === 'organ') guardsEnd(boss);
     sim.boss = null;
@@ -9194,7 +9201,7 @@ export function createSim({
 
   /** What the Gate's attacks and its small guns need of the world (gateattacks.js burnGate, gateguns.js). */
   const gateFightIo = {
-    each: stormIo.each, radius: stormIo.radius, bolt: rayIo.bolt, newId: gateIo.newId, drop: gateIo.drop,
+    each: stormIo.each, radius: stormIo.radius, bolt: rayIo.bolt, newId: gateIo.newId, drop: gateIo.drop, seals: sealHull,
     /** `amount` before the sector's scale, `through` of it past the shield. */
     damage(ship, amount, through, at, from, by) {
       const all = amount * damageScale(by), up = ship.dmg.shield > 0, { hull } = ship.dmg;
@@ -12747,6 +12754,7 @@ export function createSim({
       burnGate(sim.boss, dt, gateFightIo);
       if (sim.boss) stepGuns(sim.boss, sim, dt, attacking(sim.boss), gateFightIo);
     }
+    if (sim.gateWreck && stepWreck(sim.gateWreck, dt)) emit({ type: 'greatgate', what: 'open', id: sim.gateWreck.id, pos: sim.gateWreck.flight.position.clone() });
     if (sim.boss?.role === 'organ') stepSound(sim.boss, dt, soundIo);
     if (orphans.length > 0) stepOrphans();
     stepLines(sim.lines, dt, lineIo);

@@ -35,15 +35,23 @@ const _p = new Vector3(), _q = new Quaternion(), _s = new Vector3(), _v = new Ve
 export const createGateBody = () => ({
   at: 1, change: null, moved: true, body: { ...REST, lash: createLash() }, stand: createStand(),
   gaps: PARTS.map(() => ({ state: 'whole', shut: 0, held: 0, mended: false, stray: null })), // whole, gap (closing by `shut`, or till its `stray` is home: gatestray.js) or gone for good
-  hitAt: -Infinity, husk: null, thrown: [], list: HULL, wheels: GATE.wheels, // `list`: what of HULL is still its own; `wheels`: how fast its two wheels turn now
+  hitAt: -Infinity, husk: null, thrown: [], list: HULL, spins: GATE.wheels, wheels: GATE.wheels, // `list`: what of HULL is still its own; `spins`: how fast its two wheels turn left to themselves, `wheels`: and now
 });
 
 /** Whether it is changing: it fires nothing. */
 export const changing = (gate) => gate.change !== null;
 /** Seconds its change out of stage `at` takes. */
 export const changeOf = (at) => GATE.change[at - 1];
+/** The warship it has thrown that `piece` went with, or null. */
+export function thrownWith({ thrown }, piece) {
+  for (let k = 0; k < thrown.length; k++) if (thrown[k].stand[piece]) return thrown[k];
+  return null;
+}
 /** Whether arc `i` is off it, thrown. */
-export const thrownOff = (gate, i) => gate.thrown.some((o) => o.arc === i);
+export function thrownOff({ thrown }, i) {
+  for (let k = 0; k < thrown.length; k++) if (thrown[k].arc === i) return true;
+  return false;
+}
 /** The solids of `list` (of HULL's shape) laid by `stand` into `solids`. */
 function lay(list, solids, stand) {
   for (let i = 0; i < list.length; i++) {
@@ -205,6 +213,27 @@ function letGoRing(boss, io) {
   for (const part of [...boss.parts]) if (part.alive && RING.has(part.role)) io.fell(part); // (it tears nothing off the hull: see losePart)
 }
 
+/** Its hull gone, Gate `boss` breaks open where it is, and stands: what is left of it, the world's `gateWreck` (stepWreck), a thing of its own that nothing hurts, its dead ring round it. */
+export function breakOpen(boss, io) {
+  const g = boss.ai, f = boss.flight;
+  if (!g.husk) letGoRing(boss, io); // (killed before its last stage)
+  const list = [...OWN, ...PARTS.filter((p) => p.role === 'gateheart').flatMap((p) => p.solids.map((solid) => ({ on: p.on, solid })))];
+  Object.assign(g, { list, act: null, fire: [], moved: true });
+  return { id: io.newId(), role: 'wreck of the gate', thrown: true, side: boss.side, alive: true, friendly: false, arrival: 0, radius: boss.radius, plan: { radius: boss.radius }, hull: hullFor(list), dmg: null, mount: null, parts: [], ai: g, t: 0, from: { ...g.body },
+    flight: { position: f.position.clone(), velocity: f.velocity.clone().clampLength(0, GATE.drift), quaternion: f.quaternion.clone() } };
+}
+/** Wreck `w` a step on: true as it stands open. */
+export function stepWreck(w, dt) {
+  const { body, husk } = w.ai, was = w.t, k = ease((w.t += dt) / GATE.opens);
+  for (const o of [w, husk]) o.flight.position.addScaledVector(o.flight.velocity, dt);
+  if (was >= GATE.opens) return false;
+  for (const key of ['lost', 'grown', 'apart', 'open']) body[key] = mix(w.from[key], 1, k);
+  for (const key of ['door', 'gather', 'mill', 'unfold', 'flat']) body[key] = mix(w.from[key], 0, k);
+  w.ai.moved = true;
+  layGate(w);
+  return w.t >= GATE.opens;
+}
+
 /** The horn or bow of gap `n`, off it, a step on: hung on it anew at once, as what is to be shot at, and in its place again once it is home. */
 function comeHome(boss, n, gap, dt, io) {
   const { stray } = gap, drifted = stray.t < STRAY.drifts;
@@ -245,7 +274,7 @@ export function stepGateBody(boss, sim, dt, phases, io) {
     body.roll = (body.roll + g.wheels * dt) % (2 * Math.PI);
     g.moved = true;
   }
-  if (g.husk) g.husk.flight.position.addScaledVector(g.husk.flight.velocity, dt);
+  if (g.husk && g.whole !== 'coming') g.husk.flight.position.addScaledVector(g.husk.flight.velocity, dt);
   g.gaps.forEach((gap, n) => {
     if (gap.state !== 'gap') return;
     if (gap.stray) { comeHome(boss, n, gap, dt, io); return; }

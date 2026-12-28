@@ -22,10 +22,20 @@ const paceFor = (stage, left, after) => { const [most, quick] = HASTE[stage - 1]
 /** From stage 2 it gains and loses its way so quickly for all it does to get into place, or it would fly on past it. */
 export function hastes(ship, hold) { if (ship.ai.at > 1) hold.quick = HASTE[ship.ai.at - 1][1]; }
 
+/** Nearer than this to its heart, they are among its petals. */
+const WITHIN = 380;
 /** It makes room between it and `q`, `short` more at the least, quickly, its face to them still: on by them the way it goes, and never out over the sector's edge. */
 export function drawOff(ship, q, hold, short) {
   const f = ship.flight, out = f.position.length() / ship.ai.room;
   hold.way.copy(f.position).sub(q.position).normalize();
+  if (ship.ai.at === 5 && q.position.distanceTo(f.position) < WITHIN) { // among its petals: straight off them by its open face or its back, or a petal takes them along
+    forwardOf(f.quaternion, _b);
+    const back = hold.way.dot(_b) < 0;
+    hold.way.copy(_b).multiplyScalar(back ? -1 : 1);
+    hold.face.copy(_b);
+    Object.assign(hold, { flies: true, pace: 520, quick: HASTE[4][1], turn: 1.6 });
+    return;
+  }
   const after = hold.way.dot(q.velocity);
   hold.way.addScaledVector(_b.copy(f.velocity).normalize(), 0.5);
   if (out > 0.6) hold.way.addScaledVector(_b.copy(f.position).normalize(), -Math.max(0, hold.way.dot(_b)) - 2 * (out - 0.6));

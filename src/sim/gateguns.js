@@ -2,6 +2,7 @@
 // between its attacks, so it never only waits. Each pair picks for itself whom it is on (bossquarry.js): whoever is near or hurting it,
 // you first. A pair is lit before it fires (`lit`, 0 to 1, for the view). In stage 1 they are dark while an attack shows or burns from its
 // body; from stage 2 they fire on through it, and lead better then.
+import { thrownWith } from './gatebody.js';
 import { Vector3 } from 'three';
 import { POINTS, UNIT } from '../gen/warships/gate/rig.js';
 import { pickGunMark } from './bossquarry.js';
@@ -19,7 +20,7 @@ const mouthAt = ({ ai, flight }, m, out) => out.fromArray(m.at).applyMatrix4(ai.
 
 /** Mouth `n` of `gun` if its arc is still there, or the other, or null. */
 function mouthOn(ai, { mouths }, n) {
-  for (let k = 0; k < 2; k++) { const m = mouths[(n + k) % 2]; if (!ai.thrown.some((o) => o.stand[m.on])) return m; }
+  for (let k = 0; k < 2; k++) { const m = mouths[(n + k) % 2]; if (!thrownWith(ai, m.on)) return m; }
   return null;
 }
 let _muzzle = null;

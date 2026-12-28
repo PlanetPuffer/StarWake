@@ -1155,7 +1155,7 @@ export function* buildActors(sim, root, shade = null) {
       turrets.lod(camera, heightPx);
       landerShields?.sync(ships, sim.time, camera.position);
       droneSwarm.draw(camera, heightPx);
-      gate.draw(sim.time, late, camera, heightPx);
+      gate.draw(sim.time, late, camera, heightPx, sim.gateWreck);
       const p = sim.player, you = ships.get(p.id);
       carbine.update(dt, you && p.alive && p.primary.id === 'beamcarbine' ? p.primary : null, you?.mesh, p.radius);
       effects.update(dt, heightPx, camera);

@@ -2,8 +2,8 @@
 // 11 to 13): rows of gateattacks.js ATTACKS, by whose terms they are written; what they do with its two wheels (`stepWheels`); and the
 // warships it has thrown, till each has broken up behind you (`stepThrown`).
 import { Matrix4, Quaternion, Vector3 } from 'three';
-import { HULLS, POINTS, R, STAGES, STEP, UNIT, clamp, ease } from '../gen/warships/gate/rig.js';
-import { GATE, thrownOff, throwArc } from './gatebody.js';
+import { HULLS, POINTS, R, STAGES, STEP, TURNED, UNIT, clamp, ease } from '../gen/warships/gate/rig.js';
+import { thrownOff, throwArc } from './gatebody.js';
 import { FIRE, NOWHERE, millAt } from './gateshapes.js';
 import { aim, faceOn, flown, lightFire, onPlace } from './gatehelm.js';
 import { forwardOf } from './flight.js';
@@ -20,8 +20,9 @@ function asideOf(along, q, out) {
   if (out.lengthSq() < 1e-3 * Math.max(1, q.velocity.lengthSq())) out.crossVectors(along, Math.abs(along.y) < 0.9 ? UP : Z);
   return out.normalize();
 }
-/** Where the middle of arc `i` of `ship` is, in the world, into `out`. */
-export const arcMiddle = ({ ai, flight }, i, out) => out.set(R, 0, 0).applyMatrix4(ai.stand[`arc${i}`]).multiplyScalar(UNIT).applyQuaternion(flight.quaternion).add(flight.position);
+const ARC = ['arc0', 'arc1', 'arc2', 'arc3', 'arc4', 'arc5'];
+/** Where the middle of arc `i` of a ring that stands as `stand`, on `flight`, is, in the world, into `out`. */
+export const arcMiddle = (stand, flight, i, out) => out.set(R, 0, 0).applyMatrix4(stand[ARC[i]]).multiplyScalar(UNIT).applyQuaternion(flight.quaternion).add(flight.position);
 
 export const BROKEN = Object.freeze({
   /** One whole arc lets go with its warship: she comes at them, bow first, every gun firing. For good. */
@@ -31,8 +32,8 @@ export const BROKEN = Object.freeze({
     place(ship, act, q, hold) { return faceOn(ship, q, hold, this, 1) && Math.abs(ship.ai.wheels) < 0.02; },
     light(ship, act, q) {
       let least = Infinity;
-      for (const i of HULLS) { if (thrownOff(ship.ai, i)) continue; const far = arcMiddle(ship, i, _a).distanceToSquared(q.position); if (far < least) [least, act.arc] = [far, i]; }
-      const from = arcMiddle(ship, act.arc, _a), late = this.tell + 0.45 + q.position.distanceTo(from) / THROWN.pace;
+      for (const i of HULLS) { if (thrownOff(ship.ai, i)) continue; const far = arcMiddle(ship.ai.stand, ship.flight, i, _a).distanceToSquared(q.position); if (far < least) [least, act.arc] = [far, i]; }
+      const from = arcMiddle(ship.ai.stand, ship.flight, act.arc, _a), late = this.tell + 0.45 + q.position.distanceTo(from) / THROWN.pace;
       act.goes.copy(q.position).addScaledVector(q.velocity, late);
       act.deck = asideOf(_to.copy(act.goes).sub(from).normalize(), q, _u).multiplyScalar(ship.ai.draws.next() < 0.5 ? 1 : -1).clone(); // her deck is to them, and they fly on just over it
       act.goes.addScaledVector(act.deck, -this.off);
@@ -41,7 +42,7 @@ export const BROKEN = Object.freeze({
     },
     /** Its line, drawn from where she lies. */
     aims(ship, act, f) {
-      arcMiddle(ship, act.arc, f.at);
+      arcMiddle(ship.ai.stand, ship.flight, act.arc, f.at);
       _to.copy(act.goes).sub(f.at);
       f.long = _to.length();
       lookAlong(_to.divideScalar(f.long), act.deck, f.turn);
@@ -157,8 +158,8 @@ export function stepWheels({ ai }, row, dt) {
   if (body.apart < 1 || body.lost > 0) return;
   const off = Math.round(body.roll / (TAU / 6)) * (TAU / 6) - body.roll, stops = how === 'still' || how === 'gather';
   if (stops) ai.wheels = clamp(3 * off, -0.6, 0.6);
-  else ai.wheels += body.gather > 0.05 && back ? -ai.wheels : clamp(GATE.wheels - ai.wheels, -0.4 * dt, 0.4 * dt);
-  if (back && body.mill > 0) { if (body.gather < 0.3) parted(ai, Math.max(0, body.mill - (15 + 1.6 * Math.min(60, body.mill)) * dt), dt); else ai.mills = 0; }
+  else ai.wheels += body.gather > 0.05 && back ? -ai.wheels : clamp(ai.spins - ai.wheels, -0.4 * dt, 0.4 * dt);
+  if (back && body.mill > 0) { if (body.gather < 0.3) parted(ai, Math.max(0, body.mill - (body.mill > TURNED ? 15 + 1.6 * Math.min(60, body.mill) : 30) * dt), dt); else ai.mills = 0; }
   const want = how === 'gather' ? body.mill === 0 && Math.abs(off) < 0.01 : ai.act?.gathers === true && how === 'part';
   if (body.gather !== Number(want)) {
     body.gather = clamp(body.gather + (want ? 1 : -1) * dt / GATHERS);
@@ -192,9 +193,9 @@ export function stepThrown(ship, dt, io) {
     fire.body = o;
     Object.assign(o, { fire, way, turn: lookAlong(way, deck, new Quaternion()), next: THROWN.guns.from, shots: 0 });
   }
-  for (const o of ai.thrown) {
+  for (let k = 0; k < ai.thrown.length; k++) {
+    const o = ai.thrown[k], f = o.flight;
     if (!o.alive) continue;
-    const f = o.flight;
     o.t += dt;
     if (o.dead === null) {
       _way.copy(o.way).multiplyScalar(THROWN.pace).sub(f.velocity);

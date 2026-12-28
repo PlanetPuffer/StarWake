@@ -49,6 +49,7 @@ export function attacked({ sim, boss, full }, what, { throttle = 0, out = false,
   for (let k = 0; k < 90; k++) sim.step(DT, controls(sim, { throttle, fire: true })); // (a Nightjar that fires is seen)
   sim.drainEvents();
   if (form) ai.filled = form === 'filled';
+  if (what === 'whole') ai.whole = 'due'; // (as at its last quarter)
   for (const gun of ai.guns) Object.assign(gun, { t: Infinity, fired: 0 }); // (its small guns are silent: a bolt that hits as the attack does is no part of its blow)
   const act = begin(boss, what, player);
   let warned = null, began = null, hits = 0, most = 0, lost = 0, way = null;

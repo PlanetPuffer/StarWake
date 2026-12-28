@@ -221,8 +221,8 @@ export const CLUSTER_SLACK = 1e-6;
  * goes on at `nodes[past]`, over all it holds. Made when first asked for, and again once the hull's solids change (a door,
  * see capitaldoors.js, clears `hull.clusters`).
  */
-export function clustersOf(hull) {
-  if (hull.clusters) return hull.clusters;
+export const clustersOf = (hull) => hull.clusters ?? clustered(hull); // (building is a function of its own: its closures would be made at every look)
+function clustered(hull) {
   const leaves = [], nodes = [];
   const split = (list) => {
     const node = { min: null, max: null, spread: 1, solids: null, at: null, past: 0 };

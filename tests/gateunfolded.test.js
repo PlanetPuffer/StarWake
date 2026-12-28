@@ -6,6 +6,7 @@ import { Vector3 } from 'three';
 import { HORNS, POINTS, UNIT } from '../src/gen/warships/gate/rig.js';
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
 import { begin } from '../src/sim/gateattacks.js';
+import { changeOf } from '../src/sim/gatebody.js';
 import { BURNS, CUT, FIRE, SHEETS, cutArm } from '../src/sim/gateshapes.js';
 import { warned } from '../src/sim/bossquarry.js';
 import { messageFor } from '../src/ui/messages.js';
@@ -190,7 +191,7 @@ test('it changes in the middle of the cuts: its horns and ships swing on from wh
   assert.ok(body.unfold < 0.4 && body.lash.some((l) => l.held > 0.5));
   sim.wearGate(4);
   let was = body.unfold;
-  for (let t = 0; t < 4; t += DT) {
+  for (let t = 0; t < changeOf(3) - 0.2; t += DT) {
     sim.step(DT, controls(sim));
     assert.ok(body.unfold < was + 1e-6 && was - body.unfold < 0.05, `from ${was.toFixed(2)} to ${body.unfold.toFixed(2)} in a step`);
     was = body.unfold;
