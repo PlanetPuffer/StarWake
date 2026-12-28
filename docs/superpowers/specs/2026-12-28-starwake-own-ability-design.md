@@ -36,3 +36,25 @@ It is called **Starfall**: your shots hang about you like stars, then fall on yo
 8. When it is won, the next time the hangar is opened the black peels away, the name appears and the question marks turn
    into numbers: some 3 seconds, once, ended by any key.
 9. Computer only.
+
+## Built (starwake-own)
+
+All of 1 to 9 above. The shell is `src/sim/starfall.js`, the world's part in `world.js` (`hangPrimary`, `stepStarfall`,
+`starfall`), the picture of the mystery `src/render/mysteryship.js`, its words `src/ui/mystery.js`.
+
+Rulings:
+- Numbers: 3 s, 40 s cooldown, each shot 1.3 times its own, 48 hang at most.
+- The loadout keeps one pick of ability for each side and one for no side (`ABILITY_SEATS`), so the ship carries its own with
+  no side flown. It arrives with Starfall fitted in every seat.
+- The ship is the only one that may hold it: the arming (`armedLoadout`, `fitsShip`) drops it on any other, whatever a save says.
+- A shot that hangs hits nothing; shots still hanging when the run of the ability is cut short (you die, leave, change the
+  ability) are lost. Those already falling fly on.
+- One whose target is gone before it gets there bends to the next foe before it. A pellet keeps its cone, and shots let go
+  along the nose fly straight.
+- It breaks a cloak as it begins, as the other striking abilities do.
+- Worth (3): measured by `tests/tools/starfall.mjs` with scripted hands. "No more than any side's best ability" is taken as
+  the best ability of all three sides in the difficulty model, not each side's own best (the coordinating session's ruling).
+  FIGURES
+- Won and not yet seen, `voyage.seen` is absent: the next opening of the hangar unveils it and sets it. A save from before
+  this shows the lines its chapters have earned, and one that already has the ship sees the unveiling once.
+- Computer only.

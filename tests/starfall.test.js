@@ -8,7 +8,7 @@ import { armedLoadout, fitsShip, mergeLoadouts, ownedIds, refusalOf, shipStats, 
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { PLAYABLE_SIDES } from '../src/sim/sides.js';
-import { armedCost, pilot } from './curvekit.js';
+import { armedCost, finaleOf, pilot } from './curvekit.js';
 import { DT, arena, controls, dartAhead, placeAhead, run } from './simkit.js';
 
 const ST = statsFor('starfall', 1);
@@ -179,15 +179,18 @@ test('the ship arrives with it fitted, a pick of the side\'s own is kept beside 
   assert.deepEqual(armedLoadout(p, kept, 'starwake').abilities.compact, { id: 'arcburst', level: 2 });
 });
 
-/** What a maxed pilot flying for `side` gains in sector 12 from ability `id` at `level` (the harness's own measure: see curve.test.js abilityGain). */
-const gain = (side, id, level = 5) => {
-  const at = (fit) => armedCost(12, pilot(level, 1, side, 'pulse', fit), null).attrition;
+/** What a maxed pilot flying for `side` gains in sector 12 from ability `id` (the harness's own measure: see curve.test.js abilityGain). */
+const gain = (side, id, finale) => {
+  const at = (fit) => armedCost(12, pilot(5, 1, side, 'pulse', fit), finale ? finaleOf(null) : null).attrition;
   return at({}) / at({ ability: id });
 };
-test('it is worth something, and no more than any side\'s best ability', (t) => {
-  for (const side of PLAYABLE_SIDES) {
-    const own = gain(side, 'starfall'), best = Math.max(...abilitiesOf(side).map((id) => gain(side, id)));
-    t.diagnostic(`${side}: starfall x${own.toFixed(3)}; ${abilitiesOf(side).map((id) => `${id} x${gain(side, id).toFixed(3)}`).join(', ')}`);
-    assert.ok(own > 1.01 && own <= best, `${side}: x${own.toFixed(3)} against x${best.toFixed(3)}`);
-  }
-});
+for (const [finale, shape] of [[false, 'in a boss sector'], [true, 'in a boss-less sector']]) {
+  test(`it is worth something, and no more than the best ability of any side, ${shape}`, (t) => {
+    const best = Math.max(...PLAYABLE_SIDES.flatMap((side) => abilitiesOf(side).map((id) => gain(side, id, finale))));
+    for (const side of PLAYABLE_SIDES) {
+      const own = gain(side, 'starfall', finale);
+      t.diagnostic(`${side}: starfall x${own.toFixed(3)}; the best x${best.toFixed(3)}; ${abilitiesOf(side).map((id) => `${id} x${gain(side, id, finale).toFixed(3)}`).join(', ')}`);
+      assert.ok(own > 1.01 && own <= best, `${side}: x${own.toFixed(3)} against x${best.toFixed(3)}`);
+    }
+  });
+}

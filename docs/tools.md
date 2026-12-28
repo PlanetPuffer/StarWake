@@ -33,7 +33,8 @@ whole. Each tool's own header says more.
   tuning their numbers (see that file); `tests/curve.test.js` stays the authority.
 - `node tests/tools/starfall.mjs [--guns pulse,...] [--hands average] [--sectors 4,8,12] [--seeds 6] [--set '{"cooldown":35}']`: the
   Starwake's own ability flown by scripted hands beside the same ship without it, gun by gun: how much of a falling shell
-  lands, what the enemies lose a second, the seconds to clear, for a change to its numbers (see that file).
+  lands, what the enemies lose a second, the seconds to clear, for a change to its numbers (see that file). Its `worth` over its
+  `harm` is the model's `FALL_LANDS`. Many seeds: `npm run remote -- starfall`.
 - `node tests/tools/sideships.mjs ['<overrides>'] [parity|bands|perks|ships|rank6|nightjar|sim]`: the side ships against the difficulty
   model in seconds, and (`sim [ordinary|squadron|boss|duel] [--ship shepherd|ironclad|grafter] [--hands good|average|weak] [--perks aab]`) a side ship beside its
   side's Wayfarer flown by scripted hands in waves, squadron sectors, bosses and duels, with the share of the damage that
@@ -323,6 +324,9 @@ whole. Each tool's own header says more.
   it lasts and how many gun-seconds of the ring it meets, low and high, for two ships; for a change to the yard's hulls, shutters or what sees you.
 - `node tests/tools/nightfoes.mjs [--side compact] [--hours 0,18.6] [--far 60,150,300,500] [--foes 4] [--shots <dir>]`: how far the enemies attacking your base
   stand out from what is round them at each hour, beside noon, fliers and vehicles, for a change to the hours' light or to how an enemy is lit (see that file).
+- `npm run film -- starfall <out folder>`: the mystery ship in the Shop as chapters are done and as it is won, then Starfall from your
+  seat and from near. `npm run shot -- starfall` is the shell filling, full and falling with four guns, `npm run shot -- mystery-ship`
+  the Shop and Loadout from no chapter to won, and `npm run gpuframe`'s scene `starfall` what a full shell costs in a fight.
 - `npm run film -- capital-own <out folder>`: the upgrades only the Compact's capital has, 47 s: bought in the tab, your shield far from the ship and near it (Shelter),
   shot down in a battle and in its bay (Pull-back), out again. `npm run shot -- capital-own` is the tab alone.
 - `npm run film -- two-guns <out folder>`: the relic of the story's third chapter beside your ship, 53 s: joined, a lean, a turn, a shot, the blast, a boost, left

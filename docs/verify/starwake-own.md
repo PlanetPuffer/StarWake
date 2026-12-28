@@ -1,0 +1,9 @@
+## Starfall and the mystery ship (starwake-own)
+
+- [ ] A save with no chapter done: Shop, Ships, the last row reads ???; all black, turning; no price, button or name anywhere, in the Loadout too.
+- [ ] After each story chapter: one more line, and one more small thing of the ship shows out of the black. Can you make its detail out early?
+- [ ] Win it (finish chapter 5, or Shift+W in a debug build) and open the hangar: the black peels away once, about 3 seconds, any key ends it.
+- [ ] Fly it, press the ability key with a target ahead: shots hang about you without blocking your sights, then fall together. Does the drawing-in and letting-go sound right?
+- [ ] Press again before the 3 seconds: they fall at once. Try it with the beam carbine, arc caster and acid sprayer (motes).
+- [ ] In the Loadout, swap the ability to your side's own and back; change side; the pick is remembered for each side.
+- [ ] Frame rate on your Mac with a full shell in a heavy fight, on High.
