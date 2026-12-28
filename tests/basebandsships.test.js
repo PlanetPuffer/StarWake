@@ -26,6 +26,13 @@ test('one gun is no better than a good mix: missile batteries on every spot, fie
   assert.ok(one <= mixed + 1.5 / 24, `batteries ${one.toFixed(2)}, the mixed base ${mixed.toFixed(2)}`);
 });
 
+// Till 27 December 2026 it was held to one time in four. Against attacks in waves it holds a third of them (45% at sector 8, 22 at 12: 672 fights), and the owner then
+// let it be 40% ("Yes to both of cairns limits"). Of 384 fights chance alone puts such a base over that less than once in 200 samples; of 96 it was once in 11.
+const flak = flownSample('all flak', 'away', allOf('flak'), LATE, 192);
+test('one gun is not the answer to everything: a flak gun on every spot, all else built and nobody firing, holds alone two times in five at most (the mixed base 18 to 20 of 24)', () => {
+  atMost(flak(), won, 0.4);
+});
+
 test('a weak pilot with everything built wins, and still destroys a good part of the force himself (a fifth)', () => {
   atLeast(weak(), won, 0.9);
   atLeast(weak(), (r) => r.yours, 0.2);
