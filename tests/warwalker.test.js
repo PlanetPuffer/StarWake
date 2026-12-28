@@ -221,6 +221,18 @@ test('down, a place falls to you and their army holds its fire and gives ground 
   assert.ok(mine.driven.list.length);
 });
 
+test('the place that falls to you is not taken back by those still giving ground beside it', () => {
+  for (const seed of [1, 2, 3]) {
+    const sim = warSim({ seed, sector: 8, walker: 'keep' }), g = sim.groundFight, w = sim.walker;
+    runs(sim, 130);
+    const next = g.places.find((p) => p.side !== g.yours);
+    w.down(w.core, 'player');
+    const lost = [];
+    runs(sim, WAR_WALKER.shaken - 0.1, (_, t) => { if (t > 0.1 && next.side !== g.yours) lost.push(t.toFixed(0)); });
+    assert.equal(lost[0], undefined, `seed ${seed}: theirs again after ${lost[0]} s`);
+  }
+});
+
 test('with every place yours it turns and walks home', () => {
   const { sim, g, w } = out('siege', { u: 700 }), was = uOf(g, w.body);
   for (const p of g.places) { p.side = g.yours; for (const e of [p.gun, p.bunker]) if (e) e.alive = false; }

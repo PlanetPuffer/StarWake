@@ -131,7 +131,7 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
       const p = goal(a);
       for (let i = 0; i < PLACES; i++) if (places[i] !== p && places[i].by === a.side) Object.assign(places[i], { by: null, held: 0 }); // (half taken, and out of reach again)
       if (!p) continue;
-      const here = !guarded(p) && standsAt(a, p) && !standsAt(a.foe, p);
+      const here = !(a.shaken > 0) && !guarded(p) && standsAt(a, p) && !standsAt(a.foe, p); // (a shaken army is giving ground: it takes none)
       p.by = here ? a.side : p.by === a.side ? null : p.by;
       if (p.by !== a.side) { if (p.by === null) p.held = 0; continue; }
       p.held += dt;
