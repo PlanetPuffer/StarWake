@@ -1,8 +1,8 @@
 // scripts/ci-suite.mjs as GitHub runs it, a shard and then the last job, on a few small test files in a checkout of their own.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { execFile, spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -61,6 +61,22 @@ test('what the time limit stopped or a lost machine took is run once more and na
   lose('tests/bad.test.js', 'tests/badthenstuck.test.js');
   const gone = await run('finish', 'ci-results');
   assert.deepEqual([gone.code, failsOf(gone)], [1, ['FAIL 2 test files run by no shard: tests/bad.test.js, tests/badthenstuck.test.js', 'FAIL tidies badly (tests/cleanup.test.js:4)']], gone.text);
+});
+
+test('times are read from whole runs only: a folder that lacks a shard is refused and nothing is written', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'starwake-times-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  for (const f of ['scripts', 'tests', 'whole', 'part']) mkdirSync(join(dir, f));
+  for (const f of readdirSync(join(root, 'scripts')).filter((f) => /^(ci|test)-.*mjs$/.test(f))) cpSync(join(root, 'scripts', f), join(dir, 'scripts', f));
+  writeFileSync(join(dir, 'tests/a.test.js'), '');
+  for (let i = 1; i <= SHARDS; i++) for (const run of i === 3 ? ['whole'] : ['whole', 'part']) writeFileSync(join(dir, run, `shard-${i}.json`), JSON.stringify({ shard: i, files: i === 1 ? [{ file: 'tests/a.test.js', seconds: 7, took: [6], flown: 0 }] : [] }));
+  const times = (...dirs) => spawnSync(process.execPath, [join(dir, 'scripts/ci-suite.mjs'), 'times', ...dirs.map((d) => join(dir, d))], { encoding: 'utf8' }), written = join(dir, 'scripts/test-times.json');
+  const r = times('whole', 'part');
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stderr, /part lacks shard 3 of 16/);
+  assert.ok(!existsSync(written));
+  assert.equal(times('whole').status, 0);
+  assert.deepEqual(JSON.parse(readFileSync(written, 'utf8')), { 'tests/a.test.js': 7 });
 });
 
 test('each piece has a limit by its own usual time, and a file never timed has the run\'s', async (t) => {
