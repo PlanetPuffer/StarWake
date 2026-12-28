@@ -8,7 +8,7 @@
 // As tools/walkerfight.mjs: the first flies scripted pilots at it (tests/fortkit.js) and prints, a line for each kind of pilot, plan, ship, gun and
 // sector, the share they won, died in, and neither within `--seconds`; the middle win's lowest shield and hull; the middle fight's seconds.
 // `--plan`: `fans`, two of them and its core, `guns`, those of its guns that are nearer first, or `farm`, nothing of it, only what it launches.
-// `--launches`: a fight's launches, ships sent out, those shot down, the most in the air at once, and the points it paid. `--set`: numbers of its attacks (or of its launches: `launch.up`) tried in place of the table's, `--without` some kinds among those; `--jobs`: over so many processes; `--hits`: its damage's scale; `--wing`: so many wingmen with you.
+// `--launches`: a fight's launches, ships sent out, those shot down, the most in the air at once, and the credits it paid, a rogue's bounties among them. `--set`: numbers of its attacks (or of its launches: `launch.up`) tried in place of the table's, `--without` some kinds among those; `--jobs`: over so many processes; `--hits`: its damage's scale; `--wing`: so many wingmen with you.
 // `--by`: what a fight cost them by the fortress and by crashes. `--spots`: what a ship circling at each of 40 places loses in a minute, going with it, in whole
 // shields and hulls; `--gone`: with so many of its fans shot out, `--blind` all its guns. Long sets go on GitHub (scripts/remote.mjs).
 import { spawn } from 'node:child_process';
@@ -38,7 +38,7 @@ const fly = (spec) => {
     for (const s of own) if (s?.alive) up++;
     sent.up = Math.max(sent.up, up);
   } });
-  Object.assign(sent, { ships: own.size, shot: [...own].filter((s) => !s?.alive).length, pay: sim.score });
+  Object.assign(sent, { ships: own.size, shot: [...own].filter((s) => !s?.alive).length, pay: sim.score / 10 + sim.bounty });
   return { won, died, low, time, by, sent };
 };
 /** All `specs` flown, over `--jobs` processes. */

@@ -5547,7 +5547,7 @@ export function createSim({
         sim.bounty += credits;
         sim.acePaid += credits;
         emit({ type: 'bounty', name: ship.ace, credits, by });
-      } else if ((ship.taken?.from ?? ship.side) === 'rogue' && !ship.fenced && !ship.mount) { // a part (a Reaver's plate) is its host's: none of its own; a rogue a rider took is still a rogue
+      } else if ((ship.taken?.from ?? ship.side) === 'rogue' && !ship.fenced && !ship.mount && !wasPaid) { // a part (a Reaver's plate) is its host's: none of its own, nor what is paid for already; a rogue a rider took is still a rogue
         const credits = ROGUE_BOUNTY[ship.role] ?? (ship.elite ? ROGUE_BOUNTY.elite : ROGUE_BOUNTY.plain); // a rogue's bounty, whoever of yours downed it: a Reaver's its own
         sim.bounty += credits;
         emit({ type: 'bounty', name: null, credits, by });

@@ -117,17 +117,38 @@ test('two fans gone it launches no more, and those on their way out get out; the
   }
 });
 
-test('the first two of each launch pay, as its eight did; the rest pay and drop nothing', () => {
-  const sim = woken({ sector: 12 }), { fort } = sim, paid = [];
-  let left = null;
+test('the first two of each launch pay, as its eight did; the rest pay nothing, no bounty of a rogue\'s either, drop nothing and leave the combo alone', () => {
+  const sim = woken({ sector: 12 }), { fort } = sim, all = [], kills = [], bounties = [], lay = sim.pickups.length;
+  assert.equal(fort.side, 'rogue');
   stay(sim, 9 * LAUNCH.every, hangBeside(sim, ...FAR), (now) => {
-    for (const e of now) if (e.type === 'fort' && e.what === 'launched') paid.push(sim.enemies.find((s) => s.id === e.ship).place?.paid !== true);
-    for (const s of fort.attacks.ships) s.alive = false;
-    left = fort.loads.length;
+    for (const e of now) {
+      if (e.type === 'fort' && e.what === 'launched') all.push(e.ship);
+      if (e.type === 'kill') kills.push(e.points);
+      if (e.type === 'bounty') bounties.push(e.credits);
+    }
+    for (const s of fort.attacks.ships) if (s.alive) { s.dmg.shield = 0; s.dmg.hull = 0.1; sim.projectiles.spawn({ pos: s.flight.position.clone(), vel: s.flight.velocity.clone(), damage: 50, owner: 'player', life: 0.3, radius: 2 }); }
   });
-  assert.equal(left, 0);
-  assert.equal(paid.filter(Boolean).length, LAUNCH.pays);
-  assert.ok(paid.length > 20);
+  assert.ok(all.length > 20 && kills.length > 0.8 * all.length, `${kills.length} shot of ${all.length}`);
+  assert.ok(kills.filter((p) => p > 0).length <= LAUNCH.pays && kills.some((p) => p > 0), `${kills}`);
+  assert.ok(bounties.length <= LAUNCH.pays, `${bounties.length} bounties`);
+  assert.ok(sim.pickups.length - lay <= LAUNCH.pays, `${sim.pickups.length - lay} dropped`);
+});
+
+test('turned away from in mid-launch, it sends no more: those on their way get out, the rest is its next launch; what is on its rails counts toward the field', () => {
+  const sim = woken({ sector: 12 }), { fort } = sim, own = [], see = (now) => { for (const e of now) if (e.type === 'fort' && e.what === 'launched') own.push(sim.enemies.find((s) => s.id === e.ship)); };
+  while (fort.loads[0].length < 3) fort.loads.shift();
+  const planned = fort.loads[0].length;
+  for (let t = 0; t < 20 && !own.length; t += 0.02) stay(sim, 0.02, hangBeside(sim, ...FAR), see);
+  let room = 0; // with two on the rails, as many fewer may be made
+  while (sim.spawnEnemy('dart', new Vector3(900, 700, 40 * room))) room++;
+  assert.equal(room, MAX_ENEMIES - 2);
+  for (const e of sim.enemies) if (!own.includes(e) && !fort.has(e)) e.alive = false;
+  fort.mode = 'work';
+  fort.attacks.end();
+  stay(sim, 6, hangBeside(sim, ...FAR), see);
+  assert.equal(own.length, 2);
+  assert.ok(own.every((s) => !s.idle && !s.onStrip) && !fort.launching);
+  assert.equal(fort.loads[0].length, planned - 2);
 });
 
 test('the comms say each launch in one line, and that the last is out', () => {

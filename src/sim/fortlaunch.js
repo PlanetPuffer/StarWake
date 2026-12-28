@@ -2,7 +2,7 @@
 // eight launches aboard, each 2 to 6 ships of its navy's small and middle kinds, planned with the sector so that each kind is built
 // before the fight. They run out of the hangar behind its jaws down two rails, one or two abreast, flown by the fortress till they are clear of its bow, as an
 // airfield's are down its strip.
-import { Quaternion, Vector3 } from 'three';
+import { Vector3 } from 'three';
 import { FORT } from '../gen/fortplan.js';
 
 /**
@@ -41,20 +41,21 @@ export function planLaunches(rng, s) {
   return loads;
 }
 
-const _at = new Vector3(), _to = new Vector3(), _way = new Vector3(), _q = new Quaternion(), AHEAD = new Vector3(0, 0, -1);
-const RAIL = FORT.jaws.rails, LONG = new Vector3(...RAIL.from).distanceTo(new Vector3(...RAIL.to)), GAINS = (RUNS.to ** 2 - RUNS.from ** 2) / (2 * LONG);
+const _at = new Vector3(), _way = new Vector3(), _p = [0, 0, 0], AHEAD = new Vector3(0, 0, -1);
+const RAIL = FORT.jaws.rails, DOWN = new Vector3(...RAIL.to).sub(new Vector3(...RAIL.from)), LONG = DOWN.length(), GAINS = (RUNS.to ** 2 - RUNS.from ** 2) / (2 * LONG);
+DOWN.normalize();
 
 /** The launching deck of fortress `w`. `io` is the world's: `room()`, how many more may fly; `launch(role, at, way, pays)`, one made there, or null; `strain`; `tell`. */
 export function createDeck(w, io) {
   const out = [], ships = []; // on their rails; in the air
   let wait = LAUNCH.first, open = 0, load = null, side = 1, paid = 0, shuts = 0;
   const { body } = w;
-  /** Where on the rail to its `s` a ship is `t` seconds in, into `_at`, and the way it looks, into `_way`. */
+  /** Where on the rail to its `s` a ship is `t` seconds in, into `_at`, and the way it looks, into `_way`; how far along that is. */
   function onRail(s, t) {
     const far = Math.min(1, (RUNS.from * t + (GAINS * t * t) / 2) / LONG);
-    const place = (k, into) => w.out([s * (RAIL.from[0] + (RAIL.to[0] - RAIL.from[0]) * k), RAIL.from[1] + (RAIL.to[1] - RAIL.from[1]) * k, RAIL.from[2] + (RAIL.to[2] - RAIL.from[2]) * k], into);
-    place(far, _at);
-    _way.copy(place(1, _to)).sub(place(0, _way)).normalize();
+    for (let k = 0; k < 3; k++) _p[k] = (RAIL.from[k] + (RAIL.to[k] - RAIL.from[k]) * far) * (k ? 1 : s);
+    w.out(_p, _at);
+    _way.set(s * DOWN.x, DOWN.y, DOWN.z).applyQuaternion(body.flight.quaternion);
     return far;
   }
   /** Along its rail with the fortress, till it is clear of its bow and flies on its own. */
@@ -79,6 +80,7 @@ export function createDeck(w, io) {
       onRail(side, 0);
       const ship = io.room() > 0 ? io.launch(load[0], _at, _way, pays) : null;
       if (!ship) return;
+      open = LAUNCH.opens - LAUNCH.apart; // (the next row, or the rest of this one, comes behind it)
       load.shift();
       load.fresh++;
       if (pays) paid++;
@@ -87,7 +89,6 @@ export function createDeck(w, io) {
       side = -side;
       io.tell('launched', _at, null, { ship: ship.id });
     }
-    open = LAUNCH.opens - LAUNCH.apart;
   }
   return {
     ships,
