@@ -15,6 +15,8 @@ import { bankVoyage, endsStory, voyageAfter } from '../src/sim/voyage.js';
 import { THE_GATE_AHEAD, boards, endPay } from '../src/sim/voyageend.js';
 import { planSector } from '../src/gen/scene.js';
 import { createSim } from '../src/sim/world.js';
+import { foeRows, pilotMarks } from '../src/ui/hud.js';
+import { SIDE_MARKS, markOf, sidesPresent, legendRows } from '../src/ui/sidemarks.js';
 
 const LEVEL = 5, items = { pulse: LEVEL, seeker: LEVEL, swarm: LEVEL, standard: LEVEL };
 const PROGRESS = { ...startingProgress(3), side: 'compact', items: { ...startingProgress(3).items, ...items }, voyage: { heard: 20, done: 4 } };
@@ -86,6 +88,14 @@ test('flown whole: the Gate, the duel with no break and without your wing, the s
         assert.equal(p.dmg.hull, p.dmg.hullMax);
       }
       assert.notEqual(ev.type, 'starwakeOver');
+    }
+    const still = at.starwakeStops !== undefined && at.starwakeAboard === undefined && sim.starwake.foe;
+    if (still && sim.time > at.starwakeStops + 1) { // stopped, it is nobody's foe: not listed, not named, not marked as one, not locked onto
+      assert.deepEqual([foeRows(sim), pilotMarks(sim)], [[], []]);
+      assert.equal(still.friendly, true, 'friendly');
+      assert.notEqual(sim.player.target, still, 'locked');
+      assert.equal(markOf(still, sim), SIDE_MARKS.ally, 'mark');
+      assert.ok(legendRows(sidesPresent(sim), sim.player.side).every((r) => r.key === 'ally'));
     }
     if (at.open !== undefined && !sim.mission.done) assert.ok(sim.wing.every((w) => !w.alive), 'your wing sits the duel out');
   }

@@ -990,6 +990,7 @@ export function createStarwakeFight(sim, foe, io) {
       io.spend();
       foe.cloaked = foe.hidden = false;
       foe.dim = true;
+      Object.assign(foe, { side: you.side, friendly: true, fenced: false, stopped: true }); // nobody's foe from here: not listed, named or locked onto
       if (great.busy) great.end(m.elapsed);
       great.lightOut();
       endRoad();
