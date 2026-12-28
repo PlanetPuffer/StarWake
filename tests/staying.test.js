@@ -26,6 +26,13 @@ test('damage up to the free part of a hull a second lands in full', () => {
   close(steady(FREE * HULL), FREE * HULL, 1e-6);
 });
 
+test('its free part goes unused for a second, or for as long as a hull keeps it: then one hit has all of that', () => {
+  const after = (keeps, quiet) => { const s = createStaying(1000, 0.0075, [], FREE, keeps); harden(s, keeps * 1000 * FREE); for (let i = 0; i < quiet * 60; i++) stepStaying(s, 1 / 60); return s.spare; };
+  assert.ok(Math.abs(after(1, 4) - 10) < 1e-6);
+  assert.ok(Math.abs(after(4, 2) - 20) < 1e-6);
+  assert.ok(Math.abs(after(4, 9) - 40) < 1e-6);
+});
+
 test('past it a hit counts for less, the more the harder the hull was hit of late', () => {
   const s = fresh(), k = FADE * KNEE * HULL;
   const first = harden(s, FREE * HULL + 200);

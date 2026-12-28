@@ -2,10 +2,10 @@
 // flies straight on; circles, who turns one way for good; far, who hangs far off; hides, who keeps behind the wreck's pieces; sits, a good one who strikes nothing in Communion) wins, how long it lasts, what is left of its hull, how large it is on the screen and how much of the time, how often and why it boosts, what it answers with, and what each
 // of its guns takes from you a second it is on. `--each ships`, `guns` or `seconds`: that for each of those (`--only a,b`: for these of them; `--from` the first seed). `--saves`: the share of a pilot's harm its answers save it, `--time` seconds
 // flown with them and without, you unable to die. `--with primary=rail,secondary=lance,ship=mattock`: that on you in every one of them. By attack: what each takes a fight,
-// and what struck last; and what your gun does. tests/starwakefight.test.js holds the terms. Six to 24 fights say little: 60 a cell, on GitHub:
+// and what struck last; and what your gun does. `--noboost`: you never boost. tests/starwakebalance.test.js holds the terms. Six to 24 fights say little: 60 a cell, on GitHub:
 //
 //   npm run remote -- starwakefight --branch b -- --hands good --each guns --seeds 60 -- --hands good --each ships --seeds 60
-//   node tests/tools/starwakefight.mjs [--hands weak,average,good] [--each ships|guns|seconds [--only a,b]] [--with ...] [--from 1] [--level 1-5] [--seeds N] [--saves] [--time 120] [--hull 9000,0.008,0.003]
+//   node tests/tools/starwakefight.mjs [--hands weak,average,good] [--each ships|guns|seconds [--only a,b]] [--with ...] [--from 1] [--level 1-5] [--seeds N] [--saves] [--time 120] [--hull 9000,0.008,0.003,4]
 import { ITEMS } from '../../src/sim/arsenal.js';
 import { ANSWERS } from '../../src/sim/starwakeanswers.js';
 import { SHARED_SHIPS } from '../../src/sim/progress.js';
@@ -17,8 +17,8 @@ const kinds = (kind) => Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kin
 const whose = each === 'ships' ? SHARED_SHIPS.map((ship) => ({ ship })) : each === 'guns' ? kinds('primary').map((primary) => ({ primary })) : each === 'seconds' ? kinds('secondary').map((secondary) => ({ secondary })) : [{}], only = word('--only', null)?.split(','), first = +word('--from', 1);
 const own = Object.fromEntries((word('--with', null) ?? '').split(',').filter(Boolean).map((kv) => kv.split('=')));
 const sum = (list, of) => list.reduce((s, g) => s + of(g), 0), mid = (list) => (list.length ? [...list].sort((a, b) => a - b)[list.length >> 1].toFixed(0) : '-');
-const hull = word('--hull', null)?.split(',').map(Number) ?? null; // another hull for it: points, knee, free (staying.js)
-const fly = (of) => Array.from({ length: n }, (_, i) => starwakeFight({ level, seed: first + i, hull, ...own, ...of }));
+const hull = word('--hull', null)?.split(',').map(Number) ?? null; // another hull for it: points, knee, free, keeps (staying.js)
+const fly = (of) => Array.from({ length: n }, (_, i) => starwakeFight({ level, seed: first + i, hull, boosts: !args.includes('--noboost'), ...own, ...of }));
 for (const hands of word('--hands', 'weak,average,good').split(',')) for (const of of whose.filter((w) => !only || only.includes(Object.values(w)[0]))) {
   const name = [hands, ...Object.values(own), ...Object.values(of)].join(' ');
   if (args.includes('--saves')) {

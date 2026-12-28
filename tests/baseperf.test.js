@@ -7,7 +7,7 @@ import { BUSIEST_BOSS, benchHeld, yardstick } from './benchkit.js';
 import { DT, controls } from './simkit.js';
 import { fullAttack } from './baseattackkit.js';
 import { BASES, baseSim, baseWith } from './basefightkit.js';
-import { RAIDERS_MOST } from '../src/sim/basespace.js';
+import { RAIDERS_MOST } from '../src/sim/baseraiders.js';
 import { OUTPOSTS, SPOTS } from '../src/gen/baseplan.js';
 import { GUNS } from '../src/sim/baseguns.js';
 
