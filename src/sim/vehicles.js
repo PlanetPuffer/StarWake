@@ -242,7 +242,9 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     ai.tuck = Math.min(1, Math.max(0, ai.tuck + (narrow ? dt : -dt) / TUCKS));
   }
   /** Whether it has driven as far as it goes: to its lane's end, or its place outside the wall. */
-  const arrived = (v) => v.next > (hunter(v) ? v.lane.points.length - 1 : v.lane.hold);
+  const arrived = (v) => v.next > (hunter(v) ? v.lane.points.length - 1 : v.lane.hold) || (v.wall ? v.queues : besideLead(v) && arrived(v.lead)); // (or, of a shield vehicle and who goes with it, as near as it comes for now)
+  /** Whether `v` has come up behind the shield vehicle it goes with. */
+  const besideLead = ({ lead, ship: { flight: { position: p } } }) => Boolean(lead?.ship.alive) && p.distanceTo(lead.ship.flight.position) < FOLLOWS + NEAR_BY;
   /** Whether `o`, that has stood a while, lies (dx, dz) off, `on` of it ahead and `aside` beside the way, is so near already that going there brings them no nearer: between two armies (`pace`) that is never barred, or who once stood too near could go nowhere. */
   const parts = (o, dx, dz, on, aside) => { const near = hypot2(dx, dz); return o.stood > STOOD && near < (beside + ASKEW) * size && (on <= 0 || aside > near * PARTS); };
 
@@ -304,13 +306,16 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   }
 
   /** Whether `v` is behind the shield vehicle it goes with, or needs none: that is at its place, or lost. */
-  function inLee({ lead, ship: { flight: { position: p } } }) {
+  function inLee(v) {
+    const { lead, ship: { flight: { position: p } } } = v;
     if (!lead?.ship.alive || arrived(lead)) return true;
     const q = lead.ship.flight.position;
-    return p.distanceTo(q) < FOLLOWS + NEAR_BY && Math.abs((p.x - q.x) * Math.cos(lead.yaw) - (p.z - q.z) * Math.sin(lead.yaw)) < IN_LEE;
+    return besideLead(v) && Math.abs((p.x - q.x) * Math.cos(lead.yaw) - (p.z - q.z) * Math.sin(lead.yaw)) < IN_LEE;
   }
   /** Whether shield vehicle `v` stands on its way for whom it covers: while that fires, or has yet to come up behind it with nobody else in its way. */
-  const guards = ({ ship, covers: o }) => Boolean(o?.ship.alive) && (planted(o) || (!leaving(o) && !o.waits && o.ship.flight.position.distanceTo(ship.flight.position) >= FOLLOWS + NEAR_BY));
+  const guards = ({ covers: o }) => Boolean(o?.ship.alive) && (planted(o) || (!leaving(o) && !o.waits && !besideLead(o)));
+  /** Whether siege gun `v` has come as far as it ever will, and stays dug in: to its own place, or behind a shield vehicle that is at its. */
+  const settled = ({ next, lane, lead }) => next > lane.hold || Boolean(lead?.ship.alive && lead.next > lead.lane.hold);
   /** Whether `v` stands to fire, or folds up after. */
   const planted = (v) => v.stands || (v.kind === 'siegegun' && v.ship.ai.out > 0);
 
@@ -324,10 +329,10 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     const to = v.lane.points[v.next];
     if (!to) { if (v.walker) v.walker.pace = 0; return; }
     const gap = toWall(v);
-    if (v.kind !== 'stalker' && (v.kind === 'tank' ? gap > -1 && gap <= SHORT[v.i] && whole(v.lane) : arrived(v))) return;
+    if (v.kind !== 'stalker' && (v.kind === 'tank' ? gap > -1 && gap <= SHORT[v.i] && whole(v.lane) : v.next > v.lane.hold)) return;
     if (v.lead && !leaving(v)) {
       if (!v.lead.ship.alive) v.lead = null; // (it goes on by itself, to where the lane ends for it)
-      else if (leftFor(v, v.lane.rank) < leftFor(v.lead, v.lead.lane.rank) + FOLLOWS) return void (arrived(v.lead) && (v.lane.hold = v.next - 1)); // (behind it is its place)
+      else if (leftFor(v, v.lane.rank) < leftFor(v.lead, v.lead.lane.rank) + FOLLOWS) return; // (behind it is its place)
     }
     if (guards(v)) return;
     const times = pace ? pace(v, dt) : 1;
@@ -336,7 +341,6 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     v.waits = by !== null;
     v.barred = v.waits ? v.barred + dt : 0; // how long it has stood so (s)
     v.queues = !pace && v.waits && !hunter(v) && !hunter(by) && (arrived(by) || by.queues); // behind one at its place, or behind others who are
-    if (v.queues && v.wall) v.lane.hold = v.next - 1; // (its place is taken: this is as near as it comes)
     if (v.waits && !v.walker) return;
     const room = v.waits ? 0 : gap > 0 && whole(v.lane) ? Math.max(0, gap - LEAP.from) : leftFor(v);
     if (v.walker && gap > 0 && room < 0.05 && !v.waits && whole(v.lane)) return void (v.walker.pace = 0, walkers.over(v));
@@ -481,7 +485,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     v.look -= dt;
     if (v.look <= 0 && v.lit === 0) {
       v.look += LOOK;
-      v.aim = pick(v);
+      if (!(v.lead && v.stands && v.wait === 0 && v.aim && may(v, v.aim.e, v.aim.kind))) v.aim = pick(v); // (behind a shield vehicle it lays on one till that shell is away: as it turns, another as far off would be the nearer, and then the first again)
       if (v.aim && !(v.aim.kind === 'wall' && !may(v, v.aim.e, 'wall') && through(v, v.aim.e, v.at))) spotOn(v.aim.e, sight(v, _from), v.at);
       reroute(v);
     }
@@ -501,7 +505,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   /** A siege gun stands to fire: it turns to what it shells, digs in, lights its coils one by one and fires, then folds up to drive on; at the end of its way it stays dug in. */
   function siege(v, dt) {
     const { ship, st } = v, { ai } = ship, p = ship.flight.position, at = v.aim?.e.alive ? v.at : null;
-    v.stands = v.lit > 0 || (at !== null && (v.wait === 0 || v.next > v.lane.hold) && inLee(v));
+    v.stands = v.lit > 0 || (at !== null && (v.wait === 0 || settled(v)) && (v.stands || inLee(v))); // (once it stands it stays so till its shell is away, whichever way the wall before it turns)
     const off = at ? wrap(Math.atan2(p.x - at.x, p.z - at.z) - v.yaw) : 0, digs = v.lit > 0 || (v.stands && Math.abs(off) < TRUE);
     if (v.stands && !digs && ai.out === 0) turn(v, off, dt);
     ai.out = Math.min(1, Math.max(0, ai.out + (digs ? dt / DIGS : -dt / FOLDS)));

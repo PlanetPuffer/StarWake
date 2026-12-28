@@ -34,6 +34,8 @@ function field({ from = 'east', kind = 'siegegun', w, ...more } = {}) {
   sim.player.flight.position.set(0, 800, 0);
   return { sim, shield, gun };
 }
+/** Whether `v` of a pair has come as near as it comes. */
+const placed = (v) => (v.lead ? placed(v.lead) && v.ship.flight.position.distanceTo(v.lead.ship.flight.position) < 40 : v.next > v.lane.hold || v.queues);
 const whole = (sim) => { for (const s of sim.standing) s.dmg.hull = s.dmg.hullMax; };
 
 test('from sector 6 one of an assault\'s loads and two of a siege\'s come behind a wall of light, none of a raid\'s, never in the first wave nor where a stalker comes', () => {
@@ -73,23 +75,25 @@ for (const side of ['hegemony', 'compact']) for (const kind of COVERED) test(`${
 
 test('what it covers keeps behind it all the way up, on every way in, and fires from there: its wall stands before that as it does, and it waits meanwhile; with your wall down both stay', () => {
   for (const [w, way] of WAYS.entries()) for (const kind of COVERED) {
-    const { sim, shield, gun } = field({ from: way.from, kind, w }), name = `${way.from} ${way.section}, ${kind}`, { sheet } = shield.wall, p = gun.ship.flight.position, q = shield.ship.flight.position, was = q.clone(), ahead = p.clone();
-    let t = 0, near = Infinity, far = 0, moved = 0, stood = 0;
+    const { sim, shield, gun } = field({ from: way.from, kind, w, base: baseWith({ o1: 'fieldgun', o2: 'fieldgun', o3: 'fieldgun', o4: 'fieldgun', o5: 'fieldgun', o6: 'fieldgun' }) }), name = `${way.from} ${way.section}, ${kind}`, { sheet } = shield.wall, p = gun.ship.flight.position, q = shield.ship.flight.position, began = q.clone(), ahead = p.clone();
+    let t = 0, near = Infinity, far = 0, moved = 0, stood = 0, stands = 0, was = false;
     run(sim, 170, () => {
       whole(sim);
+      for (const v of [shield, gun]) v.ship.dmg.hull = v.ship.dmg.hullMax;
+      if (gun.stands && !was) { stands++; began.copy(q); }
+      was = gun.stands;
+      if (gun.stands) moved = Math.max(moved, q.distanceTo(began));
       if ((t += DT) > 25) { near = Math.min(near, p.distanceTo(q)); far = Math.max(far, p.distanceTo(q)); }
       if (t > 25 && gun.stands && shield.wall.up) { // a shot from far ahead of the wall, as it faces
         stood++;
-        moved = Math.max(moved, q.distanceTo(was));
         ahead.set(sheet.x + 200 * sheet.nx, sheet.y + 8, sheet.z + 200 * sheet.nz);
         assert.ok(meets(shield.wall, ahead, p) !== null, `${name}: bare as it fires, ${t.toFixed(0)} s`);
       }
-      was.copy(q);
     });
     assert.ok(near > 24 && far < 60, `${name}: ${near.toFixed(0)} to ${far.toFixed(0)} behind it`);
-    assert.ok(shield.next > shield.lane.hold && gun.next > gun.lane.hold, `${name}: both at their places`);
+    assert.ok(placed(shield) && placed(gun), `${name}: both at their places`);
     assert.ok(shield.lane.left[shield.lane.hold] - shield.lane.left[shield.lane.breach] + p.distanceTo(q) < VEHICLES[kind].reach);
-    if (kind === 'siegegun') assert.ok(stood > 0 && gun.ship.ai.shots > 5 && moved < 0.2, `${name}: ${gun.ship.ai.shots} shots, moved ${moved}`);
+    if (kind === 'siegegun') assert.ok(stood > 0 && gun.ship.ai.shots > 12 && stands <= gun.ship.ai.shots + 1 && moved < 0.2, `${name}: ${gun.ship.ai.shots} shots, it stood to fire ${stands} times, and ${moved.toFixed(1)} on meanwhile`);
     sim.standing.find((s) => s.stand.at === `wall${way.section}`).alive = false;
     const [a, b] = [p.clone(), q.clone()];
     run(sim, 10, () => whole(sim));
@@ -97,16 +101,28 @@ test('what it covers keeps behind it all the way up, on every way in, and fires 
   }
 });
 
-test('with its shield vehicle lost it goes on by itself, to a place of its own outside the wall', () => {
-  for (const kind of COVERED) {
+test('with its shield vehicle lost, on the way or at its place, it goes on by itself to where the lane ends for it', () => {
+  for (const kind of COVERED) for (const after of [20, 120]) {
     const { sim, shield, gun } = field({ kind });
-    run(sim, 20, () => whole(sim));
+    run(sim, after, () => whole(sim));
+    assert.equal(placed(shield), after === 120);
     shield.ship.alive = false;
-    const { next } = gun;
     run(sim, 200, () => whole(sim));
     assert.equal(gun.lead, null);
-    assert.ok(gun.next > next + 5 && gun.next > gun.lane.hold, `${kind}: ${gun.next} of ${gun.lane.hold}`);
+    assert.ok(gun.next > gun.lane.hold, `${kind}, lost after ${after} s: ${gun.next} of ${gun.lane.hold}`);
   }
+});
+
+test('behind one who has the place it stops as near as it comes, and goes on once that is gone, its gun after it', () => {
+  const { sim, pair, others } = brings('siegegun'), { driven } = sim.baseFight, w = 7, way = WAYS[w], on = LANDINGS.find(({ id }) => id === way.from), one = others.flatMap((l) => l.all).find((v) => v.kind === 'flaktank');
+  const go = (seconds) => run(sim, seconds, () => { sim.player.flight.position.set(0, 800, 0); whole(sim); }), first = [];
+  for (let k = 0; k < 3; k++) { first.push(...driven.setDown(way.from, on, { n: 20 + k, all: [one] }, null, w)); go(48); }
+  const two = driven.setDown(way.from, on, pair, null, w);
+  go(110);
+  for (const v of two) assert.ok(placed(v) && v.next <= v.lane.hold, `the ${v.kind} waits behind them: ${v.next} of ${v.lane.hold}`);
+  for (const v of first) v.ship.alive = false;
+  go(110);
+  assert.ok(two[0].next > two[0].lane.hold && placed(two[1]), `${two[0].next} of ${two[0].lane.hold}`);
 });
 
 test('behind others of theirs who wait for a place, and with a squad after it: nobody waits for ever for the pair, on every way: it stops and fires, and what tanks go in without it go by it', () => {
@@ -120,7 +136,7 @@ test('behind others of theirs who wait for a place, and with a squad after it: n
       go(60);
       const tanks = driven.setDown(way.from, on, { n: 30, all: others[0].all.slice(0, 2) }, null, w);
       go(90);
-      for (const v of two) assert.ok(v.next > v.lane.hold, `${name}: the ${v.kind} still under way, ${v.next} of ${v.lane.hold}`);
+      for (const v of two) assert.ok(placed(v), `${name}: the ${v.kind} still under way, ${v.next} of ${v.lane.hold}`);
       if (paired && kind === 'siegegun') assert.ok(two[1].ship.ai.shots > 0, `${name}: it never fired`);
       sim.standing.find((s) => s.stand.at === `wall${way.section}`).alive = false;
       go(45);

@@ -2286,5 +2286,6 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## The shield vehicle at Cairn
 
+- A siege gun with two of your guns as far off as each other may turn from one to the other and back for good, and never fire: its pivot moves as it turns, so each look finds the other nearer (`vehicles.js` `fire`, `pick`). Mended for one behind a shield vehicle, which lays on one till its shell is away; the same for every siege gun is the proper mend, but changes attacks before sector 6 and wants the balance measured.
 - A siege gun or flak tank that waits for another's place on a bend may stand so near the lane beside it that a tank behind it waits for as long as it lives (`vehicles.js` `held`; seen with three squads set down on one way in, east to section 2 and north to section 6, before this change as after).
   The mend is a queue that stops where the way is straight, its own change: it moves the balance, of raids and of sectors before 6 too. A shield vehicle and what it covers hold up none that would have got by without them (`baseshield.test.js`).
