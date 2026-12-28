@@ -1,17 +1,17 @@
 // A shield dome's state: a one-way shell over its targets (a city's district's, a shield network's), powered by its
 // sources: a district's generator, a network's relays, and a district's rooftop relays (see the world's placeDistricts
 // and placeGround; the ground sites design, §2 and §4). It stands while any source does. Heavy fire can break it for a while: what of your side's fire stops at
-// it puts strain on it, the strain leaking away at DOME_LEAK a second, so it takes a burst to break it: `breakAt` at
+// it puts strain on it (what bursts and comes back, a dome or a wall of light, is stops.js), the strain leaking away at DOME_LEAK a second, so it takes a burst to break it: `breakAt` at
 // once, or fire well over the leak for a few seconds (a steady stream under the leak never does). Broken, it stays down
-// DOME_DOWN, charging over its last DOME_CHARGE (the view's flicker), then comes back unstrained (while any source
+// STOP_DOWN, charging over its last DOME_CHARGE (the view's flicker), then comes back unstrained (while any source
 // stands), but never onto one of your side: while you or a wingman is under it, it waits, charged. Each source dying
 // drains its own line for LINE_DRAIN (the view dims the dome a step); the last one's drained, it drops for good,
 // whether it stood or was broken. Pure: the world calls these.
+import { recover } from './stops.js';
 
 export const DOME_BREAK = 300;  // the strain that breaks a dome, at sector 1's hull (scaled as the enemies' hull is)…
 export const DOME_LEAK = 85;    // …leaking away this much a second (unscaled: a maxed primary's few seconds stay a few)
-export const DOME_DOWN = 10;    // seconds a broken dome stays down…
-export const DOME_CHARGE = 2.5; // …the last of them charging, flickering back
+export const DOME_CHARGE = 2.5; // the last seconds a broken dome is down it charges, flickering back
 export const LINE_DRAIN = 0.6;  // seconds a dead generator's line takes to go dark, out to its dome, before it falls
 
 /**
@@ -27,17 +27,6 @@ export const createDome = (center, radius, sources, hull = 1) => ({
 
 /** The ids of `dome`'s standing sources, in order. */
 export const liveSources = (dome) => dome.sources.filter((s) => !s.lost).map((s) => s.id);
-
-/** `damage` of your side's fire stopping at `dome`: its strain, if it stands; true when this breaks it. */
-export function strainDome(dome, damage) {
-  if (!dome.up || dome.lost) return false;
-  dome.strain += damage;
-  if (dome.strain < dome.breakAt) return false;
-  dome.up = false;
-  dome.strain = 0;
-  dome.down = DOME_DOWN;
-  return true;
-}
 
 /**
  * `dome`'s source `id` is gone: its line drains; the last one gone, the dome falls once it has (see stepDome). True
@@ -68,14 +57,7 @@ export function stepDome(dome, dt, occupied) {
     dome.down = 0;
     return 'down';
   }
-  if (dome.up) {
-    dome.strain = Math.max(0, dome.strain - dome.leak * dt);
-    return null;
-  }
-  dome.down = Math.max(0, dome.down - dt);
-  if (dome.down > 0 || occupied) return null;
-  dome.up = true;
-  return 'back';
+  return recover(dome, dt, occupied) ? 'back' : null;
 }
 
 /** How far a broken dome is through its charge: 0 until its last DOME_CHARGE seconds, 1 once it waits to come back. */

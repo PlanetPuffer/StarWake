@@ -12,6 +12,8 @@ export const SHAPES = Object.freeze({
   line: [[0, -36], [7, 2], [-4, 39]],
   steps: [[0, 0], [25, 29], [48, 57]],
 });
+/** …and a shield vehicle's: its tank close behind its wall. */
+const BEHIND_WALL = [[0, 0], [40, 9]], ALONE = 40;  // (with no tank left to shelter it stays this far behind the foremost of anyone's)
 const LOOSE = [0.9, 1.3], OFF = 6;                 // a shape is drawn so much wider or closer, and each of it stands this far off its place
 const TRAILS = Object.freeze({ flaktank: 35, rack: 65, siegegun: 105 }); // these stand so much further back than their shape has them
 const FLANK = Object.freeze({ odds: 0.3, from: 280, till: 130, wide: 70 }); // so many go round: out at the edge from so far before the front till so far past it, on the strip's wide side so much further out
@@ -84,19 +86,20 @@ export function createSquads({ field, armies, rng, on }) {
   }
 
   /**
-   * The next squad of `a`, its foremost `lead` along its way, set down there: null if there is no room. `kinds`: its three (squadOf).
+   * The next squad of `a`, its foremost `lead` along its way, set down there: null if there is no room. `kinds`: who they are (squadOf).
    */
   function muster(a, lead, kinds) {
     for (let tries = 0; tries < TRIES; tries++) {
-      const across = apart(a), v0 = Math.max(-STRIP.half + SPREAD, Math.min(STRIP.half - SPREAD, across * 0.8 + rng.range(-70, 70))), shape = SHAPES[rng.pick(Object.keys(SHAPES))], turned = rng.chance(0.5) ? 1 : -1, loose = rng.range(...LOOSE);
+      const across = apart(a), v0 = Math.max(-STRIP.half + SPREAD, Math.min(STRIP.half - SPREAD, across * 0.8 + rng.range(-70, 70))), shape = kinds[0] === 'shield' ? BEHIND_WALL : SHAPES[rng.pick(Object.keys(SHAPES))], turned = rng.chance(0.5) ? 1 : -1, loose = rng.range(...LOOSE);
       const spots = kinds.map((kind, i) => ({ back: shape[i][0] * loose + (TRAILS[kind] ?? 0) + rng.range(-OFF, OFF), side: turned * shape[i][1] * loose + rng.range(-OFF, OFF) }));
       const starts = spots.map(({ back, side }) => [Math.max(STRIP.from, lead - back), v0 + side]);
       if (!starts.every(([u, v], i) => free(a, u, v) && starts.every(([p, q], k) => k >= i || Math.hypot(p - u, q - v) > ROOM - 6))) continue;
-      const squad = { a, all: null, across, order: 'drive', left: 0, lead, exchange: null, rests: rng.range(0, 3), ...wishOf(a, lead, v0, across) };
+      const squad = { a, all: null, across, shelter: null, order: 'drive', left: 0, lead, exchange: null, rests: rng.range(0, 3), ...wishOf(a, lead, v0, across) };
       const wars = spots.map((spot, i) => ({ squad, ...spot, u: starts[i][0], v: starts[i][1], backs: 0, asked: false, hurt: false, bars: 0, barU: 0, barV: 0, holds: 0, dug: false, next: 0, scrapes: [], late: 0, still: false, looks: 0 }));
       a.paths = wars.map((war, i) => wayOn(a, war, ...starts[i], fallen));
       if (a.paths.includes(null)) continue;
       squad.all = a.driven.place(0, () => 0);
+      squad.shelter = squad.all.find((v) => v.wall) ?? null;
       squad.all.forEach((v, i) => { v.war = v.ship.ai.war = wars[i]; });
       a.squads.push(squad);
       return squad;
@@ -104,13 +107,13 @@ export function createSquads({ field, armies, rng, on }) {
     return null;
   }
 
-  /** One whose way is barred finds another from where it stands, round whoever is near it; if there is none it goes back a little more. */
+  /** One whose way is barred finds another from where it stands, round whoever is near it; if there is none it goes on as it was, and is barred once more if they are still there. */
   function wayRound(a, v) {
     stands.length = 0;
     stands.push(...fallen);
     for (const o of armies) for (const e of o.driven.list) if (e !== v && e.ship.alive && Math.hypot(e.war.v - v.war.v, uAt(o, e.war.u) - uAt(a, v.war.u)) < 140) stands.push({ u: uAt(o, e.war.u), v: e.war.v, r: BARRED.room });
     const came = v.lane.points.slice(Math.max(0, v.next - BARRED.keeps), v.next), lane = wayOn(a, v.war, v.war.u, v.war.v, stands, came);
-    if (!lane) { v.war.backs = BARRED.by; return; }
+    if (!lane) return;
     v.lane = lane;
     v.next = came.length + 1;
     v.war.next = 0;
@@ -136,21 +139,22 @@ export function createSquads({ field, armies, rng, on }) {
   }
   function command(a, squad, dt) {
     const { all } = squad;
-    let lead = 0, across = 0, n = 0, tanks = 0, fights = false, near = Infinity;
+    let lead = 0, across = 0, n = 0, tanks = 0, led = 0, fights = false, near = Infinity;
     for (let i = 0; i < all.length; i++) {
       const v = all[i];
       if (!v.ship.alive) continue;
       n++;
       across += v.war.v;
       if (TRAILS[v.kind]) continue;
-      tanks++;
+      if (v.kind !== 'shield') tanks++;
       lead += v.war.u + v.war.back;
+      led++;
       near = Math.min(near, foeAhead(a, v));
       if (v.aim?.e.alive || near < SEES) fights = true;
     }
     if (n === 0) return false;
     squad.across = across / n;
-    squad.lead = tanks ? lead / tanks : Infinity;
+    squad.lead = tanks ? lead / led : Infinity;
     squad.left -= dt;
     if (squad.order === 'drive') { if (fights) begin(squad, 'hold', rng.range(...HOLDS)); }
     else if (squad.left > 0) return true;
@@ -203,7 +207,7 @@ export function createSquads({ field, armies, rng, on }) {
       war.barU = war.u;
       war.barV = war.v;
       v.barred = 0;
-      if (war.bars > BARRED.most) { war.bars = 0; war.holds = rng.range(...BARRED.waits); return halts(v); } // (it is in reserve till they go on)
+      if (war.bars > BARRED.most) { war.bars = BARRED.most; war.holds = rng.range(...BARRED.waits); return halts(v); } // (no way round them: it is in reserve till they go on)
       war.backs = BARRED.by * war.bars;
       return -BACKS.speed;
     }
@@ -217,7 +221,7 @@ export function createSquads({ field, armies, rng, on }) {
     const before = war.scrapes[war.next - 1];
     war.dug = Boolean((s && Math.hypot(s.x - p.x, s.z - p.z) < 14) || (before && Math.hypot(before.x - p.x, before.z - p.z) < 14));
     if (war.u >= a.limit || foeAhead(a, v) < STAND_OFF.vehicle) return halts(v);
-    const trails = TRAILS[v.kind];
+    const trails = TRAILS[v.kind] ?? (v.kind === 'shield' && squad.lead === Infinity ? ALONE : undefined);
     if (!trails && v.aim?.e.alive && v.aim.kind === 'stand') { const q = v.aim.e.flight.position; if (on(a, at.u(q.x, q.z)) - war.u < STAND_OFF.stand) return halts(v); }
     war.late -= dt;
     let times = a.fore - war.u > BEHIND ? UP_TO : 1;
@@ -225,6 +229,7 @@ export function createSquads({ field, armies, rng, on }) {
     if (trails && squad.lead === Infinity) return war.u < a.fore - trails ? moves(v, times) : halts(v); // (its tanks are gone: behind anyone's)
     const off = war.u + war.back - squad.lead;
     if (trails) return off > STATION.off || war.u > a.fore - trails * 0.5 ? halts(v) : moves(v, off < -STATION.off ? times * STATION.quick : times);
+    if (squad.shelter?.ship.alive && squad.shelter !== v && off > 0) return halts(v); // (it keeps behind the wall)
     if (squad.order === 'hold') {
       if (war.late <= 0 && !(s && s.along - war.u < COVER && s.along - war.u > 1)) return halts(v);
     } else if (squad.order === 'rush') {

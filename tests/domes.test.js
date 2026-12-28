@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createSim } from '../src/sim/world.js';
 import { DT, controls, inRun, run } from './simkit.js';
-import { DOME_BREAK, DOME_DOWN, DOME_LEAK, LINE_DRAIN } from '../src/sim/domes.js';
+import { DOME_BREAK, DOME_LEAK, LINE_DRAIN } from '../src/sim/domes.js';
+import { STOP_DOWN } from '../src/sim/stops.js';
 import { difficulty } from '../src/sim/run.js';
 import { reachOf } from '../src/gen/formations.js';
 
@@ -365,14 +366,14 @@ test("the wing's fire strains a dome too", () => {
   assert.ok(events.some((e) => e.type === 'domeBreak' && e.owner === 'wing'));
 });
 
-test('a broken dome comes back after DOME_DOWN, but not over the player under it', () => {
+test('a broken dome comes back after STOP_DOWN, but not over the player under it', () => {
   const sim = cityRun(8);
   sim.invincible = true;
   const dome = sim.domes[0];
   volley(sim, dome, 1, dome.breakAt);
   assert.equal(dome.up, false);
   const inside = dome.center.clone().add(new Vector3(0, dome.radius * 0.6, 0));
-  assert.ok(!hold(sim, inside, DOME_DOWN + 2).some((e) => e.type === 'domeBack'), 'it came back over the player');
+  assert.ok(!hold(sim, inside, STOP_DOWN + 2).some((e) => e.type === 'domeBack'), 'it came back over the player');
   assert.equal(dome.up, false);
   const back = hold(sim, over(dome, 40), 0.2).filter((e) => e.type === 'domeBack');
   assert.equal(back.length, 1);
@@ -389,7 +390,7 @@ test('a broken dome whose generator dies falls for good once its line drains', (
   const down = events.filter((e) => e.type === 'domeDown');
   assert.equal(down.length, 1);
   assert.equal(down[0].broken, true);
-  assert.ok(!hold(sim, over(dome, 300), DOME_DOWN + 1).some((e) => e.type === 'domeBack'));
+  assert.ok(!hold(sim, over(dome, 300), STOP_DOWN + 1).some((e) => e.type === 'domeBack'));
   assert.equal(dome.up, false);
 });
 
@@ -441,7 +442,7 @@ test('a dome says whether its target still stands as it falls or comes back, so 
   const dome = sim.domes[0];
   volley(sim, dome, 1, dome.breakAt);
   shootDown(sim, required(sim, dome), 40);
-  const back = hold(sim, over(dome, 300), DOME_DOWN + 0.5).find((e) => e.type === 'domeBack');
+  const back = hold(sim, over(dome, 300), STOP_DOWN + 0.5).find((e) => e.type === 'domeBack');
   assert.equal(back.guarding, false, 'back over a dead target');
   const down = shootDown(sim, generatorOf(sim, dome), 40).find((e) => e.type === 'domeDown');
   assert.equal(down.guarding, false, 'down over a dead target');
@@ -456,7 +457,7 @@ test("a dome coming back puts out your side's fire left under it: a mine resting
   const mine = sim.ordnance.spawn({ kind: 'mine', pos: at, vel: new Vector3(), damage: 40, blast: 30, fuse: 1, arm: 0.2, life: 60, owner: 'player' });
   assert.ok(mine);
   const enemyMine = sim.ordnance.spawn({ kind: 'mine', pos: at.clone().add(new Vector3(0, 5, 0)), vel: new Vector3(), damage: 40, blast: 30, fuse: 1, arm: 0.2, life: 60, owner: 'enemy' });
-  hold(sim, over(dome, 300), DOME_DOWN + 0.5);
+  hold(sim, over(dome, 300), STOP_DOWN + 0.5);
   assert.ok(dome.up);
   let yours = 0, theirs = 0;
   sim.ordnance.forEachActive((o) => { if (o.kind === 'mine') { if (o.owner === 'player') yours++; else theirs++; } });

@@ -901,6 +901,13 @@ export const SCENES = {
   ...Object.fromEntries([['groundwar', 330, -30, 150, 640], ['groundwarlow', 440, 40, 60, 640], ['groundwarin', 520, -40, 22, 680], ['groundair', 330, -30, 150, 640, true], ['groundairlow', 440, 40, 60, 640, true]].map(([name, u, v, up, to, full]) => [name, `${SPACE('belt', 5)} sw.groundWar('push', 8); sw.sim.invincible = true; sw.advance(22); for (let i = 0; i < 360; i++) sw.advance(1 / 60); // (the last seconds drawn as they go: the war round the armies, its shells and its dust, is there only once it has been drawn that long)
     { const { sim } = sw, { at } = sim.groundFight.field, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, on = (u, v, up) => new V(at.x(u, v), sim.terrain.surfaceAt(at.x(u, v), at.z(u, v)) + up, at.z(u, v));
       f.position.copy(on(${u}, ${v}, ${up})); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, on(${to}, 0, 0), new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); }`])),
+  // A wall of light from before it, so near that it fills the view (render/walls.js), the fight seen through it.
+  groundwall: `${SPACE('belt', 5)} sw.groundWar('push', 8); sw.sim.invincible = true; sw.advance(12);
+    { const { sim } = sw, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor; let w = null;
+      for (let i = 0; i < 6000 && !(w = sim.walls.find((o) => o.up && o.strain < 60)); i++) sw.advance(1 / 60);
+      w.strain = 0; for (let i = 0; i < 60; i++) sw.advance(1 / 60); // (it opens in half a second)
+      const s = w.sheet, at = new V(s.x, s.y + 14, s.z); f.position.set(s.x + 62 * s.nx, s.y + 24, s.z + 62 * s.nz); f.velocity.set(0, 0, 0);
+      sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, at, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); }`,
   // The same with the trade port at V, its cranes, carts and ships: beside `basecity`, `basedrop` and `basefight`, what it costs.
   portcity: `sw.showBase('fullport', 'cityfar');`, portdrop: `sw.showBase('fullport', 'drop');`, portview: `sw.showBase('fullport', 'port');`, portbare: `sw.showBase('full', 'port');`,
   portfight: ATTACKED('{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }', 'fullport'),

@@ -226,7 +226,9 @@ import { RACK_SOURCE, createRack, createRackState, grownSet } from './rack.js';
 import { blowAt, remembers } from './memory.js';
 import { NEMESIS, oaths } from './story.js';
 import { NO_AIR, asking, killsOf, aboutRival, noticed } from './voices/facts.js';
-import { createDome, liveSources, powerLost, stepDome, strainDome } from './domes.js';
+import { createDome, liveSources, powerLost, stepDome } from './domes.js';
+import { meets, strainStop } from './stops.js';
+import { createWall, ontoSheet } from './walls.js';
 import { CALL_HOME, COVER_CONE, COVER_DAMAGE, COVER_EVERY, COVER_IDLE, COVER_REACH, HURRIED_REPAIR, SQUAD, YOURS_AHEAD, capitalOf, clearOfEnemies, homeRows } from './yourcapital.js';
 import {
   BEAMS, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEARS, SQRT3, awayFrom, bodily, bossForm, isShut, phaseReached, shutInto, solidContact, createMount,
@@ -249,7 +251,7 @@ export const EVENT_TYPES = [
   'cruiserIn', 'lampTurns', 'crescentIn', 'thornsLit', 'thornsThrown', 'lineThrown', 'lineHeld', 'lineLost', 'cradleShut', 'raiderOut', 'raiderClear',
   'starwakeNext', 'starwakeOver', 'starwakeClamp', 'starwakeDash', 'starwakeGoes', 'starwakeRam', 'starwakeLight', 'starwakeBare', 'starwakeArm', 'starwakeBoost', 'starwakeSpent', 'starwakeWinds', 'starwakeCloak', 'starwakeSears', 'starwakeStops',
   'broodStirs', 'broodOut', 'crescentTurns', 'crescentWinds', 'crescentCharges', 'crescentSpent',
-  'domeHit', 'domeBreak', 'domeBack', 'domeDown',
+  'domeHit', 'domeBreak', 'domeBack', 'domeDown', 'wallHit', 'wallBreak', 'wallUp',
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'trailMend', 'trailShake', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply', 'sporeBurst', 'brood',
   'pulledBack', 'sheltered', 'foundryIdle', 'plateOff', 'veiled', 'falseOrder', 'orderAway', 'orderRefunded', 'enemyAnswers', 'rivalHeals', 'podAboard', 'podFetched', 'shuttleLost',
@@ -1342,6 +1344,7 @@ export function createSim({
     fort: null,         // …or over a city, lava or a gas giant its sky fortress (see fortfight.js)
     convoy: null,       // on a surface in a run, its convoy if it has one: `{ plan, ships, gun, drive, said }` (see placeConvoy)
     stands: [],         // a city's districts' stands (see gen/districts.js), each with its `y` and its spheres, solid in the obstacle grid
+    walls: [],          // the walls of light shield vehicles hold up (see walls.js), one a vehicle, up or folded away
     domes: [],          // one-way shield domes (see domes.js createDome): a city's districts' and a shield network's, each over its centre on the ground, powered by its sources
     structures: [],     // the sites' pieces: { id, site (its index in sites), kind, x, y, z, yaw, hp, hpMax, points, alive, spheres }
     low: terrain ? { on: false, time: 0 } : null, // on a surface: flying low and fast, and how far into its second
@@ -2025,6 +2028,11 @@ export function createSim({
   const rack = createRack(sim, {
     rng: createRng(seed).fork('rack'), spread: spreadDirection, hidden: (pos) => stormy(pos), reaches: (from, e) => targeting.reaches(from, e), boltRadius: BOLT_RADIUS, emit,
     strike: (e, damage, at, dir) => hurt(e, damage, at, dir.clone().negate(), 'player', 'acid', RACK_SOURCE), disarm, refill: refillBoost,
+    /** Where the beam of `damage` from `from` toward `to` ends, if a dome or a wall stops it: it is spent on that; or null. */
+    stopped(from, to, damage) {
+      const stop = fireStop('player', null, from, to), at = new Vector3();
+      return stop && (stopAt(stop.by, from, to, stop.t, at, damage, 'player'), at);
+    },
   });
   /**
    * The ships a bolt, missile, mine or blast of `owner`'s can hurt: the other side's. The player's hurt the enemies
@@ -2573,6 +2581,12 @@ export function createSim({
         if (!shell) return;
         if (!st.falls) emit({ type: 'mortarFire', pos: from.clone(), owner: 'enemy' });
         if (!battle) emit({ type: 'flakMark', id: ship.id, pos: at.clone(), radius: st.blast, life: flies });
+      },
+      /** The wall of light of shield vehicle `ship`, `size` times Cairn's: folded away as yet (see walls.js). */
+      wall(ship, size) {
+        const wall = createWall(ship.id, !against(ship.side), size, sim.difficulty.hull);
+        sim.walls.push(wall);
+        return wall;
       },
       /** Whether there is room for `n` rockets more. */
       room: (n) => sim.ordnance.max - sim.ordnance.activeCount >= n,
@@ -3427,7 +3441,7 @@ export function createSim({
     sim.flares.forEachAlive((fl) => {
       const t = fl.target, stop = fl.owner === 'enemy' && fl.from ? fireStop('enemy', firesFor(fl.from), fl.prev, fl.flight.position) : null;
       if (stop) { // it dies on a dome of your base's
-        stopAtDome(stop.dome, fl.prev, fl.flight.position, stop.t, _v, fl.damage, 'enemy');
+        stopAt(stop.by, fl.prev, fl.flight.position, stop.t, _v, fl.damage, 'enemy');
         flareOut(fl, true);
         return;
       }
@@ -3853,7 +3867,7 @@ export function createSim({
     emit({ type: 'acidGout', pos: f.position.clone().addScaledVector(fwd, player.radius), dir: fwd.clone(), reach });
     const hits = [];
     for (const e of foesOf('player')) {
-      if (!e.alive || !inGout(e, f.position, fwd, reach) || domeStop(f.position, e.flight.position)) continue;
+      if (!e.alive || !inGout(e, f.position, fwd, reach) || fireStop('player', null, f.position, e.flight.position)) continue;
       const from = f.position.clone().sub(e.flight.position).normalize();
       hits.push({ ship: e, amount: damage, at: e.flight.position.clone().addScaledVector(from, e.radius), from });
     }
@@ -8792,7 +8806,7 @@ export function createSim({
     traceAim(ship);
     _to.copy(ship.ai.aim).multiplyScalar(ship.ai.reach).add(_from);
     const stop = fireStop('enemy', firesFor(ship), _from, _to);
-    if (stop) stopAtDome(stop.dome, _from, _to, stop.t, _to, spec.damage * sim.difficulty.damage, 'enemy');
+    if (stop) stopAt(stop.by, _from, _to, stop.t, _to, spec.damage * sim.difficulty.damage, 'enemy');
     const hits = [];
     for (const e of foesOf('enemy', firesFor(ship))) {
       const t = segmentSphereHit(_from, _to, e.flight.position, e.radius * HIT_SCALE + SNIPE_BEAM);
@@ -9545,7 +9559,7 @@ export function createSim({
     const hits = [];
     for (const e of foesOf('player')) {
       if (!e.alive) continue;
-      const puff = sim.spores.touching(e.flight.position, e.radius, (p) => (p.theirs || domeStop(p.pos, e.flight.position) ? 0 : p.damage));
+      const puff = sim.spores.touching(e.flight.position, e.radius, (p) => (p.theirs || fireStop('player', null, p.pos, e.flight.position) ? 0 : p.damage));
       if (puff) hits.push({ ship: e, amount: puff.damage * dt, at: null, from: null });
     }
     if (starFight && player.alive && !sim.mission.done) { // its spores eat at you
@@ -10732,7 +10746,7 @@ export function createSim({
   let _bolt = null, _boltStop = Infinity, _hitN = 0;
   /** A bolt meets `ship` at `t`: kept in order, nearest first, if before what stops it and not a body it has hit. */
   const metBolt = (ship, t) => {
-    if (t >= _boltStop || hasMet(_bolt, ship)) return false;
+    if (t >= _boltStop || hasMet(_bolt, ship) || (_bolt.burst > 0 && shelteredFrom(_bolt, _v.copy(_bolt.prev).lerp(_bolt.pos, t), ship))) return false;
     let i = _hitN++;
     for (; i > 0 && _hitTs[i - 1] > t; i--) { _hitTs[i] = _hitTs[i - 1]; _hitShips[i] = _hitShips[i - 1]; }
     _hitTs[i] = t; _hitShips[i] = ship;
@@ -10780,7 +10794,7 @@ export function createSim({
         }
       }
       const stop = fireStop(b.owner, b.side ?? null, b.prev, b.pos); // your side's bolts stop at a dome, and theirs at yours
-      if (stop && stop.t < stopT) { stopT = stop.t; rock = null; shot = null; ground = false; dome = stop.dome; }
+      if (stop && stop.t < stopT) { stopT = stop.t; rock = null; shot = null; ground = false; dome = stop.by; }
 
       // Every ship in front of that, nearest first, while the bolt may still hit one (a rail slug pierces
       // several; each is hurt once). Kept sorted as found: a step crosses few ships.
@@ -10852,7 +10866,7 @@ export function createSim({
       _at.copy(b.prev).lerp(b.pos, stopT);
       if (!glances) { sim.projectiles.kill(b, _at); lands(b); }
       if (dome) {
-        stopAtDome(dome, b.prev, b.pos, stopT, _v, b.damage, b.owner);
+        stopAt(dome, b.prev, b.pos, stopT, _v, b.damage, b.owner);
         return;
       }
       if (shot) {
@@ -11952,7 +11966,7 @@ export function createSim({
     const foes = foesOf(owner, firesFor(shooter));
     const stop = fireStop(owner, firesFor(shooter), _from, _to);
     if (stop && stop.t < reach) {
-      stopAtDome(stop.dome, _from, _to, stop.t, _to, damage, owner);
+      stopAt(stop.by, _from, _to, stop.t, _to, damage, owner);
       worn = met = null;
     } else _to.lerp(_from, 1 - reach);
     if (owner !== 'enemy' && sim.works?.includes(met)) hurtOn(met, shooter.id, sim.time);
@@ -12221,7 +12235,7 @@ export function createSim({
       return;
     }
     for (const e of foesOf(owner)) {
-      if (!e.alive || isShut(e) || shipGap(e, c, 0) > st.radius || domeStop(c, e.flight.position)) continue; // nor does it reach under a dome, nor a part shut away
+      if (!e.alive || isShut(e) || shipGap(e, c, 0) > st.radius || fireStop(owner, null, c, e.flight.position)) continue; // nor does it reach under a dome, nor a part shut away
       REVEALS[e.role]?.(e, owner);
       if (e.role === 'ghost') breakVeil(e);
       e.dmg.shield = 0;
@@ -12247,7 +12261,7 @@ export function createSim({
     if (owner !== 'enemy') sim.swarm?.blast(center, radius, damage, source);
     sim.traffic?.blast(center, radius, damage);
     const foes = foesOf(owner, side);
-    blastShips(owner === 'enemy' && sim.groundFight ? foes.filter((e) => !fireStop(owner, side, center, e.flight.position)) : foes, center, radius, damage, credit(owner), kind, source); // (nor does an enemy's reach under yours)
+    blastShips(owner === 'enemy' && (sim.domes.length || sim.walls.length) ? foes.filter((e) => !fireStop(owner, side, center, e.flight.position)) : foes, center, radius, damage, credit(owner), kind, source); // (nor does an enemy's reach under yours)
     if (owner === 'enemy' && sim.standing.length && against(side)) blastShips(sim.standing.filter((s) => !fireStop(owner, side, center, s.flight.position)), center, radius, damage, null, kind, source);
     if (owner !== 'player' && foes.includes(player)) pack.blast(center, radius);
     if (owner !== 'player') return;
@@ -12265,7 +12279,7 @@ export function createSim({
     for (const e of ships) {
       if (!e.alive) continue;
       const d = Math.max(0, shipGap(e, center, HIT_SCALE));
-      if (d >= radius || (by && domeStop(center, e.flight.position))) continue; // the player's side's splash stops at a dome
+      if (d >= radius || (by && fireStop(by, null, center, e.flight.position))) continue; // the player's side's splash stops at a dome or a wall
       const toward = e.flight.position.clone().sub(center), far = toward.length();
       const at = far > 1e-9 ? center.clone().addScaledVector(toward, Math.min(d, far) / far) : center.clone();
       hits.push({ ship: e, amount: damage * (1 - (0.5 * d) / radius), at, from: toward.negate().normalize() });
@@ -12371,37 +12385,39 @@ export function createSim({
   };
 
   /**
-   * Where the player's fire from `a` to `b` first meets a standing dome: `{ t, dome }` (t 0–1), or null. The domes
-   * are one-way by who fires: nothing of the player's passes one, from outside or from inside its skin (that stops at
-   * once, t 0), and enemy fire passes them all, so only the player's fire asks. One of your base's (`yours`) is the
-   * other way round (see fireStop).
+   * Where the fire of `owner`'s for `side` from `a` to `b` first meets a dome or a wall of light that stops it: `{ t, by }` (t 0–1, `by` the stop: see
+   * stops.js), or null. They are one-way by whose fire it is, whoever flies or drives what fired it: your side's stops at theirs, and all else at yours.
    */
-  function domeStop(a, b, yours = false) {
-    let stop = null;
-    for (const dome of sim.domes) {
-      if (!dome.up || dome.yours !== yours || (yours && a.distanceTo(dome.center) < dome.radius)) continue; // (what is fired under yours goes on)
-      const t = segmentSphereHit(a, b, dome.center, dome.radius);
-      if (t !== null && (stop === null || t < stop.t)) stop = { t, dome };
-    }
-    return stop;
-  }
-
-  /** Where a dome stops the fire of `owner`'s for `side` from `a` to `b` (see domeStop): an enemy's yours, your side's theirs, a gun of your base's none. */
   function fireStop(owner, side, a, b) {
-    if (sim.domes.length === 0) return null;
-    if (owner !== 'enemy') return domeStop(a, b);
-    return against(side) ? domeStop(a, b, true) : null;
+    if (sim.domes.length === 0 && sim.walls.length === 0) return null;
+    const atYours = owner === 'enemy' && against(side);
+    let first = Infinity, by = null;
+    for (let k = 0; k < 2; k++) {
+      const stops = k ? sim.walls : sim.domes;
+      for (let i = 0; i < stops.length; i++) {
+        const t = stops[i].yours === atYours ? meets(stops[i], a, b) : null;
+        if (t !== null && t < first) [first, by] = [t, stops[i]];
+      }
+    }
+    return by && { t: first, by };
   }
 
+  /** `out`, on or in `stop`, moved just outside it. */
+  const offSkin = (stop, out) => (stop.sheet ? ontoSheet(stop.sheet, out, DOME_SKIN) : out.sub(stop.center).setLength(stop.radius + DOME_SKIN).add(stop.center));
+  const DOME_SAYS = Object.freeze({ hit: 'domeHit', breaks: 'domeBreak' }), WALL_SAYS = Object.freeze({ hit: 'wallHit', breaks: 'wallBreak' });
+  /** What `stop` says of itself, `what` of the two above, at `pos`, `owner`'s doing. */
+  function stopSays(stop, what, pos, owner) {
+    if (stop.sheet) emit({ type: WALL_SAYS[what], id: stop.id, pos: pos.clone(), owner, yours: stop.yours });
+    else emit({ type: DOME_SAYS[what], center: stop.center.clone(), radius: stop.radius, pos: pos.clone(), owner, yours: stop.yours, sources: liveSources(stop) });
+  }
   /**
-   * The point just outside `dome` over where the segment from `a` to `b` crosses it at `t`, in `out`; a ripple there.
-   * What stopped there, `damage` of `owner`'s (yours, the wing's or your capital's), strains the dome: a burst breaks
-   * it (see domes.js).
+   * The point just outside `stop` over where the segment from `a` to `b` crosses it at `t`, in `out`; a ripple there.
+   * What stopped there, `damage` of `owner`'s, strains it: a burst breaks it (see stops.js).
    */
-  function stopAtDome(dome, a, b, t, out, damage, owner) {
-    out.copy(a).lerp(b, t).sub(dome.center).setLength(dome.radius + DOME_SKIN).add(dome.center);
-    emit({ type: 'domeHit', center: dome.center.clone(), radius: dome.radius, pos: out.clone(), owner, yours: dome.yours, sources: liveSources(dome) });
-    if (strainDome(dome, damage)) emit({ type: 'domeBreak', center: dome.center.clone(), radius: dome.radius, pos: out.clone(), owner, yours: dome.yours, sources: liveSources(dome) });
+  function stopAt(stop, a, b, t, out, damage, owner) {
+    offSkin(stop, out.copy(a).lerp(b, t));
+    stopSays(stop, 'hit', out, owner);
+    if (strainStop(stop, damage)) stopSays(stop, 'breaks', out, owner);
     return out;
   }
 
@@ -12507,7 +12523,9 @@ export function createSim({
     });
   }
 
-  const meetMine = createMineHunt(sim, { foesFor, passes, hitsTerrain, burst, emit, scale: HIT_SCALE });
+  /** Whether `e` is behind a dome or a wall of light from `at`, for `shot`: then it sets no fuse off, and the shot goes on to that. */
+  const shelteredFrom = (shot, at, e) => fireStop(shot.owner, shot.side ?? null, at, e.flight.position) !== null;
+  const meetMine = createMineHunt(sim, { foesFor, passes, sheltered: shelteredFrom, hitsTerrain, burst, emit, scale: HIT_SCALE });
 
   // The ordnance being collided, where a dome stops it (or null), and whether it has met its end (see metOrdnance).
   let _shot = null, _shotStop = null, _shotDone = false;
@@ -12515,8 +12533,9 @@ export function createSim({
   const metOrdnance = (e, t) => {
     const o = _shot;
     if (_shotStop !== null && t >= _shotStop) return false;
-    _shotDone = true;
     _v.copy(o.prev).lerp(o.pos, t);
+    if (shelteredFrom(o, _v, e)) return false;
+    _shotDone = true;
     if (e === player) closeCalls.touched(o);
     if (goesOff(o, _v)) return true;
     emit({ type: 'ordnanceHit', targetId: e.id, pos: _v.clone(), ...(o.salvo && { salvo: true }) });
@@ -12551,8 +12570,8 @@ export function createSim({
       const stop = fireStop(o.owner, o.side, o.prev, o.pos); // as their bolts do
       if (o.owner !== 'enemy' && (o.kind === 'missile' || o.kind === 'flak' || (o.kind === 'mine' && !(o.arm > 0))) && sim.swarm?.takeShot(o, o.kind === 'missile' ? MISSILE_FUSE : o.fuse)) return;
       if (o.kind === 'mine') {
-        if (stop) { // it comes to rest on the dome
-          o.pos.copy(o.prev).lerp(o.pos, stop.t).sub(stop.dome.center).setLength(stop.dome.radius + DOME_SKIN).add(stop.dome.center);
+        if (stop) { // it comes to rest on what stops it
+          offSkin(stop.by, o.pos.copy(o.prev).lerp(o.pos, stop.t));
           o.vel.set(0, 0, 0);
         }
         meetMine(o);
@@ -12584,7 +12603,7 @@ export function createSim({
       }
       const met = hitsTerrain(o.prev, o.pos, _v, null, ofYourGuns(o.owner, o.side ?? null), o.owner === 'enemy', o.clearOf);
       if (td !== null && (!met || o.prev.distanceTo(_v) > td * o.prev.distanceTo(o.pos))) {
-        stopAtDome(stop.dome, o.prev, o.pos, td, _v, o.damage, o.owner); // it goes off at the dome
+        stopAt(stop.by, o.prev, o.pos, td, _v, o.damage, o.owner); // it goes off at the dome
         if (!goesOff(o, _v)) {
           emit({ type: 'ordnanceHit', targetId: null, pos: _v.clone() });
           sim.ordnance.kill(o);

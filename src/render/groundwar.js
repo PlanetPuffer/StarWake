@@ -7,6 +7,7 @@ import { MAST_LAMP, mast, ruin } from '../gen/shipkit/posts.js';
 import { radialFog } from './fog.js';
 import { plain } from './plainkit.js';
 import { createWarAround } from './wararound.js';
+import { createWalls } from './walls.js';
 import { createWarFlights } from './warflights.js';
 import { GREAT, RIPPLE, SHOTS } from './warshots.js';
 import { createWreckFire } from './wreckfire.js';
@@ -24,7 +25,7 @@ const UP = new THREE.Vector3(0, 1, 0), _m = new THREE.Matrix4(), _q = new THREE.
 
 /** The posts of `sim`'s battle in `root`, lit from `sun`, and the war round them under `sky` (see wararound.js): `update(dt, time, quality, fell, drawn)`, `fell` the ships that struck the ground this frame, `drawn(id)` where ship `id` is drawn in it, and `struck`, the shells that came down in it. */
 export function createWarView(sim, root, sun, sky) {
-  const around = createWarAround(sim, root, sky), flights = createWarFlights(sim, root);
+  const around = createWarAround(sim, root, sky), flights = createWarFlights(sim, root), walls = createWalls(sim, root);
   const { places } = sim.groundFight, ground = (x, z) => sim.terrain.surfaceAt(x, z), material = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
   const masts = new THREE.InstancedMesh(plain(mast, PAINT), material, PLACES), lamps = new THREE.InstancedMesh(new THREE.OctahedronGeometry(LAMP, 1), radialFog(new THREE.MeshBasicMaterial({ toneMapped: false })), PLACES), ruins = new THREE.InstancedMesh(plain(ruin, BURNT), material, 2 * PLACES);
   for (const mesh of [masts, lamps, ruins]) { mesh.frustumCulled = false; root.add(mesh); } // (one draw each, and they stand from end to end of the strip)
@@ -70,7 +71,8 @@ export function createWarView(sim, root, sun, sky) {
     struck: around.struck,
     /** What the armies' own fire does to the ground: dust blown up before a tank's gun, and earth thrown where its shell, a siege gun's, a bomb or a rack's rocket comes down, or a vehicle goes up. */
     handle(ev) {
-      if (ev.type === 'shot' && ev.arm) around.kick(ev.pos, ev.dir, SHOTS[ev.arm].kick);
+      if (ev.type === 'wallHit') walls.hit(ev);
+      else if (ev.type === 'shot' && ev.arm) around.kick(ev.pos, ev.dir, SHOTS[ev.arm].kick);
       else if (ev.type === 'shellLands') { if (ev.pos.y - ground(ev.pos.x, ev.pos.z) < LOW) around.shell(ev.pos.x, ev.pos.z, SHOTS.cannon.earth); }
       else if (ev.type === 'explode' && ev.role === 'vehicle') around.shell(ev.pos.x, ev.pos.z, 1);
       else if (ev.type === 'burst' && ev.by !== sim.player.id && !sim.wing.some((w) => w.id === ev.by)) {
@@ -81,6 +83,7 @@ export function createWarView(sim, root, sun, sky) {
     update(dt, time, quality, fell, drawn) {
       around.update(dt);
       flights.update(time, drawn);
+      walls.update(dt, time, drawn);
       for (const { pos } of fell) around.shell(pos.x, pos.z, 1.1); // a ship shot down strikes the ground
       for (let i = stood.length - 1; i >= 0; i--) if (!stood[i][0][stood[i][1]].alive) wreck(stood.splice(i, 1)[0]);
       places.forEach((p, i) => {
