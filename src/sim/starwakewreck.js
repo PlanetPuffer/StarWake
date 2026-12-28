@@ -4,12 +4,12 @@
 // that closes when nobody hits it; and the way out, as they fly apart and the jump is torn open. starwakefight.js flies the ship by it.
 import { CatmullRomCurve3, Matrix4, Quaternion, Vector3 } from 'three';
 
-/** It ends `to` this share of its hull. The pieces take `gathers` s to come from the broken Gate. Whoever is farther than `free` from their middle has them drift after them, at `follows` of what is over, `drift` a second at the most. It leads you to a gap for `leads` s at the most, faces you for `front` s at a time, and its main gun does `harm` of what it does later: it answers less here. */
-export const WRECK = Object.freeze({ to: 0.75, gathers: 5, free: 450, follows: 0.35, drift: 100, leads: 3.5, front: 5.5, harm: 1.5 });
+/** It ends `to` this share of its hull. The pieces take `gathers` s to come from the broken Gate. Whoever is farther than `free` from their middle has them drift after them, at `follows` of what is over, `drift` a second at the most. It leads you to a gap for `leads` s at the most, faces you for `front` s at a time, and its main gun does `harm` of what it does later: it answers less here. Its first `dash` is that far in, and does so much. */
+export const WRECK = Object.freeze({ to: 0.75, gathers: 5, free: 450, follows: 0.35, drift: 100, leads: 3.5, front: 5.5, harm: 1.35, dash: Object.freeze({ first: 8, harm: 0.4 }) });
 /** Unhurt for `after` s a plate shuts, and `back` of its hull is back; from `shows` on it is seen to be closing. */
 export const WOUND = Object.freeze({ after: 8, shows: 2.5, back: 0.04 });
-/** Needle and thread: the first `first` s in, then `every` s apart; it sews at `speed`, and the pieces are shut `shuts` s after its thread whitens, stay so `stays` and go back in `parts`. Harm in shares of a stock hull: `between` them as they shut, `stitch` for touching the thread. */
-export const NEEDLE = Object.freeze({ first: 13, every: 15, speed: 400, near: 520, stitches: 5, apart: 92, off: 46, shuts: 3, stays: 0.7, parts: 3.5, between: 0.4, stitch: 0.12, thick: 5, again: 0.8, long: 330, wide: 150 });
+/** Needle and thread: the first `first` s in, then `every` s apart; it sews at `speed`, and the pieces are shut `shuts` s after its thread whitens, stay so `stays` and go back in `parts`. Harm in shares of a stock hull: `between` them as they shut, which crushes your shield too, that is not back for `crushed` s; `stitch` for touching the thread. */
+export const NEEDLE = Object.freeze({ first: 10, every: 8, speed: 400, near: 520, stitches: 5, apart: 92, off: 46, shuts: 3, stays: 0.7, parts: 3.5, between: 0.4, crushed: 12, stitch: 0.12, thick: 5, again: 0.8, long: 330, wide: 150 });
 /** The way out: it holds its fire, the pieces go, `opens` s in the jump is torn open `far` before you, it is in at `in`, you are drawn from `draws` on and are `through`. */
 export const TEAR = Object.freeze({ opens: 0.7, far: 330, in: 1.7, draws: 1.9, through: 3.4, goes: 330, spins: 0.5 });
 
@@ -59,6 +59,8 @@ export function createWreck(wreck, you, rng, io) {
     /** How far its wound has closed since it is seen to (0 to 1). */
     get closing() { return w.still <= WOUND.shows ? 0 : (w.still - WOUND.shows) / (WOUND.after - WOUND.shows); },
     get sewing() { return n.mode === 'sews'; },
+    /** Whether it pulls its thread tight. */
+    get pulls() { return n.mode === 'tight'; },
     /** Whether it fires nothing: it sews, or it is on its way out. */
     get quiet() { return w.on && (n.mode === 'sews' || w.leaving !== null); },
     get gone() { return w.on && w.leaving !== null && w.leaving >= TEAR.in; },
@@ -236,7 +238,7 @@ export function createWreck(wreck, you, rng, io) {
       n.tilt += (open - n.tilt) * (1 - Math.exp(-dt / 0.3));
       n.shut = open === 2 ? Math.max(0, n.shut - dt / NEEDLE.parts) : Math.max(n.shut, Math.min(1, n.t / NEEDLE.shuts) ** 1.7);
       if (n.t >= NEEDLE.shuts) {
-        if (open !== 2 && between(open)) { n.struck = true; io.burn(NEEDLE.between); }
+        if (open !== 2 && between(open)) { n.struck = true; io.burn(NEEDLE.between); io.crush(NEEDLE.crushed); }
         io.emit(open === 2 ? 'falls' : 'shut', world(middleOf(n.gap, _v), _w));
         cutAll();
         Object.assign(n, { mode: 'shut', t: 0 });

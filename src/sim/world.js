@@ -11712,6 +11712,11 @@ export function createSim({
       touch: (from, to, pad) => capitalEntry(from, to, pad)?.t ?? null,
       knot: (pos) => sim.ordnance.spawn({ kind: 'star', pos, vel: STILL, life: 60, damage: 0, blast: 1, fuse: 0, size: KNOT, owner: 'enemy', source: foe.id, side: firesFor(foe) }),
       undo: (knot) => sim.ordnance.kill(knot),
+      crush(wait) {
+        if (!player.alive || unhit()) return;
+        player.dmg.shield = 0;
+        player.dmg.regenTimer = Math.max(player.dmg.regenTimer, wait);
+      },
       shies(out) { for (const cap of sim.solidHulls) hullAvoidance(foe, cap, 0.9, 20, 1.6, out); return out; },
       slides: () => slideOff(foe),
       through() {

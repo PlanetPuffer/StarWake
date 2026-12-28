@@ -68,8 +68,8 @@ const DANGER = Object.freeze({ shell: 1.25, mine: 75, line: Math.cos(0.07), last
 /** The sector's mission: `beaten` the seconds since it stopped, null before. */
 export const starwakeMission = () => ({ kind: STARWAKE, total: 1, saved: 0, done: false, won: null, elapsed: 0, beaten: null });
 const WHO = 'The Starwake', SAYS = 'Hold still.', ROAD_SAYS = 'It is dark here. Stay close.', LAST_SAYS = 'Are you warm?', SEWS_SAYS = 'It is only a wound.', TEARS_SAYS = 'Nobody stays outside.', ANSWER_NAMES = Object.freeze(Object.fromEntries(ANSWERS.map(({ id }) => [id, ITEMS[id].name])));
-/** Its wound's hint, the first time it is seen to close; and the only answers it gives before the jump. */
-const WOUND_HINT = 'Its wound is closing. Any hit stops it.', EARLY = Object.freeze(['phaseblink', 'flares']);
+/** The hints of the wreck, each the first time: its wound is seen to close; two pieces shut on you. And the only answers it gives before the jump. */
+const WOUND_HINT = 'Its wound is closing. Any hit stops it.', CRUSH_HINT = 'They crushed your shield. Get out of the gap.', EARLY = Object.freeze(['phaseblink', 'flares']);
 const COMES = 9; // so long at the most it comes out of the Gate's heart to you, in the wreck (s)
 const COMES_TO = 0.9; // the dark lifts so long after the jump it tore (s)
 const ABOUT = new Quaternion(0, 1, 0, 0);
@@ -176,7 +176,7 @@ export function createStarwakeFight(sim, foe, io) {
     s.hold = Math.max(0, s.hold - dt);
     s.t += dt;
     if (s.change === 'none') {
-      if (m.elapsed < s.nextAt || s.cloaked > 0 || great.busy || road.quiet || road.warm.on || wreck?.quiet) return;
+      if (m.elapsed < s.nextAt || s.cloaked > 0 || great.busy || road.quiet || road.warm.on || wreck?.quiet || wreck?.pulls) return;
       s.change = 'comes';
       s.t = 0;
       pick();
@@ -455,16 +455,25 @@ export function createStarwakeFight(sim, foe, io) {
     }
     steerTo(f, goal, UP, undefined, undefined, controls);
   }
+  /** A word of your own, in the comms, the first time `what` is seen. */
+  function hint(what, text) {
+    if (said.has(what)) return;
+    said.add(what);
+    emit({ type: 'callout', what: STARWAKE, name: HINTS.by, text });
+  }
   /** The wreck a step on: its wound, its needle, and the way out of it. */
   function stepWreck(dt) {
     const w = wreck, { needle } = w;
     if (++s.looks % 6 === 0) s.sees = io.touch(f.position, there.at, 0) === null;
+    const sewed = w.sewing;
     w.step(dt, m.elapsed >= FIRES && inFight() && share() < 1 && w.leaving === null);
     foe.mends = w.closing;
-    if (w.closing > 0 && !said.has('wound')) {
-      said.add('wound');
-      emit({ type: 'callout', what: STARWAKE, name: HINTS.by, text: WOUND_HINT });
+    if (sewed && w.pulls) { // it turns on you as it pulls its thread tight
+      f.velocity.clampLength(0, foe.params.maxSpeed);
+      s.shunned = 0;
+      leg('in');
     }
+    if (w.closing > 0) hint('wound', WOUND_HINT);
     if (w.leaving !== null) {
       if (w.gone && !foe.hidden) { foe.hidden = true; trail.broken = true; emit({ type: 'starwakeWreck', what: 'in', id: foe.id, pos: w.tear.at.clone() }); }
       if (w.leaving >= TEAR.draws && you.alive) { // you are drawn after it
@@ -573,7 +582,7 @@ export function createStarwakeFight(sim, foe, io) {
       controls.boost = true;
       f.boost = Math.max(store, 0.3 * foe.params.boostMax); // (its store pays for no dash)
       const harm = inFight() ? great.strikes(there.at, f, you.radius) : 0;
-      if (harm > 0) { io.burn(harm); emit({ type: 'starwakeRam', id: foe.id, pos: you.flight.position.clone() }); }
+      if (harm > 0) { io.burn(wreck?.on ? WRECK.dash.harm : harm); emit({ type: 'starwakeRam', id: foe.id, pos: you.flight.position.clone() }); }
       if (great.t >= great.lasts) {
         f.velocity.setLength(foe.params.maxSpeed);
         f.boost = store;
@@ -1015,8 +1024,10 @@ export function createStarwakeFight(sim, foe, io) {
   }
   /** The dead Gate's pieces about the two of you: the first of its places begins. */
   const layWreck = (pieces) => {
+    great.nextAt = m.elapsed + WRECK.dash.first;
     wreck = createWreck(pieces, you, rng.fork('the wreck'), {
       touch: io.touch, knot: io.knot, undo: io.undo, burn: io.burn,
+      crush(seconds) { io.crush(seconds); hint('crushed', CRUSH_HINT); },
       emit: (what, pos) => emit({ type: 'starwakeWreck', what, id: foe.id, pos: pos.clone() }),
       mends(part) {
         foe.dmg.hull = Math.min(foe.dmg.hullMax, foe.dmg.hull + part * foe.dmg.hullMax);

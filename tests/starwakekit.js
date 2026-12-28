@@ -326,7 +326,7 @@ export function starwakeFight({ hands = 'average', seconds = 480, seed = 1, invi
     if (star.drive.spent) out.spent += DT;
     if (foe.flight.position.distanceTo(p.flight.position) < 150) out.close += DT;
     const size = sizeOf(p, foe);
-    watch?.(sim, size, who.breaks?.(), events);
+    if (watch?.(sim, size, who.breaks?.(), events) === 'enough') break;
     if (size > 0) {
       out.seen += DT;
       if (i % 6 === 0) { out.sizes.push(size); out.offs.push(foe.flight.position.distanceTo(p.flight.position)); }
