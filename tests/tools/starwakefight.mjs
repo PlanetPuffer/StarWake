@@ -1,0 +1,29 @@
+// The last duel (src/sim/starwakefight.js), for tuning the Starwake: how many of `--seeds` fights (20) each of `--hands` (weak, average, good; straight, who
+// flies straight on; far, who hangs far off) wins, how long it lasts, what is left of its hull, how often and why it boosts, what it answers with, and what each
+// of its guns takes from you a second it is on. `--each ships`, `guns` or `seconds`: that for each of those. `--saves`: the share of a pilot's harm its answers save it, `--time` seconds
+// flown with them and without, you unable to die. tests/starwakefight.test.js holds the terms.
+//
+//   node tests/tools/starwakefight.mjs [--hands weak,average,good] [--each ships|guns|seconds] [--level 1-5] [--seeds N] [--saves] [--time 120]
+import { ITEMS } from '../../src/sim/arsenal.js';
+import { ANSWERS } from '../../src/sim/starwakeanswers.js';
+import { SHARED_SHIPS } from '../../src/sim/progress.js';
+import { starwakeFight } from '../starwakekit.js';
+
+const args = process.argv.slice(2), word = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);
+const n = +word('--seeds', 20), level = +word('--level', 3), each = word('--each', null), time = +word('--time', 120);
+const kinds = (kind) => Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kind);
+const whose = each === 'ships' ? SHARED_SHIPS.map((ship) => ({ ship })) : each === 'guns' ? kinds('primary').map((primary) => ({ primary })) : each === 'seconds' ? kinds('secondary').map((secondary) => ({ secondary })) : [{}];
+const sum = (list, of) => list.reduce((s, g) => s + of(g), 0), mid = (list) => (list.length ? [...list].sort((a, b) => a - b)[list.length >> 1].toFixed(0) : '-');
+const fly = (of) => Array.from({ length: n }, (_, i) => starwakeFight({ level, seed: i + 1, ...of }));
+for (const hands of word('--hands', 'weak,average,good').split(',')) for (const of of whose) {
+  const name = [hands, ...Object.values(of)].join(' ');
+  if (args.includes('--saves')) {
+    const does = (answers) => { const got = fly({ hands, seconds: time, invincible: true, answers, ...of }); return sum(got, (g) => g.done) / sum(got, (g) => g.seconds); }, off = does([]), saved = (ids) => `${(100 * (1 - does(ids) / off)).toFixed(0)}%`;
+    console.log(`${name}: does it ${off.toFixed(1)} a second when it answers nothing; saved by all ${saved(null)}, by one alone: ${ANSWERS.map((a) => `${a.id} ${saved([a.id])}`).join(', ')}`);
+    continue;
+  }
+  const got = fly({ hands, ...of }), won = got.filter((g) => g.won), died = got.filter((g) => g.died), secs = sum(got, (g) => g.seconds), per = (x) => (60 * x / secs).toFixed(1);
+  const all = (key) => got.reduce((o, g) => { for (const [k, v] of Object.entries(g[key])) o[k] = (o[k] ?? 0) + v; return o; }, {});
+  console.log(`${name}: won ${won.length} of ${n}, out of time ${n - won.length - died.length}; won in ${mid(won.map((g) => g.seconds))} s, lost in ${mid(died.map((g) => g.seconds))} s with ${((100 * sum(died, (g) => g.left)) / Math.max(1, died.length)).toFixed(0)}% of it left; ${(sum(got, (g) => g.done) / secs).toFixed(1)} a second done to it; within 150 ${((100 * sum(got, (g) => g.close * g.seconds)) / secs).toFixed(0)}% of the time`);
+  console.log(`  boosts a minute ${Object.entries(all('boosts')).map(([k, v]) => `${k} ${per(v)}`).join(', ')}; on ${((100 * sum(got, (g) => g.boosted)) / secs).toFixed(0)}%, spent ${((100 * sum(got, (g) => g.spent)) / secs).toFixed(0)}%; answers a minute ${Object.entries(all('answers')).map(([k, v]) => `${k} ${per(v)}`).join(', ')}; it takes a minute ${Object.entries(all('took')).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${per(v)}`).join(', ')}`);
+}
