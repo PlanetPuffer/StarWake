@@ -87,6 +87,7 @@ export function createCairnBelow(sim, root, effects) {
   const time = { value: 0 };
   const smoke = new THREE.Mesh(quad, new THREE.ShaderMaterial({ uniforms: { uTime: time, uDay: { value: day } }, vertexShader: smokeVertex, fragmentShader: smokeFragment, transparent: true, depthWrite: false }));
   smoke.frustumCulled = false;
+  group.add(smoke);
 
   const light = (shaders, uniforms) => new THREE.ShaderMaterial({ ...shaders, uniforms: { uT: { value: 1 }, uTime: time, uColor: { value: new THREE.Color() }, ...uniforms }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
   const flare = (shaders, wide, hex, parent) => {

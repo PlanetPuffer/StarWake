@@ -8,7 +8,7 @@ import { UP_MOST, beaconSpec, onLine, ownSpec, STRIP_HOST } from './baseships.js
 import { REPAIR_TIME, RETREAT_AT } from './capitalraid.js';
 
 const FIRST = 5;                // s after you arrive that the first of them rise
-const RISE = Object.freeze({ takes: 9, alone: 6, speed: 95, ahead: 150, off: 20, apart: 24 }); // s the group takes up to you, and one alone to over the way down; how fast they are then; how far ahead of you they come up, how far to a side of your nose the nearest are, and how far from each other
+const RISE = Object.freeze({ takes: 9, alone: 6, speed: 95, joins: 42, ahead: 72, off: 9, apart: 13 }); // s the group takes up to you, and one alone to over the way down; how fast they are then, alone and with you (faster, they would swing round behind you first); how far ahead of you they come up, how far to a side of your nose the nearest are, and how far from each other
 const NEXT = 1.5;               // s between two that come up alone
 const DIVE = Object.freeze({ takes: 4, from: 90 }); // s from over the way down till the planet's air has it; how near it comes to that by itself
 const BEAT = Object.freeze({ out: [160, 420], high: [60, 260], there: 70 }); // with nobody to fight they circle the way down so far out and so high over it
@@ -48,8 +48,9 @@ export function createShipsUp({ sim, emit, ship }, { rng, base, broken, out, hom
     o.from.copy(home).addScaledVector(side, row * 9).addScaledVector(way, n === null ? 0 : -(n % 2) * 14);
     o.out.copy(out).multiplyScalar(RISE.speed * 0.4);
     if (n === null) o.to.copy(over).addScaledVector(side, rng.range(-60, 60));
-    else o.by.set(Math.sign(row) * RISE.off + row * RISE.apart, 6 + 11 * (n % 3), 28 * (n % 2) - RISE.ahead).applyQuaternion(q);
-    o.on.copy(n === null ? way : _at.set(0, 0, -1).applyQuaternion(q)).multiplyScalar(RISE.speed);
+    else o.by.set(Math.sign(row) * RISE.off + row * RISE.apart, 9 * (n % 3) - 5, 18 * (n % 2) - RISE.ahead).applyQuaternion(q);
+    if (n === null) o.on.copy(way).multiplyScalar(RISE.speed);
+    else o.on.set(0, 0, -RISE.joins).applyQuaternion(q);
     o.w = enrol(ship(ownSpec(o), o.from, _at.copy(o.from).add(out), true), o.n);
     Object.assign(o, { at: 'rises', t: 0, takes: n === null ? RISE.alone : RISE.takes, joins: n !== null });
     o.w.taxi = o;

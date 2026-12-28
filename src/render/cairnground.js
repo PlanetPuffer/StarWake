@@ -10,7 +10,7 @@ import { NOISE_GLSL } from './glsl.js';
 export const TOP = 13;
 const OUT_TO = 190, CLOUDS = 270, CLOUD_HIGH = 21;
 const RINGS = 74, SPOKES = 120;
-const PAINT = { white: 0xd8d0c2, stone: 0xa9a294, wine: 0x8d2450, green: 0x3f5f22, leaf: 0x2f4d1c, bloom: 0x8a3a68, strip: 0x4a4240, dark: 0x3a3634 };
+const PAINT = { white: 0xece5d8, stone: 0xb9b09f, wine: 0xa02c5c, green: 0x55803a, leaf: 0x4d7a34, bloom: 0xa85a86, strip: 0x75696a, paved: 0xc9bfac };
 
 const step = (x, over) => { const t = Math.min(1, Math.max(0, x / over)); return t * t * (3 - 2 * t); };
 const coast = (a) => 108 + 16 * Math.sin(2 * a + 0.6) + 11 * Math.sin(3 * a + 2) + 5 * Math.sin(7 * a + 1);
@@ -110,11 +110,12 @@ function cityGeometry(r, radius) {
     const w = 16.5 - 3 * i;
     parts.push(drum(w - 0.5, w, 2.1, floor + 2.3 * i, PAINT.white, 28), drum(w - 0.7, w - 0.7, 0.25, floor + 2.1 + 2.3 * i, PAINT.green, 28));
   }
+  parts.push(drum(30.5, 30.5, 0.4, TOP, PAINT.paved, 12));
   const foot = floor + 11.4;
   parts.push(drum(1.5, 2.6, 5, foot, PAINT.white, 10), drum(2.4, 1.3, 4.5, foot + 5, PAINT.wine, 10), drum(1.1, 2.4, 4.5, foot + 11, PAINT.white, 10), drum(2.6, 2.2, 1.2, foot + 15.5, PAINT.white, 12), drum(0.12, 0.5, 8, foot + 16.7, PAINT.stone, 6));
   for (let i = 0; i < 12; i++) { // the wall, twelve sides, its walk in wine red, a turret at each corner
     const a = (i + 0.5) * (Math.PI / 6), long = 2 * WALL * Math.tan(Math.PI / 12), x = Math.cos(a) * WALL, z = Math.sin(a) * WALL;
-    parts.push(block(x, z, 2.2, 3, long, PAINT.white, -a), block(x, z, 1, 0.4, long, PAINT.wine, -a, TOP + 3));
+    parts.push(block(x, z, 2.2, 3, long, PAINT.white, -a), block(x, z, 0.6, 0.4, long, PAINT.wine, -a, TOP + 3));
     const b = i * (Math.PI / 6), c = WALL / Math.cos(Math.PI / 12);
     parts.push(drum(1.9, 2.2, 4.4, TOP, PAINT.white, 8, Math.cos(b) * c, Math.sin(b) * c));
   }
@@ -128,7 +129,7 @@ function cityGeometry(r, radius) {
   for (let i = 0; i < 130; i++) { // trees, on the top outside the wall and down on the terrace
     const a = r.range(0, 2 * Math.PI), high = r.chance(0.55), d = high ? r.range(36, cliff(a) - 6) : r.range(cliff(a) + 2, terrace(a) - 5), size = r.range(1, 2.2);
     if (d < cliff(a) !== high) continue;
-    parts.push(painted(new THREE.IcosahedronGeometry(size, 0).scale(1, 0.75, 1).translate(Math.cos(a) * d, heightAt(a, d) - falls(d, radius) + size * 0.4, Math.sin(a) * d), r.chance(0.28) ? PAINT.bloom : PAINT.leaf));
+    parts.push(painted(new THREE.IcosahedronGeometry(size, 0).scale(1, 0.55, 1).translate(Math.cos(a) * d, heightAt(a, d) - falls(d, radius) + size * 0.4, Math.sin(a) * d), r.chance(0.28) ? PAINT.bloom : PAINT.leaf));
   }
   return mergeGeometries(parts);
 }
@@ -156,7 +157,7 @@ function lampsGeometry(r) {
 export function createCairnGround(group, { up, sun, radius, r }) {
   const light = { uSun: { value: sun }, uUp: { value: up }, uAir: { value: new THREE.Color(ATMOSPHERE.ocean) } }, night = 1 - THREE.MathUtils.smoothstep(up.dot(sun), -0.05, 0.3);
   const land = new THREE.Mesh(landGeometry(radius), new THREE.ShaderMaterial({ uniforms: light, vertexShader: landVertex, fragmentShader: landFragment, transparent: true }));
-  const city = new THREE.Mesh(cityGeometry(r, radius), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+  const city = new THREE.Mesh(cityGeometry(r, radius), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: new THREE.Color(0.02, 0.025, 0.035).multiplyScalar(1 - night) }));
   const lamps = new THREE.Points(lampsGeometry(r), new THREE.PointsMaterial({ size: 2 + 1.4 * night, vertexColors: true, transparent: true, opacity: 0.35 + 0.65 * night, depthWrite: false, blending: THREE.AdditiveBlending }));
   const over = new THREE.RingGeometry(40, CLOUDS, 72, 10).rotateX(-Math.PI / 2), p = over.attributes.position;
   for (let i = 0; i < p.count; i++) p.setY(i, CLOUD_HIGH - falls(Math.hypot(p.getX(i), p.getZ(i)), radius));
