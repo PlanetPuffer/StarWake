@@ -324,11 +324,12 @@ test('its guns sleep, no part of the fight, till an enemy flies near, and each h
   const [{ ship: tank }] = sim.baseFight.driven.setDown('west', { x: o.x + 150, z: o.z });
   fly(sim, 3);
   assert.equal(postGuns.awake.length, 0, 'nor for what drives');
+  const blips = createBlips(), squares = () => blips.slice(0, radarBlips(sim, { position: near(o, 0, 60), quaternion: sim.player.flight.quaternion }, [], blips)).filter((b) => b.shape === 'square').length, before = squares();
+  assert.ok(before > 0, 'what drives there is on it');
   const e = foeAt(sim, near(o, 200, 160)), shot = new Set();
   const hits = fly(sim, 14, { each: () => { e.flight.position.copy(near(o, 200, 160)); for (const { ship } of postGuns.awake) { assert.ok(ship.ai.quarry === null || ship.ai.quarry === e); if (ship.ai.quarry) shot.add(ship.id); } } }).filter((ev) => ev.type === 'hit' && ev.targetId === e.id);
   assert.equal(postGuns.awake.length, 4, 'that outpost\'s alone');
-  const blips = [];
-  assert.equal(blips.slice(0, radarBlips(sim, { position: near(o, 0, 60), quaternion: sim.player.flight.quaternion }, [], blips)).filter((b) => b.shape === 'square').length, 0, 'no square comes and goes on the radar with them');
+  assert.equal(squares(), before, 'no square comes on the radar with them');
   assert.equal(shot.size, 4);
   assert.ok(e.dmg.hull + e.dmg.shield < 1e7 + e.dmg.shieldMax - 20, `they hurt it (${hits.length})`);
   assert.equal(tank.dmg.hull, tank.dmg.hullMax);
