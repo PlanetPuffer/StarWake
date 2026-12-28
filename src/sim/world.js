@@ -3776,27 +3776,27 @@ export function createSim({
   function stepFalling(dt) {
     if (starsDown <= 0) return;
     starsDown -= dt;
-    _strays = 0;
-    sim.projectiles.forEachActive(countStray);
-    if (_strays === 0) return;
+    _goOn = 0;
+    sim.projectiles.forEachActive(countGoOn);
+    if (_goOn === 0) return;
     _marksN = 0;
-    for (const e of sim.enemies) if (spillsOn(e)) markFoe(e, 0, _strayKind);
+    for (const e of sim.enemies) if (spillsOn(e)) markFoe(e, 0, _goOnKind);
     sim.projectiles.forEachActive(countOnWay);
     sim.projectiles.forEachActive(fallAgain);
   }
-  let _strays = 0, _strayKind = null;
-  const strays = (b) => b.star && !b.target && b.targetId !== -1 && b.turn > 0; // (let go along the nose it flies on, and a pellet keeps its cone)
-  function countStray(b) {
-    if (!strays(b)) return;
-    _strays++;
-    _strayKind = b.damageKind;
+  let _goOn = 0, _goOnKind = null;
+  const goesOn = (b) => b.star && !b.target && b.targetId !== -1 && b.turn > 0; // (let go along the nose it flies on, and a pellet keeps its cone)
+  function countGoOn(b) {
+    if (!goesOn(b)) return;
+    _goOn++;
+    _goOnKind = b.damageKind;
   }
   function countOnWay(b) {
     if (!b.star || !b.target) return;
     for (let i = 0; i < _marksN; i++) if (_marks[i].e === b.target) _marks[i].need -= b.damage;
   }
   function fallAgain(b) {
-    if (!strays(b)) return;
+    if (!goesOn(b)) return;
     const speed = b.vel.length(), reach = speed * b.life;
     let best = null, bestD = 0;
     for (let i = 0; i < _marksN; i++) {
