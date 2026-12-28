@@ -6,6 +6,7 @@ import { Vector3 } from 'three';
 import { HORNS, POINTS, UNIT } from '../src/gen/warships/gate/rig.js';
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
 import { begin } from '../src/sim/gateattacks.js';
+import { BOSS_PHASES } from '../src/sim/boss.js';
 import { changeOf } from '../src/sim/gatebody.js';
 import { BURNS, CUT, FIRE, SHEETS, cutArm } from '../src/sim/gateshapes.js';
 import { warned } from '../src/sim/bossquarry.js';
@@ -66,7 +67,7 @@ test('the second of its cuts goes at a squadmate beside you, whose sign is told 
       const { boss, player } = sim;
       if (!boss?.alive) return;
       if (k++ === 0) sim.wearGate(3, true);
-      boss.dmg.hull = Math.max(boss.dmg.hull, 0.5 * boss.dmg.hullMax);
+      boss.dmg.hull = Math.max(boss.dmg.hull, (BOSS_PHASES.greatgate[3].at + 0.02) * boss.dmg.hullMax);
       boss.ai.next = 'cuts';
       for (const e of events) if (e.type === 'greatgate' && e.what === 'sign') told.push(Boolean(e.mate));
       for (const f of boss.ai.fire) if (f.kind === 'cut' && !order.has(f)) order.set(f, { told: f.who === player || warned(boss, f.who, sim.time), n: boss.ai.act.many, mate: f.who !== player, near: f.who.flight.position.distanceTo(player.flight.position) });

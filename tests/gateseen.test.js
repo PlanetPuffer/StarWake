@@ -1,6 +1,7 @@
 // The Gate's signs are seen (docs/superpowers/specs/2026-12-27-starwake-boss-design.md, "Warnings"): in fights flown by hands that know
 // only what they see, the whole of every sign at you is on the screen, or the HUD's arrow to it blinks at the edge, on its side.
 import { test } from 'node:test';
+import { BOSS_PHASES } from '../src/sim/boss.js';
 import assert from 'node:assert/strict';
 import { PerspectiveCamera } from 'three';
 import { ATTACKS } from '../src/sim/gateattacks.js';
@@ -40,7 +41,7 @@ test('the whole of every sign of its at you is on the screen, or its arrow blink
       const { boss, player } = sim, { flight } = player;
       if (!boss?.alive) return;
       if (k === 0 && stage > 1) sim.wearGate(stage, true);
-      boss.dmg.hull = Math.max(boss.dmg.hull, [0.9, 0.7, 0.45, 0.2, stage === 5 && boss.ai.whole === null && k > 2400 ? 0 : 0.1][stage - 1] * boss.dmg.hullMax);
+      boss.dmg.hull = Math.max(boss.dmg.hull, (stage < 5 ? BOSS_PHASES.greatgate[stage].at + 0.02 : boss.ai.whole === null && k > 2400 ? 0 : 0.1) * boss.dmg.hullMax);
       updateChaseCamera(camera, rig, flight.position, flight.quaternion, DT, 0, 0);
       const { act } = boss.ai;
       if (k++ % EVERY || act?.mode !== 'tell' || act.who !== player) return;

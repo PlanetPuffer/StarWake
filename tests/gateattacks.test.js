@@ -186,7 +186,7 @@ test('the wingman a slot is for is told of it till it has burnt out', () => {
     const { boss } = sim;
     if (!boss?.alive) return;
     if (boss.ai.at === 1 && boss.ai.change === null) sim.wearGate(2, true);
-    boss.dmg.hull = Math.max(boss.dmg.hull, 0.7 * boss.dmg.hullMax);
+    boss.dmg.hull = Math.max(boss.dmg.hull, (BOSS_PHASES.greatgate[2].at + 0.02) * boss.dmg.hullMax);
     if (!boss.ai.act) boss.ai.next = boss.ai.last === 'slot' ? 'wall' : 'slot'; // (one slot after another takes the mark of the last)
     for (const f of boss.ai.fire) if (f.kind === 'slot' && f.who.wing && f.who.alive && f.t < FIRE.slot.ends - 0.1) { told++; assert.ok(warned(boss, f.who, sim.time), `${f.t.toFixed(2)} s in`); }
   } });
@@ -213,7 +213,7 @@ test('with a wing along, some of its aimed attacks are for a squadmate, their si
     flyBoss({ boss: 'greatgate', number: 12, hull: 'wayfarer', wing: 3, mates: 3, tier: 'regular', hands: 'average', seed, roster: seed, seconds: 100, level: 3, watch(sim) {
       const { boss } = sim, act = boss?.alive ? boss.ai.act : null;
       if (!act) return;
-      boss.dmg.hull = Math.max(boss.dmg.hull, 0.9 * boss.dmg.hullMax);
+      boss.dmg.hull = Math.max(boss.dmg.hull, (BOSS_PHASES.greatgate[1].at + 0.02) * boss.dmg.hullMax);
       if (act.mode === 'set' || seen.has(act)) return;
       seen.add(act);
       assert.equal(act.fire.who, act.who);
@@ -232,7 +232,7 @@ test('never two at once from behind you: with one of its fires behind you, no ot
     const { boss, player } = sim;
     if (!boss?.alive) return;
     if (boss.ai.at === 1 && boss.ai.change === null) sim.wearGate(2, true);
-    boss.dmg.hull = Math.max(boss.dmg.hull, 0.7 * boss.dmg.hullMax);
+    boss.dmg.hull = Math.max(boss.dmg.hull, (BOSS_PHASES.greatgate[2].at + 0.02) * boss.dmg.hullMax);
     if (!events.some((e) => e.type === 'greatgate' && e.what === 'sign') || boss.ai.act?.t > 2 * DT) return;
     begun++;
     if (!behind(player.flight, boss.flight.position)) return;
