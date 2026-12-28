@@ -11,6 +11,7 @@ import { get, kitScale, specOf } from './kitbuild.js';
 import { assembleKitShip } from './kitship.js';
 import { restState } from '../gen/shipkit/motion.js';
 import { createPacer } from '../platform/loop.js';
+import { createMysteryShip, peeled } from './mysteryship.js';
 
 export const FOV = 30;       // degrees, vertical
 const MARGIN = 0.82;         // the ship's sphere fills this much of the narrower half-view
@@ -194,13 +195,14 @@ export function watchContext(canvas, onChange) {
 function blankPreview(canvas) {
   return {
     status: 'none', canvas,
-    show() {}, play() {}, clear() {}, setView() {}, resize() {}, start() {}, stop() {},
+    show() {}, showUnknown() {}, lift(done) { done(); }, settle() {}, play() {}, clear() {}, setView() {}, resize() {}, start() {}, stop() {},
     project: (points) => points.map(() => null),
   };
 }
 
 /**
- * The preview: `show(plan, palette, { guns })` sets the ship, with the two guns (twoguns.js) at its tail where they fly with it; `play(make)` a show in its place (`make(compile, bake)` stages it: `{
+ * The preview: `show(plan, palette, { guns })` sets the ship, with the two guns (twoguns.js) at its tail where they fly with it; `showUnknown({ plan, palette }, stage)` the ship nobody knows, all
+ * black (mysteryship.js), and `lift(done)` takes the black off it to the ship itself, then calls `done` (at once with nothing to draw it), `settle()` ending that now; `play(make)` a show in its place (`make(compile, bake)` stages it: `{
  * scene, camera, frame(dt, width, height), dispose() }`, see show.js, calling `compile(scene, camera)` to ready its
  * shaders whenever it stages, and `bake(draw)` to have `draw(renderer)` draw a picture it reads; the preview draws its scene through its camera, frames it each animation frame with the
  * canvas's size in device pixels, disposes of it when it is replaced, and stages it afresh when a lost context comes
@@ -234,6 +236,8 @@ export function createPreview({ onChange = () => {}, rate = () => Infinity, make
   let make = null, playing = null; // make(compile, bake) stages the show to play, in place of a ship
   let width = 0, height = 0;
   let running = false, frameId = 0, last = 0;
+  let unknown = null; // the black over the ship nobody knows, while one is shown
+  let lifting = null; // that coming off: `{ t, done }`
   let breathed = 0; // the breaths begun, one each BREATH_EVERY
   const pacer = createPacer();
 
@@ -266,6 +270,7 @@ export function createPreview({ onChange = () => {}, rate = () => Infinity, make
       disposeTree(model);
       model = null;
     }
+    unknown = null;
     playing?.dispose();
     playing = null;
     if (context.lost) return;
@@ -282,7 +287,7 @@ export function createPreview({ onChange = () => {}, rate = () => Infinity, make
 
   function tick(now) {
     frameId = requestAnimationFrame(tick);
-    if (!pacer.due(now, rate(!playing))) return;
+    if (!pacer.due(now, rate(!playing && !lifting))) return;
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     if (playing && !context.lost && width) play(dt);
@@ -292,11 +297,26 @@ export function createPreview({ onChange = () => {}, rate = () => Infinity, make
       model?.userData.breathe?.(dt, breaths > breathed);
       breathed = breaths;
     }
+    unknown?.step(dt);
+    if (lifting) {
+      lifting.t += dt;
+      model?.userData.bare?.(true);
+      unknown?.peel(peeled(lifting.t));
+    }
     draw();
+    if (lifting && (!unknown || peeled(lifting.t) >= 1)) lifted();
+  }
+
+  /** The black is off, or nothing is left to draw it on. */
+  function lifted() {
+    const { done } = lifting;
+    lifting = null;
+    done();
   }
 
   const context = watchContext(canvas, (lost) => {
     if (!lost) rebuild();
+    else if (lifting) lifted();
     onChange();
   });
 
@@ -315,6 +335,29 @@ export function createPreview({ onChange = () => {}, rate = () => Infinity, make
         return ship;
       };
       rebuild();
+    },
+    showUnknown({ plan, palette }, stage) {
+      make = null;
+      build = () => {
+        radius = plan.radius;
+        const both = new THREE.Group(), ship = buildShipMesh(plan, palette);
+        ship.userData.setEngines(PREVIEW_FLAME);
+        ship.visible = false; // until the black comes off it
+        unknown = createMysteryShip(plan, stage);
+        both.add(ship, unknown.object);
+        both.userData.breathe = ship.userData.breathe;
+        both.userData.bare = (on) => { ship.visible = on; };
+        return both;
+      };
+      rebuild();
+      unknown?.step(0);
+    },
+    lift(done) {
+      if (context.lost || !unknown) return done();
+      lifting = { t: 0, done };
+    },
+    settle() {
+      if (lifting) lifted();
     },
     play(m) {
       build = null;

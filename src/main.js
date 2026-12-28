@@ -36,6 +36,7 @@ import { WALKERS } from './gen/walkerplan.js';
 import { GAS } from './gen/terrain.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
+import { unveiled } from './ui/mystery.js';
 import { filling } from './sim/abilities.js';
 import { GIVEN_SHIP, SHIPS, armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
 import { CONSUMABLE_IDS, MAX_LEVEL, MIN_LEVEL } from './sim/arsenal.js';
@@ -1829,7 +1830,7 @@ function debugCredits() {
 /** Debug: the Starwake yours, as the end of the story will give it, and flown; again, not yours: in the dock between runs, or in flight with this sector built again. */
 function debugGiven() {
   if (mode !== 'hangar' && !sim.player.alive) return;
-  const { ship: had, ...voyage } = progress.voyage;
+  const { ship: had, seen, ...voyage } = progress.voyage;
   progress = chooseShip({ ...progress, ship: 'wayfarer', voyage: had ? voyage : giveShip(voyage) }, GIVEN_SHIP);
   saveProgress();
   saveLoadouts();
@@ -1989,6 +1990,11 @@ const screens = createScreens(document.getElementById('screen'), {
  */
 const dock = createDock(document.getElementById('dock'), {
   onViewCity: viewCity,
+  onUnveiled() { // the ship the story gave has shown itself: once, for good
+    progress = unveiled(progress);
+    saveProgress();
+    dock.refresh(progress, loadouts);
+  },
   tuning,
   saves,
   rate,

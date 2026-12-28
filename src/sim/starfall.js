@@ -13,7 +13,9 @@ export const MOTES = Object.freeze({ beamcarbine: 'beammote', arccaster: 'arcmot
 export const MOTE_SPEED = 700;
 
 /** How hard a falling shot bends (radians a second): enough to follow a ship flying straight, not one that breaks hard. A Needle dart bends as it always does. */
-export const FALL_TURN = 0.1;
+export const FALL_TURN = 0.25;
+/** One whose target is gone before it gets there bends this hard to the next foe before it (within AGAIN_WIDE of its flight, as a cosine). */
+export const AGAIN_TURN = 1.2, AGAIN_WIDE = 0.8;
 
 /** The shell: how far out its shots hang (beyond the hull's radius, the nearest and the farthest), and how long a shot takes to settle in its place. */
 const NEAR = 5, FAR = 13, SETTLE = 0.16;

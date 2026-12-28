@@ -5,7 +5,8 @@ import { CONSUMABLE_IDS, ITEMS, MAX_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_ID
 import { BROOD_KINDS, SEEDS } from '../sim/brood.js';
 import { seedQuote } from '../sim/broodshop.js';
 import { KIND_TEXT } from './broodmodel.js';
-import { PRICES, SHIPS, TRACKS, flyable, listedShips, milestoneMet, ownsShip, priceOf, refusalOf, shipRecord, standingOf, trackIds } from '../sim/progress.js';
+import { mysteryCard, veiled } from './mystery.js';
+import { GIVEN_SHIP, PRICES, SHIPS, TRACKS, flyable, listedShips, milestoneMet, ownsShip, priceOf, refusalOf, shipRecord, standingOf, trackIds } from '../sim/progress.js';
 import { MODULE_ACTIONS, SECONDARY_ACTIONS, keyText } from '../input/bindings.js';
 import { kindOf, matchupLine } from '../sim/matchups.js';
 import { sideShipReason, trackEffect } from './dockmodel.js';
@@ -193,22 +194,23 @@ function slotCards(progress, ship) {
  */
 export function hangarSections(progress, viewed = progress.ship) {
   const items = (ids) => commonIds(ids).map((id) => (ITEMS[id].rank === undefined ? itemCard(progress, id) : gearCard(progress, id)));
-  const whose = SHIPS[viewed].name;
+  const ship = SHIPS[viewed] ? viewed : progress.ship; // (none is sold for the ship nobody knows: see mystery.js)
+  const whose = SHIPS[ship].name;
   return [
     { title: 'Side', cards: PLAYABLE_SIDES.map((id) => sideCard(progress, id)) },
     ...PLAYABLE_SIDES.flatMap((id) => [ // a section with no cards is not shown
       { title: `${SIDES[id].name} gear`, cards: gearOf(id).map((g) => gearCard(progress, g)) },
       { title: `${SIDES[id].name} abilities`, cards: abilitiesOf(id).map((a) => gearCard(progress, a)) },
     ].filter((section) => section.cards.length > 0)),
-    { title: 'Ships', cards: listedShips(progress).map((id) => shipCard(progress, id, viewed)) },
-    { title: `Upgrades · ${whose}`, cards: trackIds(viewed).map((id) => trackCard(progress, viewed, id)) },
+    { title: 'Ships', cards: [...listedShips(progress).map((id) => shipCard(progress, id, viewed)), veiled(progress) ? mysteryCard(progress, viewed) : shipCard(progress, GIVEN_SHIP, viewed)] },
+    { title: `Upgrades · ${whose}`, cards: trackIds(ship).map((id) => trackCard(progress, ship, id)) },
     { title: 'Primaries', cards: items(PRIMARY_IDS) },
     { title: 'Secondaries', cards: items(SECONDARY_IDS) },
     { title: 'Shields', cards: items(SHIELD_IDS) },
     { title: 'Modules', cards: items(MODULE_IDS) },
     { title: 'Consumables', cards: CONSUMABLE_IDS.map((id) => consumableCard(progress, id)) },
     ...(progress.side === 'bloom' ? [{ title: `${SIDES.bloom.name} seeds`, cards: BROOD_KINDS.map((kind) => seedCard(progress, kind)) }] : []),
-    { title: `Slots · ${whose}`, cards: slotCards(progress, viewed) },
+    { title: `Slots · ${whose}`, cards: slotCards(progress, ship) },
   ];
 }
 
@@ -225,10 +227,10 @@ const css = (hex) => `#${hex.toString(16).padStart(6, '0')}`;
  */
 export function shopCategories(progress, viewed = progress.ship) {
   const by = Object.fromEntries(hangarSections(progress, viewed).map((s) => [s.title, s]));
-  const whose = SHIPS[viewed].name, side = progress.side;
+  const whose = (SHIPS[viewed] ?? SHIPS[progress.ship]).name, side = progress.side;
   const titled = (title, s) => ({ ...s, title });
   const own = side ? [titled('Gear', by[`${SIDES[side].name} gear`]), titled('Abilities', by[`${SIDES[side].name} abilities`])].filter((s) => s.cards) : [];
-  const sideShips = by.Ships.cards.filter((c) => side && SHIPS[c.key.slice('ship:'.length)].side === side);
+  const sideShips = by.Ships.cards.filter((c) => side && SHIPS[c.key.slice('ship:'.length)]?.side === side);
   if (sideShips.length) own.push({ title: 'Ship', cards: sideShips });
   if (by[`${SIDES.bloom.name} seeds`] && side === 'bloom') own.push(titled('Seeds', by[`${SIDES.bloom.name} seeds`]));
   const cats = [
@@ -239,7 +241,8 @@ export function shopCategories(progress, viewed = progress.ship) {
     { id: 'defence', title: 'Shields and modules', group: 'Arsenal', sections: [by.Shields, by.Modules] },
     { id: 'consumables', title: 'Consumables', group: 'Arsenal', sections: [by.Consumables] },
   ];
-  return cats.filter((c) => c.sections.length > 0).map((c) => ({ ...c, count: c.sections.reduce((n, s) => n + s.cards.length, 0) }));
+  return cats.map((c) => ({ ...c, sections: c.sections.filter((s) => s.cards.length > 0) })).filter((c) => c.sections.length > 0) // (the given ship has no upgrades)
+    .map((c) => ({ ...c, count: c.sections.reduce((n, s) => n + s.cards.length, 0) }));
 }
 
 /**

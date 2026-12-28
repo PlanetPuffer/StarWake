@@ -118,7 +118,7 @@ import { CLING, LOB_PUFF, createCloud } from './cloud.js';
 import { createFlares } from './flares.js';
 import { createSecondary, lanceDamage, overcharge, resetSecondary, secondaryStats, spendCharge, stepSecondary } from './weapons.js';
 import { DEFAULT_LOADOUT, seatOf } from './loadout.js';
-import { FALL_TURN, MOTES, emptyShell, layShot, stepShell } from './starfall.js';
+import { AGAIN_TURN, AGAIN_WIDE, FALL_TURN, MOTES, emptyShell, layShot, stepShell } from './starfall.js';
 import { GOLDEN, SPRAY_BURN_KIND, createPrimary, primaryShot, scatterPattern, stepPrimary } from './guns.js';
 import { createModule, endModule, moduleStats, relayCooldowns, shieldFor, stepModule } from './modules.js';
 import {
@@ -3707,6 +3707,31 @@ export function createSim({
     return best;
   }
 
+  let starsDown = 0; // seconds a Starfall's shots may still be on their way
+  /** Its shots on their way: one let go at a target now gone (another took the last of it, or it slipped past) goes for the next foe before it. */
+  function stepFalling(dt) {
+    if (starsDown <= 0) return;
+    starsDown -= dt;
+    sim.projectiles.forEachActive(fallAgain);
+  }
+  function fallAgain(b) {
+    if (!b.star || b.target || b.targetId === -1 || b.turn === 0) return; // (let go along the nose it flies on, and a pellet keeps its cone)
+    const speed = b.vel.length();
+    let best = null, bestD = speed * b.life;
+    for (const e of sim.enemies) {
+      if (!foe(e) || !targetable(e) || e.id === b.targetId || b.hits.includes(e.id)) continue;
+      const d = _v.copy(e.flight.position).sub(b.pos).length();
+      if (d >= bestD || _v.dot(b.vel) <= d * speed * AGAIN_WIDE) continue;
+      best = e;
+      bestD = d;
+    }
+    if (!best) return;
+    b.target = best;
+    b.targetId = best.id;
+    b.turn = Math.max(b.turn, AGAIN_TURN);
+    b.seek = Math.PI / 2;
+  }
+
   /** The shots in `shell` all fall at once: each at where the target will be as it gets there, bending a little after it, or with none along your nose. */
   function starfall(shell) {
     if (!player.alive || shell.count === 0) return;
@@ -3724,6 +3749,7 @@ export function createSim({
         leaps: s.leaps, leap: s.leap, falloff: s.falloff, bounces: s.bounces, bounce: s.bounce, taper: s.taper, muzzle: s.speed,
       });
     }
+    starsDown = 3; // longer than any gun's shot lives
     emit({ type: 'starfall', count: shell.count, pos: f.position.clone() });
     attacked();
   }
@@ -12783,6 +12809,7 @@ export function createSim({
       rebuildObstacleGrid();
       gridMoved = false;
     }
+    stepFalling(dt);
     sim.projectiles.step(dt);
     stepBarrier(sim.projectiles); // a barrier stops what met it, before it can land
     pack.soakBolts();

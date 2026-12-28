@@ -9,7 +9,6 @@ import { mergeLoadout } from '../src/sim/loadout.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { PLAYABLE_SIDES } from '../src/sim/sides.js';
 import { armedCost, pilot } from './curvekit.js';
-import { ownSector } from './sidebands.js';
 import { DT, arena, controls, dartAhead, placeAhead, run } from './simkit.js';
 
 const ST = statsFor('starfall', 1);
@@ -84,6 +83,21 @@ test('with no target they go where the nose points; with the target dead, for th
   mark.alive = false;
   run(other, 0.8, () => { beside(); return controls(other); });
   assert.ok(next.dmg.hull < 1000, 'the next one took them');
+});
+
+test('one whose target dies while it is on its way goes for the next foe before it; one let go at nothing flies straight on', () => {
+  for (const aimed of [true, false]) {
+    const sim = flown(), mark = dartAhead(sim, 150), next = dartAhead(sim, 420, 60);
+    const beside = () => placeAhead(sim, next, 420, 60).flight.velocity.copy(sim.player.flight.velocity);
+    if (!aimed) mark.alive = false;
+    run(sim, 3 + 4 * DT, (i) => { if (aimed) placeAhead(sim, mark, 150); placeAhead(sim, next, -900); return press(sim)(i); }); // behind you, for now
+    const ways = flying(sim).map((b) => b.vel.clone().normalize());
+    assert.ok(ways.length > 10 && flying(sim).every((b) => (b.target === mark) === aimed));
+    mark.alive = false;
+    run(sim, 0.2, () => { beside(); return controls(sim); });
+    const bent = Math.max(...flying(sim).map((b, k) => b.vel.clone().normalize().angleTo(ways[k])));
+    assert.equal(bent > 0.05, aimed, `${aimed ? 'aimed' : 'at nothing'}: bent ${bent.toFixed(3)}`);
+  }
 });
 
 /** The share of a full shell that lands on a dart 260 ahead crossing at 70, breaking at `turn` radians a second. */
@@ -167,7 +181,7 @@ test('the ship arrives with it fitted, a pick of the side\'s own is kept beside 
 
 /** What a maxed pilot flying for `side` gains in sector 12 from ability `id` at `level` (the harness's own measure: see curve.test.js abilityGain). */
 const gain = (side, id, level = 5) => {
-  const at = (fit) => armedCost(12, pilot(level, 1, side, 'pulse', fit), ownSector(false)).attrition;
+  const at = (fit) => armedCost(12, pilot(level, 1, side, 'pulse', fit), null).attrition;
   return at({}) / at({ ability: id });
 };
 test('it is worth something, and no more than any side\'s best ability', (t) => {

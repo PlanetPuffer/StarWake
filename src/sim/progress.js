@@ -658,7 +658,7 @@ export function flyable(progress, id) {
   return ownsShip(progress, id) && (!SHIPS[id].side || SHIPS[id].side === progress.side);
 }
 
-/** The ships the Shop lists: the shared ones, the side you fly for's own, and any side ship you own; never the given one, which is not sold. */
+/** The ships the Shop sells: the shared ones, the side you fly for's own, and any side ship you own; never the given one, which is not sold (the Shop lists it after them: ui/hangar.js). */
 export const listedShips = (progress) => SHIP_IDS.filter((id) => !SHIPS[id].side || SHIPS[id].side === progress.side || ownsShip(progress, id));
 
 /** Fly a ship you can (see flyable); anything else leaves the progress as it is. */

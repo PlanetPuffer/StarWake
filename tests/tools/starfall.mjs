@@ -4,7 +4,8 @@
 //
 //   node tests/tools/starfall.mjs [--guns pulse,scatter,...] [--hands good|average|weak] [--sectors 4,8,12] [--seeds 6] [--set '{"cooldown":35}']
 //
-// The hands press it as soon as it is ready with a target inside the gun's reach, and never let go early. `--set`: the
+// The hands press it as soon as it is ready with a target inside the gun's reach, and let go in its last second once
+// one is before them. `worth`: what a shell takes off the enemies beside three seconds of the ship without it. `--set`: the
 // ability's own numbers, in memory only.
 import { ITEMS, PRIMARY_IDS } from '../../src/sim/arsenal.js';
 import { mergeLoadout } from '../../src/sim/loadout.js';
@@ -35,9 +36,10 @@ function fly(gun, n, seed, fitted) {
   const loadout = mergeLoadout({ primary: item(gun), secondaries: [item('seeker')], modules: [], abilities: { none: fitted ? { id: 'starfall', level: 1 } : null } });
   const sim = createSim({ ...sectorOptions(run), ship: shipStats(progress, 'starwake'), tuning: { ...TUNING_DEFAULTS }, loadout });
   sim.invincible = true;
-  const pilot = shooter(HAND, seed), p = sim.player, out = { fired: 0, landed: 0, starFired: 0, starLanded: 0, hurt: 0, fought: 0, time: null };
+  const pilot = shooter(HAND, seed), p = sim.player, out = { fired: 0, landed: 0, starFired: 0, starLanded: 0, shells: 0, starHurt: 0, hurt: 0, fought: 0, time: null };
   const { kill, spawn } = sim.projectiles;
   sim.projectiles.kill = (b, at) => {
+    if (b.active && b.owner === 'player' && b.hits.length) struck[b.star ? 'star' : 'own'] = true;
     if (b.active && b.owner === 'player') out[b.star ? 'starLanded' : 'landed'] += b.damage * b.hits.length;
     kill(b, at);
   };
@@ -45,17 +47,21 @@ function fly(gun, n, seed, fitted) {
     if (o.owner === 'player') out[o.star ? 'starFired' : 'fired'] += o.damage;
     return spawn(o);
   };
-  const had = new Map();
+  const had = new Map(), struck = { star: false, own: false };
   let down = false;
   for (let i = 0; i < 600 / DT; i++) {
     const c = pilot(sim), shot = p.primary.shot;
     const near = p.target && p.target.flight.position.distanceTo(p.flight.position) < shot.speed * shot.life * 0.8;
-    down = !down && fitted && near && p.ability.active <= 0 && p.ability.cooldown <= 0;
+    const a = p.ability, ripe = a?.active > 0 && a.active < 1 && near && p.leadAngle < 0.15; // let go once it is nearly full with them before you
+    down = !down && fitted && ((near && a.active <= 0 && a.cooldown <= 0) || ripe);
+    struck.star = struck.own = false;
     sim.step(DT, { ...c, ability: down });
-    sim.drainEvents();
+    for (const ev of sim.drainEvents()) if (ev.type === 'starfall') out.shells++;
     let foes = 0;
+    const before = out.hurt;
     for (const e of sim.enemies) if (e.alive) { foes++; const now = layers(e); out.hurt += Math.max(0, (had.get(e.id) ?? now) - now); had.set(e.id, now); }
     for (const [id, was] of had) if (!sim.enemies.some((e) => e.alive && e.id === id)) { out.hurt += was; had.delete(id); }
+    if (struck.star && !struck.own) out.starHurt += out.hurt - before;
     if (foes) out.fought += DT;
     if (sim.cleared) { out.time = sim.time; break; }
   }
@@ -72,5 +78,5 @@ for (const gun of guns) {
   }
   const { with: w, without: o } = all, rate = (r) => sum(r, 'hurt') / sum(r, 'fought');
   const lands = sum(w, 'landed') / sum(w, 'fired'), falls = sum(w, 'starLanded') / sum(w, 'starFired');
-  console.log(`${gun.padEnd(12)} ${hands}, sectors ${sectors.join(' ')}, ${seeds} seeds: the gun lands ${(100 * lands).toFixed(0)}%, a shell ${(100 * falls).toFixed(0)}% (x${(falls / lands).toFixed(2)}); they lose ${rate(o).toFixed(1)} a second without, ${rate(w).toFixed(1)} with (x${(rate(w) / rate(o)).toFixed(3)}); clear ${median(o)} without, ${median(w)} with`);
+  console.log(`${gun.padEnd(12)} ${hands}, sectors ${sectors.join(' ')}, ${seeds} seeds: the gun lands ${(100 * lands).toFixed(0)}%, a shell ${(100 * falls).toFixed(0)}% (x${(falls / lands).toFixed(2)}); worth x${(sum(w, 'starHurt') / sum(w, 'shells') / (3 * rate(o))).toFixed(2)}; they lose ${rate(o).toFixed(1)} a second without, ${rate(w).toFixed(1)} with (x${(rate(w) / rate(o)).toFixed(3)}); clear ${median(o)} without, ${median(w)} with`);
 }

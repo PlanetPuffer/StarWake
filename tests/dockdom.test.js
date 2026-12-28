@@ -744,7 +744,7 @@ test("the Loadout sheet's heading is a button, as a pin is: pressed when chosen,
 test('the ship chosen lists the ships you own in the side column; one picked is flown at once, with its own slots and loadout', () => {
   const { root, chosen, head, side, ship } = openShips();
   head().click();
-  assert.deepEqual(side().querySelectorAll('.choice').map((c) => c.dataset.id), ['wayfarer', 'gunship', 'shepherd']);
+  assert.deepEqual(side().querySelectorAll('.choice').map((c) => c.dataset.id), ['wayfarer', 'gunship', 'shepherd', 'unknown'], 'and the one nobody knows, last');
   assert.equal(ship('wayfarer').getAttribute('aria-pressed'), 'true');
   assert.equal(ship('wayfarer').querySelector('.choice-fitted').textContent, 'Flying');
   assert.equal(ship('wayfarer').getAttribute('aria-label'), 'Wayfarer, All-rounder, flying');
@@ -1025,4 +1025,41 @@ test('Loadout has a row of relics once you have one: a click fits it, and in a r
   assert.deepEqual(fitted, ['gatekey']);
   const inRun = row(openDock({ tab: 'loadout', midRun: true, run: { defeated: {}, elites: {}, sideDefeats: {}, battlesWon: {}, voyage: { heard: 4, done: 1, relic: 'gatekey' } }, more }).root).querySelector('.card');
   assert.ok(inRun.disabled && inRun.getAttribute('aria-pressed') === 'true');
+});
+
+// The ship nobody knows (docs/superpowers/specs/2026-12-28-starwake-own-ability-design.md).
+const NAMED = /star\s*wake/i;
+/** Every word and attribute the player's page has of `node` and all under it. */
+const saidBy = (node) => [node.id, node.className, node.textContent, ...Object.values(node.dataset ?? {}), ...Object.values(node.attributes ?? {}), ...(node.children ?? []).map(saidBy)].join(' ');
+
+test('the ship nobody knows ends the Shop\'s list and the Loadout\'s: ???, no button, its figures unknown, its name nowhere', () => {
+  const { root } = openDock({ tab: 'shop', side: 'compact', more: { voyage: { heard: 8, done: 2 } } });
+  root.querySelectorAll('.shop-cat').find((b) => b.dataset.cat === 'ships').click();
+  const row = root.querySelectorAll('.shop-row').at(-1);
+  assert.equal(row.querySelector('.card-name').textContent, '???');
+  assert.equal(row.querySelector('.hcard-buy'), null);
+  row.querySelector('.shop-pick').click();
+  assert.equal(root.querySelector('.shop-detail-name').textContent, '???');
+  assert.equal(root.querySelector('.shop-detail-buy'), null);
+  assert.equal(root.querySelector('.dock-sheet').querySelectorAll('.sheet-value').every((v) => v.textContent === '???'), true);
+  assert.doesNotMatch(saidBy(root), NAMED);
+  const loadout = openDock({ tab: 'loadout', more: { voyage: { heard: 8, done: 2 } } }).root;
+  loadout.querySelector('.sheet-pick').click();
+  const last = loadout.querySelector('.loadout-side').querySelectorAll('.choice').at(-1);
+  assert.equal(last.disabled, true);
+  assert.doesNotMatch(saidBy(loadout), NAMED);
+});
+
+test('won, the dock opens on it and unveils it once, and says so for the save', () => {
+  const root = new FakeElement('aside'), told = [];
+  const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop, onUnveiled: () => told.push('seen') });
+  const progress = { ...startingProgress(1), voyage: { heard: 20, done: 5, ship: true } };
+  dock.open({ progress, loadouts: mergeLoadouts(null, null, progress), midRun: false, tab: 'log' });
+  assert.equal(root.querySelector('.shop-detail-name').textContent, '???', 'the Shop, on the ship');
+  assert.deepEqual(told, ['seen'], 'at once where nothing can draw it');
+  const seen = { ...progress, voyage: { ...progress.voyage, seen: true } };
+  dock.refresh(seen, mergeLoadouts(null, null, seen));
+  assert.equal(root.querySelector('.shop-detail-name').textContent, 'Starwake');
+  dock.open({ progress: seen, loadouts: mergeLoadouts(null, null, seen), midRun: false, tab: 'log' });
+  assert.equal(told.length, 1);
 });

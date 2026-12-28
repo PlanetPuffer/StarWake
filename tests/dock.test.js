@@ -455,7 +455,7 @@ const threeShips = (side) => mergeProgress({ side, fleet: { wayfarer: {}, gunshi
 
 test('the ships to choose from are those you own, the one flown marked, each with only the numbers that differ from it', () => {
   const choices = shipChoices(threeShips('compact'), 'wayfarer');
-  assert.deepEqual(choices.map((c) => [c.id, c.name, c.flying, c.refused]), [['wayfarer', 'Wayfarer', true, null], ['gunship', 'Gunship', false, null], ['shepherd', 'Shepherd', false, null]]);
+  assert.deepEqual(choices.map((c) => [c.id, c.name, c.flying, c.refused]), [['wayfarer', 'Wayfarer', true, null], ['gunship', 'Gunship', false, null], ['shepherd', 'Shepherd', false, null], ['unknown', '???', false, '']]);
   const [wayfarer, gunship] = choices;
   assert.equal(wayfarer.role, 'All-rounder');
   assert.deepEqual(wayfarer.differs, [], 'the flown ship differs from itself in nothing');

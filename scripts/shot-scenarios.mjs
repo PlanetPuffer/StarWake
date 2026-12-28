@@ -7255,6 +7255,43 @@ export const SCENARIOS = {
       { settle: 1 }, { shot: 'cairn' },
     ],
   },
+  starfall: {
+    describe: "the Starwake's own ability: its shell filling with the main gun's shots, full, and all of them falling on a dart ahead, with the pulse blasters, the scatter gun, the needle gun and the arc caster",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector), ...invincible, { key: 'Tab+KeyW' }, { settle: 2 },
+      ...['pulse', 'scatter', 'needlegun', 'arccaster'].flatMap((gun) => [
+        { call: `(() => {
+          const { sim } = starwake, p = sim.player;
+          for (const e of sim.enemies) if (e.id !== window.__mark?.id) e.alive = false;
+          sim.refit({ ...sim.loadout, primary: { id: '${gun}', level: 3 }, abilities: { ...sim.loadout.abilities, '${side}': { id: 'starfall', level: 1 } } });
+          p.ability.cooldown = 0;
+          const V = p.flight.position.constructor, ahead = new V(0, 0, -1).applyQuaternion(p.flight.quaternion);
+          const mark = window.__mark = sim.spawnEnemy('gunboat', ahead.multiplyScalar(170).add(p.flight.position));
+          mark.stun = 60; mark.dmg.hull = mark.dmg.hullMax = 1e5;
+          window.__hold = (s, on) => { for (let t = 0; t < s; t += 1 / 60) { mark.flight.position.copy(new V(0, 2, -170).applyQuaternion(p.flight.quaternion).add(p.flight.position)); mark.flight.velocity.copy(p.flight.velocity); starwake.input.press = on; starwake.advance(1 / 60); } return p.ability.active.toFixed(2) + ' s left, ' + p.ability.shell.count + ' hang'; };
+          return p.ability.id;
+        })()` },
+        { key: 'KeyX' }, { call: '__hold(1)' }, { shot: `${gun}-filling` }, { call: '__hold(1.8)' }, { shot: `${gun}-full` }, { call: '__hold(0.3)' }, { shot: `${gun}-falling` },
+      ]),
+    ],
+  },
+  'mystery-ship': {
+    describe: 'the ship nobody knows in the Shop with 0 to 5 chapters done and in the Loadout, the black coming off it once it is won, and its row, sheet and ability after',
+    steps: ({ side }) => {
+      const at = (voyage) => ({ call: `(() => { starwake.progress.voyage = ${JSON.stringify(voyage)}; return 'ok'; })()` });
+      const shop = [{ click: '#dock-tab-loadout' }, { click: '#dock-tab-shop' }, { click: '.shop-cat[data-cat="ships"]' }, { click: '.shop-pick[data-pick="ship:unknown"]' }];
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 400 },
+        ...[0, 1, 2, 3, 4, 5].flatMap((done) => [at({ heard: 4 * done, done }), ...shop, { wait: 2600 }, { shot: `chapters-${done}`, say: `${done} chapters done` }]),
+        { click: '#dock-tab-loadout' }, { click: '.sheet-pick' }, { wait: 500 }, { shot: 'loadout', say: 'The Loadout' },
+        { call: `(() => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', key: 'W', shiftKey: true })); return starwake.progress.voyage.ship ? 'won' : 'FAIL: not won'; })()` },
+        ...[500, 700, 500].flatMap((ms, k) => [{ wait: ms }, { shot: `unveiling-${k + 1}`, say: `The black coming off, ${k + 1}` }]),
+        { wait: 2600 }, { shot: 'won', say: 'Won' },
+        { click: '#dock-tab-loadout' }, { wait: 900 }, { shot: 'won-loadout', say: 'Won, in the Loadout' },
+        { click: '.dock-pin[data-group="ability"]' }, { wait: 500 }, { shot: 'won-ability', say: 'Its own ability' },
+      ];
+    },
+  },
   city: {
     describe: 'a city surface (L until the biome is a city; the city biome needs sector 5 or later, so this starts there)',
     steps: ({ side, sector }) => [
