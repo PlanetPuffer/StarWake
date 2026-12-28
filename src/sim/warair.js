@@ -52,7 +52,7 @@ const _way = new Vector3(), _at = new Vector3(), _to = new Vector3();
 /**
  * `war`: `{ armies (yours first), places, field }` as groundwar.js has them. `world`: `{ sim, emit, lob, open(p) (is there room at p), fly(side, role, count, at, to) (a lot made at `at`, its nose to `to`), leave(ship) }`.
  */
-export function createWarAir({ sim, emit, lob, open, fly, leave }, { armies, places, field, crawlers = null }, { rng, sector }) {
+export function createWarAir({ sim, emit, lob, open, fly, leave }, { armies, places, field, crawlers = null, walker = null }, { rng, sector }) {
   const { at } = field, [mine, foe] = armies, ground = (x, z) => sim.terrain.surfaceAt(x, z), p = sim.player;
   const along = (a, u) => (a.way > 0 ? u : (PLACES - 1) * APART - u); // (each army counts from its own end)
   const lots = [], bombers = [], bombing = new Set(), mix = roleMix(sector, null, 1, { [foe.side]: 1 });
@@ -264,7 +264,7 @@ export function createWarAir({ sim, emit, lob, open, fly, leave }, { armies, pla
     },
     step(dt) {
       theirs.step(dt);
-      theirs.next(dt);
+      if (!walker?.busy()) theirs.next(dt); // (while their walker is at you no more of them come)
       send(dt);
       if (owed > 0 && !bombers.length) { const on = foremost(); if (on && set(on)) owed--; }
       bombs(dt);

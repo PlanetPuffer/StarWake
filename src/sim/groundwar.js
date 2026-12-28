@@ -11,6 +11,7 @@ import { PLACES_OF, createVehicles, squadOf, thirdsAt } from './vehicles.js';
 import { createWarAir } from './warair.js';
 import { CRAWLER, createWarCrawlers } from './warcrawler.js';
 import { ARMS, YOUR_ARMS, createExchanges } from './warexchange.js';
+import { WAR_WALKER, createWarWalker } from './warwalker.js';
 import { createSquads } from './warsquads.js';
 import { Vector3 } from 'three';
 
@@ -44,25 +45,26 @@ const JOBS = Object.freeze({ tank: ['vehicle', 'stand'], shield: [], siegegun: K
 const _from = new Vector3(), _way = new Vector3();
 
 /**
- * The battle over `field` (gen/battlefield.js): `yours` and `theirs` the two navies, `role` one of ROLES. `world`: `{ sim, emit, spent, clear, arms, drawn(side, kind), vehicle(side, hull, x, z, yaw, body, paint), gun(side, x, z, yaw) (a post's flak gun) }` and what createWarAir asks for (its `sector` the place on the curve),
+ * The battle over `field` (gen/battlefield.js): `yours` and `theirs` the two navies, `role` one of ROLES. A great walker leads theirs where the field has a road for one. `world`: `{ sim, emit, spent, clear, arms, drawn(side, kind), vehicle(side, hull, x, z, yaw, body, paint), gun(side, x, z, yaw) (a post's flak gun) }` and what createWarAir asks for (its `sector` the place on the curve),
  * as createBaseFight has them. What a ground fight is asked it answers as that does (`sim.groundFight`).
  */
 export function createGroundWar(world, { seed, sector, yours, theirs, role = 'push', field }) {
   const { sim, emit } = world, rng = createRng(seed).fork('ground war'), { at } = field, [mine, open] = ROLES[role], thirds = thirdsAt(sector), turns = rng.fork('turns');
   const along = (ship) => at.u(ship.flight.position.x, ship.flight.position.z);
   const places = field.places.map((p, i) => ({ ...p, n: i, side: i < mine ? yours : i < mine + open ? null : theirs, held: 0, by: null, gun: null, bunker: null, spot: p.mast, from: { gun: p.gun, bunker: p.bunker } }));
-  const armies = [yours, theirs].map((side, k) => ({ side, way: k ? -1 : 1, fore: -Infinity, next: 0, turn: turns.int(0, thirds.length - 1), kinds: null, marks: [], prey: null, foe: null, driven: null, squads: [], paths: null, skips: 0, slow: 1, ways: [{ from: 'end', points: null, breach: 0 }] }));
+  const armies = [yours, theirs].map((side, k) => ({ side, way: k ? -1 : 1, fore: -Infinity, next: 0, turn: turns.int(0, thirds.length - 1), kinds: null, marks: [], prey: null, foe: null, driven: null, squads: [], paths: null, skips: 0, slow: 1, shaken: 0, ways: [{ from: 'end', points: null, breach: 0 }] }));
   armies[0].foe = armies[1];
   armies[1].foe = armies[0];
   armies[0].prey = []; // (theirs go for you and your wing, as at Cairn, and their flak tanks, with neither in reach, for your navy's fliers)
   const flying = []; // …these
   const bunkers = [], stands = [];
+  let walker = null; // the great walker at the head of theirs (warwalker.js), where there is one
   let crawlers = null; // each army's command crawler (warcrawler.js), where the sector has them
 
   /** How far along its own way what stands at `u` is, for army `a`. */
   const on = (a, u) => (a.way > 0 ? u : (PLACES - 1) * APART - u);
 
-  const squads = createSquads({ field, armies, rng: rng.fork('squads'), on }), exchanges = createExchanges({ armies, rng: rng.fork('exchanges'), now: () => sim.time });
+  const squads = createSquads({ field, armies, rng: rng.fork('squads'), on, walked: field.road !== null }), exchanges = createExchanges({ armies, rng: rng.fork('exchanges'), now: () => sim.time });
 
   // ---------- the two armies ----------
 
@@ -71,7 +73,7 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
       ground: {
         ways: a.ways, lane: (w, kind, i) => a.paths[i], closes: () => null, route: () => null, tall: () => false,
         marks: a.marks, jobOf: (kind) => JOBS[kind], atGoal: KINDS, reached() {},
-        prey: a.prey, also: a.prey ? null : flying, pace: (v, dt) => squads.pace(a, v, dt), weapons: a.prey ? YOUR_ARMS : ARMS, bears: (v, e) => squads.bears(a, v, e), fires: exchanges.fires, begins: exchanges.begins, slow: () => a.slow, wants: a.prey ? null : () => { const c = crawlers?.of(armies[0]); return c && !c.v.blind ? c.ship : null; } /* (none at one in its smoke) */, aimUp: AIM_UP, leans: true, size: LARGER, beside: BESIDE,
+        prey: a.prey, also: a.prey ? null : flying, pace: (v, dt) => squads.pace(a, v, dt), weapons: a.prey ? YOUR_ARMS : ARMS, bears: (v, e) => squads.bears(a, v, e), fires: exchanges.fires, begins: exchanges.begins, slow: () => a.slow, mute: () => a.shaken > 0, spares: a.prey ? null : (ship) => walker !== null && walker.busy(ship), wants: a.prey ? null : () => { const c = crawlers?.of(armies[0]); return c && !c.v.blind ? c.ship : null; } /* (none at one in its smoke) */, aimUp: AIM_UP, leans: true, size: LARGER, beside: BESIDE,
       }, rng: rng.fork(`${a.side} drives`), squad: () => a.kinds,
     });
   }
@@ -132,10 +134,23 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
       if (p.by !== a.side) { if (p.by === null) p.held = 0; continue; }
       p.held += dt;
       if (p.held < TAKES.for) continue;
-      const was = p.side;
-      Object.assign(p, { side: a.side, held: 0, by: null });
-      emit({ type: 'placeTaken', n: p.n, by: a.side, from: was, pos: new Vector3(p.mast.x, sim.terrain.surfaceAt(p.mast.x, p.mast.z), p.mast.z) });
+      falls(p, a);
     }
+  }
+  /** Place `p` is `a`'s from now on. */
+  function falls(p, a) {
+    const was = p.side;
+    Object.assign(p, { side: a.side, held: 0, by: null });
+    emit({ type: 'placeTaken', n: p.n, by: a.side, from: was, pos: new Vector3(p.mast.x, sim.terrain.surfaceAt(p.mast.x, p.mast.z), p.mast.z) });
+  }
+  /** Their walker is down: they hold their fire and give ground for a while, and the next place before your army is yours, its guns blown up. */
+  function breaks([mine, theirs]) {
+    theirs.shaken = WAR_WALKER.shaken;
+    squads.yields(theirs, WAR_WALKER.shaken);
+    const p = goal(mine);
+    if (!p) return;
+    for (const e of [p.gun, p.bunker]) if (e?.alive) world.spent(e, null);
+    falls(p, mine);
   }
   /** How far each army has come, and how far it may go: past the mast of the place it is to take. */
   function lines() {
@@ -172,7 +187,7 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
     b.look -= dt;
     b.wait -= dt;
     if (b.look <= 0) { b.look += LOOK; b.foe = foeOf(b); }
-    if (!b.foe?.alive || ship.stun > 0) return;
+    if (!b.foe?.alive || ship.stun > 0 || b.a.shaken > 0) return;
     const off = turnPivot(ship, 0, world.arms.lead(pivotPoint(ship, 0, _from), b.foe, BUNKER, _way), dt);
     if (b.wait > 0 || off > 0.15) return;
     const g = ship.ai.shots++ % 2;
@@ -203,7 +218,8 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
   for (const e of stands) known(e, e.side);
   for (const a of armies) for (const v of a.driven.list) known(v.ship, a.side);
   if (sector >= CRAWLER.from) crawlers = createWarCrawlers(world, { armies, field, rng: rng.fork('crawlers'), call: (a, c) => air.call(a, c), ground: { weapons: (a) => (a.prey ? YOUR_ARMS : ARMS), also: (a) => (a.prey ? null : flying), aimUp: AIM_UP, size: LARGER, beside: BESIDE, known } });
-  const air = createWarAir({ ...world, fly: (side, ...of) => world.fly(side, ...of).map((e) => known(e, side)) }, { armies, places, field, crawlers }, { rng: rng.fork('air'), sector });
+  walker = field.road ? createWarWalker(world, { armies, places, field, rng: rng.fork('walker') }) : null;
+  const air = createWarAir({ ...world, fly: (side, ...of) => world.fly(side, ...of).map((e) => known(e, side)) }, { armies, places, field, crawlers, walker }, { rng: rng.fork('air'), sector });
 
   return {
     /** The places, from your end: `{ n, u, mast, side (who holds it, or null), held (s someone else has stood there), by }`. */
@@ -214,6 +230,8 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
     air,
     /** Both command crawlers, yours first (warcrawler.js `list`): none before CRAWLER.from. */
     crawlers: crawlers?.list ?? [],
+    /** The great walker at the head of theirs (warwalker.js), or null. */
+    walker,
     /** Both armies: `{ side, way, driven, marks }`, yours first. */
     armies,
     /** Where they fire now (warexchange.js `list`). */
@@ -256,6 +274,8 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
         for (const p of places) if (p.gun?.alive && p.gun.friendly) p.gun.ai.quarry = nearestOf(prey, p.gun, POST_GUN.reach);
       }
       lines();
+      if (walker?.step(dt)) breaks(armies);
+      for (const a of armies) a.shaken -= dt;
       squads.step(dt);
       exchanges.step(dt);
       for (const a of armies) {

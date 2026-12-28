@@ -29,6 +29,7 @@ import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmospher
 import { GAS, SURFACE, createTerrain, planSurface, withoutShaping } from '../gen/terrain.js';
 import { fieldClearings, planBattlefield } from '../gen/battlefield.js';
 import { LARGER, createGroundWar } from './groundwar.js';
+import { WAR_WALKER } from './warwalker.js';
 import { CRAWLER } from './warcrawler.js';
 import { AIR_MOST, OURS_FIRE, OURS_HULL, SALVOS, WIDER } from './warair.js';
 import { createFloats, floatRoom } from './gasfloats.js';
@@ -44,7 +45,7 @@ import { GRAZER, pairUp } from './grazer.js';
 import { AIRFIELD_BIOMES, DECK, MIDDLE, gunsAt, planAirfield, planFieldSites, spotAt } from '../gen/airfieldplan.js';
 import { FIELD_ROLES, createAirfield, fieldHull } from './airfield.js';
 import { WARDEN, ploughStops, postBy, stationWarden } from './warden.js';
-import { hasWalker, planBeat, shapesFor } from '../gen/walkerpath.js';
+import { hasWalker, planBeat, planMarch, shapesFor } from '../gen/walkerpath.js';
 import { createDiver } from './diverfight.js';
 import { hasDiver, planLoop } from '../gen/diverloop.js';
 import { createFortFight } from './fortfight.js';
@@ -854,13 +855,13 @@ export function createSim({
   // A surface in a run: the roles of its required targets first, which decide its sites; the sites, planned on the
   // ground as it is (round the start at the centre); then the ground with their pads levelled.
   const attack = surface && sector?.fight ? sector.fight : null; // over your own base (see basefight.js), whose ground is its own: `{ by, base }`, the navy that attacks and the base as the save has it
-  const front = surface && !attack && sector?.front ? sector.front : null; // two armies fight over this ground (see groundwar.js): `{ theirs, role }`, the navy yours is up against and who holds what
+  const front = surface && !attack && sector?.front ? sector.front : null; // two armies fight over this ground (see groundwar.js): `{ theirs, role, walker }`, the navy yours is up against, who holds what, and whether a great walker leads theirs (true, or its shape)
   const groundRng = surface && sector && !attack && !front ? createRng(seed).fork('ground') : null;
   const home = Boolean(groundRng) && surface.biome === 'alien' && homeGround(sector.territory ?? null, ship.side); // a Bloom pilot's own ground (see landingforce.js)
   const overCloud = surface?.biome === GAS; // over a gas giant: its works carry what stands on the ground elsewhere (see gasgiant.js)
   const ground = home ? { roles: Array(NESTS).fill('hive'), mimics: 0 } : groundRng ? groundRoles(groundRng) : null;
   const surfacePlan = attack ? BASE_PLAN : surface ? front ? withoutShaping(planSurface(seed, surface.biome, surface.ground ?? null)) : planSurface(seed, surface.biome, surface.ground ?? null) : null;
-  const field = front && planBattlefield(seed, createTerrain(surfacePlan).heightAt);
+  const field = front && planBattlefield(seed, createTerrain(surfacePlan).heightAt, { walker: Boolean(front.walker) && curve >= WAR_WALKER.from, crawler: curve >= CRAWLER.from });
   // A city in a run has districts (see gen/districts.js) in place of sites. Either may have a convoy (see
   // gen/convoys.js), its vehicles in place of some of its fixed targets, its road between two of them.
   const city = ground && surface.biome === 'city' ? planConvoyDistricts(createTerrain(surfacePlan), seed, { sector: curve, start: { x: 0, z: 0 } }) : null;
@@ -2733,7 +2734,43 @@ export function createSim({
         return ships;
       },
       clear: (from, to, except) => { const met = hitsTerrain(from, to, _open); return met === null || met === except; },
+      walker(road, least, army) {
+        const { theirs, walker: shape } = front, beat = planMarch(terrain, shape === true ? shapesFor(seed, theirs, surface.biome) : [shape], road, least);
+        if (!beat) return null;
+        for (const p of beat.places) sim.clearings.push({ x: p.x, z: p.z, r: WALKER_CLEAR, tall: true });
+        return (sim.walker = createWalker(miniIo('walker', theirs, null), beat, theirs, army));
+      },
+      strikes: walkerStrikes(),
     }, { seed, sector: curve, yours: ship.side, theirs: front.theirs, role: front.role, field });
+  }
+
+  /** What a great walker at the head of an army does to yours (see warwalker.js), its `core` the ship each comes from: `damage` on the ground within `blast`, `air` to whoever flies there. */
+  function walkerStrikes() {
+    const shot = (core, { damage, air, blast }) => ({ damage, air, blast, owner: 'enemy', source: core.id, side: core.side });
+    return {
+      /** A shell, straight there. */
+      shell(core, from, at, speed, st) {
+        const far = from.distanceTo(at);
+        sim.ordnance.spawn({ ...shot(core, st), kind: 'shell', great: true, clearOf: sim.walker.body, pos: from, vel: _w.copy(at).sub(from).multiplyScalar(speed / far), life: far / speed });
+      },
+      /** A missile up out of its crown and over, down there. */
+      missile(core, from, at, { speed, loft }, st) {
+        const far = Math.hypot(at.x - from.x, at.z - from.z), high = (far * Math.tan(loft)) / 4, life = far / (speed * Math.cos(loft));
+        _w.copy(at).sub(from).divideScalar(life);
+        _w.y += (4 * high) / life;
+        sim.ordnance.spawn({ ...shot(core, st), kind: 'missile', rack: true, clearOf: sim.walker.body, size: 1.8, pos: from, vel: _w, fall: (8 * high) / life ** 2, speed, turnRate: 0, target: null, life: life + 1 }); // (it goes on till it meets the ground)
+      },
+      /** Its beam, on the ground at `to` now: whoever stands within `wide` of that, or flies into it, is burnt once (`met`). Where it ends: a wall or a dome of yours stops it. */
+      beam(core, from, to, wide, met, { damage, air }) {
+        const stop = fireStop('enemy', core.side, from, to), end = stop ? stopAt(stop.by, from, to, stop.t, new Vector3(), damage / 90, 'enemy') : to;
+        for (const e of foesOf('enemy', core.side)) {
+          if (!e.alive || met.includes(e.id) || (e.grounded ? stop || shipGap(e, end, HIT_SCALE) > wide : segmentSphereHit(from, end, e.flight.position, e.radius + 4) === null)) continue;
+          met.push(e.id);
+          hurt(e, e.grounded ? damage : air, e.flight.position.clone(), _w.copy(from).sub(e.flight.position).normalize().clone(), null, null, core.id);
+        }
+        return end;
+      },
+    };
   }
 
   /**
@@ -6369,7 +6406,7 @@ export function createSim({
       hurt(ship.mount.under, amount, hitPos, fromDir, by, kind, source);
       return;
     }
-    if (mini()?.has(ship) && !mini().takes(ship, by)) {
+    if (mini()?.has(ship) && !mini().takes(ship, by, amount)) {
       if (hitPos) emit({ type: 'hit', targetId: ship.id, pos: hitPos.clone(), shield: false, effect: closedBy(sim, ship) ?? 'weak', cls: ship.class });
       return;
     }

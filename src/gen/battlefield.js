@@ -14,6 +14,11 @@ export const STRIP = Object.freeze({ from: -150, to: 1350, half: 260, wide: 160,
 export const PLACES = 5, APART = 300;
 /** Where a post's gun, bunker and mast stand, across, the first two on either side of the middle, and how far along from the place itself. */
 export const POST = Object.freeze({ gun: [95, 175], bunker: [95, 175], mast: [15, 60], along: 26 });
+/**
+ * The way of a great walker that leads an army (sim/warwalker.js), where the battle has one: from `to` along, out in the haze, in to `from`, `near` off the middle on the wide side, eased as the strip is for `half` to either side.
+ * It starts `far` off, or, where a command crawler stands in that place, `by`: past it, and in to its own side between `bends`.
+ */
+export const ROAD = Object.freeze({ from: 130, to: 1500, half: 125, near: 360, far: 380, by: 530, bends: [1240, 960] });
 /** Nowhere anyone drives is it steeper than this (degrees). */
 export const STEEPEST = 18;
 /** A scrape: a tank's length of lane dug `deep`, `long` and `broad` half ways, its earth thrown up `lip` high before and behind it: whoever stands in it shows its turret alone. */
@@ -76,9 +81,9 @@ const past = (u, v, side) => Math.hypot(Math.max(0, Math.abs(v) - STRIP.half - (
 const _wu = [0, 0, 0, 0], _wv = [0, 0, 0, 0];
 /** What the four points round a place weigh, `f` of the way from the second to the third, so that what lies between them bends evenly. */
 function weigh(f, out) { out[0] = (1 - f) ** 3 / 6; out[1] = (3 * f ** 3 - 6 * f * f + 4) / 6; out[2] = (-3 * f ** 3 + 3 * f * f + 3 * f + 1) / 6; out[3] = f ** 3 / 6; return out; }
-/** The strip's own ground before anything is dug, in `at`: `(u, v) =>` its height, from the land's `heightAt` at points SOFT apart round its middle's `line`. */
-function softened(at, line, heightAt) {
-  const u0 = STRIP.from - STRIP.rim - 2 * SOFT, v0 = -STRIP.half - STRIP.wide - STRIP.rim - 2 * SOFT, n = Math.ceil((STRIP.to + STRIP.rim - u0) / SOFT) + 4, m = Math.ceil(-2 * v0 / SOFT) + 4, off = new Float32Array(n * m).fill(NaN);
+/** The strip's own ground before anything is dug, in `at`, as far as `to` along and `wide` across: `(u, v) =>` its height, from the land's `heightAt` at points SOFT apart round its middle's `line`. */
+function softened(at, line, heightAt, to, wide) {
+  const u0 = STRIP.from - STRIP.rim - 2 * SOFT, v0 = -wide - 2 * SOFT, n = Math.ceil((to - u0) / SOFT) + 4, m = Math.ceil(-2 * v0 / SOFT) + 4, off = new Float32Array(n * m).fill(NaN);
   const offAt = (i, j) => {
     const k = i * m + j;
     if (Number.isNaN(off[k])) {
@@ -186,12 +191,15 @@ function byStretch(list, reach) {
 
 /**
  * The battlefield on the ground whose own height is `heightAt`, for `seed`: `{ facing (the way you arrive, radians from -z toward +x), side (1 or -1: where it is wider), places: [{ u, mast, gun, bunker }] (each { x, z }), scrapes: [{ u, v, a, x, z }], pits, belts, hulks (planDug's),
- * ways (createWays': how one drives over it), at (its frame: x(u, v), z(u, v), u(x, z), v(x, z)), over(heightAt), torn(x, z, room), soil(x, z, out) }`: `over` gives the land with the strip in it, `torn` whether
+ * ways (createWays': how one drives over it), road (`(u) =>` how far off the middle a great walker marches, or null: `walker` whether one does, `crawler` whether a command crawler stands on its way), at (its frame: x(u, v), z(u, v), u(x, z), v(x, z)), over(heightAt), torn(x, z, room), soil(x, z, out) }`: `over` gives the land with the strip in it, `torn` whether
  * (x, z) is within `room` of the strip itself, `soil` how `black`, how freshly `turned` and how `worn` the earth is there (0 to 1 each) and how much of the strip's own it is (`own`).
  */
-export function planBattlefield(seed, heightAt) {
-  const r = createRng(seed).fork('battlefield'), { at, line, facing, heading, side } = layStrip(heightAt, r.fork('lay')), own = softened(at, line, heightAt), posts = planPosts(r.fork('posts')), dug = planDug(r.fork('dug'), side, posts), off = [0, 0];
+export function planBattlefield(seed, heightAt, { walker = false, crawler = false } = {}) {
+  const r = createRng(seed).fork('battlefield'), { at, line, facing, heading, side } = layStrip(heightAt, r.fork('lay')), far = walker ? { u: ROAD.to + ROAD.half + STRIP.rim, v: (crawler ? ROAD.by : ROAD.far) + ROAD.half + STRIP.rim } : { u: STRIP.to + STRIP.rim, v: STRIP.half + STRIP.wide + STRIP.rim }, own = softened(at, line, heightAt, far.u, far.v), posts = planPosts(r.fork('posts')), dug = planDug(r.fork('dug'), side, posts), off = [0, 0];
   const spot = (u, v) => ({ x: at.x(u, v), z: at.z(u, v) });
+  /** How far off the middle a walker's way is at `u`, and how far (u, v) is from the ground eased for it. */
+  const roadAt = (u) => side * (ROAD.near + ((crawler ? ROAD.by : ROAD.far) - ROAD.near) * smooth(ROAD.bends[1], ROAD.bends[0], u));
+  const offRoad = (u, v) => (walker ? Math.hypot(Math.max(0, Math.abs(v - roadAt(u)) - ROAD.half), Math.max(ROAD.from - u, u - ROAD.to - ROAD.half, 0)) : Infinity);
   const places = posts.map(({ gun, bunker, mast }, p) => ({ u: p * APART, mast: spot(...mast), gun: spot(...gun), bunker: spot(...bunker) }));
   const ways = createWays({ strip: STRIP, high: own, side, at, ...dug, posts });
   const rutted = r.fork('ruts'), ruts = Array.from({ length: RUTS }, (_, i) => ({ deep: rutted.range(0.35, 0.9), v: ways.line(1, STRIP.from, rutted.range(-0.8, 0.8) * STRIP.half, ways.wander(rutted, i % 2 ? rutted.range(-0.8, 0.8) * STRIP.half : 0)) }));
@@ -242,12 +250,12 @@ export function planBattlefield(seed, heightAt) {
 
   // The corners of what it changes, and so the points it is worked out at.
   const reach = STRIP.rim, xs = [], zs = [];
-  for (const u of [STRIP.from - reach, STRIP.to + reach]) for (const v of [-STRIP.half - STRIP.wide - reach, STRIP.half + STRIP.wide + reach]) { xs.push(at.x(u, v)); zs.push(at.z(u, v)); }
+  for (const u of [STRIP.from - reach, far.u]) for (const v of [-far.v, far.v]) { xs.push(at.x(u, v)); zs.push(at.z(u, v)); }
   const i0 = Math.floor(Math.min(...xs) / NODE), j0 = Math.floor(Math.min(...zs) / NODE), wide = Math.ceil(Math.max(...xs) / NODE) - i0 + 1, deep = Math.ceil(Math.max(...zs) / NODE) - j0 + 1;
   const within = (u, v, room) => u > STRIP.from - room && u < STRIP.to + room && Math.abs(v) < STRIP.half + (v * side > 0 ? STRIP.wide : 0) + room;
 
   return {
-    facing, heading, side, places, ways, at, pits: dug.pits, belts: dug.belts, hulks: dug.hulks,
+    facing, heading, side, places, ways, at, road: walker ? roadAt : null, pits: dug.pits, belts: dug.belts, hulks: dug.hulks,
     scrapes: dug.scrapes.map((s) => ({ ...s, ...spot(s.u, s.v) })),
     torn: (x, z, room = 0) => within(at.u(x, z), at.v(x, z), room),
     /** The land `below` with the strip in it. Each point is worked out once, the first time it is asked for: in a fight it is a look-up. */
@@ -257,13 +265,14 @@ export function planBattlefield(seed, heightAt) {
         const n = j * wide + i;
         if (Number.isNaN(known[n])) {
           const x = (i + i0) * NODE, z = (j + j0) * NODE, u = at.u(x, z), v = at.v(x, z);
-          const out = past(u, v, side), k = smooth(0, STRIP.rim, out), h = out < STRIP.rim ? own(u, v) : 0;
+          const out = Math.min(past(u, v, side), offRoad(u, v)), k = smooth(0, STRIP.rim, out), h = out < STRIP.rim ? own(u, v) : 0;
           known[n] = out === 0 ? h + digs(u, v) : h * (1 - k) + (k > 0 ? below(x, z) * k : 0);
         }
         return known[n];
       };
       return (x, z) => {
-        if (!within(at.u(x, z), at.v(x, z), STRIP.rim)) return below(x, z);
+        const u = at.u(x, z), v = at.v(x, z);
+        if (!within(u, v, STRIP.rim) && offRoad(u, v) >= STRIP.rim) return below(x, z);
         const p = x / NODE - i0, q = z / NODE - j0, i = Math.floor(p), j = Math.floor(q), a = p - i, b = q - j;
         // (the two triangles the ground is drawn with: surface.js buildChunk cuts each square from its far left corner to its near right one)
         return a + b <= 1 ? node(i, j) * (1 - a - b) + node(i + 1, j) * a + node(i, j + 1) * b : node(i + 1, j + 1) * (a + b - 1) + node(i, j + 1) * (1 - a) + node(i + 1, j) * (1 - b);
