@@ -21,19 +21,19 @@ const TONES = Object.freeze({
     shield: [0xa9abad, 0x2c2e33, 0x222428], greatrockets: [0x84907f, 0x2c2f2c, 0x222522], arcgun: [0x666c79, 0x24272d, 0x1b1d22],
   },
 });
-/** 3. By navy, hull, second plates and frame of each kind; and by kind what stands on it, whoever's: its body, its second plates, its tips, and the light in it (null: as its side has it); how much of its tips' colour is given off as light. */
+/** 3. By navy, hull, second plates and frame of each kind; and by kind what stands on it, whoever's: its body (null: its side's colour, on the one that has little hull to show it), its second plates, its tips, and the light in it (null: as its side has it); how much of its tips' colour is given off as light. */
 const HULLS = Object.freeze({
   compact: { all: [0xd3d9de, 0x8d9bab, 0x343d4a], flaktank: [0x9dabb9, 0x66747f, 0x2a323c], siegegun: [0xb9c0c8, 0x7f8b98, 0x2f3742], heavy: [0xc6cdd4, 0x39434f, 0x262e38] },
   hegemony: { all: [0x85888d, 0x5f646c, 0x33373f], flaktank: [0x6b6e74, 0x4c5057, 0x26282d], siegegun: [0x777a80, 0x55595f, 0x2b2e34], heavy: [0x7b7e84, 0x2e3137, 0x202227] },
 });
 const ARMS = Object.freeze({
-  tank: null, flaktank: [0x2b3038, 0x3c424c, 0xd2d873, null], rack: [0x39404a, 0x4a525d, 0xf2f1ea, null], siegegun: [0x22252b, 0x30343b, 0xd9dcdf, null],
+  tank: null, flaktank: [null, 0x3c424c, 0xdfe09a, null], rack: [0x39404a, 0x4a525d, 0xf2f1ea, null], siegegun: [0x22252b, 0x30343b, 0xd9dcdf, null],
   shield: [0x39424e, 0x2b323c, 0xe8f4ff, null], greatrockets: [0xdad8d0, 0x30353d, 0xb01c34, null], arcgun: [0x3a3a4e, 0x262635, 0x7650f0, 0xa06aff, 0.85],
 });
 /** The side's band over the roof behind the weapon, by kind, and in 3 a stripe over the bow, for one who meets it head on: [middle along z, half width] of each, in the kit's units. */
 const BAND = Object.freeze({
   compact: { tank: [5.8, 1.9, -6.4, 0.75], flaktank: [4.8, 1.6, -5, 0.65], rack: [5.4, 1.8, -5.4, 0.75], siegegun: [8.6, 2.3, -8.6, 0.9], heavy: [12, 2.8, -12.4, 1.2] },
-  hegemony: { tank: [4.6, 1.9, -5.9, 0.8], flaktank: [3.6, 1.6, -4.9, 0.7], rack: [4.4, 1.8, -5.3, 0.8], siegegun: [7.4, 2.3, -8.6, 0.9], heavy: [11.6, 2.8, -13.6, 1.0] },
+  hegemony: { tank: [4.4, 2.3, -5.9, 1.0], flaktank: [3.6, 2.0, -4.9, 0.9], rack: [4.2, 2.3, -5.3, 1.0], siegegun: [7, 2.9, -8.6, 1.2], heavy: [11.2, 3.4, -13.4, 1.3] },
 });
 const HEAVY = ['shield', 'greatrockets', 'arcgun'];
 const bandOf = (side, kind) => BAND[side][kind] ?? BAND[side].heavy;
@@ -44,7 +44,7 @@ const toned = (side, kind) => {
 };
 const armed = (side, kind) => {
   const of = HULLS[side], [body, patch, dark] = of[kind] ?? (HEAVY.includes(kind) ? of.heavy : of.all), arms = ARMS[kind];
-  return { paint: { body, patch, dark, accent: dark }, band: bandOf(side, kind), lit: side === 'compact' ? 1.5 : 2, arms: arms ?? [body, patch, SIDE[side], null] };
+  return { paint: { body, patch, dark, accent: dark }, band: bandOf(side, kind), lit: side === 'compact' ? 1.5 : 2.5, arms: arms ? [arms[0] ?? SIDE[side], ...arms.slice(1)] : [body, patch, SIDE[side], null] };
 };
 /** What each has: `of(side, kind)` its paint, `ground` 0 the pool of light, 1 a shadow, 2 a shadow and a line of light, 3 a shadow and its engine's light, 4 none of them; `less` what is left out. */
 export const COLOURS = Object.freeze({
@@ -95,7 +95,7 @@ export const GROUND = Object.freeze({
   vertex: `uniform float uGround; varying vec4 vFoot; varying float vFar; void main() {
     if (uGround > 0.5) {
       vP = position.xy * 2.0; vColor = vec3(0.0); vFoot = vec4(abs(aColor.xy), sign(aColor.x), aColor.y < 0.0 ? 1.0 : 0.0);
-      float far = distance(aAt.xyz, cameraPosition); vFar = uGround > 2.5 && vFoot.w < 0.5 ? smoothstep(600.0, 950.0, far) : 0.0; vP *= vFoot.xy + 9.0 + 0.014 * far * vFar;
+      float far = distance(aAt.xyz, cameraPosition); vFar = uGround > 2.5 && vFoot.w < 0.5 ? (aColor.x > 0.0 ? smoothstep(380.0, 900.0, far) : smoothstep(320.0, 640.0, far)) : 0.0; vP *= vFoot.xy + 9.0 + 0.014 * far * vFar;
       vec3 p = vec3(vP.x, 1.1, vP.y + aColor.z); p += 2.0 * cross(aLies.xyz, cross(aLies.xyz, p) + aLies.w * p); gl_Position = projectionMatrix * viewMatrix * vec4(aAt.xyz + p, 1.0); return;
     }`,
   fragment: `uniform float uGround; varying vec4 vFoot; varying float vFar; void main() {
@@ -103,12 +103,12 @@ export const GROUND = Object.freeze({
       if (uGround > 3.5) discard;
       float r = vFoot.w > 0.5 ? vFoot.x : 2.0; vec2 q = abs(vP) - vFoot.xy + r; float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r, wide = max(0.28, 0.6 * fwidth(d));
       float dark = vFoot.w > 0.5 ? 0.0 : 0.82 * (1.0 - smoothstep(-1.0, 4.5, d)), line = (uGround > 1.5 && uGround < 2.5) || vFoot.w > 0.5 ? 1.0 - smoothstep(wide, 2.0 * wide, abs(d - 0.7)) : 0.0, glow = 0.0;
-      if (uGround > 2.5 && vFoot.w < 0.5) { // its engine's light behind it; far off, where no outline is to be seen, light all round it
+      if (uGround > 2.5 && vFoot.w < 0.5) { // its engine's light behind it; far off, where no outline is to be seen, light all round it (the Hegemony's sooner: orange sinks into dust)
         float back = length((vP - vec2(0.0, vFoot.y - 0.5)) / vec2(vFoot.x * 0.95, 6.5)), all = length(vP / (vFoot.xy + 8.0 + 8.0 * vFar));
-        glow = max(smoothstep(1.0, 0.1, back) * 0.6, vFar * 0.6 * smoothstep(1.0, 0.3, all)); dark *= 1.0 - max(vFar, 0.7 * smoothstep(1.0, 0.3, back));
+        glow = max(smoothstep(1.0, 0.1, back) * (vFoot.z > 0.0 ? 0.78 : 1.2), vFar * (vFoot.z > 0.0 ? 0.78 : 0.7) * smoothstep(1.0, 0.3, all)); dark *= 1.0 - max(vFar, 0.7 * smoothstep(1.0, 0.3, back));
       }
       vec3 light = vFoot.z > 0.0 ? ${vec(SIDE.compact, 0.9)} : ${vec(SIDE.hegemony, 0.9)};
-      gl_FragColor = vec4(light * max(line, glow * 1.3), max(dark, line * 0.8));
+      gl_FragColor = vec4(light * max(line, glow), max(dark, line * 0.8));
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       return;
