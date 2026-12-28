@@ -4615,6 +4615,16 @@ const TURRET_SHOTS = [
   ]),
 ];
 
+/** Over your base in the air (--gpu): `air(state)` takes off from it in one of BASE_STATES, all screens away; `from(shot, hour, eye, at, fov, on)` a picture from there, `on` s later. */
+const OVER_CAIRN = (() => {
+  const air = (state) => ({ call: `(() => { const sw = starwake; sw.showBase('${state}', 'strip'); document.querySelector('.dock-launch').click(); sw.loop.setPaused(true); for (let i = 0; i < 1500 && sw.takeoff?.phase !== 'air'; i++) sw.advance(1 / 60);
+    for (const id of ['dock', 'screen', 'hud', 'btn-sound']) document.getElementById(id)?.style.setProperty('display', 'none'); sw.sim.invincible = true; return sw.takeoff?.phase === 'air' ? 'ok' : 'FAIL: ' + sw.takeoff?.phase; })()` });
+  const from = (shot, hour, eye, at, fov, on = 0) => [{ call: `(() => { const sw = starwake, f = sw.sim.player.flight, c = sw.gfx.camera; sw.day.set(${hour}); if (${on}) sw.view.frame(${on}, 1, f.quaternion);
+    for (let i = 0; i < 20; i++) { f.position.set(900, 320, 900); f.velocity.set(0, 0, 0); sw.advance(1 / 60); }
+    f.position.set(900, 320, 900); c.position.set(${eye}); c.up.set(0, 1, 0); c.lookAt(${at}); c.fov = ${fov}; c.updateProjectionMatrix(); c.updateMatrixWorld(); sw.view.redraw(); return 'ok'; })()` }, { shot }];
+  return { air, from };
+})();
+
 export const SCENARIOS = {
   switchblade: {
     describe: "the Switchblade: its Shop card and Loadout with both stances' numbers, then under a dark and a bright sky, High and Low, folded, half way and open, from the chase camera and all round, firing folded and open, a boost and a brake as they swing it, and with its biggest weapons (--side compact|hegemony|bloom)",
@@ -5448,14 +5458,23 @@ export const SCENARIOS = {
       ];
     },
   },
+  cairnport: {
+    describe: 'the trade port on the cliff of your base (--gpu --sheet), its five levels, each whole and with the top one broken, by day and at night, then level V close; PORT=3,5 for some, PORTHOURS=day',
+    steps: ({ side }) => {
+      const { air, from } = OVER_CAIRN, levels = (process.env.PORT ?? '1,2,3,4,5').split(','), hours = Object.entries({ day: 12, night: 23 }).filter(([name]) => (process.env.PORTHOURS ?? 'day,night').includes(name));
+      const FRONT = ['95, 235, 760', '92, 158, 400', 46], CLOSE = [['west', ['-85, 215, 560', '70, 160, 420', 50]], ['east', ['330, 190, 520', '110, 160, 430', 50]]];
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 },
+        air(`port${levels[0]}`),
+        ...levels.flatMap((n) => ['', 'broken'].flatMap((hurt) => [{ call: `starwake.showBase('port${n}${hurt}', 'strip') && 'ok'` }, ...hours.flatMap(([name, hour]) => from(`${n}${hurt && `-${hurt}`}-${name}`, hour, ...FRONT, 14)),
+          ...(n === '5' && !hurt ? hours.flatMap(([name, hour]) => CLOSE.flatMap(([at, view]) => from(`5-${at}-${name}`, hour, ...view, 6))) : [])])),
+      ];
+    },
+  },
   baselife: {
     describe: 'what moves over your base at peace (--gpu): from the strip, 60, 150 and 400 up and as View city has it, four shots six seconds apart each, by day, dusk and night; then near: the lift, what lands by its bridge, carts, crew, tug',
     steps: ({ side }) => {
-      const air = (state) => ({ call: `(() => { const sw = starwake; sw.showBase('${state}', 'strip'); document.querySelector('.dock-launch').click(); sw.loop.setPaused(true); for (let i = 0; i < 1500 && sw.takeoff?.phase !== 'air'; i++) sw.advance(1 / 60);
-        for (const id of ['dock', 'screen', 'hud', 'btn-sound']) document.getElementById(id)?.style.setProperty('display', 'none'); sw.sim.invincible = true; return sw.takeoff?.phase === 'air' ? 'ok' : 'FAIL: ' + sw.takeoff?.phase; })()` });
-      const from = (shot, hour, eye, at, fov, on = 0) => [{ call: `(() => { const sw = starwake, f = sw.sim.player.flight, c = sw.gfx.camera; sw.day.set(${hour}); if (${on}) sw.view.frame(${on}, 1, f.quaternion);
-        for (let i = 0; i < 20; i++) { f.position.set(900, 320, 900); f.velocity.set(0, 0, 0); sw.advance(1 / 60); }
-        f.position.set(900, 320, 900); c.position.set(${eye}); c.up.set(0, 1, 0); c.lookAt(${at}); c.fov = ${fov}; c.updateProjectionMatrix(); c.updateMatrixWorld(); sw.view.redraw(); return 'ok'; })()` }, { shot }];
+      const { air, from } = OVER_CAIRN;
       const FAR = { strip: ['262, 205, 274', '318, 187, 267', 66], up60: ['420, 260, 330', '0, 235, 60', 62], up150: ['260, 350, 520', '0, 215, 60', 62], up400: ['200, 600, 450', '0, 200, 60', 62], city: ['234, 410, 354', '0, 245, 20', 48] };
       const NEAR = { lift: ['-190, 230, 420', '-60, 170, 350', 55], freight: ['40, 232, 500', '-60, 200, 420', 50], carts: ['178, 250, 128', '90, 200, 88', 55], crew: ['30, 206, 322', '4, 199, 306', 40], tug: ['-60, 226, 384', '-60, 197, 341', 45] };
       return [
@@ -5486,7 +5505,7 @@ export const SCENARIOS = {
     },
   },
   groundwar: {
-    describe: 'Two armies over a strip of desert (Tab+PgDn; --gpu --sheet): as you come down on it, from 150 and from 60 up as they meet, over a tank, a bunker, and what it looks like minutes later',
+    describe: 'Two armies over a strip of desert (Tab+PgUp; --gpu --sheet): as you come down on it, from 150 and from 60 up as they meet, over a tank, a bunker, and what it looks like minutes later',
     sheet: { columns: 2, kb: 900 },
     steps: ({ side, sector }) => {
       const from = (u, v, up, tu, tv, tup = 0) => ({ call: `(() => { const sw = starwake, { sim } = sw, { at } = sim.groundFight.field, f = sim.player.flight, V = f.position.constructor, F = (sim.groundFight.armies[0].fore + 1200 - sim.groundFight.armies[1].fore) / 2, X = sim.groundFight.exchanges?.[0]?.across ?? 0, B = sim.groundFight.places[3].from.bunker, BU = at.u(B.x, B.z), BV = at.v(B.x, B.z), M = sw.gfx.camera.matrix.constructor, on = (u, v, up) => new V(at.x(u, v), sim.terrain.surfaceAt(at.x(u, v), at.z(u, v)) + up, at.z(u, v));
@@ -6938,6 +6957,7 @@ export const SCENARIOS = {
         icebound: ['ice', [70, 420, 80, 40, true], [50, 230, 80, 35, true], [215, 200, 90, 40, true]], drill: ['ice', [60, 520, 100, 110], [330, 230, 100, 110], [180, 170, 130, 120]],
         foundry: ['lava', [20, 520, 110, 90, true], [35, 250, 110, 90, true], [205, 200, 60, 90, true]], dam: ['lava', [25, 480, 130, 70, true], [-20, 290, 90, 80, true], [140, 330, 190, 60, true]],
         bowl: ['city', [20, 520, 150, 60, true], [-35, 300, 170, 50, true], [150, 330, 110, 70, true]], split: ['city', [60, 520, 130, 140, true], [10, 230, 140, 150, true], [180, 170, 60, 130, true]],
+        elder: ['forest', [70, 560, 120, 130, true], [30, 300, 130, 130, true], [200, 130, 80, 80, true]],
         shell: ['alien', [90, 520, 110, 100, true], [50, 260, 110, 90, true], [235, 260, 160, 100, true]], stalk: ['alien', [80, 520, 100, 130, true], [40, 260, 90, 140, true], [10, 120, 60, 170, true]],
         wreck: ['rocky', [60, 520, 100, 110], [330, 220, 110, 100], [180, 300, 110, 90]], ribcage: ['ice', [60, 520, 100, 110], [330, 220, 110, 100], [180, 300, 110, 90]], rig: ['lava', [60, 520, 100, 110], [330, 220, 110, 100], [180, 300, 110, 90]],
         arcology: ['city', [20, 620, 180, 180, true], [-30, 260, 150, 170, true], [150, 300, 240, 200, true]], swallowed: ['alien', [70, 500, 120, 90, true], [30, 290, 100, 80, true], [225, 300, 140, 90, true]] };
@@ -6967,6 +6987,27 @@ export const SCENARIOS = {
       return [
         ...launchRun(side, Math.max(sector, 9)), ...invincible,
         ...biomes.flatMap((biome) => [...SURFACE(biome), CALM, { settle: 1 }, ...shots(biome, ''), QUALITY('low'), ...shots(biome, '-low'), QUALITY('high')]),
+      ];
+    },
+  },
+  forest: {
+    describe: 'the forest world from three heights, along its valley towards the sun and away, and a site in its clearing; High and then Low (BIOMES=rocky for the same places of another; add --gpu)',
+    steps: ({ side, sector }) => {
+      const over = (x, up, z) => `((x, z) => ({ x, y: starwake.sim.terrain.surfaceAt(x, z) + ${up}, z }))(${x}, ${z})`, plan = 'starwake.sim.terrain.plan', sun = (d, up) => over(`${d} * Math.sin(${plan}.sunAzimuth)`, up, `${d} * Math.cos(${plan}.sunAzimuth)`);
+      const site = '(starwake.sim.enemies.find((e) => e.grounded && !e.convoy) ?? starwake.sim.player).flight.position';
+      const views = [
+        ['skim', LOOK(over(0, 34, 500), over(-150, 30, -200))], ['mid', LOOK(over(200, 150, 400), over(-300, 0, -350))], ['high', LOOK(over(0, 420, 800), over(0, 0, -200))],
+        ['sun', LOOK(over(0, 75, 0), sun(500, 45))], ['away', LOOK(over(0, 90, 0), sun(-500, 20))],
+        ['river', LOOK(`((o) => { const t = starwake.sim.terrain; if (o?.kind !== 'river') return ${over(0, 60, 0)}; let best = null; for (let x = -900; x < 900; x += 30) for (let z = -900; z < 900; z += 30) if (t.liquidAt(x, z) && (!best || Math.hypot(x, z) < Math.hypot(best.x, best.z))) best = { x, y: t.plan.liquid.level + 45, z }; return best; })(${plan}.overlay)`, `((c) => ({ x: c.x + 300 * Math.cos(${plan}.overlay.angle ?? 0), y: c.y - 30, z: c.z + 300 * Math.sin(${plan}.overlay.angle ?? 0) }))(starwake.gfx.camera.position)`)],
+        ['site', LOOK(`((p) => ({ x: p.x + 190, y: p.y + 85, z: p.z + 150 }))(${site})`, `((p) => ({ x: p.x, y: p.y, z: p.z }))(${site})`)],
+        ...[['yard', 0, 85, 45], ['yard-near', 0, 45, 22]].map(([name, , off, up]) => [name, LOOK(`((h) => h ? { x: h.shed.x + ${off}, y: h.shed.y + ${up}, z: h.shed.z + ${off} * 0.6 } : ${over(0, 400, 0)})(${'starwake.gfx.scene.getObjectByName("timber")?.userData.shown[0]'})`, `((h) => h ? { x: h.shed.x, y: h.shed.y, z: h.shed.z } : ${over(100, 0, 0)})(${'starwake.gfx.scene.getObjectByName("timber")?.userData.shown[0]'})`)]),
+        ['camp', LOOK(`((h) => h ? { x: h.x + 150, y: h.shed.y + 95, z: h.z + 150 } : ${over(0, 400, 0)})(${'starwake.gfx.scene.getObjectByName("timber")?.userData.shown[0]'})`, `((h) => h ? { x: h.x, y: h.shed.y, z: h.z } : ${over(100, 0, 0)})(${'starwake.gfx.scene.getObjectByName("timber")?.userData.shown[0]'})`)],
+        ['hamlet', LOOK(`((h) => h ? { x: h.x + 60, y: h.houses[0].y + 30, z: h.z + 40 } : ${over(0, 400, 0)})(${'starwake.gfx.scene.getObjectByName("people of the land")?.userData.shown.find(Boolean)'})`, `((h) => h ? { x: h.x, y: h.houses[0].y + 3, z: h.z } : ${over(100, 0, 0)})(${'starwake.gfx.scene.getObjectByName("people of the land")?.userData.shown.find(Boolean)'})`)],
+      ].filter(([name]) => !process.env.VIEWS || process.env.VIEWS.split(',').includes(name));
+      const shots = (biome, as) => views.flatMap(([name, look]) => [{ call: look }, { shot: `${biome}-${name}${as}` }]);
+      return [
+        ...launchRun(side, Math.max(sector, 9)), ...invincible,
+        ...(process.env.BIOMES?.split(',') ?? ['forest']).flatMap((biome) => [...SURFACE(biome), CALM, { settle: 3 }, ...shots(biome, ''), ...(process.env.HIGH_ONLY ? [] : [QUALITY('low'), ...shots(biome, '-low'), QUALITY('high')])]),
       ];
     },
   },

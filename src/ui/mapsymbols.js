@@ -16,9 +16,10 @@ export const TONES = { compact: ['#4f86d6', '#a9ccff'], hegemony: ['#b87a62', '#
 export const WORLDS = {
   rocky: ['#a08c7c', '#6f5f54', 'spots', '#c4b2a2'], ice: ['#a9d3ee', '#6d9fc4', 'cap', '#f4fbff'], desert: ['#dcae68', '#a97d42', 'band', '#f2d29b'], lava: ['#5a4248', '#3a2a30', 'cracks', '#ff8a4c'],
   compact: ['#3a70bb', '#254f8c', 'sea', '#6a9bdb'], hegemony: ['#9c6552', '#6d4538', 'ring', '#bd8b78'], // no ground of a landing: a world of the side's own
+  forest: ['#4f7a44', '#31532f', 'sea', '#7fae66'],
   ocean: ['#3f8fce', '#2a659c', 'sea', '#8fd0f2'], city: ['#66749a', '#444f70', 'lights', '#ffe2a0'], alien: ['#1f8a7c', '#125a55', 'spots', '#8ff0dd'], gas: ['#b98a5e', '#7a543f', 'belts', '#f2e2c6'],
 };
-const WORLD_NAMES = { rocky: 'Rocky world', ice: 'Ice world', desert: 'Desert world', lava: 'Lava world', ocean: 'Ocean world', city: 'City world', alien: 'Alien world', gas: 'Gas giant' };
+const WORLD_NAMES = { rocky: 'Rocky world', forest: 'Forest world', ice: 'Ice world', desert: 'Desert world', lava: 'Lava world', ocean: 'Ocean world', city: 'City world', alien: 'Alien world', gas: 'Gas giant' };
 const LIVING = new Set(['devilfish', 'ovarch', 'hiveark']); // the Bloom's own, whoever holds the sector
 /** A name as the HUD has it (`STORM FORT`), as the map writes it: `Storm Fort`. */
 const plain = (name) => name.toLowerCase().replace(/(^| )[a-z]/g, (c) => c.toUpperCase());

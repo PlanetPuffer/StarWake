@@ -58,6 +58,7 @@ import { createSmokeView } from './smoke.js';
 import { createTrailView } from './trail.js';
 import { bakeStormNoise } from './storm.js';
 import { breakAt, placeOf } from '../sim/base.js';
+const ITS_WAKE = Object.freeze({ strength: 0.55 }); // you fly through the wake of the Starwake you fight, close: a full one would blind you
 
 const BOOST_SMOOTH = 6;
 const LEAVE_TIME = 2.2; // seconds the camera takes from the base's still view to behind the ship as its engines light
@@ -180,9 +181,11 @@ export function* buildView(sim, gfx, base = null) {
   const spaceEvents = createSpaceEvents(sim, root, poseOf);
   const smoke = sim.smoke ? createSmokeView(sim, root, scene, effects, base?.smoke) : null;
   let wake = sim.trail ? createTrailView(root) : null; // the Starwake's, or made once one is boarded in mid-sector
+  const itsWake = sim.starwake ? createTrailView(root, ITS_WAKE) : null; // the Starwake's you fight (starwakefight.js)
   const drawWake = (alpha) => {
     if (sim.trail) (wake ??= createTrailView(root)).update(sim, actors.meshOf(sim.player), alpha, gfx.quality, slid);
     else wake?.hide();
+    if (itsWake) itsWake.update({ trail: sim.starwake.trail, time: sim.time, player: sim.starwake.foe }, actors.meshOf(sim.starwake.foe), alpha, gfx.quality, slid);
   };
   if (sim.smoke && sim.enemies.some((e) => e.role === 'smokegun')) yield* smoke.ready();
   passOver(scene, actors.ships, world.before);
@@ -510,6 +513,7 @@ export function* buildView(sim, gfx, base = null) {
       hazards?.dispose();
       smoke?.dispose();
       wake?.dispose();
+      itsWake?.dispose();
       burners?.dispose();
       walker?.dispose();
       airfield?.dispose();

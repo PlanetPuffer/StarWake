@@ -55,12 +55,14 @@ function bell() {
 /** Per planet, what grazes there and what flies. */
 export const GRAZERS = Object.freeze({
   rocky: () => beast({ L: 11, H: 9, leg: 0.52, girth: 2.3, hump: 1.7, neck: 3.4, rise: 1.6, coat: 0x7d5c3e, belly: 0xd8c49c, face: 0x3a281e, rump: 0xf4ecd8, horns: SWEPT }),
+  forest: () => beast({ L: 11, H: 11, leg: 0.58, girth: 2.1, hump: 1.2, neck: 4, rise: 2.4, coat: 0x8a4f2c, belly: 0xe6d2ae, face: 0x4a2c1c, rump: 0xf2e6cc, horns: SWEPT }),
   ice: () => beast({ L: 12, H: 9, leg: 0.42, girth: 3.0, hump: 2.2, neck: 2.4, rise: -0.2, coat: 0x86644a, belly: 0x3a2820, face: 0x2a1e1a, rump: 0xc8b8a4, horns: CURLED, shag: 1.6 }),
   desert: () => beast({ L: 13, H: 17, leg: 0.66, girth: 2.5, hump: 0.6, neck: 5.5, rise: 9, coat: 0x8a4e30, belly: 0xe8cfa4, face: 0x5a3020, sail: 4.6 }),
   lava: () => beast({ L: 12, H: 6, leg: 0.4, girth: 2.4, hump: 0.4, neck: 2.6, rise: -0.4, coat: 0xcabcae, belly: 0x7a6860, face: 0x4a3c38, rump: 0xe4d8cc, sail: 3.2 }),
   alien: giant,
 });
 export const FLIERS = Object.freeze({
+  forest: () => bird({ back: 0x4a3626, belly: 0xe8dcc6, tip: 0x1c1612 }),
   rocky: () => bird({ back: 0x2c2a30, belly: 0xf2ede0, tip: 0x14141a }),
   ocean: () => bird({ back: 0xf4f6f8, belly: 0xffffff, tip: 0x3a4450, long: 0.4, broad: 0.15 }),
   desert: () => bird({ back: 0x3a241a, belly: 0xe8d0a8, tip: 0x1a1210, long: 0.36, broad: 0.24 }),

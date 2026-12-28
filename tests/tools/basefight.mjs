@@ -8,7 +8,8 @@
 // `--sizes` (assault): the size of attack (src/sim/baseattack.js SIZES), a row for each.
 // `idle` hangs where it came in and is shot at; `away` is out of all reach, so what it shows is what the base does alone. `usual`: the base a
 // pilot has by that sector; `walled`: the free guns behind a wall at I (a gun on the wall needs its section: `--plus` puts none where there is none); `bare`: everything built but its ships. The four kinds of pilot fly in turn, by seed, so both navies attack. `--ships` and `--guns` fly each ship with each
-// gun, `--level 1` them stock; `--wing` brings them a beacon's wing; with `--stays` they never go out to where the dropships land. `--plus` adds so many of a defence (at a level) to the base, a row for each: what one more is worth.
+// gun, `--level 1` them stock; `--wing` brings them a beacon's wing; with `--stays` they never go out to where the dropships land. `--plus` adds so many of a defence (at a level) to the base, a row for each: what one more is worth; `port:5` the
+// trade port at that level.
 // `--all`: the base with that one gun at III on every spot (a field gun where it may not stand), a row for each, `none` the base as it is.
 // `--set`: exported constants of `src/sim` by file, in a copy. A row for each: fights won, pilots shot down, towers that fell (by the rule for one
 // shot down too), the middle won fight's length; the shares of the force destroyed by you and by the base; things broken in a fight and what
@@ -40,6 +41,7 @@ for (let i = 0; i < args.length; i++) {
 }
 const baseOf = ({ base, sector, plus, all }) => {
   const [id, n = '1', level = '1'] = plus.split(':'), as = base === 'usual' ? usualAt(sector) : base === 'bare' ? BARE : BASES[base], b = all === 'none' ? as : allOf(all, as);
+  if (id === 'port') return { ...b, port: { level: Number(n) } };
   return plus === 'none' ? b : withMore(b, id, Number(n), Number(level));
 };
 

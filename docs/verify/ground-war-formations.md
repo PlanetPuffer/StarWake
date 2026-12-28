@@ -1,6 +1,6 @@
 ## Knots and shots in the ground war (ground-war-formations)
 
-In flight, Tab+PgDn; again for the next role.
+In flight, Tab+PgUp; again for the next role.
 
 - [ ] From 150 up: do they look like groups that go somewhere, or do you still see rows?
 - [ ] With the sound off: can you tell a tank's shell, a light gun, a bunker and a siege gun's shell apart?

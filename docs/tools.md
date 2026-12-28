@@ -73,6 +73,10 @@ whole. Each tool's own header says more.
   to it a minute by phase at those sectors, here or in another checkout, for a change to its attacks (see that file).
 - `node tests/tools/gatefight.mjs [--hands average,good] [--dodge] [--stages 1,2] [--held] [--only wall,lid] [--seeds n] [--wing n] [--ship wayfarer]`: the fight with the Gate, the last boss, stage by
   stage: how long each lasts, what it takes of you, how often each attack came, landed and what it took; `--dodge`: hands that take the way out of what they see (see that file).
+- `node tests/tools/gatefights.mjs [--seeds 48] [--stages 1,2,3] ...`: many of the Gate's fights (gatefight's), flown on GitHub on the branch as pushed and put together by stage and attack, for the last boss's bands; `--sum <files>`
+  adds up what was flown already.
+- `node tests/tools/gatesigns.mjs [--stages 1,2,3] [--hands good] [--seeds n]`: how much of the shape of each of the Gate's signs is on the screen as it lights and through it, and from how far off, for a change to where the last boss's
+  attacks begin.
 - `node tests/tools/gateways.mjs <attack> [--late s] [--ships a,b|all] [--stage n] [--boost] [--form hollow|filled]`: one attack of the Gate's at every stock ship from every side: who
   flies on is hit, who takes its way out is not, and how soon after its sign (see that file).
 - `node tests/tools/devilfishfight.mjs [--hands average,good] [--sectors 5,10] [--seeds n] [--wing n] [--aims horns|hull] [--dodge] [--brief] [--with horns.damage=70]`: how long the Devilfish
@@ -115,6 +119,8 @@ whole. Each tool's own header says more.
   ten, in seconds, for a change to its lines or odds (see that file); `tests/radiorepeat.test.js` holds the targets.
 - `node tests/tools/flightfight.mjs [--sizes 1,2,3,4,5] [--sectors 5,8,12] [--wings 0,3] [--sworn]`, `--log`, `--meet [--runs n]`: how
   a rival flight fights, a transcript of one, and how often runs meet one (see that file).
+- `node tests/tools/starwakefight.mjs [--hands weak,average,good,straight,far] [--each ships|guns|seconds] [--level 1-5] [--seeds N] [--saves] [--time 120]`: the last duel, the Starwake against you
+  (`src/sim/starwakefight.js`): how many fights each hand wins, how long they last, how often and why it boosts, what it answers with and what its guns take; `--saves`, how much its answers save it. For a change to it.
 - `node tests/tools/watchduel.mjs [--hands weak,average,good] [--sectors 8] [--each ships|guns] [--level 1-5] [--gun 1-5] [--seeds N]`: the story's duel with the old guard (`src/sim/lastwatch.js`): how many fights a weak,
   an average and a good hand win, how long they last and what he lands, by sector, ship or gun (`tests/watchduel.test.js` holds the terms). For a change to him.
 - `node tests/tools/duelfight.mjs [--n 24] [--side s] [--hands good|average|weak] [--roster 0-3] [--from 1] [--sworn]`, `--log
@@ -145,7 +151,7 @@ whole. Each tool's own header says more.
 - `node tests/tools/mapfit.mjs [WxH ...] [--five] [--runs n]`: how a warp's choices and the last three sectors flown fit on the war map, for the
   four kinds of pilot (picture sizes, milliseconds, dots shown), for a change to how they are placed or to a symbol (see that file); `npm run shot -- route-map`
   shows them, `tests/mapplaceperf.test.js` holds the time.
-- `npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--mb n] [--html x.html]`: **every film of the game**, from a
+- `npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--mb n] [--quality low] [--html x.html]`: **every film of the game**, from a
   file that holds only its scenes (all in `scripts/film/scenes/`, each named for what it shows; what a scene may use is
   `scripts/film/kit.js`: `inShip(ship, kit)` before `sector()` puts you in any ship you can fly, armed as you say; a scene's `up` is the
   way up in the picture). `--stills` first: three pictures a scene on one sheet, in half a minute. The film is 1280x720, 60 fps,
@@ -197,7 +203,7 @@ whole. Each tool's own header says more.
   `--when` says when each sets off and lands; `--trails` draws every way over a minute from above, the buildings named. Run it after adding or changing an errand.
 - `node tests/tools/planetload.mjs <before.html> <after.html> [--biomes rocky,ice] [--seeds n] [--each]`: how long a planet takes to load in
   two builds, landing on the same planets in turn, by the landmark met (`--each`: planet by planet, best of 4), for a change to what a planet is made of (see that file). `--gas`: the ocean
-  beside the gas giant.
+  beside the gas giant; `--forest`: a rocky world beside the forest.
 - `node tests/tools/jumpframes.mjs [--jumps N] [--from N] [--quality high,low] [--html before=x.html,after=y.html] [--card raid]
   [--ground] [--descent gas,ice] [--launch] [--visit] [--trap] [--wreck] [--why]`: the frames that come late in the jump between sectors, the way
   down to a planet's ground (`--descent`), or the
@@ -272,9 +278,9 @@ whole. Each tool's own header says more.
 - `node tests/tools/diverfight.mjs [--who never,average,good] [--sectors 5,8,12] [--fights 24] [--ships a,b] [--guns a,b] [--plan guns,vents] [--by] [--hits n] [--wing] [--jobs 4] [--set spout.damage=30,flinch.share=0.3]`:
   how the diving warship's fight goes, as `walkerfight.mjs` for the walkers (its hands: `tests/diverkit.js`); `--spots [--gone 1]`: what a ship circling at each of 28 places round it loses in a
   minute. After any change to `src/sim/diverattacks.js` or `diverfight.js`.
-- `node tests/tools/fortfight.mjs [--who never,average,good] [--sectors 5,8,12] [--fights 24] [--ships a,b] [--guns a,b] [--plan fans,guns] [--by] [--hits n] [--wing 2] [--jobs 4] [--set flak.damage=20]`:
+- `node tests/tools/fortfight.mjs [--who never,average,good] [--sectors 5,8,12] [--fights 24] [--ships a,b] [--guns a,b] [--plan fans,guns,farm] [--by] [--launches] [--without rammer] [--hits n] [--wing 2] [--jobs 4] [--set flak.damage=20,launch.up=6]`:
   how the sky fortress's fight goes, the same way (its hands: `tests/fortkit.js`); `--spots [--gone 1] [--blind] [--sky 0]`: what a ship circling at each of 40 places round it loses in a
-  minute. After any change to `src/sim/fortattacks.js` or `fortfight.js`.
+  minute. After any change to `src/sim/fortattacks.js`, `fortlaunch.js` or `fortfight.js`.
 - `node tests/tools/surfacefight.mjs [--hands weak,average,good] [--biomes ...] [--sectors 5,8,12] [--seeds 12] [--from 1] [--held rival1] [--wing] [--rows] [--read <file>] [--against <file>] [--by]`:
   whole ordinary planet surfaces flown by scripted hands to their last target: time, what lands, how often it would down them, ships met, by biome
   and sector; `--rows` and `--against` set two checkouts side by side. Run it for any change to what flies or stands on a planet (no band covers
@@ -293,7 +299,10 @@ whole. Each tool's own header says more.
   planet's ground guns land on a scripted pilot and how long its sites take to clear, with the stand-ins and without
   them (see that file); for a new ground defence or a change to one.
 - `npm run shot -- fortfight --gpu --sheet` (BIOMES=city,lava,gas) and `npm run round -- docs/mockups/sky-fortress/fort.js <out>`: the sky fortress fighting, each attack,
+  hurt and breaking up. Tab+` over a city, lava or the gas giant brings it. Its fight, met, woken, fought from over it and from under it, its core and its end: `npm run film -- fortfight <out>`; what it launches: `fortlaunch`.
   hurt and breaking up. Tab+` over a city, lava or the gas giant brings it. Its fight, met, woken, fought from over it and from under it, its core and its end: `npm run film -- fortfight <out>`.
+- `npm run film -- forest <out folder> [--seed n]`: the forest world from orbit, over its wood, through the crowns, in the mist, by the saw yard's truck, a herd, a site
+  attacked, the elder, 58 s. `npm run shot -- forest` (`VIEWS=mid,sun BIOMES=rocky HIGH_ONLY=1`): it from three heights and more, High and Low.
 - `npm run film -- gas-giant <out folder>`: over the gas giant's sea of cloud, between its works, at boost, into the cloud and out, 46 s.
 - `npm run film -- gate-attacks <out folder>`: the Gate's first seven attacks, each from aside with what is safe marked, then from the pilot's seat, and a hit, 52 s.
 - `npm run film -- last-boss <out folder>`: the Gate, the story's last boss: its five shapes, the changes between them at twice their speed, the wall and both barrels, 34 s. `npm run shot -- last-boss --gpu --sheet`: each stage
@@ -317,7 +326,10 @@ whole. Each tool's own header says more.
   shot down or landed, crouches and leaps your wall in that fight, and how long it lives; for a change to when they come or their numbers.
 - `node tests/tools/basepace.mjs [--runs 600]`: how often your base is attacked, by pilot and length of run, what a skipped attack breaks and
   what fixing it costs against the pay of defending, and what ten runs of skipping cost; for a change to what brings one or to any price of
-  the base. The model is `tests/basepacekit.js`.
+  the base. The model is `tests/basepacekit.js`. Its last table: how often an attack breaks the trade port
+  and what mending that costs beside what it pays, by the yard.
+- `npm run film -- cairn-port <out folder>`: the trade port, 56 s: its five levels, the piers, the bulker, night, a raid. `npm run gpuframe -- --scenes basecity,portcity,basedrop,portdrop,portbare,portview,basefight,portfight`:
+  the frame of the base with a port at V beside the same without; `npm run shot -- cairnport --gpu --sheet`: its stills, whole and broken, by day and night.
 - `node tests/tools/yardpaper.mjs [--sectors 6,8] [--off]`: the walker yard on paper (the ground war's design, section 8): how long each way of taking
   it lasts and how many gun-seconds of the ring it meets, low and high, for two ships; for a change to the yard's hulls, shutters or what sees you.
 - `node tests/tools/nightfoes.mjs [--side compact] [--hours 0,18.6] [--far 60,150,300,500] [--foes 4] [--shots <dir>]`: how far the enemies attacking your base

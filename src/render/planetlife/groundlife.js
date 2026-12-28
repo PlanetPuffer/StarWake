@@ -6,7 +6,7 @@ import { slowNoise } from './living.js';
 
 /** Per planet: how dark a cloud's shadow is and how much of the sky is cloud; how strong its gusts, or the light along its cracks; what blows over the level (its colour, how solid). */
 export const GROUND_LIFE = Object.freeze({
-  rocky: { dark: 0.62, cover: 0.46, gust: 0.75 }, ocean: { dark: 0.55, cover: 0.4, gust: 0.7 },
+  rocky: { dark: 0.62, cover: 0.46, gust: 0.75 }, forest: { dark: 0.55, cover: 0.42, gust: 0.7 }, ocean: { dark: 0.55, cover: 0.4, gust: 0.7 },
   desert: { dark: 0.3, cover: 0.36, blow: [0.86, 0.64, 0.38, 0.5] }, ice: { dark: 0.5, cover: 0.46, blow: [0.6, 0.68, 0.78, 0.6] },
   lava: { dark: 0.3, cover: 0.5, pulse: 1.5 }, alien: { dark: 0.5, cover: 0.46, pulse: 1.8 }, city: { dark: 0.5, cover: 0.46 },
 });

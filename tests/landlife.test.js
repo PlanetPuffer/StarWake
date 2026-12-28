@@ -14,10 +14,10 @@ import { HAMLETS } from '../src/render/planetlife/landfolk.js';
 import { BEAST, TRACK } from '../src/render/planetlife/sandbeast.js';
 import { DRIFT } from '../src/render/planetlife/spindrift.js';
 
-const SEEDS = [1, 2, 3, 4, 5].map((n) => n * 7919), LANDS = ['rocky', 'ice', 'desert'];
+const SEEDS = [1, 2, 3, 4, 5].map((n) => n * 7919), LANDS = ['rocky', 'ice', 'desert', 'forest'];
 /** Fails if a stone, a spike or a bush of any size to speak of stands within `wide` of (x, z). */
 const bare = (props, x, z, wide, say, fits = () => true) => { for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) for (const p of props.chunk(Math.floor(x / PROP_CHUNK) + i, Math.floor(z / PROP_CHUNK) + j)) if (!p.big && p.size > 1.2 && fits(p)) assert.ok(Math.hypot(p.x - x, p.z - z) > p.size + wide, `${say}: a ${p.shape} in it`); };
-const found = Object.fromEntries(LANDS.map((biome) => [biome, SEEDS.map((seed) => { const sim = landed(biome, seed), a = alive(sim); return { seed, sim, a, props: createProps(sim.terrain, seed, sim.clearings), ...places(a, { rocky: ['falls', 'people of the land'], ice: ['people of the land', 'geysers'], desert: ['people of the land', 'dust devils'] }[biome]) }; })]));
+const found = Object.fromEntries(LANDS.map((biome) => [biome, SEEDS.map((seed) => { const sim = landed(biome, seed), a = alive(sim); return { seed, sim, a, props: createProps(sim.terrain, seed, sim.clearings), ...places(a, { rocky: ['falls', 'people of the land'], ice: ['people of the land', 'geysers'], desert: ['people of the land', 'dust devils'], forest: ['people of the land'] }[biome]) }; })]));
 
 test('water comes from under higher ground, only ever runs down, over one great drop, and ends in a river or a pool that holds it', () => {
   let falls = 0;

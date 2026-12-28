@@ -2,11 +2,13 @@
 // the metre, so a seam costs no triangle), lofted, swept, turned and boxed in a frame of its own.
 import * as THREE from 'three';
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
+import { inOneGo } from '../../core/steps.js';
 
 export const TAU = Math.PI * 2;
 export const KIND = { plain: 0, plate: 1, windows: 2, rock: 3, green: 4, deck: 5, fine: 6, room: 7, earth: 8, dark: 9, light: 10 };
 /** The brightest a colour may be: a lamp's. */
 export const INK_MOST = 2.5;
+const STEP = 12000; // corners inked in one step
 const known = new Map();
 /** A paint as [r, g, b, kind]; the same one is made once. */
 export function paint(hex, kind = 'plain', by = 1) {
@@ -146,12 +148,13 @@ export function createSoup() {
   }
   /**
    * All of it as one geometry, faces that meet at more than `crease` meeting in an edge. `ink`: its colour as a share of
-   * INK_MOST, and its kind with, in the fraction, how much sky it sees (`open(x, y, z, nx, ny, nz)`, 0 to 1; all of it, untold).
+   * INK_MOST, and its kind with, in the fraction, how much sky it sees (`open(x, y, z, nx, ny, nz)`, 0 to 1; all of it, untold). In steps.
    */
-  function finish(crease = 0.5, open = null) {
+  function* finishing(crease = 0.5, open = null) {
     const g = toCreasedNormals(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)), crease);
     const n = kinds.length, normals = g.attributes.normal.array, packed = new Int8Array(n * 4), ink = new Uint16Array(n * 4);
     for (let i = 0, p = 0, q = 0; i < n; i++, p += 3, q += 4) {
+      if (i % STEP === 0) yield;
       for (let k = 0; k < 3; k++) { packed[q + k] = Math.round(normals[p + k] * 127); ink[q + k] = Math.min(65535, (col[p + k] / INK_MOST) * 65535); }
       const sky = open && kinds[i] !== KIND.light ? open(pos[p], pos[p + 1], pos[p + 2], normals[p], normals[p + 1], normals[p + 2]) : 1;
       ink[q + 3] = ((kinds[i] + 0.98 * sky) / 16) * 65535;
@@ -161,6 +164,8 @@ export function createSoup() {
     g.setAttribute('metre', new THREE.Float32BufferAttribute(uvs, 2));
     return g;
   }
+  /** The same in one go. */
+  const finish = (crease, open) => inOneGo(finishing(crease, open));
   /** All of it as one geometry in its plain colours, for a material of three's own. */
   const coloured = (crease) => toCreasedNormals(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)), crease).setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   /** Everything in `other` put down here too, as it stands. */
@@ -178,7 +183,7 @@ export function createSoup() {
     }
     return out;
   }
-  return { tri, quad, fan, sweep, lathe, hull, plate, box, rod, stand, turned, at: (p) => here(p), mark, wreck, dim, finish, coloured, join, quarters, pos, parts: { pos, col, uvs, kinds } };
+  return { tri, quad, fan, sweep, lathe, hull, plate, box, rod, stand, turned, at: (p) => here(p), mark, wreck, dim, finish, finishing, coloured, join, quarters, pos, parts: { pos, col, uvs, kinds } };
 }
 /** A frame that stands a thing drawn along z on its tail: z up, y toward the viewer's side. */
 export const upright = ([x, y, z]) => [x, z, y];

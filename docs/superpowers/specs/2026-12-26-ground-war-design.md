@@ -945,7 +945,7 @@ The five rows of section 12 marked 1. Nothing seen or felt is changed: every sce
 
 ### PR 2, the strip and two armies (ground-strip)
 
-Behind a debug key alone (Tab+PgDn: each press the next of attack, push and defend; `starwake.groundWar(role, sector)`). Cairn fights to the bit as before.
+Behind a debug key alone (Tab+PgUp: each press the next of attack, push and defend; `starwake.groundWar(role, sector)`). Cairn fights to the bit as before.
 
 - **The ground** is `src/gen/battlefield.js`: `planBattlefield(seed, heightAt)` lays the strip where the land is easiest and gives one height function, which the armies drive on and the picture is drawn from (`surface.js` draws it in 5-unit cells near the strip, and sews them to the coarser ones beyond).
   Lowering the relief alone left mesas' edges up to 52 degrees steep across a lane, so the strip's own land is a soft surface through points of the real one, with 15% of its relief and at most 16 units of it. No lane is meant to be over 18 degrees; desert, lava and ice hold it but for one seed in 100 or 200 (of 200 each: two deserts, 18.1 and 19.7, a lava and an ice world, 18.2). **Rocky does not yet: 15 of 40 seeds had a lane over 18.** The debug key uses desert; the step that opens rocky lowers what it keeps.

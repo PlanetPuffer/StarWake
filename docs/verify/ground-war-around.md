@@ -1,6 +1,6 @@
 ## The war round the two armies (ground-war-around)
 
-In flight, Tab+PgDn; again for the next role.
+In flight, Tab+PgUp; again for the next role.
 
 - [ ] From 150 up: can you point to the front, and does it move when a post falls?
 - [ ] A flak tank's bursts round you are small here and have no ring: do you still see that you are shot at?

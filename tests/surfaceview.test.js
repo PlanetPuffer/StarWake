@@ -159,6 +159,7 @@ test("an alien world's fog is thinner, so its stalk groves show at distance; it 
     const { near, far } = scene.fog;
     assert.equal(far, SURFACE.fog[1], `${biome}'s fog ends past the chunks it streams`);
     if (biome === 'alien') assert.ok(near >= SURFACE.fog[0] + 250, `the alien fog starts at ${near}`);
+    else if (biome === 'forest') assert.ok(near < SURFACE.fog[0] + 250, `the forest's haze starts at ${near}`); // (no older planet's moved)
     else assert.equal(near, SURFACE.fog[0], biome);
     // Thinner: a grove 1000 off is fogged as three's fog has it (smoothstep from near to far) by under a quarter,
     // where the fog every other ground has fogs it by nearly half.

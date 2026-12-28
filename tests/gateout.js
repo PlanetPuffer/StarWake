@@ -1,7 +1,7 @@
 // The way out of each of the Gate's attacks (not a test file itself): read by tests/gateways.js, whose pilots take it, and by the film of
 // them (scripts/film/scenes/gate-attacks.mjs), so it asks for nothing the game's own page has not.
 import { Vector3 } from 'three';
-import { FIRE, barrelMid, slotAt, wallAt } from '../src/sim/gateshapes.js';
+import { CUT, FIRE, barrelMid, slotAt, wallAt } from '../src/sim/gateshapes.js';
 import { forwardOf } from '../src/sim/flight.js';
 
 const _a = new Vector3();
@@ -50,5 +50,22 @@ export const WAYS_OUT = {
   slot(sim, boss, { fire: f }) {
     const p = inFire(f, sim.player.flight.position), { roll } = slotAt(f.t + 0.4, {}), v = across(sim, f), off = (p.y + STAYS * v.y) * Math.cos(roll) - (p.x + STAYS * v.x) * Math.sin(roll);
     return outOf(f, new Vector3(Math.sin(roll), -Math.cos(roll), 0).multiplyScalar(off / Math.max(30, Math.abs(off))));
+  },  /** Round with the back of the fan they are in, till the way through is where they are as it comes by. */
+  cartwheel(sim, boss, { at, exit, way }) {
+    const f = sim.player.flight;
+    if (boss.flight.position.clone().sub(f.position).dot(way) > 60) return null;
+    const left = 155 - f.position.clone().addScaledVector(f.velocity, STAYS).sub(at).dot(exit);
+    return exit.clone().multiplyScalar(left / Math.max(30, Math.abs(left)));
+  },
+  /** To the middle of its waist; from well outside, away. */
+  rope(sim, boss, { fire: f }) {
+    const p = inFire(f, sim.player.flight.position), v = across(sim, f), x = p.x + STAYS * v.x, y = p.y + STAYS * v.y, r = Math.hypot(x, y) || 1, to = r < FIRE.rope.waist + 90 ? Math.min(0, 250 - r) : 700 - r;
+    return outOf(f, new Vector3(x / r, y / r, 0).multiplyScalar(to / Math.max(30, Math.abs(to))));
+  },
+  /** Out of the way the horn will go, to whichever side is nearer. */
+  cuts(sim, boss, { fire: f }) {
+    if (f.t > FIRE.cut.warns + FIRE.cut.swing) return null;
+    const p = inFire(f, sim.player.flight.position.clone().addScaledVector(sim.player.flight.velocity, STAYS)), off = p.length() * Math.sin(Math.asin(p.y / p.length()) - CUT.dish);
+    return outOf(f, new Vector3(0, Math.cos(CUT.dish), Math.sin(CUT.dish)).multiplyScalar(Math.sign(off) * (Math.abs(off) > 90 ? 0.4 : 1)));
   },
 };
