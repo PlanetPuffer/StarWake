@@ -428,6 +428,7 @@ export const SCENES = {
   starwakewarm: ROUND('warm', 1, 5), // …and the cold closed in, you in the warmth about it
   communionsky: COMMUNES(12.9), // Communion's sky (src/render/starwakesky.js) all open, filling the screen, the great eye before you
   communionside: COMMUNES(12.9, [], 1.2), // …and from aside, its largest eyes
+  communionplates: COMMUNES(17, [], 0.9), // …and the many, with your display's words and the plates over your wings
   communionlight: COMMUNES(23.4, [14, 16, 18]), // …and its light at its height, from every eye through your ship
   starwakelast: LAST_PASS, // its last pass, a light on each side of it
   starwakeroad: ROAD, // you in it, the road's beacons lit

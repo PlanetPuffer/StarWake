@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
 
 /** `count` of them, each so large against the ship (`size`), from a share `glass` of the way out to the tips; so many carry a light. They come `from` … `to` (s since the sky began to open), and burn off over `burns` of the light. */
-const PLATES = Object.freeze({ count: 420, size: Object.freeze([0.05, 0.1]), glass: 0.13, lit: 0.1, from: 10.6, to: 15.5, burns: Object.freeze([2.2, 5.6]) });
+const PLATES = Object.freeze({ count: 760, size: Object.freeze([0.055, 0.115]), glass: 0.13, lit: 0.07, from: 10.6, to: 15.5, burns: Object.freeze([2.2, 5.6]) });
 const smooth = (x) => { const u = Math.min(1, Math.max(0, x)); return u * u * (3 - 2 * u); };
 
 /** One: a leaf with a ridge, its root at 0 and its tip along x, its back along z. */
@@ -40,7 +40,7 @@ export function layPlates(mesh) {
     sums[i] = sum += b.sub(a).cross(c.sub(a)).length();
   }
   const at = [], out = [], room = Math.max(wide, 0.5 * long);
-  for (let tries = 0; tries < 9000 && at.length < PLATES.count; tries++) {
+  for (let tries = 0; tries < 12000 && at.length < PLATES.count; tries++) {
     const want = rng.range(0, sum);
     let lo = 0, hi = n - 1;
     while (lo < hi) { const mid = (lo + hi) >> 1; if (sums[mid] < want) lo = mid + 1; else hi = mid; }
@@ -57,7 +57,7 @@ export function layPlates(mesh) {
     way.set(Math.sign(a.x), 0, 0.35 + rng.range(-0.5, 0.5)); // out to the tip, and a little back
     way.addScaledVector(up, -way.dot(up));
     if (way.lengthSq() < 0.05) way.set(0, 0, 1).addScaledVector(up, -up.z);
-    way.normalize().addScaledVector(up, 0.22).normalize(); // its tip a little proud of the hull
+    way.normalize().addScaledVector(up, 0.13).normalize(); // its tip a little proud of the hull
     side.crossVectors(up, way).normalize();
     up.crossVectors(way, side);
     at.push(basis.makeBasis(way, side, up).scale(b.setScalar(room * rng.range(...PLATES.size))).setPosition(a).clone());
@@ -92,7 +92,7 @@ varying float vHot;
 void main() {
   vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0), eye = normalize(-vAt);
   float key = max(0.0, dot(n, uKey)), rim = pow(max(0.00001, 1.0 - max(0.0, dot(n, eye))), 2.5), gloss = pow(max(0.00001, dot(reflect(-eye, n), uKey)), 22.0);
-  vec3 c = mix(vec3(0.045, 0.012, 0.050), vec3(0.150, 0.045, 0.125), key) * (0.35 + 0.9 * key) * (0.8 + 0.4 * fract(vOwn.x * 17.0)) + vec3(0.11, 0.035, 0.07) * rim + vec3(0.30, 0.22, 0.27) * gloss;
+  vec3 c = mix(vec3(0.022, 0.007, 0.026), vec3(0.082, 0.024, 0.072), key) * (0.35 + 0.9 * key) * (0.8 + 0.4 * fract(vOwn.x * 17.0)) + vec3(0.055, 0.016, 0.036) * rim + vec3(0.20, 0.14, 0.18) * gloss;
   float across = (vOwn.y - 0.42) * 7.0, lit = step(${(1 - PLATES.lit).toFixed(3)}, vOwn.x) * exp(-across * across);
   c = c * (1.0 - uDark) + vec3(1.0, 0.50, 0.16) * lit * (0.7 + 0.5 * uAir) + vec3(1.3, 0.80, 0.36) * vHot * (1.0 - vHot) * 3.0;
   gl_FragColor = vec4(c, 1.0);

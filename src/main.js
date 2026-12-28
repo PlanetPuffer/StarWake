@@ -79,6 +79,7 @@ import { createDiverEar } from './audio/diverear.js';
 import { createFortEar } from './audio/fortear.js';
 import { createDevilfishEar } from './audio/devilfishear.js';
 import { createGateEar } from './audio/gateear.js';
+import { createCommunionEar } from './audio/communionear.js';
 import { createOrganEar } from './audio/organear.js';
 import { createStormEar } from './audio/stormear.js';
 import { createSwarmEar } from './audio/swarmear.js';
@@ -159,7 +160,7 @@ let frameRate = frameRateOf(storage.get('frameRate', null)); // '60' or 'display
 const rate = (idle = false) => (frameRate === 'display' ? Infinity : idle ? IDLE_RATE : FRAME_RATE);
 const audio = createAudio(globalThis.AudioContext, { volume: mergeVolume(storage.get(VOLUME_KEY, null), storage.get('muted', true)) }); // 'muted': a save from before the sliders
 const heard = createHearing(gfx.camera);
-const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning(), hearStorm = createStormEar(audio, heard), hearOrgan = createOrganEar(audio, heard), hearRay = createDevilfishEar(audio, heard), hearGate = createGateEar(audio, heard), hearFort = createFortEar(audio, heard), hearGhost = createGhostEar(audio, heard), hearSwarm = createSwarmEar(audio, heard), hearWalker = createWalkerEar(audio, heard), hearDiver = createDiverEar(audio, heard);
+const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning(), hearStorm = createStormEar(audio, heard), hearCommunion = createCommunionEar(audio), hearOrgan = createOrganEar(audio, heard), hearRay = createDevilfishEar(audio, heard), hearGate = createGateEar(audio, heard), hearFort = createFortEar(audio, heard), hearGhost = createGhostEar(audio, heard), hearSwarm = createSwarmEar(audio, heard), hearWalker = createWalkerEar(audio, heard), hearDiver = createDiverEar(audio, heard);
 /** The place an event's sound comes from: none for your own, which are here. */
 const from = (ev, pos = ev.pos) => (ev.owner === 'player' ? undefined : heard(pos));
 /** How far your weapon `id` is levelled, 0 (level 1) to 1 (level 5): what it sounds like. A shade more with a Switchblade's wings open, so its guns are lower and fuller there. */
@@ -560,7 +561,10 @@ function route(ev, cleared, arrivals) {
     case 'standoffLost': audio.lost(); audio.tell(LANE_TIME, { level: 1 }); break; // the peace is gone, and two seconds till the shells
     case 'standoffWon': case 'guardFree': audio.mend(); break;
     case 'thornWind': audio.thornsLit(heard(ev.pos, TELL)); break; // the living hull on him lights to throw its thorns
-    case 'starwakeCommunion': if (ev.what === 'many') storage.set('communed', true); break; // (its sounds are their own: see the frame's)
+    case 'starwakeCommunion': case 'starwakeHint': // Communion's: audio/communionear.js
+      hearCommunion.told(ev);
+      if (ev.what === 'many') storage.set('communed', true);
+      break;
     case 'starwakeBoost': if (ev.on) audio.boost(true, heard(ev.pos, FULL)); break; // the Starwake you fight (starwakefight.js)
     case 'starwakeSpent': if (ev.spent) audio.boostBroken(heard(ev.pos, FULL)); break;
     case 'starwakeStops': audio.boostBroken(heard(ev.pos, FULL)); break;
@@ -865,6 +869,7 @@ function frame(dt, alpha, interval = null) {
   audio.setWind(Math.max(windOn(sim), takeoff ? takeoff.flown.wind : 0) * (1 - cover));
   hearStorm.listen(sim);
   hearOrgan.listen(sim);
+  hearCommunion.listen(sim);
   hearGhost.listen(sim);
   hearWalker.listen(sim);
   hearDiver.listen(sim);

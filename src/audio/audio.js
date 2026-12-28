@@ -29,7 +29,7 @@ const CHORD = Object.freeze({ notes: [55, 82.41, 110, 164.81], apart: 4, level: 
 const NOOP = () => {};
 const QUIET = Object.freeze({ scene: 'sector', stage: SECTOR.calm }); // the music till it is told
 /** What is told to the held sounds and the music, rather than made once. */
-const SETTERS = ['setEngine', 'setWind', 'setBurner', 'setFlare', 'setCharge', 'setCarbine', 'setSnare', 'setTunnel', 'setChord', 'cut', 'drumFill', 'endMusic'];
+const SETTERS = ['setEngine', 'setWind', 'setBurner', 'setFlare', 'setCharge', 'setCarbine', 'setSnare', 'setTunnel', 'setChord', 'setMuffled', 'cut', 'drumFill', 'endMusic'];
 
 /**
  * The game's sound. `volume` is the player's setting (volume.js; off by default); `resume()` and `suspend()` say whether
@@ -421,6 +421,8 @@ function buildSound(ctx, every) {
       engine.dull(220 + speed * 500 + b * 900, 0.2);
       engine.note(42 + speed * 20 + b * 25, 0.2);
     },
+    /** Your own guns and engines are heard as from behind a wall. */
+    setMuffled(on) { mix.muffle('yours', on, ctx.currentTime); },
     /** The Starwake's one low chord, held: it opens as the ship speeds up, `speed` 0 to 1, wider still on a boost; null: no Starwake. */
     setChord(speed, boosting) {
       if (speed === null && !chord) return;
