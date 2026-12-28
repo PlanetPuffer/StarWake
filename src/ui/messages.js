@@ -852,6 +852,7 @@ export function messageFor(ev, sim) {
         kit: kit(shieldedText(ev), { key: 'shielded', seconds: 4 }),
         news: news('plain', 'HEAVY FIRE BREAKS THE DOME TOO'),
       };
+    case 'wallHit': return { news: news('bad', 'A WALL OF LIGHT · OVER IT, ROUND IT, OR BREAK IT') }; // main.js says this once a run
     case 'domeBreak': return ev.yours ? { news: news('bad', 'YOUR SHIELD DOME IS BROKEN') } : { news: news('money', 'SHIELD DOME BROKEN · STRIKE BEFORE IT RETURNS') };
     case 'domeBack': return ev.yours ? { news: news('good', 'YOUR SHIELD DOME IS BACK') } : ev.guarding ? { news: news('bad', 'SHIELD DOME BACK UP') } : null; // over a target already destroyed, nothing worth saying
     case 'domeDown': return ev.guarding && !ev.yours ? { news: news('good', 'SHIELD DOME DOWN · ITS TARGET IS OPEN') } : null;

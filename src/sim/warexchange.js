@@ -3,18 +3,22 @@
 // What flies is another matter: whoever has you in reach fires as anywhere (groundwar.js, vehicles.js).
 import { VEHICLES } from './vehicles.js';
 
+/** A light gun that `rakes` the ground too, and one that fires half as often for twice as much. */
+const raking = (light) => ({ ...light, rakes: { ...light, arm: 'light', damage: 0.7, shots: 4, apart: 0.1, gap: [1, 2.2] } }), sparing = (light) => ({ ...light, every: 1.6, damage: 4 });
+
 /**
  * What each fires in a battle, where that differs from Cairn's (VEHICLES): a tank's gun slower and heavier, its light gun on the ground `rakes`: `shots` at a time, `apart` (s), then so long a `gap`; `arm`: what its shot is
  * drawn as (render/warshots.js; without one, as what goes at whoever flies). A new weapon needs nothing here: it fights by its own numbers.
  */
 export const ARMS = Object.freeze({
   ...VEHICLES,
-  tank: { ...VEHICLES.tank, every: 3, damage: 15, arm: 'cannon', light: { ...VEHICLES.tank.light, rakes: { ...VEHICLES.tank.light, arm: 'light', damage: 0.7, shots: 4, apart: 0.1, gap: [1, 2.2] } } },
+  tank: { ...VEHICLES.tank, every: 3, damage: 15, arm: 'cannon', light: raking(VEHICLES.tank.light) },
 });
 /** …and yours, whose guns for what flies have theirs for a mark, not you: a flak tank fires fewer shells, each doing two and a half times as much, a tank's light gun one for two (no slower along the ground), so that the sky over a battle is no carpet of them. Theirs fire at you as at Cairn. */
 export const YOUR_ARMS = Object.freeze({
   ...ARMS,
-  tank: { ...ARMS.tank, light: { ...ARMS.tank.light, every: 1.6, damage: 4 } },
+  tank: { ...ARMS.tank, light: sparing(ARMS.tank.light) },
+  shield: { ...ARMS.shield, light: sparing(VEHICLES.shield.light) },
   flaktank: { ...ARMS.flaktank, burst: 3, rest: [4.6, 6], damage: 2.5 * ARMS.flaktank.damage },
 });
 /** Exchanges at once, for how long that many (s); how long one lasts and a squad is quiet after it; how far apart two are; and how late whoever is shot at answers. */

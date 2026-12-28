@@ -37,7 +37,7 @@ test('a salvo sets for its second, sends its rockets one after another and lies 
 });
 
 test("a squad's third in turn, from sector 6 in a battle; never at Cairn", () => {
-  assert.deepEqual([thirdsAt(3), thirdsAt(5), thirdsAt(6)], [['siegegun', 'flaktank'], ['siegegun', 'flaktank'], ['siegegun', 'flaktank', 'rack']]);
+  assert.deepEqual([thirdsAt(3), thirdsAt(5), thirdsAt(6)], [['siegegun', 'flaktank'], ['siegegun', 'flaktank', 'shield'], ['siegegun', 'flaktank', 'rack', 'shield']]);
   assert.deepEqual([0, 1, 2, 3].map((n) => squadOf(n)[2]), ['siegegun', 'flaktank', 'siegegun', 'flaktank']);
   for (const [sector, some] of [[5, false], [8, true]]) {
     const { sim } = battle({ sector }), { armies, brings } = sim.groundFight;
@@ -53,6 +53,7 @@ test('its rockets come down one after another along 60 of ground, from the near 
     assert.ok(fly(90, () => { v = racks().find((r) => r.salvo.mode === 'set'); return !v; }), 'one begins');
     v.ship.dmg.hull = v.ship.dmg.hullMax = 1e6;
     const from = v.ship.flight.position.clone(), over = v.over.clone();
+    for (const o of sim.groundFight.armies[1 - a].driven.list) if (o.ship.flight.position.distanceTo(over) < 90) o.ship.alive = false; // (bare ground: a hull in the way stops those that would come down behind it)
     fly(10, (events) => {
       for (const o of rocketsOf(sim, v.ship.id)) if (!known.has(o.serial * 1000 + o.index)) { known.add(o.serial * 1000 + o.index); left.push(sim.time); }
       for (const ev of events) if (ev.type === 'burst' && ev.kind === 'rocket' && ev.by === v.ship.id) down.push(ev.pos.clone());
