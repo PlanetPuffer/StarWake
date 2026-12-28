@@ -113,8 +113,8 @@ export function starwake(k) {
   const body = k.hull([[-7, 0.05, 0.05, 0.05, 0, -0.1], [-6, 0.34, 0.26, 0.22, 0, -0.06], [-4, 0.72, 0.6, 0.44, 0, 0], [-1.4, 1, 0.86, 0.56, 0, 0], [1.4, 1.14, 0.78, 0.6, 0, 0], [3.8, 1.02, 0.62, 0.5, 0, 0], [5.3, 0.84, 0.46, 0.4, 0, 0]], { section: FOLD, smooth: true, steps: 3, paint: (z, s) => (s > 6 ? 'dark' : 'body') });
   k.plate(body, [-5.7, -5.35], [-6, 6], { rise: 0.015, paint: 'patch' });
   k.hull([[5.25, 0.8, 0.43, 0.38], [5.9, 0.6, 0.2, 0.18], [6.3, 0.46, 0.06, 0.06]], { section: FOLD, paint: 'patch', ends: ['patch', 'dark'] });
-  // Its canopy, hinged at its back, and the lit seat under it.
-  k.plate(body, [-4.25, -1.5], [-1, 1], { rise: 0.03, paint: 'lamp' });
+  // Its canopy, hinged at its back, and the lit seat under it (close up: it opens only as you board it).
+  if (k.fine) k.plate(body, [-4.25, -1.5], [-1, 1], { rise: 0.03, paint: 'lamp' });
   k.move([0, 0.72, -1.05], hinged([1, 0, 0], (s) => 58 * deg * s.act), () => {
     const glass = k.hull([[-4.7, 0.08, 0.04, 0.2, 0, 0.42], [-3.8, 0.36, 0.42, 0.2, 0, 0.5], [-2.6, 0.42, 0.52, 0.2, 0, 0.62], [-1, 0.24, 0.3, 0.2, 0, 0.74]], { section: 'round', smooth: true, paint: 'glass', steps: 3 }), g = glass.n / 2;
     for (const z of [-3.9, -2.75, -1.55]) k.plate(glass, [z, z + 0.09], [-g, g], { rise: 0.02, paint: 'dark' });
