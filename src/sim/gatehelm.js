@@ -46,12 +46,21 @@ export function drawOff(ship, q, hold, short) {
   hold.quick = HASTE[ship.ai.at - 1][1];
   hold.turn = 1.6;
 }
+/** It comes at `q`, `long` farther off than it should be: straight for them, not round by the way it flies when it is at nothing. */
+export function closeIn(ship, q, hold, long) {
+  const f = ship.flight;
+  hold.way.copy(q.position).sub(f.position).normalize();
+  hold.pace = paceFor(ship.ai.at, long, hold.way.dot(q.velocity));
+  hold.flies = true;
+  hold.quick = HASTE[ship.ai.at - 1][1];
+  hold.turn = 1.6;
+}
 /** Its face brought round to where `q` will be, `leads` of its way ahead, from as far off as `row` asks: true once it stands right. */
 export function faceOn(ship, q, hold, { near, far: most, tell }, leads) {
   const f = ship.flight, far = q.position.distanceTo(f.position);
   hold.face.copy(q.position).addScaledVector(q.velocity, leads * (tell + 1)).sub(f.position).normalize();
   hold.tilts = 2.2;
-  if (far < near + 40) drawOff(ship, q, hold, near - far); else if (far > most - 100) hold.pace = 220;
+  if (far < near + 40) drawOff(ship, q, hold, near - far); else if (far > most - 100) closeIn(ship, q, hold, far - (near + most) / 2);
   return far > near && far < most && forwardOf(f.quaternion, _fwd).angleTo(hold.face) < 0.2;
 }
 /** Fire `f` and its face held on the place `act` is aimed at, however it goes itself, while its sign shows. */

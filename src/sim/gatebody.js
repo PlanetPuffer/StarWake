@@ -17,7 +17,7 @@ export const GATE = Object.freeze({
   held: 3,         // …but not while it was hit so lately
   back: 0.5,       // the share of its hull a part comes back with, once
   mends: 0.003,    // of its full hull a second…
-  after: 8,        // …once nobody has hit it for so long, and never past the last stage's mark
+  after: 8,        // …once nobody has hit it for so long, never while an attack has its body, and never past the last stage's mark
   drift: 5,        // the arcs' drift, lost: units a second
   wheels: 0.35,    // how fast its two wheels turn against each other, broken (radians a second each)
   opens: 2.6,      // seconds it takes to break open, its hull gone
@@ -38,6 +38,8 @@ export const createGateBody = () => ({
   hitAt: -Infinity, husk: null, thrown: [], list: HULL, spins: GATE.wheels, wheels: GATE.wheels, // `list`: what of HULL is still its own; `spins`: how fast its two wheels turn left to themselves, `wheels`: and now
 });
 
+/** Whether an attack has its body. */
+export const attacking = ({ ai }) => ai.act !== null && ai.act.mode !== 'set';
 /** Whether it is changing: it fires nothing. */
 export const changing = (gate) => gate.change !== null;
 /** Seconds its change out of stage `at` takes. */
@@ -101,7 +103,6 @@ export const strays = (part) => Boolean(part.mount.host.ai?.gaps && part.mount.h
 function layPart(boss, part) {
   const { stand, body, gaps } = boss.ai, p = partOf(part), m = part.mount, at = stand[p.on], { stray } = gaps[p.n];
   at.decompose(_p, _q, _s);
-  m.vel = stray?.vel ?? null;
   if (stray) { // off it, where it has got to
     const f = boss.flight;
     _q.copy(f.quaternion).conjugate();
@@ -129,11 +130,13 @@ function layPart(boss, part) {
   }
   m.shut = under(boss, p);
 }
-/** Whether part `p` lies under something of it now: a bow and its great guns under the hoods while any stand over them, the eye behind the door, the heart behind it or under the rim. */
+/** Its door's petals, by PARTS. */
+const PETALS_OF = PARTS.filter((p) => p.role === 'gatepetal').map((p) => p.n);
+/** Whether part `p` lies under something of it now: a bow and its great guns under the hoods while any stand over them, the eye behind the door while no petal is off it, the heart behind it or under the rim. */
 function under({ ai }, p) {
   const { body, gaps } = ai;
   if (p.role === 'gatebow' || p.role === 'gategun') return body.wake < 0.7 && gaps[OVER.get(p.arc)].state === 'whole';
-  if (p.role === 'gateeye') return body.door < 0.5 || body.grown > 0;
+  if (p.role === 'gateeye') return (body.door < 0.5 && PETALS_OF.every((n) => gaps[n].state === 'whole')) || body.grown > 0;
   return p.role === 'gateheart' && body.door < 0.5 && body.grown < 0.5;
 }
 
@@ -250,9 +253,19 @@ function comeHome(boss, n, gap, dt, io) {
 
 /** How far its horns and ships are out `t` seconds into a change that began with them at `was`: as the change has them (`now`, on their way from `from` to `to`), but straight from where they were. */
 const unfoldsFrom = (was, from, to, now, t) => (from === to ? mix(was, to, ease(t / 1.8)) : to + (now - to) * (was - to) / (from - to));
+/** How its parts go, by what each did since the last step: they ride a ring that turns quicker than a ship flies, and whoever leads a shot at one (your mark, your wing) goes by it. */
+function timeParts(boss, dt) {
+  for (const { alive, flight, mount } of boss.parts) {
+    if (!alive) continue;
+    if (mount.was) (mount.vel ??= new Vector3()).copy(flight.position).sub(mount.was).divideScalar(dt);
+    (mount.was ??= new Vector3()).copy(flight.position);
+  }
+}
+
 /** Its body a step on: its change from one stage to the next, its wheels, its gaps and its hull, which mend. `phases`: BOSS_PHASES' of it. */
 export function stepGateBody(boss, sim, dt, phases, io) {
   const g = boss.ai, { body } = g;
+  timeParts(boss, dt);
   if (g.change === null && g.at < boss.phase) {
     g.change = 0;
     g.folded = body.unfold; // (an attack may have it drawn in as it changes…
@@ -293,5 +306,5 @@ export function stepGateBody(boss, sim, dt, phases, io) {
     g.moved = true; // (what it covers, or bares, is told as the rest is laid: see under)
   });
   const d = boss.dmg, most = mark(boss, phases);
-  if (sim.time - g.hitAt >= GATE.after && d.hull > 0 && d.hull < most) d.hull = Math.min(most, d.hull + GATE.mends * d.hullMax * dt);
+  if (sim.time - g.hitAt >= GATE.after && !attacking(boss) && d.hull > 0 && d.hull < most) d.hull = Math.min(most, d.hull + GATE.mends * d.hullMax * dt);
 }

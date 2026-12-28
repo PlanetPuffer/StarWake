@@ -4,10 +4,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { BOSS_PHASES, isShut, shipHit } from '../src/sim/boss.js';
-import { GATE, TEARS, changeOf, gapAt, partOf } from '../src/sim/gatebody.js';
+import { GATE, TEARS, attacking, changeOf, gapAt, partOf } from '../src/sim/gatebody.js';
 import { DOOR, REST, STAGES, UNIT, changeAt, createStand, standGate } from '../src/gen/warships/gate/rig.js';
 import { PARTS } from '../src/gen/warships/gate/body.js';
 import { bring, gateFight, hit, lineTo, partOn, pass, put, shootOff, still } from './gatekit.js';
+import { begin } from '../src/sim/gateattacks.js';
 import { DT } from './simkit.js';
 
 const v = (x, y, z) => new Vector3(x, y, z), near = (a, b, by) => assert.ok(Math.abs(a - b) <= by, `${a} is not within ${by} of ${b}`);
@@ -61,6 +62,39 @@ test('shut, nothing goes through the middle of it; awake, your shots and you do'
     near(Math.hypot(off.x - 90, off.y - 20), 0, 1); // never pushed aside
   }
   assert.equal(player.dmg.hull, 1e6);
+});
+
+test('a petal shot off its shut door leaves a hole, and a shot through it meets the eye', () => {
+  for (const stage of [1, 4]) {
+    const { sim, boss } = gateFight();
+    bring(sim, boss, stage);
+    still(boss);
+    pass(sim, 0.1);
+    const eye = partOn(boss, 'gateeye', 'body');
+    assert.equal(isShut(eye), true, `stage ${stage}: behind its door`);
+    shootOff(sim, boss, partOn(boss, 'gatepetal', 0));
+    pass(sim, 0.1);
+    assert.equal(isShut(eye), false, `stage ${stage}`);
+  }
+});
+
+test('each of its parts goes as it is seen to go, so that a shot led by it meets it', () => {
+  for (const stage of [3, 4]) {
+    const { sim, boss } = gateFight({ flies: true, off: v(0, 0, -900) });
+    bring(sim, boss, stage);
+    pass(sim, 2);
+    let most = 0;
+    for (let k = 0; k < 60; k++) {
+      const were = boss.parts.map((p) => p.flight.position.clone());
+      pass(sim, DT / 2);
+      boss.parts.forEach((p, n) => {
+        const went = p.flight.position.clone().sub(were[n]).divideScalar(DT);
+        most = Math.max(most, went.distanceTo(boss.flight.velocity));
+        near(p.flight.velocity.distanceTo(went), 0, 20);
+      });
+    }
+    assert.ok(most > 100, 'they turn with their ring');
+  }
 });
 
 test('its ring is solid: you are pushed out of it', () => {
@@ -202,6 +236,21 @@ test('it mends when nobody has hit it for 8 seconds, never past its stage\'s mar
   boss.dmg.hull = most - 5;
   pass(sim, 3);
   assert.equal(boss.dmg.hull, most);
+});
+
+test('it mends nothing while an attack has its body: whoever is in its fire is fighting it', () => {
+  const { sim, boss } = gateFight();
+  bring(sim, boss, 2);
+  still(boss);
+  hit(sim, boss, v(200, 340, -900), v(200, 340, 0), 400);
+  const mended = (seconds) => { const was = boss.dmg.hull; pass(sim, seconds); return boss.dmg.hull - was; };
+  mended(GATE.after);
+  const low = boss.dmg.hull;
+  begin(boss, 'barrel', sim.player);
+  let held = 0, free = 0;
+  for (let t = 0; t < 14 && boss.ai.act; t += DT) { const on = attacking(boss); if (on) held += mended(DT / 2); else free += mended(DT / 2); }
+  assert.ok(boss.dmg.hull > low && free > 0, 'it mends till its sign');
+  assert.ok(held < 0.4, `${held}`); // (a step of it as the sign is given)
 });
 
 test('its ring dead, its arcs lie where they were and its heart goes on; they stop shots and are nobody\'s', () => {

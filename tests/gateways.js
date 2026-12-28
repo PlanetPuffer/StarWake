@@ -72,12 +72,14 @@ export function attacked({ sim, boss, full }, what, { throttle = 0, out = false,
 const HEEDS = { average: { sees: 0.75, late: 0.6, turns: 0.4, strays: 0.6 }, good: { sees: 0.92, late: 0.4, turns: 0.25, strays: 0.3 } };
 const HALF_SCREEN = 0.6; // radians off your nose that the screen shows whichever way it is
 const _to = new Vector3();
+/** They fight it, and not what else the sector they are measured in happens to hold (a relay, a tender). */
+const ofGate = (foe) => (foe.mount?.host ?? foe).role === 'greatgate';
 const canBoost = (sim) => sim.player.flight.boosting || sim.player.flight.boost >= TUNING_DEFAULTS.boostMinStart;
 /** …and fight it otherwise, as `(seed) => (sim) => controls`: a pilot who takes the way out of what they see coming, as a person might. */
 export const heeder = (hands) => (seed) => {
-  const fly = shooter(HANDS[hands], seed), rng = createRng(seed).fork('heeds'), { sees, late, turns, strays } = HEEDS[hands], stray = new Vector3(), known = [], to = new Vector3();
+  const fly = shooter(HANDS[hands], seed, { takes: ofGate }), rng = createRng(seed).fork('heeds'), { sees, late, turns, strays } = HEEDS[hands], stray = new Vector3(), known = [], to = new Vector3();
   let fire = null, act = null, notes = false, way = null, until = 0, wait = late;
-  return (sim) => {
+  const flies = (sim) => {
     const { boss, player } = sim, shoots = fly(sim), ai = boss?.role === 'greatgate' && boss.alive ? boss.ai : null;
     if (!ai) return shoots;
     const now = ai.act;
@@ -99,5 +101,6 @@ export const heeder = (hands) => (seed) => {
     if (!way || sim.time > until) return shoots;
     return { ...controls(sim), ...flownBy(sim, way, (fire.kind === 'filled' || fire.kind === 'face') && canBoost(sim)), fire: shoots.fire };
   };
+  return Object.assign(flies, { foe: fly.foe, heeds: (sim) => Boolean(way) && sim.time <= until }); // who they are after, and whether they are on their way out of something
 };
 export { ATTACKS, WAYS_OUT };

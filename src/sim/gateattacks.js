@@ -487,8 +487,6 @@ function markOf(ship, sim, what, helm, held) {
 
 /** The fires it lets go, and when: they burn on where they are, and it may turn to its next. */
 const LOOSE = { wall: FIRE.wall.warns, slot: FIRE.slot.warns, mill: FIRE.mill.warns + FIRE.mill.shuts, whole: FIRE.whole.bursts };
-/** Whether an attack has its body. */
-export const attacking = ({ ai }) => ai.act !== null && ai.act.mode !== 'set';
 /** Whether `o` goes through `host`, the Gate or a part of it, now: caught by its door, they are thrown out behind it, never carried on before it. */
 export const throughIt = (host, o) => ((host.mount?.host ?? host).ai?.through?.size > 0 && (host.mount?.host ?? host).ai.through.has(o.id));
 /** Whether `host` is the Gate, a part of it or what it has let go, whose hull only shoves: its ring rolls all the while, and its rim comes round faster than anyone could see. */
