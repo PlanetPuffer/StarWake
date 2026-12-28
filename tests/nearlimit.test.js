@@ -34,6 +34,11 @@ test('a figure read over its limit in one round and well under it in a later one
   assert.equal(nearLines([said('a', 1.96, 2), said('a', 1.96, 2, 'tests/bperf.test.js')]).length, 2, 'the same name in two files is two figures');
 });
 
+test('a figure whose limit moves between runs is judged by the reading nearest its own limit', () => {
+  assert.deepEqual(nearLines([said('a', 60, 50), said('a', 30, 100)]), ['near its limit: a 60 of 50 (120.0%), 30 when last read (tests/aperf.test.js)']);
+  assert.deepEqual(nearLines([said('a', 60, 200), said('a', 30, 40)]), []);
+});
+
 test('the summary and `t` name every one of them, however many failed, before the log and the exit code', () => {
   const failures = Array.from({ length: 40 }, (_, i) => ({ name: `test ${i}` }));
   const near = Array.from({ length: 3 }, (_, i) => `near its limit: ${i}`);
@@ -52,8 +57,9 @@ test('holds', () => { held('close by', 1.99, 2); held('far off', 1, 2); });`);
   assert.doesNotMatch(out, /far off/);
 });
 
-test('held fails a figure over its limit, saying both, and takes one at it', async () => {
+test('held fails a figure over its limit, saying both, and takes one at it', async (t) => {
   const { held } = await import('./benchkit.js');
+  t.mock.method(console, 'log', () => {}); // or this run would name these made-up figures as near
   held('at it', 2, 2);
   assert.throws(() => held('over', 2.04, 2, '0.4 ms against 0.2'), /over: 2\.040 over its limit 2: 0\.4 ms against 0\.2/);
 });

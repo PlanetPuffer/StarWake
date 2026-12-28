@@ -349,11 +349,12 @@ function* benchRounds(fights, chunks, steps, countSpares) {
 
 /**
  * A timing test's `figure` held to `limit` (at most that), `name` its own in its file. Each reading is printed, one over
- * its limit too, for the test queue to name those near it (see scripts/test-queue-lib.mjs nearLines). `detail` goes
- * with the failure.
+ * its limit too, for the test queue to name those near it (see scripts/test-queue-lib.mjs nearLines). `detail`, what
+ * was measured, goes to the log with it and with the failure.
  */
 export function held(name, figure, limit, detail = '') {
   console.log(heldLine(name, figure, limit));
+  if (detail) console.log(`${name}: ${detail}`);
   assert.ok(figure <= limit, `${name}: ${figure.toFixed(3)} over its limit ${limit}${detail && `: ${detail}`}`);
 }
 

@@ -63,8 +63,8 @@ test(`a full fleet battle step, both fleets out to their cap of ${FLEET_OUT_MOST
     solids += work.solids;
   }
   const shots = ships / (steps * SEEDS.length), hulls = solids / (steps * SEEDS.length);
-  assert.ok(shots <= SHOT_SPHERES_MOST, `${shots.toFixed(0)} spheres a step for its shots`);
-  assert.ok(hulls <= HULL_SPHERES_MOST, `${hulls.toFixed(0)} spheres a step in its hulls`);
+  held('spheres a step a full battle tests its shots against', shots, SHOT_SPHERES_MOST);
+  held('spheres a step in a full battle\'s two hulls', hulls, HULL_SPHERES_MOST);
 });
 
 // The battle's step against the busiest boss sector's, timed. The owner's 15% holds run alone (1.02), but BATTLE_MARGIN

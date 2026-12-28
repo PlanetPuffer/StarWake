@@ -164,14 +164,14 @@ const NEAR = 0.95;
  * is named, and how it read last.
  */
 export function nearLines(held) {
-  const figures = new Map();
+  const figures = new Map(), share = (h) => h.figure / h.limit;
   for (const h of held) {
     const key = `${h.file}\n${h.name}`, most = figures.get(key)?.most;
-    figures.set(key, { ...h, most: Math.max(h.figure, most ?? h.figure), last: h.figure });
+    figures.set(key, { most: most && share(most) >= share(h) ? most : h, last: h });
   }
   const n = (x) => Number(x.toPrecision(4));
-  return [...figures.values()].filter((f) => f.most >= f.limit * NEAR).sort((a, b) => b.most / b.limit - a.most / a.limit)
-    .map((f) => `near its limit: ${f.name} ${n(f.most)} of ${n(f.limit)} (${((100 * f.most) / f.limit).toFixed(1)}%)${f.most > f.limit ? `, ${n(f.last)} when last read` : ''}${f.file ? ` (${f.file})` : ''}`);
+  return [...figures.values()].filter(({ most }) => share(most) >= NEAR).sort((a, b) => share(b.most) - share(a.most))
+    .map(({ most: m, last }) => `near its limit: ${m.name} ${n(m.figure)} of ${n(m.limit)} (${(100 * share(m)).toFixed(1)}%)${m.figure > m.limit ? `, ${n(last.figure)} when last read` : ''}${m.file ? ` (${m.file})` : ''}`);
 }
 
 const clip = (s, n = 160) => (s.length > n ? `${s.slice(0, n - 3)}...` : s);
