@@ -55,9 +55,9 @@ export function createHunt(you = null, most = HUNT_MOST) {
     step(dt = 0) {
       if (hunters.some(gone)) hunters = hunters.filter((h) => !gone(h));
       for (let i = 0; i < hunters.length; i++) {
-        const h = hunters[i], on = i < most && h.left > 0;
-        h.e.raids = on ? you : h.mark;
+        const h = hunters[i], on = i < most;
         if (on) h.left -= dt;
+        h.e.raids = on && h.left > 0 ? you : h.mark;
       }
     },
   };
