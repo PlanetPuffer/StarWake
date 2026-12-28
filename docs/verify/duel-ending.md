@@ -8,3 +8,5 @@
 - [ ] The last pass: three dashes, each faster, a light beside it at the second and two at the third.
 - [ ] The ending: it comes to rest beside you, its plates shut, its canopy opens. A moment's dark, and it is yours: fly out along the beacons. Then dark, and the sector is a plain one again.
 - [ ] How hard it is in your own hands, and whether one of its guns is worse than the rest.
+- [ ] Run straight away from it with it behind you: the clamp's two strands and its rungs come past the camera as thin amber lights, and nothing fills the screen.
+- [ ] A missile that hits you, here or in any fight: a flash, sparks and a puff on your hull, and you still see where you fly.
