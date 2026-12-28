@@ -710,8 +710,10 @@ test('won with a Starfall about you: what hangs is lost, and none of it falls', 
   flown(sim, 1.5, (it) => controls(it, { ability: true }));
   assert.ok(sim.player.ability.shell.count > 5);
   sim.starwake.beaten();
+  flown(sim, 0.1);
+  sim.player.ability.cooldown = 0; // ready again: it is not begun either
   const after = flown(sim, 5, (it) => controls(it, { ability: it.time % 1 < 0.5 }));
-  assert.ok(!after.some((e) => e.type === 'starfall'));
+  assert.ok(!after.some((e) => e.type === 'starfall' || (e.type === 'ability' && e.on)));
   assert.deepEqual([sim.player.ability.active, sim.player.ability.shell.count], [0, 0]);
 });
 

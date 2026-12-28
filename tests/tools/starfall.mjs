@@ -200,14 +200,15 @@ for (const gun of guns) {
     const w = flown(gun, level), [gain, se] = chance(w, o, (a, b) => rate(a) / rate(b)), laid = WAYS.reduce((n, k) => n + sum(w, k), 0) || 1, shells = sum(w, 'shells') || 1;
     const worth = sum(w, 'starHurt') / shells / (sum(o, 'ownHurt') / sum(o, 'fought')), held = sum(w, 'held') / shells;
     const does = (r) => sum(r, 'winHurt') / sum(r, 'winTime'), [own, ownSe] = chance(w, o, (a, b) => 1 / (1 - (sum(a, 'starHurt') - sum(a, 'held') * does(b)) / sum(a, 'hurt')));
-    const harm = (r) => 1 / (1 - (sum(r, 'starHurt') - sum(r, 'held') * does(o)) / sum(r, 'hurt')), step = {};
+    const harm = (r, b) => 1 / (1 - (sum(r, 'starHurt') - sum(r, 'held') * does(b)) / sum(r, 'hurt')), step = {};
     if (below) {
-      [step.up, step.upSe] = chance(w, below, (a, b) => (rate(a) - rate(b)) / rate(o));
-      [step.ownUp, step.ownUpSe] = chance(w, below, (a, b) => harm(a) - harm(b));
+      const both = [...o.map((x) => ({ ...x, without: true })), ...below], over = (of) => (a, b) => { const plain = b.filter((x) => x.without); return of(a, plain) - of(b.filter((x) => !x.without), plain); };
+      [step.up, step.upSe] = chance(w, both, over((a, b) => rate(a) / rate(b)));
+      [step.ownUp, step.ownUpSe] = chance(w, both, over(harm));
     }
     below = w;
     means.get(level).push({ gain, se, worth, held, own, ownSe, ...step });
-    console.log(`  L${level} x${gain.toFixed(3)} +-${se.toFixed(3)}, by its own harm x${own.toFixed(3)} +-${ownSe.toFixed(3)}; clear ${median(w)}; ${(shells / w.length).toFixed(1)} shells of ${held.toFixed(1)} s, ${(sum(w, 'laid') / shells).toFixed(0)} in each (${pct(sum(w, 'folded') / sum(w, 'laid'))} past the cap), ready and not used ${(sum(w, 'idle') / w.length).toFixed(0)} s of a fight's ${(sum(w, 'fought') / w.length).toFixed(0)} (${pct(sum(w, 'far') / (sum(w, 'idle') || 1))} nobody in reach), took ${(sum(w, 'starHurt') / shells).toFixed(0)}: worth ${worth.toFixed(1)} s of the gun; ${WAYS.map((k) => `${k} ${pct(sum(w, k) / laid)}`).join(', ')}`);
+    console.log(`  L${level} x${gain.toFixed(3)} +-${se.toFixed(3)}, by its own harm x${own.toFixed(3)} +-${ownSe.toFixed(3)}; clear ${median(w)}; ${(shells / w.length).toFixed(1)} shells of ${held.toFixed(1)} s, ${(sum(w, 'laid') / shells).toFixed(0)} in each (${pct(sum(w, 'folded') / sum(w, 'laid'))} past the cap), ready and not used ${(sum(w, 'idle') / w.length).toFixed(0)} s of a fight's ${(sum(w, 'fought') / w.length).toFixed(0)} (${pct(sum(w, 'far') / (sum(w, 'idle') || 1))} their target out of reach), took ${(sum(w, 'starHurt') / shells).toFixed(0)}: worth ${worth.toFixed(1)} s of the gun; ${WAYS.map((k) => `${k} ${pct(sum(w, k) / laid)}`).join(', ')}`);
   }
 }
 for (const [level, r] of means) {

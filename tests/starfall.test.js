@@ -42,7 +42,7 @@ test('for its three seconds the gun fires by itself, and every shot hangs about 
   }
 });
 
-for (const id of PRIMARY_IDS) test(`${id}: all of it falls at once on a target ahead, for somewhat more than the gun would have done`, () => {
+for (const id of PRIMARY_IDS) test(`${id}: all of it falls at once on a target ahead, for what the gun would have done times its level's harm`, () => {
   const sim = flown(id), e = dartAhead(sim, 120);
   e.dmg.hull = e.dmg.hullMax = 1e6;
   const events = run(sim, 3 + 5 * DT, (i) => { placeAhead(sim, e, 120); return press(sim)(i); });
@@ -56,8 +56,8 @@ for (const id of PRIMARY_IDS) test(`${id}: all of it falls at once on a target a
   foe.dmg.hull = foe.dmg.hullMax = 1e6;
   run(plain, 3, () => { placeAhead(plain, foe, 120); return controls(plain, { fire: true }); });
   run(plain, 2, () => { placeAhead(plain, foe, 120); return controls(plain); });
-  const worth = did / (1e6 - foe.dmg.hull) / ST.harm; // (its period and the flight of the last shots make the rest)
-  assert.ok(worth > 0.8 && worth < 1.35, `${id}: ${(worth * ST.harm).toFixed(2)} times three seconds of fire`);
+  const worth = did / (1e6 - foe.dmg.hull), least = id === 'acidsprayer' ? 0.9 : 0.98; // (acid burns on a little less for coming at once)
+  assert.ok(worth > least * ST.harm && worth < 1.02 * ST.harm, `${id}: ${worth.toFixed(3)} times three seconds of fire`);
 });
 
 test('at level 5 the fastest gun passes the 48 that hang, and no harm is lost', () => {
