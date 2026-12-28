@@ -446,6 +446,7 @@ What it does (`src/sim/baseposts.js`, asked by `basefight.js`). Rulings, and whe
 - **"The second lot of dropships" is the second wave** *(from before the three sizes)*: the group for the outpost is due from the first dropship of an attack's second wave, in an assault and a siege alike; a raid of one wave has it from its second
   dropship. It takes the place of the next group that would have come for you, whenever that is; the raids on the base are owed as before and all come.
 - **Told 10 s before they come in, not as they do:** they come in 740 beyond it, not 900 (the land ends at 2,000), and drop their first shell 6 to 12 s later, so you have 16 to 22 s. One told of in the last of a wave still comes in the breath after it.
+- **8 to 11 shells, not 7 to 11** (at level I): with nobody there an outpost broke in 45 of 144 raids at 7 to 11, about 3 in 10, for some raiders are shot down on the way; at 8 to 11 in 40 of 96. The spec asks for 4 in 10.
 - **They drop from 20 over it at least**, or the shells of darts that had gone past met the hill's side.
 - **Its hull is a count**: it stands nine of their shells and breaks on the tenth, at every sector, wherever on it they burst. No other shot, shell or blast does anything to it, and it is in no list of what their raids or vehicles choose from.
 - **The two far landing grounds**, newer than the design, are each looked over by the outposts on both sides of them: the north west by west and north, the north east by north and east.
