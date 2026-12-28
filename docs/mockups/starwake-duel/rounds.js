@@ -26,5 +26,9 @@ export const ROUND = roundOf([
   ['beside', 'You, and the Starwake', 'Two against you. Shoot it down, and the Starwake falters', [0.2, 4.6], 1.5],
   ['pass', 'The last pass', 'Alone. Then with one of its ghosts. Then with two: up', [0.5, 4.3], 3.75],
   ['door', 'The breaking wreck: a door', 'It lights, leaves its frame, and comes at you', [0.3, 3.0], 2.0],
-  ['lamp', 'Idea: the light left on', 'It mends you while you stay. Three flickers, and it comes', [0.5, 5.2], 2.0],
+  ['cold', 'Stay warm', 'The cold closes in. Only about it is it warm: go to it', [0.6, 5.2], 3.4],
+  ['coldAside', 'Stay warm, from aside', 'The warmth moves with it, and so do its guns', [2.6, 5.4], 4.2],
+  ['lane', 'Somebody is outside', 'It opens, and its light draws you in', [0.2, 4.2], 2.4],
+  ['inside', 'Somebody is outside: held', 'It mends you. Then it is too warm. Shoot the seam', [0.1, 4.0], 2.4],
+  ['laneAside', 'Somebody is outside: the way out', 'Off the lane, to the side; and its heart lies open', [0.8, 4.4], 3.0],
 ], ROUNDS);
