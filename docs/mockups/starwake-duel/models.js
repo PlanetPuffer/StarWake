@@ -87,7 +87,7 @@ const DARK = {
 export const GOLD = 0xffc070, BLUE = 0x58b0ff, GHOSTLY = 0xe8a860;
 export const MODELS = [
   ...PAIRS.map(([a, b]) => armed(a, b)),
-  ofLight('starwake of light', () => mesh('starwake', starwakePalette(null), fit('rail', 'seeker')), 0xffb050),
+  ofLight('starwake of light', () => mesh('starwake', starwakePalette(null), fit('rail', 'seeker')), 0xffe6c4),
   ofLight('you of light', () => mesh('wayfarer', wornPalette(createRng(3), 'compact'), null), BLUE),
   ofLight('dreadnought of light', () => createWarship(DREADNOUGHTS[3]).object, 0xff8a50, { through: true }),
   ofLight('devilfish of light', () => createWarship(DEVILFISH).object, 0xc070ff, { through: true }),
