@@ -106,9 +106,10 @@ void main() {
       tone = 0.04 + 0.7 * t;
       vUv = puffTile(vUv, floor(r3 * 3.99));
     } else {
-      at.y += 6.0;
+      at.y += 5.0;
+      at += (cameraPosition - at) * min(0.5, 24.0 / max(1.0, distance(at, cameraPosition))); // before the ground it stands in, which would cut it off flat
       size = vec2(30.0 * min(big, 2.0));
-      share = step(0.0, age) * exp(-age * 9.0);
+      share = step(0.0, age) * exp(-age * 13.0);
     }
   }
   float far = distance(at, cameraPosition);
@@ -130,8 +131,8 @@ void main() {
   vec3 to = vWorld - cameraPosition, color;
   float far = length(to), weight, cover, haze = 1.0 - exp(-far * far * 5.0e-7);
   if (vDo.x > 2.5 && vDo.x < 3.5) {
-    weight = max(0.0, exp(-dot(vP, vP) * 5.0) - 0.0067) * vDo.y;
-    color = vec3(1.7, 1.12, 0.55);
+    weight = max(0.0, exp(-dot(vP, vP) * 5.0) - 0.0067) * min(1.0, 3.0 * vDo.y);
+    color = mix(vec3(0.9, 0.28, 0.05), vec3(2.4, 1.5, 0.7), vDo.y); // white hot, then a dull red
     cover = 0.0;
   } else if (vDo.x > 0.5 && vDo.x < 1.5) {
     weight = cover = (1.0 - smoothstep(0.75, 0.95, max(abs(vP.x + 0.4 * (vUv.x - 0.5) * vP.y) * 1.25 + abs(vP.y) * (0.2 + 0.5 * vUv.y), abs(vP.y)))) * vDo.y; // a lump with corners
