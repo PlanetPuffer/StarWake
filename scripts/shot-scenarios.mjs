@@ -118,7 +118,8 @@ const LAST_BOSS = (stage) => `(() => {
   const all = sw.gfx.scene.children[0].children, i = all.findIndex((o) => o.isHemisphereLight);
   for (const o of all.slice(i + 1, i + 4)) o.visible = false; // its rocks and hulks
   const turn = new Q().setFromAxisAngle(up, 2.5 - Math.atan2(star[0], -star[2])), at = (p) => new V(...p).applyQuaternion(turn);
-  const boss = sim.spawnBoss(new V(), 'greatgate'), me = at([4000, 4000, 4000]), M = sw.gfx.camera.matrix.constructor;
+  const boss = sim.spawnBoss(new V(), 'greatgate'); boss.ai.rest = 1e9; // it attacks nobody
+  const me = at([4000, 4000, 4000]), M = sw.gfx.camera.matrix.constructor;
   sw.view.poseOf(sim.player).traverse((o) => o.layers.set(5)); // you, where the picture is taken from, not in it
   /** It held facing \`yaw\` about, rolled \`spin\`, you far off, \`seconds\` on in \`steps\` steps a second. */
   const hold = (yaw, spin, seconds, steps = 30) => {
@@ -2206,6 +2207,31 @@ const DIVER_FIGHT = (sees, turn, far, up, high, strike = null, wait = 60) => ({ 
   sw.view.redraw();
   gfx.render();
   return w.side + ', ' + w.mode + ', ' + w.stage + ' after ' + t.toFixed(1) + ' s';
+})()` });
+/**
+ * A sky fortress over the surface you are at, `side`'s, left so for `wait` seconds after `then` was done to it (`w`), seen past your own ship from `far` off its middle, `turn` degrees
+ * round from its bow and `up` over it (below it, less than 0), your sight `high` over its middle.
+ */
+const FORT_SEEN = (side, then, wait, turn, far, up, high = 0) => ({ call: `(() => {
+  const sw = starwake, { sim, gfx } = sw, f = sim.player.flight, V = f.position.constructor, M = gfx.camera.matrix.constructor, press = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code }));
+  sim.invincible = true;
+  for (let i = 0; i < 3 && sim.fort?.side !== '${side}'; i++) { for (const [t, c] of [['keydown', 'Tab'], ['keydown', 'PageUp'], ['keyup', 'PageUp'], ['keyup', 'Tab']]) press(t, c); sw.advance(0.05); }
+  const w = sim.fort;
+  if (w?.side !== '${side}') return 'FAIL: no fortress';
+  ${then};
+  for (let t = 0; t < ${wait}; t += 1 / 60) {
+    const { position: at } = w.body.flight, a = w.place.yaw + (${turn} * Math.PI) / 180;
+    for (const e of sim.enemies) e.alive = false;
+    f.position.set(at.x - Math.sin(a) * ${far}, Math.max(at.y + ${up}, sim.terrain.surfaceAt(at.x - Math.sin(a) * ${far}, at.z - Math.cos(a) * ${far}) + 25), at.z - Math.cos(a) * ${far});
+    f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, new V(at.x, at.y + ${high}, at.z), new V(0, 1, 0)));
+    f.velocity.set(0, 0, -60).applyQuaternion(f.quaternion);
+    sw.aim.reset(f.quaternion);
+    sw.advance(1 / 60);
+  }
+  sw.view.redraw();
+  gfx.render();
+  const { calls, triangles } = gfx.renderer.info.render;
+  return w.side + ', ' + w.mode + ', ' + w.fans.filter((n) => n.alive).length + ' fans, ' + Math.round(w.body.flight.position.y - sim.terrain.surfaceAt(w.body.flight.position.x, w.body.flight.position.z)) + ' up';
 })()` });
 /** The great walker fought: `strike` done to it first (a list of knees to shoot out, its guns from 10 on, or 'core'), then your ship held as BY_WALKER holds it till `sees` (of its attacks `a`, the walker `w`) is so, or `wait` seconds. */
 const WALKER_FIGHT = (strike, sees, turn, far, up, high, wait = 25) => ({ call: `(() => {
@@ -6085,6 +6111,46 @@ export const SCENARIOS = {
       ];
     },
   },
+  gateattacks: {
+    describe: 'each of the Gate\'s first seven attacks as you fly on and watch it from your own ship (--gpu): its sign, and its fire',
+    sheet: { columns: 4, kb: 900 },
+    steps: ({ side, sector }) => {
+      /** Its attack `what` (\`form\`: of the barrel) in \`stage\`, flown on till its fire is \`t\` seconds on; you hang about where you are, turned to it. */
+      const until = (stage, what, form, t, start) => ({ call: `(() => {
+        const sw = starwake, sim = sw.sim, f = sim.player.flight, M = sw.gfx.camera.matrix.constructor, up = f.position.clone().set(0, 1, 0);
+        sim.invincible = true;
+        if (${start}) {
+          sim.waveIndex = sim.waveTotal;
+          for (const rock of sim.asteroids) rock.pos.y -= 9000;
+          for (const e of sim.enemies) e.alive = false;
+          const ahead = f.position.clone().set(0, 0, '${what}' === 'door' ? -1700 : -1100).applyQuaternion(f.quaternion).add(f.position);
+          const boss = sim.spawnBoss(ahead, 'greatgate');
+          for (const e of [boss, ...boss.parts]) e.arrival = 0;
+          if (${stage} > 1) sim.wearGate(${stage}, true);
+          boss.flight.velocity.set(0, 0, 0);
+          boss.flight.quaternion.setFromRotationMatrix(new M().lookAt(boss.flight.position, f.position, up));
+          Object.assign(boss.ai, { next: '${what}', filled: '${form}' === 'filled', rest: 0 });
+        }
+        const boss = sim.boss, ai = boss.ai;
+        for (const g of ai.guns) g.t = 9;
+        for (let k = 0; k < 1200; k++) {
+          const fire = ai.fire.find((x) => x.of === '${what}');
+          if (fire && fire.t >= ${t}) return 'ok';
+          if (!ai.act && !fire) { ai.next = '${what}'; ai.rest = 0; }
+          if (ai.act) ai.act.chains = false;
+          f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, boss.flight.position, up));
+          sw.aim.reset(f.quaternion);
+          sw.advance(fire ? 1 / 20 : 0.15);
+        }
+        return 'FAIL: no ${what}: ' + JSON.stringify([ai.act?.what, ai.act?.mode, ai.act?.t]);
+      })()` });
+      const each = [[1, 'wall', '', 1.4, 2.7], [1, 'pinwheel', '', 1.2, 3.6], [1, 'lid', '', 1, 4.4], [2, 'barrel', 'hollow', 1.5, 3.2], [2, 'barrel', 'filled', 3.6, 5], [2, 'door', '', 1.4, 3.6], [2, 'oldwar', '', 1, 2.6], [2, 'slot', '', 0.9, 3]];
+      return [
+        ...launchRun(side, sector), ...invincible,
+        ...each.flatMap(([stage, what, form, sign, does]) => [{ call: JUMP(6, JSON.stringify({ boss: null, planet: false, twist: null, capital: null, battle: null, sectorSeed: 6562, mix: { kind: 'solo', wing: 0 } }), 'true') }, until(stage, what, form, sign, true), { shot: `${form || what}-sign` }, until(stage, what, form, does, false), { shot: `${form || what}-fire` }]),
+      ];
+    },
+  },
   devilfish: {
     describe: 'the Devilfish held still: from in front, a quarter, behind, above and below, near and far, its horns apart, its tail up over it, turning, its parts shot off, and wheeling over a pilot who sits',
     steps: ({ side, sector }) => {
@@ -6117,7 +6183,7 @@ export const SCENARIOS = {
         const sw = starwake, sim = sw.sim, boss = sim.boss, f = sim.player.flight, ai = boss.ai, M = sw.gfx.camera.matrix.constructor;
         const up = f.position.clone().set(0, 1, 0), way = f.position.clone();
         if (${start}) {
-          boss.phase = 3; ai.wrapped = true; ai.act = null; ai.noose = null; ai.caught = null; ai.last = []; ai.used = {}; ai.next = '${what}'; ai.rest = 0;
+          boss.phase = 3; ai.wrapped = true; ai.act = null; ai.noose = null; ai.caught = null; ai.last = []; ai.used = {}; ai.next = '${what}'; ai.rest = 0; ai.seeks = 1e9; ai.salvo = null;
           sim.projectiles.forEachActive((b) => { b.life = 0; });
           f.velocity.set(0, 0, 0);
           if ('${what}' === 'lance') { ai.next = null; ai.rest = 1e9; way.set(0, 0, -1).applyQuaternion(boss.flight.quaternion).multiplyScalar(-260); f.position.copy(boss.flight.position).add(way); }
@@ -6135,13 +6201,17 @@ export const SCENARIOS = {
         }
         return 'FAIL: no ${what}: ' + JSON.stringify([ai.act?.what, ai.act?.mode, ai.act?.t]);
       })()` });
-      const each = [['ripple', 0.75, 0.45], ['drill', 0.9, 1.6], ['horns', 0.7, 0.32], ['lance', 1.3, 0.15], ['whip', 1.0, 1.1], ['cross', 0.7, 1.3], ['breach', 1.4, 1.0], ['noose', 0.9, 4.2], ['shears', 0.8, 0.9], ['wrap', 2.2, 1.5]];
+      const each = [['ripple', 0.75, 0.45], ['drill', 0.9, 1.6], ['horns', 1.1, 0.2], ['lance', 1.3, 0.15], ['whip', 1.0, 1.1], ['cross', 0.7, 1.3], ['breach', 1.4, 1.0], ['noose', 0.9, 2.2], ['shears', 0.8, 0.8], ['wrap', 2.2, 1.5]];
       return [
         ...launchRun(side, sector),
         { call: JUMP(Math.max(4, sector), JSON.stringify({ boss: 'devilfish', planet: false, twist: null, capital: null, battle: null }), `starwake.run.boss === 'devilfish'`) },
         ...invincible,
         { call: BOSS_IN }, { settle: 2 },
-        ...each.flatMap(([what, tell, does]) => [until(what, 'tell', tell, true), { shot: `${what}-1-warning` }, until(what, 'do', does, false), { shot: `${what}-2` }]),
+        ...each.flatMap(([what, tell, does]) => [until(what, 'tell', tell, true), { shot: `${what}-1-warning` }, until(what, 'do', does, false), { shot: `${what}-2` }, ...(what === 'horns' ? [until(what, 'do', 0.4, false), { shot: 'horns-3' }] : [])]),
+        // Its hold: the web from inside its horns, with your nose to it and away from it.
+        until('horns', 'tell', 0.5, true), { call: `(() => { const sw = starwake, { ai } = sw.sim.boss; ai.act.holds = true; for (let k = 0; k < 60 && !ai.caught; k++) sw.advance(1 / 15); sw.advance(0.4); return ai.caught ? 'ok' : 'FAIL: it holds nobody'; })()` }, { shot: 'held-to-it' },
+        { call: `(() => { const sw = starwake, f = sw.sim.player.flight; f.quaternion.copy(sw.sim.boss.flight.quaternion); sw.aim.reset(f.quaternion); sw.advance(0.3); return sw.sim.boss.ai.caught ? 'ok' : 'FAIL: let go'; })()` }, { shot: 'held-from-it' },
+        { call: `(() => { const { ai } = starwake.sim.boss; ai.act = null; ai.noose = null; ai.rest = 1e9; ai.seeks = 0; for (let k = 0; k < 60 && !ai.salvo; k++) starwake.advance(0.1); for (let k = 0; k < 14; k++) starwake.advance(0.1); return 'ok'; })()` }, { shot: 'missiles' },
       ];
     },
   },
@@ -6179,7 +6249,7 @@ export const SCENARIOS = {
       const view = (name, options) => [{ call: POSE({ off, ...options }) }, { shot: name }];
       const calm = 'const d = sim.player.dmg; d.hull = d.hullMax; d.shield = d.shieldMax; sim.player.acid = 0; boss.ai.brood = 9; boss.ai.next = 9; boss.ai.volley = null; boss.ai.wave = null';
       const front = [0.15, 0.2, -1], sac = 'const c = at.clone().add(new V(...boss.plan.sac))';
-      const wall = (r) => `${calm}; boss.ai.burst = Infinity; ${sac}; boss.ai.wave = { r: ${r} - 147, center: c, frame: boss.flight.quaternion.clone().identity(), done: true, struck: false }`;
+      const wall = (r) => `${calm}; boss.ai.burst = Infinity; ${sac}; boss.ai.wave = { r: ${r} - 147, center: c, frame: boss.flight.quaternion.clone().identity(), done: true, struck: false, met: new Set() }`;
       const dead = LOSE_GLANDS([0]);
       const spit = (name, shape, aimed, seconds) => [{ call: POSE({ off, from: front, set: `${calm}; boss.ai.burst = Infinity; boss.phase = 3` }) }, { call: SPIT(shape, aimed, seconds) }, { shot: name }];
       return [
@@ -6782,6 +6852,17 @@ export const SCENARIOS = {
         ['rising', 'w.stage === "under" && w.clock > 6 && w.depth < 0.45', 60, 230, 70, 10], ['guns', 'w.stage === "guns" && sim.time - Math.max(...w.kicked) < 0.1', 70, 230, 70, 10], ['vents', 'w.stage === "open" && w.lids >= 1 && w.clock > 16', 110, 170, 90, 14], ['steam', 'a.steam && a.steam.t > 0.35', 110, 260, 100, 14],
         ['house', 'w.stage === "guns" && w.clock > 9', 40, 200, 80, 10, 'fore'], ['breaking', 'w.mode === "dead" && sim.time - w.sunkAt > 3.5', 80, 260, 80, 0, 'core'], ['sinking', 'w.mode === "dead" && sim.time - w.sunkAt > 7', 80, 260, 80, 0], ['oil', 'w.settled', 80, 300, 110, 0],
       ].flatMap(([name, ...v]) => [DIVER_FIGHT(...v), { shot: name }]),
+    ],
+  },
+  fort: {
+    describe: 'the sky fortress of both navies, its look (no sector has it yet): whole, at work with all its doors open, from below with its beam lit, one fan out, two out and its core bare, and breaking up (BIOMES=city,lava,gas, default the city; add --gpu)',
+    steps: ({ side }) => [
+      ...launchRun(side, 8), ...invincible,
+      ...(process.env.BIOMES?.split(',') ?? ['city']).flatMap((biome) => [...(biome === 'gas' ? GAS_KEY : SURFACE(biome)), CALM, { settle: 1 }, ...['hegemony', 'compact'].flatMap((navy) => [
+        ['whole', '', 5, 35, 330, 90], ['side', '', 1, 90, 330, 20], ['work', 'w.launching = w.hatches = w.rockets.open = true; w.lit.guns = w.lit.flak = 1', 3, 24, 260, 70],
+        ['below', 'w.launching = w.hatches = w.rockets.open = false; w.lit.beam = 1', 3, 60, 230, -170], ['one', 'w.lose(0)', 2.5, -60, 280, 80],
+        ['two', 'w.lose(1); w.fighters = 0; w.left = 0.6', 11, -70, 300, -10], ['core', 'w.left = 0.2', 1, 150, 230, -150, -75], ['breaking', 'w.die()', 3.4, -40, 420, 60],
+      ].flatMap(([name, ...v]) => [FORT_SEEN(navy, ...v), { shot: `${biome}-${navy}-${name}` }]))]),
     ],
   },
   keepfight: {

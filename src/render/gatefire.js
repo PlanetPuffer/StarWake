@@ -3,7 +3,7 @@
 // them for one fire, a sheet thins out within NEAR of the eye, and nothing is made once it stands. A fire is lit by naming it in
 // the Gate's `ai.fire`. Its sparks, and the light where it comes from, are one more draw for all of them.
 import * as THREE from 'three';
-import { FIRE, SHEETS, barrelMid, barrelReach, slotAt } from '../sim/gateshapes.js';
+import { FIRE, RIVERS, SHEETS, WAR_DEEP, barrelMid, barrelReach, slotAt } from '../sim/gateshapes.js';
 import { createRng } from '../core/rng.js';
 import { clamp, ease } from '../gen/warships/gate/rig.js';
 import { glowTexture } from './textures.js';
@@ -11,7 +11,7 @@ import { glowTexture } from './textures.js';
 const NEAR = 60;        // a sheet is seen through this near to the eye
 const SIZE = 256;       // the noise's width in pixels
 const AT_ONCE = 2;      // fires of one kind burning at once, at most
-const HUES = Object.freeze({ wall: 0xff6a26, slot: 0xff5a22, hollow: 0x62e63c, filled: 0xff6a26 }); // green: you may be inside; orange: you may not
+const HUES = Object.freeze({ wall: 0xff6a26, arms: 0x62e63c, lid: 0xff6a26, face: 0xff6a26, war: 0xff7a2a, slot: 0xff5a22, hollow: 0x62e63c, filled: 0xff6a26 }); // green: you may be inside; orange: you may not
 
 /** A noise that repeats, 0 to 1, in two grains: red the slow one, green the fine. */
 function grain() {
@@ -51,8 +51,8 @@ void main() {
 
 /** The sheet `spec` of gateshapes.js, to be laid. */
 function sheetOf(spec, map, hue) {
-  const { cols, rows, core, lay } = spec, n = cols * rows, place = new Float32Array(n * 3), out = new Float32Array(n * 3), heat = new Float32Array(n), flow = new Float32Array(n * 2), index = [];
-  for (let r = 0; r + 1 < rows; r++) for (let c = 0; c + 1 < cols; c++) { const a = r * cols + c; index.push(a, a + cols, a + 1, a + 1, a + cols, a + cols + 1); }
+  const { cols, rows, core, strip, lay } = spec, n = cols * rows, place = new Float32Array(n * 3), out = new Float32Array(n * 3), heat = new Float32Array(n), flow = new Float32Array(n * 2), index = [];
+  for (let r = 0; r + 1 < rows; r++) for (let c = 0; c + 1 < cols; c++) { if (strip && c % strip === strip - 1) continue; const a = r * cols + c; index.push(a, a + cols, a + 1, a + 1, a + cols, a + cols + 1); }
   const geometry = new THREE.BufferGeometry(), live = (a, w) => new THREE.BufferAttribute(a, w).setUsage(THREE.DynamicDrawUsage), at = { position: live(place, 3), normal: live(out, 3), heat: live(heat, 1), flow: live(flow, 2) };
   for (const k in at) geometry.setAttribute(k, at[k]);
   geometry.setIndex(index);
@@ -61,9 +61,9 @@ function sheetOf(spec, map, hue) {
   Object.assign(mesh, { frustumCulled: false, visible: false, matrixAutoUpdate: true, renderOrder: 3 });
   return {
     mesh,
-    lay(t) {
+    lay(t, fire) {
       for (let r = 0, i = 0; r < rows; r++) for (let c = 0; c < cols; c++, i++) {
-        lay(c / (cols - 1), r / (rows - 1), t, p);
+        lay(c / (cols - 1), r / (rows - 1), t, p, fire);
         place[3 * i] = p[0]; place[3 * i + 1] = p[1]; place[3 * i + 2] = p[2]; heat[i] = p[3]; flow[2 * i] = p[4]; flow[2 * i + 1] = p[5];
       }
       if (core) for (let r = 0, i = 0; r < rows; r++) for (let c = 0; c < cols; c++, i++) { // out from the middle of its row: its first corner and the one across it
@@ -79,24 +79,43 @@ function sheetOf(spec, map, hue) {
 
 // ---------- its sparks ----------
 
-const MOTES = 560;      // sparks and glows of every fire at once, at most
-const GOLD = new THREE.Color(0xffa840), LIME = new THREE.Color(0xb6f258), WHITE = new THREE.Color(0xfff0d0), ORANGE = new THREE.Color(HUES.filled);
+const MOTES = 900;      // sparks and glows of every fire at once, at most
+const GOLD = new THREE.Color(0xffa840), LIME = new THREE.Color(0xb6f258), ICE = new THREE.Color(0x8cc4ff), WHITE = new THREE.Color(0xfff0d0), ORANGE = new THREE.Color(HUES.filled);
 /** Chance's own table: number `k` of spark `i`, the same every time. */
 const CHANCE = (() => { const rng = createRng(43); return Float32Array.from({ length: 4096 }, () => rng.range(0, 1)); })();
 const chance = (i, k) => CHANCE[(i * 13 + k * 977) & 4095];
 
 const _o = [0, 0, 0, 0, 0, 0], _m = [0, 0], _r = [0, 0], _s = {};
 /** `n` sparks thrown off sheet `sheet` as it streams, `rate` of its length a second, as far as `out` off it. */
-function strewn(put, sheet, t, n, rate, out, hue, k) {
+function strewn(put, sheet, t, n, rate, out, hue, k, fire) {
   for (let i = 0; i < n; i++) {
-    sheet.lay(chance(i, 1), (chance(i, 2) + t * rate * (0.6 + 0.8 * chance(i, 3))) % 1, t, _o);
+    sheet.lay(chance(i, 1), (chance(i, 2) + t * rate * (0.6 + 0.8 * chance(i, 3))) % 1, t, _o, fire);
     if (_o[3] > 0) put(_o[0] + (chance(i, 4) - 0.5) * out, _o[1] + (chance(i, 5) - 0.5) * out, _o[2] + (chance(i, 6) - 0.2) * out, 3 + 3 * chance(i, 7), hue, k * (0.5 + 0.5 * Math.sin(t * 9 + i) ** 2));
   }
 }
 /** What flies off each fire at second `t` of it, and burns where it comes from: `put(x, y, z, half its width, colour, how bright)`, in the fire's own frame. */
 const SPARKS = {
   wall(put, t) { strewn(put, SHEETS.wall[0], t, 240, 0.25, 110, GOLD, 3); },
-  hollow(put, t) { strewn(put, SHEETS.hollow[0], t, 170, 0.7, 60, LIME, 2.4); },
+  arms(put, t) { for (const s of SHEETS.arms) strewn(put, s, t, 110, 0.5, 60, LIME, 2.4); },
+  lid(put, t, fire) {
+    const f = FIRE.lid, g = clamp(t / 0.3) * (1 - ease((t - f.warns) / 0.4)), fell = ease(t / f.warns); // rings of light fall from its rim, all round you, as far as its hem will
+    if (g > 0) for (let q = 0; q < 6; q++) { const down = fell * (q / 5); for (let i = 0; i < 40; i++) { const a = (i / 40) * 2 * Math.PI; put(Math.cos(a) * f.r, Math.sin(a) * f.r, -f.from - ((fire?.deep ?? f.deep) - f.from) * down, 8, GOLD, 2.2 * g); } }
+    if (t >= f.warns) strewn(put, SHEETS.lid[0], t, 240, 0.4, 70, GOLD, 2.6, fire);
+  },
+  face(put, t, fire) { strewn(put, SHEETS.face[0], t, 150, 0.6, 90, GOLD, 3, fire); },
+  war(put, t, fire) { // the two banks of each river, from ship to ship, their lights running the way it will; and then what they fire
+    const f = FIRE.war, k = clamp(t / 0.4) * (1 - ease((t - f.warns) / 0.3));
+    RIVERS.forEach((w, n) => {
+      if (fire.rivers && !fire.rivers[n]) return;
+      if (k > 0) for (let i = 0; i < 90; i++) { const d = w.long * (((i >> 1) / 45 + t * 0.25) % 1), off = (i % 2 ? 1 : -1) * f.half; put(w.ax + w.x * d + w.nx * off, w.ay + w.y * d + w.ny * off, -WAR_DEEP, 11, n === 1 ? ICE : GOLD, 2.6 * k); }
+      else strewn(put, SHEETS.war[n], t, 60, 0.9, 40, n === 1 ? ICE : GOLD, 3, fire);
+    });
+  },
+  hollow(put, t) {
+    const h = FIRE.hollow, g = clamp(t / h.warns) * (1 - ease((t - h.warns) / 0.3)); // rings of light where it will be
+    if (g > 0) for (let q = 0; q < 9; q++) { barrelMid(150 + 270 * q, t + h.sways, _m); for (let i = 0; i < 40; i++) { const a = (i / 40) * 2 * Math.PI; put(_m[0] + Math.cos(a) * h.r, _m[1] + Math.sin(a) * h.r, -150 - 270 * q, 5, LIME, 1.5 * g); } }
+    if (t < h.warns) return;
+    strewn(put, SHEETS.hollow[0], t, 170, 0.7, 60, LIME, 2.4); },
   filled(put, t) {
     const f = FIRE.filled, full = ease(t / (f.warns - 0.25)) * (1 - ease((t - f.warns - f.comes - f.stands) / 0.4)), flicker = 0.88 + 0.12 * Math.sin(t * 31) * Math.sin(t * 17);
     put(0, 0, -240, 460 * full, ORANGE, 1.5 * full * flicker); // the hole fills with light before it burns, and spills over
@@ -111,7 +130,8 @@ const SPARKS = {
     if (_r[1] > 0 && _r[1] < f.long) { barrelMid(_r[1], t + f.sways, _m); put(_m[0], _m[1], -_r[1], 420, ORANGE, 0.8); } // its head
   },
   slot(put, t) { // the bursts its floor and its ceiling are made of, each a place of its own, over and over
-    const f = FIRE.slot, s = slotAt(t, _s), long = 0.62, k = 1 - ease((t - f.ends + 0.4) / 0.4), c = Math.cos(s.roll), q = Math.sin(s.roll);
+    const f = FIRE.slot, s = slotAt(t, _s), long = 0.62, k = 1 - ease((t - f.ends + 0.4) / 0.4), c = Math.cos(s.roll), q = Math.sin(s.roll), g = clamp(t / 0.4) * (1 - ease((t - f.warns - 0.2) / 0.3));
+    if (g > 0) for (const side of [1, -1]) for (let i = -4; i <= 4; i++) for (let n = 0; n < 24; n++) { const x = i * 170, y = side * s.high; put(x * c - y * q, x * q + y * c, -f.from - 72 * n, 8, ORANGE, 2.6 * g); } // two flat grids, where it will be
     for (let i = 0; i < 90; i++) {
       const start = f.warns + 0.55 * chance(i, 1), n = Math.floor((t - start) / long);
       if (n < 0) continue;
@@ -149,7 +169,7 @@ function createMotes() {
   return {
     mesh,
     begin() { n = 0; },
-    of(f, t) { fire = f; SPARKS[f.kind](put, t); },
+    of(f, t) { fire = f; SPARKS[f.kind](put, t, f); },
     end() { geometry.instanceCount = n; mesh.visible = n > 0; if (n) at.needsUpdate = hue.needsUpdate = true; },
     dispose() { geometry.dispose(); material.dispose(); },
   };
@@ -157,7 +177,7 @@ function createMotes() {
 
 /** The Gate's fires, in `group`'s frame, which is the world's. */
 export function createGateFire(group) {
-  const map = grain(), pools = Object.fromEntries(Object.entries(SHEETS).map(([kind, specs]) => [kind, Array.from({ length: AT_ONCE }, () => specs.map((s) => sheetOf(s, map, HUES[kind])))])), used = {};
+  const map = grain(), pools = Object.fromEntries(Object.entries(SHEETS).map(([kind, specs]) => [kind, Array.from({ length: AT_ONCE }, () => specs.map((s) => sheetOf(s, map, s.hue ?? HUES[kind])))])), used = {};
   const all = Object.values(pools).flat(2);
   const motes = createMotes();
   for (const s of [...all, motes]) group.add(s.mesh);
@@ -172,7 +192,7 @@ export function createGateFire(group) {
         if (!set || t - late <= 0) continue;
         motes.of(f, t - late);
         for (const s of set) {
-          s.lay(t - late);
+          s.lay(t - late, f);
           s.mesh.position.copy(at);
           s.mesh.quaternion.copy(turn);
           s.mesh.visible = true;

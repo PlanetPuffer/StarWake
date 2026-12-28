@@ -313,8 +313,8 @@ const ENTRIES = {
     tip: 'Its hull is armoured while a frame of launch doors stands, and a frame can be hurt only while it is open. Its turrets can be broken at any time. A frame blown with missiles still in it tears far more off than an empty one. Boost across a wave, or shoot or flare it. Shoot a torpedo while it is still by the ship: it goes off in its own hull. Leave the red lane before the rockets come.',
   },
   devilfish: {
-    name: 'Devilfish', description: "A great horned ray of the Bloom's that wheels round you and never stops: over your back, down and about, back beneath you and out again. Guns line the front of its wings, its horns shut on what it passes, and the eye at the end of its tail burns whoever sits behind it. Hurt, it comes up from under you and draws fire round you, and it rolls on its side to shut the whole of itself on you.",
-    tip: 'Its hull can be hurt from first to last, and nothing of it has to go first. Every attack shows on its body before it comes, and none needs your boost to get out of. Its two horns, its outer wings and its tail can each be shot off, and take their attacks with them. After its great move its joints stand open: hit it then.',
+    name: 'Devilfish', description: "A great horned ray of the Bloom's that wheels round you and never stops: over your back, down and about, back beneath you and out again. Guns line the front of its wings, its horns shut on what it passes with a web of light between them, missiles leave its wings now and then, and the eye at the end of its tail burns whoever sits behind it. Hurt, it comes up from under you and draws fire round you, and it rolls on its side to shut the whole of itself on you.",
+    tip: 'Its hull can be hurt from first to last, and nothing of it has to go first. Every attack shows on its body before it comes, and none needs your boost to get out of. Its two horns, its outer wings and its tail can each be shot off, and take their attacks with them. With a horn gone there is no web between them. Get out of its ring of fire and it gives it up at once. After its great move its joints stand open: hit it then.',
   },
   rayhorn: { name: 'Horn', description: "One of a Devilfish's two." },
   raywing: { name: 'Outer wing', description: "One of a Devilfish's two, four guns along the front of it. Without it, it turns wide that way." },
@@ -326,6 +326,10 @@ const ENTRIES = {
   organ: {
     name: 'Organ', description: "A Hegemony fort that fights with sound. It stands off from you with a bank of great horns to you, and the sound they throw goes past shields and bites the hull; the satellites in its berths sound with them. Its turrets fire one after another. Hurt, it lets its satellites go, and they sound at you from the sides. At half its hull, its keel opens and sends out guards five at a time, and a sound that passes over a guard sets it firing twice as fast.",
     tip: 'Its horns shake for a second before each sound: climb, dive or turn away, out of the line they point down. Sound comes at whoever they face, your squadron too. Shoot the satellites, in their berths or loose: each one gone leaves fewer sounds. Once its keel is open, fire in there does more. Shoot its guards down as they come: no more come while two of them fly.',
+  },
+  greatgate: { // (not in the catalogue, encounters.js, till its fight is in a run)
+    name: 'The Gate', description: 'A ring of the Bloom\'s that has swallowed three warships and fires their guns as its own. It turns its face to you, and its great fires come from its rim, its hole and its ships.',
+    tip: 'Its great fires go past your shield: a fifth of every hit burns the hull, however full the shield is. Each shows before it burns, and each has a way out of it.',
   },
   organgun: { name: 'Bolt turret', description: "One of an Organ's. They fire in turns, one bolt at a time, at whoever is on their side of the hull." },
   organsat: { name: 'Horn satellite', description: "One of an Organ's six, a horn with a small cannon. In its berth it sounds with the great horns; let go, it flies round you, shakes, and sounds by itself. Destroying one leaves the rest sounding less often." },

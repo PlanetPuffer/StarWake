@@ -1,11 +1,11 @@
 // A film of the built game, from a file that holds only its scenes (see kit.js for what they are made of), on the GPU,
 // your ship flown by the scenes, no port used and no save touched. Needs ffmpeg for a film.
 //
-//   npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--html x.html]
+//   npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--mb n] [--html x.html]
 //
 // <name>: a file of scripts/film/scenes. Writes `<name>.mp4`
 // (1280x720, 60 fps, under 20 MB) and `<name>-frames.jpg`, 20 of its frames. `--stills`: no film but `<name>-stills.jpg`, three pictures a scene:
-// look at that before filming. `--only`: those scenes. `--html`: another build. Any other `--key value` goes to the
+// look at that before filming. `--only`: those scenes. `--mb`: about how large the film is to be (18). `--html`: another build. Any other `--key value` goes to the
 // scene file, which says what it takes.
 //
 // A Chrome that stalls or crashes is ended and its scene filmed again in a fresh one; twice, and the run ends with the
@@ -80,7 +80,7 @@ async function main(argv) {
         done = to;
       }
     } else {
-      const writer = reel(parts[i], rateFor(seconds));
+      const writer = reel(parts[i], rateFor(seconds, Number(opts.mb) || undefined));
       writers.add(writer);
       try {
         for (let k = 0; k < frames; k++) await writer.frame(await within(LIMIT.frame, 'a frame', shot(k, k + 1)));

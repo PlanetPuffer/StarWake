@@ -3,12 +3,13 @@
 // at the mouths of its wings' guns, that drawn into the eye of its tail, the light under you before it breaches and the bar where it will come through, and its noose, a
 // wall of fire. Its guns' bolts are the game's own (effects.js); what is lit on it is devilfishview.js's.
 import * as THREE from 'three';
-import { EYE, placeOf } from '../gen/warships/devilfishrig.js';
-import { RAY, gunsOf, hornMuzzle, lanceLine, portPoint, shearLine, tipPoint } from '../sim/devilfishattacks.js';
+import { EYE, STUDS, placeOf } from '../gen/warships/devilfishrig.js';
+import { RAY, gunsOf, hornMuzzle, inWeb, lampPoint, lanceLine, portPoint, shearLine, tipPoint, webOf } from '../sim/devilfishattacks.js';
 import { burner } from '../sim/devilfishmind.js';
 
-const FIRE = new THREE.Color(0xff6a3a), AMBER = new THREE.Color(0xff9a3c), HOT = new THREE.Color(0xffd9a0);
-const BEAMS = 3, GLOWS = 40, SPARKS = 14, ROUND = 96;
+// What burns is the green of its lamps, pale at its heart; what only warns of it, off its body, is plum.
+const FIRE = new THREE.Color(0xb6f258), HOT = new THREE.Color(0xf0ffd0), WARNS = new THREE.Color(0xff5cc0);
+const BEAMS = 3 + STUDS.length, GLOWS = 72, SPARKS = 14, ROUND = 96;
 const MOUTH = 13;        // how wide a lit gun's glow is
 const DRAWN = 0.9;       // a beam is drawn this share of its half-width…
 const LIGHTS = 0.08, DIES = 0.12; // …and comes on, and goes, over this long
@@ -35,7 +36,7 @@ void main() {
   vec2 cell = vec2(floor(atan(vP.y, vP.x) * 2.4), floor(run * 1.4));
   float along = fract(run * 1.4), spark = step(0.8, h(cell)) * smoothstep(0.0, 0.2, along) * (1.0 - smoothstep(0.3, 0.9, along)) * (1.0 - smoothstep(0.5, 1.0, off));
   float fade = (1.0 - smoothstep(vShot.y * 0.6, vShot.y, vP.z)) * smoothstep(8.0, 90.0, length(vAt)); // thin by your eye: it passes you, and must not blind you
-  gl_FragColor = vec4((uTone * (skin * beat * 0.8 + spark * 1.3) + vec3(1.7, 1.35, 0.95) * heart) * vShot.x * fade, 1.0);
+  gl_FragColor = vec4((uTone * (skin * beat * 0.8 + spark * 1.3) + vec3(1.4, 1.7, 1.0) * heart) * vShot.x * fade, 1.0);
 }`;
 // A round glow, always facing you.
 // A glow, thin where it is so near the eye that it would fill the view.
@@ -56,11 +57,14 @@ void main() {
   float up = abs(vAt.y), flame = n(vec2(vLong / 26.0, vAt.y * 1.6 - uTime * 2.4)) * 0.6 + n(vec2(vLong / 8.0, vAt.y * 3.0 - uTime * 4.0)) * 0.4;
   float body = smoothstep(0.25, 0.8, flame) * (1.0 - smoothstep(0.35, 1.0, up)), heart = 1.0 - smoothstep(0.03, 0.14, up);
   float ends = 0.35 + 0.65 * smoothstep(0.0, 0.03, vAt.x);
-  gl_FragColor = vec4((uTone * (0.22 * (1.0 - up) + 1.1 * body) + vec3(1.7, 1.3, 0.8) * heart) * ends * uShow, 1.0);
+  gl_FragColor = vec4((uTone * (0.22 * (1.0 - up) + 1.1 * body) + vec3(1.4, 1.7, 0.85) * heart) * ends * uShow, 1.0);
 }`;
 
 const _from = new THREE.Vector3(), _to = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3(), _tone = new THREE.Color();
 const _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _m = new THREE.Matrix4(), Z = new THREE.Vector3(0, 0, 1);
+
+/** How bright its web burns for one who is in it: they look along it, all of it at once, and must still see what they do. */
+const IN_WEB = 0.3;
 
 /** Under `scene`: `sync(sim, time, poseOf, lines)` each frame, between `lines`' begin and end. */
 export function createRayLight(scene) {
@@ -81,7 +85,7 @@ export function createRayLight(scene) {
   const glows = show(new THREE.Mesh(card, additive({ vertexShader: GLOW_VERTEX, fragmentShader: GLOW_FRAGMENT })), 'ray glows');
 
   const strip = new THREE.PlaneGeometry(1, 2, ROUND, 1).translate(0.5, 0, 0);
-  const wall = show(new THREE.Mesh(strip, additive({ side: THREE.DoubleSide, uniforms: { uTime, uTone: { value: AMBER }, uShow: { value: 0 }, uRing: { value: new THREE.Vector4(1, 1, 0, 0) }, uDrawn: { value: new THREE.Vector3() } }, vertexShader: WALL_VERTEX, fragmentShader: WALL_FRAGMENT })), 'ray noose');
+  const wall = show(new THREE.Mesh(strip, additive({ side: THREE.DoubleSide, uniforms: { uTime, uTone: { value: FIRE }, uShow: { value: 0 }, uRing: { value: new THREE.Vector4(1, 1, 0, 0) }, uDrawn: { value: new THREE.Vector3() } }, vertexShader: WALL_VERTEX, fragmentShader: WALL_FRAGMENT })), 'ray noose');
 
   let nBeams = 0, nGlows = 0;
   const glow = (p, r, color, k) => {
@@ -89,26 +93,49 @@ export function createRayLight(scene) {
     at.setXYZW(nGlows, p.x, p.y, p.z, r);
     tone.setXYZ(nGlows++, color.r * k, color.g * k, color.b * k);
   };
-  const burn = (from, to, long, width, k) => {
-    if (nBeams >= BEAMS || k <= 0) return;
-    _d.copy(to).sub(from).normalize();
-    const reach = long ?? from.distanceTo(to);
-    beams.setMatrixAt(nBeams, _m.compose(from, _q.setFromUnitVectors(Z, _d), _s.set(width, width, reach)));
+  /** A rod of its fire, `reach` long, toward `to`. */
+  const strand = (from, to, width, k, reach = from.distanceTo(to)) => {
+    if (nBeams >= BEAMS) return;
+    beams.setMatrixAt(nBeams, _m.compose(from, _q.setFromUnitVectors(Z, _d.copy(to).sub(from).normalize()), _s.set(width, width, reach)));
     shot.setXY(nBeams++, k, reach);
-    glow(from, width * 5, AMBER, 1.1 * k);
+  };
+  const burn = (from, to, long, width, k) => {
+    if (k <= 0) return;
+    strand(from, to, width, k, long ?? undefined);
+    glow(from, width * 5, FIRE, 1.1 * k);
     glow(from, width * 2.2, HOT, 1.6 * k);
   };
   /** A thing drawn in to the eye from all round it, as it fills. */
   const gather = (p, k, time, lines) => {
-    glow(p, 14 + 26 * k, AMBER, 0.9 * k);
+    glow(p, 14 + 26 * k, WARNS, 0.9 * k);
     glow(p, 6 + 8 * k, HOT, 1.6 * k);
     for (let i = 0; i < SPARKS; i++) {
       const u = (time * 1.7 + i / SPARKS) % 1, y = 1 - (2 * (i + 0.5)) / SPARKS, r = Math.sqrt(1 - y * y), a = i * 2.4;
       _d.set(Math.cos(a) * r, y, Math.sin(a) * r);
-      lines.add(_a.copy(p).addScaledVector(_d, 44 * (1 - u)), _b.copy(p).addScaledVector(_d, 51 * (1 - u)), _tone.copy(AMBER).multiplyScalar(1.2 * k * u), 0.45);
+      lines.add(_a.copy(p).addScaledVector(_d, 44 * (1 - u)), _b.copy(p).addScaledVector(_d, 51 * (1 - u)), _tone.copy(WARNS).multiplyScalar(1.2 * k * u), 0.45);
     }
   };
-  const aim = (from, to, lines, k) => lines.add(from, to, _tone.copy(FIRE).multiplyScalar(0.8 * k), 0.4);
+  const aim = (from, to, lines, k) => lines.add(from, to, _tone.copy(WARNS).multiplyScalar(k), 0.45);
+
+  /** The lamps down the inside of its horns: lit pair by pair from the root as they open, and as they shut joined across the gap, one pair after another, into a web. */
+  const weave = (boss, it, you, lines) => {
+    const { act } = boss.ai, tells = act?.what === 'horns' && act.mode === 'tell', web = webOf(boss), n = STUDS.length, dim = web && !boss.ai.caught && inWeb(it, you) ? IN_WEB : 1;
+    if (!tells && !web) return;
+    for (let i = 0; i < n; i++) {
+      const joined = web && i < web.lit, k = tells ? ease(act.t, (0.6 * RAY.horns.tell * i) / n, (0.6 * RAY.horns.tell * i) / n + 0.25) : dim * web.k;
+      for (let s = 1; s >= -1; s -= 2) {
+        if (s > 0 ? boss.ai.lost.hornR : boss.ai.lost.hornL) continue;
+        glow(lampPoint(it, s, i, _from), joined ? 7 : 9 + 5 * k, FIRE, (joined ? 0.5 : 1.2) * k);
+        glow(_from, 4, HOT, (joined ? 0.8 : 1.4) * k);
+      }
+      if (!joined || k < 0.02) continue;
+      strand(lampPoint(it, 1, i, _from), lampPoint(it, -1, i, _to), 1.6, 0.4 * k);
+      if (i + 1 >= web.lit) continue;
+      _tone.copy(FIRE).multiplyScalar(0.8 * k);
+      lines.add(_from, lampPoint(it, -1, i + 1, _a), _tone, 0.7, 30);
+      lines.add(_to, lampPoint(it, 1, i + 1, _a), _tone, 0.7, 30);
+    }
+  };
 
   return {
     sync(sim, time, poseOf, lines) {
@@ -116,7 +143,7 @@ export function createRayLight(scene) {
       wall.visible = false;
       uTime.value = time % 1000;
       const boss = sim.boss?.role === 'devilfish' && sim.boss.alive ? sim.boss : null;
-      if (boss) this.draw(boss, time, poseOf(boss), poseOf, lines);
+      if (boss) this.draw(boss, time, poseOf(boss), poseOf, lines, poseOf(sim.player).position);
       beams.count = nBeams;
       card.instanceCount = nGlows;
       beams.visible = nBeams > 0;
@@ -124,7 +151,7 @@ export function createRayLight(scene) {
       if (nBeams > 0) beams.instanceMatrix.needsUpdate = shot.needsUpdate = true;
       if (nGlows > 0) at.needsUpdate = tone.needsUpdate = true;
     },
-    draw(boss, time, pose, poseOf, lines) {
+    draw(boss, time, pose, poseOf, lines, you) {
       const { act, noose, lit } = boss.ai, it = { ai: boss.ai, flight: pose }; // it as it is drawn, between the sim's steps
       if (noose) {
         const u = wall.material.uniforms, spec = RAY.noose;
@@ -132,15 +159,16 @@ export function createRayLight(scene) {
         wall.position.copy(noose.at);
         u.uRing.value.set(noose.radius, spec.high * 1.35, 0, 0);
         u.uDrawn.value.set(noose.from, noose.side, noose.swept);
-        u.uShow.value = noose.shut === null ? 1 : 1 + 0.5 * clamp01(noose.shut / spec.tight);
+        u.uShow.value = (noose.shut === null ? 1 : 1 + 0.5 * clamp01(noose.shut / spec.tight)) * (1 - clamp01((noose.dies ?? 0) / spec.dies)); // broken off, it dies
       }
       for (let s = 1; s >= -1; s -= 2) for (let i = gunsOf(boss, s) - 1; i >= 0; i--) { // each of its guns as it lights: which, and in what order, is read from far off
         const k = lit.ports[s > 0 ? i : i + 7];
         if (k < 0.02) continue;
         portPoint(it, s, i, _from);
-        glow(_from, MOUTH * (0.7 + 0.6 * k), AMBER, 1.1 * k);
+        glow(_from, MOUTH * (0.7 + 0.6 * k), FIRE, 1.1 * k);
         glow(_from, 0.4 * MOUTH, HOT, 1.6 * k);
       }
+      weave(boss, it, you, lines);
       if (!act || act.mode === 'set') return;
       const spec = RAY[act.what], doing = act.mode === 'do', { t } = act, telling = doing ? 1 : ease(t, 0, 0.8 * spec.tell);
       switch (act.what) {
@@ -162,7 +190,7 @@ export function createRayLight(scene) {
           for (let s = 1; s >= -1; s -= 2) {
             if (s > 0 ? boss.ai.lost.hornR : boss.ai.lost.hornL) continue;
             if (!doing) {
-              glow(hornMuzzle(it, s, _from), 16, AMBER, telling);
+              glow(hornMuzzle(it, s, _from), 16, WARNS, telling);
               if (!act.ghost) continue;
               shearLine(it, act, s, _from, _to);
               aim(_from, _to, lines, ease(t, spec.fix, spec.fix + 0.3));
@@ -177,25 +205,25 @@ export function createRayLight(scene) {
           if (!doing) { // on your belly still, however you lie and wherever you go
             const { position, quaternion } = poseOf(act.who);
             _a.set(0, -7, 0).applyQuaternion(quaternion).add(position);
-            glow(_a, 11 + 7 * telling, AMBER, 1.1 * telling);
+            glow(_a, 9 + 5 * telling, WARNS, 0.8 * telling);
             break;
           }
           const half = boss.ai.lost.hornR && boss.ai.lost.hornL ? spec.bare : spec.half, k = 0.6 + 0.4 * Math.sin(time * 26);
           _from.copy(act.place).addScaledVector(act.bar, -half);
           _to.copy(act.place).addScaledVector(act.bar, half);
-          lines.add(_from, _to, _tone.copy(AMBER).multiplyScalar(0.45 + 0.25 * k), 1.6, 60); // (you are upon it: any brighter and it is all you see)
+          lines.add(_from, _to, _tone.copy(WARNS).multiplyScalar(0.4 + 0.2 * k), 1.6, 60); // (you are upon it: any brighter and it is all you see)
           lines.add(_from, _to, _tone.copy(HOT).multiplyScalar(0.7 + 0.3 * k), 0.5, 60);
           break;
         }
         case 'noose': {
           const s = burner(boss);
           tipPoint(it, s, _from);
-          glow(_from, 30, AMBER, telling);
+          glow(_from, 30, FIRE, telling);
           glow(_from, 11, HOT, 1.3 * telling);
-          if (noose) { // its fire runs from its wing tip to the line it leaves
+          if (noose?.dies === null) { // its fire runs from its wing tip to the line it leaves
             const a = noose.from + noose.side * noose.swept;
             _to.set(Math.sin(a) * noose.radius, 0, Math.cos(a) * noose.radius).add(noose.at);
-            lines.add(_from, _to, _tone.copy(AMBER).multiplyScalar(1.4), 1.2);
+            lines.add(_from, _to, _tone.copy(FIRE).multiplyScalar(1.4), 1.2);
           }
           break;
         }

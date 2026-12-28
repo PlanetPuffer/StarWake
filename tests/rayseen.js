@@ -31,7 +31,7 @@ function signOf(ship, act) {
   const horns = [1, -1].filter((s) => !(s > 0 ? lost.hornR : lost.hornL)).map((s) => ['fore', POINT, s, false]);
   switch (act.what) {
     case 'ripple': return guns(act.mode === 'do' && act.t > RAY.ripple.second - 0.4 ? -act.side : act.side);
-    case 'drill': return [...guns(1, GUNS.length - 3), ...guns(-1, GUNS.length - 3)];
+    case 'drill': return [1, -1].flatMap((s) => guns(s, gunsOf(ship, s) - (gunsOf(ship, s) < GUNS.length ? 1 : RAY.drill.guns))); // (of a torn wing, the one it has left lit)
     case 'cross': return [...guns(1), ...guns(-1)];
     case 'horns': case 'shears': return horns;
     case 'lance': case 'whip': return [['head', EYE, 0, false]];
@@ -52,7 +52,7 @@ function bodyPoints(ship) {
   return list;
 }
 
-/** One look at `ship` with attack `act` from the eye as it stands: { off, body, wide, sign, fire (null: none in the air) }. */
+/** One look at `ship` with attack `act` from the eye as it stands: { off, body, wide, sign, fire (null: none in the air), there: whether the middle of it is on the screen }. */
 function look(sim, ship, act) {
   const you = sim.player.flight.position, points = bodyPoints(ship);
   let seen = 0;
@@ -71,14 +71,14 @@ function look(sim, ship, act) {
     bolts++;
     if (inside(onScreen(_p.copy(b.pos)))) there++;
   });
-  return { off: ship.flight.position.distanceTo(you), body: seen / points.length, wide: box.isEmpty() ? 0 : box.getSize(_flat).length() / 2, sign: lit, fire: bolts ? there / bolts : null };
+  return { off: ship.flight.position.distanceTo(you), body: seen / points.length, wide: box.isEmpty() ? 0 : box.getSize(_flat).length() / 2, sign: lit, fire: bolts ? there / bolts : null, there: inside(onScreen(_p.copy(ship.flight.position))) };
 }
 export const reads = (s) => s.body >= READS.body && s.sign >= READS.sign && s.wide >= READS.least && s.wide <= READS.most;
 
 const EVERY = 3; // steps from one look to the next
-/** Watches a fight: `watch(sim)` after each step; `done()`: every attack of its at you, `{ what, tell: [looks], does: [looks] }`. */
-export function seenBy() {
-  const rig = createChaseRig(), all = new Map();
+/** Watches a fight: `watch(sim)` after each step (`marked(sim, camera)`: asked at each look at its horns' sign as they come again, and kept as `mark`); `done()`: every attack of its at you, each time its horns come again one of its own: `{ what, again (how many times they had missed), tell: [looks], does: [looks] }`. */
+export function seenBy(marked = null) {
+  const rig = createChaseRig(), now = new WeakMap(), all = [];
   let k = 0;
   return {
     watch(sim) {
@@ -89,20 +89,26 @@ export function seenBy() {
       const { act, over } = ship.ai;
       for (const a of [act, over]) {
         if (!a || a.mode === 'set' || a.who !== sim.player) continue;
-        if (!all.has(a)) all.set(a, { what: a.what, tell: [], does: [] });
-        all.get(a)[a.mode === 'tell' ? 'tell' : 'does'].push(look(sim, ship, a));
+        const again = a.missed ?? 0;
+        if (now.get(a)?.again !== again) { // its horns' next sign is one of its own
+          now.set(a, { what: a.what, again, tell: [], does: [] });
+          all.push(now.get(a));
+        }
+        const tells = a.mode === 'tell', seen = look(sim, ship, a);
+        if (marked && tells && again) seen.mark = marked(sim, camera);
+        now.get(a)[tells ? 'tell' : 'does'].push(seen);
       }
     },
-    done: () => [...all.values()],
+    done: () => all,
   };
 }
 const median = (list, f) => (list.length ? list.map(f).sort((a, b) => a - b)[list.length >> 1] : NaN);
 const mean = (list, f) => (list.length ? list.reduce((n, x) => n + f(x), 0) / list.length : NaN);
-/** Of `attacks` (as `done` has them) of one kind: what is seen of the sign and of the fire, each `{ n, reads (the share of them that read for half the time or more), off and wide (the middle one of all looks), body, sign, fire (shares, their mean) }`. */
+/** Of `attacks` (as `done` has them) of one kind: what is seen of the sign and of the fire, each `{ n, reads (the share of them that read for half the time or more), off and wide (the middle one of all looks), body, sign, fire (shares, their mean), begins (the share of them with the middle of it on the screen as they begin) and there (of all looks) }`. */
 export function summed(attacks) {
   const of = (key) => {
     const list = attacks.map((a) => a[key]).filter((l) => l.length), every = list.flat(), fired = every.filter((s) => s.fire !== null);
-    return { n: list.length, reads: mean(list, (l) => (mean(l, (s) => (reads(s) ? 1 : 0)) >= 0.5 ? 1 : 0)), off: median(every, (s) => s.off), wide: median(every, (s) => s.wide), body: mean(every, (s) => s.body), sign: mean(every, (s) => s.sign), fire: mean(fired, (s) => s.fire) };
+    return { n: list.length, reads: mean(list, (l) => (mean(l, (s) => (reads(s) ? 1 : 0)) >= 0.5 ? 1 : 0)), off: median(every, (s) => s.off), wide: median(every, (s) => s.wide), body: mean(every, (s) => s.body), sign: mean(every, (s) => s.sign), fire: mean(fired, (s) => s.fire), begins: mean(list, (l) => (l[0].there ? 1 : 0)), there: mean(every, (s) => (s.there ? 1 : 0)) };
   };
   return { tell: of('tell'), does: of('does') };
 }

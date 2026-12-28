@@ -32,6 +32,7 @@ import { BOOSTED, THICK, THIN } from './sim/prismfight.js';
 import { createSim } from './sim/world.js';
 import { CRUISER_OF } from './gen/cruiserplan.js';
 import { AIRFIELD_BIOMES } from './gen/airfieldplan.js';
+import { createFort } from './sim/fort.js';
 import { WALKERS } from './gen/walkerplan.js';
 import { GAS } from './gen/terrain.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
@@ -74,6 +75,7 @@ import { createGhostEar } from './audio/ghostear.js';
 import { createWalkerEar } from './audio/walkerear.js';
 import { createDiverEar } from './audio/diverear.js';
 import { createDevilfishEar } from './audio/devilfishear.js';
+import { createGateEar } from './audio/gateear.js';
 import { createOrganEar } from './audio/organear.js';
 import { createStormEar } from './audio/stormear.js';
 import { createSwarmEar } from './audio/swarmear.js';
@@ -152,7 +154,7 @@ let frameRate = frameRateOf(storage.get('frameRate', null)); // '60' or 'display
 const rate = (idle = false) => (frameRate === 'display' ? Infinity : idle ? IDLE_RATE : FRAME_RATE);
 const audio = createAudio(globalThis.AudioContext, { volume: mergeVolume(storage.get(VOLUME_KEY, null), storage.get('muted', true)) }); // 'muted': a save from before the sliders
 const heard = createHearing(gfx.camera);
-const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning(), hearStorm = createStormEar(audio, heard), hearOrgan = createOrganEar(audio, heard), hearRay = createDevilfishEar(audio, heard), hearGhost = createGhostEar(audio, heard), hearSwarm = createSwarmEar(audio, heard), hearWalker = createWalkerEar(audio, heard), hearDiver = createDiverEar(audio, heard);
+const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning(), hearStorm = createStormEar(audio, heard), hearOrgan = createOrganEar(audio, heard), hearRay = createDevilfishEar(audio, heard), hearGate = createGateEar(audio, heard), hearGhost = createGhostEar(audio, heard), hearSwarm = createSwarmEar(audio, heard), hearWalker = createWalkerEar(audio, heard), hearDiver = createDiverEar(audio, heard);
 /** The place an event's sound comes from: none for your own, which are here. */
 const from = (ev, pos = ev.pos) => (ev.owner === 'player' ? undefined : heard(pos));
 /** How far your weapon `id` is levelled, 0 (level 1) to 1 (level 5): what it sounds like. A shade more with a Switchblade's wings open, so its guns are lower and fuller there. */
@@ -705,6 +707,7 @@ function route(ev, cleared, arrivals) {
     case 'storm': hearStorm.told(ev, sim.boss?.phase ?? 1); break; // a Storm Fort's: audio/stormear.js
     case 'organ': // an Organ's: audio/organear.js
     case 'worksGuard': hearOrgan.told(ev, sim); break; // and the same guards' over a gas giant
+    case 'greatgate': hearGate.told(ev); break; // the Gate's: audio/gateear.js
     case 'ray': hearRay.told(ev); break; // a Devilfish's: audio/devilfishear.js
     case 'walker': hearWalker.told(ev); break; // a great walker's: audio/walkerear.js
     case 'diver': hearDiver.told(ev); break; // an ocean's diving warship's: audio/diverear.js
@@ -1652,6 +1655,15 @@ function debugAirfield() {
   }
 }
 
+/** Debug: a sky fortress stood ahead of you over a planet, clear of everything below it: the Hegemony's, then the Compact's, then none. It fights nobody yet (sim/fort.js). */
+function debugFort() {
+  if (!sim.player.alive || !sim.terrain) return;
+  const side = !sim.fort ? 'hegemony' : sim.fort.side === 'hegemony' ? 'compact' : null, { position, quaternion } = sim.player.flight;
+  const at = new Vector3(0, 0, -1).applyQuaternion(quaternion).setY(0).normalize().multiplyScalar(620).add(position);
+  at.y = Math.max(position.y + 60, sim.terrain.surfaceAt(at.x, at.z) + 260);
+  sim.fort = side && createFort(sim, side, at, Math.atan2(position.x - at.x, position.z - at.z) + 0.6 + Math.PI);
+}
+
 /**
  * Debug: an attack on your base on the ground (sim/basefight.js), as this sector of the run, by a navy against
  * yours; the base is a usual one, not yours (`how`, one of BASE_STATES). Nothing of it is kept, and N leaves it.
@@ -1923,6 +1935,7 @@ const DEBUG_COMMANDS = {
   gasGiant: debugGasGiant,
   walker: debugWalker,
   airfield: debugAirfield,
+  fort: debugFort,
   baseFight: debugBaseFight,
   look: () => view.nextLook(),
   credits: debugCredits,

@@ -107,7 +107,8 @@ import { RAY_TEARS, standRay } from './devilfishfight.js';
 import { flyRay } from './devilfishflight.js';
 import { GATE, gapTakes, layGate, losePart, stepGateBody } from './gatebody.js';
 import { flyGate } from './gateflight.js';
-import { lightFire } from './gatefight.js';
+import { attacking, burnGate, lightFire, ofGate, throughIt } from './gateattacks.js';
+import { stepGuns } from './gateguns.js';
 import { startBurst, stepBurst, BURST } from './ovarch.js';
 import { GLOB, stepAcid } from './ovarchfight.js';
 import { CRYSTALS, RAM, boosting, breakOff as breakOffPrism, charging, ofPrism, rejoined, stepPrism, struckGlowing } from './prismfight.js';
@@ -1315,6 +1316,7 @@ export function createSim({
     walker: null,       // on a surface, its great walker if it has one (see walkerfight.js)
     airfield: null,     // on a surface in a run, its airfield if it has one (see airfield.js)
     diver: null,        // …or on an ocean its diving warship (see diverfight.js)
+    fort: null,         // a sky fortress (see fort.js): no sector has one yet, a debug key stands it
     convoy: null,       // on a surface in a run, its convoy if it has one: `{ plan, ships, gun, drive, said }` (see placeConvoy)
     stands: [],         // a city's districts' stands (see gen/districts.js), each with its `y` and its spheres, solid in the obstacle grid
     domes: [],          // one-way shield domes (see domes.js createDome): a city's districts' and a shield network's, each over its centre on the ground, powered by its sources
@@ -1798,7 +1800,7 @@ export function createSim({
       }
       if (through) layGate(boss);
     },
-    /** The Gate's fire `kind` (gateshapes.js FIRE) lit, `t` seconds on (shots, films): it is only seen, as what it does is not built. */
+    /** The Gate's fire `kind` (gateshapes.js FIRE) lit, `t` seconds on (shots, films): it is only seen, as no attack is behind it. */
     lightGate(kind, t = 0) {
       if (sim.boss?.role === 'greatgate') lightFire(sim.boss, kind, t);
     },
@@ -9135,7 +9137,28 @@ export function createSim({
     bolt: (ship, pos, dir, { speed, reach, damage }, radius) => sim.projectiles.spawn({
       pos, vel: _w.copy(dir).multiplyScalar(speed), damage: damage * damageScale(ship), owner: 'enemy', life: reach / speed, radius, kind: 'quill', damageKind: fireOf(ship), source: ship.id, side: firesFor(ship),
     }),
+    missile(ship, pos, dir, { speed, turnRate, life, damage }, who) {
+      if (!sim.ordnance.spawn({
+        kind: 'missile', grown: true, salvo: true, pos, vel: _w.copy(dir).multiplyScalar(speed), damage: damage * damageScale(ship), life, turnRate, speed, target: who, targetId: who.id, owner: 'enemy', source: ship.id,
+        damageKind: fireOf(ship), side: firesFor(ship),
+      })) return;
+      const at = pos.clone();
+      emit({ type: 'missile', pos: at, mouths: [at], count: 1, homing: true, owner: 'enemy', friendly: false });
+    },
     emit: (what, pos, who, more) => emit({ type: 'ray', id: sim.boss?.id, what, pos, ...more, ...(who === player ? sim.boss && firstTime(sim.boss, what) && { first: true } : meantFor(who)) }),
+  };
+
+  /** What the Gate's attacks and its small guns need of the world (gateattacks.js burnGate, gateguns.js). */
+  const gateFightIo = {
+    each: stormIo.each, radius: stormIo.radius, bolt: rayIo.bolt,
+    /** `amount` before the sector's scale, `through` of it past the shield. */
+    damage(ship, amount, through, at, from, by) {
+      const all = amount * damageScale(by), up = ship.dmg.shield > 0, { hull } = ship.dmg;
+      hurt(ship, all * (1 - through), at, from, null, null, by.id);
+      hurt(ship, all * through, null, null, null, null, by.id, 1, true);
+      if (up && ship.dmg.hull < hull && through > 0) gateFightIo.emit('through', ship.flight.position, ship);
+    },
+    emit: (what, pos, who, more) => gateIo.emit(what, { pos: pos.clone(), ...more, ...(who === player ? sim.boss && firstTime(sim.boss, `${what} ${more?.kind ?? more?.of}`) && { first: true } : meantFor(who)) }),
   };
 
   /** What an Organ's sound and its guards need of the world (organfight.js stepSound). */
@@ -10006,8 +10029,8 @@ export function createSim({
   function keepInside(ship, dt) {
     const f = ship.flight;
     const outside = outsideArena(f.position, 0, ship !== player || stage !== 'surface' || endsOnSurface); // a surface leg is left by its ceiling, but the one that ends its sector
-    // The player's autopilot is steered home instead (see step), so its own flight model does the turning.
-    if (outside && ship !== player) f.quaternion.rotateTowards(lookRotation(f.position, homeward(f.position, _home).add(f.position), _q), BOUNDARY_TURN_RATE * dt);
+    // The player's autopilot is steered home instead (see step), so its own flight model does the turning; the Gate, whose face is not the way it goes, comes home by its own (gateflight.js).
+    if (outside && ship !== player && ship.role !== 'greatgate') f.quaternion.rotateTowards(lookRotation(f.position, homeward(f.position, _home).add(f.position), _q), BOUNDARY_TURN_RATE * dt);
     if (ship === player && outside !== ship.outside) emit({ type: 'boundary', inside: !outside });
     ship.outside = outside;
   }
@@ -10244,7 +10267,7 @@ export function createSim({
    */
   function pushOutOfHull(ship, host) {
     const minD = ship.radius * COLLIDE_SCALE, pos = ship.flight.position;
-    if (!nearHull(host, pos, minD)) return;
+    if (!nearHull(host, pos, minD) || throughIt(host, ship)) return;
     toLocal(host, pos, _own); // once, and again once it has been pushed
     const { solids } = host.hull;
     let near = solidsAlong(host.hull, _own, _own, minD, _touched);
@@ -10254,7 +10277,7 @@ export function createSim({
       const gap = solidContact(host, solid, pos, _n, minD);
       if (gap >= minD) continue;
       const impact = shove(ship, minD - gap);
-      if (ship.parent !== host.id && !softBay(ship, host, minD) && !charging(host) && !runsDown(host) && !bearsDown(host)) crash(ship, impact);
+      if (ship.parent !== host.id && !softBay(ship, host, minD) && !charging(host) && !runsDown(host) && !bearsDown(host) && !ofGate(host)) crash(ship, impact);
       if (host.dmg && !host.friendly && ship === player && impact > CRASH_SPEED && sim.ship.ram.dealt > 0) hurt(host, crashHurt(impact) * sim.ship.ram.dealt, null, _w.copy(_n), 'player'); // Ram plate
       const from = _touched[k];
       toLocal(host, pos, _own);
@@ -12556,6 +12579,7 @@ export function createSim({
     });
     stepFreighters(dt);
     mini()?.step(dt);
+    sim.fort?.step(dt);
     sim.airfield?.step(dt);
     if (sim.convoy) driveConvoy(dt); // before the shots, so they meet the vehicles where they are now
     for (const e of sim.enemies) if (e.grounded && e.alive && e.ai.drive) stepDrive(e, terrain, GROUND_SINK, dt);
@@ -12672,7 +12696,11 @@ export function createSim({
     if (sim.boss?.split) for (const b of sim.boss.split.bodies) if (b.alive && b.dmg.staying) stepStay(b, dt);
     if (sim.boss?.role === 'stormfort') stepStorm(sim.boss, dt, stormIo);
     if (sim.boss?.role === 'devilfish') stepRay(sim.boss, dt, rayIo);
-    if (sim.boss?.role === 'greatgate' && !arriving(sim.boss)) stepGateBody(sim.boss, sim, dt, BOSS_PHASES.greatgate, gateIo);
+    if (sim.boss?.role === 'greatgate' && !arriving(sim.boss)) {
+      stepGateBody(sim.boss, sim, dt, BOSS_PHASES.greatgate, gateIo);
+      burnGate(sim.boss, dt, gateFightIo);
+      if (sim.boss) stepGuns(sim.boss, sim, dt, attacking(sim.boss), gateFightIo);
+    }
     if (sim.boss?.role === 'organ') stepSound(sim.boss, dt, soundIo);
     if (orphans.length > 0) stepOrphans();
     stepLines(sim.lines, dt, lineIo);
