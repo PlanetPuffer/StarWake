@@ -336,6 +336,8 @@ the planet, gone once in its air, and rises again mended after the same 9 s. The
 (`arrive`, `dockAlly`, `stowAlly`); new is a home that is a place on the planet, not a bay: the rise, the dive, and a planet that
 is no wall to them.
 
+**Replaced by §14** (28 December, waiting for the owner): the cruiser is in it, both places are open at any time, and only two of the base's ships go with you. What follows is the old plan.
+
 **Both** *(Owner: a fight may be in space, on the planet, or both, and both may go either way round: "clear the space then the
 planet, or vice versa too maybe")*. Two legs, at most 7 minutes. *(Ruling)*: no cruiser in it, whichever is first, or it is two
 whole fights. The two orders are as strong as each other: one dropship more than the table's, two waves of raiders in space, fliers
@@ -639,7 +641,7 @@ PRs 5 and 6 are reached by debug keys alone until 7, so main never holds half an
 |---|---|---|
 | 9. Defending ships | Hangar, Medical bay and ships on sale, eight up at once and the rest in turn, in `sim/baseships.js`; `sim/world.js` `dockAlly` with the strip as home; broken, fixed, salvaged | `baseships.test.js`: never more than eight up, sixteen all get their turn, those waiting are not hit, one shot down comes back once; `basebands` again with sixteen and the bay at III, `baseperf` with eight and the Beacon's four; `squadmix` unmoved |
 | 10. The space attack | `sim/basespace.js`, `cruiser.js` without a flagship and its gun; the base's ships up from the planet and back to it (`sim/baseships.js`, `dockAlly` with the planet as home), their line in the comms, engine sound; `gpuframe` `basespace` | `basespace.test.js`: up to eight rise 5 s after you, the next as one falls or dives, a hurt one comes back mended, none is lost on the planet; `basefight.mjs --kind space`; fleet battle `simtrace` clean |
-| 11. Both, either way round | the two legs in one (`foldLeg`, the base's roster and what it has used in it; its ships behind you through the clouds, down or up), the climb folded to `space` for a `fight` (`main.js`), the ceiling shut till the ground is clear, `first` drawn on the card's fork, the odds of §4, tuning over all three | `basefight.test.js`, for each order: nothing lost, used or broken in the first leg is back in the second; the dropships of the two legs add up to the table's and one; the pay the same. Ground first: the split of §4's table, no way up before the ground is clear and one after, those in orbit wait for you however long you take, one past you breaks one thing and never the tower, shot down up there counts those still waiting. `baseattack.test.js`: over many seeds half each, no other draw moved. A planet's own climb still goes to `orbit` (`simtrace` clean). `basefight.mjs --kind both --first space,ground` for §9's two orders side by side, bands for each; `basepace` over 40 runs; the owner's look |
+| 11 (replaced by §14's steps). Both, either way round | the two legs in one (`foldLeg`, the base's roster and what it has used in it; its ships behind you through the clouds, down or up), the climb folded to `space` for a `fight` (`main.js`), the ceiling shut till the ground is clear, `first` drawn on the card's fork, the odds of §4, tuning over all three | `basefight.test.js`, for each order: nothing lost, used or broken in the first leg is back in the second; the dropships of the two legs add up to the table's and one; the pay the same. Ground first: the split of §4's table, no way up before the ground is clear and one after, those in orbit wait for you however long you take, one past you breaks one thing and never the tower, shot down up there counts those still waiting. `baseattack.test.js`: over many seeds half each, no other draw moved. A planet's own climb still goes to `orbit` (`simtrace` clean). `basefight.mjs --kind both --first space,ground` for §9's two orders side by side, bands for each; `basepace` over 40 runs; the owner's look |
 
 Each stage makes a minor version. Stage 3 is the longest: plan on it being half the project.
 
@@ -1628,3 +1630,129 @@ trial's film, with more daylight and enemies as easy to see by night as by day.
   How far an enemy stands out at midnight, as a share of noon (`nightfoes`; in brackets without the light), at 100, 200 and 400 off: the Hegemony's fliers 93% (85), 103% (97),
   150% (148), its vehicles 92% (78), 92% (76), 91% (77); the Compact's fliers 74% (64), 95% (83), 143% (134), its vehicles 118% (88), 124% (89), 133% (92). The Compact's
   fliers at 100 are short of the 10% asked for: more light than this makes white hulls shine.
+
+## 14. Above and below at once: the cruiser over Cairn
+
+**Waiting for the owner.** 28 December 2026. Replaces §4 "Both" and PR 11 of §12. Rough pictures and film: `docs/mockups/cairn-both/`. Every figure here is a first one, to be measured.
+
+The owner's words this answers:
+
+- "Also the cruiser can be shooting down at ground defenses too. On cairn we should be able to see it shoot down at us. It's up to the player how to they want to handle the fight."
+- "Also the ships shouldn't all follow me. I can be in outer space or on the ground. They should be defending ground first. With a couple that comes with me."
+- "attacking ships are from the existing roster of build ships, not just fighters"
+
+**In short.** It is one attack with one clock. Its dropships, its cruiser and its raiders are the same ones wherever you are. You are in one of two places, and only that one is fought; the other goes on by one rule (14.3).
+Climb into the clouds at any time and you are above; dive at the planet and you are below.
+
+### 14.1 What you see from the ground
+
+- **The cruiser** comes in 60 s after the attack begins, at 30 degrees over the horizon on the side they land, and stays. It is the game's own model, drawn some 2.5 times as large as it would really look from there *(Ruling: at its true size it is a
+  speck behind the tower)*: about a fifth of the picture's width, in front of the clouds, its colours taken towards the sky's by day, its windows and lamps lit by night. It is out of reach from here, and no gun of yours or the base's fires at it.
+- **Before a shot** its gun gathers light for 10 s. The Bombard, whose whole length is its gun, lies side on between shots and swings on to its mark: you end up looking into its barrel. The Vigil lies across the sky, its lens brightening under the keel.
+- **Its marker** *(new)*. It cannot see through the clouds, so 14 s before each shot it lets a marker down through them. The marker hangs 95 over one thing of the base and lights it: a cone of light, and on the ground a ring 30 across the half, with a second ring
+  that closes on it as the shot comes near. So the mark is in the world and not on the screen. The Hegemony's is a dark drum in three bronze claws, its light orange; the Compact's a pale lens in a broken ring, its light blue.
+- **The shot.** The Bombard's shell burns down through the cloud in 1.7 s; the Vigil's light stands on its mark for 1.7 s. It breaks what is marked. The shock goes through the rock, and **the tower loses an eighth**: the same sum as in space (§4), so both places
+  tell the same story. Anyone in the ring takes 60, as from the Bombard that leads a wave, you and theirs alike: a tank of theirs under it is gone.
+- **What it marks**, in an order drawn from the attack's own fork: a gun, the dome's generator, a building, then a gun again; what still stands, those outside the wall likelier, as §5 draws them. Never a ship and never the tower itself.
+- **Told in the comms alone**: `THE BOMBARD MARKS A ROCKET CARRIER · SHOOT ITS MARKER DOWN`; after the first, `MARKED: FLAK GUN 3`. On the radar the marked thing pulses in a ring, as a tank at the tower does today. Nothing in the middle of the screen.
+
+### 14.2 What you can do from the ground
+
+- **Shoot the marker down, and that shot is lost.** Any gun of any ship does it: it hangs still, about two seconds of an average pilot's fire. It is this and nothing more that makes staying a choice: every 30 s it asks whether you leave the tank you are on.
+- **The base helps.** Its guns that hit air, and its ships, go for a marker as for any flier. How tough the marker is sets how many a base stops by itself, and is **the one number to turn** in tuning: about one shot in eight with a usual base, half with
+  everything built. So every flak gun, battery and ship you bought is felt here.
+- **A dome that is up takes the shot** for what is under it, the tower's eighth too, and is down till it has recharged.
+- **Radar station II** names the next mark as the last shot lands, some 16 s before its marker comes. It names the thing alone; what to do is yours.
+- **Its shots run out**: 10 in an assault, 11 in a siege, one every 30 s from 92 s on (the space attack keeps its own pace, one every 20 s). Then it turns away. It has then not been beaten and pays nothing, but it is settled. *(Ruling: so holding the ground
+  to the end wins too, and no fight is endless. Eight that land fell the tower, so of ten you and the base must stop three.)*
+
+Not taken: a gun of yours that reaches space, or an order to send your ships up at it. Either would settle the cruiser without you, for whoever bought it.
+
+### 14.3 Going up, coming down, and the place you left
+
+- **The way** is the planet's own: past the ceiling you go through the clouds, and out over the way down; dive at the planet, and you come out over the town as at the start. As often as you like. From the wall to where you can fire on the cruiser is 12 to 15 s
+  with Boost, and as much back: about half a shot's pause each way. The attack's clock stands still only while the clouds cover the screen (0.6 s).
+- **What crosses with you**: your ship as it is and your wing (`foldLeg`), and **two of the base's ships**, the first two on duty unless you marked two in the Hangar *(which two: with the owner)*. All the others hold the ground and never leave it. If one of the
+  two is lost or goes home hurt, the next comes up once that one is down. The raiders that were fighting you come after you 6 s later, with the hull they had: the clouds shake nobody off.
+- **The cruiser** keeps every hit you did it. The wait for its next shot goes on where it was, a shot already gathering too.
+- **What goes on without you.** The two sides are not alike, and that is what keeps it simple:
+
+| You are | There, for real | The other place |
+|---|---|---|
+| on the ground | the landings, the raids, the marker and the shot | nothing to reckon: each dropship crosses by the clock and lands before you, and the cruiser fires as you see |
+| above | the dropships crossing, the raiders, the cruiser and its gun | **the ground without you**, below |
+
+- **The ground without you**, one rule, from §5: a dropship's squad that is down there, or comes down, fights the base alone. **After 40 s it is over: the base has destroyed it, and it has broken what its share of a skipped attack breaks.** That share
+  is `breaks(F, G) / units`, `G` what guards the base now with its ships, less the two with you. A squad of which one vehicle in three is left counts a third. One that stood at the tower as you left takes an eighth of the tower as well, so leaving never saves it.
+  Come down before the 40 s are up, and its vehicles are there as far along their way as they would have got.
+
+| Broken for each squad left to the base | Usual base | Everything built |
+|---|---|---|
+| Assault, sector 8 (skipped whole: 3.4 and 1.1) | 0.57 | 0.18 |
+| Assault, sector 12 (5.6 and 1.9) | 0.93 | 0.31 |
+| Siege, sector 12 (10.7 and 4.0) | 1.19 | 0.44 |
+
+- **A shot fired while you are above** lands unless you spoil it at the gun, or the base has its marker: a chance of `0.5 × G / 81`, one half at most (81 is everything built). It is written down from what the ground fight measures with nobody firing, so the
+  base is worth the same seen or unseen.
+- **Why nobody gains by sitting in the wrong place.** Above, letting the dropships by costs what skipping them would and pays nothing. Below, leaving the cruiser alone costs a thing and an eighth of the tower for each marker you miss. Whatever settles by itself is never paid.
+- **Told in the comms**: going up `THE GROUND HOLDS ITSELF · 5 VEHICLES THERE`; then for each `A SQUAD IS STOPPED AT THE WALL` or `A SQUAD GOT IN · FIELD GUN BROKEN`; going down `THE BOMBARD IS STILL UP THERE · 6 SHOTS LEFT`. The line at the top left counts all that is
+  left in both places: `DEFEND CAIRN · 3 DROPSHIPS · 5 VEHICLES · 1 CRUISER`.
+- **One fight at a time**: what you left is some thirty numbers, not a fight that runs. Every draw is from the attack's own fork by the squad's or the shot's number, never by the time you crossed: the same crossings at the same steps give the same end.
+
+### 14.4 Who comes, and the ways through
+
+- **As strong as any attack of its size.** The cruiser counts for two dropships, as in space: an assault has 4 dropships and the cruiser (3 at sector 7), a siege 7 and the cruiser. Force and pay as §5 and §13 have them. Dropships in 3 waves, a siege's in 4.
+- **The raiders** are the whole roster of that navy (§4), and come where you are: on the ground at the ground's pace; above, 4 to 6 at a time all through the fight, a gunboat, a frigate or an Aegis or Tether among them, some beside the dropships and some by the
+  cruiser. That is the footing the small PR after #658 gives the space attack; this one uses it as it stands. Above it is a fight of two forces, with two ships of yours beside you and not eight.
+- **It is won** when every squad is settled, the cruiser destroyed or out of shots, and the raiders round you destroyed.
+
+| Way | How it goes | About |
+|---|---|---|
+| Up first | dropships and raiders over the planet, the cruiser as it comes in; what got by is met below, or left to the base | 4 to 5 min |
+| Ground first | the squads as they land, a marker every 30 s; the ground clear at some 4 minutes, then up at the cruiser, or hold on till it is out of shots | 5 to 6 min |
+| To and fro | up to break its gun as it comes in (every trip's hits stay), down for the wave that got by, up for the rest | 5 to 6 min |
+
+- **In an attack in space alone**, two of the base's ships go with you and the rest stand between the dropships and the way down.
+- **Room left** for a defending satellite over Cairn (being specced apart): what the cruiser aims at is any place given to it (`errand.mark`), and what stands above is carried from one crossing to the next as the cruiser is.
+
+**What it is held to**, by `tests/tools/basefight.mjs --kind both --way up,ground,between`:
+
+| | |
+|---|---|
+| Everything built, pilot not firing, sat on the ground or above, sectors 8 and 12 | 18 to 20 of 24 assaults, 10 to 14 sieges, in each place |
+| Average pilot, everything built | wins 90 in 100; at least 40% of the force is their own |
+| Average pilot, usual base, each way | wins 80 in 100 or more; the three ways within 10 of each other |
+| Weak pilot, usual base, each way | at most one thing broken more than skipping it breaks |
+| Holding the ground to the end, never climbing, an average pilot | wins 70 in 100 or more, an assault |
+| Each stock ship with each first gun, a good pilot, each way | 80 in 100 |
+| Going to and fro every 40 s without firing | never better than staying where you began |
+| Length | 7 minutes at the most, a siege too |
+
+By the clock, before any measuring: the last shot of an assault falls at 362 s and of a siege at 392. With everything built and half the shots stopped, eight of ten land once in eighteen fights; with a usual base, one in eight stopped, nearly nine times in ten.
+
+### 14.5 When it comes, the card, saving, being shot down
+
+- **From sector 7, half of all assaults and sieges** *(for the owner)*: 10 in 20 both, 6 on the ground, 4 in space. A raid is never both: it is two minutes long.
+- **The card**: `Assault on Cairn · above and below · about 6 min`. You choose where you begin, `On the ground` or `Above`, by two words on the build map beside `Go` *(for the owner; the old plan drew it by lot)*. The Radar station tells as today, and II the marks.
+- **Mid-fight**: what is left of the attack is part of the run (`run.both`) from one crossing to the next. Closing the page, ending the run or being shot down, above or below, settles as today: the tower under half its hull falls; at half or more it stands, and what
+  is left breaks by §5, every squad and the cruiser (as two) counted, in both places.
+
+### 14.6 The build
+
+`sim/baseboth.js` holds the attack: the clock, each dropship (`waits`, `crosses`, `down`, `settled`, its vehicles' hulls and how far they are), the cruiser (wait, shots, its parts' hulls), what is broken, the tower's share, the raiders and ships that cross, the Beacon and bay
+used. It is plain data. `basefight.js` and `basespace.js` are each made from it and hand it back; a fight of one place alone is made without it, and stays the same to the last bit.
+
+| Step | What, and files | Held by |
+|---|---|---|
+| 1. Two with you | `sim/baseships.js`, `baseshipsup.js`: two beside you, the rest on guard; the ground and space attacks as they are | `basebandsfull`, `basespace` bands again |
+| 2. The cruiser seen from the ground | `sim/cruiserabove.js` (its clock, the marker, the shot, domes), `basefight.js` (guns and ships at the marker), `render/cruiserabove.js` (the model, light, marker, rings, shell and light, all made ahead), comms, radar, sounds; a debug key alone | `cruiserabove.test.js`: every mark stands, 10 s of light at the least, any stock gun has the marker in time, a shot stopped breaks nothing; `gpuframe` `basefight` with it, 10.5 ms at most; still sims unchanged |
+| 3. The two places | `sim/baseboth.js`; `world.js` (the ceiling and the dive open for this attack), `run.js` `foldLeg` and `main.js` (the climb folds to `space`), the raiders that follow, the settling and its comms; by the debug key | `baseboth.test.js`: nothing lost, used or broken comes back by crossing; crossing twenty times gains nothing; the same crossings, the same end; a planet's own climb still goes to `orbit`; `simtrace` clean |
+| 4. When it comes | `baseattack.js` (`drawKind`, the card, where you begin, `settle`), the build map, `basefight.mjs --way`, `basepace.mjs`, how-to-play; tuning to the table above | bands for each way; the owner's look before it lands |
+
+Four PRs, 2 and 3 the large ones; 1 is of use by itself.
+
+**Cut first, in this order:** Radar II naming the next mark; vehicles found part of the way along (they then start from where they landed); harm to their own under the ring; choosing where you begin (always the ground). **Never cut:** the marker and its light, going
+either way at any time, the place you left going on, the ground held to the end being a win.
+
+**What I doubt.** Three calls on you at once, below: tanks, raiders and markers. If the weak pilot's line is missed, the pause between shots goes to 36 s before anything else. And the full base's 18 to 20 of 24 has to come out alike from a fight and from a rule; that is a long
+measurement on GitHub, not a guess.
