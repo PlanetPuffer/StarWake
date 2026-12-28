@@ -1,7 +1,7 @@
 // Shared helpers for the Gate's tests (not a test file itself): one in open space, brought to any of its stages.
 import { Vector3 } from 'three';
 import { BOSS_PHASES, isShut, shipHit } from '../src/sim/boss.js';
-import { GATE } from '../src/sim/gatebody.js';
+import { changeOf } from '../src/sim/gatebody.js';
 import { DT, arena, controls, landed, openSpace, shoot } from './simkit.js';
 
 export const DEEP = 1e6;
@@ -20,7 +20,7 @@ export function gateFight({ seed = 5, off = new Vector3(0, 0, -2000), flies = fa
 export function still(boss) {
   boss.flight.velocity.set(0, 0, 0);
   boss.flight.quaternion.identity();
-  boss.ai.wheels = 0;
+  boss.ai.wheels = boss.ai.spins = 0;
   boss.ai.fly.hold = { way: new Vector3(0, 0, -1), face: new Vector3(0, 0, -1), pace: 0, spin: 0 };
 }
 /** `part` of it shot off as it flies and rolls, by a shot from near by: a few steps at the most. */
@@ -52,7 +52,7 @@ export function bring(sim, boss, stage) {
   for (let s = boss.phase + 1; s <= stage; s++) {
     boss.dmg.hull = BOSS_PHASES.greatgate[s - 1].at * boss.dmg.hullMax + 1;
     hit(sim, boss, new Vector3(0, 0, -900), new Vector3(300, 250, 0), 60);
-    pass(sim, GATE.change + 0.1);
+    pass(sim, changeOf(s - 1) + 0.1);
   }
 }
 /** Its part of `role`, on arc or petal `i`. */

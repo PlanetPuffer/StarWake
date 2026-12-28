@@ -6,6 +6,7 @@ import { createAttacks, dropAttacks, think } from './gateattacks.js';
 import { changing, createGateBody } from './gatebody.js';
 import { lasts } from './gateshapes.js';
 import { createGateFlight, steerGate } from './gateflight.js';
+import { stepWheels } from './gatebroken.js';
 import { stepLash } from './gateunfolded.js';
 
 const _avoid = new Vector3();
@@ -27,7 +28,7 @@ export function gate(ship, sim, dt, helm) {
   burn(ai, dt);
   ai.draws ??= helm.draws(ship, sim);
   if (ship.id === sim.boss?.id) {
-    if (changing(ai)) { dropAttacks(ship, sim); stepLash(ship, dt); } else think(ship, sim, dt, helm);
+    if (changing(ai)) { dropAttacks(ship, sim); stepLash(ship, dt); stepWheels(ship, null, dt); } else think(ship, sim, dt, helm);
     steerGate(ship, helm.target(sim), ai.at, sim.plan.arena, helm.avoidance(ship, sim, _avoid), helm.draws(ship, sim), dt);
   }
   return helm.HOLD;

@@ -50,14 +50,14 @@ const HEARD = 1;                       // and turn to a call this long after it
  * The controls of a shooting hand, a step at a time: `(sim) => controls`. `seed` its wander; `helps`: they turn to
  * whoever is on a mate who calls (aid.js), HEARD seconds after the call; `hunts`: they run a sector's last ones down
  * (tools/clears.mjs), where the bare hand flies on past all that comes close and so never shoots what circles with them;
- * `takes(foe)`: whether they will go for that one just now (surfacekit.js). `foe()` of what it returns: who that is.
+ * `takes(foe)`: whether they will go for that one just now (surfacekit.js); `spot(foe, from)`: where on it they aim, its middle if not told (a ring's is a hole: gateways.js). `foe()` of what it returns: who that is.
  */
-export function shooter({ wander, lag, cone, reach }, seed, { helps = false, hunts = false, takes = () => true } = {}) {
+export function shooter({ wander, lag, cone, reach }, seed, { helps = false, hunts = false, takes = () => true, spot = (e) => e.flight.position } = {}) {
   const rng = createRng(seed).fork('hands'), phase = Array.from({ length: 4 }, () => rng.range(0, Math.PI * 2));
   const aim = new Vector3(), mouth = new Vector3(), want = new Vector3(), rel = new Vector3(), nose = new Vector3(), right = new Vector3(), up = new Vector3();
   let foe = null, pass = 0, circled = 0, started = false;
   const fly = (sim) => {
-    const p = sim.player, f = p.flight, dist = (e) => e.flight.position.distanceTo(f.position), t = sim.time;
+    const p = sim.player, f = p.flight, dist = (e) => spot(e, f.position).distanceTo(f.position), t = sim.time;
     if (foe && (!targetable(foe) || foe.friendly || !takes(foe))) foe = null;
     const hard = (e) => (hunts ? dist(e) + TURN * forwardOf(f.quaternion, nose).angleTo(rel.copy(e.flight.position).sub(f.position)) / DEG : dist(e));
     let near = null, nearD = Infinity;
@@ -68,9 +68,9 @@ export function shooter({ wander, lag, cone, reach }, seed, { helps = false, hun
     if (call && targetable(call.foe) && t - call.at >= HEARD) foe = call.foe;
     else if (near && (!foe || nearD < KEEP * hard(foe))) foe = near;
     if (!foe) return controls(sim, { throttle: 0.5, boost: ridden });
-    const d = dist(foe);
-    if (p.hasLead && p.target === foe) want.copy(p.lead);
-    else if (!leadTarget(f.position, foe.flight.position, rel.copy(foe.flight.velocity).sub(f.velocity), TUNING_DEFAULTS.boltSpeed, want)) want.copy(foe.flight.position);
+    const d = dist(foe), at = spot(foe, f.position);
+    if (p.hasLead && p.target === foe && at === foe.flight.position) want.copy(p.lead);
+    else if (!leadTarget(f.position, at, rel.copy(foe.flight.velocity).sub(f.velocity), TUNING_DEFAULTS.boltSpeed, want)) want.copy(at);
     want.sub(f.position).normalize();
     // A shut shell takes little: a hunter flies round to its mouth.
     const round = hunts && d < SHELL_RANGE && foe.role === 'barbshell' && foe.ai.mode === 'shut' && forwardOf(foe.flight.quaternion, mouth).dot(rel.copy(f.position).sub(foe.flight.position)) < 0.5 * d;

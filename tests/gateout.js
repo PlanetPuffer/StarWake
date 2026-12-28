@@ -1,7 +1,7 @@
 // The way out of each of the Gate's attacks (not a test file itself): read by tests/gateways.js, whose pilots take it, and by the film of
 // them (scripts/film/scenes/gate-attacks.mjs), so it asks for nothing the game's own page has not.
 import { Vector3 } from 'three';
-import { CUT, FIRE, barrelMid, slotAt, wallAt } from '../src/sim/gateshapes.js';
+import { CUT, FIRE, barrelMid, pillarAt, slotAt, wallAt } from '../src/sim/gateshapes.js';
 import { forwardOf } from '../src/sim/flight.js';
 
 const _a = new Vector3();
@@ -67,5 +67,53 @@ export const WAYS_OUT = {
     if (f.t > FIRE.cut.warns + FIRE.cut.swing) return null;
     const p = inFire(f, sim.player.flight.position.clone().addScaledVector(sim.player.flight.velocity, STAYS)), off = p.length() * Math.sin(Math.asin(p.y / p.length()) - CUT.dish);
     return outOf(f, new Vector3(0, Math.cos(CUT.dish), Math.sin(CUT.dish)).multiplyScalar(Math.sign(off) * (Math.abs(off) > 90 ? 0.4 : 1)));
+  },
+  /** Up over her deck, till she has gone by. */
+  letgo(sim, boss, { goes, deck, fire: f }) {
+    const o = f.body, p = sim.player.flight.position, way = outOf(f, new Vector3(0, 0, -1));
+    if (f.ends !== undefined || (o && p.clone().sub(o.flight.position).dot(way) < -200)) return null;
+    const off = p.clone().addScaledVector(sim.player.flight.velocity, STAYS).sub(goes), up = off.addScaledVector(way, -off.dot(way)).dot(deck);
+    return deck.clone().multiplyScalar((290 - up) / Math.max(30, Math.abs(290 - up)));
+  },
+  /** Into the hole they leave as they clap; from well outside, away. */
+  millstones(sim, boss, { fire: f }) {
+    const p = inFire(f, sim.player.flight.position), v = across(sim, f), x = p.x + STAYS * v.x, y = p.y + STAYS * v.y, r = Math.hypot(x, y) || 1, to = r < 640 ? Math.min(0, 180 - r) : 900 - r;
+    return f.t > FIRE.mill.warns + FIRE.mill.shuts + 0.3 && to > 0 ? null : outOf(f, new Vector3(x / r, y / r, 0).multiplyScalar(to / Math.max(30, Math.abs(to))));
+  },
+  /** Between its pillars: of the ways along its ground, the one that keeps farthest from those that glow. */
+  geysers(sim, boss, { goes, fire: f }) {
+    const p = inFire(f, sim.player.flight.position), turn = f.turn.clone().conjugate(), v = sim.player.flight.velocity.clone().sub(goes).applyQuaternion(turn), own = goes.clone().applyQuaternion(turn), fast = sim.player.params.maxSpeed, { every, shows, stands, many } = FIRE.geysers;
+    let best = null, most = -Infinity, pick = null, stay = 0;
+    for (let n = 0; n <= 12; n++) {
+      const a = (n / 12) * 2 * Math.PI, to = n === 12 ? new Vector3() : new Vector3(Math.cos(a) * fast, Math.sin(a) * fast, 0).sub(own); // (as it is seen from its ground, which goes along)
+      let clear = Infinity;
+      for (let t = 0; t < 1.9; t += 0.1) {
+        const late = Math.max(0, t - 0.7), x = p.x + v.x * Math.min(t, 0.7) + to.x * late, y = p.y + v.y * Math.min(t, 0.7) + to.y * late;
+        for (let k = Math.max(0, Math.floor((f.t + t - shows - stands) / every)); k < Math.min(many, f.laid); k++) { const s = pillarAt(k, f.t + t, {}); if (s.age > -0.1 && s.lit > 0) clear = Math.min(clear, Math.hypot(x - f.pillars[2 * k], y - f.pillars[2 * k + 1])); }
+      }
+      if (n === 12) stay = clear;
+      const score = Math.min(clear, 110) + (n === f.pick ? (clear > 72 ? 200 : 25) : 0); // (they hold to a way they have taken)
+      if (score > most) [best, most, pick] = [n === 12 ? new Vector3() : new Vector3(Math.cos(a), Math.sin(a), 0), score, n];
+    }
+    if (stay > 130) return null; // (nothing is about to stand where they are: they fight on)
+    f.pick = pick;
+    return f.laid >= many && f.t > FIRE.geysers.ends - 0.4 ? null : best.length() > 0 ? outOf(f, best) : goes.clone().divideScalar(fast);
+  },
+  /** Out of the lane, to whichever side is nearer. */
+  spring(sim, boss, { fire: f }) {
+    const p = inFire(f, sim.player.flight.position), v = across(sim, f), x = p.x + 2 * STAYS * v.x, y = p.y + 2 * STAYS * v.y, r = Math.hypot(x, y) || 1;
+    return f.ends !== undefined || r > FIRE.lane.half + 120 || f.far > -p.z + 150 ? null : outOf(f, new Vector3(x / r, y / r, 0));
+  },
+  /** In, close to it, under the petals; from beyond them, away. */
+  flower(sim, boss, { fire: f }) {
+    const p = inFire(f, sim.player.flight.position).addScaledVector(sim.player.flight.velocity.clone().applyQuaternion(f.turn.clone().conjugate()), STAYS), r = p.length();
+    const to = r < 1450 ? Math.min(0, 780 - r) : 200;
+    return outOf(f, p.normalize().multiplyScalar(to / Math.max(30, Math.abs(to))));
+  },
+  /** Out of its plane, whichever side is nearer as they fly, and on. */
+  whole(sim, boss, act) {
+    const p = inFire(act.fire, sim.player.flight.position), v = sim.player.flight.velocity.dot(forwardOf(act.fire.turn, _a));
+    act.fire.side ??= Math.sign(-p.z + v || 1);
+    return -p.z * act.fire.side > 420 ? null : forwardOf(act.fire.turn, new Vector3()).multiplyScalar(act.fire.side);
   },
 };

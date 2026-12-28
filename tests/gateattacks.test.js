@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { AT_ONCE, THROUGH, begin, burnGate } from '../src/sim/gateattacks.js';
 import { BOSS_PHASES } from '../src/sim/boss.js';
-import { GATE, gapAt, gapTakes, partOf } from '../src/sim/gatebody.js';
+import { attacking, GATE, changeOf, gapAt, gapTakes, partOf } from '../src/sim/gatebody.js';
 import { FIRE } from '../src/sim/gateshapes.js';
 import { HULLS } from '../src/gen/warships/gate/rig.js';
 import { warned } from '../src/sim/bossquarry.js';
@@ -90,7 +90,7 @@ test('it fires nothing while it changes, and what burnt from its body goes out a
   attacked(kit, 'lid', { seconds: 14, watch({ act }) { if (act.mode === 'do' && act.t > 1 && !begun) { begun = true; sim.wearGate(2); } } });
   assert.ok(begun && boss.ai.change !== null && boss.ai.act === null && boss.ai.fire.length === 0);
   boss.ai.rest = 0;
-  while (boss.ai.change !== null && boss.ai.change < GATE.change - 0.1) {
+  while (boss.ai.change !== null && boss.ai.change < changeOf(1) - 0.1) {
     sim.step(DT, controls(sim));
     assert.ok(boss.ai.act === null && boss.ai.fire.length === 0);
   }
@@ -186,7 +186,7 @@ test('the wingman a slot is for is told of it till it has burnt out', () => {
     const { boss } = sim;
     if (!boss?.alive) return;
     if (boss.ai.at === 1 && boss.ai.change === null) sim.wearGate(2, true);
-    boss.dmg.hull = Math.max(boss.dmg.hull, 0.7 * boss.dmg.hullMax);
+    boss.dmg.hull = Math.max(boss.dmg.hull, (BOSS_PHASES.greatgate[2].at + 0.02) * boss.dmg.hullMax);
     if (!boss.ai.act) boss.ai.next = boss.ai.last === 'slot' ? 'wall' : 'slot'; // (one slot after another takes the mark of the last)
     for (const f of boss.ai.fire) if (f.kind === 'slot' && f.who.wing && f.who.alive && f.t < FIRE.slot.ends - 0.1) { told++; assert.ok(warned(boss, f.who, sim.time), `${f.t.toFixed(2)} s in`); }
   } });
@@ -208,12 +208,12 @@ test('no attack but its door and its cartwheel, which go over you, takes it out 
 
 test('with a wing along, some of its aimed attacks are for a squadmate, their sign on them; one for all never is', () => {
   let aimed = 0, mates = 0;
-  for (const seed of [1, 2, 3]) {
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
     const seen = new Set();
     flyBoss({ boss: 'greatgate', number: 12, hull: 'wayfarer', wing: 3, mates: 3, tier: 'regular', hands: 'average', seed, roster: seed, seconds: 100, level: 3, watch(sim) {
       const { boss } = sim, act = boss?.alive ? boss.ai.act : null;
       if (!act) return;
-      boss.dmg.hull = Math.max(boss.dmg.hull, 0.9 * boss.dmg.hullMax);
+      boss.dmg.hull = Math.max(boss.dmg.hull, (BOSS_PHASES.greatgate[1].at + 0.02) * boss.dmg.hullMax);
       if (act.mode === 'set' || seen.has(act)) return;
       seen.add(act);
       assert.equal(act.fire.who, act.who);
@@ -222,7 +222,7 @@ test('with a wing along, some of its aimed attacks are for a squadmate, their si
       if (act.who !== sim.player) { mates++; assert.ok(sim.wing.includes(act.who)); }
     } });
   }
-  assert.ok(aimed >= 6 && mates >= 1 && mates < aimed, `${mates} of ${aimed}`);
+  assert.ok(aimed >= 13 && mates >= 3 && mates < aimed, `${mates} of ${aimed}`);
 });
 
 test('never two at once from behind you: with one of its fires behind you, no other begins there', () => {
@@ -232,7 +232,7 @@ test('never two at once from behind you: with one of its fires behind you, no ot
     const { boss, player } = sim;
     if (!boss?.alive) return;
     if (boss.ai.at === 1 && boss.ai.change === null) sim.wearGate(2, true);
-    boss.dmg.hull = Math.max(boss.dmg.hull, 0.7 * boss.dmg.hullMax);
+    boss.dmg.hull = Math.max(boss.dmg.hull, (BOSS_PHASES.greatgate[2].at + 0.02) * boss.dmg.hullMax);
     if (!events.some((e) => e.type === 'greatgate' && e.what === 'sign') || boss.ai.act?.t > 2 * DT) return;
     begun++;
     if (!behind(player.flight, boss.flight.position)) return;
@@ -267,8 +267,9 @@ for (const stage of [1, 2]) test(`stage ${stage}, as it fights: a part shot off 
   const low = boss.dmg.hull;
   pass(GATE.after - 0.1);
   assert.equal(boss.dmg.hull, low, 'no mending so soon');
-  pass(4);
-  assert.ok(Math.abs(boss.dmg.hull - low - 3.9 * GATE.mends * full) < 0.1 * GATE.mends * full);
+  let quiet = 0;
+  pass(8, () => { quiet += attacking(boss) ? 0 : DT; });
+  assert.ok(quiet > 0 && Math.abs(Math.min(mark, low + quiet * GATE.mends * full) - boss.dmg.hull) < 0.15 * GATE.mends * full, 'and none while it attacks');
   let fought = 0;
   pass(GATE.closes, () => { fought += boss.ai.act !== null; });
   assert.ok(boss.dmg.hull <= mark && boss.dmg.hull > mark - 1, 'to its mark, no further');
