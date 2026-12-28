@@ -9,8 +9,8 @@ import { SHAPING, overlaid, planOverlay } from './overlays.js';
 export const BIOMES = ['rocky', 'ice', 'desert', 'lava', 'ocean', 'city', 'alien', 'forest'];
 /**
  * The wild biomes: every one but the city, whose ground is built on (see city.js), and the alien world, the Bloom's
- * (see the creature expansion's §6). Those two are only ever a descent planet, each drawn from a fork of its own. Nor is the
- * forest one yet: until it has its place in a run, no run draws it.
+ * (see the creature expansion's §6), and the forest. Those three are only ever a descent planet, each drawn from a fork of its
+ * own (gen/scene.js planSector): a forest is a wild planet turned to one, so what is said of the wild kinds there holds for it.
  */
 export const WILDS = BIOMES.filter((b) => b !== 'city' && b !== 'alien' && b !== 'forest');
 

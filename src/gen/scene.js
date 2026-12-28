@@ -53,6 +53,9 @@ const CITY_ODDS = 1 / 6;
 /** The sector a planet of the wild kinds may first be a gas giant from, and how often one is. */
 export const GAS_FROM = 5;
 const GAS_ODDS = 1 / 8;
+/** The sector a planet of the wild kinds may first be a forest from, and how often one that is no gas giant is. */
+export const FOREST_FROM = 3;
+const FOREST_ODDS = 1 / 8;
 
 /**
  * The biome after `biome` in BIOMES at run sector `sector` (debug `L` on a surface): round them in turn, past the city
@@ -275,8 +278,9 @@ function descentPlanet(r, planets, star, field, arena) {
  * sector), `descent` is the index of the planet it descends to (see descentPlanet), drawn apart from the rest so the
  * sector is otherwise the same; without, null. With `alien` (a sector the Bloom holds or borders: see sim/territory.js
  * bloomIn) the descent planet is the alien world, the Bloom's; else from sector CITY_FROM (`sector`, the run's sector
- * number; 0 outside a run) it is a city one time in six; and after that, from sector GAS_FROM, one of the wild kinds is a
- * gas giant one time in eight. Each is drawn from a fork of its own, so nothing else changes.
+ * number; 0 outside a run) it is a city one time in six; after that, from sector GAS_FROM, one of the wild kinds is a
+ * gas giant one time in eight; and last, from FOREST_FROM, one still wild is a forest one time in eight. Each is drawn from
+ * a fork of its own, so nothing else changes.
  * Its derelict satellites (see satellites.js) come from a fork of their own too, twice as many with `salvage`.
  *
  * `arena` is the sector's arena radius (ARENA_RADIUS, or BATTLE_ARENA_RADIUS for a fleet battle). The field's radius,
@@ -301,7 +305,8 @@ export function planSector(seed, environment = null, { descent = false, sector =
   };
   if (descent && alien) turn('alien', 'alien', 1);
   else if (descent && sector >= CITY_FROM) turn('city', 'city', CITY_ODDS);
-  if (descent && sector >= GAS_FROM && WILDS.includes(planets[descentIndex].type)) turn(GAS, 'gas giant', GAS_ODDS); // the last draw of all, so every other planet stays as it was
+  if (descent && sector >= GAS_FROM && WILDS.includes(planets[descentIndex].type)) turn(GAS, 'gas giant', GAS_ODDS);
+  if (descent && sector >= FOREST_FROM && WILDS.includes(planets[descentIndex].type)) turn('forest', 'forest', FOREST_ODDS); // the last draw of all, so every other planet stays as it was
   const wr = root.fork('wrecks');
   const wrecks = env === 'wrecks' ? planHulks(wr, wr.int(3, 6), field) : [];
 

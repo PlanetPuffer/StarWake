@@ -366,7 +366,7 @@ test('where they are found', () => {
 test('a Found line names its first sector once, up front, and a later place its own', () => {
   const line = (id) => foundLine(encounterFacts(id));
   assert.equal(line('flak'), 'From sector 3: Planet surfaces, as a target · Ground sites and nests, standing guard from sector 4 · Convoys on planet surfaces, riding the last vehicle from sector 5');
-  assert.equal(line('truck'), 'From sector 5: Convoys on rocky, icy, desert and lava worlds, about one surface in three');
+  assert.equal(line('truck'), 'From sector 5: Convoys on rocky, forest, icy, desert and lava worlds, about one surface in three');
   assert.equal(line('battery'), 'From sector 3: Planet surfaces, as a target · Ground sites and nests, standing guard');
   assert.equal(line('dart'), 'Every environment · Elites from sector 4');
   for (const id of ENCOUNTER_IDS) {

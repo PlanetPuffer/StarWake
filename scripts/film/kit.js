@@ -18,7 +18,8 @@ export const nose = () => v(0, 0, -1).applyQuaternion(f.quaternion);
 const turned = (to, up = v(0, 1, 0)) => f.quaternion.clone().setFromRotationMatrix(new cam.matrix.constructor().lookAt(f.position, to, up));
 
 // ---------- getting the game to a state ----------
-const taken = () => { sim = sw.sim; f = sim.player.flight; fight = sim.baseFight; sim.invincible = true; };
+/** The game's sim as it now is, taken up: after anything that makes a new one, a way down to a planet too. */
+export const taken = () => { sim = sw.sim; f = sim.player.flight; fight = sim.baseFight; sim.invincible = true; };
 const OWN_TRACKS = ['tractor', 'afterburner', 'plating', 'workshop', 'baffles', 'hangar', 'mounts', 'loaders']; // each ship reads its own: without it a figure of its flight is no number
 /** From the next sector on you fly `ship` with these at level 5 (secondaries and modules in their slots), for `side` (null: none). */
 export function inShip(ship, { primary = 'pulse', secondaries = ['seeker'], shield = 'standard', modules = [], side = null } = {}) {

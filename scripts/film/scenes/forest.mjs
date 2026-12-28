@@ -3,8 +3,6 @@
 //
 //   npm run film -- forest <out> [--stills] [--only crowns,elder] [--seed 4400]
 import { ahead, engage, f, planet, ride, sector, sim, sw, tail, v } from '../kit.js';
-import { groundPalettes } from '../../../src/gen/terrain.js';
-import { createPlanet } from '../../../src/render/bodies.js';
 import { truckAt } from '../../../src/render/planetlife/timber.js';
 import { CROWN } from '../../../src/gen/woods.js';
 import { drawn, line, over, past, top, wayAt } from './planet-life.mjs';
@@ -50,18 +48,15 @@ const valley = (o) => (seconds) => {
 };
 const site = () => { const s = [...sim.sites].sort((a, b) => b.targets.length + b.guards.length - a.targets.length - a.guards.length)[0], all = [...s.targets, ...s.guards]; return { x: all.reduce((n, p) => n + p.x, 0) / all.length, z: all.reduce((n, p) => n + p.z, 0) / all.length }; };
 
-/** As it is seen from orbit: no run has one, so it is stood in the place of the sector's own planet. */
+/** The sector's own planet, a forest, as it is seen from orbit. */
 function orbit(words, { seconds }) {
-  let p, way;
+  let way;
   return {
     words, seconds, seat: true, hud: false,
     set() {
-      sector(9, { planet: true });
-      p = sim.plan.planets[sim.plan.descent];
-      const at = v(...p.pos), sun = v(...sim.plan.star.pos).sub(at).normalize(), it = createPlanet({ ...p, type: 'forest', colors: groundPalettes('forest')[1], rings: null }, sim.plan.star.pos), side = v(0, 1, 0).cross(sun).normalize();
-      sw.gfx.scene.traverse((o) => { if (o.isGroup && o.position.distanceTo(at) < 1) o.visible = false; });
-      it.bake(sw.gfx.renderer);
-      sw.gfx.scene.add(it.object);
+      sector(9, { planet: true, sectorSeed: 33 }); // (one whose draw is a forest)
+      const p = sim.plan.planets[sim.plan.descent], at = v(...p.pos), sun = v(...sim.plan.star.pos).sub(at).normalize(), side = v(0, 1, 0).cross(sun).normalize();
+      if (p.type !== 'forest') throw new Error(`a ${p.type} planet`);
       sim.enemies.length = 0;
       const from = at.clone().addScaledVector(sun, p.radius * 2.6).addScaledVector(side, p.radius * 1.9), to = at.clone().addScaledVector(side, p.radius * 0.5).addScaledVector(sun, p.radius * 1.3);
       way = (t) => from.clone().lerp(to, 0.3 * (t / seconds));

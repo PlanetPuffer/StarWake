@@ -68,7 +68,7 @@ test('a road meets its bridges with no step, and its deck reaches both banks', (
 
 test('the ground drawn round a road does not come up through it', () => {
   const STEP = PROP_CHUNK / 32; // the drawn ground's mesh, a cell (render/surface.js)
-  for (const biome of ['rocky', 'ice', 'desert', 'lava']) {
+  for (const biome of ['rocky', 'forest', 'ice', 'desert', 'lava']) {
     let over = 0, all = 0;
     for (const sim of convoyRuns(biome, 3)) {
       const { terrain } = sim, cut = roadCutting(sim.convoy.plan, terrain);

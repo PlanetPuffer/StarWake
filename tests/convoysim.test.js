@@ -192,7 +192,7 @@ test('an escape as the last target finishes the objective with its cost taken', 
 });
 
 test('a column and its gun wear the paint of who holds the ground, as its defences do; a brood keeps its flesh', () => {
-  for (const biome of ['rocky', 'desert', 'city', 'alien']) {
+  for (const biome of ['rocky', 'forest', 'desert', 'city', 'alien']) {
     const sim = convoyRun(biome), { ships, gun } = sim.convoy;
     const bodies = new Set([...ships, gun].map((e) => e.palette.body));
     if (biome === 'alien') {
