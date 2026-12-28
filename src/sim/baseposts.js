@@ -10,7 +10,7 @@ import { postFor } from './baseattack.js';
 /** How long before a dropship starts down one is told of it, and before the next raid on the base sets out (s). */
 export const SOONER = Object.freeze({ landing: 15, raid: 10 });
 /** The raid at an outpost: from how far beyond it and how high over it they come; how many shells they drop between them, each number as likely; and how many of those one takes and stands: it breaks on the next. */
-export const POST_RAID = Object.freeze({ from: 740, high: 150, shells: [8, 11], stands: 9 });
+export const POST_RAID = Object.freeze({ from: 740, high: 150, shells: [7, 11], stands: 9 });
 /** Where a pilot's shield is filled: so high over the strip's deck, so far off its line and so far along it either way, for so long (s). */
 export const POST_SHIELD = Object.freeze({ high: 45, off: 30, along: 62, held: 0.15 });
 const NEAR = 90, OVER = 40; // a shell that bursts so near an outpost's middle, and no higher over it, has hit it
