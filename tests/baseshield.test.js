@@ -9,7 +9,7 @@ import { DROPSHIPS, placesIn } from '../src/gen/shipkit/dropships.js';
 import { ATTACKERS } from '../src/gen/shipkit/vehicles.js';
 import { createKit } from '../src/gen/shipkit/kit.js';
 import { DRIVEN, createMoves, restState } from '../src/gen/shipkit/motion.js';
-import { SHIELDS_FROM, drops, shieldsAmong, wavesOf } from '../src/sim/baseattack.js';
+import { drops, shieldsAmong, wavesOf } from '../src/sim/baseattack.js';
 import { BASE_FIRE, SPOTTED_FIRE, foeOf } from '../src/sim/baseguns.js';
 import { stalkersAmong } from '../src/sim/stalkers.js';
 import { meets } from '../src/sim/stops.js';
@@ -23,7 +23,7 @@ const COVERED = ['siegegun', 'flaktank'];
 /** A quiet fight and its load that comes behind a wall of light with a `kind`: `{ sim, pair, others }`, the rest of what is loaded with it. */
 function brings(kind, more) {
   for (let seed = 1; seed < 40; seed++) {
-    const sim = baseSim({ quiet: true, base: baseWith({}, { free: false }), sector: 6, ...more, seed }), loads = Array.from({ length: 6 }, () => sim.baseFight.driven.load()), pair = loads.find((l) => l.all[0].kind === 'shield');
+    const sim = baseSim({ quiet: true, base: baseWith({}, { free: false }), sector: 8, size: 'siege', ...more, seed }), loads = Array.from({ length: 9 }, () => sim.baseFight.driven.load()), pair = loads.find((l) => l.all[0].kind === 'shield');
     if (pair?.all[1].kind === kind) return { sim, pair, others: loads.filter((l) => l !== pair) };
   }
   throw new Error(`no shield vehicle with a ${kind} among its loads`);
@@ -38,11 +38,10 @@ function field({ from = 'east', kind = 'siegegun', w, ...more } = {}) {
 const placed = (v) => (v.lead ? placed(v.lead) && v.ship.flight.position.distanceTo(v.lead.ship.flight.position) < 40 : v.next > v.lane.hold || v.queues);
 const whole = (sim) => { for (const s of sim.standing) s.dmg.hull = s.dmg.hullMax; };
 
-test('from sector 6 one of an assault\'s loads and two of a siege\'s come behind a wall of light, none of a raid\'s, never in the first wave nor where a stalker comes', () => {
+test('two of a siege\'s loads come behind a wall of light, none of a raid\'s or an assault\'s, never in the first wave nor where a stalker comes', () => {
   const many = (size, s, seed) => { const stalkers = stalkersAmong(createRng(seed).fork('stalkers'), s, drops(s, size)), out = shieldsAmong(createRng(seed), s, size, stalkers); for (const n of out) assert.ok(!stalkers.has(n) && n >= wavesOf(s, size)[0].length && n < drops(s, size)); return out.size; };
   for (let seed = 1; seed < 60; seed++) {
-    for (const s of [6, 7, 8, 10, 12, 20]) assert.deepEqual([many('raid', s, seed), many('assault', s, seed), many('siege', s, seed)], [0, 1, 2], `sector ${s}, seed ${seed}`);
-    for (const size of ['raid', 'assault', 'siege']) assert.equal(many(size, SHIELDS_FROM - 1, seed), 0);
+    for (const s of [5, 8, 10, 12, 20]) assert.deepEqual([many('raid', s, seed), many('assault', s, seed), many('siege', s, seed)], [0, 0, 2], `sector ${s}, seed ${seed}`);
   }
 });
 
@@ -149,7 +148,7 @@ test('behind others of theirs who wait for a place, and with a squad after it: n
 
 test('it drives out of a dropship of either navy with what it covers after it, neither into the other, its wall up at once, and that shuts and leaves', () => {
   for (const [by, side] of [['hegemony', 'compact'], ['compact', 'hegemony']]) for (const seed of [1, 2, 3, 4]) {
-    const sim = baseSim({ sector: 8, by, side, seed, base: baseWith({}, { free: false, wall: 0 }) }), { landings, vehicles } = sim.baseFight;
+    const sim = baseSim({ sector: 8, size: 'siege', by, side, seed, base: baseWith({}, { free: false, wall: 0 }) }), { landings, vehicles } = sim.baseFight;
     let k = null, out = 0, off = 0, up = null;
     run(sim, 420, () => {
       sim.player.flight.position.set(0, 900, 0);

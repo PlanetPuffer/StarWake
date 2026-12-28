@@ -1140,7 +1140,8 @@ Behind the same key, on the ground war of PR 3b. In a file of its own (`src/sim/
 
 ### Row 8's other half, the shield vehicle at Cairn (base-heavy)
 
-- **When** (`shieldsAmong`, `baseattack.js`): from sector 6 one of an assault's dropships and two of a siege's (one in either half) bring one; a raid none. Never in the first wave, never where a stalker comes. Drawn on a stream of its own: raids, sectors before 6, fleet battles and the strip are the same to the last bit.
+- **When** (`shieldsAmong`, `baseattack.js`): two of a siege's dropships, one in either half of it; a raid and an assault none. Never in the first wave, never where a stalker comes. Drawn on a stream of its own: raids, assaults, fleet battles and the strip are the same to the last bit.
+  *(The ruling was one in an assault too, from sector 6, if a full base alone then won no more than 40 of 48. It won more: see the balance.)*
 - **What it displaces:** it comes with its squad's siege gun or flak tank, in the room of that squad's two tanks (it counts as two, `PLACES_OF`). *(The coordinating session's ruling: first it came with one tank, and that made an attack easier, for the gun is what hurts a base; and a wall before a gun that outreaches yours is worth breaking.)*
 - **Its place in a dropship** (`hold.places.heavy`, `placesIn`): ahead of what it covers in the Hegemony's hold, beside it on the Compact's raft, clear of the sides and of each other. It is first out; its arms swing out as soon as it is off the ramp, and its wall is up within 2 s, where it was 8 s under fire without.
 - **Its way:** 33 aside the way's middle, on whichever side has more room. It stops where every tank gets by it whichever way it turns, and where none of the spots for your defences within 110 lies round its wall (`shut`): 124 to 195 along its way from the wall, out before the guns that stand outside it. Between them, where it stopped at first, they shot what it covers from the side.

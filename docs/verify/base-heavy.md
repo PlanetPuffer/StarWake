@@ -1,6 +1,6 @@
 ## The shield vehicle at Cairn (base-heavy)
 
-Tab+A brings an attack on your base; from sector 6 an assault has one in its second or third wave.
+A siege (from sector 8 of a run) has two, from its second wave on. At once, on a bench build: `starwake.jumpToSector(12)`, then `starwake.attackBase('full', null, 'siege')` in the console.
 
 - [ ] A dropship of each navy sets one down with a siege gun or a flak tank behind it: does it look as if the hold was made for them?
 - [ ] On its way up it waits while its siege gun digs in and fires. Does that read as one covering the other, not as one that is stuck?

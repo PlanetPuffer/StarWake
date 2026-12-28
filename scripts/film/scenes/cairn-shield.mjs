@@ -12,8 +12,8 @@ const find = () => { sh = fight.vehicles.find((o) => o.wall); gun = sh?.covers; 
 const sets = (by, w, when, { tame = true, ...more } = {}) => {
   let cargo = null;
   for (let seed = 4242; !cargo; seed++) { // (which of the two it covers is the squad's)
-    attackBase({ by, seed, ...more });
-    for (let n = 0; n < 6 && !cargo; n++) { const c = fight.driven.load(); if (c.all[1]?.kind === 'siegegun' && c.all[0].kind === 'shield') cargo = c; }
+    attackBase({ by, seed, size: 'siege', ...more });
+    for (let n = 0; n < 9 && !cargo; n++) { const c = fight.driven.load(); if (c.all[1]?.kind === 'siegegun' && c.all[0].kind === 'shield') cargo = c; }
   }
   keep(); k = null; eye = null;
   const { driven } = fight, on = LANDINGS.find((l) => l.id === WAYS[w].from);
@@ -24,7 +24,7 @@ const sets = (by, w, when, { tame = true, ...more } = {}) => {
 };
 /** `by`'s dropship that brings one, down and about to open. */
 const lands = (by) => {
-  attackBase({ by }); keep(); sh = gun = null; eye = null;
+  attackBase({ by, size: 'siege' }); keep(); sh = gun = null; eye = null;
   until(() => { for (const { ship } of fight.vehicles) ship.alive = false; for (const l of fight.landings) if (l.out) l.ship.alive = false; k = fight.landings.find((l) => l.ship.alive && l.ship.lander?.cargo?.all[0].kind === 'shield'); return k?.phase === 'unload'; }, 420);
   alone(); park();
 };

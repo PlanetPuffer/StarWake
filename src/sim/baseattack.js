@@ -41,18 +41,15 @@ export const SIEGE_DROPS = 9;
  */
 export const SIZES = Object.freeze({
   raid: { name: 'Raid on', drops: (s) => Math.max(2, Math.ceil(assaultDrops(s) / 2)), force: 0.5, pay: 0.6, shields: 0, waves: (n) => (n < 3 ? 1 : 2), ...PACE.raid, always: true, light: true, minutes: () => 2 },
-  assault: { name: 'Assault on', drops: assaultDrops, force: 1, pay: 1, shields: 1, waves: () => 3, ...PACE.assault, minutes: (s) => (s < SIEGE_FROM ? 3 : 5) },
+  assault: { name: 'Assault on', drops: assaultDrops, force: 1, pay: 1, shields: 0, waves: () => 3, ...PACE.assault, minutes: (s) => (s < SIEGE_FROM ? 3 : 5) },
   siege: { name: 'Siege of', drops: () => SIEGE_DROPS, force: 1.5, pay: 1.8, shields: 2, waves: () => 5, ...PACE.siege, minutes: () => 8 },
 });
-/** From this sector on an assault and a siege bring shield vehicles, so many of an attack's loads (vehicles.js), each in place of its squad's two tanks. */
-export const SHIELDS_FROM = 6;
 /**
- * Which of the loads of an attack of `size` at `sector` come behind a wall of light, by their place in it: never of the first wave, so that you have met what comes, never one of `stalkers`, and of
+ * Which of the loads of an attack of `size` at `sector` come behind a wall of light, a shield vehicle in place of their squad's two tanks, by their place in it: never of the first wave, so that you have met what comes, never one of `stalkers`, and of
  * two one in either half of the rest.
  */
 export function shieldsAmong(rng, sector, size, stalkers) {
   const { shields } = SIZES[size], lots = wavesOf(sector, size), n = lots.reduce((sum, lot) => sum + lot.length, 0), first = lots[0].length, out = new Set();
-  if (sector < SHIELDS_FROM) return out;
   for (let i = 0; i < shields; i++) {
     const from = first + Math.ceil(((n - first) * i) / shields), to = first + Math.ceil(((n - first) * (i + 1)) / shields), free = Array.from({ length: to - from }, (_, k) => from + k).filter((k) => !stalkers.has(k));
     if (free.length) out.add(rng.pick(free));
