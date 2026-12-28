@@ -121,12 +121,22 @@ test('two fans gone it launches no more, and those on their way out get out; the
 });
 
 test('the first two of each launch pay, as its eight did; the rest pay nothing, no bounty of a rogue\'s either, drop nothing and leave the combo alone', () => {
-  const sim = woken({ sector: 12 }), { fort } = sim, all = [], kills = [], bounties = [], lay = sim.pickups.length;
+  const sim = woken({ sector: 12 }), { fort } = sim, all = [], kills = [], bounties = [], free = [];
+  let drops = 0;
   assert.equal(fort.side, 'rogue');
   stay(sim, 9 * LAUNCH.every, hangBeside(sim, ...FAR), (now) => {
     for (const e of now) {
-      if (e.type === 'fort' && e.what === 'launched') all.push(e.ship);
-      if (e.type === 'kill') kills.push(e.points);
+      if (e.type === 'fort' && e.what === 'launched') {
+        const { place, plan } = sim.enemies.find((s) => s.id === e.ship);
+        all.push(e.ship);
+        assert.equal(plan.parts.some((p) => p.bounty), place?.paid !== true, 'it wears the ring of a bounty it does not pay, or none for one it does');
+      }
+      if (e.type === 'kill') {
+        kills.push(e.points);
+        if (!e.points) free.push(e.pos);
+        assert.ok(e.combo <= Math.max(1, kills.filter((p) => p > 0).length), `a combo of ${e.combo}`);
+      }
+      if (e.type === 'drop') { drops++; assert.ok(free.every((p) => p.distanceTo(e.pos) > 1), 'one that pays nothing drops something'); }
       if (e.type === 'bounty') bounties.push(e.credits);
     }
     for (const s of fort.attacks.ships) if (s.alive) { s.dmg.shield = 0; s.dmg.hull = 0.1; sim.projectiles.spawn({ pos: s.flight.position.clone(), vel: s.flight.velocity.clone(), damage: 50, owner: 'player', life: 0.3, radius: 2 }); }
@@ -134,7 +144,7 @@ test('the first two of each launch pay, as its eight did; the rest pay nothing, 
   assert.ok(all.length > 20 && kills.length > 0.8 * all.length, `${kills.length} shot of ${all.length}`);
   assert.ok(kills.filter((p) => p > 0).length <= LAUNCH.pays && kills.some((p) => p > 0), `${kills}`);
   assert.ok(bounties.length <= LAUNCH.pays, `${bounties.length} bounties`);
-  assert.ok(sim.pickups.length - lay <= LAUNCH.pays, `${sim.pickups.length - lay} dropped`);
+  assert.ok(drops <= LAUNCH.pays, `${drops} dropped`);
 });
 
 test('turned away from in mid-launch, it sends no more: those on their way get out, the rest is its next launch; what is on its rails counts toward the field', () => {

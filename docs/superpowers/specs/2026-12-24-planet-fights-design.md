@@ -1028,7 +1028,7 @@ How it goes (`tests/tools/fortfight.mjs`; share won, the middle win's lowest shi
 - **When:** the first 3 seconds after you wake it, then every 8 (it was 12), each once there is room for all of it: 6 of its own in the air at the most, 7 from sector 10 (with 8 the average Mattock won 26, 8 and 21 in 100, for 33, 17 and 24 before), and the game's own limit of 8 enemies still holds, those on the rails among them. A launch that waits is not lost.
   A shorter pause cost the average pilot nothing that could be measured: what holds a launch up is that the last one still flies.
 - **Two fans gone, it launches no more;** those on the rails get out, the rest stay aboard. The core gone, whatever is on the rails burns with it.
-- **Pay:** the first two of each launch pay, up to eight ships a fight, as its eight did. The rest pay and drop nothing and leave the combo as it was.
+- **Pay:** the first two of each launch pay, up to eight ships a fight, as its eight did. The rest pay and drop nothing, leave the combo as it was, and, a rogue's, wear no bounty ring.
 - **In the comms:** one line a launch ("FOUR COMING OUT OF ITS BOW"), and "ITS BOW IS DARK · NOTHING LEFT TO LAUNCH" as the jaws shut after the eighth.
 
 How it goes (`tests/tools/fortfight.mjs`, as the table of step 12: share won, the middle win's lowest shield and hull, the middle fight's seconds; before it, where flown on the same fights, the share won with two at a time):
@@ -1052,5 +1052,5 @@ How it goes (`tests/tools/fortfight.mjs`, as the table of step 12: share won, th
 - **Its flak hits for 9, not 12,** for the Mattock's sake; its guns are as they were (at 5 and at 5.5 the same share won).
 - **How many launches a fight sees:** 1.3 to 2.1, some 5 ships, 4 to 5 of them up at once (before: 1.9 and 3.6). The scripted pilots have two fans out in half a minute and shoot at half of what flies at them. Who shoots down what it launches and leaves its fans alone meets 6 to 7 launches, 21 to 29 ships, in two and a half minutes.
 - **Pay of a won fight** in sectors 5, 8 and 12: 265, 431 and 664 credits, a rogue's bounties among them; 247, 420 and 656 before, without those. **Who only farms its launches** for 150 seconds: 147, 162 and 155 credits; 143, 168 and 154 before.
-- **Cost:** on High over a city 7.8 ms a frame with eight of its ships before your nose, 7.8 with none; on Low 2.6 and 2.6. (A busy computer read 9.1 and 8.5 the last time.)
+- **Cost:** on High over a city 7.8 ms a frame with eight ships of its kinds before your nose, as measured before the limit was 6 and 7, 7.8 with none; on Low 2.6 and 2.6. With six (`fortships`), on a busy computer, 9.1 and 8.5.
 - **Its film:** `npm run film -- fortlaunch <out> --mb 12`, 31 s.

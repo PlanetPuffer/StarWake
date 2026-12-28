@@ -2888,7 +2888,7 @@ export function createSim({
       /** A ship of its own, `role`, made at `at` along `way`, that pays and drops something only if it `pays`; none while the sky is as full as it may be. */
       launch(role, at, way, pays) {
         if (fieldMax - freeEnemies() < 1) return null;
-        const e = addEnemy(role, at.clone(), new Quaternion().setFromUnitVectors(_w.set(0, 0, -1), way), walkerRng.int(0, 0xffffffff), { side, draws: walkerRng });
+        const e = addEnemy(role, at.clone(), new Quaternion().setFromUnitVectors(_w.set(0, 0, -1), way), walkerRng.int(0, 0xffffffff), { side, rings: pays ? ROGUE_RINGS.plain : 0, draws: walkerRng });
         if (!pays) e.place = { paid: true };
         return e;
       },
