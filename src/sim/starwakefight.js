@@ -907,7 +907,7 @@ export function createStarwakeFight(sim, foe, io) {
       if (great.busy) great.end(m.elapsed);
       great.lightOut();
       endRoad();
-      if (wreck?.on) { wreck.end(); io.through(); } // (only the debug skip can end it in there)
+      if (wreck?.on) { wreck.end(); io.through(); s.past = true; } // (only the debug skip can end it in there)
       foe.lifts = 0;
       foe.shuts = share();
       s.falters = foe.stun = 0;

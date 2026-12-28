@@ -2287,3 +2287,4 @@ it), and add new deferred findings here in the PR that defers them.
 ## The breaking wreck (duel-wreck)
 
 - A hit that holds its wound, and a thread cut at both ends, make no sound of their own (`starwakeWreck` `held`, `falls`).
+- The clear way out of the wreck is found for your line only: with a planet between, the Starwake can graze it on its way to the tear and leave with a few hundredths less hull.

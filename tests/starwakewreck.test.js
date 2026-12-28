@@ -270,5 +270,6 @@ test('J in the wreck, sewing or leaving, clears the place', () => {
     assert.equal(sim.starwake.wreck, null);
     assert.equal(sim.solidHulls.length, 0);
     assert.equal(sim.starwake.dark, 0);
+    assert.equal(sim.starwake.emptied, true, 'the sun and planets are gone from view as they are from the sector');
   }
 });
