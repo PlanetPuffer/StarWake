@@ -55,7 +55,7 @@ test('fire crosses between the lines both ways, clear of the land, and none of i
     sim.drainEvents();
     const x = at.x(line.front - 60, 20), z = at.z(line.front - 60, 20);
     p.set(x, ground(x, z) + 12, z); // (you, low in the thick of it)
-    sim.player.flight.velocity.set(0, 0, 0);
+    sim.player.flight.velocity.set(Math.sin(i / 300) * 120, 0, Math.cos(i / 300) * 120); // (and on your way somewhere)
     line.step(DT);
     for (const b of line.fired) {
       fired.push(b);
@@ -64,7 +64,10 @@ test('fire crosses between the lines both ways, clear of the land, and none of i
       for (let k = 0; k <= 32; k++) {
         const t = k / 32, q = b.from.clone().lerp(b.to, t);
         q.y += 4 * b.lift * t * (1 - t);
-        assert.ok(q.distanceTo(p) > 40, `${q.distanceTo(p).toFixed(0)} from you`);
+        for (let n = 0; n < b.rounds; n++) {
+          const off = q.distanceTo(p.clone().addScaledVector(sim.player.flight.velocity, n * b.gap + t * b.takes));
+          assert.ok(off > 45, `round ${n} ${off.toFixed(0)} from you`);
+        }
         assert.ok(q.y > ground(q.x, q.z) - 2.5, 'over the land');
       }
       assert.ok(b.rounds >= 3 && b.rounds <= ROUNDS && b.takes > 0);
@@ -89,4 +92,18 @@ test('a barrage walks along the front and a store goes up now and then, without 
     return steps >= 7;
   }));
   assert.ok(walks);
+});
+
+test('smoke stands at each post whose guns are broken, and none that stands is ever moved', () => {
+  const sim = warSim({ role: 'attack' }), line = createWarLine(sim), { places, field: { at } } = sim.groundFight, on = () => line.columns.filter((c) => c.kind === 'posts' && c.ends === Infinity).map((c) => [c.u, c.v]);
+  assert.equal(on().length, 0);
+  let were = [];
+  for (const p of places) for (const e of [p.gun, p.bunker]) if (e) {
+    e.alive = false;
+    line.step(DT);
+    assert.deepEqual(on().filter(([u]) => were.some((w) => w[0] === u)), were);
+    were = on();
+  }
+  assert.equal(were.length, places.filter((p) => p.gun || p.bunker).length);
+  for (const [u] of were) assert.ok(places.some((p) => Math.abs(at.u(p.mast.x, p.mast.z) - u) < 40));
 });

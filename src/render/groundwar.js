@@ -64,7 +64,7 @@ export function createWarView(sim, root, sun, sky) {
   return {
     struck: around.struck,
     /** A siege gun's shell that has come down throws the ground up too. */
-    handle(ev) { if (ev.type === 'burst' && ev.kind === 'shell' && ev.by !== sim.player.id) around.shell(ev.pos.x, ev.pos.z, 0.9); },
+    handle(ev) { if (ev.type === 'burst' && ev.kind === 'shell' && ev.by !== sim.player.id && !sim.wing.some((w) => w.id === ev.by)) around.shell(ev.pos.x, ev.pos.z, 0.9); },
     update(dt, time, quality) {
       around.update(dt);
       for (let i = stood.length - 1; i >= 0; i--) if (!stood[i][0][stood[i][1]].alive) wreck(stood.splice(i, 1)[0]);

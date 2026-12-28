@@ -958,19 +958,33 @@ Behind a debug key alone (Tab+PgDn: each press the next of attack, push and defe
 
 Nothing has to give way for now. `tests/groundwarperf.test.js` holds the step within the fleet battle's own margin; `gpuframe` has the scenes `groundwar`, `groundwarlow` and `groundwarin`, `stepcost` the fight `ground`.
 
-### PR 3, the war around it (ground-war-around), begun
+### PR 3, the war around it (ground-war-around)
 
-Behind the same key. **Only drawn** but for the lamps; nothing here is of the fight.
+Behind the same key. **All of it only drawn**: nothing in `src/sim` or `src/gen` is changed.
 
-- **Where** (`src/render/warline.js`): the front is half way between the two armies' foremost tanks and follows them within some 5 seconds, so it moves when a post falls. On it lie three heavy places at a time, each for 18 to 34 seconds or till the front leaves it, with quiet ground between. Salvos of 4 to 8 shells go in there, then 1 to 3 seconds of nothing; one shell in eight strays. None within 60 of you or 20 of a vehicle.
-- **Smoke:** five columns on the front, off the lanes, four where it goes on over the hills at either side, one on each of the last four posts broken, and six low banks of dust. A column the front has left thins from its foot up.
-- **Shells** (`src/render/wararound.js`): earth thrown up in dark streaks, dust that hangs, a pale flash, a black place left on the land (the last 40), and its blast heard.
-- **Strewn:** 300 traps, stakes, wires and burnt posts in clumps; ten hulks of days before. **Hulks of this hour** lie where a vehicle fell, the last 12 a side, and the last ten burn on for 75 seconds.
-- **The two sides:** a small light over every vehicle, gun and bunker in its navy's colour, never less than a few pixels: from 150 up it says at a glance whose is whose. *(Ruling: it is true, so it may be blue and orange.)*
-- **The war further off** (`farwar.js`) stands round it too.
-- **Not yet:** the rolling floor of guns, shells heard coming over, a sound for a post taken (`silent.js` says so); things that happen without you; lights on smoke trails; dust behind the vehicles; the film.
+- **Where** (`src/render/warline.js`): the front is half way between the two armies' foremost tanks and follows them within some 5 seconds, so it moves when a post falls. On it lie three heavy places at a time, each for 18 to 34 seconds or till the front leaves it, with quieter ground between.
+- **Fire between the lines** (`src/render/warfire.js`): some 15 bursts a second of 3 to 6 long rounds, blue one way and orange the other, low over the ground with a slight arc. Under half are a tank's that has just fired, from its own muzzle at what it aims at, missing by 7 to 22; the rest come from guns dug in off the lanes.
+  *(Ruling, on the coordinating session's word: section 3c said nothing only drawn is blue or orange within the strip. The approved picture is made of such fire. What keeps it from being taken for what can hit you: no round is begun that would pass within 48 of you if you fly straight on, none is laid within 11 degrees of the way to you, and each fades out before it is 26 from your eyes.)*
+- **Shells**: earth thrown up in dark fans of 130 clods, 50 to 70 high, a flash at the foot, dust that hangs, a black place left on the land (the last 40), and the blast heard. Salvos of 4 to 8 at the heavy places, a second between. None within 60 of you or 20 of a vehicle. A real siege gun's shell throws the same fan.
+- **No rings where they burst by the dozen**: a siege gun's shell and a flak tank's leave a small burst here, and no ring. *(Ruling: with 60 flak bursts a minute round you the ring and the full blast whited out the battle. At Cairn, with a few, they stay.)*
+- **Without you**: every 28 to 46 seconds a barrage walks along the front, 11 to 16 shells one after another; every 24 to 40 a store goes up behind it, over three shells large. *(Ruling: both are drawn, not the true events of section 3c, a push that breaks or a post hit: those are of the fight and belong with the waves, PR 5.)*
+- **The ground**: within the strip no sand lies, no ripples and no ridges cut by the wind, and little sand blows over it; clods and damp earth instead. Bright sand is at its edges. (`surface.js` `tear` says how whole the ground is, in the fourth number of its colour; `relief.js`, `grounddetail.js` and `groundlife.js` read it. No other ground has that number.)
+- **Smoke:** five columns on the front, off the lanes, four where it goes on over the hills at either side, one at each post whose gun or bunker is broken, and four low banks of dust. A great column begins at a heavy place and burns on after the guns have gone elsewhere. **Dust** behind every vehicle that drives.
+- **Strewn:** 300 traps, stakes, wires and burnt posts in clumps; some 20 hulks of days before. **Hulks of this hour** lie where a vehicle fell, each of its own kind, the last 12 of each, and the last ten burn on for 75 seconds.
+- **The two sides:** each vehicle, gun and bunker glows in its navy's colour, at its hull and through it, never less than a few pixels: from 150 up it says at a glance whose is whose. (It hung 10 over them at first, and looked like strings of lamps.)
+- **A post taken** is heard: the chime of an objective done when it is yours, ground lost when it is theirs. Both borrowed.
+- **Not yet:** the rolling floor of guns and shells heard coming over; lights on smoke trails; flames on the hulks of days before.
+- **Less than the approved picture still:** its ships, their fire going up and coming down, flak in the sky and the shield (PR 4 and later); its deep craters near the eye; its haze lit by the fire.
 
-**Measured** (`gpuframe`, High, ratio 2, the best of five, PR 2 and this in turn on a Mac other builds were using, so to be done once more on a quiet one): from 150 up 7.8 ms before and 9.2 after, from 60 up 7.7 and 9.5. The limit is 12, the aim 10; the air (PR 4) has to fit in what is left.
+**Measured** (`gpuframe`, ratio 2, 1728 by 1000, best of five and the median, the start of this last step and its end in turn; its scenes now draw six seconds before they measure, or half the war would not be there yet):
+
+| | High before | High now | Low before | Low now |
+|---|---|---|---|---|
+GPUROWS
+
+The aim is 10 on High from 150 and 60 with 1.5 left for the air (PR 4).
+
+**The film:** `npm run film -- ground-war <out>`, 51 s.
 
 ### PR 16, attacks on Cairn in waves and in three sizes (ground-waves)
 

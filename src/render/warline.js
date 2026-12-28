@@ -8,9 +8,11 @@ import { Vector3 } from 'three';
 import { APART, LANES, PLACES, STRIP } from '../gen/battlefield.js';
 import { gunPoint } from '../sim/pivots.js';
 
-/** Columns of smoke: this many stand on the front at its heavy places, this many past the strip's two sides where the front goes on over the hills, and one on each of the last so many posts broken; low banks of dust and smoke hang along it. */
-export const STANDS = Object.freeze({ front: 5, beyond: 4, posts: 4, banks: 4 });
+/** Columns of smoke: this many stand on the front at its heavy places, this many past the strip's two sides where the front goes on over the hills, and one at each post whose gun or bunker is broken; low banks of dust and smoke hang along it. */
+export const STANDS = Object.freeze({ front: 5, beyond: 4, posts: PLACES, banks: 4 });
 export const COLUMNS = STANDS.front + STANDS.beyond + STANDS.posts + STANDS.banks;
+/** The s a puff of smoke takes to the top of its column. */
+export const RISE = 38;
 /** The most rounds in a burst of the fire between the lines. */
 export const ROUNDS = 6;
 /** Shells in the air or bursting at once, how near you none ever comes down, and how near a vehicle. */
@@ -24,7 +26,7 @@ const SPREAD = [42, 30];         // how far from a heavy place's middle they fal
 const STRAY = 0.12;              // one in so many falls anywhere near the front instead
 const OFF_LANE = 24;             // columns stand this far off any lane's middle, so that no vehicle's lamp is lost in one's foot
 const GAPS = [-215, -120, -40, 40, 120, 215]; // between the lanes, and past the outer ones
-const FADES = 26;                // s in which a column that is let go thins from its foot up
+const FADES = RISE;              // s in which a column that is let go thins from its foot up: as long as its last puff takes
 const FIRES = [0.01, 0.12];      // s from one burst of the fire between the lines to the next…
 const ROUNDS_IN = [3, ROUNDS], GAP = [0.07, 0.11], SPEED = [210, 290]; // …its rounds, the s between them, and how fast they go
 const AIMED = 0.45;              // so many are a tank's, at what it aims at; the rest come from guns dug in off the lanes…
@@ -32,7 +34,8 @@ const LAID = 4;                  // …whose gun is on it: it has fired so latel
 const BACK = [40, 150], OVER = [30, 150], ACROSS = 75; // …so far behind the front, at what lies so far past it and up to so far aside
 const MISSES = [7, 22];          // a tank's fall so far from what it aims at
 const LOW = 3.5, ARCS = [2, 9], HIGHEST = 26; // where they start and end over the ground, how high they arc at the least, and the most the land between may make of it
-const MISS_YOU = 45, AWAY = Math.cos(0.2); // none passes nearer you than this, or is laid within this angle of the way to you (radians)
+const ALONG = 16;               // so many places of its way are looked at
+const MISS_YOU = 48, AWAY = Math.cos(0.2); // none passes nearer you than this if you fly straight on (one you turn into fades out: warfire.js), or is laid within this angle of the way to you (radians)
 const WALKS = [28, 46], STRIDE = [13, 20], STEPS = [11, 16], EVERY_STEP = [0.16, 0.3]; // a barrage that walks: s between two, units and s between its shells, and how many
 const STORES = [24, 40], STORE = 3.4; // a store that goes up: s between two, and how much larger than a shell it is
 const HILLS = [350, 1150];       // how far out the smoke past the strip stands
@@ -45,7 +48,7 @@ export function createWarLine(sim) {
   const whole = (PLACES - 1) * APART, between = () => Math.max(STRIP.from + 60, Math.min(STRIP.to - 60, (armies[0].fore + whole - armies[1].fore) / 2));
   const heavy = [], struck = [], fired = [], columns = Array.from({ length: COLUMNS }, () => ({ x: 0, y: -1e4, z: 0, u: 0, v: 0, kind: null, born: -1e3, ends: -1e3, high: 0, wide: 0 }));
   let time = 0, front = between(), salvo = 0, wait = 0.5, on = null, first = 0, fires = 0, walk = null, walks = r.range(...WALKS) / 2, stores = r.range(...STORES) / 2;
-  const slots = {}, burnt = new Set();
+  const slots = {};
   for (const kind of ['front', 'beyond', 'posts', 'banks']) { slots[kind] = columns.slice(first, first += STANDS[kind]); for (const c of slots[kind]) c.kind = kind; }
 
   /** Column `c` begins at (u, v). `aged`: it has stood there a while already. */
@@ -58,7 +61,7 @@ export function createWarLine(sim) {
     const v = r.pick(GAPS.filter((g) => heavy.every((h) => Math.abs(h.v - g) > 60)));
     return { u: front + r.range(-28, 28), v: v + r.range(-8, 8), left: r.range(...STAYS) };
   }
-  /** The columns that stand on the front, a great one at each heavy place, and lesser ones. */
+  /** The columns that stand on the front: great ones, each at a heavy place as it begins, and lesser ones. They burn on when the guns have gone elsewhere, till the front leaves them. */
   function stand(aged) {
     slots.front.forEach((c, i) => {
       const place = heavy[i % HEAVY], done = c.ends < time - FADES;
@@ -109,12 +112,13 @@ export function createWarLine(sim) {
     if (lift > HIGHEST) return;
     _way.subVectors(to, from).normalize();
     if (_way.dot(_you.subVectors(p, from).normalize()) > AWAY) return;
-    for (let i = 0; i <= 8; i++) { // (where a round is, against where you will be)
-      const t = i / 8;
+    const rounds = r.int(...ROUNDS_IN), gap = r.range(...GAP);
+    for (let i = 0; i <= ALONG; i++) { // (where each round is, against where you will be then)
+      const t = i / ALONG;
       _at.lerpVectors(from, to, t).y += 4 * lift * t * (1 - t);
-      if (_at.distanceTo(_you.copy(v).multiplyScalar(t * takes).add(p)) < MISS_YOU) return;
+      for (let n = 0; n < rounds; n++) if (_at.distanceTo(_you.copy(v).multiplyScalar(n * gap + t * takes).add(p)) < MISS_YOU) return;
     }
-    fired.push({ k, from, to, lift, rounds: r.int(...ROUNDS_IN), gap: r.range(...GAP), takes, at: time });
+    fired.push({ k, from, to, lift, rounds, gap, takes, at: time });
   }
   const over = (u, v, up) => { const x = at.x(u, v), z = at.z(u, v); return new Vector3(x, ground(x, z) + up, z); };
   /** One tank's at what it aims at, or one from a gun dug in. */
@@ -171,12 +175,9 @@ export function createWarLine(sim) {
         heavy.push(pick());
       }
       stand(false);
-      for (const p of places) for (const of of ['gun', 'bunker']) { // a column on each gun and bunker broken, the last few of them
-        const e = p[of];
-        if (!e || e.alive || burnt.has(e)) continue;
-        burnt.add(e);
-        const { x, z } = p.from[of];
-        raise(slots.posts.reduce((a, b) => (b.born < a.born ? b : a)), at.u(x, z), at.v(x, z), r.range(260, 340), r.range(20, 28), false);
+      for (let i = 0; i < places.length; i++) { // a column at each post, on what breaks there first
+        const c = slots.posts[i], p = places[i], from = p.gun?.alive === false ? p.from.gun : p.bunker?.alive === false ? p.from.bunker : null;
+        if (from && c.ends !== Infinity) raise(c, at.u(from.x, from.z), at.v(from.x, from.z), r.range(260, 340), r.range(20, 28), false);
       }
       for (fires -= dt; fires <= 0; fires += r.range(...FIRES)) fire();
       happens(dt);

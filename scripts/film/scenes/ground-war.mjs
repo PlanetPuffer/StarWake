@@ -1,9 +1,9 @@
 // Two armies over a strip of desert (src/sim/groundwar.js) and the war round them (src/render/wararound.js): out of the haze over the front at 150,
-// down to 60 along it, among the tanks, a post that falls and the front that goes on, you on a column of theirs, and a pass with the HUD.
+// down to 60 along it, among the tanks, you on a column of theirs, a pass with the HUD, and a post that falls and the front that goes on.
 // One battle from end to end, every frame of it drawn (what lies burnt out was seen to burn), so its scenes come in this order.
 //
 //   npm run film -- ground-war <out folder> [--stills]
-import { engage, eye, f, groundWar, nose, point, ride, sim, steer, sw, v } from '../kit.js';
+import { engage, eye, f, groundWar, nose, point, ride, sim, steer, sw, tough, v } from '../kit.js';
 
 const BEFORE = 50; // s they have been at it
 let fight, field, front, post, prey;
@@ -33,6 +33,7 @@ function settle() {
 function strafe() {
   const ahead = (e) => e.flight.position.clone().sub(f.position).normalize().dot(nose()), p = f.position;
   if (!prey?.alive || ahead(prey) < 0.5 || prey.flight.position.distanceTo(p) < 85) prey = theirs().filter((e) => ahead(e) > 0.75 && e.flight.position.distanceTo(p) > 120).sort((a, b) => a.flight.position.distanceTo(p) - b.flight.position.distanceTo(p))[0] ?? null;
+  if (prey && !worn.has(prey)) { worn.add(prey); tough(prey, 0.25); } // (it has been in the fight a while: a film is short)
   if (prey && p.y - sim.terrain.surfaceAt(p.x, p.z) > 30) { engage(prey); f.throttle = 0.4; return; }
   sw.input.fire = false; f.throttle = 0.4;
   steer(p.clone().addScaledVector(nose().setY(0).normalize(), 100).add(v(0, 25, 0)), 0.12);
@@ -43,6 +44,7 @@ function gives() {
   for (const e of [post.gun, post.bunker, ...near]) if (e?.alive) e.dmg.hull = Math.min(e.dmg.hull, 1);
 }
 let path = null;
+const worn = new Set();
 const flown = (seconds) => (u) => ride(path, u * seconds);
 
 export const SCENES = {
@@ -59,16 +61,6 @@ export const SCENES = {
     set: () => { war(); path = along([front - 420, 40, 150], [front - 330, 30, 170], 6.5); ride(path, 0); eye.copy(over(front - 130, 40, 13)); },
     fly: flown(6.5), eye: (u) => over(front - 135 + 55 * u, 42 - 14 * u, 13 + 5 * u), at: () => over(front + 80, -10, 12),
   },
-  post: {
-    words: 'A post falls: its mast lights in your colour, and the front goes on', seconds: 9, fov: 52, rigid: true,
-    set: () => {
-      war();
-      post = fight.places.find((p) => p.side !== fight.armies[0].side);
-      on(150, () => { gives(); return post.held > 2.4 && post.by === fight.armies[0].side; });
-      path = along([post.u - 420, 60, 160], [post.u - 300, 90, 170], 9); ride(path, 0);
-    },
-    fly: (u) => { gives(); flown(9)(u); }, eye: (u) => over(post.u - 85 + 20 * u, -10 - 40 * u, 34 + 18 * u), at: () => over(post.u + 10, 40, 24),
-  },
   column: {
     words: 'You, on a column of theirs', seconds: 8, seat: true, hud: false,
     set: () => { war(); prey = null; f.position.copy(over(front - 330, -70, 120)); point(over(front + 40, -10, 5)); settle(); },
@@ -78,5 +70,15 @@ export const SCENES = {
     words: '', seconds: 9, seat: true,
     set: () => { war(); prey = null; f.position.copy(over(front - 300, 60, 100)); point(over(front + 60, 20, 5)); settle(); sim.invincible = true; },
     fly: () => strafe(),
+  },
+  post: {
+    words: 'A post falls: its mast lights in your colour, and the front goes on', seconds: 9, fov: 52, rigid: true,
+    set: () => {
+      war();
+      post = fight.places.find((p) => p.side !== fight.armies[0].side);
+      on(150, () => { gives(); return post.held > 2.4 && post.by === fight.armies[0].side; });
+      path = along([post.u - 420, 60, 160], [post.u - 300, 90, 170], 9); ride(path, 0);
+    },
+    fly: (u) => { gives(); flown(9)(u); }, eye: (u) => over(post.u - 85 + 20 * u, -10 - 40 * u, 34 + 18 * u), at: () => over(post.u + 10, 40, 24),
   },
 };

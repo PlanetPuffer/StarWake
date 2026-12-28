@@ -838,4 +838,7 @@ test("between two armies a siege gun's and a flak tank's bursts, by the dozen, l
   assert.equal(rings(), 0);
   burst('shell', sim.player.id);
   assert.equal(rings(), 1);
+  sim.wing.push({ id: 8888 });
+  burst('flak', 8888);
+  assert.equal(rings(), 2, "and a squadmate's");
 });

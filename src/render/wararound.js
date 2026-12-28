@@ -1,7 +1,7 @@
 // The war round two armies as it is drawn (the ground war design, §3c; where it lies is warline.js): smoke that stands on the front,
 // shells that throw the ground up and leave it black, tank traps, wire and stakes, the hulks of days before and of this hour, and a
-// glow on every vehicle in its navy's colour. A draw each, moved by their shaders; every buffer is made once. What is drawn here
-// is brown, black and grey; the fire between the two is warfire.js's.
+// glow on every vehicle in its navy's colour. A draw each, moved by their shaders; every buffer is made once. But for
+// those glows it is brown, black and grey; the fire between the two is warfire.js's.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRng } from '../core/rng.js';
@@ -14,14 +14,15 @@ import { plain } from './plainkit.js';
 import { TILE_GLSL } from './skybake.js';
 import { SKY_GLSL } from './skyclouds.js';
 import { createWarFire } from './warfire.js';
-import { COLUMNS, SHELLS, createWarLine } from './warline.js';
+import { COLUMNS, RISE, SHELLS, createWarLine } from './warline.js';
 
-const PUFFS = 26, RISE = 38;     // puffs in a column, and the s each takes to its top
+const PUFFS = 26;                // puffs in a column
 const CLODS = 130, DUSTS = 5;    // of a shell: what it throws, and the puffs that hang after it
 const BURSTS = 4;                 // s after which nothing of a shell is left
 const SCARS = 40, SCAR = 7, WIDE = 11; // black places shells leave, so many corners a side, their half width (units)
 const WAKE = Object.freeze({ puffs: 180, every: 7, lasts: 3.4, back: 9 }); // dust behind the vehicles: so many puffs in all, one each so far it drives, each for so long (s), from so far behind its middle
-const HULKS = 24, OLD = 22;       // hulks of this hour that stay, and of days before
+const HULKS = 12, OLD = 22;       // of each kind of a side's vehicles, the last so many hulks of this hour stay; and those of days before, tanks all
+const KINDS = Object.freeze(['tank', 'siegegun', 'flaktank']);
 const LEAVES = 24;               // a vehicle's own wreck lies this long (fallen.js, which shrinks away over its last two seconds); then its hulk does, in the same place, and burns on (groundwar.js)
 const BELTS = 26, STREWN = 300;  // clumps of what bars a tank's way, and the pieces in all
 const LAMP = Object.freeze({ size: 6.5, least: 0.011, high: 0.5, near: 7 }), LAMPS = 40; // the glow on a vehicle: its half width, never less than this share of how far it is, how high on it, and how far it shines through what is before it
@@ -105,7 +106,7 @@ void main() {
       tone = 0.04 + 0.7 * t;
       vUv = puffTile(vUv, floor(r3 * 3.99));
     } else {
-      at.y += 3.0;
+      at.y += 6.0;
       size = vec2(30.0 * min(big, 2.0));
       share = step(0.0, age) * exp(-age * 9.0);
     }
@@ -130,7 +131,7 @@ void main() {
   float far = length(to), weight, cover, haze = 1.0 - exp(-far * far * 5.0e-7);
   if (vDo.x > 2.5 && vDo.x < 3.5) {
     weight = max(0.0, exp(-dot(vP, vP) * 5.0) - 0.0067) * vDo.y;
-    color = vec3(1.7, 1.45, 1.1);
+    color = vec3(1.7, 1.12, 0.55);
     cover = 0.0;
   } else if (vDo.x > 0.5 && vDo.x < 1.5) {
     weight = cover = (1.0 - smoothstep(0.75, 0.95, max(abs(vP.x + 0.4 * (vUv.x - 0.5) * vP.y) * 1.25 + abs(vP.y) * (0.2 + 0.5 * vUv.y), abs(vP.y)))) * vDo.y; // a lump with corners
@@ -174,7 +175,7 @@ function strewn(field, ground, r) {
     const b = r.pick(belts), along = r.range(-1, 1) * b.long, u = b.u + along * Math.sin(b.turn) + r.range(-7, 7), v = b.v + along * Math.cos(b.turn);
     if (offLane(v) < 19 || Math.abs(v) > STRIP.half + 40) continue;
     const x = at.x(u, v), z = at.z(u, v);
-    _e.set(r.range(-0.2, 0.2), b.kind === 2 ? -field.heading - b.turn + r.range(-0.15, 0.15) : r.range(0, 6.28), r.range(-0.2, 0.2));
+    _e.set(r.range(-0.2, 0.2), b.kind === 2 ? -field.heading - b.turn + r.range(-0.15, 0.15) : r.range(0, 6.28), r.range(-0.2, 0.2), 'XYZ');
     all.push(shapes[b.kind].clone().applyMatrix4(_m.compose(_p.set(x, ground(x, z), z), _q.setFromEuler(_e), _s.setScalar(r.range(0.9, 1.4)))));
   }
   const g = mergeGeometries(all);
@@ -182,26 +183,27 @@ function strewn(field, ground, r) {
   return g;
 }
 
-/** All of it in `root`, for the battle in `sim`: `sheet` the sky's sheet of clouds, `air` its sky's uniforms (surface.js). `update(dt, time)`; `struck`: the shells that came down in it, `left`: the hulks it laid. */
+/** All of it in `root`, for the battle in `sim`: `sheet` the sky's sheet of clouds, `air` its sky's uniforms (surface.js). `update(dt)`; `struck`: the shells that came down in it, `left`: the hulks it laid. */
 export function createWarAround(sim, root, { sheet, air }) {
   const { field, armies, places } = sim.groundFight, ground = (x, z) => sim.terrain.surfaceAt(x, z), r = createRng(sim.terrain.plan.seed).fork('war around'), line = createWarLine(sim), fire = createWarFire(root, armies.map((a) => a.side));
   const solid = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
   const add = (mesh, name, order = 0) => { mesh.name = name; mesh.frustumCulled = false; mesh.renderOrder = order; root.add(mesh); return mesh; };
   add(new THREE.Mesh(strewn(field, ground, r.fork('strewn')), solid), 'war litter');
 
-  // Hulks: the armies' own tanks, burnt out. Those of days before lie between the lanes; one of this hour's is laid where a vehicle's wreck has burnt down.
-  const tanks = [armies[0].side, armies[1].side].map((side) => add(new THREE.InstancedMesh(plain(ATTACKERS[`${side} tank`].draw, BURNT), solid, HULKS + OLD), 'hulks')), laid = [0, 0];
+  // Hulks: the armies' own vehicles, burnt out. Those of days before lie between the lanes; one of this hour's is laid where a vehicle's wreck has burnt down.
+  const wrecks = armies.flatMap(({ side }) => KINDS.map((kind) => add(new THREE.InstancedMesh(plain(ATTACKERS[`${side} ${kind}`].draw, BURNT), solid, HULKS + (kind === 'tank' ? OLD / 2 : 0)), 'hulks'))), laid = wrecks.map(() => 0);
   function hulk(k, x, z, yaw, tip, i) {
     _q.setFromEuler(_e.set(tip * 0.4, yaw, tip, 'YXZ'));
-    tanks[k].setMatrixAt(i, _m.compose(_p.set(x, ground(x, z) - 0.8, z), _q, _s.setScalar(LARGER)));
-    tanks[k].count = Math.max(tanks[k].count, i + 1);
-    tanks[k].instanceMatrix.needsUpdate = true;
+    wrecks[k].setMatrixAt(i, _m.compose(_p.set(x, ground(x, z) - 0.8, z), _q, _s.setScalar(LARGER)));
+    wrecks[k].count = Math.max(wrecks[k].count, i + 1);
+    wrecks[k].instanceMatrix.needsUpdate = true;
   }
-  for (const mesh of tanks) mesh.count = 0;
+  for (const mesh of wrecks) mesh.count = 0;
   for (let i = 0; i < OLD; i++) {
     const u = r.range(60, (PLACES - 1) * APART - 60), v = r.pick([-215, -120, -40, 40, 120, 215]) + r.range(-9, 9);
     if (Math.abs(v - POST.mast) < 20 && places.some((p) => Math.abs(p.u - u) < 30)) continue;
-    hulk(i % 2, field.at.x(u, v), field.at.z(u, v), r.range(0, 6.28), r.range(-0.35, 0.35), laid[i % 2]++);
+    const k = (i % 2) * KINDS.length;
+    hulk(k, field.at.x(u, v), field.at.z(u, v), r.range(0, 6.28), r.range(-0.35, 0.35), laid[k]++);
   }
   const old = [...laid], downs = [], left = [], known = new Map(); // (vehicles seen alive, and where they were last)
 
@@ -313,11 +315,11 @@ export function createWarAround(sim, root, { sheet, air }) {
       armies.forEach((a, k) => {
         const { list: driven } = a.driven;
         for (let i = 0; i < driven.length; i++) {
-          const { ship, yaw } = driven[i], p = ship.flight.position;
+          const { ship, yaw, kind } = driven[i], p = ship.flight.position;
           if (!ship.alive) continue;
           light(ship, a.side, LAMP.high);
           let was = known.get(ship);
-          if (!was) known.set(ship, (was = { k, x: p.x, z: p.z, yaw, px: p.x, pz: p.z }));
+          if (!was) known.set(ship, (was = { k: k * KINDS.length + KINDS.indexOf(kind), x: p.x, z: p.z, yaw, px: p.x, pz: p.z }));
           was.x = p.x; was.z = p.z; was.yaw = yaw;
           const dx = p.x - was.px, dz = p.z - was.pz, gone = Math.hypot(dx, dz);
           if (gone < WAKE.every) continue;
@@ -332,7 +334,7 @@ export function createWarAround(sim, root, { sheet, air }) {
       while (downs.length && downs[0].at <= line.time) {
         const d = downs.shift();
         left.push(d);
-        hulk(d.k, d.x, d.z, d.yaw, 0.12 * Math.sin(d.x), old[d.k] + ((laid[d.k]++ - old[d.k]) % (HULKS / 2)));
+        hulk(d.k, d.x, d.z, d.yaw, 0.12 * Math.sin(d.x), old[d.k] + ((laid[d.k]++ - old[d.k]) % HULKS));
       }
     },
   };
