@@ -8,7 +8,7 @@ import { LEVEL, PADS, grownBy, topAt } from '../../gen/baseplan.js';
 import { flock, glowSkin, glowsOf } from './air.js';
 import { CARS, water } from './cliff.js';
 import { COVER, LAMP, cover, sirensOn } from './cover.js';
-import { COATS, cart, fireCart, gear, hand, liftCar, mender, parts, plane, siren, stores, tug, weld } from './craft.js';
+import { COATS, cart, fireCart, gear, hand, liftCar, mender, parts, plane, stores, tug, weld } from './craft.js';
 import { ROUND, beams, bursts, fireworks, lanterns } from './lights.js';
 import { MOST, broken, menders } from './mending.js';
 import { createMood } from './mood.js';
@@ -41,21 +41,21 @@ function crew(m, { ships }) {
   const MOVES = [[31, 0.36], [142, 0.19], [297, 0.45]], tow = (behind) => (u) => line(MOVES.reduce((d, [from, far]) => d + far * ease((u * ROUND - from) / (far * 62)), 0) - behind / LONG); // [when, how much of the line]
   m.add('tug', tow(0), { period: ROUND, size: 0.8, rows: 2 }); m.add('plane', tow(9), { period: ROUND, size: 0.8, rows: 2 });
 }
-/** At each of the dearest things broken: a repair craft over it that lets parts down, the sparks of the work, and two carts of the yard's on level ground by it, off the carts' way. */
+/** At each of the dearest things broken: a repair craft over it that lets parts down, the sparks of the work, and on level ground by it, off the carts' way, the yard's fire cart; at the dearest another with it. */
 function mending(m, state, top) {
   const over = menders(state, top), hung = (by, low) => ([x, y, z], i) => (u) => { const a = TAU * (u + i * 0.3), at = [x + 6 * Math.sin(a), y + 1.2 * Math.sin(3 * a), z + 5 * Math.sin(2 * a + 1)], down = ease(4 * Math.sin(3 * a + i)); return { at: [at[0], at[1] - by - low * down, at[2]], yaw: 0.8 * i + 0.5 * Math.sin(a) }; };
-  m.shape('mender', mender); m.shape('parts', parts); m.shape('weld', weld); m.shape('fire cart', fireCart); m.shape('cart 0', cart(0));
+  m.shape('mender', mender); m.shape('let down', parts); m.shape('weld', weld); m.shape('fire cart', fireCart); m.shape('cart 0', cart(0));
   over.forEach((at, i) => {
-    m.add('mender', hung(0, 0)(at, i), { period: 53, size: 1.15 }); m.add('parts', hung(1.5, 6)(at, i), { period: 53, size: 1.15 });
+    m.add('mender', hung(0, 0)(at, i), { period: 53, size: 1.15 }); m.add('let down', hung(1.5, 6)(at, i), { period: 53, size: 1.15 });
     for (const [a, b] of [[5, -3], [-6, 4]]) m.add('weld', () => ({ at: [at[0] + a, top(at[0] + a, at[2] + b) + 0.2, at[2] + b] }), { size: 1.2 });
   });
-  for (const [x, z, wide] of broken(state).slice(0, MOST)) {
-    const taken = [];
-    for (let d = wide + 6; d < wide + 40 && taken.length < 2; d += 4) for (let k = 0; k < 24 && taken.length < 2; k++) { // on the south side first, where it is seen
+  for (const [n, [x, z, wide]] of broken(state).slice(0, MOST).entries()) {
+    const taken = [], carts = n ? 1 : 2;
+    for (let d = wide + 6; d < wide + 40 && taken.length < carts; d += 4) for (let k = 0; k < 24 && taken.length < carts; k++) { // on the south side first, where it is seen
       const a = 90 * DEG + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 15 * DEG, p = [x + Math.cos(a) * d, z + Math.sin(a) * d], y = offWays(p, 9) && taken.every((q) => Math.hypot(q[0] - p[0], q[2] - p[1]) > 12) ? level(top, p, 6) : null;
       if (y !== null && Math.abs(y - topAt(...p)) < 1) taken.push([p[0], y, p[1]]);
     }
-    taken.forEach((at, i) => m.add(i ? 'cart 0' : 'fire cart', () => ({ at, yaw: Math.atan2(x - at[0], z - at[2]) + 0.5 + i }), { size: 1.2 }));
+    taken.forEach((at, i) => m.add(i ? 'cart 0' : 'fire cart', () => ({ at, yaw: Math.atan2(x - at[0], z - at[2]) + 0.5 + i }), { size: 1.3 }));
   }
 }
 /** All that moves over the base as `state` has it, `top` the highest thing at each place; in steps, as a purchase is stood (base.js). */
@@ -65,8 +65,6 @@ export function* gathering(state, top) {
   CARS.forEach((way) => m.add('lift car', way, { period: 187 }));
   yield* traffic(m, yield* timetable(state, top)); yield;
   if (state.port) { portMoves(m, state.port); yield; }
-  m.shape('siren', siren(false));
-  for (const at of sirensOn(top)) m.add('siren', () => ({ at }));
   crew(m, state); yield;
   mending(m, state, top); yield;
   return m;

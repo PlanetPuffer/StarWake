@@ -66,13 +66,15 @@ export function createMovers() {
     },
     /** `way(u)`: { at: [x, y, z], yaw, pitch, roll, size: 0 while it is gone } at share `u` of its round of `period` s, kept in `rows` of the picture; `step`: how fast its legs go. */
     add(name, way, { period = 60, phase = 0, step = 0, size = 1, rows = 1, stops = null } = {}) { const last = list.at(-1); list.push({ name, way, period, phase, step, size, rows, stops, row: last ? last.row + last.rows : 0 }); },
-    /** Hides all of it till it comes back after `time`, or with null has it all there: what flies and drives as it is next at a stop, the rest one after another. */
+    /** Hides all of it till it comes back after `time`, or with null has it all there; when each does: what flies and drives as it is next at a stop, the rest one after another. */
     since(time) {
-      list.forEach(({ row, period, phase, rows, stops }, n) => {
+      const from = list.map(({ row, period, phase, rows, stops }, n) => {
         const all = KEYS * rows, key = (time / period + phase) * all, at = time === null ? -1 : stops ? time + ((stops(Math.ceil(key) % all) - (Math.ceil(key) % all) + Math.ceil(key) - key) * period) / all : time + 2 + (n * 0.37) % 6;
         data.set([at, time === null ? 0 : 0.8], (row * WIDE + KEYS * 2 + 1) * 4);
+        return at;
       });
       if (picture) picture.needsUpdate = true;
+      return from;
     },
     /** How many corners the first `n` movers have: as far as they are drawn alone. */
     corners: (n) => list.slice(0, n).reduce((sum, { name }) => sum + shapes.get(name).swing.length, 0),

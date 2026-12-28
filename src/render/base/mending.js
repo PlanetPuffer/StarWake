@@ -16,4 +16,4 @@ export function menders(state, top) {
   const over = ([x, z]) => { let y = LEVEL; for (let a = -12; a <= 12; a += 2) for (let b = -12; b <= 12; b += 2) y = Math.max(y, top(x + a, z + b)); return y; };
   return broken(state).slice(0, MOST).map(([x, z, wide]) => { const at = wide > 100 ? [44, 58] : [x, z]; return [at[0], over(at) + 15, at[1]]; });
 }
-export const MOST = 3;
+export const MOST = 2;

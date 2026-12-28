@@ -3,12 +3,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { inOneGo } from '../src/core/steps.js';
-import { BASE_PLAN, CARTWAYS, DOME_REACH, FILL, LEVEL, LOTS, PADS, PLATES, SPOTS, STRIP, STRIP_DECK, bare, grownBy, offWay, plateSize, topAt } from '../src/gen/baseplan.js';
+import { BASE_PLAN, CARTWAYS, DOME_REACH, FILL, LEVEL, LOTS, PADS, PLATES, SPOTS, STRIP, STRIP_DECK, bare, brink, grownBy, offWay, plateSize, topAt } from '../src/gen/baseplan.js';
 import { createTerrain } from '../src/gen/terrain.js';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
 import { createParked } from '../src/render/base/parked.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
 import { createLife, gathering } from '../src/render/base/life.js';
+import { COVER, cover, sirensOn } from '../src/render/base/cover.js';
+import { ROCKETS, ROUND as FEAST_ROUND, bursts, rockets } from '../src/render/base/lights.js';
+import { BEAMS, SHUT, STIR, createMood, moodOf } from '../src/render/base/mood.js';
+import { createMovers } from '../src/render/base/movers.js';
+import { WINDOWS } from '../src/render/base/skin.js';
 import { createPlants } from '../src/render/base/plants.js';
 import { createShade } from '../src/render/base/shade.js';
 import { portAt, portPlan } from '../src/gen/baseport.js';
@@ -283,10 +288,13 @@ test('its places in the picture are the way it was given, to half a unit', () =>
   m.list.forEach((l, row) => { const all = l.rows === 4 ? ROUND : 700; for (let i = 0; i < all; i++) { const u = i / all, p = m.at(row, (u - l.phase) * l.period), q = l.way(u).at; assert.ok(Math.hypot(...p.map((v, k) => v - q[k])) < 0.5, `${l.name} at ${u}: ${p} is not ${q}`); } });
 });
 
+/** What of `life` is drawn, by name. */
+const seen = (life) => { const out = []; life.object.traverseVisible((o) => { if (o.name) out.push(o.name); }); return out; };
+
 test('the glows are drawn by night only; none in a fight, and on Low nothing is made till it is High', () => {
   const life = createLife(new THREE.Texture()), eye = { position: new THREE.Vector3(0, 300, 500) }, { top } = stood(BASE_STATES.full), fog = { color: new THREE.Color(), near: 700, far: 2150 };
-  const drawn = (state, quality, lamps) => { life.show(state, [[0, 210, 0, 1, '#ffffff', 0]], top); inOneGo(life.laying(quality)); life.update(1, eye, quality, lamps, fog, 900); return life.object.visible ? life.object.children.filter((o) => o.visible).map((o) => o.name) : []; };
-  const movers = life.object.children.find((o) => o.name === 'movers');
+  const drawn = (state, quality, lamps) => { life.show(state, [[0, 210, 0, 1, '#ffffff', 0]], top); inOneGo(life.laying(quality)); life.update(1, eye, quality, lamps, fog, 900); return seen(life); };
+  const movers = life.object.getObjectByName('movers');
   assert.deepEqual(drawn(BASE_STATES.full, 'low', 0), []);
   assert.equal(movers.geometry.attributes.position, undefined, 'made on Low');
   const day = drawn(BASE_STATES.full, 'high', 0);
@@ -306,7 +314,7 @@ test('the glows are drawn by night only; none in a fight, and on Low nothing is 
 });
 
 test('what moves is laid a part of a frame at a time by the frames drawn, the old going on till the new is whole; none in a fight', () => {
-  const life = createLife(new THREE.Texture()), eye = { position: new THREE.Vector3(0, 300, 500) }, fog = { color: new THREE.Color(), near: 700, far: 2150 }, movers = life.object.children.find((o) => o.name === 'movers');
+  const life = createLife(new THREE.Texture()), eye = { position: new THREE.Vector3(0, 300, 500) }, fog = { color: new THREE.Color(), near: 700, far: 2150 }, movers = life.object.getObjectByName('movers');
   const show = (state) => life.show(state, [], stood(BASE_STATES.port5).top), frame = () => { const was = performance.now(); life.update(1, eye, 'high', 0, fog, 900); return performance.now() - was; };
   show(BASE_STATES.port5);
   const { geometry } = movers, took = [];
@@ -315,10 +323,10 @@ test('what moves is laid a part of a frame at a time by the frames drawn, the ol
   const whole = movers.geometry;
   show(BASE_STATES.port5broken);
   frame();
-  assert.ok(life.object.visible && movers.geometry === whole, 'as it was till the new is laid');
+  assert.ok(seen(life).includes('birds') && movers.geometry === whole, 'as it was till the new is laid');
   show({ ...BASE_STATES.port5broken, fight: true });
   for (let i = 0; i < 50; i++) frame();
-  assert.ok(!life.object.visible && movers.geometry === whole, 'nothing is laid in a fight');
+  assert.ok(!seen(life).includes('birds') && movers.geometry === whole, 'nothing that moves at peace is laid in a fight');
   life.rest();
 });
 
@@ -337,4 +345,132 @@ test('fire carts come out to what is broken, and stay in when nothing is', () =>
   const fire = (state) => stood(state).m.list.filter((l) => l.name === 'fire cart').length;
   assert.ok(fire(BASE_STATES.broken) >= 1);
   assert.equal(fire(BASE_STATES.full), 0);
+});
+
+// ---------- the city reacts ----------
+const { full, broken: hurtBase, start } = BASE_STATES, fighting = { ...full, fight: true };
+/** An attack as sim/basefight.js has it, for the city alone. */
+const attack = () => ({ over: null, wave: 0, breath: false, tower: 1, towerShare() { return this.tower; } });
+
+test('each mood from how the base stands and the fight over it', () => {
+  assert.deepEqual(moodOf(full), { name: 'calm', hurt: 0, feast: 0 });
+  const one = moodOf({ ...full, port: { level: 2, broken: true } }), many = moodOf({ ...hurtBase, tower: {} }), down = moodOf(hurtBase);
+  for (const m of [one, many, down]) assert.equal(m.name, 'hurt');
+  assert.ok(one.hurt > 0 && one.hurt < many.hurt && many.hurt < down.hurt && down.hurt < 1, 'the more is broken, the more windows are out');
+  assert.equal(moodOf(full, attack()).name, 'alarm');
+  assert.equal(moodOf({ ...full, feast: 3 }, attack()).feast, 0, 'no feast in an attack');
+  assert.deepEqual(moodOf(full, { ...attack(), over: 'won' }), { name: 'won', hurt: 0, feast: 1 });
+  assert.deepEqual(moodOf(full, { ...attack(), over: 'fell' }), { name: 'hurt', hurt: 1, feast: 0 });
+  const waning = [4, 3, 2, 1, 0].map((feast) => moodOf({ ...full, feast }).feast);
+  assert.deepEqual(waning.map((f) => Math.round(f * 3)), [3, 3, 2, 1, 0], 'less each sector');
+  const both = moodOf({ ...hurtBase, tower: {}, feast: 2 });
+  assert.ok(both.name === 'won' && both.hurt > 0, 'it may feast and be hurt at once');
+});
+
+test('the beams go round as an attack begins, as each next wave does and while the tower is under half, and rest between', () => {
+  const windows = new THREE.Vector4(), mood = createMood(windows), fight = attack(), T = 100;
+  mood.stand(fighting);
+  mood.step(T - 1, null);
+  assert.equal(mood.now.name, 'calm', 'not before it is flown');
+  mood.step(T, fight);
+  assert.ok(mood.beams(T) && windows.x <= 0, 'its windows are lit as it begins');
+  const reach = [];
+  for (let t = 0; t <= SHUT[1]; t += 0.5) { mood.step(T + t, fight); reach.push(windows.x); }
+  assert.ok(reach.every((r, i) => !i || r >= reach[i - 1]) && reach.at(-1) > 460, `the dark goes out from the tower: ${reach.map(Math.round)}`);
+  const on = (t) => { mood.step(T + t, fight); return mood.beams(T + t); };
+  assert.ok(on(BEAMS - 0.1) && !on(BEAMS + 0.1));
+  Object.assign(fight, { wave: 1, breath: true });
+  assert.ok(!on(60), 'a breath is quiet');
+  fight.breath = false;
+  assert.ok(on(70) && on(70 + STIR - 0.1) && !on(70 + STIR + 0.1), 'the next wave');
+  fight.tower = 0.49;
+  assert.ok(on(120));
+  Object.assign(fight, { over: 'won', tower: 1 });
+  assert.ok(!on(130) && mood.now.name === 'won');
+  mood.step(T + 130 + SHUT[1], fight);
+  assert.ok(windows.y >= windows.x, 'every window is back');
+  mood.stand(full);
+  mood.step(400, null);
+  assert.deepEqual([windows.x, windows.y, windows.z, windows.w], [0, 0, 0, 0]);
+});
+
+const eye = { position: new THREE.Vector3(0, 300, 500) }, haze = { color: new THREE.Color(), near: 700, far: 2150 };
+test('in an attack all that is out at peace is gone, all takes cover in time, and beams and rockets are never there together', () => {
+  const life = createLife(new THREE.Texture()), fight = attack(), { top } = stood(full), heard = { sirens: 0, rockets: 0 };
+  const at = (t, quality = 'high') => { life.update(t, eye, quality, 1, haze, 900); life.hear(() => heard.sirens++, () => heard.rockets++); const now = seen(life); assert.ok(!(now.includes('beams') && now.includes('fireworks')), `both at ${t}`); return now; };
+  life.show(full, [], top); inOneGo(life.laying('high'));
+  assert.ok(at(1).includes('birds'));
+  life.show(fighting, [], top); inOneGo(life.laying('high'));
+  life.react(fight);
+  const begun = at(2), all = life.object.children.find((o) => o.name === 'movers' && o.visible);
+  assert.deepEqual(begun, ['movers', 'glows', 'beams'], 'nothing of a day at peace');
+  assert.equal(all.geometry.drawRange.count, Infinity);
+  const { geometry } = all;
+  life.show({ ...hurtBase, tower: {}, fight: true }, [], top); // something breaks
+  for (let t = 2; t < 2 + COVER + 10; t += 0.1) at(t);
+  assert.equal(all.geometry, geometry, 'nothing is laid as things break');
+  assert.ok(all.geometry.drawRange.count > 0 && all.geometry.drawRange.count < geometry.attributes.position.count / 3, 'the sirens alone are drawn once all are home');
+  assert.deepEqual(heard, { sirens: 1, rockets: 0 });
+  assert.deepEqual(at(40), ['movers', 'glows'], 'only their lamps between waves');
+  assert.deepEqual(at(40.1, 'low'), [], 'none of it on Low');
+  assert.ok(WINDOWS.value.x > 460, 'but for the windows');
+  fight.over = 'won';
+  let t = 41;
+  assert.ok(!at(t).includes('beams'));
+  while (!life.back || !seen(life).includes('birds')) { t += 0.05; at(t); assert.ok(t < 400, 'the town never came back'); }
+  for (let i = 0; i < 200; i++) at(t += 0.1);
+  assert.ok(seen(life).includes('fireworks') && heard.rockets > 5, `${heard.rockets} rockets heard`);
+  assert.equal(heard.sirens, 1);
+  life.react(null);
+  life.show({ ...full, feast: 0 }, [], top); inOneGo(life.laying('high'));
+  assert.ok(!at(t + 1).includes('fireworks') && !life.back);
+  life.rest();
+});
+
+test('what comes back after a fight won comes into view at a stop, or out of sight, its load with it', () => {
+  const { m, sky } = stood(full), NOW = 1234.5;
+  const from = m.since(NOW);
+  let craft = -1;
+  m.list.forEach((l, n) => {
+    assert.ok(from[n] >= NOW && from[n] < NOW + ROUND * BEAT, `${l.name} back at ${from[n]}`);
+    if (!l.stops) return assert.ok(from[n] < NOW + 9);
+    if (LOAD.test(l.name)) return assert.equal(from[n], from[n - 1], `${l.name} not with what carries it`);
+    craft++;
+    const k = Math.round(from[n] / BEAT) % ROUND, { keys } = sky[craft], a = keys[k], b = keys[(k + 1) % ROUND];
+    assert.ok(!a.size || apart(a.at, b.at) < 0.01, `${l.name} comes into view on its way`);
+  });
+  m.since(null);
+});
+
+test('all that takes cover does so by ways that are free, no two near each other, none of it people, and is gone in time', () => {
+  for (const [name, state] of [['start', start], ['full', full], ['port', BASE_STATES.port5], ['hurt', hurtBase]]) {
+    const { top } = stood(state), m = createMovers(), stay = inOneGo(cover(m, state, top)), out = m.list.slice(stay);
+    assert.equal(stay, sirensOn(top).length);
+    assert.ok(stay >= 10 && out.length >= 7, `${name}: ${stay} sirens, ${out.length} take cover`);
+    assert.ok(out.every((l) => !/hand|people/.test(l.name)));
+    for (const l of m.list.slice(0, stay)) assert.ok(Math.abs(l.way(0).at[1] - Math.max(top(l.way(0).at[0], l.way(0).at[2]), topAt(l.way(0).at[0], l.way(0).at[2]))) < 0.6, `${name}: a siren in the air`);
+    for (let t = 0; t < COVER; t += 0.1) {
+      const now = out.map((l) => ({ what: l.name, ...l.way(t / COVER) }));
+      for (const [i, p] of now.entries()) if (p.size) {
+        const cart = p.what.startsWith('cart'), floor = Math.max(cart || /^(trader|bulker)/.test(p.what) ? -Infinity : top(p.at[0], p.at[2]), topAt(p.at[0], p.at[2])); // (carts go under the town's bridges, ships out of the port's bays, by the ways they have at peace)
+        const under = floor - p.at[1], level = Math.hypot(p.at[0], p.at[2]) < brink(Math.atan2(p.at[2], p.at[0]));
+        if (level && p.size > 0.6 && under > (cart ? 1.6 : 17)) assert.fail(`${name}: ${p.what} ${under.toFixed(1)} under what stands at ${p.at.map(Math.round)}, ${t.toFixed(1)} s`);
+        for (const q of now.slice(0, i)) if (q.size) assert.ok(apart(p.at, q.at) > (cart && q.what.startsWith('cart') ? 5.8 : 12), `${name}: ${p.what} and ${q.what} ${apart(p.at, q.at).toFixed(1)} apart at ${t.toFixed(1)} s`);
+      }
+    }
+    assert.ok(out.every((l) => !l.way(0.995).size), `${name}: some still out`);
+  }
+});
+
+test('the rockets of a feast: fewer as it wanes, each heard once, none over the strip where you fly', () => {
+  const count = (feast, from, to, by) => { let n = 0; for (let t = from; t < to - 1e-9; t += by) bursts(t, t + by, feast, () => n++); return n; };
+  assert.ok(rockets(1) > rockets(2 / 3) && rockets(2 / 3) > rockets(1 / 3) && rockets(1 / 3) > 5 && rockets(0) === 0);
+  for (const feast of [1, 1 / 3]) assert.equal(count(feast, 5, 5 + 2 * FEAST_ROUND, 1 / 60), 2 * rockets(feast));
+  for (const { at: [x, y, z] } of ROCKETS) assert.ok(y > LEVEL + 100 && !(x > 60 && Math.abs(z - STRIP.z) < 110));
+});
+
+test('nobody is drawn at what is mended: a craft over it, sparks and carts', () => {
+  const names = stood({ ...full, port: null, spots: { ...full.spots, o1: { ...full.spots.o1, broken: true } } }).m.list.map((l) => l.name), calm = stood(full).m.list.map((l) => l.name), hands = (list) => list.filter((n) => /^hand/.test(n)).length;
+  for (const what of ['mender', 'let down', 'weld', 'fire cart']) assert.ok(names.includes(what) && !calm.includes(what), what);
+  assert.equal(hands(names), hands(calm));
 });

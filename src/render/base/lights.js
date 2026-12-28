@@ -63,7 +63,7 @@ export function fireworks({ uClock, uTall, uPower, uFeast, uDusk }, hung = []) {
     const y = r.range(-1, 1), a = r.range(0, 6.283), q = Math.sqrt(1 - y * y), d = o.wide * (i % 3 === 1 ? 1 : r.range(0.7, 1));
     at.push(...o.at); way.push(Math.cos(a) * q * d, y * d, Math.sin(a) * q * d, k / SPARKS); tone.push(...(k % 6 ? o.tone : TONES[2])); how.push(o.when, i / ROCKETS.length);
   } });
-  for (const p of hung) { at.push(...p); way.push(0, 0, 0, -1); tone.push(...TONES[Math.floor(r.range(0, 5))]); how.push(r.range(0, 6), r.range(0, 1)); }
+  for (const p of hung) { at.push(...p); way.push(0, 0, 0, -1); tone.push(...TONES[Math.floor(r.range(0, 5))].map((v) => 0.8 * v ** 1.7)); how.push(r.range(0, 6), r.range(0, 1)); }
   const g = new THREE.BufferGeometry().setAttribute('position', floats(at, 3)).setAttribute('way', floats(way, 4)).setAttribute('tone', floats(tone, 3)).setAttribute('how', floats(how, 2));
   return seen(new THREE.Points(g, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uClock, uTall, uPower, uFeast, uDusk },

@@ -3,7 +3,8 @@
 import { FILL, LEVEL, LOTS, SPOTS } from '../../gen/baseplan.js';
 import { siren } from './craft.js';
 import { ease } from './movers.js';
-import { cartsOf, craftOf, doorBy, errands, passing } from './traffic.js';
+import { TAU } from './soup.js';
+import { cartsOf, craftOf, doorBy, errands, level, passing } from './traffic.js';
 import { BEAT, wayFrom } from './timetable.js';
 
 /** s till the last of it is under cover. */
@@ -13,10 +14,13 @@ const HASTE = { cart: 2.4, home: 2.6, off: 3.4 }, UNDER = 16; // how many times 
 const GONE = { at: [0, -500, 0], size: 0 };
 
 /** Where the sirens stand: on the wall, by the strip and in the town. */
-const SIRENS = [[-60, 218], [95, 216], [205, 184], [292, -50], [110, -232], [-60, -250], [-215, -190], [-300, -60], [-205, 178], [60, 120], [-70, 110], [10, -120]];
+const SIRENS = [[-60, 218], [95, 216], [205, 184], [292, -50], [110, -232], [-60, -250], [-215, -190], [-300, -60], [-205, 178], [240, -150], [60, 120], [-70, 110], [0, -128]];
 export const LAMP = 9; // how high a siren's lamp is over its foot
-/** …each on the highest thing there, by `top`: [x, y, z]. */
-export const sirensOn = (top) => SIRENS.map(([x, z]) => [x, max(...[-2, 0, 2].flatMap((a) => [-2, 0, 2].map((b) => top(x + a, z + b)))), z]);
+/** …each on what stands there, by `top`, where that is level: [x, y, z]. */
+export const sirensOn = (top) => SIRENS.map(([x, z]) => {
+  for (let d = 0; d <= 16; d += 2) for (let k = 0; k < (d ? 12 : 1); k++) { const p = [x + Math.cos((k / 12) * TAU) * d, z + Math.sin((k / 12) * TAU) * d], y = level(top, p, 4.4, 0.5); if (y !== null) return [p[0], y, p[1]]; }
+  return null;
+}).filter(Boolean);
 
 /** The place `k` keys along `keys`, between two of them. */
 function along(keys, k) {
@@ -40,22 +44,35 @@ const MIDDLES = Object.fromEntries([...LOTS.map((l) => [l.id, [l.x, l.z]]), ...S
 
 /** The sirens first, which stay (`m.list` as far as it returns), then all that takes cover over `state`, into the crowd `m` (movers.js); in steps. */
 export function* cover(m, state, top) {
-  const add = (what, way, size) => { m.shape(what, craftOf(what)); m.add(what, (u) => way(u * COVER), { period: COVER, size }); };
-  m.shape('siren lit', siren(true));
-  for (const at of sirensOn(top)) m.add('siren lit', () => ({ at }));
+  const out = [], TIMES = Array.from({ length: COVER * 4 }, (_, i) => i / 4);
+  /** One more takes cover by `way(late)`, a little later if it would come within `room` of another, or not at all: it was home already. */
+  function lead(what, way, size, room) {
+    for (let late = 0; late < 3; late += 0.6) {
+      const goes = way(late), keys = TIMES.map(goes);
+      if (keys.at(-1).size !== 0 || out.some((o) => o.some((p, i) => p.size && keys[i].size && Math.hypot(...p.at.map((v, k) => v - keys[i].at[k])) < room))) continue;
+      out.push(keys);
+      m.shape(what, craftOf(what));
+      m.add(what, (u) => goes(u * COVER), { period: COVER, size });
+      return true;
+    }
+    return false;
+  }
+  m.shape('siren', siren);
+  for (const at of sirensOn(top)) m.add('siren', () => ({ at }));
   const stay = m.list.length, { over, round } = yield* passing(state, top);
   let homes = 0, away = 0, port = 0;
   for (const f of errands(state, top)) {
     const [a, b] = f.round, kind = f.what.split(' ')[0], [from, to] = kind === 'shuttle' || kind === 'hauler' ? [b, a] : [a, b.leaves ?? b];
     if (kind === 'cutter' || (from.by === 'port' && (kind === 'hauler' || port++ > 5))) continue;
     const [p, q] = [from.at, to.at], mid = [(p[0] + q[0]) / 2 + (q[2] - p[2]) * 0.08, (p[2] + q[2]) / 2 - (q[0] - p[0]) * 0.08];
-    const keys = wayFrom(from.leaves ?? from, to, { ...f, high: LEVEL + f.high, via: f.via ? [] : [mid], over: over(max(8, f.room)), ...round });
-    add(f.what, to.gone ? off(keys, 0.6 + 0.9 * away++) : home(keys, 5.5 + 0.9 * homes++), f.size);
+    const keys = wayFrom(from, to, { ...f, high: LEVEL + f.high, via: f.via ? [] : [mid], over: over(max(8, f.room)), ...round });
+    if (to.gone) lead(f.what, (late) => off(keys, 0.4 + 0.45 * away + late), f.size, 13) && away++;
+    else lead(f.what, (late) => home(keys, 5.5 + 0.9 * homes + late), f.size, 13) && homes++;
     yield;
   }
   let n = 0;
   for (const craft of cartsOf(state, top)) {
-    if (craft) { const { keys } = craft.rounds[0][0], stop = craft.round[1 % craft.round.length], at = keys.at(-1).at; add(craft.what, inside(keys, 3 + 0.65 * n++, doorBy(at, MIDDLES[stop.by], top)), craft.size); }
+    if (craft) { const { keys } = craft.rounds[0][0], stop = craft.round[1 % craft.round.length], at = keys.at(-1).at; const door = doorBy(at, MIDDLES[stop.by], top); lead(craft.what, (late) => inside(keys, 3 + 0.65 * n + late, door), craft.size, 6.5) && n++; }
     yield;
   }
   return stay;

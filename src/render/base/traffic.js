@@ -255,17 +255,17 @@ export const craftOf = (what) => { const [kind, k] = what.split(' '); return DRA
 const STOWED = 7; // how far down what is set down goes, under the plate
 /** When `craft` is next at a stop or out of sight, as a key at or after `k` of the round: it, and what it carries, comes back into view there. */
 const stopsOf = ({ keys }) => (k) => {
-  for (let n = 0; n < ROUND; n++) { const a = keys[(k + n) % ROUND], b = keys[(k + n + 1) % ROUND]; if (!a.size || (a.at[0] === b.at[0] && a.at[2] === b.at[2])) return k + n; }
+  for (let n = 0; n < ROUND; n++) { const a = keys[(k + n) % ROUND], b = keys[(k + n + 1) % ROUND]; if (!a.size || (a.at[0] === b.at[0] && a.at[1] === b.at[1] && a.at[2] === b.at[2])) return k + n; }
   return k;
 };
 /** Puts what `sky` has into the crowd `m` (movers.js), with what it carries and the plates it lands on; in steps. */
 export function* traffic(m, sky) {
-  const add = (what, draw, craft) => { m.shape(what, draw); m.add(what, placed(craft), { period: ROUND * BEAT, rows: ROWS, size: craft.size, stops: stopsOf(craft) }); }, laid = new Set();
+  const add = (what, draw, craft, by = craft) => { m.shape(what, draw); m.add(what, placed(craft), { period: ROUND * BEAT, rows: ROWS, size: craft.size, stops: stopsOf(by) }); }, laid = new Set();
   for (const craft of sky) {
     yield;
     add(craft.what, craftOf(craft.what), craft);
     if (craft.load === 'people') { m.shape('people', party); m.add('people', placed({ ...craft, keys: people(craft) }), { period: ROUND * BEAT, rows: ROWS, step: 8, size: 1.2, stops: stopsOf(craft) }); }
-    else if (craft.load) { const [x, y, z] = craft.side ? stackBy(craft.side) : []; add(craft.load, LOADS[craft.load], { ...craft, keys: load(craft, () => (craft.side ? [x, y - BED * craft.size, z] : null), STOWED) }); }
+    else if (craft.load) { const [x, y, z] = craft.side ? stackBy(craft.side) : []; add(craft.load, LOADS[craft.load], { ...craft, keys: load(craft, () => (craft.side ? [x, y - BED * craft.size, z] : null), STOWED) }, craft); }
     for (const { plate, at } of craft.round) if (plate && !laid.has(String(at))) { laid.add(String(at)); m.shape(`plate ${plate}`, pad(plate)); m.add(`plate ${plate}`, () => ({ at: [at[0], at[1] - 0.1, at[2]] })); }
   }
 }
