@@ -1002,7 +1002,7 @@ Behind the same key. In a file of its own (`src/sim/warair.js`) with small hooks
 - **Whoever is shot down falls**: a burst about as large as the ship and no ring, then nose down along its way, rolling, alight, a long trail of smoke; earth thrown up where it strikes, and it lies burning some 40 s.
 - **Far off** four pairs of specks more turn about each other over the far war (`farwar.js`, in its one draw).
 - **Left for PR 5**: your wing still leaves the ground alone; dropships with their two darts come with the waves; and all that needs a run.
-- **Frame** (High, 2x, 1728 by 1000): 8.6 ms from 150 up and 8.7 from 60, with the air full and five going down burning (scenes `groundair`, `groundairlow` of `gpuframe`); 8.7 and 8.7 for the same views without. The step at its fullest is 1.1 to 1.6 times the busiest boss fight's; it is held to 2.
+- **Frame** (High, 2x, 1728 by 1000): 9.2 ms from 150 up and 9.1 from 60, with the air full and five going down burning (scenes `groundair`, `groundairlow` of `gpuframe`); 8.7 and 8.7 for the same views without. The step at its fullest is 1.1 to 1.6 times the busiest boss fight's; it is held to 2.
 - **A vehicle blowing up close by** still whites out for a moment: it is the game's own explosion at its usual size for so large a thing (a tank is 10.8 in radius, so its flash is a light 104 wide for 0.18 s; a dart's elsewhere is some 20), left as it is.
 
 ### PR 16, attacks on Cairn in waves and in three sizes (ground-waves)

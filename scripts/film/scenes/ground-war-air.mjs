@@ -64,7 +64,7 @@ export const SCENES = {
     set: () => { war(); prey = null; settle(60); }, fly: dogfight,
   },
   falls: {
-    words: 'Whoever is shot down falls', seconds: 6, fov: 55, rigid: true,
+    words: 'Whoever is shot down falls', seconds: 6, fov: 30, rigid: true,
     set: () => {
       war();
       const fit = (e) => e.role !== 'gunboat' && high(e.flight.position) > 85 && high(e.flight.position) < 190 && e.flight.velocity.length() > 40 && Math.abs(field.at.v(e.flight.position.x, e.flight.position.z)) < 190;
@@ -80,10 +80,10 @@ export const SCENES = {
       f.position.copy(over(front - 420, 0, 260));
     },
     eye: () => spot,
-    at: (u) => { if (one.alive) return one.flight.position.clone(); const p = curve(from, went, u * 6 - t0); p.y = Math.max(p.y, sim.terrain.surfaceAt(p.x, p.z) + 5); return p.distanceTo(from) > 600 ? from : p; },
+    at: (u) => { if (one.alive) return one.flight.position.clone(); let p = from; for (let t = 0; t < u * 6 - t0 && high(p) > 5; t += 1 / 30) p = curve(from, went, t); return p; },
   },
   raid: {
-    words: 'One lot in two goes for your tanks', seconds: 8, fov: 58, rigid: true,
+    words: 'One lot in two goes for your tanks', seconds: 6, fov: 58, rigid: true,
     set: () => {
       war();
       const at = () => air.theirs.find((e) => e.alive && e.raid && e.raids?.alive && e.ai.quarry === e.raids && e.raids.flight.position.distanceTo(e.flight.position) < 420);
@@ -94,7 +94,7 @@ export const SCENES = {
     fly: () => { f.position.copy(over(front - 420, 0, 260)); },
     eye: () => { // behind the one that goes in, over its shoulder
       const p = one.flight.position, w = one.flight.velocity.clone().setY(0).normalize();
-      return eye.clone().lerp(p.clone().addScaledVector(w, -42).add(v(-w.z * 12, 13, w.x * 12)), 0.1);
+      return eye.clone().lerp(p.clone().addScaledVector(w, -42).add(v(-w.z * 12, 24, w.x * 12)), 0.1);
     },
     at: () => one.flight.position.clone().lerp(prey.flight.position, 0.3),
   },

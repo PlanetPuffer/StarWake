@@ -16,7 +16,7 @@ test('a hulk is left where each vehicle fell, a lamp burns over each that lives,
     for (const a of sim.groundFight.armies) for (const { ship } of a.driven.list) if (!ship.alive) fell.add(ship);
     sim.step(DT, controls(sim));
     for (const ev of sim.drainEvents()) if (ev.type === 'explode') fell.add(ev.id);
-    view.update(DT, i * DT, 'high');
+    view.update(DT, i * DT, 'high', [], () => null);
     burning = Math.max(burning, root.children.find((m) => m.name === 'wreckfire').geometry.instanceCount);
   }
   const dust = root.children.find((m) => m.name === 'war smoke').geometry.attributes.aAt.array, fire = root.children.find((m) => m.name === 'war fire').geometry.attributes;
