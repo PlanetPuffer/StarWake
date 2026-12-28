@@ -396,7 +396,7 @@ export function arrivalMessage(sim, opens = false) {
   if (sim.snare) return { news: news('bad', 'SNARED · BREAK ITS THREE CLAWS') };
   const where = whereText(sim);
   const role = isSquadron(sim.mix) && !sim.duel ? (sim.mix.role === 'defence' ? 'DEFENCE' : 'ATTACK') : null;
-  const kind = sim.stage === 'space' ? 'PLANET SECTOR' : role ? (sim.mix.wing === 0 ? 'HOME DEFENCE' : `SQUADRON ${role}`) : ['escort', 'defend', 'intercept', 'beacon', 'wound', 'standoff', 'lastwatch'].includes(sim.mission?.kind) ? (sim.mission.kind === 'lastwatch' ? 'THE LAST WATCH' : sim.mission.kind.toUpperCase()) : null;
+  const kind = sim.stage === 'space' && !sim.baseFight ? 'PLANET SECTOR' : role ? (sim.mix.wing === 0 ? 'HOME DEFENCE' : `SQUADRON ${role}`) : ['escort', 'defend', 'intercept', 'beacon', 'wound', 'standoff', 'lastwatch'].includes(sim.mission?.kind) ? (sim.mission.kind === 'lastwatch' ? 'THE LAST WATCH' : sim.mission.kind.toUpperCase()) : null;
   // `opens`: a fleet battle or a capital raid, whose own opening line says where it is (one line, not two).
   const head = opens ? undefined : sim.duel ? turn(SMALL, 'plain', 'SQUADRON DUEL', 'Break them before they break you') : kind ? turn(SMALL, 'plain', kind, where) : turn(SMALL, 'plain', `SECTOR ${sim.sector}`, placeLabel(sim));
   const lines = [];

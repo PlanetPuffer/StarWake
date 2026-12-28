@@ -9,6 +9,7 @@ import { GUARD } from '../src/sim/baseshipsup.js';
 import { errandGun } from '../src/sim/cruiserwave.js';
 import { REPAIR_TIME } from '../src/sim/capitalraid.js';
 import { BASES, baseSim, usualAt } from './basefightkit.js';
+import { arrivalMessage } from '../src/ui/messages.js';
 import { DT, controls } from './simkit.js';
 
 const over = (opts = {}) => {
@@ -79,6 +80,32 @@ test('never more than eight fly at once, and all sixteen have their turn', () =>
   });
   assert.equal(most, 8);
   assert.equal(had.size, onDuty(BASES.full).length);
+});
+
+test('one of the base\'s ships that goes for a dropship first takes it over a nearer raider, whichever came first', () => {
+  for (const raiderFirst of [true, false]) {
+    const { sim, fight, go } = over({ quiet: true });
+    go(16);
+    const w = flown(fight).find((o) => o.w.firstFor === 'dropship').w, at = w.flight.position, away = (n) => at.clone().addScaledVector(new Vector3(...OVER.middle).normalize(), -n);
+    const bring = [() => sim.spawnGroup('frigate', away(300), 1, undefined, undefined, { side: 'hegemony' })[0], () => Object.assign(sim.spawnGroup('frigate', away(420), 1, undefined, undefined, { side: 'hegemony' })[0], { landing: true })];
+    const [a, b] = (raiderFirst ? bring : [...bring].reverse()).map((f) => f()), dropship = raiderFirst ? b : a;
+    for (const e of [a, b]) e.arrival = 0;
+    w.guards = null;
+    w.mind.foe = null;
+    go(DT);
+    assert.equal(w.mind.foe, dropship, raiderFirst ? 'the raider first' : 'the dropship first');
+  }
+});
+
+test('the message as you arrive names the sector and Cairn, no planet to descend to', () => {
+  const said = JSON.stringify(arrivalMessage(over().sim));
+  assert.ok(said.includes('CAIRN') && !said.includes('PLANET SECTOR'), said);
+});
+
+test('the dropships come in twos, side by side', () => {
+  const { sim, fight, go } = over({ sector: 12, size: 'assault' }), at = [];
+  go(110, () => { while (at.length < fight.landings.length) at.push(sim.time); });
+  assert.ok(at.length >= 4 && at[1] - at[0] < 2.1 && at[3] - at[2] < 2.1 && at[2] - at[1] > 30, at.map(Math.round).join());
 });
 
 test('a dropship that gets down breaks one thing, never the tower, and one shot down none', () => {

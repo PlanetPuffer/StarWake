@@ -110,7 +110,7 @@ test('its card is whole, and going is the next sector: a step on the curve, the 
       battleOffered: cards[0].battleOffered, mix: { kind: 'base' }, territory: { kind: 'open', sides: [NAVY[side]] }, fight: 0,
     });
     assert.equal(environmentOf(attack.sectorSeed), 'belt');
-    assert.deepEqual([by, first, n], [NAVY[side], null, drops(8, size, kind === 'space')]);
+    assert.deepEqual([by, first, n], [NAVY[side], null, drops(8, size)]);
     if (kind === 'space') assert.deepEqual([from, posts], [null, null], 'no landing ground, no outpost in it');
     else assert.ok(new Set(from).size === (size === 'raid' ? 2 : 3) && from.every((id) => ['east', 'north', 'west'].includes(id)));
     assert.deepEqual(attackBeside(atWarp(run, over()), cards), attack, 'the same whenever it is asked');

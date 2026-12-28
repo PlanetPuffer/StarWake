@@ -42,15 +42,15 @@ export const SPACE_PACE = Object.freeze({
 /** The most raiders at once: no gun of the base's helps you with them up here. */
 export const RAIDERS_MOST = 6;
 const FIRST = 16, FLIERS_FIRST = 4; // s: the first dropships after you arrive, the first raiders before them
-/** What a shot of the base's ships does to a dropship of theirs up here, and to the cruiser, of a wingman's of its level. */
+/** How many times over a shot of the base's ships (BASE_SHIP_FIRE of a wingman's) counts on a dropship of theirs up here, and on the cruiser. */
 export const SHIP_ON_DROPSHIP = 18;
 export const SHIP_ON_CRUISER = 4.4;
 /** …and to a raider: all that a wingman's own does. On the ground the flak brings down what they have hurt; here at their own share its shield would grow back faster than they shoot it off, and a fight with one left would never end. */
 export const SHIP_ON_RAIDER = 1 / BASE_SHIP_FIRE;
 /** The cruiser: it comes at `at` s, holds `off` from the way down, `round` radians to a side of their way and `high` over level, having come in from `from` further out at `pace` u/s; its first shot `first` s after it is here; its small guns `rests` times as slow as one's that comes for you, raiders being about it; and how many shots fell the tower. */
-export const CRUISER = Object.freeze({ at: 60, off: 900, round: 0.75, high: 0.42, from: 620, pace: 24, first: 30, rests: 2, shots: 8, worth: 2, hull: Object.freeze({ assault: 0.62, siege: 0.9 }) });
+export const CRUISER = Object.freeze({ at: 60, off: 900, round: 0.75, high: 0.42, from: 620, pace: 24, first: 30, rests: 3, shots: 8, worth: 2, hull: Object.freeze({ assault: 0.82, siege: 1.1 }) });
 const BEACON_AT = 0.5;
-const _way = new Vector3(), _at = new Vector3(), _q = new Quaternion(), _m = new Matrix4();
+const _at = new Vector3(), _q = new Quaternion(), _m = new Matrix4();
 
 /** The plan of a sector `plan` with the space over Cairn in place of its bodies, its rocks well clear of the fight. */
 export function overCairn(plan) {
@@ -78,9 +78,9 @@ export function spaceStart(seed) {
  * The attack of `size` by navy `by` on `base` at `sector`, in space. `world`: `{ sim, emit, dropship(at, facing), fly(role, count, { from, to }), ship(spec, at, to, stands)
  * (one of the base's own), cruiser(design, errand, hull) (one of theirs with an errand of its own: cruiserwave.js) }`.
  */
-export function createBaseSpace(world, { seed, sector, by, base, size = 'assault', posts: goes = null, quiet = false }) {
+export function createBaseSpace(world, { seed, sector, by, base, size = 'assault', quiet = false }) {
   const { sim, emit } = world, rng = createRng(seed).fork('base space'), broken = [], landings = [], as = SIZES[size], pace = SPACE_PACE[size];
-  const way = sideOf(seed), across = new Vector3().crossVectors(OUT, way), total = drops(sector, size), list = wavesOf(sector, size), force = forceAt(sector, size);
+  const way = sideOf(seed), across = new Vector3().crossVectors(OUT, way), total = drops(sector, size), list = wavesOf(sector, size, pace.next), force = forceAt(sector, size);
   const mix = roleMix(sector, null, 1, { [by]: 1 }), due = as.light ? 0 : CRUISER.worth, breaking = rng.fork('what breaks');
   const ships = createShipsUp(world, { rng: rng.fork('base ships'), base, broken, out: OUT, home: CAIRN, over: at(330), way });
   let over = null, falling = 0, hits = 0, cruiser = null, called = false;

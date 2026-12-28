@@ -46,9 +46,9 @@ export const SIZES = Object.freeze({
 });
 /** The dropships of an attack of `size` over sector `s`. */
 export const drops = (s, size = 'assault') => SIZES[size].drops(s);
-/** …and in waves, as waves.js takes them: a dropship a lot. */
-export function wavesOf(s, size) {
-  const n = drops(s, size), { next, waves } = SIZES[size], many = Math.min(n, waves(n));
+/** …and in waves, as waves.js takes them: a dropship a lot, `next` s after the one before it. */
+export function wavesOf(s, size, next = SIZES[size].next) {
+  const n = drops(s, size), { waves } = SIZES[size], many = Math.min(n, waves(n));
   return Array.from({ length: many }, (_, w) => Array.from({ length: Math.floor(n / many) + (many - w <= n % many ? 1 : 0) }, (_, i) => ({ count: 1, after: i * next })));
 }
 /** The most dropships that stand or fly at once: what a field has room for beside its fliers (world.js), and what a frame and a step are held to. */

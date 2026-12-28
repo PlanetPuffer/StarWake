@@ -99,9 +99,8 @@ export const FIRST_FOR = Object.freeze({ cruiser: 0.3, gun: 0.15, dropship: 0.3 
 const pull = (w, e) => (w.firstFor === 'cruiser' && e.mount?.host.errand ? (e === errandGun(e.mount.host) ? FIRST_FOR.gun : FIRST_FOR.cruiser) : w.firstFor === 'dropship' && e.landing ? FIRST_FOR.dropship : 1);
 /** How far `e` counts as for base ship `w`: as it is, farther with another of the base's on it; Infinity where `w` may not go for it, or it is not within `most` as it is. */
 function far(w, e, sim, most = Infinity) {
-  const d = e.flight.position.distanceTo(w.flight.position);
-  if (d >= most || !fair(e) || e.arrival > 0 || (w.keeps && hypot2(e.flight.position.x - w.keeps.x, e.flight.position.z - w.keeps.z) > w.keeps.r) || (w.guards && e.landing && e.flight.position.distanceTo(w.guards.at) > w.guards.r)) return Infinity;
-  const as = d * pull(w, e);
+  const as = e.flight.position.distanceTo(w.flight.position) * pull(w, e); // (weighed before `most` is: that is what another weighed)
+  if (as >= most || !fair(e) || e.arrival > 0 || (w.keeps && hypot2(e.flight.position.x - w.keeps.x, e.flight.position.z - w.keeps.z) > w.keeps.r) || (w.guards && e.landing && e.flight.position.distanceTo(w.guards.at) > w.guards.r)) return Infinity;
   return sim.wing.some((o) => o !== w && o.ofBase && o.alive && o.mind.foe === e) ? as * CROWD : as;
 }
 

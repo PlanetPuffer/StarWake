@@ -775,10 +775,10 @@ export const descentShut = (total) => (total > 1 ? 'OPENS AFTER THE WAVES' : 'OP
 /**
  * The descent planet's marker on a planet sector's space leg: shut from arrival until the waves are down (open from
  * the start straight down), then open;
- * null on any other sector or leg, and once the ship is destroyed.
+ * null on any other sector or leg, over your base as they come for it, and once the ship is destroyed.
  */
 export function descentMark(sim) {
-  return sim.stage === 'space' && sim.player.alive ? { open: sim.phase === 'descend' } : null;
+  return sim.stage === 'space' && !sim.baseFight && sim.player.alive ? { open: sim.phase === 'descend' } : null;
 }
 
 /** The top-left status line: the sector's number and its place (its seed is the pause screen's). */

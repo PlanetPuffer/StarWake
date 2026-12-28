@@ -2712,11 +2712,11 @@ export function createSim({
 
   /** …fought in space, over it (see basespace.js). */
   function placeBaseSpace() {
-    const { by, base, size, posts, quiet } = attack;
+    const { by, base, size, quiet } = attack;
     return createBaseSpace({
       sim, emit, ...bothSides(createRng(seed).fork('base looks')),
       cruiser: (design, errand, hull) => callCruiser(design, null, null, { errand, hull }),
-    }, { seed, sector: curve, by, base, size, posts, quiet });
+    }, { seed, sector: curve, by, base, size, quiet });
   }
 
   /** The two armies on this ground (see groundwar.js), each in its navy's paint. */
