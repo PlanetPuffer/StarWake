@@ -47,8 +47,8 @@ No player meets these yet. Keys work in flight; `I` is invincible; `src/input/de
 | What | Key | Spec |
 |---|---|---|
 | The last boss, the Gate: five stages, its attacks, sounds and end | Tab+Right (again: next stage) | `starwake-boss` |
-| The duel with the Starwake: open dark, end of the road, Communion | Tab+PgDn | `starwake-boss` |
-| Ground war on a desert strip: two armies, the air over it, new vehicles (rocket rack, wall of light, great rockets, arc gun) | Tab+PgUp | `ground-war` PRs 1 to 4, 7 to 9 |
+| The duel with the Starwake: open dark, end of the road, Communion, the window with three bosses | Tab+PgDn | `starwake-boss` |
+| Ground war on a desert strip: two armies, the air over it, new vehicles (rocket rack, wall of light, great rockets, arc gun, command crawler) | Tab+PgUp | `ground-war` PRs 1 to 4, 7 to 10 |
 | The forest planet's look | L, after the alien world | `planet-fights` step 15 |
 | The Starwake to fly | Tab+W | `starwake-story` |
 
@@ -58,10 +58,8 @@ Check `gh pr list` first: these move fast.
 
 | Branch / PR | What | State |
 |---|---|---|
-| #648 `duel-window` | the duel's constellation window: two of the Organ, Maelstrom and Dreadnought attack through it | open, in a landing |
-| #649 `look-back-3` | tools: landings take stacked PRs and start on GitHub at once | open, in a landing |
 | `base-space` | Cairn's fight in space (`home-planet` PR 10) | pushed, unfinished: works for both navies; balance, Cairn's look from orbit, ships rising, frame time, film, review left; some raids never end, mend that first |
-| `ground-crawler` | the command crawler (`ground-war` row 10) | pushed, unfinished: tuning a rush, white-out, wreck, measures, film, review |
+| `ground-walkers` | great walkers lead armies (`ground-war` row 6) | being built; the walkers on deserts in runs stay till the battle itself enters a run |
 | breaking wreck (`duel-wreck`) | the duel's third place | **not pushed**; works, waits on the owner's word. Without the branch, build from the spec |
 | forest in a run (`forest-place`) | one wild planet in eight from sector 3, no airfield on it yet | **not pushed**, being built |
 
@@ -70,7 +68,7 @@ Check `gh pr list` first: these move fast.
 The owner's approved queue, in order. The first items are those above.
 
 1. **Cairn's space attack** (`home-planet` PR 10), then **both ways round**: space, then the drop (PR 11).
-2. **Ground war** (`ground-war` §14): crawlers, walkers leading armies (row 6), the heavy hull at Cairn, then its
+2. **Ground war** (`ground-war` §14): walkers leading armies (row 6), the heavy hull at Cairn, then its
    place in a run (row 5). The spec's other rows (lost defences, towns, sieges, the Garage, your own vehicles and walker,
    the walker yard, hired pilots) follow; no start is named.
 3. **The last duel:** the breaking wreck, inside the jump, then balance. Once all five Gate stages are flown together,
