@@ -319,6 +319,15 @@ const WRECK_SEWS = `${DUEL.replace(', dark: true', '')}
   foe.dmg.hull = foe.dmg.hullMax;
   for (let i = 0; i < 400 && !(wreck.needle.mode === 'tight' && wreck.needle.t > 1); i++) { if (wreck.needle.mode === 'none') foe.flight.position.copy(at).addScaledVector(up, 25); stay(); sw.advance(1 / 60); }
   if (wreck.needle.mode !== 'tight') throw new Error('it does not sew');`;
+/** The duel's second place (src/sim/starwakejump.js), `t` s in, your nose on the Starwake, its guns going. */
+const JUMPS = (t) => `${DUEL.replace(', dark: true', ', jump: true').replace('24 * 30', `${t} * 30`)}
+  if (!sw.sim.starwake.jump) throw new Error('not in the jump');`;
+/** …and as it does `kind` with the road (src/sim/starwakejumpgreat.js), `t` s into that, you looking on down it. */
+const JUMP_DOES = (kind, t) => `${JUMPS(4)}
+  { const { sim } = sw, { ways, jump } = sim.starwake, f = sim.player.flight, q = f.quaternion.clone().setFromUnitVectors(f.position.clone().set(0, 0, -1), jump.way);
+    for (let i = 0; i < 900 && (ways.busy || sim.starwake.great.busy); i++) sw.advance(1 / 60);
+    sim.starwake.wayBegins('${kind}');
+    for (let i = 0; i < ${t} * 60; i++) { f.throttle = 0.5; f.quaternion.copy(q); sw.aim.reset(q); sw.advance(1 / 60); } if (!ways.busy) throw new Error('over'); }`;
 /** The end of the road (src/sim/starwakerounds.js) with all of it at once: the trail of a whole round, your violet self beside it, and `what` begun and `t` s on, before you; `boss` in the window it opens. */
 const ROUND = (what, k, t, boss = null) => `${DUEL_WITH(boss && `'${boss}'`)}
   if ('${boss}' !== 'null') sw.sim.starwake.road.windows.sort((a) => (a === '${boss}' ? -1 : 1));
@@ -440,6 +449,10 @@ export const SCENES = {
   wound: WOUND(false), // the living hull with its wound half shut and its drones at it
   woundwhole: WOUND(true),
   starwakewreck: WRECK_SEWS, // the last duel among the dead Gate's pieces, its thread drawn tight
+  starwakejump: JUMPS(12), // …inside the jump: the tunnel over all the screen, it ahead of you, its wake running back past you
+  jumpround: JUMP_DOES('round', 2.4), // …and the long way round, twelve threads
+  jumpstair: JUMP_DOES('stair', 3), // …the winding stair
+  jumpremembers: JUMP_DOES('remembers', 3.4), // …the road remembers: both its rents, a boss in each
   starwakeduel: DUEL, // the Starwake against you alone, close, its wake burning round you
   starwakebreath: ROUND('breath', 4, 3.1), // the end of its road: the trail of a whole round, your violet self, its last breath hanging inside a constellation, its lines burning
   starwakewarm: ROUND('warm', 1, 5), // …and the cold closed in, you in the warmth about it

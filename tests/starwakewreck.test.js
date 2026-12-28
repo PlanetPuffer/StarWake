@@ -131,8 +131,9 @@ test('at its mark it fires nothing, the jump is torn open, and nothing of the wr
   assert.notEqual(sim.starwake.wreck.leaving, null);
   assert.ok(!sim.solidHulls.some((h) => h.piece), 'as they fly apart you may go through them');
   events.push(...run(sim, TEAR.through + 4));
-  const told = what(events), from = events.findIndex((e) => e.what === 'tears'), to = events.findIndex((e) => e.what === 'through');
-  assert.deepEqual(told.filter((w) => ['tears', 'in', 'through'].includes(w)), ['tears', 'in', 'through']);
+  const told = what(events), from = events.findIndex((e) => e.what === 'tears'), to = events.findIndex((e) => e.type === 'starwakeJump' && e.what === 'in');
+  assert.deepEqual(told.filter((w) => ['tears', 'in'].includes(w)), ['tears', 'in']);
+  assert.ok(to > from && sim.starwake.jump, 'and you are both inside the jump');
   assert.ok(!events.slice(from, to).some((e) => e.type === 'shot' && e.id === foe.id));
   assert.equal(sim.gateWreck, null);
   assert.equal(sim.starwake.wreck, null);
