@@ -409,7 +409,7 @@ export function createStarwakeFight(sim, foe, io) {
     controls.throttle = 1;
     great.t += dt;
     if (great.mode === 'sets') {
-      const { from } = great, near = SIGNS.near * from, off = place(d, from, great.side * 50, 20), there_ = d > near && ahead > SIGNS.before * d && (off < 60 || d < 1.25 * from); // (by its place, or far enough off, and before you)
+      const { from } = great, near = SIGNS.near * from, off = place(d, 1.2 * from, great.side * 30, 20), there_ = d > near && ahead > SIGNS.before * d && (off < 60 || d < 1.25 * from); // (by its place, or far enough off, and before you)
       if (off > 100) why = 'front';
       if (there_ && great.t > (last ? LAST.rests : 0)) great.sign(there.right);
       else if (last ? great.t > LAST.sets && d > near : great.t > DASH.sets) {

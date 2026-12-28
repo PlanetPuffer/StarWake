@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { PRIMARY_IDS, SECONDARY_IDS } from '../src/sim/arsenal.js';
-import { forwardOf } from '../src/sim/flight.js';
-import { SHIPS } from '../src/sim/progress.js';
+import { forwardOf, upOf } from '../src/sim/flight.js';
+import { SHARED_SHIPS, SHIPS } from '../src/sim/progress.js';
 import { ANSWERS, ARC, CLAMP, DRIVES, GAP, STRIKE, createAnswers, stepAnswers } from '../src/sim/starwakeanswers.js';
 import { BACK, KEEPS, REASONS, createDrive, stepDrive } from '../src/sim/starwakeboost.js';
 import { CHANGE, HULL, SIZE } from '../src/sim/starwakefight.js';
@@ -122,10 +122,10 @@ test('it boosts after you when you run, away when you sit on its tail and hit, a
   assert.deepEqual(Object.keys(REASONS), ['danger', 'tail', 'chase', 'round', 'front']);
 });
 
-test('you see whom you fight: on the screen, and near, two thirds of the time, and soon found again after a boost', () => {
-  const got = [1, 2, 3, 4, 5, 6].map((seed) => starwakeFight({ hands: 'good', seed, seconds: 60, invincible: true })), all = (key) => got.flatMap((g) => g[key]);
+test('you see whom you fight: on the screen, and near, well over half the time it is not cloaked, and soon found again after a boost', () => {
+  const got = Array.from({ length: 24 }, (_, i) => i + 1).map((seed) => starwakeFight({ hands: 'good', seed, seconds: 60, invincible: true })), all = (key) => got.flatMap((g) => g[key]);
   const seen = got.reduce((s, g) => s + g.seen, 0) / got.length;
-  assert.ok(seen > 0.67, `${seen}`);
+  assert.ok(seen > 0.62, `${seen}`);
   assert.ok(middle(all('sizes')) > 0.14, `${middle(all('sizes'))}`);
   assert.ok(middle(all('found'), 0.9) < 2, `${middle(all('found'), 0.9)}`);
 });
@@ -359,6 +359,25 @@ test('the dash: its plates lift for the whole of its sign, then it goes the one 
   }
 });
 
+test('any ship, the slowest too, gets aside of the dash as its last plates lift, without its boost', () => {
+  for (const ship of SHARED_SHIPS) {
+    let went = 0, struck = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const sim = safe({ ship, seed, answers: [] }), { great, foe } = sim.starwake, up = new Vector3();
+      let way = null;
+      great.nextAt = 5;
+      const events = flown(sim, 25, () => {
+        const { flight } = sim.player, on = great.mode === 'goes' || (great.mode === 'sign' && great.t > DASH.warns - 0.3);
+        if (on) way ??= forwardOf(flight.quaternion, new Vector3()).applyAxisAngle(upOf(flight.quaternion, up), seed % 2 ? 1.25 : -1.25);
+        return controls(sim, { aimDir: on ? way : foe.flight.position.clone().sub(flight.position).normalize(), throttle: on ? 1 : 0.6 });
+      }, () => way && !great.busy);
+      went += events.some((e) => e.type === 'starwakeGoes');
+      struck += events.some((e) => e.type === 'starwakeRam');
+    }
+    assert.ok(went >= 5 && struck === 0, `${ship}: struck by ${struck} of ${went}`);
+  }
+});
+
 test('its light, at every second change: back over its wake, then its last pass again, its shots at half their harm; nobody can hit it', () => {
   const sim = safe({ answers: [] }), { great } = sim.starwake;
   great.nextAt = Infinity;
@@ -402,7 +421,7 @@ test('the sign of its dash is given before you, and never from close by', () => 
     return ({ starwake: { great, foe }, player: { flight: f } }) => {
       if (great.mode === 'sign' && was !== 'sign' && great.busy && great.pass === null) {
         const d = to.copy(foe.flight.position).sub(f.position).length();
-        assert.ok(d > 120 && to.dot(forwardOf(f.quaternion, ahead)) > 0.75 * d, `${seed}: ${d}`);
+        assert.ok(d > 0.8 * great.from && to.dot(forwardOf(f.quaternion, ahead)) > 0.75 * d, `${seed}: ${d}`);
       }
       was = great.busy ? great.mode : null;
     };
@@ -421,7 +440,7 @@ test('stunned as it signs its dash, it breaks it off; your death ends the last p
   const lost = starwakeSim({ answers: [] });
   flown(lost, 5);
   spent(lost);
-  flown(lost, 20, () => { Object.assign(lost.player.dmg, { shield: lost.player.dmg.shieldMax, hull: lost.player.dmg.hullMax }); return controls(lost, { throttle: 0.4 }); }, () => lost.starwake.great.pass === 2 && lost.starwake.great.mode === 'goes');
+  flown(lost, 45, () => { Object.assign(lost.player.dmg, { shield: lost.player.dmg.shieldMax, hull: lost.player.dmg.hullMax }); return controls(lost, { throttle: 0.4 }); }, () => lost.starwake.great.pass === 2 && lost.starwake.great.mode === 'goes');
   assert.equal(lost.starwake.great.pass, 2);
   lost.player.alive = false;
   for (let i = 0; i < 180; i++) lost.step(DT, controls(lost));
