@@ -16,6 +16,7 @@ import { starwakeSim } from './starwakekit.js';
 /** The duel at `share` of its hull, you flying straight on at full throttle, its guns, answers and boost still but for its great attacks. */
 function road({ share = 0.5, ship = 'wayfarer', seed = 7 } = {}) {
   const sim = starwakeSim({ seed, ship, answers: [] }), star = sim.starwake, foe = star.foe;
+  star.road.communion.done = true; // (starwakecommunion.test.js has that one)
   sim.invincible = true;
   for (let i = 0; i < 5 * 60; i++) sim.step(DT, controls(sim, { throttle: 1 }));
   foe.dmg.hull = share * foe.dmg.hullMax;

@@ -8,6 +8,7 @@ import { Quaternion, Vector3 } from 'three';
 import { MISSILE_FLAME } from '../render/ordnance.js';
 import { PICKUP_COLORS } from '../render/pickups.js';
 import { ALLY_COLOR, violetPalette } from '../gen/palettes.js';
+import { friendAt } from './taken.js';
 import { DOME_COLOR } from '../render/domes.js';
 import { bodily, riding, swarming } from '../sim/boss.js';
 import { leftAtTower } from '../sim/basefight.js';
@@ -42,7 +43,7 @@ export function createBlips() {
 }
 
 const _inv = new Quaternion();
-const _rel = new Vector3();
+const _rel = new Vector3(), _friend = new Vector3();
 
 /**
  * Fill `out` (createBlips') with what the radar shows round `me` (the player's drawn pose: `position`, `quaternion`)
@@ -52,9 +53,9 @@ const _rel = new Vector3();
  * in their flame; its riding parts and hidden ones off, unless a scan runs), wingmen (the ally's mark), a distress
  * call's freighter and a defend's station (a square in its ally glow), a thrown decoy (a ring in the ally colour), over your base the outpost its raiders go for (a square in it) and the ground a dropship is told to come down on (a hollow one in theirs), a downed mate's pod (a cross in it), drops, other missiles (no
  * other mines, no flak or eggs). Past the range the boss, the cruiser, the courier, homing missiles, the freighter, the station, the outpost, that ground and the pods stay, faded and held in at the rim;
- * everything else drops off. Nothing while the player is destroyed.
+ * everything else drops off. Last, the friends Communion shows you, whom nobody sees (`taken`, see taken.js). Nothing while the player is destroyed.
  */
-export function radarBlips(sim, me, incoming, out) {
+export function radarBlips(sim, me, incoming, out, taken = null) {
   if (!sim.player.alive) return 0;
   _inv.copy(me.quaternion).invert();
   let n = 0;
@@ -108,6 +109,7 @@ export function radarBlips(sim, me, incoming, out) {
   sim.ordnance.forEachActive((o) => {
     if (o.kind === 'missile' && !isIncoming(incoming, o)) add(o.pos, 'missile', MISSILE_COLOR, false);
   });
+  for (let i = 0; i < (taken?.friends ?? 0); i++) add(friendAt(i, sim.starwake.road.communion.v, _friend).add(me.position), 'dot', ALLY_COLOR, false);
   return n;
 }
 

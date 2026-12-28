@@ -311,9 +311,14 @@ const ROUND = (what, k, t) => `${DUEL}
     on(1); const { step } = road; road.step = () => null; on(50); Object.assign(road.again, { mode: 'gathers', t: 0, chase: 2 }); on(2.2); if (!road.twin) throw new Error('no violet ship');
     road.round = ${k}; road.breath.end(); road.stars.end(); const n = f.position.clone().set(0, 0, -1).applyQuaternion(f.quaternion), q = f.quaternion.clone(); foe.flight.position.copy(f.position).addScaledVector(n, 130); road.begin('${what}', f);
     for (let i = 0; i < ${t} * 60; i++) { f.throttle = 0.5; f.quaternion.copy(q); road.twin.flight.position.copy(f.position).addScaledVector(n, 60); sw.advance(1 / 60); } if (!(road.breath.busy || road.stars.busy || road.warm.on)) throw new Error('over'); road.step = step; }`;
+/** Communion (src/sim/starwakecommunion.js), `t` s in, you looking at its great eye, `turned` from it (radians); struck at each of `hits` s. */
+const COMMUNES = (t, hits = [], turned = 0) => `${DUEL}
+  { const { sim } = sw, { road, foe } = sim.starwake, f = sim.player.flight, c = road.communion; foe.dmg.hull = 0.28 * foe.dmg.hullMax; road.step = () => null; road.end(); road.now = 'communion'; road.round = 2; c.begin(); foe.hidden = true;
+    const eye = f.position.clone().set(0.05, 0.13, -1).normalize().applyAxisAngle({ x: 0, y: 1, z: 0 }, ${turned}), hits = ${JSON.stringify(hits)};
+    for (let i = 0; i < ${t} * 60; i++) { f.throttle = 0.3; f.quaternion.setFromUnitVectors(f.position.clone().set(0, 0, -1), eye); sw.aim.reset(f.quaternion); if (c.v > hits[0]) { hits.shift(); sim.starwake.struck(10); } sw.advance(1 / 60); } if (!c.on) throw new Error('over'); }`;
 /** Page code: the same at the last pass's third dash, a light on each side of it, close; and on the road out in it, the beacons lit. */
 const LAST_PASS = `${DUEL}
-  { const { great, foe } = sw.sim.starwake; foe.dmg.hull = 0.04 * foe.dmg.hullMax;
+  { const { great, foe, road } = sw.sim.starwake; foe.dmg.hull = 0.04 * foe.dmg.hullMax; road.communion.done = true; // (it comes before the last pass)
     for (let i = 0; i < 60 * 30 && !(great.pass === 2 && great.mode === 'sign' && great.lifts > 0.8); i++) sw.advance(1 / 60);
     if (great.pass !== 2) throw new Error('no last pass'); }`;
 const ROAD = `${DUEL}
@@ -421,6 +426,10 @@ export const SCENES = {
   starwakeduel: DUEL, // the Starwake against you alone, close, its wake burning round you
   starwakebreath: ROUND('breath', 4, 3.1), // the end of its road: the trail of a whole round, your violet self, its last breath hanging inside a constellation, its lines burning
   starwakewarm: ROUND('warm', 1, 5), // …and the cold closed in, you in the warmth about it
+  communionsky: COMMUNES(12.9), // Communion's sky (src/render/starwakesky.js) all open, filling the screen, the great eye before you
+  communionside: COMMUNES(12.9, [], 1.2), // …and from aside, its largest eyes
+  communionplates: COMMUNES(17, [], 0.9), // …and the many, with your display's words and the plates over your wings
+  communionlight: COMMUNES(23.4, [14, 16, 18]), // …and its light at its height, from every eye through your ship
   starwakelast: LAST_PASS, // its last pass, a light on each side of it
   starwakeroad: ROAD, // you in it, the road's beacons lit
   standoff: STANDOFF(false), // the story's two warships, both close to firing, from the gap between them

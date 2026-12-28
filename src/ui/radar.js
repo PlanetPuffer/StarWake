@@ -7,7 +7,8 @@
 // about, no legend.
 // Under the blips, a pool of RADAR_LINKS faint lines (generator to dome, see radarLinks), clipped at the rim.
 import { RADAR_BLIPS, RADAR_LINKS } from './radarmodel.js';
-import { MARK_ORDER, legendRows } from './sidemarks.js';
+import { FRIENDS } from '../sim/starwakecommunion.js';
+import { MARK_ORDER, SIDE_MARKS, legendRows } from './sidemarks.js';
 import { setAttr } from './write.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -58,9 +59,9 @@ const node = (tag, attrs, parent) => {
 };
 
 /**
- * The radar, built at the start of `parent`: `update(blips, count, sides, yours, links, linkCount)` draws the model's
+ * The radar, built at the start of `parent`: `update(blips, count, sides, yours, links, linkCount, named)` draws the model's
  * first `count` blips, the legend of `sides` (sidesPresent's mask) for a pilot of side `yours`, and the first
- * `linkCount` of `links` (radarLinks'); `place(p)` the band of a space event (radarPlace's; null for none), dashed at its
+ * `linkCount` of `links` (radarLinks'), or in the legend's place so many of Communion's friends by name (taken.js); `place(p)` the band of a space event (radarPlace's; null for none), dashed at its
  * edges while it is coming, filled once it is there.
  */
 export function createRadar(parent) {
@@ -81,15 +82,15 @@ export function createRadar(parent) {
     path: node('path', { class: 'blip', style: 'display:none' }, root), key: -1, color: null, look: -1, shown: false,
   }));
   const legend = node('svg', { class: 'radar-legend' }, box);
-  const rows = MARK_ORDER.map((_, i) => {
+  const rows = Array.from({ length: Math.max(MARK_ORDER.length, FRIENDS.length) }, (_, i) => {
     const g = node('g', { transform: `translate(7 ${i * LEGEND_ROW + LEGEND_ROW / 2})`, style: 'display:none' }, legend);
     return { g, glyph: node('path', { class: 'legend-glyph', transform: 'scale(0.9)' }, g), label: node('text', { x: 10, y: 3.5 }, g) };
   });
-  let shownSides = -1, shownYours;
+  let shownSides = -1, shownYours, shownNamed = 0;
 
-  function drawLegend(sides, yours) {
-    shownSides = sides; shownYours = yours;
-    const said = legendRows(sides, yours);
+  function drawLegend(sides, yours, named) {
+    shownSides = sides; shownYours = yours; shownNamed = named;
+    const said = named > 0 ? FRIENDS.slice(0, named).map((label) => ({ ...SIDE_MARKS.ally, label })) : legendRows(sides, yours);
     legend.style.display = said.length ? '' : 'none'; // nothing to say: no plate
     rows.forEach(({ g, glyph, label }, i) => {
       const r = said[i];
@@ -118,8 +119,8 @@ export function createRadar(parent) {
       setAttr(bandEdge, 'd', `M${a}L${b}M${d}L${c}`);
       setAttr(band, 'class', `radar-place ${p.kind}${p.lit ? ' lit' : ''}`);
     },
-    update(blips, count, sides, yours, links = null, linkCount = 0) {
-      if (sides !== shownSides || yours !== shownYours) drawLegend(sides, yours);
+    update(blips, count, sides, yours, links = null, linkCount = 0, named = 0) {
+      if (sides !== shownSides || yours !== shownYours || named !== shownNamed) drawLegend(sides, yours, named);
       for (let i = 0; i < linkLines.length; i++) {
         const k = linkLines[i];
         if (i >= linkCount) {

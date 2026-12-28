@@ -53,7 +53,7 @@ const PAUSE_SUB = 'Loadout changes apply at the next sector, or when you land';
 const LOSING_SUB = Object.freeze({ battle: 'Ending the run now loses this battle', tower: 'Leave now and the tower falls' });
 const GROUND_SUB = 'The run has not started: nothing is lost';
 
-export function createScreens(root, { onStart, onResume, onQuality, onFrameRate, onLoadout, onEndRun, onContinue, onCapital, onBase, onChooseSide, onBindings }) {
+export function createScreens(root, { onStart, onResume, onQuality, onFrameRate, onStrange, onLoadout, onEndRun, onContinue, onCapital, onBase, onChooseSide, onBindings }) {
   const title = root.querySelector('#screen-title');
   const sub = root.querySelector('.screen-sub');
   const keys = root.querySelector('.keys');
@@ -67,7 +67,7 @@ export function createScreens(root, { onStart, onResume, onQuality, onFrameRate,
   const summary = root.querySelector('#summary');
   const sides = root.querySelector('#sides');
   const quality = root.querySelector('#btn-quality');
-  const frameRate = root.querySelector('#btn-framerate');
+  const frameRate = root.querySelector('#btn-framerate'), strange = root.querySelector('#btn-strange');
   let onTitle = true, seed = null, pauseSub = PAUSE_SUB;
   const pauseFace = () => face('pause', 'PAUSED', seed === null ? pauseSub : `${pauseSub}\nSector seed ${seed}`);
   const endRun = root.querySelector('#btn-endrun'), loadout = root.querySelector('#btn-loadout');
@@ -86,6 +86,7 @@ export function createScreens(root, { onStart, onResume, onQuality, onFrameRate,
   root.querySelector('#btn-resume').addEventListener('click', onResume);
   quality.addEventListener('click', onQuality);
   frameRate.addEventListener('click', onFrameRate);
+  strange.addEventListener('click', onStrange);
   root.querySelector('#btn-loadout').addEventListener('click', onLoadout);
   root.querySelector('#btn-endrun').addEventListener('click', onEndRun);
   root.querySelector('#btn-controls').addEventListener('click', () => {
@@ -178,6 +179,10 @@ export function createScreens(root, { onStart, onResume, onQuality, onFrameRate,
     /** The frame rate setting (see platform/loop.js frameRateOf). */
     setFrameRate(r) {
       frameRate.textContent = `Frame rate: ${r === 'display' ? 'Display' : r}`;
+    },
+    /** How much of Communion is shown: with `less`, no eyes, no plates, no beams, and your display keeps its words. The fight is the same. */
+    setStrange(less) {
+      strange.textContent = `Strange sights: ${less ? 'Less' : 'Full'}`;
     },
   };
 }

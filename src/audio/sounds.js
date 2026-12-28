@@ -13,6 +13,7 @@
 // How loud each one is stands in sheet.js.
 import { TORN } from '../render/jumpbeats.js';
 import { ARRIVAL_SOUNDS } from './arrivals.js';
+import { COMMUNION_SOUNDS } from './communion.js';
 import { CRESCENT_SOUNDS } from './crescent.js';
 import { TAKEOFF_SOUNDS } from './takeoff.js';
 import { DOCK_SOUNDS } from './dock.js';
@@ -301,6 +302,7 @@ export const SOUNDS = Object.freeze({
   ...STORM_SOUNDS,
   ...DEVILFISH_SOUNDS,
   ...ORGAN_SOUNDS,
+  ...COMMUNION_SOUNDS,
   ...GHOST_SOUNDS,
   ...SWARM_SOUNDS,
   ...CRESCENT_SOUNDS,

@@ -60,7 +60,7 @@ void main() {
 const _tip = new THREE.Vector3();
 
 /**
- * The wake in `group`: `update(sim, mesh, alpha, quality, slid)` each frame, `mesh` the ship as it is drawn, `slid` from where
+ * The wake in `group`: `update(sim, mesh, alpha, quality, slid)` each frame, `mesh` the ship as it is drawn, `sim.glows` how much brighter than its own light, `slid` from where
  * it is (as it drops out of a jump: its wake slides in with it); `strength`: how bright, to yours;
  * `slim`: `to` that share of its width and light at your eye and at the ship, whole `eye` units off and `ship` s old, so that it leads to a ship and does not hide it; `hide()` while no Starwake flies.
  */
@@ -104,7 +104,7 @@ export function createTrailView(group, { strength = 1, slim = WHOLE, points = TR
   const head = new Float64Array(6);
   return {
     mesh,
-    update({ trail, time, player }, ship, alpha, quality, slid) {
+    update({ trail, time, player, glows = 1 }, ship, alpha, quality, slid) {
       const now = time - (1 - alpha) / 60, { at, born, cut, last } = trail, size = trail.points, { stays, before, blown } = trail;
       mesh.visible = trail.count > 0;
       if (!mesh.visible) return;
@@ -133,7 +133,7 @@ export function createTrailView(group, { strength = 1, slim = WHOLE, points = TR
       material.uniforms.uHeld.value.set(stays ? 1 : 0, Math.max(before, -1e6), Math.min(1, Math.max(0, (now - blown) / STAYS.out)));
       material.uniforms.uThin.value = quality === 'low' ? 1 : 0;
       light.set(player.palette.glow);
-      light.setRGB(light.r ** DEEP, light.g ** DEEP, light.b ** DEEP).multiplyScalar(strength); // lamps are nearly white: a band of it is the side's colour
+      light.setRGB(light.r ** DEEP, light.g ** DEEP, light.b ** DEEP).multiplyScalar(strength * glows); // lamps are nearly white: a band of it is the side's colour
     },
     hide() { mesh.visible = false; },
     dispose() {
