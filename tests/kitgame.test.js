@@ -265,6 +265,14 @@ test('a kit ship’s heat, strobes and rim show', () => {
   assert.deepEqual(strobes.map((s) => s.visible), [true, false]);
 });
 
+test('a Devilfish’s glow lights a kit ship’s edges green while it clings, and is gone after', () => {
+  const mesh = buildShipMesh(plan('ironclad'), PALETTE), [hull] = mesh.children[0].children[0].children, { uRim } = hull.material.userData.u;
+  const edge = (k) => { mesh.userData.setClung(k); mesh.userData.setEngines(1); return uRim.value.clone(); };
+  const bare = edge(0), lit = edge(1);
+  assert.ok(lit.g > bare.g + 0.15 && lit.g - bare.g > lit.b - bare.b);
+  assert.ok(edge(0).equals(bare));
+});
+
 test('nine kit ships are at most 20 draws, and the primary’s label stands on the gun', () => {
   let meshes = 0;
   for (let i = 0; i < 9; i++) {
