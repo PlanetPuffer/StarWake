@@ -23,9 +23,8 @@ const crowns = (o) => (seconds) => {
   let best = null;
   for (let k = 0; k < 24; k++) for (const off of [-60, -40, -20, 0, 20, 40, 60]) {
     const a = (k / 24) * 2 * Math.PI, way = { seconds, off, ...o };
-    line(p, a, way);
-    let cost = 0;
-    for (let t = 0; t < seconds; t += 0.1) { const at = wayAt(t), eye = v(at.x - 15 * Math.cos(a), at.y + 5, at.z - 15 * Math.sin(a)); cost += (within(eye, 7) ? 12 : 0) - (within(at, 1) ? 1 : 0); }
+    let cost = line(p, a, way) * 0.4;
+    for (let t = 0; t < seconds; t += 0.1) { const at = wayAt(t), eye = v(at.x - 15 * Math.cos(a), at.y + 5, at.z - 15 * Math.sin(a)); cost += (within(eye, 7) ? 12 : 0) - (within(at, 1) ? 3 : 0); }
     if (!best || cost < best.cost) best = { a, way, cost };
   }
   line(p, best.a, best.way);
@@ -103,10 +102,10 @@ export const SCENES = (options) => {
   return {
     orbit: orbit('A forest world, from orbit', { seconds: 4 }),
     down: seat(over('Down over its woods', 'forest', (seconds) => past(elder(), { seconds, up: 190, off: 260, share: 0.95, speed: 85 }), { ...o, seconds: 8 })),
-    crowns: seat(over('Low over the crowns: needles fly where you brush one', 'forest', crowns({ up: 23, speed: 52 }), { ...o, seconds: 8 })),
+    crowns: seat(over('Low over the crowns: needles fly where you brush one', 'forest', crowns({ up: 18, speed: 52 }), { ...o, seconds: 8 })),
     mist: seat(over('Mist in the valley, over the river', 'forest', valley({ up: 34, speed: 60 }), { ...o, seconds: 7 })),
     yard: { ...over('A saw yard: the truck brings the logs home', 'forest', hauled, { ...o, seconds: 8, back: 11, up: 3.5 }), at: truck },
-    herd: seat(over('A herd in its clearing', 'forest', (seconds) => past(thickest(told('herds'), 60, 1900), { seconds, up: 34, off: 26, share: 0.8, speed: 34 }), { ...o, seconds: 6 })),
+    herd: seat(over('A herd in its glade', 'forest', (seconds) => past(thickest(told('herds'), 60, 1900), { seconds, up: 34, off: 26, share: 0.8, speed: 34 }), { ...o, seconds: 6 })),
     fight: attack('A site in its clearing, and its guns', { seed, seconds: 9 }),
     elder: seat(over('The elder, and the lookout on it', 'forest', (seconds) => past(elder(), { seconds, up: 95, off: 105, share: 0.85, speed: 48 }), { ...o, seconds: 8 })),
   };

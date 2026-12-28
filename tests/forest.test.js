@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { nextBiome, planSector } from '../src/gen/scene.js';
 import { BIOMES, WILDS, createTerrain, planSurface } from '../src/gen/terrain.js';
 import { BARE, BROAD, CROWN, FIR, GOLD, LAYERS, OLD, SQUARE, TALL, planWoods } from '../src/gen/woods.js';
+import { createLitter } from '../src/render/litter.js';
 import { createMist } from '../src/render/forest/mist.js';
 import { NEEDLES, brushes, createNeedles } from '../src/render/forest/needles.js';
 import { createWood, treeShape } from '../src/render/forest/wood.js';
@@ -125,6 +126,29 @@ test('a tree is one shape of 41 triangles in three forms, each facing out', () =
   }
 });
 
+test('flowers stand in its glades alone, and are cut where people live, not where a herd grazes', () => {
+  const { terrain, woods } = wooded(5), litter = createLitter(terrain, 5, [], null, woods.glade), mesh = litter.group.children.at(-1), m = new THREE.Matrix4(), p = new THREE.Vector3();
+  let at = null;
+  for (let x = -900; x <= 900 && !at; x += 20) for (let z = -900; z <= 900 && !at; z += 20) if (woods.glade(x, z) > 0.95 && terrain.normalAt(x, z, p).y > 0.96 && !terrain.liquidAt(x, z)) at = { x, y: terrain.heightAt(x, z) + 10, z };
+  const near = () => { let n = 0; for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, m); p.setFromMatrixPosition(m); if (Math.hypot(p.x - at.x, p.z - at.z) < 30) n++; assert.ok(woods.glade(p.x, p.z) > 0, 'a flower out of its glade'); } return n; };
+  litter.update(at, Infinity);
+  const were = near();
+  assert.ok(were > 10, `${were} flowers in a glade`);
+  litter.update(at, Infinity, [{ x: at.x, z: at.z, r: 70, glade: 58 }]);
+  assert.equal(near(), were, 'a herd grazes among them');
+  litter.update(at, Infinity, [{ x: at.x, z: at.z, r: 70, glade: 58 }, { x: at.x, z: at.z, r: 60 }]);
+  assert.equal(near(), 0, 'flowers in the yard');
+  litter.dispose();
+});
+
+test('its sun is never high, and every other planet has the sun it had', () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const up = (biome) => (planSurface(seed, biome).sunElevation * 180) / Math.PI;
+    assert.ok(up('forest') >= 18 && up('forest') <= 32);
+    assert.ok(Math.abs((up('rocky') - 25) / 35 - (up('forest') - 18) / 14) < 1e-9);
+  }
+});
+
 test('the mist has a place in what wears it, and needles fly only from a crown your ship is in', () => {
   const mist = createMist(createTerrain(planSurface(3, 'forest')), new THREE.Vector3(0, 1, 0), new THREE.Color(1, 1, 1), new THREE.Color(1, 1, 1));
   const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
@@ -137,7 +161,11 @@ test('the mist has a place in what wears it, and needles fly only from a crown y
   assert.equal(flown(), 0);
   for (let t = 1; t < 2; t += 1 / 60) needles.update(1 / 60, t, ship, (x, z, visit) => visit(0, 0, 0, 30, FIR));
   assert.ok(flown() > 40 && flown() <= NEEDLES && needles.points.visible, `${flown()}`);
-  needles.update(1 / 60, 9, ship, () => {});
+  const { tint } = needles.points.geometry.attributes, greenest = () => Math.max(...Array.from({ length: NEEDLES }, (_, i) => tint.array[3 * i + 1] - tint.array[3 * i]));
+  assert.ok(greenest() > 0);
+  for (let t = 2; t < 8; t += 1 / 60) needles.update(1 / 60, t, ship, (x, z, visit) => visit(0, 0, 0, 30, FIR, GOLD + 0.1));
+  assert.ok(greenest() < 0, 'a golden crown lets green needles fly');
+  needles.update(1 / 60, 19, ship, () => {});
   assert.ok(!needles.points.visible, 'nothing is drawn once they are down');
   needles.dispose();
 });

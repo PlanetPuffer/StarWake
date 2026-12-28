@@ -970,3 +970,37 @@ then the Compact's, then none. `npm run shot -- fort --gpu` (BIOMES=city,lava,ga
 **What the fight needs next:** `sim.fort` moved from the debug key to the sector (its loop, 450 off every target and 40 over the tallest thing even when sunk 90); its fans, guns and core made ships of the sim, on `fort.lose(i)`, `turrets[i].alive`, `left` and `die()`; the
 guns, flak, rockets, missiles and beam, by `miniturns.js`, setting `lit`, `kicked`, `rockets`, `hatches`, `launching` and `fighters`, which the view already draws; the beam itself; `FORT.solids` in the world; its shape built ahead of time, as the
 warship's is (`wantDiver`): the debug key builds it in one go; its pay, comms and field-guide page; and the fights flown again, for 240 a fan and two to break were never flown.
+
+## Built: step 15, the forest's look (no place in a run yet)
+
+A debug planet: L goes round to it after the alien world. No run has one, and a test holds every other planet to that. `src/sim/world.js` is untouched.
+`npm run film -- forest`, `npm run shot -- forest`. The owner had said of new planets: "Make it feel somewhat livelier? Right now they all feel like dead rocks."
+
+- **The ground** (`src/gen/terrain.js`): peaks to about 170 over the floors, half a rocky world's, of grey rock cut by gullies and standing in ledges 34 apart, green and wooded
+  where they are level; wide floors; a river on three planets in four. Its sun stands 18 to 32 degrees up (elsewhere 25 to 60), which costs nothing.
+- **The wood** (`src/gen/woods.js`, `src/render/forest/wood.js`): one draw of one 41-triangle shape in three forms, fir, broad crown and dead trunk. It stands in stands: old ones
+  tall and dark, young ones low and light; about one tree in seven is golden, in groves; dead trunks gather; some clearings are in flower. **It thins round you**: from 1,000 off to
+  1,600 there are fewer and fewer, the second half of them (High alone) between 540 and 1,000, each growing from nothing deep in the haze. It keeps off targets, roads, landmarks, homes
+  and water. **Only looked at:** your ship, shots and sight go through it, and the sim knows nothing of a tree. Needles fly, green or gold, where you brush a crown.
+- **The mist** lies in banks in the valleys and is lit through towards the sun. It is worked out at the corners of what stands in it, so it is no layer; nothing that fights you wears it.
+- **Who lives there:** rocky's herds, hamlets and convoys, birds in the crowns, and a saw yard: a truck goes out empty along its road and comes home with logs, under a fire tower.
+- **The landmark** is the elder, a tree many times the height of the rest, with a lookout round it, solid as it is drawn. **Rocky's wreck is the other: they share it.**
+- **From orbit:** broad dark woods, open country, bare heights, lakes, rivers, a few clouds.
+
+**Not there yet:** no hazard, no walker, no place in a run. Mist hides nothing from anyone: it is the look of the hazard section 3 speaks of, not the hazard.
+
+**Frame cost**, M2 Pro, 1728 by 1000 at double density, `gpuframe`, best of 7, beside a rocky world from the same heights:
+
+| | High, rocky / forest | Low, rocky / forest |
+|---|---|---|
+| 40 up | 5.7 / 5.9 | 1.3 / 1.5 |
+| 220 up | 6.2 / 6.5 | 1.5 / 1.7 |
+| 480 up | 6.3 / 6.5 | 1.5 / 1.7 |
+
+The limit is 12. A site's fight was too disturbed by other builds to measure again; before the last changes to the look it was 6.5 / 6.2 and 1.7 / 1.7.
+
+**Loading**, `node tests/tools/planetload.mjs <build> <build> --forest --each`, best of 4 on five planets with other builds running: 475 ms on the mean against a rocky world's 438, 8 per cent more
+(from 1 ms less to 80 more, planet by planet). It was half as long again at first: the ground on the floors now asks for no hills, and a rock's foot is asked for at fewer places.
+
+**Rulings:** the wood stays as thick as it is for its half a millisecond; the ledges make a height differ from the drawn ground by up to some 20 at an edge (a rocky world's by up to 100), so a tree
+stands on the ground as drawn; loose stones and tufts do not, and one may hang a little over a ledge's edge, as on every planet.

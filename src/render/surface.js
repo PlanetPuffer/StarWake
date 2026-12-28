@@ -425,7 +425,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
       shade?.update(p, quality);
       if (litter) {
         litter.group.visible = quality !== 'low';
-        if (litter.group.visible) litter.update(p);
+        if (litter.group.visible) litter.update(p, undefined, wild?.settled);
       }
       sky.position.copy(p);
       const deep = clouds.update(time, camera, quality, dust);
