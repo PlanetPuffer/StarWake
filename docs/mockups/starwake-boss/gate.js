@@ -369,6 +369,8 @@ export const LOOSE = { name: 'loose arc', allow: meant(2, 0), origin: true, unit
     const u = 1 - (1 - wreck) ** 2; p.root0.position.y += 26 * u; p.root0.position.x += 9 * u; p.root0.rotation.x += 0.5 * u; p.root0.rotation.z += 0.35 * u; p.gun0.position.z -= 34 * u; p.gun0.rotation.y = 2 * u;
     for (let m = 0; m < HOODS; m++) { const h = p[`hood0${m}`]; h.position.x += (m % 2 ? 1 : -1) * (14 + 7 * m) * u; h.position.y += (hash(m, 3) - 0.3) * 44 * u; h.rotation.x += 2.2 * u * (hash(m, 5) - 0.5); h.rotation.z += 2.6 * u * (hash(m, 7) - 0.5); }
   } };
+/** Arc `i` loose of the ring as `LOOSE` is, whole and still: a great piece of the wreck. */
+export const pieceOf = (i) => ({ name: `piece ${i}`, origin: true, unit: 10, radius: 40, paints: BLOOM, pieces: arcPieces(i, R, i), pose(_, p) { poseArc(p, i, { wake: 1, unfold: 0.3 }); } });
 const FORE = new THREE.Vector3(0, 0, 1), about = (a) => new THREE.Quaternion().setFromAxisAngle(FORE, a), ROOTED = about(HORNED.d * DEG);
 /** Where the horn of arc `i` is `q` along from its root, in the arc's own frame. */
 export const hornAt = (i, s, q) => { const { turn, ...lash } = s.lash?.[i] ?? {}; return new THREE.Vector3(...placeOn(living(lash), q)).applyQuaternion(turn ? new THREE.Quaternion(...turn) : about(-swung(i, s))).applyQuaternion(ROOTED).add(new THREE.Vector3(...on(HORNED.d * DEG, HORNED.r, HORNED.z))).toArray(); };
