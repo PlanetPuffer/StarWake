@@ -10,10 +10,14 @@ import { createLitter } from '../src/render/litter.js';
 import { createMist } from '../src/render/forest/mist.js';
 import { NEEDLES, brushes, createNeedles } from '../src/render/forest/needles.js';
 import { createWood, treeShape } from '../src/render/forest/wood.js';
+import { roadCutting } from '../src/render/convoy.js';
 import { radialFog } from '../src/render/fog.js';
 import { drawnGround } from '../src/render/planetlife/land.js';
 import { TIMBER, TIMBER_BODIES, loopOf, truckAt } from '../src/render/planetlife/timber.js';
 import { createPlanetLife } from '../src/render/planetlife/index.js';
+import { warSim } from './groundwarkit.js';
+import { controls } from './simkit.js';
+import { surfaceSim } from './surfacekit.js';
 import { alive, allFreed, drawnAt, free, landed, places, readsLittle, soundBody } from './lifekit.js';
 
 const wooded = (seed, open = []) => { const terrain = createTerrain(planSurface(seed, 'forest')); return { terrain, woods: planWoods(terrain, seed, { open, ground: drawnGround(terrain).at }) }; };
@@ -94,6 +98,33 @@ test("no tree stands on a target's ground, in what is kept clear, in the water o
       for (const c of rings) assert.ok(Math.hypot(x - c.x, z - c.z) >= c.r + CROWN[kind] * h - 1e-9, `a crown over what is kept clear at ${x.toFixed(0)}, ${z.toFixed(0)}`);
     }
   }
+});
+
+test('nothing that drives goes through a tree, on its road, round its site or in a battle: no hull is within a crown of the wood', () => {
+  const wood = (sim) => { // its trees by squares of 40
+    const woods = planWoods(sim.terrain, sim.seed, { open: sim.clearings, cut: sim.convoy ? roadCutting(sim.convoy.plan, sim.terrain) : null, ground: drawnGround(sim.terrain).at }), cells = new Map();
+    for (const layer of [0, 1]) for (const t of all(woods, layer, 26)) { const key = `${Math.floor(t[0] / 40)},${Math.floor(t[2] / 40)}`; cells.set(key, [...(cells.get(key) ?? []), t]); }
+    return (x, z, r) => [-1, 0, 1].some((i) => [-1, 0, 1].some((j) => (cells.get(`${Math.floor(x / 40) + i},${Math.floor(z / 40) + j}`) ?? []).some((t) => Math.hypot(t[0] - x, t[2] - z) < r)));
+  };
+  let drove = 0;
+  const runs = [warSim({ seed: 1, biome: 'forest', sector: 8 }), ...[3, 5, 7, 8].map((seed) => surfaceSim({ biome: 'forest', number: 9, seed }))];
+  for (const sim of runs) {
+    const near = wood(sim), was = new Map();
+    sim.invincible = true;
+    for (let i = 0; i < 30 * 40; i++) {
+      sim.step(1 / 30, controls(sim));
+      sim.drainEvents();
+      if (i % 15) continue;
+      const army = sim.groundFight?.armies.flatMap((a) => a.driven.list.map((v) => v.ship)) ?? [];
+      for (const e of [...sim.enemies.filter((o) => o.alive && o.grounded), ...army]) {
+        const { x, z } = e.flight.position, o = was.get(e);
+        if (o && Math.hypot(x - o.x, z - o.z) > 0.3) drove++;
+        was.set(e, { x, z });
+        assert.ok(!near(x, z, 0.8 * e.radius), `${e.role} ${e.id} in a tree at ${x.toFixed(0)}, ${z.toFixed(0)}`);
+      }
+    }
+  }
+  assert.ok(drove > 500, `${drove} looks at one that drives`);
 });
 
 test('a tree is of no size where it is planted and where it goes: none is seen to appear', () => {

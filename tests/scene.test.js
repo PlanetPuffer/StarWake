@@ -243,13 +243,13 @@ test('planets in space come in six types, the five wild surfaces and gas giants:
   assert.deepEqual(WILDS, BIOMES.filter((b) => !['city', 'alien', 'forest'].includes(b)));
 });
 
-test('debug L steps through the biomes in turn, past the city before CITY_FROM, FOREST_FROM, as no sector plans one there', () => {
+test('debug L steps through the biomes in turn, past the city before CITY_FROM, as no sector plans one there', () => {
   const tour = (sector) => {
     const seen = [];
     for (let b = BIOMES[0], k = 0; k < BIOMES.length; k++, b = nextBiome(b, sector)) seen.push(b);
     return seen;
   };
-  assert.deepEqual(tour(CITY_FROM), BIOMES, 'from CITY_FROM, FOREST_FROM, every biome');
+  assert.deepEqual(tour(CITY_FROM), BIOMES, 'from CITY_FROM, every biome');
   assert.deepEqual(tour(CITY_FROM - 1), [...BIOMES.filter((b) => b !== 'city'), BIOMES[0]], 'before it, round again without the city');
   assert.equal(nextBiome('ocean', 1), 'alien');
   assert.equal(nextBiome('alien', 1), 'forest');
@@ -258,7 +258,7 @@ test('debug L steps through the biomes in turn, past the city before CITY_FROM, 
 });
 
 test('a city is a descent planet from sector CITY_FROM only, about one in six, and that draw and the gas giant\'s and the forest\'s after it change nothing else', () => {
-  assert.equal(CITY_FROM, FOREST_FROM, 5);
+  assert.equal(CITY_FROM, 5);
   let cities = 0;
   for (let seed = 1; seed <= 200; seed++) {
     const before = planSector(seed, null, { descent: true, sector: FOREST_FROM - 1 });

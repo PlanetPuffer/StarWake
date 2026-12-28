@@ -9,7 +9,7 @@ import { createTerrain, planSurface } from '../src/gen/terrain.js';
 
 const STILL = { aimDir: new Vector3(0, 0, -1), aimUp: new Vector3(0, 1, 0), throttle: 0, boost: false, brake: false, fire: false, secondary: false, select: null, modules: [] };
 const surface = (seed, biome, over = {}, number = 8, walker = null) => createSim({ seed, sector: { number, curve: number, boss: null, stage: 'surface', planet: true, ...over }, surface: { biome, walker, airfield: false } });
-const SEEDS = { rocky: [8, 11, 16, 24], desert: [1, 3, 7, 9, 16, 25], ice: [1, 2, 3, 4, 6, 7] }; // whose surfaces at sector 8 have one
+const SEEDS = { rocky: [8, 11, 16, 24], forest: [1, 2, 3, 4, 6, 7], desert: [1, 3, 7, 9, 16, 25], ice: [1, 2, 3, 4, 6, 7] }; // whose surfaces at sector 8 have one
 const GENTLE = [8, 10, 12]; // rock with ground gentle enough for a gantry
 /** The first `n` of `biome`'s surfaces with a walker, `walker` if asked for. */
 function* walked(biome, n, walker = null) {
@@ -21,10 +21,11 @@ function* walked(biome, n, walker = null) {
 }
 const drained = (sim) => { sim.drainEvents(); return sim; };
 
-test('one comes from sector 5, on half of the rocky, desert and icy surfaces, never on others', () => {
+test('one comes from sector 5, on half of the rocky, forest, desert and icy surfaces, never on others', () => {
   let has = 0;
   for (let seed = 1; seed <= 600; seed++) {
     if (hasWalker(seed, 5, 'desert')) has++;
+    assert.equal(hasWalker(seed, 5, 'forest'), hasWalker(seed, 5, 'desert'));
     assert.ok(!hasWalker(seed, 4, 'desert') && !hasWalker(seed, 9, 'ocean') && !hasWalker(seed, 9, 'city') && !hasWalker(seed, 9, 'lava') && !hasWalker(seed, 9, 'alien'));
   }
   assert.ok(Math.abs(has / 600 - WALKER_ODDS) < 0.06, `${has} of 600`);
