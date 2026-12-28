@@ -89,10 +89,11 @@ function duelIt() {
   const { twin } = road, to = twin?.alive ? twin : foe, { target, lead, hasLead } = sim.player, at = target === to && hasLead ? lead : to.flight.position;
   const gap = to.flight.position.distanceTo(f.position);
   point(f.position.clone().addScaledVector(nose().lerp(at.clone().sub(f.position).normalize(), 0.16), 100));
-  f.throttle = gap > 45 ? 1 : 0.6;
+  f.throttle = gap > 34 ? 1 : 0.55;
   sw.input.boost = gap > 80;
   sw.input.fire = Boolean(twin?.alive) && at.clone().sub(f.position).angleTo(nose()) < 0.1;
-  if (twin?.alive && sim.time - fell > 4.2) Object.assign(twin.dmg, { shield: 0, regenTimer: 9, hull: Math.min(twin.dmg.hull, 2) });
+  if (twin?.alive && sim.time - fell <= 1.9) twin.dmg.shield = twin.dmg.shieldMax;
+  if (twin?.alive && sim.time - fell > 1.9) Object.assign(twin.dmg, { shield: 0, regenTimer: 9, hull: Math.min(twin.dmg.hull, 2) });
 }
 /** Its light gathering before you, the Starwake flying off beyond. */
 function gather() { open('again', 2, 110, 25); Object.assign(road.again, { mode: 'gathers', t: 0, chase: 2 }); road.step = () => null; }
@@ -113,6 +114,6 @@ export const SCENES = {
   twice: { words: 'nearer', seconds: 2.6, eye: behind, at: between, hud: 'comms', set: chaseAt(1), fly: hunted },
   thrice: { words: 'and quicker: from your seat', seconds: 2.8, seat: true, set: chaseAt(2), fly: hunted },
   sets: { words: 'Then the light sets', seconds: 3, rigid: true, eye: () => near(13), at: () => made(), hud: 'comms', set: gather, fly: () => { hush(); f.throttle = 0.6; hold(); } },
-  real: { words: 'and it is a ship: yours, in violet', seconds: 6.6, seat: true, set: () => { gather(); skip(1.2, hush); road.twin.flight.position.copy(f.position).addScaledVector(nose(), 170).add(v(40, 15, 0).applyQuaternion(f.quaternion)); road.twin.flight.quaternion.copy(f.quaternion).multiply(f.quaternion.clone().setFromAxisAngle(v(0, 1, 0), Math.PI)); fell = sim.time; }, fly: duelIt },
+  real: { words: 'and it is a ship: yours, in violet', seconds: 6.6, seat: true, set: () => { gather(); skip(1.2, hush); road.twin.flight.position.copy(f.position).addScaledVector(nose(), 95).add(v(-45, 14, 0).applyQuaternion(f.quaternion)); road.twin.flight.quaternion.copy(f.quaternion).multiply(f.quaternion.clone().setFromAxisAngle(v(0, 1, 0), -2)); road.twin.kit.secondaries = []; fell = sim.time; }, fly: duelIt },
   falters: { words: 'Shot down, the Starwake falters', seconds: 3.4, eye: () => foe.flight.position.clone().add(v(17, 9, 20).applyQuaternion(f.quaternion)), at: () => foe.flight.position, hud: 'comms', set: () => { gather(); skip(1.4, hush); road.twin.dmg.shield = 0; road.twin.dmg.hull = 0; }, fly: hush },
 };
