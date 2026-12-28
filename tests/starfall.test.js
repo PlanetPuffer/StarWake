@@ -146,6 +146,18 @@ test('each level reaches foes further off the nose, to either side: 25, 34, 43, 
   }
 });
 
+test('your own target is reached however far off your nose it is, at level 1 too', () => {
+  const sim = flown(), a = 50 * Math.PI / 180, [ahead, side] = [250 * Math.cos(a), 250 * Math.sin(a)], mark = dartAhead(sim, ahead, side);
+  run(sim, 3 + 4 * DT, (i) => {
+    placeAhead(sim, mark, ahead, side);
+    const { position } = sim.player.flight, aimDir = mark.flight.position.clone().sub(position).normalize(); // you point at it; the ship has yet to come round
+    return { ...press(sim)(i), aimDir };
+  });
+  assert.equal(sim.player.target, mark);
+  const shots = flying(sim);
+  assert.ok(shots.length > 15 && shots.every((b) => b.target === mark), `${shots.length} shots`);
+});
+
 test('your target has what it needs before a nearer foe has any, and is reached by its hull, not its middle', () => {
   const far = fallOn([[5000, 320, 0], [40, 200, 60]]);
   assert.deepEqual(far.sent, [far.shots, 0]);
@@ -310,9 +322,9 @@ test('the Shop and the Loadout show its level and the next, and nothing of it be
   assert.deepEqual(upgrades(given()), [], 'won, not yet unveiled');
   const [card] = upgrades(unveiled({ ...given(), credits: 1000 }));
   assert.deepEqual([card.level, card.maxLevel, card.label], [1, 5, 'Level up 1000']);
-  assert.match(card.effect, /Starfall 1 → 2 · Holds 3 s → 3\.5 s · Cooldown 45 s → 41\.25 s · Damage of each shot ×1 → ×1\.08 · Reach to each side 25° → 34°$/);
+  assert.match(card.effect, /Starfall 1 → 2 · Holds 3 s → 3\.5 s · Cooldown 45 s → 41\.25 s · Damage of each shot ×1 → ×1\.08 · Reaches off your nose 25° → 34°$/);
   const top = upgrades(unveiled({ ...given(), items: { ...given().items, starfall: 5 } }))[0];
-  assert.match(top.effect, /^Starfall 5 · Holds 5 s · Cooldown 30 s · Damage of each shot ×1\.3 · Reach to each side 60°$/);
+  assert.match(top.effect, /^Starfall 5 · Holds 5 s · Cooldown 30 s · Damage of each shot ×1\.3 · Reaches off your nose 60°$/);
 });
 
 test('a save from before this, with the ship and its loadout already, has it fitted where the seat was empty', () => {

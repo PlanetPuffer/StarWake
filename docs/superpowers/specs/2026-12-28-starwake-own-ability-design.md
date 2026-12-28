@@ -78,7 +78,7 @@ Rulings:
 - The fall: a foe's need is what ends it, by the kind of damage, its shield, ward, plates and guards; a weak point that passes
   all it takes to its boss (a bridge, a core) needs what the boss's hull does. The foes are those within `wide` degrees of the nose
   (by level) and in reach, and your target wherever it is, and only what a gun that fires by itself may fire at: never one that asked for quarter, unless it is your target.
-- One whose target is gone before it gets there bends to the next foe before it that needs more than is on its way there. A
+- One whose target is gone before it gets there bends to the next foe before it (within 37 degrees of its own flight, at every level, so now and then one outside `wide`) that needs more than is on its way there. A
   pellet keeps its cone, and shots let go along the nose fly straight.
 - It breaks a cloak as it begins, as the other striking abilities do.
 - Why the levels did not pay at first (measured: `tests/tools/starfall.mjs`). All of a shell fell on one foe, and most foes are

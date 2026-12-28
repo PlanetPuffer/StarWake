@@ -75,7 +75,7 @@ const SHOWN = {
   callshoal: [['count', 'Skimmers', round2], ...TIMED],
   regrow: [['heal', 'Hull regrown', percent], ['cooldown', 'Cooldown', seconds]],
   acidspit: [['damage', 'Damage', round2], ['burn', 'Burn', perSecond], ['burnTime', 'Burns for', seconds], ['reach', 'Reach', round2], ['cooldown', 'Cooldown', seconds]],
-  starfall: [['duration', 'Holds', seconds], ['cooldown', 'Cooldown', seconds], ['harm', 'Damage of each shot', times], ['wide', 'Reach to each side', degrees]],
+  starfall: [['duration', 'Holds', seconds], ['cooldown', 'Cooldown', seconds], ['harm', 'Damage of each shot', times], ['wide', 'Reaches off your nose', degrees]],
   shed: [['duration', 'Husk lasts', seconds], ['cooldown', 'Cooldown', seconds], ['reach', 'Husk draws within', round2], ['pull', 'Missiles turned within', round2]],
 };
 
