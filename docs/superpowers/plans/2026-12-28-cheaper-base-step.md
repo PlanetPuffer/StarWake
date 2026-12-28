@@ -33,10 +33,12 @@ Nothing of #653 or #658 added to it (43c68336a reads 2.12 to 2.15). By share of 
 
 | Where it went | Share | What was done |
 |---|---|---|
-| A wing ship's flight numbers (`scaledParams`), assigned key by key onto `{}`: V8 makes a dictionary of so many, and a flight step reads some twenty of them | 6 to 8% | spread, so they are none |
-| A shot's foes looked for among all the enemies, two in three of them the base's own guns, asked one by one whether it can hurt them | under 1% | each side's foes listed and chunked by themselves, the marks gone |
+| A wing ship's flight numbers (`scaledParams`), assigned key by key onto `{}`: V8 makes a dictionary of so many, and a flight step reads some twenty of them | 5 to 8% | spread, so they are none |
+| A shot's foes looked for among all the enemies, two in three of them the base's own guns, asked one by one whether it can hurt them | 1 to 3% | each side's foes listed and chunked by themselves, the marks gone |
 | The forecast of a way out (`escapeLow`) flown to its end from however high | 5% | it ends as soon as the ship is higher over the highest thing there is than it can come down in the time left |
 
 The third is what the first pass left: then 2 to 4%, now more, as the outposts' ships and those who come for them fly high over the hills. Its height is `highest`, of the land (`gen/baseplan.js`,
 from the same numbers the land is made of) and of what stands on it (`createTops`, told anew whenever something falls).
 Tried and dropped, no gain: three.js's turning and angles written out in the flight step (what is left there is sines and arctangents), and `sim` itself, a dictionary of 224 keys, made fast.
+
+What came of it, the test's own ratios in turn on one machine, the dearest of the eight: 1.92, 2.03, 2.05 before, 1.77, 1.76, 1.79 after.
