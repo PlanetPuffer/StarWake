@@ -902,6 +902,10 @@ export function* buildActors(sim, root, shade = null) {
           ordnance.markedBurst(ev.pos, ev.radius, true);
           effects.smoke(ev.pos, WALL_SMOKE);
         } else if (ev.kind === 'flak' && MARKED_FLAK.has(ships.get(ev.by)?.ship.role)) ordnance.markedBurst(ev.pos, ev.radius);
+        else if (sim.groundFight?.places && ev.by !== sim.player.id && (ev.kind === 'shell' || ev.kind === 'flak')) { // between two armies, where they burst by the dozen: a siege gun's throws the ground up (wararound.js), a flak tank's leaves a dark puff
+          effects.explosion(ev.pos, ev.kind === 'shell' ? 1 : 0.2);
+          if (ev.kind === 'flak') for (let k = 0; k < 4; k++) effects.soot(ev.pos, 5, 1.6);
+        }
         else ordnance.burst(ev.pos, ev.radius);
         break;
       case 'mineWake': effects.sparks(ev.pos, false, 'strong'); break; // a mine wakes and goes after a ship

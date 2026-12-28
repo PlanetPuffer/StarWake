@@ -259,6 +259,7 @@ export function* buildView(sim, gfx, base = null) {
     finisher.handle(ev);
     crewLook.handle(ev, sim.capitals);
     smoke?.handle(ev);
+    war?.handle(ev);
     switch (ev.type) {
       case 'gateOpen':
         gate.show(sim.gate, time);

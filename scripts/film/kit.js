@@ -105,6 +105,12 @@ export function raid({ n = 9 } = {}) {
   if (!sim.capitals.length) throw new Error('no capital came');
 }
 /** A fleet battle against the other navy. */
+/** Two armies over a strip of desert, `role` as src/sim/groundwar.js ROLES has them (Tab+PgDn). */
+export function groundWar(role = 'push', { n = 8, ...changes } = {}) {
+  sector(n, changes);
+  if (!sw.groundWar(role, n)) throw new Error('no ground war');
+  taken();
+}
 export function battle({ n = 9, ...changes } = {}) {
   const [side, rival] = navies();
   sector(n, { territory: fillTerritory('rival1', side, rival), mix: { kind: 'battle', wing: 0 }, battle: { rival }, ...changes });

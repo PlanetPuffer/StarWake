@@ -17,8 +17,8 @@ import { createWarFire } from './warfire.js';
 import { COLUMNS, SHELLS, createWarLine } from './warline.js';
 
 const PUFFS = 30, RISE = 38;     // puffs in a column, and the s each takes to its top
-const CLODS = 110, DUSTS = 7;    // of a shell: what it throws, and the puffs that hang after it
-const BURSTS = 6;                // s after which nothing of a shell is left
+const CLODS = 130, DUSTS = 5;    // of a shell: what it throws, and the puffs that hang after it
+const BURSTS = 4.6;               // s after which nothing of a shell is left
 const SCARS = 40, SCAR = 7, WIDE = 11; // black places shells leave, so many corners a side, their half width (units)
 const WAKE = Object.freeze({ puffs: 180, every: 7, lasts: 3.4, back: 9 }); // dust behind the vehicles: so many puffs in all, one each so far it drives, each for so long (s), from so far behind its middle
 const HULKS = 24, OLD = 22;       // hulks of this hour that stay, and of days before
@@ -65,7 +65,7 @@ void main() {
     } else {
       s = how.y * (0.9 + 0.8 * t) * (0.7 + 0.7 * r1);
       at += vec3(r2 - 0.5, 0.0, r3 - 0.5) * how.y * 3.6 + vec3(uWind.x, 0.0, uWind.y) * (t - 0.5) * 60.0 + vec3(0.0, how.x * (0.2 + r1), 0.0);
-      share = 0.42 * sin(3.14159 * t);
+      share = 0.32 * sin(3.14159 * t);
       tone = 1.15;
     }
     share *= step(foot.w, left) * step(left, how.z);
@@ -92,8 +92,8 @@ void main() {
       vec3 now = vel - vec3(0.0, 30.0 * t, 0.0);
       up = normalize(now + vec3(0.0, 0.001, 0.0));
       right = normalize(cross(up, cameraPosition - at));
-      float large = hash(seed + 11.0), s = min((0.6 + 2.0 * large * large) * big, 0.016 * distance(at, cameraPosition));
-      size = vec2(s, s * (1.0 + 8.0 * exp(-t * 1.6)));
+      float large = hash(seed + 11.0), s = min((0.45 + 2.3 * large * large * large) * big, 0.016 * distance(at, cameraPosition));
+      size = vec2(s, s * (1.0 + 4.5 * exp(-t * 1.6)));
       vUv = vec2(r1, r3);
       share = step(0.0, age) * step(shell.y - 1.0, at.y) * (1.0 - smoothstep(2.6, 3.6, t));
       tone = 0.35 * r3;
@@ -101,12 +101,12 @@ void main() {
       float t = clamp(age / ${BURSTS.toFixed(1)}, 0.0, 1.0), grown = 1.0 - exp(-age * 2.4), s = big * (9.0 + 20.0 * grown + 9.0 * t) * (0.7 + 0.6 * r1);
       at += vec3(cos(a) * r2 * 11.0 * grown, (4.0 + 34.0 * r3 * r3) * grown, sin(a) * r2 * 11.0 * grown) * big + vec3(uWind.x, 0.0, uWind.y) * age * 3.0;
       size = vec2(s);
-      share = step(0.0, age) * 0.85 * pow(max(1.0 - t, 0.0), 1.4);
+      share = step(0.0, age) * 0.55 * pow(max(1.0 - t, 0.0), 1.4);
       tone = 0.1 + 0.8 * t;
       vUv = puffTile(vUv, floor(r3 * 3.99));
     } else {
       at.y += 3.0;
-      size = vec2(52.0 * big);
+      size = vec2(30.0 * min(big, 2.0));
       share = step(0.0, age) * exp(-age * 9.0);
     }
   }
@@ -285,8 +285,16 @@ export function createWarAround(sim, root, { sheet, air }) {
     lampOf.array[n] = c[0]; lampOf.array[n + 1] = c[1]; lampOf.array[n + 2] = c[2];
   }
 
+  /** One comes down at (x, z), `size` large: the ground goes up, and is left black. */
+  function shell(x, z, size) {
+    uniforms.uShell.value[shells].set(x, ground(x, z), z, line.time);
+    uniforms.uSize.value[shells] = size;
+    shells = (shells + 1) % SHELLS;
+    scar(x, z, size);
+  }
+
   return {
-    line,
+    line, shell,
     struck: line.struck,
     /** The hulks laid in the last update, `[{ x, z }]`. */
     left,
@@ -298,12 +306,7 @@ export function createWarAround(sim, root, { sheet, air }) {
         uniforms.uFoot.value[i].set(c.x, c.y, c.z, c.born);
         uniforms.uStands.value[i].set(c.high, c.wide, Math.min(c.ends, 1e7), c.kind === 'banks' ? 1 : 0);
       });
-      for (const s of line.struck) {
-        uniforms.uShell.value[shells].set(s.x, s.y, s.z, s.at);
-        uniforms.uSize.value[shells] = s.size;
-        shells = (shells + 1) % SHELLS;
-        scar(s.x, s.z, s.size);
-      }
+      for (const s of line.struck) shell(s.x, s.z, s.size);
       for (const b of line.fired) fire.begin(b);
       fire.update(line.time);
       lit = 0;

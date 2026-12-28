@@ -9,23 +9,23 @@ import { APART, LANES, PLACES, STRIP } from '../gen/battlefield.js';
 import { gunPoint } from '../sim/pivots.js';
 
 /** Columns of smoke: this many stand on the front at its heavy places, this many past the strip's two sides where the front goes on over the hills, and one on each of the last so many posts broken; low banks of dust and smoke hang along it. */
-export const STANDS = Object.freeze({ front: 5, beyond: 4, posts: 4, banks: 6 });
+export const STANDS = Object.freeze({ front: 5, beyond: 4, posts: 4, banks: 4 });
 export const COLUMNS = STANDS.front + STANDS.beyond + STANDS.posts + STANDS.banks;
 /** The most rounds in a burst of the fire between the lines. */
 export const ROUNDS = 6;
 /** Shells in the air or bursting at once, how near you none ever comes down, and how near a vehicle. */
-export const SHELLS = 20, CLEAR = 60, SPARES = 20;
+export const SHELLS = 22, CLEAR = 60, SPARES = 20;
 
 const EASES = 5;                 // s in which the front comes to where the armies are (a tank lost at its head does not throw it back)
 const HEAVY = 3, STAYS = [18, 34]; // heavy places, and how long one lasts before the guns look for another (s)
 const FAR = 75;                  // or till the front has gone this far from it
-const SALVO = [4, 8], WITHIN = [0.12, 0.7], RESTS = [0.8, 3.2]; // shells in a salvo, how long after one the next comes (s), and the quiet after them
+const SALVO = [4, 8], WITHIN = [0.1, 0.5], RESTS = [0.5, 1.9]; // shells in a salvo, how long after one the next comes (s), and the quiet after them
 const SPREAD = [42, 30];         // how far from a heavy place's middle they fall, along and across
 const STRAY = 0.12;              // one in so many falls anywhere near the front instead
 const OFF_LANE = 24;             // columns stand this far off any lane's middle, so that no vehicle's lamp is lost in one's foot
 const GAPS = [-215, -120, -40, 40, 120, 215]; // between the lanes, and past the outer ones
 const FADES = 26;                // s in which a column that is let go thins from its foot up
-const FIRES = [0.02, 0.2];       // s from one burst of the fire between the lines to the next…
+const FIRES = [0.01, 0.12];      // s from one burst of the fire between the lines to the next…
 const ROUNDS_IN = [3, ROUNDS], GAP = [0.07, 0.11], SPEED = [210, 290]; // …its rounds, the s between them, and how fast they go
 const AIMED = 0.45;              // so many are a tank's, at what it aims at; the rest come from guns dug in off the lanes…
 const LAID = 4;                  // …whose gun is on it: it has fired so lately (s)
@@ -77,7 +77,7 @@ export function createWarLine(sim) {
       if (c.ends === Infinity && Math.abs(c.u - front) > FAR * 1.4) { c.ends = time; return; }
       if (!aged && c.ends > time - FADES) return;
       const place = heavy[i % HEAVY];
-      raise(c, front + r.range(-45, 45), i < 3 ? place.v + r.range(-60, 60) : r.range(-STRIP.half, STRIP.half), 16, r.range(34, 52), aged);
+      raise(c, front + r.range(-45, 45), i < 2 ? place.v + r.range(-60, 60) : r.range(-STRIP.half, STRIP.half), 16, r.range(34, 52), aged);
     });
   }
   /** `v`, moved off the lanes. */
