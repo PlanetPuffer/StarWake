@@ -112,6 +112,8 @@ const FITTING_BLAST = 8; // a great ship's fitting blows no bigger than one this
 const LOAD_PUFF = 2; // the smoke a vehicle trails that falls out of a dropship shot down with it aboard
 const FIELD_BLAST = 3.5; // the first of an airfield's blasts, over the rest that come (airfieldBurst)
 const LANDER_BLAST = 16; // a dropship over your base: its hull stays to fall and burn, seen, not hidden in a flash as wide as it is
+const FALLS_BLAST = 0.25; // of its size, the blast of one that burns on as it falls over a battle
+const FLAK_HEART = Object.freeze({ yours: new THREE.Color(0.5, 0.95, 2.4), theirs: new THREE.Color(2.6, 1.1, 0.3) }); // what a flak burst's middle glows in over a battle
 const FUME_UP = new THREE.Vector3(0, 1, 0); // a ship your spit burns fumes all round (a flung sphere's axis)…
 const CLING_EVERY = 0.3;  // a boss's acid on you fumes this often, seconds, while it lasts…
 const CLING_DROPS = 6;    // …this many droplets
@@ -814,6 +816,10 @@ export function* buildActors(sim, root, shade = null) {
           break;
         }
         const size = ev.role === 'airfield' ? FIELD_BLAST : entry?.whole ? Math.min(ev.size, ev.role === 'frame' ? FRAME_BLAST : FITTING_BLAST) : entry?.ship.lander ? LANDER_BLAST : ev.role === 'commanddrone' && sim.boss?.alive ? Math.min(ev.size, COMMAND_BLAST) : ev.size; // the last of them goes up as a boss does
+        if (ev.wreck?.falls) { // over a battle, where they go down one after another and burn on as they fall: a burst about as large as the ship, and no ring
+          effects.explosion(ev.pos, Math.max(1, size * FALLS_BLAST));
+          break;
+        }
         effects.explosion(ev.pos, Math.max(1, size * 0.6));
         ordnance.shockwave(ev.pos, size * SHOCK_REACH);
         if (ev.role === 'launcher') effects.debris(ev.pos, 14); // its rack cooks off
@@ -904,7 +910,11 @@ export function* buildActors(sim, root, shade = null) {
         } else if (ev.kind === 'flak' && MARKED_FLAK.has(ships.get(ev.by)?.ship.role)) ordnance.markedBurst(ev.pos, ev.radius);
         else if (sim.groundFight?.places && (ev.kind === 'shell' || ev.kind === 'flak') && ev.by !== sim.player.id && !sim.wing.some((w) => w.id === ev.by)) { // between two armies, where they burst by the dozen: a siege gun's throws the ground up (wararound.js), a flak tank's leaves a dark puff
           if (ev.kind === 'shell') effects.explosion(ev.pos, 1);
-          else { effects.sparks(ev.pos, false); for (let k = 0; k < 4; k++) effects.soot(ev.pos, 5, 1.6); }
+          else { // theirs black with an orange heart, yours grey with a blue one (its gun may be gone since it fired)
+            const own = ships.get(ev.by)?.ship.friendly === true;
+            effects.flame(ev.pos, own ? FLAK_HEART.yours : FLAK_HEART.theirs, 5, 0.22);
+            for (let k = 0; k < 4; k++) if (own) effects.smoke(ev.pos, 4.5); else effects.soot(ev.pos, 5, 2.4);
+          }
         }
         else ordnance.burst(ev.pos, ev.radius);
         break;

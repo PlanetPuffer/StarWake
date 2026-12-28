@@ -29,7 +29,7 @@ import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmospher
 import { GAS, SURFACE, createTerrain, planSurface, withoutShaping } from '../gen/terrain.js';
 import { fieldClearings, planBattlefield } from '../gen/battlefield.js';
 import { LARGER, createGroundWar } from './groundwar.js';
-import { AIR_MOST, OURS_FIRE, OURS_HULL } from './warair.js';
+import { AIR_MOST, OURS_FIRE, OURS_HULL, SALVOS } from './warair.js';
 import { createFloats, floatRoom } from './gasfloats.js';
 import { createDive, createWorks, dealSeats, stepDive } from './gasgiant.js';
 import { WORKS_GUARDS, WORKS_RACK, createWorksGuard, hurtOn } from './worksguard.js';
@@ -1007,6 +1007,7 @@ export function createSim({
       hull: hullOf(shipPlan), // its hit boxes, if it is not hit as one sphere (a boss, an Aegis, a Reaver)
       mount: null, // a host's part (a boss's, a small machine's): where it is pinned (see boss.js)
       idle: false, // a capital's part that neither thinks, flies nor fires (see capitalraid.js IDLE_PARTS): the step's ship loops pass it over
+      salvo: null, // over a battle, it fires so many `shots` at a time and `rest`s (s, see warair.js)
       band: null, // over a battle, the heights it stays between, { from, to } (see warair.js)
       grounded: false, // a ground target, held where it stands on a surface, `up` along the ground's normal
       objective: false, // one the surface's objective counts (a required target, not an optional gun)
@@ -2617,9 +2618,10 @@ export function createSim({
       arms, lob: arms.lob, open: isClearSpawn, leave,
       fly(side, role, count, at, to) {
         const ships = sim.spawnGroup(role, at, count, lookRotation(at, to, new Quaternion()), looks.int(0, 0xffffffff), { side });
-        if (side === ship.side) for (const e of ships) {
-          e.ai.power = OURS_FIRE * wingGrowth(sim.difficulty.damage);
-          e.dmg = createDamageable({ hull: e.dmg.hullMax * OURS_HULL, shield: e.dmg.shieldMax * OURS_HULL });
+        for (const e of ships) {
+          e.salvo = SALVOS[e.role] ?? null;
+          e.ai.power = (side === ship.side ? OURS_FIRE * wingGrowth(sim.difficulty.damage) : sim.difficulty.damage) * (e.salvo?.hits ?? 1);
+          if (side === ship.side) e.dmg = createDamageable({ hull: e.dmg.hullMax * OURS_HULL, shield: e.dmg.shieldMax * OURS_HULL });
         }
         return ships;
       },
@@ -6639,7 +6641,7 @@ export function createSim({
   const formOf = (e) => e.mount?.host.form?.parts[e.role];
 
   /** Seconds between an enemy's shots: its role's, for a boss's part as its form has it and quickened by its boss's phase; a volley's own are not (`volleys`). */
-  const fireInterval = (e) => (e.mount?.host.capital ? (e.mount.host.fireEvery ?? e.mount.host.plan.fireEvery)[e.role] : ROLE_STATS[e.role].fireInterval * (e.mount && !ROLE_STATS[e.role].volleys ? phaseOf(e.mount.host).fire * (formOf(e)?.fire ?? 1) / deckPace(e) : 1));
+  const fireInterval = (e) => (e.salvo && (e.gunIndex + 1) % e.salvo.shots === 0 ? e.salvo.rest : 0) + (e.mount?.host.capital ? (e.mount.host.fireEvery ?? e.mount.host.plan.fireEvery)[e.role] : ROLE_STATS[e.role].fireInterval * (e.mount && !ROLE_STATS[e.role].volleys ? phaseOf(e.mount.host).fire * (formOf(e)?.fire ?? 1) / deckPace(e) : 1));
 
   /**
    * The damage scale of `ship`'s own attacks: the sector's, and for a boss or a part of one that grown past sector

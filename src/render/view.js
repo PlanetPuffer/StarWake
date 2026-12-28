@@ -354,7 +354,7 @@ export function* buildView(sim, gfx, base = null) {
     deadShip?.sync(camera, gfx.quality, time);
     spaceEvents.update(time, gfx.quality, alpha);
     gate.update(time);
-    war?.update(dt, time, gfx.quality);
+    war?.update(dt, time, gfx.quality, actors.struck);
     hullLight?.update(time);
     drones?.sync(time, dt, camera);
     gfx.renderer.toneMappingExposure = beacon?.update(time) ?? 1; // the picture brightens a moment as the beacon fires

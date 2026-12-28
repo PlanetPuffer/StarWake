@@ -18,7 +18,7 @@ const RUIN = Object.freeze({ tongues: 4, long: 9, trail: 135, wide: 7, sinks: 40
 const HULK = Object.freeze({ most: 10, for: 75, tongues: 2, long: 6, trail: 95 }); // the last so many hulks of the armies' vehicles burn on so long (s), with so many flames
 const UP = new THREE.Vector3(0, 1, 0), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
 
-/** The posts of `sim`'s battle in `root`, lit from `sun`, and the war round them under `sky` (see wararound.js): `update(dt, time, quality)`, and `struck`, the shells that came down in it. */
+/** The posts of `sim`'s battle in `root`, lit from `sun`, and the war round them under `sky` (see wararound.js): `update(dt, time, quality, fell)`, `fell` the ships that struck the ground this frame, and `struck`, the shells that came down in it. */
 export function createWarView(sim, root, sun, sky) {
   const around = createWarAround(sim, root, sky);
   const { places } = sim.groundFight, ground = (x, z) => sim.terrain.surfaceAt(x, z), material = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
@@ -65,8 +65,9 @@ export function createWarView(sim, root, sun, sky) {
     struck: around.struck,
     /** A siege gun's shell that has come down throws the ground up too. */
     handle(ev) { if (ev.type === 'burst' && ev.kind === 'shell' && ev.by !== sim.player.id && !sim.wing.some((w) => w.id === ev.by)) around.shell(ev.pos.x, ev.pos.z, 0.9); },
-    update(dt, time, quality) {
+    update(dt, time, quality, fell = []) {
       around.update(dt);
+      for (const { pos } of fell) around.shell(pos.x, pos.z, 1.1); // a ship shot down strikes the ground
       for (let i = stood.length - 1; i >= 0; i--) if (!stood[i][0][stood[i][1]].alive) wreck(stood.splice(i, 1)[0]);
       places.forEach((p, i) => {
         const by = p.by !== null && Math.sin(time * BLINKS * 2 * Math.PI) > 0 ? p.by : p.by === null ? p.side : null;

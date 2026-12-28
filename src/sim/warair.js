@@ -20,6 +20,11 @@ export const OURS = Object.freeze({ flies: [['dart', 1], ['strafer', 1], ['dart'
 export const OURS_FIRE = 0.5;
 /** How much hull they have, of theirs of the same kind: left to themselves they are worn down (see baseships.js BASE_SHIP_HULL). */
 export const OURS_HULL = 0.4;
+/**
+ * Over a battle they fire a few shots and stop, so that each can be followed from who fires it to whom it is meant for: so many `shots` at a time, then so long a `rest` (s), each of
+ * them doing `hits` times what one does elsewhere, a little less in all. A dart snaps three off, a strafer rakes, a gunboat's guns speak one after another; a frigate has its missiles and a sniper its beam.
+ */
+export const SALVOS = Object.freeze({ dart: Object.freeze({ shots: 3, rest: 1, hits: 2 }), strafer: Object.freeze({ shots: 6, rest: 0.7, hits: 1.8 }), gunboat: Object.freeze({ shots: 3, rest: 1.8, hits: 2.3 }) });
 /** A raid of theirs drops so many shells, each as those that fall on your base. */
 export const LOAD = 8;
 /** A bombing run of yours: how many strafers, how many shells each and what one does, how low they come (over the ground), from how far behind you, and the most and least they fly to it. */

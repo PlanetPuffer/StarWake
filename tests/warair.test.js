@@ -143,6 +143,21 @@ test('every second lot of theirs that you break brings two strafers of yours, lo
   assert.equal(air.bombers.length, 0, 'they go home');
 });
 
+test('they fire a few shots and stop: never more than six in a row from one ship, and over the whole sky a few a second', () => {
+  const sim = war({ sector: 8, seed: 5 }), { air } = sim.groundFight, last = new Map(), flies = new Set();
+  let shots = 0;
+  fly(sim, 60, (events) => {
+    for (const e of [...air.theirs, ...air.ours]) flies.add(e.id);
+    for (const { type, id } of events) if (type === 'shot' && flies.has(id)) {
+      const was = last.get(id) ?? { at: -9, n: 0 };
+      last.set(id, { at: sim.time, n: sim.time - was.at < 0.5 ? was.n + 1 : 1 });
+      assert.ok(last.get(id).n <= 6, `${last.get(id).n} in a row`);
+      shots++;
+    }
+  });
+  assert.ok(shots > 20 && shots < 60 * 6, `${shots} in a minute`);
+});
+
 test('whoever is shot down over it falls, burning, and stays where it comes down', () => {
   const sim = war({ sector: 5, seed: 9 }), { air } = sim.groundFight;
   fly(sim, 5);
