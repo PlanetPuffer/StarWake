@@ -470,6 +470,36 @@ It drives in with the first squads and stands **behind its side's last place, of
 - **Yours** *(Ruling: "the same holds for your own side's crawler")*: the same parts and guard. From sector 8 one lot of theirs in three, and their great rockets, go for it. Alone it holds for **at least 90 seconds** and then falls; the comms say so twice, at half and at a quarter
   ("The crawler's taking hits. We could use you back there."). Lost, two of your squads never set out. In a siege's defence it stands beside the town.
 
+### 7d. Sizes by kind (two choices drawn, neither built)
+
+*(Owner, of the vehicles from above: "I'm thinking changing up the sizes so it's more clear? Right now they all seem the same size.")* They are: tank, siege gun, flak tank and rack stand on one hull. Two choices, in `docs/mockups/ground-war/sizes/`
+(`pages.mjs` builds the game with each in it, `scenes.mjs` is the scene, `sheets.mjs` the sheets). So many times a tank's size, today's heavy hull being 1.58 (Hegemony) and 1.52 (Compact) already:
+
+| | Flak tank | Tank | Rack | Siege gun | The three heavy ones |
+|---|---|---|---|---|---|
+| **A**, today's drawings, sizes only | 0.8 | 1 | 1.2 | 1.4 | 1.8 |
+| **B**, the hull's shape too | 0.72, a hull a fifth shorter besides, its guns as large as today | 1 | 1.12, a quarter wider and a little shorter, a wider slab | 1.18, a third longer, three pairs of tracks or fans, a long barrel | today's scale, a quarter longer, four pairs |
+
+- **Read blind**, one picture of a battle each, a fresh reader each time: all seven kinds are told apart in all three, by their weapons. Today: "1, 2, 4 and 5 look about the same size", the flak tank "a guess". A: two sizes, small and large; the flak tank still "a guess", and at 0.7 its guns could not be made out at all.
+  B: the flak tank "fairly", named anti-air and "smallest"; the siege gun "medium-large, one long thick barrel". So a small vehicle needs guns that do not shrink with it. Nobody saw all five steps: they saw two or three.
+- **The light under a vehicle** is one size today and hidden beneath a heavy hull; both choices have it as large as the vehicle, so part of what they show is the light.
+
+**What it changes in play** (read in the code; A's sizes also flown in `warform`, sector 8, seeds 1 to 8, only what a shot meets made as large as drawn):
+
+- **A shot meets a ball** of 0.9 of the hull's `reach`, 1.25 times that on the strip. At 1.4 the siege gun is twice the target it is now, at 0.8 the flak tank two thirds. In the siege gun's case that is right, its hull points left alone: it stands 105 behind its squad, cannot run, and is meant to be found and hit.
+  The flak tank gets harder to hit just as it fires at you: give it a ball of 0.9 or fewer hull points if the bands move. In `warform` nothing moves beyond the noise of 8 seeds: 9.4 and 4.0 vehicles lost (9.4 and 4.5 today), with you marking two of theirs 7.4 and 12.8 (8.4 and 14.3). What a player's own guns do to each was not measured.
+  For B's long hulls a ball is mostly empty: the siege gun and the heavy ones want hit boxes, as the crawler has.
+- **At Cairn, not now.** The Hegemony's hold is full: 17 wide and 54 long, with two tanks (17 each) and a siege gun (20 long, 12.6 wide). At 1.4 the siege gun is 17.6 wide and 28 long. The Compact's deck takes two tanks and a siege gun at 1.4 with 0.3 to spare of 38.2, which is none. So the sizes go on the strip only, by one number a kind beside `LARGER` (`groundwar.js`):
+  Cairn's drop ships, its `basebands*` and `dropshipmodel` are then not touched. B's hulls would need a second drawing kept for Cairn, or smaller squads there.
+- **Driving.** Beside each other it is close (`BESIDE` leaves 25 on the strip, 28 with a heavy one): in A a Compact siege gun and a heavy one need 24.5, two heavy ones 26.6; in B 23 at the most. Behind each other there is not: one stops 25 behind the middle of the next (34 for a heavy one), and a tank behind a siege gun needs 24.5 today, 29 in A, 31 in B, behind a heavy one 31 in A and 33 in B. `AHEAD` has to go by the length of both. `ROOM` (36, setting down) for a heavy one too.
+  The command crawler stands 300 and more off the lanes, its guard 66 and more from it: nothing changes. Nothing of this kind walks or rides with the great walkers.
+- **The wall of light** is sized by the battle, not by its vehicle. In A the arms grow, so the wall must: 87 wide and 43 high instead of 75 and 37, which hides a tank 40 behind it from higher up and stops more. In B the arms are today's, and so is the wall. Still one tank behind it.
+- **Great rockets**: what is hit on the rails (`pairAt`, `meetsPair`) goes by the battle's size as well, and would go by the vehicle's; in B `RAILS` itself is longer.
+- **Wrecks** are no cover: a vehicle leaves nothing solid. The burnt hulks on the ground are drawn from the same models, so they follow by themselves.
+- **Tests**: `groundwar`, `walloflight`, `greatrockets`, `rocketrack`, `warcrawler`, `lightvehicles`, `wararound`, `wreckage`; `HULL` in `groundwarkit.js` (one size for all) by kind; for B `groundkit` and `modelcheck` too, and the 29 moving parts a model may have.
+
+**The pick: B, on the strip only.** A is one builder's step; B two or three: the sizes and room, then the hulls of each navy at the finish of today's.
+
 ## 8. The walker yard
 
 *(Owner: "a walker yard too with some ground defenses that is anti air".)* Always in the rival's space, on any ground but the ocean and the Bloom's; a level place 560 across, made as a site's pad is.
