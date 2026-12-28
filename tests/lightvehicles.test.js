@@ -11,7 +11,7 @@ import { buildShipMesh } from '../src/render/ships.js';
 import { TUCKS } from '../src/sim/vehicles.js';
 import { outlineOf } from './vehiclekit.js';
 
-const MOUNTS = ['tank', 'siegegun', 'flaktank'];
+const MOUNTS = ['tank', 'siegegun', 'flaktank', 'rack'];
 const span = (points, axis) => Math.max(...points.map((p) => p[axis])) - Math.min(...points.map((p) => p[axis]));
 
 test("the Compact's light hull is broad, 17 long and 13 wide, and as wide at its ends as it is in the middle: no prongs", () => {

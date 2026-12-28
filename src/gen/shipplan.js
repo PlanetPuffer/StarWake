@@ -1229,7 +1229,7 @@ function vehicle(design) {
   return { ...defence(design, design), deck: GROUND[design].deck - GROUND[design].foot };
 }
 /** What a vehicle's main gun and its light gun turn at (radians a second); a siege gun's hull does its turning. */
-const LAYS = Object.freeze({ bunker: [1.6, 1.6], tank: [2.4, 1.6], siegegun: [0, 0], flaktank: [2.8, 2.2], stalker: [2.4, 1.6], light: [5, 4] });
+const LAYS = Object.freeze({ bunker: [1.6, 1.6], tank: [2.4, 1.6], siegegun: [0, 0], flaktank: [2.8, 2.2], rack: [2.2, 1.4], stalker: [2.4, 1.6], light: [5, 4] });
 /**
  * An attacker's vehicle of `kind` as `side` builds it (shipkit/vehicles.js), as big as it is drawn: its main guns on their
  * turret, the light one, if it has one, riding that. `size`: so many times as large as Cairn's (a front line's: sim/groundwar.js).

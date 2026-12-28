@@ -1,7 +1,7 @@
 // The Hegemony's vehicles, Breakers (the attack on your base; vehicleparts.js has their state's dials): brutal. A ram for a
 // prow, four great track pods, a furnace showing through their sides, and one huge gun. Numbers are game units.
 import { TAU, slab } from './groundparts.js';
-import { belt, dish, ease, lifts, posed, tracker, trackerAt, yaws } from './vehicleparts.js';
+import { TUBES, belt, dish, ease, lifts, loaded, posed, stoodUp, tracker, trackerAt, yaws } from './vehicleparts.js';
 
 const WHEEL = 1.45, PODS = [-3.75, 3.85], POD_X = 3.75, POD_WIDE = 2.1, POD_LONG = 2.75;
 /** A pod's belt in a side view, its middle at `z`, running round from its nose down, back and up; the run under the armour is not drawn. */
@@ -176,6 +176,26 @@ function flaktank(b) {
   });
 }
 
+const RACK = { hinge: [0, 6.0, 1.7], ring: 0.5, low: 7.1, apart: [1.8, 1.2], tip: -3.9 };
+const tubeAt = ([c, r]) => [c * RACK.apart[0], RACK.low + r * RACK.apart[1]];
+/** Twelve small rockets in a slab of a frame that stands up over the stern. */
+function rack(b) {
+  const { box, bl, move, pair, rod, drum, vent, row } = b, [, y, z] = RACK.hinge;
+  move([0, 3.7, RACK.ring], yaws(0), () => {
+    drum([0, 0], [[3.4, 2.1, 2.1, 'metal'], [4.3, 2.3, 2.3, 'body'], [4.6, 1.9, 1.9, 'dark']], { seg: 14, both: false, stand: [0, RACK.ring] });
+    box([4.2, 0.9, 4.0], [0, 4.4, 0.6], { both: false, cut: 0.25, nose: [0.8, 0.6] }); vent([2.0, 0.34], [0, 4.4, -1.44], { slats: 3, both: false });
+    pair((s) => slab(b, [[0.2, 4.4], [0.9, 6.7], [2.5, 6.7], [3.4, 4.4]], s * 2.1, s * 2.6, { paint: 'patch', ends: ['body', 'body'] })); rod([1.95, y, z], [2.75, y, z], 0.55, { both: true, seg: 10, paint: 'accent' });
+    move(RACK.hinge, stoodUp(), () => {
+      box([3.8, 0.7, 5.6], [0, y - 0.1, -0.2], { both: false, paint: 'dark', cut: 0.12 });
+      box([7.4, 4.0, 5.6], [0, y + 2.3, 0.4], { both: false, cut: 0.3 }); for (const q of [-1.6, 2.4]) box([7.7, 4.3, 0.6], [0, y + 2.3, q], { both: false, paint: 'accent', cut: 0.3 });
+      bl([7.0, 3.6, 0.2], [0, y + 2.3, -2.42], { both: false, paint: 'soot' }); vent([6.4, 2.8], [0, y + 2.3, 3.22], { rot: [0, Math.PI, 0], slats: 5, frame: 'metal', both: false });
+      row([-2.6, y + 4.36, -0.6], [2.6, y + 4.36, -0.6], 5, [0.34, 0.16, 0.34], 'metal', { both: false }); bl([0.16, 1.6, 2.2], [3.78, y + 2.3, 0.4], { paint: 'patch' });
+      for (const at of TUBES) { const [x, h] = tubeAt(at); rod([x, h, -2.9], [x, h, -2.4], 0.52, { both: false, seg: 10, paint: 'metal' }); }
+      loaded(b, (c, r) => { const [x, h] = tubeAt([c, r]); rod([x, h, RACK.tip], [x, h, -2.85], 0.12, { both: false, r1: 0.4, seg: 10, paint: 'accent' }); rod([x, h, -3.0], [x, h, -2.7], 0.42, { both: false, seg: 10, paint: 'lamp' }); });
+    });
+  });
+}
+
 /**
  * Their hulls: the drawing, how far under its middle the ground is (`foot`), and the radius its size goes by (`reach`: what shots, blasts and other ships meet, about its half length, its gun's reach not counted), and, where it is broad, `swings`: how much farther to the side another gives way to one that may turn (units);
  * and the mounts, what stands on a hull's ring: each kind's drawing, and where its guns hinge and fire from (vehicles.js).
@@ -185,6 +205,7 @@ export const BREAKERS = Object.freeze({
   mounts: {
     tank: { draw: tank, turns: TANK.foot[2], gun: TANK.gun, muzzles: [[0, TANK.gun[1], TANK.tip]], light: trackerAt(TANK.light, TANK.lightSize) },
     siegegun: { draw: siegegun, gun: SIEGE.hinge, lift: SIEGE.lift, tip: SIEGE.tip - SIEGE.out, plates: SIEGE.coils },
+    rack: { draw: rack, turns: RACK.ring, gun: RACK.hinge, plates: TUBES.length, muzzles: TUBES.map((at) => [...tubeAt(at), RACK.tip]) },
     flaktank: { draw: flaktank, turns: FLAK.gun[2], gun: FLAK.gun, muzzles: [1, -1].map((s) => [s * FLAK.out, FLAK.gun[1] + FLAK.round, FLAK.tip]) },
   },
 });

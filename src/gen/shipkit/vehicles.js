@@ -7,7 +7,7 @@ import { STALKERS } from './stalkers.js';
 import { bench } from './vehicleparts.js';
 
 /** Radians the guns of each kind can be laid down and up. */
-const LAID = { tank: [-0.12, 0.55], siegegun: [0, 0], flaktank: [-0.05, 1.1], bunker: [-0.2, 0.9], stalker: [-0.12, 0.45] };
+const LAID = { tank: [-0.12, 0.55], siegegun: [0, 0], flaktank: [-0.05, 1.1], rack: [0, 0.8], bunker: [-0.2, 0.9], stalker: [-0.12, 0.45] };
 function vehicle(side, kind, { draw, abreast = 1, gun, turns = gun[2], muzzles, light = null, lift = 0, tip = 0, plates = 0, foot, reach, swings = 1, rig = null, jets = null }) {
   // A siege gun fires as it stands set, its barrel up and run out: that is where its plan has its muzzle.
   const out = gun[2] - tip, guns = muzzles ?? [[0, gun[1] + out * Math.sin(lift), gun[2] - out * Math.cos(lift)]];

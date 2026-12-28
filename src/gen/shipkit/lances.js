@@ -2,7 +2,7 @@
 // of a hull, low, on four lift fans sunk in square shoulders, and weapons of square rails with light between them, no part of it a point
 // longer than it is wide. Its shoulders tilt as it drives and slide in for the ride in a dropship. Game units; its belly is about 1 off the ground.
 import { TAU, slab } from './groundparts.js';
-import { ease, lifts, posed, tracker, trackerAt, yaws } from './vehicleparts.js';
+import { TUBES, ease, lifts, loaded, posed, stoodUp, tracker, trackerAt, yaws } from './vehicleparts.js';
 
 /** Flat armour that folds to a chine low down each flank. */
 const FOLD = [[0, 1], [0.5, 0.97], [0.74, 0.78], [1, 0.02], [0.95, -0.42], [0.7, -1], [0, -1]];
@@ -116,12 +116,32 @@ function siegegun(b) {
   hose([[1.6, foot - 0.4, z + 2.6], [2.2, foot - 0.7, z + 3.4], [2.0, foot - 1.3, z + 3.8]], 0.14, { paint: 'metal' });
 }
 
+const RACK = { hinge: [0, 5.7, RING + 1.2], low: 6.82, apart: [1.64, 1.18], tip: RING - 3.55 };
+/** The middle row stands a little wider than the two beside it, as the case does. */
+const tubeAt = ([c, r]) => [c * RACK.apart[0] * (r === 1 ? 1 : 0.92), RACK.low + r * RACK.apart[1]];
+/** Twelve small rockets in a smooth case that stands up over the stern. */
+function rack(b) {
+  const { box, bl, hull, move, pair, rod, drum, vent } = b, [, y, z] = RACK.hinge;
+  move([0, 3.4, RING], yaws(0), () => {
+    drum([0, 0], [[y - 2.4, 2.0, 2.0, 'metal'], [y - 1.8, 2.3, 2.3, 'body'], [y - 1.4, 1.9, 1.9, 'dark']], { seg: 18, both: false, stand: [0, RING] });
+    pair((s) => slab(b, [[RING - 0.9, y - 1.7], [z - 0.7, y + 0.7], [z + 0.7, y + 0.7], [RING + 2.2, y - 1.7]], s * 2.2, s * 2.8, { paint: 'patch', ends: ['body', 'body'] })); rod([2.0, y, z], [2.95, y, z], 0.55, { both: true, seg: 12, paint: 'accent' });
+    move(RACK.hinge, stoodUp(), () => {
+      box([3.6, 0.7, 5.2], [0, y - 0.1, z - 1.4], { both: false, paint: 'dark', cut: 0.14 });
+      hull([[z - 4.0, 3.4, 1.75, 1.75], [z - 3.7, 3.7, 2.0, 2.0], [z + 1.4, 3.7, 2.0, 2.0], [z + 2.2, 3.2, 1.6, 1.6], [z + 2.5, 2.4, 1.1, 1.1]].map((q) => [...q, 0, y + 2.3]), { section: FOLD, steps: 1, ends: ['soot', 'dark'] });
+      box([7.5, 4.1, 0.5], [0, y + 2.3, z - 2.6], { both: false, paint: 'accent', cut: 0.9 }); vent([3.4, 1.4], [0, y + 2.3, z + 2.54], { rot: [0, Math.PI, 0], slats: 4, frame: 'metal', both: false }); bl([0.14, 0.3, 2.6], [3.72, y + 2.3, z - 0.4], { paint: 'lamp' });
+      for (const at of TUBES) { const [x, h] = tubeAt(at); rod([x, h, z - 4.3], [x, h, z - 3.9], 0.5, { both: false, seg: 12, paint: 'metal' }); }
+      loaded(b, (c, r) => { const [x, h] = tubeAt([c, r]); rod([x, h, RACK.tip], [x, h, z - 4.2], 0.24, { both: false, r1: 0.4, seg: 10, paint: 'lamp' }); });
+    });
+  });
+}
+
 /** Their hulls and the mounts on them, as breakers.js has the Hegemony's. Square at its corners, it is met a little farther out than half its length (8.6): the sphere is as full of it as theirs is. */
 export const LANCES = Object.freeze({
   hulls: { light: { draw: body, foot: 3.0, reach: 9.2, swings: 2.6 } },
   mounts: {
     tank: { draw: tank, turns: TANK.foot[2], gun: TANK.gun, muzzles: [[0, TANK.gun[1], TANK.tip]], light: trackerAt(TANK.light, TANK.lightSize) },
     siegegun: { draw: siegegun, gun: SIEGE.hinge, lift: SIEGE.lift, tip: SIEGE.tip, plates: SIEGE.coils },
+    rack: { draw: rack, turns: RING, gun: RACK.hinge, plates: TUBES.length, muzzles: TUBES.map((at) => [...tubeAt(at), RACK.tip]) },
     flaktank: { draw: flaktank, abreast: 2, turns: FLAK.gun[2], gun: FLAK.gun, muzzles: Array.from({ length: FLAK.barrels }, (_, i) => [1, -1].map((s) => [s * (FLAK.from + i * FLAK.apart), FLAK.gun[1], FLAK.tip])).flat() },
   },
 });

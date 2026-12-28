@@ -16,6 +16,7 @@ const PAINT = Object.freeze({ patch: 0x77726a, metal: 0x4a4c50, dark: 0x26262a }
 const BLINKS = 3;            // a lamp blinks so many times a second while someone is taking its place
 const RUIN = Object.freeze({ tongues: 4, long: 9, trail: 135, wide: 7, sinks: 40 }); // what burns on a ruin: flames, their length, its smoke's, how far apart they stand, and how long the flames take to burn low (s)
 const HULK = Object.freeze({ most: 10, for: 75, tongues: 2, long: 6, trail: 95 }); // the last so many hulks of the armies' vehicles burn on so long (s), with so many flames
+const ROCKET = 0.3;          // how much of a shell's earth a rack's rocket throws up
 const UP = new THREE.Vector3(0, 1, 0), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
 
 /** The posts of `sim`'s battle in `root`, lit from `sun`, and the war round them under `sky` (see wararound.js): `update(dt, time, quality)`, and `struck`, the shells that came down in it. */
@@ -63,8 +64,8 @@ export function createWarView(sim, root, sun, sky) {
 
   return {
     struck: around.struck,
-    /** A siege gun's shell that has come down throws the ground up too. */
-    handle(ev) { if (ev.type === 'burst' && ev.kind === 'shell' && ev.by !== sim.player.id && !sim.wing.some((w) => w.id === ev.by)) around.shell(ev.pos.x, ev.pos.z, 0.9); },
+    /** A siege gun's shell that has come down throws the ground up too, and a rack's rocket a little. */
+    handle(ev) { if (ev.type === 'burst' && (ev.kind === 'shell' || ev.kind === 'rocket') && ev.by !== sim.player.id && !sim.wing.some((w) => w.id === ev.by)) around.shell(ev.pos.x, ev.pos.z, ev.kind === 'rocket' ? ROCKET : 0.9); },
     update(dt, time, quality) {
       around.update(dt);
       for (let i = stood.length - 1; i >= 0; i--) if (!stood[i][0][stood[i][1]].alive) wreck(stood.splice(i, 1)[0]);

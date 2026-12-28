@@ -213,7 +213,8 @@ import { mateOf, noteHarm, spend } from './bossquarry.js';
 import { createDroneSwarm } from './droneswarm.js';
 import { TWO_GUNS, createTwoGuns } from './twoguns.js';
 import { GUARD_TOUGH, HELP as GUARD_HELP, createGuardHelp } from './guardhelp.js';
-import { ROCKETS, rocketOf, stepDrive } from './groundcrew.js';
+import { ROCKETS, stepDrive } from './groundcrew.js';
+import { rocketOf } from './rocketsalvo.js';
 import { FLAK_WALL, POPUP } from './groundguns.js';
 import { SMOKE_BOMB, SMOKE_TELL, createSmoke, inSmoke, openCloud, stepSmoke } from './smoke.js';
 import { TURRET_SOURCE, createBatteries, createBatteriesState } from './batteries.js';
@@ -2561,6 +2562,24 @@ export function createSim({
         emit({ type: 'mortarFire', pos: from.clone(), owner: 'enemy' });
         if (!battle) emit({ type: 'flakMark', id: ship.id, pos: at.clone(), radius: st.blast, life: flies });
       },
+      /** Whether there is room for `n` rockets more. */
+      room: (n) => sim.ordnance.max - sim.ordnance.activeCount >= n,
+      /** The `n`th rocket of a rack's salvo, from `from` straight along `dir`, or with `at` (a place on the ground), up as steep as the slab stands and down there, where it bursts. */
+      rocket(ship, n, from, dir, at, st) {
+        let life = (st.air * 1.2) / st.shot, fall = 0;
+        _w.copy(dir).multiplyScalar(st.shot);
+        if (at) {
+          const far = Math.hypot(at.x - from.x, at.z - from.z), high = (far * Math.tan(st.loft)) / 4;
+          life = far / (st.shot * Math.cos(st.loft));
+          fall = (8 * high) / life ** 2;
+          _w.copy(at).sub(from).divideScalar(life);
+          _w.y += (4 * high) / life;
+          life += 1; // (it goes on till it meets the ground)
+        }
+        if (!sim.ordnance.spawn({ kind: 'missile', pos: from, vel: _w, fall, life, turnRate: 0, speed: st.shot, target: null, damage: st.damage * damageScale(ship), blast: at ? st.blast : 0, rack: true, size: 0.75, owner: 'enemy', source: ship.id, damageKind: fireOf(ship), side: firesFor(ship) })) return;
+        const pos = from.clone();
+        emit({ type: 'missile', pos, mouths: [pos], count: 1, homing: false, owner: 'enemy', friendly: ship.friendly, quiet: n % 3 !== 1 });
+      },
     };
   }
 
@@ -2613,7 +2632,7 @@ export function createSim({
       gun: (side, x, z, yaw) => { const e = sim.spawnGround('flak', x, z, looks.int(0, 0xffffffff), { objective: false, side, yaw, paint: { ...DEFENCE_PAINTS[side] } }); return Object.assign(e, { ofLanding: !e.friendly }); },
       arms: vehicleArms(createRng(seed).fork('war arms'), true),
       clear: (from, to, except) => { const met = hitsTerrain(from, to, _open); return met === null || met === except; },
-    }, { seed, yours: ship.side, theirs: front.theirs, role: front.role, field });
+    }, { seed, yours: ship.side, theirs: front.theirs, role: front.role, field, sector: curve });
   }
 
   /**
@@ -11993,7 +12012,7 @@ export function createSim({
 
   /** A rocket carrier fires the next of its rockets: straight down its tube, hunting nobody (see groundcrew.js). */
   function fireRocket(ship) {
-    const pos = new Vector3(), way = rocketOf(ship, pos, new Vector3());
+    const pos = new Vector3(), way = rocketOf(ship, ship.ai.sent, pos, new Vector3());
     ship.pivots[0].fired = sim.time;
     if (!sim.ordnance.spawn({
       kind: 'missile', pos, fall: overWall(ship, pos, way, ROCKETS.speed), vel: way.multiplyScalar(ROCKETS.speed), damage: ROCKETS.damage * damageScale(ship), life: (ROCKETS.reach * 1.2) / ROCKETS.speed,
@@ -12193,11 +12212,12 @@ export function createSim({
   }
 
   /**
-   * Ordnance that goes off wherever it stops, at `at`: a flak or mortar shell bursts, an acid glob splashes (see splashAcid).
+   * Ordnance that goes off wherever it stops, at `at`: a flak or mortar shell bursts, and a rocket rack's rocket on the ground it was laid on; an acid glob splashes (see splashAcid).
    * Returns whether `o` is such ordnance; the rest a caller stops itself.
    */
   function goesOff(o, at) {
     if (o.kind === 'flak' || o.kind === 'shell') burst(o, at, o.kind);
+    else if (o.rack && o.blast > 0) burst(o, at, 'rocket');
     else if (o.kind === 'pod') sporeBurst(o, at);
     else if (o.kind === 'glob') splashAcid(o, at);
     else return false;

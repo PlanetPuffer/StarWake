@@ -29,6 +29,7 @@ const OVER_BRIGHT = 0.6; // …the brightness of both…
 const OVER_FLARE = 0.8;  // …and the size of the flares at its ends
 const WAKE_SPACING = 3, WAKE_SIZE = 0.9, WAKE_LIFE = 0.45; // a hunting mine's flame: one puff per this many units, how big, and how long it lasts
 const SMOKE_SPACING = 2.2; // a missile's trail: one puff of smoke (and flame) per this many units flown
+const RACK_SPACING = 3.6; // a rack's rockets', a dozen at a time: thinner
 const MORTAR_SHELL = 2.4; // a siege mortar's shell is drawn this many times a flak shell's size
 const TRACER_SPACING = 2.5; // a flak shell's
 const FLAK = new THREE.Color(1.0, 0.9, 0.4).multiplyScalar(3);
@@ -328,6 +329,10 @@ export function createOrdnanceView(scene, effects, max) {
     effects.smoke(p, 0.75);
     effects.flame(p, MISSILE_FLAME, 0.9);
   };
+  const rackPuff = (p) => {
+    effects.smoke(p, 0.42);
+    effects.flame(p, MISSILE_FLAME, 0.4, 0.12);
+  };
   const grownPuff = (p) => {
     effects.smoke(p, 0.75);
     effects.flame(p, MISSILE_LOOKS.grown.flame, 0.9);
@@ -508,7 +513,7 @@ export function createOrdnanceView(scene, effects, max) {
           m.compose(tail.copy(o.pos).addScaledVector(d, -0.85 * o.size), q, s.setScalar(o.size));
           tails.setMatrixAt(nm++, m);
           if (o.ribbon) ribbons.follow(o);
-          else carry[i] = emitAlong(last[i], o.pos, SMOKE_SPACING, carry[i], o.grown ? grownPuff : puff);
+          else carry[i] = emitAlong(last[i], o.pos, o.rack ? RACK_SPACING : SMOKE_SPACING, carry[i], o.grown ? grownPuff : o.rack ? rackPuff : puff);
         } else {
           const charge = o.source === TURRET_SOURCE;
           shells.setColorAt(ns, charge ? CHARGE : FLAK);

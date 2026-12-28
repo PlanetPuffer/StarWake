@@ -899,6 +899,7 @@ export function* buildActors(sim, root, shade = null) {
       case 'burst':
         if (ev.kind === 'acid') ordnance.acidBurst(ev.pos, ev.radius);
         else if (ev.kind === 'smoke') effects.smokeBurst(ev.pos);
+        else if (ev.kind === 'rocket') { effects.sparks(ev.pos, false); effects.explosion(ev.pos, 0.45); effects.soot(ev.pos, 3, 1.2); } // a rack's rocket on the ground: small, and gone at once, for the next is right behind it
         else if (ev.wall || (ev.kind === 'flak' && ev.by === (sim.walker ?? sim.diver ?? sim.fort)?.core.id)) { // (its gun may have been destroyed since it fired)
           ordnance.markedBurst(ev.pos, ev.radius, true);
           effects.smoke(ev.pos, WALL_SMOKE);

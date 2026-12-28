@@ -133,6 +133,7 @@ export function createOrdnance(max = 160) {
       s.quiet = spec.quiet ?? false;
       s.puff = spec.puff ?? 0;
       s.size = spec.size ?? 1;
+      s.rack = spec.rack ?? false;
       s.reach = spec.reach ?? 0;
       s.accel = spec.accel ?? 0;
       s.chase = spec.chase ?? 0;

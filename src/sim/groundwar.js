@@ -7,7 +7,7 @@ import { APART, LANES, PLACES, POST, SCRAPE } from '../gen/battlefield.js';
 import { hostile } from './sides.js';
 import { gunFire } from './spotted.js';
 import { gunPoint, pivotPoint, turnPivot } from './pivots.js';
-import { createVehicles, leftOf, squadOf } from './vehicles.js';
+import { createVehicles, leftOf, squadOf, thirdsAt } from './vehicles.js';
 import { Vector3 } from 'three';
 
 /** Whose the places are as it begins, from your end: yours, nobody's, theirs. */
@@ -28,7 +28,7 @@ const BEHIND = 150;              // that is, till they are this near to their ow
 const STAND_OFF = Object.freeze({ vehicle: 75, stand: 95 }); // a tank goes no nearer than this to what it shoots at, along the strip
 const MEETS = 46;                // nor to a vehicle of theirs on its own lane, whether it sees that or not
 const SITS = [7, 14];            // s it fights from one scrape before it goes on to the next
-const TRAILS = Object.freeze({ flaktank: 55, siegegun: 130 }); // these two keep this far behind the foremost tank of their side
+const TRAILS = Object.freeze({ flaktank: 55, rack: 85, siegegun: 130 }); // these keep this far behind the foremost tank of their side
 const PAST = 24;                 // they go this far past the mast of the place they are to take
 const BACKS = Object.freeze({ odds: 0.2, under: 0.5, by: 55, speed: 0.7, waits: 12 }); // one in so many, hurt under so much of its hull, backs off so far, at this share of its speed, and holds there for so long (s)
 const ROOM = 45;                 // a squad sets out only where nobody stands this near to its places
@@ -36,9 +36,8 @@ const BLOCKS = 60;                // one that keeps back drives on all the same 
 const LOOK = 0.5;                // s between a bunker's looks for a foe
 const AIM_UP = 2.5;              // a shot at a vehicle is laid this far over its middle: at its turret, which shows over a scrape's lip
 const KINDS = Object.freeze(['stand', 'vehicle']);
-const JOBS = Object.freeze({ tank: ['vehicle', 'stand'], siegegun: KINDS, flaktank: [] });
+const JOBS = Object.freeze({ tank: ['vehicle', 'stand'], siegegun: KINDS, rack: ['vehicle', 'stand'], flaktank: [] });
 const TRIPLES = LANES.length - SQUAD + 1; // of the lanes, those side by side a squad may have
-const BRINGS = ['tank', 'siegegun', 'flaktank', 'bunker'];
 
 const _from = new Vector3(), _way = new Vector3();
 
@@ -54,8 +53,8 @@ function lanesOf(field, way, ways) {
  * The battle over `field` (gen/battlefield.js): `yours` and `theirs` the two navies, `role` one of ROLES. `world`: `{ sim, emit, spent, clear, arms, drawn(side, kind), vehicle(side, hull, x, z, yaw, body, paint), gun(side, x, z, yaw) (a post's flak gun) }`,
  * as createBaseFight has them. What a ground fight is asked it answers as that does (`sim.groundFight`).
  */
-export function createGroundWar(world, { seed, yours, theirs, role = 'push', field }) {
-  const { sim, emit } = world, rng = createRng(seed).fork('ground war'), { at } = field, [mine, open] = ROLES[role];
+export function createGroundWar(world, { seed, yours, theirs, role = 'push', field, sector = 1 }) {
+  const { sim, emit } = world, rng = createRng(seed).fork('ground war'), { at } = field, [mine, open] = ROLES[role], thirds = thirdsAt(sector);
   const along = (ship) => at.u(ship.flight.position.x, ship.flight.position.z);
   const places = field.places.map((p, i) => ({ ...p, n: i, side: i < mine ? yours : i < mine + open ? null : theirs, held: 0, by: null, gun: null, bunker: null, spot: p.mast, from: { gun: p.gun, bunker: p.bunker } }));
   const armies = [yours, theirs].map((side, k) => ({ side, way: k ? -1 : 1, fore: -Infinity, next: 0, sent: rng.int(0, TRIPLES - 1), marks: [], prey: null, foe: null, driven: null, lanes: null }));
@@ -123,7 +122,7 @@ export function createGroundWar(world, { seed, yours, theirs, role = 'push', fie
         ways, lane: (w, kind, i) => lanes[w + i], closes: () => null, route: () => null, tall: () => false,
         marks: a.marks, jobOf: (kind) => JOBS[kind], atGoal: KINDS, reached() {},
         prey: a.prey, pace: (v, dt) => pace(a, v, dt), aimUp: AIM_UP, leans: true, size: LARGER,
-      }, rng: rng.fork(`${a.side} drives`), squad: squadOf,
+      }, rng: rng.fork(`${a.side} drives`), squad: (n) => squadOf(n, thirds),
     });
   }
   /** What a battle keeps of each of a squad: its lane, the scrapes on it and which is next, how long it still sits in one, whether it is `dug` in, and whether it backs off when hurt (null: not yet asked). */
@@ -271,7 +270,7 @@ export function createGroundWar(world, { seed, yours, theirs, role = 'push', fie
     armies,
     by: theirs,
     get vehicles() { return armies[1].driven.list; },
-    brings: armies.flatMap(({ side }) => BRINGS.map((vehicle) => ({ vehicle, side }))),
+    brings: armies.flatMap(({ side }) => ['tank', ...thirds, 'bunker'].map((vehicle) => ({ vehicle, side }))),
     /** Nothing ends it yet. */
     over: null,
     dropsLeft: () => 0,

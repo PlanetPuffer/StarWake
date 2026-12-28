@@ -28,7 +28,7 @@ const PLANS = (() => {
 })();
 const build = (id) => {
   const mesh = buildShipMesh(PLANS[id], { ...DEFENCE_PAINTS.compact }, { ground: true });
-  if (id === 'popup' || id === 'rocketcarrier' || GROUND[id].kind === 'siegegun') mesh.userData.setAct(1); // out of the ground, or set and fanned, or dug in, as it fires
+  if (id === 'popup' || id === 'rocketcarrier' || ['siegegun', 'rack'].includes(GROUND[id].kind)) mesh.userData.setAct(1); // out of the ground, or set and fanned, or dug in, or stood up, as it fires
   if (GROUND[id].kind === 'siegegun') mesh.userData.fly(2, {});
   return mesh;
 };

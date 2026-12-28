@@ -144,6 +144,7 @@ const RUNS_IN = {
   'hegemony siegegun': [into('14 (hinge 0, 5, -4)', '13 (hinge 0, 5, 3.6)', RECOIL)],
   'compact tank': slidIn([0, 1]),
   'compact siegegun': [...slidIn([4, 5, 6, 7]), into('13 (hinge 0, 5.5, 1)', '12 (hinge 0, 5.5, 3)', RECOIL)],
+  'compact rack': slidIn([0, 1, 4, 5, 6, 7]),
   'compact flaktank': slidIn([0, 1, 4, 5, 6, 7]),
 };
 const LOWS = Object.fromEntries(['hegemony', 'compact'].map((side) => { const { push, crouch, size } = ATTACKERS[`${side} stalker`].rig; return [side, [-push * size, 1.1 * crouch * size]]; }));
