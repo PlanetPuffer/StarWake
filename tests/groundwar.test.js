@@ -127,8 +127,8 @@ test('the armies begin apart in every role, none on the bare slope of another\'s
   }
 });
 
-test('one hurt that backs off keeps to its lane, a siege gun turned to its mark too, and nobody stays dug in past the last scrape', () => {
-  for (const [role, seed] of [['push', 3], ['defend', 3]]) {
+test('one hurt that backs off keeps to its lane, a siege gun turned to its mark too', () => {
+  for (const [role, seed] of [['attack', 3], ['defend', 3]]) {
     const sim = war({ role, seed }), { field: { at } } = sim.groundFight;
     let backed = 0;
     fly(sim, 240, (_, i) => {
@@ -136,7 +136,6 @@ test('one hurt that backs off keeps to its lane, a siege gun turned to its mark 
       for (const { v, p } of all(sim.groundFight)) {
         if (v.war.backs > 0) backed++;
         assert.ok(Math.abs(at.v(p.x, p.z) - LANES[v.war.lane]) < 14, `${v.kind} ${Math.abs(at.v(p.x, p.z) - LANES[v.war.lane]).toFixed(0)} off its lane`);
-        if (!v.war.scrapes[v.war.next]) assert.equal(v.war.dug, false);
       }
     });
     assert.ok(backed > 0);
@@ -155,6 +154,29 @@ test('no squad is set down on one that still stands at the end of the strip', ()
   raze(sim, [v.ship]);
   fly(sim, 1);
   assert.ok(mine.driven.list.length >= 5);
+});
+
+test('past the last scrape of its lane nobody is dug in any more', () => {
+  const sim = war(), [{ war: w, ship }] = sim.groundFight.armies[0].driven.list, last = w.scrapes.at(-1), { at } = sim.groundFight.field, p = ship.flight.position;
+  Object.assign(w, { next: w.scrapes.length, dug: true });
+  Object.assign(p, { x: at.x(last.u + 60, last.v), z: at.z(last.u + 60, last.v) });
+  raze(sim, sim.groundFight.armies[1].driven.list.map((v) => v.ship));
+  sim.groundFight.places.forEach((q) => { q.side = 'compact'; });
+  fly(sim, 0.2);
+  assert.equal(w.dug, false);
+});
+
+test('an army thrown back to its end is still sent more: nobody stands in their way for long', () => {
+  const sim = war({ role: 'attack', seed: 1 });
+  let since = 0, longest = 0;
+  const were = new Set();
+  fly(sim, 640, () => {
+    const { list } = sim.groundFight.armies[0].driven, n = were.size;
+    for (const { squad } of list) were.add(squad);
+    since = were.size > n || list.length > ARMY - 3 ? 0 : since + DT;
+    longest = Math.max(longest, since);
+  });
+  assert.ok(longest < 30, `${longest.toFixed(0)} s with room for a squad and none sent`);
 });
 
 test('a place half taken is let go when the army that took it may no longer have it', () => {
