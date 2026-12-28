@@ -24,7 +24,7 @@ const only = (...names) => { for (const k of Object.keys(a.lit)) if (a.lit[k] < 
 /** No hit throws your ship about, and none brings it down. */
 const steady = () => { f.spin.set(0, 0, 0); f.knock = 0; const d = sim.player.dmg; d.hull = Math.max(d.hull, d.hullMax * 0.6); };
 /** On, your ship kept `out`, `round`, `up` of it, its nose at `high` over its middle, its fight on if `wakes`, till `done()`. */
-function held(out, round, up, done, { high = 0, speed = 30, names = [], wakes = true, most = 90 } = {}) {
+const held = (out, round, up, done, { high = 0, speed = 30, names = [], wakes = true, most = 90 } = {}) => {
   for (let t = 0; t < most; t += 1 / 60) {
     f.position.copy(by(out, round, up)); point(mid().clone().add(v(0, high, 0))); f.velocity.copy(nose()).multiplyScalar(speed);
     if (wakes && w.mode === 'work') w.takes(w.core, 'player');
@@ -33,7 +33,7 @@ function held(out, round, up, done, { high = 0, speed = 30, names = [], wakes = 
     sw.advance(1 / 60);
   }
   throw new Error(`never came: ${done}`);
-}
+};
 const fly = (to, ease = 0.06, throttle = 0.6) => { f.throttle = throttle; sw.input.fire = false; steer(to, ease); };
 /** A place `off` to the right of it as you see it, `up` over its middle: what you turn away to. */
 const aside = (off, up) => { const d = mid().clone().sub(f.position).setY(0).normalize(); return mid().clone().add(v(-d.z * off, up, d.x * off)); };

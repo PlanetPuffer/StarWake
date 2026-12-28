@@ -953,7 +953,7 @@ is without the early dive, its missiles at 11, small guns at 5 and shells at 15.
 
 `src/gen/fortplan.js` is its shape as numbers (fans, guns, flak, rocket boxes, hatches, jaws, the beam's lens, core, solids, what it breaks into), `src/gen/forts/` its drawing (`hull.js`, `parts.js`, and the two
 navies' cuts in `index.js`), `src/sim/fort.js` how it flies, lists, sinks and lays its guns, `src/render/fortview.js` its view. Its fight is
-"Built: step 12" below. `npm run shot -- fort --gpu` (BIOMES=city,lava,gas) shows it; `npm run gpuframe -- --scenes fort,fortnone,forthurt,forthurtnone` what it costs.
+"Built: step 12" below. `npm run shot -- fortfight --gpu` (BIOMES=city,lava,gas) shows it; `npm run gpuframe -- --scenes fort,fortnone,forthurt,forthurtnone` what it costs.
 
 - **The owner's pick, A, at a ship's finish.** From the side it was flat: it has a deep keel in steps now, a chin and a skeg, its beam gun hung under all of it, and a castle in three decks with great braces from it down to each
   fan. No flight deck on its back: what it launches leaves by its jaws.

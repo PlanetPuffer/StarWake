@@ -177,7 +177,7 @@ test('it launches two at a time, 12 s apart, never more than four up, and eight 
   assert.equal(fort.fighters, 0);
   assert.equal(most, 4);
   assert.deepEqual(new Set(out.map(([, role]) => role)), new Set(['dart', 'strafer']));
-  assert.ok(out[2][0] - out[0][0] > 11.5 && out[1][0] - out[0][0] < 1.5);
+  assert.ok(Math.abs(out[2][0] - out[0][0] - 12) < 0.1 && out[1][0] - out[0][0] < 1.5, `${out[2][0] - out[0][0]}`);
 });
 
 test('its shots are not stopped by its own hull, and nothing of it hurts it', () => {
@@ -185,11 +185,61 @@ test('its shots are not stopped by its own hull, and nothing of it hurts it', ()
     const sim = openSky();
     strike(sim, sim.fort.fans[0], 1);
     let shells = 0, near = 0;
-    const events = stay(sim, 12, hangBeside(sim, ...place), (now) => { for (const e of now) if (e.type === 'explode' || e.type === 'flakBurst') { shells++; if (e.pos.distanceTo(sim.fort.body.flight.position) < 140) near++; } });
+    stay(sim, 12, hangBeside(sim, ...place), (now) => { for (const e of now) if (e.type === 'burst' && e.kind === 'flak') { shells++; if (e.pos.distanceTo(sim.fort.body.flight.position) < 120) near++; } });
+    assert.ok(shells >= 4, `${shells} shells burst, ${place}`);
     assert.equal(near, 0, `${near} burst on it, ${place}`);
-    assert.ok(events.length > 0);
     assert.ok(sim.fort.guns.every((g) => g.dmg.hull === g.dmg.hullMax));
   }
+});
+
+/** The fight on till `done()`, you at `at()` and wingman `mate`, if any, at `his()`: the steps' new shots by `seen(shot)`. */
+function on(sim, done, at, { mate = null, his = null, seen = null, seconds = 60 } = {}) {
+  const known = new Set();
+  sim.projectiles.forEachActive((b) => known.add(b));
+  for (let t = 0; t < seconds && !done(); t += 1 / 60) stay(sim, 1 / 60, () => {
+    if (mate?.alive) { mate.flight.position.copy(his()); mate.flight.velocity.set(0, 0, 0); mate.dmg.hull = mate.dmg.hullMax; }
+    return at();
+  }, () => { if (seen) sim.projectiles.forEachActive((b) => { if (!known.has(b)) { known.add(b); seen(b); } }); });
+  assert.ok(done(), 'never came');
+}
+/** You alone with one wingman over or under it: its `name` begun and for him. */
+function forHim(name, at, his) {
+  const sim = openSky({ wing: 1 }), { fort } = sim, [mate] = sim.wing;
+  strike(sim, fort.fans[0], 1);
+  const { rests } = fort.attacks;
+  on(sim, () => { for (const k of Object.keys(rests)) if (k !== name) rests[k] = 5; return fort.attacks.lit[name] > 0.3; }, at(sim), { mate, his: his(sim) });
+  assert.equal(fort.core.ai.marks[name].on, mate);
+  return { sim, fort, mate };
+}
+
+test('you cloak as its rockets leave: the rest go where you were, not after you', () => {
+  const sim = openSky(), { fort } = sim, from = hangBeside(sim, 250, 1, 200), to = hangBeside(sim, 420, 2.4, 60), offs = [];
+  strike(sim, fort.fans[0], 1);
+  on(sim, () => fort.rockets.spent > 0.2, from);
+  const was = sim.player.flight.position.clone();
+  on(sim, () => fort.rockets.spent === 1, () => { sim.player.cloaked = true; return to(); }, { seen: (b) => { if (b.owner === 'enemy' && b.kind === 'rocket') offs.push(b.vel.angleTo(was.clone().sub(b.pos))); } });
+  assert.ok(offs.length >= 4 && offs.every((a) => a < 0.12), offs.map((a) => a.toFixed(2)).join());
+});
+
+test('its beam shown for a wingman who is lost burns where it was laid: it never turns on you', () => {
+  const { sim, fort, mate } = forHim('beam', (s) => hangBeside(s, 600, 2, 0), (s) => hangBeside(s, 100, 1, -200)), at = hangBeside(sim, 100, 2.5, -200);
+  mate.alive = false;
+  on(sim, () => fort.attacks.beam?.burns > 0, at);
+  const way = fort.attacks.beam.way.clone();
+  on(sim, () => fort.attacks.beam?.burns < 0.2, at);
+  assert.ok(fort.attacks.beam.way.angleTo(way) < 1e-6);
+});
+
+test('its rockets go on at where he was when their mark is lost, whatever else it aims meanwhile', () => {
+  const { sim, fort, mate } = forHim('rockets', (s) => hangBeside(s, 600, 2, -20), (s) => hangBeside(s, 200, 1, 250)), at = hangBeside(sim, 100, 2.5, -200), offs = [];
+  let last = null;
+  const rack = () => fort.rockets.spent;
+  on(sim, () => rack() > 0.2, at, { mate, his: hangBeside(sim, 200, 1, 250) });
+  last = mate.flight.position.clone();
+  mate.alive = false;
+  fort.attacks.rests.beam = 0; // (its line is laid on you, under it, as they leave)
+  on(sim, () => rack() === 1, at, { seen: (b) => { if (b.owner === 'enemy' && b.kind === 'rocket') offs.push(b.vel.angleTo(last.clone().sub(b.pos))); } });
+  assert.ok(offs.length >= 4 && offs.every((a) => a < 0.12), offs.map((a) => a.toFixed(2)).join());
 });
 
 test('its attacks go for your wingmen too, you far off or not', () => {

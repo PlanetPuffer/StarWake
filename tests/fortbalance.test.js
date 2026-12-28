@@ -38,7 +38,7 @@ for (const [out, up] of [[200, 60], [330, -190], [400, 0], [1200, 40]]) for (con
 for (const gone of [0, 2]) for (const [out, up] of [[200, 60], [260, 200], [330, -190], [400, 0], [1200, 40]]) for (const side of [0, 1, 2, 3]) places.push({ gone, out, up, side, blind: true });
 const held = sample('fort, held at', places, ({ side, ...at }) => heldAt({ ...at, round: (side * Math.PI) / 2 }));
 test('no safe spot round it: circled anywhere without dodging, whatever is left of it, it takes half a shield and hull a minute', () => {
-  held().forEach((lost, i) => {
+  held().forEach((lost, i) => { // (all seven of its guns shot out, one place is quieter and is not asked of here: tight under its keel, where it is 0.25 to 0.6 a minute)
     const { gone, out, up, side, blind, sector = 5 } = places[i];
     assert.ok(lost >= 0.5, `${out} out, ${up} up, ${side * 90} degrees round, ${gone} fans gone${blind ? ', every gun shot out' : ''}, sector ${sector}: ${lost.toFixed(2)}`);
   });

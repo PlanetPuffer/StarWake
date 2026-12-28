@@ -44,7 +44,7 @@ export function createAttacks(w, io) {
   const { sim } = io, { core, body } = w, mid = body.flight.position;
   const MAY = {}, turns = createTurns(core, sim, ATTACKS, MAY, io.tell), { rests, lit, begins, meant, done } = turns;
   const read = { turn: new Vector3(), seen: null }, eye = { ai: {}, flight: { position: mid } };
-  const burst = { guns: [], left: 0, next: 0, who: null }, shells = { left: 0, next: 0, flies: 0, mark: new Vector3() }, rack = { left: 0, next: 0, who: null };
+  const burst = { guns: [], left: 0, next: 0, who: null }, shells = { left: 0, next: 0, flies: 0, mark: new Vector3() }, rack = { left: 0, next: 0, who: null, at: new Vector3() };
   const deck = { wait: LAUNCH.first, open: 0, left: 0, turn: 0, ships: [] };
   const tubes = FORT.racks.flatMap((r) => r.tubes), beam = { from: new Vector3(), to: new Vector3(), way: new Vector3(), burns: 0, met: [], stands: false };
   let angry = -Infinity, answers = 0; // …until when it answers, and how often it has
@@ -79,14 +79,16 @@ export function createAttacks(w, io) {
     missiles: (f) => off(f) <= ATTACKS.missiles.to && (!w.flak.alive || sim.time < angry || steep(f) > Math.PI / 4 || off(f) > ATTACKS.missiles.beyond),
     beam: (f) => mid.y - f.position.y > LOW && mid.y - f.position.y < ATTACKS.beam.to && flat(f) <= ATTACKS.beam.wide,
   });
+  /** Whether it still knows where `who`, whom something under way is for, is: dead or cloaked, it goes on at where they were. */
+  const kept = (who) => who.alive && (who !== sim.player || turns.seen);
   /** Where `who` will be in `t` seconds as they fly now, into `out`: you round the turn you are in. */
   const soon = (who, t, out = _to) => curveAhead(who.flight.position, who.flight.velocity, who === sim.player ? read.turn : sim.zero, t, out);
 
   function guns(dt) {
     const G = ATTACKS.guns;
     pickGunMark(eye, core, sim, dt, MAY.guns);
-    const at = lit.guns >= 0 ? burst.who : eye.ai.quarry ?? (turns.seen ? sim.player : null);
-    for (let i = 0; i < FORT.turrets.length; i++) if (w.turrets[i].alive) w.lay(FORT.turrets[i], w.turrets[i], at && soon(at, w.guns[i].flight.position.distanceTo(at.flight.position) / G.speed), dt);
+    const at = lit.guns >= 0 ? (kept(burst.who) ? burst.who : null) : eye.ai.quarry ?? (turns.seen ? sim.player : null);
+    for (let i = 0; i < FORT.turrets.length; i++) if (w.turrets[i].alive && (at || lit.guns < 0)) w.lay(FORT.turrets[i], w.turrets[i], at && soon(at, w.guns[i].flight.position.distanceTo(at.flight.position) / G.speed), dt);
     if (lit.guns < 0) {
       rests.guns = Math.max(0, rests.guns - dt * turns.pace);
       if (rests.guns > 0) return;
@@ -155,7 +157,8 @@ export function createAttacks(w, io) {
       rack.next += R.every;
       const sent = tubes.length - rack.left--;
       w.out(tubes[sent % 2 ? 4 + (sent >> 1) : sent >> 1], _from); // (a rack each in turn)
-      _way.copy(rack.who.alive ? soon(rack.who, _from.distanceTo(rack.who.flight.position) / R.speed) : _aim).sub(_from).normalize();
+      if (kept(rack.who)) soon(rack.who, _from.distanceTo(rack.who.flight.position) / R.speed, rack.at);
+      _way.copy(rack.at).sub(_from).normalize();
       io.bolt(_from, io.spread(_way, R.spread, _to), R);
       io.tell('fired', _from, null, { gun: 'rockets', way: _way.clone() });
       w.rockets.spent = (sent + 1) / tubes.length;
@@ -171,7 +174,7 @@ export function createAttacks(w, io) {
     lit.rockets += dt;
     if (lit.rockets < R.warn) return;
     if (!who || steep(who.flight) < 0) return done('rockets'); // (none is fired down through its own deck)
-    _aim.copy(who.flight.position);
+    rack.at.copy(who.flight.position);
     Object.assign(rack, { left: tubes.length, next: 0, who });
   }
 
@@ -208,7 +211,7 @@ export function createAttacks(w, io) {
     if (beam.burns > 0) {
       beam.burns = Math.max(0, beam.burns - dt);
       const who = beam.who;
-      if (who.alive && (who !== sim.player || turns.seen)) { // it comes round after them, slowly
+      if (who && kept(who)) { // it comes round after them, slowly
         toward(who);
         const by = beam.way.angleTo(_aim);
         if (by > 1e-4) beam.way.lerp(_aim, Math.min(1, (B.creeps * dt) / by)).normalize();
@@ -243,7 +246,7 @@ export function createAttacks(w, io) {
     if (who && !beam.stands) beam.way.copy(toward(who));
     lies();
     if (lit.beam < B.warn) return;
-    Object.assign(beam, { burns: B.lasts, met: [], who: who ?? sim.player });
+    Object.assign(beam, { burns: B.lasts, met: [], who }); // (with nobody left it is for, it burns where it was laid)
     io.tell('beamed', beam.from, null);
   }
 
@@ -251,10 +254,10 @@ export function createAttacks(w, io) {
   function launches(dt) {
     for (let i = deck.ships.length - 1; i >= 0; i--) if (!deck.ships[i].alive) deck.ships.splice(i, 1);
     if (w.bare) return void (w.launching = false);
+    deck.wait -= dt;
     if (!w.launching) {
-      deck.wait -= dt;
       if (deck.wait > 0 || w.fighters <= 0 || deck.ships.length > LAUNCH.up - LAUNCH.pair) return;
-      Object.assign(deck, { open: 0, left: Math.min(LAUNCH.pair, w.fighters) });
+      Object.assign(deck, { wait: LAUNCH.every, open: 0, left: Math.min(LAUNCH.pair, w.fighters) });
       w.launching = true;
       return io.tell('jaws', w.out(FORT.jaws.at, _from), null, { warn: LAUNCH.opens });
     }
@@ -273,7 +276,6 @@ export function createAttacks(w, io) {
     }
     if (deck.left > 0 || deck.open < LAUNCH.opens - LAUNCH.apart + LAUNCH.holds) return;
     w.launching = false;
-    deck.wait = LAUNCH.every - LAUNCH.opens;
   }
 
   /** `dt` of its fight. */
