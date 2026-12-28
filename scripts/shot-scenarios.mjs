@@ -24,6 +24,7 @@ import { OWN_UPGRADES } from '../src/sim/capitalstate.js';
 import { BOSS_PHASES } from '../src/sim/boss.js';
 import { ENEMY_MINE } from '../src/sim/world.js';
 import { planCity } from '../src/gen/city.js';
+import { OUTPOSTS, POST_FLOOR, onPost } from '../src/gen/baseplan.js';
 
 const SIDE_CHOICE = (side) => `#sides button[data-side="${side}"]`;
 
@@ -5469,6 +5470,17 @@ export const SCENARIOS = {
         ...levels.flatMap((n) => ['', 'broken'].flatMap((hurt) => [{ call: `starwake.showBase('port${n}${hurt}', 'strip') && 'ok'` }, ...hours.flatMap(([name, hour]) => from(`${n}${hurt && `-${hurt}`}-${name}`, hour, ...FRONT, 14)),
           ...(n === '5' && !hurt ? hours.flatMap(([name, hour]) => CLOSE.flatMap(([at, view]) => from(`5-${at}-${name}`, hour, ...view, 6))) : [])])),
       ];
+    },
+  },
+  cairnoutposts: {
+    describe: 'the west outpost of your base (--gpu --sheet): from Cairn, 300 up, from its near side and low along its strip, whole, burnt and being mended, by day and at night; the four of them; POST=whole,burnt,mended for some, POSTHOURS=day, POSTAT=north',
+    sheet: { columns: 4, kb: 1400 },
+    steps: ({ side }) => {
+      const { air, from } = OVER_CAIRN, { POST = 'whole,burnt,mended', POSTHOURS = 'day,night', POSTAT = 'west' } = process.env, hours = Object.entries({ day: 12, night: 23 }).filter(([name]) => POSTHOURS.includes(name));
+      const o = OUTPOSTS.find(({ id }) => id === POSTAT), on = (along, up, across) => { const [x, z] = onPost(o, along, across); return `${x}, ${o.top + POST_FLOOR + up}, ${z}`; }, d = Math.hypot(o.x, o.z), k = 260 / d;
+      const AT = { cairn: [`${o.x * k}, 300, ${o.z * k}`, `${o.x}, ${o.top + 5}, ${o.z}`, 50], over: [on(-60, 300, 200), on(0, 0, 0), 46], near: [on(70, 44, 92), on(-4, 2, 2), 52], strip: [on(-108, 16, 34), on(20, 3, 16), 62] };
+      return [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, air('outposts'), ...Object.entries({ whole: 'outposts', burnt: 'outpostburnt', mended: 'outpostmended' }).filter(([name]) => POST.includes(name))
+        .flatMap(([name, state]) => [{ call: `starwake.showBase('${state}', 'strip') && 'ok'` }, ...hours.flatMap(([h, hour]) => Object.entries(AT).flatMap(([at, view], i) => from(`${name}-${h}-${at}`, hour, ...view, i ? 0 : 14)))])];
     },
   },
   cairnreacts: {

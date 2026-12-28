@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { inOneGo } from '../src/core/steps.js';
-import { BASE_PLAN, CARTWAYS, DOME_REACH, FILL, LEVEL, LOTS, PADS, PLATES, SPOTS, STRIP, STRIP_DECK, bare, brink, grownBy, offWay, plateSize, topAt } from '../src/gen/baseplan.js';
+import { BASE_PLAN, CARTWAYS, DOME_REACH, FILL, LEVEL, LOTS, OUTPOSTS, PADS, PLATES, POST_FLOOR, SPOTS, STRIP, STRIP_DECK, bare, brink, grownBy, offWay, plateSize, topAt } from '../src/gen/baseplan.js';
 import { createTerrain } from '../src/gen/terrain.js';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
 import { createParked } from '../src/render/base/parked.js';
@@ -165,7 +165,14 @@ test('what a craft brings goes with it to where it is for and stays there: it le
 });
 
 /** Whether what `by` names stands in `state`, or is being mended, and (x, z) is right by it. */
+/** The ground, or what stands on it, that whoever walks at (x, y, z) has under them: off the plateau, an outpost's own; on the strip its deck. */
+function underfoot(top, x, y, z) {
+  if (Math.abs(z - STRIP.z) < 18 && y < STRIP_DECK + 2) return STRIP_DECK;
+  const post = OUTPOSTS.find((o) => Math.hypot(x - o.x, z - o.z) < 62);
+  return post ? post.top + POST_FLOOR : Math.max(topAt(x, z), top(x, z));
+}
 function servedAt(by, x, z, state, reach) {
+  if (/^post/.test(by)) return OUTPOSTS.some(({ id, x: p, z: q }) => by === `post${id}` && state.posts?.[id] && !state.posts[id].broken && Math.hypot(x - p, z - q) < 62);
   const near = (p, r) => Math.hypot(x - p.x, z - p.z) < r + reach, thing = state.lots[by] ?? state.spots[by], whole = thing && (!thing.broken || thing.mending);
   if (by === 'tower') return !state.tower.hurt && Math.hypot(x, z) < 100;
   if (by === 'town') return Math.hypot(x, z) < 156;
@@ -188,7 +195,7 @@ test('people step out of what stands on its plate and walk in at a door, over th
         on++;
         if (!w2.size || !walk.way(((k + ROUND - 1) % ROUND) / ROUND).size) continue; // in the door, or under the craft
         const [x, y, z] = w.at, from = Math.hypot(x - c.at[0], z - c.at[2]);
-        assert.ok(Math.abs(y - Math.max(topAt(x, z), top(x, z))) < 1.6, `${name}: ${craft.name}'s people at ${w.at.map(Math.round)}, ${(y - Math.max(topAt(x, z), top(x, z))).toFixed(1)} off the ground`);
+        assert.ok(Math.abs(y - underfoot(top, x, y, z)) < 1.6, `${name}: ${craft.name}'s people at ${w.at.map(Math.round)}, ${(y - underfoot(top, x, y, z)).toFixed(1)} off the ground`);
         for (const side of [-1.2, 1.2]) { const high = top(x + Math.cos(w.yaw) * side, z - Math.sin(w.yaw) * side); assert.ok(high < y + 1.6, `${name}: ${craft.name}'s people in a wall ${(high - y).toFixed(1)} high at ${w.at.map(Math.round)}`); }
         assert.ok(from > 5 || Math.abs(c.at[1] - y) < 2, `${name}: under ${craft.name} in the air`);
         assert.ok(apart(w.at, w2.at) < 2.3, `${name}: they run`);

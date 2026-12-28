@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { FILL, LEVEL, LOTS, SPOTS, TOWN_FOOT, WAYS, bare } from '../src/gen/baseplan.js';
+import { FILL, LEVEL, LOTS, OUTPOSTS, POST_FLOOR, POST_STRIP, SPOTS, TOWN_FOOT, WAYS, bare, onPost } from '../src/gen/baseplan.js';
 import { portAt, portPlan } from '../src/gen/baseport.js';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
@@ -92,6 +92,23 @@ for (const level of [1, 2, 3, 4, 5]) for (const broken of [false, true]) {
     for (const { mouth, at } of portPlan(level, broken).berths) if (mouth) { const [x, y, z] = portAt([at[0], at[1] + 6, at[2] - 8]); assert.ok(gapTo(stand, new Vector3(x, y, z)) > 5, 'a bay is hollow'); }
   });
 }
+
+for (const broken of [false, true]) test(`an outpost${broken ? ', burnt' : ''}: what is drawn is solid, and what is solid is drawn`, () => {
+  const state = { ...BASE_STATES.start, posts: Object.fromEntries(OUTPOSTS.map(({ id }) => [id, { level: 1, broken }])) };
+  for (const o of OUTPOSTS) {
+    const stand = standing(state).find((s) => s.at === `post${o.id}`), floor = o.top + POST_FLOOR, points = drawn(state, stand.at).filter((p) => p.y > floor - 0.5);
+    assert.equal(stand.y, floor);
+    const gap = (solids, p) => { const own = new Vector3(p.x - stand.x, p.y - stand.y, p.z - stand.z); return Math.min(...solids.map((s) => solidGap(s, own))); };
+    const out = points.filter((p) => gap(stand.hull3.solids, p) > 4).length / points.length;
+    assert.ok(out < 0.1, `${o.id}: ${(out * 100).toFixed(0)} in 100 of it is drawn past its solids`);
+    for (const s of stand.hull3.solids) {
+      const near = points.filter((p) => gap([s], p) < 2), high = s.center.y + s.half.y ;
+      assert.ok(high - (Math.max(...near.map((p) => p.y)) - floor) < 4, `${o.id}: a solid ${high} high with nothing drawn so high`);
+    }
+    // Low over its strip there is nothing to hit: that is where a shield is filled.
+    for (let along = -80; along <= 80; along += 5) for (const across of [-6, 0, 6]) { const [x, z] = onPost(o, along, POST_STRIP.off + across); assert.ok(gap(stand.hull3.solids, new Vector3(x, floor + 5, z)) > 3, `${o.id}: something over its strip at ${along}`); }
+  }
+});
 
 test('no part of what stands is as high as its roof, under which alone it is tested against what flies', () => {
   const sim = baseSim({ base: { ...BASES.full, port: { level: 5 } }, quiet: true }), lo = new Vector3(), hi = new Vector3();
