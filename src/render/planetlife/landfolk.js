@@ -9,7 +9,7 @@ import { createPuffs } from './puffs.js';
 /** The side of the squares with one village each at most, and how many of those are tried; how many near you; its houses, least and most; how much the ground may differ under one; how far from a target's ground; how far it reaches at most. */
 export const HAMLETS = Object.freeze({ apart: 1900, share: 0.7, near: 2, houses: [4, 7], fall: 2.6, off: 170, reach: 70 });
 const SEEN = { reach: 1150, fade: 200 }, HALL = 1.3, KEEP = 10, NEEDS = 60, DRY = 4; // how much bigger the hall is; how far a house's middle is from where nothing may stand; the open ground a village must have, in points of the land; how far over a river
-const ROOFS = { rocky: [0x5c7084, 0x6c8296, 0x4c6072], ice: [0xa9bccd, 0xbccbd8, 0x93a9bd], desert: [0xf4ecdc, 0xe8dcc4, 0xf0e2c8] }, SMOKE = 0xe6e6e8;
+const ROOFS = { rocky: [0x5c7084, 0x6c8296, 0x4c6072], ice: [0xa9bccd, 0xbccbd8, 0x93a9bd], desert: [0xf4ecdc, 0xe8dcc4, 0xf0e2c8], forest: [0x4f6a5e, 0x6a5a48, 0x5c7468] }, SMOKE = 0xe6e6e8;
 
 /** The village round `land.mid` by `rng`: `{ x, z, r, houses: [{ x, y, z, dir, size, roof }], mill }`, the hall first, or null. `reach`: how far one house goes round its middle; `things`: what stands there, [{ x, z, r }]. */
 export function layHamlet(land, reach, rng, wind, things) {

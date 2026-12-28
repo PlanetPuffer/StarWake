@@ -6877,6 +6877,7 @@ export const SCENARIOS = {
         icebound: ['ice', [70, 420, 80, 40, true], [50, 230, 80, 35, true], [215, 200, 90, 40, true]], drill: ['ice', [60, 520, 100, 110], [330, 230, 100, 110], [180, 170, 130, 120]],
         foundry: ['lava', [20, 520, 110, 90, true], [35, 250, 110, 90, true], [205, 200, 60, 90, true]], dam: ['lava', [25, 480, 130, 70, true], [-20, 290, 90, 80, true], [140, 330, 190, 60, true]],
         bowl: ['city', [20, 520, 150, 60, true], [-35, 300, 170, 50, true], [150, 330, 110, 70, true]], split: ['city', [60, 520, 130, 140, true], [10, 230, 140, 150, true], [180, 170, 60, 130, true]],
+        elder: ['forest', [70, 560, 120, 130, true], [30, 300, 130, 130, true], [200, 130, 80, 80, true]],
         shell: ['alien', [90, 520, 110, 100, true], [50, 260, 110, 90, true], [235, 260, 160, 100, true]], stalk: ['alien', [80, 520, 100, 130, true], [40, 260, 90, 140, true], [10, 120, 60, 170, true]],
         wreck: ['rocky', [60, 520, 100, 110], [330, 220, 110, 100], [180, 300, 110, 90]], ribcage: ['ice', [60, 520, 100, 110], [330, 220, 110, 100], [180, 300, 110, 90]], rig: ['lava', [60, 520, 100, 110], [330, 220, 110, 100], [180, 300, 110, 90]],
         arcology: ['city', [20, 620, 180, 180, true], [-30, 260, 150, 170, true], [150, 300, 240, 200, true]], swallowed: ['alien', [70, 500, 120, 90, true], [30, 290, 100, 80, true], [225, 300, 140, 90, true]] };
@@ -6917,12 +6918,16 @@ export const SCENARIOS = {
       const views = [
         ['skim', LOOK(over(0, 34, 500), over(-150, 30, -200))], ['mid', LOOK(over(200, 120, 400), over(-300, 0, -350))], ['high', LOOK(over(0, 420, 800), over(0, 0, -200))],
         ['sun', LOOK(over(0, 75, 0), sun(500, 45))], ['away', LOOK(over(0, 90, 0), sun(-500, 20))],
+        ['river', LOOK(`((o) => { const t = starwake.sim.terrain; if (o?.kind !== 'river') return ${over(0, 60, 0)}; let best = null; for (let x = -900; x < 900; x += 30) for (let z = -900; z < 900; z += 30) if (t.liquidAt(x, z) && (!best || Math.hypot(x, z) < Math.hypot(best.x, best.z))) best = { x, y: t.plan.liquid.level + 45, z }; return best; })(${plan}.overlay)`, `((c) => ({ x: c.x + 300 * Math.cos(${plan}.overlay.angle ?? 0), y: c.y - 30, z: c.z + 300 * Math.sin(${plan}.overlay.angle ?? 0) }))(starwake.gfx.camera.position)`)],
         ['site', LOOK(`((p) => ({ x: p.x + 190, y: p.y + 85, z: p.z + 150 }))(${site})`, `((p) => ({ x: p.x, y: p.y, z: p.z }))(${site})`)],
+        ...[['yard', 0, 85, 45], ['yard-near', 0, 45, 22]].map(([name, , off, up]) => [name, LOOK(`((h) => h ? { x: h.shed.x + ${off}, y: h.shed.y + ${up}, z: h.shed.z + ${off} * 0.6 } : ${over(0, 400, 0)})(${'starwake.gfx.scene.getObjectByName("timber")?.userData.shown[0]'})`, `((h) => h ? { x: h.shed.x, y: h.shed.y, z: h.shed.z } : ${over(100, 0, 0)})(${'starwake.gfx.scene.getObjectByName("timber")?.userData.shown[0]'})`)]),
+        ['camp', LOOK(`((h) => h ? { x: h.x + 150, y: h.shed.y + 95, z: h.z + 150 } : ${over(0, 400, 0)})(${'starwake.gfx.scene.getObjectByName("timber")?.userData.shown[0]'})`, `((h) => h ? { x: h.x, y: h.shed.y, z: h.z } : ${over(100, 0, 0)})(${'starwake.gfx.scene.getObjectByName("timber")?.userData.shown[0]'})`)],
+        ['hamlet', LOOK(`((h) => h ? { x: h.x + 60, y: h.houses[0].y + 30, z: h.z + 40 } : ${over(0, 400, 0)})(${'starwake.gfx.scene.getObjectByName("people of the land")?.userData.shown.find(Boolean)'})`, `((h) => h ? { x: h.x, y: h.houses[0].y + 3, z: h.z } : ${over(100, 0, 0)})(${'starwake.gfx.scene.getObjectByName("people of the land")?.userData.shown.find(Boolean)'})`)],
       ].filter(([name]) => !process.env.VIEWS || process.env.VIEWS.split(',').includes(name));
       const shots = (biome, as) => views.flatMap(([name, look]) => [{ call: look }, { shot: `${biome}-${name}${as}` }]);
       return [
         ...launchRun(side, Math.max(sector, 9)), ...invincible,
-        ...(process.env.BIOMES?.split(',') ?? ['forest']).flatMap((biome) => [...SURFACE(biome), CALM, { settle: 1 }, ...shots(biome, ''), ...(process.env.HIGH_ONLY ? [] : [QUALITY('low'), ...shots(biome, '-low'), QUALITY('high')])]),
+        ...(process.env.BIOMES?.split(',') ?? ['forest']).flatMap((biome) => [...SURFACE(biome), CALM, { settle: 3 }, ...shots(biome, ''), ...(process.env.HIGH_ONLY ? [] : [QUALITY('low'), ...shots(biome, '-low'), QUALITY('high')])]),
       ];
     },
   },

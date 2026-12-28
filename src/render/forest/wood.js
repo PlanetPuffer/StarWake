@@ -8,7 +8,7 @@ import { FILL_GLSL, RELIEF } from '../relief.js';
 
 const CELL = 64;
 /** Each layer: how many a square tries, the least and most a tree of it is seen from (by its luck). */
-export const LAYERS = Object.freeze([Object.freeze({ tries: 7, seen: [1120, 1600] }), Object.freeze({ tries: 11, seen: [700, 1200] })]);
+export const LAYERS = Object.freeze([Object.freeze({ tries: 8, seen: [1120, 1600] }), Object.freeze({ tries: 14, seen: [700, 1200] })]);
 const A_FRAME = 14;  // squares of a layer planted in a frame at most: a ship at full Boost crosses fewer
 const SIDES = 7, NUMBERS = 8;
 
@@ -19,7 +19,7 @@ export function treeShape() {
   const odd = (k, n) => (((k % SIDES) * 37 + n * 17) % 11) / 11 - 0.5; // each corner's own unevenness
   // A cone's two rings in each shape, [its foot's radius, height, its top's radius, height], and how light foot and top are.
   const cones = [
-    { fir: [0.25, 0.1, 0.09, 0.44], broad: [0.13, 0.16, 0.33, 0.42], bare: [0.034, 0, 0.026, 0.42], tone: [0.5, 1.0, 0.36, 0.72] },
+    { fir: [0.26, 0.1, 0.09, 0.44], broad: [0.13, 0.16, 0.33, 0.42], bare: [0.034, 0, 0.026, 0.42], tone: [0.5, 1.0, 0.36, 0.72] },
     { fir: [0.19, 0.36, 0.06, 0.72], broad: [0.33, 0.42, 0.27, 0.74], bare: [0.13, 0.38, 0.018, 0.5], tone: [0.62, 1.14, 0.72, 1.08] },
     { fir: [0.125, 0.64, 0, 1], broad: [0.27, 0.74, 0, 1], bare: [0.022, 0.42, 0, 1], tone: [0.76, 1.3, 1.08, 1.3] },
   ];
@@ -43,9 +43,17 @@ export function treeShape() {
     const a = (i / 3) * Math.PI * 2, p = [Math.cos(a) * 0.028, top ? 0.2 : -0.06, Math.sin(a) * 0.028];
     fir.push(...p); broad.push(...p); bare.push(...p.map((v) => v * 0.9)); tone.push(-1, -1);
   }
+  // Each corner once, however many faces meet in it: the shader's work is by corner.
+  const seen = new Map(), index = [], kept = { position: [], broad: [], bare: [], tone: [] };
+  for (let i = 0; i < fir.length / 3; i++) {
+    const own = { position: fir.slice(3 * i, 3 * i + 3), broad: broad.slice(3 * i, 3 * i + 3), bare: bare.slice(3 * i, 3 * i + 3), tone: tone.slice(2 * i, 2 * i + 2) }, key = JSON.stringify(own);
+    if (!seen.has(key)) { seen.set(key, seen.size); for (const name of Object.keys(kept)) kept[name].push(...own[name]); }
+    index.push(seen.get(key));
+  }
   const g = new THREE.InstancedBufferGeometry();
-  for (const [name, of, n] of [['position', fir, 3], ['broad', broad, 3], ['bare', bare, 3], ['tone', tone, 2]]) g.setAttribute(name, new THREE.Float32BufferAttribute(of, n));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(fir.length), 3)); // (its faces' own are taken in the shader)
+  g.setIndex(index);
+  for (const name of Object.keys(kept)) g.setAttribute(name, new THREE.Float32BufferAttribute(kept[name], name === 'tone' ? 2 : 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(kept.position.length), 3)); // (its faces' own are taken in the shader)
   return g;
 }
 
@@ -108,7 +116,7 @@ function treeMaterial(fill, uniforms) {
 
 /**
  * The trees of `woods` (gen/woods.js) on `biome`'s ground, under a wind along `wind`. `mesh`; `material`, for the shade and the life of the ground to be laid on
- * before its first use; `update(eye, time, quality, limit)` each frame; `near(x, z, visit)`: every tree in the squares round (x, z), as (x, y, z, height, kind, tint).
+ * before its first use; `update(eye, time, quality, { limit, settled })` each frame; `near(x, z, visit)`: every tree in the squares round (x, z), as (x, y, z, height, kind, tint).
  */
 export function createWood(woods, biome, wind) {
   const time = { value: 0 }, geometry = treeShape();
@@ -146,10 +154,20 @@ export function createWood(woods, biome, wind) {
     data.addUpdateRange(0, Math.max(1, n) * NUMBERS);
     data.needsUpdate = true;
   }
+  let known = 0;
+  /** The wood gives way to `settled` ([{ x, z, r, glade? }], see planetlife/index.js), which grows: those are found as you come near, far off in the haze. */
+  function giveWay(settled) {
+    for (; known < settled.length; known++) {
+      const { x, z, r, glade = r } = settled[known];
+      woods.keepOff({ x, z, r: glade });
+      for (const l of layers) for (let j = Math.floor((z - glade) / CELL) - 1; j <= Math.floor((z + glade) / CELL) + 1; j++) for (let i = Math.floor((x - glade) / CELL) - 1; i <= Math.floor((x + glade) / CELL) + 1; i++) { const slot = slotOf(l, i, j); if (l.i[slot] === i && l.j[slot] === j) { l.i[slot] = 1 << 30; l.at = null; } }
+    }
+  }
   return {
     mesh, material,
     get standing() { return layers.map((l) => l.lie); },
-    update(eye, now, quality, limit = A_FRAME) {
+    update(eye, now, quality, { limit = A_FRAME, settled = [] } = {}) {
+      giveWay(settled);
       time.value = now;
       const ci = Math.floor(eye.x / CELL), cj = Math.floor(eye.z / CELL);
       let any = false;

@@ -76,7 +76,7 @@ export function createHerds({ terrain, seed, shared, puffs, sun, fill, cut, foug
     *settle({ x, z, rng }) {
       const land = yield* surveyLand(terrain, x, z, { half: HALF, bars: [...barsNear(x, z, HALF * Math.SQRT2, 14 + (giant ? 50 : 0)), ...yield* takenNear(x, z, HALF * Math.SQRT2)], cut, steep: kind.steep, dry: kind.dry, keep });
       if (land.area < kind.needs || fought(land.mid.x, land.mid.z, OFF)) return null;
-      settled.push({ x: land.mid.x, z: land.mid.z, r: HALF * 0.75 });
+      settled.push({ x: land.mid.x, z: land.mid.z, r: HALF * 0.75, glade: 58 });
       return { x: land.mid.x, z: land.mid.z, things: giant ? [] : yield* thingsNear(x, z, HALF), land, rng };
     },
   });

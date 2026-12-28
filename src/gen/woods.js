@@ -7,14 +7,14 @@ import { createRng, hashSeed } from '../core/rng.js';
 /** A tree's kinds: a fir; a broad crown, in groves and by the water; an old bare trunk. */
 export const FIR = 0, BROAD = 1, BARE = 2;
 /** How wide a kind's crown is at most, each way from its trunk, by its height. */
-export const CROWN = Object.freeze([0.26, 0.4, 0.13]);
+export const CROWN = Object.freeze([0.27, 0.4, 0.14]);
 /** The least and most a kind stands high, in units. */
-export const TALL = Object.freeze([[16, 40], [12, 21], [14, 29]]);
+export const TALL = Object.freeze([[17, 44], [12, 22], [15, 32]]);
 /** The tallest there is. */
-export const TALLEST_TREE = 40;
+export const TALLEST_TREE = 44;
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-const STEEP = 0.7;   // the ground's normal y under which no tree holds
+const STEEP = 0.62;   // the ground's normal y under which no tree holds
 const OVER = 1.2;    // a tree stands this far over the water at least
 const LINE = [120, 158]; // over the mean ground the wood thins between these heights, and ends
 const PROBE = 5;     // the ground's slope is taken over this far
@@ -27,11 +27,12 @@ const PROBE = 5;     // the ground's slope is taken over this far
 export function planWoods(terrain, seed, { open = [], cut = null } = {}) {
   const wide = createNoise3D(createRng(seed).fork('woods')), level = terrain.plan.liquid?.level ?? -Infinity;
   const rings = [...terrain.pads.map((p) => ({ x: p.x, z: p.z, r: p.radius + 0.6 * p.rim })), ...open];
-  const thick = (x, z) => smooth(-0.26, 0.06, 0.62 * wide(x / 430, 0.5, z / 430) + 0.34 * wide(x / 135, 7.5, z / 135));
+  const thick = (x, z) => smooth(-0.3, -0.02, 0.62 * wide(x / 430, 0.5, z / 430) + 0.34 * wide(x / 135, 7.5, z / 135));
   const road = (x, z, y) => cut !== null && [[0, 0], [11, 0], [-11, 0], [0, 11], [0, -11]].some(([a, b]) => { const h = a || b ? terrain.heightAt(x + a, z + b) : y; return cut(x + a, z + b, h) < h - 0.02; });
   return {
     thick,
-    rings,
+    /** Nothing stands in `circle` ({ x, z, r }) from now on: for what is planted after. */
+    keepOff(circle) { rings.push(circle); },
     trees(layer, i, j, side, tries, out) {
       const r = createRng(hashSeed(seed, 'tree', layer, i, j)), near = rings.filter((c) => Math.abs((i + 0.5) * side - c.x) < side + c.r && Math.abs((j + 0.5) * side - c.z) < side + c.r);
       for (let t = 0; t < tries; t++) {

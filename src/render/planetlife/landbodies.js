@@ -5,9 +5,9 @@ import { LAMPS, body, living } from './living.js';
 import { LAMP, upper } from './seabodies.js';
 
 /** Half a house's width and length and its height, per planet; how far it reaches round its middle; how deep its footing goes; a mill's hub over the ground, and its sails' length. */
-export const COTTAGE = Object.freeze({ rocky: { wide: 2.8, long: 4, tall: 7.4, reach: 5.6 }, ice: { wide: 3, long: 5, tall: 6.2, reach: 6.8 }, desert: { wide: 3.6, long: 3.6, tall: 6.4, reach: 6.6 } });
+export const COTTAGE = Object.freeze({ rocky: { wide: 2.8, long: 4, tall: 7.4, reach: 5.6 }, forest: { wide: 2.9, long: 4.4, tall: 7, reach: 6 }, ice: { wide: 3, long: 5, tall: 6.2, reach: 6.8 }, desert: { wide: 3.6, long: 3.6, tall: 6.4, reach: 6.6 } });
 export const FOOTING = 4, MILL = Object.freeze({ hub: 10.5, sail: 5.2, out: 3.3, reach: 6 });
-const ROOF = 0xffffff, LOOK = { rocky: { wall: 0xb4a68c, trim: 0xe6dfcc, foot: 0x7c766c, wood: 0x6a5240, sail: 0xf2ead6 }, ice: { wall: 0x7a5e4a, trim: 0xd4c2a6, foot: 0xe4eef6, wood: 0x5c4636, sail: 0xe6eef4 }, desert: { wall: 0xc49468, trim: 0xead6b4, foot: 0xae8058, wood: 0x74543c, sail: 0xf4ead4 } };
+const ROOF = 0xffffff, LOOK = { rocky: { wall: 0xb4a68c, trim: 0xe6dfcc, foot: 0x7c766c, wood: 0x6a5240, sail: 0xf2ead6 }, forest: { wall: 0x8a6846, trim: 0xd8c49c, foot: 0x77725f, wood: 0x5c4636, sail: 0xf0e6cc }, ice: { wall: 0x7a5e4a, trim: 0xd4c2a6, foot: 0xe4eef6, wood: 0x5c4636, sail: 0xe6eef4 }, desert: { wall: 0xc49468, trim: 0xead6b4, foot: 0xae8058, wood: 0x74543c, sail: 0xf4ead4 } };
 const CLOTH = 0x2f8f9c, lit = { back: 0xfff6dc, move: () => LAMP };
 
 export const PLACE = /* glsl */ `mat3 turn = standing(); vLamp = limb.w; vec3 local = position, way = normal;
@@ -28,6 +28,14 @@ const DRAWS = {
     upper(b, size, { wall, trim });
     b.tube([[0, -FOOTING, 0], [0, 0.1, 0], [0, 0.55, 0]], [[w * 1.5, l * 1.42], [w * 1.44, l * 1.38], [w * 1.36, l * 1.32]], { sides: 12, back: foot });
     b.tube([[w * 0.45, tall * 0.5, -l * 0.55], [w * 0.45, tall * 1.12, -l * 0.55], [w * 0.45, tall * 1.2, -l * 0.55]], [0.62, 0.5, 0.62], { sides: 6, back: foot });
+  },
+  forest(b, size, { wall, trim, foot, wood }) { // logs laid on each other, their ends crossed at the corners, a stack of firewood against the wall
+    const { wide: w, long: l, tall } = size;
+    upper(b, size, { wall, trim });
+    b.tube([[0, -FOOTING, 0], [0, 0.1, 0], [0, 0.5, 0]], [[w * 1.5, l * 1.36], [w * 1.44, l * 1.32], [w * 1.36, l * 1.26]], { sides: 12, back: foot });
+    for (const s of [-1, 1]) for (const y of [0.8, 1.6, 2.4]) { b.tube([[s * w * 1.02, y, -l * 1.12], [s * w * 1.02, y, l * 1.12]], [0.24, 0.24], { sides: 5, back: wood }); b.tube([[-w * 1.18, y + 0.4, s * l * 1.01], [w * 1.18, y + 0.4, s * l * 1.01]], [0.22, 0.22], { sides: 5, back: wood }); }
+    b.box([-w * 0.5, tall * 0.62, -l * 0.6], [1.2, tall * 1.2, 1.2], { back: foot });
+    b.box([w * 1.24, 1.2, l * 0.2], [0.9, 1.6, l * 0.9], { back: 0xb8946a });
   },
   ice(b, size, { wall, trim, foot, wood }) {
     const { wide: w, long: l, tall } = size;

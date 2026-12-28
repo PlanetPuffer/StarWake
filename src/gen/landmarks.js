@@ -15,7 +15,7 @@ import { SURFACE } from './terrain.js';
  * live one: whatever plans a live one looks at `sim.landmark.kind` first.
  */
 export const LANDMARKS = Object.freeze({
-  rocky: ['wreck', 'dish', 'digger'], forest: ['wreck'], ice: ['ribcage', 'icebound', 'drill'], desert: ['obelisks', 'ring', 'walker'], lava: ['rig', 'foundry', 'dam'], ocean: ['platform', 'warship', 'needles'], city: ['arcology', 'bowl', 'split'], alien: ['swallowed', 'shell', 'stalk'],
+  rocky: ['wreck', 'dish', 'digger'], forest: ['elder', 'wreck'], ice: ['ribcage', 'icebound', 'drill'], desert: ['obelisks', 'ring', 'walker'], lava: ['rig', 'foundry', 'dam'], ocean: ['platform', 'warship', 'needles'], city: ['arcology', 'bowl', 'split'], alien: ['swallowed', 'shell', 'stalk'],
 });
 const WET = new Set(['rig', 'platform', 'warship', 'needles', 'foundry', 'dam']); // these stand in the liquid, the rest on dry ground
 const RING = [800, 1500];  // it stands this far from the start…

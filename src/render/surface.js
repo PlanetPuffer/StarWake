@@ -339,7 +339,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   const start = sim.player.flight.position;
   want(start.x, start.z);
   litter?.update(start, AT_FIRST);
-  wood?.update(start, 0, 'high', Infinity);
+  wood?.update(start, 0, 'high', { limit: Infinity });
   build(Infinity); // the ground in view is there from the first frame
 
   return {
@@ -411,7 +411,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
       }
       wild?.update(time, sim.player.flight, quality);
       const p = camera.position;
-      wood?.update(p, time, quality);
+      wood?.update(p, time, quality, wild);
       lowMist?.update(time);
       want(p.x, p.z);
       build(BUILDS);

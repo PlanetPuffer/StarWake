@@ -197,7 +197,7 @@ export function createTerrain(plan, pads = []) {
     forest(x, z) {
       const base = f(n1, x, z, 900, 4);
       const ridge = 1 - Math.abs(f(n2, x, z, 420, 5));
-      return 44 + 205 * ridge * ridge * smooth(-0.1, 0.55, base) + 10 * f(n2, x + 5000, z, 210, 2);
+      return 44 + 205 * ridge * ridge * smooth(-0.02, 0.6, base) + 10 * f(n2, x + 5000, z, 210, 2);
     },
     gas: () => BIOME.gas.mean, // the level of its cloud, whatever its billows show
     alien(x, z) { // living ground: broad swells, folded on the high ground into soft ridges like grown tissue
