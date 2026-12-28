@@ -318,7 +318,7 @@ const COMMUNES = (t, hits = [], turned = 0) => `${DUEL}
     for (let i = 0; i < ${t} * 60; i++) { f.throttle = 0.3; f.quaternion.setFromUnitVectors(f.position.clone().set(0, 0, -1), eye); sw.aim.reset(f.quaternion); if (c.v > hits[0]) { hits.shift(); sim.starwake.struck(10); } sw.advance(1 / 60); } if (!c.on) throw new Error('over'); }`;
 /** Page code: the same at the last pass's third dash, a light on each side of it, close; and on the road out in it, the beacons lit. */
 const LAST_PASS = `${DUEL}
-  { const { great, foe } = sw.sim.starwake; foe.dmg.hull = 0.04 * foe.dmg.hullMax;
+  { const { great, foe, road } = sw.sim.starwake; foe.dmg.hull = 0.04 * foe.dmg.hullMax; road.communion.done = true; // (it comes before the last pass)
     for (let i = 0; i < 60 * 30 && !(great.pass === 2 && great.mode === 'sign' && great.lifts > 0.8); i++) sw.advance(1 / 60);
     if (great.pass !== 2) throw new Error('no last pass'); }`;
 const ROAD = `${DUEL}

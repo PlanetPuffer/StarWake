@@ -38,7 +38,7 @@ function after(fire = true, ease = 0.07, throttle = 0.7) {
 const ready = (id) => { sim.starwake.great.nextAt = Infinity; const { answers } = sim.starwake; for (const k of Object.keys(answers.waits)) answers.waits[k] = k === id ? 0 : 20; answers.gap = 0; };
 
 /** The last pass begun, or the ending `t` seconds in. */
-const last = () => { duel(20, 170); foe.dmg.hull = 0.04 * foe.dmg.hullMax; };
+const last = () => { duel(20, 170); foe.dmg.hull = 0.04 * foe.dmg.hullMax; sim.starwake.road.communion.done = true; }; // (Communion comes before the last pass)
 const ending = (t) => { duel(20, 90); sim.starwake.beaten(); for (let s = 0; s < t; s += 1 / 60) { f.throttle = 0.35; sw.advance(1 / 60); } };
 let way = null;
 /** Aside, `sign` right or left, as its last plates lift and while it goes, no further round than keeps it in the picture. */

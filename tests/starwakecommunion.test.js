@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { forwardOf } from '../src/sim/flight.js';
 import { COMMUNION, FRIENDS, HEART, HINTS, LINES, REACH, STRIP } from '../src/sim/starwakecommunion.js';
-import { inTrail } from '../src/sim/trail.js';
+import { STAYS, ageOf, inTrail } from '../src/sim/trail.js';
 import { DT, controls } from './simkit.js';
 import { starwakeSim } from './starwakekit.js';
 
@@ -47,6 +47,18 @@ test('it comes once, in the third round, after the chases, and that round is not
   foe.dmg.hull = 0.27 * foe.dmg.hullMax;
   on(at, 90);
   assert.ok(begun.length > 3 && !begun.includes('communion'), `${begun}`);
+});
+
+test('shot down to its last 4% before it, Communion comes at once, and only then the last pass', () => {
+  const sim = starwakeSim({ answers: [] }), { foe, road } = sim.starwake, c = road.communion, at = { sim };
+  sim.invincible = true;
+  on(at, 5);
+  foe.dmg.hull = 0.3 * foe.dmg.hullMax;
+  on(at, 2);
+  foe.dmg.hull = 0.04 * foe.dmg.hullMax;
+  assert.ok(on(at, 40, () => c.on, {}, () => assert.ok(!sim.mission.done)) < 39);
+  on(at, 70, () => !c.on);
+  assert.ok(!sim.mission.done);
 });
 
 test('as the sky opens nothing hostile is left in the air, it fires nothing, nothing marks it, and your violet self is gone', () => {
@@ -126,14 +138,16 @@ test('its sky has no edge: fly where you will, nothing turns you round', () => {
 test('the third hit brings the light: it harms nobody, nothing is fired till 2 s after, and your violet self is back as hurt as it was', () => {
   const at = opened({ twin: true, seed: 3 }), { c, star, foe, road, sim, you } = at;
   on(at, 14, () => c.mode === 'many');
-  for (let k = 0; k < 3; k++) { on(at, 2); star.struck(10); }
+  on(at, 30, () => inTheAir(at) > 0); // just after one of its passes
+  for (let k = 0; k < 3; k++) { if (k) on(at, COMMUNION.apart + 0.05); star.struck(10); }
+  const wake = [...star.trail.born].filter((b) => b > sim.time - 60), out = (now) => wake.filter((b) => ageOf(star.trail, b, now) < 60).length;
   assert.equal(c.mode, 'light');
-  on(at, 2.6); // what it had fired is by
+  assert.ok(wake.length > 20 && out(sim.time + STAYS.out + 0.1) <= 1, `its wake goes out: ${out(sim.time + STAYS.out + 0.1)} of ${wake.length} left`);
   sim.invincible = false;
   you.dmg.shield = 0;
   you.dmg.regenRate = 0;
   const hull = you.dmg.hull, its = foe.dmg.hull, t = on(at, 20, () => !c.on, {}, () => assert.equal(inTheAir(at), 0));
-  assert.ok(Math.abs(t + 2.6 - COMMUNION.light - COMMUNION.rests) < 0.1, `${t} s`);
+  assert.ok(Math.abs(t - COMMUNION.light - COMMUNION.rests) < 0.1, `${t} s`);
   assert.equal(you.dmg.hull, hull);
   assert.equal(foe.dmg.hull, its);
   assert.ok(!foe.hidden && road.twin?.alive);
@@ -241,6 +255,19 @@ test('two hints: a star shuts in the first round, and in the second somebody who
   assert.deepEqual(got, ['starwakeHint', 'callout']);
   on(at, 25, () => false, {}, note);
   assert.equal(got.length, 2, 'each once');
+});
+
+test('a first round soon over loses its star, never the voice of the second', () => {
+  const sim = starwakeSim({ answers: [] }), { foe, road } = sim.starwake, at = { sim }, heard = [];
+  sim.invincible = true;
+  const hear = (events) => heard.push(...events.filter((ev) => ev.type === 'starwakeHint' || ev.text === HINTS.text).map((ev) => ev.text ?? 'star'));
+  on(at, 5);
+  foe.dmg.hull = 0.48 * foe.dmg.hullMax;
+  on(at, 40, () => road.breath.busy, {}, hear);
+  on(at, 2, () => false, {}, hear);
+  foe.dmg.hull = 0.4 * foe.dmg.hullMax;
+  on(at, 60, () => heard.length > 0, {}, hear);
+  assert.deepEqual(heard, [HINTS.text]);
 });
 
 test('who has been through it before is taken in within 6 s, by the same steps, and the rest is as it was', () => {

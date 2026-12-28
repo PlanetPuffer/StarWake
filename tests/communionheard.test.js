@@ -51,11 +51,20 @@ test('your guns are dull from the sky\'s opening till the first tear', () => {
 test('the third hit cuts every voice; for a second and a half there is nothing, and the chord ends with the light', () => {
   const asked = heardThrough([5, 10, 15]), at = asked.findIndex(([n]) => n === 'communionLight');
   assert.deepEqual(asked[at - 1].slice(0, 2), ['cut', ['communion']]);
-  assert.ok(asked.slice(at + 1).every(([n]) => n === 'setMuffled'));
+  assert.deepEqual(asked.slice(at + 1).filter(([n]) => n !== 'setMuffled').map(([n]) => n), ['cut']); // (what is left of it, once all of it is over)
   for (const bus of ['music', 'yours', 'guns', 'hits', 'blasts']) assert.equal(DUCKS.stilled[bus], 0, bus);
   assert.equal(DUCKS.stilled.warn, undefined, 'a warning is heard');
   assert.ok(Math.abs(COMMUNION_SOUNDS.communionLight.dur - COMMUNION.light) < 0.3);
   assert.equal(of(heardThrough([]), 'communionLight').length, 1, 'left alone it ends the same way');
+});
+
+test('left in the middle of the light, its chord ends and nothing is held down after it', () => {
+  const cuts = [], ear = createCommunionEar({ cut: (of) => cuts.push(of), communionLight() {}, setMuffled() {} });
+  ear.told({ type: 'starwakeCommunion', what: 'light' });
+  ear.listen({ player: { alive: true }, starwake: { road: { communion: { on: true, mode: 'light', v: 30, hits: 3 } } } });
+  assert.equal(cuts.length, 1);
+  for (let i = 0; i < 2; i++) ear.listen({ player: { alive: true } }); // another flight
+  assert.deepEqual(cuts, ['communion', 'communion']);
 });
 
 test('every friend on the radar has a name to be said, in their order', () => assert.deepEqual(Object.keys(SAID), [...FRIENDS]));

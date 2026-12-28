@@ -760,9 +760,9 @@ Round 3 of the end of the road, after its chases. `src/sim/starwakecommunion.js`
 **Not in yet:** its balance and its film. The rest came in its second part, below.
 
 **Rulings.**
-- *Once a duel,* and round 3 does not end before it has been, however fast its hull goes.
+- *Once a duel,* and round 3 does not end before it has been, however fast its hull goes: at its last 4% Communion comes at once, and the last pass after it.
 - *The 40 s and the mending* (1% a second, to 32% at most) count from when the many are there, not from the first star.
-- *Nothing else is in the air.* Shots, missiles and rocks go as the sky shuts, and the sun and planets with them: they would show, and burn, through the tears. The rocks do not come back; the sun and planets do (below). There is no edge to the arena meanwhile.
+- *Nothing else is in the air.* Its shots and missiles go as the sky begins to open, and again at the light, its wake with them; rocks, the sun and planets as it has shut: they would show, and burn, through the tears. The rocks do not come back; the sun and planets do (below). There is no edge to the arena meanwhile.
 - *The violet ship* is taken out and stands again 2 s after the light, with the hull and kit it had.
 - *The many* are 130 copies all round you, of which only those before you are drawn, some 25 to 40 wherever you look; they are only drawn, and shots pass through them. A tear takes those before it along.
 - *The real one* has no mark, no name and no lit engines, and its wake burns three times brighter than in the duel. The wake harms nobody here. A lock cannot find it; a shot can. Every 6 s it makes one slow pass with five red darts of 3% each.
@@ -784,7 +784,7 @@ Round 3 of the end of the road, after its chases. `src/sim/starwakecommunion.js`
 - *The Starwake has a bar* at the top of the screen in the whole duel, as the film has; it had none. In Communion your own ship's name stands on it, in your colour, and the place at the top left is HOME.
 - *The words* come at 11, 12, 13 and 14 s: WARM, HELD, KEPT, the name. HELD goes back with the first hit, KEPT and the name with the second, WARM in the light. 26 friends stand on the radar and eight are named beside it; 60% are left after one hit, a quarter after two.
 - *The three lines* are friends' in the comms: WREN, your own ship, HOME. Struck soon, they come sooner, and none is left out.
-- *The hints:* 11 s after the breath of round 1 a star near the middle of your view swells, shuts and opens again; 11 s after that of round 2 WREN says "Right beside you."
+- *The hints:* 11 s after the breath of round 1 a star near the middle of your view swells, shuts and opens again (none, if round 1 is over sooner); 11 s after that of round 2 WREN says "Right beside you."
 - *The plates* are laid on whatever hull you fly, 760 leaves in one draw, a few with a light; they go from the tips to the glass and burn off the same way.
 - *"Strange sights: full, less"* is a button on the pause screen, kept in the save. Less is by the list above; the sounds and the comms stay. The first time the sky opens the news line says where it is, once a save.
 - *The second time* counts from when you have once stood among the many, also kept in the save; the turn then runs at 13/6 of its pace, all its steps alike.

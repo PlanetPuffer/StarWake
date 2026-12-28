@@ -3,6 +3,7 @@
 // and answers you (starwakeanswers.js), and its wake, which burns. The world steps it, and does with your own weapon
 // code what it asks for. So far in open dark, behind a debug key; its great attacks are in starwakegreat.js, its ending in starwakeending.js.
 import { Vector3 } from 'three';
+import { SHIPS } from './progress.js';
 import { ITEMS, SECONDARY_IDS, PRIMARY_IDS, statsFor } from './arsenal.js';
 import { leadTarget } from './ai.js';
 import { forwardOf, rightOf, steerTo, throttleFor, upOf } from './flight.js';
@@ -18,7 +19,6 @@ import { BREATH } from './starwakebreath.js';
 import { COMMUNION, HINTS } from './starwakecommunion.js';
 import { WARM } from './starwakewarm.js';
 import { STARS } from './starwakestars.js';
-import { SHIPS } from './progress.js';
 import { createRounds } from './starwakerounds.js';
 import { REFILL, createDrive, stepDrive } from './starwakeboost.js';
 import { MAIN, SECOND, armoury, createHabits, noteHabits, shown, takeNext } from './starwakeguns.js';
@@ -421,7 +421,7 @@ export function createStarwakeFight(sim, foe, io) {
   /** It begins a great attack now, if it may: the last pass at the last of its hull, else the dash in its time, once it is before you, with nothing else under way. */
   function beginGreat() {
     if (great.busy || road.quiet || !inFight()) return;
-    if (share() <= LAST.at + 1e-6) {
+    if (share() <= LAST.at + 1e-6 && road.communion.done) {
       if (road.busy) { road.again.over = true; return; } // what is in the air is flown to its end first
       if (s.cloaked > 0) uncloak();
       Object.assign(s, { arc: 0, reaches: 0, tow: 0, over: 0, change: 'none', nextAt: Infinity, held: false });
@@ -541,6 +541,12 @@ export function createStarwakeFight(sim, foe, io) {
     s.over = s.surge = s.burnt = 0;
     if (road.twin) { dark = road.twin; road.twin = null; io.unmakes(dark); }
   }
+  /** Every eye turns to you: the light harms nobody, so nothing it fired is left, nor its wake. */
+  function lights() {
+    io.clears();
+    blow(trail, sim.time, 0);
+    communes('light');
+  }
   /** …and is sky again. */
   function closeSky() {
     foe.hidden = false;
@@ -554,13 +560,13 @@ export function createStarwakeFight(sim, foe, io) {
   /** The end of the road a step on (starwakerounds.js): its rounds, and what is in the air of them. */
   function stepRoad(dt) {
     const seen = inFight(), quiet = road.quiet;
-    const began = road.step(dt, share(), seen && share() > LAST.at + 1e-6 && !great.busy && s.change === 'none' && s.hold === 0 && s.cloaked <= 0 && s.arc <= 0 && s.emp <= 0 && s.reaches <= 0 && s.tow <= 0, great.busy, you.flight);
+    const began = road.step(dt, share(), seen && (share() > LAST.at + 1e-6 || !road.communion.done) && !great.busy && s.change === 'none' && s.hold === 0 && s.cloaked <= 0 && s.arc <= 0 && s.emp <= 0 && s.reaches <= 0 && s.tow <= 0, great.busy, you.flight);
     if (began !== null) {
       if (!trail.stays) keep(trail, sim.time); // it no longer fades
       once('road', ROAD_SAYS);
       if (began === 'warm') warmWay.copy(there.right).multiplyScalar(s.sign).addScaledVector(yours, 0.6).normalize();
       if (began === 'communion') { openSky(); communes('opens'); }
-      if (began === 'breath' && road.round === s.hints && s.hints < 2) s.hintAt = m.elapsed + HINTS.after;
+      if (began === 'breath' && road.round >= s.hints && road.round < 2) { s.hints = road.round + 1; s.hintAt = m.elapsed + HINTS.after; }
       if (began !== 'dash') {
         if (gun.second) resetSecondary(arms.second[gun.second][0]);
         foe.line = null;
@@ -573,14 +579,13 @@ export function createStarwakeFight(sim, foe, io) {
     road.warm.step(dt, rel.copy(you.flight.position).sub(f.position).length(), seen, io.burn);
     road.again.step(dt, you.flight, you.hitRadius ?? you.radius, seen, returns);
     if (m.elapsed >= s.hintAt && !road.communion.on) {
-      if (s.hints++ === 0) emit({ type: 'starwakeHint' });
+      if (s.hints === 1) emit({ type: 'starwakeHint' });
       else emit({ type: 'callout', what: STARWAKE, name: HINTS.by, text: HINTS.text });
       s.hintAt = Infinity;
     }
     const { communion } = road, was = communion.mode;
     communion.step(dt, f, you.flight, opened);
-    if (was !== communion.mode) communes(communion.mode);
-    if (was === 'many' && communion.mode === 'light') blow(trail, sim.time, 0);
+    if (was !== communion.mode) (communion.mode === 'light' ? lights : communes)(communion.mode);
     if (was === 'rests' && !communion.on) closeSky();
     if (road.twin && !road.twin.alive) falter();
     if (quiet && !road.quiet) great.restsTill = m.elapsed + 1;
@@ -739,7 +744,7 @@ export function createStarwakeFight(sim, foe, io) {
       lostIn[s.bucket] += hull;
       if (shot) {
         s.lull = 0;
-        if (road.communion.struck(f.position, you.flight)) communes(road.communion.mode === 'light' ? 'light' : 'tears');
+        if (road.communion.struck(f.position, you.flight)) road.communion.mode === 'light' ? lights() : communes('tears');
       }
       holds();
     },

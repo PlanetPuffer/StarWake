@@ -12,17 +12,18 @@ const ID = 'communion'; // what all of it plays of: cut at the third hit
 
 /** `told(ev)`: a 'starwakeCommunion' or a 'starwakeHint' heard; `listen(sim)`, every frame. */
 export function createCommunionEar(audio) {
-  let breaths = -1, next = 0, said = 0;
+  let breaths = -1, next = 0, said = 0, lit = false;
   return {
     told(ev) {
       if (ev.type === 'starwakeHint') audio.communionHint({ side: 0.9, level: 0.5 });
       else if (ev.what === 'opens') { audio.communionOpens({ of: ID }); [breaths, next, said] = [-1, NAMES.from, 0]; }
       else if (ev.what === 'tears') audio.communionTears();
-      else if (ev.what === 'light') { audio.cut(ID); audio.communionLight(); }
+      else if (ev.what === 'light') { audio.cut(ID); audio.communionLight({ of: ID }); lit = true; }
     },
     listen(sim) {
       const c = sim.starwake?.road.communion, on = Boolean(c) && sim.player.alive && (c.mode === 'turn' || c.mode === 'many');
       audio.setMuffled(on && c.v > DULL && c.hits === 0);
+      if (lit && !(c?.on)) { audio.cut(ID); lit = false; } // (over, or left in the middle of it)
       if (!on) return;
       const n = Math.floor(c.v / BREATH);
       if (n !== breaths && c.v > 2) {

@@ -6,6 +6,7 @@
 import { createAgain } from './starwakeagain.js';
 import { createBreath } from './starwakebreath.js';
 import { createCommunion } from './starwakecommunion.js';
+import { LAST as LAST_PASS } from './starwakegreat.js';
 import { createStars } from './starwakestars.js';
 import { createWarmth } from './starwakewarm.js';
 
@@ -82,7 +83,8 @@ export function createRounds(rng, before = false) {
       let what = next === 0 ? 'breath' : next <= list.length ? named(list[next - 1]) : extra[next - 1 - list.length];
       if (what === 'again' && s.twin !== null) what = rng.pick(OTHERS.filter((w) => w !== last)); // one of you at a time
       next++;
-      if (what === 'communion' && communion.done) return null;
+      if (share <= LAST_PASS.at + 1e-6 && !communion.done) what = 'communion'; // it is owed before the last pass
+      else if (what === 'communion' && communion.done) return null;
       s.begin(what, you);
       return what;
     },

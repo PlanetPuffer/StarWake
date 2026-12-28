@@ -118,14 +118,15 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
   const dust = createSpaceDust();
   root.add(dust.object);
   yield;
+  const far = [clouds, star, ...planets];
   return {
     /** Whether the stars are drawn: not while Communion's sky lies over all of it (starwakesky.js); and whether the bodies and clouds before them are, which its light then lies over. */
     hide(hidden, emptied) {
       backdrop.object.visible = !hidden;
-      for (const { object } of [clouds, star, ...planets]) object.visible = !emptied;
+      for (const { object } of far) object.visible = !emptied;
     },
     /** What of the bodies and clouds is seen through comes before anything else that is. */
-    sinks() { for (const { object } of [clouds, star, ...planets]) object.traverse((o) => { o.renderOrder -= 10; }); },
+    sinks() { for (const { object } of far) object.traverse((o) => { o.renderOrder -= 10; }); },
     /** Its lights down by the share `k`: what stands before Communion's light is dark. */
     dim(k) { for (const [light, full] of lights) light.intensity = full * (1 - k); },
     /** Its stars bent where `bends(eye, out)` says they are (warshipview.js). */

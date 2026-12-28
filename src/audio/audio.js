@@ -410,7 +410,7 @@ function buildSound(ctx, every) {
       const out = mix.open(bus, t, dur, { near: place?.near, side: place?.side, level: levelOf(name, a, b) * (place?.level ?? 1), sure: duck !== null || (typeof recipe.sure === 'function' ? recipe.sure(a) : Boolean(recipe.sure)), of: place?.of ?? null });
       if (!out) return;
       last[name] = t;
-      if (duck) mix.duck(duck.kind, t + duck.wait, duck.hold);
+      if (duck) mix.duck(duck.kind, t + duck.wait, duck.hold, place?.of ?? null);
       recipe.play(kit, t, out, a, b);
     },
     /** What plays of `id`, who is gone, ends (see hearing.js `of`). */

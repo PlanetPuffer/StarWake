@@ -221,7 +221,7 @@ void main() {
     vec2 w = (p - vec2((own - 0.5) * 0.5, mix(-0.02, 0.17, open)) * smoothstep(0.0, 0.1, uFleshy)) / px;
     w.x /= 1.0 + slit * 2.6;
     w /= vec2(1.0 + 1.7 * vWink.x, (1.0 + 0.9 * vWink.x) * max(0.02, 1.0 - vWink.y)); // a hint: it swells, and shuts to a line, and to nothing
-    float star = exp(-dot(w, w) / mix(0.9, 2.6, smoothstep(0.006, 0.03, vOwn.z))) * vStar * mix(1.0, 0.32, slit) * mix(1.0, 0.30, open);
+    float star = exp(-dot(w, w) / mix(0.9, 2.6, smoothstep(0.006, 0.03, vOwn.z))) * vStar * mix(1.0, 0.32, slit) * mix(1.0, 0.30, open * (1.0 - uEaten)); // (whole again as the light goes)
     c.rgb += mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.93, 0.85), fleshy) * star * mix(mix(0.2, 1.3, pow(max(0.0, fract(own * 7.0)), 1.6)), 1.5 * (1.0 - smoothstep(0.85, 1.0, vWink.y)), vWink.x);
   }
   if (c.a <= 0.0 && max(c.r, c.b) < 0.002) discard;
@@ -307,6 +307,9 @@ export const eyesNow = () => (laid ??= layEyes());
 /** The hint's star (s): it swells for `grows`, takes `shuts` to shut and as long to open from `opens`, and is as it was at `ends`. */
 const WINK = Object.freeze({ grows: 1, shuts: 1.1, opens: 2.7, ends: 5 });
 
+/** How far strip `i` of `c` has torn. */
+const opened = (c, i) => (c.strips[i] ? smooth((c.v - c.strips[i].at) / STRIP.opens) : 0);
+
 /** What of the sky there is to see, by `c` (starwakecommunion.js): `{ shown, great, called (s since every eye was called, or -1), l (s of the light, or -1), beam, few (how far its beams have thinned to threads, once the light itself fills the sky), mist, bright (how bright that is), eaten, dark (how dark a shape a ship is before it), wake (how much brighter than in the duel its wake is, which alone tells the real one) }`, into `out`. `less` of it (settings, "Strange sights"): the folds and their light alone, no eye and no beam. */
 export function lookOf(c, out, less = false) {
   const light = c.mode === 'light', l = light ? c.t - 1.5 : -1, over = c.mode === 'rests' || c.mode === 'none';
@@ -316,7 +319,7 @@ export function lookOf(c, out, less = false) {
   out.l = l;
   out.beam = smooth(l / 2.5) * (1 - smooth((l - 5.2) / 1.9));
   out.mist = l < 0 ? 0 : (0.22 * smooth(l / 2.5) + 0.78 * smooth((l - 3.2) / 2)) * (1 - smooth((l - 5.3) / 2.3));
-  out.eaten = smooth((l - 3.5) / 1.8);
+  out.eaten = c.mode === 'rests' ? 1 : smooth((l - 3.5) / 1.8);
   out.few = smooth((l - 2.4) / 2.2);
   out.dark = l < 0 ? 0 : 0.95 * smooth((l - 0.2) / 1.6) * (1 - smooth((l - 6) / 1.6));
   out.bright = less ? 0.5 : 1;
@@ -411,8 +414,8 @@ export function createStarwakeSky(c, group) {
       lights.visible = c.v > 9 && shared.uShown.value > 0 && look.eaten < 1;
       r.uV.value = c.v;
       r.uDot.value = Math.max(2.5, high / 330);
-      opens.set(...[0, 1].map((i) => (c.strips[i] ? smooth((c.v - c.strips[i].at) / STRIP.opens) : 0)));
-      c.strips.forEach(({ way, off }, i) => strips[i].set(way.x, way.y, way.z, off));
+      opens.set(opened(c, 0), opened(c, 1));
+      for (let i = 0; i < c.strips.length; i++) { const { way, off } = c.strips[i]; strips[i].set(way.x, way.y, way.z, off); }
       shared.uShown.value = look.shown * k;
       shared.uAir.value = look.air = 0.5 - 0.5 * Math.cos((c.v / BREATH) * 2 * Math.PI);
       w.uGreat.value = look.great;
@@ -424,7 +427,7 @@ export function createStarwakeSky(c, group) {
       camera.getWorldDirection(_v);
       w.uToward.value.copy(_v);
       e.uFleshy.value = fleshy;
-      e.uCalled.value = look.called;
+      e.uCalled.value = less ? -1 : look.called;
       e.uBeam.value = look.beam;
       e.uPixel.value = (2 * Math.tan((camera.fov * Math.PI) / 360)) / Math.max(high, 1) * Math.max(1, high / 1000);
       // Where you look they feel you to be, a little late.

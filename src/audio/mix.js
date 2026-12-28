@@ -192,10 +192,16 @@ export function createMix(ctx, destination) {
     },
     /** What plays `of` one that is gone, by its id, ends at `t`. */
     cut(of, t) {
-      for (const bus of Object.values(buses)) for (const sound of bus.playing.filter((s) => s.of === of)) end(bus, sound, t);
+      for (const bus of Object.values(buses)) {
+        for (const sound of bus.playing.filter((s) => s.of === of)) end(bus, sound, t);
+        if (!bus.downs.some((d) => d.of === of)) continue; // and what gave way to it comes back
+        const at = Math.min(1, ...bus.downs.filter((d) => d.from < t && t <= d.until).map((d) => d.to));
+        bus.downs = bus.downs.filter((d) => d.of !== of);
+        turn(bus, t, at);
+      }
     },
-    /** Turn down what gives way to `kind` (see DUCKS) from `t` for `dur`. */
-    duck(kind, t, dur) {
+    /** Turn down what gives way to `kind` (see DUCKS) from `t` for `dur`, or till what is `of` that is cut. */
+    duck(kind, t, dur, of = null) {
       const { after, ...shares } = DUCKS[kind], now = ctx.currentTime;
       for (const [name, to] of Object.entries(shares)) {
         const bus = buses[name];
@@ -203,7 +209,7 @@ export function createMix(ctx, destination) {
         const at = Math.min(1, ...bus.downs.filter((d) => d.from < now).map((d) => d.to));
         const same = bus.downs.find((d) => d.kind === kind && d.from <= t && t <= d.until);
         if (same) same.until = Math.max(same.until, t + dur);
-        else bus.downs.push({ kind, to, after, from: t, until: t + dur });
+        else bus.downs.push({ kind, of, to, after, from: t, until: t + dur });
         turn(bus, now, at);
       }
     },
