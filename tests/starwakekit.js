@@ -103,7 +103,7 @@ function hand(h, seed) {
     if (off.length() < 2) { if (line) off.crossVectors(line, f_); else upOf(f.quaternion, off); }
     return off.normalize().multiplyScalar(1.1).add(f_).normalize().clone();
   }
-  const { c: many, aim: at_, ...sway } = { c: { looked: 0, hits: 0 }, aim: new Vector3(), one: rng.range(0, 7), two: rng.range(0, 7) };
+  const many = { looked: 0, hits: 0 }, at_ = new Vector3(), sway = { one: (seed * 1.7) % 7, two: (seed * 2.9) % 7 };
   /** In Communion: they look at its heart as it opens, then about them till the one with a wake has been before them long enough, and shoot at that one, on no lock, until it is struck and has moved off. */
   function among(sim) {
     const { communion } = sim.starwake.road, f = sim.player.flight, foe = sim.starwake.foe.flight, c = controls(sim, { throttle: 0.4 });

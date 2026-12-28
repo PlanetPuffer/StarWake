@@ -86,7 +86,7 @@ ${TORN}
 void main() {
   vec3 d = normalize(vD);
   float near = max(0.0, dot(d, uToward)), s = torn(d);
-  vec3 lit = uMist > 0.0 ? mix(vec3(0.20, 0.105, 0.045), vec3(0.62, 0.43, 0.21), pow(near, 14.0)) * uMist * (0.35 + 0.65 * pow(near, 5.0)) * (1.0 + 0.09 * (sin(d.x * 4.1 + 2.0 * sin(d.y * 3.3 + uTime * 0.1)) + sin(d.z * 4.7 + 1.7 * sin(d.x * 3.1)))) : vec3(0.0);
+  vec3 lit = uMist > 0.0 ? mix(vec3(0.27, 0.145, 0.062), vec3(0.84, 0.58, 0.28), pow(near, 14.0)) * uMist * (0.35 + 0.65 * pow(near, 5.0)) * (1.0 + 0.09 * (sin(d.x * 4.1 + 2.0 * sin(d.y * 3.3 + uTime * 0.1)) + sin(d.z * 4.7 + 1.7 * sin(d.x * 3.1)))) : vec3(0.0);
   float left = 0.0;
   vec3 c = vec3(0.0);
   if (s <= 0.0 && uShown > 0.0 && uEaten < 1.0) {
@@ -139,7 +139,7 @@ void main() {
   vStar = (1.0 - great) * (1.0 - shuts((uV - 1.0 - 2.6 * aHow.z) / 0.7) * step(aHow.x, 0.35)); // (the great one's slit has none: it is found last)
   vec3 d = aPlace.xyz, north = cross(aEast, d);
   float stray = 0.022 * ease(uV / 3.0) * (1.0 - ease((uV - 2.6) / 3.4)); // the stars go out of step, each by itself
-  float wide = max(aPlace.w, 0.0062) * (1.0 + 0.02 * uAir), reach = uFleshy > 0.0 ? max(wide * 1.02, 5.0 * uPixel) : min(wide * 1.25, 9.0 * uPixel);
+  float wide = max(aPlace.w, 0.0062) * (1.0 + 0.02 * uAir), reach = uFleshy > 0.0 ? max(wide * (1.02 + 0.23 * great), 5.0 * uPixel) : min(wide * 1.25, 9.0 * uPixel);
   vP = position.xy * reach / wide;
   vPx = uPixel / wide;
   vOwn = vec4(own, aHow.x, aPlace.w, great);
@@ -251,7 +251,7 @@ let laid = null;
 /** The eyes' places, the great one's first. */
 export const eyesNow = () => (laid ??= layEyes());
 
-/** What of the sky there is to see, by `c` (starwakecommunion.js): `{ shown, great, called (s since every eye was called, or -1), l (s of the light, or -1), beam, mist, eaten, dark (how dark a shape a ship is before it) }`, into `out`. */
+/** What of the sky there is to see, by `c` (starwakecommunion.js): `{ shown, great, called (s since every eye was called, or -1), l (s of the light, or -1), beam, mist, eaten, dark (how dark a shape a ship is before it), wake (how much brighter than in the duel its wake is, which alone tells the real one) }`, into `out`. */
 export function lookOf(c, out) {
   const light = c.mode === 'light', l = light ? c.t - 1.5 : -1, over = c.mode === 'rests' || c.mode === 'none';
   out.shown = over ? 0 : smooth((c.v - SHOWS[0]) / SHOWS[1]);
@@ -262,6 +262,7 @@ export function lookOf(c, out) {
   out.mist = l < 0 ? 0 : (0.22 * smooth(l / 2.5) + 0.78 * smooth((l - 3.2) / 2)) * (1 - smooth((l - 5.3) / 2.3));
   out.eaten = smooth((l - 3.5) / 1.8);
   out.dark = l < 0 ? 0 : 0.95 * smooth((l - 0.2) / 1.6) * (1 - smooth((l - 5.5) / 1.5));
+  out.wake = c.mode === 'many' ? 1 + 2 * smooth(c.t / 0.8) : 1;
   return out;
 }
 

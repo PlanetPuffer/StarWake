@@ -205,7 +205,7 @@ export function* buildView(sim, gfx, base = null) {
   const drawWake = (alpha) => {
     if (sim.trail) (wake ??= createTrailView(root)).update(sim, actors.meshOf(sim.player), alpha, gfx.quality, slid);
     else wake?.hide();
-    if (itsWake) itsWake.update({ trail: sim.starwake.trail, time: sim.time, player: sim.starwake.foe }, actors.meshOf(sim.starwake.foe), alpha, gfx.quality, slid);
+    if (itsWake) itsWake.update({ trail: sim.starwake.trail, time: sim.time, player: sim.starwake.foe, glows: itsSky.look.wake }, actors.meshOf(sim.starwake.foe), alpha, gfx.quality, slid);
   };
   if (sim.smoke && sim.enemies.some((e) => e.role === 'smokegun')) yield* smoke.ready();
   passOver(scene, actors.ships, world.before);
