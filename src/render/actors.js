@@ -53,6 +53,7 @@ import { HUSK_OVER } from '../sim/wake.js';
 import { RIPPLE_RADII, slideOffset } from './arrival.js';
 import { STRUCTURES } from '../gen/sites.js';
 import { createEffects, muzzleColor } from './effects.js';
+import { createHeavyFire } from './heavyfire.js';
 import { armsChange, showStar } from './starwakearms.js';
 import { flashes, rippleLands } from './warshots.js';
 import { bankLevels } from './organview.js';
@@ -289,6 +290,7 @@ const LOOKS = {
     mesh.userData.setAct(out);
     if (!ship.ai.walker) mesh.userData.state.tuck = ship.ai.tuck ?? 0; // its shoulders come out as it leaves its dropship
     mesh.userData.setGlow(charge); // its coils light as its gun charges
+    if (ship.ai.loaded !== undefined) mesh.userData.stock(1, ship.ai.loaded); // the rockets on its rails
     mesh.userData.setHeat(HOT * Math.max(0, 1 - since / COOLING)); // its muzzle glows after a shot
     mesh.userData.setFire(shots, recoil(since), since < WHIRLS);
   },
@@ -420,6 +422,7 @@ export function* buildActors(sim, root, shade = null) {
   const convoy = sim.terrain ? createConvoyView(sim, group, shade) : null;
   const domes = sim.domes.length ? createDomes(sim, group, (ship) => ships.get(ship.id)?.mesh ?? null) : null;
   const effects = createEffects(group);
+  const heavyFire = sim.groundFight?.places ? createHeavyFire(group, sim, effects) : null; // two armies' great rockets and arc guns
   const thrusters = createThrusters(group);
   let stepFrom = sim.time; // the sim's time as its last step began, so the jets know how long that step was
   const damage = createDamageLook(effects);
@@ -537,6 +540,7 @@ export function* buildActors(sim, root, shade = null) {
     easeLevels(jets.levels, jets.targets, dt);
     thrusters.add(mesh, ship.plan.thrusters, jets.levels, ship.id, time, ship.violet ? VIOLET_JETS : undefined);
   }
+  let breath = 1;
   /**
    * Ship `entry`'s engine flames this frame (see flames.js): their length from its speed and how it changed over the
    * sim's last step `stepDt` long, each against its own flight numbers as they stand, eased over the frame's `dt`.
@@ -551,7 +555,7 @@ export function* buildActors(sim, root, shade = null) {
     // Both ease, so a knock flashes neither the flame nor its glow.
     entry.flame = entry.flame === undefined ? target : easeFlame(entry.flame, target, dt);
     entry.steady = entry.steady === undefined ? steady : easeFlame(entry.steady, steady, dt);
-    const dim = ship.dim ? DIM : 1; // the Starwake's, its boost spent
+    const dim = (ship.dim ? DIM : 1) * (ship === sim.player ? breath : 1); // the Starwake's, its boost spent
     mesh.userData.setEngines(entry.flame * dim, entry.steady * dim);
   }
 
@@ -927,6 +931,7 @@ export function* buildActors(sim, root, shade = null) {
       case 'burst':
         if (ev.kind === 'acid') ordnance.acidBurst(ev.pos, ev.radius);
         else if (ev.kind === 'smoke') effects.smokeBurst(ev.pos);
+        else if (ev.kind === 'great') ordnance.greatBurst(ev.pos, ev.radius); // a great rocket's
         else if (ev.kind === 'star') effects.sparks(ev.pos, false, 'strong'); // its fire is starwakeroad.js's: no ring, for it is often on you
         else if (ev.kind === 'rocket') rippleLands(effects, ev.pos); // a rack's, on the ground
         else if (ev.wall || (ev.kind === 'flak' && ev.by === (sim.walker ?? sim.diver ?? sim.fort)?.core.id)) { // (its gun may have been destroyed since it fired)
@@ -944,6 +949,8 @@ export function* buildActors(sim, root, shade = null) {
         }
         else ordnance.burst(ev.pos, ev.radius);
         break;
+      case 'greatRocket': case 'warArc': heavyFire.handle(ev); break;
+      case 'rails': if (ev.what === 'blow') ordnance.greatBurst(ev.pos, ev.radius); break;
       case 'mineWake': effects.sparks(ev.pos, false, 'strong'); break; // a mine wakes and goes after a ship
       case 'mineArm': case 'scramble': case 'clutch': effects.sparks(ev.pos, false); break;
       case 'birth': effects.debris(ev.pos, 8); ordnance.shockwave(ev.pos, 16); break; // the sac bursts
@@ -953,6 +960,7 @@ export function* buildActors(sim, root, shade = null) {
       case 'jawsSlam': effects.debris(ev.pos, 10); ordnance.shockwave(ev.pos, 24); break;
       case 'emp': ordnance.emp(ev.pos, ev.radius); break;
       case 'arcBurst': ordnance.shockwave(ev.pos, ev.radius); effects.sparks(ev.pos, true, 'strong'); break; // your side ability's ring
+      case 'starwakeHome': for (const { prevPos, ship } of ships.values()) prevPos.copy(ship.flight.position); break; // everybody at once elsewhere: nobody is between
       case 'blink': // a phase blink leaves and lands, and is nowhere between
         effects.warpFlash(ev.from);
         effects.warpFlash(ev.to);
@@ -1178,6 +1186,7 @@ export function* buildActors(sim, root, shade = null) {
       drawStrikes();
       wreckage.update(dt, floor, sim.capitals, quality); // on a surface the chunks fall to the ground
       ordnance.sync(sim.ordnance, time);
+      heavyFire?.update(dt, time);
       cloud.sync(sim.cloud, time);
       spores.sync(sim.spores, time);
       bursts.sync(sim, poseOf, time);
@@ -1221,6 +1230,8 @@ export function* buildActors(sim, root, shade = null) {
     struck: wreckage.struck,
     /** Where ship `id` is drawn, or null. */
     endOf,
+    /** Your own engines' light taken up or down by `k` (Communion's breath). */
+    breathe(k) { breath = k; },
     soloPlayer() {
       const yours = yourOwn();
       for (const child of group.children) child.visible = yours.includes(child);
@@ -1237,6 +1248,7 @@ export function* buildActors(sim, root, shade = null) {
       convoy?.dispose();
       domes?.dispose();
       ordnance.dispose();
+      heavyFire?.dispose();
       trails.dispose();
       carbine.dispose();
       cloud.dispose();

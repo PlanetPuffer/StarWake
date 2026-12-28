@@ -184,14 +184,16 @@ export function createDeck(root) {
   return {
     /** The deck itself, the pips on its top edge, and the two homes in the line over it: the lock notice's and the kit notes'. */
     el: deck, pips, notice, kitNotes,
-    update(sim) {
+    /** `taken`: the words Communion has put in place of its own (taken.js). */
+    update(sim, taken = {}) {
       const p = sim.player;
       set(shield, p.dmg.shield, p.dmg.shieldMax, true);
       set(hull, p.dmg.hull + p.dmg.flesh, p.dmg.hullMax + p.dmg.fleshMax, true); // a Bloom pilot's flesh is hull that heals (see sides.js)
       set(boost, p.flight.boost, sim.playerParams.boostMax, false);
-      setText(shield.label, p.dmg.clung > 0 ? 'GLOW' : 'SHIELD'); // a Devilfish's, on you: it does not begin to come back
+      setText(shield.label, taken.shield ?? (p.dmg.clung > 0 ? 'GLOW' : 'SHIELD')); // a Devilfish's, on you: it does not begin to come back
       shield.row.classList.toggle('clung', p.dmg.clung > 0);
-      setText(hull.label, p.acid > 0 ? 'ACID' : 'HULL');
+      setText(hull.label, taken.hull ?? (p.acid > 0 ? 'ACID' : 'HULL'));
+      setText(boost.label, taken.boost ?? 'BOOST');
       hull.row.classList.toggle('acid', p.acid > 0);
       const d = darkMark(sim);
       setHidden(dark.row, !d);

@@ -1,5 +1,5 @@
 // Every sound the game makes once and lets go of (the held ones, the engine and its like, are in audio.js): your weapons
-// and powers (weapons.js), the fight round you (fight.js), what was silent (silent.js), the Storm Fort (storm.js), the Organ (organ.js), the Ghost (ghost.js), the Swarm (swarm.js), the Crescent (crescent.js), the great walkers (walker.js), the diving warship (diver.js), the Gate (gate.js), the dock (dock.js), ships coming and
+// and powers (weapons.js), the fight round you (fight.js), what was silent (silent.js), the Storm Fort (storm.js), the Organ (organ.js), Communion (communion.js), the Gate (gate.js), the Ghost (ghost.js), the Swarm (swarm.js), the Crescent (crescent.js), the great walkers (walker.js), the great weapons of a ground battle (groundwar.js), the diving warship (diver.js), the dock (dock.js), ships coming and
 // going and your jump (arrivals.js) and, here, the rest. Each:
 //   bus     which of the mix's buses it plays on (mix.js BUSES); one of `yours` that comes from someone else plays on `guns`
 //   takes   how many arguments of its own it has; the place it comes from (hearing.js) follows them, none being you
@@ -13,6 +13,7 @@
 // How loud each one is stands in sheet.js.
 import { TORN } from '../render/jumpbeats.js';
 import { ARRIVAL_SOUNDS } from './arrivals.js';
+import { COMMUNION_SOUNDS } from './communion.js';
 import { CRESCENT_SOUNDS } from './crescent.js';
 import { TAKEOFF_SOUNDS } from './takeoff.js';
 import { DOCK_SOUNDS } from './dock.js';
@@ -29,6 +30,7 @@ import { AIRFIELD_SOUNDS } from './airfield.js';
 import { TOWN_SOUNDS } from './town.js';
 import { DIVER_SOUNDS } from './diver.js';
 import { GATE_SOUNDS } from './gate.js';
+import { GROUNDWAR_SOUNDS } from './groundwar.js';
 import { WARDEN_SOUNDS } from './warden.js';
 import { POWER_SOUNDS, WEAPON_SOUNDS } from './weapons.js';
 
@@ -301,6 +303,7 @@ export const SOUNDS = Object.freeze({
   ...STORM_SOUNDS,
   ...DEVILFISH_SOUNDS,
   ...ORGAN_SOUNDS,
+  ...COMMUNION_SOUNDS,
   ...GHOST_SOUNDS,
   ...SWARM_SOUNDS,
   ...CRESCENT_SOUNDS,
@@ -309,6 +312,7 @@ export const SOUNDS = Object.freeze({
   ...DIVER_SOUNDS,
   ...GATE_SOUNDS,
   ...WARDEN_SOUNDS,
+  ...GROUNDWAR_SOUNDS,
   ...DOCK_SOUNDS,
   ...ARRIVAL_SOUNDS,
   ...TAKEOFF_SOUNDS,

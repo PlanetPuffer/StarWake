@@ -49,6 +49,7 @@ import { BROOD_SIZE } from '../sim/brood.js';
 import { MAX_WING } from '../sim/wing.js';
 import { createBlips, createLinks, createPlace, radarBlips, radarLinks, radarPlace } from './radarmodel.js';
 import { createRadar } from './radar.js';
+import { TAKEN_PLACE, createTaken, takenNow } from './taken.js';
 import { setAttr, setHidden, setText } from './write.js';
 import { SIDE_MARKS, markOf, sidesPresent } from './sidemarks.js';
 import { approachOf } from '../sim/landing.js';
@@ -717,7 +718,7 @@ const underMark = (e, sim) => (e.pilot ? [e.pilot.nemesis?.title.toUpperCase(), 
  * title, whom one is sworn to (story.js) and their terms with you (parley.js), or ''; at most PILOT_MARKS.
  */
 export function pilotMarks(sim) {
-  return sim.enemies.filter((e) => e.alive && e.pilot).slice(0, PILOT_MARKS).map((e) => {
+  return sim.enemies.filter((e) => e.alive && e.pilot && !e.hidden).slice(0, PILOT_MARKS).map((e) => {
     const { callsign, rival, sworn } = e.pilot, on = calledFrom(e, sim) ?? e.order?.on;
     return {
       ship: e, label: `${callsign}${rival ? ' ★' : ''}${on && on !== sworn?.name ? ` · ON ${on}` : ''}`,
@@ -1064,7 +1065,7 @@ export const RAID_MARKS = 6, LAUNCH_MARKS = 8;
  * it can never be again). A boss in several bodies reads hardened or sealed only when every live one is (each says so
  * for itself on the bracket).
  */
-export function bossBar(sim) {
+export function bossBar(sim, taken = null) {
   const b = sim.boss, c = sim.courier;
   if (sim.baseFight && sim.baseFight.over !== 'won') { // your base's tower
     const n = sim.baseFight.ships.ships.length; // the base's own ships are one count here, and no rows of yours
@@ -1080,6 +1081,10 @@ export function bossBar(sim) {
   }
   if (!b?.alive && sim.fort?.mode === 'fight') return { name: sim.fort.plan.name.toUpperCase(), hull: sim.fort.remains(), shield: 0, armored: false, hardened: false, sealed: 0, veiled: false, marks: [sim.fort.opensAt], fuse: null };
   if (!b?.alive && sim.diver?.mode === 'fight') return { name: sim.diver.plan.name.toUpperCase(), hull: sim.diver.left(), shield: 0, armored: false, hardened: false, sealed: 0, veiled: false, marks: [], fuse: null };
+  const star = sim.starwake?.foe;
+  if (!b?.alive && star?.alive && !sim.mission.done) { // the last duel's, under your own ship's name while Communion has it so
+    return { name: taken?.name ? SHIPS[sim.ship.id].name.toUpperCase() : 'THE STARWAKE', ours: taken?.name === true, hull: star.dmg.hull / star.dmg.hullMax, shield: 0, armored: false, hardened: star.dmg.staying.hard, sealed: 0, veiled: false, marks: [], fuse: null };
+  }
   if (!b?.alive) return null;
   const d = b.dmg, bodies = b.split?.bodies.filter((x) => x.alive), swarm = sim.swarm?.boss === b ? sim.swarm : null;
   return {
@@ -1685,6 +1690,8 @@ export function createHud(root) {
   const notice = noticeClock(NOTICE_SECONDS);
   const messages = createBoard();
   const kitShown = new Map();
+  const taken = createTaken();
+  let lessStrange = false;
   let drawn = -1, spoken = 0, debugLeft = 0, shownWidth = 0, shownHeight = 0, shownGoalEnds = -1, shownRoster = null;
 
   // The log, standing on the left column over the roster without widening it: turning points over news over the pilots' voices.
@@ -1868,6 +1875,8 @@ export function createHud(root) {
       deck.used();
       if (id === 'scanner') restart(scanRing, 'sweep');
     },
+    /** "Strange sights" (settings): with `less`, Communion takes nothing of this display. */
+    setStrange(less) { lessStrange = less; },
     /** The light the jump between sectors goes through, over the whole screen, `level` 0 (none) to 1 (covered); `calm`: a dark veil in its place. */
     setJumpLight(level, calm) {
       jumpLight.style.opacity = level.toFixed(3);
@@ -1891,7 +1900,8 @@ export function createHud(root) {
       const width = window.innerWidth, height = window.innerHeight;
       setAttr(overlay, 'viewBox', `0 0 ${width} ${height}`);
       const p = sim.player;
-      deck.update(sim);
+      takenNow(sim.starwake?.road.communion ?? null, lessStrange, taken);
+      deck.update(sim, taken);
       edgeAt.boxes = panels.boxes;
       names.length = 0;
       setText(sector, runLabel(sim));
@@ -1903,7 +1913,7 @@ export function createHud(root) {
       else if (p.alive) next = nextPart(foe, p.flight.position, next);
       const nextUp = next?.alive ? next : null;
       const job = nextUp && nextJob(nextUp);
-      setText(phase, phaseLabel(sim, battle, raid, nextUp, job));
+      setText(phase, taken.name ? TAKEN_PLACE : phaseLabel(sim, battle, raid, nextUp, job));
       const steps = sim.landing ? groundSteps(sim) : raidSteps(raid ?? job, sim.finisher);
       setHidden(stepsEl, steps.length === 0);
       stepEls.forEach((ui, i) => {
@@ -1930,7 +1940,7 @@ export function createHud(root) {
       setText(broadsideWarnEl, broadsideWarning(sim));
       setText(latchWarnEl, p.alive ? latchWarning(sim) : '');
       setText(fpsEl, `${Math.round(fps)} FPS`);
-      const bar = bossBar(sim);
+      const bar = bossBar(sim, taken);
       setHidden(bossEl, bar === null);
       if (bar) {
         if (!bossMarks) bossMarks = bar.marks.map((m) => { const k = el('i', 'boss-mark', bossTrack); k.style.left = `${m * 100}%`; return k; });
@@ -2012,7 +2022,7 @@ export function createHud(root) {
       // range, ground guns and hidden ones too, and a ring while it is in view.
       const me = view.poseOf(p);
       radar.place(radarPlace(sim, me, place));
-      radar.update(blips, radarBlips(sim, me, incoming, blips), sidesPresent(sim), p.side, links, radarLinks(sim, me, links));
+      radar.update(blips, radarBlips(sim, me, incoming, blips, taken), sidesPresent(sim), p.side, links, radarLinks(sim, me, links), taken.named);
       const scanning = sim.scan > 0 && p.alive, warned = sim.aid?.warned?.ship ?? null;
       const { enemies } = sim, arrowed = enemies.length + (swarming(sim) ? 1 : 0); // a Swarm's middle too, no ship of its own
       let shown = 0, scanned = 0;

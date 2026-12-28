@@ -15,7 +15,7 @@ export const SHAPES = Object.freeze({
 /** …and a shield vehicle's: its tank close behind its wall. */
 const BEHIND_WALL = [[0, 0], [40, 9]], ALONE = 40;  // (with no tank left to shelter it stays this far behind the foremost of anyone's)
 const LOOSE = [0.9, 1.3], OFF = 6;                 // a shape is drawn so much wider or closer, and each of it stands this far off its place
-const TRAILS = Object.freeze({ flaktank: 35, rack: 65, siegegun: 105 }); // these stand so much further back than their shape has them
+const TRAILS = Object.freeze({ flaktank: 35, rack: 65, greatrockets: 85, siegegun: 105 }); // these stand so much further back than their shape has them
 const FLANK = Object.freeze({ odds: 0.3, from: 280, till: 130, wide: 70 }); // so many go round: out at the edge from so far before the front till so far past it, on the strip's wide side so much further out
 const BENDS = 190, SWAY = 62;                      // a way bends every so often, by so much at the most
 const FACES = [0.75, 35];                          // so many are sent to face a squad of theirs, so far aside of it at the most: the fight is in knots too
@@ -26,6 +26,7 @@ const RUSH = Object.freeze({ speed: 2, takes: [3, 6.5], late: 1.1, joins: 0.35 }
 const YIELDS = Object.freeze({ odds: 0.4, near: 105, takes: [5, 9] }); // a squad that has them so near gives ground now and then instead, its guns on them, for so long (s)
 const HOLDS = [5, 13], STOPS = 2.2;                // s between two pushes, and in which each stops for it
 const FIGHTS = 190, SITS = [5, 12];                // …and one that comes to a scrape with any of theirs this near fights from it for so long (s)
+const CLOSES = 125;                                // an arc gun goes on alone while the others hold, till one of theirs is this near: it reaches no further than 160
 const COVER = 75;                                  // one that is to stop goes on to a scrape on its way this near
 const SEES = 230;                                  // a squad is in the fight with one of theirs this far ahead
 const STAND_OFF = Object.freeze({ vehicle: 75, stand: 95 }), ABREAST = 260; // it goes no nearer than this, along the strip, to any of theirs that is not further aside than that, or to a stand it shoots at
@@ -231,6 +232,7 @@ export function createSquads({ field, armies, rng, on }) {
     if (trails) return off > STATION.off || war.u > a.fore - trails * 0.5 ? halts(v) : moves(v, off < -STATION.off ? times * STATION.quick : times);
     if (squad.shelter?.ship.alive && squad.shelter !== v && off > 0) return halts(v); // (it keeps behind the wall)
     if (squad.order === 'hold') {
+      if (v.kind === 'arcgun' && foeAhead(a, v) > CLOSES) return moves(v, Math.max(times, STATION.quick));
       if (war.late <= 0 && !(s && s.along - war.u < COVER && s.along - war.u > 1)) return halts(v);
     } else if (squad.order === 'rush') {
       if (war.late > 0) return halts(v);

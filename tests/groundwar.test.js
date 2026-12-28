@@ -181,7 +181,8 @@ test('your army\'s fire passes you and yours by, and yours passes them', () => {
   const hull = () => sim.player.dmg.hull + sim.player.dmg.shield, [mine, theirs] = sim.groundFight.armies, [gun] = theirs.driven.list;
   raze(sim, [...theirs.driven.list.map((v) => v.ship), ...sim.groundFight.places.flatMap((p) => (p.side === theirs.side ? [p.gun, p.bunker] : []))]);
   theirs.next = Infinity;
-  const v = mine.driven.list[0], p = v.ship.flight.position;
+  const v = mine.driven.list.find((o) => o.kind === 'tank'), p = v.ship.flight.position;
+  sim.walls.length = 0; // (one of yours would stop it)
   sim.player.flight.position.copy(p).y += 12;
   /** A round of `of`'s goes through where you are: what it cost you. */
   const through = (of) => {

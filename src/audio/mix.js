@@ -25,6 +25,8 @@ export const DUCKS = Object.freeze({
   hail: { music: 0.5, guns: 0.4, blasts: 0.6, after: 0.4 },               // a rival's hail, a call for help
   hush: { music: 0.45, after: 0.8 },                                      // a Ghost in the dark, its hum to be heard
   big: { music: 0.5, guns: 0.3, hits: 0.4, yours: 0.7, after: 0.6 },      // a capital arriving or breaking up
+  held: { music: 0.25, guns: 0.7, hits: 0.7, after: 2.5 },                // Communion's sky opening: what is left is far off
+  stilled: { music: 0, guns: 0, hits: 0, blasts: 0, yours: 0, after: 1.2 }, // its light: nothing but the one chord
   light: { music: 0, guns: 0, hits: 0, blasts: 0, yours: 0, after: 0.35 }, // the white of your own jump
 });
 
@@ -33,6 +35,7 @@ const SIDE = 0.8;                            // the most a sound sits to one sid
 // A sound plays from the nearest of these places, and all sounds there share its filter and its panner: a pair for every
 // shot was nearly half of what a fleet battle cost the audio thread.
 const SIDES = 5, DEPTHS = 4;
+const BEHIND = 520, OPEN = 20000; // Hz: what comes through a wall (muffle), and all of it
 const EVEN = Math.SQRT2; // a panner's middle is 3 dB under the same sound unpanned: this takes it back
 const TURN = 0.015; // seconds a volume takes to turn, so it does not click
 const SPENT = 0.1; // seconds after a sound's end that its last fade is surely out
@@ -99,7 +102,7 @@ export function createMix(ctx, destination) {
       send.gain.value = b.room;
       duck.connect(send).connect(room);
     }
-    buses[name] = { input, heard: b.level, duck: duck.gain, cap: b.cap, places: new Map(), playing: [], downs: [], back: 0 };
+    buses[name] = { input, heard: b.level, out: duck, wall: null, dull: false, duck: duck.gain, cap: b.cap, places: new Map(), playing: [], downs: [], back: 0 };
   }
 
   /** The place of `bus` nearest to `side` and `near`, made the first time a sound comes from there. */
@@ -172,12 +175,33 @@ export function createMix(ctx, destination) {
       g.connect(here ? bus.input : placeOf(bus, near, side));
       return g;
     },
+    /** What is on bus `name` is heard as from behind a wall, or, not `on`, plainly again. The wall stands from the first time it is asked for. Asked every frame. */
+    muffle(name, on, t) {
+      const bus = buses[name];
+      if (bus.dull === on) return;
+      bus.dull = on;
+      if (!bus.wall) {
+        bus.wall = ctx.createBiquadFilter();
+        bus.wall.type = 'lowpass';
+        bus.wall.Q.value = -3;
+        bus.wall.frequency.value = OPEN;
+        bus.input.disconnect();
+        bus.input.connect(bus.wall).connect(bus.out);
+      }
+      bus.wall.frequency.setTargetAtTime(on ? BEHIND : OPEN, t, on ? 0.8 : 0.05);
+    },
     /** What plays `of` one that is gone, by its id, ends at `t`. */
     cut(of, t) {
-      for (const bus of Object.values(buses)) for (const sound of bus.playing.filter((s) => s.of === of)) end(bus, sound, t);
+      for (const bus of Object.values(buses)) {
+        for (const sound of bus.playing.filter((s) => s.of === of)) end(bus, sound, t);
+        if (!bus.downs.some((d) => d.of === of)) continue; // and what gave way to it comes back
+        const at = Math.min(1, ...bus.downs.filter((d) => d.from < t && t <= d.until).map((d) => d.to));
+        bus.downs = bus.downs.filter((d) => d.of !== of);
+        turn(bus, t, at);
+      }
     },
-    /** Turn down what gives way to `kind` (see DUCKS) from `t` for `dur`. */
-    duck(kind, t, dur) {
+    /** Turn down what gives way to `kind` (see DUCKS) from `t` for `dur`, or till what is `of` that is cut. */
+    duck(kind, t, dur, of = null) {
       const { after, ...shares } = DUCKS[kind], now = ctx.currentTime;
       for (const [name, to] of Object.entries(shares)) {
         const bus = buses[name];
@@ -185,7 +209,7 @@ export function createMix(ctx, destination) {
         const at = Math.min(1, ...bus.downs.filter((d) => d.from < now).map((d) => d.to));
         const same = bus.downs.find((d) => d.kind === kind && d.from <= t && t <= d.until);
         if (same) same.until = Math.max(same.until, t + dur);
-        else bus.downs.push({ kind, to, after, from: t, until: t + dur });
+        else bus.downs.push({ kind, of, to, after, from: t, until: t + dur });
         turn(bus, now, at);
       }
     },
