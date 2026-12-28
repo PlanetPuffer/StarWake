@@ -2,7 +2,7 @@
 // drawn again, and the land kept from one view of the hangar to the next.
 import { onPier, portAt, portPlan } from '../src/gen/baseport.js';
 import { berthOf } from '../src/gen/baseberths.js';
-import { berthsIn, createParked, parkedIn } from '../src/render/base/parked.js';
+import { atHome, berthsIn, createParked, parkedIn } from '../src/render/base/parked.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -214,7 +214,9 @@ test('at levels II to IV its guns are the game\'s own from near and plain shapes
   for (const g of POST_GUNS) assert.ok(!over(g.at, g.up + 2), `through its ${g.id}`);
   const posts = Object.fromEntries(OUTPOSTS.map(({ id }, i) => [id, { level: i + 1 }]));
   assert.deepEqual(parkedIn({ ships: [], posts }).map((s) => [s.i, s.ship, s.level]), [[padOf('east', 0), 'interceptor', 1], [padOf('south', 0), 'interceptor', 2], [padOf('south', 1), 'gunship', 2]]);
-  assert.equal(parkedIn({ ships: [], posts: { west: { level: 4, broken: true } } }).length, 1);
+  const lost = { ships: [], posts: { west: { level: 4, broken: true } } };
+  assert.deepEqual(parkedIn(lost), parkedIn({ ships: [], posts: { west: { level: 4 } } }), 'no ship is made anew for a hit');
+  assert.deepEqual(atHome(lost), { [padOf('west', 0)]: true, [padOf('west', 1)]: false });
 });
 
 test('the lamps of an outpost\'s strip run while its shield is to be had, stand still else, and are out where it is burnt or not there', () => {

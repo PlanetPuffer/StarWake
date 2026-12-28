@@ -34,7 +34,7 @@ export const KEEPS = 500;
 const BY_TOWER = Object.freeze({ x: 0, z: 0, r: KEEPS });
 /**
  * An outpost's ships: what each of its levels has, `[ship, at what level]`, each on its pad; how many of all four outposts' fly at once; and how far from its outpost
- * one still goes for a foe: its own landing grounds, and never the air over the town.
+ * one still goes for a foe: the air round its own hill, never that over a landing ground or the town.
  */
 export const POST_SHIPS = Object.freeze([[], [], [], [['interceptor', 1]], [['interceptor', 2], ['gunship', 2]]]), POST_UP = 4, POST_KEEPS = 450;
 /** One rises off its pad: s its engines run first, then till it is so high over it, then till it is under way, so far out, so much higher and so fast. */
@@ -169,6 +169,7 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
  /** The outposts' ships, in the order they go up: `n`, the pad; `at` as for the base's own, 'stands', 'sent', 'up' or 'gone'. */
   const theirs = OUTPOSTS.flatMap((o, i) => POST_SHIPS[postLeft(base, o.id)].map(([ship, level], n) => ({ i, n, o, ship, level, at: 'stands', w: null, way: null, t: 0 })));
   for (const { o, n } of theirs) stands[padOf(o.id, n)] = true;
+  let looked = 0; // …how much had broken as their pads were last looked at
   let line = null; // …those that wait for their turn, once the first dropship has set out
   /** What sets out from its pad: straight up, then along its outpost's strip and off the hill. */
   function rise(o) {
@@ -185,10 +186,12 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
   /** The outposts' ships: the first dropship on its way, they rise, one from each, the nearest to where that lands first, then the second ones, till POST_UP fly; as one falls the next goes up. */
   function stepTheirs(ground, over) {
     if (theirs.length === 0) return;
+    const hit = broken.length !== looked;
     let up = 0;
+    looked = broken.length;
     for (const o of theirs) {
       if (o.w && !o.w.alive) Object.assign(o, { at: 'gone', w: null });
-      if (o.at === 'stands' && o.n >= POST_SHIPS[postLeft(base, o.o.id, broken)].length) { // burnt on its pad, with its level
+      if (hit && o.at === 'stands' && o.n >= POST_SHIPS[postLeft(base, o.o.id, broken)].length) { // burnt on its pad, with its level
         o.at = 'gone';
         stands[padOf(o.o.id, o.n)] = false;
         changed++;
@@ -200,7 +203,12 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
       line = theirs.toSorted((a, b) => a.n - b.n || off(a) - off(b));
     }
     if (over || !line) return;
-    for (line = line.filter((o) => o.at === 'stands'); up < POST_UP && line.length > 0; up++) rise(line.shift());
+    while (up < POST_UP && line.length > 0) {
+      const o = line.shift();
+      if (o.at !== 'stands') continue;
+      rise(o);
+      up++;
+    }
   }
   /** `o` stands at its berth again, to be mended. */
   function park(o) {

@@ -33,7 +33,7 @@ import { createHours } from './base/hours.js';
 import { LAMPS, burn, createNoise, skinMaterial } from './base/skin.js';
 import { createDome, createSmoke } from './base/smoke.js';
 import { createMist, createSky } from './base/sky.js';
-import { berthsIn, createParked, parkedIn } from './base/parked.js';
+import { atHome, berthsIn, createParked, parkedIn } from './base/parked.js';
 import { buildShipMesh } from './ships.js';
 import { inOneGo } from '../core/steps.js';
 import { newBase, sceneOf } from '../sim/base.js';
@@ -235,17 +235,16 @@ export function* buildBase(gfx, clock) {
       works.add(gun);
       yield;
     }
-    const berths = JSON.stringify(parkedIn(state));
+    const berths = JSON.stringify(parkedIn(state)), here = state.fight && stood ? stood : atHome(state); // (those that fly are not drawn at their berths too)
     if (berths !== parked?.of) {
       const made = yield* createParked(state);
       clear(own);
       own.clear();
       parked = { ...made, of: berths };
-      if (state.fight && stood) parked.only(stood); // (those that fly are not drawn at their berths too)
+      parked.only(here);
       if (parked.meshes.length) own.add(...parked.meshes);
       yield;
-    }
-    else parked.only();
+    } else parked.only(here);
     if (state.shields) for (const { id, x, z } of SPOTS) if (state.spots[id]?.id === 'generator' && !state.spots[id].broken) works.add(createDome([x, LEVEL, z], DOME_REACH));
   }
 

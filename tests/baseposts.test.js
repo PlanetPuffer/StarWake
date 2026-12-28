@@ -327,6 +327,8 @@ test('its guns sleep, no part of the fight, till an enemy flies near, and each h
   const e = foeAt(sim, near(o, 200, 160)), shot = new Set();
   const hits = fly(sim, 14, { each: () => { e.flight.position.copy(near(o, 200, 160)); for (const { ship } of postGuns.awake) { assert.ok(ship.ai.quarry === null || ship.ai.quarry === e); if (ship.ai.quarry) shot.add(ship.id); } } }).filter((ev) => ev.type === 'hit' && ev.targetId === e.id);
   assert.equal(postGuns.awake.length, 4, 'that outpost\'s alone');
+  const blips = [];
+  assert.equal(blips.slice(0, radarBlips(sim, { position: near(o, 0, 60), quaternion: sim.player.flight.quaternion }, [], blips)).filter((b) => b.shape === 'square').length, 0, 'no square comes and goes on the radar with them');
   assert.equal(shot.size, 4);
   assert.ok(e.dmg.hull + e.dmg.shield < 1e7 + e.dmg.shieldMax - 20, `they hurt it (${hits.length})`);
   assert.equal(tank.dmg.hull, tank.dmg.hullMax);
@@ -414,7 +416,8 @@ test('its ships go for nobody past 450 of their outpost, so for none over the to
   const [w] = (fly(sim, 9, { each: () => e.flight.position.copy(near(o, 300, 120)) }), ofPosts(sim));
   assert.equal(w.mind.foe, e);
   assert.ok(e.dmg.hull < 1e7 || e.dmg.shield < e.dmg.shieldMax);
-  fly(sim, 12, { each: () => { e.flight.position.set(-250, 420, 0); assert.notEqual(sim.time > 9.1 && w.mind.foe, e); } });
+  const beyond = near(o, 520, 160);
+  fly(sim, 12, { each: () => { e.flight.position.copy(beyond); assert.notEqual(sim.time > 9.1 && w.mind.foe, e); } });
   fly(sim, 20, { each: () => { e.flight.position.set(-250, 420, 0); assert.equal(w.mind.foe, null); assert.ok(Math.hypot(w.flight.position.x - o.x, w.flight.position.z - o.z) < 480); } });
-  for (const { x, z } of [...OUTPOSTS]) assert.ok(Math.hypot(x, z) - POST_KEEPS > 370, 'the town is out of their reach');
+  for (const p of OUTPOSTS) for (const g of LANDINGS) assert.ok(Math.hypot(p.x - g.x, p.z - g.z) > POST_KEEPS + 50, `${g.id} is out of reach of the ${p.id}`);
 });

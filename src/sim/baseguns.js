@@ -293,7 +293,8 @@ export function createPostGuns({ sim, stand, growth, down }, { base, broken, tow
   }) })).filter(({ guns }) => guns.length > 0);
   const all = new Set(posts.flatMap(({ guns }) => guns.map(({ ship }) => ship))), ids = new Set([...all].map((s) => s.id));
   if (all.size > 0) sim.enemies.splice(0, sim.enemies.length, ...sim.enemies.filter((e) => !all.has(e)));
-  let due = 0, turn = 0, looks = 0;
+  let due = 0, turn = 0, looks = 0, next = 0, up = []; // (up: the guns awake, each with those of its outpost)
+  const roused = () => { up = posts.flatMap((p) => (p.awake ? p.guns.map(({ ship }) => ({ ship, p })) : [])); };
 
   function wake(p, yes) {
     if (p.awake === yes) return;
@@ -303,6 +304,7 @@ export function createPostGuns({ sim, stand, growth, down }, { base, broken, tow
       if (yes) sim.enemies.push(ship);
       else sim.enemies.splice(sim.enemies.indexOf(ship), 1);
     }
+    roused();
   }
   const near = ({ o }) => sim.enemies.some((e) => e.alive && !e.friendly && !e.grounded && Math.hypot(e.flight.position.x - o.x, e.flight.position.z - o.z) < WAKES.within);
 
@@ -319,6 +321,7 @@ export function createPostGuns({ sim, stand, growth, down }, { base, broken, tow
       wake(p, true);
       for (const { ship } of p.guns.filter(({ from }) => from > left)) down(ship);
       p.guns = p.guns.filter(({ from }) => from <= left);
+      roused();
     },
     step(dt) {
       if (posts.length === 0) return;
@@ -326,7 +329,10 @@ export function createPostGuns({ sim, stand, growth, down }, { base, broken, tow
         const p = posts[turn++ % posts.length];
         wake(p, near(p));
       }
-      for (due += dt / LOOK; due >= 1; due--) for (const p of posts) if (p.awake) for (const { ship } of p.guns) ship.ai.quarry = foeOf(ship, sim, { guns: p.guns, tower: tower() });
+      for (due = Math.min(up.length, due + (up.length * dt) / LOOK); due >= 1; due--) { // (each in its turn, as the base's own)
+        const { ship, p } = up[next++ % up.length];
+        ship.ai.quarry = foeOf(ship, sim, { guns: p.guns, tower: tower() });
+      }
     },
   };
 }
