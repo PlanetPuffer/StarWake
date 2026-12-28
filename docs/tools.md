@@ -431,4 +431,4 @@ whole. Each tool's own header says more.
   the step timed here and there in turn beside the prism's fight, for a change meant to make it cheaper, or with `--whole <n> [--guns flak] [--size siege]` whole attacks on your base, in seconds a fight (see that file).
   The times are for GitHub (`npm run remote -- stepcost`) or a quiet machine; run `simtrace.mjs` first.
 - `scripts/restack.sh <worktree> <squash commit>`: for a branch stacked on a PR since squashed into main, merges main
-  in without the false clashes (see that file).
+  in without the false clashes (see that file). `scripts/land.sh A B` needs none: it takes a whole stack in one run.

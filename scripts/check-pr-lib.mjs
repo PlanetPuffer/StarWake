@@ -121,6 +121,9 @@ const COMMENT = /^\s*(\/\/|\/?\*|$)/;
 /** Whether the `changes` (see parseDiff) change how a planet's surface is laid out. */
 export const laysOutSurface = (changes) => changes.some((c) => !COMMENT.test(c.text) && (LAYOUT.test(c.file) || (c.file === 'src/sim/world.js' && PLACES.test(c.text))));
 
+/** The tests that draw every kit ship, for a change (of the files `changed`) to the kit or to how it is drawn: run however long they take, as a landing (#636) was lost on them. */
+export const kitTests = (changed) => (changed.some((f) => /^src\/(gen\/shipkit\/.*|render\/kitship)\.js$/.test(f)) ? ['tests/kitgame.test.js', 'tests/kitgpu.test.js'] : []);
+
 /** What source that makes a planet's surface says: a sim asked for one (or a run's planet leg), or its ground built. */
 const MAKES = /\bsurface\s*:\s*(\{|\w+\s*[?&|,}])|[{,]\s*surface\s*[,}]|\bstage:\s*'surface'|\bplanet:\s*true|\bcreate\w*Terrain\(|\bplanSurface\(|\bbuildBase\(|\bstageShow\b/;
 const bare = (source) => source.replace(/^\s*(\/\/|\/?\*).*$|\s\/\/ .*$/gm, '');
@@ -168,17 +171,17 @@ export function surfaceTests(sources) {
  * The tests to run for a change, in order: of the changed test files (`changedTests`) and those of `sources` (`{path: text}`)
  * that import a changed file, first the short ones (as in the quick step), then the changed, then the nearest: a changed file
  * counts for less the more tests import it. Those that `times` puts over RELATED_SECONDS, the curves and the timing tests
- * are only named (`slow`).
+ * are only named (`slow`), but not those of `always`, which run before the others.
  */
-export function relatedTests(sources, changed, changedTests, times, surface = []) {
+export function relatedTests(sources, changed, changedTests, times, surface = [], always = []) {
   const importers = Object.entries(sources).filter(([f]) => !changedTests.includes(f))
     .map(([f, text]) => ({ f, hits: new Set(imports(text, posix.dirname(f)).filter((i) => changed.includes(i))) })).filter((t) => t.hits.size);
   const near = ({ hits }) => [...hits].reduce((sum, i) => sum + 1 / importers.filter((t) => t.hits.has(i)).length, 0);
   const short = (f) => f in times && lengthOf(times[f]) < QUICK_SECONDS;
-  const nearness = new Map([...surface.map((f) => [f, 0]), ...importers.map((t) => [t.f, near(t)]), ...changedTests.map((f) => [f, Infinity])]);
-  const must = (f) => surface.includes(f); // all of them run, however long that takes: so before the others
+  const nearness = new Map([...[...surface, ...always].map((f) => [f, 0]), ...importers.map((t) => [t.f, near(t)]), ...changedTests.map((f) => [f, Infinity])]);
+  const must = (f) => surface.includes(f) || always.includes(f); // all of them run, however long that takes: so before the others
   const found = [...nearness].sort(([a, x], [b, y]) => must(b) - must(a) || short(b) - short(a) || (x === y ? a.localeCompare(b) : y - x)).map(([f]) => f);
-  const slow = found.filter((f) => isSlow(f) || (f in times && lengthOf(times[f]) > RELATED_SECONDS));
+  const slow = found.filter((f) => !always.includes(f) && (isSlow(f) || (f in times && lengthOf(times[f]) > RELATED_SECONDS)));
   return { run: found.filter((f) => !slow.includes(f)), slow };
 }
 

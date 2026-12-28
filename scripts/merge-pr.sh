@@ -2,7 +2,8 @@
 # Merges a build's PR and tidies up after it. It never decides to merge: the owner, or the coordinating session on the
 # owner's say, runs it. Run from any checkout of the repository.
 #
-#   scripts/merge-pr.sh <n> [title] [--dry]      --dry checks and says what it would do, changing nothing
+#   scripts/merge-pr.sh <n> [title] [--dry] [--head=<commit>]      --dry checks and says what it would do, changing nothing;
+#                                                                  --head refuses unless the PR is at that commit
 #
 # The squash's subject is the title given, else the PR's, without a leading "DO NOT MERGE", "WIP" or "Draft".
 #
@@ -32,16 +33,17 @@ clean_title() {
 }
 
 main() {
-  local dry='' title='' a
+  local dry='' title='' want='' a
   n=''
   for a in "$@"; do
     case "$a" in
       --dry) dry=1 ;;
+      --head=*) want="${a#--head=}" ;;
       -*) refuse "unknown option $a" ;;
       *) if [ -z "$n" ]; then n="$a"; elif [ -z "$title" ]; then title="$a"; else refuse 'too many arguments (quote the title)'; fi ;;
     esac
   done
-  [[ "$n" =~ ^[0-9]+$ ]] || refuse 'usage: scripts/merge-pr.sh <n> [title] [--dry]'
+  [[ "$n" =~ ^[0-9]+$ ]] || refuse 'usage: scripts/merge-pr.sh <n> [title] [--dry] [--head=<commit>]'
 
   local root state mergeable branch oid base tree on
   root="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
@@ -49,6 +51,7 @@ main() {
   token="$(gh auth token --user PlanetPuffer)" || refuse 'no gh token for PlanetPuffer'
   IFS=$'\t' read -r state mergeable branch oid base < <(pr_fields) || refuse "cannot read PR #$n"
   [ "$state" = OPEN ] || refuse "PR #$n is $state, not OPEN"
+  [ -z "$want" ] || [ "$oid" = "$want" ] || refuse "PR #$n is at ${oid:0:7}, not ${want:0:7}: it has moved on"
   [ "$mergeable" = MERGEABLE ] || refuse "PR #$n is $mergeable, not MERGEABLE (UNKNOWN: GitHub is still working it out; try again)"
   [ "$base" = main ] || refuse "PR #$n is into $base, not main"
   on="$(git rev-parse --abbrev-ref HEAD)"

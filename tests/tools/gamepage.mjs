@@ -299,18 +299,23 @@ const ARSENAL = (n) => SPACE('belt', 12, `{
     }
   }`);
 
-/** Page code: the last duel (src/sim/starwakefight.js) 24 s in, both your noses on each other, its wake all round you. */
-const DUEL = `if (!sw.jumpToSector(9, { planet: false, twist: null, battle: null, boss: null, capital: null, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'starwake', wing: 0 }, sectorSeed: 5 })) throw new Error('no duel');
+/** Page code: the last duel (src/sim/starwakefight.js), one with `boss` (page code) in its windows if that is given, 24 s in, both your noses on each other, its wake all round you. */
+const DUEL_WITH = (boss) => `for (let sectorSeed = 5; ; sectorSeed++) {
+    if (!sw.jumpToSector(9, { planet: false, twist: null, battle: null, boss: null, capital: null, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'starwake', wing: 0 }, sectorSeed })) throw new Error('no duel');
+    if (!${boss} || sw.sim.starwake.road.windows.includes(${boss})) break;
+  }
   sw.settleJump();
   sw.sim.invincible = true;
   for (let i = 0; i < 24 * 30; i++) { const f = sw.sim.player.flight; f.throttle = 0.5; f.quaternion.setFromUnitVectors(f.position.clone().set(0, 0, -1), sw.sim.starwake.foe.flight.position.clone().sub(f.position).normalize()); sw.aim.reset(f.quaternion); sw.advance(1 / 30); }`;
-/** The end of the road (src/sim/starwakerounds.js) with all of it at once: the trail of a whole round, your violet self beside it, and `what` begun and `t` s on, before you. */
-const ROUND = (what, k, t) => `${DUEL}
+const DUEL = DUEL_WITH(null);
+/** The end of the road (src/sim/starwakerounds.js) with all of it at once: the trail of a whole round, your violet self beside it, and `what` begun and `t` s on, before you; `boss` in the window it opens. */
+const ROUND = (what, k, t, boss = null) => `${DUEL_WITH(boss && `'${boss}'`)}
+  if ('${boss}' !== 'null') sw.sim.starwake.road.windows.sort((a) => (a === '${boss}' ? -1 : 1));
   { const { sim } = sw, star = sim.starwake, { road, foe } = star, f = sim.player.flight; foe.dmg.hull = 0.45 * foe.dmg.hullMax; sim.invincible = true;
     const on = (s) => { for (let i = 0; i < s * 60; i++) { f.throttle = 0.5; f.quaternion.setFromUnitVectors(f.position.clone().set(0, 0, -1), foe.flight.position.clone().sub(f.position).normalize()); sw.advance(1 / 60); } };
     on(1); const { step } = road; road.step = () => null; on(50); Object.assign(road.again, { mode: 'gathers', t: 0, chase: 2 }); on(2.2); if (!road.twin) throw new Error('no violet ship');
     road.round = ${k}; road.breath.end(); road.stars.end(); const n = f.position.clone().set(0, 0, -1).applyQuaternion(f.quaternion), q = f.quaternion.clone(); foe.flight.position.copy(f.position).addScaledVector(n, 130); road.begin('${what}', f);
-    for (let i = 0; i < ${t} * 60; i++) { f.throttle = 0.5; f.quaternion.copy(q); road.twin.flight.position.copy(f.position).addScaledVector(n, 60); sw.advance(1 / 60); } if (!(road.breath.busy || road.stars.busy || road.warm.on)) throw new Error('over'); road.step = step; }`;
+    for (let i = 0; i < ${t} * 60; i++) { f.throttle = 0.5; f.quaternion.copy(q); if ('${boss}' !== 'null') sw.aim.reset(q); road.twin.flight.position.copy(f.position).addScaledVector(n, 60); sw.advance(1 / 60); } if (!(road.breath.busy || road.stars.busy || road.warm.on)) throw new Error('over'); road.step = step; }`;
 /** Communion (src/sim/starwakecommunion.js), `t` s in, you looking at its great eye, `turned` from it (radians); struck at each of `hits` s. */
 const COMMUNES = (t, hits = [], turned = 0) => `${DUEL}
   { const { sim } = sw, { road, foe } = sim.starwake, f = sim.player.flight, c = road.communion; foe.dmg.hull = 0.28 * foe.dmg.hullMax; road.step = () => null; road.end(); road.now = 'communion'; road.round = 2; c.begin(); foe.hidden = true;
@@ -426,6 +431,10 @@ export const SCENES = {
   starwakeduel: DUEL, // the Starwake against you alone, close, its wake burning round you
   starwakebreath: ROUND('breath', 4, 3.1), // the end of its road: the trail of a whole round, your violet self, its last breath hanging inside a constellation, its lines burning
   starwakewarm: ROUND('warm', 1, 5), // …and the cold closed in, you in the warmth about it
+  windoworgan: ROUND('opens', 4, 4.2, 'organ'), // …and the window (src/render/starwakewindow.js), each of its bosses in it as it fires
+  windowmaelstrom: ROUND('opens', 4, 4.2, 'maelstrom'),
+  windowdreadnought: ROUND('opens', 4, 4.8, 'dreadnought'),
+  windowshut: `${ROUND('opens', 4, 4.2, 'organ')} sw.sim.starwake.road.stars.end(); sw.advance(1 / 60);`, // …and the same without it, for what it adds
   communionsky: COMMUNES(12.9), // Communion's sky (src/render/starwakesky.js) all open, filling the screen, the great eye before you
   communionside: COMMUNES(12.9, [], 1.2), // …and from aside, its largest eyes
   communionplates: COMMUNES(17, [], 0.9), // …and the many, with your display's words and the plates over your wings
