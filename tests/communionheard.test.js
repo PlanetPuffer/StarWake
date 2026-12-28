@@ -58,13 +58,17 @@ test('the third hit cuts every voice; for a second and a half there is nothing, 
   assert.equal(of(heardThrough([]), 'communionLight').length, 1, 'left alone it ends the same way');
 });
 
-test('left in the middle of the light, its chord ends and nothing is held down after it', () => {
-  const cuts = [], ear = createCommunionEar({ cut: (of) => cuts.push(of), communionLight() {}, setMuffled() {} });
-  ear.told({ type: 'starwakeCommunion', what: 'light' });
-  ear.listen({ player: { alive: true }, starwake: { road: { communion: { on: true, mode: 'light', v: 30, hits: 3 } } } });
-  assert.equal(cuts.length, 1);
-  for (let i = 0; i < 2; i++) ear.listen({ player: { alive: true } }); // another flight
-  assert.deepEqual(cuts, ['communion', 'communion']);
+test('left in the middle, as the sky opens or in the light, what sounds of it ends and nothing is held down after it', () => {
+  for (const light of [false, true]) {
+    const cuts = [], ofIt = [], ear = createCommunionEar({ cut: (of) => cuts.push(of), communionOpens: ({ of }) => ofIt.push(of), communionLight: ({ of }) => ofIt.push(of), setMuffled() {} });
+    ear.told({ type: 'starwakeCommunion', what: 'opens' });
+    if (light) ear.told({ type: 'starwakeCommunion', what: 'light' });
+    ear.listen({ player: { alive: true }, starwake: { road: { communion: { on: true, mode: light ? 'light' : 'turn', v: 1, hits: 0 } } } });
+    cuts.length = 0;
+    for (let i = 0; i < 2; i++) ear.listen({ player: { alive: true } }); // another flight
+    assert.deepEqual(cuts, ['communion']);
+    assert.ok(ofIt.every((of) => of === 'communion'));
+  }
 });
 
 test('every friend on the radar has a name to be said, in their order', () => assert.deepEqual(Object.keys(SAID), [...FRIENDS]));
