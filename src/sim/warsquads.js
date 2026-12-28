@@ -170,6 +170,13 @@ export function createSquads({ field, armies, rng, on }) {
     return true;
   }
 
+  /** Whether one of its squad backs off from a barred way, close by: then whoever trails goes back too, or they could not. */
+  function comeBack(v) {
+    const { all } = v.war.squad;
+    for (let i = 0; i < all.length; i++) if (all[i] !== v && all[i].ship.alive && all[i].war.backs > 0 && Math.hypot(all[i].war.u - v.war.u, all[i].war.v - v.war.v) < CLOSE + BARRED.by) return true;
+    return false;
+  }
+
   /** `v` stands: its hull swings aside, as nobody stops dead straight, where there is room to. */
   function halts(v) {
     const { war } = v;
@@ -214,6 +221,7 @@ export function createSquads({ field, armies, rng, on }) {
     if (!trails && v.aim?.e.alive && v.aim.kind === 'stand') { const q = v.aim.e.flight.position; if (on(a, at.u(q.x, q.z)) - war.u < STAND_OFF.stand) return halts(v); }
     war.late -= dt;
     let times = a.fore - war.u > BEHIND ? UP_TO : 1;
+    if (trails && comeBack(v)) return -BACKS.speed;
     if (trails && squad.lead === Infinity) return war.u < a.fore - trails ? moves(v, times) : halts(v); // (its tanks are gone: behind anyone's)
     const off = war.u + war.back - squad.lead;
     if (trails) return off > STATION.off || war.u > a.fore - trails * 0.5 ? halts(v) : moves(v, off < -STATION.off ? times * STATION.quick : times);

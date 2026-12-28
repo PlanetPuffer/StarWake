@@ -11,17 +11,19 @@ test('a hulk is left where each vehicle fell, each that lives stands in its navy
   sim.invincible = true;
   const view = createWarView(sim, root, new THREE.Vector3(0, 1000, 0), { sheet: null, air: { uSunDir: uniform(), uZenith: uniform(), uHorizon: uniform() } });
   const hulks = root.children.filter((m) => m.name === 'hulks'), lights = root.children.find((m) => m.name === 'war lights'), drawn = root.children.length, old = hulks.map((m) => m.count), fell = new Set();
-  let burning = 0, kicked = 0;
+  const shells = root.children.find((m) => m.material?.uniforms?.uShell).material.uniforms.uShell.value, thrown = () => shells.map((q) => q.toArray());
+  let burning = 0, kicked = 0, blown = 0;
   for (let i = 0; i < 200 / DT; i++) {
     for (const a of sim.groundFight.armies) for (const { ship } of a.driven.list) if (!ship.alive) fell.add(ship);
     sim.step(DT, controls(sim));
-    for (const ev of sim.drainEvents()) { if (ev.type === 'explode') fell.add(ev.id); if (ev.type === 'shellLands') kicked++; view.handle(ev); }
+    for (const ev of sim.drainEvents()) { if (ev.type === 'explode') fell.add(ev.id); if (ev.type === 'shellLands') kicked++; const were = thrown(); view.handle(ev); if (ev.type === 'explode' && ev.role === 'vehicle') { blown++; assert.notDeepEqual(thrown(), were, 'earth goes up with a vehicle'); } }
     view.update(DT, i * DT, 'high');
     burning = Math.max(burning, root.children.find((m) => m.name === 'wreckfire').geometry.instanceCount);
   }
   const dust = root.children.find((m) => m.name === 'war smoke').geometry.attributes.aAt.array;
   assert.ok(Array.from(dust).filter((v, i) => i % 4 === 3 && v > 190).length > 5, 'dust behind who drives');
   assert.ok(kicked > 30, `${kicked} tank shells came down`);
+  assert.ok(blown > 5, `${blown} vehicles went up`);
   assert.equal(root.children.length, drawn);
   assert.ok(fell.size > 6 && hulks.some((m, k) => m.count > old[k]), 'hulks of this hour');
   assert.ok(burning >= 3);

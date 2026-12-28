@@ -10,14 +10,14 @@ export const NAVY = Object.freeze({ compact: new THREE.Color(0x3d9bff), hegemony
  * `tracer` is what goes at whoever flies: it can hit you, and is the brightest and largest of them.
  */
 export const SHOTS = Object.freeze({
-  cannon: { round: [1.6, 1.6, 7.5], bright: 3.4, flash: [11, 0.08], kick: 7, earth: 0.42, soot: 3 },
+  cannon: { round: [1.6, 1.6, 7.5], bright: 3.4, flash: [7.5, 0.08], kick: 7, earth: 0.42, soot: 3 },
   light: { round: [0.75, 0.75, 6], bright: 1.7, flash: [2, 0.05], kick: 0, earth: 0, soot: 0 },
   rattle: { round: [1.1, 1.1, 2.8], bright: 2.2, flash: [3.2, 0.05], kick: 0, earth: 0, soot: 0 },
   tracer: { round: [1.7, 1.7, 13], bright: 3.4, flash: [3.2, 0.05], kick: 0, earth: 0, soot: 0 },
 });
 /** A siege gun's shell: the one great shot. `glow`: the light it is, `ember` what it leaves behind it, every `apart`, for `burns` (s); `earth` as above, `ring` how much further than its blast its ring runs. */
 export const GREAT = Object.freeze({ glow: 13, ember: 2.6, apart: 5, burns: 1, earth: 2.1, ring: 1.6 });
-const HOT = new THREE.Color(3.2, 2.7, 2.1);
+const HOT = new THREE.Color(2.3, 2, 1.6);
 
 /** The flash and smoke of one shot, by its event `ev` (`arm`, `side`, `pos`, `dir`), through `effects`. */
 export function flashes(effects, { arm, side, pos, dir }) {

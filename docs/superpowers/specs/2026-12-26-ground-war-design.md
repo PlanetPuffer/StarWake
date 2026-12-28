@@ -112,9 +112,9 @@ The mast stands 15 to 60 off the middle, the bunker and the gun 95 to 175 to eit
 
 | The share of its damage a gun does | |
 |---|---|
-| Yours, at what you have hit in the last 8 seconds | 1 |
-| Yours, at anything else (Cairn: 0.05; an army must look like one) | 0.4 |
-| Theirs, at your vehicles and stands | 0.42 |
+| Yours, at what you have hit in the last 8 seconds | 1.9 |
+| Yours, at anything else (Cairn: 0.05; an army must look like one) | 0.45 |
+| Theirs, at your vehicles and stands | 0.52 |
 | Either, at a wall or gate | 0.5 |
 | Anyone's at you or your wing | whole |
 | Their great rockets, arc gun and walker; a bombing run | their figures are what arrives: no share is taken |
@@ -1007,12 +1007,12 @@ The aim is 10 on High from 150 and 60 with 1.5 left for the air (PR 4): 0.1 to 0
 
 Behind the same key. Cairn fights to the bit as before (`simtrace`, its six attacks).
 
-- **No lanes** (`src/gen/battleways.js`). The strip has a map of what each place costs to drive over: steep ground, and a vehicle's width round every pit, trench, clump of wire, old hulk and post. Whoever sets out gets the cheapest way over it that stays near where its squad wishes to go; a way that would lead through something is none, and another is tried. The worst slope on some 6,000 ways over 200 deserts is 17.3 degrees (it was 19.7 in five lanes), lava 14.7 and ice 15.1 (100 each); rocky was not looked at. Trenches are broken in chance places, scrapes lie strewn and askew, posts stand each its own way, and the ruts are seven that wind. Clumps of traps and the hulks of days before are the ground's own now, and driven round.
+- **No lanes** (`src/gen/battleways.js`). The strip has a map of what each place costs to drive over: steep ground, and a vehicle's width round every pit, trench, clump of wire, old hulk and post. Whoever sets out gets the cheapest way over it that stays near where its squad wishes to go; a way that would lead through something is none, and another is tried. The worst slope on some 6,000 ways over 200 deserts is 17.9 degrees (it was 19.7 in five lanes), lava 14.8 and ice 14.9 (100 each); one way in twenty is none and is drawn again; rocky was not looked at. Trenches are broken in chance places, scrapes lie strewn and askew, posts stand each its own way, and the ruts are seven that wind. Clumps of traps and the hulks of days before are the ground's own now, and driven round.
 - **Squads** (`src/sim/warsquads.js`). Four shapes: a wedge, a pair with the third well back, a line, steps; each drawn wider or closer, turned either way, everyone up to 6 off its place, flak tanks 35 and siege guns 105 further back. Three in ten go round by a flank. Three in four are sent to face a squad of theirs, so the fight is in knots with empty ground between.
   A squad drives up; once in the fight it holds for 5 to 13 seconds, each going on to a scrape if one is near; then it rushes at twice its speed for 3 to 6 seconds and stops, one push an army at a time (one in three takes the squad beside it along), or, with theirs within 105, gives ground instead, guns on them. One hurt under half backs off, one in two. *(Ruling: it was one in five; the owner's film showed none.)* They stop with the hull askew and idle turrets look about.
-- **Nobody sticks**: one that has waited 2.5 seconds for another backs off 22 the way it came, then further, finding a way round it each time; after three it waits a while where it is, in reserve. (Of 765 vehicles in 18 battles of 300 seconds 5 stood still for 40 seconds with no fight near.) No two armies' vehicles come nearer than 75.
+- **Hardly anybody sticks**: one that has waited 2.5 seconds for another backs off 22 the way it came, then further, finding a way round it each time; after three it waits a while where it is, in reserve. Whoever stands nearer to a standing one than the room it should leave may always go where that brings them no nearer (`parts`, in `vehicles.js`, between two armies alone), and a flak tank or siege gun goes back when a tank of its squad backs onto it. Of 804 vehicles in 18 battles of 300 seconds 2 stood still for 40 seconds with no fight near; in 10 of 200 battles one made five new ways or more from about one spot, 12 at the most, behind its own who were fighting. No two armies' vehicles come nearer than some 75.
 - **Exchanges** (`src/sim/warexchange.js`). A squad and whoever it shoots at fire for 6 to 10 seconds, then both are quiet for 3 to 7. One to three at once, 95 or more apart across; a squad that aims at what you have hit goes first. Nobody shoots at what lies more than 59 degrees off straight across the line. A bunker fires at whoever before it is in one; at you it fires as before, and so do light guns and flak tanks: no exchange holds what goes at whoever flies. Siege guns stand outside the exchanges: they fire when they can, but each army has one great shell on its way at most, so two at once in all.
-- **The numbers under it**: a tank's gun fires every 3 seconds for 15 (2.5 and 12 at Cairn), and the shares of section 3 are 1, 0.4 and 0.42 here (0.65, 0.15 and 0.2 before), because they fire less than half the time: as many fall as did (FALLS). What hits you is unchanged, but that a tank's stray shell does 15; there are half as many.
+- **The numbers under it**: a tank's gun fires every 3 seconds for 15 (2.5 and 12 at Cairn), and the shares of section 3 are 1.9, 0.45 and 0.52 here (0.65, 0.15 and 0.2 before), because they fire less than half the time: nearly as many fall as did (the table below). What hits you is unchanged, but that a tank's stray shell does 15; there are half as many.
 - **The shots** (`src/render/warshots.js`, a row each; a weapon that fires bolts needs a row there and its name in its numbers):
 
 | | In flight | As it fires | As it lands |
@@ -1024,6 +1024,8 @@ Behind the same key. Cairn fights to the bit as before (`simtrace`, its six atta
 | Flak tank | as before, at you alone | as before | small dark puffs |
 | Anything at whoever flies | tracer, as it was: the largest and brightest | | |
 
+A vehicle that goes up has a third of the fireball it had, and the earth goes up with it: the old one hid the fight behind a white disc four or five times a minute.
+
 - **All drawn fire is gone** (`warfire.js`): every round comes from a vehicle or a bunker, at what it aims at. Drawn still: shells that throw up earth, the barrage and the store, their flash smaller and duller; fire far beyond the hills (`farwar.js`).
 - **The light** a vehicle, gun or bunker stands in lies on the ground under it, tilted as it is, brightest at the hull's edge and fainter the nearer you are.
 - **Smoke** stands in pits, where nobody drives.
@@ -1032,9 +1034,25 @@ Behind the same key. Cairn fights to the bit as before (`simtrace`, its six atta
 
 | | Before | Now |
 |---|---|---|
-FORMROWS
+| How lined up: pairs of one army within 180 that lie straight along or across (0.16 is chance) | 0.38 | 0.17 |
+| Rounds in the air, the mean | 56.5, 16.4 of them fired by someone | 6.2, all of them |
+| One moment in twenty has more than | 76 | 15 |
+| Shots a minute | 2,380 | 520 |
+| Moments with nothing in the air | none | 7% |
+| Great shells at once, at the most | 5 | 2 |
+| Lost in 200 seconds, yours and theirs | 10 and 5.8 | 8.8 and 5.6 |
+| Dug in | | 12% |
+| Steepest ground anyone stood on, the mean of the seeds | 12.0 | 12.8 |
 
-FRAMEROWS
+Before is seeds 1 to 6, now 1 to 200. In 3 of the 200 someone stood for a moment on more than 18 degrees, at the rim of a pit (25.7 at the worst). In 6 of the 200 two hulls of one army grazed, by 3.6 at the most on boxes drawn wide.
+
+**The frame** (`gpuframe`, ratio 2, 1728 by 1000, best of five and the median, the build before and this one in turn on one machine):
+
+| | High before | High now | Low before | Low now |
+|---|---|---|---|---|
+| From 150 | 8.4 (8.7) | 8.3 (8.4) | 3.1 (3.2) | 3.1 (3.1) |
+| From 60 | 8.5 (8.7) | 8.2 (8.2) | 3.1 (3.3) | 2.9 (2.9) |
+| At 22 | 8.9 (8.9) | 8.3 (8.4) | 3.2 (3.2) | 2.8 (2.9) |
 
 ### PR 16, attacks on Cairn in waves and in three sizes (ground-waves)
 

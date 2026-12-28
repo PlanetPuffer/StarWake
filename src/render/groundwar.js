@@ -65,10 +65,11 @@ export function createWarView(sim, root, sun, sky) {
 
   return {
     struck: around.struck,
-    /** What the armies' own fire does to the ground: dust blown up before a tank's gun, and earth thrown where its shell or a siege gun's comes down. */
+    /** What the armies' own fire does to the ground: dust blown up before a tank's gun, and earth thrown where its shell or a siege gun's comes down, or a vehicle goes up. */
     handle(ev) {
       if (ev.type === 'shot' && ev.arm) around.kick(ev.pos, ev.dir, SHOTS[ev.arm].kick);
       else if (ev.type === 'shellLands') { if (ev.pos.y - ground(ev.pos.x, ev.pos.z) < LOW) around.shell(ev.pos.x, ev.pos.z, SHOTS.cannon.earth); }
+      else if (ev.type === 'explode' && ev.role === 'vehicle') around.shell(ev.pos.x, ev.pos.z, 1);
       else if (ev.type === 'burst' && ev.kind === 'shell' && ev.by !== sim.player.id && !sim.wing.some((w) => w.id === ev.by)) around.shell(ev.pos.x, ev.pos.z, GREAT.earth);
     },
     update(dt, time, quality) {

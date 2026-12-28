@@ -33,6 +33,7 @@ export const squadOf = (n) => ['tank', 'tank', n % 2 ? 'flaktank' : 'siegegun'];
 /** One hit by a gun of yours it can reach turns on it for this long (s; fleetjobs.js TURN_TIME). */
 export const TURN_ON = 8;
 const LOOK = 0.5;          // s: how often one looks for something to shoot
+const PARTS = 0.985, STOOD = 1; // (see `parts`: who goes by one that has stood so long (s) must stay so much of the way to it off)
 const AHEAD = 20, BEHIND = 8, BESIDE = 13, SWINGS_OUT = 1, ASKEW = 4; // units: where another that goes before it stands in its way: this far along its own heading, and to either side, more where that still drives, and may turn, and where it stands across
 const SHORT = [24, 48];    // the first tank of a squad stops this far short of a section that stands, the second behind it: the two have no room side by side where they go through
 const SLOW = 0.5;          // of its speed, while a tank past the wall has what it came for in its sights
@@ -109,7 +110,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     const [a, b] = lane.points, yaw = Math.atan2(a.x - b.x, a.z - b.z), st = weapons[kind], ship = vehicle(st.hull, a.x, a.z, yaw, plan, paint);
     // `hitBy`: the id of who last hit it; for how it is drawn: `out` (0 packed to 1), `charge` (0 to 1) and the `shots` its main gun has fired.
     Object.assign(ship.ai, { hitBy: -1, out: 0, charge: 0, shots: 0 });
-    const v = { ship, kind, st, squad: n, lane, next: 1, job: jobOf(kind, n), counts: kind === 'stalker' ? COUNTS : 1, main: plan.pivots[0].guns.length, yaw, high: ship.flight.position.y - ground(a.x, a.z), look: rng.range(0, LOOK), wait: rng.range(0.5, 2), light: rng.range(0, 1), at: new Vector3(), near: null, rakes: 0, mark: null, late: 0, lights: false, glance: 0, skew: 0, barred: 0, gap: 0, aim: null, turned: null, until: 0, lit: 0, shots: 0, i, waits: false, stands: false, found: { e: null, kind: null }, slope: leans ? { up: new Vector3(0, 1, 0), to: new Vector3(0, 1, 0), wait: 0 } : null, from, exits, up: a.up ?? 0, tip: 0 };
+    const v = { ship, kind, st, squad: n, lane, next: 1, job: jobOf(kind, n), counts: kind === 'stalker' ? COUNTS : 1, main: plan.pivots[0].guns.length, yaw, high: ship.flight.position.y - ground(a.x, a.z), look: rng.range(0, LOOK), wait: rng.range(0.5, 2), light: rng.range(0, 1), at: new Vector3(), near: null, rakes: 0, mark: null, late: 0, lights: false, glance: 0, skew: 0, barred: 0, gap: 0, stood: 0, aim: null, turned: null, until: 0, lit: 0, shots: 0, i, waits: false, stands: false, found: { e: null, kind: null }, slope: leans ? { up: new Vector3(0, 1, 0), to: new Vector3(0, 1, 0), wait: 0 } : null, from, exits, up: a.up ?? 0, tip: 0 };
     ship.flight.position.y += v.up;
     if (kind === 'stalker') walkers.fit(v);
     if (v.slope) { lean(v, 0); v.slope.up.copy(v.slope.to); lean(v, 0); } // on the land from its first moment
@@ -192,6 +193,9 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   const leaving = (v) => v.next < v.exits;
   /** Whether it has driven as far as it goes: to its lane's end, or its place outside the wall. */
   const arrived = (v) => v.next > (hunter(v) ? v.lane.points.length - 1 : v.lane.hold);
+  /** Whether `o`, that has stood a while, lies (dx, dz) off, `on` of it ahead and `aside` beside the way, is so near already that going there brings them no nearer: between two armies (`pace`) that is never barred, or who once stood too near could go nowhere. */
+  const parts = (o, dx, dz, on, aside) => { const near = hypot2(dx, dz); return o.stood > STOOD && near < (beside + ASKEW) * size && (on <= 0 || aside > near * PARTS); };
+
   /** Whether someone with less of their way still to go than `v`, or who leaves their dropship before it, is in its way to (x, z): of any two only one ever waits. */
   function held(v, x, z) {
     const p = v.ship.flight.position, mine = leftFor(v, v.lane.rank), wx = x - p.x, wz = z - p.z, long = hypot2(wx, wz) || 1, more = v.walker ? 1 : 0;
@@ -200,6 +204,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
       if (o === v || !o.ship.alive) continue;
       const q = o.walker ? walkers.at(o) : o.ship.flight.position, wide = o.walker || more, dx = q.x - p.x, dz = q.z - p.z, on = (dx * wx + dz * wz) / long;
       const mates = o.from && o.from === v.from && (leaving(o) || leaving(v)); // of three abreast in a hold the middle one lets the others go first
+      if (pace && parts(o, dx, dz, on, Math.abs(dx * wz - dz * wx) / long)) continue;
       if (on > AHEAD * size + (wide ? WIDE.ahead : 0) || on < -BEHIND * size || Math.abs(dx * wz - dz * wx) / long > beside * size + (arrived(o) ? 0 : SWINGS_OUT) + (wide ? WIDE.room : 0) + (mates ? ASKEW : ASKEW * Math.abs(Math.sin(o.yaw - v.yaw)))) continue;
       const left = mates ? 0 : leftFor(o, o.lane.rank);
       if (mates ? o.i < v.i : left < mine || (left === mine && o.ship.id < v.ship.id)) return true;
@@ -250,6 +255,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
 
   function drive(v, dt) {
     const f = v.ship.flight, p = f.position;
+    v.stood = f.velocity.lengthSq() > 0 ? 0 : v.stood + dt;
     f.velocity.set(0, 0, 0);
     v.waits = false;
     if (v.walker && walkers.still(v, dt)) return void (v.leap || v.fall || (ride(v, null, 1, 0, dt), walkers.stand(v)));
@@ -298,10 +304,11 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
       const o = list[i];
       if (o === v || !o.ship.alive) continue;
       const dx = o.ship.flight.position.x - p.x, dz = o.ship.flight.position.z - p.z, on = dx * x + dz * z;
-      if (on > 0 && on < (AHEAD + BEHIND) * size && Math.abs(dx * z - dz * x) < beside * size) return;
+      if (on > 0 && on < (AHEAD + BEHIND) * size && Math.abs(dx * z - dz * x) < beside * size && !(pace && parts(o, dx, dz, on, Math.abs(dx * z - dz * x)))) return;
     }
     p.x += x * by;
     p.z += z * by;
+    if (by > 0) v.stood = 0;
     p.y = ground(p.x, p.z) + v.high;
   }
   /** `v` turns toward `off` radians round from its front, as far as it can in `dt`, standing as the land does. */

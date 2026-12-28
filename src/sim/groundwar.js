@@ -22,8 +22,8 @@ export const ARMY = 12, SQUAD = 3, NEXT = [7, 12];
 export const BUNKER = Object.freeze({ hull: 260, reach: 300, every: 0.4, damage: 3, shot: 260, spread: 1.4 });
 /** …and what it fires at whoever is on the ground: the same, drawn as its own (render/warshots.js). */
 const RATTLE = Object.freeze({ ...BUNKER, arm: 'rattle' });
-/** The share of its damage a gun does: yours at what you hit a moment ago, and at the rest; theirs at what is yours. What stands in a scrape takes this much of either's. */
-export const FIRE = Object.freeze({ spotted: 1, yours: 0.4, theirs: 0.42, dugIn: 0.6 });
+/** How much of its damage a gun does (they fire less than half the time, so it may be more than the whole): yours at what you hit a moment ago, and at the rest; theirs at what is yours. What stands in a scrape takes this much of either's. */
+export const FIRE = Object.freeze({ spotted: 1.9, yours: 0.45, theirs: 0.52, dugIn: 0.6 });
 /** A place falls with its guns gone and a vehicle of the other side within `near` of its mast along the strip, none of its own there, for `for` seconds. */
 export const TAKES = Object.freeze({ near: 60, for: 4 });
 
