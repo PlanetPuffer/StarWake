@@ -74,6 +74,7 @@ export function createWarDrops({ sim, emit, open, dropship, flee }, { armies, pl
       k.squad = a.driven.setDown('end', k.spot, cargo, ship, 0);
       squads.joins(a, form, k.squad);
       ship.lander.cargo = null;
+      ship.loaded = false;
       k.landed(k.squad);
     },
     stand: { opens: OPENS, shut: SHUT, pose: setAct, inside: (k) => k.squad.some(a.driven.aboard), faces: (k, out) => out.copy(k.spot.nose) },
@@ -82,6 +83,7 @@ export function createWarDrops({ sim, emit, open, dropship, flee }, { armies, pl
   /** What `k` still carries is lost with it. */
   function unload(k) {
     k.ship.lander.cargo = null;
+    k.ship.loaded = false;
     Object.assign(k, { out: true, squad: [] });
   }
 
@@ -100,6 +102,7 @@ export function createWarDrops({ sim, emit, open, dropship, flee }, { armies, pl
       if (!spot) return false;
       const k = Object.assign(createLanding(spot), { a, landed, squad: [], gone: 0 });
       carriers.get(a).send(k);
+      k.ship.loaded = true; // (for its bracket: ui/hud.js)
       landings.push(k);
       came(k.ship, a);
       return true;
@@ -114,7 +117,7 @@ export function createWarDrops({ sim, emit, open, dropship, flee }, { armies, pl
     },
     /** The battle is over: whoever still has its load aboard turns back. */
     ends() {
-      for (const k of landings) if (loaded(k)) { carriers.get(k.a).leave(k); k.out = true; }
+      for (const k of landings) if (loaded(k)) { carriers.get(k.a).leave(k); k.out = true; k.ship.loaded = false; }
     },
     step(dt) {
       for (let i = landings.length - 1; i >= 0; i--) {

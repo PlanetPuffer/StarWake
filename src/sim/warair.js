@@ -10,6 +10,7 @@ import { createFlierLots } from './groundfliers.js';
 import { roleMix } from './run.js';
 import { hostile } from './sides.js';
 import { SPOTTED_FOR } from './spotted.js';
+import { SAID } from './warwords.js';
 import { CROWD, nearestFoe } from './wing.js';
 
 /** The most of theirs at once, and of yours; a lot of theirs comes this often (s), the first as you arrive. */
@@ -53,9 +54,9 @@ const FOREMOST = 5;      // a raid picks among so many of your foremost vehicles
 const _way = new Vector3(), _at = new Vector3(), _to = new Vector3();
 
 /**
- * `war`: `{ armies (yours first), places, field, crawlers, walker, quiet() (whether it is the breath between two waves of theirs), landed() (your dropship while it is on the ground or just off it, or null) }` as groundwar.js has them. `world`: `{ sim, emit, lob, open(p) (is there room at p), fly(side, role, count, at, to) (a lot made at `at`, its nose to `to`), leave(ship), flee(ship) (it jumps out) }`.
+ * `war`: `{ armies (yours first), places, field, crawlers, walker, quiet() (whether it is the breath between two waves of theirs), landed() (your dropship while it is on the ground or just off it, or null) }` as groundwar.js has them. `world`: `{ sim, emit, say(text) (a line in the comms), lob, open(p) (is there room at p), fly(side, role, count, at, to) (a lot made at `at`, its nose to `to`), leave(ship), flee(ship) (it jumps out) }`.
  */
-export function createWarAir({ sim, emit, lob, open, fly, leave, flee }, { armies, places, field, crawlers = null, walker = null, quiet = () => false, landed = () => null }, { rng, sector }) {
+export function createWarAir({ sim, emit, say, lob, open, fly, leave, flee }, { armies, places, field, crawlers = null, walker = null, quiet = () => false, landed = () => null }, { rng, sector }) {
   const { at } = field, [mine, foe] = armies, ground = (x, z) => sim.terrain.surfaceAt(x, z), p = sim.player;
   const along = (a, u) => (a.way > 0 ? u : (PLACES - 1) * APART - u); // (each army counts from its own end)
   const lots = [], bombers = [], bombing = new Set(), mix = roleMix(sector, null, 1, { [foe.side]: 1 });
@@ -117,7 +118,7 @@ export function createWarAir({ sim, emit, lob, open, fly, leave, flee }, { armie
       if (home) calls.delete(foe);
       lots.push(lot);
       ships.forEach((e, i) => { e.lot = lot; e.loose = (i + theirs.fliers.length) % 2 === 0; });
-      if (raid) emit({ type: 'armourRaid' });
+      if (raid) { emit({ type: 'armourRaid' }); say(SAID.raid); }
       else if (!home) theirs.owe(1); // one in two
     },
   });
@@ -212,7 +213,7 @@ export function createWarAir({ sim, emit, lob, open, fly, leave, flee }, { armie
       bombing.add(ship.id);
       bombers.push({ ship, way, k, spot: to.clone(), left: RUN.shells, past: 0 });
     }
-    if (ships.length) emit({ type: 'bombRun' });
+    if (ships.length) { emit({ type: 'bombRun' }); say(SAID.bombers); }
     return ships.length > 0;
   }
   function bombs(dt) {

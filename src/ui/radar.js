@@ -62,7 +62,7 @@ const node = (tag, attrs, parent) => {
  * The radar, built at the start of `parent`: `update(blips, count, sides, yours, links, linkCount, named)` draws the model's
  * first `count` blips, the legend of `sides` (sidesPresent's mask) for a pilot of side `yours`, and the first
  * `linkCount` of `links` (radarLinks'), or in the legend's place so many of Communion's friends by name (taken.js); `place(p)` the band of a space event (radarPlace's; null for none), dashed at its
- * edges while it is coming, filled once it is there.
+ * edges while it is coming, filled once it is there; `front(f)` the line between two armies on the ground (radarFront's; null for none), broken.
  */
 export function createRadar(parent) {
   const box = document.createElementNS(HTML_NS, 'div');
@@ -76,6 +76,8 @@ export function createRadar(parent) {
   node('circle', { r: RIM }, node('clipPath', { id: 'radar-rim' }, root));
   const band = node('g', { class: 'radar-place', 'clip-path': 'url(#radar-rim)', style: 'display:none' }, root), bandFill = node('path', {}, band), bandEdge = node('path', {}, band);
   let bandShown = false;
+  const frontLine = node('line', { class: 'radar-front', style: 'display:none' }, node('g', { 'clip-path': 'url(#radar-rim)' }, root));
+  let frontShown = false;
   const linkGroup = node('g', { 'clip-path': 'url(#radar-rim)' }, root);
   const linkLines = Array.from({ length: RADAR_LINKS }, () => ({ line: node('line', { class: 'radar-link', style: 'display:none' }, linkGroup), shown: false }));
   const slots = Array.from({ length: RADAR_BLIPS }, () => ({
@@ -118,6 +120,15 @@ export function createRadar(parent) {
       setAttr(bandFill, 'd', `M${a}L${b}L${c}L${d}Z`);
       setAttr(bandEdge, 'd', `M${a}L${b}M${d}L${c}`);
       setAttr(band, 'class', `radar-place ${p.kind}${p.lit ? ' lit' : ''}`);
+    },
+    front(f) {
+      if (Boolean(f) !== frontShown) {
+        frontShown = Boolean(f);
+        frontLine.style.display = frontShown ? '' : 'none';
+      }
+      if (!f) return;
+      setAttr(frontLine, 'x1', (f.x1 * RIM).toFixed(1)); setAttr(frontLine, 'y1', (-f.y1 * RIM).toFixed(1));
+      setAttr(frontLine, 'x2', (f.x2 * RIM).toFixed(1)); setAttr(frontLine, 'y2', (-f.y2 * RIM).toFixed(1));
     },
     update(blips, count, sides, yours, links = null, linkCount = 0, named = 0) {
       if (sides !== shownSides || yours !== shownYours || named !== shownNamed) drawLegend(sides, yours, named);

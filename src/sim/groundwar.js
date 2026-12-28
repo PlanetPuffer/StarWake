@@ -17,6 +17,7 @@ import { CRAWLER, createWarCrawlers } from './warcrawler.js';
 import { ARMS, YOUR_ARMS, createExchanges } from './warexchange.js';
 import { WAR_WALKER, createWarWalker } from './warwalker.js';
 import { createSquads } from './warsquads.js';
+import { SAID, createWords, waveLine } from './warwords.js';
 import { Vector3 } from 'three';
 
 /** Whose the places are as it begins, from your end: yours, nobody's, theirs. */
@@ -53,11 +54,12 @@ const _from = new Vector3(), _way = new Vector3();
  * The battle over `field` (gen/battlefield.js): `yours` and `theirs` the two navies, `role` one of ROLES. A great walker leads theirs where the field has a road for one. `world`: `{ sim, emit, spent, clear, arms, drawn(side, kind), vehicle(side, hull, x, z, yaw, body, paint), gun(side, x, z, yaw) (a post's flak gun) }` and what createWarAir asks for (its `sector` the place on the curve),
  * as createBaseFight has them. `forces`: `{ yours, theirs (the squads of each wave), drops, pace, comesIn }` in place of what the role and the sector give (warforces.js). What a ground fight is asked it answers as that does (`sim.groundFight`).
  */
-export function createGroundWar(world, { seed, sector, yours, theirs, role = 'push', field, forces: given = null }) {
+export function createGroundWar(outside, { seed, sector, yours, theirs, role = 'push', field, forces: given = null }) {
+  const words = createWords(outside.say, () => outside.sim.time), world = { ...outside, say: words.say }; // (its walker's and crawlers' lines wait their turn with the rest)
   const { sim, emit } = world, rng = createRng(seed).fork('ground war'), { at } = field, [mine, open] = ROLES[role], thirds = thirdsAt(sector);
   const along = (ship) => at.u(ship.flight.position.x, ship.flight.position.z);
   const places = field.places.map((p, i) => ({ ...p, n: i, side: i < mine ? yours : i < mine + open ? null : theirs, held: 0, by: null, gun: null, bunker: null, spot: p.mast, from: { gun: p.gun, bunker: p.bunker } }));
-  const armies = [yours, theirs].map((side, k) => ({ side, way: k ? -1 : 1, fore: -Infinity, kinds: null, marks: [], prey: null, foe: null, driven: null, squads: [], paths: null, forces: null, skips: 0, slow: 1, shaken: 0, ways: [{ from: 'end', points: null, breach: 0 }] }));
+  const armies = [yours, theirs].map((side, k) => ({ side, way: k ? -1 : 1, fore: -Infinity, kinds: null, marks: [], prey: null, foe: null, driven: null, squads: [], paths: null, forces: null, skips: 0, alone: false, slow: 1, shaken: 0, ways: [{ from: 'end', points: null, breach: 0 }] }));
   armies[0].foe = armies[1];
   armies[1].foe = armies[0];
   armies[0].prey = []; // (theirs go for you and your wing, as at Cairn, and their flak tanks, with neither in reach, for your navy's fliers)
@@ -70,7 +72,7 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
   /** How far along its own way what stands at `u` is, for army `a`. */
   const on = (a, u) => (a.way > 0 ? u : (PLACES - 1) * APART - u);
 
-  const squads = createSquads({ field, armies, rng: rng.fork('squads'), on, walked: field.road !== null }), exchanges = createExchanges({ armies, rng: rng.fork('exchanges'), now: () => sim.time });
+  const squads = createSquads({ field, armies, rng: rng.fork('squads'), on, bars(a) { const p = goal(a); return p?.gun?.alive ? p.gun : p?.bunker?.alive ? p.bunker : null; }, walked: field.road !== null }), exchanges = createExchanges({ armies, rng: rng.fork('exchanges'), now: () => sim.time });
 
   // ---------- the two armies ----------
 
@@ -111,7 +113,10 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
   function muster(a, counts, flown = 0) {
     const stand = LINES.values(), from = (a.way > 0 ? STRIP.from : (PLACES - 1) * APART - STRIP.to) + SETS_OUT;
     a.forces = createForces(counts, {
-      thirds, rng: rng.fork(`${a.side} waves`), pace: given?.pace, comesIn: given?.comesIn, drops: flown, has: (kind) => has(a, kind), told: (w) => emit({ type: 'warWave', by: a.side, wave: w }),
+      thirds, rng: rng.fork(`${a.side} waves`), pace: given?.pace, comesIn: given?.comesIn, drops: flown, has: (kind) => has(a, kind), told(w) {
+        emit({ type: 'warWave', by: a.side, wave: w });
+        if (!a.prey) words.say(waveLine(w, Math.min(counts[w], flown)));
+      },
       send(kinds, w, down) {
         if (w > 0) return a.skips > 0 ? (a.skips--, true) : (down ? flyIn : send)(a, kinds, from + rng.range(0, SETS_OUT));
         const { value: back } = stand.next();
@@ -120,8 +125,10 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
       },
     });
   }
-  /** Whether `a` has no squad to come, by the road or in the air, and no vehicle left, but for a crawler and its guard. */
-  const spent = (a) => a.forces.left === 0 && drops.aboard(a) === 0 && !a.driven.list.some((v) => v.ship.alive);
+  /** Whether `a` has no squad to come, by the road or in the air. */
+  const last = (a) => a.forces.left === 0 && drops.aboard(a) === 0;
+  /** …and no vehicle left that can break a post: a flak tank or a heavy one by itself takes nothing, nor does a crawler with its guard. */
+  const spent = (a) => last(a) && !a.driven.list.some((v) => v.ship.alive && JOBS[v.kind].length > 0);
 
   // ---------- the places ----------
 
@@ -169,6 +176,7 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
   function falls(p, a) {
     const was = p.side;
     Object.assign(p, { side: a.side, held: 0, by: null });
+    words.say(a.prey ? SAID.taken : SAID.lost);
     emit({ type: 'placeTaken', n: p.n, by: a.side, from: was, pos: new Vector3(p.mast.x, sim.terrain.surfaceAt(p.mast.x, p.mast.z), p.mast.z) });
   }
   /** Their walker is down: they hold their fire and give ground for a while, and the next place before your army is yours, its guns blown up. */
@@ -186,6 +194,7 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
       a.fore = -Infinity;
       const { list } = a.driven;
       for (let i = 0; i < list.length; i++) if (list[i].kind === 'tank' && list[i].ship.alive) a.fore = Math.max(a.fore, on(a, along(list[i].ship)));
+      a.alone = a.fore === -Infinity && a.forces !== null && last(a);
       if (a.fore === -Infinity) a.fore = 0;
       const p = goal(a);
       a.limit = (p ? on(a, p.u) : (PLACES - 1) * APART) + PAST;
@@ -255,8 +264,7 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
     rng: rng.fork('drops'),
     came(ship, a) {
       known(ship, a.side, 'dropship');
-      if (a.prey) air.lures();
-      else air.guards(ship);
+      if (a.prey) { air.lures(); words.say(SAID.ferry); } else air.guards(ship);
     },
   });
   const reckoning = createReckoning({
@@ -265,11 +273,13 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
     others: crawlers ? worthOf('crawler') + crawlers.list[1].guard.reduce((n, v) => n + worthOf(v.kind), 0) : 0,
   });
   let over = null;
-  const asked = { held: (side) => { let n = 0; for (const p of places) if (p.side === side) n++; return n; }, spent: (side) => spent(side === yours ? armies[0] : armies[1]), guarded: false, home: null };
+  words.say(SAID[role]);
+  const asked = { held: (side) => { let n = 0; for (const p of places) if (p.side === side) n++; return n; }, spent: (side) => spent(side === yours ? armies[0] : armies[1]), guarded: false, home: null, next: null };
   /** Whether it has just ended: then nobody on the ground fires any more or can be shot, and who lost drives back to its end. */
   function ends() {
     asked.guarded = places.some((p) => p.side === theirs && guarded(p));
     asked.home = places[0].side;
+    asked.next = goal(armies[0]);
     over = reckoning.settle(sim.time, asked);
     if (!over) return;
     for (const a of armies) {
@@ -282,6 +292,7 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
     squads.yields(armies[over === 'won' ? 1 : 0], Infinity);
     air.ends(over);
     drops.ends();
+    words.last(reckoning.dry ? (over === 'won' ? SAID.dryWon : SAID.dryLost) : over === 'won' ? SAID.won : SAID.lostAll);
     emit({ type: 'warOver', how: over, share: reckoning.share, broken: { ...reckoning.broken }, force: reckoning.force });
   }
 
@@ -312,8 +323,15 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
     get wayOut() { const x = at.x(0, 0), z = at.z(0, 0); return new Vector3(x, sim.terrain.surfaceAt(x, z) + GATE_UP, z); },
     dropsLeft: () => 0,
     solid: [],
-    /** What the goal line says. */
-    get goal() { let n = 0; for (const p of places) if (p.side === yours) n++; return `TAKE THEIR POSTS · ${n} OF ${PLACES} HELD`; },
+    /** What the goal line says; who holds what stands under it (ui/hud.js). */
+    goal: role === 'defend' ? 'HOLD YOUR POSTS' : 'TAKE THEIR POSTS',
+    /** How far along the strip the line between the two armies runs: half way between their foremost tanks, and never past the foremost place of either. */
+    get front() {
+      const [a, b] = armies, long = (PLACES - 1) * APART;
+      let from = 0, to = long;
+      for (const p of places) { if (p.side === yours) from = Math.max(from, p.u); if (p.side === theirs) to = Math.min(to, p.u); }
+      return Math.min(to, Math.max(from, (a.fore + long - b.fore) / 2));
+    },
     holds: (ship) => ship.grounded && sides.has(ship.id),
     mark(ship) {
       ship.spottedAt = sim.time;
@@ -336,14 +354,18 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
     spill(ship, by) {
       const lost = drops.fell(ship, true);
       if (sideOf(ship.id) === theirs) reckoning.fell(lost, by, sim.time);
+      if (lost) words.say(sideOf(ship.id) === theirs ? SAID.ferryShot : SAID.ferryLost);
       return 0;
     },
     fell(ship, by) {
       air.fell(ship, by);
       const aboard = drops.fell(ship);
+      if (aboard) words.say(worths.has(ship.id) ? SAID.ferryShot : SAID.ferryLost);
+      if (ship === asked.next?.gun || ship === asked.next?.bunker) { const p = asked.next; if (![p.gun, p.bunker].some((e) => e !== ship && e?.alive)) words.say(SAID.open); }
       if (worths.has(ship.id)) reckoning.fell(worths.get(ship.id) + aboard, by ?? (ship.bombedAt === sim.time ? 'wing' : null), sim.time); // (what a bombing run you earned breaks is yours)
     },
     step(dt) {
+      words.step();
       looked -= dt;
       if (looked <= 0) { // whom your armour's light guns and flak are for
         looked += LOOK;

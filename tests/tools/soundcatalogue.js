@@ -443,6 +443,7 @@ export function catalogue() {
     entry('Warnings', 'A warden’s lamps', 'Half a second before each of its bursts', 2.2, [[0, 'wardenLamps', 0.5], [1.4, 'wardenLamps', 0.5]]),
     entry('Warnings', 'Great rockets on their rails', 'Their rails rise in a ground battle; then both go', 8.4, [[0, 'railsRise', 4], [4, 'greatRocket'], [5.6, 'greatRocket']]),
     entry('Warnings', 'An arc gun', 'Its horns fill in a ground battle, and it strikes', 2.5, [[0, 'arcFills', 1.5], [1.5, 'arcStrikes']]),
+    entry('Warnings', 'A place of the ground war falling', 'The horn: yours, then theirs', 4.6, [[0, 'horn', true], [2.3, 'horn', false]]),
     entry('Warnings', 'An arc gun losing its mark', 'Whoever it filled for got away', 1.9, [[0, 'arcFills', 1.5], [1.2, 'arcDies']]),
     run('World', 'A great walker walking', 'Its feet come down near you, on a planet', 5, 1.1, 'walkerStep'),
     twice('Warnings', 'A great walker turning on you', 'You hit it, or came near it', 'walkerWakes'),

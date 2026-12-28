@@ -844,7 +844,8 @@ export function messageFor(ev, sim) {
     case 'cruiserDown': return ev.design === 'crescent' || ev.leads ? { news: news('good', `THE ${ev.design.toUpperCase()} IS BREAKING UP`, { ends: true }) } : null;
     case 'gunTaken': return ev.place < 0 ? null : { news: news('good', ev.kind.toUpperCase()) }; // a Grafter's new gun, by name
     case 'targetDown': return ev.left > 0 ? { news: news('good', `${LANDING_DOWN[ev.role] ?? 'TARGET DESTROYED'} · ${ev.left} LEFT`, { key: 'target' }) } : null;
-    case 'dropship': return { news: news('bad', 'DROPSHIP COMING DOWN', { key: 'dropship' }) };
+    case 'dropship': return ev.by ? null : { // (two armies' are told of in the comms: sim/warwords.js)
+      news: news('bad', 'DROPSHIP COMING DOWN', { key: 'dropship' }) };
     case 'beachhead': return { news: news('bad', 'BEACHHEAD SET DOWN · KILL ITS BURNER', { key: 'beachhead' }) };
     case 'nestBurning': return { news: news('bad', 'A NEST IS BURNING', { key: 'nest' }) };
     case 'nestLost': return { news: news('bad', `NEST LOST · ${ev.left} LEFT`, { key: 'nest' }) };
@@ -896,8 +897,6 @@ export function messageFor(ev, sim) {
     case 'postHeld': return { news: news('good', `${outpost(ev.side)} HOLDS`, { key: 'outpost' }) };
     case 'postShield': return { news: news('good', 'SHIELD FULL') };
     case 'gunsLay': return { news: news('good', 'YOUR GUNS FIRE AT WHAT YOU HIT') };
-    case 'armourRaid': return { news: news('bad', 'FLIERS ON YOUR ARMOUR') };
-    case 'bombRun': return { news: news('good', 'YOUR BOMBERS ARE GOING IN') };
     case 'stalkerBail': return ev.first ? { news: news('bad', 'A STALKER GOT OUT · COMING DOWN') } : null;
     case 'stalkerCrouch': return ev.first ? { news: news('bad', "THEY'RE COMING OVER THE WALL") } : null;
     case 'towerDown': return { turn: turn(NOW, 'bad', 'CAIRN HAS FALLEN', `The ${shortName(ev.by)} brought the tower down`) };

@@ -5,6 +5,7 @@
 // colour, and a missile homing on you the HUD's danger red; a generator powering a shield dome wears the dome's colour,
 // and a faint line in it runs from each live one to its dome (see radarLinks). Pure: the drawing is ui/radar.js.
 import { Quaternion, Vector3 } from 'three';
+import { STRIP } from '../gen/battlefield.js';
 import { MISSILE_FLAME } from '../render/ordnance.js';
 import { PICKUP_COLORS } from '../render/pickups.js';
 import { ALLY_COLOR, violetPalette } from '../gen/palettes.js';
@@ -166,6 +167,22 @@ export function radarPlace(sim, me, out) {
   out.half2 = halfWidth(e, 1) / RADAR_RANGE;
   out.kind = e.kind;
   out.lit = e.phase === 'on';
+  return out;
+}
+
+/** Where the line between two armies on the ground lies on the disc, filled in place by radarFront: from (`x1`, `y1`) to (`x2`, `y2`) (the rim at 1). */
+export const createFront = () => ({ x1: 0, y1: 0, x2: 0, y2: 0 });
+
+/** `out` (createFront's) filled with the line across the strip of a battle on the ground (sim/groundwar.js `front`) round `me`; null where there is none, or no more. */
+export function radarFront(sim, me, out) {
+  const g = sim.groundFight;
+  if (!g?.places || g.over || !sim.player.alive) return null;
+  const { at } = g.field, u = g.front;
+  _inv.copy(me.quaternion).invert();
+  _rel.set(at.x(u, -STRIP.half), me.position.y, at.z(u, -STRIP.half)).sub(me.position).applyQuaternion(_inv);
+  out.x1 = _rel.x / RADAR_RANGE; out.y1 = -_rel.z / RADAR_RANGE;
+  _rel.set(at.x(u, STRIP.half), me.position.y, at.z(u, STRIP.half)).sub(me.position).applyQuaternion(_inv);
+  out.x2 = _rel.x / RADAR_RANGE; out.y2 = -_rel.z / RADAR_RANGE;
   return out;
 }
 

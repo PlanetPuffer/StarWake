@@ -22,7 +22,7 @@ test('two armies of twelve stand on it as you arrive, yours your side\'s own, th
     }
     assert.deepEqual(places.map((p) => p.side), [side, side, null, sim.groundFight.theirs, sim.groundFight.theirs]);
     assert.equal(sim.baseFight, null);
-    assert.match(phaseLabel(sim), /POSTS · 2 OF 5 HELD/);
+    assert.match(phaseLabel(sim), /TAKE THEIR POSTS/);
   }
 });
 

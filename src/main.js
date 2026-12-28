@@ -746,7 +746,7 @@ function route(ev, cleared, arrivals) {
     case 'legTorn': case 'landerTorn': case 'crawlerTorn': audio.explosion(2 * ev.size, heard(ev.pos)); break;
     case 'nestBurning': audio.sacTell(0.8, heard(ev.pos, TELL)); break;
     case 'groundLost': audio.lost(); break;
-    case 'placeTaken': if (ev.by === sim.groundFight.armies[0].side) audio.gateChime(); else audio.lost(); break; // one of two armies' five: as an objective done is heard, or ground lost
+    case 'placeTaken': audio.horn(ev.by === sim.groundFight.yours); break; // one of two armies' five
     case 'gustTell': audio.gustTell(tellSeconds(ev)); break; // the wind, all round you
     case 'boltTell': audio.boltTell(tellSeconds(ev), heard(ev.pos)); break;
     case 'tooDeep': audio.tooDeep(); break;

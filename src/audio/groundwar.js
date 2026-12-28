@@ -21,6 +21,12 @@ export const GROUNDWAR_SOUNDS = Object.freeze({
     k.burst(t, 0.07, 0.4, 'bandpass', 3400, 1300, out, { q: 0.7 });
     k.tone('thump', 210, 60, t, 0.2, 0.3, out, { slide: 0.08 });
     k.buzz('square', 124, 62, 1.02, 0.5, t + 0.03, 0.72, 0.09, out, { a: 0.01 }); } },
+  /** A place has fallen: a horn over the whole field, two notes up for `yours`, one long low one for theirs. */
+  horn: { bus: 'warn', takes: 1, dur: (yours) => (yours ? 1.9 : 2.3), play(k, t, out, yours) {
+    for (const [f, from, long] of yours ? [[294, 0, 0.6], [440, 0.5, 1.4]] : [[98, 0, 2.3]]) {
+      for (const [times, v] of [[1, 0.09], [1.5, 0.045], [2, 0.03]]) k.buzz('sawtooth', f * times, f * times, 1.007, 0.6, t + from, long, v, out, { a: 0.09 });
+      k.burst(t + from, long * 0.8, 0.025, 'bandpass', f * 3, f * 2.4, out, { q: 1.2, a: 0.1 });
+    } } },
   /** Whoever it filled for has got away: the whine lets go and falls. */
   arcDies: { bus: 'warn', takes: 0, dur: 0.6, play(k, t, out) {
     k.tone('sine', 1300, 180, t, 0.58, 0.07, out, { a: 0.01 });

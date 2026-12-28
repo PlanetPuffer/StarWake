@@ -148,3 +148,41 @@ test('your wing leaves the ground alone till you hit something there, then goes 
   assert.ok(!e.forWing, 'eight seconds after your last hit it is the army\'s again');
   assert.ok(sim.time - e.spottedAt > 8);
 });
+
+/** A battle in which `role` leaves you out of it and your army dead, theirs the first wave of `squads` alone and nobody in the air. */
+function unopposed(seed, squads, more = {}) {
+  const sim = warSim({ role: 'defend', sector: 5, seed, forces: { yours: [1], theirs: [squads], ...more } }), g = sim.groundFight;
+  sim.invincible = true;
+  for (const v of g.armies[0].driven.list) v.ship.alive = false;
+  for (const p of g.places) if (p.side === g.yours) p.bunker.alive = false; // (whoever fires at them)
+  g.air.step = () => {};
+  const fly = (seconds, until = () => g.over) => { for (let i = 0; i < seconds / DT && !until(); i++) { sim.player.flight.position.set(0, 1100, 0); sim.step(DT, controls(sim)); sim.drainEvents(); } };
+  return { sim, g, theirs: g.armies[1], fly };
+}
+
+test('an army that nobody stands up to takes every place: it finds its way to a gun it has gone by, and none of it is shut in for good', () => {
+  for (const seed of [1, 2, 3, 7, 9]) {
+    const { g, sim, fly } = unopposed(seed, 2);
+    fly(700);
+    assert.equal(g.over, 'lost', `seed ${seed}: ${g.places.map((p) => (p.side === g.yours ? 'yours' : 'theirs'))} after ${Math.round(sim.time)} s`);
+  }
+});
+
+test('with their tanks gone and none to come, a siege gun or a rack goes on by itself; flak tanks alone are an army spent', () => {
+  let went = 0;
+  for (let seed = 1; seed < 12 && went < 2; seed++) {
+    const { theirs, fly } = unopposed(seed, 3, { comesIn: {} }), it = theirs.driven.list.find((v) => v.kind === 'siegegun');
+    if (!it) continue;
+    went++;
+    for (const v of theirs.driven.list) if (v !== it) v.ship.alive = false;
+    const from = it.war.u;
+    fly(60);
+    assert.ok(it.war.u > from + 60, `seed ${seed}: from ${from} to ${it.war.u}`);
+  }
+  assert.equal(went, 2);
+  const { g, theirs, fly } = unopposed(2, 2);
+  for (const v of theirs.driven.list) if (v.kind !== 'flaktank') v.ship.alive = false;
+  for (const p of g.places) if (p.side === g.theirs) for (const e of [p.gun, p.bunker]) e.alive = false;
+  fly(1);
+  assert.equal(g.over, 'won');
+});

@@ -259,6 +259,7 @@ export const EVENT_TYPES = [
   'greatRocket', // one of them leaves
   'warArc', // an arc gun's horns: `what`: they fill, they strike, they die
   'placeTaken', // of two armies' five (groundwar.js): `n`, and `by` whom
+  'warWave', 'warOver', // …the breath before wave `wave` of army `by`; it is won or lost (`how`)
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
   'playerHit', 'shieldDown', 'arc', 'ricochet', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
@@ -2737,7 +2738,11 @@ export function createSim({
         e.dmg = createDamageable({ hull: hull * sim.difficulty.hull, shield: 0 });
         return Object.assign(e, { ofLanding: !e.friendly });
       },
-      gun: (side, x, z, yaw) => { const e = sim.spawnGround('flak', x, z, looks.int(0, 0xffffffff), { objective: false, side, yaw, paint: { ...DEFENCE_PAINTS[side] } }); return Object.assign(e, { ofLanding: !e.friendly }); },
+      gun(side, x, z, yaw) { // (its shield never mends, or one tank firing now and then could not break it, and a battle could wait on it for good)
+        const e = sim.spawnGround('flak', x, z, looks.int(0, 0xffffffff), { objective: false, side, yaw, paint: { ...DEFENCE_PAINTS[side] } });
+        e.dmg.regenRate = 0;
+        return Object.assign(e, { ofLanding: !e.friendly });
+      },
       dropship(side, at, facing) { // one of either army's (see bothSides), as much larger as their vehicles are
         const mine = side === ship.side, look = looks.int(0, 0xffffffff), e = addEnemy('dropship', at, facing, look, { side, body: planLander(createRng(look), side, LARGER), paint: { ...DROPSHIP_PAINTS[side] }, draws: looks });
         e.dmg = createDamageable({ hull: e.dmg.hullMax * DROPSHIP_HULL, shield: e.dmg.shieldMax * DROPSHIP_SHIELD });
