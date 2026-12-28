@@ -208,7 +208,7 @@ export function routeCards(run, perks = NO_PERKS, log = {}, homeNow = run.home, 
   const extra = run.territory?.kind === 'yours' ? Math.min(perks.routeExtra, envs.length - count) : 0;
   for (let i = 0; i < extra; i++) cards.push(extraCard(run, k, route, count + i, envs[count + i], allowed, bosses, odds));
   const placed = keepAWayOn(run, k, route, offerDuels(run, k, route, offerBattle(run, k, route, keepObjectives(run, k, cards), count, lost), log));
-  return offerStory(withBossOdds(run, k, route, level, drawRaids(run, k, route, level, placed, count)), { run, k, voyage, mates: fitMates(run, log).length });
+  return offerStory(withBossOdds(run, k, route, level, drawRaids(run, k, route, level, placed, count)), { run, k, voyage, mates: fitMates(run, log).length, owed: (run.bossless ?? 0) >= BOSSLESS_MAX });
 }
 
 /**
@@ -1121,12 +1121,12 @@ export function advanceRun(flown, sim, card) {
 
 /**
  * The boss-less ordinary sectors in a row once the run flies `card` (see BOSSLESS_MAX): one more for a boss-less
- * ordinary sector, none after a boss sector, a capital raid or a fleet battle (each ends on a boss or a capital), and
+ * ordinary sector, none after a boss sector (the story's last too), a capital raid or a fleet battle (each ends on a boss or a capital), and
  * as many as before for an objective sector, a squadron duel or an attack on your base. A run made before the count was kept has none.
  */
 function bosslessAfter(run, card) {
   if (isOrdinary(card)) return card.boss ? 0 : (run.bossless ?? 0) + 1;
-  return isObjective(card.mix) || card.mix.duel || isBaseFight(card.mix) ? (run.bossless ?? 0) : 0;
+  return (isObjective(card.mix) && !card.mix.gate) || card.mix.duel || isBaseFight(card.mix) ? (run.bossless ?? 0) : 0;
 }
 
 /**

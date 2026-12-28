@@ -84,7 +84,7 @@ const BUCKETS = 12, SHOT_LIFE = 2.5; // (of its slow shots in Communion)
  * The duel in `sim` against `foe`, armed here. `io`: `emit`; `clears()` what it has in the air is gone; `empties()` so are the sector's rocks, its sun and its planets, and `returns()` has sun and planets again, everybody back by them as they were then; `burn(share)` you lose that share of a stock ship's full hull; `spend()` that, and all your own goes out too; `hunted()` a
  * homing missile of yours is close on it; `flares()`; `leap(to)` and `clear(from, to)` its blink; `plan(main, second)` its ship so armed; `second(stats, shot)` fires its second gun, whether it could;
  * `lightFires(shade, shot)` its light fires; `arc()` its arc burst strikes; `takes()` whether its clamp can hold you; `strike(k)` lobs shell `k` of its strike; `dart(pos, vel, life, bundle)` one of a breath's shots flies; `bursts(at)` one of its stars does; `star(at)` one stands there that will charge, and any shot brings down; `twin(at, facing)` your violet self stands there, a real ship: it is returned, and `unmakes(it)`; `board()` it is yours, and you fly it; `rng` its own stream; `answers`: the only ones it may give (a measurement's);
- * `inside`: it begins in the jump. `waits`: the Gate is still to be fought, and the duel is begun by `begins()`. `pieces()` the dead Gate's, come apart, the Starwake in its broken heart, or null in open dark; `touch(from, to, pad)`, `room(at)`, `knot(at)`, `undo(knot)`: starwakewreck.js's; `shies(out)` the way off what it flies at of them, and `slides()` it goes along what it is about to touch; `through()` you are both out of the jump, and nothing of that place is left.
+ * `inside`: it begins in the jump. `goesOn`: the run goes on from its end. `waits`: the Gate is still to be fought, and the duel is begun by `begins()`. `pieces()` the dead Gate's, come apart, the Starwake in its broken heart, or null in open dark; `touch(from, to, pad)`, `room(at)`, `knot(at)`, `undo(knot)`: starwakewreck.js's; `shies(out)` the way off what it flies at of them, and `slides()` it goes along what it is about to touch; `through()` you are both out of the jump, and nothing of that place is left.
  */
 export function createStarwakeFight(sim, foe, io) {
   const m = sim.mission, f = foe.flight, you = sim.player, { emit, rng } = io;
@@ -93,7 +93,7 @@ export function createStarwakeFight(sim, foe, io) {
   const lostIn = new Float64Array(BUCKETS), said = new Set();
   const to = new Vector3(), goal = new Vector3(), rel = new Vector3(), nose = new Vector3(), yours = new Vector3(), side = new Vector3(), up = new Vector3(), escape = new Vector3(), aim = new Vector3(), was = new Vector3(), mark = new Vector3();
   const controls = { pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false, aim: null, drift: null };
-  const press = { held: false, target: you, candidates: [you], slow: sim.ship.lockSlow }, great = createGreat(), ending = createEnding(), road = createRounds(rng.fork('the end of the road'), io.before);
+  const press = { held: false, target: you, candidates: [you], slow: sim.ship.lockSlow }, great = createGreat(), ending = createEnding(io.goesOn), road = createRounds(rng.fork('the end of the road'), io.before);
   let changes = 0, wreck = null, jump = null, ways = null; // (the first and second of its three places, each while it lasts: starwakewreck.js, starwakejump.js; and what it does with that one's road)
   const gun = { main: null, second: null, next: null }, s = {
     outrun: false, change: 'none', t: 0, nextAt: CHANGE.every, hold: 0, trigger: 0, held: false,
@@ -1093,7 +1093,7 @@ export function createStarwakeFight(sim, foe, io) {
         m.beaten += dt;
         if (was < END.aboard && m.beaten >= END.aboard && you.alive) io.board();
         look();
-        if (was < END.done && m.beaten >= END.done) emit({ type: 'starwakeOver' });
+        if (!ending.goesOn && was < END.done && m.beaten >= END.done) emit({ type: 'starwakeOver' });
         foe.shuts = plateShare(m.beaten, share());
         foe.hatch = m.beaten >= END.hatch;
         if (you.alive) stepEnding(ending, m.beaten, you.flight.position, yours, there.right, say);
