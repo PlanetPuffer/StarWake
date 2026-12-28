@@ -1625,7 +1625,7 @@ ground. They should be defending ground first. With a couple that comes with me.
 | the same: shot down | 6% → 2% | 4% → 2% | 4% → 10% | 6% → 8% |
 | Score, average pilot, usual base | 20637 → 20625 | 29075 → 30828 | 30543 → 29466 | 41352 → 44133 |
 
-A raid (24 fights a cell, sectors 5, 8 and 12): the average and the weak pilot win every one, 0 to 0.8 things broken, 2.7 to 2.9 raiders up. `tests/basebandsspace.test.js` holds these, and that every stock ship can win.
+A raid (24 fights a cell, sectors 5, 8 and 12): the average and the weak pilot win every one, 0 to 0.8 things broken, 2.7 to 2.9 raiders up. A good pilot in a stock ship (sector 8, usual base, 24 fights a hull) wins 231 of 264, the fewest in the Shepherd, 17 of 24. `tests/basebandsspace.test.js` holds these.
 
 ### Day and night
 
