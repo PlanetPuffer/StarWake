@@ -49,17 +49,18 @@ export const SCENES = {
   theirs: round(1, 'From sector 8 each army has a command crawler, and four to guard it', 6, [0.25, 1.15], 175, 62),
   yours: round(0, 'Yours: the Citadel', 6, [0.3, 1.2], 190, 66),
   flares: {
-    words: 'Two missiles on their way, and it throws flares. Then none for 12 seconds', seconds: 5.5, fov: 50, rigid: true, eye: () => by(165, 90, 78), at: () => by(-6, 58, 14),
+    words: 'Two missiles on their way, and it throws flares. Then none for 12 seconds', seconds: 5.5, seat: true,
     set() {
       its(1);
       on(9);
-      left = [[0, 0], [0.02, 1], [0.04, 2], [0.3, 0], [0.32, 1], [0.34, 2]]; // a salvo of three, then a second while it has none
+      seat((t) => [-30, 235 - 9 * t, 62]);
+      left = [[0.03, -5], [0.05, 0], [0.07, 5], [0.42, -5], [0.44, 0], [0.46, 5]]; // a salvo of three, then a second while it has none
     },
     fly(u) {
-      away();
+      flown(5.5)(u);
       while (left.length && u >= left[0][0]) {
-        const pos = by(22 * left.shift()[1] - 40, 270, 80);
-        sim.ordnance.spawn({ kind: 'missile', pos, vel: middle().clone().sub(pos).setLength(95), life: 9, damage: 60, blast: 0, turnRate: 1.5, speed: 95, target: c.ship, targetId: c.ship.id, owner: 'player' });
+        const pos = v(left.shift()[1], -3, -6).applyQuaternion(f.quaternion).add(f.position);
+        sim.ordnance.spawn({ kind: 'missile', pos, vel: middle().clone().add(v(0, 8, 0)).sub(pos).setLength(110), life: 9, damage: 60, blast: 0, turnRate: 2, speed: 110, target: c.ship, targetId: c.ship.id, owner: 'player' });
       }
     },
   },
@@ -75,25 +76,30 @@ export const SCENES = {
   },
   smoke: { words: 'At half its hull it hides in smoke, once', seconds: 4, fov: 50, rigid: true, eye: () => by(110, 170, 85), at: () => middle(), set() { its(1); c.ship.dmg.hull = 0.49 * c.ship.dmg.hullMax; }, fly: away },
   end: {
-    words: 'Lost, two of their squads never set out', seconds: 7, fov: 50, rigid: true, eye: (u) => by(95 + 25 * u, 150, 62), at: () => middle().clone().add(v(0, 6, 0)),
+    words: 'Lost, two of their squads never set out', seconds: 7, fov: 50, rigid: true, eye: (u) => by(80 + 25 * u, 118, 46), at: () => middle().clone().add(v(0, 6, 0)),
     set() { its(1); on(9); left = [c.ship]; }, fly(u) { away(); if (left.length && u > 0.14) breaks(left.shift()); },
   },
   trouble: {
-    words: '', seconds: 8, hud: 'comms', fov: 60, rigid: true, eye: (u) => by(-120 + 30 * u, 150, 40), at: () => middle().clone().add(v(0, 34, 0)),
+    words: '', seconds: 8, hud: 'comms', fov: 58, rigid: true, eye: () => path[0], at: () => path[1],
     set() {
       its(0);
-      const near = () => sim.enemies.some((e) => e.alive && !e.friendly && !e.grounded && !e.mount && e.flight.position.distanceTo(middle()) < 260);
-      for (let t = 0; t < 150 && !near(); t += 1 / 60) { away(); c.ship.dmg.hull = c.ship.dmg.hullMax; sw.advance(1 / 60); } // (till a lot of theirs has come for it)
-      if (!near()) throw new Error('none of theirs came for it');
-      c.ship.dmg.hull = 0.505 * c.ship.dmg.hullMax;
-      left = [0.02, 0.1, 0.17, 0.26, 0.35, 0.44, 0.5, 0.58, 0.66, 0.75, 0.84, 0.92];
+      sim.groundFight.air.call(sim.groundFight.armies[1], c);
+      const comes = () => sim.enemies.find((e) => e.alive && !e.friendly && !e.grounded && !e.mount && e.flight.position.distanceTo(middle()) < 320);
+      for (let t = 0; t < 150 && !comes(); t += 1 / 60) { away(); c.ship.dmg.hull = c.ship.dmg.hullMax; sw.advance(1 / 60); } // (till a lot of theirs has come for it)
+      const e = comes();
+      if (!e) throw new Error('none of theirs came for it');
+      const way = e.flight.position.clone().sub(middle()).setY(0).normalize(), at = middle().clone().addScaledVector(way, -150); // (from its other side, so that they are seen to come)
+      at.y = Math.max(middle().y + 34, sim.terrain.surfaceAt(at.x, at.z) + 6);
+      path = [at, middle().clone().addScaledVector(way, 60).add(v(0, 30, 0))];
+      c.ship.dmg.hull = 0.6 * c.ship.dmg.hullMax;
+      left = [0.05, 0.12, 0.2, 0.28, 0.36, 0.44, 0.52, 0.6, 0.68, 0.76, 0.84, 0.92];
     },
-    fly(u) { // (their flak and lots at it: what lands in eight seconds of a raid)
+    fly(u) { // (what lands of theirs in eight seconds of a raid)
       away();
       while (left.length && u > left[0]) {
         left.shift();
-        const from = by(120, (left.length % 3) * 40 - 30, 130);
-        sim.projectiles.spawn({ pos: from, vel: middle().clone().add(v(12 * (left.length % 3) - 12, 0, 0)).sub(from).setLength(260), damage: 0.022 * c.ship.dmg.hullMax, owner: 'enemy', side: sim.groundFight.armies[1].side, life: 2, radius: 1 });
+        const to = by((left.length % 3) * 26 - 26, 0, 10), from = path[1].clone().sub(path[0]).setY(0).setLength(150).add(to).add(v(0, 110, 0));
+        sim.projectiles.spawn({ pos: from, vel: to.sub(from).setLength(260), damage: 0.026 * c.ship.dmg.hullMax, owner: 'enemy', side: sim.groundFight.armies[1].side, life: 2, radius: 1 });
       }
     },
   },

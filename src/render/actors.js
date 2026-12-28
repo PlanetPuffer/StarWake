@@ -121,6 +121,7 @@ const DIM = 0.22; // how much of its engines' flame is left the Starwake with it
 const LANDER_BLAST = 16; // a dropship over your base: its hull stays to fall and burn, seen, not hidden in a flash as wide as it is
 const FALLS_BLAST = 2; // the blast of a ship shot down over a battle, which burns on as it falls: its light is some 20 wide
 const FLAK_HEART = Object.freeze({ yours: new THREE.Color(0.5, 0.95, 2.4), theirs: new THREE.Color(2.6, 1.1, 0.3) }); // what a flak burst's middle glows in over a battle
+const COOKS = 7, COOK = 0.45; // the blasts of a command crawler's end after the first, and s between two
 const WAR_BLAST = 3; // the most of a vehicle's between two armies: four or five go up a minute, and the earth with each (render/groundwar.js)
 const FUME_UP = new THREE.Vector3(0, 1, 0); // a ship your spit burns fumes all round (a flung sphere's axis)…
 const CLING_EVERY = 0.3;  // a boss's acid on you fumes this often, seconds, while it lasts…
@@ -434,6 +435,7 @@ export function* buildActors(sim, root, shade = null) {
   let late = 0; // how far behind the sim this frame is drawn (s)
   const stormlight = createStormLight(group); // what a Storm Fort throws
   const floor = sim.terrain ? (sim.terrain.cloud === null ? sim.terrain.surfaceAt : () => -Infinity) : null; // into a gas giant's cloud they sink out of sight
+  const cooks = []; // blasts still to come, { pos, wait }
   const wreckage = createWreckage(group, effects, new THREE.Vector3().fromArray(sim.plan.star.pos), warships);
   yield;
   const ordnance = createOrdnanceView(group, effects, sim.ordnance.max);
@@ -845,6 +847,9 @@ export function* buildActors(sim, root, shade = null) {
           break;
         }
         const size = ev.role === 'airfield' ? FIELD_BLAST : entry?.whole ? Math.min(ev.size, ev.role === 'frame' ? FRAME_BLAST : FITTING_BLAST) : entry?.ship.lander ? LANDER_BLAST : ev.role === 'vehicle' && sim.groundFight?.places ? Math.min(ev.size, WAR_BLAST) : ev.role === 'commanddrone' && sim.boss?.alive ? Math.min(ev.size, COMMAND_BLAST) : ev.size; // the last of them goes up as a boss does
+        if (ev.wreck?.lasting) for (let k = 0; k < COOKS; k++) { // a command crawler's burns out from end to end, one blast at a time
+          cooks.push({ pos: new THREE.Vector3((k % 2 ? 0.2 : -0.2) * ev.size, 0.32 * ev.size, (((k * 3) % COOKS) / (COOKS - 1) - 0.5) * 1.5 * ev.size).applyQuaternion(ev.wreck.quaternion).add(ev.pos), wait: COOK * (k + 1) });
+        }
         if (ev.wreck?.falls) { // over a battle, where they go down one after another and burn on as they fall: a burst about as large as the ship, and no ring
           effects.explosion(ev.pos, FALLS_BLAST);
           break;
@@ -1185,6 +1190,11 @@ export function* buildActors(sim, root, shade = null) {
       beams.sync(sim.lines, time);
       effects.syncBolts(sim.projectiles, joinOf);
       drawStrikes();
+      for (let i = cooks.length - 1; i >= 0; i--) if ((cooks[i].wait -= dt) <= 0) {
+        const [{ pos }] = cooks.splice(i, 1);
+        effects.explosion(pos, 2.2);
+        effects.debris(pos, 6);
+      }
       wreckage.update(dt, floor, sim.capitals, quality); // on a surface the chunks fall to the ground
       ordnance.sync(sim.ordnance, time);
       heavyFire?.update(dt, time);
