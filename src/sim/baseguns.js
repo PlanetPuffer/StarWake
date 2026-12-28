@@ -4,7 +4,7 @@
 // what a level is worth. Whose side they are on is handed in: your own, and UNALIGNED for a pilot of none. What any ship
 // aims by is ai.js's (its HELM), which imports this file.
 import { Vector3 } from 'three';
-import { BASTION, LEVEL, SPOTS, offWall, standHigh } from '../gen/baseplan.js';
+import { BASTION, LEVEL, SPOTS, offWall, sidesBy, standHigh } from '../gen/baseplan.js';
 import { hostile } from './sides.js';
 import { SCHOOL, levelLeft } from './base.js';
 import { FLAK_WALL, POPUP, SMOKE_GUN } from './groundguns.js';
@@ -69,6 +69,7 @@ const HOLDS = new Set(['rise', 'aim', 'light', 'set', 'fire']);
 const WALL_STEP = 6; // units between the places a shell's way is looked at for the wall
 
 const _rel = new Vector3(), _from = new Vector3(), _way = new Vector3(), _to = new Vector3();
+const _sides = []; // the wall's sides by a shell's way (riseOver)
 
 /** Whether gun `ship` may take `e`: a foe of its kind, showing, that its fire can hurt, where it can reach it. */
 function mayTake(ship, e) {
@@ -145,10 +146,11 @@ const riseAt = (from, to, far, t, top) => (top - from.y - (to.y - from.y) * t) /
 
 /** How far up over the straight line from `from` to `to` a flak gun's shell leaves, a share of the way there: over your wall, if it stands between. */
 function riseOver(from, to) {
+  if (sidesBy(from.x, from.z, to.x, to.z, WALL_STEP + 1, _sides).length === 0) return FLAK_GROUND.over; // (1: more than rounding can move a point off the line)
   const far = hypot2(to.x - from.x, to.z - from.z), top = LEVEL + BASTION + FLAK_GROUND.clear, n = Math.ceil(far / WALL_STEP);
   let rise = FLAK_GROUND.over, off = false; // (`off`: past the wall it stands on itself)
   for (let i = 1; i < n; i++) {
-    const t = i / n, by = offWall(from.x + (to.x - from.x) * t, from.z + (to.z - from.z) * t) < WALL_STEP;
+    const t = i / n, by = offWall(from.x + (to.x - from.x) * t, from.z + (to.z - from.z) * t, _sides) < WALL_STEP;
     if (by && off) rise = Math.max(rise, riseAt(from, to, far, t, top));
     off ||= !by;
   }

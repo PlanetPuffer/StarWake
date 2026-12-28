@@ -71,10 +71,11 @@ test('the debug biome cycle reaches the alien world in any sector', () => {
 // ---- The ground creatures: a rooted spitter where a flak gun stands, a hatching sac where a hive does ----
 
 test("the spitter has the flak gun's numbers and the sac the hive's, both creatures", () => {
-  const { class: _f, ...flak } = ROLE_STATS.flak, { class: cls, creature, ...spitter } = ROLE_STATS.spitter;
+  const { class: _f, creature: none, ...flak } = ROLE_STATS.flak, { class: cls, creature, ...spitter } = ROLE_STATS.spitter;
   assert.deepEqual(spitter, flak);
   assert.equal(cls, 'creature');
   assert.equal(creature, true);
+  assert.equal(none, undefined);
   assert.deepEqual(ROLE_STATS.eggsac, ROLE_STATS.hive);
   assert.equal(ROLE_STATS.eggsac.class, 'creature');
   assert.equal(POINTS.spitter, POINTS.flak);

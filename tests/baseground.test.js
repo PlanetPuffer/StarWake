@@ -71,3 +71,16 @@ test('a way from any spot by the strip or outside to any other is open to a repa
   assert.ok(ways > 100, `${ways}`);
   assert.deepEqual(bad, []);
 });
+
+test('the ground laid once is every fight\'s, and what one fight puts on it or takes of its ways is not another\'s', () => {
+  const one = createBaseTerrain(), other = createBaseTerrain(), ask = [-150, 330, 58, 330];
+  assert.equal(one.surfaceAt, other.surfaceAt);
+  one.air = 'its stands';
+  assert.equal(other.air, undefined);
+  assert.equal(createBaseTerrain().air, undefined);
+  const way = one.wayTo(...ask), whole = way.map(({ x, z }) => [x, z]);
+  assert.ok(whole.length > 1);
+  way.pop(); // as a repair rig does with a way it is given (groundcrew.js)
+  assert.deepEqual(other.wayTo(...ask).map(({ x, z }) => [x, z]), whole);
+  assert.deepEqual(createBaseTerrain().wayTo(...ask).map(({ x, z }) => [x, z]), whole);
+});

@@ -226,7 +226,7 @@ import { NO_AIR, asking, killsOf, aboutRival, noticed } from './voices/facts.js'
 import { createDome, liveSources, powerLost, stepDome, strainDome } from './domes.js';
 import { CALL_HOME, COVER_CONE, COVER_DAMAGE, COVER_EVERY, COVER_IDLE, COVER_REACH, HURRIED_REPAIR, SQUAD, YOURS_AHEAD, capitalOf, clearOfEnemies, homeRows } from './yourcapital.js';
 import {
-  BEAMS, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEARS, awayFrom, bodily, bossForm, isShut, phaseReached, shutInto, solidContact, createMount,
+  BEAMS, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEARS, SQRT3, awayFrom, bodily, bossForm, isShut, phaseReached, shutInto, solidContact, createMount,
   emitterOf, mawOf, hullBounds, hullEntry, hullGap, hullOf, hullPoint, nearHull, phaseOf, pin, riding, shipGap, shipHit, shotRadius, solidsAlong,
   toLocal,
 } from './boss.js';
@@ -1048,6 +1048,8 @@ export function createSim({
       aegis: undefined, burn: undefined, pieces: undefined,
       // A host's:
       parts: undefined, phase: undefined, debris: undefined,
+      // What stands and never moves (your base's houses, walls and tower): no part of it is as high as this, so whatever stays over it is not tested against it:
+      roof: undefined,
       // A fleet's and a bay's:
       carrier: undefined, escort: undefined, onStrip: undefined, berth: undefined, dock: undefined, task: undefined, post: undefined, bomber: undefined, extra: undefined,
       bought: undefined, lift: undefined, order: undefined, stayOut: undefined,
@@ -2531,7 +2533,7 @@ export function createSim({
   function standThing(stand, hull) {
     const plan = { radius: 45, foot: stand.kind === 'building' ? 0 : -50, solids: stand.solids, guns: [], mounts: [] }; // (a rig works on the wall from its foot: see groundcrew.js onGround)
     const s = makeShip(stand.kind, plan, null, STATION_FLIGHT, createDamageable({ hull: hull || 1, shield: 0 }), new Vector3(stand.x, LEVEL, stand.z), new Quaternion(), { side: ship.side ?? UNALIGNED, class: 'structure' });
-    Object.assign(s, { stand, grounded: true, friendly: true });
+    Object.assign(s, { stand, grounded: true, friendly: true, roof: LEVEL + s.hull.max.y + 1 }); // (1: over any rounding)
     if (hull) s.struck = (shot) => { if (shot.owner === 'enemy' && against(shot.side ?? null) && (shot.hits ? !shot.hits.includes(s.id) : !BURSTS.has(shot.kind))) hurt(s, shot.damage, null, null, null, shot.damageKind, shot.source); };
     return s;
   }
@@ -4659,9 +4661,10 @@ export function createSim({
    * every call (read it before the next). `own`: the shot of a gun of your base's, which passes over its walls and houses, but not through the tower.
    */
   function capitalEntry(p0, p1, pad, clearOf = null, own = false) {
+    const low = Math.min(p0.y, p1.y) - pad * SQRT3; // as shipHit grows a solid's corner
     let first = null;
     for (const cap of sim.solidHulls) {
-      if (cap === clearOf || (own && cap.stand && cap.stand.kind !== 'tower')) continue;
+      if (low > cap.roof || cap === clearOf || (own && cap.stand && cap.stand.kind !== 'tower')) continue;
       const t = shipHit(cap, p0, p1, pad, 1);
       if (t === null || (first !== null && t >= first.t)) continue;
       _entry.t = t;
@@ -10353,7 +10356,7 @@ export function createSim({
    */
   function pushOutOfHull(ship, host) {
     const minD = ship.radius * COLLIDE_SCALE, pos = ship.flight.position;
-    if (!nearHull(host, pos, minD) || throughIt(host, ship)) return;
+    if (pos.y - minD > host.roof || !nearHull(host, pos, minD) || throughIt(host, ship)) return;
     toLocal(host, pos, _own); // once, and again once it has been pushed
     const { solids } = host.hull;
     let near = solidsAlong(host.hull, _own, _own, minD, _touched);

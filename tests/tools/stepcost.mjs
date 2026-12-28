@@ -5,6 +5,9 @@
 //   node tests/tools/stepcost.mjs --against <checkout, or origin's branch or commit> [--fight bought] [--rounds 8] [--chunks 20]
 //     the fight timed here and there in turn, each chunk of steps the least of its rounds, beside the prism's fight
 //     (the yardstick of tests/fleetperf.test.js): the ratio to it in both. A branch or a commit is fetched and checked out for it.
+//   node tests/tools/stepcost.mjs --against <...> --whole <n> [--guns flak] [--size siege]
+//     whole attacks on your base, as the longest samples of the suite fly them (nobody firing, everything built or that gun on every spot, sectors 8 and 12), `n` seeds of each
+//     here and there in turn in one process: the seconds a fight. Two jobs on GitHub cannot be compared: its machines differ by half and more.
 // `bought` is fleetperf.test.js's battle with everything bought out; `meridian` and `bastion` capitalperf.test.js's
 // boss's fight in a squadron sector with your side's capital; `base` baseperf.test.js's attack on your base, `ground` groundwarperf.test.js's two armies. Shares and counts can be read on a loaded machine;
 // times cannot: run those on GitHub (`npm run remote -- stepcost --branch b -- --against <sha>`) or on a quiet one.
@@ -26,8 +29,9 @@ const flag = (name, otherwise) => {
 };
 const FIGHT = flag('--fight', 'bought'), SEEDS = flag('--seeds', '7').split(',').map(Number);
 const STEPS = +flag('--steps', 1200), TOP = +flag('--top', 25), ROUNDS = +flag('--rounds', 8), CHUNKS = +flag('--chunks', 20);
-const AGAINST = flag('--against', null), [LINES, UNDER] = ['--lines', '--under'].map((f) => flag(f, '').split(',').filter(Boolean));
+const WHOLE = +flag('--whole', 0), GUNS = flag('--guns', null), SIZE = flag('--size', 'assault'), AGAINST = flag('--against', null), [LINES, UNDER] = ['--lines', '--under'].map((f) => flag(f, '').split(',').filter(Boolean));
 if (args.length) throw new Error(`not understood: ${args.join(' ')}`);
+if (WHOLE && !AGAINST) throw new Error('--whole needs --against');
 const here = resolve(import.meta.dirname, '../..');
 
 /** No attack on your base to time: that seed's is not among baseperf.test.js's in one of the two. */
@@ -161,4 +165,28 @@ async function compare() {
   }
 }
 
-await (AGAINST ? compare() : profile());
+async function wholes() {
+  const base = checkout(AGAINST);
+  try {
+    const kits = await Promise.all([base.root, here].map(async (root) => {
+      const m = (p) => import(pathToFileURL(join(root, p)).href), { flyBaseFight } = await m('tests/basepilots.js'), { BASES, allOf } = await m('tests/basefightkit.js');
+      const built = GUNS ? allOf(GUNS) : BASES.full;
+      return { took: 0, flown: 0, fly: (sector, seed) => flyBaseFight({ hands: 'away', base: built, size: SIZE, sector, seed }) };
+    }));
+    for (let i = -1; i < WHOLE; i++) for (const sector of [8, 12]) { // the first two warm them up
+      const ends = [], seed = 101 + Math.max(0, i);
+      for (const k of i % 2 ? [0, 1] : [1, 0]) {
+        const from = performance.now(), { won, seconds, base: did } = kits[k].fly(sector, seed);
+        if (i >= 0) { kits[k].took += (performance.now() - from) / 1000; kits[k].flown += seconds; }
+        ends[k] = `${won} ${seconds} ${did}`;
+      }
+      if (ends[0] !== ends[1]) console.log(`sector ${sector}, seed ${seed}: not the same fight: ${ends.join(' -> ')}`);
+    }
+    const [was, now] = kits.map((k) => k.took / (2 * WHOLE));
+    console.log(`whole ${SIZE} on ${GUNS ?? 'everything'}, ${2 * WHOLE} fights each: ${was.toFixed(2)} -> ${now.toFixed(2)} s a fight (${((now / was - 1) * 100).toFixed(1)}%), of ${(kits[1].flown / (2 * WHOLE)).toFixed(0)} s flown; load ${loadavg()[0].toFixed(1)}`);
+  } finally {
+    base.gone();
+  }
+}
+
+await (WHOLE ? wholes() : AGAINST ? compare() : profile());
