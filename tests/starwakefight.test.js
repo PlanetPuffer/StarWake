@@ -9,7 +9,7 @@ import { forwardOf } from '../src/sim/flight.js';
 import { SHIPS } from '../src/sim/progress.js';
 import { ANSWERS, ARC, CLAMP, DRIVES, GAP, STRIKE, createAnswers, stepAnswers } from '../src/sim/starwakeanswers.js';
 import { BACK, KEEPS, REASONS, createDrive, stepDrive } from '../src/sim/starwakeboost.js';
-import { CHANGE, HULL } from '../src/sim/starwakefight.js';
+import { CHANGE, HULL, SIZE } from '../src/sim/starwakefight.js';
 import { MAIN, REACHES, SECOND, createHabits, noteHabits, shown, takeNext } from '../src/sim/starwakeguns.js';
 import { DT, controls } from './simkit.js';
 import { middle, starwakeFight, starwakeSim } from './starwakekit.js';
@@ -44,7 +44,7 @@ test('the sector is empty but for the two of you, and it has its own size, hull 
   assert.equal(sim.asteroids.length, 0);
   assert.equal(sim.wing.length, 0);
   assert.deepEqual(sim.enemies, [foe]);
-  assert.equal(foe.hitRadius, 4.5);
+  assert.equal(foe.hitRadius, 4.5 * SIZE);
   assert.deepEqual([foe.dmg.hullMax, foe.dmg.shieldMax], [HULL, 0]);
   assert.ok(Math.abs(foe.params.maxSpeed - 60 * SHIPS.starwake.speed) < 1e-9 && Math.abs(foe.params.boostSpeed - 207) < 1e-9);
   const said = flown(sim, 3).filter((e) => e.type === 'callout').map((e) => e.text);

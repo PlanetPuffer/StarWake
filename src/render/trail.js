@@ -112,8 +112,8 @@ export function createTrailView(group, { strength = 1 } = {}) {
       } else buffer.addUpdateRange((n + 1) * RECORD, 2 * RECORD);
       let drawn = n;
       if (!trail.broken && ship) {
-        slotOf(ship, -1, _tip).sub(slid).toArray(head, 0);
-        slotOf(ship, 1, _tip).sub(slid).toArray(head, 3);
+        slotOf(ship, -1, _tip, trail.size).sub(slid).toArray(head, 0);
+        slotOf(ship, 1, _tip, trail.size).sub(slid).toArray(head, 3);
         const l = last * 6, far = Math.hypot(head[0] - at[l], head[1] - at[l + 1], head[2] - at[l + 2]) > JUMP;
         put(n, head, 0, now, n === 0 || far ? 1 : cut[last]);
         drawn++;

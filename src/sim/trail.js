@@ -25,17 +25,17 @@ export function widthAt(age) {
 /**
  * A trail with nothing in it: a ring of the last points, the newest at `last` (`count` ever kept): `at`, six numbers a
  * point (the left band's place, then the right's), `born`, the sim time each was kept, and `cut`, 1 where it does not
- * join the one before it.
+ * join the one before it; `size`, how much larger than its own the ship that leaves it is.
  */
-export function newTrail() {
+export function newTrail(size = 1) {
   const { points } = TRAIL;
-  return { at: new Float64Array(points * 6), born: new Float64Array(points).fill(-Infinity), cut: new Uint8Array(points), last: -1, count: 0, wait: 0, broken: true, low: new Vector3(), high: new Vector3(), told: new Map() };
+  return { size, at: new Float64Array(points * 6), born: new Float64Array(points).fill(-Infinity), cut: new Uint8Array(points), last: -1, count: 0, wait: 0, broken: true, low: new Vector3(), high: new Vector3(), told: new Map() };
 }
 
 const _tip = new Vector3();
 
-/** The band's slot on side `s` (-1 left, 1 right) of a ship flying as `flight`, into `out`. */
-export const slotOf = (flight, s, out) => out.set(TRAIL.tip[0] * s, TRAIL.tip[1], TRAIL.tip[2]).applyQuaternion(flight.quaternion).add(flight.position);
+/** The band's slot on side `s` (-1 left, 1 right) of a ship flying as `flight`, `size` times its own size, into `out`. */
+export const slotOf = (flight, s, out, size = 1) => out.set(TRAIL.tip[0] * s, TRAIL.tip[1], TRAIL.tip[2]).multiplyScalar(size).applyQuaternion(flight.quaternion).add(flight.position);
 
 /** `trail` `dt` on at sim time `now`, `flight` leaving it, or null while nothing does (the ship aboard a capital, or lost): what is there stays till it fades. */
 export function stepTrail(trail, flight, now, dt) {
@@ -44,7 +44,7 @@ export function stepTrail(trail, flight, now, dt) {
   if (trail.wait > 1e-9) return;
   trail.wait += TRAIL.every;
   const { at, born, cut } = trail, before = trail.last * 6, i = trail.last = (trail.last + 1) % TRAIL.points;
-  for (const s of [-1, 1]) slotOf(flight, s, _tip).toArray(at, i * 6 + (s < 0 ? 0 : 3));
+  for (const s of [-1, 1]) slotOf(flight, s, _tip, trail.size).toArray(at, i * 6 + (s < 0 ? 0 : 3));
   cut[i] = trail.broken || before < 0 || Math.hypot(at[i * 6] - at[before], at[i * 6 + 1] - at[before + 1], at[i * 6 + 2] - at[before + 2]) > JUMP ? 1 : 0;
   born[i] = now;
   trail.broken = false;

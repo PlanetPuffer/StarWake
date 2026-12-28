@@ -25,10 +25,12 @@ export const PILOT = Object.freeze({
   kit: Object.freeze({ primary: 'pulse', secondaries: Object.freeze(['seeker']), module: null, shield: 'standard', level: 3 }),
 });
 /** Its hull; it hardens under heavy fire as a boss's does (staying.js), so no gun makes it short and none hopeless. It has no shield. */
-export const HULL = 3800, HARDENS = Object.freeze({ knee: 0.012, free: 0.002 });
+export const HULL = 5000, HARDENS = Object.freeze({ knee: 0.012, free: 0.002 });
 /** What multiplies the flight numbers of a stock ship: its own ship's, but for how fast its boost fills. */
 export const FLIES = Object.freeze({ speed: SHIPS.starwake.speed, turn: SHIPS.starwake.turn, boost: SHIPS.starwake.boost, boostSpeed: 1, boostRefill: REFILL });
-export const HIT = SHIPS.starwake.hit;
+/** The one you fight is this much larger than the one you will fly, so that you see it: its hull, what a shot hits of it, and how far apart its wake's bands are. */
+export const SIZE = 1.5;
+export const HIT = SHIPS.starwake.hit * SIZE;
 /** Whoever crosses its wake loses this share of a stock ship's full hull a second. */
 export const BURNS = 0.12;
 /** It waits this far ahead of you, speaks, and fires on you from then on (s). */
@@ -59,7 +61,7 @@ const BUCKETS = 12;
 export function createStarwakeFight(sim, foe, io) {
   const m = sim.mission, f = foe.flight, you = sim.player, { emit, rng } = io;
   const arms = armoury(), left = { main: [...PRIMARY_IDS], second: [...SECONDARY_IDS] };
-  const habits = createHabits(), how = [], drive = createDrive(), answers = createAnswers(), trail = newTrail();
+  const habits = createHabits(), how = [], drive = createDrive(), answers = createAnswers(), trail = newTrail(SIZE);
   const lostIn = new Float64Array(BUCKETS), said = new Set();
   const to = new Vector3(), goal = new Vector3(), rel = new Vector3(), nose = new Vector3(), yours = new Vector3(), side = new Vector3(), up = new Vector3(), escape = new Vector3(), aim = new Vector3(), was = new Vector3(), mark = new Vector3();
   const controls = { pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false, aim: null, drift: null };
