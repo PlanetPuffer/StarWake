@@ -11,6 +11,8 @@ import { STARWAKE_MIX } from '../src/sim/storycard.js';
 import { fillTerritory } from '../src/sim/territory.js';
 import { createSim } from '../src/sim/world.js';
 import { DUEL_HANDS } from './duelkit.js';
+import { hardness } from '../src/sim/staying.js';
+import { inTrail } from '../src/sim/trail.js';
 import { shooter } from './handskit.js';
 import { DT, controls } from './simkit.js';
 
@@ -89,9 +91,31 @@ const _turned = new Quaternion();
 /** The middle one of `list`, or that at `share` of it. */
 export const middle = (list, share = 0.5) => (list.length ? [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * share))] : 0);
 
+/** What of the Starwake's struck you, a step at a time: `before()`, then `after(events)` its name in LIKELY's order, by which of its shots near you are gone. */
+const LIKELY = ['its dash', 'the last pass', 'arc burst', 'missile', 'lance', 'mortar', 'flak', 'mine', 'spores', 'main', 'its light', 'wake', 'burn'];
+const NAMES = Object.freeze({ shell: 'mortar', cloud: 'spores', glob: 'spores' });
+function blowsOn(sim) {
+  const p = sim.player, star = sim.starwake, near = [], at = new Vector3();
+  const note = (what) => (s) => { if (s.owner === 'enemy' && s.pos.distanceTo(at) < 60 + s.vel.length() * DT * 2) near.push([s, s.serial, what ?? NAMES[s.kind] ?? s.kind]); };
+  const main = note('main'), other = note();
+  return {
+    before() { near.length = 0; at.copy(p.flight.position); sim.projectiles.forEachActive(main); sim.ordnance.forEachActive(other); },
+    after(events) {
+      const seen = new Set(near.filter(([s, serial]) => !s.active || s.serial !== serial).map(([, , what]) => what));
+      for (const ev of events) {
+        if (ev.type === 'starwakeRam') seen.add(star.great.pass === null ? 'its dash' : 'the last pass');
+        if (ev.type === 'arcBurst') seen.add('arc burst');
+      }
+      if (inTrail(star.trail, p.flight.position, p.hitRadius ?? p.radius, sim.time)) seen.add('wake');
+      const what = LIKELY.find((w) => seen.has(w)) ?? (events.some((ev) => ev.type === 'playerHit') ? 'main' : 'burn'); // (an arc or a beam is there in the step it is fired)
+      return what === 'main' ? `main ${star.gun.main ?? ''}` : what;
+    },
+  };
+}
+
 /**
  * The duel by `hands` of FLYERS: `{ won, died, seconds, left (its hull's share), took (your harm by the gun of its pair it is likest), wake, met (main guns, seconds),
- * boosts (by reason), boosted (s), spent (s), answers (by name), close (share within 150), changes (s),
+ * by (your harm by what of its struck you), last (what struck you last), firing, inReach (it in your gun's reach meanwhile), hurting (s), hard (how hardened its hull is then, summed), boosts (by reason), boosted (s), spent (s), answers (by name), close (share within 150), changes (s),
  * seen (share of the time it is on your screen, its cloak's few seconds not counted), sizes (its length on it, of the picture's height, every tenth of a second it is there), offs (how far it is then),
  * gone (each time it was off your screen, s), found (after each boost, how long till it is on it, s) }`.
  * `invincible`: you cannot die, so every flight runs its `seconds`.
@@ -100,10 +124,11 @@ export function starwakeFight({ hands = 'average', seconds = 480, seed = 1, invi
   const sim = starwakeSim({ ...of, seed }), p = sim.player, d = p.dmg, star = sim.starwake, foe = star.foe;
   const who = STAR_HANDS[hands] ? hand(STAR_HANDS[hands], seed) : OTHERS[hands](seed);
   sim.invincible = invincible;
-  const out = { boosts: {}, boosted: 0, spent: 0, answers: star.answers.used, met: { main: [], second: [] }, changes: [], took: {}, wake: 0, close: 0, seen: 0, hid: 0, sizes: [], offs: [], gone: [], found: [] };
+  const blows = blowsOn(sim), out = { by: {}, last: null, firing: 0, inReach: 0, hurting: 0, hard: 0, boosts: {}, boosted: 0, spent: 0, answers: star.answers.used, met: { main: [], second: [] }, changes: [], took: {}, wake: 0, close: 0, seen: 0, hid: 0, sizes: [], offs: [], gone: [], found: [] };
   let i = 0, searing = false, away = 0, since = null;
   for (; i * DT < seconds && !sim.mission.done && p.alive; i++) {
-    const was = d.hull + d.shield, c = who.fly(sim);
+    const was = d.hull + d.shield, c = who.fly(sim), its = foe.dmg.hull;
+    blows.before();
     sim.step(DT, c);
     const events = sim.drainEvents(), lost = was - d.hull - d.shield;
     who.saw(events);
@@ -113,6 +138,9 @@ export function starwakeFight({ hands = 'average', seconds = 480, seed = 1, invi
       if (ev.type === 'starwakeSears') searing = true;
     }
     if (lost > 0) { const by = searing ? 'wake' : star.gun.main; out.took[by] = (out.took[by] ?? 0) + lost; }
+    if (lost > 0) { out.last = blows.after(events); out.by[out.last] = (out.by[out.last] ?? 0) + lost; }
+    if (c.fire) { out.firing += DT; if (foe.flight.position.distanceTo(p.flight.position) < p.primary.shot.life * p.primary.shot.speed) out.inReach += DT; }
+    if (foe.dmg.hull < its) { out.hurting += DT; out.hard += DT * hardness(foe.dmg.staying); }
     searing = false;
     if (foe.cloaked) out.hid += DT;
     if (foe.flight.boosting) out.boosted += DT;
