@@ -11,7 +11,7 @@ import { FORT } from '../gen/fortplan.js';
 import { hullOf } from './boss.js';
 import { createFort } from './fort.js';
 import { ANSWER, createAttacks } from './fortattacks.js';
-import { planLaunches } from './fortlaunch.js';
+import { LAUNCHES, kindsAt, launchesFrom } from './fortlaunch.js';
 import { WAKES, walkerHits, walkerPay } from './walkerfight.js';
 
 const FANS = 0.4;     // the fans that bring it down pay this share of the whole between them
@@ -32,12 +32,13 @@ export function createFortFight(world, loop, side, navy) {
   const body = Object.assign(fort.body, { id: world.id, role: 'fort', side, alive: true, friendly: false, arrival: 0, plan: { radius: FORT.radius }, hull: whole, dmg: null, mount: null });
   const states = [...fort.turrets, fort.flak], guns = [...FORT.turrets, FORT.flak];
   const sector = sim.curve ?? 1;
+  const more = launchesFrom(world.fork('launches'), sector);
   let away = 0, paid = 0, told = false, gone = 0, stings = 1 - ANSWER.core; // …its core worn down to so much, it answers again
   Object.assign(fort, {
     side, plan: FORT, beat: loop, gone: 0, attacks: null,
     fans: FORT.fans.map((f) => world.part('fortfan', f.size)), guns: guns.map((g) => world.part('fortgun', g.size)), core: world.part('fortcore', FORT.core.size),
     hits: walkerHits(sector), // what its attacks' damage goes by
-    loads: planLaunches(world.fork('launches'), sector), // what each launch it still carries brings (roles)
+    loads: Array.from({ length: LAUNCHES }, more), more, brings: kindsAt(sector), // what its next launches bring (roles), what one after those does, and every kind that may come
     step, has, takes, down, remains, opensAt: FORT.core.hull / (FORT.core.hull + FORT.falls * FORT.fans[0].hull),
   });
   Object.defineProperty(fort, 'open', { get: () => fort.bare && fort.place.sunk >= FALLEN });

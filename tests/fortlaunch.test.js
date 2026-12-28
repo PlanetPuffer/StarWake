@@ -1,5 +1,5 @@
 // What the sky fortress launches (src/sim/fortlaunch.js): how many, of what kinds, how they leave its jaws, what holds a launch up,
-// what is left aboard, what they pay, and that each kind is asked for before the fight.
+// that they never run out, what they pay, and that each kind is asked for before the fight.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
@@ -8,18 +8,20 @@ import { FORT } from '../src/gen/fortplan.js';
 import { ROLE_RADIUS } from '../src/gen/shipplan.js';
 import { raidersAhead } from '../src/render/raidersahead.js';
 import { hullGap } from '../src/sim/boss.js';
-import { CARRIES, LAUNCH, planLaunches } from '../src/sim/fortlaunch.js';
+import { CARRIES, LAUNCH, LAUNCHES, launchesFrom, sizesAt } from '../src/sim/fortlaunch.js';
 import { MAX_ENEMIES } from '../src/sim/world.js';
 import { messageFor } from '../src/ui/messages.js';
 import { breakFans, hangBeside, openSky, stay, strike, told } from './fortkit.js';
 
 const FAR = [850, 2, 80];
-const plans = (sector, n = 60) => Array.from({ length: n }, (_, i) => planLaunches(createRng(i).fork('t'), sector));
+/** The first `many` launches of seed `i` in `sector`. */
+const launches = (i, sector, many = LAUNCHES) => { const next = launchesFrom(createRng(i).fork('t'), sector); return Array.from({ length: many }, next); };
+const plans = (sector, n = 60) => Array.from({ length: n }, (_, i) => launches(i, sector));
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 /** Woken over a sky with nothing else in it; `more` as openSky's. */
 function woken(more = {}) { const sim = openSky(more); strike(sim, sim.fort.fans[0], 1); return sim; }
 
-test('it carries eight launches of 2 to 6, small early and larger late, at least two kinds in three ships or more, never one mix twice running', () => {
+test('its first eight launches are of 2 to 6, small early and larger late, at least two kinds in three ships or more, never one mix twice running', () => {
   const met = new Set(), kinds = new Set(), sizes = {};
   for (const sector of [5, 6, 8, 10, 12, 18]) {
     const all = plans(sector);
@@ -44,6 +46,25 @@ test('it carries eight launches of 2 to 6, small early and larger late, at least
   assert.deepEqual(plans(8, 3), plans(8, 3), 'a seed gives another plan the second time');
 });
 
+test('from the ninth on they are twos, and threes too from the sector where its least is three, by the same rules, without an end', () => {
+  for (const sector of [5, 8, 9, 12, 18]) {
+    const sizes = new Set();
+    for (let i = 0; i < 30; i++) {
+      const all = launches(i, sector, 40);
+      assert.deepEqual(all.slice(0, LAUNCHES), launches(i, sector), 'the first eight are others when more are drawn');
+      all.forEach((load, k) => {
+        if (k < LAUNCHES) return;
+        sizes.add(load.length);
+        for (const role of load) assert.ok(sector >= (CARRIES[role].from ?? 0), `${role} in sector ${sector}`);
+        for (const [role, { most }] of Object.entries(CARRIES)) assert.ok(load.filter((r) => r === role).length <= most, `${load}: too many of ${role}`);
+        assert.ok(load.filter((r) => CARRIES[r].odd).length <= 1 && (load.length < 3 || new Set(load).size > 1), `${load}`);
+        assert.notDeepEqual(load, all[k - 1], 'the same again');
+      });
+    }
+    assert.deepEqual([...sizes].sort(), sizesAt(sector)[0] < 3 ? [2] : [2, 3]);
+  }
+});
+
 test('they run out of its jaws one or two abreast, from behind its hangar wall, its jaws open all the while; none meets its hull, another of them or a wall', () => {
   for (const sky of [{ sector: 12 }, { biome: 'city', seed: 3, sector: 12 }]) {
     const sim = woken(sky), { fort } = sim, own = new Set(), at = new Vector3(), seen = new Map();
@@ -65,14 +86,13 @@ test('they run out of its jaws one or two abreast, from behind its hangar wall, 
   }
 });
 
-test('its launches keep their pause, never put more than so many up, and one with the sky full waits and is not lost; the eight are all it has, and then its mouth goes dark', () => {
+test('its launches keep their pause, never put more than so many up, and one with the sky full waits and is not lost; after the eight it goes on, slower, till two fans are gone', () => {
   const sim = woken({ sector: 12 }), { fort } = sim, plan = fort.loads.map((l) => l.length), begun = [], own = [];
-  let most = 0, free = false, dark = null;
+  let most = 0, free = false;
   const see = (now) => {
     for (const e of now) if (e.type === 'fort') {
       if (e.what === 'jaws') begun.push([sim.time, e.count]);
       if (e.what === 'launched') own.push(sim.enemies.find((s) => s.id === e.ship));
-      if (e.what === 'spent') dark = sim.time;
     }
     most = Math.max(most, own.filter((s) => s.alive).length);
     if (free) for (const s of own) if (!s.onStrip) s.alive = false;
@@ -85,11 +105,16 @@ test('its launches keep their pause, never put more than so many up, and one wit
   stay(early, 60, hangBeside(early, ...FAR), () => up.push(early.fort.attacks.ships.filter((s) => s.alive).length));
   assert.ok(Math.max(...up) <= LAUNCH.up);
   free = true;
-  stay(sim, 9 * LAUNCH.every, hangBeside(sim, ...FAR), see);
-  assert.deepEqual(begun.map(([, n]) => n), plan, 'a launch was lost, or came twice');
-  assert.equal(own.length, plan.reduce((a, b) => a + b, 0));
-  for (let i = held + 2; i < 8; i++) assert.ok(Math.abs(begun[i][0] - begun[i - 1][0] - LAUNCH.every) < 0.1, `${begun[i][0] - begun[i - 1][0]} s apart`);
-  assert.ok(dark !== null && fort.loads.length === 0 && !fort.launching);
+  stay(sim, 8 * LAUNCH.every + 4 * LAUNCH.later, hangBeside(sim, ...FAR), see);
+  const sizes = begun.map(([, n]) => n);
+  assert.deepEqual(sizes.slice(0, LAUNCHES), plan, 'a launch was lost, or came twice');
+  assert.ok(sizes.length >= LAUNCHES + 3 && sizes.slice(LAUNCHES).every((n) => n === 2 || n === 3), `${sizes}`);
+  for (let i = held + 2; i < begun.length; i++) assert.ok(Math.abs(begun[i][0] - begun[i - 1][0] - (i < LAUNCHES ? LAUNCH.every : LAUNCH.later)) < 0.1, `launch ${i + 1} after ${begun[i][0] - begun[i - 1][0]} s`);
+  breakFans(sim, 2, see);
+  stay(sim, 4, hangBeside(sim, ...FAR), see);
+  const { length } = begun;
+  stay(sim, 2 * LAUNCH.later, hangBeside(sim, ...FAR), see);
+  assert.ok(begun.length === length && !fort.launching, 'it launches still, its fans gone');
 });
 
 test('the game\'s own limit of enemies in the air holds: others up there, it waits for room', () => {
@@ -120,15 +145,17 @@ test('two fans gone it launches no more, and those on their way out get out; the
   }
 });
 
-test('the first two of each launch pay, as its eight did; the rest pay nothing, no bounty of a rogue\'s either, drop nothing and leave the combo alone', () => {
+test('the first two of each launch pay, eight in all; the rest, and all it launches after its eighth launch, pay nothing, no bounty of a rogue\'s either, drop nothing and leave the combo alone', () => {
   const sim = woken({ sector: 12 }), { fort } = sim, all = [], kills = [], bounties = [], free = [];
-  let drops = 0;
+  let drops = 0, sent = 0;
   assert.equal(fort.side, 'rogue');
-  stay(sim, 9 * LAUNCH.every, hangBeside(sim, ...FAR), (now) => {
+  stay(sim, 9 * LAUNCH.every + 3 * LAUNCH.later, hangBeside(sim, ...FAR), (now) => {
     for (const e of now) {
+      if (e.type === 'fort' && e.what === 'jaws') sent++;
       if (e.type === 'fort' && e.what === 'launched') {
         const { place, plan } = sim.enemies.find((s) => s.id === e.ship);
         all.push(e.ship);
+        if (sent > LAUNCHES) assert.equal(place?.paid, true, `one of launch ${sent} pays`);
         assert.equal(plan.parts.some((p) => p.bounty), place?.paid !== true, 'it wears the ring of a bounty it does not pay, or none for one it does');
       }
       if (e.type === 'kill') {
@@ -141,7 +168,7 @@ test('the first two of each launch pay, as its eight did; the rest pay nothing, 
     }
     for (const s of fort.attacks.ships) if (s.alive) { s.dmg.shield = 0; s.dmg.hull = 0.1; sim.projectiles.spawn({ pos: s.flight.position.clone(), vel: s.flight.velocity.clone(), damage: 50, owner: 'player', life: 0.3, radius: 2 }); }
   });
-  assert.ok(all.length > 20 && kills.length > 0.8 * all.length, `${kills.length} shot of ${all.length}`);
+  assert.ok(sent > LAUNCHES + 1 && all.length > 20 && kills.length > 0.8 * all.length, `${kills.length} shot of ${all.length}`);
   assert.ok(kills.filter((p) => p > 0).length <= LAUNCH.pays && kills.some((p) => p > 0), `${kills}`);
   assert.ok(bounties.length <= LAUNCH.pays, `${bounties.length} bounties`);
   assert.ok(drops <= LAUNCH.pays, `${drops} dropped`);
@@ -164,21 +191,25 @@ test('turned away from in mid-launch, it sends no more: those on their way get o
   assert.equal(fort.loads[0].length, planned - 2);
 });
 
-test('the comms say each launch in one line, and that the last is out', () => {
+test('the comms say each launch in one line, once, with the ninth, that it will not stop, and with its second fan that it launches no more', () => {
   const sim = woken({ sector: 12 }), { fort } = sim, said = [];
-  stay(sim, 9 * LAUNCH.every, hangBeside(sim, ...FAR), (now) => {
-    for (const e of now) if (e.type === 'fort' && ['jaws', 'launched', 'spent'].includes(e.what)) { const line = messageFor(e, sim)?.news?.text; if (line) said.push(line); }
+  const hear = (now) => {
+    for (const e of now) if (e.type === 'fort' && ['jaws', 'launched', 'falls'].includes(e.what)) { const said_ = messageFor(e, sim); assert.ok(!said_ || Object.keys(said_).join() === 'news', 'in the middle of the screen'); if (said_) said.push(said_.news.text); }
     for (const s of fort.attacks.ships) s.alive = false;
-  });
-  assert.equal(said.length, 9);
+  };
+  stay(sim, 8 * LAUNCH.every + 3 * LAUNCH.later, hangBeside(sim, ...FAR), hear);
+  assert.ok(said.length > 10, `${said.length} lines`);
   assert.ok(said.slice(0, 8).every((line) => /^(TWO|THREE|FOUR|FIVE|SIX) COMING OUT OF ITS BOW$/.test(line)), said.join(' / '));
-  assert.equal(said[8], 'ITS BOW IS DARK · NOTHING LEFT TO LAUNCH');
+  assert.equal(said[8], "IT WON'T STOP TILL TWO FANS ARE GONE");
+  assert.ok(said.slice(9).every((line) => /^(TWO|THREE) COMING OUT OF ITS BOW$/.test(line)), said.join(' / '));
+  breakFans(sim, 2, hear);
+  assert.equal(said.at(-1), 'IT LAUNCHES NO MORE · ITS CORE IS BARE, UNDER IT');
 });
 
 test('every kind it carries is asked for before the fight, in its navy\'s own build, and comes through its mouth', () => {
   for (const sector of [5, 12]) {
     const sim = openSky({ sector }), ahead = raidersAhead(sim, []);
-    for (const role of new Set(sim.fort.loads.flat())) assert.ok(ahead.some((g) => g.role === role && g.side === sim.fort.side), `${role} is built as it comes`);
+    for (const role of new Set(launches(3, sector, 200).flat())) assert.ok(ahead.some((g) => g.role === role && g.side === sim.fort.side), `${role} is built as it comes`);
   }
   for (const role of Object.keys(CARRIES)) assert.ok(ROLE_RADIUS[role][1] <= FORT.jaws.widest, `${role} is too wide for its jaws`);
 });
