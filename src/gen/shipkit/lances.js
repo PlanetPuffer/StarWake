@@ -3,51 +3,75 @@
 // longer than it is wide. Its shoulders tilt as it drives and slide in for the ride in a dropship. Game units; its belly is about 1 off the ground.
 import { TAU, slab } from './groundparts.js';
 import { TUBES, ease, lifts, loaded, posed, stoodUp, tracker, trackerAt, yaws } from './vehicleparts.js';
+import { ARMS, wallArms } from './wallarms.js';
 
 /** Flat armour that folds to a chine low down each flank. */
 const FOLD = [[0, 1], [0.5, 0.97], [0.74, 0.78], [1, 0.02], [0.95, -0.42], [0.7, -1], [0, -1]];
 const RING = 1.4; // how far along z its ring stands
-/** The light hull: half its width and its length, how high its deck is, its ring's half. */
-const LIGHT = { W: 5.6, L: 8.5, D: 3.35, r: 1.9 };
+/** The light hull and the heavy one: half its width and its length, how high its deck is, its ring's half, and how much larger than the light one's all that stands on it is. */
+const LIGHT = { W: 5.6, L: 8.5, D: 3.35, r: 1.9, u: 1 }, HEAVY = { W: 7.8, L: 13.4, D: 4.4, r: 3.1, u: 1.42, light: [0, 4.65, -7.8], lightSize: 1.45 };
 /** Its shoulders: a fan's radius, where the two on a side stand (shares of L) and how far out (of W), how far they tilt at full speed (radians) and slide in for the ride, and how fast the blades go round (radians a second). */
 const SHOULDER = { r: 1.8, at: [-0.52, 0.72], out: 0.74, tilt: 0.17, in: 0.85, whirl: 7 };
 const ends = ['dark', 'dark'];
 
 /** A shoulder of armour each side at `z` with a lift fan sunk in it, looked down into: blades over light, more light under its foot. */
-function shoulder(b, z, { W, D }) {
-  const { box, bl, drum, move, vent } = b, { r } = SHOULDER, x = W * SHOULDER.out, h = D * 0.94;
-  move([x, h * 0.5, z], posed((turn, slide, s) => { turn[0] = -SHOULDER.tilt * s.drives; slide[0] = -SHOULDER.in * s.tuck; }), () => {
-    box([r * 2.3, h - 0.9, r * 2.7], [x, (h + 0.9) / 2, z], { cut: 0.42, nose: [0.8, 0.72], tail: [0.8, 0.78], drop: [-0.12, -0.06] });
-    bl([r * 1.7, 0.5, r * 2.0], [x, 0.8, z]); bl([r * 1.3, 0.14, r * 1.6], [x, 0.52, z], { paint: 'vein' });
-    box([0.8, h * 0.42, r * 1.5], [x + r * 1.1 - 0.15, h * 0.56, z], { paint: 'patch', cut: 0.16 }); bl([0.16, 0.2, r * 0.9], [x + r * 1.1 + 0.24, h * 0.6, z], { paint: 'lamp' });
-    drum([x, 0], [[h - 0.3, r * 0.98, r * 0.98, 'dark'], [h + 0.12, r * 0.96, r * 0.96, 'patch'], [h + 0.12, r * 0.8, r * 0.8, 'dark'], [h - 0.02, r * 0.78, r * 0.78, 'vein'], [h - 0.02, 0.001, 0.001, 'vein']], { seg: 22, both: true, stand: [0, z] });
-    vent([1.5, 0.4], [x, h * 0.5, z + r * 1.32], { rot: [0, Math.PI, 0], slats: 3 });
+function shoulder(b, z, { W, D, u }) {
+  const { box, bl, drum, move, vent } = b, r = SHOULDER.r * u, x = W * SHOULDER.out, h = D * 0.94;
+  move([x, h * 0.5, z], posed((turn, slide, s) => { turn[0] = -SHOULDER.tilt * s.drives; slide[0] = -SHOULDER.in * u * s.tuck; }), () => {
+    box([r * 2.3, h - 0.9 * u, r * 2.7], [x, (h + 0.9 * u) / 2, z], { cut: 0.42 * u, nose: [0.8, 0.72], tail: [0.8, 0.78], drop: [-0.12 * u, -0.06 * u] });
+    bl([r * 1.7, 0.5 * u, r * 2.0], [x, 0.8 * u, z]); bl([r * 1.3, 0.14 * u, r * 1.6], [x, 0.52 * u, z], { paint: 'vein' });
+    box([0.8 * u, h * 0.42, r * 1.5], [x + r * 1.1 - 0.15 * u, h * 0.56, z], { paint: 'patch', cut: 0.16 * u }); bl([0.16 * u, 0.2 * u, r * 0.9], [x + r * 1.1 + 0.24 * u, h * 0.6, z], { paint: 'lamp' });
+    drum([x, 0], [[h - 0.3 * u, r * 0.98, r * 0.98, 'dark'], [h + 0.12 * u, r * 0.96, r * 0.96, 'patch'], [h + 0.12 * u, r * 0.8, r * 0.8, 'dark'], [h - 0.02 * u, r * 0.78, r * 0.78, 'vein'], [h - 0.02 * u, 0.001, 0.001, 'vein']], { seg: 22, both: true, stand: [0, z] });
+    vent([1.5 * u, 0.4 * u], [x, h * 0.5, z + r * 1.32], { rot: [0, Math.PI, 0], slats: 3 });
     move([x, h, z], posed((turn, _, s) => { turn[1] = (s.time * SHOULDER.whirl) % TAU; }), () => {
-      for (let i = 0; i < 4; i++) bl([r * 1.56, 0.1, r * 0.3], [x, h + 0.03, z], { rot: [0, (i * TAU) / 8 + 0.2, 0] });
-      drum([x, 0], [[h - 0.05, r * 0.24, r * 0.24, 'patch'], [h + 0.16, r * 0.2, r * 0.2, 'accent'], [h + 0.16, 0.001, 0.001, 'accent']], { seg: 10, both: true, stand: [0, z] });
+      for (let i = 0; i < 4; i++) bl([r * 1.56, 0.1 * u, r * 0.3], [x, h + 0.03 * u, z], { rot: [0, (i * TAU) / 8 + 0.2, 0] });
+      drum([x, 0], [[h - 0.05 * u, r * 0.24, r * 0.24, 'patch'], [h + 0.16 * u, r * 0.2, r * 0.2, 'accent'], [h + 0.16 * u, 0.001, 0.001, 'accent']], { seg: 10, both: true, stand: [0, z] });
     }, {});
   });
-  box([W * 0.52, D * 0.44, r * 1.7], [W * 0.52, D * 0.56, z], { cut: 0.34 }); // what it stands out on
+  box([W * 0.52, D * 0.44, r * 1.7], [W * 0.52, D * 0.56, z], { cut: 0.34 * u }); // what it stands out on
 }
 
-/** Their light hull, which any of the mounts below stands on. */
-function body(b) {
-  const { W, L, D, r } = LIGHT, { hull, plate, box, bl, vent, drum, row, detail, hose } = b, mid = 0.9 + (D - 0.9) * 0.42;
+/** One of their hulls, which any of the mounts below that it takes stands on. */
+const body = (S) => (b) => {
+  const { W, L, D, r, u } = S, { hull, plate, box, bl, vent, drum, row, detail, hose } = b, under = 0.9 * u, mid = under + (D - under) * 0.42;
   const rows = [[-1, 0.34, 0.42], [-0.95, 0.44, 0.66], [-0.6, 0.72, 0.94], [-0.18, 0.98, 1], [0.5, 1, 1], [0.86, 0.84, 0.9], [1, 0.66, 0.6]];
-  const h = hull(rows.map(([q, w, t]) => [q * L, W * w, (D - mid) * t, (mid - 0.9) * (0.4 + 0.6 * t), 0, mid]), { section: FOLD, steps: 1, ends, paint: (_, s) => (Math.abs(s) > 3.6 ? 'dark' : 'body') });
+  const h = hull(rows.map(([q, w, t]) => [q * L, W * w, (D - mid) * t, (mid - under) * (0.4 + 0.6 * t), 0, mid]), { section: FOLD, steps: 1, ends, paint: (_, s) => (Math.abs(s) > 3.6 ? 'dark' : 'body') });
   plate(h, [-L * 0.93, -L * 0.62], [0, 1.9], { rise: 0.12, lift: 0.12, both: true, slant: 0.4 }); plate(h, [-L * 0.56, -L * 0.42], [0, 2.9], { rise: 0.1, lift: 0.1, both: true, paint: 'accent' });
   plate(h, [-L * 0.36, L * 0.04], [1.2, 2.9], { rise: 0.12, lift: 0.12, both: true, slant: 0.5, paint: 'patch' }); plate(h, [L * 0.62, L * 0.84], [0, 1.9], { rise: 0.12, both: true, paint: 'patch' });
-  for (const z of SHOULDER.at) shoulder(b, z * L, LIGHT);
+  for (const z of SHOULDER.at) shoulder(b, z * L, S);
   // Its eyes: a band of glass across the bow, a brow over it. Lamps along its chine.
-  box([W * 0.56, 0.46, 0.5], [0, D * 0.62, -L * 0.985], { both: false, paint: 'lamp', cut: 0.1 }); box([W * 0.7, 0.36, 1.3], [0, D * 0.79, -L * 0.93], { both: false, paint: 'accent', cut: 0.12 });
-  for (const q of [-0.05, 0.2]) bl([0.3, 0.36, L * 0.2], [W * 0.95, D * 0.45, q * L], { paint: 'lamp' });
-  vent([W * 0.8, 0.7], [0, D * 0.56, L + 0.04], { rot: [0, Math.PI, 0], slats: 0, deep: 0.5, frame: 'metal', both: false }); // its engine's slot, across the stern
+  box([W * 0.56, 0.46 * u, 0.5 * u], [0, D * 0.62, -L * 0.985], { both: false, paint: 'lamp', cut: 0.1 }); box([W * 0.7, 0.36 * u, 1.3 * u], [0, D * 0.79, -L * 0.93], { both: false, paint: 'accent', cut: 0.12 });
+  for (const q of [-0.05, 0.2]) bl([0.3 * u, 0.36 * u, L * 0.2], [W * 0.95, D * 0.45, q * L], { paint: 'lamp' });
+  vent([W * 0.8, 0.7 * u], [0, D * 0.56, L + 0.04], { rot: [0, Math.PI, 0], slats: 0, deep: 0.5, frame: 'metal', both: false }); // its engine's slot, across the stern
   // The ring that takes a weapon, its light round it.
   drum([0, 0], [[D - 0.7, r * 1.2, r * 1.2, 'dark'], [D, r * 1.14, r * 1.14, 'metal'], [D + 0.06, r, r, 'lamp'], [D + 0.1, r * 0.9, r * 0.9, 'dark'], [D + 0.02, r * 0.86, r * 0.86, 'soot'], [D + 0.02, r * 0.5, r * 0.5, 'metal'], [D + 0.16, r * 0.42, r * 0.42, 'dark'], [D + 0.16, 0.001, 0.001, 'dark']], { seg: 24, both: false, stand: [0, RING] });
-  box([W * 0.3, 0.5, 1.3], [0, D + 0.05, L * 0.74], { both: false, paint: 'dark', cut: 0.16 });
+  if (S.light) { // the heavy one's own light gun before the ring, and its engine's house behind
+    tracker(b, S.light, S.lightSize, [0.7, 0.7]); box([W * 0.62, 1.4, 4.6], [0, D + 0.5, L * 0.62], { both: false, cut: 0.4, nose: [0.9, 0.5], tail: [0.8, 0.7] }); vent([W * 0.44, 1.8], [0, D + 1.16, L * 0.62], { rot: [Math.PI / 2, 0, 0], slats: 4, both: false });
+  } else box([W * 0.3, 0.5, 1.3], [0, D + 0.05, L * 0.74], { both: false, paint: 'dark', cut: 0.16 });
   detail(() => {
-    row([0.9, D + 0.02, -L * 0.36], [2.1, D - 0.02, -L * 0.34], 3, [0.2, 0.12, 0.2]); row([1.3, D * 0.3, -L * 0.9], [2.0, D * 0.3, -L * 0.8], 2, [0.3, 0.16, 0.2], 'lamp');
-    hose([[1.1, D + 0.08, L * 0.7], [2.0, D + 0.05, L * 0.62], [2.3, D - 0.02, L * 0.46]], 0.1, { paint: 'metal' }); bl([0.7, 0.24, 1.1], [1.9, D + 0.02, L * 0.79], { cut: 0.08 });
+    row([0.9 * u, D + 0.02, -L * 0.36], [2.1 * u, D - 0.02, -L * 0.34], 3, [0.2, 0.12, 0.2]); row([1.3 * u, D * 0.3 + 0.2 * (u - 1), -L * 0.9], [2.0 * u, D * 0.3 + 0.2 * (u - 1), -L * 0.8], 2, [0.3, 0.16, 0.2], 'lamp');
+    if (!S.light) { hose([[1.1, D + 0.08, L * 0.7], [2.0, D + 0.05, L * 0.62], [2.3, D - 0.02, L * 0.46]], 0.1, { paint: 'metal' }); bl([0.7, 0.24, 1.1], [1.9, D + 0.02, L * 0.79], { cut: 0.08 }); }
+  });
+};
+
+const WALL = { y: 7.0 };
+/** Coils in a round house on the ring, two broad smooth arms, a square post at the end of each. */
+function shield(b) {
+  const { box, bl, drum, rod, hose } = b, { y } = WALL, [lo, hi] = ARMS.post, mid = (lo + hi) / 2, tall = hi - lo;
+  drum([0, 0], [[4.4, 3.3, 3.3, 'metal'], [4.9, 3.5, 3.5, 'body'], [6.0, 3.4, 3.4, 'body'], [6.6, 2.6, 2.6, 'dark'], [6.7, 1.9, 1.9, 'vein'], [8.9, 1.9, 1.9, 'vein'], [9.0, 2.7, 2.7, 'body'], [9.7, 2.6, 2.6, 'body'], [10.2, 1.7, 1.7, 'patch'], [10.4, 0.8, 0.8, 'lamp'], [10.5, 0.001, 0.001, 'lamp']], { seg: 22, both: false, stand: [0, RING] });
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + 0.5; bl([0.7, 2.7, 0.6], [Math.sin(a) * 2.3, y + 0.8, RING + Math.cos(a) * 2.3], { both: false, rot: [0, a, 0], paint: 'patch' }); }
+  box([10.4, 1.1, 2.6], [0, y - 1.7, ARMS.z + 0.3], { both: false, paint: 'dark', cut: 0.3 }); box([3.0, 1.2, 4], [0, y - 1.9, -1.6], { both: false, paint: 'patch', cut: 0.2 });
+  hose([[2.6, y - 1.6, -1.2], [3.3, y - 0.9, -2.2], [3.6, y - 1.4, -3.4]], 0.2, { paint: 'metal' });
+  wallArms(b, y, {
+    arm(x, along) {
+      rod([x, y - 1.2, along(0)], [x, y + 1.1, along(0)], 1.5, { both: true, seg: 14, paint: 'accent' });
+      box([1.6, 1.6, ARMS.long], [x, y, along(0.5)], { cut: 0.4, both: true }); for (const t of [0.3, 0.66]) box([1.9, 1.9, 1.3], [x, y, along(t)], { paint: 'dark', cut: 0.3, both: true });
+      bl([0.5, 0.3, ARMS.long * 0.24], [x, y + 0.86, along(0.49)], { paint: 'accent' }); rod([x - 0.4, y, along(1)], [x + ARMS.off, y, along(1)], 0.8, { both: true, seg: 12, paint: 'accent' });
+    },
+    post(x, z) {
+      box([1.3, tall + 0.4, 2.8], [x + 0.1, mid, z], { cut: 0.36, nose: [0.7, 1], both: true }); box([1.5, 1.5, 3.1], [x + 0.1, lo + 0.5, z], { paint: 'dark', cut: 0.3, both: true }); box([1.5, 1.5, 3.1], [x + 0.1, hi - 0.6, z], { paint: 'accent', cut: 0.3, both: true });
+      bl([0.8, tall - 3, 0.3], [x + 0.1, mid, z - 1.42], { paint: 'vein' });
+    },
   });
 }
 
@@ -139,8 +163,9 @@ function rack(b) {
 
 /** Their hulls and the mounts on them, as breakers.js has the Hegemony's. Square at its corners, it is met a little farther out than half its length (8.6): the sphere is as full of it as theirs is. */
 export const LANCES = Object.freeze({
-  hulls: { light: { draw: body, foot: 3.0, reach: 9.2, swings: 2.6 } },
+  hulls: { light: { draw: body(LIGHT), foot: 3.0, reach: 9.2, swings: 2.6 }, heavy: { draw: body(HEAVY), foot: 4.0, reach: 14, swings: 2.6, light: trackerAt(HEAVY.light, HEAVY.lightSize) } },
   mounts: {
+    shield: { hull: 'heavy', draw: shield, gun: [0, HEAVY.D + 3, RING], muzzles: [] },
     tank: { draw: tank, turns: TANK.foot[2], gun: TANK.gun, muzzles: [[0, TANK.gun[1], TANK.tip]], light: trackerAt(TANK.light, TANK.lightSize) },
     siegegun: { draw: siegegun, gun: SIEGE.hinge, lift: SIEGE.lift, tip: SIEGE.tip, plates: SIEGE.coils },
     rack: { draw: rack, turns: RING, gun: RACK.hinge, plates: TUBES.length, muzzles: TUBES.map((at) => [...tubeAt(at), RACK.tip]) },

@@ -2,34 +2,37 @@
 // prow, four great track pods, a furnace showing through their sides, and one huge gun. Numbers are game units.
 import { TAU, slab } from './groundparts.js';
 import { TUBES, belt, dish, ease, lifts, loaded, posed, stoodUp, tracker, trackerAt, yaws } from './vehicleparts.js';
+import { ARMS, wallArms } from './wallarms.js';
 
-const WHEEL = 1.45, PODS = [-3.75, 3.85], POD_X = 3.75, POD_WIDE = 2.1, POD_LONG = 2.75;
+/** A pod's numbers at the light hull's size; `u` times that on the heavy one. */
+const POD = { wide: 2.1, long: 2.75, wheel: 1.45 };
 /** A pod's belt in a side view, its middle at `z`, running round from its nose down, back and up; the run under the armour is not drawn. */
-const beltOf = (z) => [[z - POD_LONG, 1.95], [z - POD_LONG * 0.62, 0], [z + POD_LONG * 0.66, 0], [z + POD_LONG, 1.15], [z + POD_LONG * 0.72, 2.75], [z - POD_LONG * 0.6, 3.0]];
+const beltOf = (z, L, u) => [[z - L, 1.95 * u], [z - L * 0.62, 0], [z + L * 0.66, 0], [z + L, 1.15 * u], [z + L * 0.72, 2.75 * u], [z - L * 0.6, 3.0 * u]];
 const RUNS = [0, 1, 2, 3, 5], CLEAT = 0.78; // units between two cleats, about
 
-/** The four pods: a cleated belt round a raked frame, under its own armour, the wheel that drives it in its side. */
-function pods(b) {
-  const { bl, pair, move, rod, box, detail } = b, X = POD_X, w = POD_WIDE, L = POD_LONG;
-  for (const z of PODS) {
-    pair((s) => slab(b, beltOf(z), s * (X - w / 2), s * (X + w / 2), { paint: 'soot', ends: ['dark', 'dark'] }));
-    move([X + w / 2, WHEEL, z], posed((turn, _, s) => { turn[0] = -s.walk / WHEEL; }), () => {
-      rod([X + w / 2 - 0.1, WHEEL, z], [X + w / 2 + 0.2, WHEEL, z], 1.02, { seg: 10, paint: 'metal', both: true });
-      rod([X + w / 2 + 0.1, WHEEL, z], [X + w / 2 + 0.34, WHEEL, z], 0.42, { seg: 8, paint: 'accent', both: true });
-      detail(() => { for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; bl([0.14, 0.3, 0.3], [X + w / 2 + 0.24, WHEEL + Math.cos(a) * 0.72, z + Math.sin(a) * 0.72], { rot: [a, 0, 0] }); } });
+/** The pods, a pair at each z of `at`, `X` out: a cleated belt round a raked frame, under its own armour, the wheel that drives it in its side; the armour of the `raised` one stands higher. */
+function pods(b, { at, X, u = 1, raised = -1 }) {
+  const { bl, pair, move, rod, box, detail } = b, w = POD.wide * u, L = POD.long * u, R = POD.wheel * u, out = X + w / 2;
+  at.forEach((z, n) => {
+    const up = n === raised ? 0.4 : 0;
+    pair((s) => slab(b, beltOf(z, L, u), s * (X - w / 2), s * out, { paint: 'soot', ends: ['dark', 'dark'] }));
+    move([out, R, z], posed((turn, _, s) => { turn[0] = -s.walk / R; }), () => {
+      rod([out - 0.1, R, z], [out + 0.2, R, z], 1.02 * u, { seg: 10, paint: 'metal', both: true });
+      rod([out + 0.1, R, z], [out + 0.34, R, z], 0.42 * u, { seg: 8, paint: 'accent', both: true });
+      detail(() => { for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; bl([0.14, 0.3 * u, 0.3 * u], [out + 0.24, R + Math.cos(a) * 0.72 * u, z + Math.sin(a) * 0.72 * u], { rot: [a, 0, 0] }); } });
     }, {});
-    box([w + 0.5, 1.15, L * 1.75], [X, 2.75, z + 0.1], { nose: [0.94, 0.55], tail: [0.94, 0.7], drop: [-0.2, -0.1], cut: 0.2 });
-    box([w + 0.1, 0.32, L * 1.05], [X, 3.14, z + 0.15], { paint: 'patch', cut: 0.1 });
-    bl([w + 0.62, 0.5, 0.55], [X, 2.6, z - L * 0.62], { paint: 'accent', cut: 0.1 });
-    bl([0.24, 0.95, L * 0.85], [X + w / 2 + 0.24, 2.15, z + 0.2], { paint: 'patch', cut: 0.06, rot: [0, 0, -0.12] });
-    bl([0.12, 0.22, 0.7], [X + w / 2 + 0.24, 2.95, z - L * 0.45], { paint: 'lamp' });
-  }
-  // The cleats of all four, a moving part for each straight run of the belts: it slides on by one cleat and starts again.
+    box([w + 0.5, 1.15 * u + up, L * 1.75], [X, 2.75 * u + up / 2, z + 0.1], { nose: [0.94, 0.55], tail: [0.94, 0.7], drop: [-0.2, -0.1], cut: 0.2 });
+    box([w + 0.1, 0.32, L * 1.05], [X, 3.14 * u + up + (u - 1) * 0.1, z + 0.15], { paint: 'patch', cut: 0.1 });
+    bl([w + 0.62, 0.5 * u, 0.55 * u], [X, 2.6 * u, z - L * 0.62], { paint: 'accent', cut: 0.1 });
+    bl([0.24, 0.95 * u, L * 0.85], [out + 0.24, 2.15 * u, z + 0.2], { paint: 'patch', cut: 0.06, rot: [0, 0, -0.12] });
+    bl([0.12, 0.22, 0.7 * u], [out + 0.24, 2.95 * u, z - L * 0.45], { paint: 'lamp' });
+  });
+  // The cleats of them all, a moving part for each straight run of the belts: it slides on by one cleat and starts again.
   detail(() => {
     for (const i of RUNS) {
-      const line = beltOf(0), [p, q] = [line[i], line[(i + 1) % line.length]], dz = q[0] - p[0], dy = q[1] - p[1], n = Math.max(1, Math.round(Math.hypot(dz, dy) / CLEAT)), a = Math.atan2(dy, dz);
-      move([0, 0, 0], posed((_, slide, s) => { const t = (((s.walk / CLEAT) % 1) + 1) % 1; slide[1] = (dy / n) * t; slide[2] = (dz / n) * t; }), () => {
-        for (const z of PODS) for (let j = 0; j < n; j++) bl([w + 0.16, 0.2, 0.36], [X, p[1] + (dy * j) / n, z + p[0] + (dz * j) / n], { paint: 'metal', rot: [-a, 0, 0] });
+      const line = beltOf(0, L, u), [p, q] = [line[i], line[(i + 1) % line.length]], dz = q[0] - p[0], dy = q[1] - p[1], n = Math.max(1, Math.round(Math.hypot(dz, dy) / CLEAT / u)), a = Math.atan2(dy, dz), step = CLEAT * u;
+      move([0, 0, 0], posed((_, slide, s) => { const t = (((s.walk / step) % 1) + 1) % 1; slide[1] = (dy / n) * t; slide[2] = (dz / n) * t; }), () => {
+        for (const z of at) for (let j = 0; j < n; j++) bl([w + 0.16, 0.2, 0.36 * u], [X, p[1] + (dy * j) / n, z + p[0] + (dz * j) / n], { paint: 'metal', rot: [-a, 0, 0] });
       }, {});
     }
   });
@@ -53,7 +56,7 @@ function body(b) {
   // Its stern: two throats.
   drum([1.15, 2.35], [[STERN - 0.12, 0.001, 0.001, 'fire', 0.9], [STERN - 0.1, 0.5, 0.46, 'fire', 0.5], [STERN + 0.45, 0.62, 0.56, 'soot']], { seg: 10, both: true });
   drum([1.15, 2.35], [[STERN - 0.4, 0.8, 0.72, 'dark'], [STERN + 0.45, 0.74, 0.68, 'metal'], [STERN + 0.45, 0.6, 0.55, 'soot']], { seg: 10, both: true });
-  pods(b);
+  pods(b, { at: [-3.75, 3.85], X: 3.75 });
 }
 
 /** Two stacks at the back corners of the deck, hot inside. */
@@ -61,6 +64,56 @@ function stacks({ box, bl, vent }, x, y, z) {
   box([1.0, 1.7, 1.5], [x, y + 0.5, z], { rot: [-0.45, 0, 0], cut: 0.16, paint: 'dark', tail: [0.85, 0.85] });
   vent([0.68, 1.05], [x, y + 0.86, z + 0.76], { rot: [0.45, Math.PI, 0], slats: 3, deep: 0.16, frame: 'metal' });
   bl([1.06, 0.26, 0.3], [x, y + 1.15, z - 0.35], { paint: 'accent', rot: [-0.45, 0, 0] });
+}
+
+const HEAVY = { ring: 1.2, deck: 5.1, pods: [-8.6, 0.2, 9.0], out: 5.0, light: [-4.9, 5.4, -8.2], lightSize: 1.2 };
+/** Their heavy hull: three pods a side, a plough across it where the light one has a ram, an engine house with four stacks behind the ring, a light gun of its own. */
+function heavy(b) {
+  const { hull, plate, box, bl, pair, vent, rod, drum, row, detail, hose } = b, Z = HEAVY.ring;
+  const h = hull([[-11, 2.4, 0.9, 0.8, 0, 2.9], [-8.6, 3.3, 1.7, 1.3, 0, 3.0], [10, 3.4, 1.8, 1.3, 0, 3.0], [12.4, 2.8, 1.2, 1.0, 0, 3.1]], { section: 'belt', steps: 2, ends: ['dark', 'dark'] });
+  for (const z of [[-10.2, -8.0], [-7.9, -5.6], [-5.5, -3.6]]) plate(h, z, [0, 2.8], { rise: 0.08, lift: 0.18, both: true });
+  pods(b, { at: HEAVY.pods, X: HEAVY.out, u: 1.29, raised: 1 });
+  for (const z of HEAVY.pods) rod([2.4, 2.2, z], [HEAVY.out - 0.8, 2.0, z], 0.72, { both: true, seg: 8 });
+  // The plough: one blade, its teeth, two arms to the hull.
+  pair((s) => slab(b, [[-15.2, 0.7], [-13.9, 0.15], [-12.6, 0.5], [-12.1, 4.2], [-13.0, 4.7], [-13.9, 2.6]], s * 0.03, s * 6.5, { paint: 'body', ends: ['patch', 'patch'] }));
+  pair((s) => slab(b, [[-15.8, 0.9], [-13.6, 0.1], [-11.7, 0.6], [-11.4, 4.8], [-12.7, 5.1]], s * 6.5, s * 7.0, { paint: 'patch', ends: ['patch', 'patch'] }));
+  for (const [x, p] of [[1.0, 'metal'], [2.3, 'accent'], [3.6, 'metal'], [4.9, 'accent'], [6.0, 'metal']]) box([0.72, 0.8, 2.6], [x, 0.95, -14.9], { paint: p, nose: [0.3, 0.3], cut: 0.1, both: true });
+  box([1.5, 1.2, 5.4], [2.2, 3.0, -10.6], { paint: 'dark', cut: 0.2, both: true }); vent([5.4, 0.6], [0, 4.1, -12.95], { rot: [0.5, 0, 0], slats: 4 });
+  for (const x of [3.9, 4.9]) bl([0.7, 0.4, 0.3], [x, 4.86, -12.7], { paint: 'lamp' });
+  // Its deck: the ring, the engine house and its stacks, vents down either flank, bins.
+  bl([6.2, 0.5, 11.6], [0, 4.85, 1.0], { both: false, paint: 'body', cut: 0.12 }); for (const z of [-3.4, 5.6]) bl([6.3, 0.3, 0.7], [0, 5.02, z], { both: false, paint: 'accent', cut: 0.08 });
+  drum([0, 0], [[4.7, 3.7, 3.7, 'dark'], [5.15, 3.6, 3.6, 'metal'], [5.18, 3.1, 3.1, 'accent'], [5.22, 2.9, 2.9, 'soot'], [5.22, 0.001, 0.001, 'soot']], { seg: 22, both: false, stand: [0, Z] });
+  box([5.8, 1.7, 4.6], [0, 5.0, 9.7], { both: false, cut: 0.4, nose: [0.85, 0.6], tail: [0.9, 0.7] }); bl([4.4, 0.3, 1.2], [0, 5.95, 9.3], { both: false, paint: 'accent' });
+  for (const [x, z] of [[1.9, 9.0], [1.9, 11.0]]) { box([1.2, 2.3, 1.6], [x, 6.3, z], { rot: [-0.42, 0, 0], cut: 0.2, paint: 'dark', tail: [0.85, 0.85] }); vent([0.8, 1.3], [x, 6.7, z + 0.86], { rot: [0.42, Math.PI, 0], slats: 3, deep: 0.18, frame: 'metal' }); }
+  for (const z of [4.6, -4.2]) vent([1.9, 1.2], [3.42, 2.9, z], { rot: [0, -Math.PI / 2, 0], slats: 4, deep: 0.4 });
+  drum([1.5, 3.1], [[12.2, 0.001, 0.001, 'fire', 0.9], [12.24, 0.7, 0.6, 'fire', 0.5], [13.0, 0.85, 0.75, 'soot']], { seg: 10, both: true });
+  drum([1.5, 3.1], [[11.8, 1.08, 0.95, 'dark'], [13.0, 1.0, 0.9, 'metal'], [13.0, 0.8, 0.7, 'soot']], { seg: 10, both: true });
+  row([-1.4, 4.8, -6.2], [1.4, 4.8, -6.2], 4, [0.5, 0.2, 0.3], 'lamp', { both: false }); box([2.4, 0.8, 1.7], [0, 5.05, -7.9], { both: false, paint: 'dark', cut: 0.15 });
+  box([1.1, 1.3, 2.6], [4.9, 4.9, 8.4], { paint: 'dark', cut: 0.16, both: true });
+  detail(() => { hose([[2.6, 5.2, 7.4], [3.4, 5.2, 6.4], [3.4, 4.9, 4.6]], 0.16, { paint: 'metal' }); hose([[4.6, 4.0, -7.4], [4.6, 5.0, -7.4], [4.6, 5.0, -9.4], [4.6, 4.0, -9.4]], 0.09, { paint: 'metal' }); });
+  box([1.8, 0.9, 2.2], [-4.9, 4.8, -8.2], { both: false, paint: 'dark', cut: 0.14 }); tracker(b, HEAVY.light, HEAVY.lightSize);
+}
+
+const WALL = { y: 7.6 };
+/** Coils in a ribbed drum on the ring, two girders of arms, a post of light at the end of each. */
+function shield(b) {
+  const { box, bl, drum, rod, hose } = b, { y } = WALL, Z = HEAVY.ring, y0 = HEAVY.deck, high = 6, [lo, hi] = ARMS.post, mid = (lo + hi) / 2, tall = hi - lo;
+  drum([0, 0], [[y0, 3.1, 3.1, 'metal'], [y0 + 0.6, 3.2, 3.2, 'body'], [y0 + 1.2, 2.5, 2.5, 'dark'], [y0 + 1.3, 1.7, 1.7, 'vein'], [y0 + high - 0.7, 1.7, 1.7, 'vein'], [y0 + high - 0.6, 2.4, 2.4, 'body'], [y0 + high, 2.0, 2.0, 'accent'], [y0 + high + 0.3, 0.6, 0.6, 'lamp'], [y0 + high + 0.8, 0.01, 0.01, 'lamp']], { seg: 16, both: false, stand: [0, Z] });
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + 0.5; bl([0.5, high - 1, 0.7], [Math.sin(a) * 2.15, y0 + high / 2 + 0.1, Z + Math.cos(a) * 2.15], { both: false, rot: [0, a, 0], paint: i % 2 ? 'patch' : 'accent' }); }
+  box([9.6, 1.3, 2.4], [0, y - 1.5, ARMS.z], { both: false, paint: 'dark', cut: 0.2 }); box([3.4, 1.2, 4.6], [0, y - 1.9, -2.2], { both: false, paint: 'patch', cut: 0.2 }); box([2.4, 1.6, 2.0], [0, y - 2.6, ARMS.z], { both: false, paint: 'metal', cut: 0.2 });
+  hose([[1.6, 6.4, -1.4], [3.0, 6.9, -2.4], [3.6, 6.4, -3.4]], 0.2, { paint: 'metal' });
+  wallArms(b, y, {
+    arm(x, along) {
+      rod([x, y - 1.0, along(0)], [x, y + 1.0, along(0)], 0.95, { both: true, seg: 10, paint: 'accent' });
+      box([1.1, 1.3, ARMS.long], [x, y, along(0.5)], { cut: 0.2, both: true }); box([0.5, 0.4, ARMS.long * 0.8], [x, y + 0.8, along(0.5)], { paint: 'accent', both: true });
+      for (const t of [0.3, 0.62]) box([1.5, 1.7, 0.8], [x, y, along(t)], { paint: 'dark', cut: 0.2, both: true });
+      rod([x, y - 0.8, along(0.1)], [x, y - 0.8, along(0.8)], 0.24, { both: true, seg: 6, paint: 'metal' }); rod([x - 0.3, y, along(1)], [x + ARMS.off, y, along(1)], 0.62, { both: true, seg: 10, paint: 'metal' });
+    },
+    post(x, z) {
+      box([1.5, tall, 1.3], [x, mid, z], { paint: 'patch', cut: 0.3, both: true }); bl([0.6, tall - 1.4, 0.3], [x, mid, z - 0.72], { paint: 'vein' }); bl([0.3, tall - 1.4, 0.6], [x + 0.8, mid, z], { paint: 'vein' });
+      for (const q of [lo, hi]) box([2.1, 0.9, 1.9], [x, q, z], { paint: 'accent', cut: 0.24, both: true });
+    },
+  });
 }
 
 const TANK = { foot: [0, 3.62, 0.5], gun: [0, 4.9, -2.4], tip: -11.2, light: [-1.9, 6.57, 1.0], lightSize: 1.15 };
@@ -202,8 +255,9 @@ function rack(b) {
  * and the mounts, what stands on a hull's ring: each kind's drawing, and where its guns hinge and fire from (vehicles.js).
  */
 export const BREAKERS = Object.freeze({
-  hulls: { light: { draw: body, foot: 3.4, reach: 8.6 } },
+  hulls: { light: { draw: body, foot: 3.4, reach: 8.6 }, heavy: { draw: heavy, foot: 4.4, reach: 13.6, light: trackerAt(HEAVY.light, HEAVY.lightSize) } },
   mounts: {
+    shield: { hull: 'heavy', draw: shield, gun: [0, HEAVY.deck + 3, HEAVY.ring], muzzles: [] },
     tank: { draw: tank, turns: TANK.foot[2], gun: TANK.gun, muzzles: [[0, TANK.gun[1], TANK.tip]], light: trackerAt(TANK.light, TANK.lightSize) },
     siegegun: { draw: siegegun, gun: SIEGE.hinge, lift: SIEGE.lift, tip: SIEGE.tip - SIEGE.out, plates: SIEGE.coils },
     rack: { draw: rack, turns: RACK.ring, gun: RACK.hinge, plates: TUBES.length, muzzles: TUBES.map((at) => [...tubeAt(at), RACK.tip]) },

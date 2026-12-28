@@ -37,7 +37,7 @@ test('a salvo sets for its second, sends its rockets one after another and lies 
 });
 
 test("a squad's third in turn, from sector 6 in a battle; never at Cairn", () => {
-  assert.deepEqual([thirdsAt(3), thirdsAt(5), thirdsAt(6)], [['siegegun', 'flaktank'], ['siegegun', 'flaktank'], ['siegegun', 'flaktank', 'rack']]);
+  assert.deepEqual([thirdsAt(3), thirdsAt(5), thirdsAt(6)], [['siegegun', 'flaktank'], ['siegegun', 'flaktank', 'shield'], ['siegegun', 'flaktank', 'rack', 'shield']]);
   assert.deepEqual([0, 1, 2, 3].map((n) => squadOf(n)[2]), ['siegegun', 'flaktank', 'siegegun', 'flaktank']);
   for (const [sector, some] of [[5, false], [8, true]]) {
     const { sim } = battle({ sector }), { armies, brings } = sim.groundFight;
