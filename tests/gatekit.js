@@ -13,6 +13,7 @@ export function gateFight({ seed = 5, off = new Vector3(0, 0, -2000), flies = fa
   const boss = landed(sim.spawnBoss(sim.player.flight.position.clone().sub(off), 'greatgate'));
   Object.assign(sim.player.dmg, { hull: DEEP, hullMax: DEEP, shield: 0, shieldMax: 0, shieldRegen: 0 });
   if (!flies) still(boss);
+  boss.ai.rest = Infinity; // it attacks nobody (its attacks: gateways.js)
   return { sim, boss };
 }
 /** It neither goes, turns nor rolls. */

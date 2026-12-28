@@ -72,7 +72,7 @@ export function showControls(show) {
     if (sim.terrain && (target.grounded || target.kind)) {
       // A pass over a ground target: in at it, firing; past it inside PASS[0] and out to PASS[1], climbing back to
       // CRUISE over the ground; then round and in again.
-      const over = sim.walker ?? sim.diver ? OVER : 0, flat = Math.hypot(at.x - f.position.x, at.z - f.position.z);
+      const over = sim.walker ?? sim.diver ?? sim.fort ? OVER : 0, flat = Math.hypot(at.x - f.position.x, at.z - f.position.z);
       if (flat >= (inbound ? PASS[0] : PASS[1]) + over) aimDir = toward.clone();
       else {
         aimDir = along.clone().setY(0).normalize();
