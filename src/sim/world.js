@@ -11690,6 +11690,13 @@ export function createSim({
     const strike = strikePattern(STRIKE.shells, STRIKE.radius).map((off, k) => ({ range: 900, speed: 1, damage: STRIKE.harm, blast: STRIKE.blast, flies: STRIKE.flies + k * STRIKE.gap, off }));
     const near = (o) => 1.6 * o.speed, flares = statsFor('flares', STAR_PILOT.kit.level);
     let away = null; // the bodies while Communion's sky hides them, and where you were as it shut
+    /** All that flies, by `by`, and the picture with it. */
+    const moves = (by) => {
+      for (const ship of [player, foe, ...sim.wing]) ship.flight.position.add(by);
+      sim.lastSeen.add(by);
+      for (const pool of [sim.projectiles, sim.ordnance]) pool.forEachActive((b) => { b.pos.add(by); b.prev.add(by); });
+      emit({ type: 'starwakeHome', by });
+    };
     const clears = () => {
       sim.projectiles.forEachActive((b) => { if (b.owner === 'enemy') sim.projectiles.kill(b); });
       sim.ordnance.forEachActive((o) => { if (o.owner === 'enemy') sim.ordnance.kill(o); });
@@ -11705,12 +11712,9 @@ export function createSim({
         for (const a of asteroids) a.alive = false;
       },
       returns() { // the bodies stay where they are and all that flies goes back to them, for the sector's edge is round them too
-        const by = away.at.sub(player.flight.position);
-        for (const ship of [player, foe, ...sim.wing]) ship.flight.position.add(by);
-        for (const pool of [sim.projectiles, sim.ordnance]) pool.forEachActive((b) => { b.pos.add(by); b.prev.add(by); });
+        moves(away.at.sub(player.flight.position));
         bodies.push(...away.bodies);
         away = null;
-        emit({ type: 'starwakeHome', by });
       },
       spend() {
         clears();
@@ -11765,6 +11769,7 @@ export function createSim({
         sim.gateWreck = null;
         for (const a of asteroids) a.alive = false;
         bodies.length = 0;
+        moves(player.flight.position.clone().negate()); // the road lies in the sector's middle, far from its edge
       },
     });
     fight.road.plan = planShip(createRng(ship.seed ?? 0).fork('ship'), ship.id, null, kitLoadout(twinPilot(player.primary.id, player.secondaries[player.selected]?.id ?? null).kit)); // your violet self's

@@ -2,15 +2,15 @@
 // places"): a road of light that carries the two of you. Its place in the sim is the stretch of road you are on, which lies still while the
 // road runs by under it: so shots, leads and missiles are flown as anywhere. Here is what the road does with whoever flies in it: how far
 // their throttle shifts them, the wall that turns them along it, the dark behind; where the Starwake keeps to; and the way out, as the wall
-// goes dark lane by lane. starwakefight.js flies the ship by it, src/render/starwakeroadway.js draws it.
+// goes dark lane by lane. starwakefight.js flies the ship by it, src/render/starwaketunnel.js draws it.
 import { Quaternion, Vector3 } from 'three';
 import { forwardOf } from './flight.js';
 
 /**
  * It lasts from the wreck to `to` of its hull. `radius`: the tunnel's. The road runs at `flows` a second for who flies at half throttle; none and full are `shifts` less and more, whatever the ship and wherever its nose points, taken up at `eases` a second a second;
- * a boost shifts `boosts` times that. You keep within `ahead` and `back` of the stretch's middle, slowed over the last `soft`; behind `back` is the dark, which costs `dark` of a stock hull a second, and no one falls further than `deep` into it.
+ * a boost shifts `boosts` times that; thrown past the stretch's front (a blink), you are brought back at up to `returns` a second. The Starwake keeps within `far` ahead of that. You keep within `ahead` and `back` of the stretch's middle, slowed over the last `soft`; behind `back` is the dark, which costs `dark` of a stock hull a second, and no one falls further than `deep` into it.
  */
-export const JUMP = Object.freeze({ to: 0.5, radius: 150, flows: 535, shifts: 85, eases: 30, boosts: 1.5, ahead: 300, back: 300, soft: 40, dark: 0.05, deep: 20 });
+export const JUMP = Object.freeze({ to: 0.5, radius: 150, flows: 535, shifts: 85, eases: 30, boosts: 1.5, returns: 220, far: 340, ahead: 300, back: 300, soft: 40, dark: 0.05, deep: 20 });
 /** The wall: from `soft` before it on it turns your nose along it, at `turns` radians a second; touching it costs `harm`, once in `rest` s, and it gives you back `gives` a second. The Starwake keeps `keeps` from the middle. */
 export const WALL = Object.freeze({ soft: 24, turns: 3, harm: 0.05, rest: 1.2, gives: 14, keeps: 118 });
 /** Where it flies, by turns, `lasts` s each: so far `off` you along the road, `wide` of you and `aside` to a side of it, drifting round you at `rounds` radians a second. It faces you for `front` s, then flies on by its nose for `out` s (never behind you: it has you before it there). */
@@ -58,9 +58,11 @@ export function createJump(you, rng, io) {
       own.copy(f.velocity);
       const z = j.along(from);
       let wants = JUMP.shifts * (f.boosting ? JUMP.boosts : brakes ? -1 : 2 * f.throttle - 1);
-      if (wants > 0) wants *= Math.min(1, Math.max(0, (JUMP.ahead - z) / JUMP.soft));
+      const past = z - JUMP.ahead;
+      if (past > 0) wants = Math.max(-JUMP.returns, -2 * past);
+      else if (wants > 0) wants *= Math.min(1, Math.max(0, (JUMP.ahead - z) / JUMP.soft));
       else wants *= Math.min(1, Math.max(0, (JUMP.back + JUMP.deep - Math.max(-z, 0)) / JUMP.soft));
-      const gap = wants - along, most = JUMP.eases * (f.boosting ? 4 : 1) * dt;
+      const gap = wants - along, most = JUMP.eases * (past > 0 ? 12 : f.boosting ? 4 : 1) * dt;
       along = Math.abs(wants) < Math.abs(along) && Math.abs(z) > JUMP.back - 2 * JUMP.soft ? wants : along + Math.max(-most, Math.min(most, gap));
       given.copy(own).addScaledVector(way, along - own.dot(way));
       f.velocity.copy(given);
@@ -78,7 +80,7 @@ export function createJump(you, rng, io) {
         const out = v.dot(_n);
         if (out > 0) v.addScaledVector(_n, -out);
       }
-      const past = z - Math.max(-JUMP.back, Math.min(JUMP.ahead + 120, z));
+      const past = z - Math.max(-JUMP.back, Math.min(JUMP.ahead + JUMP.far, z));
       if (past !== 0) p.addScaledVector(way, -past);
     },
     /** Off the wall for who flies at `p` with speed `v`, added to `out`. */
@@ -86,12 +88,12 @@ export function createJump(you, rng, io) {
       const r = j.off(_w.copy(p).addScaledVector(v, 0.6), _n), over = r - (WALL.keeps - 35);
       return over > 0 ? out.addScaledVector(_n, (-1.6 * Math.min(1, over / 35)) / r) : out;
     },
-    /** Where it would be now: about you by its station, inside the wall; into `out`. `near`: how far off you its gun likes. */
-    spot(near, out) {
+    /** Where it would be now: about `seen`, where it takes you to be, by its station, inside the wall; into `out`. `near`: how far off you its gun likes. */
+    spot(seen, near, out) {
       const s = STATIONS.at[j.station], round = first + spin * STATIONS.rounds * j.t, off = s.wide;
       const far = s.id === 'beside' ? s.off * Math.sin(0.7 * j.t) : Math.sign(s.off) * Math.max(70, Math.min(Math.abs(s.off) + 20, 0.5 * (near + Math.abs(s.off))));
-      const z = Math.max(-JUMP.back + 40, Math.min(JUMP.ahead + 90, j.along(f.position) + far));
-      j.off(f.position, _n);
+      const z = Math.max(-JUMP.back + 40, Math.min(JUMP.ahead + 90, j.along(seen) + far));
+      j.off(seen, _n);
       out.copy(_n); // (how far off the middle you are)
       if (s.id === 'beside') { // to your side with the most room, swaying over and under
         const r = _n.length();
@@ -107,7 +109,7 @@ export function createJump(you, rng, io) {
       j.ran += JUMP.flows * dt;
       if (j.leaving !== null) { j.leaving += dt; return; }
       rests = Math.max(0, rests - dt);
-      if ((j.stationT += dt) >= STATIONS.lasts) { j.stationT = 0; j.station = (j.station + 1) % STATIONS.at.length; j.facing = true; j.legT = 0; io.emit('station', at); }
+      if ((j.stationT += dt) >= STATIONS.lasts) { j.stationT = 0; j.station = (j.station + 1) % STATIONS.at.length; j.facing = true; j.legT = 0; }
       if ((j.legT += dt) >= (j.facing ? STATIONS.front : STATIONS.out)) { j.legT = 0; j.facing = !j.facing; }
     },
   };

@@ -245,3 +245,92 @@ test('left alone it does all three, never the same twice running, and never two 
   assert.equal(new Set(kinds).size, 3);
   assert.ok(kinds.every((k, i) => k !== kinds[i - 1]));
 });
+
+test('a blink out past its stretch is no way out of the road: it brings you back', () => {
+  const at = inside({ throttle: 1 });
+  run(at, 2);
+  at.you.flight.position.addScaledVector(at.jump.way, 500);
+  run(at, 5);
+  assert.ok(along(at) <= JUMP.ahead + 10, `${along(at).toFixed(0)} along`);
+});
+
+test('wherever in its stretch you fly it still dashes at you, and lays the stair itself', () => {
+  const at = inside({ throttle: 1 });
+  run(at, 5);
+  assert.ok(along(at) > JUMP.ahead - 60);
+  at.star.great.nextAt = 0;
+  assert.ok(run(at, 9).some((e) => e.type === 'starwakeDash'), 'it gives its sign');
+  for (let t = 0; t < 12 && at.star.great.busy; t += DT) run(at, DT);
+  at.star.wayBegins('stair');
+  const p = new Vector3();
+  let gap = 0;
+  run(at, STAIR.sets + 4, () => { if (at.star.ways.laying && at.star.ways.t > STAIR.sets + 0.5) gap = Math.max(gap, at.star.ways.winding(p).distanceTo(at.foe.flight.position)); return {}; });
+  assert.ok(gap > 0 && gap < 15, `${gap.toFixed(0)} from its fire`);
+});
+
+test('stunned as it winds, it lays no more of its stair', () => {
+  const at = inside();
+  run(at, 2);
+  at.star.wayBegins('stair');
+  run(at, STAIR.sets + 1);
+  at.foe.stun = 2;
+  run(at, 0.1);
+  assert.equal(at.star.ways.busy, false);
+});
+
+test('unseen, it goes by where it last saw you', () => {
+  const at = inside({ throttle: 1, module: 'cloak' });
+  run(at, 5);
+  at.you.flight.throttle = 0;
+  const seen = at.sim.lastSeen, was = at.you.flight.position.clone();
+  for (let t = 0; t < 4; t += DT) { run(at, DT, () => ({ brake: true, modules: [t < DT] })); assert.ok(at.you.unseen, 'cloaked'); }
+  assert.ok(at.you.flight.position.distanceTo(was) > 120);
+  assert.ok(seen.distanceTo(was) < 10);
+  const [off_, near] = [at.you.flight.position, was].map((p) => at.foe.flight.position.distanceTo(p));
+  assert.ok(near < 170 && off_ > near, `${near.toFixed(0)} from where it saw you, ${off_.toFixed(0)} from you`);
+});
+
+test('cloaked as it comes to half its hull, it is seen again before the road ends, and is no longer cloaked after', () => {
+  const at = inside();
+  at.sim.invincible = true;
+  run(at, 3, undefined, true);
+  at.foe.dmg.hull = (JUMP.to - 0.001) * at.foe.dmg.hullMax;
+  at.foe.cloaked = at.foe.hidden = true;
+  for (let t = 0; t < 10 && at.star.jump; t += DT) { run(at, DT, undefined, true); if (at.jump.leaving !== null) assert.ok(!at.foe.cloaked && !at.foe.hidden, 'seen'); }
+  assert.equal(at.star.jump, null);
+});
+
+test('what falls in from outside the wall is not stopped by it: a mortar strike lands', () => {
+  const at = inside(), { up } = at.jump;
+  run(at, 2);
+  const shell = at.sim.ordnance.spawn({ kind: 'shell', pos: at.you.flight.position.clone().addScaledVector(up, 240), vel: up.clone().multiplyScalar(-300), life: 2, damage: 0, blast: 5, fuse: 0, owner: 'player' });
+  let least = Infinity;
+  run(at, 0.7, () => { if (shell?.active) least = Math.min(least, at.jump.off(shell.pos, new Vector3())); return {}; });
+  assert.ok(least < 60, `it came to ${least.toFixed(0)}`);
+});
+
+test('entered far out in the sector, the road is laid in its middle: its end is no edge', () => {
+  const sim = starwakeSim({ dark: false, jump: true, answers: [] });
+  sim.player.flight.position.set(1500, 0, 0);
+  sim.step(DT, controls(sim));
+  assert.ok(sim.player.flight.position.length() < 50);
+  assert.ok(sim.starwake.foe.flight.position.length() < 200);
+});
+
+test('ended in it, by your death or by the end of the duel, nothing of the road is left', () => {
+  const dies = inside();
+  run(dies, 2);
+  dies.star.wayBegins('remembers');
+  run(dies, 1);
+  dies.you.dmg.hull = dies.you.dmg.shield = 0.001;
+  for (let t = 0; t < 6 && dies.you.alive; t += DT) { dies.you.flight.throttle = 0; dies.you.dmg.hull = Math.min(dies.you.dmg.hull, 0.001); dies.you.dmg.shield = 0; run(dies, DT, () => ({ brake: true })); }
+  run(dies, 5);
+  const won = inside();
+  run(won, 2);
+  won.star.wayBegins('stair');
+  run(won, 2);
+  won.star.beaten();
+  run(won, 3);
+  assert.equal(won.star.jump, null);
+  assert.equal(won.star.ways, null);
+});

@@ -16,8 +16,8 @@ export const REMEMBERS = Object.freeze({ lots: 2, every: 2.1, opens: 1.3, warns:
 
 const KINDS = Object.freeze(['round', 'stair', 'remembers']);
 
-/** Of the road `j`, with `you` in it. `io`: `strikes(harm)` you lose that share of a stock hull; `emit(what, at, more)`. */
-export function createJumpGreat(j, you, rng, io) {
+/** Of the road `j`, with `you` in it, `there` where the Starwake takes you to be and how you fly (`at`, `vel`), and `ship` its flight. `io`: `strikes(harm)` you lose that share of a stock hull; `emit(what, at, more)`. */
+export function createJumpGreat(j, you, there, ship, rng, io) {
   const p = new Vector3(), v = new Vector3(), at = new Vector3(), left = [];
   const begins = {
     round() { volley(0); },
@@ -74,12 +74,14 @@ export function createJumpGreat(j, you, rng, io) {
   };
   const g = {
     mode: 'none', t: 0, z: 0, nextAt: PACE.first, last: null, count: 0,
-    /** The long way round's: `x`, `y`, the moment each left (`from`), and whether it has struck. */ lanes: [],
+    /** The long way round's: `x`, `y`, `z` where along the road and `from` the moment each left the ship, and whether it has struck. */ lanes: [],
     /** The stair's: which way round, where it began, how far on it is (radians). */ sign: 1, first: 0, rests: 0,
     /** The road's that remembers: `x`, `y` a place on each shaft's line, `angle` the way it comes from, `z` where it is now (along the road), `boss` 0 or 1. */ rents: [],
     get busy() { return g.mode !== 'none'; },
     /** Whether it fires nothing else: its guns are the stair. */
     get winds() { return g.mode === 'stair'; },
+    /** Whether it turns from you, down the road, to fire a volley of the long way round. */
+    get sends() { return g.mode === 'round' && g.lanes.some((l) => g.t > l.from - 0.35 && g.t < l.from + 0.15); },
     /** Whether the stair is being laid. */
     get laying() { return g.mode === 'stair' && g.t >= STAIR.sets && g.t < STAIR.sets + STAIR.turn * STAIR.turns; },
     due: (now) => g.mode === 'none' && now >= g.nextAt,
@@ -116,8 +118,8 @@ export function createJumpGreat(j, you, rng, io) {
   }
   /** Where you will be across the road `s` seconds on, as you fly now, inside the wall; into `at`. */
   function willBe(s) {
-    j.local(you.flight.position, at);
-    v.copy(you.flight.velocity);
+    j.local(there.at, at);
+    v.copy(there.vel);
     at.x += v.dot(j.side) * s;
     at.y += v.dot(j.up) * s;
     at.z = 0;
@@ -130,7 +132,7 @@ export function createJumpGreat(j, you, rng, io) {
       for (let tries = 0; tries < 40; tries++) {
         const a = rng.range(0, 2 * Math.PI), r = i === 0 ? rng.range(0, ROUND.near) : rng.range(ROUND.apart, ROUND.wide + 1.5 * tries), x = mid.x + r * Math.cos(a), y = mid.y + r * Math.sin(a);
         if (Math.hypot(x, y) > JUMP.radius - 12 || mine.some((l) => Math.hypot(l.x - x, l.y - y) < ROUND.apart)) continue;
-        mine.push({ x, y, from: k * ROUND.every + i * ROUND.gap, was: null, volley: k });
+        mine.push({ x, y, z: j.along(ship.position), from: k * ROUND.every + i * ROUND.gap, was: null, volley: k });
         break;
       }
     }

@@ -106,9 +106,9 @@ export function createStarwakeRoadLights(sim, group, tunnel) {
       for (const l of ways.lanes) {
         const t = ways.t - l.from;
         if (t < 0) continue;
-        const red = t > ROUND.back - ROUND.red, back = -JUMP.back - 150 + (t - ROUND.back) * ROUND.speed, beat = red ? 0.8 + 0.5 * Math.sin(time * 45) : 1, flown = local.z + 100 + t * 1500;
+        const red = t > ROUND.back - ROUND.red, back = -JUMP.back - 150 + (t - ROUND.back) * ROUND.speed, beat = red ? 0.8 + 0.5 * Math.sin(time * 45) : 1, flown = l.z + t * 1500; // (from the ship)
         if (back < REACH) line(l.x, l.y, -JUMP.back - 150, l.x, l.y, Math.min(REACH, flown), red ? 2.4 : 0.9, red ? 1.1 * beat : 0.62, red ? 0.1 : 0.42, red ? 0.07 : 0.16, red ? 0.12 : 0.35);
-        if (t < 1.4) line(l.x, l.y, local.z - 200, l.x, l.y, REACH, 3, 1.0, 0.75, 0.35, 0.9, flown, 260); // out, ahead
+        if (t < 1.4) line(l.x, l.y, l.z, l.x, l.y, REACH, 3, 1.0, 0.75, 0.35, 0.9, flown, 260); // out, ahead
         if (t > ROUND.back && back < REACH) line(l.x, l.y, -JUMP.back - 200, l.x, l.y, REACH, ROUND.thick, 1.4, 0.3, 0.22, 1, back, 620); // …and back from behind
       }
       for (let k = 0; k < rents.length; k++) {

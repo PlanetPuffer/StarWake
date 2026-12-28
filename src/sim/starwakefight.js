@@ -443,9 +443,9 @@ export function createStarwakeFight(sim, foe, io) {
   /** In the jump: to its place about you, its nose on you, or on along the road. The throttle; `goal` the way its nose goes. */
   function station(d) {
     const g = MAIN[gun.main] ?? MAIN.pulse;
-    jump.spot(g.near, slide).sub(f.position);
+    jump.spot(there.at, g.near, slide).sub(f.position);
     const far = slide.length();
-    facesYou = jump.where === 'behind' || jump.facing;
+    facesYou = !ways.sends && (jump.where === 'behind' || jump.facing);
     if (facesYou) goal.copy(mark).sub(f.position).normalize();
     else goal.copy(slide).addScaledVector(jump.way, -slide.dot(jump.way)).multiplyScalar(1 / 60).clampLength(0, 0.5).add(jump.way).normalize();
     controls.drift = slide.multiplyScalar(1.6).add(there.vel).clampLength(0, far > 130 || d > CHASE.to ? foe.params.boostSpeed : foe.params.maxSpeed);
@@ -454,9 +454,10 @@ export function createStarwakeFight(sim, foe, io) {
   /** The jump a step on, and the way out of it. */
   function stepJump(dt) {
     jump.step(dt);
-    const was = ways.mode;
+    const was = ways.busy;
+    if (ways.winds && foe.stun > 0) ways.end(); // stunned, it breaks off, as it does a dash
     ways.step(dt);
-    if (was !== 'none' && !ways.busy) great.nextAt = Math.max(great.nextAt, m.elapsed + PACE.apart);
+    if (was && !ways.busy) { great.nextAt = Math.max(great.nextAt, m.elapsed + PACE.apart); great.restsTill = m.elapsed + 1; }
     if (jump.leaving === null) {
       if (you.alive && share() <= JUMP.to && !great.busy && s.change === 'none') { hush(); ways.end(); jump.leave(); }
       else if (inFight() && !jump.quiet && !great.busy && s.change === 'none' && s.hold === 0 && s.cloaked <= 0 && s.emp <= 0 && s.arc <= 0 && s.reaches <= 0 && s.tow <= 0 && m.elapsed >= great.restsTill && ways.due(jump.t)) wayBegins();
@@ -483,6 +484,7 @@ export function createStarwakeFight(sim, foe, io) {
   }
   /** Nothing of its is in the air, nor under way. */
   function hush() {
+    if (foe.cloaked) uncloak();
     io.clears();
     great.lightOut();
     blow(trail, sim.time, 0);
@@ -562,7 +564,7 @@ export function createStarwakeFight(sim, foe, io) {
     s.past = true;
     before(110, 0.6 * foe.params.maxSpeed);
     jump = createJump(you, rng.fork('the jump'), { burn: io.burn, emit: (what, pos) => emit({ type: 'starwakeJump', what, id: foe.id, pos: pos.clone() }) });
-    ways = createJumpGreat(jump, you, rng.fork('the road'), { strikes, emit: (what, kind, k) => emit({ type: 'starwakeJump', what, kind, k, id: foe.id, pos: f.position.clone() }) });
+    ways = createJumpGreat(jump, you, there, f, rng.fork('the road'), { strikes, emit: (what, kind, k) => emit({ type: 'starwakeJump', what, kind, k, id: foe.id, pos: f.position.clone() }) });
     great.nextAt = m.elapsed + PACE.first + 6;
     emit({ type: 'starwakeJump', what: 'in', id: foe.id, pos: f.position.clone() });
   }
@@ -1099,7 +1101,7 @@ export function createStarwakeFight(sim, foe, io) {
     sim.ordnance.forEachActive(lost);
     jump.keeps(foe);
   }
-  const stops = (b) => { if (jump.off(b.pos, goal) > JUMP.radius) sim.projectiles.kill(b); }, lost = (o) => { if (jump.off(o.pos, goal) > JUMP.radius + 25) sim.ordnance.kill(o); };
+  const stops = (b) => { if (jump.off(b.pos, goal) > JUMP.radius) sim.projectiles.kill(b); }, lost = (o) => { if (jump.off(o.pos, goal) > JUMP.radius + 25 && o.vel.dot(goal) > 0) sim.ordnance.kill(o); }; // (what is thrown in from outside comes in)
   /** A homing missile, yours, its or your violet self's, that crosses its wake flies on straight. */
   function loses(o) {
     if (o.kind !== 'missile' || o.target === null || (o.target !== foe && o.target !== you && o.target !== road.twin) || !inTrail(trail, o.pos, 1, sim.time)) return;
