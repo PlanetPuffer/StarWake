@@ -474,6 +474,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
         s.mode = 'set';
         v.over.copy(v.at);
         v.late = 0;
+        if (v.foe) v.since = 0; // (a hit is answered once: another brings another)
       }
     } else if (v.foe && !sees(v.foe, sight(v, _from), st.air)) breakSalvo(s, st.rest);
     const up = s.mode === 'set' || s.mode === 'fire';

@@ -92,24 +92,24 @@ test('at you only within 350 and once you have hit it: three lanes, straight, a 
   }
 });
 
-test('hit once while it is empty, its next salvo is yet for you; from steep over it, it fires at the ground all the same', () => {
-  for (const [up, back, atYou] of [[110, 190, true], [215, 35, false]]) {
+test('hit once, empty or all but loaded, its next salvo is for you, and only that one; from steep over it, it fires at the ground all the same', () => {
+  for (const [up, back, atYou, loaded] of [[110, 190, true, false], [110, 190, true, true], [215, 35, false, false]]) {
     const { sim, fly, racks } = battle(), at = new Vector3();
     let v = null;
-    assert.ok(fly(120, () => { v = racks().find((r) => r.salvo.mode === 'stow'); return !v; }), 'one that is empty');
+    assert.ok(fly(120, () => { v = racks().find((r) => (loaded ? r.salvo.mode === 'pack' && r.salvo.timer < 1 && r.salvo.sent === 12 : r.salvo.mode === 'stow')); return !v; }), 'one that is as it should be');
     v.ship.dmg.hull = v.ship.dmg.hullMax = 1e6;
     v.ship.ai.hitBy = sim.player.id;
     const ways = [];
     let sent = 12;
-    fly(40, () => {
+    fly(50, () => {
       const p = v.ship.flight.position;
       at.set(p.x, p.y + up, p.z + back);
       if (!atYou) v.ship.ai.hitBy = sim.player.id; // (all the time)
       if (v.salvo.mode !== 'pack' && v.salvo.sent !== sent) ways.push(v.foe !== null);
       sent = v.salvo.sent;
-      return ways.length < 12;
+      return ways.length < 24;
     }, at);
-    assert.deepEqual([ways.length, ways.every((w) => w === atYou)], [12, true], `${up}`);
+    assert.deepEqual([ways.length, ways.slice(0, 12).every((w) => w === atYou), ways.slice(12).some((w) => w)], [24, true, false], `${up}`);
   }
 });
 
