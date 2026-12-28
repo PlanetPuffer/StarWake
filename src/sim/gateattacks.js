@@ -170,9 +170,11 @@ export const ATTACKS = Object.freeze({
     },
     holds(ship, act, q, hold) {
       const { ai } = ship, f = act.fire;
-      if (act.mode === 'tell' && !act.first) onPlace(ship, act, f);
+      onPlace(ship, act, f);
+      if (act.first) act.first.turn.copy(f.turn);
       hold.face.copy(act.way);
-      Object.assign(hold, { pace: 45, quick: 120, tilts: 0.9 });
+      hold.way.copy(act.way);
+      Object.assign(hold, { flies: true, pace: 45, quick: 200, turn: 4, tilts: 0.9 });
       if (act.chains && f.t >= FIRE.filled.sways) { // its eye takes light as the wall dies, down the same way
         act.chains = false;
         act.first = f;
@@ -188,21 +190,21 @@ export const ATTACKS = Object.freeze({
   },
   /** Itself, its face ablaze: it comes over them, and its door shuts. */
   door: {
-    likes: [0, 1.3], all: true, fire: 'face', takes: 0.4, near: 1250, far: 2100, tell: FIRE.face.warns, does: Infinity, pace: 480, aside: 370,
+    likes: [0, 1.3], all: true, fire: 'face', takes: 0.4, near: 1250, far: 2100, tell: FIRE.face.warns, does: Infinity, pace: 480, aside: 330,
     place(ship, act, q, hold) {
-      const right = faceOn(ship, q, hold, this, 0.6);
+      const right = faceOn(ship, q, hold, this, 1);
       if (_to.copy(q.position).sub(ship.flight.position).length() < this.near + 60) Object.assign(hold, { flies: true, pace: 330, quick: 200, turn: 1.4 }).way.copy(_to).normalize().negate(); // it draws off for its run
-      return right;
+      return right && _to.copy(q.position).sub(ship.flight.position).length() + _to.normalize().dot(q.velocity) * 4 > this.near; // (one who flies at it meets it so much sooner)
     },
     /** Seconds from its sign till it goes by one `far` off. */
     late(far) { return FIRE.face.warns + 0.6 + Math.max(0, far - 140) / this.pace; },
     light(ship, act, q) {
       const f = ship.flight, late = this.late(q.position.distanceTo(f.position)), fire = lightFire(ship, 'face', 0, { rides: 'place', door: 1 });
-      act.goes.copy(q.position).addScaledVector(q.velocity, LEADS * late);
+      act.goes.copy(q.position).addScaledVector(q.velocity, late);
       _to.copy(act.goes).sub(f.position);
       _u.copy(q.velocity).addScaledVector(_to, -_to.dot(q.velocity) / _to.lengthSq());
       if (_u.lengthSq() < 100) _u.crossVectors(_to, Math.abs(_to.y) < 0.9 * _to.length() ? UP : Z);
-      act.goes.addScaledVector(_u.normalize(), this.aside);
+      act.goes.addScaledVector(_u.normalize(), -this.aside); // its hole goes by behind them: whoever slows, or turns, is in it
       aim(fire.turn, act.way.copy(act.goes).sub(f.position).normalize());
     },
     holds(ship, act, q, hold) {
@@ -211,7 +213,7 @@ export const ATTACKS = Object.freeze({
       hold.face.copy(act.way);
       hold.way.copy(act.way);
       Object.assign(hold, { flies: true, pace: act.mode === 'tell' ? 60 : this.pace, quick: 420, turn: 4, tilts: 1.5 });
-      act.fire.door = left > 0 ? 1 - 0.25 * ease01(1 - left) : left > -1.1 ? 0.75 * (1 - ease01((-left - 0.3) / 0.3)) : ease01((-left - 1.1) / 0.5);
+      act.fire.door = left > 0 ? 1 - 0.2 * ease01(1 - left) : left > -1.1 ? 0.8 * (1 - ease01((-left - 0.3) / 0.3)) : ease01((-left - 1.1) / 0.5);
       if (left < -0.4 && act.fire.ends > act.fire.t + 1) act.fire.ends = act.fire.t + 0.9;
       ai.body.door = act.fire.door;
       ai.moved = true;
@@ -226,10 +228,11 @@ export const ATTACKS = Object.freeze({
     needs: (ship) => riversOf(ship).some(Boolean),
     /** It comes down over them till they are in the plane of its bows, just out from one of its rivers, which comes round to them `meets` seconds on. */
     place(ship, act, q, hold) {
-      const f = ship.flight, fwd = forwardOf(f.quaternion, _fwd), { long: _, ...w } = RIVERS[(act.river ??= this.river(ship))], r = w.far + this.out;
-      const a = w.round + Math.acos((w.far - FIRE.war.half) / r) + this.spin * this.meets;
+      const f = ship.flight, fwd = forwardOf(f.quaternion, _fwd), w = RIVERS[act.river ?? this.river(ship, q)], r = w.far + this.out;
+      const a = this.roundFor(w);
       _to.copy(q.position).sub(f.position);
       if (!act.set) { act.set = true; act.way.copy(_to).normalize(); }
+      if (act.river === undefined && fwd.angleTo(act.way) < 0.25) act.river = this.river(ship, q);
       hold.face.copy(act.way);
       _a.set(Math.cos(a) * r, Math.sin(a) * r, -WAR_DEEP).applyQuaternion(f.quaternion); // where in it they are to be
       _a.sub(_to).negate(); // …and how far it is from there
@@ -240,7 +243,15 @@ export const ATTACKS = Object.freeze({
       Object.assign(hold, { flies: true, pace: Math.min(300, pace), quick: 260, turn: 4, tilts: 1.2, spin: 0, whirls: 0.6 });
       return left < 30 && fwd.angleTo(act.way) < 0.1;
     },
-    river(ship) { const on = riversOf(ship), n = ship.ai.draws.int(0, 2); return on[n] ? n : on[(n + 1) % 3] ? (n + 1) % 3 : (n + 2) % 3; },
+    /** How far round it they are to be as its sign begins, for river `w` to come to them when it should. */
+    roundFor(w) { return w.round + Math.acos((w.far - FIRE.war.half) / (w.far + this.out)) + this.spin * this.meets; },
+    /** The river, of those it can fire, for which they are on the side they fly to: in from it is back the way they came. */
+    river(ship, q) {
+      const on = riversOf(ship), v = _u.copy(q.velocity).applyQuaternion(_q.copy(ship.flight.quaternion).conjugate());
+      let best = 0, most = -Infinity;
+      for (let n = 0; n < RIVERS.length; n++) { const a = this.roundFor(RIVERS[n]), along = v.x * Math.cos(a) + v.y * Math.sin(a); if (on[n] && along > most) [best, most] = [n, along]; }
+      return best;
+    },
     light(ship, act, q) {
       lightFire(ship, 'war', 0, { rides: 'whole', rivers: riversOf(ship) });
       act.goes.copy(q.velocity);

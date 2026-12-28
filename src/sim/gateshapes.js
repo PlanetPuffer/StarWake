@@ -18,9 +18,9 @@ export const FIRE = Object.freeze({
   /** What its three warships fire at each other: three rivers, `half` as wide and `tall` as deep, from `off` before one's bow to as near the next's. */
   war: Object.freeze({ warns: 1.2, half: 34, tall: 120, off: 60, ends: 5.4 }),
   /** Fire that stands out of the rim of the hole, `r` from its middle: none inside. */
-  hollow: Object.freeze({ warns: 1.2, r: 300, long: 2350, comes: 0.45, stands: 1.85, goes: 0.5, sways: 0 }),
+  hollow: Object.freeze({ warns: 1.7, r: 300, long: 2350, comes: 0.45, stands: 1.85, goes: 0.5, sways: 0 }),
   /** Fire out of the hole itself, in great rolls, `r` from its middle. Lit `sways` s after the hollow one, it sways as that one did. */
-  filled: Object.freeze({ warns: 2, r: 190, long: 2350, comes: 0.4, stands: 1.4, goes: 0.5, sways: 3.3 }),
+  filled: Object.freeze({ warns: 3.7, r: 190, long: 2350, comes: 0.4, stands: 1.4, goes: 0.5, sways: 3.8 }),
 });
 /** Seconds the whole of `kind` takes. */
 export const lasts = (kind) => { const f = FIRE[kind]; return f.ends ?? f.warns + f.comes + f.stands + f.goes; };
@@ -214,7 +214,7 @@ export const BURNS = Object.freeze({
     if (t > f.ends - 0.2 || Math.abs(p.z + WAR_DEEP) > f.tall + r) return false;
     for (let n = 0; n < RIVERS.length; n++) {
       const w = RIVERS[n], along = (p.x - w.ax) * w.x + (p.y - w.ay) * w.y;
-      if (rivers[n] && along > f.off && along < w.long - f.off && Math.abs(p.x * w.nx + p.y * w.ny - w.far) < f.half + r) return true;
+      if ((rivers?.[n] ?? true) && along > f.off && along < w.long - f.off && Math.abs(p.x * w.nx + p.y * w.ny - w.far) < f.half + r) return true;
     }
     return false;
   },

@@ -102,7 +102,7 @@ const SPARKS = {
   war(put, t, fire) { // a thin line from each to each, and then what they fire
     const f = FIRE.war, k = clamp(t / 0.4) * (1 - ease((t - f.warns) / 0.3));
     RIVERS.forEach((w, n) => {
-      if (!fire.rivers[n]) return;
+      if (fire.rivers && !fire.rivers[n]) return;
       if (k > 0) for (let i = 0; i <= 44; i++) { const d = w.long * (i / 44); put(w.ax + w.x * d, w.ay + w.y * d, -WAR_DEEP, 7, n === 1 ? ICE : GOLD, 1.6 * k); }
       else strewn(put, SHEETS.war[n], t, 60, 0.9, 40, n === 1 ? ICE : GOLD, 3, fire);
     });

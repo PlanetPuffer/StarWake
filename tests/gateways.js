@@ -65,7 +65,7 @@ export const WAYS_OUT = {
   /** In from the river that comes round, and round with the triangle's middle. */
   oldwar(sim, boss, { fire: f, goes }) {
     const p = inFire(f, sim.player.flight.position), r = Math.hypot(p.x, p.y), in_ = outOf(f, new Vector3(-p.x / r, -p.y / r, 0));
-    return in_.multiplyScalar(Math.max(0, Math.min(1, (r - 300) / 50))).addScaledVector(goes, 1 / 60);
+return in_.multiplyScalar(Math.max(0, r - 330) / Math.max(0.6, 2.4 - f.t) / 60).addScaledVector(goes, 1 / 60);
   },
   /** To the middle of the slot, whichever way it leans. */
   slot(sim, boss, { fire: f }) {
