@@ -24,6 +24,7 @@ import { RELIEF, bakeRelief } from './relief.js';
 import { createGroundShade, openSky } from './groundshade.js';
 import { AT_FIRST, createLitter } from './litter.js';
 import { createPlanetLife } from './planetlife/index.js';
+import { drawnGround } from './planetlife/land.js';
 import { planWoods } from '../gen/woods.js';
 import { createMist } from './forest/mist.js';
 import { createNeedles } from './forest/needles.js';
@@ -101,7 +102,10 @@ function buildChunk(terrain, i, j, colors, cut = null, woods = null) {
       c.copy(colors.low).lerp(colors.high, smooth(lo, hi, y - terrain.mean));
       c.lerp(colors.steep, smooth(0.2, 0.5, 1 - ny));
       if (lava !== null) c.lerp(colors.glow, smooth(lava + 8, lava, y)); // the ground glows where the lava meets it
-      if (woods) c.lerp(colors.floor, 0.72 * woods.thick(pos[k], pos[k + 2]) * smooth(0.34, 0.2, 1 - ny) * smooth(WOODED[1], WOODED[0], y - terrain.mean)); // needles and moss under the trees
+      if (woods) { // needles and moss under the trees, and its glades in flower
+        const level = smooth(0.34, 0.2, 1 - ny) * smooth(WOODED[1], WOODED[0], y - terrain.mean);
+        if (level > 0) { const thick = woods.thick(pos[k], pos[k + 2]); c.lerp(colors.floor, 0.72 * level * thick).lerp(colors.glade, 0.6 * level * woods.glade(pos[k], pos[k + 2], thick)); }
+      }
       col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b;
     }
   }
@@ -127,7 +131,7 @@ function buildChunk(terrain, i, j, colors, cut = null, woods = null) {
 function groundColors(plan) {
   return {
     low: new THREE.Color(plan.ground[0]), high: new THREE.Color(plan.ground[1]), steep: new THREE.Color(plan.ground[2]),
-    glow: new THREE.Color(0xff6a20), floor: new THREE.Color(0x2c3a1c),
+    glow: new THREE.Color(0xff6a20), floor: new THREE.Color(0x2c3a1c), glade: new THREE.Color(0xb09a4c),
   };
 }
 
@@ -247,11 +251,11 @@ export function createSurfaceWorld(sim, root, scene, bake) {
     const y = terrain.heightAt(p.x, p.z);
     return { ...p, y: p.y + cut(p.x, p.z, y) - y };
   };
-  // Off the small clearings: a vent's, a buried creature's, a road's, where a craft lands. A site's wide one is kept off by its pads.
-  const litter = plan.land ? null : createLitter(terrain, sim.seed, sim.clearings.filter((c) => c.r <= SPOT_CLEAR), cut);
-  if (litter) root.add(litter.group);
   // A forest world's trees and the mist in its valleys (see forest/).
-  const forest = plan.biome === 'forest', woods = forest ? planWoods(terrain, sim.seed, { open: sim.clearings, cut }) : null;
+  const forest = plan.biome === 'forest', woods = forest ? planWoods(terrain, sim.seed, { open: sim.clearings, cut, ground: drawnGround(terrain).at }) : null;
+  // Off the small clearings: a vent's, a buried creature's, a road's, where a craft lands. A site's wide one is kept off by its pads.
+  const litter = plan.land ? null : createLitter(terrain, sim.seed, sim.clearings.filter((c) => c.r <= SPOT_CLEAR), cut, woods?.glade);
+  if (litter) root.add(litter.group);
   const wood = woods && createWood(woods, plan.biome, plan.wind), lowMist = forest ? createMist(terrain, sunDir, sunColor, horizon) : null;
   const needles = wood && createNeedles(sunColor);
   if (wood) root.add(wood.mesh, needles.points);

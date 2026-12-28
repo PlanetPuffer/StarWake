@@ -197,7 +197,7 @@ whole. Each tool's own header says more.
   `--when` says when each sets off and lands; `--trails` draws every way over a minute from above, the buildings named. Run it after adding or changing an errand.
 - `node tests/tools/planetload.mjs <before.html> <after.html> [--biomes rocky,ice] [--seeds n] [--each]`: how long a planet takes to load in
   two builds, landing on the same planets in turn, by the landmark met (`--each`: planet by planet, best of 4), for a change to what a planet is made of (see that file). `--gas`: the ocean
-  beside the gas giant.
+  beside the gas giant; `--forest`: a rocky world beside the forest.
 - `node tests/tools/jumpframes.mjs [--jumps N] [--from N] [--quality high,low] [--html before=x.html,after=y.html] [--card raid]
   [--ground] [--descent gas,ice] [--launch] [--visit] [--trap] [--wreck] [--why]`: the frames that come late in the jump between sectors, the way
   down to a planet's ground (`--descent`), or the

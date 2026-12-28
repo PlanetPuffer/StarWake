@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { radialFog } from '../fog.js';
 import { FILL_GLSL, RELIEF } from '../relief.js';
-import { LAYERS, SQUARE as CELL } from '../../gen/woods.js';
+import { GOLD, LAYERS, OLD, SQUARE as CELL } from '../../gen/woods.js';
 
 const A_FRAME = 14;  // squares of a layer planted in a frame at most: a ship at full Boost crosses fewer
 const SIDES = 7, NUMBERS = 8;
@@ -56,6 +56,7 @@ export function treeShape() {
 }
 
 const PARS = /* glsl */ `
+const float OLD = ${OLD.toFixed(2)}, GOLD = ${GOLD.toFixed(2)};
 attribute vec3 broad, bare;
 attribute vec2 tone;
 attribute vec4 stands, own; // where its foot is and how high it stands; its kind, turn, tint and how far off it is seen
@@ -77,9 +78,11 @@ vec3 transformed = own.x < 0.5 ? position : own.x < 1.5 ? broad : bare;
 const COLOURED = /* glsl */ `
 {
   float t = own.z, light = own.x < 0.5 ? tone.x : tone.y;
-  vec3 green = own.x < 0.5 ? mix(mix(vec3(0.022, 0.066, 0.03), vec3(0.04, 0.1, 0.028), smoothstep(0.1, 0.6, t)), vec3(0.085, 0.13, 0.03), smoothstep(0.72, 1.0, t))
-    : mix(mix(vec3(0.075, 0.14, 0.026), vec3(0.14, 0.18, 0.035), smoothstep(0.2, 0.7, t)), vec3(0.24, 0.17, 0.03), smoothstep(0.95, 1.0, t));
-  vec3 bark = own.x < 0.5 ? vec3(0.075, 0.05, 0.035) : own.x < 1.5 ? vec3(0.13, 0.11, 0.09) : mix(vec3(0.2, 0.18, 0.155), vec3(0.12, 0.085, 0.06), t);
+  // Dark in an old stand, light in a young one, golden from GOLD on.
+  vec3 green = own.x < 0.5 ? mix(mix(vec3(0.016, 0.056, 0.034), vec3(0.03, 0.088, 0.03), smoothstep(0.0, OLD, t)), vec3(0.1, 0.19, 0.04), smoothstep(OLD, GOLD - 0.1, t))
+    : mix(mix(vec3(0.05, 0.11, 0.024), vec3(0.085, 0.145, 0.026), smoothstep(0.0, OLD, t)), vec3(0.2, 0.25, 0.045), smoothstep(OLD, GOLD - 0.1, t));
+  if (t >= GOLD) green = mix(vec3(0.33, 0.25, 0.034), vec3(0.36, 0.165, 0.024), (t - GOLD) / (1.0 - GOLD));
+  vec3 bark = own.x < 0.5 ? vec3(0.075, 0.05, 0.035) : own.x < 1.5 ? vec3(0.13, 0.11, 0.09) : mix(vec3(0.34, 0.32, 0.29), vec3(0.2, 0.16, 0.125), t);
   vBark = tone.x < 0.0 || own.x > 1.5 ? 1.0 : 0.0;
   vColor = vBark > 0.5 ? bark : green * light;
 }`;
@@ -121,7 +124,7 @@ export function createWood(woods, biome, wind) {
   const material = treeMaterial(RELIEF[biome].fill, { uTime: time, uWind: { value: new THREE.Vector4(Math.cos(wind), Math.sin(wind), 0.045, 0) } });
   const layers = LAYERS.map((l, id) => {
     const side = 2 * Math.ceil(l.seen[1] / CELL) + 1, cells = side * side;
-    const half = (side - 1) / 2, outward = Array.from({ length: cells }, (_, k) => [(k % side) - half, Math.floor(k / side) - half]).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+    const half = (side - 1) / 2, outward = Array.from({ length: cells }, (_, k) => [(k % side) - half, Math.floor(k / side) - half]).filter((a) => Math.hypot(...a) * CELL < l.seen[1] + 2 * CELL).sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
     return { ...l, id, side, outward, i: new Int32Array(cells).fill(1 << 30), j: new Int32Array(cells), held: new Uint8Array(cells), trees: new Float32Array(cells * l.tries * NUMBERS), lie: 0 };
   });
   const most = layers.reduce((n, l) => n + l.held.length * l.tries, 0), data = new THREE.InstancedInterleavedBuffer(new Float32Array(most * NUMBERS), NUMBERS, 1);

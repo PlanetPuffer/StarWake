@@ -6,7 +6,8 @@ import { ahead, engage, f, planet, ride, sector, sim, sw, tail, v } from '../kit
 import { groundPalettes } from '../../../src/gen/terrain.js';
 import { createPlanet } from '../../../src/render/bodies.js';
 import { truckAt } from '../../../src/render/planetlife/timber.js';
-import { drawn, line, over, past, top } from './planet-life.mjs';
+import { CROWN } from '../../../src/gen/woods.js';
+import { drawn, line, over, past, top, wayAt } from './planet-life.mjs';
 
 const shown = (name) => { const at = drawn(name)?.userData.shown?.find(Boolean); if (!at) throw new Error(`no ${name} near`); return at; };
 /** What the mesh `name` has told of its crowd, [x, y, z, size] each, or a wood's trees. */
@@ -15,13 +16,38 @@ const told = (name, of = 'aAt') => { const it = drawn(name), { geometry } = it?.
 const thickest = (all, wide, reach = 900) => { const near = all.filter((p) => Math.hypot(p.x, p.z) < reach), many = (p) => near.filter((q) => Math.hypot(p.x - q.x, p.z - q.z) < wide).length; return near.filter((_, i) => i % Math.ceil(near.length / 400) === 0).reduce((b, p) => { const n = many(p); return !b || n > b.n ? { ...p, n } : b; }, null); };
 const sunward = () => { const { sunAzimuth: a } = sim.terrain.plan; return Math.atan2(Math.cos(a), Math.sin(a)); };
 const elder = () => { const l = sim.landmark; if (l?.kind !== 'elder') throw new Error('no elder here'); return l; };
+/** Low through the thickest of the wood by the way that brushes the most crowns, and never with one before the camera. */
+const crowns = (o) => (seconds) => {
+  const all = told('wood', 'stands'), p = thickest(all, 130), near = all.filter((q) => Math.hypot(q.x - p.x, q.z - p.z) < 0.5 * seconds * o.speed + 60);
+  const within = (at, wide) => near.some((q) => { const up = (at.y - q.y) / q.size; return up < 1.05 && Math.hypot(at.x - q.x, at.z - q.z) < CROWN[q.how] * q.size * Math.min(1, 1.15 - up) + wide; });
+  let best = null;
+  for (let k = 0; k < 24; k++) for (const off of [-60, -40, -20, 0, 20, 40, 60]) {
+    const a = (k / 24) * 2 * Math.PI, way = { seconds, off, ...o };
+    line(p, a, way);
+    let cost = 0;
+    for (let t = 0; t < seconds; t += 0.1) { const at = wayAt(t), eye = v(at.x - 15 * Math.cos(a), at.y + 5, at.z - 15 * Math.sin(a)); cost += (within(eye, 7) ? 12 : 0) - (within(at, 1) ? 1 : 0); }
+    if (!best || cost < best.cost) best = { a, way, cost };
+  }
+  line(p, best.a, best.way);
+};
+/** Along the saw yard's road over its truck, laden, on its way home: it is put there, by its own luck. */
+const hauled = (seconds) => {
+  const home = shown('timber'), { loop } = home, now = drawn('timber').userData.time();
+  let t = 0;
+  while (!(truckAt(t, loop.whole).laden && truckAt(t, loop.whole).u > 0.55)) t += 0.05;
+  home.luck = t - now;
+  const [x, z] = loop.at(truckAt(t + 1 + 0.5 * seconds, loop.whole).u);
+  line({ x, z }, home.way + Math.PI, { seconds, share: 0.6, off: 13, up: 10, speed: 14 });
+};
+const truck = () => { const { loop, luck } = shown('timber'), [x, z] = loop.at(truckAt(drawn('timber').userData.time() + luck, loop.whole).u); return v(x, sim.terrain.heightAt(x, z) + 4, z); };
 /** Down in the river's valley, the sun ahead. */
 const valley = (o) => (seconds) => {
   const { terrain } = sim, level = terrain.plan.liquid?.level;
   if (level === undefined) throw new Error('no river here');
-  let best = null;
-  for (let x = -1100; x <= 1100; x += 110) for (let z = -1100; z <= 1100; z += 110) if (terrain.heightAt(x, z) < level) { const cost = line({ x, z }, sunward(), { seconds, ...o }); if (!best || cost < best.cost) best = { x, z, cost }; }
-  line(best, sunward(), { seconds, ...o });
+  const a = sunward(), low = (x, z) => { let sum = 0; for (let d = 60; d <= 760; d += 100) for (let e = -240; e <= 240; e += 120) sum += Math.max(0, terrain.surfaceAt(x + Math.cos(a) * d - Math.sin(a) * e, z + Math.sin(a) * d + Math.cos(a) * e) - level - 12); return sum / 40; };
+  let best = null; // (where the ground before you is low: there the mist lies)
+  for (let x = -1100; x <= 1100; x += 110) for (let z = -1100; z <= 1100; z += 110) if (terrain.heightAt(x, z) < level + 6) { const cost = line({ x, z }, a, { seconds, ...o }) + 12 * low(x, z); if (!best || cost < best.cost) best = { x, z, cost }; }
+  line(best, a, { seconds, ...o });
 };
 const site = () => { const s = [...sim.sites].sort((a, b) => b.targets.length + b.guards.length - a.targets.length - a.guards.length)[0], all = [...s.targets, ...s.guards]; return { x: all.reduce((n, p) => n + p.x, 0) / all.length, z: all.reduce((n, p) => n + p.z, 0) / all.length }; };
 
@@ -77,13 +103,9 @@ export const SCENES = (options) => {
   return {
     orbit: orbit('A forest world, from orbit', { seconds: 4 }),
     down: seat(over('Down over its woods', 'forest', (seconds) => past(elder(), { seconds, up: 190, off: 260, share: 0.95, speed: 85 }), { ...o, seconds: 8 })),
-    crowns: seat(over('Low over the crowns: needles fly where you brush one', 'forest', (seconds) => past(thickest(told('wood', 'stands'), 130), { seconds, up: 25, speed: 52 }), { ...o, seconds: 8 })),
-    mist: seat(over('Mist in the valley, over the river', 'forest', valley({ up: 42, speed: 60 }), { ...o, seconds: 7 })),
-    yard: seat(over('A saw yard: the truck brings the logs home', 'forest', (seconds) => { // begun as the truck, laden, is on its way home
-      const { loop, shed, luck } = shown('timber'), { userData } = drawn('timber');
-      for (let k = 0; k < 2000; k++) { const { u, laden } = truckAt(userData.time() + luck, loop.whole); if (laden && u > 0.66 && u < 0.7) break; sw.advance(0.05); f.position.set(0, 850, 0); f.velocity.set(0, 0, 0); }
-      past(shed, { seconds, up: 40, off: 40, share: 0.8, speed: 30 });
-    }, { ...o, seconds: 8 })),
+    crowns: seat(over('Low over the crowns: needles fly where you brush one', 'forest', crowns({ up: 23, speed: 52 }), { ...o, seconds: 8 })),
+    mist: seat(over('Mist in the valley, over the river', 'forest', valley({ up: 34, speed: 60 }), { ...o, seconds: 7 })),
+    yard: { ...over('A saw yard: the truck brings the logs home', 'forest', hauled, { ...o, seconds: 8, back: 11, up: 3.5 }), at: truck },
     herd: seat(over('A herd in its clearing', 'forest', (seconds) => past(thickest(told('herds'), 60, 1900), { seconds, up: 34, off: 26, share: 0.8, speed: 34 }), { ...o, seconds: 6 })),
     fight: attack('A site in its clearing, and its guns', { seed, seconds: 9 }),
     elder: seat(over('The elder, and the lookout on it', 'forest', (seconds) => past(elder(), { seconds, up: 95, off: 105, share: 0.85, speed: 48 }), { ...o, seconds: 8 })),

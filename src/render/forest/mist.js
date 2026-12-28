@@ -25,7 +25,7 @@ vec4 mistOf(vec3 way) { // way: from the eye to here, in the world
 export function createMist(terrain, sunDir, sun, horizon) {
   const { wind } = terrain.plan, low = Math.max(terrain.plan.liquid?.level ?? -Infinity, terrain.mean - 50);
   const uniforms = {
-    uMist: { value: new THREE.Vector4(low + MIST.foot, 1 / MIST.falls, MIST.thick, MIST.most) }, uMistLit: { value: horizon.clone().lerp(sun, 0.55).multiplyScalar(1.5) },
+    uMist: { value: new THREE.Vector4(low + MIST.foot, 1 / MIST.falls, MIST.thick, MIST.most) }, uMistLit: { value: horizon.clone().lerp(sun, 0.6).multiplyScalar(1.9) },
     uMistDim: { value: horizon.clone().multiplyScalar(0.95) }, uMistSun: { value: sunDir }, uMistAt: { value: new THREE.Vector2() }, uMistBanks: { value: slowNoise() },
   };
   return {
