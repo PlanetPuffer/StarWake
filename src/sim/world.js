@@ -3249,11 +3249,12 @@ export function createSim({
   const fairMark = (t) => (t === player ? player.alive && !player.unseen : t.alive);
   /**
    * Is `t` fair game for flare `fl`'s strike: for your side's (yours or a wingman's), a targetable enemy off the ground
-   * and out of a storm; for an enemy's, one of yours (see fairMark), within its leash of its thrower's hull if it has one.
+   * and out of a storm; for an enemy's, one of yours (see fairMark), within its leash of its thrower's hull if it has one; the
+   * Starwake's are for missiles alone.
    */
   const strikeable = (fl, t) => (fl.owner !== 'enemy'
     ? yourTarget(t) && !t.grounded && !stormy(t.flight.position) && !(fl.owner === 'wing' ? t.terms : yoursToAnswer(sim, t))
-    : fairMark(t) && (fl.leash === 0 || shipGap(fl.from, t.flight.position, 1) <= fl.leash));
+    : fairMark(t) && !fl.from?.star && (fl.leash === 0 || shipGap(fl.from, t.flight.position, 1) <= fl.leash));
   /** Does `fl` still hold its target: a missile threat still live and on its thrower, a creature still a threat, a strike target still fair game. */
   function holds(fl) {
     const t = fl.target;

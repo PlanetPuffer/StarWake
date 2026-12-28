@@ -25,7 +25,7 @@ export const PILOT = Object.freeze({
   kit: Object.freeze({ primary: 'pulse', secondaries: Object.freeze(['seeker']), module: null, shield: 'standard', level: 3 }),
 });
 /** Its hull; it hardens under heavy fire as a boss's does (staying.js), so no gun makes it short and none hopeless. It has no shield. */
-export const HULL = 6000, HARDENS = Object.freeze({ knee: 0.006, free: 0.004 });
+export const HULL = 6600, HARDENS = Object.freeze({ knee: 0.006, free: 0.004 });
 /** What multiplies the flight numbers of a stock ship: its own ship's, but for how fast its boost fills. */
 export const FLIES = Object.freeze({ speed: SHIPS.starwake.speed, turn: SHIPS.starwake.turn, boost: SHIPS.starwake.boost, boostSpeed: 1, boostRefill: REFILL });
 /** The one you fight is this much larger than the one you will fly, so that you see it: its hull, what a shot hits of it, and how far apart its wake's bands are. */
@@ -42,9 +42,9 @@ const LAYS = 0.12, STRAYS = 0.035, SWINGS = 0.5; // (SWINGS: how far off its nos
 /** On its tail: within `far`, this far behind its beam (cosine), your nose within `nose` (cosine) of it, for `sits` s and hitting it. */
 const TAIL = Object.freeze({ far: 280, behind: -0.5, nose: Math.cos(0.3), hit: 0.8, sits: 1.6, breaks: 0.8, rests: 5 });
 /** It flies where you can see it. In: it turns on itself and faces you, firing, still sliding on ahead of you, `sways` to and fro (units a second), as `near` as its gun likes, for `front` s; or comes at you from wherever else it is, for `blind` s. Then out across your nose, for `out` s at the most (`past` if it must come by you first), `aside` and `over` of its gun's `far` off it. From behind you it comes by you this far aside (`by`), and nearer than `room` it bears away from your line. */
-const PASS = Object.freeze({ front: 2, blind: 2, out: 2.4, past: 3.5, sways: 24, room: 40, aside: 0.42, over: 0.24, by: 38 });
+const PASS = Object.freeze({ front: 3.5, blind: 2, out: 1.8, past: 3.5, sways: 24, room: 40, aside: 0.42, over: 0.24, by: 38 });
 /** You have had your back to it for so long (s): it no longer flies out to be seen, it stays behind you and fires until you turn. */
-const SHUNS = 5.5;
+const SHUNS = 7;
 /** You hang far off past `far`, or run past `run`; it closes to `to`. */
 const CHASE = Object.freeze({ far: 350, run: 170, to: 200 });
 /** A heavy shell's fall, a mine and a lance's line it gets out of: so near, and for so long. */
@@ -351,6 +351,10 @@ export function createStarwakeFight(sim, foe, io) {
       if (s.mode === 'danger' && danger) s.until = Math.max(s.until, now + 0.2);
       goal.copy(escape);
       why = s.mode;
+    } else if (s.emp > 0 || s.arc > 0) { // its ring closes in: it draws back meanwhile, so that whoever turns away gets out
+      goal.copy(to).normalize();
+      throttle = 0;
+      controls.drift = slide.copy(goal).multiplyScalar(-0.8 * foe.params.maxSpeed);
     } else if (s.cloaked > 0) { // unseen, it goes to your other side
       goal.copy(yours).addScaledVector(there.right, 0.6 * s.sign).setLength(140).add(there.at).sub(f.position);
       throttle = throttleFor(f, foe.params, there.vel.length() + goal.length());

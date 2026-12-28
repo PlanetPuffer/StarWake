@@ -11,6 +11,7 @@ export const LAST = Object.freeze({ at: 0.04, sets: 9, warns: Object.freeze([0.9
 export const LIGHT = Object.freeze({ lasts: 4, back: 1.1, harm: 0.5, turns: 3 });
 const RATE = 60, KEPT = LIGHT.lasts * RATE, WIDTH = 11; // a step kept, as you saw it: its place, its turn, whether it fired, and the mark it fired at
 
+const AS_IT_WAS = new Quaternion(), ROUND = new Quaternion(0, 1, 0, 0);
 const _side = new Vector3(), _at = new Vector3(), _q = new Quaternion();
 
 /** One of its lights as it is drawn: `on` 0 (not there) to 1. */
@@ -22,7 +23,7 @@ const light = () => ({ on: 0, position: new Vector3(), quaternion: new Quaternio
  */
 export function createGreat() {
   const lights = [light(), light(), light()], kept = new Float32Array(KEPT * WIDTH), line = new Vector3(), aside = new Vector3();
-  const about = new Vector3(), turn = new Quaternion(); // its light's pass: the place it is flown about, and as whose eyes look
+  const about = new Vector3(), turn = new Quaternion(), facing = new Quaternion(); // its light's pass: the place it is flown about, and as whose eyes look
   let n = 0, head = 0, replay = -1, length = 0, start = 0;
   const g = {
     lights, line, mode: 'none', t: 0, pass: null, side: 1, lifts: 0, nextAt: DASH.first, restsTill: 0, hit: 0,
@@ -77,7 +78,10 @@ export function createGreat() {
       if (n < RATE) return false;
       [replay, length, start] = [0, n, (head - n + KEPT) % KEPT];
       about.copy(you.position);
-      turn.copy(you.quaternion);
+      let behind = 0;
+      for (let k = 0; k < n; k++) behind += Math.sign(kept[k * WIDTH + 2]);
+      facing.copy(behind > 0 ? ROUND : AS_IT_WAS); // a pass flown mostly at your back is flown before your eyes
+      turn.copy(you.quaternion).multiply(facing);
       return true;
     },
     get flying() { return replay >= 0; },
@@ -90,7 +94,7 @@ export function createGreat() {
       if (k >= length) { g.lightOut(); n = 0; return; }
       k = ((start + k) % KEPT) * WIDTH;
       about.addScaledVector(you.velocity, dt).lerp(you.position, LIGHT.turns * dt);
-      turn.slerp(you.quaternion, LIGHT.turns * dt);
+      turn.slerp(_q.copy(you.quaternion).multiply(facing), LIGHT.turns * dt);
       l.position.fromArray(kept, k).applyQuaternion(turn).add(about);
       l.quaternion.fromArray(kept, k + 3).premultiply(turn);
       const leaves = Math.min(1, step / 15); // it is seen to leave the ship

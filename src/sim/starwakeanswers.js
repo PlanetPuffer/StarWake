@@ -20,7 +20,7 @@ export const CLOAKS = Object.freeze({ at: 0.035, within: 3, lasts: 3.5 });
 export const BLINKS = Object.freeze({ soon: 0.3, harm: 30, under: 0.7, lull: 0.3, aside: 85 });
 
 /** Its arc burst: you within `near`; a ring as wide as `radius` closes in for `warns` s, and strikes whoever is in it then: `harm` of a stock hull at its heart. */
-export const ARC = Object.freeze({ near: 40, radius: 75, warns: 0.6, harm: 22 });
+export const ARC = Object.freeze({ near: 40, radius: 65, warns: 1.4, harm: 22 });
 /** Its tractor clamp: you far off or running for `fled` s. Its light takes `warns` s to reach you, no further than `reach`; it draws you in, `pulls` units a second, for `holds` s or to `to` off. Boosting as it reaches you, or for `strain` s in it, frees you. */
 export const CLAMP = Object.freeze({ fled: 0.7, warns: 0.6, reach: 650, holds: 1.5, pulls: 130, to: 130, strain: 0.4 });
 /** Its mortar strike: you fly straight, or hang still, for `straight` s. `shells` fall round where you are headed, the first after `flies` s and `gap` between them, as `radius` wide as all their rings together; each `harm` within `blast`. */

@@ -199,7 +199,7 @@ test('you within 40: a ring closes in for its time and strikes, and only whoever
     if (out) sim.player.flight.position.add(new Vector3(0, 300, 0));
     const was = sim.player.dmg.shield, foe = sim.starwake.foe, events = [];
     let hit = 0;
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 60 * (ARC.warns + 0.5); i++) {
       if (!out) { foe.flight.position.copy(sim.player.flight.position).add(new Vector3(0, 0, -34)); foe.stun = 1; }
       sim.step(DT, controls(sim));
       for (const e of sim.drainEvents()) { events.push(e.type); if (e.type === 'arcBurst') hit = i * DT; }
@@ -366,7 +366,7 @@ test('any ship, the slowest too, gets aside of the dash as its last plates lift,
       const sim = safe({ ship, seed, answers: [] }), { great, foe } = sim.starwake, up = new Vector3();
       let way = null;
       great.nextAt = 5;
-      const events = flown(sim, 25, () => {
+      const events = flown(sim, 60, () => {
         const { flight } = sim.player, on = great.mode === 'goes' || (great.mode === 'sign' && great.t > DASH.warns - 0.3);
         if (on) way ??= forwardOf(flight.quaternion, new Vector3()).applyAxisAngle(upOf(flight.quaternion, up), seed % 2 ? 1.25 : -1.25);
         return controls(sim, { aimDir: on ? way : foe.flight.position.clone().sub(flight.position).normalize(), throttle: on ? 1 : 0.6 });
@@ -376,6 +376,58 @@ test('any ship, the slowest too, gets aside of the dash as its last plates lift,
     }
     assert.ok(went >= 5 && struck === 0, `${ship}: struck by ${struck} of ${went}`);
   }
+});
+
+test('any ship, the slowest too, gets out of its pulse and of its arcs in the time they take to close, if it turns and boosts at once', () => {
+  for (const ship of ['wayfarer', 'gunship', 'mattock']) for (const [answers, ring, radius] of [[[], 'emp', SECOND.emp.stats.radius], [['arcburst'], 'arcBurst', ARC.radius]]) {
+    let rings = 0, inside = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      const sim = safe({ ship, seed, answers }), { great, foe } = sim.starwake, { flight } = sim.player, up = new Vector3();
+      let at = null, way = null;
+      great.nextAt = Infinity;
+      flown(sim, 140, () => {
+        const closing = foe.kit.empWind > 0 && (ring === 'emp' || sim.starwake.answers.used.arcburst > 0);
+        at = closing ? at ?? sim.time : null;
+        if (closing && sim.time - at > 0.25) way ??= forwardOf(flight.quaternion, new Vector3()).applyAxisAngle(upOf(flight.quaternion, up), 1.25);
+        return controls(sim, way ? { aimDir: way, throttle: 1, boost: true } : { aimDir: foe.flight.position.clone().sub(flight.position).normalize(), throttle: 0.9 });
+      }, (e) => {
+        if (e?.type !== ring || e.owner === 'player') return false;
+        rings++;
+        inside += foe.flight.position.distanceTo(flight.position) < radius;
+        return true;
+      });
+    }
+    assert.ok(rings >= 6 && inside <= 1, `${ship}, ${ring}: in ${inside} of ${rings}`);
+  }
+});
+
+test('its flares meet your missiles, and never fly at you', () => {
+  const sim = safe({ answers: ['flares'] });
+  let thrown = 0, atYou = 0;
+  flown(sim, 60, (s) => controls(s, { aimDir: s.starwake.foe.flight.position.clone().sub(s.player.flight.position).normalize(), throttle: 0.4, secondary: s.player.secondaries[0].phase !== 'locked' }), () => {
+    sim.flares.forEachAlive((f) => { if (f.owner === 'enemy') { thrown++; atYou += f.target === sim.player; } });
+    return false;
+  });
+  assert.ok(thrown > 60 && atYou === 0, `${thrown} ${atYou}`);
+});
+
+test('fire that never lets it go makes it blink, from a gun nobody sees coming too', () => {
+  for (const primary of ['arccaster', 'beamcarbine', 'pulse']) {
+    const used = [1, 2, 3].map((seed) => starwakeFight({ hands: 'good', seed, seconds: 60, invincible: true, primary, answers: ['phaseblink'] }).answers.phaseblink);
+    assert.ok(Math.min(...used) >= 1, `${primary}: ${used}`);
+  }
+});
+
+test('your back kept to it, it stops flying out to be seen: it stays behind you and fires', () => {
+  const sim = safe({ answers: [] }), { foe, great } = sim.starwake, to = new Vector3(), nose = new Vector3();
+  great.nextAt = Infinity;
+  let behind = 0, all = 0, shots = 0;
+  flown(sim, 40, () => {
+    const { flight } = sim.player, away = to.copy(flight.position).sub(foe.flight.position).normalize().clone();
+    if (sim.time > 15) { all++; behind += to.dot(forwardOf(flight.quaternion, nose)) > 0; }
+    return controls(sim, { aimDir: away, throttle: 1 });
+  }, (e) => { shots += e?.type === 'shot' && e.t > 15; return false; });
+  assert.ok(behind / all > 0.8 && shots > 10, `${(behind / all).toFixed(2)} ${shots}`);
 });
 
 test('its light, at every second change: back over its wake, then its last pass again, its shots at half their harm; nobody can hit it', () => {

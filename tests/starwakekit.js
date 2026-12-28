@@ -93,7 +93,7 @@ const _turned = new Quaternion();
 export const middle = (list, share = 0.5) => (list.length ? [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * share))] : 0);
 
 /** What of the Starwake's struck you, a step at a time: `before()`, then `after(events)` its name in LIKELY's order, by which of its shots near you are gone. */
-const LIKELY = ['its dash', 'the last pass', 'arc burst', 'missile', 'lance', 'mortar', 'flak', 'mine', 'spores', 'main', 'its light', 'wake'];
+const LIKELY = ['its dash', 'the last pass', 'arc burst', 'EMP', 'missile', 'lance', 'mortar', 'flak', 'mine', 'spores', 'main', 'its light', 'wake'];
 const NAMES = Object.freeze({ shell: 'mortar', cloud: 'spores', glob: 'spores' });
 function blowsOn(sim) {
   const p = sim.player, star = sim.starwake, near = [], at = new Vector3();
@@ -106,6 +106,8 @@ function blowsOn(sim) {
       for (const ev of events) {
         if (ev.type === 'starwakeRam') seen.add(star.great.pass === null ? 'its dash' : 'the last pass');
         if (ev.type === 'arcBurst') seen.add('arc burst');
+        if (ev.type === 'emp' && ev.owner === 'enemy') seen.add('EMP');
+        if (ev.type === 'beam' && ev.owner !== 'player') seen.add('lance');
       }
       if (inTrail(star.trail, p.flight.position, p.hitRadius ?? p.radius, sim.time)) seen.add('wake');
       const what = LIKELY.find((w) => seen.has(w)) ?? (events.some((ev) => ev.type === 'playerHit') ? 'main' : star.gun.main === 'acidsprayer' ? 'acid burning' : 'spores'); // (an arc or a beam is there in the step it is fired)
@@ -148,7 +150,7 @@ export function starwakeFight({ hands = 'average', seconds = 480, seed = 1, invi
     if (star.drive.spent) out.spent += DT;
     if (foe.flight.position.distanceTo(p.flight.position) < 150) out.close += DT;
     const size = sizeOf(p, foe);
-    watch?.(sim, size, who.breaks?.());
+    watch?.(sim, size, who.breaks?.(), events);
     if (size > 0) {
       out.seen += DT;
       if (i % 6 === 0) { out.sizes.push(size); out.offs.push(foe.flight.position.distanceTo(p.flight.position)); }
