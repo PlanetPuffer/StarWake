@@ -393,8 +393,10 @@ Rulings, and where it differs:
 
   19% over them all: between one fight in eight and one in four, so the share stays a quarter. It is uneven: a V's hull takes more than one group carries. A raid at the port is one not at the town: 0.3 to 0.7 fewer other things break, which is
   more than chance; with the port counted, about as many as before. The full base at sector 12: 96 of 96 either way, the port never hit.
-- **What mending it costs** (`basepace.mjs`, every attack fought and won, runs of 4 to 10 sectors): with a Builders' yard at I, as the usual base has, 4, 16, 15, 10 and 6% of what the port pays at I to V. **With no yard it is 84, 49, 39, 25 and 14%**: over the quarter asked for at I to III. At I it is 8 credits a sector.
+- **What mending it costs** (`basepace.mjs`, every attack fought and won, runs of 4 to 10 sectors): with a Builders' yard at I, as the usual base has, 3, 14, 12, 8 and 5% of what the port pays at I to V. **With no yard it is 72, 42, 33, 22 and 12%**: over the quarter asked for at I to III. At I that is 7 credits a sector.
 - **Its look differs from the picture** in what the owner's coordinating session has accepted: a lower harbour tower (View city's camera passes there), three cranes on the terrace, the pads turned inwards, the bulker further out, haulers from level III.
+- **It is solid to a take-off down the whole cliff**: what reaches under the plateau's grid (160) has a grid of its own, from its lowest point up (`basesolids.js`, `hung`).
+- **Its crates, ribs and rails are drawn from afar too**: §7's shorter draw past 700 is not made, the frame has room.
 - **The movers are at most 30,000 triangles**, §7's own figure.
 - **The lift and the spout stay flown through in a fight**, as A left them: making them solid would change fights at a base without a port.
 - **Nothing is laid in one go.** The traffic over a port at V took 1.0 to 2.4 s, all in one frame after a fight and at every purchase on a visit. Now what moves is laid 2 ms of a frame at a time (4 behind the hangar), what was laid going on till then, in about half the time: a craft's last wait
