@@ -6,8 +6,9 @@
 // For each gun, a line for each level:
 // - what the enemies lose a second, beside without it, with one standard error (each seed left out in turn);
 // - the same by its own harm: what its shells took, less what the gun does without it in the seconds the same hands would
-//   have held one. Chance moves this far less, but it leaves out what a foe gone sooner spares you;
-// - what a shell took, in seconds of what the gun does over a whole fight (the difficulty model's FALL, tests/curvekit.js);
+//   have held one. Chance moves this far less, but it leaves out what a foe gone sooner spares you.
+//   The difficulty model's FALL (tests/curvekit.js) is set by it;
+// - what a shell took, in seconds of what the gun does over a whole fight;
 // - of the harm in a shell, the share a foe took, that was more than the foe it met had left, that found its foe dead and
 //   nobody after it, that missed one alive, and that was let go at nobody. A shot that goes through several counts at the first.
 // A last line has the mean over the guns. `--boss`: each sector is that boss's fight. `--set`: the ability's own numbers, in memory only.

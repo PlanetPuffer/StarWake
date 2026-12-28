@@ -34,7 +34,7 @@ whole. Each tool's own header says more.
 - `node tests/tools/starfall.mjs [--guns pulse,...] [--hands average] [--sectors 4,8,12] [--boss dreadnought] [--seeds 6] [--levels 1,3,5] [--set '{"harm":1.5}']`: the
   Starwake's own ability flown by scripted hands beside the same ship without it, gun by gun and level by level: what the enemies lose
   a second and the chance in that, and where the harm in a shell goes (taken, too much, its foe dead, missed, let go at nobody), for a
-  change to its numbers or its fall (see that file). What a shell is worth and how long it is held are the model's `FALL`. Many seeds: `npm run remote -- starfall`.
+  change to its numbers or its fall (see that file). Its gain "by its own harm" and how long a shell is held set the model's `FALL`. Many seeds: `npm run remote -- starfall`.
 - `node tests/tools/sideships.mjs ['<overrides>'] [parity|bands|perks|ships|rank6|nightjar|sim]`: the side ships against the difficulty
   model in seconds, and (`sim [ordinary|squadron|boss|duel] [--ship shepherd|ironclad|grafter] [--hands good|average|weak] [--perks aab]`) a side ship beside its
   side's Wayfarer flown by scripted hands in waves, squadron sectors, bosses and duels, with the share of the damage that

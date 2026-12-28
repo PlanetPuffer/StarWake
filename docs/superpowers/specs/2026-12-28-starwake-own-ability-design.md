@@ -11,14 +11,15 @@ It is called **Starfall**: your shots hang about you like stars, then fall on yo
 
 1. A press begins it. For 3 seconds the main gun fires by itself, as fast as ever, and at nobody: each shot flies out a
    little way, stops in a loose shell about the ship and hangs there, its point turning to the target as the ship turns. A
-   second press, or the 3 seconds, lets go: all of them fall on the target together, bending a little, so a ship flying
-   straight is hit and one that breaks hard is mostly missed. With no target, the nearest foe before you; with none, along
+   second press, or the 3 seconds, lets go: all of them fall together, bending a little, so a ship flying
+   straight is hit and one that breaks hard is mostly missed. Your target is given what ends it, then each other foe before
+   you, and the toughest gets what is left; with one foe there, all of it falls on that one. With no target, the nearest foe before you; with none, along
    the nose. The shell moves with the ship.
 2. Every main gun. One that throws shots keeps its shot, look, kind of harm and rules (the scatter gun's pellets, the
    needle's darts). The beam carbine, the arc caster and the acid sprayer lay motes of their own colour, each with the
    harm a pull of the gun would have done. Secondaries fire as always. Shots that hang hit nothing, and are lost with you.
-3. Worth: what 3 seconds of fire would have done, times 1.3, at every level. At level 1 no more over its cycle than any side's best
-   ability, by the harness's own measure; each level is worth more than the one before (see "Its levels"). At most 48 hang; the harm of the rest is folded into those there.
+3. Worth: each shot does 1.3 times its own, at every level; each level is worth more than the one before (see "Built"). As
+   the prize for the whole story it may stand above the sides' abilities. At most 48 hang; the harm of the rest is folded into those there.
 4. It comes with the ship: no price, no levels, nothing in the Shop. It is one choice beside the flown side's own, and the
    loadout remembers the pick for each side. It carries from orbit to ground. It breaks a cloak as other striking abilities do.
 5. Its shots are edged in gold, so they are told from the last boss's red darts of the same name. A breath is drawn in as
@@ -37,7 +38,7 @@ The owner (28 December 2026), having seen it: "Yeah starfall looks good. Make it
 13. Its card in the Shop (the Starwake's Upgrades) and in the Loadout shows the level and what the next one gives.
 
 The coordinating session's ruling: each shot does 1.3 times its own at every level. It is the prize for the whole story,
-won after the last boss, so the higher levels may be worth more than any side's best ability: see Worth. (A first build
+won after the last boss, so the higher levels may be worth more than any side's best ability: see "Built". (A first build
 took from each shot as the levels rose, to x1.0 at level 5, which left the bought levels worth little or nothing.)
 
 ## The mystery ship
@@ -71,22 +72,32 @@ Rulings:
 - The ship is the only one that may hold it: the arming (`armedLoadout`, `fitsShip`) drops it on any other, whatever a save says.
 - A shot that hangs hits nothing; shots still hanging when the run of the ability is cut short (you die, leave, change the
   ability) are lost. Those already falling fly on.
-- One whose target is gone before it gets there bends to the next foe before it. A pellet keeps its cone, and shots let go
-  along the nose fly straight.
+- The fall: a foe's need is what ends it, by the kind of damage, its shield, ward, plates and guards; a weak point that passes
+  all it takes to its boss (a bridge, a core) needs what the boss's hull does. The foes are those within 60 degrees of the nose
+  and in reach (`wide`), and only what a gun that fires by itself may fire at: never one that asked for quarter, unless it is your target.
+- One whose target is gone before it gets there bends to the next foe before it that needs more than is on its way there. A
+  pellet keeps its cone, and shots let go along the nose fly straight.
 - It breaks a cloak as it begins, as the other striking abilities do.
-- Worth (3): measured by `tests/tools/starfall.mjs` with scripted hands. "No more than any side's best ability" is taken as
-  the best ability of all three sides in the difficulty model, not each side's own best (the coordinating session's ruling).
-  Figures at level 1 (9 guns, three hands, sectors 4, 8 and 12, 6 seeds): a shell is worth x0.38 to x5.84 of three
-  seconds of the gun, x1.80 on average (good hands x1.01, average x1.38, weak x3.01), so `FALL_LANDS` = 1.38. The model,
-  levels 1 to 5: x1.050, x1.062, x1.077, x1.093, x1.113, against the best side ability at each level of x1.053, x1.049,
-  x1.045, x1.043, x1.041. Level 1 is within it; from level 2 it is over, by 7% at level 5, on purpose. The test holds each
-  level above the one before and level 5 at no more than x1.115.
-- Levels 1, 3 and 5 flown (9 guns, sectors 4, 8 and 12, 6 seeds; what the enemies lose a second with it beside without,
-  mean over the guns): good hands x1.17, x0.99, x0.97; average x1.20, x1.11, x1.15; weak x1.42, x1.38, x1.49. **By hands a
-  level does not help more than the one before**, though the model says it does: for good hands the bought levels are
-  worse than level 1, and at 3 and 5 slightly worse than no ability. Each shell is worth a little more (x0.98, x1.02,
-  x1.21 of three seconds of the gun for good hands), but the guns are not heard for longer and it is used more often. Not
-  tuned: the owner's figures stand, and the question is theirs.
+- Why the levels did not pay at first (measured: `tests/tools/starfall.mjs`). All of a shell fell on one foe, and most foes are
+  small: of its harm a foe took 3 to 8%, 54 to 59% found its foe dead already and 31 to 34% was let go at nobody. A longer
+  hold only threw more away while the gun was silent. Much of that was the scripted hands' fault: they held to the last
+  second whoever was there, and circled a near foe for minutes. They now let go when what hangs is enough, and use the kit's
+  hand that runs the last ones down.
+- Now a foe takes 43 to 55% of a shell. What the enemies lose a second beside without it, the mean over nine guns (sectors 4, 8
+  and 12; 48 seeds, a weak hand 32; chance 0.013 for good hands, 0.025 average, 0.05 weak), and in brackets the old fall flown
+  by the same mended hands (10 seeds, weak 6):
+
+  | hands | level 1 | level 3 | level 5 |
+  |---|---|---|---|
+  | good | x1.14 (1.06) | x1.14 (1.06) | x1.16 (1.08) |
+  | average | x1.30 (1.21) | x1.34 (1.27) | x1.38 (1.25) |
+  | weak | x1.83 (1.91) | x1.97 (1.98) | x2.00 (2.12) |
+
+  For weak hands the two falls are the same within chance. No gun is worse for it with such hands (the least x1.03). On the Dreadnought an average hand gains x1.17 and x1.22 at 1 and 5. A
+  hand that always holds to the last second gains as much from the ability (x1.30) but nothing from its levels.
+- The model (`FALL` in `tests/curvekit.js`) is set by the shells' own harm, good and average hands: x1.078, x1.086, x1.095 at 1, 3 and
+  5. The flown gain is larger, since a foe gone sooner is one the hands need not turn after, and the model's gun never misses.
+  It is above the sides' best (x1.053 at level 1) at every level, on purpose; the test holds each level above the one before and level 5 at no more than x1.115.
 - Won and not yet seen, `voyage.seen` is absent: the next opening of the hangar unveils it and sets it. A save from before
   this shows the lines its chapters have earned, and one that already has the ship sees the unveiling once.
 - Computer only.

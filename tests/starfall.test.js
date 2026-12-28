@@ -15,7 +15,7 @@ import { createRun, foldLeg, sectorOptions } from '../src/sim/run.js';
 import { createSim } from '../src/sim/world.js';
 import { shopCategories } from '../src/ui/hangar.js';
 import { unveiled } from '../src/ui/mystery.js';
-import { armedCost, finaleOf, pilot } from './curvekit.js';
+import { abilityEffect, abilityOf, armedCost, finaleOf, pilot } from './curvekit.js';
 import { approach, quiet, withCarrier } from './landingkit.js';
 import { DT, arena, bareBridge, controls, dartAhead, landed, openSpace, placeAhead, run } from './simkit.js';
 
@@ -345,19 +345,25 @@ const gain = (side, id, finale, level) => {
   const at = (fit) => armedCost(12, pilot(level, 1, side, 'pulse', fit), finale ? finaleOf(null) : null).attrition;
   return at({}) / at({ ability: id });
 };
-// Its shots are x1.3 at every level: it is the prize for the whole story, won after the last boss (the coordinating
-// session's ruling). So at level 5 it may be worth more than the best ability of any side, held at what it measured; so
-// may the levels between, each worth less than level 5.
+// It is the prize for the whole story, won after the last boss, and may stand above the sides' abilities at every level
+// (the coordinating session's ruling), held at level 5 to what it was first measured at.
 const HELD = 1.115;
 for (const [finale, shape] of [[false, 'in a boss sector'], [true, 'in a boss-less sector']]) {
-  test(`every level is worth more than the one before, level 1 no more than the best ability of any side, ${shape}`, (t) => {
+  test(`every level is worth more than the one before, ${shape}`, (t) => {
     const best = Math.max(...PLAYABLE_SIDES.flatMap((side) => abilitiesOf(side).map((id) => gain(side, id, finale, 1))));
     for (const side of PLAYABLE_SIDES) {
       const own = [1, 2, 3, 4, 5].map((level) => gain(side, 'starfall', finale, level));
       t.diagnostic(`${side}: starfall ${own.map((x) => `x${x.toFixed(3)}`).join(' ')}; the best at level 1 x${best.toFixed(3)}`);
-      assert.ok(own[0] > 1.01 && own[0] <= best, `${side} L1: x${own[0].toFixed(3)} against x${best.toFixed(3)}`);
+      assert.ok(own[0] > 1.01, `${side} L1: x${own[0].toFixed(3)}`);
       for (let i = 1; i < 5; i++) assert.ok(own[i] > own[i - 1], `${side} L${i + 1}: x${own[i].toFixed(3)} after x${own[i - 1].toFixed(3)}`);
       assert.ok(own[4] <= HELD, `${side} L5: x${own[4].toFixed(3)} against x${HELD}`);
     }
   });
 }
+
+test('the model gives it what hands were measured to gain by its harm, at every level flown', () => {
+  for (const [level, flown] of [[1, 1.078], [3, 1.086], [5, 1.095]]) {
+    const { gun } = abilityEffect(abilityOf('starfall', level), 'energy', {}, {});
+    assert.ok(Math.abs(gun - flown) < 0.002, `L${level}: x${gun.toFixed(3)} against x${flown}`);
+  }
+});
