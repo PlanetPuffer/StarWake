@@ -2,6 +2,7 @@
 // way out of it flown as you would fly it, from where its fire between it and you fills the picture; and a wing shot off.
 //
 //   npm run film -- devilfish <out>
+import { RAY } from '../../../src/sim/devilfishattacks.js';
 import { boss, f, inShip, key, nose, point, say, sim, steer, sw, v } from '../kit.js';
 
 const SEED = 19; // a belt, its star far off
@@ -34,6 +35,8 @@ function meet({ phase = 3, ahead = 420 } = {}) {
   b.ai.rest = b.ai.seeks = 1e9;
   point(at());
   f.velocity.copy(nose()).multiplyScalar(45);
+  key('Space', false); // what the scene before held down, and spent
+  f.boost = 100;
   t = 0; way = null; from = null; axis = null;
 }
 /** Your ship on, its nose easing to `to`. */
@@ -98,6 +101,14 @@ const attack = (what, words, seconds, out, { sees = 0.5, lasts = 1.1, more, view
 /** The dark gun's lane, beside you. */
 const darkLane = () => { const { act } = b.ai; way ??= toIt().cross(UP()).normalize().multiplyScalar(act?.gap?.[0] ?? 1); return ahead(way, 1.4); };
 
+/** To the middle of its drill's turn as it comes to you, and on with it (as the harness's hands do, tests/raykit.js). */
+function toMiddle({ ghost, side, mode, t: into }) {
+  const { aside: middle, drift, speed } = RAY.drill, came = (mode === 'do' ? into : 0) - at().distanceTo(f.position) / speed;
+  const across = ghost.position.clone().sub(at()).cross(UP()).normalize().multiplyScalar(side);
+  const short = middle + drift * Math.max(0, came) - f.position.clone().sub(ghost.position).dot(across);
+  on(across.multiplyScalar(short > 0 ? 70 : 5).add(ghost.velocity).setLength(300).add(f.position), 0.2, 1, false);
+}
+
 /** The ring seen whole: from over and behind where you first looked. */
 const over = { eye: () => { way ??= nose().setY(0).normalize(); return f.position.clone().addScaledVector(way, -430).add(v(0, 420, 0)); }, at: () => f.position.clone().addScaledVector(way ?? nose(), 40) };
 
@@ -140,37 +151,31 @@ export const SCENES = {
   },
   shears: attack('shears', 'THE SHEARS: a beam from each horn, closing on you. Climb or dive', 3.6, climb(1), { sees: 1.5, lasts: 1.3, more: { phase: 2 }, view: beside(80, 110, 0, 0.4) }),
   wrap: attack('wrap', 'ITS GREAT MOVE: it rolls on its side and shuts round you. Get out over its back', 4.6, outBack, { sees: 1.6, lasts: 1.5, more: { later: 1.1 }, then: 'Then its joints stand open: hit it', view: beside(190, 90, 100, 0.4) }),
-  // From your seat, for `--only pair,held,second`: one attack straight after another, and its glow on you.
+  // From your seat, for `--only held,pair,second`: its glow on you, and one attack straight after another.
+  held: {
+    words: 'HIT: you glow green, and your shield cannot refill till the glow is gone', seconds: 14, rigid: true, seat: true, hud: 'comms', set: () => { until('whip', { phase: 1 }); sim.invincible = false; },
+    fly() { t += 1 / 60; only(); on(at(), 0.12, 0.25, t > 3); },
+  },
   pair: {
-    words: 'Its attacks now come in pairs: its cross, and its horns straight after', seconds: 12, rigid: true, seat: true, hud: 'comms', set: () => { until('cross', { phase: 2 }); sim.invincible = false; },
+    words: 'ITS ATTACKS COME IN PAIRS: the cross, then the horns', seconds: 11, rigid: true, seat: true, hud: 'comms', set: () => { until('cross', { phase: 2 }); sim.invincible = false; },
     fly() {
       t += 1 / 60;
       pairs();
-      const { act } = b.ai;
-      if (act?.what === 'horns' && act.mode !== 'set') { say('Its horns: this time, up and out of them'); on(ahead(v(0, act.missed % 2 ? -1 : 1, 0), 0.1), 0.2, 1, false); key('Space', true); return; }
-      key('Space', false);
-      if (sim.player.dmg.clung > 0) say('Hit. Its green glow stays on you, and your shield waits');
-      on(at(), 0.12, 0.2);
-    },
-  },
-  held: {
-    words: 'Hit: its glow clings, and your shield does not begin to come back until it fades', seconds: 12, rigid: true, seat: true, hud: 'comms', set: () => { until('whip', { phase: 1 }); sim.invincible = false; },
-    fly() {
-      t += 1 / 60;
-      only();
-      if (t > 4 && sim.player.dmg.clung === 0) say('It has faded: your shield comes back');
-      on(at(), 0.12, 0.25, t > 3);
+      const { act } = b.ai, horns = act?.what === 'horns' && act.mode !== 'set';
+      key('Space', horns);
+      if (horns) on(ahead(v(0, act.missed % 2 ? -1 : 1, 0), 0.1), 0.2, 1, false);
+      else on(at(), 0.12, 0.2);
     },
   },
   second: {
-    words: 'Its ring of fire, and its drill straight after', seconds: 13, rigid: true, seat: true, hud: 'comms', set: () => { until('noose', { phase: 2 }); sim.invincible = false; },
+    words: 'OR ITS RING, THEN ITS DRILL: get out of both, and no glow', seconds: 10, rigid: true, seat: true, hud: 'comms', set: () => { until('noose', { phase: 2 }); sim.invincible = false; },
     fly() {
       t += 1 / 60;
       pairs();
       const { act, noose } = b.ai, out = noose && noose.dies === null;
-      if (act?.what === 'drill' && act.mode !== 'set') { say('Go with the middle of the turn: nothing hits you, nothing clings'); on(ahead(aside(act.side ?? 1, 1.6)().sub(f.position).normalize(), 0.6), 0.14, 1, false); return; }
-      key('Space', Boolean(out) && t > 1.5);
-      if (out && t > 1.5) on(ahead(v(0, 1, 0), 0.3), 0.14, 1, false);
+      key('Space', Boolean(out));
+      if (out) on(ahead(UP(), 0.3), 0.14, 1, false);
+      else if (act?.what === 'drill' && act.ghost) toMiddle(act);
       else on(at(), 0.12, 0.3);
     },
   },

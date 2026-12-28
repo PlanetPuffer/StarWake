@@ -3,8 +3,8 @@ import { spawn, spawnSync } from 'node:child_process';
 import { rmSync, statSync, writeFileSync } from 'node:fs';
 
 export const FPS = 60;
-/** The bit rate at which `seconds` of film come to under 19 MB or so, no higher than 4 Mbit/s. */
-export const rateFor = (seconds) => Math.min(4000, Math.floor((18.5e6 * 8) / seconds / 1000));
+/** The bit rate at which `seconds` of film come to under `mb` megabytes or so, no higher than 4 Mbit/s. */
+export const rateFor = (seconds, mb = 18.5) => Math.min(4000, Math.floor((mb * 8e6) / seconds / 1000));
 
 function ffmpeg(args) {
   const done = spawnSync('ffmpeg', ['-loglevel', 'error', '-y', ...args], { stdio: ['ignore', 'inherit', 'inherit'] });
