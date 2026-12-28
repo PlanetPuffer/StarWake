@@ -213,14 +213,14 @@ export function raiderLines(lines, sim, poseOf, time) {
  * A Tether's tractor (see sim/ai.js tether): while it aims, a faint amber line from it to what it aims at, brightening
  * as it charges; while it holds, a beam (your clamp's amber) from each standing arm to what it holds.
  */
-const RUNGS = 5, CLAMP_WIDE = 0.35;
+const RUNGS = 5, CLAMP_WIDE = 0.18;
 /**
  * The Starwake's tractor clamp (sim/starwakefight.js): a ladder of light from its wings to yours, two strands and the rungs
  * between them, which run back to it. It comes out to you as `e.tow` goes to 1, and is bright once it has you.
  */
 export function clampLines(lines, e, from, to, reach, time) {
   const has = e.tow >= 1, wide = has ? CLAMP_WIDE : 0.5 * CLAMP_WIDE;
-  _color.copy(CLAMP).multiplyScalar(has ? 1.4 : 0.8);
+  _color.copy(CLAMP).multiplyScalar(has ? 0.75 : 0.5);
   _u.set(1, 0, 0).applyQuaternion(from.quaternion);
   _side.set(1, 0, 0).applyQuaternion(to.quaternion);
   if (_side.dot(_u) < 0) _u.negate(); // (face to face, its left is your right)

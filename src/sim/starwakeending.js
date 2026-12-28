@@ -5,7 +5,7 @@
 import { Vector3 } from 'three';
 
 /** Its plates shut from `shuts[0]` to `shuts[1]`; its hatch opens at `hatch`; you are `aboard`; the beacons light from `lights` on, one every `every`; and it is over (`done`). */
-export const END = Object.freeze({ shuts: Object.freeze([1.5, 9]), hatch: 13, aboard: 16.5, lights: 18.3, every: 0.95, beacons: 9, done: 31 });
+export const END = Object.freeze({ shuts: Object.freeze([1.5, 9]), hatch: 13, aboard: 16.5, lights: 18.3, every: 0.95, beacons: 9, done: 29 });
 /** The dark you go aboard in: so long to fall, to last and to lift; and to fall at the end (s). */
 const DARK = Object.freeze({ falls: 0.8, lasts: 0.4, lifts: 1.2, ends: 2 });
 export const WORDS = Object.freeze([
