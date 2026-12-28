@@ -215,3 +215,28 @@ test('of each heavy kind an army has one at a time, never more than twelve place
     assert.equal(seen.size, 3, [...seen].join());
   }
 });
+
+test('its hull broken as the rails rise, or between the two, nothing more leaves them, and what stands on them goes up once, for as many as are left', () => {
+  for (const a of [0, 1]) {
+    const did = {};
+    for (const [name, till] of [['rising', (s) => s.mode === 'set' && s.up > 0.5], ['between', (s) => s.mode === 'fire' && s.sent === 1], ['gone', (s) => s.mode === 'stow']]) {
+      const { sim, it, foes, before, run } = alone('greatrockets', a, { n: 2 });
+      if (a === 0) it.ship.friendly = false; // (yours is not yours to shoot: as if it were theirs)
+      foes[0].flight.position.copy(before(250));
+      for (let t = 0; t < 12 && !till(it.salvo); t += DT) run(DT);
+      assert.ok(till(it.salvo), name);
+      foes[1].flight.position.copy(before(12, 22));
+      const was = foes[1].dmg.hull;
+      it.ship.dmg.hull = 0.01;
+      shoot(sim, it.ship.flight.position.clone(), new Vector3(Math.sin(it.yaw), 0, Math.cos(it.yaw)).multiplyScalar(-1), 3, 50);
+      const events = run(6);
+      assert.ok(!it.ship.alive, `${name}: it is lost`);
+      assert.equal(of(events, 'greatRocket').length, 0, `army ${a}, ${name}: none leaves`);
+      did[name] = [of(events, 'rails', 'blow').length, was - foes[1].dmg.hull];
+    }
+    assert.equal(did.rising[0], 1);
+    assert.equal(did.between[0], 1);
+    assert.deepEqual(did.gone, [0, 0]);
+    assert.ok(did.between[1] > 0 && Math.abs(did.rising[1] - 2 * did.between[1]) < 0.05 * did.rising[1], `two do twice what one does: ${did.rising[1]}, ${did.between[1]}`);
+  }
+});

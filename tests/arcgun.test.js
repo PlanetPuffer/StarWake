@@ -1,10 +1,13 @@
 // The arc gun (src/sim/vehicles.js `arcgun`, arcgun.js): its sign, whom it strikes and jumps to, what stops it, and its back (the ground war's design, section 7b).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
+import { atCoils } from '../src/sim/arcgun.js';
+import { gunPoint } from '../src/sim/pivots.js';
 import { VEHICLES } from '../src/sim/vehicles.js';
 import { WALL, createWall, placeSheet } from '../src/sim/walls.js';
 import { alone } from './groundwarkit.js';
+import { DT } from './simkit.js';
 
 const A = VEHICLES.arcgun, of = (events, what) => events.filter((e) => e.type === 'warArc' && e.what === what);
 const took = (e) => 1e5 - e.dmg.hull;
@@ -93,5 +96,43 @@ test('what strikes its back does twice as much, wherever its horns are turned', 
       dealt[name] = was - ship.dmg.hull;
     }
     assert.ok(dealt.before > 0 && Math.abs(dealt.behind - 2 * dealt.before) < 0.1 && Math.abs(dealt['above and behind'] - dealt.behind) < 0.1 && Math.abs(dealt.above - dealt.before) < 0.1, `${turned}: ${JSON.stringify(dealt)}`);
+  }
+});
+
+test('on a slope it stands with, its horns still turn on whoever is uphill, downhill or across, the stroke leaves between them, and its back is its back', () => {
+    for (const a of [0, 1]) for (const [d, aside] of [[110, 0], [90, 60], [70, -60]]) {
+    const { it, foes, before, run } = alone('arcgun', a, { n: 1 }), { ship } = it;
+    foes[0].flight.position.copy(before(d, aside));
+    // 24 degrees, steeper than any vehicle stands in a battle (warform: 15).
+    const events = [], lean = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0.6).normalize(), 0.42);
+    let from = null;
+    for (let i = 0; i < 300; i++) {
+      ship.flight.quaternion.copy(lean).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), it.yaw));
+      const now = run(DT);
+      if (!from && of(now, 'strikes').length) from = gunPoint(ship, 0, new Vector3());
+      events.push(...now);
+    }
+    const [stroke] = of(events, 'strikes');
+    assert.ok(stroke, `army ${a}, ${d} on and ${aside} aside: it strikes`);
+    assert.equal(stroke.links[0].id, foes[0].id);
+    assert.ok(stroke.links[0].from.distanceTo(from) < 0.5, `from between its horns: ${stroke.links[0].from.distanceTo(from)}`);
+    // from behind along the way the mount faces, whatever the lean
+    ship.flight.quaternion.copy(lean).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), it.yaw));
+    const faces = new Vector3(0, 0, -1).applyAxisAngle(new Vector3(0, 1, 0), ship.pivots[0].yaw).applyQuaternion(ship.flight.quaternion);
+    assert.ok(atCoils(ship, faces, null) && !atCoils(ship, faces.clone().negate(), null) && atCoils(ship, null, faces.clone().negate()));
+  }
+});
+
+test('broken as its horns fill, it strikes nobody', () => {
+  for (const a of [0, 1]) for (const filled of [0.1, 0.7, 1.4]) {
+    const { it, foes, before, run } = alone('arcgun', a, { n: 2 });
+    foes.forEach((e, i) => e.flight.position.copy(before(110, 30 * i)));
+    for (let t = 0; t < 4 && !(it.lit > 0 && it.lit <= A.lit - filled); t += DT) run(DT);
+    assert.ok(it.lit > 0, 'it fills');
+    it.ship.dmg.hull = 0;
+    it.ship.alive = false;
+    const events = run(4);
+    assert.equal(events.filter((e) => e.type === 'warArc').length, 0, `army ${a}, ${filled} s in`);
+    assert.ok(foes.every((e) => took(e) === 0));
   }
 });

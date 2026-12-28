@@ -30,8 +30,23 @@ function find(kind, a, fits, been = 10) {
 const by = (far, up, off) => { const p = who.ship.flight.position, s = Math.sin(who.yaw), c = Math.cos(who.yaw), x = p.x - s * far + c * off, z = p.z - c * far - s * off; return v(x, Math.max(p.y + up, sim.terrain.surfaceAt(x, z) + 5), z); };
 const near = (words, seconds, kind, a, fits, at, up = 6, fov = 45) => ({ words, seconds, fov, rigid: true, set: () => find(kind, a, fits), fly: away, eye: () => by(...at), at: () => who.ship.flight.position.clone().add(v(0, up, 0)) });
 const rising = (x) => x.salvo.mode === 'set' && x.salvo.up < 0.05, risen = (from) => (x) => x.salvo.mode === 'set' && x.salvo.up > from, fills = (x) => x.lit > 0 && x.ship.ai.charge < 0.1;
-/** Those within an arc's leap of whoever arc gun `x` fills for. */
-const knot = (x) => { const e = x.foe; return e?.flight ? fight.armies.flatMap((a) => a.driven.list).filter((o) => o.ship !== e && o.ship.alive && o.ship.side === e.side && o.ship.flight.position.distanceTo(e.flight.position) < 45).length : 0; };
+/** Whether arc gun `x` has just begun to fill for a vehicle with others an arc's leap from it, and no wall of light near them. */
+function leaps(x) {
+  const e = x.foe, p = e?.grounded && fills(x) && e.flight.position;
+  return p && !sim.walls.some((w) => w.up && Math.hypot(w.sheet.x - p.x, w.sheet.z - p.z) < 90) && fight.armies.some((a) => a.driven.list.some((o) => o.ship !== e && o.ship.alive && o.ship.side === e.side && o.ship.flight.position.distanceTo(p) < 50));
+}
+/** An arc gun of army `a` and whom it is about to strike, from `off` to the side of the way between. */
+const stroke = (words, seconds, a, off) => ({
+  words, seconds, fov: 58, rigid: true, fly: away, eye: () => spot, at: () => path,
+  set() {
+    find('arcgun', a, leaps);
+    const p = who.ship.flight.position, q = who.foe.flight.position, on = q.clone().sub(p).setY(0).normalize();
+    tough(who.foe, 20);
+    path = p.clone().lerp(q, 0.62);
+    spot = path.clone().add(v(-on.z * off, 0, on.x * off));
+    spot.y = Math.max(path.y, sim.terrain.surfaceAt(spot.x, spot.z)) + 32;
+  },
+});
 /** The seat's camera behind you again, wherever you were put. */
 function settle() {
   const p = f.position.clone(), way = nose().multiplyScalar(55);
@@ -80,7 +95,7 @@ export const SCENES = {
       point(f.position.clone().addScaledVector(d, 100));
     },
   },
-  arc: near('An arc gun fills its horns, and strikes one, and on to those beside', 5, 'arcgun', 0, (x) => fills(x) && knot(x) >= 1, [-34, 24, 26], 6, 55),
-  theirs: near('Theirs', 4, 'arcgun', 1, (x) => fills(x) && x.foe?.grounded, [-40, 26, -30], 6, 55),
-  back: { words: 'Its coils stand open on its back: twice the damage', seconds: 6, seat: true, set: () => { find('arcgun', 1, (x) => x.ship.ai.charge > 0 || x.lit > 0); tough(who.ship, 1); before((t) => [Math.PI, 150 - 8 * t, 40]); }, fly: flown(6, 0.1, 1) },
+  arc: stroke('An arc gun fills its horns, strikes one, and on to those beside', 5, 0, 98),
+  theirs: stroke('Theirs', 4, 1, 98),
+  back: { words: 'Its coils stand open on its back: twice the damage', seconds: 6, seat: true, set: () => { find('arcgun', 1, (x) => x.ship.ai.charge > 0 || x.lit > 0); tough(who.ship, 1 / 60); before((t) => [Math.PI, 115 - 8 * t, 42]); }, fly: flown(6, 0.1, 1) },
 };

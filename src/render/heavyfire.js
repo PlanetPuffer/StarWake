@@ -9,12 +9,12 @@ import { calm } from './playership.js';
 import { NAVY } from './warshots.js';
 
 const ROCKETS = 8, SIZE = 1.25;             // drawn at once, and how many times Cairn's size
-const COLUMN = Object.freeze({ apart: 6.5, wide: 5.6, stands: 5.5 }); // a puff every so many units behind one, how large, and for how long (s)
+const COLUMN = Object.freeze({ apart: 4, wide: 8.5, stands: 6.5 }); // a puff every so many units behind one, how large, and for how long (s)
 const STEAMS = 0.05;                        // s between two puffs of steam as the rails rise
 const CLOUD = 16;                           // puffs thrown out over the ground as one leaves
 const LINKS = 9, LASTS = 0.55;              // arcs at once, and how long one is seen (s)
 const STEPS = 56, RUNGS = 13;               // pieces of a strand, rungs between the two
-const FIRE = new THREE.Color(3, 1.7, 0.7), PALE = 0.55; // what burns under a rocket; an arc's middle is so far on to white
+const FIRE = new THREE.Color(3, 1.7, 0.7), WHITE = new THREE.Color(2.4, 2.4, 2.4), PALE = 0.55; // what burns under a rocket; an arc's middle is so far on to white
 const Z = new THREE.Vector3(0, 0, -1), _p = new THREE.Vector3(), _d = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _s = new THREE.Vector3(), _c = new THREE.Color();
 
 const VERTEX = /* glsl */ `
@@ -150,7 +150,10 @@ export function createHeavyFire(scene, sim, effects) {
         if (kind === 'greatrockets' && puffs && salvo.mode === 'set') { // steam from under both tails as they fill
           pairAt(ship, SIZE, salvo.up, _a, _b);
           for (const s of [-1, 1]) { _d.set(s, 0, 0).applyQuaternion(ship.flight.quaternion); effects.billow(_p.copy(_a).addScaledVector(_d, 5), _d.x * 15, 1, _d.z * 15, 3 + 1.6 * salvo.up, 1.5); }
-        } else if (kind === 'arcgun' && lit > 0) effects.flame(gunPoint(ship, 0, _p), NAVY[side], 1.5 + 6 * ship.ai.charge, 0.05); // the light between its horns grows
+        } else if (kind === 'arcgun' && lit > 0) { // the light between its horns grows, white in its middle
+          effects.flame(gunPoint(ship, 0, _p), NAVY[side], 8 + 24 * ship.ai.charge, 0.05);
+          effects.flame(_p, WHITE, 2 + 7 * ship.ai.charge, 0.05);
+        }
       }
       seen = 0;
       sim.ordnance.forEachActive(flying);
