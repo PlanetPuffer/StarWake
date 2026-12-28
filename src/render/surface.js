@@ -84,18 +84,19 @@ function meetCoarser(terrain, i, j, h, g, cells) {
   side(0, -1, (k) => g + k + 1);
   side(0, 1, (k) => (cells + 1) * g + k + 1);
 }
-/** What a battle has made of the ground's colour: turned earth, ruts, and black where shells fell, each a share of its steep ground's tone. */
+/** What a battle has made of the ground's colour: turned earth, ruts, and black where shells fell, each a share of its steep ground's tone. `tear` lays it on `c` and says how much of the ground there is torn, 0 to 1. */
 const EARTH = Object.freeze({ churned: [0.62, 0.5], turned: 0.72, worn: 0.34, black: 0.09 });
 const _soil = { own: 0, black: 0, turned: 0, worn: 0, grime: 0 }, _earth = new THREE.Color();
 function tear(c, steep, x, z, field) {
   const earth = field.soil(x, z, _soil);
-  if (earth.own <= 0) return;
+  if (earth.own <= 0) return 0;
   _earth.copy(steep).multiplyScalar(EARTH.churned[0] - EARTH.churned[1] * earth.grime).lerp(c, 0.25 * (1 - earth.grime));
   const to = (share, k) => { _earth.r += (steep.r * share - _earth.r) * k; _earth.g += (steep.g * share - _earth.g) * k; _earth.b += (steep.b * share - _earth.b) * k; };
   to(EARTH.turned, earth.turned * 0.55);
   to(EARTH.worn, earth.worn * 0.7);
   to(EARTH.black, earth.black * 0.92);
   c.lerp(_earth, earth.own * Math.min(1, 0.74 + 0.26 * earth.grime + earth.black + 0.5 * earth.turned + 0.5 * earth.worn));
+  return earth.own;
 }
 
 /** One chunk's geometry: heights on a grid with a cell of border, so normals match across chunk edges, cut away under a road by `cut` (see roadCutting in convoy.js). */
@@ -110,7 +111,7 @@ function buildChunk(terrain, i, j, colors, cut = null) {
     }
   }
   meetCoarser(terrain, i, j, h, g, cells);
-  const pos = new Float32Array(n * n * 3), nor = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3);
+  const pos = new Float32Array(n * n * 3), nor = new Float32Array(n * n * 3), tones = terrain.field ? 4 : 3, col = new Float32Array(n * n * tones); // (round a battle the fourth is how whole the ground is: relief.js blows no sand over torn earth)
   const [lo, hi] = BANDS[terrain.plan.biome];
   const lava = terrain.plan.liquid?.kind === 'lava' ? terrain.plan.liquid.level : null;
   const c = new THREE.Color();
@@ -125,9 +126,10 @@ function buildChunk(terrain, i, j, colors, cut = null) {
       nor[k] = nx; nor[k + 1] = ny; nor[k + 2] = nz;
       c.copy(colors.low).lerp(colors.high, smooth(lo, hi, y - terrain.mean));
       c.lerp(colors.steep, smooth(0.2, 0.5, 1 - ny));
-      if (terrain.field) tear(c, colors.steep, pos[k], pos[k + 2], terrain.field);
+      const m = (b * n + a) * tones;
+      if (terrain.field) col[m + 3] = 1 - tear(c, colors.steep, pos[k], pos[k + 2], terrain.field);
       if (lava !== null) c.lerp(colors.glow, smooth(lava + 8, lava, y)); // the ground glows where the lava meets it
-      col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b;
+      col[m] = c.r; col[m + 1] = c.g; col[m + 2] = c.b;
     }
   }
   const index = new Uint16Array(cells * cells * 6);
@@ -142,7 +144,7 @@ function buildChunk(terrain, i, j, colors, cut = null) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, tones));
   geo.setIndex(new THREE.BufferAttribute(index, 1));
   geo.computeBoundingSphere();
   return geo;

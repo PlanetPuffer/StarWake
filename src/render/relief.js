@@ -193,11 +193,12 @@ vec3 relief(vec3 base, vec3 p, vec3 n) {
       mat2 turn = mat2(uDrift.x, -uDrift.y, uDrift.y, uDrift.x);
       vec2 size = vec2(uDrift.w * 7.0, uDrift.w);
       vec4 cut = textureGrad(uSoftMap, turn * p.xz / size, turn * alongX.xz / size, turn * alongY.xz / size);
-      lean += vec2(-uDrift.y, uDrift.x) * (cut.g - 0.5) * uDrift.z;
-      soft.b = mix(soft.b, cut.b, 0.5);
+      lean += vec2(-uDrift.y, uDrift.x) * (cut.g - 0.5) * uDrift.z * (1.0 - 0.8 * torn);
+      soft.b = mix(soft.b, cut.b, 0.5 - 0.5 * torn);
     }
-    float cover = smoothstep(-0.04, 0.05, wide.b - 1.0 + uCoverShare + 0.45 * (soft.b - 0.5) + 0.22 * (fine.b - 0.5));
+    float cover = smoothstep(-0.04, 0.05, wide.b - 1.0 + uCoverShare + 0.45 * (soft.b - 0.5) + 0.22 * (fine.b - 0.5)) * (1.0 - torn);
     vec3 level = mix(col, uCover.rgb, cover * uCover.a) * (0.72 + 0.36 * soft.b + 0.22 * fine.b) * uRough.w;
+    level *= 1.0 - torn * (0.05 + 0.5 * smoothstep(0.3, 0.75, 0.35 * fine.b + 0.65 * soft.b)); // clods, and the damp earth under them
     if (close && uCracks.a > 0.0 && cover > 0.0) level = mix(level, uCracks.rgb, uCracks.a * cover * smoothstep(0.55, 1.0, LOOK(uRockMap, p, xz, 47.0).a));
     bump = vec3(lean.x, 0.0, lean.y) * uRough.x * (1.0 - rocky);
     gloss = mix(uShine.x, uShine.y, cover) * (1.0 - rocky) * (0.4 + 0.9 * fine.b);

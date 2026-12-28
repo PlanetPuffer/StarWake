@@ -1,7 +1,7 @@
 // The war round two armies as it is drawn (the ground war design, §3c; where it lies is warline.js): smoke that stands on the front,
 // shells that throw the ground up and leave it black, tank traps, wire and stakes, the hulks of days before and of this hour, and a
-// light over every vehicle in its navy's colour. A draw each, moved by their shaders; every buffer is made once. What is only drawn
-// is brown, black and grey: blue and orange are the armies' own, so that what can hit you is the brightest there is.
+// glow on every vehicle in its navy's colour. A draw each, moved by their shaders; every buffer is made once. What is drawn here
+// is brown, black and grey; the fire between the two is warfire.js's.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRng } from '../core/rng.js';
@@ -13,22 +13,25 @@ import { radialFog } from './fog.js';
 import { plain } from './plainkit.js';
 import { TILE_GLSL } from './skybake.js';
 import { SKY_GLSL } from './skyclouds.js';
+import { createWarFire } from './warfire.js';
 import { COLUMNS, SHELLS, createWarLine } from './warline.js';
 
 const PUFFS = 30, RISE = 38;     // puffs in a column, and the s each takes to its top
-const CLODS = 90, DUSTS = 8;     // of a shell: what it throws, and the puffs that hang after it
+const CLODS = 110, DUSTS = 7;    // of a shell: what it throws, and the puffs that hang after it
 const BURSTS = 6;                // s after which nothing of a shell is left
 const SCARS = 40, SCAR = 7, WIDE = 11; // black places shells leave, so many corners a side, their half width (units)
-const HULKS = 24, OLD = 10;      // hulks of this hour that stay, and of days before
+const WAKE = Object.freeze({ puffs: 180, every: 7, lasts: 3.4, back: 9 }); // dust behind the vehicles: so many puffs in all, one each so far it drives, each for so long (s), from so far behind its middle
+const HULKS = 24, OLD = 22;       // hulks of this hour that stay, and of days before
 const LEAVES = 24;               // a vehicle's own wreck lies this long (fallen.js, which shrinks away over its last two seconds); then its hulk does, in the same place, and burns on (groundwar.js)
 const BELTS = 26, STREWN = 300;  // clumps of what bars a tank's way, and the pieces in all
-const LAMP = Object.freeze({ size: 4.2, least: 0.0095, high: 10 }), LAMPS = 40; // the light over a vehicle: its half width, never less than this share of how far it is, how high it hangs
+const LAMP = Object.freeze({ size: 6.5, least: 0.011, high: 4, near: 7 }), LAMPS = 40; // the glow on a vehicle: its half width, never less than this share of how far it is, how high on it, and how far it shines through what is before it
 const LIT = Object.freeze({ compact: [0.14, 0.5, 1.5], hegemony: [1.6, 0.42, 0.05] });
 const BURNT = Object.freeze({ body: 0x3a322d, patch: 0x4a3f37, metal: 0x2c2826, dark: 0x1a1715, lamp: 0x0c0b0a, glass: 0x0c0b0a, flesh: 0x231f1c }), IRON = Object.freeze({ metal: 0x3a3430, dark: 0x1d1a18, patch: 0x4a3f35 });
 
 const NOISE = 'float hash(float x) { return fract(sin(x * 127.1 + 31.7) * 43758.5453); }';
 const VERTEX = /* glsl */ `
-attribute vec4 aHow; // whose (a column's or a shell's number), what (0 a column's puff, 1 a clod, 2 a shell's dust, 3 its flash), its place in that, its seed
+attribute vec4 aHow; // whose (a column's or a shell's number), what (0 a column's puff, 1 a clod, 2 a shell's dust, 3 its flash, 4 dust behind a vehicle), its place in that, its seed
+attribute vec4 aAt; // where a vehicle's dust rose, and when
 uniform float uTime;
 uniform vec2 uWind;
 uniform vec3 uSunDir;
@@ -70,37 +73,45 @@ void main() {
     float a = (r3 - 0.5) * (2.0 + 1.5 * t);
     p = mat2(cos(a), sin(a), -sin(a), cos(a)) * p;
     vUv = puffTile(vUv, floor(r1 * 3.99));
+  } else if (aHow.y > 3.5) { // dust a vehicle has thrown up behind it
+    float age = uTime - aAt.w, t = clamp(age / ${WAKE.lasts.toFixed(1)}, 0.0, 1.0), r1 = hash(seed + aAt.w);
+    at = aAt.xyz + vec3(uWind.x, 0.0, uWind.y) * age * 2.5 + vec3(0.0, 1.0 + 7.0 * t, 0.0);
+    size = vec2((5.0 + 15.0 * sqrt(t)) * (0.7 + 0.6 * r1));
+    share = step(0.0, age) * 0.62 * (1.0 - t) * (1.0 - t);
+    tone = 1.25;
+    vUv = puffTile(vUv, floor(r1 * 3.99));
   } else {
     vec4 shell = uShell[i];
     float age = uTime - shell.w, big = uSize[i], r1 = hash(seed + shell.w), r2 = hash(seed * 1.7 + shell.w + 3.0), r3 = hash(seed * 2.3 + shell.w + 7.0), a = r1 * 6.2832;
     at = shell.xyz;
-    if (aHow.y < 1.5) { // a clod: thrown up in a narrow fan, down again as it was thrown
-      float out_ = r2 * r2, v = (22.0 + 40.0 * r3) * sqrt(big), delay = 0.02 * r2;
-      vec3 vel = vec3(cos(a) * out_ * 19.0 * big, v * (1.0 - 0.3 * out_), sin(a) * out_ * 19.0 * big);
+    if (aHow.y < 1.5) { // a clod: thrown up in a wide fan, down again as it was thrown
+      float lean = 0.85 * sqrt(r2), v = (26.0 + 34.0 * sqrt(r3)) * sqrt(big), delay = 0.03 * r2;
+      vec3 vel = v * vec3(cos(a) * sin(lean), cos(lean), sin(a) * sin(lean));
       float t = max(0.0, age - delay);
       at += vel * t - vec3(0.0, 15.0 * t * t, 0.0);
       vec3 now = vel - vec3(0.0, 30.0 * t, 0.0);
       up = normalize(now + vec3(0.0, 0.001, 0.0));
       right = normalize(cross(up, cameraPosition - at));
-      float large = hash(seed + 11.0), s = (0.35 + 1.1 * large * large) * big;
-      size = vec2(s, s * (1.0 + 9.0 * exp(-t * 2.2)));
+      float large = hash(seed + 11.0), s = min((0.6 + 2.0 * large * large) * big, 0.016 * distance(at, cameraPosition));
+      size = vec2(s, s * (1.0 + 8.0 * exp(-t * 1.6)));
+      vUv = vec2(r1, r3);
       share = step(0.0, age) * step(shell.y - 1.0, at.y) * (1.0 - smoothstep(2.6, 3.6, t));
       tone = 0.35 * r3;
     } else if (aHow.y < 2.5) {
-      float t = clamp(age / ${BURSTS.toFixed(1)}, 0.0, 1.0), grown = 1.0 - exp(-age * 2.4), s = big * (8.0 + 17.0 * grown + 9.0 * t) * (0.7 + 0.6 * r1);
-      at += vec3(cos(a) * r2 * 11.0 * grown, (4.0 + 30.0 * r3 * r3) * grown, sin(a) * r2 * 11.0 * grown) * big + vec3(uWind.x, 0.0, uWind.y) * age * 3.0;
+      float t = clamp(age / ${BURSTS.toFixed(1)}, 0.0, 1.0), grown = 1.0 - exp(-age * 2.4), s = big * (9.0 + 20.0 * grown + 9.0 * t) * (0.7 + 0.6 * r1);
+      at += vec3(cos(a) * r2 * 11.0 * grown, (4.0 + 34.0 * r3 * r3) * grown, sin(a) * r2 * 11.0 * grown) * big + vec3(uWind.x, 0.0, uWind.y) * age * 3.0;
       size = vec2(s);
       share = step(0.0, age) * 0.85 * pow(max(1.0 - t, 0.0), 1.4);
-      tone = 0.18 + 0.9 * t;
+      tone = 0.1 + 0.8 * t;
       vUv = puffTile(vUv, floor(r3 * 3.99));
     } else {
       at.y += 3.0;
-      size = vec2(34.0 * big);
-      share = step(0.0, age) * exp(-age * 15.0);
+      size = vec2(52.0 * big);
+      share = step(0.0, age) * exp(-age * 9.0);
     }
   }
   float far = distance(at, cameraPosition);
-  if (aHow.y < 2.5) share *= aHow.y > 0.5 && aHow.y < 1.5 ? smoothstep(8.0, 40.0, far) : smoothstep(12.0, 70.0, far); // flown into, it does not blind you
+  if (aHow.y < 2.5 || aHow.y > 3.5) share *= aHow.y > 0.5 && aHow.y < 1.5 ? smoothstep(8.0, 40.0, far) : smoothstep(12.0, 70.0, far); // flown into, it does not blind you
   at += right * p.x * size.x + up * p.y * size.y;
   vWorld = at;
   vDo = vec4(aHow.y, share, tone, 0.5 + 0.5 * dot(uSunDir, right));
@@ -117,12 +128,12 @@ ${SKY_GLSL}
 void main() {
   vec3 to = vWorld - cameraPosition, color;
   float far = length(to), weight, cover, haze = 1.0 - exp(-far * far * 5.0e-7);
-  if (vDo.x > 2.5) {
+  if (vDo.x > 2.5 && vDo.x < 3.5) {
     weight = max(0.0, exp(-dot(vP, vP) * 5.0) - 0.0067) * vDo.y;
     color = vec3(1.7, 1.45, 1.1);
     cover = 0.0;
   } else if (vDo.x > 0.5 && vDo.x < 1.5) {
-    weight = cover = (1.0 - smoothstep(0.6, 1.0, dot(vP, vP))) * vDo.y;
+    weight = cover = (1.0 - smoothstep(0.75, 0.95, max(abs(vP.x + 0.4 * (vUv.x - 0.5) * vP.y) * 1.25 + abs(vP.y) * (0.2 + 0.5 * vUv.y), abs(vP.y)))) * vDo.y; // a lump with corners
     color = mix(uSoot, uDust, vDo.z) * 0.55;
   } else {
     vec4 t = texture2D(uSheet, vUv);
@@ -173,7 +184,7 @@ function strewn(field, ground, r) {
 
 /** All of it in `root`, for the battle in `sim`: `sheet` the sky's sheet of clouds, `air` its sky's uniforms (surface.js). `update(dt, time)`; `struck`: the shells that came down in it, `left`: the hulks it laid. */
 export function createWarAround(sim, root, { sheet, air }) {
-  const { field, armies, places } = sim.groundFight, ground = (x, z) => sim.terrain.surfaceAt(x, z), r = createRng(sim.terrain.plan.seed).fork('war around'), line = createWarLine(sim);
+  const { field, armies, places } = sim.groundFight, ground = (x, z) => sim.terrain.surfaceAt(x, z), r = createRng(sim.terrain.plan.seed).fork('war around'), line = createWarLine(sim), fire = createWarFire(root, armies.map((a) => a.side));
   const solid = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
   const add = (mesh, name, order = 0) => { mesh.name = name; mesh.frustumCulled = false; mesh.renderOrder = order; root.add(mesh); return mesh; };
   add(new THREE.Mesh(strewn(field, ground, r.fork('strewn')), solid), 'war litter');
@@ -202,6 +213,8 @@ export function createWarAround(sim, root, { sheet, air }) {
     for (let i = 0; i < CLODS; i++) list.push([s, 1, i / CLODS, r.range(0, 90)]);
     list.push([s, 3, 0, 0]);
   }
+  const dust = list.length;
+  for (let i = 0; i < WAKE.puffs; i++) list.push([0, 4, 0, r.range(0, 90)]);
   const uniforms = {
     uTime: { value: 0 }, uSheet: { value: sheet }, uWind: { value: new THREE.Vector2(Math.cos(sim.terrain.plan.wind), Math.sin(sim.terrain.plan.wind)) },
     uFoot: { value: line.columns.map(() => new THREE.Vector4()) }, uStands: { value: line.columns.map(() => new THREE.Vector4()) },
@@ -209,7 +222,17 @@ export function createWarAround(sim, root, { sheet, air }) {
     uSoot: { value: new THREE.Color(0x1a1513) }, uDust: { value: new THREE.Color(0x8f6a4c) },
     uSunDir: air.uSunDir, uZenith: air.uZenith, uHorizon: air.uHorizon,
   };
-  add(new THREE.Mesh(quads(list), new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, ...over })), 'war smoke', -1);
+  const smoke = quads(list), risen = new THREE.InstancedBufferAttribute(new Float32Array(list.length * 4).fill(-1e3), 4).setUsage(THREE.DynamicDrawUsage);
+  smoke.setAttribute('aAt', risen);
+  let puffs = 0;
+  /** Dust behind what drives over (x, z) toward (dx, dz). */
+  function wake(x, z, dx, dz) {
+    const n = dust + (puffs++ % WAKE.puffs), aside = (puffs % 2 ? 4 : -4), px = x - dx * WAKE.back - dz * aside, pz = z - dz * WAKE.back + dx * aside;
+    risen.setXYZW(n, px, ground(px, pz) + 1, pz, line.time);
+    risen.addUpdateRange(4 * n, 4);
+    risen.needsUpdate = true;
+  }
+  add(new THREE.Mesh(smoke, new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, ...over })), 'war smoke', -1);
   let shells = 0;
 
   // The black places shells leave: a patch of the ground's own corners each, dark at its middle.
@@ -244,14 +267,14 @@ export function createWarAround(sim, root, { sheet, air }) {
     scar(field.at.x(u, v), field.at.z(u, v), r.range(0.8, 1.5));
   }
 
-  // The light over each vehicle, gun and bunker: whose it is, from as far as you fly.
+  // The glow on each vehicle's turret, each gun and bunker: whose it is, from as far as you fly.
   const lampAt = new THREE.InstancedBufferAttribute(new Float32Array(LAMPS * 3), 3).setUsage(THREE.DynamicDrawUsage), lampOf = new THREE.InstancedBufferAttribute(new Float32Array(LAMPS * 3), 3).setUsage(THREE.DynamicDrawUsage), glow = quads([[0, 0, 0, 0]]);
   glow.deleteAttribute('aHow');
   glow.setAttribute('aAt', lampAt);
   glow.setAttribute('aColor', lampOf);
   add(new THREE.Mesh(glow, new THREE.ShaderMaterial({
-    vertexShader: `attribute vec3 aAt, aColor; varying vec2 vP; varying vec3 vColor; void main() { vP = position.xy * 2.0; vColor = aColor; vec4 at = viewMatrix * vec4(aAt, 1.0); at.xy += position.xy * 2.0 * max(${LAMP.size.toFixed(2)}, -at.z * ${LAMP.least}); gl_Position = projectionMatrix * at; }`,
-    fragmentShader: 'varying vec2 vP; varying vec3 vColor; void main() { float d = dot(vP, vP), k = exp(-d * 5.0) - 0.0067 + 1.2 * exp(-d * 60.0); if (k <= 0.0) discard; gl_FragColor = vec4(vColor * k, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
+    vertexShader: `attribute vec3 aAt, aColor; varying vec2 vP; varying vec3 vColor; void main() { vP = position.xy * 2.0; vColor = aColor; vec4 at = viewMatrix * vec4(aAt, 1.0); at.xyz *= 1.0 - ${LAMP.near.toFixed(1)} / max(${(2 * LAMP.near).toFixed(1)}, -at.z); at.xy += position.xy * 2.0 * max(${LAMP.size.toFixed(2)}, -at.z * ${LAMP.least}); gl_Position = projectionMatrix * at; }`,
+    fragmentShader: 'varying vec2 vP; varying vec3 vColor; void main() { float d = dot(vP, vP), k = 0.75 * (exp(-d * 5.0) - 0.0067) + 0.5 * exp(-d * 40.0); if (k <= 0.0) discard; gl_FragColor = vec4(vColor * k, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
   })), 'war lamps', 1);
   let lit = 0;
@@ -281,6 +304,8 @@ export function createWarAround(sim, root, { sheet, air }) {
         shells = (shells + 1) % SHELLS;
         scar(s.x, s.z, s.size);
       }
+      for (const b of line.fired) fire.begin(b);
+      fire.update(line.time);
       lit = 0;
       armies.forEach((a, k) => {
         const { list: driven } = a.driven;
@@ -289,11 +314,15 @@ export function createWarAround(sim, root, { sheet, air }) {
           if (!ship.alive) continue;
           light(ship, a.side, LAMP.high);
           let was = known.get(ship);
-          if (!was) known.set(ship, (was = { k, x: 0, z: 0, yaw: 0 }));
+          if (!was) known.set(ship, (was = { k, x: p.x, z: p.z, yaw, px: p.x, pz: p.z }));
           was.x = p.x; was.z = p.z; was.yaw = yaw;
+          const dx = p.x - was.px, dz = p.z - was.pz, gone = Math.hypot(dx, dz);
+          if (gone < WAKE.every) continue;
+          wake(p.x, p.z, dx / gone, dz / gone);
+          was.px = p.x; was.pz = p.z;
         }
       });
-      for (const p of places) for (const e of [p.gun, p.bunker]) if (e?.alive) light(e, e.side, LAMP.high + 6);
+      for (const p of places) for (const e of [p.gun, p.bunker]) if (e?.alive) light(e, e.side, LAMP.high + 4);
       glow.instanceCount = lit;
       lampAt.needsUpdate = lampOf.needsUpdate = true;
       for (const [ship, was] of known) if (!ship.alive) { known.delete(ship); downs.push({ ...was, at: line.time + LEAVES }); }
