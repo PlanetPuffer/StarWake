@@ -4,17 +4,18 @@
 // that closes when nobody hits it; and the way out, as they fly apart and the jump is torn open. starwakefight.js flies the ship by it.
 import { CatmullRomCurve3, Matrix4, Quaternion, Vector3 } from 'three';
 
-/** It ends `to` this share of its hull. The pieces take `gathers` s to come from the broken Gate. Whoever is farther than `free` from their middle has them drift after them, at `follows` of what is over, `drift` a second at the most. It leads you to a gap for `leads` s at the most, faces you for `front` s at a time, and its main gun does `harm` of what it does later: it answers less here. Its first `dash` is that far in, and does so much. */
-export const WRECK = Object.freeze({ to: 0.75, gathers: 5, free: 450, follows: 0.35, drift: 100, leads: 3.5, front: 5.5, harm: 1.35, dash: Object.freeze({ first: 8, harm: 0.4 }) });
+/** It ends `to` this share of its hull. The pieces take `gathers` s to come from the broken Gate. Their middle keeps within `free` of where you will be in `ahead` s, so that some of them stand before you: it drifts there at `follows` of what is over, `drift` a second at the most. It leads you to a gap for `leads` s at the most, faces you for `front` s at a time, and its main gun does `harm` of what it does later: it answers less here. Its `dash` comes sooner than later on, and does more. */
+export const WRECK = Object.freeze({ to: 0.75, gathers: 5, free: 450, follows: 0.35, drift: 100, ahead: 4.5, leads: 3.5, front: 5.5, harm: 1.1, dash: Object.freeze({ first: 6, every: 6, harm: 0.4 }) });
 /** Unhurt for `after` s a plate shuts, and `back` of its hull is back; from `shows` on it is seen to be closing. */
 export const WOUND = Object.freeze({ after: 8, shows: 2.5, back: 0.04 });
 /** Needle and thread: the first `first` s in, then `every` s apart; it sews at `speed`, and the pieces are shut `shuts` s after its thread whitens, stay so `stays` and go back in `parts`. Harm in shares of a stock hull: `between` them as they shut, which crushes your shield too, that is not back for `crushed` s; `stitch` for touching the thread. */
-export const NEEDLE = Object.freeze({ first: 10, every: 8, speed: 400, near: 520, stitches: 5, apart: 92, off: 46, shuts: 3, stays: 0.7, parts: 3.5, between: 0.4, crushed: 12, stitch: 0.12, thick: 5, again: 0.8, long: 330, wide: 150 });
+export const NEEDLE = Object.freeze({ first: 9, every: 6, speed: 400, near: 520, stitches: 5, apart: 92, off: 46, shuts: 3, stays: 0.7, parts: 3.5, between: 0.4, crushed: 12, stitch: 0.12, thick: 5, again: 0.8, long: 330, wide: 150 });
 /** The way out: it holds its fire, the pieces go, `opens` s in the jump is torn open `far` before you, it is in at `in`, you are drawn from `draws` on and are `through`. */
 export const TEAR = Object.freeze({ opens: 0.7, far: 330, in: 1.7, draws: 1.9, through: 3.4, goes: 330, spins: 0.5 });
 
 const HALF = 150, BY = 130;          // from the middle of a gap to its two pieces: of the three laid for the needle, and of the others
-const HEART = 430;                   // how large the Gate's broken heart is, from its middle
+const ROOM = 30;                     // its way through a gap keeps so far off a planet and a star
+const HEART = 430, NEAR = 780, PAST = 150; // how large the Gate's broken heart is, from its middle; how far from you their middle comes at the most, wherever the Gate died; and how far past you, when you are close to it: then its heart drifts off
 const ROCK = Object.freeze({ turn: 0.15, nod: 0.05, every: 47 }); // how far a piece turns to and fro, about its own face and along itself (radians), and how long that takes (s)
 /** The eight corners about their middle, by the signs of their axes: the Gate's broken heart lies in one, three arcs with a horn next to it, three with a warship beyond; the last is left open, and you come in by it. */
 const HORNS = [0, 1, 2].map((k) => [0, 1, 2].map((a) => (a === k ? 1 : -1))), SHIPS = [0, 1, 2].map((j) => [0, 1, 2].map((a) => (a === j ? -1 : 1)));
@@ -46,10 +47,10 @@ function lies(c, face, hull) {
 
 /**
  * The place, of the pieces of `wreck` (gatebody.js scatter), for the duel of `you`. `io`: `touch(from, to, pad)` how far along that line (0 to 1) it meets
- * a piece, or null; `burn(share)`; `knot(at)` a knot of its thread stands there, which any shot undoes; `emit`.
+ * a piece, or null; `room(at)` how far that is off a planet or star; `burn(share)`; `knot(at)` a knot of its thread stands there, which any shot undoes; `emit`.
  */
 export function createWreck(wreck, you, rng, io) {
-  const heart = wreck.flight, pieces = [], at = new Vector3(), vel = new Vector3(), turn = new Quaternion(), local = new Vector3();
+  const heart = wreck.flight, backs = new Vector3(), pieces = [], at = new Vector3(), vel = new Vector3(), turn = new Quaternion(), local = new Vector3();
   layOut();
   const n = { mode: 'none', t: 0, gap: null, way: null, long: 0, nextAt: NEEDLE.first, rests: 0, ends: [], knots: [], stitched: 0, tight: 0, shut: 0, tilt: 0, touched: 0, side: 1, struck: false, count: 0,
     /** How far you are out of the gap it sews, up out of it or down. */
@@ -87,12 +88,12 @@ export function createWreck(wreck, you, rng, io) {
 
   // ---------- where they lie ----------
 
-  /** Their middle, and which way the whole is turned: the heart stays where the Gate died, and the open corner is turned to you. Each arc goes to the corner of its kind that is nearest to it. */
+  /** Their middle, and which way the whole is turned: the heart stays where the Gate died, unless you are close to it, and the open corner is turned to you. Each arc goes to the corner of its kind that is nearest to it; with every warship thrown, two of those that are left stand where a warship would, so that there is a gap to sew. */
   function layOut() {
     const reach = BY + HEART, diagonal = _w.set(1, 1, 1).normalize(), to = _u.copy(you.flight.position).sub(heart.position);
     const far = to.length();
     if (far < 1) to.set(0, 0, 1); else to.divideScalar(far);
-    const face = new Quaternion().setFromUnitVectors(diagonal, to), middle = to.clone().multiplyScalar(reach * Math.sqrt(3)).add(heart.position), arcs = wreck.ai.thrown.filter((o) => o.piece);
+    const face = new Quaternion().setFromUnitVectors(diagonal, to), off = reach * Math.sqrt(3), middle = to.clone().multiplyScalar(Math.max(Math.min(off, far + PAST), far - NEAR)).add(heart.position), arcs = wreck.ai.thrown.filter((o) => o.piece);
     let best = Infinity, laid = [];
     for (let r = 0; r < 3; r++) {
       const q = new Quaternion().setFromAxisAngle(to, (r * 2 * Math.PI) / 9).multiply(face), taken = nearest(arcs, q, middle);
@@ -103,16 +104,17 @@ export function createWreck(wreck, you, rng, io) {
       const base = stands(CORNERS[c]);
       pieces.push({ o, corner: c, face: base, home: lies(CORNERS[c], base, o.hull), from: o.flight.position.clone(), as: o.flight.quaternion.clone(), late: rng.range(0, 2 * Math.PI), moves: new Vector3(), leans: 0, fly: new Vector3(), spin: new Vector3() });
     }
+    backs.copy(to).multiplyScalar(Math.min(0, far + PAST - off));
     heart.velocity.set(0, 0, 0);
   }
   /** `arcs` each in a corner of its kind, if the whole is turned `q` about `middle`; and how far they have to go in all. */
   function nearest(arcs, q, middle) {
-    const left = [0, 1, 2, 3, 4, 5], of = [];
+    const ships = arcs.some((o) => o.arc % 2 === 0), left = ships ? [0, 1, 2, 3, 4, 5] : [GAPS[0].a, GAPS[0].b, GAPS[3].b], of = [];
     let sum = 0;
     for (const o of arcs) {
       let least = Infinity, c = -1;
       for (const i of left) {
-        if (CORNERS[i].horn !== (o.arc % 2 === 1)) continue;
+        if (ships && CORNERS[i].horn !== (o.arc % 2 === 1)) continue;
         const d = _v.fromArray(CORNERS[i].sign).multiplyScalar(450).applyQuaternion(q).add(middle).distanceTo(o.flight.position);
         if (d < least) [least, c] = [d, i];
       }
@@ -128,12 +130,13 @@ export function createWreck(wreck, you, rng, io) {
 
   /** The pieces a step on: come from the broken Gate, turning to and fro, drawn together, drifting after you; or flying apart. */
   function drift(dt) {
-    const off = _u.copy(you.flight.position).sub(at), far = off.length(), pace = far > WRECK.free && w.leaving === null && n.mode === 'none' ? Math.min(WRECK.drift, WRECK.follows * (far - WRECK.free)) : 0;
+    const off = _u.copy(you.flight.position).addScaledVector(you.flight.velocity, WRECK.ahead).sub(at), far = off.length(), pace = far > WRECK.free && w.leaving === null && n.mode === 'none' ? Math.min(WRECK.drift, WRECK.follows * (far - WRECK.free)) : 0;
     vel.lerp(off.multiplyScalar(pace / Math.max(far, 1)), 1 - Math.exp(-dt / 0.8));
     at.addScaledVector(vel, dt);
     heart.velocity.copy(vel);
-    heart.position.addScaledVector(vel, dt);
-    const u = ease(w.t / WRECK.gathers), away = w.leaving === null ? 0 : w.leaving;
+    const u = ease(w.t / WRECK.gathers), goes = u - ease((w.t - dt) / WRECK.gathers);
+    heart.position.addScaledVector(vel, dt).addScaledVector(backs, goes);
+    const away = w.leaving === null ? 0 : w.leaving;
     for (const p of pieces) {
       const f = p.o.flight, was = _w.copy(f.position), rock = (2 * Math.PI * w.t) / ROCK.every + p.late;
       if (away > 0) {
@@ -189,6 +192,7 @@ export function createWreck(wreck, you, rng, io) {
     const last = turns[turns.length - 1].clone();
     last.setComponent(g.along, last.getComponent(g.along) + back * 130).setComponent(g.across, 0);
     if (io.touch(f.position, world(turns[0], _v), 26) !== null || f.position.distanceTo(_v) > NEEDLE.near) return false;
+    if (turns.some((p) => io.room(world(p, _v)) < ROOM)) return false; // they have drifted by a planet
     n.way = new CatmullRomCurve3([into(f.position, new Vector3()), ...turns, last], false, 'centripetal');
     n.long = n.way.getLength();
     const lengths = n.way.getLengths(), per = lengths.length - 1;

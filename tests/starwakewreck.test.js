@@ -5,7 +5,9 @@ import test from 'node:test';
 import { Vector3 } from 'three';
 import { hullGap } from '../src/sim/boss.js';
 import { CORNERS, GAPS, NEEDLE, TEAR, WOUND, WRECK } from '../src/sim/starwakewreck.js';
-import { DT, controls } from './simkit.js';
+import { throwArc } from '../src/sim/gatebody.js';
+import { bring, still } from './gatekit.js';
+import { DT, controls, landed } from './simkit.js';
 import { starwakeSim } from './starwakekit.js';
 
 /** The duel in the wreck, its pieces come, you still in the open corner and not to be hurt by its guns. */
@@ -65,6 +67,20 @@ test('it sews every gap from either end and touches no piece', () => {
   }
 });
 
+test('it does not sew where its way lies in a planet', () => {
+  const { sim, wreck, foe } = laid(), n = wreck.needle, [planet] = sim.plan.planets, i = 0;
+  const off = inGap(wreck, i, -100).sub(wreck.at); // the planet's edge lies in the gap, between you and its far end
+  const by = new Vector3(...planet.pos).addScaledVector(off.clone().normalize(), planet.radius - 40).sub(off);
+  for (const p of wreck.pieces) p.from.add(by).sub(wreck.at);
+  wreck.at.copy(by);
+  n.nextAt = 0;
+  sim.player.flight.position.copy(inGap(wreck, i, 100));
+  foe.flight.position.copy(inGap(wreck, i, NEEDLE.long - 20));
+  assert.equal(wreck.needle.gap === null && n.mode, 'none');
+  run(sim, 1, () => { sim.player.flight.position.copy(inGap(wreck, i, 100)); sim.player.flight.velocity.set(0, 0, 0); });
+  assert.equal(n.mode, 'none');
+});
+
 test('whoever is between them as they shut is caught; up out of the gap they are not; nor at an end whose thread is cut', () => {
   assert.equal(sews(0).n.struck, true);
   assert.equal(sews(0, { off: (t) => [0, Math.min(200, t * 80)] }).n.struck, false, 'up and out, at a stock ship\'s boost and less');
@@ -74,6 +90,20 @@ test('whoever is between them as they shut is caught; up out of the gap they are
     assert.equal(cut, 2);
     assert.equal(n.struck, false, `the end it began at, ${end}, stays open`);
   }
+});
+
+test('caught between them, your shield is crushed and stays down; the comms say so, once', () => {
+  const { sim, wreck } = laid(), { dmg } = sim.player, n = wreck.needle, i = 0;
+  dmg.hull = dmg.hullMax = 1e6;
+  const hold = () => { sim.player.flight.position.copy(inGap(wreck, i)); sim.player.flight.velocity.set(0, 0, 0); if (n.mode !== 'none') n.nextAt = Infinity; };
+  hold();
+  sim.starwake.foe.flight.position.copy(inGap(wreck, i, NEEDLE.long - 20, 0));
+  n.nextAt = 0;
+  const words = [];
+  for (let t = 0; t < 10 && !n.struck; t += DT) words.push(...run(sim, DT, hold));
+  assert.ok(n.struck);
+  words.push(...run(sim, NEEDLE.crushed - 0.5, () => { hold(); assert.equal(dmg.shield, 0); }));
+  assert.equal(words.filter((e) => e.type === 'callout' && e.text.startsWith('They crushed')).length, 1);
 });
 
 test('its wound closes when nobody hits it, and any hit holds it', () => {
@@ -97,7 +127,11 @@ test('at its mark it fires nothing, the jump is torn open, and nothing of the wr
   const { sim, foe } = laid();
   foe.dmg.hull = WRECK.to * foe.dmg.hullMax;
   sim.starwake.gun.next = null;
-  const events = run(sim, TEAR.through + 4), told = what(events), from = events.findIndex((e) => e.what === 'tears'), to = events.findIndex((e) => e.what === 'through');
+  const events = run(sim, 0.5);
+  assert.notEqual(sim.starwake.wreck.leaving, null);
+  assert.ok(!sim.solidHulls.some((h) => h.piece), 'as they fly apart you may go through them');
+  events.push(...run(sim, TEAR.through + 4));
+  const told = what(events), from = events.findIndex((e) => e.what === 'tears'), to = events.findIndex((e) => e.what === 'through');
   assert.deepEqual(told.filter((w) => ['tears', 'in', 'through'].includes(w)), ['tears', 'in', 'through']);
   assert.ok(!events.slice(from, to).some((e) => e.type === 'shot' && e.id === foe.id));
   assert.equal(sim.gateWreck, null);
@@ -105,4 +139,73 @@ test('at its mark it fires nothing, the jump is torn open, and nothing of the wr
   assert.equal(sim.solidHulls.length, 0);
   assert.equal(foe.hidden, false);
   assert.ok(foe.flight.position.distanceTo(sim.player.flight.position) < 700);
+});
+
+/** The whole last boss: a Gate fought to its `stage`, its warships `thrown` already, dies with you `at` from its middle, and the duel begins; `sim` as it does. */
+function fromGate({ stage = 5, thrown = [], at = new Vector3(0, 0, -1100) } = {}) {
+  const sim = starwakeSim({ dark: false, gate: true, answers: [] }), you = sim.player.flight, { foe } = sim.starwake;
+  run(sim, 2);
+  assert.ok(sim.starwake.waits && !sim.enemies.includes(foe) && sim.solidHulls.length === 0, 'it waits, and is nowhere');
+  const boss = landed(sim.spawnBoss(you.position.clone().sub(at), 'greatgate')), held = () => { you.position.copy((sim.boss ?? sim.gateWreck).flight.position).add(at); you.velocity.set(0, 0, 0); };
+  sim.invincible = true;
+  still(boss);
+  boss.ai.rest = Infinity;
+  bring(sim, boss, Math.min(stage, 4));
+  let id = 1e6;
+  for (const i of thrown) throwArc(boss, i, { newId: () => id++, drop: (p) => { p.alive = false; } }).alive = false;
+  if (stage === 5) bring(sim, boss, 5);
+  boss.ai.whole = 'done'; // (it could not be killed as it changes)
+  held();
+  sim.drainEvents();
+  sim.killAllEnemies();
+  assert.equal(sim.boss, null);
+  const events = [];
+  for (let t = 0; t < 12 && sim.starwake.waits; t += DT) { held(); sim.step(DT, controls(sim, { throttle: 0 })); events.push(...sim.drainEvents()); }
+  return { sim, foe, events, wreck: sim.starwake.wreck, held };
+}
+
+test('the duel waits till the Gate you fought stands broken open, and begins in what is left of it', () => {
+  for (const [stage, thrown] of [[5, []], [4, [0]], [5, [2, 4]]]) {
+    const { sim, foe, events, wreck } = fromGate({ stage, thrown });
+    assert.equal(sim.starwake.waits, false);
+    assert.equal(events.filter((e) => e.type === 'greatgate' && e.what === 'open').length, 1);
+    assert.equal(sim.enemies.filter((e) => e === foe).length, 1);
+    assert.ok(foe.flight.position.distanceTo(sim.gateWreck.flight.position) < 60, 'it comes out of its heart');
+    assert.deepEqual(wreck.pieces.map((p) => p.o.arc).sort(), [0, 1, 2, 3, 4, 5].filter((i) => !thrown.includes(i)), 'the arcs that were left, and no other');
+    assert.ok(sim.mission.elapsed < 0.1);
+    const said = run(sim, WRECK.gathers + 1);
+    assert.ok(said.some((e) => e.type === 'callout' && e.text === 'Hold still.') || sim.starwake.gun.main !== null);
+  }
+});
+
+test('its pieces come round you from the Gate without touching you, wherever you stand', () => {
+  for (const far of [600, 1100, 1900, 3200]) for (const way of [[0, 0, -1], [0, 0, 1], [1, 0, 0], [0.5, 0.7, 0.4], [-0.3, -0.8, 0.5]]) {
+    const { sim, wreck } = fromGate({ at: new Vector3(...way).setLength(far) }), at = sim.player.flight.position.clone();
+    let least = Infinity;
+    for (const p of wreck.pieces) assert.equal(CORNERS[p.corner].horn, p.o.arc % 2 === 1, `${way} at ${far}: arc ${p.o.arc} in a corner of its kind`);
+    run(sim, WRECK.gathers + 0.1, () => { sim.player.flight.position.copy(at); sim.player.flight.velocity.set(0, 0, 0); for (const { o } of wreck.pieces) least = Math.min(least, hullGap(o, at)); });
+    assert.ok(least > 20, `${way} at ${far}: ${least.toFixed(0)}`);
+    const off = at.distanceTo(wreck.at), heart = sim.gateWreck.flight.position;
+    assert.ok(off < (far < 900 ? 200 : 900), `${way} at ${far}: their middle ${off.toFixed(0)} off`);
+    assert.ok(Math.abs(heart.distanceTo(wreck.at) - Math.max(970, far - 780)) < 40, `${way} at ${far}: its heart ${heart.distanceTo(wreck.at).toFixed(0)} from their middle`);
+  }
+});
+
+test('with every warship thrown, two of what is left stand where they can be sewn, and are', () => {
+  for (const nth of [0, 1]) {
+    const { sim, foe, wreck } = fromGate({ thrown: [0, 2, 4] }), n = wreck.needle;
+    run(sim, WRECK.gathers);
+    assert.equal(wreck.pieces.length, 3);
+    const gaps = GAPS.map((_, i) => i).filter((i) => [GAPS[i].a, GAPS[i].b].every((c) => wreck.pieces.some((p) => p.corner === c)));
+    assert.equal(gaps.length, 2);
+    let least = Infinity;
+    const hold = () => { sim.player.flight.position.copy(inGap(wreck, gaps[nth])); sim.player.flight.velocity.set(0, 0, 0); };
+    hold();
+    sim.starwake.great.nextAt = Infinity;
+    foe.flight.position.copy(inGap(wreck, gaps[nth], NEEDLE.long - 20, 0));
+    n.nextAt = 0;
+    const told = what(run(sim, 10, () => { hold(); if (n.mode === 'none') return; n.nextAt = Infinity; if (wreck.sewing) for (const h of sim.solidHulls) least = Math.min(least, hullGap(h, foe.flight.position)); }));
+    assert.ok(told.includes('sews') && told.includes('shut'), `gap ${gaps[nth]}: ${told}`);
+    assert.ok(least > 9, `gap ${gaps[nth]}: ${least.toFixed(1)} from a piece`);
+  }
 });

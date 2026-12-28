@@ -436,6 +436,7 @@ export function* buildActors(sim, root, shade = null) {
   const warships = createWarshipViews(group); // the bosses drawn whole, and what falls off them
   const gate = createGateView(group, effects);
   if (sim.gateWreck) gate.want('greatgate'); // (the last duel, laid in what is left of one)
+  if (sim.starwake?.waits) want(specOf(sim.starwake.foe.plan), false); // (it comes out of the Gate you fight)
   let late = 0; // how far behind the sim this frame is drawn (s)
   const stormlight = createStormLight(group); // what a Storm Fort throws
   const floor = sim.terrain ? (sim.terrain.cloud === null ? sim.terrain.surfaceAt : () => -Infinity) : null; // into a gas giant's cloud they sink out of sight

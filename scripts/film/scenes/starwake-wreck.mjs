@@ -1,7 +1,7 @@
 // The last duel's first place, the breaking wreck (src/sim/starwakewreck.js), from the seat: the dead Gate's pieces come round you,
 // the Starwake sews two of them together with you between, its wound closes and a hit holds it, and it tears the jump open. For a change to that place.
 import * as WAYS from '../../../src/sim/starwakewreck.js';
-import { seedFor } from '../../../src/gen/scene.js';
+import { LAST_BOSS_MIX, STARWAKE_SEED } from '../../../src/sim/storycard.js';
 import { cam, f, inShip, nose, sector, sim, slow, steer, sw, v } from '../kit.js';
 
 const KIT = { primary: 'pulse', secondaries: ['seeker'], modules: [], side: 'compact' };
@@ -12,12 +12,32 @@ function duel(t, { left = 0.9 } = {}) {
   sw.input.fire = sw.input.secondary = false;
   out = null;
   inShip('wayfarer', KIT);
-  sector(9, { sectorSeed: seedFor('belt', 11), boss: null, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'starwake', wing: 0 } });
+  sector(9, { sectorSeed: STARWAKE_SEED, boss: null, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'starwake', wing: 0 } });
   sim.invincible = true;
   ({ foe } = sim.starwake);
   ({ wreck } = sim.starwake);
   for (let s = 0; s < t; s += 1 / 60) { after(false); sw.advance(1 / 60); }
   foe.dmg.hull = left * foe.dmg.hullMax;
+}
+/** The Gate you fight, in its last stage, dying as the scene begins; the duel waits. */
+function gateDies() {
+  slow(1);
+  sw.input.fire = sw.input.secondary = false;
+  inShip('wayfarer', KIT);
+  sector(9, { sectorSeed: STARWAKE_SEED, boss: null, territory: { kind: 'open', sides: ['rogue'] }, mix: LAST_BOSS_MIX });
+  sim.invincible = true;
+  sw.advance(1);
+  const boss = sim.spawnBoss(nose().multiplyScalar(1300).add(f.position), 'greatgate');
+  for (let t = 0; t < 60 && (boss.arrival > 0 || boss.phase < 5 || boss.ai.change !== null); t += 1 / 10) { if (boss.arrival === 0 && boss.ai.change === null) sim.wearGate(boss.phase + 1); steer(boss.flight.position, 1); f.velocity.set(0, 0, 0); sw.advance(1 / 10); }
+  boss.ai.whole = 'done';
+  ({ foe } = sim.starwake);
+  sim.killAllEnemies();
+}
+/** You drift on, looking at it, till the Starwake comes; then you go for it. */
+function meetIt() {
+  if (sim.starwake.waits) { steer(sim.gateWreck.flight.position, 0.05); f.throttle = 0.25; return; }
+  ({ wreck } = sim.starwake);
+  after(wreck.t > 3);
 }
 /** After it as a good hand flies, off what lies in the way. */
 function after(fire = true, ease = 0.06, throttle = 0.6) {
@@ -47,6 +67,7 @@ function upOut() {
   if (go) steer(f.position.clone().add(out.up.clone().multiplyScalar(80)).addScaledVector(out.way, 25), 0.05);
 }
 export const SCENES = {
+  gate: { words: 'The Gate dies, and it comes out of its heart', seconds: 13, seat: true, set: gateDies, fly: meetIt },
   comes: { words: 'The dead Gate comes round you, and the Starwake out of it', seconds: 9, seat: true, set: () => duel(0.2, { left: 1 }), fly: () => after(true) },
   fight: { words: 'Among the pieces', seconds: 8, seat: true, set: () => duel(9), fly: () => after(true) },
   needle: { words: 'Needle and thread: up, out of the gap', seconds: 9, seat: true, set: () => between(0), fly: upOut },

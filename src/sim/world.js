@@ -4673,8 +4673,8 @@ export function createSim({
     return e;
   }
 
-  /** `pilot` in the ship `made` (`{ shipId, look, plan, palette }`), `tough` times as tough as their tier's, at `at` and armed with their kit, said by nobody: any named pilot's against you (see addRival, standWatch). */
-  function seatRival(pilot, { shipId, look, plan, palette }, tough, at, quaternion, { wave = 0, sworn = null, others = [] } = {}) {
+  /** `pilot` in the ship `made` (`{ shipId, look, plan, palette }`), `tough` times as tough as their tier's, at `at` and armed with their kit (in the sector at once, or when it `entersFight`, if it `waits`), said by nobody: any named pilot's against you (see addRival, standWatch). */
+  function seatRival(pilot, { shipId, look, plan, palette }, tough, at, quaternion, { wave = 0, sworn = null, others = [], waits = false } = {}) {
     const t = rivalToughness(shipId, pilot.kit, pilot.tier, tuning);
     const dmg = createDamageable({ hull: t.hull * tough, shield: t.shield * tough, regenDelay: t.regenDelay, regenRate: t.regenRate * (twist === 'ion' ? ION_REGEN : 1) });
     const params = scaledParams(tuning, wingShip(shipId));
@@ -4687,10 +4687,14 @@ export function createSim({
     if (duel) e.pilot.broke = true; // a duel's nerve rules alone pull them out (see squad.js)
     sim.pilotLog[pilot.id] = { downed: null, killedYou: false, kills: 0, ...(pilot.reserve ? { reserve: true } : {}), ...(others.length > 0 ? { flight: others } : {}) };
     pilotShips.set(e.id, e.pilot);
-    sim.enemies.push(e);
-    emit({ type: 'spawn', ship: e });
+    if (!waits) entersFight(e);
     armKit(e, pilot.kit);
     return e;
+  }
+  /** `e` is in the sector from now on. */
+  function entersFight(e) {
+    sim.enemies.push(e);
+    emit({ type: 'spawn', ship: e });
   }
 
   /**
@@ -11642,7 +11646,7 @@ export function createSim({
   function standStarwake() {
     const at = forwardOf(player.flight.quaternion, new Vector3()).multiplyScalar(STAR_AHEAD).add(player.flight.position);
     const look = 11, plan = (primary, second) => planShip(createRng(look).fork('ship'), 'starwake', ROLE_RADIUS.starwake[0] * STAR_SIZE, kitLoadout({ ...STAR_PILOT.kit, primary, secondaries: [second] }));
-    const foe = seatRival(STAR_PILOT, { shipId: 'starwake', look, plan: plan('pulse', 'seeker'), palette: starwakeFoePalette() }, 1, at, lookRotation(at, player.flight.position, new Quaternion()));
+    const foe = seatRival(STAR_PILOT, { shipId: 'starwake', look, plan: plan('pulse', 'seeker'), palette: starwakeFoePalette() }, 1, at, lookRotation(at, player.flight.position, new Quaternion()), { waits: sector.mix.gate === true });
     Object.assign(foe.dmg, { hull: STAR_HULL, hullMax: STAR_HULL, shield: 0, shieldMax: 0, regenRate: 0 });
     scaledParams(tuning, STAR_FLIES, foe.params);
     Object.assign(foe, { hitRadius: STAR_HIT, nature: { asks: false, calls: false }, cloaked: false, dim: false, line: null, tow: 0, lifts: 0, shuts: 0, hatch: false });
@@ -11655,7 +11659,7 @@ export function createSim({
       sim.ordnance.forEachActive((o) => { if (o.owner === 'enemy') sim.ordnance.kill(o); });
     };
     const fight = createStarwakeFight(sim, foe, {
-      emit, rng: createRng(seed).fork('the last duel'), answers: sector.starwakeAnswers, before: sector.communed, plan,
+      emit, rng: createRng(seed).fork('the last duel'), answers: sector.starwakeAnswers, before: sector.communed, plan, waits: sector.mix.gate === true,
       burn: (share) => drain(player, share * tuning.playerHull, foe.id),
       sears: (ship, share) => drain(ship, share * tuning.playerHull, foe.id),
       hunted: () => missileOn(foe, near),
@@ -11703,13 +11707,15 @@ export function createSim({
       board: () => boardStarwake(foe),
       pieces() {
         if (sector.mix.dark) return null;
-        const at = foe.flight.position.addScaledVector(forwardOf(player.flight.quaternion, _v), HEART_AHEAD - STAR_AHEAD);
         const ids = { newId: () => nextId++ };
-        sim.gateWreck = deadGate(at, player.flight.quaternion, ROLE_RADIUS.greatgate[0], ids);
+        sim.gateWreck ??= deadGate(forwardOf(player.flight.quaternion, new Vector3()).multiplyScalar(HEART_AHEAD).add(player.flight.position), player.flight.quaternion, ROLE_RADIUS.greatgate[0], ids);
+        foe.flight.position.copy(sim.gateWreck.flight.position);
+        lookRotation(foe.flight.position, player.flight.position, foe.flight.quaternion);
         scatter(sim.gateWreck, ids);
         return sim.gateWreck;
       },
       touch: (from, to, pad) => capitalEntry(from, to, pad)?.t ?? null,
+      room: (at) => bodies.reduce((least, b) => Math.min(least, b.pos.distanceTo(at) - b.radius), Infinity),
       knot: (pos) => sim.ordnance.spawn({ kind: 'star', pos, vel: STILL, life: 60, damage: 0, blast: 1, fuse: 0, size: KNOT, owner: 'enemy', source: foe.id, side: firesFor(foe) }),
       undo: (knot) => sim.ordnance.kill(knot),
       crush(wait) {
@@ -11776,7 +11782,7 @@ export function createSim({
   /** The last duel's director (see starwakefight.js): from the first step, till it says it is over ('starwakeOver'). */
   function directStarwake(dt) {
     if (sim.phase === 'arrive' && (sim.phaseTimer -= dt) <= 0) sim.phase = STARWAKE;
-    starFight.step(dt);
+    if (!starFight.waits) starFight.step(dt);
   }
 
   /** The living hull on old guard `foe` throws its thorns at where you will be, from his grown side (see lastwatch.js THORNS). */
@@ -13282,7 +13288,13 @@ export function createSim({
       if (sim.boss) stepGuns(sim.boss, sim, dt, attacking(sim.boss), gateFightIo);
     }
     if (sim.gateWreck) stepThrown(sim.gateWreck, dt, gateFightIo); // (one of its warships still on her way as it broke)
-    if (sim.gateWreck && !sim.starwake?.wreck && stepWreck(sim.gateWreck, dt)) emit({ type: 'greatgate', what: 'open', id: sim.gateWreck.id, pos: sim.gateWreck.flight.position.clone() });
+    if (sim.gateWreck && !sim.starwake?.wreck && stepWreck(sim.gateWreck, dt)) {
+      emit({ type: 'greatgate', what: 'open', id: sim.gateWreck.id, pos: sim.gateWreck.flight.position.clone() });
+      if (starFight?.waits) {
+        entersFight(starFight.foe);
+        starFight.begins();
+      }
+    }
     if (sim.boss?.role === 'organ') stepSound(sim.boss, dt, soundIo);
     if (orphans.length > 0) stepOrphans();
     stepLines(sim.lines, dt, lineIo);

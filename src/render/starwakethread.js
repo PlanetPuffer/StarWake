@@ -40,17 +40,18 @@ void main() {
   gl_FragColor = vec4(c * k * vLook.z, 1.0);
 }`,
 });
-/** The jump torn open: ragged, white at its lips, violet and running within. */
+/** The jump torn open: ragged, white at its lips, violet and running within; its white goes as you near it (`nears`, 0 to 1), for then it fills your screen. */
 const tearMaterial = () => new THREE.ShaderMaterial({
-  ...additive, uniforms: { time: { value: 0 }, open: { value: 0 } },
+  ...additive, uniforms: { time: { value: 0 }, open: { value: 0 }, nears: { value: 0 } },
   vertexShader: 'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-  fragmentShader: `uniform float time, open; varying vec2 vP;
-float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1, 0), vec2(127.1, 311.7)), dot(i + vec2(0, 1), vec2(127.1, 311.7)), dot(i + 1.0, vec2(127.1, 311.7)))) * 43758.5); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
+  fragmentShader: `uniform float time, open, nears; varying vec2 vP;
+// noise 'around' of it once round, so that it closes on itself
+float n(float round, float y, float around) { vec2 p = vec2(round * around, y), i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); float j = i.x + 1.5 < around ? i.x + 1.0 : 0.0; vec4 h = fract(sin(vec4(i.x, j, i.x, j) * 127.1 + vec4(i.y, i.y, i.y + 1.0, i.y + 1.0) * 311.7) * 43758.5); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
 void main() {
-  float a = atan(vP.y, vP.x), r = length(vP), rag = 0.74 + 0.2 * (n(vec2(a * 5.0 + 9.0, 2.0)) - 0.5) + 0.22 * (n(vec2(a * 15.0 + 40.0, time * 2.0)) - 0.5), lip = r - rag * open;
-  float streaks = pow(max(n(vec2(a * 16.0, 6.0 * r * r + 5.0 / (r + 0.12) - time * 7.0)), 0.0), 3.0), within = 1.0 - smoothstep(-0.03, 0.0, lip);
-  vec3 c = within * (vec3(0.2, 0.09, 0.5) * (0.5 + 0.6 * r) + vec3(0.75, 0.6, 1.0) * streaks * 1.3 + vec3(0.8, 0.75, 1.0) * 0.5 * exp(-r * r * 30.0));
-  c += vec3(0.62, 0.8, 1.0) * (1.9 * exp(-abs(lip) * 42.0) + 0.5 * exp(-max(lip, 0.0) * 9.0) * step(0.0, lip)) * (1.0 - smoothstep(0.8, 1.0, r)) * step(0.01, open);
+  float a = fract(atan(vP.y, vP.x) / 6.2831853), r = length(vP), rag = 0.74 + 0.2 * (n(a, 2.0, 31.0) - 0.5) + 0.22 * (n(a, time * 2.0, 94.0) - 0.5), lip = r - rag * open;
+  float streaks = pow(max(n(a, 2.5 * r + 3.0 / (r + 0.15) - time * 6.0, 80.0), 0.0), 7.0), within = 1.0 - smoothstep(-0.03, 0.0, lip);
+  vec3 c = within * (vec3(0.13, 0.08, 0.62) * (0.6 + 0.5 * r) + vec3(0.6, 0.55, 1.0) * streaks * 1.6 + vec3(0.6, 0.55, 1.0) * 0.4 * exp(-r * r * 30.0) * (1.0 - nears));
+  c += vec3(0.62, 0.8, 1.0) * (1.9 * exp(-abs(lip) * 42.0) + 0.5 * exp(-max(lip, 0.0) * 9.0) * step(0.0, lip)) * (1.0 - 0.8 * nears) * (1.0 - smoothstep(0.8, 1.0, r)) * step(0.01, open);
   gl_FragColor = vec4(c, 1.0);
 }`,
 });
@@ -111,11 +112,12 @@ export function createStarwakeThread(sim, group) {
       marks.show(dots);
       tear.visible = (wreck?.tear.open ?? 0) > 0;
       if (!tear.visible) return;
-      const { tear: t, leaving } = wreck, grows = 1 + 1.6 * Math.max(0, (leaving - TEAR.draws) / (TEAR.through - TEAR.draws)) ** 2;
+      const { tear: t, leaving } = wreck, nears = Math.max(0, (leaving - TEAR.draws) / (TEAR.through - TEAR.draws)), grows = 1 + 1.6 * nears ** 2;
       tear.position.copy(t.at);
       tear.quaternion.setFromUnitVectors(FACE, to.copy(camera.position).sub(t.at).normalize()).multiply(LEANS);
       tear.scale.set(WIDE * grows, TALL * grows, 1);
       tear.material.uniforms.open.value = t.open;
+      tear.material.uniforms.nears.value = Math.min(1, 1.5 * nears);
     },
     dispose() {
       for (const { mesh } of [thread, marks]) { group.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); }

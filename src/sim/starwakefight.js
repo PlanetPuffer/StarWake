@@ -79,7 +79,7 @@ const BUCKETS = 12, SHOT_LIFE = 2.5; // (of its slow shots in Communion)
  * The duel in `sim` against `foe`, armed here. `io`: `emit`; `clears()` what it has in the air is gone; `empties()` so are the sector's rocks, its sun and its planets, and `returns()` has sun and planets again, everybody back by them as they were then; `burn(share)` you lose that share of a stock ship's full hull; `spend()` that, and all your own goes out too; `hunted()` a
  * homing missile of yours is close on it; `flares()`; `leap(to)` and `clear(from, to)` its blink; `plan(main, second)` its ship so armed; `second(stats, shot)` fires its second gun, whether it could;
  * `lightFires(shade, shot)` its light fires; `arc()` its arc burst strikes; `takes()` whether its clamp can hold you; `strike(k)` lobs shell `k` of its strike; `dart(pos, vel, life, bundle)` one of a breath's shots flies; `bursts(at)` one of its stars does; `star(at)` one stands there that will charge, and any shot brings down; `twin(at, facing)` your violet self stands there, a real ship: it is returned, and `unmakes(it)`; `board()` it is yours, and you fly it; `rng` its own stream; `answers`: the only ones it may give (a measurement's);
- * `pieces()` the dead Gate's, come apart, or null in open dark; `touch(from, to, pad)`, `knot(at)`, `undo(knot)`: starwakewreck.js's; `shies(out)` the way off what it flies at of them, and `slides()` it goes along what it is about to touch; `through()` you are both out of the jump, and nothing of that place is left.
+ * `waits`: the Gate is still to be fought, and the duel is begun by `begins()`. `pieces()` the dead Gate's, come apart, the Starwake in its broken heart, or null in open dark; `touch(from, to, pad)`, `room(at)`, `knot(at)`, `undo(knot)`: starwakewreck.js's; `shies(out)` the way off what it flies at of them, and `slides()` it goes along what it is about to touch; `through()` you are both out of the jump, and nothing of that place is left.
  */
 export function createStarwakeFight(sim, foe, io) {
   const m = sim.mission, f = foe.flight, you = sim.player, { emit, rng } = io;
@@ -588,7 +588,7 @@ export function createStarwakeFight(sim, foe, io) {
         f.boost = store;
         if (last && great.pass + 1 >= LAST.speeds.length) { great.end(m.elapsed); api.beaten(); return; }
         if (last) great.begin(great.pass + 1);
-        else { great.end(m.elapsed); leg('out'); }
+        else { great.end(m.elapsed, wreck?.on ? WRECK.dash.every : undefined); leg('out'); }
       }
     }
     foe.lifts = last ? 1 : great.lifts; // its plates, lifting; in the last pass open for good
@@ -859,6 +859,8 @@ export function createStarwakeFight(sim, foe, io) {
     /** How dark it is about you as you go through the jump it tore (0 to 1). */
     get dark() { return Math.max(s.dark / COMES_TO, wreck?.on && wreck.leaving !== null ? 1 - (TEAR.through - wreck.leaving) / 0.6 : 0, 0); },
     get wreck() { return wreck?.on ? wreck : null; },
+    /** Whether the Gate is still to be fought: it is nowhere yet, and the duel begins once that stands broken open. */
+    waits: io.waits, begins() { api.waits = false; begins(); },
     /** Whether the shot now leaving goes along the line that was drawn for it. */
     drawn: () => foe.kit.primary.id === 'rail',
     /** Its main gun's shot this step (the world's kitGun). */
@@ -1026,7 +1028,7 @@ export function createStarwakeFight(sim, foe, io) {
   const layWreck = (pieces) => {
     great.nextAt = m.elapsed + WRECK.dash.first;
     wreck = createWreck(pieces, you, rng.fork('the wreck'), {
-      touch: io.touch, knot: io.knot, undo: io.undo, burn: io.burn,
+      touch: io.touch, room: io.room, knot: io.knot, undo: io.undo, burn: io.burn,
       crush(seconds) { io.crush(seconds); hint('crushed', CRUSH_HINT); },
       emit: (what, pos) => emit({ type: 'starwakeWreck', what, id: foe.id, pos: pos.clone() }),
       mends(part) {
@@ -1035,7 +1037,7 @@ export function createStarwakeFight(sim, foe, io) {
       },
     });
   };
-  const pieces = io.pieces();
-  if (pieces) layWreck(pieces);
+  const begins = () => { const pieces = io.pieces(); if (pieces) layWreck(pieces); };
+  if (!io.waits) begins();
   return api;
 }
