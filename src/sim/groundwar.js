@@ -38,7 +38,7 @@ const BESIDE = 20;               // the room each leaves to either side of it, a
 const LOOK = 0.5;                // s between a bunker's looks for a foe
 const AIM_UP = 2.5;              // a shot at a vehicle is laid this far over its middle: at its turret, which shows over a scrape's lip
 const KINDS = Object.freeze(['stand', 'vehicle']);
-const JOBS = Object.freeze({ tank: ['vehicle', 'stand'], shield: [], siegegun: KINDS, rack: ['vehicle', 'stand'], flaktank: [] });
+const JOBS = Object.freeze({ tank: ['vehicle', 'stand'], shield: [], siegegun: KINDS, rack: ['vehicle', 'stand'], greatrockets: [], arcgun: [], flaktank: [] });
 
 const _from = new Vector3(), _way = new Vector3();
 
@@ -47,10 +47,10 @@ const _from = new Vector3(), _way = new Vector3();
  * as createBaseFight has them. What a ground fight is asked it answers as that does (`sim.groundFight`).
  */
 export function createGroundWar(world, { seed, sector, yours, theirs, role = 'push', field }) {
-  const { sim, emit } = world, rng = createRng(seed).fork('ground war'), { at } = field, [mine, open] = ROLES[role], thirds = thirdsAt(sector);
+  const { sim, emit } = world, rng = createRng(seed).fork('ground war'), { at } = field, [mine, open] = ROLES[role], thirds = thirdsAt(sector), turns = rng.fork('turns');
   const along = (ship) => at.u(ship.flight.position.x, ship.flight.position.z);
   const places = field.places.map((p, i) => ({ ...p, n: i, side: i < mine ? yours : i < mine + open ? null : theirs, held: 0, by: null, gun: null, bunker: null, spot: p.mast, from: { gun: p.gun, bunker: p.bunker } }));
-  const armies = [yours, theirs].map((side, k) => ({ side, way: k ? -1 : 1, fore: -Infinity, next: 0, turn: 0, kinds: null, marks: [], prey: null, foe: null, driven: null, squads: [], paths: null, ways: [{ from: 'end', points: null, breach: 0 }] }));
+  const armies = [yours, theirs].map((side, k) => ({ side, way: k ? -1 : 1, fore: -Infinity, next: 0, turn: turns.int(0, thirds.length - 1), kinds: null, marks: [], prey: null, foe: null, driven: null, squads: [], paths: null, ways: [{ from: 'end', points: null, breach: 0 }] }));
   armies[0].foe = armies[1];
   armies[1].foe = armies[0];
   armies[0].prey = []; // (theirs go for you and your wing, as at Cairn, and their flak tanks, with neither in reach, for your navy's fliers)
@@ -73,14 +73,15 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
       }, rng: rng.fork(`${a.side} drives`), squad: () => a.kinds,
     });
   }
-  const holdsWall = (v) => v.kind === 'shield' && v.ship.alive;
+  /** Whether `a` has one of `kind`, a heavy one, already: of each it has one at a time. */
+  const has = (a, kind) => { for (const v of a.driven.list) if (v.kind === kind && v.ship.alive) return true; return false; };
   /** The places `a`'s vehicles take. */
   const taken = (a) => { let n = 0; for (const v of a.driven.list) n += PLACES_OF[v.kind] ?? 1; return n; };
-  /** The next squad of `a`, its foremost `lead` along its way; whether there was room for it. One wall of light an army at a time: with one standing, whoever is next in turn comes instead. */
+  /** The next squad of `a`, its foremost `lead` along its way; whether there was room for it. Of each heavy kind an army has one at a time: whoever is next in turn comes instead. */
   function send(a, lead) {
     let turn = a.turn;
-    if (squadOf(turn, thirds)[0] === 'shield' && a.driven.list.some(holdsWall)) turn++;
     a.kinds = squadOf(turn, thirds);
+    while (PLACES_OF[a.kinds[0]] && has(a, a.kinds[0])) a.kinds = squadOf(++turn, thirds);
     const squad = squads.muster(a, lead, a.kinds);
     if (!squad) return false;
     a.turn = turn + 1;

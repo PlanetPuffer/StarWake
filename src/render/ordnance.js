@@ -513,7 +513,7 @@ export function createOrdnanceView(scene, effects, max) {
         const i = o.index;
         follow(o);
         if (o.kind === 'missile') {
-          if (o.ball) return; // lightning, not a missile (stormlight.js)
+          if (o.ball || o.skin > 0) return; // lightning, not a missile (stormlight.js), or a great rocket (heavyfire.js)
           const tone = o.grown ? MISSILE_LOOKS.grown : MISSILE_LOOKS.plain;
           missiles.setMatrixAt(nm, m);
           missiles.setColorAt(nm, tone.body);

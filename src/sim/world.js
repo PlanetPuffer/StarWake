@@ -234,6 +234,7 @@ import { NO_AIR, asking, killsOf, aboutRival, noticed } from './voices/facts.js'
 import { createDome, liveSources, powerLost, stepDome } from './domes.js';
 import { meets, strainStop } from './stops.js';
 import { createWall, ontoSheet } from './walls.js';
+import { jumpsTo } from './arcgun.js';
 import { CALL_HOME, COVER_CONE, COVER_DAMAGE, COVER_EVERY, COVER_IDLE, COVER_REACH, HURRIED_REPAIR, SQUAD, YOURS_AHEAD, capitalOf, clearOfEnemies, homeRows } from './yourcapital.js';
 import {
   BEAMS, BOSS_ARMOR, BOSS_PHASES, CARRIER_FIGHTERS, GUARD_TEARS, SQRT3, awayFrom, bodily, bossForm, isShut, phaseReached, shutInto, solidContact, createMount,
@@ -249,6 +250,9 @@ export const EVENT_TYPES = [
   'diver', // an ocean's diving warship's (diverfight.js), likewise
   'fort', // a sky fortress's (fortfight.js), likewise
   'shellLands', // a tank's shell between two armies (groundwar.js), on a hull or the ground
+  'rails', // great rockets' (vehicles.js): `what`: they rise, or the pair goes up on them
+  'greatRocket', // one of them leaves
+  'warArc', // an arc gun's horns: `what`: they fill, they strike, they die
   'placeTaken', // of two armies' five (groundwar.js): `n`, and `by` whom
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
   'playerHit', 'shieldDown', 'arc', 'ricochet', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
@@ -501,6 +505,7 @@ const TWIN_KINDS = ['twinblue', 'twinamber']; // how each of the two guns' shots
 export const CONVERGE_RANGE = 250; // where the player's guns meet with nothing targeted
 const MAX_ORDNANCE = 160;
 const MAX_FLARES = 32;         // a press burns out before the next (level 5: 12 flares, 6 s, 10 s): room to spare
+const GREAT_LIFE = 9, GREAT_SIZE = 3, GREAT_CLEARS = 45; // a great rocket at whoever flies burns so long (s); how large a mark it is; and how far it goes up its rail's way before it turns
 const MISSILE_FUSE = 2;        // a missile hits inside a ship's radius plus this
 const LAUNCH_AHEAD = 1.2;      // ordnance leaves this many ship radii ahead of the centre (a mine: behind)
 const SWARM_SPREAD = 20;       // degrees: micro-missiles fan out from the nose, then home
@@ -2613,6 +2618,46 @@ export function createSim({
         if (!sim.ordnance.spawn({ kind: 'missile', pos: from, vel: _w, fall, life, turnRate: 0, speed: st.shot, target: null, damage: st.damage * damageScale(ship), blast: at ? st.blast : 0, rack: Boolean(at), size: at ? 0.75 : 1.2, owner: 'enemy', source: ship.id, damageKind: fireOf(ship), side: firesFor(ship) })) return;
         const pos = from.clone();
         emit({ type: 'missile', pos, mouths: [pos], count: 1, homing: false, owner: 'enemy', friendly: ship.friendly, quiet: n % 3 !== 1 });
+      },
+      /** A great rocket, from `from` the way `dir`: at `foe`, who flies, up off its rail and then after them, slow to turn; or up and over to `at` on the ground, as steep as the rails stand, so that it comes down over a wall of light. */
+      great(ship, from, dir, at, foe, st) {
+        const scale = damageScale(ship), spec = { kind: 'missile', pos: from, vel: _w.copy(dir).multiplyScalar(st.shot), life: GREAT_LIFE, speed: st.shot, damage: st.damage * scale, air: st.flier * scale, blast: st.blast, skin: st.skin * sim.difficulty.hull, rack: true, size: GREAT_SIZE, owner: 'enemy', source: ship.id, damageKind: fireOf(ship), side: firesFor(ship) };
+        if (foe) Object.assign(spec, { target: foe, targetId: foe.id, turnRate: st.turn, via: from.clone().addScaledVector(dir, GREAT_CLEARS) });
+        else {
+          const far = Math.hypot(at.x - from.x, at.z - from.z), high = (far * Math.tan(st.loft)) / 4, flies = far / (st.shot * Math.cos(st.loft));
+          _w.copy(at).sub(from).divideScalar(flies);
+          _w.y += (4 * high) / flies;
+          Object.assign(spec, { fall: (8 * high) / flies ** 2, life: flies + 1 }); // (it goes on till it meets the ground)
+        }
+        if (sim.ordnance.spawn(spec)) emit({ type: 'greatRocket', id: ship.id, side: ship.side, pos: from.clone(), dir: dir.clone(), yours: foe === player });
+      },
+      /** The `left` great rockets of `ship`, lost, go up on their rails at `at`, and take whoever stands round them, of either side; `down`: who did it. */
+      rails(ship, at, left, st, { by, source }) {
+        const center = at.clone(), scale = damageScale(ship) * left, kind = fireOf(ship), near = [player, ...sim.wing, ...sim.enemies].filter((e) => e.alive && e !== ship && !arriving(e) && !e.fenced);
+        emit({ type: 'rails', what: 'blow', id: ship.id, side: ship.side, pos: center.clone(), radius: st.rails.blast });
+        for (const own of [true, false]) { // (whoever did it is told of theirs alone: what falls of yours is nobody's kill)
+          const ships = near.filter((e) => (e === player || e.wing || !hostile(e.side, player.side)) === own);
+          greatBlast(ships, center, st.rails.blast, st.damage * scale, st.flier * damageScale(ship), own ? null : by, kind, own ? -1 : source);
+        }
+      },
+      /** An arc gun's stroke, from its horns at `mark` at once: a dome or a wall between stops it, and takes the strain; else it jumps from there to more of theirs near by, each for a share. */
+      arc(ship, from, mark, st) {
+        const side = firesFor(ship), kind = fireOf(ship), damage = st.damage * damageScale(ship), to = mark.flight.position, stop = fireStop('enemy', side, from, to), links = [];
+        const strikes = (e, a, amount) => {
+          links.push({ from: a.clone(), to: e.flight.position.clone(), id: e.id });
+          _v.copy(e.flight.position).sub(a);
+          const way = _v.clone();
+          hurt(e, amount, e.flight.position.clone(), way.clone().negate().normalize(), null, kind, ship.id, 1, false, way);
+        };
+        if (stop) {
+          const at = stopAt(stop.by, from, to, stop.t, new Vector3(), damage, 'enemy');
+          links.push({ from: from.clone(), to: at, id: -1 });
+        } else {
+          const on = jumpsTo(mark, foesOf('enemy', side), st.jumps, st.leap, (e) => !fireStop('enemy', side, to, e.flight.position), []);
+          strikes(mark, from, damage);
+          for (const e of on) strikes(e, to, damage * st.share);
+        }
+        emit({ type: 'warArc', what: 'strikes', id: ship.id, side: ship.side, pos: from.clone(), links, stopped: Boolean(stop) });
       },
     };
   }
@@ -6153,6 +6198,7 @@ export function createSim({
     if (groundFight && by === 'player') groundFight.mark(ship);
     else if ((beacon || wound || standoff) && ourFire(by)) provoke(ship, sim.time);
     else if (groundFight && by === null && source >= 0) amount *= groundFight.takes(ship, source); // your side's guns: they hit what you have shot harder
+    if (ship.struckHull) amount = ship.struckHull(amount, hitPos, vel, fromDir, by, source); // rockets on their rails, coils on a back (see vehicles.js)
     if (duel && ship.side === player.side && pilotShips.has(source)) amount *= DUEL.fire;
     if (by === 'wing' && ship.fenced && sim.home?.allies.has(source)) return; // your capital's allies never hurt the boss or its adds, even with a shot still flying once they have gone
     if (covered(ship)) {
@@ -10901,7 +10947,10 @@ export function createSim({
       if (shot) {
         if (shot.kind === 'mine') burst(shot, shot.pos, 'mine');
         else if (shot.kind === 'glob') splashAcid(shot, shot.pos);
-        else {
+        else if (shot.skin > b.damage) { // a great rocket takes more than one
+          shot.skin -= b.damage;
+          emit({ type: 'ordnanceHit', targetId: null, pos: _at.clone(), salvo: true });
+        } else {
           emit({ type: 'ordnanceHit', targetId: null, pos: shot.pos.clone(), ...fizzles(shot) });
           sim.ordnance.shootDown(shot);
         }
@@ -12384,15 +12433,23 @@ export function createSim({
    * a nova goes off when an enemy breaks the shield: an enemy must never set off a tank beside the player.
    */
   function burst(o, at, kind) {
-    const radius = o.blast, damage = o.damage, owner = o.owner, damageKind = o.damageKind, source = o.source, side = o.side, center = at.clone(), { wall, quiet, bomb } = o;
+    const radius = o.blast, damage = o.damage, owner = o.owner, damageKind = o.damageKind, source = o.source, side = o.side, center = at.clone(), { wall, quiet, bomb, air } = o;
     sim.ordnance.kill(o);
     emit({ type: 'burst', kind, pos: center.clone(), radius, by: source, ...(wall && { wall, quiet }), ...(bomb && { bomb }) });
+    if (air > 0) return greatBlast(foesOf(owner, side).filter((e) => !fireStop(owner, side, center, e.flight.position)), center, radius, damage, air, credit(owner), damageKind, source);
     blast(center, radius, damage, owner, damageKind, source, side);
     if (owner === 'player') {
       blastStructures(center, radius, damage, damageKind);
       blastDerelicts(center, radius, damage, damageKind);
       blastDebris(center, radius, damage, damageKind);
     }
+  }
+
+  /** A great rocket's blast on `ships`: `damage` to those on the ground, `air` to whoever flies, which that would undo. */
+  function greatBlast(ships, center, radius, damage, air, by, kind, source) {
+    blastShips(ships.filter((e) => e.grounded), center, radius, damage, by, kind, source);
+    blastShips(ships.filter((e) => !e.grounded), center, radius, air, by, kind, source);
+    if (ships.includes(player)) pack.blast(center, radius);
   }
 
   /** A blast's damage to the debris in its radius, held or flung, falling off as it does for a rock (to its surface). */
@@ -12419,7 +12476,7 @@ export function createSim({
    */
   function goesOff(o, at) {
     if (o.kind === 'flak' || o.kind === 'shell' || o.kind === 'star') burst(o, at, o.kind);
-    else if (o.rack && o.blast > 0) burst(o, at, 'rocket');
+    else if (o.rack && o.blast > 0) burst(o, at, o.skin > 0 ? 'great' : 'rocket');
     else if (o.kind === 'pod') sporeBurst(o, at);
     else if (o.kind === 'glob') splashAcid(o, at);
     else return false;

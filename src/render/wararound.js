@@ -21,7 +21,7 @@ const BURSTS = 4;                 // s after which nothing of a shell is left
 const SCARS = 40, SCAR = 7, WIDE = 11; // black places shells leave, so many corners a side, their half width (units)
 const WAKE = Object.freeze({ puffs: 260, every: 6, lasts: 3.4, back: 9 }); // dust behind the vehicles: so many puffs in all, one each so far it drives, each for so long (s), from so far behind its middle
 const HULKS = 12;                 // of each kind of a side's vehicles, the last so many hulks of this hour stay; those of days before, tanks all, lie where the ground has them (battlefield.js)
-const KINDS = Object.freeze(['tank', 'siegegun', 'flaktank', 'rack', 'shield']);
+const KINDS = Object.freeze(['tank', 'siegegun', 'flaktank', 'rack', 'shield', 'greatrockets', 'arcgun']);
 const LEAVES = 24;               // a vehicle's own wreck lies this long (fallen.js, which shrinks away over its last two seconds); then its hulk does, in the same place, and burns on (groundwar.js)
 const STREWN = 300;              // pieces of what bars a tank's way, in the clumps the ground has
 const POOL = Object.freeze({ wide: 15, long: 19, far: 0.034, over: 1.1, post: 1.25 }), POOLS = 40; // the light a vehicle stands in: its half width and length, never less than this share of how far it is, how high over the ground it lies; a gun's and a bunker's so much larger

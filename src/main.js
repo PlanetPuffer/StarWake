@@ -774,6 +774,11 @@ function route(ev, cleared, arrivals) {
     case 'tendril': audio.tendril(); break;
     case 'gunTaken': if (ev.place < 0) audio.gunEaten(); else audio.gunGrown(); break;
     case 'overcharged': audio.overcharged(); break;
+    case 'rails': if (ev.what === 'rise') audio.railsRise(ev.delay, heard(ev.pos, { of: ev.id })); else audio.explosion(ev.radius / 15, heard(ev.pos)); break; // great rockets (blown up or shot down as they rise, they are heard no more: see 'explode')
+    case 'greatRocket': audio.greatRocket(heard(ev.pos)); break;
+    case 'warArc': // an arc gun
+      if (ev.what === 'fills') audio.arcFills(ev.delay, heard(ev.pos, { of: ev.id })); else if (ev.what === 'strikes') audio.arcStrikes(heard(ev.pos)); else audio.arcDies(heard(ev.pos));
+      break;
     case 'mortarFire': if (ev.turret) audio.turretShot(); else audio.mortar(ev.owner === 'player' ? gunLevel('siegemortar') : 0, from(ev)); break;
     case 'flakFire': audio.flak(ev.owner === 'player' ? gunLevel('flak') : 0, from(ev)); break;
     case 'smokeFire': audio.mortar(0, heard(ev.pos)); break;
