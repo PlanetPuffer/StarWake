@@ -1,6 +1,7 @@
 // The node --test reporter `npm run test:queue` reads its results from: one JSON line per failure, per test of a file's own (not one
 // within another; what it took, in ms) and per summary count.
-const wrong = (e) => e && String(e.cause?.stack ?? e.cause?.message ?? e.cause ?? e.message).slice(0, 4000);
+const text = (x) => { try { return String(x); } catch { return Object.prototype.toString.call(x); } }; // (a thing with no prototype, a module say, has no string of its own)
+const wrong = (e) => e && text(e.cause?.stack ?? e.cause?.message ?? e.cause ?? e.message).slice(0, 4000);
 
 export default async function* reporter(source) {
   for await (const { type, data } of source) {

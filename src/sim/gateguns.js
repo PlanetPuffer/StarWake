@@ -2,6 +2,7 @@
 // between its attacks, so it never only waits. Each pair picks for itself whom it is on (bossquarry.js): whoever is near or hurting it,
 // you first. A pair is lit before it fires (`lit`, 0 to 1, for the view). In stage 1 they are dark while an attack shows or burns from its
 // body; from stage 2 they fire on through it, and lead better then.
+import { thrownWith } from './gatebody.js';
 import { Vector3 } from 'three';
 import { POINTS, UNIT } from '../gen/warships/gate/rig.js';
 import { pickGunMark } from './bossquarry.js';
@@ -17,6 +18,11 @@ const _at = new Vector3(), _dir = new Vector3(), _rel = new Vector3(), _fwd = ne
 /** Mouth `m` of `ship`'s as it stands, in the world, into `out`. */
 const mouthAt = ({ ai, flight }, m, out) => out.fromArray(m.at).applyMatrix4(ai.stand[m.on]).multiplyScalar(UNIT).applyQuaternion(flight.quaternion).add(flight.position);
 
+/** Mouth `n` of `gun` if its arc is still there, or the other, or null. */
+function mouthOn(ai, { mouths }, n) {
+  for (let k = 0; k < 2; k++) { const m = mouths[(n + k) % 2]; if (!thrownWith(ai, m.on)) return m; }
+  return null;
+}
 let _muzzle = null;
 /** Whether the pair at `_muzzle` bears on flight `f`, its face along `_fwd`. */
 function sights(f) {
@@ -29,12 +35,12 @@ export function stepGuns(ship, sim, dt, busy, io) {
   const { ai, flight } = ship, quiet = ai.change !== null || (busy && ai.at === 1), strays = GUNS.strays * (busy ? GUNS.keen : 1);
   _fwd.set(0, 0, -1).applyQuaternion(flight.quaternion);
   for (const gun of ai.guns) {
-    if (gun.fired === 0 && (quiet || ai.body.apart > 0 || ai.body.lost > 0)) { // (stages 4 and 5 have none of their own yet)
+    if (gun.fired === 0 && (quiet || ai.body.lost > 0 || mouthOn(ai, gun, 0) === null)) { // (lost with its ring, or thrown)
       gun.t = Math.max(gun.t, GUNS.lit);
       gun.lit = Math.max(0, gun.lit - 4 * dt);
       continue;
     }
-    mouthAt(ship, gun.mouths[0], gun.flight.position);
+    mouthAt(ship, mouthOn(ai, gun, 0), gun.flight.position);
     _muzzle = gun.flight.position;
     pickGunMark(gun, ship, sim, dt, sights);
     const who = gun.ai.quarry ?? sim.player, on = who.alive && !who.unseen && sights(who.flight);
@@ -43,7 +49,7 @@ export function stepGuns(ship, sim, dt, busy, io) {
     if (!on && gun.fired === 0) { gun.t = Math.max(gun.t, GUNS.lit); continue; }
     if (gun.t > 0) continue;
     if (on) {
-      mouthAt(ship, gun.mouths[gun.fired % 2], _at);
+      mouthAt(ship, mouthOn(ai, gun, gun.fired % 2), _at);
       let t = 0; // to where they will be when it is there, if they fly on
       for (let k = 0; k < 3; k++) t = _dir.copy(who.flight.position).addScaledVector(who.flight.velocity, t).distanceTo(_at) / GUNS.speed;
       _dir.sub(_at).normalize();
