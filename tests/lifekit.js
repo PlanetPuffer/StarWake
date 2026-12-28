@@ -2,6 +2,9 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { createProps } from '../src/gen/props.js';
+import { planWoods } from '../src/gen/woods.js';
+import { createWood } from '../src/render/forest/wood.js';
+import { drawnGround } from '../src/render/planetlife/land.js';
 import { createSim } from '../src/sim/world.js';
 import { checkModel } from '../scripts/studio/check.js';
 import { createPlanetLife } from '../src/render/planetlife/index.js';
@@ -10,11 +13,18 @@ import { heldFor } from '../src/render/planetlife/living.js';
 export const landed = (biome, seed) => createSim({ seed, environment: 'belt', surface: { biome }, sector: { number: 9, boss: 'dreadnought', hull: null, score: 0, slot: 0 } });
 export const ONE = new THREE.Color(1, 1, 1);
 
+/** A forest world's trees, planted round the middle of it, as surface.js has them; null elsewhere. */
+export function woodOf(sim) {
+  if (sim.terrain.plan.biome !== 'forest') return null;
+  const wood = createWood(planWoods(sim.terrain, sim.seed, { open: sim.clearings, ground: drawnGround(sim.terrain).at }), 'forest', 0);
+  wood.update({ x: 0, y: 0, z: 0 }, 0, 'high', { limit: Infinity });
+  return wood;
+}
 /** The life over `sim`; `fly(x, y, z, vx, vz, seconds, dt, each)` flies there on, `each()` after every frame. */
 export function alive(sim, { cut = null, strength = 1.7, water = null } = {}) {
   const root = new THREE.Group(), sun = new THREE.DirectionalLight(0xffffff, strength);
   sun.position.set(600, 600, 200);
-  const life = createPlanetLife(sim, root, { ground: [], sun, clouds: { lit: ONE, shade: ONE }, stones: null, props: createProps(sim.terrain, sim.seed, sim.clearings), cut, water });
+  const life = createPlanetLife(sim, root, { ground: [], sun, clouds: { lit: ONE, shade: ONE }, stones: null, props: createProps(sim.terrain, sim.seed, sim.clearings), cut, water, wood: woodOf(sim) });
   const ship = { position: new THREE.Vector3(), velocity: new THREE.Vector3() }, clock = { time: 0 };
   const fly = (x, y, z, vx = 0, vz = 0, seconds = 1 / 60, dt = 1 / 60, each = () => {}) => { ship.velocity.set(vx, 0, vz); for (let t = 0; t < seconds; t += dt) { ship.position.set(x + vx * t, y, z + vz * t); clock.time += dt; life.update(clock.time, ship, 'high'); each(); } };
   const drawn = (name) => root.getObjectByName(name);
@@ -61,8 +71,9 @@ export function allFreed({ life, root }, say) {
 export function readsLittle(sim, most) {
   const { heightAt } = sim.terrain, root = new THREE.Group(), sun = new THREE.DirectionalLight(0xffffff, 1.7), ship = { position: new THREE.Vector3(200, sim.terrain.mean + 90, 0), velocity: new THREE.Vector3(80, 0, 0) };
   let reads = 0, top = 0;
+  const wood = woodOf(sim);
   sim.terrain.heightAt = (x, z) => { reads++; return heightAt(x, z); };
-  const life = createPlanetLife(sim, root, { ground: [], sun, clouds: { lit: ONE, shade: ONE }, stones: null, props: null, cut: null });
+  const life = createPlanetLife(sim, root, { ground: [], sun, clouds: { lit: ONE, shade: ONE }, stones: null, props: null, cut: null, wood });
   for (let t = 0; t < 2; t += 0.1) life.update(t, ship, 'low');
   assert.equal(reads + root.children.length, 0);
   for (let t = 2; t < 30; t += 1 / 60) { ship.position.x += 80 / 60; reads = 0; life.update(t, ship, 'high'); top = Math.max(top, reads); }

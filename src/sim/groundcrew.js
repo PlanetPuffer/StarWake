@@ -216,9 +216,9 @@ const isTower = (e) => e.stand?.kind === 'tower';
 const hurt = (e) => e.dmg.hull < e.dmg.hullMax * (isTower(e) ? BASE_REPAIR.towerUnder : REPAIR.under);
 /** Whether `e` stands where rig `ship` can mend it: still, on its site's ground; one of yours also on your base's wall, and a carrier while it is not driving. */
 const inReach = (ship, e, sim) => (ship.friendly ? e !== ship && (!e.ai?.drive || arrived(e.ai.drive)) : !e.ai.drive && onGround(e, sim.terrain));
-/** Whether a rig may mend `e`: a gun or a target of its side, on your base what stands there too, hurt, with no other rig on it. */
+/** Whether a rig may mend `e`: a gun or a target of its side, on your base what stands there too but for the port, to which no way leads, hurt, with no other rig on it. */
 const mendable = (ship, e, sim) => e.alive && e.grounded && e.class === 'structure' && e.friendly === ship.friendly
-  && hurt(e) && flat(e, ship.ai.home.x, ship.ai.home.z) <= repairOf(ship).reach && inReach(ship, e, sim) && !sim.enemies.some((r) => r.alive && r.ai.patient === e);
+  && e.stand?.kind !== 'port' && hurt(e) && flat(e, ship.ai.home.x, ship.ai.home.z) <= repairOf(ship).reach && inReach(ship, e, sim) && !sim.enemies.some((r) => r.alive && r.ai.patient === e);
 
 export function repairrig(ship, sim, dt, helm) {
   const { ai } = ship, p = ship.flight.position, { patient } = ai;

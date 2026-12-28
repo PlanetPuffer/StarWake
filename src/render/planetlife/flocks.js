@@ -2,12 +2,13 @@
 // bells that open and close. A flock keeps above the highest thing under its ring, and parts round your ship, and is not there at all where foes fly; each bird's wingbeat is its shader's.
 import * as THREE from 'three';
 import { FLIERS } from './beasts.js';
-import { createHomes, createSlots, surveyLand } from './land.js';
+import { REST, createHomes, createSlots, surveyLand } from './land.js';
 import { crowd, letGo, living } from './living.js';
 
 /** Per planet: flocks near you, of how many; how wide a bird is; its ring; how high over all that stands under it, least and most; its speed; `down`: the share of flocks that sit until you come, where there is open ground. */
 export const FLOCKS = Object.freeze({
   rocky: { flocks: 3, of: 16, wide: [3, 4.6], ring: 45, high: [25, 90], speed: 20, down: 0.6 },
+  forest: { flocks: 3, of: 14, wide: [3, 4], ring: 45, high: [30, 90], speed: 20, down: 0.7 },
   ocean: { flocks: 3, of: 18, wide: [3, 4.6], ring: 45, high: [8, 40], speed: 20, down: 0 },
   desert: { flocks: 3, of: 7, wide: [4, 5], ring: 60, high: [50, 120], speed: 16, down: 0.35 },
   ice: { flocks: 3, of: 16, wide: [3, 4.8], ring: 45, high: [25, 90], speed: 21, down: 0.6 },
@@ -71,7 +72,10 @@ const WINGS = /* glsl */ `mat3 turn = standing(); float up = aHow.x, busy = aHow
 const BELLS = /* glsl */ `float luck = aHow.w, pulse = sin(uLifeTime * (1.1 + 0.5 * luck) + luck * 40.0); vec3 local = position; local.xz *= 1.0 - 0.2 * limb.y * pulse; local.y += 0.05 * pulse;
   local.xz += limb.z * 0.16 * vec2(sin(uLifeTime * 0.9 + limb.z * 3.0 + luck * 20.0), cos(uLifeTime * 0.7 + limb.z * 2.5 + luck * 9.0)); vec3 objectNormal = normal; vec3 transformed = aAt.xyz + local * aAt.w;`;
 
-export function createFlocks({ terrain, seed, shared, fill, fought, barsNear, topsNear, takenNear, foesFly }) {
+/** A flock that sits, sat in the tops of the trees there instead ([x, y, z] each, the nearest first), so many of it as there are: the rest stay down. */
+function perch(flock, tops) { if (flock.down) flock.birds.forEach((b, k) => { if (tops[k]) [b.x, b.y, b.z] = tops[k]; }); return flock; }
+
+export function createFlocks({ terrain, seed, shared, fill, fought, barsNear, topsNear, takenNear, foesFly, wood }) {
   const { biome } = terrain.plan, kind = FLOCKS[biome], geometry = FLIERS[biome](), told = crowd(geometry, kind.flocks * kind.of), half = Math.ceil((flockReach(kind) + SHIFT + 12) / 10) * 10, level = terrain.plan.liquid?.level ?? -Infinity;
   const material = living(shared, { name: kind.bells ? 'bells' : 'birds', fill, place: kind.bells ? BELLS : WINGS, glow: kind.bells ? 'totalEmissiveRadiance += vColor.rgb * 0.2;' : '' });
   const mesh = new THREE.Mesh(geometry, material);
@@ -84,8 +88,11 @@ export function createFlocks({ terrain, seed, shared, fill, fought, barsNear, to
       const tops = [...topsNear(x, z, half * Math.SQRT2), ...taken.map((b) => [b.x, b.z, b.to])];
       if (fought(land.mid.x, land.mid.z, OFF)) return null;
       for (let k = 0; k < land.heights.length; k++) tops.push([land.x0 + (k % land.n) * 10, land.z0 + Math.floor(k / land.n) * 10, Math.max(level, land.heights[k])]);
+      if (wood) yield REST; // (its trees are found in a frame of their own)
+      const crowns = wood?.tops(land.mid.x, land.mid.z, flockReach(kind)).slice(0, 60) ?? [];
+      for (const [tx, ty, tz] of crowns) tops.push([tx, tz, Math.max(ty, land.mid.y)]);
       const flock = createFlock(land, tops, kind, rng);
-      return { x: land.mid.x, z: land.mid.z, flock };
+      return { x: land.mid.x, z: land.mid.z, flock: perch(flock, crowns.filter(([tx, , tz]) => Math.hypot(tx - land.mid.x, tz - land.mid.z) < 2 * SIT)) };
     },
   });
   const flocks = new Array(kind.flocks).fill(null), size = flocks.map(() => 1), away = flocks.map(() => 0), now = [0, 0, 0], next = [0, 0, 0];

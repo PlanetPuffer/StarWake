@@ -1054,3 +1054,37 @@ How it goes (`tests/tools/fortfight.mjs`, as the table of step 12: share won, th
 - **Pay of a won fight** in sectors 5, 8 and 12: 265, 431 and 664 credits, a rogue's bounties among them; 247, 420 and 656 before, without those. **Who only farms its launches** for 150 seconds: 147, 162 and 155 credits; 143, 168 and 154 before.
 - **Cost:** on High over a city 7.8 ms a frame with eight ships of its kinds before your nose, as measured before the limit was 6 and 7, 7.8 with none; on Low 2.6 and 2.6. With six (`fortships`), on a busy computer, 9.1 and 8.5.
 - **Its film:** `npm run film -- fortlaunch <out> --mb 12`, 31 s.
+
+## Built: step 15, the forest's look (no place in a run yet)
+
+A debug planet: L goes round to it after the alien world. No run has one, and a test holds every other planet to that. `src/sim/world.js` is untouched.
+`npm run film -- forest`, `npm run shot -- forest`. The owner had said of new planets: "Make it feel somewhat livelier? Right now they all feel like dead rocks."
+
+- **The ground** (`src/gen/terrain.js`): peaks to about 170 over the floors, half a rocky world's, of grey rock cut by gullies and standing in ledges 34 apart, green and wooded
+  where they are level; wide floors; a river on three planets in four (ruins on the rest). Its sun stands 18 to 32 degrees up (elsewhere 25 to 60), which costs nothing.
+- **The wood** (`src/gen/woods.js`, `src/render/forest/wood.js`): one draw of one 41-triangle shape in three forms, fir, broad crown and dead trunk. It stands in stands: old ones
+  tall and dark, young ones low and light; about one tree in seven is golden, in groves; dead trunks gather; some clearings are in flower. **It thins round you**: from 1,000 off to
+  1,600 there are fewer and fewer, the second half of them (High alone) between 540 and 1,000, each growing from nothing deep in the haze. Homes within 1,200 of where you land are found before it is planted, so no tree near you is cut for one. It keeps off targets, roads, landmarks, homes
+  and water. **Only looked at:** your ship, shots and sight go through it, and the sim knows nothing of a tree. Needles fly, green or gold, where you brush a crown.
+- **The mist** lies in banks in the valleys and is lit through towards the sun. It is worked out at the corners of what stands in it, so it is no layer; nothing that fights you wears it.
+- **Who lives there:** rocky's herds, hamlets and convoys, birds in the crowns, and a saw yard: a truck goes out empty along its road and comes home with logs, under a fire tower.
+- **The landmark** is the elder, a tree many times the height of the rest, with a lookout round it, solid as it is drawn. **Rocky's wreck is the other: they share it.**
+- **From orbit:** broad dark woods, open country, bare heights, lakes, rivers, a few clouds.
+
+**Not there yet:** no hazard, no walker, no place in a run. Mist hides nothing from anyone: it is the look of the hazard section 3 speaks of, not the hazard.
+
+**Frame cost**, M2 Pro, 1728 by 1000 at double density, `gpuframe`, best of 7, beside a rocky world from the same heights:
+
+| | High, rocky / forest | Low, rocky / forest |
+|---|---|---|
+| 40 up | 5.5 / 5.6 | 1.2 / 1.4 |
+| 220 up | 5.7 / 6.1 | 1.3 / 1.5 |
+| A site's fight | 6.5 / 6.3 | 1.7 / 1.7 |
+
+The limit is 12.
+
+**Loading**, `node tests/tools/planetload.mjs <build> <build> --forest --each`, best of 4 on five planets with other builds running: 431 ms on the mean against a rocky world's 443. It was half as long again at first. What brought it down: the
+valley floors ask for no hills; one map of the drawn ground (`drawnGround`) serves the chunks, the trees and the herds; half as many rock stacks are tried for.
+
+**Rulings:** the wood stays as thick as it is for its few tenths of a millisecond; a target's open way is looked along twice as finely here, for a ledge's crest is narrow; the ledges make a height differ from the drawn ground by up to some 20 at an edge (a rocky world's by up to 100), so a tree
+stands on the ground as drawn; loose stones and tufts do not, and one may hang a little over a ledge's edge, as on every planet.

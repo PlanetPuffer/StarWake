@@ -16,7 +16,7 @@ import { debugCommand } from '../src/input/debugkeys.js';
 /** A digest of the seven kinds of ground of 12 seeds: what each is planned as, and its height. */
 function grounds() {
   const h = createHash('sha1');
-  for (const biome of BIOMES) for (let s = 1; s <= 12; s++) {
+  for (const biome of BIOMES.filter((b) => b !== 'forest')) for (let s = 1; s <= 12; s++) { // (the forest came after)
     const plan = planSurface(s * 7919, biome), t = createTerrain(plan);
     h.update(JSON.stringify(plan));
     for (let i = 0; i < 40; i++) h.update(t.surfaceAt(Math.sin(i * 2.4) * i * 45, Math.cos(i * 2.4) * i * 45).toFixed(6));

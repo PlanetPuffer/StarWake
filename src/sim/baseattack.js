@@ -5,7 +5,7 @@
 import { createRng, hashSeed } from '../core/rng.js';
 import { LANDINGS } from '../gen/baseplan.js';
 import { seedFor } from '../gen/scene.js';
-import { DEFENCES, SCHOOL, breakAt, keysOf, levelOf, onDuty, placeOf, standingOf, thingAt } from './base.js';
+import { DEFENCES, SCHOOL, breakAt, keysOf, levelOf, onDuty, placeOf, portStands, standingOf, thingAt } from './base.js';
 import { UP_MOST } from './baseships.js';
 import { battlePay } from './bosspay.js';
 import { CAPITALS } from './capitalraid.js';
@@ -105,8 +105,8 @@ export function drawSize(rng, k, { line = 0, last = null } = {}) {
   return x < raid ? 'raid' : x < raid + big ? 'siege' : 'assault';
 }
 
-/** Whether anything you bought is whole at `base`: the store and the reserve too, or an empty base with a full store would never be attacked. */
-export const worthTaking = (base) => keysOf(base).some((at) => { const t = thingAt(base, at); return !t.broken && !(t.free && t.level === 1); });
+/** Whether anything you bought is whole at `base`, or a level of the port stands: the store and the reserve too, or an empty base with a full store would never be attacked. */
+export const worthTaking = (base) => portStands(base.port) > 0 || keysOf(base).some((at) => { const t = thingAt(base, at); return !t.broken && !(t.free && t.level === 1); });
 
 const KINDS = Object.freeze([['ground', 9], ['both', 6], ['space', 5]]), BOTH_FROM = 7; // of 20
 /** Where an attack at sector `k` is fought, `{ kind, first }`: on the ground, in space or both, `first` (both alone) where it begins. */
@@ -168,8 +168,8 @@ export function guardOf(base, duty = onDuty(base)) {
 /** How many things an attack of `force` breaks of what `guard` stands against, its fraction the chance of one more. */
 export const breaks = (force, guard) => (force > 0 ? (force * force) / (force + 1.5 * guard) : 0);
 
-/** Whether what stands at `at` is inside the wall. */
-const inside = (at) => at[0] === 'i' || at[0] === 'l'; // (a ship's key is neither)
+/** Whether what stands at `at` is inside the wall, or no way leads to it: the port, on the cliff. */
+const inside = (at) => at[0] === 'i' || at[0] === 'l' || at === 'port'; // (a ship's key is none of them)
 
 /** The keys of `n` things of `base` broken, drawn from `rng`, at most half of what stands, and ships at most half of them: a gun that goes down with its section is one of them, and goes alone where it is the last. `duty` as for guardOf. */
 export function drawBroken(base, n, rng, duty = onDuty(base)) {
