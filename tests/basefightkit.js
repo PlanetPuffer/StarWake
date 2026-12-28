@@ -21,8 +21,8 @@ export function baseWith(guns = {}, { wall = 1, free = true } = {}) {
   return base;
 }
 
-/** `base` with an outpost at level I on each of `sides`. */
-export const withPosts = (base, sides = ['west', 'north', 'east', 'south']) => ({ ...base, posts: Object.fromEntries(sides.map((side) => [side, { level: 1 }])) });
+/** `base` with an outpost at `level` on each of `sides`. */
+export const withPosts = (base, sides = ['west', 'north', 'east', 'south'], level = 1) => ({ ...base, posts: Object.fromEntries(sides.map((side) => [side, { level }])) });
 
 /** The attack of `size` by `by` on `base` met by a pilot of `side`, invincible, at `sector`. `posts`: the outposts it goes for, in turn (baseattack.js drawPosts). `quiet`: nothing comes: the test brings it. */
 export function baseSim({ seed = 1, sector = 8, side = 'compact', by = 'hegemony', base = BASE_STATES.fight, size = 'assault', posts = null, invincible = true, quiet = false, ship = {}, loadout = null } = {}) {

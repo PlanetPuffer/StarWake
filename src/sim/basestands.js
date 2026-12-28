@@ -6,7 +6,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { postKey } from './base.js';
 import { DECK, LEAN, PORT_YAW, onPier, padAt, padWide, portAt, portPlan, rim, standAt } from '../gen/baseport.js';
-import { BASTION, FILL, LEVEL, LOTS, OUTPOSTS, POST_FLOOR, SECTIONS, WALL, grownBy, onPost, sideOf, wallHigh } from '../gen/baseplan.js';
+import { BASTION, FILL, LEVEL, LOTS, OUTPOSTS, POST_FLOOR, POST_GUNS, POST_PADS, SECTIONS, WALL, grownBy, onPost, sideOf, wallHigh } from '../gen/baseplan.js';
 
 /** The hull of the tower, a building and a section of wall, by level, before the sector's growth. */
 export const STAND_HULL = Object.freeze({ tower: [3000, 4000, 5000], building: [400, 600, 900], wall: [600, 1000, 1600], port: [400, 500, 600, 750, 900] });
@@ -95,12 +95,22 @@ function portStand({ level, broken }) {
   return { at: 'port', kind: 'port', id: 'port', level, x, z, hull: broken ? 0 : STAND_HULL.port[level - 1], solids: portSolids(plan, mid) };
 }
 
-/** What of an outpost is solid, as BODIES, by its strip's way (render/base/outpost.js): the ground it is on with its strip, its houses, the one by itself, its lookout, its freight and its plane; burnt, what is left of those. */
+/** What of an outpost at level I is solid, as BODIES, by its strip's way (render/base/outpost.js): the ground it is on with its strip, its houses, the one by itself, its lookout, its freight and its plane; burnt, what is left of those. */
 const POST = [[62, 42, 0.4, 0, 1], [18, 15, 11, -26, -9], [6, 5, 7, 5, -7], [4.6, 4.6, 14, 27, -20], [8, 6, 5, 5, 9], [7, 6, 3.4, 33, 11]], POST_BURNT = [POST[0], [16, 13, 5, -26, -9], [6, 5, 4, 5, -7], [4.6, 4.6, 5, 27, -20]];
+/** What each level past the first adds, whole and burnt: its shed and greenhouse; its watch tower, round the lookout; its hall and its dish. The stands of its guns and its pads are as POST_GUNS and POST_PADS have them. */
+const POST_ADDS = [[], [], [[7, 7.5, 9, -53, -4], [8.5, 10, 6, -2, -28]], [[4.6, 4.6, 38, 27, -20]], [[11, 10, 14, 46, -34], [6, 6, 22, -8, -46]]];
+const lowered = (bodies) => bodies.map(([a, b, h, x, z]) => [a, b, Math.min(5, h), x, z]);
+/** All that is solid of an outpost at `level`, its top one burnt if `broken`. */
+const postBodies = (level, broken) => [
+  ...(broken && level === 1 ? POST_BURNT : POST),
+  ...POST_ADDS.slice(2, level + 1).flatMap((add, i) => (broken && i + 2 === level ? lowered(add) : add)),
+  ...POST_GUNS.filter(({ from }) => from <= level).map(({ at, wide, up, from }) => [wide, wide, broken && from === level ? up / 2 : up, ...at]),
+  ...POST_PADS.filter(({ from }) => from <= level).map(({ at }) => [11, 11, 0.6, ...at]),
+];
 /** Outpost `o` of `base`'s, as it stands or `broken`: on its hill, at a height of its own (`y`). Nothing hurts it but the shells of those who go for it (baseposts.js). */
 function postStand(o, { level, broken }) {
   const [x, z] = onPost(o, 0, 0), stand = { x, z, yaw: o.yaw };
-  return { at: postKey(o.id), kind: 'post', id: 'post', level, x, z, y: o.top + POST_FLOOR, hull: 0, solids: bodyOf(broken ? POST_BURNT : POST, stand) };
+  return { at: postKey(o.id), kind: 'post', id: 'post', level, x, z, y: o.top + POST_FLOOR, hull: 0, solids: bodyOf(postBodies(level, broken), stand) };
 }
 
 /**
@@ -188,7 +198,9 @@ export function createBaseStands({ sim, thing, growth }, { base, broken }) {
       for (const list of [sim.standing, solid, posts]) for (let i = list.length - 1; i >= 0; i--) if (!list[i].alive) list.splice(i, 1);
       for (const { at, kind, level } of down) {
         if (kind === 'port') solid.push(thing(portStand({ level, broken: true }), 0));
-        if (kind === 'post') solid.push(thing(postStand(OUTPOSTS.find(({ id }) => postKey(id) === at), { level, broken: true }), 0));
+        if (kind !== 'post') continue;
+        posts.push(thing(postStand(OUTPOSTS.find(({ id }) => postKey(id) === at), { level, broken: true }), 0));
+        solid.push(posts.at(-1));
       }
       tops.lay(solid.map((s) => s.stand));
       broken.push(...down.map((s) => s.at));

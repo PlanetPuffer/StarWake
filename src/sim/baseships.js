@@ -3,11 +3,12 @@
 // attack begins, the rest go up in turn as others fall or come home, and one badly hurt lands on it to be mended. They fly
 // among the ships of your side (`sim.wing`), so whatever meets one of those meets them, but marked `ofBase`, on a roster of
 // their own: they take no place of your wing, answer none of your calls, and what they destroy pays nothing, as with the
-// base's guns. How they fly is a wingman's (wing.js wingControls); whom they go for is baseThink here.
+// base's guns. The outposts' own are on it too: they rise from their pads and keep by their outpost.
+// How they fly is a wingman's (wing.js wingControls); whom they go for is baseThink here.
 import { Quaternion, Vector3 } from 'three';
 import { HOME_LINE, berthOf, glideIn, onWay, runsClear, wayIn, wayOut } from '../gen/baseberths.js';
-import { HALLS, LEVEL } from '../gen/baseplan.js';
-import { MEDICAL, berthsOf, levelLeft, onDuty } from './base.js';
+import { HALLS, LANDINGS, LEVEL, OUTPOSTS, POST_FLOOR, POST_PADS, onPost } from '../gen/baseplan.js';
+import { MEDICAL, berthsOf, levelLeft, onDuty, postLeft } from './base.js';
 import { REPAIR_TIME, RETREAT_AT } from './capitalraid.js';
 import { SHIPS } from './progress.js';
 import { CROWD, WING_GUN, fair, nearestFoe } from './wing.js';
@@ -28,8 +29,18 @@ export const BASE_SHIP_HULL = 0.45;
  * about it would keep its domes off that for good. Those the Beacon brings, as the tower falls, do draw them.
  */
 export const PRESS_SHY = 1.33;
-/** Every third of them never goes further than this from the tower. */
+/** Every third of them never goes for a foe further than this from the tower. */
 export const KEEPS = 500;
+const BY_TOWER = Object.freeze({ x: 0, z: 0, r: KEEPS });
+/**
+ * An outpost's ships: what each of its levels has, `[ship, at what level]`, each on its pad; how many of all four outposts' fly at once; and how far from its outpost
+ * one still goes for a foe: its own landing grounds, and never the air over the town.
+ */
+export const POST_SHIPS = Object.freeze([[], [], [], [['interceptor', 1]], [['interceptor', 2], ['gunship', 2]]]), POST_UP = 4, POST_KEEPS = 650;
+/** One rises off its pad: s its engines run first, then till it is so high over it, then till it is under way, so far out, so much higher and so fast. */
+const RISES = Object.freeze({ runs: 1, up: 3, high: 14, away: 5.4, out: 58, over: 32, speed: 46 });
+/** With nobody there it circles its outpost so far out and so high over its ground. */
+const POST_BEAT = Object.freeze({ out: [110, 230], high: [55, 130] });
 /** How many of those bought fly at once. */
 export const UP_MOST = 8;
 /**
@@ -37,6 +48,8 @@ export const UP_MOST = 8;
  * second of a pair behind and beside the first.
  */
 const BEAT = Object.freeze({ out: [150, 390], high: [LEVEL + 90, LEVEL + 210], there: 70 }), BESIDE = Object.freeze([26, 5, 24]);
+/** Whom it circles: the town, unless it has a `home` of its own. */
+const HOME = Object.freeze({ x: 0, z: 0, beat: BEAT });
 /** Where the Beacon's come in: this far out from the tower and high, this far round it from you (radians) and apart. */
 const COME = Object.freeze({ out: 300, high: LEVEL + 230, off: 0.5, apart: 38 });
 /** What the Beacon brings, in turn. */
@@ -53,6 +66,8 @@ const GEAR = Object.freeze([
 export const drawnAs = (look, level) => ({ look: 7001 + 13 * look, loadout: GEAR[level - 1] });
 const gunOf = (level = 1) => ({ rate: WING_GUN.rate, damage: WING_GUN.damage * BASE_SHIP_FIRE * FIRE[level - 1] });
 const TEMPER = Object.freeze({ spot: 'above', roam: Infinity, repick: 0, linger: 0 });
+/** The look of the first of the outposts' ships, past any that is bought; its beat, a pair's own; and how high a pad stands over its outpost's ground. */
+const POST_LOOK = 900, POST_BEATS = 40, PAD_HIGH = 0.7;
 const BETWEEN = 1.2;            // s at least between two that set out
 const TURNS_IN = 60, OVER_IT = 34; // how near a ship coming home is to the places of HOME_LINE as it goes on from them
 const TURN = 3;                 // rad/s at most, on its way
@@ -64,16 +79,14 @@ const CLEARS = 4;               // s after one is down on the strip for its run 
 /** What it makes for home by, as an ally does for a capital's bay (wing.js dockControls): a home that stands still. */
 const STRIP_HOST = Object.freeze({ id: -1, flight: Object.freeze({ velocity: Object.freeze(new Vector3()) }) });
 
-const outOf = (p) => hypot2(p.x, p.z);
-
 /** How far `e` counts as for base ship `w`: as it is, farther with another of the base's on it; Infinity where `w` may not go for it, or it is not within `most` as it is. */
 function far(w, e, sim, most = Infinity) {
   const d = e.flight.position.distanceTo(w.flight.position);
-  if (d >= most || !fair(e) || e.arrival > 0 || (w.keeps && outOf(e.flight.position) > KEEPS)) return Infinity;
+  if (d >= most || !fair(e) || e.arrival > 0 || (w.keeps && hypot2(e.flight.position.x - w.keeps.x, e.flight.position.z - w.keeps.z) > w.keeps.r)) return Infinity;
   return sim.wing.some((o) => o !== w && o.ofBase && o.alive && o.mind.foe === e) ? d * CROWD : d;
 }
 
-/** The mind of base ship `w`, every step: the nearest enemy that flies, a dropship on the ground too, anywhere in the fight (or, for one that `keeps` by it, near the tower); with none, round the town. */
+/** The mind of base ship `w`, every step: the nearest enemy that flies, a dropship on the ground too, anywhere in the fight (or, for one that `keeps` by a place, `{ x, z, r }`, within `r` of that); with none, round the town, or its outpost. */
 export function baseThink(w, sim) {
   const m = w.mind;
   const foe = nearestFoe(m.foe, sim.enemies, w, far, sim);
@@ -88,8 +101,8 @@ export function baseThink(w, sim) {
   else {
     if (!w.beats || w.post.distanceTo(w.flight.position) < BEAT.there) {
       const n = w.beats = (w.beats ?? 0) + 1, some = (k) => { const v = Math.sin(w.beat * 12.99 + n * 78.23 + k * 37.7) * 43758.5453; return v - Math.floor(v); };
-      const p = w.flight.position, a = Math.atan2(p.z, p.x) + (w.beat % 4 < 2 ? 1 : -1) * (0.7 + 1.5 * some(1)), out = BEAT.out[0] + (BEAT.out[1] - BEAT.out[0]) * some(2);
-      w.post.set(Math.cos(a) * out, BEAT.high[0] + (BEAT.high[1] - BEAT.high[0]) * some(3), Math.sin(a) * out);
+      const { x, z, beat } = w.home ?? HOME, p = w.flight.position, a = Math.atan2(p.z - z, p.x - x) + (w.beat % 4 < 2 ? 1 : -1) * (0.7 + 1.5 * some(1)), out = beat.out[0] + (beat.out[1] - beat.out[0]) * some(2);
+      w.post.set(x + Math.cos(a) * out, beat.high[0] + (beat.high[1] - beat.high[0]) * some(3), z + Math.sin(a) * out);
     }
     w.rally = w.post;
   }
@@ -118,7 +131,7 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
 
   /** `w` one of the base's from now on, the `n`th there has been. */
   function enrol(w, n) {
-    w.keeps = n % 3 === 2;
+    w.keeps = n % 3 === 2 ? BY_TOWER : null;
     w.beat = n;
     ids.add(w.id);
     ships.push(w);
@@ -146,6 +159,39 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
     o.w.dock = null;
     o.w.taxi = o;
     strip = o;
+  }
+ /** The outposts' ships, in the order they go up: `n`, the pad; `at` as for the base's own, 'stands', 'sent', 'up' or 'gone'. */
+  const theirs = OUTPOSTS.flatMap((o, i) => POST_SHIPS[postLeft(base, o.id)].map(([ship, level], n) => ({ i, n, o, ship, level, at: 'stands', w: null, way: null, t: 0 })));
+  let line = null; // …those that wait for their turn, once the first dropship has set out
+  /** What sets out from its pad: straight up, then along its outpost's strip and off the hill. */
+  function rise(o) {
+    const { o: { id, x, z, top, yaw }, i, n } = o, [px, pz] = onPost(o.o, ...POST_PADS[n].at), { out } = POST_PADS[n], way = new Vector3(Math.cos(yaw) * out, 0, -Math.sin(yaw) * out), nose = Math.atan2(way.x, way.z);
+    const at = new Vector3(px, top + POST_FLOOR + PAD_HIGH, pz), { runs, up, high, away, out: far, over, speed } = RISES, key = (t, h, along, vy, v) => ({ t, p: way.clone().multiplyScalar(along).add(at).setY(at.y + h), v: way.clone().multiplyScalar(v).setY(vy), yaw: nose });
+    const { look, loadout } = drawnAs(POST_LOOK + 2 * i + n, o.level);
+    o.w = enrol(ship({ ship: o.ship, look, loadout, callsign: '', temper: TEMPER, gun: gunOf(o.level), tough: BASE_SHIP_HULL * SHIPS[o.ship].hull * TOUGH[o.level - 1], ofBase: true }, at, way.clone().add(at), true), POST_BEATS + 2 * i + n);
+    Object.assign(o.w, { pressShy: PRESS_SHY, taxi: o, keeps: { x, z, r: POST_KEEPS }, home: { x, z, beat: { out: POST_BEAT.out, high: POST_BEAT.high.map((h) => top + h) } } });
+    Object.assign(o, { at: 'sent', t: 0, yaw: nose, flat: 0, ...LEVELLED, way: { keys: [key(0, 0, 0, 0, 0), key(runs, 0, 0, 0, 0), key(up, high, 0, 5, 0), key(away, over, far, 8, speed)], lifts: runs, down: up } });
+    changed++;
+    emit({ type: 'postLift', side: id, pos: at });
+  }
+  /** The outposts' ships: the first dropship on its way, they rise, one from each, the nearest to where that lands first, then the second ones, till POST_UP fly; as one falls the next goes up. */
+  function stepTheirs(ground, over) {
+    if (theirs.length === 0) return;
+    let up = 0;
+    for (const o of theirs) {
+      if (o.w && !o.w.alive) Object.assign(o, { at: 'gone', w: null });
+      if (o.at === 'stands' && o.n >= POST_SHIPS[postLeft(base, o.o.id, broken)].length) { // burnt on its pad, with its level
+        o.at = 'gone';
+        changed++;
+      }
+      if (o.w) up++;
+    }
+    if (!line && ground) {
+      const { x, z } = LANDINGS.find(({ id }) => id === ground), off = ({ o }) => Math.hypot(o.x - x, o.z - z);
+      line = theirs.toSorted((a, b) => a.n - b.n || off(a) - off(b));
+    }
+    if (over || !line) return;
+    for (line = line.filter((o) => o.at === 'stands'); up < POST_UP && line.length > 0; up++) rise(line.shift());
   }
   /** `o` stands at its berth again, to be mended. */
   function park(o) {
@@ -218,6 +264,8 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
     /** What stands at its berth now, by its place in the line; `changed` counts up whenever that does. */
     stands,
     get changed() { return changed; },
+    /** Whether the ship of pad `n` stands there, at the outpost on `side`. */
+    onPad: (side, n) => theirs.some((o) => o.o.id === side && o.n === n && o.at === 'stands'),
     call(n) {
       const p = sim.player.flight.position, a = Math.atan2(p.z, p.x) + (rng.chance(0.5) ? COME.off : -COME.off), way = new Vector3(-Math.sin(a), 0, Math.cos(a));
       _in.set(0, COME.high, 0);
@@ -251,8 +299,10 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
         w.taxi = null;
       }
     },
-    step(dt, over = false) {
+    /** `ground`: where the attack's first dropship comes down, once it has set out. */
+    step(dt, over = false, ground = null) {
       stepOwn(dt, over);
+      stepTheirs(ground, over);
       for (let i = ships.length - 1; i >= 0; i--) if (!ships[i].alive) ships.splice(i, 1);
     },
   };

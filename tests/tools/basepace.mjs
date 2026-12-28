@@ -17,10 +17,10 @@ const args = process.argv.slice(2), i = args.indexOf('--runs'), runs = i >= 0 ? 
 const line = (...cells) => console.log(cells.map((c, k) => String(c).padEnd(k ? 17 : 27)).join(''));
 
 const posts = () => {
-  console.log('\nOutposts at level I: fixing after one attack skipped, with none, one and four, against the pay of defending');
-  line('base, sector, size', 'none', 'one', 'four', 'pay');
+  console.log('\nOutposts: fixing after one attack skipped, with none, one at each level and four at I and IV, against the pay of defending');
+  line('base, sector, size', 'none', 'one at I', 'II', 'III', 'IV', 'four at I', 'at IV', 'pay');
   for (const name of ['usual', 'full']) for (const s of [8, 12]) for (const size of ATTACKS) {
-    const all = [0, 1, 4].map((n) => skippedAt(withPosts(BASES[name], n), s, size, 4000));
+    const all = [[0], [1, 1], [1, 2], [1, 3], [1, 4], [4, 1], [4, 4]].map(([n, level]) => skippedAt(withPosts(BASES[name], n, level), s, size, 4000));
     line(`${name}, ${s}, ${size}`, ...all.map((r) => `${Math.round(r.fixing)}${r.fixing > r.pay ? '  OVER' : ''}`), all[0].pay);
   }
   console.log("\nFour of them, by the Builders' yard: broken an attack, mending them an attack, and what an attack leaves you, skipped and defended (won)");

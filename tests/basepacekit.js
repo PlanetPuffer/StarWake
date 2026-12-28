@@ -72,8 +72,8 @@ export function pace({ side, base, length: [from, to], runs, seed = 1, fix = fal
   return { sectors, attacks, seen: seen / runs, broken, fixing, earned };
 }
 
-/** `base` with its first `n` outposts, at level I. */
-export const withPosts = (base, n) => ({ ...base, posts: Object.fromEntries(OUTPOSTS.slice(0, n).map(({ id }) => [id, { level: 1 }])) });
+/** `base` with its first `n` outposts, at `level`. */
+export const withPosts = (base, n, level = 1) => ({ ...base, posts: Object.fromEntries(OUTPOSTS.slice(0, n).map(({ id }) => [id, { level }])) });
 
 /** `base` with its Builders' yard at `level`, or (0) none. */
 export function withYard(base, level) {
@@ -113,7 +113,7 @@ export function worthOf({ side, base, length: [from, to], runs, go = false, seed
       if (go) {
         const keys = drawBroken({ ...paid.base, port: null }, FOUGHT(run.sector), draws);
         if (paid.base.port && hits.chance(portHit(paid.base.port.level, run.sector))) keys.push('port');
-        const post = postLost(postFor(paid.base, r.attack.fight.posts), r.attack.fight.seed);
+        const post = postLost(paid.base, postFor(paid.base, r.attack.fight.posts), r.attack.fight.seed);
         if (post) keys.push(post);
         run = { ...run, base: { ...keys.reduce(breakAt, paid.base), quiet: run.base.quiet, last: run.base.last } };
         out.pay += attackPay(run.sector, r.attack.fight.size);
