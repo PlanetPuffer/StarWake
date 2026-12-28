@@ -2263,7 +2263,7 @@ it), and add new deferred findings here in the PR that defers them.
 ## The forest planet (forest-look)
 
 - Two saw yards in 92 reach up to 24 units past their own square of the land (`createHomes`), so one could stand near another kind's home. None has been seen to.
-- The wrecks there are the rocky planet's; no hazard and no walker is its own yet.
+- The wrecks there are the rocky planet's, and so is the hazard, its rockfall; the mist is only looked at and hides nobody. No airfield stands there yet.
 
 ## The Gate's last two stages (gate-heart)
 
