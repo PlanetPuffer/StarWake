@@ -1,9 +1,9 @@
 // How two armies on the ground (src/sim/groundwar.js) stand, fire and fall, by seed: what a film shows and a test cannot say in a word.
 //
-//   node tests/tools/warform.mjs [--seeds 1-6] [--seconds 200] [--role push] [--side compact]
+//   node tests/tools/warform.mjs [--seeds 1-6] [--seconds 200] [--role push] [--side compact] [--sector 5]
 //
 // A line a seed: how much they are `lined` up (of the pairs of one army within 180 of each other, the share that lies within 7 degrees of straight along or straight across the strip: 0.16 is chance),
-// the rounds in the air (the mean, and what 1 moment in 20 has more than), great shells aloft at the most, shots a minute, the share of moments with nothing in the air, vehicles lost (yours, theirs), the least room between
+// the rounds in the air (the mean, and what 1 moment in 20 has more than), great shells aloft at the most, salvos of rockets a minute (from sector 6) and the most racks of one army firing at once, shots a minute, the share of moments with nothing in the air, vehicles lost (yours, theirs), the least room between
 // two hulls of one army (below 0: one in the other) and between two foes, the share dug in, the most new ways one made from one spot, barred by another, the steepest ground one stood on (degrees), and how far the front went.
 import { Vector3 } from 'three';
 import { createWarLine } from '../../src/render/warline.js';
@@ -11,14 +11,14 @@ import { hullGap, warSim } from '../groundwarkit.js';
 import { DT, controls } from '../simkit.js';
 
 const arg = (name, usual) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? usual : process.argv[i + 1]; };
-const [from, to = from] = arg('seeds', '1-6').split('-').map(Number), seconds = Number(arg('seconds', 200)), role = arg('role', 'push'), side = arg('side', 'compact');
+const [from, to = from] = arg('seeds', '1-6').split('-').map(Number), seconds = Number(arg('seconds', 200)), role = arg('role', 'push'), side = arg('side', 'compact'), sector = Number(arg('sector', 5));
 const mean = (a) => a.reduce((n, x) => n + x, 0) / Math.max(1, a.length), sums = [];
 
 for (let seed = from; seed <= to; seed++) {
-  const sim = warSim({ seed, role, side });
+  const sim = warSim({ seed, role, side, sector });
   sim.invincible = true;
-  const { armies, field: { at } } = sim.groundFight, line = createWarLine(sim), air = [], waits = new Map(), sides = new Map(), lost = [0, 0], up = new Vector3();
-  let great = 0, dug = 0, stood = 0, shots = 0, lined = 0, pairs = 0, near = Infinity, foes = Infinity, ways = 0, steep = 0, f0 = Infinity, f1 = -Infinity;
+  const { armies, field: { at } } = sim.groundFight, line = createWarLine(sim), air = [], waits = new Map(), firing = new Map(), sides = new Map(), lost = [0, 0], up = new Vector3();
+  let salvos = 0, racks = 0, great = 0, dug = 0, stood = 0, shots = 0, lined = 0, pairs = 0, near = Infinity, foes = Infinity, ways = 0, steep = 0, f0 = Infinity, f1 = -Infinity;
   for (let i = 0; i < seconds / DT; i++) {
     sim.step(DT, controls(sim));
     line.step(DT);
@@ -34,6 +34,7 @@ for (let seed = from; seed <= to; seed++) {
       waits.set(v, was);
       ways = Math.max(ways, was.ways);
     }
+    for (const a of armies) { let n = 0; for (const v of a.driven.list) if (v.kind === 'rack' && v.ship.alive && v.salvo.mode === 'fire') { n++; if (firing.get(v) !== v.salvo.sent && v.salvo.sent === 1) salvos++; firing.set(v, v.salvo.sent); } racks = Math.max(racks, n); }
     if (i % 6) continue;
     let n = 0, big = 0;
     sim.projectiles.forEachActive(() => n++);
@@ -50,7 +51,7 @@ for (let seed = from; seed <= to; seed++) {
     for (const { driven: { list } } of armies) list.forEach((v, k) => { stood++; if (v.war.dug) dug++; for (const o of list.slice(k + 1)) near = Math.min(near, hullGap(v, o)); });
     for (const [u, v] of all[0]) for (const [a, b] of all[1]) foes = Math.min(foes, Math.hypot(a - u, b - v));
   }
-  const whole = [...air].sort((a, b) => a - b), row = { lined: lined / pairs, air: mean(air), most: whole[Math.floor(whole.length * 0.95)], great, 'shots/min': (shots * 60) / seconds, quiet: whole.filter((n) => n === 0).length / whole.length, yours: lost[0], theirs: lost[1], near, foes, dug: dug / stood, ways, steep, front: f1 - f0 };
+  const whole = [...air].sort((a, b) => a - b), row = { lined: lined / pairs, air: mean(air), most: whole[Math.floor(whole.length * 0.95)], great, salvos: (salvos * 60) / seconds, racks, 'shots/min': (shots * 60) / seconds, quiet: whole.filter((n) => n === 0).length / whole.length, yours: lost[0], theirs: lost[1], near, foes, dug: dug / stood, ways, steep, front: f1 - f0 };
   sums.push(row);
   console.log(`seed ${seed}: ${Object.entries(row).map(([k, x]) => `${k} ${+x.toFixed(2)}`).join('  ')}`);
 }
