@@ -300,4 +300,42 @@ No stock ship that takes a way out at once is caught, from any side (`gateways.m
 **Its film** (`npm run film -- gate-attacks`): each attack from aside, with what is safe marked by the film, then from the seat. A fresh reader of its stills could tell every attack and its way out from aside, but from the seat alone only
 the door: there the hull about you fills the view and a fire is a sheet across it. What tells a pilot is the sign, the line in the comms and the arrow at the edge.
 
-**Its sounds** are all borrowed from the Devilfish and others: none is its own yet. **Not in it:** its attacks in stages 3 to 5, where it only flies and fires its small guns.
+**Its sounds** are all borrowed from the Devilfish and others: none is its own yet. **Not in it:** its attacks in stages 4 and 5 (stage 3's: step 2b).
+
+### Step 2b: stage 3's attacks, and the horn that flies home
+
+**Files.** `src/sim/`: `gateunfolded.js` (the three attacks' rows, how its horns slash, how it folds), `gatestray.js` (a horn or bow on its way home), `gatehelm.js` (how any attack has its body); the shapes and what they burn are in
+`gateshapes.js` as the others'. A horn at its slash is `lash` in `rig.js`. Tests `gateunfolded`, `gatestray`, with `gatewaysout` and `gateseen` for all ten; tools `gatefights.mjs` (many fights put together) and `gatesigns.mjs` (how much of a sign is on the screen).
+
+**Changed from the design, by measure.**
+
+- *The cuts* come one every 1.8 s, not 0.95: a stock ship at 50 to 70 needs that to be out of the line. Each is laid along the way whoever it is for flies, so that quicker or slower is no way out, and at least some 50 degrees across the last.
+  One for each horn it still has. The second is a squadmate's if one is within 700 of you. It draws its horns and ships in while it slashes, or its bows would sweep through you as it rolls the next horn up.
+  A horn is straightened and hooked along its chord as it swings (its place in the rig, no new drawing cost): it does not bend like a whip.
+- *The cartwheel's* sign is 1.7 s, and it turns once in 5.7 s, not 3.3. It times its roll on whoever it is for, so that they are in the back of a fan. Its spokes stand in pairs, so the ways through are three.
+- *The rope* waits 1.4 s, wrings for 2.2 and then turns, its waist 390 from the middle; 14 at each touch in place of 18 a second. From well outside, away; from anywhere near, into the waist.
+- *A horn or bow shot off* is hung on it anew at half its strength as it drifts, so it is a thing to shoot at; it passes the hull nothing, flies home at 300 over the Gate's own way, and does 22 to whoever is in its way. It does so once, in place of the 40 s its gap
+  took to close; the other parts' gaps close as before.
+- *An attack is given up* if what it is made with is shot off as it gets into place.
+- *Two in the air*: its three cuts are one attack, and stand together.
+
+**From step 2a.** Each attack but the pinwheel and the barrel stands and holds its sign back till the Gate is on the screen of whoever it is for, 0.6 s at the most; then the arrow at the edge marks it. The door's petals now shut as it goes by: who takes the way out in time is 150 from the
+middle of its hole and is not touched, who is 0.9 s late is often caught by them.
+
+**How hard, so far: not yet as asked.** Stages 1 to 3 in one go, sector 12, a wayfarer alone, 450 s at the most. Asked: the average hand dies in half to two thirds, the good hand in 5 to 15 of 100.
+
+| Hands | Would have died | Hull lost | Stage 1 | Stage 2 | Stage 3 |
+|---|---|---|---|---|---|
+| Average | 40 of 48 | 144% | 100 s | 157 s | 159 s (14 of 39 were through it in time) |
+| Good | 0 of 36 (12 more were not flown to the end: a crash, since mended) | 46% | 87 s | 84 s | 131 s |
+
+How many land in stage 3, average and good hand: cuts 34 and 16 in 100, slot 50 and 35, cartwheel 18 and 15, rope 31 and 26. The cuts take two thirds of all the average hand loses there. In stage 1 the wall now lands 31 and 14 (48 and 20 before it began from
+farther off), the lid 31 and 10 (45 and 7).
+
+*(Flown before the barrel was put back to begin from 480 to 950 off, and it and the pinwheel to begin at once: to be flown again.)*
+
+**Measured** (High and Low, as above): the cartwheel 9.4 and 3.6, the rope 6.3 and 1.4, the three cuts 6.3 and 1.5, stage 3 with no fire 6.3 and 1.4. The attacks' step makes nothing.
+
+**How much of a sign is on the screen as it lights** (`gatesigns.mjs`, good hands, few of each, so rough): before any change wall 66%, pinwheel 71, lid 35, door 48, hollow 61, filled 39. Begun 100 to 200 farther off, and held back up to 1.2 s: wall 79, pinwheel 89, door 60,
+hollow 72; but then stage 1 took 142 s in place of 88 and the wall landed 28 in 100. Between the two (the barrel since put back as it was): wall 70, pinwheel 71, lid 34, door 54, hollow 55, filled 51; cartwheel 52, cuts 38, rope 35. **So this is hardly better than before**: what is not on the screen
+is marked at its edge, but the shape is not whole. Distance alone will not do it: pilots are turned away from it more than half the time.

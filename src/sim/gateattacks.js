@@ -46,7 +46,7 @@ const SHORT = 22;
 
 /**
  * Each attack: `likes`, how dear it is to it by its stage (0, or none: never); `all`: it is for everyone before it, and aimed at you (else one in four is a squadmate's);
- * `takes` a blow's harm, before the sector's scale (38 at the most: 40 in 100 of the lightest stock ship's hull and shield where that scale is greatest), or `burns` its harm a second; `near`, `far` how far off it is begun; `tell` and `does` its seconds, `frees` how long into
+ * `takes` a blow's harm, before the sector's scale (38 at the most: 40 in 100 of the lightest stock ship's hull and shield where that scale is greatest), or `burns` its harm a second; `near`, `far` how far off it is begun (`atOnce`: as soon as it stands right, seen or not: see WAITS); `tell` and `does` its seconds, `frees` how long into
  * the second it needs its body (or `over`, whether it is done with it). `place` flies it there, true once it stands right; `light` begins its sign; `holds` flies it meanwhile.
  */
 export const ATTACKS = Object.freeze({
@@ -85,7 +85,7 @@ export const ATTACKS = Object.freeze({
   },
   /** Six arms of fire from its rim, that turn with it: a wheel you are in the plane of. */
   pinwheel: {
-    likes: [1, 0], all: true, fire: 'arms', burns: 30, near: 740, far: 1020, tell: FIRE.arms.warns, does: FIRE.arms.ends - FIRE.arms.warns, follows: 0.3,
+    likes: [1, 0], all: true, fire: 'arms', burns: 30, near: 740, far: 1020, atOnce: true, tell: FIRE.arms.warns, does: FIRE.arms.ends - FIRE.arms.warns, follows: 0.3,
     /** On its edge to them, and to the way they fly, so whoever flies on stays in its plane. */
     place(ship, act, q, hold) {
       const f = ship.flight, far = _to.copy(q.position).sub(f.position).length(), fwd = forwardOf(f.quaternion, _fwd);
@@ -167,7 +167,7 @@ export const ATTACKS = Object.freeze({
   },
   /** Fire out of the rim of its hole, none inside; then, by turns, out of the hole itself. */
   barrel: {
-    likes: [0, 1.2], all: true, burns: { hollow: 26, filled: 40 }, near: 530, far: 980, tell: FIRE.hollow.warns, does: FIRE.hollow.comes + FIRE.hollow.stands + FIRE.hollow.goes, chains: 0.8, leads: 0.55, follows: 0.8,
+    likes: [0, 1.2], all: true, burns: { hollow: 26, filled: 40 }, near: 480, far: 950, atOnce: true, tell: FIRE.hollow.warns, does: FIRE.hollow.comes + FIRE.hollow.stands + FIRE.hollow.goes, chains: 0.8, leads: 0.55, follows: 0.8,
     place(ship, act, q, hold) { return faceOn(ship, q, hold, this, 1); },
     light(ship, act, q) {
       const { ai } = ship, kind = ai.filled ? 'filled' : 'hollow';
@@ -429,7 +429,7 @@ export function think(ship, sim, dt, helm) {
   act.t += dt;
   if (!held) {
     const who = markOf(ship, sim, act.what, helm, false);
-    if (!who || act.t > PATIENCE || (row.needs && !row.needs(ship))) { finish(ship, sim, false); return; } // (what it does it with may be shot off meanwhile)
+    if (!who || act.t > PATIENCE) { finish(ship, sim, false); return; }
     act.who = who;
   } else if (act.mode === 'tell') markOf(ship, sim, act.what, helm, true); // (kept: see bossquarry.js)
   hold.flies = false;
@@ -439,11 +439,12 @@ export function think(ship, sim, dt, helm) {
   const q = act.who.flight;
   if (!held) {
     const right = row.place(ship, act, q, hold);
-    if (right && !(inFront(q, ship.flight.position) || (act.waits += dt) > WAITS)) {
+    if (right && !row.atOnce && !(inFront(q, ship.flight.position) || (act.waits += dt) > WAITS)) {
       if (!hold.flies) { hold.flies = true; hold.way.copy(ship.flight.velocity).normalize(); hold.pace = 0; hold.quick = 220; } // (coming on, it would be too near by then)
       return;
     }
     if (!right || inAir(ai) >= AT_ONCE[ai.at - 1] || behindToo(ship, act.who)) return;
+    if (row.needs && !row.needs(ship)) { finish(ship, sim, false); return; } // (what it does it with was shot off meanwhile)
     row.light(ship, act, q, sim);
     act.fire = ai.fire[ai.fire.length - 1];
     act.fire.who = act.who;
