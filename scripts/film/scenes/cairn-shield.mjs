@@ -38,7 +38,7 @@ const still = () => { if (!sh && !k.ship.lander.cargo) find(); alone(); park(); 
 const HOLD = { hegemony: [-84, 24, -52], compact: [-76, 30, -58] };
 const out = (side, words) => ({ words, seconds: 7, cut: true, set: () => { lands(side); for (let i = 0; i < 110; i++) { sw.advance(1 / 30); still(); } }, fly: still, eye: (u) => { const [x, y, z] = HOLD[side]; return about(x, y + 4 * u, z - 12 * u); }, at: (u) => about(0, -10, -26 - 14 * u) });
 export const SCENES = {
-  'hegemony-out': out('hegemony', "With a squad's siege gun or flak tank, in the place of its tanks"),
+  'hegemony-out': out('hegemony', 'In a siege: a shield vehicle, with a siege gun or a flak tank'),
   'compact-out': out('compact', "The Compact's, let down on its raft"),
   up: { words: 'Up to your wall, its siege gun behind the light', seconds: 5, cut: true, set: () => sets('hegemony', 1, () => sh.next > 16 && sh.wall.up), fly: still, eye: (u) => by(14 - 14 * u, 78, 36 + 4 * u), at: () => by(-10, 6, 4) },
   before: { words: 'From behind it, the gun shells your base', seconds: 5, cut: true, set: () => sets('compact', 1, stopped), fly: still, eye: (u) => by(-92 + 8 * u, -46, 36), at: () => by(30, 4, 4) },
