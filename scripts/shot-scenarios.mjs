@@ -5473,14 +5473,14 @@ export const SCENARIOS = {
     },
   },
   cairnoutposts: {
-    describe: 'the west outpost of your base (--gpu --sheet): from Cairn, 300 up, from its near side and low along its strip, whole, burnt and being mended, by day and at night; the four of them; POST=whole,burnt,mended for some, POSTHOURS=day, POSTAT=north',
+    describe: 'the west outpost of your base (--gpu --sheet): from Cairn, 300 up, from its near side and low along its strip, whole, burnt and being mended, by day and at night; the four of them; POST=whole,burnt,mended,2,2burnt,3,3burnt,4,4burnt for some (else the first three), POSTVIEW=near,strip, POSTHOURS=day, POSTAT=north',
     sheet: { columns: 4, kb: 1400 },
     steps: ({ side }) => {
-      const { air, from } = OVER_CAIRN, { POST = 'whole,burnt,mended', POSTHOURS = 'day,night', POSTAT = 'west' } = process.env, hours = Object.entries({ day: 12, night: 23 }).filter(([name]) => POSTHOURS.includes(name));
+      const { air, from } = OVER_CAIRN, { POST = 'whole,burnt,mended', POSTHOURS = 'day,night', POSTAT = 'west', POSTVIEW = 'cairn,over,near,strip' } = process.env, hours = Object.entries({ day: 12, night: 23 }).filter(([name]) => POSTHOURS.includes(name));
       const o = OUTPOSTS.find(({ id }) => id === POSTAT), on = (along, up, across) => { const [x, z] = onPost(o, along, across); return `${x}, ${o.top + POST_FLOOR + up}, ${z}`; }, d = Math.hypot(o.x, o.z), k = 260 / d;
       const AT = { cairn: [`${o.x * k}, 300, ${o.z * k}`, `${o.x}, ${o.top + 5}, ${o.z}`, 50], over: [on(-60, 300, 200), on(0, 0, 0), 46], near: [on(70, 44, 92), on(-4, 2, 2), 52], strip: [on(-108, 16, 34), on(20, 3, 16), 62] };
-      return [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, air('outposts'), ...Object.entries({ whole: 'outposts', burnt: 'outpostburnt', mended: 'outpostmended' }).filter(([name]) => POST.includes(name))
-        .flatMap(([name, state]) => [{ call: `starwake.showBase('${state}', 'strip') && 'ok'` }, ...hours.flatMap(([h, hour]) => Object.entries(AT).flatMap(([at, view], i) => from(`${name}-${h}-${at}`, hour, ...view, i ? 0 : 14)))])];
+      return [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, air('outposts'), ...Object.entries({ whole: 'outposts', burnt: 'outpostburnt', mended: 'outpostmended', ...Object.fromEntries([2, 3, 4].flatMap((n) => [[`${n}`, `outposts${n}`], [`${n}burnt`, `outposts${n}burnt`]])) }).filter(([name]) => POST.split(',').includes(name))
+        .flatMap(([name, state]) => [{ call: `starwake.showBase('${state}', 'strip') && 'ok'` }, ...hours.flatMap(([h, hour]) => Object.entries(AT).filter(([at]) => POSTVIEW.split(',').includes(at)).flatMap(([at, view], i) => from(`${name}-${h}-${at}`, hour, ...view, i ? 0 : 14)))])];
     },
   },
   cairnreacts: {

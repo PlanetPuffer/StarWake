@@ -479,3 +479,33 @@ What it does (`src/sim/baseposts.js`, asked by `basefight.js`). Rulings, and whe
 - **On the build map** the defending ships' sign stands 26 further east, or the south outpost's would lie on it.
 - **What skipping costs** (`basepace.mjs --posts`, assaults): usual base, sector 8, 1,015 with none and 1,161 with one or four, against 1,350; sector 12, 1,676 and 1,809 of 2,150; everything built, 1,233 and 1,165 of 1,350, 2,076 and 2,049 of 2,150. Raids under half.
   Sieges in a full base were over the pay before (2,526 of 2,430 and 4,269 of 3,870) and are a little less so with outposts.
+
+### E, the outposts at levels II to IV (`outpost-levels`)
+
+What each brings is §4's table, on sale for all four. Rulings, and where it differs:
+
+- **Two of §7's steps back were taken**, as with four at IV a full base alone won 45 and 42 of 48 assaults (sectors 8 and 12) against 42 and 38 without: an outpost's gun does **nothing** to a dropship you have not hit, and its ships take
+  a foe within **450** of it, not 650, so none over a landing ground (the nearest lies 508 off). Four ships up and four guns at IV are kept.
+- **Measured** (`tests/tools/basefight.mjs --plus post:4:4 --raided`: an outpost gone for in every fight), won:
+
+  | who | fights | sector | without outposts | four at IV | broken, of those gone for |
+  |---|---|---|---|---|---|
+  | the full base alone | assault | 8 | 83 of 96 | 83 of 96 | 4 of 96 |
+  | | | 12 | 75 of 96 | 79 of 96 | 8 of 96 |
+  | | siege | 8 | 13 of 24 | 14 of 24 | 3 of 24 |
+  | | | 12 | 11 of 24 | 13 of 24 | 3 of 24 |
+  | average pilot, usual base | assault | 5 | 24 of 24 | 24 of 24 | 1 of 15 |
+  | | | 8 | 24 of 24 | 24 of 24 | 0 of 24 |
+  | | | 12 | 24 of 24 | 24 of 24 | 0 of 24 |
+
+  The force destroyed in five minutes with nobody fighting is 82 to 83% and 76%, as without. The average pilot's own part of the force: 71% and 57% (sectors 8 and 12), and in a full base 51% and 46%.
+- **How often one breaks with nobody there:** I a third, II 5 of 24, III 3 of 48, IV as designed. III is under its 1 to 3 in 10. Shells and hits are the same for all levels, so they were not moved for it, nor the chance a skipped attack has (0.2).
+- **What skipping costs** (`basepace.mjs --posts`): at every level and size under the pay, but for sieges in a full base, over it before (2,526 of 2,430 at sector 8 and 4,269 of 3,870 at 12 with none; 2,489 to 2,588 and 4,183 to 4,255 with one).
+- **An outpost asleep is no part of the fight:** its guns are taken out of `sim.enemies` and put back as it wakes. They look for a foe in turn, as the base's own, and are never on the radar, or squares would come and go there.
+- **Its guns are the game's own meshes within 900 of the eye**, asleep or awake, and from further off plain shapes at the end of the outpost's one mesh, left off its draw when near.
+- **Its ships rise straight up off their pads** and leave along the strip, the nearest to the first landing first, and are parked in the one draw of all parked ships. One on its pad is not solid, in a take-off or a fight.
+- **The look:** the watch tower stands behind the houses, the second battery on its own stand by the wall, the second pad beyond the wall's end. Under 5,000 triangles at every level, broken and mended, a draw each. A broken level takes its guns, pad and lights with
+  it; the strip's lamps, its plane and the shield go on by the level that works.
+- **The step** (`baseperf.test.js`, four at IV with all 16 guns awake): 1.73 to 1.91 times the busiest boss's fight where 2 is the limit; 1.04 to 1.29 without. How high an outpost stands is asked by squares: `Math.hypot` there cost a twentieth of the step.
+- **The frame** (High, `gpuframe`, before and after in turn): `postcity` 7.2 and 7.3 ms, `postfight` 7.4 and 7.6, `postnear` 7.2 and 7.7.
+- **With no outpost bought** every attack `simtrace` flies is the same to the last bit as on main (16 of 16).

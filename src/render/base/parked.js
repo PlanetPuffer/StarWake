@@ -7,7 +7,9 @@ import { berthOf } from '../../gen/baseberths.js';
 import { BASE_SHIP_PAINT } from '../../gen/palettes.js';
 import { restState, createMoves } from '../../gen/shipkit/motion.js';
 import { planShip } from '../../gen/shipplan.js';
-import { drawnAs } from '../../sim/baseships.js';
+import { OUTPOSTS } from '../../gen/baseplan.js';
+import { levelStands } from '../../sim/base.js';
+import { POST_SHIPS, drawnAs, padLook, padOf, padPlace } from '../../sim/baseships.js';
 import { get, kitScale, specOf } from '../kitbuild.js';
 import { paintsOf, shipMaterial } from '../kitship.js';
 
@@ -87,9 +89,18 @@ function* drawn(list, paint, burnt) {
 
 /** The ships of a base's state (render/base.js: `ships`), each with where its `berth` is. */
 export const berthsIn = ({ ships }) => ships.map((s) => ({ ...s, berth: berthOf(s.berth) }));
+/** The outposts' ships (`posts`, by side) by the levels bought, each on its pad, as `i` in what the sim says stands (baseships.js padOf). */
+const padsIn = ({ posts = {} }) => OUTPOSTS.flatMap((o) => POST_SHIPS[posts[o.id]?.level ?? 0].map(([ship, level], n) => {
+  const { x, y, z, yaw } = padPlace(o, n), i = padOf(o.id, n);
+  return { i, ship, level, look: padLook(i), berth: { at: [x, y, z], yaw } };
+}));
+/** All that have a place at home, those of an outpost's broken level too: so a hit in a fight makes none of them anew. */
+export const parkedIn = (state) => [...berthsIn(state), ...padsIn(state)];
+/** Which of them stand there at peace, by their `i`: all but those whose level is broken. */
+export const atHome = (state) => Object.fromEntries([...state.ships.map(({ i }) => [i, true]), ...OUTPOSTS.flatMap(({ id }) => POST_SHIPS[state.posts?.[id]?.level ?? 0].map((_, n) => [padOf(id, n), n < POST_SHIPS[levelStands(state.posts[id])].length]))]);
 /** Those ships as they stand there: `{ meshes, only(stands) }`, a step for each. */
 export function* createParked(state) {
-  const all = berthsIn(state), whole = all.filter((s) => !s.broken), burnt = all.filter((s) => s.broken), parts = [];
+  const all = parkedIn(state), whole = all.filter((s) => !s.broken), burnt = all.filter((s) => s.broken), parts = [];
   if (whole.length > 0) parts.push(yield* drawn(whole, BASE_SHIP_PAINT, false));
   if (burnt.length > 0) parts.push(yield* drawn(burnt, BURNT_PAINT, true));
   return { meshes: parts.map((p) => p.mesh), only: (stands) => { for (const p of parts) p.only(stands); } };

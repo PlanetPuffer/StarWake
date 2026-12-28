@@ -121,12 +121,12 @@ export function createSoup() {
   }
   /** `draw()` with every point taken through `map` first. */
   function turned(map, draw) { const out = here; here = (p) => out(map(p)); draw(); here = out; }
-  /** What was drawn since `from` (a `mark()`) broken off: nothing left above `cut(x, z)`, its torn edge burnt. */
+  /** What was drawn since `from` (a `mark()`) broken off: nothing left above `cut(x, z)`, its torn edge burnt, in triangles no longer than `fine`. */
   const mark = () => kinds.length / 3;
-  function wreck(from, cut) {
+  function wreck(from, cut, fine = 4.2) {
     const old = { pos: pos.splice(from * 9), col: col.splice(from * 9), uvs: uvs.splice(from * 6), kinds: kinds.splice(from * 3) };
     const keep = (v, wears) => {
-      let far = 4.2, at = -1;
+      let far = fine, at = -1;
       for (let k = 0; k < 3; k++) { const d = dist(v[k].p, v[(k + 1) % 3].p); if (d > far) { far = d; at = k; } }
       if (at >= 0) { const [a, b, c] = [v[at], v[(at + 1) % 3], v[(at + 2) % 3]], half = (q, r) => q.map((e, i) => (e + r[i]) / 2), m = { p: half(a.p, b.p), u: half(a.u, b.u) }; keep([a, m, c], wears); keep([m, b, c], wears); return; }
       const [x, y, z] = [0, 1, 2].map((i) => (v[0].p[i] + v[1].p[i] + v[2].p[i]) / 3), left = cut(x, z) - y;

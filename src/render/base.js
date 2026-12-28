@@ -21,10 +21,10 @@ import { DEFENCE_PAINTS } from '../gen/palettes.js';
 import { GROUND } from '../gen/shipkit/ground.js';
 import { planShip } from '../gen/shipplan.js';
 import { createTerrain } from '../gen/terrain.js';
-import { drawPiece, isPost, piecesOf } from './base/build.js';
+import { drawFar, drawPiece, isPost, piecesOf } from './base/build.js';
 import { createGroundPicture, groundShape } from './base/ground.js';
 import { createLife } from './base/life.js';
-import { createStripLamps } from './base/outpost.js';
+import { createStripLamps, gunsNear } from './base/outpost.js';
 import { landings } from './base/traffic.js';
 import { createPlants } from './base/plants.js';
 import { createShade } from './base/shade.js';
@@ -33,7 +33,7 @@ import { createHours } from './base/hours.js';
 import { LAMPS, burn, createNoise, skinMaterial } from './base/skin.js';
 import { createDome, createSmoke } from './base/smoke.js';
 import { createMist, createSky } from './base/sky.js';
-import { berthsIn, createParked } from './base/parked.js';
+import { atHome, berthsIn, createParked, parkedIn } from './base/parked.js';
 import { buildShipMesh } from './ships.js';
 import { inOneGo } from '../core/steps.js';
 import { newBase, sceneOf } from '../sim/base.js';
@@ -179,7 +179,9 @@ export function* buildBase(gfx, clock) {
       site.s.join(site.vines);
       site.s.join(site.glow);
       changed.push([name, site.s, had?.meshes ?? []]);
-      pieces.set(name, { key, site: { ...site, s: null, glow: null, vines: null }, points: Float32Array.from(site.s.pos), meshes: [] });
+      pieces.set(name, { key, site: { ...site, s: null, glow: null, vines: null }, points: Float32Array.from(site.s.pos), meshes: [], near: site.s.pos.length / 3 }); // (near: its corners but what is drawn from far off alone)
+      drawFar(name, part, site.s);
+      if (isPost(name)) pieces.get(name).solid = Float32Array.from(site.s.pos); // (its guns are solid too)
       sinkRim(site);
       yield;
     }
@@ -225,24 +227,24 @@ export function* buildBase(gfx, clock) {
     for (const [x, y, z, R] of all('fires')) works.add(halo([x, y, z], R));
     const columns = all('smoke');
     if (columns.length) works.add(createSmoke(columns, smoke, noise.map.texture));
-    if (!state.fight) for (const { id, x, y, z, yaw } of all('guns')) { // (in a fight they are ships of the sim's)
+    if (!state.fight) for (const { id, x, y, z, yaw, post } of all('guns')) { // (in a fight they are ships of the sim's)
       const plan = planShip(createRng(3), id), gun = buildShipMesh(plan, { ...PAINT }, { ground: true });
       gun.position.set(x, y + (GROUND[id].foot * plan.radius) / GROUND[id].reach, z);
       gun.rotation.y = yaw + Math.PI;
+      gun.userData.post = OUTPOSTS.find((o) => o.id === post);
       works.add(gun);
       yield;
     }
-    const berths = JSON.stringify(berthsIn(state));
+    const berths = JSON.stringify(parkedIn(state)), here = state.fight && stood ? stood : atHome(state); // (those that fly are not drawn at their berths too)
     if (berths !== parked?.of) {
       const made = yield* createParked(state);
       clear(own);
       own.clear();
       parked = { ...made, of: berths };
-      if (state.fight && stood) parked.only(stood); // (those that fly are not drawn at their berths too)
+      parked.only(here);
       if (parked.meshes.length) own.add(...parked.meshes);
       yield;
-    }
-    else parked.only();
+    } else parked.only(here);
     if (state.shields) for (const { id, x, z } of SPOTS) if (state.spots[id]?.id === 'generator' && !state.spots[id].broken) works.add(createDome([x, LEVEL, z], DOME_REACH));
   }
 
@@ -316,14 +318,16 @@ export function* buildBase(gfx, clock) {
       finish(); // what is solid is what was bought, though it was still being stood
       bared = gfx.quality === 'low';
       flown = true;
-      return buildSolids(terrain, upNow(false), [...pieces.values()].flatMap(({ site }) => site.guns.map(({ x, y, z }) => [x, y, z, 5])).concat(berthsIn(shown).map(({ berth: { at: [x, y, z] } }) => [x, y - 1, z, 4])), upNow(true),
-        [...pieces].flatMap(([name, { points }]) => (isPost(name) && points.length ? [{ x: postOf(name).x, z: postOf(name).z, points }] : [])));
+      return buildSolids(terrain, upNow(false), [...pieces.values()].flatMap(({ site }) => site.guns.filter((g) => !g.post).map(({ x, y, z }) => [x, y, z, 5])).concat(berthsIn(shown).map(({ berth: { at: [x, y, z] } }) => [x, y - 1, z, 4])), upNow(true),
+        [...pieces].flatMap(([name, { solid }]) => (isPost(name) && solid.length ? [{ x: postOf(name).x, z: postOf(name).z, points: solid }] : [])));
     },
     update(time, camera, quality) {
       sky.mesh.position.copy(camera.position);
       for (const { meshes } of pieces.values()) for (const m of meshes) m.renderOrder = order(m, camera);
       if (!flown) bared = quality === 'low';
       for (const name of ['cliff', 'cranes']) for (const m of pieces.get(name)?.meshes ?? []) if (m.visible !== isUp(name)) { m.visible = !m.visible; cast = true; }
+      for (const [name, { meshes, near }] of pieces) if (isPost(name)) for (const m of meshes) m.geometry.setDrawRange(0, gunsNear(postOf(name), camera.position) ? near : Infinity);
+      for (const m of works.children) if (m.userData.post) m.visible = gunsNear(m.userData.post, camera.position);
       top.renderOrder = HIDES;
       plants.update(camera.position, quality);
       relight();
