@@ -7358,22 +7358,29 @@ export const SCENARIOS = {
     ],
   },
   'starfall-many': {
-    describe: "a Starfall shared out: three darts and a frigate before you, the shell full, let go, on its way, and what is left of them, from your seat",
+    describe: "a Starfall shared out, from your seat: nobody, one, three and six foes before you at level 1 and six at level 5, the shell full, on its way, and what is left of them",
     steps: ({ side, sector }) => [
       ...launchRun(side, sector), ...invincible, { key: 'Tab+KeyW' }, { settle: 2 },
-      { call: `(() => {
-        if (!starwake.jumpToSector(${Math.max(sector, 9)}, { planet: false, twist: null, battle: null, capital: null })) return 'FAIL: jumpToSector refused';
-        starwake.advance(0.5);
-        const { sim } = starwake, p = sim.player, V = p.flight.position.constructor;
-        for (const e of sim.enemies) e.alive = false;
-        p.ability.cooldown = 0;
-        const place = (at) => new V(...at).applyQuaternion(p.flight.quaternion).add(p.flight.position);
-        const foes = [['dart', [0, 4, -130]], ['dart', [-48, 16, -150]], ['dart', [34, 26, -140]], ['frigate', [62, -14, -230]]].map(([role, at]) => { const e = sim.spawnEnemy(role, place(at)); e.stun = 60; return { e, at }; });
-        window.__hold = (s) => { for (let t = 0; t < s; t += 1 / 60) { for (const { e, at } of foes) if (e.alive) { e.flight.position.copy(place(at)); e.flight.quaternion.copy(p.flight.quaternion); e.flight.velocity.copy(p.flight.velocity); } starwake.advance(1 / 60); } return foes.map(({ e }) => e.role + (e.alive ? ' ' + Math.round(e.dmg.shield + e.dmg.hull) : ' down')).join(', '); };
-        return __hold(0.1);
-      })()` },
-      { call: `(() => { const key = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyX' })); key('keydown'); __hold(1 / 60); key('keyup'); return __hold(2.8); })()` }, { shot: 'full', say: 'The shell full: three darts and a frigate' },
-      ...[[0.25, 'let-go', 'Let go'], [0.1, 'parting', 'A tenth of a second on'], [0.1, 'parted', 'Two tenths'], [0.5, 'after', 'What is left']].flatMap(([s, shot, say]) => [{ call: `__hold(${s})` }, { shot, say }]),
+      ...[[0, 1], [1, 1], [3, 1], [6, 1], [6, 5]].flatMap(([many, level]) => [
+        { call: `(() => {
+          const { run } = starwake, armed = run.loadouts[run.ship], seats = Object.fromEntries(Object.keys(armed.abilities).map((k) => [k, { id: 'starfall', level: ${level} }]));
+          starwake.progress.items.starfall = ${level};
+          run.loadouts = { ...run.loadouts, [run.ship]: { ...armed, abilities: seats } };
+          if (!starwake.jumpToSector(${Math.max(sector, 9)}, { planet: false, twist: null, battle: null, capital: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: ${seedFor('ringed', 4242)} })) return 'FAIL: jumpToSector refused';
+          starwake.advance(0.5);
+          const { sim } = starwake, p = sim.player, V = p.flight.position.constructor;
+          if (p.ability.id !== 'starfall' || p.ability.level !== ${level}) return 'FAIL: ' + p.ability.id + ' ' + p.ability.level;
+          for (const e of [...sim.enemies, ...sim.wing]) e.alive = false;
+          p.ability.cooldown = 0;
+          const place = ([, off, up, d]) => new V(Math.sin(off * Math.PI / 180) * d, up, -Math.cos(off * Math.PI / 180) * d).applyQuaternion(p.flight.quaternion).add(p.flight.position);
+          // Each: what it is, its degrees off your nose, how high, how far.
+          const foes = [['dart', 2, 6, 140], ['dart', -17, 14, 150], ['frigate', 15, -12, 240], ['dart', 23, 10, 150], ['dart', -31, 4, 160], ['dart', 38, 8, 160]].slice(0, ${many}).map((at) => { const e = sim.spawnEnemy(at[0], place(at)); e.stun = 60; return { e, at }; });
+          window.__hold = (s) => { for (let t = 0; t < s; t += 1 / 60) { for (const { e, at } of foes) if (e.alive) { e.flight.position.copy(place(at)); e.flight.quaternion.copy(p.flight.quaternion); e.flight.velocity.copy(p.flight.velocity); } starwake.advance(1 / 60); } return p.ability.active.toFixed(2) + ' s left; ' + (foes.map(({ e, at }) => e.role + ' at ' + at[1] + (e.alive ? ' has ' + Math.round(e.dmg.shield + e.dmg.hull) : ' down')).join(', ') || 'nobody'); };
+          return __hold(0.1);
+        })()` },
+        { call: `(() => { const key = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyX' })); key('keydown'); __hold(1 / 60); key('keyup'); return __hold(starwake.sim.player.ability.active - 0.1); })()` },
+        ...[[0, 'full', 'full'], [0.3, 'falls', 'on its way'], [0.7, 'after', 'after']].flatMap(([s, shot, say]) => [{ call: `__hold(${s})` }, { shot: `${many}-level-${level}-${shot}`, say: `Level ${level}, ${many || 'no'} foe${many === 1 ? '' : 's'}: ${say}` }]),
+      ]),
     ],
   },
   'mystery-ship': {

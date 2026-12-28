@@ -344,7 +344,7 @@ whole. Each tool's own header says more.
 - `node tests/tools/nightfoes.mjs [--side compact] [--hours 0,18.6] [--far 60,150,300,500] [--foes 4] [--shots <dir>]`: how far the enemies attacking your base
   stand out from what is round them at each hour, beside noon, fliers and vehicles, for a change to the hours' light or to how an enemy is lit (see that file).
 - `npm run film -- starfall <out folder>`: the mystery ship in the Shop as chapters are done and as it is won, then Starfall from your
-  seat and from near. `npm run shot -- starfall` is the shell filling, full and falling with four guns, `starfall-many` one shared out among three darts and a frigate, `npm run shot -- mystery-ship`
+  seat and from near. `npm run shot -- starfall` is the shell filling, full and falling with four guns, `starfall-many` one let go at nobody, one, three and six foes at level 1 and six at level 5, `npm run shot -- mystery-ship`
   the Shop and Loadout from no chapter to won, `npm run shot -- starfall-card` its card at levels 1, 3 and 5, and `npm run gpuframe`'s scene `starfall` what a full shell costs in a fight.
 - `npm run film -- capital-own <out folder>`: the upgrades only the Compact's capital has, 47 s: bought in the tab, your shield far from the ship and near it (Shelter),
   shot down in a battle and in its bay (Pull-back), out again. `npm run shot -- capital-own` is the tab alone.
