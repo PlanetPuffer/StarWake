@@ -185,9 +185,9 @@ export const GATE_SOUNDS = Object.freeze({
     for (let i = 1; i < 6; i++) k.burst(t + 0.022 * i, 0.09, 0.2, 'bandpass', 1500 - 130 * i, 600, out, { q: 1 }); } },
   /** The guns of the ships in it, for `seconds`: `flak` 0, her great ones, volley on volley; 1, her bursts, laid all along the sky. */
   gateBattery: { bus: 'blasts', takes: 2, dur: (seconds) => seconds, play(k, t, out, seconds, flak) {
-    const every = flak ? 0.17 : 0.4, n = Math.floor((seconds - 0.5) / every) + 1;
+    const long = seconds - (flak ? 0.3 : 0.45), n = Math.round(long / (flak ? 0.17 : 0.4)) + 1, every = long / (n - 1); // (the last round over as it is)
     for (let i = 0; i < n; i++) {
-      const at = t + i * every * k.about(0.02), v = 1 - 0.35 * (i / n);
+      const at = t + (i + k.about(0.02) - 1) * every, v = 1 - 0.35 * (i / n);
       if (flak) { k.burst(at, 0.3, 0.22 * v, 'bandpass', 1250 - 160 * (i % 3), 360, out, { q: 0.8 }); k.tone('thump', 150 - 12 * (i % 4), 58, at, 0.18, 0.2 * v, out, { slide: 0.07 }); } else {
         k.tone('thump', 104 - 9 * (i % 3), 32, at, 0.45, 0.36 * v, out, { slide: 0.16 });
         k.burst(at, 0.42, 0.24 * v, 'lowpass', 1500, 160, out);
