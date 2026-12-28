@@ -155,6 +155,7 @@ const FORT_SAYS = Object.freeze({
   woken: ['plain', "IT'S TURNED ON YOU · SHOOT OUT TWO OF ITS FANS"],
   calm: ['plain', "IT'S GONE BACK TO ITS WORK"],
   falls: ['good', "IT'S SINKING · ITS CORE IS BARE, UNDER IT"],
+  answers: ['plain', 'YOU HURT IT · NOW IT FIRES EVERYTHING'],
 });
 /** A boss's big attack on a wingman (`mate`, see sim/bossquarry.js): one line in the comms, the newest in its place, nothing in your way. */
 const onMate = (ev, sim, what) => {
@@ -752,7 +753,7 @@ export function messageFor(ev, sim) {
       return walkerSays(ev);
     case 'fort': // a sky fortress, likewise
       if (ev.mate) return FORT_ON[ev.what] ? onMate(ev, sim, FORT_ON[ev.what]) : null;
-      return FORT_SAYS[ev.what] ? { news: news(...FORT_SAYS[ev.what]) } : null;
+      return FORT_SAYS[ev.what] && ev.first !== false ? { news: news(...FORT_SAYS[ev.what]) } : null;
     case 'diver': // an ocean's diving warship, likewise
       if (ev.mate) return DIVER_ON[ev.what] ? onMate(ev, sim, DIVER_ON[ev.what]) : null;
       return DIVER_SAYS[ev.what] && ev.first !== false ? { news: news(...DIVER_SAYS[ev.what]) } : null;

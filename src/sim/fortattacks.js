@@ -17,15 +17,15 @@ export const QUICKER = 0.3;
  * - `guns`: the nearest three of its turrets that bear, in bursts of `shots`, one `every` so long.
  * - `flak`: four shells, burst `blast` wide round where its mark will be in the turn it is in, `apart` from there, each on its way `flies` seconds for `per` of the way, `least` at the least; a ring stands there from the first of its warning.
  * - `rockets`: one from each of its tubes, straight, `spread` degrees off at the most, at whoever is `high` (radians) or more over it.
- * - `missiles`: a pair at whoever is higher over its back than out to its side, and at anybody past `beyond`, `more` pairs for them, there within `within` seconds and never wider in their turn than `tight`; its flak gone, at anybody past its guns.
+ * - `missiles`: a pair at whoever is higher over its back than out to its side, and at anybody past `beyond`, `more` pairs for them, there within `within` seconds and never wider in their turn than `tight`; its flak gone, as many at anybody.
  * - `beam`: down from its keel at whoever is under it, within `wide` of its middle: a line follows them for `warn` less `stands`, stands so long, then the beam burns there for `lasts`, `half` as wide, coming round after them `creeps` radians a second at most.
  */
 export const ATTACKS = {
   guns: { to: 520, rest: 3, warn: 0.5, shots: 6, every: 0.12, speed: 260, spread: 1, damage: 6 },
-  flak: { to: 1500, rest: 2.8, warn: 0.9, every: 0.12, shots: 4, flies: 0.9, per: 1500, least: 0.35, apart: 16, blast: 26, size: 1.7, damage: 13 },
+  flak: { to: 1500, rest: 2.8, warn: 1.2, every: 0.12, shots: 4, flies: 0.9, per: 1500, least: 0.35, apart: 16, blast: 26, size: 1.7, damage: 13 },
   rockets: { to: 700, rest: 4.5, warn: 1.1, every: 0.07, high: 0.05, speed: 210, spread: 1.6, size: 1.6, damage: 11, kind: 'rocket' },
   missiles: { to: 1500, rest: 6, warn: 1.2, damage: 10, within: 4.5, beyond: 450, more: 1, tight: 80 },
-  beam: { to: 620, rest: 4.2, warn: 1.6, stands: 0.4, lasts: 1.2, wide: 260, half: 8, creeps: 0.16, damage: 34 },
+  beam: { to: 620, rest: 4.2, warn: 1.6, stands: 0.4, lasts: 1.2, wide: 360, half: 8, creeps: 0.16, damage: 34 },
 };
 /** Its fighters: `every` so long, `pair` of them, `opens` seconds after its jaws begin to, `apart` from each other; never more than `up` in the air. By turns these `roles`. */
 export const LAUNCH = Object.freeze({ first: 3, every: 12, pair: 2, opens: 1.5, apart: 0.7, holds: 1.2, up: 4, roles: Object.freeze(['dart', 'strafer']) });
@@ -47,7 +47,7 @@ export function createAttacks(w, io) {
   const burst = { guns: [], left: 0, next: 0, who: null }, shells = { left: 0, next: 0, flies: 0, mark: new Vector3() }, rack = { left: 0, next: 0, who: null };
   const deck = { wait: LAUNCH.first, open: 0, left: 0, turn: 0, ships: [] };
   const tubes = FORT.racks.flatMap((r) => r.tubes), beam = { from: new Vector3(), to: new Vector3(), way: new Vector3(), burns: 0, met: [], stands: false };
-  let angry = -Infinity; // …until when it answers
+  let angry = -Infinity, answers = 0; // …until when it answers, and how often it has
   const attacks = {
     lit, read, table: ATTACKS,
     beam: null,        // its line, or the beam itself: { from, to, burns (seconds of it left, 0 before it burns), stands }
@@ -57,6 +57,7 @@ export function createAttacks(w, io) {
     answer() {
       for (const k of ANSWER.of) rests[k] = 0;
       angry = sim.time + ANSWER.lasts;
+      io.tell('answers', mid, null, { first: answers++ === 0 });
     },
   };
 
@@ -75,7 +76,7 @@ export function createAttacks(w, io) {
     guns: (f) => off(f) <= ATTACKS.guns.to && FORT.turrets.some((_, i) => bears(i, f.position)),
     flak: (f) => off(f) <= ATTACKS.flak.to && w.flak.alive,
     rockets: (f) => off(f) <= ATTACKS.rockets.to && steep(f) >= ATTACKS.rockets.high,
-    missiles: (f) => off(f) <= ATTACKS.missiles.to && (sim.time < angry || steep(f) > Math.PI / 4 || off(f) > (w.flak.alive ? ATTACKS.missiles.beyond : ATTACKS.guns.to)),
+    missiles: (f) => off(f) <= ATTACKS.missiles.to && (!w.flak.alive || sim.time < angry || steep(f) > Math.PI / 4 || off(f) > ATTACKS.missiles.beyond),
     beam: (f) => mid.y - f.position.y > LOW && mid.y - f.position.y < ATTACKS.beam.to && flat(f) <= ATTACKS.beam.wide,
   });
   /** Where `who` will be in `t` seconds as they fly now, into `out`: you round the turn you are in. */
@@ -182,7 +183,7 @@ export function createAttacks(w, io) {
     if (lit.missiles < M.warn) return;
     if (who) {
       const far = off(who.flight), speed = far / M.within;
-      for (let k = 0; k < (far > M.beyond ? 1 + M.more : 1); k++) for (const { at: [x, y, z] } of FORT.hatches) {
+      for (let k = 0; k < (far > M.beyond || !w.flak.alive ? 1 + M.more : 1); k++) for (const { at: [x, y, z] } of FORT.hatches) {
         w.out([x, y + 6 + 12 * k, z], _from);
         _way.set(Math.sign(x) * 0.25, 1, 0).normalize().applyQuaternion(body.flight.quaternion);
         io.missile(_from.clone(), _way, M.damage, who, speed, Math.max(TURN, speed / M.tight));
