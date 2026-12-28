@@ -422,7 +422,7 @@ From PR 6 of section 14 it stands on the desert only in a battle or a yard, and 
 | **The shield**, heavy, 5 | see below | nothing | a wall of light | |
 
 - **Quick guns against you are the flak tank's own**: the Hegemony's has two seven-barrelled ones, the Compact's two hands of five. A second such mount would not be noticed from the seat.
-- **What today's become:** the tank, siege gun and flak tank are the light hull's first three mounts, not a line of their looks changed. **The rocket carrier stays at its sites**, its truck and its driving with it; the rack fires by the same rule, taken out of `groundcrew.js` once and used by both.
+- **What today's become:** the tank, siege gun and flak tank are the light hull's first three mounts, not a line of their looks changed *(since then the Compact's were drawn anew, and the Hegemony's siege gun changed as it lies flat: see Built)*. **The rocket carrier stays at its sites**, its truck and its driving with it; the rack fires by the same rule, taken out of `groundcrew.js` once and used by both.
   **The stalker stays as it is**: it walks and leaps, that is its point; a ring on it would make it a tank with legs.
 - **Left out**, and why: a **mortar** (the siege gun's arc is one), a **mine thrower** (minelayers do it in the air, and mines on the ground nobody in the air would see), a **heavy cannon** (a larger tank, not a different one), a **beam** (the gantry walker's), and as in the first round soldiers, scout cars, a bridge layer, a tunnel machine.
 
@@ -1082,6 +1082,33 @@ Behind the same key, on the ground war of PR 3b. In a file of its own (`src/sim/
 - **Far off** four pairs of specks more turn about each other over the far war (`farwar.js`, in its one draw).
 - **Left for PR 5**: your wing still leaves the ground alone; dropships with their two darts come with the waves; and all that needs a run.
 - **Frame** (`gpuframe`, 1728 by 1000 at 2x, best of five, a busy machine): High 8.6 ms from 150 up and 9.0 from 60, with the air full and five going down burning (scenes `groundair`, `groundairlow`); Low 3.2 and 3.2. The step at its fullest is held to twice the busiest boss fight's.
+
+### Ground vehicles, step 1 (ground-vehicles)
+
+- **The Compact's light hull** (`shipkit/lances.js`): 17.4 long and 12.8 wide, four lift fans that turn and tilt as it drives. The old hull is gone.
+  It is hit within 9.2 of its middle (8.6 before), so that its sphere is as full of hull as the Hegemony's. Hull points, speed and guns are as they were.
+- **Its shoulders slide in** for the ride in a dropship, and also where its lane goes through a gap in a wall. Drawn in it is some 11.5 wide, not the
+  10 of 7a: the heavy hull's place on a deck has to allow for that.
+- **The rocket rack** (`VEHICLES.rack`), both navies, by one rule with the rocket carrier (`src/sim/rocketsalvo.js`): a second to stand up, twelve rockets
+  0.2 s apart over 60 of ground, then nothing for 10.6 s. At a ship only if it has hit the rack and is within 350: three lanes. From sector 6 it is a squad's
+  third in turn (`thirdsAt`), in the two armies.
+- **In the quiet of 3b**: it stands some 65 behind its tanks, fires at the ground only while its squad is in an exchange, and one rack an army at a time (`begins`, in `warexchange.js`,
+  the rule the great shells have). By `warform --sector 8`, eight seeds of 200 seconds: 3.3 salvos a minute an army,
+  never two racks of one at once, 7.8 rounds in the air in the mean (6.1 without racks), as many moments with nothing in the air as before (6%), 10.4 and 6.6 vehicles lost (8.6 and 6.0).
+- **Its look** is a row of `warshots.js` (`RIPPLE`): small rockets with a thin trail, each a short flash, no ring, and a little earth by one in three (there is room for only so many at once, and a great shell's is not to be cut short). Those that come at you are as large and trail as much as any missile.
+- **A gun of yours was not known to what it hit** (`ai.hitBy` was -1 for the player's own shots), so no rack would ever have answered you: put right in `world.js`. It changes nothing at Cairn, where the vehicles turn on guns alone.
+- **Wrecks**: the new hull and both racks burn out as their own hulks, and lie so.
+- **Told apart from above, by shape and paint** (the first reader took both racks for a slab with no gun, the Compact's quick guns for a launcher and the Hegemony's siege gun lying flat for a rack of rockets). Heights, places and hulls are as they were.
+  Both racks are open above: the upper four rockets lie side by side in the slab, the front half of each in the navy's colour, and go one by one as they fire; behind, nozzles in rows (twelve on the Hegemony's, eight on the Compact's). The Compact's quick guns are two arms well apart, on each five long barrels set as on a die (they were side by side in a shroud: a comb).
+  The Hegemony's siege gun lies flat with its tube 2.2 further out and its coils closer together, no rails over them, a muzzle broader than the tube; set to fire, its muzzle is where it was.
+- **From 150 up, without names** (`npm run film -- vehicle-kinds <out>`, a rack with its rockets in it), read by somebody who had not seen them: whose, 8 of 8, sure. What, 8 of 8 by the first thing they said, but the certainty differs: both racks sure, both tanks and the Hegemony's siege gun fairly, the Compact's siege gun "a big single cannon, could be long-range artillery";
+  both quick guns a guess at anti-aircraft, where the second guess was a box of missiles. An empty rack is a case with dark tubes, and was not asked about.
+- **At Cairn** a weak pilot with the usual base, 48 fights at sector 8 and 48 at 12: with the new hull he loses 4.6 things a fight won (4.4 with the old hull), where 4.8 is allowed (one more than skipping it), so the hull is hit within 9.2.
+  With the rack in the landings from sector 6 he loses 5.0. So it stays on the strip: row 7's other half waits for something that makes room for it there.
+- **With the air over it (PR 4).** A rack of theirs answers you and your wing, never your navy's ships, and one of yours answers nobody that flies *(Ruling: it did, with twelve rockets for each raider that grazed it, outside its squad's exchange)*.
+  By `warform --sector 8`, seeds 1 to 12, 200 s each, you standing back: 13.1 rounds in the air in the mean (4.6 at whoever flies, 2.5 of the ships; 11.3 without racks, over 40 seeds), 1 moment in 20 has more than 25; 6.3 salvos a minute, never two of an army at once; 14.5 and 6.1 vehicles lost.
+- **What a rack does about you.** It remembers a hit of yours till it has loaded and 8 seconds more, and answers it with one salvo. Its slab lies at 46 degrees at the most, or it would cut into its own ring: from steeper above it cannot come round to you, and it fires at the ground as if you were not there. *(Ruling: that is one of the ways to beat it.)*
+- **The frame** (`gpuframe`, High and Low, main and this one in turn on one machine): from 150 up 8.1 and 2.9 ms (8.1 and 2.9 before), from 60 7.9 and 2.7 (7.9 and 2.8), at 22 7.9 and 2.6 (8.1 and 2.7).
 
 ### PR 16, attacks on Cairn in waves and in three sizes (ground-waves)
 

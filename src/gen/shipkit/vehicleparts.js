@@ -115,3 +115,12 @@ export function tracker(b, at, u, nose = [0.9, 0.55]) {
     });
   });
 }
+
+/** A rocket rack's twelve tubes as rocketsalvo.js counts them: the four of its left pod, of the middle one and of the right, each [column (-1.5 to 1.5), row (0 lowest)]. */
+export const TUBES = [[-1.5, 0], [-1.5, 1], [-1.5, 2], [-0.5, 1], [-0.5, 0], [0.5, 2], [0.5, 0], [-0.5, 2], [1.5, 0], [1.5, 1], [1.5, 2], [0.5, 1]];
+/** The order they fire in, by tube: each goes from the slab as it leaves (`load`), so the first to go is the last to be loaded. */
+const LEAVES = TUBES.map((_, i) => TUBES.length - 1 - (3 * (i % 4) + [1, 0, 2][Math.floor(i / 4)]));
+/** What stands in each tube that is loaded: `draw(column, row)`. */
+export const loaded = ({ load }, draw) => TUBES.forEach(([c, r], i) => load(0, LEAVES[i], () => draw(c, r)));
+/** A rack's slab about its hinge: as steep as its mount is laid, for as much as it is up. */
+export const stoodUp = () => posed((turn, _, s) => { turn[0] = s.turrets[0].pitch * ease(s.act); });

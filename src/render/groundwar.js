@@ -8,7 +8,7 @@ import { radialFog } from './fog.js';
 import { plain } from './plainkit.js';
 import { createWarAround } from './wararound.js';
 import { createWarFlights } from './warflights.js';
-import { GREAT, SHOTS } from './warshots.js';
+import { GREAT, RIPPLE, SHOTS } from './warshots.js';
 import { createWreckFire } from './wreckfire.js';
 
 const TALL = 1.5;            // a mast is this much larger than its numbers, to be seen from 150 up
@@ -38,6 +38,7 @@ export function createWarView(sim, root, sun, sky) {
   ruins.count = 0;
   const stood = places.flatMap((p) => [[p, 'gun'], [p, 'bunker']]).filter(([p, of]) => p[of]), fires = [];
   const fire = createWreckFire(root, stood.length * (RUIN.tongues + 1) + HULK.most * (HULK.tongues + 1), sun), hulks = [], burning = [];
+  let rockets = 0; // of the racks' come down
 
   /** What is left of the gun or bunker (`of`) of place `p`. */
   function wreck([p, of]) {
@@ -67,12 +68,15 @@ export function createWarView(sim, root, sun, sky) {
 
   return {
     struck: around.struck,
-    /** What the armies' own fire does to the ground: dust blown up before a tank's gun, and earth thrown where its shell, a siege gun's or a bomb comes down, or a vehicle goes up. */
+    /** What the armies' own fire does to the ground: dust blown up before a tank's gun, and earth thrown where its shell, a siege gun's, a bomb or a rack's rocket comes down, or a vehicle goes up. */
     handle(ev) {
       if (ev.type === 'shot' && ev.arm) around.kick(ev.pos, ev.dir, SHOTS[ev.arm].kick);
       else if (ev.type === 'shellLands') { if (ev.pos.y - ground(ev.pos.x, ev.pos.z) < LOW) around.shell(ev.pos.x, ev.pos.z, SHOTS.cannon.earth); }
       else if (ev.type === 'explode' && ev.role === 'vehicle') around.shell(ev.pos.x, ev.pos.z, 1);
-      else if (ev.type === 'burst' && ev.kind === 'shell' && ev.by !== sim.player.id && !sim.wing.some((w) => w.id === ev.by)) around.shell(ev.pos.x, ev.pos.z, ev.bomb ? BOMBED : GREAT.earth);
+      else if (ev.type === 'burst' && ev.by !== sim.player.id && !sim.wing.some((w) => w.id === ev.by)) {
+        if (ev.kind === 'shell') around.shell(ev.pos.x, ev.pos.z, ev.bomb ? BOMBED : GREAT.earth);
+        else if (ev.kind === 'rocket' && ev.pos.y - ground(ev.pos.x, ev.pos.z) < LOW && rockets++ % RIPPLE.every === 0) around.shell(ev.pos.x, ev.pos.z, RIPPLE.earth);
+      }
     },
     update(dt, time, quality, fell, drawn) {
       around.update(dt);
