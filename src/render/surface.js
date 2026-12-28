@@ -335,7 +335,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   const air = sky.material.uniforms;
   const clouds = createSkyClouds(terrain, sheet.texture, air);
   root.add(clouds.mesh);
-  const war = sim.objective ? createFarWar(terrain, sheet.texture, air) : null; // over a planet with targets
+  const war = sim.objective || sim.groundFight?.places ? createFarWar(terrain, sheet.texture, air) : null; // over a planet with targets, or two armies
   if (war) root.add(war.mesh);
   if (water) liquid.renderOrder = -4; // see-through too, and under the war (-3), the clouds (-2) and all smoke (-1)
   const mist = new THREE.Color(), mistSeen = new THREE.Color(); // the air in a cloud, and as Low lays it on (see filmed)

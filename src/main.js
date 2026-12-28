@@ -117,6 +117,7 @@ const SPAWN_AHEAD = 150;
 const RIDER_PREY = 60; // the gunboat Tab+E stages for its rider stands this far beyond it
 const BOSS_AHEAD_DEBUG = 350, GATE_AHEAD_DEBUG = 1500; // the Gate is over a thousand across
 const CAPITAL_AHEAD_DEBUG = 300; // the debug key's capital ship arrives this far ahead, broadside: too near to fit the view (look along it), its widest flank 100 off
+const SHELLED = 1.6, _shell = new Vector3(); // a shell going in between two armies, by its size (wararound.js)
 const PIECE_BLAST = 2; // the blast an engine or a gun goes with, less than any ship's own (audio.explosion)
 const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
 const WING_SHOT = { level: 0.4 }; // a wingman's shot, and a drone's, beside your own
@@ -805,6 +806,10 @@ function frame(dt, alpha, interval = null) {
   for (const ev of events) route(ev, cleared, arrivals);
   for (const { pos, size } of view.struck) audio.explosion(size * CRASHES, heard(pos)); // a wreck comes down on the ground
   view.struck.length = 0; // each heard once, though a frame draws no wreck
+  if (view.shelled) {
+    for (const { x, y, z, size } of view.shelled) audio.explosion(size * SHELLED, heard(_shell.set(x, y, z)));
+    view.shelled.length = 0;
+  }
   runTimers();
   const p = sim.player;
   const boosting = p.alive && p.flight.boosting;

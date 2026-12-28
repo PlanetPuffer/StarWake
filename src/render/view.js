@@ -404,6 +404,8 @@ export function* buildView(sim, gfx, base = null) {
   return {
     scene,
     effects,
+    /** The shells that came down round two armies in the last frame, `[{ x, y, z, size }]` (wararound.js), or null. */
+    shelled: war?.struck ?? null,
     cruisers,
     crescent,
     poseOf,

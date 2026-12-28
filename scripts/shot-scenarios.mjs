@@ -5489,14 +5489,14 @@ export const SCENARIOS = {
     describe: 'Two armies over a strip of desert (Tab+PgDn; --gpu --sheet): as you come down on it, from 150 and from 60 up as they meet, over a tank, a bunker, and what it looks like minutes later',
     sheet: { columns: 2, kb: 900 },
     steps: ({ side, sector }) => {
-      const from = (u, v, up, tu, tv, tup = 0) => ({ call: `(() => { const sw = starwake, { sim } = sw, { at } = sim.groundFight.field, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, on = (u, v, up) => new V(at.x(u, v), sim.terrain.surfaceAt(at.x(u, v), at.z(u, v)) + up, at.z(u, v));
+      const from = (u, v, up, tu, tv, tup = 0) => ({ call: `(() => { const sw = starwake, { sim } = sw, { at } = sim.groundFight.field, f = sim.player.flight, V = f.position.constructor, F = (sim.groundFight.armies[0].fore + 1200 - sim.groundFight.armies[1].fore) / 2, M = sw.gfx.camera.matrix.constructor, on = (u, v, up) => new V(at.x(u, v), sim.terrain.surfaceAt(at.x(u, v), at.z(u, v)) + up, at.z(u, v));
         f.position.copy(on(${u}, ${v}, ${up})); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, on(${tu}, ${tv}, ${tup}), new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); return 'ok'; })()` });
       const bare = { call: `(() => { document.getElementById('hud').style.display = 'none'; return 'ok'; })()` };
       return [
         ...launchRun(side, sector), { call: `(() => starwake.groundWar('push') ? 'ok' : 'FAIL')()` }, { wait: 400 }, ...invincible, FRAMES(30), { shot: '1-coming-down' }, bare,
-        FRAMES(1500), from(330, -30, 150, 640, 0), { shot: '2-from-150' }, from(440, 40, 60, 640, 0), { shot: '3-from-60' },
+        FRAMES(1500), from('F - 270', -30, 150, 'F + 40', 0), { shot: '2-from-150' }, from('F - 160', 40, 60, 'F + 40', 0), { shot: '3-from-60' },
         from(560, -60, 34, 640, -40), { shot: '4-close' }, from(780, -200, 40, 900, -120), { shot: '5-bunker' },
-        FRAMES(6000), from(330, -30, 150, 700, 0), { shot: '6-later' },
+        FRAMES(6000), from('F - 270', -30, 150, 'F + 40', 0), { shot: '6-later' },
       ];
     },
   },

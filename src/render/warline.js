@@ -1,19 +1,19 @@
 // Where the war round two armies is thickest (the ground war design, §3c): the front, which lies half way between their foremost
-// tanks and moves as they do, and along it one or two heavy places with quiet ground between, where the shells come in salvos and
+// tanks and moves as they do, and along it two or three heavy places with quiet ground between, where the shells come in salvos and
 // the smoke stands. What is drawn of it is wararound.js. Nothing here is of the fight: no shell of these hurts anyone.
 import { createRng } from '../core/rng.js';
 import { APART, LANES, PLACES, STRIP } from '../gen/battlefield.js';
 
 /** Columns of smoke: this many stand on the front at its heavy places, this many past the strip's two sides where the front goes on over the hills, and one on each of the last so many posts broken; low banks of dust and smoke hang along it. */
-export const STANDS = Object.freeze({ front: 4, beyond: 4, posts: 4, banks: 5 });
+export const STANDS = Object.freeze({ front: 5, beyond: 4, posts: 4, banks: 6 });
 export const COLUMNS = STANDS.front + STANDS.beyond + STANDS.posts + STANDS.banks;
 /** Shells in the air or bursting at once, how near you none ever comes down, and how near a vehicle. */
 export const SHELLS = 12, CLEAR = 60, SPARES = 20;
 
 const EASES = 5;                 // s in which the front comes to where the armies are (a tank lost at its head does not throw it back)
-const HEAVY = 2, STAYS = [18, 34]; // heavy places, and how long one lasts before the guns look for another (s)
+const HEAVY = 3, STAYS = [18, 34]; // heavy places, and how long one lasts before the guns look for another (s)
 const FAR = 75;                  // or till the front has gone this far from it
-const SALVO = [4, 8], WITHIN = [0.12, 0.7], RESTS = [1.5, 5]; // shells in a salvo, how long after one the next comes (s), and the quiet after them
+const SALVO = [4, 8], WITHIN = [0.12, 0.7], RESTS = [0.8, 3.2]; // shells in a salvo, how long after one the next comes (s), and the quiet after them
 const SPREAD = [42, 30];         // how far from a heavy place's middle they fall, along and across
 const STRAY = 0.12;              // one in so many falls anywhere near the front instead
 const OFF_LANE = 24;             // columns stand this far off any lane's middle, so that no vehicle's lamp is lost in one's foot
@@ -35,12 +35,12 @@ export function createWarLine(sim) {
     const x = at.x(u, v), z = at.z(u, v);
     Object.assign(c, { u, v, x, z, y: ground(x, z), high, wide, born: aged ? time - 200 : time, ends: Infinity });
   }
-  /** A new heavy place on the front, on the other side of it from the one that is left. */
+  /** A new heavy place on the front, well apart from those that are left. */
   function pick() {
-    const other = heavy[0], taken = other ? Math.sign(other.v) : 0, v = r.pick(GAPS.filter((g) => Math.sign(g) !== taken));
+    const v = r.pick(GAPS.filter((g) => heavy.every((h) => Math.abs(h.v - g) > 60)));
     return { u: front + r.range(-28, 28), v: v + r.range(-8, 8), left: r.range(...STAYS) };
   }
-  /** The columns that stand on the front, two at each heavy place, one great and one less. */
+  /** The columns that stand on the front, a great one at each heavy place, and lesser ones. */
   function stand(aged) {
     slots.front.forEach((c, i) => {
       const place = heavy[i % HEAVY], done = c.ends < time - FADES;

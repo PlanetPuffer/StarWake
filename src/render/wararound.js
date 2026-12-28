@@ -15,16 +15,16 @@ import { TILE_GLSL } from './skybake.js';
 import { SKY_GLSL } from './skyclouds.js';
 import { COLUMNS, SHELLS, createWarLine } from './warline.js';
 
-const PUFFS = 18, RISE = 34;     // puffs in a column, and the s each takes to its top
-const CLODS = 64, DUSTS = 7;     // of a shell: what it throws, and the puffs that hang after it
+const PUFFS = 30, RISE = 38;     // puffs in a column, and the s each takes to its top
+const CLODS = 90, DUSTS = 8;     // of a shell: what it throws, and the puffs that hang after it
 const BURSTS = 6;                // s after which nothing of a shell is left
 const SCARS = 40, SCAR = 7, WIDE = 11; // black places shells leave, so many corners a side, their half width (units)
 const HULKS = 24, OLD = 10;      // hulks of this hour that stay, and of days before
 const LEAVES = 50;               // a vehicle's own wreck burns this long (fallen.js); then its hulk lies there
 const BELTS = 26, STREWN = 300;  // clumps of what bars a tank's way, and the pieces in all
-const LAMP = Object.freeze({ size: 5.5, least: 0.013, high: 13 }), LAMPS = 40; // the light over a vehicle: its half width, never less than this share of how far it is, how high it hangs
+const LAMP = Object.freeze({ size: 4.2, least: 0.0095, high: 10 }), LAMPS = 40; // the light over a vehicle: its half width, never less than this share of how far it is, how high it hangs
 const LIT = Object.freeze({ compact: [0.14, 0.5, 1.5], hegemony: [1.6, 0.42, 0.05] });
-const BURNT = Object.freeze({ body: 0x211d1b, patch: 0x2b2522, metal: 0x1a1817, dark: 0x100e0d, lamp: 0x0c0b0a, glass: 0x0c0b0a, flesh: 0x231f1c }), IRON = Object.freeze({ metal: 0x3a3430, dark: 0x1d1a18, patch: 0x4a3f35 });
+const BURNT = Object.freeze({ body: 0x3a322d, patch: 0x4a3f37, metal: 0x2c2826, dark: 0x1a1715, lamp: 0x0c0b0a, glass: 0x0c0b0a, flesh: 0x231f1c }), IRON = Object.freeze({ metal: 0x3a3430, dark: 0x1d1a18, patch: 0x4a3f35 });
 
 const NOISE = 'float hash(float x) { return fract(sin(x * 127.1 + 31.7) * 43758.5453); }';
 const VERTEX = /* glsl */ `
@@ -55,10 +55,10 @@ void main() {
     at = foot.xyz;
     float s;
     if (how.w < 0.5) {
-      s = how.y * (0.75 + 2.6 * t) * (0.75 + 0.6 * r1);
-      at += vec3(uWind.x, 0.0, uWind.y) * t * t * how.x * 0.5 + vec3(0.0, pow(max(t, 0.0), 0.85) * how.x + s * 0.2, 0.0) + vec3(r2 - 0.5, 0.0, r3 - 0.5) * s * 0.55;
-      share = 0.92 * smoothstep(0.0, 0.04, t) * pow(max(1.0 - t, 0.0), 0.9);
-      tone = 0.12 + 0.75 * t * (0.6 + 0.6 * r2);
+      s = how.y * (1.1 + 3.2 * t) * (0.8 + 0.5 * r1);
+      at += vec3(uWind.x, 0.0, uWind.y) * t * t * how.x * 0.5 + vec3(0.0, pow(max(t, 0.0), 0.85) * how.x + s * 0.2, 0.0) + vec3(r2 - 0.5, 0.0, r3 - 0.5) * s * 0.4;
+      share = 0.95 * smoothstep(0.0, 0.015, t) * pow(max(1.0 - t, 0.0), 0.9);
+      tone = 0.03 + 0.6 * t * (0.6 + 0.6 * r2);
     } else {
       s = how.y * (0.9 + 0.8 * t) * (0.7 + 0.7 * r1);
       at += vec3(r2 - 0.5, 0.0, r3 - 0.5) * how.y * 3.6 + vec3(uWind.x, 0.0, uWind.y) * (t - 0.5) * 60.0 + vec3(0.0, how.x * (0.2 + r1), 0.0);
@@ -75,15 +75,15 @@ void main() {
     float age = uTime - shell.w, big = uSize[i], r1 = hash(seed + shell.w), r2 = hash(seed * 1.7 + shell.w + 3.0), r3 = hash(seed * 2.3 + shell.w + 7.0), a = r1 * 6.2832;
     at = shell.xyz;
     if (aHow.y < 1.5) { // a clod: thrown up in a narrow fan, down again as it was thrown
-      float out_ = r2 * r2, v = (24.0 + 34.0 * r3) * sqrt(big), delay = 0.02 * r2;
-      vec3 vel = vec3(cos(a) * out_ * 15.0 * big, v * (1.0 - 0.3 * out_), sin(a) * out_ * 15.0 * big);
+      float out_ = r2 * r2, v = (22.0 + 40.0 * r3) * sqrt(big), delay = 0.02 * r2;
+      vec3 vel = vec3(cos(a) * out_ * 19.0 * big, v * (1.0 - 0.3 * out_), sin(a) * out_ * 19.0 * big);
       float t = max(0.0, age - delay);
       at += vel * t - vec3(0.0, 15.0 * t * t, 0.0);
       vec3 now = vel - vec3(0.0, 30.0 * t, 0.0);
       up = normalize(now + vec3(0.0, 0.001, 0.0));
       right = normalize(cross(up, cameraPosition - at));
-      float s = (0.7 + 1.7 * hash(seed + 11.0)) * big;
-      size = vec2(s, s * (1.0 + 4.5 * exp(-t * 2.6)));
+      float large = hash(seed + 11.0), s = (0.35 + 1.1 * large * large) * big;
+      size = vec2(s, s * (1.0 + 9.0 * exp(-t * 2.2)));
       share = step(0.0, age) * step(shell.y - 1.0, at.y) * (1.0 - smoothstep(2.6, 3.6, t));
       tone = 0.35 * r3;
     } else if (aHow.y < 2.5) {
@@ -100,7 +100,7 @@ void main() {
     }
   }
   float far = distance(at, cameraPosition);
-  if (aHow.y < 0.5 || (aHow.y > 1.5 && aHow.y < 2.5)) share *= smoothstep(12.0, 70.0, far); // flown into, it does not blind you
+  if (aHow.y < 2.5) share *= aHow.y > 0.5 && aHow.y < 1.5 ? smoothstep(8.0, 40.0, far) : smoothstep(12.0, 70.0, far); // flown into, it does not blind you
   at += right * p.x * size.x + up * p.y * size.y;
   vWorld = at;
   vDo = vec4(aHow.y, share, tone, 0.5 + 0.5 * dot(uSunDir, right));
@@ -196,7 +196,7 @@ export function createWarAround(sim, root, { sheet, air }) {
 
   // Smoke and shells.
   const list = [];
-  for (let c = 0; c < COLUMNS; c++) for (let i = 0; i < PUFFS; i++) list.push([c, 0, (i + 0.6 * r.next()) / PUFFS, r.range(0, 90)]);
+  for (let c = 0; c < COLUMNS; c++) for (let i = 0; i < PUFFS; i++) list.push([c, 0, (i + 0.35 * r.next()) / PUFFS, r.range(0, 90)]);
   for (let s = 0; s < SHELLS; s++) {
     for (let i = 0; i < DUSTS; i++) list.push([s, 2, i / DUSTS, r.range(0, 90)]);
     for (let i = 0; i < CLODS; i++) list.push([s, 1, i / CLODS, r.range(0, 90)]);
@@ -206,7 +206,7 @@ export function createWarAround(sim, root, { sheet, air }) {
     uTime: { value: 0 }, uSheet: { value: sheet }, uWind: { value: new THREE.Vector2(Math.cos(sim.terrain.plan.wind), Math.sin(sim.terrain.plan.wind)) },
     uFoot: { value: line.columns.map(() => new THREE.Vector4()) }, uStands: { value: line.columns.map(() => new THREE.Vector4()) },
     uShell: { value: Array.from({ length: SHELLS }, () => new THREE.Vector4(0, -1e4, 0, -1e3)) }, uSize: { value: new Array(SHELLS).fill(1) },
-    uSoot: { value: new THREE.Color(0x1c1816) }, uDust: { value: new THREE.Color(0x8a7058) },
+    uSoot: { value: new THREE.Color(0x1a1513) }, uDust: { value: new THREE.Color(0x8f6a4c) },
     uSunDir: air.uSunDir, uZenith: air.uZenith, uHorizon: air.uHorizon,
   };
   add(new THREE.Mesh(quads(list), new THREE.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms, ...over })), 'war smoke', -1);
@@ -237,6 +237,11 @@ export function createWarAround(sim, root, { sheet, air }) {
     }
     spots.addUpdateRange(3 * s * corners, 3 * corners);
     spots.needsUpdate = true;
+  }
+
+  for (let i = 0; i < SCARS * 0.6; i++) { // (they have been at it a while)
+    const h = line.heavy[i % line.heavy.length], u = h.u + r.range(-90, 90), v = h.v + r.range(-55, 55);
+    scar(field.at.x(u, v), field.at.z(u, v), r.range(0.8, 1.5));
   }
 
   // The light over each vehicle, gun and bunker: whose it is, from as far as you fly.
