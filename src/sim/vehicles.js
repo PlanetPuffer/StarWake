@@ -37,6 +37,7 @@ const AHEAD = 20, BEHIND = 8, BESIDE = 13, SWINGS_OUT = 1, ASKEW = 4; // units: 
 const SHORT = [24, 48];    // the first tank of a squad stops this far short of a section that stands, the second behind it: the two have no room side by side where they go through
 const SLOW = 0.5;          // of its speed, while a tank past the wall has what it came for in its sights
 const GOES_IN = [5, 15];   // …and where one that turns to another way joins its lane: so many places before the wall, whichever is nearest: on it past whoever has stopped beside it
+const TURNS = Object.freeze({ on: 40, by: 15 }); // a tank turns to another way in only with nobody within `by` of the first `on` units of it: else it swings into the one beside it
 export const JOINS = 6;    // the place on its lane where one just set down joins it…
 const ONWARD = 3;          // …or, driven out of a dropship, so many places past the nearest to where that leaves it
 const PLACES = [0, 2, 1];  // a squad's places in a dropship, where three stand abreast in it: its siege gun or flak tank between its tanks
@@ -74,13 +75,13 @@ const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 /**
  * The vehicles of one attack: `list`, those alive, and what they do. `world`: `{ sim, drawn(kind) (one's `{ plan, paint }`), vehicle(hull, x, z, yaw, plan, paint) (one made), arms: { shell, light, lob,
  * flak } (a shot of `ship`'s from `from` the way `dir`, or in the time `flies`, by its numbers `st`) and `lead(from, mark, st, out)` (the way to where `mark` will be), clear(from, to, except) (whether nothing that stands
- * or the ground is between) }`, `rng` the fight's stream; `stalkers`: which loads, by their number, are one of those alone.
+ * or the ground is between) }`, `rng` the fight's stream; `stalkers`: which loads, by their number, are one of those alone; `squad(n)`: the three of any other.
  * `ground`, what they fight on: `ways`, `[{ from (the landing ground's id), points: [[x, z]], breach }]`; `lane(w, kind, i)`, the lane a `kind` drives of way number `w`, `i` of its squad: `{ way, points: [{ x, z }], breach (the
  * place on it where something may close it), hold (…where one that stays outside stops), left (leftOf's), rank (the same along the way's middle: of two on lanes beside each other, who is ahead) }`; `closes(way)`, what stands
  * across the way now, or null; `route(ax, az, bx, bz)`, the corners of the open ground's way from a to b, or null; `tall(x, z)`, whether what stands there is too high for a stalker to fall past; `marks`, `[{ e, kind }]`, all there is to shoot at, `kind` 'gun' for what may hit back; `jobOf(kind, n)`, the kinds of mark one of squad `n` makes for, in turn; `atGoal`, the same for one at the end of
  * its lane, the first what stands there, seen through any smoke; `reached(ship)`: one fires from there.
  */
-export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }, { ground: { ways, lane: laneFor, closes, route, tall, marks, jobOf, atGoal, reached }, rng, stalkers = new Set() }) {
+export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }, { ground: { ways, lane: laneFor, closes, route, tall, marks, jobOf, atGoal, reached }, rng, stalkers = new Set(), squad: threeOf = squadOf }) {
   const list = [];
   let squads = 0;
   const ground = (x, z) => sim.terrain.surfaceAt(x, z);
@@ -98,14 +99,14 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   /** The next squad (or a stalker alone), planned to ride down in a dropship: `{ n, all: [{ kind, plan, paint }] }`, `n` which it is. */
   function load(stalker = nextStalks()) {
     const n = squads++;
-    return { n, all: (stalker ? ['stalker'] : squadOf(n)).map((kind) => ({ kind, ...drawn(kind) })) };
+    return { n, all: (stalker ? ['stalker'] : threeOf(n)).map((kind) => ({ kind, ...drawn(kind) })) };
   }
   /** One of `load`'s made, at the start of its `lane`: the `i`th of squad `n`, to go by the first `exits` places out of dropship `from`. */
   function made({ kind, plan, paint }, lane, { n, i = 0, from = null, exits = 0 }) {
     const [a, b] = lane.points, yaw = Math.atan2(a.x - b.x, a.z - b.z), st = VEHICLES[kind], ship = vehicle(st.hull, a.x, a.z, yaw, plan, paint);
     // `hitBy`: the id of who last hit it; for how it is drawn: `out` (0 packed to 1), `charge` (0 to 1) and the `shots` its main gun has fired.
     Object.assign(ship.ai, { hitBy: -1, out: 0, charge: 0, shots: 0 });
-    const v = { ship, kind, st, lane, next: 1, job: jobOf(kind, n), counts: kind === 'stalker' ? COUNTS : 1, main: plan.pivots[0].guns.length, yaw, high: ship.flight.position.y - ground(a.x, a.z), look: rng.range(0, LOOK), wait: rng.range(0.5, 2), light: rng.range(0, 1), at: new Vector3(), near: null, mark: null, late: 0, lights: false, aim: null, turned: null, until: 0, lit: 0, shots: 0, i, waits: false, stands: false, from, exits, up: a.up ?? 0, tip: 0 };
+    const v = { ship, kind, st, squad: n, lane, next: 1, job: jobOf(kind, n), counts: kind === 'stalker' ? COUNTS : 1, main: plan.pivots[0].guns.length, yaw, high: ship.flight.position.y - ground(a.x, a.z), look: rng.range(0, LOOK), wait: rng.range(0.5, 2), light: rng.range(0, 1), at: new Vector3(), near: null, mark: null, late: 0, lights: false, aim: null, turned: null, until: 0, lit: 0, shots: 0, i, waits: false, stands: false, from, exits, up: a.up ?? 0, tip: 0 };
     ship.flight.position.y += v.up;
     if (kind === 'stalker') walkers.fit(v);
     return v;
@@ -195,13 +196,22 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     });
   }
 
+  /** Whether another stands where `v` would start towards `to`. */
+  function taken(v, to) {
+    const p = v.ship.flight.position, wx = to.x - p.x, wz = to.z - p.z, long = hypot2(wx, wz) || 1, go = Math.min(long, TURNS.on);
+    return list.some((o) => {
+      if (o === v || !o.ship.alive) return false;
+      const q = o.ship.flight.position, dx = q.x - p.x, dz = q.z - p.z, on = Math.max(0, Math.min(go, (dx * wx + dz * wz) / long));
+      return hypot2(dx - (wx / long) * on, dz - (wz / long) * on) < TURNS.by;
+    });
+  }
   /** Before it has come to its wall, a way in that is open and nearer than its own is taken instead, by the open ground between. */
   function reroute(v) {
     if (v.kind !== 'tank' || v.gone || toWall(v) < SHORT[v.i] || !whole(v.lane)) return;
     const p = v.ship.flight.position;
     let best = null, least = toWall(v);
     ways.forEach((way, w) => {
-      if (closes(way)) return;
+      if (closes(way) || list.some((o) => o.squad !== v.squad && o.ship.alive && o.kind === 'tank' && o.lane.way === way)) return; // (where another squad's go in there is no room for more)
       const [x, z] = way.points[way.breach - 1], d = hypot2(x - p.x, z - p.z);
       if (d < least) [best, least] = [w, d];
     });
@@ -210,7 +220,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     let first = lane.breach - GOES_IN[1];
     for (let i = first + 1; i <= lane.breach - GOES_IN[0]; i++) if (far(i) < far(first)) first = i;
     const to = lane.points[first], by = route(p.x, p.z, to.x, to.z);
-    if (!by) return;
+    if (!by || taken(v, by[1] ?? to)) return; // (one corner alone: it is on the square it goes to)
     v.lane = joined([{ x: p.x, z: p.z }, ...by.slice(1)], lane, first); // (the way's first corner is the square it stands on, and may lie behind it)
     v.next = 1;
     v.gone = true; // once is enough

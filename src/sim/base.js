@@ -14,8 +14,10 @@ import { SIDES } from './sides.js';
 export const BASE_NAME = 'Cairn';
 /** Take-offs flown while the comms still say how. */
 export const TAUGHT = 3;
-/** Sectors to fly, after an attack or the tower's fall, before another may come. */
-export const QUIET = 6;
+/** Sectors to fly, after the tower's fall, before another attack may come; after an attack that was held, or skipped, only so many. */
+export const QUIET = 6, BETWEEN = 2;
+/** The sizes of attack (see baseattack.js SIZES), the least first. */
+export const ATTACKS = Object.freeze(['raid', 'assault', 'siege']);
 
 /** What each defence costs at first. */
 export const DEFENCES = Object.freeze({ flak: 300, fieldgun: 400, popup: 500, pointdef: 500, smokegun: 500, mortar: 600, repairrig: 800, rocketcarrier: 900, battery: 900, flakbattery: 1000, beamtower: 1400, generator: 3000 });
@@ -63,7 +65,7 @@ const LOT_IDS = LOTS.map(({ id }) => id), SECTION_IDS = SECTIONS.map(({ id }) =>
 const given = () => ({ s1: { id: 'flak', level: 1, free: true }, s3: { id: 'flak', level: 1, free: true } });
 
 /** The base every pilot starts with. */
-export const newBase = () => ({ spots: given(), lots: {}, walls: {}, store: [], ships: [], tower: {}, quiet: 0, yard: { cleared: 0, next: null }, fell: null, starts: 0 });
+export const newBase = () => ({ spots: given(), lots: {}, walls: {}, store: [], ships: [], tower: {}, quiet: 0, last: null, yard: { cleared: 0, next: null }, fell: null, starts: 0 });
 
 // ---------- what is there ----------
 
@@ -457,6 +459,7 @@ export function mergeBase(saved) {
   }
   if (levelIn(src.tower?.level, 2)) base.tower = src.tower.broken ? { level: src.tower.level, broken: 'fell' } : { level: src.tower.level };
   base.quiet = count(src.quiet, QUIET);
+  base.last = ATTACKS.includes(src.last) ? src.last : null;
   base.fell = base.quiet > 0 && Object.hasOwn(SIDES, src.fell) ? src.fell : null;
   const next = src.yard?.next;
   base.yard = { cleared: count(src.yard?.cleared), next: typeof next === 'string' && placeOf(next) && thingAt(base, next)?.broken ? next : null };

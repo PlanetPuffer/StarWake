@@ -3838,7 +3838,7 @@ const FAR_VOLLEY = (sky, quality = 'high') => [
 /** A run in sector `sector` (7 where none is asked) with a usual base, its Radar station II, at the warp with an attack on it offered. */
 const ATTACKED = (side, sector) => [
   { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 },
-  { call: `(() => { const p = starwake.progress; p.credits = 6200; Object.assign(p.base, {
+  { call: `(() => { const p = starwake.progress; p.credits = 6200; Object.assign(p.base, { last: 'raid',
     lots: { l1: { id: 'homes', level: 2 }, l2: { id: 'power', level: 1 }, l3: { id: 'workshop', level: 1 }, l4: { id: 'radar', level: 2 } }, walls: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, { level: n % 2 + 1 }])),
     spots: { ...p.base.spots, i1: { id: 'generator', level: 1 }, i2: { id: 'mortar', level: 1 }, i5: { id: 'battery', level: 2 }, w2: { id: 'fieldgun', level: 1 }, w4: { id: 'beamtower', level: 1 }, w7: { id: 'fieldgun', level: 1 }, o1: { id: 'popup', level: 1 } } }); return 'ok'; })()` },
   ...launchFromDock(sector > 1 ? sector : 7), ...invincible,
@@ -5526,7 +5526,7 @@ export const SCENARIOS = {
       ];
       return [
         { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 },
-        { call: `(() => { const p = starwake.progress, gun = { id: 'fieldgun', level: 1 }, broken = true; p.credits = 260; Object.assign(p.base, {
+        { call: `(() => { const p = starwake.progress, gun = { id: 'fieldgun', level: 1 }, broken = true; p.credits = 260; Object.assign(p.base, { last: 'raid',
           lots: { l1: { id: 'homes', level: 2, broken }, l2: { id: 'builders', level: 1 }, l4: { id: 'gunnery', level: 1 }, l6: { id: 'beacon', level: 1, broken } }, walls: { 1: { level: 1, broken }, 2: { level: 2 }, 3: { level: 1 }, 8: { level: 1 } }, tower: { level: 3 },
           spots: { ...p.base.spots, i2: { id: 'mortar', level: 1 }, i5: { id: 'battery', level: 2 }, w2: gun, w3: gun, o1: { id: 'popup', level: 2, broken }, o3: { id: 'mortar', level: 1 }, s2: { id: 'flak', level: 1 } } }); return 'ok'; })()` },
         { click: '.dock-tab[data-tab="cairn"]' }, { wait: 300 }, { shot: '1-map' }, tap('.bm-at[data-at="l6"]'),
