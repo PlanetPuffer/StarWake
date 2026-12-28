@@ -52,12 +52,15 @@ function flies() {
 const seat = (words, boss, seconds) => ({ words, seconds, seat: true, set: open(boss), fly: flies });
 /** A chase of the road's film from as far behind you as it starts. */
 const closing = (name, k, seconds, words) => ({ ...ROAD[name], words, seconds, set: () => { ROAD[name].set(); sim.starwake.road.again.gap = AGAIN.behind[k] - 1; } });
+/** Over your violet self\u2019s shoulder as it comes, you beyond it: clear of the Starwake, which crosses before a camera beside you. */
+const shoulder = () => { const g = sim.starwake.road.again; return g.position.clone().add(v(-7, 7, 26).applyQuaternion(g.quaternion)); };
+const beyond = () => sim.starwake.road.again.position.clone().lerp(f.position, 0.7);
 export const SCENES = {
-  organ: seat('Its stars close, and are a window: the Organ', 'organ', 6.6),
-  aside: { words: 'From aside: out from before it', seconds: 4.4, rigid: true, hud: false, eye: () => (held ??= { at: w.at.clone(), q: w.facing.clone() }).at.clone().add(v(330, 120, 260).applyQuaternion(held.q)), at: () => held.at.clone().add(v(10, 0, 110).applyQuaternion(held.q)), set: open('organ', 2.75), fly: flies },
+  organ: seat('Its stars close, and are a window: the Organ', 'organ', 4.8),
+  aside: { words: 'From aside: out from before it', seconds: 3.8, rigid: true, hud: false, eye: () => (held ??= { at: w.at.clone(), q: w.facing.clone() }).at.clone().add(v(330, 120, 260).applyQuaternion(held.q)), at: () => held.at.clone().add(v(10, 0, 110).applyQuaternion(held.q)), set: open('organ', 2.75), fly: flies },
   maelstrom: seat('The Maelstrom: between its lines, and stay', 'maelstrom', 6.8),
-  dreadnought: seat('The Dreadnought: toward its bow', 'dreadnought', 7.8),
+  dreadnought: seat('The Dreadnought: toward its bow', 'dreadnought', 6.1),
   again: closing('again', 0, 5.4, 'You, again: you hear it close in'),
-  twice: closing('twice', 1, 4.6, 'nearer, and quicker'),
+  twice: { ...closing('twice', 1, 4.0, 'nearer, and quicker'), rigid: true, eye: shoulder, at: beyond },
   thrice: closing('thrice', 2, 4.2, 'and from your seat'),
 };
