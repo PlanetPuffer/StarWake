@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { PerspectiveCamera, Vector3 } from 'three';
 import { begin } from '../src/sim/devilfishmind.js';
 import { forwardOf } from '../src/sim/flight.js';
+import { projectToScreen } from '../src/ui/aim.js';
 import { createHud } from '../src/ui/hud.js';
 import { flyBoss } from './bossquarrykit.js';
 import { DT, controls } from './simkit.js';
@@ -19,9 +20,9 @@ const SHAPES = Object.keys(RAY).filter((what) => RAY[what].holds);
 /** The share of `attacks` whose sign, and it with it, is on the screen within half a second of its beginning. */
 const begins = (attacks) => attacks.filter((a) => a.tell.slice(0, 10).some((s) => s.body >= READS.body && s.sign >= READS.sign)).length / attacks.length;
 
-/** All its attacks at `hands` in a fight held in `stage`. */
-function fought(stage, hands, seed) {
-  const eye = seenBy();
+/** All its attacks at `hands` in a fight held in `stage` (`marked`: seenBy's). */
+function fought(stage, hands, seed, marked) {
+  const eye = seenBy(marked);
   flyBoss({ boss: 'devilfish', number: 10, wing: 0, mates: 0, tier: 'regular', hands, seed, roster: seed, seconds: 75, level: 5, watch(sim) {
     const b = sim.boss;
     if (b?.alive) [b.phase, b.dmg.hull] = [stage, b.dmg.hullMax * [1, 0.55, 0.25][stage - 1]];
@@ -44,36 +45,50 @@ for (const [what, [sign, fire]] of Object.entries(LEAST)) test(`the ${what} read
   assert.ok(does.reads >= fire, `${(100 * does.reads).toFixed(0)}% of its fire (at least ${100 * fire}), ${does.off.toFixed(0)} off`);
 });
 
-test('as its horns come again, whoever got out of them the last time is told the whole of the sign: it is on the screen, or its arrow blinks at the edge', () => {
-  const again = ['average', 'good'].flatMap((hands) => [1, 2, 3, 4, 5, 6].flatMap((seed) => fought(1, heeder(hands), seed))).filter((a) => a.what === 'horns' && a.again && a.tell.length);
-  assert.ok(again.length >= 20, `${again.length} of them came`);
-  assert.ok(again.every((a) => a.again <= 2), 'twice at most');
-  assert.equal(again.filter((a) => a.tell.every((s) => s.told)).length, again.length);
-});
-
-test('its arrow at the edge of the screen blinks while it winds up at you, however far off, and not at a wingman nor before or after', async () => {
+/** The game's own HUD: `blinks(sim, camera)` draws a frame of it: whether an arrow of the boss's blinks in it, on the side it is on. */
+async function drawnHud() {
   const { installDom } = await import('./domkit.js');
   installDom();
   document.body.toggleAttribute = () => {};
   Object.assign(globalThis.window, { innerWidth: 1280, innerHeight: 720 });
-  const { sim, boss } = ray({ stage: 1 }), f = sim.player.flight, root = document.createElement('div'), hud = createHud(root), camera = new PerspectiveCamera(70, 1280 / 720, 0.1, 1e6);
+  const root = document.createElement('div'), hud = createHud(root), view = { poseOf: (x) => x.flight };
+  return (sim, camera) => {
+    hud.update(sim, view, camera, 60, 1 / 60, { locked: true, cursor: { x: 0, y: 0 }, steerArmed: true }, { lock: null, incoming: [], tell: null, seconds: 0 });
+    const [arrow] = root.querySelectorAll('.arrow-tail').filter((e) => e.classList.contains('arrow-boss') && e.style.display !== 'none');
+    if (!arrow) return false;
+    const s = projectToScreen(sim.boss.flight.position, camera, 1280, 720), [x, y] = arrow.getAttribute('transform').match(/-?[\d.]+/g).map(Number);
+    return ((s.x - 640) * (x - 640) + (s.y - 360) * (y - 360)) * (s.inFront ? 1 : -1) > 0;
+  };
+}
+
+test('as its horns come again at whoever got out of them, the whole of the sign is seen: it is on the screen, or its arrow blinks at the edge on its side', async () => {
+  const again = [];
+  for (const hands of ['average', 'good']) for (let seed = 1; seed <= 6; seed++) again.push(...fought(1, heeder(hands), seed, await drawnHud()).filter((a) => a.what === 'horns' && a.again && a.tell.length));
+  assert.ok(again.length >= 20, `${again.length} of them came`);
+  assert.ok(again.every((a) => a.again <= 2), 'twice at most');
+  const looks = again.flatMap((a) => a.tell);
+  assert.ok(looks.filter((s) => !s.there).length > looks.length / 2, 'mostly it is out of view');
+  assert.deepEqual(looks.filter((s) => s.there === s.mark), [], 'on the screen, or marked');
+});
+
+test('its arrow at the edge of the screen blinks while it winds up at you, however far off, and not at a wingman nor before or after', async () => {
+  const { sim, boss } = ray({ stage: 1 }), f = sim.player.flight, blinking = await drawnHud(), camera = new PerspectiveCamera(70, 1280 / 720, 0.1, 1e6);
   sim.step(DT, controls(sim)); // its draws come with its first step
-  const act = begin(boss, 'horns', sim.player, 1), view = { poseOf: (x) => x.flight };
+  const act = begin(boss, 'horns', sim.player, 1);
   const blinks = (mode, off, who = sim.player) => {
     Object.assign(act, { mode, who });
-    boss.flight.position.copy(f.position).addScaledVector(forwardOf(f.quaternion, new Vector3()), off);
+    boss.flight.position.copy(f.position).addScaledVector(forwardOf(f.quaternion, new Vector3()), off).y += 20;
     camera.position.copy(f.position);
     camera.quaternion.copy(f.quaternion);
     camera.updateMatrixWorld(true);
-    hud.update(sim, view, camera, 60, 1 / 60, { locked: true, cursor: { x: 0, y: 0 }, steerArmed: true }, { lock: null, incoming: [], tell: null, seconds: 0 });
-    return root.querySelectorAll('.arrow-tail').filter((e) => e.style.display !== 'none').length;
+    return blinking(sim, camera);
   };
-  assert.equal(blinks('set', -150), 0, 'before its sign');
-  assert.equal(blinks('tell', -150), 1);
-  assert.equal(blinks('tell', -1200), 1, 'far off');
-  assert.equal(blinks('do', -150), 0, 'its sign over');
-  assert.equal(blinks('tell', 300), 0, 'on the screen');
-  assert.equal(blinks('tell', -150, { wing: true, flight: f, alive: true }), 0, 'at a wingman');
+  assert.equal(blinks('set', -150), false, 'before its sign');
+  assert.equal(blinks('tell', -150), true);
+  assert.equal(blinks('tell', -1200), true, 'far off');
+  assert.equal(blinks('do', -150), false, 'its sign over');
+  assert.equal(blinks('tell', 300), false, 'on the screen');
+  assert.equal(blinks('tell', -150, { wing: true, flight: f, alive: true }), false, 'at a wingman');
 });
 
 test("in a nebula's gas, where you see but so far, it stands off nearer for them", () => {

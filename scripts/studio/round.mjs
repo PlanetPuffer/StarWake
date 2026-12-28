@@ -242,7 +242,7 @@ async function main([file, out, flag]) {
     console.log(`${sheet}  (${wide}x${height}, ${(size / 1e6).toFixed(2)} MB, took ${Math.round((Date.now() - started) / 1000)} s)`);
     for (const [name, rows] of Object.entries((!stills && ROUND.alone) || {})) {
       const { cells, height } = laidOut({ rows, wide }, MODELS), file = join(dir, `${title}-${name}.jpg`);
-      for (const cell of cells) cell.url = await draw(cell.shot, [cell.w, cell.h]);
+      for (const cell of cells) if (cell.shot) cell.url = await draw(cell.shot, [cell.w, cell.h]);
       await camera.use(name, (_, browser) => within(LIMIT.sheet, 'the picture to be written', writeSheet(browser, file, [wide, height], cells.map(({ shot, ...cell }) => cell), MOST)));
       console.log(file);
     }

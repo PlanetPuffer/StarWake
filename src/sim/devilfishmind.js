@@ -360,7 +360,7 @@ function letGo(ship, act, q, turn, helm) {
   shift(act, 'do');
 }
 
-/** Whether its horns, shut on nobody, open again and come on: whole, and with a snap of this attack's left. */
+/** Whether its horns, shut on nobody, open again and come on: with a snap of this attack's left. */
 const bites = ({ ai }, act) => act.missed + 1 < act.snaps && act.struck.size === 0 && !ai.caught && act.who.alive;
 /** …they do: the whole of its sign from the beginning, its aim taken afresh in it. */
 function biteAgain(ship, sim, act) {

@@ -7,7 +7,6 @@ import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { HANDS, shooter } from './handskit.js';
 import { controls } from './simkit.js';
 import { WAYS_OUT } from './raykit.js';
-import { eyeOf } from './rayseen.js';
 
 const RING_AXIS = new Vector3(0.3, 1, 0.2).normalize(), RING = 320, RING_PULL = 100;
 
@@ -48,22 +47,21 @@ export function follower(sim, boss) {
 
 /** How the hands of handskit.js heed its signs: the share of them they notice, how long that takes them, how long they fly on after it is over, and how far off its way out they fly (radians, at most). */
 const HEEDS = { average: { sees: 0.75, late: 0.6, after: 0.9, strays: 0.6 }, good: { sees: 0.92, late: 0.4, after: 0.9, strays: 0.3 } };
-/** …as `(seed) => (sim) => controls`: they fight it as those do, and take the way out of what they see coming, as a person might and not as the ace does: what has been on their screen, or marked at its edge, since its sign began. */
+/** …as `(seed) => (sim) => controls`: they fight it as those do, and take the way out of what they see coming, as a person might and not as the ace does (all of it can be seen: on the screen, or by its arrow blinking at the edge, devilfishseen.test.js). */
 export const heeder = (hands) => (seed) => {
-  const fly = shooter(HANDS[hands], seed), rng = createRng(seed).fork('heeds'), { sees, late, after, strays } = HEEDS[hands], stray = new Vector3(), eye = eyeOf();
-  let act = null, notes = false, sign = 0, seen = false, way = null, until = 0;
+  const fly = shooter(HANDS[hands], seed), rng = createRng(seed).fork('heeds'), { sees, late, after, strays } = HEEDS[hands], stray = new Vector3();
+  let act = null, notes = false, way = null, until = 0;
   const known = [];
   const flies = (sim) => {
     const { boss, player } = sim, shoots = fly(sim), ai = boss?.role === 'devilfish' && boss.alive ? boss.ai : null;
     if (!ai) return shoots;
     if (ai.caught?.who === player) return { ...shoots, throttle: 1, boost: canBoost(sim) };
-    const now = ai.act, told = eye.told(sim);
+    const now = ai.act;
     if (now && now !== act && now.mode !== 'set' && now.who === player) {
-      [act, notes, seen, known.length] = [now, rng.next() < sees, false, 0];
+      [act, notes, known.length] = [now, rng.next() < sees, 0];
       stray.set(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)).multiplyScalar(Math.tan(strays) / Math.sqrt(3));
     }
-    if (now && now === act) [sign, seen] = [now.missed ?? 0, told || (seen && sign === (now.missed ?? 0))]; // each time its horns come again is a sign of its own
-    if (now && now === act && notes && seen && !(act.what === 'noose' && outOf(ai.noose, player))) known.push([sim.time, WAYS_OUT[act.what](sim, boss, act)?.clone() ?? null]);
+    if (now && now === act && notes && !(act.what === 'noose' && outOf(ai.noose, player))) known.push([sim.time, WAYS_OUT[act.what](sim, boss, act)?.clone() ?? null]);
     while (known.length > 0 && known[0][0] <= sim.time - late) { // what they see they have acted on so long after: that its aim was taken afresh, too
       const [, to] = known.shift();
       if (to) [way, until] = [to.addScaledVector(stray, to.length()), sim.time + (act.what === 'noose' ? 0.1 : after)];

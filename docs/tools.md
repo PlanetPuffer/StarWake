@@ -82,8 +82,8 @@ whole. Each tool's own header says more.
   comes. (Its parts are kept whole and it comes back to back, so it lands more often than in a fight: `devilfishfight --dodge` says that.)
 - `node tests/tools/devilfishminute.mjs [--pilots strafer,ace] [--seeds 18] [--from 1] [--stages 1,2,3]`: what a minute of each of its stages costs
   the scripted pilots of its harness (`tests/devilfishfight.test.js` flies six seeds, which jump about), and how it spends that minute (see that file).
-- `node tests/tools/devilfishseen.mjs [--hands average,good] [--sector 10] [--seeds n] [--stage 3]`: what you see from the seat of each of the
-  Devilfish's attacks, over many fights: whether its sign and its fire read, how far off it is and how much of the screen, for a change to
+- `node tests/tools/devilfishseen.mjs [--hands average,good] [--dodge] [--sector 10] [--seeds n] [--stage 3]`: what you see from the seat of each of the
+  Devilfish's attacks, over many fights: whether its sign and its fire read, how far off it is and how much of the screen, its horns as they come again apart, for a change to
   where, when or how it begins one (see that file).
 - `node tests/tools/swarmfight.mjs [landed|minute|lasts] [--sectors 5,8,12] [--seeds n] [--loadout a,b]`: what each of the
   Swarm's shapes, and a whole minute of it, lands on a pilot who heeds it and one who does not, and how long the fight

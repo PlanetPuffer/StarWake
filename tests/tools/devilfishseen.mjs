@@ -4,7 +4,7 @@
 //
 //   node tests/tools/devilfishseen.mjs [--hands average,good] [--dodge] [--sector 10] [--seeds 6] [--from 1] [--stage 3] [--json]
 //
-// `--dodge`: by hands that take the way out of what they see coming (raypilots.js). `told`: it is on the screen, or the HUD's arrow blinks for it at the edge.
+// `--dodge`: by hands that take the way out of what they see coming (raypilots.js). Its horns' sign as they come again is a row of its own. `on the screen`: the middle of it; out of it the HUD's arrow blinks (devilfishseen.test.js).
 // `--stage`: held in that stage (its hull refilled) for `--seconds` (90); otherwise the fight as it goes.
 import { flyBoss } from '../bossquarrykit.js';
 import { heeder } from '../raypilots.js';
@@ -29,6 +29,6 @@ for (const what of ['ripple', 'drill', 'horns', 'lance', 'whip', 'cross', 'breac
   if (!mine.length) { console.log(`${what}: none`); continue; }
   for (const again of [...new Set(mine.map((a) => a.again))].sort()) {
     const { tell, does } = summed(mine.filter((a) => a.again === again));
-    console.log(`${(again ? `  again ${again}` : what).padEnd(9)}${String(tell.n).padStart(4)}  sign ${say(tell)} | fire ${say(does)} | told of its sign: as it begins ${pc(tell.begins)}, all of it ${pc(tell.told)}`);
+    console.log(`${(again ? `  again ${again}` : what).padEnd(9)}${String(tell.n).padStart(4)}  sign ${say(tell)} | fire ${say(does)} | on the screen as its sign begins ${pc(tell.begins)}, of all of it ${pc(tell.there)}`);
   }
 }

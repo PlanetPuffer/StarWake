@@ -7,7 +7,6 @@ import { BASE_FOV, createChaseRig, updateChaseCamera } from '../src/render/camer
 import { EYE, GUNS, POINT, PORTS, WINGTIP, placeOf } from '../src/gen/warships/devilfishrig.js';
 import { burner } from '../src/sim/devilfishmind.js';
 import { RAY, gunsOf } from '../src/sim/devilfishattacks.js';
-import { arrowRange, windingUp } from '../src/ui/hud.js';
 import { DT } from './simkit.js';
 
 export const ASPECT = 16 / 9;
@@ -53,10 +52,7 @@ function bodyPoints(ship) {
   return list;
 }
 
-/** Whether a pilot at `you` is told of `ship` by the eye as it stands: it is on the screen, or winds up out of view and the HUD's arrow blinks for it (hud.js). */
-const toldOf = (ship, you) => inside(onScreen(_p.copy(ship.flight.position))) || (windingUp(ship) && ship.flight.position.distanceTo(you) < arrowRange(ship));
-
-/** One look at `ship` with attack `act` from the eye as it stands: { off, body, wide, sign, fire (null: none in the air), told: whether it is on the screen, or the HUD's arrow blinks for it at the edge }. */
+/** One look at `ship` with attack `act` from the eye as it stands: { off, body, wide, sign, fire (null: none in the air), there: whether the middle of it is on the screen }. */
 function look(sim, ship, act) {
   const you = sim.player.flight.position, points = bodyPoints(ship);
   let seen = 0;
@@ -75,23 +71,13 @@ function look(sim, ship, act) {
     bolts++;
     if (inside(onScreen(_p.copy(b.pos)))) there++;
   });
-  return { off: ship.flight.position.distanceTo(you), body: seen / points.length, wide: box.isEmpty() ? 0 : box.getSize(_flat).length() / 2, sign: lit, fire: bolts ? there / bolts : null, told: toldOf(ship, you) };
+  return { off: ship.flight.position.distanceTo(you), body: seen / points.length, wide: box.isEmpty() ? 0 : box.getSize(_flat).length() / 2, sign: lit, fire: bolts ? there / bolts : null, there: inside(onScreen(_p.copy(ship.flight.position))) };
 }
 export const reads = (s) => s.body >= READS.body && s.sign >= READS.sign && s.wide >= READS.least && s.wide <= READS.most;
 
-/** The eye of a pilot in a fight: `told(sim)`, once a step, whether they are told of the Devilfish now (toldOf). */
-export function eyeOf() {
-  const rig = createChaseRig();
-  return { told({ player: { flight }, boss }) {
-    updateChaseCamera(camera, rig, flight.position, flight.quaternion, DT, 0, 0);
-    camera.updateMatrixWorld();
-    return toldOf(boss, flight.position);
-  } };
-}
-
 const EVERY = 3; // steps from one look to the next
-/** Watches a fight: `watch(sim)` after each step; `done()`: every attack of its at you, each time its horns come again one of its own: `{ what, again (how many times they had missed), tell: [looks], does: [looks] }`. */
-export function seenBy() {
+/** Watches a fight: `watch(sim)` after each step (`marked(sim, camera)`: asked at each look at its horns' sign as they come again, and kept as `mark`); `done()`: every attack of its at you, each time its horns come again one of its own: `{ what, again (how many times they had missed), tell: [looks], does: [looks] }`. */
+export function seenBy(marked = null) {
   const rig = createChaseRig(), now = new WeakMap(), all = [];
   let k = 0;
   return {
@@ -108,7 +94,9 @@ export function seenBy() {
           now.set(a, { what: a.what, again, tell: [], does: [] });
           all.push(now.get(a));
         }
-        now.get(a)[a.mode === 'tell' ? 'tell' : 'does'].push(look(sim, ship, a));
+        const tells = a.mode === 'tell', seen = look(sim, ship, a);
+        if (marked && tells && again) seen.mark = marked(sim, camera);
+        now.get(a)[tells ? 'tell' : 'does'].push(seen);
       }
     },
     done: () => all,
@@ -116,11 +104,11 @@ export function seenBy() {
 }
 const median = (list, f) => (list.length ? list.map(f).sort((a, b) => a - b)[list.length >> 1] : NaN);
 const mean = (list, f) => (list.length ? list.reduce((n, x) => n + f(x), 0) / list.length : NaN);
-/** Of `attacks` (as `done` has them) of one kind: what is seen of the sign and of the fire, each `{ n, reads (the share of them that read for half the time or more), off and wide (the middle one of all looks), body, sign, fire (shares, their mean), begins and told (the share of them told of as they begin, and all the while) }`. */
+/** Of `attacks` (as `done` has them) of one kind: what is seen of the sign and of the fire, each `{ n, reads (the share of them that read for half the time or more), off and wide (the middle one of all looks), body, sign, fire (shares, their mean), begins (the share of them with the middle of it on the screen as they begin) and there (of all looks) }`. */
 export function summed(attacks) {
   const of = (key) => {
     const list = attacks.map((a) => a[key]).filter((l) => l.length), every = list.flat(), fired = every.filter((s) => s.fire !== null);
-    return { n: list.length, reads: mean(list, (l) => (mean(l, (s) => (reads(s) ? 1 : 0)) >= 0.5 ? 1 : 0)), off: median(every, (s) => s.off), wide: median(every, (s) => s.wide), body: mean(every, (s) => s.body), sign: mean(every, (s) => s.sign), fire: mean(fired, (s) => s.fire), begins: mean(list, (l) => (l[0].told ? 1 : 0)), told: mean(list, (l) => (l.every((s) => s.told) ? 1 : 0)) };
+    return { n: list.length, reads: mean(list, (l) => (mean(l, (s) => (reads(s) ? 1 : 0)) >= 0.5 ? 1 : 0)), off: median(every, (s) => s.off), wide: median(every, (s) => s.wide), body: mean(every, (s) => s.body), sign: mean(every, (s) => s.sign), fire: mean(fired, (s) => s.fire), begins: mean(list, (l) => (l[0].there ? 1 : 0)), there: mean(every, (s) => (s.there ? 1 : 0)) };
   };
   return { tell: of('tell'), does: of('does') };
 }

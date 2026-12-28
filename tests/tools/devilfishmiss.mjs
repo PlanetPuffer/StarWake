@@ -5,7 +5,7 @@
 //
 // A row for each set of figures (none: as they are), hands and stage: how many came at you, how many landed (of those they saw coming, and of those they
 // did not), and as its horns are shut (the shears: as they cross) the middle one of: how far off you were, up or down of it, aside and ahead, in its own frame;
-// the pace you left it up or down at; and of the misses how many were clear of it up or down, aside, too far ahead, or by it already.
+// the pace you left it up or down at (of its horns the first snap; `landed` counts them all); and of the misses how many were clear of it up or down, aside, too far ahead, or by it already.
 import { Quaternion, Vector3 } from 'three';
 import { flyBoss } from '../bossquarrykit.js';
 import { heeder } from '../raypilots.js';
