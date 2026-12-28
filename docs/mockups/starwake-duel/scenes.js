@@ -15,7 +15,7 @@ export const GUNS = [-1, 1].map((s) => [s * 4.35, 0.34, -5]);
 export const poseOf = (path, t, lean = 260) => { const p = path(t), a = sub(p, path(t - 0.08)), b = sub(path(t + 0.08), p), d = unit(add(a, b)), pull = sub(b, a).map((v) => v / 0.0064), l = Math.hypot(d[0], d[2]) || 1; return { at: p, ...heading(d, clamp(((pull[0] * d[2] - pull[2] * d[0]) / l) / lean, -1.3, 1.3)) }; };
 /** Its wake: the two bands it has laid along the places it was, `was(age)`, over `life` seconds. */
 function bands(fx, was, { life = 6, k = 1, hex = GOLD, n = 80, from = 0 } = {}) {
-  for (const s of [-1, 1]) put(fx, 'curtain', { hex, k: 1.25 * k, rows: range(n, (i) => { const age = from + (i / (n - 1)) ** 1.25 * (life - from), o = was(age), wide = 0.35 + 1.15 * clamp(age * 2) + 0.5 * age, fade = (1 - age / life) ** 1.2; return [[-1, 0], [-0.45, 0.75], [0, 0.4], [0.45, 0.75], [1, 0]].map(([e, l]) => [...on(o, [s * 7.6 + e * wide, 0.2 + e * wide * 0.35, 2]), l * fade]); }) });
+  for (const s of [-1, 1]) put(fx, 'curtain', { hex, k: 1.25 * k, wake: hex === GOLD, rows: range(n, (i) => { const age = from + (i / (n - 1)) ** 1.25 * (life - from), o = was(age), wide = 0.35 + 1.15 * clamp(age * 2) + 0.5 * age, fade = (1 - age / life) ** 1.2; return [[-1, 0], [-0.45, 0.75], [0, 0.4], [0.45, 0.75], [1, 0]].map(([e, l]) => [...on(o, [s * 7.6 + e * wide, 0.2 + e * wide * 0.35, 2]), l * fade]); }) });
 }
 /** The Starwake at `o` with gun `gun` on: its engines burning at `burn`. */
 export function starwake(things, fx, o, { gun = 0, burn = 1, shine = 1, ...state } = {}) {
@@ -36,9 +36,9 @@ const snap = (fx, o, age) => { if (age < 0 || age > 0.35) return; const k = 1 - 
 // ---- The wreck ----
 /** A great piece of the Gate at `at`, as long as it lies along `T`, its outside turned to `N`. */
 const lies = (at, T, N) => { const X = new THREE.Vector3(...unit(N)), Y = new THREE.Vector3(...unit(T)), e = new THREE.Euler().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, new THREE.Vector3().crossVectors(X, Y)), 'YXZ'); return { at, yaw: e.y, pitch: e.x, roll: e.z }; };
-const piece = (things, fx, i, at, T, N, t, { scale = 1, glow = 1 } = {}) => { const o = { model: `piece ${i}`, ...lies(at, T, N), scale }; things.push(o); if (glow) for (let q = 0; q < 5; q++) { const p = on(o, [30 * hash(q, i) * scale, (q - 2) * 120 * scale, 0]); put(fx, 'glow', [p, 70 * scale, 0xff5030, 0.16 * glow * (0.6 + 0.4 * Math.sin(t * 2 + q * 2 + i))]); } return o; };
+export const piece = (things, fx, i, at, T, N, t, { scale = 1, glow = 1 } = {}) => { const o = { model: `piece ${i}`, ...lies(at, T, N), scale }; things.push(o); if (glow) for (let q = 0; q < 5; q++) { const p = on(o, [30 * hash(q, i) * scale, (q - 2) * 120 * scale, 0]); put(fx, 'glow', [p, 70 * scale, 0xff5030, 0.16 * glow * (0.6 + 0.4 * Math.sin(t * 2 + q * 2 + i))]); } return o; };
 /** Bits of the wreck adrift and embers, about `c`. */
-const litter = (fx, c, t, n = 120, wide = 900) => { for (let i = 0; i < n; i++) { const p = add(c, [hash(i, 1) - 0.5, hash(i, 2) - 0.5, hash(i, 3) - 0.5], wide); put(fx, 'ember', [add(p, [hash(i, 4) - 0.5, hash(i, 5) - 0.5, hash(i, 6) - 0.5], 22 * t), 0.7 + 1.6 * hash(i, 7), i % 4 ? RUST : GOLD, 0.35 + 0.8 * Math.max(0, Math.sin(t * 3 + i))]); } };
+export const litter = (fx, c, t, n = 120, wide = 900) => { for (let i = 0; i < n; i++) { const p = add(c, [hash(i, 1) - 0.5, hash(i, 2) - 0.5, hash(i, 3) - 0.5], wide); put(fx, 'ember', [add(p, [hash(i, 4) - 0.5, hash(i, 5) - 0.5, hash(i, 6) - 0.5], 22 * t), 0.7 + 1.6 * hash(i, 7), i % 4 ? RUST : GOLD, 0.35 + 0.8 * Math.max(0, Math.sin(t * 3 + i))]); } };
 const farWreck = (things, fx, t) => { piece(things, fx, 1, [-560, 190, -1050], [0.7, 1, 0.2], [0.8, -0.4, 0.4], t); piece(things, fx, 0, [620, -260, -1250], [1, 0.35, 0.3], [0.2, 1, 0.2], t); };
 
 // ---- The jump ----

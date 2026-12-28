@@ -39,6 +39,7 @@
 //
 // A picture in `rows` or `alone` may name its own `place` ('space' or a biome) where it is not the round's, and is drawn with the others there; not in a round on Cairn, and a scene to film may not.
 // `wide`: a sheet of rows as wide as that (pixels), not 1400; `alone` ({ name: rows }) are pictures of their own beside it, `<design>-<name>.jpg`.
+// `megabytes`: what the film may come to, if less than the usual 18.5.
 // `eye` and `look` are places in the model's own drawing (a scene's eye goes from one to the other, and its look if it has two); `things` ([{ model, at }])
 // in place of `model` stands several, at one scale (a scene's may fly instead of `at`: `path`, [[second, place, { yaw, pitch, roll }], ...], there only from its first second to its last); a shot with `outline: true` is their shape alone,
 // black on a pale sky, and one with `picture` (a JPEG's path, cut to the cell's shape already) is that picture; a row's `font` is how large its labels are, a shot's its own; `keys` are the states it moves through, by the second. What a model's `load`
@@ -263,7 +264,7 @@ async function main([file, out, flag]) {
       const scenes = ROUND.scenes ?? ROUND.choices.flatMap((c) => c.models.map((m) => ({ ...m, title: c.title, poses: posesFor(design, m.model).filter((p) => !p.model) })));
       const seconds = scenes.reduce((sum, s) => sum + (s.seconds ?? lasts(s.poses)), 0);
       part = join(dir, `.${title}.mp4`);
-      writer = reel(part, rateFor(seconds));
+      writer = reel(part, rateFor(seconds, ROUND.megabytes));
       for (const s of scenes) {
         const long = s.seconds ?? lasts(s.poses);
         for (let k = 0; k < Math.round(long * FPS); k++) {

@@ -27,7 +27,7 @@ function through(object) {
 }
 const behind = (name, make, pose) => ({ name, origin: true, unit: 1, pieces: { all: { object: () => { const g = new THREE.Group(), it = make(); g.add(through(it.object), ...(it.more ?? []).map(through)); g.userData.it = it; return g; } } }, pose(state, { all }) { pose?.(state, all.children[0].userData.it); } });
 
-/** What is seen through the window: another sky, `hex`, with a cloud in it. State: `c`, `r`, `hex`. */
+/** What is seen through the window: another sky, `hex`, with a cloud in it. State: `c`, `r`, `hex`, `turn` about the upright. */
 const WINDOW = {
   name: 'window', origin: true, unit: 1,
   pieces: { all: { object() {
@@ -36,7 +36,7 @@ const WINDOW = {
       fragmentShader: `${NOISE_GLSL} uniform vec3 hex; uniform float k; varying vec2 vP; void main() { float r = length(vP), cloud = 0.5 + 0.7 * fbm(vec3(vP * 2.2, 3.0), 4), edge = pow(r, 6.0); gl_FragColor = vec4(hex * (0.1 + 0.62 * max(cloud, 0.0) * (1.0 - 0.6 * r) + 0.9 * edge) * k, 1.0); gl_FragDepth = 0.999999; }` }));
     m.frustumCulled = false; m.renderOrder = -0.4; hole = m; return m; // (over the dark, under all else; as far off as can be, so that the boss stands before it)
   } } },
-  pose({ c = [0, 0, 0], r = 1, hex = 0x803020, k = 1 }, { all }) { const m = all.children[0]; m.position.fromArray(c); m.scale.setScalar(Math.max(r, 0.01)); m.material.uniforms.hex.value.set(hex); m.material.uniforms.k.value = k; WIN.uWinR.value = r; },
+  pose({ c = [0, 0, 0], r = 1, hex = 0x803020, k = 1, turn = 0 }, { all }) { const m = all.children[0]; m.position.fromArray(c); m.rotation.y = turn; WIN.uWinN.value.set(Math.sin(turn), 0, Math.cos(turn)); m.scale.setScalar(Math.max(r, 0.01)); m.material.uniforms.hex.value.set(hex); m.material.uniforms.k.value = k; WIN.uWinR.value = r; },
 };
 const VIOLET = { body: 0x9468d8, accent: 0xe0c4ff, patch: 0x321560, glow: 0xe0a0ff, dark: 0x150826, rim: 0xd070ff };
 export const MODELS = [
