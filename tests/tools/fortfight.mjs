@@ -2,12 +2,12 @@
 // a safe spot round it:
 //
 //   node tests/tools/fortfight.mjs [--who never,average,good] [--sectors 5,8,12] [--fights 24] [--from 0] [--ships wayfarer,gunship]
-//     [--guns pulse,rail] [--launchers seeker,lance] [--plan fans,guns] [--seconds 400] [--by] [--hits 1.4] [--wing] [--jobs 4] [--set flak.damage=30,missiles.rest=4]
+//     [--guns pulse,rail] [--launchers seeker,lance] [--plan fans,guns] [--seconds 400] [--by] [--hits 1.4] [--wing 2] [--jobs 4] [--set flak.damage=30,missiles.rest=4]
 //   node tests/tools/fortfight.mjs --spots [--sectors 5] [--gone 1] [--blind] [--sky 0]
 //
 // As tools/walkerfight.mjs: the first flies scripted pilots at it (tests/fortkit.js) and prints, a line for each kind of pilot, plan, ship, gun and
 // sector, the share they won, died in, and neither within `--seconds`; the middle win's lowest shield and hull; the middle fight's seconds.
-// `--plan`: `fans`, two of them and its core, or `guns`, those of its guns that are nearer first. `--set`: numbers of its attacks tried in place of the table's; `--jobs`: over so many processes; `--hits`: its damage's scale.
+// `--plan`: `fans`, two of them and its core, or `guns`, those of its guns that are nearer first. `--set`: numbers of its attacks tried in place of the table's; `--jobs`: over so many processes; `--hits`: its damage's scale; `--wing`: so many wingmen with you.
 // `--by`: what a fight cost them by the fortress and by crashes. `--spots`: what a ship circling at each of 40 places loses in a minute, going with it, in whole
 // shields and hulls; `--gone`: with so many of its fans shot out, `--blind` all its guns. Long sets go on GitHub (scripts/remote.mjs).
 import { spawn } from 'node:child_process';
@@ -52,7 +52,7 @@ else if (has('spots')) {
   const fights = Number(opt('fights', 24)), from = Number(opt('from', 0));
   console.log('pilot    plan   ship         gun          sector   won  died  open   lowest  seconds');
   for (const who of list('who', 'never,average,good')) for (const plan of list('plan', 'fans')) for (const ship of list('ships', 'wayfarer')) for (const primary of list('guns', 'pulse')) for (const sector of list('sectors', '5,8,12').map(Number)) {
-    const runs = await flown(Array.from({ length: fights }, (_, k) => from + k).map((i) => ({ who, sector, sky: i, turn: i, ship, primary, launchers: list('launchers', 'seeker'), seconds: Number(opt('seconds', 400)), hits: Number(opt('hits', 0)), wing: has('wing'), plan })));
+    const runs = await flown(Array.from({ length: fights }, (_, k) => from + k).map((i) => ({ who, sector, sky: i, turn: i, ship, primary, launchers: list('launchers', 'seeker'), seconds: Number(opt('seconds', 400)), hits: Number(opt('hits', 0)), wing: Number(opt('wing', 0)), plan })));
     const won = runs.filter((r) => r.won);
     console.log(`${who.padEnd(8)} ${plan.padEnd(6)} ${ship.padEnd(12)} ${primary.padEnd(12)} ${String(sector).padStart(6)} ${pc(won.length / runs.length)} ${pc(runs.filter((r) => r.died).length / runs.length)} ${pc(runs.filter((r) => !r.won && !r.died).length / runs.length)}   ${pc(middle(won.map((r) => r.low)))}   ${middle(runs.map((r) => r.time)).toFixed(0).padStart(5)}   (${runs.length} fights)${has('by') ? `  ${JSON.stringify(Object.fromEntries(['fortress', 'crash'].map((k) => [k, Math.round(mean(runs.map((r) => r.by[k] ?? 0)))])))}` : ''}`);
   }

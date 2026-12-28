@@ -268,7 +268,7 @@ whole. Each tool's own header says more.
 - `node tests/tools/diverfight.mjs [--who never,average,good] [--sectors 5,8,12] [--fights 24] [--ships a,b] [--guns a,b] [--plan guns,vents] [--by] [--hits n] [--wing] [--jobs 4] [--set spout.damage=30,flinch.share=0.3]`:
   how the diving warship's fight goes, as `walkerfight.mjs` for the walkers (its hands: `tests/diverkit.js`); `--spots [--gone 1]`: what a ship circling at each of 28 places round it loses in a
   minute. After any change to `src/sim/diverattacks.js` or `diverfight.js`.
-- `node tests/tools/fortfight.mjs [--who never,average,good] [--sectors 5,8,12] [--fights 24] [--ships a,b] [--guns a,b] [--plan fans,guns] [--by] [--hits n] [--wing] [--jobs 4] [--set flak.damage=20]`:
+- `node tests/tools/fortfight.mjs [--who never,average,good] [--sectors 5,8,12] [--fights 24] [--ships a,b] [--guns a,b] [--plan fans,guns] [--by] [--hits n] [--wing 2] [--jobs 4] [--set flak.damage=20]`:
   how the sky fortress's fight goes, the same way (its hands: `tests/fortkit.js`); `--spots [--gone 1] [--blind] [--sky 0]`: what a ship circling at each of 40 places round it loses in a
   minute. After any change to `src/sim/fortattacks.js` or `fortfight.js`.
 - `node tests/tools/surfacefight.mjs [--hands weak,average,good] [--biomes ...] [--sectors 5,8,12] [--seeds 12] [--from 1] [--held rival1] [--wing] [--rows] [--read <file>] [--against <file>] [--by]`:

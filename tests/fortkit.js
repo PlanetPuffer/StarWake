@@ -22,8 +22,8 @@ const DEG = Math.PI / 180, UP = new Vector3(0, 1, 0);
 /** Seeds whose skies at sectors 5 to 18 have a loop for it, each with its kind of ground. */
 export const SKIES = Object.freeze([['lava', 2], ['city', 3], ['gas', 4], ['lava', 5], ['city', 6], ['gas', 7], ['lava', 8], ['city', 9], ['gas', 10], ['lava', 11], ['city', 12], ['gas', 13]]);
 
-/** A `biome` in sector `sector` with the fortress over it and nothing else that fights; flown in `ship` with `primary` and `launchers`, its secondaries, at `level`; `wing` called. */
-export function openSky({ biome = 'lava', seed = 2, sector = 8, level = 3, primary = 'pulse', launchers = ['seeker'], ship = 'wayfarer', side = null, whole = false, wing = false, ...over } = {}) {
+/** A `biome` in sector `sector` with the fortress over it and nothing else that fights; flown in `ship` with `primary` and `launchers`, its secondaries, at `level`; `wing`, so many wingmen called. */
+export function openSky({ biome = 'lava', seed = 2, sector = 8, level = 3, primary = 'pulse', launchers = ['seeker'], ship = 'wayfarer', side = null, whole = false, wing = 0, ...over } = {}) {
   const stats = shipStats({ ship, shipSeed: 0, fleet: { [ship]: { tracks: Object.fromEntries(trackIds(ship).map((t) => [t, 1])), secondarySlots: launchers.length, moduleSlots: 1 } }, mastery: {}, side, standing: {} });
   const sim = createSim({
     seed, environment: 'belt', surface: { biome, walker: 'fort' }, ship: stats, sector: { number: sector, curve: sector, boss: null, stage: 'surface', planet: true, hull: null, score: 0, slot: 0 },
@@ -35,7 +35,8 @@ export function openSky({ biome = 'lava', seed = 2, sector = 8, level = 3, prima
     sim.spawnTimer = Infinity;
     sim.hazards = null;
   }
-  if (wing) sim.callWing();
+  for (let n = 0; n < Number(wing); n += 2) sim.callWing({ elite: false }); // (a beacon brings two)
+  for (const mate of sim.wing.slice(Number(wing) || 0)) mate.alive = false;
   sim.drainEvents();
   return sim;
 }
@@ -86,7 +87,7 @@ const letGo = (s) => (s.use === 'lock' ? s.phase === 'locked' : s.use === 'paint
 const PAST = 400, ABOUT = 120, CHASES = 260;
 
 /** One fight: as walkerkit.js fightWalker's: `{ won, died, time, low, by, sim }`. `plan`: 'fans', two of them and its core; 'guns', what guns of it are nearer first; `never` dodges nothing. */
-export function fightFort({ who = 'average', sky = 0, sector = 8, turn: go = 0, seconds = 400, hits = null, wing = false, plan = 'fans', see = null, ...with_ }) {
+export function fightFort({ who = 'average', sky = 0, sector = 8, turn: go = 0, seconds = 400, hits = null, wing = 0, plan = 'fans', see = null, ...with_ }) {
   const { hands, notice, late } = FIGHTERS[who], { wander, lag, cone, reach } = HANDS[hands], [biome, seed] = SKIES[sky % SKIES.length];
   const sim = openSky({ biome, seed, sector, level: levelIn(who, sector), wing, ...with_ });
   if (hits) sim.fort.hits = hits;

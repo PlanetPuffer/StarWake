@@ -193,7 +193,7 @@ test('its shots are not stopped by its own hull, and nothing of it hurts it', ()
 });
 
 test('its attacks go for your wingmen too, you far off or not', () => {
-  const sim = openSky({ wing: true }), mates = new Set();
+  const sim = openSky({ wing: 2 }), mates = new Set();
   strike(sim, sim.fort.fans[0], 1);
   stay(sim, 60, hangBeside(sim, 600, 2, 80), (now) => { for (const e of now) if (e.type === 'fort' && e.mate) mates.add(e.what); });
   assert.ok(mates.size > 0, 'none is ever for a wingman');
