@@ -272,3 +272,21 @@ test('a lot of raiders is sent at the port or not as one, asked once a lot, and 
   assert.deepEqual(lots(true), { by: [[true], [false], [true], [false]], asked: 4 });
   assert.deepEqual(lots(false).by, [[false], [false], [false], [false]]);
 });
+
+test('a lot picked for one kind and held back, there being no room, is not sent as the other', () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    let waits = true, came = null;
+    const l = createFlierLots({
+      sim: {}, rng: createRng(seed), mix: [['lancer', 0.9], ['dart', 0.1]], most: 40, first: 0, every: [1, 1], lob() {}, came: (ships, raids) => { came = { role: ships[0].role, raids }; },
+      fly: (role, count) => Array.from({ length: count }, () => ({ role, alive: true })), raid: { roles: ['dart'], load: 8, bomb: RAIDS.bomb, aim: () => null, hidden: () => false, waits: () => waits },
+    });
+    l.owe(1);
+    l.fliers.push(...Array.from({ length: 40 }, () => ({ alive: true })));
+    l.next(1); // (no room)
+    assert.equal(came, null);
+    waits = false;
+    l.fliers.length = 0;
+    l.next(1);
+    assert.deepEqual(came, { role: 'dart', raids: true });
+  }
+});

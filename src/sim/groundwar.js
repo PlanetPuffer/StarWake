@@ -71,7 +71,7 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
       ground: {
         ways: a.ways, lane: (w, kind, i) => a.paths[i], closes: () => null, route: () => null, tall: () => false,
         marks: a.marks, jobOf: (kind) => JOBS[kind], atGoal: KINDS, reached() {},
-        prey: a.prey, also: a.prey ? null : flying, pace: (v, dt) => squads.pace(a, v, dt), weapons: a.prey ? YOUR_ARMS : ARMS, bears: (v, e) => squads.bears(a, v, e), fires: exchanges.fires, begins: exchanges.begins, slow: () => a.slow, wants: a.prey ? null : () => crawlers?.of(armies[0])?.ship ?? null, aimUp: AIM_UP, leans: true, size: LARGER, beside: BESIDE,
+        prey: a.prey, also: a.prey ? null : flying, pace: (v, dt) => squads.pace(a, v, dt), weapons: a.prey ? YOUR_ARMS : ARMS, bears: (v, e) => squads.bears(a, v, e), fires: exchanges.fires, begins: exchanges.begins, slow: () => a.slow, wants: a.prey ? null : () => { const c = crawlers?.of(armies[0]); return c && !c.v.blind ? c.ship : null; } /* (none at one in its smoke) */, aimUp: AIM_UP, leans: true, size: LARGER, beside: BESIDE,
       }, rng: rng.fork(`${a.side} drives`), squad: () => a.kinds,
     });
   }

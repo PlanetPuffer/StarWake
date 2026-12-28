@@ -1167,7 +1167,7 @@ Behind the same key, on the ground war of PR 3b. In a file of its own (`src/sim/
 
 ### Row 10, the command crawlers (ground-crawler)
 
-- **One a side from sector 8** (`src/sim/warcrawler.js`; models `src/gen/shipkit/crawlers.js`), behind its last place with a guard of four round it: a shield vehicle, a flak tank, a tank and a rack. Its guns, racks and flares are parts, each shot off by itself. On the strip only (debug key); none at Cairn.
+- **One a side from sector 8** (`src/sim/warcrawler.js`; models `src/gen/shipkit/crawlers.js`), behind its last place with a guard of four round it: a shield vehicle, a flak tank and two tanks. Its guns, racks and flares are parts, each shot off by itself. On the strip only (debug key); none at Cairn.
 - **So that nobody just guns it** *(Owner: "it should have a few defenses such as flares"; "somehow prevent the user from just gunning the objective and win it")*: the guard's wall of light is up toward whoever flies nearest within 700 before any hit, and holds 2.5 times a usual one; white flares when two missiles come, then none for 12 s; quick guns shoot missiles down, or six shots at a ship and 5 s of rest; at half its hull, once, 7 s of smoke. None of it is more hull, and none of it shuts a way.
 - *(Rulings.)* The quick guns fire at ships as well, 6 shots of 4. Your army's fire on yours does its whole damage. The crawler and its guard are in no army's list of marks. Its parts pay nothing until row 5. Its smoke is two clouds, one before and one behind its middle, for it is longer than one.
 - **Lost**, two of its army's squads never set out, and its flak and racks fire a third slower, its own guard's too.
@@ -1183,7 +1183,7 @@ Behind the same key, on the ground war of PR 3b. In a file of its own (`src/sim/
   | missiles alone (seeker, swarm, penetrator), good hand | 24 of 24 | 89 s | 2.1 |
   | never | 0 and 0 of 24 | | 0.5 and 1.4 in the whole flight |
 
-@@IDLE@@
+  **Yours, with you standing back** (420 s): it falls in 21 of 24, some 225 s after its first hit; the shortest mean of eight flights was 174 s. While you go straight for theirs it still stands after 180 s in all 24.
 
 - **Before and after**, straight in: the good hand took 37 s for 0.4 of a hull before the guard's wall and the quick guns' rest, on 12 seeds.
 - **The battle** by `warform`, 24 seeds, 200 s:

@@ -151,7 +151,7 @@ export function createWarCrawlers(world, { armies, field, ground, call, rng }) {
   function quick(c, g, dt) {
     const { ship } = c;
     g.wait -= dt;
-    g.look -= dt;
+    g.look = Math.max(0, g.look - dt);
     pivotPoint(ship, g.k, _from);
     [_c, _k, _best, _least] = [c, g.k, null, QUICK.missiles];
     sim.ordnance.forEachActive(nearer);
@@ -165,7 +165,7 @@ export function createWarCrawlers(world, { armies, field, ground, call, rng }) {
       else sim.ordnance.shootDown(o);
       return;
     }
-    if (g.look <= 0) { g.look += LOOK; g.near = c.v.blind ? null : overhead(c, g.k, _from); }
+    if (g.look === 0) { g.look = LOOK; g.near = c.v.blind ? null : overhead(c, g.k, _from); }
     const e = !c.v.blind && g.near?.alive && !g.near.unseen ? g.near : null;
     const off = turnPivot(ship, g.k, e ? world.arms.lead(_from, e, QUICK, _way) : _way.set(0, 0, -1).applyQuaternion(ship.flight.quaternion), dt);
     if (!e || g.wait > 0 || off > ON) return;

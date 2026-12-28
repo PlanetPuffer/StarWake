@@ -2629,7 +2629,7 @@ export function createSim({
           const far = Math.hypot(at.x - from.x, at.z - from.z), high = (far * Math.tan(st.loft)) / 4, flies = far / (st.shot * Math.cos(st.loft));
           _w.copy(at).sub(from).divideScalar(flies);
           _w.y += (4 * high) / flies;
-          Object.assign(spec, { fall: (8 * high) / flies ** 2, life: flies + 2 }); // (it goes on till it meets the ground)
+          Object.assign(spec, { fall: (8 * high) / flies ** 2, life: flies + 1 }); // (it goes on till it meets the ground)
         }
         if (sim.ordnance.spawn(spec)) emit({ type: 'greatRocket', id: ship.id, side: ship.side, pos: from.clone(), dir: dir.clone(), yours: foe === player });
       },

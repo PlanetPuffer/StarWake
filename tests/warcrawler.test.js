@@ -225,6 +225,21 @@ test('their great rockets go for your crawler, from far beyond what they reach e
   assert.ok(falls.length > 0);
   const was = c.ship.dmg.hull;
   let most = 0, last = was; // (a hit of one is 160 times the sector's damage; no other of theirs comes near that)
-  run(sim, 40, () => { away(); most = Math.max(most, last - c.ship.dmg.hull); last = c.ship.dmg.hull; });
+  for (let t = 0; t < 120 && most < 160; t += 5) run(sim, 5, () => { away(); most = Math.max(most, last - c.ship.dmg.hull); last = c.ship.dmg.hull; }); // (its quick guns stop some)
   assert.ok(most > 160, `and it lands: ${most.toFixed(0)}`);
+});
+
+test('a quick gun fires at whoever its own flank can turn to, though another is nearer on the other', () => {
+  const { sim, theirs: c } = battle(), hover = (s, d) => ({ alive: true, flight: { position: beside(c, s, d, 60), velocity: new Vector3() } }), near = [hover(-1, 90), hover(1, 130)], right = c.quick.reduce((g, q) => (c.ship.plan.pivots[g.k].at[0] > c.ship.plan.pivots[q.k].at[0] ? g : q));
+  c.a = Object.create(c.a, { prey: { value: near } });
+  let most = 0;
+  run(sim, 6, () => { sim.player.flight.position.set(0, 900, 0); most = Math.max(most, right.shots); });
+  assert.ok(most > 0, 'the right one holds its fire');
+});
+
+test('the shield vehicle of its guard drives to its place before it stops to turn to you', () => {
+  const { sim, theirs: c } = battle({ seconds: 0.1 }), shield = c.guard.find((g) => g.kind === 'shield').ship;
+  run(sim, CRAWLER.drives / CRAWLER.speed + 8, () => { sim.player.flight.position.copy(c.ship.flight.position).add(new Vector3(150, 120, 0)); sim.player.flight.velocity.set(0, 0, 0); });
+  const off = shield.flight.position.distanceTo(c.ship.flight.position);
+  assert.ok(off > 64, `${off.toFixed(0)} from its crawler, in its way`);
 });
