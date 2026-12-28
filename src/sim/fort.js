@@ -1,12 +1,12 @@
 // A sky fortress in the world (docs/superpowers/specs/2026-12-24-planet-fights-design.md, "The sky fortress"): how it flies, lists,
 // sinks and lays its guns, and what of it is lit, open or gone, for the picture (render/fortview.js) to draw. It has no fight yet, and
-// no sector brings one: Tab+Y stands it. What the fight drives is the state itself; nothing here hurts or is hurt.
+// no sector brings one: Tab+PgUp stands it. What the fight drives is the state itself; nothing here hurts or is hurt.
 import { Euler, Quaternion, Vector3 } from 'three';
 import { FORT } from '../gen/fortplan.js';
 import { layFor } from '../gen/diverplan.js';
 import { createFlightState } from './flight.js';
 
-export const DRIFT = 6;       // how fast it goes along its loop
+const DRIFT = 6;       // how fast it goes along its loop
 const TURNS = 0.03;           // …and turns as it does, radians a second
 export const SINKS = 90;      // with its fans gone it settles this much lower…
 const SETTLES = 9;            // …in so many seconds, listing
@@ -31,10 +31,11 @@ const gunState = (g) => ({ alive: true, yaw: g.rest, pitch: 0, kicked: -9 });
 /** `side`'s fortress in `sim`, its middle at `at`, looking along `yaw`. */
 export function createFort(sim, side, at, yaw = 0) {
   const flight = createFlightState({ position: at }), aim = { yaw: 0, pitch: 0 }, to = new Vector3();
-  let roll = 0, pitch = 0;
+  let roll = 0, pitch = 0, hang = { roll: 0, pitch: 0, falls: false };
   const lay = (g, state, dt) => {
     layFor(g, to, aim);
-    state.yaw = wrap(state.yaw + toward(0, wrap(aim.yaw - state.yaw), SWINGS * dt));
+    if (g.arc >= Math.PI) state.yaw = wrap(state.yaw + toward(0, wrap(aim.yaw - state.yaw), SWINGS * dt));
+    else state.yaw = g.rest + toward(wrap(state.yaw - g.rest), wrap(aim.yaw - g.rest), SWINGS * dt); // (never through what is behind it)
     state.pitch = toward(state.pitch, aim.pitch, SWINGS * dt);
   };
   const fort = {
@@ -46,12 +47,12 @@ export function createFort(sim, side, at, yaw = 0) {
     rockets: { open: false, spent: 0 }, hatches: false,
     lit: { guns: 0, flak: 0, rockets: 0, missiles: 0, beam: 0 }, // how far each attack's warning has gone, 0 to 1
     left: 1,                       // the share of its core's hull
-    /** Its core hangs bare: enough of its fans are gone. */
-    get bare() { return this.fans.filter((f) => !f.alive).length >= FORT.falls; },
-    lose(i) { this.fans[i].alive = false; },
+    bare: false,                   // enough of its fans are gone, and it hangs open
+    /** Its fan `i` is shot out. */
+    lose(i) { this.fans[i].alive = false; hang = hangs(this.fans.map((f) => !f.alive)); this.bare = hang.falls; },
     die() { this.mode = 'dead'; this.diedAt = sim.time; },
     step(dt) {
-      const { place } = this, hang = hangs(this.fans.map((f) => !f.alive));
+      const { place } = this;
       if (this.mode === 'dead') { this.settled = sim.time - this.diedAt > BURNS; return; }
       place.yaw += this.turn * dt;
       const v = DRIFT * this.going;
@@ -64,7 +65,7 @@ export function createFort(sim, side, at, yaw = 0) {
       pitch += (hang.pitch - pitch) * Math.min(1, dt * 0.6);
       flight.quaternion.setFromEuler(EULER.set(pitch, place.yaw, roll + 0.012 * Math.sin(sim.time * 0.5), 'YXZ'));
       to.copy(sim.player.flight.position).sub(flight.position).applyQuaternion(INV.copy(flight.quaternion).invert());
-      FORT.turrets.forEach((g, i) => { if (this.turrets[i].alive) lay(g, this.turrets[i], dt); });
+      for (let i = 0; i < FORT.turrets.length; i++) if (this.turrets[i].alive) lay(FORT.turrets[i], this.turrets[i], dt);
       if (this.flak.alive) lay(FORT.flak, this.flak, dt);
     },
   };

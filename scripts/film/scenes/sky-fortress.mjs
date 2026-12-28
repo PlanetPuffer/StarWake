@@ -20,7 +20,7 @@ function stand(biome, side, up, then = () => {}, on = 1) {
   let top = -1e9;
   for (let i = 0; i < 40; i++) top = Math.max(top, sim.terrain.surfaceAt(Math.sin(i) * i * 8, Math.cos(i) * i * 8));
   sim.fort = null;
-  for (let i = 0; i < 2 && sim.fort?.side !== side; i++) { key('Tab'); key('Backslash'); key('Backslash', false); key('Tab', false); } // (Tab+\\ stands it)
+  for (let i = 0; i < 2 && sim.fort?.side !== side; i++) { key('Tab'); key('PageUp'); key('PageUp', false); key('Tab', false); } // (Tab+PgUp stands it)
   w = sim.fort;
   w.body.flight.position.set(0, top + up, 0);
   w.place.yaw = 0.4;

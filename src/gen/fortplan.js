@@ -14,12 +14,12 @@ const gun = (name, at, rest, size, arc = 1.7) => ({ name, at, mouths: [[-2.7 * s
  *   as long as the spec measured it with three engines of 160 to break.
  * - `turrets`, its six guns: `at` the pivot, `mouths` from there with the gun level and ahead, `rest` the way it looks at rest, `arc` how far either side of that
  *   it turns, `dip` and `lift` how far down and up (radians). `flak`, its four long barrels abreast, the same; it turns right round.
- * - `racks`: the two boxes of rockets, `tubes` where each leaves, straight up. `hatches`: where its two missiles leave its back.
+ * - `tips`: how far a fan's disc tips to steer, at the most (radians). `racks`: the two boxes of rockets, `tubes` where each leaves, straight up. `hatches`: where its two missiles leave its back.
  * - `jaws`: the bow that opens; a fighter comes out at `at` along `way`. `beam`: the lens the beam goes straight down from.
  * - `core`: under its keel, in plates that fall open. `solids`: what ships and shots stop on. `pieces`: what it breaks into as it dies.
  */
 export const FORT = deepFreeze({
-  name: 'Sky fortress', long: 293, wide: 270, top: 108, keel: 89, radius: 170, falls: 2,
+  name: 'Sky fortress', long: 293, wide: 270, top: 108, keel: 89, radius: 170, falls: 2, tips: 0.32,
   fans: [
     { name: 'fan-1', at: [83, 0, -48], r: 37, side: 1, turns: 1, size: 40, hull: 240 },
     { name: 'fan-2', at: [76, 0, 58], r: 31, side: 1, turns: -1, size: 34, hull: 240 },
@@ -58,6 +58,6 @@ function deepFreeze(o) { if (o && typeof o === 'object' && !(o instanceof Quater
 
 /** Which of its pieces the point [x, y, z] of it goes with as it breaks up: its bow, its middle, its stern, then each fan by its place. */
 export function pieceOf([x, , z]) {
-  for (let i = 0; i < FORT.fans.length; i++) { const { at, r } = FORT.fans[i]; if (Math.sign(x) === Math.sign(at[0]) && (x - at[0]) ** 2 + (z - at[2]) ** 2 < (r + 16) ** 2) return 3 + i; }
+  for (let i = 0; i < FORT.fans.length; i++) { const { at, r } = FORT.fans[i]; if (Math.sign(x) === Math.sign(at[0]) && (x - at[0]) ** 2 + (z - at[2]) ** 2 < (r + 19) ** 2) return 3 + i; }
   return z < -46 ? 0 : z < 48 ? 1 : 2; // (at the joints of its hull's plates)
 }

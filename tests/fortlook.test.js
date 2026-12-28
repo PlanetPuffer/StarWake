@@ -67,6 +67,6 @@ for (const [side, design] of Object.entries(FORTS)) {
     const { broken } = shapeOf(design);
     assert.equal(broken.length, FORT.pieces);
     for (const [i, piece] of broken.entries()) assert.ok(piece.index.count > 300, `piece ${i} has ${piece.index.count / 3} triangles`);
-    FORT.fans.forEach((f, i) => assert.equal(pieceOf(f.at), 3 + i));
+    FORT.fans.forEach(({ at: [x, y, z], r, side: out }, i) => { for (let a = 0; a <= Math.PI; a += 0.1) assert.equal(pieceOf([x + out * Math.sin(a) * (r + 18), y, z - Math.cos(a) * (r + 18)]), 3 + i, 'a rib of its duct stays behind'); });
   });
 }

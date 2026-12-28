@@ -3,6 +3,7 @@
 // can be shot off is a fitting, by its name (../warships/fittings.js); a `style` is the navy's own cut (index.js).
 import { hypot3 } from '../../sim/hypot.js';
 import { TAU, beam, block, cross, faces, into, loft, ngon, oct, pipe, solid, stack, stand, sub, unit } from '../shipkit/groundparts.js';
+import { FORT } from '../fortplan.js';
 import { hash } from '../warships/fittings.js';
 import { SIDES, core, joint, plate } from '../walkers/shared.js';
 
@@ -41,7 +42,7 @@ function pane(k, q, [u0, u1], [v0, v1]) {
 }
 
 /** Part of a ring about `at`, from angle `a0` to `a1` in `n` straight pieces, `profile` ([out, up], convex) its section. */
-export const arc = (k, at, a0, a1, n, profile, o) => solid(k, Array.from({ length: n + 1 }, (_, i) => profile.map(([r, y]) => polar(a0 + ((a1 - a0) * i) / n, r, y, at))), o);
+const arc = (k, at, a0, a1, n, profile, o) => solid(k, Array.from({ length: n + 1 }, (_, i) => profile.map(([r, y]) => polar(a0 + ((a1 - a0) * i) / n, r, y, at))), o);
 
 /** A navy's number, seven strokes a figure, on face `q` between `u` and `v` of it. */
 const STROKES = ['012345', '12', '01346', '01236', '1256', '02356', '023456', '012', '0123456', '012356'], BARS = [[0, 1, 0.84, 1], [0.7, 1, 0.5, 1], [0.7, 1, 0, 0.5], [0, 1, 0, 0.16], [0, 0.3, 0, 0.5], [0, 0.3, 0.5, 1], [0, 1, 0.42, 0.58]];
@@ -130,7 +131,7 @@ export function flak(k, rig, at, style, u = 1.5) {
   rig.act('flak', {}, () => joint(k, at, ({ fittings }) => { TURN.turn[1] = fittings.flak.yaw; return TURN; }, () => k.turned((p) => p.map((v, i) => at[i] + v * u), () => {
     const h = solid(k, [[[-0.62, 0.1, -1.0], [0.62, 0.1, -1.0], [0.5, 0.42, -0.9], [-0.5, 0.42, -0.9]], [[-1.0, 0.1, -0.1], [1.0, 0.1, -0.1], [0.7, 0.98, 0.06], [-0.7, 0.98, 0.06]], [[-1.0, 0.1, 0.9], [1.0, 0.1, 0.9], [0.76, 0.92, 0.8], [-0.76, 0.92, 0.8]], [[-0.7, 0.24, 1.36], [0.7, 0.24, 1.36], [0.56, 0.66, 1.3], [-0.56, 0.66, 1.3]]], { ends: ['dark', 'dark'], paint: 'body' });
     for (const [b, j, p] of [[0, 2, 'patch'], [1, 2, 'body'], [0, 1, 'body'], [0, 3, 'body'], [2, 2, 'accent'], [1, 1, 'patch'], [1, 3, 'patch']]) plate(k, h.face(b, j), [0.08, 0.92], [0.1, 0.9], { paint: p, rise: 0.06 });
-    joint(k, [0, 0.52, 0], ({ fittings }) => { LAY.turn[0] = Math.max(-0.1, Math.min(1.3, fittings.flak.pitch)); LAY.slide[2] = 0.3 * fittings.flak.kick; return LAY; }, () => {
+    joint(k, [0, 0.52, 0], ({ fittings }) => { LAY.turn[0] = Math.max(-FORT.flak.dip, Math.min(FORT.flak.lift, fittings.flak.pitch)); LAY.slide[2] = 0.3 * fittings.flak.kick; return LAY; }, () => {
       pipe(k, [-1.44, 0.52, 0], [1.44, 0.52, 0], 0.22, { n: 8, paint: 'metal', ends: [true, true] });
       for (const s of SIDES) {
         solid(k, [[[s * 0.96, 0.26, 0.55], [s * 1.4, 0.26, 0.55], [s * 1.4, 0.78, 0.5], [s * 0.96, 0.78, 0.5]], [[s * 0.96, 0.22, -0.7], [s * 1.4, 0.22, -0.7], [s * 1.36, 0.8, -0.5], [s * 1.0, 0.8, -0.5]]], { paint: (b, j) => (j === 2 ? 'accent' : 'dark'), ends: ['dark', 'dark'] });
@@ -168,7 +169,7 @@ export function fan(k, rig, f, style) {
   // Lamps round its lip, underneath: lit while it stands, for that is what there is to shoot.
   rig.act(name, {}, () => { const n = k.fine ? 9 : 6; for (let i = 0; i < n; i++) { const a = mid + half + (i / n) * TAU; arc(k, at, a + 0.09, a + TAU / n - 0.09, 1, [[r + 0.12, P[1][1] - 0.02], [r + 0.42, P[1][1] - 0.1], [r + 0.42, P[1][1] + 0.12], [r + 0.12, P[1][1] + 0.2]], { paint: 'lamp', ends: [null, null] }); } });
   const TIP = { turn: [0, 0, 0] }, SPIN = { turn: [0, 0, 0] }, w = r / 3.8;
-  rig.act(name, {}, () => joint(k, at, ({ fittings }) => { TIP.turn[0] = -Math.max(-0.32, Math.min(0.32, fittings[name].pitch)); TIP.turn[2] = -s * 0.3 * fittings[name].open; return TIP; }, () => {
+  rig.act(name, {}, () => joint(k, at, ({ fittings }) => { TIP.turn[0] = -Math.max(-FORT.tips, Math.min(FORT.tips, fittings[name].pitch)); TIP.turn[2] = -s * 0.3 * fittings[name].open; return TIP; }, () => {
     arc(k, at, 0, TAU, k.fine ? 14 : 10, [[r - 0.4, -0.34], [r - 0.2, -0.34], [r - 0.2, 0.34], [r - 0.4, 0.34]], { paint: 'accent', ends: [null, null] });
     for (const a of [0, Math.PI]) pipe(k, polar(a, r - 0.4, 0, at), polar(a, r + 0.12, 0, at), 0.24, { n: 5, paint: 'metal', ends: [true, true] });
     k.detail(() => { for (let i = 0; i < 3; i++) { // three arms hold its hub from below

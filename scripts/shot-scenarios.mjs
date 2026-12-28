@@ -2214,7 +2214,7 @@ const DIVER_FIGHT = (sees, turn, far, up, high, strike = null, wait = 60) => ({ 
 const FORT_SEEN = (side, then, wait, turn, far, up, high = 0) => ({ call: `(() => {
   const sw = starwake, { sim, gfx } = sw, f = sim.player.flight, V = f.position.constructor, M = gfx.camera.matrix.constructor, press = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code }));
   sim.invincible = true;
-  for (let i = 0; i < 3 && sim.fort?.side !== '${side}'; i++) { for (const [t, c] of [['keydown', 'Tab'], ['keydown', 'Backslash'], ['keyup', 'Backslash'], ['keyup', 'Tab']]) press(t, c); sw.advance(0.05); }
+  for (let i = 0; i < 3 && sim.fort?.side !== '${side}'; i++) { for (const [t, c] of [['keydown', 'Tab'], ['keydown', 'PageUp'], ['keyup', 'PageUp'], ['keyup', 'Tab']]) press(t, c); sw.advance(0.05); }
   const w = sim.fort;
   if (w?.side !== '${side}') return 'FAIL: no fortress';
   ${then};

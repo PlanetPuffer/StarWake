@@ -86,7 +86,7 @@ const COMPACT = {
 };
 
 const LIT = { lamp: 0xff9a2e, glass: 0x0a1118, soot: 0x0a0a0b };
-export const STYLES = {
+const STYLES = {
   hegemony: { ...HEGEMONY, paints: { ...WALKER_PAINTS.hegemony, body: 0x8f8a85, patch: 0x716d6a, accent: 0x9c3527, dark: 0x3a3b41, flesh: 0x7d7468, mark: 0xd8cfc0, ...LIT } },
   compact: { ...COMPACT, paints: { ...WALKER_PAINTS.compact, body: 0xc6c9c5, patch: 0xa9afb1, accent: 0x33588f, dark: 0x343c48, mark: 0x26364f, ...LIT } },
 };

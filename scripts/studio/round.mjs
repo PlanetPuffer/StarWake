@@ -37,7 +37,7 @@
 //     scenes: [{ words: ['Boost', 'its plates lift in turn'], model: 'starwake', eye: [[0, 5, 22], [4, 5, 21]], look: [0, 0, 0], fov: 60, keys: [[0, {…}], [1.2, {…}]], seconds: 3 }],
 //   };
 //
-// A shot may name its own `place` ('space' or a biome) where it is not the round's: they are drawn a place at a time.
+// A picture in `rows` may name its own `place` ('space' or a biome) where it is not the round's, and is drawn with the others there; not in a round on Cairn, and a scene to film may not.
 // `eye` and `look` are places in the model's own drawing (a scene's eye goes from one to the other, and its look if it has two); `things` ([{ model, at }])
 // in place of `model` stands several, at one scale (a scene's may fly instead of `at`: `path`, [[second, place, { yaw, pitch, roll }], ...], there only from its first second to its last); a shot with `outline: true` is their shape alone,
 // black on a pale sky, and one with `picture` (a JPEG's path, cut to the cell's shape already) is that picture; a row's `font` is how large its labels are; `keys` are the states it moves through, by the second. What a model's `load`
@@ -210,6 +210,7 @@ async function main([file, out, flag]) {
   mkdirSync(dir, { recursive: true });
   if (flag && (ROUND.rows || flag === '--stills') && !ROUND.scenes) throw new Error(`${file} has rows but no scenes to film`);
   const cairn = ROUND.place === 'cairn';
+  if (ROUND.scenes?.some((s) => s.place) || cairn && ROUND.rows?.some((r) => r.shots.some((s) => s.place))) throw new Error(`${file}: only a picture in rows, in a round that is not on Cairn, may name its own place`);
   const names = ROUND.rows ? [] : [...new Set([...ROUND.choices.flatMap((c) => c.models.map((m) => m.model)), ...(ROUND.beside ?? []).map((b) => b.model), ...ROUND.choices.flatMap((c) => c.models.flatMap((m) => posesFor(design, m.model).flatMap((p) => p.model ?? [])))])];
   let at = null, stage = null; // where the stage now is, and the studio it is in
   const goTo = (studio, place) => (place === 'space' ? studio.sky(...(ROUND.sky ?? ['blue', 1.0])) : studio.ground(place));

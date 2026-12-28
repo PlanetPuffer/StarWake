@@ -10,6 +10,7 @@ globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 
 const { FORT } = await import('../src/gen/fortplan.js');
 const { BURNS, SINKS, createFort, hangs } = await import('../src/sim/fort.js');
+const { mouthAt } = await import('../src/gen/diverplan.js');
 const { createFortView } = await import('../src/render/fortview.js');
 
 const lost = (...gone) => FORT.fans.map((_, i) => gone.includes(i));
@@ -38,11 +39,17 @@ test('it drifts level while they hold, and with two gone lists over them and sin
   assert.ok(right.y < -0.2, `its right side is ${right.y} up`);
 });
 
-test('its guns come round to you and stop at their arcs', () => {
-  const sim = world(), { fort } = sim;
+test('its guns come round to you, and never swing past their arcs, however you go round it', () => {
+  const sim = world(), { fort } = sim, you = sim.player.flight.position, off = (i) => { const d = fort.turrets[i].yaw - FORT.turrets[i].rest; return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); };
+  const at = new Vector3(), way = new Vector3(), to = new Vector3();
+  fort.turn = fort.going = 0;
+  const misses = (g, state) => { mouthAt(g, state, 0, at, way); return way.angleTo(to.copy(you).sub(fort.body.flight.position).applyQuaternion(fort.body.flight.quaternion.clone().invert()).sub(at.fromArray(g.at))); };
+  you.set(-500, 520, -300);
   go(sim, 6);
-  for (const [i, g] of FORT.turrets.entries()) assert.ok(Math.abs(Math.atan2(Math.sin(fort.turrets[i].yaw - g.rest), Math.cos(fort.turrets[i].yaw - g.rest))) <= g.arc + 1e-6, g.name);
-  assert.ok(Math.abs(fort.flak.yaw - Math.atan2(0, 1)) < Math.PI && fort.flak.pitch <= FORT.flak.lift);
+  const on = FORT.turrets.filter((g, i) => misses(g, fort.turrets[i]) < 0.03).length;
+  assert.ok(on >= 3, `${on} of its turrets bear on you`);
+  assert.ok(misses(FORT.flak, fort.flak) < 0.03, 'its flak does not');
+  go(sim, 60, () => { const a = sim.time * 0.8; you.set(Math.sin(a) * 500, 450, Math.cos(a) * 500); for (const [i, g] of FORT.turrets.entries()) assert.ok(off(i) <= g.arc + 1e-6, `${g.name} is ${off(i)} off its rest`); });
 });
 
 test('drawn: its fans turn, its jaws go dark with none left to launch, what is lost is lost, and its end leaves nothing', () => {
@@ -67,4 +74,19 @@ test('drawn: its fans turn, its jaws go dark with none left to launch, what is l
   assert.ok(fort.settled && blasts.every(([y]) => y > 0) && blasts.length > 12, 'it goes with little said');
   view.dispose();
   assert.equal(group.children.length, 0, 'it leaves something behind');
+});
+
+test('its pieces burn out before the ground, low over it, and take their fires with them', () => {
+  const sim = world(), { fort } = sim, group = new Scene(), eye = new Vector3(0, 400, -300);
+  sim.terrain = { surfaceAt: () => 230 };
+  const view = createFortView(sim, group, new Vector3(300, 800, 200), { explosion() {} }), draw = (dt) => view.sync(dt, sim.time, 'high', eye), pieces = () => group.children.filter((o) => o.name.endsWith('piece') && o.visible);
+  const flames = () => { let n = 0; group.traverse((o) => { if (o.visible && o.geometry?.isInstancedBufferGeometry) n += o.geometry.instanceCount; }); return n; };
+  fort.lose(0); fort.lose(1);
+  go(sim, 11, draw);
+  assert.ok(flames() > 0, 'its fans do not burn');
+  fort.die();
+  go(sim, BURNS + 0.2, (dt) => { draw(dt); for (const p of pieces()) assert.ok(p.position.y > 230, `a piece is ${p.position.y - 230} over the ground`); });
+  assert.equal(pieces().length, 0);
+  assert.equal(flames(), 0, 'flames hang where a piece was');
+  view.dispose();
 });

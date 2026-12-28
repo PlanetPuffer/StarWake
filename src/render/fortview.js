@@ -5,7 +5,6 @@ import { Quaternion, Vector3 } from 'three';
 import { FORT } from '../gen/fortplan.js';
 import { FORTS, SCARS } from '../gen/forts/index.js';
 import { BURNS } from '../sim/fort.js';
-import { buildSlices, pending, want } from './kitbuild.js';
 import { createWarship } from './warship.js';
 import { createWreckFire } from './wreckfire.js';
 
@@ -17,26 +16,19 @@ const HURT = [0.75, 0.5, 0.25]; // its hull opens, scar by scar, as its core is 
 const BLASTS = [0, 0.3, 0.7, 1.0, 1.4]; // seconds after its core goes at which something else in it does
 const BREAKS = 1.5;  // …and then it comes apart
 const FALL = 11;     // how fast its pieces gather speed down
+const LOW = 30;      // this far over the ground it does so at once
 const GOES = [6.4, 5.6, 7.2, 4.6, 5.9, 5.1, 6.8]; // seconds after that each piece burns out, by the plan's order
-const SLICE = 3;     // milliseconds of a frame its shape takes, built ahead
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const toward = (v, to, by) => (v < to ? Math.min(to, v + by) : Math.max(to, v - by));
 const kickOf = (since) => (since >= 0 && since < 2 ? Math.min(1, since / 0.04) * Math.exp(-since * 7) : 0);
-
-const shapesOf = (side) => [FORTS[side], FORTS[side].far].map((warship) => ({ warship }));
-/** `side`'s fortress built a slice at a time, ahead of its view: a generator that yields between them. */
-export function* fortShapes(side) {
-  for (const shape of shapesOf(side)) want(shape, true);
-  for (; pending() > 0; yield) buildSlices(SLICE);
-}
 
 /** The fortress of `sim` under `group`, lit by the sun at `sun`, `effects` the picture's: `sync(dt, time, quality, eye)` each frame, `eye` the camera's place; `dispose()`. */
 export function createFortView(sim, group, sun, effects) {
   const it = sim.fort, ship = createWarship(FORTS[it.side]), { fittings: fit, object } = ship, fire = createWreckFire(group, FIRES, sun);
   const fans = FORT.fans.map((f) => fit[f.name]), guns = FORT.turrets.map((g) => fit[g.name]), racks = FORT.racks.map((r) => fit[r.name]), hatches = FORT.hatches.map((h) => fit[h.name]);
   const at = new Vector3(), spin = new Quaternion(), speeds = FORT.fans.map(() => SPIN);
-  let near = null, scars = 0, blown = 0, pieces = null, flung = null;
+  let near = null, scars = 0, blown = 0, pieces = null, flung = null, burning = ship.fires;
   group.add(object);
   object.name = 'fort';
 
@@ -48,7 +40,7 @@ export function createFortView(sim, group, sun, effects) {
       if (f.gone) continue;
       speeds[i] = toward(speeds[i], SPIN * (it.bare ? 1.5 : 1), dt * 2); // what is left of them labours
       f.yaw = (f.yaw + turns * speeds[i] * dt) % (Math.PI * 2);
-      f.pitch = toward(f.pitch, clamp(TIPS * it.going + side * steer * TIPS, -0.32, 0.32), dt * 0.25); // on, and harder on the side it turns away from
+      f.pitch = toward(f.pitch, clamp(TIPS * it.going + side * steer * TIPS, -FORT.tips, FORT.tips), dt * 0.25); // on, and harder on the side it turns away from
       f.open = toward(f.open, clamp(0.25 - side * steer * 0.7, 0, 1), dt * 0.35);
       f.heat = 0.62 + 0.12 * Math.sin(time * 2.4 + i * 1.7);
     }
@@ -97,7 +89,12 @@ export function createFortView(sim, group, sun, effects) {
       piece.position.y -= (FALL * s * s) / 2;
       piece.quaternion.copy(object.quaternion).multiply(spin);
       if (Math.random() < dt * 1.6) effects.explosion(at.copy(piece.position).add(_off.set(some(20), some(8), some(20))), 1.5 + 2 * Math.random());
-      if (s >= GOES[i]) { f.out = true; piece.visible = false; effects.explosion(piece.position, i > 2 ? 6 : 9); }
+      const { x, y, z } = piece.position;
+      if (s >= GOES[i] || y < sim.terrain?.surfaceAt(x, z) + LOW) {
+        f.out = true;
+        burning = burning.filter((b) => b.mesh !== pieces[i].stand); // (its fires go with it)
+        piece.visible = false; effects.explosion(piece.position, i > 2 ? 6 : 9);
+      }
     });
   }
 
@@ -118,7 +115,7 @@ export function createFortView(sim, group, sun, effects) {
       if (close !== near) ship.near(near = close);
       object.visible = !it.settled;
       ship.update(dt);
-      fire.sync(it.settled ? NONE : ship.fires, time, quality);
+      fire.sync(burning, time, quality);
     },
     dispose() {
       fire.dispose();
@@ -126,4 +123,4 @@ export function createFortView(sim, group, sun, effects) {
     },
   };
 }
-const NONE = [], _off = new Vector3();
+const _off = new Vector3();

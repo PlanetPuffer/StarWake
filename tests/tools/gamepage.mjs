@@ -63,11 +63,11 @@ const FACE = (at, to) => `{
 }`;
 /** Page code: over a city's towers, the sky fortress `side` filling the view with `then` done to it (`w`), your ship `off` from its middle; or, `there` false, the same view without it. */
 const FORTRESS = (then, off, there = true) => SURFACE('city', 0, `{
-  chord('Backslash');
+  chord('PageUp');
   const w = sw.sim.fort, at = w.body.flight.position;
   at.set(0, sw.sim.terrain.surfaceAt(0, 0) + 330, 0);
   w.going = 0; ${then}; sw.advance(3);
-  if (!${there}) { chord('Backslash'); chord('Backslash'); }
+  if (!${there}) { chord('PageUp'); chord('PageUp'); }
   ${FACE(`{ x: at.x + ${off[0]}, y: at.y + ${off[1]}, z: at.z + ${off[2]} }`, 'at')}
 }`);
 /** Page code: a smoke gun's cloud at its thickest (sent for you by one near by), your ship `off` from its middle, looking through it; or, `there` false, the same view without it. */
