@@ -14,7 +14,7 @@ const hoop = (fx, p, r, hex, k, wide = 0.7) => put(fx, 'curtain', { hex, k, rows
 /** `to` thrown off from `from`, seen as a line of dashes `drawn` of the way. */
 const dashes = (fx, a, b, drawn, k = 1.2, hex = PALE) => { const n = Math.max(2, Math.round(dist(a, b) / 9)); for (let j = 0; j < n; j++) if ((j + 0.55) / n <= drawn) put(fx, 'line', [lerp(a, b, j / n), lerp(a, b, (j + 0.55) / n), 0.32, hex, k]); };
 
-// ---- Held breath ----
+// ---- Starfall ----
 /** One shell of its darts about `heart`, laid from `from` over `over` seconds, that flies at `at` at second `out`; none hang on `free`, your way. */
 function shell(fx, t, { heart, at, R, n, from, over, out, salt, free, eye }) {
   for (let i = 0; i < n; i++) {

@@ -12,8 +12,8 @@ import { ROUNDS } from './roundscenes.js';
 
 export const MODELS = [setOf(ROUNDS), FX, ...OWN, ...NEW, pieceOf(0), pieceOf(2)];
 export const ROUND = roundOf([
-  ['breath', 'Held breath, two shells', 'The near one flies at you. Go. Then the far one: turn again', [0.9, 5.4], 3.0],
-  ['breathAside', 'Held breath, from aside', 'The first is spent; the second flies at where you are now', [2.5, 5.3], 4.5],
+  ['breath', 'Starfall, two shells', 'The near one flies at you. Go. Then the far one: turn again', [0.9, 5.4], 3.0],
+  ['breathAside', 'Starfall, from aside', 'The first is spent; the second flies at where you are now', [2.5, 5.3], 4.5],
   ['bursts', 'The constellation: it bursts', 'Round stars that swell. Each bursts, as it was laid', [0.6, 4.6], 2.75],
   ['burstsAside', 'It bursts, from aside', 'Out by the stars that have burst already', [2.4, 4.6], 3.5],
   ['charges', 'The constellation: it charges', 'Three-pointed stars that spin and strain. Each tears loose and comes', [0.9, 5.1], 3.0],

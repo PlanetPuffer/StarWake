@@ -203,7 +203,7 @@ The whole list, and where each stands. One plain picture, one sign, one way out 
 | 2 | **The long way round** | What it fires away from you down the tunnel comes back out of the other end, behind you | Each shot leaves a thread of light the length of the tunnel, past you on both sides. It turns red half a second before | Be in none of the lanes | Six lanes, 30 and more apart; back after 2.7 s; the harm of the gun it has on |
 | 2 | **The road remembers** (great) | The wall tears. Outside, in light, is a boss you have beaten, and it fires its one great shot across the road | The rent opens far ahead, 1.3 s; a thin line crosses the tunnel, 0.75 s | The shaft stands across the road and you come to it: over it or under it | Two in a row, from two sides; 28 thick in a tunnel of 300; 30% |
 | 2 | **The winding stair** | It winds round the wall ahead with its guns turned in, and its fire stands where it was fired: a winding stair of light, coming at you | You see the stair before it reaches you, 0.5 s or more | Turn round the middle as it turned, on the side away from the light | One turn in 5 s, a turn and a half; from the wall to the middle, so near the middle 25 a second is enough; 25% |
-| 3 | **Held breath** (great) | Its shots, red darts, stop in the air about you and hang there in a shell. Then it breathes out, and all of them fly at where you are. It opens every round, and grows | They turn their points to you, and its plates lift, 0.8 s | Go, and turn: they meet where you were. There is always a way out ahead, never closed | 30 to a near shell, 60 to a far one; none within 25 of the line of your nose; 320 a second; 3% each, 30% at most a shell |
+| 3 | **Starfall** (great) | Its shots, red darts, stop in the air about you and hang there in a shell. Then it breathes out, and all of them fly at where you are. It opens every round, and grows | They turn their points to you, and its plates lift, 0.8 s | Go, and turn: they meet where you were. There is always a way out ahead, never closed | 30 to a near shell, 60 to a far one; none within 25 of the line of your nose; 320 a second; 3% each, 30% at most a shell |
 | 3 | **The constellation**, four ends | It leaves bright stars as it flies, and lines join them. Then the figure does one of four things: below | The stars themselves say which, 1.7 s; the lines white and broken, 0.65 s | One for each end: below | Eight or ten stars, gaps of 110 and more |
 | 3 | **You, again** | A ship of violet light slides off *you* and hunts you down your own trail, three times. After the third it is a real ship: below | It is seen to leave you and run back, 0.8 s; behind you your trail turns violet as far as it has come | Break hard as it closes: it is too quick to follow, and flies wide. Later, shoot the ship | Once in the fight |
 | 3 | **Stay warm** (great) | The cold closes in from everywhere, a glittering white frost. Only about the ship itself is it warm, a great pool of gold that moves with it; and there its guns are. It is the one attack you must fly *to* | The frost gathers far off, all round, and closes over 4 s | Into the gold, and fight it there, close | 7 s of cold; the pool 120 each way at first, 150 if that is too hard; it flies at 45 a second meanwhile; outside, 4% of your hull a second, and frost on the glass; it fires at half its pace |
@@ -216,23 +216,25 @@ The whole list, and where each stands. One plain picture, one sign, one way out 
 
 ### The end of the road, round by round
 
+*(Renamed on 28 December: the attack whose shots hang about you is **Starfall**; before that it was called "held breath", and "the breath" here is still its breathing out.)*
+
 *(The owner asked for many rounds of the breath with other attacks between. The order and the figures are proposals.)* Each round is a slice of its hull, some 30 s for a good pilot, and opens with a breath.
 
 | Round | What it does | What you do |
 |---|---|---|
-| **1** (50 to 41%) | **Breath: one shell** hangs about you, and flies in | Go, straight out |
+| **1** (50 to 41%) | **Starfall: one shell** hangs about you, and flies in | Go, straight out |
 | | **Constellation, plain:** fire runs along the lines | Out between the lines |
 | | **The dash** | Aside, then up out of its bands |
-| **2** (41 to 32%) | **Breath: two shells.** The near one flies in; then the far one | Go, and turn again |
+| **2** (41 to 32%) | **Starfall: two shells.** The near one flies in; then the far one | Go, and turn again |
 | | **Constellation A: it bursts,** star after star | Out by those that have burst |
 | | **Stay warm:** the cold closes in | To it, into the gold |
-| **3** (32 to 23%) | **Breath: a shell that breathes,** in, out, in, and then goes | Wait for the third. Then go |
+| **3** (32 to 23%) | **Starfall: a shell that breathes,** in, out, in, and then goes | Wait for the third. Then go |
 | | **You, again:** the violet you hunts you down your trail, three times. Then it is real | Break hard as it closes. Then shoot it down: the Starwake falters, 3 s |
 | | **Communion:** the sky opens its eyes, and you are taken in | Find the one with a wake. Hit it three times |
-| **4** (23 to 14%) | **Breath: two shells that breathe,** one in as the other goes out | The near one first. Then turn again |
+| **4** (23 to 14%) | **Starfall: two shells that breathe,** one in as the other goes out | The near one first. Then turn again |
 | | **Constellation B: it charges,** the stars tear loose and come | Turn across each, or shoot it |
 | | **The dash,** its trail of four rounds all about you | Aside, and not into the trail |
-| **5** (14 to 4%) | **The last breath, inside a constellation:** two shells, the plain figure burning round them | Out by a gap in the lines, before the breath |
+| **5** (14 to 4%) | **The last Starfall, inside a constellation:** two shells, the plain figure burning round them | Out by a gap in the lines, before the breath |
 | | **Constellation C: it opens.** A window, and a boss you have beaten fires its greatest shot through it; then a second window, a second boss | Each boss's own way: below |
 | **Last pass** (4%) | Alone; with one ghost; with two | Aside; the empty side; up |
 
@@ -391,13 +393,13 @@ From the list the coordinating session offered:
 - **The long way round** came from behind, where nobody looks. The lanes are its sign, in front of you.
 - **The last pass** is the dash, on purpose: the end asks for what the fight has taught.
 - *Gone:* the knot (the Devilfish has a noose); "both housings" and "all racks", which are now whatever guns it has on; "across your way", which is now simply its wake.
-- *Near to another, and why it stays:* needle and thread shuts like the Gate's millstones, but by a thread you can cut, and you leave upward, not sideways. The constellation has lines, as the Maelstrom has beams, but these run between places it has been, in turn, and never at you. Held breath hangs shots round you; the Maelstrom holds orbs round itself.
+- *Near to another, and why it stays:* needle and thread shuts like the Gate's millstones, but by a thread you can cut, and you leave upward, not sideways. The constellation has lines, as the Maelstrom has beams, but these run between places it has been, in turn, and never at you. Starfall hangs shots round you; the Maelstrom holds orbs round itself.
 - *Tried on paper and left out:* its wake waking the Gate's dead guns (the Crescent wakes the dead); a ball of its light wound round you (a noose); lighting the dead beacons as a weapon (it would spend the ending's one great picture).
 
 **What fresh eyes said.** One reader saw frames of the first film with the captions covered. Read right: the winding stair (90% sure, "the clearest one"), the long way round (80%), needle and thread (75%), the road remembers (65%, and asked who the shooter was).
 Read wrong: the ghost (45% and 35%: "the lines look like decoration", "a flat gold model"). Mended after it: the ghost is near white, not the wake's gold, and is seen leaving the ship; the tunnel's streaks are darker. Read again: the ghost 60%, "reads much better". *For the build:* the ghost must never be the wake's colour.
 
-*The second film,* the same way, one reader, before mending. Read right: held breath (85%, "the clearest"), the dash (70%, though the ship was never seen to pass), the star map's warning (90%, but its way out 30%). The held shots and the star map were not taken for each other.
+*The second film,* the same way, one reader, before mending. Read right: Starfall (85%, "the clearest"), the dash (70%, though the ship was never seen to pass), the star map's warning (90%, but its way out 30%). The held shots and the star map were not taken for each other.
 Read wrong: "You, again" (35%: blue, the colour of your own engine, "reads friendly"), the last pass (50%: the dash over again), and the thin trails all round ("decoration"). Mended after it, **not read again**: the ship of light is violet and is seen to slide off you; the ship is seen to go through, from aside; you are seen to come out by the middle of the star map; each pass is told apart; one broad trail, not many thin.
 *For the build:* nothing hostile here may be blue; the fire and the trail are both gold, so a trail must be seen to burn whoever crosses it. **Neither film shows that yet.**
 
@@ -422,7 +424,7 @@ Called silly: the plates ("wet leaves"), the eyes ("one identical sticker"), the
 The riskiest attack is **the road remembers**: the owner wants each boss to keep its own trick. It borrows no trick, only their shapes; all fire the one same shaft. If it is too much, the same rent shows only the Gate.
 
 1. **The duel in open dark:** its flight, its weapons by turns and their choice, the wake that burns, the ghost, the dash, the last pass, the ending; the blink, the flares and the cloak. A whole fight, to be measured, in the cheapest place.
-2. **The end of the road:** the rounds, the trail that stays, held breath, the constellation's first three ends, stay warm, you, again and the violet ship, the other answers.
+2. **The end of the road:** the rounds, the trail that stays, Starfall, the constellation's first three ends, stay warm, you, again and the violet ship, the other answers.
    *Then* the window, with the Organ alone at first. Without the window, round 5 takes A and B again.
    *Then* **Communion**, a piece of work of its own: first the baked sky and the eyes, measured; then the many, the hits and the light; then the display, the plates and the switch; and its voices with it, never after. Round 3 stands without it until then.
 3. **The breaking wreck:** the pieces, its ways through them, the needle, the way into the jump.
