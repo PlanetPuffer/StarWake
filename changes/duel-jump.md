@@ -1,0 +1,3 @@
+### Added
+
+- **The last duel's second place, inside the jump (still behind debug keys, Tab+PgDn).** From the wreck you are both pulled into the tunnel, and you fight in it. The road carries every ship alike: half throttle holds your place, and only who stops falls back into the dark behind. The wall turns you along it. The Starwake flies ahead of you, then behind, then beside. Its shots go out ahead and come back from behind, it winds a stair of fire round the wall, and the wall tears open on bosses you have beaten, who fire across your way. At half its hull the tunnel goes dark, lane by lane, and throws you both out.

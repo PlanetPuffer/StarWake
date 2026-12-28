@@ -1119,7 +1119,7 @@ Behind the same key, on the ground war of PR 3b. In a file of its own (`src/sim/
   It bursts at 140 (times the sector's hull), does not mend in between, and is up again 10 s later. Beams, blasts, rockets and the stolen lance follow the same rule.
 - **A fuse is not set off through it**, nor through a dome: a flak shell used to go off before the wall for the vehicle behind it, and did nothing to either. It now flies on and strains the wall. A pod's spores still drift over and round it.
 - **The vehicle** (`VEHICLES.shield`, on `HEAVY`): hull 330, speed 6, half a turn in 3 s. It turns its wall to the nearest foe it has before it; hit it and it stops and turns to you for 8 s. With nobody near for 4 s it folds its arms. Its one light gun fires at whoever flies, never along the ground.
-- **In the armies**: from sector 5 a squad's third in turn, as two: the shield ahead, one tank close behind it, who fires through it. It counts as two of the twelve places, and an army has one at a time. **On the strip only** *(the table's "and at Cairn" waits: the coordinating session's brief)*, so a dropship has no place for it yet.
+- **In the armies**: from sector 5 a squad's third in turn, as two: the shield ahead, one tank close behind it, who fires through it. It counts as two of the twelve places, and an army has one at a time. On the strip alone in this PR; at Cairn since: see the next part.
 - **Nobody is stuck for want of a way.** One whose way was barred and who found no other backed off again and again on one spot, for up to 200 s; tanks had it before, a shield vehicle most of all. It now goes on along its old way, and after three tries waits there.
 - **Measured** by `warform`, 200 s a seed, you standing back (before: the build without it):
 
@@ -1137,6 +1137,25 @@ Behind the same key, on the ground war of PR 3b. In a file of its own (`src/sim/
 - **The frame** (`gpuframe`, High): `groundwar` 8.1 ms, 8.1 without it; right before a wall (`groundwall`, new) 6.3.
 - **For row 9**: the light gun stands on the hull itself (`fast`), so the ring is free for another mount.
 - **Not seen**: the wall by night. The strip has only day so far.
+
+### Row 8's other half, the shield vehicle at Cairn (base-heavy)
+
+- **When** (`shieldsAmong`, `baseattack.js`): two of a siege's dropships, one in either half of it; a raid and an assault none. Never in the first wave, never where a stalker comes. Drawn on a stream of its own: raids, assaults, fleet battles and the strip are the same to the last bit.
+  *(The ruling was one in an assault too, from sector 6, if a full base alone then won no more than 40 of 48. It won more: see the balance.)*
+- **What it displaces:** it comes with its squad's siege gun or flak tank, in the room of that squad's two tanks (it counts as two, `PLACES_OF`). *(The coordinating session's ruling: first it came with one tank, and that made an attack easier, for the gun is what hurts a base; and a wall before a gun that outreaches yours is worth breaking.)*
+- **Its place in a dropship** (`hold.places.heavy`, `placesIn`): ahead of what it covers in the Hegemony's hold, beside it on the Compact's raft, clear of the sides and of each other. It is first out; its arms swing out as soon as it is off the ramp, and its wall is up within 2 s, where it was 8 s under fire without.
+- **Its way:** 33 aside the way's middle, on whichever side has more room. It stops where every tank gets by it whichever way it turns, and where none of the spots for your defences within 110 lies round its wall (`shut`): 124 to 195 along its way from the wall, out before the guns that stand outside it. Between them, where it stopped at first, they shot what it covers from the side.
+  Behind others of theirs that wait for a place it stops as near as it comes, and goes on when that is free. It leans with the ground, as on the strip. The bare ground beside each way is 42 wide (`baseplan.js` `LANE`, 32 before), so a few trees have moved.
+- **What it covers** drives its lane, 30 behind it, and fires from there. A siege gun digs in only close behind it and straight in its lee, and the shield vehicle waits while it does (`guards`), and for it to come up behind at the start; not for one that others hold up. Neither goes in once the wall is down. Once it stands to fire it stays so till its shell is away, whichever way the wall before it turns. With its shield vehicle lost, the gun drives on to where the lane ends for it.
+  *(Ruling: they never go in: a sheet 60 wide would stand through the houses.)*
+- **Its wall** never folds its arms at Cairn, for your guns reach out to where it lands. Where it stands, it turns to where most of your guns are (`mostGuns`). Hit it, you or your wing, and it turns the wall to you for 8 s: that bares its gun to your base.
+- **Your base's guns** (`foeOf`): to one that shoots straight, whoever is behind a wall that is up counts as three times as far off. With nobody else near they shoot, and that opens it. Siege mortars drop their shells over it.
+  *(Ruling: a hit on the wall is worth to it what one on its vehicle is, for every gun and ship of the base (`strains`): else one field gun shell, 448 before what a base's gun is worth, burst any wall. Your own hit is worth all of itself, and marks the vehicle for your guns, on the sheet as on the hull.)*
+- **Field guide:** the Dropship's page says of it; neither the guide nor the build map lists a vehicle by itself.
+- **The balance**, nobody flying, a full base with four outposts at IV: with two in a siege it wins 23 and 24 of 48 at sectors 8 and 12, where it won 20 and 23 without (the limit: 20 to 28), and as much of it is broken (5.0 and 4.6 things; 4.9 and 4.8). The siege gun behind the wall lives 65 to 98 s there, and gets 8 to 14 shells away.
+  With one in an assault at sector 8 it won 84 of 96, and 77 of 96 without; the limit is 80. Three things were found and mended first: its wall came up late, it stopped between your outer guns, and its gun was seldom right behind it. It still gave less than the two tanks it takes the room of (likely because in an assault it has nearly the whole base's guns to itself; not tested). *(So it comes in sieges only, as the coordinating session's brief had it for that case. Every other figure of an assault or a raid is what it was.)*
+- **Tried and left out:** one tank behind it, not a gun (45 of 48 won by the full base alone at sector 8); a wall that holds 1.25 to 2.5 times as much (at 2.5 six field guns no longer open it in two minutes); a siege gun that holds its fire till both are at their place (it was lost after 26 s, its first shell not yet sent).
+- **Left in the backlog:** a siege gun or flak tank that waits on a bend may hold up a tank for good, with the pair or without. The mend would change raids and sectors before 6 too, which this change leaves as they were.
 
 ### Row 9, the great rockets and the arc gun (ground-rockets)
 

@@ -101,6 +101,7 @@ import { canRedraw, fitRelic, redraw } from './sim/storyrelics.js';
 import { BEACON_MIX, LAST_BOSS_MIX, STANDOFF_MIX, STARWAKE_MIX, STARWAKE_SEED, WATCH_MIX, WOUND_MIX } from './sim/storycard.js';
 import { darkAt } from './sim/starwakeending.js';
 import { NEEDLE } from './sim/starwakewreck.js';
+import { REMEMBERS, STAIR } from './sim/starwakejumpgreat.js';
 import { OBJECTIVES } from './sim/objectives.js';
 import { withCapital } from './sim/yourcapital.js';
 import { castFor, lineFor, toggleMate } from './sim/campaign.js';
@@ -595,6 +596,14 @@ function route(ev, cleared, arrivals) {
       else if (ev.what === 'shut' || ev.what === 'tears') audio.torpedoRun(heard(ev.pos, FULL));
       else if (ev.what === 'mends') audio.armsGear(heard(ev.pos, FULL));
       else if (ev.what === 'sears') audio.hitYou(true);
+      break;
+    case 'starwakeJump': // inside the jump (starwakejump.js, starwakejumpgreat.js): the way in and out, the wall, and what it does with the road
+      if (ev.what === 'in' || ev.what === 'out') audio.torpedoRun(heard(ev.pos, FULL));
+      else if (ev.what === 'wall') audio.hitYou(true);
+      else if (ev.what === 'line') audio.boostTell(REMEMBERS.warns, heard(ev.pos, FULL));
+      else if (ev.what === 'shaft' || ev.what === 'tears') audio.beam(0, heard(ev.pos, FULL));
+      else if (ev.what === 'begins' && ev.kind === 'stair') audio.boostTell(STAIR.sets, heard(ev.pos, FULL));
+      else if (ev.what === 'volley' || (ev.what === 'begins' && ev.kind === 'round')) audio.seeker(0, heard(ev.pos, FULL));
       break;
     case 'starwakeRam': audio.hitYou(true); break;
     case 'starwakeLight': audio.uncloak(); break;

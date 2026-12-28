@@ -14,6 +14,7 @@ import { shipHit } from './boss.js';
 import { hypot2 } from './hypot.js';
 import { SMOKE_BOMB, SMOKE_TELL, inSmoke, mayBeSent, sendTo } from './smoke.js';
 import { spotted } from './spotted.js';
+import { meets } from './stops.js';
 
 /** What a defence's level (I, II, III) makes of its hull, and of its fire. */
 export const LEVEL_HULL = Object.freeze([1, 1.25, 1.5]);
@@ -31,6 +32,8 @@ const SPOTTED_NEAR = 0.25;
 export const LAY_MOST = 4;
 /** To a gun that hits the ground too, a dropship still in its shield is this many times as far off: nearly all of what is spent on that shield is lost as it lands (see lander.js shieldFails). */
 const SHIELDED_FAR = 6;
+/** …and to one that shoots straight, whoever stands behind a wall of light that is up between them: it goes for them when there is little else, and that opens it (see walls.js). */
+const SHELTERED_FAR = 3;
 /** To a gun that is for what flies first, what is on the ground is this much farther. */
 const AFTER = 1e4;
 /** A gun looks for a foe this often (s). */
@@ -84,6 +87,12 @@ function mayTake(ship, e) {
 /** How many of theirs on the ground a siege mortar's shell at `e` would reach. */
 const crowd = (e, sim) => sim.enemies.reduce((n, o) => n + (o.alive && o.ofLanding && o.grounded && o.flight.position.distanceTo(e.flight.position) < SIEGE.blast ? 1 : 0), 0) || 1;
 
+/** Whether one of `walls` of theirs is up between gun `ship` and `e`. */
+function sheltered(ship, e, walls) {
+  for (let i = 0; i < walls.length; i++) if (!walls[i].yours && meets(walls[i], ship.flight.position, e.flight.position) !== null) return true;
+  return false;
+}
+
 /** How many of `guns` but `ship` are on `e`. */
 const laid = (e, ship, guns) => guns.reduce((n, g) => n + (g.ship !== ship && g.ship.alive && g.ship.ai.quarry === e ? 1 : 0), 0);
 
@@ -98,7 +107,7 @@ export function foeOf(ship, sim, { guns, tower }) {
   let best = null, bestD = Infinity;
   for (const e of sim.enemies) {
     if (!mayTake(ship, e)) continue;
-    const d = (_rel.length() * (ground && !airFirst && e.lander?.shielded ? SHIELDED_FAR : 1) * (spotted(e, sim.time) && laid(e, ship, guns) < LAY_MOST ? SPOTTED_NEAR : e.ofLanding || !fliers ? 1 : fliers)) / (ship.role === 'mortar' ? crowd(e, sim) ** 2 : 1) + (airFirst && e.grounded ? AFTER : 0);
+    const d = (_rel.length() * (straight && e.grounded && sheltered(ship, e, sim.walls) ? SHELTERED_FAR : 1) * (ground && !airFirst && e.lander?.shielded ? SHIELDED_FAR : 1) * (spotted(e, sim.time) && laid(e, ship, guns) < LAY_MOST ? SPOTTED_NEAR : e.ofLanding || !fliers ? 1 : fliers)) / (ship.role === 'mortar' ? crowd(e, sim) ** 2 : 1) + (airFirst && e.grounded ? AFTER : 0);
     if (d < bestD && !(between && shipHit(between, ship.flight.position, e.flight.position, 0, 1) !== null)) [best, bestD] = [e, d];
   }
   return best;
