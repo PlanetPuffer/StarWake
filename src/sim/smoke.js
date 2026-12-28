@@ -14,7 +14,7 @@ export const SMOKE = Object.freeze({ radius: 44, flat: 1.28, opens: 0.8, still: 
 /** You are sent no other until this long after the last one meant for you is gone (seconds), whichever gun sends it; nor is your wing, which shares one. */
 export const SMOKE_REST = 12;
 /** Your base's own smoke, over what is being shelled there: one cloud at a time, and the next this soon after. */
-const RESTS = Object.freeze({ you: SMOKE_REST, wing: SMOKE_REST, base: 1 });
+const RESTS = Object.freeze({ you: SMOKE_REST, wing: SMOKE_REST, base: 1, crawler: 0 }); // (…and a command crawler's, which throws one: warcrawler.js)
 
 const AHEAD = 1.5;        // it bursts this many seconds ahead of its mark…
 const NEAREST = 60;       // …and this far off at least…
@@ -35,7 +35,7 @@ const UP = new Vector3(0, 1, 0);
 const _way = new Vector3(), _side = new Vector3(), _p = new Vector3(), _q = new Vector3(), _spot = new Vector3();
 
 /** A surface's smoke: its clouds, and the last sent for you (`you`), for the wing (`wing`) and by your base over itself (`base`): where it is, and until when there is no other. */
-export const createSmoke = () => ({ clouds: [], sent: { you: { at: null, until: 0 }, wing: { at: null, until: 0 }, base: { at: null, until: 0 } } });
+export const createSmoke = () => ({ clouds: [], sent: { you: { at: null, until: 0 }, wing: { at: null, until: 0 }, base: { at: null, until: 0 }, crawler: { at: null, until: 0 } } });
 /** Whose a bomb for `mark` is: `you` or `wing`. */
 const whose = (sim, mark) => (mark === sim.player ? 'you' : 'wing');
 /** Whether a bomb may be sent for `by`: `you`, `wing` or `base`. */

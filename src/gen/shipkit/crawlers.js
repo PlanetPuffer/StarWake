@@ -157,7 +157,7 @@ export const CRAWLERS = Object.freeze({
   hegemony: {
     draw: iron, foot: 8, reach: 30, swings: 4,
     turrets: [ironFlak, ...[1, -1].map((s) => { const { at, hinge, muzzles } = trackerAt([s * IRON.quick.x, IRON.quick.y, IRON.quick.z], IRON.quick.u); return { ...quickAt(s > 0 ? 'quick' : 'quick-left', ...at, muzzles), trunnion: hinge, yaw: outward(s, 0.6) }; })],
-    boxes: [[0, 7.5, -4, 14, 7.5, 32.5], [0, 20.5, 5, 7.2, 8.5, 7], [0, 17.5, 18.5, 7, 4, 6]],
+    boxes: [[0, 7.5, -4, 14, 7.5, 32.5], [0, 20.5, 5.4, 5.4, 8.5, 6.4], [0, 16.5, 18.8, 5.6, 4, 5.6]],
     parts: [{ ...TAKES.flak, name: 'flak', at: [0, 19.6, -14], side: 0 }, ...both(TAKES.quick, 'quick', [IRON.quick.x, IRON.quick.y + 1, IRON.quick.z]), ...both(TAKES.flares, 'flares', IRON.flares.at, { mouth: mouthOf(IRON.flares.at, IRON.flares.u) })],
   },
   compact: {

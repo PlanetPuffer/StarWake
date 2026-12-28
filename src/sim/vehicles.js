@@ -111,9 +111,9 @@ const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
  * across the way now, or null; `route(ax, az, bx, bz)`, the corners of the open ground's way from a to b, or null; `tall(x, z)`, whether what stands there is too high for a stalker to fall past; `marks`, `[{ e, kind }]`, all there is to shoot at, `kind` 'gun' for what may hit back; `jobOf(kind, n)`, the kinds of mark one of squad `n` makes for, in turn; `atGoal`, the same for one at the end of
  * its lane, the first what stands there, seen through any smoke; `reached(ship)`: one fires from there.
  * A battle's `ground` (groundwar.js) has these besides, all of one army's: `prey`, whom its light and flak guns are for in the air (else you and your wing), and `also`, whom its flak guns fire at with none of those in reach; their light guns, with nobody there, laid with the big one; `pace(v)`, how many times its speed `v` drives at now (0: it stands, its hull `skew` radians aside,
- * below 0: it backs off the way it came, its front where it was); `weapons`, what each kind is and fires in place of VEHICLES (a light gun's `rakes` is how it fires along the ground); `bears(v, e)`, whether it may shoot at `e` from where it stands; `fires(v)` whether it does so now, and `begins(v, takes)` whether a siege gun or a rack may now start what will be over in `takes` seconds; an idle turret looks `glance` radians aside; `aimUp`, how far over a vehicle's middle a shot at it is laid; `leans`, whether they stand as the land slopes; `size`, how many times Cairn's size they are; `beside`, the room one leaves to either side of it, at Cairn's size.
+ * below 0: it backs off the way it came, its front where it was); `slow()`, how many times as long its flak tanks and racks rest; `foeBy(id)`, whose the id is that a shield there may turn to, whoever hit it; `wants()`, what its great rockets go for before any crowd, or null; `weapons`, what each kind is and fires in place of VEHICLES (a light gun's `rakes` is how it fires along the ground); `bears(v, e)`, whether it may shoot at `e` from where it stands; `fires(v)` whether it does so now, and `begins(v, takes)` whether a siege gun or a rack may now start what will be over in `takes` seconds; an idle turret looks `glance` radians aside; `aimUp`, how far over a vehicle's middle a shot at it is laid; `leans`, whether they stand as the land slopes; `size`, how many times Cairn's size they are; `beside`, the room one leaves to either side of it, at Cairn's size.
  */
-export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }, { ground: { ways, lane: laneFor, closes, route, tall, marks, jobOf, atGoal, reached, prey = null, also = null, pace = null, weapons = VEHICLES, bears = null, fires = () => true, begins = () => true, aimUp = 0, leans = false, size = 1, beside = BESIDE }, rng, stalkers = new Set(), squad: threeOf = squadOf }) {
+export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }, { ground: { ways, lane: laneFor, closes, route, tall, marks, jobOf, atGoal, reached, prey = null, also = null, pace = null, weapons = VEHICLES, bears = null, fires = () => true, begins = () => true, aimUp = 0, leans = false, size = 1, slow = () => 1, foeBy = null, wants = null, beside = BESIDE }, rng, stalkers = new Set(), squad: threeOf = squadOf }) {
   const list = [];
   let squads = 0;
   const ground = (x, z) => sim.terrain.surfaceAt(x, z);
@@ -368,8 +368,8 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     slope.wait -= dt;
     if (slope.wait <= 0) {
       slope.wait += LEANS;
-      const x = Math.sin(v.yaw) * LEAN_BY, z = Math.cos(v.yaw) * LEAN_BY;
-      slope.to.set((ground(p.x - x, p.z - z) - ground(p.x + x, p.z + z)) * x + (ground(p.x - z, p.z + x) - ground(p.x + z, p.z - x)) * z, 2 * LEAN_BY * LEAN_BY, (ground(p.x - x, p.z - z) - ground(p.x + x, p.z + z)) * z - (ground(p.x - z, p.z + x) - ground(p.x + z, p.z - x)) * x).normalize();
+      const by = v.st.leans ?? LEAN_BY, x = Math.sin(v.yaw) * by, z = Math.cos(v.yaw) * by;
+      slope.to.set((ground(p.x - x, p.z - z) - ground(p.x + x, p.z + z)) * x + (ground(p.x - z, p.z + x) - ground(p.x + z, p.z - x)) * z, 2 * by * by, (ground(p.x - x, p.z - z) - ground(p.x + x, p.z + z)) * z - (ground(p.x - z, p.z + x) - ground(p.x + z, p.z - x)) * x).normalize();
     }
     slope.up.lerp(slope.to, 1 - Math.exp(-LEAN_IN * dt)).normalize();
     f.quaternion.setFromUnitVectors(UP, slope.up).multiply(_nose.setFromAxisAngle(UP, v.yaw));
@@ -446,6 +446,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     v.wait = Math.max(0, v.wait - dt);
     if (v.wall) stands(v, dt); // (stunned or not: it is what its shots meet)
     if (ship.stun > 0 || v.fall || (leaving(v) && !(v.walker && lies(ship)))) return;
+    if (v.guns) { if (!v.blind) for (const g of v.guns) if (g.part.alive) { g.wait = Math.max(0, g.wait - dt); flak(v, dt, g.k, g); } return; } // (a command crawler's: each gun with its own state)
     if (v.kind === 'flaktank') return flak(v, dt);
     if (v.wall) return ward(v, dt);
     if (v.kind === 'greatrockets') return great(v, dt);
@@ -528,8 +529,8 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   /** Who has just hit `v`, a rack or a shield, if it is you or one of your wing. One of your own army answers nobody who flies (a rack's salvos would be for each raider that grazes it). */
   function provoked(v) {
     const by = v.ship.ai.hitBy;
-    if (by < 0 || prey) return;
-    const e = sim.player.id === by ? sim.player : sim.wing.find((q) => q.id === by);
+    if (by < 0 || (prey && !foeBy)) return;
+    const e = foeBy ? foeBy(by) : sim.player.id === by ? sim.player : sim.wing.find((q) => q.id === by);
     v.ship.ai.hitBy = -1;
     if (e) [v.struck, v.since] = [e, sim.time + (v.st.rest ?? 0) + TURN_ON]; // (till it has loaded, if it is empty)
   }
@@ -556,7 +557,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     } else {
       const did = s.mode === 'pack' ? null : stepSalvo(s, st.salvo, count, dt);
       if (did === 'rocket' || did === 'last') launch(v);
-      if (did === 'last') s.timer = st.rest;
+      if (did === 'last') s.timer = st.rest * slow();
     }
     v.stands = s.mode !== 'pack';
     ai.out = s.up;
@@ -609,7 +610,8 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   }
   /** Lays great rockets `v` on such a crowd, into `over`, elsewhere than `not`; whom, or null. */
   function layOver(v, not = null) {
-    const e = crowd(v, v.st.blast, v.st.least, not);
+    const first = wants?.(), far = first ? first.flight.position.distanceTo(v.ship.flight.position) : 0;
+    const e = first && far >= v.st.least && far <= v.st.reach && !(not && first.flight.position.distanceTo(not) < 1.5 * v.st.blast) ? first : crowd(v, v.st.blast, v.st.least, not);
     if (e) v.over.copy(e.flight.position);
     return e;
   }
@@ -741,31 +743,31 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     v.near = nearest(v, g);
   }
 
-  /** A flak tank's bursts, at you, or one time in four another of your side's ships (see bossquarry.js markFor); its turret follows whoever it fired at last. */
-  function flak(v, dt) {
-    const { ship, st } = v, at = ship.flight.position, may = (f) => f.position.distanceTo(at) <= st.reach, seen = !prey && sim.player.alive && !sim.player.unseen;
-    if (v.wait === 0 && !v.mark) {
-      v.mark = prey ? flier(prey, at, st.reach) : markFor(ship, sim, 'shot', { seen, may, held: v.shots > 0, share: 0.25, squad: true }) ?? (also && flier(also, at, st.reach));
-      if (v.mark) v.near = v.mark;
-      else [v.shots, v.wait] = [0, LOOK];
+  /** A flak tank's bursts (or gun `k`'s of a crawler, its state `g`), at you, or one time in four another of your side's ships (see bossquarry.js markFor); its turret follows whoever it fired at last. */
+  function flak(v, dt, k = 0, g = v) {
+    const { ship } = v, st = g.st, { guns } = ship.plan.pivots[k], at = ship.flight.position, may = (f) => f.position.distanceTo(at) <= st.reach, seen = !prey && sim.player.alive && !sim.player.unseen;
+    if (g.wait === 0 && !g.mark) {
+      g.mark = prey ? flier(prey, at, st.reach) : markFor(ship, sim, 'shot', { seen, may, held: g.shots > 0, share: 0.25, squad: true }) ?? (also && flier(also, at, st.reach));
+      if (g.mark) g.near = g.mark;
+      else [g.shots, g.wait] = [0, LOOK];
     }
-    if (v.near && !sees(v.near, at, st.reach)) v.near = null;
-    const on = v.near ?? (seen && may(sim.player.flight) ? sim.player : null), off = lay(v, 0, on && arms.lead(sight(v, _from), on, st, _dir), dt);
-    if (v.wait > 0 || !v.mark) return;
-    if (v.mark !== v.near) return void (v.mark = null);
+    if (g.near && !sees(g.near, at, st.reach)) g.near = null;
+    const on = g.near ?? (seen && may(sim.player.flight) ? sim.player : null), off = lay(v, k, on && arms.lead(pivotPoint(ship, k, _from), on, st, _dir), dt);
+    if (g.wait > 0 || !g.mark) return;
+    if (g.mark !== g.near) return void (g.mark = null);
     if (off > ON_FLAK) {
-      v.late += dt;
-      if (v.late > LOOK) Object.assign(v, { mark: null, shots: 0, wait: LOOK, late: 0 }); // it cannot come round to them: over its head, or past too fast
+      g.late += dt;
+      if (g.late > LOOK) Object.assign(g, { mark: null, shots: 0, wait: LOOK, late: 0 }); // it cannot come round to them: over its head, or past too fast
       return;
     }
-    leaves(v, 0, ship.ai.shots % ship.plan.guns.length, null);
-    arms.flak(ship, _from, arms.lead(_from, v.mark, st, _dir), st);
-    Object.assign(v, { mark: null, late: 0, wait: st.apart });
-    if (++v.shots < st.burst) return;
-    v.shots = 0;
-    v.wait = rng.range(...st.rest);
-    if (also?.includes(v.near)) return; // (a burst at your navy's is none of what it owes you)
-    v.wait = restAfter(ship, 'shot', v.wait, sim.time, 0);
+    leaves(v, k, guns[(k ? g.shots : ship.ai.shots) % guns.length], null);
+    arms.flak(ship, _from, arms.lead(_from, g.mark, st, _dir), st);
+    Object.assign(g, { mark: null, late: 0, wait: st.apart });
+    if (++g.shots < st.burst) return;
+    g.shots = 0;
+    g.wait = rng.range(...st.rest) * slow();
+    if (also?.includes(g.near)) return; // (a burst at your navy's is none of what it owes you)
+    g.wait = restAfter(ship, 'shot', g.wait, sim.time, 0);
     spend(ship, 'shot');
   }
 

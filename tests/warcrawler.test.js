@@ -1,0 +1,127 @@
+// The command crawlers of two armies (src/sim/warcrawler.js; the ground war design, section 7c).
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { CRAWLER, GUARD, QUICK } from '../src/sim/warcrawler.js';
+import { FLARES } from '../src/sim/capitalflares.js';
+import { DT, controls } from './simkit.js';
+import { warSim } from './groundwarkit.js';
+
+/** `sim` for `seconds`, `each()` before every step; what happened. */
+function run(sim, seconds, each = () => {}) {
+  const events = [];
+  for (let i = 0; i < seconds / DT; i++) { each(); sim.step(DT, controls(sim)); events.push(...sim.drainEvents()); }
+  return events;
+}
+/** A battle at sector 8 with both crawlers in their places, you 900 up and out of everybody's reach. */
+function battle({ seed = 5, side = 'compact', seconds = CRAWLER.drives / CRAWLER.speed + 1 } = {}) {
+  const sim = warSim({ seed, sector: 8, side });
+  sim.invincible = true;
+  const [yours, theirs] = sim.groundFight.crawlers, away = () => { sim.player.flight.position.set(0, 900, 0); sim.player.flight.velocity.set(0, 0, 0); };
+  run(sim, seconds, away);
+  return { sim, yours, theirs, away };
+}
+/** A place `d` from crawler `c` on its flank `s`, `up` over its middle. */
+const beside = (c, s, d, up = 20) => new Vector3(s * d, up, 0).applyQuaternion(c.ship.flight.quaternion).add(c.ship.flight.position);
+/** A missile of yours at crawler `c` (or `target`) from `from`. */
+const missile = (sim, c, from, { target = c.ship, speed = 90, skin = 0, owner = 'player', side } = {}) => sim.ordnance.spawn({ kind: 'missile', pos: from, vel: c.ship.flight.position.clone().sub(from).normalize().multiplyScalar(speed), life: 8, damage: 60, blast: 0, turnRate: 1, speed, target, targetId: target?.id ?? -1, owner, side, skin });
+
+test('from sector 8 each army has one, with its guard, and none before it', () => {
+  assert.equal(warSim({ sector: 7 }).groundFight.crawlers.length, 0);
+  for (const side of ['compact', 'hegemony']) {
+    const { sim, yours, theirs } = battle({ side }), { at } = sim.groundFight.field;
+    assert.deepEqual([yours.ship.friendly, theirs.ship.friendly], [true, false]);
+    for (const c of [yours, theirs]) {
+      const p = c.ship.flight.position, u = at.u(p.x, p.z), v = at.v(p.x, p.z);
+      assert.ok(Math.abs(u - (c === yours ? -CRAWLER.back : 1200 + CRAWLER.back)) < 1, `stands at ${u}`);
+      assert.ok(Math.abs(v) >= 300, `off the lanes: ${v}`);
+      assert.deepEqual(c.guard.map((g) => g.kind), GUARD.map(([kind]) => kind));
+      for (const g of c.guard) assert.ok(g.ship.flight.position.distanceTo(p) <= 90, `${g.kind} ${g.ship.flight.position.distanceTo(p)} off`);
+      assert.equal(c.parts.filter((q) => q.role === 'crawlerrack').length, 2);
+      assert.equal(c.parts.filter((q) => q.of.startsWith('quick')).length, 2);
+      assert.equal(Math.round(c.parts.filter((q) => q.of.startsWith('flak')).reduce((n, q) => n + q.dmg.hullMax, 0) / sim.difficulty.hull), 200);
+      assert.equal(sim.groundFight.armies.some((a) => a.driven.list.includes(c.v) || a.marks.some((m) => m.e === c.ship)), false);
+    }
+  }
+});
+
+test('two missiles on their way bring six flares from the side they come from, once in twelve seconds; one brings none', () => {
+  const { sim, theirs: c, away } = battle();
+  missile(sim, c, beside(c, 1, 215));
+  assert.equal(run(sim, 3, away).filter((e) => e.type === 'flaresOut').length, 0, 'one alone');
+  for (const up of [50, 70]) missile(sim, c, beside(c, 1, 190, up));
+  const thrown = run(sim, 0.1, away).filter((e) => e.type === 'flaresOut');
+  assert.equal(thrown.length, 1);
+  assert.ok(!thrown[0].first, 'no word of a capital');
+  assert.equal(c.ship.crew.length, FLARES);
+  assert.ok(thrown[0].pos.distanceTo(beside(c, 1, 60)) < thrown[0].pos.distanceTo(beside(c, -1, 60)));
+  run(sim, 5, away);
+  for (const up of [50, 70]) missile(sim, c, beside(c, 1, 190, up));
+  assert.equal(run(sim, 1, away).filter((e) => e.type === 'flaresOut').length, 0, 'not yet again');
+  run(sim, 7, away);
+  for (const up of [50, 70]) missile(sim, c, beside(c, 1, 190, up));
+  assert.equal(run(sim, 0.5, away).filter((e) => e.type === 'flaresOut').length, 1);
+});
+
+test('a rack shot off throws none, and the other flank still does', () => {
+  const { sim, theirs: c, away } = battle(), rack = c.parts.find((p) => p.of === 'flares');
+  rack.dmg.hull = 0.01;
+  sim.projectiles.spawn({ pos: rack.flight.position.clone().add(new Vector3(0, 40, 0)), vel: new Vector3(0, -300, 0), damage: 5, owner: 'player', life: 1, radius: 1 });
+  run(sim, 0.4, away);
+  assert.equal(rack.alive, false);
+  assert.ok(c.ship.alive && c.ship.ai.gone.includes('flares'));
+  for (const up of [50, 70]) missile(sim, c, beside(c, 1, 190, up));
+  assert.equal(run(sim, 0.5, away).filter((e) => e.type === 'flaresOut').length, 0);
+  for (const up of [50, 70]) missile(sim, c, beside(c, -1, 190, up));
+  assert.equal(run(sim, 0.5, away).filter((e) => e.type === 'flaresOut').length, 1);
+});
+
+test('its quick guns shoot down one missile each 0.6 s within 120', () => {
+  const { sim, theirs: c, away } = battle();
+  missile(sim, c, beside(c, 1, 140), { target: null, speed: 60 });
+  assert.ok(run(sim, 2, away).some((e) => e.type === 'intercept' && e.id === c.ship.id));
+  assert.equal(c.ship.dmg.hull, c.ship.dmg.hullMax, 'and none came through');
+  const many = battle();
+  for (let i = 0; i < 6; i++) missile(many.sim, many.theirs, beside(many.theirs, 1, 119, 10 + 6 * i), { target: null, speed: 1 });
+  const shots = run(many.sim, 1.5, many.away).filter((e) => e.type === 'intercept' && e.id === many.theirs.ship.id).length;
+  assert.ok(shots >= 1 && shots <= 2 * Math.ceil(1.5 / QUICK.every) , `${shots} shot down`);
+});
+
+test('at half its hull it stands in smoke, once, and what was after it has lost it', () => {
+  const { sim, theirs: c, away } = battle();
+  c.ship.dmg.hull = c.ship.dmg.hullMax * 0.49;
+  missile(sim, c, beside(c, 1, 300));
+  run(sim, DT, away);
+  let after = 0;
+  sim.ordnance.forEachActive((o) => { if (o.target === c.ship) after++; });
+  assert.equal(after, 0);
+  assert.ok(c.ship.hidden && c.v.blind);
+  assert.equal(sim.smoke.clouds.length, 1);
+  run(sim, 10, away);
+  assert.ok(!c.ship.hidden && !c.v.blind);
+  assert.equal(sim.smoke.clouds.length, 0);
+});
+
+test('lost, two of its army\'s squads never set out and its flak and racks rest half as long again', () => {
+  const { sim, theirs: c, away } = battle(), { armies } = sim.groundFight;
+  c.ship.dmg.hull = 0.01;
+  sim.projectiles.spawn({ pos: c.ship.flight.position.clone().add(new Vector3(0, 90, 0)), vel: new Vector3(0, -300, 0), damage: 5, owner: 'player', life: 1, radius: 1 });
+  const events = run(sim, 0.6, away);
+  assert.equal(c.ship.alive, false);
+  assert.ok(c.parts.every((p) => !p.alive));
+  assert.ok(events.some((e) => e.type === 'callout' && /crawler/.test(e.text)));
+  assert.deepEqual([armies[1].skips, armies[1].slow, armies[0].skips, armies[0].slow], [CRAWLER.squads, CRAWLER.slower, 0, 1]);
+  assert.equal(sim.groundFight.over, null);
+});
+
+test('the shield of its guard turns to whoever hits it, and the next lot of its fliers comes to it', () => {
+  const { sim, theirs: c } = battle(), wall = c.guard.find((g) => g.wall), place = beside(c, 1, 190, 90);
+  const stay = () => { sim.player.flight.position.copy(place); sim.player.flight.velocity.set(0, 0, 0); };
+  c.ship.dmg.hull = c.ship.dmg.hullMax * 0.7;
+  for (const e of sim.groundFight.air.theirs) e.alive = false; // (there is room for one)
+  run(sim, 40, () => { stay(); if (Math.round(sim.time * 60) % 60 === 0) c.ship.ai.hitBy = sim.player.id; });
+  const p = wall.ship.flight.position, want = Math.atan2(p.x - place.x, p.z - place.z), off = Math.abs(Math.atan2(Math.sin(want - wall.yaw), Math.cos(want - wall.yaw)));
+  assert.ok(off < 0.2, `turned to within ${off}`);
+  assert.equal(c.foe, sim.player);
+  assert.ok(sim.enemies.some((e) => e.lot?.home === c), 'a lot has come');
+});

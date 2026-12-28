@@ -29,6 +29,7 @@ import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmospher
 import { GAS, SURFACE, createTerrain, planSurface, withoutShaping } from '../gen/terrain.js';
 import { fieldClearings, planBattlefield } from '../gen/battlefield.js';
 import { LARGER, createGroundWar } from './groundwar.js';
+import { CRAWLER } from './warcrawler.js';
 import { AIR_MOST, OURS_FIRE, OURS_HULL, SALVOS, WIDER } from './warair.js';
 import { createFloats, floatRoom } from './gasfloats.js';
 import { createDive, createWorks, dealSeats, stepDive } from './gasgiant.js';
@@ -333,6 +334,7 @@ export const POINTS = Object.freeze({
   reflector: 200,
   reaver: 400, scrap: 50, // the rogues' frigate, above a gunboat; a plate it bolted on
   pdturret: 60, terracegun: 150, bay: 300, engine: 300, emitter: 250, firenode: 400, coolant: 200, // a capital ship's parts, paid as a boss's are (see capitalPay)
+  crawlerrack: 0, crawlergun: 0, // a command crawler's (warcrawler.js), which pay nothing yet
   lampgun: 150, breech: 500, recoilram: 250, linewinch: 150, sterngate: 150, hornpeak: 50, sterndrive: 50, // a cruiser's (see cruiser.js, crescent.js)
   coupling: 0, forge: 0, // its finisher's: the finishing bonus pays for them (see finisher.js)
   root: 0, // a Hive-ark sac's, bared: its sac paid
@@ -1331,7 +1333,7 @@ export function createSim({
       { x: 0, z: 0, r: PROP_START_CLEAR },
       ...(landmark ? [{ x: landmark.x, z: landmark.z, r: landmark.reach }] : []),
       ...(ruins?.pads.map((p) => ({ x: p.x, z: p.z, r: p.radius + p.rim })) ?? []),
-      ...(field ? fieldClearings(field) : []),
+      ...(field ? fieldClearings(field, curve >= CRAWLER.from) : []),
     ] : [],
     landmark,           // on a surface: its landmark (see gen/landmarks.js), solid in the obstacle grid; null where none fits
     ruins,              // on a surface with a ruins overlay: its cluster (see gen/ruins.js), solid in the obstacle grid; null where none
@@ -2706,7 +2708,13 @@ export function createSim({
         return Object.assign(e, { ofLanding: !e.friendly });
       },
       gun: (side, x, z, yaw) => { const e = sim.spawnGround('flak', x, z, looks.int(0, 0xffffffff), { objective: false, side, yaw, paint: { ...DEFENCE_PAINTS[side] } }); return Object.assign(e, { ofLanding: !e.friendly }); },
-      arms, lob: arms.lob, open: isClearSpawn, leave,
+      arms, lob: arms.lob, open: isClearSpawn, leave, newId: () => nextId++, say: saySpace,
+      addPart(host, role, { at, normal, hull, radius }) {
+        const part = addPart(host, planShip(looks, role), { kind: role, pos: at, normal }, { paid: true });
+        part.dmg = createDamageable({ hull: hull * sim.difficulty.hull, shield: 0 });
+        part.radius = radius;
+        return part;
+      },
       fly(side, role, count, at, to) {
         const ships = sim.spawnGroup(role, at, count, lookRotation(at, to, new Quaternion()), looks.int(0, 0xffffffff), { side, radius: ROLE_RADIUS[role][1] * WIDER });
         for (const e of ships) {
@@ -6426,7 +6434,7 @@ export function createSim({
   }
 
   /** An ovarch's gland while the plate it lies under stands: hidden, and whatever reaches it lands on the plate. */
-  const covered = (e) => e.mount?.under?.alive === true;
+  function covered(e) { return e.mount?.under?.alive === true; } // (one of the two ground armies' crawlers has parts from the first)
 
   /** A barbshell whose shell is shut, or a pop-up gun sunk under its lids: closed, and not breached (a breach lets damage through it while it holds). */
   const shut = (ship) => SHELLED.has(ship.role) && ship.ai.mode === 'shut' && !breached(ship.breach);

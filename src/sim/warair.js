@@ -38,6 +38,7 @@ export const AIR_MOST = THEIRS + YOURS + RUN.ships;
 
 const HIGH = Object.freeze({ gunboat: [210, 260], frigate: [230, 300], sniper: [260, 340], aegis: [230, 300] }); // these stay so far over the ground…
 const DEEP = 90, UNDER = 230; // …and no more than this above that; the rest fight under this
+const TO_CRAWLER = 3, HOME = Object.freeze({ behind: [100, 420], aside: 200 }); // one lot of theirs in three goes for your command crawler; and where a lot that a crawler calls for comes from, behind it and to either side
 const COMES = Object.freeze({ light: [70, 190], ahead: [560, 760], ours: [240, 420], aside: 270, clear: 380 }); // over the ground, how far behind its own front a lot begins, how far aside, and no nearer to you than this
 const LOOK = 0.5;        // s between two looks for whom to fight
 const TURNS = 6;         // s one of theirs that one of your navy's has hit goes for that one
@@ -51,15 +52,16 @@ const _way = new Vector3(), _at = new Vector3(), _to = new Vector3();
 /**
  * `war`: `{ armies (yours first), places, field }` as groundwar.js has them. `world`: `{ sim, emit, lob, open(p) (is there room at p), fly(side, role, count, at, to) (a lot made at `at`, its nose to `to`), leave(ship) }`.
  */
-export function createWarAir({ sim, emit, lob, open, fly, leave }, { armies, places, field }, { rng, sector }) {
+export function createWarAir({ sim, emit, lob, open, fly, leave }, { armies, places, field, crawlers = null }, { rng, sector }) {
   const { at } = field, [mine, foe] = armies, ground = (x, z) => sim.terrain.surfaceAt(x, z), p = sim.player;
   const along = (a, u) => (a.way > 0 ? u : (PLACES - 1) * APART - u); // (each army counts from its own end)
   const lots = [], bombers = [], bombing = new Set(), mix = roleMix(sector, null, 1, { [foe.side]: 1 });
-  let look = 0, broken = 0, hitAt = 0;
+  const calls = new Map(), called = (a) => { const c = calls.get(a); return c?.ship.alive ? c : null; }; // by army, the crawler that has asked for its next lot
+  let look = 0, broken = 0, hitAt = 0, came = 0;
 
   /** A place for a ship of `role` of army `a` to begin, some way behind its front and off to a side: into `_at`, or null with no room this step. */
-  function begins(a, role, ahead) {
-    const u = along(a, a.fore - rng.range(...ahead)), v = rng.range(-COMES.aside, COMES.aside), x = at.x(u, v), z = at.z(u, v);
+  function begins(a, role, ahead, home) {
+    const u = home ? home.site.u - a.way * rng.range(...HOME.behind) : along(a, a.fore - rng.range(...ahead)), v = home ? home.site.v + rng.range(-HOME.aside, HOME.aside) : rng.range(-COMES.aside, COMES.aside), x = at.x(u, v), z = at.z(u, v);
     _at.set(x, ground(x, z) + rng.range(...(HIGH[role] ?? COMES.light)), z);
     return open(_at) && _at.distanceTo(p.flight.position) > COMES.clear ? _at : null;
   }
@@ -72,8 +74,8 @@ export function createWarAir({ sim, emit, lob, open, fly, leave }, { armies, pla
     return ships;
   }
   /** `count` of `role` for army `a`, out of the haze on its side. */
-  function come(a, role, count, ahead) {
-    const from = begins(a, role, ahead);
+  function come(a, role, count, ahead, home = null) {
+    const from = begins(a, role, ahead, home);
     if (!from) return [];
     const u = along(a, a.fore);
     _to.set(at.x(u, 0), from.y, at.z(u, 0));
@@ -85,6 +87,7 @@ export function createWarAir({ sim, emit, lob, open, fly, leave }, { armies, pla
 
   /** What raider `e` goes for: one of your foremost vehicles, or, one raid in three, a gun or bunker of your foremost post; whichever is nearest. */
   function aim(e) {
+    if (e.lot?.crawls) { const c = crawlers.of(mine); if (c) return c.ship; }
     const posts = e.raid.job % 3 === 2;
     let best = null, least = Infinity;
     for (const from of posts ? [stood, driven] : [driven, stood]) {
@@ -102,14 +105,15 @@ export function createWarAir({ sim, emit, lob, open, fly, leave }, { armies, pla
 
   const theirs = createFlierLots({
     sim, rng, mix, most: THEIRS, first: 0, every: EVERY, lob,
-    fly: (role, count) => come(foe, role, count, COMES.ahead),
-    raid: { roles: RAIDS.roles, load: LOAD, bomb: BOMB, aim, hidden: () => false },
+    fly: (role, count, raids) => come(foe, role, count, COMES.ahead, raids ? null : called(foe)),
+    raid: { roles: RAIDS.roles, load: LOAD, bomb: BOMB, aim, hidden: () => false, waits: () => called(foe) !== null },
     came(ships, raid) {
-      const lot = { ships, downed: 0, yours: false };
+      const home = raid ? null : called(foe), lot = { ships, downed: 0, yours: false, home, crawls: Boolean(crawlers) && !home && ++came % TO_CRAWLER === 0 }; // `home`: the crawler that called for it; `crawls`: it goes for yours
+      if (home) calls.delete(foe);
       lots.push(lot);
       ships.forEach((e, i) => { e.lot = lot; e.loose = (i + theirs.fliers.length) % 2 === 0; });
       if (raid) emit({ type: 'armourRaid' });
-      else theirs.owe(1); // one in two
+      else if (!home) theirs.owe(1); // one in two
     },
   });
   /** Whom each of theirs that is no raider goes for: you, or one in four one of your wing; one of your navy's that has just hit it; and while you hit nobody, half of them your navy's, or your armour with none of those up. */
@@ -119,7 +123,10 @@ export function createWarAir({ sim, emit, lob, open, fly, leave }, { armies, pla
     if (idle) for (const v of mine.driven.list) armoured.push(v.ship);
     for (const e of theirs.fliers) {
       if (e.raid || !e.alive) continue;
-      if (e.stungBy?.alive && sim.time - e.stungAt <= TURNS) e.raids = e.stungBy;
+      const { home, crawls } = e.lot;
+      if (home?.ship.alive && home.foe?.alive && !home.foe.unseen) e.raids = home.foe;
+      else if (crawls && crawlers.of(mine)) e.raids = crawlers.of(mine).ship;
+      else if (e.stungBy?.alive && sim.time - e.stungAt <= TURNS) e.raids = e.stungBy;
       else if (idle && e.loose) e.raids = nearestFoe(e.raids, up, e, near) ?? nearestFoe(null, armoured, e, near);
       else e.raids = markFor(e, sim, 'flier', { seen: p.alive && !p.unseen, may: anywhere, squad: true });
     }
@@ -130,6 +137,7 @@ export function createWarAir({ sim, emit, lob, open, fly, leave }, { armies, pla
 
   const ours = OURS.flies.filter(([, from]) => sector >= from).map(([role]) => ({ role, ship: null, wait: 0 })), up = [];
   let spare = OURS.all;
+  const atCrawler = []; // those of theirs that go for your crawler
   /** How far enemy `e` counts as for `w` of yours: nearer on its way to your armour, farther with another of yours on it. */
   function far(w, e) {
     if (!e.alive || e.hidden || e.arrival > 0 || (!e.grounded && (e.mount || !hostile(mine.side, e.side)))) return Infinity;
@@ -143,7 +151,9 @@ export function createWarAir({ sim, emit, lob, open, fly, leave }, { armies, pla
     up.length = tanks.length = 0;
     for (const s of ours) if (s.ship?.alive) up.push(s.ship);
     for (const v of armour) tanks.push(v.ship);
+    if (crawlers) { atCrawler.length = 0; for (const e of theirs.fliers) if (e.lot.crawls) atCrawler.push(e); }
     for (const w of up) {
+      if (w.home?.ship.alive && (w.ai.quarry = nearestFoe(w.ai.quarry, atCrawler, w, far))) { w.ai.quarryT = Infinity; continue; }
       const first = w.role === 'strafer' ? tanks : theirs.fliers;
       w.ai.quarry = nearestFoe(w.ai.quarry, first, w, far) ?? nearestFoe(null, first === tanks ? theirs.fliers : tanks, w, far);
       w.ai.quarryT = Infinity; // (theirs to say: see ai.js stepQuarry)
@@ -155,8 +165,10 @@ export function createWarAir({ sim, emit, lob, open, fly, leave }, { armies, pla
       if (s.ship) Object.assign(s, { ship: null, wait: OURS.back });
       s.wait -= dt;
       if (s.wait > 0 || spare === 0) continue;
-      const [ship] = come(mine, s.role, 1, sim.time < 1 ? COMES.ours : COMES.ahead);
+      const home = called(mine), [ship] = come(mine, s.role, 1, sim.time < 1 ? COMES.ours : COMES.ahead, home);
       if (!ship) continue;
+      ship.home = home; // (called to your crawler: see hunts)
+      calls.delete(mine);
       s.ship = ship;
       spare--;
     }
@@ -227,6 +239,8 @@ export function createWarAir({ sim, emit, lob, open, fly, leave }, { armies, pla
     brings: [...mix.map(([role]) => ({ role, side: foe.side })), ...['strafer', ...ours.map(({ role }) => role)].map((role) => ({ role, side: mine.side }))],
     /** Whether ship `id` is, or was, one of your bombers. */
     bombs: (id) => bombing.has(id),
+    /** Crawler `c` (warcrawler.js) of army `a` asks for the next of its fliers. */
+    call(a, c) { calls.set(a, c); },
     /** `ship` was hit by you. */
     mark(ship) {
       hitAt = sim.time;
