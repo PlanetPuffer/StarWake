@@ -11,6 +11,7 @@ function meet(stage, { far = 1700, right = 480, up = 420, spin = 0.12, turn = 0.
   boss('greatgate', { n: 6, ahead: 1700, sectorSeed: 6562 });
   b = sim.boss;
   sim.invincible = true;
+  b.ai.rest = Infinity; // it attacks nobody
   sim.waveIndex = sim.waveTotal;
   for (const rock of sim.asteroids) rock.pos.y -= 9000; // nothing between you and it…
   const all = sw.gfx.scene.children[0].children, i = all.findIndex((o) => o.isHemisphereLight);
