@@ -609,7 +609,7 @@ export function createStarwakeFight(sim, foe, io) {
     get changing() { return s.change; },
     /** How it flies: 'in' at you, 'out' before you, 'danger' or 'tail' (it gets away), 'change', or a great attack's mode (starwakegreat.js). */
     get flies() { return great.busy ? great.mode : s.change !== 'none' ? 'change' : s.mode === 'fight' ? s.leg : s.mode; },
-    /** Its hull is gone: it is not killed. Its engines go out, and it fires no more. */
+    /** Its last pass has gone by: it is not killed. Its engines go out, and it fires no more. */
     beaten() {
       if (m.done) return;
       Object.assign(m, { done: true, won: true, saved: 1, beaten: 0 });
@@ -618,7 +618,6 @@ export function createStarwakeFight(sim, foe, io) {
       io.spend();
       foe.cloaked = foe.hidden = false;
       foe.dim = true;
-      foe.dmg.hull = Math.max(1, foe.dmg.hull);
       if (great.busy) great.end(m.elapsed);
       great.lightOut();
       foe.lifts = 0;
