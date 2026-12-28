@@ -49,7 +49,7 @@ export function createAttacks(w, io) {
   const tubes = FORT.racks.flatMap((r) => r.tubes), beam = { from: new Vector3(), to: new Vector3(), way: new Vector3(), burns: 0, met: [], stands: false };
   let angry = -Infinity, answers = 0; // …until when it answers, and how often it has
   const attacks = {
-    lit, read, table: ATTACKS,
+    lit, rests, read, table: ATTACKS,
     beam: null,        // its line, or the beam itself: { from, to, burns (seconds of it left, 0 before it burns), stands }
     ships: deck.ships, // its fighters in the air
     begin() { turns.begin(READY); deck.wait = LAUNCH.first; }, step, end,
