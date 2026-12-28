@@ -38,7 +38,7 @@ export const STRIKES = Object.freeze([
   { at: 0.36, groups: [{ from: 'near', role: 'gunboat', count: 1 }, { from: 'near', role: 'dart', count: 2 }, { from: 'far', role: 'rammer', count: 2, hunt: 2 }, { from: 'far', role: 'dart', count: 2 }] },
   { at: 0.66, groups: [{ from: 'ahead', role: 'frigate', count: 1 }, { from: 'near', role: 'strafer', count: 2, hunt: 1, grows: 0.1, lead: true }, { from: 'far', role: 'rammer', count: 2, hunt: 2 }, { from: 'ahead', role: 'dart', count: 2 }] },
   { at: 0.9, groups: [{ from: 'far', role: 'gunboat', count: 1 }, { from: 'near', role: 'dart', count: 3 }, { from: 'far', role: 'frigate', count: 1, hunt: 1 }, { behind: true, role: 'rammer', count: 2, hunt: 2, grows: 0.1 }] },
-  { at: 1.25, groups: [{ from: 'near', role: 'gunboat', count: 1, hunt: 1, lead: true }, { from: 'far', role: 'frigate', count: 1 }, { behind: true, role: 'rammer', count: 3, hunt: 3, grows: 0.1 }, { from: 'far', role: 'dart', count: 4 }] },
+  { at: 1.15, groups: [{ from: 'near', role: 'gunboat', count: 1, hunt: 1, lead: true }, { from: 'far', role: 'frigate', count: 1 }, { behind: true, role: 'rammer', count: 3, hunt: 3, grows: 0.1 }, { from: 'far', role: 'dart', count: 4 }] },
 ]);
 /** The first sector its card is dealt in (storycard.js). */
 const FROM = 3;

@@ -26,14 +26,14 @@ export const TORN_AT = Object.freeze([2 / 3, 1 / 3]), TEAR = 12;
  * What comes for the hull, and when (`at`, s into the sector): each group from its `turn` round the hull (radians, on from the
  * strike's own bearing) or in `behind` you, and of each so many `hunt` you (storystrikes.js). The second is from both sides at once, the third the
  * turn, the Reaver itself, after you first and then at the hull, with its best beside it, the fourth two frigates across the hull from each other
- * and a pack at your back, and the last two gunboats, the elite after you and the other at the hull.
+ * and a pack at your back, and the last, on top of it, two gunboats, an elite at the hull and one after you.
  */
 export const STRIKES = Object.freeze([
   { at: FAIR_START, groups: [{ role: 'dart', count: 4 }, { role: 'gunboat', count: 1 }, { role: 'dart', count: 2, hunt: 2 }] },
   { at: 38, groups: [{ role: 'gunboat', count: 1 }, { role: 'dart', count: 3 }, { role: 'rammer', count: 2, hunt: 2, turn: Math.PI }, { role: 'strafer', count: 1, hunt: 1, turn: Math.PI }, { role: 'dart', count: 2, turn: Math.PI }] },
-  { at: 68, groups: [{ role: 'reaver', count: 1, hunt: 1, huntsFor: 22 }, { role: 'dart', count: 3 }, { role: 'rammer', count: 2, hunt: 2, grows: 0.12, turn: 2 }, { role: 'frigate', count: 1, hunt: 1, turn: 2 }, { role: 'strafer', count: 1, hunt: 1, lead: true, turn: 2 }] },
+  { at: 68, groups: [{ role: 'reaver', count: 1, hunt: 1, huntsFor: 34 }, { role: 'dart', count: 3 }, { role: 'rammer', count: 2, hunt: 2, grows: 0.12, turn: 2 }, { role: 'frigate', count: 1, hunt: 1, turn: 2 }, { role: 'strafer', count: 1, hunt: 1, lead: true, turn: 2 }] },
   { at: 98, groups: [{ role: 'frigate', count: 1 }, { role: 'frigate', count: 1, hunt: 1, turn: Math.PI }, { role: 'gunboat', count: 1 }, { role: 'dart', count: 3 }, { role: 'rammer', count: 2, hunt: 2, grows: 0.12, behind: true }, { role: 'strafer', count: 1, hunt: 1, turn: Math.PI }] },
-  { at: 120, groups: [{ role: 'gunboat', count: 2, hunt: 1, lead: true, turn: 2 }, { role: 'dart', count: 3, turn: 2 }] },
+  { at: 115, groups: [{ role: 'gunboat', count: 1, lead: true, turn: 2 }, { role: 'dart', count: 3, turn: 2 }, { role: 'gunboat', count: 1, hunt: 1, turn: 2 }] },
 ]);
 /** The first sector its card is dealt in (storycard.js). */
 const FROM = 4;
