@@ -218,12 +218,13 @@ test('yours hurt, your control calls you back at half its hull and at a quarter,
   assert.equal(said(0.2).length, 0);
 });
 
-test('their great rockets go for your crawler, from as far as they stand', () => {
+test('their great rockets go for your crawler, from far beyond what they reach else', () => {
   const { sim, yours: c, away } = battle(), { armies: [, a] } = sim.groundFight, falls = [];
   c.ship.dmg.hull = c.ship.dmg.hullMax = 1e6;
   for (let t = 0; t < 200 && !falls.length; t += 5) run(sim, 5, () => { away(); for (const v of a.driven.list) if (v.kind === 'greatrockets' && v.salvo.mode !== 'pack' && v.over.distanceTo(c.ship.flight.position) < 40) falls.push(v); });
   assert.ok(falls.length > 0);
   const was = c.ship.dmg.hull;
-  run(sim, 20, away);
-  assert.ok(c.ship.dmg.hull < was - 100, 'and it lands');
+  let most = 0, last = was; // (a hit of one is 160 times the sector's damage; no other of theirs comes near that)
+  run(sim, 40, () => { away(); most = Math.max(most, last - c.ship.dmg.hull); last = c.ship.dmg.hull; });
+  assert.ok(most > 160, `and it lands: ${most.toFixed(0)}`);
 });
