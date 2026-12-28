@@ -53,10 +53,10 @@ export function gasGiant(changes = {}) {
   taken();
   sw.advance(1 / 60);
 }
-/** Great walker `id` (or 'diver', an ocean's diving warship) on a planet of `biome`, or where that has no beat for it, on a desert; the rest as planet's. */
+/** Great walker `id` (or 'diver', an ocean's diving warship, or 'fort', a sky fortress, over a gas giant too) on a planet of `biome`, or where that has no beat for it, on a desert; the rest as planet's. */
 export function walker(biome, { id = 'siege', ...changes } = {}) {
-  const there = () => (sim.diver ? 'diver' : sim.walker?.id) === id;
-  planet(biome, changes);
+  const there = () => (sim.diver ? 'diver' : sim.fort ? 'fort' : sim.walker?.id) === id;
+  if (biome === 'gas') gasGiant(changes); else planet(biome, changes);
   for (let i = 0; i < 4 && !there(); i++) {
     for (const [type, code] of [['keydown', 'Tab'], ['keydown', 'Backquote'], ['keyup', 'Backquote'], ['keyup', 'Tab']]) window.dispatchEvent(new KeyboardEvent(type, { code }));
     sw.advance(1 / 60);
@@ -65,9 +65,9 @@ export function walker(biome, { id = 'siege', ...changes } = {}) {
   if (!there()) throw new Error(`no ${id}`);
 }
 /** The attack on your base, on the ground at Cairn, by the other navy or `by`; `how` it stands, one of render/base/showing.js BASE_STATES. */
-export function attackBase({ n = 12, seed = 4242, by = null, how = 'fight' } = {}) {
+export function attackBase({ n = 12, seed = 4242, by = null, how = 'fight', size = 'assault' } = {}) {
   sector(n, { sectorSeed: seed });
-  if (!sw.attackBase(how, by)) throw new Error('no attack on the base');
+  if (!sw.attackBase(how, by, size)) throw new Error('no attack on the base');
   taken();
 }
 /** Cairn at peace as you take off: your base in `state` (render/base/showing.js), your ship in the air over it. Keep it under 500 high, or it is in the cloud. */

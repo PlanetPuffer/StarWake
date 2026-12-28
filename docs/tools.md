@@ -274,6 +274,9 @@ whole. Each tool's own header says more.
 - `node tests/tools/diverfight.mjs [--who never,average,good] [--sectors 5,8,12] [--fights 24] [--ships a,b] [--guns a,b] [--plan guns,vents] [--by] [--hits n] [--wing] [--jobs 4] [--set spout.damage=30,flinch.share=0.3]`:
   how the diving warship's fight goes, as `walkerfight.mjs` for the walkers (its hands: `tests/diverkit.js`); `--spots [--gone 1]`: what a ship circling at each of 28 places round it loses in a
   minute. After any change to `src/sim/diverattacks.js` or `diverfight.js`.
+- `node tests/tools/fortfight.mjs [--who never,average,good] [--sectors 5,8,12] [--fights 24] [--ships a,b] [--guns a,b] [--plan fans,guns] [--by] [--hits n] [--wing 2] [--jobs 4] [--set flak.damage=20]`:
+  how the sky fortress's fight goes, the same way (its hands: `tests/fortkit.js`); `--spots [--gone 1] [--blind] [--sky 0]`: what a ship circling at each of 40 places round it loses in a
+  minute. After any change to `src/sim/fortattacks.js` or `fortfight.js`.
 - `node tests/tools/surfacefight.mjs [--hands weak,average,good] [--biomes ...] [--sectors 5,8,12] [--seeds 12] [--from 1] [--held rival1] [--wing] [--rows] [--read <file>] [--against <file>] [--by]`:
   whole ordinary planet surfaces flown by scripted hands to their last target: time, what lands, how often it would down them, ships met, by biome
   and sector; `--rows` and `--against` set two checkouts side by side. Run it for any change to what flies or stands on a planet (no band covers
@@ -291,8 +294,8 @@ whole. Each tool's own header says more.
 - `node tests/tools/sitefight.mjs [--guards plain,dealt,all:<role>] [--sectors 7,9] [--hands average,good] [--heed] [--flit] [--leave <role>]`: what a
   planet's ground guns land on a scripted pilot and how long its sites take to clear, with the stand-ins and without
   them (see that file); for a new ground defence or a change to one.
-- `npm run film -- sky-fortress <out folder>`, `npm run shot -- fort --gpu` (BIOMES=city,lava,gas) and `npm run round -- docs/mockups/sky-fortress/fort.js <out>`: the sky fortress of both navies, whole, at work,
-  hurt and breaking up, 40 s. No sector has it yet: Tab+PgUp over a planet stands it.
+- `npm run shot -- fortfight --gpu --sheet` (BIOMES=city,lava,gas) and `npm run round -- docs/mockups/sky-fortress/fort.js <out>`: the sky fortress fighting, each attack,
+  hurt and breaking up. Tab+` over a city, lava or the gas giant brings it. Its fight, met, woken, fought from over it and from under it, its core and its end: `npm run film -- fortfight <out>`.
 - `npm run film -- gas-giant <out folder>`: over the gas giant's sea of cloud, between its works, at boost, into the cloud and out, 46 s.
 - `npm run film -- gate-attacks <out folder>`: the Gate's first seven attacks, each from aside with what is safe marked, then from the pilot's seat, and a hit, 52 s.
 - `npm run film -- last-boss <out folder>`: the Gate, the story's last boss: its five shapes, the changes between them at twice their speed, the wall and both barrels, 34 s. `npm run shot -- last-boss --gpu --sheet`: each stage
@@ -307,7 +310,7 @@ whole. Each tool's own header says more.
 - `npm run film -- walkers <out folder>`: the three great walkers walking, firing, kneeling and falling on desert and ice, 40 s.
 - `npm run film -- ground-guns <out folder> --guns <role,role>` (was `groundfilm`): ground defences as a player meets them,
   `--slow` to see what they do, `--near` each gun close by as well (see `scripts/film/scenes/ground-guns.mjs`).
-- `node tests/tools/basefight.mjs [--hands ...] [--bases ...] [--sectors ...] [--seeds 1-16] [--ships all] [--wing] [--plus none,flak:3] [--all none,flak]`: the attack on your base flown to its
+- `node tests/tools/basefight.mjs [--hands ...] [--bases ...] [--sectors ...] [--sizes raid,assault,siege] [--seeds 1-16] [--ships all] [--wing] [--stays] [--plus none,flak:3] [--all none,flak]`: the attack on your base flown to its
   end many times by scripted pilots: how often it is won, what it breaks, the tower's hull left, how many dropships land and who shoots down the rest, the base's share and what more of a
   defence is worth (see that file); for any number of that fight. Many fights: `npm run remote -- basefight`.
 - `node tests/tools/stalkerseen.mjs [--hands weak,average,good,away] [--sectors 8,12] [--bases usual] [--seeds 8]`: how often a stalker gets out of its dropship,

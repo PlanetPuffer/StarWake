@@ -149,6 +149,14 @@ const DIVER_SAYS = Object.freeze({
   calm: ['plain', "IT'S GONE BACK TO ITS WORK"],
   flinch: ['plain', 'YOU HURT IT · IT DIVES EARLY, FIRING'],
 });
+/** …and of a sky fortress's. */
+const FORT_ON = Object.freeze({ flak: 'FLAK', rockets: 'ROCKETS', missiles: 'MISSILES', beam: 'ITS BEAM' });
+const FORT_SAYS = Object.freeze({
+  woken: ['plain', "IT'S TURNED ON YOU · SHOOT OUT TWO OF ITS FANS"],
+  calm: ['plain', "IT'S GONE BACK TO ITS WORK"],
+  falls: ['good', "IT'S SINKING · ITS CORE IS BARE, UNDER IT"],
+  answers: ['plain', 'YOU HURT IT · NOW IT FIRES EVERYTHING'],
+});
 /** A boss's big attack on a wingman (`mate`, see sim/bossquarry.js): one line in the comms, the newest in its place, nothing in your way. */
 const onMate = (ev, sim, what) => {
   const callsign = sim.wing.find((w) => w.id === ev.mate)?.callsign;
@@ -188,6 +196,7 @@ const RAY_FIRST = Object.freeze({
   breach: 'COMING UP AT YOU · CROSS THE BAR OF LIGHT',
   noose: "IT'S DRAWING FIRE ROUND YOU · CLIMB OR DIVE",
   shears: 'TWO BEAMS CLOSING · CLIMB OR DIVE',
+  cling: 'ITS GLOW IS ON YOU · YOUR SHIELD WAITS TILL IT FADES',
   shut: 'ITS JOINTS ARE OPEN · HIT IT NOW',
 });
 /** …and what of its is on a wingman. */
@@ -399,6 +408,9 @@ export const takeoffMessage = (part) => ({ news: news('plain', {
 export const hurtMessage = (n) => ({ news: news('bad', `CAIRN IS HURT · ${n} BROKEN`) });
 /** What the first beacon's sector says (see beacon.js): the tender in its berth, the reactor held by fire, the beacon lit, or the tender lost, which costs nothing. */
 export const beaconText = ({ type }) => (type === 'tenderDocked' ? 'THE TENDER IS IN · HOLD THEM OFF WHILE IT STARTS' : type === 'beaconStall' ? 'THE REACTOR STOPS UNDER FIRE · GET THEM OFF THE TENDER' : type === 'beaconLit' ? 'THE BEACON IS LIT' : 'THE TENDER IS LOST · THERE ARE OTHERS');
+
+/** An attack's waves, as the comms count them (see sim/basefight.js). */
+const NTH = Object.freeze(['FIRST', 'SECOND', 'THIRD', 'FOURTH', 'FIFTH']);
 
 /** How an attack on it that you skipped ended (`held`, see run.js), said in the sector after. */
 export const heldMessage = ({ by, broken }) => ({ news: news(broken ? 'bad' : 'good', `CAIRN HELD OFF THE ${shortName(by).toUpperCase()} · ${broken || 'NOTHING'} BROKEN`) });
@@ -749,6 +761,9 @@ export function messageFor(ev, sim) {
     case 'walker': // a planet's great walker; that it is there is said on the radio
       if (ev.mate) return WALKER_ON[ev.what] ? onMate(ev, sim, WALKER_ON[ev.what]) : null;
       return walkerSays(ev);
+    case 'fort': // a sky fortress, likewise
+      if (ev.mate) return FORT_ON[ev.what] ? onMate(ev, sim, FORT_ON[ev.what]) : null;
+      return FORT_SAYS[ev.what] && ev.first !== false ? { news: news(...FORT_SAYS[ev.what]) } : null;
     case 'diver': // an ocean's diving warship, likewise
       if (ev.mate) return DIVER_ON[ev.what] ? onMate(ev, sim, DIVER_ON[ev.what]) : null;
       return DIVER_SAYS[ev.what] && ev.first !== false ? { news: news(...DIVER_SAYS[ev.what]) } : null;
@@ -857,6 +872,7 @@ export function messageFor(ev, sim) {
     case 'towerWarn': return { news: news('bad', `TOWER AT ${Math.round(100 * ev.share)}%`, { key: 'tower' }) };
     case 'towerLeft': return { news: news('bad', `${ev.what.toUpperCase()} AT THE TOWER · DRIVE IT OFF`, { key: 'tower left' }) };
     case 'baseShips': return { news: news('good', `BEACON LIT · ${ev.count === 1 ? '1 SHIP COMES' : `${ev.count} SHIPS COME`} TO CAIRN`) };
+    case 'waveNext': return { news: news('bad', [`${NTH[ev.n - 1]} WAVE`, ev.from && ev.from.join(', ').replace(/, (?=[^,]*$)/, ' and ').toUpperCase()].filter(Boolean).join(' · ')) };
     case 'gunsLay': return { news: news('good', 'YOUR GUNS FIRE AT WHAT YOU HIT') };
     case 'stalkerBail': return ev.first ? { news: news('bad', 'A STALKER GOT OUT · COMING DOWN') } : null;
     case 'stalkerCrouch': return ev.first ? { news: news('bad', "THEY'RE COMING OVER THE WALL") } : null;
