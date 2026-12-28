@@ -59,6 +59,7 @@ import { createSpaceEvents } from './spaceevents.js';
 import { createSmokeView } from './smoke.js';
 import { createStarwakeLights } from './starwakelights.js';
 import { createStarwakeMany } from './starwakemany.js';
+import { createStarwakeThread } from './starwakethread.js';
 import { createStarwakeRoad } from './starwakeroad.js';
 import { windowShapes } from './starwakewindow.js';
 import { createStarwakePlates } from './starwakeplates.js';
@@ -204,6 +205,7 @@ export function* buildView(sim, gfx, base = null) {
   const itsLights = sim.starwake ? createStarwakeLights(sim, root) : null; // …and what stands there besides the two of you
   if (sim.starwake) yield* windowShapes(sim.starwake.road.windows);
   const itsRoad = sim.starwake ? createStarwakeRoad(sim, root) : null; // …and what it hangs in the sky at the end of the road
+  const itsThread = sim.starwake ? createStarwakeThread(sim, root) : null; // …and what it sews in the wreck
   const itsSky = sim.starwake ? createStarwakeSky(sim.starwake.road.communion, root) : null, forgetSky = []; // …and the sky that opens there: its map is drawn now, a tile a frame
   for (const tile of itsSky?.bakes ?? []) {
     forgetSky.push(gfx.bake(tile));
@@ -384,6 +386,7 @@ export function* buildView(sim, gfx, base = null) {
     hazards?.update(dt, time, camera, gfx.quality);
     smoke?.update(dt, time, camera, gfx.quality);
     itsLights?.update(dt);
+    itsThread?.update(dt, poseOf(sim.starwake.foe).position, camera);
     itsRoad?.update(dt, poseOf(sim.player).position, poseOf(sim.starwake.foe).position, gfx.renderer.domElement.height, sim.starwake.road.twin?.alive ? poseOf(sim.starwake.road.twin) : null, camera);
     if (itsSky) {
       itsSky.update(dt, camera, gfx.renderer.domElement.height, gfx.lessStrange);
@@ -570,6 +573,7 @@ export function* buildView(sim, gfx, base = null) {
       itsWake?.dispose();
       itsLights?.dispose();
       itsRoad?.dispose();
+      itsThread?.dispose();
       for (const f of forgetSky) f();
       itsMany?.dispose();
       itsPlates?.dispose();
