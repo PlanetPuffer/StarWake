@@ -11,7 +11,7 @@ import { glowTexture } from './textures.js';
 const NEAR = 60;        // a sheet is seen through this near to the eye
 const SIZE = 256;       // the noise's width in pixels
 const AT_ONCE = 2;      // fires of one kind burning at once, at most
-const HUES = Object.freeze({ wall: 0xff6a26, slot: 0xff5a22, hollow: 0x62e63c, filled: 0xff6a26 }); // green: you may be inside; orange: you may not
+const HUES = Object.freeze({ wall: 0xff6a26, arms: 0x62e63c, lid: 0xff6a26, slot: 0xff5a22, hollow: 0x62e63c, filled: 0xff6a26 }); // green: you may be inside; orange: you may not
 
 /** A noise that repeats, 0 to 1, in two grains: red the slow one, green the fine. */
 function grain() {
@@ -51,8 +51,8 @@ void main() {
 
 /** The sheet `spec` of gateshapes.js, to be laid. */
 function sheetOf(spec, map, hue) {
-  const { cols, rows, core, lay } = spec, n = cols * rows, place = new Float32Array(n * 3), out = new Float32Array(n * 3), heat = new Float32Array(n), flow = new Float32Array(n * 2), index = [];
-  for (let r = 0; r + 1 < rows; r++) for (let c = 0; c + 1 < cols; c++) { const a = r * cols + c; index.push(a, a + cols, a + 1, a + 1, a + cols, a + cols + 1); }
+  const { cols, rows, core, strip, lay } = spec, n = cols * rows, place = new Float32Array(n * 3), out = new Float32Array(n * 3), heat = new Float32Array(n), flow = new Float32Array(n * 2), index = [];
+  for (let r = 0; r + 1 < rows; r++) for (let c = 0; c + 1 < cols; c++) { if (strip && c % strip === strip - 1) continue; const a = r * cols + c; index.push(a, a + cols, a + 1, a + 1, a + cols, a + cols + 1); }
   const geometry = new THREE.BufferGeometry(), live = (a, w) => new THREE.BufferAttribute(a, w).setUsage(THREE.DynamicDrawUsage), at = { position: live(place, 3), normal: live(out, 3), heat: live(heat, 1), flow: live(flow, 2) };
   for (const k in at) geometry.setAttribute(k, at[k]);
   geometry.setIndex(index);
@@ -61,9 +61,9 @@ function sheetOf(spec, map, hue) {
   Object.assign(mesh, { frustumCulled: false, visible: false, matrixAutoUpdate: true, renderOrder: 3 });
   return {
     mesh,
-    lay(t) {
+    lay(t, fire) {
       for (let r = 0, i = 0; r < rows; r++) for (let c = 0; c < cols; c++, i++) {
-        lay(c / (cols - 1), r / (rows - 1), t, p);
+        lay(c / (cols - 1), r / (rows - 1), t, p, fire);
         place[3 * i] = p[0]; place[3 * i + 1] = p[1]; place[3 * i + 2] = p[2]; heat[i] = p[3]; flow[2 * i] = p[4]; flow[2 * i + 1] = p[5];
       }
       if (core) for (let r = 0, i = 0; r < rows; r++) for (let c = 0; c < cols; c++, i++) { // out from the middle of its row: its first corner and the one across it
@@ -87,15 +87,17 @@ const chance = (i, k) => CHANCE[(i * 13 + k * 977) & 4095];
 
 const _o = [0, 0, 0, 0, 0, 0], _m = [0, 0], _r = [0, 0], _s = {};
 /** `n` sparks thrown off sheet `sheet` as it streams, `rate` of its length a second, as far as `out` off it. */
-function strewn(put, sheet, t, n, rate, out, hue, k) {
+function strewn(put, sheet, t, n, rate, out, hue, k, fire) {
   for (let i = 0; i < n; i++) {
-    sheet.lay(chance(i, 1), (chance(i, 2) + t * rate * (0.6 + 0.8 * chance(i, 3))) % 1, t, _o);
+    sheet.lay(chance(i, 1), (chance(i, 2) + t * rate * (0.6 + 0.8 * chance(i, 3))) % 1, t, _o, fire);
     if (_o[3] > 0) put(_o[0] + (chance(i, 4) - 0.5) * out, _o[1] + (chance(i, 5) - 0.5) * out, _o[2] + (chance(i, 6) - 0.2) * out, 3 + 3 * chance(i, 7), hue, k * (0.5 + 0.5 * Math.sin(t * 9 + i) ** 2));
   }
 }
 /** What flies off each fire at second `t` of it, and burns where it comes from: `put(x, y, z, half its width, colour, how bright)`, in the fire's own frame. */
 const SPARKS = {
   wall(put, t) { strewn(put, SHEETS.wall[0], t, 240, 0.25, 110, GOLD, 3); },
+  arms(put, t) { for (const s of SHEETS.arms) strewn(put, s, t, 110, 0.5, 60, LIME, 2.4); },
+  lid(put, t, fire) { strewn(put, SHEETS.lid[0], t, 240, 0.4, 70, GOLD, 2.6, fire); },
   hollow(put, t) { strewn(put, SHEETS.hollow[0], t, 170, 0.7, 60, LIME, 2.4); },
   filled(put, t) {
     const f = FIRE.filled, full = ease(t / (f.warns - 0.25)) * (1 - ease((t - f.warns - f.comes - f.stands) / 0.4)), flicker = 0.88 + 0.12 * Math.sin(t * 31) * Math.sin(t * 17);
@@ -149,7 +151,7 @@ function createMotes() {
   return {
     mesh,
     begin() { n = 0; },
-    of(f, t) { fire = f; SPARKS[f.kind](put, t); },
+    of(f, t) { fire = f; SPARKS[f.kind](put, t, f); },
     end() { geometry.instanceCount = n; mesh.visible = n > 0; if (n) at.needsUpdate = hue.needsUpdate = true; },
     dispose() { geometry.dispose(); material.dispose(); },
   };
@@ -172,7 +174,7 @@ export function createGateFire(group) {
         if (!set || t - late <= 0) continue;
         motes.of(f, t - late);
         for (const s of set) {
-          s.lay(t - late);
+          s.lay(t - late, f);
           s.mesh.position.copy(at);
           s.mesh.quaternion.copy(turn);
           s.mesh.visible = true;

@@ -7,6 +7,10 @@ const TAU = Math.PI * 2;
 export const FIRE = Object.freeze({
   /** One wall, let go at `go`: from `narrow` to `wide` across its half, over `opens` s, at `speed`; one slice of it, `open` to each side of its middle, is no fire, and turns. */
   wall: Object.freeze({ warns: 1.7, narrow: 520, wide: 830, hole: 20, opens: 0.62, speed: 427, from: 230, open: 0.27, turns: 0.3, ends: 9 }),
+  /** Six arms from its rim, that turn with it: `root` to `root + long` from its middle, half as wide as `narrow` to `wide`, `high` of that thick, each bent back by `bend` radians for every 1,000 out. */
+  arms: Object.freeze({ warns: 1.5, opens: 1.6, root: 545, long: 1150, narrow: 80, wide: 290, high: 0.3, bend: 1.25, off: 0.62, ends: 5.4 }),
+  /** A bell from its rim: the hem falls to `deep`, draws shut like an iris under whoever is in it, and comes up through them. */
+  lid: Object.freeze({ warns: 1.2, falls: 3.3, closes: 0.9, rises: 1.1, r: 720, flares: 40, from: 100, deep: 800, ends: 6.5 }),
   /** A floor and a ceiling of bursts: the slot between them closes from `high` to `low` (half its height) and rolls. */
   slot: Object.freeze({ warns: 1.1, lays: 0.7, half: 1150, high: 230, low: 62, shuts: 2.2, long: 2200, from: 150, ends: 4.6, rolls: 0.5, pace: 1.15 }),
   /** Fire that stands out of the rim of the hole, `r` from its middle: none inside. */
@@ -52,11 +56,31 @@ export function slotAt(t, out) {
   return out;
 }
 
-const _mid = [0, 0], _reach = [0, 0], _wall = {}, _slot = {};
+/** Arm fire at second `t`: how far out from its root it is, 0 to 1, and how much of it burns, into `out`. */
+export function armsAt(t, out) {
+  const f = FIRE.arms;
+  out.out = ease((t - f.warns) / f.opens);
+  out.lit = 1 - ease((t - f.ends + 0.5) / 0.5);
+  return out;
+}
+/** Half how wide an arm is `v` of the way along it. */
+const armWide = (v) => mix(FIRE.arms.narrow, FIRE.arms.wide, v);
+/** The middle of arm `i` as far out as `r`: radians round. */
+const armRound = (i, r) => i * (TAU / 6) + FIRE.arms.off - ((r - FIRE.arms.root) / 1000) * FIRE.arms.bend;
+/** The lid at second `t`, its hem to fall `deep`: how deep the hem is, and how wide the hole in the floor under it, into `out`. */
+export function lidAt(t, deep, out) {
+  const f = FIRE.lid, u = t - f.warns, up = (u - f.falls - f.closes) / f.rises;
+  out.deep = up > 0 ? mix(deep, f.from, clamp(up)) : f.from + (deep - f.from) * clamp(u / f.falls) ** 1.15;
+  out.hole = (f.r + f.flares) * (1 - ease((u - f.falls) / f.closes));
+  out.burns = u > 0 && up < 1;
+  return out;
+}
+
+const _mid = [0, 0], _reach = [0, 0], _wall = {}, _slot = {}, _arms = {}, _lid = {};
 /**
  * Each fire's sheets, for the drawing: `cols` by `rows` corners, and `lay(u, v, t, out)` putting corner `u`, `v` (each 0 to 1; `v` along what
- * it flows) at second `t` into `out`: its place, its heat, and where it is in the fire's grain [along, across] (`across` whole at both ends of a ring).
- * `core`: how much hotter it is where the eye looks into it square. `side`: +1 a floor, -1 a ceiling.
+ * it flows) at second `t` (of fire `f`, for one that is not always the same) into `out`: its place, its heat, and where it is in the fire's grain [along, across] (`across` whole at both ends of a ring).
+ * `core`: how much hotter it is where the eye looks into it square. `side`: +1 a floor, -1 a ceiling. `strip`: so many columns are one ribbon, and there is nothing between it and the next.
  */
 export const SHEETS = Object.freeze({
   hollow: [{ cols: 41, rows: 36, core: 0, lay(u, v, t, out) {
@@ -82,10 +106,52 @@ export const SHEETS = Object.freeze({
     out[3] = (v === 1 || !w.burns ? 0 : 1) * (0.8 + 0.35 * v + 1.1 * (1 - lip));
     out[4] = r / 330; out[5] = (a - w.open) * 1.2;
   } }],
+  arms: [0, 1].map((stands) => ({ cols: 30, rows: 24, strip: 5, core: 0, lay(u, v, t, out) { // each arm a flat ribbon and one that stands on it
+    const f = FIRE.arms, a = armsAt(t, _arms), c = Math.round(u * 29), i = Math.floor(c / 5), e = (c % 5) / 2 - 1, r = f.root + f.long * v * a.out, w = armWide(v * a.out), q = armRound(i, r), slant = Math.atan(r * f.bend / 1000), C = Math.cos(q - slant), S = Math.sin(q - slant);
+    out[0] = Math.cos(q) * r + (stands ? 0 : S * e * w); out[1] = Math.sin(q) * r - (stands ? 0 : C * e * w); out[2] = stands ? e * w * f.high * 1.25 : 0;
+    out[3] = (a.out > 0 ? a.lit : 0) * [0, 0.8, 1.4, 0.8, 0][c % 5] * (1 - v) ** 0.45;
+    out[4] = r / 260 + i * 0.37; out[5] = e * 0.3 + stands * 0.5;
+  } })),
+  lid: [{ cols: 65, rows: 22, core: 0, lay(u, v, t, out, fire) {
+    const f = FIRE.lid, s = lidAt(t, fire?.deep ?? f.deep, _lid), a = u * TAU, down = clamp(v / 0.55), over = clamp((v - 0.55) / 0.45), long = s.deep - f.from;
+    const r = over > 0 ? mix(f.r + f.flares, s.hole, over) : f.r + f.flares * down;
+    out[0] = Math.cos(a) * r; out[1] = Math.sin(a) * r; out[2] = -f.from - long * down - (over > 0 && over < 1 ? 10 * Math.sin(a * 6 + r * 0.02 - t * 5) : 0);
+    out[3] = (s.burns ? 1 : 0) * (0.62 + 0.8 * clamp((down - 0.75) / 0.2)) * (over > 0 && s.hole > 1 ? 1 + 0.5 * over ** 6 : 1);
+    out[4] = over > 0 ? (f.from + long + (f.r - r)) / 330 : (f.from + long * down) / 330; out[5] = u * 6;
+  } }],
   slot: [1, -1].map((side) => ({ cols: 33, rows: 28, core: 0, lay(u, v, t, out) {
     const f = FIRE.slot, s = slotAt(t, _slot), x = u * 2 - 1, d = f.from + f.long * v * s.laid, off = -side * (s.high + 16 * Math.sin(x * 9 - d * 0.012 + t * 3) + 82 * Math.abs(x) ** 3), across = x * f.half, c = Math.cos(s.roll), q = Math.sin(s.roll);
     out[0] = across * c - off * q; out[1] = across * q + off * c; out[2] = -d;
     out[3] = (s.burns ? 1 - ease((t - f.ends + 0.4) / 0.4) : 0) * (1 - x ** 8) * (v === 1 ? 0 : 1) * (0.95 + 0.25 * Math.sin(t * 11 - d * 0.02));
     out[4] = d / 330 + side; out[5] = across / 330;
   } })),
+});
+
+// ---------- what they burn ----------
+
+/** How far angle `a` is from `b`, either way round. */
+const apart = (a, b) => Math.abs((((a - b + Math.PI) % TAU) + TAU) % TAU - Math.PI);
+const THICK = 14; // a sheet of fire is so thick to each side
+/** Whether fire `f` of each kind burns a ship `r` wide at `p` in its frame, `dt` after it was last asked: as it is drawn, no more. */
+export const BURNS = Object.freeze({
+  wall({ t }, p, r, dt) {
+    const w = wallAt(t, _wall), d = -p.z, far = Math.hypot(p.x, p.y);
+    if (!w.burns || d > w.ahead + THICK + r || d < w.ahead - FIRE.wall.speed * dt - THICK - r || far > w.wide + r || far + r < FIRE.wall.hole) return false;
+    const off = apart(Math.atan2(p.y, p.x), w.open);
+    return off > FIRE.wall.open || far * Math.sin(FIRE.wall.open - off) < r;
+  },
+  arms({ t }, p, r) {
+    const f = FIRE.arms, a = armsAt(t, _arms), far = Math.hypot(p.x, p.y), v = (far - f.root) / f.long;
+    if (a.out <= 0 || a.lit < 0.3 || far < f.root - r || v > a.out) return false;
+    const w = 0.8 * armWide(v), high = w * f.high + r, turn = armRound(0, far), slant = Math.cos(Math.atan(far * f.bend / 1000)), step = TAU / 6;
+    if (Math.abs(p.z) > high) return false;
+    const off = apart((((Math.atan2(p.y, p.x) - turn) % step) + step + step / 2) % step, step / 2) * far * slant;
+    return (off / (w + r)) ** 2 + (p.z / high) ** 2 < 1;
+  },
+  lid({ t, deep }, p, r, dt) {
+    const f = FIRE.lid, d = -p.z, far = Math.hypot(p.x, p.y), was = lidAt(t - dt, deep ?? f.deep, _lid).deep, s = lidAt(t, deep ?? f.deep, _lid);
+    if (!s.burns) return false;
+    if (d > f.from && d < s.deep && Math.abs(far - f.r - f.flares * (d - f.from) / Math.max(1, s.deep - f.from)) < THICK + r) return true;
+    return far > s.hole - r && far < f.r + f.flares && d > Math.min(was, s.deep) - THICK - r && d < Math.max(was, s.deep) + THICK + r && s.hole < f.r + f.flares - 1;
+  },
 });

@@ -1,0 +1,87 @@
+// Shared helpers for the Gate's attacks (not a test file itself): one of them taken at you from any side, in any stock ship, you
+// flying on or taking its way out, and what of it landed.
+import { Vector3 } from 'three';
+import { ATTACKS, begin } from '../src/sim/gateattacks.js';
+import { FIRE, wallAt } from '../src/sim/gateshapes.js';
+import { forwardOf } from '../src/sim/flight.js';
+import { SHIP_IDS, shipStats, startingProgress, trackIds } from '../src/sim/progress.js';
+import { DT, arena, controls, landed, openSpace } from './simkit.js';
+
+export const DEEP = 1e6;
+/** Every ship you can fly, stock. */
+export const SHIPS = Object.freeze(Object.fromEntries(SHIP_IDS.map((id) => {
+  const start = startingProgress(1);
+  return [id, shipStats({ ...start, fleet: { ...start.fleet, [id]: { secondarySlots: 1, moduleSlots: 1, tracks: Object.fromEntries(trackIds(id).map((t) => [t, 1])) } } }, id)];
+})));
+/** The Gate in open space, `at` from you, in stage `stage`, at nothing till it is told; you in stock ship `ship`, without a shield and never dying. */
+export function gate({ seed = 5, at = new Vector3(0, 0, -1100), stage = 1, ship = 'wayfarer' } = {}) {
+  const sim = arena({}, {}, seed, { ship: SHIPS[ship] });
+  openSpace(sim);
+  sim.invincible = false;
+  const boss = landed(sim.spawnBoss(at.clone().add(sim.player.flight.position), 'greatgate')), to = at.clone().negate().normalize();
+  if (stage > 1) sim.wearGate(stage, true);
+  boss.flight.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), to);
+  boss.flight.velocity.copy(to).multiplyScalar(60);
+  const full = sim.player.dmg.hullMax;
+  Object.assign(sim.player.dmg, { hull: DEEP, shield: 0, shieldMax: 0, shieldRegen: 0 }); // (its full hull is its own: blows are shares of it)
+  boss.ai.rest = Infinity;
+  return { sim, boss, full };
+}
+/** Where it comes from: ahead, behind, from either side, over and under. */
+export const SIDES = [[0, 0, -1], [0, 0, 1], [1, 0.1, 0], [-1, -0.1, 0], [0.3, 0.85, -0.4], [-0.3, -0.85, 0.4]].map((p) => new Vector3(...p).normalize());
+
+const _a = new Vector3();
+/** `p` in fire `f`'s frame. */
+const inFire = (f, p) => p.clone().sub(f.at).applyQuaternion(f.turn.clone().conjugate());
+const outOf = (f, v) => v.applyQuaternion(f.turn);
+/** The way out of each: `(sim, boss, act)` the way to fly, as long as its throttle. */
+export const WAYS_OUT = {
+  /** To where its slice will be as it comes by. */
+  wall(sim, boss, { fire: f }) {
+    const p = inFire(f, sim.player.flight.position), when = FIRE.wall.warns + (-p.z - FIRE.wall.from) / FIRE.wall.speed;
+    if (f.t > when + 0.1) return null;
+    const { open } = wallAt(when, {}), u = new Vector3(Math.cos(open), Math.sin(open), 0), out = Math.max(65, p.x * u.x + p.y * u.y), to = u.multiplyScalar(out).sub(p.setZ(0));
+    return outOf(f, to.divideScalar(Math.max(35, to.length())));
+  },
+  /** Out of its plane, whichever side is nearer as they fly. */
+  pinwheel(sim, boss, act) {
+    const p = inFire(act.fire, sim.player.flight.position), v = sim.player.flight.velocity.dot(forwardOf(act.fire.turn, _a));
+    act.side ??= Math.sign(-p.z + v || 1);
+    return forwardOf(act.fire.turn, new Vector3()).multiplyScalar(act.side);
+  },
+  /** Straight down, out from under it. */
+  lid: (sim, boss, { fire }) => forwardOf(fire.turn, new Vector3()),
+};
+
+/** The controls that fly `way`, as fast as it is long (1: flat out), braking to come down to it. */
+export function flownBy(sim, way, boost = false) {
+  const now = sim.player.flight.throttle, want = Math.min(1, way.length());
+  return { aimDir: way.clone().normalize(), throttle: Math.max(-1, Math.min(1, (want - now) * 5)), brake: want < 0.5 && now > want, boost: boost && want > 0.9 };
+}
+/**
+ * `what` taken at you, till it is over and all it lit has gone. You fly on at `throttle`, or with `out` take its way out, `late` seconds into its sign (with `boost`: boosting); `watch` is
+ * shown each step. What came of it: `lost`, the share of a stock hull it took, `hits` the blows, `most` the greatest, `warned` the seconds from its sign to the first harm, `events` of it.
+ */
+export function attacked({ sim, boss, full }, what, { throttle = 0, out = false, late = 0.3, boost = false, watch = null, hands = null, seconds = 40 } = {}) {
+  const { player } = sim, { ai } = boss, events = [], share = Math.min(100, full);
+  for (let k = 0; k < 90; k++) sim.step(DT, controls(sim, { throttle, fire: true })); // (a Nightjar that fires is seen)
+  sim.drainEvents();
+  const act = begin(boss, what, player);
+  let warned = null, began = null, hits = 0, most = 0, lost = 0, way = null, last;
+  for (let t = 0; t < seconds; t += DT) {
+    if (out && began !== null && t - began >= late) way = WAYS_OUT[what](sim, boss, act);
+    const was = player.dmg.hull;
+    sim.step(DT, controls(sim, { throttle, fire: true, ...(way && flownBy(sim, way, boost)), ...hands?.(boss, act) }));
+    for (const ev of sim.drainEvents()) if (ev.type === 'greatgate') events.push({ ...ev, t });
+    const lit = act.fire, struck = lit?.struck.get(player.id);
+    const took = struck !== undefined && struck !== last ? (was - player.dmg.hull) / share : 0; // (its hull flown into is none of it)
+    last = struck;
+    if (began === null && act.mode !== 'set') began = t;
+    if (took > 0) { hits++; most = Math.max(most, took); lost += took; warned ??= t - began; }
+    watch?.({ sim, boss, act, t, took });
+    if (ai.act !== act) ai.rest = Infinity;
+    if (ai.act !== act && !ai.fire.some((f) => f.who && (f.kind !== 'wall' || -inFire(f, player.flight.position).z > wallAt(f.t, {}).ahead - 100))) break;
+  }
+  return { lost, hits, most, landed: hits > 0, warned, began, events, act };
+}
+export { ATTACKS };
