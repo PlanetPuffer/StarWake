@@ -156,6 +156,7 @@ const FORT_SAYS = Object.freeze({
   calm: ['plain', "IT'S GONE BACK TO ITS WORK"],
   falls: ['good', "IT'S SINKING · ITS CORE IS BARE, UNDER IT"],
   answers: ['plain', 'YOU HURT IT · NOW IT FIRES EVERYTHING'],
+  spent: ['good', 'ITS BOW IS DARK · NOTHING LEFT TO LAUNCH'],
 });
 /** A boss's big attack on a wingman (`mate`, see sim/bossquarry.js): one line in the comms, the newest in its place, nothing in your way. */
 const onMate = (ev, sim, what) => {
@@ -182,6 +183,7 @@ const STORM_ON = Object.freeze({ glint: 'DART', gas: 'BOLT', wall: 'WALL' });
 /** What each of the Gate's attacks asks of you, the first time it comes. */
 const GATE_FIRST = {
   wall: 'A WALL OF FIRE · ONE SLICE IS OPEN · BE IN IT', pinwheel: 'ITS ARMS SWEEP ROUND · OUT OF ITS PLANE', lid: 'FIRE FALLS ALL ROUND YOU · OUT UNDER IT', oldwar: 'ITS SHIPS FIRE AT EACH OTHER · KEEP BETWEEN THEM', slot: 'FLAK ABOVE AND BELOW · FLY THE SLOT',
+  cartwheel: 'IT ROLLS OVER YOU · THROUGH BETWEEN TWO SPOKES', rope: 'SIX BEAMS TWIST TIGHT · INTO THE MIDDLE', cuts: 'ITS HORNS SLASH · OUT OF THE LINE',
   hollow: 'GREEN · INSIDE THE BARREL IS SAFE', filled: 'ITS EYE FILLS · OUT OF THE MIDDLE',
 };
 /** What a Devilfish does, told the first time it does it to you… */
@@ -763,6 +765,7 @@ export function messageFor(ev, sim) {
       return walkerSays(ev);
     case 'fort': // a sky fortress, likewise
       if (ev.mate) return FORT_ON[ev.what] ? onMate(ev, sim, FORT_ON[ev.what]) : null;
+      if (ev.what === 'jaws') return { news: news('plain', `${ev.count === 1 ? 'ONE MORE' : COUNT_WORDS[ev.count].toUpperCase()} COMING OUT OF ITS BOW`) };
       return FORT_SAYS[ev.what] && ev.first !== false ? { news: news(...FORT_SAYS[ev.what]) } : null;
     case 'diver': // an ocean's diving warship, likewise
       if (ev.mate) return DIVER_ON[ev.what] ? onMate(ev, sim, DIVER_ON[ev.what]) : null;
@@ -777,6 +780,7 @@ export function messageFor(ev, sim) {
       return ev.first && RAY_FIRST[ev.what] ? { news: news(ev.what === 'shut' ? 'good' : 'plain', RAY_FIRST[ev.what]) } : null;
     case 'greatgate': // the Gate's: only its door, coming down on you, is said in the centre
       if (ev.what === 'through') return ev.first ? { news: news('plain', 'ITS FIRE GOES PAST SHIELDS · A PART OF EVERY HIT') } : null;
+      if (ev.what === 'homing') return { news: news('plain', 'IT FLIES HOME · OFF ITS LINE, OR SHOOT IT') };
       if (ev.what !== 'sign') return null;
       if (ev.mate) return onMate(ev, sim, 'FIRE');
       if (ev.of === 'door') return { centre: windUp(sim, ev.id, 'COMING OVER YOU', { over: BOSS_NAMES.greatgate, under: 'Through its door' }) };

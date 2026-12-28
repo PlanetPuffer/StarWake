@@ -43,10 +43,11 @@ test('what the time limit stopped or a lost machine took is run once more and na
   assert.deepEqual(one.stdout.match(/^::.*/gm).sort(), ['::error title=FAIL::badthenstuck.test.js killed: over the 0.1 minute limit for a file, or by the system (SIGKILL) (tests/badthenstuck.test.js)',
     '::error title=FAIL::boom (tests/bad.test.js:4)', '::error title=FAIL::fails once (tests/badthenstuck.test.js)', '::error title=FAIL::tidies badly (tests/cleanup.test.js:4)', '::warning title=STOPPED::tests/once.test.js: over the 0.1 min limit for a file'], one.text);
 
-  const kept = join(dir, 'ci-results/shard-1.json'), all = JSON.parse(readFileSync(kept, 'utf8')).files, piece = (name) => all.find((f) => f.file === name);
+  const kept = join(dir, 'ci-results/shard-1.json'), { files: all, grown } = JSON.parse(readFileSync(kept, 'utf8')), piece = (name) => all.find((f) => f.file === name);
   assert.deepEqual([piece('tests/parts.test.js#0-2').counts.pass, piece('tests/parts.test.js#2-').counts.pass], [2, 3], 'each test in one part alone');
   assert.deepEqual([1, 2].map((i) => piece(`tests/long.test.js~${i}/2`).runs.map((r) => r.run)), [[1, 9], [4, 16]], 'each run in one share alone, and no test asked');
   assert.deepEqual([1, 2].map((i) => piece(`tests/grew.test.js~${i}/2`).runs.length), [3, 3], 'timed at 100 s for 2 runs, it asks 6 now: 300 s, in two shares');
+  assert.deepEqual(grown, { 'tests/grew.test.js': 3 }, 'said with the results, for who counts them elsewhere');
   const lose = (...names) => writeFileSync(kept, JSON.stringify({ shard: 1, files: all.filter((f) => !names.includes(f.file)) }));
   const failsOf = (r) => r.stdout.match(/^FAIL .*/gm);
   lose('tests/long.test.js~2/2', 'tests/pair1.test.js', 'tests/pair2.test.js');

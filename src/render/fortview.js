@@ -68,7 +68,7 @@ export function createFortView(sim, group, sun, effects) {
     if (!it.flak.alive && !flak.gone) ship.hurt('flak');
     flak.yaw = it.flak.yaw; flak.pitch = it.flak.pitch; flak.heat = lit.flak; flak.kick = kickOf(sim.time - it.flak.kicked);
     jaws.open = toward(jaws.open, it.launching ? 1 : 0, dt * 0.7);
-    jaws.heat = toward(jaws.heat, it.fighters > 0 && !it.bare ? 0.9 : 0, dt * 0.8);
+    jaws.heat = toward(jaws.heat, it.launching || (it.loads.length > 0 && !it.bare) ? 0.9 : 0, dt * 0.8);
     for (const f of racks) { f.open = toward(f.open, it.rockets.open ? 1 : 0, dt * 1.4); f.heat = Math.max(lit.rockets, f.open > 0.9 ? 1 : 0); if (it.rockets.open || f.open === 0) f.spent = it.rockets.open ? it.rockets.spent : 0; } // (loaded again under their lids)
     for (const f of hatches) { f.open = toward(f.open, it.hatches ? 1 : 0, dt * 2.5); f.heat = lit.missiles; }
     beam.heat = Math.max(lit.beam, it.bare ? 0.35 : 0.18);

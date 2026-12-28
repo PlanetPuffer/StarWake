@@ -569,6 +569,9 @@ export const SCENES = {
   gatewar: LASTBOSS(2, [180, 90, -700], { fire: ['war', 'hollow'], t: [2.6, 3.2] }),
   gatelid: LASTBOSS(1, [0, 0, -760], { fire: 'lid', t: 5.2, look: [200, 0, -1400] }),
   gatearms: LASTBOSS(1, [500, 1150, -300], { fire: 'arms', t: 3.6 }),
+  gatewheel: LASTBOSS(3, [500, 300, -900], { fire: 'wheel', t: 2.4 }), // …stage 3's own: the cartwheel about to go by, the rope from within, and its three cuts over the screen
+  gaterope: LASTBOSS(3, [100, 60, -1100], { fire: 'rope', t: 4 }),
+  gatecuts: LASTBOSS(3, [60, 420, 500], { fire: ['cut', 'cut', 'cut'], t: [2.5, 2.8, 3.1], look: [0, 100, -400] }),
   gatefilled: LASTBOSS(2, [380, 90, -900], { fire: 'filled', t: 3.4, look: [0, 40, -200] }),
   devilfishguns: `${BOSS('devilfish', 330)} { // all fourteen of its guns lit, their glows between you and it
     const { ai } = sw.sim.boss; ai.rest = Infinity; ai.act = { what: 'cross', who: sw.sim.player, mode: 'tell', t: 0.7, side: 1, ghost: null, goes: 1 }; sw.advance(0.05); if (ai.lit.ports.some((k) => k < 0.5)) throw new Error('its guns are not lit'); }`,
@@ -758,6 +761,12 @@ export const SCENES = {
   city: SURFACE('city', 60),
   fort: FORTRESS('', [-150, 60, -210]), // the sky fortress over a city, filling the view…
   fortnone: FORTRESS('', [-150, 60, -210], false), // …the same view without it…
+  fortships: FORTRESS(`{ // …with the most it may have in the air before your nose…
+    const p = sw.sim.player.flight, UP = 6; sw.sim.invincible = true; w.loads.splice(0, Infinity, ['dart', 'rammer', 'pulsedrone', 'buzzsaw', 'sniper', 'strafer']);
+    for (let k = 0; k < 3000 && w.attacks.ships.length < UP; k++) { p.position.set(at.x - 250, at.y + 60, at.z - 350); p.velocity.set(0, 0, 0); w.takes(w.core, 'player'); sw.advance(1 / 60); }
+    if (w.attacks.ships.length < UP) throw new Error('its ships are not up');
+    w.attacks.ships.forEach((s, i) => { s.idle = true; s.flight.velocity.set(0, 0, 0); const k = (i % 4) - 1.5; s.flight.position.set(at.x - 104 + 19 * k, at.y + 58 + 18 * (i >> 2), at.z - 146 - 14 * k); }); // (held before your nose)
+  }`, [-150, 60, -210]),
   forthurt: FORTRESS("w.lose(2); w.lose(3); w.core.dmg.hull = 0.2 * w.core.dmg.hullMax; w.place.sunk = 90", [-150, 20, -120]), // …from close in, two of its fans out, its hull open and burning…
   forthurtnone: FORTRESS('', [-150, 20, -120], false), // …and that view without it
   cityhigh: SURFACE('city', 0, FACE('{ x: -450, y: sw.sim.terrain.surfaceAt(-450, 300) + 320, z: 300 }', '{ x: 40, y: sw.sim.terrain.surfaceAt(40, -140) + 40, z: -140 }')), // over downtown
