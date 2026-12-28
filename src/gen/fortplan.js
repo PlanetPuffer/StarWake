@@ -15,7 +15,7 @@ const gun = (name, at, rest, size, arc = 1.7) => ({ name, at, mouths: [[-2.7 * s
  * - `turrets`, its six guns: `at` the pivot, `mouths` from there with the gun level and ahead, `rest` the way it looks at rest, `arc` how far either side of that
  *   it turns, `dip` and `lift` how far down and up (radians), `size` round as a target, over the hull it stands on. `flak`, its four long barrels abreast, the same; it turns right round.
  * - `tips`: how far a fan's disc tips to steer, at the most (radians). `racks`: the two boxes of rockets, `tubes` where each leaves, straight up. `hatches`: where its two missiles leave its back.
- * - `jaws`: the bow that opens; a fighter comes out at `at` along `way`. `beam`: the lens the beam goes straight down from.
+ * - `jaws`: the bow that opens; what it launches runs down two `rails`, one each side, from behind its hangar's black wall to clear of its bow, none wider than `widest` from its middle; `at`, where it is heard. `beam`: the lens the beam goes straight down from.
  * - `core`: under its keel, in plates that fall open, `size` round as a target, the frame it hangs in with it. `solids`: what ships and shots stop on. `pieces`: what it breaks into as it dies.
  */
 export const FORT = deepFreeze({
@@ -34,7 +34,7 @@ export const FORT = deepFreeze({
   flak: { at: [0, 32, -22], mouths: [-19.8, -15.4, 15.4, 19.8].map((x) => [x, 8, -46]), rest: 0, arc: Math.PI, dip: 0.1, lift: 1.3, size: 20 },
   racks: [1, -1].map((s, i) => ({ name: `rack-${i + 1}`, at: [s * 41, 15, 9], tubes: [-7.5, -2.5, 2.5, 7.5].map((z) => [s * 41, 24, 9 + z]) })),
   hatches: [1, -1].map((s, i) => ({ name: `hatch-${i + 1}`, at: [s * 11, 45, 12] })),
-  jaws: { at: [0, -6, -150], way: [0, -0.2, -1] },
+  jaws: { at: [0, -6, -150], rails: { from: [11.8, -7, -80], to: [7.5, -9, -172] }, widest: 5 },
   beam: { at: [0, -89, 6] },
   core: { at: [0, -70, 6], radius: 13, size: 22, hull: 720 },
   solids: [
