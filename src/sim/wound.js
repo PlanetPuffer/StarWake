@@ -89,7 +89,7 @@ export function createWound(sim, { emit, flee }) {
     /** Those of attack group `g` just in (`came`), are sent at the hull, its hunters at you. */
     sent: (g, came) => hunt.sent(g, came, () => sim.station),
     step(dt) {
-      hunt.step();
+      hunt.step(dt);
       m.mending.length = 0;
       if (!m.done && stationHealth(sim.station) <= (TORN_AT[m.torn] ?? -1)) {
         m.torn++;

@@ -113,7 +113,7 @@ export function createBeacon(sim, { emit, flee }) {
         return;
       }
       tender ??= sim.freighters[0];
-      hunt.step();
+      hunt.step(dt);
       const { hull, shield } = tender.dmg, life = hull + shield;
       unhit = life < had - 1e-6 ? 0 : unhit + dt;
       had = life;

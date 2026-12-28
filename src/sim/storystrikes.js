@@ -36,24 +36,29 @@ export const HUNT_MOST = 3;
 
 /**
  * Whom a strike's ships go for: `sent(group, came, mark)` as those of a group are in, `mark(ship)` what each that does not hunt is sent
- * at; and `step()`. A hunter is sent at `you`, or with that null at whoever of yours is near (ai.js pickQuarry).
+ * at; and `step(dt)`. A hunter is sent at `you`, or with that null at whoever of yours is near (ai.js pickQuarry); one of a group that hunts only
+ * `huntsFor` so many seconds goes for its mark after them.
  */
 export function createHunt(you = null, most = HUNT_MOST) {
   let hunters = [];
-  const gone = ({ e }) => !e.alive || e.friendly; // shot down, or turned to your side by a rider
+  const gone = ({ e, left }) => !e.alive || e.friendly || left <= 0; // shot down, turned to your side by a rider, or its time on you is up
   return {
     sent(g, came, mark) {
       for (const e of came) {
         e.raids = mark(e);
         if (g.hunt > 0) {
           g.hunt--;
-          hunters.push({ e, mark: e.raids });
+          hunters.push({ e, mark: e.raids, left: g.huntsFor ?? Infinity });
         }
       }
     },
-    step() {
+    step(dt = 0) {
       if (hunters.some(gone)) hunters = hunters.filter((h) => !gone(h));
-      for (let i = 0; i < hunters.length; i++) hunters[i].e.raids = i < most ? you : hunters[i].mark;
+      for (let i = 0; i < hunters.length; i++) {
+        const h = hunters[i], on = i < most && h.left > 0;
+        h.e.raids = on ? you : h.mark;
+        if (on) h.left -= dt;
+      }
     },
   };
 }
