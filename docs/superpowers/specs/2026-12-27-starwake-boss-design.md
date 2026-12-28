@@ -350,7 +350,7 @@ middle of its hole and is not touched, who is 0.9 s late is often caught by them
 
 **Stage 2 is shorter than the design asks** (1:00 to 1:40, not 2:00), the Gate being nearer to its pilot; its hull's marks are what would lengthen it, once all five stages are flown together.
 
-**Every ship in good hands**, 900 s at the most:
+**Four stock ships in good hands**, 900 s at the most:
 
 | Ship | Would have died | Through stage 3 in time | Stage 3 |
 |---|---|---|---|
