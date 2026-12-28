@@ -924,11 +924,11 @@ function push(ship, o, out) {
  * than into its heat. Once the path over LOOKAHEAD enters that sphere (grown by the ship's radius and AVOID_MARGIN), it
  * pushes away from the body at the path's nearest point to it, harder the sooner it enters (inside already, hardest)
  * and the deeper the path would go, full at BODY_DEPTH: a body is hundreds across, so a share of its size would barely
- * push at its rim.
+ * push at its rim. Over your base an enemy keeps out of the planet's `air` too (basespace.js), where nobody could follow it down and it would never be shot.
  */
 function bodyPush(ship, o, out) {
   const pos = ship.flight.position, vel = ship.flight.velocity;
-  const clearance = o.harm + (o.harm > o.radius ? HEAT_MARGIN : 0) + ship.radius + AVOID_MARGIN;
+  const clearance = o.harm + (o.harm > o.radius ? HEAT_MARGIN : 0) + (o.air && !ship.friendly ? o.air : 0) + ship.radius + AVOID_MARGIN;
   _b.copy(o.pos).sub(pos);
   const speed2 = vel.lengthSq(), along = _b.dot(vel) / speed2; // seconds to the path's nearest point to its centre
   const t = Math.max(0, Math.min(LOOKAHEAD, along));

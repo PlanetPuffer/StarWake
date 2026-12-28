@@ -981,9 +981,9 @@ export function createSim({
   let gridMoved = false; // something in the grid moved this step: it is rebuilt once, before the shots move (see step)
 
   // Each body's `harm`: how far from its centre it hurts a ship, a planet at its surface, a star through its heat. The
-  // pilots steer off it (see ai.js avoidance) and a capital keeps its hull clear of it (see capital.js).
+  // pilots steer off it (see ai.js avoidance; `air`: how much farther off a planet an enemy keeps) and a capital keeps its hull clear of it (see capital.js).
   const bodies = terrain || bare ? [] : [
-    ...plan.planets.map((p) => ({ kind: 'planet', pos: new Vector3(...p.pos), radius: p.radius, harm: p.radius })),
+    ...plan.planets.map((p) => ({ kind: 'planet', pos: new Vector3(...p.pos), radius: p.radius, harm: p.radius, air: p.air ?? 0 })),
     { kind: 'star', pos: new Vector3(...plan.star.pos), radius: plan.star.radius, harm: plan.star.radius * STAR_HEAT_RANGE },
   ];
   const star = bodies.find((b) => b.kind === 'star') ?? null; // none on a surface or in a bare field

@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ATMOSPHERE } from './bodies.js';
-import { NOISE_GLSL } from './glsl.js';
+import { slowNoise } from './planetlife/living.js';
 
 /** Units: the height of the top the city stands on, over the sea; how far out the island's shallows go, and its cloud. */
 export const TOP = 13;
@@ -57,11 +57,11 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 const landFragment = /* glsl */ `
-varying float vIn; varying vec3 vAt; varying vec3 vWorld;
-${NOISE_GLSL}
+uniform sampler2D uNoise; varying float vIn; varying vec3 vAt; varying vec3 vWorld;
 ${SUNLIT}
 void main() {
-  float r = length(vAt.xz), grain = fbm(vAt * vec3(0.045, 0.0, 0.045) + 3.0, 4), fine = snoise(vAt * 0.21);
+  vec4 near = texture2D(uNoise, vAt.xz * 0.0115), wide = texture2D(uNoise, vec2(vAt.x * 0.8 + vAt.z * 0.6, vAt.z * 0.8 - vAt.x * 0.6) * 0.0067 + 0.3); // two looks at one picture: any more is felt, low over it
+  float r = length(vAt.xz), grain = near.r + wide.r - 1.0, fine = 2.0 * near.g - 1.0;
   float inland = vIn + 9.0 * grain + 1.6 * fine;
   vec3 n = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
   if (dot(n, uUp) < 0.0) n = -n;
@@ -69,25 +69,24 @@ void main() {
   vec3 sea = mix(vec3(0.03, 0.17, 0.33), vec3(0.09, 0.47, 0.5), smoothstep(-46.0, -3.0, inland));
   sea = mix(sea, vec3(0.55, 0.66, 0.62), smoothstep(-5.0, -0.5, inland + 1.5 * fine)); // the surf
   vec3 green = mix(vec3(0.05, 0.12, 0.03), vec3(0.17, 0.25, 0.07), smoothstep(-0.5, 0.6, grain + 0.35 * fine));
-  green = mix(green, vec3(0.27, 0.07, 0.17), 0.7 * smoothstep(0.35, 0.7, snoise(vAt * 0.11 + 9.0))); // the blossom
+  green = mix(green, vec3(0.27, 0.07, 0.17), 0.7 * smoothstep(0.64, 0.8, wide.g)); // the blossom
   vec3 land = mix(vec3(0.62, 0.52, 0.36), green, smoothstep(2.0, 8.0, inland));
-  vec3 rock = vec3(0.5, 0.46, 0.4) * (0.8 + 0.3 * snoise(vec3(vAt.x * 0.3, vAt.y * 1.4, vAt.z * 0.3)));
+  vec3 rock = vec3(0.5, 0.46, 0.4) * (0.8 + 0.3 * fine) * (0.9 + 0.15 * sin(vAt.y * 2.6));
   land = mix(land, rock, steep);
   vec3 c = mix(sea, land, smoothstep(-0.4, 0.8, inland));
   float out_ = smoothstep(-62.0, -14.0, inland) * (1.0 - smoothstep(150.0, 185.0, r));
   gl_FragColor = vec4(sunlit(c, n, vWorld), max(out_, step(1.5, vAt.y + r * r / 4000.0)));
 }`;
 const cloudFragment = /* glsl */ `
-uniform float uTime;
+uniform float uTime; uniform sampler2D uNoise;
 varying float vIn; varying vec3 vAt; varying vec3 vWorld;
-${NOISE_GLSL}
 ${SUNLIT}
 void main() {
   float r = length(vAt.xz);
-  vec3 p = vec3(vAt.xz * 0.013 + vec2(uTime * 0.004, 0.0), 1.7);
-  float n = fbm(p, 5) + 0.5 * snoise(p * vec3(0.45, 0.6, 1.0) + 5.0);
-  float a = smoothstep(0.08, 0.75, n) * smoothstep(62.0, 118.0, r) * (1.0 - smoothstep(170.0, 262.0, r));
-  gl_FragColor = vec4(sunlit(vec3(0.8, 0.82, 0.85) * (0.8 + 0.3 * n), uUp, vWorld), a * 0.86);
+  vec4 bank = texture2D(uNoise, vAt.xz * 0.0031 + vec2(uTime * 0.0009, 0.1)), wisp = texture2D(uNoise, vAt.zx * 0.0083 - vec2(0.0, uTime * 0.0014));
+  float n = 1.5 * (bank.r - 0.5) + 0.8 * (wisp.r - 0.5) + 0.35 * (wisp.g - 0.5);
+  float a = smoothstep(0.14, 0.72, n) * smoothstep(62.0, 118.0, r) * (1.0 - smoothstep(170.0, 262.0, r));
+  gl_FragColor = vec4(sunlit(vec3(0.68, 0.7, 0.73) * (0.8 + 0.3 * n), uUp, vWorld), a * 0.86);
 }`;
 
 /** `geometry` in one colour, its triangles apart. */
@@ -155,7 +154,7 @@ function lampsGeometry(r) {
  * The land, the city and the cloud under `group`, whose +Y is `up` in the world, on a planet `radius` wide lit from the way `sun`; `r` draws the houses. `sync(time)` each frame.
  */
 export function createCairnGround(group, { up, sun, radius, r }) {
-  const light = { uSun: { value: sun }, uUp: { value: up }, uAir: { value: new THREE.Color(ATMOSPHERE.ocean) } }, night = 1 - THREE.MathUtils.smoothstep(up.dot(sun), -0.05, 0.3);
+  const light = { uSun: { value: sun }, uUp: { value: up }, uAir: { value: new THREE.Color(ATMOSPHERE.ocean) }, uNoise: { value: slowNoise() } }, night = 1 - THREE.MathUtils.smoothstep(up.dot(sun), -0.05, 0.3);
   const land = new THREE.Mesh(landGeometry(radius), new THREE.ShaderMaterial({ uniforms: light, vertexShader: landVertex, fragmentShader: landFragment, transparent: true }));
   const city = new THREE.Mesh(cityGeometry(r, radius), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: new THREE.Color(0.02, 0.025, 0.035).multiplyScalar(1 - night) }));
   const lamps = new THREE.Points(lampsGeometry(r), new THREE.PointsMaterial({ size: 2 + 1.4 * night, vertexColors: true, transparent: true, opacity: 0.35 + 0.65 * night, depthWrite: false, blending: THREE.AdditiveBlending }));

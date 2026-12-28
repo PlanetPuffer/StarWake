@@ -44,13 +44,13 @@ export const SIZES = Object.freeze({
   assault: { name: 'Assault on', over: 'Assault over', drops: assaultDrops, force: 1, pay: 1, waves: () => 3, ...PACE.assault, minutes: (s) => (s < SIEGE_FROM ? 3 : 5) },
   siege: { name: 'Siege of', over: 'Siege over', drops: () => SIEGE_DROPS, force: 1.5, pay: 1.8, waves: () => 5, ...PACE.siege, minutes: () => 8 },
 });
-/** So many more dropships come in each wave of an attack fought in space: no gun of the base's reaches them, but each breaks one thing alone and lands nobody. */
-export const SPACE_MORE = Object.freeze({ raid: 1, assault: 1, siege: 1 });
+/** So many more dropships come in an attack fought in space, in its last waves: each breaks one thing alone and lands nobody. */
+export const SPACE_MORE = Object.freeze({ raid: 0, assault: 1, siege: 0 });
 const wavesIn = (n, size) => Math.min(n, SIZES[size].waves(n));
 /** The dropships of an attack of `size` over sector `s`, on the ground or (`space`) over it. */
 export function drops(s, size = 'assault', space = false) {
   const n = SIZES[size].drops(s);
-  return space ? n + SPACE_MORE[size] * wavesIn(n, size) : n;
+  return space ? n + SPACE_MORE[size] : n;
 }
 /** …and in waves, as waves.js takes them: a dropship a lot. */
 export function wavesOf(s, size, space = false) {

@@ -153,6 +153,14 @@ test('the last raider is shot down by two of the base\'s ships alone: its shield
   assert.ok(fight.ships.ships.length === 2 && !saw.alive, `${Math.round(saw.dmg.hull)} and ${Math.round(saw.dmg.shield)} left`);
 });
 
+test('a raider keeps out of the planet\'s air, where nobody could come at it', () => {
+  const { sim, go } = over({ quiet: true, by: 'hegemony', side: null, invincible: true }), middle = new Vector3(...OVER.middle), low = middle.clone().normalize().multiplyScalar(-(OVER.radius + 60)).add(middle);
+  const [boat] = sim.spawnGroup('frigate', new Vector3(0, 0, 0), 1, undefined, undefined, { side: 'hegemony' });
+  let least = Infinity;
+  go(60, () => { sim.player.flight.position.copy(low); boat.dmg.hull = boat.dmg.hullMax; least = Math.min(least, boat.flight.position.distanceTo(middle) - OVER.radius); });
+  assert.ok(boat.alive && least > 150, `${Math.round(least)} over it`);
+});
+
 test('a raid brings no cruiser', () => {
   const { sim, fight, go } = over({ size: 'raid' });
   go(90, alone(sim));

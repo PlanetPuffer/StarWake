@@ -29,6 +29,7 @@ const GIANT = (() => { const g = new Vector3(...fromBase([-0.16, 0.098, -0.98], 
 const COMES = Object.freeze({ spread: 0.7, far: 1580, high: 0.24 }); // units out from the way down a dropship sets out, some 1,800 from the planet's air; and how steeply it comes down to it (radians)
 /** You come out here: this far back from the way down and over it, Cairn below before you and they beyond it. */
 const YOU = Object.freeze({ back: 860, over: 40 });
+const AIR = 240;                    // units over the planet that a raider keeps: lower, nobody could get under or over it, and it would never be shot
 const ROCKS = 750;                  // units round the way down and the lanes to it with no rocks in them
 const PAIR = 70;                    // units between two that cross side by side
 const PACE = 42;                    // u/s: a dropship's own speed
@@ -42,7 +43,7 @@ export const RAIDERS_MOST = 6;
 const FIRST = 16, FLIERS_FIRST = 4; // s: the first dropships after you arrive, the first raiders before them
 /** What a shot of the base's ships does to a dropship of theirs up here, and to the cruiser, of a wingman's of its level. */
 export const SHIP_ON_DROPSHIP = 18;
-export const SHIP_ON_CRUISER = 14;
+export const SHIP_ON_CRUISER = 6;
 /** …and to a raider: more than on the ground, where the flak brings down what they have hurt. By their own guns alone its shield grows back faster than they shoot it off, and a fight with one left never ends. */
 export const SHIP_ON_RAIDER = 3;
 /** The cruiser: it comes at `at` s, holds `off` from the way down, `round` radians to a side of their way and `high` over level, having come in from `from` further out at `pace` u/s; its first shot `first` s after it is here, and how many shots fell the tower. */
@@ -53,6 +54,7 @@ const _way = new Vector3(), _at = new Vector3(), _q = new Quaternion(), _m = new
 /** The plan of a sector `plan` with the space over Cairn in place of its bodies, its rocks well clear of the fight. */
 export function overCairn(plan) {
   const home = homePlan(plan, OVER.middle, OVER.radius), mid = new Vector3(...OVER.middle);
+  home.planets[0].air = AIR;
   return { ...home, descent: 0, clouds: [], fog: null, wrecks: [], satellites: [], asteroids: plan.asteroids.filter(({ pos, radius }) => _at.fromArray(pos).length() - radius > ROCKS && _at.distanceTo(mid) - radius > OVER.radius * ATMOSPHERE_SHELL + 120) };
 }
 

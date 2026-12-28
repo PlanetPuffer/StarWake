@@ -5510,7 +5510,7 @@ export const SCENARIOS = {
       const by = process.env.BY ?? 'hegemony';
       // Steps the fight till `until`, you held still where you came out and nothing hurting you, nor the cruiser and the last two dropships; then the camera at `from` looking at `to` (of the sim), or your own.
       const till = (until, shot, say, from = null, to = null, fov = 62) => [{ call: `(() => { const sw = starwake, s = sw.sim, p = s.player.flight, V = p.position.constructor; s.invincible = true; let n = 0; sw.loop.setPaused(true);
-        for (; n < 15000 && !(${until}); n++) { s.player.dmg.hull = s.player.dmg.hullMax; p.position.copy(sw.held ??= p.position.clone()); p.velocity.setLength(1); sw.advance(1 / 60); s.combo = 0; for (const x of [...(s.baseFight.cruiser?.parts ?? []), ...s.baseFight.landings.slice(-2).map((k) => k.ship)]) if (x.alive) x.dmg.hull = x.dmg.hullMax; }
+        for (; n < 15000 && !(${until}); n++) { s.player.dmg.hull = s.player.dmg.hullMax; p.position.copy(sw.held ??= p.position.clone()); p.velocity.setLength(1); sw.advance(1 / 60); s.combo = 0; const c = s.baseFight.cruiser; for (const x of [...(c ? [c, ...c.parts] : []), ...s.baseFight.landings.slice(-2).map((k) => k.ship)]) if (x.alive) x.dmg.hull = x.dmg.hullMax; }
         if (n === 15000) return 'FAIL: never ${shot}'; const f = s.baseFight, c = sw.gfx.camera;
         ${from ? `c.position.copy(${from}); c.up.set(0.26, 0.836, 0.483); c.lookAt(${to}); c.fov = ${fov}; c.updateProjectionMatrix(); c.updateMatrixWorld(); sw.view.redraw();` : ''} return 'ok'; })()` }, { shot, say }];
       const CAIRN = 'new V(-93.6, -301, -173.9)', gun = 'f.cruiser.flight.position';
