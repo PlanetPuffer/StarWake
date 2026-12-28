@@ -8,6 +8,7 @@ import { pursue } from './minehunt.js';
 import { turnToward } from './steer.js';
 
 const VIA_TURN = 3;      // a missile making for its `via` turns this fast (radians a second)…
+const CLOSE = 18;        // a great rocket goes off as it passes its mark within this
 const VIA_NEAR = 30;     // …is there within this…
 const VIA_MOST = 2.5;    // …and gives it up after this long
 export const MINE_DRAG = 0.5; // a dropped mine (or an egg) keeps this share of its speed each second
@@ -77,7 +78,11 @@ export function createOrdnance(max = 160) {
       if (s.pos.distanceTo(s.via) < VIA_NEAR) s.climb = 0;
       return;
     }
-    if (s.skin > 0 && passed(s, t)) { s.target = null; return; } // (turned inside: it flies on)
+    if (s.skin > 0 && passed(s, t)) { // turned inside, it flies on; close by, it goes off
+      if (s.pos.distanceTo(t.flight.position) < CLOSE) s.life = 0;
+      s.target = null;
+      return;
+    }
     if (!leadTarget(s.pos, t.flight.position, t.flight.velocity, s.speed, _want)) _want.copy(t.flight.position);
     turnFor(s, _want, dt);
   }

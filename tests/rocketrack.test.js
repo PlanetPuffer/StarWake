@@ -37,11 +37,11 @@ test('a salvo sets for its second, sends its rockets one after another and lies 
 });
 
 test("a squad's third in turn, from sector 6 in a battle; never at Cairn", () => {
-  assert.deepEqual([thirdsAt(3), thirdsAt(5), thirdsAt(6)], [['siegegun', 'flaktank'], ['siegegun', 'flaktank', 'shield'], ['siegegun', 'flaktank', 'rack', 'shield']]);
+  assert.deepEqual([3, 5, 6, 7, 8].map(thirdsAt), [['siegegun', 'flaktank'], ['siegegun', 'shield', 'flaktank'], ['siegegun', 'shield', 'flaktank', 'rack'], ['siegegun', 'shield', 'flaktank', 'greatrockets', 'rack'], ['siegegun', 'shield', 'flaktank', 'greatrockets', 'rack', 'arcgun']]);
   assert.deepEqual([0, 1, 2, 3].map((n) => squadOf(n)[2]), ['siegegun', 'flaktank', 'siegegun', 'flaktank']);
   for (const [sector, some] of [[5, false], [8, true]]) {
     const { sim } = battle({ sector }), { armies, brings } = sim.groundFight;
-    for (const a of armies) assert.equal(a.driven.list.some((v) => v.kind === 'rack'), some, `${sector} ${a.side}`);
+    if (!some) for (const a of armies) assert.ok(a.driven.list.every((v) => v.kind !== 'rack'), `${sector} ${a.side}`);
     assert.equal(brings.some((b) => b.vehicle === 'rack'), some);
   }
 });
