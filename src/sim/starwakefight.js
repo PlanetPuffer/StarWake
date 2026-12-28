@@ -1,0 +1,480 @@
+// The last duel (docs/superpowers/specs/2026-12-27-starwake-boss-design.md, "The Starwake, one on one"): the Starwake
+// against you alone. Here is its mind: how it flies, when it changes its guns (starwakeguns.js), boosts (starwakeboost.js)
+// and answers you (starwakeanswers.js), and its wake, which burns. The world steps it, and does with your own weapon
+// code what it asks for. So far in open dark, behind a debug key: its great attacks and its ending are not in.
+import { Vector3 } from 'three';
+import { SHIPS } from './progress.js';
+import { ITEMS, SECONDARY_IDS, PRIMARY_IDS } from './arsenal.js';
+import { leadTarget } from './ai.js';
+import { forwardOf, rightOf, steerTo, throttleFor, upOf } from './flight.js';
+import { primaryShot, stepPrimary } from './guns.js';
+import { createStaying, stepStaying } from './staying.js';
+import { inTrail, newTrail, stepTrail } from './trail.js';
+import { resetSecondary, spendCharge, stepSecondary } from './weapons.js';
+import { BLINKS, CLOAKS, createAnswers, stepAnswers } from './starwakeanswers.js';
+import { REFILL, createDrive, stepDrive } from './starwakeboost.js';
+import { MAIN, SECOND, armoury, createHabits, noteHabits, shown, takeNext } from './starwakeguns.js';
+
+export const STARWAKE = 'starwake';
+/** As pilots.js has a pilot, on no roster and no books; it never breaks off. */
+export const PILOT = Object.freeze({
+  id: 'the starwake', given: 'The', family: 'Starwake', callsign: 'STARWAKE', side: 'rogue', tier: 'veteran', habit: 'stubborn',
+  traits: Object.freeze({ accuracy: 0.9, aggression: 0.9, reflexes: 0.9, nerve: 1 }), seed: 0, xp: 0, reserve: true, rival: false,
+  kit: Object.freeze({ primary: 'pulse', secondaries: Object.freeze(['seeker']), module: null, shield: 'standard', level: 3 }),
+});
+/** Its hull; it hardens under heavy fire as a boss's does (staying.js), so no gun makes it short and none hopeless. It has no shield. */
+export const HULL = 5600, HARDENS = Object.freeze({ knee: 0.035, free: 0.01 });
+/** What multiplies the flight numbers of a stock ship: its own ship's, but for how fast its boost fills. */
+export const FLIES = Object.freeze({ speed: SHIPS.starwake.speed, turn: SHIPS.starwake.turn, boost: SHIPS.starwake.boost, boostSpeed: 1, boostRefill: REFILL });
+export const HIT = SHIPS.starwake.hit;
+/** Whoever crosses its wake loses this share of a stock ship's full hull a second. */
+export const BURNS = 0.12;
+/** It waits this far ahead of you, speaks, and fires on you from then on (s). */
+export const AHEAD = 700, SPEAKS = 1.5, FIRES = 4;
+/** A change of guns: every `every` s; it comes before you, for `comes` s at the most, `before` you and no further than `near`; its mounts stand `bare`, and the new guns are `fresh` before they fire (s). */
+export const CHANGE = Object.freeze({ every: 15, comes: 3, before: 85, near: 120, bare: 0.5, fresh: 1 });
+/** Its guns are laid this far off its nose (radians) on where you will be, straying this share of the way there. */
+const LAYS = 0.12, STRAYS = 0.045, SWINGS = 0.5; // (SWINGS: how far off its nose the line of a rail may lie, rad)
+/** On its tail: within `far`, this far behind its beam (cosine), your nose within `nose` (cosine) of it. */
+const TAIL = Object.freeze({ far: 280, behind: -0.5, nose: Math.cos(0.3), hit: 0.8, breaks: 1.5, rests: 3 });
+/** It is past you nearer than `near` for `lasts` s, then comes round behind you, for `round` s at the most. */
+const PASS = Object.freeze({ near: 42, lasts: 0.7, round: 2.6, behind: 120 });
+/** You hang far off past `far`, or run past `run`; it closes to `to`. */
+const CHASE = Object.freeze({ far: 350, run: 170, to: 200 });
+/** A heavy shell's fall, a mine and a lance's line it gets out of: so near, and for so long. */
+const DANGER = Object.freeze({ shell: 1.25, mine: 75, line: Math.cos(0.07), lasts: 0.8 });
+
+/** The sector's mission: `beaten` the seconds since it stopped, null before. */
+export const starwakeMission = () => ({ kind: STARWAKE, total: 1, saved: 0, done: false, won: null, elapsed: 0, beaten: null });
+/** Beaten, its engines out: the gate opens this long after (s). (The ending takes this place.) */
+const SETTLES = 5;
+
+const WHO = 'The Starwake', SAYS = 'Hold still.', ANSWER_NAMES = Object.freeze({ cloak: ITEMS.cloak.name, phaseblink: ITEMS.phaseblink.name, flares: ITEMS.flares.name });
+const BUCKETS = 12;
+
+/**
+ * The duel in `sim` against `foe`, armed here. `io`: `emit`; `burn(share)` you lose that share of a stock ship's full hull; `spend()` what it has in the air is gone; `hunted()` a
+ * homing missile of yours is close on it; `flares()`; `leap(to)` and `clear(from, to)` its blink; `plan(main, second)` its ship so armed; `second(stats, shot)` fires its second gun, whether it could;
+ * `rng` its own stream; `answers`: the only ones it may give (a measurement's).
+ */
+export function createStarwakeFight(sim, foe, io) {
+  const m = sim.mission, f = foe.flight, you = sim.player, { emit, rng } = io;
+  const arms = armoury(), left = { main: [...PRIMARY_IDS], second: [...SECONDARY_IDS] };
+  const habits = createHabits(), how = [], drive = createDrive(), answers = createAnswers(), trail = newTrail();
+  const lostIn = new Float64Array(BUCKETS), said = new Set();
+  const to = new Vector3(), goal = new Vector3(), rel = new Vector3(), nose = new Vector3(), yours = new Vector3(), side = new Vector3(), up = new Vector3(), escape = new Vector3(), aim = new Vector3(), was = new Vector3(), mark = new Vector3();
+  const controls = { pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false, aim: null };
+  const kitTargets = [you];
+  const gun = { main: null, second: null, next: null }, s = {
+    change: 'none', t: 0, nextAt: CHANGE.every, hold: 0, trigger: 0, held: false,
+    mode: 'fight', until: 0, sign: 1, tailRest: 0, cloaked: 0, burnt: 0, burn: 0, silenced: 0, emp: 0, lays: false, bucket: 0, bucketT: 0, pressed: false, spent: false, inWake: false, wander: 0,
+  };
+  const phases = [0, 1, 2, 3].map(() => rng.range(0, 2 * Math.PI));
+
+  foe.kit.laid = mark;
+  foe.kit.plan = { ...foe.kit.plan, lays: LAYS, glint: MAIN.rail.warns };
+  foe.kit.secondaries = [];
+  foe.dmg.staying = createStaying(foe.dmg.hullMax, HARDENS.knee, [], HARDENS.free);
+  f.boost = foe.params.boostMax;
+
+  const say = (text, name = WHO) => emit({ type: 'callout', what: STARWAKE, name, text, foe: true });
+  const once = (key, text, name) => { if (!said.has(key)) { said.add(key); say(text, name); } };
+  const share = () => foe.dmg.hull / foe.dmg.hullMax;
+  const inFight = () => you.alive && !you.unseen && !you.landing;
+  /** Where it takes you to be, and flying how: `at`, `vel`, your nose `yours` and your `right`; what it last saw while you are unseen. */
+  const there = { at: you.flight.position.clone(), vel: new Vector3(), right: rightOf(you.flight.quaternion, new Vector3()) };
+  function look() {
+    if (inFight()) {
+      there.at.copy(you.flight.position);
+      there.vel.copy(you.flight.velocity);
+      forwardOf(you.flight.quaternion, yours);
+      rightOf(you.flight.quaternion, there.right);
+    } else {
+      there.at.copy(sim.lastSeen);
+      there.vel.set(0, 0, 0);
+    }
+  }
+
+  /** The pair it takes next, by how you flew. */
+  function pick() {
+    shown(habits, how);
+    gun.next = { main: takeNext(left.main, how, 'main', rng, gun.main), second: takeNext(left.second, how, 'second', rng, gun.second) };
+    emit({ type: 'starwakeNext', id: foe.id, plan: gun.next.plan = io.plan(gun.next.main, gun.next.second) }); // (its model is made while it comes)
+  }
+  /** Its mounts empty: what it held or wound up is called off. */
+  function bare() {
+    if (gun.second) resetSecondary(arms.second[gun.second][0]);
+    foe.kit.glint = 0;
+    foe.kit.primary = null;
+    foe.kit.secondaries = [];
+    foe.line = null;
+    s.emp = foe.kit.empWind = 0;
+    emit({ type: 'starwakeBare', id: foe.id, pos: f.position.clone() });
+  }
+  /** The new pair on its mounts, said in the comms. */
+  function arm() {
+    foe.plan = gun.next.plan;
+    Object.assign(gun, { main: gun.next.main, second: gun.next.second, next: null });
+    foe.kit.primary = arms.main[gun.main];
+    foe.kit.primary.ramp = 0;
+    foe.kit.secondaries = arms.second[gun.second];
+    const st = foe.kit.secondaries[0];
+    resetSecondary(st);
+    Object.assign(st, { charges: st.stats.charges, rechargeT: 0, wasHeld: false });
+    Object.assign(s, { hold: CHANGE.fresh, trigger: 0, held: false });
+    emit({ type: 'refit', id: foe.id });
+    emit({ type: 'starwakeArm', id: foe.id, main: gun.main, second: gun.second, pos: f.position.clone() });
+    say(`${ITEMS[gun.main].name} · ${ITEMS[gun.second].name}`);
+  }
+
+  /** The change of guns a step on: it comes before you, its mounts stand bare, the new ones snap on. */
+  function stepChange(d, dt) {
+    s.hold = Math.max(0, s.hold - dt);
+    s.t += dt;
+    if (s.change === 'none') {
+      if (m.elapsed < s.nextAt || s.cloaked > 0) return;
+      s.change = 'comes';
+      s.t = 0;
+      pick();
+    } else if (s.change === 'comes') {
+      if (s.cloaked > 0) return; // it is to be seen
+      const before = d < CHANGE.near && to.dot(yours) < -0.8 * d; // (to: from it to you)
+      if (!before && s.t < CHANGE.comes) return;
+      s.change = 'bare';
+      s.t = 0;
+      bare();
+    } else if (s.t >= CHANGE.bare) {
+      s.change = 'none';
+      s.nextAt = m.elapsed + CHANGE.every - CHANGE.comes / 2;
+      arm();
+    }
+  }
+
+  const it = {
+    lost: () => { let sum = 0; for (let i = 0; i < BUCKETS; i++) sum += lostIn[i]; return sum / foe.dmg.hullMax; },
+    volley() {
+      volleyHarm = 0;
+      sim.projectiles.forEachActive(nearShot);
+      return volleyHarm >= BLINKS.harm;
+    },
+    hunted: () => io.hunted(),
+    cloak() {
+      s.cloaked = CLOAKS.lasts;
+      foe.cloaked = foe.hidden = true;
+      if (gun.second && arms.second[gun.second][0].phase !== 'idle') resetSecondary(arms.second[gun.second][0]);
+      foe.line = null;
+      foe.kit.glint = 0;
+      s.emp = foe.kit.empWind = 0;
+      s.held = false;
+      s.sign = rng.chance(0.5) ? 1 : -1;
+      return true;
+    },
+    blink() {
+      const near = there.right.dot(rel.copy(f.position).sub(there.at)) >= 0 ? 1 : -1;
+      for (const sign of [near, -near]) {
+        goal.copy(f.position).addScaledVector(there.right, sign * BLINKS.aside);
+        if (!io.clear(f.position, goal)) continue;
+        io.leap(goal);
+        s.mode = 'fight';
+        return true;
+      }
+      return false;
+    },
+    flares: () => io.flares(),
+  };
+  let volleyHarm = 0;
+  /** Adds the harm of your shot `b` if it will be on it within BLINKS.soon as both fly now. */
+  function nearShot(b) {
+    if (b.owner !== 'player') return;
+    rel.copy(f.position).sub(b.pos);
+    goal.copy(b.vel).sub(f.velocity);
+    const v2 = goal.lengthSq(), t = v2 > 0 ? rel.dot(goal) / v2 : -1;
+    if (t > 0 && t <= BLINKS.soon && rel.addScaledVector(goal, -t).lengthSq() < (HIT * 1.6) ** 2) volleyHarm += b.damage;
+  }
+
+  /** What is about to hurt it that it can fly out of: `escape` the way out; whether there is. */
+  let danger = false;
+  function heavy(o) {
+    if (o.owner !== 'player') return;
+    if (o.kind === 'shell') {
+      rel.copy(o.pos).addScaledVector(o.vel, o.life).sub(f.position);
+      const r = o.blast * DANGER.shell;
+      if (o.life < 1.6 && rel.lengthSq() < r * r) flee(rel);
+    } else if (o.kind === 'mine' && rel.copy(o.pos).sub(f.position).lengthSq() < DANGER.mine ** 2) flee(rel);
+  }
+  /** Away from `from` (off it), and across its own way if that is the same. */
+  function flee(from) {
+    danger = true;
+    escape.copy(from).negate();
+    escape.addScaledVector(nose, Math.max(0.2 * from.length(), 1));
+    if (escape.lengthSq() < 1e-6) escape.copy(up);
+    escape.normalize();
+  }
+  function lookOut() {
+    danger = false;
+    sim.ordnance.forEachActive(heavy);
+    const lance = you.secondaries?.[you.selected];
+    if (!danger && lance?.phase === 'charging' && -to.dot(yours) >= DANGER.line * to.length()) { // the light at your nose, and its own ship before it
+      danger = true;
+      escape.copy(to).normalize().cross(up);
+      if (escape.lengthSq() < 1e-6) escape.copy(side);
+      escape.normalize().multiplyScalar(s.sign).addScaledVector(nose, 0.3).normalize();
+    }
+  }
+
+  function uncloak() {
+    foe.cloaked = foe.hidden = false;
+    Object.assign(s, { cloaked: 0, trigger: 0, mode: 'fight' });
+    emit({ type: 'starwakeCloak', id: foe.id, on: false, pos: f.position.clone() });
+  }
+  /** Whether it may fire on you now. */
+  const able = () => inFight() && !m.done && s.cloaked <= 0 && s.change === 'none' && m.elapsed >= FIRES;
+  const at = (mode, lasts) => { s.mode = mode; s.until = sim.time + lasts; };
+
+  /** Where it flies and why it boosts, this step: `goal` a direction, the throttle, and the reason, or null. */
+  function fly(d, dt) {
+    const now = sim.time;
+    let why = null, throttle = 1;
+    controls.fire = false;
+    lookOut();
+    if (danger && s.mode !== 'danger') at('danger', DANGER.lasts);
+    const tailed = d < TAIL.far && to.dot(nose) < TAIL.behind * d && -to.dot(yours) > TAIL.nose * d;
+    s.tailRest = Math.max(0, s.tailRest - dt);
+    if (s.mode !== 'danger' && s.mode !== 'tail' && tailed && now - foe.hurtAt < TAIL.hit && s.tailRest === 0) {
+      s.sign = rng.chance(0.5) ? 1 : -1;
+      at('tail', TAIL.breaks);
+      escape.copy(side).multiplyScalar(s.sign).addScaledVector(up, rng.range(-0.8, 0.8)).addScaledVector(nose, 0.35).normalize();
+    }
+    if (now >= s.until && s.mode !== 'fight') {
+      if (s.mode === 'tail') s.tailRest = TAIL.rests;
+      if (s.mode === 'past') at('round', PASS.round);
+      else s.mode = 'fight';
+    }
+    if (s.mode === 'danger' || s.mode === 'tail') {
+      if (s.mode === 'danger' && danger) s.until = Math.max(s.until, now + 0.2);
+      goal.copy(escape);
+      why = s.mode;
+    } else if (s.cloaked > 0) { // unseen, it goes to your other side
+      goal.copy(yours).multiplyScalar(0.3).addScaledVector(there.right, s.sign).setLength(180).add(there.at).sub(f.position);
+      throttle = throttleFor(f, foe.params, there.vel.length() + goal.length());
+      goal.normalize();
+    } else if (s.change !== 'none' || s.hold > CHANGE.fresh / 2) { // before you, its back to you
+      goal.copy(yours).multiplyScalar(CHANGE.before).add(there.at).sub(f.position);
+      const off = goal.length(), ahead = goal.dot(yours);
+      if (off > 130 && s.change === 'comes' && goal.dot(nose) > 0.6 * off) why = 'front';
+      goal.multiplyScalar(1 / Math.max(off, 60)).addScaledVector(yours, 0.8).normalize();
+      throttle = throttleFor(f, foe.params, there.vel.length() + ahead * 0.9);
+    } else if (s.mode === 'past') goal.copy(escape);
+    else if (s.mode === 'round') {
+      goal.copy(yours).multiplyScalar(-PASS.behind).add(there.at).sub(f.position);
+      const off = goal.length();
+      if (off < 70 || (to.dot(nose) > 0.9 * d && d > 80)) s.mode = 'fight';
+      goal.divideScalar(Math.max(off, 1e-6));
+      if (off > 150 && goal.dot(nose) > 0.35) why = 'round';
+    } else throttle = hunt(d);
+    if (s.mode === 'fight' && s.cloaked <= 0 && s.change === 'none') {
+      const opens = rel.copy(there.vel).sub(f.velocity).dot(to) > 0;
+      if ((d > CHASE.far || (d > CHASE.run && opens && inFight() && you.flight.boosting) || (drive.on && drive.why === 'chase' && d > CHASE.to)) && goal.dot(nose) > 0.8) why = 'chase';
+    }
+    const pressed = stepDrive(drive, why, f.boost / foe.params.boostMax, dt);
+    if (pressed !== s.pressed) {
+      s.pressed = pressed;
+      emit({ type: 'starwakeBoost', id: foe.id, on: pressed, why: drive.why, pos: f.position.clone() });
+    }
+    if (drive.spent !== s.spent) {
+      s.spent = foe.dim = drive.spent;
+      emit({ type: 'starwakeSpent', id: foe.id, spent: s.spent, pos: f.position.clone() });
+    }
+    controls.boost = pressed;
+    controls.throttle = throttle;
+    steerTo(f, goal, UP, undefined, undefined, controls);
+  }
+  const UP = new Vector3(0, 1, 0);
+
+  /** On you: its nose at where you will be, its distance its gun's own, and past you when it is too near. The throttle. */
+  function hunt(d) {
+    const near = gun.main ? MAIN[gun.main].near : 180;
+    if (d < PASS.near && to.dot(nose) > 0) {
+      escape.copy(to).normalize().cross(up).multiplyScalar(rng.chance(0.5) ? 0.6 : -0.6).add(nose).normalize();
+      at('past', PASS.lasts);
+      goal.copy(escape);
+      return 1;
+    }
+    goal.copy(mark).sub(f.position).normalize();
+    return throttleFor(f, foe.params, there.vel.length() * Math.max(0, yours.dot(nose)) + (d - near) * 0.7 + 10);
+  }
+
+  /** Where its guns are laid: where you will be when a shot is there, straying a little and slowly. */
+  function lay(d, dt) {
+    if (foe.kit.glint > 0) { // a rail's line lies where it was laid as it lit, and the slug goes along it; past its nose, it is called off
+      mark.copy(foe.kit.laid);
+      if (rel.copy(mark).sub(f.position).angleTo(nose) > SWINGS) foe.kit.glint = 0;
+      return;
+    }
+    foe.kit.laid = mark;
+    const speed = foe.kit.primary?.shot.speed || 600;
+    rel.copy(there.vel).sub(f.velocity);
+    if (!leadTarget(f.position, there.at, rel, speed, mark)) mark.copy(there.at);
+    s.wander += dt;
+    const w = s.wander, stray = STRAYS * d;
+    mark.addScaledVector(side, stray * Math.sin(w * 1.7 + phases[0]) + 0.6 * stray * Math.sin(w * 3.9 + phases[1])).addScaledVector(up, stray * Math.sin(w * 1.3 + phases[2]) + 0.6 * stray * Math.sin(w * 4.3 + phases[3]));
+  }
+
+  /** Whether its main gun fires: by the gun's own on and off, its sign first, you in reach and before it. */
+  function stepMain(d, able, dt) {
+    const p = foe.kit.primary;
+    if (!p) return;
+    const g = MAIN[p.id], bears = able && s.hold === 0 && d < g.reach && rel.copy(mark).sub(f.position).dot(nose) > Math.cos(LAYS) * rel.length();
+    s.trigger -= dt;
+    if (s.held && (s.trigger <= 0 || !able)) {
+      s.held = false;
+      s.trigger = g.off;
+    } else if (!s.held && bears && s.trigger <= 0) {
+      s.held = true;
+      s.trigger = g.on + (p.id === 'rail' ? 0 : g.warns); // a rail's is the kit's own glint
+      if (g.warns > 0 && p.id !== 'rail') emit({ type: 'starwakeWinds', id: foe.id, gun: p.id, lasts: g.warns, pos: f.position.clone() });
+    }
+    stepPrimary(p, s.held, dt);
+    const warned = p.id === 'rail' || g.on + g.warns - s.trigger >= g.warns;
+    controls.fire = s.held && warned && bears;
+  }
+
+  /** Its second gun, held and let go as a pilot's is. */
+  function stepSecond(d, able, dt) {
+    const w = foe.kit.secondaries[0];
+    if (!w) return;
+    const g = SECOND[w.id], ready = able && s.hold === 0, cos = Math.cos((g.cone * Math.PI) / 180), before = to.dot(nose);
+    const bears = ready && d < g.reach && d > (g.least ?? 0) && (w.id === 'mines' ? -before : before) > cos * d;
+    let held = false;
+    if (w.use === 'click') {
+      if (w.id === 'emp') {
+        if (s.emp > 0) {
+          if (!able) s.emp = 0;
+          else held = (s.emp -= dt) <= 0;
+          foe.kit.empWind = Math.max(0, s.emp);
+        } else if (bears && w.charges > 0) {
+          s.emp = g.wind;
+          emit({ type: 'empWind', id: foe.id, radius: w.stats.radius, wind: g.wind });
+        }
+      } else held = bears && w.charges > 0 && !w.wasHeld;
+      if (w.id === 'mines' && w.charges === w.stats.charges) s.lays = true; // three at once, then none till it has three again
+      if (w.id === 'mines') { held &&= s.lays; if (w.charges === 0) s.lays = false; }
+    } else {
+      if (w.phase !== 'idle' && !(ready && d < g.reach * 1.2 && before > 0)) resetSecondary(w);
+      const done = w.phase === 'locked' || (w.phase === 'painting' && w.painted.length > 0 && w.paintT <= 0) || (w.phase === 'charging' && w.chargeT >= w.stats.chargeTime);
+      held = (w.phase !== 'idle' || (bears && w.charges > 0 && !w.wasHeld)) && !done;
+      if (w.phase === 'charging') layLine(w);
+      else foe.line = null;
+    }
+    const was = w.phase, shot = stepSecondary(w, { held, target: you, candidates: kitTargets, slow: sim.ship.lockSlow }, dt);
+    if (was === 'idle' && (w.phase === 'locking' || w.phase === 'painting')) emit({ type: 'lockWarn', id: foe.id });
+    if ((w.phase === 'locking' || w.phase === 'locked' || w.phase === 'painting') && !sim.lockingPlayer.includes(foe)) sim.lockingPlayer.push(foe);
+    if (shot && io.second(w.stats, shot)) spendCharge(w);
+    if (shot) foe.line = null;
+  }
+  /** The lance's line: it follows you as it charges, and for the last part of it lies still. */
+  function layLine(w) {
+    if (w.chargeT >= w.stats.chargeTime * 0.62 && foe.line) return;
+    aim.copy(you.flight.velocity).multiplyScalar(w.stats.chargeTime * 0.38).add(you.flight.position).sub(f.position).normalize();
+    if (aim.dot(nose) < 0.8) aim.copy(nose);
+    foe.line = aim;
+  }
+
+  const api = {
+    foe, trail, answers, drive, habits, gun,
+    /** Its main gun's shot this step (the world's kitGun). */
+    /** Whether the shot now leaving goes along the line that was drawn for it. */
+    drawn: () => foe.kit.primary.id === 'rail',
+    shot() { return primaryShot(foe.kit.primary, sim.tuning); },
+    /** It has lost `hull`. */
+    struck(hull) { lostIn[s.bucket] += hull; },
+    /** A shot of its main gun has hurt you: the acid sprayer's goes on burning. */
+    seared() { const g = MAIN[gun.main]; if (g?.burn) { s.burnt = g.burnTime; s.burn = g.burn; } },
+    /** Its pulse has caught you: your guns are out for `lasts` s, never your controls. */
+    silence(lasts) { s.silenced = lasts; },
+    get silenced() { return s.silenced > 0; },
+    get changing() { return s.change; },
+    /** Its hull is gone: it is not killed. Its engines go out, and it fires no more. */
+    beaten() {
+      if (m.done) return;
+      Object.assign(m, { done: true, won: true, saved: 1, beaten: 0 });
+      s.cloaked = s.burnt = 0;
+      io.spend();
+      foe.cloaked = foe.hidden = false;
+      foe.dim = true;
+      foe.dmg.hull = Math.max(1, foe.dmg.hull);
+      bare();
+      emit({ type: 'starwakeStops', id: foe.id, pos: f.position.clone() });
+    },
+    settles: () => m.done && m.beaten >= SETTLES,
+    /** Its controls this step. */
+    controls(dt) {
+      if (m.done) return Object.assign(controls, { pitch: 0, yaw: 0, roll: 0, throttle: -1, boost: false, fire: false });
+      forwardOf(f.quaternion, nose);
+      rightOf(f.quaternion, side);
+      upOf(f.quaternion, up);
+      look();
+      if (s.cloaked > 0 && !you.alive) uncloak(); // nobody left to hide from
+      to.copy(there.at).sub(f.position);
+      const d = Math.max(to.length(), 1e-6);
+      if (inFight()) noteHabits(habits, d, to.dot(nose) < TAIL.behind * d && -to.dot(yours) > TAIL.nose * d, was.lengthSq() > 0 ? was.angleTo(yours) / dt : 0, dt);
+      was.copy(yours);
+      if (you.alive) stepChange(d, dt);
+      if (you.alive && m.elapsed >= SPEAKS) {
+        const id = stepAnswers(answers, it, share(), s.cloaked > 0 || s.change === 'bare', dt, io.answers);
+        if (id !== null) {
+          once(id, ANSWER_NAMES[id]);
+          if (id === 'cloak') emit({ type: 'starwakeCloak', id: foe.id, on: true, pos: f.position.clone() });
+          if (id !== 'cloak') Object.assign(s, id === 'phaseblink' ? { trigger: 0, held: false } : {});
+          if (id === 'flares' && foe.kit.secondaries[0]) foe.kit.secondaries[0].charges = Math.max(1, foe.kit.secondaries[0].charges); // its second gun at once
+          to.copy(there.at).sub(f.position); // it may have leapt
+        }
+      }
+      const now = Math.max(to.length(), 1e-6);
+      lay(now, dt);
+      fly(now, dt);
+      stepMain(now, able(), dt);
+      return controls;
+    },
+    /** Its second gun, once its guns have fired this step (the world's stepEnemyKits). */
+    second(dt) {
+      to.copy(there.at).sub(f.position);
+      forwardOf(f.quaternion, nose);
+      stepSecond(Math.max(to.length(), 1e-6), able() && !(foe.stun > 0), dt);
+    },
+    /** The sector a step on: its words, its wake, what burns. */
+    step(dt) {
+      m.elapsed += dt;
+      s.silenced = Math.max(0, s.silenced - dt);
+      if (s.cloaked > 0 && (s.cloaked -= dt) <= 0) uncloak(); // (here, so that a stun makes no cloak longer)
+      if ((s.bucketT += dt) >= CLOAKS.within / BUCKETS) {
+        s.bucketT = 0;
+        s.bucket = (s.bucket + 1) % BUCKETS;
+        lostIn[s.bucket] = 0;
+      }
+      if (m.elapsed >= SPEAKS) once('comes', SAYS);
+      if (m.elapsed >= SPEAKS && gun.main === null && gun.next === null && s.change === 'none') { pick(); arm(); s.nextAt = FIRES + CHANGE.every - CHANGE.comes / 2; }
+      if (m.beaten === null) {
+        stepStaying(foe.dmg.staying, dt);
+        if (you.alive && !m.done && s.burnt > 0) {
+          s.burnt -= dt;
+          io.burn((s.burn / 100) * dt);
+        }
+      } else m.beaten += dt;
+      stepTrail(trail, m.done ? null : f, sim.time, dt);
+      if (you.alive && !m.done && !you.landing && inTrail(trail, you.flight.position, you.hitRadius ?? you.radius, sim.time)) {
+        io.burn(BURNS * dt);
+        if (!s.inWake) emit({ type: 'starwakeSears', pos: you.flight.position.clone() });
+        s.inWake = true;
+      } else s.inWake = false;
+      sim.ordnance.forEachActive(loses);
+    },
+  };
+  /** A homing missile, yours or its, that crosses its wake flies on straight. */
+  function loses(o) {
+    if (o.kind !== 'missile' || o.target === null || (o.target !== foe && o.target !== you) || !inTrail(trail, o.pos, 1, sim.time)) return;
+    [o.target, o.targetId] = [null, -1];
+    emit({ type: 'trailShake', pos: o.pos.clone() });
+  }
+  return api;
+}

@@ -13,6 +13,7 @@ const TETHER = new THREE.Color(0.25, 0.6, 1.4);
 export const BEAM_GLOW = new THREE.Color(1.8, 0.45, 0.1);
 export const BEAM_CORE = new THREE.Color(2.4, 1.7, 1.2);
 const AIM_WIDTH = 0.12;
+const STAR_LINE = 700; // how far the Starwake's lance shows its line
 const TETHER_WIDTH = 0.07;
 const CLAMP = new THREE.Color(1.6, 0.9, 0.25);
 const CLAMP_WIDTH = 0.18;
@@ -159,6 +160,15 @@ export function raiderLines(lines, sim, poseOf, time) {
       _to.copy(e.ai.aim).multiplyScalar(e.ai.reach).add(_from);
       const blink = e.ai.locked ? 0.55 + 0.45 * Math.sin(time * 40) : 1;
       lines.add(_from, _to, _color.copy(AIM).multiplyScalar((0.25 + 0.75 * e.ai.charge) * blink), AIM_WIDTH);
+    }
+    const lit = e.star && e.kit.glint > 0;
+    if (e.line || lit) { // the Starwake's lance, or its rail: the line it will burn along
+      _from.copy(poseOf(e).position);
+      if (lit) _to.copy(e.kit.laid).sub(_from).normalize();
+      else _to.copy(e.line);
+      _from.addScaledVector(_to, e.radius);
+      _to.multiplyScalar(STAR_LINE).add(_from);
+      lines.add(_from, _to, _color.copy(AIM).multiplyScalar(0.8 + 0.2 * Math.sin(time * 40)), AIM_WIDTH);
     }
     const beam = e.ai?.beam;
     if (beam && beam.mode !== 'idle') {

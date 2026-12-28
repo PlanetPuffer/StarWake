@@ -92,7 +92,7 @@ import { alienWorld, bloomHeld, fillTerritory } from './sim/territory.js';
 import { SOLO, isSquadron } from './sim/sectormix.js';
 import { BATTLE_MIX } from './sim/battleroute.js';
 import { canRedraw, fitRelic, redraw } from './sim/storyrelics.js';
-import { BEACON_MIX, STANDOFF_MIX, WATCH_MIX, WOUND_MIX } from './sim/storycard.js';
+import { BEACON_MIX, STANDOFF_MIX, STARWAKE_MIX, WATCH_MIX, WOUND_MIX } from './sim/storycard.js';
 import { OBJECTIVES } from './sim/objectives.js';
 import { withCapital } from './sim/yourcapital.js';
 import { castFor, lineFor, toggleMate } from './sim/campaign.js';
@@ -555,6 +555,12 @@ function route(ev, cleared, arrivals) {
     case 'standoffLost': audio.lost(); audio.tell(LANE_TIME, { level: 1 }); break; // the peace is gone, and two seconds till the shells
     case 'standoffWon': case 'guardFree': audio.mend(); break;
     case 'thornWind': audio.thornsLit(heard(ev.pos, TELL)); break; // the living hull on him lights to throw its thorns
+    case 'starwakeBoost': if (ev.on) audio.boost(true, heard(ev.pos, FULL)); break; // the Starwake you fight (starwakefight.js)
+    case 'starwakeSpent': if (ev.spent) audio.boostBroken(heard(ev.pos, FULL)); break;
+    case 'starwakeStops': audio.boostBroken(heard(ev.pos, FULL)); break;
+    case 'starwakeArm': audio.armsGear(heard(ev.pos, FULL)); break;
+    case 'starwakeWinds': audio.boostTell(ev.lasts, heard(ev.pos, FULL)); break;
+    case 'starwakeCloak': if (ev.on) audio.cloak(); else audio.uncloak(); break;
     case 'holdPost': audio.bowDraw(heard(ev.pos, FULL)); break; // his blades open to a star
     case 'capitalJumpOut': audio.departure('capital', heard(ev.pos, FULL)); break;
     case 'landed': enterBay(); break;
@@ -1769,6 +1775,17 @@ function debugObjective() {
   hud.debug(next === null ? 'NO OBJECTIVE' : next.says);
 }
 
+/** Debug: this sector again from its space leg as the last duel, the Starwake against you alone in open dark (starwakefight.js); from it, as a plain sector. */
+function debugDuel() {
+  if (!sim.player.alive) return;
+  const on = run.mix?.kind !== 'starwake';
+  run = on
+    ? restartSector(run, { sectorSeed: seedFor('belt', run.sectorSeed), mix: STARWAKE_MIX, twist: null, planet: false, capital: null, battle: null, arena: ARENA_RADIUS, territory: fillTerritory('open', run.side) })
+    : restartSector(run, { mix: SOLO, territory: fillTerritory('rival1', run.side) });
+  buildSector();
+  hud.debug(on ? 'THE STARWAKE' : 'NO DUEL');
+}
+
 /**
  * The sectors debug key Y cycles through (see debugTerritory), each its label, map slot, mix (see sectormix.js) and
  * whether your side's capital is in it (see yourcapital.js): a squadron's defence and attack (a wing of three) with
@@ -1919,6 +1936,7 @@ const DEBUG_COMMANDS = {
   spawn: spawnAhead,
   boss: spawnBossAhead,
   gate: gateAhead,
+  duel: debugDuel,
   rider: riderAhead,
   wake: wakeAhead,
   reaver: reaverAhead,
