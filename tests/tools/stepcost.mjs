@@ -1,12 +1,15 @@
 // What a step of a fleet battle's sim goes on, and what a change to it saves. For making the step cheaper:
-//   node tests/tools/stepcost.mjs [--fight bought|battle|prism|meridian|bastion|base] [--seeds 7,1] [--steps 1200] [--top 25] [--lines step,fly] [--under aiControls,turnPivot]
+//   node tests/tools/stepcost.mjs [--fight bought|battle|prism|meridian|bastion|base|ground] [--seeds 7,1] [--steps 1200] [--top 25] [--lines step,fly] [--under aiControls,turnPivot]
 //     the dearest functions (their own share, and with what they call), what allocates, and how much there is of each
 //     thing in the fight (ships, parts, bolts, rocks, solids); `--lines`: and those functions line by line; `--under`: and what each of those calls;
 //   node tests/tools/stepcost.mjs --against <checkout, or origin's branch or commit> [--fight bought] [--rounds 8] [--chunks 20]
 //     the fight timed here and there in turn, each chunk of steps the least of its rounds, beside the prism's fight
 //     (the yardstick of tests/fleetperf.test.js): the ratio to it in both. A branch or a commit is fetched and checked out for it.
+//   node tests/tools/stepcost.mjs --against <...> --whole <n> [--guns flak] [--size siege]
+//     whole attacks on your base, as the longest samples of the suite fly them (nobody firing, everything built or that gun on every spot, sectors 8 and 12), `n` seeds of each
+//     here and there in turn in one process: the seconds a fight. Two jobs on GitHub cannot be compared: its machines differ by half and more.
 // `bought` is fleetperf.test.js's battle with everything bought out; `meridian` and `bastion` capitalperf.test.js's
-// boss's fight in a squadron sector with your side's capital; `base` baseperf.test.js's attack on your base. Shares and counts can be read on a loaded machine;
+// boss's fight in a squadron sector with your side's capital; `base` baseperf.test.js's attack on your base, `ground` groundwarperf.test.js's two armies. Shares and counts can be read on a loaded machine;
 // times cannot: run those on GitHub (`npm run remote -- stepcost --branch b -- --against <sha>`) or on a quiet one.
 // A comparison means nothing unless the two behave alike: run tests/tools/simtrace.mjs first.
 import { Session } from 'node:inspector/promises';
@@ -26,8 +29,9 @@ const flag = (name, otherwise) => {
 };
 const FIGHT = flag('--fight', 'bought'), SEEDS = flag('--seeds', '7').split(',').map(Number);
 const STEPS = +flag('--steps', 1200), TOP = +flag('--top', 25), ROUNDS = +flag('--rounds', 8), CHUNKS = +flag('--chunks', 20);
-const AGAINST = flag('--against', null), [LINES, UNDER] = ['--lines', '--under'].map((f) => flag(f, '').split(',').filter(Boolean));
+const WHOLE = +flag('--whole', 0), GUNS = flag('--guns', null), SIZE = flag('--size', 'assault'), AGAINST = flag('--against', null), [LINES, UNDER] = ['--lines', '--under'].map((f) => flag(f, '').split(',').filter(Boolean));
 if (args.length) throw new Error(`not understood: ${args.join(' ')}`);
+if (WHOLE && !AGAINST) throw new Error('--whole needs --against');
 const here = resolve(import.meta.dirname, '../..');
 
 /** No attack on your base to time: that seed's is not among baseperf.test.js's in one of the two. */
@@ -38,6 +42,7 @@ async function load(root) {
   const m = (p) => import(pathToFileURL(join(root, p)).href);
   const [bench, { DT, controls }, { flying }, { sendOrders }, { pilot }, { work }] = await Promise.all(
     ['tests/benchkit.js', 'tests/simkit.js', 'tests/battlekit.js', 'tests/battlepilots.js', 'tests/bosskit.js', 'src/sim/work.js'].map(m));
+  const { fullWar: groundWar } = FIGHT === 'ground' ? await m('tests/groundwarkit.js') : {};
   const base = FIGHT === 'base' ? await m('tests/basefightkit.js') : null, { SPOTS } = base ? await m('src/gen/baseplan.js') : {}; // (a checkout from before it has none)
   const steps = (sim, n) => {
     for (let i = 0; i < n; i++) {
@@ -49,6 +54,7 @@ async function load(root) {
     if (fight === 'prism') return bench.yardstick?.() ?? bench.bossFight(bench.BUSIEST_BOSS); // (a checkout from before the yardstick: the fight itself)
     if (fight === 'battle') return bench.fleetBattle({ seed });
     if (fight === 'meridian' || fight === 'bastion') return bench.yourSquadron({ seed, side: fight === 'meridian' ? 'compact' : 'hegemony', boss: true });
+    if (fight === 'ground') return groundWar(seed);
     if (fight === 'base') {
       const sim = fullAttack({ baseSim: base.baseSim, baseWith: base.baseWith, DT, controls, SPOTS }, seed);
       if (!sim) throw new NeverFills(`the attack of seed ${seed} never fills in ${root === here ? 'this checkout' : 'the other'}`);
@@ -159,4 +165,28 @@ async function compare() {
   }
 }
 
-await (AGAINST ? compare() : profile());
+async function wholes() {
+  const base = checkout(AGAINST);
+  try {
+    const kits = await Promise.all([base.root, here].map(async (root) => {
+      const m = (p) => import(pathToFileURL(join(root, p)).href), { flyBaseFight } = await m('tests/basepilots.js'), { BASES, allOf } = await m('tests/basefightkit.js');
+      const built = GUNS ? allOf(GUNS) : BASES.full;
+      return { took: 0, flown: 0, fly: (sector, seed) => flyBaseFight({ hands: 'away', base: built, size: SIZE, sector, seed }) };
+    }));
+    for (let i = -1; i < WHOLE; i++) for (const sector of [8, 12]) { // the first two warm them up
+      const ends = [], seed = 101 + Math.max(0, i);
+      for (const k of i % 2 ? [0, 1] : [1, 0]) {
+        const from = performance.now(), { won, seconds, base: did } = kits[k].fly(sector, seed);
+        if (i >= 0) { kits[k].took += (performance.now() - from) / 1000; kits[k].flown += seconds; }
+        ends[k] = `${won} ${seconds} ${did}`;
+      }
+      if (ends[0] !== ends[1]) console.log(`sector ${sector}, seed ${seed}: not the same fight: ${ends.join(' -> ')}`);
+    }
+    const [was, now] = kits.map((k) => k.took / (2 * WHOLE));
+    console.log(`whole ${SIZE} on ${GUNS ?? 'everything'}, ${2 * WHOLE} fights each: ${was.toFixed(2)} -> ${now.toFixed(2)} s a fight (${((now / was - 1) * 100).toFixed(1)}%), of ${(kits[1].flown / (2 * WHOLE)).toFixed(0)} s flown; load ${loadavg()[0].toFixed(1)}`);
+  } finally {
+    base.gone();
+  }
+}
+
+await (WHOLE ? wholes() : AGAINST ? compare() : profile());

@@ -24,6 +24,18 @@ With siege, we can even have an enemy walker carried dropped in?" On what is bou
 Also I'm just realizing, we will have an inventory right? As in when we are putting up defenses in certain location, we can buy as many as we want of each type, and put it on any slot right? Same goes for the ships, we can have say abc equipped to fly when attacked right?" On the siege's new pictures: "It looks much better. When we were attacking, the building should weaken that size, but not significantly.
 Also we need to somehow prevent the user from just gunning the objective and win it right?" On the crawler drawn anew in three shapes, and on the walker's drop: "Do C. Yes drop looks good".
 
+**The fifth round, 28 December** *(Owner)*. On the film of PRs 2 and 3: "Issues I feel: they are all lined up. Also, why does it feel like there's only 1-2 types of attack/shots happening? Is it a problem with tank variety or the kind of shots/weapon they have? Does it have all the types of ground units in the war? Everything looks kind of similar."
+And: "Also the shots are all over the place and super frequent when I saw it in the video. Maybe tone down the size of it? Or reduce the frequency of the shots?" Asked which: "Yeah do both." What was ruled on it (the coordinating session), built as PR 3b:
+
+1. Groups, not rows: a squad moves as a loose knot with a shape of its own; some go by a flank, some hold behind cover while others drive, the hurt back off, a push comes in a rush and stops.
+2. Each weapon its own shot, told apart from 150 up with the sound off, with a plain place to add the next ones.
+3. Fewer and smaller: a third of the rounds in the air or less, half the size or less, none without someone who fires it, in exchanges with lulls, at two or three places at a time.
+4. What keeps it a war is movement, dust, smoke, earth, wrecks and the moments, not dashes.
+5. The glow goes low, so that the turret's outline is dark against it.
+6. Nothing gets easier or harder for the pilot by the look; what can hit you stays the brightest thing.
+7. The frame no dearer than before.
+8. **The new units come before the battle itself**: in section 14, rows 7, 8, 9, 10 and 6 are built before row 5 *(Owner, approved the same day)*.
+
 | Decided | By whom |
 |---|---|
 | The weapons and the shared platform; the shield is A, a wall of light; the crawler stays on the ground (section 7); a lost defence costs pay and nothing else (section 9) | Owner; the sum was put to them and agreed |
@@ -70,8 +82,8 @@ Even that one was too steep for a tank (over 20 degrees) on this share of its gr
   builder keeps less of the ridges. A test holds every lane of every planet under 18 degrees, and the walkers' way under each one's own (`walkerplan.js` `slope`: gantry 15, keep 18, siege gun 20).
 - **Where it lies:** place 1, your end, stands 350 ahead of where you arrive; the strip runs away from you, up to 35 degrees to one side. Place 5 is then
   1,550 off, at the end of the haze: you see your own army first and the enemy's end as smoke and flashes.
-- **Armies keep to five lanes** along the strip, 80 apart (0, 80 and 160 either side of the middle), the middle one a worn road. A squad gets three that lie side by side, the threes in turn. None ever leaves
-  its lane, so none can meet a cliff, water or a hole. *(Ruling: "nothing walking through holes, cliffs, walls or lava".)* A lane that a wall closes ends there until the wall is broken.
+- **Nobody keeps to a lane** *(Owner, 28 December: "they are all lined up"; this was five lanes, 80 apart)*. Each vehicle finds a way of its own over the torn ground, near where its squad goes, round pits, wire, wrecks and posts, over a trench only where that is broken, and never where it is steeper than 18 degrees.
+  So none can meet a cliff, water or a hole. *(Ruling: "nothing walking through holes, cliffs, walls or lava".)* What a wall closes is to be shut to these ways until it is broken.
 - **Walkers have a way of their own**, 300 off the middle on the wide side: their feet are 92 to each side, which no lane has room for. It runs 300 on past place 5, into the haze, and past a town, not through it.
 - **What the planet does without there:** a river or crater field (they reshape the ground), sites, convoy, landmark within 200, herds, and all large
   props on a lane.
@@ -81,7 +93,7 @@ Even that one was too steep for a tank (over 20 degrees) on this share of its gr
 ## 3. The battle, for front line and siege alike
 
 **The five places** are numbered from your end. A post has a flak gun, a bunker and a mast; the last post of each side has a missile battery too.
-The mast stands 40 beside the middle lane, the bunker and the gun between the outer ones, so no lane is blocked.
+The mast stands 15 to 60 off the middle, the bunker and the gun 95 to 175 to either side of it, no two posts alike.
 
 | Role | Whose space | Yours at the start | Theirs | Squads: theirs, yours (sector 3, 5, 8, 12) |
 |---|---|---|---|---|
@@ -89,20 +101,20 @@ The mast stands 40 beside the middle lane, the bunker and the gun between the ou
 | Both push | open | 1, 2 | 4, 5 (3 is nobody's) | 7, 8, 9, 10 and 7, 7, 8, 9 |
 | Defend | yours | 1, 2, 3, 4 | 5 | 8, 9, 10, 11 and 6, 6, 7, 8 |
 
-- **A place falls** when its gun and bunker are broken and a vehicle of the other side, in any lane, has been level with its mast (within 60 along the strip) for 4 seconds, with none of its own there.
+- **A place falls** when its gun and bunker are broken and a vehicle of the other side, anywhere across the strip, has been level with its mast (within 60 along the strip) for 4 seconds, with none of its own there.
   The mast's lamp goes dark, then lights in the new colour. A place taken gets no new guns: whoever's vehicles stand there hold it, so it can be taken back.
 - **The enemy is always the rival navy**, in open space too, where the code would send rogues (`raiderSide`): a battle sets whose raiders, guns and dropships the sector has.
 - **A squad is three vehicles**, two of them tanks. Each side's squads come **in waves**, some of them by dropship: section 3d has the rule. **At most 12 vehicles a side drive at once**, a heavy one counted as two.
-- **They come** up their own lanes at twice their speed (18) up to their own line, then at 9 as today: 33 seconds from one place to the next.
+- **They come** up, each squad its own way, at twice their speed (18) up to their own line, then at 9 as today: 33 seconds from one place to the next.
 - **Whom they shoot:** a tank the nearest vehicle or stand ahead of it; a siege gun stands, bunkers and walls; an enemy flak tank you, one time in four a squadmate (`markFor`); your own flak tanks the fliers. One hit by you turns its
   light gun on you. Only you and your wing can hurt their walker.
 - **Your army fires at what you hit.** Cairn's rule, as built (`spotted`), and a few numbers to start the measuring from. A broken ring in your colour stands round what you have hit.
 
 | The share of its damage a gun does | |
 |---|---|
-| Yours, at what you have hit in the last 8 seconds | 0.65 |
-| Yours, at anything else (Cairn: 0.05; an army must look like one) | 0.15 |
-| Theirs, at your vehicles and stands | 0.2 |
+| Yours, at what you have hit in the last 8 seconds | 1.9 |
+| Yours, at anything else (Cairn: 0.05; an army must look like one) | 0.45 |
+| Theirs, at your vehicles and stands | 0.52 |
 | Either, at a wall or gate | 0.5 |
 | Anyone's at you or your wing | whole |
 | Their great rockets, arc gun and walker; a bombing run | their figures are what arrives: no share is taken |
@@ -157,10 +169,10 @@ army. They are shot at by all that shoots at you. A pilot who sits out loses wit
 
 | | How much of it | True or drawn | Drawn as |
 |---|---|---|---|
-| **Vehicles in knots**, not rows: squads leave their lanes by up to 14 and stand askew, turrets their own way; one in five backs off when hurt under half, guns still on them | 24 at once | true | as at Cairn |
+| **Vehicles in knots**, not rows: each squad has a shape and a way of its own and stands askew, turrets their own way; one in two backs off when hurt under half, guns still on them | 24 at once | true | as at Cairn |
 | **Torn ground**: some seventy craters, two trench lines a side, ruts, black earth where the line has been | the whole strip | true: it is the land itself, dug as it is made (`battlefield.js`) | nothing more: one more colour in the ground's own mesh |
-| **Tank traps, wire, stakes, burnt posts** | about 300 pieces | only drawn, off the lanes | one draw |
-| **Wrecks of days before**, black, on their sides, half in craters | 10 | only drawn, off the lanes | one draw a kind (three) |
+| **Tank traps, wire, stakes, burnt posts** | about 300 pieces | only drawn, and driven round | one draw |
+| **Wrecks of days before**, black, on their sides, half in craters | 22 | only drawn, and driven round | one draw a kind (three) |
 | **Wrecks of this hour**, burning a minute | 12 at once | what was shot | as built (`fallen.js`) |
 | **Shells going in all along the line**: earth thrown up 30 to 60 high, some as black fire | 12 at once, one every 0.3 seconds, never within 60 of you | only drawn; the armies' own hits are true and look the same | one draw, moved by its shader |
 | **Smoke**: 6 columns at the strip, 6 beyond it, 4 low banks that drift | 16 | only drawn | one draw each kind |
@@ -540,9 +552,10 @@ Measured over 1,500 runs of each navy and length, a card drawn at random at ever
 - **Every other planet** is as today, but for walkers.
 - One run in two sees a battle. The first round had one rival planet in three, which made it two runs in three without one.
 
-**No boss in orbit, and one space wave at most, in a sector with a ground battle.** *(Proposal.)* Today a planet has up to three waves before it and, 55 times in 100, a boss after. With 5 minutes of battle that is a sector of
-12 minutes. The battle is the big fight there and pays like it. It leaves the row of boss-less sectors as it was, as an objective does (`bosslessAfter`), is never dealt where the run is owed a boss, counts 2 for mastery as a boss sector does, and
-keeps its one wave where the card has a twist, which is met there. The step that does this counts bosses and money a run (`tests/tools/clears.mjs`, the boss odds tests, `economykit`): if a band moves, the boss stays and only the waves go.
+**A real fight in space first, always.** *(Owner: "as a sector (where we fight above in the galaxy, then fly down onto the planet for the ground war)".)* A front line or a siege met as a sector always has a fight above its planet before the way down
+opens: never none, and never one thin wave. This takes the place of the first round's "one space wave at most". *(Proposal, for the step that deals the sectors:)* two waves of the sector's own size, or its one where that is a fleet battle, and no boss in orbit, or a sector would take
+12 minutes; the battle below is the big fight there and pays like it. It leaves the row of boss-less sectors as it was, as an objective does (`bosslessAfter`), is never dealt where the run is owed a boss, and counts 2 for mastery as a boss sector does. A card's twist is met in the
+space fight. That step counts bosses and money a run (`tests/tools/clears.mjs`, the boss odds tests, `economykit`): if a band moves, the boss stays and the fight above it with it.
 
 **Pay**, in credits, beside the sector's own clear, 50 times the sector and 100 (`CLEAR_BONUS`, `SECTOR_CREDITS`; 350 at 5):
 
@@ -576,8 +589,8 @@ keeps its one wave where the card has a twist, which is met there. The step that
 
 | | |
 |---|---|
-| Colour | the navies' own: pale stone and blue, or iron and red. Each vehicle has a lit panel on its back in its side's light, 3 by 5, that only the air sees |
-| Fire | the Compact's blue and straight, the Hegemony's orange and heavier. Tracer runs from side to side over the line, never along it |
+| Colour | the navies' own: pale stone and blue, or iron and red. Each vehicle stands in a pool of its side's light on the ground, its hull and turret dark against it |
+| Fire | the Compact's blue, the Hegemony's orange, and each weapon its own shot ("Built", PR 3b). It comes in exchanges at two or three places, with lulls, and crosses the line, never along it |
 | Direction | armies face each other, dust behind them |
 | Masts | 25 high, a lamp in the holder's colour, and a thin smoke of that colour from a post that is being fought over |
 | Ground | black where the line has been: burnt patches and wrecks stay for a minute (12 at once), so what lies behind the line is darker |
@@ -850,18 +863,21 @@ Once instant repairs are out, the ground vehicles then use the timed repairs." E
 
 ## 14. The PRs, in order
 
+**The order since 28 December** *(Owner)*: 1, 2, 3, 3b, 4, then **7, 8, 9, 10 and 6, and only then 5**: every kind of unit is in the armies, behind the debug key, before a player meets the battle. So those five stand on 2 and 3b, not on 5. The rest as numbered.
+
 Those marked **W** edit `world.js`: one at a time. Each is for one builder, and leaves the game whole. *Stands on* names what must be merged first.
 
 | # | | Stands on | Seen by a player | Size |
 |---|---|---|---|---|
 | 1 | **W. Vehicles for any ground.** The five rows of section 12 marked 1, hull and mount apart, after six attacks on Cairn are added to `simtrace`. Cairn fights to the bit as before | | nothing | middle |
-| 2 | **W. The strip and two armies**, behind a debug key: the ground eased and torn, lanes, posts, bunker, 12 a side driving and fighting. **Step and frame measured here, before anything else**, with a film for the owner | 1 | nothing | large |
-| 3 | **The war around it**: section 3c's drawn things and sounds, within the frame of 2; behind the same key | 2 | nothing | middle |
+| 2 | **W. The strip and two armies**, behind a debug key: the ground eased and torn, lanes, posts, bunker, 12 a side driving and fighting. **Step and frame measured here, before anything else** *(its film for the owner is made after 3)* | 1 | nothing | large |
+| 3 | **The war around it**: section 3c's drawn things and sounds, within the frame of 2; behind the same key, **with the film for the owner** *(moved here from 2)* | 2 | nothing | middle |
+| 3b | **W. Knots and shots**: squads in groups of their own shape, each weapon its own shot, fire in exchanges, the glow under the hull | 3 | nothing | middle |
 | 4 | **W. The air over it**: their lots, your four, the layers, bombing runs, what falls; behind the same key, with a film | 2 | nothing | middle |
-| 5 | **W. The front line on the desert**: places, waves (`waves.js`, unless 16 has brought it), winning, attack and both push, pay, comms, the five marks, radar, the map's mark, the guide's page, the pilots that measure it. No boss after it | 3, 4 | **a battle, from sector 3** | large |
-| 6 | **W. Walkers lead armies** on the desert, and stand there nowhere else | 5 | the owner's question answered | middle |
-| 7 | **The rocket rack**, both navies, in the armies and in Cairn's attack | 5 | a new vehicle | small |
-| 8 | **W. The heavy hull and its shield**, both navies: the flat stop, the dropships' heavy place | 5 | a new vehicle, in the armies and at Cairn | middle |
+| 5 | **W. The front line on the desert**: places, waves (`waves.js`, unless 16 has brought it), winning, attack and both push, pay, comms, the five marks, radar, the map's mark, the guide's page, the pilots that measure it. No boss after it | 3b, 4, 6 to 10 | **a battle, from sector 3** | large |
+| 6 | **W. Walkers lead armies** on the desert, and stand there nowhere else | 3b | the owner's question answered | middle |
+| 7 | **The rocket rack**, both navies, in the armies and in Cairn's attack | 3b | a new vehicle | small |
+| 8 | **W. The heavy hull and its shield**, both navies: the flat stop, the dropships' heavy place | 3b | a new vehicle, in the armies and at Cairn | middle |
 | 9 | **W. Great rockets and arc gun** | 8 | two more | middle |
 | 10 | **W. The command crawler**, its parts, flares and guard; yours and theirs | 9 | a fight in the battle | middle |
 | 11 | **W. Defence on the front line**, and what losing costs; lava, ice, rocky | 5 | the third role, four kinds of planet | middle |
@@ -877,7 +893,7 @@ Those marked **W** edit `world.js`: one at a time. Each is for one builder, and 
 | 21 | **W. Your own walker** | 6 | your side's great moment | middle |
 | 22 | **W. Hired pilots** of no side | 5 | the battle, for every pilot but the Bloom's | small |
 
-- **1 to 6 are a whole thing**: a war on the desert that explains the walkers.
+- **1 to 10 are a whole thing**: a war on the desert that explains the walkers.
 - **16 stands on nothing in this list and may come first of all.** If it grows too large, sizes and rate are split off as a PR right behind it. Cairn's siege stands without 17, which waits for 6.
 - **18 and 19 may come before the battles** if the owner wants Cairn's first: they then sell the tank, the flak tank and the siege gun, and 7, 8 and 9 each add their own to the shop. 19 wants 16's breath, which gives the vehicles the time to drive round.
 - **From 6 to 11 walkers stay as today on rocky ground and ice**, where there are no battles yet, or they would all but vanish. (On lava none stands today.)
@@ -926,6 +942,146 @@ The five rows of section 12 marked 1. Nothing seen or felt is changed: every sce
 - **`sim.groundFight`** beside `sim.baseFight`, for now the same thing. Besides the list in section 12 it answers `fell(ship)` and `step(dt)`, `holds(ship)` (is it of what is fought over), `solid`, `mark(ship)` (a hit of yours) and `takes(ship, source)` (what a hit of your side's guns is worth: since `base-ships` one of the base's own ships does another share than a gun, so the world asks for the share and not for a file).
 - **Who still asks `sim.baseFight`:** the tower's bar and the ships beside it, `leavingLoses`, the siege mortar's way over the tower, the taxiing ships and whose kill it was, "nothing hurts you once the tower is down", `clearBase`; and, against the table, `messages.js` (it says CAIRN), `view.js` (Cairn's own scene) and `main.js` (the debug key that attacks it).
 - **For the battle's PRs:** `hud.js` `attackLeft` says DEFEND CAIRN, `run.js` puts what `settle` gives under `base`, and a dropship or vehicle is known by `ofLanding`.
+
+### PR 2, the strip and two armies (ground-strip)
+
+Behind a debug key alone (Tab+PgUp: each press the next of attack, push and defend; `starwake.groundWar(role, sector)`). Cairn fights to the bit as before.
+
+- **The ground** is `src/gen/battlefield.js`: `planBattlefield(seed, heightAt)` lays the strip where the land is easiest and gives one height function, which the armies drive on and the picture is drawn from (`surface.js` draws it in 5-unit cells near the strip, and sews them to the coarser ones beyond).
+  Lowering the relief alone left mesas' edges up to 52 degrees steep across a lane, so the strip's own land is a soft surface through points of the real one, with 15% of its relief and at most 16 units of it. No lane is meant to be over 18 degrees; desert, lava and ice hold it but for one seed in 100 or 200 (of 200 each: two deserts, 18.1 and 19.7, a lava and an ice world, 18.2). **Rocky does not yet: 15 of 40 seeds had a lane over 18.** The debug key uses desert; the step that opens rocky lowers what it keeps.
+- **Five lanes** 80 apart, five places 300 apart, each with a gun, a bunker and a mast. The mast's lamp is its holder's colour, dark when nobody's, and blinks while it is being taken.
+- **The battle** is `src/sim/groundwar.js`. One `createVehicles` an army, so Cairn's and these drive by the same code; `ground` has five hooks for a battle (`prey`, `pace`, `aimUp`, `leans`, `size`). `sim.groundFight` answers it, `sim.baseFight` stays null. A place falls with its gun and bunker gone, a vehicle of theirs at it and none of its own, for 4 seconds, and only in order.
+- **What a hit is worth** (`FIRE`): 0.65 on what you marked, 0.15 of your army's and 0.2 of theirs otherwise, 0.6 of that on whoever is dug in. On you and your wing the whole.
+- **A quarter larger** (`LARGER`), on the strip alone: drawn, hit and driven. From 150 up they were small.
+- **Read from the ground:** tracer in each navy's colour, larger than a fighter's; wrecks that burn and smoke where they died, so the smoke stands where the line has been. A siege gun's ring is not drawn here: they fall by the dozen, and on nobody who flies.
+- **Not yet:** squads come without end, every 7 to 12 seconds while an army is under 12 (waves: PR 5); nobody wins it; your wing leaves the ground alone; your flak tanks have nothing to fire at until there are fliers (PR 4). The Compact's vehicles stand on today's hull, not on the approved one (`docs/mockups/ground-war/compact.js`).
+
+**Measured, before anything else is built on it.** With both armies whole and firing, alone in their sector (no wing, no fliers, no drawn war yet), 1,200 steps timed in turn with the others, two rounds:
+
+| | |
+|---|---|
+| A step, two armies (four seeds) | 0.07 to 0.09 ms; a full fleet battle 0.33 to 0.37, the busiest boss's fight 0.21 to 0.22 |
+| Allocated a step | about 64 KB, sampled, the world's own step; a fleet battle 162. What the armies had of their own (a closure for each vehicle, in `vehicles.js` `held`) is gone, `simtrace` the same in all 122 scenarios |
+| A frame on High (`gpuframe`, ratio 2) | 7.3 ms from 150 up, 7.1 from 60, 6.8 at ground's height (limit 12); 2.0 to 2.2 on Low; 166 to 178 draws |
+| Making the ground | the plan 11 to 15 ms, the torn ground drawn 175 where it took 235 and plain ground 52; the whole landing, key to first frame on the GPU, 569 ms (the middle of 8), as long as a plain desert's 573 and an alien world's 569 (rocky, lava, ice 488 to 504) |
+
+**The film comes after PR 3, not here** *(the coordinating session, 27 Dec: the still from 150 is the right ground but a quiet desert, and the owner has already said "less war like")*: section 14's row 2 asks one of this step; what is filmed is this with the war around it.
+
+**The review found, and this put right** (each with a test but the last two): a siege gun that backed off drove along its turned hull into the next lane; in attack and defend the armies began 40 apart (now over 140, the side with more room standing back); who was past its last scrape stayed dug in for good; a place half taken stayed so when out of reach again; a squad was set down on one that still stood at the strip's end; a siege gun stood flat for a moment as it turned on a slope; your own tanks' guns sounded as a wingman's. The second look: a siege gun that kept back held up its own tanks for good, and no squad could set out behind them.
+
+**The bunker** was drawn twice over (`mounted` drew it as hull and as mount), and its guns cut into its roof when laid up. It is drawn once, and its two guns stand on a turret on the roof, clear of it however they are laid. `modelcheck` finds nothing.
+
+Nothing has to give way for now. `tests/groundwarperf.test.js` holds the step within the fleet battle's own margin; `gpuframe` has the scenes `groundwar`, `groundwarlow` and `groundwarin`, `stepcost` the fight `ground`.
+
+### PR 3, the war around it (ground-war-around)
+
+Behind the same key. **All of it only drawn**: nothing in `src/sim` or `src/gen` is changed.
+
+- **Where** (`src/render/warline.js`): the front is half way between the two armies' foremost tanks and follows them within some 5 seconds, so it moves when a post falls. On it lie three heavy places at a time, each for 18 to 34 seconds or till the front leaves it, with quieter ground between.
+- **Fire between the lines** (`src/render/warfire.js`): some 15 bursts a second of 3 to 6 long rounds, blue one way and orange the other, low over the ground with a slight arc. Under half are a tank's that has just fired, from its own muzzle at what it aims at, missing by 7 to 22; the rest come from guns dug in off the lanes.
+  *(Ruling, on the coordinating session's word: section 3c said nothing only drawn is blue or orange within the strip. The approved picture is made of such fire. What keeps it from being taken for what can hit you: no round is begun that would pass within 48 of you if you fly straight on, none is laid within 11 degrees of the way to you, and each fades out before it is 26 from your eyes.)*
+- **Shells**: earth thrown up in dark fans of 130 clods, 50 to 70 high, a flash at the foot, dust that hangs, a black place left on the land (the last 40), and the blast heard. Salvos of 4 to 8 at the heavy places, a second between. None within 60 of you or 20 of a vehicle. A real siege gun's shell throws the same fan.
+- **No rings where they burst by the dozen**: a siege gun's shell and a flak tank's leave a small burst here, and no ring. *(Ruling: with 60 flak bursts a minute round you the ring and the full blast whited out the battle. At Cairn, with a few, they stay.)*
+- **Without you**: every 28 to 46 seconds a barrage walks along the front, 11 to 16 shells one after another; every 24 to 40 a store goes up behind it, over three shells large. *(Ruling: both are drawn, not the true events of section 3c, a push that breaks or a post hit: those are of the fight and belong with the waves, PR 5.)*
+- **The ground**: within the strip no sand lies, no ripples and no ridges cut by the wind, and little sand blows over it; clods and damp earth instead. Bright sand is at its edges. (`surface.js` `tear` says how whole the ground is, in the fourth number of its colour; `relief.js`, `grounddetail.js` and `groundlife.js` read it. No other ground has that number.)
+- **Smoke:** five columns on the front, off the lanes, four where it goes on over the hills at either side, one at each post whose gun or bunker is broken, and four low banks of dust. A great column begins at a heavy place and burns on after the guns have gone elsewhere. **Dust** behind every vehicle that drives.
+- **Strewn:** 300 traps, stakes, wires and burnt posts in clumps; some 20 hulks of days before. **Hulks of this hour** lie where a vehicle fell, each of its own kind, the last 12 of each, and the last ten burn on for 75 seconds.
+- **The two sides:** each vehicle, gun and bunker glows in its navy's colour, at its hull and through it, never less than a few pixels: from 150 up it says at a glance whose is whose. (It hung 10 over them at first, and looked like strings of lamps.)
+- **A post taken** is heard: the chime of an objective done when it is yours, ground lost when it is theirs. Both borrowed.
+- **Not yet:** the rolling floor of guns and shells heard coming over; lights on smoke trails; flames on the hulks of days before.
+- **Less than the approved picture still:** its ships, their fire going up and coming down, flak in the sky and the shield (PR 4 and later); its deep craters near the eye; its haze lit by the fire.
+
+**Measured** (`gpuframe`, ratio 2, 1728 by 1000, best of five and the median, the start of this last step and its end in turn; its scenes now draw six seconds before they measure, or half the war would not be there yet):
+
+| | High before | High now | Low before | Low now |
+|---|---|---|---|---|
+| From 150 up | 8.6 (8.7) | 8.8 (9.0) | 2.6 (2.6) | 3.3 (3.4) |
+| From 60 up | 7.9 (8.0) | 8.6 (8.7) | 2.3 (2.3) | 3.1 (3.1) |
+| Among them, 22 up | 7.9 (8.0) | 8.8 (8.9) | 2.3 (2.4) | 3.1 (3.1) |
+
+The aim is 10 on High from 150 and 60 with 1.5 left for the air (PR 4): 0.1 to 0.3 over that share. If the air needs more, smoke gives first (`PUFFS` and `STANDS`).
+
+**The film:** `npm run film -- ground-war <out>`, 51 s.
+
+### PR 3b, knots and shots (ground-war-formations)
+
+Behind the same key. Cairn fights to the bit as before (`simtrace`, its six attacks).
+
+- **No lanes** (`src/gen/battleways.js`). The strip has a map of what each place costs to drive over: steep ground, and a vehicle's width round every pit, trench, clump of wire, old hulk and post. Whoever sets out gets the cheapest way over it that stays near where its squad wishes to go; a way that would lead through something is none, and another is tried. The worst slope on some 6,000 ways over 200 deserts is 17.9 degrees (it was 19.7 in five lanes), lava 14.8 and ice 14.9 (100 each); one way in twenty is none and is drawn again; rocky was not looked at. Trenches are broken in chance places, scrapes lie strewn and askew, posts stand each its own way, and the ruts are seven that wind. Clumps of traps and the hulks of days before are the ground's own now, and driven round.
+- **Squads** (`src/sim/warsquads.js`). Four shapes: a wedge, a pair with the third well back, a line, steps; each drawn wider or closer, turned either way, everyone up to 6 off its place, flak tanks 35 and siege guns 105 further back. Three in ten go round by a flank. Three in four are sent to face a squad of theirs, so the fight is in knots with empty ground between.
+  A squad drives up; once in the fight it holds for 5 to 13 seconds, each going on to a scrape if one is near; then it rushes at twice its speed for 3 to 6 seconds and stops, one push an army at a time (one in three takes the squad beside it along), or, with theirs within 105, gives ground instead, guns on them. One hurt under half backs off, one in two. *(Ruling: it was one in five; the owner's film showed none.)* They stop with the hull askew and idle turrets look about.
+- **Hardly anybody sticks**: one that has waited 2.5 seconds for another backs off 22 the way it came, then further, finding a way round it each time; after three it waits a while where it is, in reserve. Whoever stands nearer to a standing one than the room it should leave may always go where that brings them no nearer (`parts`, in `vehicles.js`, between two armies alone), and a flak tank goes back when a tank of its squad backs onto it, as a siege gun does that is not set down to fire. Of 807 vehicles in 18 battles of 300 seconds 6 stood still for 40 seconds with no fight near; in 7 of 200 battles one made five new ways or more from about one spot, 9 at the most. No two armies' vehicles come nearer than some 75.
+- **Exchanges** (`src/sim/warexchange.js`). A squad and whoever it shoots at fire for 6 to 10 seconds, then both are quiet for 3 to 7. One to three at once, 95 or more apart across; a squad that aims at what you have hit goes first. Nobody shoots at what lies more than 59 degrees off straight across the line. A bunker fires at whoever before it is in one; at you it fires as before, and so do light guns and flak tanks: no exchange holds what goes at whoever flies. Siege guns stand outside the exchanges: they fire when they can, but each army has one great shell on its way at most, so two at once in all.
+- **The numbers under it**: a tank's gun fires every 3 seconds for 15 (2.5 and 12 at Cairn), and the shares of section 3 are 1.9, 0.45 and 0.52 here (0.65, 0.15 and 0.2 before), because they fire less than half the time: nearly as many fall as did (the table below). With one of theirs marked by your hits all the time 13.6 of theirs fall in 200 seconds (12.0 before), with three 16.1 (20.3 before), and 7.3 and 6.4 of yours (11.2 and 10.0 before; seeds 1 to 12): your army lives somewhat longer behind a pilot who hits. PR 5 tunes it. What hits you is unchanged, but that a tank's stray shell does 15; there are half as many.
+- **The shots** (`src/render/warshots.js`, a row each; a weapon that fires bolts needs a row there and its name in its numbers):
+
+| | In flight | As it fires | As it lands |
+|---|---|---|---|
+| Tank's gun | one shell, 1.6 by 7.5 (3.2 by 17 before) | a hard white flash of 0.08 s, dust blown up before it, a little smoke | earth thrown some 20 up, on a hull too |
+| Light gun, on the ground | four thin short rounds | a spark | nothing |
+| Bunker, on the ground | stubby rounds, six in a rattle | a small flash | nothing |
+| Siege gun | one slow light on a high arc, embers all along it | its coils, as before | the great moment: the largest fan of earth, the blast, a ring |
+| Flak tank | as before, at whoever flies | as before | small dark puffs |
+| Anything at whoever flies | tracer, as it was: the largest and brightest | | |
+
+A vehicle that goes up has a third of the fireball it had, and the earth goes up with it: the old one hid the fight behind a white disc four or five times a minute.
+
+- **All drawn fire is gone** (`warfire.js`): every round comes from a vehicle or a bunker, at what it aims at. Drawn still: shells that throw up earth, the barrage and the store, their flash smaller and duller; fire far beyond the hills (`farwar.js`).
+- **The light** a vehicle, gun or bunker stands in lies on the ground under it, tilted as it is, brightest at the hull's edge and fainter the nearer you are.
+- **Smoke** stands in pits, where nobody drives.
+
+**Measured** by `tests/tools/warform.mjs`, 200 seconds a seed:
+
+| | Before | Now |
+|---|---|---|
+| How lined up: pairs of one army within 180 that lie straight along or across (0.16 is chance) | 0.38 | 0.17 |
+| Rounds in the air, the mean | 56.5, 16.4 of them fired by someone | 6.2, all of them |
+| One moment in twenty has more than | 76 | 15 |
+| Shots a minute | 2,380 | 520 |
+| Moments with nothing in the air | none | 7% |
+| Great shells at once, at the most | 5 | 2 |
+| Lost in 200 seconds, yours and theirs | 10 and 5.8 | 9.1 and 5.5 |
+| Dug in | | 12% |
+| Steepest ground anyone stood on, the mean of the seeds | 12.0 | 12.9 |
+
+Before is seeds 1 to 6, now 1 to 200. In 3 of the 200 someone stood for a moment on more than 18 degrees, at the rim of a pit (24.2 at the worst). In 3 of the 200 two hulls of one army cut into each other for a moment by more than 2, 5.5 at the most, on boxes drawn wide.
+
+**The frame** (`gpuframe`, ratio 2, 1728 by 1000, best of five and the median, the build before and this one in turn on one machine):
+
+| | High before | High now | Low before | Low now |
+|---|---|---|---|---|
+| From 150 | 8.4 (8.7) | 8.3 (8.4) | 3.1 (3.2) | 3.1 (3.1) |
+| From 60 | 8.5 (8.7) | 8.2 (8.2) | 3.1 (3.3) | 2.9 (2.9) |
+| At 22 | 8.9 (8.9) | 8.3 (8.4) | 3.2 (3.2) | 2.8 (2.9) |
+
+### PR 4, the air over it (ground-war-air)
+
+Behind the same key, on the ground war of PR 3b. In a file of its own (`src/sim/warair.js`) with small hooks in `groundwar.js`; how a lot comes and how a raid drops its shells is shared with Cairn (`src/sim/groundfliers.js`, taken out of `basefight.js`), and the six attacks on Cairn step as before to the last bit, with a trade port and without (`simtrace` flies both); a lot sent at the port is asked for there, by the attack on Cairn alone.
+
+- **Theirs**: a lot every 20 to 30 s from behind their front, begun no nearer you than 380, at most 8 up. The first is for you, then every other one goes for your foremost vehicles (every third raid: a gun or bunker of your foremost post), 8 bombs each, as strong as those that fall on Cairn. A frigate, gunboat, sniper or Aegis stays 210 to 340 up, the rest under 230.
+- **Yours**: two darts and a strafer, from sector 5 a gunboat. One shot down is replaced after 25 s, six in all, and one more for each lot you break. *(Ruling: with no end to them the sky never went over to them.)* They have 0.28 of the hull of theirs of the same kind, and do half a wingman's damage.
+- **Sitting out does not pay**: left alone, yours are down to one, with nobody more to come, within three minutes in 13 of 16 battles (57 s at the soonest, some 100 as a rule), and in the other three not in four. With nobody hit by you for 20 s, half of those that came for you go for your navy's ships and your armour. A lot counts as broken only if half of it was shot down by you or your wing, or by anyone within some seconds of your hitting it, and you had a hand in it: nobody wins a bombing run by waiting.
+- **Who goes for whom**: you, one in four a wingmate; for 6 s one of your navy's that hit it; for 4 s you, if you hit it, a raider too.
+- **Your bombing run**: every second lot broken sends two strafers low from behind you onto a gun or bunker of their foremost post, 5 bombs of 40 each, one run at a time, and one line in the comms. A raid of theirs has one too.
+- **Few shots, each its own** *(the owner: "the shots are all over the place and super frequent")*. The approved picture's density of dashes is not the aim here. A dart snaps off three and rests a second, a strafer rakes six and rests, a gunboat's guns speak three times and rest nearly three; each shot does more, a little less in all. One that has missed is gone after 1.3 s, a gunboat's after 1.7 (2 elsewhere).
+- **Thinned again over the new ground war.** Merged as they were, the two had some 15 rounds in the air. What your side fires *up* now does about the same in fewer shots (`YOUR_ARMS`, `POST_GUN`): a flak tank three shells for six and a longer rest, a post's gun three and a rest, and none at whoever is past 420, a tank's light gun one for two, no slower along the ground. Of theirs on the ground only flak tanks fire at your navy's ships, with you and your wing out of reach *(Ruling: light guns and bunkers did too)*; what they fire at you is unchanged, but that a flak tank may be resting from such a burst as you come. No exchange holds what goes at whoever flies.
+- **Measured** (`warform`, seeds 1 to 40, 200 s each; `--calm` has nobody in the air, `--marks 1` one of theirs hit by you all the time, `--over` you going round over the front, doing nothing; mines are not rounds, about one lies about):
+
+| | Rounds in the air, the mean | 1 moment in 20 has more than | Lost, yours and theirs |
+|---|---|---|---|
+| You stay back | 11.3 (4.7 fired at whoever flies, 2.3 by the ships) | 22 | 12.7 and 4.6 |
+| …nobody in the air | 6.1 | 15 | 8.9 and 5.5 |
+| You keep one of theirs hit | 10.0 | 21 | 9.6 and 12.3 |
+| …nobody in the air | 5.4 | 14 | 7.2 and 13.6 |
+| You are over the front, all theirs firing at you | 15.3 (9.0 at whoever flies, 2.4 by the ships) | 26 | 13.0 and 4.7 |
+| …nobody in the air | 9.7 | 21 | 8.7 and 5.2 |
+
+  So the air costs your army some two to four vehicles more in 200 s while nobody clears it, and a pilot who hits still turns the fight; one who clears the sky as well was not measured. The balance is PR 5's.
+- **What tells them**: they are 1.6 times the largest of their kind elsewhere, as the vehicles are drawn larger, and each draws a line of its navy's light and pale vapour behind it (`src/render/warflights.js`, two draws). Flak is black with an orange heart for theirs, grey with a blue one for yours, three puffs a shell. Bombs are dark lumps with no tracer and no flash, and burst as a small blast with earth thrown up: the one ring is a siege gun's.
+- **Whoever is shot down falls**: a burst whose light is some 20 wide, and no ring, then nose down along its way, rolling, alight, a long trail of smoke; earth thrown up where it strikes, and it lies burning some 40 s.
+- **Far off** four pairs of specks more turn about each other over the far war (`farwar.js`, in its one draw).
+- **Left for PR 5**: your wing still leaves the ground alone; dropships with their two darts come with the waves; and all that needs a run.
+- **Frame** (`gpuframe`, 1728 by 1000 at 2x, best of five, a busy machine): High 8.6 ms from 150 up and 9.0 from 60, with the air full and five going down burning (scenes `groundair`, `groundairlow`); Low 3.2 and 3.2. The step at its fullest is held to twice the busiest boss fight's.
 
 ### PR 16, attacks on Cairn in waves and in three sizes (ground-waves)
 

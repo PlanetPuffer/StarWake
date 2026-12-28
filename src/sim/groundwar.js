@@ -1,0 +1,274 @@
+// Two armies over a strip of ground (the ground war design, §2 and §3): five places, each held by a side, squads of three that
+// drive up between them, fire, are hit and burn, and take a place once its guns are gone.
+// The ground itself is gen/battlefield.js; how a squad moves is warsquads.js, who fires when warexchange.js; how a vehicle drives, aims and fires is vehicles.js, handed here what a battle asks
+// of it. Behind a debug key so far: nothing is won or paid, and squads come for as long as you stay.
+import { createRng } from '../core/rng.js';
+import { APART, PLACES, STRIP } from '../gen/battlefield.js';
+import { hostile } from './sides.js';
+import { gunFire } from './spotted.js';
+import { gunPoint, pivotPoint, turnPivot } from './pivots.js';
+import { createVehicles, squadOf } from './vehicles.js';
+import { createWarAir } from './warair.js';
+import { ARMS, YOUR_ARMS, createExchanges } from './warexchange.js';
+import { createSquads } from './warsquads.js';
+import { Vector3 } from 'three';
+
+/** Whose the places are as it begins, from your end: yours, nobody's, theirs. */
+export const ROLES = Object.freeze({ attack: [1, 0, 4], push: [2, 1, 2], defend: [4, 0, 1] });
+/** A battle's vehicles are drawn, hit and driven this much larger than Cairn's: from 150 up those looked small. */
+export const LARGER = 1.25;
+/** The most of a side that drive at once, and how long after one squad of it the next sets out (s). */
+export const ARMY = 12, SQUAD = 3, NEXT = [7, 12];
+/** A bunker: its hull, and its two guns, which fire in turn at whoever is before them, a flier of the other side first. */
+export const BUNKER = Object.freeze({ hull: 260, reach: 300, every: 0.4, damage: 3, shot: 260, spread: 1.4 });
+/** The flak gun of a post of yours fires a few shots at theirs within its `reach` and rests, as the ships do (warair.js SALVOS); one of theirs fires at you as anywhere. */
+export const POST_GUN = Object.freeze({ shots: 3, rest: 2.6, hits: 2.6, lives: 1.6, reach: 420 });
+/** …and what a bunker fires at whoever is on the ground: the same, drawn as its own (render/warshots.js). */
+const RATTLE = Object.freeze({ ...BUNKER, arm: 'rattle' });
+/** How much of its damage a gun does (they fire less than half the time, so it may be more than the whole): yours at what you hit a moment ago, and at the rest; theirs at what is yours. What stands in a scrape takes this much of either's. */
+export const FIRE = Object.freeze({ spotted: 1.9, yours: 0.45, theirs: 0.52, dugIn: 0.6 });
+/** A place falls with its guns gone and a vehicle of the other side within `near` of its mast along the strip, none of its own there, for `for` seconds. */
+export const TAKES = Object.freeze({ near: 60, for: 4 });
+
+const PAST = 24;                 // they go this far past the mast of the place they are to take
+const LINES = [16, 52, 105, 180], DEEP = 28; // so far behind its first line an army's four squads begin, and up to so much more
+const SETS_OUT = 60;             // a squad's foremost sets out this far into the strip
+const NO_ROOM = 1.5;             // s till it is tried again where there was no room to set out
+const BESIDE = 20;               // the room each leaves to either side of it, at Cairn's size
+const LOOK = 0.5;                // s between a bunker's looks for a foe
+const AIM_UP = 2.5;              // a shot at a vehicle is laid this far over its middle: at its turret, which shows over a scrape's lip
+const KINDS = Object.freeze(['stand', 'vehicle']);
+const JOBS = Object.freeze({ tank: ['vehicle', 'stand'], siegegun: KINDS, flaktank: [] });
+const BRINGS = ['tank', 'siegegun', 'flaktank', 'bunker'];
+
+const _from = new Vector3(), _way = new Vector3();
+
+/**
+ * The battle over `field` (gen/battlefield.js): `yours` and `theirs` the two navies, `role` one of ROLES. `world`: `{ sim, emit, spent, clear, arms, drawn(side, kind), vehicle(side, hull, x, z, yaw, body, paint), gun(side, x, z, yaw) (a post's flak gun) }` and what createWarAir asks for (its `sector` the place on the curve),
+ * as createBaseFight has them. What a ground fight is asked it answers as that does (`sim.groundFight`).
+ */
+export function createGroundWar(world, { seed, sector, yours, theirs, role = 'push', field }) {
+  const { sim, emit } = world, rng = createRng(seed).fork('ground war'), { at } = field, [mine, open] = ROLES[role];
+  const along = (ship) => at.u(ship.flight.position.x, ship.flight.position.z);
+  const places = field.places.map((p, i) => ({ ...p, n: i, side: i < mine ? yours : i < mine + open ? null : theirs, held: 0, by: null, gun: null, bunker: null, spot: p.mast, from: { gun: p.gun, bunker: p.bunker } }));
+  const armies = [yours, theirs].map((side, k) => ({ side, way: k ? -1 : 1, fore: -Infinity, next: 0, sent: 0, marks: [], prey: null, foe: null, driven: null, squads: [], paths: null, ways: [{ from: 'end', points: null, breach: 0 }] }));
+  armies[0].foe = armies[1];
+  armies[1].foe = armies[0];
+  armies[0].prey = []; // (theirs go for you and your wing, as at Cairn, and their flak tanks, with neither in reach, for your navy's fliers)
+  const flying = []; // …these
+  const bunkers = [], stands = [];
+
+  /** How far along its own way what stands at `u` is, for army `a`. */
+  const on = (a, u) => (a.way > 0 ? u : (PLACES - 1) * APART - u);
+
+  const squads = createSquads({ field, armies, rng: rng.fork('squads'), on }), exchanges = createExchanges({ armies, rng: rng.fork('exchanges'), now: () => sim.time });
+
+  // ---------- the two armies ----------
+
+  for (const a of armies) {
+    a.driven = createVehicles({ sim, emit, spent: world.spent, drawn: (kind) => world.drawn(a.side, kind), vehicle: (...of) => world.vehicle(a.side, ...of), arms: world.arms, clear: world.clear }, {
+      ground: {
+        ways: a.ways, lane: (w, kind, i) => a.paths[i], closes: () => null, route: () => null, tall: () => false,
+        marks: a.marks, jobOf: (kind) => JOBS[kind], atGoal: KINDS, reached() {},
+        prey: a.prey, also: a.prey ? null : flying, pace: (v, dt) => squads.pace(a, v, dt), weapons: a.prey ? YOUR_ARMS : ARMS, bears: (v, e) => squads.bears(a, v, e), fires: exchanges.fires, lobs: exchanges.lobs, aimUp: AIM_UP, leans: true, size: LARGER, beside: BESIDE,
+      }, rng: rng.fork(`${a.side} drives`), squad: squadOf,
+    });
+  }
+  /** The next squad of `a`, its foremost `lead` along its way; whether there was room for it. */
+  function send(a, lead) {
+    const squad = squads.muster(a, lead, squadOf(a.sent));
+    if (!squad) return false;
+    a.sent++;
+    for (const v of squad.all) a.foe.marks.push({ e: v.ship, kind: 'vehicle' });
+    return true;
+  }
+  /** Those that stand on the ground as it begins: four squads, the first nearest to where the two meet. */
+  function drawUp(a) {
+    for (const back of LINES) for (let more = 0; more < 200 && !send(a, a.line - back - rng.range(0, DEEP) - more); more += 20);
+  }
+
+  // ---------- the places ----------
+
+  /** The first place along `a`'s way that is not `a`'s: the one it may take, for a place can fall only once the one before it has. */
+  function goal(a) {
+    for (let k = 0; k < PLACES; k++) { const p = places[a.way > 0 ? k : PLACES - 1 - k]; if (p.side !== a.side) return p; }
+    return null;
+  }
+  const guarded = (p) => Boolean(p.gun?.alive || p.bunker?.alive);
+  /** Gun and bunker of place `p`, as it begins. */
+  function fortify(p) {
+    const a = armies.find(({ side }) => side === p.side);
+    if (!a) return;
+    const yaw = Math.atan2(-Math.sin(field.heading) * a.way, Math.cos(field.heading) * a.way);
+    p.gun = world.gun(a.side, p.from.gun.x, p.from.gun.z, yaw);
+    if (a.prey) p.gun.salvo = POST_GUN;
+    const { plan, paint } = world.drawn(a.side, 'bunker');
+    p.bunker = world.vehicle(a.side, BUNKER.hull, p.from.bunker.x, p.from.bunker.z, yaw, plan, paint);
+    Object.assign(p.bunker.ai, { hitBy: -1, out: 1, charge: 0, shots: 0 });
+    bunkers.push({ ship: p.bunker, a, look: rng.range(0, LOOK), wait: rng.range(0, 1), foe: null });
+    for (const e of [p.gun, p.bunker]) { stands.push(e); a.foe.marks.push({ e, kind: 'stand' }); }
+  }
+  /** Whether any vehicle of `a` is at place `p`. */
+  function standsAt({ driven: { list } }, p) {
+    for (let i = 0; i < list.length; i++) if (list[i].ship.alive && Math.abs(along(list[i].ship) - p.u) < TAKES.near) return true;
+    return false;
+  }
+  /** Whoever stands at the places over `dt`, and any that falls to them. */
+  function hold(dt) {
+    for (const a of armies) {
+      const p = goal(a);
+      for (let i = 0; i < PLACES; i++) if (places[i] !== p && places[i].by === a.side) Object.assign(places[i], { by: null, held: 0 }); // (half taken, and out of reach again)
+      if (!p) continue;
+      const here = !guarded(p) && standsAt(a, p) && !standsAt(a.foe, p);
+      p.by = here ? a.side : p.by === a.side ? null : p.by;
+      if (p.by !== a.side) { if (p.by === null) p.held = 0; continue; }
+      p.held += dt;
+      if (p.held < TAKES.for) continue;
+      const was = p.side;
+      Object.assign(p, { side: a.side, held: 0, by: null });
+      emit({ type: 'placeTaken', n: p.n, by: a.side, from: was, pos: new Vector3(p.mast.x, sim.terrain.surfaceAt(p.mast.x, p.mast.z), p.mast.z) });
+    }
+  }
+  /** How far each army has come, and how far it may go: past the mast of the place it is to take. */
+  function lines() {
+    for (const a of armies) {
+      a.fore = -Infinity;
+      const { list } = a.driven;
+      for (let i = 0; i < list.length; i++) if (list[i].kind === 'tank' && list[i].ship.alive) a.fore = Math.max(a.fore, on(a, along(list[i].ship)));
+      if (a.fore === -Infinity) a.fore = 0;
+      const p = goal(a);
+      a.limit = (p ? on(a, p.u) : (PLACES - 1) * APART) + PAST;
+    }
+  }
+
+  // ---------- the bunkers ----------
+
+  const seen = (e, from) => e.alive && !e.unseen && !(e.arrival > 0) && e.flight.position.distanceTo(from) <= BUNKER.reach;
+  /** Whom bunker `b` fires at: a flier of the other side, you or yours if it is theirs, else the nearest on the ground. */
+  function foeOf(b) {
+    const { ship, a } = b, from = pivotPoint(ship, 0, _from);
+    let best = null, least = Infinity;
+    const look = (e, near = 1) => {
+      if (!seen(e, from)) return;
+      const d = e.flight.position.distanceTo(from) * near;
+      if (d < least && inFront(ship, e) && (!e.grounded || exchanges.answers(e)) && world.clear(from, e.flight.position, e)) [best, least] = [e, d];
+    };
+    if (a.prey) for (const e of a.prey) look(e);
+    else { look(sim.player, 0.6); for (const w of sim.wing) if (w.side === sim.player.side) look(w); }
+    if (!best) for (const m of a.marks) if (m.kind === 'vehicle') look(m.e);
+    return best;
+  }
+  const inFront = (ship, e) => { _way.set(0, 0, -1).applyQuaternion(ship.flight.quaternion); const p = ship.flight.position, q = e.flight.position; return (q.x - p.x) * _way.x + (q.z - p.z) * _way.z > (e.grounded ? 0.52 : 0.35) * Math.hypot(q.x - p.x, q.z - p.z); };
+  function fireBunker(b, dt) {
+    const { ship } = b;
+    b.look -= dt;
+    b.wait -= dt;
+    if (b.look <= 0) { b.look += LOOK; b.foe = foeOf(b); }
+    if (!b.foe?.alive || ship.stun > 0) return;
+    const off = turnPivot(ship, 0, world.arms.lead(pivotPoint(ship, 0, _from), b.foe, BUNKER, _way), dt);
+    if (b.wait > 0 || off > 0.15) return;
+    const g = ship.ai.shots++ % 2;
+    b.wait = ship.ai.shots % 6 === 0 ? BUNKER.every * 4 : BUNKER.every; // in bursts, with gaps
+    ship.pivots[0].fired = sim.time;
+    world.arms.light(ship, gunPoint(ship, g, _from), world.arms.lead(_from, b.foe, BUNKER, _way), b.foe.grounded ? RATTLE : BUNKER);
+  }
+
+  // ---------- the whole of it ----------
+
+  const sideOf = (id) => sides.get(id);
+  const sides = new Map(); // by id, the dead too: a shot outlives who fired it
+  const known = (e, side) => { sides.set(e.id, side); return e; };
+  let looked = 0;
+  const gone = (list, dead) => { let n = 0; for (let i = 0; i < list.length; i++) if (!dead(list[i])) list[n++] = list[i]; list.length = n; };
+  const isGone = (m) => !m.e.alive, isDown = (b) => !b.ship.alive;
+
+  places.forEach(fortify);
+  lines();
+  { // each army's first line, half way to the place it is to take; where no place lies between, the one with more room behind it stands further back
+    for (const a of armies) a.line = a.limit - PAST - APART / 2;
+    const back = armies[0].line > armies[1].line ? armies[0] : armies[1], gap = (PLACES - 1) * APART - armies[0].line - armies[1].line;
+    back.line -= Math.max(0, APART / 2 - gap);
+  }
+  armies.forEach(drawUp);
+  for (const e of stands) known(e, e.side);
+  for (const a of armies) for (const v of a.driven.list) known(v.ship, a.side);
+  const air = createWarAir({ ...world, fly: (side, ...of) => world.fly(side, ...of).map((e) => known(e, side)) }, { armies, places, field }, { rng: rng.fork('air'), sector });
+
+  return {
+    /** The places, from your end: `{ n, u, mast, side (who holds it, or null), held (s someone else has stood there), by }`. */
+    places, field, yours, theirs, role,
+    /** Whose ship, vehicle or gun `id` is or was, a navy; undefined for you, your wing and whatever is neither army's. */
+    sideOf,
+    /** Who fights over it (warair.js). */
+    air,
+    /** Both armies: `{ side, way, driven, marks }`, yours first. */
+    armies,
+    /** Where they fire now (warexchange.js `list`). */
+    exchanges: exchanges.list,
+    by: theirs,
+    get vehicles() { return armies[1].driven.list; },
+    brings: [...armies.flatMap(({ side }) => BRINGS.map((vehicle) => ({ vehicle, side }))), ...air.brings],
+    /** Nothing ends it yet. */
+    over: null,
+    dropsLeft: () => 0,
+    solid: [],
+    /** What the goal line says. */
+    get goal() { let n = 0; for (const p of places) if (p.side === yours) n++; return `TAKE THEIR POSTS · ${n} OF ${PLACES} HELD`; },
+    holds: (ship) => ship.friendly && ship.grounded,
+    mark(ship) {
+      ship.spottedAt = sim.time;
+      air.mark(ship);
+    },
+    /** What a hit on `ship` by gun `source` of either army is worth: the whole of it on you, your wing and your navy's fliers, and of what a bombing run of yours drops. */
+    takes(ship, source) {
+      const by = sideOf(source);
+      if (by === undefined || ship === sim.player || ship.wing || air.bombs(source)) return 1;
+      if (!ship.grounded && by === yours) air.sting(ship, source);
+      if (!ship.grounded && by !== yours) return 1;
+      return (by === yours ? gunFire(ship, sim.time, FIRE.spotted, FIRE.yours) : FIRE.theirs) * (ship.ai?.war?.dug ? FIRE.dugIn : 1);
+    },
+    worth: () => 0,
+    spill: () => 0,
+    fell(ship, by) { air.fell(ship, by); },
+    step(dt) {
+      looked -= dt;
+      if (looked <= 0) { // whom your armour's light guns and flak are for
+        looked += LOOK;
+        const { prey } = armies[0];
+        prey.length = 0;
+        for (const e of sim.enemies) if (e.alive && !e.grounded && !e.mount && hostile(yours, e.side)) prey.push(e);
+        flying.length = 0;
+        for (const e of air.ours) if (e.alive) flying.push(e);
+        for (const b of air.bombers) if (b.ship.alive) flying.push(b.ship);
+        for (const p of places) if (p.gun?.alive && p.gun.friendly) p.gun.ai.quarry = nearestOf(prey, p.gun, POST_GUN.reach);
+      }
+      lines();
+      squads.step(dt);
+      exchanges.step(dt);
+      for (const a of armies) {
+        a.driven.step(dt);
+        gone(a.marks, isGone);
+      }
+      for (const b of bunkers) if (b.ship.alive) fireBunker(b, dt);
+      gone(bunkers, isDown);
+      air.step(dt);
+      hold(dt);
+      for (const a of armies) {
+        a.next -= dt;
+        if (a.next > 0 || a.driven.list.length + SQUAD > ARMY) continue;
+        const n = a.driven.list.length;
+        if (!send(a, (a.way > 0 ? STRIP.from : (PLACES - 1) * APART - STRIP.to) + SETS_OUT + rng.range(0, SETS_OUT))) { a.next = NO_ROOM; continue; }
+        a.next = rng.range(...NEXT);
+        for (let i = n; i < a.driven.list.length; i++) known(a.driven.list[i].ship, a.side);
+      }
+    },
+  };
+}
+
+/** The nearest of `list` to `ship` within `reach`, or null. */
+function nearestOf(list, ship, reach) {
+  let best = null, least = reach;
+  for (const e of list) { const d = e.flight.position.distanceTo(ship.flight.position); if (d < least) [best, least] = [e, d]; }
+  return best;
+}
+

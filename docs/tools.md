@@ -318,6 +318,9 @@ whole. Each tool's own header says more.
 - `npm run film -- gas-giant-fight <out folder>`: a sector's surface over the gas giant from your seat: the works struck, hiding in the cloud, too deep and the climb, a bolt, the gate.
 - `npm run film -- gas-giant-life <out folder>`: what floats over the gas giant besides its works, and its guards: past each, the racks let go, an Anvil and Forks fought, a balloon and a barge shot down.
 - `npm run film -- walkers <out folder>`: the three great walkers walking, firing, kneeling and falling on desert and ice, 40 s.
+- `node tests/tools/warform.mjs [--seeds 1-6] [--seconds 200] [--role push] [--side compact] [--calm] [--over] [--marks n]`: how the two armies on the ground stand, fire and fall, a line a seed: how lined up they are, rounds in the air (the ground's, at whoever flies, the ships'), who flies, great shells at once, losses, hulls in each other, how long one stood barred, slopes, how far the front went.
+- `npm run film -- ground-war <out folder>`: two armies over a strip of desert and the war round them, from the haze down to among the tanks, you on a column, a post falling, 51 s. `npm run shot -- groundwar --gpu --sheet`: the same in six stills.
+- `npm run film -- ground-war-air <out folder> --mb 11`: ground and air as one battle, mostly from the seat: down through the fight for the sky, one falling, a bombing run of each side, low over the armies, 53 s. `npm run gpuframe -- --scenes groundair,groundairlow`: a frame with that air full and five going down.
 - `npm run film -- ground-guns <out folder> --guns <role,role>` (was `groundfilm`): ground defences as a player meets them,
   `--slow` to see what they do, `--near` each gun close by as well (see `scripts/film/scenes/ground-guns.mjs`).
 - `node tests/tools/basefight.mjs [--hands ...] [--bases ...] [--sectors ...] [--sizes raid,assault,siege] [--seeds 1-16] [--ships all] [--wing] [--stays] [--plus none,flak:3] [--all none,flak]`: the attack on your base flown to its
@@ -406,9 +409,9 @@ whole. Each tool's own header says more.
 - `node tests/tools/battleparts.mjs [--side hegemony,compact] [--hands unaided,average] [--seeds n] [--from n] [--jobs n] [--buy ... --way ... --rank n]`: where a fleet battle's
   result comes from: for each capital what its parts lose by kind, when each falls, the share of its defences and engines down, what is
   landed on it, and how often something falls that a repair mends, for a change to where a capital's parts stand (see that file; many seeds on GitHub).
-- `node tests/tools/stepcost.mjs [--fight bought|battle|prism|meridian|bastion|base] [--seeds 7,1] [--steps n] [--top n] [--lines f,g] [--under f,g]`, `--against <checkout or
+- `node tests/tools/stepcost.mjs [--fight bought|battle|prism|meridian|bastion|base|ground] [--seeds 7,1] [--steps n] [--top n] [--lines f,g] [--under f,g]`, `--against <checkout or
   sha>`: what a fleet battle's step (or a squadron sector's with your capital, at its boss, or the attack on your base) goes on (its dearest functions, those of `--lines` line by line and what those of `--under` call, what allocates, how much there is of each thing), or
-  the step timed here and there in turn beside the prism's fight, for a change meant to make it cheaper (see that file).
+  the step timed here and there in turn beside the prism's fight, for a change meant to make it cheaper, or with `--whole <n> [--guns flak] [--size siege]` whole attacks on your base, in seconds a fight (see that file).
   The times are for GitHub (`npm run remote -- stepcost`) or a quiet machine; run `simtrace.mjs` first.
 - `scripts/restack.sh <worktree> <squash commit>`: for a branch stacked on a PR since squashed into main, merges main
   in without the false clashes (see that file).

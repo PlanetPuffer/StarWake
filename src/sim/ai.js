@@ -21,7 +21,7 @@ import { arriving } from './hyperspace.js';
 import { ON_AIM, barrel, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from './pivots.js';
 import { createOvarch, ovarch } from './ovarchfight.js';
 import { ORBS, createMaelstrom, maelstrom } from './maelstromfight.js';
-import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, bodily, emitterOf, isShut, jammed, mawOf, phaseOf, shipGap, shipHit, stageOf } from './boss.js';
+import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, SQRT3, bodily, emitterOf, isShut, jammed, mawOf, phaseOf, shipGap, shipHit, stageOf } from './boss.js';
 import { carryBeam, chargeBeam, createBeam, stepBeam } from './beam.js';
 import { harmer, holdMark, markFor, mateOf, pickGunMark, restAfter, showsTill, spend, stung } from './bossquarry.js';
 import { hullAvoidance } from './capital.js';
@@ -539,6 +539,10 @@ export const ROLE_STATS = {
   // wreck's (HUSK_SHARE); its `creep` runs 0 to 1, and at 1 the wreck rises. A `growth`: it pays and drops nothing.
   husk: { class: 'creature', hull: 1, shield: 0, fireInterval: Infinity, creature: true, moored: true, growth: true, flight: FLIGHT_DEFAULTS },
 };
+// Each with every field any of them has, undefined where it has none, in one order, so that they are all laid out alike: the step reads a few of these fields of every ship many times
+// over, each ship of another role, and an engine reads a field several times faster of things laid out alike.
+const NO_STATS = Object.fromEntries(Object.values(ROLE_STATS).flatMap(Object.keys).map((field) => [field, undefined]));
+for (const role of Object.keys(ROLE_STATS)) ROLE_STATS[role] = { ...NO_STATS, ...ROLE_STATS[role] };
 
 const AIM_TRACK = 8;           // per second: an unlocked aim keeps up with the player, so only the lock can be dodged
 const SNIPER_AHEAD = 300;      // a sniper's station: this far ahead of the player…
@@ -889,7 +893,8 @@ export function avoidance(ship, sim, out, also = NO_OBSTACLES) {
   for (const o of sim.bodies) bodyPush(ship, o, out);
   if (sim.space?.kind === 'flare' && shows(sim.space)) flarePush(ship, sim, out);
   for (const o of also) push(ship, o, out);
-  for (const cap of sim.solidHulls) hullAvoidance(ship, cap, LOOKAHEAD, AVOID_MARGIN, AVOID_STRENGTH, out); // by its solids (a capital's or a section's): a sphere would shut its gaps
+  const low = Math.min(pos.y, pos.y + vel.y * LOOKAHEAD) - (ship.radius + AVOID_MARGIN) * SQRT3;
+  for (const cap of sim.solidHulls) if (!(low > cap.roof)) hullAvoidance(ship, cap, LOOKAHEAD, AVOID_MARGIN, AVOID_STRENGTH, out); // by its solids (a capital's or a section's): a sphere would shut its gaps
   return out;
 }
 
@@ -1227,8 +1232,10 @@ export const visible = (sim, ship) => {
   return !veiled(sim, w.flight.position, ship.friendly);
 };
 
+const KEEPS_IN = 1.5; // how hard one with a `band`, heights it stays between over a battle (see warair.js), is turned back into it
 function steer(ship, sim, seekDir, avoidWeight, also = NO_OBSTACLES) {
   _steer.copy(seekDir).addScaledVector(avoidance(ship, sim, _avoid, also), avoidWeight);
+  if (ship.band !== null) _steer.y += Math.max(0, Math.min(KEEPS_IN, (ship.band.from - ship.flight.position.y) / 30)) - Math.max(0, Math.min(KEEPS_IN, (ship.flight.position.y - ship.band.to) / 30));
   if (_steer.lengthSq() < 1e-12) _steer.copy(seekDir); // avoidance cancelled the seek exactly: just seek
   return steerToward(ship.flight, _steer.normalize());
 }
@@ -1302,6 +1309,7 @@ function dart(ship, sim, dt) {
 }
 
 function strafer(ship, sim, dt) {
+  if (ship.bound) return { ...steer(ship, sim, _desired.copy(ship.bound).sub(ship.flight.position).normalize(), 1.5), throttle: 1, boost: false, fire: false }; // on a bombing run (see warair.js)
   const ai = ship.ai, f = ship.flight, t = quarry(ship, sim), { burst, circles } = RUNS[ship.role];
   _b.copy(t.position).sub(f.position);
   const dist = _b.length();

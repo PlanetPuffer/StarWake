@@ -66,3 +66,15 @@ test('reachesSphere says whether segmentSphereHit finds a hit', () => {
   }
   assert.ok(hits > 2000 && hits < 18000, `${hits} hits`);
 });
+
+test('a grid emptied finds nothing, and what is put in after it is found', () => {
+  const g = createSpatialGrid(10), a = { id: 'a' }, b = { id: 'b' };
+  assert.deepEqual(g.query(v(0, 0, 0), 5), [], 'before anything is in it');
+  g.insert(a, v(0, 0, 0), 1);
+  assert.deepEqual(g.query(v(0, 0, 0), 5), [a]);
+  g.clear();
+  assert.deepEqual(g.query(v(0, 0, 0), 5), []);
+  g.insert(b, v(0, 0, 0), 1);
+  assert.deepEqual(g.query(v(0, 0, 0), 5), [b]);
+  assert.deepEqual(g.queryBox(v(-5, -5, -5), v(5, 5, 5), [a]), [a, b], 'onto what was found before');
+});

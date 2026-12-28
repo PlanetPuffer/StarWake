@@ -2272,3 +2272,8 @@ it), and add new deferred findings here in the PR that defers them.
   Organ's satellites say how they go by `mount.vel`.
 - One horn of the Gate jumped some 160 units in one step at the sign of the cuts (one fight, seen by a tracing tool, not on the screen).
 - The Gate's lead mark is a straight line on a ring that turns: at 0.6 s ahead it is some 250 off at the tips in stage 3, 40 elsewhere.
+
+## A cheaper step of the attack on your base (look-back-2)
+
+- `groundcrew.js` `seekPatient` takes the last corner off the way `wayTo` gave it (`by.pop()`, for a patient on the wall), and `wayTo` keeps that same list as its last answer: a rig that asks for the same way
+  next is given it a corner short, and shorter each time. Older than this change, which had to leave the fight as it is. Mend it with a copy (`[...way]`), its own change: it moves the rigs, so the base's bands want flying again.

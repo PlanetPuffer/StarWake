@@ -136,6 +136,7 @@ test('the mistakes the check found in shipped models and that were put right sta
   assert.deepEqual(found('guard hegemony platform', 'loose', 'the hull'), [], 'its lamps');
   assert.deepEqual(found('dropship compact', 'carried'), [], 'its legs');
   assert.deepEqual(checkModel(MODELS.find((m) => m.name === 'shielder hegemony')).findings, [], 'its frame');
+  for (const side of ['compact', 'hegemony']) assert.deepEqual(checkModel(MODELS.find((m) => m.name === `attacker ${side} bunker`)).findings, [], 'drawn once, its guns over its roof');
 });
 
 test('a part is found cutting however much of it was drawn first', () => {

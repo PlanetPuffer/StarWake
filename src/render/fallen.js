@@ -4,7 +4,8 @@
 // the way it flew: nose on, its fire and smoke would stream off its tail and pass for an engine's. The bigger the ship,
 // the more of it stays and the more it burns. Scenery: nothing meets them, and the sim keeps nothing of them. One draw
 // each and one for all their fire; the oldest shrinks away as a new one falls, as does one a capital flies into. A vehicle
-// that attacked your base is left so too, for a while, lying where it was shot (LIES), and a dropship where it comes down.
+// that attacked your base is left so too, for a while, lying where it was shot (LIES), a dropship where it comes down,
+// and a ship shot down over two armies, which burns all the way (DOWN).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hullGap } from '../sim/boss.js';
@@ -30,12 +31,14 @@ const SCATTER = 0.22;              // a hearth's tongues stand this far about it
 const HEAT = 0.55;                 // the plate glows this far round a hearth, by the ship's size
 /** One of an attacker's vehicles lies where it was shot: its chunks this little further apart and out of line, burning at this many places, its smoke this long (units); then it shrinks away after this long (s), before the next squad comes by. */
 const LIES = { gap: 0.3, askew: [0.15, 0.4], hearths: 3, trail: 46, tongue: 0.5, for: 26 };
+/** …and a ship shot down over a battle falls so: it burns with a long trail behind it, rolls about its way this fast (rad/s), and is gone after so long (s), its smoke on the ground so long. */
+const DOWN = Object.freeze({ trail: 130, tongue: 1.1, roll: [0.7, 1.8], lies: 40, smokes: 70 });
 const LARGE = 30;                  // one bigger than this that lies on your base's ground glows only close about its hearths
 const FALLS = 22;                  // a dropship shot down in the air falls this fast (u/s²), and strikes the ground
 const STOOD = 1, LEVELS = 1.2;     // …one this near it as it was shot stood there already (units); it rights itself this fast as it falls (a second)
 const STILL = 4;                   // slower than this as it fell (u/s), its smoke streams up instead of behind it
 
-const UP = new THREE.Vector3(0, 1, 0), _turn = new THREE.Quaternion(), _p = new THREE.Vector3(), _axis = new THREE.Vector3(), _stands = new THREE.Matrix4();
+const UP = new THREE.Vector3(0, 1, 0), _turn = new THREE.Quaternion(), _p = new THREE.Vector3(), _axis = new THREE.Vector3(), _none = new THREE.Quaternion(), _stands = new THREE.Matrix4();
 
 /** Of some corners of `geometry` drawn by lot, the one `score` rates least. */
 function corner(geometry, score) {
@@ -106,12 +109,21 @@ export function createFallen(group, sun, also = { fires: [], most: 0 }) {
     if (f.down) return;
     f.vel.y -= FALLS * dt;
     p.addScaledVector(f.vel, dt);
-    f.mesh.quaternion.slerp(f.level, 1 - Math.exp(-LEVELS * dt));
+    if (f.falls) { // nose down along its curve, rolling, its fire and smoke behind it
+      f.way.copy(f.vel).normalize();
+      f.wind.copy(f.way).negate();
+      f.mesh.quaternion.premultiply(_turn.setFromAxisAngle(f.way, f.spin * dt)).premultiply(_turn.setFromUnitVectors(_p.set(0, 0, -1).applyQuaternion(f.mesh.quaternion), f.way).slerp(_none, 1 - Math.min(1, dt)));
+    } else f.mesh.quaternion.slerp(f.level, 1 - Math.exp(-LEVELS * dt));
     const rests = ground(p.x, p.z) + f.drops;
     if (p.y > rests) return;
     p.y = rests;
     f.mesh.quaternion.copy(f.level);
     f.down = true;
+    if (f.falls) {
+      f.wind.set(0.3, 1, 0.2).normalize();
+      for (const t of f.trails) t.long = DOWN.smokes;
+      for (const t of f.tongues) t.long *= 0.6;
+    }
     struck.push({ pos: p.clone(), size: f.size });
   }
 
@@ -141,15 +153,15 @@ export function createFallen(group, sun, also = { fires: [], most: 0 }) {
       group.add(mesh);
       const speed = wreck.velocity.length(), way = new THREE.Vector3().randomDirection();
       if (speed > STILL) way.copy(wreck.velocity).divideScalar(speed);
-      const rests = lies === null ? { vel: wreck.velocity.clone().multiplyScalar(HULK_MOMENTUM), spin: range(SPIN), tumble: range(TUMBLE) * SETTLE, left: Infinity } : { vel: wreck.velocity.clone(), spin: 0, tumble: 0, left: LIES.for };
+      const rests = lies === null ? { vel: wreck.velocity.clone().multiplyScalar(HULK_MOMENTUM), spin: range(SPIN), tumble: range(TUMBLE) * SETTLE, left: Infinity } : { vel: wreck.velocity.clone(), spin: wreck.falls ? range(DOWN.roll) * (Math.random() < 0.5 ? -1 : 1) : 0, tumble: 0, left: wreck.falls ? DOWN.lies : LIES.for, falls: wreck.falls === true };
       all.push({
         id, mesh, ...rests, level: lies === null ? null : new THREE.Quaternion().setFromUnitVectors(_p.set(0, 1, 0).applyQuaternion(wreck.quaternion), UP).multiply(wreck.quaternion), down: null, size, drops: lies === null ? null : lies, way, over: new THREE.Vector3().randomDirection().cross(way).normalize(), age: 0,
         wind: speed > STILL && lies === null ? way.clone().negate() : new THREE.Vector3(0.3, 1, 0.2).normalize(),
         tongues: hearths.flatMap((h) => Array.from({ length: TONGUES }, (_, k) => ({
           at: new THREE.Vector3().randomDirection().multiplyScalar(k ? SCATTER * size : 0).add(h),
-          out: h.clone().normalize(), long: size * (lies === null ? between(TONGUE, big) : LIES.tongue) * (k ? 0.45 + 0.35 * Math.random() : 1), seed: Math.random(),
+          out: h.clone().normalize(), long: size * (lies === null ? between(TONGUE, big) : wreck.falls ? DOWN.tongue : LIES.tongue) * (k ? 0.45 + 0.35 * Math.random() : 1), seed: Math.random(),
         }))),
-        trails: hearths.slice(0, big > 0.5 && lies === null ? 2 : 1).map((h, k) => ({ at: h, long: (lies === null ? between(TRAIL, big) : LIES.trail) * (k ? 0.65 : 1), seed: Math.random() })),
+        trails: hearths.slice(0, big > 0.5 && lies === null ? 2 : 1).map((h, k) => ({ at: h, long: (lies === null ? between(TRAIL, big) : wreck.falls ? DOWN.trail : LIES.trail) * (k ? 0.65 : 1), seed: Math.random() })),
       });
       const over = all.length - MAX_FALLEN;
       for (let i = 0; i < over; i++) all[i].left = Math.min(all[i].left, HULK_FADE);

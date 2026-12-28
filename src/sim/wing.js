@@ -186,7 +186,7 @@ const atCharge = (sim, e) => (sim.station?.alive && sim.station.flight.position.
  * not of your side (a fleet battle's fighters of your capital, see the world's makeShip `friendly`), nor a rival you have
  * agreed terms with (`terms`, see parley.js).
  */
-export const fair = (e) => sound(e) && !e.grounded && !e.friendly && !e.terms;
+export const fair = (e) => !e.grounded && !e.friendly && !e.terms && sound(e); // (the dearest last)
 
 /**
  * Whether wingman `w` leaves `e` alone: an ally your side's capital launched (its `carrier`, see the world's
@@ -277,6 +277,17 @@ export function guardOf(w, sim) {
 function swornOf(w, sim) {
   const to = w.pilot?.sworn?.to, e = to && sim.enemies.find((x) => x.alive && x.pilot?.id === to);
   return e && weighed(w, e, sim) < Infinity ? e : null;
+}
+
+/** Whom of `foes` ship `w` of a ground fight goes for: the nearest by `far(w, e, sim, most)` (Infinity: not for it, or not within `most`, which it may leave unasked), or the one it `was` on unless another is SWITCH as near; null with none. */
+export function nearestFoe(was, foes, w, far, sim) {
+  const still = was ? far(w, was, sim) : Infinity; // (Infinity: dead, or no longer one for it)
+  let foe = still < Infinity ? was : null, near = SWITCH * still; // another only when it is this much nearer
+  for (const e of foes) {
+    const d = far(w, e, sim, near);
+    if (d < near) [foe, near] = [e, d];
+  }
+  return foe;
 }
 
 /** The enemy a hunting `w` goes for: the one weighed nearest (see weighed), keeping its current one unless another is SWITCH × nearer. */
