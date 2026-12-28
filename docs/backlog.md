@@ -2283,3 +2283,8 @@ it), and add new deferred findings here in the PR that defers them.
 ## The Starwake duel: the constellation's window
 
 - Something solid between the window and its boss (a planet, a missile of yours) would cut its outline out of the boss: the other sky does not reset the depth behind the hole. The Starwake and your violet self were never there in 14 fights flown.
+
+## The breaking wreck (duel-wreck)
+
+- A hit that holds its wound, and a thread cut at both ends, make no sound of their own (`starwakeWreck` `held`, `falls`).
+- The clear way out of the wreck is found for your line only: with a planet between, the Starwake can graze it on its way to the tear and leave with a few hundredths less hull.

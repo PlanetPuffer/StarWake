@@ -301,13 +301,24 @@ const ARSENAL = (n) => SPACE('belt', 12, `{
 
 /** Page code: the last duel (src/sim/starwakefight.js), one with `boss` (page code) in its windows if that is given, 24 s in, both your noses on each other, its wake all round you. */
 const DUEL_WITH = (boss) => `for (let sectorSeed = 5; ; sectorSeed++) {
-    if (!sw.jumpToSector(9, { planet: false, twist: null, battle: null, boss: null, capital: null, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'starwake', wing: 0 }, sectorSeed })) throw new Error('no duel');
+    if (!sw.jumpToSector(9, { planet: false, twist: null, battle: null, boss: null, capital: null, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'starwake', wing: 0, dark: true }, sectorSeed })) throw new Error('no duel');
     if (!${boss} || sw.sim.starwake.road.windows.includes(${boss})) break;
   }
   sw.settleJump();
   sw.sim.invincible = true;
   for (let i = 0; i < 24 * 30; i++) { const f = sw.sim.player.flight; f.throttle = 0.5; f.quaternion.setFromUnitVectors(f.position.clone().set(0, 0, -1), sw.sim.starwake.foe.flight.position.clone().sub(f.position).normalize()); sw.aim.reset(f.quaternion); sw.advance(1 / 30); }`;
 const DUEL = DUEL_WITH(null);
+/** The duel's first place (src/sim/starwakewreck.js) as it sews: every piece of the dead Gate about you, you in a gap, its thread white. */
+const WRECK_SEWS = `${DUEL.replace(', dark: true', '')}
+  const { wreck, foe } = sw.sim.starwake, f = sw.sim.player.flight, p = wreck.pieces.find((o) => o.corner === 0), q = wreck.pieces.find((o) => o.corner === 5), mid = p.home.clone().add(q.home).multiplyScalar(0.5);
+  mid.y = 0;
+  const way = mid.clone().set(-1, 0, 0).applyQuaternion(wreck.turn), up = mid.clone().set(0, 0, 1).applyQuaternion(wreck.turn), at = mid.applyQuaternion(wreck.turn).add(wreck.at);
+  const stay = () => { f.position.copy(at).addScaledVector(way, -170); f.velocity.set(0, 0, 0); f.quaternion.setFromRotationMatrix(sw.gfx.camera.matrix.clone().lookAt(at.clone().set(0, 0, 0), way, up)); sw.aim.reset(f.quaternion); };
+  stay();
+  wreck.needle.nextAt = 0;
+  foe.dmg.hull = foe.dmg.hullMax;
+  for (let i = 0; i < 400 && !(wreck.needle.mode === 'tight' && wreck.needle.t > 1); i++) { if (wreck.needle.mode === 'none') foe.flight.position.copy(at).addScaledVector(up, 25); stay(); sw.advance(1 / 60); }
+  if (wreck.needle.mode !== 'tight') throw new Error('it does not sew');`;
 /** The end of the road (src/sim/starwakerounds.js) with all of it at once: the trail of a whole round, your violet self beside it, and `what` begun and `t` s on, before you; `boss` in the window it opens. */
 const ROUND = (what, k, t, boss = null) => `${DUEL_WITH(boss && `'${boss}'`)}
   if ('${boss}' !== 'null') sw.sim.starwake.road.windows.sort((a) => (a === '${boss}' ? -1 : 1));
@@ -428,6 +439,7 @@ export const SCENES = {
   beacondark: BEACON(false), // the same before it is lit
   wound: WOUND(false), // the living hull with its wound half shut and its drones at it
   woundwhole: WOUND(true),
+  starwakewreck: WRECK_SEWS, // the last duel among the dead Gate's pieces, its thread drawn tight
   starwakeduel: DUEL, // the Starwake against you alone, close, its wake burning round you
   starwakebreath: ROUND('breath', 4, 3.1), // the end of its road: the trail of a whole round, your violet self, its last breath hanging inside a constellation, its lines burning
   starwakewarm: ROUND('warm', 1, 5), // …and the cold closed in, you in the warmth about it
@@ -927,6 +939,14 @@ export const SCENES = {
     for (let i = 0; i < 240 && sw.takeoff?.phase !== 'space'; i++) sw.advance(0.5);
     if (sw.takeoff?.phase !== 'space') throw new Error('never came to space');
     sw.advance(4);`,
+  // The attack fought over your base (sim/basespace.js), its cruiser about to fire and nine things broken: from where a pilot is, all of them before you; and low over the island, its land, cloud and smoke filling the view.
+  ...Object.fromEntries([['overcairn', '{ x: 0, y: 60, z: 0 }', 0.55], ['overcairnlow', '{ x: -62, y: -110, z: -68 }', 1]].map(([name, at, down]) => [name, `if (!sw.attackBase('full', 'compact', 'assault', null, 'space')) throw new Error('no attack');
+    { const { sim } = sw, f = sim.player.flight, fight = sim.baseFight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor; sim.invincible = true;
+      for (let i = 0; i < 9000 && !(fight.cruiser?.volley && fight.cruiser.wait < 2); i++) { const c = fight.cruiser; for (const p of c ? [c, ...c.parts] : []) p.dmg.hull = p.dmg.hullMax; f.velocity.set(0, 0, 0); sw.advance(1 / 60); }
+      if (!fight.cruiser?.volley) throw new Error('no shot');
+      while (fight.broken.length < 9) fight.broken.push(fight.broken[0] ?? 'wall1');
+      const at = new V().copy(${at}), to = fight.town.flight.position.clone(); to.lerp(fight.cruiser.flight.position, ${1 - down});
+      f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, to, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`])),
   basestreet: `sw.showBase('full', 'low');`, // …low among its buildings…
   basedrop: `sw.showBase('full', 'drop');`, // …and from out over the drop, as it is flown over
   basemending: `sw.showBase('mending', 'wall');`, // …and hurt, what its yard is on in scaffolding

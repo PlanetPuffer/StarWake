@@ -125,6 +125,9 @@ whole. Each tool's own header says more.
   ten, in seconds, for a change to its lines or odds (see that file); `tests/radiorepeat.test.js` holds the targets.
 - `node tests/tools/flightfight.mjs [--sizes 1,2,3,4,5] [--sectors 5,8,12] [--wings 0,3] [--sworn]`, `--log`, `--meet [--runs n]`: how
   a rival flight fights, a transcript of one, and how often runs meet one (see that file).
+- `node tests/tools/starwakewreck.mjs [good|average|weak] [seeds] [ship] [main gun]`: the last duel's first place alone (`src/sim/starwakewreck.js`), for tuning it: seconds in it, what it does to
+  you, your hull as you leave, crashes into its pieces (its and yours), how near they are, and how often it sews, catches you, mends and has its thread cut. `DARK=1`: the same slice of its hull in open dark.
+  `npm run film -- starwake-wreck <out folder> --stills`; `npm run gpuframe -- --scenes starwakeduel,starwakewreck`.
 - `node tests/tools/starwakefight.mjs [--hands weak,average,good,straight,far] [--each ships|guns|seconds] [--level 1-5] [--seeds N] [--saves] [--time 120]`: the last duel, the Starwake against you
   (`src/sim/starwakefight.js`): how many fights each hand wins, how long they last, how often and why it boosts, what it answers with and what its guns take; `--saves`, how much its answers save it. It says too in which round of the end of the road the lost were lost, and how long that half took. For a change to it.
 - `node tests/tools/watchduel.mjs [--hands weak,average,good] [--sectors 8] [--each ships|guns] [--level 1-5] [--gun 1-5] [--seeds N]`: the story's duel with the old guard (`src/sim/lastwatch.js`): how many fights a weak,
@@ -338,7 +341,7 @@ whole. Each tool's own header says more.
 - `npm run film -- ground-crawlers <out folder> --mb 11.5`: both armies' command crawlers: whole, flares, the wall coming round, parts shot off, smoke, the end; then yours in trouble, 50 s. `npm run shot -- groundcrawlers --sector 8 --gpu --sheet`: the same in ten stills.
 - `npm run film -- ground-guns <out folder> --guns <role,role>` (was `groundfilm`): ground defences as a player meets them,
   `--slow` to see what they do, `--near` each gun close by as well (see `scripts/film/scenes/ground-guns.mjs`).
-- `node tests/tools/basefight.mjs [--hands ...] [--bases ...] [--sectors ...] [--sizes raid,assault,siege] [--seeds 1-16] [--ships all] [--wing] [--stays] [--plus none,flak:3] [--all none,flak]`: the attack on your base flown to its
+- `node tests/tools/basefight.mjs [--kind ground|space] [--hands ...] [--bases ...] [--sectors ...] [--sizes raid,assault,siege] [--seeds 1-16] [--ships all] [--wing] [--stays] [--plus none,flak:3] [--all none,flak]`: the attack on your base flown to its
   end many times by scripted pilots: how often it is won, what it breaks, the tower's hull left, how many dropships land and who shoots down the rest, the base's share and what more of a
   defence is worth (see that file); for any number of that fight. Many fights: `npm run remote -- basefight`.
 - `node tests/tools/stalkerseen.mjs [--hands weak,average,good,away] [--sectors 8,12] [--bases usual] [--seeds 8]`: how often a stalker gets out of its dropship,
@@ -355,6 +358,7 @@ whole. Each tool's own header says more.
   whole, burnt and mended by day and night; `cairnmap`: on the build map. `npm run gpuframe -- --scenes postcity,postfight,postnear,postbare`: four of them, one burnt; `postbare` is `postnear` without.
 - `npm run film -- cairn-port <out folder>`: the trade port, 56 s: its five levels, the piers, the bulker, night, a raid. `npm run gpuframe -- --scenes basecity,portcity,basedrop,portdrop,portbare,portview,basefight,portfight`:
   the frame of the base with a port at V beside the same without; `npm run shot -- cairnport --gpu --sheet`: its stills, whole and broken, by day and night.
+- `npm run film -- cairn-space <out folder>`: the attack on Cairn fought in space, 49 s: the way in, its ships rising, a dropship shot down, the cruiser's shot spoiled and landing, one that gets past, the end. `npm run shot -- basespace --gpu --sector 8 --sheet`: its moments from your seat and beside it (`BY=compact`: the Vigil). `npm run gpuframe -- --scenes overcairn,overcairnlow`: its frame, from where you fly and low over the island. `tests/tools/basefight.mjs --kind space`: how hard it is.
 - `node tests/tools/yardpaper.mjs [--sectors 6,8] [--off]`: the walker yard on paper (the ground war's design, section 8): how long each way of taking
   it lasts and how many gun-seconds of the ring it meets, low and high, for two ships; for a change to the yard's hulls, shutters or what sees you.
 - `node tests/tools/nightfoes.mjs [--side compact] [--hours 0,18.6] [--far 60,150,300,500] [--foes 4] [--shots <dir>]`: how far the enemies attacking your base

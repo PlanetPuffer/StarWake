@@ -1,6 +1,6 @@
 ## The Gate's last two stages (gate-heart)
 
-In a run in space, press Tab+Right four times for its fourth stage, five for its fifth. I makes you invincible. Or watch `npm run film -- gate-heart <out>`.
+In a run in space, press Tab+Right four times for its fourth stage, five for its fifth. I makes you invincible. Or watch `npm run film -- gate-heart <out>`. Since the duel's first place, Tab+Right takes the sector to the last boss's: the Starwake waits there and comes when the Gate dies (duel-wreck).
 
 - [ ] It breaks into two wheels that turn against each other; nothing of it cuts into anything else.
 - [ ] Let go: the warship nearest your nose leaves the ring at you, guns firing, down a line of blue lights; up over her deck, or wide, and you are not hit. She burns and breaks up behind you and never comes back.

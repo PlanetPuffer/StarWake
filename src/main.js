@@ -46,7 +46,8 @@ import { CONSUMABLE_IDS, MAX_LEVEL, MIN_LEVEL } from './sim/arsenal.js';
 import { broodOf, togglePick } from './sim/brood.js';
 import { broodQuote, buyBrood, buySeed } from './sim/broodshop.js';
 import { buyOwn, fixCapital, homeAfter, improveCapital, shipIn } from './sim/capitalstate.js';
-import { BOSS_DRAW, advanceRun, atWarp, attackBeside, bossPool, createRun, endRun, foldLeg, heldToTell, leavingLoses, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
+import { underHour } from './sim/basespace.js';
+import { BOSS_DRAW, advanceRun, atWarp, attackBeside, bossPool, createRun, endRun, foldLeg, heldToTell, leavingLoses, mergeSummary, onBase, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, pay, spendable, warpShop } from './sim/warpshop.js';
 import { giveShip, voyageAfter, voyageFor } from './sim/voyage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
@@ -97,8 +98,9 @@ import { alienWorld, bloomHeld, fillTerritory } from './sim/territory.js';
 import { SOLO, isSquadron } from './sim/sectormix.js';
 import { BATTLE_MIX } from './sim/battleroute.js';
 import { canRedraw, fitRelic, redraw } from './sim/storyrelics.js';
-import { BEACON_MIX, STANDOFF_MIX, STARWAKE_MIX, WATCH_MIX, WOUND_MIX } from './sim/storycard.js';
+import { BEACON_MIX, LAST_BOSS_MIX, STANDOFF_MIX, STARWAKE_MIX, STARWAKE_SEED, WATCH_MIX, WOUND_MIX } from './sim/storycard.js';
 import { darkAt } from './sim/starwakeending.js';
+import { NEEDLE } from './sim/starwakewreck.js';
 import { OBJECTIVES } from './sim/objectives.js';
 import { withCapital } from './sim/yourcapital.js';
 import { castFor, lineFor, toggleMate } from './sim/campaign.js';
@@ -395,13 +397,14 @@ const runShip = (r) => ({ loadout: armedLoadout(progress, r.loadouts[r.ship] ?? 
  */
 function sectorSim(r, { biome, walker, airfield } = {}) {
   const options = sectorOptions(r, { biome, walker, airfield });
-  return createSim({ tuning, ...runShip(r), ...options, sector: { ...options.sector, communed: storage.get('communed', false) === true } }); // (who has been through Communion once is taken in sooner)
+  const made = createSim({ tuning, ...runShip(r), ...options, sector: { ...options.sector, communed: storage.get('communed', false) === true } }); // (who has been through Communion once is taken in sooner)
+  return made.baseFight?.inSpace ? underHour(made, day.hour) : made;
 }
 
 /** Build the run's current sector and show it at once. */
 function buildSector(options) {
   visit = null;
-  show(sectorSim(run, options), null, run.fight ? base : null); // a fight restarted (debug) is over your base still
+  show(sectorSim(run, options), null, onBase(run) ? base : null); // a fight restarted (debug) is over your base still
   announceSector();
 }
 
@@ -421,11 +424,11 @@ function* makeSector(r, known = null) {
   const next = known ?? sectorSim(r);
   if (!known) audio.setMusic(next.seed, next.plan.environment); // from here, for the sound starts with the click
   yield;
-  if (r.fight) {
+  if (onBase(r)) {
     yield* base.showing({ ...sceneOf(r.base), fight: true });
     yield* base.settling(FIGHT_START);
   }
-  const made = yield* buildView(next, gfx, r.fight ? base : null);
+  const made = yield* buildView(next, gfx, onBase(r) ? base : null);
   made.beforeStep();
   next.step(FIXED_DT, handsOff(next.player.flight));
   yield;
@@ -463,12 +466,12 @@ function arrive(made) {
   }
   run = made.run;
   visit = null;
-  show(made.sim, made.view, run.fight ? base : null);
+  show(made.sim, made.view, onBase(run) ? base : null);
   announceSector();
   const held = heldToTell(run, sim);
   if (held) hud.show(heldMessage(held));
   if (run.yardMended && !sim.snare) hud.show(yardMessage(run.yardMended));
-  if (run.fight) passage = ENTRY_SWAP; // out of the clouds over your base
+  if (onBase(run)) passage = ENTRY_SWAP; // out of the clouds over your base
   if (pauseOnArrival) {
     setMode('playing'); // …for a moment, and not by play(), which would ask for the mouse the player has just let go of
     pause();
@@ -477,7 +480,7 @@ function arrive(made) {
   play();
   if (sim.snare) audio.snared(sim.snare.side); // its lines bite, and its builder's klaxon
   if (sim.opening) return 'fade'; // a fleet battle opens on its own drop out of warp, and is heard doing it
-  return run.fight || lessMotion.matches ? 'fade' : 'drop';
+  return onBase(run) || lessMotion.matches ? 'fade' : 'drop';
 }
 
 /** Call `fn` once `seconds` of this sector's sim time have passed; a new sector drops what is still waiting. */
@@ -585,6 +588,14 @@ function route(ev, cleared, arrivals) {
     case 'starwakeWindow': case 'starwakeShell': hearRoad.told(ev); break; // a beaten boss fires through its constellation: audio/roadear.js
     case 'starwakeRuns': audio.beam(0, heard(ev.pos, FULL)); break;
     case 'starwakeLoose': audio.seeker(0, heard(ev.pos, FULL)); break;
+    case 'starwakeWreck': // the breaking wreck's (starwakewreck.js): its thread, its wound, the jump it tears
+      if (ev.what === 'sews') audio.boost(true, heard(ev.pos, FULL));
+      else if (ev.what === 'tight') audio.boostTell(NEEDLE.shuts, heard(ev.pos, FULL));
+      else if (ev.what === 'cut') audio.mineArm(heard(ev.pos, FULL));
+      else if (ev.what === 'shut' || ev.what === 'tears') audio.torpedoRun(heard(ev.pos, FULL));
+      else if (ev.what === 'mends') audio.armsGear(heard(ev.pos, FULL));
+      else if (ev.what === 'sears') audio.hitYou(true);
+      break;
     case 'starwakeRam': audio.hitYou(true); break;
     case 'starwakeLight': audio.uncloak(); break;
     case 'starwakeClamp': if (ev.what === 'reaches') audio.boostTell(ev.lasts, heard(ev.pos, FULL)); else if (ev.what === 'holds') audio.hitYou(true); break;
@@ -612,6 +623,7 @@ function route(ev, cleared, arrivals) {
     case 'broadsideHit': audio.broadsideHit(heard(ev.pos)); break;
     case 'coreExposed': case 'capitalDown': case 'capitalFinished': audio.section(heard(ev.pos, FULL)); break;
     case 'cruiserDown': if (ev.design === 'crescent' || ev.leads) audio.section(heard(ev.pos, FULL)); break; // the fleet battle's have no sound yet (their design's build 3)
+    case 'baseStruck': audio.section(heard(ev.pos, FULL)); break; // a cruiser's shot on Cairn, far below
     case 'towerDown': audio.section(heard(ev.pos, FULL)); audio.lost(); break;
     case 'baseBlast': case 'capitalBlast': audio.explosion(Math.min(ev.size, 20), heard(ev.pos)); break; // ten of them: none turns the rest down (capitalBreaks does)
     case 'capitalBreak': audio.capitalBreaks(heard(ev.sections[0].position, FULL)); break; // she comes apart
@@ -672,7 +684,7 @@ function route(ev, cleared, arrivals) {
     case 'wakeClaim': audio.breach(0, heard(ev.pos)); break; // the Bloom claiming a wreck
     case 'wakeRise': audio.explosion(0.6, heard(ev.pos)); break;
     case 'cruiserCharge': case 'lampTurns': // a navy's cruiser at the head of a wave, on you: its breech opening, a lamp following
-      if ((ev.leads || ev.type === 'lampTurns') && ev.mate === undefined) audio.tell(ev.time, heard(ev.pos, FULL));
+      if ((ev.leads || ev.errand || ev.type === 'lampTurns') && ev.mate === undefined) audio.tell(ev.time, heard(ev.pos, FULL));
       break;
     case 'shotSpoiled': if (ev.leads) audio.explosion(4, heard(ev.pos)); break;
     case 'crescentIn': audio.crescentCalls(heard(ev.pos, FULL)); break;
@@ -753,7 +765,7 @@ function route(ev, cleared, arrivals) {
     case 'pulledBack': audio.phaseblink(); break; // the jump into the bay (see capitalown.js)
     case 'salvaged': audio.pickup('credits'); break;
     case 'supply': case 'postShield': audio.pickup('consumable'); break;
-    case 'postLift': audio.liftOff(heard(ev.pos)); break; // one of an outpost's ships, far off
+    case 'baseRise': case 'postLift': audio.liftOff(heard(ev.pos)); break; // one of an outpost's ships, far off
     case 'lock': audio.lockTone(); break;
     case 'paint': audio.paint(); break;
     case 'storm': hearStorm.told(ev, sim.boss?.phase ?? 1); break; // a Storm Fort's: audio/stormear.js
@@ -914,7 +926,7 @@ function frame(dt, alpha, interval = null) {
     if (dock.isOpen) dock.setClock(model.timeLeft);
   }
   hud.setEntry(wash, base?.cloud);
-  if (sim.starwake && mode !== 'jump') hud.setJumpLight(darkAt(sim.mission.beaten), true); // you go aboard, and it ends, in the dark
+  if (sim.starwake && mode !== 'jump') hud.setJumpLight(Math.max(darkAt(sim.mission.beaten), sim.starwake.dark), true); // you go aboard, and it ends, in the dark
   else hud.setJumpLight(jump.look.light, jump.look.calm);
   if (events.some((e) => e.type === 'starwakeOver')) { hud.setJumpLight(0, true); debugDuel(); } // the last duel is over: its sector as it was (the story's end will stand here)
   if (probe) recordFrame(interval, performance.now() - t0, events);
@@ -1646,10 +1658,15 @@ function spawnBossAhead(role) {
   hud.debug(sim.terrain ? 'BOSSES STAY IN SPACE' : sim.boss ? `A ${BOSS_NAMES[sim.boss.role]} ALREADY FLIES` : `ENEMY LIMIT · ${sim.fieldMax}`);
 }
 
-/** Debug: the Gate ahead; with one here already, its hull worn to its next stage's mark. */
+/** Debug: the last boss's sector with the Gate ahead, the Starwake to come out of it; with a Gate here already, its hull worn to its next stage's mark. */
 function gateAhead() {
   const { boss } = sim;
-  if (boss?.role !== 'greatgate') { spawnBossAhead('greatgate'); return; }
+  if (!sim.player.alive) return;
+  if (boss?.role !== 'greatgate') {
+    if (!sim.starwake?.waits) lastBoss(LAST_BOSS_MIX);
+    spawnBossAhead('greatgate');
+    return;
+  }
   if (boss.ai.change === null && boss.arrival === 0) sim.wearGate(boss.phase + 1);
 }
 
@@ -1735,18 +1752,21 @@ function debugAirfield() {
 }
 
 /**
- * Debug: an attack on your base on the ground (sim/basefight.js), as this sector of the run, by a navy against
+ * Debug: an attack on your base on the ground (sim/basefight.js), or with `kind` 'space' over it (basespace.js), as this sector of the run, by a navy against
  * yours, of `size`; the base is a usual one, not yours (`how`, one of BASE_STATES). Nothing of it is kept, and N leaves it.
  */
-function debugBaseFight(how = 'fight', who = null, size = 'assault', posts = null) {
+function debugBaseFight(how = 'fight', who = null, size = 'assault', posts = null, kind = 'ground') {
   if (!sim.player.alive || !base) return;
-  run = foldLeg({ ...run, side: who && who === run.side ? SIDE_IDS.find((id) => id !== who && id !== 'bloom') : run.side, planet: true, snared: false, deadShip: false }, behind(), 'surface');
+  run = foldLeg({ ...run, side: who && who === run.side ? SIDE_IDS.find((id) => id !== who && id !== 'bloom') : run.side, planet: true, snared: false, deadShip: false }, behind(), kind === 'space' ? 'space' : 'surface');
   const state = { ...BASE_STATES[how], shields: false, fight: true }, options = sectorOptions(run), by = who ?? (run.side === 'compact' ? 'hegemony' : 'compact');
   visit = null;
-  base.show(state);
-  base.settle(FIGHT_START);
+  if (kind !== 'space') {
+    base.show(state);
+    base.settle(FIGHT_START);
+  }
   const own = runShip(run);
-  show(createSim({ tuning, ...own, ship: { ...own.ship, side: run.side }, ...options, surface: { biome: 'base' }, sector: { ...options.sector, boss: null, fight: { by, base: state, size, posts } } }), null, base);
+  const made = createSim({ tuning, ...own, ship: { ...own.ship, side: run.side }, ...options, surface: kind === 'space' ? null : { biome: 'base' }, sector: { ...options.sector, boss: null, fight: { by, base: state, size, kind, posts } } });
+  show(kind === 'space' ? underHour(made, day.hour) : made, null, kind === 'space' ? null : base);
   hud.clear();
   hud.debug('YOUR BASE UNDER ATTACK');
 }
@@ -1851,14 +1871,21 @@ function debugObjective() {
   hud.debug(next === null ? 'NO OBJECTIVE' : next.says);
 }
 
-/** Debug: this sector again from its space leg as the last duel, the Starwake against you alone in open dark (starwakefight.js); from it, as a plain sector. */
+/** This sector again from its space leg as the last boss's, of `mix` (storycard.js). */
+function lastBoss(mix) {
+  run = restartSector(run, { sectorSeed: STARWAKE_SEED, mix, twist: null, planet: false, capital: null, battle: null, boss: null, arena: ARENA_RADIUS, territory: fillTerritory('open', run.side) });
+  buildSector();
+}
+
+/** Debug: this sector again as the last duel, the Starwake against you alone, begun in a dead Gate (starwakefight.js); from it, as a plain sector. */
 function debugDuel() {
   if (!sim.player.alive) return;
   const on = run.mix?.kind !== 'starwake';
-  run = on
-    ? restartSector(run, { sectorSeed: seedFor('belt', run.sectorSeed), mix: STARWAKE_MIX, twist: null, planet: false, capital: null, battle: null, arena: ARENA_RADIUS, territory: fillTerritory('open', run.side) })
-    : restartSector(run, { mix: SOLO, territory: fillTerritory('rival1', run.side) });
-  buildSector();
+  if (on) lastBoss(STARWAKE_MIX);
+  else {
+    run = restartSector(run, { mix: SOLO, territory: fillTerritory('rival1', run.side) });
+    buildSector();
+  }
   hud.debug(on ? 'THE STARWAKE' : 'NO DUEL');
 }
 
@@ -2372,7 +2399,7 @@ window.starwake = {
     return true;
   },
   /** Debug (the same): the attack on your base (Tab+A), from the run, on a base in one of BASE_STATES, by the other navy or `by`, of `size` (an assault), going for the first that is whole of the outposts `posts`. */
-  attackBase(how, by, size, posts) { debugBaseFight(how, by, size, posts); return Boolean(sim.baseFight); },
+  attackBase(how, by, size, posts, kind) { debugBaseFight(how, by, size, posts, kind); return Boolean(sim.baseFight); },
   /** Debug (the same): the two armies (Tab+PgUp), `role` as groundwar.js ROLES, `walker` a great walker's shape (walkerplan.js), or false for none. */
   groundWar(role, sector, walker) { debugGroundWar(role, sector, walker); return Boolean(sim.groundFight?.places); },
   /** Debug (the same): navy `by` comes for your base at the next warp, as if you had hurt it two sectors ago. */
