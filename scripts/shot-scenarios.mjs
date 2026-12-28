@@ -5584,6 +5584,30 @@ export const SCENARIOS = {
       ];
     },
   },
+  groundwalker: {
+    describe: 'The great walker that leads their army (Tab+PgUp; --gpu --sheet; WALKER=siege|keep|gantry): out of the haze, its line on your tanks and its strike, you at its knees with the battle behind, its end and what their army does',
+    sheet: { columns: 2, kb: 1100 },
+    steps: ({ side, sector }) => {
+      const shape = process.env.WALKER ?? 'siege';
+      const own = `const sw = starwake, { sim } = sw, g = sim.groundFight, w = sim.walker, { at } = g.field, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, W = w.body.flight.position, wu = at.u(W.x, W.z), wv = at.v(W.x, W.z), side = Math.sign(wv), F = (g.armies[0].fore + 1200 - g.armies[1].fore) / 2,
+        on = (u, v, up) => { const x = at.x(u, v), z = at.z(u, v); return new V(x, sim.terrain.surfaceAt(x, z) + up, z); }, look = (from, to, frames = 24) => { for (let i = 0; i < frames; i++) { f.position.copy(from); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, to, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); } }`;
+      const run = (body) => ({ call: `(() => { ${own}; ${body}; return 'ok'; })()` });
+      // The battle goes on, somebody hanging at `from` who looks at `to`, till `till`.
+      const till = (cond, most = 6000) => run(`for (let i = 0; i < ${most} && !(${cond}); i++) sw.advance(1 / 60)`);
+      const kill = `for (const k of w.knees.slice(0, 3)) if (k.alive) { k.dmg.hull = 0.01; sim.projectiles.spawn({ pos: k.flight.position.clone().add(new V(0, 40, 0)), vel: new V(0, -300, 0), damage: 60, owner: 'player', life: 1, radius: 3 }); }`;
+      const bare = { call: `(() => { document.getElementById('hud').style.display = 'none'; return 'ok'; })()` };
+      return [
+        ...launchRun(side, sector), { call: `(() => starwake.groundWar('push', ${Math.max(5, sector ?? 5)}, '${shape}') && starwake.sim.walker ? 'ok' : 'FAIL: no walker')()` }, { wait: 400 }, ...invincible, bare,
+        till('w.army.out', 7000), till('at.u(w.body.flight.position.x, w.body.flight.position.z) < F + 640', 4000), run('look(on(F - 190, wv * 0.35, 60), on(wu, wv * 0.8, 70), 90)'), { shot: '1-comes', say: 'Out of the haze, over your own armour' },
+        till('w.army.shot?.phase === "lays" && w.army.shot.held'), run('const s = w.army.shot.at, u = at.u(s.x, s.z), v = at.v(s.x, s.z); look(on(u - 170, v - side * 60, 90), on(u + 60, v + side * 40, 10), 14)'), { shot: '2-line', say: 'Its mark, on your tanks' },
+        till(shape === 'gantry' ? 'w.army.shot?.phase === "burns" && w.army.shot.t > 0.6' : 'w.army.landing && w.army.landing.left < 0.02', 900), run('for (let i = 0; i < 10; i++) sw.advance(1 / 60)'), { shot: '3-strike', say: 'Its strike' },
+        till('wu < F + 330 || at.u(w.body.flight.position.x, w.body.flight.position.z) < F + 260', 5000), run('look(on(wu + 190, wv + side * 40, 48), on(F, wv * 0.4, 60), 90)'), { shot: '4-knees', say: 'At its knees, the battle behind' },
+        run('look(on(wu - 230, wv - side * 190, 70), on(wu, wv, 60)); w.takes(w.knees[0], "player", 999)'), till('w.attacks.lines.length || w.attacks.lit.salvo > 0.8 || w.attacks.lit.sweep > 0.8', 900), run('look(on(wu - 230, wv - side * 190, 70), on(wu, wv, 60))'), { shot: '5-turned', say: 'Turned on you' },
+        run(kill), FRAMES(200), run('w.core.dmg.hull = 0.01; sim.projectiles.spawn({ pos: w.core.flight.position.clone().add(new V(0, 40, 0)), vel: new V(0, -300, 0), damage: 60, owner: "player", life: 1, radius: 3 }); look(on(wu - 260, wv - side * 230, 90), on(wu, wv, 40))'), FRAMES(170), run('look(on(wu - 260, wv - side * 230, 90), on(wu, wv, 40))'), { shot: '6-falls', say: 'Its end' },
+        FRAMES(200), run('look(on(F - 150, wv * 0.3, 120), on(F + 200, wv * 0.4, 10))'), { shot: '7-gives-way', say: 'Their army gives way' },
+      ];
+    },
+  },
   groundcrawlers: {
     describe: "The two armies' command crawlers (Tab+PgUp at sector 8; --gpu --sheet --sector 8): theirs with its guard from 150 up, close from the front and the side, its flares, its parts gone, its smoke and its end, then yours",
     sheet: { columns: 2, kb: 1000 },

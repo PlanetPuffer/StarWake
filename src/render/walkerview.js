@@ -4,6 +4,7 @@
 // (warshipview.js onWarship); its gun's red line is in lines.js with the others.
 import { Color, Vector3 } from 'three';
 import { FALL, GROAN, onBody } from '../gen/walkergait.js';
+import { SHOTS, WAR_WALKER } from '../sim/warwalker.js';
 import { createWalker } from './walker.js';
 import { createWreckFire } from './wreckfire.js';
 
@@ -36,6 +37,12 @@ export function createWalkerView(sim, group, sun, effects) {
     effects.flame(at.copy(b.vel).normalize().multiplyScalar(-6 - Math.random() * 4).add(b.pos), CUT, 2.8, 0.12);
     effects.smoke(at, 4);
   };
+  /** A great flame and a smoke that hangs behind each missile it has sent up at your army (warwalker.js), so the salvo is seen to climb and fall. */
+  const salvoTrail = (o) => {
+    if (o.kind !== 'missile' || o.source !== it.core.id) return;
+    effects.flame(at.copy(o.vel).normalize().multiplyScalar(-5 - Math.random() * 4).add(o.pos), CUT, 6, 0.15);
+    effects.billow(at, 0, 1, 0, 10, 2.4);
+  };
   /** What it throws up: its stamp's dust, its core's fire, the dust as it comes down (its guns' fire is drawn from their events: actors.js). */
   function throwUp(dt) {
     const { ring, vent, curtain, sweep } = attacks, { gait } = it;
@@ -49,11 +56,15 @@ export function createWalkerView(sim, group, sun, effects) {
       onBody(gait, [from + Math.random() * (to - from), y, (Math.random() - 0.5) * 1.6 * ATTACKS.curtain.wide], _on);
       effects.pourFire(at.fromArray(_on), sim.terrain.surfaceAt(_on[0], _on[2]), ATTACKS.curtain.wide);
     }
-    if (sweep?.cuts && Math.random() < CUTS * dt) { // the ground it cuts
-      effects.flame(sweep.to, CUT, 26, 0.5);
-      for (let k = 0; k < 3; k++) effects.dustUp(sweep.to, Math.random() - 0.5, Math.random() - 0.5, 60, 12, dust);
+    const cut = sweep?.cuts ? sweep.to : it.army?.shot?.phase === 'burns' ? it.army.shot.to : null;
+    if (cut && Math.random() < CUTS * dt) { // the ground it cuts
+      effects.flame(cut, CUT, 26, 0.5);
+      for (let k = 0; k < 3; k++) effects.dustUp(cut, Math.random() - 0.5, Math.random() - 0.5, 60, 12, dust);
     }
-    for (puffs += SMOKES * dt; puffs >= 1; puffs--) sim.projectiles.forEachActive(trail);
+    for (puffs += SMOKES * dt; puffs >= 1; puffs--) {
+      sim.projectiles.forEachActive(trail);
+      if (it.army) sim.ordnance.forEachActive(salvoTrail);
+    }
     if (it.mode === 'dead' && !it.settled && gait.dying > GROAN + FALL * 0.7 && shook++ < 30) {
       const a = Math.random() * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), r = plan.girth * (0.6 + Math.random()), x = gait.pos[0] + c * r, z = gait.pos[2] + s * r;
       for (let i = 0; i < 4; i++) effects.dustUp(at.set(x, sim.terrain.surfaceAt(x, z) + 3, z), c, s, 40, 18, dust);
@@ -63,7 +74,7 @@ export function createWalkerView(sim, group, sun, effects) {
   return {
     walker,
     sync(dt, time, quality, eye) {
-      const { aim, gait } = it, { lit } = attacks, dead = it.mode === 'dead';
+      const { aim, gait } = it, { lit } = attacks, dead = it.mode === 'dead', shot = it.army?.shot ?? null, winds = !shot || shot.phase === 'turns' ? 0 : shot.phase === 'lays' ? Math.min(1, shot.t / WAR_WALKER.lays) : 1; // (`winds`: how near it is to a strike on your army)
       for (let i = 0; i < plan.guns.length; i++) {
         const f = fit[plan.guns[i].name];
         f.yaw = aim[i].yaw;
@@ -77,24 +88,24 @@ export function createWalkerView(sim, group, sun, effects) {
         if (great >= 0) {
           const gun = fit[plan.guns[great].name], since = sim.time - it.kicked, line = attacks.lines[0];
           gun.kick = since < 3 ? Math.min(1, since / 0.05) * Math.exp(-since * 2.2) : 0;
-          gun.heat = line ? 1 - Math.max(0, line.t) / (line.second ? ATTACKS.shell.again : ATTACKS.shell.warn) : share(lit.cone, ATTACKS.cone.warn);
+          gun.heat = line ? 1 - Math.max(0, line.t) / (line.second ? ATTACKS.shell.again : ATTACKS.shell.warn) : Math.max(winds, share(lit.cone, ATTACKS.cone.warn));
           fit.shutter.open = toward(fit.shutter.open, lit.cone >= 0 ? 1 : 0, dt * (lit.cone >= 0 ? 2.5 : 1));
           fit.shutter.heat = share(lit.cone, ATTACKS.cone.warn);
         }
         if (flak >= 0) { // the keep's flak, and the missiles in its crown, whose plates part to let them up
-          const gun = fit[plan.guns[flak].name], since = sim.time - it.kicked, up = lit.salvo >= 0 || attacks.salvo > 0 && attacks.salvo < 1;
+          const gun = fit[plan.guns[flak].name], since = sim.time - it.kicked, up = winds > 0 || lit.salvo >= 0 || attacks.salvo > 0 && attacks.salvo < 1;
           gun.heat = share(lit.flak, ATTACKS.flak.warn);
           gun.kick = since < 1 ? Math.min(1, since / 0.03) * Math.exp(-since * 7) : 0;
           fit.missiles.open = toward(fit.missiles.open, up ? 1 : 0, dt * (up ? 1.2 : 0.8));
-          fit.missiles.heat = up ? Math.max(share(lit.salvo, ATTACKS.salvo.warn), attacks.salvo > 0 ? 1 : 0) : 0;
-          fit.missiles.spent = attacks.salvo;
+          fit.missiles.heat = up ? Math.max(winds, share(lit.salvo, ATTACKS.salvo.warn), attacks.salvo > 0 ? 1 : 0) : 0;
+          fit.missiles.spent = shot ? shot.sent / SHOTS.keep.count : attacks.salvo;
           crack = toward(crack, up ? CRACK : 0, dt * 0.25);
         }
         if (beam >= 0) { // the gantry's beam gun, the lamps along its rail that run the way it will go, its belly and its rack
           const gun = fit[plan.guns[beam].name], since = sim.time - it.kicked, line = attacks.lines[0], { sweep } = attacks;
           const left = (sweep ?? line)?.way * (Math.cos(aim[beam].yaw) < 0 ? -1 : 1) > 0; // (no way: neither)
           const lights = line ? 1 - Math.max(0, line.t) / (line.n ? ATTACKS.sweep.again : ATTACKS.sweep.warn) : 0;
-          gun.heat = sweep || since < 1 ? 1 : lights;
+          gun.heat = sweep || since < 1 ? 1 : Math.max(winds, lights);
           gun.kick = since < 2 ? Math.min(1, since / 0.05) * Math.exp(-since * 2.5) : 0;
           fit['sweep-left'].heat = left ? (sweep ? 1 : lights) : 0;
           fit['sweep-right'].heat = !left && (sweep || line) ? (sweep ? 1 : lights) : 0;
