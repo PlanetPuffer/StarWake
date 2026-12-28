@@ -31,7 +31,7 @@ export const TORN_AT = Object.freeze([2 / 3, 1 / 3]), TEAR = 12;
 export const STRIKES = Object.freeze([
   { at: FAIR_START, groups: [{ role: 'dart', count: 4 }, { role: 'gunboat', count: 1 }, { role: 'dart', count: 2, hunt: 2 }] },
   { at: 38, groups: [{ role: 'gunboat', count: 1 }, { role: 'dart', count: 3 }, { role: 'rammer', count: 2, hunt: 2, turn: Math.PI }, { role: 'strafer', count: 1, hunt: 1, turn: Math.PI }, { role: 'dart', count: 2, turn: Math.PI }] },
-  { at: 68, groups: [{ role: 'reaver', count: 1, hunt: 1, huntsFor: 34 }, { role: 'dart', count: 3 }, { role: 'rammer', count: 2, hunt: 2, grows: 0.12, turn: 2 }, { role: 'frigate', count: 1, hunt: 1, turn: 2 }, { role: 'strafer', count: 1, hunt: 1, lead: true, turn: 2 }] },
+  { at: 68, groups: [{ role: 'reaver', count: 1, hunt: 1, huntsFor: 30 }, { role: 'dart', count: 3 }, { role: 'rammer', count: 2, hunt: 2, grows: 0.12, turn: 2 }, { role: 'frigate', count: 1, hunt: 1, turn: 2 }, { role: 'strafer', count: 1, hunt: 1, lead: true, turn: 2 }] },
   { at: 98, groups: [{ role: 'frigate', count: 1 }, { role: 'frigate', count: 1, hunt: 1, turn: Math.PI }, { role: 'gunboat', count: 1 }, { role: 'dart', count: 3 }, { role: 'rammer', count: 2, hunt: 2, grows: 0.12, behind: true }, { role: 'strafer', count: 1, hunt: 1, turn: Math.PI }] },
   { at: 115, groups: [{ role: 'gunboat', count: 1, lead: true, turn: 2 }, { role: 'dart', count: 3, turn: 2 }, { role: 'gunboat', count: 1, hunt: 1, turn: 2 }] },
 ]);
