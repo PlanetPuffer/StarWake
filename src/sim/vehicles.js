@@ -40,7 +40,7 @@ export const VEHICLES = Object.freeze({
   rack: { ...LIGHT, reach: 340, air: 350, shot: 190, damage: 14, blast: 12, loft: 0.62, wide: 60, aside: 7, rest: 10.6, salvo: Object.freeze({ set: 1, every: 0.2, stow: 1 }) },
   shield: { ...HEAVY, wards: 330, turnsTo: 420, folds: 4, light: { reach: 250, every: 0.8, damage: 2, shot: 260, spread: 1.6 } },
   greatrockets: { ...HEAVY, reach: 420, least: 130, air: 600, shot: 130, turn: 0.6, damage: 160, flier: 60, blast: 35, loft: RAILS.lift, owes: 60, skin: 30, rails: Object.freeze({ skin: 60, blast: 45 }), rest: 40, salvo: Object.freeze({ set: 4, every: 1.6, stow: 3 }), light: { reach: 250, every: 0.8, damage: 2, shot: 260, spread: 1.6 } },
-  arcgun: { ...HEAVY, reach: 160, every: 6, lit: 1.5, damage: 45, jumps: 2, leap: 45, share: 0.5, coils: 2, light: { reach: 250, every: 0.8, damage: 2, shot: 260, spread: 1.6 } },
+  arcgun: { ...HEAVY, reach: 160, every: 6, lit: 1.5, damage: 45, jumps: 2, leap: 60, share: 0.5, coils: 2, light: { reach: 250, every: 0.8, damage: 2, shot: 260, spread: 1.6 } },
   stalker: { hull: 1000, speed: 10, reach: 200, every: 1.6, damage: 16, shot: 220, light: { reach: 250, every: 0.8, damage: 2, shot: 260, spread: 1.6 } },
 });
 const abreast = (places) => places[0][2] === places[1][2];
