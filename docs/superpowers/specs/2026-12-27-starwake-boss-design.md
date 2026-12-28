@@ -1052,3 +1052,15 @@ No ship or gun is shut out, and who never boosts does as well. It is milder than
 - *Nothing here goes by the clock,* and no figure is for one ship or one gun of yours.
 - *Two new hands in the bench:* one who circles one way, one who hides behind the wreck's pieces.
 - *Its band* is `tests/starwakebalance.test.js`, on seeds nothing was tuned on. The wide limits are for its few fights.
+
+### In a run: the last sector (branch `story-gate`)
+
+The Gate and the duel are the story's fifth chapter's sector. `src/sim/voyageend.js` joins them; the card, the saves and the pages are in the story's spec, "PR 8, step 1".
+
+- **The Gate stands there** as you arrive, 1,500 ahead, and does not jump in. Up to three of your squadron fly with you *(Ruling: the wing sits out the duel and only that, so it is at the Gate)*, and a Bloom pilot's brood.
+- **As it breaks open your wing leaves,** one of them saying so. In the duel no beacon, call or old guard brings anybody *(Ruling)*.
+- **The ship has no name till it stops:** its bar, its tag and who speaks read ???, as in the hangar. The ending's words name it: it is won by then.
+- **You go aboard** with the guns, shield and modules of the ship you came in, at your levels, and its own ability; what you carried goes back to your stock and is taken again, as in a bay, for nothing. The hull is whole.
+- **The road's gate** stands dead by the last beacon from the moment you are aboard, and opens as that one burns. A beacon burns in its time, or as you come within 400 of it: whoever boosts never outflies the light.
+- **A debug key's duel** ends in the dark as before and gives nothing.
+
