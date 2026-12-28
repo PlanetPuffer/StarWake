@@ -954,6 +954,9 @@ The five rows of section 12 marked 1. Nothing seen or felt is changed: every sce
   18.8 at 12** (the owner's 18 to 20; 192 fights each, chance alone some 0.7) and **a siege 10.8 and 12.0** (10 to 14; 96 each). An average pilot over it wins 191 of 192 assaults and does 51 and 44% of the force himself (40 at least).
   With five dropships it held 21 to 23 of 24 however close the waves came, so that pace alone did not do it: hence the sixth, and an assault's waves some 7 seconds closer; the breath is as it was. A siege is
   settled by its pace alone. No defence and no upgrade is changed.
+- **Two limits do not hold, and wait for a ruling** (seeds 1 to 96 at sectors 8 and 12, nothing loosened). *A flak gun on every spot, nobody firing* (25% at most): 47 and 17%, 32 over both; before the waves 27 and 14, 20 over both.
+  *A weak pilot with the usual base loses fewer things in a fight won than skipping it breaks* (3.8): 4.7 and 4.0, 4.3 over both; before the waves 3.7 and 3.2. They pull apart: with fewer fliers (every 24 to 34 s, or 34 to 46) the
+  weak pilot is at 4.3 and 4.1, still over, and flak wins 48 and 60% over both; with five dropships at the old pace, 3.9 and 44%, and the full base holds too often. So no pace and no number of dropships meets both.
 - **How long:** an average pilot with the usual base wins an assault in 171, 279 and 274 seconds at 5, 8 and 12 and a siege in 492 and 481; the card says about 3 minutes before sector 8 and 5 from it, 2 for a raid and 8 for a siege, by the place on the curve, as the dropships are.
 - **A siege mortar's shell** goes so high that it clears the tower where that stands on its way, not at the middle of it: from i2 and i3 to the far grounds every one had hit the tower's head. A beam tower by the strip takes who stands at the
   north-western way's breach and cannot hit him over the rise, as it could not at the western ground (`MISSES`, `tests/baseguns.test.js`): left as it is.
