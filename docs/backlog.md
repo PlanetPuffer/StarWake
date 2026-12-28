@@ -2277,3 +2277,5 @@ it), and add new deferred findings here in the PR that defers them.
 
 - `groundcrew.js` `seekPatient` takes the last corner off the way `wayTo` gave it (`by.pop()`, for a patient on the wall), and `wayTo` keeps that same list as its last answer: a rig that asks for the same way
   next is given it a corner short, and shorter each time. Older than this change, which had to leave the fight as it is. Mend it with a copy (`[...way]`), its own change: it moves the rigs, so the base's bands want flying again.
+- The warships' wheel still changes speed in one step, though never place: 50 to 30 units a second just before it comes to rest after the millstones (`gatebroken.js` `stepWheels`), and to near nothing when a stage change cuts the
+  millstones short (`gatebody.js`). What flies home with it changes speed with it. `tests/gatebroken.test.js` checks only sudden speeding up.

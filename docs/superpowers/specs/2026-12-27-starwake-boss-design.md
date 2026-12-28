@@ -685,7 +685,28 @@ their own (`gatebody.js` `husk`, `throwArc`, `breakOpen`). Tests `gatebroken`, w
 
 With its hull reached, it was three times as quick to kill, so it has more.
 
-@@TABLE@@
+**How hard it is now** (the scripted good hand alone, one ship at a time, all five stages; flown on GitHub at `ec4a7c1b5`, before main was merged in; 48 fights for the Wayfarer, 24 for each other ship; seconds are each stage's average among those who got through it, and minutes add 27.6 s for the changes):
+
+| Ship | Died | Stage 1 | 2 | 3 | 4 | 5 | Minutes |
+|---|---|---|---|---|---|---|---|
+| Wayfarer | 29% | 68 | 114 | 105 | 98 | 65 | 8.0 |
+| Interceptor | 33% | 50 | 100 | 56 | 96 | 45 | 6.3 |
+| Gunship | 33% | 66 | 96 | 106 | 84 | 68 | 7.5 |
+| Tendership | 42% | 69 | 112 | 142 | 92 | 64 | 8.4 |
+| Nightjar | 12% | 43 | 90 | 72 | 90 | 54 | 6.3 |
+| Mattock | 58% | 66 | 116 | 174 | 94 | 98 | 9.6 |
+| Switchblade | 62% | 76 | 130 | 114 | 129 | 52 | 8.8 |
+| Shepherd | 46% | 71 | 114 | 148 | 110 | 66 | 8.9 |
+| Ironclad | 21% | 50 | 62 | 50 | 72 | 44 | 5.1 |
+| Grafter | 50% | 73 | 130 | 120 | 108 | 58 | 8.6 |
+
+- Every ship got through stage 4 in all its fights, and every ship wins more than a third of them in a good hand.
+- The average hand died in 48 of 48, all in stages 2 to 4. A good hand with three wingmen died in 4 of 24.
+- A pilot far off, or one who does nothing, with three wingmen died in every fight (24 of 24 each).
+
+- In the first three stages the good hand alone died in 30 of 264 (11 in 100), inside the 5 to 15 asked ("How hard").
+
+*Ruled by the coordinating session:* this is where it stays. The older rule of thumb, no ship over 1.6 times the Wayfarer, gives way to "every ship wins over a third in a good hand": the Mattock and the Switchblade die about twice as often as the Wayfarer.
 
 ### The duel, step 1, first half: in open dark
 

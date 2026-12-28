@@ -8,6 +8,7 @@
 ### Changed
 
 - The Gate has more hull, comes straight in when you are out of its reach, and mends nothing while it attacks.
+- The Gate shoves nobody along before it: whoever it rolls over, or draws off by, goes through it.
 - A petal shot off the Gate's shut door leaves a hole, and its eye can be hit through it.
 
 ### Fixed
