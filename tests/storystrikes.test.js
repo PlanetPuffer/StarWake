@@ -2,12 +2,14 @@
 // planned, whom they go for, and what each sector does of its own as they land. How hard they are: tests/storyhard.test.js.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { DOCK_TIME, STALLS, STRIKES as BEACON, planBeacon } from '../src/sim/beacon.js';
 import { DEFEND_TIME } from '../src/sim/defend.js';
+import { forwardOf } from '../src/sim/flight.js';
 import { planStrikes } from '../src/sim/standoff.js';
 import { BEACON_MIX, STANDOFF_MIX } from '../src/sim/storycard.js';
-import { HUNT_MOST, createHunt, planStoryStrikes, provoke, TURNS_AGAIN } from '../src/sim/storystrikes.js';
+import { BEHIND_YOU, HUNT_MOST, createHunt, planStoryStrikes, provoke, TURNS_AGAIN } from '../src/sim/storystrikes.js';
 import { fillTerritory } from '../src/sim/territory.js';
 import { STRIKES as WOUND, TEAR, planWound, woundClosed } from '../src/sim/wound.js';
 import { messageFor } from '../src/ui/messages.js';
@@ -64,6 +66,19 @@ test('no more than HUNT_MOST hunt you at once; the rest go for what you guard, a
   assert.equal(on(), HUNT_MOST);
 });
 
+test('one that hunts only for so long goes for what you guard after it, and leaves its place on you to the next', () => {
+  const you = {}, mark = {}, came = Array.from({ length: HUNT_MOST + 1 }, () => ({ alive: true })), hunt = createHunt(you);
+  hunt.sent({ hunt: 1, huntsFor: 5 }, came.slice(0, 1), () => mark);
+  hunt.sent({ hunt: HUNT_MOST }, came.slice(1), () => mark);
+  const on = () => came.map((e) => e.raids === you);
+  hunt.step(4);
+  assert.deepEqual(on(), [true, true, true, false]);
+  hunt.step(1);
+  assert.equal(came[0].raids, mark);
+  hunt.step(1);
+  assert.deepEqual(on(), [false, true, true, true]);
+});
+
 test('one you hit turns on you, and no hit of yours holds it there', () => {
   const rogue = {};
   provoke(rogue, 10);
@@ -82,6 +97,49 @@ test('its hunters come for you and the rest for the tender, however near you are
   assert.ok(rogues.every((e) => e.ai.quarry === e.raids || e.arrival > 0), 'each on what it was sent at');
   step(sim, 3, () => { sim.player.cloaked = true; });
   assert.ok(hunters.filter((e) => e.alive).every((e) => e.ai.quarry !== sim.player));
+});
+
+for (const { chapter, number, strikes } of [{ chapter: 1, number: 3, strikes: BEACON }, { chapter: 2, number: 4, strikes: WOUND }]) {
+  const at = strikes.findIndex((a) => a.groups.some((g) => g.behind));
+  test(`chapter ${chapter}: those that come in behind you do so, a way off, hunting, and the comms say so`, () => {
+    const sim = sectorOf({ chapter, number, seed: 4 }), m = sim.mission, group = m.attacks[at].groups.find((g) => g.behind), { count, role } = group, nose = new Vector3(), off = new Vector3();
+    sim.invincible = true;
+    let came = null;
+    for (let t = 0; t < 200 && !came; t += DT) {
+      calm(sim);
+      sim.step(DT, controls(sim));
+      const told = typed(sim.drainEvents(), 'huntersBehind');
+      if (told.length === 0) continue;
+      came = sim.enemies.filter((e) => e.alive && e.role === role && e.arrival > 0);
+      assert.match(messageFor(told[0], sim).news.text ?? JSON.stringify(messageFor(told[0], sim).news), /BEHIND YOU/);
+    }
+    assert.equal(sim.waveIndex, at + 1);
+    assert.equal(came.length, count);
+    const { position, quaternion } = sim.player.flight;
+    forwardOf(quaternion, nose);
+    for (const e of came) {
+      off.copy(e.flight.position).sub(position);
+      assert.ok(off.length() > 0.8 * BEHIND_YOU && off.normalize().dot(nose) < -0.7, `${e.role}: ${off.dot(nose)}`);
+    }
+  });
+}
+
+test('the Reaver comes for you as it jumps in, the comms say so, and then it goes for the hull', () => {
+  const sim = sectorOf({ chapter: 2, number: 4, seed: 4 }), group = WOUND[2].groups[0];
+  sim.invincible = true;
+  const heard = [];
+  let reaver = null;
+  for (let t = 0; t < 100 && !reaver; t += DT) {
+    calm(sim);
+    heard.push(...step(sim, DT));
+    reaver = sim.enemies.find((e) => e.alive && e.role === 'reaver');
+  }
+  const [arrive] = typed(heard, 'reaverArrive');
+  assert.match(JSON.stringify(messageFor(arrive, sim).news), /COMING FOR YOU/);
+  step(sim, 2);
+  assert.equal(reaver.raids, sim.player);
+  step(sim, group.huntsFor);
+  assert.equal(reaver.raids, sim.station);
 });
 
 test('the reactor stops while the tender is under fire, says so once, and goes on once it is left alone', () => {

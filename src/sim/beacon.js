@@ -29,15 +29,16 @@ export const STALLS = 1.2;
 /**
  * What comes for the tender, and when: `at` 0 to 1 along its way (the first as an escort's, FAIR_START in), 1 as it docks and 1
  * to 2 up the tower as its lights climb. Each group comes from `ahead` or from a flank: `near`, the one drawn for that strike, or `far`,
- * the other. Of each so many `hunt` you (storystrikes.js). The second is from both sides at once; the third is the turn, a frigate
- * across the road and their best after you; and as the lights climb the last comes from behind the first.
+ * the other; or in `behind` you. Of each so many `hunt` you (storystrikes.js). The second is from both sides at once; the third is the turn, a
+ * frigate across the road and their best after you; the fourth comes before it is in, a frigate after you and a gunboat at the tender, and the
+ * last as the lights begin to climb, on top of it, each with a pack at your back.
  */
 export const STRIKES = Object.freeze([
   { at: 0, groups: [{ from: 'ahead', role: 'dart', count: 4 }, { from: 'ahead', role: 'gunboat', count: 1 }, { from: 'ahead', role: 'strafer', count: 1, hunt: 1 }] },
   { at: 0.36, groups: [{ from: 'near', role: 'gunboat', count: 1 }, { from: 'near', role: 'dart', count: 2 }, { from: 'far', role: 'rammer', count: 2, hunt: 2 }, { from: 'far', role: 'dart', count: 2 }] },
   { at: 0.66, groups: [{ from: 'ahead', role: 'frigate', count: 1 }, { from: 'near', role: 'strafer', count: 2, hunt: 1, grows: 0.1, lead: true }, { from: 'far', role: 'rammer', count: 2, hunt: 2 }, { from: 'ahead', role: 'dart', count: 2 }] },
-  { at: 1, groups: [{ from: 'far', role: 'gunboat', count: 1, hunt: 1 }, { from: 'near', role: 'dart', count: 3 }, { from: 'far', role: 'frigate', count: 1 }, { from: 'far', role: 'rammer', count: 2, hunt: 2, grows: 0.1 }] },
-  { at: 1.4, groups: [{ from: 'near', role: 'gunboat', count: 1, hunt: 1, lead: true }, { from: 'far', role: 'frigate', count: 1 }, { from: 'near', role: 'rammer', count: 3, hunt: 3, grows: 0.1 }, { from: 'far', role: 'dart', count: 4 }] },
+  { at: 0.9, groups: [{ from: 'far', role: 'gunboat', count: 1 }, { from: 'near', role: 'dart', count: 3 }, { from: 'far', role: 'frigate', count: 1, hunt: 1 }, { behind: true, role: 'rammer', count: 2, hunt: 2, grows: 0.1 }] },
+  { at: 1.25, groups: [{ from: 'near', role: 'gunboat', count: 1, hunt: 1, lead: true }, { from: 'far', role: 'frigate', count: 1 }, { behind: true, role: 'rammer', count: 3, hunt: 3, grows: 0.1 }, { from: 'far', role: 'dart', count: 4 }] },
 ]);
 /** The first sector its card is dealt in (storycard.js). */
 const FROM = 3;

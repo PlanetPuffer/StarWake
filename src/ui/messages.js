@@ -680,7 +680,7 @@ export function messageFor(ev, sim) {
       return { news: ev.name ? news('money', `BOUNTY · ${ev.name} DOWN · +${ev.credits} CREDITS`)
         : news('money', rogueBounties([ev.credits]), { key: 'rogue bounty', value: ev.credits, join: rogueBounties }) };
     case 'rogueRaid': return { news: news('money', 'ROGUE RAID · A BOUNTY ON EVERY ROGUE') };
-    case 'reaverArrive': return { news: news('bad', `REAVER · STRIPPING WRECKS · BOUNTY ${ev.credits}`) };
+    case 'reaverArrive': return { news: news('bad', `REAVER · ${ev.hunts ? 'COMING FOR YOU' : 'STRIPPING WRECKS'} · BOUNTY ${ev.credits}`) };
     case 'aceArrive': return { news: news('bad', `ACE ${ev.name} · ${encounterFacts(ev.role).name.toUpperCase()}`) };
     case 'eliteArrive': return { news: news('bad', `ELITE ${encounterFacts(ev.role).name.toUpperCase()}`) };
     case 'pilotArrive': return pilotArrival(ev, sim);

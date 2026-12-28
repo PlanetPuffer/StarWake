@@ -5491,7 +5491,7 @@ export function createSim({
     return null;
   }
 
-  /** A spot for those that come in at your back (storystrikes.js `behind`): a clear point BEHIND_YOU behind you, facing you. */
+  /** A spot for those that come in at your back (storystrikes.js `behind`): a clear point BEHIND_YOU behind you, facing you; null with a world in the way there, and they come as the rest do. */
   function findBehind() {
     const f = player.flight, back = forwardOf(f.quaternion, new Vector3()).negate(), right = rightOf(f.quaternion, new Vector3());
     for (let attempt = 0; attempt < ATTACK_TRIES; attempt++) {
@@ -11441,7 +11441,7 @@ export function createSim({
       raided = true;
       emit({ type: 'rogueRaid' });
     }
-    if (next.role === 'reaver' && group.length > 0) emit({ type: 'reaverArrive', id: group[0].id, credits: ROGUE_BOUNTY.reaver });
+    if (next.role === 'reaver' && group.length > 0) emit({ type: 'reaverArrive', id: group[0].id, credits: ROGUE_BOUNTY.reaver, ...(next.huntsFor && { hunts: true }) });
     if (lead) emit({ type: 'eliteArrive', role: next.role });
     for (const e of group) if (e.ace) emit({ type: 'aceArrive', id: e.id, name: e.ace, role: e.role });
     if (next.flight && group.length > 0) { // its rival flight arrives with it (the rival flights design, §3)
@@ -11486,8 +11486,8 @@ export function createSim({
     const next = queue[0];
     if (next && sim.spawnTimer <= 0 && fieldMax - freeEnemies() >= roomFor(next.role, next.count)) {
       sim.spawnTimer = rng.range(...GROUP_GAP);
-      const ways = next.behind ? [] : beacon ? new Set([next.from, 'left', 'right', 'ahead']) : [next.from]; // the beacon's stands still at the end, so a world on that side would be in the way for good
-      let spot = next.behind ? findBehind() : null;
+      const back = next.behind ? findBehind() : null, ways = beacon ? new Set([next.from ?? 'left', 'left', 'right', 'ahead']) : [next.from]; // the beacon's stands still at the end, so a world on that side would be in the way for good
+      let spot = back;
       for (const from of ways) spot ??= attackSpot(from, next.ahead);
       if (spot) {
         const came = spawnPlanned(next, spot, next.wave);
@@ -11495,7 +11495,7 @@ export function createSim({
           e.attacker = true;
           if (!e.kit && !e.raid) warpIn(e); // the holder's attackers jump in on the convoy
         }
-        if (next.behind && came.length > 0) emit({ type: 'huntersBehind' });
+        if (back && came.length > 0) emit({ type: 'huntersBehind' });
         beacon?.sent(next, came);
         if (next.count <= 0) queue.shift();
       }
@@ -11570,14 +11570,14 @@ export function createSim({
     const next = queue[0];
     if (next && sim.spawnTimer <= 0 && fieldMax - freeEnemies() >= roomFor(next.role, next.count)) {
       sim.spawnTimer = rng.range(...GROUP_GAP);
-      const spot = next.behind ? findBehind() : stationAttackSpot(next.bearing, next.range);
+      const back = next.behind ? findBehind() : null, spot = back ?? stationAttackSpot(next.bearing, next.range);
       if (spot) {
         const came = spawnPlanned(next, spot, next.wave);
         for (const e of came) {
           e.attacker = true;
           if (!e.kit && !e.raid) warpIn(e); // the holder's attackers jump in on the station
         }
-        if (next.behind && came.length > 0) emit({ type: 'huntersBehind' });
+        if (back && came.length > 0) emit({ type: 'huntersBehind' });
         wound?.sent(next, came);
         if (next.count <= 0) queue.shift();
       }
