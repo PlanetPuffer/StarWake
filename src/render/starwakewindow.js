@@ -64,7 +64,7 @@ function behind(object) {
 const BALL_LOOK = { // the Maelstrom's black ball: a violet rim round nothing
   toneMapped: false, fog: false, uniforms: { uHot: { value: 0 } },
   vertexShader: 'varying vec3 vN, vE; void main() { vec4 e = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vE = normalize(-e.xyz); gl_Position = projectionMatrix * e; }',
-  fragmentShader: 'uniform float uHot; varying vec3 vN, vE; void main() { float f = 1.0 - abs(dot(normalize(vN), normalize(vE))); gl_FragColor = vec4(vec3(0.02, 0.008, 0.05) + vec3(0.95, 0.55, 1.7) * pow(f, 2.2) * (0.8 + 0.9 * uHot), 1.0); }',
+  fragmentShader: 'uniform float uHot; varying vec3 vN, vE; void main() { float f = 1.0 - clamp(abs(dot(normalize(vN), normalize(vE))), 0.0, 1.0); gl_FragColor = vec4(vec3(0.02, 0.008, 0.05) + vec3(0.95, 0.55, 1.7) * pow(max(f, 0.0), 2.2) * (0.8 + 0.9 * uHot), 1.0); }',
 };
 
 /** Another sky, as far off as can be: two colours, a slow cloud, a few stars. */
@@ -77,7 +77,7 @@ void main() {
   vec3 way = normalize(vWay); float r = length(vP), cloud = 0.5 + 0.7 * fbm(way * 3.2 + uFrom, 3);
   vec3 cell = floor(way * 90.0); float star = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
   vec3 c = mix(uDeep, uCloud, 0.75 * clamp(cloud, 0.0, 1.0)) + step(0.994, star) * (1.0 - smoothstep(0.1, 0.45, length(fract(way * 90.0) - 0.5))) * 0.9;
-  gl_FragColor = vec4(c * (0.55 + 0.5 * pow(r, 5.0)), 1.0);
+  gl_FragColor = vec4(c * (0.55 + 0.5 * pow(max(r, 0.0), 5.0)), 1.0);
 }`,
 });
 /** The glass: the light of the warning, gathering to its middle in rings, and the flash as it is fired. */
@@ -124,7 +124,7 @@ void main() { // position: from the middle (0) to the rim (1), round it (0 to 1)
   vec4 p = modelViewMatrix * vec4(cos(a) * r, sin(a) * r, d - ${BULGE.toFixed(2)} * uWide * position.x * position.x, 1.0); vP = vec3(cos(a) * r, sin(a) * r, step(4.0, d)); vNear = smoothstep(4.0, 60.0, length(p.xyz)); gl_Position = projectionMatrix * p; }`,
   fragmentShader: `uniform float uLeft, uTime; varying float vR, vN, vNear; varying vec3 vP;
 void main() {
-  float bands = pow(0.5 + 0.5 * cos((vR * 4.0 - uTime * 3.0) * 6.2831853), 5.0), edge = smoothstep(0.93, 0.96, vR) * (1.0 - smoothstep(0.99, 1.0, vR));
+  float bands = pow(max(0.5 + 0.5 * cos((vR * 4.0 - uTime * 3.0) * 6.2831853), 0.0), 5.0), edge = smoothstep(0.93, 0.96, vR) * (1.0 - smoothstep(0.99, 1.0, vR));
   float k = vN < 0.5 ? 0.13 + 0.16 * bands * vR + 1.1 * edge + 0.25 * vR * vR * vR : (0.05 + 0.5 * edge) / vN;
   gl_FragColor = vec4(mix(vec3(1.0, 0.6, 0.22), vec3(1.0, 0.85, 0.6), edge) * k * uLeft * vP.z * mix(0.25, 1.0, vNear), 1.0);
 }`,

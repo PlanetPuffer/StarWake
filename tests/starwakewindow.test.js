@@ -5,7 +5,7 @@ import { Vector3 } from 'three';
 import { forwardOf } from '../src/sim/flight.js';
 import { STARS, WORKS } from '../src/sim/starwakestars.js';
 import { BOSSES, LINES, SAYS, SHELLS, SOUND, WINDOW } from '../src/sim/starwakewindow.js';
-import { createWindowEar } from '../src/audio/windowear.js';
+import { createRoadEar } from '../src/audio/roadear.js';
 import { SOUNDS } from '../src/audio/sounds.js';
 import { DT, controls } from './simkit.js';
 import { WINDOW_WAYS, flown, only, road, starwakeSim } from './starwakekit.js';
@@ -120,7 +120,7 @@ test('the comms say whose window it is and what to do as it opens, the first tim
 test('each boss is heard by its own sounds, and the Organ\'s front higher as it nears', () => {
   for (const boss of BOSSES) {
     const at = road(), asked = [], sounds = new Proxy({}, { get: (_, name) => (...args) => { assert.ok(SOUNDS[name], name); asked.push([name, args[0]]); } });
-    const ear = createWindowEar(sounds, (pos) => { assert.ok(pos.isVector3); return {}; });
+    const ear = createRoadEar(sounds, (pos) => { assert.ok(pos.isVector3); return {}; });
     opens(at, boss);
     flown(at, WHOLE, () => ({}), (events) => { for (const e of events) if (e.type === 'starwakeWindow' || e.type === 'starwakeShell') ear.told(e); ear.listen(at.sim); });
     const names = asked.map(([name]) => name);
@@ -130,5 +130,25 @@ test('each boss is heard by its own sounds, and the Organ\'s front higher as it 
       assert.ok(steps.length >= 3 && steps.every((step, i) => i === 0 || step >= steps[i - 1]), String(steps));
     } else if (boss === 'maelstrom') assert.deepEqual(names, ['uncloak', 'armsGear', 'beamLines', 'beamsHum', 'beamLines', 'beamsHum']);
     else assert.ok(names.filter((n) => n === 'flak').length === SHELLS.guns && names.filter((n) => n === 'broadside').length === 1 && names.includes('tell'), String(names));
+  }
+});
+
+test('your violet self is heard closing in from behind: from where it is, each beat sooner and higher than the last, and no more once it has flown by', () => {
+  const at = road(), { again } = at.star.road, beats = [];
+  const ear = createRoadEar(new Proxy({}, { get: (_, name) => (step, place) => beats.push({ name, step, place, chase: again.chase, t: at.sim.time }) }), (pos, how) => ({ pos: pos.clone(), ...how }));
+  only(at, 'again', 2);
+  flown(at, 20, () => ({}), () => {
+    const n = beats.length;
+    ear.listen(at.sim);
+    if (beats.length === n) return;
+    assert.ok(again.mode === 'hunts' || again.mode === 'commits', again.mode);
+    assert.ok(beats.at(-1).place.pos.distanceTo(again.position) < 1e-6);
+  });
+  for (const chase of [0, 1, 2]) {
+    const mine = beats.filter((b) => b.chase === chase), gaps = mine.slice(1).map((b, i) => b.t - mine[i].t);
+    assert.ok(mine.length >= 6 && mine.every((b) => b.name === 'violetNears'), `${mine.length} beats`);
+    assert.ok(gaps[0] > 0.45 && gaps.at(-2) < 0.3, String(gaps.map((g) => g.toFixed(2))));
+    for (let i = 1; i < mine.length; i++) assert.ok(mine[i].step >= mine[i - 1].step && mine[i].place.least >= mine[i - 1].place.least);
+    assert.ok(mine[0].step <= 1 && mine.at(-1).step >= 6);
   }
 });

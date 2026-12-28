@@ -75,6 +75,7 @@ export const WAYS = {
   snared: { compact: ['compact'], hegemony: ['hegemony'], rogue: ['rogue'] },
   soundLeaves: { great: [true], satellites: [false] },
   soundNears: { far: [0], near: [5] },
+  violetNears: { far: [0], near: [7] },
   spearDraws: { tell: [1.3] },
   spearRoars: { opening: [true], on: [false] },
   stand: { compact: ['compact'], hegemony: ['hegemony'], bloom: ['bloom'], rogue: ['rogue'] },

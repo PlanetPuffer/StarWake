@@ -205,11 +205,18 @@ export function within(loops, p, deep = DEEP) {
   return inside;
 }
 
+/** Of the `solids` (each as `within` has one): `(p, deep)`, whether `p` lies in one of them; those whose box it is not in are not looked at. */
+export function insideAny(solids) {
+  const boxes = boxesOf(solids);
+  return (p, deep) => solids.some((s, i) => boxed(boxes[i], p) && within(s, p, deep));
+}
+const boxesOf = (solids) => solids.map((loops) => [0, 1, 2].map((a) => { const v = loops.flatMap((l) => l.map((q) => q[a])); return [Math.min(...v), Math.max(...v)]; }));
+const boxed = (box, p) => p[0] > box[0][0] && p[0] < box[0][1] && p[1] > box[1][0] && p[1] < box[1][1] && p[2] > box[2][0] && p[2] < box[2][1];
+
 const SKIN = 0.04; // …and a triangle this far
 /** Of the `solids` (each as `within` has one): `hidden(a, b, c)`, whether a triangle lies whole inside one of them, where nobody sees it. */
 export function buriedIn(solids) {
-  const boxes = solids.map((loops) => [0, 1, 2].map((a) => { const v = loops.flatMap((l) => l.map((q) => q[a])); return [Math.min(...v), Math.max(...v)]; }));
-  const boxed = (box, p) => p[0] > box[0][0] && p[0] < box[0][1] && p[1] > box[1][0] && p[1] < box[1][1] && p[2] > box[2][0] && p[2] < box[2][1];
+  const boxes = boxesOf(solids);
   return (a, b, c) => solids.some((s, i) => boxed(boxes[i], a) && boxed(boxes[i], b) && boxed(boxes[i], c) && within(s, a, SKIN) && within(s, b, SKIN) && within(s, c, SKIN));
 }
 
