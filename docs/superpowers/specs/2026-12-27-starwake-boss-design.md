@@ -810,7 +810,7 @@ A win takes a good hand some 4:23 with the pulse (3:36 to 5:07 by gun), 2:31 of 
 ### The duel, step 2, Communion's first part: the sky, the many, the light
 
 Round 3 of the end of the road, after its chases. `src/sim/starwakecommunion.js` its course, flown by `starwakefight.js` and called by `starwakerounds.js`; `src/render/starwakesky.js` the folds and the eyes, `starwakemany.js` the many and the beams.
-**Not in yet:** its balance and its film. The rest came in its second part, below.
+The rest came in its second part, below.
 
 **Rulings.**
 - *Once a duel,* and round 3 does not end before it has been, however fast its hull goes: at its last 4% Communion comes at once, and the last pass after it.
@@ -844,3 +844,7 @@ Round 3 of the end of the road, after its chases. `src/sim/starwakecommunion.js`
 - *The voices* are made as all sounds here are: a throat through three moving bands. One at first, three to a name at the thickest, fewer with each tear. Your guns and engines come from behind a wall (520 Hz) till the first tear. A warning is never turned down.
 
 **Measured** *(`soundcheck.mjs`; nobody has listened)*: every sound is 10 dB or more under full; a name and the breath are each some 25 dB under it in loudness, the chord 18, a missile's warning 34 but at 2,200 Hz, where nothing of Communion is but the tear's crack.
+
+**Balance** (60 fights a cell, `starwakefight.mjs` on GitHub; before in brackets). Wins of 60 for a good hand: Wayfarer 30 (27), Nightjar 47 (50), needle 30 (30), rail 13 (11), Mattock 19 (11); average 5 (5), weak 0 (0). The Mattock's eight more are chance: over 240 fights 59 with Communion and 58 without, some 15 of 60. A good hand strikes 4.8, 6.4 and 8.5 s after the many stand; an average one 8, 11 and 17. *Sitting it out* (a good hand that strikes nothing, `--hands sits`) wins 28 of 60 against 30 and takes 47 s longer: no profit in it.
+
+**Frame** (`gpuframe`, High, 2560x1440 at ratio 2, best of 5): the duel 12.4 ms, Communion's sky 11.8, with the plates 13.6, turned aside 13.8, the light 16.3. So it adds at most 1.4 ms, and 3.9 in the light's 3 s; on Low 1.4 and 2.0.

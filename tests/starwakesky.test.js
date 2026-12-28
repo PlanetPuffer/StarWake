@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { stubCanvas } from './kithull.js';
 import { createStarwakeMany } from '../src/render/starwakemany.js';
+import { createStarwakePlates, layPlates } from '../src/render/starwakeplates.js';
 import { createStarwakeSky, eyesNow, lookOf } from '../src/render/starwakesky.js';
 import { COMMUNION, HEART, REACH } from '../src/sim/starwakecommunion.js';
 import { pilotMarks } from '../src/ui/hud.js';
@@ -105,4 +106,39 @@ test('unseen or among the many, the Starwake has no name over it', () => {
   assert.equal(pilotMarks(sim).length, 1);
   foe.hidden = true;
   assert.equal(pilotMarks(sim).length, 0);
+});
+
+/** A hull for the plates: two wings and a body between them, 10 from tip to tip. */
+const hull = () => { const g = new THREE.Group(); g.add(new THREE.Mesh(new THREE.BoxGeometry(10, 0.4, 3, 12, 1, 4))); g.updateMatrixWorld(true); return g; };
+
+test('the plates lie on the hull, none by the glass or under it, the tips first, and the same each time', () => {
+  const { at, out } = layPlates(hull()), p = new THREE.Vector3();
+  assert.ok(at.length > 500);
+  at.forEach((m, i) => {
+    p.setFromMatrixPosition(m);
+    assert.ok(Math.abs(p.x) > 0.6 && Math.abs(p.x) < 5.01 && p.y > -0.21 && Math.abs(p.z) < 1.51, `${p.toArray()}`);
+    assert.ok(Math.abs(out[i] - (1 - Math.abs(p.x) / 5) / 0.87) < 0.2, 'in from the tip');
+  });
+  assert.deepEqual(layPlates(hull()).out, out);
+});
+
+test('the plates come in the turn, stay among the many, burn off in the light, and are never there with less of it', () => {
+  const group = new THREE.Group(), it = createStarwakePlates(group), mesh = hull(), camera = new THREE.PerspectiveCamera(), look = { air: 0, dark: 0 };
+  const seen = (c, less) => { it.update(mesh, c, look, camera, less); return it.plates.visible; };
+  for (const [c, there] of [[{ mode: 'none', t: 0, v: 0 }, false], [{ mode: 'turn', t: 9, v: 9 }, false], [{ mode: 'turn', t: 12, v: 12 }, true], [{ mode: 'many', t: 5, v: 18 }, true], [{ mode: 'light', t: 1, v: 30 }, true], [{ mode: 'light', t: 6, v: 35 }, false], [{ mode: 'rests', t: 1, v: 39 }, false]]) {
+    assert.equal(seen(c, false), there, `${c.mode} ${c.t}`);
+    assert.equal(seen(c, true), false);
+  }
+  it.dispose();
+  assert.equal(group.children.length, 0);
+});
+
+test('with less of it no eye opens and no beam comes, and its light is half as bright; its stars are whole again before the real ones are', () => {
+  for (let t = 0; t < COMMUNION.light; t += 0.1) {
+    const look = lookOf({ mode: 'light', t, v: 30 + t }, {}, true);
+    assert.ok(look.great === 0 && look.beam === 0 && look.bright === 0.5);
+  }
+  const { eaten } = lookOf({ mode: 'light', t: COMMUNION.light, v: 38 }, {});
+  assert.equal(eaten, 1);
+  assert.equal(lookOf({ mode: 'rests', t: 1, v: 39 }, {}).eaten, 1);
 });
