@@ -65,7 +65,7 @@ export function createExchanges({ armies, rng, now }) {
     /** The exchanges now: `[{ a, b (whom it shoots at, or null), stand (…a gun or bunker), across, left }]`. */
     list,
     /** Whether `v` fires at what is on the ground now. */
-    fires: (v) => v.war.squad.exchange !== null,
+    fires: (v) => v.war.squad.exchange !== null, // (nor does an army that is shaken: vehicles.js `mute`)
     /** Whether a bunker fires at `foe` on the ground: one that is in an exchange. */
     answers: (foe) => Boolean(foe.ai.war?.squad.exchange),
     /** Whether `v`, a siege gun, a rack or great rockets, may start now on what will be over in `takes` seconds, its shell or its salvo down: none of its army's of its kind is at it. */

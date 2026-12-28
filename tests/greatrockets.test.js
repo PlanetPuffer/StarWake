@@ -15,17 +15,15 @@ import { DT, controls } from './simkit.js';
 
 const G = VEHICLES.greatrockets, of = (events, type, what) => events.filter((e) => e.type === type && (!what || e.what === what));
 
-test('its rails rise for 4 seconds, both go, and then they lie bare for 40', () => {
+test('its rails rise for 4 seconds, both go, and then it waits 40', () => {
   for (const a of [0, 1]) {
     const { it, foes, before, run } = alone('greatrockets', a);
     foes[0].flight.position.copy(before(250));
-    let bare = 0;
-    const events = run(60, () => { if (it.salvo.mode === 'pack' && it.ship.ai.loaded === 0) bare += DT; });
+    const events = run(60);
     const rises = of(events, 'rails', 'rise'), went = of(events, 'greatRocket');
     assert.ok(Math.abs(went[0].at - rises[0].at - 4) < 0.05, `army ${a}: ${went[0].at - rises[0].at}`);
     assert.ok(Math.abs(went[1].at - went[0].at - G.salvo.every) < 0.05);
     assert.ok(rises[1].at - went[1].at >= 40, `the next ${rises[1].at - went[1].at} s after`);
-    assert.ok(bare > 33, `bare for ${bare} s`);
   }
 });
 
@@ -276,5 +274,20 @@ test('its hull broken as the rails rise, or between the two, nothing more leaves
     assert.equal(did.between[0], 1);
     assert.deepEqual(did.gone, [0, 0]);
     assert.ok(did.between[1] > 0 && Math.abs(did.rising[1] - 2 * did.between[1]) < 0.05 * did.rising[1], `two do twice what one does: ${did.rising[1]}, ${did.between[1]}`);
+  }
+});
+
+test('the first stands on its rail again half way through the wait, the second shortly before it may fire', () => {
+  for (const a of [0, 1]) {
+    const { it, foes, before, run } = alone('greatrockets', a);
+    foes[0].flight.position.copy(before(250));
+    assert.equal(it.ship.ai.loaded, 2, 'it comes loaded');
+    let since = 0;
+    const seen = [];
+    run(60, () => {
+      if (it.salvo.mode !== 'fire' && it.salvo.sent === 2) seen.push([(since += DT), it.ship.ai.loaded]);
+    });
+    const at = (t) => seen.find(([s]) => s >= t)?.[1];
+    assert.deepEqual([at(1), at(19.5), at(20.5), at(37), at(38)], [0, 0, 1, 1, 2], `army ${a}`);
   }
 });

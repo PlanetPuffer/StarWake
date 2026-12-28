@@ -39,12 +39,12 @@ const TRIES = 14;
 const FALLEN = 24;                                 // the last so many that fell here are driven round
 const LIES = 9;
 
-/** The squads of a battle's `armies` over `field` (battlefield.js): `rng` their own stream, `on(a, u)` how far along its way what stands at `u` is for army `a`. */
-export function createSquads({ field, armies, rng, on }) {
+/** The squads of a battle's `armies` over `field` (battlefield.js): `rng` their own stream, `on(a, u)` how far along its way what stands at `u` is for army `a`; `walked`: a great walker has the strip's wide side to itself. */
+export function createSquads({ field, armies, rng, on, walked = false }) {
   const { at, ways } = field, fallen = [], stands = [];
   const uAt = (a, along) => (a.way > 0 ? along : on(a, along)); // (it is its own way back)
   const place = (v) => { const { x, z } = v.ship.flight.position; v.war.v = at.v(x, z); v.war.u = on(v.war.squad.a, at.u(x, z)); };
-  const edge = (s) => s * (STRIP.half - SPREAD + (s === field.side ? FLANK.wide + SPREAD : 0));
+  const edge = (s) => s * (STRIP.half - SPREAD + (s === field.side && !walked ? FLANK.wide + SPREAD : 0));
 
   /** Whether nobody stands near (along, v) of army `a`'s, and the ground is good. */
   function free(a, along, v) {
@@ -244,6 +244,8 @@ export function createSquads({ field, armies, rng, on }) {
 
   return {
     muster, pace,
+    /** All of army `a` gives ground for `takes` seconds. */
+    yields(a, takes) { for (const squad of a.squads) begin(squad, 'yield', takes); },
     /** Whether `e` lies across the line from `v`, not along it. */
     bears(a, v, e) {
       const q = e.flight.position, { war } = v;
