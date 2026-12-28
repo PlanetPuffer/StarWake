@@ -314,7 +314,7 @@ test('its wake is a ribbon, not a bent wire: a second and a half old, its bands 
   const turns = [];
   let seen = 0;
   flown(sim, 60, null, () => {
-    if (trail.count < size || seen === trail.count) return false;
+    if (trail.count < 122 || seen === trail.count) return false;
     seen = trail.count;
     for (const k of [0, 3]) {
       const i = (trail.last - 30 + size) % size, j = (i + 1) % size, h = (i - 1 + size) % size, at = (n, out) => out.fromArray(trail.at, n * 6 + k);
