@@ -6067,6 +6067,9 @@ export const SCENARIOS = {
         ...invincible,
         { call: BOSS_IN }, { settle: 2 },
         ...each.flatMap(([what, tell, does]) => [until(what, 'tell', tell, true), { shot: `${what}-1-warning` }, until(what, 'do', does, false), { shot: `${what}-2` }, ...(what === 'horns' ? [until(what, 'do', 0.4, false), { shot: 'horns-3' }] : [])]),
+        // Its hold: the web from inside its horns, with your nose to it and away from it.
+        until('horns', 'tell', 0.5, true), { call: `(() => { const sw = starwake, { ai } = sw.sim.boss; ai.act.holds = true; for (let k = 0; k < 60 && !ai.caught; k++) sw.advance(1 / 15); sw.advance(0.4); return ai.caught ? 'ok' : 'FAIL: it holds nobody'; })()` }, { shot: 'held-to-it' },
+        { call: `(() => { const sw = starwake, f = sw.sim.player.flight; f.quaternion.copy(sw.sim.boss.flight.quaternion); sw.aim.reset(f.quaternion); sw.advance(0.3); return sw.sim.boss.ai.caught ? 'ok' : 'FAIL: let go'; })()` }, { shot: 'held-from-it' },
         { call: `(() => { const { ai } = starwake.sim.boss; ai.act = null; ai.noose = null; ai.rest = 1e9; ai.seeks = 0; for (let k = 0; k < 60 && !ai.salvo; k++) starwake.advance(0.1); for (let k = 0; k < 14; k++) starwake.advance(0.1); return 'ok'; })()` }, { shot: 'missiles' },
       ];
     },

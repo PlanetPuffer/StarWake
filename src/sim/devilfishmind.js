@@ -100,7 +100,7 @@ export function begin(ship, what, who, stage) {
   const act = { what, who, mode: 'set', t: 0, side, ghost: null, place: null, out: false, swung: 0 };
   if (what === 'ripple') Object.assign(act, { twice: stage > 1, dark: [ai.draws.int(2, 4), ai.draws.int(2, 4)], gap: [side, ai.draws.next() < 0.5 ? -1 : 1] });
   if (what === 'horns') act.holds = stage > 1 && !(ai.lost.hornR || ai.lost.hornL) && ai.draws.next() < 0.45;
-  if (what === 'horns') Object.assign(act, { snaps: ai.lost.hornR || ai.lost.hornL ? 1 : ai.draws.int(...RAY.horns.snaps[stage - 1]), missed: 0, struck: new Set() });
+  if (what === 'horns') Object.assign(act, { snaps: ai.draws.int(...RAY.horns.snaps), missed: 0, struck: new Set() });
   if (what === 'lance') act.sweeps = stage > 2;
   ai.act = act;
   return act;
@@ -153,7 +153,7 @@ function flyOn(ghost, dt) {
 /** The aim of `act`, a step on: it flies on as they were, going after them as fast as it can; for the next of its volleys it is taken afresh. */
 function aimOn(act, sim, turn, dt) {
   if (!act.ghost) return;
-  const { follows, again } = RAY[act.what], { flight: q } = act.who;
+  const { again, chases, follows = act.missed ? chases : 0 } = RAY[act.what], { flight: q } = act.who;
   if (act.mode === 'do' && again?.some((at) => at <= act.t && at > act.t - dt)) act.ghost = takeAim(act, sim, turn);
   else flyOn(act.ghost, dt);
   if (!follows || act.what === 'noose') return; // (its ring does so itself)
@@ -361,7 +361,7 @@ function letGo(ship, act, q, turn, helm) {
 }
 
 /** Whether its horns, shut on nobody, open again and come on: whole, and with a snap of this attack's left. */
-const bites = ({ ai }, act) => act.missed + 1 < act.snaps && act.struck.size === 0 && !ai.caught && !ai.lost.hornR && !ai.lost.hornL && act.who.alive;
+const bites = ({ ai }, act) => act.missed + 1 < act.snaps && act.struck.size === 0 && !ai.caught && act.who.alive;
 /** …they do: the whole of its sign from the beginning, its aim taken afresh in it. */
 function biteAgain(ship, sim, act) {
   const spec = RAY.horns;

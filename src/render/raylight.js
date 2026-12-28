@@ -4,7 +4,7 @@
 // wall of fire. Its guns' bolts are the game's own (effects.js); what is lit on it is devilfishview.js's.
 import * as THREE from 'three';
 import { EYE, STUDS, placeOf } from '../gen/warships/devilfishrig.js';
-import { RAY, gunsOf, hornMuzzle, lampPoint, lanceLine, portPoint, shearLine, tipPoint, webOf } from '../sim/devilfishattacks.js';
+import { RAY, gunsOf, hornMuzzle, inWeb, lampPoint, lanceLine, portPoint, shearLine, tipPoint, webOf } from '../sim/devilfishattacks.js';
 import { burner } from '../sim/devilfishmind.js';
 
 // What burns is the green of its lamps, pale at its heart; what only warns of it, off its body, is plum.
@@ -63,6 +63,9 @@ void main() {
 const _from = new THREE.Vector3(), _to = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _d = new THREE.Vector3(), _tone = new THREE.Color();
 const _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _m = new THREE.Matrix4(), Z = new THREE.Vector3(0, 0, 1);
 
+/** How bright its web burns for one who is in it: they look along it, all of it at once, and must still see what they do. */
+const IN_WEB = 0.3;
+
 /** Under `scene`: `sync(sim, time, poseOf, lines)` each frame, between `lines`' begin and end. */
 export function createRayLight(scene) {
   const additive = (more) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, ...more });
@@ -115,11 +118,11 @@ export function createRayLight(scene) {
   const aim = (from, to, lines, k) => lines.add(from, to, _tone.copy(WARNS).multiplyScalar(k), 0.45);
 
   /** The lamps down the inside of its horns: lit pair by pair from the root as they open, and as they shut joined across the gap, one pair after another, into a web. */
-  const weave = (boss, it, lines) => {
-    const { act } = boss.ai, tells = act?.what === 'horns' && act.mode === 'tell', web = webOf(boss), n = STUDS.length;
+  const weave = (boss, it, you, lines) => {
+    const { act } = boss.ai, tells = act?.what === 'horns' && act.mode === 'tell', web = webOf(boss), n = STUDS.length, dim = web && !boss.ai.caught && inWeb(it, you) ? IN_WEB : 1;
     if (!tells && !web) return;
     for (let i = 0; i < n; i++) {
-      const joined = web && i < web.lit, k = tells ? ease(act.t, (0.6 * RAY.horns.tell * i) / n, (0.6 * RAY.horns.tell * i) / n + 0.25) : web.k;
+      const joined = web && i < web.lit, k = tells ? ease(act.t, (0.6 * RAY.horns.tell * i) / n, (0.6 * RAY.horns.tell * i) / n + 0.25) : dim * web.k;
       for (let s = 1; s >= -1; s -= 2) {
         if (s > 0 ? boss.ai.lost.hornR : boss.ai.lost.hornL) continue;
         glow(lampPoint(it, s, i, _from), joined ? 7 : 9 + 5 * k, FIRE, (joined ? 0.5 : 1.2) * k);
@@ -140,7 +143,7 @@ export function createRayLight(scene) {
       wall.visible = false;
       uTime.value = time % 1000;
       const boss = sim.boss?.role === 'devilfish' && sim.boss.alive ? sim.boss : null;
-      if (boss) this.draw(boss, time, poseOf(boss), poseOf, lines);
+      if (boss) this.draw(boss, time, poseOf(boss), poseOf, lines, poseOf(sim.player).position);
       beams.count = nBeams;
       card.instanceCount = nGlows;
       beams.visible = nBeams > 0;
@@ -148,7 +151,7 @@ export function createRayLight(scene) {
       if (nBeams > 0) beams.instanceMatrix.needsUpdate = shot.needsUpdate = true;
       if (nGlows > 0) at.needsUpdate = tone.needsUpdate = true;
     },
-    draw(boss, time, pose, poseOf, lines) {
+    draw(boss, time, pose, poseOf, lines, you) {
       const { act, noose, lit } = boss.ai, it = { ai: boss.ai, flight: pose }; // it as it is drawn, between the sim's steps
       if (noose) {
         const u = wall.material.uniforms, spec = RAY.noose;
@@ -165,7 +168,7 @@ export function createRayLight(scene) {
         glow(_from, MOUTH * (0.7 + 0.6 * k), FIRE, 1.1 * k);
         glow(_from, 0.4 * MOUTH, HOT, 1.6 * k);
       }
-      weave(boss, it, lines);
+      weave(boss, it, you, lines);
       if (!act || act.mode === 'set') return;
       const spec = RAY[act.what], doing = act.mode === 'do', { t } = act, telling = doing ? 1 : ease(t, 0, 0.8 * spec.tell);
       switch (act.what) {

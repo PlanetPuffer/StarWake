@@ -2,7 +2,8 @@
 // it and misses whoever takes its way out, from every side; what a part shot off takes from them; which it takes, and when.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Quaternion, Vector3 } from 'three';
+import { Quaternion, Scene, Vector3 } from 'three';
+import { createRayLight } from '../src/render/raylight.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { flyRay } from '../src/sim/devilfishflight.js';
 import { begin } from '../src/sim/devilfishmind.js';
@@ -299,10 +300,9 @@ test('between its shutting horns the lamps join pair by pair from the root, and 
   assert.equal(late(0.5, ['horn right']), 0, 'with a horn gone there is no web');
 });
 
-test('its horns shut on nobody open again and come on, two or three times, each with its whole sign; the way out, taken each time, is out of them all; once they have someone, or with a horn gone, no more', () => {
-  const flown = (at, seed, how, extra = {}, gone = []) => {
+test('its horns shut on nobody open again and come on, three or four times, each with its whole sign; the way out, taken each time, is out of them all; once they have someone, no more', () => {
+  const flown = (at, seed, how, extra = {}) => {
     const kit = ray({ at, seed }), snaps = [];
-    without(kit.boss, gone);
     const r = attacked(kit, 'horns', { ...how, extra: { holds: false, ...extra } });
     let sign = null;
     for (const e of r.events) {
@@ -313,7 +313,7 @@ test('its horns shut on nobody open again and come on, two or three times, each 
   };
   const many = new Set();
   for (const throttle of [0, 0.7]) SIDES.forEach((at, i) => {
-    for (const snaps of [2, 3]) {
+    for (const snaps of [3, 4]) {
       const out = flown(at, 5 + i, { throttle, out: true }, { snaps }), from = `${snaps} from side ${i} at throttle ${throttle}`;
       assert.equal(out.snaps.length, snaps, from);
       assert.equal(out.lost, 0, from);
@@ -322,8 +322,21 @@ test('its horns shut on nobody open again and come on, two or three times, each 
     many.add(flown(at, 5 + i, { throttle, out: true }).snaps.length);
     assert.equal(flown(at, 5 + i, { throttle }).snaps.length, 1, `side ${i}: it has you`);
   });
-  assert.deepEqual([...many].sort(), [2, 3]);
-  assert.equal(flown(SIDES[0], 5, { out: true }, {}, ['horn left']).snaps.length, 1, 'with a horn gone');
+  assert.deepEqual([...many].sort(), [3, 4]);
+});
+
+test('whoever is in the web sees it dimmer than whoever is out of it: it does not blind', () => {
+  const light = createRayLight(new Scene()), pose = (o) => o.flight, bright = { in: 0, out: 0 };
+  attacked(ray({ at: SIDES[0] }), 'horns', { extra: { holds: false, snaps: 1 }, watch({ sim, boss, act }) {
+    if (act.mode !== 'do' || Math.abs(act.t - 0.4) > DT) return;
+    const p = sim.player.flight.position, was = p.clone();
+    for (const [where, y] of [['in', 0], ['out', 90]]) {
+      p.set(0, y, -120).applyQuaternion(boss.flight.quaternion).add(boss.flight.position);
+      light.sync(sim, 0, pose, { add: (a, b, tone) => { bright[where] += tone.g; } });
+    }
+    p.copy(was);
+  } });
+  assert.ok(bright.in > 0 && bright.in < 0.4 * bright.out, `${bright.in.toFixed(1)} in it, ${bright.out.toFixed(1)} out of it`);
 });
 
 test('its lamps light in pairs as its horns open, in their order from the root, and it has one down each horn for every strand', () => {
