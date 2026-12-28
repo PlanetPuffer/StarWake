@@ -35,7 +35,7 @@ export function createFortFight(world, loop, side, navy) {
     side, plan: FORT, beat: loop, gone: 0, attacks: null,
     fans: FORT.fans.map((f) => world.part('fortfan', f.size)), guns: guns.map((g) => world.part('fortgun', g.size)), core: world.part('fortcore', FORT.core.size),
     hits: walkerHits(sim.curve ?? 1), // what its attacks' damage goes by
-    step, has, takes, down,
+    step, has, takes, down, remains, opensAt: FORT.core.hull / (FORT.core.hull + FORT.falls * FORT.fans[0].hull),
   });
   Object.defineProperty(fort, 'open', { get: () => fort.bare && fort.place.sunk >= FALLEN });
   body.struck = (shot) => { if (shot.owner === 'player') wake(); }; // its hull hit
@@ -50,6 +50,12 @@ export function createFortFight(world, loop, side, navy) {
     guns.forEach((g, i) => put(fort.guns[i], g.at, g === FORT.flak ? FLAK_OVER : g.size * OVER));
     put(fort.core, FORT.core.at);
     fort.core.up.negate(); // (what is hit from below)
+  }
+
+  /** The share left to get through, for the bar: the fans nearest to going, as many as bring it down, then its core; `opensAt`, where on that its core is bare. */
+  function remains() {
+    const worn = fort.fans.map((f) => 1 - Math.max(0, f.dmg.hull) / f.dmg.hullMax).sort((a, b) => b - a).slice(0, FORT.falls).reduce((a, b) => a + b, 0) / FORT.falls;
+    return (1 - fort.opensAt) * (1 - worn) + fort.opensAt * fort.left;
   }
 
   /** Whether `ship` is one of its parts. */

@@ -36,7 +36,7 @@ export const FORT = deepFreeze({
   hatches: [1, -1].map((s, i) => ({ name: `hatch-${i + 1}`, at: [s * 11, 45, 12] })),
   jaws: { at: [0, -6, -150], way: [0, -0.2, -1] },
   beam: { at: [0, -89, 6] },
-  core: { at: [0, -70, 6], radius: 13, size: 22 },
+  core: { at: [0, -70, 6], radius: 13, size: 22, hull: 720 },
   solids: [
     { type: 'cylinder', center: [0, -4, 0], radius: 34, half: 98 },
     { type: 'box', center: [0, -44, 0], half: [26, 23, 60] },

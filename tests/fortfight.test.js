@@ -54,6 +54,7 @@ test('its core is sealed till two fans are gone; then it sinks 90, launches no m
   stay(sim, 12, hangBeside(sim, ...FAR));
   assert.ok(Math.abs(y - fort.body.flight.position.y - 90) < 0.5);
   assert.equal(closedBy(sim, fort.core), null);
+  assert.ok(Math.abs(fort.remains() - fort.opensAt) < 0.01, 'the bar is not at its mark as its core is bare');
   const { fighters } = fort, later = stay(sim, 20, hangBeside(sim, 400, 1, 0));
   assert.equal(told(later, 'launched').length, 0);
   assert.equal(fort.fighters, fighters);
