@@ -9,13 +9,16 @@ import { FORT } from '../gen/fortplan.js';
  * The first launch `first` seconds after it wakes, then one `every` so long (the opening of its jaws to the next), each once there is room for all of it: never more than `up` of its own in the air at once, and never past the game's own limit.
  * Its jaws are open `opens` seconds before the first leaves, the rows come `apart`, and it holds them `holds` after the last is out. Of each launch the first `each` pay, up to `pays` in a fight.
  */
-export const LAUNCH = { first: 3, every: 12, opens: 1.3, apart: 0.8, holds: 0.5, up: 8, each: 2, pays: 8 };
+export const LAUNCH = { first: 3, every: 8, opens: 1.3, apart: 0.8, holds: 0.5, up: 8, each: 2, pays: 8 };
 /** How many launches it carries. */
 export const LAUNCHES = 8;
-/** What it carries: how often each kind is drawn, the `most` of it in a launch, the sector it comes `from`. The smaller first, as they leave. */
+/**
+ * What it carries: how often each kind is drawn, the `most` of it in a launch, the sector it comes `from`. The smaller first, as they leave. (No frigate: its missiles on top of the fortress's own
+ * were a sixth of all that hit you. No shield drone: it would shelter the fans.)
+ */
 export const CARRIES = Object.freeze({
-  dart: { often: 5, most: 3 }, shielder: { often: 2, most: 1 }, rammer: { often: 2, most: 2 }, pulsedrone: { often: 1.5, most: 1 }, buzzsaw: { often: 1.5, most: 1, from: 6 },
-  sniper: { often: 2, most: 1 }, minelayer: { often: 1.5, most: 1 }, strafer: { often: 4, most: 2 }, frigate: { often: 2, most: 1 },
+  dart: { often: 5, most: 3 }, rammer: { often: 1.5, most: 1 }, pulsedrone: { often: 2, most: 1 }, buzzsaw: { often: 1, most: 1, from: 6 },
+  sniper: { often: 2, most: 1 }, minelayer: { often: 2, most: 1 }, strafer: { often: 4, most: 2 },
 });
 /** The fewest and the most ships of a launch in sector `s`. */
 export const sizesAt = (s) => [s < 9 ? 2 : 3, s < 7 ? 4 : s < 10 ? 5 : 6];

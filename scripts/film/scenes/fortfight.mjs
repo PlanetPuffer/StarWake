@@ -54,7 +54,7 @@ export const SCENES = () => ({
     fly: () => { steady(); only('guns'); engage(w.fans[2]); f.throttle = 0.35; },
   },
   launches: {
-    words: 'Its jaws open: fighters, two at a time', seconds: 4.4, seat: true,
+    words: 'Its jaws open, and its fighters come out', seconds: 4.4, seat: true,
     set: () => { meet('city', 'hegemony'); held(400, 24, 6, () => w.launching, { high: -6, speed: 45 }); },
     fly: () => { steady(); only(); fly(on(0, 0, -60), 0.3, 0.35); },
   },
