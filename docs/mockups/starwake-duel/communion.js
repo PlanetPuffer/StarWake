@@ -97,7 +97,7 @@ const EYES = (() => {
   return eyes;
 })();
 /** The stars that blink before anything is wrong: where, and when (the duel's seconds). */
-const HINT = EYES.findIndex((e) => !e.great && e.r > 0.012 && e.r < 0.03 && Math.abs(e.d[0] - 0.3) < 0.08 && Math.abs(e.d[1] - 0.35) < 0.05 && e.d[2] < 0), LAST = EYES.findIndex((e) => !e.great && e.r > 0.012 && e.r < 0.03 && Math.abs(e.d[0] + 0.3) < 0.1 && Math.abs(e.d[1] - 0.38) < 0.06 && e.d[2] < 0);
+const starBy = (d) => EYES.reduce((best, e, i) => (!e.great && e.r > 0.011 && e.r < 0.03 && Math.hypot(...sub(e.d, d)) < Math.hypot(...sub(EYES[best].d, d)) ? i : best), 1), HINT = starBy(unit([0.32, 0.36, -1])), LAST = starBy(unit([-0.36, 0.42, -1]));
 /** How far shut a slow blink begun at `at` holds it, `long` seconds in all. */
 const blink = (v, at, long = 0.55) => { const u = (v - at) / long; return u <= 0 || u >= 1 ? 0 : Math.sin(Math.PI * u) ** 0.6; };
 const LIDS = {
@@ -145,7 +145,7 @@ const LIDS = {
           // The star it was: a glint on the wet slit, and then on the eye itself.
           vec2 at = vec2((own - 0.5) * 0.5, mix(-0.02, 0.17, open)); vec2 w = (p - at) / px; float slit = smoothstep(0.1, 0.7, fleshy) * (1.0 - open); w.x /= 1.0 + slit * 2.6; w /= sqrt(max(1.0, vLook.w));
           float star = exp(-dot(w, w) / (great > 0.5 ? 14.0 : mix(1.6, 5.0, smoothstep(0.006, 0.03, vShape.x)))) * vLook.w * mix(1.0, 0.32, slit) * mix(1.0, 0.30, open);
-          c.rgb = c.rgb * c.a + mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.93, 0.85), fleshy) * star * mix(0.2, 1.3, pow(fract(own * 7.0), 1.6)); c.a = max(c.a, 0.0);
+          c.rgb = c.rgb * c.a + mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.93, 0.85), fleshy) * star * max(mix(0.2, 1.3, pow(fract(own * 7.0), 1.6)), 0.5 * step(1.5, vLook.w)); c.a = max(c.a, 0.0);
           gl_FragColor = c; }`, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, premultipliedAlpha: true }));
     m.frustumCulled = false; m.renderOrder = -0.4; m.userData.dark = true; return m;
   } } },
@@ -160,7 +160,7 @@ const LIDS = {
       const turned = ease((v - opens - long * 0.45 - 0.7 * hash(i, 41)) / (e.great ? 2.2 : 1.3)), a = hash(i, 43) * TAU, wide = e.great ? [-0.3, -0.1] : [Math.cos(a) * 0.34, Math.sin(a) * 0.14];
       let star = e.great ? 0 : 1; // (its slit has none: it is found last)
       if (v < 6) star *= 1 - blink(v, 1.6 + 3.4 * hash(i, 47), 0.6) * (hash(i, 53) < 0.35 ? 1 : 0);
-      for (const [j, at] of hints) if (j === i) star *= 7 * (1 - blink(v, at, 0.9));
+      for (const [j, at] of hints) if (j === i) star *= 2.4 * (1 - blink(v, at, 0.9));
       look.setXYZW(i, open, wide[0] * (1 - turned) + (you[0] + (e.great ? 0 : 0.16 * (hash(i, 57) - 0.5))) * turned, wide[1] * (1 - turned) + (you[1] + (e.great ? 0 : 0.10 * (hash(i, 59) - 0.5))) * turned, star);
       const stray = 0.022 * ease(v / 3) * (1 - ease((v - 2.6) / 3.4)); move.setXY(i, Math.sin(v * (0.5 + own) + own * 40) * stray, Math.cos(v * (0.4 + 0.8 * own) + own * 70) * stray * (v > 0 ? 1 : 0));
     });
@@ -264,7 +264,7 @@ const SCENES = {
   /** The duel as it is. High on the right a star shuts and opens; someone speaks, and there is nobody. */
   duel(t, things, fx) {
     dark(things); things.push({ model: 'eyes', at: [0, 0, 0], state: { v: t - 60, shown: 0, hints: [[HINT, -58.1]] } }); old(fx); const pose = (q) => poseOf(DUEL, q), o = me(things, fx, STRAIGHT, t);
-    starwake(things, fx, pose(t), { gun: 4, tornL: 6, tornR: 6 }); trail(fx, pose, t, -2, { k: 0.9 }); fire(fx, () => o, t, { t0: 0.2, n: 6, gap: 0.16, speed: 420, wide: 0.6, long: 12, hex: 0xb8ffb0, at: (q) => DUEL(q + 0.3), guns: [[-1.6, 0, -4], [1.6, 0, -4]], reach: 230, flash: 1.4 });
+    starwake(things, fx, pose(t), { gun: 4, tornL: 6, tornR: 6 }); trail(fx, pose, t, -2, { k: 0.9 }); fire(fx, () => o, t, { t0: 0.2, n: 6, gap: 0.16, speed: 420, wide: 0.6, long: 12, hex: 0xb8ffb0, at: (q) => DUEL(q + 0.3), guns: [[-1.6, 0, -4], [1.6, 0, -4]], reach: 230, flash: 0, k: 0.8 });
     const cam = { ...chase(STRAIGHT, t, { far: 26, up: 8, to: [30, 70, -400], w: 0.8, lean: 0 }), fov: 60 }, [x, y] = seen(DUEL(t), cam);
     things.push({ model: 'display', at: [0, 0, 0], state: { v: t, target: [x, y, 26], foe: [clamp((x - 640) / 900, -0.6, 0.6), -0.45], log: [{ name: 'WREN', text: 'Right beside you.', k: ease((t - 2.1) / 0.35) }], words: says(['Communion', 'A star blinks. A friend speaks, and nobody is there'], t, 0) } }); return cam;
   },
@@ -300,7 +300,7 @@ const SCENES = {
     const pose = (q) => poseOf(REAL, q, 900); starwake(things, fx, pose(c), { gun: 4, tornL: 6, tornR: 6, burn: 0.26, speed: 0.3 }); trail(fx, pose, c, -3, { k: 2.6, n: 150 });
     const aim = lerp(REAL(c - 0.35), [10, 40, -300], 0.45), cam = { ...chase(STRAIGHT, c * 0.4, { far: 26, up: 8, to: aim, w: 0.75, lean: 0 }), fov: 64 }, [x, y] = seen(REAL(c), cam), found = quiet(HITS[0] - 1.1, 99, c, 0.3);
     const o = me(things, fx, STRAIGHT, c * 0.4, { v, cam, warm, dim: mix(1, 0.8, warm), k: clamp(1 - up01(c, HITS[0], 6.4)) }); if (warm > 0) motes(fx, STRAIGHT(c * 0.4), v, warm);
-    for (const at of HITS) { fire(fx, () => o, c, { t0: at - 0.95, n: 6, gap: 0.13, speed: 480, wide: 0.7, long: 14, hex: 0xb8ffb0, at: (q) => REAL(q + 0.31), guns: [[-1.6, 0, -4], [1.6, 0, -4]], reach: 150, flash: 1.4 }); burst(fx, REAL(at), c - at, 16, 3, GOLD, 0.9); }
+    for (const at of HITS) { fire(fx, () => o, c, { t0: at - 0.95, n: 6, gap: 0.13, speed: 480, wide: 0.7, long: 14, hex: 0xb8ffb0, at: (q) => REAL(q + 0.31), guns: [[-1.6, 0, -4], [1.6, 0, -4]], reach: 150, flash: 0, k: 0.8 }); burst(fx, REAL(at), c - at, 16, 3, GOLD, 0.9); }
     things.push({ model: 'display', at: [0, 0, 0], state: { v, foes: c > HITS[2] ? 1 : 0, foe: [0.1, -0.5], warm: 1 - up01(c, HITS[0], 5.8), crew: 1 - up01(c, HITS[1], 3.4), boss: 0.5 - 0.02 * HITS.filter((h) => c > h).length, target: found > 0 ? [x, y, 24, found] : null, log: [{ name: 'HOME', text: 'You can come in now.', k: quiet(0.6, HITS[0], c) }], words: c < 5 ? says(['', 'Many of them. Only the real one leaves a wake'], c, 0.2) : says(['', 'Three hits. Each tears a strip of it away'], c, 5.2) } }); return cam;
   },
   tear(t, things, fx) { return SCENES.many(t, things, fx, 5 + t); },

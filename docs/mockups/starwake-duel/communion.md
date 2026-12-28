@@ -42,7 +42,7 @@ The film slows the turn so that it can be seen. In the fight it would be about 1
 - **It cannot be lost by waiting.** Untouched, it lets go by itself after 40 s; but the Starwake mends 1% a second for as long as it holds you, so sitting it out costs you.
 - It fires seldom while it holds you: one slow pass every 6 s, by the real one alone, so that the shots too tell you which it is.
 
-**Never:** controls turned round, a false figure, fast flashing, going dark (that is the Ghost's), a jump at the face, blood, faces, wounds. Nothing here flashes above twice a second, nothing jumps in brightness over the whole screen, the view never swirls.
+**Never:** controls turned round, a false figure, fast flashing, going dark (that is the Ghost's), a jump at the face, blood, faces, wounds. Nothing of the vision flashes above twice a second (your own guns still do, faintly: at most 2% of full brightness a shot in the film; their flash at the muzzle is left out of it), nothing jumps in brightness over the whole screen, the view never swirls.
 
 ## Cost to draw
 
