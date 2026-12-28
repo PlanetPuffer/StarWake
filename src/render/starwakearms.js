@@ -33,18 +33,21 @@ function showArms(entry, now, effects) {
   if (now > arms.out + CHANGE.fresh) entry.arms = null;
 }
 
+const _row = new THREE.Vector3();
+/** Place `p` (the kit's units) on it, in the world. */
+const on = (mesh, scale, p) => _at.copy(p).multiplyScalar(scale).applyQuaternion(mesh.quaternion).add(mesh.position);
+
 /** Each frame of the duel, `entry` the Starwake: its guns, its lamp, its dash's sign. */
 export function showStar(entry, now, effects) {
   const { mesh, ship } = entry, scale = kitScale(ship.plan);
   if (entry.arms) showArms(entry, now, effects);
   if (ship.hidden) return;
-  const on = (x, y, z) => _at.set(x, y, z).multiplyScalar(scale).applyQuaternion(mesh.quaternion).add(mesh.position);
-  if (ship.hatch) effects.mountLight(on(SEAT.x, SEAT.y, SEAT.z), SIGN, SEAT_WIDE * (0.9 + 0.1 * Math.sin(now * 3)));
-  if (!ship.dim) effects.mountLight(on(NOSE.x, NOSE.y, NOSE.z), LAMP, LAMP_WIDE);
+  if (ship.hatch) effects.mountLight(on(mesh, scale, SEAT), SIGN, SEAT_WIDE * (0.9 + 0.1 * Math.sin(now * 3)));
+  if (!ship.dim) effects.mountLight(on(mesh, scale, NOSE), LAMP, LAMP_WIDE);
   for (let k = 0; k < ROW; k++) {
     const share = Math.min(1, ship.lifts * ROW - k);
     if (share <= 0) break;
     const x = INNER + ((TIP - INNER) * k) / (ROW - 1);
-    for (const side of [-1, 1]) effects.mountLight(on(side * x, 0.5, 0.5 + (BACK * k) / ROW), SIGN, SIGN_WIDE * share);
+    for (const side of [-1, 1]) effects.mountLight(on(mesh, scale, _row.set(side * x, 0.5, 0.5 + (BACK * k) / ROW)), SIGN, SIGN_WIDE * share);
   }
 }

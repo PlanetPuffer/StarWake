@@ -92,7 +92,7 @@ export const middle = (list, share = 0.5) => (list.length ? [...list].sort((a, b
 /**
  * The duel by `hands` of FLYERS: `{ won, died, seconds, left (its hull's share), took (your harm by the gun of its pair it is likest), wake, met (main guns, seconds),
  * boosts (by reason), boosted (s), spent (s), answers (by name), close (share within 150), changes (s),
- * seen (share of the time it is on your screen), sizes (its length on it, of the picture's height, every tenth of a second it is there), offs (how far it is then),
+ * seen (share of the time it is on your screen, its cloak's few seconds not counted), sizes (its length on it, of the picture's height, every tenth of a second it is there), offs (how far it is then),
  * gone (each time it was off your screen, s), found (after each boost, how long till it is on it, s) }`.
  * `invincible`: you cannot die, so every flight runs its `seconds`.
  */
@@ -100,7 +100,7 @@ export function starwakeFight({ hands = 'average', seconds = 480, seed = 1, invi
   const sim = starwakeSim({ ...of, seed }), p = sim.player, d = p.dmg, star = sim.starwake, foe = star.foe;
   const who = STAR_HANDS[hands] ? hand(STAR_HANDS[hands], seed) : OTHERS[hands](seed);
   sim.invincible = invincible;
-  const out = { boosts: {}, boosted: 0, spent: 0, answers: star.answers.used, met: { main: [], second: [] }, changes: [], took: {}, wake: 0, close: 0, seen: 0, sizes: [], offs: [], gone: [], found: [] };
+  const out = { boosts: {}, boosted: 0, spent: 0, answers: star.answers.used, met: { main: [], second: [] }, changes: [], took: {}, wake: 0, close: 0, seen: 0, hid: 0, sizes: [], offs: [], gone: [], found: [] };
   let i = 0, searing = false, away = 0, since = null;
   for (; i * DT < seconds && !sim.mission.done && p.alive; i++) {
     const was = d.hull + d.shield, c = who.fly(sim);
@@ -114,6 +114,7 @@ export function starwakeFight({ hands = 'average', seconds = 480, seed = 1, invi
     }
     if (lost > 0) { const by = searing ? 'wake' : star.gun.main; out.took[by] = (out.took[by] ?? 0) + lost; }
     searing = false;
+    if (foe.cloaked) out.hid += DT;
     if (foe.flight.boosting) out.boosted += DT;
     if (star.drive.spent) out.spent += DT;
     if (foe.flight.position.distanceTo(p.flight.position) < 150) out.close += DT;
@@ -131,5 +132,5 @@ export function starwakeFight({ hands = 'average', seconds = 480, seed = 1, invi
     if (events.some((ev) => ev.type === 'starwakeBoost' && !ev.on)) since = 0;
   }
   const time = i * DT;
-  return { ...out, won: sim.mission.done, died: !p.alive, seconds: time, close: out.close / time, seen: out.seen / time, left: sim.mission.done ? 0 : foe.dmg.hull / foe.dmg.hullMax, done: foe.dmg.hullMax * (1 - foe.dmg.hull / foe.dmg.hullMax), yours: d.hullMax + d.shieldMax };
+  return { ...out, won: sim.mission.done, died: !p.alive, seconds: time, close: out.close / time, seen: out.seen / Math.max(time - out.hid, DT), left: sim.mission.done ? 0 : foe.dmg.hull / foe.dmg.hullMax, done: foe.dmg.hullMax * (1 - foe.dmg.hull / foe.dmg.hullMax), yours: d.hullMax + d.shieldMax };
 }

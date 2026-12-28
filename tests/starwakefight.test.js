@@ -13,7 +13,7 @@ import { CHANGE, HULL, SIZE } from '../src/sim/starwakefight.js';
 import { MAIN, REACHES, SECOND, createHabits, noteHabits, shown, takeNext } from '../src/sim/starwakeguns.js';
 import { DT, controls } from './simkit.js';
 import { middle, starwakeFight, starwakeSim } from './starwakekit.js';
-import { DASH, LAST, LIGHT } from '../src/sim/starwakegreat.js';
+import { DASH, LAST, LIGHT, createGreat } from '../src/sim/starwakegreat.js';
 import { END, WORDS, darkAt } from '../src/sim/starwakeending.js';
 import { armsAt, showStar } from '../src/render/starwakearms.js';
 import { clampLines } from '../src/render/lines.js';
@@ -362,17 +362,63 @@ test('its light fires a shot for each that left the ship, no more', () => {
   assert.ok(marks > 5 && marks <= shots, `${marks} kept of ${shots}`);
 });
 
-test('its light flies its pass before your eyes: on your screen most of its time, though you have flown on', () => {
-  let lit = 0, seen = 0;
+test('its light flies its pass before your eyes: on your screen nearly as much as the ship itself, though you have flown on', () => {
+  let lit = 0, seen = 0, all = 0, ship = 0;
   const q = new Quaternion(), at = new Vector3();
-  for (const seed of [1, 2, 3, 4]) starwakeFight({ hands: 'good', seed, seconds: 75, invincible: true, watch: ({ starwake, player: { flight: f } }) => {
+  const on = (p, f) => at.copy(p).sub(f.position).applyQuaternion(q.copy(f.quaternion).invert()).z < 0 && Math.abs(at.x) < -at.z && Math.abs(at.y) < -0.55 * at.z;
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) starwakeFight({ hands: 'good', seed, seconds: 75, invincible: true, watch: ({ starwake, player: { flight: f } }) => {
     const l = starwake.great.lights[0];
+    all++;
+    if (on(starwake.foe.flight.position, f)) ship++;
     if (l.on === 0) return;
-    at.copy(l.position).sub(f.position).applyQuaternion(q.copy(f.quaternion).invert());
     lit++;
-    if (at.z < 0 && Math.abs(at.x) < -at.z && Math.abs(at.y) < -0.55 * at.z) seen++;
+    if (on(l.position, f)) seen++;
   } });
-  assert.ok(lit > 600 && seen / lit > 0.5, `${lit} ${(seen / lit).toFixed(2)}`);
+  assert.ok(lit > 1200 && seen / lit > 0.75 * (ship / all), `${lit} ${(seen / lit).toFixed(2)}, the ship ${(ship / all).toFixed(2)}`);
+});
+
+test('the sign of its dash is given before you, and never from close by', () => {
+  for (const seed of [1, 2, 3, 4, 5, 6]) starwakeFight({ hands: 'good', seed, seconds: 90, invincible: true, watch: (() => {
+    let was = null;
+    const to = new Vector3(), ahead = new Vector3();
+    return ({ starwake: { great, foe }, player: { flight: f } }) => {
+      if (great.mode === 'sign' && was !== 'sign' && great.busy && great.pass === null) {
+        const d = to.copy(foe.flight.position).sub(f.position).length();
+        assert.ok(d > 120 && to.dot(forwardOf(f.quaternion, ahead)) > 0.75 * d, `${seed}: ${d}`);
+      }
+      was = great.busy ? great.mode : null;
+    };
+  })() });
+});
+
+test('stunned as it signs its dash, it breaks it off; your death ends the last pass, unwon', () => {
+  const sim = safe({ answers: [] }), { great, foe } = sim.starwake;
+  flown(sim, 5);
+  great.nextAt = 0;
+  flown(sim, 12, () => { if (great.mode === 'sets') put(sim, 220, false); return controls(sim, { throttle: 0.5 }); }, () => great.busy && great.mode === 'sign');
+  assert.ok(great.busy && great.mode === 'sign');
+  foe.stun = 1;
+  sim.step(DT, controls(sim));
+  assert.ok(!great.busy && foe.lifts === 0);
+  const lost = starwakeSim({ answers: [] });
+  flown(lost, 5);
+  spent(lost);
+  flown(lost, 20, () => { Object.assign(lost.player.dmg, { shield: lost.player.dmg.shieldMax, hull: lost.player.dmg.hullMax }); return controls(lost, { throttle: 0.4 }); }, () => lost.starwake.great.pass === 2 && lost.starwake.great.mode === 'goes');
+  assert.equal(lost.starwake.great.pass, 2);
+  lost.player.alive = false;
+  for (let i = 0; i < 180; i++) lost.step(DT, controls(lost));
+  assert.ok(!lost.mission.won && lost.mission.beaten === null);
+});
+
+test('its lights in the last pass stay on the sides they stood on, however you roll', () => {
+  const g = createGreat(), f = { position: new Vector3(), quaternion: new Quaternion(), velocity: new Vector3() }, right = new Vector3(1, 0, 0);
+  g.begin(2);
+  g.sign(right);
+  g.beside(f);
+  const was = g.lights[1].position.clone();
+  right.set(0, 1, 0);
+  g.beside(f);
+  assert.ok(g.lights[1].on && was.length() > 10 && g.lights[1].position.distanceTo(was) < 1e-9);
 });
 
 test('at the last of its hull it holds, and comes three times, faster each time, a light beside it, then two; then it stops', () => {

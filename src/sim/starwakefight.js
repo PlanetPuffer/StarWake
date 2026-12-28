@@ -322,6 +322,7 @@ export function createStarwakeFight(sim, foe, io) {
   /** Where it flies and why it boosts, this step: `goal` a direction, the throttle, and the reason, or null. */
   function fly(d, dt) {
     const now = sim.time;
+    if (great.busy && !you.alive) great.end(m.elapsed); // nobody is left to come at
     if (great.busy) return flyGreat(d, dt);
     let why = null, throttle = 1;
     controls.fire = false;
@@ -377,6 +378,8 @@ export function createStarwakeFight(sim, foe, io) {
   }
   const UP = new Vector3(0, 1, 0);
 
+  /** It gives the sign of a dash no nearer than `near`, and before you: that share of the way off along your nose. */
+  const SIGNS = Object.freeze({ near: 130, before: 0.8 });
   let store = 0; // of its boost, as its dash began
   /** It begins a great attack now, if it may: the last pass at the last of its hull, else the dash in its time, once it is before you, with nothing else under way. */
   function beginGreat() {
@@ -404,12 +407,12 @@ export function createStarwakeFight(sim, foe, io) {
     Object.assign(controls, { fire: false, drift: null, boost: false, throttle: 1 });
     great.t += dt;
     if (great.mode === 'sets') {
-      const off = place(d, DASH.from, great.side * 50, 20), there_ = off < 60 || (ahead > 0.85 * d && d > 150 && d < 300);
+      const off = place(d, DASH.from, great.side * 50, 20), there_ = d > SIGNS.near && ahead > SIGNS.before * d && (off < 60 || d < 300); // (by its place, or far enough off, and before you)
       if (off > 100) why = 'front';
-      if (there_ && great.t > (last ? LAST.rests : 0)) great.sign();
-      else if (great.t > DASH.sets) {
-        if (last && d > 90) great.sign(); // from wherever it is
-        else if (!last) { great.end(m.elapsed, 5); turnIn(d); }
+      if (there_ && great.t > (last ? LAST.rests : 0)) great.sign(there.right);
+      else if (last ? great.t > LAST.sets && d > SIGNS.near : great.t > DASH.sets) {
+        if (last) great.sign(there.right); // from wherever it is: it is never put off for good
+        else { great.end(m.elapsed, 5); turnIn(d); }
       }
       if (great.mode === 'sign') emit({ type: 'starwakeDash', id: foe.id, lasts: great.warns, pass: great.pass, pos: f.position.clone() });
     } else if (great.mode === 'sign') {
@@ -439,7 +442,7 @@ export function createStarwakeFight(sim, foe, io) {
       }
     }
     foe.lifts = last ? 1 : great.lifts; // its plates, lifting; in the last pass open for good
-    great.beside(f, there.right);
+    great.beside(f);
     if (great.mode === 'sets') controls.boost = stepDrive(drive, why, last ? 1 : f.boost / foe.params.boostMax, dt);
     if (last && great.mode === 'sets') f.boost = Math.max(f.boost, 0.3 * foe.params.boostMax);
     steerTo(f, goal, UP, undefined, undefined, controls);
@@ -654,6 +657,12 @@ export function createStarwakeFight(sim, foe, io) {
       if (m.elapsed >= SPEAKS) once('comes', SAYS);
       if (m.elapsed >= SPEAKS && gun.main === null && gun.next === null && s.change === 'none') { pick(); arm(); s.nextAt = FIRES + CHANGE.every - CHANGE.comes / 2; }
       if (m.beaten === null) {
+        if (foe.stun > 0 && (great.mode === 'sign' || great.mode === 'goes')) { // stunned: a dash is broken off, one of the last three begun again
+          if (great.pass === null) great.end(m.elapsed, 5);
+          else great.begin(great.pass);
+          foe.lifts = great.lifts;
+          great.beside(f);
+        }
         if (m.elapsed >= SPEAKS) stepUnderWay(dt);
         stepStaying(foe.dmg.staying, dt);
         if (you.alive && !m.done && s.burnt > 0) {

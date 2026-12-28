@@ -1,6 +1,7 @@
 // What the Starwake answers in the last duel with your own abilities (the boss design, "Its answers"): each to one thing you
 // do, each with its own countdown, and one gap for all. An answer is a row here: `sees(it)` whether you have done it, by what
-// a pilot could see; `does(it)` what it does then, false if it cannot; `after` till it may again; `under`, not before its hull is down to so much.
+// a pilot could see; `does(it)` what it does then, false if it cannot; `after` till it may again; `under`, not
+// before its hull is down to so much (the cloak alone: this duel has no jump for the others to wait for).
 export const GAP = 6;
 
 export const ANSWERS = Object.freeze([
@@ -14,7 +15,7 @@ export const ANSWERS = Object.freeze([
   Object.freeze({ id: 'beamsurge', after: 25, under: 1, sees: (it) => it.faced >= SURGE.faced, does: (it) => it.surge() }),
 ]);
 /** Its cloak: at so much of its hull lost within `within` seconds, for `lasts`. */
-export const CLOAKS = Object.freeze({ at: 0.05, within: 3, lasts: 3.5 });
+export const CLOAKS = Object.freeze({ at: 0.035, within: 3, lasts: 3.5 });
 /** Its blink: a volley of `harm` at the least, `soon` seconds from it. It leaps so far `aside`, across your nose, toward the flank of yours it is nearer. */
 export const BLINKS = Object.freeze({ soon: 0.3, harm: 30, aside: 85 });
 

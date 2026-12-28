@@ -3496,7 +3496,7 @@ export function createSim({
   function stepConsumables(controls, dt) {
     player.overcharge = Math.max(0, player.overcharge - dt);
     sim.scan = Math.max(0, sim.scan - dt);
-    if (!player.alive) return;
+    if (!player.alive || (starFight && sim.mission.done)) return;
     if (controls.nextConsumable) player.pick = nextPick(player.consumables, player.pick);
     if (!controls.useConsumable) return;
     const c = player.consumables[player.pick];
@@ -11271,6 +11271,9 @@ export function createSim({
       spend() {
         sim.projectiles.forEachActive((b) => { if (b.owner === 'enemy') sim.projectiles.kill(b); });
         sim.ordnance.forEachActive((o) => { if (o.owner === 'enemy') sim.ordnance.kill(o); });
+        endModules(); // and nothing of yours goes on firing
+        if (player.ability?.active > 0) endAbility();
+        if (player.ability) player.ability.strike = null;
       },
       flares: () => throwFlares(foe, flares, FLARE_COUNT) > 0,
       leap: (to) => leap(foe, to),
