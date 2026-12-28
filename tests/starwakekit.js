@@ -237,7 +237,7 @@ function blowsOn(sim) {
       const seen = new Set(near.filter(([s, serial]) => !s.active || s.serial !== serial).map(([, , what]) => what));
       for (const ev of events) {
         if (ev.type === 'burst' && ev.kind === 'star') seen.add('a star');
-        if (ev.type === 'starwakeRam') seen.add(star.road.again.mode === 'commits' ? 'the violet light' : star.great.pass === null ? 'its dash' : 'the last pass');
+        if (ev.type === 'starwakeRam') seen.add(star.road.stars.kind === 'opens' ? 'the window' : star.road.again.mode === 'commits' ? 'the violet light' : star.great.pass === null ? 'its dash' : 'the last pass');
         if (ev.type === 'arcBurst') seen.add('arc burst');
         if (ev.type === 'emp' && ev.owner === 'enemy') seen.add('EMP');
         if (ev.type === 'beam' && ev.owner !== 'player') seen.add('lance');

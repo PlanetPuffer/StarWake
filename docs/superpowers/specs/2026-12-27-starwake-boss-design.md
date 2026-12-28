@@ -851,7 +851,7 @@ The rest came in its second part, below.
 
 ### The duel, step 2, the window
 
-The constellation's third ending. `src/sim/starwakewindow.js` the window and what each boss fires, `starwakestars.js` the wheel; `src/render/starwakewindow.js` how it looks; `src/audio/roadear.js` when it and the violet chaser are heard. `tests/starwakekit.js` (`WINDOW_WAYS`) has the way out of each, which the scripted hands fly too.
+The constellation's third ending. `src/sim/starwakewindow.js` the window and what each boss fires, `starwakestars.js` the wheel; `src/render/starwakewindow.js` how it looks; `src/audio/roadear.js` when it and the violet chaser are heard. `tests/starwakekit.js` (`WINDOW_WAYS`) has the way the scripted hands fly out of each; their Maelstrom one is poor at a late start, so `tests/starwakewindow.test.js` has its own swerve for that.
 
 **Rulings.**
 - *Two of the three* come in each duel, by its seed, in turn, and both in round 5, which no longer repeats the bursts and the charge.

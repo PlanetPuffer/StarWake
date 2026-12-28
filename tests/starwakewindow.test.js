@@ -26,7 +26,7 @@ const answer = (at, boss, ship) => (sim) => {
   const { window: w } = at.star.road.stars;
   if (boss === 'maelstrom') {
     const since = w.since - LINES.every - LATE;
-    if (!w.on || since < 0 || w.burning > LINES.burns) return { throttle: 0.6 };
+    if (!w.on || since < 0 || w.burning > LINES.burns) return {};
     const on = w.at.clone().sub(sim.player.flight.position).normalize();
     if (since < 0.4) on.addScaledVector(new Vector3(1, 0, 0).applyQuaternion(w.facing), 1.4).normalize();
     return { aimDir: on, throttle: -0.5 };

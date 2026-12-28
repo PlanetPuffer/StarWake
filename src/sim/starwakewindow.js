@@ -30,7 +30,7 @@ const _d = new Vector3(), _m = new Matrix4(), _was = new Vector3();
 
 /**
  * `{ boss (null: none), t (s since it opened, below 0 while it is a wheel), at, facing (a turn: its +Z to you, +X to your right), side (1 or -1: which way the Dreadnought's bow is, along +X), front, lines, shells }`.
- * `begin(boss, you, side)`; `opens()` the wheel has closed; `step(dt, you, radius, seen, tell)`: `tell` `{ warns(boss, lasts, lot), fires(boss, k), bursts(at), burns(share) }`, `strikes(share)` a blow and `burns(share)` what goes on burning, of a stock hull.
+ * `begin(boss, you, side)`; `opens()` the wheel has closed; `step(dt, you, radius, seen, tell)`: `tell` `{ warns(boss, lasts, lot), fires(boss, k), bursts(at), strikes(share), burns(share) }`; `strikes` a blow and `burns` what goes on burning, each a share of a stock hull.
  */
 export function createWindow() {
   const lines = Array.from({ length: LINES.across * LINES.high }, () => new Vector3()), way = new Vector3(), mark = new Vector3(), right = new Vector3(), up = new Vector3(), out = new Vector3();
