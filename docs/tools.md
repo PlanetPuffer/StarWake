@@ -75,6 +75,8 @@ whole. Each tool's own header says more.
   stage: how long each lasts, what it takes of you, how often each attack came, landed and what it took; `--dodge`: hands that take the way out of what they see (see that file).
 - `node tests/tools/gatefights.mjs [--seeds 48] [--stages 1,2,3] ...`: many of the Gate's fights (gatefight's), flown on GitHub on the branch as pushed and put together by stage and attack, for the last boss's bands; `--sum <files>`
   adds up what was flown already.
+- `node tests/tools/gateshots.mjs [--ship wayfarer,mattock] [--stages 3,4] [--hands good] [--seeds n]`: what becomes of every shot fired at the Gate, the last boss: what it hit, or whether its mark had moved on, was out of
+  reach or a hole; the share of the time it is in reach, and how much its mending gives back. For a ship that is too slow to win.
 - `node tests/tools/gatesigns.mjs [--stages 1,2,3] [--hands good] [--seeds n]`: how much of the shape of each of the Gate's signs is on the screen as it lights and through it, and from how far off, for a change to where the last boss's
   attacks begin.
 - `node tests/tools/gateways.mjs <attack> [--late s] [--ships a,b|all] [--stage n] [--boost] [--form hollow|filled]`: one attack of the Gate's at every stock ship from every side: who
@@ -120,7 +122,7 @@ whole. Each tool's own header says more.
 - `node tests/tools/flightfight.mjs [--sizes 1,2,3,4,5] [--sectors 5,8,12] [--wings 0,3] [--sworn]`, `--log`, `--meet [--runs n]`: how
   a rival flight fights, a transcript of one, and how often runs meet one (see that file).
 - `node tests/tools/starwakefight.mjs [--hands weak,average,good,straight,far] [--each ships|guns|seconds] [--level 1-5] [--seeds N] [--saves] [--time 120]`: the last duel, the Starwake against you
-  (`src/sim/starwakefight.js`): how many fights each hand wins, how long they last, how often and why it boosts, what it answers with and what its guns take; `--saves`, how much its answers save it. For a change to it.
+  (`src/sim/starwakefight.js`): how many fights each hand wins, how long they last, how often and why it boosts, what it answers with and what its guns take; `--saves`, how much its answers save it. It says too in which round of the end of the road the lost were lost, and how long that half took. For a change to it.
 - `node tests/tools/watchduel.mjs [--hands weak,average,good] [--sectors 8] [--each ships|guns] [--level 1-5] [--gun 1-5] [--seeds N]`: the story's duel with the old guard (`src/sim/lastwatch.js`): how many fights a weak,
   an average and a good hand win, how long they last and what he lands, by sector, ship or gun (`tests/watchduel.test.js` holds the terms). For a change to him.
 - `node tests/tools/duelfight.mjs [--n 24] [--side s] [--hands good|average|weak] [--roster 0-3] [--from 1] [--sworn]`, `--log
@@ -305,7 +307,8 @@ whole. Each tool's own header says more.
   attacked, the elder, 58 s. `npm run shot -- forest` (`VIEWS=mid,sun BIOMES=rocky HIGH_ONLY=1`): it from three heights and more, High and Low.
 - `npm run film -- gas-giant <out folder>`: over the gas giant's sea of cloud, between its works, at boost, into the cloud and out, 46 s.
 - `npm run film -- gate-attacks <out folder>`: the Gate's first seven attacks, each from aside with what is safe marked, then from the pilot's seat, and a hit, 52 s.
-- `npm run film -- last-boss <out folder>`: the Gate, the story's last boss: its five shapes, the changes between them at twice their speed, the wall and both barrels, 34 s. `npm run shot -- last-boss --gpu --sheet`: each stage
+- `npm run film -- gate-heart <out folder>`: the Gate's last two stages as a pilot fights them, its two changes and its end. `npm run gpuframe -- --scenes gategeysers,gatemills,gateflower,gatewhole` times its fires.
+- `npm run film -- last-boss <out folder>`: the Gate, the story's last boss: its five shapes, the changes between them (the first two at twice their speed), the wall and both barrels, 34 s. `npm run shot -- last-boss --gpu --sheet`: each stage
   as its design is drawn, its gaps closing, far off, and its great fires.
 - `npm run film -- rival-cruisers <out folder>`: a navy's cruiser at the head of a wave, the Bombard then the Vigil, 56 s (each alone: `bombard-wave`, `vigil-wave`).
 - `node tests/tools/surfacefight.mjs [--hands weak,average,good] [--biomes ...] [--sectors 5,8,12] [--seeds 12] [--from 1] [--held rival1] [--wing] [--straight] [--airfield none|first|last|comes] [--rows] [--read <file>] [--against <file>] [--by]`:

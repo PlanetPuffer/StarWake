@@ -304,6 +304,13 @@ const DUEL = `if (!sw.jumpToSector(9, { planet: false, twist: null, battle: null
   sw.settleJump();
   sw.sim.invincible = true;
   for (let i = 0; i < 24 * 30; i++) { const f = sw.sim.player.flight; f.throttle = 0.5; f.quaternion.setFromUnitVectors(f.position.clone().set(0, 0, -1), sw.sim.starwake.foe.flight.position.clone().sub(f.position).normalize()); sw.aim.reset(f.quaternion); sw.advance(1 / 30); }`;
+/** The end of the road (src/sim/starwakerounds.js) with all of it at once: the trail of a whole round, your violet self beside it, and `what` begun and `t` s on, before you. */
+const ROUND = (what, k, t) => `${DUEL}
+  { const { sim } = sw, star = sim.starwake, { road, foe } = star, f = sim.player.flight; foe.dmg.hull = 0.45 * foe.dmg.hullMax; sim.invincible = true;
+    const on = (s) => { for (let i = 0; i < s * 60; i++) { f.throttle = 0.5; f.quaternion.setFromUnitVectors(f.position.clone().set(0, 0, -1), foe.flight.position.clone().sub(f.position).normalize()); sw.advance(1 / 60); } };
+    on(1); const { step } = road; road.step = () => null; on(50); Object.assign(road.again, { mode: 'gathers', t: 0, chase: 2 }); on(2.2); if (!road.twin) throw new Error('no violet ship');
+    road.round = ${k}; road.breath.end(); road.stars.end(); const n = f.position.clone().set(0, 0, -1).applyQuaternion(f.quaternion), q = f.quaternion.clone(); foe.flight.position.copy(f.position).addScaledVector(n, 130); road.begin('${what}', f);
+    for (let i = 0; i < ${t} * 60; i++) { f.throttle = 0.5; f.quaternion.copy(q); road.twin.flight.position.copy(f.position).addScaledVector(n, 60); sw.advance(1 / 60); } if (!(road.breath.busy || road.stars.busy || road.warm.on)) throw new Error('over'); road.step = step; }`;
 /** Page code: the same at the last pass's third dash, a light on each side of it, close; and on the road out in it, the beacons lit. */
 const LAST_PASS = `${DUEL}
   { const { great, foe } = sw.sim.starwake; foe.dmg.hull = 0.04 * foe.dmg.hullMax;
@@ -412,6 +419,8 @@ export const SCENES = {
   wound: WOUND(false), // the living hull with its wound half shut and its drones at it
   woundwhole: WOUND(true),
   starwakeduel: DUEL, // the Starwake against you alone, close, its wake burning round you
+  starwakebreath: ROUND('breath', 4, 3.1), // the end of its road: the trail of a whole round, your violet self, its last breath hanging inside a constellation, its lines burning
+  starwakewarm: ROUND('warm', 1, 5), // …and the cold closed in, you in the warmth about it
   starwakelast: LAST_PASS, // its last pass, a light on each side of it
   starwakeroad: ROAD, // you in it, the road's beacons lit
   standoff: STANDOFF(false), // the story's two warships, both close to firing, from the gap between them
@@ -598,6 +607,10 @@ export const SCENES = {
   gatewheel: LASTBOSS(3, [500, 300, -900], { fire: 'wheel', t: 2.4 }), // …stage 3's own: the cartwheel about to go by, the rope from within, and its three cuts over the screen
   gaterope: LASTBOSS(3, [100, 60, -1100], { fire: 'rope', t: 4 }),
   gatecuts: LASTBOSS(3, [60, 420, 500], { fire: ['cut', 'cut', 'cut'], t: [2.5, 2.8, 3.1], look: [0, 100, -400] }),
+  gategeysers: LASTBOSS(4, [430, -330, -330], { fire: 'geysers', t: 3.4, look: [400, 300, -230] }), // …stages 4 and 5's: low among its pillars, between its millstones, under its petals, and as its ring bursts before you
+  gatemills: LASTBOSS(4, [350, 200, -560], { fire: 'mill', t: 3.6, look: [0, 0, -100] }),
+  gateflower: LASTBOSS(5, [380, -300, -560], { fire: 'petals', t: 3.6 }),
+  gatewhole: LASTBOSS(5, [330, -120, -1000], { fire: 'whole', t: 7.9 }),
   gatefilled: LASTBOSS(2, [380, 90, -900], { fire: 'filled', t: 3.4, look: [0, 40, -200] }),
   devilfishguns: `${BOSS('devilfish', 330)} { // all fourteen of its guns lit, their glows between you and it
     const { ai } = sw.sim.boss; ai.rest = Infinity; ai.act = { what: 'cross', who: sw.sim.player, mode: 'tell', t: 0.7, side: 1, ghost: null, goes: 1 }; sw.advance(0.05); if (ai.lit.ports.some((k) => k < 0.5)) throw new Error('its guns are not lit'); }`,

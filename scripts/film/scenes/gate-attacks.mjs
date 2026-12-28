@@ -25,15 +25,15 @@ function hold() {
 const inside = () => { const to = put(SAFE.hollow(act.fire.t + 0.5, inFire(act.fire, f.position)).at).sub(f.position); return to.divideScalar(Math.max(50, to.length())); };
 /**
  * You a frame on: from second `from` of its fire (never: null) till second `till` its way out, boosting with `boost`, `lean` of the way turned to it, so that it
- * stays on the screen; before and after, turned to `more.faces()`, or to it (after `till` it holds still).
+ * stays on the screen; before and after, turned to `more.faces()` (`always`: before it is lit, too), or to it (after `till` it holds still).
  */
 function fly(what, more, ease = 1) {
   const { from = 0.5, till = Infinity, lean = 0, boost = false } = more;
   hold();
-  const lit = act?.fire && b.ai.fire.includes(act.fire), on = lit && from !== null && act.fire.t > from && act.fire.t < till, at = lit && more.faces ? more.faces() : b.flight.position;
+  const lit = act?.fire && b.ai.fire.includes(act.fire), on = lit && from !== null && act.fire.t > from && act.fire.t < till, at = (lit || more.always) && more.faces ? more.faces() : b.flight.position;
   way = !on ? null : act.fire.kind === 'hollow' ? inside() : WAYS_OUT[what](sim, b, act);
   if (way && way.length() <= 0.3) way = null;
-  if (way) steer(way.clone().normalize().addScaledVector(b.flight.position.clone().sub(f.position).normalize(), lean).multiplyScalar(300).add(f.position), 0.12 * ease); else steer(at, 0.07 * ease);
+  if (way) steer(way.clone().normalize().addScaledVector(at.clone().sub(f.position).normalize(), lean).multiplyScalar(300).add(f.position), 0.12 * ease); else steer(at, 0.07 * ease);
   f.throttle = way ? 1 : act?.fire && act.fire.t >= till ? 0 : 0.35;
   sw.input.fire = !way && from === null;
   key('Space', way !== null && boost);
@@ -51,6 +51,8 @@ function meet(what, stage, more) {
   for (const o of all.slice(i + 1, i + 4)) o.visible = false; // …nor any of the sector's hulks
   for (const e of [b, ...b.parts]) e.arrival = 0;
   if (stage > 1) sim.wearGate(stage, true);
+  if (what === 'whole') b.ai.whole = 'due'; // (as at its last quarter)
+  b.ai.threw = Infinity; // (it may throw a ship at once)
   point(b.flight.position);
   b.flight.quaternion.copy(f.quaternion).multiply(f.quaternion.clone().set(0, 1, 0, 0));
   f.velocity.copy(nose()).multiplyScalar(40);

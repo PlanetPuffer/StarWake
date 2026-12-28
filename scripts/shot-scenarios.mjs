@@ -131,7 +131,7 @@ const LAST_BOSS = (stage) => `(() => {
       sw.advance(1 / steps);
     }
   };
-  boss.ai.fly.hold = { way: new V(0, 0, 1), face: new V(0, 0, 1), pace: 0, spin: 0 }; boss.ai.wheels = 0;
+  boss.ai.fly.hold = { way: new V(0, 0, 1), face: new V(0, 0, 1), pace: 0, spin: 0 }; boss.ai.wheels = boss.ai.spins = 0;
   /** Seen from \`eye\` toward \`look\` of the stage. */
   const see = (eye, look, fov, yaw, spin) => {
     const cam = sw.gfx.camera;

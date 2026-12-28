@@ -1,5 +1,5 @@
 // The Gate, the last boss (docs/superpowers/specs/2026-12-27-starwake-boss-design.md): its five shapes and the changes between them, each
-// change filmed at twice its speed, then the first of its great fires: the wall, and the barrel hollow and filled, from your seat.
+// long one filmed at twice its speed, then the first of its great fires: the wall, and the barrel hollow and filled, from your seat.
 //
 //   npm run film -- last-boss <out>
 import { boss, f, inShip, point, sim, slow, sw, v } from '../kit.js';
@@ -33,9 +33,9 @@ function meet(stage, { far = 1700, right = 480, up = 420, spin = 0.12, turn = 0.
 /** You, `side` and `up` units a second of your own, from second `from` to `to`. */
 const drift = (side, up, from, to) => () => { if (t > from && t < to) f.position.add(v(side / 60, up / 60, 0).applyQuaternion(f.quaternion)); };
 const stay = (moves) => () => { t += 1 / 60; moves?.(); f.velocity.set(0, 0, 0); point(at); };
-/** Its change out of stage `from`, half way through its second second when the scene opens; seen from where you are. */
-const change = (from, words, { far, right, up, seconds = 4.6, fov = 55 } = {}) => ({
-  words, seconds, rigid: true, fov, set: () => { meet(from, { far, right, up }); sim.wearGate(from + 1); sw.advance(0.8); slow(2); },
+/** Its change out of stage `from`, half way through its second second when the scene opens, `quick` times as fast as it is; seen from where you are. */
+const change = (from, words, { far, right, up, seconds = 4.6, fov = 55, quick = 2 } = {}) => ({
+  words, seconds, rigid: true, fov, set: () => { meet(from, { far, right, up }); sim.wearGate(from + 1); sw.advance(0.4 * quick); slow(quick); },
   fly: stay(drift(40, 0, 0, 9)), eye: () => f.position.clone().add(v(0, 14, 0)), at: () => at,
 });
 /** Its fire `kind` from your seat, `x`, `y` off its middle and `far` out, from second `t0` of it; `moves` you as it goes. */
@@ -48,8 +48,8 @@ export const SCENES = {
   asleep: { words: 'THE GATE, asleep: three warships under its plates', seconds: 3.2, rigid: true, fov: 55, set: () => meet(1, { far: 1700 }), fly: stay(drift(40, 0, 0, 9)), eye: () => f.position.clone().add(v(0, 14, 0)), at: () => at },
   wakes: change(1, 'It wakes: the door opens, and its warships slide out'),
   unfolds: change(2, 'It unfolds', { far: 2100 }),
-  breaks: change(3, 'It breaks into two wheels', { far: 2300, right: 700, seconds: 5, fov: 66 }),
-  heart: change(4, 'The ring dies. The heart grows its own armour', { far: 1250, right: 300, up: 260, seconds: 5 }),
+  breaks: change(3, 'It breaks into two wheels', { far: 2300, right: 700, seconds: 4.4, fov: 66, quick: 1 }),
+  heart: change(4, 'The ring dies. The heart grows its own armour', { far: 1250, right: 300, up: 260, seconds: 4.6, quick: 1 }),
   wall: fire('wall', 1, 'THE WALL: one slice of it stays open', 3.8, { x: 60, y: 60, far: 1500, t0: 1.2 }),
   hollow: fire('hollow', 2, 'THE BARREL, hollow: stay inside', 3.4, { x: 40, y: 20, far: 1350, t0: 0.6 }),
   filled: fire('filled', 2, 'Then filled: get out', 3.9, { x: 60, y: 40, far: 1300, t0: 0.6, moves: drift(330, 60, 0.4, 1.9) }),

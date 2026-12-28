@@ -3,7 +3,7 @@
 // them for one fire, a sheet thins out within NEAR of the eye, and nothing is made once it stands. A fire is lit by naming it in
 // the Gate's `ai.fire`. Its sparks, and the light where it comes from, are one more draw for all of them.
 import * as THREE from 'three';
-import { CUT, FIRE, RIVERS, SHEETS, WAR_DEEP, barrelMid, barrelReach, cutArm, ropeAt, slotAt } from '../sim/gateshapes.js';
+import { CUT, FIRE, NOWHERE, RIVERS, SHEETS, WAR_DEEP, barrelMid, barrelReach, cutArm, inGap, petalLine, petalsAt, millAt, pillarAt, ropeAt, slotAt, wholeAt } from '../sim/gateshapes.js';
 import { createRng } from '../core/rng.js';
 import { clamp, ease } from '../gen/warships/gate/rig.js';
 import { glowTexture } from './textures.js';
@@ -12,7 +12,7 @@ const NEAR = 60;        // a sheet is seen through this near to the eye
 const SIZE = 256;       // the noise's width in pixels
 const AT_ONCE = 2;      // fires of one kind burning at once, at most…
 const CUTS = 3;         // …but for its cuts, which stand together
-const HUES = Object.freeze({ wall: 0xff6a26, arms: 0x62e63c, lid: 0xff6a26, face: 0xff6a26, war: 0xff7a2a, slot: 0xff5a22, hollow: 0x62e63c, filled: 0xff6a26, wheel: 0xff6a26, rope: 0x62e63c, cut: 0xff8a30 }); // green: you may be inside; orange: you may not
+const HUES = Object.freeze({ wall: 0xff6a26, arms: 0x62e63c, lid: 0xff6a26, face: 0xff6a26, war: 0xff7a2a, slot: 0xff5a22, hollow: 0x62e63c, filled: 0xff6a26, wheel: 0xff6a26, rope: 0x62e63c, cut: 0xff8a30, ship: 0x58a8ff, mill: 0xff6a26, geysers: 0xff6a26, lane: 0xffc890, whole: 0xffa840 }); // green: you may be inside; orange: you may not
 
 /** A noise that repeats, 0 to 1, in two grains: red the slow one, green the fine. */
 function grain() {
@@ -52,12 +52,12 @@ void main() {
 
 /** The sheet `spec` of gateshapes.js, to be laid. */
 function sheetOf(spec, map, hue) {
-  const { cols, rows, core, strip, lay } = spec, n = cols * rows, place = new Float32Array(n * 3), out = new Float32Array(n * 3), heat = new Float32Array(n), flow = new Float32Array(n * 2), index = [];
+  const { cols, rows, core, strip, front = false, lay } = spec, n = cols * rows, place = new Float32Array(n * 3), out = new Float32Array(n * 3), heat = new Float32Array(n), flow = new Float32Array(n * 2), index = [];
   for (let r = 0; r + 1 < rows; r++) for (let c = 0; c + 1 < cols; c++) { if (strip && c % strip === strip - 1) continue; const a = r * cols + c; index.push(a, a + cols, a + 1, a + 1, a + cols, a + cols + 1); }
   const geometry = new THREE.BufferGeometry(), live = (a, w) => new THREE.BufferAttribute(a, w).setUsage(THREE.DynamicDrawUsage), at = { position: live(place, 3), normal: live(out, 3), heat: live(heat, 1), flow: live(flow, 2) };
   for (const k in at) geometry.setAttribute(k, at[k]);
   geometry.setIndex(index);
-  const material = new THREE.ShaderMaterial({ uniforms: { map: { value: map }, hue: { value: new THREE.Color(hue) }, time: { value: 0 }, core: { value: core } }, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: core ? THREE.FrontSide : THREE.DoubleSide, toneMapped: false });
+  const material = new THREE.ShaderMaterial({ uniforms: { map: { value: map }, hue: { value: new THREE.Color(hue) }, time: { value: 0 }, core: { value: core } }, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: core || front ? THREE.FrontSide : THREE.DoubleSide, toneMapped: false });
   const mesh = new THREE.Mesh(geometry, material), p = [0, 0, 0, 0, 0, 0];
   Object.assign(mesh, { frustumCulled: false, visible: false, matrixAutoUpdate: true, renderOrder: 3 });
   return {
@@ -149,6 +149,44 @@ const SPARKS = {
       put(_c.x, _c.y, _c.z, far ? 9 : 6, ORANGE, 3 * clamp(g * 2.2 - Math.abs(v - 0.53) * 2.2));
     }
     if (t > f.warns) strewn(put, SHEETS.cut[0], t, 120, 0.05, 40, GOLD, 2.6);
+  },
+  ship(put, t, { long, ends }) { // two lines of light where she will come, running the way she will
+    const g = clamp(t / 0.4) * (ends === undefined ? 1 - ease((t - FIRE.ship.warns - 0.6) / 0.5) : 0);
+    if (g > 0) for (let i = 0; i < 96; i++) { const v = ((i >> 1) / 48 + t * 0.6) % 1; put(i % 2 ? 135 : -135, 0, -v * (long + 500), 8, ICE, 2.4 * g * (1 - 0.5 * v)); }
+  },
+  mill(put, t, fire) { // sparks off both its faces; as they clap, a flash all round, and what is thrown out from it
+    const f = FIRE.mill, m = millAt(t, fire.wide ?? 1400, _s), hit = t - f.warns - f.shuts;
+    if (!m.shut) { for (const s of SHEETS.mill) strewn(put, s, t, 110, 0.4, 70, GOLD, 2.6 * m.lit, fire); return; }
+    for (let i = 0; i < 14; i++) { const a = (i / 14) * 2 * Math.PI + chance(i, 1), age = hit - 0.02 * i; if (age > 0) put(Math.cos(a) * (430 + 180 * chance(i, 2)), Math.sin(a) * (430 + 180 * chance(i, 2)), -f.meet / 2, 90 + 520 * Math.min(0.5, age), i % 3 ? ORANGE : WHITE, 1.1 * Math.exp(-age * 5)); }
+    strewn(put, SHEETS.mill[0], t, 200, 0.5, 120, GOLD, 3, fire);
+  },
+  geysers(put, t, { pillars, laid }) { // each plate glows before it goes, a thread of sparks up from it as high as the fire will stand; and then what the fire throws up
+    const f = FIRE.geysers;
+    for (let k = 0; k < laid; k++) {
+      const s = pillarAt(k, t, _s), x = pillars[2 * k], y = pillars[2 * k + 1], g = clamp((s.age + f.shows) / 0.35) * (s.age < 0 ? 1 : s.lit);
+      if (x >= NOWHERE || g <= 0) continue;
+      put(x, y, -f.from - 12, 60 + 70 * clamp(1 + s.age), ORANGE, 1.3 * g);
+      put(x, y, -f.from - 14, 34, WHITE, 0.8 * g * clamp(1.4 + s.age));
+      if (s.age < 0) { for (let i = 0; i < 16; i++) { const v = (i / 16 + t * 0.8) % 1; put(x, y, -f.from - f.high * v, 7, GOLD, 2.6 * g * (1 - 0.6 * v)); } continue; }
+      for (let i = 0; i < 20; i++) { const v = (chance(i, k) + t * 1.3) % 1, w = 150 * v; put(x + (chance(i, k + 20) - 0.5) * w, y + (chance(i, k + 40) - 0.5) * w, -f.from - f.high * s.tall * 1.12 * v, 5 * (1 - v) + 1.5, GOLD, 2.6 * s.lit); }
+    }
+  },
+  lane(put, t, { long, far, ends, was }) { // what streams off its coat as it goes
+    if (t < FIRE.lane.warns) return;
+    const k = 1 - ease((t - (ends ?? Infinity)) / 0.35), quick = clamp((far - was) / 20);
+    for (let i = 0; i < 150; i++) { const a = chance(i, 1) * 2 * Math.PI, v = (chance(i, 2) + t * 2) % 1, r = FIRE.lane.half * (0.85 + 0.25 * chance(i, 3)); put(Math.cos(a) * r, Math.sin(a) * r, -Math.min(long, far) + 700 * v, 7 * (1 - v) + 2, i % 3 ? GOLD : ORANGE, 3 * k * (0.3 + 0.7 * quick) * (1 - v)); }
+  },
+  petals(put, t) { // six roots of light; then what falls from each as it comes down
+    const f = FIRE.petals, s = petalsAt(t, _s), g = clamp(t / f.warns) * (1 - ease((t - f.warns) / 0.8));
+    if (g > 0) for (let j = 0; j < 6; j++) { const a = j * Math.PI / 3 + f.turns * t; for (let i = 0; i < 12; i++) { const v = i / 12 * 0.42; petalLine(v, _m); put(Math.cos(a) * _m[0], Math.sin(a) * _m[0], -_m[1], (i ? 9 : 130), i ? GOLD : ORANGE, (i ? 2.4 * clamp(g * 1.6 - v) : 1.2 * g)); } }
+    if (s.lit > 0) for (const sheet of SHEETS.petals) strewn(put, sheet, t, 115, 0.3, 70, GOLD, 2.8);
+  },
+  whole(put, t, fire) { // two rings of light, where its ring will shut; and then what the burst throws out
+    const f = FIRE.whole, w = wholeAt(t, _s), g = clamp((t - 0.1) / 0.5) * (1 - ease((t - f.shut) / 0.4));
+    if (g > 0) for (const r of [f.ring - 120, f.ring + 210]) for (let i = 0; i < 150; i++) { const a = (i / 150 + t * 0.02) * 2 * Math.PI; if (!inGap(a, fire.gone, 0, 0)) put(Math.cos(a) * r, Math.sin(a) * r, 0, 11, ORANGE, 3 * g * (0.75 + 0.25 * Math.sin(t * 14))); }
+    if (t > f.shut && !w.burst) put(0, 0, -160, 300 + 700 * w.lit, GOLD, 1.3 * w.lit);
+    if (w.burst) { const age = t - f.bursts; put(0, 0, 0, 1900, WHITE, 1.3 * Math.exp(-age * 5)); put(0, 0, 0, 800, GOLD, 0.9 * Math.exp(-age * 1.3)); }
+    if (t > f.shut) strewn(put, SHEETS.whole[0], t, 260, 0.3, 110, GOLD, 3, fire);
   },
   slot(put, t) { // the bursts its floor and its ceiling are made of, each a place of its own, over and over
     const f = FIRE.slot, s = slotAt(t, _s), long = 0.62, k = 1 - ease((t - f.ends + 0.4) / 0.4), c = Math.cos(s.roll), q = Math.sin(s.roll), g = clamp(t / 0.4) * (1 - ease((t - f.warns - 0.2) / 0.3));

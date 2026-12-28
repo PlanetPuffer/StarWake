@@ -150,6 +150,7 @@ export function emitterGlow(ship, t) {
 const HOARD_SWELL = 0.15; // a scavenger with a full hoard is drawn this much bigger…
 const CHEW_HEAT = 0.12;   // …and its maw burns this much hotter for each thing chewed toward its next spit, up to…
 const CHEW_TOP = 4;       // …this many
+const VIOLET_JETS = new THREE.Color(0.75, 0.35, 1.6); // the jets of your violet self (sim/starwakeagain.js)
 const SPIT_FLARE = 0.9;   // in its spit's tell its maw flares up to this much hotter again (see spitTell)
 
 const _maw = new THREE.Vector3();
@@ -536,7 +537,7 @@ export function* buildActors(sim, root, shade = null) {
     else if (ship.role === 'organ') bankLevels(_omega.y, time, jets.targets, ship.ai.loud ? sim.time - ship.ai.sounded : Infinity); // its banks steady it, look only
     else jetLevels(ship.plan.thrusters, ship.radius, _omega, _push, jets.targets);
     easeLevels(jets.levels, jets.targets, dt);
-    thrusters.add(mesh, ship.plan.thrusters, jets.levels, ship.id, time);
+    thrusters.add(mesh, ship.plan.thrusters, jets.levels, ship.id, time, ship.violet ? VIOLET_JETS : undefined);
   }
   /**
    * Ship `entry`'s engine flames this frame (see flames.js): their length from its speed and how it changed over the
@@ -756,10 +757,12 @@ export function* buildActors(sim, root, shade = null) {
       case 'despawn': removeShip(ev.id); break;
       case 'bossWarning': wantBoss(ev.role); warships.want(ev.role, sim.curve ?? 1, ev.side); gate.want(ev.role); droneSwarm.want(ev.role, ev.side); break; // its hull is built while it is on its way
       case 'refit': refitShip(ev.id); break;
+      case 'starwakeAgain': if (ev.what === 'leaves') want(specOf(sim.starwake.road.plan), false); else if (ev.what !== 'aims') effects.violetSparks(ev.pos, true); break; // your violet self, made before it is due
+      case 'starwakeFalters': effects.debris(ev.pos, 10); effects.sparks(ev.pos, false, 'strong'); break;
       case 'starwakeNext': want(specOf(ev.plan), false); break; // the Starwake's next guns, made before they are due
       case 'starwakeBare': case 'starwakeArm': { const entry = ships.get(ev.id); if (entry) armsChange(entry, ev, sim.time); break; } // its old guns go in; the new come out
       case 'starwakeCloak': case 'starwakeSpent': case 'starwakeStops': case 'starwakeLight': case 'starwakeRam': effects.sparks(ev.pos, true, 'strong'); break;
-      case 'starwakeSears': effects.sparks(ev.pos, false); break;
+      case 'starwakeSears': case 'starwakeLoose': effects.sparks(ev.pos, false); break;
       case 'wingOut': case 'freighterSafe': case 'fleetOut': case 'pilotOut': case 'convoySafe': case 'courierJump': effects.warpFlash(ev.pos); break; // an ally leaves (a convoy freighter through its warp point), a beaten fleet's ship, or an intercept's courier jumps
       case 'arrived': // a ship in from hyperspace
         effects.arrivalFlash(ev.pos, ev.radius);
@@ -820,13 +823,18 @@ export function* buildActors(sim, root, shade = null) {
         }
         const dying = entry?.ship, host = dying?.mount?.host;
         if (entry?.whole && host && !host.alive) break; // it goes with its ship, whose own blasts these are
+        if (dying?.role === 'greatgate') { // it breaks open and stands: no fireball to hide that
+          gate.end(dying);
+          ordnance.shockwave(ev.pos, ev.size * 0.6 * SHOCK_REACH);
+          break;
+        }
         if (host?.role === 'greatgate') gate.lost(dying);
-        else if (dying?.role === 'greatgate') gate.end(dying);
         else if (entry?.whole) warships.lost(entry.ship);
         else if (entry) { // cut from its mesh before its despawn takes it away
           if (entry.ship.lander) landerLook.spill(entry, (drawn) => wreckage.spill(entry.ship, drawn, LOAD_PUFF));
           wreckage.break(entry, ev);
         }
+        if (dying?.violet) { effects.violetBreak(ev.pos, ev.size); break; } // your violet self (starwakeagain.js): no fireball, no smoke
         if (ev.torn) { // no fireball to hide the gun coming in (lash.js)
           effects.sparks(ev.pos, false, 'strong');
           effects.debris(ev.pos, ev.size * 0.4);
@@ -921,6 +929,7 @@ export function* buildActors(sim, root, shade = null) {
       case 'burst':
         if (ev.kind === 'acid') ordnance.acidBurst(ev.pos, ev.radius);
         else if (ev.kind === 'smoke') effects.smokeBurst(ev.pos);
+        else if (ev.kind === 'star') effects.sparks(ev.pos, false, 'strong'); // its fire is starwakeroad.js's: no ring, for it is often on you
         else if (ev.kind === 'rocket') rippleLands(effects, ev.pos); // a rack's, on the ground
         else if (ev.wall || (ev.kind === 'flak' && ev.by === (sim.walker ?? sim.diver ?? sim.fort)?.core.id)) { // (its gun may have been destroyed since it fired)
           ordnance.markedBurst(ev.pos, ev.radius, true);
@@ -1077,6 +1086,7 @@ export function* buildActors(sim, root, shade = null) {
         mesh.quaternion.slerpQuaternions(entry.prevQuat, ship.flight.quaternion, alpha);
         if (ship.pieces?.flight) limp(entry, dt);
         if (ship === sim.player || ship.wing) mesh.userData.setClung?.(ship.dmg.clung);
+        if (ship === sim.player && sim.starwake) mesh.userData.setHunted?.(sim.starwake.road.again.near);
         const sliding = arrive(entry, alpha);
         if (entry.jets) fireJets(entry, sliding, stepDt, dt, time);
         burn(entry, stepDt, dt);
@@ -1192,7 +1202,7 @@ export function* buildActors(sim, root, shade = null) {
       turrets.lod(camera, heightPx);
       landerShields?.sync(ships, sim.time, camera.position);
       droneSwarm.draw(camera, heightPx);
-      gate.draw(sim.time, late, camera, heightPx);
+      gate.draw(sim.time, late, camera, heightPx, sim.gateWreck);
       const p = sim.player, you = ships.get(p.id);
       carbine.update(dt, you && p.alive && p.primary.id === 'beamcarbine' ? p.primary : null, you?.mesh, p.radius);
       effects.update(dt, heightPx, camera);

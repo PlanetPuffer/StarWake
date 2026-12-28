@@ -60,7 +60,7 @@ Each is a new outline, so a pilot far off knows the stage without a word. Its hu
 | **4. Broken** | to 16% | The ring breaks into six arcs: two wheels of three, the horns' close round the shut door, the warships' outside it, turning against each other | The wheels lean over; the whole drifts and lunges | 1:45 |
 | **5. The heart** | to nothing | The arcs drift dead. The throat grows a coat of plates, throws its six petals wide for a star of blades, and its gold heart hangs bare on three arms | Small and quick, a fighter's turns; it lunges | 0:50 |
 
-**Between stages, a breath of ten seconds** while it changes: it fires nothing, and the change is a thing to watch. Its hull still takes harm. Each
+**Between stages, a breath** while it changes: ten seconds the first two times, some four the last two. It fires nothing, and the change is a thing to watch. Its hull still takes harm. Each
 change shakes one old lifeboat loose with its lamp lit; fly by it and it mends 10% of your hull. It waits 30 seconds, and nothing asks you to take it.
 
 **The whole:** 7:50 of stages, 40 seconds of breaths, 2:00 of duel and a few seconds to break open: **about 10 1/2 minutes, 12 at the most**. If it runs longer in
@@ -127,8 +127,8 @@ The hull's three rules, and no other boss has them.
 | **Keep them warm** | Kindness that harms: the lid, the barrel and the door close round you | Out under, or go on through |
 | **Leave nobody outside** | A horn or bow you shot off drifts for 6 s, lights its engines and flies home along a line drawn for all to see. Its dead ring comes home too, once, for Whole again. The horns that slash never leave it, and a ship it throws never comes back | Keep off the line, or shoot it: what dies on its way never comes back |
 
-**Mending never shuts a ship out.** Its hull comes back only after 8 s in which nobody has hit it (the Starwake's own rule), 0.3% a second, and
-never past the last stage's mark. So one hit in every 8 s, from any gun, holds all of it.
+**Mending never shuts a ship out.** Its hull comes back only after 8 s in which nobody has hit it (the Starwake's own rule), 0.3% a second, never while an attack has its
+body (who is in its fire is fighting it), and never past the last stage's mark. So one hit in every 8 s, from any gun, holds all of it.
 
 **Fair to every way of flying.** No part must go first, and the hull always takes harm, shut or open. A gap, an open sheath or the bare heart is quicker, never required.
 Nothing asks you to hide. It comes to you, so a short gun and a long one both get their turn.
@@ -535,7 +535,7 @@ Reached only by Tab+Right (again: its next stage) and by the shot, film and meas
 `ships.js` the shapes, near and far, `body.js` its hull and its 20 parts. `src/sim/`: `gatebody.js` stages, changes, gaps, mending and the dead ring; `gateflight.js` how it flies; `gatefight.js` its mind,
 empty but for its fires; `gateshapes.js` the fires' shapes, which the hits must read too. `src/render/`: `gateview.js`, `gatefire.js`.
 
-**Rulings.** Its role is `greatgate`, as `gate` is the way out of a sector. It has no seal at its marks (100, 86, 62, 38 and 16 in 100): it changes for ten seconds, and is hurt all the while. A hit on a part passes half
+**Rulings.** Its role is `greatgate`, as `gate` is the way out of a sector. It has no seal at its marks (step 3 has them as they are now): it changes for ten seconds into stages 2 and 3, some four into 4 and 5, and is hurt all the while. A hit on a part passes half
 (a hood's three quarters) to the hull; the eye and the heart never break; the eye passes 1.2 and the heart one and a half. A bow shot off takes its great guns with it, and they come back no sooner than it does. The dead ring takes none of the hull with it, and lies there as cover till the fight ends.
 
 **Its look** was held beside `design.jpg` and `attacks.jpg` from the same places (`npm run shot -- last-boss --gpu --sheet`; in motion `npm run film -- last-boss`). It is drawn in full to 3,500 off, so all across its sector
@@ -620,7 +620,7 @@ middle of its hole and is not touched, who is 0.9 s late is often caught by them
 
 **What overlaps, from stage 2.** What makes good hands work is more at once, not harder blows: no blow was raised.
 
-- *The next attack begins sooner:* no rest between two (0.4 s before), quicker into place (2.9 s in stage 2 and 1.6 in stage 3, before 3.9 and 2.5), and while what it let go still burns it takes sooner what it can begin from where it is. Never more than two at once, never a second from behind.
+- *The next attack begins sooner:* no rest between two (0.4 s before; step 3 gave stage 3 one again), quicker into place (2.9 s in stage 2 and 1.6 in stage 3, before 3.9 and 2.5), and while what it let go still burns it takes sooner what it can begin from where it is. Never more than two at once, never a second from behind.
   Most of its attacks go with its own body, so only the wall, the slot and the cuts can burn on beside the next: a sixth of its signs in stage 2 and a fifth in stage 3 light as another still burns.
 - *The door begins from as far off as whoever flies at it needs.* It used to wait for them at one distance, and one who flew straight at it kept it from ever coming.
 - *Its small guns fire on through its attacks* from stage 2, and stray 0.4 as far then. They hardly reach the hull, but they keep a shield from coming back.
@@ -654,6 +654,59 @@ So at least 13 of 24 reach stage 4 even in the two that find it hardest. Those t
 **How much of a sign is on the screen as it lights** (`gatesigns.mjs`, good hands, few of each, so rough): of the wall two thirds (66 to 70%) and of the door about half (48 to 64%); pinwheel 70, lid 34, hollow 58, filled 36, slot 35, old war 18, cartwheel, cuts and rope 34 to 37. **This is settled as it is.**
 A pilot is turned away from the Gate more than half the time, so no distance shows them the whole of it: begun 100 to 200 farther off and held back up to 1.2 s, the wall came to 79% and the door to 60, but stage 1 took 142 s in place of 88 and the attacks grew soft. What is off the screen is
 told by the arrow at its edge and the line in the comms, as for every other attack in the game.
+
+### Step 3: stages 4 and 5, both changes and its end
+
+**Files.** `src/sim/`: `gatebroken.js` (let go, the millstones, the geysers; its two wheels; the warships it has thrown) and `gateheart.js` (wreck to wreck, the flower, whole again; its last stand). Its dead ring, a thrown warship and its wreck are bodies of
+their own (`gatebody.js` `husk`, `throwArc`, `breakOpen`). Tests `gatebroken`, with `gatewaysout` and `gateseen` for all sixteen; film `gate-heart`.
+
+**Changed from the design, by measure or by look.**
+
+- *The changes into stages 4 and 5* are 3.6 and 4 s, not ten: moments, with nothing fired in them. An attack cut short by one eases out: its wheels, its door and its horns go on from where they are.
+- *Let go:* 1.6 s of sign, down two lines of blue lights. It throws the warship most before your eyes, so that you see her go. From 1,000 to 1,700 off, 35 s apart at the least.
+- *The millstones:* sign 2.4 s; the way out is the hole, or far out sideways. One who only flies on is 310 from their middle, 20 outside the hole.
+- *The geysers:* a plate glows 2.3 s before it goes, not half a second. Twelve pillars, five a second: on you, beside you, and farther along the way you go, before your eyes. One in them is hurt every 1.2 s at the most.
+- *Wreck to wreck:* sign 2.6 s for each leap. If nobody is to be had before a wreck within 4 s, it leaps from where it is. The second leap's sign is on whom that one is for, a squadmate too.
+- *The flower:* three gold petals and three crimson. It opens tilted to you, as it must to come down on you, so from the seat you see the near petals and not all six round it as the film drew them.
+- *Whole again:* sign 4.8 s, shut at 6.1, bursts at 7.4. It goes along with whoever flies on, in its plane too: before, the quickest ships outran the burst, a way out nobody was shown. Each ship it threw leaves a gap in the circle, the ring and the burst.
+  At its last quarter its hull stays shut till this is over, once.
+- *Its end:* small blasts round its rim, and no fireball of a boss's over it, which hid it as it opened. It stands (`sim.gateWreck`), and `{ type: 'greatgate', what: 'open' }` says when: the duel will begin from it.
+
+**Its numbers, by measure.** Hull 10,100 (was 3,300). Its stages begin at 100, 90, 61, 46 and 13 in 100 of it (were 100, 86, 62, 38 and 16). Between attacks it rests 1.6 s in stage 3, 0.3 s in stage 4 and 0.4 s in stage 5. The flower does 14 every half second in it, not 15 a second.
+
+**Why the slow and the short of reach could not finish it, and what was mended.** Traced shot by shot (`tests/tools/gateshots.mjs`), in stages 3 and 4, for three ships beside each other. Not the ships: faults of the Gate, and one of the hands that measured it.
+
+- *Its turning parts said they stood still.* Each told the world it goes as the Gate's middle goes, though its ring turns by up to 500 a second at a horn. The lead mark, the aim assist and the hands all led wrong: a third of all shots passed behind what they were for. Now each says how it goes.
+- *It stood off.* From stage 3 its attacks begin at 1,000 and more from its middle, most guns reach 420 to 460, and it began the next at once: 45 to 75% of the time nothing of it was in reach. Too far off for its next attack it flew round by its usual way; now it comes straight in. In stage 3 it comes by you between its attacks, for 1.6 s.
+- *It mended all that while.* Half of what the slow ships did came back. Now it mends nothing while an attack has its body: who is in its fire is fighting it. It still mends, after 8 s unhurt, as it gets into place and rests.
+- *A petal shot off its shut door left a hole that nothing could be hit through.* Now its eye is there, lit.
+- *Its hull shoved a ship along before it,* for seconds, out of the sector too, as it rolled over them in the cartwheel or drew off by them. Whoever it is at goes through it then, as whoever its fires hit did already.
+- *The hands* aimed at its middle once little else was left on it: a hole, 660 off, with its rim at 250. They aim at the ring now, as anyone would, and go for nothing else in the sector. Every ship was measured again.
+
+With its hull reached, it was three times as quick to kill, so it has more.
+
+**How hard it is now** (the scripted good hand alone, one ship at a time, all five stages; flown on GitHub at `ec4a7c1b5`, before main was merged in; 48 fights for the Wayfarer, 24 for each other ship; seconds are each stage's average among those who got through it, and minutes add 27.6 s for the changes):
+
+| Ship | Died | Stage 1 | 2 | 3 | 4 | 5 | Minutes |
+|---|---|---|---|---|---|---|---|
+| Wayfarer | 29% | 68 | 114 | 105 | 98 | 65 | 8.0 |
+| Interceptor | 33% | 50 | 100 | 56 | 96 | 45 | 6.3 |
+| Gunship | 33% | 66 | 96 | 106 | 84 | 68 | 7.5 |
+| Tendership | 42% | 69 | 112 | 142 | 92 | 64 | 8.4 |
+| Nightjar | 12% | 43 | 90 | 72 | 90 | 54 | 6.3 |
+| Mattock | 58% | 66 | 116 | 174 | 94 | 98 | 9.6 |
+| Switchblade | 62% | 76 | 130 | 114 | 129 | 52 | 8.8 |
+| Shepherd | 46% | 71 | 114 | 148 | 110 | 66 | 8.9 |
+| Ironclad | 21% | 50 | 62 | 50 | 72 | 44 | 5.1 |
+| Grafter | 50% | 73 | 130 | 120 | 108 | 58 | 8.6 |
+
+- Every ship got through stage 4 in all its fights, and every ship wins more than a third of them in a good hand.
+- The average hand died in 48 of 48, all in stages 2 to 4. A good hand with three wingmen died in 4 of 24.
+- A pilot far off, or one who does nothing, with three wingmen died in every fight (24 of 24 each).
+
+- In the first three stages the good hand alone died in 30 of 264 (11 in 100), inside the 5 to 15 asked ("How hard").
+
+*Ruled by the coordinating session:* this is where it stays. The older rule of thumb, no ship over 1.6 times the Wayfarer, gives way to "every ship wins over a third in a good hand": the Mattock and the Switchblade die about twice as often as the Wayfarer.
 
 ### The duel, step 1, first half: in open dark
 
@@ -716,3 +769,40 @@ Still only Tab+PgDn, the film and the measuring tool. `src/sim/starwakegreat.js`
 
 A win takes a good hand 3:15 to 4:30, the shortest of all these 2:57; a loss comes after some two minutes, with about half its hull left. Its hull refuses 39% of what the pulse lands (27% of the arcs, 46% at most, a Nightjar's). Its answers save it 8% (at a hull of 8,500), the cloak the most of that.
 **Asked and held:** the Wayfarer at 27 to 36; every gun between half and 1.6 times the middle one, 32; every ship at least half the Wayfarer. **Nearest the edge:** the rail and the Mattock, by a fight or two. Over 120 fights with the same hull the Wayfarer won 64 and the Mattock 37.
+
+### The duel, step 2, first part: the end of the road
+
+The last half of its hull, still only by Tab+PgDn. The first half is as it was. `src/sim/starwakerounds.js` the five rounds, `starwakebreath.js` Starfall, `starwakestars.js` the constellation, `starwakewarm.js`, `starwakeagain.js` the chases (the ship is `standTwin` in `world.js`), `trail.js` the wake that stays; `src/render/starwakeroad.js` and `starwakefrost.js` how they look.
+**Not in:** Communion (round 3 stands without it), the constellation's window (round 5 takes its bursts and its charge again meanwhile), the wreck, the jump, the Gate.
+
+**Rulings.**
+- *A slice that lasts* gets two others after its own list, then its breath again, never the same twice running. From round 3 the first of the two is the chases, if no violet ship flies.
+- *Its breath goes where you go* until its sign begins; from then the shell drifts on as you flew then. So whoever turns or changes speed is out, in every ship. A shell takes 30% at most.
+- *The constellation is cast,* star by star, from the ship to where you will be when its work comes, and is not flown out line by line. The fire along a line runs through you once.
+- *It answers nothing, changes no gun and fires nothing* while a breath hangs or a constellation gives its sign. In the cold it has its main gun alone, at half its pace; as the light hunts you it only answers nothing.
+- *Stay warm:* the cold closes in 4 s to 120 round it, stands 7 s, and takes 4% of your hull a second. The Starwake holds still for it, nearly, and faces you.
+- *The chases* keep the table's distances and gains, but are on you in 4.2, 3.4 and 2.7 s at the most, or a slow ship would wait. It takes aim 1.2 s before you, once.
+- *Your violet self* is a veteran's hand. It pays nothing and is no kill, since it can come again. The Starwake's wake burns it as it burns you, and shakes the missiles you send at it.
+- *How your violet self looks* (`src/render/starwakeviolet.js`): the hull of the ship you fly, in its violet paint and lit of itself, a halo no wider than it, and your way violet behind it: two draws. It gathers patch by patch as streaks of light run in. Real, it keeps the halo and a short violet trail, so that it reads as a ship 150 off. It breaks up in its own light, no wider than three ships, with no white flash and no smoke.
+- *From your seat* it is a violet arrow at the screen's edge, which blinks once it has taken aim, a violet mark on the radar however far off, and its light on your own ship's edges as it closes. You hear it leave you, and again as it takes aim.
+- *The constellation's stars* are the brightest things in the sky as they are laid, and thin as they pass your eye.
+- *At the last 4% of its hull* what is in the air is flown to its end before the last pass, which is up to 12 s (the cold); a chase under way is the last, and no violet ship comes of it. Its hull holds meanwhile.
+- *Its own smoke* is two fifths of a ship's: below half its hull it hid the ship.
+
+**Measured** (28 December; 60 fights a cell, as above). Wins of 60, the duel whole; chance alone moves a cell by some four.
+
+| Good hand, by main gun | Wins | | Good hand, by ship | Wins | | By hand | Wins |
+|---|---|---|---|---|---|---|---|
+| Acid sprayer | 44 | | Nightjar | 50 | | Good | 27 |
+| Scatter gun | 37 | | Interceptor | 40 | | Average | 5 |
+| Beam carbine | 34 | | Gunship | 34 | | Weak | 0 |
+| Needle gun | 30 | | Tendership | 30 | | Flying straight on | 0 |
+| Pulse blasters | 27 | | Wayfarer | 27 | | Hanging far off | 0 |
+| Arc caster | 20 | | Mattock | 11 | | | |
+| Mass driver | 19 | | | | | | |
+| Ricochet gun | 16 | | | | | | |
+| **Rail driver** | **11** | | | | | | |
+
+A win takes a good hand some 4:23 with the pulse (3:36 to 5:07 by gun), 2:31 of it on the road. The lost: 12 before the road, then 5, 2, 7, 4 and 3 in its five rounds. The violet ship flies in some six fights of ten and lasts 8 s.
+
+**Held:** the Wayfarer at 24 to 32, the average hand at 3 to 10, every ship at 6 or more. **Not held: no gun under 12.** The rail won 11 here, and over 240 fights 32, which is 8 of 60 (the pulse 27.5, the average hand 6). A hull of 9,000 gave it 9 and the pulse 32; 1.5 s between attacks 9.5, and 5 s 8. None of these mends it, so hull (9,500) and rest (3 s) stay as they were. It loses 42% of its fights before the road begins, the pulse 25%: its trouble lies in the first half.

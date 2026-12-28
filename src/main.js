@@ -565,6 +565,15 @@ function route(ev, cleared, arrivals) {
     case 'starwakeArm': audio.armsGear(heard(ev.pos, FULL)); break;
     case 'starwakeWinds': case 'starwakeDash': audio.boostTell(ev.lasts, heard(ev.pos, FULL)); break;
     case 'starwakeGoes': audio.boost(true, heard(ev.pos, FULL)); break;
+    case 'starwakeTurns': case 'starwakeJoins': audio.boostTell(ev.lasts, heard(ev.pos, FULL)); break; // the darts about you turn their points in; its stars are joined
+    case 'starwakeAgain': // your violet self: a sound of its own
+      if (ev.what === 'leaves') audio.phaseblink(); else if (ev.what === 'aims') audio.closeCall(); else if (ev.what === 'gathers') audio.overdrive(); else audio.uncloak();
+      break;
+    case 'starwakeFalters': audio.shieldTears(heard(ev.pos, FULL)); break;
+    case 'starwakeBreath': audio.torpedoRun(heard(ev.pos, FULL)); break;
+    case 'starwakeCasts': audio.mineArm(heard(ev.pos, FULL)); break;
+    case 'starwakeRuns': audio.beam(0, heard(ev.pos, FULL)); break;
+    case 'starwakeLoose': audio.seeker(0, heard(ev.pos, FULL)); break;
     case 'starwakeRam': audio.hitYou(true); break;
     case 'starwakeLight': audio.uncloak(); break;
     case 'starwakeClamp': if (ev.what === 'reaches') audio.boostTell(ev.lasts, heard(ev.pos, FULL)); else if (ev.what === 'holds') audio.hitYou(true); break;

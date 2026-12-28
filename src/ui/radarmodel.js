@@ -7,7 +7,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { MISSILE_FLAME } from '../render/ordnance.js';
 import { PICKUP_COLORS } from '../render/pickups.js';
-import { ALLY_COLOR } from '../gen/palettes.js';
+import { ALLY_COLOR, violetPalette } from '../gen/palettes.js';
 import { DOME_COLOR } from '../render/domes.js';
 import { bodily, riding, swarming } from '../sim/boss.js';
 import { leftAtTower } from '../sim/basefight.js';
@@ -27,6 +27,7 @@ const TICK_SLOPE = Math.tan((20 * Math.PI) / 180); // a blip more than 20° off 
 const TICK_FLOOR = 25;                              // …once it is this far off it, so a thing beside you can't flicker
 
 const MISSILE_COLOR = MISSILE_FLAME.getHex();
+const AFTER_YOU = violetPalette().glow; // your violet self's mark, while it is a light yet (sim/starwakeagain.js)
 const DROP_COLORS = Object.fromEntries(Object.entries(PICKUP_COLORS).map(([k, c]) => [k, c.getHex()]));
 
 /**
@@ -84,13 +85,14 @@ export function radarBlips(sim, me, incoming, out) {
   const courier = sim.courier?.alive ? sim.courier : null;
   if (courier && !add(courier.flight.position, 'diamond', courier.palette.glow, true)) return n;
   for (const { missile } of incoming) if (!add(missile.pos, 'homing', null, true)) return n;
+  if (sim.starwake?.road.again.hunting && !add(sim.starwake.road.again.position, 'dot', AFTER_YOU, true)) return n; // your violet self, a light yet
   for (const e of sim.enemies) {
     if (!e.alive || riding(e) || e.role === 'walkerknee' || e.role === 'walkergun' || e.role === 'divergun' || e.role === 'fortfan' || e.role === 'fortgun' || e === sim.boss || e === courier || (e.hidden && !scanning)) continue;
     const mark = markOf(e, sim);
     const left = leftAtTower(e, sim.time);
     const own = mark === null; // the boss's part or ship, or a ground target: in its flame (a dome's generator in the dome's colour)
     const shape = e.grounded ? 'square' : own ? 'dot' : mark.shape;
-    if (!add(e.flight.position, shape, own ? (powers(sim, e) ? DOME_COLOR : e.palette.glow) : mark.color, false, e.hidden, (!own && Boolean(e.kit)) || left, left || e === sim.aid?.warned?.ship)) return n;
+    if (!add(e.flight.position, shape, own ? (powers(sim, e) ? DOME_COLOR : e.palette.glow) : e.violet ? e.palette.glow : mark.color, false, e.hidden, (!own && Boolean(e.kit)) || left, left || e === sim.aid?.warned?.ship)) return n;
   }
   for (const w of sim.wing) {
     if (!w.alive || w.hidden) continue;
