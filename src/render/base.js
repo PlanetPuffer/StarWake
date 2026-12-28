@@ -167,11 +167,10 @@ export function* buildBase(gfx, clock) {
     for (const [name, part] of parts) {
       const key = JSON.stringify(part), had = pieces.get(name);
       if (had?.key === key) continue;
-      for (const m of had?.meshes ?? []) { object.remove(m); m.geometry.dispose(); }
       const site = drawPiece(name, part, bare);
       site.s.join(site.vines);
       site.s.join(site.glow);
-      changed.push([name, site.s]);
+      changed.push([name, site.s, had?.meshes ?? []]);
       pieces.set(name, { key, site: { ...site, s: null, glow: null, vines: null }, points: Float32Array.from(site.s.pos), meshes: [] });
       sinkRim(site);
       yield;
@@ -181,17 +180,19 @@ export function* buildBase(gfx, clock) {
     for (const { points } of pieces.values()) shade.add(points);
     yield;
     const sites = [...pieces.values()].map((p) => p.site), all = (what) => sites.flatMap((s) => s[what]);
-    for (const [name, soup] of changed) {
-      const p = pieces.get(name), soups = name === 'town' || name === 'yard' || name === 'fill' ? soup.quarters() : [soup]; // round the tower, only the side you face is drawn
+    for (const [name, soup, old] of changed) {
+      const p = pieces.get(name), made = [], soups = name === 'town' || name === 'yard' || name === 'fill' ? soup.quarters() : [soup]; // round the tower, only the side you face is drawn
       for (const part of soups) {
         if (part.pos.length === 0) continue;
-        const m = new THREE.Mesh(part.finish(0.5, shade.open), skin);
+        const m = new THREE.Mesh(yield* part.finishing(0.5, shade.open), skin);
         m.castShadow = m.receiveShadow = true;
         m.geometry.computeBoundingSphere();
-        p.meshes.push(m);
-        object.add(m);
+        made.push(m);
         yield;
       }
+      for (const m of old) { object.remove(m); m.geometry.dispose(); } // the old goes as the new comes: a fight draws between two steps
+      if (made.length) object.add(...made);
+      p.meshes = made;
     }
     const burns = all('burns'), sooty = JSON.stringify(burns);
     for (const [name, p] of pieces) if (sooty !== burnt || changed.some(([n]) => n === name)) for (const m of p.meshes) burn(m.geometry, burns);
@@ -242,7 +243,7 @@ export function* buildBase(gfx, clock) {
   });
 
   let under = null; // the last `showing`, which may not have been run to its end: { steps, state, stands: whether all stands there and only what moves over it is still to be laid }
-  /** What is under way, finished now: half drawn, a piece has lost its old triangles and not yet its new. What moves is laid as frames go by (life.js). */
+  /** What is under way, finished now. What moves is laid as frames go by (life.js). */
   const finish = () => { while (under && !under.stands) if (under.steps.next().done) under = null; };
   function* stand(state, me) {
     const { renderer } = gfx, fresh = JSON.stringify(state) !== JSON.stringify(shown);
