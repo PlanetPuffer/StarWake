@@ -5,6 +5,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { DROPSHIPS } from '../gen/shipkit/dropships.js';
 import { LEAP } from '../gen/shipkit/stalkerleap.js';
+import { ATTACKERS } from '../gen/shipkit/vehicles.js';
 import { awayFrom, shipGap } from './boss.js';
 import { markFor, restAfter, spend } from './bossquarry.js';
 import { hypot2 } from './hypot.js';
@@ -35,7 +36,7 @@ export const squadOf = (n) => ['tank', 'tank', n % 2 ? 'flaktank' : 'siegegun'];
 /** One hit by a gun of yours it can reach turns on it for this long (s; fleetjobs.js TURN_TIME). */
 export const TURN_ON = 8;
 const LOOK = 0.5;          // s: how often one looks for something to shoot
-const AHEAD = 20, BEHIND = 8, BESIDE = 13, SWINGS_OUT = 1, ASKEW = 4; // units: where another that goes before it stands in its way: this far along its own heading, and to either side, more where that still drives, and may turn, and where it stands across
+const AHEAD = 20, BEHIND = 8, BESIDE = 13, ASKEW = 4; // units: where another that goes before it stands in its way: this far along its own heading, and to either side, more where that still drives, and may turn (as far as its hull says: `swings`), and where it stands across
 const SHORT = [24, 48];    // the first tank of a squad stops this far short of a section that stands, the second behind it: the two have no room side by side where they go through
 const SLOW = 0.5;          // of its speed, while a tank past the wall has what it came for in its sights
 const GOES_IN = [5, 15];   // …and where one that turns to another way joins its lane: so many places before the wall, whichever is nearest: on it past whoever has stopped beside it
@@ -50,6 +51,8 @@ const WIDE = { room: 3, ahead: 9 }; // units more one leaves beside it and ahead
 /** A siege gun turns its hull to within this of what it shells (radians), then digs in and lifts its barrel, and folds up again before it drives (s). The first of it is out of the 2 s its coils light in. */
 const TRUE = 0.1, DIGS = 1.2, FOLDS = 0.8;
 const READY = 1.5;         // s: a tank's missiles are up this long after it is set down
+export const TUCKS = 0.9;  // s: the shoulders of one that hovers slide in or out over this…
+const GAP = 22;            // …and are in this near to where its lane goes through a wall (units)
 const LEANS = 0.2, LEAN_BY = 7, LEAN_IN = 5; // s between two looks at the slope it stands on, how far to each side of it (units), and how fast it leans (a second)
 /** A gun fires with its barrel within this of its aim (radians): a flak gun's wider, for one that passes close over it. */
 const ON = 0.12, ON_FLAK = 0.2;
@@ -109,9 +112,9 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   /** One of `load`'s made, at the start of its `lane`: the `i`th of squad `n`, to go by the first `exits` places out of dropship `from`. */
   function made({ kind, plan, paint }, lane, { n, i = 0, from = null, exits = 0 }) {
     const [a, b] = lane.points, yaw = Math.atan2(a.x - b.x, a.z - b.z), st = VEHICLES[kind], ship = vehicle(st.hull, a.x, a.z, yaw, plan, paint);
-    // `hitBy`: the id of who last hit it; for how it is drawn: `out` (0 packed to 1), `charge` (0 to 1) and the `shots` its main gun has fired.
-    Object.assign(ship.ai, { hitBy: -1, out: 0, charge: 0, shots: 0 });
-    const v = { ship, kind, st, squad: n, lane, next: 1, job: jobOf(kind, n), counts: kind === 'stalker' ? COUNTS : 1, main: plan.pivots[0].guns.length, yaw, high: ship.flight.position.y - ground(a.x, a.z), look: rng.range(0, LOOK), wait: rng.range(0.5, 2), light: rng.range(0, 1), at: new Vector3(), near: null, rakes: 0, mark: null, late: 0, lights: false, aim: null, turned: null, until: 0, lit: 0, shots: 0, i, waits: false, stands: false, found: { e: null, kind: null }, slope: leans ? { up: new Vector3(0, 1, 0), to: new Vector3(0, 1, 0), wait: 0 } : null, from, exits, up: a.up ?? 0, tip: 0 };
+    // `hitBy`: the id of who last hit it; for how it is drawn: `out` (0 packed to 1), `tuck` (1 as narrow as it rides down, to 0), `charge` (0 to 1) and the `shots` its main gun has fired.
+    Object.assign(ship.ai, { hitBy: -1, out: 0, tuck: from ? 1 : 0, charge: 0, shots: 0 });
+    const v = { ship, kind, st, swings: ATTACKERS[plan.design].swings, squad: n, lane, next: 1, job: jobOf(kind, n), counts: kind === 'stalker' ? COUNTS : 1, main: plan.pivots[0].guns.length, yaw, high: ship.flight.position.y - ground(a.x, a.z), look: rng.range(0, LOOK), wait: rng.range(0.5, 2), light: rng.range(0, 1), at: new Vector3(), near: null, rakes: 0, mark: null, late: 0, lights: false, aim: null, turned: null, until: 0, lit: 0, shots: 0, i, waits: false, stands: false, found: { e: null, kind: null }, slope: leans ? { up: new Vector3(0, 1, 0), to: new Vector3(0, 1, 0), wait: 0 } : null, from, exits, up: a.up ?? 0, tip: 0 };
     ship.flight.position.y += v.up;
     if (kind === 'stalker') walkers.fit(v);
     if (v.slope) { lean(v, 0); v.slope.up.copy(v.slope.to); lean(v, 0); } // on the land from its first moment
@@ -192,6 +195,11 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   const toWall = (v) => leftFor(v) - v.lane.left[v.lane.breach];
   /** Whether `v` still drives out of the dropship that brought it: it fires at nothing yet. */
   const leaving = (v) => v.next < v.exits;
+  /** `v`'s shoulders, if it has any that slide, in while it is in its dropship and where its lane goes through a wall, and out again. */
+  function draw(v, dt) {
+    const { ai } = v.ship, { breach, points } = v.lane, narrow = leaving(v) || (breach < points.length - 1 && Math.abs(toWall(v)) < GAP);
+    ai.tuck = Math.min(1, Math.max(0, ai.tuck + (narrow ? dt : -dt) / TUCKS));
+  }
   /** Whether it has driven as far as it goes: to its lane's end, or its place outside the wall. */
   const arrived = (v) => v.next > (hunter(v) ? v.lane.points.length - 1 : v.lane.hold);
   /** Whether someone with less of their way still to go than `v`, or who leaves their dropship before it, is in its way to (x, z): of any two only one ever waits. */
@@ -202,7 +210,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
       if (o === v || !o.ship.alive) continue;
       const q = o.walker ? walkers.at(o) : o.ship.flight.position, wide = o.walker || more, dx = q.x - p.x, dz = q.z - p.z, on = (dx * wx + dz * wz) / long;
       const mates = o.from && o.from === v.from && (leaving(o) || leaving(v)); // of three abreast in a hold the middle one lets the others go first
-      if (on > AHEAD * size + (wide ? WIDE.ahead : 0) || on < -BEHIND * size || Math.abs(dx * wz - dz * wx) / long > BESIDE * size + (arrived(o) ? 0 : SWINGS_OUT) + (wide ? WIDE.room : 0) + (mates ? ASKEW : ASKEW * Math.abs(Math.sin(o.yaw - v.yaw)))) continue;
+      if (on > AHEAD * size + (wide ? WIDE.ahead : 0) || on < -BEHIND * size || Math.abs(dx * wz - dz * wx) / long > BESIDE * size + (arrived(o) ? 0 : Math.max(v.swings, o.swings)) + (wide ? WIDE.room : 0) + (mates ? ASKEW : ASKEW * Math.abs(Math.sin(o.yaw - v.yaw)))) continue;
       const left = mates ? 0 : leftFor(o, o.lane.rank);
       if (mates ? o.i < v.i : left < mine || (left === mine && o.ship.id < v.ship.id)) return true;
     }
@@ -503,6 +511,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     list, load, setDown, place, bailOut, aboard, wayFrom, nextStalks,
     step(dt) {
       for (let i = list.length - 1; i >= 0; i--) if (!list[i].ship.alive) list.splice(i, 1);
+      for (const v of list) draw(v, dt);
       for (const v of list) { drive(v, dt); if (v.ship.alive) fire(v, dt); } // (one that lies may burn out as it is driven)
     },
   };

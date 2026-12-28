@@ -177,7 +177,7 @@ function flaktank(b) {
 }
 
 /**
- * Their hulls: the drawing, how far under its middle the ground is (`foot`), and the radius its size goes by (`reach`: what shots, blasts and other ships meet, about its half length, its gun's reach not counted);
+ * Their hulls: the drawing, how far under its middle the ground is (`foot`), and the radius its size goes by (`reach`: what shots, blasts and other ships meet, about its half length, its gun's reach not counted), and, where it is broad, `swings`: how much farther to the side another gives way to one that may turn (units);
  * and the mounts, what stands on a hull's ring: each kind's drawing, and where its guns hinge and fire from (vehicles.js).
  */
 export const BREAKERS = Object.freeze({

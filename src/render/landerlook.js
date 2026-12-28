@@ -22,8 +22,8 @@ function loadUp({ side, cargo }) {
   const { places } = DROPSHIPS[side].hold, group = new THREE.Group(), spots = cargo.all.length === 1 ? places.stalker : places.three, abreast = spots[0][2] === spots[1]?.[2];
   group.userData.meshes = cargo.all.map(({ plan, paint }, i) => {
     const mesh = buildShipMesh(plan, paint, { ground: true });
-    const { rig } = ATTACKERS[plan.design], [x, y, z] = spots[abreast ? [0, 2, 1][i] : i];
-    if (rig) mesh.userData.state.tuck = 1; // it rides folded up
+    const { rig, hovers } = ATTACKERS[plan.design], [x, y, z] = spots[abreast ? [0, 2, 1][i] : i];
+    if (rig || hovers) mesh.userData.state.tuck = 1; // it rides folded up, or its shoulders in
     mesh.position.set(x, y + plan.foot - (rig ? sunk(rig, mesh.userData.state) : 0), z);
     group.add(mesh);
     return mesh;
