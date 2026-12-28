@@ -59,7 +59,7 @@ export const BROKEN = Object.freeze({
   },
   /** Its two wheels part, one before them and one behind, and clap together: out sideways, or into the hole of either. */
   millstones: {
-    likes: [0, 0, 0, 1.1], all: true, fire: 'mill', takes: 38, again: 1, near: 600, far: 830, tell: FIRE.mill.warns, does: FIRE.mill.shuts + 0.35, wheels: 'part', aside: 325,
+    likes: [0, 0, 0, 1.1], all: true, fire: 'mill', takes: 38, again: 1, near: 600, far: 830, tell: FIRE.mill.warns, does: FIRE.mill.shuts + 0.35, wheels: 'part', aside: 310,
     needs: ({ ai }) => ai.thrown.length < HULLS.length && ai.body.mill === 0,
     place(ship, act, q, hold) { return faceOn(ship, q, hold, this, 1); },
     /** Its axis to one side of them, so that if they only fly on they are between the two faces; the nearer way out is the hole. */

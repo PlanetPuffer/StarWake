@@ -659,8 +659,8 @@ their own (`gatebody.js` `husk`, `throwArc`, `breakOpen`). Tests `gatebroken`, w
 
 - *The changes into stages 4 and 5* are 3.6 and 4 s, not ten: moments, with nothing fired in them. An attack cut short by one eases out: its wheels, its door and its horns go on from where they are.
 - *Let go:* 1.6 s of sign, down two lines of blue lights. It throws the warship most before your eyes, so that you see her go. From 1,000 to 1,700 off, 35 s apart at the least.
-- *The millstones:* sign 2.4 s; the way out is the hole, or far out sideways. One who only flies on is 325 from their middle, 35 outside the hole.
-- *The geysers:* a plate glows 2.1 s before it goes, not half a second. Twelve pillars, five a second: on you, beside you, and farther along the way you go, before your eyes. One in them is hurt every 1.2 s at the most.
+- *The millstones:* sign 2.4 s; the way out is the hole, or far out sideways. One who only flies on is 310 from their middle, 20 outside the hole.
+- *The geysers:* a plate glows 2.3 s before it goes, not half a second. Twelve pillars, five a second: on you, beside you, and farther along the way you go, before your eyes. One in them is hurt every 1.2 s at the most.
 - *Wreck to wreck:* sign 2.6 s for each leap. If nobody is to be had before a wreck within 4 s, it leaps from where it is. The second leap's sign is on whom that one is for, a squadmate too.
 - *The flower:* three gold petals and three crimson. It opens tilted to you, as it must to come down on you, so from the seat you see the near petals and not all six round it as the film drew them.
 - *Whole again:* sign 4.8 s, shut at 6.1, bursts at 7.4. It goes along with whoever flies on, in its plane too: before, the quickest ships outran the burst, a way out nobody was shown. Each ship it threw leaves a gap in the circle, the ring and the burst.

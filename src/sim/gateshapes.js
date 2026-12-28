@@ -33,7 +33,7 @@ export const FIRE = Object.freeze({
   /** Its two wheels, `wide` apart as they stand and `meet` as they clap `shuts` s after their sign: a disc of fire on the face of each, from `hole` to `far`, `face` before its middle; and then a ring that goes out to `out` in `gone` s, `high` thick to each side. */
   mill: Object.freeze({ warns: 2.4, parts: 1.4, shuts: 2.2, hole: 290, far: 720, face: 230, meet: 480, out: 1650, gone: 1.7, high: 30, ends: 6.3 }),
   /** Pillars out of its plates, one every `every` s, `many` of them, each `shows` s after its plate glows: it stands `stands` s, `high` tall, `foot` wide at its foot and `head` at its top, from `from` before the ring's middle. */
-  geysers: Object.freeze({ warns: 2.1, shows: 2.1, every: 0.2, many: 12, rises: 0.25, stands: 1.2, from: 125, high: 700, foot: 28, head: 66, ends: 5.7 }),
+  geysers: Object.freeze({ warns: 2.3, shows: 2.3, every: 0.2, many: 12, rises: 0.25, stands: 1.2, from: 125, high: 700, foot: 28, head: 66, ends: 5.9 }),
   /** The way it leaps, as wide as itself, `half`, till it is there (`ends`). */
   lane: Object.freeze({ warns: 2.6, half: 430, ends: 9 }),
   /** Six petals of fire that rise, curl over and come down all round it, each `half` radians to each side at its widest, and go round by `turns` a second. */
