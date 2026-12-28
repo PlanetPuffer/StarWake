@@ -1146,7 +1146,7 @@ Behind the same key, on the ground war of PR 3b. In a file of its own (`src/sim/
 - **On their rails** the pair is hit apart from the hull, 60 to blow, taking all of either side within 45. *(Ruling: only from the moment the rails begin to rise till the last has left; lying loaded they are only a hull. Losing the hull in that time sets off as many as are left.)* What falls of yours to it is nobody's kill.
 - **The arc gun** (`VEHICLES.arcgun`, `src/sim/arcgun.js`): its horns fill for 1.5 s, then it strikes one within 160 for 45, and two more near that one for half. Whoever flies goes before who drives. A wall or a dome between stops the stroke and takes the strain, and none leaps through one.
   *(Rulings: both leaps go from the first one struck, not on from the second; it waits for no exchange, having a rest of 6 s of its own; it goes on alone till one of theirs is within 125, as it reaches no further than 160.)* What comes at the mount's back, within 60 degrees, does twice as much, wherever the ring is turned.
-- **It leaps 60, not the 45 of the table** *(ruling)*. Groups stand looser since PR 3b: at 45 there were 0.33 leaps to a stroke, and it was seldom seen to do what makes it itself. At 60 it leaps on 45 strokes in 100, 0.58 leaps to a stroke, and losses are the same within the noise (9.8 and 3.6 before, 9.7 and 4.0 now; you marking 8.1 and 12.3, now 8.5 and 12.4).
+- **It leaps 60, not the 45 of the table** *(ruling)*. Groups stand looser since PR 3b: at 45 there were 0.33 leaps to a stroke, and it was seldom seen to do what makes it itself. At 60 it leaps on nearly half its strokes, and by that change alone losses stayed the same within the noise (9.8 and 3.6 lost at 45, 9.7 and 4.0 at 60; you marking 8.1 and 12.3, then 8.5 and 12.4).
 - **Hulls grow with the sector**, as every vehicle's: the pair's 60, a rocket's 30 in the air and the 60 that provokes it, too.
 - **In the armies**: from sectors 7 and 8. Of each heavy kind an army has one at a time, whoever is next in turn coming instead, and one pair of great rockets under way. *(Ruling: which squad an army begins with is by the seed; it was always the same.)* On the strip only, as the shield vehicle.
 - **Measured** by `warform`, 24 seeds, 200 s:
@@ -1154,12 +1154,14 @@ Behind the same key, on the ground war of PR 3b. In a file of its own (`src/sim/
   | | in the air | vehicles lost, yours and theirs | posts that change hands | how far the front goes |
   |---|---|---|---|---|
   | sector 5, before and now | 10.8, 11.0 | 10.4 and 3.2, 10.7 and 3.0 | 1.54, 1.54 | 116, 130 |
-  | sector 8, before and now | 12.4, 10.8 | 10.4 and 5.4, 9.7 and 4.0 | 1.54, 1.67 | 116, 130 |
-  | sector 8, you marking two, before and now | 11.5, 10.3 | 8.3 and 14.7, 8.5 and 12.4 | 1.79, 1.71 | 160, 143 |
+  | sector 8, before and now | 12.4, 11.4 | 10.4 and 5.4, 10.3 and 4.5 | 1.54, 1.67 | 116, 135 |
+  | sector 8, you marking two, before and now | 11.5, 10.2 | 8.3 and 14.7, 8.5 and 13.1 | 1.79, 1.54 | 160, 148 |
 
-  In that time the two armies send 4.6 pairs between them and strike 15 times. **Sitting out does not pay**: with you standing back your side ends no further on (0.04 posts more than it began with) and loses 9.7 to 4.0; with two of theirs marked by you all the time it holds 0.92 more and loses 8.5 to 12.4.
+  In that time the two armies send 6 pairs between them and strike 13 times. **Sitting out does not pay**: with you standing back your side ends no further on (0.04 posts more than it began with) and loses 10.3 to 4.5; with two of theirs marked by you all the time it holds 0.83 more and loses 8.5 to 13.1.
 - **The look** (`src/render/heavyfire.js`): steam under the rails as they rise, a cloud over the ground, a pale rocket on a thick column of smoke that stands 6 s after it (its first draft read as beads on a string from above). The arc is no jagged spark: two strands wound round each other with rungs between, from the horns to whoever is struck, gone in half a second; between the horns a light grows, white in its middle.
   One draw for the rockets, one for the arcs. From the seat, one that strikes you winds round your ship.
+- **Read blind** from 150 up, still, by somebody told nothing: the great rockets of both navies named at once as heavy missiles of the right side; the two arc guns told as one kind of its own on both sides, but taken for a heavy gun or a rocket turret. What it is shows only as its horns fill. Those two kinds were called the easiest to mix up.
+- **The smoke** of both weapons comes out of the one pool: in 150 s of battle 350 of its 1,500 puffs on average; it passed the 1,050 at which damaged ships hold theirs back for 0.4% of the time.
 - **The frame** (`gpuframe`, High): `groundwar` 8.8 ms, 8.9 without it in the same run; a launch near by with a stroke behind it (`groundheavy`, new) 8.2.
 - **Not seen**: either by night, and how the sounds are to the ear (they are checked by their levels).
 
