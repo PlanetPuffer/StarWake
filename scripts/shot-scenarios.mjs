@@ -898,18 +898,19 @@ const ACE_IN = `(() => {
   return 'FAIL: no ace in 100 s';
 })()`;
 
-/** From sector n up, open the route cards until one is a bounty, and focus it. */
-const BOUNTY_CARD = (from) => `(() => {
+/** From sector n up, open the route cards until one says `words` (a page's regular expression), and focus it. */
+const CARD_SAYING = (from, words) => `(() => {
   for (let n = ${from}; n < ${from} + 60; n++) {
     starwake.jumpToSector(n);
     starwake.warpToRoute();
     for (const b of document.querySelectorAll('.route-dest')) {
       b.focus();
-      if (/CREDIT BOUNTY/.test(document.querySelector('.route-detail')?.textContent ?? '')) return 'a bounty card from sector ' + n;
+      if (${words}.test(document.querySelector('.route-detail')?.textContent ?? '')) return 'its card from sector ' + n;
     }
   }
-  return 'FAIL: no bounty card in 60 sectors';
+  return 'FAIL: no such card in 60 sectors';
 })()`;
+const BOUNTY_CARD = (from) => CARD_SAYING(from, '/CREDIT BOUNTY/');
 
 /**
  * Your ship put `far` from the ship `pick` (a page expression over `sim`) on its `side` ('behind': looking at it; 'away':
@@ -7078,6 +7079,10 @@ export const SCENARIOS = {
         ...biomes.flatMap((biome) => [...SURFACE(biome), CALM, { settle: 1 }, ...shots(biome, ''), QUALITY('low'), ...shots(biome, '-low'), QUALITY('high')]),
       ];
     },
+  },
+  'forest-card': {
+    describe: 'a forest on the route: its symbol on the map and its card',
+    steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, { call: CARD_SAYING(Math.max(sector, 4), '/PLANET · FOREST/') }, { settle: 4 }, { wait: 1200 }, { shot: 'card' }],
   },
   forest: {
     describe: 'the forest world from three heights, along its valley towards the sun and away, and a site in its clearing; High and then Low (BIOMES=rocky for the same places of another; add --gpu)',

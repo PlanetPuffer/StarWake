@@ -27,7 +27,7 @@ export const FIGHTERS = Object.freeze({
 /** Their gear's level in sector `sector`. */
 export const levelIn = (who, sector) => (who === 'weak' ? 2 : who === 'good' ? 5 : sector >= 12 ? 4 : 3);
 /** Seeds whose surfaces at sectors 5 to 18 have a siege gun and a Keep, or on the rock a gantry (which has the desert's too). */
-export const GROUNDS = Object.freeze({ desert: [1, 2, 3, 4, 6, 7], ice: [1, 2, 3, 4, 6, 7], rocky: [8, 10, 12, 14, 16, 27] });
+export const GROUNDS = Object.freeze({ desert: [1, 2, 3, 4, 6, 7], forest: [1, 2, 3, 4, 6, 7], ice: [1, 2, 3, 4, 6, 7], rocky: [8, 10, 12, 14, 16, 27] });
 /** The two biomes walker `id` is fought on: a gantry never comes on ice. */
 export const biomesOf = (id) => (id === 'gantry' ? ['desert', 'rocky'] : ['desert', 'ice']);
 

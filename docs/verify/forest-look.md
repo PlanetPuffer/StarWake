@@ -1,6 +1,6 @@
 ## The forest world (forest-look)
 
-Press L on a surface until the forest comes (it follows the alien world); no run has one.
+Press L on a surface until the forest comes (it follows the alien world); a run has them too, from sector 3 (`forest-place.md`).
 
 - [ ] Fly low through the crowns: they feel like trees, not walls (you, your shots and theirs go through), and needles fly where you brush one.
 - [ ] Fly fast and straight for half a minute: no tree is seen to appear, on High or on Low.

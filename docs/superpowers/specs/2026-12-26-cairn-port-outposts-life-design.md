@@ -202,7 +202,7 @@ runs, where it was 75. If that reads as too long, 5,000, 7,000, 10,000, 14,000 (
 | Mood | When | What is seen |
 |---|---|---|
 | calm | else | all of the table above |
-| alarm | an attack is on, till it is won or lost (the fight's `over`) | no trade ships, shuttles, carts, lift or birds; the crew is gone; **12 sirens** on masts, amber, their beams turning for the first 20 s and again while the tower is under half, else their lamps blink; searchlights by night |
+| alarm | an attack is on, till it is won or lost (the fight's `over`) | no trade ships, shuttles, carts, lift or birds; the crew is gone; **12 sirens** on masts, amber, one low beam each turning slowly for the first 8 s, 4 s at each next wave and 8 s as the tower falls under half, else their lamps blink; searchlights by night |
 | hurt | anything is broken | as calm; a fire crew with its cart and hose at the two dearest broken things, scaffolding as now; windows dark there |
 | won | an attack was flown and won: for the 3 sectors after (`feast`, §6) | lamps along the strip, a crowd of 160 there; fireworks for 20 s as the fight is won, and in View city |
 
@@ -419,7 +419,7 @@ Four moods, decided by `moodOf` (`render/base/mood.js`, a file of its own beside
 
 - **Alarm.** In order: the lamps on the sirens and the town's siren (once); amber beams, the nearest to the tower first (in 3 s all); the windows dark from the tower out to the wall and the port (1.5 to 6.5 s); carts to the nearest door
   and in (3 to 11 s); shuttles and haulers to their plates and down under them (5 to 13 s); freighters, visitors and the port's ships off over the drop. All of it gone by 15 s; the first dropship comes at 20.
-- **The waves read by it** *(ruling)*: the beams stop after 20 s; between waves and in them only the lamps blink. They go round again for 8 s as each next wave begins, and all the time while the tower is under half. The windows stay dark till it is won.
+- **The waves read by it** *(ruling)*: the beams stop after 8 s; between waves and in them only the lamps blink. They go round again for 4 s as each next wave begins, and once for 8 s as the tower falls under half, never without end. *(The owner, 28 December: "The cairn siren beams are too much I feel. Tone it down." One beam a siren instead of two, 68 long instead of 135, a third as bright, once round in 5 s instead of 3.1; the lamps over them glow 30 across instead of 46.)* The windows stay dark till it is won.
 - **Won.** The light comes back the way the dark went, rockets go up (all of them for 20 s, then two in five for whoever still flies there), lanterns hang along the wall, the strip and the terraces, and the traffic comes back.
   On a visit, in a take-off and in View city: three sectors, a third less each (`feast` in the save: 4 as it is won, the same gate takes the first; 0 as the tower falls, and for a fight left or skipped nothing is added).
 - **Hurt.** A share of the town's quarters is dark (a fifth with one thing broken, 5 in 100 more for each other, at most 6 in 10; 72 in 100 with the tower down; all of it as it falls). What counts is what is mended there: the port and the ships at their berths show their own damage. At the two dearest things a repair craft that lets parts down, sparks, the yard's fire cart,

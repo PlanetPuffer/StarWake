@@ -11,7 +11,7 @@ const SEEDS = Array.from({ length: 80 }, (_, i) => i + 1);
 test('one ocean in two has one, from sector 5; no other ground does, nor an ocean the Bloom holds', () => {
   const found = SEEDS.filter((seed) => world(seed).diver);
   assert.ok(found.length >= 0.38 * SEEDS.length && found.length <= 0.62 * SEEDS.length, `${found.length} of ${SEEDS.length}`);
-  for (const biome of ['rocky', 'ice', 'desert', 'lava', 'city', 'alien']) assert.ok(SEEDS.every((s) => !hasDiver(s, 8, biome)), biome);
+  for (const biome of ['rocky', 'forest', 'ice', 'desert', 'lava', 'city', 'alien']) assert.ok(SEEDS.every((s) => !hasDiver(s, 8, biome)), biome);
   assert.ok(SEEDS.every((s) => !hasDiver(s, 4, 'ocean')));
   assert.equal(world(found[0]).walker, null);
   for (const seed of found.slice(0, 5)) assert.equal(world(seed, {}, { territory: { kind: 'rival', sides: ['bloom'] } }).diver, null);

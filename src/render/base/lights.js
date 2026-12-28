@@ -7,11 +7,11 @@ import { LEVEL, STRIP, STRIP_DECK, WALL } from '../../gen/baseplan.js';
 const OUT = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n', floats = (list, n) => new THREE.Float32BufferAttribute(list, n);
 const seen = (mesh, name) => Object.assign(mesh, { name, frustumCulled: false, renderOrder: 9, visible: false });
 
-const LONG = 135, EVERY = 3.1; // units a beam reaches, s it takes to go round
-/** The beams of the sirens at `places`, [x, y, z] each: two from each, level. `light`: { uTime, uPower: how strong, uSince: s since they began: the nearest to the tower first }. */
+const LONG = 68, EVERY = 5, BRIGHT = 0.27; // units a beam reaches, s it takes to go round, how strong its light: a warm hint on the roofs
+/** The beams of the sirens at `places`, [x, y, z] each: one from each, level. `light`: { uTime, uPower: how strong, uSince: s since they began: the nearest to the tower first }. */
 export function beams(places, { uTime, uPower, uSince }) {
   const at = [], ray = [];
-  places.forEach(([x, y, z], i) => { for (const e of [0, Math.PI]) for (const flat of [0, 1]) for (const [u, w] of [[0, -1], [1, -1], [1, 1], [0, -1], [1, 1], [0, 1]]) { at.push(x, y, z); ray.push(u, w, flat, e + i * 1.7); } });
+  places.forEach(([x, y, z], i) => { for (const flat of [0, 1]) for (const [u, w] of [[0, -1], [1, -1], [1, 1], [0, -1], [1, 1], [0, 1]]) { at.push(x, y, z); ray.push(u, w, flat, i * 1.7); } });
   const g = new THREE.BufferGeometry().setAttribute('position', floats(at, 3)).setAttribute('ray', floats(ray, 4));
   return seen(new THREE.Mesh(g, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uTime, uPower, uSince },
@@ -23,7 +23,7 @@ export function beams(places, { uTime, uPower, uSince }) {
         vOn = uPower * smoothstep(0.0, 0.5, uSince - length(position.xz) / 130.0) * smoothstep(50.0, 170.0, length(v.xyz));
         gl_Position = projectionMatrix * v;
       }`,
-    fragmentShader: `varying vec2 vRay; varying float vOn; void main() { gl_FragColor = vec4(vec3(1.0, 0.47, 0.07) * 0.8 * vOn * pow(max(0.0, 1.0 - abs(vRay.y)), 1.6) * pow(max(0.0, 1.0 - vRay.x), 1.3), 1.0); ${OUT} }`,
+    fragmentShader: `varying vec2 vRay; varying float vOn; void main() { gl_FragColor = vec4(vec3(1.0, 0.47, 0.07) * ${BRIGHT} * vOn * pow(max(0.0, 1.0 - abs(vRay.y)), 1.6) * pow(max(0.0, 1.0 - vRay.x), 1.3), 1.0); ${OUT} }`,
   })), 'beams');
 }
 

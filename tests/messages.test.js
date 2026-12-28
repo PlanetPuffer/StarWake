@@ -140,7 +140,7 @@ test("every card's and turning point's head and line is within its length over t
   for (const environment of Object.keys(ENVIRONMENT_NAMES)) {
     for (const mix of [null, { kind: 'squadron', role: 'defence' }, { kind: 'squadron', role: 'attack' }]) within(arrivalMessage(simOf({ plan: { environment }, mix })).turn, environment);
   }
-  for (const biome of ['rocky', 'ice', 'desert', 'lava', 'ocean', 'alien', 'jungle', 'city']) within(arrivalMessage(simOf({ terrain: { plan: { biome } }, stage: 'surface' })).turn, biome);
+  for (const biome of ['rocky', 'ice', 'desert', 'lava', 'ocean', 'alien', 'forest', 'city']) within(arrivalMessage(simOf({ terrain: { plan: { biome } }, stage: 'surface' })).turn, biome);
   for (const kind of ['escort', 'defend', 'intercept']) within(arrivalMessage(simOf({ mission: { kind } })).turn, kind);
   within(arrivalMessage(simOf({ stage: 'space' })).turn, 'planet');
   for (const id of Object.keys(SHIPS)) assert.equal(swapMessage(id).news.text, `${SHIPS[id].name.toUpperCase()} READY`);

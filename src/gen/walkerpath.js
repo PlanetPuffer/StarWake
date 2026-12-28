@@ -9,7 +9,7 @@ import { OWN_WALKER, WALKERS } from './walkerplan.js';
 
 export const WALKER_FROM = 5;    // the first sector (its place on the curve) with one…
 export const WALKER_ODDS = 0.5;  // …on this share of the surfaces that have no convoy
-const GROUNDS = new Set(['rocky', 'desert', 'ice']);
+const GROUNDS = new Set(['rocky', 'forest', 'desert', 'ice']);
 /** The shapes the lot is drawn from on `biome`, in the order they are tried in. No gantry on ice: pale on snow it looks like a film's walker. Its share there goes to the others evenly. */
 export const drawnOn = (biome) => (biome === 'ice' ? ICY : DRAWN);
 const DRAWN = Object.freeze(['siege', 'gantry', 'keep']), ICY = Object.freeze(DRAWN.filter((id) => id !== 'gantry'));

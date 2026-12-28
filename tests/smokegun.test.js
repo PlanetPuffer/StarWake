@@ -191,7 +191,7 @@ test('far off, cloaked, or with no clear ground on your way it sends nothing, an
 
 test('a place it picks is over clear ground all along your way, and no trap for a dive', () => {
   let found = 0, none = 0;
-  for (const biome of ['rocky', 'ice', 'desert', 'lava']) {
+  for (const biome of ['rocky', 'forest', 'ice', 'desert', 'lava']) {
     const { terrain, smoke } = createSim({ seed: 5, surface: { biome } }), sim = { terrain, smoke, time: 100, player: { flight: null } };
     for (let i = 0; i < 400; i++) {
       const r = (n) => { const s = Math.sin(i * 12.9898 + n * 78.233) * 43758.5453; return s - Math.floor(s); };
