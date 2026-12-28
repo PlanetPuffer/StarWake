@@ -82,6 +82,7 @@ test('at you only within 350 and once you have hit it: three lanes, straight, a 
     const ways = [], known = new Set();
     fly(16, () => {
       place();
+      if (v.salvo.mode === 'pack') v.ship.pivots[0].yaw = Math.atan2(Math.sin(v.yaw), -Math.cos(v.yaw)); // (it faces you already: with half a turn to go its first rocket leaves as it still comes round)
       if (hit && v.salvo.mode === 'pack') v.ship.ai.hitBy = sim.player.id; // (as world.js hurt has it)
       for (const o of rocketsOf(sim, v.ship.id)) if (!known.has(o.serial * 1000 + o.index)) { known.add(o.serial * 1000 + o.index); if (o.blast === 0) { ways.push(o.vel.clone().normalize()); assert.ok(o.size > 1 && !o.rack, 'drawn as large as any missile'); } }
     }, at);
