@@ -1074,7 +1074,7 @@ Before is seeds 1 to 6, now 1 to 200. In 3 of the 200 someone stood for a moment
 - **At Cairn** a weak pilot with the usual base, 48 fights at sector 8 and 48 at 12: with the new hull he loses 4.6 things a fight won, where 4.8 is allowed (one more than skipping it), so the hull is hit within 9.2.
   With the rack in the landings from sector 6 he loses 5.0. So it stays on the strip: row 7's other half waits for something that makes room for it there.
 - **What a rack does about you.** It remembers a hit of yours till it has loaded and 8 seconds more. Its slab lies at 46 degrees at the most, or it would cut into its own ring: from steeper above it cannot come round to you, and it fires at the ground as if you were not there. *(Ruling: that is one of the ways to beat it.)*
-- **The frame** (`gpuframe`, High and Low, main and this one in turn on one machine): from 150 up 8.2 and 2.9 ms (8.1 and 2.9 before), from 60 7.9 and 2.7 (8.0 and 2.8), at 22 7.8 and 2.6 (8.1 and 2.7).
+- **The frame** (`gpuframe`, High and Low, main and this one in turn on one machine): from 150 up 8.1 and 2.9 ms (8.1 and 2.9 before), from 60 7.9 and 2.7 (7.9 and 2.8), at 22 7.9 and 2.6 (8.1 and 2.7).
 
 ### PR 16, attacks on Cairn in waves and in three sizes (ground-waves)
 
