@@ -32,6 +32,7 @@ const TRAILS = Object.freeze({ flaktank: 55, siegegun: 130 }); // these two keep
 const PAST = 24;                 // they go this far past the mast of the place they are to take
 const BACKS = Object.freeze({ odds: 0.2, under: 0.5, by: 55, speed: 0.7, waits: 12 }); // one in so many, hurt under so much of its hull, backs off so far, at this share of its speed, and holds there for so long (s)
 const ROOM = 45;                 // a squad sets out only where nobody stands this near to its places
+const BLOCKS = 60;                // one that keeps back drives on all the same with a tank of its own this near behind it on its lane
 const LOOK = 0.5;                // s between a bunker's looks for a foe
 const AIM_UP = 2.5;              // a shot at a vehicle is laid this far over its middle: at its turret, which shows over a scrape's lip
 const KINDS = Object.freeze(['stand', 'vehicle']);
@@ -74,6 +75,12 @@ export function createGroundWar(world, { seed, yours, theirs, role = 'push', fie
     for (let i = 0; i < list.length; i++) if (list[i].ship.alive && list[i].war.lane === v.war.lane) { const d = on(a, along(list[i].ship)) - u; if (d > 0 && d < MEETS) return true; }
     return false;
   }
+  /** Whether `v` stands in the way of a tank of its own on its lane. */
+  function blocks(a, v, u) {
+    const { list } = a.driven;
+    for (let i = 0; i < list.length; i++) if (list[i].kind === 'tank' && list[i].ship.alive && list[i].war.lane === v.war.lane) { const d = u - on(a, along(list[i].ship)); if (d > 0 && d < BLOCKS) return true; }
+    return false;
+  }
   /** How many times its speed `v` of army `a` drives at now (see createVehicles' `pace`). */
   function pace(a, v, dt) {
     const { war, ship } = v, u = on(a, along(ship)), p = ship.flight.position;
@@ -85,7 +92,7 @@ export function createGroundWar(world, { seed, yours, theirs, role = 'push', fie
       return -BACKS.speed;
     }
     if (war.holds > 0) { war.holds -= dt; return 0; }
-    const own = v.kind === 'tank' ? Infinity : a.fore - TRAILS[v.kind];
+    const own = v.kind === 'tank' || blocks(a, v, u) ? Infinity : a.fore - TRAILS[v.kind];
     if (u >= Math.min(own, a.limit) || meets(a, v, u)) return 0;
     const aim = v.kind === 'tank' && v.aim?.e.alive ? v.aim : null;
     if (aim) {
