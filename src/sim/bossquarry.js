@@ -184,7 +184,7 @@ export function showsTill(ship, attack, until) {
 /** `attack` of `ship`'s, still under way, is no longer at its mark, who need not be told of it: what is left of it is for another (see pointsAt). */
 export function turnsFrom(ship, attack) {
   const m = ship.ai.marks?.[attack];
-  if (m) m.held = false;
+  if (m) Object.assign(m, { on: null, held: false });
 }
 
 /** Piece `e` of a boss is seen till `until` to do `attack` at `who` (you, or a wingman), whoever the boss's next of the same is for: yours from the same piece does not end a wingman's warning. */

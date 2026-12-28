@@ -206,6 +206,19 @@ test('its ring dies in the middle of an attack: nothing of it leaps, and no wars
   }
 });
 
+test('she holds her fire at one who is not to be seen, and does not make up for it at once when they are', () => {
+  const { sim, boss } = gate({ stage: 4, at: new Vector3(0, 0, -1300) }), { guns } = THROWN;
+  begin(boss, 'letgo', sim.player);
+  on(sim, 20, () => boss.ai.thrown.length > 0);
+  const [o] = boss.ai.thrown, you = o.fire.who;
+  o.fire.who = { alive: true, unseen: true, flight: you.flight };
+  on(sim, guns.from + 0.6);
+  assert.equal(o.shots, 0);
+  o.fire.who = you;
+  on(sim, 0.3);
+  assert.ok(o.shots > 0 && o.shots <= 3, `${o.shots} in 0.3 s`);
+});
+
 test('a warship on her way as it dies burns and breaks up like any other', () => {
   const { sim, boss } = gate({ stage: 4, at: new Vector3(0, 0, -far(ATTACKS.letgo)) });
   begin(boss, 'letgo', sim.player);

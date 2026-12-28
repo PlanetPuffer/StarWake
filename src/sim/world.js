@@ -9212,7 +9212,7 @@ export function createSim({
       hurt(ship, all * through, null, null, null, null, by.id, 1, true);
       if (up && ship.dmg.hull < hull && through > 0) gateFightIo.emit('through', ship.flight.position, ship);
     },
-    emit: (what, pos, who, more) => gateIo.emit(what, { pos: pos.clone(), ...more, ...(who === player ? sim.boss && firstTime(sim.boss, `${what} ${more?.kind ?? more?.of}`) && { first: true } : meantFor(who)) }),
+    emit: (what, pos, who, more) => gateIo.emit(what, { pos: pos.clone(), ...more, ...(who === player ? sim.boss?.role === 'greatgate' && firstTime(sim.boss, `${what} ${more?.kind ?? more?.of}`) && { first: true } : meantFor(who)) }),
   };
 
   /** What an Organ's sound and its guards need of the world (organfight.js stepSound). */
