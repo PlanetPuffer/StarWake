@@ -26,8 +26,8 @@ export const BUNKER = Object.freeze({ hull: 260, reach: 300, every: 0.4, damage:
 export const POST_GUN = Object.freeze({ shots: 3, rest: 2.6, hits: 2.6, lives: 1.6, reach: 420 });
 /** …and what a bunker fires at whoever is on the ground: the same, drawn as its own (render/warshots.js). */
 const RATTLE = Object.freeze({ ...BUNKER, arm: 'rattle' });
-/** How much of its damage a gun does (they fire less than half the time, so it may be more than the whole): yours at what you hit a moment ago, and at the rest; theirs at what is yours. What stands in a scrape takes this much of either's. */
-export const FIRE = Object.freeze({ spotted: 1.9, yours: 0.45, theirs: 0.52, dugIn: 0.6 });
+/** How much of its damage a gun does (they fire less than half the time, so it may be more than the whole): yours at what you hit a moment ago, and at the rest; theirs at what is yours. Your command crawler takes the whole of it, or their few lots never bring it down; what stands in a scrape takes this much of either's. */
+export const FIRE = Object.freeze({ spotted: 1.9, yours: 0.45, theirs: 0.52, crawler: 1, dugIn: 0.6 });
 /** A place falls with its guns gone and a vehicle of the other side within `near` of its mast along the strip, none of its own there, for `for` seconds. */
 export const TAKES = Object.freeze({ near: 60, for: 4 });
 
@@ -183,7 +183,7 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
 
   // ---------- the whole of it ----------
 
-  const sideOf = (id) => sides.get(id);
+  const sideOf = (id) => sides.get(id), mineOf = () => crawlers?.list[0].ship;
   const sides = new Map(); // by id, the dead too: a shot outlives who fired it
   const known = (e, side) => { sides.set(e.id, side); return e; };
   let looked = 0;
@@ -236,7 +236,7 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
       if (by === undefined || ship === sim.player || ship.wing || air.bombs(source)) return 1;
       if (!ship.grounded && by === yours) air.sting(ship, source);
       if (!ship.grounded && by !== yours) return 1;
-      return (by === yours ? gunFire(ship, sim.time, FIRE.spotted, FIRE.yours) : FIRE.theirs) * (ship.ai?.war?.dug ? FIRE.dugIn : 1);
+      return (by === yours ? gunFire(ship, sim.time, FIRE.spotted, FIRE.yours) : ship === mineOf() || ship.mount?.host === mineOf() ? FIRE.crawler : FIRE.theirs) * (ship.ai?.war?.dug ? FIRE.dugIn : 1);
     },
     worth: () => 0,
     spill: () => 0,
