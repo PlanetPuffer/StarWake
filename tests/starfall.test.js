@@ -207,6 +207,7 @@ test('it has five levels, from 3 s held and 45 s of recharge to 5 s and 30 s', (
   const at = [1, 2, 3, 4, 5].map((level) => statsFor('starfall', level));
   assert.deepEqual(at.map((a) => a.duration), [3, 3.5, 4, 4.5, 5]);
   assert.deepEqual(at.map((a) => a.cooldown), [45, 41.25, 37.5, 33.75, 30]);
+  assert.deepEqual(at.map((a) => a.harm), [1.3, 1.3, 1.3, 1.3, 1.3], 'no level takes from what a shot does');
 });
 
 test('its levels are sold to who has the ship, at 1000, 2000, 4000 and 8000, one level for every side', () => {
@@ -236,7 +237,8 @@ test('the Shop and the Loadout show its level and the next, and nothing of it be
   assert.deepEqual([card.level, card.maxLevel, card.label], [1, 5, 'Level up 1000']);
   assert.match(card.effect, /Starfall 1 → 2 · Holds 3 s → 3\.5 s · Cooldown 45 s → 41\.25 s/);
   const top = upgrades(unveiled({ ...given(), items: { ...given().items, starfall: 5 } }))[0];
-  assert.match(top.effect, /^Starfall 5 · Holds 5 s · Cooldown 30 s/);
+  assert.match(top.effect, /^Starfall 5 · Holds 5 s · Cooldown 30 s · Damage of each shot ×1\.3$/);
+  assert.doesNotMatch(card.effect, /Damage/, 'what no level changes is not shown changing');
 });
 
 test('a save from before this, with the ship and its loadout already, has it fitted where the seat was empty', () => {
@@ -278,17 +280,19 @@ const gain = (side, id, finale, level) => {
   const at = (fit) => armedCost(12, pilot(level, 1, side, 'pulse', fit), finale ? finaleOf(null) : null).attrition;
   return at({}) / at({ ability: id });
 };
-// At level 5, its shots already at ×1 (no weaker than the gun's own), it measures over the best by about 1%: the prize of
-// the whole story, held at what it measured until the owner says otherwise.
-const HELD = Object.freeze({ 5: 1.055 });
-for (const [finale, shape] of [[false, 'in a boss sector'], [true, 'in a boss-less sector']]) for (const level of [1, 5]) {
-  test(`at level ${level} it is worth something, and held to the best ability of any side at that level, ${shape}`, (t) => {
-    const best = Math.max(...PLAYABLE_SIDES.flatMap((side) => abilitiesOf(side).map((id) => gain(side, id, finale, level))));
+// Its shots are x1.3 at every level: it is the prize for the whole story, won after the last boss (the coordinating
+// session's ruling). So at level 5 it may be worth more than the best ability of any side, held at what it measured; so
+// may the levels between, each worth less than level 5.
+const HELD = 1.115;
+for (const [finale, shape] of [[false, 'in a boss sector'], [true, 'in a boss-less sector']]) {
+  test(`every level is worth more than the one before, level 1 no more than the best ability of any side, ${shape}`, (t) => {
+    const best = Math.max(...PLAYABLE_SIDES.flatMap((side) => abilitiesOf(side).map((id) => gain(side, id, finale, 1))));
     for (const side of PLAYABLE_SIDES) {
-      const own = gain(side, 'starfall', finale, level);
-      const most = HELD[level] ?? best;
-      t.diagnostic(`L${level} ${side}: starfall x${own.toFixed(3)}; the best x${best.toFixed(3)}`);
-      assert.ok(own > 1.01 && own <= most, `L${level} ${side}: x${own.toFixed(3)} against x${most.toFixed(3)}`);
+      const own = [1, 2, 3, 4, 5].map((level) => gain(side, 'starfall', finale, level));
+      t.diagnostic(`${side}: starfall ${own.map((x) => `x${x.toFixed(3)}`).join(' ')}; the best at level 1 x${best.toFixed(3)}`);
+      assert.ok(own[0] > 1.01 && own[0] <= best, `${side} L1: x${own[0].toFixed(3)} against x${best.toFixed(3)}`);
+      for (let i = 1; i < 5; i++) assert.ok(own[i] > own[i - 1], `${side} L${i + 1}: x${own[i].toFixed(3)} after x${own[i - 1].toFixed(3)}`);
+      assert.ok(own[4] <= HELD, `${side} L5: x${own[4].toFixed(3)} against x${HELD}`);
     }
   });
 }

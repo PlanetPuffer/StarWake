@@ -17,8 +17,8 @@ It is called **Starfall**: your shots hang about you like stars, then fall on yo
 2. Every main gun. One that throws shots keeps its shot, look, kind of harm and rules (the scatter gun's pellets, the
    needle's darts). The beam carbine, the arc caster and the acid sprayer lay motes of their own colour, each with the
    harm a pull of the gun would have done. Secondaries fire as always. Shots that hang hit nothing, and are lost with you.
-3. Worth: what 3 seconds of fire would have done, times 1.3 (at level 1; see "Its levels"). No more over its cycle than any side's best ability, by the
-   harness's own measure. At most 48 hang; the harm of the rest is folded into those there.
+3. Worth: what 3 seconds of fire would have done, times 1.3, at every level. At level 1 no more over its cycle than any side's best
+   ability, by the harness's own measure; each level is worth more than the one before (see "Its levels"). At most 48 hang; the harm of the rest is folded into those there.
 4. It comes with the ship: no price, no levels, nothing in the Shop. It is one choice beside the flown side's own, and the
    loadout remembers the pick for each side. It carries from orbit to ground. It breaks a cloak as other striking abilities do.
 5. Its shots are edged in gold, so they are told from the last boss's red darts of the same name. A breath is drawn in as
@@ -36,8 +36,9 @@ The owner (28 December 2026), having seen it: "Yeah starfall looks good. Make it
 12. It is sold only to who has the Starwake, unveiled: before that there is no row, price or name of it.
 13. Its card in the Shop (the Starwake's Upgrades) and in the Loadout shows the level and what the next one gives.
 
-Not the owner's, and waiting on them: to hold its worth (3), each shot does less as it holds longer, x1.3 at level 1 down
-to x1.0 at level 5. By the measured figures this leaves the bought levels worth little or nothing: see Worth.
+The coordinating session's ruling: each shot does 1.3 times its own at every level. It is the prize for the whole story,
+won after the last boss, so the higher levels may be worth more than any side's best ability: see Worth. (A first build
+took from each shot as the levels rose, to x1.0 at level 5, which left the bought levels worth little or nothing.)
 
 ## The mystery ship
 
@@ -58,7 +59,7 @@ All of 1 to 9 above. The shell is `src/sim/starfall.js`, the world's part in `wo
 `starfall`), the picture of the mystery `src/render/mysteryship.js`, its words `src/ui/mystery.js`.
 
 Rulings:
-- Numbers: 3 to 5 s, 45 to 30 s cooldown (the owner's), each shot 1.3 times its own at level 1, down evenly to 1.0 at level 5 (see Worth), 48 hang at
+- Numbers: 3 to 5 s, 45 to 30 s cooldown (the owner's), each shot 1.3 times its own at every level, 48 hang at
   most: past that, the harm of the rest is folded into those there.
 - Level prices are a row of their own (`PRICES.storyLevel`), asked for by the item (`prices`).
 - Shots still hanging are lost when you go down to a planet, come back up, are caught by a jump trap or land on a
@@ -75,13 +76,11 @@ Rulings:
 - It breaks a cloak as it begins, as the other striking abilities do.
 - Worth (3): measured by `tests/tools/starfall.mjs` with scripted hands. "No more than any side's best ability" is taken as
   the best ability of all three sides in the difficulty model, not each side's own best (the coordinating session's ruling).
-  Figures (9 guns, three hands, sectors 4, 8 and 12, 6 seeds, `harm` 1.3): a shell is worth x0.38 to x5.84 of three
-  seconds of the gun, x1.80 on average (good hands x1.01, average x1.38, weak x3.01), so `FALL_LANDS` = 1.38. In the
-  model: level 1 x1.050, against the best side ability at level 1, x1.053; level 5 x1.054 with `harm` at its floor of
-  1.0, against x1.041 at level 5: over by 1.3%, left so (the prize of the whole story; the owner decides). The model
-  puts level 5 no higher than level 4 (about x1.057), since each shot does less as it holds longer. Scaling each kind
-  of hands' measured worth by each level's harm (not flown again): good hands go from x1.001 at level 1 to x0.968 at
-  level 5 (worse than holding the trigger), average x1.024 to x1.009, weak x1.126 to x1.188.
+  Figures at level 1 (9 guns, three hands, sectors 4, 8 and 12, 6 seeds): a shell is worth x0.38 to x5.84 of three
+  seconds of the gun, x1.80 on average (good hands x1.01, average x1.38, weak x3.01), so `FALL_LANDS` = 1.38. The model,
+  levels 1 to 5: x1.050, x1.062, x1.077, x1.093, x1.113, against the best side ability at each level of x1.053, x1.049,
+  x1.045, x1.043, x1.041. Level 1 is within it; from level 2 it is over, by 7% at level 5, on purpose. The test holds each
+  level above the one before and level 5 at no more than x1.115.
 - Won and not yet seen, `voyage.seen` is absent: the next opening of the hangar unveils it and sets it. A save from before
   this shows the lines its chapters have earned, and one that already has the ship sees the unveiling once.
 - Computer only.
