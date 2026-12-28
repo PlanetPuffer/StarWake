@@ -2027,6 +2027,11 @@ export function createSim({
   const rack = createRack(sim, {
     rng: createRng(seed).fork('rack'), spread: spreadDirection, hidden: (pos) => stormy(pos), reaches: (from, e) => targeting.reaches(from, e), boltRadius: BOLT_RADIUS, emit,
     strike: (e, damage, at, dir) => hurt(e, damage, at, dir.clone().negate(), 'player', 'acid', RACK_SOURCE), disarm, refill: refillBoost,
+    /** Where the beam of `damage` from `from` toward `to` ends, if a dome or a wall stops it: it is spent on that; or null. */
+    stopped(from, to, damage) {
+      const stop = fireStop('player', null, from, to), at = new Vector3();
+      return stop && (stopAt(stop.by, from, to, stop.t, at, damage, 'player'), at);
+    },
   });
   /**
    * The ships a bolt, missile, mine or blast of `owner`'s can hurt: the other side's. The player's hurt the enemies
@@ -10741,7 +10746,7 @@ export function createSim({
   let _bolt = null, _boltStop = Infinity, _hitN = 0;
   /** A bolt meets `ship` at `t`: kept in order, nearest first, if before what stops it and not a body it has hit. */
   const metBolt = (ship, t) => {
-    if (t >= _boltStop || hasMet(_bolt, ship)) return false;
+    if (t >= _boltStop || hasMet(_bolt, ship) || (_bolt.burst > 0 && shelteredFrom(_bolt, _v.copy(_bolt.prev).lerp(_bolt.pos, t), ship))) return false;
     let i = _hitN++;
     for (; i > 0 && _hitTs[i - 1] > t; i--) { _hitTs[i] = _hitTs[i - 1]; _hitShips[i] = _hitShips[i - 1]; }
     _hitTs[i] = t; _hitShips[i] = ship;
@@ -12494,7 +12499,9 @@ export function createSim({
     });
   }
 
-  const meetMine = createMineHunt(sim, { foesFor, passes, hitsTerrain, burst, emit, scale: HIT_SCALE });
+  /** Whether `e` is behind a dome or a wall of light from `at`, for `shot`: then it sets no fuse off, and the shot goes on to that. */
+  const shelteredFrom = (shot, at, e) => fireStop(shot.owner, shot.side ?? null, at, e.flight.position) !== null;
+  const meetMine = createMineHunt(sim, { foesFor, passes, sheltered: shelteredFrom, hitsTerrain, burst, emit, scale: HIT_SCALE });
 
   // The ordnance being collided, where a dome stops it (or null), and whether it has met its end (see metOrdnance).
   let _shot = null, _shotStop = null, _shotDone = false;
@@ -12502,8 +12509,9 @@ export function createSim({
   const metOrdnance = (e, t) => {
     const o = _shot;
     if (_shotStop !== null && t >= _shotStop) return false;
-    _shotDone = true;
     _v.copy(o.prev).lerp(o.pos, t);
+    if (shelteredFrom(o, _v, e)) return false;
+    _shotDone = true;
     if (e === player) closeCalls.touched(o);
     if (goesOff(o, _v)) return true;
     emit({ type: 'ordnanceHit', targetId: e.id, pos: _v.clone(), ...(o.salvo && { salvo: true }) });

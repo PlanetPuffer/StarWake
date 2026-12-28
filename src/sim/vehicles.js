@@ -427,6 +427,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   function fire(v, dt) {
     const { ship, st } = v;
     v.wait = Math.max(0, v.wait - dt);
+    if (v.wall) stands(v, dt); // (stunned or not: it is what its shots meet)
     if (ship.stun > 0 || v.fall || (leaving(v) && !(v.walker && lies(ship)))) return;
     if (v.kind === 'flaktank') return flak(v, dt);
     if (v.wall) return ward(v, dt);
@@ -495,10 +496,14 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     const folds = v.idle > st.folds;
     if (folds) wall.up = false;
     ai.out = Math.min(1, Math.max(0, ai.out + (folds ? -dt : dt) / SWINGS));
-    placeSheet(wall.sheet, p.x, p.y - v.high, p.z, v.yaw);
+    light(v, dt);
+  }
+  /** Its sheet goes where it goes, and comes back once its time is up and its arms are out. */
+  function stands({ ship, wall, high, yaw }, dt) {
+    const { ai } = ship, p = ship.flight.position;
+    placeSheet(wall.sheet, p.x, p.y - high, p.z, yaw);
     if (recover(wall, dt, ai.out < 1)) emit({ type: 'wallUp', id: ship.id, pos: p.clone(), yours: wall.yours });
     ai.charge = wall.up ? 1 : 0.6 * ai.out * Math.max(0, 1 - wall.down / STOP_DOWN);
-    light(v, dt);
   }
 
   /** Who has just hit `v`, a rack or a shield, if it is you or one of your wing. One of your own army answers nobody who flies (a rack's salvos would be for each raider that grazes it). */

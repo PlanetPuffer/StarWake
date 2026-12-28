@@ -107,13 +107,13 @@ export function createSquads({ field, armies, rng, on }) {
     return null;
   }
 
-  /** One whose way is barred finds another from where it stands, round whoever is near it; if there is none it goes back a little more. */
+  /** One whose way is barred finds another from where it stands, round whoever is near it; if there is none it goes on as it was, and is barred once more if they are still there. */
   function wayRound(a, v) {
     stands.length = 0;
     stands.push(...fallen);
     for (const o of armies) for (const e of o.driven.list) if (e !== v && e.ship.alive && Math.hypot(e.war.v - v.war.v, uAt(o, e.war.u) - uAt(a, v.war.u)) < 140) stands.push({ u: uAt(o, e.war.u), v: e.war.v, r: BARRED.room });
     const came = v.lane.points.slice(Math.max(0, v.next - BARRED.keeps), v.next), lane = wayOn(a, v.war, v.war.u, v.war.v, stands, came);
-    if (!lane) { v.war.backs = BARRED.by; return; }
+    if (!lane) return;
     v.lane = lane;
     v.next = came.length + 1;
     v.war.next = 0;

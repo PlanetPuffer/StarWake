@@ -2,12 +2,14 @@
 // comes back, and the vehicle that carries it (the ground war's design, section 7b).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Group, Vector3 } from 'three';
+import { createWalls } from '../src/render/walls.js';
+import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { STOP_DOWN, meets, recover, strainStop } from '../src/sim/stops.js';
 import { VEHICLES } from '../src/sim/vehicles.js';
 import { WALL, createWall, meetsSheet, placeSheet } from '../src/sim/walls.js';
 import { placesOf, warSim } from './groundwarkit.js';
-import { DT, controls } from './simkit.js';
+import { DT, arena, controls } from './simkit.js';
 
 const v = (x, y, z) => new Vector3(x, y, z);
 
@@ -222,6 +224,118 @@ test('it comes from sector 5, with one tank close behind it, never two of an arm
     }
     assert.deepEqual(seen, some ? [1, 1] : [0, 0], `sector ${sector}`);
     assert.equal(brings.filter((b) => b.vehicle === 'shield').length, some ? 2 : 0);
-    if (some) assert.ok(fired[0] + fired[1] > 3, `${fired}`);
+    if (some) assert.ok(fired[0] > 0 && fired[1] > 0, `each army's: ${fired}`);
   }
+});
+
+test('a shell that goes off near a ship goes off at the wall, not before it for the vehicle behind it: any gun opens it', () => {
+  for (const id of ['flak', 'sporepod']) {
+    const { sim, it, spot, fly, n } = stood(1, { loadout: { secondaries: [{ id, level: 3 }, null, null] } }), at = spot(110, 14), face = n.clone().negate();
+    const was = it.ship.dmg.hull, events = fly(6, at, { secondary: true }, face);
+    assert.ok(events.some((e) => e.type === 'wallHit' && e.owner === 'player') && it.wall.strain > 0, `${id}: strain ${it.wall.strain}`);
+    if (id === 'flak') assert.equal(it.ship.dmg.hull, was, id); // (a pod's spores drift on, over it and round it)
+  }
+  const { sim, it, spot, fly } = stood(1), mine = { kind: 'mine', vel: v(0, 0, 0), damage: 40, blast: 30, fuse: 18, life: 20, arm: 0, owner: 'player', reach: 0, chase: 0, source: -1 }, laid = (at) => { sim.ordnance.spawn({ ...mine, pos: at }); return !fly(0.2).length || it.ship.dmg.hull; };
+  const was = it.ship.dmg.hull;
+  laid(spot(3, 6));
+  assert.equal(it.ship.dmg.hull, was, 'before the wall it lies');
+  let there = 0;
+  sim.ordnance.forEachActive((o) => { if (o.kind === 'mine') there++; });
+  assert.equal(there, 1, 'and has not gone off for nothing');
+  laid(spot(-14, 6));
+  assert.ok(it.ship.dmg.hull < was, 'behind it, it goes off');
+});
+
+test("a Grafter's stolen lance, which never misses, is stopped as any beam is", () => {
+  const sim = arena({}, {}, 5, { ship: shipStats(startingProgress(7), 'grafter') }), p = sim.player.flight.position, e = sim.spawnEnemy('dart', v(0, 0, -300)), wall = createWall(-9, false, 1);
+  sim.rack.guns = [{ kind: 'lance', paint: null }];
+  Object.assign(wall, { up: true, breakAt: 1e6 });
+  sim.walls.push(wall);
+  const flies = (seconds) => {
+    const events = [];
+    for (let i = 0; i < seconds / DT; i++) {
+      placeSheet(wall.sheet, p.x, p.y - 15, p.z - 60 - WALL.ahead, Math.PI);
+      e.stun = 9;
+      e.flight.position.set(p.x, p.y, p.z - 260);
+      sim.step(DT, controls(sim));
+      events.push(...sim.drainEvents().filter((ev) => ev.type === 'beam').map((ev) => ev.to.z - wall.sheet.z));
+    }
+    return events;
+  };
+  const was = e.dmg.hull + e.dmg.shield, beams = flies(6);
+  assert.ok(beams.length > 0 && beams.every((past) => Math.abs(past) < 3), `it fires, and ends at the sheet: ${beams}`);
+  assert.ok(e.dmg.hull + e.dmg.shield >= was && wall.strain > 0);
+  wall.up = false;
+  flies(6);
+  assert.ok(!e.alive || e.dmg.hull + e.dmg.shield < was, 'with the wall down it hits');
+});
+
+test('stunned, its sheet stands where it does and lets nothing slip, and its time down runs on; destroyed while it is down, it is gone', () => {
+  const sim = warSim({ sector: 5, seed: 3 }), { armies } = sim.groundFight;
+  sim.invincible = true;
+  let it = null;
+  const step = () => { sim.player.flight.position.set(0, 900, 0); sim.step(DT, controls(sim)); sim.drainEvents(); };
+  for (let i = 0; i < 150 / DT && !it; i++) { step(); it = armies[1].driven.list.find((o) => o.wall?.up); }
+  const { sheet } = it.wall;
+  it.ship.stun = 4;
+  step(); step();
+  assert.deepEqual([sheet.wasX, sheet.wasZ, sheet.wasNx, sheet.wasNz], [sheet.x, sheet.z, sheet.nx, sheet.nz], 'no step behind itself');
+  strainStop(it.wall, 1e6);
+  const { down } = it.wall;
+  for (let i = 0; i < 60; i++) step();
+  assert.ok(it.ship.stun > 0 && it.wall.down < down - 0.9);
+  it.ship.dmg.hull = 1e-3;
+  sim.groundFight.mark?.(it.ship);
+  const p = it.ship.flight.position;
+  sim.projectiles.spawn({ pos: v(p.x, p.y + 40, p.z), vel: v(0, -300, 0), damage: 500, owner: 'player', life: 1, radius: 2 });
+  for (let i = 0; i < 30; i++) step();
+  assert.ok(!it.ship.alive && !sim.walls.includes(it.wall));
+});
+
+test('nobody in the two armies is left standing for want of a way, a shield vehicle least of all', () => {
+  for (const seed of [12, 13, 14]) {
+    const sim = warSim({ sector: 6, seed }), { armies } = sim.groundFight, seen = new Map();
+    sim.invincible = true;
+    let longest = 0;
+    for (let i = 0; i < 200 / DT; i++) {
+      sim.player.flight.position.set(0, 900, 0);
+      sim.step(DT, controls(sim));
+      sim.drainEvents();
+      if (i % 30 === 0) for (const { driven } of armies) for (const o of driven.list) {
+        const p = o.ship.flight.position, was = seen.get(o) ?? { x: p.x, z: p.z, since: sim.time, backs: 0, all: 0 };
+        if (Math.hypot(p.x - was.x, p.z - was.z) > 5) Object.assign(was, { x: p.x, z: p.z, since: sim.time, backs: 0, all: 0 });
+        was.all++;
+        if (o.war.backs > 0) was.backs++;
+        if (was.backs > 0.6 * was.all) longest = Math.max(longest, sim.time - was.since);
+        seen.set(o, was);
+      }
+    }
+    assert.ok(longest < 45, `seed ${seed}: one tried to back off on one spot for ${longest.toFixed(0)} s`);
+  }
+});
+
+test("its sheet is drawn once it is up, a hit rings on it, and it goes when it bursts or its vehicle is gone", () => {
+  const wall = createWall(3, false, 1), sim = { walls: [wall], groundFight: { sideOf: () => 'hegemony' } }, root = new Group(), walls = createWalls(sim, root), at = v(0, 0, 0), run = (s) => { for (let i = 0; i < s * 60; i++) walls.update(1 / 60, i / 60, () => at); };
+  const drawn = () => root.children.filter((m) => m.visible).length;
+  placeSheet(wall.sheet, 0, 0, 0, 0);
+  run(0.2);
+  assert.equal(drawn(), 0);
+  wall.up = true;
+  run(0.3);
+  const [s] = walls.shown;
+  assert.ok(drawn() === 1 && s.state.x > 0.3 && s.state.x < 0.9, 'opening');
+  assert.ok(Math.abs(s.mesh.position.z + WALL.ahead) < 1e-6);
+  walls.hit({ id: 3, pos: v(10, 12, -WALL.ahead) });
+  assert.ok(s.rings.some((r) => Math.abs(Math.abs(r.x) - 10) < 1e-6 && Math.abs(r.y - 12) < 1e-6 && r.z === 0));
+  strainStop(wall, 1e6);
+  run(0.3);
+  assert.ok(drawn() === 1 && s.state.y > 0.2, 'bursting');
+  run(1);
+  assert.ok(drawn() === 0 && s.wall === null);
+  Object.assign(wall, { up: true, down: 0, strain: 0 });
+  run(1);
+  assert.equal(drawn(), 1);
+  sim.walls.length = 0;
+  run(1);
+  assert.ok(drawn() === 0 && walls.shown.every((o) => o.wall === null), 'its vehicle destroyed');
 });

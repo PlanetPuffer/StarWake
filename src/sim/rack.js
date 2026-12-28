@@ -90,7 +90,7 @@ const _from = new Vector3(), _rel = new Vector3(), _lead = new Vector3(), _want 
  * can reach it, `boltRadius` a shot's, `strike(e, damage, at, dir)` a beam's hit, `disarm(e)` takes a ship's gun from
  * it (a big ship's part goes with it), `refill(share)` gives back that share of your boost, `emit` takes events.
  */
-export function createRack(sim, { rng, spread, hidden, reaches, boltRadius, strike, disarm, refill, emit }) {
+export function createRack(sim, { rng, spread, hidden, reaches, boltRadius, strike, stopped, disarm, refill, emit }) {
   const state = sim.rack, p = sim.player;
   let fitted = null; // the ship they are worked for: another, and they start afresh
 
@@ -182,8 +182,9 @@ export function createRack(sim, { rng, spread, hidden, reaches, boltRadius, stri
     pivotPoint(p, k, _muzzle).addScaledVector(_dir, MUZZLE * p.radius);
     if (kind === 'lance') {
       const at = _lead.copy(e.flight.position).addScaledVector(_dir, -e.radius).clone();
-      emit({ type: 'beam', from: _muzzle.clone(), to: at, owner: 'player', stolen: true });
-      strike(e, damage, at, _dir);
+      const stop = stopped(_muzzle, at, damage);
+      emit({ type: 'beam', from: _muzzle.clone(), to: stop ?? at, owner: 'player', stolen: true });
+      if (!stop) strike(e, damage, at, _dir);
     } else if (kind === 'launcher') {
       if (sim.ordnance.max - sim.ordnance.activeCount < gun.missiles) return;
       for (let n = 0; n < gun.missiles; n++) {

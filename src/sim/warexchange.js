@@ -13,13 +13,12 @@ const raking = (light) => ({ ...light, rakes: { ...light, arm: 'light', damage: 
 export const ARMS = Object.freeze({
   ...VEHICLES,
   tank: { ...VEHICLES.tank, every: 3, damage: 15, arm: 'cannon', light: raking(VEHICLES.tank.light) },
-  shield: { ...VEHICLES.shield, light: raking(VEHICLES.shield.light) },
 });
 /** …and yours, whose guns for what flies have theirs for a mark, not you: a flak tank fires fewer shells, each doing two and a half times as much, a tank's light gun one for two (no slower along the ground), so that the sky over a battle is no carpet of them. Theirs fire at you as at Cairn. */
 export const YOUR_ARMS = Object.freeze({
   ...ARMS,
   tank: { ...ARMS.tank, light: sparing(ARMS.tank.light) },
-  shield: { ...ARMS.shield, light: sparing(ARMS.shield.light) },
+  shield: { ...ARMS.shield, light: sparing(VEHICLES.shield.light) },
   flaktank: { ...ARMS.flaktank, burst: 3, rest: [4.6, 6], damage: 2.5 * ARMS.flaktank.damage },
 });
 /** Exchanges at once, for how long that many (s); how long one lasts and a squad is quiet after it; how far apart two are; and how late whoever is shot at answers. */
