@@ -48,6 +48,8 @@ export function createWarWalker(world, { armies, places, field, rng }) {
   const army = {
     /** What it is about to do to your army, or doing: `{ kind, phase ('turns', 'lays', 'sends', 'burns'), t (s it has been at it), who, at (the spot), held, from, to (its line), a, b (the ends of a beam's way) }`, or null. */
     shot: null,
+    /** Where what it has let go comes down, `{ at, left, of }` (s), or null. */
+    landing: null,
     get out() { return out; },
     get laying() { return army.shot !== null; },
     wakes(amount) {
@@ -173,13 +175,10 @@ export function createWarWalker(world, { armies, places, field, rng }) {
     if (s.phase === 'turns') {
       marks(s, LAYS);
       if (!s.who.alive || s.t > TURNING) return over(RETRY);
-      if (lays(onto, dt)) [s.phase, s.t] = ['lays', 0], tell('lays', s.at, { gun: w.id, life: LAYS });
+      if (lays(onto, dt)) [s.phase, s.t] = ['lays', 0], tell('lays', w.body.flight.position, { gun: w.id, warn: LAYS });
     } else if (s.phase === 'lays') {
       marks(s, LAYS - s.t);
-      if (!s.held && s.t >= LAYS - HOLDS) {
-        s.held = true;
-        tell('holds', s.at, { life: HOLDS + (w.id === 'siege' ? leaves().distanceTo(s.at) / SHOTS.siege.speed : w.id === 'keep' ? flies(leaves().distanceTo(s.at)) : 0), radius: spec.blast, by: theirs.side });
-      }
+      if (s.t >= LAYS - HOLDS) s.held = true;
       lays(onto, dt);
       if (s.t >= LAYS) fires(s);
     } else if (s.phase === 'sends') {
@@ -187,6 +186,7 @@ export function createWarWalker(world, { armies, places, field, rng }) {
       const S = SHOTS.keep;
       while (s.sent < S.count && s.t >= s.sent * S.every) {
         onBody(gait, plan.missiles[s.sent++ % plan.missiles.length], _at);
+        if (s.sent === 1) lands(s.at, flies(hypot2(s.at.x - _at[0], s.at.z - _at[2])));
         world.strikes.missile(w.core, from.set(_at[0], _at[1] + 6, _at[2]), s.at, S, { ...spec, damage: spec.damage / S.count });
         tell('fired', from, { gun: 'salvo', way: new Vector3(0, 1, 0) });
       }
@@ -207,9 +207,11 @@ export function createWarWalker(world, { armies, places, field, rng }) {
     if (w.id === 'keep') return void ([s.phase, s.t] = ['sends', 0]);
     tell('fired', leaves(), { gun: w.id === 'siege' ? 'shell' : 'sweep', way: way.clone() });
     if (w.id === 'gantry') return void ([s.phase, s.t] = ['burns', 0]);
+    lands(s.at, from.distanceTo(s.at) / SHOTS.siege.speed);
     world.strikes.shell(w.core, from, s.at, SHOTS.siege.speed, spec);
     over(rng.range(...WAR_WALKER.every) - WAR_WALKER.lays);
   }
+  const lands = (p, takes) => { army.landing = { at: p.clone(), left: takes, of: takes }; };
   function over(rest) { army.shot = null; next = rest; return false; }
   const tell = (what, pos, more) => emit({ type: 'walker', id: w.body.id, what, pos: pos.clone(), ...more });
 
@@ -223,6 +225,7 @@ export function createWarWalker(world, { armies, places, field, rng }) {
     busy: (ship = null) => w.mode === 'fight' && (!ship || ship.flight.position.distanceTo(w.body.flight.position) < WAR_WALKER.near),
     /** Once a step, before the armies; whether it has just fallen. */
     step(dt) {
+      if (army.landing && (army.landing.left -= dt) <= 0) army.landing = null;
       if (w.mode === 'dead') { army.shot = null; if (mourned) return false; mourned = true; world.say(SAYS.felled); return true; }
       if (w.mode === 'fight') { army.shot = null; next = WAR_WALKER.every[0]; }
       follows(dt);

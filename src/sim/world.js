@@ -2746,7 +2746,7 @@ export function createSim({
 
   /** What a great walker at the head of an army does to yours (see warwalker.js), its `core` the ship each comes from: `damage` on the ground within `blast`, `air` to whoever flies there. */
   function walkerStrikes() {
-    const shot = (core, { damage, air, blast }) => ({ damage, air, blast, owner: 'enemy', source: core.id, side: core.side });
+    const shot = (core, { damage, air, blast }) => ({ damage, air, blast, owner: 'enemy', source: core.id, side: sim.walker.side });
     return {
       /** A shell, straight there. */
       shell(core, from, at, speed, st) {
@@ -2762,8 +2762,8 @@ export function createSim({
       },
       /** Its beam, on the ground at `to` now: whoever stands within `wide` of that, or flies into it, is burnt once (`met`). Where it ends: a wall or a dome of yours stops it. */
       beam(core, from, to, wide, met, { damage, air }) {
-        const stop = fireStop('enemy', core.side, from, to), end = stop ? stopAt(stop.by, from, to, stop.t, new Vector3(), damage / 90, 'enemy') : to;
-        for (const e of foesOf('enemy', core.side)) {
+        const stop = fireStop('enemy', sim.walker.side, from, to), end = stop ? stopAt(stop.by, from, to, stop.t, new Vector3(), damage / 90, 'enemy') : to;
+        for (const e of foesOf('enemy', sim.walker.side)) {
           if (!e.alive || met.includes(e.id) || (e.grounded ? stop || shipGap(e, end, HIT_SCALE) > wide : segmentSphereHit(from, end, e.flight.position, e.radius + 4) === null)) continue;
           met.push(e.id);
           hurt(e, e.grounded ? damage : air, e.flight.position.clone(), _w.copy(from).sub(e.flight.position).normalize().clone(), null, null, core.id);

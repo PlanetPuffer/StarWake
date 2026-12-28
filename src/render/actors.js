@@ -69,6 +69,7 @@ import { SPORE_PUFF, createCloudView } from './cloud.js';
 import { createDebrisView } from './debris.js';
 import { gantryLines } from './gantrylines.js';
 import { filling } from '../sim/abilities.js';
+import { walkerMark } from './walkermark.js';
 import { abilityLines, createLines, lineShotLines, raiderLines, walkerLines } from './lines.js';
 import { createOrganSound } from './organsound.js';
 import { createOrganRing } from './organring.js';
@@ -1189,6 +1190,7 @@ export function* buildActors(sim, root, shade = null) {
       abilityLines(lines, sim, poseOf);
       lineShotLines(lines, sim.lines, time);
       walkerLines(lines, sim.walker);
+      walkerMark(lines, sim);
       gantryLines(lines, sim);
       fortLines(lines, sim);
       rayLight.sync(sim, time, poseOf, lines);

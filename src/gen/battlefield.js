@@ -15,10 +15,10 @@ export const PLACES = 5, APART = 300;
 /** Where a post's gun, bunker and mast stand, across, the first two on either side of the middle, and how far along from the place itself. */
 export const POST = Object.freeze({ gun: [95, 175], bunker: [95, 175], mast: [15, 60], along: 26 });
 /**
- * The way of a great walker that leads an army (sim/warwalker.js), where the battle has one: from `to` along, out in the haze, in to `from`, `near` off the middle on the wide side, eased as the strip is for `half` to either side.
+ * The way of a great walker that leads an army (sim/warwalker.js), where the battle has one: from `to` along, out in the haze, in to `from`, `near` off the middle on the wide side, eased as the strip is for `half` to either side; no tank drives there.
  * It starts `far` off, or, where a command crawler stands in that place, `by`: past it, and in to its own side between `bends`.
  */
-export const ROAD = Object.freeze({ from: 130, to: 1500, half: 125, near: 360, far: 380, by: 530, bends: [1240, 960] });
+export const ROAD = Object.freeze({ from: 130, to: 1500, half: 125, near: 400, far: 400, by: 540, bends: [1240, 960] });
 /** Nowhere anyone drives is it steeper than this (degrees). */
 export const STEEPEST = 18;
 /** A scrape: a tank's length of lane dug `deep`, `long` and `broad` half ways, its earth thrown up `lip` high before and behind it: whoever stands in it shows its turret alone. */
@@ -201,7 +201,7 @@ export function planBattlefield(seed, heightAt, { walker = false, crawler = fals
   const roadAt = (u) => side * (ROAD.near + ((crawler ? ROAD.by : ROAD.far) - ROAD.near) * smooth(ROAD.bends[1], ROAD.bends[0], u));
   const offRoad = (u, v) => (walker ? Math.hypot(Math.max(0, Math.abs(v - roadAt(u)) - ROAD.half), Math.max(ROAD.from - u, u - ROAD.to - ROAD.half, 0)) : Infinity);
   const places = posts.map(({ gun, bunker, mast }, p) => ({ u: p * APART, mast: spot(...mast), gun: spot(...gun), bunker: spot(...bunker) }));
-  const ways = createWays({ strip: STRIP, high: own, side, at, ...dug, posts });
+  const ways = createWays({ strip: walker ? { ...STRIP, wide: 0 } : STRIP, high: own, side, at, ...dug, posts });
   const rutted = r.fork('ruts'), ruts = Array.from({ length: RUTS }, (_, i) => ({ deep: rutted.range(0.35, 0.9), v: ways.line(1, STRIP.from, rutted.range(-0.8, 0.8) * STRIP.half, ways.wander(rutted, i % 2 ? rutted.range(-0.8, 0.8) * STRIP.half : 0)) }));
 
   const pitsAt = byStretch(dug.pits, (p) => [p.u - p.r * PIT, p.u + p.r * PIT]), cutsAt = byStretch(dug.cuts, ({ line: [[u]] }) => [u - 34, u + 34]), scrapesAt = byStretch(dug.scrapes, ({ u }) => [u - 40, u + 40]);
