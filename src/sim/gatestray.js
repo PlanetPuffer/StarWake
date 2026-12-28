@@ -2,7 +2,7 @@
 // its engines, and flies home along a line drawn from it to its gap, where it sits again at half its strength. It is its own thing till then: it
 // passes nothing of what hits it to the hull, burns whoever is in its way, and dead on its way it never comes back. It does so once.
 import { Quaternion, Vector3 } from 'three';
-import { UNIT, clamp } from '../gen/warships/gate/rig.js';
+import { TURNED, UNIT, clamp } from '../gen/warships/gate/rig.js';
 import { PARTS } from '../gen/warships/gate/body.js';
 
 export const STRAY = Object.freeze({
@@ -22,7 +22,7 @@ const _to = new Vector3(), _home = new Vector3(), _p = new Vector3(), _s = new V
 /** Part `part` of the Gate `boss`, just off it: how it goes on. */
 export function strayOf(boss, part) {
   const out = part.flight.position.clone().sub(boss.flight.position).normalize();
-  return { t: 0, at: part.flight.position.clone(), turn: part.flight.quaternion.clone(), vel: boss.flight.velocity.clone().multiplyScalar(0.4).addScaledVector(out, STRAY.away), axis: new Vector3(out.y, out.z, out.x).normalize(), own: null, by: boss.flight.position.clone(), stood: new Quaternion(), burnt: new Set() };
+  return { t: 0, mill: boss.ai.body.mill, at: part.flight.position.clone(), turn: part.flight.quaternion.clone(), vel: boss.flight.velocity.clone().multiplyScalar(0.4).addScaledVector(out, STRAY.away), axis: new Vector3(out.y, out.z, out.x).normalize(), own: null, by: boss.flight.position.clone(), stood: new Quaternion(), burnt: new Set() };
 }
 /** Whether it has lit its engines: its line is drawn. */
 export const homing = (stray) => stray.t >= STRAY.drifts;
@@ -52,15 +52,17 @@ export function stepStray(boss, n, s, dt) {
     _to.divideScalar(far || 1).multiplyScalar(STRAY.pace).addScaledVector(f.velocity, 1 - joined).sub(s.own);
     const more = _to.length();
     s.own.addScaledVector(_to, more > 0 ? Math.min(1, (STRAY.quick + 400 * clamp(goes)) * dt / more) : 0);
-    _turned.identity().slerp(_tumble.copy(s.stood).conjugate().premultiply(arcOf(boss, n, _arc)), joined * Math.min(1, STRAY.reach / (s.at.distanceTo(s.by) || 1)));
+    const { mill } = boss.ai.body, flips = mill > 0 && mill < TURNED, off = PARTS[n].role === 'gatebow' ? (s.mill - mill) * UNIT : 0; // (a wheel on its way off is turned right about, quicker than anything could go round with it: it flies on by itself meanwhile)
+    _turned.identity().slerp(_tumble.copy(s.stood).conjugate().premultiply(arcOf(boss, n, _arc)), flips ? 0 : joined * Math.min(1, STRAY.reach / (s.at.distanceTo(s.by) || 1)));
     _p.copy(s.at);
-    s.at.sub(s.by).applyQuaternion(_turned).add(s.by).addScaledVector(_s.copy(f.position).sub(s.by), joined).addScaledVector(s.own, dt);
+    s.at.sub(s.by).applyQuaternion(_turned).add(s.by).addScaledVector(_s.copy(f.position).sub(s.by), joined).addScaledVector(s.own, dt).addScaledVector(_s.set(0, 0, 1).applyQuaternion(f.quaternion), off * joined); // (…and along with its wheel, as that stands off)
     s.own.applyQuaternion(_turned);
     s.turn.premultiply(_turned);
     s.vel.copy(s.at).sub(_p).divideScalar(dt);
     if (far < STRAY.seats) s.turn.slerp(_q, Math.min(1, 6 * dt)); else s.turn.slerp(_toward.setFromUnitVectors(AHEAD, _to.copy(_home).sub(s.at).normalize()), Math.min(1, 2 * dt));
   }
   s.by.copy(boss.flight.position);
+  s.mill = boss.ai.body.mill;
   arcOf(boss, n, s.stood);
   return goes >= 0 && far < STRAY.home + STRAY.pace * dt;
 }

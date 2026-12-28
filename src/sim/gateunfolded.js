@@ -5,7 +5,7 @@ import { DEG, HORNED, HORNS, STAGES, STEP, UNIT, clamp, ease } from '../gen/wars
 import { fairGame, pointsAt } from './bossquarry.js';
 import { partOf } from './gatebody.js';
 import { CUT, FIRE, cutArm, cutEdge, fanBack } from './gateshapes.js';
-import { drawOff, faceOn, faced, flown, lightFire } from './gatehelm.js';
+import { closeIn, drawOff, faceOn, faced, flown, goesThrough, lightFire } from './gatehelm.js';
 import { forwardOf } from './flight.js';
 
 const TAU = Math.PI * 2, UP = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1);
@@ -70,6 +70,7 @@ export const UNFOLDED = Object.freeze({
       if (act.mode === 'tell') act.way.copy(act.goes).sub(f.position).normalize();
       _u.copy(act.at).sub(f.position).addScaledVector(act.way, -_u.dot(act.way)); // (from where its middle does go by)
       const off = left > 0.05 ? wrapped(roundOf(ship, _u) - this.spins * left - act.round) / left : 0;
+      if (act.mode === 'do') goesThrough(ship, act.who);
       hold.face.copy(act.way);
       hold.way.copy(act.way);
       flown(hold, act.mode === 'tell' ? 0 : left > -0.35 ? this.pace : 200, this.quick, 5, 1.6, this.spins + clamp(off, -0.6, 0.6), 2.5);
@@ -113,7 +114,7 @@ export const UNFOLDED = Object.freeze({
       _to.divideScalar(far);
       edgeTo(_to, fwd, hold.face);
       hold.tilts = 1.6;
-      if (far < this.near + 40) drawOff(ship, q, hold, this.near - far); else if (far > this.far - 60) { hold.way.copy(_to); hold.pace = 220; hold.flies = true; }
+      if (far < this.near + 40) drawOff(ship, q, hold, this.near - far); else if (far > this.far - 60) closeIn(ship, q, hold, far - (this.near + this.far) / 2);
       return far > this.near && far < this.far && fwd.angleTo(hold.face) < 0.12 && ship.ai.body.unfold < this.folds + 0.02;
     },
     /** One for each horn it has: at them, then at a squadmate beside them if there is one, then at them. */

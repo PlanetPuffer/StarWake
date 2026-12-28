@@ -1,6 +1,7 @@
 // What the Gate's great fires are shaped like: pure sums the sim's hits and the drawn sheets (render/gatefire.js) both read, so what
 // is seen is what burns. A fire is `{ kind, t, at, turn }` (gatefight.js `ai.fire`), `t` its age in seconds; its frame has the Gate's
 // middle at 0 as it was lit, and what it is fired at down -Z. Lengths are the world's units.
+import { hullGap } from './boss.js';
 import { HULLS, N, POINTS, STAGES, UNIT, along, clamp, createStand, ease, mix, standGate } from '../gen/warships/gate/rig.js';
 
 const TAU = Math.PI * 2;
@@ -27,9 +28,23 @@ export const FIRE = Object.freeze({
   rope: Object.freeze({ warns: 1.4, wrings: 2.2, half: 38, waist: 390, ends: 5.7 }),
   /** What a horn has cut: a dished sheet, `from` to `reach` from its root, through `swing` s of it; it stands `burns` s from where it was cut. */
   cut: Object.freeze({ warns: 1.75, swing: 0.55, from: 330, reach: 800, burns: 2.4, ends: 4.7 }),
+  /** A warship it throws, arc and all (gatebody.js throwArc): what burns is her hull, till she has gone by (`ends`). */
+  ship: Object.freeze({ warns: 1.6, ends: 14 }),
+  /** Its two wheels, `wide` apart as they stand and `meet` as they clap `shuts` s after their sign: a disc of fire on the face of each, from `hole` to `far`, `face` before its middle; and then a ring that goes out to `out` in `gone` s, `high` thick to each side. */
+  mill: Object.freeze({ warns: 2.4, parts: 1.4, shuts: 2.2, hole: 290, far: 720, face: 230, meet: 480, out: 1650, gone: 1.7, high: 30, ends: 6.3 }),
+  /** Pillars out of its plates, one every `every` s, `many` of them, each `shows` s after its plate glows: it stands `stands` s, `high` tall, `foot` wide at its foot and `head` at its top, from `from` before the ring's middle. */
+  geysers: Object.freeze({ warns: 2.3, shows: 2.3, every: 0.2, many: 12, rises: 0.25, stands: 1.2, from: 125, high: 700, foot: 28, head: 66, ends: 5.9 }),
+  /** The way it leaps, as wide as itself, `half`, till it is there (`ends`). */
+  lane: Object.freeze({ warns: 2.6, half: 430, ends: 9 }),
+  /** Six petals of fire that rise, curl over and come down all round it, each `half` radians to each side at its widest, and go round by `turns` a second. */
+  petals: Object.freeze({ warns: 1.4, opens: 2.1, stands: 1.2, goes: 0.5, half: 0.41, turns: 0.2, ends: 5.2 }),
+  /** Its dead ring come home: its arcs burn, `thick` to each side of its plane, as they come in from `warns` to `shut`; then it `bursts`, a ring of fire that dies `out` from it in `gone` s, `high` thick to each side. */
+  whole: Object.freeze({ warns: 4.8, shut: 6.1, bursts: 7.4, thick: 165, ring: 410, from: 280, out: 1700, gone: 2, high: 100, ends: 9.4 }),
 });
 /** How a horn slashes: from `back` of whom it is at to `through` past them (radians), `dish` out of flat. */
 export const CUT = Object.freeze({ back: -1.95, through: 1.75, dish: 0.3 });
+/** What fires that go by where they were begun are given to be looked at by themselves (the debug light, a picture). */
+export const SHOWN = Object.freeze({ ship: { long: 1500 }, lane: { long: 1500, far: 900, was: 860, wreck: null }, mill: { wide: 1400 }, geysers: { pillars: Float32Array.from({ length: 2 * FIRE.geysers.many }, (_, i) => { const k = i >> 1, a = -0.7 + 0.12 * k, r = 460 + 90 * Math.sin(k * 2.2); return r * (i % 2 ? Math.sin(a) : Math.cos(a)); }), laid: FIRE.geysers.many } });
 /** Seconds the whole of `kind` takes. */
 export const lasts = (kind) => { const f = FIRE[kind]; return f.ends ?? f.warns + f.comes + f.stands + f.goes; };
 
@@ -115,6 +130,52 @@ export function ropeAt(i, v, t, deep, out) {
   out[2] = mix(z, -2 * deep - z, v);
   return out;
 }
+/** The millstones `wide` apart at second `t`: how far apart they stand, and the ring that goes out from between them: its edge, how wide it is and how hot, into `out`. */
+export function millAt(t, wide, out) {
+  const f = FIRE.mill, u = clamp((t - f.warns) / f.shuts), age = (t - f.warns - f.shuts) / f.gone;
+  out.off = t < f.warns ? wide * ease(t / f.parts) : mix(wide, f.meet, u ** 2.2);
+  out.shut = age > 0;
+  out.edge = mix(f.far, f.out, 1 - (1 - clamp(age)) ** 2.2);
+  out.lit = age > 0 ? (1 - clamp(age)) ** 0.8 : ease((t - 0.8) / (f.warns - 0.8));
+  return out;
+}
+/** Where a pillar is that is not (its place on each axis). */
+export const NOWHERE = 1e5;
+/** Pillar `k` of the geysers at second `t`: how tall it stands, 0 to 1, and how hot, into `out`. */
+export function pillarAt(k, t, out) {
+  const f = FIRE.geysers, age = t - f.shows - k * f.every;
+  out.age = age;
+  out.tall = age <= 0 ? 0 : 1 - (1 - clamp(age / f.rises)) ** 2;
+  out.lit = age <= 0 ? 0 : 1 - ease((age - f.stands + 0.35) / 0.35);
+  return out;
+}
+const pillarWide = (v) => mix(FIRE.geysers.foot, FIRE.geysers.head, v ** 0.8);
+/** How far out a petal has grown at second `t`, 0 to 1, and how hot it is, into `out`. */
+export function petalsAt(t, out) {
+  const f = FIRE.petals, u = t - f.warns;
+  out.out = ease(u / f.opens);
+  out.lit = u <= 0 ? 0 : 1 - ease((u - f.opens - f.stands) / f.goes);
+  return out;
+}
+/** The line a petal grows along, `v` of the way: how far out from its axis, and how far before the heart, into `out`. */
+const PETAL = [[190, 60], [260, 900], [1050, 1080], [1330, -120]];
+export function petalLine(v, out) {
+  const a = (1 - v) ** 3, b = 3 * (1 - v) ** 2 * v, c = 3 * (1 - v) * v * v, d = v ** 3;
+  for (let i = 0; i < 2; i++) out[i] = a * PETAL[0][i] + b * PETAL[1][i] + c * PETAL[2][i] + d * PETAL[3][i];
+  return out;
+}
+/** Half how wide it is there, in radians. */
+const petalWide = (v) => FIRE.petals.half * Math.sin(Math.PI * clamp(0.16 + v * 0.84)) ** 0.6;
+/** Its ring, whole again, at second `t`: how far out its fire's edge is, where it begins, and how hot it is, into `out`. */
+export function wholeAt(t, out) {
+  const f = FIRE.whole, age = (t - f.bursts) / f.gone;
+  out.burst = age > 0;
+  out.edge = age > 0 ? mix(620, f.out, 1 - (1 - clamp(age)) ** 2) : mix(480, 620, ease((t - f.shut) / (f.bursts - f.shut)));
+  out.from = age > 0 ? out.edge * mix(0.45, 0.64, clamp(age * 3)) : f.from;
+  out.lit = age > 0 ? (1 - clamp(age)) ** 0.7 : 0.75 * ease((t - f.shut) / (f.bursts - f.shut));
+  return out;
+}
+
 /** How far round its slash a horn is at second `t` of its cut. */
 export const cutEdge = (t) => mix(CUT.back, CUT.through, ease((t - FIRE.cut.warns) / FIRE.cut.swing));
 /** How long ago, at second `t`, a horn went by `a` round its slash; under 0: not yet. */
@@ -142,12 +203,13 @@ export function lidAt(t, deep, out) {
   return out;
 }
 
-const _on = [0, 0, 0], _to = [0, 0, 0];
+const _on = [0, 0, 0], _to = [0, 0, 0], _mill = {}, _pillar = {}, _petals = {}, _whole = {};
+const PILLARS = 7; // pillars that stand at once, at most
 const _mid = [0, 0], _reach = [0, 0], _wall = {}, _slot = {}, _arms = {}, _lid = {};
 /**
  * Each fire's sheets, for the drawing: `cols` by `rows` corners, and `lay(u, v, t, out)` putting corner `u`, `v` (each 0 to 1; `v` along what
  * it flows) at second `t` (of fire `f`, for one that is not always the same) into `out`: its place, its heat, and where it is in the fire's grain [along, across] (`across` whole at both ends of a ring).
- * `core`: how much hotter it is where the eye looks into it square. `side`: +1 a floor, -1 a ceiling. `strip`: so many columns are one ribbon, and there is nothing between it and the next.
+ * `core`: how much hotter it is where the eye looks into it square. `front`: a tube, of which only the near side is drawn. `side`: +1 a floor, -1 a ceiling. `strip`: so many columns are one ribbon, and there is nothing between it and the next.
  */
 export const SHEETS = Object.freeze({
   hollow: [{ cols: 41, rows: 36, core: 0, lay(u, v, t, out) {
@@ -226,7 +288,48 @@ export const SHEETS = Object.freeze({
     out[3] = t <= f.warns || age < 0 && v < 1 ? 0 : (1 - ease((age - f.burns + 0.5) / 0.5)) * (0.55 + 0.7 * Math.exp(-age * 5)) * ACROSS[Math.round(u * 13)] * clamp(v * 8);
     out[4] = r / 420 + a * 0.5; out[5] = a * 1.4;
   } }],
+  ship: [],
+  mill: [0, 1].map((back) => ({ cols: 49, rows: 8, core: 0, lay(u, v, t, out, fire) { // a disc on the face of each; and then, of the first, the ring that goes out
+    const f = FIRE.mill, m = millAt(t, fire?.wide ?? 1400, _mill), a = u * TAU, r = m.shut ? mix(m.edge * 0.72, m.edge, v) : mix(f.hole, mix(f.hole, f.far, m.lit), v), open = inGap(a, fire?.gone, fire?.rolls ?? 0, 0);
+    out[0] = Math.cos(a) * r; out[1] = Math.sin(a) * r; out[2] = -(m.shut ? f.meet / 2 : back ? m.off - f.face : f.face) - 12 * v * Math.sin(a * 7 + t * 5);
+    out[3] = (m.shut ? (back ? 0 : 1.35 * m.lit * (0.5 + v)) : open ? 0 : m.lit * (1.35 - 0.75 * v)) * (v === 1 || (m.shut && v === 0) ? 0 : 1);
+    out[4] = r / 320 + back; out[5] = u * 5;
+  } })),
+  geysers: [{ cols: PILLARS * 9, rows: 9, strip: 9, front: true, core: 0, lay(u, v, t, out, fire) { // each a tube that widens as it goes up; the last to be lit has the place of the first
+    const f = FIRE.geysers, c = Math.round(u * (PILLARS * 9 - 1)), n = Math.floor(c / 9), a = ((c % 9) / 8) * TAU, k = pillarIn(n, t), s = pillarAt(k, t, _pillar), at = fire?.pillars, w = pillarWide(v * s.tall) * (1 + (0.1 + 0.12 * v) * Math.sin(a * 3 + v * 9 - t * 9) + 0.5 * (1 - v) ** 6), lean = 26 * v * v * Math.sin(t * 5 + k * 2);
+    out[0] = (at ? at[2 * k] : 0) + Math.cos(a) * w + lean; out[1] = (at ? at[2 * k + 1] : 0) + Math.sin(a) * w; out[2] = -f.from - f.high * v * s.tall * (1 + 0.07 * v * Math.sin(a * 2 + t * 11));
+    out[3] = (at && k < f.many && at[2 * k] < NOWHERE ? s.lit : 0) * (v === 1 ? 0 : 1.7 - 1.05 * v);
+    out[4] = v * 2.2 + k * 0.37; out[5] = ((c % 9) / 8) * 2;
+  } }],
+  lane: [{ cols: 18, rows: 14, strip: 3, core: 0, lay(u, v, t, out, fire) { // six lines along it, that burn thicker as it comes
+    const f = FIRE.lane, c = Math.round(u * 17), a = (Math.floor(c / 3) / 6) * TAU, e = (c % 3) - 1, long = fire?.long ?? 1800, gone = fire?.far ?? 0, k = ease(t / 0.4) * (0.7 + 0.5 * ease(t / f.warns)) * (1 - ease((t - (fire?.ends ?? f.ends) + 0.3) / 0.3)), w = 5 + 9 * ease(t / f.warns);
+    out[0] = Math.cos(a) * f.half - Math.sin(a) * e * w; out[1] = Math.sin(a) * f.half + Math.cos(a) * e * w; out[2] = -mix(Math.min(gone, long), long, v * ease(t / 0.5));
+    out[3] = k * (e === 0 ? 2.1 : 0);
+    out[4] = v * 3; out[5] = e * 0.2 + c * 0.13;
+  } }],
+  petals: [0xff7a2a, 0xff2a20].map((hue, odd) => ({ hue, cols: 27, rows: 17, strip: 9, core: 0, lay(u, v, t, out) { // gold and crimson by turns, so that each is told from the next
+    const f = FIRE.petals, s = petalsAt(t, _petals), c = Math.round(u * 26), j = 2 * Math.floor(c / 9) + odd, e = (c % 9) / 4 - 1, w = v * s.out, a = j * (TAU / 6) + f.turns * t + e * petalWide(w);
+    petalLine(w, _to);
+    out[0] = Math.cos(a) * _to[0]; out[1] = Math.sin(a) * _to[0]; out[2] = -_to[1] - 60 * (1 - e * e) * w;
+    out[3] = s.lit * (Math.abs(e) === 1 || v === 1 ? 0 : 1 + 0.7 * e ** 4) * (0.9 + 0.6 * clamp((v - 0.8) / 0.2)) * (1 - 0.15 * w);
+    out[4] = w * 3.4 + j * 0.31; out[5] = e * 0.7 + j * 0.17;
+  } })),
+  whole: [{ cols: 65, rows: 9, core: 0, lay(u, v, t, out, fire) {
+    const w = wholeAt(t, _whole), a = u * TAU, r = mix(w.from, w.edge, v) * (1 + 0.03 * v * Math.sin(a * 11 + t * 4));
+    out[0] = Math.cos(a) * r; out[1] = Math.sin(a) * r; out[2] = -20 * v * Math.sin(a * 5 - t * 6) - (w.burst ? 0 : 140);
+    out[3] = w.lit * (v === 1 || v === 0 || inGap(a, fire?.gone, 0, 0) ? 0 : 0.95 + 0.9 * v);
+    out[4] = r / 330; out[5] = u * 7;
+  } }],
 });
+/** A warship gone from the outer wheel leaves so much of it dark to each side of where her arc's middle was. */
+const MILL_GAP = 0.5;
+/** Whether angle `a` is in such a gap, one round each of `gone` and `rolls` on, `less` in from its edges. */
+export function inGap(a, gone, rolls, less) {
+  if (gone) for (let k = 0; k < gone.length; k++) if (apart(a, gone[k] + rolls) < MILL_GAP - less) return true;
+  return false;
+}
+/** Which pillar is drawn in place `n` at second `t`: the last lit of those that take it by turns. */
+const pillarIn = (n, t) => { const f = FIRE.geysers, last = Math.min(f.many - 1, Math.floor((t - f.shows) / f.every)); return n + PILLARS * Math.max(0, Math.floor((last - n) / PILLARS)); };
 /** How hot a cut is across it, from the horn's root to its point. */
 const ACROSS = [0, 1.25, 0.95, 0.75, 0.66, 0.62, 0.62, 0.66, 0.75, 0.95, 1.5, 2, 1.1, 0];
 
@@ -330,5 +433,47 @@ export const BURNS = Object.freeze({
     if (age < 0) return 0;
     if (age < dt + 0.02) return off < 26 + r ? 1 : 0;
     return age < f.burns - 0.25 && off < THICK + r ? 0.5 : 0;
+  },
+  /** Her hull, as it stands. */
+  ship: ({ body, ends }, p, r, dt, at) => ends === undefined && body !== undefined && hullGap(body, at, r + 12) < r + 12,
+  /** Between its faces as they shut; or, not half as hard, in the ring that goes out from there. */
+  mill({ t, wide, gone, rolls }, p, r, dt) {
+    const f = FIRE.mill, far = lengthOf(p.x, p.y), m = millAt(t, wide, _mill), d = -p.z;
+    if (m.shut) return m.lit > 0.2 && far > 0.72 * m.edge - r && far < m.edge + r && Math.abs(d - f.meet / 2) < f.high + r ? 0.4 : 0;
+    if (far < f.hole - r || far > f.far + r) return 0;
+    const was = millAt(t - dt, wide, _mill).off, near = THICK + r, shift = (was - millAt(t, wide, _mill).off) / 2; // (it comes on itself by half of what they close)
+    if (Math.abs(d - f.face - shift / 2) > near + shift && Math.abs(d - was + f.face + shift / 2) > near + shift) return 0;
+    const a = Math.atan2(p.y, p.x);
+    return inGap(a, gone, rolls, near / far) ? 0 : 1;
+  },
+  geysers({ t, pillars }, p, r) {
+    const f = FIRE.geysers, up = -p.z - f.from;
+    if (up < -40 || up > f.high + r) return false;
+    for (let k = 0; k < f.many; k++) {
+      const s = pillarAt(k, t, _pillar);
+      if (s.age <= 0) return false;
+      if (s.lit > 0.3 && up < f.high * s.tall + r && lengthOf(p.x - pillars[2 * k], p.y - pillars[2 * k + 1]) < pillarWide(clamp(up / f.high)) + r) return true;
+    }
+    return false;
+  },
+  /** Itself, as it goes by: from where it was, `was`, to where it is, `far`. */
+  lane: ({ far, was }, p, r) => far > was && lengthOf(p.x, p.y) < FIRE.lane.half + r && -p.z > was - 130 - r && -p.z < far + 130 + r,
+  petals({ t }, p, r) {
+    const f = FIRE.petals, s = petalsAt(t, _petals), far = lengthOf(p.x, p.y), d = -p.z;
+    if (s.lit < 0.4 || far > 1400 || d < -200 || d > 1000) return false;
+    const off = apart(((Math.atan2(p.y, p.x) - f.turns * t) % (TAU / 6) + TAU / 6 + TAU / 12) % (TAU / 6), TAU / 12);
+    for (let k = 0; k <= 32; k++) {
+      const v = k / 32 * s.out;
+      petalLine(v, _to);
+      if (lengthOf(far - _to[0], d - _to[1] - 30 * v) < 34 + r && off < petalWide(v) + 0.5 * r / far) return true;
+    }
+    return false;
+  },
+  /** An arc of its ring on its way home; or what goes out as it bursts, less hard by what it has thrown (`less`). */
+  whole({ t, body, less, gone }, p, r, dt, at) {
+    const f = FIRE.whole;
+    if (t < f.shut) return Math.abs(p.z) < f.thick + r && hullGap(body, at, r + 12) < r + 12 ? 1 : 0;
+    const w = wholeAt(t, _whole), far = lengthOf(p.x, p.y);
+    return w.burst && w.lit > 0.15 && far > w.from - r && far < w.edge + r && Math.abs(p.z) < f.high + r && !inGap(Math.atan2(p.y, p.x), gone, 0, r / far) ? less : 0;
   },
 });

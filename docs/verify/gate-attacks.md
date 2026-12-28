@@ -1,6 +1,6 @@
 ## The Gate's first seven attacks (gate-attacks)
 
-In a run in space, press Tab+Right: the Gate comes, in its first stage; again for its second. I makes you invincible. Its other three stages have no attacks yet.
+In a run in space, press Tab+Right: the Gate comes, in its first stage; again for its second. I makes you invincible.
 
 - [ ] Stage 1: the wall of fire has one slice open, and you can get into it in time.
 - [ ] The pinwheel: climb or dive off the wheel its arms turn in.

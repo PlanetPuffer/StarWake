@@ -598,6 +598,10 @@ export const SCENES = {
   gatewheel: LASTBOSS(3, [500, 300, -900], { fire: 'wheel', t: 2.4 }), // …stage 3's own: the cartwheel about to go by, the rope from within, and its three cuts over the screen
   gaterope: LASTBOSS(3, [100, 60, -1100], { fire: 'rope', t: 4 }),
   gatecuts: LASTBOSS(3, [60, 420, 500], { fire: ['cut', 'cut', 'cut'], t: [2.5, 2.8, 3.1], look: [0, 100, -400] }),
+  gategeysers: LASTBOSS(4, [430, -330, -330], { fire: 'geysers', t: 3.4, look: [400, 300, -230] }), // …stages 4 and 5's: low among its pillars, between its millstones, under its petals, and as its ring bursts before you
+  gatemills: LASTBOSS(4, [350, 200, -560], { fire: 'mill', t: 3.6, look: [0, 0, -100] }),
+  gateflower: LASTBOSS(5, [380, -300, -560], { fire: 'petals', t: 3.6 }),
+  gatewhole: LASTBOSS(5, [330, -120, -1000], { fire: 'whole', t: 7.9 }),
   gatefilled: LASTBOSS(2, [380, 90, -900], { fire: 'filled', t: 3.4, look: [0, 40, -200] }),
   devilfishguns: `${BOSS('devilfish', 330)} { // all fourteen of its guns lit, their glows between you and it
     const { ai } = sw.sim.boss; ai.rest = Infinity; ai.act = { what: 'cross', who: sw.sim.player, mode: 'tell', t: 0.7, side: 1, ghost: null, goes: 1 }; sw.advance(0.05); if (ai.lit.ports.some((k) => k < 0.5)) throw new Error('its guns are not lit'); }`,

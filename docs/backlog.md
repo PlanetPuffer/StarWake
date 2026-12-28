@@ -2265,7 +2265,17 @@ it), and add new deferred findings here in the PR that defers them.
 - Two saw yards in 92 reach up to 24 units past their own square of the land (`createHomes`), so one could stand near another kind's home. None has been seen to.
 - The wrecks there are the rocky planet's; no hazard and no walker is its own yet.
 
+## The Gate's last two stages (gate-heart)
+
+- Parts of other bosses that ride something that turns are told to go as their boss's middle goes (`boss.js` `pin`), as the Gate's were: the
+  Storm Fort's coils and spear guns on its ring, for one. Slow turns, so the lead mark is off by little. Not measured. The Gate and the
+  Organ's satellites say how they go by `mount.vel`.
+- One horn of the Gate jumped some 160 units in one step at the sign of the cuts (one fight, seen by a tracing tool, not on the screen).
+- The Gate's lead mark is a straight line on a ring that turns: at 0.6 s ahead it is some 250 off at the tips in stage 3, 40 elsewhere.
+
 ## A cheaper step of the attack on your base (look-back-2)
 
 - `groundcrew.js` `seekPatient` takes the last corner off the way `wayTo` gave it (`by.pop()`, for a patient on the wall), and `wayTo` keeps that same list as its last answer: a rig that asks for the same way
   next is given it a corner short, and shorter each time. Older than this change, which had to leave the fight as it is. Mend it with a copy (`[...way]`), its own change: it moves the rigs, so the base's bands want flying again.
+- The warships' wheel still changes speed in one step, though never place: 50 to 30 units a second just before it comes to rest after the millstones (`gatebroken.js` `stepWheels`), and to near nothing when a stage change cuts the
+  millstones short (`gatebody.js`). What flies home with it changes speed with it. `tests/gatebroken.test.js` checks only sudden speeding up.
