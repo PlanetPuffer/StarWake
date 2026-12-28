@@ -2,8 +2,8 @@
 // from every other by its picture (soundshape.js), from where it comes; the changes of it, what it loses, its last stand and its end.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PerspectiveCamera, Vector3 } from 'three';
-import { GATE_SOUNDS } from '../src/audio/gate.js';
+import { PerspectiveCamera, Quaternion, Vector3 } from 'three';
+import { ENDS, GATE_SOUNDS } from '../src/audio/gate.js';
 import { armsGo, createGateEar, toOpen } from '../src/audio/gateear.js';
 import { createHearing } from '../src/audio/hearing.js';
 import { levelOf } from '../src/audio/sheet.js';
@@ -12,9 +12,10 @@ import { BOSS_PHASES } from '../src/sim/boss.js';
 import { begin } from '../src/sim/gateattacks.js';
 import { THROWN } from '../src/sim/gatebroken.js';
 import { GATE, changeOf } from '../src/sim/gatebody.js';
+import { deadArc } from '../src/sim/gateheart.js';
 import { BURNS, FIRE } from '../src/sim/gateshapes.js';
 import { bring, gateFight, shootOffInFlight, still } from './gatekit.js';
-import { ATTACKS, gate } from './gateways.js';
+import { ATTACKS, SIDES, gate } from './gateways.js';
 import { DT, controls } from './simkit.js';
 import { apart, clear, drawn } from './soundshape.js';
 import { WAYS } from './soundways.js';
@@ -43,7 +44,7 @@ function listened({ sim, boss }) {
       camera.quaternion.copy(sim.player.flight.quaternion);
       for (const ev of sim.drainEvents()) {
         if (ev.type === 'greatgate') { events.push({ ...ev, t: sim.time }); ear.told(ev, sim); }
-        if (ev.type === 'explode' && ev.role === 'greatgate' && ev.id >= 0) ear.ends(ev);
+        if (ev.type === 'explode' && ev.role === 'greatgate' && ev.id >= 0) ear.ends(ev, sim);
       }
       ear.listen(sim);
       if (each?.() === true) return;
@@ -98,26 +99,32 @@ test('…nor nearer to any other warning of the game than 0.4', () => {
   for (const [a, picture] of Object.entries(SIGNS)) for (const [b, other] of theirs) assert.ok(apart(picture, other) >= 0.4, `${a} and ${b}: ${apart(picture, other).toFixed(2)}`);
 });
 
-test('two at once: whatever else of its stage may still be sounding as a sign begins, most of what the sign is known by stands over it', () => {
+test('two at once: whatever else of its stage may still be sounding as a sign begins, half of what the sign is known by stands over it', () => {
   const WARNED = 2.5; // dB a warning turns the blasts down (mix.js DUCKS)
-  const FIRST = { wall: ['gateFire', [2.6, 0]], pinwheel: ['gateFire', [3.9, 0.25]], lid: ['gateFire', [4.2, 0.45]], barrel: ['gateFire', [2.8, 1]], oldwar: ['gateBattery', [4, 0]], slot: ['gateBattery', [3.3, 1]], rope: ['gateWrings', [2.2]],
-    letgo: ['gateRush', [2, 0.7]], millstones: ['gateClaps', [2.2]], geysers: ['gateSpouts', [12, 0.2]], flower: ['gateFire', [3.8, 0.8]] }; // (the others are done with only when they have gone by)
+  // What each attack that gives way to the next while it still sounds is heard as, and the soonest after that the next sign may begin (the lid: whoever it is for has been out from under it 0.6 s).
+  const LETS_GO = { wall: ['gateFire', [2.6, 0], ATTACKS.wall.does], lid: ['gateFire', [4.2, 0.45], 0.6], slot: ['gateBattery', [3.3, 1], ATTACKS.slot.does], letgo: ['gateRush', [2, 0.7], ATTACKS.letgo.does] };
+  // The rest are over with their attack, and so is their sound; or have gone by (`does` is Infinity).
+  const WHOLE = { pinwheel: ['gateFire', [3.9, 0.25]], barrel: ['gateFire', [2.8, 1]], oldwar: ['gateBattery', [4, 0]], rope: ['gateWrings', [2.2]], geysers: ['gateSpouts', [12, 0.2]], flower: ['gateFire', [3.8, 0.8]] };
+  for (const [what, [sound, args]] of Object.entries(WHOLE)) assert.ok(drawn(SOUNDS[sound], args).length * 0.1 <= ATTACKS[what].does + 0.11, `${what} is still heard as the next sign may begin`);
   const kindsOf = (what) => (what === 'barrel' ? ['hollow', 'filled'] : [ATTACKS[what].fire]);
-  for (let stage = 0; stage < 5; stage++) for (const [what, [sound, args]] of Object.entries(FIRST)) {
+  let judged = 0;
+  for (let stage = 0; stage < 5; stage++) for (const [what, [sound, args, from]] of Object.entries(LETS_GO)) {
     if (!(ATTACKS[what].likes[stage] > 0)) continue;
     const fire = drawn(SOUNDS[sound], args, levelOf(sound, ...args));
     for (const next of Object.keys(ATTACKS)) for (const kind of kindsOf(next)) {
-      if (next === what ? kind !== 'filled' : !(ATTACKS[next].likes[stage] > 0)) continue;
-      const stands = clear(SIGNS[OF[kind][0]], fire, WARNED, ATTACKS[what].does);
+      if (next === what || !(ATTACKS[next].likes[stage] > 0)) continue;
+      const stands = clear(SIGNS[OF[kind][0]], fire, WARNED, from);
+      judged++;
       assert.ok(stands >= 0.5, `stage ${stage + 1}: ${(100 * stands).toFixed(0)}% of the sign of ${kind} stands over ${what}`);
     }
   }
+  assert.ok(judged >= 20, `${judged} pairs`);
 });
 
 test('what is under it all hides no sign, in any stage', () => {
   for (let stage = 1; stage <= 5; stage++) {
     const bed = drawn(SOUNDS.gateBed, [stage], levelOf('gateBed', stage));
-    for (const [name, picture] of Object.entries(SIGNS)) assert.ok(clear(picture, bed) >= 0.9, `${name} in stage ${stage}: ${clear(picture, bed).toFixed(2)}`);
+    for (const [kind, [name]] of Object.entries(OF)) if (Object.values(ATTACKS).some((a) => a.likes[stage - 1] > 0 && (a.fire ?? kind) === kind)) assert.ok(clear(SIGNS[name], bed) >= 0.9, `${name} in stage ${stage}: ${clear(SIGNS[name], bed).toFixed(2)}`);
   }
 });
 
@@ -128,18 +135,33 @@ test('the wall calls you to its open slice: where it says, nothing burns as the 
     assert.ok(calls.every(({ place, args: [up] }) => place.near >= 0.6 && Math.abs(up) <= 1));
   }
   const kit = gate({ stage: 1, at: new Vector3(0, 0, -840) }), h = listened(kit), { player } = kit.sim, act = begin(kit.boss, 'wall', player), to = new Vector3();
-  let there = null, burnt = false, last = false;
+  let there = null, burnt = false, last = false, inIt = false;
   h.on(20, () => {
     const f = act.fire;
     if (!f) return false;
     if (f.t > 0.5 && !there) { toOpen(f, player.flight, to); there = to.clone().add(player.flight.position); assert.ok(to.length() > 50, 'you are not in it to begin with'); }
-    if (there) { player.flight.position.copy(there); player.flight.velocity.set(0, 0, 0); burnt ||= f.struck.has(player.id); last = toOpen(f, player.flight, to); if (last) assert.ok(to.length() < 120, `it moves off by ${to.length()}`); }
+    if (there) { player.flight.position.copy(there); player.flight.velocity.set(0, 0, 0); burnt ||= f.struck.has(player.id); last = toOpen(f, player.flight, to); if (last) { inIt ||= to.length() === 0; assert.ok(to.length() < 120, `it moves off by ${to.length()}`); } }
     return f.t > 5;
   });
-  assert.ok(there && !burnt && !last);
+  assert.ok(there && !burnt && !last && inIt, 'and in it, it says so');
 });
 
-test('the pinwheel is heard from the side its arms come from: they reach a place on that side of you first', () => {
+test('the pinwheel sounds from where its arms come from, whichever side of you it stands', () => {
+  let most = 0;
+  for (const way of SIDES) {
+    const kit = gate({ stage: 1, at: way.clone().multiplyScalar(880) }), h = listened(kit), act = begin(kit.boss, 'pinwheel', kit.sim.player), { flight } = kit.sim.player, camera = new PerspectiveCamera();
+    flight.quaternion.multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2)); // (you on your side: what goes over you goes by you)
+    h.on(20, () => act.mode === 'tell');
+    camera.position.copy(flight.position);
+    camera.quaternion.copy(flight.quaternion);
+    const { side } = createHearing(camera)(armsGo(act.fire, flight.position, new Vector3()).multiplyScalar(-300).add(flight.position));
+    assert.ok(Math.abs(h.named('gateSignWheel')[0].place.side - side) < 0.02);
+    most = Math.max(most, Math.abs(side));
+  }
+  assert.ok(most > 0.4, `${most}`);
+});
+
+test('…and that is where they come from: they reach a place on that side of you first', () => {
   const kit = gate({ stage: 1, at: new Vector3(0, 0, -880) }), h = listened(kit), act = begin(kit.boss, 'pinwheel', kit.sim.player);
   h.on(20, () => act.fire?.t > FIRE.arms.warns + 2);
   const f = act.fire, p = new Vector3(), go = armsGo(f, p.copy(kit.sim.player.flight.position), new Vector3());
@@ -168,6 +190,10 @@ test('what is for a wingman is only as loud as it is near, and calls you to no s
   const ear = createGateEar({ gateSignWall: (...a) => h.list.push({ name: 'gateSignWall', place: { ...a.at(-1) } }) }, createHearing(new PerspectiveCamera()));
   ear.told({ what: 'sign', of: 'wall', kind: 'wall', id: boss.id, mate: true }, sim);
   assert.ok(h.named('gateSignWall')[0].place.near < 0.1);
+  boss.ai.act = null;
+  boss.ai.fire.push(Object.assign(f, { t: 1, rides: null }));
+  h.on(1);
+  assert.ok(boss.ai.fire.includes(f) && h.named('gateOpenSide').length === 0);
 });
 
 /** Your shot at its ring, flying: it takes what is left of its hull over a mark. */
@@ -197,7 +223,7 @@ test('its ways are heard: each change of stage as long as it is, over whatever i
   assert.ok(h.named('gateHusk').length === 2, 'its dead ring, now and then');
   const beds = h.named('gateBed');
   assert.deepEqual([...new Set(beds.map((l) => l.args[0]))], [1, 2, 3, 4, 5]);
-  assert.ok(beds.every((l, i) => i === 0 || l.t - beds[i - 1].t >= 3.9), 'one bed at a time');
+  assert.ok(beds.every((l, i) => i === 0 || l.t - beds[i - 1].t >= 3.9 || h.list.some((c) => c.name === 'cut' && c.t >= beds[i - 1].t && c.t <= l.t)), 'one bed at a time');
 });
 
 test('a ship it threw dies behind you, burning as long as she burns', () => {
@@ -208,10 +234,48 @@ test('a ship it threw dies behind you, burning as long as she burns', () => {
 });
 
 test('the wreck it leaps for answers from where that lies, and the two wheels sound from where each will stand', () => {
-  const leap = taken('spring'), [at] = leap.named('gateWreckAnswers');
-  assert.ok(leap.named('gateSignLeap').length === 2 && (leap.lit.wreck === null) === (at === undefined));
-  const mill = taken('millstones').named('gateSignStones');
-  assert.deepEqual(mill.map((l) => l.args[1]), [0, 1]);
+  /** What a sound at `to` is heard as from where you were as the sign began. */
+  const heardAt = (what, watch, at = new Vector3(700, 0, -900)) => {
+    const kit = gate({ stage: stageOf(what), at }), h = listened(kit), { player } = kit.sim, act = begin(kit.boss, what, player), camera = new PerspectiveCamera();
+    h.on(40, () => {
+      if (act.mode === 'set') return false;
+      camera.position.copy(player.flight.position);
+      camera.quaternion.copy(player.flight.quaternion);
+      watch({ ...h, act, boss: kit.boss, side: (pos) => createHearing(camera)(pos).side });
+      return true;
+    });
+  };
+  let answered = 0;
+  for (const way of SIDES) heardAt('spring', ({ act, boss, named, side }) => {
+    assert.equal(named('gateWreckAnswers').length, Number(act.fire.wreck !== null));
+    if (act.fire.wreck !== null) { answered++; assert.ok(Math.abs(named('gateWreckAnswers')[0].place.side - side(deadArc(boss.ai, act.fire.wreck, new Vector3()))) < 0.02); }
+    assert.ok(Math.abs(named('gateSignLeap')[0].place.side - side(boss.flight.position)) < 0.02);
+  }, way.clone().multiplyScalar(1150));
+  assert.ok(answered > 0, 'a wreck answered');
+  let apartBy = 0;
+  heardAt('millstones', ({ act: { fire }, named, side }) => {
+    const wheels = named('gateSignStones'), there = [fire.at, new Vector3(0, 0, -fire.wide).applyQuaternion(fire.turn).add(fire.at)].map(side);
+    assert.deepEqual(wheels.map((l) => l.args[1]), [0, 1]);
+    wheels.forEach((l, i) => assert.ok(Math.abs(l.place.side - there[i]) < 0.02, `wheel ${i}: ${l.place.side}, and it is at ${there[i]}`));
+    apartBy = Math.abs(there[0] - there[1]);
+  });
+  assert.ok(apartBy > 0.2, `${apartBy}`);
+});
+
+test('what it had let go is heard on through a change of stage, and what came out of its body is not', () => {
+  const cuts = (what, stage) => {
+    const kit = gate({ stage, at: new Vector3(0, 0, -(ATTACKS[what].near + ATTACKS[what].far) / 2) }), h = listened(kit), act = begin(kit.boss, what, kit.sim.player);
+    h.on(40, () => act.fire && act.fire.t > FIRE[act.fire.kind].warns + 0.3);
+    assert.ok(act.fire, `${what} never came`);
+    const { place } = h.named(OF[act.fire.kind][1])[0], from = h.list.length;
+    kit.sim.wearGate(stage + 1);
+    h.on(0.2);
+    assert.ok(h.list.slice(from).some((l) => Object.values({ 2: 'gateWakes', 3: 'gateUnfolds', 5: 'gateBares' }).includes(l.name)), 'it changes');
+    assert.ok(h.list.slice(from).some((l) => l.name === 'gateBed'), 'its bed comes in anew');
+    return h.list.slice(from).some((l) => l.name === 'cut' && l.args[0] === place.of);
+  };
+  assert.deepEqual([cuts('wall', 1), cuts('slot', 2), cuts('letgo', 4)], [false, false, false]);
+  assert.deepEqual([cuts('lid', 1), cuts('oldwar', 2), cuts('geysers', 4)], [true, true, true]);
 });
 
 test('its last quarter, its killing blow, and it stands open: a sound each, once, and then nothing at all', () => {
@@ -231,5 +295,7 @@ test('its last quarter, its killing blow, and it stands open: a sound each, once
   h.on(1.5);
   assert.ok(sim.boss === null);
   h.on(GATE.opens + 10);
-  assert.deepEqual(h.list.slice(h.list.findIndex((l) => l.name === 'gateDies')).map((l) => l.name), ['gateDies', 'gateStands']);
+  const after = h.list.slice(h.list.findIndex((l) => l.name === 'gateDies'));
+  assert.deepEqual(after.map((l) => l.name), ['gateDies', 'gateStands']);
+  assert.ok(after[1].t - after[0].t >= ENDS, 'its end is heard out first');
 });

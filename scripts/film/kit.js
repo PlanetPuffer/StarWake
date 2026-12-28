@@ -244,7 +244,6 @@ function draw() {
   sw.gfx.render();
 }
 
-/** The page side of film.mjs: `window.film`, to start a scene of `scenes` and step it. */
 /**
  * What the game asks of its own sound from here on (film.mjs `--sound`), `[film seconds, name, ...arguments]` each in `calls`, a held sound's only as it changes;
  * `at(seconds)`: the film's clock; `opens()`, a scene set up: what was asked for meanwhile is gone, but for what is held and what began with its last moment.
@@ -271,6 +270,7 @@ function listening() {
   };
 }
 
+/** The page side of film.mjs: `window.film`, to start a scene of `scenes` and step it; `sound`: and to say what it asked of the game's sound. */
 export function roll(scenes, rate, sound = false) {
   sw = window.starwake; cam = sw.gfx.camera; V = cam.position.constructor; RATE = rate; FAR = cam.far;
   eye = new V(); aim = new V();

@@ -9,13 +9,14 @@ import { FIRE, lasts, wallAt } from '../sim/gateshapes.js';
 import { STRAY, seatOf } from '../sim/gatestray.js';
 import { PARTS } from '../gen/warships/gate/body.js';
 import { forwardOf, upOf } from '../sim/flight.js';
-import { BED } from './gate.js';
+import { BED, ENDS } from './gate.js';
 
 const LEAST = 0.35;                      // how loud, at the least, a warning of something meant for you is…
 const POINTS = 0.6;                      // …and what only says which side
 const THERE = Object.freeze({ least: 0.5 }); // a change of it, wherever you are
 const SIDE = 300;                        // units off you that a sound is put which only says which side
 const OPEN = 0.5, SOON = 0.3;            // seconds from one call of the wall's open side to the next, and from its sign to the first
+const STILL = 0.6;                       // seconds of nothing between its end and the one blow as it stands open
 const HUSK = 9;                          // seconds between two groans of its dead ring
 /** What each change of stage sounds like, by the stage it ends in. */
 const CHANGES = { 2: 'gateWakes', 3: 'gateUnfolds', 4: 'gateBreaks', 5: 'gateBares' };
@@ -37,10 +38,13 @@ export function toOpen(f, who, out) {
 /** The way the arms of pinwheel `f` go by point `at`, into `out`: they turn about its axis as its ring does. */
 export const armsGo = (f, at, out) => out.set(0, 0, 1).applyQuaternion(f.turn).cross(_to.copy(at).sub(f.at)).normalize();
 
-/** `heard` is createHearing's. `told(ev, sim)`: a 'greatgate' event heard; `ends(ev)`, its hull gone; `listen(sim)`, every frame: how it stands. */
+/** `heard` is createHearing's. `told(ev, sim)`: a 'greatgate' event heard; `ends(ev, sim)`, its hull gone; `listen(sim)`, every frame: how it stands. */
 export function createGateEar(audio, heard) {
   let was = null, whole = null, husk = null, torn = [], next = { bed: 0, open: 0, husk: 0 };
+  let last = null; // the blow still to come once it is dead: `{ sim, at, pos }`
+  let lit = 0;     // sheets of its fire heard so far
   const shut = new WeakSet(); // the fires whose door was heard to shut
+  const burning = []; // its sheets of fire still heard, `{ fire, id }`: each is over as its fire is, and not before, whatever the Gate does meanwhile
   const at = (f, id, place = f.at) => heard(place, { least: f.who?.wing ? 0 : LEAST, of: id });
 
   /** Seconds till what comes at whoever fire `f` is for is by them. */
@@ -66,13 +70,15 @@ export function createGateEar(audio, heard) {
     },
   };
   const rush = (weight) => (f, id) => audio.gateRush(due(f), weight, at(f, id));
-  const burns = (seconds, high) => (f, id) => audio.gateFire(seconds, high, at(f, id));
+  /** What sounds for as long as fire `f` burns: its id. */
+  const sheet = (f) => { const id = `fire ${++lit}`; burning.push({ fire: f, id }); return id; };
+  const burns = (seconds, high) => (f) => audio.gateFire(seconds, high, at(f, sheet(f)));
   const FIRES = {
     wall: burns(2.6, 0), arms: burns(FIRE.arms.ends - FIRE.arms.warns, 0.25), lid: burns(FIRE.lid.falls + FIRE.lid.closes, 0.45),
     hollow: burns(lasts('hollow') - FIRE.hollow.warns, 1), filled: burns(lasts('filled') - FIRE.filled.warns, 0), petals: burns(FIRE.petals.ends - FIRE.petals.warns, 0.8),
     face: rush(0.8), wheel: rush(1), lane: rush(0),
-    ship(f, id) { audio.gateRush(due(f), 0.7, at(f, id)); audio.gateBattery(due(f) + 0.5, 0, at(f, id)); },
-    war: (f, id) => audio.gateBattery(FIRE.war.ends - FIRE.war.warns, 0, at(f, id)), slot: (f, id) => audio.gateBattery(FIRE.slot.ends - FIRE.slot.warns, 1, at(f, id)),
+    ship(f) { audio.gateRush(due(f), 0.7, at(f, null)); audio.gateBattery(due(f) + 0.5, 0, at(f, null)); }, // (she comes on, whatever becomes of the Gate)
+    war: (f) => audio.gateBattery(FIRE.war.ends - FIRE.war.warns, 0, at(f, sheet(f))), slot: (f) => audio.gateBattery(FIRE.slot.ends - FIRE.slot.warns, 1, at(f, sheet(f))),
     rope: (f, id) => audio.gateWrings(FIRE.rope.wrings, at(f, id)), cut: (f, id) => audio.gateSlash(at(f, id)), mill: (f, id) => audio.gateClaps(FIRE.mill.shuts, at(f, id)),
     geysers: (f, id) => audio.gateSpouts(FIRE.geysers.many, FIRE.geysers.every, at(f, id)),
     whole: (f, id) => audio.gateIsWhole(FIRE.whole.shut - FIRE.whole.warns, FIRE.whole.bursts - FIRE.whole.warns, at(f, id)),
@@ -87,47 +93,66 @@ export function createGateEar(audio, heard) {
       const f = sim.boss?.ai.fire.findLast((o) => o.kind === ev.kind && o.burning);
       if (f) FIRES[ev.kind](f, ev.id);
     },
-    change(ev, { boss }) { // whatever it was at is off
+    change(ev, { boss }) { // whatever it was at is off, but for what it had let go
       audio.cut(ev.id);
+      next.bed = 0;
       if (boss) audio[CHANGES[ev.stage]](changeOf(ev.stage - 1), heard(boss.flight.position, { ...THERE, of: ev.id }));
     },
     homing: (ev) => audio.gateStrayTurns(STRAY.lights, heard(ev.pos, { least: LEAST, of: ev.id })),
     gun: (ev) => audio.gateGun(heard(ev.pos)),
     dies: (ev) => audio.gateShipDies(THROWN.burns, heard(ev.pos)),
-    open: (ev) => audio.gateStands(heard(ev.pos, THERE)),
+    open(ev, sim) { if (last?.sim === sim) last.pos = ev.pos; },
   };
 
   /** What was shot off it since the last frame: what died with its ring, or went with a ship it threw, was not. */
   function tears(boss) {
-    const { ai } = boss;
-    ai.gaps.forEach(({ state }, n) => {
-      if (torn[n] === 'whole' && state !== 'whole' && ai.husk === husk && !(PARTS[n].arc !== undefined && thrownOff(ai, PARTS[n].arc))) audio.gateTears(heard(seatOf(boss, n, _at, _turn), { least: 0.2 }));
+    const { ai } = boss, { gaps } = ai;
+    for (let n = 0; n < gaps.length; n++) {
+      const { state } = gaps[n], { arc } = PARTS[n];
+      if (torn[n] === 'whole' && state !== 'whole' && ai.husk === husk && !(arc !== undefined && thrownOff(ai, arc))) audio.gateTears(heard(seatOf(boss, n, _at, _turn), { least: 0.2 }));
       torn[n] = state;
-    });
+    }
     husk = ai.husk;
   }
-  /** The side the wall now coming at you is open to, called till it is by. */
-  function opens({ fire }, { player, time }) {
-    const f = fire.find((o) => o.kind === 'wall' && o.who === player && o.t > SOON);
-    if (!f || time < next.open || !toOpen(f, player.flight, _at)) return;
+  /** Each sheet of fire that is out is heard no more: all of them, with it gone. */
+  function outs(fires) {
+    for (let k = burning.length - 1; k >= 0; k--) {
+      if (fires?.includes(burning[k].fire)) continue;
+      audio.cut(burning[k].id);
+      burning.splice(k, 1);
+    }
+  }
+  /** The side wall `f`, coming at you, is open to, called till it is by. */
+  function opens(f, { player, time }) {
+    if (f.t <= SOON || time < next.open || !toOpen(f, player.flight, _at)) return;
     next.open = time + OPEN;
     const off = _at.length(), up = off > 0 ? (_at.dot(upOf(player.flight.quaternion, _fwd)) / off) * Math.min(1, off / 200) : 0;
     audio.gateOpenSide(up, heard(_at.add(player.flight.position), { least: POINTS }));
   }
   return {
     told: (ev, sim) => { HEARD[ev.what]?.(ev, sim); },
-    ends: (ev) => audio.gateDies(heard(ev.pos, THERE)),
+    ends(ev, sim) {
+      last = { sim, at: sim.time + ENDS + STILL, pos: ev.pos };
+      audio.gateDies(heard(ev.pos, THERE));
+    },
     listen(sim) {
       const boss = sim.boss?.role === 'greatgate' ? sim.boss : null;
       if (boss !== was) {
         [was, whole, husk, torn] = [boss, null, null, []];
         next = { bed: 0, open: 0, husk: 0 };
       }
+      outs(boss?.ai.fire);
+      if (last && (last.sim !== sim || sim.time >= last.at)) {
+        if (last.sim === sim) audio.gateStands(heard(last.pos, THERE));
+        last = null;
+      }
       if (!boss || !sim.player.alive) return;
       const { ai } = boss, { time } = sim, place = boss.flight.position;
       tears(boss);
-      opens(ai, sim);
-      for (const f of ai.fire) if (f.kind === 'face' && f.door < 0.5 && !shut.has(f)) { shut.add(f); audio.gateShuts(at(f, boss.id, place)); }
+      for (const f of ai.fire) {
+        if (f.kind === 'wall' && f.who === sim.player) opens(f, sim);
+        else if (f.kind === 'face' && f.door < 0.5 && !shut.has(f)) { shut.add(f); audio.gateShuts(at(f, boss.id, place)); }
+      }
       if (ai.whole !== whole) { whole = ai.whole; if (whole === 'due') audio.gateLast(heard(place, { least: 0.7, of: boss.id })); }
       if (time >= next.bed) { next.bed = time + BED; audio.gateBed(ai.change === null ? ai.at : Math.min(5, ai.at + 1), heard(place, { ...THERE, of: boss.id })); }
       if (ai.husk && time >= next.husk) { if (next.husk > 0) audio.gateHusk(heard(ai.husk.flight.position, { least: 0.3, of: boss.id })); next.husk = time + HUSK; }

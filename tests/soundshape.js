@@ -35,15 +35,17 @@ export function apart(a, b) {
   }
   return least;
 }
-const TELLS = 12; // dB under a sign's loudest, in each slice: what it is known by
+const TELLS = 12; // dB under a sign's loudest in each slice: what it is known by…
+const RESTS = 15; // …in the slices within so many dB of its loudest: the gaps between its beats are nothing to be hidden
 /** How much of what sign `a` is known by stands over `b`, `less` dB turned down, whenever in it, from `after` seconds on, the sign begins: 0 to 1, at the worst. */
 export function clear(a, b, less = 0, after = 0) {
+  const best = db(Math.max(...a.map((row) => Math.max(...row))));
   let worst = 1;
   for (let from = Math.round(after / SLICE); from < b.length; from += 2) {
     let over = 0, all = 0;
     a.forEach((row, t) => {
       const top = db(Math.max(...row));
-      if (top < -100) return;
+      if (top < best - RESTS) return;
       row.forEach((e, i) => { if (db(e) > top - TELLS) { all++; if (e > (b[t + from]?.[i] ?? 0) * 10 ** (-less / 10)) over++; } });
     });
     worst = Math.min(worst, over / all);

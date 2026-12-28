@@ -5,6 +5,8 @@
 // attack comes. Told apart by measure in tests/gatesound.test.js.
 
 const HEART = 587.33; // Hz
+/** Seconds its end lasts. */
+export const ENDS = 6.4;
 
 /** Metal under strain: a growl from `f0` to `f1` and the plates' own groan over it. */
 function strain(k, t, dur, f0, f1, peak, out, o) {
@@ -295,7 +297,7 @@ export const GATE_SOUNDS = Object.freeze({
     k.tone('thump', 73, 36, t, 1.2, 0.28, out, { a: 0.02 });
     strain(k, t, 2.4, 55, 41, 0.08, out, { a: 0.3 }); } },
   /** The blow that ends it: its note breaks and falls, all that iron with it, and the last of its breath goes out. */
-  gateDies: { bus: 'blasts', takes: 0, dur: 6.4, duck: 'big', hold: 3.2, play(k, t, out) {
+  gateDies: { bus: 'blasts', takes: 0, dur: ENDS, duck: 'big', hold: 3.2, play(k, t, out) {
     k.tone('thump', 84, 19, t, 1.9, 0.68, out, { slide: 0.5 });
     k.burst(t, 1.8, 0.4, 'lowpass', 2000, 110, out);
     heart(k, t, 0.5, 0.16, out);

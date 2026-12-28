@@ -4,7 +4,7 @@ import { changeOf } from '../../src/sim/gatebody.js';
 import { THROWN } from '../../src/sim/gatebroken.js';
 import { FIRE, lasts } from '../../src/sim/gateshapes.js';
 import { STRAY } from '../../src/sim/gatestray.js';
-import { BED } from '../../src/audio/gate.js';
+import { BED, ENDS } from '../../src/audio/gate.js';
 
 const right = { near: 0.8, side: 0.8, level: 1 }, left = { near: 0.8, side: -0.8, level: 1 };
 
@@ -41,7 +41,7 @@ export function gateSounds(entry) {
     one('Its heart bare', 'Stage 4 to 5: its ring lets go of it', changeOf(4) + 2.1, [[0, 'gateBares', changeOf(4)]]),
     one('Its dead ring', 'Stage 5: a plate of it gives, now and then, far off', 7.4, [[0, 'gateHusk'], [3.8, 'gateHusk']]),
     one('Its last stand', 'Its last quarter: it takes no more till it has been whole again', 3, [[0, 'gateLast']]),
-    one('Its end', 'The killing blow; then it stands open, and is quiet', 14.4, [[0, 'gateDies'], [9.4, 'gateStands']]),
+    one('Its end', 'The killing blow; then it stands open, and is quiet', 12, [[0, 'gateDies'], [ENDS + 0.6, 'gateStands']]),
     one('Under it all', 'All through the fight, very low: each of its five stages, twelve seconds of each. Quieter than anything else here', 62, Array.from({ length: 15 }, (_, i) => [i * BED, 'gateBed', 1 + Math.floor(i / 3)])),
   ];
 }

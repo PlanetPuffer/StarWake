@@ -15,7 +15,7 @@
 // second of it costs the main thread to plan and the audio thread to render, the game's and the proposed one's; over
 // BUDGET times the yardstick (what the battle cost before the mix: render.js) is a failure.
 // --apart gateSign: how far apart, by ear, the sounds whose names begin so are from each other and from every other warning of the
-// game (soundshape.js `apart`: the share of either not in the other; the Devilfish's signs, nearest 0.60, are the yardstick); then how much of each still stands over
+// game (soundshape.js `apart`: the share of either not in the other; the Devilfish's signs, the two nearest 0.54, are the yardstick); then how much of each still stands over
 // each sound of another kind of the same name (`--over gate`) at the worst moment for it to begin. It checks nothing else.
 // --press: the page used live, every button pressed until it is heard, and its keys. --live: the built game's sound
 // through its screens: none made while it is off, and asleep in a menu (but for a menu's own, over 2 s after
