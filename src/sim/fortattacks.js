@@ -22,13 +22,15 @@ export const QUICKER = 0.3;
  */
 export const ATTACKS = {
   guns: { to: 520, rest: 3, warn: 0.5, shots: 6, every: 0.12, speed: 260, spread: 1, damage: 6 },
-  flak: { to: 1500, rest: 3.2, warn: 0.9, every: 0.12, shots: 4, flies: 0.9, per: 1500, least: 0.35, apart: 16, blast: 26, size: 1.7, damage: 13 },
-  rockets: { to: 700, rest: 4.5, warn: 1.1, every: 0.07, high: 0.35, speed: 210, spread: 1.6, size: 1.6, damage: 11, kind: 'rocket' },
-  missiles: { to: 1500, rest: 7, warn: 1.2, damage: 10, within: 4.5, beyond: 600, more: 1, tight: 80 },
+  flak: { to: 1500, rest: 2.8, warn: 0.9, every: 0.12, shots: 4, flies: 0.9, per: 1500, least: 0.35, apart: 16, blast: 26, size: 1.7, damage: 13 },
+  rockets: { to: 700, rest: 4.5, warn: 1.1, every: 0.07, high: 0.05, speed: 210, spread: 1.6, size: 1.6, damage: 11, kind: 'rocket' },
+  missiles: { to: 1500, rest: 6, warn: 1.2, damage: 10, within: 4.5, beyond: 450, more: 1, tight: 80 },
   beam: { to: 620, rest: 4.2, warn: 1.6, stands: 0.4, lasts: 1.2, wide: 260, half: 8, creeps: 0.16, damage: 34 },
 };
 /** Its fighters: `every` so long, `pair` of them, `opens` seconds after its jaws begin to, `apart` from each other; never more than `up` in the air. By turns these `roles`. */
 export const LAUNCH = Object.freeze({ first: 3, every: 12, pair: 2, opens: 1.5, apart: 0.7, holds: 1.2, up: 4, roles: Object.freeze(['dart', 'strafer']) });
+/** Hurt badly (a fan lost, or so much more of its core), it answers with all it has: nothing of these rests, and for `lasts` its missiles are for whoever it can see. */
+export const ANSWER = Object.freeze({ of: Object.freeze(['flak', 'rockets', 'missiles']), lasts: 3, core: 1 / 3 });
 const READY = 0.6;     // woken, each has this much of its rest behind it
 const TURN = 1.2;      // its missiles turn as every enemy's do, near by
 const LOW = 75;        // its beam is for whoever is so far under its middle
@@ -45,11 +47,17 @@ export function createAttacks(w, io) {
   const burst = { guns: [], left: 0, next: 0, who: null }, shells = { left: 0, next: 0, flies: 0, mark: new Vector3() }, rack = { left: 0, next: 0, who: null };
   const deck = { wait: LAUNCH.first, open: 0, left: 0, turn: 0, ships: [] };
   const tubes = FORT.racks.flatMap((r) => r.tubes), beam = { from: new Vector3(), to: new Vector3(), way: new Vector3(), burns: 0, met: [], stands: false };
+  let angry = -Infinity; // …until when it answers
   const attacks = {
     lit, read, table: ATTACKS,
     beam: null,        // its line, or the beam itself: { from, to, burns (seconds of it left, 0 before it burns), stands }
     ships: deck.ships, // its fighters in the air
     begin() { turns.begin(READY); deck.wait = LAUNCH.first; }, step, end,
+    /** It has been hurt badly, and answers. */
+    answer() {
+      for (const k of ANSWER.of) rests[k] = 0;
+      angry = sim.time + ANSWER.lasts;
+    },
   };
 
   const off = (f) => f.position.distanceTo(mid);
@@ -67,7 +75,7 @@ export function createAttacks(w, io) {
     guns: (f) => off(f) <= ATTACKS.guns.to && FORT.turrets.some((_, i) => bears(i, f.position)),
     flak: (f) => off(f) <= ATTACKS.flak.to && w.flak.alive,
     rockets: (f) => off(f) <= ATTACKS.rockets.to && steep(f) >= ATTACKS.rockets.high,
-    missiles: (f) => off(f) <= ATTACKS.missiles.to && (steep(f) > Math.PI / 4 || off(f) > (w.flak.alive ? ATTACKS.missiles.beyond : ATTACKS.guns.to)),
+    missiles: (f) => off(f) <= ATTACKS.missiles.to && (sim.time < angry || steep(f) > Math.PI / 4 || off(f) > (w.flak.alive ? ATTACKS.missiles.beyond : ATTACKS.guns.to)),
     beam: (f) => mid.y - f.position.y > LOW && mid.y - f.position.y < ATTACKS.beam.to && flat(f) <= ATTACKS.beam.wide,
   });
   /** Where `who` will be in `t` seconds as they fly now, into `out`: you round the turn you are in. */

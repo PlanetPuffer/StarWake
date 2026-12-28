@@ -1321,7 +1321,6 @@ export function createSim({
     airfield: null,     // on a surface in a run, its airfield if it has one (see airfield.js)
     diver: null,        // …or on an ocean its diving warship (see diverfight.js)
     fort: null,         // …or over a city, lava or a gas giant its sky fortress (see fortfight.js)
-    fort: null,         // a sky fortress (see fort.js): no sector has one yet, a debug key stands it
     convoy: null,       // on a surface in a run, its convoy if it has one: `{ plan, ships, gun, drive, said }` (see placeConvoy)
     stands: [],         // a city's districts' stands (see gen/districts.js), each with its `y` and its spheres, solid in the obstacle grid
     domes: [],          // one-way shield domes (see domes.js createDome): a city's districts' and a shield network's, each over its centre on the ground, powered by its sources

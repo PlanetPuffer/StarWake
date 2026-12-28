@@ -10,7 +10,7 @@ import { Vector3 } from 'three';
 import { FORT } from '../gen/fortplan.js';
 import { hullOf } from './boss.js';
 import { createFort } from './fort.js';
-import { createAttacks } from './fortattacks.js';
+import { ANSWER, createAttacks } from './fortattacks.js';
 import { WAKES, walkerHits, walkerPay } from './walkerfight.js';
 
 const FANS = 0.4;     // the fans that bring it down pay this share of the whole between them
@@ -30,7 +30,7 @@ export function createFortFight(world, loop, side, navy) {
   const { sim } = world, fort = createFort(sim, navy, loop), fly = fort.step, whole = hullOf(FORT), bared = hullOf({ solids: FORT.solids.filter((_, i) => i !== PLATES) });
   const body = Object.assign(fort.body, { id: world.id, role: 'fort', side, alive: true, friendly: false, arrival: 0, plan: { radius: FORT.radius }, hull: whole, dmg: null, mount: null });
   const states = [...fort.turrets, fort.flak], guns = [...FORT.turrets, FORT.flak];
-  let away = 0, paid = 0, told = false, gone = 0;
+  let away = 0, paid = 0, told = false, gone = 0, stings = 1 - ANSWER.core; // …its core worn down to so much, it answers again
   Object.assign(fort, {
     side, plan: FORT, beat: loop, gone: 0, attacks: null,
     fans: FORT.fans.map((f) => world.part('fortfan', f.size)), guns: guns.map((g) => world.part('fortgun', g.size)), core: world.part('fortcore', FORT.core.size),
@@ -95,6 +95,7 @@ export function createFortFight(world, loop, side, navy) {
       world.pay(due - paid, ship, by);
       paid = due;
       world.tell(fort.bare && !was ? 'falls' : 'fan', at, null);
+      if (fort.mode === 'fight') fort.attacks.answer();
     } else if (ship !== fort.core) {
       states[fort.guns.indexOf(ship)].alive = false;
       world.tell('gun', at, null, { gun: ship === fort.guns.at(-1) ? 'flak' : 'guns' });
@@ -125,6 +126,10 @@ export function createFortFight(world, loop, side, navy) {
     const p = sim.player;
     away = p.alive && p.flight.position.distanceTo(body.flight.position) < WAKES.far ? 0 : away + dt;
     if (away >= WAKES.forgets) return calm();
+    if (fort.left <= stings + 1e-9 && fort.left > 0) {
+      stings -= ANSWER.core;
+      fort.attacks.answer();
+    }
     fort.attacks.step(dt);
   }
 

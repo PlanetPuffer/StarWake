@@ -11,8 +11,8 @@ import { BEAT, WALKER_FROM } from './walkerpath.js';
 const SKIES = new Set(['city', 'lava', GAS]);
 export const FORT_ODDS = 0.5; // the share of these that would have one
 
-/** Its loop: half as long and as wide as this, nowhere bent tighter than `bend` round. It hangs so high that, its fans gone and `sunk` lower, it is `clear` over all that lies under it, and `over` its back there is room under the ceiling. */
-export const LOOP = Object.freeze({ long: Object.freeze([90, 260]), wide: Object.freeze([90, 190]), bend: 90, sunk: 90, clear: 40, over: 90 });
+/** Its loop: half as long and as wide as this, nowhere bent tighter than `bend` round. It hangs so high that, its fans gone and `sunk` lower, it is `clear` over all that stands under it and `under` over the bare ground, room to come up at its core from below, and `over` its back there is room under the ceiling. */
+export const LOOP = Object.freeze({ long: Object.freeze([90, 260]), wide: Object.freeze([90, 190]), bend: 90, sunk: 90, clear: 40, under: 130, over: 90 });
 const LEANS = 8;        // listing, its keel comes down so much more
 const PLACES = 40;      // the loop is felt at so many places…
 const UNDER = Object.freeze([[0, 0], ...[[70, 6], [140, 12]].flatMap(([d, n]) => Array.from({ length: n }, (_, i) => [d * Math.cos((i * 2 * Math.PI) / n), d * Math.sin((i * 2 * Math.PI) / n)]))]); // …at these spots under it
@@ -51,13 +51,13 @@ export function planFortLoop(terrain, seed, { start, targets, solid }) {
   return null;
 }
 
-/** How high the highest thing under a fortress at any of `places` is; as soon as it is over `most`, that. */
+/** How high the highest thing under a fortress at any of `places` is, the ground counted as so much higher as it is to hang higher over it; as soon as it is over `most`, that. */
 function topUnder(terrain, places, solid, most) {
   let top = -Infinity;
   for (const s of solid) {
     if (s.top <= top || !places.some((p) => hypot2(p.x - s.x, p.z - s.z) < s.r + REACH)) continue;
     if ((top = s.top) > most) return top;
   }
-  for (const p of places) for (const [dx, dz] of UNDER) if ((top = Math.max(top, terrain.surfaceAt(p.x + dx, p.z + dz))) > most) return top;
+  for (const p of places) for (const [dx, dz] of UNDER) if ((top = Math.max(top, terrain.surfaceAt(p.x + dx, p.z + dz) + LOOP.under - LOOP.clear)) > most) return top;
   return top;
 }
