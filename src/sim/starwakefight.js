@@ -44,7 +44,7 @@ const TAIL = Object.freeze({ far: 280, behind: -0.5, nose: Math.cos(0.3), hit: 0
 /** It flies where you can see it. In: it turns on itself and faces you, firing, still sliding on ahead of you, `sways` to and fro (units a second), as `near` as its gun likes, for `front` s; or comes at you from wherever else it is, for `blind` s. Then out across your nose, for `out` s at the most (`past` if it must come by you first), `aside` and `over` of its gun's `far` off it. From behind you it comes by you this far aside (`by`), and nearer than `room` it bears away from your line. */
 const PASS = Object.freeze({ front: 3.5, blind: 2, out: 1.8, past: 3.5, sways: 24, room: 40, aside: 0.42, over: 0.24, by: 38 });
 /** You have had your back to it for so long (s): it no longer flies out to be seen, it stays behind you and fires until you turn. */
-const SHUNS = 7;
+const SHUNS = 6;
 /** You hang far off past `far`, or run past `run`; it closes to `to`. */
 const CHASE = Object.freeze({ far: 350, run: 170, to: 200 });
 /** A heavy shell's fall, a mine and a lance's line it gets out of: so near, and for so long. */

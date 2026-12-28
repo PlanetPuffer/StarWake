@@ -678,10 +678,16 @@ Still only Tab+PgDn, the film and the measuring tool. `src/sim/starwakegreat.js`
 
 **Rulings.**
 - *Its size* is 1.5 times its model, so that it reads as a ship at the distance it fights at; its hull has a light of its own (`starwakeFoePalette`) and a warm rim, and its wake is thinner near it and near you.
-- *The dash* starts from about 195, not 250, only from before you and never nearer than 130; stunned in it, it breaks it off. Its sign is 0.95 s, light running out along its wings.
-- *Its light* flies the pass as you saw it, about you as you fly now, and turns after you. On the very line it first flew, that line lay far behind you: it was on your screen 4% of its time.
+- *The dash* starts from 1.05 s of its own going away (some 217, and further in the faster last passes), only from before you; stunned in it, it breaks it off. Its sign is 0.95 s, light running out along its wings. It takes aim as its last plate lifts, so whoever turns aside then is out of it, in any ship and without boost (a test holds it). From 135 off, as it was, a Mattock was struck by every one, whatever it did: that was why it won 2 of 60.
+- *Its rings can be left.* Its pulse closes in 1.6 s on 80 (not 0.8 s on 140), its arcs in 1.4 s on 65 (not 0.6 s on 75), and it draws back meanwhile: the slowest ship that turns and boosts at once is out. Before, nobody could be, and the pulse alone, which takes the whole shield, was a quarter of all it did.
+- *Its flares* are for missiles alone. Yours fly at a ship when no missile comes, and so did its, each for some 16, unannounced: a third of all it did to you, and the more the more you fired missiles.
+- *With those three gone its guns had to be the danger,* and are: each hits about 2.3 times as hard as "Its weapons" says and rests half as long (`MAIN`, `SECOND` in `starwakeguns.js` hold the figures), it faces you for 3.5 s at a time, and it strays less.
+- *Its blink* answers fire that has not let it go for 0.7 s as well as a volley about to land: an arc or a beam is there as it is fired, so those guns never drew a blink and met more of its other answers instead. Its boost puts out what burns on it.
+- *Whoever keeps their back to it* for 6 s is hunted: it no longer flies out before them, but stays behind and fires until they turn.
+- *Its wake settles:* the corners it leaves as it turns on itself are drawn in over a second and a half, what burns and what is drawn alike (`SETTLES` in `src/sim/trail.js`). The wake of the Starwake you will fly is as it was.
+- *Its light* flies the pass as you saw it, about you as you fly now, and turns after you; a pass flown mostly behind you is flown before you. On the very line it first flew, that line lay far behind you: it was on your screen 4% of its time.
 - *It fires from behind* only at a pilot who flies on and leaves it no way to get before him.
 - *The last pass* comes from before you; whoever keeps it from there for 9 s has it from wherever it is, with its whole sign. Its lights keep the sides they stood on as the sign began, however you roll. Your death ends it, unwon.
 - *Its answers:* all but the cloak come from the start, though "At first, little" has only two before the jump: this duel has no jump. To be looked at again when the jump is built. Countdowns are the table's again (cloak 25 s, blink 16, flares 14); the cloak comes at 3.5% of its hull in 3 s.
-- *Its hull* is 6,000, and hardens sooner under heavy fire (`HARDENS`), so that no gun of yours melts it.
+- *Its hull* is 6,600, and hardens sooner under heavy fire (`HARDENS`), so that no gun of yours melts it.
 - *The ending:* it stops, shuts its plates and opens its canopy; in a moment's dark you are aboard, and fly out along nine beacons, all on one side. Then dark, and the plain sector again. No gate opens. From the moment it stops nothing leaves either ship: your modules, ability and consumables are off too.
