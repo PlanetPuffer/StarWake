@@ -132,10 +132,10 @@ export function stageShow({ id, variant, phase = 1, pilot = null, ship, loadout,
   const side = pilot ? pilot.side : CRUISER_PLANS[id]?.side ?? variant.holder ?? variant.side;
   const sim = createSim({
     seed: pilot ? hashSeed('encounter show', 'pilot', pilot.id) : hashSeed('encounter show', id, variant.key, phase), tuning, loadout: lend(id, loadout), ship: side && ship.side === side ? { ...ship, side: null } : ship,
-    ...(onGround ? { surface: { biome: id === 'divercore' ? 'ocean' : STRUCTURES[id]?.afloat ? GAS : GROUND, ...(id === 'walkercore' || id === 'divercore' ? { walker: variant.design } : {}), ...(id === 'airfield' ? { airfield: true } : {}) } } : { environment: SPACE }), bare: { rocks }, ...(side ? { raiders: side } : {}),
+    ...(onGround ? { surface: { biome: id === 'divercore' ? 'ocean' : id === 'fortcore' ? 'lava' : STRUCTURES[id]?.afloat ? GAS : GROUND, ...(id === 'walkercore' || id === 'divercore' || id === 'fortcore' ? { walker: variant.design } : {}), ...(id === 'airfield' ? { airfield: true } : {}) } } : { environment: SPACE }), bare: { rocks }, ...(side ? { raiders: side } : {}),
   });
   let bossFloor = null;
-  const mini = sim.walker ?? sim.diver;
+  const mini = sim.walker ?? sim.diver ?? sim.fort;
   if (mini) { // at its work on its beat: the stand-in's first shots, or its coming near, turn it on them
     const { x, z } = mini.body.flight.position;
     sim.player.flight.position.set(x, sim.terrain.surfaceAt(x, z + WALKER_IN[1]) + WALKER_IN[0], z + WALKER_IN[1]);

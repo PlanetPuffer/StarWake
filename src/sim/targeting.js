@@ -37,8 +37,8 @@ function domed(sim, e) {
   return false;
 }
 
-/** Whether `e` is a mini-boss's core, still shut away: a great walker's house, a diving warship's lids (see walkerfight.js, diverfight.js). */
-const unopened = (sim, e) => (sim.walker?.core === e && !sim.walker.open) || (sim.diver?.core === e && !sim.diver.open);
+/** Whether `e` is a mini-boss's core, still shut away: a great walker's house, a diving warship's lids, a sky fortress's plates (see walkerfight.js, diverfight.js, fortfight.js). */
+const unopened = (sim, e) => (sim.walker?.core === e && !sim.walker.open) || (sim.diver?.core === e && !sim.diver.open) || (sim.fort?.core === e && !sim.fort.open);
 /** Whether `e` is a part of a diving warship's that lies under the water, where nothing reaches it (see diverfight.js). */
 const sunk = (sim, e) => sim.diver?.under === true && sim.diver.has(e);
 
