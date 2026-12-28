@@ -4,9 +4,9 @@
 export const GAP = 6;
 
 export const ANSWERS = Object.freeze([
-  Object.freeze({ id: 'cloak', after: 40, under: 0.75, sees: (it) => it.lost() >= CLOAKS.at, does: (it) => it.cloak() }),
-  Object.freeze({ id: 'phaseblink', after: 24, under: 1, sees: (it) => it.volley(), does: (it) => it.blink() }),
-  Object.freeze({ id: 'flares', after: 20, under: 1, sees: (it) => it.hunted(), does: (it) => it.flares() }),
+  Object.freeze({ id: 'cloak', after: 25, under: 0.75, sees: (it) => it.lost() >= CLOAKS.at, does: (it) => it.cloak() }),
+  Object.freeze({ id: 'phaseblink', after: 16, under: 1, sees: (it) => it.volley(), does: (it) => it.blink() }),
+  Object.freeze({ id: 'flares', after: 14, under: 1, sees: (it) => it.hunted(), does: (it) => it.flares() }),
   Object.freeze({ id: 'arcburst', after: 18, under: 1, sees: (it) => it.near() < ARC.near, does: (it) => it.arc() }),
   Object.freeze({ id: 'tractorclamp', after: 20, under: 1, sees: (it) => it.fled >= CLAMP.fled, does: (it) => it.clamp() }),
   Object.freeze({ id: 'mortarstrike', after: 20, under: 1, sees: (it) => it.straight >= STRIKE.straight, does: (it) => it.strike() }),
