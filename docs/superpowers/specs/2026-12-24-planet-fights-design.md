@@ -949,11 +949,11 @@ is without the early dive, its missiles at 11, small guns at 5 and shells at 15.
 - **Cost:** 7.0 to 7.6 ms a frame on High with it filling the view, 1.7 to 2.4 on Low (the Keep: 6.3 and 1.6). Its shape takes a quarter of a second to build, so it is built a slice
   at a time in the space over its ocean (`wantDiver`): the way down to a session's first warship had stopped for 550 ms, against 333 with none, and stops for 367.
 
-## Built: the sky fortress's look (no fight yet)
+## Built: the sky fortress's look
 
 `src/gen/fortplan.js` is its shape as numbers (fans, guns, flak, rocket boxes, hatches, jaws, the beam's lens, core, solids, what it breaks into), `src/gen/forts/` its drawing (`hull.js`, `parts.js`, and the two
-navies' cuts in `index.js`), `src/sim/fort.js` how it flies, lists, sinks and lays its guns, `src/render/fortview.js` its view. **No sector has it and it fights nobody.** Tab+PgUp over a planet stands the Hegemony's ahead of you,
-then the Compact's, then none. `npm run shot -- fort --gpu` (BIOMES=city,lava,gas) and `npm run film -- sky-fortress <out>` show it; `npm run gpuframe -- --scenes fort,fortnone,forthurt,forthurtnone` what it costs.
+navies' cuts in `index.js`), `src/sim/fort.js` how it flies, lists, sinks and lays its guns, `src/render/fortview.js` its view. Its fight is
+"Built: step 12" below. `npm run shot -- fort --gpu` (BIOMES=city,lava,gas) shows it; `npm run gpuframe -- --scenes fort,fortnone,forthurt,forthurtnone` what it costs.
 
 - **The owner's pick, A, at a ship's finish.** From the side it was flat: it has a deep keel in steps now, a chin and a skeg, its beam gun hung under all of it, and a castle in three decks with great braces from it down to each
   fan. No flight deck on its back: what it launches leaves by its jaws.
@@ -967,6 +967,40 @@ then the Compact's, then none. `npm run shot -- fort --gpu` (BIOMES=city,lava,ga
 - **What two readers of its pictures said** (they saw nothing else): both knew it for a flying fortress that launches craft, and both would shoot the fans first. Both named the Avengers' Helicarrier, which four fans will always call up;
   the jaws, the castle on its middle line, the braces and the keel are what is its own. Their other faults (the two navies alike but for paint, thin guns, a clean black hole for a wreck, broad blue bands like a toy's) were put right after; they have not seen it since.
 
-**What the fight needs next:** `sim.fort` moved from the debug key to the sector (its loop, 450 off every target and 40 over the tallest thing even when sunk 90); its fans, guns and core made ships of the sim, on `fort.lose(i)`, `turrets[i].alive`, `left` and `die()`; the
-guns, flak, rockets, missiles and beam, by `miniturns.js`, setting `lit`, `kicked`, `rockets`, `hatches`, `launching` and `fighters`, which the view already draws; the beam itself; `FORT.solids` in the world; its shape built ahead of time, as the
-warship's is (`wantDiver`): the debug key builds it in one go; its pay, comms and field-guide page; and the fights flown again, for 240 a fan and two to break were never flown.
+## Built: step 12, the sky fortress fights
+
+`src/gen/fortloop.js` is which planet has one and the loop it drifts round, `src/sim/fortfight.js` its fight (what wakes it, its parts, its pay, its end), `src/sim/fortattacks.js` its attacks and what it launches, by
+`miniturns.js` as the walkers and the warship. Tab+` over a city, lava or the gas giant brings it.
+
+- **When and where:** half of the cities, lava worlds and gas giants with no convoy, from sector 5: of 150 planets of each at sector 8, 34% of all cities, 39% of lava worlds and 49% of gas giants (which have no convoys). It takes the
+  warden's turn there: a free city had a warden in 53 of 100 and a lava world in 62, and now half of them have the fortress and the other half their warden as before. A gas giant had only its gunboats.
+- **It hangs higher over bare ground than was asked for:** its keel 130 over it once it has sunk, not 40 (still 40 over whatever stands there). Over lava and the cloud there was no room to come up at the core, and 4 to 13 fights in 100 never
+  ended: the pilot flew round it with nothing to hit. Of all the fights below, only OPEN ran out of time.
+- **Hurt badly, it answers:** as a fan goes, and for each quarter of its core, its flak, rockets and missiles are ready at once, for three seconds at whoever it can see, each still showing its whole sign first. Said once in the comms: "YOU HURT IT · NOW IT
+  FIRES EVERYTHING". So the better you hit it, the more it answers, and the shield has no quiet half minute to mend in.
+
+**Departures from section 1:**
+
+- **The flak** reaches 1500, not 950 (your rail reaches 1400), and is four shells about the ring's middle, 12 each, not one of 13; it shows for 1 second, not 0.9, and rests 3.4. **The missiles** go for anybody past 450 as well as whoever is
+  over its back, two pairs past there, 10 each, every 6 seconds; **its flak shot out, for anybody anywhere:** else a pilot who shot its guns out first had a safe ring from 150 to 520 off.
+- **The rockets** hit for 14, not 11, and rest 6 seconds, not 4.5: fewer and heavier. With everything oftener instead, a good pilot spent the fight turning away and it lasted three minutes.
+- **The beam** is for whoever is within 360 of its middle, not 260, and rests 3.4 seconds, not 4.2: coming up at the core you start from about there.
+- **Its damage grows as the walkers' does,** not as a boss's.
+- **240 a fan stands:** the average fight is LENGTH.
+
+How it goes (`tests/tools/fortfight.mjs`; share won, the middle win's lowest shield and hull, the middle fight's seconds; pulse; two fans, then the core):
+
+TABLE
+
+96 fights a sector for the Wayfarer, 48 else, none of them part of the tuning. Before this, at sectors 5, 8 and 12: who never dodges died in 75, 88 and 92 of 100; the average won 96, 83 and 88, falling to 58%; the good one 100, 96 and 96, falling to 67 to 80%.
+
+- **The good pilot loses GOODLOSS in a hundred, not the 5 to 20 asked for,** as with the warship and for the same reason: what takes more of them takes it from the heavy ships first. A second pair of missiles near by, or its flak every 2.8 seconds with a sign of 0.9, left the
+  average Mattock 10 wins in 100 and the Ironclad 25.
+- **Who never dodges** dies nearly always, as at every other mini-boss (98 to 100 there), more than the 60 to 75 in 100 aimed at: what an average pilot must dodge half of cannot leave alive one who dodges nothing.
+- **No safe spot:** circled at 40 places round it, whole, with one fan gone or two, it takes 0.8 to 6 whole shields and hulls a minute. With all seven guns shot out as well, 0.7 and more, but for one: tight under its keel it is 0.25 to 0.6
+  with its fans whole (when its core is sealed), 0.4 to 1.1 with two gone.
+- **The planet itself** (57 flights of an average pilot at its targets, 57 of a good one, each planet with the fortress gone, left alone, and woken all the while): left alone, the same (time 92 and 92 s, damage taken 252 and 252, never downed in
+  79 and 81 of 100). Woken, and not fought, the damage doubles (552; never downed in 54 of 100; the good one 82, from 96). It forgets you 900 off.
+- **Cost:** on High 7.8 ms a frame with it filling the view against 7.6 without, hurt 7.1 against 7.3; on Low 2.5 and 2.3 (the limit on High is 12).
+- **Its film:** `npm run film -- fortfight <out> --mb 12`, 50 s.
+
