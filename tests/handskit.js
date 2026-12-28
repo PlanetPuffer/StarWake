@@ -153,7 +153,7 @@ export function broodAt(tier, n, seed = 8, kinds = BROOD_KINDS) {
  * `capital`: the design of your side's capital in it, when it has one. `attacker`: a Bloom pilot's home sector instead, attacked by that navy, the
  * Hive-ark there. `boss`: the role of the boss that ends it (none). `levels`: what your capital is improved to, `own` the upgrades only it has. `sky`: its environment (scene.js ENVIRONMENTS); by default the seed's opening sector's, the same at every `number`.
  */
-export function squadronSim({ side = 'compact', number = 8, wing = 4, mates = wing, tier = 'regular', level = 3, seed = 1, roster = seed, capital = null, attacker = null, hull = 'wayfarer', brood = 0, gunRank, kinds, perks = [], primary = 'pulse', secondary = 'seeker', sky = null, levels = null, own = null, boss = null } = {}) {
+export function squadronSim({ side = 'compact', number = 8, wing = 4, mates = wing, tier = 'regular', level = 3, seed = 1, roster = seed, capital = null, attacker = null, hull = 'wayfarer', brood = 0, gunRank, kinds, perks = [], primary = 'pulse', secondary = 'seeker', sky = null, levels = null, own = null, boss = null, modules = [] } = {}) {
   const rival = SIDE_IDS.find((s) => s !== side), item = (id) => ({ id, level });
   const tracks = Object.fromEntries(trackIds(hull).map((t) => [t, level]));
   const start = startingProgress(seed);
@@ -166,7 +166,7 @@ export function squadronSim({ side = 'compact', number = 8, wing = 4, mates = wi
     ...(sky && { sectorSeed: seedFor(sky, seed) }),
     ...((levels || own) && { home: { broken: [], levels: levels ?? {}, own: own ?? [] } }),
   };
-  const sim = createSim({ ...sectorOptions(run), ship, tuning: { ...TUNING_DEFAULTS }, loadout: mergeLoadout({ primary: item(primary), secondaries: [item(secondary)], shield: item('standard'), modules: [] }) });
+  const sim = createSim({ ...sectorOptions(run), ship, tuning: { ...TUNING_DEFAULTS }, loadout: mergeLoadout({ primary: item(primary), secondaries: [item(secondary)], shield: item('standard'), modules: modules.map(item), ...(modules.length && { moduleSlots: modules.length }) }) });
   return sim;
 }
 

@@ -1,13 +1,13 @@
 // What the Devilfish's fight is like: how often it falls and in how long, whether you would have died, and what each of its attacks
 // took off you, by hands and sector. For a change to its attacks (src/sim/devilfishattacks.js) or its mind (devilfishmind.js).
 //
-//   node tests/tools/devilfishfight.mjs [--hands average,good] [--sectors 5,10] [--seeds 6] [--from 1] [--wing 0] [--seconds 300] [--gone 'tail,horn left'] [--gun scatter] [--aims horns|hull] [--dodge] [--brief] [--spent] [--ship tank] [--with horns.damage=70]
+//   node tests/tools/devilfishfight.mjs [--hands average,good] [--sectors 5,10] [--seeds 6] [--from 1] [--wing 0] [--seconds 300] [--gone 'tail,horn left'] [--gun scatter] [--aims horns|hull] [--dodge] [--brief] [--spent] [--ship ironclad] [--flares] [--with horns.damage=70]
 //
 // Each attack: how many a fight, how many of them hurt you, the hull and shield they took a fight, and in how many of the fights that
 // reached its stage it came at all (whoever it was for). `horns gone`: in how many fights, and at what hull. `bump`: its hull or yours
 // flown into. `--dodge`: they take the way out of what they see coming (raypilots.js `heeder`), where the bare hands never do; `--brief`: two lines a sector, how often each lands (the horns and the shears also: of those begun with both horns whole). `--with`: with that figure of `RAY`, or of `seekers`, `clings` or `likes` (any number of them, `horns.snaps=[2,2]`). `--spent`: how it
 // spends the fight, for what share of it nothing at all comes at you (no sign, no attack, no shot or missile of its on its way), and a minute: the shield and hull you lose, the shield that comes back; `clung`: the share of it its light clings to you;
-// `left`: the hull you would have at the end, of a hull's worth, the middle one of its fights (and your full hull and shield). `far`: the share of the fight it was more than 400 off you. `--gun`: your gun, for how a short one fares. `--aims`: only
+// `left`: the hull you would have at the end, of a hull's worth, the middle one of its fights (and your full hull and shield). `far`: the share of the fight it was more than 400 off you. `--gun`: your gun, for how a short one fares; `--ship`: your ship; `--flares`: you carry flares, and throw them at its missiles. `--aims`: only
 // at its horns while it has one and at its hull from then on, or at its hull all along (else at whatever of it is nearest). `whole`, `one horn`, `none`: what you took a minute
 // (hull and shield) while it had both horns, one, and none. `--gone`: those parts of it (by their joints: horn, wing, right, left; tail) are off from the first. A bolt's harm is put to the last attack that fired any.
 import { flyBoss } from '../bossquarrykit.js';
@@ -24,6 +24,19 @@ const seeds = Number(option('--seeds', 6)), from = Number(option('--from', 1)), 
 withFigures(args);
 const NEEDS_HORNS = new Set(['horns', 'shears']);
 const AIMS = { horns: (e) => e.role === 'rayhorn' || (e.role === 'devilfish' && e.ai.lost.hornR && e.ai.lost.hornL), hull: (e) => e.role === 'devilfish' };
+const flares = args.includes('--flares');
+/** The hands asked for, as flyBoss takes them. */
+const flown = (hands) => (aims ? (n) => shooter(HANDS[hands], n, { takes: AIMS[aims] }) : dodge ? heeder(hands) : hands);
+/** …who throw their flares at a missile this near. */
+const FLARES_AT = 220;
+const flaring = (make) => (seed) => {
+  const fly = (typeof make === 'string' ? (n) => shooter(HANDS[make], n) : make)(seed);
+  return (sim) => {
+    let near = false;
+    sim.ordnance.forEachActive((o) => { near ||= o.kind === 'missile' && o.owner === 'enemy' && o.target === sim.player && o.pos.distanceTo(sim.player.flight.position) < FLARES_AT; });
+    return { ...fly(sim), modules: [near, false] };
+  };
+};
 /** Whether anything of its comes at you now. */
 function comesAt({ boss: { ai, id }, player, ordnance, projectiles }) {
   if ((ai.act && ai.act.mode !== 'set' && ai.act.who === player) || ai.over || ai.noose || ai.caught) return true;
@@ -40,7 +53,7 @@ for (const hands of option('--hands', 'average,good').split(',')) for (const num
     let act = null, firing = null, shield = Infinity, hurt = new Set(), whole = new Set(), hornless = null, cost = 0;
     const came = new Set(), reached = { stage: 1, came };
     met.push(reached);
-    rows.push(flyBoss({ boss: 'devilfish', primary: option('--gun', 'pulse'), number, wing, mates: wing, tier: 'regular', hands: aims ? (n) => shooter(HANDS[hands], n, { takes: AIMS[aims] }) : dodge ? heeder(hands) : hands, seed, roster: seed, seconds, level: hands === 'good' ? 5 : 3, watch(sim, events, lost) {
+    rows.push(flyBoss({ boss: 'devilfish', hull: option('--ship', 'wayfarer'), primary: option('--gun', 'pulse'), number, wing, mates: wing, tier: 'regular', modules: flares ? ['flares'] : [], hands: flares ? flaring(flown(hands)) : flown(hands), seed, roster: seed, seconds, level: hands === 'good' ? 5 : 3, watch(sim, events, lost) {
       for (const p of sim.boss?.role === 'devilfish' ? sim.boss.parts : []) if (gone.includes(p.mount.joint)) p.alive = false;
       if (sim.boss?.alive) [steps, off] = [steps + 1, off + (sim.boss.flight.position.distanceTo(sim.player.flight.position) > 400)];
       if (sim.boss?.role === 'devilfish') {
