@@ -155,10 +155,10 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
     if (raids) [sent, due] = [sent + 1, due - 1];
     gap = raids && due > 0 ? 0 : rng.range(...as.fliers);
   }
-  /** What raider `e` goes for: the nearest thing of its job that stands, or of the next. */
+  /** What raider `e` goes for: the nearest thing of its job that stands, or of the next. The port is one of the buildings while its top level stands. */
   function aimRaid(e) {
     for (let i = 0; i < RAIDS.jobs.length; i++) {
-      const job = RAIDS.jobs[(e.raid.job + i) % RAIDS.jobs.length], all = job === 'gun' ? guns.guns.map((g) => g.ship) : sim.standing.filter((s) => s.stand.kind === job);
+      const job = RAIDS.jobs[(e.raid.job + i) % RAIDS.jobs.length], all = job === 'gun' ? guns.guns.map((g) => g.ship) : sim.standing.filter((s) => s.stand.kind === job || (job === 'building' && s.stand.kind === 'port'));
       let best = null, least = Infinity;
       for (const t of all) {
         const d = t.flight.position.distanceTo(e.flight.position);
@@ -198,7 +198,7 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
       if (left && !ship.toldLeft) emit({ type: 'towerLeft', id: ship.id, what: list === landings ? 'dropship' : ship.ai.walker ? 'stalker' : 'tank' });
       ship.toldLeft = left;
     }
-    for (; told < broken.length; told++) if (broken[told] !== 'tower') emit({ type: 'baseBroken', at: broken[told], thing: thingAt(base, broken[told]).id ?? 'wall' });
+    for (; told < broken.length; told++) if (broken[told] !== 'tower') emit({ type: 'baseBroken', at: broken[told], thing: thingAt(base, broken[told]).id ?? 'wall', level: thingAt(base, broken[told]).level });
     if (over || warned >= WARNED.length || towerShare() > WARNED[warned]) return;
     while (warned < WARNED.length && towerShare() <= WARNED[warned]) warned++;
     emit({ type: 'towerWarn', share: WARNED[warned - 1] });

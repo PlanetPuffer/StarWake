@@ -10,6 +10,7 @@
 //   store  [{ id: 'flak', level: 1 }, …]   its defences that do not stand: the town grows by them too
 //   ships  [{ ship: 'gunship', level: 2, look: 4, i: 1, berth: 0, broken, mending }, …]   its own ships that have a berth (gen/baseberths.js), `i` their place in the line, `look` what they are drawn by
 //   dark   the share of the windows gone dark, 0 to 1
+//   port   { level, broken, mending }   the trade port on the cliff, or null
 //   shields  whether its domes are up
 import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
@@ -152,8 +153,10 @@ export function* buildBase(gfx, clock) {
   const skin = skinMaterial(noise.map.texture);
   let parked = null, stood = null, shown = null, awake = false, rested = false, painting = false, heartLight = null, burnt = null; // burnt: where fire has been, as last drawn
 
-  let kept = null, bared = false, flown = false; // kept: where shuttles come down. bared: without the lift and the waterfall's spout, as on Low; `flown` over, it stays as it began, so that what is seen is what is solid
-  const upNow = () => [...pieces].flatMap(([name, p]) => (name === 'cliff' && bared ? [] : [p]));
+  let kept = null, bared = false, flown = false; // kept: where shuttles come down. bared: nothing moves, as on Low, and the lift and the waterfall's spout are gone but for a fight, where they are solid; `flown` over, it stays as it began, so that what is seen is what is solid
+  /** Whether piece `name` is there: the lift and the spout, and the port's cranes, which swing where things move (life.js). */
+  const isUp = (name) => (name === 'cliff' ? !bared || Boolean(shown?.fight) : name === 'cranes' ? bared || Boolean(shown?.fight) : true);
+  const upNow = () => [...pieces].flatMap(([name, p]) => (isUp(name) ? [p] : []));
 
   const clear = (o) => o.traverse((m) => { if (m.userData.dispose) m.userData.dispose(); m.geometry?.dispose(); m.material?.dispose(); });
   const halo = (at, R) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: light, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); s.position.set(...at); s.scale.setScalar(R * 5.4); return s; };
@@ -300,7 +303,7 @@ export function* buildBase(gfx, clock) {
       sky.mesh.position.copy(camera.position);
       for (const { meshes } of pieces.values()) for (const m of meshes) m.renderOrder = order(m, camera);
       if (!flown) bared = quality === 'low';
-      for (const m of pieces.get('cliff')?.meshes ?? []) if (m.visible === bared) { m.visible = !m.visible; cast = true; }
+      for (const name of ['cliff', 'cranes']) for (const m of pieces.get(name)?.meshes ?? []) if (m.visible !== isUp(name)) { m.visible = !m.visible; cast = true; }
       top.renderOrder = HIDES;
       plants.update(camera.position, quality);
       relight();

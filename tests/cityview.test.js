@@ -6,8 +6,9 @@ import { FakeElement, installDom } from './domkit.js';
 import { BASE_PLAN, LEVEL, bare } from '../src/gen/baseplan.js';
 import { createTerrain } from '../src/gen/terrain.js';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
-import { CITY, createOrbit } from '../src/render/base/orbit.js';
+import { CITY, createOrbit, portRound } from '../src/render/base/orbit.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
+import { portAt } from '../src/gen/baseport.js';
 import { STRIP_VIEW } from '../src/render/base.js';
 import { createCityView } from '../src/ui/cityview.js';
 
@@ -116,13 +117,13 @@ test('from nowhere it can reach is it under the land, or in or near anything bui
 });
 
 /** The screen, over a stand-in for the page: its animation frames handed out by `pump`. */
-function screen({ calm = false, whole = () => true } = {}) {
+function screen({ places = [{ name: 'City', of: CITY }], calm = false, whole = () => true } = {}) {
   let waiting = null, now = 1000;
   globalThis.requestAnimationFrame = (fn) => { waiting = fn; return 1; };
   globalThis.cancelAnimationFrame = () => { waiting = null; };
   const root = new FakeElement('div'), drawn = [], closed = [];
   root.hidden = true;
-  const city = createCityView(root, { calm: () => calm, rate: () => 30, draw: (view, dt) => drawn.push({ view, dt }), whole, onClose: () => closed.push(true) });
+  const city = createCityView(root, { places: () => places, calm: () => calm, rate: () => 30, draw: (view, dt) => drawn.push({ view, dt }), whole, onClose: () => closed.push(true) });
   const pump = (seconds) => { for (let i = 0; i < seconds * 60 && waiting; i++) { const fn = waiting; waiting = null; fn(now += 1000 / 60); } };
   const key = (code, type = 'down') => (type === 'down' ? city.keydown({ code, preventDefault() {} }) : city.keyup({ code }));
   return { city, root, drawn, closed, pump, key, asked: () => waiting !== null, button: () => root.querySelector('.cityview-back') };
@@ -213,4 +214,42 @@ test('come near, it looks at the ring the defences stand on, on your side of the
   const was = orbit.view;
   orbit.turnBy(1, 0);
   assert.ok(Math.hypot(orbit.view.look[0] - was.look[0], orbit.view.look[2] - was.look[2]) > 150, 'it does not go along the ring');
+});
+
+test('the port has its own round: before it over the drop, clear of the land and of all that is built, however it is dragged', () => {
+  const terrain = createTerrain(BASE_PLAN);
+  for (let level = 1; level <= 5; level++) {
+    const of = portRound(level), state = BASE_STATES[`port${level}`], points = [];
+    for (const [name, part] of Object.entries(piecesOf(state))) {
+      const { s } = drawPiece(name, part, bare);
+      for (let i = 0; i < s.pos.length; i += 3) if (s.pos[i + 2] > 250) points.push([s.pos[i], s.pos[i + 1], s.pos[i + 2]]);
+    }
+    for (const rise of of.rise) for (const r of of.range) for (let by = -2; by <= 2.01; by += 0.1) {
+      const o = createOrbit(STRIP_VIEW, { calm: true, of });
+      o.zoom(r / of.start.range);
+      o.turnBy(by, rise - of.start.rise);
+      const { eye, look } = o.view, how = `level ${level}, range ${r}, rise ${rise.toFixed(2)}, turned ${by.toFixed(1)}: ${eye.map(Math.round)}`;
+      assert.ok(eye[1] > terrain.heightAt(eye[0], eye[2]) + 20, `under or near the land, ${how}`);
+      assert.ok(eye[2] > portAt([0, 0, 0])[2], `behind the brink, ${how}`);
+      for (const [x, y, z] of points) if ((x - eye[0]) ** 2 + (y - eye[1]) ** 2 + (z - eye[2]) ** 2 < 28 * 28) assert.fail(`against something built, ${how}, by ${[x, y, z].map(Math.round)}`);
+      assert.ok(Math.hypot(look[0] - of.middle[0], look[2] - of.middle[2]) < 1);
+    }
+    const o = createOrbit(STRIP_VIEW, { of });
+    run(o, of.way + of.turn + 1);
+    assert.equal(o.moving, false, 'the slow turn never ends');
+  }
+});
+
+test('with a port there are two names to look at, City and Port, by a click or Tab; with none there is Back alone', () => {
+  const port = { name: 'Port', of: portRound(5) }, { city, root, drawn, pump, asked } = screen({ calm: true, places: [{ name: 'City', of: CITY }, port] });
+  city.open(STRIP_VIEW);
+  const [, first, second] = root.querySelectorAll('button'), at = () => { pump(1); return drawn.at(-1).view.look; };
+  assert.deepEqual([first, second].map((b) => [b.textContent, b.getAttribute('aria-pressed')]), [['City', 'true'], ['Port', 'false']]);
+  const over = at();
+  assert.equal(asked(), false);
+  second.click();
+  assert.deepEqual(at().map(Math.round), port.of.middle.map(Math.round));
+  assert.deepEqual([first, second].map((b) => b.getAttribute('aria-pressed')), ['false', 'true']);
+  first.click();
+  assert.deepEqual(at(), over);
 });

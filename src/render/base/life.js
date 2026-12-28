@@ -11,6 +11,7 @@ import { flock, glowSkin, glowsOf } from './air.js';
 import { CARS, water } from './cliff.js';
 import { COATS, cart, fireCart, gear, hand, liftCar, plane, stores, tug } from './craft.js';
 import { createMovers, ease, movingSkin, road, round } from './movers.js';
+import { portMoves } from './port.js';
 import { TAU } from './soup.js';
 import { level, offWays, timetable, traffic } from './traffic.js';
 
@@ -67,6 +68,7 @@ export function* gathering(state, top) {
   m.shape('lift car', liftCar);
   CARS.forEach((way) => m.add('lift car', way, { period: 187 }));
   traffic(m, yield* timetable(state, top)); yield;
+  if (state.port) { portMoves(m, state.port); yield; }
   crew(m, state); yield;
   mending(m, state, top); yield;
   return m;
@@ -87,7 +89,7 @@ export function createLife(noise) {
     /** As the base stands now: `lamps` those that stand on it, `top` as in gathering. In steps. In a fight all of it is under cover; on Low none of it is made. */
     *showing(state, lamps, top, quality) {
       still = Boolean(state.fight);
-      const now = JSON.stringify([state.spots, state.lots, state.walls, state.tower, state.ships, grownBy(state)]);
+      const now = JSON.stringify([state.spots, state.lots, state.walls, state.tower, state.ships, state.port, grownBy(state)]);
       if (still || now === key) return;
       key = now;
       const make = function* () {

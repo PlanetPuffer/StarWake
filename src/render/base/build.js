@@ -7,6 +7,7 @@ import { FILL, HALLS, LEVEL, LOTS, SECTIONS, SPOTS, STRIP, STRIP_DECK, WALL, bri
 import { BUILDINGS, HIGH, TOWN, emptyLot } from './buildings.js';
 import { lift, spout } from './cliff.js';
 import { berthsIn } from './parked.js';
+import { cranes, port } from './port.js';
 import { L, P, cliffs, corners, createSite, hang, hash, heart, mast, mix3, rubble, scaffold, spot, terraceTop, wall, within } from './parts.js';
 import { SECTION, TAU, upright } from './soup.js';
 import { FRONTS, LEVELS, among, taxiways } from './taxiways.js';
@@ -29,6 +30,7 @@ export function piecesOf(state) {
   return {
     land: {},
     cliff: {},
+    port: state.port ?? null, cranes: state.port ?? null,
     tower: { hurt: Boolean(tower.hurt), armour: levelOf(tower), mending: Boolean(tower.mending) },
     town: { homes, reach, dark: state.dark ?? 0 },
     yard: { lots: LOTS.map(({ id }) => lots[id] ?? null), inside: stands('inside'), dark: state.dark ?? 0 },
@@ -41,6 +43,8 @@ export function piecesOf(state) {
 const DRAW = {
   land(c, _, free) { cliffs(c, createRng(12), (x, z, w) => free(x, z, w) && offPlates(x, z, w)); slot(c); taxiways(c); },
   cliff(c) { lift(c); spout(c); },
+  port(c, has) { if (has) port(c, has); },
+  cranes(c, has) { if (has) cranes(c, has); }, // (where nothing moves: else they swing, see life.js)
   tower(c, { hurt, armour: level, mending }) {
     spire(c);
     if (level > 1) armour(c, level);

@@ -2,6 +2,7 @@
 // until what you own says how it stands. See render/base.js for what a state is.
 import { FREE_START } from '../base.js';
 import { LEVEL, LOTS } from '../../gen/baseplan.js';
+import { portAt } from '../../gen/baseport.js';
 import { CITY, createOrbit } from './orbit.js';
 
 const ORDER = ['gunnery', 'radar', 'homes', 'power', 'hangar', 'workshop', 'beacon', 'medical', 'builders'];
@@ -41,6 +42,8 @@ export const BASE_STATES = Object.freeze({
     ...FULL, ships: fleet(8, 2).map((s, i) => (i === 2 ? { ...s, mending: true } : s)), walls: hurt(FULL.walls, { 2: broken, 8: { ...broken, mending: true } }), spots: hurt(FULL.spots, { o1: broken, i2: { ...broken, mending: true } }),
     lots: hurt(FULL.lots, { [lotOf('workshop')]: { ...broken, mending: true }, [lotOf('beacon')]: broken }),
   },
+  // The trade port on its cliff, at each of its levels, and with that broken.
+  ...Object.fromEntries([1, 2, 3, 4, 5].flatMap((level) => [[`port${level}`, { ...FULL, port: { level } }], [`port${level}broken`, { ...FULL, port: { level, broken: true } }]])),
   // Its ships: none, eight on the pads, sixteen (`full`), and some of them broken.
   ships0: { ...FULL, ships: [] }, ships8: { ...FULL, ships: fleet(8) }, shipsburnt: { ...FULL, ships: fleet(16, 1, 4, 11) },
   // Attacked (sim/basefight.js), with what a pilot some ten runs in has bought: `fight`, its defences the fight's own to draw.
@@ -69,6 +72,7 @@ export const BASE_VIEWS = Object.freeze({
   drop: { eye: [560, 300, 430], look: [0, 250, 60], fov: 70 },
   pads: { eye: [38, LEVEL + 24, 372], look: [-40, LEVEL - 14, 310], fov: 48 }, // the ships that stand by the strip
   halls: { eye: [34, LEVEL + 9, 316], look: [-14, LEVEL - 4, 250], fov: 56 }, // …and those in the Hangar's halls
+  port: { eye: portAt([-70, 26, 330]), look: portAt([0, -30, 20]), fov: 50 },
   cityfar: cityFar(),
   ...Object.fromEntries(LOTS.map(({ x, z, yaw }, i) => [ORDER[i], { eye: [x + Math.sin(yaw + 0.3) * 78, LEVEL + 45, z + Math.cos(yaw + 0.3) * 78], look: [x, LEVEL + 17, z], fov: 48 }])),
 });

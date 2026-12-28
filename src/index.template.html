@@ -714,7 +714,7 @@ body[data-mode="docked"] #btn-sound { top: 8px; }
 .bm-at.ship { width: 3.05cqw; height: 3.05cqw; }
 .bm-panel .bm-part { margin: 12px 0 2px; }
 .bm-count { fill: #ffd49a; font: 600 9px/1 inherit; text-anchor: middle; }
-.bm-at.lot { width: 3.05cqw; height: 3.05cqw; border-radius: 18%; }
+.bm-at.lot, .bm-at.port { width: 3.05cqw; height: 3.05cqw; border-radius: 18%; }
 .bm-at.wall { width: 1.48cqw; height: 1.48cqw; border-radius: 3px; background: #242331; }
 .bm-at.has { background: #1a1f2e; border-color: transparent; }
 .bm-at.wall.has { background: #8b8296; }
@@ -1253,6 +1253,10 @@ body[data-mode="cityview"] #dock, body[data-mode="cityview"] #btn-sound { displa
 #cityview { position: fixed; inset: 0; z-index: 5; user-select: none; cursor: grab; }
 #cityview:active { cursor: grabbing; }
 .cityview-back { position: absolute; left: 20px; bottom: 20px; padding: 9px 20px; background: rgba(4, 6, 12, 0.72); }
+/* the places to look at, once there are two */
+.cityview-names { position: absolute; left: 50%; bottom: 20px; display: flex; gap: 8px; transform: translateX(-50%); }
+.cityview-names button { padding: 9px 20px; background: rgba(4, 6, 12, 0.72); }
+.cityview-names button[aria-pressed="true"] { border-color: var(--accent); }
 .cityview-said { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
 
 /* A narrow window: the preview pane sits above the cards, and the dock fills the window. */

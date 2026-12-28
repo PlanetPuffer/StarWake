@@ -4,10 +4,11 @@
 // (the world's solidHulls), and an enemy's shot hurts it. What breaks is solid no more: that is the gap they come in by.
 // The houses are never a target and never break (the home-planet design's §2).
 import { Quaternion, Vector3 } from 'three';
+import { DECK, LEAN, PORT_YAW, onPier, padWide, portAt, portPlan, rim } from '../gen/baseport.js';
 import { BASTION, FILL, LEVEL, LOTS, SECTIONS, WALL, grownBy, sideOf, wallHigh } from '../gen/baseplan.js';
 
 /** The hull of the tower, a building and a section of wall, by level, before the sector's growth. */
-export const STAND_HULL = Object.freeze({ tower: [3000, 4000, 5000], building: [400, 600, 900], wall: [600, 1000, 1600] });
+export const STAND_HULL = Object.freeze({ tower: [3000, 4000, 5000], building: [400, 600, 900], wall: [600, 1000, 1600], port: [400, 500, 600, 750, 900] });
 
 const UP = new Vector3(0, 1, 0), ROUND = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2); // a cylinder's own axis is z: this stands it up
 const FOOT = -8; // how far under the plateau's level each reaches, so that none hangs over a dip
@@ -33,6 +34,7 @@ const BODIES = Object.freeze({
 const GROWN = Object.freeze({ houses: [16, 13, 13], greenhouse: [12, 14, 6], market: [16, 10, 7], garden: [15, 15, 4] });
 const WALL_HALF = 10, WALL_BANK = 12, WALL_THIN = 8, WALL_TOP = 18, HEAD = 17; // the wall's half width up to its bank and over it, by the heights of its drawing; a bastion's radius
 
+const mix = (a, b, t) => a + (b - a) * t;
 /** A box standing on the plateau, `h` high, about its hull's own middle (mx, mz). */
 const box = (x, z, hx, hz, h, yaw, mx, mz) => ({ type: 'box', center: [x - mx, (h + FOOT) / 2, z - mz], half: [hx, (h - FOOT) / 2, hz], turn: new Quaternion().setFromAxisAngle(UP, yaw) });
 const drum = (x, z, r, from, to, mx, mz) => ({ type: 'cylinder', center: [x - mx, (from + to) / 2, z - mz], radius: r, half: (to - from) / 2, turn: ROUND });
@@ -54,9 +56,47 @@ function wallSolids(s, level, mx, mz) {
   });
 }
 
+/** The port's solids as `plan` (gen/baseport.js) has it, about its own point `mid`: rock and roof round each bay's hollow, halls, tower and piers. Its rails, cranes and struts are flown through. */
+function portSolids(plan, mid) {
+  const { Z, x0, x1, bays, halls, stacks, tower, piers } = plan, [mx, , mz] = portAt(mid), out = [], quay = Z - 27;
+  const turned = (a, b, c, half, yaw = 0) => { const [x, y, z] = portAt([a, b, c]); out.push({ type: 'box', center: [x - mx, y - LEVEL, z - mz], half, turn: new Quaternion().setFromAxisAngle(UP, PORT_YAW + yaw) }); };
+  const block = (a, b, y0, y1, z0, z1) => turned((a + b) / 2, (y0 + y1) / 2, (z0 + z1) / 2, [(b - a) / 2, (y1 - y0) / 2, (z1 - z0) / 2]);
+  const round = ([a, b, c], r, from, to) => { const [x, y, z] = portAt([a, b, c]); out.push(drum(x, z, r, y - LEVEL + from, y - LEVEL + to, mx, mz)); };
+  for (const b of bays) {
+    const great = b.kind === 'bulker', post = great ? 5 : 3.2, top = b.y1 - (great ? 8 : 4.5), floor = b.y0 + 2.4, low = b.Z + (b.y1 - floor) * LEAN, back = b.Z - b.deep, edge = (b.Z + low) / 2 + 1.4;
+    block(b.x0, b.x1, b.y0, b.y1, back - 16, back);
+    block(b.x0, b.x1, top - (top - floor) * 0.12, b.y1 + (b.low ? 0 : 2.4), b.low ? back : rim((b.x0 + b.x1) / 2) - 8, b.Z + 1.4);
+    block(b.x0, b.x0 + post, b.y0, b.y1, back, edge); block(b.x1 - post, b.x1, b.y0, b.y1, back, edge);
+    block(b.x0 + post, b.x1 - post, floor - 5 - b.lip * 0.2, floor, back, low + b.lip * 0.86);
+    block(b.x0, b.x1, b.y0 - 28, b.y0, back, low - 14);
+    const half = (b.x1 - b.x0) / 2 - post, from = (b.x0 + b.x1) / 2 - half * 0.6;
+    if (b.freight) block(from - 2, from + Math.floor(half / 5) * 5.2 - 3, floor, floor + 5, low - b.deep + 1.5, low - b.deep + 16.5); // the freight at its back
+  }
+  for (const [x, e] of [[x0, -1], [x1, 1]]) { const back = rim(x + e * 20) - 2; block(Math.min(x, x + e * 9), Math.max(x, x + e * 9), -58, -2, back, mix(Z, back, 0.4)); }
+  for (const [x, w, h, l] of halls) block(x - w / 2, x + w / 2, DECK, DECK + h * 0.94, quay - l / 2, quay + l / 2);
+  for (const [x, n, high] of stacks) block(x - 2, x + n * 5.2 - 3, DECK, DECK + 3.3 * Math.ceil(high), quay - 2, quay + 12);
+  if (tower) { const [x, up, h, R] = tower, at = [x, DECK + up, Z - 25]; round(at, R * 1.3, -2, h * 0.74); round(at, R * 1.8, h * 0.74, h * 0.94); turned(at[0], at[1] + h * 0.55, at[2], [R * 2.3, h * 0.55, 1.4]); }
+  for (const p of piers) {
+    const n = Math.round((p.reach > 60 ? 9 : 5) * p.to), step = p.to / n;
+    for (let i = 0; i < n; i++) {
+      const [a, b] = [onPier(p, i * step), onPier(p, (i + 1) * step)], t = (i + 0.5) * step, [x, y, z] = onPier(p, t), deep = 4 + p.half * 2.1 * (1 - t) ** 0.8;
+      turned(x, y + 0.6 - deep * 0.35, z, [p.half * (1 - 0.25 * t) + 2.2, deep * 0.35 + 0.6, Math.hypot(b[0] - a[0], b[2] - a[2]) / 2 + 1], Math.atan2(b[0] - a[0], b[2] - a[2]));
+    }
+    for (const [t, kind] of p.pads) if (t < p.to) { const r = padWide(kind); round(onPier(p, t, p.half + r - 1.5), r + 0.6, -r * 0.24, 0.8); }
+    for (const t of p.cranes) if (t < p.to) round(onPier(p, t, -p.half - 5), 7, -1.8, 0.8);
+    if (p.to === 1) { round(onPier(p, 1), p.half * 1.3, -7, 1.5); round(onPier(p, 1), p.half * 0.6, 1.5, 17); }
+  }
+  return out;
+}
+/** The port as it stands: `{ level, broken }`. Broken it is solid yet, and nothing hurts it: no more of it can break. */
+function portStand({ level, broken }) {
+  const plan = portPlan(level, Boolean(broken)), mid = [0, 0, plan.Z - 14], [x, , z] = portAt(mid);
+  return { at: 'port', kind: 'port', id: 'port', level, x, z, hull: broken ? 0 : STAND_HULL.port[level - 1], solids: portSolids(plan, mid) };
+}
+
 /**
  * Everything whole that stands at `base` (as the save has it, sim/base.js), the tower first and the houses last:
- * `{ at (its key in the save; null for the houses), kind ('tower', 'building', 'wall' or 'houses'), id, x, z, hull (0: nothing hurts it), solids }`,
+ * the port too with its top level broken: `{ at (its key in the save; null for the houses), kind ('tower', 'building', 'wall', 'port' or 'houses'), id, x, z, hull (0: nothing hurts it), solids }`,
  * its solids about (x, LEVEL, z).
  */
 export function standsOf(base) {
@@ -71,6 +111,7 @@ export function standsOf(base) {
     const [x, z] = WALL[s.gun];
     out.push({ at: `wall${s.id}`, kind: 'wall', id: 'wall', x, z, hull: STAND_HULL.wall[w.level - 1], solids: wallSolids(s, w.level, x, z) });
   }
+  if (base.port) out.push(portStand(base.port));
   const grown = grownBy(base), houses = FILL.filter(({ from }) => grown >= from);
   out.push({ at: null, kind: 'houses', id: 'houses', x: 0, z: 0, hull: 0, solids: houses.flatMap((f) => bodyOf([GROWN[f.what]], f).map((s) => ({ ...s, center: [s.center[0] + f.x, s.center[1], s.center[2] + f.z] }))) });
   return out;
@@ -78,7 +119,7 @@ export function standsOf(base) {
 
 // ---------- how high they stand ----------
 
-const HALF = 345, CELL = 7.5, N = (2 * HALF) / CELL + 1, PAD = CELL * 0.75, EPS = CELL * 1.5; // a grid over the town: half its side, its cell, and how much wider than drawn each thing stands on it
+const HALF = 622.5, CELL = 7.5, N = (2 * HALF) / CELL + 1, PAD = CELL * 0.75, EPS = CELL * 1.5; // a grid over the town and the port on its cliff: half its side, its cell, and how much wider than drawn each thing stands on it
 
 /**
  * The ground of a fight as whoever flies over it must see it: `terrain`'s, or the top of what stands there, whichever is
@@ -117,7 +158,7 @@ export function createTops(terrain) {
  * What stands at `base`, made: `world` is `{ sim, thing(stand, hull) (a ship-like of your side's with that hull and those
  * solids; no hull of its own where it is 0), growth (`hull`: what the sector makes of theirs) }`. `sim.standing` holds what can be
  * hurt and still stands, the tower first; `solid` all of it that ships and shots meet, the houses too. `step()` lets go of
- * what has broken and returns the stands that broke since the last, their keys put onto `broken`.
+ * what has broken and returns the stands that broke since the last, their keys put onto `broken`; the port, its top level broken, stands on and can be hurt no more.
  */
 export function createBaseStands({ sim, thing, growth }, { base, broken }) {
   const all = standsOf(base).filter((s) => s.solids.length > 0), tops = createTops(sim.terrain), solid = all.map((s) => thing(s, s.hull * growth.hull)), NOTHING = [];
@@ -130,6 +171,7 @@ export function createBaseStands({ sim, thing, growth }, { base, broken }) {
       if (sim.standing.every((s) => s.alive)) return NOTHING;
       const down = sim.standing.filter((s) => !s.alive).map((s) => s.stand);
       for (const list of [sim.standing, solid]) for (let i = list.length - 1; i >= 0; i--) if (!list[i].alive) list.splice(i, 1);
+      for (const { kind, level } of down) if (kind === 'port') solid.push(thing(portStand({ level, broken: true }), 0));
       tops.lay(solid.map((s) => s.stand));
       broken.push(...down.map((s) => s.at));
       return down;

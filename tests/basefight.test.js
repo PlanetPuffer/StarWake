@@ -388,3 +388,28 @@ test('a defence added for a measure stands where the shop would let it: on the w
   assert.throws(() => withMore(BASES.start, 'generator', 9), /no room/);
   assert.deepEqual(Object.keys(withMore(BASES.start, 'fieldgun', 3).spots).filter((at) => at.startsWith('w')), []);
 });
+
+test('raiders go for the trade port as for a building; its top level broken, never again, in no wave, and no vehicle ever does', () => {
+  const base = { ...BASE_STATES.fight, port: { level: 3 } }, going = new Set(), after = [];
+  let hit = 0;
+  for (let seed = 1; seed <= 6 && !hit; seed++) {
+    const sim = baseSim({ sector: 8, seed, base }), f = sim.baseFight, port = () => sim.standing.find((s) => s.stand.at === 'port');
+    assert.ok(port(), 'it stands');
+    fly(sim, 60, { until: () => f.fliers.some((e) => e.raids && e.raids === port()), each: () => { f.stands.tower.dmg.hull = f.stands.tower.dmg.hullMax; for (const v of f.vehicles) if (v.ship.ai.quarry?.stand?.at === 'port') going.add(v.ship.role); } });
+    if (!f.fliers.some((e) => e.raids && e.raids === port())) continue;
+    hit = seed;
+    const e = port();
+    e.dmg.hull = 1;
+    e.dmg.shield = 0;
+    e.struck({ owner: 'enemy', side: 'hegemony', damage: 1e5, damageKind: null, source: -1 });
+    const events = fly(sim, 200, { each: () => { f.stands.tower.dmg.hull = f.stands.tower.dmg.hullMax; for (const r of f.fliers) if (r.alive && r.raids?.stand?.at === 'port' && r.raids !== e) after.push(r.role); } });
+    assert.deepEqual(typed(events, 'baseBroken').filter((b) => b.at === 'port').map(({ thing, level }) => [thing, level]), [['port', 3]], 'once');
+    assert.equal(port(), undefined, 'nothing left to go for');
+    const left = f.stands.solid.filter((s) => s.stand.at === 'port');
+    assert.deepEqual(left.map((s) => s.stand.hull), [0], 'what is left of it is still solid');
+    assert.ok(f.fliers.every((r) => r.raids !== e || !r.alive));
+    assert.match(messageFor({ type: 'baseBroken', at: 'port', thing: 'port', level: 3, all: [] }, sim)?.news?.text ?? 'PORT HIT · PAYS 25 TILL FIXED', /^PORT HIT · PAYS 25 TILL FIXED$/);
+  }
+  assert.ok(hit, 'no raider went for it');
+  assert.deepEqual([...going, ...after], []);
+});

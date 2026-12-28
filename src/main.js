@@ -21,6 +21,7 @@ import { buildView, createView, warmSpace } from './render/view.js';
 import { ON_STRIP, STRIP_VIEW, buildBase } from './render/base.js';
 import { BASE_STATES, BASE_VIEWS } from './render/base/showing.js';
 import { createCityView } from './ui/cityview.js';
+import { CITY, portRound } from './render/base/orbit.js';
 import { createJump } from './render/jump.js';
 import { warmUp, workOn } from './render/warmup.js';
 import { burnerRoar } from './render/burners.js';
@@ -1866,6 +1867,7 @@ function debugSpaceEvent() {
 
 // The hangar's View city: the dock hidden (by the mode, so it keeps its tab and place) and the camera over your base.
 const city = createCityView(document.getElementById('cityview'), {
+  places: () => [{ name: 'City', of: CITY }, ...(base.state.port ? [{ name: 'Port', of: portRound(base.state.port.level) }] : [])],
   calm: () => lessMotion.matches,
   rate: () => rate(true), // the dock's cap
   draw(seen, dt) {

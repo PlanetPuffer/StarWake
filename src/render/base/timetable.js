@@ -137,12 +137,12 @@ function clear(sky, craft, k, [px, py, pz], [qx, qy, qz]) {
 }
 /**
  * Lays `craft` ({ room, drives, from, trips }) into `sky`, all laid before it: `trips` its ways in turn ({ keys, wait, gone }: `wait` its share of the time
- * spent standing, before that way, or `brief`: so many keys and no more). `from`: the key it should begin at. `pair`: one more goes with it (`second`). Each laid has its `keys`; false if it finds no room in the whole round. In steps.
+ * spent standing, before that way, or `brief`: so many keys and no more; `backs`: so many of its first keys it goes as it stood, stern first). `from`: the key it should begin at. `pair`: one more goes with it (`second`). Each laid has its `keys`; false if it finds no room in the whole round. In steps.
  */
 export function* lay(sky, craft) {
   const { trips } = craft, flying = trips.reduce((n, { keys }) => n + keys.length, 0), fixed = trips.reduce((n, { brief = 0 }) => n + brief, 0), idle = Math.floor((ROUND - flying - fixed) * 0.55), share = trips.reduce((n, { wait, brief }) => n + (brief ? 0 : wait), 0);
   if (idle < trips.length * 4) return false;
-  const ways = trips.map(({ keys, gone }, i) => (gone ? keys : turned(keys, trips.at(i - 1).keys.at(-1).yaw, craft.drives ? 0 : OFF))), waits = trips.map(({ wait, brief }) => brief ?? Math.floor((idle * wait) / share)), extra = ROUND - flying - waits.reduce((n, w) => n + w, 0);
+  const ways = trips.map(({ keys, gone, backs }, i) => (gone ? keys : turned(keys, trips.at(i - 1).keys.at(-1).yaw, backs || (craft.drives ? 0 : OFF)))), waits = trips.map(({ wait, brief }) => brief ?? Math.floor((idle * wait) / share)), extra = ROUND - flying - waits.reduce((n, w) => n + w, 0);
   const stands = trips.map(({ gone }, i) => ({ ...ways[i][0], yaw: trips.at(i - 1).keys.at(-1).yaw, pitch: 0, roll: 0, size: gone ? 0 : 1 }));
   for (let turn = 0; turn < ROUND; turn += 13) {
     if (turn % 4 === 0) yield;
