@@ -1122,14 +1122,15 @@ Behind the same key, on the ground war of PR 3b. In a file of its own (`src/sim/
 - **Nobody is stuck for want of a way.** One whose way was barred and who found no other backed off again and again on one spot, for up to 200 s; tanks had it before, a shield vehicle most of all. It now goes on along its old way, and after three tries waits there.
 - **Measured** by `warform`, 200 s a seed, you standing back (before: the build without it):
 
-  | Sector 5 | in the air | vehicles lost, yours and theirs | posts that change hands | how far the front goes |
+  | Sector 5, 24 seeds (you marking targets before: 14) | in the air | vehicles lost, yours and theirs | posts that change hands | how far the front goes |
   |---|---|---|---|---|
-  | before, 14 seeds | 11.4 | 12.6 and 5.0 | 1.29 | 151 |
-  | now, @S5N@ | @S5@ |
-  | before, you marking targets, 14 seeds | 10.3 | 9.7 and 11.9 | 1.71 | 150 |
-  | now, the same, @S5MN@ | @S5M@ |
+  | before | 11.4 | 13.3 and 4.8 | 1.2 | 166 |
+  | now | 10.8 | 10.4 and 3.2 | 1.5 | 116 |
+  | before, you marking targets | 10.3 | 9.7 and 11.9 | 1.7 | 150 |
+  | now, the same | 10.1 | 8.0 and 8.7 | 1.8 | 114 |
 
-  @SAY@
+  The front goes less far and changes hands a little oftener; one moment in 50 has nothing in the air, as before. A wall stands two thirds of the time, bursts 2.5 to 3 times in 200 s, and stops some 120 shots in that time. Sitting out still costs: the armies lose 10 to 3 without you, 8 to 9 with you marking.
+  At sector 8 (for the Hegemony) 12.0 in the air, 8.1 and 6.0 lost; with you over it all the time 15.7.
 - **The look**: two models (`hulls.heavy` and `mounts.shield` in `breakers.js` and `lances.js`, the arms once in `wallarms.js`), `modelcheck` clean. From 150 up a reader who was told nothing named both as shield carriers, of the right side, and the largest there.
   The sheet (`src/render/walls.js`) is one draw: faint cells in a bright edge, a ring where a shot stops, a flicker as it nears bursting, and cells that go from the middle out. Its first draft was half as bright again and hid what stood behind it.
 - **The frame** (`gpuframe`, High): `groundwar` 8.1 ms, 8.1 without it; right before a wall (`groundwall`, new) 6.3.

@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { Group, Vector3 } from 'three';
 import { createWalls } from '../src/render/walls.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
+import { PRIMARY_IDS, SECONDARY_IDS } from '../src/sim/arsenal.js';
 import { STOP_DOWN, meets, recover, strainStop } from '../src/sim/stops.js';
 import { VEHICLES } from '../src/sim/vehicles.js';
 import { WALL, createWall, meetsSheet, placeSheet } from '../src/sim/walls.js';
@@ -338,4 +339,16 @@ test("its sheet is drawn once it is up, a hit rings on it, and it goes when it b
   sim.walls.length = 0;
   run(1);
   assert.ok(drawn() === 0 && walls.shown.every((o) => o.wall === null), 'its vehicle destroyed');
+});
+
+test('every weapon you may fly with is stopped at it from the front and strains it, and none reaches who is behind', () => {
+  const fits = [...PRIMARY_IDS.map((id) => [id, { primary: { id, level: 5 } }, { fire: true }]), ...SECONDARY_IDS.filter((id) => id !== 'mines' && id !== 'emp' && id !== 'sporepod').map((id) => [id, { secondaries: [{ id, level: 5 }, null, null] }, { secondary: true }])];
+  for (const [id, loadout, held] of fits) {
+    const { sim, it, tank, spot, fly, n } = stood(1, { loadout }), at = spot(70, 12);
+    sim.enemies.forEach((e) => { e.dmg.shield = 0; });
+    const was = tank.dmg.hull + it.ship.dmg.hull;
+    for (const down of [held, held, held]) { fly(1.3, at, down, n.clone().negate()); fly(0.4, at, {}, n.clone().negate()); }
+    assert.ok(it.wall.strain > 0, `${id} strains it`);
+    if (id !== 'siegemortar') assert.equal(tank.dmg.hull + it.ship.dmg.hull, was, `${id} does not reach them`); // (its shells come down from above)
+  }
 });
