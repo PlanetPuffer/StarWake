@@ -42,7 +42,7 @@ test('the breath comes every 6 s, the names after it, more and more, and fewer w
 });
 
 test('your guns are dull from the sky\'s opening till the first tear', () => {
-  const [on, off, ...more] = of(heardThrough([12, 20, 28]), 'setMuffled');
+  const [, on, off, ...more] = of(heardThrough([12, 20, 28]), 'setMuffled').filter(([, [dull]], i, all) => dull !== all[i - 1]?.[1][0]); // (plain at first)
   assert.ok(on[1][0] === true && on[2] < COMMUNION.shuts);
   assert.ok(off[1][0] === false && off[3] === 1);
   assert.equal(more.length, 0);

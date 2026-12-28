@@ -12,8 +12,7 @@ const ID = 'communion'; // what all of it plays of: cut at the third hit
 
 /** `told(ev)`: a 'starwakeCommunion' or a 'starwakeHint' heard; `listen(sim)`, every frame. */
 export function createCommunionEar(audio) {
-  let breaths = -1, next = 0, said = 0, dull = false;
-  const muffle = (on) => { if (on !== dull) audio.setMuffled(dull = on); };
+  let breaths = -1, next = 0, said = 0;
   return {
     told(ev) {
       if (ev.type === 'starwakeHint') audio.communionHint({ side: 0.9, level: 0.5 });
@@ -23,7 +22,7 @@ export function createCommunionEar(audio) {
     },
     listen(sim) {
       const c = sim.starwake?.road.communion, on = Boolean(c) && sim.player.alive && (c.mode === 'turn' || c.mode === 'many');
-      muffle(on && c.v > DULL && c.hits === 0);
+      audio.setMuffled(on && c.v > DULL && c.hits === 0);
       if (!on) return;
       const n = Math.floor(c.v / BREATH);
       if (n !== breaths && c.v > 2) {

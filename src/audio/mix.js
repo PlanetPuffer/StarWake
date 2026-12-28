@@ -102,7 +102,7 @@ export function createMix(ctx, destination) {
       send.gain.value = b.room;
       duck.connect(send).connect(room);
     }
-    buses[name] = { input, heard: b.level, out: duck, wall: null, duck: duck.gain, cap: b.cap, places: new Map(), playing: [], downs: [], back: 0 };
+    buses[name] = { input, heard: b.level, out: duck, wall: null, dull: false, duck: duck.gain, cap: b.cap, places: new Map(), playing: [], downs: [], back: 0 };
   }
 
   /** The place of `bus` nearest to `side` and `near`, made the first time a sound comes from there. */
@@ -175,11 +175,12 @@ export function createMix(ctx, destination) {
       g.connect(here ? bus.input : placeOf(bus, near, side));
       return g;
     },
-    /** What is on bus `name` is heard as from behind a wall, or, not `on`, plainly again. The wall stands from the first time it is asked for. */
+    /** What is on bus `name` is heard as from behind a wall, or, not `on`, plainly again. The wall stands from the first time it is asked for. Asked every frame. */
     muffle(name, on, t) {
       const bus = buses[name];
+      if (bus.dull === on) return;
+      bus.dull = on;
       if (!bus.wall) {
-        if (!on) return;
         bus.wall = ctx.createBiquadFilter();
         bus.wall.type = 'lowpass';
         bus.wall.Q.value = -3;

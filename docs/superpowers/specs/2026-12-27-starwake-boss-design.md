@@ -757,14 +757,14 @@ A win takes a good hand some 4:23 with the pulse (3:36 to 5:07 by gun), 2:31 of 
 ### The duel, step 2, Communion's first part: the sky, the many, the light
 
 Round 3 of the end of the road, after its chases. `src/sim/starwakecommunion.js` its course, flown by `starwakefight.js` and called by `starwakerounds.js`; `src/render/starwakesky.js` the folds and the eyes, `starwakemany.js` the many and the beams.
-**Not in:** the display's words, the plates over your wings, the small lights in rows, the "Strange sights" switch, voices and sounds, the hints in rounds 1 and 2, the shorter second time, its balance, its film.
+**Not in yet:** its balance and its film. The rest came in its second part, below.
 
 **Rulings.**
 - *Once a duel,* and round 3 does not end before it has been, however fast its hull goes.
 - *The 40 s and the mending* (1% a second, to 32% at most) count from when the many are there, not from the first star.
-- *Nothing else is in the air.* Shots, missiles and rocks go as the sky shuts, and the sun and planets with them: they would show, and burn, through the tears. Rocks and sun do not come back. There is no edge to the arena meanwhile.
+- *Nothing else is in the air.* Shots, missiles and rocks go as the sky shuts, and the sun and planets with them: they would show, and burn, through the tears. The rocks do not come back; the sun and planets do (below). There is no edge to the arena meanwhile.
 - *The violet ship* is taken out and stands again 2 s after the light, with the hull and kit it had.
-- *The many* are 60 copies all round you, so that some 30 are about you wherever you look; they are only drawn, and shots pass through them. A tear takes those before it along.
+- *The many* are 130 copies all round you, of which only those before you are drawn, some 25 to 40 wherever you look; they are only drawn, and shots pass through them. A tear takes those before it along.
 - *The real one* has no mark, no name and no lit engines, and its wake burns three times brighter than in the duel. The wake harms nobody here. A lock cannot find it; a shot can. Every 6 s it makes one slow pass with five red darts of 3% each.
 - *A tear* opens where you struck it, but clear of the great eye. Hits count 1.5 s apart.
 - *The light* rises once and falls once, each over about a second or more, and is a warm gold, never white.
@@ -774,3 +774,20 @@ Round 3 of the end of the road, after its chases. `src/sim/starwakecommunion.js`
 - *A frame,* High, 2560x1440 at ratio 2, best of 6: the duel by itself 19.0 ms, the open sky 18.6, from aside 19.1, the light 18.0. On Low 4.8, 4.0, 3.5 and 4.1. **The 9 ms asked for is not shown:** the duel without any of it was over that here. By layers, drawn turn about in one page: 1.2 ms more for the open sky, 2.0 with it torn, 4.1 in the light.
 - *The bake:* 50 steps, one a frame, as the sector is built: 7 ms the middle one, 21 the longest (the map's memory). It adds about a second to that wait.
 - *Fights,* too few to judge by (16 a hand, before the last changes): a good hand won 9 and an average one 2; the good hand's three hits came at 4.7, 6.5 and 8.1 s, the average one's at 11.6, 19.4 and 23.9.
+
+### The duel, step 2, Communion's second part: your display, your ship, its voices
+
+`src/ui/taken.js` what it takes of the display; `src/render/starwakeplates.js` the plates; the rows of lights and the hint's star in `starwakesky.js`; `src/audio/communion.js` its sounds and `communionear.js` when they are heard.
+
+**Rulings.**
+- *The real sky comes back whole* but for its rocks. At the light's height, 6.7 s in, when it hides everything, all that flies is set back by as far as you have flown since the sky shut: the sun, the planets and the sector's edge are where they were then, and nobody sees it happen. Cut short, by your loss or its end, they are back at once.
+- *The Starwake has a bar* at the top of the screen in the whole duel, as the film has; it had none. In Communion your own ship's name stands on it, in your colour, and the place at the top left is HOME.
+- *The words* come at 11, 12, 13 and 14 s: WARM, HELD, KEPT, the name. HELD goes back with the first hit, KEPT and the name with the second, WARM in the light. 26 friends stand on the radar and eight are named beside it; 60% are left after one hit, a quarter after two.
+- *The three lines* are friends' in the comms: WREN, your own ship, HOME. Struck soon, they come sooner, and none is left out.
+- *The hints:* 11 s after the breath of round 1 a star near the middle of your view swells, shuts and opens again; 11 s after that of round 2 WREN says "Right beside you."
+- *The plates* are laid on whatever hull you fly, 760 leaves in one draw, a few with a light; they go from the tips to the glass and burn off the same way.
+- *"Strange sights: full, less"* is a button on the pause screen, kept in the save. Less is by the list above; the sounds and the comms stay. The first time the sky opens the news line says where it is, once a save.
+- *The second time* counts from when you have once stood among the many, also kept in the save; the turn then runs at 13/6 of its pace, all its steps alike.
+- *The voices* are made as all sounds here are: a throat through three moving bands. One at first, three to a name at the thickest, fewer with each tear. Your guns and engines come from behind a wall (520 Hz) till the first tear. A warning is never turned down.
+
+**Measured** *(`soundcheck.mjs`; nobody has listened)*: every sound is 10 dB or more under full; a name and the breath are each some 25 dB under it in loudness, the chord 18, a missile's warning 34 but at 2,200 Hz, where nothing of Communion is but the tear's crack.
