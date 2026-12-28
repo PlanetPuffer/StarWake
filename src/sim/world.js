@@ -515,6 +515,7 @@ const MAX_FLARES = 32;         // a press burns out before the next (level 5: 12
 const GREAT_LIFE = 9, GREAT_SIZE = 3, GREAT_CLEARS = 45; // a great rocket at whoever flies burns so long (s); how large a mark it is; and how far it goes up its rail's way before it turns
 const MISSILE_FUSE = 2;        // a missile hits inside a ship's radius plus this
 const LAUNCH_AHEAD = 1.2;      // ordnance leaves this many ship radii ahead of the centre (a mine: behind)
+const _rackUp = new Vector3();
 const SWARM_SPREAD = 20;       // degrees: micro-missiles fan out from the nose, then home
 const KEEL_DROP = 30;          // a carrier's keel mine falls from its hatch at this, then drags to a stop
 const OVER_DECK = Object.freeze({ high: 25, wide: 60 }); // over a carrier's flight deck: this far above its middle, this near its spine
@@ -9008,7 +9009,7 @@ export function createSim({
   /** Enemy `e`'s rails alight for `left` seconds before its slug; one who lays his gun (oldguard.js LAYS) picks now where you will be by then, by how you fly now. */
   function lightRails(e, left) {
     if (e.kit.plan.lays) {
-      const t = preyShip(e, sim)?.flight;
+      const t = e.star?.guess ?? preyShip(e, sim)?.flight;
       if (!t) return; // nobody to lay it on
       e.kit.laid = t.position.clone().addScaledVector(t.velocity, left);
     }
@@ -12336,7 +12337,8 @@ export function createSim({
 
   /**
    * `per` missiles at each of `targets` (null: fly straight), from `shooter`'s nose, fanned out by `spread` degrees,
-   * dealing `kind`; a penetration missile's (`st.breachFactor`) breach what they hit.
+   * dealing `kind`; a penetration missile's (`st.breachFactor`) breach what they hit. `st.aside`: they leave so far off the
+   * nose (radians), by turns to the one side and the other, and come round (the Starwake's, see starwakeguns.js).
    */
   function launchMissiles(shooter, st, targets, per, spread, kind, weapon) {
     const each = (t) => (t?.drone === undefined ? per : 1); // one dart to a drone
@@ -12348,6 +12350,7 @@ export function createSim({
     for (const t of targets) {
       for (let k = 0; k < each(t); k++) {
         const dir = spread > 0 ? spreadDirection(_fwd, spread, rng, _w) : _w.copy(_fwd);
+        if (st.aside) dir.applyAxisAngle(upOf(f.quaternion, _rackUp), (shooter.asides = ((shooter.asides ?? 0) + 1) % 2) ? st.aside : -st.aside);
         sim.ordnance.spawn({
           kind: 'missile', pos: _from, vel: dir.multiplyScalar(st.speed), damage: st.damage, life: st.life,
           turnRate: st.turnRate, speed: st.speed, target: t, targetId: t ? t.id : -1, owner, damageKind: kind,
@@ -13278,7 +13281,7 @@ export function createSim({
     }
     crew.forEach((e, i) => {
       const c = enemyControls[i], kit = e.kit, gun = kitGun(e), fire = !e.disarmed && (aiGuns(e, sim, dt) ?? c.fire);
-      if (kit?.glint > 0 && (e.stun > 0 || !visible(sim, e))) kit.glint = 0; // called off: stunned, or what it flies at unseen (see ai.js visible)
+      if (kit?.glint > 0 && (e.stun > 0 || !(visible(sim, e) || e.star?.guess))) kit.glint = 0; // called off: stunned, or what it flies at unseen (see ai.js visible), unless it is the Starwake, which fires on where you were bound
       if (kit?.glint > 0 && (kit.glint -= dt) <= 0 && e.alive) fireEnemy(e, gun); // a rail slug, its glint over
       if (trigger(e, fire && e.plan.guns.length > 0 && !(kit?.glint > 0), gun ? gun.period : fireInterval(e), dt * (e.ai?.haste ?? 1))) { // a rail's next glint waits for its slug
         if (kit?.primary?.id === 'rail' && !gunGone(e, e.gunIndex % e.plan.guns.length)) {

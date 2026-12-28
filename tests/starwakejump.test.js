@@ -376,6 +376,22 @@ test('facing back down the road, it dashes at you from there; flown across it, i
   assert.ok(sets < 1.5, `${sets.toFixed(1)} s of 30 on its way to one`);
 });
 
+test('with the wall before your nose no dash is even begun, so none is put off by it: it comes as soon as there is room', () => {
+  const at = inside(), { star, jump, you, foe } = at, { great } = star;
+  run(at, 5);
+  const faces = (way) => { // you in the middle, turned `way`, and it before you
+    you.flight.position.copy(jump.at);
+    you.flight.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), way);
+    foe.flight.position.copy(jump.at).addScaledVector(way, 100);
+    great.nextAt = 0;
+    star.controls(DT);
+    return great.mode;
+  };
+  assert.equal(faces(jump.side), 'none');
+  assert.equal(great.nextAt, 0, 'nor is the next one put off');
+  assert.equal(faces(jump.way), 'sets');
+});
+
 test('a siege lock held as you are taken in holds you there, not where it was dropped', () => {
   const sim = starwakeSim({ dark: false, answers: [], side: 'hegemony', ability: 'siegelock' }), { foe } = sim.starwake;
   sim.invincible = true;
