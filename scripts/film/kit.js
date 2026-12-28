@@ -65,10 +65,10 @@ export function walker(biome, { id = 'siege', ...changes } = {}) {
   }
   if (!there()) throw new Error(`no ${id}`);
 }
-/** The attack on your base, on the ground at Cairn, by the other navy or `by`; `how` it stands, one of render/base/showing.js BASE_STATES, `posts` the outposts it goes for, in turn. */
-export function attackBase({ n = 12, seed = 4242, by = null, how = 'fight', size = 'assault', posts = null } = {}) {
+/** The attack on your base, on the ground at Cairn or (`kind`) in 'space' over it, by the other navy or `by`; `how` it stands, one of render/base/showing.js BASE_STATES, `posts` the outposts it goes for, in turn. */
+export function attackBase({ n = 12, seed = 4242, by = null, how = 'fight', size = 'assault', posts = null, kind = 'ground' } = {}) {
   sector(n, { sectorSeed: seed });
-  if (!sw.attackBase(how, by, size, posts)) throw new Error('no attack on the base');
+  if (!sw.attackBase(how, by, size, posts, kind)) throw new Error('no attack on the base');
   taken();
 }
 /** Cairn at peace as you take off: your base in `state` (render/base/showing.js), your ship in the air over it. Keep it under 500 high, or it is in the cloud. */
@@ -123,7 +123,7 @@ export const run = (seconds) => { for (let t = 0; t < seconds; t += 0.1) sw.adva
 export const park = (at = v(-500, 700, 900)) => { sw.input.fire = false; f.position.copy(at); f.velocity.set(0, 0, 0); };
 /** The base's tower kept whole, and after `keep()` all else of yours. */
 const mend = () => {
-  if (!fight) return;
+  if (!fight || fight.inSpace) return; // (no tower stands up there)
   for (const e of keeps ? [...sim.standing, ...fight.guns.guns.map((g) => g.ship)] : [fight.stands.tower]) if (e.alive) e.dmg.hull = e.dmg.hullMax;
 };
 export const keep = () => { keeps = true; for (const g of fight.guns.guns) g.ship.stun = 400; };

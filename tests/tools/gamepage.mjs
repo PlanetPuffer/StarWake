@@ -939,6 +939,14 @@ export const SCENES = {
     for (let i = 0; i < 240 && sw.takeoff?.phase !== 'space'; i++) sw.advance(0.5);
     if (sw.takeoff?.phase !== 'space') throw new Error('never came to space');
     sw.advance(4);`,
+  // The attack fought over your base (sim/basespace.js), its cruiser about to fire and nine things broken: from where a pilot is, all of them before you; and low over the island, its land, cloud and smoke filling the view.
+  ...Object.fromEntries([['overcairn', '{ x: 0, y: 60, z: 0 }', 0.55], ['overcairnlow', '{ x: -62, y: -110, z: -68 }', 1]].map(([name, at, down]) => [name, `if (!sw.attackBase('full', 'compact', 'assault', null, 'space')) throw new Error('no attack');
+    { const { sim } = sw, f = sim.player.flight, fight = sim.baseFight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor; sim.invincible = true;
+      for (let i = 0; i < 9000 && !(fight.cruiser?.volley && fight.cruiser.wait < 2); i++) { const c = fight.cruiser; for (const p of c ? [c, ...c.parts] : []) p.dmg.hull = p.dmg.hullMax; f.velocity.set(0, 0, 0); sw.advance(1 / 60); }
+      if (!fight.cruiser?.volley) throw new Error('no shot');
+      while (fight.broken.length < 9) fight.broken.push(fight.broken[0] ?? 'wall1');
+      const at = new V().copy(${at}), to = fight.town.flight.position.clone(); to.lerp(fight.cruiser.flight.position, ${1 - down});
+      f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, to, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`])),
   basestreet: `sw.showBase('full', 'low');`, // …low among its buildings…
   basedrop: `sw.showBase('full', 'drop');`, // …and from out over the drop, as it is flown over
   basemending: `sw.showBase('mending', 'wall');`, // …and hurt, what its yard is on in scaffolding

@@ -59,7 +59,7 @@ function boss(id, tone, x, y, w, h) {
  * The Compact's ships fly to the right and the Hegemony's to the left, whoever looks at them, as their grounds lie.
  */
 export function symbolOf(card, side) {
-  if (card.known) return { kind: attackName(card.known.size), what: `${SIDES[card.known.by].short} attack`, w: 96, h: 82, pieces: BASE.map((p) => (p.fill in WORN ? { ...p, fill: TONES[card.known.by][WORN[p.fill]] } : p)) };
+  if (card.known) return { kind: attackName(card.known), what: `${SIDES[card.known.by].short} attack`, w: 96, h: 82, pieces: BASE.map((p) => (p.fill in WORN ? { ...p, fill: TONES[card.known.by][WORN[p.fill]] } : p)) };
   if (card.yourBase || isBaseFight(card.mix)) return { kind: BASE_NAME, what: 'Your base', w: 96, h: 82, pieces: BASE };
   const { mix, territory: t, planet, biome, capital, battle, environment } = card, foe = t.sides[0], own = Object.hasOwn(CAPITALS, side ?? '') ? side : null;
   const border = t.kind === 'border' && mix.kind === 'solo' && !capital && !battle;

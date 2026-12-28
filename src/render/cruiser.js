@@ -4,7 +4,7 @@
 // frames; and when it breaks up its three pieces are the same triangles, each keeping its own stretch of the hull up to a
 // ragged edge, with the decks inside laid bare. All their fire and smoke is one draw (wreckfire.js).
 import * as THREE from 'three';
-import { CRUISER_PLANS, DYING, UNIT } from '../gen/cruiserplan.js';
+import { CRUISER_PLANS, DYING, UNIT, VIGIL_LENSED } from '../gen/cruiserplan.js';
 import { SLOTS, createKit } from '../gen/shipkit/kit.js';
 import { DRAW_CRUISER } from '../gen/shipkit/cruisers.js';
 import { createMoves, restState } from '../gen/shipkit/motion.js';
@@ -177,7 +177,7 @@ const restOf = (plan) => {
  * `paints` are over its side's own.
  */
 export function createCruiser(design, { paints = {} } = {}) {
-  const plan = CRUISER_PLANS[design], look = LOOKS[plan.side], all = { ...look.paints, ...paints }, fine = shapeOf(design, true), far = shapeOf(design, false);
+  const plan = design === VIGIL_LENSED.drawn ? VIGIL_LENSED : CRUISER_PLANS[design], look = LOOKS[plan.side], all = { ...look.paints, ...paints }, fine = shapeOf(design, true), far = shapeOf(design, false);
   const moves = createMoves(fine.parts), state = restOf(plan);
   moves.stock(0, 0); // the decks inside, not drawn till it is open
   const u = {

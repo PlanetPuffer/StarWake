@@ -61,7 +61,7 @@ test('the space over Cairn is that system at its hour', () => {
 
 test('nothing the sim steps knows the hour', () => {
   const src = new URL('../src/', import.meta.url), reads = (dir) => readdirSync(new URL(dir, src), { recursive: true }).filter((f) => f.endsWith('.js') && /dayclock|hourAt|sunAt|base\/hours/.test(readFileSync(new URL(`${dir}${f}`, src), 'utf8')));
-  assert.deepEqual(reads('sim/'), ['takeoff.js'], "only to lay out the sky over Cairn, which is drawn and never stepped (spaceOver)");
+  assert.deepEqual(reads('sim/'), [], 'the space over it is laid out by gen/homesystem.js homePlan, for a take-off (spaceOver) at the hour it is, for a fight at noon, its sun then drawn where it stands (basespace.js underHour)');
   assert.deepEqual(reads('gen/'), ['homesystem.js']);
 });
 
