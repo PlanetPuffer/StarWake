@@ -117,6 +117,7 @@ const CRUISERS = "the cruisers' sounds are build 3 of their design";
 export const QUIET = Object.freeze({
   starwakeNext: 'its model is made ahead, nothing seen', starwakeOver: 'the dark has fallen already, and the sector begins again', starwakeBare: 'half a second before its guns snap on, which is heard', starwakeSears: 'sparks, and your shield and hull say it',
   airfieldLaunch: 'the fighter rolls out at a walk; its run down the strip is heard (airfieldRun)',
+  shellLands: 'a tank\'s gun is heard as it fires, and a hit on a hull as any hit; the earth its shell throws is there to be seen',
   despawn: BOOKKEEPING, asteroidSpawn: BOOKKEEPING, boundary: SHOWN,
   waveStart: 'its ships are heard as they come (arrivals.js)', warp: 'your jump is heard part by part, as it is seen (arrivals.js createJumpEar)',
   waveClear: FILL, sectorClear: MUSIC, bossPhase: MUSIC,

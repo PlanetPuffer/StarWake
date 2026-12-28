@@ -215,6 +215,7 @@ float fade(float period) {
   return 1.0 - smoothstep(0.25, 0.5, footprint / period);
 }
 
+float torn = 0.0; // how much of the ground here a battle has dug up (surface.js tear): no sand lies on that, and the wind has cut no ridges in it
 #ifdef WORN
 ${RELIEF_LOOK}
 #endif
@@ -264,6 +265,9 @@ vec3 cityLot(vec3 col, vec2 id, vec2 q) {
 // The ground's colour base at world point p with normal n, with its detail.
 vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
   footprint = length(fwidth(p)); // taken before any branch: derivatives inside one are undefined
+#ifdef USE_COLOR_ALPHA
+  torn = 1.0 - vColor.a;
+#endif
 #ifdef WORN
   alongX = dFdx(p); alongY = dFdy(p);
 #endif
@@ -283,7 +287,7 @@ vec3 groundDetail(vec3 base, vec3 p, vec3 n) {
   // (Below, what is worked out from noise is asked for only where it can show.)
   if (uRipple.w > 0.0 && uFine > 0.5 && n.y > 0.88 && footprint < 0.5 * uRipple.z) {
     float ripple = sin(fract(dot(p.xz, uRipple.xy) / uRipple.z) * 6.2832 + dnoise(p * 0.15) * 3.0);
-    col *= 1.0 + uRipple.w * ripple * smoothstep(0.88, 0.96, n.y) * smoothstep(0.3, 0.7, dnoise(p * 0.04)) * fade(uRipple.z);
+    col *= 1.0 + uRipple.w * ripple * (1.0 - torn) * smoothstep(0.88, 0.96, n.y) * smoothstep(0.3, 0.7, dnoise(p * 0.04)) * fade(uRipple.z);
   }
   if (uSnow.y > 0.0 && p.y > uSnow.x - 15.0 && n.y > 0.7) {
     float line = uSnow.x + (dnoise(p * 0.03) - 0.5) * 30.0;

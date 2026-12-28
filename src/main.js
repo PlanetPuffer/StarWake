@@ -120,6 +120,7 @@ const SPAWN_AHEAD = 150;
 const RIDER_PREY = 60; // the gunboat Tab+E stages for its rider stands this far beyond it
 const BOSS_AHEAD_DEBUG = 350, GATE_AHEAD_DEBUG = 1500; // the Gate is over a thousand across
 const CAPITAL_AHEAD_DEBUG = 300; // the debug key's capital ship arrives this far ahead, broadside: too near to fit the view (look along it), its widest flank 100 off
+const SHELLED = 1.6, _shell = new Vector3(); // a shell going in between two armies, by its size (wararound.js)
 const PIECE_BLAST = 2; // the blast an engine or a gun goes with, less than any ship's own (audio.explosion)
 const SUMMARY_DELAY = 2.5; // seconds from the ship's destruction to the run summary
 const WING_SHOT = { level: 0.4 }; // a wingman's shot, and a drone's, beside your own
@@ -489,7 +490,7 @@ function route(ev, cleared, arrivals) {
   if (ev.type !== 'domeHit') hud.show(messageFor(ev, sim)); // its words, in their homes (the dome's once a run, below)
   switch (ev.type) {
     case 'shot':
-      if (ev.friendly || ev.owner === 'wing' || ev.owner === 'cover') audio.blaster(0, heard(ev.pos, WING_SHOT)); // an ally's, your fleet's, or your capital's turrets'
+      if ((ev.friendly && ev.arm !== 'cannon') || ev.owner === 'wing' || ev.owner === 'cover') audio.blaster(0, heard(ev.pos, WING_SHOT)); // an ally's, your fleet's, or your capital's turrets'
       else if (ev.owner === 'enemy') audio.foe(ev.kind, heard(ev.pos));
       else if (ev.drone) { if (!ev.quiet) audio.blaster(0, heard(ev.pos, WING_SHOT)); } // of a pack, one drone is heard
       else if (ev.twin !== undefined) audio.twinShot(ev.twin);
@@ -696,6 +697,7 @@ function route(ev, cleared, arrivals) {
     case 'legTorn': case 'landerTorn': audio.explosion(2 * ev.size, heard(ev.pos)); break;
     case 'nestBurning': audio.sacTell(0.8, heard(ev.pos, TELL)); break;
     case 'groundLost': audio.lost(); break;
+    case 'placeTaken': if (ev.by === sim.groundFight.armies[0].side) audio.gateChime(); else audio.lost(); break; // one of two armies' five: as an objective done is heard, or ground lost
     case 'gustTell': audio.gustTell(tellSeconds(ev)); break; // the wind, all round you
     case 'boltTell': audio.boltTell(tellSeconds(ev), heard(ev.pos)); break;
     case 'tooDeep': audio.tooDeep(); break;
@@ -826,6 +828,10 @@ function frame(dt, alpha, interval = null) {
   for (const ev of events) route(ev, cleared, arrivals);
   for (const { pos, size } of view.struck) audio.explosion(size * CRASHES, heard(pos)); // a wreck comes down on the ground
   view.struck.length = 0; // each heard once, though a frame draws no wreck
+  if (view.shelled) {
+    for (const { x, y, z, size } of view.shelled) audio.explosion(size * SHELLED, heard(_shell.set(x, y, z)));
+    view.shelled.length = 0;
+  }
   runTimers();
   const p = sim.player;
   const boosting = p.alive && p.flight.boosting;
@@ -1697,6 +1703,21 @@ function debugBaseFight(how = 'fight', who = null, size = 'assault') {
   hud.debug('YOUR BASE UNDER ATTACK');
 }
 
+const WAR_ROLES = ['push', 'attack', 'defend'];
+/**
+ * Debug: two armies on a desert under you (sim/groundwar.js), yours and the other navy's, `role` as WAR_ROLES (pressed again there: the next). A pilot of no navy flies for the Compact.
+ * No battle pays yet (what you shoot down in it counts in the run as anywhere, and so does the side), and N leaves it.
+ */
+function debugGroundWar(role = null, sector = Math.max(run.sector, 5)) {
+  if (!sim.player.alive) return;
+  const was = sim.groundFight?.role, side = run.side === 'hegemony' ? 'hegemony' : 'compact', on = role ?? (was ? WAR_ROLES[(WAR_ROLES.indexOf(was) + 1) % WAR_ROLES.length] : WAR_ROLES[0]);
+  run = foldLeg({ ...run, side, planet: true, snared: false, deadShip: false }, behind(), 'surface');
+  const options = sectorOptions(run), own = runShip(run);
+  show(createSim({ tuning, ...own, ship: { ...own.ship, side }, ...options, surface: { biome: 'desert' }, sector: { ...options.sector, number: sector, curve: sector, boss: null, front: { theirs: side === 'compact' ? 'hegemony' : 'compact', role: on } } }), null);
+  hud.clear();
+  hud.debug(`GROUND WAR: ${on.toUpperCase()}`);
+}
+
 /**
  * A debug jump mid-run: to the next sector (no seed; the sector was not cleared, so it pays no clear credit) or to
  * this one again from `seed`, as the run entered it (see restartSector). Once the ship is
@@ -1966,6 +1987,7 @@ const DEBUG_COMMANDS = {
   walker: debugWalker,
   airfield: debugAirfield,
   baseFight: debugBaseFight,
+  groundWar: () => debugGroundWar(),
   look: () => view.nextLook(),
   credits: debugCredits,
   given: debugGiven,
@@ -2291,6 +2313,8 @@ window.starwake = {
   },
   /** Debug (the same): the attack on your base (Tab+A), from the run, on a base in one of BASE_STATES, by the other navy or `by`, of `size` (an assault). */
   attackBase(how, by, size) { debugBaseFight(how, by, size); return Boolean(sim.baseFight); },
+  /** Debug (the same): the two armies (Tab+PgUp), `role` as groundwar.js ROLES. */
+  groundWar(role, sector) { debugGroundWar(role, sector); return Boolean(sim.groundFight?.places); },
   /** Debug (the same): navy `by` comes for your base at the next warp, as if you had hurt it two sectors ago. */
   anger(by) { run = { ...run, wrath: { by, at: run.sector + 1 }, due: run.sector + 1 }; return Boolean(run.base); },
   /** The frame probe's record (P), with its logged spikes, or null while it is off. */

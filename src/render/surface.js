@@ -75,18 +75,49 @@ export function chunksAround(x, z, radius, size) {
   return out.sort((a, b) => a[2] - b[2]).map(([i, j]) => [i, j]);
 }
 
+const TORN = 64; // …and a chunk a battlefield's strip lies in (gen/battlefield.js) in this many, the points it is worked out at: a trench shows in them
+/** How many cells a side chunk (i, j) has. */
+const cellsOf = (terrain, i, j) => (terrain.field?.torn((i + 0.5) * CHUNK, (j + 0.5) * CHUNK, CHUNK * 0.75) ? TORN : CELLS);
+/** Along each side of a finer chunk (i, j) that meets a coarser one its heights `h` (`g` a row, a cell of border) are what the other's straight edge has there, so no gap shows. */
+function meetCoarser(terrain, i, j, h, g, cells) {
+  if (cells === CELLS) return;
+  const n = cells / CELLS, side = (di, dj, at) => {
+    if (cellsOf(terrain, i + di, j + dj) === cells) return;
+    for (let k = 0; k < cells; k += n) for (let m = 1; m < n; m++) h[at(k + m)] = h[at(k)] + ((h[at(k + n)] - h[at(k)]) * m) / n;
+  };
+  side(-1, 0, (k) => (k + 1) * g + 1);
+  side(1, 0, (k) => (k + 1) * g + cells + 1);
+  side(0, -1, (k) => g + k + 1);
+  side(0, 1, (k) => (cells + 1) * g + k + 1);
+}
+/** What a battle has made of the ground's colour: turned earth, ruts, and black where shells fell, each a share of its steep ground's tone. `tear` lays it on `c` and says how much of the ground there is torn, 0 to 1. */
+const EARTH = Object.freeze({ churned: [0.62, 0.5], turned: 0.72, worn: 0.34, black: 0.09 });
+const _soil = { own: 0, black: 0, turned: 0, worn: 0, grime: 0 }, _earth = new THREE.Color();
+function tear(c, steep, x, z, field) {
+  const earth = field.soil(x, z, _soil);
+  if (earth.own <= 0) return 0;
+  _earth.copy(steep).multiplyScalar(EARTH.churned[0] - EARTH.churned[1] * earth.grime).lerp(c, 0.25 * (1 - earth.grime));
+  const to = (share, k) => { _earth.r += (steep.r * share - _earth.r) * k; _earth.g += (steep.g * share - _earth.g) * k; _earth.b += (steep.b * share - _earth.b) * k; };
+  to(EARTH.turned, earth.turned * 0.55);
+  to(EARTH.worn, earth.worn * 0.7);
+  to(EARTH.black, earth.black * 0.92);
+  c.lerp(_earth, earth.own * Math.min(1, 0.74 + 0.26 * earth.grime + earth.black + 0.5 * earth.turned + 0.5 * earth.worn));
+  return earth.own;
+}
+
 /** One chunk's geometry: heights on a grid with a cell of border, so normals match across chunk edges, cut away under a road by `cut` (see roadCutting in convoy.js). */
 function buildChunk(terrain, i, j, colors, cut = null, woods = null) {
-  const n = CELLS + 1, step = CHUNK / CELLS, x0 = i * CHUNK, z0 = j * CHUNK;
-  const g = CELLS + 3;
-  const h = new Float32Array(g * g), { corner } = drawnGround(terrain);
+  const cells = cellsOf(terrain, i, j), n = cells + 1, step = CHUNK / cells, x0 = i * CHUNK, z0 = j * CHUNK;
+  const g = cells + 3, { corner } = drawnGround(terrain);
+  const h = new Float32Array(g * g), height = cells === CELLS ? (x, z) => corner(x / step, z / step) : terrain.heightAt; // (a finer chunk's points lie between the corners all others share)
   for (let b = 0; b < g; b++) {
     for (let a = 0; a < g; a++) {
-      const x = x0 + (a - 1) * step, z = z0 + (b - 1) * step, y = corner(x / step, z / step);
+      const x = x0 + (a - 1) * step, z = z0 + (b - 1) * step, y = height(x, z);
       h[b * g + a] = cut ? cut(x, z, y) : y;
     }
   }
-  const pos = new Float32Array(n * n * 3), nor = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3);
+  meetCoarser(terrain, i, j, h, g, cells);
+  const pos = new Float32Array(n * n * 3), nor = new Float32Array(n * n * 3), tones = terrain.field ? 4 : 3, col = new Float32Array(n * n * tones); // (round a battle the fourth is how whole the ground is: relief.js blows no sand over torn earth)
   const [lo, hi] = BANDS[terrain.plan.biome];
   const lava = terrain.plan.liquid?.kind === 'lava' ? terrain.plan.liquid.level : null;
   const c = new THREE.Color();
@@ -101,18 +132,20 @@ function buildChunk(terrain, i, j, colors, cut = null, woods = null) {
       nor[k] = nx; nor[k + 1] = ny; nor[k + 2] = nz;
       c.copy(colors.low).lerp(colors.high, smooth(lo, hi, y - terrain.mean));
       c.lerp(colors.steep, smooth(0.2, 0.5, 1 - ny));
+      const m = (b * n + a) * tones;
+      if (terrain.field) col[m + 3] = 1 - tear(c, colors.steep, pos[k], pos[k + 2], terrain.field);
       if (lava !== null) c.lerp(colors.glow, smooth(lava + 8, lava, y)); // the ground glows where the lava meets it
       if (woods) { // needles and moss under the trees, and its glades in flower
         const level = smooth(0.34, 0.2, 1 - ny) * smooth(WOODED[1], WOODED[0], y - terrain.mean);
         if (level > 0) { const thick = woods.thick(pos[k], pos[k + 2]); c.lerp(colors.floor, 0.72 * level * thick).lerp(colors.glade, 0.6 * level * woods.glade(pos[k], pos[k + 2], thick)); }
       }
-      col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b;
+      col[m] = c.r; col[m + 1] = c.g; col[m + 2] = c.b;
     }
   }
-  const index = new Uint16Array(CELLS * CELLS * 6);
+  const index = new Uint16Array(cells * cells * 6);
   let q = 0;
-  for (let b = 0; b < CELLS; b++) {
-    for (let a = 0; a < CELLS; a++) {
+  for (let b = 0; b < cells; b++) {
+    for (let a = 0; a < cells; a++) {
       const v = b * n + a;
       index[q++] = v; index[q++] = v + n; index[q++] = v + 1;
       index[q++] = v + 1; index[q++] = v + n; index[q++] = v + n + 1;
@@ -121,7 +154,7 @@ function buildChunk(terrain, i, j, colors, cut = null, woods = null) {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, tones));
   geo.setIndex(new THREE.BufferAttribute(index, 1));
   geo.computeBoundingSphere();
   return geo;
@@ -321,7 +354,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   const air = sky.material.uniforms;
   const clouds = createSkyClouds(terrain, sheet.texture, air);
   root.add(clouds.mesh);
-  const war = sim.objective ? createFarWar(terrain, sheet.texture, air) : null; // over a planet with targets
+  const war = sim.objective || sim.groundFight?.places ? createFarWar(terrain, sheet.texture, air) : null; // over a planet with targets, or two armies
   if (war) root.add(war.mesh);
   if (water) liquid.renderOrder = -4; // see-through too, and under the war (-3), the clouds (-2) and all smoke (-1)
   const mist = new THREE.Color(), mistSeen = new THREE.Color(); // the air in a cloud, and as Low lays it on (see filmed)
@@ -351,6 +384,8 @@ export function createSurfaceWorld(sim, root, scene, bake) {
 
   return {
     sky, sun, shade,
+    /** What smoke over it is drawn with: its sheet of clouds, and its sky's uniforms. */
+    smoke: { sheet: sheet.texture, air },
     /** The colours of its air, open sky, sun and clouds as built, for the hours to start from (base/hours.js). */
     get day() { return { horizon: horizon.clone(), zenith: zenith.clone(), sky: open.color.clone(), key: sunColor.clone(), clouds: cloudTones(plan.biome, { zenith, horizon }) }; },
     /** In the light `l` of an hour ({ horizon, zenith, clouds, sun, key, up, sky, hemi, ambient }, see base/hours.js); how its sun shines on what stands there is the caller's (base/daylight.js). */

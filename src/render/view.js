@@ -29,6 +29,7 @@ import { createDrones, droneShapes } from './drones.js';
 import { createHullLight, hullShapes } from './livinghull.js';
 import { createSnareView } from './snare.js';
 import { createAirfieldView } from './airfieldview.js';
+import { createWarView } from './groundwar.js';
 import { createDiverView, diverShapes } from './diverview.js';
 import { createFortView, fortShapes } from './fortview.js';
 import { createWalkerView } from './walkerview.js';
@@ -201,6 +202,7 @@ export function* buildView(sim, gfx, base = null) {
   const gate = createGate();
   root.add(gate.object);
   const walker = sim.walker ? createWalkerView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000), effects) : null;
+  const war = sim.groundFight?.places ? createWarView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000), world.smoke) : null; // two armies' posts, and the war round them
   const airfield = sim.airfield ? createAirfieldView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000), effects, { meshOf: actors.meshOf, shade: world.shade }) : null;
   if (sim.diver) yield* diverShapes(sim.diver.side);
   const diver = sim.diver ? createDiverView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000), effects) : null;
@@ -262,6 +264,7 @@ export function* buildView(sim, gfx, base = null) {
     finisher.handle(ev);
     crewLook.handle(ev, sim.capitals);
     smoke?.handle(ev);
+    war?.handle(ev);
     switch (ev.type) {
       case 'gateOpen':
         gate.show(sim.gate, time);
@@ -357,6 +360,7 @@ export function* buildView(sim, gfx, base = null) {
     deadShip?.sync(camera, gfx.quality, time);
     spaceEvents.update(time, gfx.quality, alpha);
     gate.update(time);
+    war?.update(dt, time, gfx.quality);
     hullLight?.update(time);
     drones?.sync(time, dt, camera);
     gfx.renderer.toneMappingExposure = beacon?.update(time) ?? 1; // the picture brightens a moment as the beacon fires
@@ -407,6 +411,8 @@ export function* buildView(sim, gfx, base = null) {
   return {
     scene,
     effects,
+    /** The shells that came down round two armies in the last frame, `[{ x, y, z, size }]` (wararound.js), or null. */
+    shelled: war?.struck ?? null,
     cruisers,
     crescent,
     poseOf,
