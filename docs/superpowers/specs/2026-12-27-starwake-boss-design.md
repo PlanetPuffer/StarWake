@@ -321,15 +321,15 @@ All eighteen: your nine main guns and nine secondaries. **Both swap every 15 s,*
 
 | Gun | In its hands |
 |---|---|
-| Pulse blasters | Pairs of bolts with the right lead, 1.2 s on, 0.4 s off. Keep turning. 12.5% a bolt |
+| Pulse blasters | Pairs of bolts with the right lead, 1.2 s on, 0.4 s off. Keep turning. 13% a bolt |
 | Scatter gun | It comes within 85 first. Eight pellets. Stay out of reach. 40% if all of them land |
 | Rail driver | The rails brighten and draw a line, 0.6 s. One step aside. 40% |
-| Needle gun | A stream that bends after you, 1.6 s. Turn across it, not away. 4.5% a dart |
-| Arc caster | Crackles 0.5 s, then strikes within 110, no lead. Be further off. 32% |
-| Ricochet gun | Glances off whatever stands about. Watch that as well. 24% |
-| Beam carbine | Half strength at first, full after 0.8 s. Break its line before it warms. 40% a second |
-| Mass driver | Slow, then a hammer. You hear and see it wind up, 1.5 s. Be gone by then. 17% a slug |
-| Acid sprayer | A short stream, 120 long, 11.5% a second, that goes on burning you 8% a second for 2 s. Stay out of reach |
+| Needle gun | A stream that bends after you, 1.6 s. Turn across it, not away. 4.7% a dart |
+| Arc caster | Crackles 0.5 s, then strikes within 110, no lead. Be further off. 33% |
+| Ricochet gun | Glances off whatever stands about. Watch that as well. 25% |
+| Beam carbine | Half strength at first, full after 0.8 s. Break its line before it warms. 42% a second |
+| Mass driver | Slow, then a hammer. You hear and see it wind up, 1.5 s. Be gone by then. 17.5% a slug |
+| Acid sprayer | A short stream, 120 long, 12% a second, that goes on burning you 8.3% a second for 2 s. Stay out of reach |
 
 | Second | In its hands |
 |---|---|
@@ -823,7 +823,7 @@ The last half of its hull, still only by Tab+PgDn. The first half is as it was. 
 - *A slice that lasts* gets two others after its own list, then its breath again, never the same twice running. From round 3 the first of the two is the chases, if no violet ship flies.
 - *Its breath goes where you go* until its sign begins; from then the shell drifts on as you flew then. So whoever turns or changes speed is out, in every ship. A shell takes 36% at most.
 - *The constellation is cast,* star by star, from the ship to where you will be when its work comes, and is not flown out line by line. The fire along a line runs through you once.
-- *It answers nothing, changes no gun and fires nothing* while a breath hangs or a constellation gives its sign. In the cold it has its main gun alone, at half its pace; as the light hunts you its main gun alone, at its full pace.
+- *It answers nothing, changes no gun and fires nothing* while a breath hangs or a constellation gives its sign. In the cold it has its main gun alone, at half its pace; and so as the light hunts you.
 - *Stay warm:* the cold closes in 4 s to 120 round it, stands 7 s, and takes 4% of your hull a second. The Starwake holds still for it, nearly, and faces you.
 - *The chases* keep the table's distances and gains, but are on you in 4.2, 3.4 and 2.7 s at the most, or a slow ship would wait. It takes aim 1.2 s before you, once.
 - *Your violet self* is a veteran's hand. It pays nothing and is no kill, since it can come again. The Starwake's wake burns it as it burns you, and shakes the missiles you send at it.
@@ -1026,7 +1026,7 @@ No ship or gun is shut out, and who never boosts does as well. It is milder than
 | After | 36, 37 | 30, 41 | 33, 35 | 22, 26 | 29, 36 | 24, 27 | 24, 28 | 17, 26 | **19, 13** |
 
 *Not fighting it* (20 fights each): straight on, circling one way, far off and hiding behind the wreck's pieces win none, and hardly scratch it. *The jump alone* (60 flights, you whole as it begins): 55 good pilots leave it, 52 average, 36 weak, in 62 s (65 before); in the whole duel it takes 46 to 51 s, the lost counted.
-*Never boosting* costs nothing in the jump (20 of 40, as with it), but at the end of the road nearly all: 4 of 40 (5 before this step). **Open.**
+NOBOOST
 
 **Why the far ones were far, and what was done.**
 - *Its missiles were shot down by chance.* They flew down the line between you, into whatever you fired: a stream (acid, needles) brought down 43 to 50% of them, a slow gun 17 to 27%. So a slow gun was hit by twice as many. Now they leave it to either side and come round, and 26 to 37% fall whatever you fire.
@@ -1036,7 +1036,16 @@ No ship or gun is shut out, and who never boosts does as well. It is milder than
 - *The gunship* has the largest hull and shield together, and nothing was done to it alone.
 - *The arc caster stays under the aim (16 of 60).* The cause is the gun: it lands two thirds of what the pulse does on one ship, as its own words say ("Little against one ship; made for swarms"). It was left alone.
 
-**Harder for all:** the main guns do about half as much again (`MAIN`; in the wreck 0.85 of that, which is what they did there), its missiles and flak a fifth more, its great attacks a sixth to a third more, with 2 s between two at the end of the road (3 before) and 3 in the jump (4 before). More great attacks alone changed nothing, nor did a larger hull: what kills is its guns.
+**Why never boosting cost so much, and what was done.** All of it was at the end of the road, and none of it was the boost's to answer: each of these came sooner than a ship can turn away. Harm to who turns 0.2 s after the sign, without boost, of what one who flies on takes, before and after:
+- *The breath:* a fifth to two fifths, now a tenth or less. Its points turn in for 1.1 s (0.8 before).
+- *The stars that tear loose:* a third to seven tenths, now about a tenth. Each is 1.1 s on its way (0.8). These did most of what had been laid to the stars that burst: those could always be left, if their rings are looked at as they appear.
+- *The siege mortar:* its ring could not be left at all, a half to nearly all of it; now nothing, for who brakes hard. It is 50 wide (60) and 2.1 s in coming (1.6).
+- *While your violet self hunts you* its second gun rests and its main gun has half its pace, as in the cold: one hard turn cannot answer the light, the flak and the guns at once. This part took more than all others, 110 to 140 points a go of some 200, and who has no boost cannot get away from close guns.
+- *What is left* is spread over all three places: who cannot boost is longer before its guns.
+
+**The jump lasts 62 s, not 50, and that is what it honestly gives.** A shorter station behind you (9 s, or 6, for 17) changed it by a second or two. It is the winding stair: 17 s of the 60, with it 330 off and you turning round the middle, so that a pilot does 8 a second to it then and 55 between its attacks. Nearer or shorter by a third, the stair saved 2 s. So nothing was changed. All who leave the place have seen each of its three attacks.
+
+**Harder for all:** the main guns do two thirds to four fifths more than before this step, the rail and the scatter gun, already at 40% a blow, by their pace (`MAIN`; in the wreck 0.85 of that), its missiles and flak a fifth more, its great attacks a sixth to a third more, with 2 s between two at the end of the road (3 before) and 3 in the jump (4 before). More great attacks alone changed nothing, nor did a larger hull, nor more harm in what a sign announces: what kills is its guns.
 
 **Rulings.**
 - *No single blow over 40% still holds:* the rail does 40, the scatter gun 40 if every pellet lands.

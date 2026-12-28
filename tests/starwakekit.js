@@ -48,7 +48,7 @@ export const STAR_HANDS = Object.freeze({
 });
 const SIGNS = new Set(['glint', 'starwakeWinds', 'flakMark', 'empWind', 'starwakeDash', 'starwakeTurns', 'starwakeLoose', 'starwakeAims']);
 const AGAIN = 0.45; // a second sign of the road's is answered so long after the last break began: whoever has just turned turns again (s)
-const OFF_LINE = 16, OFF_STAR = 12, SEES = 0.9; // the road's constellation: how far off a line, and beyond a burst's edge, they think themselves safe; how long before its work they look at it (s)
+const OFF_LINE = 16, OFF_STAR = 12, SEES = 0.9, RINGED = 1.6; // the road's constellation: how far off a line, and beyond a burst's edge, they think themselves safe; how long before its work they look at it, and at a star that bursts, whose ring is drawn from the first (s)
 const SEES_HULL = 0.9; // so far ahead they see that they will hit a piece of the wreck (s)
 const PLATE = 0.4; // a dash is broken from as its last plates lift, so long before it goes: it takes aim then (s)
 const VIEW = 0.6; // so far off their nose the one with a wake is on their screen (radians)
@@ -125,7 +125,7 @@ function hand(h, seed) {
     }
     for (let k = 0; k < stars.stars.length; k++) {
       const star = stars.stars[k], till = stars.works(k) - stars.t;
-      if (!star.cast || till > SEES || till < (stars.kind === 'plain' ? -PLAIN.every - PLAIN.burns : 0)) continue;
+      if (!star.cast || till > (stars.kind === 'bursts' ? RINGED : SEES) || till < (stars.kind === 'plain' ? -PLAIN.every - PLAIN.burns : 0)) continue;
       const next = stars.stars[(k + 1) % stars.stars.length], ahead = Math.max(0, till);
       if (stars.kind === 'plain') {
         if (!next.cast) continue;
