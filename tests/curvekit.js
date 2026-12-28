@@ -487,6 +487,7 @@ export const THREAT = Object.freeze({
   lampgun: (at(BOLT * TWINS_BEAR.vigil, FIRES.vigil.pdturret, 'bolt') + at(BURN.line.damage, BURN.gap, 'beam')) / VIGIL_LAMPS,
   breech: at(BOLT * TWINS_BEAR.bombard, FIRES.bombard.pdturret, 'bolt') + at(SIEGE.harm, SIEGE.every, 'blast'),
   recoilram: 0,
+  keellens: 0,
   burner: 0, // it burns the ground, never you
   rider: 0, // it deals nothing: on you it takes your gun's (see RIDER_GUN), on another ship it takes the ship
 });

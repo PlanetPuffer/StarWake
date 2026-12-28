@@ -49,7 +49,7 @@ const COVER = 380;                     // units: your guns this near a landing g
 const COMES = Object.freeze(['tank', 'siegegun', 'flaktank', 'shield', 'stalker']); // the vehicles that attack your base (a rocket rack does not yet)
 const LIGHT = Object.freeze(['tank', 'tank', 'flaktank']); // a raid's squads: nothing that outreaches your wall
 const sheltered = (n) => ['shield', squadOf(n)[2]]; // …and one behind a wall of light: a squad's siege gun or flak tank, the shield vehicle in the room of its tanks (vehicles.js PLACES_OF)
-const FALLING = 3;                     // s: the tower breaks up in view, then the run is over
+export const FALLING = 3;              // s: the tower breaks up in view, then the run is over
 const BLASTS = 0.22;                   // s between the bursts it comes down in
 const BEACON_AT = 0.5;                 // the share of its hull under which the Beacon calls its ships in, once
 const WARNED = [0.5, 0.25];            // shares of its hull the tower's falling to is said at
@@ -67,6 +67,16 @@ export function towerFire(ship, now) {
 const TOLD_BEFORE = 15;
 /** Whether `ship`, a tank at the tower's foot or a dropship over it, has been left alone there so long that you are told. */
 export const leftAtTower = (ship, now) => ship.alive && ship.atTower !== undefined && now - Math.max(ship.atTower, ship.spottedAt ?? -Infinity) > ON_TOWER.after - TOLD_BEFORE;
+/** Says what has just broken of `base` (`broken`, its keys, those added since), and the tower's hull past a mark (`towerShare()`), each time it is called; `over`: the tower's no more. */
+export function createTelling({ emit, base, broken, towerShare }) {
+  let told = 0, warned = 0;
+  return (over = false) => {
+    for (; told < broken.length; told++) if (broken[told] !== 'tower') emit({ type: 'baseBroken', at: broken[told], thing: thingAt(base, broken[told]).id ?? 'wall', level: thingAt(base, broken[told]).level });
+    if (over || warned >= WARNED.length || towerShare() > WARNED[warned]) return;
+    while (warned < WARNED.length && towerShare() <= WARNED[warned]) warned++;
+    emit({ type: 'towerWarn', share: WARNED[warned - 1] });
+  };
+}
 const PRESS = Object.freeze([0, LEVEL + 130, 0]); // where a dropship circles once its squad is gone: over the town, for the tower
 
 /**
@@ -79,7 +89,7 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
   const ground = (x, z) => sim.terrain.surfaceAt(x, z), broken = [], stands = createBaseStands(world, { base, broken }), tower = () => sim.standing[0], guns = createBaseGuns(world, { base, broken, tower }), postGuns = createPostGuns(world, { base, broken, tower }), ships = createBaseShips(world, { rng: rng.fork('base ships'), base, broken });
   const mix = roleMix(sector, null, 1, { [by]: 1 }), landings = [], as = SIZES[size], total = drops(sector, size), list = wavesOf(sector, size);
   const force = forceAt(sector, size), order = from ?? landingOrder(rng.fork('landings'));
-  let over = null, falling = 0, told = 0, warned = 0, called = false;
+  let over = null, falling = 0, called = false;
   let laid = false;
   const posts = createBasePosts(world, { base, broken, posts: goes, stands, landings, rng: rng.fork('outposts') });
   const atPort = rng.fork('raids at the port'); // its own stream: the fight is the same without a port
@@ -181,6 +191,7 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
   /** What still drives, as so many vehicles: a stalker is a whole squad's worth. */
   const load = () => vehicles.reduce((n, v) => n + v.counts, 0);
   const towerShare = () => Math.max(0, stands.tower.dmg.hull / stands.tower.dmg.hullMax);
+  const telling = createTelling({ emit, base, broken, towerShare });
   /** How many dropships are up, down or still to come. */
   function dropsLeft() {
     let n = waves.left;
@@ -198,10 +209,7 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
       if (left && !ship.toldLeft) emit({ type: 'towerLeft', id: ship.id, what: list === landings ? 'dropship' : ship.ai.walker ? 'stalker' : 'tank' });
       ship.toldLeft = left;
     }
-    for (; told < broken.length; told++) if (broken[told] !== 'tower') emit({ type: 'baseBroken', at: broken[told], thing: thingAt(base, broken[told]).id ?? 'wall', level: thingAt(base, broken[told]).level });
-    if (over || warned >= WARNED.length || towerShare() > WARNED[warned]) return;
-    while (warned < WARNED.length && towerShare() <= WARNED[warned]) warned++;
-    emit({ type: 'towerWarn', share: WARNED[warned - 1] });
+    telling(over !== null);
   }
   /** The Beacon, while it stands, brings its ships as the tower falls under half, once. */
   function beacon() {

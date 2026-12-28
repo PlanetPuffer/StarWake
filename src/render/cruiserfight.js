@@ -4,7 +4,7 @@
 // fires; its last seconds and its three pieces; and the beaten side's drawn out along its way as it jumps. Its lane and
 // its shell are the broadsides' own (lanes.js, capitalfight.js). The beams are one instanced draw.
 import * as THREE from 'three';
-import { UNIT } from '../gen/cruiserplan.js';
+import { UNIT, drawnAs } from '../gen/cruiserplan.js';
 import { GREAT_GUN } from '../sim/cruiser.js';
 import { hullPoint } from '../sim/boss.js';
 import { CAPITAL_ARRIVAL } from '../sim/capital.js';
@@ -53,7 +53,7 @@ export function createCruiserFight(sim, root, effects, cruisers) {
   root.add(beams);
 
   function add(c) {
-    const ship = cruisers.add(c.design, c.flight), named = (name) => c.parts.find((p) => p.of === name);
+    const ship = cruisers.add(drawnAs(c.plan), c.flight), named = (name) => c.parts.find((p) => p.of === name);
     const on = (kind) => c.plan.mounts.filter((m) => m.kind === kind).map((m) => ({ mount: m, part: named(m.name) }));
     drawn.set(c.id, {
       c, ship, guns: on('twin'), lamps: on('lamp').map((l) => ({ ...l, lamp: c.lamps.find((k) => k.part === l.part) })),
@@ -134,7 +134,7 @@ export function createCruiserFight(sim, root, effects, cruisers) {
     /** Its shapes made and each stood, a slice at a time: a generator, in steps as the view's own. */
     *build() {
       for (const c of sim.cruisers) {
-        yield* cruisers.prepare(c.design);
+        yield* cruisers.prepare(drawnAs(c.plan));
         if (!drawn.has(c.id)) add(c);
         yield;
       }

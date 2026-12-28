@@ -46,7 +46,8 @@ import { CONSUMABLE_IDS, MAX_LEVEL, MIN_LEVEL } from './sim/arsenal.js';
 import { broodOf, togglePick } from './sim/brood.js';
 import { broodQuote, buyBrood, buySeed } from './sim/broodshop.js';
 import { buyOwn, fixCapital, homeAfter, improveCapital, shipIn } from './sim/capitalstate.js';
-import { BOSS_DRAW, advanceRun, atWarp, attackBeside, bossPool, createRun, endRun, foldLeg, heldToTell, leavingLoses, mergeSummary, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
+import { underHour } from './sim/basespace.js';
+import { BOSS_DRAW, advanceRun, atWarp, attackBeside, bossPool, createRun, endRun, foldLeg, heldToTell, leavingLoses, mergeSummary, onBase, restartSector, routeCards, runSoFar, sectorOptions } from './sim/run.js';
 import { buyOffer, pay, spendable, warpShop } from './sim/warpshop.js';
 import { giveShip, voyageAfter, voyageFor } from './sim/voyage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
@@ -395,13 +396,14 @@ const runShip = (r) => ({ loadout: armedLoadout(progress, r.loadouts[r.ship] ?? 
  */
 function sectorSim(r, { biome, walker, airfield } = {}) {
   const options = sectorOptions(r, { biome, walker, airfield });
-  return createSim({ tuning, ...runShip(r), ...options, sector: { ...options.sector, communed: storage.get('communed', false) === true } }); // (who has been through Communion once is taken in sooner)
+  const made = createSim({ tuning, ...runShip(r), ...options, sector: { ...options.sector, communed: storage.get('communed', false) === true } }); // (who has been through Communion once is taken in sooner)
+  return made.baseFight?.inSpace ? underHour(made, day.hour) : made;
 }
 
 /** Build the run's current sector and show it at once. */
 function buildSector(options) {
   visit = null;
-  show(sectorSim(run, options), null, run.fight ? base : null); // a fight restarted (debug) is over your base still
+  show(sectorSim(run, options), null, onBase(run) ? base : null); // a fight restarted (debug) is over your base still
   announceSector();
 }
 
@@ -421,11 +423,11 @@ function* makeSector(r, known = null) {
   const next = known ?? sectorSim(r);
   if (!known) audio.setMusic(next.seed, next.plan.environment); // from here, for the sound starts with the click
   yield;
-  if (r.fight) {
+  if (onBase(r)) {
     yield* base.showing({ ...sceneOf(r.base), fight: true });
     yield* base.settling(FIGHT_START);
   }
-  const made = yield* buildView(next, gfx, r.fight ? base : null);
+  const made = yield* buildView(next, gfx, onBase(r) ? base : null);
   made.beforeStep();
   next.step(FIXED_DT, handsOff(next.player.flight));
   yield;
@@ -463,12 +465,12 @@ function arrive(made) {
   }
   run = made.run;
   visit = null;
-  show(made.sim, made.view, run.fight ? base : null);
+  show(made.sim, made.view, onBase(run) ? base : null);
   announceSector();
   const held = heldToTell(run, sim);
   if (held) hud.show(heldMessage(held));
   if (run.yardMended && !sim.snare) hud.show(yardMessage(run.yardMended));
-  if (run.fight) passage = ENTRY_SWAP; // out of the clouds over your base
+  if (onBase(run)) passage = ENTRY_SWAP; // out of the clouds over your base
   if (pauseOnArrival) {
     setMode('playing'); // …for a moment, and not by play(), which would ask for the mouse the player has just let go of
     pause();
@@ -477,7 +479,7 @@ function arrive(made) {
   play();
   if (sim.snare) audio.snared(sim.snare.side); // its lines bite, and its builder's klaxon
   if (sim.opening) return 'fade'; // a fleet battle opens on its own drop out of warp, and is heard doing it
-  return run.fight || lessMotion.matches ? 'fade' : 'drop';
+  return onBase(run) || lessMotion.matches ? 'fade' : 'drop';
 }
 
 /** Call `fn` once `seconds` of this sector's sim time have passed; a new sector drops what is still waiting. */
@@ -612,6 +614,7 @@ function route(ev, cleared, arrivals) {
     case 'broadsideHit': audio.broadsideHit(heard(ev.pos)); break;
     case 'coreExposed': case 'capitalDown': case 'capitalFinished': audio.section(heard(ev.pos, FULL)); break;
     case 'cruiserDown': if (ev.design === 'crescent' || ev.leads) audio.section(heard(ev.pos, FULL)); break; // the fleet battle's have no sound yet (their design's build 3)
+    case 'baseStruck': audio.section(heard(ev.pos, FULL)); break; // a cruiser's shot on Cairn, far below
     case 'towerDown': audio.section(heard(ev.pos, FULL)); audio.lost(); break;
     case 'baseBlast': case 'capitalBlast': audio.explosion(Math.min(ev.size, 20), heard(ev.pos)); break; // ten of them: none turns the rest down (capitalBreaks does)
     case 'capitalBreak': audio.capitalBreaks(heard(ev.sections[0].position, FULL)); break; // she comes apart
@@ -672,7 +675,7 @@ function route(ev, cleared, arrivals) {
     case 'wakeClaim': audio.breach(0, heard(ev.pos)); break; // the Bloom claiming a wreck
     case 'wakeRise': audio.explosion(0.6, heard(ev.pos)); break;
     case 'cruiserCharge': case 'lampTurns': // a navy's cruiser at the head of a wave, on you: its breech opening, a lamp following
-      if ((ev.leads || ev.type === 'lampTurns') && ev.mate === undefined) audio.tell(ev.time, heard(ev.pos, FULL));
+      if ((ev.leads || ev.errand || ev.type === 'lampTurns') && ev.mate === undefined) audio.tell(ev.time, heard(ev.pos, FULL));
       break;
     case 'shotSpoiled': if (ev.leads) audio.explosion(4, heard(ev.pos)); break;
     case 'crescentIn': audio.crescentCalls(heard(ev.pos, FULL)); break;
@@ -753,7 +756,7 @@ function route(ev, cleared, arrivals) {
     case 'pulledBack': audio.phaseblink(); break; // the jump into the bay (see capitalown.js)
     case 'salvaged': audio.pickup('credits'); break;
     case 'supply': case 'postShield': audio.pickup('consumable'); break;
-    case 'postLift': audio.liftOff(heard(ev.pos)); break; // one of an outpost's ships, far off
+    case 'baseRise': case 'postLift': audio.liftOff(heard(ev.pos)); break; // one of an outpost's ships, far off
     case 'lock': audio.lockTone(); break;
     case 'paint': audio.paint(); break;
     case 'storm': hearStorm.told(ev, sim.boss?.phase ?? 1); break; // a Storm Fort's: audio/stormear.js
@@ -1735,18 +1738,21 @@ function debugAirfield() {
 }
 
 /**
- * Debug: an attack on your base on the ground (sim/basefight.js), as this sector of the run, by a navy against
+ * Debug: an attack on your base on the ground (sim/basefight.js), or with `kind` 'space' over it (basespace.js), as this sector of the run, by a navy against
  * yours, of `size`; the base is a usual one, not yours (`how`, one of BASE_STATES). Nothing of it is kept, and N leaves it.
  */
-function debugBaseFight(how = 'fight', who = null, size = 'assault', posts = null) {
+function debugBaseFight(how = 'fight', who = null, size = 'assault', posts = null, kind = 'ground') {
   if (!sim.player.alive || !base) return;
-  run = foldLeg({ ...run, side: who && who === run.side ? SIDE_IDS.find((id) => id !== who && id !== 'bloom') : run.side, planet: true, snared: false, deadShip: false }, behind(), 'surface');
+  run = foldLeg({ ...run, side: who && who === run.side ? SIDE_IDS.find((id) => id !== who && id !== 'bloom') : run.side, planet: true, snared: false, deadShip: false }, behind(), kind === 'space' ? 'space' : 'surface');
   const state = { ...BASE_STATES[how], shields: false, fight: true }, options = sectorOptions(run), by = who ?? (run.side === 'compact' ? 'hegemony' : 'compact');
   visit = null;
-  base.show(state);
-  base.settle(FIGHT_START);
+  if (kind !== 'space') {
+    base.show(state);
+    base.settle(FIGHT_START);
+  }
   const own = runShip(run);
-  show(createSim({ tuning, ...own, ship: { ...own.ship, side: run.side }, ...options, surface: { biome: 'base' }, sector: { ...options.sector, boss: null, fight: { by, base: state, size, posts } } }), null, base);
+  const made = createSim({ tuning, ...own, ship: { ...own.ship, side: run.side }, ...options, surface: kind === 'space' ? null : { biome: 'base' }, sector: { ...options.sector, boss: null, fight: { by, base: state, size, kind, posts } } });
+  show(kind === 'space' ? underHour(made, day.hour) : made, null, kind === 'space' ? null : base);
   hud.clear();
   hud.debug('YOUR BASE UNDER ATTACK');
 }
@@ -2372,7 +2378,7 @@ window.starwake = {
     return true;
   },
   /** Debug (the same): the attack on your base (Tab+A), from the run, on a base in one of BASE_STATES, by the other navy or `by`, of `size` (an assault), going for the first that is whole of the outposts `posts`. */
-  attackBase(how, by, size, posts) { debugBaseFight(how, by, size, posts); return Boolean(sim.baseFight); },
+  attackBase(how, by, size, posts, kind) { debugBaseFight(how, by, size, posts, kind); return Boolean(sim.baseFight); },
   /** Debug (the same): the two armies (Tab+PgUp), `role` as groundwar.js ROLES, `walker` a great walker's shape (walkerplan.js), or false for none. */
   groundWar(role, sector, walker) { debugGroundWar(role, sector, walker); return Boolean(sim.groundFight?.places); },
   /** Debug (the same): navy `by` comes for your base at the next warp, as if you had hurt it two sectors ago. */

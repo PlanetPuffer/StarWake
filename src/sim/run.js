@@ -33,7 +33,7 @@ import { bankHeard } from './voices/heard.js';
 import { isObjective, objectiveCard } from './objectives.js';
 import { DEAD_SHIP_FROM, FIELD_TIMES, ODDS } from './deadship.js';
 import { BETWEEN, FEAST, portPays, quieter, thingAt, yardOn, yardWork } from './base.js';
-import { angered, attackCard, comesFrom, comesNext, isBaseFight, settleAlone, worthTaking } from './baseattack.js';
+import { angered, attackCard, comesFrom, comesNext, inSpace, isBaseFight, settleAlone, worthTaking } from './baseattack.js';
 
 /** Darts fly in packs of this many. */
 export const DART_PACK = 3;
@@ -934,11 +934,13 @@ const BANKED = ['kills', 'defeated', 'elites', 'sideDefeats', 'chips', 'stowed',
 /** `run` as it enters its sector, with `entry`: what it had banked then (BANKED), for restartSector. */
 const entering = (run) => ({ ...run, entry: Object.fromEntries(BANKED.map((k) => [k, run[k]])) });
 
+/** Whether `run`'s sector is an attack on your base fought on its ground, and not in space over it. */
+export const onBase = (run) => Boolean(run.fight) && !inSpace(run.fight);
 /**
  * The run back at the start of its sector, on its space leg, with `changes` (a twist, a seed: debug): what its legs
  * since banked (see foldLeg) is dropped, so a sector flown again counts once.
  */
-export const restartSector = (run, changes) => ({ ...run, ...run.entry, score: run.sectorScore, leg: run.fight ? 'surface' : 'space', carry: null, snared: false, deadShip: false, ...changes });
+export const restartSector = (run, changes) => ({ ...run, ...run.entry, score: run.sectorScore, leg: onBase(run) ? 'surface' : 'space', carry: null, snared: false, deadShip: false, ...changes });
 
 /** A jump trap (the jump trap design) comes only from this sector… */
 export const TRAP_FROM = 4;
@@ -1200,7 +1202,7 @@ export function foldLeg(run, sim, leg) {
  */
 export function sectorOptions(run, { biome = null, walker = null, airfield } = {}) {
   const seed = run.sectorSeed, voyage = voyageHere(run);
-  let surface = run.fight ? { biome: 'base' } : null;
+  let surface = onBase(run) ? { biome: 'base' } : null;
   if (!run.fight && run.planet && run.leg === 'surface') {
     const plan = planSector(seed, null, { descent: true, sector: run.sector, arena: run.arena, alien: alienWorld(run.territory, run.side) });
     const planet = plan.planets[plan.descent];
