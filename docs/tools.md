@@ -300,7 +300,8 @@ whole. Each tool's own header says more.
   hurt and breaking up. Tab+` over a city, lava or the gas giant brings it. Its fight, met, woken, fought from over it and from under it, its core and its end: `npm run film -- fortfight <out>`; what it launches: `fortlaunch`.
 - `npm run film -- gas-giant <out folder>`: over the gas giant's sea of cloud, between its works, at boost, into the cloud and out, 46 s.
 - `npm run film -- gate-attacks <out folder>`: the Gate's first seven attacks, each from aside with what is safe marked, then from the pilot's seat, and a hit, 52 s.
-- `npm run film -- last-boss <out folder>`: the Gate, the story's last boss: its five shapes, the changes between them at twice their speed, the wall and both barrels, 34 s. `npm run shot -- last-boss --gpu --sheet`: each stage
+- `npm run film -- gate-heart <out folder>`: the Gate's last two stages as a pilot fights them, its two changes and its end. `npm run gpuframe -- --scenes gategeysers,gatemills,gateflower,gatewhole` times its fires.
+- `npm run film -- last-boss <out folder>`: the Gate, the story's last boss: its five shapes, the changes between them (the first two at twice their speed), the wall and both barrels, 34 s. `npm run shot -- last-boss --gpu --sheet`: each stage
   as its design is drawn, its gaps closing, far off, and its great fires.
 - `npm run film -- rival-cruisers <out folder>`: a navy's cruiser at the head of a wave, the Bombard then the Vigil, 56 s (each alone: `bombard-wave`, `vigil-wave`).
 - `node tests/tools/surfacefight.mjs [--hands weak,average,good] [--biomes ...] [--sectors 5,8,12] [--seeds 12] [--from 1] [--held rival1] [--wing] [--straight] [--airfield none|first|last|comes] [--rows] [--read <file>] [--against <file>] [--by]`:

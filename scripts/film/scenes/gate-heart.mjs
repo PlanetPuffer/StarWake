@@ -1,6 +1,6 @@
 // The Gate's last two stages as a pilot fights them: it breaks into two wheels, throws a warship, claps its wheels together and sends up its
 // geysers; its ring dies and its heart fights on, leaps from wreck to wreck, opens like a flower and is once more whole; and it breaks open
-// and stands. From your seat, but for a few short looks from aside.
+// and stands. From your seat, but for four short looks from aside.
 //
 //   npm run film -- gate-heart <out>
 import { Matrix4, Vector3 } from 'three';
@@ -10,7 +10,7 @@ import { f, nose, sim, steer, sw } from '../kit.js';
 
 let n = 0, at = null;
 /** It breaks open to your guns, and stands. */
-const opens = { seconds: 6, seat: true,
+const opens = { seconds: 5.5, seat: true,
   set: () => {
     there(5, 1100);
     sim.phaseTimer = Infinity; // (the sector's own boss never comes)
@@ -38,9 +38,11 @@ const putAt = (scene, at, to, more = {}) => ({ ...scene, ...more, set() {
   more.then?.();
   sw.advance(1 / 60);
 } });
+/** Over the line she comes down: her bow, her deck under you, and round after her as she burns. */
+const over = putAt(taken('letgo', 4, 6, { far: 1500, later: 0.4, from: null }), [70, 300, -1350], [0, 0, 0], { then: () => { n = 0; }, fly: () => { only(); steer(her(), 0.16); f.throttle = 0; gun(); } });
 const GROUND = [430, -330, -330];
 /** Low along its broken plates, weaving, its fire standing up before you and beside you. */
-const skims = putAt(taken('geysers', 4, 5, { later: 0.7, from: null }), GROUND, [400, 300, -230], { pace: 90,
+const skims = putAt(taken('geysers', 4, 4.6, { later: 0.7, from: null }), GROUND, [400, 300, -230], { pace: 90,
   then: () => { n = 0; act.goes.copy(f.velocity); b.flight.velocity.copy(f.velocity); },
   fly: () => {
     only();
@@ -53,19 +55,17 @@ const skims = putAt(taken('geysers', 4, 5, { later: 0.7, from: null }), GROUND, 
 /** Well out before it, turned to it, as its ring shuts and bursts. */
 const watched = putAt(taken('whole', 5, 6, { far: 700, later: 3.4, from: null }), [330, -120, -1150], [0, 0, 0], { then: () => { n = 0; }, fly: () => { only(); steer(b.flight.position, 0.1); f.throttle = 0; gun(); } });
 export const SCENES = {
-  breaks: fought('', [0.38, 0.37], change(4, 5, 1.2, 1500), 'The Gate, broken'),
-  letgowide: fought('Let go', [0.36, 0.36], wide('letgo', 4, 3, [[-900, 700, -500], [0, 0, -500]], { far: 1500, later: 1 })),
-  letgo: fought('Let go', [0.36, 0.33], taken('letgo', 4, 6.5, { far: 1500, later: 0.2, from: 0, till: 1.6, boost: true, lean: 0.9, faces: her, ease: 2 })),
-  millswide: fought('The millstones', [0.33, 0.33], wide('millstones', 4, 3.4, [[1500, 700, -350], [0, 0, -350]], { later: 1.4 })),
-  mills: fought('The millstones', [0.33, 0.28], taken('millstones', 4, 5.4, { later: 0.4, lean: 0.6 })),
-  geyserswide: fought('The geysers', [0.28, 0.27], wide('geysers', 4, 3, [[1700, 0, -900], [0, 0, -350], [0, 0, -1]], { later: 1.8 })),
+  breaks: fought('', [0.38, 0.37], change(4, 4.4, 0.6, 1500), 'The Gate, broken'),
+  letgo: fought('Let go', [0.36, 0.33], over),
+  millswide: fought('The millstones', [0.33, 0.33], wide('millstones', 4, 2.4, [[1500, 700, -350], [0, 0, -350]], { later: 2.6 })),
+  mills: fought('The millstones', [0.33, 0.28], taken('millstones', 4, 5, { later: 0.6, lean: 0.6 })),
+  geyserswide: fought('The geysers', [0.28, 0.27], wide('geysers', 4, 2, [[1700, 0, -900], [0, 0, -350], [0, 0, -1]], { later: 1.8 })),
   geysers: fought('The geysers', [0.27, 0.2], skims),
-  dies: fought('', [0.16, 0.15], change(5, 5, 1.2, 1100)),
-  springwide: fought('Wreck to wreck', [0.15, 0.14], wide('spring', 5, 3, [[1500, 700, -500], [0, 0, -500]], { far: 1100, later: 1.6 })),
+  dies: fought('', [0.16, 0.15], change(5, 4.6, 0.8, 1100)),
+  springwide: fought('Wreck to wreck', [0.15, 0.14], wide('spring', 5, 2, [[1500, 700, -500], [0, 0, -500]], { far: 1100, later: 1.8 })),
   spring: fought('Wreck to wreck', [0.14, 0.11], taken('spring', 5, 5, { far: 1100, later: 0.3, lean: 1 })),
-  flowerwide: fought('The flower', [0.11, 0.1], wide('flower', 5, 3.4, [[-1500, 1100, -2100], [0, 0, 0]], { far: 950, later: 1 })),
-  flower: fought('The flower', [0.1, 0.07], taken('flower', 5, 5, { far: 950, later: 0.4, lean: 1 })),
-  wholewide: fought('Whole again', [0.04, 0.04], wide('whole', 5, 5, [[900, 700, -2300], [0, 0, 0]], { far: 700, later: 3.6 })),
+  flowerwide: fought('The flower', [0.11, 0.1], wide('flower', 5, 2.4, [[-1500, 1100, -2100], [0, 0, 0]], { far: 950, later: 1.9 })),
+  flower: fought('The flower', [0.1, 0.07], taken('flower', 5, 4.6, { far: 950, later: 0.4, lean: 1 })),
   whole: fought('Whole again', [0.04, 0.03], watched),
   opens: fought('', [0.01, 0.005], opens),
 };
