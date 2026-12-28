@@ -74,11 +74,13 @@ function whole({ ai: { lost } }, what) {
 /** Whether it may do `what` now: it can, it did neither of its last two, it is not left the way its noose is, and is no breach or great move straight after that: whoever is just out of the ring flies fast up or down, the way those come; nor a drill as it breaks its noose off, the slowest to line up. */
 const free = (ship, what, stage) => LIKES[what][stage - 1] > 0 && !ship.ai.last.includes(what) && whole(ship, what) && !(ship.ai.noose?.dies === null && RAY[what].up) && !((what === 'breach' || what === 'wrap') && ship.ai.last[0] === 'noose') && !ship.ai.last.includes(after(ship, what));
 
-/** In a nebula's gas you see but so far: it stands off for its shapes at this much of the way. */
-const MURK = 0.66;
+/** In a nebula's gas you see but so far: it stands off for its shapes at this much of the way, and begins none from farther off than MURK_SIGHT, where its sign would not be seen. */
+const MURK = 0.66, MURK_SIGHT = 380;
 /** How near it may begin `what`, `t` seconds after it set about it; and how far off it holds for a shape. */
 const nearest = ({ ai }, what, t = 0) => ((t > KEPT_AT ? RAY[what].least : null) ?? RAY[what].near) * (RAY[what].holds ? ai.clear * (ai.quit ? QUIT_FLIES.far : 1) : 1);
 const holdsAt = ({ ai }, what) => RAY[what].holds * ai.clear;
+/** …and how far off it may begin it at most. */
+const farthest = ({ ai }, what) => (RAY[what].holds && ai.clear < 1 ? MURK_SIGHT : RAY[what].far);
 
 /** About how many seconds it must fly before it can begin `what` at flight `q`: 0, it stands right for it. */
 function soon(ship, what, q) {
@@ -86,7 +88,7 @@ function soon(ship, what, q) {
   if (what === 'breach') return Math.max(0, f.position.y - q.position.y + spec.under - 220) / 240;
   // (for a shape it need not come about, but only turn its face)
   const off = Math.max(0, forwardOf(f.quaternion, _fwd).angleTo(_to) - (spec.holds ? Math.PI / 2 : spec.face)) / 1.3, near = nearest(ship, what);
-  return d < near ? (near - d) / 170 + 2 : Math.max(0, d - spec.far) / 200 + off;
+  return d < near ? (near - d) / 170 + 2 : Math.max(0, d - farthest(ship, what)) / 200 + off;
 }
 
 /** The attack it takes next at flight `q`. */
@@ -234,7 +236,7 @@ function getThere(ship, act, q, dt) {
   if (spec.holds && d >= (act.goes ? near - GIVES : near) && d <= spec.far) { // (there once, it does not go out again for a step they take after it)
     slipBy(ship, q, holdsAt(ship, act.what), act.goes ??= wayBy(ship, act.what, q), PACE.tight);
     Object.assign(fly, { turn: 1.5, haste: 1.6 });
-    return _fwd.angleTo(_to) < spec.face;
+    return d <= farthest(ship, act.what) && _fwd.angleTo(_to) < spec.face;
   }
   if (AIMED.has(act.what) && d >= near - (act.waits > 0 ? TURNS : act.goes ? TURNS / 2 : 0) && d <= spec.far) { // far enough off: on across them, its nose coming round to them, or it would lose its room as it came about (once there it gives a little ground, and more as it waits to be looked at)
     slipBy(ship, q, Math.max(d, near + GIVES), act.goes ??= wayBy(ship, act.what, q), PACE.tight);
