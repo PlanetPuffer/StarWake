@@ -1,5 +1,5 @@
 // What the Starwake you fight hangs in the sky at the end of the road (sim/starwakebreath.js, sim/starwakestars.js): the red
-// darts of its breath, still, their points turning in; and its constellation, whose stars say by their shape and movement
+// darts of its breath, still, their points turning in; and its constellation (the window one end of it opens is starwakewindow.js's), whose stars say by their shape and movement
 // what they will do: crosses that stand still, round ones that swell and sink in a ring as wide as their burst, three-pointed
 // ones that spin. Their lines are drawn white and broken, then fire runs along them. All pale until they do their work.
 // Its frost is starwakefrost.js's, your violet self starwakeviolet.js's.
@@ -10,6 +10,7 @@ import { BURSTS, PLAIN, STARS } from '../sim/starwakestars.js';
 
 import { createFrost } from './starwakefrost.js';
 import { createViolet } from './starwakeviolet.js';
+import { createStarwakeWindow } from './starwakewindow.js';
 
 const additive = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false, side: THREE.DoubleSide };
 const DARTS = BREATH.shells.reduce((n, s) => n + s.count, 0);
@@ -23,7 +24,7 @@ void main() { vec4 p = modelViewMatrix * instanceMatrix * vec4(position, 1.0); v
 void main() { float f = abs(dot(normalize(vN), normalize(vE))), g = f * f; gl_FragColor = vec4((vC * (0.14 + 0.8 * g) + vec3(1.0, 0.4, 0.2) * g * g * g * 0.28) * vNear, 1.0); }`,
 });
 const [CROSS, ROUND, POINTED, BURNT, POOL] = [1, 2, 3, 4, 5];
-const LOOKS = Object.freeze({ plain: CROSS, bursts: ROUND, charges: POINTED });
+const LOOKS = Object.freeze({ plain: CROSS, bursts: ROUND, charges: POINTED, opens: CROSS }); // (a wheel's stars are crosses too, small: what says it is one is starwakewindow.js's)
 const CROSS_WIDE = 30, POINTED_WIDE = 16, FIRE = 0.55; // half as wide as each is drawn; how long a burst is seen (s)
 
 /** Each on a square that faces you: `aAt` its middle and half its width, `aLook` its kind, how far its work is on (0 to 1), its age or turn, how bright. */
@@ -89,7 +90,7 @@ function strip(count, attributes, material, base) {
 
 /** Drawn in `group` for the duel in `sim`: `burst(pos)` one of its stars goes off there; `update(dt, you)` each frame, `you` where your ship is drawn; `dispose()`. */
 export function createStarwakeRoad(sim, group) {
-  const { road } = sim.starwake, m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), d = new THREE.Vector3(), one = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1), off = new THREE.Vector3();
+  const { road } = sim.starwake, window = createStarwakeWindow(road, group), m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), d = new THREE.Vector3(), one = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1), off = new THREE.Vector3();
   const shape = new THREE.LatheGeometry([[0, -3.4], [0.75, -2.5], [1.05, -1.2], [0.8, 1.2], [0, 7.5]].map(([x, y]) => new THREE.Vector2(x, y)), 10).rotateX(Math.PI / 2); // (its point the way it will fly)
   const darts = new THREE.InstancedMesh(shape, dartMaterial(), DARTS), tint = new THREE.Color();
   darts.setColorAt(0, tint);
@@ -144,12 +145,13 @@ export function createStarwakeRoad(sim, group) {
       const star = s.stars[k];
       if (!star.cast) break;
       const look = LOOKS[s.kind], due = s.t - s.works(k), flying = look === POINTED && star.done && star.shell?.active && star.shell.serial === star.serial;
-      if (star.done && !flying && look !== CROSS) continue;
+      if (star.done && !flying && s.kind !== 'plain') continue;
       p.copy(flying ? star.shell.pos : star.at);
       if (star.on < 1) p.lerp(star.from, (1 - star.on) ** 2);
       const flash = 1 + 1.2 * Math.max(0, 1 - Math.abs(s.t - k * STARS.each - STARS.flies) / 0.25); // it is set there with a flash
       let hot = 0, wide = CROSS_WIDE, turn = s.t - k * STARS.each, bright = 1;
-      if (look === CROSS) { hot = Math.min(1, Math.max(0, due / 0.2)); bright = Math.max(0, 1 - Math.max(0, due - PLAIN.burns) / 0.6); }
+      if (s.kind === 'opens') wide = 0.7 * CROSS_WIDE;
+      else if (look === CROSS) { hot = Math.min(1, Math.max(0, due / 0.2)); bright = Math.max(0, 1 - Math.max(0, due - PLAIN.burns) / 0.6); }
       if (look === ROUND) { hot = Math.min(1, Math.max(0, 1 + due / BURSTS.swells)); wide = BURSTS.wide / 0.97; }
       if (look === POINTED) { // it spins ever faster, and strains at its place
         hot = flying ? 1 : 0;
@@ -191,18 +193,20 @@ export function createStarwakeRoad(sim, group) {
     lines.show(n);
   }
   return {
-    darts, stars: stars.mesh, lines: lines.mesh, violet, frost: frost.points,
+    darts, stars: stars.mesh, lines: lines.mesh, violet, window, frost: frost.points,
     burst(pos, wide) { const fire = fires[lit++ % FIRES]; fire.at.copy(pos); Object.assign(fire, { wide: wide * 1.1, age: 0, turn: (lit * 0.37) % 1 }); },
-    /** …`its` where the Starwake is drawn, `high` the picture's height, `twin` how your violet self is drawn (null: none flies). */
-    update(dt, you, its, high, twin) {
+    /** …`its` where the Starwake is drawn, `high` the picture's height, `twin` how your violet self is drawn (null: none flies), `camera` the picture's. */
+    update(dt, you, its, high, twin, camera) {
       time += dt;
       showDarts(you);
       showStars(dt, you, its);
       violet.update(dt, road.again, sim.player.flight, twin);
       frost.update(its, dt, high);
       showLines();
+      window.update(dt, camera);
     },
     dispose() {
+      window.dispose();
       group.remove(darts, stars.mesh, lines.mesh);
       violet.dispose();
       frost.dispose();

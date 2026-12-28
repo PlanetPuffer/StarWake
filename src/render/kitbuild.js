@@ -129,7 +129,7 @@ function* placesOf(spec, bare) {
     yield;
     const sketch = k.sketch();
     yield;
-    places.set(key, placesOn(sketch, createRng(5).fork(`wounds ${spec.raider ?? spec.ground ?? spec.id}`), { parts: k.parts, clear, unit: spec.ground ? 1 : woundUnit(spec), eye: spec.raider || spec.ground ? null : BEHIND }));
+    places.set(key, placesOn(sketch, createRng(5).fork(`wounds ${spec.raider ?? spec.ground ?? spec.id}`), { parts: k.parts, clear, unit: spec.ground ? groundUnit(spec.ground) : woundUnit(spec), eye: spec.raider || spec.ground ? null : BEHIND }));
     sketch.dispose();
   }
   return places.get(key);
@@ -137,6 +137,9 @@ function* placesOf(spec, bare) {
 const BEHIND = new Vector3(...CHASE), YOURS = middleOf('wayfarer');
 /** How big `spec`'s ship is to the Wayfarer, which its wounds go by. */
 const woundUnit = (spec) => middleOf(spec.raider ?? spec.id) / YOURS;
+const TANK = 9; // a tank's reach
+/** …and a thing of the ground's: a tank's hurts are one to one, a command crawler's as much larger as it is (as fine as a tank's they read as a camouflage). */
+const groundUnit = (ground) => (GROUND[ground].parts ? GROUND[ground].reach / TANK : 1);
 /** What stands on `made`'s seats, its guns by their middles. */
 const seatsOf = (made) => [...made.guns.map(({ at: [x, y, z], u }) => ({ at: [x, y, z + u], u })), ...made.secondary];
 
@@ -187,7 +190,7 @@ function* buildGround({ ground }, fine) {
   // What burns, burns as bright in a mouth as on a roof: it is not shaded as paint is.
   const { slot, lit } = geometry.attributes;
   for (let v = 0; v < slot.count; v++) if (slot.getX(v) === FIRE) lit.setX(v, WARNING_LIT);
-  return { users: 0, geometry, flames: null, flame: 0, halo: 1, parts: k.parts, muzzles: () => [], mounts: null, wounds, woundUnit: 1, top: geometry.boundingBox.max.y };
+  return { users: 0, geometry, flames: null, flame: 0, halo: 1, parts: k.parts, muzzles: () => [], mounts: null, wounds, woundUnit: groundUnit(ground), top: geometry.boundingBox.max.y };
 }
 const FIRE = SLOTS.indexOf('fire'), WARNING_LIT = 0.82;
 

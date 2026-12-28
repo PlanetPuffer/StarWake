@@ -66,6 +66,7 @@ export const ROLE_RADIUS = {
   // a dreadnought's small parts, are sized to be seen and hit from attack range (tests/tools/partkill.mjs) and to fit
   // (tests/partsfit.test.js).
   pdturret: [6.4, 7.2], bay: [12, 13], engine: [16, 18], emitter: [7, 8], terracegun: [15, 16.5], firenode: [11, 12], coolant: [12, 13], coupling: [15, 16], forge: [22, 24],
+  crawlerrack: [6, 7], crawlergun: [5, 9.5], // …and a command crawler's, whose size its own drawing gives (shipkit/crawlers.js)
   lampgun: [6.4, 7.2], breech: [11, 12], recoilram: [9, 10], keellens: [10, 11], linewinch: [13, 14], sterngate: [20, 21], hornpeak: [12, 13], sterndrive: [15, 16], // a cruiser's parts (gen/cruiserplan.js), as big to a shot as they are drawn
   leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4], skimmer: [2, 2.5], rider: [1.8, 2.2],
   husk: [1.5, 3], // the Bloom's growth on a wreck, planned at the wreck's size (see gen/fusion.js growthPlan)
@@ -1237,11 +1238,21 @@ const LAYS = Object.freeze({ bunker: [1.6, 1.6], tank: [2.4, 1.6], siegegun: [0,
  * turret, the light one, if it has one, riding that or on the hull itself. `size`: so many times as large as Cairn's (a front line's: sim/groundwar.js).
  */
 export function planVehicle(rng, side, kind, size = 1) {
-  const id = `${side} ${kind}`, { foot, main, light, fast, laid, reach } = ATTACKERS[id], fixed = LAYS[kind][0] === 0;
+  const id = `${side} ${kind}`, { foot, main, light, fast, laid, reach, turrets } = ATTACKERS[id];
+  if (turrets) return finishPlan(rng, 'vehicle', crawlerBuilt(id), reach * size);
+  const fixed = LAYS[kind][0] === 0;
   const built = defence(id, id, { yaw: fixed ? [0, 0] : kind === 'bunker' ? [-1.15, 1.15] : null, pitch: laid, rate: LAYS[kind], kick: 1 }), up = ([x, y, z]) => [x, y - foot, z];
   built.pivots[0].guns = built.pivots[0].guns.slice(0, main);
   if (light) built.pivots.push({ ...(!fast && { on: 0 }), at: up(light.at), trunnion: light.hinge, yaw: null, pitch: [-0.1, 1.4], rate: LAYS.light, kick: 1, guns: light.muzzles.map((_, i) => main + i) });
   return finishPlan(rng, 'vehicle', built, reach * size);
+}
+/** A command crawler as drawn (shipkit/crawlers.js): its hull boxes, and each of its turrets on a mount of its own. */
+function crawlerBuilt(id) {
+  const { foot, turrets, boxes } = ATTACKERS[id], built = defence(id, id);
+  built.boxes = boxes.map(([x, y, z, ...half]) => [x, y - foot, z, ...half]);
+  let n = 0;
+  built.pivots = turrets.map(({ at: [x, y, z], muzzles, face, trunnion, yaw = null, pitch, rate }) => ({ ...(face && { face }), at: [x, y - foot, z], trunnion, yaw, pitch, rate, kick: 1, guns: muzzles.map(() => n++) }));
+  return built;
 }
 const truckDesign = (r) => vehicle(r.chance(0.5) ? 'tanker' : 'hauler');
 const railcarDesign = (r) => vehicle(r.chance(0.4) ? 'tank car' : 'box car');
@@ -1921,7 +1932,7 @@ const DESIGNS = {
   carrier: [(r, loadout, form = 3) => carrierPlan(form)], turret: [turretDesign], hangar: [hangarDesign],
   deckgun: [WARSHIP_PARTS.deckgun],
   pdturret: [turretDesign], terracegun: [turretDesign], bay: [hangarDesign], engine: [ventDesign], emitter: [emitterDesign], firenode: [nodeDesign], coolant: [capacitorDesign], coupling: [capacitorDesign], forge: [nodeDesign], root: [rootDesign], // a capital ship's parts, in its bosses' parts' designs
-  lampgun: [nodeDesign], breech: [capacitorDesign], recoilram: [capacitorDesign], keellens: [capacitorDesign], linewinch: [capacitorDesign], sterngate: [capacitorDesign], hornpeak: [capacitorDesign], sterndrive: [capacitorDesign], // a cruiser's: sized here, drawn by its own mesh (render/cruiser.js)
+  crawlerrack: [nodeDesign], crawlergun: [nodeDesign], lampgun: [nodeDesign], breech: [capacitorDesign], recoilram: [capacitorDesign], keellens: [capacitorDesign], linewinch: [capacitorDesign], sterngate: [capacitorDesign], hornpeak: [capacitorDesign], sterndrive: [capacitorDesign], // a cruiser's: sized here, drawn by its own mesh (render/cruiser.js)
   dreadnought: [(r, loadout, form = 3) => dreadnoughtPlan(form)], vent: [ventDesign],
   broadside: [WARSHIP_PARTS.broadside], slab: [WARSHIP_PARTS.slab], rack: [WARSHIP_PARTS.rack], core: [WARSHIP_PARTS.core], // the Dreadnought's (gen/warships)
   bridge: [WARSHIP_PARTS.bridge], // the Carrier's

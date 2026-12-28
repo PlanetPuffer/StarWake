@@ -2263,7 +2263,7 @@ it), and add new deferred findings here in the PR that defers them.
 ## The forest planet (forest-look)
 
 - Two saw yards in 92 reach up to 24 units past their own square of the land (`createHomes`), so one could stand near another kind's home. None has been seen to.
-- The wrecks there are the rocky planet's; no hazard and no walker is its own yet.
+- The wrecks there are the rocky planet's, and so is the hazard, its rockfall; the mist is only looked at and hides nobody. No airfield stands there yet.
 
 ## The Gate's last two stages (gate-heart)
 
@@ -2279,3 +2279,7 @@ it), and add new deferred findings here in the PR that defers them.
   next is given it a corner short, and shorter each time. Older than this change, which had to leave the fight as it is. Mend it with a copy (`[...way]`), its own change: it moves the rigs, so the base's bands want flying again.
 - The warships' wheel still changes speed in one step, though never place: 50 to 30 units a second just before it comes to rest after the millstones (`gatebroken.js` `stepWheels`), and to near nothing when a stage change cuts the
   millstones short (`gatebody.js`). What flies home with it changes speed with it. `tests/gatebroken.test.js` checks only sudden speeding up.
+
+## The Starwake duel: the constellation's window
+
+- Something solid between the window and its boss (a planet, a missile of yours) would cut its outline out of the boss: the other sky does not reset the depth behind the hole. The Starwake and your violet self were never there in 14 fights flown.

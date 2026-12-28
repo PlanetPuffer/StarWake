@@ -17,7 +17,7 @@ test('half of the cities, lava worlds and gas giants with no convoy have one, fr
     assert.ok(made[biome].every((s) => !(s.convoy && s.fort)), 'one with a convoy');
     assert.equal(world(SEEDS[made[biome].findIndex((s) => s.fort)], biome, {}, { territory: { kind: 'rival', sides: ['bloom'] } }).fort, null);
   }
-  for (const biome of ['rocky', 'ice', 'desert', 'ocean', 'alien']) assert.ok(SEEDS.every((s) => !hasFort(s, 8, biome)), biome);
+  for (const biome of ['rocky', 'forest', 'ice', 'desert', 'ocean', 'alien']) assert.ok(SEEDS.every((s) => !hasFort(s, 8, biome)), biome);
   assert.ok(SEEDS.every((s) => !hasFort(s, 4, 'city')));
 });
 

@@ -29,7 +29,7 @@ const TONGUE = [1, 1.35];          // …this long, by its size, the longest of 
 const TRAIL = [150, 230];          // …and its smoke's length (units)
 const SCATTER = 0.22;              // a hearth's tongues stand this far about it, by the ship's size
 const HEAT = 0.55;                 // the plate glows this far round a hearth, by the ship's size
-/** One of an attacker's vehicles lies where it was shot: its chunks this little further apart and out of line, burning at this many places, its smoke this long (units); then it shrinks away after this long (s), before the next squad comes by. */
+/** One of an attacker's vehicles lies where it was shot: its chunks this little further apart and out of line, burning at this many places, its smoke this long (units); then it shrinks away after this long (s), before the next squad comes by; one that is `lasting` (a command crawler) never does. */
 const LIES = { gap: 0.3, askew: [0.15, 0.4], hearths: 3, trail: 46, tongue: 0.5, for: 26 };
 /** …and a ship shot down over a battle falls so: it burns with a long trail behind it, rolls about its way this fast (rad/s), and is gone after so long (s), its smoke on the ground so long. */
 const DOWN = Object.freeze({ trail: 130, tongue: 1.1, roll: [0.7, 1.8], lies: 40, smokes: 70 });
@@ -153,9 +153,9 @@ export function createFallen(group, sun, also = { fires: [], most: 0 }) {
       group.add(mesh);
       const speed = wreck.velocity.length(), way = new THREE.Vector3().randomDirection();
       if (speed > STILL) way.copy(wreck.velocity).divideScalar(speed);
-      const rests = lies === null ? { vel: wreck.velocity.clone().multiplyScalar(HULK_MOMENTUM), spin: range(SPIN), tumble: range(TUMBLE) * SETTLE, left: Infinity } : { vel: wreck.velocity.clone(), spin: wreck.falls ? range(DOWN.roll) * (Math.random() < 0.5 ? -1 : 1) : 0, tumble: 0, left: wreck.falls ? DOWN.lies : LIES.for, falls: wreck.falls === true };
+      const rests = lies === null ? { vel: wreck.velocity.clone().multiplyScalar(HULK_MOMENTUM), spin: range(SPIN), tumble: range(TUMBLE) * SETTLE, left: Infinity } : { vel: wreck.velocity.clone(), spin: wreck.falls ? range(DOWN.roll) * (Math.random() < 0.5 ? -1 : 1) : 0, tumble: 0, left: wreck.lasting ? Infinity : wreck.falls ? DOWN.lies : LIES.for, falls: wreck.falls === true };
       all.push({
-        id, mesh, ...rests, level: lies === null ? null : new THREE.Quaternion().setFromUnitVectors(_p.set(0, 1, 0).applyQuaternion(wreck.quaternion), UP).multiply(wreck.quaternion), down: null, size, drops: lies === null ? null : lies, way, over: new THREE.Vector3().randomDirection().cross(way).normalize(), age: 0,
+        id, mesh, lasting: wreck.lasting === true, ...rests, level: lies === null ? null : new THREE.Quaternion().setFromUnitVectors(_p.set(0, 1, 0).applyQuaternion(wreck.quaternion), UP).multiply(wreck.quaternion), down: null, size, drops: lies === null ? null : lies, way, over: new THREE.Vector3().randomDirection().cross(way).normalize(), age: 0,
         wind: speed > STILL && lies === null ? way.clone().negate() : new THREE.Vector3(0.3, 1, 0.2).normalize(),
         tongues: hearths.flatMap((h) => Array.from({ length: TONGUES }, (_, k) => ({
           at: new THREE.Vector3().randomDirection().multiplyScalar(k ? SCATTER * size : 0).add(h),
@@ -163,8 +163,8 @@ export function createFallen(group, sun, also = { fires: [], most: 0 }) {
         }))),
         trails: hearths.slice(0, big > 0.5 && lies === null ? 2 : 1).map((h, k) => ({ at: h, long: (lies === null ? between(TRAIL, big) : wreck.falls ? DOWN.trail : LIES.trail) * (k ? 0.65 : 1), seed: Math.random() })),
       });
-      const over = all.length - MAX_FALLEN;
-      for (let i = 0; i < over; i++) all[i].left = Math.min(all[i].left, HULK_FADE);
+      let over = all.length - MAX_FALLEN;
+      for (const f of all) if (over > 0 && !f.lasting) { f.left = Math.min(f.left, HULK_FADE); over--; }
       return pieces.filter((p) => !kept.includes(p));
     },
     raise(id) {

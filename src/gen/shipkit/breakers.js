@@ -12,7 +12,7 @@ const beltOf = (z, L, u) => [[z - L, 1.95 * u], [z - L * 0.62, 0], [z + L * 0.66
 const RUNS = [0, 1, 2, 3, 5], CLEAT = 0.78; // units between two cleats, about
 
 /** The pods, a pair at each z of `at`, `X` out: a cleated belt round a raked frame, under its own armour, the wheel that drives it in its side; the armour of the `raised` one stands higher. */
-function pods(b, { at, X, u = 1, raised = -1 }) {
+export function pods(b, { at, X, u = 1, raised = -1 }) {
   const { bl, pair, move, rod, box, detail } = b, w = POD.wide * u, L = POD.long * u, R = POD.wheel * u, out = X + w / 2;
   at.forEach((z, n) => {
     const up = n === raised ? 0.4 : 0;
@@ -253,10 +253,9 @@ function siegegun(b) {
 }
 
 const FLAK = { gun: [0, 6.3, 0.9], out: 2.75, round: 0.88, tip: -6.6, barrels: 7 };
-function flaktank(b) {
-  const { box, bl, barrel, move, hull, vent, row, rod, detail, drum } = b, [, y, Z] = FLAK.gun, X = FLAK.out;
-  drum([0, 0], [[3.3, 2.6, 2.6, 'dark'], [3.75, 2.5, 2.5, 'metal'], [3.8, 2.2, 2.2, 'soot'], [3.8, 0.001, 0.001, 'soot']], { seg: 14, both: false, stand: [0, Z] });
-  row([0.5, 3.6, -3.0], [1.1, 3.6, -3.0], 2, [0.42, 0.2, 0.3], 'lamp');
+/** The turret of quick guns that stands on its ring, by turret 0; with a `name` it can come off. */
+export function flakTurret(b, name = null) {
+  const { box, bl, barrel, move, hull, vent, rod, detail, drum, pair } = b, [, y, Z] = FLAK.gun, X = FLAK.out;
   move([0, 3.7, Z], yaws(0), () => {
     hull([[-1.5, 0.9, 1.4, 1.0, 0, 4.7], [-0.4, 1.3, 2.4, 1.0, 0, 4.7], [2.2, 1.3, 2.4, 1.0, 0, 4.7], [3.4, 1.1, 1.0, 1.0, 0, 4.7]], { section: 'block', steps: 2, ends: ['dark', 'dark'] });
     bl([1.7, 0.36, 2.0], [0, 7.2, 0.8], { both: false, paint: 'accent' });
@@ -268,15 +267,22 @@ function flaktank(b) {
     move(FLAK.gun, lifts(0), () => {
       rod([1.0, y, Z], [X - 0.6, y, Z], 0.62, { both: true, seg: 8, paint: 'metal' });
       box([2.9, 2.8, 2.5], [X, y, 0.85], { cut: 0.5, tail: [0.8, 0.8] }); box([3.0, 0.5, 1.2], [X, y + 0.95, 0.8], { paint: 'accent', cut: 0.1 }); vent([1.1, 1.1], [X + 1.47, y - 0.2, 0.9], { rot: [0, -Math.PI / 2, 0], slats: 3 });
-      move([X, y, 0], posed((turn, _, s) => { turn[2] = s.spin; }), () => { // seven barrels round one
-        rod([X, y, 0.0], [X, y, -5.6], 0.34, { both: true, seg: 6, paint: 'dark' }); rod([X, y, -5.5], [X, y, -5.9], 0.34, { both: true, r1: 0.1, seg: 6, paint: 'lamp' });
-        for (let i = 0; i < FLAK.barrels; i++) { const a = (i / FLAK.barrels) * TAU; barrel([X + Math.sin(a) * FLAK.round, y + Math.cos(a) * FLAK.round], FLAK.tip, -0.1, [[0, 0.3, 'accent'], [0.15, 0.27, 'accent'], [1, 0.22, 'metal']], 0.15, { seg: 5, deep: 0.4, both: true }); }
-        for (const q of [-4.9, -2.2]) drum([X, y], [[q, 0.3, 0.3, 'body'], [q, 1.24, 1.24, 'body'], [q + 0.42, 1.24, 1.24, 'dark'], [q + 0.42, 0.3, 0.3, 'dark']], { seg: 10, both: true });
-      });
+      move([X, y, 0], posed((turn, _, s) => { turn[2] = s.spin; }), () => pair((s) => { // seven barrels round one, each side's about its own middle
+        const x = s * X;
+        rod([x, y, 0.0], [x, y, -5.6], 0.34, { both: false, seg: 6, paint: 'dark' }); rod([x, y, -5.5], [x, y, -5.9], 0.34, { both: false, r1: 0.1, seg: 6, paint: 'lamp' });
+        for (let i = 0; i < FLAK.barrels; i++) { const a = (i / FLAK.barrels) * TAU; barrel([x + s * Math.sin(a) * FLAK.round, y + Math.cos(a) * FLAK.round], FLAK.tip, -0.1, [[0, 0.3, 'accent'], [0.15, 0.27, 'accent'], [1, 0.22, 'metal']], 0.15, { seg: 5, deep: 0.4, both: false }); }
+        for (const q of [-4.9, -2.2]) drum([x, y], [[q, 0.3, 0.3, 'body'], [q, 1.24, 1.24, 'body'], [q + 0.42, 1.24, 1.24, 'dark'], [q + 0.42, 0.3, 0.3, 'dark']], { seg: 10, both: false });
+      }));
     });
     dish(b, [0, 8.7, 2.5], 1.35, 2.0);
     detail(() => rod([0.7, 6.2, 2.6], [1.0, 9.6, 3.3], 0.05, { seg: 4, paint: 'metal', both: true }));
-  });
+  }, { far: true, name });
+}
+function flaktank(b) {
+  const { row, drum } = b, [, , Z] = FLAK.gun;
+  drum([0, 0], [[3.3, 2.6, 2.6, 'dark'], [3.75, 2.5, 2.5, 'metal'], [3.8, 2.2, 2.2, 'soot'], [3.8, 0.001, 0.001, 'soot']], { seg: 14, both: false, stand: [0, Z] });
+  row([0.5, 3.6, -3.0], [1.1, 3.6, -3.0], 2, [0.42, 0.2, 0.3], 'lamp');
+  flakTurret(b);
 }
 
 const RACK = { hinge: [0, 6.0, 1.7], ring: 0.5, low: 7.1, apart: [1.8, 1.2], tip: -4.7 };

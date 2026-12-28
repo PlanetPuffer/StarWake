@@ -7,7 +7,7 @@ import { createSim } from '../src/sim/world.js';
 import { DT, controls } from './simkit.js';
 
 /** Where grazers fly: every ground but the city's. */
-export const GRAZED = Object.freeze([...WILDS, 'alien']);
+export const GRAZED = Object.freeze([...WILDS, 'forest', 'alien']);
 const AHEAD = new Vector3(0, 0, -1);
 
 /**

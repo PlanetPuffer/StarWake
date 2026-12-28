@@ -6,14 +6,14 @@ import { extraGroup } from './run.js';
 const ABOVE = 20; // units: what is sent at a place on a hill drops from so high over it at least, or its shells would meet the hill
 
 /**
- * `mix`: the roles they are drawn from; `most` of them at once; `first`, `every`: s till the first lot, and between two. `fly(role, count, far)`: a lot made, at `far.from` if it is sent at a place far off, the ships that came (none: no clear spot this step).
- * `raid`: `{ roles, load (shells of a lot, shared over its ships), bomb ({ reach, every, flies, … }: see world.js lob), aim(e) (what raider `e` goes for: `e.raid.job`, how many raids came before it, `e.raid.port`), port() (whether a lot is sent at the trade port, asked once a lot; none without it), hidden(to) }`.
+ * `mix`: the roles they are drawn from; `most` of them at once; `first`, `every`: s till the first lot, and between two. `fly(role, count, far, raids)`: a lot made, at `far.from` if it is sent at a place far off (`raids`: it is a raid), the ships that came (none: no clear spot this step).
+ * `raid`: `{ roles, load (shells of a lot, shared over its ships), bomb ({ reach, every, flies, … }: see world.js lob), aim(e) (what raider `e` goes for: `e.raid.job`, how many raids came before it, `e.raid.port`), port() (whether a lot is sent at the trade port, asked once a lot; none without it), hidden(to), waits() (whether the next lot is no raid, though one is due; none without it) }`.
  * `soon(job)`, for one who is told of raids: the next is `tell` s off, and goes for `job` (none said of one at another's heels). `far()`, asked from `tell` s before a lot for whoever flies comes: null, or `{ from, to, shells }`,
  * for that lot to be raiders sent at the place `to` in its stead, for whom `aim` is asked with `e.raid.far`. `came(ships, raid, far)`: a lot is here.
  */
 export function createFlierLots({ sim, rng, mix, most, first, every, raid, fly, lob, came = () => {}, far = () => null, soon = null, tell = 0 }) {
   const fliers = [], some = mix.filter(([role]) => raid.roles.includes(role)), all = some.reduce((n, [, p]) => n + p, 0), raidMix = some.map(([role, p]) => [role, p / all]);
-  let gap = first, next = null, away = null, sent = 0, due = 0, port = null, said = false;
+  let held = false, gap = first, next = null, away = null, sent = 0, due = 0, port = null, said = false;
   /** Whether the next raid goes for the trade port: drawn once a raid, as it is told of or sets out. */
   const atPort = () => (port ??= raid.port?.() ?? false);
 
@@ -26,10 +26,11 @@ export function createFlierLots({ sim, rng, mix, most, first, every, raid, fly, 
 
   /** The next lot, once there is room for all of it. */
   function send() {
-    const raids = due > 0 && !away;
+    const waits = raid.waits?.() ?? false, raids = due > 0 && !away && !waits;
+    if (waits !== held) [held, next] = [waits, null]; // (what was drawn for the other kind of lot is not sent as this one)
     next ??= extraGroup(rng, raids || away ? raidMix : mix, fliers.map(({ role }) => ({ role, count: 1 })));
     if (fliers.length + next.count > most) return;
-    const ships = fly(next.role, next.count, away);
+    const ships = fly(next.role, next.count, away, raids);
     if (ships.length === 0) return;
     fliers.push(...ships);
     next = null;

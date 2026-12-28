@@ -27,7 +27,7 @@ function watch(sim, one, seconds, where) {
 }
 
 test('it waits low beside its site and still while nobody comes within 500, and comes up, plough toward you, once you do', () => {
-  for (const biome of ['rocky', 'desert', 'ice', 'lava', 'ocean', 'alien']) {
+  for (const biome of ['rocky', 'forest', 'desert', 'ice', 'lava', 'ocean', 'alien']) {
     const { sim, one } = wardenSim({ biome, seed: biome === 'ocean' ? 6 : 1 }), { post, site } = one.ai; // (a sea where you stand less than a quarter round from where its plough looks)
     assert.ok(flat(post, site) < WARDEN.leash);
     const quiet = watch(sim, one, 6, off(one, WARDEN.wakes + 60));

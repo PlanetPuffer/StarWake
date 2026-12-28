@@ -84,6 +84,7 @@ import { createDevilfishEar } from './audio/devilfishear.js';
 import { createGateEar } from './audio/gateear.js';
 import { createCommunionEar } from './audio/communionear.js';
 import { createOrganEar } from './audio/organear.js';
+import { createRoadEar } from './audio/roadear.js';
 import { createStormEar } from './audio/stormear.js';
 import { createSwarmEar } from './audio/swarmear.js';
 import { tellSeconds } from './audio/tells.js';
@@ -163,7 +164,7 @@ let frameRate = frameRateOf(storage.get('frameRate', null)); // '60' or 'display
 const rate = (idle = false) => (frameRate === 'display' ? Infinity : idle ? IDLE_RATE : FRAME_RATE);
 const audio = createAudio(globalThis.AudioContext, { volume: mergeVolume(storage.get(VOLUME_KEY, null), storage.get('muted', true)) }); // 'muted': a save from before the sliders
 const heard = createHearing(gfx.camera);
-const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning(), hearStorm = createStormEar(audio, heard), hearCommunion = createCommunionEar(audio), hearOrgan = createOrganEar(audio, heard), hearRay = createDevilfishEar(audio, heard), hearGate = createGateEar(audio, heard), hearFort = createFortEar(audio, heard), hearGhost = createGhostEar(audio, heard), hearSwarm = createSwarmEar(audio, heard), hearWalker = createWalkerEar(audio, heard), hearDiver = createDiverEar(audio, heard);
+const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning(), hearStorm = createStormEar(audio, heard), hearRoad = createRoadEar(audio, heard), hearCommunion = createCommunionEar(audio), hearOrgan = createOrganEar(audio, heard), hearRay = createDevilfishEar(audio, heard), hearGate = createGateEar(audio, heard), hearFort = createFortEar(audio, heard), hearGhost = createGhostEar(audio, heard), hearSwarm = createSwarmEar(audio, heard), hearWalker = createWalkerEar(audio, heard), hearDiver = createDiverEar(audio, heard);
 /** The place an event's sound comes from: none for your own, which are here. */
 const from = (ev, pos = ev.pos) => (ev.owner === 'player' ? undefined : heard(pos));
 /** How far your weapon `id` is levelled, 0 (level 1) to 1 (level 5): what it sounds like. A shade more with a Switchblade's wings open, so its guns are lower and fuller there. */
@@ -583,6 +584,7 @@ function route(ev, cleared, arrivals) {
     case 'starwakeFalters': audio.shieldTears(heard(ev.pos, FULL)); break;
     case 'starwakeBreath': audio.torpedoRun(heard(ev.pos, FULL)); break;
     case 'starwakeCasts': audio.mineArm(heard(ev.pos, FULL)); break;
+    case 'starwakeWindow': case 'starwakeShell': hearRoad.told(ev); break; // a beaten boss fires through its constellation: audio/roadear.js
     case 'starwakeRuns': audio.beam(0, heard(ev.pos, FULL)); break;
     case 'starwakeLoose': audio.seeker(0, heard(ev.pos, FULL)); break;
     case 'starwakeRam': audio.hitYou(true); break;
@@ -723,7 +725,7 @@ function route(ev, cleared, arrivals) {
     case 'landerShield': audio.shieldTears(heard(ev.pos)); break;
     case 'stalkerCrouch': audio.jetsTell(ev.seconds, heard(ev.pos, { ...TELL, of: ev.id })); break; // (shot down in it, it is heard no more: see 'explode')
     case 'stalkerJets': case 'stalkerLeap': audio.jetLeap(heard(ev.pos, TELL)); break;
-    case 'legTorn': case 'landerTorn': audio.explosion(2 * ev.size, heard(ev.pos)); break;
+    case 'legTorn': case 'landerTorn': case 'crawlerTorn': audio.explosion(2 * ev.size, heard(ev.pos)); break;
     case 'nestBurning': audio.sacTell(0.8, heard(ev.pos, TELL)); break;
     case 'groundLost': audio.lost(); break;
     case 'placeTaken': if (ev.by === sim.groundFight.armies[0].side) audio.gateChime(); else audio.lost(); break; // one of two armies' five: as an objective done is heard, or ground lost
@@ -883,6 +885,7 @@ function frame(dt, alpha, interval = null) {
   hearStorm.listen(sim);
   hearOrgan.listen(sim);
   hearCommunion.listen(sim);
+  hearRoad.listen(sim);
   hearGhost.listen(sim);
   hearWalker.listen(sim);
   hearDiver.listen(sim);

@@ -98,6 +98,7 @@ test('the scoring events are known', () => {
     hornpeak: 50,
     ironmaw: 4500,
     jelly: 160,
+    crawlerrack: 0, crawlergun: 0,
     lampgun: 150,
     lancer: 300,
     launcher: 150,
