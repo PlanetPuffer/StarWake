@@ -1,5 +1,5 @@
 // `node tests/tools/soundcheck.mjs [<id> ...] [--only game|page] [--group weapons,dock] [--which now,new,l1,l5] [--takes] [--layers]
-//                                  [--against <checkout>] [--pictures <dir>] [--budget] [--press] [--live] [--json <file>]`
+//                                  [--apart <sounds>] [--against <checkout>] [--pictures <dir>] [--budget] [--press] [--live] [--json <file>]`
 //
 // The game's sounds measured, as nobody here can hear them: those it has (src/audio/sounds.js, the held ones, the band:
 // soundgame.js), then those the sound design proposes (docs/mockups/sound/sound.html, 2026-12-23). Every row is rendered off
@@ -11,9 +11,12 @@
 //
 // --against <checkout>: the game's sounds beside another checkout's (one with the mix), and how many dB louder each is.
 // --takes: every take and side, not the first alone (music always has every take). --pictures: a sheet of waveforms and spectrograms for
-// each group. --layers: how loud each layer of the band is alone. --budget: the battle's sounds at once (and over a raid's band, and the Swarm's fight at its busiest), and what a
+// each group. --layers: how loud each layer of the band is alone. --budget: the battle's sounds at once (and over a raid's band, and the Swarm's fight and the Gate's at their busiest), and what a
 // second of it costs the main thread to plan and the audio thread to render, the game's and the proposed one's; over
 // BUDGET times the yardstick (what the battle cost before the mix: render.js) is a failure.
+// --apart gateSign: how far apart, by ear, the sounds whose names begin so are from each other and from every other warning of the
+// game (soundshape.js `apart`: the share of either not in the other; the Devilfish's signs, nearest 0.60, are the yardstick); then how much of each still stands over
+// each sound of another kind of the same name (`--over gate`) at the worst moment for it to begin. It checks nothing else.
 // --press: the page used live, every button pressed until it is heard, and its keys. --live: the built game's sound
 // through its screens: none made while it is off, and asleep in a menu (but for a menu's own, over 2 s after
 // it), on a hidden tab and paused.
@@ -41,8 +44,9 @@ if (opt.live) await live();
 else {
   const browser = await chromium.launch({ executablePath: findChrome(), headless: true, args: ['--autoplay-policy=no-user-gesture-required', '--disable-audio-output'] });
   try {
-    if (opt.only !== 'page') await check(await gamePage(browser), 'game');
-    if (opt.only !== 'game' && !opt.against) await check(await designPage(browser), 'page');
+    if (opt.apart) await farApart(await gamePage(browser));
+    else if (opt.only !== 'page') await check(await gamePage(browser), 'game');
+    if (!opt.apart && opt.only !== 'game' && !opt.against) await check(await designPage(browser), 'page');
   } finally {
     await browser.close();
   }
@@ -82,6 +86,24 @@ async function designPage(browser) {
   await page.goto(pathToFileURL(join(root, 'docs', 'mockups', 'sound', 'sound.html')).href);
   await page.evaluate(measurer);
   return page;
+}
+
+/** `--apart` and `--over`. */
+async function farApart(page) {
+  const items = (await page.evaluate(() => soundPage.items)).filter((i) => i.group === 'sounds'), names = opt.apart.split(','), of = (i, list) => list.some((n) => i.id.startsWith(n));
+  const signs = items.filter((i) => of(i, names)).map((i) => i.id), others = items.filter((i) => i.bus === 'warn' && !signs.includes(i.id) && !(opt.over && of(i, opt.over.split(',')))).map((i) => i.id);
+  const { near, warned } = await page.evaluate(([a, b]) => pairs(a, b), [signs, others]);
+  console.log(`${'how far apart (0 the same, 1 nothing alike)'.padEnd(44)} nearest of them                      nearest other warning`);
+  const nearest = (row, list, self) => row.map((v, i) => [v, list[i]]).filter(([, id]) => id !== self).sort((x, y) => x[0] - y[0])[0];
+  const show = ([v, id]) => `${v.toFixed(2)} ${id}`.padEnd(36);
+  signs.forEach((id, i) => console.log(id.padEnd(44), show(nearest(near[i], signs, id)), show(nearest(warned[i], others))));
+  results.push({ signs, near, others, warned });
+  if (!opt.over) return;
+  const fires = items.filter((i) => of(i, opt.over.split(',')) && !signs.includes(i.id)).map((i) => i.id);
+  const over = await page.evaluate(([a, b]) => clearOver(a, b), [signs, fires]);
+  console.log(`\n${'how much of it stands over another sound'.padEnd(44)} least`);
+  signs.forEach((id, i) => console.log(id.padEnd(44), over[i].map((v, k) => [v, fires[k]]).sort((x, y) => x[0] - y[0]).slice(0, 3).map(([v, f]) => `${v.toFixed(2)} ${f}`.padEnd(30)).join('')));
+  results.push({ fires, over });
 }
 
 /** Every row of `page` measured, and what the options ask for besides; `of` is `game` or `page`. */
@@ -128,7 +150,7 @@ async function check(page, of) {
     }
   }
   if (opt.budget) {
-    const kinds = of === 'game' ? [['the battle now', 'battle', 'now'], ["over a raid's band", 'raid battle', 'now'], ["the Swarm's fight", 'swarm battle', 'now'], ...(opt.against ? [['before', 'battle', 'before']] : [])] : [['proposed', 'mixed', 'new']], best = {};
+    const kinds = of === 'game' ? [['the battle now', 'battle', 'now'], ["over a raid's band", 'raid battle', 'now'], ["the Swarm's fight", 'swarm battle', 'now'], ["the Gate's fight", 'gate battle', 'now'], ...(opt.against ? [['before', 'battle', 'before']] : [])] : [['proposed', 'mixed', 'new']], best = {};
     let yard = Infinity;
     for (let i = 0; i < 5; i++) { // turn about, so a busy machine is as hard on each; the best of each
       yard = Math.min(yard, await page.evaluate(() => soundPage.yardstick()));
@@ -370,6 +392,21 @@ function measurer() {
     for (let i = 0; i + 22 < rms.length && !stops; i++) if (rms[i] > loudMs && Math.max(...rms.subarray(i + 2, i + 22)) < rms[i] * 0.05) stops = i / 1000;
     return { peak: db(peak), loud: loudest(secs, wl, wr), small: loudest(secs, thin(thin(wl)), thin(thin(wr))), whole: loudest(seconds - 0.05, wl, wr), centre: up / Math.max(down, 1e-12), length: (last - first) / rate, dc: sum / (2 * n), start, end, stops };
   };
+  const seen = new Map();
+  /** The picture of sound `id` as it is rendered (soundshape.js). */
+  async function gridOf(id) {
+    if (seen.has(id)) return seen.get(id);
+    const { shape } = soundPage, { data, rate, seconds } = await rendered({ id, which: 'now', options: {}, seconds: 0 }), grid = shape.blank(seconds - 0.4), wide = shape.SLICE * rate;
+    for (let t = 0; t < grid.length; t++) for (const d of data) for (const at of [0.25, 0.75]) {
+      const p = spectrum(d, Math.round((t + at) * wide - N / 2));
+      for (let i = 2; i < N / 2; i++) shape.put(grid, t, i * rate / N, p[i]);
+    }
+    seen.set(id, grid);
+    return grid;
+  }
+  const table = async (a, b, fn) => { const out = []; for (const x of a) { const row = []; for (const y of b) row.push(fn(await gridOf(x), await gridOf(y))); out.push(row); } return out; };
+  globalThis.pairs = async (signs, others) => ({ near: await table(signs, signs, soundPage.shape.apart), warned: await table(signs, others, soundPage.shape.apart) });
+  globalThis.clearOver = (signs, fires) => table(signs, fires, (a, b) => soundPage.shape.clear(a, b, 2.5)); // what a warning turns the blasts down by (mix.js DUCKS)
   globalThis.picture = async (jobs) => {
     const W = 380, H = 150, cols = 4, c = document.createElement('canvas'), g = c.getContext('2d');
     c.width = cols * W; c.height = Math.ceil(jobs.length / cols) * H;

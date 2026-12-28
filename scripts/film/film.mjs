@@ -1,11 +1,11 @@
 // A film of the built game, from a file that holds only its scenes (see kit.js for what they are made of), on the GPU,
 // your ship flown by the scenes, no port used and no save touched. Needs ffmpeg for a film.
 //
-//   npm run film -- <name or scene file> <out folder> [--stills [--at 0.1,0.2] [--zoom n]] [--only a,b] [--mb n] [--quality low] [--html x.html]
+//   npm run film -- <name or scene file> <out folder> [--stills [--at 0.1,0.2] [--zoom n]] [--only a,b] [--mb n] [--quality low] [--html x.html] [--sound [effects]]
 //
 // <name>: a file of scripts/film/scenes. Writes `<name>.mp4`
 // (1280x720, 60 fps, under 20 MB) and `<name>-frames.jpg`, 20 of its frames. `--stills`: no film but `<name>-stills.jpg`, three pictures a scene:
-// look at that before filming; `--at`: so many a scene as these shares of it, for what lasts a second; `--zoom`: the middle of each, `n` times as large. `--only`: those scenes, in that order. `--mb`: about how large the film is to be (18). `--quality`: `low`, not High. `--html`: another build. Any other `--key value` goes to the
+// look at that before filming; `--at`: so many a scene as these shares of it, for what lasts a second; `--zoom`: the middle of each, `n` times as large. `--only`: those scenes, in that order. `--sound`: with the game's own sound (sound.mjs; `effects`: and no music). `--mb`: about how large the film is to be (18). `--quality`: `low`, not High. `--html`: another build. Any other `--key value` goes to the
 // scene file, which says what it takes.
 //
 // A Chrome that stalls or crashes is ended and its scene filmed again in a fresh one; twice, and the run ends with the
@@ -18,6 +18,7 @@ import { LIMIT, keeper, lost, within } from '../chrome.mjs';
 import { builtPage, openGame } from '../../tests/tools/gamepage.mjs';
 import { FPS, join as joinFilm, rateFor, reel } from './encode.mjs';
 import { address, writeSheet } from './sheet.mjs';
+import { voice } from './sound.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)), usage = 'usage: npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--mb n] [--html x.html]';
 
@@ -42,7 +43,7 @@ export async function load(name, opts = {}) {
 /** Page code: the kit and the scene file, rolling. */
 async function script(file, opts) {
   const entry = `import { roll } from './kit.js'; import { SCENES } from ${JSON.stringify(file)};
-    roll(typeof SCENES === 'function' ? SCENES(${JSON.stringify(opts)}) : SCENES, ${FPS});`;
+    roll(typeof SCENES === 'function' ? SCENES(${JSON.stringify(opts)}) : SCENES, ${FPS}, ${Boolean(opts.sound)});`;
   const { outputFiles: [{ text }] } = await build({ stdin: { contents: entry, resolveDir: here }, bundle: true, format: 'iife', write: false, target: 'es2022', logLevel: 'error' });
   return text;
 }
@@ -59,7 +60,7 @@ async function main(argv) {
   const code = await script(file, opts), html = opts.html ? resolve(opts.html) : builtPage();
   mkdirSync(dir, { recursive: true });
 
-  const parts = only.map((id, i) => join(dir, `.${title}-${i}.mp4`)), pictures = only.map(() => []), failed = [], queue = only.map((_, i) => i), writers = new Set();
+  const parts = only.map((id, i) => join(dir, `.${title}-${i}.mp4`)), pictures = only.map(() => []), heard = [], failed = [], queue = only.map((_, i) => i), writers = new Set();
   const open = async (browser) => {
     const tab = await openGame(browser, html, { size: [1280, 720], ratio: 1 });
     await tab.evaluate((quality) => { if (starwake.gfx.quality !== quality) starwake.gfx.setQuality(quality); }, opts.quality ?? 'high');
@@ -86,6 +87,7 @@ async function main(argv) {
       try {
         for (let k = 0; k < frames; k++) await writer.frame(await within(LIMIT.frame, 'a frame', shot(k, k + 1)));
         await writer.end();
+        if (opts.sound) heard[i] = { seconds: frames / FPS, calls: await tab.evaluate(() => film.heard()) };
       } catch (error) { writer.abort(); throw error; } finally { writers.delete(writer); }
     }
   }
@@ -124,6 +126,7 @@ async function main(argv) {
       if (failed.length) process.exitCode = 1;
     } else {
       const film = join(dir, `${title}.mp4`), { megabytes, sheet } = joinFilm(parts, film, seconds);
+      if (opts.sound) { const { calls, peak, mean, quiet } = await voice(film, heard, opts.sound !== 'effects'); console.log(`its sound: ${calls} calls, peak ${peak} dB, mean ${mean} dB, ${quiet.length ? `a second and more of nothing at ${quiet.map((s) => s.toFixed(1)).join(', ')} s` : 'never a second of nothing'}`); }
       console.log(`${seconds.toFixed(1)} s, ${megabytes.toFixed(1)} MB, took ${took()}\n${film}\n${sheet}`);
     }
   } finally {

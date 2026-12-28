@@ -510,6 +510,7 @@ function route(ev, cleared, arrivals) {
     case 'explode':
       audio.cut(ev.id);
       if (ev.wreck?.fall && ev.role === 'arsenal') audio.arsenalEnds(heard(ev.pos)); // its magazines, its back, its air
+      else if (ev.role === 'greatgate' && ev.id >= 0) hearGate.ends(ev); // it breaks open: no blast of a ship's
       else audio.explosion(ev.torn ? 1 : ev.size, heard(ev.pos)); // a gun torn off a big ship breaks away, no blast
       break;
     case 'kill': if (ev.by === 'player') audio.killed(cleared); break; // its knocks, under its blast
@@ -738,7 +739,7 @@ function route(ev, cleared, arrivals) {
     case 'storm': hearStorm.told(ev, sim.boss?.phase ?? 1); break; // a Storm Fort's: audio/stormear.js
     case 'organ': // an Organ's: audio/organear.js
     case 'worksGuard': hearOrgan.told(ev, sim); break; // and the same guards' over a gas giant
-    case 'greatgate': hearGate.told(ev); break; // the Gate's: audio/gateear.js
+    case 'greatgate': hearGate.told(ev, sim); break; // the Gate's: audio/gateear.js
     case 'ray': hearRay.told(ev); break; // a Devilfish's: audio/devilfishear.js
     case 'walker': hearWalker.told(ev); break; // a great walker's: audio/walkerear.js
     case 'diver': hearDiver.told(ev); break; // an ocean's diving warship's: audio/diverear.js
@@ -857,6 +858,7 @@ function frame(dt, alpha, interval = null) {
   hearGhost.listen(sim);
   hearWalker.listen(sim);
   hearDiver.listen(sim);
+  hearGate.listen(sim);
   hearSwarm.listen(sim);
   if (groans(sim)) audio.hullGroan(heard(sim.deadShip.flight.position, FULL));
   audio.setBurner(sim.landing ? burnerRoar(sim, p.flight.position) : 0);

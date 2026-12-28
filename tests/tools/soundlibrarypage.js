@@ -15,11 +15,11 @@ export function install(entries) {
   });
   const sounds = [];
   globalThis.soundLibrary = {
-    async render(i) {
+    async render(i, seconds = 0) {
       const real = Math.random, rng = createRng(1).fork(`${entries[i].folder}/${entries[i].name}`); // by name, so the others stay as they are when one is added
       Math.random = () => rng.next(); // the same sound every run
       try {
-        const { data, rate } = await render(i, 'now');
+        const { data, rate } = await render(i, 'now', {}, seconds);
         const fade = Math.floor((entries[i].fade ?? 0) * rate);
         let peak = 0;
         for (const d of data) {
