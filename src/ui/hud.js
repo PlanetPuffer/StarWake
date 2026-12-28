@@ -25,6 +25,7 @@ import { createDeck, restart } from './deck.js';
 import { LABEL_HIGH, LABEL_RISE, clearLine, createPanels, meets, standArrow } from './panels.js';
 import { MODULE_ICONS } from './deckmodel.js';
 import { SHIPS } from '../sim/progress.js';
+import { WOUND } from '../sim/starwakewreck.js';
 import { MAX_FLIGHT } from '../sim/sectormix.js';
 import { MAX_FIELD, MAX_TARGETS, CONVERGE_RANGE, COMBO_WINDOW, FINS_PER_SLOT, MAX_SHOALS } from '../sim/world.js';
 import { MAX_RELAYS } from '../gen/sites.js';
@@ -843,7 +844,7 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
       const m = sim.mission;
       return m.won ? 'THEY STAND DOWN' : m.done ? 'THE PEACE IS LOST · GET CLEAR' : `STANDOFF · ${clock(m.left)} · KEEP THE ROGUES OFF`;
     }
-    case 'starwake': return !sim.starwake.foe.alive ? 'FOLLOW THE BEACONS' : sim.mission.done ? 'IT HAS STOPPED' : sim.starwake.great.pass !== null ? 'IT COMES THREE TIMES · GET ASIDE' : sim.starwake.silenced ? 'YOUR GUNS ARE OUT' : sim.starwake.drive.spent ? 'ITS BOOST IS SPENT · GO FOR IT' : 'THE STARWAKE';
+    case 'starwake': return sim.starwake.waits ? 'BREAK THE GATE' : !sim.starwake.foe.alive ? 'FOLLOW THE BEACONS' : sim.mission.done ? 'IT HAS STOPPED' : sim.starwake.great.pass !== null ? 'IT COMES THREE TIMES · GET ASIDE' : sim.starwake.silenced ? 'YOUR GUNS ARE OUT' : sim.starwake.drive.spent ? 'ITS BOOST IS SPENT · GO FOR IT' : 'THE STARWAKE';
     case 'lastwatch': {
       const m = sim.mission;
       return m.fired !== null ? 'THE BEACON IS LIT' : m.freed ? 'HE HAS COME IN' : m.done ? 'HE HOLDS HIS FIRE' : (sim.enemies.some((e) => e.guarding?.open > 0.5) ? 'HE HOLDS THE POST · FLY ROUND HIM' : 'BEAT THE OLD GUARD');
@@ -1082,8 +1083,8 @@ export function bossBar(sim, taken = null) {
   if (!b?.alive && sim.fort?.mode === 'fight') return { name: sim.fort.plan.name.toUpperCase(), hull: sim.fort.remains(), shield: 0, armored: false, hardened: false, sealed: 0, veiled: false, marks: [sim.fort.opensAt], fuse: null };
   if (!b?.alive && sim.diver?.mode === 'fight') return { name: sim.diver.plan.name.toUpperCase(), hull: sim.diver.left(), shield: 0, armored: false, hardened: false, sealed: 0, veiled: false, marks: [], fuse: null };
   const star = sim.starwake?.foe;
-  if (!b?.alive && star?.alive && !sim.mission.done) { // the last duel's, under your own ship's name while Communion has it so
-    return { name: taken?.name ? SHIPS[sim.ship.id].name.toUpperCase() : 'THE STARWAKE', ours: taken?.name === true, hull: star.dmg.hull / star.dmg.hullMax, shield: 0, armored: false, hardened: star.dmg.staying.hard, sealed: 0, veiled: false, marks: [], fuse: null };
+  if (!b?.alive && star?.alive && !sim.starwake.waits && !sim.mission.done) { // the last duel's, under your own ship's name while Communion has it so
+    return { name: taken?.name ? SHIPS[sim.ship.id].name.toUpperCase() : 'THE STARWAKE', ours: taken?.name === true, hull: star.dmg.hull / star.dmg.hullMax, shield: 0, armored: false, hardened: star.dmg.staying.hard, sealed: 0, veiled: false, marks: [], fuse: null, mends: sim.starwake.wreck?.closing ?? 0 };
   }
   if (!b?.alive) return null;
   const d = b.dmg, bodies = b.split?.bodies.filter((x) => x.alive), swarm = sim.swarm?.boss === b ? sim.swarm : null;
@@ -1611,10 +1612,10 @@ export function createHud(root) {
   const bossTag = el('span', 'boss-tag', bossTagRow);
   const bossTrack = el('div', 'boss-track', bossEl);
   const bossShield = el('div', 'boss-shield', bossTrack);
-  const bossHull = el('div', 'boss-hull', bossTrack);
+  const bossHull = el('div', 'boss-hull', bossTrack), bossMends = el('div', 'boss-mends', bossTrack);
   const bossFuse = el('div', 'boss-fuse', bossEl);
   const bossFuseFill = el('div', 'boss-fuse-fill', bossFuse);
-  let bossMarks = null;
+  let bossMarks = null; // of the bar shown, and which they are of: a Gate's are not the Starwake's that comes out of it
   bossEl.hidden = true;
   // Top centre through a fleet battle (see battleBars): your capital's hull bar on the left, the rival's on the right,
   // each with its name and state over it.
@@ -1943,7 +1944,11 @@ export function createHud(root) {
       const bar = bossBar(sim, taken);
       setHidden(bossEl, bar === null);
       if (bar) {
-        if (!bossMarks) bossMarks = bar.marks.map((m) => { const k = el('i', 'boss-mark', bossTrack); k.style.left = `${m * 100}%`; return k; });
+        const marks = bar.marks.join();
+        if (bossMarks?.of !== marks) {
+          bossMarks?.els.forEach((k) => k.remove());
+          bossMarks = { of: marks, els: bar.marks.map((m) => { const k = el('i', 'boss-mark', bossTrack); k.style.left = `${m * 100}%`; return k; }) };
+        }
         setText(bossName, bar.name);
         const tags = bossTags(bar);
         setText(bossTag, tags);
@@ -1952,6 +1957,8 @@ export function createHud(root) {
         bossEl.classList.toggle('ours', bar.ours === true);
         bossName.classList.toggle('veiled', bar.veiled);
         bossHull.style.transform = `scaleX(${bar.hull.toFixed(4)})`;
+        setHidden(bossMends, !(bar.mends > 0));
+        if (bar.mends > 0) bossMends.style.transform = `translateX(${(100 * bar.hull).toFixed(2)}%) scaleX(${(bar.mends * Math.min(WOUND.back, 1 - bar.hull)).toFixed(4)})`; // what it will have back, filling as its wound shuts
         bossShield.style.transform = `scaleX(${bar.shield.toFixed(4)})`;
         setHidden(bossFuse, bar.fuse === null);
         if (bar.fuse !== null) bossFuseFill.style.transform = `scaleX(${bar.fuse.toFixed(4)})`;

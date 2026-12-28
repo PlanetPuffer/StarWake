@@ -1,6 +1,6 @@
 ## The Gate's third stage (gate-cuts)
 
-In a run in space, press Tab+Right three times: the Gate comes, in its third stage. I makes you invincible.
+In a run in space, press Tab+Right three times: the Gate comes, in its third stage. I makes you invincible. Since the duel's first place, Tab+Right takes the sector to the last boss's: the Starwake waits there and comes when the Gate dies (duel-wreck).
 
 - [ ] The cartwheel: it rolls over you, and there is time to get between two spokes.
 - [ ] The rope: six beams wring tight; the middle of them is safe.

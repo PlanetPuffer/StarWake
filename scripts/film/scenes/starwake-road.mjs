@@ -10,7 +10,7 @@ function open(what, k = 0, far = 150, off = 60) {
   slow(1);
   sw.input.fire = sw.input.secondary = false;
   inShip('wayfarer', KIT);
-  sector(9, { sectorSeed: seedFor('belt', 11), boss: null, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'starwake', wing: 0 } });
+  sector(9, { sectorSeed: seedFor('belt', 11), boss: null, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'starwake', wing: 0, dark: true } });
   sim.invincible = true;
   foe = sim.starwake.foe;
   road = sim.starwake.road;
