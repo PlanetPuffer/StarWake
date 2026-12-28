@@ -1045,7 +1045,7 @@ No ship or gun is shut out, and who never boosts does as well. It is milder than
 
 **The jump lasts 62 s, not 50, and that is what it honestly gives.** A shorter station behind you (9 s, or 6, for 17) changed it by a second or two. It is the winding stair: 17 s of the 60, with it 330 off and you turning round the middle, so that a pilot does 8 a second to it then and 55 between its attacks. Nearer or shorter by a third, the stair saved 2 s. So nothing was changed. All who leave the place have seen each of its three attacks.
 
-**Harder for all:** the main guns do two thirds to four fifths more than before this step, the rail and the scatter gun, already at 40% a blow, by their pace (`MAIN`; in the wreck 0.85 of that), its missiles and flak a fifth more, its great attacks a sixth to a third more, with 2 s between two at the end of the road (3 before) and 3 in the jump (4 before). More great attacks alone changed nothing, nor did a larger hull, nor more harm in what a sign announces: what kills is its guns.
+**Harder for all:** the main guns do four fifths more to twice what they did before this step, the rail and the scatter gun, already at 40% a blow, some 45% more, half of it by their pace (`MAIN`; in the wreck 0.85 of that), its missiles and flak a fifth more, its great attacks a sixth to a third more, with 2 s between two at the end of the road (3 before) and 3 in the jump (4 before). More great attacks alone changed nothing, nor did a larger hull, nor more harm in what a sign announces: what kills is its guns.
 
 **Rulings.**
 - *No single blow over 40% still holds:* the rail does 40, the scatter gun 40 if every pellet lands.

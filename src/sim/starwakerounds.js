@@ -47,7 +47,7 @@ export function createRounds(rng, before = false) {
     get dashes() { return s.now === 'dash' && !began; },
     /** Its sign, a breath or Communion is under way: it fires nothing, changes no gun and answers nothing. */
     get quiet() { return breath.busy || stars.signs || communion.on; },
-    /** It answers nothing: that, or the cold, or your violet self on its way. */
+    /** It answers nothing, changes no gun and its light does not fire: that, or the cold, or your violet self on its way. */
     get holds() { return s.quiet || warm.on || again.busy; },
     /** What of its great attacks is in the air, but for a dash. */
     get busy() { return breath.busy || stars.busy || warm.on || again.busy || communion.on; },

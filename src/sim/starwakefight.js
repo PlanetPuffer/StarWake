@@ -176,7 +176,7 @@ export function createStarwakeFight(sim, foe, io) {
   /** Its light: flown as it flew (`flight`), with the guns it has just put away. The world fires it as it fires the ship. */
   const shade = Object.assign(Object.create(foe), { flight: great.lights[0], gunIndex: 0, pivots: [], draws: rng.fork('its light'), star: { drawn: () => true, fires() {} }, kit: { plan: foe.kit.plan, primary: null, laid: new Vector3() } });
   const lightFires = (at) => {
-    if (!inFight() || m.done || great.busy) return;
+    if (!inFight() || m.done || great.busy || road.holds) return;
     shade.kit.laid.copy(at);
     const shot = primaryShot(shade.kit.primary, sim.tuning);
     shot.damage *= LIGHT.harm;
@@ -187,7 +187,7 @@ export function createStarwakeFight(sim, foe, io) {
     s.hold = Math.max(0, s.hold - dt);
     s.t += dt;
     if (s.change === 'none') {
-      if (m.elapsed < s.nextAt || s.cloaked > 0 || great.busy || road.quiet || road.warm.on || wreck?.quiet || wreck?.pulls || jump?.quiet || ways?.busy) return;
+      if (m.elapsed < s.nextAt || s.cloaked > 0 || great.busy || road.holds || wreck?.quiet || wreck?.pulls || jump?.quiet || ways?.busy) return;
       s.change = 'comes';
       s.t = 0;
       pick();

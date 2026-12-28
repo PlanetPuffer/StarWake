@@ -15,7 +15,7 @@ import { DT, controls } from './simkit.js';
 import { middle, outOfWake, starwakeFight, starwakeSim } from './starwakekit.js';
 import { TRAIL, inTrail, newTrail, slotOf, stepTrail } from '../src/sim/trail.js';
 import { applyDamage } from '../src/sim/damage.js';
-import { stepStaying } from '../src/sim/staying.js';
+import { harden, stepStaying } from '../src/sim/staying.js';
 import { DASH, LAST, LIGHT, createGreat } from '../src/sim/starwakegreat.js';
 import { END, WORDS, darkAt } from '../src/sim/starwakeending.js';
 import { glowAt, showStar, stowedAt } from '../src/render/starwakearms.js';
@@ -838,12 +838,23 @@ for (const [main, much] of [['pulse', 'a gun without a sign'], ['rail', 'the rai
   const was = position.clone(), went = velocity.clone(), fired = [], from = sim.time;
   let off = Infinity;
   flown(sim, 4, (at) => {
-    if (sim.time - from > 0.9 && sim.time - from < 1.1) off = Math.min(off, foe.kit.laid.distanceTo(was.clone().addScaledVector(went, sim.time - from)));
+    if (sim.time - from > 0.9 && sim.time - from < 1.1) {
+      off = Math.min(off, foe.kit.laid.distanceTo(was.clone().addScaledVector(went, sim.time - from)));
+      assert.ok(foe.star.guess.velocity.distanceTo(went) < 1, 'and led as if you flew on');
+    }
     assert.ok(sim.time === from || at.player.unseen, 'cloaked');
     return controls(at, { modules: [sim.time === from], throttle: 1, aimDir: upOf(quaternion, new Vector3()) }); // (you turn away as you vanish)
   }).forEach((e) => { if (e.type === 'shot' && e.id === foe.id) fired.push(e.t - from); });
-  assert.ok(off < 40, `aimed ${off.toFixed(0)} from there`);
+  assert.ok(went.length() > 50 && off < 40, `aimed ${off.toFixed(0)} from there`);
   assert.ok(fired.some((t) => t > 0.5) && fired.every((t) => t < 2.6), `${fired.map((t) => t.toFixed(1))}`);
+});
+
+test('left alone for four seconds, it takes a hundredth of its hull in full at one blow: a gun that fires seldom loses nothing by it', () => {
+  const sim = safe({ answers: [] }), { dmg } = sim.starwake.foe, blow = 0.01 * dmg.hullMax;
+  flown(sim, 5);
+  assert.ok(Math.abs(harden(dmg.staying, blow) - blow) < 1e-9);
+  flown(sim, 0.5);
+  assert.ok(harden(dmg.staying, blow) < 0.9 * blow, 'and not so soon again');
 });
 
 test('stunned as you go dark, it still knows where you were bound', () => {

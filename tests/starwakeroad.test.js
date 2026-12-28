@@ -300,23 +300,25 @@ test('stay warm: the cold closes over its time, bites whoever is outside it, and
   }
 });
 
-test('while your violet self hunts you, its main gun alone fires, at half its pace', () => {
-  let shots = 0, steps = 0;
+test('while your violet self hunts you, its main gun alone fires, at half its pace: it changes no gun, and its light holds its fire', () => {
+  let shots = 0, steps = 0, lit = 0;
   for (const seed of [1, 2, 3, 4]) {
     const at = road({ seed, share: 0.3 }), { foe, star, sim } = at, others = [];
     star.road.round = 2;
     star.road.begin('again', at.you.flight);
     star.road.step = () => null;
+    star.great.lightUp(at.you.flight); // (as a change just before leaves it)
     for (let i = 0; i < 25 * 60 && star.road.again.busy; i++) {
+      if (star.great.lights[0].on > 0) lit++;
       for (const s of foe.kit.secondaries) s.charges = Math.max(1, s.charges);
       sim.step(DT, controls(sim, { throttle: 0.8 }));
       steps++;
       if (foe.kit.primary && star.road.again.busy) assert.ok(Math.abs(star.shot().period / primaryShot(foe.kit.primary, sim.tuning).period - 2) < 1e-9);
-      for (const e of sim.drainEvents()) { if (e.type === 'shot' && e.id === foe.id) shots++; if (['missile', 'flakFire', 'mortarFire', 'podFire', 'mineDrop', 'emp', 'empWind', 'beam'].includes(e.type) && e.owner !== 'player') others.push(e.type); }
+      for (const e of sim.drainEvents()) { if (e.type === 'shot' && e.id === foe.id) { shots++; assert.ok(e.pos.distanceTo(foe.flight.position) < 20, 'its own'); } if (star.road.again.busy && e.type === 'starwakeNext') others.push(e.type); if (['missile', 'flakFire', 'mortarFire', 'podFire', 'mineDrop', 'emp', 'empWind', 'beam'].includes(e.type) && e.owner !== 'player') others.push(e.type); }
     }
     assert.deepEqual(others, []);
   }
-  assert.ok(steps > 20 * 60 && shots > 10, `${shots} shots`);
+  assert.ok(steps > 20 * 60 && shots > 10 && lit > 60, `${shots} shots, its light there for ${lit} steps`);
 });
 
 test('you, again: three chases down your own way, each a hard turn throws wide, in any ship, without its boost; whoever flies on is struck by all three', () => {
