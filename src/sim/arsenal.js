@@ -358,7 +358,7 @@ export const ITEMS = {
   // own row of prices (`prices`, progress.js PRICES).
   starfall: {
     kind: 'ability', ship: 'starwake', name: 'Starfall',
-    blurb: 'For a few seconds the shots of your main gun stop and hang about you like stars. Then they all fall on your target at once. Press again to let go sooner.',
+    blurb: 'For a few seconds the shots of your main gun stop and hang about you like stars. Then they all fall at once: on your target first, and what it does not need on the other foes before you. Press again to let go sooner.',
     base: { most: 48, harm: 1.3, wide: 60 }, prices: 'storyLevel', // most: how many hang; harm: what each shot does, times its own; wide: degrees off your nose a foe may be for them
     l1: { duration: 3, cooldown: 45 },
     l5: { duration: 5, cooldown: 30 }, // (at level 5 over the sides' best: tests/starfall.test.js holds it)

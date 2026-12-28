@@ -3743,10 +3743,10 @@ export function createSim({
     m.need = m.tough = harmToEnd(e, kind);
   }
   /**
-   * Whether a Starfall's shot may go for `e`: your target, or what a gun that fires by itself may fire at (never one that
-   * asked for quarter), but not the hull your target passes all it takes to: they are one body, and yours the better place.
+   * Whether a Starfall's shot may go for `e` with no word from you: what a gun that fires by itself may fire at (never one
+   * that asked for quarter), but not the hull your target passes all it takes to: they are one body, and yours the better place.
    */
-  const fallsOn = (e) => (e === player.target ? targetable(e) : !(player.target?.mount && oneBody(player.target) === e) && mayFire(sim, e, player.flight.position, stormy));
+  const spillsOn = (e) => !(player.target?.mount && oneBody(player.target) === e) && mayFire(sim, e, player.flight.position, stormy);
   /** Your target and the foes before you, those that the shots of `shell` reach. */
   function markFoes(shell) {
     _marksN = 0;
@@ -3754,7 +3754,7 @@ export function createSim({
     const f = player.flight, first = shell.shots[0], reach = first.speed * first.life, ahead = Math.cos(player.ability.stats.wide * DEG);
     forwardOf(f.quaternion, _n);
     for (const e of sim.enemies) {
-      if (!fallsOn(e)) continue;
+      if (!(e === player.target ? targetable(e) : spillsOn(e))) continue;
       const d = _v.copy(e.flight.position).sub(f.position).length();
       if (d - e.radius < reach && (e === player.target || _v.dot(_n) > d * ahead)) markFoe(e, d, first.damageKind);
     }
@@ -3780,7 +3780,7 @@ export function createSim({
     sim.projectiles.forEachActive(countStray);
     if (_strays === 0) return;
     _marksN = 0;
-    for (const e of sim.enemies) if (fallsOn(e)) markFoe(e, 0, _strayKind);
+    for (const e of sim.enemies) if (spillsOn(e)) markFoe(e, 0, _strayKind);
     sim.projectiles.forEachActive(countOnWay);
     sim.projectiles.forEachActive(fallAgain);
   }
@@ -3803,7 +3803,7 @@ export function createSim({
       const m = _marks[i], { e } = m;
       if (e.id === b.targetId || b.hits.includes(e.id)) continue;
       const d = _v.copy(e.flight.position).sub(b.pos).length();
-      if (d >= reach || _v.dot(b.vel) <= d * speed * AGAIN_WIDE) continue;
+      if (d - e.radius >= reach || _v.dot(b.vel) <= d * speed * AGAIN_WIDE) continue;
       if (best && (m.need > 0) === (best.need > 0) ? d >= bestD : best && m.need <= 0) continue;
       best = m;
       bestD = d;

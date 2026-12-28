@@ -4,6 +4,7 @@
 - [ ] After each story chapter: one more line, and one more small thing of the ship shows out of the black. Can you make its detail out early?
 - [ ] Win it (finish chapter 5, or Shift+W in a debug build) and open the hangar: the black peels away once, about 3 seconds, any key ends it.
 - [ ] Fly it, press the ability key with a target ahead: shots hang about you without blocking your sights, then fall together. Does the drawing-in and letting-go sound right?
+- [ ] Let go with several foes before you: the shots part, some to each, and most go on to the toughest; with one foe all fall on it. Does it read as one fall?
 - [ ] Press again before the 3 seconds: they fall at once. Try it with the beam carbine, arc caster and acid sprayer (motes).
 - [ ] In the Loadout, swap the ability to your side's own and back; change side; the pick is remembered for each side.
 - [ ] Once won: Shop, Upgrades with the Starwake viewed, has Starfall's level and the next; buy one and see it in the Loadout. Do five seconds of hanging (level 5) feel right, and is each level worth its price, with every shot still 1.3 times its own?

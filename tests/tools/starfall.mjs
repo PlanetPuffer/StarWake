@@ -60,9 +60,9 @@ function fly(gun, n, seed, level) {
     const f = falling.get(b), seen = f?.seen ?? b.seen ?? 0;
     if (b.hits.length <= seen) return;
     for (const id of new Set(b.hits.slice(seen))) {
-      const s = struck.get(id) ?? { star: 0, own: 0, shots: [] };
+      const s = struck.get(id) ?? { star: 0, own: 0, win: 0, shots: [] };
       s[f ? 'star' : 'own'] += b.damage;
-      if (f) s.shots.push([f, b.damage]);
+      if (f) s.shots.push([f, b.damage]); else if (b.inWindow) s.win += b.damage; // by when it was fired
       struck.set(id, s);
       last.set(id, f ? 'star' : 'own');
     }
@@ -84,7 +84,7 @@ function fly(gun, n, seed, level) {
     if (o.star && went) sim.projectiles.forEachActive((b) => {
       if (b.star && !falling.has(b)) falling.set(b, { damage: o.damage, target: o.target, id: o.target?.id, seen: 0, hit: false });
     });
-    else if (went) sim.projectiles.forEachActive((b) => { if (b.owner === 'player' && b.hits.length === 0) b.seen = 0; });
+    else if (went) sim.projectiles.forEachActive((b) => { if (b.owner === 'player' && !falling.has(b) && b.told !== b.serial) [b.told, b.seen, b.inWindow] = [b.serial, 0, window > 0]; });
     return went;
   };
 
@@ -142,7 +142,7 @@ function fly(gun, n, seed, level) {
       out.hurt += lost;
       out.starHurt += star;
       out.ownHurt += own;
-      if (window > 0) out.winHurt += own;
+      out.winHurt += s ? (s.own && (own * s.win) / s.own) : window > 0 ? own : 0;
       if (s) for (const [f, damage] of s.shots) {
         if (f.told) continue; // one that goes through several counts at the first
         f.told = true;

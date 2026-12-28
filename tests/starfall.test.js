@@ -137,7 +137,7 @@ test('with several foes before you each is given what ends it, your target first
   assert.ok(lost[2] > 150, `and loses ${lost[2].toFixed(0)}`);
 });
 
-test('your target has what it needs before a nearer foe has any, wherever it lies off your nose, and by its hull, not its middle', () => {
+test('your target has what it needs before a nearer foe has any, and is reached by its hull, not its middle', () => {
   const far = fallOn([[5000, 320, 0], [40, 200, 60]]);
   assert.deepEqual(far.sent, [far.shots, 0]);
   const big = fallOn([[5000, 640, 0], [40, 300, 90]], (e) => { e.radius = 222; }); // its middle is past the gun's reach
@@ -148,6 +148,8 @@ test('no shot goes for one who asked for quarter, as it falls or after', () => {
   const { sent, lost } = fallOn([[40, 250, 0], [40, 270, 60]], (_, e) => { e.terms = 'quarter'; e.counts = Infinity; });
   assert.deepEqual([sent[1], lost[1]], [0, 0]);
   assert.equal(lost[0], 40);
+  const after = fallOn([[40, 250, 0], [400, 400, 30]], (_, e) => { e.terms = 'quarter'; e.counts = Infinity; }); // before the shots whose target is gone
+  assert.deepEqual(after.lost, [40, 0]);
 });
 
 test('a weak point that passes its boss all it takes has all of it, though it has next to no hull of its own', () => {
