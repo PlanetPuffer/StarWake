@@ -66,7 +66,7 @@ vec4 fields(vec3 p, vec4 f) {
   else if (uType == 7) { FIELD(z, p * 6.0 + 3.0, 4, 3) } // alien: veins
   else if (uType == 8) { // forest: its rivers, and where the wood stands open
     FIELD(z, p * 3.4 + 5.0, 4, 3)
-    FIELD(w, p * 9.0 + 2.0, 4, 3)
+    FIELD(w, p * 3.8 + 2.0, 4, 3)
   }
   return f;
 }`;
@@ -143,7 +143,7 @@ void main() {
       col *= 1.0 - vein * 0.3;
     } else if (uType == 8) { // forest: dark woods from pole to pole, paler where they stand open, bare heights, lakes and rivers that catch the light
       vec3 wood = mix(vec3(0.03, 0.085, 0.03), vec3(0.075, 0.15, 0.045), smoothstep(-0.3, 0.45, detail + 0.4 * h));
-      col = mix(wood, mix(uC0, uC1, 0.4) * 0.8, smoothstep(0.12, 0.42, f.w));
+      col = mix(wood, mix(uC0, uC1, 0.3) * 0.55, smoothstep(0.1, 0.5, f.w));
       col = mix(col, uC1, smoothstep(0.34, 0.56, h + detail * 0.12) * 0.8);
       col = mix(col, uC2 * 1.3, smoothstep(0.54, 0.7, h));
       float river = (1.0 - smoothstep(0.012, 0.03, abs(f.z))) * smoothstep(0.3, 0.05, h), lake = smoothstep(-0.36, -0.4, h);
