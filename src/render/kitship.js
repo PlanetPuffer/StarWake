@@ -109,7 +109,7 @@ function patch(shader) {
     .replace('#include <map_fragment>', `
       float shade = clamp(vLit, 0.0, 1.0); // (past a sliver's edge, where a pixel's middle is off it, it runs far out of its bounds: a one-frame flash of an engine's fire)
       vec3 panel = texture2D(map, vMapUv).rgb;
-      float worn = min(vEdge.x, min(vEdge.y, vEdge.z)), rub = noise3(vAt * 5.0) * 0.6 + noise3(vAt * 17.0) * 0.4;
+      float worn = min(vEdge.x, min(vEdge.y, vEdge.z)), rub = worn < 0.052 ? noise3(vAt * 5.0) * 0.6 + noise3(vAt * 17.0) * 0.4 : 0.0; // (no edge is rubbed further in than that)
       worn = uWear * vFinish.w * (1.0 - smoothstep(0.003, 0.006 + 0.045 * smoothstep(0.5, 0.78, rub), worn));
       vec3 base = vDress > 0.5 && (abs(vAt.z - uBand.x) < uBand.y || abs(vAt.z - uBand.z) < uBand.w) ? uMark : vPaint;
       vec3 paint = base * mix(vec3(1.0), panel, vFinish.z);

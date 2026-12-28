@@ -9,7 +9,7 @@
  * and the maelstrom (its design, §10); the Ghost between the maelstrom and the ovarch; the Organ between the ovarch and the prism. Every boss must have one (spawnBoss refuses a boss without): a new boss takes the place its toughness earns.
  */
 export const BOSS_WEIGHT = Object.freeze({
-  carrier: 0, dreadnought: 1 / 8, devilfish: 2 / 8, arsenal: 5 / 16, stormfort: 3 / 8, droneswarm: 4 / 8, maelstrom: 5 / 8, ghost: 11 / 16, ovarch: 6 / 8, organ: 13 / 16, prism: 7 / 8, ironmaw: 1,
+  carrier: 0, dreadnought: 1 / 8, devilfish: 2 / 8, arsenal: 5 / 16, stormfort: 3 / 8, droneswarm: 4 / 8, maelstrom: 5 / 8, ghost: 11 / 16, ovarch: 6 / 8, organ: 13 / 16, prism: 7 / 8, ironmaw: 1, greatgate: 1, // (the Gate, the story's last, in no pool)
 });
 
 /**

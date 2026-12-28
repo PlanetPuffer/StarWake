@@ -25,16 +25,25 @@ const underfoot = (spot, yaw) => (x, z) => {
 /** A model's size at rest, and whether it has a ground of its own to stand on. */
 const size = (name) => { const m = window.studio.made(name); return { x: m.size.x, y: m.size.y, z: m.size.z, grounded: m.model.ground !== undefined }; };
 
+/** What stands now, black on a pale sky and nothing else: its outline. */
+function shape({ scene, renderer, camera }) {
+  const hidden = scene.children.filter((o) => o.visible && ![...shown].some((m) => m.holder === o)), was = [scene.background, scene.overrideMaterial];
+  for (const o of hidden) o.visible = false;
+  scene.background = new THREE.Color(0xaeb9c8); scene.overrideMaterial = new THREE.MeshBasicMaterial({ color: 0x05070b, side: THREE.DoubleSide, toneMapped: false, fog: false });
+  renderer.setRenderTarget(null); renderer.render(scene, camera);
+  scene.overrideMaterial.dispose(); [scene.background, scene.overrideMaterial] = was;
+  for (const o of hidden) o.visible = true;
+}
 /**
  * One picture: `things` ({ name, at: [x, up, z], yaw, pitch, roll, scale (one, or one an axis), state, on: the index of the one it rides in, `at` then
  * in that one's drawing }), from `eye` to `look` (places, as `at`), the middle 1/`zoom` of the screen cut to `w` by `h`,
  * `words` ([title, line]) at its foot. `clear`: with no haze. `near` ([x, z], half): the sun's shadows drawn fine about there. `blasts` ([{ at, size }])
  * go off now, and all that have burn on by `step` seconds. `lights` ([{ at, color, size, on }]) are soft glows, `on` a thing (its index) in
- * that one's drawing. `bolts` ([{ at, way, kind, owner }]) are the game's own shots (effects.js boltShape), `rings` ([{ at, radius, color, light, from, sweep, thick, turn }])
+ * that one's drawing. `up` is the way up in the picture. `bolts` ([{ at, way, kind, owner }]) are the game's own shots (effects.js boltShape), `rings` ([{ at, radius, color, light, from, sweep, thick, turn }])
  * its thin rings, or the `sweep` of one from the angle `from`, facing the camera, or turned by `turn` (three angles). `effects` ([{ do, at, color, light, size, life, ago }])
  * are its own bursts by name (BURSTS), going off now or `ago` seconds since; `fresh`: with nothing left over from the picture before.
  */
-function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null, blasts = [], step = 0, clear = false, lights = [], bolts = [], rings = [], effects = [], fresh = false }, [w, h]) {
+function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null, blasts = [], step = 0, clear = false, outline = false, lights = [], up = [0, 1, 0], bolts = [], rings = [], effects = [], fresh = false }, [w, h]) {
   const { gfx } = starwake, place = stage(), stood = [], used = new Map();
   for (const m of shown) gfx.scene.remove(m.holder);
   shown.clear();
@@ -69,7 +78,7 @@ function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null
     gfx.renderer.shadowMap.needsUpdate = true;
   }
   const cam = gfx.camera;
-  cam.clearViewOffset(); cam.position.copy(place.at(eye)); cam.up.set(0, 1, 0).applyQuaternion(place.turn); cam.lookAt(place.at(look)); cam.fov = fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
+  cam.clearViewOffset(); cam.position.copy(place.at(eye)); cam.up.fromArray(up).applyQuaternion(place.turn); cam.lookAt(place.at(look)); cam.fov = fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld(true);
   const fx = starwake.view.effects, on = (dt) => { for (let left = dt; left > 1e-6; left -= 1 / 30) fx.update(Math.min(left, 1 / 30), gfx.renderer.domElement.height, cam); };
   if (fresh) on(4);
   [...effects].sort((a, b) => (b.ago ?? 0) - (a.ago ?? 0)).forEach((e, i, all) => {
@@ -85,7 +94,7 @@ function shot({ things, eye, look, fov = 45, zoom = 1, near = null, words = null
   // No haze: the fog pushed out past everything, not taken off (the ground's life needs it in its program, groundlife.js).
   const { fog } = gfx.scene, haze = fog && { near: fog.near, far: fog.far, density: fog.density };
   if (clear && fog) Object.assign(fog, { near: 1e8, far: 2e8, density: 0 }); // (the surface's fog, or space's)
-  gfx.render();
+  if (outline) shape(gfx); else gfx.render();
   if (haze) Object.assign(fog, haze);
   const c = (shot.c ??= document.createElement('canvas')); c.width = w; c.height = h;
   const g = c.getContext('2d'), { width: W, height: H } = gfx.renderer.domElement, k = Math.min(W / w, H / h) / zoom;
