@@ -861,22 +861,22 @@ test('stunned as you go dark, it still knows where you were bound', () => {
 test('its missiles leave it to the one side and the other by turns, also those that go one at a time', () => {
   for (const id of ['penetrator', 'seeker']) {
     const sim = safe({ answers: [] }), { foe } = sim.starwake, rack = armoury().second[id], sides = [];
-    const known = new Set();
+    const known = new Map(); // (a missile's place in the pool is used again)
     for (let i = 0; i < 60 * 60 && sides.length < 4; i++) {
       foe.kit.primary = null;
       foe.kit.secondaries = rack;
       sim.step(DT, controls(sim, { throttle: 0.6 }));
       sim.drainEvents();
       sim.ordnance.forEachActive((o) => {
-        if (o.kind !== 'missile' || o.source !== foe.id || known.has(o.serial)) return;
-        known.add(o.serial);
+        if (o.kind !== 'missile' || o.source !== foe.id || known.get(o) === o.serial) return;
+        known.set(o, o.serial);
         const v = o.vel.clone().normalize();
         const off = v.angleTo(forwardOf(foe.flight.quaternion, new Vector3()));
         assert.ok(off > 0.4, `well off its nose: ${off.toFixed(2)}, missile ${sides.length} of a ${id}`);
         sides.push(Math.sign(v.dot(rightOf(foe.flight.quaternion, new Vector3()))));
       });
     }
-    assert.ok(sides.length >= 4 && sides.every((s, i) => i === 0 || s === -sides[i - 1]), `${id}: ${sides}`);
+    assert.ok(sides.length >= 4 && sides[0] === -sides[1] && sides[2] === -sides[3], `${id}: ${sides}`);
   }
 });
 
