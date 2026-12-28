@@ -828,17 +828,19 @@ test('a jump trap is drawn, its joints on a machine that is no planned ship, fro
   }
 });
 
-test("between two armies a siege gun's and a flak tank's bursts, by the dozen, leave no ring; your own shell's still does", async () => {
+test("between two armies a siege gun's burst, the great moment, has its one ring; a flak tank's, by the dozen, has none; your own side's still do", async () => {
   const { warSim } = await import('./groundwarkit.js');
   const sim = warSim(), root = new THREE.Group(), actors = createActors(sim, root), rings = () => { let n = 0; root.traverse((m) => { if (m.name === 'ring' && m.visible) n++; }); return n; };
   frame(actors, DT);
   const { id } = sim.groundFight.armies[1].driven.list[0]?.ship ?? { id: 9999 }, pos = new THREE.Vector3(0, 500, 0);
   const burst = (kind, by) => { sim.drainEvents = () => [{ type: 'burst', kind, pos, radius: 20, by }]; frame(actors, DT); };
-  for (const kind of ['shell', 'flak']) burst(kind, id);
+  for (let k = 0; k < 3; k++) burst('flak', id);
   assert.equal(rings(), 0);
-  burst('shell', sim.player.id);
+  burst('shell', id);
   assert.equal(rings(), 1);
+  burst('shell', sim.player.id);
+  assert.equal(rings(), 2);
   sim.wing.push({ id: 8888 });
   burst('flak', 8888);
-  assert.equal(rings(), 2, "and a squadmate's");
+  assert.equal(rings(), 3, "and a squadmate's");
 });
