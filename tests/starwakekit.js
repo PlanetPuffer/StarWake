@@ -19,6 +19,8 @@ import { HEART } from '../src/sim/starwakecommunion.js';
 import { ROUNDS } from '../src/sim/starwakerounds.js';
 import { BURSTS, PLAIN } from '../src/sim/starwakestars.js';
 import { hullAvoidance } from '../src/sim/capital.js';
+import { JUMP } from '../src/sim/starwakejump.js';
+import { REMEMBERS, ROUND, STAIR } from '../src/sim/starwakejumpgreat.js';
 import { GAPS, NEEDLE } from '../src/sim/starwakewreck.js';
 import { LINES } from '../src/sim/starwakewindow.js';
 import { WARM } from '../src/sim/starwakewarm.js';
@@ -80,6 +82,42 @@ export const WINDOW_WAYS = {
 };
 
 const BREAK_FOR = 0.9, BREAK_BY = 1.25, FAR = 560, LEAVES = 0.35;
+
+/** The way out of each thing the Starwake does with the road inside the jump (starwakejumpgreat.js), a step at a time: `{ aimDir, boost }`, or null when they are out of it. */
+export const JUMP_WAYS = {
+  round(w, j, f) { // off the lanes near them, till the shots are by
+    const p = j.local(f.position, new Vector3()), v = f.velocity, off = new Vector3();
+    p.x += 0.25 * v.dot(j.side);
+    p.y += 0.25 * v.dot(j.up);
+    let near = Infinity;
+    for (const l of w.lanes) {
+      const till = l.from + ROUND.back + 0.6 - w.t, d = Math.hypot(p.x - l.x, p.y - l.y);
+      if (till < 0 || till > 2 || d > 34) continue;
+      near = Math.min(near, d);
+      off.x += (p.x - l.x) / Math.max(d, 1) ** 2;
+      off.y += (p.y - l.y) / Math.max(d, 1) ** 2;
+    }
+    return near < 17 ? across(j, off, f, 1.3) : null;
+  },
+  stair(w, j, f) { // round the middle as it turns, near it, on the side away from the light
+    const p = j.local(f.position, new Vector3()), a = w.stands(p.z + 60) ?? w.stands(p.z) ?? w.first;
+    if (w.t < STAIR.sets * 0.6) return null;
+    const to = new Vector3(32 * Math.cos(a + Math.PI), 32 * Math.sin(a + Math.PI), 0).sub(p.setZ(0));
+    return to.length() < 9 ? null : across(j, to, f, Math.min(1.6, to.length() / 22));
+  },
+  remembers(w, j, f) { // over its line or under it
+    const r = w.rents.find((o) => o.lies && o.passed === null);
+    if (!r) return null;
+    const p = j.local(f.position, new Vector3()), n = new Vector3(-Math.sin(r.angle), Math.cos(r.angle), 0), off = (p.x - r.x) * n.x + (p.y - r.y) * n.y, side = p.dot(n) * Math.sign(off || 1) > 85 ? -1 : 1; // (not into the wall)
+    return Math.abs(off) > REMEMBERS.thick / 2 + 12 ? null : { ...across(j, n.multiplyScalar(Math.sign(off || 1) * side), f, 2.2), boost: true };
+  },
+};
+/** Their nose turned `much` toward `off` (x and y across the road `j`), from the way of it they face. */
+function across(j, off, f, much) {
+  const to = new Vector3().addScaledVector(j.side, off.x).addScaledVector(j.up, off.y);
+  if (to.lengthSq() < 1e-9) to.copy(j.up);
+  return { aimDir: to.normalize().multiplyScalar(much).addScaledVector(j.way, forwardOf(f.quaternion, new Vector3()).dot(j.way) < 0 ? -1 : 1).normalize() };
+}
 
 /** The way out of the band of `trail` that `at` is in, across the way `fwd` it flies: off its nearest place, and from its very middle out, away from the other band. */
 export function outOfWake(trail, at, fwd, out) {
@@ -159,6 +197,19 @@ function hand(h, seed) {
     for (const cap of sim.solidHulls) hullAvoidance(sim.player, cap, SEES_HULL, 12, 1.6, along);
     if (along.lengthSq() > 0) c.aimDir = (c.aimDir ?? forwardOf(sim.player.flight.quaternion, new Vector3())).clone().add(along).normalize();
   }
+  /** Inside the jump: out of the way of what it does with the road, off the wall they are about to touch, and out of the dark behind. */
+  function onRoad({ jump, ways }, f, c) {
+    if (ways.busy && answers(`road ${ways.count}`, Math.sqrt(h.breaks))) {
+      const out = JUMP_WAYS[ways.mode](ways, jump, f);
+      if (out) Object.assign(c, { aimDir: out.aimDir, throttle: 1, boost: out.boost === true && c.boost !== undefined, fire: false });
+    }
+    jump.off(at_.copy(f.position).addScaledVector(f.velocity, SEES_HULL), off);
+    const over = off.length() - (JUMP.radius - 45);
+    if (over > 0) c.aimDir = (c.aimDir ?? forwardOf(f.quaternion, new Vector3())).clone().addScaledVector(off.normalize(), -1.5 * Math.min(1, over / 40)).normalize();
+    const z = jump.along(f.position);
+    if (z < -JUMP.back + 130) Object.assign(c, { throttle: 1, brake: false });
+    else if (Math.abs(z) < 120 && !c.boost) c.throttle = Math.max(-1, Math.min(1, 5 * (0.5 - f.throttle))); // else it holds its place, whatever a chase in open space would ask
+  }
   const many = { looked: 0, hits: 0 }, at_ = new Vector3(), sway = { one: (seed * 1.7) % 7, two: (seed * 2.9) % 7 };
   /** In Communion: they look at its heart as it opens, then about them till the one with a wake has been before them long enough, and shoot at that one, on no lock, until it is struck and has moved off. */
   function among(sim) {
@@ -204,6 +255,7 @@ function hand(h, seed) {
         if (up) Object.assign(c, { aimDir: up, throttle: 1, boost: true, fire: false });
         offPieces(sim, c);
       }
+      if (sim.starwake.jump) onRoad(sim.starwake, f, c);
       const s = sim.player.secondaries[sim.player.selected];
       if (s?.wasHeld && s.phase === 'idle') c.secondary = false; // a lock its pulse broke is begun again
       if (flares) { c.modules = [true]; flares = false; }
@@ -247,7 +299,8 @@ const _turned = new Quaternion();
 export const middle = (list, share = 0.5) => (list.length ? [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * share))] : 0);
 
 /** What of the Starwake's struck you, a step at a time: `before()`, then `after(events)` its name in LIKELY's order, by which of its shots near you are gone. */
-const LIKELY = ['the breath', 'a star', 'violet main', 'violet second', 'the violet light', 'its dash', 'the last pass', 'the window', 'arc burst', 'EMP', 'missile', 'lance', 'mortar', 'flak', 'mine', 'spores', 'main', 'its light', 'fire lines', 'wake', 'the cold'];
+const ROAD_NAMES = Object.freeze({ round: 'the long way round', stair: 'the stair', remembers: 'the road remembers' });
+const LIKELY = [...Object.values(ROAD_NAMES), 'the breath', 'a star', 'violet main', 'violet second', 'the violet light', 'its dash', 'the last pass', 'the window', 'arc burst', 'EMP', 'missile', 'lance', 'mortar', 'flak', 'mine', 'spores', 'main', 'its light', 'fire lines', 'wake', 'the cold'];
 const NAMES = Object.freeze({ dart: 'the breath', star: 'a star', shell: 'mortar', cloud: 'spores', glob: 'spores' });
 function blowsOn(sim) {
   const p = sim.player, star = sim.starwake, near = [], at = new Vector3();
@@ -259,7 +312,7 @@ function blowsOn(sim) {
       const seen = new Set(near.filter(([s, serial]) => !s.active || s.serial !== serial).map(([, , what]) => what));
       for (const ev of events) {
         if (ev.type === 'burst' && ev.kind === 'star') seen.add('a star');
-        if (ev.type === 'starwakeRam') seen.add(star.road.stars.kind === 'opens' ? 'the window' : star.road.again.mode === 'commits' ? 'the violet light' : star.great.pass === null ? 'its dash' : 'the last pass');
+        if (ev.type === 'starwakeRam') seen.add(star.ways?.busy ? ROAD_NAMES[star.ways.mode] : star.road.stars.kind === 'opens' ? 'the window' : star.road.again.mode === 'commits' ? 'the violet light' : star.great.pass === null ? 'its dash' : 'the last pass');
         if (ev.type === 'arcBurst') seen.add('arc burst');
         if (ev.type === 'emp' && ev.owner === 'enemy') seen.add('EMP');
         if (ev.type === 'beam' && ev.owner !== 'player') seen.add('lance');
@@ -288,9 +341,9 @@ function refusal(s, heat, spare) {
  * gone (each time it was off your screen, s), found (after each boost, how long till it is on it, s) }`.
  * communion (when each hit on the one with a wake came, s from when the many stood; none if it never came to that),
  * landed, refused (what your hits were worth, and what of that its hull did not take).
- * `invincible`: you cannot die, so every flight runs its `seconds`. `hull`: another hull for it, `[points, knee, free]`.
+ * `boosts`: false for one who never does. `invincible`: you cannot die, so every flight runs its `seconds`. `hull`: another hull for it, `[points, knee, free]`.
  */
-export function starwakeFight({ hands = 'average', seconds = 480, seed = 1, invincible = false, watch = null, hull = null, dark = false, ...of } = {}) {
+export function starwakeFight({ hands = 'average', seconds = 480, seed = 1, invincible = false, watch = null, hull = null, dark = false, boosts = true, ...of } = {}) {
   const sim = starwakeSim({ ...of, dark, seed }), p = sim.player, d = p.dmg, star = sim.starwake, foe = star.foe;
   const who = STAR_HANDS[hands] ? hand(STAR_HANDS[hands], seed) : OTHERS[hands](seed);
   sim.invincible = invincible;
@@ -298,7 +351,7 @@ export function starwakeFight({ hands = 'average', seconds = 480, seed = 1, invi
   const blows = blowsOn(sim), out = { by: {}, last: null, firing: 0, inReach: 0, hurting: 0, hard: 0, landed: 0, refused: 0, boosts: {}, boosted: 0, spent: 0, answers: star.answers.used, met: { main: [], second: [] }, changes: [], took: {}, communion: [], wake: 0, close: 0, seen: 0, hid: 0, sizes: [], offs: [], gone: [], found: [], twins: [] };
   let half = null, manyAt = null, i = 0, searing = false, away = 0, since = null;
   for (; i * DT < seconds && !sim.mission.done && p.alive; i++) {
-    const was = d.hull + d.shield, c = who.fly(sim), its = foe.dmg.hull, { heat, spare } = foe.dmg.staying;
+    const was = d.hull + d.shield, c = boosts ? who.fly(sim) : { ...who.fly(sim), boost: false }, its = foe.dmg.hull, { heat, spare } = foe.dmg.staying;
     blows.before();
     sim.step(DT, c);
     const events = sim.drainEvents(), lost = was - d.hull - d.shield;

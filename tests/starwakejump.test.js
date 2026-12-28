@@ -6,15 +6,16 @@ import { Vector3 } from 'three';
 import { forwardOf, rightOf } from '../src/sim/flight.js';
 import { IN, JUMP, OUT, STATIONS, WALL } from '../src/sim/starwakejump.js';
 import { TEAR, WRECK } from '../src/sim/starwakewreck.js';
+import { REMEMBERS, ROUND, STAIR } from '../src/sim/starwakejumpgreat.js';
 import { DT, controls } from './simkit.js';
-import { starwakeSim } from './starwakekit.js';
+import { JUMP_WAYS, starwakeSim } from './starwakekit.js';
 
 /** The duel begun in the jump, its guns and answers still, yours at `throttle`. */
 function inside({ ship = 'wayfarer', throttle = 0.5, ...of } = {}) {
   const sim = starwakeSim({ dark: false, jump: true, answers: [], ship, ...of }), star = sim.starwake;
   sim.step(DT, controls(sim));
   sim.player.flight.throttle = throttle;
-  star.great.nextAt = Infinity;
+  star.great.nextAt = star.ways.nextAt = Infinity;
   return { sim, star, jump: star.jump, you: sim.player, foe: star.foe };
 }
 /** `seconds` on, `fly(t)` its controls, its guns silent unless `fires`. */
@@ -166,4 +167,80 @@ test('a shot is gone at the wall, and its wake runs back with the road', () => {
   let behind = 0;
   for (let i = 0; i < trail.points; i++) if (trail.born[i] > -Infinity) behind = Math.min(behind, p.fromArray(trail.at, i * 6).sub(at.foe.flight.position).dot(at.jump.way));
   assert.ok(behind < -200, `its wake reaches ${behind.toFixed(0)}`);
+});
+
+/** `kind` of what it does with the road, begun 2 s in, you flying by `fly(ways, jump, f)`; what it cost you, in shares of a stock hull, and what was told. */
+function does(kind, fly = () => null, { ship = 'wayfarer', seed = 7, each = () => {} } = {}) {
+  const at = inside({ ship, seed }), { ways } = at.star, { dmg, flight } = at.you, told = [];
+  run(at, 2);
+  dmg.regenRate = 0;
+  const was = dmg.hull + dmg.shield, level = at.jump.way.clone();
+  at.star.wayBegins(kind);
+  for (let t = 0; ways.busy && t < 20; t += DT) {
+    told.push(...run(at, DT, () => { const out = fly(ways, at.jump, flight); return { aimDir: level, throttle: 5 * (0.5 - flight.throttle), ...(out && { ...out, throttle: 1 }) }; }).map((e) => ({ ...e, t })));
+    ways.nextAt = Infinity;
+    each(at, t);
+  }
+  assert.ok(!ways.busy, 'it ends');
+  return { ...at, cost: (was - dmg.hull - dmg.shield) / at.sim.tuning.playerHull, told };
+}
+const noBoost = (kind) => (w, j, f) => { const out = JUMP_WAYS[kind](w, j, f); return out && { aimDir: out.aimDir }; };
+
+for (const [kind, harm] of [['round', ROUND.harm], ['stair', STAIR.harm], ['remembers', REMEMBERS.harm]]) {
+  test(`${kind}: who flies on is struck, and every ship has a way out of it without its boost`, () => {
+    let struck = 0;
+    for (let seed = 1; seed <= 6; seed++) struck += Number(does(kind, undefined, { seed }).cost > harm - 0.02);
+    assert.ok(struck >= 5, `struck in ${struck} of 6`);
+    for (const ship of ['wayfarer', 'mattock', 'nightjar', 'tendership']) {
+      let cost = 0;
+      for (let seed = 1; seed <= 5; seed++) cost += does(kind, noBoost(kind), { ship, seed }).cost;
+      assert.ok(cost < 1.01 * harm, `${ship}: ${(100 * cost).toFixed(0)}% in five`); // (once in five at the most)
+    }
+  });
+}
+
+test('the long way round: six lanes 30 and more apart leave each their thread, and come back behind you when their time is up', () => {
+  let lanes = [];
+  const { told } = does('round', undefined, { each: ({ star }) => { if (star.ways.lanes.length > lanes.length) lanes = star.ways.lanes.map((l) => ({ ...l })); } });
+  assert.equal(lanes.length, ROUND.lanes * ROUND.volleys);
+  for (const a of lanes) for (const b of lanes) if (a !== b && a.volley === b.volley) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) >= 30);
+  const hit = told.find((e) => e.type === 'starwakeRam');
+  assert.ok(hit.t > ROUND.back && hit.t < ROUND.back + 1, `struck after ${hit.t.toFixed(1)} s`);
+});
+
+test('the winding stair is seen before it reaches you, it fires nothing else, and it turns a turn and a half', () => {
+  let laid = null, reached = null, turned = 0, was = null;
+  const { told } = does('stair', undefined, { each: (at, t) => {
+    const { ways } = at.star, z = at.jump.local(at.you.flight.position, new Vector3()).z;
+    if (ways.laying) laid ??= t;
+    const a = ways.stands(z);
+    if (a !== null) { reached ??= t; if (was !== null) turned += a - was; was = a; }
+    if (ways.laying && t > laid + 0.5) assert.ok(Math.abs(at.jump.off(at.foe.flight.position, new Vector3()) - STAIR.wall) < 12, 'at the wall');
+  } });
+  assert.ok(reached - laid >= 0.5, `${(reached - laid).toFixed(2)} s before`);
+  assert.ok(Math.abs(Math.abs(turned) / (2 * Math.PI) - STAIR.turns) < 0.1);
+  assert.ok(!told.some((e) => e.type === 'shot'));
+});
+
+test('the road remembers: two rents from two sides, each a line across your way before the shaft stands there', () => {
+  const rents = [], { told } = does('remembers', undefined, { each: ({ star }) => { for (const r of star.ways.rents) if (!rents.includes(r)) rents.push(r); } }), when = (what) => told.filter((e) => e.type === 'starwakeJump' && e.what === what).map((e) => e.t);
+  assert.equal(rents.length, REMEMBERS.lots);
+  assert.ok(Math.cos(rents[0].angle - rents[1].angle) < -0.5, 'from two sides');
+  assert.deepEqual([...rents.map((r) => r.boss)], [0, 1]);
+  const [tears, line, shaft] = ['tears', 'line', 'shaft'].map(when);
+  for (const k of [0, 1]) {
+    assert.ok(Math.abs(line[k] - tears[k] - REMEMBERS.opens) < 0.05 && Math.abs(shaft[k] - line[k] - REMEMBERS.warns) < 0.05);
+    assert.ok(told.filter((e) => e.type === 'starwakeRam')[k].t > shaft[k] + 0.4, 'the shaft stands before you come to it');
+  }
+});
+
+test('left alone it does all three, never the same twice running, and never two at once with a dash', () => {
+  const at = inside();
+  at.sim.invincible = true;
+  at.star.ways.nextAt = 3;
+  at.star.great.nextAt = 0;
+  const kinds = run(at, 90, () => { assert.ok(!(at.star.great.busy && at.star.ways.busy)); return {}; }, true).filter((e) => e.type === 'starwakeJump' && e.what === 'begins').map((e) => e.kind);
+  assert.ok(kinds.length >= 5, kinds.join(', '));
+  assert.equal(new Set(kinds).size, 3);
+  assert.ok(kinds.every((k, i) => k !== kinds[i - 1]));
 });

@@ -45,6 +45,9 @@ export function createJump(you, rng, io) {
     along: (p) => _v.copy(p).sub(at).dot(way),
     /** `p` off the tunnel's middle line, into `out`: how far. */
     off: (p, out) => { out.copy(p).sub(at); return out.addScaledVector(way, -out.dot(way)).length(); },
+    /** `p` in the road's own frame, into `out`: x to its side, y up, z along it; and back. */
+    local: (p, out) => { _v.copy(p).sub(at); return out.set(_v.dot(side), _v.dot(up), _v.dot(way)); },
+    world: (x, y, z, out) => out.copy(at).addScaledVector(side, x).addScaledVector(up, y).addScaledVector(way, z),
     /** Whether a ship may be at `p`: well inside the wall. */
     holds: (p) => j.off(p, _w) < WALL.keeps + 10,
     leave() { j.leaving = 0; },

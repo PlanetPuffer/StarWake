@@ -28,8 +28,8 @@ void main() {
   float away = 1.0 - smoothstep(1100.0, 2300.0, vAt.y), near = smoothstep(${(-JUMP.back - 170).toFixed(1)}, ${(-JUMP.back + 130).toFixed(1)}, vAt.y);
   vec3 violet = vec3(0.42, 0.2, 0.95), pale = vec3(0.74, 0.78, 1.0), tint = mix(pale, violet, step(0.56, v));
   float deep = 0.5 + 0.5 * sin(vAt.x * 37.7 + 2.0 * sin(vAt.x * 12.566 + uRan * 0.0006)), ring = exp(-28.0 * abs(fract((vAt.y + uRan) / 1070.0) - 0.5)); // broad dark bands along it, and a faint ring of light that runs by
-  vec3 wall = mix(vec3(0.010, 0.008, 0.036), vec3(0.05, 0.043, 0.125), deep) * (1.0 + 1.5 * ring);
-  vec3 c = wall * mix(0.25, 1.0, on) + tint * body * tail * (0.5 + 0.9 * exp(-t * 14.0)) * on * (1.0 + 2.2 * last) + tint * last * 0.12;
+  vec3 wall = mix(vec3(0.007, 0.006, 0.026), vec3(0.030, 0.026, 0.082), deep) * (1.0 + 1.5 * ring);
+  vec3 c = wall * mix(0.25, 1.0, on) + tint * body * tail * (0.36 + 0.42 * exp(-t * 14.0)) * on * (1.0 + 2.2 * last) + tint * last * 0.12;
   gl_FragColor = vec4(c * away * near * vEnd * uLit, 1.0);
 }`;
 

@@ -11,6 +11,7 @@ import { primaryShot, stepPrimary } from './guns.js';
 import { createStaying, stepStaying } from './staying.js';
 import { STAYS, blow, flow, inTrail, keep, newTrail, stepTrail } from './trail.js';
 import { JUMP, createJump } from './starwakejump.js';
+import { PACE, createJumpGreat } from './starwakejumpgreat.js';
 import { resetSecondary, spendCharge, stepSecondary } from './weapons.js';
 import { ANSWERS, ARC, BLINKS, CLAMP, CLOAKS, DRIVES, STRIKE, SURGE, createAnswers, stepAnswers } from './starwakeanswers.js';
 import { END, besideYou, createEnding, plateShare, stepEnding } from './starwakeending.js';
@@ -90,7 +91,7 @@ export function createStarwakeFight(sim, foe, io) {
   const to = new Vector3(), goal = new Vector3(), rel = new Vector3(), nose = new Vector3(), yours = new Vector3(), side = new Vector3(), up = new Vector3(), escape = new Vector3(), aim = new Vector3(), was = new Vector3(), mark = new Vector3();
   const controls = { pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false, aim: null, drift: null };
   const press = { held: false, target: you, candidates: [you], slow: sim.ship.lockSlow }, great = createGreat(), ending = createEnding(), road = createRounds(rng.fork('the end of the road'), io.before);
-  let changes = 0, wreck = null, jump = null; // (the first and second of its three places, each while it lasts: starwakewreck.js, starwakejump.js)
+  let changes = 0, wreck = null, jump = null, ways = null; // (the first and second of its three places, each while it lasts: starwakewreck.js, starwakejump.js; and what it does with that one's road)
   const gun = { main: null, second: null, next: null }, s = {
     outrun: false, change: 'none', t: 0, nextAt: CHANGE.every, hold: 0, trigger: 0, held: false,
     mode: 'fight', until: 0, sign: 1, shunned: 0, under: 0, lull: Infinity, leg: 'in', legT: 0, side: 1, high: 0.5, tailRest: 0, tailed: 0, arc: 0, reaches: 0, tow: 0, strain: 0, over: 0, surge: 0, cloaked: 0, burnt: 0, burn: 0, silenced: 0, falters: 0, emp: 0, lays: false, bucket: 0, bucketT: 0, emptied: false, past: false, dark: 0, sees: true, looks: 0, hints: 0, hintAt: Infinity, pressed: false, spent: false, inWake: false, wander: 0,
@@ -177,7 +178,7 @@ export function createStarwakeFight(sim, foe, io) {
     s.hold = Math.max(0, s.hold - dt);
     s.t += dt;
     if (s.change === 'none') {
-      if (m.elapsed < s.nextAt || s.cloaked > 0 || great.busy || road.quiet || road.warm.on || wreck?.quiet || wreck?.pulls || jump?.quiet) return;
+      if (m.elapsed < s.nextAt || s.cloaked > 0 || great.busy || road.quiet || road.warm.on || wreck?.quiet || wreck?.pulls || jump?.quiet || ways?.busy) return;
       s.change = 'comes';
       s.t = 0;
       pick();
@@ -347,7 +348,7 @@ export function createStarwakeFight(sim, foe, io) {
     emit({ type: 'starwakeCloak', id: foe.id, on: false, pos: f.position.clone() });
   }
   /** Whether it may fire on you now. */
-  const able = () => inFight() && !m.done && !great.busy && !road.quiet && !wreck?.quiet && !jump?.quiet && sees() && s.cloaked <= 0 && s.change === 'none' && m.elapsed >= FIRES;
+  const able = () => inFight() && !m.done && !great.busy && !road.quiet && !wreck?.quiet && !jump?.quiet && !ways?.winds && sees() && s.cloaked <= 0 && s.change === 'none' && m.elapsed >= FIRES;
   const at = (mode, lasts) => { s.mode = mode; s.until = sim.time + lasts; };
 
   /** Where it flies and why it boosts, this step: `goal` a direction, the throttle, and the reason, or null. */
@@ -356,6 +357,7 @@ export function createStarwakeFight(sim, foe, io) {
     if (great.busy && !you.alive) great.end(m.elapsed); // nobody is left to come at
     if (great.busy) return flyGreat(d, dt);
     if (wreck?.quiet) return flyPlace(d, dt);
+    if (ways?.winds) return wind(dt);
     if (road.communion.on) { // among the many, or drifting off
       controls.throttle = 0;
       controls.boost = controls.fire = false;
@@ -452,9 +454,32 @@ export function createStarwakeFight(sim, foe, io) {
   /** The jump a step on, and the way out of it. */
   function stepJump(dt) {
     jump.step(dt);
+    const was = ways.mode;
+    ways.step(dt);
+    if (was !== 'none' && !ways.busy) great.nextAt = Math.max(great.nextAt, m.elapsed + PACE.apart);
     if (jump.leaving === null) {
-      if (you.alive && share() <= JUMP.to && !great.busy && s.change === 'none') { hush(); jump.leave(); }
+      if (you.alive && share() <= JUMP.to && !great.busy && s.change === 'none') { hush(); ways.end(); jump.leave(); }
+      else if (inFight() && !jump.quiet && !great.busy && s.change === 'none' && s.hold === 0 && s.cloaked <= 0 && s.emp <= 0 && s.arc <= 0 && s.reaches <= 0 && s.tow <= 0 && m.elapsed >= great.restsTill && ways.due(jump.t)) wayBegins();
     } else if (jump.over && you.alive) out();
+  }
+  /** It begins `kind` of what it does with the road, or the next. */
+  function wayBegins(kind) {
+    ways.begin(kind);
+    if (!ways.winds) return;
+    if (gun.second) resetSecondary(arms.second[gun.second][0]);
+    foe.line = null;
+    foe.kit.glint = 0;
+    s.held = false;
+  }
+  /** As it winds the stair: round the wall ahead of you, its guns turned in. */
+  function wind(dt) {
+    ways.winding(slide).sub(f.position);
+    controls.fire = controls.boost = false;
+    controls.throttle = 1;
+    controls.drift = f.velocity.copy(slide).divideScalar(ways.laying ? dt : 0.25).clampLength(0, 1.6 * foe.params.boostSpeed);
+    jump.local(f.position, rel);
+    goal.copy(jump.side).multiplyScalar(-rel.x).addScaledVector(jump.up, -rel.y).normalize().addScaledVector(jump.way, 0.4).normalize();
+    steerTo(f, goal, UP, undefined, undefined, controls);
   }
   /** Nothing of its is in the air, nor under way. */
   function hush() {
@@ -537,11 +562,13 @@ export function createStarwakeFight(sim, foe, io) {
     s.past = true;
     before(110, 0.6 * foe.params.maxSpeed);
     jump = createJump(you, rng.fork('the jump'), { burn: io.burn, emit: (what, pos) => emit({ type: 'starwakeJump', what, id: foe.id, pos: pos.clone() }) });
+    ways = createJumpGreat(jump, you, rng.fork('the road'), { strikes, emit: (what, kind, k) => emit({ type: 'starwakeJump', what, kind, k, id: foe.id, pos: f.position.clone() }) });
+    great.nextAt = m.elapsed + PACE.first + 6;
     emit({ type: 'starwakeJump', what: 'in', id: foe.id, pos: f.position.clone() });
   }
   /** Where the road ends you are both thrown out, and it waits before you in the dark. */
   function out() {
-    jump = null;
+    jump = ways = null;
     before(300, foe.params.maxSpeed);
     turnIn(300);
     emit({ type: 'starwakeJump', what: 'out', id: foe.id, pos: f.position.clone() });
@@ -568,7 +595,7 @@ export function createStarwakeFight(sim, foe, io) {
   let store = 0; // of its boost, as its dash began
   /** It begins a great attack now, if it may: the last pass at the last of its hull, else the dash in its time, once it is before you, with nothing else under way. */
   function beginGreat() {
-    if (great.busy || road.quiet || !inFight() || wreck?.quiet || jump?.quiet) return;
+    if (great.busy || road.quiet || !inFight() || wreck?.quiet || jump?.quiet || ways?.busy) return;
     if (!wreck?.on && !jump && share() <= LAST.at + 1e-6 && road.communion.done) {
       if (road.busy) { road.again.over = true; return; } // what is in the air is flown to its end first
       if (s.cloaked > 0) uncloak();
@@ -898,6 +925,8 @@ export function createStarwakeFight(sim, foe, io) {
     get dark() { return Math.max(s.dark / COMES_TO, wreck?.on && wreck.leaving !== null ? 1 - (TEAR.through - wreck.leaving) / 0.6 : 0, 0); },
     get wreck() { return wreck?.on ? wreck : null; },
     get jump() { return jump; },
+    /** What it does with the jump's road (starwakejumpgreat.js), and one of them begun now. */
+    get ways() { return ways; }, wayBegins,
     /** Whether you are being drawn into the torn jump: nothing of the sector can hurt you. */
     get pulled() { return Boolean(wreck?.on) && wreck.leaving !== null && wreck.leaving >= TEAR.draws; },
     /** Whether the Gate is still to be fought: it is nowhere yet, and the duel begins once that stands broken open. */
@@ -947,7 +976,7 @@ export function createStarwakeFight(sim, foe, io) {
       if (great.busy) great.end(m.elapsed);
       great.lightOut();
       endRoad();
-      if (wreck?.on || jump) { wreck?.end(); wreck = jump = null; io.through(); s.past = true; } // (only the debug skip can end it in there)
+      if (wreck?.on || jump) { wreck?.end(); wreck = jump = ways = null; io.through(); s.past = true; } // (only the debug skip can end it in there)
       foe.lifts = 0;
       foe.shuts = share();
       s.falters = foe.stun = 0;
@@ -986,7 +1015,7 @@ export function createStarwakeFight(sim, foe, io) {
       if (m.elapsed >= SPEAKS) beginGreat();
       if (you.alive) stepChange(d, dt);
       if (you.alive && m.elapsed >= SPEAKS) {
-        const id = stepAnswers(answers, it, share(), s.cloaked > 0 || s.change === 'bare' || great.busy || road.holds || wreck?.quiet || jump?.quiet || m.elapsed < great.restsTill, dt, io.answers ?? (wreck?.on ? EARLY : null));
+        const id = stepAnswers(answers, it, share(), s.cloaked > 0 || s.change === 'bare' || great.busy || road.holds || wreck?.quiet || jump?.quiet || ways?.winds || m.elapsed < great.restsTill, dt, io.answers ?? (wreck?.on ? EARLY : null));
         if (id !== null) {
           once(id, ANSWER_NAMES[id]);
           if (id === 'cloak') emit({ type: 'starwakeCloak', id: foe.id, on: true, pos: f.position.clone() });
