@@ -21,13 +21,13 @@ import { WARM } from '../src/sim/starwakewarm.js';
 import { shooter } from './handskit.js';
 import { DT, controls } from './simkit.js';
 
-/** Its sector for `ship` with every track and item at `level`: `primary`, a `secondary` in each of its first racks, a `module`, an `ability` of its side's and what it carries. `answers`: the only ones it may give. */
-export function starwakeSim({ seed = 7, side = 'compact', ship = 'wayfarer', primary = 'pulse', secondary = 'seeker', level = 3, module = 'flares', ability = null, consumables = [], answers = null } = {}) {
+/** Its sector for `ship` with every track and item at `level`: `primary`, a `secondary` in each of its first racks, a `module`, an `ability` of its side's and what it carries. `answers`: the only ones it may give; `communed`: you have been through its Communion before. */
+export function starwakeSim({ seed = 7, side = 'compact', ship = 'wayfarer', primary = 'pulse', secondary = 'seeker', level = 3, module = 'flares', ability = null, consumables = [], answers = null, communed = false } = {}) {
   const run = { ...createRun(seed, [], ship, side, {}, 0, [], []), sector: 9, planet: false, twist: null, boss: null, capital: null, battle: null, territory: fillTerritory('open', side), mix: STARWAKE_MIX };
   const start = startingProgress(seed), racks = SHIPS[ship].slots.secondary[0], own = { tracks: Object.fromEntries(trackIds(ship).map((t) => [t, level])), secondarySlots: racks, moduleSlots: 1 };
   const options = sectorOptions(run);
   return createSim({
-    ...options, sector: { ...options.sector, starwakeAnswers: answers, consumables: consumables.map((id) => ({ id, count: 2 })) }, ship: shipStats({ ...start, side, ship, fleet: { ...start.fleet, [ship]: own } }),
+    ...options, sector: { ...options.sector, starwakeAnswers: answers, communed, consumables: consumables.map((id) => ({ id, count: 2 })) }, ship: shipStats({ ...start, side, ship, fleet: { ...start.fleet, [ship]: own } }),
     loadout: mergeLoadout({ primary: { id: primary, level }, shield: { id: 'standard', level }, secondaries: Array.from({ length: racks }, () => ({ id: secondary, level })), modules: [{ id: module, level }], abilities: { [side]: ability && { id: ability, level } } }),
   });
 }

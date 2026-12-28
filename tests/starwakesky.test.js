@@ -49,7 +49,7 @@ test('its light rises once and falls once, each over more than a second, and is 
 function flown(seconds, each = () => {}, turns = 0) {
   const sim = starwakeSim(), { communion: c } = sim.starwake.road, group = new THREE.Group(), camera = new THREE.PerspectiveCamera(70, 1.6, 0.5, 20000);
   const sky = createStarwakeSky(c, group), many = createStarwakeMany(sim, group, sky), you = new THREE.Vector3(), flight = { position: you, quaternion: new THREE.Quaternion(), velocity: new THREE.Vector3(0, 0, -60) };
-  const its = { position: new THREE.Vector3(0, 0, -200), quaternion: new THREE.Quaternion(), velocity: new THREE.Vector3() }, tell = { stands: (at) => its.position.copy(at), empties() {}, mends() {}, fires() {} };
+  const its = { position: new THREE.Vector3(0, 0, -200), quaternion: new THREE.Quaternion(), velocity: new THREE.Vector3() }, tell = { stands: (at) => its.position.copy(at), empties() {}, homes() {}, says() {}, mends() {}, fires() {} };
   const at = { sim, c, sky, many, you, its, flight };
   each(at, -1);
   c.begin();

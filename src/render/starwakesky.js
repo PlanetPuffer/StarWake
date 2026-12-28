@@ -2,7 +2,7 @@
 // the stars. Its folds go up and over you in great arches round the one great eye; they are dear, so they are worked out once, into a
 // cube map, in tiles as the sector loads, and one shader lights them, breathes, tears them and lets the light eat them. It
 // lies over the true sky, near enough to hide whatever stands far off, and is a draw only while there is something of it.
-// The eyes are one draw, at their places from the sector's start: until the sky opens each is a star among the others.
+// (small lights stand in rows in it: a third.) The eyes are one draw, at their places from the sector's start: until the sky opens each is a star among the others.
 import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
 import { COMMUNION, HEART, REACH, STRIP } from '../sim/starwakecommunion.js';
@@ -11,7 +11,7 @@ import { drawOnce } from './skybake.js';
 
 const FACE = 2048, CUT = [2, 4];          // the folds' map: a face's side in pixels, drawn in so many tiles each way…
 const FAR = 1250, EYES_AT = 1235, NEAR = 0.2;    // how far off the wall and the eyes are drawn: past any ship, before anything far; the wall so much nearer when it is but light
-const EYES = 1800;
+const EYES = 1800, ROWS = 26;
 const OUT = Object.freeze({ blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, premultipliedAlpha: true }); // laid over what is there by its own alpha, its light already in it
 
 const E = new THREE.Vector3().fromArray(HEART), EX = new THREE.Vector3(-E.z, 0, E.x).normalize(), EY = new THREE.Vector3().crossVectors(EX, E).negate();
@@ -78,7 +78,7 @@ const wallMaterial = (uniforms) => new THREE.ShaderMaterial({
   ...OUT, uniforms, transparent: true, side: THREE.BackSide, depthWrite: true,
   vertexShader: 'varying vec3 vD; void main() { vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader: /* glsl */ `
-uniform float uShown, uAir, uGreat, uMist, uEaten, uTime;
+uniform float uShown, uAir, uGreat, uMist, uBright, uEaten, uTime;
 uniform vec3 uToward;
 uniform sampler2D uSkin;
 varying vec3 vD;
@@ -87,7 +87,7 @@ ${TORN}
 void main() {
   vec3 d = normalize(vD);
   float near = max(0.0, dot(d, uToward)), s = torn(d);
-  vec3 lit = uMist > 0.0 ? mix(vec3(0.34, 0.215, 0.125), vec3(0.71, 0.565, 0.375), pow(max(0.0, near), 9.0)) * uMist * (0.35 + 0.65 * pow(max(0.0, near), 5.0)) * (1.0 + 0.09 * (sin(d.x * 4.1 + 2.0 * sin(d.y * 3.3 + uTime * 0.1)) + sin(d.z * 4.7 + 1.7 * sin(d.x * 3.1)))) : vec3(0.0);
+  vec3 lit = uMist > 0.0 ? mix(vec3(0.34, 0.215, 0.125), vec3(0.71, 0.565, 0.375), pow(max(0.0, near), 9.0)) * uMist * uBright * (0.35 + 0.65 * pow(max(0.0, near), 5.0)) * (1.0 + 0.09 * (sin(d.x * 4.1 + 2.0 * sin(d.y * 3.3 + uTime * 0.1)) + sin(d.z * 4.7 + 1.7 * sin(d.x * 3.1)))) : vec3(0.0);
   float left = 0.0;
   vec3 c = vec3(0.0);
   if (s <= 0.0 && uShown > 0.0 && uEaten < 1.0) {
@@ -124,7 +124,8 @@ attribute vec4 aOwn;   // its number, when in the wave it opens, how far it open
 attribute vec4 aHow;   // four more numbers of its own
 uniform float uV, uCalled, uAir, uPixel, uFleshy, uK;
 uniform vec2 uYou;
-varying vec2 vP, vLook;
+uniform vec3 uWink; // which of them is a hint of what they are: how far it has grown, how far shut
+varying vec2 vP, vLook, vWink;
 varying float vPx, vStar, vOpen;
 varying vec3 vD;
 flat varying vec4 vOwn;
@@ -146,12 +147,13 @@ void main() {
   vP = position.xy * reach / wide;
   vPx = uPixel / wide;
   vOwn = vec4(own, aHow.x, aPlace.w, great);
+  vWink = gl_InstanceID == int(uWink.x) ? uWink.yz : vec2(0.0);
   vD = d + (aEast * position.x + north * position.y) * reach + aEast * sin(uV * (0.5 + own) + own * 40.0) * stray + north * cos(uV * (0.4 + 0.8 * own) + own * 70.0) * stray;
   gl_Position = (uFleshy <= 0.0 && great > 0.5) || uK <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * modelViewMatrix * vec4(normalize(vD) * ${EYES_AT.toFixed(1)}, 1.0);
 }`,
   fragmentShader: /* glsl */ `
 uniform float uFleshy, uShown, uAir, uBeam, uEaten, uV, uK;
-varying vec2 vP, vLook;
+varying vec2 vP, vLook, vWink;
 varying float vPx, vStar, vOpen;
 varying vec3 vD;
 flat varying vec4 vOwn;
@@ -218,8 +220,9 @@ void main() {
     float slit = smoothstep(0.1, 0.7, fleshy) * (1.0 - open);
     vec2 w = (p - vec2((own - 0.5) * 0.5, mix(-0.02, 0.17, open)) * smoothstep(0.0, 0.1, uFleshy)) / px;
     w.x /= 1.0 + slit * 2.6;
+    w /= vec2(1.0 + 1.7 * vWink.x, (1.0 + 0.9 * vWink.x) * max(0.02, 1.0 - vWink.y)); // a hint: it swells, and shuts to a line, and to nothing
     float star = exp(-dot(w, w) / mix(0.9, 2.6, smoothstep(0.006, 0.03, vOwn.z))) * vStar * mix(1.0, 0.32, slit) * mix(1.0, 0.30, open);
-    c.rgb += mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.93, 0.85), fleshy) * star * mix(0.2, 1.3, pow(max(0.0, fract(own * 7.0)), 1.6));
+    c.rgb += mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.93, 0.85), fleshy) * star * mix(mix(0.2, 1.3, pow(max(0.0, fract(own * 7.0)), 1.6)), 1.5 * (1.0 - smoothstep(0.85, 1.0, vWink.y)), vWink.x);
   }
   if (c.a <= 0.0 && max(c.r, c.b) < 0.002) discard;
   float a = c.a;
@@ -253,12 +256,59 @@ function layEyes() {
   }
   return eyes.map((e, i) => ({ ...e, own: i === 0 ? 0.5 : rng.next(), how: [rng.next(), rng.next(), rng.next(), rng.next()] }));
 }
+/** The small lights in the walls, as in the great eye's heart: rows of them like a ship's windows, some dark, each row bending as the folds do. Every light's way, and a number of its own. */
+function layRows() {
+  const rng = createRng(83).fork('the small lights'), way = [], own = [], at = new THREE.Vector3(), east = new THREE.Vector3(), north = new THREE.Vector3(), p = new THREE.Vector3(), eyes = eyesNow().slice(1, 90), taken = [];
+  for (let tries = 0; tries < 400 && taken.length < ROWS; tries++) {
+    const y = rng.range(-0.8, 0.8), a = rng.range(0, 2 * Math.PI), q = Math.sqrt(1 - y * y);
+    at.set(Math.cos(a) * q, y, Math.sin(a) * q);
+    if (at.angleTo(E) < REACH * 1.9 || taken.some((o) => o.angleTo(at) < 0.5)) continue;
+    taken.push(at.clone());
+    north.crossVectors(E, at).normalize().applyAxisAngle(at, rng.range(-0.3, 0.3)); // (they run out from the great eye, down the folds)
+    east.crossVectors(north, at);
+    const lines = rng.int(2, 5), long = rng.int(14, 34), gap = rng.range(0.0085, 0.012), bend = rng.range(-1.2, 1.2);
+    for (let j = 0; j < lines; j++) for (let i = 0; i < long; i++) {
+      if (rng.chance(0.3)) continue;
+      const u = (i - long / 2) * gap;
+      p.copy(at).addScaledVector(east, u).addScaledVector(north, (j - lines / 2) * gap * 2.1 + bend * u * u).normalize();
+      if (eyes.some((o) => o.d.distanceTo(p) < o.r * 1.1)) continue;
+      way.push(...p.toArray());
+      own.push(rng.next());
+    }
+  }
+  return { way, own };
+}
+const rowsMaterial = (uniforms) => new THREE.ShaderMaterial({
+  uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  vertexShader: /* glsl */ `
+attribute float aOwn;
+uniform float uShown, uV, uEaten, uDot;
+uniform vec4 uStrip[2];
+uniform vec2 uOpen;
+varying vec3 vC;
+void main() {
+  float gone = max(uOpen.x * step(abs(dot(position, uStrip[0].xyz) - uStrip[0].w), ${(STRIP.wide * 1.25).toFixed(3)}), uOpen.y * step(abs(dot(position, uStrip[1].xyz) - uStrip[1].w), ${(STRIP.wide * 1.25).toFixed(3)}));
+  float lit = smoothstep(0.0, 1.0, (uV - 9.0 - 3.5 * aOwn) / 0.8) * uShown * (1.0 - uEaten) * (1.0 - gone) * (0.8 + 0.2 * sin(uV * 0.8 + aOwn * 40.0));
+  vC = mix(vec3(0.75, 0.20, 0.07), vec3(1.0, 0.58, 0.22), fract(aOwn * 13.0)) * lit * (0.35 + 0.75 * fract(aOwn * 57.0));
+  gl_PointSize = uDot * (0.8 + 0.5 * fract(aOwn * 91.0));
+  gl_Position = lit <= 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * modelViewMatrix * vec4(position * ${EYES_AT.toFixed(1)}, 1.0);
+}`,
+  fragmentShader: /* glsl */ `
+varying vec3 vC;
+void main() {
+  vec2 p = gl_PointCoord * 2.0 - 1.0;
+  gl_FragColor = vec4(vC * exp(-dot(p, p) * 3.2), 1.0);
+  ${COLOURS}
+}` });
 let laid = null;
 /** The eyes' places, the great one's first. */
 export const eyesNow = () => (laid ??= layEyes());
 
-/** What of the sky there is to see, by `c` (starwakecommunion.js): `{ shown, great, called (s since every eye was called, or -1), l (s of the light, or -1), beam, few (how far its beams have thinned to threads, once the light itself fills the sky), mist, eaten, dark (how dark a shape a ship is before it), wake (how much brighter than in the duel its wake is, which alone tells the real one) }`, into `out`. */
-export function lookOf(c, out) {
+/** The hint's star (s): it swells for `grows`, takes `shuts` to shut and as long to open from `opens`, and is as it was at `ends`. */
+const WINK = Object.freeze({ grows: 1, shuts: 1.1, opens: 2.7, ends: 5 });
+
+/** What of the sky there is to see, by `c` (starwakecommunion.js): `{ shown, great, called (s since every eye was called, or -1), l (s of the light, or -1), beam, few (how far its beams have thinned to threads, once the light itself fills the sky), mist, bright (how bright that is), eaten, dark (how dark a shape a ship is before it), wake (how much brighter than in the duel its wake is, which alone tells the real one) }`, into `out`. `less` of it (settings, "Strange sights"): the folds and their light alone, no eye and no beam. */
+export function lookOf(c, out, less = false) {
   const light = c.mode === 'light', l = light ? c.t - 1.5 : -1, over = c.mode === 'rests' || c.mode === 'none';
   out.shown = over ? 0 : smooth((c.v - SHOWS[0]) / SHOWS[1]);
   out.great = over ? 0 : smooth((c.v - GREAT[0]) / GREAT[1]);
@@ -269,6 +319,8 @@ export function lookOf(c, out) {
   out.eaten = smooth((l - 3.5) / 1.8);
   out.few = smooth((l - 2.4) / 2.2);
   out.dark = l < 0 ? 0 : 0.95 * smooth((l - 0.2) / 1.6) * (1 - smooth((l - 6) / 1.6));
+  out.bright = less ? 0.5 : 1;
+  if (less) out.great = out.beam = 0;
   out.wake = c.mode === 'many' ? 1 + 2 * smooth(c.t / 0.8) : 1;
   return out;
 }
@@ -295,12 +347,12 @@ function skinNow() {
   return skin;
 }
 
-/** Drawn in `group` for `c`: `bakes` its map's tiles, each `(renderer)` once before it is seen; `update(dt, camera, high)` each frame, `high` the picture's height in pixels; `covers` whether nothing of the true sky is seen; `dispose()`. */
+/** Drawn in `group` for `c`: `bakes` its map's tiles, each `(renderer)` once before it is seen; `update(dt, camera, high, less)` each frame, `high` the picture's height in pixels, `less` as lookOf's; `covers` whether nothing of the true sky is seen; `hint(camera)` one star shuts and opens; `dispose()`. */
 export function createStarwakeSky(c, group) {
   const map = new THREE.WebGLCubeRenderTarget(FACE, { depthBuffer: false }), strips = [new THREE.Vector4(1, 0, 0, 0), new THREE.Vector4(1, 0, 0, 0)], opens = new THREE.Vector2(), look = {};
   const shared = { uFolds: { value: map.texture }, uStrip: { value: strips }, uOpen: { value: opens }, uAir: { value: 0 }, uShown: { value: 0 } };
-  const w = { ...shared, uGreat: { value: 0 }, uMist: { value: 0 }, uEaten: { value: 0 }, uTime: { value: 0 }, uSkin: { value: skinNow() }, uToward: { value: new THREE.Vector3() } };
-  const e = { ...shared, uFleshy: { value: 0 }, uV: { value: 0 }, uCalled: { value: -1 }, uPixel: { value: 1e-3 }, uBeam: { value: 0 }, uEaten: { value: 0 }, uK: { value: 1 }, uYou: { value: new THREE.Vector2() } };
+  const w = { ...shared, uGreat: { value: 0 }, uMist: { value: 0 }, uBright: { value: 1 }, uEaten: { value: 0 }, uTime: { value: 0 }, uSkin: { value: skinNow() }, uToward: { value: new THREE.Vector3() } };
+  const e = { ...shared, uFleshy: { value: 0 }, uV: { value: 0 }, uCalled: { value: -1 }, uPixel: { value: 1e-3 }, uBeam: { value: 0 }, uEaten: { value: 0 }, uK: { value: 1 }, uYou: { value: new THREE.Vector2() }, uWink: { value: new THREE.Vector3(-1, 0, 0) } };
   const sphere = new THREE.SphereGeometry(FAR, 64, 32), wall = new THREE.Mesh(sphere, wallMaterial(w));
   const list = eyesNow(), quad = new THREE.InstancedBufferGeometry();
   quad.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
@@ -310,9 +362,13 @@ export function createStarwakeSky(c, group) {
     quad.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(list.flatMap(of)), size));
   }
   const eyes = new THREE.Mesh(quad, eyesMaterial(e)), you = new THREE.Vector2(), _v = new THREE.Vector3();
-  wall.frustumCulled = eyes.frustumCulled = wall.visible = false;
-  [wall.renderOrder, eyes.renderOrder] = [-2, -1]; // before anything else that is seen through
-  group.add(wall, eyes);
+  const rows = layRows(), dots = new THREE.BufferGeometry(), r = { uShown: shared.uShown, uStrip: shared.uStrip, uOpen: shared.uOpen, uV: { value: 0 }, uEaten: e.uEaten, uDot: { value: 3 } };
+  dots.setAttribute('position', new THREE.Float32BufferAttribute(rows.way, 3));
+  dots.setAttribute('aOwn', new THREE.Float32BufferAttribute(rows.own, 1));
+  const lights = new THREE.Points(dots, rowsMaterial(r));
+  wall.frustumCulled = eyes.frustumCulled = lights.frustumCulled = wall.visible = lights.visible = false;
+  [wall.renderOrder, eyes.renderOrder, lights.renderOrder] = [-2, -1, -1]; // before anything else that is seen through
+  group.add(wall, eyes, lights);
   const [ACROSS, UP] = CUT;
   // A step a frame: its memory; then a mere corner, for its shader is met in that frame; then the tiles.
   const bakes = [(renderer) => renderer.initRenderTarget(map), (renderer) => tile(renderer, 0, 0, 0, 4, 4)];
@@ -322,29 +378,49 @@ export function createStarwakeSky(c, group) {
     map.scissor.set(x * wide, y * high, wide, high);
     drawOnce(renderer, map, FOLDS, { uFace: face, uSide: FACE }, face);
   }
+  let winks = -1; // s since the hint began, below 0 none
   let gone = 1; // (cut short, it is let go of over half a second)
   return {
-    wall, eyes, bakes, look, strips: shared,
+    wall, eyes, lights, bakes, look, strips: shared,
     get covers() { return c.v > COMMUNION.shuts && look.l < 3 && opens.x === 0 && wall.visible; },
-    update(dt, camera, high) {
+    /** A hint, in the rounds before: a star before you, not at the very middle, shuts slowly and opens again. */
+    hint(camera) {
+      camera.getWorldDirection(_v);
+      let best = Infinity;
+      list.forEach(({ d }, i) => { const off = i === 0 ? Infinity : Math.abs(d.angleTo(_v) - 0.24); if (off < best) { best = off; e.uWink.value.set(i, 0, 0); } });
+      winks = 0;
+    },
+    update(dt, camera, high, less = false) {
+      if (winks >= 0) {
+        winks += dt;
+        const { grows, shuts, opens, ends } = WINK, k = smooth(winks / grows) * (1 - smooth((winks - opens - shuts) / (ends - opens - shuts)));
+        e.uWink.value.y = k;
+        e.uWink.value.z = smooth((winks - grows) / shuts) * (1 - smooth((winks - opens) / shuts));
+        if (winks > ends) winks = -1;
+      }
       const was = look.shown ?? 0, on = c.mode !== 'none';
       gone = on ? 0 : Math.min(1, gone + dt / 0.5);
-      if (on) lookOf(c, look);
-      else if (gone >= 1 || was === 0) lookOf(c, look);
-      const k = on ? 1 : 1 - gone, fleshy = look.shown * (1 - look.eaten) * k;
+      if (on || gone >= 1 || was === 0) lookOf(c, look, less);
+      const k = on ? 1 : 1 - gone, fleshy = less ? 0 : look.shown * (1 - look.eaten) * k;
       wall.visible = look.shown * k > 0 || look.mist * k > 0;
       wall.material.depthWrite = look.shown > 0.4 && look.l < 3;
       wall.scale.setScalar(look.l < 3 ? 1 : NEAR); // the light lies before the nearest planet, and writes no depth
       wall.position.copy(camera.position);
       eyes.position.copy(camera.position);
+      lights.position.copy(camera.position);
+      lights.visible = c.v > 9 && shared.uShown.value > 0 && look.eaten < 1;
+      r.uV.value = c.v;
+      r.uDot.value = Math.max(2.5, high / 330);
       opens.set(...[0, 1].map((i) => (c.strips[i] ? smooth((c.v - c.strips[i].at) / STRIP.opens) : 0)));
       c.strips.forEach(({ way, off }, i) => strips[i].set(way.x, way.y, way.z, off));
       shared.uShown.value = look.shown * k;
-      shared.uAir.value = 0.5 - 0.5 * Math.cos((c.v / BREATH) * 2 * Math.PI);
+      shared.uAir.value = look.air = 0.5 - 0.5 * Math.cos((c.v / BREATH) * 2 * Math.PI);
       w.uGreat.value = look.great;
       w.uMist.value = look.mist * k;
+      w.uBright.value = look.bright;
       w.uEaten.value = e.uEaten.value = look.eaten;
-      w.uTime.value = e.uV.value = on || fleshy > 0 ? c.v : 0;
+      w.uTime.value = on || fleshy > 0 ? c.v : 0;
+      e.uV.value = less ? 0 : w.uTime.value; // (then they are stars, and stay so)
       camera.getWorldDirection(_v);
       w.uToward.value.copy(_v);
       e.uFleshy.value = fleshy;
@@ -356,8 +432,8 @@ export function createStarwakeSky(c, group) {
       e.uYou.value.copy(you);
     },
     dispose() {
-      group.remove(wall, eyes);
-      for (const mesh of [wall, eyes]) { mesh.geometry.dispose(); mesh.material.dispose(); }
+      group.remove(wall, eyes, lights);
+      for (const mesh of [wall, eyes, lights]) { mesh.geometry.dispose(); mesh.material.dispose(); }
       map.dispose();
     },
   };

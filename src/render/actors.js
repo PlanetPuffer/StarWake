@@ -537,6 +537,7 @@ export function* buildActors(sim, root, shade = null) {
     easeLevels(jets.levels, jets.targets, dt);
     thrusters.add(mesh, ship.plan.thrusters, jets.levels, ship.id, time, ship.violet ? VIOLET_JETS : undefined);
   }
+  let breath = 1;
   /**
    * Ship `entry`'s engine flames this frame (see flames.js): their length from its speed and how it changed over the
    * sim's last step `stepDt` long, each against its own flight numbers as they stand, eased over the frame's `dt`.
@@ -551,7 +552,7 @@ export function* buildActors(sim, root, shade = null) {
     // Both ease, so a knock flashes neither the flame nor its glow.
     entry.flame = entry.flame === undefined ? target : easeFlame(entry.flame, target, dt);
     entry.steady = entry.steady === undefined ? steady : easeFlame(entry.steady, steady, dt);
-    const dim = ship.dim ? DIM : 1; // the Starwake's, its boost spent
+    const dim = (ship.dim ? DIM : 1) * (ship === sim.player ? breath : 1); // the Starwake's, its boost spent
     mesh.userData.setEngines(entry.flame * dim, entry.steady * dim);
   }
 
@@ -1218,6 +1219,8 @@ export function* buildActors(sim, root, shade = null) {
     struck: wreckage.struck,
     /** Where ship `id` is drawn, or null. */
     endOf,
+    /** Your own engines' light taken up or down by `k` (Communion's breath). */
+    breathe(k) { breath = k; },
     soloPlayer() {
       const yours = yourOwn();
       for (const child of group.children) child.visible = yours.includes(child);

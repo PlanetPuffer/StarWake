@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { forwardOf } from '../src/sim/flight.js';
-import { COMMUNION, HEART, REACH, STRIP } from '../src/sim/starwakecommunion.js';
+import { COMMUNION, FRIENDS, HEART, HINTS, LINES, REACH, STRIP } from '../src/sim/starwakecommunion.js';
 import { inTrail } from '../src/sim/trail.js';
 import { DT, controls } from './simkit.js';
 import { starwakeSim } from './starwakekit.js';
@@ -212,4 +212,45 @@ test('its light hides the sky it brings back: the same sun and planets, everybod
     assert.ok(seenAt(at).distanceTo(from) < 12, `${seenAt(at).distanceTo(from)}`);
     assert.ok(foe.alive);
   }
+});
+
+test('its three lines are said in the comms, the second by your own ship, however soon you strike it', () => {
+  for (const soon of [false, true]) {
+    const at = opened({ seed: 4 }), { c, star } = at, said = [], note = (evs) => said.push(...evs.filter((e) => e.type === 'callout' && LINES.some(({ text }) => text === e.text)).map((e) => [e.text, e.name, e.foe]));
+    on(at, 14, () => c.mode === 'many', {}, note);
+    assert.deepEqual(said.map(([text]) => text), [LINES[0].text]);
+    if (soon) for (let k = 0; k < 3; k++) { on(at, 1.6, () => false, {}, note); star.struck(10); }
+    on(at, 14, () => false, {}, note);
+    assert.deepEqual(said.map(([text]) => text), LINES.map((l) => l.text));
+    assert.equal(said[1][1], 'Wayfarer');
+    assert.ok(said.every(([, , foe]) => foe !== true), 'by friends');
+    assert.ok(FRIENDS.includes(said[0][1]) && FRIENDS.includes(said[2][1]));
+  }
+});
+
+test('two hints: a star shuts in the first round, and in the second somebody who is not there speaks', () => {
+  const sim = starwakeSim({ answers: [] }), { foe } = sim.starwake, at = { sim }, got = [];
+  sim.invincible = true;
+  const note = (evs) => got.push(...evs.filter((e) => e.type === 'starwakeHint' || (e.type === 'callout' && e.text === HINTS.text)).map((e) => e.type));
+  on(at, 5);
+  foe.dmg.hull = 0.48 * foe.dmg.hullMax;
+  on(at, 40, () => got.length > 0, {}, note);
+  assert.deepEqual(got, ['starwakeHint']);
+  foe.dmg.hull = 0.39 * foe.dmg.hullMax;
+  on(at, 40, () => got.length > 1, {}, note);
+  assert.deepEqual(got, ['starwakeHint', 'callout']);
+  on(at, 25, () => false, {}, note);
+  assert.equal(got.length, 2, 'each once');
+});
+
+test('who has been through it before is taken in within 6 s, by the same steps, and the rest is as it was', () => {
+  const at = opened({ communed: true }), { c, foe, you } = at;
+  let shut = null;
+  const t = on(at, 14, () => c.mode === 'many', {}, () => { if (at.star.emptied) shut ??= c.v; });
+  assert.ok(Math.abs(t - COMMUNION.again) < 0.1, `${t} s`);
+  assert.ok(Math.abs(shut - COMMUNION.shuts) < 0.1);
+  assert.ok(foe.flight.position.distanceTo(you.flight.position) < 260);
+  const v = c.v;
+  on(at, 2);
+  assert.ok(Math.abs(c.v - v - 2) < 0.05, 'at its own pace again');
 });

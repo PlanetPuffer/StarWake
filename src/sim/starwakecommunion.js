@@ -8,7 +8,7 @@ import { Vector3 } from 'three';
 import { leadTarget } from './ai.js';
 
 /**
- * The sky opens for `turn` s, and `shuts` s in, its folds hide all that was there. Then the many stand, for `lasts` s at the most or until the `hits`rd hit, no two within `apart` s. Meanwhile it mends `mends` of its hull a second, to `most` and no further.
+ * The sky opens for `turn` s (the same in `again` for whoever has seen it before), and `shuts` s in, its folds hide all that was there. Then the many stand, for `lasts` s at the most or until the `hits`rd hit, no two within `apart` s. Meanwhile it mends `mends` of its hull a second, to `most` and no further.
  * It keeps between `near` and `far` of you, drifting to the heart at `drift`, swaying `sways` (aside, up); struck, it goes `aside` of a turn round you, at up to `speed`.
  * Every `fires` s it fires `shots`, `gap` s apart, at `shot` a second. Then the light, for `light` s, and `rests` s in which it fires nothing yet; `homes` s into it, at its height, when it hides everything, you are both back where the sky shut, under the sun and the planets that were there.
  */
@@ -16,7 +16,7 @@ export const COMMUNION = Object.freeze({
   turn: 13, shuts: 6.2, hits: 3, apart: 1.5, lasts: 40, mends: 0.01, most: 0.32,
   near: 55, far: 150, drift: 14, sways: Object.freeze([34, 15]), aside: 1.15, speed: 190,
   fires: 6, first: 3, shots: 5, gap: 0.16, shot: 190,
-  light: 9.2, homes: 6.7, rests: 2,
+  again: 6, light: 9.2, homes: 6.7, rests: 2,
 });
 /** The way to the great eye, the one place in the sky with no star in it, and how far it reaches (radians). */
 export const HEART = Object.freeze(new Vector3(0.05, 0.13, -1).normalize().toArray()), REACH = 0.33;
@@ -24,18 +24,28 @@ export const HEART = Object.freeze(new Vector3(0.05, 0.13, -1).normalize().toArr
 export const STRIP = Object.freeze({ wide: 0.17, clear: 0.62, apart: 0.35, opens: 1.3 });
 /** How far off you it is let go to in the turn, and how soon (s). */
 const LEAVES = Object.freeze({ far: 900, over: 9 });
+/** Whom your radar shows about you, though nobody is there. */
+export const FRIENDS = Object.freeze(['PATIENCE', 'WREN', 'HOME', 'ASH', 'MARGIT', 'ODELL', 'IONA', 'KEPT']);
+/** What is said, by whom of them (null: your own ship): the first `at` so many s since the sky began to open, the others so many into the many, or by the hit it says. */
+export const LINES = Object.freeze([
+  Object.freeze({ text: 'It is like being held.', by: 'WREN', mode: 'turn', at: 10.4, hit: 0 }),
+  Object.freeze({ text: 'Everybody is here.', by: null, mode: 'many', at: 1.2, hit: 1 }),
+  Object.freeze({ text: 'I kept your place.', by: 'HOME', mode: 'many', at: 7, hit: 2 }),
+]);
+/** The hints before it, so long after the breath that opens rounds 1 and 2: a star that shuts and opens again, and `text` by somebody who is not there. */
+export const HINTS = Object.freeze({ after: 11, text: 'Right beside you.', by: 'WREN' });
 
 const heart = new Vector3().fromArray(HEART), _d = new Vector3(), _v = new Vector3(), _w = new Vector3(), _side = new Vector3(), _up = new Vector3(), UP = new Vector3(0, 1, 0);
 
 /**
  * `{ mode ('none', 'turn', 'many', 'light', 'rests'), t (s in it), v (s since the sky began to open), hits, strips }`; a strip is all of the sky within STRIP.wide of `off` along `way` (a great circle, moved off along its axis), torn since `v` was `at`.
- * `done`: it has been. `on` while any of it is; `begin(you)`, `struck()` a hit on it, `end()`.
+ * `done`: it has been. `on` while any of it is; `begin(before)`, `before` for whoever has seen it, `struck()` a hit on it, `end()`.
  */
 export function createCommunion(rng) {
   const s = {
-    mode: 'none', t: 0, v: 0, hits: 0, strips: [], done: false, place: new Vector3(), lastHit: -Infinity, side: 1, salvo: 0, fireAt: 0,
+    mode: 'none', t: 0, v: 0, hits: 0, strips: [], said: 0, pace: 1, done: false, place: new Vector3(), lastHit: -Infinity, side: 1, salvo: 0, fireAt: 0,
     get on() { return s.mode !== 'none'; },
-    begin() { Object.assign(s, { mode: 'turn', t: 0, v: 0, hits: 0, strips: [], done: true, lastHit: -Infinity, side: rng.chance(0.5) ? 1 : -1 }); },
+    begin(before = false) { Object.assign(s, { mode: 'turn', t: 0, v: 0, hits: 0, strips: [], said: 0, pace: before ? COMMUNION.turn / COMMUNION.again : 1, done: true, lastHit: -Infinity, side: rng.chance(0.5) ? 1 : -1 }); },
     end() { s.mode = 'none'; },
     /** The strip a hit on what is seen along `d` tears: through there, but clear of the heart and of the other. */
     tears(d) {
@@ -59,14 +69,16 @@ export function createCommunion(rng) {
       }
       return true;
     },
-    /** `flight` its own, `you` yours; `tell` `{ stands(at) it is put there, empties(), homes() that sky is back, mends(share), fires(pos, vel) }`. */
+    /** `flight` its own, `you` yours; `tell` `{ stands(at) it is put there, empties(), homes() that sky is back, says(line) one of LINES, mends(share), fires(pos, vel) }`. */
     step(dt, flight, you, tell) {
       if (s.mode === 'none') return;
       const was = s.v, wasT = s.t;
       s.t += dt;
-      s.v += dt;
+      s.v += s.mode === 'turn' ? s.pace * dt : dt;
+      const line = LINES[s.said];
+      if (line && ((s.mode === line.mode && (line.mode === 'turn' ? s.v : s.t) >= line.at) || (line.hit > 0 && s.hits >= line.hit))) { s.said++; tell.says(line); }
       if (was < COMMUNION.shuts && s.v >= COMMUNION.shuts) tell.empties();
-      if (s.mode === 'turn' && s.t >= COMMUNION.turn) { // before you, a little aside: the first look finds the wake
+      if (s.mode === 'turn' && s.v >= COMMUNION.turn) { // before you, a little aside: the first look finds the wake
         go('many');
         s.fireAt = COMMUNION.first;
         _d.set(0.62 * s.side, 0.16, -1).normalize().applyQuaternion(you.quaternion);
@@ -104,10 +116,10 @@ export function createCommunion(rng) {
         nose.copy(_d).addScaledVector(heart, 6).normalize();
         drift.add(_d);
       } else { // its engines out, it slides away to the heart
-        const u = Math.min(1, s.t / LEAVES.over);
+        const u = s.mode === 'turn' ? Math.min(1, s.v / LEAVES.over) : 1;
         nose.copy(you.position).sub(flight.position).normalize();
         _d.copy(heart).multiplyScalar((s.mode === 'turn' ? LEAVES.far * u * u : 0) + COMMUNION.far).add(you.position).sub(flight.position);
-        drift.copy(_d).multiplyScalar(0.8).clampLength(0, s.mode === 'turn' ? 60 + 260 * u : 45).add(you.velocity);
+        drift.copy(_d).multiplyScalar(0.8).clampLength(0, s.mode === 'turn' ? (60 + 260 * u) * s.pace : 45).add(you.velocity);
       }
     },
     /** Whether the way `d` is in a strip that is torn. */

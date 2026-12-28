@@ -29,7 +29,7 @@ const AGAIN_FROM = 2, HELD = 2, OTHERS = ['plain', 'bursts', 'charges', 'dash', 
 /**
  * `{ round (-1 before the first), now (the attack under way, or null), breath, stars, warm, again, communion, twin (your violet self while it flies, or null) }`. `step(dt, share, may)`: `share` of its hull left, `may` whether one may begin; what begins, or null: 'breath', a constellation's kind, 'dash', 'warm', 'again' or 'communion'.
  */
-export function createRounds(rng) {
+export function createRounds(rng, before = false) {
   const breath = createBreath(), stars = createStars(), warm = createWarmth(), again = createAgain(), communion = createCommunion(rng.fork('communion')), swaps = rng.chance(0.5); // (A and B change places in some fights)
   let next = 0, rests = 0, extra = [], waited = 0, began = false, last = null; // (the last begun but for a breath)
   const named = (what) => (swaps && what === 'bursts' ? 'charges' : swaps && what === 'charges' ? 'bursts' : what);
@@ -55,7 +55,7 @@ export function createRounds(rng) {
         if (s.round === LAST) stars.begin('plain', turnOf(), you);
       } else if (what === 'warm') warm.begin();
       else if (what === 'again') again.begin();
-      else if (what === 'communion') communion.begin();
+      else if (what === 'communion') communion.begin(before);
       else if (what !== 'dash') stars.begin(what, turnOf(), you);
     },
     /** `dashes`: whether a dash is under way. */

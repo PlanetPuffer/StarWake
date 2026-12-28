@@ -58,6 +58,7 @@ import { createSmokeView } from './smoke.js';
 import { createStarwakeLights } from './starwakelights.js';
 import { createStarwakeMany } from './starwakemany.js';
 import { createStarwakeRoad } from './starwakeroad.js';
+import { createStarwakePlates } from './starwakeplates.js';
 import { createStarwakeSky } from './starwakesky.js';
 import { STAYS } from '../sim/trail.js';
 import { createTrailView } from './trail.js';
@@ -203,7 +204,8 @@ export function* buildView(sim, gfx, base = null) {
     yield WAIT;
   }
   if (itsSky) world.sinks();
-  const itsMany = itsSky && createStarwakeMany(sim, root, itsSky);
+  const itsMany = itsSky && createStarwakeMany(sim, root, itsSky), itsPlates = itsSky && createStarwakePlates(root);
+  itsPlates?.ready(actors.meshOf(sim.player));
   const itsWake = sim.starwake ? createTrailView(root, ITS_WAKE) : null; // the Starwake's you fight (starwakefight.js)
   const drawWake = (alpha) => {
     if (sim.trail) (wake ??= createTrailView(root)).update(sim, actors.meshOf(sim.player), alpha, gfx.quality, slid);
@@ -291,6 +293,7 @@ export function* buildView(sim, gfx, base = null) {
       case 'gateOpen':
         gate.show(sim.gate, time);
         break;
+      case 'starwakeHint': itsSky.hint(camera); break;
       case 'closeCall': closeRoll.kick(ev.side); break;
       case 'pickup': {
         const p = actors.meshOf(sim.player);
@@ -372,8 +375,10 @@ export function* buildView(sim, gfx, base = null) {
     itsLights?.update(dt);
     itsRoad?.update(dt, poseOf(sim.player).position, poseOf(sim.starwake.foe).position, gfx.renderer.domElement.height, sim.starwake.road.twin?.alive ? poseOf(sim.starwake.road.twin) : null);
     if (itsSky) {
-      itsSky.update(dt, camera, gfx.renderer.domElement.height);
+      itsSky.update(dt, camera, gfx.renderer.domElement.height, gfx.lessStrange);
       itsMany.update(dt, poseOf(sim.player).position, camera);
+      itsPlates.update(p, sim.starwake.road.communion, itsSky.look, camera, gfx.lessStrange);
+      actors.breathe(1 + (0.75 * itsSky.look.air - 0.35) * itsSky.look.shown);
       world.hide(itsSky.covers, sim.starwake.emptied);
       world.dim(itsSky.look.dark);
     }
@@ -551,6 +556,7 @@ export function* buildView(sim, gfx, base = null) {
       itsRoad?.dispose();
       for (const f of forgetSky) f();
       itsMany?.dispose();
+      itsPlates?.dispose();
       itsSky?.dispose();
       burners?.dispose();
       walker?.dispose();

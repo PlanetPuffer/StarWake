@@ -3,7 +3,6 @@
 // and answers you (starwakeanswers.js), and its wake, which burns. The world steps it, and does with your own weapon
 // code what it asks for. So far in open dark, behind a debug key; its great attacks are in starwakegreat.js, its ending in starwakeending.js.
 import { Vector3 } from 'three';
-import { SHIPS } from './progress.js';
 import { ITEMS, SECONDARY_IDS, PRIMARY_IDS, statsFor } from './arsenal.js';
 import { leadTarget } from './ai.js';
 import { forwardOf, rightOf, steerTo, throttleFor, upOf } from './flight.js';
@@ -16,9 +15,10 @@ import { END, besideYou, createEnding, plateShare, stepEnding } from './starwake
 import { DASH, LAST, LIGHT, createGreat } from './starwakegreat.js';
 import { AGAIN } from './starwakeagain.js';
 import { BREATH } from './starwakebreath.js';
-import { COMMUNION } from './starwakecommunion.js';
+import { COMMUNION, HINTS } from './starwakecommunion.js';
 import { WARM } from './starwakewarm.js';
 import { STARS } from './starwakestars.js';
+import { SHIPS } from './progress.js';
 import { createRounds } from './starwakerounds.js';
 import { REFILL, createDrive, stepDrive } from './starwakeboost.js';
 import { MAIN, SECOND, armoury, createHabits, noteHabits, shown, takeNext } from './starwakeguns.js';
@@ -80,11 +80,11 @@ export function createStarwakeFight(sim, foe, io) {
   const lostIn = new Float64Array(BUCKETS), said = new Set();
   const to = new Vector3(), goal = new Vector3(), rel = new Vector3(), nose = new Vector3(), yours = new Vector3(), side = new Vector3(), up = new Vector3(), escape = new Vector3(), aim = new Vector3(), was = new Vector3(), mark = new Vector3();
   const controls = { pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false, aim: null, drift: null };
-  const press = { held: false, target: you, candidates: [you], slow: sim.ship.lockSlow }, great = createGreat(), ending = createEnding(), road = createRounds(rng.fork('the end of the road'));
+  const press = { held: false, target: you, candidates: [you], slow: sim.ship.lockSlow }, great = createGreat(), ending = createEnding(), road = createRounds(rng.fork('the end of the road'), io.before);
   let changes = 0;
   const gun = { main: null, second: null, next: null }, s = {
     outrun: false, change: 'none', t: 0, nextAt: CHANGE.every, hold: 0, trigger: 0, held: false,
-    mode: 'fight', until: 0, sign: 1, shunned: 0, under: 0, lull: Infinity, leg: 'in', legT: 0, side: 1, high: 0.5, tailRest: 0, tailed: 0, arc: 0, reaches: 0, tow: 0, strain: 0, over: 0, surge: 0, cloaked: 0, burnt: 0, burn: 0, silenced: 0, falters: 0, emp: 0, lays: false, bucket: 0, bucketT: 0, emptied: false, pressed: false, spent: false, inWake: false, wander: 0,
+    mode: 'fight', until: 0, sign: 1, shunned: 0, under: 0, lull: Infinity, leg: 'in', legT: 0, side: 1, high: 0.5, tailRest: 0, tailed: 0, arc: 0, reaches: 0, tow: 0, strain: 0, over: 0, surge: 0, cloaked: 0, burnt: 0, burn: 0, silenced: 0, falters: 0, emp: 0, lays: false, bucket: 0, bucketT: 0, emptied: false, hints: 0, hintAt: Infinity, pressed: false, spent: false, inWake: false, wander: 0,
   };
   const OVERDRIVE = { id: 'overdrive', stats: statsFor('overdrive', PILOT.kit.level), active: 0, cooldown: Infinity }; // (as a kit's module: the world runs it down and its fins glow)
   const phases = [0, 1, 2, 3].map(() => rng.range(0, 2 * Math.PI));
@@ -518,6 +518,7 @@ export function createStarwakeFight(sim, foe, io) {
       emit({ type: 'starwakeAgain', id: road.twin.id, what: 'stands', pos: road.again.position.clone() });
     },
   };
+  const communes = (what) => emit({ type: 'starwakeCommunion', what, before: io.before === true });
   let dark = null; // your violet self while the sky is open: it goes dark, and is back as hurt as it was
   const opened = {
     stands(at) {
@@ -526,6 +527,7 @@ export function createStarwakeFight(sim, foe, io) {
       trail.broken = true; // (nothing joins where it was to where it stands)
     },
     mends: (part) => { const { hull, hullMax } = foe.dmg; if (share() > LAST.at + 1e-6) foe.dmg.hull = Math.max(hull, Math.min(COMMUNION.most * hullMax, hull + part * hullMax)); },
+    says: ({ text, by }) => emit({ type: 'callout', what: STARWAKE, name: by ?? SHIPS[sim.ship.id].name, text }),
     empties() { s.emptied = true; io.empties(); },
     homes() { if (s.emptied) io.returns(); s.emptied = false; },
     fires: (pos, vel) => io.dart(pos, vel, SHOT_LIFE, null),
@@ -557,7 +559,8 @@ export function createStarwakeFight(sim, foe, io) {
       if (!trail.stays) keep(trail, sim.time); // it no longer fades
       once('road', ROAD_SAYS);
       if (began === 'warm') warmWay.copy(there.right).multiplyScalar(s.sign).addScaledVector(yours, 0.6).normalize();
-      if (began === 'communion') openSky();
+      if (began === 'communion') { openSky(); communes('opens'); }
+      if (began === 'breath' && road.round === s.hints && s.hints < 2) s.hintAt = m.elapsed + HINTS.after;
       if (began !== 'dash') {
         if (gun.second) resetSecondary(arms.second[gun.second][0]);
         foe.line = null;
@@ -569,8 +572,14 @@ export function createStarwakeFight(sim, foe, io) {
     road.stars.step(dt, f, you.flight, you.hitRadius ?? you.radius, seen, figures);
     road.warm.step(dt, rel.copy(you.flight.position).sub(f.position).length(), seen, io.burn);
     road.again.step(dt, you.flight, you.hitRadius ?? you.radius, seen, returns);
+    if (m.elapsed >= s.hintAt && !road.communion.on) {
+      if (s.hints++ === 0) emit({ type: 'starwakeHint' });
+      else emit({ type: 'callout', what: STARWAKE, name: HINTS.by, text: HINTS.text });
+      s.hintAt = Infinity;
+    }
     const { communion } = road, was = communion.mode;
     communion.step(dt, f, you.flight, opened);
+    if (was !== communion.mode) communes(communion.mode);
     if (was === 'many' && communion.mode === 'light') blow(trail, sim.time, 0);
     if (was === 'rests' && !communion.on) closeSky();
     if (road.twin && !road.twin.alive) falter();
@@ -728,7 +737,10 @@ export function createStarwakeFight(sim, foe, io) {
     /** It has lost `hull`, to a `shot` or to what burns on it. */
     struck(hull, shot = true) {
       lostIn[s.bucket] += hull;
-      if (shot) { s.lull = 0; road.communion.struck(f.position, you.flight); }
+      if (shot) {
+        s.lull = 0;
+        if (road.communion.struck(f.position, you.flight)) communes(road.communion.mode === 'light' ? 'light' : 'tears');
+      }
       holds();
     },
     /** A shot of its main gun has hurt you: the acid sprayer's goes on burning. */

@@ -390,7 +390,8 @@ const runShip = (r) => ({ loadout: armedLoadout(progress, r.loadouts[r.ship] ?? 
  * `walker` puts that great walker on it, and `airfield` an airfield (debug).
  */
 function sectorSim(r, { biome, walker, airfield } = {}) {
-  return createSim({ tuning, ...runShip(r), ...sectorOptions(r, { biome, walker, airfield }) });
+  const options = sectorOptions(r, { biome, walker, airfield });
+  return createSim({ tuning, ...runShip(r), ...options, sector: { ...options.sector, communed: storage.get('communed', false) === true } }); // (who has been through Communion once is taken in sooner)
 }
 
 /** Build the run's current sector and show it at once. */
@@ -559,6 +560,7 @@ function route(ev, cleared, arrivals) {
     case 'standoffLost': audio.lost(); audio.tell(LANE_TIME, { level: 1 }); break; // the peace is gone, and two seconds till the shells
     case 'standoffWon': case 'guardFree': audio.mend(); break;
     case 'thornWind': audio.thornsLit(heard(ev.pos, TELL)); break; // the living hull on him lights to throw its thorns
+    case 'starwakeCommunion': if (ev.what === 'many') storage.set('communed', true); break; // (its sounds are their own: see the frame's)
     case 'starwakeBoost': if (ev.on) audio.boost(true, heard(ev.pos, FULL)); break; // the Starwake you fight (starwakefight.js)
     case 'starwakeSpent': if (ev.spent) audio.boostBroken(heard(ev.pos, FULL)); break;
     case 'starwakeStops': audio.boostBroken(heard(ev.pos, FULL)); break;
@@ -1548,6 +1550,13 @@ function redrawIfStill() {
   if (mode !== 'playing' && mode !== 'takeoff') view?.redraw();
 }
 
+/** "Strange sights", full or less, on every screen it changes. */
+function showStrange() {
+  gfx.lessStrange = storage.get('strange', 'full') === 'less';
+  hud.setStrange(gfx.lessStrange);
+  screens.setStrange(gfx.lessStrange);
+}
+
 /** The player's volume as the sliders, M or the corner button now have it (see volume.js), kept. */
 function setVolume(next) {
   audio.setVolume(next);
@@ -2046,6 +2055,11 @@ const screens = createScreens(document.getElementById('screen'), {
     storage.set('frameRate', frameRate);
     screens.setFrameRate(frameRate);
   },
+  onStrange() {
+    storage.set('strange', gfx.lessStrange ? 'full' : 'less');
+    showStrange();
+    redrawIfStill();
+  },
   onLoadout: openLoadout,
   onEndRun: () => (takeoff && !visit ? turnBack() : finishRun()),
   onContinue: () => leaveRunOver('shop'),
@@ -2200,6 +2214,7 @@ function openLoadout() {
 }
 screens.setQuality(gfx.quality);
 screens.setFrameRate(frameRate);
+showStrange();
 const soundToggle = createSoundToggle(document.getElementById('btn-sound'), toggleSound);
 const soundSliders = createSoundSliders(document.getElementById('volume'), (which, to) => {
   setVolume(moved(audio.volume, which, to));
