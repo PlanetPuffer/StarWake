@@ -1,5 +1,5 @@
 // The Gate (docs/superpowers/specs/2026-12-27-starwake-boss-design.md, "Built"): its rig, its five stages and the changes between, the
-// hole through it, what is shot off it and grows back, its mending and how it flies. Its attacks are not built.
+// hole through it, what is shot off it and grows back, its mending and how it flies. Its attacks are gateattacks.test.js's.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';

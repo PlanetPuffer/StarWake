@@ -292,7 +292,7 @@ whole. Each tool's own header says more.
 - `npm run film -- sky-fortress <out folder>`, `npm run shot -- fort --gpu` (BIOMES=city,lava,gas) and `npm run round -- docs/mockups/sky-fortress/fort.js <out>`: the sky fortress of both navies, whole, at work,
   hurt and breaking up, 40 s. No sector has it yet: Tab+PgUp over a planet stands it.
 - `npm run film -- gas-giant <out folder>`: over the gas giant's sea of cloud, between its works, at boost, into the cloud and out, 46 s.
-- `npm run film -- gate-attacks <out folder>`: the Gate's first seven attacks from the pilot's seat, each its sign, its fire and the way out of it.
+- `npm run film -- gate-attacks <out folder>`: the Gate's first seven attacks, each from aside with what is safe marked, then from the pilot's seat, and a hit, 52 s.
 - `npm run film -- last-boss <out folder>`: the Gate, the story's last boss: its five shapes, the changes between them at twice their speed, the wall and both barrels, 34 s. `npm run shot -- last-boss --gpu --sheet`: each stage
   as its design is drawn, its gaps closing, far off, and its great fires.
 - `npm run film -- rival-cruisers <out folder>`: a navy's cruiser at the head of a wave, the Bombard then the Vigil, 56 s (each alone: `bombard-wave`, `vigil-wave`).

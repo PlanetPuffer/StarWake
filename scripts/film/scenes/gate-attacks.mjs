@@ -71,7 +71,7 @@ const SAFE = {
     const w = wallAt(t, _out), a = FIRE.wall.open, on = (r, d) => [r * Math.cos(w.open + d), r * Math.sin(w.open + d), -w.ahead];
     return { line: [on(80, 0), ...Array.from({ length: 9 }, (_, k) => on(w.wide, (k / 4 - 1) * a)), on(80, 0)], at: on(0.6 * w.wide, 0) };
   },
-  pinwheel(t, p) { const z = -act.side * 210; return { line: ringOf(150, z, p.x, p.y), at: [p.x, p.y, z] }; },
+  pinwheel(t, p) { const z = -act.side * 320; return { line: ringOf(190, z, p.x, p.y), at: [p.x, p.y, z] }; },
   lid(t, p) { const z = -act.fire.deep - 110; return { line: ringOf(420, z), at: [p.x, p.y, z] }; },
   hollow(t, p) { barrelMid(-p.z, t, _mid); return { line: ringOf(250, p.z, ..._mid), at: [..._mid, p.z] }; },
   filled(t, p) {
@@ -134,13 +134,13 @@ const WALL = 'THE WALL: a wall of fire, one slice of it open. Be in the slice', 
 export const SCENES = {
   wall: aside('wall', 1, WALL, 2.2, [[900, 650, -1900], [0, 0, -420]], { later: FIRE.wall.warns - 0.2 }),
   wallseat: seat('wall', 1, WALL, 3.6, { later: 0.5, lean: 1.2 }),
-  pinwheel: aside('pinwheel', 1, PINWHEEL, 2.4, () => [[0, 2300, -1150 * act.side], [0, 200, 0], [0, 0, -act.side]], { later: 2.4 }),
+  pinwheel: aside('pinwheel', 1, PINWHEEL, 2.6, () => [[0, 2250, -800 * act.side], [0, 200, 0], [0, 0, -act.side]], { later: 1.7 }),
   pinwheelseat: seat('pinwheel', 1, PINWHEEL, 3.8, { later: 1.4, from: 0.1, till: 2.6, ease: 2 }),
   lid: aside('lid', 1, LID, 2.6, [[2150, 0, -1350], [0, 0, -560], [0, 0, 1]], { far: 720, later: 3.4 }),
   lidseat: seat('lid', 1, LID, 3.6, { far: 720, from: 0.2, later: 2.4, till: 3.6, boost: true, ease: 2 }),
   hollow: aside('barrel', 2, HOLLOW, 2.2, [[-700, 480, -2900], [0, 0, -700]], { form: 'hollow', later: 2.1, from: 0.1 }),
   hollowseat: seat('barrel', 2, HOLLOW, 3.6, { form: 'hollow', later: 1.2, from: 0.1, lean: 0.9 }),
-  filled: aside('barrel', 2, FILLED, 2.2, [[900, 700, -2700], [0, 0, -700]], { form: 'filled', later: 3.8, from: 0.9, till: 3.7, boost: true, faces: barrel }),
+  filled: aside('barrel', 2, FILLED, 2.8, [[1000, 600, -2100], [0, 0, -650]], { form: 'filled', later: 2.7 }),
   filledseat: seat('barrel', 2, FILLED, 3.8, { form: 'filled', from: 0.9, later: 2, till: 3.6, boost: true, faces: barrel, ease: 2 }),
   door: aside('door', 2, DOOR, 2.4, [[1300, 700, -1500], [0, 0, -500]], { far: 1000, later: 1.4 }),
   doorseat: seat('door', 2, '', 3.6, { far: 1000, later: 0.3, lean: 1.2 }), // (the HUD says it here)
