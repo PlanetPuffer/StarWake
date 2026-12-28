@@ -125,12 +125,12 @@ const WANT_UP = Object.freeze({ charging: 0.25, dropship: 0.5, gun: 0.8, cruiser
 const HIGH_UP = 700; // units over the way down: where one who is out of it all is kept
 const AIR_OVER = 90; // units over the planet's surface they turn up at
 const DOWN = 260;    // …and with a foe lower than this over it they dive at it from above and climb out again, as at what is on the ground
-const CIRCLE = Object.freeze({ within: 260, off: 9, most: 4, out: 2.5 }); // a near foe that keeps so many degrees off their nose for `most` s they leave be for `out` s, flying straight on, and come at anew (as handskit.js's hunters do)
+const CIRCLE = Object.freeze({ within: 260, off: 4, most: 4, out: 5, far: 480 }); // a near foe whose lead keeps so many degrees off their nose for `most` s they leave be, boosting straight on for `out` s or till it is `far` off, and come at anew
 /** The controls of a shooting hand in the fight over your base: it goes for the dropships, the cruiser's gun as it charges, the cruiser and whoever flies near, breaks off and comes round, and jinks as `defender` does. */
 export function skyDefender({ wander, lag, cone, reach }, seed) {
   const rng = createRng(seed).fork('base hands'), phase = [0, 1, 2, 3].map(() => rng.range(0, 2 * Math.PI)), middle = new Vector3(...PLANET.middle);
   const want = new Vector3(), aim = new Vector3(), rel = new Vector3(), side = new Vector3(), over = new Vector3(), nose = new Vector3(), out = new Vector3(), clean = new Vector3(), square = new Vector3();
-  let foe = null, away = 0, circled = 0, started = false, jink = 0;
+  let foe = null, away = 0, circled = 0, round = false, started = false, jink = 0;
   return (sim) => {
     const p = sim.player, f = p.flight, t = sim.time, fight = sim.baseFight, c = fight.cruiser, gun = c?.alive ? errandGun(c) : null, dist = (e) => e.flight.position.distanceTo(f.position);
     const worth = (e) => dist(e) * (e === gun ? (c.volley ? WANT_UP.charging : WANT_UP.gun) : e.ofLanding ? WANT_UP.dropship : e.mount ? WANT_UP.cruiser : dist(e) < NEAR ? WANT_UP.near : WANT_UP.flier);
@@ -140,8 +140,6 @@ export function skyDefender({ wander, lag, cone, reach }, seed) {
     if (foe) {
       const low = foe.flight.position.distanceTo(middle) < PLANET.radius + DOWN, pass = foe.mount ? SHIP : low ? GROUND : AIR;
       d = dist(foe);
-      const behind = forwardOf(f.quaternion, nose).angleTo(rel.copy(foe.flight.position).sub(f.position)) > CIRCLE.off * DEG;
-      circled = !away && d < CIRCLE.within && behind ? circled + DT : 0;
       if (d < pass.off * (reach < 450 ? SHORT : 1) && rel.copy(foe.flight.position).sub(f.position).normalize().dot(f.velocity) - rel.dot(foe.flight.velocity) > CLOSING) {
         if (!away) out.copy(f.velocity).normalize().addScaledVector(square.set(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)), foe.mount ? 1.3 : 0.7).normalize();
         away ||= pass.most;
@@ -149,12 +147,14 @@ export function skyDefender({ wander, lag, cone, reach }, seed) {
       }
       if (circled > CIRCLE.most) {
         out.copy(f.velocity).normalize();
-        [away, circled] = [CIRCLE.out, 0];
+        [away, circled, round] = [CIRCLE.out, 0, true];
       }
-      away = d > Math.max(pass.from, CIRCLE.within) ? 0 : Math.max(0, away - DT);
+      away = d > (round ? CIRCLE.far : Math.max(pass.from, CIRCLE.within)) ? 0 : Math.max(0, away - DT);
+      if (!away) round = false;
       if (p.hasLead && p.target === foe) want.copy(p.lead);
       else if (!leadTarget(f.position, foe.flight.position, rel.copy(foe.flight.velocity).sub(f.velocity), TUNING_DEFAULTS.boltSpeed, want)) want.copy(foe.flight.position);
       want.sub(f.position).normalize();
+      circled = !away && d < CIRCLE.within && forwardOf(f.quaternion, nose).angleTo(want) > CIRCLE.off * DEG ? circled + DT : 0;
     } else want.copy(fight.way).multiplyScalar(300).sub(f.position).normalize();
     if (away) want.copy(out);
     if (jink <= -HOLDS && p.dmg.shield <= 0 && t - sim.hurtYou.at < STRUCK) {
@@ -179,7 +179,7 @@ export function skyDefender({ wander, lag, cone, reach }, seed) {
     aim.lerp(want, 1 - Math.exp(-DT / lag)).normalize();
     const off = forwardOf(f.quaternion, nose).angleTo(clean), s = p.secondaries[p.selected], on = foe && !away && jink <= 0 && d < reach;
     return controls(sim, {
-      aimDir: aim.clone(), aimUp: UP, throttle: 1, brake: Boolean(on && d < EASE.within && off < cone * DEG && f.velocity.length() > EASE.to), boost: jink > 0 || (foe !== null && d > Math.min(700, reach)),
+      aimDir: aim.clone(), aimUp: UP, throttle: 1, brake: Boolean(on && d < EASE.within && off < cone * DEG && f.velocity.length() > EASE.to), boost: jink > 0 || (away > 0 && round) || (foe !== null && d > Math.min(700, reach)),
       fire: Boolean(on && off < cone * DEG), secondary: Boolean(on && s?.phase !== 'locked'),
     });
   };
