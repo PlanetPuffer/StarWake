@@ -163,9 +163,11 @@ bubbles (Storm Fort), acid and eggs (Ovarch), drones (Swarm), missile doors (Ars
 
 *(Owner, of its abilities)* "Leave cloak in. Make sure the starwake does the proper attack whenever an ability is used. I.e cloak whenever it takes a large amt of damage or phase blink whenever it see us trying to hurt it. Flares whenever we use missile. Obviously with countdowns on each of the ability so it can't spam any of them or spam abilities as a whole."
 
+*(Owner, of something beyond an attack)* "For the starwake fight, maybe add something that is considered 精神污染 level. Tie in with bloom. What do you think? Something otherworldly." Of the idea, as told to them: "Show me a video of communion." Of its film: "Yes looks good. Maybe when the vision is torn away, every eye shines a bright light beam through the user ship, then fade into the real sky."
+
 **The owner's:** harder; all your weapons by turns; not like Hale; the three places; the ghost; more ways to attack. **Settled with them:** a place for each of its three rules; both its weapons swap about every 15 s;
-by its hull, never by the clock; the jump once, then many rounds at the end of the road; the constellation's three new ends; you, again, in three chases and then made real; your abilities, each an answer to something you do; attacks from its own story; your wing sits it out; lost, you start the boss again from its beginning; it thinks it is saving you, so no taunts and few words; the ending as written.
-**Everything else here is a proposal**, and every number a first value to measure. Films: `npm run round -- docs/mockups/starwake-duel/duel.js <out> --film` (the ghost, the wreck, the jump), `end.js` for the end of the road and the dash (42 s), `rounds.js` for its rounds, `story.js` for the attack from its story; and `npm run film -- docs/mockups/starwake-duel/guns.mjs <out>` for its guns and abilities, in the real game.
+by its hull, never by the clock; the jump once, then many rounds at the end of the road; the constellation's three new ends; you, again, in three chases and then made real; your abilities, each an answer to something you do; attacks from its own story; Communion, and the light it ends in; your wing sits it out; lost, you start the boss again from its beginning; it thinks it is saving you, so no taunts and few words; the ending as written.
+**Everything else here is a proposal**, and every number a first value to measure. Films: `npm run round -- docs/mockups/starwake-duel/duel.js <out> --film` (the ghost, the wreck, the jump), `end.js` for the end of the road and the dash (42 s), `rounds.js` for its rounds, `story.js` for the attack from its story, `communion.js` for Communion (54 s); and `npm run film -- docs/mockups/starwake-duel/guns.mjs <out>` for its guns and abilities, in the real game.
 *Where this section and "The fight in short", "Its five stages" or "How hard" give different figures for the duel, this one holds.*
 
 **What makes it no pilot's duel.** A named pilot has one gun, one trick and open space. This has your whole armoury, three places, and a wake that is its needle, its stair and its pen: what it does is written in the sky and stays.
@@ -205,6 +207,7 @@ The whole list, and where each stands. One plain picture, one sign, one way out 
 | 3 | **The constellation**, four ends | It leaves bright stars as it flies, and lines join them. Then the figure does one of four things: below | The stars themselves say which, 1.7 s; the lines white and broken, 0.65 s | One for each end: below | Eight or ten stars, gaps of 110 and more |
 | 3 | **You, again** | A ship of violet light slides off *you* and hunts you down your own trail, three times. After the third it is a real ship: below | It is seen to leave you and run back, 0.8 s; behind you your trail turns violet as far as it has come | Break hard as it closes: it is too quick to follow, and flies wide. Later, shoot the ship | Once in the fight |
 | 3 | **Stay warm** (great) | The cold closes in from everywhere, a glittering white frost. Only about the ship itself is it warm, a great pool of gold that moves with it; and there its guns are. It is the one attack you must fly *to* | The frost gathers far off, all round, and closes over 4 s | Into the gold, and fight it there, close | 7 s of cold; the pool 120 each way at first, 150 if that is too hard; it flies at 45 a second meanwhile; outside, 4% of your hull a second, and frost on the glass; it fires at half its pace |
+| 3 | **Communion** (great) | The black sky was never sky: you have been inside the Bloom all along, and its stars are eyes. It takes you in, gently: below | The stars go out of step; then a few of them blink | Hit the real ship three times; it is the one that leaves a wake | Once in the fight, some 15 s and until the third hit. No harm but its rare shots |
 | 3, last | **The last pass** (great) | The dash, learnt all fight, three times running, each faster, its plates open for good. First alone; then a ghost of the pass before flies beside it; then two, one on each side. *"Are you warm?"* | The light at its engines, and it stands head on, 0.9, 0.7, 0.5 s; the ghosts are white, and there before it moves | Either side; then the side with no ghost; then up or down | 207, 260 and 320 a second; 35% each, a ghost 18%. Once, at 4% of its hull, which holds there until the third has gone by. Then its engines go out |
 
 **At once:** never more than two of these in the air, never two that come from behind, and nothing new within a second of a great one. The violet ship counts as one. Nothing hostile is blue, but for the fire of guns that are blue in your own hands; its trail is seen to burn whoever crosses it, you or the violet ship. It aims its guns between them. Two in a place alternate, never the same twice running.
@@ -225,7 +228,7 @@ The whole list, and where each stands. One plain picture, one sign, one way out 
 | | **Stay warm:** the cold closes in | To it, into the gold |
 | **3** (32 to 23%) | **Breath: a shell that breathes,** in, out, in, and then goes | Wait for the third. Then go |
 | | **You, again:** the violet you hunts you down your trail, three times. Then it is real | Break hard as it closes. Then shoot it down: the Starwake falters, 3 s |
-| | *Room for one thing not of this world, some 15 s: another design* | |
+| | **Communion:** the sky opens its eyes, and you are taken in | Find the one with a wake. Hit it three times |
 | **4** (23 to 14%) | **Breath: two shells that breathe,** one in as the other goes out | The near one first. Then turn again |
 | | **Constellation B: it charges,** the stars tear loose and come | Turn across each, or shoot it |
 | | **The dash,** its trail of four rounds all about you | Aside, and not into the trail |
@@ -267,6 +270,36 @@ Their fire has its rules in the game (`organfront.js`, `maelstromfight.js`, `dre
 
 - **Stay warm,** from "Keep them warm". *Strong:* all else here says "get out"; this says "come". It gives a pilot who hangs far off a reason to close, and a short gun its best moment. *Its danger:* a circle that closes is known from other games, so it must look like frost and warmth, with no line drawn round it. It is bright all through, nothing goes dark. A stock ship 350 off is in the warmth before the cold has shut.
 - *Left out for these:* a lamp it leaves on for you, which mended while you stayed. It was "Stay warm", smaller.
+
+### Communion
+
+*(The idea was offered and the owner said yes to it, with the light at its end. All the rest is a proposal.)* 精神污染 is contamination of the mind: dread that comes of being wanted, not hunted. It is no attack to the ship, it is a welcome: slow, vast, tender and wrong. It comes once, in round 3, when the violet you is gone; nothing else is in the air, and the rounds wait for it.
+
+| When | What happens |
+|---|---|
+| Rounds 1 and 2 | **Two hints.** One star shuts slowly and opens again. A wingman says "Right beside you." in the comms, and the radar shows nobody |
+| 0 to 3 s | The Starwake stops firing, its engines go out and it drifts back. The stars go out of step, each by itself; a third of them blink |
+| 3 to 9 s | The dark behind them comes up as folds, in great arches that go up and over you. Each star is the wet line of a closed lid. They open in a wave, look elsewhere first, and then, a little late, at you |
+| 9 to 13 s | The one great place with no star in it opens too, as wide as a moon close by. Its heart is a dark well of small lights, thousands: everybody it took in. The same lights stand in rows in the walls, like a ship's windows. All of it breathes, once in 6 s |
+| 11 to 15 s | **Your display takes up its words.** HULL 71 becomes WARM 71, SHIELD becomes HELD, BOOST becomes KEPT, its name becomes your own ship's. Friendly dots fill the radar, with names. Your engine's light takes up the breath. The Bloom's plates come in over your wings from the tips, to the glass, a few small lights among them |
+| 13 s on | Dozens of the Starwake stand round you, all drifting one slow way, to the great eye. **One leaves a wake** |
+| The first two hits | Each tears a strip away, its last strands stretching and snapping; behind it the true dark and true stars. The copies in it are gone too, and some of the words and names go back |
+| **The third hit** | **The light** *(the owner's)*. The tearing stops for a breath. Every eye still there turns to you at once, wide open, the greatest last. Then from each a clean beam goes straight through your ship and out on the other side: a star, with you at its heart. It holds 1.5 s, grows until it has eaten the wall, and thins into the real sky, a star where each eye was. The plates burn off in it, and the ship is yours again |
+
+**The way out.** The wake alone tells the real one: no mark, colour or name does. Any gun's hit counts, and a missile's, which must be flown without a lock. Shots go through the others, and a wrong guess costs nothing. After each hit it moves off behind the others, but its wake never fades here: follow it to its bright end. It fires one slow pass every 6 s, by the real one alone, so its shots tell too.
+Nobody can be shut in: left alone, it ends by itself after 40 s, in the same light. But the Starwake mends 1% a second while it holds you, to 32% and no further, so sitting it out never pays.
+
+**The light harms nobody,** neither you nor it *(the coordinating session's ruling, a proposal)*. Pale gold to white, the Bloom's green only at each eye: nothing like the Maelstrom's violet lines. It rises once and falls once, each over more than a second; the screen is never wholly white, and your ship stays a dark shape in it. The real Starwake fires nothing until 2 s after the sky is back.
+
+**Its words** *(proposals)*. The last pass and the ending keep theirs, so it says others from the same story: **"It is like being held."** ("He says it was like being held"); **"Everybody is here."** (it answers the ship's own "Where is everybody?"); **"I kept your place."** ("I have kept a place for everybody"). The first and last are spoken by names on the radar, the second by the display itself.
+
+**Its sounds: it does not work without them.** The films have none. The voices of the last watch, of the wingman who is not there and of many more, low, from all sides, saying names; one held breath under it all, 6 s, which your engine takes up; your guns dull until the first strip tears; at the third hit silence, then one chord as the beams come, gone with the light. The voices are the game's own way of speaking, slowed and laid over each other.
+
+**Never:** controls turned round, a false figure, fast flashing, a turning view, going dark (the Ghost's), a face, a wound, a jump. *(Your own guns still fire at their pace: no flash at the muzzle here, or it lights the whole picture seven times a second, as the first film did.)*
+
+**Toned down:** one switch, "Strange sights: full, less". With **less** the folds and the small lights come, but the stars stay stars; no plates, the display keeps its own words, and at the end the light comes from the walls, half as bright, with no beams. The many, the wake and the three hits stay: the fight is the same and as hard. The first time, a line in the comms says where the switch is.
+
+**What may fail:** the great eye is the likeliest to be cheesy; slowness, no whites, no lashes and few words keep it from that. Changed labels may be read as false: colours, places and figures stay. Somebody who loses the duel sees it again: from the second time the turn takes 6 s. If the first hit takes a good pilot over 8 s, the wake must be broader.
 
 ### Its weapons
 
@@ -328,12 +361,12 @@ All eighteen: your nine main guns and nine secondaries. **Both swap every 15 s,*
 
 ### Its words
 
-It believes it is bringing you in. No taunt, no name, five lines in all, in the comms: as it comes out of the Gate, **"Hold still."**; at the first needle and thread, **"It is only a wound."**; as the jump opens, **"Nobody stays outside."**; where the road ends, **"It is dark here. Stay close."**;
+It believes it is bringing you in. No taunt, no name, five lines in all, in the comms (but for Communion's three, which many voices say): as it comes out of the Gate, **"Hold still."**; at the first needle and thread, **"It is only a wound."**; as the jump opens, **"Nobody stays outside."**; where the road ends, **"It is dark here. Stay close."**;
 at the last pass, **"Are you warm?"** The ending then says that last one again, and there it means it. *(Proposal; the chapter's own words do not change.)*
 
 ### How long, how hard
 
-**The duel is some 5 minutes for a good pilot now,** not three: 0:50, 0:50, about 2:45 at the end of the road, and the ways between. With the Gate the boss is **13 to 15 minutes in all**, and losing the duel sends you back to its start. That is long; it is what many rounds cost. The first lever, if it is too long, is one round fewer. A place ends by its hull alone, so a weak gun is slower, never stopped.
+**The duel is some 5 minutes for a good pilot now,** not three: 0:50, 0:50, about 2:45 at the end of the road, and the ways between. Communion adds some 40 s to that, the light with it. With the Gate the boss is **13 to 15 minutes in all**, and losing the duel sends you back to its start. That is long; it is what many rounds cost. The first lever, if it is too long, is one round fewer. A place ends by its hull alone, so a weak gun is slower, never stopped.
 
 | Pilot | Wins of 20, the whole boss *(target, nothing measured)* |
 |---|---|
@@ -373,6 +406,9 @@ Of the guns: the lance 95%, the arc caster 80%, the rail driver, the scatter gun
 Mended after it, **not read again:** those three, the old trails out of the pictures, where they looked "like stray cables".
 *For the build:* a broad gold trail that is not near must be thin, or it vies with every line that matters; the violet chase and the violet ship need a sound of their own.
 
+*Communion,* one reader, stills of its first film with the captions covered, before mending. Understood that the stars were eyes at the seventh frame of eighteen, with "real unease" and "a little dread"; the strongest was the changed display, "tender and wrong". Found the one with a wake after a scan in the first picture of the many, and at once in the next.
+Called silly: the plates ("wet leaves"), the eyes ("one identical sticker"), the great eye ("a cat-eye graphic"), the many ("a screensaver"), the tears ("burnt paper"). All five are drawn anew; that, and the light at the end, were **not read again**.
+
 ### Cost, risk and the order to build
 
 | Place | Frame | What is hard |
@@ -380,6 +416,7 @@ Mended after it, **not read again:** those three, the old trails out of the pict
 | The breaking wreck | The dearest: up to six great pieces, but they are the Gate's own arcs, already drawn, with the ring itself gone. | Great pieces that move and are solid; its way through them must be laid out by hand, gap by gap, or it will fly into them |
 | Inside the jump | Likely the cheapest: the tunnel shuts out sky, wreck and planet. Its shader fills the screen, so measure it first (`npm run gpuframe`) | **The most to build.** Today the tunnel hangs on the camera and the sim is frozen in it. The duel needs it as a place in the world: a wall that turns ships, a road that carries them, the camera, radar and aim inside it. Two bosses' shapes to load, as light without their fittings |
 | The end of the road | Nothing there but the two of you, the trail and at most one more: the violet you, or a boss in the window. The frost is points of light alone, no sheets | The trail of a round is some 600 points a side: one draw, but hits must look near you only (a grid). **The window is the dearest thing in the duel:** a hole with another place in it, three bosses built beforehand, their fires cut free of them. The violet you is a hostile wing ship with your loadout: cheap. |
+| Communion | **Not measured, and the film's way is far too dear:** its folds are worked out three times a pixel from live noise. In the game: the folds baked once into a cube map in the breath before the duel, and one sky shader that lights them, breathes, tears and holds the small lights, drawn *instead of* the stars. The eyes one draw (3,600 in the film, 1,500 would do), at the stars' own places from the start of the last place, so nothing is swapped in sight. The beams one draw, some 1,000 ribbons, the brighter of two shown and never their sum. The plates one draw | The baked sky must be sharp enough up close. The many are some 30 Starwakes: its far model, instanced, or it will not hold. The beams cover the screen for 4 s: measure them first on High. Each ship you can fly needs its own places for the plates, found by casting down on it |
 | Its guns and its answers | As your own | All are in the game, but fired by *you*: eighteen guns and eight abilities must be made to work for an enemy, and the bots must learn to bait them. **The most work after the tunnel** |
 
 The riskiest attack is **the road remembers**: the owner wants each boss to keep its own trick. It borrows no trick, only their shapes; all fire the one same shaft. If it is too much, the same rent shows only the Gate.
@@ -387,6 +424,7 @@ The riskiest attack is **the road remembers**: the owner wants each boss to keep
 1. **The duel in open dark:** its flight, its weapons by turns and their choice, the wake that burns, the ghost, the dash, the last pass, the ending; the blink, the flares and the cloak. A whole fight, to be measured, in the cheapest place.
 2. **The end of the road:** the rounds, the trail that stays, held breath, the constellation's first three ends, stay warm, you, again and the violet ship, the other answers.
    *Then* the window, with the Organ alone at first. Without the window, round 5 takes A and B again.
+   *Then* **Communion**, a piece of work of its own: first the baked sky and the eyes, measured; then the many, the hits and the light; then the display, the plates and the switch; and its voices with it, never after. Round 3 stands without it until then.
 3. **The breaking wreck:** the pieces, its ways through them, the needle, the way into the jump.
 4. **Inside the jump:** the tunnel as a place, then its three attacks. If it cannot be made to feel right, the other two stand without it.
 5. The bands over 20 seeds with the Gate before it, the words and sounds, the last film.
