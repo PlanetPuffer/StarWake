@@ -199,6 +199,68 @@ test('won, nothing of it can still kill you: its wake does not burn and its shot
   assert.ok(p.dmg.hull >= was);
 });
 
+/** What the sim says as a gun of either kind goes off: you fire nothing here. */
+const FIRED = ['shot', 'emp', 'beam', 'missile', 'flakFire', 'mortarFire', 'podFire', 'mineDrop'];
+
+test('its second gun, ready and bearing, stays still while it is stunned', () => {
+  let fired = 0;
+  for (const stun of [0, 3]) for (let seed = 1; seed <= 10; seed++) {
+    const sim = safe({ seed }); flown(sim, 5 + seed);
+    const { foe } = sim.starwake;
+    put(sim, 60);
+    foe.flight.quaternion.copy(sim.player.flight.quaternion).multiply(sim.player.flight.quaternion.clone().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI));
+    for (const k of foe.kit.secondaries) Object.assign(k, { charges: 3, cooldown: 0 });
+    foe.stun = stun;
+    const n = flown(sim, 2.5).filter((e) => FIRED.includes(e.type) && e.type !== 'shot').length;
+    if (stun) assert.equal(n, 0, `seed ${seed}`);
+    else fired += n;
+  }
+  assert.ok(fired > 3, `${fired} unstunned`);
+});
+
+test('silenced, neither of your guns fires, and a trigger held through it must be let go', () => {
+  const sim = safe({ secondary: 'flak' }); flown(sim, 5);
+  const yours = (events) => events.filter((e) => (e.type === 'shot' && e.owner === 'player') || (e.type === 'flakFire' && !e.id)).length;
+  const hold = (seconds) => flown(sim, seconds, () => ({ ...controls(sim), fire: true, secondary: true }));
+  sim.starwake.silence(2);
+  const quiet = hold(1.9);
+  assert.equal(quiet.filter((e) => e.type === 'shot' && e.owner === 'player').length, 0);
+  assert.equal(sim.player.secondaries[0].charges, sim.player.secondaries[0].stats.charges);
+  const after = hold(0.6);
+  assert.ok(yours(after) > 0, 'your main gun is back');
+  assert.equal(sim.player.secondaries[0].charges, sim.player.secondaries[0].stats.charges, 'the held trigger waits');
+});
+
+test('cloaked, it changes no gun; stunned, its cloak runs out all the same; and it shows itself if you die', () => {
+  const hide = (sim) => { const { foe, answers, struck } = sim.starwake; foe.dmg.hull = 0.5 * foe.dmg.hullMax; for (const id of Object.keys(answers.waits)) answers.waits[id] = id === 'cloak' ? 0 : 20; answers.gap = 0; struck(0.06 * foe.dmg.hullMax); sim.step(DT, controls(sim)); assert.ok(foe.hidden); };
+  const a = safe(); flown(a, 20, null, () => a.starwake.changing === 'comes');
+  assert.equal(a.starwake.changing, 'comes');
+  put(a, -200); // (it is not before you yet)
+  hide(a);
+  const bare = flown(a, 6), on = bare.find((e) => e.type === 'starwakeCloak' && !e.on);
+  assert.ok(on && !bare.some((e) => ['starwakeBare', 'starwakeArm'].includes(e.type) && e.t < on.t));
+  const b = safe(); flown(b, 6); hide(b); b.starwake.foe.stun = 9; flown(b, 4);
+  assert.ok(!b.starwake.foe.hidden);
+  const c = starwakeSim(); flown(c, 6); hide(c); c.player.dmg.hull = 0; c.player.alive = false; flown(c, 0.2);
+  assert.ok(!c.starwake.foe.hidden);
+});
+
+test('no rail lights in the step you die in', () => {
+  let seed = 0, steps = 0;
+  while (!steps && ++seed < 40) {
+    const sim = safe({ seed });
+    for (let i = 0; i < 3600 && !steps; i++) if (flown(sim, DT).some((e) => e.type === 'glint')) steps = i;
+  }
+  const sim = safe({ seed }), p = sim.player, { foe } = sim.starwake;
+  flown(sim, steps * DT);
+  Object.assign(p.dmg, { hull: 1e-9, shield: 0 });
+  sim.invincible = false;
+  Object.assign(sim.spores.lay(p.flight.position, 40, 5), { damage: 50, theirs: true }); // its spores end you after it has laid its guns, and before they fire
+  assert.ok(flown(sim, DT).every((e) => e.type !== 'glint') && !p.alive);
+  assert.ok(!(foe.kit.glint > 0));
+  assert.doesNotThrow(() => flown(sim, 1));
+});
+
 test('stunned or cloaked it fires nothing, a rail already lit included', () => {
   for (const how of ['stun', 'cloak']) for (let seed = 1; seed <= 6; seed++) {
     const sim = safe({ seed }); flown(sim, 5 + seed * 4);
@@ -213,7 +275,7 @@ test('stunned or cloaked it fires nothing, a rail already lit included', () => {
     }
     sim.step(DT, controls(sim));
     if (how === 'cloak') assert.ok(foe.hidden, `seed ${seed}`);
-    const at = foe.id, events = [...sim.drainEvents(), ...flown(sim, 2)].filter((e) => ['shot', 'empPulse', 'lance', 'missileLaunch'].includes(e.type) && (e.shooterId ?? e.id ?? e.source) === at);
+    const events = [...sim.drainEvents(), ...flown(sim, 2)].filter((e) => FIRED.includes(e.type));
     assert.deepEqual(events.map((e) => e.type), [], `${how}, seed ${seed}`);
   }
 });

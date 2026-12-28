@@ -8567,7 +8567,7 @@ export function createSim({
     const spread = (stats.spread ?? tuning.enemySpread) * (ship.grounded && sim.calls ? RADAR_SPREAD : 1) * (ship.flying?.fly.spread ?? 1);
     spreadDirection(k >= 0 ? barrel(ship, k, _n) : forwardOf(f.quaternion, _n), spread, ship.draws ?? rng, _n); // a brought ship's on its own stream (see bring)
     const laid = shot && ship.kit.laid;
-    if (laid && _w.copy(laid).sub(_v).angleTo(_n) < ship.kit.plan.lays) _n.copy(_w).normalize();
+    if (laid && (_w.copy(laid).sub(_v).angleTo(_n) < ship.kit.plan.lays || ship.star?.drawn())) _n.copy(_w).normalize();
     let fired;
     const flak = ship.role === 'broadside' ? takeShell(ship, sim.time) : null;
     if (flak) fired = fireBroadsideFlak(ship, _v, _n, flak);
@@ -8587,11 +8587,12 @@ export function createSim({
 
   /** Enemy `e`'s rails alight for `left` seconds before its slug; one who lays his gun (oldguard.js LAYS) picks now where you will be by then, by how you fly now. */
   function lightRails(e, left) {
-    e.kit.glint = left;
     if (e.kit.plan.lays) {
       const t = preyShip(e, sim)?.flight;
-      e.kit.laid = t ? t.position.clone().addScaledVector(t.velocity, left) : null;
+      if (!t) return; // nobody to lay it on
+      e.kit.laid = t.position.clone().addScaledVector(t.velocity, left);
     }
+    e.kit.glint = left;
     emit({ type: 'glint', id: e.id, pos: e.flight.position.clone() });
   }
 
@@ -11695,7 +11696,7 @@ export function createSim({
     const stormedNow = stormy(player.flight.position); // where the player is now, as the aim and the swarm ask
     for (let i = 0; i < list.length; i++) {
       const s = list[i];
-      const held = player.alive && i === player.selected && controls.secondary === true && !starFight?.silenced;
+      const down = player.alive && i === player.selected && controls.secondary === true, held = down && !starFight?.silenced;
       for (let k = s.painted.length - 1; k >= 0; k--) { // a storm wipes a paint, as it drops a lock (aimAtTarget)
         if (stormedNow || stormy(s.painted[k].flight.position)) s.painted.splice(k, 1);
       }
@@ -11704,6 +11705,7 @@ export function createSim({
       // with no ship to paint, your swarm takes the drones nearest your nose (see droneswarm.js)
       if (held && s.use === 'paint' && candidates.length === 0 && sim.swarm && !stormedNow) candidates = sim.swarm.paintable(player.flight.position, controls.aimDir, s.stats.cone, s.painted);
       const shot = stepSecondary(s, { held, target: player.target, candidates }, dt);
+      if (down && !held) s.wasHeld = true; // held through the silence: to be let go before it fires
       if (s.phase === 'locked' && !lockedBefore) emit({ type: 'lock', targetId: s.lockTarget.id });
       if (fullyOvercharged(s) && !fullBefore) emit({ type: 'overcharged' });
       if (s.painted.length > paintedBefore) emit({ type: 'paint', targetId: s.painted[s.painted.length - 1].id });

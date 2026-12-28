@@ -34,7 +34,7 @@ export const AHEAD = 700, SPEAKS = 1.5, FIRES = 4;
 /** A change of guns: every `every` s; it comes before you, for `comes` s at the most, `before` you and no further than `near`; its mounts stand `bare`, and the new guns are `fresh` before they fire (s). */
 export const CHANGE = Object.freeze({ every: 15, comes: 3, before: 85, near: 120, bare: 0.5, fresh: 1 });
 /** Its guns are laid this far off its nose (radians) on where you will be, straying this share of the way there. */
-const LAYS = 0.12, STRAYS = 0.045;
+const LAYS = 0.12, STRAYS = 0.045, SWINGS = 0.5; // (SWINGS: how far off its nose the line of a rail may lie, rad)
 /** On its tail: within `far`, this far behind its beam (cosine), your nose within `nose` (cosine) of it. */
 const TAIL = Object.freeze({ far: 280, behind: -0.5, nose: Math.cos(0.3), hit: 0.8, breaks: 1.5, rests: 3 });
 /** It is past you nearer than `near` for `lasts` s, then comes round behind you, for `round` s at the most. */
@@ -81,13 +81,14 @@ export function createStarwakeFight(sim, foe, io) {
   const once = (key, text, name) => { if (!said.has(key)) { said.add(key); say(text, name); } };
   const share = () => foe.dmg.hull / foe.dmg.hullMax;
   const inFight = () => you.alive && !you.unseen && !you.landing;
-  /** Where it takes you to be, and flying how: `at`, `vel`, and `yours`, your nose; what it last saw while you are unseen. */
-  const there = { at: you.flight.position.clone(), vel: new Vector3() };
+  /** Where it takes you to be, and flying how: `at`, `vel`, your nose `yours` and your `right`; what it last saw while you are unseen. */
+  const there = { at: you.flight.position.clone(), vel: new Vector3(), right: rightOf(you.flight.quaternion, new Vector3()) };
   function look() {
     if (inFight()) {
       there.at.copy(you.flight.position);
       there.vel.copy(you.flight.velocity);
       forwardOf(you.flight.quaternion, yours);
+      rightOf(you.flight.quaternion, there.right);
     } else {
       there.at.copy(sim.lastSeen);
       there.vel.set(0, 0, 0);
@@ -169,10 +170,9 @@ export function createStarwakeFight(sim, foe, io) {
       return true;
     },
     blink() {
-      rightOf(you.flight.quaternion, side);
-      const near = side.dot(rel.copy(f.position).sub(you.flight.position)) >= 0 ? 1 : -1;
+      const near = there.right.dot(rel.copy(f.position).sub(there.at)) >= 0 ? 1 : -1;
       for (const sign of [near, -near]) {
-        goal.copy(f.position).addScaledVector(side, sign * BLINKS.aside);
+        goal.copy(f.position).addScaledVector(there.right, sign * BLINKS.aside);
         if (!io.clear(f.position, goal)) continue;
         io.leap(goal);
         s.mode = 'fight';
@@ -222,6 +222,11 @@ export function createStarwakeFight(sim, foe, io) {
     }
   }
 
+  function uncloak() {
+    foe.cloaked = foe.hidden = false;
+    Object.assign(s, { cloaked: 0, trigger: 0, mode: 'fight' });
+    emit({ type: 'starwakeCloak', id: foe.id, on: false, pos: f.position.clone() });
+  }
   /** Whether it may fire on you now. */
   const able = () => inFight() && !m.done && s.cloaked <= 0 && s.change === 'none' && m.elapsed >= FIRES;
   const at = (mode, lasts) => { s.mode = mode; s.until = sim.time + lasts; };
@@ -250,7 +255,7 @@ export function createStarwakeFight(sim, foe, io) {
       goal.copy(escape);
       why = s.mode;
     } else if (s.cloaked > 0) { // unseen, it goes to your other side
-      goal.copy(yours).multiplyScalar(0.3).addScaledVector(rel.copy(yours).cross(UP), s.sign).setLength(180).add(there.at).sub(f.position);
+      goal.copy(yours).multiplyScalar(0.3).addScaledVector(there.right, s.sign).setLength(180).add(there.at).sub(f.position);
       throttle = throttleFor(f, foe.params, there.vel.length() + goal.length());
       goal.normalize();
     } else if (s.change !== 'none' || s.hold > CHANGE.fresh / 2) { // before you, its back to you
@@ -301,7 +306,11 @@ export function createStarwakeFight(sim, foe, io) {
 
   /** Where its guns are laid: where you will be when a shot is there, straying a little and slowly. */
   function lay(d, dt) {
-    if (foe.kit.glint > 0) return void mark.copy(foe.kit.laid); // a rail's line lies where it was laid as it lit
+    if (foe.kit.glint > 0) { // a rail's line lies where it was laid as it lit, and the slug goes along it; past its nose, it is called off
+      mark.copy(foe.kit.laid);
+      if (rel.copy(mark).sub(f.position).angleTo(nose) > SWINGS) foe.kit.glint = 0;
+      return;
+    }
     foe.kit.laid = mark;
     const speed = foe.kit.primary?.shot.speed || 600;
     rel.copy(there.vel).sub(f.velocity);
@@ -374,6 +383,8 @@ export function createStarwakeFight(sim, foe, io) {
   const api = {
     foe, trail, answers, drive, habits, gun,
     /** Its main gun's shot this step (the world's kitGun). */
+    /** Whether the shot now leaving goes along the line that was drawn for it. */
+    drawn: () => foe.kit.primary.id === 'rail',
     shot() { return primaryShot(foe.kit.primary, sim.tuning); },
     /** It has lost `hull`. */
     struck(hull) { lostIn[s.bucket] += hull; },
@@ -403,6 +414,7 @@ export function createStarwakeFight(sim, foe, io) {
       rightOf(f.quaternion, side);
       upOf(f.quaternion, up);
       look();
+      if (s.cloaked > 0 && !you.alive) uncloak(); // nobody left to hide from
       to.copy(there.at).sub(f.position);
       const d = Math.max(to.length(), 1e-6);
       if (inFight()) noteHabits(habits, d, to.dot(nose) < TAIL.behind * d && -to.dot(yours) > TAIL.nose * d, was.lengthSq() > 0 ? was.angleTo(yours) / dt : 0, dt);
@@ -434,11 +446,7 @@ export function createStarwakeFight(sim, foe, io) {
     step(dt) {
       m.elapsed += dt;
       s.silenced = Math.max(0, s.silenced - dt);
-      if (s.cloaked > 0 && (s.cloaked -= dt) <= 0) { // (here, so that a stun makes no cloak longer)
-        foe.cloaked = foe.hidden = false;
-        Object.assign(s, { cloaked: 0, trigger: 0, mode: 'fight' });
-        emit({ type: 'starwakeCloak', id: foe.id, on: false, pos: f.position.clone() });
-      }
+      if (s.cloaked > 0 && (s.cloaked -= dt) <= 0) uncloak(); // (here, so that a stun makes no cloak longer)
       if ((s.bucketT += dt) >= CLOAKS.within / BUCKETS) {
         s.bucketT = 0;
         s.bucket = (s.bucket + 1) % BUCKETS;
