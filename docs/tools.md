@@ -344,6 +344,7 @@ whole. Each tool's own header says more.
   what fixing it costs against the pay of defending, and what ten runs of skipping cost; for a change to what brings one or to any price of
   the base. The model is `tests/basepacekit.js`. Its last table: how often an attack breaks the trade port
   and what mending that costs beside what it pays, by the yard.
+- `npm run film -- refill-and-sirens <out folder>`: both navies' great rockets and rocket racks firing and filling up again, and Cairn's sirens as an attack begins, by day and night, 35 s.
 - `npm run film -- cairn-reacts <out folder>`: the city as an attack begins, in it, won, in feast and hurt, 52 s. `npm run shot -- cairnalarm --gpu`: the first 30 s of an attack and after it is won, by day and night, from two places; `cairnreacts`: calm,
   feast, hurt, fallen. `npm run gpuframe -- --scenes basefight,basealarm,portfight,portalarm,portcity,portfeast`: what the sirens' beams and a feast cost a frame.
 - `npm run film -- outpost-levels <out folder>`: the same at levels II to IV, 48 s: each, one improved, a ship rising, the guns at raiders, a level lost, by night (`npm run shot -- cairnoutposts` with `POST=2,3,4,4burnt`).
