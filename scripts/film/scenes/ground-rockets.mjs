@@ -4,23 +4,24 @@
 //   npm run film -- ground-rockets <out folder> [--stills]
 import { eye, f, groundWar, inShip, nose, point, ride, sim, sw, tough, v } from '../kit.js';
 
+const SEEDS = { greatrockets: 4242, arcgun: 5 }; // battles that have one of each army, early
 let fight, field, who = null, spot = null, path = null;
 const over = (u, w, up = 0) => { const x = field.at.x(u, w), z = field.at.z(u, w); return v(x, sim.terrain.surfaceAt(x, z) + up, z); };
 const away = () => { f.position.copy(over(-300, 0, 500)); f.velocity.set(0, 0, 0); sw.input.fire = false; };
 /** On for `most` seconds or till `done()`, every frame drawn, you out of their way. */
 function on(most, done = () => false) { for (let t = 0; t < most && !done(); t += 1 / 60) { away(); sw.advance(1 / 60); } }
-/** A battle `been` seconds old, another for each scene. */
-function war(been) {
+/** The battle of `sectorSeed`, `been` seconds old. */
+function war(been, sectorSeed) {
   inShip('wayfarer', { side: 'compact', secondaries: ['seeker', 'seeker'] });
-  groundWar('push', { n: 8 });
+  groundWar('push', { n: 8, sectorSeed });
   fight = sim.groundFight;
   field = fight.field;
   sim.invincible = true;
   on(been);
 }
-/** Army `a`'s first `kind` that `fits`, waited for, in a battle `been` old at least; else it is said. */
-function find(kind, a, fits, been = 10) {
-  war(been);
+/** Army `a`'s first `kind` that `fits`, waited for, in the battle of `seed`; else it is said. After a change to how armies fight another seed may be wanted. */
+function find(kind, a, fits, seed = SEEDS[kind]) {
+  war(10, seed);
   who = null;
   on(260, () => (who = fight.armies[a].driven.list.find((x) => x.kind === kind && x.ship.alive && fits(x)) ?? null));
   if (!who) throw new Error(`no ${kind} of army ${a} does so`);
@@ -33,7 +34,7 @@ const rising = (x) => x.salvo.mode === 'set' && x.salvo.up < 0.05, risen = (from
 /** Whether arc gun `x` has just begun to fill for a vehicle with others an arc's leap from it, and no wall of light near them. */
 function leaps(x) {
   const e = x.foe, p = e?.grounded && fills(x) && e.flight.position;
-  return p && !sim.walls.some((w) => w.up && Math.hypot(w.sheet.x - p.x, w.sheet.z - p.z) < 90) && fight.armies.some((a) => a.driven.list.some((o) => o.ship !== e && o.ship.alive && o.ship.side === e.side && o.ship.flight.position.distanceTo(p) < 50));
+  return p && !sim.walls.some((w) => w.up && Math.hypot(w.sheet.x - p.x, w.sheet.z - p.z) < 90) && fight.armies.some((a) => a.driven.list.some((o) => o.ship !== e && o.ship.alive && o.ship.side === e.side && o.ship.flight.position.distanceTo(p) < 56));
 }
 /** An arc gun of army `a` and whom it is about to strike, from `off` to the side of the way between. */
 const stroke = (words, seconds, a, off) => ({
