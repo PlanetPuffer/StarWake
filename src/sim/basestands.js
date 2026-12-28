@@ -168,7 +168,10 @@ export function createTops(terrain) {
   const surfaceAt = (x, z) => {
     const i = Math.round((x + HALF) / CELL), j = Math.round((z + HALF) / CELL), g = terrain.surfaceAt(x, z);
     if (i >= 0 && j >= 0 && i < N && j < N) return Math.max(g, top[j * N + i]);
-    for (let k = 0; k < posts.length; k++) if (Math.hypot(x - posts[k].x, z - posts[k].z) < POST_WIDE) return Math.max(g, posts[k].y + POST_HIGH[posts[k].level - 1]);
+    for (let k = 0; k < posts.length; k++) {
+      const dx = x - posts[k].x, dz = z - posts[k].z; // (no Math.hypot: asked for all along every flier's way, it cost a twentieth of the fight's step)
+      if (dx * dx + dz * dz < POST_WIDE * POST_WIDE) return Math.max(g, posts[k].y + POST_HIGH[posts[k].level - 1]);
+    }
     return g;
   };
   return {
