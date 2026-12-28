@@ -207,7 +207,7 @@ test('its shield shot through in the air fails there, once: what you took off it
   assert.equal(dmg.shield, left, 'it does not recharge');
   assert.deepEqual(failed(shoot(sim, ship, 0.7)), [ship.id]);
   assert.ok(ship.alive && !lander.shielded && dmg.hull < dmg.hullMax);
-  assert.deepEqual(failed(fly(sim, 40)), []);
+  assert.ok(!failed(fly(sim, 40)).includes(ship.id)); // (another's may)
   assert.equal(dmg.shield, 0);
 });
 

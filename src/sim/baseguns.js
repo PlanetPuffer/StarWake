@@ -40,7 +40,7 @@ const YOURS_FOR = 1;
 
 /** A field gun: one shot `every` so often (s) at what is on the ground, straight, or over what ground lies between by `clear`, leaving up over the straight line by `most` of the way there at the most. */
 export const FIELD_GUN = Object.freeze({ reach: 380, every: 3, damage: 32, speed: 420, clear: 2, most: 0.5 });
-/** A siege mortar on your side lobs a shell `every` so often (s), which flies at `speed` over the ground, for `least` seconds at least, up over the straight line by `lob` for each second of it, or by `over` where the tower stands between. It is for a squad as it gathers, and reaches every landing ground from anywhere in the yard: it takes whom the most of theirs stand within its `blast` of. */
+/** A siege mortar on your side lobs a shell `every` so often (s), which flies at `speed` over the ground, for `least` seconds at least, up over the straight line by `lob` for each second of it, or, where the tower stands between, by `over` as it passes that. It is for a squad as it gathers, and reaches every landing ground from anywhere in the yard: it takes whom the most of theirs stand within its `blast` of. */
 export const SIEGE = Object.freeze({ reach: 830, near: 60, every: 6, damage: 45, blast: 36, speed: 150, least: 2, lob: 28, over: 300 });
 /** What is shelled asks for smoke for this long after a hit (s); its cloud's middle hangs this far over it. */
 const SHELLED = 3, SMOKE_OVER = 16, SMOKE_FAR = SMOKE_BOMB.speed * SMOKE_BOMB.most;
@@ -181,7 +181,9 @@ export function siege(ship, sim, dt, helm) {
 export function siegeSpot(ship, from, out, tower) {
   const t = ship.ai.quarry.flight, flies = Math.max(SIEGE.least, t.position.distanceTo(from) / SIEGE.speed);
   out.copy(t.velocity).multiplyScalar(flies).add(t.position);
-  return { flies, high: shipHit(tower, from, out, 0, 1) === null ? SIEGE.lob * flies : SIEGE.over };
+  if (shipHit(tower, from, out, 0, 1) === null) return { flies, high: SIEGE.lob * flies };
+  const { x, z } = tower.flight.position, part = Math.min(0.75, Math.max(0.25, hypot2(x - from.x, z - from.z) / hypot2(out.x - from.x, out.z - from.z)));
+  return { flies, high: SIEGE.over / (4 * part * (1 - part)) }; // (so high where the tower stands, not at the middle of its way; for one at its foot, as high as three quarters on)
 }
 
 /** A smoke gun lays a cloud over what of yours is being shelled (`ai.over`, see createBaseGuns), one cloud for the whole base at a time. */

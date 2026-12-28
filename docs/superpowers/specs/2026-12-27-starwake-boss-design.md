@@ -466,6 +466,9 @@ down the road, and you fly out along them with the wake behind you for the first
 
 *(Owner, 27 December 2026)* "This boss should be very difficult"; of the story's missions, "it shouldn't be a simple match". The three targets above stand as what that means, until a build is flown.
 
+*(Owner, the same evening, on the average pilot dying in 40 of 48 before stage 4)* "It's okay if it dies. It's fine. The mission is supposed to be hard". So how often the average hand dies is written down and is no target.
+What is asked of the build: the good hand is made to work, dying in 5 to 15 of 100 in the first three stages; no single blow over 40% of a stock hull; no sign made shorter; a way out of every attack; and in good hands every stock ship can get through.
+
 - **10 to 12 minutes** for a win. Losing costs that run only, and the last sector is offered again in the next.
 - **Lost to what can be learned.** Every attack has one warning and one way out that never change; order varies, shape does not. At most two aimed
   attacks at you at once, never both from behind. No single hit takes more than 40% of a stock ship from full.
@@ -562,7 +565,7 @@ Tests `tests/gateattacks.test.js` (when, for whom, what a blow does), `gatewayso
 - *Its hull* is 3,300, not the first guess of 9,000, and a hit on one of its hoods passes three quarters of it.
 - *The pinwheel* cannot be turned with: its way out is out of its plane. Its sign is 1.5 s, its arms thinner, and it burns 30 a second. It leaves only once its arms are out: going sooner, it carried them over whoever had just got out.
 - *The lid's* sign is 1.45 s; it comes over ahead of you, shuts like an iris, and goes on past whoever is under it by its reach and 105.
-- *The hollow barrel's* sign is 2.3 s, its wall laid on you, and it burns 26 a second; it comes on at only 20 a second meanwhile: at 45 it burnt who had got out of it. *The filled one's* is 4 s: the Mattock on boost, from the very middle, was still caught in 1 of 12 at 3.6 s and never at 3.7, and 0.3 s more.
+- *The hollow barrel's* sign is 2.3 s, its wall laid on you, and it burns 26 a second; it comes on at only 20 a second meanwhile: at 45 it burnt who had got out of it. *The filled one's* is 4.15 s: the Mattock on boost, from the very middle, with the Gate flying fast as it begins, was still caught in 1 of 96 at 4 s and in none of 240 at 4.15.
 - *The door* comes at 480 a second, from 1,200 off or more, its hole passing behind you. Its petals shut behind whoever it is for, too late to burn them: only somebody farther along its way can be caught by them.
 - *The old war's* rivers are brought over you with its roll held; *the slot* is laid 110 above or below you, and does not come once the Hegemony ship's great guns are shot off.
 - *Two in the air:* a lid whoever it was for has got out of still burns down where it is, beside its next attack.
@@ -586,7 +589,69 @@ No stock ship that takes a way out at once is caught, from any side (`gateways.m
 **Its film** (`npm run film -- gate-attacks`): each attack from aside, with what is safe marked by the film, then from the seat. A fresh reader of its stills could tell every attack and its way out from aside, but from the seat alone only
 the door: there the hull about you fills the view and a fire is a sheet across it. What tells a pilot is the sign, the line in the comms and the arrow at the edge.
 
-**Its sounds** are all borrowed from the Devilfish and others: none is its own yet. **Not in it:** its attacks in stages 3 to 5, where it only flies and fires its small guns.
+**Its sounds** are all borrowed from the Devilfish and others: none is its own yet. **Not in it:** its attacks in stages 4 and 5 (stage 3's: step 2b).
+
+### Step 2b: stage 3's attacks, and the horn that flies home
+
+**Files.** `src/sim/`: `gateunfolded.js` (the three attacks' rows, how its horns slash, how it folds), `gatestray.js` (a horn or bow on its way home), `gatehelm.js` (how any attack has its body); the shapes and what they burn are in
+`gateshapes.js` as the others'. A horn at its slash is `lash` in `rig.js`. Tests `gateunfolded`, `gatestray`, with `gatewaysout` and `gateseen` for all ten; tools `gatefights.mjs` (many fights put together) and `gatesigns.mjs` (how much of a sign is on the screen).
+
+**Changed from the design, by measure.**
+
+- *The cuts* come one every 1.8 s, not 0.95: a stock ship at 50 to 70 needs that to be out of the line. Each is laid along the way whoever it is for flies, so that quicker or slower is no way out, and at least some 50 degrees across the last.
+  One for each horn it still has. The second is a squadmate's if one is within 700 of you. It draws its horns and ships in while it slashes, or its bows would sweep through you as it rolls the next horn up.
+  A horn is straightened and hooked along its chord as it swings (its place in the rig, no new drawing cost): it does not bend like a whip.
+- *The cartwheel's* sign is 1.7 s, and it turns once in 5.7 s, not 3.3. It times its roll on whoever it is for, so that they are in the back of a fan. Its spokes stand in pairs, so the ways through are three.
+- *The rope* waits 1.4 s, wrings for 2.2 and then turns, its waist 390 from the middle; 14 at each touch in place of 18 a second. From well outside, away; from anywhere near, into the waist.
+- *A horn or bow shot off* is hung on it anew at half its strength as it drifts, so it is a thing to shoot at; it passes the hull nothing, and does 22 to whoever is ahead of it on its line. It drifts for 6 s and lights its engines for 1.1, then flies at 300, and within 2.5 s
+  goes round with the ring, or in stage 4 its broken wheel, as its place does: its place comes round at up to 2,000 a second, faster than anything could fly after it, and before this one bow took over 90 s. It is home 8 to 17 s after it was shot off (32 of them, stages 2 and 3, mean 13). It does so
+  once, in place of the 40 s its gap took to close; the other parts' gaps close as before.
+- *An attack is given up* if what it is made with is shot off as it gets into place.
+- *A horn shot off in the middle of the cuts* cuts no more, waiting, winding back or swinging, and the next takes over; a spoke shot off as it rolls has no fan, and one home again meanwhile lights none before the next.
+- *The cartwheel goes over you wherever you are*, as the door does, out of the sector too: held back at its edge it never reached who was there, and stood at it for up to 40 s.
+- *With almost every horn and ship shot off* it still attacks: its wall, which its ring needs nothing for, comes by turns with what it has left, or alone.
+- *It changes to stage 4 in the middle of the cuts* from where its horns and ships are, not in a leap.
+- *Two in the air*: its three cuts are one attack, and stand together.
+
+**From step 2a.** Each attack but the pinwheel and the barrel stands and holds its sign back till the Gate is on the screen of whoever it is for, 0.6 s at the most; then the arrow at the edge marks it. The door's petals now shut as it goes by: who takes the way out in time is 150 from the
+middle of its hole and is not touched, who is 0.9 s late is often caught by them. The wall and the slot begin from as far off as in step 2a.
+
+**What overlaps, from stage 2.** What makes good hands work is more at once, not harder blows: no blow was raised.
+
+- *The next attack begins sooner:* no rest between two (0.4 s before), quicker into place (2.9 s in stage 2 and 1.6 in stage 3, before 3.9 and 2.5), and while what it let go still burns it takes sooner what it can begin from where it is. Never more than two at once, never a second from behind.
+  Most of its attacks go with its own body, so only the wall, the slot and the cuts can burn on beside the next: a sixth of its signs in stage 2 and a fifth in stage 3 light as another still burns.
+- *The door begins from as far off as whoever flies at it needs.* It used to wait for them at one distance, and one who flew straight at it kept it from ever coming.
+- *Its small guns fire on through its attacks* from stage 2, and stray 0.4 as far then. They hardly reach the hull, but they keep a shield from coming back.
+
+**With a wing.** The second cut's sign is on the squadmate it is for, who gets out of its way. A slot at a squadmate is one attack fewer at you, which no longer rest can make up for: about one attack in twenty-five.
+
+**How hard.** Stages 1 to 3 in one go, sector 12, 48 fights a hand, a wayfarer alone, 450 s at the most (the good hand on the code as it is; the average one just before the last small mends). Asked: the good hand dies in 5 to 15 of 100. The average hand's figure is no target (see "How hard").
+
+| Hands | Would have died | Hull lost | Stage 1 | Stage 2 | Stage 3 |
+|---|---|---|---|---|---|
+| Average | 38 of 48 | 198% | 88 s | 100 s | 170 s |
+| Good | 5 of 48 | 55% | 75 s | 56 s | 113 s |
+
+*(Before the overlaps: 28 and 4 of 48.)* How many land, average and good hand: wall 43 and 20 in 100, lid 27 and 8, pinwheel 29 and 14; door 40 and 21, hollow 47 and 30, filled 17 and 8, old war 24 and 13, slot 39 and 24; in stage 3 the cuts 33 and 15, slot 57 and 43, cartwheel 29 and 29, rope 30 and 34.
+
+**Stage 2 is shorter than the design asks** (1:00 to 1:40, not 2:00), the Gate being nearer to its pilot; its hull's marks are what would lengthen it, once all five stages are flown together.
+
+**Four stock ships in good hands**, 900 s at the most:
+
+| Ship | Would have died | Through stage 3 in time | Stage 3 |
+|---|---|---|---|
+| Mattock, the slowest | 4 of 24 | 17 | 309 s |
+| Gunship, the shortest gun | 6 of 24 | 19 | 275 s |
+| Interceptor, the lightest | 3 of 12 | 12 | 76 s |
+| Ironclad, slow and weak of gun | 0 of 12 | 12 | 48 s |
+
+So at least 13 of 24 reach stage 4 even in the two that find it hardest. Those two take over four minutes for stage 3, where the design has two: they are often out of their guns' reach and it mends meanwhile. (The last two ships were flown before the reviewer's mends; the other stock ships were not flown.)
+
+**Measured** (High and Low, as above): the cartwheel 9.4 and 3.6, the rope 6.3 and 1.4, the three cuts 6.3 and 1.5, stage 3 with no fire 6.3 and 1.4. The attacks' step makes nothing.
+
+**How much of a sign is on the screen as it lights** (`gatesigns.mjs`, good hands, few of each, so rough): of the wall two thirds (66 to 70%) and of the door about half (48 to 64%); pinwheel 70, lid 34, hollow 58, filled 36, slot 35, old war 18, cartwheel, cuts and rope 34 to 37. **This is settled as it is.**
+A pilot is turned away from the Gate more than half the time, so no distance shows them the whole of it: begun 100 to 200 farther off and held back up to 1.2 s, the wall came to 79% and the door to 60, but stage 1 took 142 s in place of 88 and the attacks grew soft. What is off the screen is
+told by the arrow at its edge and the line in the comms, as for every other attack in the game.
 
 ### The duel, step 1, first half: in open dark
 

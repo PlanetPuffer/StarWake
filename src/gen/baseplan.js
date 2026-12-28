@@ -53,8 +53,9 @@ export const pavedAt = (z) => mix(STRIP_DECK, PAVED, Math.min(1, Math.max(0, (z 
  */
 export const HALLS = Object.freeze({ from: -50, apart: 12, many: 8, z: 244, mouth: 251, hidden: 237, lane: -77, back: 226 });
 
-/** The three landing grounds outside, kept bare, `r` across the half, and the sections of wall each one faces. */
-export const LANDINGS = Object.freeze([['east', 552, -40, [2, 3, 4]], ['north', 88, -540, [4, 5, 6]], ['west', -556, 12, [7, 8]]].map(([id, x, z, faces]) => Object.freeze({ id, x, z, r: 70, faces })));
+/** The landing grounds outside, kept bare, `r` across the half, and the sections of wall each one faces: three near, and two `far` out where few of your guns reach. */
+export const LANDINGS = Object.freeze([['east', 552, -40, [2, 3, 4]], ['north', 88, -540, [4, 5, 6]], ['west', -556, 12, [7, 8]], ['north-east', 324, -463, [4], true], ['north-west', -212, -524, [7], true]]
+  .map(([id, x, z, faces, far = false]) => Object.freeze({ id, x, z, r: 70, faces, far })));
 /** The plateau's top as it grew, and how high each landing ground, made level for a dropship's length, lies on it. */
 const grownTop = (x, z) => LEVEL + 5 * baseNoise(x, z, 90, 3) * smooth(285, 340, Math.hypot(x, z)) + 0.5 * baseNoise(x, z, 30, 2);
 const LEVELLED = LANDINGS.map(({ x, z, r }) => ({ x, z, r, y: grownTop(x, z) }));
@@ -194,6 +195,8 @@ export const WAYS = Object.freeze([
   ['north', 6, 3, [[88, -540], [-125, -296], [-117, -260], [-106, -232], [-99, -211], [-87, -159], [-69, -129]]],
   ['west', 7, 2, [[-556, 12], [-326, 7], [-296, 5], [-274, 4], [-177, -3], [-141, -3]]],
   ['west', 8, 2, [[-556, 12], [-289, 121], [-266, 102], [-249, 89], [-231, -3], [-141, -3]]],
+  ['north-east', 4, 2, [[324, -463], [290, -132], [258, -115], [242, -107], [220, -45], [189, -33], [141, -33]]],
+  ['north-west', 7, 2, [[-212, -524], [-305, -119], [-274, -99], [-259, -89], [-225, -5], [-141, -3]]],
 ].map(([from, section, breach, points]) => Object.freeze({ from, section, breach, points })));
 const LANE = 32; // units either side of a way outside the wall that are kept bare: the lane furthest off its middle (sim/basevehicles.js), and half of who drives it
 /** Whether (x, z) is within `by` of a way outside the wall. */

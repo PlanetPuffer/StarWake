@@ -53,12 +53,12 @@ test('it is four draws in every stage, and its lost part is gone from it and com
     assert.equal(boss.ai.at, stage);
     assert.equal(hulls().length, 4);
     if (stage !== 2) continue;
-    const whole = pieces(hulls()), horn = partOn(boss, 'gatehorn', 1), n = boss.parts.indexOf(horn);
-    shootOff(sim, boss, horn);
-    assert.ok(pieces(hulls()) < whole, 'its horn is off it');
+    const whole = pieces(hulls()), petal = partOn(boss, 'gatepetal', 1), n = boss.parts.indexOf(petal);
+    shootOff(sim, boss, petal);
+    assert.ok(pieces(hulls()) < whole, 'its petal is off it');
     boss.ai.gaps[n].shut = 0.5;
     on(0.05);
-    assert.equal(pieces(hulls()), whole + 1, 'two lids in the place of the horn');
+    assert.equal(pieces(hulls()), whole + 1, 'two lids in its place');
     boss.ai.gaps[n].shut = 1;
     on(GATE.held + 0.2);
     assert.equal(pieces(hulls()), whole);

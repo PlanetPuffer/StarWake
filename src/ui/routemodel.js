@@ -15,7 +15,7 @@ import { battleDesign } from '../sim/battle.js';
 import { battlePay, bossPay } from '../sim/bosspay.js';
 import { INCURSION_PAY, bloomHeld } from '../sim/territory.js';
 import { BASE_NAME } from '../sim/base.js';
-import { knownOf, seenSooner } from '../sim/baseattack.js';
+import { SIZES, attackPay, knownOf, seenSooner } from '../sim/baseattack.js';
 import { scoreText, signedText } from './figures.js';
 
 /** Seconds from the warp until the cards have faded in and can be chosen… */
@@ -28,15 +28,18 @@ export const BASE_CARD = Object.freeze({ yourBase: true, territory: Object.freez
 /** …and while an attack on it is offered (`attack`, baseattack.js attackCard): choosing it is to defend it. `base` is yours as the run has it. */
 export const defendCard = (attack, base) => ({ ...BASE_CARD, attack, known: knownOf(base, attack.fight) });
 
-/** `known` of an attack (baseattack.js knownOf), after who: how many come and which side of the base they land on, in turn; '' for neither. */
-export function attackText({ drops, from }) {
-  return [drops && `${drops} dropships`, from && `landing ${from[0]}, then ${from[1]}, then ${from[2]}`].filter(Boolean).join(', ');
+/** What an attack of `size` is called. */
+export const attackName = (size) => `${SIZES[size].name} ${BASE_NAME}`;
+
+/** `known` of an attack (baseattack.js knownOf), after who: how many come and where the first of each wave lands, in turn; '' for neither. */
+export function attackText({ size, drops, from }) {
+  return [drops && `${drops} dropships`, from && `${SIZES[size].light ? 'landing' : 'the first of each wave landing'} ${from.join(', then ')}`].filter(Boolean).join(', ');
 }
 
 /** What the warp to sector `sector` says of an attack on your base: one offered now (`card`, a defendCard), one your Radar station sees coming after it, or null. */
-export function warningOf({ card, base, wrath, sector }) {
+export function warningOf({ card, base, run, sector }) {
   if (card.known) return { by: card.known.by, text: [`The ${SIDES[card.known.by].short} is coming for ${BASE_NAME}`, attackText(card.known)].filter(Boolean).join(' · ') };
-  const by = base && seenSooner(base, wrath, sector);
+  const by = base && seenSooner(base, run, sector);
   return by ? { by, text: `The ${SIDES[by].short} is coming for ${BASE_NAME} after the next sector` } : null;
 }
 
@@ -151,8 +154,8 @@ export function cardLines(card, sector, aligned = true) {
   if (card.known) {
     const { known } = card;
     return [
-      { kind: 'attacker', text: `${sideName(known.by)} ATTACKS YOUR BASE` }, ...(known.drops ? [{ kind: 'environment', text: attackText(known).toUpperCase() }] : []),
-      { kind: 'reward', text: `${scoreText(battlePay(sector))} CREDITS TO HOLD IT` }, { kind: 'attacker', text: 'ITS TOWER FALLS, THE RUN IS OVER' },
+      { kind: 'attacker', text: `${attackName(known.size).toUpperCase()} · ${sideName(known.by)}` }, { kind: 'environment', text: `ABOUT ${known.minutes} MINUTES` }, ...(known.drops ? [{ kind: 'environment', text: attackText(known).toUpperCase() }] : []),
+      { kind: 'reward', text: `${scoreText(attackPay(sector, known.size))} CREDITS TO HOLD IT` }, { kind: 'attacker', text: 'ITS TOWER FALLS, THE RUN IS OVER' },
       { kind: 'environment', text: 'GO ELSEWHERE AND IT FIGHTS ALONE' },
     ];
   }

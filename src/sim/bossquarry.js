@@ -104,10 +104,10 @@ export function pickGunMark(gun, boss, sim, dt, sights) {
  * is stricter. Until the attack is under way (`held`, its warning begun) the mark follows who may be hit; from then on
  * it is kept, null while it may not be hit (an attack given up so is yours next). spend() ends it.
  * With you out of its reach the wing's attacks come at their own pace (`next`: see restAfter), and it stays ready for you.
- * `share`: how often it is a wingman's with you in reach. `squad`: a ship that is no boss goes for the wing so too (a
+ * `share`: how often it is a wingman's with you in reach; `mate`: it is this one's, while it may be hit. `squad`: a ship that is no boss goes for the wing so too (a
  * ground gun's: see groundguns.js).
  */
-export function markFor(ship, sim, attack, { seen, may, mayMate = may, held = false, share = SHARE, squad = false }) {
+export function markFor(ship, sim, attack, { seen, may, mayMate = may, held = false, share = SHARE, mate = null, squad = false }) {
   const p = sim.player, you = seen && may(p.flight);
   const boss = ship.mount?.host ?? ship, was = ship.ai.marks?.[attack];
   if ((boss !== sim.boss && !squad) || (sim.wing.length === 0 && !was?.on)) return you ? p : null;
@@ -120,8 +120,10 @@ export function markFor(ship, sim, attack, { seen, may, mayMate = may, held = fa
     m.wing = false; // a wingman got away from it: the next is yours, not theirs again
     return null;
   }
+  if (mate) m.wing = true;
   m.wing ??= sim.bossDraws.next() < share;
   if (you ? !m.wing : sim.time < m.next) m.on = null;
+  else if (mate && fairGame(mate, sim) && mayMate(mate.flight)) m.on = mate;
   else if (!(m.on && fairGame(m.on, sim) && mayMate(m.on.flight))) m.on = mateFor(boss, ship.flight.position, sim, mayMate);
   m.spared = you && m.on !== null;
   m.picked = you || m.on !== null;

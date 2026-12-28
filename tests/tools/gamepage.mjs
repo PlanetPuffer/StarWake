@@ -63,11 +63,11 @@ const FACE = (at, to) => `{
 }`;
 /** Page code: over a city's towers, the sky fortress `side` filling the view with `then` done to it (`w`), your ship `off` from its middle; or, `there` false, the same view without it. */
 const FORTRESS = (then, off, there = true) => SURFACE('city', 0, `{
-  chord('PageUp');
-  const w = sw.sim.fort, at = w.body.flight.position;
-  at.set(0, sw.sim.terrain.surfaceAt(0, 0) + 330, 0);
+  chord('Backquote');
+  const w = sw.sim.fort, at = w.body.flight.position.clone();
   w.going = 0; ${then}; sw.advance(3);
-  if (!${there}) { chord('PageUp'); chord('PageUp'); }
+  at.y = w.body.flight.position.y;
+  if (!${there}) { w.beat.y -= 9000; sw.advance(0.1); } // (out of sight under the ground)
   ${FACE(`{ x: at.x + ${off[0]}, y: at.y + ${off[1]}, z: at.z + ${off[2]} }`, 'at')}
 }`);
 /** Page code: a smoke gun's cloud at its thickest (sent for you by one near by), your ship `off` from its middle, looking through it; or, `there` false, the same view without it. */
@@ -304,22 +304,22 @@ const ROAD = `${DUEL}
   sw.sim.starwake.beaten(); for (let i = 0; i < 60 * 26; i++) { sw.sim.player.flight.throttle = 0.4; sw.advance(1 / 60); }
   if (!sw.sim.starwake.aboard) throw new Error('not aboard');`;
 
-/** Page code: your base with everything built, attacked at the most the ground fight has in the air and on it, eight fliers, three dropships, eight ships of the base's own and the Beacon's three, seen from `eye` to `at`. */
-const ATTACKED = (eye, at) => `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('full')) throw new Error('no attack'); sw.sim.invincible = true;
+/** Page code: your base with everything built, in a siege, at the most the ground fight has in the air and on it, eight fliers, three dropships, eight ships of the base's own and the Beacon's three, seen from `eye` to `at`. */
+const ATTACKED = (eye, at) => `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('full', null, 'siege')) throw new Error('no attack'); sw.sim.invincible = true;
     { const s = sw.sim, f = s.player.flight, fight = s.baseFight, mend = (e) => { e.dmg.hull = e.dmg.hullMax; e.dmg.shield = e.dmg.shieldMax; };
       const low = () => fight.landings.filter((k) => k.ship.alive && k.phase !== 'landed').length;
-      for (let t = 0; t < 800 && !(fight.fliers.length >= 5 && low() >= 2 && fight.vehicles.some((v) => v.walker && v.next > 2)); t++) { // (a stalker on its way among them)
+      for (let t = 0; t < 800 && !(fight.fliers.length >= 5 && low() && fight.vehicles.some((v) => v.walker && v.next > 2)); t++) { // (a stalker on its way among them)
         f.position.set(-60, 460, 500); f.velocity.set(0, 0, 0); sw.advance(0.25);
         for (const e of [...fight.fliers, ...fight.landings.map((k) => k.ship), ...fight.vehicles.map((v) => v.ship), ...fight.guns.guns.map((g) => g.ship)]) if (e.alive) mend(e);
       }
       const w = fight.vehicles.find((v) => v.walker)?.ship.flight.position;
-      if (fight.fliers.length < 5 || low() < 2 || !w) throw new Error('the attack never filled: ' + fight.fliers.length + ' fliers, ' + fight.landings.map((k) => k.phase) + ', ' + fight.vehicles.length + ' vehicles');
+      if (fight.fliers.length < 5 || !low() || !w) throw new Error('the attack never filled: ' + fight.fliers.length + ' fliers, ' + fight.landings.map((k) => k.phase) + ', ' + fight.vehicles.length + ' vehicles');
       fight.stands.tower.dmg.hull = 0.45 * fight.stands.tower.dmg.hullMax; sw.advance(0.25); mend(fight.stands.tower);
       for (let t = 0; t < 8; t++) sw.advance(0.25);
       if (fight.ships.ships.length < 9) throw new Error('only ' + fight.ships.ships.length + ' ships of the base up');
       const [k] = fight.landings.filter((k) => k.ship.alive && k.phase !== 'landed'), p = k.ship.flight.position.clone();
       for (let n = fight.fliers.length; n < 8; n++) s.spawnEnemy('dart', p.clone().add({ x: 40, y: 60, z: 0 }), undefined, 5, { side: k.ship.side });
-      s.spawnEnemy('dropship', p.add({ x: -60, y: 20, z: 0 }), undefined, 5, { side: k.ship.side });
+      for (const x of [-60, 60]) s.spawnEnemy('dropship', p.clone().add({ x, y: 20, z: 0 }), undefined, 5, { side: k.ship.side });
       ${FACE(eye, at)} }`;
 /** Page code: the first dropship of an attack on a full base from near by, just before it sets down. */
 const COMES_DOWN = `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('full')) throw new Error('no attack'); sw.sim.invincible = true;
@@ -579,6 +579,9 @@ export const SCENES = {
   gatewar: LASTBOSS(2, [180, 90, -700], { fire: ['war', 'hollow'], t: [2.6, 3.2] }),
   gatelid: LASTBOSS(1, [0, 0, -760], { fire: 'lid', t: 5.2, look: [200, 0, -1400] }),
   gatearms: LASTBOSS(1, [500, 1150, -300], { fire: 'arms', t: 3.6 }),
+  gatewheel: LASTBOSS(3, [500, 300, -900], { fire: 'wheel', t: 2.4 }), // …stage 3's own: the cartwheel about to go by, the rope from within, and its three cuts over the screen
+  gaterope: LASTBOSS(3, [100, 60, -1100], { fire: 'rope', t: 4 }),
+  gatecuts: LASTBOSS(3, [60, 420, 500], { fire: ['cut', 'cut', 'cut'], t: [2.5, 2.8, 3.1], look: [0, 100, -400] }),
   gatefilled: LASTBOSS(2, [380, 90, -900], { fire: 'filled', t: 3.4, look: [0, 40, -200] }),
   devilfishguns: `${BOSS('devilfish', 330)} { // all fourteen of its guns lit, their glows between you and it
     const { ai } = sw.sim.boss; ai.rest = Infinity; ai.act = { what: 'cross', who: sw.sim.player, mode: 'tell', t: 0.7, side: 1, ghost: null, goes: 1 }; sw.advance(0.05); if (ai.lit.ports.some((k) => k < 0.5)) throw new Error('its guns are not lit'); }`,
@@ -766,9 +769,15 @@ export const SCENES = {
   arcology: LANDMARK('city', 'arcology', 1234, 330, 190, 180),
   swallowed: LANDMARK('alien', 'swallowed', 1234, 280, 110, 90),
   city: SURFACE('city', 60),
-  fort: FORTRESS('', [-150, 60, -210]), // the sky fortress over a city, filling the view (no sector has it yet)…
+  fort: FORTRESS('', [-150, 60, -210]), // the sky fortress over a city, filling the view…
   fortnone: FORTRESS('', [-150, 60, -210], false), // …the same view without it…
-  forthurt: FORTRESS("w.lose(2); w.lose(3); w.left = 0.2; w.place.sunk = 90", [-150, 20, -120]), // …from close in, two of its fans out, its hull open and burning…
+  fortships: FORTRESS(`{ // …with the most it may have in the air before your nose…
+    const p = sw.sim.player.flight, UP = 6; sw.sim.invincible = true; w.loads.splice(0, Infinity, ['dart', 'rammer', 'pulsedrone', 'buzzsaw', 'sniper', 'strafer']);
+    for (let k = 0; k < 3000 && w.attacks.ships.length < UP; k++) { p.position.set(at.x - 250, at.y + 60, at.z - 350); p.velocity.set(0, 0, 0); w.takes(w.core, 'player'); sw.advance(1 / 60); }
+    if (w.attacks.ships.length < UP) throw new Error('its ships are not up');
+    w.attacks.ships.forEach((s, i) => { s.idle = true; s.flight.velocity.set(0, 0, 0); const k = (i % 4) - 1.5; s.flight.position.set(at.x - 104 + 19 * k, at.y + 58 + 18 * (i >> 2), at.z - 146 - 14 * k); }); // (held before your nose)
+  }`, [-150, 60, -210]),
+  forthurt: FORTRESS("w.lose(2); w.lose(3); w.core.dmg.hull = 0.2 * w.core.dmg.hullMax; w.place.sunk = 90", [-150, 20, -120]), // …from close in, two of its fans out, its hull open and burning…
   forthurtnone: FORTRESS('', [-150, 20, -120], false), // …and that view without it
   cityhigh: SURFACE('city', 0, FACE('{ x: -450, y: sw.sim.terrain.surfaceAt(-450, 300) + 320, z: 300 }', '{ x: 40, y: sw.sim.terrain.surfaceAt(40, -140) + 40, z: -140 }')), // over downtown
   cityport: SURFACE('city', 0, FACE('{ x: -330, y: sw.sim.terrain.surfaceAt(-330, 1330) + 120, z: 1330 }', '{ x: -534, y: sw.sim.terrain.surfaceAt(-534, 1532) + 20, z: 1532 }')), // at its spaceport
