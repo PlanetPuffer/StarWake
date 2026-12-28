@@ -15,7 +15,7 @@ import { BURNS, FIRE, RIVERS, WAR_DEEP, barrelMid, wallAt } from './gateshapes.j
 /** Fires and signs in the air at once, by its stage. */
 export const AT_ONCE = [1, 2, 2, 2, 2];
 /** So much of what its great fires do burns the hull through the shield, up or not. */
-export const THROUGH = 0.17;
+export const THROUGH = 0.2;
 /** Seconds it rests after an attack, by its stage; and before its first. */
 const RESTS = [0.8, 0.4, 0.9, 0.9, 0.9], FIRST = 2.5;
 /** It gives up getting into place after this long, and takes another. */
@@ -128,9 +128,11 @@ export const ATTACKS = Object.freeze({
   },
   /** Fire from its whole rim, that falls all round whoever is under it, shuts, and comes up through them. */
   lid: {
-    likes: [1, 0], fire: 'lid', takes: 36, near: 640, far: 820, tell: FIRE.lid.warns, does: FIRE.lid.ends - FIRE.lid.warns, room: 122,
-    /** How deep its hem falls round one `far` under it who goes down at `down`: farther than they would come by themselves, and no farther than the slowest ship can. */
-    deepFor(far, down) { return far + this.room + down * (down > 0 ? 1.5 : 0.9); },
+    likes: [1, 0], fire: 'lid', takes: 36, near: 640, far: 820, tell: FIRE.lid.warns, does: FIRE.lid.ends - FIRE.lid.warns,
+    /** How deep its hem falls round one `far` under it who goes down at `down`: `room` farther, more than they would come by themselves. */
+    deepFor: (far, down, room) => far + room + down * (down > 0 ? 1.5 : 0.9),
+    /** That room, for one who flies `fast` at the most: now less, now all that they can get out of in the time, `draw` 0 to 1. */
+    roomFor: (fast, draw) => (0.1 + 0.9 * draw) * (4.5 * fast - 85),
     place(ship, act, q, hold) {
       const f = ship.flight, far = _to.copy(q.position).sub(f.position).length();
       _to.divideScalar(far);
@@ -143,13 +145,17 @@ export const ATTACKS = Object.freeze({
       return far > this.near && far < this.far && forwardOf(f.quaternion, _fwd).angleTo(_to) < 0.2 && _to.dot(q.velocity) < 0.3 * q.velocity.length();
     },
     light(ship, act, q) {
-      const far = _to.copy(q.position).sub(ship.flight.position).length(), fire = lightFire(ship, 'lid', 0, { rides: 'place', deep: this.deepFor(far, _to.normalize().dot(q.velocity)) });
+      const far = _to.copy(q.position).sub(ship.flight.position).length(), room = this.roomFor(act.who.params.maxSpeed, ship.ai.draws.next()), fire = lightFire(ship, 'lid', 0, { rides: 'place', room, deep: this.deepFor(far, _to.normalize().dot(q.velocity), room) });
       aim(fire.turn, _to);
       act.way.copy(_to);
       act.goes.copy(q.velocity).addScaledVector(_to, -_to.dot(q.velocity)); // over them as they fly on, but no farther down after them
     },
     holds(ship, act, q, hold) {
       const pace = act.goes.length();
+      if (act.mode === 'tell') { // (as deep as they are going when it falls: who dived at once has it after them)
+        const far = _to.copy(q.position).sub(ship.flight.position).dot(act.way);
+        act.fire.deep = Math.max(act.fire.deep, this.deepFor(far, act.way.dot(q.velocity), act.fire.room));
+      }
       hold.face.copy(act.way);
       hold.way.copy(pace > 1 ? act.goes : act.way).normalize();
       Object.assign(hold, { flies: true, pace: Math.min(130, pace), quick: 260, turn: 4 });
@@ -165,7 +171,7 @@ export const ATTACKS = Object.freeze({
   },
   /** Fire out of the rim of its hole, none inside; then, by turns, out of the hole itself. */
   barrel: {
-    likes: [0, 1.2], all: true, burns: { hollow: 26, filled: 40 }, near: 480, far: 950, tell: FIRE.hollow.warns, does: FIRE.hollow.comes + FIRE.hollow.stands + FIRE.hollow.goes, chains: 0.8, leads: 0.55,
+    likes: [0, 1.2], all: true, burns: { hollow: 26, filled: 40 }, near: 480, far: 950, tell: FIRE.hollow.warns, does: FIRE.hollow.comes + FIRE.hollow.stands + FIRE.hollow.goes, chains: 0.8, leads: 0.55, follows: 0.8,
     place(ship, act, q, hold) { return faceOn(ship, q, hold, this, 1); },
     light(ship, act, q) {
       const { ai } = ship, kind = ai.filled ? 'filled' : 'hollow';
@@ -175,7 +181,13 @@ export const ATTACKS = Object.freeze({
     },
     /** Fire `kind` laid on `q`: the hollow one's wall is where they will be, its middle to one side of the way they fly; the filled one, wide enough for both, between where they are and where they would be. */
     lay(ship, act, q, kind) {
-      const f = ship.flight, late = FIRE[kind].warns + 0.9, fire = lightFire(ship, kind, 0, { rides: 'place', burns: this.burns[kind], who: act.who, of: 'barrel' });
+      const fire = lightFire(ship, kind, 0, { rides: 'place', burns: this.burns[kind], who: act.who, of: 'barrel' });
+      this.aims(ship, act, q, fire, ship.ai.draws.next() < 0.5 ? -1 : 1);
+      return fire;
+    },
+    /** `fire` of it aimed at `q`, `side`: which way from them the hollow one's middle is. */
+    aims(ship, act, q, fire, side) {
+      const { kind } = fire, f = ship.flight, late = FIRE[kind].warns + 0.9 - fire.t;
       act.goes.copy(q.position).addScaledVector(q.velocity, kind === 'filled' ? this.leads * late : late);
       _to.copy(act.goes).sub(f.position);
       const far = _to.length();
@@ -183,15 +195,15 @@ export const ATTACKS = Object.freeze({
         _u.crossVectors(_to, q.velocity.lengthSq() > 100 ? q.velocity : UP);
         if (_u.lengthSq() < 1) _u.crossVectors(_to, Math.abs(_to.y) < 0.9 * far ? UP : Z);
         const a = Math.asin(Math.min(0.9, FIRE.hollow.r / far)); // its axis turned from them by so much, they are in its wall
-        act.goes.copy(f.position).addScaledVector(_to, Math.cos(a)).addScaledVector(_u.normalize(), (ship.ai.draws.next() < 0.5 ? -1 : 1) * Math.sin(a) * far);
+        act.goes.copy(f.position).addScaledVector(_to, Math.cos(a)).addScaledVector(_u.normalize(), side * Math.sin(a) * far);
       }
       aim(fire.turn, _to.copy(act.goes).sub(f.position).normalize());
-      barrelMid(far, late + FIRE[kind].sways, _mid);
+      barrelMid(far, FIRE[kind].warns + 0.9 + FIRE[kind].sways, _mid);
       act.goes.sub(_a.set(_mid[0], _mid[1], 0).applyQuaternion(fire.turn));
-      return fire;
     },
     holds(ship, act, q, hold) {
       const { ai } = ship, f = act.fire;
+      if (f.kind === 'filled' && f.t < this.follows) this.aims(ship, act, q, f); // (it is on them as its eye takes light)
       onPlace(ship, act, f);
       hold.face.copy(act.way);
       hold.way.copy(act.way);
@@ -215,7 +227,7 @@ export const ATTACKS = Object.freeze({
       return right && _to.copy(q.position).sub(ship.flight.position).length() + _to.normalize().dot(q.velocity) * 4 > this.near; // (one who flies at it meets it so much sooner)
     },
     /** How far off its hole goes by, `late` s on, one who flies `fast` at the most: as far into it for a slow ship as for a quick one. */
-    aside: (late, fast) => 255 + 0.6 * fast * (late - 1.4),
+    aside: (late, fast) => 255 + 0.78 * fast * (late - 1.4),
     /** Seconds from its sign till it goes by one `far` off. */
     late(far) { return FIRE.face.warns + 0.6 + Math.max(0, far - 140) / this.pace; },
     light(ship, act, q) {
