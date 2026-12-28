@@ -30,7 +30,8 @@ import { createPackView } from './pack.js';
 import { wantDiver } from './diverview.js';
 import { createTwoGunsView, twoGunShapes } from './twoguns.js';
 import { createLash } from './lash.js';
-import { createWarshipViews, isWarship, onWarship, rollLevels, warshipPart } from './warshipview.js';
+import { buildGate, createGateView } from './gateview.js';
+import { PLACE, createWarshipViews, isWarship, onWarship, rollLevels, warshipPart } from './warshipview.js';
 import { createStormLight } from './stormlight.js';
 import { flankOf } from '../sim/batteries.js';
 import { createFlaresView } from './flares.js';
@@ -411,6 +412,7 @@ export function* buildActors(sim, root, shade = null) {
   const trafficFalls = sim.traffic ? createTrafficFalls(sim, effects) : null; // over a city
   yield;
   const warships = createWarshipViews(group); // the bosses drawn whole, and what falls off them
+  const gate = createGateView(group, effects);
   let late = 0; // how far behind the sim this frame is drawn (s)
   const stormlight = createStormLight(group); // what a Storm Fort throws
   const floor = sim.terrain ? (sim.terrain.cloud === null ? sim.terrain.surfaceAt : () => -Infinity) : null; // into a gas giant's cloud they sink out of sight
@@ -682,7 +684,7 @@ export function* buildActors(sim, root, shade = null) {
       ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0, own: {} });
       return;
     }
-    const mesh = isWarship(ship) ? warships.add(ship) : onWarship(ship) ? warshipPart() : ship.role === 'commanddrone' ? commandDroneMesh(ship.side) : meshFor(ship);
+    const mesh = ship.role === 'greatgate' ? gate.add(ship, PLACE) : isWarship(ship) ? warships.add(ship) : onWarship(ship) ? warshipPart() : ship.role === 'commanddrone' ? commandDroneMesh(ship.side) : meshFor(ship);
     group.add(mesh);
     ships.set(ship.id, {
       ship, mesh, whole: isWarship(ship) || onWarship(ship), // drawn as a warship (warshipview.js), which shows its own hurt
@@ -735,7 +737,7 @@ export function* buildActors(sim, root, shade = null) {
     switch (ev.type) {
       case 'spawn': addShip(ev.ship); break;
       case 'despawn': removeShip(ev.id); break;
-      case 'bossWarning': wantBoss(ev.role); warships.want(ev.role, sim.curve ?? 1, ev.side); droneSwarm.want(ev.role, ev.side); break; // its hull is built while it is on its way
+      case 'bossWarning': wantBoss(ev.role); warships.want(ev.role, sim.curve ?? 1, ev.side); gate.want(ev.role); droneSwarm.want(ev.role, ev.side); break; // its hull is built while it is on its way
       case 'refit': refitShip(ev.id); break;
       case 'wingOut': case 'freighterSafe': case 'fleetOut': case 'pilotOut': case 'convoySafe': case 'courierJump': effects.warpFlash(ev.pos); break; // an ally leaves (a convoy freighter through its warp point), a beaten fleet's ship, or an intercept's courier jumps
       case 'arrived': // a ship in from hyperspace
@@ -794,8 +796,11 @@ export function* buildActors(sim, root, shade = null) {
           if (ev.role === 'arsenal') ordnance.laneOff();
           break;
         }
-        if (entry?.whole && !entry.ship.mount.host.alive) break; // it goes with its ship, whose own blasts these are
-        if (entry?.whole) warships.lost(entry.ship);
+        const dying = entry?.ship, host = dying?.mount?.host;
+        if (entry?.whole && host && !host.alive) break; // it goes with its ship, whose own blasts these are
+        if (host?.role === 'greatgate') gate.lost(dying);
+        else if (dying?.role === 'greatgate') gate.end(dying);
+        else if (entry?.whole) warships.lost(entry.ship);
         else if (entry) { // cut from its mesh before its despawn takes it away
           if (entry.ship.lander) landerLook.spill(entry, (drawn) => wreckage.spill(entry.ship, drawn, LOAD_PUFF));
           wreckage.break(entry, ev);
@@ -1141,6 +1146,7 @@ export function* buildActors(sim, root, shade = null) {
       turrets.lod(camera, heightPx);
       landerShields?.sync(ships, sim.time, camera.position);
       droneSwarm.draw(camera, heightPx);
+      gate.draw(sim.time, late, camera, heightPx);
       const p = sim.player, you = ships.get(p.id);
       carbine.update(dt, you && p.alive && p.primary.id === 'beamcarbine' ? p.primary : null, you?.mesh, p.radius);
       effects.update(dt, heightPx, camera);
@@ -1156,6 +1162,7 @@ export function* buildActors(sim, root, shade = null) {
       }
       buildSlices(BUILD_MS);
       warships.ready();
+      buildGate(BUILD_MS);
     },
     /** Where the stars are bent as seen from `eye` (backdrop.js), into `out`: whether they are. */
     bends: warships.bends,
@@ -1196,6 +1203,7 @@ export function* buildActors(sim, root, shade = null) {
       thrusters.dispose();
       wreckage.dispose();
       warships.dispose();
+      gate.dispose();
       stormlight.dispose();
       organSound.dispose();
       organRing.dispose();

@@ -144,7 +144,7 @@ whole. Each tool's own header says more.
 - `npm run round -- <design file> <out folder> [--film]`: **a design round for the owner** from rough kit models: one sheet (each
   model large in its poses, all side by side at one scale, each from the pilot's seat) under 1.2 MB, and a film of them in their
   poses; on Cairn, in space or on a planet. A finished model says its own pictures (`rows`) and film (`scenes`) instead, as
-  `docs/mockups/starwake-built/design.js` does. `--stills`: three pictures of each scene on a sheet, before filming. The design file is described in `scripts/studio/round.mjs`.
+  `docs/mockups/starwake-built/design.js` does. `--stills`: three pictures of each scene on a sheet, before filming. The design file is described in `scripts/studio/round.mjs`. A finished model's shot may be its black `outline`, or a `picture` from an earlier round. A row's `font` is how large its labels are; a scene's `up` tilts the picture.
   In a scene a thing may fly a `path`, and a capital stands with its bays open (`show: { kind: 'capital', id: 'bastion' }`): `docs/mockups/bolt-on-armour/design.js`. Or the scene
   moves its own things: `play(t)` gives what stands where, the shots (`bolts`) and `rings`, and `events` the game's own bursts. A picture in `rows` may name its own `place`, 'gas' (the gas giant) too: `docs/mockups/sky-fortress/sheet.js`. For great models: `seat: [300, 800]`, `lens`, `high`, `tall`, `strip` (`docs/mockups/walkers/walkers.js`); the row of all has no haze.
 - `node scripts/file-design.mjs <file> --in "<folder>" --name "<name>" --row "<what it is>" --state "<sent, chosen, built>"`: a
@@ -280,6 +280,8 @@ whole. Each tool's own header says more.
   planet's ground guns land on a scripted pilot and how long its sites take to clear, with the stand-ins and without
   them (see that file); for a new ground defence or a change to one.
 - `npm run film -- gas-giant <out folder>`: over the gas giant's sea of cloud, between its works, at boost, into the cloud and out, 46 s.
+- `npm run film -- last-boss <out folder>`: the Gate, the story's last boss: its five shapes, the changes between them at twice their speed, the wall and both barrels, 34 s. `npm run shot -- last-boss --gpu --sheet`: each stage
+  as its design is drawn, its gaps closing, far off, and its great fires.
 - `npm run film -- rival-cruisers <out folder>`: a navy's cruiser at the head of a wave, the Bombard then the Vigil, 56 s (each alone: `bombard-wave`, `vigil-wave`).
 - `node tests/tools/surfacefight.mjs [--hands weak,average,good] [--biomes ...] [--sectors 5,8,12] [--seeds 12] [--from 1] [--held rival1] [--wing] [--straight] [--airfield none|first|last|comes] [--rows] [--read <file>] [--against <file>] [--by]`:
   whole ordinary planet surfaces, a gas giant's (`--biomes gas`) too, flown by scripted hands to their last target: time, what lands, how often it would down them, ships met, by biome
@@ -359,12 +361,17 @@ whole. Each tool's own header says more.
   files, leaving out those that conflict with main already.
 - `node scripts/check-pr.mjs <n> --slow`: the longer test files that read an exported name the PR changes (a name gone, a table with a new row that
   a test walks), the eight most telling, run on GitHub and waited for: before a landing. Without `--slow` they are only named.
+  A PR that lays a planet's surface out anew runs every test file that makes one (`surfaceTests`, found by what they build): the
+  quick ones here (some 130 to 140, eight minutes); the slow ones (some 40 to 50) are named, its timing tests too, to run here.
+  Past twelve files `--slow` runs none and says so: the whole suite (`npm run test:queue -- --remote`, in the PR's checkout) is sooner done.
 - `npm run remote -- testfiles --branch <b> -- tests/<name>.test.js [...] [--times n] [--only <pattern>]`: a few test files on GitHub without the
   whole suite, for one that passes here and fails there (a timing test, a layout; see `tests/tools/testfiles.mjs`).
-- `node scripts/ci-suite.mjs times <dir> ...`: how the suite is split over GitHub's machines (`scripts/test-times.json`), afresh from the results of
+- `node scripts/ci-suite.mjs times <dir> ...`: how the suite is split over GitHub's machines (`scripts/test-times.json`, and
+  `scripts/test-runs.json`, the runs each sample asked then, by which a sample made larger since gets more shares), afresh from the results of
   landing runs, five or so as machines differ by twice (`gh run download <run> -D <dir>`, kept three days), in a PR of its own: no other changes it. A file over four minutes is run in
   parts, cut between its tests; one whose time goes on samples (`tests/sample.js`: battles by seed, asked of as a whole) has
   its runs flown in shares and its tests asked once, of all of them. One new test that is long: make it a sample, or several tests.
+  On GitHub each piece's time limit is ten times its usual time, 3 to 18 minutes (18 for one never timed).
 - `node tests/tools/battleparts.mjs [--side hegemony,compact] [--hands unaided,average] [--seeds n] [--from n] [--jobs n] [--buy ... --way ... --rank n]`: where a fleet battle's
   result comes from: for each capital what its parts lose by kind, when each falls, the share of its defences and engines down, what is
   landed on it, and how often something falls that a repair mends, for a change to where a capital's parts stand (see that file; many seeds on GitHub).

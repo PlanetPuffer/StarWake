@@ -4,7 +4,8 @@
 // lines), lines added that must not be public (home and scratch paths, email addresses), changed tests whose numbers
 // against a limit moved, the changelog fragment and checklist line, tests added and changed, the quick test files that relate to it run (three at a time, two minutes, the slow ones named), the few longer
 // files left out that read an exported name the PR changes (`--slow`: run those on GitHub, `npm run remote -- testfiles`,
-// and wait), what the
+// and wait, or none where they are so many that the whole suite is sooner done; where the PR changes how a planet's surface
+// is laid out, every quick test file that makes one runs, and the slow ones are named first), what the
 // PR says it did not check, the GitHub suite's result for the head, and whether the branch's worktree here holds commits not pushed. It changes nothing on GitHub. The tests run in
 // the PR's own worktree when that is at its head and clean, else in a temporary one (`npm ci`, removed afterwards).
 // `gh` runs as PlanetPuffer.
@@ -17,7 +18,7 @@ import { ownCheckFiles, suiteLine } from './ci-lib.mjs';
 import { github } from './github.mjs';
 import { lengthOf } from './test-queue-lib.mjs';
 import { poolEnv, runsAlone, watchWait } from './test-slots.mjs';
-import { TELLING, areas, attribution, bandsRange, bearing, changedExports, clashes, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, relatedTests, report, runTest, runWithin, slowRun, timesCarried, unpushed } from './check-pr-lib.mjs';
+import { TELLING, areas, attribution, bandsRange, bearing, changedExports, clashes, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, laysOutSurface, relatedTests, report, runTest, runWithin, slowRun, surfaceTests, timesCarried, unpushed } from './check-pr-lib.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SLOTS = 3, MINUTES = 2, LIMIT = 60; // the related tests: side by side, how long more are begun, and the seconds one may take
@@ -88,7 +89,7 @@ const checklist = /^\+- \[[ x]\] /m.test(git('diff', '-U0', base, head, '--',
   'docs/verify/*.md', ':(exclude)docs/verify/README.md'));
 
 process.env.STARWAKE_POOL = poolEnv(root, pr.headRefName);
-let related, telling;
+let related, telling, grounds = [];
 const { tree, done } = checkout(head);
 try {
   const sources = Object.fromEntries(readdirSync(join(tree, 'tests')).filter((f) => f.endsWith('.test.js'))
@@ -96,28 +97,36 @@ try {
   const changed = [...status].filter(([p, s]) => s !== 'D' && /^(src|scripts)\//.test(p)).map(([p]) => p);
   const changedTests = [...status].filter(([p, s]) => s !== 'D' && isTest(p)).map(([p]) => p);
   const times = JSON.parse(readFileSync(join(tree, 'scripts/test-times.json'), 'utf8'));
-  const { run, slow } = relatedTests(sources, changed, changedTests, times);
+  const laid = laysOutSurface(changes);
+  const surface = laid ? surfaceTests(Object.fromEntries(['tests', 'tests/tools'].flatMap((dir) => readdirSync(join(tree, dir))
+    .filter((f) => /\.m?js$/.test(f)).map((f) => [`${dir}/${f}`, readFileSync(join(tree, dir, f), 'utf8')])))) : [];
+  const { run, slow } = relatedTests(sources, changed, changedTests, times, surface);
+  grounds = slow.filter((f) => surface.includes(f));
   const unwatch = watchWait(JSON.parse(process.env.STARWAKE_POOL), process.pid, (line) => console.error(`check-pr ${line}`));
-  const { results, left } = await runWithin(run, (f) => runTest(tree, f, LIMIT), { slots: SLOTS, until: Date.now() + MINUTES * 60000 });
+  const limit = (f) => (surface.includes(f) ? Math.max(LIMIT, 4 * lengthOf(times[f] ?? 0)) : LIMIT); // 40 s files, three side by side
+  const { results, left } = await runWithin(run, (f) => runTest(tree, f, limit(f)), { slots: SLOTS, must: surface, until: Date.now() + MINUTES * 60000 });
   unwatch();
   const ran = results.filter((r) => !r.stopped), sum = (k) => ran.reduce((all, r) => all + r.counts[k], 0);
   const code = changes.filter((c) => /^(src|scripts)\/.*\.m?js$/.test(c.file)), paths = [...new Set(code.map((c) => posix.normalize(c.file)))];
   const at = (rev) => Object.fromEntries(paths.filter((p) => status.get(p) !== (rev === base ? 'A' : 'D')).map((p) => [p, show(rev, p)]));
   telling = bearing(sources, changedExports(at(base), at(head), code), times, ran.map((r) => r.file))
     .map((t) => ({ ...t, seconds: Math.round(lengthOf(times[t.file] ?? 0)) }));
-  related = [`ran ${ran.length} of ${run.length + slow.length} files: ${sum('pass')} pass, ${sum('fail')} fail of ${sum('tests')}`,
+  related = [...(laid ? [`a planet's surface is laid out anew: all ${surface.length} test files that make one run (${grounds.length} slow: below)`] : []),
+    `ran ${ran.length} of ${run.length + slow.length} files: ${sum('pass')} pass, ${sum('fail')} fail of ${sum('tests')}`,
     ...ran.flatMap((r) => r.failures.map((f) => `FAIL ${r.file.slice(6)}: ${f.name}`)),
     ...named(`not run, ${MINUTES} minutes were up`, left),
-    ...named(`stopped after ${LIMIT} s`, results.filter((r) => r.stopped).map((r) => r.file)),
+    ...named('stopped by their time limit', results.filter((r) => r.stopped).map((r) => r.file)),
     ...named('not run (slow)', slow)];
 } finally {
   done();
 }
 
 const first = telling.slice(0, TELLING);
-const far = first.map((t) => t.file).filter((f) => !runsAlone(f)); // a timing test times the machine it is on: not on GitHub
+const far = [...new Set([...grounds, ...first.map((t) => t.file)])].filter((f) => !runsAlone(f)); // a timing test times the machine it is on: not on GitHub
 let bears = [
-  ...first.map((t) => `${t.file.slice(6, -8)} (${runsAlone(t.file) ? 'timing: run it here, npm run t' : t.seconds ? `${t.seconds} s` : 'new'}): ${t.why}`),
+  ...named('makes a surface, too slow for here (--slow, or the whole suite on GitHub)', grounds.filter((f) => !runsAlone(f))),
+  ...named('makes a surface, timing: run it here, npm run t', grounds.filter(runsAlone)),
+  ...first.filter((t) => !grounds.includes(t.file)).map((t) => `${t.file.slice(6, -8)} (${runsAlone(t.file) ? 'timing: run it here, npm run t' : t.seconds ? `${t.seconds} s` : 'new'}): ${t.why}`),
   ...(telling.length > first.length ? [`and ${telling.length - first.length} more that read a changed name`] : []),
 ];
 if (flag === '--slow' && far.length) {

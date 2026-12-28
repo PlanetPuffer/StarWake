@@ -10,7 +10,8 @@
 //   { name, draw: (k) => {…}, travel?: { dial: [from, to] }, allow? }
 // or jointed, pieces hung on each other and posed by the drawing (the way the mockups draw machines):
 //   { name, pieces: { key: { draw, at?, on?, stood? } }, pose(state, parts), travel: { dial: [from, to] }, base?: state, allow? }
-// The first piece with no `on` is the body everything else hangs from.
+// The first piece with no `on` is the body everything else hangs from. A piece may have `paints` of its own over the model's, or
+// be no drawing of the kit's but what `object()` gives, a THREE.Object3D (a shot, a glow: not checked, not counted).
 // or drawn from the base's own shapes (src/render/base/soup.js), a stiff body: { name, soup: (c) => {…}, allow? }, `c` as movers.js hands it.
 //
 // `ground`, the height of the ground for what stands on it: all that reaches down to it is held by it.
@@ -135,7 +136,7 @@ function readKit(model) {
 /** A jointed model: pieces in a tree, posed by `model.pose(state, parts)` as the mockups' rigs are. */
 function readJointed(model) {
   const root = new THREE.Group(), parts = {}, bodies = [], empty = [];
-  for (const [key, piece] of Object.entries(model.pieces)) {
+  for (const [key, piece] of Object.entries(model.pieces).filter(([, p]) => p.draw)) {
     const { k, empty: none } = watched();
     piece.draw(k);
     empty.push(...none.map((shape) => `${shape} of ${key}`));

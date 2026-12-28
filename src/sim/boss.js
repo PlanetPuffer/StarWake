@@ -68,6 +68,7 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, cooldown: 4, passes: 2, arc: (120 * Math.PI) / 180, split: 1, salvo: Infinity, fire: 0.5, closes: 420 }),
   ]),
   devilfish: Object.freeze([1, 0.6, 0.3].map((at) => Object.freeze({ at, fire: 1 }))), // (devilfishfight.js)
+  greatgate: Object.freeze([1, 0.86, 0.62, 0.38, 0.16].map((at) => Object.freeze({ at, fire: 1, opens: true }))), // (gatefight.js)
   prism: Object.freeze([
     Object.freeze({ at: 1, lance: 4.5, second: 1.4, fire: 1, range: 420 + LANCE_LONGER }),
     Object.freeze({ at: 0.6, lance: 4, second: 1.3, crystals: 0.8, thin: 3, boost: 7, fire: 1, range: 400 + LANCE_LONGER, shatters: true }),
@@ -125,7 +126,7 @@ export const BOSS_FORMS = {
   ],
   organ: [{ from: 1, fit: 1, hull: 2000, knee: 0.02, free: 0.006, parts: {} }, { from: 8, fit: 1, hull: 4000, knee: 0.019, free: 0.003, parts: {} }, { from: 12, fit: 1, hull: 3600, knee: 0.018, free: 0.0035, parts: {} }], // one hull; no part of it is a guard
 };
-export const SEAT = { pdturret: 0.35, deckgun: 0.35, terracegun: 0.35, bay: 0.3, engine: 0.3, emitter: 0.5, firenode: 0.3, coolant: 0.3, coupling: 0.3, forge: 0.3, root: 0.3, lampgun: 0.35, breech: 0.3, recoilram: 0.3, linewinch: 0.3, sterngate: 0, hornpeak: 0, sterndrive: 0, turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, slab: 0, nose: 0, drive: 0, tailgun: 0, veilmast: 0.9, rack: 0.3, core: 0, bridge: 0, frame: 0, stormcoil: 0, speargun: 0, organgun: 0, organbay: 0, rail: 0, organsat: 0, hatch: 0, rockets: 0, rayhorn: 0, raywing: 0, raytail: 0, plate: 0.4, gland: 0.75, capacitor: 0.55, pulser: 0.45, launcher: 0, buzzblade: 0.05, gear: 0.25, clamp: 0.4, reflector: 0.05, aegisring: 0, scrap: 0.1, tetherarm: 0.9 }; // a part sits this many of its radii out from its mount, along the mount's normal
+export const SEAT = { pdturret: 0.35, deckgun: 0.35, terracegun: 0.35, bay: 0.3, engine: 0.3, emitter: 0.5, firenode: 0.3, coolant: 0.3, coupling: 0.3, forge: 0.3, root: 0.3, lampgun: 0.35, breech: 0.3, recoilram: 0.3, linewinch: 0.3, sterngate: 0, hornpeak: 0, sterndrive: 0, turret: 0.35, broadside: 0.35, hangar: 0.3, vent: 0.3, slab: 0, nose: 0, drive: 0, tailgun: 0, veilmast: 0.9, rack: 0.3, core: 0, bridge: 0, frame: 0, stormcoil: 0, speargun: 0, organgun: 0, organbay: 0, rail: 0, organsat: 0, hatch: 0, rockets: 0, rayhorn: 0, raywing: 0, raytail: 0, gatebow: 0, gategun: 0, gatehood: 0, gatehorn: 0, gatepetal: 0, gateeye: 0, gateheart: 0, plate: 0.4, gland: 0.75, capacitor: 0.55, pulser: 0.45, launcher: 0, buzzblade: 0.05, gear: 0.25, clamp: 0.4, reflector: 0.05, aegisring: 0, scrap: 0.1, tetherarm: 0.9 }; // a part sits this many of its radii out from its mount, along the mount's normal
 
 
 const Y = new Vector3(0, 1, 0);
@@ -168,7 +169,7 @@ export function isShut(e) {
   const m = e.mount;
   if (!m) return false;
   return (Boolean(m.stage) && m.stage > stageOf(m.host)) || (m.kind === 'veilmast' && m.host.ai.up <= 0) || (m.kind === 'frame' && !frameOpen(m.host.ai.doors, m.door))
-    || (m.kind === 'organbay' && m.host.ai.bay.open < 1) || (m.kind === 'rail' && m.offset.y > m.clear) || (m.kind === 'sterngate' && !m.host.gateOpen);
+    || (m.kind === 'organbay' && m.host.ai.bay.open < 1) || (m.kind === 'rail' && m.offset.y > m.clear) || m.shut || (m.kind === 'sterngate' && !m.host.gateOpen);
 }
 
 /** The ship a hit on `e` is a hit on: a shut part's boss, else `e` itself. */
@@ -419,6 +420,7 @@ const UPRIGHT = new Set(['organbay', 'rayhorn', 'raywing', 'raytail', 'turret', 
  * emitters lie in a `section`, an emitter `shields` one, a bay names its hangar slot, `bay`, and its `twin` group (those
  * that burn together), and a Bastion's terrace battery the bays whose doors it guards, `doors` (see gen/capitalplan.js, capitalraid.js and capitaldoors.js).
  * `door`: which of an Arsenal's frames of launch doors a frame is (see launchdoors.js and isShut), else null.
+ * `shut`: whether a Gate's part lies under something of it now (see gatebody.js and isShut).
  * `stage`: the one a boss's part guards it in, as its form says (see BOSS_FORMS and the world's addPart), else null.
  */
 /**
@@ -446,7 +448,7 @@ export const jammed = (host, act) => host.parts.some((p) => p.alive && p.jam > 0
 export function createMount(host, { kind, pos = [0, 0, 0], normal = [0, 0, -1], on = null, under = null, drives = null, joint = null, spin = 0, turn = 0, cone = 0, order = 0, roll = 0, detach = false, section = null, shields = null, bay = null, doors = null, door = null, twin = null }) {
   const n = new Vector3(...normal);
   return {
-    host, kind, on, under, drives, joint, offset: new Vector3(...pos), normal: n, spin, turn, cone, order, detach, free: false, section, shields, bay, doors, door, twin, stage: null,
+    host, kind, on, under, drives, joint, offset: new Vector3(...pos), normal: n, spin, turn, cone, order, detach, free: false, section, shields, bay, doors, door, twin, stage: null, shut: false,
     rest: new Quaternion().setFromUnitVectors(UPRIGHT.has(kind) ? Y : NOSE, n).multiply(_t.setFromAxisAngle(NOSE, roll)),
     up: new Vector3(), // the normal in the world, set by pin
   };

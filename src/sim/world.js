@@ -105,6 +105,9 @@ import { MINE_DRAG, createOrdnance } from './ordnance.js';
 import { bearsDown, jointsOpen, RAY, stepRay } from './devilfishattacks.js';
 import { RAY_TEARS, standRay } from './devilfishfight.js';
 import { flyRay } from './devilfishflight.js';
+import { GATE, gapTakes, layGate, losePart, stepGateBody } from './gatebody.js';
+import { flyGate } from './gateflight.js';
+import { lightFire } from './gatefight.js';
 import { startBurst, stepBurst, BURST } from './ovarch.js';
 import { GLOB, stepAcid } from './ovarchfight.js';
 import { CRYSTALS, RAM, boosting, breakOff as breakOffPrism, charging, ofPrism, rejoined, stepPrism, struckGlowing } from './prismfight.js';
@@ -238,7 +241,7 @@ export const EVENT_TYPES = [
   'pulledBack', 'sheltered', 'foundryIdle', 'plateOff', 'veiled', 'falseOrder', 'orderAway', 'orderRefunded', 'enemyAnswers', 'rivalHeals', 'podAboard', 'podFetched', 'shuttleLost',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
-  'klaxon', 'doorsJammed', 'frameBlow', 'rocketLane', 'storm', 'organ', 'worksGuard', 'ray', 'ghost', 'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
+  'klaxon', 'doorsJammed', 'frameBlow', 'rocketLane', 'storm', 'organ', 'worksGuard', 'ray', 'ghost', 'greatgate', 'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
   'snipe', 'bossWarning', 'bossArrive', 'swarm', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'extraWave', 'finisherOpen', 'shellTorn', 'shellFlash', 'relight', 'shellAway', 'shellStrike', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'decoysOut', 'flaresOut', 'dronesMended', 'salvaged', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'repairDone', 'repairLost', 'repairStopped', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'capitalDown', 'capitalBlast', 'capitalBreak', 'lampBurn', 'cruiserCharge', 'shotSpoiled', 'cruiserDown', 'cruiserOut', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'lockingUp', 'bossFuse', 'maelstrom', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'gunsLaid', 'birth', 'clutch', 'acidVolley', 'acidMark', 'acidJets', 'sacTell', 'sacBurst', 'prismLance', 'facets', 'crystals', 'boost', 'ramTell', 'covering',
   'railCharge', 'railLock', 'gearJam', 'chew', 'stripped', 'reaverArrive', 'spew', 'bladeSpin', 'bladeThrow', 'bladeHit', 'bowOpen', 'jawsOpen', 'jawsSlam', 'haul', 'spewGather',
   'tractorCue', 'tractor', 'tractorMiss', 'tractorBreak',
@@ -295,7 +298,7 @@ export const GATE_CLEAR = 60;
 export const POINTS = Object.freeze({
   dart: 100, strafer: 150, grazer: 150, rammer: 120, sniper: 175, minelayer: 150, courier: 400, frigate: 200, shielder: 200, gunboat: 300, warden: 300, aegis: 350, aegisring: 100, tether: 375, tetherarm: 75, pulsedrone: 180, scavenger: 220, buzzsaw: 160,
   carrier: 2000, droneswarm: 0, commanddrone: 800, turret: 100, deckgun: 100, hangar: 250, dreadnought: 2500, vent: 250, broadside: 150, slab: 250, rack: 250, arsenal: 2500, frame: 250, hatch: 150, rockets: 150,
-  leech: 90, rider: 140, jelly: 160, spore: 20, mimic: 200, devilfish: 3000, rayhorn: 200, raywing: 200, raytail: 200,
+  leech: 90, rider: 140, jelly: 160, spore: 20, mimic: 200, devilfish: 3000, rayhorn: 200, raywing: 200, raytail: 200, greatgate: 4000, gatebow: 250, gategun: 200, gatehood: 100, gatehorn: 250, gatepetal: 50, gateeye: 0, gateheart: 0,
   generator: 300, airfield: 300, flak: 250, hive: 350,
   dropship: 450, burner: 250, // the landing force on a Bloom pilot's own ground
   spitter: 250, eggsac: 350, // an alien world's flak gun and hive, paid as they are
@@ -1783,6 +1786,21 @@ export function createSim({
       if (sim.phase !== 'battle' || battle.over) return;
       const bar = battle.ours.cap.hullBar;
       bar.hp = Math.min(bar.hp, BROADSIDE_DAMAGE);
+    },
+    /** The Gate here worn to the mark of each stage up to `stage` (debug, shots, films and tests); `through`: with each change gone through at once. */
+    wearGate(stage, through = false) {
+      const { boss } = sim, phases = BOSS_PHASES.greatgate;
+      if (boss?.role !== 'greatgate') return;
+      for (let s = boss.phase + 1; s <= Math.min(stage, phases.length); s++) {
+        boss.dmg.hull = Math.min(boss.dmg.hull, phases[s - 1].at * boss.dmg.hullMax);
+        updatePhase(boss);
+        if (through) stepGateBody(boss, sim, GATE.change, phases, gateIo);
+      }
+      if (through) layGate(boss);
+    },
+    /** The Gate's fire `kind` (gateshapes.js FIRE) lit, `t` seconds on (shots, films): it is only seen, as what it does is not built. */
+    lightGate(kind, t = 0) {
+      if (sim.boss?.role === 'greatgate') lightFire(sim.boss, kind, t);
     },
     killAllEnemies() {
       raze((e) => !e.friendly);
@@ -4556,6 +4574,7 @@ export function createSim({
     if (sim.works) for (const w of sim.works) sim.solidHulls.push(w);
     for (const o of sim.afloat) if (o.alive) sim.solidHulls.push(o);
     if (deadShip) sim.solidHulls.push(deadShip);
+    if (sim.boss?.ai.husk) sim.solidHulls.push(sim.boss.ai.husk); // a Gate's ring, once it is dead
     if (sim.groundFight) for (const s of sim.groundFight.solid) sim.solidHulls.push(s);
     if (sim.swarm?.launch?.solid && !arriving(sim.swarm.boss)) { // what brought the Swarm, while it is there (see launchship.js): it breaks the rocks it touches, as a boss does
       sim.solidHulls.push(sim.swarm.launch);
@@ -5521,6 +5540,7 @@ export function createSim({
     // A guard blew: its share of GUARD_TEARS (its part of those that guard with it, see stages.js), or a frame of launch doors its own.
     if (host?.alive && guarding(host, ship)) tearHull(host, by, ship.flight.position, ship.mount.door !== null ? blowFrame(host, ship, emit) : GUARD_TEARS / host.parts.filter((p) => guarding(host, p)).length); // the fallen among them
     if (host?.alive && host.role === 'ghost') tearHull(host, by, ship.flight.position, GHOST_TEARS);
+    if (host?.alive && host.role === 'greatgate') gateLoses(host, ship, by);
     if (host?.alive && host.role === 'devilfish') tearHull(host, by, ship.flight.position, RAY_TEARS);
     if (host?.split?.bodies.includes(ship) && host.alive) bodyDown(host, ship, by);
     for (const part of ship.parts ?? []) destroy(part, null); // a host's parts go down with it, unscored
@@ -5879,7 +5899,7 @@ export function createSim({
   /**
    * The boss's phase follows its hull; each new one is announced, sheds (unscored) its parts of the role it `shed`s, and
    * seals a boss's hull (see staying.js; a plain enemy of its role has nothing to seal), unless it `shatters`, which it
-   * does in its seal's place, or it is only `staged` there (a show's), or it is in several bodies, which seal at their own
+   * does in its seal's place, or `opens` there (the Gate, whose hull is hurt through every change), or it is only `staged` there (a show's), or it is in several bodies, which seal at their own
    * marks (see sealAtMark). What is left of a stage that has ended (see
    * boss.js BOSS_FORMS) goes with it: it tears nothing off the hull, as it guards no more, and pays you as your kill.
    */
@@ -5888,7 +5908,7 @@ export function createSim({
     if (phase <= boss.phase) return;
     boss.phase = phase;
     emit({ type: 'bossPhase', role: boss.role, phase });
-    if (boss.dmg.staying && !staged && !phaseOf(boss).shatters && !boss.split) sealHull(boss);
+    if (boss.dmg.staying && !staged && !phaseOf(boss).shatters && !phaseOf(boss).opens && !boss.split) sealHull(boss);
     const shed = phaseOf(boss).shed;
     if (shed) for (const p of boss.parts) if (p.role === shed) destroy(p, null);
     for (const p of boss.parts) if (p.mount.stage && p.mount.stage < phase) destroy(p, staged ? null : 'player');
@@ -6088,11 +6108,11 @@ export function createSim({
     if (ghost && (by !== null || source >= 0)) noteGhostHit(ghost, amount, source, sim.time, { landed: hitPos !== null, sweep });
     const armour = ship !== sim.boss || !isGuarded(ship) ? 1 : ship.role === 'stormfort' ? bubbleTakes(ship, shooterPos(by, source)) : BOSS_ARMOR; // on its hull alone in a fight in stages, on the whole hit in any other
     const boost = ship === player ? braced() : by === 'player' ? breachFactor(ship.breach) * reachFactor(ship) * lean(kind) : 1; // the player is never breached
-    const dealt = amount * ship.wardTakes * (ship.form ? 1 : armour) * shelled * boost * plated(ship) * (ship.role === 'devilfish' && jointsOpen(ship) ? RAY.wrap.takes : 1);
+    const dealt = amount * ship.wardTakes * (ship.form ? 1 : armour) * shelled * boost * plated(ship) * (ship.role === 'devilfish' && jointsOpen(ship) ? RAY.wrap.takes : ship.role === 'greatgate' ? gateHit(ship, hitPos) : 1);
     struckGlowing(ship, amount);
     const passed = pastShield ? dealt : soakBubble(ship, dealt, mult.shield); // an aegis bubble over it takes the hit first
     const hullWas = ship.dmg.hull;
-    let r = applyDamage(ship.dmg, passed, mult, ship.form ? armour * weak : 1, pastShield, ship === player ? capitalOwn.plated(hitPos, fromDir, burns) : null);
+    let r = applyDamage(ship.dmg, passed, mult, (ship.form ? armour : 1) * weak, pastShield, ship === player ? capitalOwn.plated(hitPos, fromDir, burns) : null);
     if (ship === player) r = capitalOwn.spare(r);
     ship.hurtAt = sim.time;
     if (ship.lander && r.destroyed) ship.lander.blow = passed / ship.dmg.hullMax; // (how hard: see stalkers.js BAIL)
@@ -9082,6 +9102,31 @@ export function createSim({
       turnRate: BALL.turn, speed: BALL.speed, target: who, targetId: who.id, owner: 'enemy', source: by.id, side: firesFor(by),
     }),
   };
+
+  /** What the Gate's body needs of the world (gatebody.js stepGateBody). */
+  const gateIo = {
+    newId: () => nextId++,
+    fell: (part) => destroy(part, 'player'), // its arc is dead, and it with it: yours
+    /** Its part `n` grown back in its gap, at `share` of its hull: paid for already. */
+    regrow(host, n, share) {
+      const p = bossParts(host.plan, host.look)[n], part = addPart(host, p.plan, mountOn(p.mount, host.parts), { paid: true });
+      host.parts[n] = host.parts.pop();
+      part.dmg.hull = part.dmg.hullMax *= share;
+      return part;
+    },
+    emit: (what, more) => emit({ type: 'greatgate', id: sim.boss?.id, what, ...more }),
+  };
+  /** A hit at `at` on the Gate: noted, for it mends when none comes; and what it counts for there. */
+  function gateHit(gate, at) {
+    gate.ai.hitAt = sim.time;
+    return gapTakes(gate, at);
+  }
+  /** Part `part` of the Gate is off it: its gap is open, what it tears comes off the hull, and a bow takes its great guns with it. */
+  function gateLoses(gate, part, by) {
+    const tear = losePart(gate, part), guns = part.role === 'gatebow' && gate.parts.find((p) => p.alive && p.role === 'gategun' && p.mount.joint.slice(-1) === part.mount.joint.slice(-1));
+    if (guns) destroy(guns, by);
+    if (tear > 0 && gate.alive) tearHull(gate, by, part.flight.position, tear);
+  }
 
   /** What a Devilfish's attacks need of the world (devilfishattacks.js stepRay). */
   const rayIo = {
@@ -12497,6 +12542,7 @@ export function createSim({
       if (anchored(e)) return;
       const fly = terrain && !isCreature(e.role) && !ROLE_STATS[e.role].hovers ? stepAtmosphere : stepFlight; // creatures float, a warden hovers
       if (e.role === 'devilfish' && !arriving(e)) flyRay(e, dt); // by a rule of its own
+      else if (e.role === 'greatgate' && !arriving(e)) flyGate(e, e.ai.at, dt); // …and so does this
       else fly(e.flight, enemyControls[i], flightOf(e), dt);
       pull(e, dt);
       keepInside(e, dt);
@@ -12518,6 +12564,7 @@ export function createSim({
     stepSpores(dt);
     for (const e of sim.enemies) if (e.parts) turnParts(e, dt);
     if (sim.boss?.role === 'devilfish') standRay(sim.boss);
+    if (sim.boss?.role === 'greatgate') layGate(sim.boss);
     for (const e of sim.enemies) if (riding(e)) pin(e);
     if (sim.boss?.deck) stepDeck(sim.boss, sim, dt, deckIo);
     pinRiders();
@@ -12625,6 +12672,7 @@ export function createSim({
     if (sim.boss?.split) for (const b of sim.boss.split.bodies) if (b.alive && b.dmg.staying) stepStay(b, dt);
     if (sim.boss?.role === 'stormfort') stepStorm(sim.boss, dt, stormIo);
     if (sim.boss?.role === 'devilfish') stepRay(sim.boss, dt, rayIo);
+    if (sim.boss?.role === 'greatgate' && !arriving(sim.boss)) stepGateBody(sim.boss, sim, dt, BOSS_PHASES.greatgate, gateIo);
     if (sim.boss?.role === 'organ') stepSound(sim.boss, dt, soundIo);
     if (orphans.length > 0) stepOrphans();
     stepLines(sim.lines, dt, lineIo);

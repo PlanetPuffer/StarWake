@@ -31,26 +31,51 @@ export const PART_SECONDS = 240;
 const sum = (list) => list.reduce((a, b) => a + b, 0);
 
 /**
- * What the shards run of `files`, as `[{ piece, seconds }]` by `times` (scripts/test-times.json: a file's seconds, or for a long
+ * What the shards run of `files`, as `[{ piece, seconds, known }]` by `times` (scripts/test-times.json: a file's seconds, or for a long
  * one `[[first test, seconds], ...]` of its parts, or `{ flown: seconds }` for one of samples). A part is named
  * `<file>#<first>-<next part's first>`, the last one with no end, so tests added since are in it; a share of the samples
- * `<file>~<which>/<of how many>`. A file never timed counts as the median.
+ * `<file>~<which>/<of how many>`. A file never timed counts as the median, and is not `known`.
+ * `grown`: of a file, the runs its samples ask now over those they asked when it was timed (see `grownOf`); its time counts
+ * that many times over, and a short file made long by it is flown in shares like one of samples.
  */
-function timed(files, times) {
-  const known = Object.values(times).map(lengthOf).sort((a, b) => a - b);
-  const median = known[Math.floor(known.length / 2)] ?? 1;
+function timed(files, times, grown = {}) {
+  const all = Object.values(times).map(lengthOf).sort((a, b) => a - b);
+  const median = all[Math.floor(all.length / 2)] ?? 1;
   return files.flatMap((f) => {
-    const t = times[f] ?? median, shares = Math.ceil(t.flown / PART_SECONDS);
-    if (t.flown) return Array.from({ length: shares }, (_, i) => ({ piece: `${f}~${i + 1}/${shares}`, seconds: t.flown / shares }));
-    return Array.isArray(t) ? t.map(([from, seconds], i, all) => ({ piece: `${f}#${i ? from : 0}-${all[i + 1]?.[0] ?? ''}`, seconds })) : [{ piece: f, seconds: t }];
+    const t = times[f] ?? median, more = grown[f] ?? 1, known = f in times;
+    if (Array.isArray(t)) return t.map(([from, seconds], i) => ({ piece: `${f}#${i ? from : 0}-${t[i + 1]?.[0] ?? ''}`, seconds: seconds * more, known }));
+    const flown = t.flown ? t.flown * more : more > 1 && t <= PART_SECONDS && t * more > PART_SECONDS ? t * more : 0;
+    if (!flown) return [{ piece: f, seconds: t * more, known }];
+    const shares = Math.ceil(flown / PART_SECONDS);
+    return Array.from({ length: shares }, (_, i) => ({ piece: `${f}~${i + 1}/${shares}`, seconds: flown / shares, known }));
   });
 }
 
 /** The names of what the shards run of `files`: each file, or the parts or shares of a long one. */
-export const pieces = (files, times) => timed(files, times).map((p) => p.piece);
+export const pieces = (files, times, grown) => timed(files, times, grown).map((p) => p.piece);
 
 /** Of `files`, those whose samples the shards fly in shares: the last job runs each once more, whole, to ask its tests of all the runs. */
-export const sampled = (files, times) => files.filter((f) => times[f]?.flown);
+export const sampled = (files, times, grown) => files.filter((f) => pieces([f], times, grown)[0].includes('~'));
+
+/** `{ file: now / then }` of the runs a file's samples ask: `now` as they were just counted, `then` scripts/test-runs.json. */
+export const grownOf = (now, then) => Object.fromEntries(Object.entries(now).filter(([f, n]) => n && then[f] && n !== then[f]).map(([f, n]) => [f, n / then[f]]));
+
+/** A piece's limit is this many times its usual time, and this many seconds at least. */
+export const LIMIT_TIMES = 10, LIMIT_LEAST = 180;
+
+/**
+ * The limit of each piece the shards run of `files`: `limitOf(piece)` gives `{ seconds, says }`, never more than `most`
+ * seconds, which is also the limit of a piece with no known time (and of a whole file the last job asks its samples' tests).
+ */
+export function limitsOf(files, times, grown, most) {
+  const usual = new Map(timed(files, times, grown).filter((p) => p.known).map((p) => [p.piece, p.seconds]));
+  const least = (s) => `${Math.round(s / 6) / 10} min`;
+  return (piece) => {
+    const s = usual.get(piece), own = s === undefined ? most : Math.max(LIMIT_LEAST, LIMIT_TIMES * s);
+    return own < most ? { seconds: own, says: `over its limit of ${least(own)} (${LIMIT_TIMES} times its usual ${Math.round(s)} s, at least ${least(LIMIT_LEAST)})` }
+      : { seconds: most, says: `over the ${least(most)} limit for a file` };
+  };
+}
 
 /** A piece's file, its part (`<first>-<end>`) and its share (`<which>/<of how many>`), undefined where it has none. */
 export const pieceOf = (piece) => { const [, file, part, share] = /^([^#~]*)(?:#(.*)|~(.*))?$/.exec(piece); return { file, part, share }; };
@@ -59,10 +84,10 @@ export const pieceOf = (piece) => { const [, file, part, share] = /^([^#~]*)(?:#
  * The `pieces` of `files` in `shards` lists: the longest first, each to the least loaded place (`slots` run at once in a
  * shard), so long ones are spread. Each list is longest first, the order to start them in.
  */
-export function split(files, times, shards = SHARDS, slots = SLOTS) {
+export function split(files, times, shards = SHARDS, slots = SLOTS, grown = {}) {
   const load = new Array(shards * slots).fill(0);
   const out = Array.from({ length: shards }, () => []);
-  for (const { piece, seconds } of timed(files, times).sort((a, b) => b.seconds - a.seconds || a.piece.localeCompare(b.piece))) {
+  for (const { piece, seconds } of timed(files, times, grown).sort((a, b) => b.seconds - a.seconds || a.piece.localeCompare(b.piece))) {
     const at = load.indexOf(Math.min(...load));
     load[at] += seconds;
     out[at % shards].push(piece);
@@ -112,6 +137,13 @@ export function timesOf(runs) {
     const parts = stretches(took, Math.ceil(seconds / PART_SECONDS)).map(([from, s]) => [from, tenth(before + s)]);
     return [file, parts.length > 1 && Math.max(...parts.map(([, s]) => s)) < seconds * 0.75 ? parts : tenth(seconds)];
   }));
+}
+
+/** The runs each file's samples asked in `runs`' results (as `timesOf`), for scripts/test-runs.json: the most any piece of it declared. */
+export function runsOf(runs) {
+  const asked = {};
+  for (const { file, declared } of runs.flat().flatMap((s) => s.files)) if (declared) asked[pieceOf(file).file] = Math.max(declared, asked[pieceOf(file).file] ?? 0);
+  return asked;
 }
 
 /**

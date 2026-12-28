@@ -39,11 +39,12 @@
 //
 // A shot may name its own `place` ('space' or a biome) where it is not the round's: they are drawn a place at a time.
 // `eye` and `look` are places in the model's own drawing (a scene's eye goes from one to the other, and its look if it has two); `things` ([{ model, at }])
-// in place of `model` stands several, at one scale (a scene's may fly instead of `at`: `path`, [[second, place, { yaw, pitch, roll }], ...], there only from its first second to its last); `keys` are the states it moves through, by the second. What a model's `load`
+// in place of `model` stands several, at one scale (a scene's may fly instead of `at`: `path`, [[second, place, { yaw, pitch, roll }], ...], there only from its first second to its last); a shot with `outline: true` is their shape alone,
+// black on a pale sky, and one with `picture` (a JPEG's path, cut to the cell's shape already) is that picture; a row's `font` is how large its labels are; `keys` are the states it moves through, by the second. What a model's `load`
 // gives rides in it here too. A shot's `lights` ([{ at, color, size, on }]) are soft glows, `on` a thing (its index) in that one's drawing. `blasts` ([[second, place, size]]) are the game's own explosions; its `bolts`, `rings` and `effects`
-// are yard.js shot's. A scene may move its things itself: `play(t)` gives such a shot at each moment, and `events` ([[second, effect]]) are the bursts on its way. `--stills` draws three pictures of
+// are yard.js shot's. A scene may move its things itself: `play(t)` gives such a shot at each moment (`up`: the way up in it), and `events` ([[second, effect]]) are the bursts on its way. `--stills` draws three pictures of
 // each scene on one sheet, to look at before filming.
-import { mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { FPS, join as joinFilm, rateFor, reel } from '../film/encode.mjs';
@@ -108,10 +109,10 @@ function stood({ things, model, state = {} }, models) {
 export function laidOut({ rows }, models = []) {
   const cells = [];
   let y = 0;
-  for (const { title, height, shots } of rows) {
+  for (const { title, height, shots, font } of rows) {
     if (title) y += HEAD;
     const w = Math.floor((WIDTH - GAP * (shots.length - 1)) / shots.length);
-    shots.forEach((s, i) => cells.push({ x: i * (w + GAP), y, w, h: height, ...(i === 0 && title && { title }), says: s.label, shot: { things: stood(s, models), eye: s.eye, look: s.look ?? [0, 0, 0], fov: s.fov ?? 40, zoom: s.zoom ?? 1, lights: s.lights ?? [], bolts: s.bolts ?? [], rings: s.rings ?? [], effects: s.effects ?? [], fresh: true, ...(s.place && { place: s.place }) } }));
+    shots.forEach((s, i) => cells.push({ x: i * (w + GAP), y, w, h: height, ...(i === 0 && title && { title }), says: s.label, font, ...(s.picture ? { url: `data:image/jpeg;base64,${readFileSync(s.picture).toString('base64')}` } : { shot: { things: stood(s, models), eye: s.eye, look: s.look ?? [0, 0, 0], fov: s.fov ?? 40, zoom: s.zoom ?? 1, outline: s.outline ?? false, lights: s.lights ?? [], up: s.up, bolts: s.bolts ?? [], rings: s.rings ?? [], effects: s.effects ?? [], fresh: true, ...(s.place && { place: s.place }) } }) }));
     y += height + GAP;
   }
   return { cells, height: y };
