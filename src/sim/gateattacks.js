@@ -429,7 +429,7 @@ export function think(ship, sim, dt, helm) {
   act.t += dt;
   if (!held) {
     const who = markOf(ship, sim, act.what, helm, false);
-    if (!who || act.t > PATIENCE) { finish(ship, sim, false); return; }
+    if (!who || act.t > PATIENCE || (row.needs && !row.needs(ship))) { finish(ship, sim, false); return; } // (what it does it with may be shot off meanwhile)
     act.who = who;
   } else if (act.mode === 'tell') markOf(ship, sim, act.what, helm, true); // (kept: see bossquarry.js)
   hold.flies = false;

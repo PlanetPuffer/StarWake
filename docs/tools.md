@@ -73,6 +73,10 @@ whole. Each tool's own header says more.
   to it a minute by phase at those sectors, here or in another checkout, for a change to its attacks (see that file).
 - `node tests/tools/gatefight.mjs [--hands average,good] [--dodge] [--stages 1,2] [--held] [--only wall,lid] [--seeds n] [--wing n] [--ship wayfarer]`: the fight with the Gate, the last boss, stage by
   stage: how long each lasts, what it takes of you, how often each attack came, landed and what it took; `--dodge`: hands that take the way out of what they see (see that file).
+- `node tests/tools/gatefights.mjs [--seeds 48] [--stages 1,2,3] ...`: many of the Gate's fights (gatefight's), flown on GitHub on the branch as pushed and put together by stage and attack, for the last boss's bands; `--sum <files>`
+  adds up what was flown already.
+- `node tests/tools/gatesigns.mjs [--stages 1,2,3] [--hands good] [--seeds n]`: how much of the shape of each of the Gate's signs is on the screen as it lights and through it, and from how far off, for a change to where the last boss's
+  attacks begin.
 - `node tests/tools/gateways.mjs <attack> [--late s] [--ships a,b|all] [--stage n] [--boost] [--form hollow|filled]`: one attack of the Gate's at every stock ship from every side: who
   flies on is hit, who takes its way out is not, and how soon after its sign (see that file).
 - `node tests/tools/devilfishfight.mjs [--hands average,good] [--sectors 5,10] [--seeds n] [--wing n] [--aims horns|hull] [--dodge] [--brief] [--with horns.damage=70]`: how long the Devilfish

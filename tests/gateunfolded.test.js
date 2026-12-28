@@ -129,3 +129,15 @@ test('each of the three is named in the comms the first time, none of them in th
     assert.ok(said[0].news && !said[0].centre);
   }
 });
+
+test('every horn shot off as it gets into place for the cuts: it gives them up, and takes another attack', () => {
+  const { sim, boss } = met('cuts');
+  still(boss);
+  sim.step(DT, controls(sim));
+  for (const i of HORNS) shootOff(sim, boss, partOn(boss, 'gatehorn', i));
+  const act = begin(boss, 'cuts', sim.player); // (chosen while it had one)
+  Object.assign(boss.ai.body, { unfold: ATTACKS.cuts.folds });
+  boss.ai.rest = 0;
+  for (let t = 0; t < 4; t += DT) sim.step(DT, controls(sim));
+  assert.ok(boss.ai.act !== act && !boss.ai.fire.some((f) => f.kind === 'cut'));
+});
