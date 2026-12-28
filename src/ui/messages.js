@@ -343,7 +343,7 @@ export function consumableText(ev, side = null) {
  */
 const ABILITY_REFUSALS = {
   none: 'NO TARGET TO CLAMP', big: 'TOO BIG TO CLAMP', far: 'OUT OF CLAMP REACH', fast: 'HELD FAST · NO CLAMP',
-  wing: 'WING FULL · NO ROOM', phase: 'NO FIGHTERS NOW',
+  wing: 'WING FULL · NO ROOM', phase: 'NO FIGHTERS NOW', alone: 'YOU FACE IT ALONE',
   launchrider: { none: 'NO TARGET TO RIDE', far: 'OUT OF RIDER REACH', held: 'NO RIDER CAN TAKE IT' },
   wakewreck: { none: 'NO FRESH WRECK NEAR' },
   callshoal: { phase: 'NOTHING TO HUNT NOW' },

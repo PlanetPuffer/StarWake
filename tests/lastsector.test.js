@@ -70,10 +70,10 @@ test('what an ability brought leaves with your wing, and none is brought in the 
   press(false);
   assert.equal(sim.starwake.waits, false);
   assert.deepEqual(shoal(), []);
-  for (const id of ['callshoal', 'wakewreck']) {
+  for (const id of ['callshoal', 'wakewreck', 'launchrider']) {
     fit(id);
     press(true);
-    assert.deepEqual(seen.filter((e) => e.type.startsWith('ability')).map((e) => e.type), ['abilityRefused'], id);
+    assert.deepEqual(seen.filter((e) => e.type.startsWith('ability')).map((e) => [e.type, e.reason]), [['abilityRefused', 'alone']], id);
   }
 });
 

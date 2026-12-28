@@ -3668,6 +3668,7 @@ export function createSim({
 
   /** The phases with no fight left for a wing: the gate is open, or you are leaving a leg (on the way down to the surface, or climbing out of it). */
   const CALM = new Set(['gate', 'descend', 'leaving']);
+  const BRINGS = new Set(['launchrider', 'wakewreck', 'callshoal']); // the Bloom's abilities that bring something to fight for you
   const foe = (e) => e.alive && !e.friendly;
   /** Whether the fight is over: a calm phase, unless a jump trap's gate is open with its fighters still on you. */
   const calm = () => CALM.has(sim.phase) && !(sim.snare && sim.enemies.some(foe));
@@ -3821,13 +3822,13 @@ export function createSim({
    * Why the side ability can't start now (null when it can): a tractor clamp with nothing it can take (see
    * clampRefusal); a call with no fight left for a wing (`'phase'`) or no room in it (`'wing'`, see MAX_WING); a Rider
    * with nothing a rider could take (see riderRefusal); a Raise with no fresh wreck in reach (`'none'`, see wreckFor);
-   * a Shoal with no fight left (`'phase'`); Regrow with nothing to knit (`'whole'`, see regrowRefusal).
+   * a Shoal with no fight left (`'phase'`); any that brings something, in the story's last duel (`'alone'`); Regrow with nothing to knit (`'whole'`, see regrowRefusal).
    */
   function abilityRefusal(a, t) {
     const far = t ? t.flight.position.distanceTo(player.flight.position) : Infinity;
+    if (dueled() && (CALLS[a.id] || BRINGS.has(a.id))) return 'alone'; // nothing is brought to the duel, nor is it ridden
     if (a.id === 'tractorclamp') return clampRefusal(a, t, far, t !== null && (anchored(t) || tetherOf(t) !== null)); // a ship a Tether holds is held fast
     if (a.id === 'launchrider') return riderRefusal(a, t, far, t !== null && !rideable(t, sim, null));
-    if (dueled() && (a.id === 'wakewreck' || a.id === 'callshoal')) return 'phase';
     if (a.id === 'wakewreck') return wreckNear(a) ? null : 'none';
     if (a.id === 'callshoal') return calm() ? 'phase' : null;
     if (a.id === 'regrow') return regrowRefusal(player.dmg);

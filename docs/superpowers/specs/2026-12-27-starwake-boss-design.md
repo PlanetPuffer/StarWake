@@ -1061,7 +1061,7 @@ The Gate and the duel are the story's fifth chapter's sector. `src/sim/voyageend
 - **As it breaks open your wing leaves,** one of them saying so. In the duel no beacon, call or old guard brings anybody *(Ruling)*.
 - **The ship has no name till it stops:** its bar, its tag and who speaks read ???, as in the hangar. The ending's words name it: it is won by then.
 - **You go aboard** with the guns, shield and modules of the ship you came in, at your levels, and its own ability; what you carried goes back to your stock and is taken again, as in a bay, for nothing. The hull is whole.
-- **What your abilities brought leaves with your wing** as it opens, and in the duel a shoal and a raised wreck are refused as a call is. The sector plans no waves, distress call or space event.
+- **What your abilities brought leaves with your wing** as it opens, and in the duel a call, a rider, a shoal and a raised wreck are refused: nothing is brought to it, and the Starwake cannot be ridden. The sector plans no waves, distress call or space event.
 - **The road's gate** stands dead by the last beacon from the moment you are aboard, and opens as that one burns. A beacon burns in its time, or as you come within 400 of it: whoever boosts never outflies the light.
 - **A debug key's duel** ends in the dark as before and gives nothing.
 

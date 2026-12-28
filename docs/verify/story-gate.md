@@ -10,4 +10,4 @@ sector 6 or 8 (N, or `starwake.jumpToSector(7)` and `starwake.warpToRoute()`), a
 - [ ] The ending's page over the tunnel, then the route's cards, then the next sector in the ship.
 - [ ] Close the page right after it stops: the ship is yours when you open the game again.
 - [ ] The Log: its fifth chapter reads ??? until you have won, then Starwake, with your ending under it.
-- [ ] A Bloom pilot: your brood leaves as the Gate opens; a shoal or a raised wreck is refused in the duel.
+- [ ] A Bloom pilot: your brood leaves as the Gate opens; a rider, a shoal or a raised wreck is refused in the duel ("YOU FACE IT ALONE").
