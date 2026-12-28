@@ -911,7 +911,7 @@ export const SCENES = {
   // The same with the trade port at V, its cranes, carts and ships: beside `basecity`, `basedrop` and `basefight`, what it costs.
   portcity: `sw.showBase('fullport', 'cityfar');`, portdrop: `sw.showBase('fullport', 'drop');`, portview: `sw.showBase('fullport', 'port');`, portbare: `sw.showBase('full', 'port');`,
   portfight: ATTACKED('{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }', 'fullport'),
-  // The same with four outposts on their hills, one of them burnt: beside `portcity` and `portfight`, what they cost; and from over the north one, the town behind it, at peace and in the fight.
+  // The same with four outposts at IV on their hills: beside `portcity` and `portfight`, what they cost; and from over the north one, the town behind it, at peace and in the fight.
   postcity: `sw.showBase('fullposts', 'cityfar');`, postfight: ATTACKED('{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }', 'fullposts'),
   ...Object.fromEntries([['postnear', 'fullposts'], ['postbare', 'fullport']].map(([name, how]) => [name, ATTACKED('{ x: 150, y: 235, z: -1275 }', '{ x: 60, y: 180, z: -1000 }', how)])),
   // The city as it reacts (render/base/mood.js): the same two fights with the sirens' beams going round, and View city over a feast at its height.
