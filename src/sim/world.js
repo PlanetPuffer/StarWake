@@ -3710,7 +3710,7 @@ export function createSim({
     m.d = d;
     m.need = m.tough = harmToEnd(e, kind);
   }
-  /** The foes before you that the shots of `shell` reach. */
+  /** Your target and the foes before you, those that the shots of `shell` reach. */
   function markFoes(shell) {
     _marksN = 0;
     if (shell.count === 0 || stormy(player.flight.position)) return; // nothing is seen out of a storm
@@ -3719,7 +3719,7 @@ export function createSim({
     for (const e of sim.enemies) {
       if (!foe(e) || !targetable(e) || !hurtable(sim, e)) continue;
       const d = _v.copy(e.flight.position).sub(f.position).length();
-      if (d < reach && _v.dot(_n) > d * ahead) markFoe(e, d, first.damageKind);
+      if (d < reach && (e === player.target || _v.dot(_n) > d * ahead)) markFoe(e, d, first.damageKind);
     }
   }
   /** What a shot of `kind` must do, all told, to end `e` (see hurt). */
