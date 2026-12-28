@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
+import { LANDINGS } from '../src/gen/baseplan.js';
 import { DROPSHIPS, placesIn } from '../src/gen/shipkit/dropships.js';
 import { ATTACKERS } from '../src/gen/shipkit/vehicles.js';
 import { createKit } from '../src/gen/shipkit/kit.js';
@@ -20,7 +21,7 @@ const run = (sim, seconds, each = () => {}) => { const events = []; for (let i =
 function field({ from = 'east', by = 'hegemony', side = 'compact', base = baseWith({}, { free: false }), seed = 1, sector = 6 } = {}) {
   const sim = baseSim({ quiet: true, base, seed, sector, by, side }), { driven } = sim.baseFight;
   sim.player.flight.position.set(0, 800, 0);
-  const own = { x: 480, z: 40 };
+  const own = LANDINGS.find(({ id }) => id === from);
   for (let n = 0; n < 9; n++) {
     const cargo = driven.load();
     if (cargo.all[0].kind !== 'shield') continue;

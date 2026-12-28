@@ -260,7 +260,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     const p = v.ship.flight.position, mine = leftFor(v, v.lane.rank), wx = x - p.x, wz = z - p.z, long = hypot2(wx, wz) || 1, more = v.walker || v.st.heavy;
     for (let i = 0; i < list.length; i++) { // (asked of each, each step: nothing is made here)
       const o = list[i];
-      if (o === v || !o.ship.alive) continue;
+      if (o === v || !o.ship.alive || o.lead === v) continue; // (who shelters behind it waits for it, never it for them)
       const q = o.walker ? walkers.at(o) : o.ship.flight.position, wide = o.walker || o.st.heavy || more, dx = q.x - p.x, dz = q.z - p.z, on = (dx * wx + dz * wz) / long;
       const mates = o.from && o.from === v.from && (leaving(o) || leaving(v)); // of three abreast in a hold the middle one lets the others go first
       if (pace && parts(o, dx, dz, on, Math.abs(dx * wz - dz * wx) / long)) continue;
