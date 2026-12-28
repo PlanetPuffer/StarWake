@@ -845,3 +845,17 @@ test("between two armies a siege gun's burst, the great moment, has its one ring
   burst('flak', 8888);
   assert.equal(rings(), 3, "and a squadmate's");
 });
+
+test('a missile that hits you goes off small: the camera is a ship\'s length behind it, and a blast as wide as on another ship was all you saw', () => {
+  const largest = (targetId) => {
+    const sim = arena(), root = new THREE.Group(), actors = createActors(sim, root), at = sim.player.flight.position.clone();
+    frame(actors, DT);
+    sim.drainEvents = () => [{ type: 'ordnanceHit', targetId, pos: at }];
+    frame(actors, DT);
+    let size = 0;
+    root.traverse((o) => { const a = o.name === 'light' && o.geometry?.getAttribute('aSize'); if (a) for (const x of a.array) size = Math.max(size, x); });
+    actors.dispose();
+    return size;
+  };
+  assert.ok(largest(null) > 10 && largest(arena().player.id) < 7, `${largest(null)} ${largest(arena().player.id)}`);
+});
