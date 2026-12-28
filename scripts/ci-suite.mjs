@@ -8,14 +8,15 @@
 //                                             remotely, and every piece of a long one, was run and passed
 //   node scripts/ci-suite.mjs times <dir>...  write scripts/test-times.json, which the split is made by, and
 //                                             scripts/test-runs.json, the runs each sampled file asked then, from the
-//                                             results of one run or, steadier, of a few (`gh run download <run> -D <dir>`)
+//                                             results of one run or, steadier, of a few (`gh run download <run> -D <dir>`), a folder a
+//                                             run: one that lacks a shard is refused
 // Each piece has a time limit by its own usual time (limitsOf, scripts/ci-lib.mjs), and a file whose samples ask more or
 // fewer runs than when it was timed is shared out by what it asks now.
 import { execFile, spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { SHARDS, SLOTS, failuresOf, gather, grownOf, limitsOf, pieceOf, pieces, repeats, runsOf, sampled, split, standing, timesOf, where } from './ci-lib.mjs';
+import { SHARDS, SLOTS, failuresOf, gather, grownOf, lacking, limitsOf, pieceOf, pieces, repeats, runsOf, sampled, split, standing, timesOf, where } from './ci-lib.mjs';
 import { HEAP, fileMinutes, parseEvents, said, summaryLines } from './test-queue-lib.mjs';
 
 const scripts = dirname(fileURLToPath(import.meta.url));
@@ -165,11 +166,19 @@ const [mode, a, b, ...more] = process.argv.slice(2);
 if (mode === 'shard' && Number(a) >= 1 && Number(a) <= Number(b)) await shard(Number(a), Number(b));
 else if (mode === 'finish' && a) await finish(resolve(a));
 else if (mode === 'times' && a) {
-  const run = timesOf([a, b, ...more].filter(Boolean).map(results));
+  const dirs = [a, b, ...more].filter(Boolean), runs = dirs.map(results);
+  for (const [i, shards] of runs.entries()) {
+    const none = lacking(shards);
+    if (none.length) {
+      console.error(`${dirs[i]} lacks shard ${none.join(', ')} of ${SHARDS}: give the folder of a whole run (gh run download <run> -D <dir>). Nothing was written`);
+      process.exit(1);
+    }
+  }
+  const run = timesOf(runs);
   const known = files(), all = { ...times(), ...run };
   const keep = (of) => `${JSON.stringify(Object.fromEntries(known.filter((f) => f in of).map((f) => [f, of[f]]))).replace(/,"/g, ',\n"')}\n`;
   writeFileSync(TIMES, keep(all));
-  writeFileSync(RUNS, keep({ ...json(RUNS), ...runsOf([a, b, ...more].filter(Boolean).map(results)) }));
+  writeFileSync(RUNS, keep({ ...json(RUNS), ...runsOf(runs) }));
   console.log(`${Object.keys(run).length} times read, ${known.length} test files in ${pieces(known, all).length} pieces`);
 } else {
   console.error('usage: node scripts/ci-suite.mjs shard <i> <n> | finish <dir> | times <dir>...');
