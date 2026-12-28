@@ -121,6 +121,11 @@ export function createLife(noise) {
       position.needsUpdate = true;
     });
   }
+  /** The end of a fight won is over: what came back of the peace is at its next showing all there. */
+  function ended() {
+    if (out) laid.since(null);
+    back = out = false;
+  }
   /** What moves at peace is laid anew if the base has changed since it was. */
   function lay() {
     const { spots, lots, walls, tower, ships, port } = shown.state, now = JSON.stringify([spots, lots, walls, tower, ships, port, grownBy(shown.state)]);
@@ -137,11 +142,10 @@ export function createLife(noise) {
       still = Boolean(fight);
       mood.stand(state);
       if (!fight) {
-        if (out) laid.since(null);
-        back = out = false;
+        ended();
         lay();
       } else if (!given) {
-        back = out = false;
+        ended();
         owing = null;
         owed = alarmed(shown);
       } else if (back) lay();
@@ -149,16 +153,22 @@ export function createLife(noise) {
     },
     /** What is owed, laid, in steps; on Low none of it. */
     *laying(quality) { while (owed && quality !== 'low') { step(); yield; } },
-    /** The attack that is flown over the base now (sim/basefight.js), or null. */
-    react(fight) { given = fight; },
+    /** The attack that is flown over the base now (sim/basefight.js), or null. A new one may find the base as the last left it, not shown again. */
+    react(fight) {
+      if (fight && fight !== given) {
+        if (back) owed = null;
+        ended();
+        rang = true;
+      }
+      given = fight;
+    },
     /** Whether what moves at peace is out again, though the base was last shown in a fight: it has been won. */
     get back() { return out; },
     /** Each frame drawn: `lamps` 0 by day to 1 by night, `fog` the scene's, `tall` the picture's height in pixels. */
     update(time, { position }, quality, lamps, fog, tall) {
-      const high = quality !== 'low', { uTime, uShip, uWas } = light, gone = Math.min(0.1, Math.max(0, time - uTime.value)), ringing = mood.now.name === 'alarm';
+      const high = quality !== 'low', { uTime, uShip, uWas } = light, gone = Math.min(0.1, Math.max(0, time - uTime.value));
       mood.step(time, given);
       const { name } = mood.now, on = name === 'alarm', won = still && name === 'won', over = mood.since(time);
-      if (on && !ringing) rang = true;
       if (won && !back) { back = true; key = owed = null; lay(); }
       uTime.value = time; light.uTall.value = tall;
       object.visible = high;

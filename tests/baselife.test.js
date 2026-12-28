@@ -12,7 +12,7 @@ import { createLife, gathering } from '../src/render/base/life.js';
 import { COVER, cover, sirensOn } from '../src/render/base/cover.js';
 import { ROCKETS, ROUND as FEAST_ROUND, bursts, rockets } from '../src/render/base/lights.js';
 import { BEAMS, SHUT, STIR, createMood, moodOf } from '../src/render/base/mood.js';
-import { createMovers } from '../src/render/base/movers.js';
+import { KEYS, createMovers } from '../src/render/base/movers.js';
 import { WINDOWS } from '../src/render/base/skin.js';
 import { createPlants } from '../src/render/base/plants.js';
 import { createShade } from '../src/render/base/shade.js';
@@ -436,6 +436,24 @@ test('in an attack all that is out at peace is gone, all takes cover in time, an
   at(t += 0.1);
   assert.ok(!birds() && !life.back, 'it comes back once it is laid');
   while (!birds()) { at(t += 0.05); assert.ok(t < 400, 'the town never came back'); }
+  // A third, over a base that is as it was last shown, so that nothing is shown again (base.js), and a fourth as the town is only coming back.
+  const third = attack();
+  life.react(null);
+  life.react(third);
+  assert.deepEqual([at(t += 0.1), life.back, heard.sirens], [['hiding', 'sirens', 'beams'], false, 3]);
+  third.over = 'won';
+  life.react(third);
+  at(t += 0.01);
+  life.react(null);
+  life.react(attack());
+  for (let i = 0; i < 300; i++) assert.ok(!at(t += 0.05).includes('birds'), 'the town at peace is out in an attack');
+  assert.equal(heard.sirens, 4);
+  // Left, not won: at peace all of it is out, none still waiting for its stop.
+  life.react(null);
+  life.show({ ...hurtBase, tower: {}, fight: false }, [], top); inOneGo(life.laying('high'));
+  const { data, width, height } = life.object.getObjectByName('glows').material.uniforms.uWays.value.image;
+  assert.ok(at(t += 0.1).includes('birds'));
+  for (let row = 0; row < height; row++) assert.ok(data[(row * width + KEYS * 2 + 1) * 4] <= 0, `row ${row} is still to come`);
   life.react(null);
   life.show({ ...full, feast: 0 }, [], top); inOneGo(life.laying('high'));
   assert.ok(!at(t + 1).includes('fireworks') && !life.back);
@@ -478,7 +496,7 @@ test('all that takes cover does so by ways that are free, no two near each other
         for (const q of now.slice(0, i)) if (q.size) assert.ok(apart(p.at, q.at) > (cart && q.what.startsWith('cart') ? 5.8 : 12), `${name}: ${p.what} and ${q.what} ${apart(p.at, q.at).toFixed(1)} apart at ${t.toFixed(1)} s`);
       }
     }
-    assert.ok(out.every((l) => !l.way(0.995).size), `${name}: some still out`);
+    assert.ok(out.every((l) => !l.way(1 - 6 / KEYS).size), `${name}: some still out`);
   }
 });
 

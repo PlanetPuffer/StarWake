@@ -39,6 +39,7 @@ const inside = (keys, by, door) => (t) => {
   const from = keys.at(-1), go = min(1, (t - by) / 1.5), yaw = Math.atan2(door[0] - from.at[0], door[2] - from.at[2]);
   return { at: from.at.map((v, j) => v + (door[j] - v) * go ** 1.3), yaw: from.yaw + swing(yaw - from.yaw) * ease(go * 2), size: min(1, (1 - go) * 5) };
 };
+const IN = COVER * (1 - 5 / KEYS); // s: all is under cover, or it does not set out
 const MIDDLES = Object.fromEntries([...LOTS.map((l) => [l.id, [l.x, l.z]]), ...SPOTS.map((s) => [s.id, [s.x, s.z]]), ...FILL.map((f, i) => [`fill${i}`, [f.x, f.z]]), ['town', [0, 0]]]);
 
 /** The sirens first, which stay (`m.list` as far as it returns), then all that takes cover over `state`, into the crowd `m` (movers.js); in steps. */
@@ -48,8 +49,8 @@ export function* cover(m, state, top) {
   /** One more takes cover by `way(late)`, a little later if it would come within `room` of another, or not at all: it was home already. */
   function lead(what, way, size, room) {
     for (let late = 0; late < 3; late += 0.6) {
-      const [now, begins] = [way(late), way(late)(0)], goes = (t) => (t > COVER * (1 - 5 / KEYS) ? { ...begins, size: 0 } : now(t)), keys = TIMES.map(goes);
-      if (keys.at(-1).size !== 0 || out.some((o) => o.some((p, i) => p.size && keys[i].size && Math.hypot(...p.at.map((v, k) => v - keys[i].at[k])) < room))) continue;
+      const [now, begins] = [way(late), way(late)(0)], goes = (t) => (t > IN ? { ...begins, size: 0 } : now(t)), keys = TIMES.map(goes);
+      if (now(IN).size !== 0 || out.some((o) => o.some((p, i) => p.size && keys[i].size && Math.hypot(...p.at.map((v, k) => v - keys[i].at[k])) < room))) continue;
       out.push(keys);
       m.shape(what, craftOf(what));
       m.add(what, (u) => goes(u * COVER), { period: COVER, size });

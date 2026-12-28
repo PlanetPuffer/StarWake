@@ -77,7 +77,7 @@ export function createMovers() {
       return from;
     },
     /** Mover `n` is gone for good. */
-    drop(n) { data[(list[n].row * WIDE + KEYS * 2 + 1) * 4] = 1e9; picture.needsUpdate = true; },
+    drop(n) { data[(list[n].row * WIDE + KEYS * 2 + 1) * 4] = 1e4; picture.needsUpdate = true; },
     /** How many corners the first `n` movers have: as far as they are drawn alone. */
     corners: (n) => list.slice(0, n).reduce((sum, { name }) => sum + shapes.get(name).swing.length, 0),
     /** Where mover `n` is at `time`, by the picture: as the shader has it. */
