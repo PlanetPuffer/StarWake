@@ -150,11 +150,11 @@ export const ROW_GAP = 12; // a row's tanks (or a cluster's pods) stand this far
  * sites (gen/districts.js), one of them sometimes a shield network across its rooftops.
  */
 export const LAYOUTS = Object.freeze({
-  base: { name: 'Fortified bases', biomes: ['rocky', 'ice', 'desert', 'lava'], walls: true, groups: [['bunker', 1], ['bunker', 1], ['tank', 3], ['mast', 1], ['mast', 1], ['silo', 1]] },
-  ridge: { name: 'Ridge batteries', biomes: ['rocky', 'ice', 'desert', 'alien'], groups: [['mast', 1], ['bunker', 1], ['tank', 2], ['mast', 1]] },
+  base: { name: 'Fortified bases', biomes: ['rocky', 'forest', 'ice', 'desert', 'lava'], walls: true, groups: [['bunker', 1], ['bunker', 1], ['tank', 3], ['mast', 1], ['mast', 1], ['silo', 1]] },
+  ridge: { name: 'Ridge batteries', biomes: ['rocky', 'forest', 'ice', 'desert', 'alien'], groups: [['mast', 1], ['bunker', 1], ['tank', 2], ['mast', 1]] },
   canyon: { name: 'Canyon runs', biomes: ['rocky', 'desert', 'lava', 'alien'], groups: [['tank', 3], ['mast', 1], ['tank', 2], ['bunker', 1]] },
-  spread: { name: 'Spread outposts', biomes: ['rocky', 'ice', 'desert', 'lava', 'ocean', 'alien'], groups: [['tank', 3], ['silo', 1], ['mast', 1]] },
-  network: { name: 'Shield networks', biomes: ['rocky', 'ice', 'desert'], groups: [['tank', 3], ['mast', 1], ['bunker', 1], ['silo', 1]] },
+  spread: { name: 'Spread outposts', biomes: ['rocky', 'forest', 'ice', 'desert', 'lava', 'ocean', 'alien'], groups: [['tank', 3], ['silo', 1], ['mast', 1]] },
+  network: { name: 'Shield networks', biomes: ['rocky', 'forest', 'ice', 'desert'], groups: [['tank', 3], ['mast', 1], ['bunker', 1], ['silo', 1]] },
   islands: { name: 'Island and shelf outposts', biomes: ['ocean', 'lava'], groups: [['mast', 1], ['tank', 2], ['mast', 1]] },
   // Only where none of a surface's layouts fits: an open circle, as every site was before them.
   camp: { name: 'Mining camps', biomes: [], groups: [['tank', 4], ['silo', 1], ['mast', 1], ['mast', 1], ['bunker', 1], ['silo', 1], ['mast', 1]] },

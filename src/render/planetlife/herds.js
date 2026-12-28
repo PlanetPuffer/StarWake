@@ -14,6 +14,7 @@ import { createHerd } from './roam.js';
  */
 export const HERDS = Object.freeze({
   rocky: { apart: 750, herds: 3, of: 12, long: [7, 9.5], young: 0.2, walk: 2.2, run: 30, stride: 1.1, spread: 30, steep: 0.5, dry: 2, needs: 260, dust: 0xb0a488 },
+  forest: { apart: 900, herds: 2, of: 7, long: [6, 8], young: 0.25, walk: 2, run: 30, stride: 1.1, spread: 24, steep: 0.5, dry: 2, needs: 260 },
   ice: { apart: 1000, herds: 2, of: 13, long: [7.5, 9.8], young: 0.15, walk: 5, run: 25, stride: 1.0, gap: 13, steep: 0.5, dry: 2, needs: 300, dust: 0xf4f8ff },
   desert: { apart: 1000, herds: 2, of: 8, long: [8.5, 10], walk: 5.5, run: 23, stride: 1.3, gap: 17, steep: 0.45, dry: 2, needs: 260, dust: 0xe4c08c },
   lava: { apart: 620, herds: 2, of: 11, long: [6.5, 9], young: 0.2, walk: 2, run: 21, stride: 1.0, spread: 28, steep: 0.5, dry: 38, needs: 200, dust: 0x6a5c58 },

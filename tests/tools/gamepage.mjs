@@ -111,6 +111,15 @@ const LANDMARK = (biome, kind, seed, far, up, high) => `${DOWN(biome, seed)} {
 }`;
 /** Page code: down to a surface of `biome`, your ship held `up` over its ground looking out across it, or as `then` has it. */
 const SURFACE = (biome, up, then = FACE(`{ x: 0, y: sw.sim.terrain.surfaceAt(0, 0) + ${up}, z: 0 }`, `{ x: 400, y: sw.sim.terrain.surfaceAt(0, 0) + ${up - 30}, z: 60 }`)) => `${DOWN(biome, seedFor('belt', 4242))} ${then}`;
+/** Page code: by a surface's fullest site from 170 off, as you come in on it: its guns, generators and buildings */
+const AT_SITE = `{
+  const s = sw.sim, pts = (x) => [...x.targets, ...x.pieces, ...x.guards];
+  const site = [...s.sites].sort((a, b) => pts(b).length - pts(a).length)[0], all = pts(site);
+  const x = all.reduce((n, p) => n + p.x, 0) / all.length, z = all.reduce((n, p) => n + p.z, 0) / all.length, y = s.terrain.surfaceAt(x, z), way = site.approach ?? 0;
+  ${FACE('{ x: x + Math.cos(way) * 170, y: y + 90, z: z + Math.sin(way) * 170 }', '{ x, y, z }')}
+}`;
+/** …the same on `biome`, its guns at you and yours at it for a few seconds. */
+const SITE_FIGHT = (biome) => SURFACE(biome, 0, `${AT_SITE} sw.input.fire = true; sw.advance(2.5); ${AT_SITE} sw.input.fire = false;`);
 /** Page code: by the first of a desert's `kind` ('storms', its walls of dust; 'spouts', its tornadoes), `s` in the expressions `at` and `to`. */
 const STORM = (kind, at, to) => SURFACE('desert', 0, `{
   const s = sw.sim.hazards.${kind}[0], { mean } = sw.sim.terrain, c = Math.cos(s.heading), n = Math.sin(s.heading), out = s.radius * 0.625 + 60;
@@ -689,6 +698,9 @@ export const SCENES = {
     { const cap = sw.sim.finisher.cap, at = (x, y, z) => cap.flight.position.clone().add(cap.flight.position.clone().set(x, y, z).applyQuaternion(cap.flight.quaternion));
       ${FACE('at(120, 70, -24)', 'at(0, 45, 0)')} }`,
   rocky: SURFACE('rocky', 220),
+  // …and the forest beside it, each from three heights and by a site with its guns at you.
+  forest: SURFACE('forest', 220),
+  ...Object.fromEntries(['rocky', 'forest'].flatMap((biome) => [[`${biome}low`, SURFACE(biome, 40)], [`${biome}high`, SURFACE(biome, 480)], [`${biome}fight`, SITE_FIGHT(biome)]])),
   ice: SURFACE('ice', 60),
   desert: SURFACE('desert', 60),
   sandstorm: STORM('storms', '{ x: s.x, y: mean + 60, z: s.z }', '{ x: s.x + 100, y: mean + 50, z: s.z }'), // deep in a wall of dust
@@ -812,12 +824,7 @@ export const SCENES = {
   cloudout: SMOKED(24), // a smoke gun's cloud filling the view from outside it…
   cloudin: SMOKED(0), // …from its middle…
   cloudless: SMOKED(24, false), // …and the first view without it
-  site: SURFACE('rocky', 0, `{ // a surface's fullest site from 170 off, as you come in on it: its guns, generators and buildings
-    const s = sw.sim, pts = (x) => [...x.targets, ...x.pieces, ...x.guards];
-    const site = [...s.sites].sort((a, b) => pts(b).length - pts(a).length)[0], all = pts(site);
-    const x = all.reduce((n, p) => n + p.x, 0) / all.length, z = all.reduce((n, p) => n + p.z, 0) / all.length, y = s.terrain.surfaceAt(x, z), way = site.approach ?? 0;
-    ${FACE('{ x: x + Math.cos(way) * 170, y: y + 90, z: z + Math.sin(way) * 170 }', '{ x, y, z }')}
-  }`),
+  site: SURFACE('rocky', 0, AT_SITE),
   convoy: `
     for (let n = 1; !(sw.sim.convoy && sw.sim.terrain.plan.biome === 'ice'); n++) { // the first of ice's convoys, from over the end of its column
       if (n > 40 || !sw.jumpToSector(9, { twist: null, battle: null, capital: null, sectorSeed: n * 7919 })) throw new Error('no convoy');

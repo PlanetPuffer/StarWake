@@ -38,6 +38,12 @@ export const GROUND_DETAIL = Object.freeze({
     strata: null, ripples: { spacing: 3.5, strength: 0.25 }, snow: null, shore: null, sea: null, crust: null, streets: null,
     growth: null,
   },
+  forest: {
+    patch: { shade: [0.8, 0.86, 0.7], strength: 0.8 },
+    strata: null, ripples: null, snow: null, shore: { band: 5, darken: 0.35 },
+    sea: { shallow: [0.16, 0.3, 0.2], deep: [0.03, 0.09, 0.08], depth: 9, foam: 0.25 }, crust: null, streets: null,
+    growth: null,
+  },
   lava: {
     patch: { shade: [0.8, 0.75, 0.75], strength: 0.8 },
     strata: null, ripples: null, snow: null, shore: null, sea: null, crust: { scale: 18, width: 0.042, glow: 1.1, color: [1, 0.42, 0.12], reach: 40, pulse: 0 }, streets: null,

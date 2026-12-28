@@ -5,12 +5,14 @@ import { createRng } from '../core/rng.js';
 import { createNoise3D, fbm3 } from '../core/noise.js';
 import { overlaid, planOverlay } from './overlays.js';
 
-export const BIOMES = ['rocky', 'ice', 'desert', 'lava', 'ocean', 'city', 'alien'];
+/** Every ground there is to build on. The debug key that cycles planets goes round them all. */
+export const BIOMES = ['rocky', 'ice', 'desert', 'lava', 'ocean', 'city', 'alien', 'forest'];
 /**
  * The wild biomes: every one but the city, whose ground is built on (see city.js), and the alien world, the Bloom's
- * (see the creature expansion's §6). Those two are only ever a descent planet, each drawn from a fork of its own.
+ * (see the creature expansion's §6). Those two are only ever a descent planet, each drawn from a fork of its own. Nor is the
+ * forest one yet: until it has its place in a run, no run draws it.
  */
-export const WILDS = BIOMES.filter((b) => b !== 'city' && b !== 'alien');
+export const WILDS = BIOMES.filter((b) => b !== 'city' && b !== 'alien' && b !== 'forest');
 
 /**
  * The gas giant (see sim/gasgiant.js and render/gasgiant/): not one of BIOMES, which are grounds to build on. It has no ground: the
@@ -67,6 +69,13 @@ const BIOME = {
     ground: [[0x4a2a5e, 0x2e5a3a, 0x281a34], [0x3a2450, 0x355e2c, 0x1e1428], [0x52305a, 0x24503e, 0x2a1830]],
     // Dusk skies of the Bloom's own colours: violet over violet, deep green over green, deep green over violet.
     skies: [[0x221a46, 0x7e5a9a], [0x183622, 0x4e8a6c], [0x183428, 0x7e5c9c]],
+    liquid: null,
+  },
+  // Green hills and lower peaks than a rocky world's, their valley floors wide and level: where its wood grows is gen/woods.js's.
+  forest: {
+    mean: 90, low: 34, high: 259,
+    ground: [[0x55692f, 0x78804a, 0x5c564a], [0x5f7034, 0x8a8856, 0x5a5048], [0x4b6638, 0x6e7c50, 0x52545a]],
+    skies: [[0x3a70b8, 0xc4d6de], [0x4a78ae, 0xd8d6c6], [0x3f74a8, 0xcadcd8]],
     liquid: null,
   },
   // A gas giant (GAS): no ground at all but the sea of cloud, whose level its mean is. Tones: umber, the belts between, cream.
@@ -184,6 +193,11 @@ export function createTerrain(plan, pads = []) {
     },
     city(x, z) { // broad plains of gentle relief, built on
       return 30 + 18 * f(n1, x, z, 900, 3) + 6 * f(n2, x, z, 250, 2);
+    },
+    forest(x, z) {
+      const base = f(n1, x, z, 900, 4);
+      const ridge = 1 - Math.abs(f(n2, x, z, 420, 5));
+      return 44 + 205 * ridge * ridge * smooth(-0.1, 0.55, base) + 10 * f(n2, x + 5000, z, 210, 2);
     },
     gas: () => BIOME.gas.mean, // the level of its cloud, whatever its billows show
     alien(x, z) { // living ground: broad swells, folded on the high ground into soft ridges like grown tissue

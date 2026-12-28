@@ -6909,6 +6909,23 @@ export const SCENARIOS = {
       ];
     },
   },
+  forest: {
+    describe: 'the forest world from three heights, along its valley towards the sun and away, and a site in its clearing; High and then Low (BIOMES=rocky for the same places of another; add --gpu)',
+    steps: ({ side, sector }) => {
+      const over = (x, up, z) => `((x, z) => ({ x, y: starwake.sim.terrain.surfaceAt(x, z) + ${up}, z }))(${x}, ${z})`, plan = 'starwake.sim.terrain.plan', sun = (d, up) => over(`${d} * Math.sin(${plan}.sunAzimuth)`, up, `${d} * Math.cos(${plan}.sunAzimuth)`);
+      const site = '(starwake.sim.enemies.find((e) => e.grounded && !e.convoy) ?? starwake.sim.player).flight.position';
+      const views = [
+        ['skim', LOOK(over(0, 34, 500), over(-150, 30, -200))], ['mid', LOOK(over(200, 120, 400), over(-300, 0, -350))], ['high', LOOK(over(0, 420, 800), over(0, 0, -200))],
+        ['sun', LOOK(over(0, 75, 0), sun(500, 45))], ['away', LOOK(over(0, 90, 0), sun(-500, 20))],
+        ['site', LOOK(`((p) => ({ x: p.x + 190, y: p.y + 85, z: p.z + 150 }))(${site})`, `((p) => ({ x: p.x, y: p.y, z: p.z }))(${site})`)],
+      ].filter(([name]) => !process.env.VIEWS || process.env.VIEWS.split(',').includes(name));
+      const shots = (biome, as) => views.flatMap(([name, look]) => [{ call: look }, { shot: `${biome}-${name}${as}` }]);
+      return [
+        ...launchRun(side, Math.max(sector, 9)), ...invincible,
+        ...(process.env.BIOMES?.split(',') ?? ['forest']).flatMap((biome) => [...SURFACE(biome), CALM, { settle: 1 }, ...shots(biome, ''), ...(process.env.HIGH_ONLY ? [] : [QUALITY('low'), ...shots(biome, '-low'), QUALITY('high')])]),
+      ];
+    },
+  },
   gasgiant: {
     describe: 'the gas giant: high over its sea of cloud, towards the sun and away, low over the billows, half in them, down inside (level, your nose up, and down) and out again; High and then Low (use --gpu)',
     steps: ({ side, sector }) => {

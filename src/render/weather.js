@@ -43,6 +43,11 @@ export const WEATHER = Object.freeze({
     mote: 'spores', count: 900, box: 170, size: 0.2, color: [0.55, 1, 0.8], opacity: 0.85, blend: 'add',
     wind: 2.5, fall: -0.8, sway: 2.2, ceiling: 320,
   }),
+  // A forest's: seed down and pollen, slow in the sun over the crowns.
+  forest: Object.freeze({
+    mote: 'dust', count: 800, box: 160, size: 0.14, color: [1, 0.96, 0.78], opacity: 0.6, blend: 'normal',
+    wind: 5, fall: 0.2, sway: 1.4, ceiling: 180,
+  }),
   // A gas giant's: shreds of vapour, faint.
   gas: Object.freeze({
     mote: 'vapour', count: 700, box: 200, size: 0.16, color: [0.95, 0.86, 0.72], opacity: 0.35, blend: 'normal',

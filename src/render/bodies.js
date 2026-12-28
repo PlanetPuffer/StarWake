@@ -7,7 +7,7 @@ import { NOISE_GLSL } from './glsl.js';
 import { glowTexture } from './textures.js';
 import { RING_INNER, RING_OUTER } from '../gen/scene.js';
 
-export const PLANET_TYPES = { rocky: 0, ice: 1, gas: 2, desert: 3, lava: 4, ocean: 5, city: 6, alien: 7 };
+export const PLANET_TYPES = { rocky: 0, ice: 1, gas: 2, desert: 3, lava: 4, ocean: 5, city: 6, alien: 7, forest: 8 };
 const STAR_REFERENCE = 0xffa552; // every star is drawn as bright as an orange one
 // Glow sprites around a star: [size in star radii, opacity]. Kept small so the star doesn't wash out the view.
 const STAR_GLOWS = [[2.4, 0.55], [5.5, 0.14]];
@@ -19,7 +19,7 @@ export function starLight(hex) {
   const c = new THREE.Color(hex);
   return c.multiplyScalar(luminance(new THREE.Color(STAR_REFERENCE)) / luminance(c));
 }
-export const ATMOSPHERE = { rocky: 0x9fc4ff, ice: 0xbfe9ff, gas: 0xffd9a8, desert: 0xffd6a0, lava: 0xff8a50, ocean: 0x8cc8ff, city: 0xc8d0e0, alien: 0x9a7ad8 };
+export const ATMOSPHERE = { rocky: 0x9fc4ff, ice: 0xbfe9ff, gas: 0xffd9a8, desert: 0xffd6a0, lava: 0xff8a50, ocean: 0x8cc8ff, city: 0xc8d0e0, alien: 0x9a7ad8, forest: 0xa8d0e8 };
 
 const planetVertex = /* glsl */ `
 varying vec3 vLocal;
@@ -64,6 +64,10 @@ vec4 fields(vec3 p, vec4 f) {
     FIELD(w, p * 24.0, 3, 1)
   }
   else if (uType == 7) { FIELD(z, p * 6.0 + 3.0, 4, 3) } // alien: veins
+  else if (uType == 8) { // forest: its rivers, and where the wood stands open
+    FIELD(z, p * 3.4 + 5.0, 4, 3)
+    FIELD(w, p * 9.0 + 2.0, 4, 3)
+  }
   return f;
 }`;
 
@@ -137,6 +141,13 @@ void main() {
       float vein = 1.0 - smoothstep(0.0, 0.03, abs(f.z));
       glow = vec3(0.2, 0.95, 0.8) * vein * 0.55;
       col *= 1.0 - vein * 0.3;
+    } else if (uType == 8) { // forest: dark woods from pole to pole, paler where they stand open, bare heights, lakes and rivers that catch the light
+      vec3 wood = mix(vec3(0.03, 0.085, 0.03), vec3(0.075, 0.15, 0.045), smoothstep(-0.3, 0.45, detail + 0.4 * h));
+      col = mix(wood, mix(uC0, uC1, 0.4) * 0.8, smoothstep(0.12, 0.42, f.w));
+      col = mix(col, uC1, smoothstep(0.34, 0.56, h + detail * 0.12) * 0.8);
+      col = mix(col, uC2 * 1.3, smoothstep(0.54, 0.7, h));
+      float river = (1.0 - smoothstep(0.012, 0.03, abs(f.z))) * smoothstep(0.3, 0.05, h), lake = smoothstep(-0.36, -0.4, h);
+      col = mix(col, vec3(0.05, 0.2, 0.3), max(river * 0.85, lake));
     } else { // ocean: water over the lows, beaches and green land above
       float land = smoothstep(0.12, 0.18, h);
       vec3 water = mix(vec3(0.03, 0.12, 0.28), vec3(0.08, 0.3, 0.48), smoothstep(-0.4, 0.12, h));
