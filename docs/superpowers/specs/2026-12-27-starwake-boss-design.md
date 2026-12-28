@@ -339,18 +339,27 @@ middle of its hole and is not touched, who is 0.9 s late is often caught by them
 
 **With a wing.** The second cut's sign is on the squadmate it is for, who gets out of its way. A slot at a squadmate is one attack fewer at you, which no longer rest can make up for: about one attack in twenty-five.
 
-**How hard.** Stages 1 to 3 in one go, sector 12, 48 fights a hand, a wayfarer alone, 450 s at the most (@@HOW@@). Asked: the good hand dies in 5 to 15 of 100. The average hand's figure is no target (see "How hard").
+**How hard.** Stages 1 to 3 in one go, sector 12, 48 fights a hand, a wayfarer alone, 450 s at the most (the good hand on the code as it is; the average one just before the last small mends). Asked: the good hand dies in 5 to 15 of 100. The average hand's figure is no target (see "How hard").
 
 | Hands | Would have died | Hull lost | Stage 1 | Stage 2 | Stage 3 |
 |---|---|---|---|---|---|
 | Average | 38 of 48 | 198% | 88 s | 100 s | 170 s |
-| Good | 5 of 48 | 55% | 75 s | 56 s | 118 s |
+| Good | 5 of 48 | 55% | 75 s | 56 s | 113 s |
 
-*(Before the overlaps: 28 and 4 of 48.)* How many land, average and good hand: wall 43 and 20 in 100, lid 27 and 8, pinwheel 29 and 14; door 40 and 21, hollow 47 and 30, filled 17 and 8, old war 24 and 13, slot 39 and 24; in stage 3 the cuts 33 and 15, slot 57 and 40, cartwheel 29 and 28, rope 30 and 31.
+*(Before the overlaps: 28 and 4 of 48.)* How many land, average and good hand: wall 43 and 20 in 100, lid 27 and 8, pinwheel 29 and 14; door 40 and 21, hollow 47 and 30, filled 17 and 8, old war 24 and 13, slot 39 and 24; in stage 3 the cuts 33 and 15, slot 57 and 43, cartwheel 29 and 29, rope 30 and 34.
 
 **Stage 2 is shorter than the design asks** (1:00 to 1:40, not 2:00), the Gate being nearer to its pilot; its hull's marks are what would lengthen it, once all five stages are flown together.
 
-**Every ship in good hands**, 900 s at the most: @@SHIPS@@
+**Every ship in good hands**, 900 s at the most:
+
+| Ship | Would have died | Through stage 3 in time | Stage 3 |
+|---|---|---|---|
+| Mattock, the slowest | 4 of 24 | 17 | 309 s |
+| Gunship, the shortest gun | 6 of 24 | 19 | 275 s |
+| Interceptor, the lightest | 3 of 12 | 12 | 76 s |
+| Ironclad, slow and weak of gun | 0 of 12 | 12 | 48 s |
+
+So at least 13 of 24 reach stage 4 even in the two that find it hardest. Those two take over four minutes for stage 3, where the design has two: they are often out of their guns' reach and it mends meanwhile. (The last two ships were flown before the reviewer's mends; the other stock ships were not flown.)
 
 **Measured** (High and Low, as above): the cartwheel 9.4 and 3.6, the rope 6.3 and 1.4, the three cuts 6.3 and 1.5, stage 3 with no fire 6.3 and 1.4. The attacks' step makes nothing.
 
