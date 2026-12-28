@@ -717,7 +717,7 @@ const underMark = (e, sim) => (e.pilot ? [e.pilot.nemesis?.title.toUpperCase(), 
  * title, whom one is sworn to (story.js) and their terms with you (parley.js), or ''; at most PILOT_MARKS.
  */
 export function pilotMarks(sim) {
-  return sim.enemies.filter((e) => e.alive && e.pilot).slice(0, PILOT_MARKS).map((e) => {
+  return sim.enemies.filter((e) => e.alive && e.pilot && !e.hidden).slice(0, PILOT_MARKS).map((e) => {
     const { callsign, rival, sworn } = e.pilot, on = calledFrom(e, sim) ?? e.order?.on;
     return {
       ship: e, label: `${callsign}${rival ? ' ★' : ''}${on && on !== sworn?.name ? ` · ON ${on}` : ''}`,

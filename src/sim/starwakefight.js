@@ -14,7 +14,9 @@ import { resetSecondary, spendCharge, stepSecondary } from './weapons.js';
 import { ANSWERS, ARC, BLINKS, CLAMP, CLOAKS, DRIVES, STRIKE, SURGE, createAnswers, stepAnswers } from './starwakeanswers.js';
 import { END, besideYou, createEnding, plateShare, stepEnding } from './starwakeending.js';
 import { DASH, LAST, LIGHT, createGreat } from './starwakegreat.js';
+import { AGAIN } from './starwakeagain.js';
 import { BREATH } from './starwakebreath.js';
+import { COMMUNION } from './starwakecommunion.js';
 import { WARM } from './starwakewarm.js';
 import { STARS } from './starwakestars.js';
 import { createRounds } from './starwakerounds.js';
@@ -64,10 +66,10 @@ const DANGER = Object.freeze({ shell: 1.25, mine: 75, line: Math.cos(0.07), last
 /** The sector's mission: `beaten` the seconds since it stopped, null before. */
 export const starwakeMission = () => ({ kind: STARWAKE, total: 1, saved: 0, done: false, won: null, elapsed: 0, beaten: null });
 const WHO = 'The Starwake', SAYS = 'Hold still.', ROAD_SAYS = 'It is dark here. Stay close.', LAST_SAYS = 'Are you warm?', ANSWER_NAMES = Object.freeze(Object.fromEntries(ANSWERS.map(({ id }) => [id, ITEMS[id].name])));
-const BUCKETS = 12;
+const BUCKETS = 12, SHOT_LIFE = 2.5; // (of its slow shots in Communion)
 
 /**
- * The duel in `sim` against `foe`, armed here. `io`: `emit`; `burn(share)` you lose that share of a stock ship's full hull; `spend()` what it has in the air is gone; `hunted()` a
+ * The duel in `sim` against `foe`, armed here. `io`: `emit`; `clears()` what it has in the air is gone; `empties()` so are the sector's rocks and bodies; `burn(share)` you lose that share of a stock ship's full hull; `spend()` that, and all your own goes out too; `hunted()` a
  * homing missile of yours is close on it; `flares()`; `leap(to)` and `clear(from, to)` its blink; `plan(main, second)` its ship so armed; `second(stats, shot)` fires its second gun, whether it could;
  * `lightFires(shade, shot)` its light fires; `arc()` its arc burst strikes; `takes()` whether its clamp can hold you; `strike(k)` lobs shell `k` of its strike; `dart(pos, vel, life, bundle)` one of a breath's shots flies; `bursts(at)` one of its stars does; `star(at)` one stands there that will charge, and any shot brings down; `twin(at, facing)` your violet self stands there, a real ship: it is returned, and `unmakes(it)`; `board()` it is yours, and you fly it; `rng` its own stream; `answers`: the only ones it may give (a measurement's).
  */
@@ -343,6 +345,13 @@ export function createStarwakeFight(sim, foe, io) {
     const now = sim.time;
     if (great.busy && !you.alive) great.end(m.elapsed); // nobody is left to come at
     if (great.busy) return flyGreat(d, dt);
+    if (road.communion.on) { // among the many, or drifting off
+      controls.throttle = 0;
+      controls.boost = controls.fire = false;
+      road.communion.flies(dt, f, you.flight, controls.drift = slide, goal);
+      steerTo(f, goal, UP, undefined, undefined, controls);
+      return;
+    }
     let why = null, throttle = 1;
     controls.fire = false;
     controls.drift = null;
@@ -509,6 +518,36 @@ export function createStarwakeFight(sim, foe, io) {
       emit({ type: 'starwakeAgain', id: road.twin.id, what: 'stands', pos: road.again.position.clone() });
     },
   };
+  let dark = null; // your violet self while the sky is open: it goes dark, and is back as hurt as it was
+  const opened = {
+    stands(at) {
+      f.position.copy(at);
+      f.velocity.copy(you.flight.velocity);
+      trail.broken = true; // (nothing joins where it was to where it stands)
+    },
+    mends: (part) => { const { hull, hullMax } = foe.dmg; if (share() > LAST.at + 1e-6) foe.dmg.hull = Math.max(hull, Math.min(COMMUNION.most * hullMax, hull + part * hullMax)); },
+    empties: io.empties,
+    fires: (pos, vel) => io.dart(pos, vel, SHOT_LIFE, null),
+  };
+  /** The sky opens: nothing else is in the air, and nothing marks it. */
+  function openSky() {
+    io.clears();
+    great.lightOut();
+    blow(trail, sim.time, 0);
+    foe.hidden = true;
+    s.over = s.surge = s.burnt = 0;
+    if (road.twin) { dark = road.twin; road.twin = null; io.unmakes(dark); }
+  }
+  /** …and is sky again. */
+  function closeSky() {
+    foe.hidden = false;
+    if (dark && you.alive && !m.done) {
+      goal.set(0.55, 0.2, -1).multiplyScalar(AGAIN.before).applyQuaternion(you.flight.quaternion).add(you.flight.position);
+      road.twin = io.twin(goal, you.flight.quaternion, dark);
+      emit({ type: 'starwakeAgain', id: road.twin.id, what: 'stands', pos: goal.clone() });
+    }
+    dark = null;
+  }
   /** The end of the road a step on (starwakerounds.js): its rounds, and what is in the air of them. */
   function stepRoad(dt) {
     const seen = inFight(), quiet = road.quiet;
@@ -517,6 +556,7 @@ export function createStarwakeFight(sim, foe, io) {
       if (!trail.stays) keep(trail, sim.time); // it no longer fades
       once('road', ROAD_SAYS);
       if (began === 'warm') warmWay.copy(there.right).multiplyScalar(s.sign).addScaledVector(yours, 0.6).normalize();
+      if (began === 'communion') openSky();
       if (began !== 'dash') {
         if (gun.second) resetSecondary(arms.second[gun.second][0]);
         foe.line = null;
@@ -528,15 +568,21 @@ export function createStarwakeFight(sim, foe, io) {
     road.stars.step(dt, f, you.flight, you.hitRadius ?? you.radius, seen, figures);
     road.warm.step(dt, rel.copy(you.flight.position).sub(f.position).length(), seen, io.burn);
     road.again.step(dt, you.flight, you.hitRadius ?? you.radius, seen, returns);
+    const { communion } = road, was = communion.mode;
+    communion.step(dt, f, you.flight, opened);
+    if (was === 'many' && communion.mode === 'light') blow(trail, sim.time, 0);
+    if (was === 'rests' && !communion.on) closeSky();
     if (road.twin && !road.twin.alive) falter();
     if (quiet && !road.quiet) great.restsTill = m.elapsed + 1;
     s.falters = Math.max(0, s.falters - dt);
-    foe.dim = drive.spent || s.falters > 0;
+    foe.dim = drive.spent || s.falters > 0 || communion.on; // (among the many its engines are as dark as theirs)
     if (road.on && !great.busy) foe.lifts = s.falters > 0 ? 1 : road.breath.lifts;
   }
   /** Nothing of the road goes on, and none of its stars is left standing. */
   function endRoad() {
     for (const { shell, serial } of road.stars.stars) if (shell?.active && shell.serial === serial) sim.ordnance.kill(shell);
+    foe.hidden = s.cloaked > 0;
+    dark = null;
     road.end();
   }
   /** Your violet self is shot down. */
@@ -680,7 +726,7 @@ export function createStarwakeFight(sim, foe, io) {
     /** It has lost `hull`, to a `shot` or to what burns on it. */
     struck(hull, shot = true) {
       lostIn[s.bucket] += hull;
-      if (shot) s.lull = 0;
+      if (shot) { s.lull = 0; road.communion.struck(f.position, you.flight); }
       holds();
     },
     /** A shot of its main gun has hurt you: the acid sprayer's goes on burning. */
@@ -716,6 +762,8 @@ export function createStarwakeFight(sim, foe, io) {
     },
     /** Whether it is yours now, and you fly it down the road. */
     get aboard() { return m.beaten >= END.aboard; },
+    /** Whether the sector has no edge: on that road, and under the open sky. */
+    get endless() { return this.aboard || road.communion.on; },
     /** Its controls this step. */
     controls(dt) {
       if (m.done) { // its engines out, it slides to rest beside you
@@ -800,8 +848,8 @@ export function createStarwakeFight(sim, foe, io) {
         foe.hatch = m.beaten >= END.hatch;
         if (you.alive) stepEnding(ending, m.beaten, you.flight.position, yours, there.right, say);
       }
-      stepTrail(trail, m.done ? null : f, sim.time, dt);
-      if (you.alive && !m.done && !you.landing && inTrail(trail, you.flight.position, you.hitRadius ?? you.radius, sim.time)) {
+      stepTrail(trail, m.done || (road.communion.on && road.communion.mode !== 'many') ? null : f, sim.time, dt);
+      if (you.alive && !m.done && !you.landing && !road.communion.on && inTrail(trail, you.flight.position, you.hitRadius ?? you.radius, sim.time)) {
         io.burn(BURNS * dt);
         if (!s.inWake) emit({ type: 'starwakeSears', pos: you.flight.position.clone() });
         s.inWake = true;

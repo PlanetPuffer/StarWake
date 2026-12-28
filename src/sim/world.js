@@ -10164,8 +10164,8 @@ export function createSim({
 
   function keepInside(ship, dt) {
     const f = ship.flight;
-    const outside = !(ship === player && starFight?.aboard) && outsideArena(f.position, 0, ship !== player || stage !== 'surface' || endsOnSurface); // a surface leg is left by its ceiling, but the one that ends its sector
-    // (The Starwake's road out, once you are aboard it, has no end.) The player's autopilot is steered home instead (see step), so its own flight model does the turning; the Gate, whose face is not the way it goes, comes home by its own (gateflight.js).
+    const outside = !starFight?.endless && outsideArena(f.position, 0, ship !== player || stage !== 'surface' || endsOnSurface); // a surface leg is left by its ceiling, but the one that ends its sector
+    // (The Starwake's road out, once you are aboard it, has no end, nor has its open sky.) The player's autopilot is steered home instead (see step), so its own flight model does the turning; the Gate, whose face is not the way it goes, comes home by its own (gateflight.js).
     if (outside && ship !== player && ship.role !== 'greatgate') f.quaternion.rotateTowards(lookRotation(f.position, homeward(f.position, _home).add(f.position), _q), BOUNDARY_TURN_RATE * dt);
     if (ship === player && outside !== ship.outside) emit({ type: 'boundary', inside: !outside });
     ship.outside = outside;
@@ -10499,7 +10499,7 @@ export function createSim({
       if (impact > CRASH_SPEED) hurt(ship, crashHurt(impact) * rammed(ship) + scorch, null, _w, null);
       else burn(ship, scorch, _w);
     }
-    if (star && ship.alive && ship.flight.position.distanceTo(star.pos) < star.harm) {
+    if (star && bodies.length > 0 && ship.alive && ship.flight.position.distanceTo(star.pos) < star.harm) {
       burn(ship, STAR_HEAT_DPS * dt, _w.copy(star.pos).sub(ship.flight.position).normalize());
     }
   }
@@ -11388,14 +11388,22 @@ export function createSim({
     foe.flying.dodge = null;
     const strike = strikePattern(STRIKE.shells, STRIKE.radius).map((off, k) => ({ range: 900, speed: 1, damage: STRIKE.harm, blast: STRIKE.blast, flies: STRIKE.flies + k * STRIKE.gap, off }));
     const near = (o) => 1.6 * o.speed, flares = statsFor('flares', STAR_PILOT.kit.level);
+    const clears = () => {
+      sim.projectiles.forEachActive((b) => { if (b.owner === 'enemy') sim.projectiles.kill(b); });
+      sim.ordnance.forEachActive((o) => { if (o.owner === 'enemy') sim.ordnance.kill(o); });
+    };
     const fight = createStarwakeFight(sim, foe, {
       emit, rng: createRng(seed).fork('the last duel'), answers: sector.starwakeAnswers, plan,
       burn: (share) => drain(player, share * tuning.playerHull, foe.id),
       sears: (ship, share) => drain(ship, share * tuning.playerHull, foe.id),
       hunted: () => missileOn(foe, near),
+      clears,
+      empties() { // (the round of bodies and rocks is asked every step: nothing of it is kept elsewhere)
+        bodies.length = 0;
+        for (const a of asteroids) a.alive = false;
+      },
       spend() {
-        sim.projectiles.forEachActive((b) => { if (b.owner === 'enemy') sim.projectiles.kill(b); });
-        sim.ordnance.forEachActive((o) => { if (o.owner === 'enemy') sim.ordnance.kill(o); });
+        clears();
         endModules(); // and nothing of yours goes on firing
         if (player.ability) player.ability.strike = null;
       },
@@ -11429,14 +11437,19 @@ export function createSim({
     return fight;
   }
 
-  /** You, made real by the Starwake (see starwakeagain.js), at `at`: your ship and your two guns, violet; your whole shield, which comes back as yours does, a share of your hull, and as much of your harm. It fights to the end, and asks for nothing. */
-  function standTwin(at, facing) {
+  /** You, made real by the Starwake (see starwakeagain.js), at `at`: your ship and your two guns, violet; your whole shield, which comes back as yours does, a share of your hull, and as much of your harm. It fights to the end, and asks for nothing. `was`: the same one come back, as hurt and as armed as it was. */
+  function standTwin(at, facing, was = null) {
     const { primary, dmg } = player, second = player.secondaries[player.selected] ?? null, pilot = twinPilot(primary.id, second?.id ?? null);
     const e = seatRival(pilot, { shipId: ship.id, look: ship.seed ?? 0, plan: starFight.road.plan, palette: violetPalette() }, 1, at.clone(), facing.clone());
     Object.assign(e.dmg, { hull: TWIN.hull * dmg.hullMax, hullMax: TWIN.hull * dmg.hullMax, shield: dmg.shieldMax, shieldMax: dmg.shieldMax, regenRate: dmg.regenRate, regenDelay: dmg.regenDelay });
     Object.assign(e, { violet: true, nature: { asks: false, calls: false } });
     e.kit.primary = createPrimary(primary.id, primary.level ?? sim.loadout.primary.level);
     if (second) e.kit.secondaries = [createSecondary(second.id, second.level ?? 1, 0, { ...second.stats, damage: (second.stats.damage ?? 0) * TWIN.harm })];
+    if (was) {
+      const { hull, hullMax, shield } = was.dmg;
+      Object.assign(e, { kit: was.kit, plan: was.plan });
+      Object.assign(e.dmg, { hull, hullMax, shield });
+    }
     return e;
   }
 
