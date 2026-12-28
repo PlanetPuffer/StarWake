@@ -6,7 +6,7 @@ import { POINTS, UNIT } from '../gen/warships/gate/rig.js';
 import { pickGunMark } from './bossquarry.js';
 
 /** `every` seconds (by its stage) a pair fires, `lit` so long before; `shots` at each go, `gap` apart, from each gun of it by turns; what a bolt does and how it flies; `cone`: how far off its face a pair can bear (its cosine). */
-export const GUNS = Object.freeze({ every: [3.4, 2.4, 2.2, 2.2, 2.2], lit: 0.45, shots: 4, gap: 0.12, damage: 5, speed: 380, reach: 950, radius: 3, cone: 0.25, strays: 0.02 });
+export const GUNS = Object.freeze({ every: [3.4, 2.4, 2.2, 2.2, 2.2], lit: 0.45, shots: 4, gap: 0.12, damage: 3, speed: 380, reach: 950, radius: 3, cone: 0.25, strays: 0.02 });
 const PAIRS = [[0, 1], [2, 3], [4, 5]].map((p) => p.map((i) => POINTS[`mouth${i}`]));
 
 /** Three pairs, none ready at once. */

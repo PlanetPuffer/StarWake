@@ -5,18 +5,18 @@ import { HULLS, POINTS, STAGES, UNIT, clamp, createStand, ease, mix, standGate }
 
 const TAU = Math.PI * 2;
 export const FIRE = Object.freeze({
-  /** One wall, let go at `go`: from `narrow` to `wide` across its half, over `opens` s, at `speed`; one slice of it, `open` to each side of its middle, is no fire, and turns. */
-  wall: Object.freeze({ warns: 1.7, narrow: 520, wide: 830, hole: 20, opens: 0.62, speed: 427, from: 230, open: 0.33, turns: 0.3, ends: 9 }),
+  /** One wall, let go at `go`: from `narrow` to `wide` across its half, over `opens` s, at `speed`; one slice of it, `open` to each side of its middle and never less than `clear` to each side of that, is no fire, and turns. */
+  wall: Object.freeze({ warns: 1.8, narrow: 520, wide: 830, hole: 20, opens: 0.62, speed: 427, from: 230, open: 0.36, clear: 52, turns: 0.3, ends: 9 }),
   /** Six arms from its rim, that turn with it: `root` to `root + long` from its middle, half as wide as `narrow` to `wide`, `high` of that thick, each bent back by `bend` radians for every 1,000 out. */
   arms: Object.freeze({ warns: 1.5, opens: 1.6, root: 545, long: 1150, narrow: 80, wide: 290, high: 0.36, bend: 1.25, off: 0.62, ends: 5.4 }),
   /** A bell from its rim: the hem falls to `deep`, draws shut like an iris under whoever is in it, and comes up through them. */
   lid: Object.freeze({ warns: 1.2, falls: 3.3, closes: 0.9, rises: 1.1, r: 720, flares: 40, from: 100, deep: 800, ends: 6.5 }),
   /** A floor and a ceiling of bursts: the slot between them closes from `high` to `low` (half its height) and rolls. */
-  slot: Object.freeze({ warns: 1.1, lays: 0.7, half: 1150, high: 230, low: 70, shuts: 2.4, long: 2200, from: 150, ends: 4.6, rolls: 0.5, pace: 1.15 }),
+  slot: Object.freeze({ warns: 1.3, lays: 0.7, half: 1150, high: 230, low: 80, shuts: 2.6, long: 2200, from: 150, ends: 4.6, rolls: 0.5, pace: 1.15 }),
   /** Its own face ablaze, from `r` to `r + wide` from its middle, `ahead` of it, till it has gone by (its fire says when: `ends`). */
   face: Object.freeze({ warns: 1.6, r: 285, wide: 480, ahead: 235, deep: 110, ends: 9 }),
   /** What its three warships fire at each other: three rivers, `half` as wide and `tall` as deep, from `off` before one's bow to as near the next's. */
-  war: Object.freeze({ warns: 1.2, half: 32, tall: 120, off: 60, ends: 5.4 }),
+  war: Object.freeze({ warns: 1.4, half: 28, tall: 120, off: 60, ends: 5.4 }),
   /** Fire that stands out of the rim of the hole, `r` from its middle: none inside. */
   hollow: Object.freeze({ warns: 2.1, r: 300, long: 2350, comes: 0.45, stands: 1.85, goes: 0.5, sways: 0 }),
   /** Fire out of the hole itself, in great rolls, `r` from its middle. Lit `sways` s after the hollow one, it sways as that one did. */
@@ -57,6 +57,8 @@ export const RIVERS = Object.freeze([[0, 1], [1, 2], [2, 0]].map(([i, j]) => {
 }));
 /** How far from its middle the edge of the filled barrel is, `v` of the way along it at second `t`: it comes in rolls. */
 export const rollOf = (v, t) => Math.max(0, 0.62 * Math.sin(v * 23 - t * 13) + 0.5 * Math.sin(v * 41.7 - t * 17 + 2) + 0.25 * Math.sin(v * 9.3 - t * 8)) ** 1.5;
+/** Half how wide its open slice is `r` from the wall's middle, in radians. */
+const sliceAt = (r) => Math.max(FIRE.wall.open, Math.asin(Math.min(1, FIRE.wall.clear / r)));
 /** The wall at second `t`: how far ahead, how wide, and where the middle of its open slice is (radians round), into `out`. */
 export function wallAt(t, out) {
   const f = FIRE.wall, u = Math.max(0, t - f.warns);
@@ -76,11 +78,11 @@ export function slotAt(t, out) {
   return out;
 }
 
-/** Arm fire at second `t`: how far out from its root it is, 0 to 1, and how much of it burns, into `out`. */
-export function armsAt(t, out) {
+/** Arm fire at second `t`, out by `ends`: how far out from its root it is, 0 to 1, and how much of it burns, into `out`. */
+export function armsAt(t, out, ends = FIRE.arms.ends) {
   const f = FIRE.arms;
   out.out = ease((t - f.warns) / f.opens);
-  out.lit = 1 - ease((t - f.ends + 0.5) / 0.5);
+  out.lit = 1 - ease((t - ends + 0.5) / 0.5);
   return out;
 }
 /** Half how wide an arm is `v` of the way along it. */
@@ -120,14 +122,14 @@ export const SHEETS = Object.freeze({
     out[4] = d / 420; out[5] = u * 3;
   } }],
   wall: [{ cols: 65, rows: 11, core: 0, lay(u, v, t, out) {
-    const f = FIRE.wall, w = wallAt(t, _wall), a = w.open + f.open + u * (TAU - 2 * f.open), r = mix(f.hole, w.wide, v);
-    const lip = Math.min(1, Math.min(u, 1 - u) * (TAU - 2 * f.open) * r / 26); // bright and sharp along the slice
+    const f = FIRE.wall, w = wallAt(t, _wall), r = mix(f.hole, w.wide, v), half = sliceAt(r), a = w.open + half + u * (TAU - 2 * half);
+    const lip = Math.min(1, Math.min(u, 1 - u) * (TAU - 2 * half) * r / 26); // bright and sharp along the slice
     out[0] = Math.cos(a) * r; out[1] = Math.sin(a) * r; out[2] = -w.ahead - 14 * Math.sin(v * 9 - t * 5);
     out[3] = (v === 1 || !w.burns ? 0 : 1) * (0.8 + 0.35 * v + 1.1 * (1 - lip));
     out[4] = r / 330; out[5] = (a - w.open) * 1.2;
   } }],
-  arms: [0, 1].map((stands) => ({ cols: 30, rows: 24, strip: 5, core: 0, lay(u, v, t, out) { // each arm a flat ribbon and one that stands on it
-    const f = FIRE.arms, a = armsAt(t, _arms), c = Math.round(u * 29), i = Math.floor(c / 5), e = (c % 5) / 2 - 1, r = f.root + f.long * v * a.out, w = armWide(v * a.out), q = armRound(i, r), slant = Math.atan(r * f.bend / 1000), C = Math.cos(q - slant), S = Math.sin(q - slant);
+  arms: [0, 1].map((stands) => ({ cols: 30, rows: 24, strip: 5, core: 0, lay(u, v, t, out, fire) { // each arm a flat ribbon and one that stands on it
+    const f = FIRE.arms, a = armsAt(t, _arms, fire?.ends), c = Math.round(u * 29), i = Math.floor(c / 5), e = (c % 5) / 2 - 1, r = f.root + f.long * v * a.out, w = armWide(v * a.out), q = armRound(i, r), slant = Math.atan(r * f.bend / 1000), C = Math.cos(q - slant), S = Math.sin(q - slant);
     out[0] = Math.cos(q) * r + (stands ? 0 : S * e * w); out[1] = Math.sin(q) * r - (stands ? 0 : C * e * w); out[2] = stands ? e * w * f.high * 1.25 : 0;
     out[3] = (a.out > 0 ? a.lit : 0) * [0, 0.8, 1.4, 0.8, 0][c % 5] * (1 - v) ** 0.45;
     out[4] = r / 260 + i * 0.37; out[5] = e * 0.3 + stands * 0.5;
@@ -170,11 +172,11 @@ export const BURNS = Object.freeze({
   wall({ t }, p, r, dt) {
     const w = wallAt(t, _wall), d = -p.z, far = Math.hypot(p.x, p.y);
     if (!w.burns || d > w.ahead + THICK + r || d < w.ahead - FIRE.wall.speed * dt - THICK - r || far > w.wide + r || far + r < FIRE.wall.hole) return false;
-    const off = apart(Math.atan2(p.y, p.x), w.open);
-    return off > FIRE.wall.open || far * Math.sin(FIRE.wall.open - off) < r;
+    const c = Math.cos(w.open), s = Math.sin(w.open), along = p.x * c + p.y * s, aside = Math.abs(p.y * c - p.x * s);
+    return along < 0 || (FIRE.wall.clear - aside < r && along * Math.sin(FIRE.wall.open) - aside * Math.cos(FIRE.wall.open) < r); // in neither its cut nor its cone
   },
-  arms({ t }, p, r) {
-    const f = FIRE.arms, a = armsAt(t, _arms), far = Math.hypot(p.x, p.y), v = (far - f.root) / f.long;
+  arms({ t, ends }, p, r) {
+    const f = FIRE.arms, a = armsAt(t, _arms, ends), far = Math.hypot(p.x, p.y), v = (far - f.root) / f.long;
     if (a.out <= 0 || a.lit < 0.3 || far < f.root - r || v > a.out) return false;
     const w = 0.8 * armWide(v), high = w * f.high + r, turn = armRound(0, far), slant = Math.cos(Math.atan(far * f.bend / 1000)), step = TAU / 6;
     if (Math.abs(p.z) > high) return false;

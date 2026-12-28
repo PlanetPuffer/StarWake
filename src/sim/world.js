@@ -9139,10 +9139,9 @@ export function createSim({
     emit: (what, pos, who, more) => emit({ type: 'ray', id: sim.boss?.id, what, pos, ...more, ...(who === player ? sim.boss && firstTime(sim.boss, what) && { first: true } : meantFor(who)) }),
   };
 
-  /** What the Gate's attacks and its small guns need of the world (gateattacks.js burnGate, gateguns.js): a blow is a share of a hull, whatever the sector. */
+  /** What the Gate's attacks and its small guns need of the world (gateattacks.js burnGate, gateguns.js). */
   const gateFightIo = {
-    each: stormIo.each, radius: stormIo.radius, bolt: rayIo.bolt,
-    damage: (ship, amount, at, from, by) => hurt(ship, amount, at, from, null, null, by.id),
+    each: stormIo.each, radius: stormIo.radius, damage: stormIo.damage, bolt: rayIo.bolt,
     emit: (what, pos, who, more) => gateIo.emit(what, { pos: pos.clone(), ...more, ...(who === player ? sim.boss && firstTime(sim.boss, `${what} ${more?.kind ?? more?.of}`) && { first: true } : meantFor(who)) }),
   };
 
@@ -10014,8 +10013,8 @@ export function createSim({
   function keepInside(ship, dt) {
     const f = ship.flight;
     const outside = outsideArena(f.position, 0, ship !== player || stage !== 'surface' || endsOnSurface); // a surface leg is left by its ceiling, but the one that ends its sector
-    // The player's autopilot is steered home instead (see step), so its own flight model does the turning.
-    if (outside && ship !== player) f.quaternion.rotateTowards(lookRotation(f.position, homeward(f.position, _home).add(f.position), _q), BOUNDARY_TURN_RATE * dt);
+    // The player's autopilot is steered home instead (see step), so its own flight model does the turning; the Gate, whose face is not the way it goes, comes home by its own (gateflight.js).
+    if (outside && ship !== player && ship.role !== 'greatgate') f.quaternion.rotateTowards(lookRotation(f.position, homeward(f.position, _home).add(f.position), _q), BOUNDARY_TURN_RATE * dt);
     if (ship === player && outside !== ship.outside) emit({ type: 'boundary', inside: !outside });
     ship.outside = outside;
   }
