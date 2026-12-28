@@ -99,7 +99,7 @@ function firsts(sim, seconds, place) {
 test('each attack is for its own place, and shows itself for its whole warning first', () => {
   const { table } = openSky().fort.attacks;
   for (const [name, place, others] of [
-    ['guns', [330, 1.2, 0], ['beam', 'rockets', 'missiles']], ['flak', [580, 2, 60], ['guns', 'beam', 'rockets', 'missiles']],
+    ['guns', [330, 1.2, 0], ['beam', 'rockets', 'missiles']], ['flak', [440, 2, 0], ['beam', 'rockets', 'missiles']],
     ['rockets', [350, 0.8, 260], ['beam']], ['missiles', [120, 0.8, 330], ['beam']], ['beam', [120, 2, -200], ['rockets', 'missiles']],
   ]) {
     const sim = openSky(), when = firsts(sim, 14, hangBeside(sim, ...place)), fired = name === 'beam' ? when.beamed : when[`${name} fired`];
@@ -121,7 +121,7 @@ test('its rests shorten by three tenths a fan, its warnings never', () => {
   assert.ok(two.warn >= 0.86 && whole.warn >= 0.86);
 });
 
-test('hurt badly, a fan lost or a third of its core, it answers at once with all it has, each still shown first, and it is said once', () => {
+test('hurt badly, a fan lost or a quarter of its core, it answers at once with all it has, each still shown first, and it is said once', () => {
   const sim = openSky(), far = hangBeside(sim, 330, 2, 20), { fort } = sim, { of, core } = ANSWER, said = [], see = (now) => { for (const e of told(now, 'answers')) said.push(messageFor(e, sim)?.news.text ?? null); };
   strike(sim, fort.fans[0], 1);
   stay(sim, 1, far, see);
@@ -134,16 +134,16 @@ test('hurt badly, a fan lost or a third of its core, it answers at once with all
     return { when, busy };
   };
   const wear = () => { fort.core.dmg.hull -= core * fort.core.dmg.hullMax; };
-  for (const hurt of [() => { fort.fans[0].dmg.hull = 1; strike(sim, fort.fans[0], 60); }, () => { fort.fans[1].dmg.hull = 1; strike(sim, fort.fans[1], 60); }, wear, wear]) {
+  for (const hurt of [() => { fort.fans[0].dmg.hull = 1; strike(sim, fort.fans[0], 60); }, () => { fort.fans[1].dmg.hull = 1; strike(sim, fort.fans[1], 60); }, wear, wear, wear]) {
     const { when, busy } = after(hurt);
     for (const name of of) if (name !== 'rockets' && busy[name] < 0) { // (rockets are for whoever is over it, and what is under way goes on)
       assert.ok(when[name] < 1, `${name}: ${JSON.stringify(when)}`);
       assert.ok(when[`${name} fired`] - when[name] >= fort.attacks.table[name].warn - 1 / 30, JSON.stringify(when));
     }
   }
-  assert.equal(said.length, 4);
+  assert.equal(said.length, 5);
   assert.match(said[0], /FIRES EVERYTHING/);
-  assert.deepEqual(said.slice(1), [null, null, null]);
+  assert.deepEqual(said.slice(1), [null, null, null, null]);
 });
 
 test('its beam follows you, stands, burns down to the ground and comes round after you slowly: stay and it hits once, fly straight on and it does not', () => {

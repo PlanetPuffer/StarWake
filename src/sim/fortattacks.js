@@ -22,15 +22,15 @@ export const QUICKER = 0.3;
  */
 export const ATTACKS = {
   guns: { to: 520, rest: 3, warn: 0.5, shots: 6, every: 0.12, speed: 260, spread: 1, damage: 6 },
-  flak: { to: 1500, rest: 2.8, warn: 1.2, every: 0.12, shots: 4, flies: 0.9, per: 1500, least: 0.35, apart: 16, blast: 26, size: 1.7, damage: 13 },
-  rockets: { to: 700, rest: 4.5, warn: 1.1, every: 0.07, high: 0.05, speed: 210, spread: 1.6, size: 1.6, damage: 11, kind: 'rocket' },
+  flak: { to: 1500, rest: 3.4, warn: 1.1, every: 0.12, shots: 4, flies: 0.9, per: 1500, least: 0.35, apart: 16, blast: 26, size: 1.7, damage: 14 },
+  rockets: { to: 700, rest: 6, warn: 1.1, every: 0.07, high: 0.2, speed: 210, spread: 1.6, size: 1.6, damage: 14, kind: 'rocket' },
   missiles: { to: 1500, rest: 6, warn: 1.2, damage: 10, within: 4.5, beyond: 450, more: 1, tight: 80 },
-  beam: { to: 620, rest: 4.2, warn: 1.6, stands: 0.4, lasts: 1.2, wide: 360, half: 8, creeps: 0.16, damage: 34 },
+  beam: { to: 620, rest: 3.4, warn: 1.6, stands: 0.4, lasts: 1.2, wide: 360, half: 8, creeps: 0.16, damage: 34 },
 };
 /** Its fighters: `every` so long, `pair` of them, `opens` seconds after its jaws begin to, `apart` from each other; never more than `up` in the air. By turns these `roles`. */
 export const LAUNCH = Object.freeze({ first: 3, every: 12, pair: 2, opens: 1.5, apart: 0.7, holds: 1.2, up: 4, roles: Object.freeze(['dart', 'strafer']) });
 /** Hurt badly (a fan lost, or so much more of its core), it answers with all it has: nothing of these rests, and for `lasts` its missiles are for whoever it can see. */
-export const ANSWER = Object.freeze({ of: Object.freeze(['flak', 'rockets', 'missiles']), lasts: 3, core: 1 / 3 });
+export const ANSWER = Object.freeze({ of: Object.freeze(['flak', 'rockets', 'missiles']), lasts: 3, core: 1 / 4 });
 const READY = 0.6;     // woken, each has this much of its rest behind it
 const TURN = 1.2;      // its missiles turn as every enemy's do, near by
 const LOW = 75;        // its beam is for whoever is so far under its middle
