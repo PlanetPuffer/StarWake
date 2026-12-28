@@ -31,8 +31,8 @@ export const STALLS = 1.2;
  * LIGHT_TIME after it, whether or not fire holds the lights. Each group comes from `ahead` or from a flank: `near`, the one drawn for that
  * strike, or `far`, the other; or in `behind` you. Of each so many `hunt` you (storystrikes.js). The second is from both sides at once; the
  * third is the turn, a frigate across the road and their best after you; the fourth comes before the tender is in, a frigate after you and a
- * gunboat at the tender; and the last some twenty seconds behind it, as the lights begin to climb, most of it after you. These two have a
- * pack at your back each.
+ * gunboat at the tender; and the last some twenty seconds behind it, as the lights begin to climb. These two have a pack at
+ * your back each, and the last a gunboat and a frigate for you besides, at the tender till there is room on you (HUNT_MOST).
  */
 export const STRIKES = Object.freeze([
   { at: 0, groups: [{ from: 'ahead', role: 'dart', count: 4 }, { from: 'ahead', role: 'gunboat', count: 1 }, { from: 'ahead', role: 'strafer', count: 1, hunt: 1 }] },

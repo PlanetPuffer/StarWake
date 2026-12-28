@@ -160,7 +160,7 @@ for (const { chapter, number, strikes } of [{ chapter: 1, number: 3, strikes: BE
     let done = false;
     const { pack } = packIn(near(), count, (sim, came) => { if (came.length > 0 && !done) { sim.player.flight.quaternion.premultiply(turned); done = true; } });
     assert.equal(pack.length, count);
-    assert.ok(pack.every(({ from }) => from < -0.2), pack.map(({ from }) => from.toFixed(2)).join());
+    assert.ok(pack.every(({ from }) => from < -0.2 && Math.abs(from - pack[0].from) < 0.2), pack.map(({ from }) => from.toFixed(2)).join());
   });
 }
 
