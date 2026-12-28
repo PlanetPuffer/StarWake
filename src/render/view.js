@@ -29,6 +29,7 @@ import { createDrones, droneShapes } from './drones.js';
 import { createHullLight, hullShapes } from './livinghull.js';
 import { createSnareView } from './snare.js';
 import { createAirfieldView } from './airfieldview.js';
+import { createWarView } from './groundwar.js';
 import { createDiverView, diverShapes } from './diverview.js';
 import { createFortView } from './fortview.js';
 import { createWalkerView } from './walkerview.js';
@@ -196,6 +197,7 @@ export function* buildView(sim, gfx, base = null) {
   const gate = createGate();
   root.add(gate.object);
   const walker = sim.walker ? createWalkerView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000), effects) : null;
+  const war = sim.groundFight?.places ? createWarView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000)) : null; // two armies' posts
   const airfield = sim.airfield ? createAirfieldView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000), effects, { meshOf: actors.meshOf, shade: world.shade }) : null;
   if (sim.diver) yield* diverShapes(sim.diver.side);
   const diver = sim.diver ? createDiverView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000), effects) : null;
@@ -354,6 +356,7 @@ export function* buildView(sim, gfx, base = null) {
     deadShip?.sync(camera, gfx.quality, time);
     spaceEvents.update(time, gfx.quality, alpha);
     gate.update(time);
+    war?.update(dt, time, gfx.quality);
     hullLight?.update(time);
     drones?.sync(time, dt, camera);
     gfx.renderer.toneMappingExposure = beacon?.update(time) ?? 1; // the picture brightens a moment as the beacon fires

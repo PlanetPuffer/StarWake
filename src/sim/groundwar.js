@@ -112,7 +112,7 @@ export function createGroundWar(world, { seed, yours, theirs, role = 'push', fie
       ground: {
         ways, lane: (w, kind, i) => lanes[w + i], closes: () => null, route: () => null, tall: () => false,
         marks: a.marks, jobOf: (kind) => JOBS[kind], atGoal: KINDS, reached() {},
-        prey: a.prey, pace: (v, dt) => pace(a, v, dt), aimUp: AIM_UP, leans: true,
+        prey: a.prey, pace: (v, dt) => pace(a, v, dt), aimUp: AIM_UP, leans: true, size: LARGER,
       }, rng: rng.fork(`${a.side} drives`), squad: squadOf,
     });
   }
@@ -136,8 +136,8 @@ export function createGroundWar(world, { seed, yours, theirs, role = 'push', fie
   function drawUp(a) {
     const line = a.limit - PAST - APART / 2;
     for (let k = 0; k * SQUAD < ARMY; k++) {
-      const w = a.sent++ % TRIPLES, back = line - [20, 85, 150, 215][k], first = a.lanes[0].points[0].u;
-      enlist(a, a.driven.place(w, (i) => Math.max(1, Math.round(Math.abs((a.way > 0 ? back : (PLACES - 1) * APART - back) - first) / 20) - (i === 2 ? 3 : 0) - (i === 1 ? 1 : 0))), w);
+      const w = a.sent++ % TRIPLES, back = line - [20, 85, 160, 240][k], first = a.lanes[0].points[0].u;
+      enlist(a, a.driven.place(w, (i) => Math.max(1, Math.round(Math.abs((a.way > 0 ? back : (PLACES - 1) * APART - back) - first) / 20) - (i === 2 ? 2 : 0) - (i === 1 ? 1 : 0))), w);
     }
   }
 
@@ -237,7 +237,7 @@ export function createGroundWar(world, { seed, yours, theirs, role = 'push', fie
 
   return {
     /** The places, from your end: `{ n, u, mast, side (who holds it, or null), held (s someone else has stood there), by }`. */
-    places, field, yours, theirs,
+    places, field, yours, theirs, role,
     /** Both armies: `{ side, way, driven, marks }`, yours first. */
     armies,
     by: theirs,

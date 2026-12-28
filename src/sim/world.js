@@ -2525,11 +2525,11 @@ export function createSim({
 
   const attackers = new Map(); // whoever has come for your base, by id, the dead too: a shot outlives who fired it
   const _open = new Vector3(); // where the line between two on the ground ends
-  /** How the attackers' vehicles fire (see vehicles.js), each by its numbers `st`; `draws`, their own stream. */
-  function vehicleArms(draws) {
+  /** How the attackers' vehicles fire (see vehicles.js), each by its numbers `st`; `draws`, their own stream; `battle`: two armies' (groundwar.js): their shots are tracer in their navy's colour, and no siege gun's shell shows where it comes down, for they fall by the dozen and on nobody who flies. */
+  function vehicleArms(draws, battle = false) {
     const way = new Vector3();
     const bolt = (ship, from, dir, { damage, shot, reach }, radius, kind = voiceOf(ship)) => {
-      if (!sim.projectiles.spawn({ pos: from, vel: _w.copy(dir).multiplyScalar(shot), damage: damage * damageScale(ship), owner: 'enemy', life: (reach * 1.2) / shot, radius, damageKind: fireOf(ship), source: ship.id, side: firesFor(ship) })) return;
+      if (!sim.projectiles.spawn({ pos: from, vel: _w.copy(dir).multiplyScalar(shot), damage: damage * damageScale(ship), owner: 'enemy', life: (reach * 1.2) / shot, radius, damageKind: fireOf(ship), source: ship.id, side: firesFor(ship), ...(battle && { kind: `${radius > BOLT_RADIUS ? 'shell' : 'round'} ${ship.side}` }) })) return;
       emit({ type: 'shot', owner: 'enemy', friendly: ship.friendly, id: ship.id, kind, pos: from.clone(), dir: dir.clone() });
     };
     const spread = (dir, st) => spreadDirection(dir, st.spread, draws, way); // `st.spread` degrees off at most
@@ -2551,7 +2551,7 @@ export function createSim({
         const shell = sim.ordnance.spawn({ kind: 'shell', pos: from, vel, fall: (8 * high) / flies ** 2, life: flies, damage: st.damage * damageScale(ship), blast: st.blast, owner: 'enemy', source: ship.id, damageKind: fireOf(ship), side: firesFor(ship), size: 1.5, soft: true });
         if (!shell) return;
         emit({ type: 'mortarFire', pos: from.clone(), owner: 'enemy' });
-        emit({ type: 'flakMark', id: ship.id, pos: at.clone(), radius: st.blast, life: flies });
+        if (!battle) emit({ type: 'flakMark', id: ship.id, pos: at.clone(), radius: st.blast, life: flies });
       },
     };
   }
@@ -2603,7 +2603,7 @@ export function createSim({
         return Object.assign(e, { ofLanding: !e.friendly });
       },
       gun: (side, x, z, yaw) => { const e = sim.spawnGround('flak', x, z, looks.int(0, 0xffffffff), { objective: false, side, yaw, paint: { ...DEFENCE_PAINTS[side] } }); return Object.assign(e, { ofLanding: !e.friendly }); },
-      arms: vehicleArms(createRng(seed).fork('war arms')),
+      arms: vehicleArms(createRng(seed).fork('war arms'), true),
       clear: (from, to, except) => { const met = hitsTerrain(from, to, _open); return met === null || met === except; },
     }, { seed, yours: ship.side, theirs: front.theirs, role: front.role, field });
   }

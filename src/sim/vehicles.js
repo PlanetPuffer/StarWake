@@ -27,6 +27,8 @@ export const VEHICLES = Object.freeze({
   flaktank: { ...LIGHT, reach: 450, burst: 6, apart: 0.3, rest: [2.6, 4], damage: 3.6, blast: 16, fuse: 14, shot: 260, spread: 2.2 },
   stalker: { hull: 1000, speed: 10, reach: 200, every: 1.6, damage: 16, shot: 220, light: { reach: 250, every: 0.8, damage: 2, shot: 260, spread: 1.6 } },
 });
+/** A tank's light gun on what is on the ground, in a battle (createVehicles `pace`): so many shots at a time, `apart` (s), each a share of the whole. */
+const RAKES = Object.freeze({ shots: 3, apart: 0.09 }), RAKE = Object.freeze({ ...VEHICLES.tank.light, damage: VEHICLES.tank.light.damage / 3 });
 /** Squad `n`'s three: two tanks, and a siege gun or a flak tank in turn. */
 const abreast = (places) => places[0][2] === places[1][2];
 export const squadOf = (n) => ['tank', 'tank', n % 2 ? 'flaktank' : 'siegegun'];
@@ -82,9 +84,9 @@ const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
  * across the way now, or null; `route(ax, az, bx, bz)`, the corners of the open ground's way from a to b, or null; `tall(x, z)`, whether what stands there is too high for a stalker to fall past; `marks`, `[{ e, kind }]`, all there is to shoot at, `kind` 'gun' for what may hit back; `jobOf(kind, n)`, the kinds of mark one of squad `n` makes for, in turn; `atGoal`, the same for one at the end of
  * its lane, the first what stands there, seen through any smoke; `reached(ship)`: one fires from there.
  * A battle's `ground` (groundwar.js) has these besides, all of one army's: `prey`, whom its light and flak guns are for in the air (else you and your wing), their light guns, with nobody there, laid with the big one; `pace(v)`, how many times its speed `v` drives at now (0: it stands,
- * below 0: it backs off, its front where it was); `aimUp`, how far over a vehicle's middle a shot at it is laid; `leans`, whether they stand as the land slopes.
+ * below 0: it backs off, its front where it was); `aimUp`, how far over a vehicle's middle a shot at it is laid; `leans`, whether they stand as the land slopes; `size`, how many times Cairn's size they are.
  */
-export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }, { ground: { ways, lane: laneFor, closes, route, tall, marks, jobOf, atGoal, reached, prey = null, pace = null, aimUp = 0, leans = false }, rng, stalkers = new Set(), squad: threeOf = squadOf }) {
+export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }, { ground: { ways, lane: laneFor, closes, route, tall, marks, jobOf, atGoal, reached, prey = null, pace = null, aimUp = 0, leans = false, size = 1 }, rng, stalkers = new Set(), squad: threeOf = squadOf }) {
   const list = [];
   let squads = 0;
   const ground = (x, z) => sim.terrain.surfaceAt(x, z);
@@ -109,7 +111,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     const [a, b] = lane.points, yaw = Math.atan2(a.x - b.x, a.z - b.z), st = VEHICLES[kind], ship = vehicle(st.hull, a.x, a.z, yaw, plan, paint);
     // `hitBy`: the id of who last hit it; for how it is drawn: `out` (0 packed to 1), `charge` (0 to 1) and the `shots` its main gun has fired.
     Object.assign(ship.ai, { hitBy: -1, out: 0, charge: 0, shots: 0 });
-    const v = { ship, kind, st, squad: n, lane, next: 1, job: jobOf(kind, n), counts: kind === 'stalker' ? COUNTS : 1, main: plan.pivots[0].guns.length, yaw, high: ship.flight.position.y - ground(a.x, a.z), look: rng.range(0, LOOK), wait: rng.range(0.5, 2), light: rng.range(0, 1), at: new Vector3(), near: null, mark: null, late: 0, lights: false, aim: null, turned: null, until: 0, lit: 0, shots: 0, i, waits: false, stands: false, found: { e: null, kind: null }, slope: leans ? { up: new Vector3(0, 1, 0), to: new Vector3(0, 1, 0), wait: 0 } : null, from, exits, up: a.up ?? 0, tip: 0 };
+    const v = { ship, kind, st, squad: n, lane, next: 1, job: jobOf(kind, n), counts: kind === 'stalker' ? COUNTS : 1, main: plan.pivots[0].guns.length, yaw, high: ship.flight.position.y - ground(a.x, a.z), look: rng.range(0, LOOK), wait: rng.range(0.5, 2), light: rng.range(0, 1), at: new Vector3(), near: null, rakes: 0, mark: null, late: 0, lights: false, aim: null, turned: null, until: 0, lit: 0, shots: 0, i, waits: false, stands: false, found: { e: null, kind: null }, slope: leans ? { up: new Vector3(0, 1, 0), to: new Vector3(0, 1, 0), wait: 0 } : null, from, exits, up: a.up ?? 0, tip: 0 };
     ship.flight.position.y += v.up;
     if (kind === 'stalker') walkers.fit(v);
     return v;
@@ -198,7 +200,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
       if (o === v || !o.ship.alive) return false;
       const q = o.walker ? walkers.at(o) : o.ship.flight.position, wide = o.walker || more, dx = q.x - p.x, dz = q.z - p.z, on = (dx * wx + dz * wz) / long;
       const mates = o.from && o.from === v.from && (leaving(o) || leaving(v)); // of three abreast in a hold the middle one lets the others go first
-      if (on > AHEAD + (wide ? WIDE.ahead : 0) || on < -BEHIND || Math.abs(dx * wz - dz * wx) / long > BESIDE + (arrived(o) ? 0 : SWINGS_OUT) + (wide ? WIDE.room : 0) + (mates ? ASKEW : ASKEW * Math.abs(Math.sin(o.yaw - v.yaw)))) return false;
+      if (on > AHEAD * size + (wide ? WIDE.ahead : 0) || on < -BEHIND * size || Math.abs(dx * wz - dz * wx) / long > BESIDE * size + (arrived(o) ? 0 : SWINGS_OUT) + (wide ? WIDE.room : 0) + (mates ? ASKEW : ASKEW * Math.abs(Math.sin(o.yaw - v.yaw)))) return false;
       if (mates) return o.i < v.i;
       const left = leftFor(o, o.lane.rank);
       return left < mine || (left === mine && o.ship.id < v.ship.id);
@@ -289,7 +291,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     for (const o of list) {
       if (o === v || !o.ship.alive) continue;
       const dx = o.ship.flight.position.x - p.x, dz = o.ship.flight.position.z - p.z, on = dx * x + dz * z;
-      if (on > 0 && on < AHEAD + BEHIND && Math.abs(dx * z - dz * x) < BESIDE) return;
+      if (on > 0 && on < (AHEAD + BEHIND) * size && Math.abs(dx * z - dz * x) < BESIDE * size) return;
     }
     p.x += x * by;
     p.z += z * by;
@@ -454,7 +456,10 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     if (on && off <= ON && clear(pivotPoint(ship, 1, _from), on.flight.position, on)) {
       const [a, b] = ship.plan.pivots[1].guns;
       leaves(v, 1, (v.lights = !v.lights) ? a : b, null);
-      arms.light(ship, _from, arms.lead(_from, on, g, _dir), g);
+      if (on.grounded && pace) { // along the ground in bursts of three, which together do what one of its shots does
+        arms.light(ship, _from, arms.lead(_from, on, g, _dir), RAKE);
+        if (++v.rakes % RAKES.shots) return void (v.light = RAKES.apart);
+      } else arms.light(ship, _from, arms.lead(_from, on, g, _dir), g);
     }
     v.light = g.every;
     v.near = nearest(v, g);

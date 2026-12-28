@@ -69,10 +69,39 @@ export function chunksAround(x, z, radius, size) {
   return out.sort((a, b) => a[2] - b[2]).map(([i, j]) => [i, j]);
 }
 
+const TORN = 64; // …and a chunk a battlefield lies in (gen/battlefield.js) in this many, the points it is worked out at: a trench shows in them
+/** How many cells a side chunk (i, j) has. */
+const cellsOf = (terrain, i, j) => (terrain.field?.near((i + 0.5) * CHUNK, (j + 0.5) * CHUNK, CHUNK * 0.75) ? TORN : CELLS);
+/** Along each side of a finer chunk (i, j) that meets a coarser one its heights `h` (`g` a row, a cell of border) are what the other's straight edge has there, so no gap shows. */
+function meetCoarser(terrain, i, j, h, g, cells) {
+  if (cells === CELLS) return;
+  const n = cells / CELLS, side = (di, dj, at) => {
+    if (cellsOf(terrain, i + di, j + dj) === cells) return;
+    for (let k = 0; k < cells; k += n) for (let m = 1; m < n; m++) h[at(k + m)] = h[at(k)] + ((h[at(k + n)] - h[at(k)]) * m) / n;
+  };
+  side(-1, 0, (k) => (k + 1) * g + 1);
+  side(1, 0, (k) => (k + 1) * g + cells + 1);
+  side(0, -1, (k) => g + k + 1);
+  side(0, 1, (k) => (cells + 1) * g + k + 1);
+}
+/** What a battle has made of the ground's colour: turned earth, ruts, and black where shells fell, each a share of its steep ground's tone. */
+const EARTH = Object.freeze({ churned: [0.62, 0.5], turned: 0.72, worn: 0.34, black: 0.09 });
+const _soil = { own: 0, black: 0, turned: 0, worn: 0, grime: 0 }, _earth = new THREE.Color();
+function tear(c, steep, x, z, field) {
+  const s = field.soil(x, z, _soil);
+  if (s.own <= 0) return;
+  _earth.copy(steep).multiplyScalar(EARTH.churned[0] - EARTH.churned[1] * s.grime).lerp(c, 0.25 * (1 - s.grime));
+  const to = (share, k) => { _earth.r += (steep.r * share - _earth.r) * k; _earth.g += (steep.g * share - _earth.g) * k; _earth.b += (steep.b * share - _earth.b) * k; };
+  to(EARTH.turned, s.turned * 0.55);
+  to(EARTH.worn, s.worn * 0.7);
+  to(EARTH.black, s.black * 0.92);
+  c.lerp(_earth, s.own * Math.min(1, 0.74 + 0.26 * s.grime + s.black + 0.5 * s.turned + 0.5 * s.worn));
+}
+
 /** One chunk's geometry: heights on a grid with a cell of border, so normals match across chunk edges, cut away under a road by `cut` (see roadCutting in convoy.js). */
 function buildChunk(terrain, i, j, colors, cut = null) {
-  const n = CELLS + 1, step = CHUNK / CELLS, x0 = i * CHUNK, z0 = j * CHUNK;
-  const g = CELLS + 3;
+  const cells = cellsOf(terrain, i, j), n = cells + 1, step = CHUNK / cells, x0 = i * CHUNK, z0 = j * CHUNK;
+  const g = cells + 3;
   const h = new Float32Array(g * g);
   for (let b = 0; b < g; b++) {
     for (let a = 0; a < g; a++) {
@@ -80,6 +109,7 @@ function buildChunk(terrain, i, j, colors, cut = null) {
       h[b * g + a] = cut ? cut(x, z, y) : y;
     }
   }
+  meetCoarser(terrain, i, j, h, g, cells);
   const pos = new Float32Array(n * n * 3), nor = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3);
   const [lo, hi] = BANDS[terrain.plan.biome];
   const lava = terrain.plan.liquid?.kind === 'lava' ? terrain.plan.liquid.level : null;
@@ -95,14 +125,15 @@ function buildChunk(terrain, i, j, colors, cut = null) {
       nor[k] = nx; nor[k + 1] = ny; nor[k + 2] = nz;
       c.copy(colors.low).lerp(colors.high, smooth(lo, hi, y - terrain.mean));
       c.lerp(colors.steep, smooth(0.2, 0.5, 1 - ny));
+      if (terrain.field) tear(c, colors.steep, pos[k], pos[k + 2], terrain.field);
       if (lava !== null) c.lerp(colors.glow, smooth(lava + 8, lava, y)); // the ground glows where the lava meets it
       col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b;
     }
   }
-  const index = new Uint16Array(CELLS * CELLS * 6);
+  const index = new Uint16Array(cells * cells * 6);
   let q = 0;
-  for (let b = 0; b < CELLS; b++) {
-    for (let a = 0; a < CELLS; a++) {
+  for (let b = 0; b < cells; b++) {
+    for (let a = 0; a < cells; a++) {
       const v = b * n + a;
       index[q++] = v; index[q++] = v + n; index[q++] = v + 1;
       index[q++] = v + 1; index[q++] = v + n; index[q++] = v + n + 1;

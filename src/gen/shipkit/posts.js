@@ -1,6 +1,6 @@
 // What stands at a front line's post beside its flak gun (the ground war design, §3 and §7b): the bunker, a low dome of concrete
 // round a lit slit with two guns in it, and the mast whose lamp says whose the post is. Numbers are game units; -z is the front.
-import { block, door, hoop, lamp, ngon, pipe, round, slab, stack } from './groundparts.js';
+import { block, door, hoop, lamp, ngon, pipe, round, slab, stack, stand } from './groundparts.js';
 import { lifts, yaws } from './vehicleparts.js';
 
 const HINGE = [0, 5, -4.5], OUT = 3.4;
@@ -37,4 +37,11 @@ export function mast(k) {
   for (const [x, z] of [[-1, -1], [1, -1], [0, 1.2]]) pipe(k, [x * 2, 1.6, z * 2], [x * 0.6, 24, z * 0.6], 0.36, { paint: 'metal' });
   for (let y = 4; y < 23; y += 3) hoop(k, 6, 2.5 - y * 0.075, 2.1 - y * 0.075, y, y + 0.4);
   stack(k, [[23.2, ngon(8, 1.8)], [24, ngon(8, 2.6)], [24.4, ngon(8, 2.6)]], { paint: 'dark', ends: ['dark', 'dark'] });
+}
+/** What is left of a bunker or a gun: its footing, cracked, with slabs of its roof down across it. */
+export function ruin(k) {
+  stack(k, [[-3, ngon(10, 17, 1.15, 1)], [0.4, ngon(10, 15, 1.15, 1)], [1.4, ngon(10, 11, 1.15, 1)]], { paint: 'patch', ends: ['patch', 'dark'] });
+  const slabs = [[-6, 1.5, -3, 0.5, 0.4, 0.3, 9], [5, 2, 2, -0.35, 1.3, -0.4, 11], [0, 1.2, 7, 0.7, 2.4, 0.2, 8], [8, 1, -7, 0.9, -0.5, 0.5, 6], [-8, 1, 5, -0.8, 0.9, -0.3, 6]];
+  for (const [x, y, z, a, b, c, l] of slabs) stand(k, [x, y, z], [a, b, c], () => block(k, [l * 0.8, 1.4, l], [0, 0, 0], { paint: 'dark' }));
+  for (const [x, z, h, r] of [[-3, -9, 6, 0.3], [4, -8, 4.5, -0.4], [9, 3, 5, 0.5], [-9, 0, 4, -0.2]]) stand(k, [x, 0, z], [r, 0, r], () => block(k, [2.2, h, 1.6], [0, 0, 0], { paint: 'patch', top: [0.6, 0.6] }));
 }

@@ -48,6 +48,7 @@ export const DEBUG_ROWS = Object.freeze([
   { tab: true, label: 'Tab+PgUp', keys: { PageUp: ['fort'] }, text: 'Over a planet, stand a sky fortress ahead, its look only: it fights nobody yet (again: the other navy\'s; again: none)' },
   { tab: true, label: 'Tab+Left', keys: { ArrowLeft: ['airfield'] }, text: "This sector's planet surface with an airfield on it, from sector 4 (again: the next ground that has them)" },
   { tab: true, label: 'Tab+A', keys: { KeyA: ['baseFight'] }, text: 'Your base under attack, a usual set of defences on it: beat it and the gate opens, lose the tower and the run ends (its vehicles are stand-ins, and your own base is untouched); N leaves it' },
+  { tab: true, label: 'Tab+PgDn', keys: { PageDown: ['groundWar'] }, text: 'Two armies fighting over a strip of desert, yours and the other navy\'s, both pushing (again: you attack, you defend): nothing is won or paid yet; N leaves it' },
   { tab: true, label: 'Tab+C', keys: { KeyC: ['credits'] }, text: `+${CHEAT_CREDITS.toLocaleString('en')} credits (between runs, in the dock: Shift+C)` },
   { dock: true, label: 'Shift+B', keys: { KeyB: ['base'] }, text: 'In the dock between runs: your base behind it as it starts, then in the middle, full and broken, then as it starts again' },
   { tab: true, label: 'Tab+W', keys: { KeyW: ['given'] }, text: 'The Starwake yours, and this sector again flying it; again: not yours, in the Wayfarer' },

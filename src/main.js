@@ -1679,6 +1679,21 @@ function debugBaseFight(how = 'fight', who = null, size = 'assault') {
   hud.debug('YOUR BASE UNDER ATTACK');
 }
 
+const WAR_ROLES = ['push', 'attack', 'defend'];
+/**
+ * Debug: two armies on a desert under you (sim/groundwar.js), yours and the other navy's, `role` as WAR_ROLES (pressed again there: the next). A pilot of no navy flies for the Compact.
+ * Nothing of it is won, paid or kept, and N leaves it.
+ */
+function debugGroundWar(role = null, sector = Math.max(run.sector, 5)) {
+  if (!sim.player.alive) return;
+  const was = sim.groundFight?.role, side = run.side === 'hegemony' ? 'hegemony' : 'compact', on = role ?? (was ? WAR_ROLES[(WAR_ROLES.indexOf(was) + 1) % WAR_ROLES.length] : WAR_ROLES[0]);
+  run = foldLeg({ ...run, side, planet: true, snared: false, deadShip: false }, behind(), 'surface');
+  const options = sectorOptions(run), own = runShip(run);
+  show(createSim({ tuning, ...own, ship: { ...own.ship, side }, ...options, surface: { biome: 'desert' }, sector: { ...options.sector, number: sector, curve: sector, boss: null, front: { theirs: side === 'compact' ? 'hegemony' : 'compact', role: on } } }), null);
+  hud.clear();
+  hud.debug(`GROUND WAR: ${on.toUpperCase()}`);
+}
+
 /**
  * A debug jump mid-run: to the next sector (no seed; the sector was not cleared, so it pays no clear credit) or to
  * this one again from `seed`, as the run entered it (see restartSector). Once the ship is
@@ -1935,6 +1950,7 @@ const DEBUG_COMMANDS = {
   airfield: debugAirfield,
   fort: debugFort,
   baseFight: debugBaseFight,
+  groundWar: () => debugGroundWar(),
   look: () => view.nextLook(),
   credits: debugCredits,
   given: debugGiven,
@@ -2258,6 +2274,8 @@ window.starwake = {
   },
   /** Debug (the same): the attack on your base (Tab+A), from the run, on a base in one of BASE_STATES, by the other navy or `by`, of `size` (an assault). */
   attackBase(how, by, size) { debugBaseFight(how, by, size); return Boolean(sim.baseFight); },
+  /** Debug (the same): the two armies (Tab+PgDn), `role` as groundwar.js ROLES. */
+  groundWar(role, sector) { debugGroundWar(role, sector); return Boolean(sim.groundFight?.places); },
   /** Debug (the same): navy `by` comes for your base at the next warp, as if you had hurt it two sectors ago. */
   anger(by) { run = { ...run, wrath: { by, at: run.sector + 1 }, due: run.sector + 1 }; return Boolean(run.base); },
   /** The frame probe's record (P), with its logged spikes, or null while it is off. */

@@ -26,7 +26,7 @@ const KNOTS = 150, CLIMB = 0.09; // that line goes by the land's mean height at 
 const HEADINGS = 16, LEANS = [-35, -18, 0, 18, 35]; // the ways the strip is tried: where you face as you arrive, and how far to one side it runs from there (degrees)
 const LANE_ROOM = 17;           // to either side of a lane's middle nothing is dug
 const WANDER = 9;               // a lane leaves its middle by this much at the most
-const CRATERS = 74, SMALL = [6, 13], BIG = [13, 27]; // pits between the lanes, and past them where there is room for more
+const CRATERS = 104, SMALL = [7, 14], BIG = [14, 30]; // pits between the lanes, and past them where there is room for more
 const TRENCHES = Object.freeze([118, 228, 972, 1082]); // two lines a side, along, broken where a lane goes through
 const DUG = 5.5, TRENCH = 4.6;  // the deepest a pit goes; half a trench's width at its floor
 
