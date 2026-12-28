@@ -895,6 +895,7 @@ export const SCENES = {
   groundwall: `${SPACE('belt', 5)} sw.groundWar('push', 8); sw.sim.invincible = true; sw.advance(12);
     { const { sim } = sw, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor; let w = null;
       for (let i = 0; i < 6000 && !(w = sim.walls.find((o) => o.up && o.strain < 60)); i++) sw.advance(1 / 60);
+      w.strain = 0; for (let i = 0; i < 60; i++) sw.advance(1 / 60); // (it opens in half a second)
       const s = w.sheet, at = new V(s.x, s.y + 14, s.z); f.position.set(s.x + 62 * s.nx, s.y + 24, s.z + 62 * s.nz); f.velocity.set(0, 0, 0);
       sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, at, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); }`,
   // The same with the trade port at V, its cranes, carts and ships: beside `basecity`, `basedrop` and `basefight`, what it costs.
