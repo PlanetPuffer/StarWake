@@ -48,8 +48,8 @@ export function tab(steps, base = BASE()) {
   arrow();
   point([640, 420]);
 }
-/** The pointer away, for a scene after that is not of the dock. */
-export const noPointer = () => pointer?.remove();
+/** Out of the dock, for a scene of another kind that may come after: the pointer away, and a run under way. */
+export const leaveDock = () => { pointer?.remove(); if (sw.run?.over) $('.dock-launch').click(); };
 /** What of tab's steps is due at share `u` of a scene of `seconds`. */
 export function work(seconds, u) {
   const now = u * seconds, step = todo[0];

@@ -68,7 +68,7 @@ const STRIDE = 3; // units between the places looked at on the way
  */
 const SNAG = { room: 4, after: 0.25, lift: 1.2, held: 0.7, back: 18, speed: 20 };
 const TRAIL = 600; // steps the way it came is kept for
-const SPACE_EDGE = [900, 1500]; // …and in space, from its middle
+const SPACE_EDGE = [900, 1500]; // as TAKEOFF's edge, once in space
 const DIVE = -0.2, OUTWARD = 2.4; // past the edge: the steepest dive left to you, and how far from home (rad) an aim is before its side is kept
 const EASE = 3.2; // rad/s the way round is taken up and let go at
 const UP = new Vector3(0, 1, 0);

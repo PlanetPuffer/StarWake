@@ -3,20 +3,20 @@
 // the traffic's round: node tests/tools/cairntraffic.mjs --states outposts --when.
 import { OUTPOSTS, POST_FLOOR, POST_STRIP, STRIP, STRIP_DECK, onPost } from '../../../src/gen/baseplan.js';
 import { attackBase, clearAir, eye, f, fight, hour, label, moverBy, overCairn, overlay, park, ride, roundAt, run, sim, until, v } from '../kit.js';
-import { noPointer, tab, work } from './base-store.mjs';
+import { leaveDock, tab, work } from './base-store.mjs';
 
 const AWAY = () => park(v(900, 320, 900)), WEST = OUTPOSTS[0], $ = (key) => `.bm-at[data-at="${key}"]`;
 /** Along and across the west outpost's strip, `up` over its ground. */
 const on = (along, across, up) => { const [x, z] = onPost(WEST, along, across); return v(x, WEST.top + POST_FLOOR + up, z); };
 let plane = null;
-const peace = (state, h, at = 0) => { noPointer(); overCairn(state); hour(h); AWAY(); roundAt(at); run(1); };
+const peace = (state, h, at = 0) => { leaveDock(); overCairn(state); hour(h); AWAY(); roundAt(at); run(1); };
 const SHOP = 5.8, STRIP_ON = 7;
 /** Your ship's way in this attack: in from beyond the outpost, low along its strip, and on to Cairn. */
 const PASS = [[-330, 95, 60], [-190, 48, 14], [-90, POST_STRIP.off, 6.5], [0, POST_STRIP.off, 6], [90, POST_STRIP.off, 9], [220, 20, 40], [420, 10, 75]];
 const pass = (t) => { const k = Math.min(PASS.length - 1.001, Math.max(0, t * 0.82)), i = Math.floor(k), u = k - i, p = (j) => PASS[Math.min(PASS.length - 1, Math.max(0, j))], at = [0, 1, 2].map((n) => { const [a, b, c, d] = [p(i - 1)[n], p(i)[n], p(i + 1)[n], p(i + 2)[n]]; return 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u ** 3); }); return on(...at); };
 const raiders = () => fight.fliers.filter((e) => e.raid?.far && e.alive);
 /** The attack, on till those who go for the west outpost are `near` it. */
-const goingFor = (near) => { attackBase({ how: 'outposts', posts: ['west'] }); hour(16.6); until(() => fight.wave > 0 && !fight.breath, 400); until(() => raiders().some((e) => Math.hypot(e.flight.position.x - WEST.x, e.flight.position.z - WEST.z) < near), 200); for (const e of raiders()) { e.dmg.hull = e.dmg.hullMax = 1e5; e.raid.left = 6; } };
+const goingFor = (near) => { leaveDock(); attackBase({ how: 'outposts', posts: ['west'] }); hour(16.6); until(() => fight.wave > 0 && !fight.breath, 400); until(() => raiders().some((e) => Math.hypot(e.flight.position.x - WEST.x, e.flight.position.z - WEST.z) < near), 200); for (const e of raiders()) { e.dmg.hull = e.dmg.hullMax = 1e5; e.raid.left = 6; } };
 
 export const SCENES = {
   hills: {
@@ -44,7 +44,7 @@ export const SCENES = {
   },
   shield: {
     words: 'In an attack: low along its lamps, once, and your shield is full', seconds: STRIP_ON, seat: true,
-    set() { noPointer(); attackBase({ how: 'outposts' }); hour(18.2); until(() => sim.time > 30, 60); sim.player.dmg.shield = 2; }, fly: (u) => ride(pass, u * STRIP_ON),
+    set() { leaveDock(); attackBase({ how: 'outposts' }); hour(18.2); until(() => sim.time > 30, 60); sim.player.dmg.shield = 2; }, fly: (u) => ride(pass, u * STRIP_ON),
   },
   raid: {
     words: 'Raiders may go for one of them', seconds: 5.5, hud: 'comms', rigid: true, fov: 46, fly: AWAY,
