@@ -108,8 +108,8 @@ export function createTrailView(group, { strength = 1, slim = WHOLE, points = TR
       const now = time - (1 - alpha) / 60, { at, born, cut, last } = trail, size = trail.points, { stays, before, blown } = trail;
       mesh.visible = trail.count > 0;
       if (!mesh.visible) return;
-      if (trail.count !== count) { // all of them, oldest first, but the newest: a step ahead of the ship as it is drawn
-        count = trail.count;
+      if (trail.count + trail.flowed !== count) { // all of them, oldest first, but the newest: a step ahead of the ship as it is drawn
+        count = trail.count + trail.flowed;
         n = 0;
         for (let k = 1; k < size; k++) {
           const i = (last + k) % size;

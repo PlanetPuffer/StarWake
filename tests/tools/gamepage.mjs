@@ -319,6 +319,9 @@ const WRECK_SEWS = `${DUEL.replace(', dark: true', '')}
   foe.dmg.hull = foe.dmg.hullMax;
   for (let i = 0; i < 400 && !(wreck.needle.mode === 'tight' && wreck.needle.t > 1); i++) { if (wreck.needle.mode === 'none') foe.flight.position.copy(at).addScaledVector(up, 25); stay(); sw.advance(1 / 60); }
   if (wreck.needle.mode !== 'tight') throw new Error('it does not sew');`;
+/** The duel's second place (src/sim/starwakejump.js), `t` s in, your nose on the Starwake, its guns going. */
+const JUMPS = (t) => `${DUEL.replace(', dark: true', ', jump: true').replace('24 * 30', `${t} * 30`)}
+  if (!sw.sim.starwake.jump) throw new Error('not in the jump');`;
 /** The end of the road (src/sim/starwakerounds.js) with all of it at once: the trail of a whole round, your violet self beside it, and `what` begun and `t` s on, before you; `boss` in the window it opens. */
 const ROUND = (what, k, t, boss = null) => `${DUEL_WITH(boss && `'${boss}'`)}
   if ('${boss}' !== 'null') sw.sim.starwake.road.windows.sort((a) => (a === '${boss}' ? -1 : 1));
@@ -440,6 +443,7 @@ export const SCENES = {
   wound: WOUND(false), // the living hull with its wound half shut and its drones at it
   woundwhole: WOUND(true),
   starwakewreck: WRECK_SEWS, // the last duel among the dead Gate's pieces, its thread drawn tight
+  starwakejump: JUMPS(12), // …inside the jump: the tunnel over all the screen, it ahead of you, its wake running back past you
   starwakeduel: DUEL, // the Starwake against you alone, close, its wake burning round you
   starwakebreath: ROUND('breath', 4, 3.1), // the end of its road: the trail of a whole round, your violet self, its last breath hanging inside a constellation, its lines burning
   starwakewarm: ROUND('warm', 1, 5), // …and the cold closed in, you in the warmth about it
