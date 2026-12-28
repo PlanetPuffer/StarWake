@@ -32,10 +32,10 @@ export const VEHICLES = Object.freeze({
   stalker: { hull: 1000, speed: 10, reach: 200, every: 1.6, damage: 16, shot: 220, light: { reach: 250, every: 0.8, damage: 2, shot: 260, spread: 1.6 } },
 });
 const abreast = (places) => places[0][2] === places[1][2];
-const THIRDS = Object.freeze(['siegegun', 'flaktank']);
-/** What a squad's third may be in a battle, from which sector on. */
-const FROM = Object.freeze({ siegegun: 3, flaktank: 3, rack: 6 });
-export const thirdsAt = (sector) => Object.keys(FROM).filter((kind) => sector >= FROM[kind] || THIRDS.includes(kind));
+const FROM = Object.freeze({ siegegun: 0, flaktank: 0, rack: 6 });
+/** What a squad's third may be in a battle at `sector`, in turn. */
+export const thirdsAt = (sector) => Object.keys(FROM).filter((kind) => sector >= FROM[kind]);
+const THIRDS = thirdsAt(0);
 /** Squad `n`'s three: two tanks, and one of `thirds` in turn. */
 export const squadOf = (n, thirds = THIRDS) => ['tank', 'tank', thirds[n % thirds.length]];
 /** One hit by a gun of yours it can reach turns on it for this long (s; fleetjobs.js TURN_TIME). */

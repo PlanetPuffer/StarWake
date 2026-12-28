@@ -196,7 +196,7 @@ test('hidden, or out of reach, you are shot at no more, and a flak tank loses yo
 test('squads: two tanks, then a siege gun or a flak tank in turn; the three jobs in turn; the hulls and speeds of the table', () => {
   assert.deepEqual([0, 1, 2].map((n) => squadOf(n)[2]), ['siegegun', 'flaktank', 'siegegun']);
   assert.deepEqual(JOBS.map(([first]) => first), ['tower', 'gun', 'building']);
-  assert.deepEqual(Object.values(VEHICLES).map((v) => [v.hull, v.speed, v.reach]), [[150, 9, 200], [110, 7, 420], [110, 9, 450], [1000, 10, 200]]);
+  assert.deepEqual(Object.values(VEHICLES).map((v) => [v.hull, v.speed, v.reach]), [[150, 9, 200], [110, 7, 420], [110, 9, 450], [110, 9, 340], [1000, 10, 200]]);
 });
 
 test("a tank at the end of its way, at the tower's foot, fires on the tower whatever its squad came for", () => {

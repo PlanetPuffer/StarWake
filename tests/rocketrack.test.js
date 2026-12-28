@@ -101,6 +101,6 @@ test('a hit of your own gun is told to the rack it falls on', () => {
     f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), down.copy(p).sub(f.position).normalize());
     sim.step(DT, controls(sim, { fire: true }));
   }
-  assert.equal(v.struck, sim.player);
+  assert.ok(v.struck === sim.player);
   assert.ok(v.since > sim.time);
 });
