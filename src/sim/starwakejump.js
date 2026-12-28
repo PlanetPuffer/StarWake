@@ -92,7 +92,7 @@ export function createJump(you, rng, io) {
     spot(seen, near, out) {
       const s = STATIONS.at[j.station], round = first + spin * STATIONS.rounds * j.t, off = s.wide;
       const far = s.id === 'beside' ? s.off * Math.sin(0.7 * j.t) : Math.sign(s.off) * Math.max(70, Math.min(Math.abs(s.off) + 20, 0.5 * (near + Math.abs(s.off))));
-      const z = Math.max(-JUMP.back + 40, Math.min(JUMP.ahead + 90, j.along(seen) + far));
+      const z = Math.max(-JUMP.back - 150, Math.min(JUMP.ahead + 150, j.along(seen) + far));
       j.off(seen, _n);
       out.copy(_n); // (how far off the middle you are)
       if (s.id === 'beside') { // to your side with the most room, swaying over and under
