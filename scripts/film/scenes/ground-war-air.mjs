@@ -104,7 +104,7 @@ export const SCENES = {
       const was = f.position.clone();
       if (u < 0.38) { f.position.copy(from).lerp(went, u / 0.38); f.velocity.copy(f.position).sub(was).multiplyScalar(60); gaze(one.flight.position.clone().lerp(prey.flight.position, 0.2 + u), 0.04); return; }
       if (!prey.alive) prey = chasing();
-      trail(prey, 50, 14, 0.06); gaze(prey.flight.position, 0.07);
+      trail(prey, 40, 11, 0.07); gaze(prey.flight.position, 0.07);
     },
   },
   sky: { words: 'Theirs orange, yours blue', seconds: 6.5, seat: true, set: () => onto(), fly: dogfight },
@@ -119,7 +119,9 @@ export const SCENES = {
       from = one.flight.position.clone(); went = one.flight.velocity.clone().setY(0); t0 = 0;
       const end = curve(from, went, 3), stand = fight.places.flatMap((q) => [q.mast, q.from.gun, q.from.bunker]);
       const clear = (p) => Math.min(...stand.flatMap((q) => [0, 0.25, 0.5, 0.75, 1].map((k) => Math.hypot(q.x - p.x - (end.x - p.x) * k, q.z - p.z - (end.z - p.z) * k)))); // (nothing of a post between it and you)
-      spot = Array.from({ length: 12 }, (_, k) => end.clone().add(v(Math.cos(k * 0.52) * 95, 0, Math.sin(k * 0.52) * 95))).sort((a, b) => clear(b) - clear(a))[0]; spot.y = sim.terrain.surfaceAt(spot.x, spot.z) + 40;
+      const eyes = (p) => sim.terrain.surfaceAt(p.x, p.z) + 48, foot = sim.terrain.surfaceAt(end.x, end.z) + 4; // (nor a dune)
+      const seen = (p) => Number([0.3, 0.5, 0.7, 0.85].every((k) => sim.terrain.surfaceAt(p.x + (end.x - p.x) * k, p.z + (end.z - p.z) * k) < eyes(p) + (foot - eyes(p)) * k));
+      spot = Array.from({ length: 12 }, (_, k) => end.clone().add(v(Math.cos(k * 0.52) * 95, 0, Math.sin(k * 0.52) * 95))).sort((a, b) => seen(b) - seen(a) || clear(b) - clear(a))[0]; spot.y = eyes(spot);
       eye.copy(spot);
     },
     fly: (u) => {
