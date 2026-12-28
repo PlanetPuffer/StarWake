@@ -1,7 +1,8 @@
 ## The air over the two armies (ground-war-air)
 
-In flight, Tab+PgDn; again for the next role.
+In flight, Tab+PgUp; again for the next role.
 
+- [ ] Ground and air together: is it calm enough to follow one fight, or are there still too many shots?
 - [ ] Look up from 60 and across from 150: do you see who crosses, who turns and who is after whom?
 - [ ] Are the shots in the air few enough now, and can each be followed from who fires it to whom it is meant for?
 - [ ] Can you tell a dart, a strafer and a gunboat by how they fire?

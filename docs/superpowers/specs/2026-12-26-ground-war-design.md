@@ -1056,20 +1056,30 @@ Before is seeds 1 to 6, now 1 to 200. In 3 of the 200 someone stood for a moment
 
 ### PR 4, the air over it (ground-war-air)
 
-Behind the same key. In a file of its own (`src/sim/warair.js`) with small hooks in `groundwar.js`; how a lot comes and how a raid drops its shells is shared with Cairn (`src/sim/groundfliers.js`, taken out of `basefight.js`), and the six attacks on Cairn step as before to the last bit (`simtrace`).
+Behind the same key, on the ground war of PR 3b. In a file of its own (`src/sim/warair.js`) with small hooks in `groundwar.js`; how a lot comes and how a raid drops its shells is shared with Cairn (`src/sim/groundfliers.js`, taken out of `basefight.js`), and the six attacks on Cairn step as before to the last bit, with a trade port and without (`simtrace` flies both); a lot sent at the port is asked for there, by the attack on Cairn alone.
 
 - **Theirs**: a lot every 20 to 30 s from behind their front, begun no nearer you than 380, at most 8 up. The first is for you, then every other one goes for your foremost vehicles (every third raid: a gun or bunker of your foremost post), 8 bombs each, as strong as those that fall on Cairn. A frigate, gunboat, sniper or Aegis stays 210 to 340 up, the rest under 230.
 - **Yours**: two darts and a strafer, from sector 5 a gunboat. One shot down is replaced after 25 s, six in all, and one more for each lot you break. *(Ruling: with no end to them the sky never went over to them.)* They have 0.4 of the hull of theirs of the same kind, and do half a wingman's damage.
-- **Sitting out does not pay**: left alone, yours are down to one or none after some two minutes (44 to 188 s, seven battles). With nobody hit by you for 20 s, half of those that came for you go for your navy's ships and your armour. A lot counts as broken only if half of it was shot down by you or your wing, or by anyone within some seconds of your hitting it, and you had a hand in it: nobody wins a bombing run by waiting.
+- **Sitting out does not pay**: left alone, yours are down to one, with nobody more to come, within 157 s in 14 of 16 battles (14 s at the soonest), and in the other two not in 240. With nobody hit by you for 20 s, half of those that came for you go for your navy's ships and your armour. A lot counts as broken only if half of it was shot down by you or your wing, or by anyone within some seconds of your hitting it, and you had a hand in it: nobody wins a bombing run by waiting.
 - **Who goes for whom**: you, one in four a wingmate; for 6 s one of your navy's that hit it; for 4 s you, if you hit it, a raider too.
 - **Your bombing run**: every second lot broken sends two strafers low from behind you onto a gun or bunker of their foremost post, 5 bombs of 40 each, one run at a time, and one line in the comms. A raid of theirs has one too.
-- **Few shots, each its own** *(the owner: "the shots are all over the place and super frequent")*. The approved picture's density of dashes is not the aim here. A dart snaps off three and rests a second, a strafer rakes six and rests, a gunboat's guns speak three times and rest nearly two; each shot does more, a little less in all. Over the whole sky that is one to two and a half shots a second.
-- **What tells them**: they are 1.6 times the largest of their kind elsewhere, as the vehicles are drawn larger, and each draws a line of its navy's light and pale vapour behind it (`src/render/warflights.js`, two draws). Flak is black with an orange heart for theirs, grey with a blue one for yours. Bombs are dark lumps with no tracer and no flash.
+- **Few shots, each its own** *(the owner: "the shots are all over the place and super frequent")*. The approved picture's density of dashes is not the aim here. A dart snaps off three and rests a second, a strafer rakes six and rests, a gunboat's guns speak three times and rest nearly two; each shot does more, a little less in all. A dart's or a strafer's that has missed is gone after 1.3 s (2 elsewhere).
+- **Thinned again over the new ground war.** Merged as they were, the two had some 15 rounds in the air. What your side fires *up* now does the same in fewer shots (`YOUR_ARMS`, `POST_GUN`): a flak tank three shells for six, a post's gun three and a rest, and none at whoever is past 420, a tank's light gun four for five. What theirs fires at you is unchanged. No exchange holds what goes at whoever flies.
+- **Measured** (`warform`, seeds 1 to 40, 200 s; `--calm` is the same with nobody in the air, `--marks 1` one of theirs hit by you all the time; mines are not rounds, 1.4 of them lie about):
+
+| | Rounds in the air, the mean | 1 moment in 20 has more than | Lost, yours and theirs |
+|---|---|---|---|
+| You do nothing, air | 12.3 (4.3 on the ground, 5.6 at whoever flies, 2.4 the ships') | 24 | 12.8 and 4.8 |
+| …nobody in the air | 6.0 | 15 | 8.8 and 5.3 |
+| You keep one of theirs hit, air | 11.0 | 23 | 9.7 and 11.8 |
+| …nobody in the air | 5.2 | 14 | 6.8 and 13.1 |
+
+  So the air costs your army some three to four vehicles in 200 s while nobody clears it, and a pilot who hits still turns the fight; one who also clears the sky was not measured. The balance itself is PR 5's.
+- **What tells them**: they are 1.6 times the largest of their kind elsewhere, as the vehicles are drawn larger, and each draws a line of its navy's light and pale vapour behind it (`src/render/warflights.js`, two draws). Flak is black with an orange heart for theirs, grey with a blue one for yours, three puffs a shell. Bombs are dark lumps with no tracer and no flash, and burst as a small blast with earth thrown up: the one ring is a siege gun's.
 - **Whoever is shot down falls**: a burst about as large as the ship and no ring, then nose down along its way, rolling, alight, a long trail of smoke; earth thrown up where it strikes, and it lies burning some 40 s.
 - **Far off** four pairs of specks more turn about each other over the far war (`farwar.js`, in its one draw).
 - **Left for PR 5**: your wing still leaves the ground alone; dropships with their two darts come with the waves; and all that needs a run.
 - **Frame** (High, 2x, 1728 by 1000): 9.2 ms from 150 up and 9.1 from 60, with the air full and five going down burning (scenes `groundair`, `groundairlow` of `gpuframe`); 8.7 and 8.7 for the same views without. The step at its fullest is 1.1 to 1.6 times the busiest boss fight's; it is held to 2.
-- **A vehicle blowing up close by** still whites out for a moment: it is the game's own explosion at its usual size for so large a thing (a tank is 10.8 in radius, so its flash is a light 104 wide for 0.18 s; a dart's elsewhere is some 20), left as it is.
 
 ### PR 16, attacks on Cairn in waves and in three sizes (ground-waves)
 
