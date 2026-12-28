@@ -551,6 +551,8 @@ export const SCENES = {
   gatefilled: LASTBOSS(2, [380, 90, -900], { fire: 'filled', t: 3.4, look: [0, 40, -200] }),
   devilfishguns: `${BOSS('devilfish', 330)} { // all fourteen of its guns lit, their glows between you and it
     const { ai } = sw.sim.boss; ai.rest = Infinity; ai.act = { what: 'cross', who: sw.sim.player, mode: 'tell', t: 0.7, side: 1, ghost: null, goes: 1 }; sw.advance(0.05); if (ai.lit.ports.some((k) => k < 0.5)) throw new Error('its guns are not lit'); }`,
+  devilfishweb: `${BOSS('devilfish', 230)} { // its horns shut close before you, the web of light between them whole
+    const { ai } = sw.sim.boss; ai.rest = Infinity; ai.act = { what: 'horns', who: sw.sim.player, mode: 'do', t: 0.35, side: 1, ghost: null, goes: 1 }; sw.advance(0.05); if (ai.act?.what !== 'horns') throw new Error('no web'); }`,
   maelstrom: BOSS('maelstrom', 420),
   maelstromnear: BOSS('maelstrom', 170), // close by: its hull and ball at their largest on screen
   maelstrombeams: `${BOSS('maelstrom', 420)} { // a volley of its last stage's burning, twelve beams or more

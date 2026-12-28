@@ -6,7 +6,7 @@ import { Euler, Quaternion } from 'three';
 import { foil, grille, lay, lerp } from '../shipkit/armourparts.js';
 import { beam } from '../shipkit/growparts.js';
 import { part } from '../parts.js';
-import { EYE, GUNS, HORN_AT, JOINTS, PORTS, REST, SIDES, SPAN, TAIL, UNIT, WINGTIP, WING_AT, sideName, wingAt } from './devilfishrig.js';
+import { EYE, GUNS, HORN_AT, JOINTS, STUDS, PORTS, REST, SIDES, SPAN, TAIL, UNIT, WINGTIP, WING_AT, sideName, wingAt } from './devilfishrig.js';
 
 const clamp01 = (v) => Math.min(1, Math.max(0, v)), world = (p) => p.map((v) => v * UNIT), onSide = (s, [x, y, z]) => [s * x, y, z];
 /** A smooth lens: a hull with no corner between its back and its belly but the edge itself (station 4). */
@@ -61,7 +61,7 @@ function drawBody(k, rig) {
   k.box([2.9, 1.05, 1.5], [0, 0.02, -8.9], { paint: 'dark' });
   k.box([2.35, 0.62, 0.2], [0, 0.02, -9.66], { paint: 'fire' });
   for (let i = -2; i <= 2; i++) k.box([0.16, 0.8, 0.5], [i * 0.5, 0.02, -9.7], { paint: 'metal', both: false });
-  // The red keel over its back, the watch slit at the front of it; a red line under its belly.
+  // The plum keel over its back, the watch slit at the front of it; a plum line under its belly.
   k.hull([[-7.2, 0.12, 0.05, 0.3, 0, 1.2], [-4.6, 0.56, 0.5, 0.5, 0, 1.95], [-0.5, 0.74, 0.8, 0.6, 0, 2.4], [4.5, 0.5, 0.6, 0.6, 0, 2.15], [9.4, 0.16, 0.12, 0.4, 0, 1.0]], { section: 'fold', smooth: true, steps: 4, paint: 'accent' });
   k.box([0.98, 0.16, 0.7], [0, 2.2, -4.55], { paint: 'glass', nose: [0.7, 1] });
   for (const z of [-2.6, -1.2, 0.2, 1.6]) k.box([1.5, 0.26, 0.34], [0, 2.66 - Math.abs(z) * 0.03, z], { paint: 'dark' });
@@ -89,7 +89,7 @@ function stump(k, rig, name, [x, y, z], [w, h], way) {
 // ---- its horns: [z, half width, up, down, x, y], the right one ----
 const HORN = [[-5.0, 1.0, 0.75, 0.7, 2.5, 0.05], [-6.4, 1.18, 0.85, 0.75, 2.72, 0.06], [-8.4, 1.1, 0.78, 0.66, 3.05, 0.08], [-10.0, 0.98, 0.68, 0.58, 3.25, 0.1], [-11.4, 0.88, 0.6, 0.5, 3.34, 0.12], [-13.4, 0.72, 0.48, 0.4, 3.28, 0.12], [-15.6, 0.5, 0.34, 0.28, 3.0, 0.1], [-17.4, 0.28, 0.2, 0.17, 2.62, 0.06], [-18.8, 0.04, 0.04, 0.04, 2.22, 0.02]];
 const alongHorn = (a, b) => HORN.filter(([z]) => z <= a && z >= b).toReversed();
-/** Armour round a horn from `a` back to `b`: one plate over its top and outer side, one under; its inner side is red. */
+/** Armour round a horn from `a` back to `b`: one plate over its top and outer side, one under; its inner side is plum. */
 const cased = (k, at, a, b, up = 0) => {
   lay(k, at, [[a, -2.5], [b, -2.5], [b, 4.0], [a, 4.0]], { sink: 0.1, cut: 0.02, nu: 9, nv: 7, rise: 0.08 + up });
   lay(k, at, [[a, 4.25], [b, 4.25], [b, 6.95], [a, 6.95]], { sink: 0.1, cut: 0.02, nu: 9, nv: 3, rise: 0.06 + up });
@@ -97,9 +97,12 @@ const cased = (k, at, a, b, up = 0) => {
 };
 /** A horn, its two lengths, its long gun let into the inner side of the outer one, and the edge there that lights. */
 function horn(k, rig, side) {
+  /** Its lamps on joint `on`, each a stud in its inner side: as it shuts, each joins the other horn's across the gap. */
+  const lamps = (on) => rig.act(`edge ${side}`, { when: 'always' }, () => { for (const { on: rides, at: [x, y, z] } of STUDS) if (rides === on) k.box([0.16, 0.2, 0.5], [x, y, z], { paint: 'lamp', both: false }); });
   const upper = () => {
     const { at } = k.hull([[-11.1, 0.9, 0.61, 0.51, 3.33, 0.12], ...alongHorn(-5, -10.2)], FULL);
     cased(k, at, -11.05, -6.6, 0.09); // (laps over the next one)
+    lamps('horn');
     k.move(HORN_AT[1], poseOf(`fore ${side}`), fore, { name: `fore ${side}` });
   };
   const fore = () => {
@@ -107,10 +110,8 @@ function horn(k, rig, side) {
     cased(k, at, -18.3, -10.85);
     beam(k, [[2.5, 0.08, -11.8], [2.52, 0.08, -13.6], [2.56, 0.07, -15.4], [2.42, 0.04, -16.6]], [[0.4, 0.4], [0.36, 0.36], [0.26, 0.26], [0.22, 0.22]], { n: 8, paint: 'metal' });
     k.rod([2.52, 0.05, -16.0], [2.41, 0.04, -16.8], 0.24, { r1: 0.26, seg: 10, paint: 'dark' });
-    rig.act(`edge ${side}`, { when: 'always' }, () => {
-      k.rod([2.413, 0.04, -16.78], [2.4, 0.04, -16.88], 0.17, { seg: 10, paint: 'lamp' });
-      for (let i = 0; i < 5; i++) { const z = -11.9 - 0.85 * i; k.box([0.1, 0.1, 0.55], [2.3 + 0.015 * i, 0.08, z], { paint: 'lamp', both: false }); }
-    });
+    rig.act(`edge ${side}`, { when: 'always' }, () => k.rod([2.413, 0.04, -16.78], [2.4, 0.04, -16.88], 0.17, { seg: 10, paint: 'lamp' }));
+    lamps('fore');
   };
   k.move(HORN_AT[0], poseOf(`horn ${side}`), upper, { name: `horn ${side}` });
 }
@@ -129,7 +130,7 @@ function feather(k, x, w, up, paint) {
 function panel(k, rig, side, n, keys, plates, feathers) {
   const face = foil(k, keys, UP, LOW, 'dark'), up = face(1), low = face(-1), [a, b] = [keys[0][0], keys.at(-1)[0]];
   for (const [corners, o] of plates) lay(k, up, corners, { nu: 6, nv: 4, rise: 0.16, sink: 0.06, cut: 0.02, ...o });
-  lay(k, low, area(a + 0.3, b - 0.15, 0.05, 0.93), { nu: 6, nv: 4, rise: 0.12, sink: 0.05, cut: 0.02 });
+  lay(k, low, area(a + 0.3, b - 0.15, 0.05, 0.93), { nu: 6, nv: 4, rise: 0.12, sink: 0.05, cut: 0.02, ...(n < 2 && { paint: 'patch' }) });
   for (let i = 0; i < feathers; i++) feather(k, lerp(a + 0.1, b - 0.3, (i + 0.5) / feathers), ((b - a - 0.4) / feathers) * (n < 2 ? 0.64 : 0.68 - 0.05 * i), up, i % 2 ? 'mark' : 'accent');
   if (n < 2) for (const f of [0.3, 0.66]) grille(k, (z, s, off) => up(s, z, off), 0.62, a + (b - a) * f, 0.1, 0.21, 1.1);
   // Its guns: a barrel in a hood at the front edge, its mouth lit.
@@ -157,12 +158,12 @@ function panel(k, rig, side, n, keys, plates, feathers) {
 /** A whole wing, as the right one is. */
 function wing(k, rig, side) {
   const inner = () => {
-    panel(k, rig, side, 0, SPAN.slice(0, 3), [[area(4.0, 9.75, 0.03, 0.4), { rise: 0.26 }], [area(4.6, 9.75, 0.43, 0.97), { rise: 0.18 }]], 6);
+    panel(k, rig, side, 0, SPAN.slice(0, 3), [[area(4.0, 9.75, 0.03, 0.4), { rise: 0.26 }], [area(4.6, 9.75, 0.43, 0.97), { rise: 0.18, paint: 'patch' }]], 6);
     stump(k, rig, `wing ${side}`, [10, 0.35, 0.2], [2.4, 0.5], [1, 0, 0]);
     k.move(WING_AT[1], poseOf(`mid ${side}`), mid, { name: `mid ${side}` });
   };
   const mid = () => {
-    panel(k, rig, side, 1, SPAN.slice(2, 5), [[area(10.35, 14.95, 0.03, 0.4), { rise: 0.18 }], [area(10.35, 14.95, 0.43, 0.97), { rise: 0.13 }]], 5);
+    panel(k, rig, side, 1, SPAN.slice(2, 5), [[area(10.35, 14.95, 0.03, 0.4), { rise: 0.18 }], [area(10.35, 14.95, 0.43, 0.97), { rise: 0.13, paint: 'patch' }]], 5);
     k.move(WING_AT[2], poseOf(`tip ${side}`), tip, { name: `tip ${side}` });
   };
   const tip = () => panel(k, rig, side, 2, SPAN.slice(4), [[area(15.55, 18.2, 0.03, 0.96), { rise: 0.12, sink: 0.03 }], [area(18.35, 20.3, 0.05, 0.9), { rise: 0.08, sink: 0.02, paint: 'accent' }]], 5);
@@ -274,8 +275,8 @@ export const DEVILFISH = freeze({
   id: 'devilfish', name: 'Devilfish', unit: UNIT, length: 500, fittings: FITTINGS, scars: SCARS, pieces: BREAKS.length, pieceOf, draw, flies: true, splays: true, rest: { ...REST },
   travel: { horns: [0, 1], bend: [-1, 1], lift: [-0.8, 1], cock: [0, 1], spread: [0, 1], cup: [0, 1] }, // for the drawing check (scripts/studio/check.js)
   stateOf: ({ horns, bend, lift, cock, spread, cup }) => ({ ...REST, open: horns, bend, lift, cock, spread, cup }),
-  look: { // bone plates over dark flesh, and red only where it cuts: nobody's colours but the Bloom's
-    paints: { body: 0xeee4cc, accent: 0xb84a3e, patch: 0xcfc3a8, mark: 0x9c3f36, dark: 0x3f3a3c, metal: 0x8c8c86, glass: 0x140d08, soot: 0x0c0a0a, fire: 0xffb050, lamp: 0xffa040, flesh: 0x74323c, vein: 0xffa040, heat: 0xffa040 },
-    fill: 0.62, window: 0.5, lamp: 2.4, grain: 2, edges: 0.25, flame: { color: 0xffa040, long: 70, radius: 16, burn: 0.5 },
+  look: { // the Bloom's: bone plates, plum on its wings' rear halves, its feathers and its fins, and green light
+    paints: { body: 0xa89c82, accent: 0x86305f, patch: 0x5e4056, mark: 0x562442, dark: 0x3a2238, metal: 0x8c7f66, glass: 0x0a1118, soot: 0x0c0a0a, fire: 0x9cf040, lamp: 0xb6f258, flesh: 0x7a3158, vein: 0xb6f258, heat: 0xb6f258 },
+    fill: 0.8, window: 0.5, lamp: 2.2, lines: 0.3, grain: 2, edges: 1, worn: 0.8, flame: { color: 0x8fe060, long: 70, radius: 16, burn: 0.5 },
   },
 });

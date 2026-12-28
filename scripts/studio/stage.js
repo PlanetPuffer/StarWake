@@ -62,6 +62,7 @@ function build(model) {
     let hurt = new Set(), pieces = null;
     const object = new THREE.Group().add(ship.object);
     // A number under a fitting's own name opens it alone, one under `heat <name>` lights it; what is in the list `gone` is shot off, its wound burning.
+    // `dress(ship, state)` is the design's own last touch: how a body that bends stands (`ship.flying`), or a finish tried on its material before the game has it.
     const set = (state = {}) => {
       if (pieces && !(state.broken > 0)) { // whole again: a ship come apart does not mend, so another
         ship.dispose();
@@ -75,6 +76,7 @@ function build(model) {
       for (const [name, f] of Object.entries(ship.fittings)) Object.assign(f, { open: state[name] ?? open, heat: state[`heat ${name}`] ?? heat, yaw: turretYaw, pitch: turretPitch, gone: gone === true || Boolean(gone?.includes?.(name)) || (Boolean(pieces) && name in breaks) });
       for (const name of lost) if (!hurt.has(name)) ship.hurt(name);
       hurt = lost;
+      model.dress?.(ship, state);
       ship.pose();
       if (!(state.broken > 0)) return;
       // Come apart these seconds ago, each piece drifting as `model.drift` says ({ way, spin }, units and radians a second).

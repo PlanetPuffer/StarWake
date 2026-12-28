@@ -80,18 +80,18 @@ export function flyRay(ship, dt) {
 }
 
 const leg = (fly, name) => { fly.leg = name; fly.t = 0; };
-/** It wants to go along `way` (any length) at `pace` over what flight `q` flies. */
-export function go(fly, way, pace, q) {
+/** It wants to go along `way` (any length) at `pace` over what flight `q` flies, `most` in all. */
+export function go(fly, way, pace, q, most = PACE.most) {
   _way.copy(way).normalize().multiplyScalar(pace).add(q.velocity);
-  fly.pace = clamp(_way.length(), PACE.least, PACE.most);
+  fly.pace = clamp(_way.length(), PACE.least, most);
   fly.way.copy(_way).normalize();
 }
 
 /** Round flight `q`, `r` out and level with it, at `pace` over it, on the side it goes: how far round it went this step (radians). */
-export function circle(ship, q, r, pace, dt) {
+export function circle(ship, q, r, pace, dt, most) {
   const f = ship.flight, { fly } = ship.ai, off = _to.copy(f.position).sub(q.position), d = Math.max(Math.hypot(off.x, off.z), 1);
   const x = off.x / d, z = off.z / d, inward = clamp((d - r) / 90, -1.2, 1.2);
-  go(fly, _off.set(-z * fly.side - x * inward, clamp(-off.y / 160, -0.5, 0.5), x * fly.side - z * inward), pace, q);
+  go(fly, _off.set(-z * fly.side - x * inward, clamp(-off.y / 160, -0.5, 0.5), x * fly.side - z * inward), pace, q, most);
   _was.copy(f.velocity).sub(q.velocity);
   return (Math.abs(_was.x * -z + _was.z * x) / d) * dt;
 }
