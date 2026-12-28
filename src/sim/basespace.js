@@ -1,0 +1,222 @@
+// An attack on your base fought in space, over the planet (the home-planet design's §4 "In space"). The attacking navy's dropships cross to
+// the way down in twos behind its raiders, and a cruiser of theirs holds off to a side and fires on the base; the base's own ships come up
+// to you. Each dropship that gets down and each shot that lands breaks one thing, and a shot takes an eighth of the tower besides. Won when
+// the dropships are settled and the cruiser and the raiders destroyed; lost as the tower goes. It answers what basefight.js does, so the
+// world, the run and the HUD ask one kind of thing of both. Nothing of the ground is here: the world flies and pays.
+import { Matrix4, Quaternion, Vector3 } from 'three';
+import { createRng } from '../core/rng.js';
+import { CAIRN_WAY, fromBase, homePlan } from '../gen/homesystem.js';
+import { ATMOSPHERE_SHELL } from '../gen/scene.js';
+import { CRUISER_OF } from '../gen/cruiserplan.js';
+import { BEACON_SHIPS, breakAt, fall, levelLeft, onDuty } from './base.js';
+import { SIZES, breaks, drawBroken, drops, forceAt, guardOf, postLost, wavesOf } from './baseattack.js';
+import { FALLING, FLIERS_MOST, RAIDS, createTelling } from './basefight.js';
+import { createShipsUp } from './baseshipsup.js';
+import { createFlierLots } from './groundfliers.js';
+import { fitOut, shieldFails } from './lander.js';
+import { roleMix } from './run.js';
+import { createWaves } from './waves.js';
+
+const OUT = new Vector3(...CAIRN_WAY).negate();                     // the way up from the base, in the space over it
+const RADIUS = 2000;                                                // the planet's, as the take-off has it (takeoff.js BELOW)
+/** Where things are, the way down being the middle of the sector: `middle`, the planet's own. */
+export const OVER = Object.freeze({ middle: Object.freeze(OUT.clone().multiplyScalar(-(RADIUS * ATMOSPHERE_SHELL + 60)).toArray()), radius: RADIUS });
+const at = (up) => new Vector3(...OVER.middle).addScaledVector(OUT, RADIUS + up);
+/** Cairn on the ground below, and where a dropship is through: in the planet's air. */
+export const CAIRN = Object.freeze(at(4)), THROUGH = Object.freeze(at(120));
+/** The base's giant stands out from Cairn that way, level: they come from within `spread` radians of it, so that its light is behind them. */
+const GIANT = (() => { const g = new Vector3(...fromBase([-0.16, 0.098, -0.98], OVER.middle)); return g.addScaledVector(OUT, -g.dot(OUT)).normalize(); })();
+const COMES = Object.freeze({ spread: 0.7, far: 1800, high: 0.24 }); // units a dropship crosses to the way down; and how steeply it comes down to it (radians)
+/** You come out here: this far back from the way down and over it, Cairn below before you and they beyond it. */
+const YOU = Object.freeze({ back: 620, over: 90 });
+const ROCKS = 750;                  // units round the way down and the lanes to it with no rocks in them
+const PAIR = 70;                    // units between two that cross side by side
+const PACE = 42;                    // u/s: a dropship's own speed
+const CLEAR = 460;                  // units: one with nothing left to land circles this far out from the way down
+/** s, by size: how long a wave lasts and the breath after it, as a ground attack's (waves.js); between the two of a pair; between two groups of raiders. */
+export const SPACE_PACE = Object.freeze({
+  raid: { lasts: 40, breath: 20, next: 2, fliers: [15, 20] }, assault: { lasts: 45, breath: 30, next: 2, fliers: [18, 25] }, siege: { lasts: 42, breath: 28, next: 2, fliers: [15, 22] },
+});
+const FIRST = 16, FLIERS_FIRST = 4; // s: the first dropships after you arrive, the first raiders before them
+/** What a shot of the base's ships does to a dropship of theirs up here, and to the cruiser, of a wingman's of its level. */
+export const SHIP_ON_DROPSHIP = 0.1, SHIP_ON_CRUISER = 1;
+/** The cruiser: it comes at `at` s, holds `off` from the way down, `round` radians to a side of their way and `high` over level, having come in from `from` further out at `pace` u/s; its first shot `first` s after it is here, and how many shots fell the tower. */
+export const CRUISER = Object.freeze({ at: 60, off: 900, round: 0.75, high: 0.42, from: 620, pace: 24, first: 30, shots: 8, worth: 2, hull: Object.freeze({ assault: 1, siege: 1.5 }) });
+/** The base's ships come up to you so long after you (s). */
+export const RISE_AT = 5;
+const BEACON_AT = 0.5;
+const _way = new Vector3(), _at = new Vector3(), _q = new Quaternion(), _m = new Matrix4();
+
+/** The plan of a sector `plan` with the space over Cairn in place of its bodies, its rocks well clear of the fight. */
+export function overCairn(plan) {
+  const home = homePlan(plan, OVER.middle, OVER.radius), mid = new Vector3(...OVER.middle);
+  return { ...home, descent: 0, clouds: [], fog: null, wrecks: [], satellites: [], asteroids: plan.asteroids.filter(({ pos, radius }) => _at.fromArray(pos).length() - radius > ROCKS && _at.distanceTo(mid) - radius > OVER.radius * ATMOSPHERE_SHELL + 120) };
+}
+
+/** Which way they come from, for the attack from `seed`: a level way out from Cairn. */
+const sideOf = (seed) => GIANT.clone().applyAxisAngle(OUT, createRng(seed).fork('comes from').range(-COMES.spread, COMES.spread));
+/** Where you come out over it, facing them with Cairn below: `{ pos, quaternion }`. */
+export function spaceStart(seed) {
+  const way = sideOf(seed), pos = way.clone().multiplyScalar(-YOU.back).addScaledVector(OUT, YOU.over);
+  return { pos, quaternion: new Quaternion().setFromRotationMatrix(_m.lookAt(pos, way.clone().multiplyScalar(500).addScaledVector(OUT, -60), OUT)) };
+}
+
+/**
+ * The attack of `size` by navy `by` on `base` at `sector`, in space. `world`: `{ sim, emit, dropship(at, facing), fly(role, count, { from, to }), ship(spec, at, to, stands)
+ * (one of the base's own), cruiser(design, errand, hull) (one of theirs with an errand of its own: cruiserwave.js), strikes(c) (its shot meets whoever is in its lane) }`.
+ */
+export function createBaseSpace(world, { seed, sector, by, base, size = 'assault', posts: goes = null, quiet = false }) {
+  const { sim, emit } = world, rng = createRng(seed).fork('base space'), broken = [], landings = [], as = SIZES[size], pace = SPACE_PACE[size];
+  const way = sideOf(seed), across = new Vector3().crossVectors(OUT, way), total = drops(sector, size), list = wavesOf(sector, size), force = forceAt(sector, size);
+  const mix = roleMix(sector, null, 1, { [by]: 1 }), due = as.light ? 0 : CRUISER.worth, breaking = rng.fork('what breaks');
+  const ships = createShipsUp(world, { rng: rng.fork('base ships'), base, broken, out: OUT, home: CAIRN, over: at(330), way });
+  let over = null, falling = 0, hits = 0, cruiser = null, called = false;
+  const hitsLeft = () => Math.max(0, 1 - hits / CRUISER.shots);
+  const telling = createTelling({ emit, base, broken, towerShare: hitsLeft });
+
+  /** One thing of the base's breaks: what stands outside the likelier, never the tower, nor a ship. */
+  function breakOne() {
+    broken.push(...drawBroken(broken.reduce(breakAt, base), 1, breaking, []));
+  }
+
+  // ---------- the dropships ----------
+  /** A dropship of theirs is made out on its lane, beside the one before it of its pair. */
+  function send() {
+    const pair = landings.length % 2 ? 1 : -1, low = COMES.high * rng.range(0.8, 1.2), bend = rng.range(-0.12, 0.12);
+    const from = way.clone().applyAxisAngle(OUT, bend).multiplyScalar(COMES.far * Math.cos(low)).addScaledVector(OUT, COMES.far * Math.sin(low)).addScaledVector(across, pair * PAIR);
+    const to = THROUGH.clone().addScaledVector(across, pair * PAIR * 0.4), facing = new Quaternion().setFromRotationMatrix(_m.lookAt(from, to, OUT));
+    const k = { from, to, facing, long: from.distanceTo(to), gone: 0, phase: 'crosses', out: false, ship: world.dropship(from, facing), lost: 0 };
+    fitOut(k.ship, by, []);
+    k.ship.landing = true; // held on its lane by `cross`, not its own flight (see the world's anchored)
+    landings.push(k);
+    emit({ type: 'dropship', id: k.ship.id, pos: from.clone() });
+  }
+  /** Dropship `k` over `dt`: on down its lane, slower with an engine shot off, held while it is stunned; through, it is gone, and one thing of the base's with it. */
+  function cross(k, dt) {
+    const e = k.ship, f = e.flight;
+    if (shieldFails(e)) emit({ type: 'landerShield', id: e.id, pos: f.position.clone() });
+    if (k.phase !== 'crosses') return;
+    k.gone += e.stun > 0 ? 0 : dt * PACE * e.lander.pace;
+    _at.copy(k.from).lerp(k.to, Math.min(1, k.gone / k.long));
+    f.velocity.copy(_at).sub(f.position).divideScalar(dt);
+    f.position.copy(_at);
+    f.quaternion.copy(k.facing).multiply(e.lander.hangs.slerp(e.lander.hang, 1 - Math.exp(-3 * dt)));
+    f.spin.set(0, 0, 0);
+    if (k.gone < k.long) return;
+    k.phase = 'past';
+    k.out = true;
+    e.alive = false;
+    emit({ type: 'dropshipPast', id: e.id, pos: f.position.clone() });
+    emit({ type: 'despawn', id: e.id });
+    breakOne();
+  }
+
+  // ---------- the cruiser ----------
+  /** What the cruiser does here (see cruiserwave.js `errand`): it comes in to its place and holds it, its gun on Cairn; a shot every so often. */
+  const post = way.clone().applyAxisAngle(OUT, CRUISER.round * (rng.chance(0.5) ? 1 : -1)).multiplyScalar(Math.cos(CRUISER.high)).addScaledVector(OUT, Math.sin(CRUISER.high));
+  const errand = {
+    from: post.clone().multiplyScalar(CRUISER.off + CRUISER.from), first: CRUISER.first, up: OUT, mark: { id: -1, flight: { position: CAIRN } },
+    /** Its place, which it makes for. */
+    place: post.clone().multiplyScalar(CRUISER.off), pace: CRUISER.pace,
+    /** A shot of its has come down on Cairn. */
+    landed(c) {
+      if (over) return;
+      hits++;
+      breakOne();
+      emit({ type: 'baseStruck', from: c.id, design: c.design, pos: CAIRN.clone(), left: CRUISER.shots - hits });
+      if (hits < CRUISER.shots) return;
+      over = 'fell';
+      falling = FALLING;
+      emit({ type: 'towerDown', by, pos: CAIRN.clone() });
+    },
+  };
+  const cruiserDue = () => due > 0 && !cruiser;
+  /** The cruiser is still to come, or fights on. */
+  const cruiserLeft = () => cruiserDue() || Boolean(cruiser?.alive);
+
+  // ---------- who comes when ----------
+  const waves = createWaves(list, { first: FIRST, lasts: pace.lasts, breath: [pace.breath, pace.breath] }, rng, {
+    send, told(w) { emit({ type: 'waveNext', n: w + 1, from: null }); },
+  });
+  const lots = createFlierLots({
+    sim, rng, mix, most: FLIERS_MOST, first: FLIERS_FIRST, every: pace.fliers, lob: null, raid: { ...RAIDS, load: 0 }, // (none of them goes for the base itself)
+    fly: (role, count) => world.fly(role, count, { from: way.clone().multiplyScalar(rng.range(900, 1150)).addScaledVector(OUT, rng.range(120, 420)).addScaledVector(across, rng.range(-350, 350)), to: sim.player.flight.position }),
+  }), { fliers } = lots;
+  const up = () => landings.reduce((n, k) => n + k.ship.alive, 0);
+
+  /** The Beacon, while it stands, brings its ships as the tower falls under half, once. */
+  function beacon() {
+    if (called || over || hitsLeft() >= BEACON_AT) return;
+    called = true;
+    const n = BEACON_SHIPS[levelLeft(base, 'beacon', broken)];
+    if (n > 0) ships.call(n);
+  }
+
+  return {
+    base, landings, fliers, ships, broken, by, inSpace: true, vehicles: [], solid: [],
+    /** The outposts' marks (see baseposts.js): none is gone for up here. */
+    posts: { marks: [], burst() {} },
+    brings: [...mix.map(([role]) => ({ role })), { role: 'lander' }],
+    /** Which cruiser is still to come, its design, for it to be made ready ahead; and the one that is here. */
+    get cruiserDue() { return cruiserDue() ? CRUISER_OF[by] : null; },
+    get cruiser() { return cruiser; },
+    /** Which way they come from. */
+    way,
+    dropsLeft: () => waves.left + up(),
+    towerShare: hitsLeft,
+    get wave() { return waves.wave; },
+    get breath() { return waves.breath; },
+    /** 'won', 'fell' as the tower goes, or null. */
+    get over() { return over; },
+    get down() { return over === 'fell' ? 1 - falling / FALLING : 0; },
+    holds: (ship) => ship.ofBase,
+    mark(ship) { ship.spottedAt = sim.time; },
+    takes: (ship, source) => (!ships.has(source) ? 1 : ship.ofLanding ? SHIP_ON_DROPSHIP : ship === cruiser || ship.mount?.host === cruiser ? SHIP_ON_CRUISER : 1),
+    /** The share of what the attack pays for its force that destroying `ship` pays: a dropship's, or a part of the cruiser's that counts. */
+    worth(ship) {
+      if (landings.some((k) => k.ship === ship && !k.lost)) return 1 / (total + due);
+      return cruiser?.vital.includes(ship) ? due / cruiser.vital.length / (total + due) : 0;
+    },
+    fell() {},
+    /** Dropship `ship`'s deck is shot off it, and all it brought: it has nothing to land, and turns to fight. */
+    spill(ship) {
+      const k = landings.find((l) => l.ship === ship);
+      if (k.phase !== 'crosses') return 0;
+      Object.assign(k, { phase: 'free', out: true, lost: 1 });
+      ship.landing = false;
+      ship.flight.throttle = 1;
+      ship.bound = way.clone().multiplyScalar(CLEAR).addScaledVector(OUT, CLEAR * 0.6);
+      return 1 / (total + due);
+    },
+    /** As basefight.js's: with it undecided the tower falls if under half its hull, and what is left of them breaks what it would alone, the cruiser as two dropships. */
+    settle() {
+      const now = broken.reduce(breakAt, base), duty = onDuty(base);
+      if (over === 'fell' || (over === null && hitsLeft() < 0.5)) return { by, fell: true, broken: broken.length, base: fall(now, by, duty) };
+      if (over === 'won' || quiet) return { by, fell: false, broken: broken.length, base: now };
+      const left = waves.left + landings.filter((k) => k.phase === 'crosses' && k.ship.alive).length + (cruiserLeft() ? due : 0);
+      const alone = Math.min(breaks((force * left) / (total + due), guardOf(now, duty)), breaks(force, guardOf(base)));
+      const more = drawBroken(now, alone, createRng(seed).fork('base left'), duty, null);
+      return { by, fell: false, broken: broken.length + more.length, base: more.reduce(breakAt, now) };
+    },
+    step(dt) {
+      if (falling > 0 && (falling = Math.max(0, falling - dt)) === 0) emit({ type: 'baseFell', by });
+      ships.step(dt, over !== null);
+      telling(over !== null);
+      if (quiet) return;
+      beacon();
+      lots.step(dt);
+      for (const k of landings) if (k.ship.alive) cross(k, dt);
+      if (over) return;
+      if (cruiserDue() && sim.time >= CRUISER.at) cruiser = world.cruiser(CRUISER_OF[by], errand, CRUISER.hull[size]);
+      waves.step(dt, up(), () => true);
+      const more = !waves.spent || landings.some((k) => k.phase === 'crosses' && k.ship.alive) || cruiserLeft();
+      if (!more && up() === 0 && fliers.length === 0) {
+        over = 'won';
+        return;
+      }
+      if (!more) return; // (nobody else comes: those that are here are the last of them)
+      if (waves.breath && !as.always && !cruiser?.alive) lots.hold(waves.next);
+      else lots.next(dt);
+    },
+  };
+}

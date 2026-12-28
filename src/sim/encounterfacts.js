@@ -438,6 +438,7 @@ const ENTRIES = {
   coolant: { name: 'Coolant line', description: "One of the two lines that cool the Bastion's forge, on the walls of its canyon. Both cut, only the canyon's fire control is left to break." },
   lampgun: { name: 'Lamp gun', description: "One of the Vigil's six. In a fleet battle it burns down missiles, one every three seconds; where the Vigil leads a wave it covers a ship of it, or burns you or a squadmate if it has none to cover, and never touches your missiles. With all six broken the ship breaks up." },
   breech: { name: 'Breech', description: "The Bombard's: it opens and glows for six seconds before each shot. Hurt it then and the shot is spoiled; break it and the gun is silent." },
+  keellens: { name: 'Keel lens', description: 'The long lens a Vigil brings against a base. It gathers light, then burns down at it.' },
   recoilram: { name: 'Recoil ram', description: "One of the two that run the Bombard's great gun out again. Each broken makes its shots slower to come." },
   hornpeak: { name: 'Peak', description: "The end of one of the Crescent's horns, where its beam leaves it as it charges. Broken, that horn has no beam." },
   sterndrive: { name: 'Engine', description: 'One of the two engines of the Crescent that can be shot off. Each one gone, it goes and charges slower.' },

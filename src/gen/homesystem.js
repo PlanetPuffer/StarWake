@@ -48,3 +48,14 @@ export function fromBase([x, y, z], below) {
   const [a, b, c] = unit(below.map((v) => -v)), k = 1 / (1 + b); // up there, and the shortest turn that brings +y to it
   return [x * (1 - a * a * k) + y * a - z * a * c * k, y * b - x * a - z * c, z * (1 - c * c * k) + y * c - x * a * c * k];
 }
+
+/** The way from the base down to Cairn's middle, in the space over it: as you come out of its clouds, below and before you. */
+export const CAIRN_WAY = Object.freeze(unit([-700, -2250, -1300]));
+const STAR_FAR = 16000, STAR_NEAR = Math.hypot(6000, 2300, 2600); // how far off the star is drawn there, as wide as at STAR_NEAR: well past the giant, so both planets show the same light
+/** A sector's `plan` (scene.js) with the system Cairn lies in for its bodies: Cairn at `below`, `radius` wide, the giant that goes round with it, and the sun where it stands at `hour`. */
+export function homePlan(plan, below, radius, hour = 12) {
+  const { cairn, giant, star } = HOME, seen = (way, far) => fromBase(way, below).map((v) => v * far);
+  const planet = { ...cairn, pos: [...below], radius, rings: null, moon: false, ground: null };
+  const ringed = { type: 'gas', pos: seen(giant.way, giant.far), radius: giant.far * Math.sin(giant.size), colors: giant.colors, axis: fromBase(RINGS, below), rings: true, moon: false, ground: null };
+  return { ...plan, planets: [planet, ringed], star: { ...plan.star, pos: seen(sunAt(hour), STAR_FAR), radius: (plan.star.radius * STAR_FAR) / STAR_NEAR, color: star.color } };
+}

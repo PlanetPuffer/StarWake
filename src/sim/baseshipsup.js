@@ -1,0 +1,136 @@
+// The base's own ships in a fight in space over it (the home-planet design's §4 "In space"): up to eight rise from the planet in one group a
+// few seconds after you come out over it, and pass you on their way to the fight; as one falls or goes down hurt the next that waits comes
+// up. One at RETREAT_AT of its hull dives home, is gone once in the planet's air, and comes up again mended after REPAIR_TIME. Who they
+// are, how tough and how they fight: baseships.js, whose roster over the ground is another way home. The outposts' ships keep by their hills.
+import { Matrix4, Quaternion, Vector3 } from 'three';
+import { MEDICAL, levelLeft } from './base.js';
+import { UP_MOST, beaconSpec, onLine, ownSpec, STRIP_HOST } from './baseships.js';
+import { REPAIR_TIME, RETREAT_AT } from './capitalraid.js';
+
+const FIRST = 5;                // s after you arrive that the first of them rise
+const RISE = Object.freeze({ takes: 9, alone: 6, speed: 95, off: 85, apart: 34 }); // s the group takes up to you and past, and one alone to over the way down; how fast they are then; how far to a side of you they pass, and from each other
+const NEXT = 1.5;               // s between two that come up alone
+const DIVE = Object.freeze({ takes: 4, from: 90 }); // s from over the way down till the planet's air has it; how near it comes to that by itself
+const BEAT = Object.freeze({ out: [160, 420], high: [60, 260], there: 70 }); // with nobody to fight they circle the way down so far out and so high over it
+const COME = Object.freeze({ out: 380, high: 240, apart: 38 }); // where the Beacon's come in, round the way down
+const TURN = 3;                 // rad/s at most, on its way
+const UP = new Vector3(0, 1, 0);
+
+/**
+ * `world`: as createBaseShips's; `out`: the way up from the base; `home`: where it lies; `over`: over the way down, where one hurt makes for; `way`: which way the attack comes from.
+ * It gives what createBaseShips does, but for what stands at a berth.
+ */
+export function createShipsUp({ sim, emit, ship }, { rng, base, broken, out, home, over, way }) {
+  const ships = [], ids = new Set(), side = new Vector3().crossVectors(out, way), _at = new Vector3(), _way = new Vector3(), _q = new Quaternion(), _m = new Matrix4();
+  // One of the base's own: `at` 'waits', 'rises', 'up', 'home' (making for the way down), 'dives', 'mends', 'bay' (shot down, a new hull coming) or 'gone'.
+  const own = onLine(base).map((o) => ({ ...o, at: 'waits', left: 0, again: false, w: null, t: 0, takes: 0, from: new Vector3(), out: new Vector3(), to: new Vector3(), on: new Vector3() }));
+  const turn = [...own];
+  let wait = FIRST, first = true;
+  const bay = () => levelLeft(base, 'medical', broken);
+  /** With nobody to fight: the next place on ship `w`'s round, its `n`th, `some(k)` a draw of its own. */
+  const beat = { there: BEAT.there, next(w, n, some, to) {
+    const p = _at.copy(w.flight.position).sub(over), a = Math.atan2(p.dot(way), p.dot(side)) + (w.beat % 4 < 2 ? 1 : -1) * (0.7 + 1.5 * some(1)), r = BEAT.out[0] + (BEAT.out[1] - BEAT.out[0]) * some(2);
+    to.copy(over).addScaledVector(side, Math.cos(a) * r).addScaledVector(way, Math.sin(a) * r).addScaledVector(out, BEAT.high[0] + (BEAT.high[1] - BEAT.high[0]) * some(3));
+  } };
+
+  function enrol(w, n) {
+    Object.assign(w, { beat: n, home: beat, keeps: null, atCruiser: n % 4 < 2 }); // (every other pair goes for the cruiser first)
+    ids.add(w.id);
+    ships.push(w);
+    return w;
+  }
+  /** `o` leaves the ground, `n`th of the group that passes you, or alone (null) up over the way down. */
+  function send(o, n) {
+    const p = sim.player.flight.position, row = n === null ? 0 : n - 3.5;
+    o.from.copy(home).addScaledVector(side, row * 9).addScaledVector(way, n === null ? 0 : -(n % 2) * 14);
+    o.out.copy(out).multiplyScalar(RISE.speed * 0.4);
+    if (n === null) o.to.copy(over).addScaledVector(side, rng.range(-60, 60));
+    else o.to.copy(p).addScaledVector(side, Math.sign(row) * RISE.off + row * RISE.apart).addScaledVector(out, 18 + 10 * (n % 3)).addScaledVector(way, 60 - 24 * (n % 2));
+    o.on.copy(way).multiplyScalar(RISE.speed);
+    o.w = enrol(ship(ownSpec(o), o.from, _at.copy(o.from).add(out), true), o.n);
+    Object.assign(o, { at: 'rises', t: 0, takes: n === null ? RISE.alone : RISE.takes });
+    o.w.taxi = o;
+  }
+  /** `o` was shot down: a new hull from the Medical bay in a while, once, else it is broken. */
+  function lose(o) {
+    o.w = null;
+    if (!o.again && bay() > 0) Object.assign(o, { at: 'bay', again: true, left: MEDICAL[bay()] });
+    else {
+      o.at = 'gone';
+      broken.push(`ship${o.i}`);
+    }
+  }
+  const flies = (o) => o.w !== null;
+
+  return {
+    ships,
+    has: (id) => ids.has(id),
+    /** Those of the base's own, and what each is at. */
+    own,
+    call(n) {
+      for (let i = 0; i < n; i++) {
+        const at = over.clone().addScaledVector(way, -COME.out).addScaledVector(out, COME.high).addScaledVector(side, (i - (n - 1) / 2) * COME.apart);
+        enrol(ship(beaconSpec(i, rng), at, _at.copy(at).add(way)), 16 + i);
+      }
+      emit({ type: 'baseShips', count: n });
+    },
+    /** `w`, on its way up or down (`w.taxi`), `dt` further along it. */
+    lead(w, dt) {
+      const o = w.taxi, { flight: f } = w;
+      o.t = Math.min(o.takes, o.t + dt);
+      const s = o.t / o.takes, T = o.takes, a = 2 * s ** 3 - 3 * s * s + 1, b = (s ** 3 - 2 * s * s + s) * T, c = 3 * s * s - 2 * s ** 3, d = (s ** 3 - s * s) * T;
+      _at.copy(o.from).multiplyScalar(a).addScaledVector(o.out, b).addScaledVector(o.to, c).addScaledVector(o.on, d);
+      f.velocity.copy(_at).sub(f.position).divideScalar(dt);
+      f.position.copy(_at);
+      if (f.velocity.lengthSq() > 1) f.quaternion.rotateTowards(_q.setFromRotationMatrix(_m.lookAt(_way.set(0, 0, 0), f.velocity, Math.abs(f.velocity.y) > 0.95 * f.velocity.length() ? way : UP)), TURN * dt);
+      f.throttle = 1;
+      if (s < 1) return;
+      w.taxi = null;
+      if (o.at === 'rises') o.at = 'up';
+      else { // the planet's air has it
+        w.alive = false;
+        emit({ type: 'despawn', id: w.id });
+        Object.assign(o, { at: 'mends', left: REPAIR_TIME, w: null });
+      }
+    },
+    step(dt, over_ = false) {
+      let up = 0;
+      for (const o of own) {
+        const { w } = o;
+        if (w && !w.alive) lose(o);
+        if (o.at === 'bay' && bay() === 0) lose(o);
+        if ((o.at === 'mends' || o.at === 'bay') && (o.left -= dt) <= 0) {
+          o.at = 'waits';
+          turn.push(o);
+        }
+        if (o.at === 'up' && w.dmg.hull <= RETREAT_AT * w.dmg.hullMax && !over_) {
+          o.at = 'home';
+          w.dock = { cap: STRIP_HOST, bay: -1, phase: 'approach', leg: 0, point: over.clone() };
+          Object.assign(w.mind, { foe: null, doing: 'escort', think: 0 });
+          emit({ type: 'baseShipHome', id: w.id });
+        }
+        if (o.at === 'home' && w.flight.position.distanceTo(over) < DIVE.from) {
+          o.from.copy(w.flight.position);
+          o.out.copy(w.flight.velocity);
+          o.to.copy(home);
+          o.on.copy(out).multiplyScalar(-RISE.speed);
+          Object.assign(o, { at: 'dives', t: 0, takes: DIVE.takes });
+          w.dock = null;
+          w.taxi = o;
+        }
+        if (flies(o)) up++;
+      }
+      for (let i = ships.length - 1; i >= 0; i--) if (!ships[i].alive) ships.splice(i, 1);
+      if (over_ || (wait -= dt) > 0 || turn.length === 0 || up >= UP_MOST) return;
+      if (first) {
+        first = false;
+        const group = turn.splice(0, UP_MOST);
+        group.forEach((o, n) => send(o, n));
+        emit({ type: 'baseRise', count: group.length, pos: home.clone() });
+        return;
+      }
+      send(turn.shift(), null);
+      wait = NEXT;
+    },
+  };
+}
