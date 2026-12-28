@@ -44,7 +44,6 @@ const SHAPES = {
   bolt: [1, 1, 7],
   pellet: [0.8, 0.8, 4], // the scatter gun's: short, so a spray reads as many small shots
   shell: [3.4, 3.4, 5],  // a Ghost's: big and round, so the gap among them is read
-  dart: [1.5, 1.5, 15],  // the Starwake's, let go from where it hung about you (sim/starwakebreath.js)
   quill: [3.4, 3.4, 13],  // a Devilfish's wings' and tail's: as wide as they hit, so the ways through them are read
   rocket: [2, 2, 7],   // an Arsenal's: short and thick, to be told from a rail's streak
   slug: [1.6, 1.6, 22],  // the rail driver's: a long streak, as fast as it is
@@ -60,7 +59,6 @@ const SHAPES = {
   arc: [1.5, 1.5, 34],       // the Arc caster's: a short, fat spark, gone in a few frames
   ricochet: [2.4, 2.4, 10],  // the Ricochet gun's: a chunky slug, short and round beside the rail driver's
 };
-const EMBER = new THREE.Color(0xff3c14).multiplyScalar(3); // the Starwake's breath: red, never its trail's gold
 const THORN = new THREE.Color(0xc4ff5e).multiplyScalar(2.8); // the Crescent's: its own acid, paler than an enemy's fire
 const QUILL = new THREE.Color(0xb6f258).multiplyScalar(3); // a Devilfish's: the light of its own lamps
 const BARB = new THREE.Color(0xff3a6a).multiplyScalar(3);
@@ -78,7 +76,6 @@ const look = (scale, color) => Object.freeze({
 const LOOKS = {
   bolt: { player: look(SHAPES.bolt, PLAYER_BOLT), enemy: look(SHAPES.bolt, ENEMY_BOLT), wing: look(SHAPES.bolt, WING_BOLT), cover: look(SHAPES.bolt, WING_BOLT) },
   pellet: { player: look(SHAPES.pellet, PLAYER_BOLT), enemy: look(SHAPES.pellet, ENEMY_BOLT), wing: look(SHAPES.pellet, WING_BOLT) },
-  dart: { player: look(SHAPES.dart, PLAYER_BOLT), enemy: look(SHAPES.dart, EMBER), wing: look(SHAPES.dart, WING_BOLT) },
   quill: { player: look(SHAPES.quill, QUILL), enemy: look(SHAPES.quill, QUILL), wing: look(SHAPES.quill, QUILL) },
   rocket: { player: look(SHAPES.rocket, ENEMY_BOLT), enemy: look(SHAPES.rocket, ENEMY_BOLT), wing: look(SHAPES.rocket, ENEMY_BOLT) },
   shell: { player: look(SHAPES.shell, ENEMY_BOLT), enemy: look(SHAPES.shell, ENEMY_BOLT), wing: look(SHAPES.shell, ENEMY_BOLT) },
@@ -863,6 +860,7 @@ export function createEffects(scene) {
       projectiles.forEachActive((b) => {
         if (n >= MAX_BOLTS) return;
         if (b.kind === 'beamlet' && b.owner === 'player' && !b.turned) return; // your carbine's tick: its beam is drawn (carbinebeam.js)
+        if (b.kind === 'dart') return; // the Starwake's breath: starwakeroad.js's, thin where it passes your eye
         bd.copy(b.vel).normalize();
         bq.setFromUnitVectors(zAxis, bd);
         const shape = b.violet ? violetShape(b.kind) : boltShape(b.kind, b.owner);

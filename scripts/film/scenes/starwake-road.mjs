@@ -1,6 +1,6 @@
 // The end of the road, the last duel's second half (src/sim/starwakerounds.js), from the seat: its five breaths, and its constellation's ends. For a change to how it fights there or shows it.
 import { seedFor } from '../../../src/gen/scene.js';
-import { f, inShip, nose, sector, sim, slow, steer, sw, v } from '../kit.js';
+import { f, inShip, nose, point, sector, sim, slow, steer, sw, v } from '../kit.js';
 
 const KIT = { primary: 'pulse', secondaries: ['seeker'], modules: [], side: 'compact' };
 let foe, road, way = null, broke = -9;
@@ -84,16 +84,18 @@ const loose = () => { const { stars } = road, n = stars.busy ? stars.stars.filte
 function duelIt() {
   hush();
   const { twin } = road, to = twin?.alive ? twin : foe, { target, lead, hasLead } = sim.player, at = target === to && hasLead ? lead : to.flight.position;
-  steer(at, 0.12);
-  f.throttle = 0.7;
-  sw.input.fire = Boolean(twin?.alive) && at.clone().sub(f.position).angleTo(nose()) < 0.14;
-  if (twin?.alive && sim.time - fell > 4.6) Object.assign(twin.dmg, { shield: 0, regenTimer: 9, hull: Math.min(twin.dmg.hull, 2) });
+  const gap = to.flight.position.distanceTo(f.position);
+  point(f.position.clone().addScaledVector(nose().lerp(at.clone().sub(f.position).normalize(), 0.16), 100));
+  f.throttle = gap > 45 ? 1 : 0.6;
+  sw.input.boost = gap > 80;
+  sw.input.fire = Boolean(twin?.alive) && at.clone().sub(f.position).angleTo(nose()) < 0.1;
+  if (twin?.alive && sim.time - fell > 4.2) Object.assign(twin.dmg, { shield: 0, regenTimer: 9, hull: Math.min(twin.dmg.hull, 2) });
 }
 export const SCENES = {
-  one: { words: 'Starfall: one shell', seconds: 3.7, seat: true, set: breath(0), fly: dodge() },
-  two: { words: 'Two shells: go, and turn again', seconds: 5, seat: true, set: breath(1), fly: dodge(-1) },
+  one: { words: 'Starfall: one shell', seconds: 3.4, seat: true, set: breath(0), fly: dodge() },
+  two: { words: 'Two shells: go, and turn again', seconds: 4.8, seat: true, set: breath(1), fly: dodge(-1) },
   breathes: { words: 'A shell that breathes: wait for the third', seconds: 4.6, seat: true, set: breath(2), fly: dodge() },
-  both: { words: 'Two that breathe', seconds: 5.3, seat: true, set: breath(3), fly: dodge(-1) },
+  both: { words: 'Two that breathe', seconds: 4.9, seat: true, set: breath(3), fly: dodge(-1) },
   plain: { words: 'The constellation: fire runs along its lines', seconds: 4.8, seat: true, set: () => { open('plain'); skip(0.6, through); }, fly: through },
   bursts: { words: 'It bursts, star after star', seconds: 4.7, seat: true, set: () => { open('bursts', 1); skip(0.6, through); }, fly: through },
   charges: { words: 'Its stars tear loose and come', seconds: 4.9, seat: true, set: () => { done = null; open('charges', 3); skip(0.6, loose); }, fly: loose },
@@ -102,5 +104,5 @@ export const SCENES = {
   again: { words: 'You, again', seconds: 2.7, eye: behind, at: between, hud: 'comms', set: chaseAt(0), fly: hunted },
   twice: { words: 'nearer', seconds: 2.6, eye: behind, at: between, hud: 'comms', set: chaseAt(1), fly: hunted },
   thrice: { words: 'and quicker', seconds: 2.5, eye: behind, at: between, hud: 'comms', set: chaseAt(2), fly: hunted },
-  real: { words: 'Then it is real', seconds: 7.5, seat: true, set: () => { open('again', 2, 260, 160); fell = sim.time; Object.assign(road.again, { mode: 'gathers', t: 0, chase: 2 }); road.step = () => null; }, fly: duelIt },
+  real: { words: 'Then it is real', seconds: 7.5, seat: true, set: () => { open('again', 2, 110, 25); fell = sim.time; Object.assign(road.again, { mode: 'gathers', t: 0, chase: 2 }); road.step = () => null; }, fly: duelIt },
 };

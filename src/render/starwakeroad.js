@@ -15,7 +15,7 @@ import { shipLight } from './starwakelights.js';
 
 const additive = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false, side: THREE.DoubleSide };
 const DARTS = BREATH.shells.reduce((n, s) => n + s.count, 0);
-const EMBER = new THREE.Color(1.25, 0.13, 0.04), CORE = new THREE.Color(1.9, 0.4, 0.15);
+const EMBER = new THREE.Color(1.25, 0.13, 0.04), CORE = new THREE.Color(1.5, 0.32, 0.11), FLIES = new THREE.Color(1.9, 0.34, 0.11);
 /** A dart that hangs: red at its edges, hot along its heart; thin as it passes your eye. */
 const dartMaterial = () => new THREE.ShaderMaterial({
   ...additive,
@@ -33,7 +33,7 @@ const CROSS_WIDE = 30, POINTED_WIDE = 16, FIRE = 0.55; // half as wide as each i
 const starsMaterial = () => new THREE.ShaderMaterial({
   ...additive,
   vertexShader: `attribute vec4 aAt; attribute vec4 aLook; varying vec2 vP; varying vec4 vLook; varying float vNear;
-void main() { vP = position.xy; vLook = aLook; vec4 p = viewMatrix * vec4(aAt.xyz, 1.0); vNear = 0.7 * smoothstep(3.0, 70.0, -p.z); p.xy += position.xy * (aLook.x > 2.5 && aLook.x < 3.5 ? min(aAt.w, -0.2 * p.z) : aAt.w); gl_Position = projectionMatrix * p; }`,
+void main() { vP = position.xy; vLook = aLook; vec4 p = viewMatrix * vec4(aAt.xyz, 1.0); vNear = 0.7 * smoothstep(3.0, 70.0, -p.z); p.xy += position.xy * (aLook.x > 2.5 && aLook.x < 3.5 ? min(aAt.w, -0.2 * p.z) : aLook.x > 3.5 && aLook.x < 4.5 ? min(aAt.w, -0.4 * p.z) : aAt.w); gl_Position = projectionMatrix * p; }`,
   fragmentShader: `varying vec2 vP; varying vec4 vLook; varying float vNear;
 float hump(float x, float w) { return 1.0 - smoothstep(0.0, w, abs(x)); }
 void main() {
@@ -51,9 +51,9 @@ void main() {
     k = 1.4 * exp(-r * 9.0) + (1.0 - smoothstep(0.1, 0.13 + 0.05 * (1.0 - r), r * sin(0.5 * m - a) * 1.6 + r * 0.1)) * 1.1 * (1.0 - r);
     c = mix(pale, fire, hot);
   } else if (vLook.x > 5.5) { // about your violet self
-    k = 0.26 * exp(-r * r * 8.0); c = vec3(0.6, 0.25, 1.0);
+    k = 0.2 * exp(-r * r * 8.0); c = vec3(0.6, 0.25, 1.0);
   } else if (vLook.x > 4.5) { // the warmth about the ship: gold, with no edge
-    k = 0.34 * exp(-r * r * 4.5) * (1.0 - r); c = vec3(1.0, 0.6, 0.2);
+    k = 0.26 * exp(-r * r * 4.5) * (1.0 - r); c = vec3(1.0, 0.6, 0.2);
   } else { // burst: a ball of embers that opens and goes out
     float t = vLook.z, edge = 1.0 - exp(-7.0 * t), n = 0.5 + 0.5 * sin(vP.x * 9.0 + vLook.y * 40.0) * sin(vP.y * 11.0 + vLook.y * 23.0) + 0.3 * sin((vP.x + vP.y) * 23.0);
     k = (hump(r - edge * 0.9, 0.16) * 1.1 + 0.5 * (1.0 - smoothstep(0.2, edge, r)) * n) * (1.0 - t) * (1.0 - t); c = mix(vec3(1.0, 0.75, 0.45), fire, t);
@@ -112,8 +112,17 @@ export function createStarwakeRoad(sim, group) {
   const fires = Array.from({ length: FIRES }, () => ({ at: new THREE.Vector3(), wide: 0, age: 1, turn: 0 }));
   let lit = 0, time = 0;
 
+  let flown = 0, hung = 0;
+  /** One let go, long and hot, along its way. */
+  const flying = (b) => {
+    if (b.kind !== 'dart' || hung + flown >= DARTS) return;
+    q.setFromUnitVectors(Z, d.copy(b.vel).normalize());
+    darts.setMatrixAt(hung + flown, m.compose(b.pos, q, one.set(0.85, 0.85, 1.9)));
+    darts.setColorAt(hung + flown++, FLIES);
+  };
   function showDarts(you) {
     let n = 0;
+    flown = 0;
     if (road.breath.busy) for (const h of road.breath.shells) {
       if (h.over) continue;
       if (h.loose) off.set(0, 0, 0);
@@ -129,6 +138,9 @@ export function createStarwakeRoad(sim, group) {
         darts.setColorAt(n++, tint.copy(EMBER).lerp(CORE, 0.6 * h.turned).multiplyScalar(0.75 + 0.2 * Math.sin(time * 5 + k * 1.7) + 0.3 * h.turned));
       }
     }
+    hung = n;
+    sim.projectiles.forEachActive(flying);
+    n += flown;
     darts.count = n;
     darts.visible = n > 0;
     if (n > 0) darts.instanceMatrix.needsUpdate = darts.instanceColor.needsUpdate = true;
@@ -157,7 +169,7 @@ export function createStarwakeRoad(sim, group) {
     way.mesh.material.uniforms.time.value = time;
     way.show(WAY);
   }
-  function showStars(dt, its) {
+  function showStars(dt, you, its) {
     const s = road.stars, { aAt, aLook } = stars.of;
     let n = 0;
     if (s.busy) for (let k = 0; k < s.stars.length; k++) {
@@ -181,8 +193,8 @@ export function createStarwakeRoad(sim, group) {
       aAt.setXYZW(n, p.x, p.y, p.z, wide);
       aLook.setXYZW(n++, look, hot, turn, bright * flash);
     }
-    if (road.warm.on) { aAt.setXYZW(n, its.x, its.y, its.z, 190); aLook.setXYZW(n++, POOL, 0, 0, road.warm.shows); }
-    if (road.again.busy && road.again.on > 0) { const g = road.again; aAt.setXYZW(n, g.position.x, g.position.y, g.position.z, g.mode === 'commits' ? 26 : 19); aLook.setXYZW(n++, HALO, 0, 0, g.on * (g.mode === 'commits' ? 1.5 : 1)); }
+    if (road.warm.on) { aAt.setXYZW(n, its.x, its.y, its.z, 190); aLook.setXYZW(n++, POOL, 0, 0, road.warm.shows * Math.min(1, Math.max(0.35, (its.distanceTo(you) - 30) / 200))); } // seen from afar; faint once you are in it, for you look through it at the ship
+    if (road.again.busy && road.again.on > 0) { const g = road.again; aAt.setXYZW(n, g.position.x, g.position.y, g.position.z, g.mode === 'commits' ? 19 : 14); aLook.setXYZW(n++, HALO, 0, 0, g.on * (g.mode === 'commits' ? 1.5 : 1)); }
     for (const fire of fires) {
       if (fire.age >= 1) continue;
       fire.age += dt / FIRE;
@@ -218,7 +230,7 @@ export function createStarwakeRoad(sim, group) {
     update(dt, you, its, high) {
       time += dt;
       showDarts(you);
-      showStars(dt, its);
+      showStars(dt, you, its);
       showAgain();
       frost.update(its, dt, high);
       showLines();
