@@ -41,7 +41,7 @@ const mesh = (id, palette, worn) => buildShipMesh(planShip(createRng(3), id, nul
 
 const SIZE = 5; // the jump's tunnel as the game draws it, this much larger: ships fight in it
 export const ROAD = { radius: 30 * SIZE, long: 600 * SIZE, behind: 60 * SIZE };
-/** The jump's tunnel in the world, down -z: the game's own streaks, and up to three rents in its wall (`holes`: [angle, z, half its length, how far open]), what is outside seen through them. */
+/** The jump's tunnel in the world, down -z: the game's own streaks, and up to three rents in its wall (`holes`: [angle, z, half its length, how far open]), what is outside seen through them. `mouth`: its far end is open. */
 const TUNNEL = {
   name: 'tunnel', origin: true, unit: 1,
   pieces: { all: { object() {
@@ -66,7 +66,7 @@ const TUNNEL = {
     walls.frustumCulled = end.frustumCulled = false; g.add(walls, end); g.userData.uniforms = uniforms;
     return g;
   } } },
-  pose({ travel = 0, shine: s = 1, grey = 0, holes = [] }, { all }) { const u = all.children[0].userData.uniforms; u.uTravel.value = travel; u.uShine.value = s; u.uGrey.value = grey; u.uHoles.value.forEach((q, i) => (holes[i] ? q.set(...holes[i]) : q.set(0, 0, 1, 0))); },
+  pose({ travel = 0, shine: s = 1, grey = 0, holes = [], mouth = false }, { all }) { const u = all.children[0].userData.uniforms; all.children[0].children[1].visible = !mouth; u.uTravel.value = travel; u.uShine.value = s; u.uGrey.value = grey; u.uHoles.value.forEach((q, i) => (holes[i] ? q.set(...holes[i]) : q.set(0, 0, 1, 0))); },
 };
 /** Past the last beacon: nearly black, a few far stars, one cold smear of what is left of the road's light behind. */
 const DARK = {
@@ -84,11 +84,11 @@ const DARK = {
   /** The sky's star and planet put out: there are none here (every scene after these is dark too). */
   pose({ on }) { if (on) globalThis.starwake?.gfx.scene.traverse((o) => { if ((o.isSprite && o.parent?.children.length <= 3 && o.scale.x > 300) || (o.isMesh && !o.userData.dark && /Sphere|Icosahedron/.test(o.geometry.type) && o.getWorldPosition(new THREE.Vector3()).length() > 0 && (o.geometry.parameters?.radius ?? 0) * o.getWorldScale(new THREE.Vector3()).x > 60)) o.visible = false; }); },
 };
-export const GOLD = 0xffc070, BLUE = 0x58b0ff, GHOSTLY = 0xe8a860;
+export const GOLD = 0xffc070, STOLEN = 0xb45cff;
 export const MODELS = [
   ...PAIRS.map(([a, b]) => armed(a, b)),
   ofLight('starwake of light', () => mesh('starwake', starwakePalette(null), fit('rail', 'seeker')), 0xffe6c4),
-  ofLight('you of light', () => mesh('wayfarer', wornPalette(createRng(3), 'compact'), null), BLUE),
+  ofLight('you of light', () => mesh('wayfarer', wornPalette(createRng(3), 'compact'), null), STOLEN),
   ofLight('dreadnought of light', () => createWarship(DREADNOUGHTS[3]).object, 0xff8a50, { through: true }),
   ofLight('devilfish of light', () => createWarship(DEVILFISH).object, 0xc070ff, { through: true }),
   TUNNEL, DARK,

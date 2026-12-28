@@ -11,7 +11,7 @@ import { SCENES } from './scenes.js';
 
 export const MODELS = [setOf(SCENES), FX, ...OWN, ...[0, 1, 2].map(pieceOf)];
 /** The sheet and the film of `list`: [scene, name, line, the seconds of it that are filmed, the second its picture is of]. */
-export const roundOf = (list) => ({
+export const roundOf = (list, SCENES) => ({
   place: 'space', sky: ['blue', 2.1],
   rows: list.flatMap((_, i) => (i % 2 ? [] : [{ height: 392, font: 34, shots: list.slice(i, i + 2).map(([scene, name, , , at]) => ({ label: name, ...pictureOf(SCENES, scene, at, 60) })) }])),
   scenes: list.map(([scene, name, line, [from, to]]) => filmOf(SCENES, scene, { from, fov: 60, seconds: to - from, words: [name, line] })),
@@ -29,4 +29,4 @@ export const ROUND = roundOf([
   ['longway', '2. Inside the jump: the long way round', 'What it fires ahead comes back from behind. Out of the lanes', [0.1, 5.7], 3.75],
   ['remembers', 'The road remembers', 'The wall tears, and a boss you beat fires across. Go by it', [0.1, 4.8], 2],
   ['stair', 'The winding stair', 'It winds round the wall and its light stays. Turn as it turned', [0.1, 6.3], 2.9],
-]);
+], SCENES);

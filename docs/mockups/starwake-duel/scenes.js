@@ -1,31 +1,31 @@
-// The duel with the Starwake, each attack a scene: what stands where at second `t`, in the world's units (you fly toward -z).
+// The duel with the Starwake up to the end of the road (endscenes.js), each attack a scene: what stands where at second `t`, in the world's units (you fly toward -z).
 // The sign first, then the blow, then a way out that your ship flies.
 import * as THREE from 'three';
 import { chase, flown, pilot, way } from '../starwake-boss/attackscenes.js';
 import { TAU, clamp, ease, hash, mix } from '../starwake-boss/blocks.js';
 import { COLD, RUST, add, burst, lerp, put, sub, unit } from '../starwake-boss/fx.js';
 import { heading, lit, mine, on } from '../starwake-boss/scenes.js';
-import { BLUE, GHOSTLY, GOLD, PAIRS, ROAD } from './models.js';
+import { GOLD, PAIRS, ROAD } from './models.js';
 
-const range = (n, f) => Array.from({ length: n }, (_, i) => f(i)), MINT = 0xb8ffb0, WHITE = 0xffffff, SUN = 0xffd9a0, up01 = (t, from, long) => clamp((t - from) / long);
-const GUNS = [-1, 1].map((s) => [s * 4.35, 0.34, -5]);
+export const range = (n, f) => Array.from({ length: n }, (_, i) => f(i)), MINT = 0xb8ffb0, WHITE = 0xffffff, SUN = 0xffd9a0, up01 = (t, from, long) => clamp((t - from) / long);
+export const GUNS = [-1, 1].map((s) => [s * 4.35, 0.34, -5]);
 
 // ---- What flies ----
 /** Where a ship on `path` is at `t`, leaning into its turns as hard as `lean` says. */
-const poseOf = (path, t, lean = 260) => { const p = path(t), a = sub(p, path(t - 0.08)), b = sub(path(t + 0.08), p), d = unit(add(a, b)), pull = sub(b, a).map((v) => v / 0.0064), l = Math.hypot(d[0], d[2]) || 1; return { at: p, ...heading(d, clamp(((pull[0] * d[2] - pull[2] * d[0]) / l) / lean, -1.3, 1.3)) }; };
-/** Its wake: the two bands it has laid along the places it was, `was(age)`, over `life` seconds. `never`: they do not fade. */
-function bands(fx, was, { life = 6, k = 1, hex = GOLD, never = false, n = 80, from = 0 } = {}) {
-  for (const s of [-1, 1]) put(fx, 'curtain', { hex, k: 1.25 * k, rows: range(n, (i) => { const age = from + (i / (n - 1)) ** 1.25 * (life - from), o = was(age), wide = 0.35 + 1.15 * clamp(age * 2) + (never ? 0.25 : 0.5) * age, fade = never ? 0.62 + 0.38 * Math.exp(-age * 2) : (1 - age / life) ** 1.2; return [[-1, 0], [-0.45, 0.75], [0, 0.4], [0.45, 0.75], [1, 0]].map(([e, l]) => [...on(o, [s * 7.6 + e * wide, 0.2 + e * wide * 0.35, 2]), l * fade]); }) });
+export const poseOf = (path, t, lean = 260) => { const p = path(t), a = sub(p, path(t - 0.08)), b = sub(path(t + 0.08), p), d = unit(add(a, b)), pull = sub(b, a).map((v) => v / 0.0064), l = Math.hypot(d[0], d[2]) || 1; return { at: p, ...heading(d, clamp(((pull[0] * d[2] - pull[2] * d[0]) / l) / lean, -1.3, 1.3)) }; };
+/** Its wake: the two bands it has laid along the places it was, `was(age)`, over `life` seconds. */
+function bands(fx, was, { life = 6, k = 1, hex = GOLD, n = 80, from = 0 } = {}) {
+  for (const s of [-1, 1]) put(fx, 'curtain', { hex, k: 1.25 * k, rows: range(n, (i) => { const age = from + (i / (n - 1)) ** 1.25 * (life - from), o = was(age), wide = 0.35 + 1.15 * clamp(age * 2) + 0.5 * age, fade = (1 - age / life) ** 1.2; return [[-1, 0], [-0.45, 0.75], [0, 0.4], [0.45, 0.75], [1, 0]].map(([e, l]) => [...on(o, [s * 7.6 + e * wide, 0.2 + e * wide * 0.35, 2]), l * fade]); }) });
 }
 /** The Starwake at `o` with gun `gun` on: its engines burning at `burn`. */
-function starwake(things, fx, o, { gun = 0, burn = 1, shine = 1, ...state } = {}) {
+export function starwake(things, fx, o, { gun = 0, burn = 1, shine = 1, ...state } = {}) {
   things.push({ model: `starwake ${PAIRS[gun][0]}`, ...o, state: { speed: 0.6, burn: 26 * burn, ...state } });
   if (burn > 0) for (const s of [-1, 1]) put(fx, 'glow', [on(o, [s * 2.6, 0, 6.4]), 4.6, GOLD, 0.9 * burn * shine]);
 }
 /** A ship of light on `o`. */
-const ghost = (things, fx, o, model, k, hex) => { things.push({ model, ...o, state: { k } }); put(fx, 'glow', [on(o, [0, 0, 7]), 2.6, hex, 0.35 * k]); };
+export const ghost = (things, fx, o, model, k, hex) => { things.push({ model, ...o, state: { k } }); put(fx, 'glow', [on(o, [0, 0, 7]), 2.6, hex, 0.35 * k]); };
 /** Shots from a moving ship: one every `gap` from `t0`, each from where its gun was, toward `at(second)` or straight ahead. */
-function fire(fx, pose, t, { t0 = 0, n = 6, gap = 0.2, speed = 420, wide = 1.4, long = 22, hex = SUN, at = null, k = 1.6, reach = 900, guns = GUNS, spread = 0, flash = 6 }) {
+export function fire(fx, pose, t, { t0 = 0, n = 6, gap = 0.2, speed = 420, wide = 1.4, long = 22, hex = SUN, at = null, k = 1.6, reach = 900, guns = GUNS, spread = 0, flash = 6 }) {
   for (let i = 0; i < n; i++) { const q = t0 + i * gap, age = t - q; if (age < 0 || age * speed > reach) continue; const o = pose(q); guns.forEach((g, j) => { const p = on(o, g), d = at ? unit(sub(at(q), p)) : unit(sub(on(o, add(g, [spread * (hash(i, j) - 0.5), spread * (hash(i, j + 7) - 0.5), -10])), p)); put(fx, 'bolt', [add(p, d, age * speed), d, wide, long, hex, k]); if (age < 0.09) put(fx, 'glow', [on(pose(t), g), flash, hex, 2.2]); }); }
 }
 /** You, without the dust of open space: in the jump, where the walls run by. */
@@ -54,24 +54,10 @@ function door(fx, at, d, w, h, k, t, salt) {
 const tunnel = (things, t, more = {}) => things.push({ model: 'tunnel', at: [0, 0, 0], state: { travel: 0.7 * t, shine: 0.45, ...more } });
 const RUN = 620; // how fast the wall runs by, a second
 
-// ---- The end of the road ----
-const dark = (things) => things.push({ model: 'dark', at: [0, 0, -60], state: { on: true } });
-
 const DOORS = [-340, 0, 340].map((x) => [x, 10, -430]), SHUT = [0.85, 1.85, 2.85], BLOW = [3.65, 4.35, 5.05];
-const STARS = [[-120, 40, -150], [-30, 95, -230], [70, 40, -170], [150, 90, -260], [110, -45, -200], [10, -35, -120], [-70, -80, -220], [-160, -30, -270]];
 
 export const SCENES = {
   // ---- All through ----
-  swap(t, things, fx) { // its guns change: old ones gone, new ones on with a snap, and then they fire
-    const path = (q) => [26 * Math.sin(q * 0.9), 6 * Math.sin(q * 1.3), -70 * q], pose = (q) => poseOf(path, q, 120), o = pose(t), at = [0.5, 1.6, 2.7], n = at.filter((a) => t >= a).length;
-    piece(things, fx, 0, [330, -170, 250], [0.2, 0.3, 1], [1, 0.4, 0], t); piece(things, fx, 1, [-60, 260, 480], [1, 0.3, 0.2], [0, 1, 0.3], t); litter(fx, [0, 0, -100], t);
-    starwake(things, fx, o, { gun: n, breath: 0.2, shine: 0.6, kick: n && t - at[n - 1] > 0.5 && (t * 5) % 1 < 0.4 ? 1 : 0 }); bands(fx, (age) => pose(t - age), { life: 3 });
-    for (const a of at) snap(fx, o, t - a);
-    fire(fx, pose, t, { t0: 1.05, n: 3, gap: 0.17, guns: range(8, (i) => [i % 2 ? 4.35 : -4.35, 0.34, -5]), spread: 2.6, speed: 230, wide: 0.5, long: 4, hex: GOLD });
-    fire(fx, pose, t, { t0: 2.15, n: 5, gap: 0.1, speed: 300, wide: 1.1, long: 9, hex: RUST });
-    if (t > 3.15) for (const g of GUNS) put(fx, 'beam', [on(o, g), on(o, add(g, [0, 0, -500])), 0.32, 0xffe0a0, 1.2]);
-    return { eye: add(o.at, [mix(-13.5, -11, t / 4), 6.5, mix(-13, -15, t / 4)]), look: add(o.at, [-0.8, -0.8, -1.5]) };
-  },
   /** The ghost, from behind you (`from` 'seat'), from beside the ship as its light leaves it ('near'), or from beyond it, you in the distance ('aside'). It goes by and fires (to `off`); as its guns change a ship of light slides off it, runs back down the wake (to `back`), and flies the pass again. */
   ghost(t, things, fx, from = 'seat') {
     const aside = from !== 'seat';
@@ -95,14 +81,6 @@ export const SCENES = {
   /** Slowed to a third as the light leaves it. */
   ghostNear(t, things, fx) { return SCENES.ghost(t < 2.92 ? t : 2.92 + (t - 2.92) * 0.3, things, fx, 'near'); },
   ghostAside(t, things, fx) { return SCENES.ghost(t, things, fx, 'aside'); },
-  dash(t, things, fx) { // its plates lift from the spine outward; then it is through you, and its two bands stand either side of you
-    const go = 1.5, z = (q) => -56 - 4 * Math.min(q, go) + 330 * Math.max(0, q - go) ** 1.3, pose = (q) => ({ at: [mix(14, 0, ease(q / go)), 6 - 4 * ease((q - go) / 0.3), z(q)], yaw: Math.PI, pitch: -0.62 * (1 - ease((q - go) / 0.25)), roll: 0.12 * Math.sin(q * 3) });
-    const path = way([[0, [0, -3, 14]], [1.5, [0, -3, 0]], [1.85, [-15, 0, -8]], [2.2, [-32, 14, -18]], [3, [-44, 36, -46]], [4.6, [-30, 60, -120]]]), warn = up01(t, 0.35, 0.95);
-    farWreck(things, fx, 0); litter(fx, [0, 0, -200], t);
-    if (t < 3) starwake(things, fx, pose(t), { gun: 1, boost: warn, breath: warn, burn: 0.4 + warn }); for (let i = 0; i < 9; i++) { const s = i - 4, k = up01(warn, Math.abs(s) * 0.2, 0.2); if (k && t < 2) put(fx, 'glow', [on(pose(t), [s * 1.55, 1.1, 1.2 + Math.abs(s) * 0.3]), 2.4 + 1.2 * k, SUN, 1.1 * k]); }
-    if (t > go) bands(fx, (age) => pose(Math.max(go - 0.1, t - age)), { life: 6, k: 1.7, n: 60 });
-    pilot(things, fx, path, t, t > 1.45 ? 1 : 0.4); return chase(path, t, { far: 25, up: 8.5, side: 2, to: [0, 0, -120], w: 0.8, shake: 2.5 * Math.exp(-((t - 1.95) ** 2) * 30) });
-  },
   // ---- 1. The breaking wreck ----
   needle(t, things, fx) { // it sews two great pieces together through you, then pulls the thread tight
     const start = 0.1, sews = 3.1, pulls = 3.5, shut = 6, u = ease((t - pulls) / (shut - pulls)) ** 1.1, gap = mix(300, 118, u), stitch = (v) => { const n = v * 4.5; return [Math.cos(n * Math.PI) * 215, 12 + 20 * Math.sin(n * Math.PI), mix(20, -430, v)]; };
@@ -172,42 +150,5 @@ export const SCENES = {
     const spin = (q) => near(q) + Math.PI, r = (q) => mix(10, 30, ease(q / 1.6)), path = (q) => [Math.cos(spin(q)) * r(q), Math.sin(spin(q)) * r(q), 0], p = path(t);
     const y = { model: 'your ship', at: p, yaw: -0.16 * -Math.sin(spin(t)), pitch: 0.16 * Math.cos(spin(t)), roll: 0.55 + 0.2 * Math.sin(spin(t)) }; things.push(y); lit(fx, y, COLD, 0.6);
     return { eye: [p[0] * 0.72, p[1] * 0.72 + 6, 25], look: [p[0] * 0.2, p[1] * 0.2, -180] };
-  },
-  // ---- 3. The end of the road ----
-  breath(t, things, fx) { // its shots stop about you and hang; its plates lift; then all of them fly at where you are
-    dark(things); const out = 3.55, path = way([[0, [-14, 0, 60]], [2.6, [0, 0, -20]], [3.45, [4, 4, -44]], [3.9, [40, 26, -84]], [4.6, [104, 70, -140]], [6, [180, 100, -230]]]), heart = path(out - 0.02);
-    const line = (q) => { const a = -2.3 + q * 1.45; return [Math.cos(a) * 112 + heart[0], 16 + 24 * Math.sin(q * 2.1), Math.sin(a) * 112 - 40]; }, pose = (q) => poseOf(line, q, 260), lift = up01(t, 2.75, 0.7);
-    starwake(things, fx, pose(t), { gun: 2, breath: lift, boost: lift, kick: t < 2.7 && (t * 7) % 1 < 0.4 ? 1 : 0 }); bands(fx, (age) => pose(t - age), { life: t + 2, never: true, n: 110, k: 0.75 }); if (lift && t < 4) put(fx, 'glow', [pose(t).at, 30, SUN, 1.6 * lift]);
-    for (let i = 0; i < 74; i++) { const q = 0.1 + i * 0.036, age = t - q; if (age < 0) continue; const from = on(pose(q), GUNS[i % 2]), a = hash(i, 3) * TAU, v = hash(i, 5) * 1.7 - 0.85, s = Math.sqrt(1 - v * v), R = 46 + 34 * hash(i, 9), rest = add(add(heart, [Math.cos(a) * s * R, v * R * 0.8, Math.sin(a) * s * R]), [0, 0, 6]), u = 1 - (1 - clamp(age / 0.55)) ** 2.2, go = t - out - 0.02 * hash(i, 1), aim = unit(sub(heart, rest)), far = go > 0 ? 60 * go + 900 * go * go : 0, reach = R + 90 * hash(i, 12); if (far > reach) continue;
-      const p = go > 0 ? add(rest, aim, far) : lerp(from, rest, u), was = unit(sub(rest, from)), turned = ease((t - 2.75 - 0.4 * hash(i, 2)) / 0.4), dir = go > 0 ? aim : unit(lerp(was, aim, turned)), hum = 0.8 + 0.2 * Math.sin(t * 9 + i); put(fx, 'bolt', [p, dir, 1.5, (go > 0 ? 18 : mix(20, 6 + 5 * turned, u)), turned > 0.5 ? 0xff8030 : GOLD, 1.7]); put(fx, 'glow', [p, 4.2 * hum, turned > 0.5 ? RUST : GOLD, 0.9]); if (turned > 0.5 && go < 0) put(fx, 'line', [p, add(p, aim, 9), 0.12, RUST, 0.9]); }
-    burst(fx, heart, t - out - 0.27, 46, 3, GOLD, 0.8);
-    pilot(things, fx, path, t, t > out - 0.1 ? 1.1 : 0.3); const e = ease((t - out) / 0.8); return { ...chase(path, t, { far: mix(44, 50, e), up: mix(15, 17, e), to: lerp(add(heart, [0, 0, -60]), heart, e), w: mix(0.5, 0.85, e) }), fov: 62 };
-  },
-  stars(t, things, fx) { // bright points where it has been; thin lines from each to the next; then the light runs along them
-    dark(things); const laid = 1.7, line = way([[-0.4, [-260, 60, -120]], ...STARS.map((p, i) => [0.1 + i * 0.22, p]), [2.3, [-260, 60, -330]], [3.4, [-60, 150, -420]], [5, [260, 120, -420]]]), pose = (q) => poseOf(line, q, 900), first = 2.35, step = 0.26;
-    const path = way([[0, [0, 4, 60]], [2, [4, 6, -30]], [3, [10, 14, -78]], [3.8, [24, 22, -140]], [4.6, [40, 28, -230]], [6, [50, 30, -360]]]);
-    starwake(things, fx, pose(t), { gun: 4, boost: 1, breath: 1 }); bands(fx, (age) => pose(t - age), { life: t + 0.4, never: true, n: 120, k: 0.28 });
-    const loop = [...STARS, STARS[1]]; STARS.forEach((p, i) => { const age = t - 0.1 - i * 0.22; if (age < 0) return; put(fx, 'glow', [p, 9 + 16 * Math.exp(-age * 5), SUN, 1.5], [p, 3.4, WHITE, 1.8]); for (const d of [[1, 0, 0], [0, 1, 0]]) put(fx, 'beam', [add(p, d, -13), add(p, d, 13), 0.5, SUN, 0.8]); });
-    for (let i = 0; i < loop.length - 1; i++) { const a = loop[i], b = loop[i + 1], drawn = up01(t, laid - 0.3 + i * 0.05, 0.25), u = up01(t, first + i * step, step), dying = 1 - ease((t - 4.75) / 0.5); if (drawn && u < 1) put(fx, 'line', [a, lerp(a, b, drawn), 0.35, SUN, 0.9 * dying]); if (u > 0) { const k = dying * (0.85 + 0.9 * Math.exp(-Math.max(0, t - first - (i + 1) * step) * 5)); put(fx, 'beam', [a, lerp(a, b, u), 1.5, GOLD, 1.3 * k]); if (u < 1) put(fx, 'glow', [lerp(a, b, u), 20, WHITE, 1.5]); else put(fx, 'glow', [b, 17, SUN, 1.2 * k]); } }
-    pilot(things, fx, path, t, 0.6); return chase(path, t, { far: 40, up: 9, to: [0, 10, -260], w: 0.75 });
-  },
-  you(t, things, fx) { // a ship of blue light flies what you flew ten seconds ago, and fires where you fired
-    dark(things); const ring = (a, r = 66) => [Math.cos(a) * r, 12 * Math.sin(a * 1.5), Math.sin(a) * r - 60], w = 0.62, off = 2.35, past = (q) => ring(0.9 - w * (q + 3.4) + 1.35), pastPose = (q) => ({ model: 'your ship', ...poseOf(past, q, 160) });
-    const target = (q) => ring(0.9 - w * (q + 3.4) + 0.05, 84), line = (q) => ring(0.9 - w * (q + 0) - 1.25, 76 + 5 * Math.sin(q)), pose = (q) => poseOf(line, q);
-    const circle = (q) => ring(0.9 - w * q + 0.3, 66), path = (q) => { const u = clamp(q - off, 0, 9), a = circle(Math.min(q, off)), d = unit(sub(circle(off + 0.05), circle(off - 0.05))); return u ? add(add(a, d, 70 * u), [0.35, 0.85, 0.1], 46 * u * u) : a; };
-    starwake(things, fx, pose(t), { gun: 4, tornL: 6, tornR: 6 }); bands(fx, (age) => pose(t - age), { life: 7, never: true, n: 110, k: 0.5 });
-    put(fx, 'curtain', { hex: BLUE, k: 1.1, rows: range(70, (i) => { const q = -1.4 + (i / 69) * 6.6, p = past(q), k = 0.55; return [-1, 0, 1].map((e) => [p[0], p[1] + e * 1.1, p[2], e ? 0 : k]); }) });
-    const g = up01(t, 0.35, 0.5); ghost(things, fx, pastPose(t), 'you of light', 2.4 * g, BLUE); for (const age of [0.12, 0.24, 0.36]) if (g > 0.5) things.push({ model: 'you of light', ...pastPose(t - age), model2: 0, state: { k: 0.7 - age } });
-    const aim = (q) => { const o = pastPose(q); return add(o.at, unit(sub(target(q), o.at)), 400); }; const o = pastPose(t); if (g) put(fx, 'line', [o.at, add(o.at, unit(sub(target(t), o.at)), 260), 0.3, BLUE, 0.9 * g]);
-    fire(fx, pastPose, t, { t0: 1, n: 20, gap: 0.15, speed: 420, wide: 1.1, long: 16, hex: 0x8fd0ff, at: aim, guns: [[-1.6, 0, -4], [1.6, 0, -4]], reach: 420 });
-    const mineAt = pilot(things, fx, path, t, t > off ? 1 : 0.5); if (t < off) mine(fx, mineAt, pose(t).at, t, 0.3, 14);
-    const p = path(t); return { eye: add(p, [14, 40, 50]), look: lerp(p, [0, 0, -60], 0.5) };
-  },
-  pass(t, things, fx) { // all its plates open for good: head on, three times, faster each time; and then it stops
-    dark(things); const goes = [[0.8, 1.0, [-14, 9], 0.2], [2.2, 0.75, [16, 4], -0.3], [3.3, 0.55, [0, 8], 0]], path = way([[0, [0, 0, 60]], [1.3, [0, 0, 20]], [1.75, [34, 12, 6]], [2.4, [30, 6, -12]], [2.8, [-10, -14, -26]], [3.25, [-16, -8, -40]], [3.6, [-8, 30, -52]], [4.4, [0, 20, -80]], [6, [0, 14, -112]]]);
-    let shake = 0; goes.forEach(([from, long, [x, y], bend], i) => { const you = path(from + long * 0.85), at = (q) => { const u = (q - from) / long, d = u < 0 ? 170 + 40 * u : 170 * (1 - u / 0.85); return add([you[0] + (x + bend * 200) * clamp(d / 170, 0, 1), you[1] + y * clamp(d / 170, 0, 1), you[2]], [0, 0, -1], d); }, pose = (q) => ({ at: at(q), yaw: Math.PI, pitch: -0.45 * clamp(1 - (q - from) / long), roll: 1.5 * bend }), age = t - from; if (age < -0.55 || age > long * 1.5) { if (age > 0) bands(fx, (a) => pose(from + long * 1.4 * (1 - a / 6)), { never: true, k: 0.6, n: 20 }); return; }
-      const g = up01(age, -0.55, 0.5); starwake(things, fx, pose(t), { gun: 1, tornL: 6, tornR: 6, boost: 1, breath: 1, burn: 1 + g }); put(fx, 'glow', [on(pose(t), [0, 0, 6]), 12 + 5 * g, SUN, 0.8 * g]); if (age > 0) bands(fx, (a) => pose(Math.max(from, t - a)), { life: 6, never: true, k: 1.5, n: 40 }); shake += Math.exp(-((age - long * 0.85) ** 2) * 60) * (1.5 + i); });
-    if (t > 4.2) { const u = 1 - (1 - clamp((t - 4.2) / 1.3)) ** 2, o = { at: [mix(40, 9, u), mix(40, 21, u), mix(-190, -126, u)], yaw: Math.PI + 0.5 - 0.3 * u, pitch: 0.04, roll: 0.25 * (1 - u) }, left = 6 * (1 - clamp((t - 4.6) / 1)); starwake(things, fx, o, { gun: 1, tornL: left, tornR: left, burn: 0.9 * (1 - clamp((t - 4.3) / 0.7)) * (Math.sin(t * 40) > -0.2 ? 1 : 0.2), speed: 0.1 }); }
-    pilot(things, fx, path, t, 0.7); return chase(path, t, { far: 24, up: 8, to: [0, 0, -700], w: 1, shake: shake });
   },
 };
