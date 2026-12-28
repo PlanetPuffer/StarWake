@@ -24,6 +24,12 @@ test('a weak pilot loses it, an average one wins it seldom, a good one about hal
   assert.ok(middle > 240 && middle < 420, said);
 });
 
+const walks = flown('good, never boosting', 40, { hands: 'good', boosts: false });
+test('good hands who never boost win it about half as often as those who do', () => {
+  const won = wins(walks());
+  assert.ok(won >= 5 && won <= 22, `${won} of 40`);
+});
+
 const armed = [
   ...SHARED_SHIPS.filter((ship) => ship !== 'wayfarer').map((ship) => ({ ship })),
   ...Object.keys(ITEMS).filter((id) => ITEMS[id].kind === 'primary' && id !== 'pulse').map((primary) => ({ primary })),
