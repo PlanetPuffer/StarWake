@@ -17,7 +17,7 @@ export const PLAIN = Object.freeze({ every: 0.26, burns: 2.4, harm: 0.2, sears: 
 /** A star swells for `swells` s and bursts, `wide` each way, for `harm` (of 100) at its heart. */
 export const BURSTS = Object.freeze({ every: 0.34, swells: 0.6, harm: 26, wide: 46, far: 112, least: 20 });
 /** A star tears loose and is where you will be `flies` s on, where it bursts, `wide` each way, for `harm` (of 100). One good hit brings it down: `size` how large it is to a shot. */
-export const CHARGES = Object.freeze({ every: 0.36, flies: 0.8, harm: 14, wide: 15, far: 100, size: 3.5 });
+export const CHARGES = Object.freeze({ every: 0.36, flies: 1.1, harm: 14, wide: 15, far: 100, size: 3.5 });
 const OF = Object.freeze({ plain: PLAIN, bursts: BURSTS, charges: CHARGES, opens: { every: 0 } });
 /** When the first star does its work, from the attack's beginning (s). */
 export const WORKS = STARS.count * STARS.each + STARS.joins;

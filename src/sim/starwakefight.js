@@ -1049,7 +1049,7 @@ export function createStarwakeFight(sim, foe, io) {
     second(dt) {
       to.copy(there.at).sub(f.position);
       forwardOf(f.quaternion, nose);
-      stepSecond(Math.max(to.length(), 1e-6), able() && !road.warm.on && !ways?.busy && !(foe.stun > 0), dt); // (while it uses the jump's road, its main gun alone)
+      stepSecond(Math.max(to.length(), 1e-6), able() && !road.warm.on && !road.again.busy && !ways?.busy && !(foe.stun > 0), dt); // (in the cold, while your violet self hunts you and while it uses the jump's road, its main gun alone)
     },
     /** The sector a step on: its words, its wake, what burns. */
     step(dt) {
