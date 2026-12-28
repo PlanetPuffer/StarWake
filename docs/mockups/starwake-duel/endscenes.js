@@ -7,19 +7,20 @@ import { heading, lit, on } from '../starwake-boss/scenes.js';
 import { GOLD, ROAD, STOLEN } from './models.js';
 import { GUNS, SUN, WHITE, fire, ghost, poseOf, range, starwake, up01 } from './scenes.js';
 
-const EMBER = 0xff3c14, STAR = 0xcfe0ff, MINE = 0xb8ffb0, WINGS = [[-1.6, 0, -4], [1.6, 0, -4]];
-const dark = (things) => things.push({ model: 'dark', at: [0, 0, -60], state: { on: true } });
+export const EMBER = 0xff3c14;
+const STAR = 0xcfe0ff, MINE = 0xb8ffb0, WINGS = [[-1.6, 0, -4], [1.6, 0, -4]];
+export const dark = (things) => things.push({ model: 'dark', at: [0, 0, -60], state: { on: true } });
 /** Turned from `at` to face `to`, its nose dipped by `dip` so that its back is seen. */
-const toward = (at, to, dip = 0, roll = 0) => { const h = heading(sub(to, at), roll); return { at, ...h, pitch: h.pitch - dip }; };
+export const toward = (at, to, dip = 0, roll = 0) => { const h = heading(sub(to, at), roll); return { at, ...h, pitch: h.pitch - dip }; };
 /** One of its two bands along `points` ([x, y, z, light]), `wide` across. */
-const band = (fx, points, wide, k) => put(fx, 'curtain', { hex: GOLD, k, rows: points.map(([x, y, z, l = 1]) => [[-1, 0], [-0.45, 0.75], [0, 0.4], [0.45, 0.75], [1, 0]].map(([e, m]) => [x + e * wide * 0.7, y + e * wide * 0.7, z, l * m])) });
+export const band = (fx, points, wide, k) => put(fx, 'curtain', { hex: GOLD, k, rows: points.map(([x, y, z, l = 1]) => [[-1, 0], [-0.45, 0.75], [0, 0.4], [0.45, 0.75], [1, 0]].map(([e, m]) => [x + e * wide * 0.7, y + e * wide * 0.7, z, l * m])) });
 /** The trail it has laid since second `from`: it does not fade. */
-function trail(fx, pose, t, from, { k = 0.9, n = 90 } = {}) { if (t - from < 0.05) return; for (const s of [-1, 1]) band(fx, range(n, (i) => { const age = ((i / (n - 1)) ** 1.3) * (t - from); return [...on(pose(t - age), [s * 7.6, 0.2, 2]), 0.6 + 0.6 * Math.exp(-age * 3)]; }), 1.1, k); }
+export function trail(fx, pose, t, from, { k = 0.9, n = 90 } = {}) { if (t - from < 0.05) return; for (const s of [-1, 1]) band(fx, range(n, (i) => { const age = ((i / (n - 1)) ** 1.3) * (t - from); return [...on(pose(t - age), [s * 7.6, 0.2, 2]), 0.6 + 0.6 * Math.exp(-age * 3)]; }), 1.1, k); }
 /** What it laid before you looked: a broad curve of it, still burning. */
 const LONG = way([[-430, 40, -120], [-260, 170, -400], [60, 120, -640], [330, 190, -470], [300, 300, -200]].map((at, i) => [i, at]));
-const old = (fx) => { for (const s of [-1, 1]) band(fx, range(60, (j) => add(LONG((j / 59) * 4), [0, s * 9, s * 5])), 4.5, 0.5); };
+export const old = (fx) => { for (const s of [-1, 1]) band(fx, range(60, (j) => add(LONG((j / 59) * 4), [0, s * 9, s * 5])), 4.5, 0.5); };
 /** Its plates' seams alight as they lift, `warn` of the way from its spine to its wingtips. */
-const seams = (fx, o, warn, k = 1) => { for (let i = 0; i < 9; i++) { const s = i - 4, a = Math.abs(s), g = up01(warn, a * 0.2, 0.2), z = 0.4 + a * 0.45; if (g > 0) { put(fx, 'line', [on(o, [s * 1.6, 0.95, z - 2.1 + a * 0.2]), on(o, [s * 1.6, 0.95, z + 2.1 - a * 0.2]), 0.1, SUN, 1.5 * g * k]); put(fx, 'glow', [on(o, [s * 1.6, 1.1, z]), 2, GOLD, 0.45 * g * k]); } } };
+export const seams = (fx, o, warn, k = 1) => { for (let i = 0; i < 9; i++) { const s = i - 4, a = Math.abs(s), g = up01(warn, a * 0.2, 0.2), z = 0.4 + a * 0.45; if (g > 0) { put(fx, 'line', [on(o, [s * 1.6, 0.95, z - 2.1 + a * 0.2]), on(o, [s * 1.6, 0.95, z + 2.1 - a * 0.2]), 0.1, SUN, 1.5 * g * k]); put(fx, 'glow', [on(o, [s * 1.6, 1.1, z]), 2, GOLD, 0.45 * g * k]); } } };
 /** A slow flight: you at `from`, going `v` a second. */
 const drift = (from, v) => (q) => add(from, v, q);
 
