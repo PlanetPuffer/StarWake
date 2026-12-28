@@ -1,9 +1,10 @@
 // Whole ordinary surfaces flown by scripted hands, for tools/surfacefight.mjs and the planet ships' tests (not a test
 // file): handskit.js's shooter with the ground under it, which it sees coming and climbs from, and which breaks off a dive.
-// No great walker comes, nor a diving warship (they are optional, and walkerfight.mjs and diverfight.mjs have them). Their hull runs out as often as it may: it is
+// No great walker comes, nor a diving warship or a sky fortress (they are optional, and walkerfight.mjs, diverfight.mjs and fortfight.mjs have them). Their hull runs out as often as it may: it is
 // filled again and the flight goes on, so every flight is flown to its end and what lands is counted whole.
 import { Vector3 } from 'three';
 import { hasDiver } from '../src/gen/diverloop.js';
+import { hasFort } from '../src/gen/fortloop.js';
 import { hasWalker } from '../src/gen/walkerpath.js';
 import { shipHit } from '../src/sim/boss.js';
 import { hostile } from '../src/sim/sides.js';
@@ -28,7 +29,7 @@ const POOL = 1e6;                       // held over their own hull, so that no 
 export function surfaceSim({ biome, number = 8, seed = 1, hands = 'average', side = 'compact', held = null, wing = false, walker = false, airfield, ...over }) {
   const level = DUEL_HANDS[hands]?.level ?? 3, item = (id) => ({ id, level });
   let sectorSeed = seed * 7919 + number;
-  while ((hasWalker(sectorSeed, number, biome) || hasDiver(sectorSeed, number, biome)) !== walker) sectorSeed += 104729;
+  while ((hasWalker(sectorSeed, number, biome) || hasDiver(sectorSeed, number, biome) || hasFort(sectorSeed, number, biome)) !== walker) sectorSeed += 104729;
   const run = {
     ...createRun(seed, [], 'wayfarer', side, {}, 0, []), sector: number, sectorSeed, boss: null, planet: true, leg: 'surface', spaceWaves: 0,
     twist: null, capital: null, battle: null, territory: held ? fillTerritory(held, side, side === 'hegemony' ? 'compact' : 'hegemony') : null,

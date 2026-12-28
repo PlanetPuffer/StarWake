@@ -61,6 +61,15 @@ const FACE = (at, to) => `{
     sw.advance(1 / 60);
   }
 }`;
+/** Page code: over a city's towers, the sky fortress `side` filling the view with `then` done to it (`w`), your ship `off` from its middle; or, `there` false, the same view without it. */
+const FORTRESS = (then, off, there = true) => SURFACE('city', 0, `{
+  chord('Backquote');
+  const w = sw.sim.fort, at = w.body.flight.position.clone();
+  w.going = 0; ${then}; sw.advance(3);
+  at.y = w.body.flight.position.y;
+  if (!${there}) { w.beat.y -= 9000; sw.advance(0.1); } // (out of sight under the ground)
+  ${FACE(`{ x: at.x + ${off[0]}, y: at.y + ${off[1]}, z: at.z + ${off[2]} }`, 'at')}
+}`);
 /** Page code: a smoke gun's cloud at its thickest (sent for you by one near by), your ship `off` from its middle, looking through it; or, `there` false, the same view without it. */
 const SMOKED = (off, there = true) => SURFACE('ice', 0, `{
   const s = sw.sim, f = s.player.flight, V = f.position.constructor;
@@ -197,13 +206,13 @@ const BOSS = (role, far) => SPACE('belt', 6, `{ const s = sw.sim, f = s.player.f
     sw.advance(6);
     ${FACE(`boss.flight.position.clone().add(new V(${far}, ${far} * 0.15, 0).applyQuaternion(boss.flight.quaternion))`, 'boss.flight.position')} }`);
 
-/** Page code: the Gate held still in stage `stage`, its fire `fire` lit and `t` seconds on, seen from `eye` in its frame (its face is to -Z) toward `look`. */
+/** Page code: the Gate held still in stage `stage`, its fire `fire` lit and `t` seconds on (or several, each its own), seen from `eye` in its frame (its face is to -Z) toward `look`. */
 const LASTBOSS = (stage, eye, { fire = null, t = 0, look = [0, 0, 0] } = {}) => SPACE('belt', 6, `{ const s = sw.sim, f = s.player.flight, V = f.position.constructor;
     const boss = s.spawnBoss(f.position.clone().add(new V(0, 0, -1500)), 'greatgate'), at = (p) => new V(...p).applyQuaternion(boss.flight.quaternion).add(boss.flight.position);
-    s.wearGate(${stage}, true); sw.advance(4);
+    boss.ai.rest = 1e9; s.wearGate(${stage}, true); sw.advance(4); // (it attacks nobody)
     boss.ai.fly.hold = { way: new V(0, 0, 1), face: new V(0, 0, 1), pace: 0, spin: 0 }; boss.flight.velocity.set(0, 0, 0); boss.flight.quaternion.set(0, 1, 0, 0);
     ${FACE(`at(${JSON.stringify(eye)})`, `at(${JSON.stringify(look)})`)}
-    ${fire ? `s.lightGate('${fire}', ${t}); sw.advance(1 / 60);` : ''} }`);
+    ${[].concat(fire ?? []).map((kind, i) => `s.lightGate('${kind}', ${[].concat(t)[i]});`).join(' ')} ${fire ? 'sw.advance(1 / 60);' : ''} }`);
 
 /** Page code: the Swarm at its most, 270 drones, in `shape`, faced from where you stood as it began it, then `then` (`s` the sim, `w` the swarm, `hold(seconds)` with you still). */
 const SWARM = (shape, look, then) => SPACE('belt', 6, `{ const s = sw.sim, f = s.player.flight, V = f.position.constructor, from = f.position.clone();
@@ -549,6 +558,10 @@ export const SCENES = {
   gatewall: LASTBOSS(3, [190, 120, -900], { fire: 'wall', t: 2.35 }), // …and its great fires from a pilot's seat: the wall about to go over you, the slot, both barrels
   gateslot: LASTBOSS(2, [0, 0, -1300], { fire: 'slot', t: 3.2 }),
   gatehollow: LASTBOSS(2, [20, -20, -1250], { fire: 'hollow', t: 2.6 }),
+  gatetwo: LASTBOSS(2, [0, 0, -1300], { fire: ['slot', 'wall'], t: [3.2, 3.6] }), // …and two of them at once
+  gatewar: LASTBOSS(2, [180, 90, -700], { fire: ['war', 'hollow'], t: [2.6, 3.2] }),
+  gatelid: LASTBOSS(1, [0, 0, -760], { fire: 'lid', t: 5.2, look: [200, 0, -1400] }),
+  gatearms: LASTBOSS(1, [500, 1150, -300], { fire: 'arms', t: 3.6 }),
   gatefilled: LASTBOSS(2, [380, 90, -900], { fire: 'filled', t: 3.4, look: [0, 40, -200] }),
   devilfishguns: `${BOSS('devilfish', 330)} { // all fourteen of its guns lit, their glows between you and it
     const { ai } = sw.sim.boss; ai.rest = Infinity; ai.act = { what: 'cross', who: sw.sim.player, mode: 'tell', t: 0.7, side: 1, ghost: null, goes: 1 }; sw.advance(0.05); if (ai.lit.ports.some((k) => k < 0.5)) throw new Error('its guns are not lit'); }`,
@@ -736,6 +749,10 @@ export const SCENES = {
   arcology: LANDMARK('city', 'arcology', 1234, 330, 190, 180),
   swallowed: LANDMARK('alien', 'swallowed', 1234, 280, 110, 90),
   city: SURFACE('city', 60),
+  fort: FORTRESS('', [-150, 60, -210]), // the sky fortress over a city, filling the view…
+  fortnone: FORTRESS('', [-150, 60, -210], false), // …the same view without it…
+  forthurt: FORTRESS("w.lose(2); w.lose(3); w.core.dmg.hull = 0.2 * w.core.dmg.hullMax; w.place.sunk = 90", [-150, 20, -120]), // …from close in, two of its fans out, its hull open and burning…
+  forthurtnone: FORTRESS('', [-150, 20, -120], false), // …and that view without it
   cityhigh: SURFACE('city', 0, FACE('{ x: -450, y: sw.sim.terrain.surfaceAt(-450, 300) + 320, z: 300 }', '{ x: 40, y: sw.sim.terrain.surfaceAt(40, -140) + 40, z: -140 }')), // over downtown
   cityport: SURFACE('city', 0, FACE('{ x: -330, y: sw.sim.terrain.surfaceAt(-330, 1330) + 120, z: 1330 }', '{ x: -534, y: sw.sim.terrain.surfaceAt(-534, 1532) + 20, z: 1532 }')), // at its spaceport
   cityday: `${SURFACE('city', 60)} chord('KeyL'); sw.advance(1 / 60);`, // the next palette: by day (the city scenes' own is a night one)

@@ -8,22 +8,23 @@ import { createKit } from '../gen/shipkit/kit.js';
 import { createMoves } from '../gen/shipkit/motion.js';
 import { PARTS } from '../gen/warships/gate/body.js';
 import { PAINTS, SHAPES } from '../gen/warships/gate/gate.js';
-import { DEG, DRIVE, ENGINE, N, POINTS, R, REST, UNIT, clamp, createStand, ease, mix, on, ringPiece, standGate } from '../gen/warships/gate/rig.js';
+import { DEG, DRIVE, ENGINE, HULLS, N, POINTS, R, REST, UNIT, clamp, createStand, ease, mix, on, ringPiece, standGate, TAU } from '../gen/warships/gate/rig.js';
 import { pickSidePalette } from '../gen/sidepaints.js';
+import { FIRE } from '../sim/gateshapes.js';
 import { createGateFire } from './gatefire.js';
 import { paintsOf, shipMaterial } from './kitship.js';
 import { glowTexture } from './textures.js';
 
 const NEAR = 4000;         // a piece nearer to the eye than this is drawn in full, on a screen a thousand pixels high: all across its sector, on any but a small window…
 const SLACK = 1.1;         // …and stays so until this much farther
-const LIGHTS = 96;         // lights at once, at most…
+const LIGHTS = 150;        // lights at once, at most…
 const FLAMES = 64;         // …flames and threads
 const SOFT = 60;           // a light fades within this of the eye
 const THREAD = 6;          // straight pieces to a thread from arc to arc
 const COAT = 8;            // engines on the coat it grows
 const LIDS = 12;           // gaps drawn closing at once
 const DARK = new THREE.Color(0.4, 0.4, 0.4), LIVE = new THREE.Color(1, 1, 1);
-const HUE = Object.freeze({ green: new THREE.Color(0x86e04a), lime: new THREE.Color(0xb6f258), pale: new THREE.Color(0xe8ffd0), gold: new THREE.Color(0xffc070), white: new THREE.Color(0xffffff), red: new THREE.Color(0xff4a30) });
+const HUE = Object.freeze({ green: new THREE.Color(0x86e04a), lime: new THREE.Color(0xb6f258), pale: new THREE.Color(0xe8ffd0), gold: new THREE.Color(0xffc070), white: new THREE.Color(0xffffff), fire: new THREE.Color(0xff6a26), ice: new THREE.Color(0x58a8ff), red: new THREE.Color(0xff4a30) });
 
 // ---------- its shapes, built ahead ----------
 
@@ -165,6 +166,8 @@ const LIT = Array.from({ length: N }, (_, i) => ({
   arc: `arc${i}`, gun: `gun${i}`, mouth: POINTS[`mouth${i}`].at, engine: POINTS[`engine${i}`].at, drive: POINTS[`drive${i}`]?.at,
   seams: [-20, 14].map((d) => ({ before: on(d * DEG, R - 11, -9), behind: on(d * DEG, R + 2, 13), late: (i * 60 + d) * DEG * 2 })),
 }));
+/** Where the wall's sign lights each arc's face, from the middle out. */
+const SEAMS = [[-22, 44], [0, 34], [20, 44], [0, 22], [-14, 32], [14, 32]].map(([d, r]) => ({ at: on(d * DEG, r, -24), late: (44 - r) / 40 }));
 const TIED = [on(33 * DEG, R - 2, 0), on(-34 * DEG, R - 2, 0)], MIDDLE = [0, 0, 0];
 
 /** The Gate under `group`. */
@@ -262,11 +265,32 @@ export function createGateView(group, effects) {
       }
     }
   }
-  function lights(ai, time) {
+  /** What lights up on it as the sign of each of its attacks, and dies away as the fire comes; and its small guns' mouths before they fire. */
+  function signs(ai, late) {
+    const { lights: l } = made;
+    for (const f of ai.fire) {
+      const t = f.t - late, { warns } = FIRE[f.kind], k = clamp(t / (0.8 * warns)) * (t < warns ? 1 : Math.exp(-(t - warns) * 1.5));
+      if (k < 0.02) continue;
+      if (f.kind === 'wall') { // out from the middle, but on the arc that sleeps
+        for (let i = 0; i < N; i++) if (i !== f.arc) for (const at of SEAMS) l.put(placed(LIT[i].arc, at.at), 130 * k, HUE.fire, 1.1 * k * clamp(t * 1.4 - at.late));
+      } else if (f.kind === 'arms') for (const { arc, engine } of LIT) { l.put(placed(arc, engine), 170 * k, HUE.green, 1.1 * k); l.put(_p, 80 * k, HUE.white, 1.2 * k); }
+      else if (f.kind === 'lid') for (let i = 0; i < 36; i++) { // it runs out over its face to the rim, gold
+        const a = i * TAU / 12 + (i % 3) * 0.17, ring = i % 3;
+        l.put(_p.set(Math.cos(a) * (300 + 195 * ring), Math.sin(a) * (300 + 195 * ring), -130), 150 * k, HUE.gold, 1.5 * k * clamp(t * 3 - 0.8 * ring));
+      }
+      else if (f.kind === 'hollow') for (const { gun, mouth } of LIT) l.put(placed(gun, mouth), 100 * k, HUE.lime, 1.5 * k);
+      else if (f.kind === 'face') for (let i = 0; i < 6; i++) l.put(_p.set(Math.cos(i * TAU / 6) * 268, Math.sin(i * TAU / 6) * 268, -40), 120 * k, HUE.lime, 1.4 * k);
+      else if (f.kind === 'war') HULLS.forEach((i) => l.put(placed(POINTS[`point${i}`].on, POINTS[`point${i}`].at), 160 * k, i === 0 ? HUE.fire : HUE.ice, 1.6 * k));
+      else if (f.kind === 'slot') l.put(placed(POINTS.point0.on, POINTS.point0.at), 180 * k, HUE.fire, 1.7 * k);
+    }
+    for (const { mouths, lit } of ai.guns) if (lit > 0.02) for (const m of mouths) l.put(placed(m.on, m.at), 25 + 45 * lit, HUE.lime, 1.4 * lit);
+  }
+  function lights(ai, time, late) {
     const { lights: l, flames: f, road, body } = made, open = body.door * (1 - ease(body.grown * 2)), grown = ease(body.grown);
     l.begin();
     f.begin();
     if (!ai.husk) arcLights(time);
+    signs(ai, late);
     ai.gaps.forEach((gap, k) => { // an open gap burns, less and less as it closes
       const { root, role } = PARTS[k], left = 1 - gap.shut, wide = role === 'gatepetal' ? 60 : 110;
       if (gap.state !== 'gap') return;
@@ -329,7 +353,7 @@ export function createGateView(group, effects) {
       }
       pieces(ai, (NEAR * heightPx * camera.projectionMatrix.elements[5]) / (1000 * 1.6));
       lids(ai, v.lids);
-      lights(ai, time);
+      lights(ai, time, late);
       const beat = 0.5 + 0.5 * Math.sin(time * 2.6);
       for (const b of made.batches) b.material.userData.u.uVein.value = mix(0.8, 1.7, beat * clamp(0.35 + ai.body.wake));
       fire.draw(ai.fire, late);

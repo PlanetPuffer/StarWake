@@ -11,8 +11,8 @@ import { turnToward } from './devilfishflight.js';
  * pace], a rush.
  */
 export const FLIGHT = Object.freeze([
-  { pace: 95, turn: 0.3, spin: 0.28, tilts: 0.3, pass: 620, past: 900, edge: 0 },                       // straight on, slowly
-  { pace: 150, turn: 0.42, spin: 0.42, tilts: 0.4, pass: 520, past: 1000, edge: 3 },                     // over you, and about
+  { pace: 130, turn: 0.36, spin: 0.28, tilts: 0.36, pass: 480, past: 700, edge: 0 },                       // straight on, slowly
+  { pace: 150, turn: 0.42, spin: 0.42, tilts: 0.4, pass: 440, past: 700, edge: 3 },                     // over you, and about
   { pace: 170, turn: 0.45, spin: 0.55, tilts: 0.5, pass: 760, past: 1100, edge: 2 },                     // on its edge as often as on its face
   { pace: 70, turn: 0.4, spin: 0.16, tilts: 0.35, pass: 700, past: 700, edge: 2, lunge: [9, 2.2, 260] }, // it drifts, and lunges
   { pace: 250, turn: 1.15, spin: 0.9, tilts: 1.7, pass: 210, past: 620, edge: 0, lunge: [5, 1, 420] },    // small and quick
@@ -20,12 +20,13 @@ export const FLIGHT = Object.freeze([
 const ACCEL = [60, 80, 80, 170, 320];  // u/s it gains or loses a second
 const SPINS = 0.15;                    // radians a second it gains or loses of its roll, a second
 const HOME = 0.82;                     // past this share of the arena it comes about whatever it was doing
+const EDGE = 0.95;                     // …and past this one no attack takes it farther out
 const LOOKS = 520;                     // so near whom it passes it turns flat to them, or edge on
 
 const UP = new Vector3(0, 1, 0), AXIS = new Vector3(0, 0, 1);
 const _off = new Vector3(), _way = new Vector3(), _side = new Vector3(), _face = new Vector3(), _h = new Vector3(), _was = new Vector3(), _q = new Quaternion();
 
-/** What it wants of its flight: `leg` ('come' or 'past'), `count` its passes, `side` the way it goes by, `t` since its leg began and `rush` since its last lunge; `hold`: an attack's own way of flying it, `{ way, pace, face, spin }`, any of it (step 2). */
+/** What it wants of its flight: `leg` ('come' or 'past'), `count` its passes, `side` the way it goes by, `t` since its leg began and `rush` since its last lunge; `hold`: an attack's own way of flying it, `{ way (unless `flies` is false), pace, face, spin }`, any of it, and how quickly: `{ turn, tilts, quick, whirls }` in place of its stage's `turn`, `tilts`, ACCEL and SPINS. */
 export const createGateFlight = () => ({ leg: 'come', t: 0, count: 0, rush: 0, side: new Vector3(0, 1, 0), way: new Vector3(0, 0, -1), face: new Vector3(0, 0, -1), pace: 0, spin: 0, hold: null });
 
 const stageFlight = (stage) => FLIGHT[stage - 1];
@@ -68,24 +69,31 @@ export function steerGate(ship, q, stage, room, avoid, draws, dt) {
   if (rushing && fly.rush > s.lunge[0] + s.lunge[1]) fly.rush = 0;
   fly.pace = rushing ? s.lunge[2] : s.pace;
   if (fly.hold) {
-    if (fly.hold.way) fly.way.copy(fly.hold.way);
+    if (fly.hold.way && fly.hold.flies !== false) fly.way.copy(fly.hold.way);
     if (fly.hold.face) fly.face.copy(fly.hold.face);
     fly.pace = fly.hold.pace ?? fly.pace;
+    // Past the edge it goes no farther out, as nobody it is after can; getting into place (`home`) it comes back in. A door goes through with it.
+    const out = f.position.length() / room, along = fly.way.dot(_h.copy(f.position).normalize());
+    if (out > EDGE && fly.hold.flies !== false && fly.hold.home !== null && (along > 0 || fly.hold.home)) {
+      _h.multiplyScalar(-Math.max(0, along) - (fly.hold.home ? 5 * (out - EDGE) : 0)).add(fly.way);
+      const left = _h.length();
+      if (left < 0.05) fly.pace = 0; else { fly.way.copy(_h).divideScalar(left); fly.pace *= Math.min(1, left); }
+    }
   }
 }
 
 /** Fly boss `ship`, in stage `stage`, a step on, by what it wants. */
 export function flyGate(ship, stage, dt) {
-  const f = ship.flight, { fly } = ship.ai, s = stageFlight(stage), speed = f.velocity.length(), quick = ACCEL[stage - 1] * dt;
+  const f = ship.flight, { fly } = ship.ai, { hold } = fly, s = stageFlight(stage), speed = f.velocity.length(), quick = (hold?.quick ?? ACCEL[stage - 1]) * dt, whirls = (hold?.whirls ?? SPINS) * dt;
   if (speed > 1) _h.copy(f.velocity).divideScalar(speed); else _h.copy(fly.way);
-  turnToward(_h, fly.way, Math.min(1, _h.angleTo(fly.way) * 2) * s.turn * dt);
+  turnToward(_h, fly.way, Math.min(1, _h.angleTo(fly.way) * 2) * (hold?.turn ?? s.turn) * dt);
   f.velocity.copy(_h).multiplyScalar(speed + Math.min(quick, Math.max(-quick, fly.pace - speed)));
   f.position.addScaledVector(f.velocity, dt);
   // Its axis comes round to where its face should be, and it rolls about it.
   forwardOf(f.quaternion, _was);
   _face.copy(_was);
-  turnToward(_face, fly.face, Math.min(1, _was.angleTo(fly.face) * 1.5) * s.tilts * dt);
-  const want = fly.hold?.spin ?? s.spin;
-  fly.spin += Math.min(SPINS * dt, Math.max(-SPINS * dt, want - fly.spin));
+  turnToward(_face, fly.face, Math.min(1, _was.angleTo(fly.face) * 1.5) * (hold?.tilts ?? s.tilts) * dt);
+  const want = hold?.spin ?? s.spin;
+  fly.spin += Math.min(whirls, Math.max(-whirls, want - fly.spin));
   f.quaternion.premultiply(_q.setFromUnitVectors(_was, _face)).multiply(_q.setFromAxisAngle(AXIS, fly.spin * dt)).normalize();
 }

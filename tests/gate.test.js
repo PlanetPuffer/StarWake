@@ -1,5 +1,5 @@
 // The Gate (docs/superpowers/specs/2026-12-27-starwake-boss-design.md, "Built"): its rig, its five stages and the changes between, the
-// hole through it, what is shot off it and grows back, its mending and how it flies. Its attacks are not built.
+// hole through it, what is shot off it and grows back, its mending and how it flies. Its attacks are gateattacks.test.js's.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
@@ -84,13 +84,13 @@ test('any hit counts on its hull, in every stage: half of one on a part', () => 
   }
 });
 
-test('its eye and its heart are half as soft again as its hull', () => {
-  for (const [stage, role, on] of [[2, 'gateeye', 'body'], [5, 'gateheart', 'heart']]) {
+test('its eye is a fifth softer than its hull, and its heart half as soft again', () => {
+  for (const [stage, role, on, soft] of [[2, 'gateeye', 'body', 1.2], [5, 'gateheart', 'heart', 1.5]]) {
     const { sim, boss } = gateFight();
     bring(sim, boss, stage);
     still(boss);
     pass(sim, 0.1);
-    near(hit(sim, boss, ...lineTo(boss, partOn(boss, role, on))) / hit(sim, boss, ...lineTo(boss, boss)), 1.5, 0.02);
+    near(hit(sim, boss, ...lineTo(boss, partOn(boss, role, on))) / hit(sim, boss, ...lineTo(boss, boss)), soft, 0.02);
   }
 });
 

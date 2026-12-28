@@ -12,6 +12,7 @@
 // frigate's `launch`, a hangar bay's `scramble`, a dreadnought's `charge`, a
 // jelly's `pulse`, a hive's `brood`, an ovarch's `birth`, `clutch`, `sacTell` and `sacBurst`). A gun on a mount fires along
 // its barrel, which its role turns (see pivots.js); any other fires along the nose.
+import { FORT } from '../gen/fortplan.js';
 import { MathUtils, Quaternion, Vector3 } from 'three';
 import { hypot2 } from './hypot.js';
 import { ATMOSPHERE, FLIGHT_DEFAULTS, createFlightState, forwardOf, rightOf, stepAtmosphere, stepFlight, steerTo, upOf, STEER_GAIN, throttleFor, uprightTo } from './flight.js';
@@ -336,19 +337,19 @@ export const ROLE_STATS = {
   raywing: { class: 'creature', big: true, hull: 130, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   raytail: { class: 'creature', big: true, hull: 100, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   // The Gate, the story's last boss: a ring that has swallowed three warships (see gatefight.js). Its bows, great guns, hoods, horns and
-  // petals can be shot off it, guard nothing, and pass its hull half of what they take; its eye and its heart are its hull, and softer.
+  // petals can be shot off it, guard nothing, and pass its hull half of what they take (its hoods three quarters); its eye and its heart are its hull, and softer.
   greatgate: {
-    class: 'creature', big: true, hull: 9000, shield: 0, fireInterval: Infinity, knee: 0.012, creature: true,
+    class: 'creature', big: true, hull: 3300, shield: 0, fireInterval: Infinity, knee: 0.012, creature: true,
     holds: true, // its engines hold it against the bodies' pull
     arrives: Object.freeze({ near: 1500, far: 1900, room: 900 }), // the whole of it in view
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 170, minSpeed: 0, accel: 80, boostSpeed: 420, boostMax: 1000, boostMinStart: 1, pitchRate: 0.4, yawRate: 0.4, rollRate: 0.6, alignRate: 1 },
   },
   gatebow: { class: 'armoured', big: true, hull: 420, shield: 0, fireInterval: Infinity, passes: 0.5, flight: FLIGHT_DEFAULTS },
   gategun: { class: 'armoured', big: true, hull: 300, shield: 0, fireInterval: Infinity, passes: 0.5, flight: FLIGHT_DEFAULTS },
-  gatehood: { class: 'creature', big: true, hull: 260, shield: 0, fireInterval: Infinity, passes: 0.5, flight: FLIGHT_DEFAULTS },
+  gatehood: { class: 'creature', big: true, hull: 260, shield: 0, fireInterval: Infinity, passes: 0.75, flight: FLIGHT_DEFAULTS },
   gatehorn: { class: 'creature', big: true, hull: 420, shield: 0, fireInterval: Infinity, passes: 0.5, flight: FLIGHT_DEFAULTS },
   gatepetal: { class: 'creature', big: true, hull: 160, shield: 0, fireInterval: Infinity, passes: 0.5, flight: FLIGHT_DEFAULTS },
-  gateeye: { class: 'creature', big: true, hull: 1, shield: 0, fireInterval: Infinity, relay: 1, weak: 1.5, flight: FLIGHT_DEFAULTS },
+  gateeye: { class: 'creature', big: true, hull: 1, shield: 0, fireInterval: Infinity, relay: 1, weak: 1.2, flight: FLIGHT_DEFAULTS },
   gateheart: { class: 'creature', big: true, hull: 1, shield: 0, fireInterval: Infinity, relay: 1, weak: 1.5, flight: FLIGHT_DEFAULTS },
   // The Storm Fort: a ring round a keep that holds its ground, turning (see stormfortfight.js); its great coils (its
   // guards) and its spear guns stand on the ring.
@@ -505,6 +506,9 @@ export const ROLE_STATS = {
   walkercore: { class: 'structure', big: true, hull: 720, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   divergun: { class: 'structure', big: true, hull: 160, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // a diving warship's gun houses, and its core (see diverfight.js, likewise)
   divercore: { class: 'structure', big: true, hull: 720, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  fortfan: { class: 'structure', big: true, hull: FORT.fans[0].hull, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // a sky fortress's fans, guns and core (see fortfight.js, likewise)
+  fortgun: { class: 'structure', big: true, hull: 90, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  fortcore: { class: 'structure', big: true, hull: FORT.core.hull, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   // The ground defenses: each acts through `act` (see the world), so none fires bolts.
   fieldgun: { class: 'structure', big: true, hull: 90, shield: 0, fireInterval: FIELD_GUN.every, boltDamage: FIELD_GUN.damage, boltSpeed: FIELD_GUN.speed, boltRadius: 1.1, spread: 0.004, flight: FLIGHT_DEFAULTS }, // your base's alone (see baseguns.js)
   battery: { class: 'structure', big: true, hull: 130, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
@@ -2892,7 +2896,7 @@ const BEHAVIOURS = {
   maelstrom: (ship, sim, dt) => maelstrom(ship, sim, dt, HELM), clamp: () => HOLD,
   prism: prismShip, lancer: prismShip, guard: prismShip, splinter: prismShip, reflector: () => HOLD,
   leech, rider: leech, needlefin, jelly, spore: (ship, sim) => seek(ship, sim, 0.3), mimic, veilwing, barbshell, skimmer: dart,
-  generator: () => HOLD, airfield: () => HOLD, flak, hive, spitter: flak, eggsac: hive, dropship, burner: () => HOLD, walkerknee: () => HOLD, walkergun: () => HOLD, walkercore: () => HOLD, divergun: () => HOLD, divercore: () => HOLD,
+  generator: () => HOLD, airfield: () => HOLD, flak, hive, spitter: flak, eggsac: hive, dropship, burner: () => HOLD, walkerknee: () => HOLD, walkergun: () => HOLD, walkercore: () => HOLD, divergun: () => HOLD, divercore: () => HOLD, fortfan: () => HOLD, fortgun: () => HOLD, fortcore: () => HOLD,
   battery, beamtower, mortar: (ship, sim, dt) => (ship.friendly ? siege(ship, sim, dt, HELM) : mortar(ship, sim, dt)), pointdef, radar: () => HOLD,
   popup: (ship, sim, dt) => popup(ship, sim, dt, HELM), flakbattery: (ship, sim, dt) => flakbattery(ship, sim, dt, HELM),
   rocketcarrier: (ship, sim, dt) => rocketcarrier(ship, sim, dt, HELM), repairrig: (ship, sim, dt) => repairrig(ship, sim, dt, HELM), smokegun: (ship, sim, dt) => (ship.friendly ? screen : smokegun)(ship, sim, dt, HELM), fieldgun: (ship, sim, dt) => fieldgun(ship, sim, dt, HELM),

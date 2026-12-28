@@ -73,7 +73,9 @@ import { createGroaning, windOn } from './audio/ambient.js';
 import { createGhostEar } from './audio/ghostear.js';
 import { createWalkerEar } from './audio/walkerear.js';
 import { createDiverEar } from './audio/diverear.js';
+import { createFortEar } from './audio/fortear.js';
 import { createDevilfishEar } from './audio/devilfishear.js';
+import { createGateEar } from './audio/gateear.js';
 import { createOrganEar } from './audio/organear.js';
 import { createStormEar } from './audio/stormear.js';
 import { createSwarmEar } from './audio/swarmear.js';
@@ -152,7 +154,7 @@ let frameRate = frameRateOf(storage.get('frameRate', null)); // '60' or 'display
 const rate = (idle = false) => (frameRate === 'display' ? Infinity : idle ? IDLE_RATE : FRAME_RATE);
 const audio = createAudio(globalThis.AudioContext, { volume: mergeVolume(storage.get(VOLUME_KEY, null), storage.get('muted', true)) }); // 'muted': a save from before the sliders
 const heard = createHearing(gfx.camera);
-const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning(), hearStorm = createStormEar(audio, heard), hearOrgan = createOrganEar(audio, heard), hearRay = createDevilfishEar(audio, heard), hearGhost = createGhostEar(audio, heard), hearSwarm = createSwarmEar(audio, heard), hearWalker = createWalkerEar(audio, heard), hearDiver = createDiverEar(audio, heard);
+const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning(), hearStorm = createStormEar(audio, heard), hearOrgan = createOrganEar(audio, heard), hearRay = createDevilfishEar(audio, heard), hearGate = createGateEar(audio, heard), hearFort = createFortEar(audio, heard), hearGhost = createGhostEar(audio, heard), hearSwarm = createSwarmEar(audio, heard), hearWalker = createWalkerEar(audio, heard), hearDiver = createDiverEar(audio, heard);
 /** The place an event's sound comes from: none for your own, which are here. */
 const from = (ev, pos = ev.pos) => (ev.owner === 'player' ? undefined : heard(pos));
 /** How far your weapon `id` is levelled, 0 (level 1) to 1 (level 5): what it sounds like. A shade more with a Switchblade's wings open, so its guns are lower and fuller there. */
@@ -705,9 +707,11 @@ function route(ev, cleared, arrivals) {
     case 'storm': hearStorm.told(ev, sim.boss?.phase ?? 1); break; // a Storm Fort's: audio/stormear.js
     case 'organ': // an Organ's: audio/organear.js
     case 'worksGuard': hearOrgan.told(ev, sim); break; // and the same guards' over a gas giant
+    case 'greatgate': hearGate.told(ev); break; // the Gate's: audio/gateear.js
     case 'ray': hearRay.told(ev); break; // a Devilfish's: audio/devilfishear.js
     case 'walker': hearWalker.told(ev); break; // a great walker's: audio/walkerear.js
     case 'diver': hearDiver.told(ev); break; // an ocean's diving warship's: audio/diverear.js
+    case 'fort': hearFort.told(ev); break; // a sky fortress's: audio/fortear.js
     case 'ghost': hearGhost.told(ev); break; // a Ghost's: audio/ghostear.js
     case 'swarm': hearSwarm.told(ev); break; // the Swarm's: audio/swarmear.js
     case 'klaxon': audio.doorsOpen(heard(ev.pos)); break; // from the side that opens
@@ -1629,15 +1633,15 @@ function debugGasGiant() {
   buildSector({ biome: GAS });
 }
 
-/** Debug: this sector's surface with a mini-boss on it, whatever its lot: on an ocean the diving warship, else a great walker; with one there already, the next. A ground that has no beat for it gives way to a desert, then to ice. */
+/** Debug: this sector's surface with a mini-boss on it, whatever its lot: on an ocean the diving warship, over a city, lava or a gas giant the sky fortress, else a great walker; with one there already, the next. A ground that has no beat for it gives way to a desert, then to ice. */
 function debugWalker() {
   if (!sim.player.alive) return;
-  const ids = [...Object.keys(WALKERS), 'diver'], here = behind().terrain?.plan.biome ?? 'rocky';
-  const walker = sim.diver ? ids[0] : sim.walker ? ids[ids.indexOf(sim.walker.id) + 1] : here === 'ocean' ? 'diver' : ids[0];
+  const ids = [...Object.keys(WALKERS), 'diver', 'fort'], skies = ['city', 'lava', GAS], here = behind().terrain?.plan.biome ?? 'rocky';
+  const there = sim.walker?.id ?? (sim.diver ? 'diver' : sim.fort ? 'fort' : null), walker = there ? ids[(ids.indexOf(there) + 1) % ids.length] : here === 'ocean' ? 'diver' : skies.includes(here) ? 'fort' : ids[0];
   run = foldLeg({ ...run, planet: true, snared: false, deadShip: false }, behind(), 'surface');
-  for (const biome of walker === 'diver' ? ['ocean'] : [here, 'desert', 'ice']) {
+  for (const biome of walker === 'diver' ? ['ocean'] : walker === 'fort' ? [skies.includes(here) ? here : 'city', 'lava'] : [here, 'desert', 'ice']) {
     buildSector({ biome, walker });
-    if (sim.walker ?? sim.diver) return;
+    if (sim.walker ?? sim.diver ?? sim.fort) return;
   }
 }
 
