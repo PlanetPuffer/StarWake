@@ -5,7 +5,8 @@
 //
 // A line a seed: how much they are `lined` up (of the pairs of one army within 180 of each other, the share that lies within 7 degrees of straight along or straight across the strip: 0.16 is chance),
 // the rounds in the air (the mean, and what 1 moment in 20 has more than; of the mean, what the armies fire at each other, `up` at whoever flies, and what the ships fire and drop, `sky`; `mines` lie apart; how many ships `fly`), great shells aloft at the most, salvos of rockets a minute (from sector 6) and the most racks of one army firing at once, shots a minute, the share of moments with nothing in the air, vehicles lost (yours, theirs), the least room between
-// two hulls of one army (below 0: one in the other) and between two foes, the share dug in, the most new ways one made from one spot, barred by another, the steepest ground one stood on (degrees), and how far the front went.
+// two hulls of one army (below 0: one in the other) and between two foes, the share dug in, the most new ways one made from one spot, barred by another, the steepest ground one stood on (degrees), and how far the front went, and posts `taken`;
+// of either side's walls of light the share of the time a vehicle with one `wall` lives and it is `up`, how often one `bursts`, and the shots `stopped`.
 import { Vector3 } from 'three';
 import { createWarLine } from '../../src/render/warline.js';
 import { circle, hullGap, warSim } from '../groundwarkit.js';
@@ -22,7 +23,8 @@ for (let seed = from; seed <= to; seed++) {
   if (calm) sim.groundFight.air.step = () => {}; // nobody flies but you
   const { armies, field: { at } } = sim.groundFight, line = createWarLine(sim), air = [], waits = new Map(), firing = new Map(), sides = new Map(), lost = [0, 0], up = new Vector3();
   const aloft = { up: 0, sky: 0, mines: 0, theirs: 0, ours: 0 }, posts = new Set(sim.groundFight.places.flatMap((p) => [p.gun?.id, p.bunker?.id]));
-  let salvos = 0, racks = 0, great = 0, dug = 0, stood = 0, shots = 0, lined = 0, pairs = 0, near = Infinity, foes = Infinity, ways = 0, steep = 0, f0 = Infinity, f1 = -Infinity;
+  const walls = [0, 1].map(() => ({ stood: 0, up: 0, bursts: 0, hits: 0 }));
+  let taken = 0, salvos = 0, racks = 0, great = 0, dug = 0, stood = 0, shots = 0, lined = 0, pairs = 0, near = Infinity, foes = Infinity, ways = 0, steep = 0, f0 = Infinity, f1 = -Infinity;
   for (let i = 0; i < seconds / DT; i++) {
     if (marks && i % 30 === 0) for (const v of armies[1].driven.list.filter((o) => o.ship.alive).sort((p, q) => at.u(p.ship.flight.position.x, p.ship.flight.position.z) - at.u(q.ship.flight.position.x, q.ship.flight.position.z)).slice(0, marks)) sim.groundFight.mark(v.ship);
     if (over) circle(sim);
@@ -31,6 +33,9 @@ for (let seed = from; seed <= to; seed++) {
     for (const a of armies) for (const v of a.driven.list) if (!sides.has(v.ship.id)) sides.set(v.ship.id, a);
     for (const ev of sim.drainEvents()) {
       if (ev.type === 'shot' || ev.type === 'mortarFire' || ev.type === 'flakFire') shots++;
+      if (ev.type === 'placeTaken') taken++;
+      if (ev.type === 'wallHit') walls[ev.yours ? 0 : 1].hits++;
+      if (ev.type === 'wallBreak') walls[ev.yours ? 0 : 1].bursts++;
       if (ev.type === 'explode' && sides.has(ev.id)) lost[armies.indexOf(sides.get(ev.id))]++;
     }
     for (const a of armies) for (const v of a.driven.list) {
@@ -49,6 +54,7 @@ for (let seed = from; seed <= to; seed++) {
     aloft.theirs += sim.groundFight.air.theirs.length; aloft.ours += sim.groundFight.air.ours.length;
     air.push(n);
     if (i % 60) continue;
+    for (const w of sim.walls ?? []) { const s = walls[w.yours ? 0 : 1]; s.stood++; if (w.up) s.up++; }
     f0 = Math.min(f0, line.front); f1 = Math.max(f1, line.front);
     const all = armies.map((a) => a.driven.list.filter((v) => v.ship.alive).map((v) => { const p = v.ship.flight.position; steep = Math.max(steep, up.set(0, 1, 0).applyQuaternion(v.ship.flight.quaternion).angleTo(up.clone().set(0, 1, 0)) * 180 / Math.PI); return [at.u(p.x, p.z), at.v(p.x, p.z)]; }));
     for (const own of all) own.forEach(([u, v], k) => { for (const [a, b] of own.slice(k + 1)) {
@@ -58,7 +64,7 @@ for (let seed = from; seed <= to; seed++) {
     for (const { driven: { list } } of armies) list.forEach((v, k) => { stood++; if (v.war.dug) dug++; for (const o of list.slice(k + 1)) near = Math.min(near, hullGap(v, o)); });
     for (const [u, v] of all[0]) for (const [a, b] of all[1]) foes = Math.min(foes, Math.hypot(a - u, b - v));
   }
-  const whole = [...air].sort((a, b) => a - b), row = { lined: lined / pairs, air: mean(air), up: aloft.up / air.length, sky: aloft.sky / air.length, mines: aloft.mines / air.length, 'fly theirs': aloft.theirs / air.length, 'fly yours': aloft.ours / air.length, most: whole[Math.floor(whole.length * 0.95)], great, salvos: (salvos * 60) / seconds, racks, 'shots/min': (shots * 60) / seconds, quiet: whole.filter((n) => n === 0).length / whole.length, yours: lost[0], theirs: lost[1], near, foes, dug: dug / stood, ways, steep, front: f1 - f0 };
+  const whole = [...air].sort((a, b) => a - b), row = { lined: lined / pairs, air: mean(air), up: aloft.up / air.length, sky: aloft.sky / air.length, mines: aloft.mines / air.length, 'fly theirs': aloft.theirs / air.length, 'fly yours': aloft.ours / air.length, most: whole[Math.floor(whole.length * 0.95)], great, salvos: (salvos * 60) / seconds, racks, 'shots/min': (shots * 60) / seconds, quiet: whole.filter((n) => n === 0).length / whole.length, yours: lost[0], theirs: lost[1], near, foes, dug: dug / stood, ways, steep, front: f1 - f0, taken, ...Object.assign({}, ...walls.map((w, k) => ({ [`wall${k ? ' theirs' : ' yours'}`]: w.stood / seconds, [`up${k ? ' theirs' : ' yours'}`]: w.up / seconds, [`bursts${k ? ' theirs' : ' yours'}`]: w.bursts, [`stopped${k ? ' theirs' : ' yours'}`]: w.hits }))) };
   sums.push(row);
   console.log(`seed ${seed}: ${Object.entries(row).map(([k, x]) => `${k} ${+x.toFixed(2)}`).join('  ')}`);
 }

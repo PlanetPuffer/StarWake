@@ -998,6 +998,7 @@ export function* buildActors(sim, root, shade = null) {
       case 'domeBreak': domes?.broke(ev); break;
       case 'domeBack': domes?.back(ev); break;
       case 'domeDown': domes?.down(ev); break;
+      case 'wallHit': effects.sparks(ev.pos, false); break; // (the sheet itself: walls.js)
       case 'airfieldBurst': // a piece of an airfield going, in turn (airfieldview.js draws what is left)
         effects.explosion(ev.pos, ev.size);
         effects.debris(ev.pos, ev.size * 3);
