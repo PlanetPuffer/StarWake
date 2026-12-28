@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { inOneGo } from '../src/core/steps.js';
-import { BASE_PLAN, CARTWAYS, DOME_REACH, FILL, LEVEL, LOTS, PADS, PLATES, SPOTS, STRIP, STRIP_DECK, bare, brink, grownBy, offWay, plateSize, topAt } from '../src/gen/baseplan.js';
+import { BASE_PLAN, CARTWAYS, DOME_REACH, FILL, LEVEL, LOTS, OUTPOSTS, PADS, PLATES, POST_FLOOR, SPOTS, STRIP, STRIP_DECK, bare, brink, grownBy, offWay, plateSize, topAt } from '../src/gen/baseplan.js';
 import { createTerrain } from '../src/gen/terrain.js';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
 import { createParked } from '../src/render/base/parked.js';
@@ -33,6 +33,8 @@ function standing(state) {
   const sky = inOneGo(timetable(state, shade.top)), m = inOneGo(gathering(state, shade.top));
   m.finish();
   plants.terraces(shade.top, landings(state, shade.top));
+  plants.round({});
+  plants.round(state.posts);
   const trees = [], [near, , wild, , town] = plants.group.children, at = new THREE.Matrix4(), size = new THREE.Vector3(), foot = new THREE.Vector3(), q = new THREE.Quaternion();
   for (const mesh of [near, wild, town]) for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, at); at.decompose(foot, q, size); if (mesh !== wild || (Math.hypot(foot.x + 80, foot.z - 420) < 150)) trees.push([...foot.toArray(), size.x, size.y]); }
   return { pieces: [...pieces.filter(([name]) => name !== 'cranes'), ...ships], m, sky, // (the port's cranes stand only while nothing moves)
@@ -164,8 +166,15 @@ test('what a craft brings goes with it to where it is for and stays there: it le
   }
 });
 
+/** The ground, or what stands on it, that whoever walks at (x, y, z) has under them: off the plateau, an outpost's own; on the strip its deck. */
+function underfoot(top, x, y, z) {
+  if (Math.abs(z - STRIP.z) < STRIP.half + 1 && y < STRIP_DECK + 2) return STRIP_DECK;
+  const post = OUTPOSTS.find((o) => Math.hypot(x - o.x, z - o.z) < 62);
+  return post ? post.top + POST_FLOOR : Math.max(topAt(x, z), top(x, z));
+}
 /** Whether what `by` names stands in `state`, or is being mended, and (x, z) is right by it. */
 function servedAt(by, x, z, state, reach) {
+  if (/^post/.test(by)) return OUTPOSTS.some(({ id, x: p, z: q }) => by === `post${id}` && state.posts?.[id] && !state.posts[id].broken && Math.hypot(x - p, z - q) < 62);
   const near = (p, r) => Math.hypot(x - p.x, z - p.z) < r + reach, thing = state.lots[by] ?? state.spots[by], whole = thing && (!thing.broken || thing.mending);
   if (by === 'tower') return !state.tower.hurt && Math.hypot(x, z) < 100;
   if (by === 'town') return Math.hypot(x, z) < 156;
@@ -188,7 +197,7 @@ test('people step out of what stands on its plate and walk in at a door, over th
         on++;
         if (!w2.size || !walk.way(((k + ROUND - 1) % ROUND) / ROUND).size) continue; // in the door, or under the craft
         const [x, y, z] = w.at, from = Math.hypot(x - c.at[0], z - c.at[2]);
-        assert.ok(Math.abs(y - Math.max(topAt(x, z), top(x, z))) < 1.6, `${name}: ${craft.name}'s people at ${w.at.map(Math.round)}, ${(y - Math.max(topAt(x, z), top(x, z))).toFixed(1)} off the ground`);
+        assert.ok(Math.abs(y - underfoot(top, x, y, z)) < 1.6, `${name}: ${craft.name}'s people at ${w.at.map(Math.round)}, ${(y - underfoot(top, x, y, z)).toFixed(1)} off the ground`);
         for (const side of [-1.2, 1.2]) { const high = top(x + Math.cos(w.yaw) * side, z - Math.sin(w.yaw) * side); assert.ok(high < y + 1.6, `${name}: ${craft.name}'s people in a wall ${(high - y).toFixed(1)} high at ${w.at.map(Math.round)}`); }
         assert.ok(from > 5 || Math.abs(c.at[1] - y) < 2, `${name}: under ${craft.name} in the air`);
         assert.ok(apart(w.at, w2.at) < 2.3, `${name}: they run`);
@@ -379,6 +388,9 @@ test('the beams go round as an attack begins, as each next wave does and while t
   const reach = [], farthest = Object.entries(piecesOf(BASE_STATES.port5)).reduce((most, [name, part]) => { if (/^(port|cranes)$/.test(name)) { const { pos } = drawPiece(name, part, bare).s; for (let i = 0; i < pos.length; i += 3) most = Math.max(most, Math.hypot(pos[i], pos[i + 2])); } return most; }, 0);
   for (let t = 0; t <= SHUT[1]; t += 0.5) { mood.step(T + t, fight); reach.push(windows.x); }
   assert.ok(reach.every((r, i) => !i || r >= reach[i - 1]) && reach.at(-1) > farthest + 24, `the dark goes out from the tower: ${reach.map(Math.round)}`);
+  const posts = Math.max(...OUTPOSTS.map((o) => Math.hypot(o.x, o.z))) + 62;
+  mood.step(T + 2 * SHUT[1], fight);
+  assert.ok(windows.x > posts, `and on over the outposts: ${windows.x} of ${posts}`);
   const on = (t) => { mood.step(T + t, fight); return mood.beams(T + t); };
   assert.ok(on(BEAMS - 0.1) && !on(BEAMS + 0.1));
   Object.assign(fight, { wave: 1, breath: true });
@@ -390,7 +402,9 @@ test('the beams go round as an attack begins, as each next wave does and while t
   Object.assign(fight, { over: 'won', tower: 1 });
   assert.ok(!on(130) && mood.now.name === 'won');
   mood.step(T + 130 + SHUT[1], fight);
-  assert.ok(windows.y >= windows.x, 'every window is back');
+  assert.ok(windows.y > farthest + 24, 'every window of the town is back');
+  mood.step(T + 130 + 2 * SHUT[1], fight);
+  assert.ok(windows.y >= windows.x, 'and the outposts\'');
   mood.stand(full);
   mood.step(400, null);
   assert.deepEqual([windows.x, windows.y, windows.z, windows.w], [0, 0, 0, 0]);

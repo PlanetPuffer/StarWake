@@ -85,8 +85,8 @@ export function parts({ s }) {
 }
 /** A landing plate, 1 across the half, a ring and a mark on it and a lamp at each quarter: its foot is deep in what it lies on. */
 export const pad = (r) => (c) => {
-  const { s } = c;
-  s.lathe([0, 0, 0], [[r, -4], [r, 0], [r * 0.84, 0.02], [r * 0.72, 0.02], [0.01, 0.02]], [P.shell, P.edge, P.rose, P.deck], { seg: 20 }); s.box([r * 0.16, 0.06, r * 0.7], [0, 0.02, 0], P.edge);
+  const { s } = c, seg = r > 10 ? 20 : 14;
+  s.lathe([0, 0, 0], [[r, -4], [r, 0], [r * 0.84, 0.02], [r * 0.72, 0.02]], [P.shell, P.edge, P.rose], { seg }); s.fan(Array.from({ length: seg }, (_, i) => { const a = (i / seg) * TAU; return [Math.cos(a) * r * 0.72, 0.02, Math.sin(a) * r * 0.72]; }), P.deck); s.box([r * 0.16, 0.06, r * 0.7], [0, 0.02, 0], P.edge);
   for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2 + Math.PI / 4, x = Math.cos(a) * r * 0.92, z = Math.sin(a) * r * 0.92; s.box([0.6, 0.4, 0.6], [x, 0, z], LIT.warm); c.lamp([x, 0.7, z], 3.5, LIT.warm); }
 };
 /** A cutter of the port's watch, 13 long, cream with a violet tail: a long flat bow, two swept fins, one bright engine. */

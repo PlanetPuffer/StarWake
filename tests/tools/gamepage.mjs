@@ -304,6 +304,13 @@ const DUEL = `if (!sw.jumpToSector(9, { planet: false, twist: null, battle: null
   sw.settleJump();
   sw.sim.invincible = true;
   for (let i = 0; i < 24 * 30; i++) { const f = sw.sim.player.flight; f.throttle = 0.5; f.quaternion.setFromUnitVectors(f.position.clone().set(0, 0, -1), sw.sim.starwake.foe.flight.position.clone().sub(f.position).normalize()); sw.aim.reset(f.quaternion); sw.advance(1 / 30); }`;
+/** The end of the road (src/sim/starwakerounds.js) with all of it at once: the trail of a whole round, your violet self beside it, and `what` begun and `t` s on, before you. */
+const ROUND = (what, k, t) => `${DUEL}
+  { const { sim } = sw, star = sim.starwake, { road, foe } = star, f = sim.player.flight; foe.dmg.hull = 0.45 * foe.dmg.hullMax; sim.invincible = true;
+    const on = (s) => { for (let i = 0; i < s * 60; i++) { f.throttle = 0.5; f.quaternion.setFromUnitVectors(f.position.clone().set(0, 0, -1), foe.flight.position.clone().sub(f.position).normalize()); sw.advance(1 / 60); } };
+    on(1); const { step } = road; road.step = () => null; on(50); Object.assign(road.again, { mode: 'gathers', t: 0, chase: 2 }); on(2.2); if (!road.twin) throw new Error('no violet ship');
+    road.round = ${k}; road.breath.end(); road.stars.end(); const n = f.position.clone().set(0, 0, -1).applyQuaternion(f.quaternion), q = f.quaternion.clone(); foe.flight.position.copy(f.position).addScaledVector(n, 130); road.begin('${what}', f);
+    for (let i = 0; i < ${t} * 60; i++) { f.throttle = 0.5; f.quaternion.copy(q); road.twin.flight.position.copy(f.position).addScaledVector(n, 60); sw.advance(1 / 60); } if (!(road.breath.busy || road.stars.busy || road.warm.on)) throw new Error('over'); road.step = step; }`;
 /** Page code: the same at the last pass's third dash, a light on each side of it, close; and on the road out in it, the beacons lit. */
 const LAST_PASS = `${DUEL}
   { const { great, foe } = sw.sim.starwake; foe.dmg.hull = 0.04 * foe.dmg.hullMax;
@@ -412,6 +419,8 @@ export const SCENES = {
   wound: WOUND(false), // the living hull with its wound half shut and its drones at it
   woundwhole: WOUND(true),
   starwakeduel: DUEL, // the Starwake against you alone, close, its wake burning round you
+  starwakebreath: ROUND('breath', 4, 3.1), // the end of its road: the trail of a whole round, your violet self, its last breath hanging inside a constellation, its lines burning
+  starwakewarm: ROUND('warm', 1, 5), // …and the cold closed in, you in the warmth about it
   starwakelast: LAST_PASS, // its last pass, a light on each side of it
   starwakeroad: ROAD, // you in it, the road's beacons lit
   standoff: STANDOFF(false), // the story's two warships, both close to firing, from the gap between them
@@ -922,6 +931,9 @@ export const SCENES = {
   // The same with the trade port at V, its cranes, carts and ships: beside `basecity`, `basedrop` and `basefight`, what it costs.
   portcity: `sw.showBase('fullport', 'cityfar');`, portdrop: `sw.showBase('fullport', 'drop');`, portview: `sw.showBase('fullport', 'port');`, portbare: `sw.showBase('full', 'port');`,
   portfight: ATTACKED('{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }', 'fullport'),
+  // The same with four outposts on their hills, one of them burnt: beside `portcity` and `portfight`, what they cost; and from over the north one, the town behind it, at peace and in the fight.
+  postcity: `sw.showBase('fullposts', 'cityfar');`, postfight: ATTACKED('{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }', 'fullposts'),
+  ...Object.fromEntries([['postnear', 'fullposts'], ['postbare', 'fullport']].map(([name, how]) => [name, ATTACKED('{ x: 150, y: 235, z: -1275 }', '{ x: 60, y: 180, z: -1000 }', how)])),
   // The city as it reacts (render/base/mood.js): the same two fights with the sirens' beams going round, and View city over a feast at its height.
   ...Object.fromEntries([['basealarm', 'full'], ['portalarm', 'fullport']].map(([name, how]) => [name, `${ATTACKED('{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }', how)} { const { dmg } = sw.sim.baseFight.stands.tower; dmg.hull = 0.45 * dmg.hullMax; for (let i = 0; i < 60; i++) sw.advance(1 / 60); }`])),
   portfeast: `sw.showBase('feastport', 'cityfar'); for (let i = 0; i < 120; i++) sw.advance(1 / 60);`,

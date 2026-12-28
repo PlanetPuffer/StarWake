@@ -6,8 +6,9 @@ import { createTerrain } from '../gen/terrain.js';
 
 const LAID = 840, OUT = 2400, CELL = 6, EPS = 4; // the grid's half side round the tower and the units between the heights kept: laid ahead over the plateau and round its foot, and in a fight kept as they are asked for out to where whoever leaves it turns back
 
-/** The height of the ground over `terrain` (BASE_PLAN's), `floor(x, z)`, made in steps (a generator that yields between them); past `half` it is the land's own, worked out each time. */
-export function* layFloor(terrain, half = LAID) {
+const PATCH = 120; // half the side of the grid laid round each outpost, which lie past LAID
+/** The height of the ground over `terrain` (BASE_PLAN's), `floor(x, z)`, made in steps (a generator that yields between them); past `half` it is the land's own, worked out each time, but round the `posts` ({ x, z } each). */
+export function* layFloor(terrain, half = LAID, posts = []) {
   const m = (2 * half) / CELL + 1, heights = new Float32Array(m * m).fill(NaN), onTop = (x, z) => Math.hypot(x, z) < brink(Math.atan2(z, x));
   const height = (k) => {
     if (Number.isNaN(heights[k])) { const x = (k % m) * CELL - half, z = Math.floor(k / m) * CELL - half; heights[k] = onTop(x, z) ? topAt(x, z) : terrain.surfaceAt(x, z); }
@@ -18,9 +19,25 @@ export function* layFloor(terrain, half = LAID) {
     for (let i = from; i <= to; i++) height(j * m + i);
     if ((j - from) % 12 === 11) yield;
   }
+  const p = (2 * PATCH) / CELL + 1, patches = [];
+  for (const o of posts) {
+    const on = new Float32Array(p * p);
+    for (let k = 0; k < on.length; k++) on[k] = terrain.surfaceAt(o.x - PATCH + (k % p) * CELL, o.z - PATCH + Math.floor(k / p) * CELL);
+    patches.push({ x: o.x - PATCH, z: o.z - PATCH, on });
+    yield;
+  }
+  const offIt = (x, z) => {
+    for (let n = 0; n < patches.length; n++) {
+      const { x: x0, z: z0, on } = patches[n], u = (x - x0) / CELL, v = (z - z0) / CELL, i = Math.floor(u), j = Math.floor(v);
+      if (i < 0 || j < 0 || i >= p - 1 || j >= p - 1) continue;
+      const s = u - i, t = v - j, k = j * p + i;
+      return (on[k] * (1 - s) + on[k + 1] * s) * (1 - t) + (on[k + p] * (1 - s) + on[k + p + 1] * s) * t;
+    }
+    return terrain.surfaceAt(x, z);
+  };
   return function floor(x, z) {
     const u = (x + half) / CELL, v = (z + half) / CELL, i = Math.floor(u), j = Math.floor(v);
-    if (i < 0 || j < 0 || i >= m - 1 || j >= m - 1) return terrain.surfaceAt(x, z);
+    if (i < 0 || j < 0 || i >= m - 1 || j >= m - 1) return offIt(x, z);
     const s = u - i, t = v - j, k = j * m + i;
     return (height(k) * (1 - s) + height(k + 1) * s) * (1 - t) + (height(k + m) * (1 - s) + height(k + m + 1) * s) * t;
   };

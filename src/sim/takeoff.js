@@ -21,7 +21,7 @@ export const TAKEOFF = Object.freeze({
   haze: 505, cloud: 560, // heights: the cloud closes round you, and has you
   inCloud: 1.4,       // s in it at least…
   waits: 5,           // …and at most for what is over it to be made ready a little at a time: then at once (main.js)
-  edge: [900, 1500],  // units from the tower: the ship begins to come round, and is brought round whatever you hold
+  edge: [1300, 1700], // units from the tower, out past the outposts: the ship begins to come round, and is brought round whatever you hold
   gather: 2,          // s Boost is held in space to jump
   alone: 7,           // s in space with no hand on the controls before it boosts by itself
   clearing: 1.6,      // s the cloud takes to leave you in space
@@ -32,7 +32,7 @@ export const COMING = Object.freeze({
   hands: 3,           // s with no hand on the controls before the ship brings itself in
   gate: [280, 60],    // units before the strip's end, and over it, that it comes round to when it is not in line…
   line: 0.6, turn: 1.3, // …the share of the way out it may be off the line and still be in it; rad/s it comes round
-  edge: [1300, 1800], // as TAKEOFF's, from farther out
+  edge: [1300, 1800], // as TAKEOFF's, but brought round farther out
   ceiling: [430, 500], // heights: no more climbing past the first, and down from the second: the clouds are the way out
   rush: 650, slowest: 0.4, quick: 2, // Boost held in line: units a second to the strip's end, s at least, and how much quicker the glide is
 });
@@ -68,6 +68,7 @@ const STRIDE = 3; // units between the places looked at on the way
  */
 const SNAG = { room: 4, after: 0.25, lift: 1.2, held: 0.7, back: 18, speed: 20 };
 const TRAIL = 600; // steps the way it came is kept for
+const SPACE_EDGE = [900, 1500]; // as TAKEOFF's edge, once in space
 const DIVE = -0.2, OUTWARD = 2.4; // past the edge: the steepest dive left to you, and how far from home (rad) an aim is before its side is kept
 const EASE = 3.2; // rad/s the way round is taken up and let go at
 const UP = new Vector3(0, 1, 0);
@@ -369,7 +370,7 @@ export function createTakeoff({ flight: f, params, solids = () => null, coming =
       _b.set(...BELOW.pos).negate().add(f.position);
       const high = _b.length() - BELOW.radius;
       turned(way, _b.normalize(), smooth(high, BELOW.near * 1.8, BELOW.near) * Math.max(0, way.angleTo(_b) - 1.4)); // never into the planet
-      if (f.position.length() > TAKEOFF.edge[0]) turned(way, _b.copy(f.position).negate().normalize(), smooth(f.position.length(), ...TAKEOFF.edge) * Math.PI);
+      if (f.position.length() > SPACE_EDGE[0]) turned(way, _b.copy(f.position).negate().normalize(), smooth(f.position.length(), ...SPACE_EDGE) * Math.PI);
       f.boost = params.boostMax;
       fly(dt, { ...c, boost }, way, c.aimUp, false);
       if (gathered < TAKEOFF.gather) return;

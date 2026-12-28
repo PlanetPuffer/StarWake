@@ -138,6 +138,8 @@ html, body { height: 100%; margin: 0; overflow: hidden; background: var(--void);
 .hud-svg .target-line { color: var(--ink); fill: currentColor; }
 .hud-svg .lock-chevron, .hud-svg .arrow-lock { fill: var(--danger); stroke: var(--ink); stroke-width: 1; opacity: 1; animation: lock-blink 0.5s steps(2, jump-none) infinite; }
 .hud-svg .arrow-sound { fill: #d6eef5; stroke: var(--ink); stroke-width: 1; opacity: 1; } /* to an Organ's sound for you */
+.hud-svg .arrow-violet { fill: #b07cff; stroke: var(--ink); stroke-width: 1; opacity: 1; } /* to your violet self, coming up behind you; it blinks once it has taken aim */
+.hud-svg .arrow-violet.urgent { animation: lock-blink 0.18s steps(2, jump-none) infinite; }
 .hud-svg .missile-mark { fill: none; stroke: var(--danger); stroke-width: 2; filter: drop-shadow(0 0 3px var(--danger)); vector-effect: non-scaling-stroke; animation: lock-blink 0.5s steps(2, jump-none) infinite; }
 .hud-svg .arrow-missile { fill: var(--danger); stroke: var(--ink); stroke-width: 1; opacity: 1; animation: lock-blink 0.5s steps(2, jump-none) infinite; }
 .hud-svg .missile-mark.urgent, .hud-svg .arrow-missile.urgent { stroke-width: 3; animation-duration: 0.18s; }
@@ -717,7 +719,8 @@ body[data-mode="docked"] #btn-sound { top: 8px; }
 .bm-panel .bm-part { margin: 12px 0 2px; }
 .bm-count { fill: #ffd49a; font: 600 9px/1 inherit; text-anchor: middle; }
 .bm-at.lot { width: 3.05cqw; height: 3.05cqw; border-radius: 18%; }
-.bm-at.port { width: 3.05cqw; height: 3.05cqw; border-radius: 18%; }
+.bm-at.port, .bm-at.post { width: 3.05cqw; height: 3.05cqw; border-radius: 18%; }
+.bm-at .bm-out { position: absolute; inset: 0; overflow: visible; }
 .bm-at.wall { width: 1.48cqw; height: 1.48cqw; border-radius: 3px; background: #242331; }
 .bm-at.has { background: #1a1f2e; border-color: transparent; }
 .bm-at.wall.has { background: #8b8296; }

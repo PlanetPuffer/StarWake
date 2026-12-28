@@ -7,7 +7,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { MISSILE_FLAME } from '../render/ordnance.js';
 import { PICKUP_COLORS } from '../render/pickups.js';
-import { ALLY_COLOR } from '../gen/palettes.js';
+import { ALLY_COLOR, violetPalette } from '../gen/palettes.js';
 import { DOME_COLOR } from '../render/domes.js';
 import { bodily, riding, swarming } from '../sim/boss.js';
 import { leftAtTower } from '../sim/basefight.js';
@@ -15,7 +15,7 @@ import { goneDark } from '../sim/ghostfight.js';
 import { arriving } from '../sim/hyperspace.js';
 import { drifting } from '../sim/rescue.js';
 import { halfWidth, shows } from '../sim/spaceevents.js';
-import { markOf } from './sidemarks.js';
+import { SIDE_MARKS, markOf } from './sidemarks.js';
 
 /** The rim's distance: the edge arrows' range, and the furthest any enemy acts from (a hive's reach). */
 export const RADAR_RANGE = 800;
@@ -27,6 +27,7 @@ const TICK_SLOPE = Math.tan((20 * Math.PI) / 180); // a blip more than 20° off 
 const TICK_FLOOR = 25;                              // …once it is this far off it, so a thing beside you can't flicker
 
 const MISSILE_COLOR = MISSILE_FLAME.getHex();
+const AFTER_YOU = violetPalette().glow; // your violet self's mark, while it is a light yet (sim/starwakeagain.js)
 const DROP_COLORS = Object.fromEntries(Object.entries(PICKUP_COLORS).map(([k, c]) => [k, c.getHex()]));
 
 /**
@@ -49,8 +50,8 @@ const _rel = new Vector3();
  * soonest first). Filled by what matters most, so the cap cuts from the least: the boss, a wave's cruiser (a diamond too), missiles homing on you,
  * an intercept's courier (a diamond in its glow, as the boss), every other ship (its side's mark, ringed for a kit; a ground target a square and a boss's free part or ship a dot,
  * in their flame; its riding parts and hidden ones off, unless a scan runs), wingmen (the ally's mark), a distress
- * call's freighter and a defend's station (a square in its ally glow), a thrown decoy (a ring in the ally colour), a downed mate's pod (a cross in it), drops, other missiles (no
- * other mines, no flak or eggs). Past the range the boss, the cruiser, the courier, homing missiles, the freighter, the station and the pods stay, faded and held in at the rim;
+ * call's freighter and a defend's station (a square in its ally glow), a thrown decoy (a ring in the ally colour), over your base the outpost its raiders go for (a square in it) and the ground a dropship is told to come down on (a hollow one in theirs), a downed mate's pod (a cross in it), drops, other missiles (no
+ * other mines, no flak or eggs). Past the range the boss, the cruiser, the courier, homing missiles, the freighter, the station, the outpost, that ground and the pods stay, faded and held in at the rim;
  * everything else drops off. Nothing while the player is destroyed.
  */
 export function radarBlips(sim, me, incoming, out) {
@@ -84,13 +85,14 @@ export function radarBlips(sim, me, incoming, out) {
   const courier = sim.courier?.alive ? sim.courier : null;
   if (courier && !add(courier.flight.position, 'diamond', courier.palette.glow, true)) return n;
   for (const { missile } of incoming) if (!add(missile.pos, 'homing', null, true)) return n;
+  if (sim.starwake?.road.again.hunting && !add(sim.starwake.road.again.position, 'dot', AFTER_YOU, true)) return n; // your violet self, a light yet
   for (const e of sim.enemies) {
     if (!e.alive || riding(e) || e.role === 'walkerknee' || e.role === 'walkergun' || e.role === 'divergun' || e.role === 'fortfan' || e.role === 'fortgun' || e === sim.boss || e === courier || (e.hidden && !scanning)) continue;
     const mark = markOf(e, sim);
     const left = leftAtTower(e, sim.time);
     const own = mark === null; // the boss's part or ship, or a ground target: in its flame (a dome's generator in the dome's colour)
     const shape = e.grounded ? 'square' : own ? 'dot' : mark.shape;
-    if (!add(e.flight.position, shape, own ? (powers(sim, e) ? DOME_COLOR : e.palette.glow) : mark.color, false, e.hidden, (!own && Boolean(e.kit)) || left, left || e === sim.aid?.warned?.ship)) return n;
+    if (!add(e.flight.position, shape, own ? (powers(sim, e) ? DOME_COLOR : e.palette.glow) : e.violet ? e.palette.glow : mark.color, false, e.hidden, (!own && Boolean(e.kit)) || left, left || e === sim.aid?.warned?.ship)) return n;
   }
   for (const w of sim.wing) {
     if (!w.alive || w.hidden) continue;
@@ -100,6 +102,7 @@ export function radarBlips(sim, me, incoming, out) {
   for (const f of sim.freighters) if (f.alive && !add(f.flight.position, 'square', f.palette.glow, true)) return n;
   if (sim.station?.alive && !add(sim.station.flight.position, 'square', sim.station.palette.glow, true)) return n; // a defend's, as a freighter
   if (sim.decoy?.alive && !add(sim.decoy.flight.position, 'dot', ALLY_COLOR, false, false, true)) return n;
+  if (sim.baseFight) for (const { at, what } of sim.baseFight.posts.marks) if (!add(at, 'square', what === 'post' ? ALLY_COLOR : SIDE_MARKS[sim.baseFight.by].color, true, what === 'landing')) return n;
   for (const p of sim.pods) if (drifting(p) && !add(p.pos, 'plus', ALLY_COLOR, true)) return n;
   for (const p of sim.pickups) if (p.alive && !add(p.pos, 'plus', DROP_COLORS[p.kind], false)) return n;
   sim.ordnance.forEachActive((o) => {

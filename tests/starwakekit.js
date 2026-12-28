@@ -14,6 +14,8 @@ import { DUEL_HANDS } from './duelkit.js';
 import { FADE, createStaying, hardness } from '../src/sim/staying.js';
 import { inTrail } from '../src/sim/trail.js';
 import { LAST } from '../src/sim/starwakegreat.js';
+import { BURSTS, PLAIN } from '../src/sim/starwakestars.js';
+import { WARM } from '../src/sim/starwakewarm.js';
 import { shooter } from './handskit.js';
 import { DT, controls } from './simkit.js';
 
@@ -34,7 +36,9 @@ export const STAR_HANDS = Object.freeze({
   average: Object.freeze({ ...DUEL_HANDS.average, breaks: 0.4, late: 0.35, flares: 0.5, tail: 1.8 }),
   good: Object.freeze({ ...DUEL_HANDS.good, breaks: 0.75, late: 0.2, flares: 1, tail: 0.9 }),
 });
-const SIGNS = new Set(['glint', 'starwakeWinds', 'flakMark', 'empWind', 'starwakeDash']);
+const SIGNS = new Set(['glint', 'starwakeWinds', 'flakMark', 'empWind', 'starwakeDash', 'starwakeTurns', 'starwakeLoose', 'starwakeAims']);
+const AGAIN = 0.45; // a second sign of the road's is answered so long after the last break began: whoever has just turned turns again (s)
+const OFF_LINE = 16, OFF_STAR = 12, SEES = 0.9; // the road's constellation: how far off a line, and beyond a burst's edge, they think themselves safe; how long before its work they look at it (s)
 const PLATE = 0.4; // a dash is broken from as its last plates lift, so long before it goes: it takes aim then (s)
 const BREAK_FOR = 0.9, BREAK_BY = 1.25, FAR = 560, LEAVES = 0.35;
 
@@ -42,6 +46,7 @@ const BREAK_FOR = 0.9, BREAK_BY = 1.25, FAR = 560, LEAVES = 0.35;
 export function outOfWake(trail, at, fwd, out) {
   let near = Infinity, i = 0;
   for (let k = 0; k < trail.at.length; k += 3) {
+    if (trail.born[Math.floor(k / 6)] === -Infinity) continue;
     const d = (trail.at[k] - at.x) ** 2 + (trail.at[k + 1] - at.y) ** 2 + (trail.at[k + 2] - at.z) ** 2;
     if (d < near) { near = d; i = k; }
   }
@@ -53,12 +58,54 @@ export function outOfWake(trail, at, fwd, out) {
 
 /** One of STAR_HANDS at the stick: `fly(sim)` its controls, `saw(events)` what the step showed it. */
 function hand(h, seed) {
-  const fly = shooter(h, seed, { hunts: true }), rng = createRng(seed).fork('duel hands'), up = new Vector3(), fwd = new Vector3(), to = new Vector3();
+  let twin = null; // their violet self, while it flies: they go after it first, since it falls and the Starwake falters
+  const fly = shooter(h, seed, { hunts: true, takes: (e) => twin === null || e === twin }), rng = createRng(seed).fork('duel hands'), up = new Vector3(), fwd = new Vector3(), to = new Vector3();
   let breakAt = -Infinity, sign = 1, behind = 0, flares = false, now = 0, burns = 0, leaves = 0, sees = false;
+  const decided = new Map(), f_ = new Vector3(), off = new Vector3(), along = new Vector3();
+  /** Whether they answer `what` (each of a kind once, by its key), and have had the time to since they could have seen it. */
+  const answers = (what, share = h.breaks) => {
+    if (!decided.has(what)) decided.set(what, { does: rng.chance(share), at: now });
+    const d = decided.get(what);
+    return d.does && now - d.at >= h.late;
+  };
+  /** What the road asks of them this step beside a break: off the line or the star of the constellation that does its work next, and to the warmth. The way there, or null. */
+  function wayOnRoad(sim) {
+    const { stars, warm } = sim.starwake.road, f = sim.player.flight, foe = sim.starwake.foe.flight.position;
+    if (warm.on && warm.t < WARM.closes + WARM.stands && f.position.distanceTo(foe) > WARM.pool * 0.7 && answers(`warm ${Math.round((now - warm.t) * 4)}`, Math.sqrt(h.breaks))) return { to: off.copy(foe).sub(f.position).normalize().clone(), boost: f.position.distanceTo(foe) > WARM.pool, fire: true };
+    if (!stars.busy || stars.kind === 'charges') return null;
+    const id = Math.round((now - stars.t) * 4);
+    for (let k = 0; k < stars.stars.length; k++) {
+      const star = stars.stars[k], till = stars.works(k) - stars.t;
+      if (!star.cast || till > SEES || till < (stars.kind === 'plain' ? -PLAIN.every - PLAIN.burns : 0)) continue;
+      const next = stars.stars[(k + 1) % stars.stars.length], ahead = Math.max(0, till);
+      if (stars.kind === 'plain') {
+        if (!next.cast) continue;
+        along.copy(next.at).sub(star.at);
+        for (const t of till > 0 ? [ahead + PLAIN.every / 2] : [0.15, 0.4, 0.8]) { // where they will be, a line that burns ahead of them seen too
+          off.copy(f.position).addScaledVector(f.velocity, t).sub(star.at);
+          off.addScaledVector(along, -Math.min(1, Math.max(0, off.dot(along) / along.lengthSq())));
+          if (off.length() < OFF_LINE && answers(`line ${id} ${k}`)) return { to: way(f, along), boost: false };
+        }
+      } else {
+        off.copy(f.position).addScaledVector(f.velocity, ahead).sub(star.at);
+        if (off.length() < BURSTS.wide + OFF_STAR && answers(`star ${id} ${k}`)) return { to: way(f, null), boost: true };
+      }
+    }
+    return null;
+  }
+  /** Out along `off`, across their own way, or, right in the middle of it, across the line. */
+  function way(f, line) {
+    forwardOf(f.quaternion, f_);
+    off.addScaledVector(f_, -off.dot(f_));
+    if (off.length() < 2) { if (line) off.crossVectors(line, f_); else upOf(f.quaternion, off); }
+    return off.normalize().multiplyScalar(1.1).add(f_).normalize().clone();
+  }
   const turn = (late) => { breakAt = now + late; sign = rng.chance(0.5) ? 1 : -1; };
   return {
     fly(sim) {
-      const f = sim.player.flight, e = sim.starwake.foe, c = fly(sim);
+      const f = sim.player.flight, e = sim.starwake.foe;
+      twin = sim.starwake.road.twin;
+      const c = fly(sim);
       now = sim.time;
       to.copy(f.position).sub(e.flight.position);
       const d = to.length(), on = d < 320 && to.dot(forwardOf(e.flight.quaternion, fwd)) > 0.95 * d && to.dot(forwardOf(f.quaternion, up)) > 0;
@@ -69,6 +116,8 @@ function hand(h, seed) {
       burns = inWake ? burns + DT : 0;
       if (sees && burns > h.late) leaves = LEAVES;
       if ((leaves -= DT) > 0) Object.assign(c, { aimDir: outOfWake(sim.starwake.trail, f.position, forwardOf(f.quaternion, fwd), to).multiplyScalar(0.8).add(fwd).normalize().clone(), throttle: 1, fire: false });
+      const road = wayOnRoad(sim);
+      if (road) Object.assign(c, { aimDir: road.to, throttle: 1, boost: road.boost, fire: road.fire ? c.fire : false });
       if (now >= breakAt && now < breakAt + BREAK_FOR) Object.assign(c, { aimDir: forwardOf(f.quaternion, new Vector3()).applyAxisAngle(upOf(f.quaternion, up), sign * BREAK_BY), throttle: 1, boost: true, fire: false });
       const s = sim.player.secondaries[sim.player.selected];
       if (s?.wasHeld && s.phase === 'idle') c.secondary = false; // a lock its pulse broke is begun again
@@ -78,7 +127,8 @@ function hand(h, seed) {
     breaks: () => now >= breakAt && now < breakAt + BREAK_FOR,
     saw(events) {
       for (const ev of events) {
-        if (SIGNS.has(ev.type) && now > breakAt + BREAK_FOR && rng.chance(h.breaks)) turn(h.late + (ev.type === 'starwakeDash' ? Math.max(0, ev.lasts - PLATE) : 0));
+        const sign = ev.type === 'starwakeAgain' && ev.what === 'aims' ? 'starwakeAims' : ev.type;
+        if (SIGNS.has(sign) && now > breakAt + (sign === 'starwakeTurns' || sign === 'starwakeLoose' ? AGAIN : BREAK_FOR) && rng.chance(h.breaks)) turn(h.late + (ev.type === 'starwakeDash' ? Math.max(0, ev.lasts - PLATE) : 0));
         if (ev.type === 'missile' && ev.owner === 'enemy' && rng.chance(h.flares)) flares = true;
       }
     },
@@ -112,23 +162,26 @@ const _turned = new Quaternion();
 export const middle = (list, share = 0.5) => (list.length ? [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * share))] : 0);
 
 /** What of the Starwake's struck you, a step at a time: `before()`, then `after(events)` its name in LIKELY's order, by which of its shots near you are gone. */
-const LIKELY = ['its dash', 'the last pass', 'arc burst', 'EMP', 'missile', 'lance', 'mortar', 'flak', 'mine', 'spores', 'main', 'its light', 'wake'];
-const NAMES = Object.freeze({ shell: 'mortar', cloud: 'spores', glob: 'spores' });
+const LIKELY = ['the breath', 'a star', 'violet main', 'violet second', 'the violet light', 'its dash', 'the last pass', 'arc burst', 'EMP', 'missile', 'lance', 'mortar', 'flak', 'mine', 'spores', 'main', 'its light', 'fire lines', 'wake', 'the cold'];
+const NAMES = Object.freeze({ dart: 'the breath', star: 'a star', shell: 'mortar', cloud: 'spores', glob: 'spores' });
 function blowsOn(sim) {
   const p = sim.player, star = sim.starwake, near = [], at = new Vector3();
-  const note = (what) => (s) => { if (s.owner === 'enemy' && s.pos.distanceTo(at) < 60 + s.vel.length() * DT * 2) near.push([s, s.serial, what ?? NAMES[s.kind] ?? s.kind]); };
+  const note = (what) => (s) => { if (s.owner === 'enemy' && s.pos.distanceTo(at) < 60 + s.vel.length() * DT * 2) near.push([s, s.serial, star.road.twin?.id === s.source ? (what ? 'violet main' : 'violet second') : NAMES[s.kind] ?? what ?? s.kind]); };
   const main = note('main'), other = note();
   return {
     before() { near.length = 0; at.copy(p.flight.position); sim.projectiles.forEachActive(main); sim.ordnance.forEachActive(other); },
     after(events) {
       const seen = new Set(near.filter(([s, serial]) => !s.active || s.serial !== serial).map(([, , what]) => what));
       for (const ev of events) {
-        if (ev.type === 'starwakeRam') seen.add(star.great.pass === null ? 'its dash' : 'the last pass');
+        if (ev.type === 'burst' && ev.kind === 'star') seen.add('a star');
+        if (ev.type === 'starwakeRam') seen.add(star.road.again.mode === 'commits' ? 'the violet light' : star.great.pass === null ? 'its dash' : 'the last pass');
         if (ev.type === 'arcBurst') seen.add('arc burst');
         if (ev.type === 'emp' && ev.owner === 'enemy') seen.add('EMP');
         if (ev.type === 'beam' && ev.owner !== 'player') seen.add('lance');
       }
       if (inTrail(star.trail, p.flight.position, p.hitRadius ?? p.radius, sim.time)) seen.add('wake');
+      if (star.road.warm.on && star.road.warm.cold > 0) seen.add('the cold');
+      if (star.road.stars.kind === 'plain' && !star.road.stars.signs) seen.add('fire lines');
       const what = LIKELY.find((w) => seen.has(w)) ?? (events.some((ev) => ev.type === 'playerHit') ? 'main' : star.gun.main === 'acidsprayer' ? 'acid burning' : 'spores'); // (an arc or a beam is there in the step it is fired)
       return what === 'main' ? `main ${star.gun.main ?? ''}` : what;
     },
@@ -155,8 +208,8 @@ export function starwakeFight({ hands = 'average', seconds = 480, seed = 1, invi
   const who = STAR_HANDS[hands] ? hand(STAR_HANDS[hands], seed) : OTHERS[hands](seed);
   sim.invincible = invincible;
   if (hull) Object.assign(foe.dmg, { hull: hull[0], hullMax: hull[0], staying: createStaying(hull[0], hull[1], [LAST.at], hull[2]) });
-  const blows = blowsOn(sim), out = { by: {}, last: null, firing: 0, inReach: 0, hurting: 0, hard: 0, landed: 0, refused: 0, boosts: {}, boosted: 0, spent: 0, answers: star.answers.used, met: { main: [], second: [] }, changes: [], took: {}, wake: 0, close: 0, seen: 0, hid: 0, sizes: [], offs: [], gone: [], found: [] };
-  let i = 0, searing = false, away = 0, since = null;
+  const blows = blowsOn(sim), out = { by: {}, last: null, firing: 0, inReach: 0, hurting: 0, hard: 0, landed: 0, refused: 0, boosts: {}, boosted: 0, spent: 0, answers: star.answers.used, met: { main: [], second: [] }, changes: [], took: {}, wake: 0, close: 0, seen: 0, hid: 0, sizes: [], offs: [], gone: [], found: [], twins: [] };
+  let half = null, i = 0, searing = false, away = 0, since = null;
   for (; i * DT < seconds && !sim.mission.done && p.alive; i++) {
     const was = d.hull + d.shield, c = who.fly(sim), its = foe.dmg.hull, { heat, spare } = foe.dmg.staying;
     blows.before();
@@ -170,6 +223,8 @@ export function starwakeFight({ hands = 'average', seconds = 480, seed = 1, invi
     }
     if (lost > 0) { const by = searing ? 'wake' : star.gun.main; out.took[by] = (out.took[by] ?? 0) + lost; }
     if (lost > 0) { out.last = blows.after(events); out.by[out.last] = (out.by[out.last] ?? 0) + lost; }
+    if (star.road.twin !== null) { if (events.some((ev) => ev.what === 'stands')) out.twins.push(0); out.twins[out.twins.length - 1] += DT; }
+    if (half === null && star.road.on) half = i * DT;
     if (c.fire) { out.firing += DT; if (foe.flight.position.distanceTo(p.flight.position) < p.primary.shot.life * p.primary.shot.speed) out.inReach += DT; }
     const refuses = refusal(foe.dmg.staying, heat, spare);
     out.landed += refuses.landed;
@@ -194,5 +249,5 @@ export function starwakeFight({ hands = 'average', seconds = 480, seed = 1, invi
     if (events.some((ev) => ev.type === 'starwakeBoost' && !ev.on)) since = 0;
   }
   const time = i * DT;
-  return { ...out, won: sim.mission.done, died: !p.alive, seconds: time, close: out.close / time, seen: out.seen / Math.max(time - out.hid, DT), left: sim.mission.done ? 0 : foe.dmg.hull / foe.dmg.hullMax, done: foe.dmg.hullMax * (1 - foe.dmg.hull / foe.dmg.hullMax), yours: d.hullMax + d.shieldMax };
+  return { ...out, won: sim.mission.done, died: !p.alive, seconds: time, close: out.close / time, seen: out.seen / Math.max(time - out.hid, DT), left: sim.mission.done ? 0 : foe.dmg.hull / foe.dmg.hullMax, done: foe.dmg.hullMax * (1 - foe.dmg.hull / foe.dmg.hullMax), yours: d.hullMax + d.shieldMax, round: star.road.round, half };
 }

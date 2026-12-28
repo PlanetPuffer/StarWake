@@ -122,7 +122,7 @@ whole. Each tool's own header says more.
 - `node tests/tools/flightfight.mjs [--sizes 1,2,3,4,5] [--sectors 5,8,12] [--wings 0,3] [--sworn]`, `--log`, `--meet [--runs n]`: how
   a rival flight fights, a transcript of one, and how often runs meet one (see that file).
 - `node tests/tools/starwakefight.mjs [--hands weak,average,good,straight,far] [--each ships|guns|seconds] [--level 1-5] [--seeds N] [--saves] [--time 120]`: the last duel, the Starwake against you
-  (`src/sim/starwakefight.js`): how many fights each hand wins, how long they last, how often and why it boosts, what it answers with and what its guns take; `--saves`, how much its answers save it. For a change to it.
+  (`src/sim/starwakefight.js`): how many fights each hand wins, how long they last, how often and why it boosts, what it answers with and what its guns take; `--saves`, how much its answers save it. It says too in which round of the end of the road the lost were lost, and how long that half took. For a change to it.
 - `node tests/tools/watchduel.mjs [--hands weak,average,good] [--sectors 8] [--each ships|guns] [--level 1-5] [--gun 1-5] [--seeds N]`: the story's duel with the old guard (`src/sim/lastwatch.js`): how many fights a weak,
   an average and a good hand win, how long they last and what he lands, by sector, ship or gun (`tests/watchduel.test.js` holds the terms). For a change to him.
 - `node tests/tools/duelfight.mjs [--n 24] [--side s] [--hands good|average|weak] [--roster 0-3] [--from 1] [--sworn]`, `--log
@@ -337,6 +337,8 @@ whole. Each tool's own header says more.
   and what mending that costs beside what it pays, by the yard.
 - `npm run film -- cairn-reacts <out folder>`: the city as an attack begins, in it, won, in feast and hurt, 52 s. `npm run shot -- cairnalarm --gpu`: the first 30 s of an attack and after it is won, by day and night, from two places; `cairnreacts`: calm,
   feast, hurt, fallen. `npm run gpuframe -- --scenes basefight,basealarm,portfight,portalarm,portcity,portfeast`: what the sirens' beams and a feast cost a frame.
+- `npm run film -- cairn-outposts <out folder>`: the outposts, 48 s: the four hills, one bought, its plane to Cairn and back, the shield, a raid, burnt, mended. `npm run shot -- cairnoutposts --gpu --sheet`: one
+  whole, burnt and mended by day and night; `cairnmap`: on the build map. `npm run gpuframe -- --scenes postcity,postfight,postnear,postbare`: four of them, one burnt; `postbare` is `postnear` without.
 - `npm run film -- cairn-port <out folder>`: the trade port, 56 s: its five levels, the piers, the bulker, night, a raid. `npm run gpuframe -- --scenes basecity,portcity,basedrop,portdrop,portbare,portview,basefight,portfight`:
   the frame of the base with a port at V beside the same without; `npm run shot -- cairnport --gpu --sheet`: its stills, whole and broken, by day and night.
 - `node tests/tools/yardpaper.mjs [--sectors 6,8] [--off]`: the walker yard on paper (the ground war's design, section 8): how long each way of taking

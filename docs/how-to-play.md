@@ -487,6 +487,9 @@ Cairn tab or on a visit between two sectors (it is the last number on the warp m
   reserve, where nothing hits them, and step up as one on duty is broken. Set the line on each ship's page. Those on duty stand by the strip and in the Hangar's halls across it, and
   in an attack roll out and take off by themselves in that order, eight at a time, for whatever flies. One badly hurt lands to be mended and goes up again; one shot down is broken till you fix it,
   but a **Medical bay** sends it up once more.
+- The **Trade port**, on the cliff, pays you for every sector you clear: 10, 25, 50, 75 or 100 credits by its level. Broken, it pays as the level under.
+- **Outposts** stand on the four hills round Cairn, each bought by itself. In an attack each tells you sooner of what comes on its side, and once an attack it **fills your shield**: fly low along its strip while
+  the strip's lamps run blue. Raiders may go for one of them; losing it loses nothing else, and a hit is fixed like any other.
 - **Broken buildings give nothing till they are mended.** With Homes broken every defence stays up, and can be changed one for one, but no more go up.
 - **Hurt a navy badly and it comes for Cairn**: down one of its warship bosses, cripple its capital or win a fleet battle against
   it, from sector 3 on. It needs a sector to gather, never comes before sector 5, and leaves you 6 sectors' quiet after. The Bloom
