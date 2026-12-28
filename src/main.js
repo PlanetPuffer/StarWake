@@ -32,6 +32,7 @@ import { BOOSTED, THICK, THIN } from './sim/prismfight.js';
 import { createSim } from './sim/world.js';
 import { CRUISER_OF } from './gen/cruiserplan.js';
 import { AIRFIELD_BIOMES } from './gen/airfieldplan.js';
+import { createFort } from './sim/fort.js';
 import { WALKERS } from './gen/walkerplan.js';
 import { GAS } from './gen/terrain.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
@@ -1654,6 +1655,15 @@ function debugAirfield() {
   }
 }
 
+/** Debug: a sky fortress stood ahead of you over a planet, clear of everything below it: the Hegemony's, then the Compact's, then none. It fights nobody yet (sim/fort.js). */
+function debugFort() {
+  if (!sim.player.alive || !sim.terrain) return;
+  const side = !sim.fort ? 'hegemony' : sim.fort.side === 'hegemony' ? 'compact' : null, { position, quaternion } = sim.player.flight;
+  const at = new Vector3(0, 0, -1).applyQuaternion(quaternion).setY(0).normalize().multiplyScalar(620).add(position);
+  at.y = Math.max(position.y + 60, sim.terrain.surfaceAt(at.x, at.z) + 260);
+  sim.fort = side && createFort(sim, side, at, Math.atan2(position.x - at.x, position.z - at.z) + 0.6 + Math.PI);
+}
+
 /**
  * Debug: an attack on your base on the ground (sim/basefight.js), as this sector of the run, by a navy against
  * yours; the base is a usual one, not yours (`how`, one of BASE_STATES). Nothing of it is kept, and N leaves it.
@@ -1925,6 +1935,7 @@ const DEBUG_COMMANDS = {
   gasGiant: debugGasGiant,
   walker: debugWalker,
   airfield: debugAirfield,
+  fort: debugFort,
   baseFight: debugBaseFight,
   look: () => view.nextLook(),
   credits: debugCredits,

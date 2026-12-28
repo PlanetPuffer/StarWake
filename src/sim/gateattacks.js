@@ -445,8 +445,8 @@ const LOOSE = new Set(['wall', 'slot']);
 export const attacking = ({ ai }) => ai.change !== null || (ai.act !== null && ai.act.mode !== 'set');
 /** Whether `o` goes through `host`, the Gate or a part of it, now: caught by its door, they are thrown out behind it, never carried on before it. */
 export const throughIt = (host, o) => ((host.mount?.host ?? host).ai?.through?.size > 0 && (host.mount?.host ?? host).ai.through.has(o.id));
-/** Whether it is at whoever its hull meets, itself: its door's blow is what hurts then, not the bump. */
-export const runsOver = (host) => { const { ai } = host.mount?.host ?? host; return ai?.act?.what === 'door' && ai.act.mode === 'do'; };
+/** Whether `host` is the Gate or a part of it, whose hull only shoves: its ring rolls all the while, and its rim comes round faster than anyone could see. */
+export const ofGate = (host) => (host.mount?.host ?? host).role === 'greatgate';
 let _ship = null, _fire = null, _dt = 0, _io = null;
 /** Whoever fire `_fire` burns this step takes its blow, once, or its share so often. */
 function scorch(o) {

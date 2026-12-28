@@ -59,6 +59,7 @@ const SHAPES = {
   ricochet: [2.4, 2.4, 10],  // the Ricochet gun's: a chunky slug, short and round beside the rail driver's
 };
 const THORN = new THREE.Color(0xc4ff5e).multiplyScalar(2.8); // the Crescent's: its own acid, paler than an enemy's fire
+const QUILL = new THREE.Color(0xb6f258).multiplyScalar(3); // a Devilfish's: the light of its own lamps
 const BARB = new THREE.Color(0xff3a6a).multiplyScalar(3);
 const WHITE = new THREE.Color(1, 1, 1);
 
@@ -74,7 +75,7 @@ const look = (scale, color) => Object.freeze({
 const LOOKS = {
   bolt: { player: look(SHAPES.bolt, PLAYER_BOLT), enemy: look(SHAPES.bolt, ENEMY_BOLT), wing: look(SHAPES.bolt, WING_BOLT), cover: look(SHAPES.bolt, WING_BOLT) },
   pellet: { player: look(SHAPES.pellet, PLAYER_BOLT), enemy: look(SHAPES.pellet, ENEMY_BOLT), wing: look(SHAPES.pellet, WING_BOLT) },
-  quill: { player: look(SHAPES.quill, ENEMY_BOLT), enemy: look(SHAPES.quill, ENEMY_BOLT), wing: look(SHAPES.quill, ENEMY_BOLT) },
+  quill: { player: look(SHAPES.quill, QUILL), enemy: look(SHAPES.quill, QUILL), wing: look(SHAPES.quill, QUILL) },
   rocket: { player: look(SHAPES.rocket, ENEMY_BOLT), enemy: look(SHAPES.rocket, ENEMY_BOLT), wing: look(SHAPES.rocket, ENEMY_BOLT) },
   shell: { player: look(SHAPES.shell, ENEMY_BOLT), enemy: look(SHAPES.shell, ENEMY_BOLT), wing: look(SHAPES.shell, ENEMY_BOLT) },
   slug: { player: look(SHAPES.slug, SLUG), enemy: look(SHAPES.slug, SLUG), wing: look(SHAPES.slug, SLUG) },

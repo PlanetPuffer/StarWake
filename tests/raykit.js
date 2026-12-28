@@ -6,7 +6,9 @@ import { RAY } from '../src/sim/devilfishattacks.js';
 import { DT, arena, controls, landed, openSpace } from './simkit.js';
 
 const FULL = 85; // your speed at full throttle
-const UP = new Vector3(0, 1, 0), DEEP = 1e6;
+const UP = new Vector3(0, 1, 0);
+/** The hull you have here: enough that nothing it does ends the test. */
+export const DEEP = 1e6;
 /** A Devilfish in open space, at `at` from you, its `stage` as asked, and you without a shield and never dying. */
 export function ray({ seed = 5, at = new Vector3(0, 0, -500), stage = 1, options = {} } = {}) {
   const sim = arena({}, {}, seed, options);
@@ -15,6 +17,7 @@ export function ray({ seed = 5, at = new Vector3(0, 0, -500), stage = 1, options
   const boss = landed(sim.spawnBoss(at.clone().add(sim.player.flight.position), 'devilfish'));
   boss.phase = stage;
   boss.ai.wrapped = true;
+  boss.ai.seeks = Infinity; // its missiles are another test's
   Object.assign(sim.player.dmg, { hull: DEEP, hullMax: DEEP, shield: 0, shieldMax: 0, shieldRegen: 0 });
   return { sim, boss };
 }
@@ -31,9 +34,12 @@ const square = (sim, boss, up) => {
   return up ? new Vector3(0, up, 0).addScaledVector(to, -up * to.y).normalize() : to.cross(UP).normalize();
 };
 
+/** The way up or down out of an attack that takes its aim afresh for each volley: the other way after each, for it is laid on where you were going. */
+const turnabout = (what) => (sim, boss, act) => square(sim, boss, act?.mode === 'do' && RAY[what].again.filter((at) => act.t > at).length % 2 ? -1 : 1);
+
 /** The way out of each: `(sim, boss, act)` the way to fly, as long as its throttle, or null to fly on; asked from 0.3 s into its warning, or once its place is fixed. */
 export const WAYS_OUT = {
-  ripple: (sim, boss) => square(sim, boss, 1),
+  ripple: turnabout('ripple'),
   drill: (sim, boss, act) => { // to the middle of the turn as it comes to you, and on with it
     if (!act?.ghost) return null;
     const { aside, drift, speed } = RAY.drill, side = (act.across?.clone() ?? square(sim, boss, 0)).multiplyScalar(act.side), p = sim.player.flight.position;
@@ -41,10 +47,10 @@ export const WAYS_OUT = {
     const short = aside + drift * Math.max(0, came) - p.clone().sub(act.ghost.position).dot(side);
     return (short > 0 ? side.multiplyScalar(0.8) : side.multiplyScalar(0.05)).addScaledVector(act.ghost.velocity, 1 / FULL); // and on as they were: the middle goes on with them
   },
-  horns: (sim, boss) => square(sim, boss, -1),
+  horns: (sim, boss, act) => square(sim, boss, act?.missed % 2 ? 1 : -1), // the other way as it comes on again
   lance: (sim, boss, act) => (act?.mode === 'do' || act?.t > RAY.lance.fix ? square(sim, boss, 1) : null),
   whip: (sim, boss) => square(sim, boss, 1),
-  cross: (sim, boss) => square(sim, boss, 1),
+  cross: (sim, boss, act) => square(sim, boss, [1, 0, -1][act?.mode === 'do' ? RAY.cross.again.filter((at) => act.t > at).length : 0]), // over the first, aside of the one that stands, under the last
   breach: (sim, boss, act) => (act?.mode === 'do' ? act.lean.clone().multiplyScalar(act.lean.dot(sim.player.flight.velocity) < 0 ? -1 : 1) : null),
   noose: () => new Vector3(0, 1, 0),
   shears: (sim, boss) => square(sim, boss, 1),
@@ -89,8 +95,9 @@ export function attacked({ sim, boss }, what, { throttle = 0, out = false, extra
   Object.assign(act, extra);
   let warnedAt = null, harmed = null, after = 0, last = player.dmg.hull, way = null;
   for (let t = 0; t < seconds && after < 4; t += DT) {
-    const on = ai.act === act, telling = warnedAt !== null && t - warnedAt > 0.3;
+    const on = ai.act === act, telling = warnedAt !== null && t - warnedAt > 0.3 && !(on && act.missed && act.mode === 'tell' && act.t < 0.3);
     if (out && telling && (on || !way)) way = WAYS_OUT[what](sim, boss, on ? act : null) ?? way;
+    if (ai.act !== act) Object.assign(ai, { quit: 0, rest: Infinity }); // (what comes next is another test's)
     sim.step(DT, controls(sim, { throttle: way ? Math.min(1, way.length()) : throttle, ...(way && { aimDir: way.clone().normalize() }), ...hands?.(boss) }));
     const told = sim.drainEvents();
     for (const ev of told) if (ev.type === 'ray') events.push({ ...ev, t });

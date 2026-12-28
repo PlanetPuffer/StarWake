@@ -13,8 +13,9 @@ import { SKIES, STAGE, openGame, openPage, root, setScene, toDock } from '../../
 
 export { SKIES };
 
-/** Page code: down to this sector's planet and on through its biomes (the debug key) until it is `biome`, then the stage on it. */
+/** Page code: down to this sector's planet and on through its biomes (the debug keys; the gas giant has its own) until it is `biome`, then the stage on it. */
 const LAND = (biome) => `
+  if ('${biome}' === 'gas') { chord('Enter'); sw.advance(1 / 60); }
   for (let i = 0; i < 12 && sw.sim.terrain?.plan.biome !== '${biome}'; i++) { key('KeyL'); sw.advance(1 / 60); }
   if (sw.sim.terrain?.plan.biome !== '${biome}') throw new Error('no ${biome} planet');
   sw.sim.invincible = true; studio.land();`;

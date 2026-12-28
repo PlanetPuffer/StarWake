@@ -6,7 +6,7 @@
 // It is fought in a sector as large as a fleet battle's, as its own is to be. A fight begins in the first of `--stages` and ends with the last, or after `--seconds`; you are refilled and flown on when you would have died (`fell`, with when). `--dodge`: the
 // hands take the way out of what they see coming, on the screen or by its mark at the edge (tests/gateways.js `heeder`), where the bare ones never do. `--held`: its hull never goes past its stage, for a long look at one.
 // `--only`: it makes that attack and no other, for many of one in a short while (with `--held`). A stage's seconds are without its change. `hull`: the share of yours gone by its end, shield apart, as if none were made good;
-// of each attack what it `took`, hull and shield, in points, and `deep`, the hull's share of that; `guns`: its small guns' bolts; `bump`: its hull flown into.
+// of each attack what it `took`, hull and shield, in points, and `deep`, the hull's share of that; `guns`: its small guns' bolts; `bump`: rocks and hulks flown into (its own hull only shoves).
 import { flyBoss } from '../bossquarrykit.js';
 import { heeder } from '../gateways.js';
 import { BOSS_PHASES } from '../../src/sim/boss.js';
@@ -43,7 +43,7 @@ for (const hands of option('--hands', 'average,good').split(',')) {
       if (ai.change === null) t[stage] = (t[stage] ?? 0) + 1 / 60;
       if (ai.act?.mode === 'set') s.set += 1 / 60;
       for (const e of events) if (e.type === 'greatgate' && e.what === 'sign' && !e.mate) { row(stage, e.of === 'barrel' ? e.kind : e.of).n++; s.sets++; }
-      const burnt = ai.fire.find((f) => f.of && f.struck.get(me.id) === f.t), what = burnt ? (burnt.of === 'barrel' ? burnt.kind : burnt.of) : events.some((e) => e.type === 'playerHit') ? 'guns' : 'bump';
+      const burnt = ai.fire.find((f) => f.of && f.struck.get(me.id) === f.t), what = burnt ? (burnt.of === 'barrel' ? burnt.kind : burnt.of) : events.some((e) => e.type === 'hit' && e.targetId === me.id) ? 'guns' : 'bump';
       if (lost <= 0) return;
       s.took += lost;
       const r = row(stage, what);

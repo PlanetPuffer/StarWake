@@ -55,6 +55,9 @@ export const GUNS = Object.freeze([['in', 5.3], ['in', 6.9], ['in', 8.5], ['mid'
 /** …and their mouths (the right wing's). */
 export const PORTS = Object.freeze(GUNS.map(([on, x]) => { const [, y, lead] = wingAt(x); return Object.freeze({ on, at: Object.freeze([x, y, lead - 1.5]) }); }));
 
+/** The lamps along the inner side of each horn, root to tip, that join across the gap as they shut: the joint each is on, and where (the right one's). */
+export const STUDS = Object.freeze([['horn', [1.86, 0.08, -6.9]], ['horn', [1.94, 0.09, -8.1]], ['horn', [2.13, 0.1, -9.4]], ['fore', [2.3, 0.1, -11.0]], ['fore', [2.27, 0.08, -12.4]], ['fore', [2.31, 0.08, -13.8]], ['fore', [2.33, 0.07, -15.2]], ['fore', [2.36, 0.04, -16.9]]].map(([on, at]) => Object.freeze({ on, at: Object.freeze(at) })));
+
 const _q = new Quaternion(), _e = new Euler(0, 0, 0, 'YXZ'), _at = new Vector3();
 const turnOf = (j, state) => { const [x, y, z] = j.turn(state); return _q.setFromEuler(_e.set(x, y, z)); };
 
