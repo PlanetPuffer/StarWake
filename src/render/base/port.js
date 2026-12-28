@@ -86,8 +86,8 @@ function deck(c, p, steps = 18, lamps = 6) {
 /** A round landing at [x, y, z], `r` wide, on a short neck from the pier's side at [rx, rz]. */
 function pad(c, [x, y, z], r, [rx, rz]) {
   c.s.lathe([x, y, z], [[r * 0.3, -r * 0.42], [r * 0.8, -r * 0.24], [r + 0.8, -1.8], [r + 1, 0.7], [r, 0.9], [r - 0.3, 0], [0.01, 0]], [P.shell, P.shell, P.edge, P.rose, P.edge, P.floor], { seg: 20 }); ring(c, [x, y, z], r * 0.62);
-  const l = Math.hypot(x - rx, z - rz) - r + 5.5;
-  within(c, [rx, y, rz], Math.atan2(x - rx, z - rz), () => c.s.box([4, 2.2, l], [0, -2.4, l / 2 - 4], P.shell, { cap: P.floor })); strut(c, [x, y - r * 0.4, z], [rx, y - r * 0.6 - 4, rz], 1);
+  const l = Math.hypot(x - rx, z - rz) - r + 1.5;
+  within(c, [rx, y, rz], Math.atan2(x - rx, z - rz), () => c.s.box([4, 2.2, l], [0, -2.4, l / 2], P.shell, { cap: P.floor })); strut(c, [x, y - r * 0.4, z], [rx, y - r * 0.6 - 4, rz], 1);
   for (let k = 0; k < 4; k++) { const a = (k * TAU) / 4 + 0.78; lampAt(c, [x + Math.cos(a) * r, y + 0.9, z + Math.sin(a) * r], LIT.white, 5); }
 }
 /** Pier `p`: its deck, struts, pads, the stands of its cranes, and a light at its head. */

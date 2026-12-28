@@ -256,7 +256,7 @@ test('a purchase changes only its own pieces of the scene', () => {
   const b = built();
   assert.deepEqual(changed(b, run(b, buy('wall2')).base), ['fill', 'wall2']);
   assert.deepEqual(changed(b, run(b, buy('o1', 'popup')).base), ['fill', 'outside']);
-  assert.deepEqual(changed(b, run(b, buy('port')).base), ['fill', 'port']);
+  assert.deepEqual(changed(b, run(b, buy('port')).base), ['port', 'cranes', 'fill']);
   assert.deepEqual(piecesOf(sceneOf(newBase())).fill.owned, 0, 'the two given are not what you bought');
 });
 

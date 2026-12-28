@@ -374,3 +374,39 @@ the frame is 0.3 to 1 ms under main in `base`, `basecity`, `basestreet` and `bas
 `basecity` is level (0.07 either way). `basespace`, whose draws are the same in both, read from 0.4 under to 0.4 over: noise. `gpuframe` leaves the sun still unless told
 `--passes`, so it does not see the saving, and it is a wall clock: two builds of the same draws came out 0.5 apart either way.
 On Low the draws are main's. The shadows never change more than 7 points in 10,000 at once at dawn (main 3), as many over a second. A purchase takes some 25 ms more in all, in steps.
+
+### B, the trade port (`cairn-port`)
+
+All of §3 and its share of §6 and §7: prices, pay, save, summary, the place on the map and its card, the comms' line, the port at its five levels whole and with the top one broken, its ships, haulers, carts and cranes, its hull and solids in a fight, a place of its own in View city.
+
+Rulings, and where it differs:
+
+- **Raids go for it now and then** *(the coordinating session's ruling: something nobody threatens is not worth guarding, and as "the nearest building" none of 15 fights went near it)*. One raid in four (`RAIDS.port`, drawn from a stream
+  of its own, so a base without a port fights the very same fight) goes for the port first, all its group, while its top level stands; after that, and all the others, as before. It adds no raid. Fliers alone.
+- **How often it is hit**, average pilot, usual base, assaults won, 96 fights a cell (`basefight.mjs --plus port:1,port:3,port:5`), at sectors 5, 8 and 12:
+
+| Port | Hit in | The other things broken (none: 2.0, 3.0, 2.8) | Won of 96 (none: 96, 96, 96) |
+|---|---|---|---|
+| I | 12%, 45%, 40% | 1.6, 2.6, 2.5 | 96, 95, 96 |
+| III | 6%, 29%, 20% | 1.5, 2.5, 2.1 | 96, 95, 96 |
+| V | 1%, 13%, 5% | 1.6, 2.5, 2.2 | 96, 95, 95 |
+
+  19% over them all: between one fight in eight and one in four, so the share stays a quarter. It is uneven: a V's hull takes more than one group carries. A raid at the port is one not at the town: 0.3 to 0.7 fewer other things break, which is
+  more than chance; with the port counted, about as many as before. The full base at sector 12: 96 of 96 either way, the port never hit.
+- **What mending it costs** (`basepace.mjs`, every attack fought and won, runs of 4 to 10 sectors): with a Builders' yard at I, as the usual base has, 4, 16, 15, 10 and 6% of what the port pays at I to V. **With no yard it is 84, 49, 39, 25 and 14%**: over the quarter asked for at I to III. At I it is 8 credits a sector.
+- **Its look differs from the picture** in what the owner's coordinating session has accepted: a lower harbour tower (View city's camera passes there), three cranes on the terrace, the pads turned inwards, the bulker further out, haulers from level III.
+- **The movers are at most 30,000 triangles**, §7's own figure.
+- **The lift and the spout stay flown through in a fight**, as A left them: making them solid would change fights at a base without a port.
+- **Nothing is laid in one go.** The traffic over a port at V took 1.0 to 2.4 s, all in one frame after a fight and at every purchase on a visit. Now what moves is laid 2 ms of a frame at a time (4 behind the hangar), what was laid going on till then, in about half the time: a craft's last wait
+  was not looked at before its round was tried, and a way tried again looks first where it last met another. A piece drawn anew stands till the new one is whole, also in a fight; a piece's skin is inked in steps.
+
+Measured on High, 1728 by 1000 at 2x, best of 12, with a port at V beside the same base without (`gpuframe --scenes basecity,portcity,…`):
+
+| | Noon, without | with | Midnight, without | with |
+|---|---|---|---|---|
+| View city (`basecity`, `portcity`) | 6.7 ms | 6.7 | 6.6 | 6.7 |
+| Out over the drop (`basedrop`, `portdrop`) | 6.5 | 6.5 | 6.4 | 6.5 |
+| Facing the port (`portbare`, `portview`) | 6.0 | 6.1 | 5.8 | 6.0 |
+| In the fight (`basefight`, `portfight`) | 6.8 | 6.8 | 6.7 | 6.7 |
+
+One draw more. Nothing had to give way. The film: `npm run film -- cairn-port <out>`; the stills: `npm run shot -- cairnport --gpu --sheet`.
