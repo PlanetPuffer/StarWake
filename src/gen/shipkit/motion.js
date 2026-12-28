@@ -25,8 +25,8 @@ export function breathAfter(breath, boosting, dt) {
   return breath < 1 && on >= 1 ? 1 : on >= 2 ? 0 : on;
 }
 
-/** What moves an attacker's vehicle (vehicles.js) besides: how far it has driven, its coils, its belts, each barrel's kick, and a walker's legs and jets. */
-export const DRIVEN = () => ({ charge: 0, walk: 0, feed: 0, jab: [0, 0, 0, 0, 0], stride: 0, low: 0, tuck: 0, jet: 0, feet: null });
+/** What moves an attacker's vehicle (vehicles.js) besides: how far it has driven and how hard it does now (`drives`, 0 to 1), its coils, its belts, each barrel's kick, how far it is drawn in for the ride in a dropship (`tuck`), and a walker's legs and jets. */
+export const DRIVEN = () => ({ charge: 0, walk: 0, drives: 0, feed: 0, jab: [0, 0, 0, 0, 0], stride: 0, low: 0, tuck: 0, jet: 0, feet: null });
 
 /** `state` eased toward `want` over `dt` seconds, the same whatever the frame rate. */
 export function easeState(state, want, dt, calm = false) {

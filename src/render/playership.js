@@ -25,6 +25,7 @@ const TEARS = 0.2, MENDS = 1.2; // seconds for a new hurt to come most of the wa
 const IDLE_FLAME = 1.2;      // a ship's flame as it is built, before it is read
 const IDLE_LEVEL = 0.15;     // a defence's glow as it is built, before it is told
 const COOLS = 1.6;           // a defence's warning dies away this much of itself a second, once what it warned of is done
+const DRIVES = 7, LEANS = 0.35; // a hovering vehicle's fans are tilted all the way at this speed (its own units a second), and take about this long to (s)
 const WHIRL = 13, RUNS_UP = 0.18; // a flak vehicle's barrels go round this fast (radians a second), and take about this long to (s)
 const CORE_SPIN = 0.5;       // a shield generator's core goes round this fast (radians a second)
 
@@ -75,7 +76,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     (state.turrets[0].pitch = ground.rest);
   const vehicle = ground?.vehicle ?? null; // an attacker's (gen/shipkit/vehicles.js)
   if (vehicle) Object.assign(state, DRIVEN());
-  let firing = false, whirl = 0; // whether its flak guns are at it, and how fast their barrels go round
+  let firing = false, whirl = 0, gone = 0; // whether its flak guns are at it, and how fast their barrels go round; how far it had driven a frame ago
   let length = IDLE_FLAME, steady = IDLE_FLAME, lamps = 1, heat = 0, opacity = 1, docked = true, rim = 1, clung = 0;
   let night = DAY;
   const stocks = []; // by slot, the rounds its rack holds
@@ -116,6 +117,9 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     whirl += ((firing ? WHIRL : 0) - whirl) * (1 - Math.exp(-dt / RUNS_UP));
     state.spin = (state.spin + whirl * dt) % (Math.PI * 2);
     if (!vehicle.hovers) return;
+    const speed = dt > 0 ? Math.abs(state.walk - gone) / dt : 0;
+    gone = state.walk;
+    state.drives += (Math.min(1, speed / DRIVES) - state.drives) * (1 - Math.exp(-dt / LEANS)); // its fans' shoulders tilt with its speed
     const dug = vehicle.kind === 'siegegun' ? state.act : 0, t = state.time;
     model.position.y = 0.2 * Math.sin(t * 1.9) * (1 - dug) - 0.5 * dug;
     model.rotation.set(0.012 * Math.sin(t * 1.3) * (1 - dug), 0, 0.018 * Math.sin(t * 1.7) * (1 - dug));

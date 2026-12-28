@@ -3,7 +3,7 @@
 // acid globs and thrown blades (spinning steel stars) (instanced, synced from the sim's ordnance pool each frame), lance beams that flicker and fade with a
 // flare at each end, and rings that grow out of bursts, EMP pulses and blown-up ships. Trails are laid by distance flown, so they look and cost the same at any frame rate.
 import * as THREE from 'three';
-import { GREAT, NAVY } from './warshots.js';
+import { GREAT, NAVY, RIPPLE } from './warshots.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ACID, CHARGE, emitAlong } from './effects.js';
 import { createJagArcs, hashNoise } from './jagarcs.js';
@@ -34,6 +34,7 @@ const _great = new THREE.Color();
 const MORTAR_SHELL = 2.4; // a siege mortar's shell is drawn this many times a flak shell's size
 const TRACER_SPACING = 2.5; // a flak shell's
 const FLAK = new THREE.Color(1.0, 0.9, 0.4).multiplyScalar(3);
+const BOMB = 1.7, IRON = new THREE.Color(0.035, 0.03, 0.028); // what falls from a ship is a dark lump, not a light
 const ALLY = new THREE.Color(ALLY_COLOR);
 const LEAP_RIMS = { player: new THREE.Color(0x6000d8), enemy: new THREE.Color(0xd00014), wing: new THREE.Color(0x0050d0) };
 const MAX_STRIKES = 24, STRIKE_HOLD = 0.14, STRIKE_SPREAD = 0.1, STRIKE_DIM = 0.6, MISS_DIM = 0.4, ARC_RIM = 0.0028;
@@ -330,6 +331,10 @@ export function createOrdnanceView(scene, effects, max) {
     effects.smoke(p, 0.75);
     effects.flame(p, MISSILE_FLAME, 0.9);
   };
+  const rackPuff = (p) => {
+    effects.smoke(p, RIPPLE.puff[0]);
+    effects.flame(p, MISSILE_FLAME, RIPPLE.puff[1], 0.12);
+  };
   const grownPuff = (p) => {
     effects.smoke(p, 0.75);
     effects.flame(p, MISSILE_LOOKS.grown.flame, 0.9);
@@ -504,7 +509,7 @@ export function createOrdnanceView(scene, effects, max) {
         }
         d.copy(o.vel).normalize();
         q.setFromUnitVectors(Z, d);
-        m.compose(o.pos, q, s.setScalar(o.kind === 'shell' ? MORTAR_SHELL : o.size)); // a mortar's shell: a flak shell, bigger
+        m.compose(o.pos, q, s.setScalar(o.bomb ? BOMB : o.kind === 'shell' ? MORTAR_SHELL : o.size)); // a mortar's shell: a flak shell, bigger
         const i = o.index;
         follow(o);
         if (o.kind === 'missile') {
@@ -516,7 +521,7 @@ export function createOrdnanceView(scene, effects, max) {
           m.compose(tail.copy(o.pos).addScaledVector(d, -0.85 * o.size), q, s.setScalar(o.size));
           tails.setMatrixAt(nm++, m);
           if (o.ribbon) ribbons.follow(o);
-          else carry[i] = emitAlong(last[i], o.pos, SMOKE_SPACING, carry[i], o.grown ? grownPuff : puff);
+          else carry[i] = emitAlong(last[i], o.pos, o.rack ? RIPPLE.apart : SMOKE_SPACING, carry[i], o.grown ? grownPuff : o.rack ? rackPuff : puff);
         } else if (o.great) { // a siege gun's between two armies: one slow light, and its embers all along its arc
           const hue = NAVY[o.side ?? 'hegemony'];
           shells.setColorAt(ns, hue);
@@ -525,9 +530,9 @@ export function createOrdnanceView(scene, effects, max) {
           carry[i] = emitAlong(last[i], o.pos, GREAT.apart, carry[i], embers[o.side ?? 'hegemony']);
         } else {
           const charge = o.source === TURRET_SOURCE;
-          shells.setColorAt(ns, charge ? CHARGE : FLAK);
+          shells.setColorAt(ns, o.bomb ? IRON : charge ? CHARGE : FLAK);
           shells.setMatrixAt(ns++, m);
-          carry[i] = emitAlong(last[i], o.pos, TRACER_SPACING, carry[i], charge ? chargeTracer : tracer);
+          if (!o.bomb) carry[i] = emitAlong(last[i], o.pos, TRACER_SPACING, carry[i], charge ? chargeTracer : tracer);
         }
         last[i].copy(o.pos);
       });

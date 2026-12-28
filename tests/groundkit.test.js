@@ -28,7 +28,7 @@ const PLANS = (() => {
 })();
 const build = (id) => {
   const mesh = buildShipMesh(PLANS[id], { ...DEFENCE_PAINTS.compact }, { ground: true });
-  if (id === 'popup' || id === 'rocketcarrier' || GROUND[id].kind === 'siegegun') mesh.userData.setAct(1); // out of the ground, or set and fanned, or dug in, as it fires
+  if (id === 'popup' || id === 'rocketcarrier' || ['siegegun', 'rack'].includes(GROUND[id].kind)) mesh.userData.setAct(1); // out of the ground, or set and fanned, or dug in, or stood up, as it fires
   if (GROUND[id].kind === 'siegegun') mesh.userData.fly(2, {});
   return mesh;
 };
@@ -67,7 +67,7 @@ test('its shots leave the muzzles it is drawn with, at any turn and lift of its 
       for (const g of plan.pivots.flatMap((v) => v.guns)) {
         const muzzle = gunPoint(ship, g, new THREE.Vector3());
         const near = Math.min(...points.map((p) => p.distanceTo(muzzle)));
-        assert.ok(near < ({ smokegun: 1.35, 'hegemony siegegun': 0.8, 'compact siegegun': 0.95, 'compact tank': 1.05 }[id] ?? 0.7) * scale /* (a mouth is that wide: the mortar's, a smoke gun's, a siege gun's, and between a Compact tank's two rails) */, `${id}: gun ${g} fires ${near.toFixed(2)} from anything drawn`);
+        assert.ok(near < ({ smokegun: 1.35, 'hegemony siegegun': 0.8, 'compact tank': 0.8 }[id] ?? 0.7) * scale /* (a mouth is that wide: the mortar's, a smoke gun's, a siege gun's, and between a Compact tank's two rails) */, `${id}: gun ${g} fires ${near.toFixed(2)} from anything drawn`);
       }
     }
   }

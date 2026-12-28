@@ -54,6 +54,7 @@ export function createOrdnance(max = 160) {
     puff: 0, // an ovarch's glob's: how big the puff of acid it bursts into is (see the world's splashAcid)
     fall: 0, for: null, // a smoke bomb's: how hard it falls (units a second, each second), and whose it is (see smoke.js send)
     soft: false, // a shell that a shot brings down (a siege gun's: see vehicles.js)
+    bomb: false, // one that falls from a ship: drawn dark, with no tracer
     linger: 0, // a spore pod's: how long the cloud it bursts into hangs (see the world's sporeBurst)
   }));
   const free = slots.slice().reverse();
@@ -128,12 +129,14 @@ export function createOrdnance(max = 160) {
       s.out = spec.out ?? 0;
       s.linger = spec.linger ?? 0;
       s.soft = spec.soft === true;
+      s.bomb = spec.bomb === true;
       s.fall = spec.fall ?? 0;
       s.for = spec.for ?? null;
       s.wall = spec.wall ?? false;
       s.quiet = spec.quiet ?? false;
       s.puff = spec.puff ?? 0;
       s.size = spec.size ?? 1;
+      s.rack = spec.rack ?? false;
       s.reach = spec.reach ?? 0;
       s.accel = spec.accel ?? 0;
       s.chase = spec.chase ?? 0;
@@ -151,7 +154,7 @@ export function createOrdnance(max = 160) {
     onDown: null,
     /**
      * `s` is shot down by some defence. One with a `blast` sets off each other missile of its ship's within it of where
-     * it goes, and they theirs (a missile has no other use for a blast).
+     * it goes, and they theirs (a rack's rocket on its way to the ground too).
      */
     shootDown(s, chained = false) {
       api.kill(s);

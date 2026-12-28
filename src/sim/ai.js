@@ -1232,8 +1232,10 @@ export const visible = (sim, ship) => {
   return !veiled(sim, w.flight.position, ship.friendly);
 };
 
+const KEEPS_IN = 1.5; // how hard one with a `band`, heights it stays between over a battle (see warair.js), is turned back into it
 function steer(ship, sim, seekDir, avoidWeight, also = NO_OBSTACLES) {
   _steer.copy(seekDir).addScaledVector(avoidance(ship, sim, _avoid, also), avoidWeight);
+  if (ship.band !== null) _steer.y += Math.max(0, Math.min(KEEPS_IN, (ship.band.from - ship.flight.position.y) / 30)) - Math.max(0, Math.min(KEEPS_IN, (ship.flight.position.y - ship.band.to) / 30));
   if (_steer.lengthSq() < 1e-12) _steer.copy(seekDir); // avoidance cancelled the seek exactly: just seek
   return steerToward(ship.flight, _steer.normalize());
 }
@@ -1307,6 +1309,7 @@ function dart(ship, sim, dt) {
 }
 
 function strafer(ship, sim, dt) {
+  if (ship.bound) return { ...steer(ship, sim, _desired.copy(ship.bound).sub(ship.flight.position).normalize(), 1.5), throttle: 1, boost: false, fire: false }; // on a bombing run (see warair.js)
   const ai = ship.ai, f = ship.flight, t = quarry(ship, sim), { burst, circles } = RUNS[ship.role];
   _b.copy(t.position).sub(f.position);
   const dist = _b.length();
