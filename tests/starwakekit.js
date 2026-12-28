@@ -27,14 +27,15 @@ import { shooter } from './handskit.js';
 import { JUMP_WAYS } from './jumpways.js';
 import { DT, controls } from './simkit.js';
 
-/** Its sector for `ship` with every track and item at `level`: `primary`, a `secondary` in each of its first racks, a `module`, an `ability` of its side's and what it carries. `answers`: the only ones it may give; `communed`: you have been through its Communion before. */
+const SPARE = ['penetrator', 'seeker']; // what a second rack holds: no two hold the same (loadout.js)
+/** Its sector for `ship` with every track and item at `level`: `primary`, `secondary` in the first of its first racks and another in the next, a `module`, an `ability` of its side's and what it carries. `answers`: the only ones it may give; `communed`: you have been through its Communion before. */
 export function starwakeSim({ seed = 7, side = 'compact', ship = 'wayfarer', primary = 'pulse', secondary = 'seeker', level = 3, module = 'flares', ability = null, consumables = [], answers = null, communed = false, dark = true, gate = false, jump = false } = {}) {
   const run = { ...createRun(seed, [], ship, side, {}, 0, [], []), sector: 9, planet: false, twist: null, boss: null, capital: null, battle: null, territory: fillTerritory('open', side), mix: { ...STARWAKE_MIX, dark, gate, jump } };
   const start = startingProgress(seed), racks = SHIPS[ship].slots.secondary[0], own = { tracks: Object.fromEntries(trackIds(ship).map((t) => [t, level])), secondarySlots: racks, moduleSlots: 1 };
   const options = sectorOptions(run);
   return createSim({
     ...options, sector: { ...options.sector, starwakeAnswers: answers, communed, consumables: consumables.map((id) => ({ id, count: 2 })) }, ship: shipStats({ ...start, side, ship, fleet: { ...start.fleet, [ship]: own } }),
-    loadout: mergeLoadout({ primary: { id: primary, level }, shield: { id: 'standard', level }, secondaries: Array.from({ length: racks }, () => ({ id: secondary, level })), modules: [{ id: module, level }], abilities: { [side]: ability && { id: ability, level } } }),
+    loadout: mergeLoadout({ primary: { id: primary, level }, shield: { id: 'standard', level }, secondarySlots: racks, secondaries: [secondary, ...SPARE.filter((id) => id !== secondary)].slice(0, racks).map((id) => ({ id, level })), modules: [{ id: module, level }], abilities: { [side]: ability && { id: ability, level } } }),
   });
 }
 
@@ -220,7 +221,8 @@ function hand(h, seed) {
         offPieces(sim, c);
       }
       if (sim.starwake.jump) onRoad(sim.starwake, f, c);
-      const s = sim.player.secondaries[sim.player.selected];
+      const { secondaries } = sim.player, s = secondaries[sim.player.selected];
+      if (s && !s.charges && s.phase === 'idle') { const loaded = secondaries.findIndex((o) => o.charges > 0); if (loaded >= 0) c.select = loaded; } // the next rack, once one is empty
       if (s?.wasHeld && s.phase === 'idle') c.secondary = false; // a lock its pulse broke is begun again
       if (flares) { c.modules = [true]; flares = false; }
       return c;
