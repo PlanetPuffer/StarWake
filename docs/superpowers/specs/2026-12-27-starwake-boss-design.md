@@ -321,15 +321,15 @@ All eighteen: your nine main guns and nine secondaries. **Both swap every 15 s,*
 
 | Gun | In its hands |
 |---|---|
-| Pulse blasters | Pairs of bolts with the right lead, 1.2 s on, 0.4 s off. Keep turning. 12% a bolt |
+| Pulse blasters | Pairs of bolts with the right lead, 1.2 s on, 0.4 s off. Keep turning. 12.5% a bolt |
 | Scatter gun | It comes within 85 first. Eight pellets. Stay out of reach. 40% if all of them land |
 | Rail driver | The rails brighten and draw a line, 0.6 s. One step aside. 40% |
-| Needle gun | A stream that bends after you, 1.6 s. Turn across it, not away. 4.3% a dart |
-| Arc caster | Crackles 0.5 s, then strikes within 110, no lead. Be further off. 31% |
-| Ricochet gun | Glances off whatever stands about. Watch that as well. 23% |
-| Beam carbine | Half strength at first, full after 0.8 s. Break its line before it warms. 38% a second |
-| Mass driver | Slow, then a hammer. You hear and see it wind up, 1.5 s. Be gone by then. 16.5% a slug |
-| Acid sprayer | A short stream, 120 long, 11% a second, that goes on burning you 7.7% a second for 2 s. Stay out of reach |
+| Needle gun | A stream that bends after you, 1.6 s. Turn across it, not away. 4.5% a dart |
+| Arc caster | Crackles 0.5 s, then strikes within 110, no lead. Be further off. 32% |
+| Ricochet gun | Glances off whatever stands about. Watch that as well. 24% |
+| Beam carbine | Half strength at first, full after 0.8 s. Break its line before it warms. 40% a second |
+| Mass driver | Slow, then a hammer. You hear and see it wind up, 1.5 s. Be gone by then. 17% a slug |
+| Acid sprayer | A short stream, 120 long, 11.5% a second, that goes on burning you 8% a second for 2 s. Stay out of reach |
 
 | Second | In its hands |
 |---|---|
@@ -823,7 +823,7 @@ The last half of its hull, still only by Tab+PgDn. The first half is as it was. 
 - *A slice that lasts* gets two others after its own list, then its breath again, never the same twice running. From round 3 the first of the two is the chases, if no violet ship flies.
 - *Its breath goes where you go* until its sign begins; from then the shell drifts on as you flew then. So whoever turns or changes speed is out, in every ship. A shell takes 36% at most.
 - *The constellation is cast,* star by star, from the ship to where you will be when its work comes, and is not flown out line by line. The fire along a line runs through you once.
-- *It answers nothing, changes no gun and fires nothing* while a breath hangs or a constellation gives its sign. In the cold it has its main gun alone, at half its pace; and so as the light hunts you.
+- *It answers nothing, changes no gun and fires nothing* while a breath hangs or a constellation gives its sign. In the cold it has its main gun alone, at half its pace; as the light hunts you its main gun alone, at its full pace.
 - *Stay warm:* the cold closes in 4 s to 120 round it, stands 7 s, and takes 4% of your hull a second. The Starwake holds still for it, nearly, and faces you.
 - *The chases* keep the table's distances and gains, but are on you in 4.2, 3.4 and 2.7 s at the most, or a slow ship would wait. It takes aim 1.2 s before you, once.
 - *Your violet self* is a veteran's hand. It pays nothing and is no kill, since it can come again. The Starwake's wake burns it as it burns you, and shakes the missiles you send at it.

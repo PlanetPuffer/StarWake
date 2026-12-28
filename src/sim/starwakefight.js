@@ -954,7 +954,7 @@ export function createStarwakeFight(sim, foe, io) {
       const shot = primaryShot(foe.kit.primary, sim.tuning);
       if (wreck?.on) shot.damage *= WRECK.harm;
       if (s.over > 0) shot.period /= DRIVES.rate;
-      if (road.warm.on || road.again.busy) shot.period /= WARM.rate; // (the violet you hunting is enough to mind)
+      if (road.warm.on) shot.period /= WARM.rate;
       if (s.surge > 0) shot.pierce = (shot.pierce ?? 0) + 1;
       return shot;
     },

@@ -12,7 +12,6 @@ import { WARM } from '../src/sim/starwakewarm.js';
 import { STAYS, TRAIL, inTrail, keep, blow, newTrail, stepTrail } from '../src/sim/trail.js';
 import { DT, controls } from './simkit.js';
 import { SHARED_SHIPS } from '../src/sim/progress.js';
-import { primaryShot } from '../src/sim/guns.js';
 import { armoury } from '../src/sim/starwakeguns.js';
 import { flown, only, road, starwakeSim } from './starwakekit.js';
 
@@ -300,7 +299,7 @@ test('stay warm: the cold closes over its time, bites whoever is outside it, and
   }
 });
 
-test('while your violet self hunts you, its main gun alone fires, at half its pace', () => {
+test('while your violet self hunts you, its main gun alone fires', () => {
   let shots = 0, steps = 0;
   for (const seed of [1, 2, 3, 4]) {
     const at = road({ seed, share: 0.3 }), { foe, star, sim } = at, others = [];
@@ -311,7 +310,6 @@ test('while your violet self hunts you, its main gun alone fires, at half its pa
       for (const s of foe.kit.secondaries) s.charges = Math.max(1, s.charges);
       sim.step(DT, controls(sim, { throttle: 0.8 }));
       steps++;
-      if (foe.kit.primary && star.road.again.busy) assert.ok(Math.abs(star.shot().period / primaryShot(foe.kit.primary, sim.tuning).period - 2) < 1e-9);
       for (const e of sim.drainEvents()) { if (e.type === 'shot' && e.id === foe.id) shots++; if (['missile', 'flakFire', 'mortarFire', 'podFire', 'mineDrop', 'emp', 'empWind', 'beam'].includes(e.type) && e.owner !== 'player') others.push(e.type); }
     }
     assert.deepEqual(others, []);

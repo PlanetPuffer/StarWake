@@ -7,4 +7,4 @@
 - [ ] The rail driver, the arc caster and the ricochet gun against it: slow, or hopeless?
 - [ ] Wear it to three quarters near the sector's edge: you come into the tunnel flying, as from anywhere.
 - [ ] At the end of the road, fly a while without your boost: turn hard as the darts turn in on you (1.1 s, was 0.8), as each star tears loose, and as a mortar's ring is drawn (2.1 s). Are you out, and is it still a threat?
-- [ ] While your violet self hunts you, its guns are slower and its second gun is still. Is that part still tense?
+- [ ] While your violet self hunts you, its second gun is still. Is that part fair, and still tense?
