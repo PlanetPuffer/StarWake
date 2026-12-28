@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { ATTACK_FROM, PUSHED, SIZES, attackCard, comesNext, drawBroken, drawSize, drops, drawKind, forceAt, guardOf, knownOf, seenSooner, settleAlone, worthTaking } from '../src/sim/baseattack.js';
-import { ATTACKS, BETWEEN, DEFENCES, QUIET, breakAt, brokenIn, fall, fixAll, keysOf, mergeBase, newBase, onDuty, placeOf, thingAt, tryAct } from '../src/sim/base.js';
+import { ATTACKS, BETWEEN, DEFENCES, FEAST, QUIET, breakAt, brokenIn, fall, fixAll, keysOf, mergeBase, newBase, onDuty, placeOf, thingAt, tryAct } from '../src/sim/base.js';
 import { STAND_HULL, standsOf } from '../src/sim/basestands.js';
 import { BATTLE_MIX } from '../src/sim/battleroute.js';
 import { BOSS_DRAW, advanceRun, atWarp, attackBeside, createRun, endRun, heldToTell, isOrdinary, leavingLoses, mergeSummary, restartSector, routeCards, sectorOptions } from '../src/sim/run.js';
@@ -224,10 +224,11 @@ test('what a fight over it broke is kept, and its fall', () => {
   const left = (settled, sim = {}) => over({ cleared: false, ...fought({ over: null, towerShare: () => 1, settle: () => ({ by, ...settled }), ...sim }) });
   const won = left({ fell: false, broken: 3, base: hurt }, { over: 'won' });
   won.cleared = true;
-  const next = on(run, won), kept = { ...hurt, yard: { cleared: 1, next: null } }; // the sector you hold it in is one cleared, for its yard
-  assert.deepEqual([next.base, next.held], [{ ...kept, quiet: BETWEEN - 1 }, null], 'told as it was won, so not again');
+  const next = on(run, won), kept = { ...hurt, yard: { cleared: 1, next: null }, feast: FEAST }; // the sector you hold it in is one cleared, for its yard
+  assert.deepEqual([next.base, next.held], [{ ...kept, quiet: BETWEEN - 1, feast: FEAST - 1 }, null], 'told as it was won, so not again, and the town feasts for three sectors more');
   assert.deepEqual(atWarp(run, won).base, kept, 'and shown at the warp already');
-  assert.deepEqual(endRun(run, won, progress).progress.base, { ...kept, quiet: BETWEEN - 1 });
+  assert.deepEqual(endRun(run, won, progress).progress.base, { ...kept, quiet: BETWEEN - 1, feast: FEAST - 1 });
+  assert.equal(atWarp(run, left({ fell: false, broken: 3, base: hurt })).base.feast, 0, 'none for a fight you left');
 
   const down = endRun(run, left({ fell: true, broken: 3, base: fall(hurt, by) }), progress);
   assert.deepEqual([down.progress.base.quiet, down.progress.base.fell, down.summary.base], [QUIET, by, { by, fell: true, broken: 3 }], 'six whole sectors more');

@@ -26,6 +26,7 @@ import { GHOST_SOUNDS } from './ghost.js';
 import { SWARM_SOUNDS } from './swarm.js';
 import { WALKER_SOUNDS } from './walker.js';
 import { AIRFIELD_SOUNDS } from './airfield.js';
+import { TOWN_SOUNDS } from './town.js';
 import { DIVER_SOUNDS } from './diver.js';
 import { WARDEN_SOUNDS } from './warden.js';
 import { POWER_SOUNDS, WEAPON_SOUNDS } from './weapons.js';
@@ -303,7 +304,7 @@ export const SOUNDS = Object.freeze({
   ...SWARM_SOUNDS,
   ...CRESCENT_SOUNDS,
   ...WALKER_SOUNDS,
-  ...AIRFIELD_SOUNDS,
+  ...AIRFIELD_SOUNDS, ...TOWN_SOUNDS,
   ...DIVER_SOUNDS,
   ...WARDEN_SOUNDS,
   ...DOCK_SOUNDS,

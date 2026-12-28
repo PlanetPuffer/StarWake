@@ -32,9 +32,13 @@ export const BASE_STATES = Object.freeze({
   },
   full: { ...FULL, shields: true },
   broken: {
-    ...FULL, ships: fleet(16, 1, 2, 5, 8, 9, 11, 13), dark: 0.72, tower: { hurt: true }, walls: hurt(FULL.walls, { 2: broken, 8: broken }), spots: hurt(FULL.spots, { s3: broken, o1: broken, i2: broken }),
+    ...FULL, ships: fleet(16, 1, 2, 5, 8, 9, 11, 13), tower: { hurt: true }, walls: hurt(FULL.walls, { 2: broken, 8: broken }), spots: hurt(FULL.spots, { s3: broken, o1: broken, i2: broken }),
     lots: hurt(FULL.lots, { [lotOf('workshop')]: broken, [lotOf('homes')]: { broken: true, mending: true }, [lotOf('beacon')]: broken }),
   },
+  // In feast for an attack won: as you first come back to it, and two sectors on, with something still broken.
+  feast: { ...FULL, port: { level: 4 }, feast: 3 },
+  feastport: { ...FULL, shields: true, port: { level: 5 }, feast: 3 }, // `fullport` with it, for what it costs to draw
+  feastlast: { ...FULL, port: { level: 4 }, feast: 1, lots: hurt(FULL.lots, { [lotOf('workshop')]: broken }), spots: hurt(FULL.spots, { o1: broken }) },
   yard3: { ...FULL, spots: {} },
   // Its yard, school and Beacon at level I with the tower bare, and all four at II (III is `full`); and what the yard mends next.
   works1: { ...FULL, lots: worksAt(1), tower: {} }, works2: { ...FULL, lots: worksAt(2), tower: { level: 2 } },
