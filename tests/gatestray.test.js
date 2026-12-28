@@ -57,6 +57,7 @@ for (const stage of [2, 3, 4]) test(`it is home within ${HOME} s of being shot o
   for (const [role, i, seed] of [['gatehorn', 1, 1], ['gatehorn', 5, 2], ['gatebow', 2, 3], ['gatebow', 4, 4]]) {
     const { sim, boss } = gate({ stage, seed });
     sim.plan.arena = BATTLE_ARENA_RADIUS;
+    boss.ai.threw = -Infinity; // (in stage 4: none of its warships goes, with her bow, meanwhile)
     boss.ai.rest = 0;
     pass(sim, 4 + seed);
     const part = partOn(boss, role, i), gap = boss.ai.gaps[boss.parts.indexOf(part)];

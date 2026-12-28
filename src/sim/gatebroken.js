@@ -27,7 +27,7 @@ export const arcMiddle = (stand, flight, i, out) => out.set(R, 0, 0).applyMatrix
 export const BROKEN = Object.freeze({
   /** One whole arc lets go with its warship: she comes at them, bow first, every gun firing. For good. */
   letgo: {
-    likes: [0, 0, 0, 1.5], fire: 'ship', takes: 36, near: 1300, far: 2000, tell: FIRE.ship.warns, does: 0.4, wheels: 'still', every: 30, off: 62,
+    likes: [0, 0, 0, 1.5], fire: 'ship', takes: 36, near: 1000, far: 1700, tell: FIRE.ship.warns, does: 0.4, wheels: 'still', every: 35, off: 62,
     needs: ({ ai }) => ai.thrown.length < HULLS.length && ai.threw >= BROKEN.letgo.every,
     place(ship, act, q, hold) { return faceOn(ship, q, hold, this, 1) && Math.abs(ship.ai.wheels) < 0.02; },
     light(ship, act, q) {
@@ -88,7 +88,7 @@ export const BROKEN = Object.freeze({
   },
   /** It comes in under them, its two wheels one ground again, and fire stands up out of its plates, one pillar after another: on them, and to left and right of the way they go. */
   geysers: {
-    likes: [0, 0, 0, 1.2], all: true, fire: 'geysers', takes: 19, again: 0.5, near: 0, far: 1500, tell: FIRE.geysers.warns, does: FIRE.geysers.ends - FIRE.geysers.warns, wheels: 'gather', above: 400, round: 450, inner: 290, outer: 640, off: 24, flank: [175, 225],
+    likes: [0, 0, 0, 1.2], all: true, fire: 'geysers', takes: 19, again: 1.2, near: 0, far: 1500, tell: FIRE.geysers.warns, does: FIRE.geysers.ends - FIRE.geysers.warns, wheels: 'gather', above: 400, round: 450, inner: 290, outer: 640, off: 24, flank: [175, 225],
     place(ship, act, q, hold) {
       const f = ship.flight, fwd = forwardOf(f.quaternion, _v);
       _to.copy(q.position).sub(f.position);

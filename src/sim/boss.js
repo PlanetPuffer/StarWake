@@ -68,7 +68,7 @@ export const BOSS_PHASES = Object.freeze({
     Object.freeze({ at: 0.3, cooldown: 4, passes: 2, arc: (120 * Math.PI) / 180, split: 1, salvo: Infinity, fire: 0.5, closes: 420 }),
   ]),
   devilfish: Object.freeze([1, 0.6, 0.3].map((at) => Object.freeze({ at, fire: 1 }))), // (devilfishfight.js)
-  greatgate: Object.freeze([1, 0.86, 0.62, 0.38, 0.16].map((at) => Object.freeze({ at, fire: 1, opens: true }))), // (gatefight.js)
+  greatgate: Object.freeze([1, 0.86, 0.5, 0.32, 0.16].map((at) => Object.freeze({ at, fire: 1, opens: true }))), // (gatefight.js)
   prism: Object.freeze([
     Object.freeze({ at: 1, lance: 4.5, second: 1.4, fire: 1, range: 420 + LANCE_LONGER }),
     Object.freeze({ at: 0.6, lance: 4, second: 1.3, crystals: 0.8, thin: 3, boost: 7, fire: 1, range: 400 + LANCE_LONGER, shatters: true }),

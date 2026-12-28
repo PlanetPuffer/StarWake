@@ -47,7 +47,7 @@ test('a warship it throws never comes back: she flies on past you, breaks up, an
   assert.ok(thrownOff(ai, o.arc));
   assert.ok(ai.list.every((s) => s.on !== `arc${o.arc}` && s.on !== `gun${o.arc}`), 'none of her in its hull');
   for (const p of boss.parts) if (p.role !== 'gateeye' && p.role !== 'gateheart' && p.role !== 'gatepetal' && partOf(p).arc === o.arc) assert.equal(p.alive, false, p.mount.joint);
-  bring(sim, boss, 5);
+  sim.wearGate(5, true);
   assert.ok(ai.husk.hull.reach > 0 && thrownOff(ai, o.arc), 'nor is she in its dead ring');
 });
 
@@ -137,6 +137,16 @@ test('its lane goes into one of its dead arcs, and off that again', () => {
   const [a, b] = lanes;
   assert.ok(b.at.distanceTo(a.at) > 400, 'the second from where the first ended');
   assert.ok(a.t >= ATTACKS.spring.tell && b.t >= ATTACKS.spring.tell, 'each with its sign');
+});
+
+test('it leaps all the same when it cannot have them before any of its dead arcs: one who keeps after it, wherever those lie', () => {
+  for (const off of [[900, 700, 0], [-2300, 0, 900], [0, -1500, -1500], [3500, 0, 0]]) {
+    const { sim, boss } = gate({ stage: 5, at: new Vector3(0, 0, -600) });
+    boss.ai.husk.flight.position.add(new Vector3(...off));
+    const act = begin(boss, 'spring', sim.player);
+    for (let t = 0; t < 9 && act.mode === 'set'; t += DT) sim.step(DT, controls(sim, { throttle: 1, aimDir: boss.flight.position.clone().sub(sim.player.flight.position).normalize() }));
+    assert.notEqual(act.mode, 'set', `${off}`);
+  }
 });
 
 test('killed in any stage, one wreck stands: open, solid, drifting no faster than its ring, with one event for whoever waits', () => {

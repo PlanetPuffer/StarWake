@@ -31,7 +31,8 @@ export const HEART = Object.freeze({
   spring: {
     likes: [0, 0, 0, 0, 1.3], fire: 'lane', takes: 38, near: 800, far: 1500, tell: FIRE.lane.warns, does: Infinity, through: true, pace: 2800, quick: 14000, short: 340, past: 650, turns: 2.2,
     place(ship, act, q, hold) {
-      if (act.wreck === undefined || act.t > (act.looks ?? 0) + 1.5) { act.looks = act.t; act.wreck = this.wreckFor(ship, q); }
+      if (act.t > 4) act.wreck = null; // (it has looked long enough for them to be before one: it leaps from where it is)
+      else if (act.wreck === undefined || act.t > (act.looks ?? 0) + 1.5) { act.looks = act.t; act.wreck = this.wreckFor(ship, q); }
       const f = ship.flight, right = faceOn(ship, q, hold, this, 0.6);
       if (act.wreck === null) return right;
       deadArc(ship.ai, act.wreck, _at);
@@ -40,7 +41,7 @@ export const HEART = Object.freeze({
       const left = hold.way.length();
       hold.way.divideScalar(left || 1);
       flown(hold, Math.min(520, 60 + 1.5 * left), 520, 2.4, 2.2);
-      return right && act.t > 4.5;
+      return false;
     },
     /** How far from the line on from `from` through `by` point `at` is. */
     passes(from, by, at) { _u.copy(by).sub(from).normalize(); _a.copy(at).sub(from); return _a.addScaledVector(_u, -_a.dot(_u)).length(); },
@@ -159,16 +160,16 @@ export const HEART = Object.freeze({
       ai.whole = 'coming';
       act.way.copy(forwardOf(ship.flight.quaternion, _at));
       act.goes.copy(q.position);
-      act.runs = q.velocity.dot(act.way);
+      act.runs = q.velocity.clone();
       act.from = { at: h.position.clone(), turn: h.quaternion.clone(), roll: ai.body.roll, to: Math.round(ai.body.roll / (TAU / 6)) * (TAU / 6) };
     },
     holds(ship, act, q, hold, dt) {
       const { ai, flight } = ship, f = act.fire;
-      if (act.mode === 'tell' && act.t < this.follows) { act.goes.copy(q.position); act.runs = q.velocity.dot(act.way); }
-      act.goes.addScaledVector(act.way, act.runs * dt);
+      if (act.mode === 'tell' && act.t < this.follows) { act.goes.copy(q.position); act.runs.copy(q.velocity); } // (from there it goes as they went: whoever only flies on never comes to where its burst dies)
+      act.goes.addScaledVector(act.runs, dt);
       const off = f.t > FIRE.whole.bursts ? 0 : Math.max(-120, Math.min(120, 2 * _to.copy(act.goes).sub(flight.position).dot(act.way)));
       hold.face.copy(act.way);
-      hold.way.copy(act.way).multiplyScalar(off + act.runs * (f.t < FIRE.whole.bursts));
+      hold.way.copy(act.runs).multiplyScalar(Number(f.t < FIRE.whole.bursts)).addScaledVector(act.way, off);
       const pace = hold.way.length();
       hold.way.divideScalar(pace || 1);
       if (pace < 1) hold.way.copy(act.way);

@@ -83,7 +83,7 @@ export const WAYS_OUT = {
   /** Between its pillars: of the ways along its ground, the one that keeps farthest from those that glow. */
   geysers(sim, boss, { goes, fire: f }) {
     const p = inFire(f, sim.player.flight.position), turn = f.turn.clone().conjugate(), v = sim.player.flight.velocity.clone().sub(goes).applyQuaternion(turn), own = goes.clone().applyQuaternion(turn), fast = sim.player.params.maxSpeed, { every, shows, stands, many } = FIRE.geysers;
-    let best = null, most = -Infinity, pick = null;
+    let best = null, most = -Infinity, pick = null, stay = 0;
     for (let n = 0; n <= 12; n++) {
       const a = (n / 12) * 2 * Math.PI, to = n === 12 ? new Vector3() : new Vector3(Math.cos(a) * fast, Math.sin(a) * fast, 0).sub(own); // (as it is seen from its ground, which goes along)
       let clear = Infinity;
@@ -91,9 +91,11 @@ export const WAYS_OUT = {
         const late = Math.max(0, t - 0.7), x = p.x + v.x * Math.min(t, 0.7) + to.x * late, y = p.y + v.y * Math.min(t, 0.7) + to.y * late;
         for (let k = Math.max(0, Math.floor((f.t + t - shows - stands) / every)); k < Math.min(many, f.laid); k++) { const s = pillarAt(k, f.t + t, {}); if (s.age > -0.1 && s.lit > 0) clear = Math.min(clear, Math.hypot(x - f.pillars[2 * k], y - f.pillars[2 * k + 1])); }
       }
+      if (n === 12) stay = clear;
       const score = Math.min(clear, 110) + (n === f.pick ? (clear > 72 ? 200 : 25) : 0); // (they hold to a way they have taken)
       if (score > most) [best, most, pick] = [n === 12 ? new Vector3() : new Vector3(Math.cos(a), Math.sin(a), 0), score, n];
     }
+    if (stay > 130) return null; // (nothing is about to stand where they are: they fight on)
     f.pick = pick;
     return f.laid >= many && f.t > FIRE.geysers.ends - 0.4 ? null : best.length() > 0 ? outOf(f, best) : goes.clone().divideScalar(fast);
   },
