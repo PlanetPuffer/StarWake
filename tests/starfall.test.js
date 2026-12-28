@@ -22,7 +22,7 @@ import { DT, arena, bareBridge, controls, dartAhead, landed, openSpace, placeAhe
 const ST = statsFor('starfall', 1);
 const given = (side = null) => ({ ...startingProgress(0), side, ship: 'starwake', voyage: { heard: 20, done: 5, ship: true } });
 /** The Starwake in a quiet arena, `primary` in its mounts, Starfall on its key, flown for `side`. */
-const flown = (primary = 'pulse', side = null, extra = {}) => arena({ primary: { id: primary, level: 3 }, ...extra, abilities: { [side ?? 'none']: { id: 'starfall', level: 1 } } }, {}, 5, { ship: shipStats(given(side), 'starwake') });
+const flown = (primary = 'pulse', side = null, extra = {}, level = 1) => arena({ primary: { id: primary, level: 3 }, ...extra, abilities: { [side ?? 'none']: { id: 'starfall', level } } }, {}, 5, { ship: shipStats(given(side), 'starwake') });
 /** Ability pressed on the steps in `at`, else `extra` alone. */
 const press = (sim, at = [2], extra = {}) => (i) => controls(sim, { ...extra, ability: at.includes(i) });
 const shell = (sim) => sim.player.ability.shell;
@@ -43,9 +43,9 @@ test('for its three seconds the gun fires by itself, and every shot hangs about 
 });
 
 for (const id of PRIMARY_IDS) test(`${id}: all of it falls at once on a target ahead, for what the gun would have done times its level's harm`, () => {
-  const sim = flown(id), e = dartAhead(sim, 120);
+  const sim = flown(id, null, {}, 5), e = dartAhead(sim, 120);
   e.dmg.hull = e.dmg.hullMax = 1e6;
-  const events = run(sim, 3 + 5 * DT, (i) => { placeAhead(sim, e, 120); return press(sim)(i); });
+  const events = run(sim, 3 + 5 * DT, (i) => { placeAhead(sim, e, 120); return press(sim, [2, 2 + Math.round(3 / DT)])(i); }); // (level 5, let go at three seconds: at level 1 a shot does its own harm)
   const fell = events.filter((v) => v.type === 'starfall');
   assert.equal(fell.length, 1);
   assert.equal(shell(sim).count, 0);
@@ -56,8 +56,8 @@ for (const id of PRIMARY_IDS) test(`${id}: all of it falls at once on a target a
   foe.dmg.hull = foe.dmg.hullMax = 1e6;
   run(plain, 3, () => { placeAhead(plain, foe, 120); return controls(plain, { fire: true }); });
   run(plain, 2, () => { placeAhead(plain, foe, 120); return controls(plain); });
-  const worth = did / (1e6 - foe.dmg.hull), least = id === 'acidsprayer' ? 0.9 : 0.98; // (acid burns on a little less for coming at once)
-  assert.ok(worth > least * ST.harm && worth < 1.02 * ST.harm, `${id}: ${worth.toFixed(3)} times three seconds of fire`);
+  const worth = did / (1e6 - foe.dmg.hull), { harm } = statsFor('starfall', 5), least = id === 'acidsprayer' ? 0.9 : 0.98; // (acid burns on a little less for coming at once)
+  assert.ok(worth > least * harm && worth < 1.02 * harm, `${id}: ${worth.toFixed(3)} times three seconds of fire`);
 });
 
 test('at level 5 the fastest gun passes the 48 that hang, and no harm is lost', () => {
