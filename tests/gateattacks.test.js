@@ -1,5 +1,5 @@
-// The Gate's attacks (docs/superpowers/specs/2026-12-27-starwake-boss-design.md, "Its sixteen attacks"): each hits whoever does nothing
-// about it and misses whoever takes its way out at once, in every stock ship, from every side; which comes when, and for whom.
+// The Gate's attacks (docs/superpowers/specs/2026-12-27-starwake-boss-design.md, "Its sixteen attacks"): which comes when, and for whom,
+// and what a blow of one does. That each has its way out, for every ship and from every side, is gatewaysout.test.js's.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
@@ -12,34 +12,16 @@ import { bossGrowth, difficulty } from '../src/sim/run.js';
 import { gate as mind } from '../src/sim/gatefight.js';
 import { flyBoss } from './bossquarrykit.js';
 import { shootOff, still } from './gatekit.js';
-import { ATTACKS, SHIPS, SIDES, attacked, gate } from './gateways.js';
+import { ATTACKS, attacked, gate } from './gateways.js';
 import { madeBy } from './madekit.js';
+import { messageFor } from '../src/ui/messages.js';
 import { DT, controls } from './simkit.js';
 
 const stageOf = (what) => ATTACKS[what].likes.findIndex((l) => l > 0) + 1;
 const far = ({ near, far: most }) => (near + most) / 2;
 
-/** The game's scale of a boss's damage at sector `s`, and where it is greatest (these fights are at a scale of 1). */
-const scale = (s) => difficulty(s).damage * bossGrowth(s), HARDEST = scale(60);
-
-for (const what of Object.keys(ATTACKS)) {
-  test(`the ${what}: it hits whoever flies on, and misses whoever goes the right way at once with no boost, in every stock ship and from every side`, () => {
-    let on = 0, came = 0;
-    Object.keys(SHIPS).forEach((ship, k) => SIDES.forEach((side, i) => {
-      const throttle = (i + k) % 2, from = `${ship}, side ${i}, throttle ${throttle}`;
-      const go = (out) => attacked(gate({ ship, stage: stageOf(what), at: side.clone().multiplyScalar(far(ATTACKS[what])), seed: 5 + i }), what, { throttle, out });
-      const held = go(false), gone = go(true);
-      if (gone.began !== null) assert.ok(!gone.landed, `${from}: ${(100 * gone.lost).toFixed(0)}% lost, taking the way out`);
-      if (held.began === null) return;
-      came++;
-      on += held.landed;
-      if (held.landed) assert.ok(held.warned >= ATTACKS[what].tell - 2 * DT, `${from}: harm ${held.warned.toFixed(2)} s after its sign began`);
-      assert.ok(held.most * HARDEST <= 0.4, `${from}: ${(100 * held.most * HARDEST).toFixed(0)}% of its hull and shield in one blow, where they are hardest`);
-    }));
-    assert.ok(came >= 56, `it came in ${came} of 60`);
-    assert.ok(on >= 0.9 * came, `${on} of the ${came} who flew on were hit`);
-  });
-}
+/** The game's scale of a boss's damage at sector `s` (these fights are at a scale of 1). */
+const scale = (s) => difficulty(s).damage * bossGrowth(s);
 
 test('a blow grows by the scale of the sector, as any boss\'s; most of it the shield takes, and a set part burns through', () => {
   const lost = (curve, shield) => {
@@ -57,6 +39,19 @@ test('a blow grows by the scale of the sector, as any boss\'s; most of it the sh
   assert.ok(Math.abs(far - through * scale(18)) < 1e-6);
 });
 
+test('the first time its fire goes past your shield you are told so in the comms, once; with no shield up, never', () => {
+  const told = (shield) => {
+    const kit = gate({ seed: 6 }), { sim } = kit, said = [];
+    const { events, landed } = attacked(kit, 'pinwheel', { watch({ act }) { if (act.mode !== 'set' && shield) Object.assign(sim.player.dmg, { shield: 1e4, shieldMax: 1e4 }); } });
+    assert.ok(landed);
+    for (const ev of events) if (ev.what === 'through') { const news = messageFor(ev, sim); assert.ok(!news?.centre); if (news) said.push(news.news); }
+    return [events.filter((e) => e.what === 'through').length, said.length];
+  };
+  const [burnt, said] = told(true);
+  assert.ok(burnt > 1 && said === 1, `${burnt} burns, told ${said} times`);
+  assert.deepEqual(told(false), [0, 0]);
+});
+
 /** Let it choose for `seconds`: `each(sim, boss)` after every step. */
 function left({ sim, boss }, seconds, each) {
   boss.ai.rest = 0;
@@ -65,6 +60,7 @@ function left({ sim, boss }, seconds, each) {
     each(sim, boss, sim.drainEvents().filter((e) => e.type === 'greatgate'));
   }
 }
+/** Its fires still to come to `you`: a wall 140 past burns nobody there any more (the sim lets its next come at 150). */
 const inTheAir = ({ ai }, you) => ai.fire.filter((f) => !f.gone).filter((f) => f.kind !== 'wall' || f.t < FIRE.wall.warns || you.clone().sub(f.at).dot(new Vector3(0, 0, -1).applyQuaternion(f.turn)) + 140 > FIRE.wall.from + FIRE.wall.speed * (f.t - FIRE.wall.warns)).length;
 
 for (const stage of [1, 2]) test(`stage ${stage}: each of its attacks comes, never the same twice running, and never more than ${AT_ONCE[stage - 1]} in the air`, () => {
@@ -73,6 +69,7 @@ for (const stage of [1, 2]) test(`stage ${stage}: each of its attacks comes, nev
     const kit = gate({ stage, seed }), own = [];
     let chained = false;
     left(kit, 110, (sim, boss, events) => {
+      boss.dmg.hull = boss.dmg.hullMax * (stage === 1 ? 1 : BOSS_PHASES.greatgate[1].at); // (it stays in this stage, whatever you hit)
       for (const e of events) if (e.what === 'sign' && !(chained && e.kind === 'filled')) own.push(e.of); // (the hollow barrel's eye taking light is that attack going on)
       chained = boss.ai.act?.chains === true;
       assert.ok(inTheAir(boss, sim.player.flight.position) <= AT_ONCE[stage - 1], `${boss.ai.fire.map((f) => `${f.of} ${f.t.toFixed(2)} of ${f.ends ?? ''}`)} at once`);
@@ -93,22 +90,6 @@ test('it fires nothing while it changes, and what burnt from its body goes out a
   while (boss.ai.change !== null && boss.ai.change < GATE.change - 0.1) {
     sim.step(DT, controls(sim));
     assert.ok(boss.ai.act === null && boss.ai.fire.length === 0);
-  }
-});
-
-test('the filled barrel, begun with you in its very middle: every stock ship is out of it on boost, and none who stays', () => {
-  Object.keys(SHIPS).forEach((ship, k) => SIDES.forEach((side, i) => {
-    const go = (out) => attacked(gate({ ship, stage: 2, at: side.clone().multiplyScalar(far(ATTACKS.barrel)), seed: 5 + i }), 'barrel', { form: 'filled', throttle: (i + k) % 2, out, boost: true });
-    const held = go(false), gone = go(true);
-    assert.ok(held.landed && held.warned >= FIRE.filled.warns - 2 * DT, `${ship}, side ${i}: it burns whoever stays, ${held.warned} s after its sign began`);
-    assert.ok(!gone.landed, `${ship}, side ${i}: ${(100 * gone.lost).toFixed(0)}% lost on boost`);
-  }));
-});
-
-test('…and the slowest ship of all, turned any way: 96 tries, and it is out in every one', () => {
-  for (let k = 0; k < 96; k++) {
-    const r = attacked(gate({ ship: 'mattock', stage: 2, at: SIDES[k % 6].clone().multiplyScalar(far(ATTACKS.barrel) + 40 * ((k >> 2) % 5 - 2)), seed: 20 + k }), 'barrel', { form: 'filled', throttle: (k >> 1) % 2, out: true, boost: true });
-    assert.ok(r.began !== null && !r.landed, `try ${k}: ${(100 * r.lost).toFixed(0)}% lost`);
   }
 });
 

@@ -9153,9 +9153,10 @@ export function createSim({
     each: stormIo.each, radius: stormIo.radius, bolt: rayIo.bolt,
     /** `amount` before the sector's scale, `through` of it past the shield. */
     damage(ship, amount, through, at, from, by) {
-      const all = amount * damageScale(by);
+      const all = amount * damageScale(by), up = ship.dmg.shield > 0, { hull } = ship.dmg;
       hurt(ship, all * (1 - through), at, from, null, null, by.id);
       hurt(ship, all * through, null, null, null, null, by.id, 1, true);
+      if (up && ship.dmg.hull < hull && through > 0) gateFightIo.emit('through', ship.flight.position, ship);
     },
     emit: (what, pos, who, more) => gateIo.emit(what, { pos: pos.clone(), ...more, ...(who === player ? sim.boss && firstTime(sim.boss, `${what} ${more?.kind ?? more?.of}`) && { first: true } : meantFor(who)) }),
   };

@@ -90,7 +90,7 @@ export const ATTACKS = Object.freeze({
   },
   /** Six arms of fire from its rim, that turn with it: a wheel you are in the plane of. */
   pinwheel: {
-    likes: [1, 0], all: true, fire: 'arms', burns: 30, near: 740, far: 1020, tell: FIRE.arms.warns, does: FIRE.arms.ends - FIRE.arms.warns, follows: 0.4,
+    likes: [1, 0], all: true, fire: 'arms', burns: 30, near: 740, far: 1020, tell: FIRE.arms.warns, does: FIRE.arms.ends - FIRE.arms.warns, follows: 0.3,
     /** On its edge to them, and to the way they fly, so whoever flies on stays in its plane. */
     place(ship, act, q, hold) {
       const f = ship.flight, far = _to.copy(q.position).sub(f.position).length(), fwd = forwardOf(f.quaternion, _fwd);
@@ -133,7 +133,7 @@ export const ATTACKS = Object.freeze({
     /** How deep its hem falls round one `far` under it who goes down at `down`: `room` farther, more than they would come by themselves. */
     deepFor: (far, down, room) => far + room + down * (down > 0 ? 1.5 : 0.9),
     /** That room, for one who flies `fast` at the most: now less, now all that they can get out of in the time, `draw` 0 to 1. */
-    roomFor: (fast, draw) => (0.1 + 0.9 * draw) * (4.5 * fast - 85),
+    roomFor: (fast, draw) => (0.1 + 0.9 * draw) * (3.4 * fast - 85),
     place(ship, act, q, hold) {
       const f = ship.flight, far = _to.copy(q.position).sub(f.position).length();
       _to.divideScalar(far);
@@ -172,7 +172,7 @@ export const ATTACKS = Object.freeze({
   },
   /** Fire out of the rim of its hole, none inside; then, by turns, out of the hole itself. */
   barrel: {
-    likes: [0, 1.2], all: true, burns: { hollow: 26, filled: 40 }, near: 600, far: 950, tell: FIRE.hollow.warns, does: FIRE.hollow.comes + FIRE.hollow.stands + FIRE.hollow.goes, chains: 0.8, leads: 0.55, follows: 0.8,
+    likes: [0, 1.2], all: true, burns: { hollow: 26, filled: 40 }, near: 480, far: 950, tell: FIRE.hollow.warns, does: FIRE.hollow.comes + FIRE.hollow.stands + FIRE.hollow.goes, chains: 0.8, leads: 0.55, follows: 0.8,
     place(ship, act, q, hold) { return faceOn(ship, q, hold, this, 1); },
     light(ship, act, q) {
       const { ai } = ship, kind = ai.filled ? 'filled' : 'hollow';
@@ -208,7 +208,7 @@ export const ATTACKS = Object.freeze({
       onPlace(ship, act, f);
       hold.face.copy(act.way);
       hold.way.copy(act.way);
-      flown(hold, 45, 200, 4, 0.9);
+      flown(hold, f.kind === 'hollow' ? 0 : 45, 200, 4, 0.9);
       if (act.chains && f.t >= FIRE.filled.sways) { // its eye takes light as the wall dies: on them, wherever they went from it
         act.chains = false;
         ai.filled = false;
