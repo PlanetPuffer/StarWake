@@ -30,12 +30,12 @@ if (!other) throw new Error('usage: node tests/tools/simtrace.mjs <other checkou
 /** The sim, kits and pilot of the checkout at `root`. */
 async function load(root) {
   const m = (p) => import(pathToFileURL(join(root, p)).href);
-  const [battlekit, pilots, bench, simkit, bosskit, hands, rivals, bay, run, world, territory, loadout, progress, landings, ground, basekit, basepilots, { SPOTS, LEVEL }, forts] = await Promise.all([
+  const [battlekit, pilots, bench, simkit, bosskit, hands, rivals, bay, run, world, territory, loadout, progress, landings, ground, basekit, basepilots, { OUTPOSTS, SPOTS, LEVEL }, forts] = await Promise.all([
     'tests/battlekit.js', 'tests/battlepilots.js', 'tests/benchkit.js', 'tests/simkit.js', 'tests/bosskit.js', 'tests/handskit.js', 'tests/rivalkit.js', 'tests/baykit.js', 'src/sim/run.js',
     'src/sim/world.js', 'src/sim/territory.js', 'src/sim/loadout.js', 'src/sim/progress.js', 'tests/landingkit.js', 'tests/groundkit.js', 'tests/basefightkit.js', 'tests/basepilots.js', 'src/gen/baseplan.js', 'tests/fortkit.js'].map(m));
   const { newWar, castFor } = await m('src/sim/campaign.js');
   const rivalKit = (seed) => castFor(newWar(seed).campaign, 'compact')[0].kit; // a rival's kit, as a war deals one
-  return { battlekit, pilots, forts, bench, simkit, bosskit, hands, rivals, bay, rivalKit, run, world, territory, loadout, progress, landings, ground, attack: { ...basekit, ...basepilots, ...simkit, ...loadout, ...progress, SPOTS, LEVEL } };
+  return { battlekit, pilots, forts, bench, simkit, bosskit, hands, rivals, bay, rivalKit, run, world, territory, loadout, progress, landings, ground, attack: { ...basekit, ...basepilots, ...simkit, ...loadout, ...progress, OUTPOSTS, SPOTS, LEVEL } };
 }
 
 /**
@@ -71,7 +71,7 @@ function named(k, seed, { side = 'compact', n = 2, ace = false }) {
 const HABITS = ['hunter', 'jinker', 'guardian', 'grudge', 'wingmate', 'stubborn'];
 
 const WHOLE = 500; // s: as long as such an attack lasts, but for the longest sieges
-const FULL = [4, 1, 2, 3, 7, 8, 9, 11]; // attacks that fill (on the land as it is: a change to it changes which do)
+const FULL = [4, 1, 2, 3, 7, 8, 9, 11], FULL_POSTS = [2, 3, 4, 5, 8, 9, 10, 11]; // attacks that fill (on the land as it is: a change to it changes which do), and with outposts
 
 /** The scenarios: a name, `(k, seed) => sim` in the checkout `k`, and how long it flies at least (s). */
 const SCENARIOS = [];
@@ -139,6 +139,15 @@ for (const holder of ['compact', 'hegemony']) for (const number of [5, 8]) add(`
 // Your base attacked, from its start (give it --seconds 200 for both dropships' and vehicles' part of it) and at its fullest.
 for (const [side, by] of [['compact', 'hegemony'], ['hegemony', 'compact'], ['bloom', 'compact']]) add(`your base ${side}`, (k, seed) => k.attack.baseSim({ seed, sector: 12, side, by, base: k.attack.BASES.full }));
 add('your base at its fullest', (k, seed) => fullAttack(k.attack, FULL[seed - 1]));
+// With its four outposts at IV: at its fullest, a flier over each, so that all their guns fire and their ships are up (as tests/baseperf.test.js times it); and a siege as it goes.
+const POSTS = Object.fromEntries(['west', 'north', 'east', 'south'].map((id) => [id, { level: 4 }]));
+add('your base at its fullest, its outposts awake', (k, seed) => {
+  const sim = fullAttack(k.attack, FULL_POSTS[seed - 1], POSTS), over = k.attack.OUTPOSTS.map((o, i) => ({ o, e: sim.baseFight.fliers[i] }));
+  for (const { e } of over) e.dmg.hull = e.dmg.hullMax = 1e9;
+  sim.benchPilot = (s) => { for (const { o, e } of over) e.flight.position.set(o.x + 120, o.top + 160, o.z); return k.simkit.controls(s); };
+  return sim;
+});
+for (const [side, by] of [['compact', 'hegemony'], ['hegemony', 'compact']]) add(`your base and its outposts ${side}`, (k, seed) => k.attack.baseSim({ seed, sector: 12, side, by, size: 'siege', base: { ...k.attack.BASES.full, posts: POSTS } }), TRACED.seconds);
 // And from its start as it goes: squads ashore, a wall down, the base's guns on whom you hit (tests/simtrace.test.js counts them).
 for (const [port, words] of [[0, ''], [4, ' and its port']]) for (const a of TRACED.attacks) add(`attack on Cairn${words} ${a.by} ${a.sector}`, (k, seed) => tracedAttack(k.attack, { ...a, port }, seed), TRACED.seconds);
 // Whole attacks in all three sizes, nobody firing for the base, as the longest samples of tests/basebandsships.test.js fly them: on everything built (all twelve kinds of gun, sixteen ships, the trade port) and on a flak gun on every spot.

@@ -2,6 +2,7 @@
 // the hull's hit cap, the boost's top speed, the magnet and the warp repair (the Nightjar's Shade: dark.test.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { setFlagsFromString } from 'node:v8';
 import { Vector3 } from 'three';
 import { statsFor } from '../src/sim/arsenal.js';
 import { createModule, moduleStats, relayCooldowns } from '../src/sim/modules.js';
@@ -81,6 +82,16 @@ test('Bulkheads: no single hit takes more than its share of the hull, but an inf
   const plain = createDamageable({ hull: 100 });
   applyDamage(plain, 60);
   assert.equal(plain.hull, 40, 'no cap by default');
+});
+
+test('the flight numbers made for a ship are no dictionary, which every step it flies would look each of them up in', () => {
+  setFlagsFromString('--allow-natives-syntax');
+  const fast = new Function('o', 'return %HasFastProperties(o)');
+  setFlagsFromString('--no-allow-natives-syntax');
+  assert.equal(fast(scaledParams(TUNING_DEFAULTS, wingShip('interceptor'))), true);
+  const mine = {};
+  assert.equal(scaledParams(TUNING_DEFAULTS, wingShip('interceptor'), mine), mine, 'or put into those it is given');
+  assert.deepEqual(mine, scaledParams(TUNING_DEFAULTS, wingShip('interceptor')));
 });
 
 test("Afterburner raises the boost's top speed only; a wingman's ship has none", () => {

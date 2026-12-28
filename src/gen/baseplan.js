@@ -105,12 +105,16 @@ function withHills(x, z, y) {
   return y;
 }
 
+/** The land's heights: the valley's `floor`, its broad `rise`, its `swells`, and the other `table`s on it with the `step` on them. */
+const LIES = { floor: -10, rise: 60, swells: 34, table: 125, step: 70 };
+/** No land is higher than all of those together: every hill and all of the base's own ground is lower. */
+const HIGHEST = LIES.floor + LIES.rise + LIES.swells + LIES.table + LIES.step;
 /** The land beyond and under: the valley, the other tables, and what lies under the base's own ground and cliffs. */
 function land(x, z) {
   const d = Math.hypot(x, z), a = Math.atan2(z, x);
-  const valley = -10 + 60 * smooth(0.02, 0.4, Math.abs(baseNoise(x, z, 900, 3, broad))) + 34 * baseNoise(x, z, 340, 4);
+  const valley = LIES.floor + LIES.rise * smooth(0.02, 0.4, Math.abs(baseNoise(x, z, 900, 3, broad))) + LIES.swells * baseNoise(x, z, 340, 4);
   const other = baseNoise(x + 2600, z - 700, 620, 3, broad) - 0.75 * smooth(1160, 830, d);
-  const far = Math.max(valley, valley + 125 * smooth(0.16, 0.2, other) + 70 * smooth(0.34, 0.37, other));
+  const far = Math.max(valley, valley + LIES.table * smooth(0.16, 0.2, other) + LIES.step * smooth(0.34, 0.37, other));
   if (d > 820) return withHills(x, z, far); // past the lower table, whose brink is within it
   const lower = smooth(lowerBrink(a) - 8, lowerBrink(a) - 30, d), upper = smooth(brink(a) - 14, brink(a) - 36, d);
   return mix(mix(far, LOWER + 5 * baseNoise(x, z, 120, 3), lower), LEVEL - 26, upper);
@@ -118,7 +122,7 @@ function land(x, z) {
 
 /** The base's surface, for createTerrain (gen/terrain.js): planned by hand, with its own land, where a biome's is drawn from a seed. */
 export const BASE_PLAN = Object.freeze({
-  seed: 5, biome: 'base', land, mean: LEVEL - 34, sky: Object.freeze({ zenith: 0x5a8ce6, horizon: 0xdcd6fb }), ground: Object.freeze([0x75803f, 0x8d9650, 0xf1e6da]),
+  seed: 5, biome: 'base', land, highest: HIGHEST, mean: LEVEL - 34, sky: Object.freeze({ zenith: 0x5a8ce6, horizon: 0xdcd6fb }), ground: Object.freeze([0x75803f, 0x8d9650, 0xf1e6da]),
   liquid: Object.freeze({ kind: 'water', level: 0 }), sunElevation: HOME.star.noon.elevation, sunAzimuth: HOME.star.noon.azimuth, wind: 0.6, overlay: null,
 });
 
