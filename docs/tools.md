@@ -71,7 +71,7 @@ whole. Each tool's own header says more.
   an Organ's sound, but for that share it never notices). The limits: `tests/bosstime.test.js`.
 - `node tests/tools/fightsectors.mjs [<boss>] [--sectors 6,10,14] [--pilots strafer,ring:150:heed] [--root <checkout>]`: what a boss's fight pilots lose
   to it a minute by phase at those sectors, here or in another checkout, for a change to its attacks (see that file).
-- `node tests/tools/gatefight.mjs [--hands average,good] [--dodge] [--stages 1,2] [--held] [--seeds n] [--wing n] [--ship wayfarer]`: the fight with the Gate, the last boss, stage by
+- `node tests/tools/gatefight.mjs [--hands average,good] [--dodge] [--stages 1,2] [--held] [--only wall,lid] [--seeds n] [--wing n] [--ship wayfarer]`: the fight with the Gate, the last boss, stage by
   stage: how long each lasts, what it takes of you, how often each attack came, landed and what it took; `--dodge`: hands that take the way out of what they see (see that file).
 - `node tests/tools/gateways.mjs <attack> [--late s] [--ships a,b|all] [--stage n] [--boost] [--form hollow|filled]`: one attack of the Gate's at every stock ship from every side: who
   flies on is hit, who takes its way out is not, and how soon after its sign (see that file).
@@ -292,6 +292,7 @@ whole. Each tool's own header says more.
 - `npm run film -- sky-fortress <out folder>`, `npm run shot -- fort --gpu` (BIOMES=city,lava,gas) and `npm run round -- docs/mockups/sky-fortress/fort.js <out>`: the sky fortress of both navies, whole, at work,
   hurt and breaking up, 40 s. No sector has it yet: Tab+PgUp over a planet stands it.
 - `npm run film -- gas-giant <out folder>`: over the gas giant's sea of cloud, between its works, at boost, into the cloud and out, 46 s.
+- `npm run film -- gate-attacks <out folder>`: the Gate's first seven attacks from the pilot's seat, each its sign, its fire and the way out of it.
 - `npm run film -- last-boss <out folder>`: the Gate, the story's last boss: its five shapes, the changes between them at twice their speed, the wall and both barrels, 34 s. `npm run shot -- last-boss --gpu --sheet`: each stage
   as its design is drawn, its gaps closing, far off, and its great fires.
 - `npm run film -- rival-cruisers <out folder>`: a navy's cruiser at the head of a wave, the Bombard then the Vigil, 56 s (each alone: `bombard-wave`, `vigil-wave`).

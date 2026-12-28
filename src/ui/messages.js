@@ -171,12 +171,12 @@ const STORM_FIRST = Object.freeze({
 /** …and what of its is on a wingman. */
 const STORM_ON = Object.freeze({ glint: 'DART', gas: 'BOLT', wall: 'WALL' });
 
-/** What a Devilfish does, told the first time it does it to you… */
 /** What each of the Gate's attacks asks of you, the first time it comes. */
 const GATE_FIRST = {
   wall: 'A WALL OF FIRE · ONE SLICE IS OPEN · BE IN IT', pinwheel: 'ITS ARMS SWEEP ROUND · OUT OF ITS PLANE', lid: 'FIRE FALLS ALL ROUND YOU · OUT UNDER IT', oldwar: 'ITS SHIPS FIRE AT EACH OTHER · KEEP BETWEEN THEM', slot: 'FLAK ABOVE AND BELOW · FLY THE SLOT',
   hollow: 'GREEN · INSIDE THE BARREL IS SAFE', filled: 'ITS EYE FILLS · OUT OF THE MIDDLE',
 };
+/** What a Devilfish does, told the first time it does it to you… */
 const RAY_FIRST = Object.freeze({
   ripple: 'ITS GUNS GO ONE BY ONE · FLY WHERE ONE STAYED DARK',
   drill: "IT'S ROLLING IN · STAY WITH THE CLEAR MIDDLE",

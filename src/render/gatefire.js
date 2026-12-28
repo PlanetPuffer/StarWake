@@ -97,13 +97,17 @@ function strewn(put, sheet, t, n, rate, out, hue, k, fire) {
 const SPARKS = {
   wall(put, t) { strewn(put, SHEETS.wall[0], t, 240, 0.25, 110, GOLD, 3); },
   arms(put, t) { for (const s of SHEETS.arms) strewn(put, s, t, 110, 0.5, 60, LIME, 2.4); },
-  lid(put, t, fire) { strewn(put, SHEETS.lid[0], t, 240, 0.4, 70, GOLD, 2.6, fire); },
+  lid(put, t, fire) {
+    const f = FIRE.lid, g = clamp(t / 0.3) * (1 - ease((t - f.warns) / 0.4)), fell = ease(t / f.warns); // rings of light fall from its rim, all round you, as far as its hem will
+    if (g > 0) for (let q = 0; q < 6; q++) { const down = fell * (q / 5); for (let i = 0; i < 40; i++) { const a = (i / 40) * 2 * Math.PI; put(Math.cos(a) * f.r, Math.sin(a) * f.r, -f.from - ((fire?.deep ?? f.deep) - f.from) * down, 8, GOLD, 2.2 * g); } }
+    if (t >= f.warns) strewn(put, SHEETS.lid[0], t, 240, 0.4, 70, GOLD, 2.6, fire);
+  },
   face(put, t, fire) { strewn(put, SHEETS.face[0], t, 150, 0.6, 90, GOLD, 3, fire); },
-  war(put, t, fire) { // a thin line from each to each, and then what they fire
+  war(put, t, fire) { // the two banks of each river, from ship to ship, their lights running the way it will; and then what they fire
     const f = FIRE.war, k = clamp(t / 0.4) * (1 - ease((t - f.warns) / 0.3));
     RIVERS.forEach((w, n) => {
       if (fire.rivers && !fire.rivers[n]) return;
-      if (k > 0) for (let i = 0; i <= 44; i++) { const d = w.long * (i / 44); put(w.ax + w.x * d, w.ay + w.y * d, -WAR_DEEP, 7, n === 1 ? ICE : GOLD, 1.6 * k); }
+      if (k > 0) for (let i = 0; i < 90; i++) { const d = w.long * (((i >> 1) / 45 + t * 0.25) % 1), off = (i % 2 ? 1 : -1) * f.half; put(w.ax + w.x * d + w.nx * off, w.ay + w.y * d + w.ny * off, -WAR_DEEP, 11, n === 1 ? ICE : GOLD, 2.6 * k); }
       else strewn(put, SHEETS.war[n], t, 60, 0.9, 40, n === 1 ? ICE : GOLD, 3, fire);
     });
   },

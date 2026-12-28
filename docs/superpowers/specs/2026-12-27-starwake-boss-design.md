@@ -245,7 +245,7 @@ Reached only by Tab+Right (again: its next stage) and by the shot, film and meas
 empty but for its fires; `gateshapes.js` the fires' shapes, which the hits must read too. `src/render/`: `gateview.js`, `gatefire.js`.
 
 **Rulings.** Its role is `greatgate`, as `gate` is the way out of a sector. It has no seal at its marks (100, 86, 62, 38 and 16 in 100): it changes for ten seconds, and is hurt all the while. A hit on a part passes half
-to the hull; the eye and the heart never break and pass one and a half. A bow shot off takes its great guns with it, and they come back no sooner than it does. The dead ring takes none of the hull with it, and lies there as cover till the fight ends.
+to the hull; the eye and the heart never break; the eye passes 1.2 and the heart one and a half. A bow shot off takes its great guns with it, and they come back no sooner than it does. The dead ring takes none of the hull with it, and lies there as cover till the fight ends.
 
 **Its look** was held beside `design.jpg` and `attacks.jpg` from the same places (`npm run shot -- last-boss --gpu --sheet`; in motion `npm run film -- last-boss`). It is drawn in full to 3,500 off, so all across its sector
 (the far version was plain enough to see at 1,800, and drawing all of it costs 0.1 ms more). A gap burns red until its plates are over it. Unlike the pictures: its fires are one sheet

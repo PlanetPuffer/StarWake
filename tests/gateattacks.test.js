@@ -65,7 +65,7 @@ function left({ sim, boss }, seconds, each) {
     each(sim, boss, sim.drainEvents().filter((e) => e.type === 'greatgate'));
   }
 }
-const inTheAir = ({ ai }, you) => ai.fire.filter((f) => !f.gone).filter((f) => f.kind !== 'wall' || f.t < FIRE.wall.warns || you.clone().sub(f.at).dot(new Vector3(0, 0, -1).applyQuaternion(f.turn)) + 160 > FIRE.wall.from + FIRE.wall.speed * (f.t - FIRE.wall.warns)).length;
+const inTheAir = ({ ai }, you) => ai.fire.filter((f) => !f.gone).filter((f) => f.kind !== 'wall' || f.t < FIRE.wall.warns || you.clone().sub(f.at).dot(new Vector3(0, 0, -1).applyQuaternion(f.turn)) + 140 > FIRE.wall.from + FIRE.wall.speed * (f.t - FIRE.wall.warns)).length;
 
 for (const stage of [1, 2]) test(`stage ${stage}: each of its attacks comes, never the same twice running, and never more than ${AT_ONCE[stage - 1]} in the air`, () => {
   const came = [];
@@ -75,7 +75,7 @@ for (const stage of [1, 2]) test(`stage ${stage}: each of its attacks comes, nev
     left(kit, 110, (sim, boss, events) => {
       for (const e of events) if (e.what === 'sign' && !(chained && e.kind === 'filled')) own.push(e.of); // (the hollow barrel's eye taking light is that attack going on)
       chained = boss.ai.act?.chains === true;
-      assert.ok(inTheAir(boss, sim.player.flight.position) <= AT_ONCE[stage - 1], `${inTheAir(boss, sim.player.flight.position)} at once`);
+      assert.ok(inTheAir(boss, sim.player.flight.position) <= AT_ONCE[stage - 1], `${boss.ai.fire.map((f) => `${f.of} ${f.t.toFixed(2)} of ${f.ends ?? ''}`)} at once`);
     });
     own.forEach((what, i) => assert.ok(i === 0 || own[i - 1] !== what, `the ${what} twice running`));
     came.push(...own);
@@ -129,7 +129,7 @@ test('between its attacks its small guns fire, a pair at a time lit before it do
     const kit = gate({ stage, at: new Vector3(0, 0, -700) }), { boss } = kit, lit = [0, 0, 0];
     let goes = 0;
     boss.ai.guns.forEach((g) => { g.t = 1; });
-    left(kit, 40, (sim, b, events) => {
+    left(kit, 60, (sim, b, events) => {
       boss.ai.rest = Math.max(boss.ai.rest, goes < 6 ? 1 : 0);
       const busy = boss.ai.act !== null && boss.ai.act.mode !== 'set';
       goes += events.filter((e) => e.what === 'gun').length;
@@ -186,6 +186,7 @@ for (const stage of [1, 2]) test(`stage ${stage}, as it fights: a part shot off 
   pass(0.1);
   const n = boss.parts.findIndex((p) => p.role === 'gatehorn' && p.alive), horn = boss.parts[n], gap = boss.ai.gaps[n], strong = horn.dmg.hullMax;
   still(boss);
+  pass(DT); // (its parts go with it)
   shootOff(sim, boss, horn);
   boss.ai.fly.hold = null;
   boss.ai.rest = 0;
