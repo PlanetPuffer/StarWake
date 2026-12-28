@@ -20,9 +20,9 @@ const EMBER = new THREE.Color(1.25, 0.13, 0.04), CORE = new THREE.Color(1.5, 0.3
 const dartMaterial = () => new THREE.ShaderMaterial({
   ...additive,
   vertexShader: `varying vec3 vN, vE, vC; varying float vNear;
-void main() { vec4 p = modelViewMatrix * instanceMatrix * vec4(position, 1.0); vN = normalize(mat3(modelViewMatrix) * mat3(instanceMatrix) * normal); vE = normalize(-p.xyz); vC = instanceColor; vNear = smoothstep(4.0, 26.0, -p.z); gl_Position = projectionMatrix * p; }`,
+void main() { vec4 p = modelViewMatrix * instanceMatrix * vec4(position, 1.0); vN = normalize(mat3(modelViewMatrix) * mat3(instanceMatrix) * normal); vE = normalize(-p.xyz); vC = instanceColor; vNear = smoothstep(8.0, 48.0, -p.z); gl_Position = projectionMatrix * p; }`,
   fragmentShader: `varying vec3 vN, vE, vC; varying float vNear;
-void main() { float f = abs(dot(normalize(vN), normalize(vE))); gl_FragColor = vec4((vC * (0.3 + 0.6 * f) + vec3(1.0, 0.4, 0.2) * pow(f, 6.0) * 0.28) * vNear, 1.0); }`,
+void main() { float f = abs(dot(normalize(vN), normalize(vE))), g = f * f; gl_FragColor = vec4((vC * (0.14 + 0.8 * g) + vec3(1.0, 0.4, 0.2) * g * g * g * 0.28) * vNear, 1.0); }`,
 });
 const [CROSS, ROUND, POINTED, BURNT, POOL, HALO] = [1, 2, 3, 4, 5, 6];
 const VIOLET = new THREE.Color(3.2, 1.5, 6.5), WAY = 40; // (WAY: how many stretches of your way are drawn violet)
@@ -117,7 +117,7 @@ export function createStarwakeRoad(sim, group) {
   const flying = (b) => {
     if (b.kind !== 'dart' || hung + flown >= DARTS) return;
     q.setFromUnitVectors(Z, d.copy(b.vel).normalize());
-    darts.setMatrixAt(hung + flown, m.compose(b.pos, q, one.set(0.85, 0.85, 1.9)));
+    darts.setMatrixAt(hung + flown, m.compose(b.pos, q, one.set(0.5, 0.5, 1.7)));
     darts.setColorAt(hung + flown++, FLIES);
   };
   function showDarts(you) {
