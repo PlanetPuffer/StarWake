@@ -34,7 +34,7 @@ const ROCKS = 750;                  // units round the way down and the lanes to
 const PAIR = 70;                    // units each of two that cross together keeps to its own side
 const PACE = 36;                    // u/s: a dropship's own speed
 /** How tough one is, of one over the ground: you have their raiders to deal with all the while. */
-export const DROPSHIP_UP = 0.65;
+export const DROPSHIP_UP = 0.55;
 const CLEAR = 460;                  // units: one with nothing left to land circles this far out from the way down
 /** s, by size: how long a wave lasts and the breath after it, as a ground attack's (waves.js); between the two of a pair. */
 export const SPACE_PACE = Object.freeze({ raid: { lasts: 40, breath: 20, next: 2 }, assault: { lasts: 45, breath: 30, next: 2 }, siege: { lasts: 42, breath: 28, next: 2 } });

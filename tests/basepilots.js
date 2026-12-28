@@ -13,6 +13,7 @@ import { GLIDE_TIME } from '../src/sim/dropships.js';
 import { shipStats, startingProgress, trackIds } from '../src/sim/progress.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { OVER as PLANET } from '../src/sim/basespace.js';
+import { HEAVIES } from '../src/sim/baseraiders.js';
 import { errandGun } from '../src/sim/cruiserwave.js';
 import { PILOTS, baseSim } from './basefightkit.js';
 import { DUEL_HANDS } from './duelkit.js';
@@ -198,8 +199,6 @@ function killerOf(sim, ship, kills) {
   return last?.of === ship.id && sim.baseFight.ships.has(last.by) ? 'ships' : 'guns';
 }
 
-/** Their heavy ships, as a pilot tells them from the fighters. */
-export const HEAVIES = Object.freeze(['gunboat', 'frigate', 'aegis', 'tether']);
 /** A step of the fight counted into `up`: of its steps (`of`), their raiders that are up, those with `none`, those with a heavy one (`heavy`), the raiders that go for you (`onYou`), the base's ships within 350 of you (`near`), and which `kinds` came. */
 function countUp(up, sim) {
   const { fliers, ships } = sim.baseFight;
@@ -208,7 +207,7 @@ function countUp(up, sim) {
   for (const e of fliers) {
     if (!e.alive) continue;
     n++;
-    if (HEAVIES.includes(e.role)) heavy = 1;
+    if (HEAVIES[e.role]) heavy = 1;
     if (!sideQuarry(e, sim)) up.onYou++;
     if (up.kinds.at(-1) !== e.role) up.kinds.push(e.role);
   }
@@ -233,7 +232,7 @@ export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hu
   const ship = shipStats({ ...start, side, fleet: { ...start.fleet, [hull]: { secondarySlots: 1, moduleSlots: 1, tracks: Object.fromEntries(trackIds(hull).map((t) => [t, level])) } } }, hull);
   const loadout = mergeLoadout({ primary: item(gun), secondaries: [item('seeker')], shield: item('standard'), modules: [] });
   const sim = baseSim({ seed, sector, side, by, base, size, kind, posts: drawnFor(base, seed, raided), ship, loadout, invincible: hands === 'away' }), { baseFight: fight, player: p } = sim, hand = h && { ...h, reach: Math.min(h.reach, ITEMS[gun].base.longRange ?? ITEMS[gun].base.range ?? Infinity) }, fly = h ? (kind === 'space' ? skyDefender(hand, seed) : defender(hand, seed, stays, { guards, takes })) : (s) => controls(s);
-  const out = { seed, won: false, died: false, killer: null, seconds: 0, yours: 0, base: 0, early: 0, fliers: { came: 0, yours: 0, base: 0 }, taken: 0, drops: [], up: { of: 0, all: 0, none: 0, heavy: 0, onYou: 0, near: 0, kinds: [], with: 0 }, post: { raid: false, hit: false, shields: 0 } }, alive = new Set(), down = new Map();
+  const out = { seed, won: false, died: false, killer: null, seconds: 0, yours: 0, base: 0, early: 0, fliers: { came: 0, yours: 0, base: 0 }, taken: 0, drops: [], up: { of: 0, all: 0, none: 0, heavy: 0, onYou: 0, near: 0, kinds: [] }, post: { raid: false, hit: false, shields: 0 } }, alive = new Set(), down = new Map();
   if (wing) {
     sim.callWing();
     sim.beacon.left = seconds;

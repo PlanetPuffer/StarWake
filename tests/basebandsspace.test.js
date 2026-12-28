@@ -38,8 +38,9 @@ test('in space it is a fight of two forces: four to six raiders up on average, n
   }
 });
 
-test('in space, a good pilot in every stock ship, the first guns in turn, wins over the usual base', () => {
+test('in space, a good pilot wins in 70 of 100 stock ships over the usual base, and every one of them can, each first gun once', () => {
   const guns = ['pulse', 'scatter', 'rail'], hulls = Object.keys(SHIPS);
-  const all = Array.from({ length: hulls.length }, (_, i) => flyBaseFight({ ...space, hands: 'good', sector: 8, seed: 101 + i, hull: hulls[i % hulls.length], gun: guns[i % 3], level: 1, base: usualAt(8) }));
+  const all = hulls.flatMap((hull, i) => guns.map((gun, k) => ({ hull, ...flyBaseFight({ ...space, hands: 'good', sector: 8, seed: 101 + 3 * i + k, hull, gun, level: 1, base: usualAt(8) }) })));
   atLeast(all, won, 0.7);
+  for (const hull of hulls) atLeast(all.filter((r) => r.hull === hull), won, 0.01);
 });

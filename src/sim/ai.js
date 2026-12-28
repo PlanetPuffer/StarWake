@@ -2997,7 +2997,10 @@ export function aiControls(ship, sim, dt, dodge = null) {
   // Your Hive-ark's skimmers circle it while there is no one near it to take (see hivehome.js); one that keeps so by a ship of theirs goes for `whoever` comes near it, you too (baseraiders.js).
   if (ship.keeps) {
     const { position, velocity, about, reach, whoever } = ship.keeps, q = whoever ? preyShip(ship, sim) : sideQuarry(ship, sim);
-    if (!q || q.flight.position.distanceTo(about) > reach) return closeOn(ship, sim, position, velocity, flightOf(ship), 1.5);
+    if (!q || q.flight.position.distanceTo(about) > reach) {
+      if (whoever) interrupt(ship); // (an aim it had begun is let go, not taken up again where it was)
+      return closeOn(ship, sim, position, velocity, flightOf(ship), 1.5);
+    }
   }
   // A fusion flies its role's way erratically (see fusion.js): its behaviour's clock at its pace, its headings jittered.
   const e = ship.erratic, clock = e ? dt * e.pace : dt;

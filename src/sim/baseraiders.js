@@ -10,8 +10,8 @@ const MANY = 5;
 export const RAIDERS_MOST = Math.max(...Object.values(RAIDERS_UP).map(({ most }) => most));
 /** The heavy ships, those of them a navy has at the sector (roleMix), and how often each comes beside the others. */
 export const HEAVIES = Object.freeze({ gunboat: 3, frigate: 3, aegis: 2, tether: 2 });
-/** What a raider's shots do up here, of what they do elsewhere: there are three times as many of them as there were, and none is harmless. */
-export const RAIDER_FIRE = 0.6;
+/** What a raider's shots do up here, of what they do elsewhere: there are so many more of them up at once than of a group now and then, and none is harmless. */
+export const RAIDER_FIRE = 0.5;
 /** …and they fire so many `shots`, then rest (s): the ones that hold a trigger down. A frigate's missiles, a sniper's or an Aegis's beam and a Tether's hold have pauses of their own. */
 export const RAIDER_SALVOS = Object.freeze({ dart: Object.freeze({ shots: 4, rest: 1 }), strafer: Object.freeze({ shots: 8, rest: 1 }), gunboat: Object.freeze({ shots: 6, rest: 1.8 }) });
 /** How many of them go for you at once, the nearest, while the base has ships up for the others to fight. What has no choice (a sniper, a minelayer, an Aegis…: ai.js QUARRY_ROLES) is counted first. */
@@ -88,6 +88,7 @@ export function createRaiders({ sim, rng, mix, size, way, across, out, fly, drop
     /** …and the next group is so much nearer. */
     next(dt) {
       if ((gap -= dt) > 0) return;
+      if (fliers.length >= most) return;
       const by = host(), room = (by ? most : least + (ours() >= MANY ? 1 : 0)) - fliers.length;
       if (room > 0 && send(by, room)) gap = rng.range(...SOON);
     },

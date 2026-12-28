@@ -6,7 +6,7 @@ import { breaks, drops, forceAt, guardOf } from '../src/sim/baseattack.js';
 import { onDuty, thingAt } from '../src/sim/base.js';
 import { CAIRN, CRUISER, OVER, THROUGH } from '../src/sim/basespace.js';
 import { GUARD } from '../src/sim/baseshipsup.js';
-import { HEAVIES, RAIDERS_UP } from '../src/sim/baseraiders.js';
+import { HEAVIES, RAIDERS_UP, RAIDER_PAY } from '../src/sim/baseraiders.js';
 import { WITH_YOU } from '../src/sim/baseships.js';
 import { sideQuarry } from '../src/sim/ai.js';
 import { FIRES, errandGun } from '../src/sim/cruiserwave.js';
@@ -264,7 +264,7 @@ for (const by of ['hegemony', 'compact']) {
   });
 }
 
-test('a raid has fewer raiders up, three or four', () => {
+test('a raid has fewer raiders up, four at most', () => {
   const c = counted({ size: 'raid' }, 60);
   assert.ok(c.mean >= 2 && Math.max(...c.up.map(({ n }) => n)) <= RAIDERS_UP.raid.most, `${c.mean.toFixed(1)}`);
 });
@@ -295,7 +295,29 @@ test('two of the base\'s ships go with you, however far; the rest stand between 
   }
 });
 
-test('those who guard leave a raider far from the way down to you and to the two with you, and go for it once nothing of the force is left', () => {
+test('once no dropship and no cruiser is left or to come, those who guard go out after the last raiders, wherever they are', () => {
+  const { sim, fight, go } = over({ size: 'raid' }), far = OUT.clone().multiplyScalar(300).addScaledVector(fight.way, 1600), last = () => fight.fliers.find((e) => e.alive);
+  go(15);
+  const boat = last(), hold = () => { boat.flight.position.copy(far); boat.flight.velocity.set(0, 0, 0); boat.dmg.hull = boat.dmg.hullMax; for (const e of sim.enemies) if (e !== boat && !e.friendly) e.alive = false; };
+  const at = () => fight.ships.ships.filter((w) => !w.withYou && w.mind.foe === boat).length;
+  go(5, hold);
+  assert.equal(at(), 0, 'they guard while there is more to come');
+  go(100, hold);
+  assert.equal(fight.dropsLeft(), 0);
+  assert.ok(at() > 0 && fight.over === null, `${at()}`);
+});
+
+test('of those who guard one in three stays, and as the others fall the shares are made even again, both ways', () => {
+  const { fight, go } = over({ quiet: true }), jobs = () => flown(fight).filter((o) => o.at === 'up' && !o.w.withYou).map((o) => o.w.firstFor);
+  go(16);
+  const count = (job) => jobs().filter((j) => j === job).length;
+  assert.deepEqual([count('dropship'), count('cruiser')], [2, 4]);
+  for (const o of flown(fight).filter(({ w }) => w.firstFor === 'cruiser')) { o.w.dmg.hull = 0; o.w.alive = false; }
+  go(0.7);
+  assert.deepEqual([count('dropship'), count('cruiser')], [1, 1]);
+});
+
+test('those who guard leave a raider far from the way down to you and to the two with you', () => {
   const { sim, fight, go } = over({ quiet: true }), away = OUT.clone().multiplyScalar(300).addScaledVector(fight.way, -1500);
   go(16);
   sim.player.flight.position.copy(away);
@@ -322,4 +344,29 @@ test('nobody of the base\'s follows you in a fight on the ground', () => {
   const sim = baseSim({ base: BASES.full, sector: 8 });
   for (let t = 0; t < 40; t += DT) { sim.step(DT, controls(sim)); sim.drainEvents(); }
   assert.ok(sim.baseFight.ships.ships.length > 4 && sim.baseFight.ships.ships.every((w) => !w.withYou && !w.guards));
+});
+
+test('one of so many raiders pays its share of the points, and leaves its share of the chips and patches', () => {
+  const { sim, fight, go } = over({ base: BASES.start });
+  go(8);
+  assert.ok(fight.fliers.length > 0 && fight.fliers.every((e) => e.paysShare === RAIDER_PAY));
+  const nose = new Vector3(0, 0, -1).applyQuaternion(sim.player.flight.quaternion), of = (share) => {
+    const { sim: s } = over({ quiet: true, base: BASES.start });
+    let points = 0, drops = 0;
+    for (let i = 0; i < 300; i++) {
+      const [e] = s.spawnGroup('frigate', s.player.flight.position.clone().addScaledVector(nose, 120), 1, undefined, 7, { side: 'hegemony' });
+      Object.assign(e, { paysShare: share, stun: 100 });
+      e.dmg.hull = 1; e.dmg.shield = 0;
+      s.combo = 1; s.comboTimer = 0;
+      s.projectiles.spawn({ pos: e.flight.position.clone().addScaledVector(nose, -4), vel: nose.clone().multiplyScalar(300), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+      for (let k = 0; k < 3 && e.alive; k++) s.step(DT, controls(s));
+      assert.ok(!e.alive);
+      for (const ev of s.drainEvents()) { if (ev.type === 'kill') points += ev.points; if (ev.type === 'drop') drops++; }
+      for (const p of s.pickups) p.alive = false;
+    }
+    return { points, drops };
+  };
+  const whole = of(undefined), part = of(RAIDER_PAY);
+  assert.equal(part.points, whole.points * RAIDER_PAY);
+  assert.ok(whole.drops > 40 && part.drops > 0 && part.drops < 0.3 * whole.drops, `${part.drops} of ${whole.drops}`);
 });

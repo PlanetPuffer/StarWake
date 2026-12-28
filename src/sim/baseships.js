@@ -121,7 +121,13 @@ export function shareDuties(ships, guards) {
     w.firstFor ??= 'cruiser';
     if (w.firstFor === 'dropship') stay++;
   }
-  for (const w of ships) if (!w.withYou && w.firstFor === 'cruiser' && stay < Math.ceil(rest / STAY)) { w.firstFor = 'dropship'; stay++; }
+  stay -= Math.ceil(rest / STAY); // (whoever changes first is first in line, so that the others keep to what they are at)
+  for (const w of ships) {
+    if (stay === 0) break;
+    if (w.withYou || w.firstFor !== (stay < 0 ? 'cruiser' : 'dropship')) continue;
+    w.firstFor = stay < 0 ? 'dropship' : 'cruiser';
+    stay -= Math.sign(stay);
+  }
 }
 /** Whether duty keeps base ship `w` from going for `e`. */
 function offDuty(w, e, sim) {
