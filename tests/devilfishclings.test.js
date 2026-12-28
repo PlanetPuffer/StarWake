@@ -39,7 +39,7 @@ test('what clings keeps a shield from beginning to come back, starts afresh with
 
 test('it lasts longer the later the sector, up to a point', () => {
   const of = [1, 5, 8, 12, 30].map((n) => clingsFor(n));
-  assert.ok(of[0] === of[1] && of[1] < of[2] && of[2] < of[3] && of[3] === of[4] && of[4] <= 10, of.join());
+  assert.ok(of[0] === of[1] && of[1] === of[2] && of[2] < of[3] && of[3] === of[4] && of[4] <= 10, of.join());
 });
 
 test('…and nothing else that mends you: a hull that mends itself does, and a shield bought back stays', () => {

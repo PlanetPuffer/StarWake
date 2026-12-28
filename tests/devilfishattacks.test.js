@@ -394,16 +394,16 @@ test('…and the sign of its next comes soon after, whether it got them or not',
   }
 });
 
-test('two of its attacks have a fixed one after them, for the same ship: its drill after its noose, its horns after its cross, or its breach with a horn gone', () => {
-  for (const [first, then, gone] of [['noose', 'drill', []], ['cross', 'horns', []], ['cross', 'breach', ['horn left', 'horn right']]]) {
+// (Its lance is its answer to whoever is behind it, at any time.)
+test('two of its attacks have a fixed one after them, for the same ship: its drill after its noose, its horns after its cross', () => {
+  for (const [first, then] of [['noose', 'drill'], ['cross', 'horns']]) {
     const kit = ray({ at: SIDES[0], stage: 2 }), { sim, boss } = kit, { ai } = boss, order = [];
-    without(boss, gone);
     ai.rest = Infinity;
     sim.step(DT, controls(sim));
     begin(boss, first, sim.player, 2);
     for (let t = 0; t < 40 && order.length < 2; t += DT) {
       sim.step(DT, controls(sim, { throttle: 0.6 }));
-      if (ai.act && ai.act.mode !== 'set' && order.at(-1) !== ai.act.what) { order.push(ai.act.what); assert.equal(ai.act.who, sim.player); }
+      if (ai.act && ai.act.mode !== 'set' && ai.act.what !== 'lance' && order.at(-1) !== ai.act.what) { order.push(ai.act.what); assert.equal(ai.act.who, sim.player); }
     }
     assert.deepEqual(order, [first, then]);
   }

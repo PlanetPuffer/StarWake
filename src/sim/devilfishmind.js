@@ -14,12 +14,12 @@ const RESTS = [0.1, 0.1, 0.1], FIRST = 2.5;
 const LAME = 0.6;
 /** Getting into place it comes about, and gathers way, `keen` times as hard as it does else, whatever the sector (harder still, past sector 8, and whoever dodged all it did was caught all the same); and goes out for room at `out`, over what they fly. */
 export const PACES = { keen: 1.25, out: 300 };
-/** Each of these is followed by the same other one, begun as it ends: the way out of the first is toward the second. (With both horns gone, its walls are by its breach.) */
-export const THEN = { noose: ['drill'], cross: ['horns', 'breach'] };
+/** Each of these is followed by the same other one, begun as it ends: the way out of the first is toward the second. (With both horns gone its walls stand alone: its breach after them left no way out.) */
+export const THEN = { noose: 'drill', cross: 'horns' };
 /** …for which it needs no more room than this. */
 const THEN_NEAR = { drill: 560, horns: 330 };
 /** What follows `what` as its body is now, or null. */
-export const after = (ship, what) => THEN[what]?.find((next) => whole(ship, next)) ?? null;
+export const after = (ship, what) => (THEN[what] && whole(ship, THEN[what]) ? THEN[what] : null);
 /** It gives up getting into place after this long, and takes another. */
 const PATIENCE = 5;
 /** Getting into place for so long, it does one of its short ones on the way if it stands right for it. */
