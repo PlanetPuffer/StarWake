@@ -144,6 +144,22 @@ export function fireCart(c) {
   s.lathe([0, 1.3, -1.4], [[1.1, 0], [1.1, 1.8], [0.01, 2.2]], flat, { seg: 8 }); s.box([0.9, 0.5, 0.5], [0, 2.9, 2.4], LIT.amber); wheels(s, 1.3, [-2.2, 2.2]);
   c.lamp([0, 3.4, 2.4], 11, LIT.amber, 0.9);
 }
+/** One of the town's sirens, on its post: four horns and the amber lamp over them; `lit`: while an attack is on. */
+export const siren = (lit) => (c) => {
+  const { s } = c;
+  s.lathe([0, 0, 0], [[1.5, 0], [0.7, 0.8], [0.5, 6.4], [1.1, 6.8], [1.1, 7.6], [0.01, 7.8]], [P.steel, P.white, P.edge, P.edge, P.rose], { seg: 8 });
+  for (let k = 0; k < 4; k++) s.stand([0, 5.6, 0], (k / 4) * TAU, () => s.hull([[0.4, 0.3, 0.3], [1.2, 0.4, 0.4], [2.5, 1.1, 0.95]], P.rose, { ends: [null, P.dark] }));
+  s.lathe([0, 7.8, 0], [[0.9, 0], [0.9, 1.6], [0.01, 2.2]], lit ? LIT.amber : P.edge, { seg: 8 });
+  if (lit) c.lamp([0, 9, 0], 46, [1.7, 0.76, 0.1], 0.55);
+};
+/** What mends the town from the air: a hauler with its work lamps on what is under it, and an amber lamp that turns. */
+export function mender(c) {
+  hauler(c);
+  for (const z of [-5.2, 5.2]) c.s.box([1.6, 0.5, 0.8], [0, 4, z], LIT.white);
+  c.lamp([0, 3.6, 5.2], 17, [0.95, 0.9, 0.8]); c.lamp([0, 3.6, -5.2], 17, [0.95, 0.9, 0.8]); c.lamp([0, 8.6, -8.6], 20, [1.5, 0.8, 0.15], 0.7);
+}
+/** Where metal is being cut and joined: a blue-white spark that comes and goes. */
+export const weld = (c) => { c.s.box([0.8, 0.5, 0.8], [0, 0, 0], P.steel); c.lamp([0, 0.6, 0], 17, [0.8, 1.15, 1.7], 1.9); c.lamp([1.6, 0.9, 0.8], 13, [1.1, 1.3, 1.7], 3.1); };
 /** A strip tug, 4 long, low and heavy, an amber lamp on its cab, its bar out behind. */
 export function tug(c) {
   const { s } = c;

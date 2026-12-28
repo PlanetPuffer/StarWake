@@ -5,6 +5,7 @@ import { CARTWAYS, DOME_REACH, FILL, LEVEL, LOTS, LOT_HALF, PADS, PLATES, SPOTS,
 import { PORT_YAW, portAt, portPlan } from '../../gen/baseport.js';
 import { BRIDGE, berthBy, stackBy } from './cliff.js';
 import { BED, ammunition, bulker, cart, cutter, freight, freighter, hauler, pad, parts, party, shuttle, skiff, trader } from './craft.js';
+import { menders } from './mending.js';
 import { BEAT, ROUND, ROWS, lay, load, people, placed, wayFrom } from './timetable.js';
 import { TAU } from './soup.js';
 const DEG = Math.PI / 180, AWAY = 1850; // how far off, in cloud and haze, a craft is gone from sight
@@ -34,7 +35,7 @@ const THINGS = [
 /** The middle of each that people come from. */
 const CENTRES = Object.fromEntries([...LOTS.map((l) => [l.id, [l.x, l.z]]), ...FILL.map((f, i) => [`fill${i}`, [f.x, f.z]]), ['hands', PADS[1]]]);
 /** Where people who land at `at` go in: the first wall towards `to`, or a little to a side of it. */
-function doorBy(at, [p, q], top) {
+export function doorBy(at, [p, q], top) {
   const long = Math.min(34, Math.hypot(p - at[0], q - at[2])), way = Math.atan2(q - at[2], p - at[0]);
   let door;
   for (const aside of [0, 0.2, -0.2, 0.4, -0.4]) {
@@ -158,11 +159,10 @@ function shortWay(keys) {
   const swing = (a) => Math.atan2(Math.sin(a), Math.cos(a)), on = keys.map(({ at: [x, , z] }) => Math.atan2(z, x));
   return Math.abs(on.reduce((sum, a, i) => sum + (i ? swing(a - on[i - 1]) : 0), 0) - swing(on.at(-1) - on[0])) < 0.1;
 }
-/** The ways of each of the `errands` from stop to stop: over all that stands, round the tower and the domes. */
-function* flown(state, top) {
-  const list = errands(state, top), domes = domesOf(state);
-  yield null;
-  const tall = yield* talls(top), square = (v) => Math.min(SIDE - 1, Math.max(0, Math.floor((v + WIDE) / CELL)));
+/** What whoever flies over `state` keeps clear of: { over(wide): (x, z) => the least height there for a craft so wide, round: { domes, tower, barred }, as wayFrom asks them }; in steps. */
+export function* passing(state, top) {
+  const domes = domesOf(state), tall = yield* talls(top), square = (v) => Math.min(SIDE - 1, Math.max(0, Math.floor((v + WIDE) / CELL)));
+  for (const [x, y, z] of menders(state, top)) for (let i = square(z - 14); i <= square(z + 14); i++) for (let j = square(x - 14); j <= square(x + 14); j++) tall[i * SIDE + j] = Math.max(tall[i * SIDE + j], y + 12); // (those who mend hang there)
   const over = (wide) => (x, z) => {
     if (Math.hypot(x, z) > 800) return 290; // the tops beyond, and what grows on them
     let y = topAt(x, z) + 24;
@@ -170,9 +170,16 @@ function* flown(state, top) {
     for (const d of domes) y = Math.max(y, LEVEL + Math.sqrt(Math.max(0, (DOME_REACH + 12) ** 2 - Math.max(0, Math.hypot(x - d.x, z - d.z) - wide * 0.7) ** 2)));
     return y;
   };
+  return { over, round: { domes: domes.map(({ x, z }) => [x, z, DOME_REACH + 12]), tower: [0, 0, 60], barred: overRun } };
+}
+/** The ways of each of the `errands` from stop to stop: over all that stands, round the tower and the domes. */
+function* flown(state, top) {
+  const list = errands(state, top);
+  yield null;
+  const { over, round: clear } = yield* passing(state, top);
   yield null;
   for (const f of list) {
-    const least = over(f.room > 20 ? f.room : Math.max(8, f.room)), round = { domes: domes.map(({ x, z }) => [x, z, DOME_REACH + 12]), tower: [0, 0, f.pair ? 100 : 60], barred: overRun };
+    const least = over(f.room > 20 ? f.room : Math.max(8, f.room)), round = f.pair ? { ...clear, tower: [0, 0, 100] } : clear;
     // Its round laid twice, not quite alike: each way bends a little, to one side or the other, and it goes them by turns.
     const rounds = [0, 1].map((turn) => f.round.map((from, i) => {
       const next = f.round[(i + 1) % f.round.length], to = next.leaves ?? next, [p, q] = [from.at, to.at], long = Math.hypot(q[0] - p[0], q[2] - p[2]), bow = Math.min(46, long * 0.14) * (turn ? -0.8 : 1) * (i % 2 ? 1 : -1);
@@ -214,7 +221,8 @@ const doorsOf = ({ lots, spots, ...state }, town) => {
   return ([x, z]) => (up.some((o) => o.off(x, z) < 8) ? null : up.find((o) => o.off(x, z) < DOOR)?.id ?? (town && Math.hypot(x, z) < TOWN_FOOT + 10 ? 'town' : null));
 };
 const DOOR = 16;
-function* driven(state, top) {
+/** The carts over `state`, each with the ways it drives, in turn; null now and then between two; in steps. */
+export function* cartsOf(state, top) {
   const high = (x, z) => topAt(x, z) + 0.3;
   for (const [w, begins] of CARTS.entries()) {
     const { long, at } = road(CARTWAYS[w]), all = bays({ long, at }, doorsOf(state, w === 0), top), many = Math.min(begins.length, Math.floor(all.length / 2));
@@ -234,7 +242,7 @@ function* driven(state, top) {
 /** All of it over `state`, laid into one timetable: each { what, size, keys, … }; in steps. */
 export function* timetable(state, top) {
   const sky = [];
-  for (const crowd of [flown(state, top), driven(state, top)]) for (const craft of crowd) {
+  for (const crowd of [flown(state, top), cartsOf(state, top)]) for (const craft of crowd) {
     // It goes its round as often as its `times`, the waits of no two alike; once less where that leaves it no room among the others.
     for (let n = craft?.times ?? 0; n > 0; n--) if (yield* lay(sky, { ...craft, trips: Array.from({ length: n }, (_, k) => craft.rounds[k % craft.rounds.length].map((t, i) => ({ ...t, wait: t.wait * (0.7 + 0.2 * ((k * 2 + i) % 4)) }))).flat() })) break;
     yield;
@@ -242,15 +250,21 @@ export function* timetable(state, top) {
   return sky;
 }
 const DRAWN = { trader, bulker: () => bulker, freighter: () => freighter, hauler: () => hauler, cutter: () => cutter, skiff, shuttle, cart }, LOADS = { freight, ammunition, parts };
+/** How the craft or cart `what` ('skiff 2') is drawn. */
+export const craftOf = (what) => { const [kind, k] = what.split(' '); return DRAWN[kind](Number(k)); };
 const STOWED = 7; // how far down what is set down goes, under the plate
+/** When `craft` is next at a stop or out of sight, as a key at or after `k` of the round: it, and what it carries, comes back into view there. */
+const stopsOf = ({ keys }) => (k) => {
+  for (let n = 0; n < ROUND; n++) { const a = keys[(k + n) % ROUND], b = keys[(k + n + 1) % ROUND]; if (!a.size || (a.at[0] === b.at[0] && a.at[2] === b.at[2])) return k + n; }
+  return k;
+};
 /** Puts what `sky` has into the crowd `m` (movers.js), with what it carries and the plates it lands on; in steps. */
 export function* traffic(m, sky) {
-  const add = (what, draw, craft) => { m.shape(what, draw); m.add(what, placed(craft), { period: ROUND * BEAT, rows: ROWS, size: craft.size }); }, laid = new Set();
+  const add = (what, draw, craft) => { m.shape(what, draw); m.add(what, placed(craft), { period: ROUND * BEAT, rows: ROWS, size: craft.size, stops: stopsOf(craft) }); }, laid = new Set();
   for (const craft of sky) {
     yield;
-    const [kind, k] = craft.what.split(' ');
-    add(craft.what, DRAWN[kind](Number(k)), craft);
-    if (craft.load === 'people') { m.shape('people', party); m.add('people', placed({ ...craft, keys: people(craft) }), { period: ROUND * BEAT, rows: ROWS, step: 8, size: 1.2 }); }
+    add(craft.what, craftOf(craft.what), craft);
+    if (craft.load === 'people') { m.shape('people', party); m.add('people', placed({ ...craft, keys: people(craft) }), { period: ROUND * BEAT, rows: ROWS, step: 8, size: 1.2, stops: stopsOf(craft) }); }
     else if (craft.load) { const [x, y, z] = craft.side ? stackBy(craft.side) : []; add(craft.load, LOADS[craft.load], { ...craft, keys: load(craft, () => (craft.side ? [x, y - BED * craft.size, z] : null), STOWED) }); }
     for (const { plate, at } of craft.round) if (plate && !laid.has(String(at))) { laid.add(String(at)); m.shape(`plate ${plate}`, pad(plate)); m.add(`plate ${plate}`, () => ({ at: [at[0], at[1] - 0.1, at[2]] })); }
   }

@@ -32,9 +32,9 @@ export function piecesOf(state) {
     cliff: {},
     port: state.port ?? null, cranes: state.port ?? null,
     tower: { hurt: Boolean(tower.hurt), armour: levelOf(tower), mending: Boolean(tower.mending) },
-    town: { homes, reach, dark: state.dark ?? 0 },
-    yard: { lots: LOTS.map(({ id }) => lots[id] ?? null), inside: stands('inside'), dark: state.dark ?? 0 },
-    fill: { owned, dark: state.dark ?? 0 },
+    town: { homes, reach },
+    yard: { lots: LOTS.map(({ id }) => lots[id] ?? null), inside: stands('inside') },
+    fill: { owned },
     outside: { outside: stands('outside'), strip: stands('strip'), berths },
     ...Object.fromEntries(SECTIONS.map(({ id }) => [`wall${id}`, { level: levelOf(walls[id]), broken: Boolean(walls[id]?.broken), mending: Boolean(walls[id]?.mending), on: spots[`w${id}`] ?? null }])),
   };
@@ -51,15 +51,15 @@ const DRAW = {
     if (hurt) hurtTower(c);
     else if (mending) within(c, [0, LEVEL + 57, 0], FACING, () => scaffold(c, [36, 30, 28]));
   },
-  town(c, { homes, reach, dark }) { town(c, homes, (deg) => reach[SECTIONS.findIndex((_, k) => inSection(k, deg))]); lightsOut(c, dark); },
-  fill(c, { owned, dark }) {
+  town(c, { homes, reach }) { town(c, homes, (deg) => reach[SECTIONS.findIndex((_, k) => inSection(k, deg))]); },
+  fill(c, { owned }) {
     FILL.forEach(({ x, z, yaw, what, from }, i) => { if (owned >= from) within(c, [x, LEVEL + 0.2, z], yaw, () => TOWN[what](c, i, Math.min(1, 0.6 + (owned - from) / 14))); });
-    lightsOut(c, dark);
+   
   },
-  yard(c, { lots, inside, dark }) {
+  yard(c, { lots, inside }) {
     LOTS.forEach((lot, i) => building(c, lot, lots[i], i));
     SPOTS.filter((s) => s.zone === 'inside').forEach((s, i) => stand(c, s, inside[i], i));
-    lightsOut(c, dark);
+   
   },
   outside(c, { outside, strip, berths }) {
     for (const [zone, on] of Object.entries({ outside, strip })) SPOTS.filter((s) => s.zone === zone).forEach((s, i) => stand(c, s, on[i], i + 8));
@@ -85,7 +85,6 @@ function wallWorks(c, { sides }) {
     within(c, [x, topAt(x, z) - 1, z], Math.atan2(az - bz, bx - ax), () => scaffold(c, [Math.min(40, Math.hypot(bx - ax, bz - az) * 0.5), 15, 26]));
   }
 }
-const lightsOut = (c, dark) => { if (dark) c.s.dim((x, y, z) => hash(Math.round(x / 13) + Math.round(y / 9) * 3, Math.round(z / 13)) < dark); };
 /** Lot `i` with `thing` on it ({ id, level, broken, mending }), or empty. */
 function building(c, { x, z, yaw }, thing, i) {
   const from = c.s.mark(), lit = c.glow.mark(), leaves = c.vines.mark();
