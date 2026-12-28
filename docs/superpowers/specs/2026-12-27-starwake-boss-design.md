@@ -317,29 +317,31 @@ All eighteen: your nine main guns and nine secondaries. **Both swap every 15 s,*
 | Fly straight | Pulse blasters, mass driver | Lance, siege mortar |
 | Turn hard and long | Needle gun, ricochet gun | Swarm pod, seeker, penetrator |
 
+*As built, on open dark; `MAIN` and `SECOND` in `src/sim/starwakeguns.js` hold every figure. Harm is of a stock hull, before your shield has its part.*
+
 | Gun | In its hands |
 |---|---|
-| Pulse blasters | Pairs of bolts with the right lead, 1.2 s on, 0.8 s off. Keep turning. 3% a bolt |
-| Scatter gun | It comes within 90 first. Eight pellets. Stay out of reach. 14% |
-| Rail driver | The rails brighten and draw a line, 0.6 s. One step aside. 15% |
-| Needle gun | A stream that bends after you. Turn across it, not away. 1% a dart |
-| Arc caster | Crackles 0.5 s, then strikes within 110, no lead. Be further off. 8% |
-| Ricochet gun | Glances off the wreck, the tunnel's wall and, at the end, its own trail. Watch the wall as well. 6% |
-| Beam carbine | Half strength at first, full after 0.8 s. Break its line before it warms. 9% a second |
-| Mass driver | Slow, then a hammer. You hear and see it wind up, 1.5 s. Be gone by then. 4% a slug |
-| Acid sprayer | A short stream, 120 long, that goes on burning you 2 s. Stay out of reach. 7% a second |
+| Pulse blasters | Pairs of bolts with the right lead, 1.2 s on, 0.4 s off. Keep turning. 7% a bolt |
+| Scatter gun | It comes within 85 first. Eight pellets. Stay out of reach. 33% if all of them land |
+| Rail driver | The rails brighten and draw a line, 0.6 s. One step aside. 34% |
+| Needle gun | A stream that bends after you, 1.6 s. Turn across it, not away. 2.4% a dart |
+| Arc caster | Crackles 0.5 s, then strikes within 110, no lead. Be further off. 18% |
+| Ricochet gun | Glances off whatever stands about. Watch that as well. 14% |
+| Beam carbine | Half strength at first, full after 0.8 s. Break its line before it warms. 22% a second |
+| Mass driver | Slow, then a hammer. You hear and see it wind up, 1.5 s. Be gone by then. 9.5% a slug |
+| Acid sprayer | A short stream, 120 long, 6% a second, that goes on burning you 5% a second for 2 s. Stay out of reach |
 
 | Second | In its hands |
 |---|---|
-| Seeker missile | Two, after 1.5 s of lock. Shoot them, or lead them through its own wake. 10% each |
-| Penetration missile | One; it strips your shield, and all else hurts a quarter more for 6 s. As the seeker |
-| Swarm pod | Eight small ones, in an arc. Turn inside them. 3% each |
-| Lance | 1.2 s of light at its nose, then a line. Off it. 22% |
-| Flak cannon | A shell that bursts beside you. Change your height. 10% |
-| Mine dropper | Three behind it, that wake after half a second. Do not sit on its tail. 12% each |
-| EMP burst | A ring that grows for 0.8 s, out to 140. Out of it, or lose your shield, and your guns (never your controls) for 2 s |
-| Siege mortar | Lobbed at where you are headed, with a ring drawn there, 1.6 s. Turn. 18% |
-| Spore pod | A cloud 60 across for 6 s. Go round. 5% a second |
+| Seeker missile | Two, after 1.5 s of lock. Shoot them, throw flares, or lead them through its own wake. 17% each |
+| Penetration missile | One, 10%; it strips your shield, and all else hurts a quarter more for 6 s. As the seeker |
+| Swarm pod | Eight small ones, in an arc. Turn inside them. 5% each |
+| Lance | 1.2 s of light at its nose, then a line. Off it. 36% |
+| Flak cannon | A shell that bursts beside you. Change your height. 17% |
+| Mine dropper | Three behind it, that wake after half a second. Do not sit on its tail. 20% each |
+| EMP burst | A ring 80 wide that closes in 1.6 s, while it draws back. Turn and boost, and the slowest ship is out; or lose your shield, and your guns (never your controls) for 2 s |
+| Siege mortar | Lobbed at where you are headed, with a ring drawn there, 1.6 s. Turn. 30% |
+| Spore pod | A cloud that hangs for 6 s. Go round. 8% a second |
 
 ### Its answers: your abilities, in its hands
 
@@ -347,17 +349,17 @@ All eighteen: your nine main guns and nine secondaries. **Both swap every 15 s,*
 
 | You | It uses | And then | Again after | Your way to use that |
 |---|---|---|---|---|
-| Hurt it badly: 6% of its hull within 3 s | **Cloak**, 4 s | It comes back from another side, with the dash | 25 s | Its wake cannot be hidden: the gold goes on being drawn. Follow it, and hit it |
-| Fire a volley that is about to land | **Phase blink**, aside, to your flank | Its main guns, at once | 16 s | Draw it with a short burst, then fire in earnest |
-| Launch homing missiles | **Flares** | Its second gun | 14 s | Two launches, one after the other |
-| Run, or stay over 350 off | **Tractor clamp**, 1.5 s | Its heavy gun | 20 s | Boost across it as its light reaches you; or be nearer |
-| Come within 40 | **Arc burst** | It turns away at boost | 18 s | In and out again before its ring is drawn in, 0.6 s |
-| Fly straight, or hang still, for 3 s | **Mortar strike** where you are headed | Its slow second gun | 20 s | Turn. Fly straight on purpose, and it stands off to watch it fall |
-| Sit on its tail for 4 s | **Overdrive**, 5 s | A hard turn, and its guns faster | 25 s | Let it go by: it flies wide |
-| Hang before its nose for 2 s | **Beam surge**, 2 s | Its light guns, through cover and wreck | 25 s | Off its nose; nothing in between will help |
+| Hurt it badly: 3.5% of its hull within 3 s, once it is under three quarters | **Cloak**, 3.5 s | It comes back from another side | 25 s | Its wake cannot be hidden: the gold goes on being drawn. Follow it, and hit it |
+| Have a volley about to land, or keep any gun on it for 0.7 s without a break | **Phase blink**, 85 aside, across your nose | Its main guns, at once | 16 s | Draw it with a short burst, then fire in earnest |
+| Launch homing missiles | **Flares**, at the missiles alone: they never fly at you | Its second gun | 14 s | Two launches, one after the other |
+| Run, or stay over 350 off | **Tractor clamp**: 0.6 s to reach you, 1.5 s of pull | Its heavy gun | 20 s | Boost across it as its light reaches you, or for 0.4 s in it; or be nearer |
+| Come within 40 | **Arc burst**: a ring 65 wide closes in 1.4 s, while it draws back. 22% at its heart | It turns away at boost | 18 s | Turn and boost as the ring appears: the slowest ship is out |
+| Fly straight, or hang still, for 3 s | **Mortar strike**, four shells round where you are headed, 1.6 s | It stands off | 20 s | Turn. Fly straight on purpose, and it stands off to watch it fall |
+| Sit on its tail for 4 s | **Overdrive**, 5 s | Its guns half as fast again | 25 s | Let it go by: it flies wide |
+| Hang before its nose for 2 s | **Beam surge**, 2 s | Its shots go through whatever is between you | 25 s | Off its nose; nothing in between will help |
 
 - **All together:** 6 s at the least between any two, none during a great attack or within a second of one, none in the last pass. Each has the look and the sound it has on your ship, and the comms name it the first time.
-- **It sees only what a pilot could:** your shots in the air, never your key. A blink comes when the volley is 0.3 s from it, and not at every volley.
+- **It sees only what a pilot could:** your shots in the air, never your key. A blink comes when the volley is 0.3 s from it, or once a gun has not let it go for 0.7 s: an arc or a beam is there as it is fired.
 - **Not in its hands:** repair and armour surge (it closes its wounds already, and is no sponge), the drone (the violet you is enough). It has no shield.
 - **To measure:** cloak, blink and flares together save it at most a fifth of what a good pilot would do to it; every one can be baited by the good pilot of the harness; no more than some eight answers a minute, all told.
 - **The cloak is the Ghost's trick too.** Told apart: the Ghost goes dark and leaves nothing, this one leaves a gold line to its tail. The sky does not go dark.
@@ -689,5 +691,8 @@ Still only Tab+PgDn, the film and the measuring tool. `src/sim/starwakegreat.js`
 - *It fires from behind* only at a pilot who flies on and leaves it no way to get before him.
 - *The last pass* comes from before you; whoever keeps it from there for 9 s has it from wherever it is, with its whole sign. Its lights keep the sides they stood on as the sign began, however you roll. Your death ends it, unwon.
 - *Its answers:* all but the cloak come from the start, though "At first, little" has only two before the jump: this duel has no jump. To be looked at again when the jump is built. Countdowns are the table's again (cloak 25 s, blink 16, flares 14); the cloak comes at 3.5% of its hull in 3 s.
-- *Its hull* is 6,600, and hardens sooner under heavy fire (`HARDENS`), so that no gun of yours melts it.
+- *Its hull* is 9,000. *What its hardening is for:* one thing, that no burst of any gun, at any level, ends the fight in under a minute and a half. It is not there to make the fight long: a hull does that, and is felt as a ship that lasts, where a refused hit is felt as a gun that does nothing.
+  At 6,600 a good pilot was refused 48% of all they landed, and 61% of a hit by the end of a burst. The larger hull with the slighter hardening (`HARDENS`) refuses REFUSED, and a test holds both ends.
+- *Its wake has a way out,* for the slowest ship as well: turned aside from a band it flies along, every stock ship is out in two thirds of a second (a test holds it). What had made the wake a fifth of the Mattock's harm was that the pilots of the measuring did not know it burnt: they flew on along it, a second behind the ship. They turn out of it now, as late and as often as they break from its other signs; the wake itself is as it was.
+- *Its clamp's light* thins away near your eye: as you run it reaches you from behind, past the camera, where it filled the screen with white.
 - *The ending:* it stops, shuts its plates and opens its canopy; in a moment's dark you are aboard, and fly out along nine beacons, all on one side. Then dark, and the plain sector again. No gate opens. From the moment it stops nothing leaves either ship: your modules, ability and consumables are off too.

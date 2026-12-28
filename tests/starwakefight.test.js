@@ -12,7 +12,8 @@ import { BACK, KEEPS, REASONS, createDrive, stepDrive } from '../src/sim/starwak
 import { CHANGE, HULL, SIZE } from '../src/sim/starwakefight.js';
 import { MAIN, REACHES, SECOND, createHabits, noteHabits, shown, takeNext } from '../src/sim/starwakeguns.js';
 import { DT, controls } from './simkit.js';
-import { middle, starwakeFight, starwakeSim } from './starwakekit.js';
+import { middle, outOfWake, starwakeFight, starwakeSim } from './starwakekit.js';
+import { TRAIL, inTrail, newTrail, slotOf, stepTrail } from '../src/sim/trail.js';
 import { applyDamage } from '../src/sim/damage.js';
 import { stepStaying } from '../src/sim/staying.js';
 import { DASH, LAST, LIGHT, createGreat } from '../src/sim/starwakegreat.js';
@@ -350,7 +351,7 @@ test('its clamp is a ladder of light from its wings to yours: part of the way as
   assert.ok(Math.abs(comes[0][1].z + 100) < 1 && has[0][1].z === 0);
   assert.ok(has[0][0].x * has[1][0].x < 0 && has[0][1].x * has[1][1].x < 0 && has[0][0].x * has[0][1].x > 0, 'a strand a side, uncrossed');
   assert.ok(has.length > comes.length && comes.length >= 2);
-  clampLines({ add: (a, b, color, wide, near) => assert.ok(near >= CHASE[2], 'thinning away by your eye: it comes from behind you as you run, past the camera') }, { tow: 1, radius: 8 }, from, to, 3, 0.3);
+  clampLines({ add: (a, b, color, wide, near) => assert.ok(near > CHASE[2], 'thinning away by your eye: it comes from behind you as you run, past the camera') }, { tow: 1, radius: 8 }, from, to, 3, 0.3);
 });
 
 const spent = (sim) => { sim.starwake.foe.dmg.hull = LAST.at * HULL; return sim; };
@@ -412,6 +413,22 @@ test('any ship, the slowest too, gets out of its pulse and of its arcs in the ti
       });
     }
     assert.ok(rings >= 6 && inside <= 1, `${ship}, ${ring}: in ${inside} of ${rings}`);
+  }
+});
+
+test('any ship, the slowest too, that flies along in a band of its wake is out of it in two thirds of a second, if it turns aside', () => {
+  for (const ship of SHARED_SHIPS) {
+    const sim = starwakeSim({ ship }), { player } = sim, f = player.flight, trail = newTrail(SIZE), lays = { position: new Vector3(), quaternion: f.quaternion.clone() }, fwd = forwardOf(f.quaternion, new Vector3());
+    for (let i = 0; i < 60; i++) sim.step(DT, controls(sim, { throttle: 1 }));
+    for (let i = 0; i < 100; i++) { // laid straight on over it, its right band on you, a second old
+      lays.position.copy(slotOf({ position: new Vector3(), quaternion: f.quaternion }, 1, new Vector3(), SIZE)).negate().add(f.position).addScaledVector(fwd, 4 * (i - 30));
+      stepTrail(trail, lays, sim.time - 1 + i * 1e-4, TRAIL.every);
+    }
+    const inIt = () => inTrail(trail, f.position, player.hitRadius ?? player.radius, sim.time), out = new Vector3();
+    assert.ok(inIt());
+    let t = 0;
+    for (; inIt() && t < 3; t += DT) sim.step(DT, controls(sim, { aimDir: outOfWake(trail, f.position, forwardOf(f.quaternion, fwd), out).multiplyScalar(0.8).add(fwd).normalize().clone(), throttle: 1 }));
+    assert.ok(t < 0.67, `${ship} ${t.toFixed(2)}`);
   }
 });
 
