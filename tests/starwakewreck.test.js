@@ -174,7 +174,7 @@ test('the duel waits till the Gate you fought stands broken open, and begins in 
     assert.deepEqual(wreck.pieces.map((p) => p.o.arc).sort(), [0, 1, 2, 3, 4, 5].filter((i) => !thrown.includes(i)), 'the arcs that were left, and no other');
     assert.ok(sim.mission.elapsed < 0.1);
     const said = run(sim, WRECK.gathers + 1);
-    assert.ok(said.some((e) => e.type === 'callout' && e.text === 'Hold still.') || sim.starwake.gun.main !== null);
+    assert.ok([...events, ...said].some((e) => e.type === 'callout' && e.text === 'Hold still.'));
   }
 });
 
@@ -207,5 +207,68 @@ test('with every warship thrown, two of what is left stand where they can be sew
     const told = what(run(sim, 10, () => { hold(); if (n.mode === 'none') return; n.nextAt = Infinity; if (wreck.sewing) for (const h of sim.solidHulls) least = Math.min(least, hullGap(h, foe.flight.position)); }));
     assert.ok(told.includes('sews') && told.includes('shut'), `gap ${gaps[nth]}: ${told}`);
     assert.ok(least > 9, `gap ${gaps[nth]}: ${least.toFixed(1)} from a piece`);
+  }
+});
+
+/** Its hull at its mark, and it begins to tear the jump open. */
+function leaves(sim) {
+  sim.starwake.foe.dmg.hull = WRECK.to * sim.starwake.foe.dmg.hullMax;
+  sim.starwake.gun.next = null;
+  sim.invincible = false;
+}
+/** A planet of `radius`, `far` along your nose. */
+function planet(sim, far, radius) {
+  const you = sim.player.flight, pos = new Vector3(0, 0, -1).applyQuaternion(you.quaternion).multiplyScalar(far).add(you.position);
+  sim.bodies.push({ kind: 'planet', pos, radius, harm: radius });
+  return sim.bodies.at(-1);
+}
+const harm = (sim) => sim.player.dmg.hull + sim.player.dmg.shield;
+
+test('a planet before you: the jump is torn open clear of it, and the way there costs nothing', () => {
+  const { sim } = laid(), body = planet(sim, 400, 200), was = harm(sim);
+  leaves(sim);
+  let least = Infinity;
+  run(sim, TEAR.through + 0.5, () => { const w = sim.starwake.wreck; if (w?.tear.open > 0) least = Math.min(least, w.tear.at.distanceTo(body.pos) - body.radius); });
+  assert.ok(least > 40, `the tear stands ${least.toFixed(0)} off it`);
+  assert.equal(harm(sim), was);
+  assert.equal(sim.starwake.wreck, null);
+});
+
+test('drawn into the jump, nothing of the sector hurts you', () => {
+  const { sim } = laid(), was = harm(sim);
+  leaves(sim);
+  run(sim, TEAR.draws + 0.05);
+  const you = sim.player.flight.position, to = sim.starwake.wreck.tear.at;
+  sim.bodies.push({ kind: 'planet', pos: you.clone().lerp(to, 0.5), radius: 60, harm: 60 }); // you had flown about since it opened
+  run(sim, TEAR.through - TEAR.draws + 0.2);
+  assert.equal(harm(sim), was);
+});
+
+test('as it leaves, its wound is no longer closing', () => {
+  const { sim, wreck } = laid();
+  wreck.still = WOUND.after - 1;
+  leaves(sim);
+  const events = run(sim, 0.3);
+  assert.equal(wreck.closing, 0);
+  assert.ok(!events.some((e) => e.type === 'callout' && /wound/i.test(e.text)));
+});
+
+test('J while the Gate is still to be fought leaves the sector to be fought', () => {
+  const sim = starwakeSim({ dark: false, gate: true, answers: [] });
+  run(sim, 1);
+  sim.skipWave();
+  run(sim, 0.2);
+  assert.equal(sim.mission.done, false);
+});
+
+test('J in the wreck, sewing or leaving, clears the place', () => {
+  for (const late of [false, true]) {
+    const { sim } = late ? laid() : sews(0, { off: () => [0, 0] });
+    if (late) { leaves(sim); run(sim, TEAR.through - 0.2); }
+    sim.skipWave();
+    run(sim, 0.1);
+    assert.equal(sim.starwake.wreck, null);
+    assert.equal(sim.solidHulls.length, 0);
+    assert.equal(sim.starwake.dark, 0);
   }
 });

@@ -15,6 +15,7 @@ export const TEAR = Object.freeze({ opens: 0.7, far: 330, in: 1.7, draws: 1.9, t
 
 const HALF = 150, BY = 130;          // from the middle of a gap to its two pieces: of the three laid for the needle, and of the others
 const ROOM = 30;                     // its way through a gap keeps so far off a planet and a star
+const CLEAR = 80, BEYOND = 150;      // the way into the torn jump keeps so far off them, and so far on past the tear
 const HEART = 430, NEAR = 780, PAST = 150; // how large the Gate's broken heart is, from its middle; how far from you their middle comes at the most, wherever the Gate died; and how far past you, when you are close to it: then its heart drifts off
 const ROCK = Object.freeze({ turn: 0.15, nod: 0.05, every: 47 }); // how far a piece turns to and fro, about its own face and along itself (radians), and how long that takes (s)
 /** The eight corners about their middle, by the signs of their axes: the Gate's broken heart lies in one, three arcs with a horn next to it, three with a warship beyond; the last is left open, and you come in by it. */
@@ -50,7 +51,7 @@ function lies(c, face, hull) {
  * a piece, or null; `room(at)` how far that is off a planet or star; `burn(share)`; `knot(at)` a knot of its thread stands there, which any shot undoes; `emit`.
  */
 export function createWreck(wreck, you, rng, io) {
-  const heart = wreck.flight, backs = new Vector3(), pieces = [], at = new Vector3(), vel = new Vector3(), turn = new Quaternion(), local = new Vector3();
+  const wanted = new Vector3(), heart = wreck.flight, backs = new Vector3(), pieces = [], at = new Vector3(), vel = new Vector3(), turn = new Quaternion(), local = new Vector3();
   layOut();
   const n = { mode: 'none', t: 0, gap: null, way: null, long: 0, nextAt: NEEDLE.first, rests: 0, ends: [], knots: [], stitched: 0, tight: 0, shut: 0, tilt: 0, touched: 0, side: 1, struck: false, count: 0,
     /** How far you are out of the gap it sews, up out of it or down. */
@@ -298,12 +299,28 @@ export function createWreck(wreck, you, rng, io) {
     w.leaving = 0;
     cutAll();
     n.mode = 'none';
-    w.tear.way.copy(way);
+    w.still = 0;
+    wanted.copy(way);
+    clears();
     for (const p of pieces) {
       const off = _v.copy(p.o.flight.position).sub(at), away = you.flight.position.distanceTo(p.o.flight.position);
       p.fly.copy(off.normalize()).multiplyScalar(TEAR.goes * (0.7 + 0.6 * rng.range(0, 1)) * (away < 600 ? 0.8 : 1));
       p.spin.set(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)).setLength(TEAR.spins);
       p.o.solid = false;
+    }
+  }
+
+  /** The way to tear the jump open: the way you faced, or if a planet or star lies near that line, the nearest way to it that is clear (failing all, the clearest). */
+  function clears() {
+    const side = _u.set(0, 1, 0).cross(wanted).lengthSq() > 0.01 ? _u.normalize() : _u.set(1, 0, 0).cross(wanted).normalize();
+    let best = -Infinity;
+    for (let off = 0; off <= 6 && best < CLEAR; off++) {
+      for (let k = 0; k < (off % 6 === 0 ? 1 : 8) && best < CLEAR; k++) {
+        const dir = _w.copy(wanted).applyAxisAngle(side, (off * Math.PI) / 6).applyAxisAngle(wanted, (k * Math.PI) / 4);
+        let least = Infinity;
+        for (let d = 0; d <= TEAR.far + BEYOND; d += 30) least = Math.min(least, io.room(_v.copy(you.flight.position).addScaledVector(dir, d)));
+        if (least > best) { best = least; w.tear.way.copy(dir); }
+      }
     }
   }
 
@@ -313,6 +330,7 @@ export function createWreck(wreck, you, rng, io) {
       const was = w.leaving;
       w.leaving += dt;
       if (was < TEAR.opens) {
+        if (w.leaving >= TEAR.opens) clears(); // from where you are by now
         w.tear.at.copy(you.flight.position).addScaledVector(w.tear.way, TEAR.far); // (before you until it opens; then it stands)
         if (w.leaving >= TEAR.opens) io.emit('tears', w.tear.at);
       }

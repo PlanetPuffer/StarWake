@@ -1,7 +1,7 @@
 // The last duel (docs/superpowers/specs/2026-12-27-starwake-boss-design.md, "The Starwake, one on one"): the Starwake
 // against you alone. Here is its mind: how it flies, when it changes its guns (starwakeguns.js), boosts (starwakeboost.js)
 // and answers you (starwakeanswers.js), and its wake, which burns. The world steps it, and does with your own weapon
-// code what it asks for. So far in open dark, behind a debug key; its great attacks are in starwakegreat.js, its ending in starwakeending.js.
+// code what it asks for. So far in the breaking wreck (starwakewreck.js) and open dark, behind a debug key; its great attacks are in starwakegreat.js, its ending in starwakeending.js.
 import { Quaternion, Vector3 } from 'three';
 import { SHIPS } from './progress.js';
 import { ITEMS, SECONDARY_IDS, PRIMARY_IDS, statsFor } from './arsenal.js';
@@ -467,13 +467,12 @@ export function createStarwakeFight(sim, foe, io) {
     if (++s.looks % 6 === 0) s.sees = io.touch(f.position, there.at, 0) === null;
     const sewed = w.sewing;
     w.step(dt, m.elapsed >= FIRES && inFight() && share() < 1 && w.leaving === null);
-    foe.mends = w.closing;
     if (sewed && w.pulls) { // it turns on you as it pulls its thread tight
       f.velocity.clampLength(0, foe.params.maxSpeed);
       s.shunned = 0;
       leg('in');
     }
-    if (w.closing > 0) hint('wound', WOUND_HINT);
+    if (w.closing > 0 && share() > WRECK.to) hint('wound', WOUND_HINT);
     if (w.leaving !== null) {
       if (w.gone && !foe.hidden) { foe.hidden = true; trail.broken = true; emit({ type: 'starwakeWreck', what: 'in', id: foe.id, pos: w.tear.at.clone() }); }
       if (w.leaving >= TEAR.draws && you.alive) { // you are drawn after it
@@ -490,7 +489,7 @@ export function createStarwakeFight(sim, foe, io) {
       Object.assign(s, { over: 0, surge: 0, arc: 0, reaches: 0, tow: 0, held: false });
       if (gun.second) resetSecondary(arms.second[gun.second][0]);
       foe.line = null;
-      foe.kit.glint = foe.kit.empWind = s.emp = foe.mends = 0;
+      foe.kit.glint = foe.kit.empWind = s.emp = 0;
       w.leave(yours);
       once('tears', TEARS_SAYS);
     } else if (inFight() && !great.busy && s.change === 'none' && s.hold === 0 && s.cloaked <= 0 && s.emp <= 0 && m.elapsed >= great.restsTill && w.due(m.elapsed) && w.begins(f, m.elapsed)) {
@@ -859,6 +858,8 @@ export function createStarwakeFight(sim, foe, io) {
     /** How dark it is about you as you go through the jump it tore (0 to 1). */
     get dark() { return Math.max(s.dark / COMES_TO, wreck?.on && wreck.leaving !== null ? 1 - (TEAR.through - wreck.leaving) / 0.6 : 0, 0); },
     get wreck() { return wreck?.on ? wreck : null; },
+    /** Whether you are being drawn into the torn jump: nothing of the sector can hurt you. */
+    get pulled() { return Boolean(wreck?.on) && wreck.leaving !== null && wreck.leaving >= TEAR.draws; },
     /** Whether the Gate is still to be fought: it is nowhere yet, and the duel begins once that stands broken open. */
     waits: io.waits, begins() { api.waits = false; begins(); },
     /** Whether the shot now leaving goes along the line that was drawn for it. */
@@ -906,6 +907,7 @@ export function createStarwakeFight(sim, foe, io) {
       if (great.busy) great.end(m.elapsed);
       great.lightOut();
       endRoad();
+      if (wreck?.on) { wreck.end(); io.through(); } // (only the debug skip can end it in there)
       foe.lifts = 0;
       foe.shuts = share();
       s.falters = foe.stun = 0;

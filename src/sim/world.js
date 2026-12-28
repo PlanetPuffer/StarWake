@@ -1895,7 +1895,7 @@ export function createSim({
         return;
       }
       if (lastWatch) return void lastWatch.beaten(); // now, and all that comes of it follows
-      if (starFight) return void starFight.beaten();
+      if (starFight && !starFight.waits) return void starFight.beaten();
       if (standoff) { // won now, and the rogues gone
         standoff.finish();
         raze((e) => e.attacker === true);
@@ -2205,7 +2205,7 @@ export function createSim({
   /** The planet's mini-boss, a great walker, a diving warship or a sky fortress, or null: made, stepped, hit and paid for alike. */
   const mini = () => sim.walker ?? sim.diver ?? sim.fort;
   /** The player is sheltered by a capital: from a bay's mouth until the launch, and for a launch's protection after it. */
-  const sheltered = () => player.landing !== null || player.guard > 0;
+  const sheltered = () => player.landing !== null || player.guard > 0 || starFight?.pulled === true;
   /** Nothing hurts the player: debug, or sheltered. */
   const untouchable = () => sim.invincible || sheltered() || sim.baseFight?.over === 'fell'; // (your tower down, the run is over)
   /** No hit lands on the player: untouchable, or out of phase after a blink (see abilities.js phased). */

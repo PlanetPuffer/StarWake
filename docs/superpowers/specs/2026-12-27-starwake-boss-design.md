@@ -932,6 +932,8 @@ through, into open dark (inside the jump is not built).
 - *It does not sew through a planet,* and a gap with no free way to it is left alone.
 - *Its main gun does 1.1 of its later harm* (first tried 1.5): it answers less here.
 - *It answers less:* the wreck's cover and its own thread stand in for what comes later.
+- *The dash does 40% here,* not the table's 35%: it comes sooner and does more.
+- *The jump is torn open clear of planets and the star,* the way you face if it can be, else the nearest way that is; and as you are drawn in nothing of the sector can hurt you.
 
 **Measured** (28 December). *Frame* (`gpuframe starwakewreck`, High, 1728x1000 at ratio 2, the Mac busy, load about 25): 6.6 and 6.7 ms, within 10.
 *As it begins* (from the Gate's death to 5 s into the duel, graphics chip waited for, warmed up): the longest frame 22 and 20 ms; the same span with the Gate dying and no duel, 24 ms. Nothing is built in the middle of the fight.
