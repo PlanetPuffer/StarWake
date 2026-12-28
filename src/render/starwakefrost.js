@@ -11,7 +11,7 @@ const material = () => new THREE.ShaderMaterial({
   uniforms: { uAt: { value: new THREE.Vector3() }, uEdge: { value: 0 }, uShows: { value: 0 }, uCold: { value: 0 }, uTime: { value: 0 }, uHigh: { value: 900 } },
   vertexShader: `attribute vec4 aOf; uniform vec3 uAt; uniform float uEdge, uShows, uCold, uTime, uHigh; varying vec4 vC;
 void main() {
-  float h = aOf.x, kind = aOf.w, twinkles = 0.35 + 0.65 * max(0.0, sin(uTime * (2.0 + 5.0 * aOf.y) + aOf.z * 6.2832));
+  float h = max(aOf.x, 0.0); float kind = aOf.w, twinkles = 0.35 + 0.65 * max(0.0, sin(uTime * (2.0 + 5.0 * aOf.y) + aOf.z * 6.2832));
   if (kind > 1.5) { // on the glass, from the rim in
     float r = 1.32 - 0.42 * uCold * pow(h, 1.7), k = clamp(uCold * 3.0 - 2.0 * aOf.y, 0.0, 1.0);
     gl_Position = vec4(position.x * r, position.y * r, 0.0, 1.0); gl_PointSize = k * uHigh * (0.004 + 0.012 * aOf.z) + 0.01; vC = vec4(vec3(0.86, 0.93, 1.0) * 0.5 * k, 1.0); return;
