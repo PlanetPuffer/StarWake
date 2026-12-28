@@ -58,7 +58,8 @@ export function outOfWake(trail, at, fwd, out) {
 
 /** One of STAR_HANDS at the stick: `fly(sim)` its controls, `saw(events)` what the step showed it. */
 function hand(h, seed) {
-  const fly = shooter(h, seed, { hunts: true }), rng = createRng(seed).fork('duel hands'), up = new Vector3(), fwd = new Vector3(), to = new Vector3();
+  let twin = null; // their violet self, while it flies: they go after it first, since it falls and the Starwake falters
+  const fly = shooter(h, seed, { hunts: true, takes: (e) => twin === null || e === twin }), rng = createRng(seed).fork('duel hands'), up = new Vector3(), fwd = new Vector3(), to = new Vector3();
   let breakAt = -Infinity, sign = 1, behind = 0, flares = false, now = 0, burns = 0, leaves = 0, sees = false;
   const decided = new Map(), f_ = new Vector3(), off = new Vector3(), along = new Vector3();
   /** Whether they answer `what` (each of a kind once, by its key), and have had the time to since they could have seen it. */
@@ -102,7 +103,9 @@ function hand(h, seed) {
   const turn = (late) => { breakAt = now + late; sign = rng.chance(0.5) ? 1 : -1; };
   return {
     fly(sim) {
-      const f = sim.player.flight, e = sim.starwake.foe, c = fly(sim);
+      const f = sim.player.flight, e = sim.starwake.foe;
+      twin = sim.starwake.road.twin;
+      const c = fly(sim);
       now = sim.time;
       to.copy(f.position).sub(e.flight.position);
       const d = to.length(), on = d < 320 && to.dot(forwardOf(e.flight.quaternion, fwd)) > 0.95 * d && to.dot(forwardOf(f.quaternion, up)) > 0;
@@ -205,7 +208,7 @@ export function starwakeFight({ hands = 'average', seconds = 480, seed = 1, invi
   const who = STAR_HANDS[hands] ? hand(STAR_HANDS[hands], seed) : OTHERS[hands](seed);
   sim.invincible = invincible;
   if (hull) Object.assign(foe.dmg, { hull: hull[0], hullMax: hull[0], staying: createStaying(hull[0], hull[1], [LAST.at], hull[2]) });
-  const blows = blowsOn(sim), out = { by: {}, last: null, firing: 0, inReach: 0, hurting: 0, hard: 0, landed: 0, refused: 0, boosts: {}, boosted: 0, spent: 0, answers: star.answers.used, met: { main: [], second: [] }, changes: [], took: {}, wake: 0, close: 0, seen: 0, hid: 0, sizes: [], offs: [], gone: [], found: [] };
+  const blows = blowsOn(sim), out = { by: {}, last: null, firing: 0, inReach: 0, hurting: 0, hard: 0, landed: 0, refused: 0, boosts: {}, boosted: 0, spent: 0, answers: star.answers.used, met: { main: [], second: [] }, changes: [], took: {}, wake: 0, close: 0, seen: 0, hid: 0, sizes: [], offs: [], gone: [], found: [], twins: [] };
   let half = null, i = 0, searing = false, away = 0, since = null;
   for (; i * DT < seconds && !sim.mission.done && p.alive; i++) {
     const was = d.hull + d.shield, c = who.fly(sim), its = foe.dmg.hull, { heat, spare } = foe.dmg.staying;
@@ -220,6 +223,7 @@ export function starwakeFight({ hands = 'average', seconds = 480, seed = 1, invi
     }
     if (lost > 0) { const by = searing ? 'wake' : star.gun.main; out.took[by] = (out.took[by] ?? 0) + lost; }
     if (lost > 0) { out.last = blows.after(events); out.by[out.last] = (out.by[out.last] ?? 0) + lost; }
+    if (star.road.twin !== null) { if (events.some((ev) => ev.what === 'stands')) out.twins.push(0); out.twins[out.twins.length - 1] += DT; }
     if (half === null && star.road.on) half = i * DT;
     if (c.fire) { out.firing += DT; if (foe.flight.position.distanceTo(p.flight.position) < p.primary.shot.life * p.primary.shot.speed) out.inReach += DT; }
     const refuses = refusal(foe.dmg.staying, heat, spare);

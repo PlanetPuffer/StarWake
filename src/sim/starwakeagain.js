@@ -18,7 +18,7 @@ export const TWIN = Object.freeze({ hull: 0.5, harm: 0.5 });
 /** As pilots.js has a pilot, on no roster and no books: a good hand that never breaks off. `main` and `second`: your guns. */
 export const twinPilot = (main, second) => ({
   id: 'the violet you', given: 'You', family: 'Again', callsign: 'YOU, AGAIN', side: 'rogue', tier: 'veteran', habit: 'stubborn',
-  traits: { accuracy: 0.6, aggression: 0.8, reflexes: 0.5, nerve: 1 }, seed: 0, xp: 0, reserve: true, rival: false,
+  traits: { accuracy: 0.6, aggression: 0.8, reflexes: 0.95, nerve: 1 }, seed: 0, xp: 0, reserve: true, rival: false,
   kit: { primary: main, secondaries: second ? [second] : [], module: null, shield: 'standard', level: 3 },
 });
 const EVERY = 3, KEPT = 400; // your way is kept a point every so many units, and so many points
