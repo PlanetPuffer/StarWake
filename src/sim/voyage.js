@@ -33,7 +33,7 @@ export const PLAY_TIME = 7;
 /** An exchange with a line still to come holds the air this long at most. */
 const TALK_MOST = 8;
 
-/** What is saved of the story: how many recordings you have opened (they come in order) and how many chapters are done; and `ship: true` once it has given you the Starwake (giveShip), `amos` the lines the old guard has said as he helped you (guardlines.js), each absent until then. */
+/** What is saved of the story: how many recordings you have opened (they come in order) and how many chapters are done; and `ship: true` once it has given you the Starwake (giveShip), `seen: true` once the hangar has unveiled it (ui/mystery.js), `amos` the lines the old guard has said as he helped you (guardlines.js), each absent until then. */
 export const newVoyage = () => ({ heard: 0, done: 0 });
 
 /** The same from whatever was saved: whole counts within the story, no chapter done with a recording of it unheard. */
@@ -42,8 +42,8 @@ export function mergeVoyage(saved) {
   const heard = count(saved?.heard, RECORDINGS.length);
   return { heard, done: count(saved?.done, Math.floor(heard / EACH)), ...given(saved) };
 }
-/** Of `voyage`, `ship` where the ship is given, and `amos` where the old guard has said anything; else nothing. */
-const given = (voyage) => ({ ...(voyage?.ship === true && { ship: true }), ...(cleanSaid(voyage?.amos).length > 0 && { amos: cleanSaid(voyage.amos) }) });
+/** Of `voyage`, `ship` where the ship is given, `seen` where it is unveiled, and `amos` where the old guard has said anything; else nothing. */
+const given = (voyage) => ({ ...(voyage?.ship === true && { ship: true }), ...(voyage?.ship === true && voyage.seen === true && { seen: true }), ...(cleanSaid(voyage?.amos).length > 0 && { amos: cleanSaid(voyage.amos) }) });
 
 /**
  * The story's end: `voyage` with the Starwake yours, for good (progress.js ownsShip). Chapter 5 calls it as its last

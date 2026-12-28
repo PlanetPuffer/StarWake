@@ -5,10 +5,12 @@
 import { BASE_NAME } from '../sim/base.js';
 import { MODULE_ACTIONS, SECONDARY_ACTIONS, keyText } from '../input/bindings.js';
 import { loadoutRows } from './loadout.js';
+import { MARKS, UNKNOWN, linesOf, mysterySheet, veiled } from './mystery.js';
+import { ABILITY_SEATS } from '../sim/loadout.js';
 import { ENCOUNTER_IDS } from '../sim/encounters.js';
 import { encounterFacts } from '../sim/encounterfacts.js';
 import { ENCOUNTER_PAGES, entrySide, pageOf } from '../sim/encounterpages.js';
-import { ITEMS, MAX_LEVEL } from '../sim/arsenal.js';
+import { ITEMS, MAX_LEVEL, ownAbility } from '../sim/arsenal.js';
 import { WEAPON_KINDS } from '../sim/matchups.js';
 import { BOSS_PHASES } from '../sim/boss.js';
 import { BASE_SHIP, FLOWN_IDS, GIVEN_SHIP, RANKS, SHARED_SHIPS, SHIPS, SHIP_IDS, TRACKS, chosenPerks, flyable, listedShips, ownsShip, perksOf, rankOf, shipRecord, shipStats, startingProgress, trackIds } from '../sim/progress.js';
@@ -64,11 +66,9 @@ export function tabStep(tabs, id, key) {
 export function viewAfter(viewed, before, after) {
   const bought = SHIP_IDS.find((id) => ownsShip(after, id) && !ownsShip(before, id));
   if (bought) return bought;
-  return (ownsShip(before, viewed) && !ownsShip(after, viewed)) || !listedShips(after).includes(viewed) ? shopView(after.ship) : viewed;
+  if (viewed === UNKNOWN || viewed === GIVEN_SHIP) return veiled(after) ? UNKNOWN : GIVEN_SHIP; // what stands at the list's end
+  return (ownsShip(before, viewed) && !ownsShip(after, viewed)) || !listedShips(after).includes(viewed) ? after.ship : viewed;
 }
-
-/** The ship the Shop views for one flying `id`: that ship, or the Wayfarer for the given one, which the Shop never shows. */
-export const shopView = (id) => (id === GIVEN_SHIP ? 'wayfarer' : id);
 
 /** A ship number as a percentage of the stock Wayfarer's (whose every number is 1). */
 const percent = (v) => `${Math.round(v * 100)}%`;
@@ -167,6 +167,7 @@ const layoutOf = ([stock, most], one, many) => `${stock === most ? '' : `${stock
  * above that average (`above`), and `now` as a percentage of the stock Wayfarer (`value`).
  */
 export function shipSheet(progress, id) {
+  if (id === UNKNOWN) return mysterySheet(SHEET_STATS);
   const s = SHIPS[id];
   const owned = ownsShip(progress, id);
   const now = owned ? shipStats(progress, id) : null;
@@ -186,7 +187,7 @@ export function shipSheet(progress, id) {
     id, name: s.name, role: s.role,
     layout: `${layoutOf(s.slots.secondary, 'secondary', 'secondaries')} · ${layoutOf(s.slots.module, 'module', 'modules')}`,
     carry: more ? `Carries ${carry.kinds} kinds of ${carry.each}` : null,
-    traits: [...s.traits, ...(now?.pack ? chosenPerks(progress, id) : [])].map((t) => ({ name: t.name, rule: t.rule })),
+    traits: [...s.traits, ...(now?.pack ? chosenPerks(progress, id) : []), ...(ownAbility(id) ? [{ name: ITEMS[ownAbility(id)].name, rule: ITEMS[ownAbility(id)].blurb }] : [])].map((t) => ({ name: t.name, rule: t.rule })),
     stances: stancesOf(now ?? shipStats(startingProgress(0), id)),
     signature: sig ? `Signature track: ${sig.name}, ${does[0].toLowerCase()}${does.slice(1)}` : 'It comes complete: nothing on it is bought.',
     rows,
@@ -197,9 +198,10 @@ export function shipSheet(progress, id) {
  * Ship `id`'s mastery panel: its `points` and `rank`, the points of its `next` rank (null at the last), how far its
  * bar has filled from the last rank toward that (`fill`, 0–1), a line saying so (`text`), and each of its `ranks`: the
  * points it comes at (`at`), whether it is `reached`, and its two perks, each its choice ('a' or 'b'), name and rule,
- * and whether it is the one `chosen` (none on a rank not reached).
+ * and whether it is the one `chosen` (none on a rank not reached). Null for a ship with no mastery: the given one.
  */
 export function masteryPanel(progress, id) {
+  if (!SHIP_IDS.includes(id)) return null;
   const points = Object.hasOwn(progress.mastery, id) ? progress.mastery[id].points : 0;
   const rank = rankOf(points), next = RANKS[rank] ?? null, from = RANKS[rank - 1] ?? 0;
   const chosen = perksOf(progress, id);
@@ -230,7 +232,7 @@ export const sideShipReason = (id) => `Fly for the ${SIDES[SHIPS[id].side].short
 export function shipChoices(progress, flown, { midRun = false } = {}) {
   if (midRun) return null;
   const mine = shipStats(progress, flown);
-  return FLOWN_IDS.filter((id) => ownsShip(progress, id)).map((id) => {
+  const known = FLOWN_IDS.filter((id) => ownsShip(progress, id) && !(id === GIVEN_SHIP && veiled(progress))).map((id) => {
     const stats = shipStats(progress, id);
     return {
       id, name: SHIPS[id].name, role: SHIPS[id].role, flying: id === flown,
@@ -239,10 +241,14 @@ export function shipChoices(progress, flown, { midRun = false } = {}) {
         .map((row) => ({ label: row.label, value: row.text(row.of(stats)) })),
     };
   });
+  if (!veiled(progress)) return known;
+  const differs = [...SHEET_STATS, { label: 'Ability' }].map(({ label }) => ({ label, value: MARKS }));
+  return [...known, { id: UNKNOWN, name: MARKS, role: '', flying: false, refused: linesOf(progress).at(-1) ?? '', differs }]; // last, and never to be chosen
 }
 
 /** The Shop pane's caption: the viewed ship's name, and whether you fly it, would fly it, or do not own it. */
 export function paneCaption(progress, viewed) {
+  if (viewed === UNKNOWN) return MARKS;
   const state = viewed === progress.ship ? 'as it launches' : !ownsShip(progress, viewed) ? 'not owned'
     : flyable(progress, viewed) ? 'as it would launch' : `${SIDES[SHIPS[viewed].side].short} only`;
   return `${SHIPS[viewed].name} · ${state}`;
@@ -259,7 +265,7 @@ export const SLOT_GROUPS = {
   secondary: { title: (slot) => `Slot ${slot + 1} · key ${keyText(SECONDARY_ACTIONS[slot])}`, emptyFrom: 1, taken: (slot) => `In slot ${slot + 1}` },
   shield: { title: () => 'Shield' },
   module: { title: (slot) => `Module ${slot + 1} · key ${keyName(slot)}`, emptyFrom: 0, taken: (slot) => `On key ${keyName(slot)}` },
-  ability: { title: () => `Side ability · key ${keyText('ability')}`, emptyFrom: 0 }, // one slot: nothing is ever "taken"
+  ability: { title: (seat) => `${ABILITY_SEATS[seat] === 'none' ? 'Ability' : 'Side ability'} · key ${keyText('ability')}`, emptyFrom: 0 }, // one slot: nothing is ever "taken"
 };
 
 /**

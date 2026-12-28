@@ -322,6 +322,8 @@ export function catalogue() {
     twice('Missiles and secondaries', `${ITEMS.swarm.name}, a target marked`, 'Your swarm pod paints an enemy', 'paint'),
     twice('Missiles and secondaries', 'Mine dropper, a mine waking', 'A mine arms or goes after someone', 'mineArm'),
     ...ABILITY_IDS.map((id) => twice('Abilities', ITEMS[id].name, 'You use it', id)),
+    twice('Abilities', 'Starfall', "The Starwake's own ability begins: its shots start to hang", 'starfall'),
+    twice('Abilities', 'Starfall, let go', 'Its shots all fall at once', 'starfallGo'),
     ...modules(),
     twice('Modules and shields', 'Switchblade, wings folding', 'Its wings snap back: a boost, or flat out', 'wingsFold'),
     entry('Modules and shields', 'Switchblade, wings opening', 'Its wings swing open, on the brake or under easy throttle, and lock', 2.4, [0, 1.2].flatMap((at) => [[at, 'wingsOpen'], [at + 0.45, 'wingsLock']])),

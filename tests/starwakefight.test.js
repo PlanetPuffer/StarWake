@@ -703,6 +703,20 @@ test('won, nothing of yours goes on either: a drone out, a strike marked, its sh
   assert.deepEqual([foe.dmg.hull, sim.player.consumables[0].count], [hull, left]);
 });
 
+test('won with a Starfall about you: what hangs is lost, and none of it falls', () => {
+  const sim = starwakeSim({ ship: 'starwake', ability: 'starfall' });
+  sim.invincible = true;
+  flown(sim, 5);
+  flown(sim, 1.5, (it) => controls(it, { ability: true }));
+  assert.ok(sim.player.ability.shell.count > 5);
+  sim.starwake.beaten();
+  flown(sim, 0.1);
+  sim.player.ability.cooldown = 0; // ready again: it is not begun either
+  const after = flown(sim, 5, (it) => controls(it, { ability: it.time % 1 < 0.5 }));
+  assert.ok(!after.some((e) => e.type === 'starfall' || (e.type === 'ability' && e.on)));
+  assert.deepEqual([sim.player.ability.active, sim.player.ability.shell.count], [0, 0]);
+});
+
 test('its second gun, ready and bearing, stays still while it is stunned', () => {
   let fired = 0;
   for (const stun of [0, 3]) for (let seed = 1; seed <= 10; seed++) {

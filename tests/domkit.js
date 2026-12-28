@@ -148,6 +148,7 @@ export function installDom() {
   globalThis.document = {
     activeElement: null,
     addEventListener: (type, fn) => { (listeners[type] ??= []).push(fn); },
+    removeEventListener: (type, fn) => { listeners[type] = (listeners[type] ?? []).filter((f) => f !== fn); },
     /** A key or other event at the document; true unless a listener prevented its default. */
     dispatch(type, props = {}) {
       let prevented = false;
