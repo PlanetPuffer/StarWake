@@ -611,7 +611,7 @@ export function createEffects(scene) {
       if (effect === 'strong') return burst(light, p, 20, 42, shield ? SHIELD_SPARKS : STRONG, 1.1, 0.4, 2.5);
       burst(light, p, 10, 30, shield ? SHIELD_SPARKS : HOT, 0.8, 0.35, 2.5);
     },
-    /** Violet sparks off your violet self, `strong` as its light leaves you, gathers, or goes. */
+    /** Violet sparks off your violet self, `strong` as its light gathers, is a ship, or goes. */
     violetSparks(p, strong = false) { burst(light, p, strong ? 24 : 8, strong ? 34 : 24, VIOLETS, strong ? 0.8 : 0.6, 0.4, 2.5); },
     /** Your violet self of `radius` shot down: it breaks up into its own light, no wider than three ships and soon gone, no white in it and no cloud. */
     violetBreak(p, radius) {

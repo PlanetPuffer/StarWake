@@ -27,8 +27,8 @@ float cloud(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * 
 void main() {
   float left = vHow.r * 1.08 - (0.6 * cloud(vAt * 1.4) + 0.4 * cloud(vAt * 4.0)); // it comes and goes patch by patch
   if (left < 0.0) discard;
-  float face = abs(dot(normalize(vN), normalize(vE))), rim = 1.0 - face, shade = 0.35 + 0.65 * clamp(vLit, 0.0, 1.0);
-  vec3 c = (vPaint + vec3(0.05, 0.015, 0.11)) * (0.42 + 0.5 * face) * shade + vec3(0.62, 0.3, 1.25) * pow(rim, 2.2) * vHow.g + vPaint * vFire * 0.8;
+  float face = abs(dot(normalize(vN), normalize(vE))), shade = 0.35 + 0.65 * clamp(vLit, 0.0, 1.0);
+  vec3 c = (vPaint + vec3(0.05, 0.015, 0.11)) * (0.42 + 0.5 * face) * shade + vec3(0.62, 0.3, 1.25) * pow(max(0.0, 1.0 - face), 2.2) * vHow.g + vPaint * vFire * 0.8;
   gl_FragColor = vec4(c + vec3(0.8, 0.4, 1.5) * (1.0 - smoothstep(0.0, 0.07, left)) * step(vHow.r, 0.999), 1.0);
 }`,
 });
@@ -87,7 +87,7 @@ export function createViolet(group, plan) {
     }
   }
   return {
-    hull, strips, half,
+    hull, strips,
     update(dt, g, you, twin) {
       n = 0;
       hull.visible = g.busy && g.on > 0;
