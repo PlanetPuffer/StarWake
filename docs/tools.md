@@ -73,6 +73,10 @@ whole. Each tool's own header says more.
   to it a minute by phase at those sectors, here or in another checkout, for a change to its attacks (see that file).
 - `node tests/tools/gatefight.mjs [--hands average,good] [--dodge] [--stages 1,2] [--held] [--only wall,lid] [--seeds n] [--wing n] [--ship wayfarer]`: the fight with the Gate, the last boss, stage by
   stage: how long each lasts, what it takes of you, how often each attack came, landed and what it took; `--dodge`: hands that take the way out of what they see (see that file).
+- `node tests/tools/gatefights.mjs [--seeds 48] [--stages 1,2,3] ...`: many of the Gate's fights (gatefight's), flown on GitHub on the branch as pushed and put together by stage and attack, for the last boss's bands; `--sum <files>`
+  adds up what was flown already.
+- `node tests/tools/gatesigns.mjs [--stages 1,2,3] [--hands good] [--seeds n]`: how much of the shape of each of the Gate's signs is on the screen as it lights and through it, and from how far off, for a change to where the last boss's
+  attacks begin.
 - `node tests/tools/gateways.mjs <attack> [--late s] [--ships a,b|all] [--stage n] [--boost] [--form hollow|filled]`: one attack of the Gate's at every stock ship from every side: who
   flies on is hit, who takes its way out is not, and how soon after its sign (see that file).
 - `node tests/tools/devilfishfight.mjs [--hands average,good] [--sectors 5,10] [--seeds n] [--wing n] [--aims horns|hull] [--dodge] [--brief] [--with horns.damage=70]`: how long the Devilfish
@@ -272,9 +276,9 @@ whole. Each tool's own header says more.
 - `node tests/tools/diverfight.mjs [--who never,average,good] [--sectors 5,8,12] [--fights 24] [--ships a,b] [--guns a,b] [--plan guns,vents] [--by] [--hits n] [--wing] [--jobs 4] [--set spout.damage=30,flinch.share=0.3]`:
   how the diving warship's fight goes, as `walkerfight.mjs` for the walkers (its hands: `tests/diverkit.js`); `--spots [--gone 1]`: what a ship circling at each of 28 places round it loses in a
   minute. After any change to `src/sim/diverattacks.js` or `diverfight.js`.
-- `node tests/tools/fortfight.mjs [--who never,average,good] [--sectors 5,8,12] [--fights 24] [--ships a,b] [--guns a,b] [--plan fans,guns] [--by] [--hits n] [--wing 2] [--jobs 4] [--set flak.damage=20]`:
+- `node tests/tools/fortfight.mjs [--who never,average,good] [--sectors 5,8,12] [--fights 24] [--ships a,b] [--guns a,b] [--plan fans,guns,farm] [--by] [--launches] [--without rammer] [--hits n] [--wing 2] [--jobs 4] [--set flak.damage=20,launch.up=6]`:
   how the sky fortress's fight goes, the same way (its hands: `tests/fortkit.js`); `--spots [--gone 1] [--blind] [--sky 0]`: what a ship circling at each of 40 places round it loses in a
-  minute. After any change to `src/sim/fortattacks.js` or `fortfight.js`.
+  minute. After any change to `src/sim/fortattacks.js`, `fortlaunch.js` or `fortfight.js`.
 - `node tests/tools/surfacefight.mjs [--hands weak,average,good] [--biomes ...] [--sectors 5,8,12] [--seeds 12] [--from 1] [--held rival1] [--wing] [--rows] [--read <file>] [--against <file>] [--by]`:
   whole ordinary planet surfaces flown by scripted hands to their last target: time, what lands, how often it would down them, ships met, by biome
   and sector; `--rows` and `--against` set two checkouts side by side. Run it for any change to what flies or stands on a planet (no band covers
@@ -293,7 +297,7 @@ whole. Each tool's own header says more.
   planet's ground guns land on a scripted pilot and how long its sites take to clear, with the stand-ins and without
   them (see that file); for a new ground defence or a change to one.
 - `npm run shot -- fortfight --gpu --sheet` (BIOMES=city,lava,gas) and `npm run round -- docs/mockups/sky-fortress/fort.js <out>`: the sky fortress fighting, each attack,
-  hurt and breaking up. Tab+` over a city, lava or the gas giant brings it. Its fight, met, woken, fought from over it and from under it, its core and its end: `npm run film -- fortfight <out>`.
+  hurt and breaking up. Tab+` over a city, lava or the gas giant brings it. Its fight, met, woken, fought from over it and from under it, its core and its end: `npm run film -- fortfight <out>`; what it launches: `fortlaunch`.
 - `npm run film -- gas-giant <out folder>`: over the gas giant's sea of cloud, between its works, at boost, into the cloud and out, 46 s.
 - `npm run film -- gate-attacks <out folder>`: the Gate's first seven attacks, each from aside with what is safe marked, then from the pilot's seat, and a hit, 52 s.
 - `npm run film -- last-boss <out folder>`: the Gate, the story's last boss: its five shapes, the changes between them at twice their speed, the wall and both barrels, 34 s. `npm run shot -- last-boss --gpu --sheet`: each stage

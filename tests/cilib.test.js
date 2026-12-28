@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { LOCAL_TOOLS, MEASURE_JOBS, RUN_JOBS, SHARDS, argSets, checkTool, failuresOf, gather, hasResults, heldBack, myTurn, ownCheckFiles, parseRemote, pieceOf, pieces, repeats, sampled, split, stretches, suiteLine, suiteRun, timesOf, where, grownOf, limitsOf, runsOf } from '../scripts/ci-lib.mjs';
+import { LOCAL_TOOLS, MEASURE_JOBS, RUN_JOBS, SHARDS, argSets, checkTool, failuresOf, gather, gatherSuite, hasResults, heldBack, myTurn, ownCheckFiles, parseRemote, pieceOf, pieces, repeats, sampled, split, stretches, suiteLine, suiteRun, timesOf, where, grownOf, limitsOf, runsOf } from '../scripts/ci-lib.mjs';
 import { summaryLines } from '../scripts/test-queue-lib.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -263,5 +263,8 @@ test('a sample that asks more runs than when timed is timed that many times over
   assert.deepEqual(pieces(files, times, grown), [1, 2, 3, 4].map((i) => `tests/flown.test.js~${i}/4`).concat('tests/short.test.js~1/2', 'tests/short.test.js~2/2', 'tests/same.test.js'));
   assert.deepEqual(sampled(files, times, grown), ['tests/flown.test.js', 'tests/short.test.js']);
   assert.deepEqual(pieces(files, times), ['tests/flown.test.js~1/1', 'tests/short.test.js', 'tests/same.test.js']);
+  const counts = { tests: 1, pass: 1, fail: 0, cancelled: 0, skipped: 0 }, ran = [...pieces(files, times, grown), ...sampled(files, times, grown)].map((file) => ({ file, counts, failures: [] }));
+  assert.deepEqual(gatherSuite(files, times, [{ grown, files: ran.slice(1) }, { grown, files: [ran[0]] }]).failures, [], 'counted by the split the shards made, not by one of our own');
+  assert.deepEqual(gatherSuite(files, times, [{ grown, files: ran.slice(1) }]).failures, [{ name: '1 test file run by no shard: tests/flown.test.js~1/4' }]);
   assert.deepEqual(runsOf([[{ files: [{ file: 'tests/flown.test.js~1/2', declared: 96 }, { file: 'tests/flown.test.js~2/2', declared: 96 }, { file: 'tests/same.test.js' }] }]]), { 'tests/flown.test.js': 96 });
 });

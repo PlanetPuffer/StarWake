@@ -174,10 +174,12 @@ export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hu
 // ---------- many of them, held to a limit ----------
 
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
-/** `n` fights of each of `sectors` by `hands` for `base` (one, or by sector). */
-export const flown = (hands, base, sectors, n, more = {}) => sectors.flatMap((sector) => Array.from({ length: n }, (_, i) => flyBaseFight({ hands, sector, seed: 101 + i, base: typeof base === 'function' ? base(sector) : base, ...more })));
-/** The same as a sample (sample.js), `name` its own in the file, that machines can share: to be asked for as the file loads; returns a function that gives the fights. */
-export const flownSample = (name, hands, base, sectors, n, more = {}) => sample(name, sectors.flatMap((sector) => Array.from({ length: n }, (_, i) => ({ sector, seed: 101 + i }))), (key) => flyBaseFight({ hands, base, ...more, ...key }));
+/**
+ * `n` fights of each of `sectors` by `hands` for `base` (one, or by sector), as a sample (sample.js), `name` its own in the file, that machines can share:
+ * to be asked for as the file loads; returns a function that gives the fights.
+ */
+export const flownSample = (name, hands, base, sectors, n, more = {}) => sample(name, sectors.flatMap((sector) => Array.from({ length: n }, (_, i) => ({ sector, seed: 101 + i }))),
+  (key) => flyBaseFight({ hands, base: typeof base === 'function' ? base(key.sector) : base, ...more, ...key }));
 /** The middle length of those won of fights `all` (s). */
 export const lengthOf = (all) => all.filter((r) => r.won).map((r) => r.seconds).sort((a, b) => a - b)[Math.floor(all.filter((r) => r.won).length / 2)];
 /** The mean of `of` over fights `all`; and that held to a limit, every fight told where it is not. */

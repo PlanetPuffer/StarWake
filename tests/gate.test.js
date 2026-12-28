@@ -134,9 +134,9 @@ test('its hull is hurt while it changes, and it says it is changing', () => {
 test('a part shot off leaves a gap, softer, that closes; the part comes back at half its strength, once', () => {
   const { sim, boss } = gateFight();
   pass(sim, 0.1);
-  const horn = partOn(boss, 'gatehorn', 3), n = boss.parts.indexOf(horn), full = horn.dmg.hullMax, hull = boss.dmg.hull;
-  shootOff(sim, boss, horn);
-  near((hull - boss.dmg.hull) / boss.dmg.hullMax, TEARS.gatehorn, 0.002);
+  const hood = partOn(boss, 'gatehood', 2), n = boss.parts.indexOf(hood), full = hood.dmg.hullMax, hull = boss.dmg.hull;
+  shootOff(sim, boss, hood);
+  near((hull - boss.dmg.hull) / boss.dmg.hullMax, TEARS.gatehood, 0.002);
   const gap = boss.ai.gaps[n], at = gapAt(boss, n, v(0, 0, 0)).sub(boss.flight.position);
   assert.equal(gap.state, 'gap');
   const soft = hit(sim, boss, at.clone().multiplyScalar(2.2), at), hard = hit(sim, boss, ...lineTo(boss, boss));
@@ -148,10 +148,10 @@ test('a part shot off leaves a gap, softer, that closes; the part comes back at 
   pass(sim, GATE.closes + GATE.held);
   assert.equal(gap.state, 'whole');
   const back = boss.parts[n];
-  assert.notEqual(back, horn);
+  assert.notEqual(back, hood);
   assert.equal(back.alive, true);
   near(back.dmg.hullMax, full / 2, 0.01);
-  assert.ok(back.flight.position.distanceTo(horn.flight.position) < 1, 'where it was');
+  assert.ok(back.flight.position.distanceTo(hood.flight.position) < 1, 'where it was');
   shootOff(sim, boss, back);
   assert.equal(gap.state, 'gone');
   assert.equal(boss.parts.length, PARTS.length);
