@@ -1175,12 +1175,26 @@ Behind the same key, on the ground war of PR 3b. In a file of its own (`src/sim/
 - **Its end**: seven small blasts from end to end, one at a time, then a burnt wreck that stays till the battle is over.
 - **Measured** by `crawlerhands`, sector 8, 24 seeds, 180 s. Times are from the battle's start, of which 12 to 17 s is the way there:
 
-@@HANDS@@
+  | | theirs down | after | for hulls |
+  |---|---|---|---|
+  | straight in, good hand, average hand | 24 and 24 of 24 | 51 s, 76 s | 0.9, 3.7 |
+  | the guard first | 24 and 11 of 24 | 93 s, 159 s | 0.2, 1.5 |
+  | late, after other work | 17 and 0 of 24 | 154 s | 0.9 |
+  | missiles alone (seeker, swarm, penetrator), good hand | 24 of 24 | 89 s | 2.1 |
+  | never | 0 and 0 of 24 | | 0.5 and 1.4 in the whole flight |
+
+@@IDLE@@
 
 - **Before and after**, straight in: the good hand took 37 s for 0.4 of a hull before the guard's wall and the quick guns' rest, on 12 seeds.
 - **The battle** by `warform`, 24 seeds, 200 s:
 
-@@FORM@@
+  | | in the air | vehicles lost, yours and theirs | won | how far the front goes |
+  |---|---|---|---|---|
+  | sector 5 | 11.0 | 10.7 and 3.0 | 0.13 | 130 |
+  | sector 8 | 12.2 | 9.8 and 4.8 | 0.04 | 126 |
+  | sector 8, you marking two | 11.3 | 8.9 and 13.4 | 0.92 | 168 |
+
+  Sector 5 is as before to the last figure. **Sitting out does not pay**: 0.04 against 0.92.
 
 - **Read blind** from 150 up among all the other kinds, by somebody told nothing: both named at once as their army's flagship, sure, the Citadel first of all, "a shield vehicle screens it".
 - **The frame** (`gpuframe`, High): beside it 6.8 ms. **In its smoke 9.5**, over the 9 asked and under the 12 every scene is held to; it was 15.3 before its clouds were looked along seven times a ray and only where they are. One usual smoke cloud that fills the view is 10.7. `groundwar` is as it was.
