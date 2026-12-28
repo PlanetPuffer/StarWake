@@ -224,7 +224,7 @@ export const ATTACKS = Object.freeze({
   },
   /** Its three warships fire at each other, across whoever is between them. */
   oldwar: {
-    likes: [0, 1.1], all: true, fire: 'war', takes: 0.08, again: 0.3, near: 0, far: 1700, tell: FIRE.war.warns, does: FIRE.war.ends - FIRE.war.warns, spin: 0.5, meets: 2.6, out: 4,
+    likes: [0, 1.1], all: true, fire: 'war', takes: 0.08, again: 0.3, near: 0, far: 1700, tell: FIRE.war.warns, does: FIRE.war.ends - FIRE.war.warns, spin: 0.5, meets: 3, out: 0,
     needs: (ship) => riversOf(ship).some(Boolean),
     /** It comes down over them till they are in the plane of its bows, just out from one of its rivers, which comes round to them `meets` seconds on. */
     place(ship, act, q, hold) {
@@ -266,7 +266,7 @@ export const ATTACKS = Object.freeze({
   },
   /** A floor of its Hegemony ship's bursts and a ceiling of them, and the slot between, which closes and tilts. */
   slot: {
-    likes: [0, 1.1], fire: 'slot', takes: 0.1, again: 0.5, near: 700, far: 1500, tell: FIRE.slot.warns, does: FIRE.slot.lays, aside: 108,
+    likes: [0, 1.1], fire: 'slot', takes: 0.1, again: 0.5, near: 700, far: 1500, tell: FIRE.slot.warns, does: FIRE.slot.lays, aside: 92,
     place(ship, act, q, hold) { return faceOn(ship, q, hold, this, LEADS); },
     light(ship, act, q) {
       const f = ship.flight, late = FIRE.slot.warns + 1.4, fire = lightFire(ship, 'slot', 0, { rides: 'place' });

@@ -118,7 +118,8 @@ const LAST_BOSS = (stage) => `(() => {
   const all = sw.gfx.scene.children[0].children, i = all.findIndex((o) => o.isHemisphereLight);
   for (const o of all.slice(i + 1, i + 4)) o.visible = false; // its rocks and hulks
   const turn = new Q().setFromAxisAngle(up, 2.5 - Math.atan2(star[0], -star[2])), at = (p) => new V(...p).applyQuaternion(turn);
-  const boss = sim.spawnBoss(new V(), 'greatgate'), me = at([4000, 4000, 4000]), M = sw.gfx.camera.matrix.constructor;
+  const boss = sim.spawnBoss(new V(), 'greatgate'); boss.ai.rest = 1e9; // it attacks nobody
+  const me = at([4000, 4000, 4000]), M = sw.gfx.camera.matrix.constructor;
   sw.view.poseOf(sim.player).traverse((o) => o.layers.set(5)); // you, where the picture is taken from, not in it
   /** It held facing \`yaw\` about, rolled \`spin\`, you far off, \`seconds\` on in \`steps\` steps a second. */
   const hold = (yaw, spin, seconds, steps = 30) => {

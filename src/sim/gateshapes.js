@@ -8,19 +8,19 @@ export const FIRE = Object.freeze({
   /** One wall, let go at `go`: from `narrow` to `wide` across its half, over `opens` s, at `speed`; one slice of it, `open` to each side of its middle, is no fire, and turns. */
   wall: Object.freeze({ warns: 1.7, narrow: 520, wide: 830, hole: 20, opens: 0.62, speed: 427, from: 230, open: 0.33, turns: 0.3, ends: 9 }),
   /** Six arms from its rim, that turn with it: `root` to `root + long` from its middle, half as wide as `narrow` to `wide`, `high` of that thick, each bent back by `bend` radians for every 1,000 out. */
-  arms: Object.freeze({ warns: 1.5, opens: 1.6, root: 545, long: 1150, narrow: 80, wide: 290, high: 0.38, bend: 1.25, off: 0.62, ends: 5.4 }),
+  arms: Object.freeze({ warns: 1.4, opens: 1.6, root: 545, long: 1150, narrow: 80, wide: 290, high: 0.4, bend: 1.25, off: 0.62, ends: 5.4 }),
   /** A bell from its rim: the hem falls to `deep`, draws shut like an iris under whoever is in it, and comes up through them. */
   lid: Object.freeze({ warns: 1.2, falls: 3.3, closes: 0.9, rises: 1.1, r: 720, flares: 40, from: 100, deep: 800, ends: 6.5 }),
   /** A floor and a ceiling of bursts: the slot between them closes from `high` to `low` (half its height) and rolls. */
-  slot: Object.freeze({ warns: 1.1, lays: 0.7, half: 1150, high: 230, low: 62, shuts: 2.2, long: 2200, from: 150, ends: 4.6, rolls: 0.5, pace: 1.15 }),
+  slot: Object.freeze({ warns: 1.1, lays: 0.7, half: 1150, high: 230, low: 70, shuts: 2.4, long: 2200, from: 150, ends: 4.6, rolls: 0.5, pace: 1.15 }),
   /** Its own face ablaze, from `r` to `r + wide` from its middle, `ahead` of it, till it has gone by (its fire says when: `ends`). */
   face: Object.freeze({ warns: 1.6, r: 285, wide: 480, ahead: 235, deep: 110, ends: 9 }),
   /** What its three warships fire at each other: three rivers, `half` as wide and `tall` as deep, from `off` before one's bow to as near the next's. */
-  war: Object.freeze({ warns: 1.2, half: 34, tall: 120, off: 60, ends: 5.4 }),
+  war: Object.freeze({ warns: 1.2, half: 32, tall: 120, off: 60, ends: 5.4 }),
   /** Fire that stands out of the rim of the hole, `r` from its middle: none inside. */
-  hollow: Object.freeze({ warns: 1.9, r: 300, long: 2350, comes: 0.45, stands: 1.85, goes: 0.5, sways: 0 }),
+  hollow: Object.freeze({ warns: 2.1, r: 300, long: 2350, comes: 0.45, stands: 1.85, goes: 0.5, sways: 0 }),
   /** Fire out of the hole itself, in great rolls, `r` from its middle. Lit `sways` s after the hollow one, it sways as that one did. */
-  filled: Object.freeze({ warns: 4, r: 190, long: 2350, comes: 0.4, stands: 1.4, goes: 0.5, sways: 4 }),
+  filled: Object.freeze({ warns: 4, r: 190, long: 2350, comes: 0.4, stands: 1.4, goes: 0.5, sways: 4.2 }),
 });
 /** Seconds the whole of `kind` takes. */
 export const lasts = (kind) => { const f = FIRE[kind]; return f.ends ?? f.warns + f.comes + f.stands + f.goes; };
