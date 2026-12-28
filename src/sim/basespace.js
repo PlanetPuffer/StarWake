@@ -22,8 +22,8 @@ const RADIUS = 2000;                                                // the plane
 /** Where things are, the way down being the middle of the sector: `middle`, the planet's own. */
 export const OVER = Object.freeze({ middle: Object.freeze(OUT.clone().multiplyScalar(-(RADIUS * ATMOSPHERE_SHELL + 60)).toArray()), radius: RADIUS });
 const at = (up) => new Vector3(...OVER.middle).addScaledVector(OUT, RADIUS + up);
-/** Cairn on the ground below, and where a dropship is through: in the planet's air. */
-export const CAIRN = Object.freeze(at(4)), THROUGH = Object.freeze(at(120));
+/** Cairn below, so high over the planet's surface, and where a dropship is through: in the planet's air. */
+export const CAIRN_UP = 4, CAIRN = Object.freeze(at(CAIRN_UP)), THROUGH = Object.freeze(at(120));
 /** The base's giant stands out from Cairn that way, level: they come from within `spread` radians of it, so that its light is behind them. */
 const GIANT = (() => { const g = new Vector3(...fromBase([-0.16, 0.098, -0.98], OVER.middle)); return g.addScaledVector(OUT, -g.dot(OUT)).normalize(); })();
 const COMES = Object.freeze({ spread: 0.7, far: 1580, high: 0.24 }); // units out from the way down a dropship sets out, some 1,800 from the planet's air; and how steeply it comes down to it (radians)
@@ -43,6 +43,8 @@ const FIRST = 16, FLIERS_FIRST = 4; // s: the first dropships after you arrive, 
 /** What a shot of the base's ships does to a dropship of theirs up here, and to the cruiser, of a wingman's of its level. */
 export const SHIP_ON_DROPSHIP = 18;
 export const SHIP_ON_CRUISER = 14;
+/** …and to a raider: more than on the ground, where the flak brings down what they have hurt. By their own guns alone its shield grows back faster than they shoot it off, and a fight with one left never ends. */
+export const SHIP_ON_RAIDER = 3;
 /** The cruiser: it comes at `at` s, holds `off` from the way down, `round` radians to a side of their way and `high` over level, having come in from `from` further out at `pace` u/s; its first shot `first` s after it is here, and how many shots fell the tower. */
 export const CRUISER = Object.freeze({ at: 60, off: 900, round: 0.75, high: 0.42, from: 620, pace: 24, first: 30, shots: 8, worth: 2, hull: Object.freeze({ assault: 0.7, siege: 1.1 }) });
 const BEACON_AT = 0.5;
@@ -52,6 +54,13 @@ const _way = new Vector3(), _at = new Vector3(), _q = new Quaternion(), _m = new
 export function overCairn(plan) {
   const home = homePlan(plan, OVER.middle, OVER.radius), mid = new Vector3(...OVER.middle);
   return { ...home, descent: 0, clouds: [], fog: null, wrecks: [], satellites: [], asteroids: plan.asteroids.filter(({ pos, radius }) => _at.fromArray(pos).length() - radius > ROCKS && _at.distanceTo(mid) - radius > OVER.radius * ATMOSPHERE_SHELL + 120) };
+}
+
+/** `sim`, its fight over Cairn, with the sun drawn where it stands at `hour`; nothing its steps read is moved. */
+export function underHour(sim, hour) {
+  const { star } = sim.plan;
+  sim.plan = { ...sim.plan, star: { ...star, pos: homePlan(sim.plan, OVER.middle, OVER.radius, hour).star.pos } };
+  return sim;
 }
 
 /** Which way they come from, for the attack from `seed`: a level way out from Cairn. */
@@ -68,7 +77,7 @@ export function spaceStart(seed) {
  */
 export function createBaseSpace(world, { seed, sector, by, base, size = 'assault', posts: goes = null, quiet = false }) {
   const { sim, emit } = world, rng = createRng(seed).fork('base space'), broken = [], landings = [], as = SIZES[size], pace = SPACE_PACE[size];
-  const way = sideOf(seed), across = new Vector3().crossVectors(OUT, way), total = drops(sector, size), list = wavesOf(sector, size), force = forceAt(sector, size);
+  const way = sideOf(seed), across = new Vector3().crossVectors(OUT, way), total = drops(sector, size, true), list = wavesOf(sector, size, true), force = forceAt(sector, size);
   const mix = roleMix(sector, null, 1, { [by]: 1 }), due = as.light ? 0 : CRUISER.worth, breaking = rng.fork('what breaks');
   const ships = createShipsUp(world, { rng: rng.fork('base ships'), base, broken, out: OUT, home: CAIRN, over: at(330), way });
   let over = null, falling = 0, hits = 0, cruiser = null, called = false;
@@ -174,7 +183,7 @@ export function createBaseSpace(world, { seed, sector, by, base, size = 'assault
     get down() { return over === 'fell' ? 1 - falling / FALLING : 0; },
     holds: (ship) => ship.ofBase,
     mark(ship) { ship.spottedAt = sim.time; },
-    takes: (ship, source) => (!ships.has(source) ? 1 : ship.ofLanding ? SHIP_ON_DROPSHIP : ship === cruiser || ship.mount?.host === cruiser ? SHIP_ON_CRUISER : 1),
+    takes: (ship, source) => (!ships.has(source) ? 1 : ship.ofLanding ? SHIP_ON_DROPSHIP : ship === cruiser || ship.mount?.host === cruiser ? SHIP_ON_CRUISER : SHIP_ON_RAIDER),
     /** The share of what the attack pays for its force that destroying `ship` pays: a dropship's, or a part of the cruiser's that counts. */
     worth(ship) {
       if (landings.some((k) => k.ship === ship && !k.lost)) return 1 / (total + due);

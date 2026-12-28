@@ -8,7 +8,7 @@ import { UP_MOST, beaconSpec, onLine, ownSpec, STRIP_HOST } from './baseships.js
 import { REPAIR_TIME, RETREAT_AT } from './capitalraid.js';
 
 const FIRST = 5;                // s after you arrive that the first of them rise
-const RISE = Object.freeze({ takes: 9, alone: 6, speed: 95, off: 85, apart: 34 }); // s the group takes up to you and past, and one alone to over the way down; how fast they are then; how far to a side of you they pass, and from each other
+const RISE = Object.freeze({ takes: 9, alone: 6, speed: 95, ahead: 150, off: 20, apart: 24 }); // s the group takes up to you, and one alone to over the way down; how fast they are then; how far ahead of you they come up, how far to a side of your nose the nearest are, and how far from each other
 const NEXT = 1.5;               // s between two that come up alone
 const DIVE = Object.freeze({ takes: 4, from: 90 }); // s from over the way down till the planet's air has it; how near it comes to that by itself
 const BEAT = Object.freeze({ out: [160, 420], high: [60, 260], there: 70 }); // with nobody to fight they circle the way down so far out and so high over it
@@ -25,7 +25,7 @@ const UP = new Vector3(0, 1, 0);
 export function createShipsUp({ sim, emit, ship }, { rng, base, broken, out, home, over, way }) {
   const ships = [], ids = new Set(), side = new Vector3().crossVectors(out, way), _at = new Vector3(), _way = new Vector3(), _q = new Quaternion(), _m = new Matrix4();
   // One of the base's own: `at` 'waits', 'rises', 'up', 'home' (making for the way down), 'dives', 'mends', 'bay' (shot down, a new hull coming) or 'gone'.
-  const own = onLine(base).map((o) => ({ ...o, at: 'waits', left: 0, again: false, w: null, t: 0, takes: 0, from: new Vector3(), out: new Vector3(), to: new Vector3(), on: new Vector3() }));
+  const own = onLine(base).map((o) => ({ ...o, at: 'waits', left: 0, again: false, w: null, t: 0, takes: 0, from: new Vector3(), out: new Vector3(), to: new Vector3(), on: new Vector3(), joins: false, by: new Vector3() })); // (`joins`: on its way up to you, wherever you are, to `by` from you)
   const turn = [...own];
   const guards = Object.freeze({ at: over, r: GUARD });
   let wait = FIRST, first = true;
@@ -42,16 +42,16 @@ export function createShipsUp({ sim, emit, ship }, { rng, base, broken, out, hom
     ships.push(w);
     return w;
   }
-  /** `o` leaves the ground, `n`th of the group that passes you, or alone (null) up over the way down. */
+  /** `o` leaves the ground, `n`th of the group that comes up into your view, or alone (null) up over the way down. */
   function send(o, n) {
-    const p = sim.player.flight.position, row = n === null ? 0 : n - 3.5;
+    const { quaternion: q } = sim.player.flight, row = n === null ? 0 : n - 3.5;
     o.from.copy(home).addScaledVector(side, row * 9).addScaledVector(way, n === null ? 0 : -(n % 2) * 14);
     o.out.copy(out).multiplyScalar(RISE.speed * 0.4);
     if (n === null) o.to.copy(over).addScaledVector(side, rng.range(-60, 60));
-    else o.to.copy(p).addScaledVector(side, Math.sign(row) * RISE.off + row * RISE.apart).addScaledVector(out, 18 + 10 * (n % 3)).addScaledVector(way, 60 - 24 * (n % 2));
-    o.on.copy(way).multiplyScalar(RISE.speed);
+    else o.by.set(Math.sign(row) * RISE.off + row * RISE.apart, 6 + 11 * (n % 3), 28 * (n % 2) - RISE.ahead).applyQuaternion(q);
+    o.on.copy(n === null ? way : _at.set(0, 0, -1).applyQuaternion(q)).multiplyScalar(RISE.speed);
     o.w = enrol(ship(ownSpec(o), o.from, _at.copy(o.from).add(out), true), o.n);
-    Object.assign(o, { at: 'rises', t: 0, takes: n === null ? RISE.alone : RISE.takes });
+    Object.assign(o, { at: 'rises', t: 0, takes: n === null ? RISE.alone : RISE.takes, joins: n !== null });
     o.w.taxi = o;
   }
   /** `o` was shot down: a new hull from the Medical bay in a while, once, else it is broken. */
@@ -81,6 +81,7 @@ export function createShipsUp({ sim, emit, ship }, { rng, base, broken, out, hom
     lead(w, dt) {
       const o = w.taxi, { flight: f } = w;
       o.t = Math.min(o.takes, o.t + dt);
+      if (o.at === 'rises' && o.joins) o.to.copy(sim.player.flight.position).add(o.by);
       const s = o.t / o.takes, T = o.takes, a = 2 * s ** 3 - 3 * s * s + 1, b = (s ** 3 - 2 * s * s + s) * T, c = 3 * s * s - 2 * s ** 3, d = (s ** 3 - s * s) * T;
       _at.copy(o.from).multiplyScalar(a).addScaledVector(o.out, b).addScaledVector(o.to, c).addScaledVector(o.on, d);
       f.velocity.copy(_at).sub(f.position).divideScalar(dt);

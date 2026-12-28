@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { breaks, forceAt, guardOf } from '../src/sim/baseattack.js';
+import { breaks, drops, forceAt, guardOf } from '../src/sim/baseattack.js';
 import { onDuty, thingAt } from '../src/sim/base.js';
 import { CAIRN, CRUISER, OVER, THROUGH } from '../src/sim/basespace.js';
 import { GUARD } from '../src/sim/baseshipsup.js';
@@ -30,8 +30,24 @@ test('up to eight of the base\'s ships rise from the planet five seconds after y
   assert.ok(fight.ships.ships.every((w) => w.flight.position.distanceTo(CAIRN) < 120), 'off the ground below');
   const near = new Map();
   go(10, () => { for (const w of fight.ships.ships) near.set(w, Math.min(near.get(w) ?? Infinity, w.flight.position.distanceTo(sim.player.flight.position))); });
-  assert.ok([...near.values()].every((d) => d < 420 && d > 20), `${[...near.values()].map(Math.round)}`);
+  assert.ok([...near.values()].every((d) => d < 260 && d > 20), `${[...near.values()].map(Math.round)}`);
   assert.ok(fight.ships.own.filter((o) => o.at === 'up').length === 8, 'and fly by themselves from there');
+});
+
+test('they come up into your view wherever you have flown meanwhile, before you and to both sides', () => {
+  const { sim, fight, go } = over({ quiet: true }), nose = new Vector3(), at = new Vector3();
+  let left = 0, right = 0, seen = 0;
+  go(5 + 9, () => {
+    for (const w of fight.ships.ships) {
+      at.copy(w.flight.position).sub(sim.player.flight.position);
+      nose.set(0, 0, -1).applyQuaternion(sim.player.flight.quaternion);
+      if (sim.time < 12 || at.length() > 260 || at.angleTo(nose) > 0.7) continue;
+      seen++;
+      if (at.applyQuaternion(sim.player.flight.quaternion.clone().invert()).x < 0) left++;
+      else right++;
+    }
+  });
+  assert.ok(seen > 400 && left > 100 && right > 100, `${seen} ${left} ${right}`);
 });
 
 test('one that falls is followed by the next that waits, one badly hurt dives home and comes up again mended, and none is lost on the planet', () => {
@@ -68,14 +84,15 @@ test('never more than eight fly at once, and all sixteen have their turn', () =>
 test('a dropship that gets down breaks one thing, never the tower, and one shot down none', () => {
   const { sim, fight, go, of } = over({ sector: 5, size: 'raid', seed: 3, base: BASES.start });
   let shot = null;
-  go(70, () => {
+  go(85, () => {
     for (const e of sim.enemies) if (!e.friendly && !e.ofLanding) e.alive = false;
     shot ??= fight.landings[0]?.ship ?? null;
     if (shot?.alive && fight.landings[0].gone > 300) shot.alive = false;
   });
-  assert.equal(of('dropshipPast').length, 1);
-  assert.equal(fight.broken.length, 1);
-  assert.equal(of('baseBroken').length, 1);
+  const past = drops(5, 'raid', true) - 1;
+  assert.equal(of('dropshipPast').length, past);
+  assert.equal(fight.broken.length, past);
+  assert.equal(of('baseBroken').length, past);
   assert.equal(fight.towerShare(), 1);
   assert.equal(fight.over, 'won');
   assert.ok(sim.gate, 'and the gate opens');
@@ -126,6 +143,14 @@ test('the base\'s ships leave a dropship far out to you, and meet it nearer the 
   });
   assert.ok(met.length > 100 && Math.max(...met) <= GUARD + 400, `${met.length}, ${Math.round(Math.max(...met))}`);
   assert.ok(fight.landings.some((k) => k.from.distanceTo(THROUGH) > 2 * GUARD), 'they come from far beyond it');
+});
+
+test('the last raider is shot down by two of the base\'s ships alone: its shield does not grow back faster than they shoot it off', () => {
+  const { sim, fight, go } = over({ quiet: true, sector: 12, base: usualAt(8), by: 'hegemony', side: null, invincible: true }), aside = new Vector3(...OVER.middle).normalize().multiplyScalar(-700);
+  go(16);
+  const [saw] = sim.spawnGroup('buzzsaw', new Vector3(200, 200, 0), 1, undefined, undefined, { side: 'hegemony' });
+  go(200, () => { sim.player.flight.position.copy(aside); });
+  assert.ok(fight.ships.ships.length === 2 && !saw.alive, `${Math.round(saw.dmg.hull)} and ${Math.round(saw.dmg.shield)} left`);
 });
 
 test('a raid brings no cruiser', () => {

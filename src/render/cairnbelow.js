@@ -1,167 +1,218 @@
-// Cairn from space, in an attack fought over it (sim/basespace.js): its plateau far below with the wall, the town, the strip and the tower, its
-// lights; a plume of smoke for each thing broken; the flash and the ring in the clouds where a cruiser's shot comes down; and the light a
-// Vigil burns down at it. Six draws at most, all made ready ahead: nothing is built in the fight.
+// Cairn from space, in an attack fought over it (sim/basespace.js): the land and the city far below (cairnground.js), and what is done to them. A
+// cruiser's shot that lands is a flash and a ring out through the cloud; a dropship that gets past burns down through the air to its own small
+// blast; each breaks one thing, and from there a column of smoke stands for the rest of the fight, a fire at its foot, till at eight the place
+// is plainly burning. And the light a Vigil gathers in the lens under its keel, and burns down. All of it is made ready ahead: nothing is
+// built in the fight.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRng } from '../core/rng.js';
 import { CAIRN_WAY } from '../gen/homesystem.js';
+import { CAIRN_UP, OVER } from '../sim/basespace.js';
+import { TOP, createCairnGround } from './cairnground.js';
 
-const WIDE = 46, HIGH = 7;          // units: its plateau, seen from some 700 off, and how high that stands
-const PLUMES = 12, PUFFS = 9;       // plumes at most, and puffs in each
-const STRIKE = 2.4;                 // s a strike's ring goes out over
-const MARKS = 3;                    // strikes seen at once
-const PAINT = { land: 0x6f7a4a, cliff: 0x6d5a48, town: 0xd9cfbe, wall: 0xf3e9da, roof: 0xc98a5e, tower: 0xfff3e0, strip: 0x3b4046 };
+const PLUMES = 14, PUFFS = 16;      // columns at most, and puffs in each
+const RISES = 0.075;                // of its way up a puff goes in a second
+const STRIKE = 2.6, FLASH = 1.1;    // s a strike's ring goes out over, and its flash lasts
+const MARKS = 4;                    // strikes, and dropships on their way down, seen at once
+const DOWN = 3.2;                   // s a dropship that got past takes to the ground
+const ABLAZE = 8;                   // things broken, for the whole place to burn
 
-/** `geometry` in one colour. */
-function painted(geometry, hex) {
-  const c = new THREE.Color(hex), n = geometry.attributes.position.count, colors = new Float32Array(3 * n);
-  for (let i = 0; i < n; i++) c.toArray(colors, 3 * i);
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geometry.deleteAttribute('uv');
-  return geometry.index ? geometry.toNonIndexed() : geometry;
-}
-const box = (x, z, w, h, d, hex, turn = 0, up = HIGH) => painted(new THREE.BoxGeometry(w, h, d).rotateY(turn).translate(x, up + h / 2, z), hex);
-
-/** The town on its plateau, one mesh, up along +Y. */
-function townGeometry(r) {
-  const parts = [
-    painted(new THREE.CylinderGeometry(WIDE, WIDE * 1.25, HIGH, 22, 1).translate(0, HIGH / 2, 0), PAINT.cliff), painted(new THREE.CylinderGeometry(WIDE * 0.98, WIDE * 0.98, 0.6, 22).translate(0, HIGH, 0), PAINT.land),
-    painted(new THREE.CylinderGeometry(27, 27, 0.5, 26).translate(0, HIGH + 0.5, 0), PAINT.town), painted(new THREE.TorusGeometry(27.5, 1.1, 5, 34).rotateX(Math.PI / 2).translate(0, HIGH + 1, 0), PAINT.wall),
-    box(34, 22, 46, 0.6, 5, PAINT.strip, -0.2), painted(new THREE.CylinderGeometry(0.9, 2.4, 17, 8).translate(0, HIGH + 8.5, 0), PAINT.tower), painted(new THREE.CylinderGeometry(3, 1.4, 2.2, 10).translate(0, HIGH + 15, 0), PAINT.tower),
-  ];
-  for (let i = 0; i < 64; i++) {
-    const a = r.range(0, 2 * Math.PI), d = r.range(6, 25), h = r.range(1.2, 4.2) * (1.3 - d / 30);
-    parts.push(box(Math.cos(a) * d, Math.sin(a) * d, r.range(1.6, 3.4), Math.max(0.8, h), r.range(1.6, 3.4), r.chance(0.35) ? PAINT.roof : PAINT.town, a));
-  }
-  return mergeGeometries(parts);
-}
-
-const smokeVertex = `
-  attribute vec3 iAt; attribute vec3 iLook; // where its plume stands; its age's start (0 to 1), its seed, how strong it burns
-  uniform float uTime; varying vec2 vUv; varying vec3 vLook;
-  void main() {
-    float age = fract(uTime * 0.11 + iLook.x), s = iLook.y * 6.28;
-    vec3 p = iAt + vec3(age * age * 26.0 + sin(s + age * 5.0) * 2.0 * age, age * 40.0, cos(s) * 5.0 * age);
-    vec4 at = modelViewMatrix * vec4(p, 1.0);
-    at.xy += position.xy * mix(3.0, 15.0, sqrt(age)) * step(0.01, iLook.z);
-    vUv = position.xy; vLook = vec3(age, iLook.y, iLook.z);
-    gl_Position = projectionMatrix * at;
-  }`;
-const smokeFragment = `
-  varying vec2 vUv; varying vec3 vLook;
-  void main() {
-    float d = length(vUv), soft = smoothstep(1.0, 0.15, d + 0.18 * sin(vUv.x * 7.0 + vLook.y * 40.0) * sin(vUv.y * 6.0));
-    float hot = smoothstep(0.22, 0.0, vLook.x);
-    vec3 c = mix(vec3(0.10, 0.09, 0.09), vec3(2.6, 0.9, 0.22), hot);
-    gl_FragColor = vec4(c, soft * mix(0.62, 0.95, hot) * smoothstep(1.0, 0.45, vLook.x));
-  }`;
+const smokeVertex = /* glsl */ `
+attribute vec3 iAt; attribute vec3 iLook; attribute float iBorn; // where its column stands; where in its rise it starts (0 to 1), its seed, how large; when the column began
+uniform float uTime; varying vec2 vUv; varying vec3 vLook;
+void main() {
+  float up = uTime * ${RISES} + iLook.x, age = fract(up), s = iLook.y * 6.28, there = step(age / ${RISES}, uTime - iBorn);
+  vec3 p = iAt + vec3(age * age * 44.0 + sin(s + age * 5.0) * 2.5 * age, pow(age, 0.8) * 78.0 * iLook.z, cos(s) * 6.0 * age);
+  vec4 at = modelViewMatrix * vec4(p, 1.0);
+  at.xy += position.xy * mix(3.0, 17.0, pow(age, 0.6)) * iLook.z * there;
+  vUv = position.xy; vLook = vec3(age, iLook.y, iLook.z);
+  gl_Position = projectionMatrix * at;
+}`;
+const smokeFragment = /* glsl */ `
+uniform float uDay; varying vec2 vUv; varying vec3 vLook;
+void main() {
+  float a = vLook.y * 40.0, d = length(vUv) + 0.16 * sin(vUv.x * 6.0 + a) * sin(vUv.y * 5.0 - a) + 0.07 * sin(vUv.x * 13.0 - a);
+  float soft = smoothstep(1.0, 0.25, d), hot = smoothstep(0.13, 0.0, vLook.x);
+  vec3 smoke = mix(vec3(0.045, 0.04, 0.04), vec3(0.15, 0.14, 0.14), smoothstep(0.1, 0.9, vLook.x)) * (0.3 + 0.7 * uDay) * (1.0 + 0.5 * vUv.y);
+  gl_FragColor = vec4(mix(smoke, vec3(3.4, 1.05, 0.2), hot), soft * mix(0.82, 0.95, hot) * smoothstep(1.0, 0.55, vLook.x));
+}`;
 const ringVertex = 'varying vec2 vUv; void main() { vUv = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
-const ringFragment = `
-  uniform float uT; uniform vec3 uColor; varying vec2 vUv;
-  void main() {
-    float d = length(vUv), out_ = pow(uT, 0.55), ring = smoothstep(0.10, 0.0, abs(d - out_ * 0.92)) * (1.0 - uT);
-    float core = exp(-d * d * mix(20.0, 90.0, uT)) * pow(1.0 - uT, 2.0) * 3.0;
-    gl_FragColor = vec4(uColor * (ring * 1.3 + core), 1.0);
-  }`;
+const ringFragment = /* glsl */ `
+uniform float uT; uniform vec3 uColor; varying vec2 vUv;
+void main() {
+  float d = length(vUv), ring = smoothstep(0.10, 0.0, abs(d - pow(uT, 0.55) * 0.92)) * (1.0 - uT);
+  gl_FragColor = vec4(uColor * ring * 1.3, 1.0);
+}`;
+/** A light that always faces you, uWide units across from its middle; `burst`: how it is spread, of the point v (-1 to 1) and the time. */
+const facing = (burst) => ({
+  vertexShader: 'uniform float uWide; varying vec2 v; void main() { v = position.xy; vec4 at = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); at.xy += position.xy * uWide; gl_Position = projectionMatrix * at; }',
+  fragmentShader: `uniform vec3 uColor; uniform float uT; uniform float uTime; varying vec2 v;\nvoid main() { float d = length(v), a = atan(v.y, v.x), k = 0.0; ${burst} gl_FragColor = vec4(uColor * k * smoothstep(1.0, 0.7, d), 1.0); }`,
+});
+const FLARE = facing('k = (exp(-d * d * 26.0) * 5.0 + exp(-d * 5.0) * 0.9) * pow(1.0 - uT, 1.6);'); // uT: how far it has gone out
+const BLAZE = facing('k = exp(-d * d * 5.0) * uT * (0.85 + 0.15 * sin(uTime * 9.0) * sin(uTime * 5.3));'); // uT: how much of the place burns
+const GATHERS = facing(/* glsl */ `// uT: how much of its light it has: rays that run in to the lens, and the lens itself
+  float run = fract(d * 1.3 + uTime * 1.4 + 0.37 * floor(a * 3.8197)), ray = pow(abs(sin(a * 12.0)), 10.0) * smoothstep(0.55, 1.0, run) * smoothstep(0.05, 0.3, d);
+  k = ray * 0.9 * uT + exp(-d * d * mix(160.0, 26.0, uT)) * (0.8 + 3.0 * uT) + exp(-d * 6.0) * 0.45 * uT;`);
 
 /** Cairn below, under `root`, for `sim`'s fight over it; its blasts through `effects`. `handle(ev)` its events, `sync(dt, time)` each frame. */
 export function createCairnBelow(sim, root, effects) {
-  const fight = sim.baseFight, r = createRng(7).fork('cairn below'), up = new THREE.Vector3(...CAIRN_WAY).negate();
-  const group = new THREE.Group();
+  const fight = sim.baseFight, r = createRng(7).fork('cairn below'), up = new THREE.Vector3(...CAIRN_WAY).negate(), middle = new THREE.Vector3(...OVER.middle);
+  const sun = new THREE.Vector3(...sim.plan.star.pos).sub(middle).normalize(), day = THREE.MathUtils.smoothstep(up.dot(sun), -0.15, 0.6);
+  const group = new THREE.Group(), UP = new THREE.Vector3(0, 1, 0), _way = new THREE.Vector3();
   group.name = 'cairn below';
-  group.position.copy(fight.town.flight.position).addScaledVector(up, -HIGH);
-  group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), up);
+  group.position.copy(fight.town.flight.position).addScaledVector(up, -CAIRN_UP);
+  group.quaternion.setFromUnitVectors(UP, up);
   root.add(group);
-  const town = new THREE.Mesh(townGeometry(r), new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, emissive: 0x2a2118 }));
-  // Its lights: windows, the wall's lamps, the strip's, the tower's top.
-  const lamps = [], tints = [], lamp = (x, y, z, hex) => { lamps.push(x, y, z); tints.push(...new THREE.Color(hex).toArray()); };
-  for (let i = 0; i < 90; i++) { const a = r.range(0, 2 * Math.PI), d = r.range(4, 25); lamp(Math.cos(a) * d, HIGH + r.range(1.5, 4), Math.sin(a) * d, r.chance(0.7) ? 0xffc27a : 0xbfe0ff); }
-  for (let i = 0; i < 28; i++) lamp(Math.cos(i * 0.2244) * 27.5, HIGH + 2.6, Math.sin(i * 0.2244) * 27.5, 0xffe2b0);
-  for (let i = 0; i < 12; i++) lamp(13 + i * 3.8, HIGH + 1, 17.6 + i * 0.77, 0x8fd0ff);
-  for (let i = 0; i < 6; i++) lamp(0, HIGH + 16.5, 0, 0xfff0d0);
-  const points = new THREE.BufferGeometry();
-  points.setAttribute('position', new THREE.Float32BufferAttribute(lamps, 3));
-  points.setAttribute('color', new THREE.Float32BufferAttribute(tints, 3));
-  const lights = new THREE.Points(points, new THREE.PointsMaterial({ size: 2.6, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  group.updateMatrixWorld(true);
+  const ground = createCairnGround(group, { up, sun, radius: OVER.radius, r });
 
-  const quad = new THREE.InstancedBufferGeometry();
-  quad.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
-  quad.setIndex([0, 1, 2, 0, 2, 3]);
-  const iAt = new THREE.InstancedBufferAttribute(new Float32Array(PLUMES * PUFFS * 3), 3), iLook = new THREE.InstancedBufferAttribute(new Float32Array(PLUMES * PUFFS * 3), 3);
+  const quad = new THREE.InstancedBufferGeometry(), face = new THREE.PlaneGeometry(2, 2), many = PLUMES * PUFFS;
+  quad.setAttribute('position', face.attributes.position);
+  quad.setIndex(face.index);
+  const iAt = new THREE.InstancedBufferAttribute(new Float32Array(many * 3), 3), iLook = new THREE.InstancedBufferAttribute(new Float32Array(many * 3), 3), iBorn = new THREE.InstancedBufferAttribute(new Float32Array(many), 1);
   quad.setAttribute('iAt', iAt);
   quad.setAttribute('iLook', iLook);
-  for (let p = 0; p < PLUMES; p++) {
-    const a = r.range(0, 2 * Math.PI), d = r.range(5, 28);
+  quad.setAttribute('iBorn', iBorn);
+  const feet = Array.from({ length: PLUMES }, (_, p) => { // round the city by the golden angle, so that each stands apart from the last
+    const a = 0.7 + p * 2.39996, d = 13 + 17 * ((p * 0.618) % 1);
+    return new THREE.Vector3(Math.cos(a) * d, TOP + 2, Math.sin(a) * d);
+  });
+  feet.forEach((at, p) => {
+    const large = r.range(0.85, 1.15);
     for (let k = 0; k < PUFFS; k++) {
-      iAt.setXYZ(p * PUFFS + k, Math.cos(a) * d + r.range(-1, 1), HIGH + 1, Math.sin(a) * d + r.range(-1, 1));
-      iLook.setXYZ(p * PUFFS + k, k / PUFFS + r.range(0, 0.06), r.next(), 1);
+      iAt.setXYZ(p * PUFFS + k, at.x + r.range(-1, 1), at.y, at.z + r.range(-1, 1));
+      iLook.setXYZ(p * PUFFS + k, k / PUFFS + r.range(0, 0.04), r.next(), large);
     }
-  }
+  });
   quad.instanceCount = 0;
-  const smoke = new THREE.Mesh(quad, new THREE.ShaderMaterial({ uniforms: { uTime: { value: 0 } }, vertexShader: smokeVertex, fragmentShader: smokeFragment, transparent: true, depthWrite: false }));
+  const time = { value: 0 };
+  const smoke = new THREE.Mesh(quad, new THREE.ShaderMaterial({ uniforms: { uTime: time, uDay: { value: day } }, vertexShader: smokeVertex, fragmentShader: smokeFragment, transparent: true, depthWrite: false }));
   smoke.frustumCulled = false;
 
-  const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
-  const rings = Array.from({ length: MARKS }, () => {
-    const m = new THREE.Mesh(flat, new THREE.ShaderMaterial({ uniforms: { uT: { value: 1 }, uColor: { value: new THREE.Color() } }, vertexShader: ringVertex, fragmentShader: ringFragment, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const light = (shaders, uniforms) => new THREE.ShaderMaterial({ ...shaders, uniforms: { uT: { value: 1 }, uTime: time, uColor: { value: new THREE.Color() }, ...uniforms }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const flare = (shaders, wide, hex, parent) => {
+    const m = new THREE.Mesh(face, light(shaders, { uWide: { value: wide } }));
+    m.material.uniforms.uColor.value.setHex(hex);
+    m.frustumCulled = false;
     m.visible = false;
-    m.position.y = HIGH + 14;
+    parent.add(m);
     return m;
+  };
+  const flat = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
+  const strikes = Array.from({ length: MARKS }, () => {
+    const ring = new THREE.Mesh(flat, light({ vertexShader: ringVertex, fragmentShader: ringFragment }));
+    ring.visible = false;
+    group.add(ring);
+    return { ring, flash: flare(FLARE, 1, 0, group), t: Infinity };
   });
-  group.add(town, lights, smoke, ...rings);
+  const blaze = flare(BLAZE, 74, 0xff7a28, group);
+  blaze.position.y = TOP + 10;
+
+  // A dropship on its way down: a head of fire, and its tail, drawn from the head back.
+  const tail = new THREE.ConeGeometry(1, 1, 10, 1, true).translate(0, 0.5, 0), fades = new Float32Array(3 * tail.attributes.position.count);
+  for (let i = 0; i < tail.attributes.position.count; i++) if (tail.attributes.position.getY(i) < 0.5) fades.set([1.6, 0.62, 0.2], 3 * i);
+  tail.setAttribute('color', new THREE.BufferAttribute(fades, 3));
+  const burning = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const falls = Array.from({ length: MARKS }, () => {
+    const m = new THREE.Mesh(tail, burning), head = flare(FLARE, 11, 0xffa860, group);
+    m.visible = false;
+    m.frustumCulled = false;
+    head.material.uniforms.uT.value = 0.35;
+    group.add(m);
+    return { m, head, t: Infinity, from: new THREE.Vector3(), to: new THREE.Vector3() };
+  });
 
   // The Vigil's light: gathering in its lens, then down at Cairn.
   const tube = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true).translate(0, 0.5, 0);
   const beam = new THREE.Mesh(tube, new THREE.MeshBasicMaterial({ color: 0xbfeaff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-  const glow = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), new THREE.MeshBasicMaterial({ color: 0x9fdcff, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false }));
-  beam.visible = glow.visible = false;
+  const glow = flare(GATHERS, 58, 0x9fdcff, root);
+  beam.visible = false;
   beam.frustumCulled = false;
-  root.add(beam, glow);
-  const _way = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
-  let next = 0;
+  root.add(beam);
+  let next = 0, fell = 0, plumes = 0;
 
-  /** A blast on Cairn: its ring goes `wide` out over the clouds, in `hex`. */
-  function strike(wide, hex) {
-    const m = rings[next++ % MARKS];
-    m.material.uniforms.uT.value = 0;
-    m.material.uniforms.uColor.value.setHex(hex);
-    m.scale.setScalar(wide);
-    m.visible = true;
+  /** A blast at `at` on Cairn: its flash `bright` units across, its ring `wide` out over the cloud, in `hex`. */
+  function strike(at, bright, wide, hex) {
+    const s = strikes[next++ % MARKS];
+    s.t = 0;
+    s.ring.material.uniforms.uColor.value.setHex(hex);
+    s.flash.material.uniforms.uColor.value.setHex(hex);
+    s.flash.material.uniforms.uWide.value = bright;
+    s.flash.position.copy(at).setY(at.y + 6);
+    s.ring.position.set(at.x, TOP + 12, at.z);
+    s.ring.scale.setScalar(wide);
   }
+  /** Where the column of what broke last stands. */
+  const footOfLast = () => feet[Math.max(0, fight.broken.length - 1) % PLUMES];
 
   return {
     group,
+    /** The columns of smoke that stand. */
+    get plumes() { return plumes; },
     handle(ev) {
       if (ev.type === 'baseStruck') {
-        strike(170, ev.design === 'vigil' ? 0xa8dcff : 0xffb070);
+        strike(footOfLast(), 105, 175, ev.design === 'vigil' ? 0xa8dcff : 0xffb070);
         effects.explosion(ev.pos, 9);
-      } else if (ev.type === 'dropshipPast') strike(70, 0xffa050);
-      else if (ev.type === 'towerDown') {
-        strike(320, 0xffc890);
+      } else if (ev.type === 'dropshipPast') {
+        const f = falls[fell++ % MARKS];
+        f.t = 0;
+        group.worldToLocal(f.from.copy(ev.pos));
+        f.to.copy(footOfLast());
+      } else if (ev.type === 'towerDown') {
+        strike(feet[0], 190, 330, 0xffc890);
         effects.explosion(ev.pos, 14);
       }
     },
-    sync(dt, time) {
-      smoke.material.uniforms.uTime.value = time;
-      quad.instanceCount = Math.min(PLUMES, fight.broken.length) * PUFFS;
-      smoke.visible = quad.instanceCount > 0;
-      for (const m of rings) if (m.visible && (m.material.uniforms.uT.value += dt / STRIKE) >= 1) m.visible = false;
-      const c = fight.cruiser, v = c?.volley?.burns ? c.volley : null, shell = v?.shells[0];
+    sync(dt, now) {
+      time.value = now;
+      ground.sync(now);
+      let falling = 0;
+      for (const f of falls) {
+        const on = f.t < DOWN;
+        f.m.visible = f.head.visible = on;
+        if (!on) continue;
+        f.t += dt;
+        if (f.t >= DOWN) {
+          strike(f.to, 46, 74, 0xffa050);
+          continue;
+        }
+        falling++;
+        const s = f.t / DOWN;
+        f.head.position.copy(f.from).lerp(f.to, s * (0.6 + 0.4 * s));
+        f.m.position.copy(f.head.position);
+        _way.copy(f.from).sub(f.to).normalize();
+        f.m.quaternion.setFromUnitVectors(UP, _way);
+        f.m.scale.set(2.2, Math.min(58, 6 + 90 * s), 2.2);
+      }
+      const stand = Math.min(PLUMES, fight.broken.length - falling);
+      for (; plumes < stand; plumes++) {
+        for (let k = 0; k < PUFFS; k++) iBorn.setX(plumes * PUFFS + k, now);
+        iBorn.needsUpdate = true;
+      }
+      quad.instanceCount = plumes * PUFFS;
+      smoke.visible = blaze.visible = plumes > 0;
+      blaze.material.uniforms.uT.value = 0.5 * Math.min(1, plumes / ABLAZE) ** 2;
+      for (const s of strikes) {
+        s.t += dt;
+        s.ring.visible = s.t < STRIKE;
+        s.flash.visible = s.t < FLASH;
+        s.ring.material.uniforms.uT.value = s.t / STRIKE;
+        s.flash.material.uniforms.uT.value = Math.min(1, s.t / FLASH);
+      }
+      const v = fight.cruiser?.volley?.burns ? fight.cruiser.volley : null, shell = v?.shells[0];
       glow.visible = Boolean(v) && shell.state !== 'done';
       beam.visible = glow.visible && shell.state === 'away';
       if (!glow.visible) return;
       glow.position.copy(shell.from);
-      glow.scale.setScalar(beam.visible ? 9 : 2 + 7 * Math.min(1, v.t / shell.at) + 0.8 * Math.sin(time * 30));
+      glow.material.uniforms.uT.value = beam.visible ? 1 : Math.min(1, v.t / shell.at);
       if (!beam.visible) return;
       _way.copy(shell.to).sub(shell.from);
       beam.position.copy(shell.from);
-      beam.scale.set(2.6 + 0.5 * Math.sin(time * 40), _way.length(), 2.6 + 0.5 * Math.sin(time * 40));
+      beam.scale.set(2.6 + 0.5 * Math.sin(now * 40), _way.length(), 2.6 + 0.5 * Math.sin(now * 40));
       beam.quaternion.setFromUnitVectors(UP, _way.normalize());
     },
     dispose() {
       root.remove(group, beam, glow);
-      group.traverse((o) => { o.geometry?.dispose(); o.material?.dispose(); });
-      for (const m of [beam, glow]) { m.geometry.dispose(); m.material.dispose(); }
+      for (const o of [group, beam, glow]) o.traverse((m) => { m.geometry?.dispose(); m.material?.dispose(); });
     },
   };
 }

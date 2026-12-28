@@ -44,11 +44,17 @@ export const SIZES = Object.freeze({
   assault: { name: 'Assault on', over: 'Assault over', drops: assaultDrops, force: 1, pay: 1, waves: () => 3, ...PACE.assault, minutes: (s) => (s < SIEGE_FROM ? 3 : 5) },
   siege: { name: 'Siege of', over: 'Siege over', drops: () => SIEGE_DROPS, force: 1.5, pay: 1.8, waves: () => 5, ...PACE.siege, minutes: () => 8 },
 });
-/** The dropships of an attack of `size` over sector `s`. */
-export const drops = (s, size = 'assault') => SIZES[size].drops(s);
+/** So many more dropships come in each wave of an attack fought in space: no gun of the base's reaches them, but each breaks one thing alone and lands nobody. */
+export const SPACE_MORE = Object.freeze({ raid: 1, assault: 1, siege: 1 });
+const wavesIn = (n, size) => Math.min(n, SIZES[size].waves(n));
+/** The dropships of an attack of `size` over sector `s`, on the ground or (`space`) over it. */
+export function drops(s, size = 'assault', space = false) {
+  const n = SIZES[size].drops(s);
+  return space ? n + SPACE_MORE[size] * wavesIn(n, size) : n;
+}
 /** …and in waves, as waves.js takes them: a dropship a lot. */
-export function wavesOf(s, size) {
-  const n = drops(s, size), { next, waves } = SIZES[size], many = Math.min(n, waves(n));
+export function wavesOf(s, size, space = false) {
+  const n = drops(s, size, space), { next } = SIZES[size], many = wavesIn(drops(s, size), size);
   return Array.from({ length: many }, (_, w) => Array.from({ length: Math.floor(n / many) + (many - w <= n % many ? 1 : 0) }, (_, i) => ({ count: 1, after: i * next })));
 }
 /** The most dropships that stand or fly at once: what a field has room for beside its fliers (world.js), and what a frame and a step are held to. */
@@ -142,7 +148,7 @@ export function attackCard({ seed, k, curve, by, line = 0, last = null }) {
   return {
     index: 'base', sectorSeed: seedFor('belt', own), environment: 'belt', planet: true, biome: null, boss: null, twist: null, capital: null, battle: null, spaceWaves: null,
     leg: kind === 'ground' || first === 'ground' ? 'surface' : 'space', mix: BASE_MIX, territory: Object.freeze({ kind: 'open', sides: Object.freeze([by]) }),
-    fight: { by, size, kind, first, drops: drops(curve, size), force: forceAt(curve, size), minutes: (kind === 'space' ? SPACE_MINUTES[size] : SIZES[size].minutes(curve)), from: kind === 'space' ? null : from, posts: kind === 'space' ? null : drawPosts(rng.fork('outposts')), seed: own },
+    fight: { by, size, kind, first, drops: drops(curve, size, kind === 'space'), force: forceAt(curve, size), minutes: (kind === 'space' ? SPACE_MINUTES[size] : SIZES[size].minutes(curve)), from: kind === 'space' ? null : from, posts: kind === 'space' ? null : drawPosts(rng.fork('outposts')), seed: own },
   };
 }
 

@@ -109,7 +109,7 @@ test('its card is whole, and going is the next sector: a step on the curve, the 
       battleOffered: cards[0].battleOffered, mix: { kind: 'base' }, territory: { kind: 'open', sides: [NAVY[side]] }, fight: 0,
     });
     assert.equal(environmentOf(attack.sectorSeed), 'belt');
-    assert.deepEqual([by, first, n], [NAVY[side], null, drops(8, size)]);
+    assert.deepEqual([by, first, n], [NAVY[side], null, drops(8, size, kind === 'space')]);
     if (kind === 'space') assert.deepEqual([from, posts], [null, null], 'no landing ground, no outpost in it');
     else assert.ok(new Set(from).size === (size === 'raid' ? 2 : 3) && from.every((id) => ['east', 'north', 'west'].includes(id)));
     assert.deepEqual(attackBeside(atWarp(run, over()), cards), attack, 'the same whenever it is asked');
@@ -177,7 +177,7 @@ test("an attack's card says about how long it takes, by its place on the curve a
     const { size, kind, minutes, drops: n } = attackCard({ seed, k: 8, curve, by: 'compact', last: 'raid' }).fight;
     told[kind][`${size} ${curve}`] = [minutes, n];
   }
-  assert.deepEqual(told.space, { 'raid 7': [2, 2], 'assault 7': [4, 4], 'siege 7': [6, 9], 'raid 8': [2, 3], 'assault 8': [4, 6], 'siege 8': [6, 9] });
+  assert.deepEqual(told.space, { 'raid 7': [2, 3], 'assault 7': [4, 7], 'siege 7': [6, 14], 'raid 8': [2, 5], 'assault 8': [4, 9], 'siege 8': [6, 14] }, 'one more a wave than on the ground');
   assert.deepEqual(told.ground, { 'raid 7': [2, 2], 'assault 7': [3, 4], 'siege 7': [8, 9], 'raid 8': [2, 3], 'assault 8': [5, 6], 'siege 8': [8, 9] });
 });
 
