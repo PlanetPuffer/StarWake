@@ -441,7 +441,7 @@ test('endRun pays score ÷ 10 + 100 per cleared sector + chips, and sets the bes
   assert.equal(r.summary.credits, 345 + 200 + 75);
   assert.deepEqual(r.summary, {
     score: 3456, best: 3456, was: 0, newBest: true, sector: 3, sectorsCleared: 2, kills: 12, credits: 620,
-    fromScore: 345, fromSectors: 200, fromChips: 75, fromTwists: 0, fromRescues: 0, spent: 0, baseSpent: 0, fromWar: 0,
+    fromScore: 345, fromSectors: 200, fromChips: 75, fromTwists: 0, fromRescues: 0, fromPort: 0, spent: 0, baseSpent: 0, fromWar: 0,
     mastery: [{ ship: 'wayfarer', gained: 2, points: 2, rank: 0, reached: false }], standing: null, war: null, word: null, capital: null, pods: [],
   });
   assert.equal(r.progress.credits, 720);
@@ -605,7 +605,7 @@ test('a saved run summary is repaired field by field, or dropped when it is not 
   for (const junk of [null, undefined, 'run', 42, []]) assert.equal(mergeSummary(junk), null);
   assert.deepEqual(mergeSummary({ score: -5, best: 'lots', newBest: 'yes', sector: 0, kills: 3.7, credits: NaN, assisted: true }), {
     score: 0, best: 0, newBest: false, sector: 1, sectorsCleared: 0, kills: 3, credits: 0,
-    fromScore: 0, fromSectors: 0, fromChips: 0, fromTwists: 0, fromRescues: 0, spent: 0, baseSpent: 0, fromWar: 0, mastery: [], standing: null, war: null, word: null, capital: null, pods: [],
+    fromScore: 0, fromSectors: 0, fromChips: 0, fromTwists: 0, fromRescues: 0, fromPort: 0, spent: 0, baseSpent: 0, fromWar: 0, mastery: [], standing: null, war: null, word: null, capital: null, pods: [],
   });
 });
 

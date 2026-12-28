@@ -175,8 +175,8 @@ export const PLATES = Object.freeze({
 /** Half a plate: a hauler's, and a shuttle's by the houses and the crew. */
 const PLATE_HALF = Object.freeze({ large: 12.5, small: 8 });
 export const plateSize = (id) => (/^(fill|hands)/.test(id) ? PLATE_HALF.small : PLATE_HALF.large);
-/** Every level bought of what is owned in `state` (`{ lots, walls, spots, store }`, the store none unless given), the two guns given aside: what the town grows by. */
-export const grownBy = ({ lots, walls, spots, store = [] }) => [lots, walls, spots, store].reduce((n, things) => n + Object.values(things).reduce((m, t) => m + (t.free ? 0 : t.level), 0), 0);
+/** Every level bought of what is owned in `state` (`{ lots, walls, spots, store, port }`, the last two none unless given), the two guns given aside: what the town grows by. */
+export const grownBy = ({ lots, walls, spots, store = [], port = null }) => [lots, walls, spots, store, port ? [port] : []].reduce((n, things) => n + Object.values(things).reduce((m, t) => m + (t.free ? 0 : t.level), 0), 0);
 /** The middle of the gate in side `i`. */
 export const gateAt = (i) => { const [a, b] = sideOf(i); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
 /** How far out the town's lowest terrace reaches: a vehicle that comes this near is at the tower's foot. */
