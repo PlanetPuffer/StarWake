@@ -158,9 +158,8 @@ const FORT_ON = Object.freeze({ flak: 'FLAK', rockets: 'ROCKETS', missiles: 'MIS
 const FORT_SAYS = Object.freeze({
   woken: ['plain', "IT'S TURNED ON YOU · SHOOT OUT TWO OF ITS FANS"],
   calm: ['plain', "IT'S GONE BACK TO ITS WORK"],
-  falls: ['good', "IT'S SINKING · ITS CORE IS BARE, UNDER IT"],
+  falls: ['good', 'IT LAUNCHES NO MORE · ITS CORE IS BARE, UNDER IT'],
   answers: ['plain', 'YOU HURT IT · NOW IT FIRES EVERYTHING'],
-  spent: ['good', 'ITS BOW IS DARK · NOTHING LEFT TO LAUNCH'],
 });
 /** A boss's big attack on a wingman (`mate`, see sim/bossquarry.js): one line in the comms, the newest in its place, nothing in your way. */
 const onMate = (ev, sim, what) => {
@@ -772,7 +771,7 @@ export function messageFor(ev, sim) {
       return walkerSays(ev);
     case 'fort': // a sky fortress, likewise
       if (ev.mate) return FORT_ON[ev.what] ? onMate(ev, sim, FORT_ON[ev.what]) : null;
-      if (ev.what === 'jaws') return { news: news('plain', `${ev.count === 1 ? 'ONE MORE' : COUNT_WORDS[ev.count].toUpperCase()} COMING OUT OF ITS BOW`) };
+      if (ev.what === 'jaws') return { news: news('plain', ev.endless ? "IT WON'T STOP TILL TWO FANS ARE GONE" : `${ev.count === 1 ? 'ONE MORE' : COUNT_WORDS[ev.count].toUpperCase()} COMING OUT OF ITS BOW`) };
       return FORT_SAYS[ev.what] && ev.first !== false ? { news: news(...FORT_SAYS[ev.what]) } : null;
     case 'diver': // an ocean's diving warship, likewise
       if (ev.mate) return DIVER_ON[ev.what] ? onMate(ev, sim, DIVER_ON[ev.what]) : null;

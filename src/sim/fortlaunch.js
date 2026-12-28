@@ -1,16 +1,15 @@
 // What the sky fortress launches (docs/superpowers/specs/2026-12-24-planet-fights-design.md, "Built: what the sky fortress launches"):
-// eight launches aboard, each 2 to 6 ships of its navy's small and middle kinds, planned with the sector so that each kind is built
-// before the fight. They run out of the hangar behind its jaws down two rails, one or two abreast, flown by the fortress till they are clear of its bow, as an
+// ships of its navy's small and middle kinds, 2 to 6 in each of its first eight launches, then twos and threes for as long as it may launch. They run out of the hangar behind its jaws down two rails, one or two abreast, flown by the fortress till they are clear of its bow, as an
 // airfield's are down its strip.
 import { Vector3 } from 'three';
 import { FORT } from '../gen/fortplan.js';
 
 /**
- * The first launch `first` seconds after it wakes, then one `every` so long (the opening of its jaws to the next), each once there is room for all of it: never more than `up` of its own in the air at once (`late`, from sector 10), and never past the game's own limit.
+ * The first launch `first` seconds after it wakes, then one `every` so long (the opening of its jaws to the next), and past its first eight one so much `later`, each once there is room for all of it: never more than `up` of its own in the air at once (`late`, from sector 10), and never past the game's own limit.
  * Its jaws are open `opens` seconds before the first leaves, the rows come `apart`, and it holds them `holds` after the last is out. Of each launch the first `each` pay, up to `pays` in a fight.
  */
-export const LAUNCH = { first: 3, every: 8, opens: 1.3, apart: 0.8, holds: 0.5, up: 6, late: 7, each: 2, pays: 8 };
-/** How many launches it carries. */
+export const LAUNCH = { first: 3, every: 8, later: 12, opens: 1.3, apart: 0.8, holds: 0.5, up: 6, late: 7, each: 2, pays: 8 };
+/** How many launches it makes at its full size and pace. */
 export const LAUNCHES = 8;
 /**
  * What it carries: how often each kind is drawn, the `most` of it in a launch, the sector it comes `from`; of the `odd` ones, which hurt four times what a dart does, a launch has one at the most. The smaller first, as they leave.
@@ -26,20 +25,30 @@ export const sizesAt = (s) => [s < 9 ? 2 : 3, s < 7 ? 4 : s < LATE ? 5 : 6];
 const RUNS = Object.freeze({ from: 14, to: 70 }); // units a second along its rail as it is seen first, and as it leaves
 const KINDS = Object.keys(CARRIES);
 
-/** What each of its launches in sector `s` brings, first to last, from `rng`: lists of roles, no list the one before it over again. */
-export function planLaunches(rng, s) {
-  const loads = [], [least, most] = sizesAt(s);
-  while (loads.length < LAUNCHES) {
-    const load = [], n = rng.int(least, most);
+/** The kinds it may launch in sector `s`. */
+export const kindsAt = (s) => KINDS.filter((k) => s >= (CARRIES[k].from ?? 0));
+
+/** What its launches in sector `s` bring, from `rng`: a call for each, first to last and without an end, a list of roles, never the one before it over again. */
+export function launchesFrom(rng, s) {
+  const kinds = kindsAt(s), [least, most] = sizesAt(s);
+  let drawn = 0, last = '';
+  /** `n` roles, the smaller first. */
+  const draw = (n) => {
+    const load = [];
     while (load.length < n) {
-      const may = KINDS.filter((k) => s >= (CARRIES[k].from ?? 0) && load.filter((r) => r === k).length < CARRIES[k].most && !(CARRIES[k].odd && load.some((r) => CARRIES[r].odd)) && !(load.length === 2 && load[0] === k && load[1] === k));
+      const may = kinds.filter((k) => load.filter((r) => r === k).length < CARRIES[k].most && !(CARRIES[k].odd && load.some((r) => CARRIES[r].odd)) && !(load.length === 2 && load[0] === k && load[1] === k));
       let at = rng.range(0, may.reduce((sum, k) => sum + CARRIES[k].often, 0));
       load.push(may.find((k) => (at -= CARRIES[k].often) < 0) ?? may.at(-1));
     }
-    load.sort((a, b) => KINDS.indexOf(a) - KINDS.indexOf(b));
-    if (load.join() !== loads.at(-1)?.join()) loads.push(load);
-  }
-  return loads;
+    return load.sort((a, b) => KINDS.indexOf(a) - KINDS.indexOf(b));
+  };
+  return () => {
+    const [from, to] = drawn++ < LAUNCHES ? [least, most] : [2, least];
+    let load;
+    do load = draw(rng.int(from, to)); while (load.join() === last);
+    last = load.join();
+    return load;
+  };
 }
 
 const _at = new Vector3(), _way = new Vector3(), _p = [0, 0, 0], AHEAD = new Vector3(0, 0, -1);
@@ -49,7 +58,7 @@ DOWN.normalize();
 /** The launching deck of fortress `w`. `io` is the world's: `sector`, this one's number; `room()`, how many more may fly; `launch(role, at, way, pays)`, one made there, or null; `strain`; `tell`. */
 export function createDeck(w, io) {
   const out = [], ships = []; // on their rails; in the air
-  let wait = LAUNCH.first, open = 0, load = null, side = 1, paid = 0, shuts = 0;
+  let wait = LAUNCH.first, open = 0, load = null, side = 1, paid = 0, shuts = 0, sent = 0, warned = false; // (`sent`: launches wholly out)
   const { body } = w;
   /** Where on the rail to its `s` a ship is `t` seconds in, into `_at`, and the way it looks, into `_way`; how far along that is. */
   function onRail(s, t) {
@@ -99,14 +108,16 @@ export function createDeck(w, io) {
     step(dt) {
       for (let i = ships.length - 1; i >= 0; i--) if (!ships[i].alive) ships.splice(i, 1);
       wait -= dt;
-      if (w.bare || w.launching || wait > 0 || !w.loads.length) return;
+      if (w.bare || w.launching || wait > 0) return;
       [load] = w.loads;
       if (ships.length + load.length > (io.sector < LATE ? LAUNCH.up : LAUNCH.late) || io.room() < load.length) return void (load = null);
       load.fresh ??= 0;
-      wait = LAUNCH.every;
+      wait = sent < LAUNCHES - 1 ? LAUNCH.every : LAUNCH.later;
       open = shuts = 0;
       w.launching = true;
-      io.tell('jaws', w.out(FORT.jaws.at, _at), null, { warn: LAUNCH.opens, count: load.length });
+      const endless = sent >= LAUNCHES && !warned; // the first past its eight
+      warned ||= endless;
+      io.tell('jaws', w.out(FORT.jaws.at, _at), null, { warn: LAUNCH.opens, count: load.length, ...(endless && { endless }) });
     },
     /** `dt` of what is under way, whatever it is at: what is on its rails goes on out, the next row follows unless it lists or has gone back to its work, and its jaws shut after the last. */
     runs(dt, more) {
@@ -117,13 +128,13 @@ export function createDeck(w, io) {
       if (load && open >= LAUNCH.opens) setOut();
       if (load && !load.length) {
         w.loads.shift();
+        if (!w.loads.length) w.loads.push(w.more());
+        sent++;
         load = null;
       }
       if (load || out.length) return;
       shuts += dt;
-      if (shuts < LAUNCH.holds) return;
-      w.launching = false;
-      if (!w.loads.length) io.tell('spent', w.out(FORT.jaws.at, _at), null);
+      if (shuts >= LAUNCH.holds) w.launching = false;
     },
     /** The fortress is gone, and what is still on its rails with it. */
     burns() { for (const o of out.splice(0)) if (o.ship.alive) io.strain(o.ship, Infinity, null); w.launching = false; },
