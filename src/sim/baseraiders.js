@@ -4,8 +4,9 @@ import { Vector3 } from 'three';
 import { QUARRY_ROLES } from './ai.js';
 import { extraGroup } from './run.js';
 
-/** By the size of the attack: a group is sent for as soon as fewer than `least` are up, and past that only beside a dropship or the cruiser, till there are `most`. */
+/** By the size of the attack: a group is sent for as soon as fewer than `least` are up, and past that only beside a dropship or the cruiser, till there are `most`. With MANY of the base's ships up against them it is one more. */
 export const RAIDERS_UP = Object.freeze({ raid: Object.freeze({ least: 3, most: 4 }), assault: Object.freeze({ least: 4, most: 6 }), siege: Object.freeze({ least: 4, most: 6 }) });
+const MANY = 5;
 export const RAIDERS_MOST = Math.max(...Object.values(RAIDERS_UP).map(({ most }) => most));
 /** The heavy ships, those of them a navy has at the sector (roleMix), and how often each comes beside the others. */
 export const HEAVIES = Object.freeze({ gunboat: 3, frigate: 3, aegis: 2, tether: 2 });
@@ -16,16 +17,16 @@ export const RAIDER_SALVOS = Object.freeze({ dart: Object.freeze({ shots: 4, res
 /** How many of them go for you at once, the nearest, while the base has ships up for the others to fight. What has no choice (a sniper, a minelayer, an Aegis…: ai.js QUARRY_ROLES) is counted first. */
 export const ON_YOU = 3;
 /** How much hull and shield they have, of a raider's elsewhere. */
-export const RAIDER_HULL = 0.8;
-/** What a kill of one pays, of what it does elsewhere: three times as many of them pay together what those before them did. */
-export const RAIDER_PAY = 0.4;
+export const RAIDER_HULL = 0.5;
+/** What a kill of one pays, of what it does elsewhere: as they keep coming all through the fight, all of them together are to pay what a group now and then did, and the attack what its size says. */
+export const RAIDER_PAY = 0.15;
 const LOOKS = 0.5;              // s between two looks at who those are
-const FIRST = 4, SOON = Object.freeze([1.5, 4]); // s: the first of them after you arrive; and from a group till the next, or from when there is room
+const FIRST = 4, SOON = Object.freeze([0.8, 2.2]); // s: the first of them after you arrive; and from a group till the next, or from when there is room
 const BESIDE = Object.freeze({ dropships: 2, cruiser: 2, off: 55, ahead: 30, reach: 460, early: 0.4 }); // so many fly beside the dropships and by the cruiser, so far off to a side of theirs and ahead; they go for whoever comes within `reach` of it; and only a dropship with less than this of its way behind it is sent any
 const COMES = Object.freeze({ far: [900, 1150], high: [120, 420], aside: 350 }); // the others: this far out along the way they come, over it and to a side
 
-/** `sim`; `mix`: the roles that navy flies; `size`; `way`, `across`, `out`: which way they come from, across that and up from the planet; `fly(role, count, { from, to })`; `dropships()`: those on their way, `[{ ship, gone, long }]`; `cruiser()`: theirs, or null. */
-export function createRaiders({ sim, rng, mix, size, way, across, out, fly, dropships, cruiser }) {
+/** `sim`; `mix`: the roles that navy flies; `size`; `way`, `across`, `out`: which way they come from, across that and up from the planet; `fly(role, count, { from, to })`; `dropships()`: those on their way, `[{ ship, gone, long }]`; `cruiser()`: theirs, or null; `ours()`: how many of the base's ships are up. */
+export function createRaiders({ sim, rng, mix, size, way, across, out, fly, dropships, cruiser, ours }) {
   const { least, most } = RAIDERS_UP[size], fliers = [], heavies = mix.filter(([role]) => HEAVIES[role]).map(([role]) => [role, HEAVIES[role]]), all = heavies.reduce((n, [, p]) => n + p, 0), heavy = heavies.map(([role, p]) => [role, p / all]);
   const near = [], { player } = sim, far = (e) => (QUARRY_ROLES.includes(e.role) ? e.flight.position.distanceToSquared(player.flight.position) : -1);
   let gap = FIRST, look = 0;
@@ -87,7 +88,7 @@ export function createRaiders({ sim, rng, mix, size, way, across, out, fly, drop
     /** …and the next group is so much nearer. */
     next(dt) {
       if ((gap -= dt) > 0) return;
-      const by = host(), room = (by ? most : least) - fliers.length;
+      const by = host(), room = (by ? most : least + (ours() >= MANY ? 1 : 0)) - fliers.length;
       if (room > 0 && send(by, room)) gap = rng.range(...SOON);
     },
   };

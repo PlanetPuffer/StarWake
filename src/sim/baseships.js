@@ -98,10 +98,11 @@ export const STRIP_HOST = Object.freeze({ id: -1, flight: Object.freeze({ veloci
 export const FIRST_FOR = Object.freeze({ cruiser: 0.3, gun: 0.15, dropship: 0.3 });
 /**
  * Who goes with you and who guards the base: the first two in the line of those that fly are `withYou`, on either side of you, and go for a foe only within `reach` of you; the rest guard: they go for one only within
- * `r` of the place they guard (`guards`: `{ at, r }`), wherever you are, but that half of them (`firstFor` 'cruiser') go out to a cruiser that fires on the base. Any roster of the base's ships may ask for it with
+ * `r` of the place they guard (`guards`: `{ at, r }`), wherever you are. One in three of those (`firstFor` 'dropship') never leaves it; the others ('cruiser') go out to a cruiser that fires on the base too. Any roster of the base's ships may ask for it with
  * shareDuties, over the ground too, where today nobody follows you: they go for the nearest foe anywhere, one in three of them keeping by the tower (`keeps`).
  */
 export const WITH_YOU = Object.freeze({ ships: 2, reach: 480, off: 58 });
+const STAY = 3; // one in so many of those on guard
 const SIDES = Object.freeze(['left', 'right']);
 /** Shares the duties out over `ships`, those that may have one, first in line first: whoever is with you stays so, and one that is gone from the list is followed by the first that is not. */
 export function shareDuties(ships, guards) {
@@ -109,10 +110,18 @@ export function shareDuties(ships, guards) {
   by.forEach((w, i) => {
     if (w) return;
     w = ships.find((o) => !o.withYou);
-    if (w) Object.assign(w, { withYou: SIDES[i], guards: null, post: null });
+    if (w) Object.assign(w, { withYou: SIDES[i], guards: null, firstFor: null, post: null });
     if (w) Object.assign(w.mind, { spot: SIDES[i], range: WITH_YOU.off, foe: null, pass: 0 });
   });
-  for (const w of ships) if (!w.withYou) w.guards = guards;
+  let stay = 0, rest = 0;
+  for (const w of ships) {
+    if (w.withYou) continue;
+    rest++;
+    w.guards = guards;
+    w.firstFor ??= 'cruiser';
+    if (w.firstFor === 'dropship') stay++;
+  }
+  for (const w of ships) if (!w.withYou && w.firstFor === 'cruiser' && stay < Math.ceil(rest / STAY)) { w.firstFor = 'dropship'; stay++; }
 }
 /** Whether duty keeps base ship `w` from going for `e`. */
 function offDuty(w, e, sim) {

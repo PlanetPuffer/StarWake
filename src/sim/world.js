@@ -2678,9 +2678,9 @@ export function createSim({
     const grown = (e, hull, shield) => { e.dmg = createDamageable({ hull, shield }); };
     return {
       theirs, grown,
-      dropship(at, facing) {
+      dropship(at, facing, tough = 1) {
         const look = looks.int(0, 0xffffffff), e = addEnemy('dropship', at, facing, look, { side: by, body: planLander(createRng(look), by), paint: { ...DROPSHIP_PAINTS[by] } });
-        grown(e, e.dmg.hullMax * DROPSHIP_HULL, e.dmg.shieldMax * DROPSHIP_SHIELD);
+        grown(e, e.dmg.hullMax * DROPSHIP_HULL * tough, e.dmg.shieldMax * DROPSHIP_SHIELD * tough);
         e.dmg.regenRate = 0;
         e.ai.power = DROPSHIP_FIRE * sim.difficulty.damage;
         return theirs(Object.assign(e, { ofLanding: true }));
