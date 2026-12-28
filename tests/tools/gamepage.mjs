@@ -304,6 +304,14 @@ const DUEL = `if (!sw.jumpToSector(9, { planet: false, twist: null, battle: null
   sw.settleJump();
   sw.sim.invincible = true;
   for (let i = 0; i < 24 * 30; i++) { const f = sw.sim.player.flight; f.throttle = 0.5; f.quaternion.setFromUnitVectors(f.position.clone().set(0, 0, -1), sw.sim.starwake.foe.flight.position.clone().sub(f.position).normalize()); sw.aim.reset(f.quaternion); sw.advance(1 / 30); }`;
+/** Page code: the same at the last pass's third dash, a light on each side of it, close; and on the road out in it, the beacons lit. */
+const LAST_PASS = `${DUEL}
+  { const { great, foe } = sw.sim.starwake; foe.dmg.hull = 0.04 * foe.dmg.hullMax;
+    for (let i = 0; i < 60 * 30 && !(great.pass === 2 && great.mode === 'sign' && great.lifts > 0.8); i++) sw.advance(1 / 60);
+    if (great.pass !== 2) throw new Error('no last pass'); }`;
+const ROAD = `${DUEL}
+  sw.sim.starwake.beaten(); for (let i = 0; i < 60 * 26; i++) { sw.sim.player.flight.throttle = 0.4; sw.advance(1 / 60); }
+  if (!sw.sim.starwake.aboard) throw new Error('not aboard');`;
 
 /** Page code: your base with everything built, in a siege, at the most the ground fight has in the air and on it, eight fliers, three dropships, eight ships of the base's own and the Beacon's three, seen from `eye` to `at`. */
 const ATTACKED = (eye, at, how = 'full') => `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('${how}', null, 'siege')) throw new Error('no attack'); sw.sim.invincible = true;
@@ -375,6 +383,13 @@ const GATE = () => `if (!sw.jumpToSector(5, { planet: false, twist: null, battle
     { const s = sw.sim; s.invincible = true; for (let i = 0; i < 150 && !s.gate; i++) { s.killAllEnemies(); sw.advance(2); } if (!s.gate) throw new Error('no gate'); for (let i = 0; i < 150; i++) sw.advance(1 / 60);
       const g = s.gate, n = g.normal;
       ${FACE('{ x: g.pos.x + n.x * 95, y: g.pos.y + n.y * 95, z: g.pos.z + n.z * 95 }', 'g.pos')} }`;
+/** Page code: the air over two armies filled, all of it round the front, and five more shot down. */
+const FULL_AIR = `{ const { sim } = sw, { air, theirs, field: { at } } = sim.groundFight, up = () => [...air.theirs, ...air.ours].filter((e) => e.alive);
+    for (let t = 0; t < 200 && (air.theirs.length < 7 || air.ours.length < 4); t++) { for (const e of up()) e.dmg.hull = e.dmg.hullMax = 1e5; sw.advance(1); }
+    if (air.theirs.length < 7) throw new Error('the air never filled: ' + air.theirs.length);
+    const V = sim.player.flight.position.constructor, spot = (i) => { const u = 520 + (i * 53) % 210, v = -150 + (i * 97) % 300, x = at.x(u, v), z = at.z(u, v); return new V(x, sim.terrain.surfaceAt(x, z) + 60 + (i * 41) % 130, z); };
+    up().forEach((e, i) => e.flight.position.copy(spot(i)));
+    for (let i = 0; i < 5; i++) { const [e] = sim.spawnGroup('strafer', spot(20 + i), 1, undefined, i, { side: theirs, radius: 7 }); e.falls = true; sw.advance(1 / 60); sim.projectiles.spawn({ pos: e.flight.position.clone(), vel: new V(0, 0, 1), damage: 1e7, owner: 'player', life: 0.1, radius: 5 }); sw.advance(0.1); } }`;
 /** Each scene: page code over `sw` (window.starwake) `key(code)`, a key pressed, and `chord(code)`, one pressed with Tab held (a debug key); every one starts from its own sector. */
 export const SCENES = {
   space: SPACE('belt', 12),
@@ -397,6 +412,8 @@ export const SCENES = {
   wound: WOUND(false), // the living hull with its wound half shut and its drones at it
   woundwhole: WOUND(true),
   starwakeduel: DUEL, // the Starwake against you alone, close, its wake burning round you
+  starwakelast: LAST_PASS, // its last pass, a light on each side of it
+  starwakeroad: ROAD, // you in it, the road's beacons lit
   standoff: STANDOFF(false), // the story's two warships, both close to firing, from the gap between them
   standofffires: STANDOFF(true),
   lastwatch: LASTWATCH, // the story's old guard close to, his star up
@@ -884,8 +901,8 @@ export const SCENES = {
   basemending: `sw.showBase('mending', 'wall');`, // …and hurt, what its yard is on in scaffolding
   ...Object.fromEntries([['basefight', '{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }'], ['basefightover', '{ x: -40, y: 420, z: 360 }', '{ x: 120, y: 200, z: -80 }'], ['basestalker', '{ x: w.x + 45, y: w.y + 25, z: w.z + 45 }', 'w']].map(([name, eye, at]) => [name, ATTACKED(eye, at)])), // attacked with everything built, all of it firing; and a stalker from near by
   basedropship: COMES_DOWN,
-  // Two armies over a strip of desert half a minute on (sim/groundwar.js), from 150 and from 60 up, and at ground's height among them.
-  ...Object.fromEntries([['groundwar', 330, -30, 150, 640], ['groundwarlow', 440, 40, 60, 640], ['groundwarin', 520, -40, 22, 680]].map(([name, u, v, up, to]) => [name, `${SPACE('belt', 5)} sw.groundWar('push', 8); sw.sim.invincible = true; sw.advance(22); for (let i = 0; i < 360; i++) sw.advance(1 / 60); // (the last seconds drawn as they go: the war round the armies, its shells and its dust, is there only once it has been drawn that long)
+  // Two armies over a strip of desert half a minute on (sim/groundwar.js), from 150 and from 60 up, and at ground's height among them; and `groundair`, with every ship that may fly over it up and before you (sim/warair.js) and five going down burning.
+  ...Object.fromEntries([['groundwar', 330, -30, 150, 640], ['groundwarlow', 440, 40, 60, 640], ['groundwarin', 520, -40, 22, 680], ['groundair', 330, -30, 150, 640, true], ['groundairlow', 440, 40, 60, 640, true]].map(([name, u, v, up, to, full]) => [name, `${SPACE('belt', 5)} sw.groundWar('push', 8); sw.sim.invincible = true; sw.advance(22); for (let i = 0; i < 360; i++) sw.advance(1 / 60); // (the last seconds drawn as they go: the war round the armies, its shells and its dust, is there only once it has been drawn that long)
     { const { sim } = sw, { at } = sim.groundFight.field, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, on = (u, v, up) => new V(at.x(u, v), sim.terrain.surfaceAt(at.x(u, v), at.z(u, v)) + up, at.z(u, v));
       f.position.copy(on(${u}, ${v}, ${up})); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, on(${to}, 0, 0), new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); }`])),
   // The same with the trade port at V, its cranes, carts and ships: beside `basecity`, `basedrop` and `basefight`, what it costs.

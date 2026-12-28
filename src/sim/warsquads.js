@@ -13,7 +13,7 @@ export const SHAPES = Object.freeze({
   steps: [[0, 0], [25, 29], [48, 57]],
 });
 const LOOSE = [0.9, 1.3], OFF = 6;                 // a shape is drawn so much wider or closer, and each of it stands this far off its place
-const TRAILS = Object.freeze({ flaktank: 35, siegegun: 105 }); // these stand so much further back than their shape has them
+const TRAILS = Object.freeze({ flaktank: 35, rack: 65, siegegun: 105 }); // these stand so much further back than their shape has them
 const FLANK = Object.freeze({ odds: 0.3, from: 280, till: 130, wide: 70 }); // so many go round: out at the edge from so far before the front till so far past it, on the strip's wide side so much further out
 const BENDS = 190, SWAY = 62;                      // a way bends every so often, by so much at the most
 const FACES = [0.75, 35];                          // so many are sent to face a squad of theirs, so far aside of it at the most: the fight is in knots too

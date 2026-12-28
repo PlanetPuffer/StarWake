@@ -833,8 +833,9 @@ test("between two armies a siege gun's burst, the great moment, has its one ring
   const sim = warSim(), root = new THREE.Group(), actors = createActors(sim, root), rings = () => { let n = 0; root.traverse((m) => { if (m.name === 'ring' && m.visible) n++; }); return n; };
   frame(actors, DT);
   const { id } = sim.groundFight.armies[1].driven.list[0]?.ship ?? { id: 9999 }, pos = new THREE.Vector3(0, 500, 0);
-  const burst = (kind, by) => { sim.drainEvents = () => [{ type: 'burst', kind, pos, radius: 20, by }]; frame(actors, DT); };
+  const burst = (kind, by, bomb) => { sim.drainEvents = () => [{ type: 'burst', kind, pos, radius: 20, by, ...(bomb && { bomb }) }]; frame(actors, DT); };
   for (let k = 0; k < 3; k++) burst('flak', id);
+  burst('shell', id, true); // (nor has a bomb let go of over it)
   assert.equal(rings(), 0);
   burst('shell', id);
   assert.equal(rings(), 1);
@@ -843,4 +844,18 @@ test("between two armies a siege gun's burst, the great moment, has its one ring
   sim.wing.push({ id: 8888 });
   burst('flak', 8888);
   assert.equal(rings(), 3, "and a squadmate's");
+});
+
+test('a missile that hits you goes off small: the camera is a ship\'s length behind it, and a blast as wide as on another ship was all you saw', () => {
+  const largest = (targetId) => {
+    const sim = arena(), root = new THREE.Group(), actors = createActors(sim, root), at = sim.player.flight.position.clone();
+    frame(actors, DT);
+    sim.drainEvents = () => [{ type: 'ordnanceHit', targetId, pos: at }];
+    frame(actors, DT);
+    let size = 0;
+    root.traverse((o) => { const a = o.name === 'light' && o.geometry?.getAttribute('aSize'); if (a) for (const x of a.array) size = Math.max(size, x); });
+    actors.dispose();
+    return size;
+  };
+  assert.ok(largest(null) > 10 && largest(arena().player.id) < 7, `${largest(null)} ${largest(arena().player.id)}`);
 });

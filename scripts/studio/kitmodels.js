@@ -137,11 +137,14 @@ const LAID = { grazer: { turretYaw: CRADLE_MOUNT.yaw, turretPitch: CRADLE_MOUNT.
 /** What passes into another part on purpose in an attacker's vehicle. */
 const into = (part, over, why) => ({ kind: 'cuts', part: `moving part ${part}`, into: over && `moving part ${over}`, why });
 const RECOIL = 'the gun runs back into its housing as it fires';
+/** The shoulders of the Compact's light hull (lances.js), by their parts' numbers: each side's front one and its blades, then the rear's. */
+const slidIn = (parts) => parts.map((n) => ({ kind: 'cuts', part: `moving part ${n} (hinge ${n % 2 ? '-' : ''}4.14, ${n % 4 < 2 ? 1.57 : 3.15}, ${n < 4 ? -4.42 : 6.12})`, into: 'the hull', why: 'its shoulders slide in for the ride in a dropship' }));
 const RUNS_IN = {
   'hegemony tank': [into('11 (hinge 0, 4.9, -4)', '9 (hinge 0, 3.62, 0.5)', RECOIL), into('11 (hinge 0, 4.9, -4)', '10 (hinge 0, 4.9, -2.4)', RECOIL)],
-  'hegemony siegegun': [into('14 (hinge 0, 5, -4)', '13 (hinge 0, 5, 3.6)', RECOIL)],
-  'compact siegegun': [{ kind: 'cuts', part: 'moving part 4 (hinge 0, 4, 4.6)', into: 'the hull', why: 'the breech sinks into the well between its cheeks as the barrel rises' }],
-  'compact flaktank': [into('2 (hinge 0, 5.1, 1.6)', '0 (hinge 0, 3.2, 1.6)', 'the tail of each wing dips past the turret as the barrels rise')],
+  'compact tank': slidIn([0, 1]),
+  'compact siegegun': [...slidIn([4, 5, 6, 7]), into('13 (hinge 0, 5.5, 1)', '12 (hinge 0, 5.5, 3)', RECOIL)],
+  'compact rack': slidIn([0, 1, 4, 5, 6, 7]),
+  'compact flaktank': slidIn([0, 1, 4, 5, 6, 7]),
 };
 const LOWS = Object.fromEntries(['hegemony', 'compact'].map((side) => { const { push, crouch, size } = ATTACKERS[`${side} stalker`].rig; return [side, [-push * size, 1.1 * crouch * size]]; }));
 const STILL = { turretYaw: [0, 0], turretPitch: [0, 0] };
@@ -185,8 +188,8 @@ const ALL = [
   ...Object.entries(RELIC_SHAPES).map(([id, draw]) => ({ name: `relic ${id}`, draw, ground: 0 })),
   ...Object.entries(GROUND).filter(([id]) => !VEHICLES[id] && !ATTACKERS[id]).map(([id, { draw, field }]) => ({ name: `defence ${id}`, draw, ground: 0, travel: LAID[id] ?? (field ? (id.endsWith('falls') ? { falls: [0, 1] } : { left: [0, 20], door0: [0, 1], door1: [0, 1], door2: [0, 1], clock: [0, 6] }) : undefined) })),
   ...Object.entries(VEHICLES).map(([name, { draw }]) => ({ name: `convoy ${name}`, draw, ground: 0 })),
-  ...Object.entries(ATTACKERS).map(([id, { draw, laid, kind, side }]) => ({ name: `attacker ${id}`, draw, ground: 0, allow: RUNS_IN[id],
-    travel: { turretYaw: kind === 'siegegun' ? [0, 0] : [-3.1, 3.1], turretPitch: laid, ...(kind === 'flaktank' && { jab: [0, 1] }), ...(kind === 'stalker' && { jab: [0, 1], walk: [0, 6], stride: [0, 1], jet: [0, 1] }) } })),
+  ...Object.entries(ATTACKERS).map(([id, { draw, laid, kind, hovers }]) => ({ name: `attacker ${id}`, draw, ground: 0, allow: RUNS_IN[id],
+    travel: { turretYaw: kind === 'siegegun' ? [0, 0] : [-3.1, 3.1], turretPitch: laid, ...(kind === 'flaktank' && { jab: [0, 1] }), ...(hovers && { drives: [0, 1], tuck: [0, 1] }), ...(kind === 'stalker' && { jab: [0, 1], walk: [0, 6], stride: [0, 1], jet: [0, 1] }) } })),
   ...['hegemony', 'compact'].flatMap((side) => [
     ['folded', { tuck: [0, 1], jet: [0, 1] }], ['sunk', { low: LOWS[side], jet: [0, 1] }],
     ...['down', 'up'].map((way, i) => [`walking, its guns ${way}`, { walk: [0, 6], turretYaw: [-3.1, 3.1] }, { stride: 1, turretPitch: ATTACKERS[`${side} stalker`].laid[i] }]),

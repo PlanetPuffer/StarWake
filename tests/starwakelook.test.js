@@ -51,7 +51,8 @@ function lipOf(k, state) {
 }
 
 const FLAPS = bare.parts.map((p, k) => k).filter((k) => own.has(k) && Math.abs(bare.parts[k].at[2] - 4.64) < 0.01 && Math.abs(bare.parts[k].at[0]) > 3);
-const SPINE = bare.parts.map((p, k) => k).filter((k) => own.has(k) && bare.parts[k].at[0] === 0);
+const CANOPY = bare.parts.map((p, k) => k).find((k) => own.has(k) && turnOf(k, { act: 1 }) > 1);
+const SPINE = bare.parts.map((p, k) => k).filter((k) => own.has(k) && bare.parts[k].at[0] === 0 && k !== CANOPY);
 const WING = (side) => bare.parts.map((p, k) => k).filter((k) => own.has(k) && Math.sign(bare.parts[k].at[0]) === side && Math.abs(bare.parts[k].at[0]) > 3.5 && Math.abs(bare.parts[k].at[2] - 3.5) < 0.35).sort((a, b) => Math.abs(bare.parts[a].at[0]) - Math.abs(bare.parts[b].at[0]));
 
 test('it is the size the story gives it, whatever its seed, and its guns are where they are drawn', () => {
@@ -98,6 +99,10 @@ test('a vent on each gun housing opens as the gun kicks', () => {
     const vent = partAt([s * GUN[0], 0.4, 1.55], (k) => Math.abs(bare.parts[k].at[2] - 1.55) < 0.05);
     assert.ok(lipOf(vent, { kick: 1 }).y > lipOf(vent, {}).y + 0.3);
   }
+});
+
+test('its canopy opens on its hinge at the back, and shut it is as it was', () => {
+  assert.ok(Math.abs(turnOf(CANOPY, { act: 1 }) - 58) < 0.1 && turnOf(CANOPY, {}) < 0.01 && turnOf(CANOPY, { breath: 0.5, tornR: 0.5 }) < 0.01);
 });
 
 test('it breathes: the plates lift in turn from the spine out, stand a little open while the boost lasts, and settle in the same order', () => {
