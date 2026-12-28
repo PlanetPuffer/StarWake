@@ -16,7 +16,7 @@ export function raidersAhead(sim, opened) {
   groups.push({ role: 'dart' }); // a carrier's fighters, and what a relay calls
   if (sim.home) groups.push({ role: 'courier', side: sim.ship.side }); // your capital's rescue shuttle
   if (sim.landing) groups.push({ role: 'dropship' });
-  if (sim.groundFight) for (const what of sim.groundFight.brings) groups.push({ ...what, side: sim.groundFight.by });
+  if (sim.groundFight) for (const what of sim.groundFight.brings) groups.push({ side: sim.groundFight.by, ...what });
   for (const ev of opened) {
     if (ev.type === 'battleOpen') {
       const roles = new Set([...Object.keys(FLEET).flatMap((job) => JOBS[job]), ...BATTLE_ESCORT].map((s) => s.role));

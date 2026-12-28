@@ -3,7 +3,7 @@
 // camera past the edge still has ground under it.
 import { createRng } from '../core/rng.js';
 import { createNoise3D, fbm3 } from '../core/noise.js';
-import { overlaid, planOverlay } from './overlays.js';
+import { SHAPING, overlaid, planOverlay } from './overlays.js';
 
 export const BIOMES = ['rocky', 'ice', 'desert', 'lava', 'ocean', 'city', 'alien'];
 /**
@@ -114,6 +114,12 @@ export function planSurface(seed, biome, ground = null) {
   return plan;
 }
 
+/** `plan` (planSurface's) without an overlay that reshapes the ground, and what liquid that brought: a battlefield is laid on the land as it is. */
+export function withoutShaping(plan) {
+  if (!SHAPING.includes(plan.overlay?.kind)) return plan;
+  return { ...plan, overlay: null, liquid: BIOME[plan.biome].liquid && { ...BIOME[plan.biome].liquid } };
+}
+
 const PAD_CELL = 128; // the side of a cell of the pads' grid (see padGrid)
 const NO_PADS = Object.freeze([]);
 
@@ -145,9 +151,9 @@ function padGrid(pads) {
  * The height is the biome's noise, the plan's overlay laid over it (or a fixed plan's own `land(x, z)`, of its own `mean`: see
  * gen/baseplan.js; no biome is ever drawn as one), then the pads: each of `pads` ({ x, z, radius,
  * rim, level }, kept as `pads`) levels the ground: flat at `level` out to `radius`, blending back to the ground over
- * the `rim` past it.
+ * the `rim` past it. `field`: a battlefield laid over all of that (see battlefield.js), or null.
  */
-export function createTerrain(plan, pads = []) {
+export function createTerrain(plan, pads = [], field = null) {
   const r = createRng(plan.seed).fork('terrain');
   const n1 = createNoise3D(r.fork('a')), n2 = createNoise3D(r.fork('b'));
   const f = (noise, x, z, scale, octaves) => fbm3(noise, x / scale, 0.37, z / scale, { octaves });
@@ -195,7 +201,7 @@ export function createTerrain(plan, pads = []) {
 
   const shape = plan.land ?? (plan.overlay ? overlaid(plan.overlay, SHAPES[plan.biome]) : SHAPES[plan.biome]);
   const padsAt = pads.length === 0 ? null : padGrid(pads);
-  const heightAt = !padsAt ? shape : (x, z) => {
+  const padded = !padsAt ? shape : (x, z) => {
     let h = shape(x, z);
     for (const p of padsAt(x, z)) {
       const d = Math.hypot(x - p.x, z - p.z);
@@ -203,12 +209,14 @@ export function createTerrain(plan, pads = []) {
     }
     return h;
   };
+  const heightAt = field ? field.over(padded) : padded;
   const { liquid } = plan;
   const liquidAt = (x, z) => (liquid && liquid.level > heightAt(x, z) ? liquid : null);
   const mean = plan.mean ?? BIOME[plan.biome].mean;
   return {
     plan,
     pads,
+    field,
     heightAt,
     liquidAt,
     /** The ground's height, or the liquid's where it lies over the ground. */

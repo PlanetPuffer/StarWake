@@ -26,7 +26,9 @@ import { after, createWreckGuide } from './wreckguide.js';
 import { INSIDE_REGEN, createWreckInside } from './wreckinside.js';
 import { ATTACK_WIN, BOSS_CLEAR_SHARE, FINISH_SHARE, battlePay, bossPay, capitalPay } from './bosspay.js';
 import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmosphere, stepFlight, steerTo, forwardOf, rightOf, upOf, CLIMB_MOST } from './flight.js';
-import { GAS, SURFACE, createTerrain, planSurface } from '../gen/terrain.js';
+import { GAS, SURFACE, createTerrain, planSurface, withoutShaping } from '../gen/terrain.js';
+import { fieldClearings, planBattlefield } from '../gen/battlefield.js';
+import { LARGER, createGroundWar } from './groundwar.js';
 import { createFloats, floatRoom } from './gasfloats.js';
 import { createDive, createWorks, dealSeats, stepDive } from './gasgiant.js';
 import { WORKS_GUARDS, WORKS_RACK, createWorksGuard, hurtOn } from './worksguard.js';
@@ -821,11 +823,13 @@ export function createSim({
   // A surface in a run: the roles of its required targets first, which decide its sites; the sites, planned on the
   // ground as it is (round the start at the centre); then the ground with their pads levelled.
   const attack = surface && sector?.fight ? sector.fight : null; // over your own base (see basefight.js), whose ground is its own: `{ by, base }`, the navy that attacks and the base as the save has it
-  const groundRng = surface && sector && !attack ? createRng(seed).fork('ground') : null;
+  const front = surface && !attack && sector?.front ? sector.front : null; // two armies fight over this ground (see groundwar.js): `{ theirs, role }`, the navy yours is up against and who holds what
+  const groundRng = surface && sector && !attack && !front ? createRng(seed).fork('ground') : null;
   const home = Boolean(groundRng) && surface.biome === 'alien' && homeGround(sector.territory ?? null, ship.side); // a Bloom pilot's own ground (see landingforce.js)
   const overCloud = surface?.biome === GAS; // over a gas giant: its works carry what stands on the ground elsewhere (see gasgiant.js)
   const ground = home ? { roles: Array(NESTS).fill('hive'), mimics: 0 } : groundRng ? groundRoles(groundRng) : null;
-  const surfacePlan = attack ? BASE_PLAN : surface ? planSurface(seed, surface.biome, surface.ground ?? null) : null;
+  const surfacePlan = attack ? BASE_PLAN : surface ? front ? withoutShaping(planSurface(seed, surface.biome, surface.ground ?? null)) : planSurface(seed, surface.biome, surface.ground ?? null) : null;
+  const field = front && planBattlefield(seed, createTerrain(surfacePlan).heightAt);
   // A city in a run has districts (see gen/districts.js) in place of sites. Either may have a convoy (see
   // gen/convoys.js), its vehicles in place of some of its fixed targets, its road between two of them.
   const city = ground && surface.biome === 'city' ? planConvoyDistricts(createTerrain(surfacePlan), seed, { sector: curve, start: { x: 0, z: 0 } }) : null;
@@ -843,14 +847,14 @@ export function createSim({
     ...sites.flatMap((s) => s.pads), ...districts.flatMap((d) => [d.pad, d.generator.pad, ...d.relays.map((relay) => relay.pad)]), ...(convoyPlan?.pads ?? []),
   ];
   if (surface && bare) pads.push({ x: 0, z: 0, radius: PAD_RADIUS, rim: PAD_RIM, level: createTerrain(surfacePlan).surfaceAt(0, 0) });
-  const levelled = attack ? createBaseTerrain() : surface ? createTerrain(surfacePlan, pads) : null;
+  const levelled = attack ? createBaseTerrain() : surface ? createTerrain(surfacePlan, pads, field) : null;
   // Every surface's landmark, in a run or not, clear of its sites, its domes and generators, and the start (see gen/landmarks.js).
-  const landmark = levelled && !bare && !attack && !overCloud ? planLandmark(levelled, seed, {
+  const landmark = levelled && !bare && !attack && !front && !overCloud ? planLandmark(levelled, seed, {
     start: { x: 0, z: 0 }, sites, clear: [...districts.flatMap(districtClear), ...(city?.rails.clear ?? []), ...(convoyPlan?.clear ?? [])],
   }) : null;
   // A ruins overlay's cluster (see gen/ruins.js), clear of the sites, the start and the landmark, its pads levelled
   // last: the sites and the landmark stand where they would without it.
-  const ruins = levelled && !bare && surfacePlan.overlay?.kind === 'ruins'
+  const ruins = levelled && !bare && !front && surfacePlan.overlay?.kind === 'ruins'
     ? planRuins(levelled, surfacePlan.overlay, { start: { x: 0, z: 0 }, sites, landmark, clear: convoyPlan?.clear ?? [] })
     : null;
   const terrain = ruins ? createTerrain(surfacePlan, [...pads, ...ruins.pads]) : levelled;
@@ -1196,7 +1200,7 @@ export function createSim({
   const startPoint = attack ? new Vector3(...FIGHT_START) : terrain ? new Vector3(0, terrain.surfaceAt(0, 0) + START_HEIGHT, 0) : new Vector3();
   const offCourier = courierRoute ? courierRoute.start.clone().add(courierRoute.end).multiplyScalar(0.5).addScaledVector(courierRoute.across, -START_OFF) : null;
   const drift = wounded ? woundStart(stationAt, defend.heading, plan.star.pos) : null;
-  const facing = route ?? watchRoad ? (route ?? watchRoad).dir : drift ? drift.facing : lay ? lay.facing : defend ? routeAt(defend.heading).dir : courierRoute ? courierRoute.start.clone().sub(offCourier).normalize() : null; // the first attack's bearing, as a route's heading
+  const facing = field ? new Vector3(Math.sin(field.facing), 0, -Math.cos(field.facing)) : route ?? watchRoad ? (route ?? watchRoad).dir : drift ? drift.facing : lay ? lay.facing : defend ? routeAt(defend.heading).dir : courierRoute ? courierRoute.start.clone().sub(offCourier).normalize() : null; // the first attack's bearing, as a route's heading
   const youStart = route ? laneStart(route, 0).addScaledVector(route.across, -BESIDE) : watchRoad ? watchRoad.end.clone().addScaledVector(watchRoad.dir, -ROAD) : drift ? drift.pos : lay ? lay.start.clone() : defend ? stationAt.clone().addScaledVector(facing, BY_STATION) : offCourier ?? startPoint;
   const startHeading = facing ? lookRotation(youStart, youStart.clone().add(facing), new Quaternion()) : new Quaternion();
   const armed = sector?.carry?.loadout ?? loadout; // a later leg of a planet sector goes on with the sector's (see takeCarry)
@@ -1299,6 +1303,7 @@ export function createSim({
       { x: 0, z: 0, r: PROP_START_CLEAR },
       ...(landmark ? [{ x: landmark.x, z: landmark.z, r: landmark.reach }] : []),
       ...(ruins?.pads.map((p) => ({ x: p.x, z: p.z, r: p.radius + p.rim })) ?? []),
+      ...(field ? fieldClearings(field) : []),
     ] : [],
     landmark,           // on a surface: its landmark (see gen/landmarks.js), solid in the obstacle grid; null where none fits
     ruins,              // on a surface with a ruins overlay: its cluster (see gen/ruins.js), solid in the obstacle grid; null where none
@@ -2189,13 +2194,14 @@ export function createSim({
   if (home) placeHomeGround(groundRng);
   else if (ground) placeGround(groundRng);
   else if (shown) placeAirfield(shown, 0);
-  const holdsMini = terrain && (!bare || surface.walker) && !attack; // (the encounters show asks for one on a bare ground)
+  const holdsMini = terrain && (!bare || surface.walker) && !attack && !front; // (the encounters show asks for one on a bare ground)
   if (holdsMini) placeDiver();
-  if (terrain && !bare && !attack) placeHazards();
+  if (terrain && !bare && !attack && !front) placeHazards();
   if (holdsMini) placeWalker();
   if (terrain && !bare && !attack && !gasWorks) placeProps();
   if (ground && !home) placeWarden(); // (among what stands there)
   if (attack) sim.groundFight = sim.baseFight = placeBaseFight();
+  if (front) sim.groundFight = placeGroundWar();
   const wreckInside = deadShip && createWreckInside(sim, deadShip, {
     id: () => nextId++, rng: createRng(seed).fork('dead ship guns'), radius: BOLT_RADIUS, spread: spreadDirection, emit,
     targets: () => foesOf('enemy', 'wreck').filter((s) => !s.unseen && !s.hidden && !s.mount), // whom its bolts can hurt
@@ -2524,7 +2530,7 @@ export function createSim({
     const way = new Vector3();
     const bolt = (ship, from, dir, { damage, shot, reach }, radius, kind = voiceOf(ship)) => {
       if (!sim.projectiles.spawn({ pos: from, vel: _w.copy(dir).multiplyScalar(shot), damage: damage * damageScale(ship), owner: 'enemy', life: (reach * 1.2) / shot, radius, damageKind: fireOf(ship), source: ship.id, side: firesFor(ship) })) return;
-      emit({ type: 'shot', owner: 'enemy', friendly: false, id: ship.id, kind, pos: from.clone(), dir: dir.clone() });
+      emit({ type: 'shot', owner: 'enemy', friendly: ship.friendly, id: ship.id, kind, pos: from.clone(), dir: dir.clone() });
     };
     const spread = (dir, st) => spreadDirection(dir, st.spread, draws, way); // `st.spread` degrees off at most
     return {
@@ -2583,6 +2589,23 @@ export function createSim({
       open: (from, to, except) => { const met = hitsTerrain(from, to, _open); return met === null || met === except; },
       fly: (role, count) => sim.spawnGroup(role, undefined, count, undefined, undefined, { side: by }).map(theirs),
     }, { seed, sector: curve, by, base: attack.base, size: attack.size, from: attack.from, quiet: attack.quiet });
+  }
+
+  /** The two armies on this ground (see groundwar.js), each in its navy's paint. */
+  function placeGroundWar() {
+    const looks = createRng(seed).fork('war looks');
+    return createGroundWar({
+      sim, emit, spent: (e, by) => hurt(e, e.dmg.hullMax, null, null, by),
+      drawn: (side, kind) => ({ plan: planVehicle(looks, side, kind, kind === 'bunker' ? 1 : LARGER), paint: { ...VEHICLE_PAINTS[side] } }),
+      vehicle(side, hull, x, z, yaw, body, paint) {
+        const e = sim.spawnGround('vehicle', x, z, looks.int(0, 0xffffffff), { objective: false, side, yaw, body, paint });
+        e.dmg = createDamageable({ hull: hull * sim.difficulty.hull, shield: 0 });
+        return Object.assign(e, { ofLanding: !e.friendly });
+      },
+      gun: (side, x, z, yaw) => { const e = sim.spawnGround('flak', x, z, looks.int(0, 0xffffffff), { objective: false, side, yaw, paint: { ...DEFENCE_PAINTS[side] } }); return Object.assign(e, { ofLanding: !e.friendly }); },
+      arms: vehicleArms(createRng(seed).fork('war arms')),
+      clear: (from, to, except) => { const met = hitsTerrain(from, to, _open); return met === null || met === except; },
+    }, { seed, yours: ship.side, theirs: front.theirs, role: front.role, field });
   }
 
   /**
@@ -10885,6 +10908,7 @@ export function createSim({
     if (!player.alive) return;
     if (sim.phase === 'surface') {
       if (attack) return void (sim.baseFight.over === 'won' && clearBase()); // its fliers and its end are its own
+      if (front) return; // (nothing ends it yet)
       if (stage === 'surface' && endsOnSurface && (!sim.objective || sim.objective.done)) clearSurface();
       else if (stage === 'surface' && !endsOnSurface && player.flight.position.y > terrain.ceiling) leaveLeg(false);
       else directSurface(dt);

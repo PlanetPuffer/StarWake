@@ -850,7 +850,7 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
     case 'surface': {
       const p = sim.player, o = sim.objective, { x, y, z } = p.flight.position;
       if (!p.alive) return '';
-      if (sim.groundFight) return attackLeft(sim.groundFight);
+      if (sim.groundFight) return sim.groundFight.goal ?? attackLeft(sim.groundFight);
       const alt = `ALT ${Math.round(y - (sim.terrain.cloud ?? sim.terrain.surfaceAt(x, z)))}`;
       if (sim.stage === 'surface' && sim.endsOnSurface) {
         if (sim.terrain.ceiling - y < CEILING_WARN) return 'CEILING · IT TURNS YOU BACK';
