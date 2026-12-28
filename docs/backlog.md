@@ -1207,9 +1207,9 @@ it), and add new deferred findings here in the PR that defers them.
 - The prism's fight, the budget's baseline, is 78% obstacle-grid gathering (its lance's traces through 5,000 cells a
   step). A faster grid query would make every sector cheaper but tighten every budget held against the prism.
 - **Minor (from the review): `foesFor`'s step cache is dropped when the enemies' or the wing's length changes**
-  (`world.js`), and its marks and chunks are by place in `sim.enemies`. Sound today: between the bolts and the
+  (`world.js`), and its lists are copies. Sound today: between the bolts and the
   ordnance ships only join (pushes), and every splice runs outside the two. A splice and a push of the same count in
-  that window would misalign them; dropping the cache where ships join or leave, not by length, would end it.
+  that window would leave the newcomer out; dropping the cache where ships join or leave, not by length, would end it.
 - `src/sim/work.js` counts two kinds of work for the tests; if a later pass cuts other work (the AI's picks, the
   parts' loops), count it there and bound it in `tests/fleetperf.test.js` the same way.
 

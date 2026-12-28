@@ -3,10 +3,10 @@
 // and shot in the air, and every event), to the last bit. For a change meant only to make the step cheaper.
 //   node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s] [--ignore type.field,type,...]
 // --ignore: event fields, or all events of a type, left out of the comparison, for a change that tells the sim's events more.
-// The six attacks on Cairn, each without a trade port and with one, fly 200 s each whatever --seconds says, or no vehicle of theirs drives, and the six whole ones 500.
+// The six attacks on Cairn, each without a trade port and with one, and the two on a base with its outposts fly 200 s each whatever --seconds says, or no vehicle of theirs drives, and the six whole ones 500.
 // The other checkout (a `git worktree` of the base, with `npm ci` run in it) flies its own sim, kits and pilot. It
 // prints a line a scenario and exits 1 if any differs; a filter runs those whose name holds it, so parts can run at
-// once. Three seeds of every scenario, 40 s each, take some twenty minutes in one process, a third of it the whole attacks.
+// once. Three seeds of every scenario, 40 s each, take some twenty-five minutes in one process, a third of it the whole attacks.
 import { resolve, join } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { TRACED, fullAttack, tracedAttack } from '../baseattackkit.js';
