@@ -48,7 +48,8 @@ function filledEdge(a, d, v, head, t) {
 }
 /** Where the bows of its three warships are, awake, in the ring's frame (the world's units), and which two each river runs between. */
 const BOWS = (() => { const stand = standGate(STAGES[1], createStand()); return HULLS.map((i) => { const { on, at } = POINTS[`point${i}`], e = stand[on].elements, [x, y, z] = at; return [0, 1, 2].map((r) => UNIT * (e[r] * x + e[4 + r] * y + e[8 + r] * z + e[12 + r])); }); })();
-export const WAR_DEEP = -BOWS.reduce((sum, b) => sum + b[2] / 3, 0);
+/** How far before the ring's middle its rivers run: ahead of its bows, so whoever is between them sees it before them and not beside them. */
+export const WAR_DEEP = 170 - BOWS.reduce((sum, b) => sum + b[2] / 3, 0);
 /** Each river: from, to, how long, and the way across it (out from the ring's middle), how far that is from the middle, and round. */
 export const RIVERS = Object.freeze([[0, 1], [1, 2], [2, 0]].map(([i, j]) => {
   const [ax, ay] = BOWS[i], [bx, by] = BOWS[j], long = Math.hypot(bx - ax, by - ay), x = (bx - ax) / long, y = (by - ay) / long, side = ax * y - ay * x > 0 ? 1 : -1, nx = y * side, ny = -x * side;

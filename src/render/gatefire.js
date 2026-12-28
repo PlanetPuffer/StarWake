@@ -127,7 +127,7 @@ const SPARKS = {
   },
   slot(put, t) { // the bursts its floor and its ceiling are made of, each a place of its own, over and over
     const f = FIRE.slot, s = slotAt(t, _s), long = 0.62, k = 1 - ease((t - f.ends + 0.4) / 0.4), c = Math.cos(s.roll), q = Math.sin(s.roll), g = clamp(t / 0.4) * (1 - ease((t - f.warns - 0.2) / 0.3));
-    if (g > 0) for (const side of [1, -1]) for (let i = -4; i <= 4; i++) for (let n = 0; n < 24; n++) { const x = i * 170, y = side * s.high; put(x * c - y * q, x * q + y * c, -f.from - 72 * n, 5, ORANGE, 1.6 * g); } // two flat grids, where it will be
+    if (g > 0) for (const side of [1, -1]) for (let i = -4; i <= 4; i++) for (let n = 0; n < 24; n++) { const x = i * 170, y = side * s.high; put(x * c - y * q, x * q + y * c, -f.from - 72 * n, 8, ORANGE, 2.6 * g); } // two flat grids, where it will be
     for (let i = 0; i < 90; i++) {
       const start = f.warns + 0.55 * chance(i, 1), n = Math.floor((t - start) / long);
       if (n < 0) continue;

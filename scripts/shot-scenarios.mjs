@@ -6085,6 +6085,46 @@ export const SCENARIOS = {
       ];
     },
   },
+  gateattacks: {
+    describe: 'each of the Gate\'s first seven attacks as you fly on and watch it from your own ship (--gpu): its sign, and its fire',
+    sheet: { columns: 4, kb: 900 },
+    steps: ({ side, sector }) => {
+      /** Its attack `what` (\`form\`: of the barrel) in \`stage\`, flown on till its fire is \`t\` seconds on; you hang about where you are, turned to it. */
+      const until = (stage, what, form, t, start) => ({ call: `(() => {
+        const sw = starwake, sim = sw.sim, f = sim.player.flight, M = sw.gfx.camera.matrix.constructor, up = f.position.clone().set(0, 1, 0);
+        sim.invincible = true;
+        if (${start}) {
+          sim.waveIndex = sim.waveTotal;
+          for (const rock of sim.asteroids) rock.pos.y -= 9000;
+          for (const e of sim.enemies) e.alive = false;
+          const ahead = f.position.clone().set(0, 0, '${what}' === 'door' ? -1700 : -1100).applyQuaternion(f.quaternion).add(f.position);
+          const boss = sim.spawnBoss(ahead, 'greatgate');
+          for (const e of [boss, ...boss.parts]) e.arrival = 0;
+          if (${stage} > 1) sim.wearGate(${stage}, true);
+          boss.flight.velocity.set(0, 0, 0);
+          boss.flight.quaternion.setFromRotationMatrix(new M().lookAt(boss.flight.position, f.position, up));
+          Object.assign(boss.ai, { next: '${what}', filled: '${form}' === 'filled', rest: 0 });
+        }
+        const boss = sim.boss, ai = boss.ai;
+        for (const g of ai.guns) g.t = 9;
+        for (let k = 0; k < 1200; k++) {
+          const fire = ai.fire.find((x) => x.of === '${what}');
+          if (fire && fire.t >= ${t}) return 'ok';
+          if (!ai.act && !fire) { ai.next = '${what}'; ai.rest = 0; }
+          if (ai.act) ai.act.chains = false;
+          f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, boss.flight.position, up));
+          sw.aim.reset(f.quaternion);
+          sw.advance(fire ? 1 / 20 : 0.15);
+        }
+        return 'FAIL: no ${what}: ' + JSON.stringify([ai.act?.what, ai.act?.mode, ai.act?.t]);
+      })()` });
+      const each = [[1, 'wall', '', 1.4, 2.7], [1, 'pinwheel', '', 1.2, 3.6], [1, 'lid', '', 1, 4.4], [2, 'barrel', 'hollow', 1.5, 3.2], [2, 'barrel', 'filled', 3.6, 5], [2, 'door', '', 1.4, 3.6], [2, 'oldwar', '', 1, 2.6], [2, 'slot', '', 0.9, 3]];
+      return [
+        ...launchRun(side, sector), ...invincible,
+        ...each.flatMap(([stage, what, form, sign, does]) => [{ call: JUMP(6, JSON.stringify({ boss: null, planet: false, twist: null, capital: null, battle: null, sectorSeed: 6562, mix: { kind: 'solo', wing: 0 } }), 'true') }, until(stage, what, form, sign, true), { shot: `${form || what}-sign` }, until(stage, what, form, does, false), { shot: `${form || what}-fire` }]),
+      ];
+    },
+  },
   devilfish: {
     describe: 'the Devilfish held still: from in front, a quarter, behind, above and below, near and far, its horns apart, its tail up over it, turning, its parts shot off, and wheeling over a pilot who sits',
     steps: ({ side, sector }) => {

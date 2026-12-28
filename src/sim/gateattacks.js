@@ -121,7 +121,7 @@ export const ATTACKS = Object.freeze({
   },
   /** Fire from its whole rim, that falls all round whoever is under it, shuts, and comes up through them. */
   lid: {
-    likes: [1, 0], fire: 'lid', takes: 0.3, near: 540, far: 720, tell: FIRE.lid.warns, does: FIRE.lid.ends - FIRE.lid.warns, room: 105,
+    likes: [1, 0], fire: 'lid', takes: 0.3, near: 640, far: 820, tell: FIRE.lid.warns, does: FIRE.lid.ends - FIRE.lid.warns, room: 105,
     /** How deep its hem falls round one `far` under it who goes down at `down`: farther than they would come by themselves, and no farther than the slowest ship can. */
     deepFor(far, down) { return far + this.room + down * (down > 0 ? 1.5 : 0.9); },
     place(ship, act, q, hold) {

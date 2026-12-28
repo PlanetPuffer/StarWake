@@ -274,7 +274,10 @@ export function createGateView(group, effects) {
       if (f.kind === 'wall') { // out from the middle, but on the arc that sleeps
         for (let i = 0; i < N; i++) if (i !== f.arc) for (const at of SEAMS) l.put(placed(LIT[i].arc, at.at), 130 * k, HUE.fire, 1.1 * k * clamp(t * 1.4 - at.late));
       } else if (f.kind === 'arms') for (const { arc, engine } of LIT) { l.put(placed(arc, engine), 170 * k, HUE.green, 1.1 * k); l.put(_p, 80 * k, HUE.white, 1.2 * k); }
-      else if (f.kind === 'lid') for (let i = 0; i < 24; i++) l.put(_p.set(Math.cos(i * TAU / 24) * 690, Math.sin(i * TAU / 24) * 690, -120), 100 * k, HUE.fire, 1.1 * k);
+      else if (f.kind === 'lid') for (let i = 0; i < 24; i++) { // it runs out over its face to the rim
+        const a = i * TAU / 24, r = i % 2 ? 690 : 430;
+        l.put(_p.set(Math.cos(a) * r, Math.sin(a) * r, -130), 110 * k, HUE.fire, 1.2 * k * (i % 2 ? clamp(t * 1.6 - 0.4) : 1));
+      }
       else if (f.kind === 'hollow') for (const { gun, mouth } of LIT) l.put(placed(gun, mouth), 100 * k, HUE.lime, 1.5 * k);
       else if (f.kind === 'face') for (let i = 0; i < 6; i++) l.put(_p.set(Math.cos(i * TAU / 6) * 268, Math.sin(i * TAU / 6) * 268, -40), 120 * k, HUE.lime, 1.4 * k);
       else if (f.kind === 'war') HULLS.forEach((i) => l.put(placed(POINTS[`point${i}`].on, POINTS[`point${i}`].at), 160 * k, i === 0 ? HUE.fire : HUE.ice, 1.6 * k));
