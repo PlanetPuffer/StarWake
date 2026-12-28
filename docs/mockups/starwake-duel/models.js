@@ -25,13 +25,13 @@ export const PAIRS = [['rail', 'seeker'], ['scatter', 'mines'], ['massdriver', '
 
 /** Light in the shape of a thing: bright where it turns from you, so its edges draw it. `through`: seen through what is before it. */
 const shine = (hex, through) => new THREE.ShaderMaterial({
-  transparent: true, depthWrite: false, depthTest: !through, blending: THREE.AdditiveBlending, toneMapped: false, uniforms: { hex: { value: new THREE.Color(hex) }, k: { value: 1 } },
+  transparent: true, depthWrite: false, depthTest: !through, blending: THREE.AdditiveBlending, toneMapped: false, uniforms: { hex: { value: new THREE.Color(hex) }, k: { value: 1 }, base: { value: through ? 0.05 : 0.16 } },
   vertexShader: `varying vec3 vN, vE; void main() { vec4 p = vec4(position, 1.0); vec3 n = normal;
     #ifdef USE_INSTANCING
     p = instanceMatrix * p; n = mat3(instanceMatrix) * n;
     #endif
     vec4 e = modelViewMatrix * p; vN = normalize(normalMatrix * n); vE = normalize(-e.xyz); gl_Position = projectionMatrix * e; }`,
-  fragmentShader: 'uniform vec3 hex; uniform float k; varying vec3 vN, vE; void main() { float f = 1.0 - abs(dot(normalize(vN), normalize(vE))); gl_FragColor = vec4(hex * k * (0.10 + 0.95 * f * f), 1.0); }' });
+  fragmentShader: 'uniform vec3 hex; uniform float k, base; varying vec3 vN, vE; void main() { float f = 1.0 - abs(dot(normalize(vN), normalize(vE))); gl_FragColor = vec4(hex * k * (base + 0.95 * f * f), 1.0); }' });
 /** `make()`'s shape in light, `k` its state's brightness. */
 const ofLight = (name, make, hex, { unit = 1, through = false } = {}) => ({
   name, origin: true, unit, pieces: { all: { object() { const look = shine(hex, through), o = make(); o.traverse((m) => { if (m.isMesh) { m.material = Array.isArray(m.material) ? m.material.map(() => look) : look; m.onBeforeRender = () => {}; if (through) m.renderOrder = 5; } if (m.isLight || m.isSprite) m.visible = false; }); o.userData.look = look; return o; } } },
@@ -72,14 +72,17 @@ const TUNNEL = {
 const DARK = {
   name: 'dark', origin: true, unit: 1,
   pieces: { all: { object() {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(9000, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, toneMapped: false,
+    const m = new THREE.Mesh(new THREE.SphereGeometry(2600, 48, 32), new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, toneMapped: false,
       vertexShader: 'varying vec3 vD; void main() { vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: `${NOISE_GLSL} varying vec3 vD; float h3(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
         void main() { vec3 d = normalize(vD), g = d * 90.0, i = floor(g), f = fract(g) - 0.5; float s = h3(i), star = step(0.988, s) * exp(-dot(f, f) * 90.0) * (0.25 + 0.75 * h3(i + 3.0));
           float cloud = max(0.0, fbm(d * 2.2 + 4.0, 4)), road = exp(-pow(d.y * 5.0 + 0.4 * d.x, 2.0)) * smoothstep(0.1, 1.0, d.z);
           gl_FragColor = vec4(vec3(0.006, 0.007, 0.016) + vec3(0.03, 0.02, 0.055) * cloud + vec3(0.02, 0.05, 0.07) * road + vec3(0.7, 0.8, 1.0) * star, 1.0); }` }));
-    m.frustumCulled = false; m.renderOrder = -5; return m;
-  } } }, pose() {},
+    m.frustumCulled = false; m.renderOrder = -0.5; // over the sky, under all that burns
+    m.userData.dark = true; return m;
+  } } },
+  /** The sky's star and planet put out: there are none here (every scene after these is dark too). */
+  pose({ on }) { if (on) globalThis.starwake?.gfx.scene.traverse((o) => { if ((o.isSprite && o.parent?.children.length <= 3 && o.scale.x > 300) || (o.isMesh && !o.userData.dark && /Sphere|Icosahedron/.test(o.geometry.type) && o.getWorldPosition(new THREE.Vector3()).length() > 0 && (o.geometry.parameters?.radius ?? 0) * o.getWorldScale(new THREE.Vector3()).x > 60)) o.visible = false; }); },
 };
 export const GOLD = 0xffc070, BLUE = 0x58b0ff, GHOSTLY = 0xe8a860;
 export const MODELS = [
