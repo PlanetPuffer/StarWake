@@ -9,7 +9,7 @@
 //   tower  { hurt }   burnt and in scaffolding
 //   store  [{ id: 'flak', level: 1 }, …]   its defences that do not stand: the town grows by them too
 //   ships  [{ ship: 'gunship', level: 2, look: 4, i: 1, berth: 0, broken, mending }, …]   its own ships that have a berth (gen/baseberths.js), `i` their place in the line, `look` what they are drawn by
-//   dark   the share of the windows gone dark, 0 to 1
+//   feast  sectors the town still feasts for an attack won
 //   port   { level, broken, mending }   the trade port on the cliff, or null
 //   shields  whether its domes are up
 import * as THREE from 'three';
@@ -155,7 +155,7 @@ export function* buildBase(gfx, clock) {
 
   let kept = null, bared = false, flown = false; // kept: where shuttles come down. bared: nothing moves, as on Low, and the lift and the waterfall's spout are gone but for a fight, where they are solid; `flown` over, it stays as it began, so that what is seen is what is solid
   /** Whether piece `name` is there: the lift and the spout, and the port's cranes, which swing where things move (life.js). */
-  const isUp = (name) => (name === 'cliff' ? !bared || Boolean(shown?.fight) : name === 'cranes' ? bared || Boolean(shown?.fight) : true);
+  const isUp = (name) => (name === 'cliff' ? !bared || Boolean(shown?.fight) : name === 'cranes' ? bared || (Boolean(shown?.fight) && !life.back) : true);
   const HUNG = ['port', 'cranes']; // what reaches down the cliff, under the plateau's own grid (basesolids.js)
   const upNow = (hung) => [...pieces].flatMap(([name, p]) => (isUp(name) && HUNG.includes(name) === hung ? [p.points] : []));
 
@@ -320,6 +320,8 @@ export function* buildBase(gfx, clock) {
       world.update(time, camera, quality);
       life.update(time, camera, bared ? 'low' : quality, LAMPS.value, air.fog, gfx.renderer.domElement.height);
     },
+    /** The attack on it that is flown now (sim/basefight.js), or null: the city takes it as base/mood.js says; `hear` what that sounds like. */
+    react: life.react, hear: life.hear,
     /** How an enemy is drawn to stand out in this light as at noon: { dark, pale } (see playership.js setNight). */
     foes,
     /** How smoke is lit now, `{ way, tone }`, and the tint of the clouds you fly into, in CSS: white by day. Both follow the hour. */
