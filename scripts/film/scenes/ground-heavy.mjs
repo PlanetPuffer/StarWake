@@ -1,33 +1,33 @@
 // The heavy hull of both navies and the wall of light it holds up, in the war on the strip: each near, the wall going up, fire stopped at it and
 // a tank firing from behind it; then you before it: over it, round it, and through it. You fly for the Compact, their walls are the Hegemony's.
 //
-//   npm run film -- ground-heavy <out folder> [--stills] [--night]
+//   npm run film -- ground-heavy <out folder> [--stills]
 import { eye, f, groundWar, inShip, nose, point, ride, sim, sw, tough, v } from '../kit.js';
 
 const BEFORE = 24; // s they have been at it
-let fight, field, who = null, path = null, high = 0, spot = null;
+let fight, field, who = null, path = null, spot = null;
 const over = (u, w, up = 0) => { const x = field.at.x(u, w), z = field.at.z(u, w); return v(x, sim.terrain.surfaceAt(x, z) + up, z); };
 const away = () => { f.position.copy(over(-300, 0, 500)); f.velocity.set(0, 0, 0); sw.input.fire = false; };
 /** On for `most` seconds or till `done()`, every frame drawn, you out of their way. */
 function on(most, done = () => false) { for (let t = 0; t < most && !done(); t += 1 / 60) { away(); sw.advance(1 / 60); } }
-function war() {
-  if (sim?.groundFight?.places) return;
+/** A battle `been` seconds old, another for each scene. */
+function war(been = BEFORE) {
   inShip('wayfarer', { side: 'compact', secondaries: ['seeker', 'seeker'] });
   groundWar('push', { n: 5 });
   fight = sim.groundFight;
   field = fight.field;
   sim.invincible = true;
-  on(BEFORE);
+  on(been);
 }
 /** The shield vehicle of army `a` that `fits`, waited for. */
-const find = (a, fits = () => true) => { war(); on(240, () => (who = fight.armies[a].driven.list.find((x) => x.wall && x.ship.alive && fits(x)))); };
+const find = (a, fits = () => true, been) => { war(been); on(240, () => (who = fight.armies[a].driven.list.find((x) => x.wall && x.ship.alive && fits(x)))); };
 const mate = (x) => x.war.squad.all.find((o) => o.kind === 'tank' && o.ship.alive);
 /** The place `far` before it (behind it under nought), `up` over it and `off` to its side, never in the ground. */
 const by = (far, up, off) => { const p = who.ship.flight.position, s = Math.sin(who.yaw), c = Math.cos(who.yaw), x = p.x - s * far + c * off, z = p.z - c * far - s * off; return v(x, Math.max(p.y + up, sim.terrain.surfaceAt(x, z) + 5), z); };
-const near = (words, seconds, a, fits, at, up = 3) => ({
-  words, seconds, fov: 45, rigid: true, set: () => { find(a, fits); tough(who.ship, 20); high = 0; }, fly: away, eye: () => by(...at), at: () => who.ship.flight.position.clone().add(v(0, up, 0)),
+const near = (words, seconds, a, fits, at, up = 3, been = BEFORE) => ({
+  words, seconds, fov: 45, rigid: true, set: () => { find(a, fits, been); tough(who.ship, 20); }, fly: away, eye: () => by(...at), at: () => who.ship.flight.position.clone().add(v(0, up, 0)),
 });
-const moving = (x) => x.ship.flight.velocity.length() > 7;
+const packed = (x) => x.ship.flight.velocity.length() > 4 && x.ship.ai.out < 0.01;
 /** The seat's camera behind you again, wherever you were put. */
 function settle() {
   const p = f.position.clone(), way = nose().multiplyScalar(55);
@@ -54,9 +54,9 @@ const flown = (seconds, from = 0.08, till = 1) => (u) => {
 const mix = (a, b, t) => a + (b - a) * Math.min(1, Math.max(0, t)) ** 2 * (3 - 2 * Math.min(1, Math.max(0, t)));
 
 export const SCENES = {
-  hegemony: near('The Hegemony\'s heavy hull', 4.5, 1, (x) => moving(x) && x.ship.ai.out === 0, [34, 17, 30]),
-  compact: near('The Compact\'s', 4.5, 0, (x) => moving(x) && x.ship.ai.out === 0, [34, 17, -30]),
-  up: near('Its arms swing out, and the wall goes up', 6, 1, (x) => x.ship.ai.out > 0.02 && x.ship.ai.out < 0.1, [62, 26, 44], 10),
+  hegemony: near('The Hegemony\'s heavy hull', 4.5, 1, packed, [34, 17, 30], 3, 2),
+  compact: near('The Compact\'s', 4.5, 0, packed, [34, 17, -30], 3, 2),
+  up: near('Its arms swing out, and the wall goes up', 6, 1, (x) => x.ship.ai.out > 0.02 && x.ship.ai.out < 0.1, [62, 26, 44], 10, 0),
   stops: near('What comes at its front stops there', 6.5, 1, (x) => x.wall.up && x.wall.strain < 0.3 * x.wall.breakAt && x.war.squad.exchange, [46, 30, 62], 10),
   behind: near('Those behind it fire on', 5.5, 0, (x) => x.wall.up && mate(x) && x.war.squad.exchange && mate(x).aim?.e.alive && mate(x).wait < 0.8, [-88, 26, 26], 10),
   above: {

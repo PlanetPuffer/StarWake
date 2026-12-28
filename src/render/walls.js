@@ -11,7 +11,7 @@ const OPENS = 0.55, SHUTS = 0.35, BURSTS = 0.7; // s each takes
 const RINGS = 6, RING = 0.7;          // rings at once on one, and how long each runs (s)
 const BOW = [2.5, 6];                 // its middle stands so far before the flat sheet that stops the shots, its ends so much further back (units at Cairn's size)
 const FOOT = 14, COLUMNS = 24;        // it goes on so far into the ground, for a slope
-const BRIGHT = 2.1;
+const BRIGHT = 1.5;
 
 const VERTEX = /* glsl */ `
   varying vec2 vAt; // across it from its middle, up it from the ground
@@ -38,8 +38,8 @@ const FRAGMENT = /* glsl */ `
     vec2 p = vAt / 6.0, a = mod(p, K) - K * 0.5, b = mod(p - K * 0.5, K) - K * 0.5, g = dot(a, a) < dot(b, b) ? a : b, cell = p - g;
     float side = max(abs(g.x), dot(abs(g), normalize(K))), dice = chance(floor(cell * 4.0 + 0.5));
     float wide = clamp(fwidth(side) * 1.4, 0.02, 0.3), line = smoothstep(0.5 - wide - 0.03, 0.5 - 0.02, side) * (1.0 - smoothstep(0.12, 0.3, wide));
-    float edge = min(HALF.x - abs(vAt.x), HALF.y - vAt.y), rim = exp(-max(edge, 0.0) * 1.05) + 0.35 * exp(-max(edge, 0.0) * 0.28);
-    float glow = 0.085 + 0.06 * (1.0 - clamp(vAt.y / HALF.y, 0.0, 1.0)) + 0.16 * line + 1.25 * rim;
+    float edge = min(HALF.x - abs(vAt.x), HALF.y - vAt.y), rim = exp(-max(edge, 0.0) * 1.6) + 0.22 * exp(-max(edge, 0.0) * 0.4);
+    float glow = 0.085 + 0.06 * (1.0 - clamp(vAt.y / HALF.y, 0.0, 1.0)) + 0.16 * line + 0.85 * rim;
     glow += uState.z * (0.1 + 0.35 * line) * (0.55 + 0.45 * sin(uState.w * (9.0 + 14.0 * dice) + dice * 40.0));
     glow += 1.6 * exp(-open * 9.0) * step(uState.x, 0.999);
     for (int i = 0; i < ${RINGS}; i++) {

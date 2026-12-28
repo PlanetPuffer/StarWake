@@ -207,7 +207,7 @@ export function createSquads({ field, armies, rng, on }) {
       war.barU = war.u;
       war.barV = war.v;
       v.barred = 0;
-      if (war.bars > BARRED.most) { war.bars = 0; war.holds = rng.range(...BARRED.waits); return halts(v); } // (it is in reserve till they go on)
+      if (war.bars > BARRED.most) { war.bars = BARRED.most; war.holds = rng.range(...BARRED.waits); return halts(v); } // (no way round them: it is in reserve till they go on)
       war.backs = BARRED.by * war.bars;
       return -BACKS.speed;
     }
