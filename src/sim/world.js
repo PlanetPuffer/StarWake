@@ -43,6 +43,8 @@ import { WARDEN, ploughStops, postBy, stationWarden } from './warden.js';
 import { hasWalker, planBeat, shapesFor } from '../gen/walkerpath.js';
 import { createDiver } from './diverfight.js';
 import { hasDiver, planLoop } from '../gen/diverloop.js';
+import { createFortFight } from './fortfight.js';
+import { builderOf, hasFort, planFortLoop } from '../gen/fortloop.js';
 import { spheresOf } from '../gen/formations.js';
 import { districtClear } from '../gen/districts.js';
 import { planLandmark } from '../gen/landmarks.js';
@@ -230,6 +232,7 @@ import {
 export const EVENT_TYPES = [
   'walker', // a planet's great walker's (walkerfight.js): `what` of it
   'diver', // an ocean's diving warship's (diverfight.js), likewise
+  'fort', // a sky fortress's (fortfight.js), likewise
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
   'playerHit', 'shieldDown', 'arc', 'ricochet', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
@@ -636,6 +639,8 @@ const WALKER_HERE = Object.freeze({
   gantry: "Gantry walker on the ground here. Not our target. There's pay in it if you want it.",
 });
 const DIVER_HERE = 'Warship out there, one of the diving kind. Leave it or sink it, it pays.';
+const FORT_LAUNCHES = 70;     // its fighters leave it this fast
+const FORT_HERE = 'Sky fortress up there. Not our job today. Good pay if you want it.';
 const SHELL_FUSE = 5, SHELL_SIZE = 3; // a great walker's shell bursts this near a ship, and is drawn this many times a flak shell's size
 const WALKER_CLEAR = 125;       // the props too big to step on keep this far off a great walker's beat
 const TARGET_FIELD = 1500;     // ground targets stand within this of the surface's centre…
@@ -1315,6 +1320,7 @@ export function createSim({
     walker: null,       // on a surface, its great walker if it has one (see walkerfight.js)
     airfield: null,     // on a surface in a run, its airfield if it has one (see airfield.js)
     diver: null,        // …or on an ocean its diving warship (see diverfight.js)
+    fort: null,         // …or over a city, lava or a gas giant its sky fortress (see fortfight.js)
     fort: null,         // a sky fortress (see fort.js): no sector has one yet, a debug key stands it
     convoy: null,       // on a surface in a run, its convoy if it has one: `{ plan, ships, gun, drive, said }` (see placeConvoy)
     stands: [],         // a city's districts' stands (see gen/districts.js), each with its `y` and its spheres, solid in the obstacle grid
@@ -2151,8 +2157,8 @@ export function createSim({
   });
   // Cloaked, in a storm, in smoke or landing, the player is unseen: the enemies fly to sim.lastSeen and hold fire.
   Object.defineProperty(player, 'unseen', { get: () => player.alive && (player.cloaked || player.stormed || player.smoked || player.landing !== null) });
-  /** The planet's mini-boss, a great walker or a diving warship, or null: made, stepped, hit and paid for alike. */
-  const mini = () => sim.walker ?? sim.diver;
+  /** The planet's mini-boss, a great walker, a diving warship or a sky fortress, or null: made, stepped, hit and paid for alike. */
+  const mini = () => sim.walker ?? sim.diver ?? sim.fort;
   /** The player is sheltered by a capital: from a bay's mouth until the launch, and for a launch's protection after it. */
   const sheltered = () => player.landing !== null || player.guard > 0;
   /** Nothing hurts the player: debug, or sheltered. */
@@ -2194,6 +2200,7 @@ export function createSim({
   if (terrain && !bare && !attack) placeHazards();
   if (holdsMini) placeWalker();
   if (terrain && !bare && !attack && !gasWorks) placeProps();
+  if (holdsMini) placeFort();
   if (ground && !home) placeWarden(); // (among what stands there)
   if (attack) sim.groundFight = sim.baseFight = placeBaseFight();
   const wreckInside = deadShip && createWreckInside(sim, deadShip, {
@@ -2805,7 +2812,7 @@ export function createSim({
    */
   function placeWalker() {
     const asked = surface.walker ?? null;
-    if (asked === 'diver' || overCloud || !asked && (!ground || home || convoyPlan || bloomHeld(territory) || sim.landmark?.kind === 'walker' || !hasWalker(seed, curve, surface.biome))) return;
+    if (asked === 'diver' || asked === 'fort' || overCloud || !asked && (!ground || home || convoyPlan || bloomHeld(territory) || sim.landmark?.kind === 'walker' || !hasWalker(seed, curve, surface.biome))) return;
     const targets = sim.enemies.filter((e) => e.required).map((e) => e.flight.position);
     const side = miniSide();
     const beat = planBeat(terrain, seed, asked ? [asked] : shapesFor(seed, side, surface.biome), { start: { x: 0, z: 0 }, targets, clear: sim.clearings });
@@ -2822,6 +2829,17 @@ export function createSim({
     for (const p of loop.places) sim.clearings.push({ x: p.x, z: p.z, r: WALKER_CLEAR, tall: true });
     const side = miniSide();
     sim.diver = createDiver(miniIo('diver', side, DIVER_HERE), loop, side);
+  }
+  /** A sky fortress over a city, a lava world or a gas giant (see gen/fortloop.js), by the walkers' rules, or as `surface.walker` asks for one over any of them. Placed after all that stands there, for it hangs over it; its warden's turn is its own. */
+  function placeFort() {
+    if (surface.walker !== 'fort' && (surface.walker || !ground || home || convoyPlan || bloomHeld(territory) || !hasFort(seed, curve, surface.biome))) return;
+    const solid = [...propSpheres, ...siteSpheres].map((s) => ({ x: s.pos.x, z: s.pos.z, r: s.radius, top: s.pos.y + s.radius }));
+    for (const o of [...(sim.works ?? []), ...sim.afloat]) solid.push({ ...o.flight.position, r: o.radius, top: o.flight.position.y + o.hull.max.y });
+    for (const d of sim.domes) solid.push({ x: d.center.x, z: d.center.z, r: d.radius, top: d.center.y + d.radius });
+    const loop = planFortLoop(terrain, seed, { start: { x: 0, z: 0 }, targets: sim.enemies.filter((e) => e.required).map((e) => e.flight.position), solid });
+    if (!loop) return;
+    const side = miniSide();
+    sim.fort = createFortFight(miniIo('fort', side, FORT_HERE), loop, side, builderOf(seed, side));
   }
   /** Whose the planet's mini-boss is. */
   function miniSide() { return raiders === 'compact' || raiders === 'hegemony' ? raiders : 'rogue'; }
@@ -2850,7 +2868,7 @@ export function createSim({
       },
       spread: (way, degrees, out) => spreadDirection(way, degrees, walkerRng, out),
       bolt: (from, way, st) => sim.projectiles.spawn({ ...shot(st), pos: from, vel: _w.copy(way).multiplyScalar(st.speed), life: (st.to * 1.2) / st.speed, radius: st.size ?? BOLT_RADIUS, kind: st.kind ?? 'bolt', clearOf: sim[kind].body }),
-      shell: (from, way, st, life) => sim.ordnance.spawn({ ...shot(st), kind: 'flak', pos: from, vel: _w.copy(way).multiplyScalar(st.speed), life, blast: st.blast, fuse: SHELL_FUSE, size: st.size ?? SHELL_SIZE }),
+      shell: (from, way, st, life, through = false) => sim.ordnance.spawn({ ...shot(st), clearOf: through ? sim[kind].body : null, kind: 'flak', pos: from, vel: _w.copy(way).multiplyScalar(st.speed), life, blast: st.blast, fuse: SHELL_FUSE, size: st.size ?? SHELL_SIZE }),
       missile: (from, way, damage, who, speed, turn = ENEMY_MISSILE.turnRate) => sim.ordnance.spawn({ ...shot({ damage }), kind: 'missile', pos: from, vel: _w.copy(way).multiplyScalar(Math.max(speed, ENEMY_MISSILE.speed)), life: ENEMY_MISSILE.life, turnRate: turn, speed: Math.max(speed, ENEMY_MISSILE.speed), target: who, targetId: who.id }),
       ring: (at, radius, life) => emit({ type: 'flakMark', id: core().id, pos: at.clone(), radius, life }),
       say: () => saySpace(here),
@@ -2865,6 +2883,13 @@ export function createSim({
         if (points > 0) emit({ type: 'kill', role: ship.role, points, combo: 1, by: by ?? 'wing', pos: ship.flight.position.clone() });
       },
       patch: (at) => addPickup('hull', at, sim.zero, false),
+      /** A fighter of its own, `role`, out at `at` along `way`; none while the sky is as full as it may be. */
+      launch(role, at, way) {
+        if (fieldMax - freeEnemies() < 1) return null;
+        const e = addEnemy(role, at.clone(), new Quaternion().setFromUnitVectors(_w.set(0, 0, -1), way), walkerRng.int(0, 0xffffffff), { side, draws: walkerRng });
+        e.flight.velocity.copy(way).multiplyScalar(FORT_LAUNCHES);
+        return e;
+      },
       drop(ship) {
         ship.alive = false;
         emit({ type: 'despawn', id: ship.id });
@@ -4570,7 +4595,7 @@ export function createSim({
     if (sim.crescent && !arriving(sim.crescent) && !sim.crescent.apart) sim.solidHulls.push(sim.crescent);
     for (const s of sim.capitalWrecks) if (s.solid) sim.solidHulls.push(s);
     if (sim.snare) sim.solidHulls.push(sim.snare);
-    if (mini()) sim.solidHulls.push(mini().body);
+    if (mini()?.body.hull) sim.solidHulls.push(mini().body);
     if (sim.airfield) sim.solidHulls.push(sim.airfield.body);
     if (sim.works) for (const w of sim.works) sim.solidHulls.push(w);
     for (const o of sim.afloat) if (o.alive) sim.solidHulls.push(o);
@@ -5061,7 +5086,7 @@ export function createSim({
     if (sim.domes.some((d) => d.up && d.center.distanceTo(p) < d.radius + size + 20)) return false; // nor under a dome
     if (sim.snare && hullGap(sim.snare, p) < size + 20) return false; // nor inside the Snare
     if (deadShip && hullGap(deadShip, p) < size + FIELD_ROOM) return false; // nor in the dead ship
-    if (mini() && hullGap(mini().body, p) < size + 40) return false; // nor in the great walker's legs, or the warship
+    if (mini()?.body.hull && hullGap(mini().body, p) < size + 40) return false; // nor in the great walker's legs, the warship or the fortress
     if (sim.works?.some((w) => hullGap(w, p) < size + 40) || sim.afloat.some((o) => o.alive && hullGap(o, p) < size + 40)) return false; // nor in a floating works, or what floats round them
     if (terrain) return !outsideArena(p, 100 + size) && p.y > terrain.surfaceAt(p.x, p.z) + height + size;
     if (p.length() > plan.arena - 100 - size) return false;
@@ -5429,7 +5454,7 @@ export function createSim({
     }
     ship.alive = false;
     if (ship.pilot) downPilot(ship, blow, by, last);
-    if (mini()?.has(ship)) { // a mini-boss's part: no wreck of its own (see walkerfight.js, diverfight.js)
+    if (mini()?.has(ship)) { // a mini-boss's part: no wreck of its own (see walkerfight.js, diverfight.js, fortfight.js)
       emit({ type: 'despawn', id: ship.id });
       mini().down(ship, by);
       return;
@@ -6607,7 +6632,7 @@ export function createSim({
   function damageScale(ship) {
     if (ship?.ai?.power) return ship.ai.power; // a gun of your base's (see baseguns.js), or a dropship over it
     const role = (ship?.mount?.host ?? ship)?.role ?? '';
-    if (role === 'walkercore' || role === 'divercore') return mini().hits;
+    if (role === 'walkercore' || role === 'divercore' || role === 'fortcore') return mini().hits;
     return Object.hasOwn(BOSS_PHASES, role) ? sim.difficulty.damage * bossGrowth(sim.curve ?? 1) : sim.difficulty.damage;
   }
 
@@ -12230,9 +12255,9 @@ export function createSim({
   /**
    * The segment's first contact (the nearest to p0) with a live rock, a hulk, a prop, a structure, a big body, a
    * capital ship's hull (or a broken one's section) or the ground, written to `out`: what it met in the obstacle grid,
-   * the capital or section, or BODY_OR_GROUND; null if none. `own` as for capitalEntry, `theirs` as for groundHit.
+   * the capital or section, or BODY_OR_GROUND; null if none. `own` and `clearOf` as for capitalEntry, `theirs` as for groundHit.
    */
-  function hitsTerrain(p0, p1, out, passes = null, own = false, theirs = false) {
+  function hitsTerrain(p0, p1, out, passes = null, own = false, theirs = false, clearOf = null) {
     _mid.copy(p0).add(p1).multiplyScalar(0.5);
     _near.length = 0;
     obstacleGrid.query(_mid, p0.distanceTo(p1) * 0.5, _near);
@@ -12250,7 +12275,7 @@ export function createSim({
       const t = groundHit(p0, p1, theirs);
       if (t !== null && t < first) { first = t; met = BODY_OR_GROUND; }
     }
-    const hull = capitalEntry(p0, p1, 0, null, own);
+    const hull = capitalEntry(p0, p1, 0, clearOf, own);
     if (hull && hull.t < first) { first = hull.t; met = hull.cap; }
     if (met) out.copy(p0).lerp(p1, first);
     return met;
@@ -12366,7 +12391,7 @@ export function createSim({
           return;
         }
       }
-      const met = hitsTerrain(o.prev, o.pos, _v, null, ofYourGuns(o.owner, o.side ?? null), o.owner === 'enemy');
+      const met = hitsTerrain(o.prev, o.pos, _v, null, ofYourGuns(o.owner, o.side ?? null), o.owner === 'enemy', o.clearOf);
       if (td !== null && (!met || o.prev.distanceTo(_v) > td * o.prev.distanceTo(o.pos))) {
         stopAtDome(stop.dome, o.prev, o.pos, td, _v, o.damage, o.owner); // it goes off at the dome
         if (!goesOff(o, _v)) {
@@ -12565,7 +12590,6 @@ export function createSim({
     });
     stepFreighters(dt);
     mini()?.step(dt);
-    sim.fort?.step(dt);
     sim.airfield?.step(dt);
     if (sim.convoy) driveConvoy(dt); // before the shots, so they meet the vehicles where they are now
     for (const e of sim.enemies) if (e.grounded && e.alive && e.ai.drive) stepDrive(e, terrain, GROUND_SINK, dt);

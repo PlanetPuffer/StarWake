@@ -1,6 +1,7 @@
 // The Encounters tab's entries. Each encounter's name, what it is, how it fights and a tip are written here; its stats,
 // weaknesses, places and parts are read from the game's own tables. Only the UI reads these (the dock, and the HUD for a
 // role's name): the record of defeats (encounters.js) stays free of the sim, so the save layer never loads it.
+import { FORT } from '../gen/fortplan.js';
 import { AIRFIELDS_FROM, GUNS, RESERVE } from '../gen/airfieldplan.js';
 import { createRng } from '../core/rng.js';
 import { ENVIRONMENTS, ENVIRONMENT_NAMES, GAS_FROM } from '../gen/scene.js';
@@ -300,6 +301,11 @@ const ENTRIES = {
     description: "A warship that dives, never your target: it leaves you alone until you hit it or fly too close while it is up. It fights in rounds of 22 seconds. Under the water nothing you fire reaches it, and it sends missiles up at you and throws columns of water where you are heading. Then the sea boils, it comes up, and its two gun houses and its small guns all fire. It cannot go on for long without cooling: two long lids lift off its glowing vents, and that is when to hit it. They shut with a blast of steam, and down it goes.",
     tip: "Shoot the vents while the lids are up, and be clear of them when they shake and whistle. Hurt them badly in one go and it shuts them early and dives, a great salvo of missiles behind it. While it is under, turn off wherever the sea boils white ahead of you, or fly over 150, where only its missiles reach. A gun house shot out stops half its shells, but what is left comes quicker, with one missile more. Fly far off and it goes back to its work.",
   },
+  fortcore: { // a sky fortress, by its core likewise (see fortfight.js)
+    name: 'Sky fortress',
+    description: "A fortress on four great fans, drifting high over cities, lava and the gas giant. It is never your target: it leaves you alone until you hit it or fly too close. Then it sends its fighters out of its bow, two at a time and eight in all. Three of its six guns are on whoever is near, and its flak bursts where you are heading. Rockets go up at whoever is above it and missiles at whoever is over its back, and a beam burns straight down at whoever is under it. Two fans gone, it lists and sinks, its bow goes dark, and its core hangs bare under its keel.",
+    tip: "Shoot out any two fans, then come at the core from below, between beams. A violet line follows you first: once it stands still, fly straight on out of it, never back. Turn out of the ring where the flak will burst, and go across the rockets' path. Each fan gone, its attacks come closer together. Its guns and its flak can be shot out too. Fly far off and it goes back to its drifting.",
+  },
   carrier: {
     name: 'Carrier', description: 'A command ship with a flight deck, an island aft and a hangar bay in each quarter, that runs past you on long straight legs and comes about level for the next. Deck guns guard it first, and the fighters standing on its deck roll to the catapults and take off two at a time. Hurt, its fore deck is torn off: it lies side-on to you and its bays open. Nearly broken, the shutters drop from its bridge, and it opens the range and scrambles its reserve from hatches in its belly, an elite among them. Flak guns on its hull burst shells where you are heading. Deeper in, mines drop from its keel and escorts guard its bays.',
     tip: `Its hull is armoured while a deck gun stands, then while a bay does. Fly low along the deck, where its guns cannot reach, and shoot the fighters where they stand: each is one fewer to take off. Come at its sides for the bays. Then go for the bridge: what lands on it does half as much again. When a red ring appears ahead, turn off it at once. Its flares come only off a side with a bay standing, never over the deck, burn ${SIDE_FLARES.life} seconds and chase you within ${SIDE_FLARES.leash} of its hull.`,
@@ -445,6 +451,8 @@ const ENTRIES = {
   core: { name: 'Beam core', description: 'The open breech of its beam, bare once its bow has fallen away. It never breaks: what you land on it hurts the hull half as much again.' },
   walkerknee: { name: 'Knee', description: `A joint of its legs, with a lit lamp. Any ${countWords(KNEES_TO_OPEN)} gone, in any order, bring it down and open its core. Each one gone, its attacks come closer together.` },
   walkergun: { name: "The Keep's gun", description: `One of its five. Where none of them points, its flak and its missiles cannot find you either, until it has slowly turned. Shot out, a gun goes up with its shells and breaks half of each knee beside it: two side by side bring down the leg between. It pays nothing itself, and leaves a gap when all of them swing round.` },
+  fortfan: { name: 'Fan', description: 'One of the four that hold it up. Any two gone, it sinks and its core is bare. Each of the two pays a fifth, and makes its attacks come three tenths faster.' },
+  fortgun: { name: 'Gun', description: 'One of its six turrets, or the flak on its deck. None has to go. Each one shot out is quiet for good; it pays nothing itself.' },
   divergun: { name: 'Gun house', description: 'One before its tower and one astern, two long guns in each. Neither has to go before its vents can be hit. Each one gone, the rest of its attacks come a quarter faster.' },
 };
 
@@ -472,6 +480,7 @@ function statsOf(id) {
     const { class: cls, hull, shield } = ROLE_STATS[id];
     return { class: cls, hull: hull + KNEES_TO_OPEN * ROLE_STATS.walkerknee.hull, shield, explodes: false, points: 10 * walkerPay(WALKER_FROM) };
   }
+  if (id === 'fortcore') return { class: ROLE_STATS[id].class, hull: ROLE_STATS[id].hull + FORT.falls * ROLE_STATS.fortfan.hull, shield: 0, explodes: false, points: 10 * walkerPay(WALKER_FROM) }; // …and the fans that must go before it
   if (id === 'divercore') return { class: ROLE_STATS[id].class, hull: ROLE_STATS[id].hull, shield: 0, explodes: false, points: 10 * walkerPay(WALKER_FROM) };
   const s = bossStats(id, Infinity); // a boss with forms at its last, the one it is met in longest
   return { class: s.class, hull: s.hull, shield: s.shield, explodes: false, points: POINTS[id] };
@@ -565,6 +574,7 @@ function foundOf(id, section) {
     return { from, places: [`The boss of ${BOSS_DRAW[id] > 1 ? 'some' : 'a few'} of the sectors from ${from}; the route card says which`] };
   }
   if (LANDING_ROLES.includes(id)) return { from: Math.max(PLANET_FROM, MIX_FROM), places: ["A Bloom pilot's own ground, in a home defence with a planet"] };
+  if (id === 'fortcore') return { from: WALKER_FROM, places: ['Half of the cities, lava worlds and gas giants with no convoy, drifting high off to one side of the targets'] };
   if (id === 'divercore') return { from: WALKER_FROM, places: ['Half of all ocean worlds, sailing its round off to one side of the targets'] };
   if (id === 'walkercore') return { from: WALKER_FROM, places: ['Some rocky, icy and desert worlds with no convoy, walking its beat off to one side of the targets'] };
   if (id === 'airfield') return { from: AIRFIELDS_FROM, places: ['About half the rocky, desert and icy worlds the Bloom does not hold, one of the targets, in place of a generator'] };
@@ -684,6 +694,7 @@ const GANTRY_GUNS = Object.freeze([
 ]);
 
 function partsOf(id) {
+  if (id === 'fortcore') return ['fortfan', 'fortgun'].map((role) => ({ role, ...ENTRIES[role], weaknesses: weaknessesOf(ROLE_STATS[role]) }));
   if (id === 'divercore') return [{ role: 'divergun', ...ENTRIES.divergun, weaknesses: weaknessesOf(ROLE_STATS.divergun) }];
   if (id === 'walkercore') return [['walkerknee'], ['walkergun'], ...GANTRY_GUNS.map((entry) => ['walkergun', entry])].map(([role, entry = ENTRIES[role]]) => ({ role, ...entry, weaknesses: weaknessesOf(ROLE_STATS[role]) }));
   const { shatter, bodies, plating: hide } = ROLE_STATS[id] ?? {}, ships = shatter?.into ?? (bodies ? [bodies.into] : []), plating = hide?.into;
@@ -721,7 +732,7 @@ export function encounterFacts(id) {
     id, section, ...ENTRIES[id], class: stats.class, traits, color: typeColor(id), hull: stats.hull, shield: stats.shield,
     // a boss's pay grows with the sector (see bosspay.js), and a capital ship's
     points: section === 'Bosses' ? 10 * bossPay(id, found.from) : section === 'Capital ships' ? 10 * capitalPay(found.from) : stats.points,
-    weaknesses: weaknessesOf(stats), staying: section === 'Bosses' ? stayingOf(id) : null, found, parts: section === 'Capital ships' || section === 'Cruisers' || id === 'walkercore' || id === 'divercore' || (ROLE_STATS[id] && (hostsParts(planOf(id)) || ROLE_STATS[id].plating || ROLE_STATS[id].bodies)) ? partsOf(id) : [],
+    weaknesses: weaknessesOf(stats), staying: section === 'Bosses' ? stayingOf(id) : null, found, parts: section === 'Capital ships' || section === 'Cruisers' || id === 'walkercore' || id === 'divercore' || id === 'fortcore' || (ROLE_STATS[id] && (hostsParts(planOf(id)) || ROLE_STATS[id].plating || ROLE_STATS[id].bodies)) ? partsOf(id) : [],
     elite: eliteOf(id),
   };
 }
