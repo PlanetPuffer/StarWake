@@ -16,7 +16,7 @@ import { VEHICLES } from '../src/sim/vehicles.js';
 import { createHeavyFire } from '../src/render/heavyfire.js';
 import { alone, hullGap, warSim } from './groundwarkit.js';
 import { DT, controls } from './simkit.js';
-import { outlineOf, overlap, plotOf } from './vehiclekit.js';
+import { outlineOf, overlap, plotSized } from './vehiclekit.js';
 
 const NAVIES = ['hegemony', 'compact'], HEAVY = ['shield', 'greatrockets', 'arcgun'], KINDS = ['flaktank', 'tank', 'rack', 'siegegun', ...HEAVY];
 const design = (side, kind) => `${side} ${onField(side, kind)}`;
@@ -119,7 +119,7 @@ test('nobody stands in another, however long the two are', () => {
       if (i % 20) continue;
       for (const { driven: { list } } of sim.groundFight.armies) for (const v of list) for (const o of list) if (o !== v && o.ship.id < v.ship.id && v.ship.alive && o.ship.alive) {
         if (hullGap(v, o) > 0) continue;
-        const deep = overlap(plotOf(v, LARGER), plotOf(o, LARGER)); // (as drawn, their corners cut)
+        const deep = overlap(plotSized(v, LARGER), plotSized(o, LARGER)); // (as drawn, their corners cut)
         assert.ok(deep < 1, `${v.kind} in ${o.kind} by ${deep.toFixed(1)} at ${sim.time.toFixed(0)}, seed ${seed}`);
       }
     }

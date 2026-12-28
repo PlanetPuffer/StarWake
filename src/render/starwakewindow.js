@@ -34,6 +34,9 @@ const STANDS = Object.freeze({
   dreadnought: { at: [0, -10, -420], size: 0.95, turn: turnOf(0, -Math.PI / 2, 0), sky: [0x06222c, 0x2f8b9c], rim: 0x9fe8ff, light: 0xffb050, fill: 0.55 },
 });
 
+/** Which design `boss` is of, and how it is turned to face along +Z: for the road inside the jump, which remembers the same two (starwakeroadlights.js). */
+export const bossDesign = (boss) => DESIGNS[boss], bossTurn = (boss) => STANDS[boss].turn;
+
 // The hole, as every pixel drawn through it asks for it: its middle and its face in the eye's own space, how wide it is, and the picture's size as the eye sees it.
 const HOLE = { uWinC: { value: new THREE.Vector3() }, uWinN: { value: new THREE.Vector3() }, uWinR: { value: 1 }, uWinView: { value: new THREE.Vector4() }, uWinTan: { value: new THREE.Vector2() } };
 const THROUGH = `uniform vec3 uWinC, uWinN; uniform float uWinR; uniform vec4 uWinView; uniform vec2 uWinTan;

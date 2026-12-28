@@ -1,5 +1,5 @@
 // The last duel (src/sim/starwakefight.js), for tuning the Starwake: how many of `--seeds` fights (20) each of `--hands` (weak, average, good; straight, who
-// flies straight on; far, who hangs far off; sits, a good one who strikes nothing in Communion) wins, how long it lasts, what is left of its hull, how large it is on the screen and how much of the time, how often and why it boosts, what it answers with, and what each
+// flies straight on; circles, who turns one way for good; far, who hangs far off; hides, who keeps behind the wreck's pieces; sits, a good one who strikes nothing in Communion) wins, how long it lasts, what is left of its hull, how large it is on the screen and how much of the time, how often and why it boosts, what it answers with, and what each
 // of its guns takes from you a second it is on. `--each ships`, `guns` or `seconds`: that for each of those (`--only a,b`: for these of them; `--from` the first seed). `--saves`: the share of a pilot's harm its answers save it, `--time` seconds
 // flown with them and without, you unable to die. `--with primary=rail,secondary=lance,ship=mattock`: that on you in every one of them. By attack: what each takes a fight,
 // and what struck last; and what your gun does. tests/starwakefight.test.js holds the terms. Six to 24 fights say little: 60 a cell, on GitHub:

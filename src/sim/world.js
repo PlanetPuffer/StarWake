@@ -263,7 +263,7 @@ export const EVENT_TYPES = [
   'playerHit', 'shieldDown', 'arc', 'ricochet', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
   'cruiserIn', 'lampTurns', 'crescentIn', 'thornsLit', 'thornsThrown', 'lineThrown', 'lineHeld', 'lineLost', 'cradleShut', 'raiderOut', 'raiderClear',
-  'starwakeNext', 'starwakeOver', 'starwakeTurns', 'starwakeJoins', 'starwakeBreath', 'starwakeCasts', 'starwakeRuns', 'starwakeLoose', 'starwakeWindow', 'starwakeShell', 'starwakeAgain', 'starwakeCommunion', 'starwakeHint', 'starwakeHome', 'starwakeWreck', 'starwakeFalters', 'starwakeClamp', 'starwakeDash', 'starwakeGoes', 'starwakeRam', 'starwakeLight', 'starwakeBare', 'starwakeArm', 'starwakeBoost', 'starwakeSpent', 'starwakeWinds', 'starwakeCloak', 'starwakeSears', 'starwakeStops',
+  'starwakeNext', 'starwakeOver', 'starwakeTurns', 'starwakeJoins', 'starwakeBreath', 'starwakeCasts', 'starwakeRuns', 'starwakeLoose', 'starwakeWindow', 'starwakeShell', 'starwakeAgain', 'starwakeCommunion', 'starwakeHint', 'starwakeHome', 'starwakeJump', 'starwakeWreck', 'starwakeFalters', 'starwakeClamp', 'starwakeDash', 'starwakeGoes', 'starwakeRam', 'starwakeLight', 'starwakeBare', 'starwakeArm', 'starwakeBoost', 'starwakeSpent', 'starwakeWinds', 'starwakeCloak', 'starwakeSears', 'starwakeStops',
   'broodStirs', 'broodOut', 'crescentTurns', 'crescentWinds', 'crescentCharges', 'crescentSpent',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown', 'wallHit', 'wallBreak', 'wallUp',
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'trailMend', 'trailShake', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
@@ -3562,7 +3562,7 @@ export function createSim({
     sim.flares.forEachAlive((fl) => {
       const t = fl.target, stop = fl.owner === 'enemy' && fl.from ? fireStop('enemy', firesFor(fl.from), fl.prev, fl.flight.position) : null;
       if (stop) { // it dies on a dome of your base's
-        stopAt(stop.by, fl.prev, fl.flight.position, stop.t, _v, fl.damage, 'enemy');
+        stopAt(stop.by, fl.prev, fl.flight.position, stop.t, _v, fl.damage, 'enemy', fl.from.id);
         flareOut(fl, true);
         return;
       }
@@ -9101,7 +9101,7 @@ export function createSim({
     traceAim(ship);
     _to.copy(ship.ai.aim).multiplyScalar(ship.ai.reach).add(_from);
     const stop = fireStop('enemy', firesFor(ship), _from, _to);
-    if (stop) stopAt(stop.by, _from, _to, stop.t, _to, spec.damage * sim.difficulty.damage, 'enemy');
+    if (stop) stopAt(stop.by, _from, _to, stop.t, _to, spec.damage * sim.difficulty.damage, 'enemy', ship.id);
     const hits = [];
     for (const e of foesOf('enemy', firesFor(ship))) {
       const t = segmentSphereHit(_from, _to, e.flight.position, e.radius * HIT_SCALE + SNIPE_BEAM);
@@ -11187,7 +11187,7 @@ export function createSim({
       _at.copy(b.prev).lerp(b.pos, stopT);
       if (!glances) { sim.projectiles.kill(b, _at); lands(b); }
       if (dome) {
-        stopAt(dome, b.prev, b.pos, stopT, _v, b.damage, b.owner);
+        stopAt(dome, b.prev, b.pos, stopT, _v, b.damage, b.owner, b.source);
         return;
       }
       if (shot) {
@@ -11714,12 +11714,20 @@ export function createSim({
     const strike = strikePattern(STRIKE.shells, STRIKE.radius).map((off, k) => ({ range: 900, speed: 1, damage: STRIKE.harm, blast: STRIKE.blast, flies: STRIKE.flies + k * STRIKE.gap, off }));
     const near = (o) => 1.6 * o.speed, flares = statsFor('flares', STAR_PILOT.kit.level);
     let away = null; // the bodies while Communion's sky hides them, and where you were as it shut
+    /** All that flies, by `by`, and the picture with it. */
+    const moves = (by) => {
+      for (const ship of [player, foe, ...sim.wing]) ship.flight.position.add(by);
+      sim.lastSeen.add(by);
+      player.ability?.anchor?.add(by); // (where a siege lock holds you)
+      for (const pool of [sim.projectiles, sim.ordnance]) pool.forEachActive((b) => { b.pos.add(by); b.prev.add(by); });
+      emit({ type: 'starwakeHome', by });
+    };
     const clears = () => {
       sim.projectiles.forEachActive((b) => { if (b.owner === 'enemy') sim.projectiles.kill(b); });
       sim.ordnance.forEachActive((o) => { if (o.owner === 'enemy') sim.ordnance.kill(o); });
     };
     const fight = createStarwakeFight(sim, foe, {
-      emit, rng: createRng(seed).fork('the last duel'), answers: sector.starwakeAnswers, before: sector.communed, plan, waits: sector.mix.gate === true,
+      emit, rng: createRng(seed).fork('the last duel'), answers: sector.starwakeAnswers, before: sector.communed, inside: sector.mix.jump === true, plan, waits: sector.mix.gate === true,
       burn: (share) => drain(player, share * tuning.playerHull, foe.id),
       sears: (ship, share) => drain(ship, share * tuning.playerHull, foe.id),
       hunted: () => missileOn(foe, near),
@@ -11729,12 +11737,9 @@ export function createSim({
         for (const a of asteroids) a.alive = false;
       },
       returns() { // the bodies stay where they are and all that flies goes back to them, for the sector's edge is round them too
-        const by = away.at.sub(player.flight.position);
-        for (const ship of [player, foe, ...sim.wing]) ship.flight.position.add(by);
-        for (const pool of [sim.projectiles, sim.ordnance]) pool.forEachActive((b) => { b.pos.add(by); b.prev.add(by); });
+        moves(away.at.sub(player.flight.position));
         bodies.push(...away.bodies);
         away = null;
-        emit({ type: 'starwakeHome', by });
       },
       spend() {
         clears();
@@ -11743,7 +11748,7 @@ export function createSim({
       },
       flares: () => throwFlares(foe, flares, FLARE_COUNT) > 0,
       leap: (to) => leap(foe, to),
-      clear: (from, to) => landsClear(from, to, foe.radius),
+      clear: (from, to) => landsClear(from, to, foe.radius) && fight.jump?.holds(to) !== false,
       second: (stats, shot) => fireSecondary(foe, stats, shot),
       arc() {
         emit({ type: 'arcBurst', pos: foe.flight.position.clone(), radius: ARC.radius });
@@ -11766,7 +11771,7 @@ export function createSim({
       },
       board: () => boardStarwake(foe),
       pieces() {
-        if (sector.mix.dark) return null;
+        if (sector.mix.dark || sector.mix.jump) return null;
         const ids = { newId: () => nextId++ };
         sim.gateWreck ??= deadGate(forwardOf(player.flight.quaternion, new Vector3()).multiplyScalar(HEART_AHEAD).add(player.flight.position), player.flight.quaternion, ROLE_RADIUS.greatgate[0], ids);
         foe.flight.position.copy(sim.gateWreck.flight.position);
@@ -11789,6 +11794,8 @@ export function createSim({
         sim.gateWreck = null;
         for (const a of asteroids) a.alive = false;
         bodies.length = 0;
+        moves(player.flight.position.clone().negate()); // the road lies in the sector's middle, far from its edge
+        player.outside = foe.outside = false; // (nor is anybody still turned for home from past it)
       },
     });
     fight.road.plan = planShip(createRng(ship.seed ?? 0).fork('ship'), ship.id, null, kitLoadout(twinPilot(player.primary.id, player.secondaries[player.selected]?.id ?? null).kit)); // your violet self's
@@ -12380,7 +12387,7 @@ export function createSim({
     const foes = foesOf(owner, firesFor(shooter));
     const stop = fireStop(owner, firesFor(shooter), _from, _to);
     if (stop && stop.t < reach) {
-      stopAt(stop.by, _from, _to, stop.t, _to, damage, owner);
+      stopAt(stop.by, _from, _to, stop.t, _to, damage, owner, shooter.id);
       worn = met = null;
     } else _to.lerp(_from, 1 - reach);
     if (owner !== 'enemy' && sim.works?.includes(met)) hurtOn(met, shooter.id, sim.time);
@@ -12835,11 +12842,12 @@ export function createSim({
   }
   /**
    * The point just outside `stop` over where the segment from `a` to `b` crosses it at `t`, in `out`; a ripple there.
-   * What stopped there, `damage` of `owner`'s, strains it: a burst breaks it (see stops.js).
+   * What stopped there, `damage` of `owner`'s (gun or ship `source` of theirs), strains it: a burst breaks it (see stops.js).
    */
-  function stopAt(stop, a, b, t, out, damage, owner) {
+  function stopAt(stop, a, b, t, out, damage, owner, source = -1) {
     offSkin(stop, out.copy(a).lerp(b, t));
     stopSays(stop, 'hit', out, owner);
+    if (stop.sheet && !stop.yours && sim.baseFight) damage *= sim.baseFight.strains(stop.id, owner, source);
     if (strainStop(stop, damage)) stopSays(stop, 'breaks', out, owner);
     return out;
   }
@@ -13026,7 +13034,7 @@ export function createSim({
       }
       const met = hitsTerrain(o.prev, o.pos, _v, null, ofYourGuns(o.owner, o.side ?? null), o.owner === 'enemy', o.clearOf);
       if (td !== null && (!met || o.prev.distanceTo(_v) > td * o.prev.distanceTo(o.pos))) {
-        stopAt(stop.by, o.prev, o.pos, td, _v, o.damage, o.owner); // it goes off at the dome
+        stopAt(stop.by, o.prev, o.pos, td, _v, o.damage, o.owner, o.source); // it goes off at the dome
         if (!goesOff(o, _v)) {
           emit({ type: 'ordnanceHit', targetId: null, pos: _v.clone() });
           sim.ordnance.kill(o);
@@ -13197,9 +13205,11 @@ export function createSim({
       const aimDir = climbing ? upward(f, _home) : player.outside ? homeward(f.position, _home) : controls.aimDir;
       const aimUp = turned ? upOf(f.quaternion, _homeUp) : controls.aimUp;
       _prevPos.copy(f.position);
-      const fly = terrain ? stepAtmosphere : stepFlight;
+      const fly = terrain ? stepAtmosphere : stepFlight, road = starFight?.jump; // (road: inside the jump, it carries you)
+      road?.before();
       const held = siegeHolds(controls), brake = controls.brake === true; // a siege lock holds it where it stopped
       fly(f, { ...steerTo(f, aimDir, aimUp, undefined, terrain ? ATMOSPHERE.bank : undefined), throttle: held ? 0 : controls.throttle, boost: controls.boost && (!held || brake || f.boostLatch), brake }, playerParams, dt);
+      road?.carries(_prevPos, brake, dt);
       pull(player, dt);
       keepInside(player, dt);
       if (held) pinAnchor();

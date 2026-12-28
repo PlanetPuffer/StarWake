@@ -65,7 +65,7 @@ for (const [name, wall] of [['with no wall', () => ({})], ['with the whole wall'
           assert.ok(waited.get(v) < 45, `${seed}: ${v.kind} waits with nothing to do at ${v.ship.flight.position.toArray().map(Math.round)}`);
         }
         if (k++ % 3) return;
-        const plots = vehicles.map((v) => plotOf(v));
+        const plots = vehicles.map(plotOf);
         vehicles.forEach((v, a) => {
           const at = `${seed} ${v.kind} way ${v.lane.way.section} at ${v.ship.flight.position.toArray().map(Math.round)}`;
           for (let b = 0; b < a; b++) assert.equal(overlap(plots[a], plots[b]), 0, `${at}: into a ${vehicles[b].kind}`);
@@ -128,7 +128,7 @@ test('two tanks of a squad turn to a gap one after the other, not into each othe
     run(sim, at);
     sim.standing.find((s) => s.stand.at === `wall${gap}`).alive = false;
     let deep = 0;
-    run(sim, 40, { each: () => { const [a, b, c] = squad.map((v) => plotOf(v)); deep = Math.max(deep, overlap(a, b), overlap(a, c), overlap(b, c)); } });
+    run(sim, 40, { each: () => { const [a, b, c] = squad.map(plotOf); deep = Math.max(deep, overlap(a, b), overlap(a, c), overlap(b, c)); } });
     assert.ok(squad.some((v) => v.gone), 'it turns');
     assert.ok(deep < 3, `${from}: ${deep.toFixed(1)} units into each other`); // (a tank is 12 wide: a corner may brush)
   }

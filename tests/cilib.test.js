@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { LOCAL_TOOLS, MEASURE_JOBS, RUN_JOBS, SHARDS, argSets, checkTool, failuresOf, gather, gatherSuite, hasResults, heldBack, myTurn, ownCheckFiles, parseRemote, pieceOf, pieces, repeats, sampled, split, stretches, suiteLine, suiteRun, timesOf, where, grownOf, limitsOf, runsOf } from '../scripts/ci-lib.mjs';
+import { LOCAL_TOOLS, MEASURE_JOBS, RUN_JOBS, SHARDS, argSets, checkTool, failuresOf, gather, gatherSuite, hasResults, heldBack, myTurn, ownCheckFiles, parseRemote, pieceOf, pieces, repeats, sampled, split, stretches, suiteLine, suiteRun, timesOf, verdictOf, where, grownOf, limitsOf, runsOf } from '../scripts/ci-lib.mjs';
 import { summaryLines } from '../scripts/test-queue-lib.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -244,6 +244,14 @@ test('the workflows: read-only, no secrets, first-party actions pinned to a comm
   const measure = readFileSync(join(dir, 'measure.yml'), 'utf8');
   assert.match(measure, /^run-name: .* x\$\{\{ inputs\.machines \}\}$/m, 'heldBack reads there how many machines a run takes');
   assert.match(measure, /max-parallel: \$\{\{ fromJSON\(inputs\.machines\) \}\}/);
+});
+
+test('a suite went as its job "all tests" did, whatever the time limit stopped in a shard; stopped itself, it did not pass', () => {
+  const run = { conclusion: 'cancelled' }, shard = { name: 'shard 8', conclusion: 'cancelled' };
+  assert.equal(verdictOf(run, [shard, { name: 'all tests', conclusion: 'success' }]), 'success');
+  assert.equal(verdictOf({ conclusion: 'success' }, [shard, { name: 'all tests', conclusion: 'failure' }]), 'failure');
+  assert.equal(verdictOf(run, [shard, { name: 'all tests', conclusion: 'cancelled' }]), 'cancelled');
+  assert.equal(verdictOf(run, [shard]), 'cancelled');
 });
 
 test('a piece has ten times its usual time, at least 3 minutes, at most the run\'s limit, and says which stopped it', () => {
