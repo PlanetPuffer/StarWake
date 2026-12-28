@@ -3,10 +3,11 @@
 // bought. Each piece is drawn from the part of the base's state it shows, and from nothing else, so what is unchanged is kept
 // (see render/base.js).
 import { createRng } from '../../core/rng.js';
-import { FILL, HALLS, LEVEL, LOTS, SECTIONS, SPOTS, STRIP, STRIP_DECK, WALL, brink, edgeX, grownBy, sideOf, spotHigh, topAt, wallAt } from '../../gen/baseplan.js';
+import { FILL, HALLS, LEVEL, LOTS, OUTPOSTS, SECTIONS, SPOTS, STRIP, STRIP_DECK, WALL, brink, edgeX, grownBy, sideOf, spotHigh, topAt, wallAt } from '../../gen/baseplan.js';
 import { BUILDINGS, HIGH, TOWN, emptyLot } from './buildings.js';
 import { lift, spout } from './cliff.js';
 import { berthsIn } from './parked.js';
+import { outpost } from './outpost.js';
 import { cranes, port } from './port.js';
 import { L, P, cliffs, corners, createSite, hang, hash, heart, mast, mix3, rubble, scaffold, spot, terraceTop, wall, within } from './parts.js';
 import { SECTION, TAU, upright } from './soup.js';
@@ -37,6 +38,7 @@ export function piecesOf(state) {
     fill: { owned },
     outside: { outside: stands('outside'), strip: stands('strip'), berths },
     ...Object.fromEntries(SECTIONS.map(({ id }) => [`wall${id}`, { level: levelOf(walls[id]), broken: Boolean(walls[id]?.broken), mending: Boolean(walls[id]?.mending), on: spots[`w${id}`] ?? null }])),
+    ...Object.fromEntries(OUTPOSTS.map(({ id }) => [`post${id}`, state.posts?.[id] ?? null])),
   };
 }
 
@@ -66,10 +68,13 @@ const DRAW = {
     berths.forEach((b) => atBerth(c, b));
   },
 };
+/** Whether piece `name` is an outpost, off on a hill of its own. */
+export const isPost = (name) => name.startsWith('post');
 /** Piece `name` drawn from `part` of the state (piecesOf): a site (createSite). `free(x, z, w)`: whether the plateau is bare there. */
 export function drawPiece(name, part, free) {
   const c = createSite();
   if (DRAW[name]) DRAW[name](c, part, free);
+  else if (isPost(name)) { if (part) outpost(c, OUTPOSTS.find(({ id }) => name === `post${id}`), part); }
   else {
     const section = SECTIONS[Number(name.slice(4)) - 1];
     wall(c, section, part.level, part.on && !part.on.broken ? part.on.id : null, part.broken);

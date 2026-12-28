@@ -2,13 +2,12 @@
 // Two bright strands in a haze, with a faint dark lip that holds the edge on bright ice and cloud; on Low, one thin line
 // a side. From far away it is what everyone knows the ship by, so it is never drawn thinner than a few pixels.
 import * as THREE from 'three';
-import { JUMP, TRAIL, slotOf } from '../sim/trail.js';
+import { JUMP, STAYS, TRAIL, slotOf } from '../sim/trail.js';
 
 const WHOLE = Object.freeze({ to: 1, eye: 1, ship: 1 }); // a wake drawn whole everywhere
 const NEAR = 6;     // it is gone this near your eye, so flying back through it never fills the screen
 const DEEP = 1.9; // how much deeper its colour is than the ship's lamps'
 const RECORD = 8;   // numbers a point: the left band's place and when it was laid, the right's and whether it is cut off from the one before
-const MOST = TRAIL.points + 1; // the kept points, and the ship's own slots now
 const [OPENS, WIDE] = TRAIL.opens;
 
 const vertex = /* glsl */`
@@ -16,6 +15,7 @@ attribute vec4 l0; attribute vec4 l1; attribute vec4 l2; attribute vec4 l3; // f
 attribute vec4 r0; attribute vec4 r1; attribute vec4 r2; attribute vec4 r3;
 attribute vec3 corner; // which band, which end, which edge
 uniform float uTime, uThin;
+uniform vec3 uHeld; // a wake that stays (sim/trail.js STAYS): whether it does, when what is blown out was laid before, and how far that has gone
 uniform vec3 uSlim; // createTrailView slim: to, eye, ship
 varying float vAge, vSide, vNear;
 void main() {
@@ -25,7 +25,8 @@ void main() {
   if (r3.w > 0.5) d = c;
   vec3 slid = modelMatrix[3].xyz; // see update
   a += slid; b += slid; c += slid; d += slid;
-  float age = max(0.0, uTime - (far ? l2.w : l1.w));
+  float born = far ? l2.w : l1.w, age = max(0.0, uTime - born);
+  if (uHeld.x > 0.5) { age = min(age, ${STAYS.held.toFixed(2)}); if (born < uHeld.y) age = mix(age, ${(TRAIL.life * 1.05).toFixed(2)}, uHeld.z); }
   vec3 at = far ? c : b, way = far ? d - b : c - a, eye = cameraPosition - at;
   float off = length(eye), wide = age < ${OPENS.toFixed(2)} ? mix(${TRAIL.from.toFixed(2)}, ${WIDE.toFixed(2)}, age / ${OPENS.toFixed(2)}) : mix(${WIDE.toFixed(2)}, ${TRAIL.to.toFixed(2)}, min(1.0, (age - ${OPENS.toFixed(2)}) / ${(TRAIL.life - OPENS).toFixed(2)}));
   vec3 side = cross(way, eye);
@@ -63,7 +64,8 @@ const _tip = new THREE.Vector3();
  * it is (as it drops out of a jump: its wake slides in with it); `strength`: how bright, to yours;
  * `slim`: `to` that share of its width and light at your eye and at the ship, whole `eye` units off and `ship` s old, so that it leads to a ship and does not hide it; `hide()` while no Starwake flies.
  */
-export function createTrailView(group, { strength = 1, slim = WHOLE } = {}) {
+export function createTrailView(group, { strength = 1, slim = WHOLE, points = TRAIL.points } = {}) {
+  const MOST = points + 1; // the kept points, and the ship's own slots now
   const data = new Float32Array((MOST + 3) * RECORD), buffer = new THREE.InstancedInterleavedBuffer(data, RECORD).setUsage(THREE.DynamicDrawUsage);
   const geometry = new THREE.InstancedBufferGeometry(), corners = [], index = [];
   for (const band of [0, 1]) {
@@ -79,7 +81,7 @@ export function createTrailView(group, { strength = 1, slim = WHOLE } = {}) {
   geometry.setIndex(index);
   geometry.instanceCount = 0;
   const light = new THREE.Color(), material = new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uThin: { value: 0 }, uLight: { value: light }, uSlim: { value: new THREE.Vector3(slim.to, slim.eye, slim.ship) } },
+    uniforms: { uTime: { value: 0 }, uThin: { value: 0 }, uLight: { value: light }, uHeld: { value: new THREE.Vector3() }, uSlim: { value: new THREE.Vector3(slim.to, slim.eye, slim.ship) } },
     vertexShader: vertex, fragmentShader: fragment, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   });
@@ -103,7 +105,7 @@ export function createTrailView(group, { strength = 1, slim = WHOLE } = {}) {
   return {
     mesh,
     update({ trail, time, player }, ship, alpha, quality, slid) {
-      const now = time - (1 - alpha) / 60, { at, born, cut, last } = trail, size = TRAIL.points;
+      const now = time - (1 - alpha) / 60, { at, born, cut, last } = trail, size = trail.points, { stays, before, blown } = trail;
       mesh.visible = trail.count > 0;
       if (!mesh.visible) return;
       if (trail.count !== count) { // all of them, oldest first, but the newest: a step ahead of the ship as it is drawn
@@ -111,7 +113,7 @@ export function createTrailView(group, { strength = 1, slim = WHOLE } = {}) {
         n = 0;
         for (let k = 1; k < size; k++) {
           const i = (last + k) % size;
-          if (time - born[i] <= TRAIL.life + 0.1) put(n, at, i * 6, born[i], n === 0 ? 1 : cut[i]), n++;
+          if (stays ? born[i] > -Infinity : time - born[i] <= TRAIL.life + 0.1) put(n, at, i * 6, born[i], n === 0 ? 1 : cut[i]), n++;
         }
         buffer.clearUpdateRanges();
       } else buffer.addUpdateRange((n + 1) * RECORD, 2 * RECORD);
@@ -128,6 +130,7 @@ export function createTrailView(group, { strength = 1, slim = WHOLE } = {}) {
       mesh.position.copy(slid);
       geometry.instanceCount = Math.max(0, drawn - 1);
       material.uniforms.uTime.value = now;
+      material.uniforms.uHeld.value.set(stays ? 1 : 0, Math.max(before, -1e6), Math.min(1, Math.max(0, (now - blown) / STAYS.out)));
       material.uniforms.uThin.value = quality === 'low' ? 1 : 0;
       light.set(player.palette.glow);
       light.setRGB(light.r ** DEEP, light.g ** DEEP, light.b ** DEEP).multiplyScalar(strength); // lamps are nearly white: a band of it is the side's colour

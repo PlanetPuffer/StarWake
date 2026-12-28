@@ -128,7 +128,7 @@ export function createLife(noise) {
   }
   /** What moves at peace is laid anew if the base has changed since it was. */
   function lay() {
-    const { spots, lots, walls, tower, ships, port } = shown.state, now = JSON.stringify([spots, lots, walls, tower, ships, port, grownBy(shown.state)]);
+    const { spots, lots, walls, tower, ships, port, posts: hills } = shown.state, now = JSON.stringify([spots, lots, walls, tower, ships, port, hills, grownBy(shown.state)]);
     if (now === (owed ? owing : key)) return;
     owing = now;
     owed = peace(shown, now);

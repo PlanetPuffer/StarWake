@@ -82,7 +82,8 @@ function recordOf(ship, kit) {
 }
 
 /** A smoke puff's width for `ship` in `look`: its share of the ship's radius, clamped. */
-const puffSize = (ship, look) => clamp(look.size * ship.radius, 0.7, 10);
+const THIN = 0.4; // the Starwake you fight flies half its fight hurt: its smoke is thin, so that it hides neither itself nor what it hangs in the sky
+const puffSize = (ship, look) => clamp(look.size * ship.radius * (ship.star ? THIN : 1), 0.7, 10);
 
 const _at = new THREE.Vector3();
 const _out = new THREE.Vector3();

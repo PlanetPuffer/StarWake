@@ -1488,6 +1488,7 @@ export function createHud(root) {
   const seenBy = { camera: null, width: 0, height: 0 }; // this frame's, for offScreen
   const offScreen = (at) => !onScreen(projectToScreen(at, seenBy.camera, seenBy.width, seenBy.height), seenBy.width, seenBy.height);
   const soundArrow = svg('polygon', { class: 'arrow arrow-sound', points: '0,-11 8,8 0,4 -8,8' }, overlay); // to an Organ's sound for you, off your screen
+  const lightArrow = svg('polygon', { class: 'arrow arrow-violet', points: '0,-11 8,8 0,4 -8,8' }, overlay); // to your violet self (sim/starwakeagain.js) as it hunts you, off your screen
   // Each missile homing on you: a red diamond round it in view, a red edge arrow out of it; urgent in its last second.
   const missileMarks = Array.from({ length: MISSILE_MARKS }, () => ({
     mark: svg('polygon', { class: 'missile-mark', points: '0,-12 12,0 0,12 -12,0' }, overlay),
@@ -2331,6 +2332,13 @@ export function createHud(root) {
       const loud = p.alive ? soundFor(sim, p, _sound, offScreen) : null;
       soundArrow.style.display = loud ? '' : 'none';
       if (loud) edgeArrow(soundArrow, projectToScreen(loud, camera, width, height), cx, cy);
+
+      const after = p.alive && sim.starwake?.road.again.hunting && offScreen(sim.starwake.road.again.position) ? sim.starwake.road.again : null;
+      lightArrow.style.display = after ? '' : 'none';
+      if (after) {
+        lightArrow.classList.toggle('urgent', after.mode === 'commits');
+        edgeArrow(lightArrow, projectToScreen(after.position, camera, width, height), cx, cy);
+      }
 
       const mostArrows = sim.boss?.role === 'arsenal' ? WAVE_ARROWS : MISSILE_MARKS;
       let pointing = 0;

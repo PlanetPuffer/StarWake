@@ -24,6 +24,7 @@ import { OWN_UPGRADES } from '../src/sim/capitalstate.js';
 import { BOSS_PHASES } from '../src/sim/boss.js';
 import { ENEMY_MINE } from '../src/sim/world.js';
 import { planCity } from '../src/gen/city.js';
+import { OUTPOSTS, POST_FLOOR, onPost } from '../src/gen/baseplan.js';
 
 const SIDE_CHOICE = (side) => `#sides button[data-side="${side}"]`;
 
@@ -5471,6 +5472,17 @@ export const SCENARIOS = {
       ];
     },
   },
+  cairnoutposts: {
+    describe: 'the west outpost of your base (--gpu --sheet): from Cairn, 300 up, from its near side and low along its strip, whole, burnt and being mended, by day and at night; the four of them; POST=whole,burnt,mended for some, POSTHOURS=day, POSTAT=north',
+    sheet: { columns: 4, kb: 1400 },
+    steps: ({ side }) => {
+      const { air, from } = OVER_CAIRN, { POST = 'whole,burnt,mended', POSTHOURS = 'day,night', POSTAT = 'west' } = process.env, hours = Object.entries({ day: 12, night: 23 }).filter(([name]) => POSTHOURS.includes(name));
+      const o = OUTPOSTS.find(({ id }) => id === POSTAT), on = (along, up, across) => { const [x, z] = onPost(o, along, across); return `${x}, ${o.top + POST_FLOOR + up}, ${z}`; }, d = Math.hypot(o.x, o.z), k = 260 / d;
+      const AT = { cairn: [`${o.x * k}, 300, ${o.z * k}`, `${o.x}, ${o.top + 5}, ${o.z}`, 50], over: [on(-60, 300, 200), on(0, 0, 0), 46], near: [on(70, 44, 92), on(-4, 2, 2), 52], strip: [on(-108, 16, 34), on(20, 3, 16), 62] };
+      return [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, air('outposts'), ...Object.entries({ whole: 'outposts', burnt: 'outpostburnt', mended: 'outpostmended' }).filter(([name]) => POST.includes(name))
+        .flatMap(([name, state]) => [{ call: `starwake.showBase('${state}', 'strip') && 'ok'` }, ...hours.flatMap(([h, hour]) => Object.entries(AT).flatMap(([at, view], i) => from(`${name}-${h}-${at}`, hour, ...view, i ? 0 : 14)))])];
+    },
+  },
   cairnreacts: {
     describe: 'the moods of your base from your height (--gpu), by day and night: calm, the feast after an attack won and its last sector, hurt, and with its tower fallen; cairnalarm has the attack',
     steps: ({ side }) => {
@@ -5737,6 +5749,18 @@ export const SCENARIOS = {
         { call: `(() => { const p = starwake.progress.base; p.spots.i6.broken = true; p.walls[2].broken = true; p.spots.w2.broken = true; return 'ok'; })()` },
         spot('l1'), spot('i6'), { shot: 'broken' }, tap('.bm-panel .bm-do[data-do*="salvage"]'), { shot: 'salvage' },
         { click: '.dock-view' }, { wait: 5000 }, { shot: 'city' },
+      ];
+    },
+  },
+  cairnmap: {
+    describe: "the four outposts on the hangar's build map (--gpu --fonts --size 1728x1000, and 1280x720): none bought with the west's panel open, two bought, the south one picked with the ships' sign by it, one hit",
+    steps: ({ side }) => {
+      const tap = (selector) => ({ call: `(() => { const b = document.querySelector('${selector}'); if (!b) return 'FAIL: nothing at ${selector.replaceAll("'", '')}'; b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); return 'ok'; })()` }), at = (key) => tap(`.bm-at[data-at="${key}"]`);
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, { call: `(() => { starwake.progress.credits = 12000; Object.assign(starwake.progress.base, { port: { level: 2 }, ships: [{ ship: 'interceptor', level: 1, look: 0 }, { ship: 'gunship', level: 1, look: 1 }] }); return 'ok'; })()` },
+        { click: '.dock-tab[data-tab="cairn"]' }, { wait: 300 }, at('postwest'), { wait: 100 }, { shot: 'west-unbought' }, tap('.bm-panel .bm-do'), { wait: 100 }, { shot: 'west-bought' },
+        at('postsouth'), tap('.bm-panel .bm-do'), { wait: 100 }, { shot: 'south-bought' },
+        { call: `(() => { starwake.progress.base.posts.west.broken = true; return 'ok'; })()` }, at('postnorth'), at('postwest'), { wait: 100 }, { shot: 'west-hit' },
       ];
     },
   },

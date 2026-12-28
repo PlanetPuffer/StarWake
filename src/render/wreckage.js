@@ -219,7 +219,8 @@ export function createWreckage(group, effects, sun, warships) {
         mesh.quaternion.copy(w.quaternion);
         mesh.position.copy(cell.center).applyQuaternion(w.quaternion).add(ev.pos);
         group.add(mesh);
-        if (!flesh) effects.sparks(mesh.position, false); // embers, as it tears away
+        if (entry.ship.violet) effects.violetSparks(mesh.position); // (your violet self: starwakeagain.js)
+        else if (!flesh) effects.sparks(mesh.position, false); // embers, as it tears away
         const hulk = cell.hulk ?? cell.salvage; // one waiting for a capital's tug drifts as a hulk does (see sim/salvagetug.js)
         if (hulk) {
           hulks.push({ mesh, hulk, flesh, axis: spinAxis(), spin: range(HULK_SPIN), carry: 0 });
@@ -228,7 +229,7 @@ export function createWreckage(group, effects, sun, warships) {
         const out = _n.copy(mesh.position).sub(ev.pos);
         if (out.lengthSq() < 1e-9) out.copy(spinAxis());
         const vel = out.setLength(range(KICK) + ev.size * KICK_RADII).add(w.velocity).clone();
-        fling(mesh, vel, Math.max(0.8, ev.size * 0.3), flesh);
+        fling(mesh, vel, entry.ship.violet ? 0 : Math.max(0.8, ev.size * 0.3), flesh);
       });
     },
     /** What `takes` of drawn ship `entry`'s triangles (playership.js piece, plate) comes off it, from `at` in the ship's frame, trailing puffs `size` across (0: none): cut before the ship is drawn without it. */

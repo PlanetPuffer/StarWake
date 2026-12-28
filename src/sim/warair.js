@@ -105,7 +105,7 @@ export function createWarAir({ sim, emit, lob, open, fly, leave }, { armies, pla
 
   const theirs = createFlierLots({
     sim, rng, mix, most: THEIRS, first: 0, every: EVERY, lob,
-    fly: (role, count, raids) => come(foe, role, count, COMES.ahead, raids ? null : called(foe)),
+    fly: (role, count, far, raids) => come(foe, role, count, COMES.ahead, raids ? null : called(foe)),
     raid: { roles: RAIDS.roles, load: LOAD, bomb: BOMB, aim, hidden: () => false, waits: () => called(foe) !== null },
     came(ships, raid) {
       const home = raid ? null : called(foe), lot = { ships, downed: 0, yours: false, home, crawls: Boolean(crawlers) && !home && ++came % TO_CRAWLER === 0 }; // `home`: the crawler that called for it; `crawls`: it goes for yours
