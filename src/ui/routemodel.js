@@ -28,8 +28,8 @@ export const BASE_CARD = Object.freeze({ yourBase: true, territory: Object.freez
 /** …and while an attack on it is offered (`attack`, baseattack.js attackCard): choosing it is to defend it. `base` is yours as the run has it. */
 export const defendCard = (attack, base) => ({ ...BASE_CARD, attack, known: knownOf(base, attack.fight) });
 
-/** What an attack of `size` is called. */
-export const attackName = (size) => `${SIZES[size].name} ${BASE_NAME}`;
+/** What an attack known as `known` (baseattack.js) is called. */
+export const attackName = ({ size, space }) => `${SIZES[size][space ? 'over' : 'name']} ${BASE_NAME}`;
 
 /** `known` of an attack (baseattack.js knownOf), after who: how many come and where the first of each wave lands, in turn, and the outpost some go for; '' for neither. */
 export function attackText({ size, drops, from, post }) {
@@ -38,7 +38,7 @@ export function attackText({ size, drops, from, post }) {
 
 /** What the warp to sector `sector` says of an attack on your base: one offered now (`card`, a defendCard), one your Radar station sees coming after it, or null. */
 export function warningOf({ card, base, run, sector }) {
-  if (card.known) return { by: card.known.by, text: [`The ${SIDES[card.known.by].short} is coming for ${BASE_NAME}`, attackText(card.known)].filter(Boolean).join(' · ') };
+  if (card.known) return { by: card.known.by, text: [`The ${SIDES[card.known.by].short} is coming for ${BASE_NAME}${card.known.space ? ', in space' : ''}`, attackText(card.known)].filter(Boolean).join(' · ') };
   const by = base && seenSooner(base, run, sector);
   return by ? { by, text: `The ${SIDES[by].short} is coming for ${BASE_NAME} after the next sector` } : null;
 }
@@ -154,7 +154,7 @@ export function cardLines(card, sector, aligned = true) {
   if (card.known) {
     const { known } = card;
     return [
-      { kind: 'attacker', text: `${attackName(known.size).toUpperCase()} · ${sideName(known.by)}` }, { kind: 'environment', text: `ABOUT ${known.minutes} MINUTES` }, ...(known.drops ? [{ kind: 'environment', text: attackText(known).toUpperCase() }] : []),
+      { kind: 'attacker', text: `${attackName(known).toUpperCase()} · ${sideName(known.by)}` }, { kind: 'environment', text: `${known.space ? 'IN SPACE' : 'ON THE GROUND'} · ABOUT ${known.minutes} MINUTES` }, ...(known.drops ? [{ kind: 'environment', text: attackText(known).toUpperCase() }] : []),
       { kind: 'reward', text: `${scoreText(attackPay(sector, known.size))} CREDITS TO HOLD IT` }, { kind: 'attacker', text: 'ITS TOWER FALLS, THE RUN IS OVER' },
       { kind: 'environment', text: 'GO ELSEWHERE AND IT FIGHTS ALONE' },
     ];

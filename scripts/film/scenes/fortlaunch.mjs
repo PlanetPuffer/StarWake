@@ -1,5 +1,5 @@
 // What a sky fortress launches (src/sim/fortlaunch.js), from your seat with the HUD: six at once out of its jaws, your wing about you; a launch of
-// another mix; its last, and its mouth going dark. For a change to what comes out of it, or to how.
+// another mix; two of its fans gone, and its mouth going dark. For a change to what comes out of it, or to how.
 //
 //   npm run film -- fortlaunch <out> [--stills]
 import { fillTerritory } from '../../../src/sim/territory.js';
@@ -55,8 +55,8 @@ export const SCENES = () => ({
     fly: (u) => watch(u),
   },
   dark: {
-    words: 'Up to eight launches. Then its mouth goes dark', seconds: 8, seat: true,
-    set: () => meet('city', 'hegemony', [['dart', 'rammer', 'strafer']], [310, 20, 2]),
-    fly: () => watch(0),
+    words: 'Two fans gone, it launches no more, and its mouth goes dark', seconds: 8, seat: true,
+    set: () => meet('city', 'hegemony', [['dart', 'rammer', 'strafer'], ['dart', 'strafer']], [310, 20, 2]),
+    fly: (u) => { watch(0); if (u > 0.4) for (const fan of w.fans.slice(0, 2)) if (fan.alive) w.down(Object.assign(fan, { alive: false }), 'player'); },
   },
 });

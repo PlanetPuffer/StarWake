@@ -158,9 +158,8 @@ const FORT_ON = Object.freeze({ flak: 'FLAK', rockets: 'ROCKETS', missiles: 'MIS
 const FORT_SAYS = Object.freeze({
   woken: ['plain', "IT'S TURNED ON YOU · SHOOT OUT TWO OF ITS FANS"],
   calm: ['plain', "IT'S GONE BACK TO ITS WORK"],
-  falls: ['good', "IT'S SINKING · ITS CORE IS BARE, UNDER IT"],
+  falls: ['good', 'IT LAUNCHES NO MORE · ITS CORE IS BARE, UNDER IT'],
   answers: ['plain', 'YOU HURT IT · NOW IT FIRES EVERYTHING'],
-  spent: ['good', 'ITS BOW IS DARK · NOTHING LEFT TO LAUNCH'],
 });
 /** A boss's big attack on a wingman (`mate`, see sim/bossquarry.js): one line in the comms, the newest in its place, nothing in your way. */
 const onMate = (ev, sim, what) => {
@@ -396,7 +395,7 @@ export function arrivalMessage(sim, opens = false) {
   if (sim.snare) return { news: news('bad', 'SNARED · BREAK ITS THREE CLAWS') };
   const where = whereText(sim);
   const role = isSquadron(sim.mix) && !sim.duel ? (sim.mix.role === 'defence' ? 'DEFENCE' : 'ATTACK') : null;
-  const kind = sim.stage === 'space' ? 'PLANET SECTOR' : role ? (sim.mix.wing === 0 ? 'HOME DEFENCE' : `SQUADRON ${role}`) : ['escort', 'defend', 'intercept', 'beacon', 'wound', 'standoff', 'lastwatch'].includes(sim.mission?.kind) ? (sim.mission.kind === 'lastwatch' ? 'THE LAST WATCH' : sim.mission.kind.toUpperCase()) : null;
+  const kind = sim.stage === 'space' && !sim.baseFight ? 'PLANET SECTOR' : role ? (sim.mix.wing === 0 ? 'HOME DEFENCE' : `SQUADRON ${role}`) : ['escort', 'defend', 'intercept', 'beacon', 'wound', 'standoff', 'lastwatch'].includes(sim.mission?.kind) ? (sim.mission.kind === 'lastwatch' ? 'THE LAST WATCH' : sim.mission.kind.toUpperCase()) : null;
   // `opens`: a fleet battle or a capital raid, whose own opening line says where it is (one line, not two).
   const head = opens ? undefined : sim.duel ? turn(SMALL, 'plain', 'SQUADRON DUEL', 'Break them before they break you') : kind ? turn(SMALL, 'plain', kind, where) : turn(SMALL, 'plain', `SECTOR ${sim.sector}`, placeLabel(sim));
   const lines = [];
@@ -772,7 +771,7 @@ export function messageFor(ev, sim) {
       return walkerSays(ev);
     case 'fort': // a sky fortress, likewise
       if (ev.mate) return FORT_ON[ev.what] ? onMate(ev, sim, FORT_ON[ev.what]) : null;
-      if (ev.what === 'jaws') return { news: news('plain', `${ev.count === 1 ? 'ONE MORE' : COUNT_WORDS[ev.count].toUpperCase()} COMING OUT OF ITS BOW`) };
+      if (ev.what === 'jaws') return { news: news('plain', ev.endless ? "IT WON'T STOP TILL TWO FANS ARE GONE" : `${ev.count === 1 ? 'ONE MORE' : COUNT_WORDS[ev.count].toUpperCase()} COMING OUT OF ITS BOW`) };
       return FORT_SAYS[ev.what] && ev.first !== false ? { news: news(...FORT_SAYS[ev.what]) } : null;
     case 'diver': // an ocean's diving warship, likewise
       if (ev.mate) return DIVER_ON[ev.what] ? onMate(ev, sim, DIVER_ON[ev.what]) : null;
@@ -835,10 +834,12 @@ export function messageFor(ev, sim) {
     case 'broodStirs': return ev.first ? { news: news('bad', 'NO WRECKS LEFT TO HAUL · THE CRESCENT BREEDS ITS OWN') } : null;
     case 'crescentIn': return { news: news('bad', 'THE CRESCENT IS HERE · IT WAKES WHAT DIES NEAR IT') };
     case 'raiderOut': return ev.first ? { news: news('bad', "THE DEAD COME OUT AT ITS STERN · HIT THEM IN THE GATE") } : null;
-    case 'cruiserIn': return { news: news('bad', ev.design === 'vigil' ? 'A VIGIL LEADS THEM · ITS LAMPS COVER THEIR SHIPS' : 'A BOMBARD LEADS THEM · KEEP OUT OF ITS LANE') };
-    case 'cruiserCharge': if (!ev.leads) return null; // a fleet battle's is said by nobody
+    case 'cruiserIn': if (ev.errand) return { news: news('bad', `A ${ev.design.toUpperCase()} IS HERE · IT WILL FIRE ON CAIRN`, { key: 'cairn cruiser' }) };
+      return { news: news('bad', ev.design === 'vigil' ? 'A VIGIL LEADS THEM · ITS LAMPS COVER THEIR SHIPS' : 'A BOMBARD LEADS THEM · KEEP OUT OF ITS LANE') };
+    case 'cruiserCharge': if (ev.errand) return { news: news('bad', `THE ${ev.design.toUpperCase()} TAKES AIM AT CAIRN · HIT ITS ${ev.design === 'vigil' ? 'LENS' : 'BREECH'}`, { key: 'cairn cruiser' }) };
+      if (!ev.leads) return null; // a fleet battle's is said by nobody
       return ev.mate !== undefined ? onMate(ev, sim, 'THE BOMBARD') : ev.first ? { news: news('bad', 'THE BOMBARD IS CHARGING · HIT ITS BREECH TO SPOIL THE SHOT') } : null;
-    case 'shotSpoiled': return ev.leads && ev.first ? { news: news('good', 'ITS SHOT IS SPOILED') } : null;
+    case 'shotSpoiled': return ev.errand ? { news: news('good', 'ITS SHOT IS SPOILED', { key: 'cairn cruiser' }) } : ev.leads && ev.first ? { news: news('good', 'ITS SHOT IS SPOILED') } : null;
     case 'lampTurns': return ev.first && ev.mate === undefined ? { news: news('bad', 'ITS FREE LAMPS ARE TURNING ON YOU') } : null;
     case 'cruiserDown': return ev.design === 'crescent' || ev.leads ? { news: news('good', `THE ${ev.design.toUpperCase()} IS BREAKING UP`, { ends: true }) } : null;
     case 'gunTaken': return ev.place < 0 ? null : { news: news('good', ev.kind.toUpperCase()) }; // a Grafter's new gun, by name
@@ -881,6 +882,9 @@ export function messageFor(ev, sim) {
     case 'convoyThrough': return { news: news('good', escortText(ev), { ends: true }) };
     case 'convoyLost': return { news: news('bad', escortText(ev), { ends: true }) };
     case 'baseBroken': return { news: news('bad', brokenAt([ev]), { key: 'base broken', value: ev, join: brokenAt }) };
+    case 'baseRise': return { news: news('good', "CAIRN'S SHIPS ARE COMING UP TO YOU") };
+    case 'baseStruck': return { news: news('bad', `CAIRN IS HIT · ITS TOWER TAKES ${ev.left > 0 ? `${ev.left} MORE` : 'NO MORE'}`, { key: 'cairn cruiser' }) };
+    case 'dropshipPast': return { news: news('bad', 'A DROPSHIP GOT DOWN TO CAIRN', { key: 'dropship' }) };
     case 'towerWarn': return { news: news('bad', `TOWER AT ${Math.round(100 * ev.share)}%`, { key: 'tower' }) };
     case 'towerLeft': return { news: news('bad', `${ev.what.toUpperCase()} AT THE TOWER · DRIVE IT OFF`, { key: 'tower left' }) };
     case 'baseShips': return { news: news('good', `BEACON LIT · ${ev.count === 1 ? '1 SHIP COMES' : `${ev.count} SHIPS COME`} TO CAIRN`) };
