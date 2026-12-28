@@ -615,7 +615,7 @@ middle of its hole and is not touched, who is 0.9 s late is often caught by them
 
 **What overlaps, from stage 2.** What makes good hands work is more at once, not harder blows: no blow was raised.
 
-- *The next attack begins sooner:* no rest between two (0.4 s before), quicker into place (2.9 s in stage 2 and 1.6 in stage 3, before 3.9 and 2.5), and while what it let go still burns it takes sooner what it can begin from where it is. Never more than two at once, never a second from behind.
+- *The next attack begins sooner:* no rest between two (0.4 s before; step 3 gave stage 3 one again), quicker into place (2.9 s in stage 2 and 1.6 in stage 3, before 3.9 and 2.5), and while what it let go still burns it takes sooner what it can begin from where it is. Never more than two at once, never a second from behind.
   Most of its attacks go with its own body, so only the wall, the slot and the cuts can burn on beside the next: a sixth of its signs in stage 2 and a fifth in stage 3 light as another still burns.
 - *The door begins from as far off as whoever flies at it needs.* It used to wait for them at one distance, and one who flew straight at it kept it from ever coming.
 - *Its small guns fire on through its attacks* from stage 2, and stray 0.4 as far then. They hardly reach the hull, but they keep a shield from coming back.
@@ -667,18 +667,19 @@ their own (`gatebody.js` `husk`, `throwArc`, `breakOpen`). Tests `gatebroken`, w
   At its last quarter its hull stays shut till this is over, once.
 - *Its end:* small blasts round its rim, and no fireball of a boss's over it, which hid it as it opened. It stands (`sim.gateWreck`), and `{ type: 'greatgate', what: 'open' }` says when: the duel will begin from it.
 
-**Its numbers, by measure.** Hull 3,700 (was 3,300). Its stages begin at 100, 86, 52, 34 and 13 in 100 of it (were 100, 86, 62, 38 and 16). Between attacks it rests 0.3 s in stage 4 and 0.4 s in stage 5. The flower does 14 every half second in it, not 15 a second.
+**Its numbers, by measure.** Hull 9,200 (was 3,300). Its stages begin at 100, 89, 58, 46 and 13 in 100 of it (were 100, 86, 62, 38 and 16). Between attacks it rests 1.6 s in stage 3, 0.3 s in stage 4 and 0.4 s in stage 5. The flower does 14 every half second in it, not 15 a second.
 
-**How hard, all five stages in one go.** Sector 12, a wayfarer alone, good hands that take the ways out, 1,000 s at the most, 24 fights, flown before the reviewer's mends. Asked: dies in 25 to 45 of 100, in 7 to 10 minutes.
+**Why the slow and the short of reach could not finish it, and what was mended.** Traced shot by shot (`tests/tools/gateshots.mjs`), in stages 3 and 4, for three ships beside each other. Not the ships: four faults of the Gate, and one of the hands that measured it.
 
-| Would have died | Hull lost | Stage 1 | Stage 2 | Stage 3 | Stage 4 | Stage 5 | In all, with its changes |
-|---|---|---|---|---|---|---|---|
-| 7 of 24 | 82% | 94 s | 84 s | 112 s | 84 s | 60 s | 7.7 min |
+- *Its turning parts said they stood still.* Each told the world it goes as the Gate's middle goes, though its ring turns by up to 500 a second at a horn. The lead mark, the aim assist and the hands all led wrong: a third of all shots passed behind what they were for. Now each says how it goes.
+- *It stood off.* From stage 3 its attacks begin at 1,000 and more from its middle, most guns reach 420 to 460, and it began the next at once: 45 to 75% of the time nothing of it was in reach. Too far off for its next attack it flew round by its usual way; now it comes straight in. In stage 3 it comes by you between its attacks, for 1.6 s.
+- *It mended all that while.* Half of what the slow ships did came back. Now it mends nothing while an attack has its body: who is in its fire is fighting it. It still mends, after 8 s unhurt, as it gets into place and rests.
+- *A petal shot off its shut door left a hole that nothing could be hit through.* Now its eye is there, lit.
+- *The hands* aimed at its middle once little else was left on it: a hole, 660 off, with its rim at 250. They aim at the ring now, as anyone would, and go for nothing else in the sector. Every ship was measured again.
 
-Two of the 24 did not get through stage 3 in time. One who sits far off with three wingmen to fight for them died in 3 of 3 and never saw stage 4.
+With its hull reached, it was three times as quick to kill, so it has more.
 
-**Not right yet: the slow and the short of reach.** Six fights each, 1,200 s at the most, good hands: the Mattock would have died in 5 and the gunship in 4; stage 3 took 324 and 384 s, stage 4 took 697 and 507 s, and few reached stage 5. It mends about as fast as they hurt it.
-A longer wait before it mends (14 s for 8, tried on two seeds, not kept) did not shorten stage 4: too little of their fire reaches its hull, and why is not yet found.
+@@TABLE@@
 
 ### The duel, step 1, first half: in open dark
 
