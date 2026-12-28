@@ -8,6 +8,7 @@ import { STARS, WORKS } from '../src/sim/starwakestars.js';
 import { BOSSES, LINES, SAYS, SHELLS, SOUND, WINDOW } from '../src/sim/starwakewindow.js';
 import { createRoadEar } from '../src/audio/roadear.js';
 import { SOUNDS } from '../src/audio/sounds.js';
+import { levelOf } from '../src/audio/sheet.js';
 import { DT, controls } from './simkit.js';
 import { WINDOW_WAYS, flown, only, road, starwakeSim } from './starwakekit.js';
 
@@ -157,4 +158,13 @@ test('your violet self is heard closing in from behind: from where it is, each b
 test('a warning turns the violet beat down, never the other way', () => {
   assert.ok(DUCKS.warn[SOUNDS.violetNears.bus] <= 0.5 && DUCKS.alarm[SOUNDS.violetNears.bus] <= 0.5);
   assert.equal(SOUNDS.violetNears.duck, undefined);
+});
+
+test('at its nearest the violet beat stays 3 dB and more under a missile\u2019s warning: a warning is the loudest', () => {
+  const loudest = (name, step) => {
+    const layers = [], kit = { tone: (...a) => layers.push(a[5]), burst: (...a) => layers.push(a[2]), about: () => 1 };
+    SOUNDS[name].play(kit, 0, null, step);
+    return Math.max(...layers) * levelOf(name, step);
+  };
+  assert.ok(20 * Math.log10(loudest('violetNears', 7) / loudest('missileWarn')) <= -3);
 });
