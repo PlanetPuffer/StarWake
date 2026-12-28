@@ -28,7 +28,7 @@ const cells = (b, [x, y, z], turn) => { for (const s of [1, -1]) stand(b, [s * x
 function iron(b) {
   const { hull, plate, box, bl, pair, vent, rod, drum, row, detail, hose } = b, u = 2.1, X = IRON.out;
   for (const z of IRON.pods) rod([5, 4.6, z], [X - 1.5, 4.4, z], 1.7, { both: true, seg: 10 });
-  pods(b, { at: IRON.pods, X, u, raised: 1 });
+  pods(b, { at: IRON.pods, X, u, raised: [1] });
   const h = hull([[-27, 6, 2, 2, 0, 7], [-23, 7.8, 4, 3.4, 0, 7.4], [21, 8, 4.2, 3.4, 0, 7.4], [26, 6.6, 3, 2.6, 0, 7.6]], { section: 'belt', steps: 2, ends: ['dark', 'dark'] });
   for (const z of [[-26, -22], [-21.6, -17], [-16.6, -12], [13, 17], [17.4, 21]]) plate(h, z, [0, 2.8], { rise: 0.18, lift: 0.4, both: true });
   // The plough, its teeth, two search lamps over it.

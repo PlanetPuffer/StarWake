@@ -180,6 +180,10 @@ export const VEHICLE_PAINTS = Object.freeze({
   hegemony: Object.freeze({ body: 0x9b9da0, accent: 0xea7426, patch: 0x72777f, dark: 0x40454f, glow: 0xff7a1c, charge: 0xffa030, give: 0.42, rim: null, finish: 'clean', glare: 0.55 }),
   compact: Object.freeze({ body: 0xd3d9de, accent: 0x2468c4, patch: 0x93a3b5, dark: 0x343d4a, glow: 0x49b4ff, charge: 0x2f9dff, give: 0.2, rim: null, finish: 'clean', glare: 0.55 }),
 });
+/** What a kind of vehicle has other than those in a battle on the ground (the ground war's design, sections 7d and 7e): by navy, by kind. */
+const FIELD_PAINTS = Object.freeze({ hegemony: Object.freeze({}), compact: Object.freeze({}) });
+/** The paint of one of `side`'s of `kind` in a battle on the ground. */
+export const fieldPaint = (side, kind) => ({ ...VEHICLE_PAINTS[side], ...FIELD_PAINTS[side][kind] });
 /**
  * How much light a convoy's paints give off where that is more than a defence's (render/groundlook.js GROUND_FLOOR): its
  * loads stay pale from their shaded side, on dark ground and light; over a city's streets, which are as grey and as bright

@@ -1101,8 +1101,8 @@ export function builtPage() {
   return dist;
 }
 
-/** The game built again into `shots/<name>.html`, its functions with their own names unless `minify`; its path. */
-async function otherPage(name, { minify, plugins = [] }) {
+/** The game built again into `shots/<name>.html`, its functions with their own names unless `minify`, with esbuild `plugins`; its path. */
+export async function otherPage(name, { minify, plugins = [] }) {
   const { build } = await import('esbuild');
   const { outputFiles: [bundle] } = await build({
     entryPoints: [join(root, 'src', 'main.js')], bundle: true, format: 'esm', minify, write: false, target: 'es2022', external: ['three', 'three/addons/*'], plugins,

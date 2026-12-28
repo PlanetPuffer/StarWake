@@ -1157,11 +1157,17 @@ const ATTACKER_BULK = [[[9.6, 2.6, 14], [0, 2.1, -0.6], 'body'], [[5, 2.4, 6.4],
 /** …and of one on the heavy hull. */
 const HEAVY_BULK = [[[13, 3.6, 25], [0, 3, -0.6], 'body'], [[6.4, 5.6, 6.4], [0, 8, 1.2], 'patch']];
 
+/** `bulk` as long and as wide as a battle's own form of a kind (`long`, `wide`: half its hull's; vehicles.js `fielded`), which its wreck is broken by. */
+function fitted(bulk, long, wide) {
+  const [[[x, , z]]] = bulk, by = [(2 * wide) / x, 1, (2 * long) / z], fit = (p) => p.map((v, i) => v * by[i]);
+  return bulk.map(([size, at, ...rest]) => [fit(size), fit(at), ...rest]);
+}
+
 /** Defence `id` (ground.js GROUND) as `design`, with its one gun mount `mount` if it has guns, turning about its drawn hinge. */
 function defence(id, design, mount = null) {
-  const { foot, reach, guns = [], hinge, turnsAt = 0 } = GROUND[id];
+  const { foot, reach, guns = [], hinge, turnsAt = 0, long, wide } = GROUND[id], bulk = BULK[id] ?? (GROUND[id].reach > 12 && GROUND[id].vehicle ? HEAVY_BULK : ATTACKER_BULK);
   const shape = GROUND[id].bloom ? 'sphere' : 'box'; // a creature's bulk is round, a machine's square
-  const parts = (BULK[id] ?? (GROUND[id].reach > 12 && GROUND[id].vehicle ? HEAVY_BULK : ATTACKER_BULK)).map(([size, [x, y, z], material, on, kind = 'mass']) => part(kind, shape, size, [x, y - foot, z], { material, ...on }));
+  const parts = (long ? fitted(bulk, long, wide) : bulk).map(([size, [x, y, z], material, on, kind = 'mass']) => part(kind, shape, size, [x, y - foot, z], { material, ...on }));
   const built = { design, parts, engines: [], guns: guns.map(([x, y, z]) => [x, y - foot, z]), foot, reach };
   if (mount) built.pivots = [{ ...mount, at: [hinge[0], hinge[1] - foot, turnsAt], trunnion: turnsAt - hinge[2], guns: guns.map((_, k) => k) }];
   return built;
@@ -1238,18 +1244,21 @@ const LAYS = Object.freeze({ bunker: [1.6, 1.6], tank: [2.4, 1.6], siegegun: [0,
  * turret, the light one, if it has one, riding that or on the hull itself. `size`: so many times as large as Cairn's (a front line's: sim/groundwar.js).
  */
 export function planVehicle(rng, side, kind, size = 1) {
-  const id = `${side} ${kind}`, { foot, main, light, fast, laid, reach, turrets } = ATTACKERS[id];
+  const id = `${side} ${kind}`, { foot, main, light, fast, laid, reach, turrets, boxes, kind: of } = ATTACKERS[id];
   if (turrets) return finishPlan(rng, 'vehicle', crawlerBuilt(id), reach * size);
-  const fixed = LAYS[kind][0] === 0;
-  const built = defence(id, id, { yaw: fixed ? [0, 0] : kind === 'bunker' ? [-1.15, 1.15] : null, pitch: laid, rate: LAYS[kind], kick: 1 }), up = ([x, y, z]) => [x, y - foot, z];
+  const fixed = LAYS[of][0] === 0;
+  const built = defence(id, id, { yaw: fixed ? [0, 0] : kind === 'bunker' ? [-1.15, 1.15] : null, pitch: laid, rate: LAYS[of], kick: 1 }), up = ([x, y, z]) => [x, y - foot, z];
   built.pivots[0].guns = built.pivots[0].guns.slice(0, main);
+  if (boxes) built.boxes = grounded(boxes, foot);
   if (light) built.pivots.push({ ...(!fast && { on: 0 }), at: up(light.at), trunnion: light.hinge, yaw: null, pitch: [-0.1, 1.4], rate: LAYS.light, kick: 1, guns: light.muzzles.map((_, i) => main + i) });
   return finishPlan(rng, 'vehicle', built, reach * size);
 }
+/** `boxes` of a drawing whose ground is 0, about a middle `foot` over it. */
+const grounded = (boxes, foot) => boxes.map(([x, y, z, ...half]) => [x, y - foot, z, ...half]);
 /** A command crawler as drawn (shipkit/crawlers.js): its hull boxes, and each of its turrets on a mount of its own. */
 function crawlerBuilt(id) {
   const { foot, turrets, boxes } = ATTACKERS[id], built = defence(id, id);
-  built.boxes = boxes.map(([x, y, z, ...half]) => [x, y - foot, z, ...half]);
+  built.boxes = grounded(boxes, foot);
   let n = 0;
   built.pivots = turrets.map(({ at: [x, y, z], muzzles, face, trunnion, yaw = null, pitch, rate }) => ({ ...(face && { face }), at: [x, y - foot, z], trunnion, yaw, pitch, rate, kick: 1, guns: muzzles.map(() => n++) }));
   return built;

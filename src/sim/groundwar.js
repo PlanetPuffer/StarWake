@@ -7,7 +7,8 @@ import { APART, PLACES, STRIP } from '../gen/battlefield.js';
 import { hostile } from './sides.js';
 import { gunFire } from './spotted.js';
 import { gunPoint, pivotPoint, turnPivot } from './pivots.js';
-import { PLACES_OF, createVehicles, squadOf, thirdsAt } from './vehicles.js';
+import { onField } from '../gen/shipkit/vehicles.js';
+import { PLACES_OF, createVehicles, roomOf, squadOf, thirdsAt } from './vehicles.js';
 import { createWarAir } from './warair.js';
 import { CRAWLER, createWarCrawlers } from './warcrawler.js';
 import { ARMS, YOUR_ARMS, createExchanges } from './warexchange.js';
@@ -36,6 +37,7 @@ const PAST = 24;                 // they go this far past the mast of the place 
 const LINES = [16, 52, 105, 180], DEEP = 28; // so far behind its first line an army's four squads begin, and up to so much more
 const SETS_OUT = 60;             // a squad's foremost sets out this far into the strip
 const NO_ROOM = 1.5;             // s till it is tried again where there was no room to set out
+const BROAD = Object.freeze({ room: 3, ahead: 0 }); // …and the more where one is heavy: how long it is they go by (vehicles.js `roomOf`)
 const BESIDE = 20;               // the room each leaves to either side of it, at Cairn's size
 const LOOK = 0.5;                // s between a bunker's looks for a foe
 const AIM_UP = 2.5;              // a shot at a vehicle is laid this far over its middle: at its turret, which shows over a scrape's lip
@@ -73,7 +75,7 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
       ground: {
         ways: a.ways, lane: (w, kind, i) => a.paths[i], closes: () => null, route: () => null, tall: () => false,
         marks: a.marks, jobOf: (kind) => JOBS[kind], atGoal: KINDS, reached() {},
-        prey: a.prey, also: a.prey ? null : flying, pace: (v, dt) => squads.pace(a, v, dt), weapons: a.prey ? YOUR_ARMS : ARMS, bears: (v, e) => squads.bears(a, v, e), fires: exchanges.fires, begins: exchanges.begins, slow: () => a.slow, mute: () => a.shaken > 0, spares: a.prey ? null : kept, wants: a.prey ? null : () => { const c = crawlers?.of(armies[0]); return c && !c.v.blind ? c.ship : null; } /* (none at one in its smoke) */, aimUp: AIM_UP, leans: true, size: LARGER, beside: BESIDE,
+        prey: a.prey, also: a.prey ? null : flying, pace: (v, dt) => squads.pace(a, v, dt), weapons: a.prey ? YOUR_ARMS : ARMS, bears: (v, e) => squads.bears(a, v, e), fires: exchanges.fires, begins: exchanges.begins, slow: () => a.slow, mute: () => a.shaken > 0, spares: a.prey ? null : kept, wants: a.prey ? null : () => { const c = crawlers?.of(armies[0]); return c && !c.v.blind ? c.ship : null; } /* (none at one in its smoke) */, aimUp: AIM_UP, leans: true, size: LARGER, beside: BESIDE, wide: BROAD,
       }, rng: rng.fork(`${a.side} drives`), squad: () => a.kinds,
     });
   }
@@ -86,7 +88,7 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
     let turn = a.turn;
     a.kinds = squadOf(turn, thirds);
     while (PLACES_OF[a.kinds[0]] && has(a, a.kinds[0])) a.kinds = squadOf(++turn, thirds);
-    const squad = squads.muster(a, lead, a.kinds);
+    const squad = squads.muster(a, lead, a.kinds, a.kinds.map((kind) => roomOf(`${a.side} ${onField(a.side, kind)}`, LARGER)));
     if (!squad) return false;
     a.turn = turn + 1;
     for (const v of squad.all) a.foe.marks.push({ e: v.ship, kind: 'vehicle' });
@@ -219,7 +221,7 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
   armies.forEach(drawUp);
   for (const e of stands) known(e, e.side);
   for (const a of armies) for (const v of a.driven.list) known(v.ship, a.side);
-  if (sector >= CRAWLER.from) crawlers = createWarCrawlers(world, { armies, field, rng: rng.fork('crawlers'), call: (a, c) => air.call(a, c), ground: { weapons: (a) => (a.prey ? YOUR_ARMS : ARMS), also: (a) => (a.prey ? null : flying), spares: kept, aimUp: AIM_UP, size: LARGER, beside: BESIDE, known } });
+  if (sector >= CRAWLER.from) crawlers = createWarCrawlers(world, { armies, field, rng: rng.fork('crawlers'), call: (a, c) => air.call(a, c), ground: { weapons: (a) => (a.prey ? YOUR_ARMS : ARMS), also: (a) => (a.prey ? null : flying), spares: kept, aimUp: AIM_UP, size: LARGER, beside: BESIDE, wide: BROAD, known } });
   walker = field.road ? createWarWalker(world, { armies, places, field, rng: rng.fork('walker') }) : null;
   const air = createWarAir({ ...world, fly: (side, ...of) => world.fly(side, ...of).map((e) => known(e, side)) }, { armies, places, field, crawlers, walker }, { rng: rng.fork('air'), sector });
 
