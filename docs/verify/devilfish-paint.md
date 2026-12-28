@@ -9,3 +9,4 @@ In flight, **Tab+-** brings one in (not on a planet); its stages come at 60 and 
 - [ ] The ring of fire: does it feel fast enough? Climb with boost while it is drawn: does it give up at once, and is the next attack quick to come?
 - [ ] The cross: the first wall lies, the second stands, the third lies. Can you read which is coming?
 - [ ] Is it still too easy to dodge, or now too hard in the later sectors? Does any hit feel unfair?
+- [ ] The horns coming again after they miss you: do you know they are coming when it is not on your screen (the sound, the comms)? Is three or four times too many?

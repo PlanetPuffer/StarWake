@@ -77,6 +77,9 @@ whole. Each tool's own header says more.
   `--dodge`: hands that take the way out of what they see coming, as a person would, where the bare hands never do (see that file).
 - `node tests/tools/devilfishways.mjs <attack> ['{"fix":0.8}' ...]`: whether an attack of the Devilfish's still has its way out, from every
   side, with figures of `RAY` changed as you give them: how late, fast or wide it can be made (see that file).
+- `node tests/tools/devilfishmiss.mjs <horns|shears|...> ['{"follows":45}' ...] [--stages 1,2,3] [--seeds n]`: one attack of the Devilfish's taken again and
+  again at hands that dodge: how often it lands and where they were as it missed, with figures of `RAY` changed as you give them. For one that hardly ever
+  comes. (Its parts are kept whole and it comes back to back, so it lands more often than in a fight: `devilfishfight --dodge` says that.)
 - `node tests/tools/devilfishminute.mjs [--pilots strafer,ace] [--seeds 18] [--from 1] [--stages 1,2,3]`: what a minute of each of its stages costs
   the scripted pilots of its harness (`tests/devilfishfight.test.js` flies six seeds, which jump about), and how it spends that minute (see that file).
 - `node tests/tools/devilfishseen.mjs [--hands average,good] [--sector 10] [--seeds n] [--stage 3]`: what you see from the seat of each of the

@@ -214,3 +214,16 @@ circle is draws on us is too easy? Maybe make it fly faster to achieve it, and w
 
 - **Of 48 fights at sectors 5, 8, 10 and 12**, an average pilot who dodges brings it down before the hull they set out with is gone in 43, 41, 29 and 19 (44, 42, 35, 27 before), a good one in 48, 48, 48 and 47 (48 each); one who never dodges in 39, 17, 14 and 5 (38, 34, 24, 15). (Its shears came at these hands 19 times in all: their figure says little.) The older
   figure, falls with the hull made good all the while, hardly moves with harm: bare average hands 48, 48, 44, 38 (48, 47, 46, 41 before). A full fight with an arc still ends within its 62 s (56): it stands off no farther than that allows.
+
+**Its horns come again, its shears, its signs** (27 December; the horns not settled).
+
+- **Why the horns missed.** Of hands that saw the sign, 1 or 2 in 100 were caught: they boost up or down, and are some 100 off its aim as it shuts (half that without boost). It flew at where they had been headed 0.35 s into its sign.
+  A chase cannot mend that: a pilot who leaves at once without boost is clear by a few units, so any chase in the first sign catches him first, and one who boosts last.
+- **So they come again**, three or four times while they shut on nobody (`snaps`, `keeps`, `chases`). 96 fights a cell on fresh seeds, sectors 5, 8, 10, 12: average 33, 41, 42, 38 in 100 (the older figures count no hold), good 12, 11, 13, 12; begun with both horns whole, average 41, 54, 54, 49 and good 14, 14, 15, 15.
+  Two in five begin with a horn already shot off, and none came past the first stage: both horns are gone by then.
+- **Not settled: the later signs are not seen.** On the screen of hands that dodge, the second and later signs read 0 times in 100 (the first 48): they fly up or down, it stands beside them. They have the sound and the comms. For the hands of `devilfishseen.test.js`
+  all its signs together read 53 to 60% (at least 60). Coming again only once it is looked at was tried: it hardly ever came, and landed on a good pilot 2 in 100.
+- **The shears** came 0.1 or 0.2 times a fight, as they need a horn. Over 350 of them: average 34 in 100, good 14 (`devilfishmiss`; they go after you at 40 a second, 35 before).
+- **Wins** of 96: average 88, 66, 56, 40 (of 48: 44, 33, 28, 20), good 96, 96, 94, 93 (48, 48, 47, 46.5). Whoever sits far off or hangs back would have died in 44 of 48.
+- **The drill** slips round to where you look before its sign, 2 s at most: it reads 94% (85 before, on the same seeds), the light a torn wing has left counted as its sign. **The shears** wait till they are nearer the middle of your view.
+- **The web from inside** was a white wall as it snapped: for whoever is in it, it burns at 0.3 (`inWeb`). Held, it was right.
