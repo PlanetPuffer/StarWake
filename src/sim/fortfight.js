@@ -11,6 +11,7 @@ import { FORT } from '../gen/fortplan.js';
 import { hullOf } from './boss.js';
 import { createFort } from './fort.js';
 import { ANSWER, createAttacks } from './fortattacks.js';
+import { planLaunches } from './fortlaunch.js';
 import { WAKES, walkerHits, walkerPay } from './walkerfight.js';
 
 const FANS = 0.4;     // the fans that bring it down pay this share of the whole between them
@@ -22,7 +23,7 @@ const PLATES = FORT.solids.findIndex((s) => s.center[1] === FORT.core.at[1]); //
 const _v = new Vector3();
 
 /**
- * The fortress of `loop` (gen/fortloop.js planFortLoop) on `side`, `navy`'s build. `world` as walkerfight.js createWalker's, and `launch(role, at, way)`, a fighter of its own sent out
+ * The fortress of `loop` (gen/fortloop.js planFortLoop) on `side`, `navy`'s build. `world` as walkerfight.js createWalker's, `room()`, how many more ships may fly, and `launch(role, at, way, pays)`, one of its own made
  * there, or null while the sky is full. It is a fort (sim/fort.js), and `beat` its loop, by the walkers' name; `fans`, `guns` (its six turrets, then its flak) and `core` its parts; `open`,
  * its core bare to your fire. `mode`: at `work`, in a `fight`, or `dead`.
  */
@@ -35,6 +36,7 @@ export function createFortFight(world, loop, side, navy) {
     side, plan: FORT, beat: loop, gone: 0, attacks: null,
     fans: FORT.fans.map((f) => world.part('fortfan', f.size)), guns: guns.map((g) => world.part('fortgun', g.size)), core: world.part('fortcore', FORT.core.size),
     hits: walkerHits(sim.curve ?? 1), // what its attacks' damage goes by
+    loads: planLaunches(world.fork('launches'), sim.curve ?? 1), // what each launch it still carries brings (roles)
     step, has, takes, down, remains, opensAt: FORT.core.hull / (FORT.core.hull + FORT.falls * FORT.fans[0].hull),
   });
   Object.defineProperty(fort, 'open', { get: () => fort.bare && fort.place.sunk >= FALLEN });
@@ -101,6 +103,7 @@ export function createFortFight(world, loop, side, navy) {
       world.tell('gun', at, null, { gun: ship === fort.guns.at(-1) ? 'flak' : 'guns' });
     } else {
       fort.attacks.end();
+      fort.attacks.burns();
       fort.left = 0;
       fort.die();
       body.alive = false; // (it comes apart: nothing is pushed out of it any more, nor stops on it)
@@ -143,6 +146,7 @@ export function createFortFight(world, loop, side, navy) {
     stand();
     if (fort.mode === 'fight') fights(dt);
     else works(dt);
+    fort.attacks.launches(dt);
   }
   return fort;
 }
