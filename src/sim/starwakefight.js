@@ -30,7 +30,7 @@ import { MAIN, SECOND, armoury, createHabits, noteHabits, shown, takeNext } from
 export const STARWAKE = 'starwake';
 /** As pilots.js has a pilot, on no roster and no books; it never breaks off. */
 export const PILOT = Object.freeze({
-  id: 'the starwake', given: 'The', family: 'Starwake', callsign: 'STARWAKE', side: 'rogue', tier: 'veteran', habit: 'stubborn',
+  id: 'the starwake', given: '', family: '???', callsign: '???', side: 'rogue', tier: 'veteran', habit: 'stubborn',
   traits: Object.freeze({ accuracy: 0.9, aggression: 0.9, reflexes: 0.9, nerve: 1 }), seed: 0, xp: 0, reserve: true, rival: false,
   kit: Object.freeze({ primary: 'pulse', secondaries: Object.freeze(['seeker']), module: null, shield: 'standard', level: 3 }),
 });
@@ -71,7 +71,8 @@ const DANGER = Object.freeze({ shell: 1.25, mine: 75, line: Math.cos(0.07), last
 
 /** The sector's mission: `beaten` the seconds since it stopped, null before. */
 export const starwakeMission = () => ({ kind: STARWAKE, total: 1, saved: 0, done: false, won: null, elapsed: 0, beaten: null });
-const WHO = 'The Starwake', SAYS = 'Hold still.', ROAD_SAYS = 'It is dark here. Stay close.', LAST_SAYS = 'Are you warm?', SEWS_SAYS = 'It is only a wound.', TEARS_SAYS = 'Nobody stays outside.', ANSWER_NAMES = Object.freeze(Object.fromEntries(ANSWERS.map(({ id }) => [id, ITEMS[id].name])));
+const WHO = '???', // (nobody has a name for it till it is won: ui/mystery.js)
+  SAYS = 'Hold still.', ROAD_SAYS = 'It is dark here. Stay close.', LAST_SAYS = 'Are you warm?', SEWS_SAYS = 'It is only a wound.', TEARS_SAYS = 'Nobody stays outside.', ANSWER_NAMES = Object.freeze(Object.fromEntries(ANSWERS.map(({ id }) => [id, ITEMS[id].name])));
 /** The hints of the wreck, each the first time: its wound is seen to close; two pieces shut on you. And the only answers it gives before the jump. */
 const WOUND_HINT = 'Its wound is closing. Any hit stops it.', CRUSH_HINT = 'They crushed your shield. Get out of the gap.', EARLY = Object.freeze(['phaseblink', 'flares']);
 const INSIDE = Object.freeze(ANSWERS.map(({ id }) => id).filter((id) => id !== 'mortarstrike')); // (in the jump there is no sky for a strike to fall from)

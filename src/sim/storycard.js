@@ -21,6 +21,8 @@ const CARDS = Object.freeze([
   { mix: Object.freeze({ ...LAST_BOSS_MIX, story: true }), from: 6, stream: 'last sector card', squad: OBJECTIVES.starwake.wing, boss: true, sky: STARWAKE_SEED },
 ]);
 export const [BEACON_MIX, WOUND_MIX, STANDOFF_MIX, WATCH_MIX, ENDING_MIX] = CARDS.map((c) => c.mix);
+/** The last sector's card comes from this sector on. */
+export const ENDS_FROM = CARDS.at(-1).from;
 /** What card the story's takes the place of, the least missed first: an objective's (so no draw is all objectives), a plain sector's, a squadron's, a planet's, and last a great battle's. */
 const leastMissed = (c) => (c.capital || c.battle ? 4 : c.planet ? 3 : isObjective(c.mix) ? 0 : isSquadron(c.mix) ? 2 : 1);
 

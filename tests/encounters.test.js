@@ -105,6 +105,7 @@ const HELD = {
     dreadnought: 20,
     droneswarm: 70,
     ghost: 90,
+    greatgate: 130,
     ironmaw: 120,
     maelstrom: 80,
     organ: 60,
@@ -441,7 +442,7 @@ test("a boss's page says its hull hardens, how that shows, and where it seals; n
     assert.match(staying, /hull hardens/, id);
     assert.match(staying, /Past sector 6 its own attacks hit harder/, id);
     assert.match(staying, cls === 'creature' ? /hide pales/ : /seams glow/, id);
-    assert.match(staying, id === 'droneswarm' ? /At 50% of its hull it seals/ : id === 'prism' ? /^(?!.*it seals)/ : id === 'organ' ? /At 80% and again at 50% of its hull it seals/ : id === 'stormfort' ? /At 67% and again at 33% of its hull it seals/ : BOSS_FORMS[id] ? /At 65% and again at 30% of its hull it seals/ : /At 60% and again at 30% of its hull it seals/, id);
+    assert.match(staying, id === 'droneswarm' ? /At 50% of its hull it seals/ : id === 'prism' ? /^(?!.*it seals)/ : id === 'organ' ? /At 80% and again at 50% of its hull it seals/ : id === 'stormfort' ? /At 67% and again at 33% of its hull it seals/ : id === 'greatgate' ? /At 90% and again at 61% and again at 46% and again at 13% of its hull it seals/ : BOSS_FORMS[id] ? /At 65% and again at 30% of its hull it seals/ : /At 60% and again at 30% of its hull it seals/, id);
     assert.equal(staying.includes(`${SEAL_TIME} s`), id !== 'prism', id);
     assert.doesNotMatch(staying, /parts never harden/, `${id}: a part that never breaks passes its hits to the hull`);
   }

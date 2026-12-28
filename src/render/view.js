@@ -247,6 +247,7 @@ export function* buildView(sim, gfx, base = null) {
   const fort = sim.fort ? createFortView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000), effects) : null;
   const casters = world.shade ? createShadowCasters(sim, world.shade, actors.meshOf, actors.standing) : null;
   if (landmark) world.shade?.cast(landmark.object);
+  let roadEnds = null; // the warp gate at the end of the story's road, once it is there (sim/voyageend.js)
   const lighting = Boolean(sim.mission?.place); // the first beacon's sector, or the last's
   if (lighting) yield* beaconShapes();
   const beacon = lighting ? createFirstBeacon(sim, root, gate) : null;
@@ -414,6 +415,7 @@ export function* buildView(sim, gfx, base = null) {
     casters?.lay(gfx.quality);
     deadShip?.sync(camera, gfx.quality, time);
     spaceEvents.update(time, gfx.quality, alpha);
+    if (!roadEnds && sim.starwake?.ending.gate) gate.stand(roadEnds = sim.starwake.ending.gate); // it stands dead at the road's end till the last beacon burns
     gate.update(time);
     war?.update(dt, time, gfx.quality, actors.struck, actors.endOf);
     hullLight?.update(time);

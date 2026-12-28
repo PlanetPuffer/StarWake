@@ -17,7 +17,7 @@ import { TRAIL, inTrail, newTrail, slotOf, stepTrail } from '../src/sim/trail.js
 import { applyDamage } from '../src/sim/damage.js';
 import { harden, stepStaying } from '../src/sim/staying.js';
 import { DASH, LAST, LIGHT, createGreat } from '../src/sim/starwakegreat.js';
-import { END, WORDS, darkAt } from '../src/sim/starwakeending.js';
+import { END, WORDS, createEnding, darkAt, stepEnding } from '../src/sim/starwakeending.js';
 import { glowAt, showStar, stowedAt } from '../src/render/starwakearms.js';
 import { CHASE } from '../src/render/camera.js';
 import { clampLines } from '../src/render/lines.js';
@@ -615,9 +615,22 @@ test('the ending: it comes to rest beside you, its plates shut, the four lines a
 });
 
 test('the dark falls as you go aboard and at the end, and at no other time', () => {
-  const at = [null, 0, END.hatch, END.aboard, END.lights, END.done - 3, END.done].map(darkAt);
+  const at = [null, 0, END.hatch, END.aboard, END.lights, END.done - 3, END.done].map((t) => darkAt(t));
   assert.deepEqual(at.map((x) => x > 0), [false, false, false, true, false, false, true]);
   assert.deepEqual([at[3], at[6]], [1, 1]);
+  assert.deepEqual([END.aboard, END.done - 1, END.done, 2 * END.done].map((t) => darkAt(t, true)), [1, 0, 0, 0], 'where the run goes on, only as you go aboard');
+});
+
+test('a beacon burns in its time, or before it for whoever flies faster; where the run goes on its gate stands by the last from the first', () => {
+  const way = new Vector3(0, 0, -1), right = new Vector3(1, 0, 0), at = new Vector3(), slow = createEnding(true), fast = createEnding(true), dark = createEnding();
+  for (const e of [slow, fast, dark]) stepEnding(e, END.aboard, at, way, right, () => {});
+  assert.equal(dark.gate, null);
+  assert.ok(slow.gate.pos.distanceTo(slow.beacons.at(-1)) < 100 && slow.gate.normal.z === 1 && slow.lit === 0);
+  stepEnding(slow, END.lights + 0.1, at, way, right, () => {});
+  stepEnding(fast, END.lights + 0.1, slow.gate.pos.clone().setZ(slow.gate.pos.z + 300), way, right, () => {});
+  assert.ok(slow.lit < END.beacons && !slow.burning && fast.burning, `${slow.lit}, ${fast.lit}`);
+  stepEnding(slow, END.lights + END.every * END.beacons, at, way, right, () => {});
+  assert.ok(slow.burning);
 });
 
 test('its road out has no end: past the edge of the sector you are not turned back', () => {
