@@ -27,7 +27,7 @@ export const arcMiddle = (stand, flight, i, out) => out.set(R, 0, 0).applyMatrix
 export const BROKEN = Object.freeze({
   /** One whole arc lets go with its warship: she comes at them, bow first, every gun firing. For good. */
   letgo: {
-    likes: [0, 0, 0, 1.5], fire: 'ship', takes: 38, near: 1300, far: 2000, tell: FIRE.ship.warns, does: 0.4, wheels: 'still', every: 30, off: 62,
+    likes: [0, 0, 0, 1.5], fire: 'ship', takes: 36, near: 1300, far: 2000, tell: FIRE.ship.warns, does: 0.4, wheels: 'still', every: 30, off: 62,
     needs: ({ ai }) => ai.thrown.length < HULLS.length && ai.threw >= BROKEN.letgo.every,
     place(ship, act, q, hold) { return faceOn(ship, q, hold, this, 1) && Math.abs(ship.ai.wheels) < 0.02; },
     light(ship, act, q) {
