@@ -66,23 +66,22 @@ const STRIP_HOST = Object.freeze({ id: -1, flight: Object.freeze({ velocity: Obj
 
 const outOf = (p) => hypot2(p.x, p.z);
 
-/** How far `e` counts as for base ship `w`: as it is, farther with another of the base's on it; Infinity where `w` may not go for it. */
-function far(w, e, sim) {
-  if (!fair(e) || e.arrival > 0 || (w.keeps && outOf(e.flight.position) > KEEPS)) return Infinity;
+/** How far `e` counts as for base ship `w`: as it is, farther with another of the base's on it; Infinity where `w` may not go for it, or it is not within `most` as it is. */
+function far(w, e, sim, most = Infinity) {
   const d = e.flight.position.distanceTo(w.flight.position);
+  if (d >= most || !fair(e) || e.arrival > 0 || (w.keeps && outOf(e.flight.position) > KEEPS)) return Infinity;
   return sim.wing.some((o) => o !== w && o.ofBase && o.alive && o.mind.foe === e) ? d * CROWD : d;
 }
 
 /** The mind of base ship `w`, every step: the nearest enemy that flies, a dropship on the ground too, anywhere in the fight (or, for one that `keeps` by it, near the tower); with none, round the town. */
 export function baseThink(w, sim) {
   const m = w.mind;
-  let foe = null, near = Infinity;
+  const still = m.foe ? far(w, m.foe, sim) : Infinity; // (Infinity: dead, or no longer one for it)
+  let foe = still < Infinity ? m.foe : null, near = SWITCH * still; // another only when it is this much nearer
   for (const e of sim.enemies) {
-    const d = far(w, e, sim);
+    const d = far(w, e, sim, near);
     if (d < near) [foe, near] = [e, d];
   }
-  const still = m.foe ? far(w, m.foe, sim) : Infinity; // (Infinity: dead, or no longer one for it)
-  if (still < Infinity && near >= SWITCH * still) foe = m.foe;
   if (foe !== m.foe) m.pass = 0;
   m.foe = foe;
   m.doing = foe ? 'hunt' : 'escort';

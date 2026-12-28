@@ -2264,3 +2264,8 @@ it), and add new deferred findings here in the PR that defers them.
 
 - Two saw yards in 92 reach up to 24 units past their own square of the land (`createHomes`), so one could stand near another kind's home. None has been seen to.
 - The wrecks there are the rocky planet's; no hazard and no walker is its own yet.
+
+## A cheaper step of the attack on your base (look-back-2)
+
+- `groundcrew.js` `seekPatient` takes the last corner off the way `wayTo` gave it (`by.pop()`, for a patient on the wall), and `wayTo` keeps that same list as its last answer: a rig that asks for the same way
+  next is given it a corner short, and shorter each time. Older than this change, which had to leave the fight as it is. Mend it with a copy (`[...way]`), its own change: it moves the rigs, so the base's bands want flying again.

@@ -33,7 +33,7 @@ const NEXT = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -
 /**
  * The ways round the base's walls and houses for what drives there: `wayTo(ax, az, bx, bz)`, the corners of the shortest
  * from the open ground by the one to that nearest the other of all that can be driven to from there (see endsOf). The
- * last asked for is kept.
+ * last asked for is kept, by each fight for itself: a rig takes corners off the way it is given (groundcrew.js seekPatient). Returns what makes a fight's `wayTo`.
  */
 function layLanes() {
   const part = new Int32Array(LANES * LANES), from = new Int32Array(LANES * LANES), queue = new Int32Array(LANES * LANES);
@@ -83,8 +83,7 @@ function layLanes() {
     }
     return true;
   };
-  let asked = [-1, -1], told = null;
-  return function wayTo(ax, az, bx, bz) {
+  return () => { let asked = [-1, -1], told = null; return function wayTo(ax, az, bx, bz) {
     const ends = endsOf(ax, az, bx, bz);
     if (!ends) return null;
     const [start, end] = ends;
@@ -103,17 +102,23 @@ function layLanes() {
     }
     asked = ends;
     return told = corners.map(([x, z]) => Object.freeze({ x, z }));
-  };
+  }; };
+}
+
+let _kept = null; // the ground and its ways once laid: every fight's are the same, whatever stands on it
+function layBase() {
+  const land = createTerrain(BASE_PLAN), laying = layFloor(land, OUT);
+  let laid = laying.next();
+  while (!laid.done) laid = laying.next();
+  return { land, floor: laid.value, ways: layLanes() };
 }
 
 /** The base's surface for a sim: createTerrain's, with its grass for its ground, and `open(x, z, w)`, whether something `w` across the half may drive there, and `wayTo` (see layLanes). */
 export function createBaseTerrain() {
-  const land = createTerrain(BASE_PLAN), laying = layFloor(land, OUT);
-  let laid = laying.next();
-  while (!laid.done) laid = laying.next();
-  const floor = laid.value;
-  return {
-    ...land, open: drivable, wayTo: layLanes(), heightAt: floor, surfaceAt: floor, liquidAt: (x, z) => (Math.abs(x) < LAID && Math.abs(z) < LAID ? null : land.liquidAt(x, z)),
+  _kept ??= layBase();
+  const { land, floor, ways } = _kept;
+  return { // (a new one each time: a fight's stands are put on it, see basestands.js)
+    ...land, open: drivable, wayTo: ways(), heightAt: floor, surfaceAt: floor, liquidAt: (x, z) => (Math.abs(x) < LAID && Math.abs(z) < LAID ? null : land.liquidAt(x, z)),
     normalAt: (x, z, out) => out.set(floor(x - EPS, z) - floor(x + EPS, z), 2 * EPS, floor(x, z - EPS) - floor(x, z + EPS)).normalize(),
   };
 }

@@ -186,7 +186,7 @@ const atCharge = (sim, e) => (sim.station?.alive && sim.station.flight.position.
  * not of your side (a fleet battle's fighters of your capital, see the world's makeShip `friendly`), nor a rival you have
  * agreed terms with (`terms`, see parley.js).
  */
-export const fair = (e) => sound(e) && !e.grounded && !e.friendly && !e.terms;
+export const fair = (e) => !e.grounded && !e.friendly && !e.terms && sound(e); // (the dearest last)
 
 /**
  * Whether wingman `w` leaves `e` alone: an ally your side's capital launched (its `carrier`, see the world's
