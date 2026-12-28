@@ -1,14 +1,14 @@
 // A surface's hazard: one per planet type, none in the city. A desert's storms are two walls of dust, which drift across
 // the map and hide whoever is inside one, and two tornadoes, which are the ocean's waterspouts on sand; lava's vents tell
 // with a glow, then throw up a column of fire; ice's wind tells with a rising wind, then gusts, shoving the ship
-// sideways; the ocean's waterspouts wander the sea in plain sight, throwing what touches them; a rocky world's cliffs
+// sideways; the ocean's waterspouts wander the sea in plain sight, throwing what touches them; a rocky world's cliffs and a forest's
 // near the player tell with a dust puff, then drop boulders; a gas giant's cloud glows from inside at one spot, then a bolt
 // of lightning stands there. Planned from the seed and stepped here; what they do to
 // ships is the sim's (world.js), and every one is told before it acts.
 import { Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 
-export const HAZARD_OF = Object.freeze({ desert: 'storm', lava: 'geyser', ice: 'gust', ocean: 'spout', rocky: 'rockfall', gas: 'lightning' });
+export const HAZARD_OF = Object.freeze({ desert: 'storm', lava: 'geyser', ice: 'gust', ocean: 'spout', rocky: 'rockfall', forest: 'rockfall', gas: 'lightning' });
 
 const ARENA = 1700;            // storms keep their centres this far in each way…
 const STORMS = 2;

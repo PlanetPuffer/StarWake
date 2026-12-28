@@ -1,30 +1,40 @@
-// The forest world as a debug planet (gen/woods.js, gen/relicsforest.js, render/forest/, planetlife/timber.js): that no run has one, where its trees
+// The forest world (gen/woods.js, gen/relicsforest.js, render/forest/, planetlife/timber.js): which runs have one, where its trees
 // stand and where they never do, that none is ever seen to appear, and that what lives and works there has its ground.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { nextBiome, planSector } from '../src/gen/scene.js';
+import { FOREST_FROM, nextBiome, planSector } from '../src/gen/scene.js';
 import { BIOMES, WILDS, createTerrain, planSurface } from '../src/gen/terrain.js';
 import { BARE, BROAD, CROWN, FIR, GOLD, LAYERS, OLD, SQUARE, TALL, planWoods } from '../src/gen/woods.js';
 import { createLitter } from '../src/render/litter.js';
 import { createMist } from '../src/render/forest/mist.js';
 import { NEEDLES, brushes, createNeedles } from '../src/render/forest/needles.js';
 import { createWood, treeShape } from '../src/render/forest/wood.js';
+import { roadCutting } from '../src/render/convoy.js';
 import { radialFog } from '../src/render/fog.js';
 import { drawnGround } from '../src/render/planetlife/land.js';
 import { TIMBER, TIMBER_BODIES, loopOf, truckAt } from '../src/render/planetlife/timber.js';
 import { createPlanetLife } from '../src/render/planetlife/index.js';
+import { warSim } from './groundwarkit.js';
+import { controls } from './simkit.js';
+import { surfaceSim } from './surfacekit.js';
 import { alive, allFreed, drawnAt, free, landed, places, readsLittle, soundBody } from './lifekit.js';
 
 const wooded = (seed, open = []) => { const terrain = createTerrain(planSurface(seed, 'forest')); return { terrain, woods: planWoods(terrain, seed, { open, ground: drawnGround(terrain).at }) }; };
 const all = (woods, layer = 0, reach = 20) => { const out = []; for (let i = -reach; i < reach; i++) for (let j = -reach; j < reach; j++) woods.trees(layer, i, j, SQUARE, LAYERS[layer].tries, out); return out; };
 
-test('no run has a forest: the debug key that goes round the planets alone brings one', () => {
-  assert.ok(BIOMES.includes('forest') && !WILDS.includes('forest'));
-  for (const sector of [1, 4, 5, 6, 9, 14, 30]) for (const alien of [false, true]) for (let s = 1; s <= 400; s++) {
-    for (const p of planSector(s * 104729, null, { descent: true, sector, alien }).planets) assert.notEqual(p.type, 'forest', `sector ${sector}, seed ${s}`);
+test('a run has forests from sector 3, each in one of its own palettes, and its surface is the same one: which planets they are, gasgiant.test.js holds', () => {
+  assert.ok(BIOMES.includes('forest') && !WILDS.includes('forest'), 'only ever a wild planet turned to one');
+  let n = 0;
+  for (let s = 1; s <= 200; s++) for (const sector of [2, 3, 9]) {
+    const { planets, descent } = planSector(s * 104729, null, { descent: true, sector });
+    planets.forEach((p, i) => { if (p.type === 'forest') assert.ok(i === descent && sector >= FOREST_FROM, `sector ${sector}, seed ${s}: planet ${i}`); });
+    if (planets[descent].type !== 'forest') continue;
+    n++;
+    assert.deepEqual(planSurface(s, 'forest', planets[descent].ground).ground, planets[descent].colors);
   }
-  for (let s = 1; s <= 400; s++) for (const p of planSector(s * 104729, null, { sector: 9 }).planets) assert.notEqual(p.type, 'forest');
+  assert.ok(n > 20, `${n} forests`);
+  for (let s = 1; s <= 400; s++) for (const p of planSector(s * 104729, null, { sector: 9 }).planets) assert.notEqual(p.type, 'forest', 'a sector with no way down');
   assert.equal(nextBiome('alien', 9), 'forest');
   assert.equal(nextBiome('forest', 9), 'rocky');
 });
@@ -88,6 +98,41 @@ test("no tree stands on a target's ground, in what is kept clear, in the water o
       for (const c of rings) assert.ok(Math.hypot(x - c.x, z - c.z) >= c.r + CROWN[kind] * h - 1e-9, `a crown over what is kept clear at ${x.toFixed(0)}, ${z.toFixed(0)}`);
     }
   }
+});
+
+test('nothing that drives goes through a tree, on its road, to what it mends or in a battle: no hull meets a crown', () => {
+  const wood = (sim) => { // its trees by squares of 40
+    const woods = planWoods(sim.terrain, sim.seed, { open: sim.clearings, cut: sim.convoy ? roadCutting(sim.convoy.plan, sim.terrain) : null, ground: drawnGround(sim.terrain).at }), cells = new Map();
+    for (const layer of [0, 1]) for (const t of all(woods, layer, 26)) { const key = `${Math.floor(t[0] / 40)},${Math.floor(t[2] / 40)}`; cells.set(key, [...(cells.get(key) ?? []), t]); }
+    return (x, z, r) => [-1, 0, 1].some((i) => [-1, 0, 1].some((j) => (cells.get(`${Math.floor(x / 40) + i},${Math.floor(z / 40) + j}`) ?? []).some((t) => Math.hypot(t[0] - x, t[2] - z) < r + CROWN[t[4]] * t[3])));
+  };
+  const drove = {};
+  /** `sim` for `seconds`, what stands near a rig hurt so that it has somewhere to go. */
+  const watch = (sim, seconds) => {
+    const near = wood(sim), was = new Map();
+    sim.invincible = true;
+    const rigs = sim.enemies.filter((e) => e.role === 'repairrig').map((e) => e.flight.position);
+    for (const e of sim.enemies) if (e.grounded && e.role !== 'repairrig' && rigs.some((p) => p.distanceTo(e.flight.position) < 200)) e.dmg.hull = 0.5 * e.dmg.hullMax;
+    for (let i = 0; i < 30 * seconds; i++) {
+      sim.step(1 / 30, controls(sim));
+      sim.drainEvents();
+      if (i % 15) continue;
+      const army = sim.groundFight?.armies.flatMap((a) => a.driven.list.map((v) => v.ship)) ?? [];
+      for (const e of [...sim.enemies.filter((o) => o.alive && o.grounded), ...army]) {
+        const { x, z } = e.flight.position, o = was.get(e), kind = army.includes(e) ? 'army' : e.role;
+        if (o && Math.hypot(x - o.x, z - o.z) > 0.3) drove[kind] = (drove[kind] ?? 0) + 1;
+        was.set(e, { x, z });
+        assert.ok(!near(x, z, 0.8 * e.radius), `${kind} ${e.id} of ${sim.seed} in a tree at ${x.toFixed(0)}, ${z.toFixed(0)}`);
+      }
+    }
+  };
+  for (const seed of [9, 13, 35]) watch(warSim({ seed, biome: 'forest', sector: 8 }), 40); // (whose vehicles go out to the strip's edge)
+  for (const [what, seeds] of [['convoy', [5, 6]], ['repairrig', [2, 3, 8]]]) for (const seed of seeds) {
+    const sim = surfaceSim({ biome: 'forest', number: 9, seed });
+    assert.ok(what === 'convoy' ? sim.convoy : sim.enemies.some((e) => e.role === what), `no ${what} on ${seed}`);
+    watch(sim, 30);
+  }
+  for (const kind of ['army', 'truck', 'repairrig']) assert.ok(drove[kind] > 10, `${kind}: ${drove[kind] ?? 0} looks at one that drives`);
 });
 
 test('a tree is of no size where it is planted and where it goes: none is seen to appear', () => {

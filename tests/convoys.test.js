@@ -50,7 +50,7 @@ test('convoys come from sector 5, about one surface in three, never on an ocean,
   assert.deepEqual([...kinds('city')], ['train']);
   assert.deepEqual([...kinds('alien')], ['brood']);
   assert.deepEqual([...kinds('desert')].sort(), ['train', 'trucks']);
-  for (const biome of ['rocky', 'ice', 'lava']) assert.deepEqual([...kinds(biome)], ['trucks'], biome);
+  for (const biome of ['rocky', 'forest', 'ice', 'lava']) assert.deepEqual([...kinds(biome)], ['trucks'], biome);
 });
 
 test('a convoy stands in place of three of the roles (a city\'s train of two cars in place of a district), and none where no road fits', () => {

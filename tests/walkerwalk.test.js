@@ -9,7 +9,7 @@ import { createTerrain, planSurface } from '../src/gen/terrain.js';
 
 const STILL = { aimDir: new Vector3(0, 0, -1), aimUp: new Vector3(0, 1, 0), throttle: 0, boost: false, brake: false, fire: false, secondary: false, select: null, modules: [] };
 const surface = (seed, biome, over = {}, number = 8, walker = null) => createSim({ seed, sector: { number, curve: number, boss: null, stage: 'surface', planet: true, ...over }, surface: { biome, walker, airfield: false } });
-const SEEDS = { rocky: [8, 11, 16, 24], desert: [1, 3, 7, 9, 16, 25], ice: [1, 2, 3, 4, 6, 7] }; // whose surfaces at sector 8 have one
+const SEEDS = { rocky: [8, 11, 16, 24], forest: [1, 2, 3, 4, 6, 7], desert: [1, 3, 7, 9, 16, 25], ice: [1, 2, 3, 4, 6, 7] }; // whose surfaces at sector 8 have one
 const GENTLE = [8, 10, 12]; // rock with ground gentle enough for a gantry
 /** The first `n` of `biome`'s surfaces with a walker, `walker` if asked for. */
 function* walked(biome, n, walker = null) {
@@ -21,10 +21,11 @@ function* walked(biome, n, walker = null) {
 }
 const drained = (sim) => { sim.drainEvents(); return sim; };
 
-test('one comes from sector 5, on half of the rocky, desert and icy surfaces, never on others', () => {
+test('one comes from sector 5, on half of the rocky, forest, desert and icy surfaces, never on others', () => {
   let has = 0;
   for (let seed = 1; seed <= 600; seed++) {
     if (hasWalker(seed, 5, 'desert')) has++;
+    assert.equal(hasWalker(seed, 5, 'forest'), hasWalker(seed, 5, 'desert'));
     assert.ok(!hasWalker(seed, 4, 'desert') && !hasWalker(seed, 9, 'ocean') && !hasWalker(seed, 9, 'city') && !hasWalker(seed, 9, 'lava') && !hasWalker(seed, 9, 'alien'));
   }
   assert.ok(Math.abs(has / 600 - WALKER_ODDS) < 0.06, `${has} of 600`);
@@ -60,7 +61,7 @@ test('never on a planet where a dead one lies', () => {
 });
 
 test('its beat keeps its distances: from where you arrive, from every target, from all that stands there', () => {
-  for (const biome of ['rocky', 'desert', 'ice']) for (const sim of walked(biome, 6)) {
+  for (const biome of ['rocky', 'forest', 'desert', 'ice']) for (const sim of walked(biome, 6)) {
     const { beat } = sim.walker, at = { x: 0, z: 0 };
     assert.ok(beat.length >= BEAT.least && beat.length <= BEAT.most, `${beat.length} long`);
     let near = Infinity;
@@ -75,7 +76,7 @@ test('its beat keeps its distances: from where you arrive, from every target, fr
 });
 
 test('walking, every foot that is down is on the ground, and its body, legs and gun touch nothing', () => {
-  for (const biome of ['rocky', 'desert', 'ice']) for (const shape of drawnOn(biome)) for (const sim of walked(biome, 3, shape)) {
+  for (const biome of ['rocky', 'forest', 'desert', 'ice']) for (const shape of drawnOn(biome)) for (const sim of walked(biome, 3, shape)) {
     const { walker: w, terrain } = sim, dt = 1 / 30, p = new Vector3(), from = { ...w.beat.places[0] };
     let far = 0, worst = 0;
     for (let i = 0; i < 30 * 220; i++) {
@@ -119,8 +120,8 @@ test('it is no objective: the sector clears with it untouched', () => {
   assert.equal(sim.objective.total, sim.enemies.filter((e) => e.objective).length);
 });
 
-test('its ground has a beat for it on nearly every desert and ice field', () => {
-  for (const [shape, biome, least] of [['siege', 'desert', 0.85], ['siege', 'ice', 0.85], ['siege', 'rocky', 0.12], ['keep', 'desert', 0.85], ['keep', 'ice', 0.85], ['keep', 'rocky', 0.4], ['gantry', 'desert', 0.85], ['gantry', 'rocky', 0.12]]) {
+test('its ground has a beat for it on nearly every desert, ice and forest field', () => {
+  for (const [shape, biome, least] of [['siege', 'desert', 0.85], ['siege', 'ice', 0.85], ['siege', 'rocky', 0.12], ['siege', 'forest', 0.85], ['keep', 'forest', 0.85], ['gantry', 'forest', 0.85], ['keep', 'desert', 0.85], ['keep', 'ice', 0.85], ['keep', 'rocky', 0.4], ['gantry', 'desert', 0.85], ['gantry', 'rocky', 0.12]]) {
     let n = 0;
     for (let seed = 1; seed <= 24; seed++) if (planBeat(createTerrain(planSurface(seed, biome)), seed, [shape], { start: { x: 0, z: 0 }, targets: [], clear: [] })) n++;
     assert.ok(n / 24 >= least, `${shape} on ${biome}: ${n} of 24`);
