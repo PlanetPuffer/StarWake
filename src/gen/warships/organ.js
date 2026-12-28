@@ -7,7 +7,7 @@ import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 import { part } from '../parts.js';
 import { hash } from './fittings.js';
 import { BAY, BERTHS, HORNS, JETS, LEAF, MOUNTS, MUZZLE, NOZZLE, PIVOT, SAT, SATGUN, SEAT, UNIT, bankAt, berthAt, hornAt, mountAt, mouths, rack } from './organlayout.js';
-import { antenna, armour, bank, bayDoor, berthFrame, berthLeaf, buriedIn, driver, faceted, horn, mid, pipe, skinned, tank, turretHead, turretRing, turretYoke, v3, within } from './organparts.js';
+import { antenna, armour, bank, bayDoor, berthFrame, berthLeaf, buriedIn, driver, faceted, horn, insideAny, mid, pipe, skinned, tank, turretHead, turretRing, turretYoke, v3 } from './organparts.js';
 import { lerp } from './ringwork.js';
 
 const { add, sub, mul, cross, unit } = v3;
@@ -136,6 +136,8 @@ const section = (z, sx, sy, dy = 0, dx = 0) => SECTION.map(([x, y]) => [x * sx +
 
 function hull(k, mass) {
   mass([section(-3, 0.82, 0.8), section(3, 1.04, 1), section(13, 0.92, 0.9, 1), section(22, 0.56, 0.62, 2, 1), section(29, 0.24, 0.32, 3, 1.5)], { salt: 2, stripe: (j, i) => i === 1 && (j === 4 || j === 9) });
+}
+function face(k, mass) {
   // The face the horns stand on: dished forward in facets, with ribs out to every horn and from each to its neighbour.
   mass([section(-3, 0.82, 0.8), section(-5.4, 0.44, 0.44)], { salt: 5, cell: 3 });
   const [great, ...rest] = HORNS.map((h) => [h.at[0], h.at[1], h.at[2] + h.deep]);
@@ -154,11 +156,16 @@ function hull(k, mass) {
 /** A six-cornered section of a blade at x: from y0 to y1, sharp before and behind. */
 const edged = (x, y0, y1, z0, z1) => { const y = (y0 + y1) / 2, a = (z1 - z0) * 0.3; return [[x, y0, z0 + a], [x, y, z0], [x, y1, z0 + a], [x, y1, z1 - a], [x, y, z1], [x, y0, z1 - a]]; };
 
-/** The long blade raked up and back on its right, the short cheek on its left, each carrying three berths. */
-function cheeks(k, mass) {
+/** The long blade raked up and back on its right… */
+function rightBlade(k, mass) {
   mass([edged(15, -12, 11, -7, 15), edged(28, -8, 10, -5.5, 14), edged(40, -1, 15, -1.5, 14), edged(50, 9, 17.5, 4, 14), edged(58, 17, 18.6, 11, 14)], { salt: 40, stripe: (j) => j === 1 });
+}
+/** …the short cheek on its left, each carrying three berths… */
+function leftCheek(k, mass) {
   mass([edged(-15, -12, 11, -7, 15), edged(-27, -13, 9.5, -5, 13), edged(-37, -9, 4, -1, 12), edged(-45, -10, -5, 4, 11)], { salt: 60, stripe: (j) => j === 0 });
-  // Each berth sits in a collar of armour that runs back into its blade.
+}
+/** …and each berth sits in a collar of armour that runs back into its blade. */
+function collars(k) {
   for (const b of BERTHS) stood(k, berthAt(b), () => {
     const hex = (r, z) => Array.from({ length: 6 }, (_, i) => [Math.cos((i * Math.PI) / 3) * r, Math.sin((i * Math.PI) / 3) * r, z]);
     for (let j = 0; j < 6; j++) {
@@ -176,6 +183,10 @@ function keel(k, mass) {
   // Its two walls, swept: long along the roof, short at the sill, bellied out between.
   for (const s of [-1, 1]) mass([[[s * (X + 2.6), roof, fore - 7], [s * X, roof, fore - 0.5], [s * X, roof, aft + 0.5], [s * (X + 2.6), roof, aft + 9], [s * (X + 3.8), roof, 8]], [[s * (X + 0.9), sill, fore - 1], [s * X, sill, fore - 0.5], [s * X, sill, aft + 0.5], [s * (X + 0.9), sill, aft + 1.2], [s * (X + 1.6), sill, 8]]], { salt: 80 + s });
   for (const [z, d] of [[fore, -1], [aft, 1]]) mass([[[-X, roof, z], [X, roof, z], [X, roof, z + d * 2.4], [-X, roof, z + d * 2.4]], [[-X, sill, z], [X, sill, z], [X, sill, z + d * 1.1], [-X, sill, z + d * 1.1]]], { salt: 85 + d });
+}
+/** …its fang and its tail, and the bay's roof, its rails and its hangers. */
+function keelBlades(k, mass) {
+  const { half: X, sill, roof, fore, aft } = BAY;
   const blade = (y, z0, z1, w) => [[0, y, z0], [w, y, (z0 + z1) / 2], [0, y, z1], [-w, y, (z0 + z1) / 2]];
   mass([blade(-10, -10, -2, 3.2), blade(-20, -12, -2.6, 2.6), blade(-28, -13.4, -7, 1.5), blade(-38, -14.4, -13.8, 0.15)], { salt: 90, stripe: (j, i) => i === 1 });
   mass([blade(-10, 15, 27, 2.4), blade(-21, 16, 25, 1.6), blade(-29, 24, 25, 0.15)], { salt: 95 });
@@ -275,9 +286,10 @@ function torn(k, rig, name, at, out, salt) {
 
 function* draw(k, rig) {
   // Its masses first, in the air: where one lies deep in another, none of its plates are laid, and what lies whole in one of them is not drawn.
-  const sections = [hull, cheeks, keel, stern, prow, tower], masses = [], air = new Proxy({}, { get: () => () => {} });
+  const sections = [hull, face, rightBlade, leftCheek, collars, keel, keelBlades, stern, prow, tower], masses = [], air = new Proxy({}, { get: () => () => {} });
   for (const section of sections) section(air, (loops) => masses.push(loops));
-  const mass = (loops, o) => faceted(k, loops, { ...o, hidden: (p) => masses.some((m) => within(m, p)) });
+  yield;
+  const sunk = insideAny(masses), mass = (loops, o) => faceted(k, loops, { ...o, hidden: (p) => sunk(p) });
   const hidden = buriedIn([...masses, ...HORNS.map((h) => pipe(h).map((loop) => loop.map((p) => put(hornAt(h), p))))]), seen = (draw) => k.without(hidden, draw);
   for (const section of sections) { seen(() => section(k, mass)); yield; }
   seen(() => {

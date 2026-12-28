@@ -408,6 +408,7 @@ export function catalogue() {
     twice('World', 'An Organ’s guards riding out', 'Five of them go down their rails at once', 'railsRun'),
     twice('World', 'An Organ’s guard ringing', 'Its own sound has gone over a guard, which fires twice as fast for a while', 'guardRings'),
     twice('Warnings', 'An Anvil’s shell due', 'An Organ’s heavy guard is about to throw a shell', 'shellDue'),
+    entry('Warnings', 'Your violet self closing in', 'It comes up your own way behind you: its engine’s beat nears and quickens', 4, Array.from({ length: 12 }, (_, i) => [[0, 0.6, 1.15, 1.66, 2.12, 2.53, 2.9, 3.22, 3.5, 3.73, 3.92, 4.1][i], 'violetNears', Math.min(7, Math.floor(i * 0.7))])),
     entry('Warnings', 'An Organ’s sound nearing', 'A front of sound comes at you: its hum climbs as it nears', 1.9, Array.from({ length: 8 }, (_, i) => [i * 0.2, 'soundNears', Math.floor(i * 0.75)])),
     twice('Hits', 'Your hull ringing', 'An Organ’s sound goes through your ship', 'hullRings', 1),
     ...devilfish(),
