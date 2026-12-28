@@ -438,7 +438,7 @@ Called silly: the plates ("wet leaves"), the eyes ("one identical sticker"), the
 | The breaking wreck | The dearest: up to six great pieces, but they are the Gate's own arcs, already drawn, with the ring itself gone. | Great pieces that move and are solid; its way through them must be laid out by hand, gap by gap, or it will fly into them |
 | Inside the jump | Likely the cheapest: the tunnel shuts out sky, wreck and planet. Its shader fills the screen, so measure it first (`npm run gpuframe`) | **The most to build.** Today the tunnel hangs on the camera and the sim is frozen in it. The duel needs it as a place in the world: a wall that turns ships, a road that carries them, the camera, radar and aim inside it. Two bosses' shapes to load, as light without their fittings |
 | The end of the road | Nothing there but the two of you, the trail, and at most two more: the violet you, which may still fly in the rounds after its own, and a boss in the window. Measure those two together. The frost is points of light alone, no sheets | The trail of a round is some 600 points a side: one draw, but hits must look near you only (a grid). **The window is the dearest thing in the duel:** a hole with another place in it, three bosses built beforehand, their fires cut free of them. The violet you is a hostile wing ship with your loadout: cheap. |
-| Communion | **Not measured, and the film's way is far too dear:** its folds are worked out three times a pixel from live noise. In the game: the folds baked once into a cube map in the breath before the duel, and one sky shader that lights them, breathes, tears and holds the small lights, drawn *instead of* the stars. The eyes one draw (3,600 in the film, 1,500 would do), at the stars' own places from the start of the last place, so nothing is swapped in sight. The beams one draw, some 1,000 ribbons, the brighter of two shown and never their sum. The plates one draw | The baked sky must be sharp enough up close. The many are some 30 Starwakes: its far model, instanced, or it will not hold. The beams cover the screen for 4 s: measure them first on High. Each ship you can fly needs its own places for the plates, found by casting down on it |
+| Communion | **Its sky, many and light are built and measured (see "The duel, step 2, Communion's first part").** The film's way was far too dear: its folds are worked out three times a pixel from live noise. In the game: the folds baked once into a cube map in the breath before the duel, and one sky shader that lights them, breathes, tears and holds the small lights, drawn *instead of* the stars. The eyes one draw (3,600 in the film, 1,500 would do), at the stars' own places from the start of the last place, so nothing is swapped in sight. The beams one draw, some 1,000 ribbons, the brighter of two shown and never their sum. The plates one draw | The baked sky must be sharp enough up close. The many are some 30 Starwakes: its far model, instanced, or it will not hold. The beams cover the screen for 4 s: measure them first on High. Each ship you can fly needs its own places for the plates, found by casting down on it |
 | Its guns and its answers | As your own | All are in the game, but fired by *you*: eighteen guns and eight abilities must be made to work for an enemy, and the bots must learn to bait them. **The most work after the tunnel** |
 
 The riskiest attack is **the road remembers**: the owner wants each boss to keep its own trick. It borrows no trick, only their shapes; all fire the one same shaft. If it is too much, the same rent shows only the Gate.
@@ -720,7 +720,7 @@ A win takes a good hand 3:15 to 4:30, the shortest of all these 2:57; a loss com
 ### The duel, step 2, first part: the end of the road
 
 The last half of its hull, still only by Tab+PgDn. The first half is as it was. `src/sim/starwakerounds.js` the five rounds, `starwakebreath.js` Starfall, `starwakestars.js` the constellation, `starwakewarm.js`, `starwakeagain.js` the chases (the ship is `standTwin` in `world.js`), `trail.js` the wake that stays; `src/render/starwakeroad.js` and `starwakefrost.js` how they look.
-**Not in:** Communion (round 3 stands without it), the constellation's window (round 5 takes its bursts and its charge again meanwhile), the wreck, the jump, the Gate.
+**Not in:** Communion (its first part is below), the constellation's window (round 5 takes its bursts and its charge again meanwhile), the wreck, the jump, the Gate.
 
 **Rulings.**
 - *A slice that lasts* gets two others after its own list, then its breath again, never the same twice running. From round 3 the first of the two is the chases, if no violet ship flies.
@@ -753,3 +753,24 @@ The last half of its hull, still only by Tab+PgDn. The first half is as it was. 
 A win takes a good hand some 4:23 with the pulse (3:36 to 5:07 by gun), 2:31 of it on the road. The lost: 12 before the road, then 5, 2, 7, 4 and 3 in its five rounds. The violet ship flies in some six fights of ten and lasts 8 s.
 
 **Held:** the Wayfarer at 24 to 32, the average hand at 3 to 10, every ship at 6 or more. **Not held: no gun under 12.** The rail won 11 here, and over 240 fights 32, which is 8 of 60 (the pulse 27.5, the average hand 6). A hull of 9,000 gave it 9 and the pulse 32; 1.5 s between attacks 9.5, and 5 s 8. None of these mends it, so hull (9,500) and rest (3 s) stay as they were. It loses 42% of its fights before the road begins, the pulse 25%: its trouble lies in the first half.
+
+### The duel, step 2, Communion's first part: the sky, the many, the light
+
+Round 3 of the end of the road, after its chases. `src/sim/starwakecommunion.js` its course, flown by `starwakefight.js` and called by `starwakerounds.js`; `src/render/starwakesky.js` the folds and the eyes, `starwakemany.js` the many and the beams.
+**Not in:** the display's words, the plates over your wings, the small lights in rows, the "Strange sights" switch, voices and sounds, the hints in rounds 1 and 2, the shorter second time, its balance, its film.
+
+**Rulings.**
+- *Once a duel,* and round 3 does not end before it has been, however fast its hull goes.
+- *The 40 s and the mending* (1% a second, to 32% at most) count from when the many are there, not from the first star.
+- *Nothing else is in the air.* Shots, missiles and rocks go as the sky shuts, and the sun and planets with them: they would show, and burn, through the tears. Rocks and sun do not come back. There is no edge to the arena meanwhile.
+- *The violet ship* is taken out and stands again 2 s after the light, with the hull and kit it had.
+- *The many* are 60 copies all round you, so that some 30 are about you wherever you look; they are only drawn, and shots pass through them. A tear takes those before it along.
+- *The real one* has no mark, no name and no lit engines, and its wake burns three times brighter than in the duel. The wake harms nobody here. A lock cannot find it; a shot can. Every 6 s it makes one slow pass with five red darts of 3% each.
+- *A tear* opens where you struck it, but clear of the great eye. Hits count 1.5 s apart.
+- *The light* rises once and falls once, each over about a second or more, and is a warm gold, never white.
+- *The scripted hands* must have had the wake in view for 1.2 s (good), 2 s (average) or 4 s (weak) before they shoot.
+
+**Measured** (28 December, one busy computer, load 10 to 22, so the figures are only good beside each other).
+- *A frame,* High, 2560x1440 at ratio 2, best of 6: the duel by itself 19.0 ms, the open sky 18.6, from aside 19.1, the light 18.0. On Low 4.8, 4.0, 3.5 and 4.1. **The 9 ms asked for is not shown:** the duel without any of it was over that here. By layers, drawn turn about in one page: 1.2 ms more for the open sky, 2.0 with it torn, 4.1 in the light.
+- *The bake:* 50 steps, one a frame, as the sector is built: 7 ms the middle one, 21 the longest (the map's memory). It adds about a second to that wait.
+- *Fights,* too few to judge by (16 a hand, before the last changes): a good hand won 9 and an average one 2; the good hand's three hits came at 4.7, 6.5 and 8.1 s, the average one's at 11.6, 19.4 and 23.9.

@@ -9,7 +9,7 @@ import { COMMUNION, HEART, REACH, STRIP } from '../sim/starwakecommunion.js';
 import { NOISE_GLSL } from './glsl.js';
 import { drawOnce } from './skybake.js';
 
-const FACE = 2048, CUT = 2;          // the folds' map: a face's side in pixels, drawn in so many tiles each way…
+const FACE = 2048, CUT = [2, 4];          // the folds' map: a face's side in pixels, drawn in so many tiles each way…
 const FAR = 1250, EYES_AT = 1235;    // how far off the wall and the eyes are drawn: past any ship, before anything far
 const EYES = 1800;
 const OUT = Object.freeze({ blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, premultipliedAlpha: true }); // laid over what is there by its own alpha, its light already in it
@@ -38,7 +38,7 @@ vec2 roundIt(vec3 d) {
   w = normalize(w);
   return vec2(acos(clamp(dot(w, E), -1.0, 1.0)), atan(dot(w, EY), dot(w, EX)));
 }
-float lobe(float x) { return pow(abs(sin(x)) + 1e-5, 0.62); }
+float lobe(float x) { return pow(max(1e-5, abs(sin(x))), 0.62); }
 // Great arches round the eye that go up and over you, thinner folds across them, and skin.
 float high(vec3 d) {
   vec2 q = roundIt(d);
@@ -86,7 +86,7 @@ ${TORN}
 void main() {
   vec3 d = normalize(vD);
   float near = max(0.0, dot(d, uToward)), s = torn(d);
-  vec3 lit = uMist > 0.0 ? mix(vec3(0.27, 0.145, 0.062), vec3(0.84, 0.58, 0.28), pow(near, 14.0)) * uMist * (0.35 + 0.65 * pow(near, 5.0)) * (1.0 + 0.09 * (sin(d.x * 4.1 + 2.0 * sin(d.y * 3.3 + uTime * 0.1)) + sin(d.z * 4.7 + 1.7 * sin(d.x * 3.1)))) : vec3(0.0);
+  vec3 lit = uMist > 0.0 ? mix(vec3(0.27, 0.145, 0.062), vec3(0.84, 0.58, 0.28), pow(max(0.0, near), 14.0)) * uMist * (0.35 + 0.65 * pow(max(0.0, near), 5.0)) * (1.0 + 0.09 * (sin(d.x * 4.1 + 2.0 * sin(d.y * 3.3 + uTime * 0.1)) + sin(d.z * 4.7 + 1.7 * sin(d.x * 3.1)))) : vec3(0.0);
   float left = 0.0;
   vec3 c = vec3(0.0);
   if (s <= 0.0 && uShown > 0.0 && uEaten < 1.0) {
@@ -126,7 +126,7 @@ varying float vPx, vStar, vOpen;
 varying vec3 vD;
 flat varying vec4 vOwn;
 float ease(float x) { x = clamp(x, 0.0, 1.0); return x * x * (3.0 - 2.0 * x); }
-float shuts(float u) { return u <= 0.0 || u >= 1.0 ? 0.0 : pow(sin(3.14159 * u), 0.6); }
+float shuts(float u) { return u <= 0.0 || u >= 1.0 ? 0.0 : pow(max(0.0, sin(3.14159 * u)), 0.6); }
 void main() {
   float own = aOwn.x, great = aOwn.w, opens = great > 0.5 ? ${GREAT[0].toFixed(2)} : ${WAVE[0].toFixed(2)} + ${WAVE[1].toFixed(2)} * aOwn.y, lasts = great > 0.5 ? ${GREAT[1].toFixed(2)} : 1.1 + 1.3 * aHow.x + aPlace.w * 14.0;
   float open = ease((uV - opens) / lasts) * aOwn.z;
@@ -161,7 +161,7 @@ void main() {
   vec4 c = vec4(0.0);
   float r = length(p * vec2(1.0, 1.25));
   if (fleshy > 0.0 && r < 1.0) {
-    float ax = min(1.0, abs(p.x)), arch = pow(max(0.0, 1.0 - pow(ax, 2.1)), 0.9), seam = -0.03 * arch, some = smoothstep(0.0, 0.12, open);
+    float ax = min(1.0, abs(p.x)), arch = pow(max(0.0, 1.0 - pow(max(0.0, ax), 2.1)), 0.9), seam = -0.03 * arch, some = smoothstep(0.0, 0.12, open);
     float up = (0.07 + 0.55 * open) * arch - 0.07 - great * 0.05 * open * abs(sin(p.x * 7.0 + 1.0)) * arch, low = -(0.42 * open) * arch - 0.042 * arch;
     up = mix(seam, up, some);
     low = mix(seam, low, some);
@@ -174,7 +174,7 @@ void main() {
       lid = mix(lid, vec3(0.17, 0.115, 0.115) * (0.4 + 0.6 * light), smoothstep(mix(0.06, 0.016, great), 0.0, abs(off - mix(0.03, 0.010, great))) * mix(0.7, 0.5, great));
       if (great > 0.5) {
         float w = off * 34.0 + 2.2 * snoise(vec3(p * 2.2, 3.0)) + 0.6 * snoise(vec3(p * 9.0, 5.0));
-        lid = mix(lid, mix(vec3(0.006, 0.002, 0.009), vec3(0.080, 0.034, 0.072), pow(abs(sin(w)) + 1e-4, 0.7) * light) * 1.1, smoothstep(0.05, 0.12, off));
+        lid = mix(lid, mix(vec3(0.006, 0.002, 0.009), vec3(0.080, 0.034, 0.072), pow(max(1e-4, abs(sin(w))), 0.7) * light) * 1.1, smoothstep(0.05, 0.12, off));
       }
       lid *= 0.35 + 0.65 * smoothstep(0.0, 0.06, off + (1.0 - into) * 0.02);
     }
@@ -213,7 +213,7 @@ void main() {
     vec2 w = (p - vec2((own - 0.5) * 0.5, mix(-0.02, 0.17, open)) * smoothstep(0.0, 0.1, uFleshy)) / px;
     w.x /= 1.0 + slit * 2.6;
     float star = exp(-dot(w, w) / mix(0.9, 2.6, smoothstep(0.006, 0.03, vOwn.z))) * vStar * mix(1.0, 0.32, slit) * mix(1.0, 0.30, open);
-    c.rgb += mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.93, 0.85), fleshy) * star * mix(0.2, 1.3, pow(fract(own * 7.0), 1.6));
+    c.rgb += mix(vec3(0.75, 0.85, 1.0), vec3(1.0, 0.93, 0.85), fleshy) * star * mix(0.2, 1.3, pow(max(0.0, fract(own * 7.0)), 1.6));
   }
   if (c.a <= 0.0 && max(c.r, c.b) < 0.002) discard;
   float a = c.a;
@@ -284,11 +284,13 @@ export function createStarwakeSky(c, group) {
   wall.frustumCulled = eyes.frustumCulled = wall.visible = false;
   [wall.renderOrder, eyes.renderOrder] = [-2, -1]; // before anything else that is seen through
   group.add(wall, eyes);
-  const bakes = [(renderer) => tile(renderer, 0, 0, 0, 4)]; // (the first a mere corner: its shader is met in that frame, and nothing more)
-  for (let k = 0; k < 6 * CUT * CUT; k++) bakes.push((renderer) => tile(renderer, Math.floor(k / (CUT * CUT)), k % CUT, Math.floor(k / CUT) % CUT, FACE / CUT));
-  function tile(renderer, face, x, y, side) {
+  const [ACROSS, UP] = CUT;
+  // A step a frame: its memory; then a mere corner, for its shader is met in that frame; then the tiles.
+  const bakes = [(renderer) => renderer.initRenderTarget(map), (renderer) => tile(renderer, 0, 0, 0, 4, 4)];
+  for (let k = 0; k < 6 * ACROSS * UP; k++) bakes.push((renderer) => tile(renderer, Math.floor(k / (ACROSS * UP)), k % ACROSS, Math.floor(k / ACROSS) % UP, FACE / ACROSS, FACE / UP));
+  function tile(renderer, face, x, y, wide, high) {
     map.scissorTest = true;
-    map.scissor.set(x * side, y * side, side, side);
+    map.scissor.set(x * wide, y * high, wide, high);
     drawOnce(renderer, map, FOLDS, { uFace: face, uSide: FACE }, face);
   }
   let gone = 1; // (cut short, it is let go of over half a second)
