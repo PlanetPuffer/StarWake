@@ -21,6 +21,9 @@ const shot = (words, a, kind, fits, [far, up, off], seconds = 4) => {
 };
 const drives = (x) => x.ship.flight.velocity.length() > 6, fires = (x) => x.aim && x.ship.ai.charge > 0.5, digs = (x) => x.ship.ai.charge > 0.1;
 export const SCENES = {
+  heavydrives: shot('Hegemony rack', 1, 'rack', drives, [-28, 15, 22]),
+  rackfires: shot('Compact rocket rack', 0, 'rack', (x) => x.salvo.mode === 'set', [-40, 22, 34], 5),
+  heavyfires: shot('Hegemony rocket rack', 1, 'rack', (x) => x.salvo.mode === 'set', [36, 20, 40], 5),
   compactdrives: shot('Compact tank', 0, 'tank', drives, [-26, 15, 22]),
   compacttank: shot('Compact tank fires', 0, 'tank', fires, [-24, 12, 20]),
   compactsiege: shot('Compact siege gun', 0, 'siegegun', digs, [-30, 14, 26]),
