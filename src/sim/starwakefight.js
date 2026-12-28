@@ -24,8 +24,11 @@ export const PILOT = Object.freeze({
   traits: Object.freeze({ accuracy: 0.9, aggression: 0.9, reflexes: 0.9, nerve: 1 }), seed: 0, xp: 0, reserve: true, rival: false,
   kit: Object.freeze({ primary: 'pulse', secondaries: Object.freeze(['seeker']), module: null, shield: 'standard', level: 3 }),
 });
-/** Its hull; it hardens under heavy fire as a boss's does (staying.js), so no gun makes it short and none hopeless. It has no shield. */
-export const HULL = 6600, HARDENS = Object.freeze({ knee: 0.006, free: 0.004 });
+/**
+ * Its hull. It hardens under heavy fire as a boss's does (staying.js), for one thing: that no burst, of any gun or level, ends the fight in under a minute and a half.
+ * So its hull is large and the hardening slight: a good pilot is refused some two fifths of what they land, never half. It has no shield.
+ */
+export const HULL = 9000, HARDENS = Object.freeze({ knee: 0.0075, free: 0.0025 });
 /** What multiplies the flight numbers of a stock ship: its own ship's, but for how fast its boost fills. */
 export const FLIES = Object.freeze({ speed: SHIPS.starwake.speed, turn: SHIPS.starwake.turn, boost: SHIPS.starwake.boost, boostSpeed: 1, boostRefill: REFILL });
 /** The one you fight is this much larger than the one you will fly, so that you see it: its hull, what a shot hits of it, and how far apart its wake's bands are. */

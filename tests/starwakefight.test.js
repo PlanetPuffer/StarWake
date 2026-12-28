@@ -13,9 +13,12 @@ import { CHANGE, HULL, SIZE } from '../src/sim/starwakefight.js';
 import { MAIN, REACHES, SECOND, createHabits, noteHabits, shown, takeNext } from '../src/sim/starwakeguns.js';
 import { DT, controls } from './simkit.js';
 import { middle, starwakeFight, starwakeSim } from './starwakekit.js';
+import { applyDamage } from '../src/sim/damage.js';
+import { stepStaying } from '../src/sim/staying.js';
 import { DASH, LAST, LIGHT, createGreat } from '../src/sim/starwakegreat.js';
 import { END, WORDS, darkAt } from '../src/sim/starwakeending.js';
 import { glowAt, showStar, stowedAt } from '../src/render/starwakearms.js';
+import { CHASE } from '../src/render/camera.js';
 import { clampLines } from '../src/render/lines.js';
 import { starwakePalette } from '../src/gen/palettes.js';
 import { kitScale } from '../src/render/kitbuild.js';
@@ -52,6 +55,16 @@ test('the sector is empty but for the two of you, and it has its own size, hull 
   assert.ok(Math.abs(foe.params.maxSpeed - 60 * SHIPS.starwake.speed) < 1e-9 && Math.abs(foe.params.boostSpeed - 207) < 1e-9);
   const said = flown(sim, 3).filter((e) => e.type === 'callout').map((e) => e.text);
   assert.equal(said[0], 'Hold still.');
+});
+
+test('no burst ends it in under a minute and a half, and a good pilot is refused less than half of what they land', () => {
+  const { dmg } = starwakeSim().starwake.foe;
+  let t = 0;
+  for (; dmg.hull > LAST.at * dmg.hullMax * 1.001 && t < 300; t += DT) { applyDamage(dmg, 1500 * DT); stepStaying(dmg.staying, DT); }
+  assert.ok(t >= 90 && t < 300, `${t}`);
+  let landed = 0, refused = 0;
+  for (let seed = 1; seed <= 6; seed++) { const g = starwakeFight({ hands: 'good', seed, seconds: 60, invincible: true }); landed += g.landed; refused += g.refused; }
+  assert.ok(landed > 6 * 60 * 40 && refused < 0.45 * landed, `${(refused / landed).toFixed(2)} of ${landed}`);
 });
 
 test('every gun of yours has its row, and none comes twice until all have', () => {
@@ -337,6 +350,7 @@ test('its clamp is a ladder of light from its wings to yours: part of the way as
   assert.ok(Math.abs(comes[0][1].z + 100) < 1 && has[0][1].z === 0);
   assert.ok(has[0][0].x * has[1][0].x < 0 && has[0][1].x * has[1][1].x < 0 && has[0][0].x * has[0][1].x > 0, 'a strand a side, uncrossed');
   assert.ok(has.length > comes.length && comes.length >= 2);
+  clampLines({ add: (a, b, color, wide, near) => assert.ok(near >= CHASE[2], 'thinning away by your eye: it comes from behind you as you run, past the camera') }, { tow: 1, radius: 8 }, from, to, 3, 0.3);
 });
 
 const spent = (sim) => { sim.starwake.foe.dmg.hull = LAST.at * HULL; return sim; };
@@ -455,7 +469,7 @@ test('its light flies its pass before your eyes: on your screen nearly as much a
   let lit = 0, seen = 0, all = 0, ship = 0;
   const q = new Quaternion(), at = new Vector3();
   const on = (p, f) => at.copy(p).sub(f.position).applyQuaternion(q.copy(f.quaternion).invert()).z < 0 && Math.abs(at.x) < -at.z && Math.abs(at.y) < -0.55 * at.z;
-  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) starwakeFight({ hands: 'good', seed, seconds: 75, invincible: true, watch: ({ starwake, player: { flight: f } }) => {
+  for (let seed = 1; seed <= 24; seed++) starwakeFight({ hands: 'good', seed, seconds: 75, invincible: true, watch: ({ starwake, player: { flight: f } }) => {
     const l = starwake.great.lights[0];
     all++;
     if (on(starwake.foe.flight.position, f)) ship++;
@@ -463,7 +477,7 @@ test('its light flies its pass before your eyes: on your screen nearly as much a
     lit++;
     if (on(l.position, f)) seen++;
   } });
-  assert.ok(lit > 1200 && seen / lit > 0.75 * (ship / all), `${lit} ${(seen / lit).toFixed(2)}, the ship ${(ship / all).toFixed(2)}`);
+  assert.ok(lit > 3600 && seen / lit > 0.75 * (ship / all), `${lit} ${(seen / lit).toFixed(2)}, the ship ${(ship / all).toFixed(2)}`);
 });
 
 test('the sign of its dash is given before you, and never from close by', () => {
