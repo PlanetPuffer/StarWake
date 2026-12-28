@@ -1,6 +1,5 @@
 // The window at the end of the road (src/sim/starwakewindow.js): the stars close into a wheel, it opens, and a boss you have beaten fires out of it.
 import { DUCKS } from '../src/audio/mix.js';
-import { SOUNDS } from '../src/audio/sounds.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
