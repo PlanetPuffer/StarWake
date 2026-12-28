@@ -157,7 +157,7 @@ whole. Each tool's own header says more.
   file that holds only its scenes (all in `scripts/film/scenes/`, each named for what it shows; what a scene may use is
   `scripts/film/kit.js`: `inShip(ship, kit)` before `sector()` puts you in any ship you can fly, armed as you say; a scene's `up` is the
   way up in the picture). `--stills` first: three pictures a scene on one sheet, in half a minute. `--at 0.1,0.5,0.9`: at those shares of each scene instead; `--zoom n`: nearer. The film is 1280x720, 60 fps,
-  under 20 MB, with a sheet of its frames beside it. See `scripts/film/film.mjs`. Film and round end a Chrome that stalls, try once more and then fail by name
+  under 20 MB, with a sheet of its frames beside it; `--sound` gives it the game's own sound, played again off line from what the game asked for as it was filmed (`--sound effects`: no music). See `scripts/film/film.mjs`. Film and round end a Chrome that stalls, try once more and then fail by name
   (`scripts/chrome.mjs`; `STARWAKE_WAIT_SCALE` stretches the limits).
 - `npm run round -- <design file> <out folder> [--film]`: **a design round for the owner** from rough kit models: one sheet (each
   model large in its poses, all side by side at one scale, each from the pilot's seat) under 1.2 MB, and a film of them in their
@@ -258,10 +258,10 @@ whole. Each tool's own header says more.
   when, the hull its parts healed (`--healed`), how far behind either side falls and how often it wins after all (`--leads`), each battle's own line with its extra waves and both bars (`--raw`), a pilot that turns on the rival's extra wave (`--answers`), with ships and repairs bought aboard your capital (`--buy`) or a capital that comes hurt (`--ours`, `--theirs`) or improved (`--levels`), for tuning a battle or an order's price (see that file);
   `tests/battlemodel.test.js` stays the authority.
 - `node tests/tools/soundcheck.mjs [<id> ...] [--only game|page] [--group weapons,dock] [--against <checkout>] [--takes] [--layers]
-  [--pictures <dir>] [--budget] [--press] [--live]`: every sound of the game, and of the sound design's page, measured in
+  [--pictures <dir>] [--budget] [--press] [--live] [--apart gateSign [--over gate]]`: every sound of the game, and of the sound design's page, measured in
   headless Chrome (peak, loudness, spectrum, length, clicks), beside another checkout's, with spectrogram sheets and what a
   battle of them costs; the page pressed through live; and (`--live`) the built game's sound asleep where it should be, for a
-  change to a sound or the mix (see that file). After a change under `src/audio/` or `docs/mockups/sound/src/`, first
+  change to a sound or the mix (see that file); `--apart`: how alike the sounds whose names begin so are, to each other and to every other warning, and what of each is lost under others, for a new boss's signs. After a change under `src/audio/` or `docs/mockups/sound/src/`, first
   `node docs/mockups/sound/build.mjs`.
 - `node tests/tools/soundrecord.mjs [--scenes dogfight,battle,bossmusic,battlemusic,raid,duel,incursion,swarm,organ,organloose,organguards,organrun] [--seconds 25] [--html before=x.html,after=y.html]
   [--film]`: the built game's own sound recorded into `shots/`, a scripted hand flying the same fight in each build, to listen to;

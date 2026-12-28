@@ -314,7 +314,7 @@ export const GATE_SOUNDS = Object.freeze({
     const o = { a: 1.4, rel: 1.4 }, low = [43.65, 46.25, 49, 41.2, 0][stage - 1], air = [150, 210, 260, 180, 0][stage - 1], near = [0.0016, 0.003, 0.0048, 0.008, 0.017][stage - 1];
     if (low) {
       k.tone('thump', low, low, t, 4, 0.03, out, o);
-      k.tone('triangle', low * 3.02, low * 2.98, t, 4, 0.012, out, o);
+      k.tone('triangle', low * 6.04, low * 5.96, t, 4, 0.01, out, o);
       k.burst(t, 4, 0.035, 'bandpass', air, air * 1.6, out, { q: 2.4, ...o });
     }
     heart(k, t, 4, near, out, 1, o);

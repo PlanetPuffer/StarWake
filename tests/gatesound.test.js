@@ -114,6 +114,13 @@ test('two at once: whatever else of its stage may still be sounding as a sign be
   }
 });
 
+test('what is under it all hides no sign, in any stage', () => {
+  for (let stage = 1; stage <= 5; stage++) {
+    const bed = drawn(SOUNDS.gateBed, [stage], levelOf('gateBed', stage));
+    for (const [name, picture] of Object.entries(SIGNS)) assert.ok(clear(picture, bed) >= 0.9, `${name} in stage ${stage}: ${clear(picture, bed).toFixed(2)}`);
+  }
+});
+
 test('the wall calls you to its open slice: where it says, nothing burns as the wall comes by, and it falls silent once it has', () => {
   for (const seed of [5, 6, 7, 8]) {
     const h = taken('wall', { seed }), calls = h.named('gateOpenSide');
