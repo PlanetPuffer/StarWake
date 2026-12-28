@@ -219,7 +219,7 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
       ship.spottedAt = sim.time;
       air.mark(ship);
     },
-    /** What a hit on `ship` by gun `source` of either army is worth: the whole of it on you and your wing, and of what a bombing run of yours drops. */
+    /** What a hit on `ship` by gun `source` of either army is worth: the whole of it on you, your wing and your navy's fliers, and of what a bombing run of yours drops. */
     takes(ship, source) {
       const by = sideOf(source);
       if (by === undefined || ship === sim.player || ship.wing || air.bombs(source)) return 1;
