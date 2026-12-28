@@ -1022,7 +1022,7 @@ How it goes (`tests/tools/fortfight.mjs`; share won, the middle win's lowest shi
 
 - **Its first eight launches are of 2 to 6.** Sectors 5 and 6: 2 to 4 ships; 7 and 8: 2 to 5; 9: 3 to 5; from 10: 3 to 6. At least two kinds in three ships or more, never the same mix twice running.
 - **It does not run out.** *(Owner, 28 December, asked whether it should keep launching until its core is destroyed, in smaller groups after the eighth launch: "And yes to airship.")* From the ninth on it launches twos, and from sector 9, where its least is three, twos and threes,
-  of the same kinds by the same rules, one every 12 seconds: the size and the pause the fight was first balanced with (two at a time, twelve seconds apart), so who stays is pressed no harder than then. The most in the air at once stays as it is, and a launch still waits for room.
+  of the same kinds by the same rules, one every 12 seconds: about the size and the pause the fight was first balanced with (two at a time, twelve seconds apart). The most in the air at once stays as it is, and a launch still waits for room.
 - **Its kinds:** darts, strafers, snipers, and at the most one odd one a launch: a rammer, from sector 6 a buzzsaw, from 9 a pulse drone. Each in its own navy's build.
 - **What it does not carry:** a minelayer or a frigate (36 fights a sector: a minelayer's mines cost you about 40 each and a frigate's missiles 110, a dart 5, a strafer 6; with both aboard the average pilot won 6 to 25 in 36),
   a shield drone (it would shelter the fans), a gunboat or a navy's own frigate (too wide for the jaws beside another), a grazer (it keeps to the ground).

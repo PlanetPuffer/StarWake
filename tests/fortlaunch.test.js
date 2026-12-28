@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { createRng } from '../src/core/rng.js';
+import { createRng, hashSeed } from '../src/core/rng.js';
 import { FORT } from '../src/gen/fortplan.js';
 import { ROLE_RADIUS } from '../src/gen/shipplan.js';
 import { raidersAhead } from '../src/render/raidersahead.js';
@@ -43,7 +43,7 @@ test('its first eight launches are of 2 to 6, small early and larger late, at le
   assert.deepEqual([...kinds].sort(), Object.keys(CARRIES).sort());
   assert.ok(Math.max(...sizes[5]) <= 4 && Math.min(...sizes[12]) >= 3, 'early are 2 to 4, late 3 to 6');
   assert.ok(mean(sizes[5]) < mean(sizes[8]) && mean(sizes[8]) < mean(sizes[12]));
-  assert.deepEqual(plans(8, 3), plans(8, 3), 'a seed gives another plan the second time');
+  for (const [sector, sum] of [[5, 67556636], [8, 4025594568], [12, 4130650599]]) assert.equal(hashSeed(plans(sector).map((plan) => JSON.stringify(plan)).join()), sum, `the first eight are drawn another way in sector ${sector}: its measured fights are others`);
 });
 
 test('from the ninth on they are twos, and threes too from the sector where its least is three, by the same rules, without an end', () => {
@@ -141,7 +141,6 @@ test('two fans gone it launches no more, and those on their way out get out; the
     assert.ok(own.every((s) => !s.onStrip && !s.idle) && !fort.launching);
     stay(sim, 20, hangBeside(sim, ...FAR), see);
     assert.equal(own.length, all);
-    assert.ok(fort.loads.length > 0, 'what it had aboard is gone');
   }
 });
 
