@@ -76,13 +76,36 @@ export function topAt(x, z) {
   return mix(floor, y, smooth(half + 9, half + 19, off));
 }
 
+/**
+ * The four hills an outpost may be bought on, by the side of Cairn they lie on: [x, z], how high its `top` is, which way its strip runs (`yaw`, about the vertical, from +x), and the
+ * landing grounds it looks over (`sees`): the south's side has none, it looks out for the raids that come in there. The hills are there whatever is bought.
+ */
+export const OUTPOSTS = Object.freeze([['west', -1020, 220, 250, 0.5, ['west', 'north-west']], ['north', 100, -1140, 170, 2.6, ['north', 'north-east', 'north-west']], ['east', 1120, 140, 250, 2.2, ['east', 'north-east']], ['south', -220, 1000, 230, 0.25, []]]
+  .map(([id, x, z, top, yaw, sees]) => Object.freeze({ id, x, z, top, yaw, sees: Object.freeze(sees) })));
+export const outpostAt = (id) => OUTPOSTS.find((o) => o.id === id);
+/** How high over its hill's `top` an outpost's ground lies, clear of every rise of the land; and its strip: how far off the hill's middle its line runs, how far each way it goes, and half its deck's width. */
+export const POST_FLOOR = 3.5, POST_STRIP = Object.freeze({ off: 27, long: 56, half: 6.5 });
+/** The point of outpost `o` that is `along` its strip's way and `across` it from its middle, [x, z]. */
+export const onPost = ({ x, z, yaw }, along, across) => [x + along * Math.cos(yaw) + across * Math.sin(yaw), z - along * Math.sin(yaw) + across * Math.cos(yaw)];
+const HILL = 118, SLOPE_OUT = 26, HILL_REACH = 175; // about how far out a hill's top is level, how far down its side goes on from there, and how far from its middle the land is its own
+/** `y`, the land's own height at (x, z), brought up or down to the top of the outpost's hill there is there. */
+function withHills(x, z, y) {
+  for (const o of OUTPOSTS) {
+    const d = Math.hypot(x - o.x, z - o.z);
+    if (d >= HILL_REACH) continue;
+    const r = HILL + 10 * baseNoise(x, z, 70, 2);
+    return mix(y, o.top + 3 * baseNoise(x, z, 90, 2), smooth(r + SLOPE_OUT, r, d));
+  }
+  return y;
+}
+
 /** The land beyond and under: the valley, the other tables, and what lies under the base's own ground and cliffs. */
 function land(x, z) {
   const d = Math.hypot(x, z), a = Math.atan2(z, x);
   const valley = -10 + 60 * smooth(0.02, 0.4, Math.abs(baseNoise(x, z, 900, 3, broad))) + 34 * baseNoise(x, z, 340, 4);
   const other = baseNoise(x + 2600, z - 700, 620, 3, broad) - 0.75 * smooth(1160, 830, d);
   const far = Math.max(valley, valley + 125 * smooth(0.16, 0.2, other) + 70 * smooth(0.34, 0.37, other));
-  if (d > 820) return far; // past the lower table, whose brink is within it
+  if (d > 820) return withHills(x, z, far); // past the lower table, whose brink is within it
   const lower = smooth(lowerBrink(a) - 8, lowerBrink(a) - 30, d), upper = smooth(brink(a) - 14, brink(a) - 36, d);
   return mix(mix(far, LOWER + 5 * baseNoise(x, z, 120, 3), lower), LEVEL - 26, upper);
 }

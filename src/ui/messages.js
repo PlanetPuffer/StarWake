@@ -33,7 +33,7 @@ import { PLAY_TIME } from '../sim/voyage.js';
 import { RECORDINGS, headOf } from '../sim/voyagewords.js';
 import { ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { GAS } from '../gen/terrain.js';
-import { thingName as nameOfThing } from './basemodel.js';
+import { ROMAN, thingName as nameOfThing } from './basemodel.js';
 import { PORT_PAYS } from '../sim/base.js';
 import { SIDE_MARKS } from './sidemarks.js';
 import { scoreText, signedText } from './figures.js';
@@ -82,8 +82,9 @@ export const SWARM_SAYS = Object.freeze({
 const swarmSays = (what, sim, tone = 'plain') => ({ news: news(tone, SWARM_SAYS[what][(sim.boss?.look ?? 0) % SWARM_SAYS[what].length], { key: `swarm ${what}` }) });
 
 /** What of your base has broken, by name, or counted past two. */
-const thingName = ({ at, thing }) => (thing === 'wall' ? `WALL ${at.slice(4)}` : nameOfThing(thing).toUpperCase());
-const brokenAt = (all) => (all.length === 1 && all[0].at === 'port' ? `PORT HIT · PAYS ${PORT_PAYS[all[0].level - 1]} TILL FIXED` : all.length > 2 ? `${all.length} THINGS BROKEN` : `${all.map(thingName).join(', ')} BROKEN`);
+const outpost = (side) => `${side.toUpperCase()} OUTPOST`;
+const thingName = ({ at, thing }) => (thing === 'wall' ? `WALL ${at.slice(4)}` : thing === 'post' ? outpost(at.slice(4)) : nameOfThing(thing).toUpperCase());
+const brokenAt = (all) => (all.length === 1 && all[0].at === 'port' ? `PORT HIT · PAYS ${PORT_PAYS[all[0].level - 1]} TILL FIXED` : all.length === 1 && all[0].thing === 'post' ? `${thingName(all[0])} HIT · LEVEL ${ROMAN[all[0].level]} BROKEN` : all.length > 2 ? `${all.length} THINGS BROKEN` : `${all.map(thingName).join(', ')} BROKEN`);
 
 /** `seconds` as the HUD's clock, rounded up: '2:30', '0:07'. */
 export const clock = (seconds) => {
@@ -127,6 +128,8 @@ const turn = (rank, tone, head, under, more) => ({ key: head, rank, tone, head, 
  * `quiet`: never read out.
  */
 const news = (tone, text, more) => ({ key: text, tone, text, ...more });
+/** What a raid on your base is told as going for. */
+const RAID_FOR = Object.freeze({ tower: 'THE TOWER', gun: 'A GUN', building: 'A BUILDING', port: 'THE PORT' });
 /** What a great walker's attack on a wingman is told as, and what of it is news to you. */
 const WALKER_ON = Object.freeze({ shell: 'SHELL', cone: 'CONE FIRE', stamp: 'A STAMP', flak: 'FLAK', salvo: 'MISSILES', wheel: 'ALL ITS GUNS', sweep: 'ITS BEAM', curtain: 'ITS FIRE', rockets: 'ROCKETS', missiles: 'MISSILES', vents: 'ITS CORE' });
 const WALKER_SAYS = Object.freeze({
@@ -881,6 +884,11 @@ export function messageFor(ev, sim) {
     case 'towerLeft': return { news: news('bad', `${ev.what.toUpperCase()} AT THE TOWER · DRIVE IT OFF`, { key: 'tower left' }) };
     case 'baseShips': return { news: news('good', `BEACON LIT · ${ev.count === 1 ? '1 SHIP COMES' : `${ev.count} SHIPS COME`} TO CAIRN`) };
     case 'waveNext': return { news: news('bad', [`${NTH[ev.n - 1]} WAVE`, ev.from && ev.from.join(', ').replace(/, (?=[^,]*$)/, ' and ').toUpperCase()].filter(Boolean).join(' · ')) };
+    case 'landingSoon': return { news: news('bad', `LANDING IN THE ${ev.from.toUpperCase()}`, { key: 'dropship' }) };
+    case 'raidSoon': return { news: news('bad', `RAIDERS FOR ${RAID_FOR[ev.at]}`, { key: 'raid soon' }) };
+    case 'postRaid': return { news: news('bad', `RAIDERS GOING FOR THE ${outpost(ev.side)}`, { key: 'outpost' }) };
+    case 'postHeld': return { news: news('good', `${outpost(ev.side)} HOLDS`, { key: 'outpost' }) };
+    case 'postShield': return { news: news('good', 'SHIELD FULL') };
     case 'gunsLay': return { news: news('good', 'YOUR GUNS FIRE AT WHAT YOU HIT') };
     case 'armourRaid': return { news: news('bad', 'FLIERS ON YOUR ARMOUR') };
     case 'bombRun': return { news: news('good', 'YOUR BOMBERS ARE GOING IN') };
