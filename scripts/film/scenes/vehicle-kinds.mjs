@@ -14,7 +14,7 @@ export const SCENES = Object.fromEntries(KINDS.map(([a, kind], i) => [`n${i + 1}
     for (let t = 0; t < 60 && !(who = sim.groundFight.armies[a].driven.list.find(fits)); t += 1 / 60) sw.advance(1 / 60);
     const p = who.ship.flight.position, yaw = who.yaw + 0.7;
     eye.set(p.x + 105 * Math.sin(yaw), p.y + 150, p.z + 105 * Math.cos(yaw));
-    overlay(() => { const q = who.ship.flight.position; label(String(i + 1), [q.x, q.y + 17, q.z]); });
+    overlay(() => { const q = who.ship.flight.position; label(`${i + 1}`, [q.x, q.y + 17, q.z]); });
   },
   fly: () => park(v(f.position.x, 900, f.position.z)), eye: () => eye, at: () => who.ship.flight.position,
 }]));
