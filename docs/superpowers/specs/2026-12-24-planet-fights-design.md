@@ -1092,7 +1092,7 @@ stands on the ground as drawn; loose stones and tufts do not, and one may hang a
 ## Built: step 15, the forest's place in a run
 
 From sector 3 one planet in eight of the wild kinds is a forest: from sector 5, of those the gas giant's draw has left. The draw is the last of all, from a fork of its own
-(`src/gen/scene.js`), and `tests/gasgiant.test.js` holds every other planet of 1,200 sectors to what it was, by digests taken before it. The ball in space, the way down, the map's symbol
+(`src/gen/scene.js`), and `tests/gasgiant.test.js` holds every other planet of 1,200 sectors to what it was, by digests made with the code before it (those the draw turns left out). The ball in space, the way down, the map's symbol
 ("Forest world"), the card (PLANET · FOREST), the log and the comms ("Forest surface") had their words from the look. `npm run film -- forest-run`, `npm run shot -- forest-card`.
 
 - **What came to it:** the three great walkers (a beat for each on 60 planets of 60 tried, where rocky has one on 40 to 52), convoys, wardens, grazers, sites, the battle of two armies.
