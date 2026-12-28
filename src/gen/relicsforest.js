@@ -50,6 +50,7 @@ const elder = [
   ]),
   ...ROOTS.flatMap((way) => ROOT.slice(1).map((to, i) => { const [a, r0] = rootAt(way, ROOT[i]), [b, r1] = rootAt(way, to); return rod(a, b, r0, r1); })),
   ...[2.1, 3.15].flatMap((r) => round(Math.ceil((TAU * r) / 0.8)).map((a) => ball(beside(onRing(a, r, LOOKOUT.y - 0.12)), 0.55))),
+  ...round(56).map((a) => ball(beside(onRing(a, LOOKOUT.wide - 0.2, LOOKOUT.y - 0.1)), 0.3)),
   ...struts.map(([a, b]) => rod(a, b, 0.13)), rod(...LADDER, 0.32), rod(...MAST, 0.1),
   ...LOOKOUT.huts.map((hut) => { const [x, y, z] = hutAt(hut), [w, h, d] = hut[1]; return box([x, y + h * 0.62, z], [w * 0.55, h * 0.62, d * 0.55], { turn: euler(0, -hut[0]) }); }),
 ];

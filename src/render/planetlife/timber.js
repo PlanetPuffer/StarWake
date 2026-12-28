@@ -30,7 +30,7 @@ export const TIMBER_BODIES = {
   shed() {
     const b = body();
     b.box([0, -1.4, 0], [15, 3.4, 10], { back: PALE, belly: 0x77705f });
-    for (const x of [-6.6, 0, 6.6]) for (const z of [-4.2, 4.2]) b.box([x, 3.2, z], [0.5, 6.4, 0.5], { back: WOOD });
+    for (const x of [-6.6, 0, 6.6]) for (const z of [-4.2, 4.2]) b.box([x, 3.4, z], [0.5, 7.2, 0.5], { back: WOOD });
     b.box([-4.9, 2.6, 0], [4.2, 4.6, 8.2], { back: 0xa58a64 });
     b.box([-4.9, 3.1, 4.13], [2, 1.1, 0.1], LIT);
     for (const s of [-1, 1]) b.sheet([[-8, 6, s * 5.8], [0, 6, s * 5.8], [8, 6, s * 5.8]], [[-8, 9, 0], [0, 8.8, 0], [8, 9, 0]], { back: ROOF, under: WOOD, edge: 0x6a8576 });
@@ -38,6 +38,7 @@ export const TIMBER_BODIES = {
     b.tube([[7.6, 2.1, 0], [0.4, 2.1, 0]], [0.75, 0.75], { sides: 8, back: BARK });
     b.tube([[1.6, 1.8, -0.09], [1.6, 1.8, 0.09]], [2, 2], { sides: 16, back: 0xb8bcc0 });
     b.tube([[-6.4, 6, -2.4], [-6.4, 12, -2.4], [-6.4, 12.5, -2.4]], [0.7, 0.6, 0.8], { sides: 8, back: IRON });
+    b.box([10, 0, 3], [6.2, 0.5, 0.9], { back: WOOD });
     b.box([12.5, 4.5, 3], [0.7, 12, 0.7], { back: CREAM });                                               // the hoist
     b.box([12.5, 10.2, -0.5], [0.6, 0.6, 11], { back: CREAM });
     b.tube([[12.5, 10, -5], [12.5, 5.4, -5]], [0.08, 0.08], { sides: 4, back: IRON });
@@ -60,9 +61,9 @@ export const TIMBER_BODIES = {
       for (let k = 0; k < 5; k++) { b.tube([at(s, e, (H * k) / 5), at(p, q, (H * (k + 1)) / 5)], [0.16, 0.16], { sides: 4, back: WOOD }); b.tube([at(s, e, (H * (k + 1)) / 5), at(p, q, (H * (k + 1)) / 5)], [0.2, 0.2], { sides: 4, back: PALE }); }
     });
     b.box([0, H + 0.2, 0], [8.4, 0.5, 8.4], { back: PALE, belly: WOOD });
-    b.box([0, H + 1.4, 0], [5.6, 2, 5.6], { back: CREAM });
+    b.box([0, H + 1.35, 0], [5.6, 2.3, 5.6], { back: CREAM });
     b.box([0, H + 3.2, 0], [5.3, 1.6, 5.3], LIT);
-    for (const [s, e] of corners) b.box([s * 2.7, H + 3, e * 2.7], [0.35, 3, 0.35], { back: WOOD });
+    for (const [s, e] of corners) b.box([s * 2.7, H + 3, e * 2.7], [0.35, 4.2, 0.35], { back: WOOD }); for (const [s, e] of corners) b.box([s * 4, H + 1, e * 4], [0.25, 1.5, 0.25], { back: IRON });
     for (let i = 0; i < 4; i++) { const [s, e] = corners[i], [p, q] = corners[(i + 1) % 4]; b.sheet([[s * 4.1, H + 4, e * 4.1], [p * 4.1, H + 4, q * 4.1]], [[0, H + 6.6, 0], [0, H + 6.6, 0]], { back: ROOF, under: WOOD }); b.tube([[s * 4, H + 1.6, e * 4], [p * 4, H + 1.6, q * 4]], [0.1, 0.1], { sides: 4, back: IRON }); }
     b.tube([[0, H + 6, 0], [0, H + 11, 0]], [0.14, 0.06], { sides: 4, back: IRON });
     return b.finish();
@@ -74,7 +75,7 @@ export const TIMBER_BODIES = {
     b.box([0, 1.7, 4.7], [2.3, 1.3, 1.4], { back: TEAL });
     b.box([0, 2.65, 4.24], [2.3, 0.9, 0.1], { back: 0x2a3a44 });
     for (const s of [-1, 1]) { b.box([s * 0.85, 1.6, 5.44], [0.4, 0.35, 0.08], LIT); for (const z of [4.4, 1.1, -3.2, -4.8]) b.tube([[s * 0.95, 0.8, z], [s * 1.5, 0.8, z]], [0.82, 0.82], { sides: 10, back: 0x2e2c2a }); for (const z of [0.6, -5.2]) b.box([s * 1.35, 2.1, z], [0.2, 2.2, 0.2], { back: IRON }); }
-    for (const [x, y] of [[-0.75, 1.9], [0.75, 1.9], [0, 2.95]]) b.tube([[x, y, -7], [x, y, -6.9], [x, y, 1.4], [x, y, 1.5]], [0.45, 0.62, 0.62, 0.45], load);
+    for (const [x, y] of [[-0.75, 1.9], [0.75, 1.9], [0, 2.83]]) b.tube([[x, y, -7], [x, y, -6.9], [x, y, 1.4], [x, y, 1.5]], [0.45, 0.62, 0.62, 0.45], load);
     return b.finish();
   },
 };
@@ -115,6 +116,8 @@ export function createTimber({ terrain, seed, shared, sun, fill, cut, fought, ba
     cell: TIMBER.apart, round: 24, tries: 30, fought: (x, z) => fought(x, z, TIMBER.off),
     likely: (x, z, y, rough) => (rough < 8 && y > wet ? rough : null),
     *settle({ x, z, rng }) {
+      let told = land.reads;
+      const read = () => { const n = land.reads - told; told = land.reads; return n; }; // the heights read since it last gave way
       const reach = TIMBER.long[1] + 50, bars = [...barsNear(x, z, reach, 14), ...yield* takenNear(x, z, reach)], clear = (px, pz, r) => !bars.some((b) => Math.hypot(b.x - px, b.z - pz) < b.r + r) && !fought(px, pz, TIMBER.off * 0.6);
       let best = null;
       for (let k = 0, from = rng.range(0, 6.3); k < WAYS; k++) { // the way with the gentlest road
@@ -122,7 +125,7 @@ export function createTimber({ terrain, seed, shared, sun, fill, cut, fought, ba
         let steepest = 0, fits = true, last = null;
         for (let i = 0; i <= 28 && fits; i++) {
           const [px, pz] = loop.at(i / 28), y = land.at(px, pz);
-          yield;
+          yield read();
           if (last !== null) steepest = Math.max(steepest, Math.abs(y - last) / (loop.whole / 28));
           last = y;
           fits = y > wet && steepest < TIMBER.steep && clear(px, pz, 6) && (cut === null || cut(px, pz, y) > y - 0.02);
@@ -134,13 +137,16 @@ export function createTimber({ terrain, seed, shared, sun, fill, cut, fought, ba
       const shed = stand(-25, 4, 10);
       if (!shed) return null;
       const stacks = [[-14, -19, 0], [-3, -20, 0.1], [-13, 20, 0], [long + 20, -12, 1.5], [long + 22, 4, 1.4], [long + 6, 21, 0.2]].map(([a, b, t]) => { const p = stand(a, b, 6); return p && { ...p, dir: way + t }; }).filter(Boolean);
-      for (let i = 0; i < 60 && stood.length < STUMPS; i++) { const a = i * 2.4, d = 14 + 2.2 * Math.sqrt(i) * 1.6, p = stand(long + Math.cos(a) * d, Math.sin(a) * d, 2); yield; if (p && Math.abs(d - TIMBER.lanes) > 3 && p.y > wet && !stacks.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 7) && !stood.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 5) && Math.cos(a) > -0.5) stood.push({ ...p, size: rng.range(0.8, 1.3) }); }
+      yield read();
+      for (let i = 0; i < 60 && stood.length < STUMPS; i++) { const a = i * 2.4, d = 14 + 2.2 * Math.sqrt(i) * 1.6, p = stand(long + Math.cos(a) * d, Math.sin(a) * d, 2); yield read(); if (p && Math.abs(d - TIMBER.lanes) > 3 && p.y > wet && !stacks.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 7) && !stood.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 5) && Math.cos(a) > -0.5) stood.push({ ...p, size: rng.range(0.8, 1.3) }); }
       let tower = null;
-      for (let k = 0; k < 18; k++) { const p = stand(rng.range(-30, long + 30), rng.pick([-1, 1]) * rng.range(38, 62), 9); yield; if (p && p.y > wet && (!tower || p.y > tower.y)) tower = p; }
+      for (let k = 0; k < 18; k++) { const p = stand(rng.range(-30, long + 30), rng.pick([-1, 1]) * rng.range(38, 62), 9); yield read(); if (p && p.y > wet && (!tower || p.y > tower.y)) tower = p; }
       const rounds = [{ x, z, r: TIMBER.yard + 8 }, { x: put(long, 0)[0], z: put(long, 0)[1], r: TIMBER.felling + 8 }, ...Array.from({ length: Math.ceil(long / 14) }, (_, i) => { const [px, pz] = put(i * 14, 0); return { x: px, z: pz, r: TIMBER.lanes + 8 }; }), ...(tower ? [{ x: tower.x, z: tower.z, r: 10 }] : [])];
+      const tops = rounds.map((r) => land.at(r.x, r.z) + (r.r === 10 ? 64 : 16));
+      yield read();
       settled.push(...rounds);
       const [mx, mz] = put(long / 2, 0);
-      return { x: mx, z: mz, long, way, loop, shed: { ...shed, dir: way }, stacks, stumps: stood, tower, luck: rng.range(0, 200), bars: rounds.map((r) => ({ ...r, to: land.at(r.x, r.z) + (r.r === 10 ? 64 : 16) })) };
+      return { x: mx, z: mz, long, way, loop, shed: { ...shed, dir: way }, stacks, stumps: stood, tower, luck: rng.range(0, 200), bars: rounds.map((r, i) => ({ ...r, to: tops[i] })) };
     },
   });
   takes(homes);

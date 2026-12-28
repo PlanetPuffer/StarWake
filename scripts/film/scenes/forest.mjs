@@ -55,8 +55,8 @@ export const SCENES = (options) => {
     crowns: seat(over('Low over the crowns: needles fly where you brush one', 'forest', (seconds) => past(thickest(told('wood', 'stands'), 130), { seconds, up: 25, speed: 52 }), { ...o, seconds: 9 })),
     mist: seat(over('The valley, and the sun in its mist', 'forest', valley({ up: 42, speed: 60 }), { ...o, seconds: 8 })),
     yard: seat(over('A saw yard: the truck brings the logs home', 'forest', (seconds) => { // begun as the truck, laden, is on its way home
-      const { loop, shed, luck } = shown('timber'), { time } = drawn('timber').userData;
-      for (let k = 0; k < 2000; k++) { const { u, laden } = truckAt(time() + luck, loop.whole); if (laden && u > 0.66 && u < 0.7) break; sw.advance(0.05); f.position.set(0, 850, 0); f.velocity.set(0, 0, 0); }
+      const { loop, shed, luck } = shown('timber'), { userData } = drawn('timber');
+      for (let k = 0; k < 2000; k++) { const { u, laden } = truckAt(userData.time() + luck, loop.whole); if (laden && u > 0.66 && u < 0.7) break; sw.advance(0.05); f.position.set(0, 850, 0); f.velocity.set(0, 0, 0); }
       past(shed, { seconds, up: 40, off: 40, share: 0.8, speed: 30 });
     }, { ...o, seconds: 8 })),
     herd: seat(over('A herd in its clearing', 'forest', (seconds) => past(thickest(told('herds'), 60, 1900), { seconds, up: 34, off: 26, share: 0.8, speed: 34 }), { ...o, seconds: 6 })),

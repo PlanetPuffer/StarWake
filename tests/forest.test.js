@@ -1,0 +1,145 @@
+// The forest world as a debug planet (gen/woods.js, gen/relicsforest.js, render/forest/, planetlife/timber.js): that no run has one, where its trees
+// stand and where they never do, that none is ever seen to appear, and that what lives and works there has its ground.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { nextBiome, planSector } from '../src/gen/scene.js';
+import { BIOMES, WILDS, createTerrain, planSurface } from '../src/gen/terrain.js';
+import { BARE, BROAD, CROWN, FIR, LAYERS, SQUARE, TALL, planWoods } from '../src/gen/woods.js';
+import { createMist } from '../src/render/forest/mist.js';
+import { NEEDLES, brushes, createNeedles } from '../src/render/forest/needles.js';
+import { createWood, treeShape } from '../src/render/forest/wood.js';
+import { radialFog } from '../src/render/fog.js';
+import { TIMBER, TIMBER_BODIES, loopOf, truckAt } from '../src/render/planetlife/timber.js';
+import { alive, allFreed, drawnAt, free, landed, places, readsLittle, soundBody } from './lifekit.js';
+
+const wooded = (seed, open = []) => { const terrain = createTerrain(planSurface(seed, 'forest')); return { terrain, woods: planWoods(terrain, seed, { open }) }; };
+const all = (woods, layer = 0, reach = 20) => { const out = []; for (let i = -reach; i < reach; i++) for (let j = -reach; j < reach; j++) woods.trees(layer, i, j, SQUARE, LAYERS[layer].tries, out); return out; };
+
+test('no run has a forest: the debug key that goes round the planets alone brings one', () => {
+  assert.ok(BIOMES.includes('forest') && !WILDS.includes('forest'));
+  for (const sector of [1, 4, 5, 6, 9, 14, 30]) for (const alien of [false, true]) for (let s = 1; s <= 400; s++) {
+    for (const p of planSector(s * 104729, null, { descent: true, sector, alien }).planets) assert.notEqual(p.type, 'forest', `sector ${sector}, seed ${s}`);
+  }
+  for (let s = 1; s <= 400; s++) for (const p of planSector(s * 104729, null, { sector: 9 }).planets) assert.notEqual(p.type, 'forest');
+  assert.equal(nextBiome('alien', 9), 'forest');
+  assert.equal(nextBiome('forest', 9), 'rocky');
+});
+
+test('a wood is the same however you come to it, and of three kinds and many sizes, with clearings in it', () => {
+  for (const seed of [1, 5, 9]) {
+    const { woods } = wooded(seed), trees = all(woods), kinds = [FIR, BROAD, BARE].map((k) => trees.filter((t) => t[4] === k));
+    assert.deepEqual(trees, all(wooded(seed).woods));
+    assert.ok(trees.length > 4000, `${trees.length} trees`);
+    for (const k of [FIR, BROAD, BARE]) {
+      assert.ok(kinds[k].length > trees.length * 0.03, `seed ${seed}: ${kinds.map((t) => t.length)}`);
+      const high = kinds[k].map((t) => t[3]).sort((a, b) => a - b);
+      assert.ok(high.at(-1) <= TALL[k][1] && high[Math.floor(high.length * 0.95)] > 1.5 * high[Math.floor(high.length * 0.05)], `kind ${k} is all of one size`);
+    }
+    let clear = 0, n = 0;
+    for (let x = -1500; x <= 1500; x += 50) for (let z = -1500; z <= 1500; z += 50) { n++; if (woods.thick(x, z) < 0.05) clear++; }
+    assert.ok(clear / n > 0.08 && clear / n < 0.5, `${clear} of ${n} clear`);
+  }
+});
+
+test("no tree stands on a target's ground, in what is kept clear, in the water or on a wall", () => {
+  for (const seed of [2, 3, 7]) {
+    const sim = landed('forest', seed), { terrain } = sim, woods = planWoods(terrain, seed, { open: sim.clearings }), level = terrain.plan.liquid?.level ?? -Infinity;
+    const rings = [...terrain.pads.map((p) => ({ x: p.x, z: p.z, r: p.radius })), ...sim.clearings];
+    assert.ok(terrain.pads.length > 2 && sim.landmark);
+    for (const layer of [0, 1]) for (const [x, y, z, h, kind] of all(woods, layer, 26)) {
+      assert.equal(y, terrain.heightAt(x, z));
+      assert.ok(y > level, 'in the water');
+      for (const c of rings) assert.ok(Math.hypot(x - c.x, z - c.z) >= c.r + CROWN[kind] * h - 1e-9, `a crown over what is kept clear at ${x.toFixed(0)}, ${z.toFixed(0)}`);
+    }
+  }
+});
+
+test('a tree is of no size where it is planted and where it goes: none is seen to appear', () => {
+  const { terrain, woods } = wooded(4), wood = createWood(woods, 'forest', 0), eye = { x: 0, y: 300, z: 0 }, a = wood.mesh.geometry.attributes.stands.data;
+  wood.update(eye, 0, 'high', { limit: Infinity });
+  const now = () => { const out = new Map(); for (let i = 0; i < wood.mesh.geometry.instanceCount; i++) { const o = i * a.stride; out.set(`${a.array[o]},${a.array[o + 2]}`, a.array[o + 7]); } return out; };
+  const seen = (key, far) => { const [x, z] = key.split(',').map(Number); return Math.hypot(x - eye.x, z - eye.z) < far; };
+  let was = now(), met = 0;
+  assert.ok(was.size > 5000, `${was.size} trees`);
+  for (let t = 1; t < 240; t++) { // four seconds at 400 a second, a ship at full Boost
+    eye.x += 400 / 60; eye.z += 1;
+    wood.update(eye, t / 60, 'high');
+    if (t % 12) continue;
+    const is = now();
+    for (const [key, far] of is) if (!was.has(key)) { met++; assert.ok(!seen(key, far - 100), 'a tree appeared'); }
+    for (const [key, far] of was) if (!is.has(key)) assert.ok(!seen(key, far), 'a tree went');
+    was = is;
+  }
+  assert.ok(met > 100);
+  wood.update(eye, 5, 'low');
+  assert.equal(wood.mesh.geometry.instanceCount, wood.standing[0], 'Low draws the first layer alone');
+  assert.ok(terrain);
+  // It gives way to people as they are found.
+  const at = { x: Math.round(eye.x) + 300, z: 0, r: 80 };
+  for (let t = 0; t < 30; t++) wood.update(eye, 6 + t / 60, 'high', { settled: [at] });
+  for (const key of now().keys()) { const [x, z] = key.split(',').map(Number); assert.ok(Math.hypot(x - at.x, z - at.z) >= at.r, 'a tree in the yard'); }
+  wood.dispose();
+});
+
+test('a tree is one shape of 41 triangles in three forms, each facing out', () => {
+  const g = treeShape(), index = g.index.array, m = new THREE.Vector3(), n = new THREE.Vector3(), t = new THREE.Triangle();
+  assert.equal(index.length / 3, 41);
+  for (const form of ['position', 'broad']) for (let i = 0; i < index.length; i += 3) {
+    t.setFromAttributeAndIndices(g.attributes[form], index[i], index[i + 1], index[i + 2]);
+    t.getMidpoint(m).setY(0);
+    assert.ok(t.getNormal(n).dot(m) > 0, `${form}: face ${i / 3} looks in`);
+  }
+});
+
+test('the mist has a place in what wears it, and needles fly only from a crown your ship is in', () => {
+  const mist = createMist(createTerrain(planSurface(3, 'forest')), new THREE.Vector3(0, 1, 0), new THREE.Color(1, 1, 1), new THREE.Color(1, 1, 1));
+  const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
+  mist.wear(radialFog(new THREE.MeshLambertMaterial())).onBeforeCompile(shader);
+  assert.ok(shader.uniforms.uMist);
+  assert.ok(brushes(3, 12, 0, 0, 0, 0, 30, FIR) && !brushes(3, 60, 0, 0, 0, 0, 30, FIR) && !brushes(30, 12, 0, 0, 0, 0, 30, FIR) && !brushes(0, 12, 0, 0, 0, 0, 30, BARE));
+  const needles = createNeedles(new THREE.Color(1, 1, 1)), ship = { position: new THREE.Vector3(0, 12, 0), velocity: new THREE.Vector3(60, 0, 0) }, { array } = needles.points.geometry.attributes.at;
+  const flown = () => Array.from({ length: NEEDLES }, (_, i) => array[i * 4 + 3]).filter((t) => t >= 0).length;
+  for (let t = 0; t < 1; t += 1 / 60) needles.update(1 / 60, t, ship, () => {});
+  assert.equal(flown(), 0);
+  for (let t = 1; t < 2; t += 1 / 60) needles.update(1 / 60, t, ship, (x, z, visit) => visit(0, 0, 0, 30, FIR));
+  assert.ok(flown() > 40 && flown() <= NEEDLES && needles.points.visible, `${flown()}`);
+  needles.update(1 / 60, 9, ship, () => {});
+  assert.ok(!needles.points.visible, 'nothing is drawn once they are down');
+  needles.dispose();
+});
+
+test('a truck goes out empty, loads, and brings its logs home, never leaping', () => {
+  const loop = loopOf({ x: 10, z: -20, way: 0.7, long: 160, lanes: TIMBER.lanes }), dt = 0.05;
+  let last = null, out = 0, home = 0;
+  for (let t = 0; t < 120; t += dt) {
+    const { u, laden } = truckAt(t, loop.whole), [x, z] = loop.at(u);
+    if (last) assert.ok(Math.hypot(x - last[0], z - last[1]) < TIMBER.speed * 1.4 * dt, `it leapt at ${t.toFixed(1)}`);
+    if (u > 0.02 && u < 0.48) { out++; assert.ok(!laden, 'laden on its way out'); }
+    if (u > 0.52 && u < 0.98) { home++; assert.ok(laden, 'home with nothing'); }
+    last = [x, z];
+  }
+  assert.ok(out > 100 && home > 100);
+});
+
+test('a saw yard, its road and its tower stand on dry open ground, off every target; its birds and herds have theirs, and a frame reads little', () => {
+  let yards = 0;
+  for (const seed of [1, 5, 9]) {
+    const sim = landed('forest', seed), { terrain } = sim, a = alive(sim), level = terrain.plan.liquid?.level ?? -Infinity;
+    for (const yard of places(a, ['timber']).timber) {
+      yards++;
+      for (let i = 0; i < 40; i++) {
+        const [x, z] = yard.loop.at(i / 40), y = drawnAt(terrain, x, z), say = `seed ${seed}: the road`;
+        assert.ok(y > level + 1, `${say} is wet`);
+        free(sim, x, z, 3, y, y + 5, say);
+      }
+      for (const [what, p, tall] of [['the shed', yard.shed, 12], ...yard.stacks.map((s) => ['a stack', s, 5]), ...(yard.tower ? [['the tower', yard.tower, 60]] : [])]) { assert.ok(Math.abs(p.y - drawnAt(terrain, p.x, p.z)) < 0.01); free(sim, p.x, p.z, 4, p.y, p.y + tall, `seed ${seed}: ${what}`); }
+      assert.ok(a.life.settled.some((s) => Math.hypot(s.x - yard.shed.x, s.z - yard.shed.z) < s.r), 'the wood is told to keep off it');
+    }
+    allFreed(a, `seed ${seed}`);
+  }
+  assert.ok(yards >= 3, `${yards} yards on three planets`);
+  readsLittle(landed('forest', 5), 200);
+});
+
+test('what its people build is sound, and in nobody\'s red', () => { for (const [name, draw] of Object.entries(TIMBER_BODIES)) soundBody(`timber ${name}`, draw, 1); });
