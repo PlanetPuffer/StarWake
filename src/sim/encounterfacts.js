@@ -333,6 +333,10 @@ const ENTRIES = {
     name: 'Organ', description: "A Hegemony fort that fights with sound. It stands off from you with a bank of great horns to you, and the sound they throw goes past shields and bites the hull; the satellites in its berths sound with them. Its turrets fire one after another. Hurt, it lets its satellites go, and they sound at you from the sides. At half its hull, its keel opens and sends out guards five at a time, and a sound that passes over a guard sets it firing twice as fast.",
     tip: 'Its horns shake for a second before each sound: climb, dive or turn away, out of the line they point down. Sound comes at whoever they face, your squadron too. Shoot the satellites, in their berths or loose: each one gone leaves fewer sounds. Once its keel is open, fire in there does more. Shoot its guards down as they come: no more come while two of them fly.',
   },
+  greatgate: { // (not in the catalogue, encounters.js, till its fight is in a run)
+    name: 'The Gate', description: 'A ring of the Bloom\'s that has swallowed three warships and fires their guns as its own. It turns its face to you, and its great fires come from its rim, its hole and its ships.',
+    tip: 'Its great fires go past your shield: a fifth of every hit burns the hull, however full the shield is. Each shows before it burns, and each has a way out of it.',
+  },
   organgun: { name: 'Bolt turret', description: "One of an Organ's. They fire in turns, one bolt at a time, at whoever is on their side of the hull." },
   organsat: { name: 'Horn satellite', description: "One of an Organ's six, a horn with a small cannon. In its berth it sounds with the great horns; let go, it flies round you, shakes, and sounds by itself. Destroying one leaves the rest sounding less often." },
   organbay: { name: 'Keel bay', description: "The bay under an Organ, shut until half its hull is gone. Its guards come out of it, and a hit inside it does half as much again to the hull." },

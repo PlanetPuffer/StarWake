@@ -118,7 +118,8 @@ const LAST_BOSS = (stage) => `(() => {
   const all = sw.gfx.scene.children[0].children, i = all.findIndex((o) => o.isHemisphereLight);
   for (const o of all.slice(i + 1, i + 4)) o.visible = false; // its rocks and hulks
   const turn = new Q().setFromAxisAngle(up, 2.5 - Math.atan2(star[0], -star[2])), at = (p) => new V(...p).applyQuaternion(turn);
-  const boss = sim.spawnBoss(new V(), 'greatgate'), me = at([4000, 4000, 4000]), M = sw.gfx.camera.matrix.constructor;
+  const boss = sim.spawnBoss(new V(), 'greatgate'); boss.ai.rest = 1e9; // it attacks nobody
+  const me = at([4000, 4000, 4000]), M = sw.gfx.camera.matrix.constructor;
   sw.view.poseOf(sim.player).traverse((o) => o.layers.set(5)); // you, where the picture is taken from, not in it
   /** It held facing \`yaw\` about, rolled \`spin\`, you far off, \`seconds\` on in \`steps\` steps a second. */
   const hold = (yaw, spin, seconds, steps = 30) => {
@@ -6111,6 +6112,46 @@ export const SCENARIOS = {
         ...see('wall', [190, 120, 900], { ...fire('wall', 2.35), fov: 70 }), ...see('slot', [0, 0, 1300], { ...fire('slot', 3.2), fov: 70 }), ...see('hollow', [20, 20, 1250], { ...fire('hollow', 2.6), fov: 70 }), ...see('filled', [380, 90, 900], { ...fire('filled', 3.4), look: [0, 40, 200], fov: 70 }),
         stage(4), ...see('4-broken', off(far[3])),
         stage(5), ...see('5-heart', off(far[4]), { spin: 0.2 }),
+      ];
+    },
+  },
+  gateattacks: {
+    describe: 'each of the Gate\'s first seven attacks as you fly on and watch it from your own ship (--gpu): its sign, and its fire',
+    sheet: { columns: 4, kb: 900 },
+    steps: ({ side, sector }) => {
+      /** Its attack `what` (\`form\`: of the barrel) in \`stage\`, flown on till its fire is \`t\` seconds on; you hang about where you are, turned to it. */
+      const until = (stage, what, form, t, start) => ({ call: `(() => {
+        const sw = starwake, sim = sw.sim, f = sim.player.flight, M = sw.gfx.camera.matrix.constructor, up = f.position.clone().set(0, 1, 0);
+        sim.invincible = true;
+        if (${start}) {
+          sim.waveIndex = sim.waveTotal;
+          for (const rock of sim.asteroids) rock.pos.y -= 9000;
+          for (const e of sim.enemies) e.alive = false;
+          const ahead = f.position.clone().set(0, 0, '${what}' === 'door' ? -1700 : -1100).applyQuaternion(f.quaternion).add(f.position);
+          const boss = sim.spawnBoss(ahead, 'greatgate');
+          for (const e of [boss, ...boss.parts]) e.arrival = 0;
+          if (${stage} > 1) sim.wearGate(${stage}, true);
+          boss.flight.velocity.set(0, 0, 0);
+          boss.flight.quaternion.setFromRotationMatrix(new M().lookAt(boss.flight.position, f.position, up));
+          Object.assign(boss.ai, { next: '${what}', filled: '${form}' === 'filled', rest: 0 });
+        }
+        const boss = sim.boss, ai = boss.ai;
+        for (const g of ai.guns) g.t = 9;
+        for (let k = 0; k < 1200; k++) {
+          const fire = ai.fire.find((x) => x.of === '${what}');
+          if (fire && fire.t >= ${t}) return 'ok';
+          if (!ai.act && !fire) { ai.next = '${what}'; ai.rest = 0; }
+          if (ai.act) ai.act.chains = false;
+          f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, boss.flight.position, up));
+          sw.aim.reset(f.quaternion);
+          sw.advance(fire ? 1 / 20 : 0.15);
+        }
+        return 'FAIL: no ${what}: ' + JSON.stringify([ai.act?.what, ai.act?.mode, ai.act?.t]);
+      })()` });
+      const each = [[1, 'wall', '', 1.4, 2.7], [1, 'pinwheel', '', 1.2, 3.6], [1, 'lid', '', 1, 4.4], [2, 'barrel', 'hollow', 1.5, 3.2], [2, 'barrel', 'filled', 3.6, 5], [2, 'door', '', 1.4, 3.6], [2, 'oldwar', '', 1, 2.6], [2, 'slot', '', 0.9, 3]];
+      return [
+        ...launchRun(side, sector), ...invincible,
+        ...each.flatMap(([stage, what, form, sign, does]) => [{ call: JUMP(6, JSON.stringify({ boss: null, planet: false, twist: null, capital: null, battle: null, sectorSeed: 6562, mix: { kind: 'solo', wing: 0 } }), 'true') }, until(stage, what, form, sign, true), { shot: `${form || what}-sign` }, until(stage, what, form, does, false), { shot: `${form || what}-fire` }]),
       ];
     },
   },
