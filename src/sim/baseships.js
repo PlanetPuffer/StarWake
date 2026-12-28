@@ -101,7 +101,7 @@ export const FIRST_FOR = Object.freeze({ cruiser: 0.3, gun: 0.15, dropship: 0.3 
  * `r` of the place they guard (`guards`: `{ at, r }`), wherever you are. One in three of those (`firstFor` 'dropship') never leaves it; the others ('cruiser') go out to a cruiser that fires on the base too. Any roster of the base's ships may ask for it with
  * shareDuties, over the ground too, where today nobody follows you: they go for the nearest foe anywhere, one in three of them keeping by the tower (`keeps`).
  */
-export const WITH_YOU = Object.freeze({ ships: 2, reach: 480, off: 58 });
+export const WITH_YOU = Object.freeze({ ships: 2, reach: 480, off: 36 });
 const STAY = 3; // one in so many of those on guard
 const SIDES = Object.freeze(['left', 'right']);
 /** Shares the duties out over `ships`, those that may have one, first in line first: whoever is with you stays so, and one that is gone from the list is followed by the first that is not. */
