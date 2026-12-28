@@ -2283,3 +2283,8 @@ it), and add new deferred findings here in the PR that defers them.
 ## The Starwake duel: the constellation's window
 
 - Something solid between the window and its boss (a planet, a missile of yours) would cut its outline out of the boss: the other sky does not reset the depth behind the hole. The Starwake and your violet self were never there in 14 fights flown.
+
+## The shield vehicle at Cairn
+
+- A siege gun or flak tank that waits for another's place on a bend may stand so near the lane beside it that a tank behind it waits for as long as it lives (`vehicles.js` `held`; seen with three squads set down on one way in, east to section 2 and north to section 6, before this change as after).
+  The mend is a queue that stops where the way is straight, its own change: it moves the balance.

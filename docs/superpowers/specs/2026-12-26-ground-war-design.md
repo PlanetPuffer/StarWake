@@ -1118,7 +1118,7 @@ Behind the same key, on the ground war of PR 3b. In a file of its own (`src/sim/
   It bursts at 140 (times the sector's hull), does not mend in between, and is up again 10 s later. Beams, blasts, rockets and the stolen lance follow the same rule.
 - **A fuse is not set off through it**, nor through a dome: a flak shell used to go off before the wall for the vehicle behind it, and did nothing to either. It now flies on and strains the wall. A pod's spores still drift over and round it.
 - **The vehicle** (`VEHICLES.shield`, on `HEAVY`): hull 330, speed 6, half a turn in 3 s. It turns its wall to the nearest foe it has before it; hit it and it stops and turns to you for 8 s. With nobody near for 4 s it folds its arms. Its one light gun fires at whoever flies, never along the ground.
-- **In the armies**: from sector 5 a squad's third in turn, as two: the shield ahead, one tank close behind it, who fires through it. It counts as two of the twelve places, and an army has one at a time. **On the strip only** *(the table's "and at Cairn" waits: the coordinating session's brief)*, so a dropship has no place for it yet.
+- **In the armies**: from sector 5 a squad's third in turn, as two: the shield ahead, one tank close behind it, who fires through it. It counts as two of the twelve places, and an army has one at a time. On the strip alone in this PR; at Cairn since: see the next part.
 - **Nobody is stuck for want of a way.** One whose way was barred and who found no other backed off again and again on one spot, for up to 200 s; tanks had it before, a shield vehicle most of all. It now goes on along its old way, and after three tries waits there.
 - **Measured** by `warform`, 200 s a seed, you standing back (before: the build without it):
 
@@ -1136,6 +1136,20 @@ Behind the same key, on the ground war of PR 3b. In a file of its own (`src/sim/
 - **The frame** (`gpuframe`, High): `groundwar` 8.1 ms, 8.1 without it; right before a wall (`groundwall`, new) 6.3.
 - **For row 9**: the light gun stands on the hull itself (`fast`), so the ring is free for another mount.
 - **Not seen**: the wall by night. The strip has only day so far.
+
+### Row 8's other half, the shield vehicle at Cairn (base-heavy)
+
+- **When** (`shieldsAmong`, `baseattack.js`): from sector 6 one of an assault's dropships and two of a siege's (one in either half) bring one; a raid none. Never in the first wave, never where a stalker comes. Drawn on a stream of its own: raids, sectors before 6, fleet battles and the strip are the same to the last bit.
+- **What it displaces:** it comes with one tank, where that dropship had two tanks and a siege gun or flak tank. So the attack has as many vehicles' worth as before (it counts as two, `PLACES_OF`) and fewer guns.
+- **Its place in a dropship** (`hold.places.heavy`, `placesIn`): ahead of its tank in the Hegemony's hold, beside it on the Compact's raft, 1.6 and 2.5 clear of the sides. It is first out.
+- **Its way:** 33 aside the way's middle, on whichever side has more room, and it stops there where every tank gets by it whichever way it turns: 70 to 115 along its way from the wall. On the west way to section 8, pressed between two guns' places, it stops 183 along it, too far for its tank's shells, which goes in by itself from there. Behind others of theirs that wait for a place it takes the place it can get.
+  It leans with the ground, as on the strip. The bare ground beside each way is 42 wide (`baseplan.js` `LANE`, 32 before), so a few trees have moved.
+- **Its tank** keeps 46 behind it on the way up, stops there and shells the wall through the sheet; with that section down, or its shield vehicle lost, it drives by and in. *(Ruling: the shield vehicle never goes in: a sheet 60 wide would stand through the houses.)*
+- **Its wall** is up from the ramp on: at Cairn it never folds its arms, for your guns reach out to where it lands. At its place it faces where its way goes through your wall. Hit it, you or your wing, and it turns the wall to you for 8 s: that bares its tank to your base.
+- **Your base's guns** (`foeOf`): to one that shoots straight, whoever is behind a wall that is up counts as three times as far off. With nobody else near they shoot, and that opens it. Siege mortars drop their shells over it.
+  *(Ruling: a hit on the wall is worth to it what one on its vehicle is, for every gun and ship of the base (`strains`): else one field gun shell, 448 before what a base's gun is worth, burst any wall. Your own hit is worth all of itself, and marks the vehicle for your guns, on the sheet as on the hull.)*
+- **Field guide:** the Dropship's page says of it; neither the guide nor the build map lists a vehicle by itself.
+MEASURES
 
 ### Row 9, the great rockets and the arc gun (ground-rockets)
 

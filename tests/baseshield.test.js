@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
-import { LANDINGS } from '../src/gen/baseplan.js';
+import { LANDINGS, WAYS } from '../src/gen/baseplan.js';
 import { DROPSHIPS, placesIn } from '../src/gen/shipkit/dropships.js';
 import { ATTACKERS } from '../src/gen/shipkit/vehicles.js';
 import { createKit } from '../src/gen/shipkit/kit.js';
@@ -15,6 +15,7 @@ import { stalkersAmong } from '../src/sim/stalkers.js';
 import { meets } from '../src/sim/stops.js';
 import { PILOTS, baseSim, baseWith } from './basefightkit.js';
 import { DT, controls } from './simkit.js';
+import { overlap, plotOf } from './vehiclekit.js';
 
 const run = (sim, seconds, each = () => {}) => { const events = []; for (let i = 0; i < seconds / DT; i++) { sim.step(DT, controls(sim)); events.push(...sim.drainEvents()); if (each() === true) break; } return events; };
 /** A fight where nothing comes but what is set down by hand at `from`: the shield vehicle and its tank, `{ sim, shield, tank }`. */
@@ -65,8 +66,8 @@ test('its tank keeps behind it on the way up, and there shells the wall through 
     let near = Infinity, at = 0;
     run(sim, 110, () => { whole(); if ((at += DT) > 25) near = Math.min(near, gap()); });
     assert.ok(near > 24, `${from}: ${near.toFixed(0)} behind it`);
-    const open = shield.lane.way === tank.lane.way && (shield.lane.left[shield.lane.hold] - shield.lane.left[shield.lane.breach]) < 130;
-    if (!open) continue; // (one way in is so pressed that it stops too far off for a tank's shells)
+    if (from === 'west' && shield.lane.way.section === 8) continue; // (this way in is so pressed that it stops too far off for a tank's shells)
+    assert.equal(tank.lane.way, shield.lane.way);
     assert.ok(shield.next > shield.lane.hold && shield.wall.up && tank.lead === shield, `${by} ${from}: stopped, its wall up`);
     assert.equal(tank.aim?.kind, 'wall');
     assert.ok(tank.ship.ai.shots > 0);
@@ -76,6 +77,42 @@ test('its tank keeps behind it on the way up, and there shells the wall through 
     assert.equal(tank.lead, null);
     assert.ok(Math.hypot(tank.ship.flight.position.x, tank.ship.flight.position.z) < 200, `${by} ${from}: in`);
     assert.ok(shield.ship.flight.position.distanceTo(was) < 1);
+  }
+});
+
+test('behind others of theirs who wait for a place it takes the one it can get, and its tank goes on by itself once the wall is down, on every way', () => {
+  const walls = baseWith({}, { free: false });
+  for (const [w, way] of WAYS.entries()) for (const kind of ['flaktank', 'siegegun']) {
+    const sim = baseSim({ quiet: true, base: walls, sector: 6 }), { driven } = sim.baseFight, on = LANDINGS.find(({ id }) => id === way.from), loads = Array.from({ length: 9 }, () => driven.load());
+    const all = loads.flatMap((l) => l.all), pair = loads.find((l) => l.all[0].kind === 'shield'), one = all.find((v) => v.kind === kind);
+    const go = (seconds, until = () => false) => run(sim, seconds, () => { sim.player.flight.position.set(0, 800, 0); for (const s of sim.standing) s.dmg.hull = s.dmg.hullMax; return until(); });
+    for (let k = 0; k < 2; k++) { driven.setDown(way.from, on, { n: 20 + k, all: [one] }, null, w); go(48); }
+    const [shield, tank] = driven.setDown(way.from, on, pair, null, w);
+    go(120);
+    sim.standing.find((s) => s.stand.at === `wall${way.section}`).alive = false;
+    go(1);
+    assert.equal(tank.lead, null, `${way.from} ${way.section} behind two of ${kind}: still waiting, ${shield.next} of ${shield.lane.hold}`);
+  }
+});
+
+test('it drives out of a dropship of either navy with its tank after it, neither into the other, and that shuts and leaves', () => {
+  for (const [by, side] of [['hegemony', 'compact'], ['compact', 'hegemony']]) {
+    const sim = baseSim({ sector: 8, by, side, base: baseWith({}, { free: false, wall: 0 }) }), { landings, vehicles } = sim.baseFight;
+    let k = null, out = 0;
+    run(sim, 420, () => {
+      sim.player.flight.position.set(0, 900, 0);
+      for (const s of sim.standing) s.dmg.hull = s.dmg.hullMax;
+      k ??= landings.find((l) => l.ship.lander?.cargo?.all[0].kind === 'shield');
+      for (const l of landings) if (l !== k && l.out) l.ship.alive = false;
+      for (const v of vehicles) if (!k?.squad?.includes(v)) v.ship.alive = false;
+      if (!k?.squad) return false;
+      const [a, b] = k.squad.map(plotOf);
+      assert.equal(overlap(a, b), 0, `${by}: its tank into it, ${out.toFixed(1)} s out`);
+      return (out += DT) > 40;
+    });
+    assert.ok(k?.squad, `${by}: it came`);
+    assert.notEqual(k.phase, 'unload', `${by}: shut again`);
+    assert.ok(k.squad.every((v) => v.next > v.exits), `${by}: both out`);
   }
 });
 
