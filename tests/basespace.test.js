@@ -89,7 +89,7 @@ test('a dropship that gets down breaks one thing, never the tower, and one shot 
     shot ??= fight.landings[0]?.ship ?? null;
     if (shot?.alive && fight.landings[0].gone > 300) shot.alive = false;
   });
-  const past = drops(5, 'raid', true) - 1;
+  const past = drops(5, 'raid') - 1;
   assert.equal(of('dropshipPast').length, past);
   assert.equal(fight.broken.length, past);
   assert.equal(of('baseBroken').length, past);

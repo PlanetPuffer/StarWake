@@ -83,7 +83,7 @@ export function createWaveCruiser(world) {
   /**
    * The cruiser `design` jumps in from the way of `from` (a direction from the middle; see ring.js wayIn), of wave `wave` (null: of none). Null with a cruiser or a battle here.
    * With a `errand` (basespace.js) it hunts nobody: from `errand.from` it makes for `errand.place` at `errand.pace`, holds there with `errand.up` over it, and fires its gun on
-   * `errand.mark`, the first shot `errand.first` s after it is here; each that lands is `errand.landed(c)`. `hull`: so many times as tough. What it is worth is its errand's to say.
+   * `errand.mark`, the first shot `errand.first` s after it is here, its small guns resting `errand.rests` times as long between their shots; each that lands is `errand.landed(c)`. `hull`: so many times as tough. What it is worth is its errand's to say.
    */
   function stand(design, from, { wave = null, palette, errand = null, hull = 1 }) {
     if (sim.waveCruiser || sim.cruisers.length) return null;
@@ -105,7 +105,7 @@ export function createWaveCruiser(world) {
     } else if (design === 'bombard') c.flight.quaternion.setFromRotationMatrix(_m.lookAt(c.flight.position, _a.set(0, 0, 0), c.normal));
     else lieAt(c.flight.position, c.normal, c.flight.quaternion);
     armCruiser(world, c, rng, { cone: GUN_CONE, paid: Boolean(errand) });
-    c.fireEvery = FIRES[design];
+    c.fireEvery = { pdturret: FIRES[design].pdturret * (errand?.rests ?? 1) };
     for (const p of c.parts) p.wave = wave;
     for (const p of c.vital) p.dmg.hull = p.dmg.hullMax *= TOUGH[design] * hull;
     for (const l of c.lamps) l.on = null; // the ship it covers

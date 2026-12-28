@@ -194,7 +194,7 @@ test("an attack's card says about how long it takes, by its place on the curve a
     const { size, kind, minutes, drops: n } = attackCard({ seed, k: 8, curve, by: 'compact', last: 'raid' }).fight;
     told[kind][`${size} ${curve}`] = [minutes, n];
   }
-  assert.deepEqual(told.space, { 'raid 7': [2, 2], 'assault 7': [4, 5], 'siege 7': [6, 9], 'raid 8': [2, 3], 'assault 8': [4, 7], 'siege 8': [6, 9] }, 'an assault one more than on the ground');
+  assert.deepEqual(told.space, { 'raid 7': [2, 2], 'assault 7': [4, 4], 'siege 7': [6, 9], 'raid 8': [2, 3], 'assault 8': [4, 6], 'siege 8': [6, 9] }, 'as many dropships as on the ground');
   assert.deepEqual(told.ground, { 'raid 7': [2, 2], 'assault 7': [3, 4], 'siege 7': [8, 9], 'raid 8': [2, 3], 'assault 8': [5, 6], 'siege 8': [8, 9] });
 });
 
