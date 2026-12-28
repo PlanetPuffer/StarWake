@@ -979,19 +979,28 @@ the wall goes dark lane by lane, and you are both out in the open dark, where th
 - *The road is laid in the sector's middle,* everybody moved there as you are pulled in, so that its end is never past the sector's edge.
 - *New words:* one, on the status line, in the dark behind: "THE DARK BURNS · FASTER". Its attacks have no names on the screen.
 
-**Measured** (28 December). *Frame* (`gpuframe`, High, 1728x1000 at ratio 2, the Mac busy, load about 11): the tunnel with both ships 4.9 ms, the long way round 4.9, the stair 4.9, the road remembers 5.1; open dark 5.5. Within 10.
-*Longest frame* (the chip waited for): into the jump 14 ms, its attacks 12 to 16, out of it 15. Nothing is built in it.
-*The place alone* (`starwakejump.mjs` on GitHub, 120 flights a row, you whole as it begins; before the review's mending):
+**Measured** (28 December). *Frame* (`gpuframe`, High, 1728x1000 at ratio 2, the Mac busy, so two runs): the tunnel 4.9 and 6.8 ms, its dearest attack (the road remembers) 5.1 and 7.1, open dark in the same runs 5.5 and 7.8. Within 10.
+*Longest frame* (the chip waited for; the same frames flown five times beside other work, the quickest of each kept): into the jump 10 ms, its attacks 8 to 18, out of it 14. No hitch of its own.
+*The place alone* (`starwakejump.mjs` on GitHub, 120 flights a row, you whole as it begins):
 
 | Hand, ship, gun | Leave it alive | Hull left, the lost at 0 | Seconds | Its time within 150 |
 |---|---|---|---|---|
-| weak | 68 | 0.41 | 79 | 70% |
-| average | 95 | 0.58 | 69 | 67% |
-| good | 109 | 0.71 | 67 | 67% |
-| good, never boosts | 106 | 0.69 | 64 | 67% |
-| good, Mattock | 115 | 0.67 | 71 | 68% |
-| good, rail | 108 | 0.72 | 65 | 65% |
-| good, arc caster | 110 | 0.70 | 70 | 66% |
-| good, scatter | 109 | 0.71 | 68 | 66% |
+| weak | 95 | 0.61 | 76 | 61% |
+| average | 105 | 0.73 | 64 | 60% |
+| good | 109 | 0.79 | 65 | 60% |
+| good, never boosts | 110 | 0.77 | 63 | 62% |
+| good, Mattock | 112 | 0.74 | 69 | 60% |
+| good, rail | 114 | 0.82 | 67 | 60% |
+| good, arc caster | 112 | 0.78 | 72 | 60% |
+| good, scatter | 112 | 0.80 | 69 | 61% |
 
-WHOLE
+No ship or gun is shut out, and who never boosts does as well. It is milder than it was before its strike and its hanging spores were taken out (weak 68, average 95), and longer than the 50 s it was drawn for.
+
+*The whole duel*, wins of 60, before this place and with it (a difference under about 10 is chance):
+
+| | weak | average | good | Mattock | rail | arc caster |
+|---|---|---|---|---|---|---|
+| before | 0 | 5 | 31 | 20 | 23 | 23 |
+| with the jump | 0 | 12 | 29 | 18 | 18 | 15 |
+
+Nothing is tuned to these yet: that is the duel's balance step.
