@@ -5,13 +5,14 @@
 // hull `floor` (a share of the hull, 0 by default) is as low as damage ever takes it: a floored ship takes every hit and
 // never dies of one. A `hitCap` (a share of the hull, 1 by default) is the most one hit takes off it; an infinite hit
 // (a crash) is no hit. An Organ's sound goes past the shield (`pastShield`): that takes none of it, and is not kept from
-// recharging. A boss's hull hardens and seals: its `staying` (null for any other ship, see staying.js).
+// recharging. A Devilfish's light
+// `clung` to it (seconds left) keeps its shield, and its flesh, from beginning to come back, whatever else mends them. A boss's hull hardens and seals: its `staying` (null for any other ship, see staying.js).
 import { harden, markBelow } from './staying.js';
 
 const NO_MATCHUP = Object.freeze({ shield: 1, flesh: 1, hull: 1 });
 
 export function createDamageable({ hull, shield = 0, flesh = 0, regenDelay = 3, regenRate = 25, fleshRate = 0, floor = 0, hitCap = 1, mend = null }) {
-  return { hull, hullMax: hull, shield, shieldMax: shield, flesh, fleshMax: flesh, regenDelay, regenRate, fleshRate, regenTimer: 0, fleshWait: 0, floor, hitCap, staying: null, dead: false, mend, mendWait: 0 };
+  return { hull, hullMax: hull, shield, shieldMax: shield, flesh, fleshMax: flesh, regenDelay, regenRate, fleshRate, regenTimer: 0, clung: 0, fleshWait: 0, floor, hitCap, staying: null, dead: false, mend, mendWait: 0 };
 }
 
 /**
@@ -59,15 +60,21 @@ export function applyDamage(d, amount, mult = NO_MATCHUP, armour = 1, pastShield
   return { shieldDamage, fleshDamage: flesh.taken, hullDamage, destroyed: d.dead, shieldBroken: hadShield && d.shield <= 0 };
 }
 
-/** The shield recharges and the flesh heals, each at its rate, once `d` has gone its regen delay unhit; and a hull that mends does (see the top). */
+/** A Devilfish's light on `d` for `seconds` from now: it starts afresh, and never adds up. */
+export const clingTo = (d, seconds) => { d.clung = Math.max(d.clung, seconds); };
+
+/** The shield recharges and the flesh heals, each at its rate, once `d` has gone its regen delay unhit and no light clings to it; and a hull that mends does (see the top). */
 export function stepDamageable(d, dt) {
   if (d.mend) mendHull(d, dt);
+  const clung = d.clung > 0;
+  if (clung) d.clung = Math.max(0, d.clung - dt);
   if (d.dead || (d.shield >= d.shieldMax && d.flesh >= d.fleshMax)) return;
   if (d.fleshWait > 0) d.fleshWait -= dt;
   if (d.regenTimer > 0) {
     d.regenTimer -= dt;
     return;
   }
+  if (clung) return;
   d.shield = Math.min(d.shieldMax, d.shield + d.regenRate * dt);
   if (d.fleshWait <= 0) d.flesh = Math.min(d.fleshMax, d.flesh + d.fleshRate * dt);
 }

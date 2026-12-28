@@ -272,6 +272,9 @@ whole. Each tool's own header says more.
 - `node tests/tools/diverfight.mjs [--who never,average,good] [--sectors 5,8,12] [--fights 24] [--ships a,b] [--guns a,b] [--plan guns,vents] [--by] [--hits n] [--wing] [--jobs 4] [--set spout.damage=30,flinch.share=0.3]`:
   how the diving warship's fight goes, as `walkerfight.mjs` for the walkers (its hands: `tests/diverkit.js`); `--spots [--gone 1]`: what a ship circling at each of 28 places round it loses in a
   minute. After any change to `src/sim/diverattacks.js` or `diverfight.js`.
+- `node tests/tools/fortfight.mjs [--who never,average,good] [--sectors 5,8,12] [--fights 24] [--ships a,b] [--guns a,b] [--plan fans,guns] [--by] [--hits n] [--wing 2] [--jobs 4] [--set flak.damage=20]`:
+  how the sky fortress's fight goes, the same way (its hands: `tests/fortkit.js`); `--spots [--gone 1] [--blind] [--sky 0]`: what a ship circling at each of 40 places round it loses in a
+  minute. After any change to `src/sim/fortattacks.js` or `fortfight.js`.
 - `node tests/tools/surfacefight.mjs [--hands weak,average,good] [--biomes ...] [--sectors 5,8,12] [--seeds 12] [--from 1] [--held rival1] [--wing] [--rows] [--read <file>] [--against <file>] [--by]`:
   whole ordinary planet surfaces flown by scripted hands to their last target: time, what lands, how often it would down them, ships met, by biome
   and sector; `--rows` and `--against` set two checkouts side by side. Run it for any change to what flies or stands on a planet (no band covers
@@ -289,8 +292,8 @@ whole. Each tool's own header says more.
 - `node tests/tools/sitefight.mjs [--guards plain,dealt,all:<role>] [--sectors 7,9] [--hands average,good] [--heed] [--flit] [--leave <role>]`: what a
   planet's ground guns land on a scripted pilot and how long its sites take to clear, with the stand-ins and without
   them (see that file); for a new ground defence or a change to one.
-- `npm run film -- sky-fortress <out folder>`, `npm run shot -- fort --gpu` (BIOMES=city,lava,gas) and `npm run round -- docs/mockups/sky-fortress/fort.js <out>`: the sky fortress of both navies, whole, at work,
-  hurt and breaking up, 40 s. No sector has it yet: Tab+PgUp over a planet stands it.
+- `npm run shot -- fortfight --gpu --sheet` (BIOMES=city,lava,gas) and `npm run round -- docs/mockups/sky-fortress/fort.js <out>`: the sky fortress fighting, each attack,
+  hurt and breaking up. Tab+` over a city, lava or the gas giant brings it. Its fight, met, woken, fought from over it and from under it, its core and its end: `npm run film -- fortfight <out>`.
 - `npm run film -- forest <out folder> [--seed n]`: the forest world from orbit, over its wood, through the crowns, in the mist, by the saw yard's truck, a herd, a site
   attacked, the elder, 58 s. `npm run shot -- forest` (`VIEWS=mid,sun BIOMES=rocky HIGH_ONLY=1`): it from three heights and more, High and Low.
 - `npm run film -- gas-giant <out folder>`: over the gas giant's sea of cloud, between its works, at boost, into the cloud and out, 46 s.
