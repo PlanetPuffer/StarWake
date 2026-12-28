@@ -5,9 +5,13 @@
 import { CHAPTERS_OUT, EACH, chapterOpen, newVoyage, rankFor } from '../sim/voyage.js';
 import { CHAPTERS, ENDINGS, headOf } from '../sim/voyagewords.js';
 import { RELICS, relicsOf } from '../sim/storyrelics.js';
+import { MARKS } from './mystery.js';
 
 /** How a recording is come by, said while a chapter is open with one still to find. */
 export const FIND = 'An amber light on a dead satellite is a recording. Shoot it open.';
+
+/** Chapter `n`'s name, `done` chapters' sectors won: the last one's is the ship's, shown nowhere before it is yours. */
+const titleOf = (n, done) => (n === CHAPTERS.length && done < n ? MARKS : CHAPTERS[n - 1].name);
 
 /**
  * The tab for `voyage` (what is saved, or the run's own) at `rank` (voyage.js voyageRank), with chapter `pick` chosen (the
@@ -19,7 +23,7 @@ export function logTab(voyage, rank, pick = null, out = CHAPTERS_OUT) {
   const chapters = CHAPTERS.slice(0, out).map(({ name }, i) => {
     const n = i + 1, found = Math.min(EACH, Math.max(0, heard - EACH * i));
     const open = found > 0 || chapterOpen(n, { rank, done }, out); // what you have heard stays yours, whatever your rank
-    return { n, title: open ? name : `Rank ${rankFor(n)}`, count: open ? `${found}/${EACH}` : null, open, found };
+    return { n, title: open ? titleOf(n, done) : `Rank ${rankFor(n)}`, count: open ? `${found}/${EACH}` : null, open, found };
   });
   const at = chapters.find((c) => c.open && c.n === pick) ?? chapters.findLast((c) => c.open) ?? null;
   if (!at) return { chapters, shown: null };
@@ -27,7 +31,7 @@ export function logTab(voyage, rank, pick = null, out = CHAPTERS_OUT) {
   return {
     chapters,
     shown: {
-      n: at.n, title: c.name, recordings: c.recordings.slice(0, at.found).map((r) => ({ head: headOf(r), text: r.text })),
+      n: at.n, title: titleOf(at.n, done), recordings: c.recordings.slice(0, at.found).map((r) => ({ head: headOf(r), text: r.text })),
       find: all ? null : FIND, line: all ? c.line : null, page: finished ? c.page : null, relic: finished && relicsOf(voyage).some((id) => RELICS[id].chapter === at.n) ? c.relic : null,
       ends: finished && at.n === CHAPTERS.length ? (voyage.ends ?? []).map((side) => ENDINGS[side]) : [],
     },

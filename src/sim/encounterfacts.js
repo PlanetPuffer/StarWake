@@ -720,7 +720,7 @@ function stayingOf(id) {
       + `At ${marks.map((m) => `${Math.round(m * 100)}%`).join(' and again at ')} of its hull it seals for ${SEAL_TIME} s, and nothing gets through.` + past;
   }
   const phases = BOSS_PHASES[id].slice(1), shows = statsOf(id).class === 'creature' ? 'its hide pales' : 'its seams glow';
-  const at = phases.filter((p) => !p.shatters).map((p) => `${Math.round(p.at * 100)}%`).join(' and again at ');
+  const at = phases.filter((p) => !p.shatters && !p.opens).map((p) => `${Math.round(p.at * 100)}%`).join(' and again at ');
   return `Under heavy fire its hull hardens: ${shows}, and the harder you hit it the less of each hit gets through. `
     + (at ? `At ${at} of its hull it seals for ${SEAL_TIME} s, and nothing gets through. ` : '') + `The parts of it that break never harden: spend that fire on them.`
     + past;

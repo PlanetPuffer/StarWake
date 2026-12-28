@@ -116,6 +116,9 @@ test('four endings, each a page of 40 plain words at most; the log keeps the one
     assert.ok(paragraphs.join(' ').split(/\s+/).length <= 40, id);
   }
   const shown = (voyage) => logTab(voyage, 10, 5, OUT).shown;
+  const fifth = (voyage) => { const t = logTab(voyage, 10, 5, OUT); return [t.chapters[4].title, t.shown.title]; };
+  assert.deepEqual(fifth({ heard: 20, done: 4 }), ['???', '???'], "its chapter bears the ship's name: not before it is won");
+  assert.deepEqual(fifth({ heard: 20, done: 5, ship: true }), ['Starwake', 'Starwake']);
   assert.deepEqual(shown({ heard: 20, done: 4 }).ends, []);
   assert.deepEqual(shown({ heard: 20, done: 5, ship: true, ends: ['bloom'] }).ends, [ENDINGS.bloom]);
   assert.equal(shown({ heard: 20, done: 5, ship: true }).relic, null, 'its relic is not in the game yet');

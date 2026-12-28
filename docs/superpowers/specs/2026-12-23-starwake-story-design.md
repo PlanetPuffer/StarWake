@@ -680,5 +680,8 @@ The plan is `docs/superpowers/plans/2026-12-28-story-last-sector.md`; what happe
 - **What it pays** *(Ruling)*: the Gate as the hardest boss of the sector, its kill and parts as they fall and its clear's half at the end; and a chapter's own bonus. Losing it costs the run, as any death does, and nothing else.
 - **Yours from the moment it stops:** the chapter, the ship and the ending are saved then, not as the run ends, so closing the game loses nothing. The picks it came with are kept as its own.
 - **The ending's page** is over the tunnel, before the next cards: the approved endings cut to 40 words at most. The save keeps which endings you have had (`voyage.ends`: compact, hegemony, bloom, none), and the log shows them.
+- **In the game** (`CHAPTERS_OUT` 5). *(Ruling)* The log's fifth chapter bears the ship's name, so it reads ??? until the sector is won. Its recordings are unchanged: "The Starwake left today" is said from the first chapter on. A game closed right after the win has the chapter, the ship and the ending already; a run is kept nowhere but in the game, so there is no save at the route screen to deal the card again.
+- **Stopped, it is nobody's foe:** off the roster, unnamed, never locked onto, marked as yours.
+- **Seen:** `npm run shot -- lastsector --gpu`, `npm run film -- last-sector <out>`, and `npm run gpuframe -- --scenes lastsectorroad` (4.7 ms a frame on High).
 - **Left for the next step:** the berth (`storyrelics.js` has no fifth relic, so the log names none), the dark shape in the sky, the ship behind the title, and the sector offered again for the other sides (`storycard.js offerStory` asks `chapterDue`; `voyage.ends` says which are had).
 

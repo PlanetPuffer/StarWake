@@ -15,6 +15,7 @@ import { bankVoyage, endsStory, voyageAfter } from '../src/sim/voyage.js';
 import { THE_GATE_AHEAD, boards, endPay } from '../src/sim/voyageend.js';
 import { planSector } from '../src/gen/scene.js';
 import { createSim } from '../src/sim/world.js';
+import { createAbility } from '../src/sim/abilities.js';
 import { foeRows, pilotMarks } from '../src/ui/hud.js';
 import { SIDE_MARKS, markOf, sidesPresent, legendRows } from '../src/ui/sidemarks.js';
 
@@ -44,6 +45,36 @@ test('it opens on the Gate standing ahead, nothing else in the sector but your t
   assert.deepEqual(sim.plan.nebula, planSector(STARWAKE_SEED, null, { sector: 6 }).nebula);
   for (let t = 0; t < 5; t += DT) sim.step(DT, controls(sim));
   assert.ok(sim.enemies.every((e) => (e.mount?.host ?? e) === boss || e === sim.starwake.foe), 'nobody else');
+});
+
+test('what an ability brought leaves with your wing, and none is brought in the duel', () => {
+  const run = begun(PROGRESS), sim = simOf(run, PROGRESS), seen = [];
+  const press = (ability) => { sim.step(DT, controls(sim, { ability })); seen.push(...sim.drainEvents()); };
+  const shoal = () => sim.enemies.filter((e) => e.alive && e.called === 'callshoal');
+  sim.invincible = true;
+  for (let t = 0; t < 4; t += DT) press(false); // past your own arrival
+  const fit = (id) => { sim.player.ability = createAbility(id, 1); press(false); seen.length = 0; }; // (a key already down does not press it)
+  fit('callshoal');
+  press(true);
+  assert.ok(shoal().length > 0, 'at the Gate it comes');
+  sim.wearGate(5, true);
+  for (let i = 0; i < 4000 && sim.starwake.waits; i++) {
+    const b = sim.boss;
+    if (b) {
+      b.dmg.hull = 0;
+      b.dmg.staying.heat = 0;
+      sim.projectiles.spawn({ pos: (b.parts.find((p) => p.alive) ?? b).flight.position.clone(), vel: sim.player.flight.velocity.clone(), damage: 1e6, owner: 'player', life: 0.1, radius: 2 });
+    }
+    press(false);
+  }
+  press(false);
+  assert.equal(sim.starwake.waits, false);
+  assert.deepEqual(shoal(), []);
+  for (const id of ['callshoal', 'wakewreck']) {
+    fit(id);
+    press(true);
+    assert.deepEqual(seen.filter((e) => e.type.startsWith('ability')).map((e) => e.type), ['abilityRefused'], id);
+  }
 });
 
 test('a death in it ends the run as any does: no chapter, no ship, and the card may come again', () => {

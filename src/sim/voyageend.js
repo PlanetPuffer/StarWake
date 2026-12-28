@@ -17,10 +17,10 @@ export const LEAVES = "It isn't looking at us. This one is yours.";
 export const endPay = (sector) => settleObjective({ sector, saved: 1, total: 1, kills: 0 }).pay + Math.round(10 * bossPay('greatgate', sector) * BOSS_CLEAR_SHARE);
 
 /**
- * The sector's own part of `sim`, stepped with it: `io.stands()` puts the Gate there, `io.leaves(w)` sends wingman `w` away, `io.emit` an event,
+ * The sector's own part of `sim`, stepped with it: `io.stands()` puts the Gate there, `io.leaves(w)` sends wingman `w` away, `io.parts()` what your abilities brought, `io.emit` an event,
  * `io.opens(gate, pay)` pays and opens the warp gate that stands at the last beacon.
  */
-export function createLastSector(sim, { stands, leaves, emit, opens }) {
+export function createLastSector(sim, { stands, leaves, parts, emit, opens }) {
   let stood = false, alone = false, open = false;
   return {
     step() {
@@ -33,6 +33,7 @@ export function createLastSector(sim, { stands, leaves, emit, opens }) {
         const wing = sim.wing.filter((w) => w.alive), says = wing.find((w) => w.mate);
         if (says) emit({ type: 'callout', what: 'lastsector', name: says.callsign, text: LEAVES, foe: false });
         wing.forEach(leaves);
+        parts();
       }
       const { gate, burning } = sim.starwake.ending;
       if (gate && burning && !open) {
