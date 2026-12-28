@@ -28,7 +28,7 @@ import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readFileSync, 
 import { availableParallelism, tmpdir, uptime } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { gather, pieces, sampled, where } from './ci-lib.mjs';
+import { gatherSuite, where } from './ci-lib.mjs';
 import { github } from './github.mjs';
 import { HEAP, SLOW_SECONDS, UNTIMED_SECONDS, enqueue, fileMinutes, finish, fullLines, isPerf, lengthOf, parseEvents, partition, picked, pidAlive, quickFiles, said, setChild, summaryLines, ticketsAhead, untimed } from './test-queue-lib.mjs';
 import { acquire, isLanding, poolEnv, runsAlone, sharedDir, waitLine, watchWait } from './test-slots.mjs';
@@ -122,7 +122,7 @@ async function results(hub, started, say) {
     const found = hub.download(run, dir) ? readdirSync(dir, { recursive: true }) : [];
     const read = (ext) => found.filter((f) => new RegExp(`shard-\\d+\\.${ext}$`).test(f)).map((f) => readFileSync(join(dir, f), 'utf8'));
     const files = where(readdirSync(join(root, 'tests'))).remote, times = JSON.parse(readFileSync(join(root, 'scripts/test-times.json'), 'utf8'));
-    const got = gather([...pieces(files, times), ...sampled(files, times)], read('json').map((t) => JSON.parse(t)));
+    const got = gatherSuite(files, times, read('json').map((t) => JSON.parse(t)));
     if (!got.failures.length) got.failures.push(...run.failed.map((name) => ({ name }))); // named by a shard whose results were then lost
     if (run.conclusion !== 'success' && !got.failures.length) got.failures.push({ name: `the GitHub run ended ${run.conclusion}` });
     if (got.failures.length) say(['GitHub has failed; only the timing tests here may still be running', ...got.failures.map((f) => `FAIL ${said(f)}`)].join('\n'));
