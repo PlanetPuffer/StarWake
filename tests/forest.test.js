@@ -100,31 +100,39 @@ test("no tree stands on a target's ground, in what is kept clear, in the water o
   }
 });
 
-test('nothing that drives goes through a tree, on its road, round its site or in a battle: no hull is within a crown of the wood', () => {
+test('nothing that drives goes through a tree, on its road, to what it mends or in a battle: no hull meets a crown', () => {
   const wood = (sim) => { // its trees by squares of 40
     const woods = planWoods(sim.terrain, sim.seed, { open: sim.clearings, cut: sim.convoy ? roadCutting(sim.convoy.plan, sim.terrain) : null, ground: drawnGround(sim.terrain).at }), cells = new Map();
     for (const layer of [0, 1]) for (const t of all(woods, layer, 26)) { const key = `${Math.floor(t[0] / 40)},${Math.floor(t[2] / 40)}`; cells.set(key, [...(cells.get(key) ?? []), t]); }
-    return (x, z, r) => [-1, 0, 1].some((i) => [-1, 0, 1].some((j) => (cells.get(`${Math.floor(x / 40) + i},${Math.floor(z / 40) + j}`) ?? []).some((t) => Math.hypot(t[0] - x, t[2] - z) < r)));
+    return (x, z, r) => [-1, 0, 1].some((i) => [-1, 0, 1].some((j) => (cells.get(`${Math.floor(x / 40) + i},${Math.floor(z / 40) + j}`) ?? []).some((t) => Math.hypot(t[0] - x, t[2] - z) < r + CROWN[t[4]] * t[3])));
   };
-  let drove = 0;
-  const runs = [warSim({ seed: 1, biome: 'forest', sector: 8 }), ...[3, 5, 7, 8].map((seed) => surfaceSim({ biome: 'forest', number: 9, seed }))];
-  for (const sim of runs) {
+  const drove = {};
+  /** `sim` for `seconds`, what stands near a rig hurt so that it has somewhere to go. */
+  const watch = (sim, seconds) => {
     const near = wood(sim), was = new Map();
     sim.invincible = true;
-    for (let i = 0; i < 30 * 40; i++) {
+    const rigs = sim.enemies.filter((e) => e.role === 'repairrig').map((e) => e.flight.position);
+    for (const e of sim.enemies) if (e.grounded && e.role !== 'repairrig' && rigs.some((p) => p.distanceTo(e.flight.position) < 200)) e.dmg.hull = 0.5 * e.dmg.hullMax;
+    for (let i = 0; i < 30 * seconds; i++) {
       sim.step(1 / 30, controls(sim));
       sim.drainEvents();
       if (i % 15) continue;
       const army = sim.groundFight?.armies.flatMap((a) => a.driven.list.map((v) => v.ship)) ?? [];
       for (const e of [...sim.enemies.filter((o) => o.alive && o.grounded), ...army]) {
-        const { x, z } = e.flight.position, o = was.get(e);
-        if (o && Math.hypot(x - o.x, z - o.z) > 0.3) drove++;
+        const { x, z } = e.flight.position, o = was.get(e), kind = army.includes(e) ? 'army' : e.role;
+        if (o && Math.hypot(x - o.x, z - o.z) > 0.3) drove[kind] = (drove[kind] ?? 0) + 1;
         was.set(e, { x, z });
-        assert.ok(!near(x, z, 0.8 * e.radius), `${e.role} ${e.id} in a tree at ${x.toFixed(0)}, ${z.toFixed(0)}`);
+        assert.ok(!near(x, z, 0.8 * e.radius), `${kind} ${e.id} of ${sim.seed} in a tree at ${x.toFixed(0)}, ${z.toFixed(0)}`);
       }
     }
+  };
+  for (const seed of [9, 13, 35]) watch(warSim({ seed, biome: 'forest', sector: 8 }), 40); // (whose vehicles go out to the strip's edge)
+  for (const [what, seeds] of [['convoy', [5, 6]], ['repairrig', [2, 3, 8]]]) for (const seed of seeds) {
+    const sim = surfaceSim({ biome: 'forest', number: 9, seed });
+    assert.ok(what === 'convoy' ? sim.convoy : sim.enemies.some((e) => e.role === what), `no ${what} on ${seed}`);
+    watch(sim, 30);
   }
-  assert.ok(drove > 500, `${drove} looks at one that drives`);
+  for (const kind of ['army', 'truck', 'repairrig']) assert.ok(drove[kind] > 10, `${kind}: ${drove[kind] ?? 0} looks at one that drives`);
 });
 
 test('a tree is of no size where it is planted and where it goes: none is seen to appear', () => {

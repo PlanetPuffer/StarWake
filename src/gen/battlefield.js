@@ -282,9 +282,9 @@ export function planBattlefield(seed, heightAt) {
   };
 }
 
-/** Where nothing large may stand: circles down the length of `field`, as the sim's `clearings` are. */
-export function fieldClearings({ at }) {
+/** Where nothing large may stand: circles down the length of `field` and of its wide side, a hull's room past its edge, as the sim's `clearings` are. */
+export function fieldClearings({ at, side }) {
   const out = [];
-  for (let u = STRIP.from; u <= STRIP.to; u += 100) out.push({ x: at.x(u, 0), z: at.z(u, 0), r: STRIP.half });
+  for (const v of [0, side * STRIP.wide]) for (let u = STRIP.from; u <= STRIP.to; u += 100) out.push({ x: at.x(u, v), z: at.z(u, v), r: STRIP.half + 30 });
   return out;
 }
