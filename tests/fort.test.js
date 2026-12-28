@@ -1,0 +1,70 @@
+// The sky fortress in the world (src/sim/fort.js) and in the picture (src/render/fortview.js): how it hangs and sinks, what its view does with its state, and its end.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Scene, Vector3 } from 'three';
+
+// Enough of a 2D canvas for the engine glow texture (see preview.test.js); there is no WebGL in node.
+const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
+const canvas = () => ({ getContext: (kind) => (kind === '2d' ? ctx : null), addEventListener() {}, removeEventListener() {}, style: {}, width: 300, height: 150 });
+globalThis.document ??= { createElement: canvas, createElementNS: canvas };
+
+const { FORT } = await import('../src/gen/fortplan.js');
+const { BURNS, SINKS, createFort, hangs } = await import('../src/sim/fort.js');
+const { createFortView } = await import('../src/render/fortview.js');
+
+const lost = (...gone) => FORT.fans.map((_, i) => gone.includes(i));
+const world = () => { const sim = { time: 0, player: { flight: { position: new Vector3(0, 300, -400) } } }; sim.fort = createFort(sim, 'hegemony', new Vector3(0, 400, 0)); return sim; };
+const go = (sim, seconds, each = () => {}) => { for (let t = 0; t < seconds; t += 1 / 60) { sim.time += 1 / 60; sim.fort.step(1 / 60); each(1 / 60); } };
+
+test('its fans are worth what three engines of the first design were: two of them down, the core bare', () => {
+  assert.equal(FORT.fans.length, 4);
+  assert.equal(FORT.falls * FORT.fans[0].hull, 3 * 160);
+  assert.equal(hangs(lost(0)).falls, false);
+  for (const [a, b] of [[0, 1], [0, 2], [0, 3], [1, 2]]) {
+    const { roll, pitch, falls } = hangs(lost(a, b));
+    assert.ok(falls && Math.abs(roll) + Math.abs(pitch) > 0.05, `fans ${a} and ${b}: it hangs level`);
+  }
+});
+
+test('it drifts level while they hold, and with two gone lists over them and sinks, and no further', () => {
+  const sim = world(), { fort } = sim, { position: p } = fort.body.flight, right = new Vector3();
+  go(sim, 20);
+  assert.ok(Math.abs(p.y - 400) < 0.01 && Math.hypot(p.x, p.z) > 60, 'it does not drift, or climbs');
+  fort.lose(0); fort.lose(1); // both on its right
+  assert.ok(fort.bare);
+  go(sim, 40);
+  assert.ok(Math.abs(400 - p.y - SINKS) < 0.01, `${400 - p.y} down`);
+  right.set(1, 0, 0).applyQuaternion(fort.body.flight.quaternion);
+  assert.ok(right.y < -0.2, `its right side is ${right.y} up`);
+});
+
+test('its guns come round to you and stop at their arcs', () => {
+  const sim = world(), { fort } = sim;
+  go(sim, 6);
+  for (const [i, g] of FORT.turrets.entries()) assert.ok(Math.abs(Math.atan2(Math.sin(fort.turrets[i].yaw - g.rest), Math.cos(fort.turrets[i].yaw - g.rest))) <= g.arc + 1e-6, g.name);
+  assert.ok(Math.abs(fort.flak.yaw - Math.atan2(0, 1)) < Math.PI && fort.flak.pitch <= FORT.flak.lift);
+});
+
+test('drawn: its fans turn, its jaws go dark with none left to launch, what is lost is lost, and its end leaves nothing', () => {
+  const sim = world(), { fort } = sim, group = new Scene(), blasts = [], eye = new Vector3(0, 400, -300);
+  const view = createFortView(sim, group, new Vector3(300, 800, 200), { explosion: (p, n) => blasts.push([p.y, n]) }), fit = view.ship.fittings, draw = (dt) => view.sync(dt, sim.time, 'high', eye);
+  draw(1 / 60);
+  const turned = FORT.fans.map((f) => fit[f.name].yaw);
+  fort.launching = true;
+  go(sim, 2, draw);
+  FORT.fans.forEach((f, i) => assert.notEqual(fit[f.name].yaw, turned[i], `${f.name} stands still`));
+  assert.ok(fit.jaws.open === 1 && fit.jaws.heat > 0.8, 'its jaws are shut, or dark');
+  assert.equal(fit.house.open, 0);
+  fort.fighters = 0; fort.lose(1); fort.lose(2); fort.left = 0.4;
+  go(sim, 3, draw);
+  assert.ok(fit.jaws.heat === 0 && fit['fan-2'].gone && fit['fan-3'].gone && !fit['fan-1'].gone && fit.house.open === 1);
+  assert.equal(view.ship.fires.length, 4, 'two fans and two scars burn');
+  fort.die();
+  let most = 0;
+  go(sim, BURNS + 0.5, (dt) => { draw(dt); most = Math.max(most, group.children.filter((o) => o.name.endsWith('piece') && o.visible).length); });
+  assert.equal(most, FORT.pieces, 'it came apart into other than its pieces');
+  assert.equal(group.children.filter((o) => o.name.endsWith('piece') && o.visible).length, 0, 'pieces of it still hang there');
+  assert.ok(fort.settled && blasts.every(([y]) => y > 0) && blasts.length > 12, 'it goes with little said');
+  view.dispose();
+  assert.equal(group.children.length, 0, 'it leaves something behind');
+});

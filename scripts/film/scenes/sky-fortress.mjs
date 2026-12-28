@@ -41,17 +41,17 @@ const seen = (words, seconds, set, { a, b, la = [0, 0, 0], lb = la, fov = 48, fr
     eye: (u) => mix(a, b, ease(u)), at: (u) => mix(la, lb, ease(u)),
   };
 };
-const open = () => { w.launching = true; }, UP = 300;
+const open = () => { w.launching = true; }, UP = 400;
 
 export const SCENES = {
-  city: seen('A sky fortress of the Hegemony. It flies on four fans.', 5.5, () => stand('city', 'hegemony', UP), { a: [-250, 70, -400], b: [-190, 95, -260], from: [-330, 30, -520], to: [-60, 40, -170] }),
-  side: seen('From the side.', 3.5, () => stand('city', 'hegemony', UP), { a: [-420, 5, -60], b: [-400, 0, 50], la: [0, -5, 0], fov: 44 }),
-  below: seen('Its beam gun hangs under it.', 4, () => stand('city', 'hegemony', UP, () => { w.lit.beam = 1; }), { a: [-160, -190, -190], b: [120, -200, -170], la: [0, -20, 0], fov: 56 }),
-  jaws: seen('Its bow opens. Fighters will leave by it.', 4, () => stand('city', 'hegemony', UP), { a: [-90, 25, -300], b: [-50, 10, -250], la: [0, 0, -90], when: [[0.6, open]] }),
-  guns: seen('Six guns, flak, and rockets under lids.', 4, () => stand('city', 'hegemony', UP), { a: [-150, 130, -130], b: [-90, 110, -150], la: [0, 25, 0], when: [[0.3, () => { w.lit.guns = w.lit.flak = 1; w.rockets.open = w.hatches = true; }], [2.6, () => { w.turrets.forEach((g, i) => { g.kicked = sim.time + i * 0.05; }); w.flak.kicked = sim.time; }], [3.2, () => { w.flak.kicked = sim.time; }]] }),
+  city: seen('A sky fortress of the Hegemony. It flies on four fans.', 5, () => stand('city', 'hegemony', UP), { a: [-215, 62, -380], b: [-205, 82, -290], from: [-190, 51, -345], to: [-165, 70, -235] }),
+  side: seen('From the side.', 3, () => stand('city', 'hegemony', UP), { a: [-420, 5, -60], b: [-400, 0, 50], la: [0, -5, 0], fov: 44 }),
+  below: seen('Its beam gun hangs under it.', 3.5, () => stand('city', 'hegemony', UP, () => { w.lit.beam = 1; }), { a: [-60, -190, -210], b: [130, -190, -160], la: [0, -20, 0], fov: 56 }),
+  jaws: seen('Its bow opens. Fighters will leave by it.', 3.5, () => stand('city', 'hegemony', UP), { a: [-90, 25, -300], b: [-50, 10, -250], la: [0, 0, -90], when: [[0.6, open]] }),
+  guns: seen('Six guns, flak, and rockets under lids.', 3.5, () => stand('city', 'hegemony', UP), { a: [-150, 130, -130], b: [-90, 110, -150], la: [0, 25, 0], when: [[0.3, () => { w.lit.guns = w.lit.flak = 1; w.rockets.open = w.hatches = true; }], [2.6, () => { w.turrets.forEach((g, i) => { g.kicked = sim.time + i * 0.05; }); w.flak.kicked = sim.time; }], [3.2, () => { w.flak.kicked = sim.time; }]] }),
   fans: seen('Shoot out its fans.', 4.5, () => stand('city', 'hegemony', UP), { a: [-260, 60, -190], b: [-230, 70, -120], la: [-50, 0, 0], when: [[0.8, () => w.lose(2)], [2.6, () => w.lose(3)]] }),
-  bare: seen('With two gone it lists and sinks. Its core hangs bare.', 5, () => stand('city', 'hegemony', UP, () => { w.lose(2); w.lose(3); w.fighters = 0; }, 5), { a: [-210, -120, -120], b: [-110, -170, -110], la: [0, -40, 0], fov: 50, when: [[2.5, () => { w.left = 0.4; }]] }),
-  end: seen('It breaks up in the air.', 7, () => stand('city', 'hegemony', UP, () => { w.lose(2); w.lose(3); w.left = 0.1; }, 8), { a: [-380, 60, -330], b: [-460, 40, -400], lb: [0, -60, 0], when: [[0.4, () => w.die()]] }),
-  compact: seen('The Compact builds the same machine its own way.', 4.5, () => stand('lava', 'compact', 230, open), { a: [-250, 70, -330], b: [-180, 90, -240], from: [-330, 30, -520], to: [-60, 40, -170] }),
-  gas: seen('Both will hang over the gas giant too.', 4.5, () => stand('gas', 'compact', 230, open), { a: [330, 40, -200], b: [280, 80, -300] }),
+  bare: seen('With two gone it lists and sinks. Its core hangs bare.', 4.5, () => stand('city', 'hegemony', UP, () => { w.lose(2); w.lose(3); w.fighters = 0; }, 5), { a: [-210, -120, -120], b: [-110, -170, -110], la: [0, -40, 0], fov: 50, when: [[2.5, () => { w.left = 0.4; }]] }),
+  end: seen('It breaks up in the air.', 5.5, () => stand('city', 'hegemony', UP, () => { w.lose(2); w.lose(3); w.left = 0.1; }, 8), { a: [-330, 170, -330], b: [-400, 170, -400], lb: [0, -70, 0], when: [[0.4, () => w.die()]] }),
+  compact: seen('The Compact builds the same machine its own way.', 3.5, () => stand('lava', 'compact', 230, open), { a: [-250, 70, -330], b: [-180, 90, -240], from: [-330, 30, -520], to: [-60, 40, -170] }),
+  gas: seen('They will come to cities, to lava and to the gas giant.', 3.5, () => stand('gas', 'compact', 230, open), { a: [330, 40, -200], b: [280, 80, -300] }),
 };

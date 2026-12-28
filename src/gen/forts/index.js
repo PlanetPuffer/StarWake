@@ -13,7 +13,7 @@ const deckAt = (w, z0, z1, line) => line.map(([x, z]) => [x, z + (z0 + z1) / 2])
 const soft = (w, d, c) => [[1, -1], [1, 1], [-1, 1], [-1, -1]].flatMap(([sx, sz], i) => [0, 1, 2, 3].map((j) => { const a = i * (TAU / 4) + (j / 3) * (TAU / 4); return [sx * (w / 2 - c) + Math.sin(a) * c, sz * (d / 2 - c) - Math.cos(a) * c]; }));
 
 const HEGEMONY = {
-  sill: 2.09, round: 12, tile: [2.3, 1.5], gap: 0.07, rise: 0.075, lapped: true, quilt: ['body', 'body', 'patch', 'body', 'body', 'flesh', 'patch'], number: [4, 1], petals: 6, blades: 9, chord: [0.8, 1.7, 1.5],
+  sill: 2.09, round: 12, tile: [2.35, 1.55], gap: 0.07, rise: 0.075, lapped: true, quilt: ['body', 'body', 'patch', 'body', 'body', 'flesh', 'patch'], number: [4, 1], petals: 6, blades: 9, chord: [0.8, 1.7, 1.5],
   belt: [[0.5, -1], [0.92, -0.72], [1, -0.12], [1, 0.34], [0.9, 0.78], [0.68, 1]], waist: [2], keel: [[0.42, 0], [0.9, 0.3], [1, 0.72], [0.9, 1]],
   sash: (b, shoulder, t) => shoulder && b === 2 && t === 0, pipes: [-0.4, -0.12, 0.16],
   duct: (r) => [[r, -2.0], [r + 0.5, -2.45], [r + 1.2, -1.75], [r + 1.45, -0.1], [r + 1.2, 1.0], [r + 0.5, 1.55], [r, 1.25]], ductPaint: (i, j) => (j === 6 || j === 0 ? 'dark' : j === 5 || (j === 2 && i % 2) ? 'patch' : 'body'), ductSkin: [3, 4], flash: (b, m, outer) => outer && b === 1,
@@ -110,7 +110,7 @@ const WOUNDS = [[[2.6, 1.2, -7.6], [0.5, 1, 0], 15, 18], [[-2.0, 3.9, 3.4], [-1,
 const design = (side) => {
   const style = STYLES[side];
   return withFar({
-    id: `fort-${side}`, name: FORT.name, unit: UNIT, length: FORT.long, engined: false, fittings: FITTINGS, cuts: [-44, 62], pieces: FORT.pieces, pieceOf, rest: { sweep: 0 },
+    id: `fort-${side}`, name: FORT.name, unit: UNIT, length: FORT.long, engined: false, fittings: FITTINGS, pieces: FORT.pieces, pieceOf, rest: { sweep: 0 },
     scars: SCARS.map((name, i) => { const [at, out, r, long, smoke] = WOUNDS[i], l = Math.hypot(...out); return { name, wound: burns(at, out.map((v) => v / l), r, long, smoke) }; }),
     soot: [
       ...FORT.fans.map((f) => ({ at: [f.at[0] - f.side * f.r * 1.1, 8, f.at[2] + 8], r: 13, scuff: 1 })), ...FORT.racks.map((r) => ({ at: [r.at[0], 20, r.at[2]], r: 13, dark: 0.7 })),

@@ -19,7 +19,7 @@ const gun = (name, at, rest, size, arc = 1.7) => ({ name, at, mouths: [[-2.7 * s
  * - `core`: under its keel, in plates that fall open. `solids`: what ships and shots stop on. `pieces`: what it breaks into as it dies.
  */
 export const FORT = deepFreeze({
-  name: 'Sky fortress', long: 293, beam: 272, top: 108, keel: 89, radius: 170, falls: 2,
+  name: 'Sky fortress', long: 293, wide: 270, top: 108, keel: 89, radius: 170, falls: 2,
   fans: [
     { name: 'fan-1', at: [83, 0, -48], r: 37, side: 1, turns: 1, size: 40, hull: 240 },
     { name: 'fan-2', at: [76, 0, 58], r: 31, side: 1, turns: -1, size: 34, hull: 240 },
@@ -39,12 +39,15 @@ export const FORT = deepFreeze({
   core: { at: [0, -70, 6], radius: 13 },
   solids: [
     { type: 'cylinder', center: [0, -4, 0], radius: 34, half: 98 },
-    { type: 'box', center: [0, -42, 1], half: [26, 19, 60] },
+    { type: 'box', center: [0, -44, 0], half: [26, 23, 60] },
     { type: 'box', center: [0, 0, -123], half: [29, 17, 31] },
     { type: 'box', center: [0, 32, 24], half: [25, 14, 66] },
     { type: 'box', center: [0, 58, 49], half: [17, 14, 27] },
     { type: 'cylinder', center: [0, -70, 6], radius: 24, half: 18, turn: UPRIGHT },
+    { type: 'box', center: [0, -46, 88], half: [8, 26, 30] }, { type: 'box', center: [0, 0, 116], half: [24, 12, 17] },
     ...[1, -1].flatMap((s) => [
+      { type: 'box', center: [s * 44, 8, 9], half: [18, 18, 26] },
+      { type: 'box', center: [s * 43, -1, -81], half: [17, 17, 27] }, { type: 'box', center: [s * 36, 0, 97], half: [17, 15, 24] }, { type: 'box', center: [s * 28, 26, 108], half: [7, 21, 30] },
       { type: 'cylinder', center: [s * 83, -3, -48], radius: 51, half: 20, turn: UPRIGHT }, { type: 'cylinder', center: [s * 76, -3, 58], radius: 45, half: 20, turn: UPRIGHT },
       { type: 'box', center: [s * 103, 1, 8], half: [23, 11, 24] },
     ]),
@@ -56,5 +59,5 @@ function deepFreeze(o) { if (o && typeof o === 'object' && !(o instanceof Quater
 /** Which of its pieces the point [x, y, z] of it goes with as it breaks up: its bow, its middle, its stern, then each fan by its place. */
 export function pieceOf([x, , z]) {
   for (let i = 0; i < FORT.fans.length; i++) { const { at, r } = FORT.fans[i]; if (Math.sign(x) === Math.sign(at[0]) && (x - at[0]) ** 2 + (z - at[2]) ** 2 < (r + 16) ** 2) return 3 + i; }
-  return z < -44 ? 0 : z < 62 ? 1 : 2;
+  return z < -46 ? 0 : z < 48 ? 1 : 2; // (at the joints of its hull's plates)
 }
