@@ -4,7 +4,7 @@
 //   npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--html x.html]
 //
 // <name>: a file of scripts/film/scenes. Writes `<name>.mp4`
-// (1280x720, 60 fps, under 20 MB, or `--mb N`) and `<name>-frames.jpg`, 20 of its frames. `--stills`: no film but `<name>-stills.jpg`, three pictures a scene:
+// (1280x720, 60 fps, under 20 MB) and `<name>-frames.jpg`, 20 of its frames. `--stills`: no film but `<name>-stills.jpg`, three pictures a scene:
 // look at that before filming. `--only`: those scenes. `--html`: another build. Any other `--key value` goes to the
 // scene file, which says what it takes.
 //
@@ -80,7 +80,7 @@ async function main(argv) {
         done = to;
       }
     } else {
-      const writer = reel(parts[i], rateFor(seconds, opts.mb ? Number(opts.mb) : undefined));
+      const writer = reel(parts[i], rateFor(seconds));
       writers.add(writer);
       try {
         for (let k = 0; k < frames; k++) await writer.frame(await within(LIMIT.frame, 'a frame', shot(k, k + 1)));
