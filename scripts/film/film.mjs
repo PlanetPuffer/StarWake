@@ -1,10 +1,10 @@
 // A film of the built game, from a file that holds only its scenes (see kit.js for what they are made of), on the GPU,
 // your ship flown by the scenes, no port used and no save touched. Needs ffmpeg for a film.
 //
-//   npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--mb 13] [--html x.html]
+//   npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--html x.html]
 //
 // <name>: a file of scripts/film/scenes. Writes `<name>.mp4`
-// (1280x720, 60 fps, under 20 MB, or `--mb`) and `<name>-frames.jpg`, 20 of its frames. `--stills`: no film but `<name>-stills.jpg`, three pictures a scene:
+// (1280x720, 60 fps, under 20 MB) and `<name>-frames.jpg`, 20 of its frames. `--stills`: no film but `<name>-stills.jpg`, three pictures a scene:
 // look at that before filming. `--only`: those scenes. `--html`: another build. Any other `--key value` goes to the
 // scene file, which says what it takes.
 //
@@ -19,7 +19,7 @@ import { builtPage, openGame } from '../../tests/tools/gamepage.mjs';
 import { FPS, join as joinFilm, rateFor, reel } from './encode.mjs';
 import { address, writeSheet } from './sheet.mjs';
 
-const here = dirname(fileURLToPath(import.meta.url)), usage = 'usage: npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--mb 13] [--html x.html]';
+const here = dirname(fileURLToPath(import.meta.url)), usage = 'usage: npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--html x.html]';
 
 /** `argv` as the names given and the `--key value` (or bare `--key`) options. */
 export function parse(argv) {
@@ -80,7 +80,7 @@ async function main(argv) {
         done = to;
       }
     } else {
-      const writer = reel(parts[i], rateFor(seconds, Number(opts.mb ?? 20)));
+      const writer = reel(parts[i], rateFor(seconds));
       writers.add(writer);
       try {
         for (let k = 0; k < frames; k++) await writer.frame(await within(LIMIT.frame, 'a frame', shot(k, k + 1)));
