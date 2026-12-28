@@ -3,13 +3,15 @@
 // The last of them is a hit.
 //
 //   npm run film -- gate-attacks <out>
+// Its scenes are made by `aside` and `seat`, which gate-cuts.mjs makes stage 3's by.
 import { FIRE, RIVERS, WAR_DEEP, barrelMid, slotAt, wallAt } from '../../../src/sim/gateshapes.js';
 import { WAYS_OUT, inFire } from '../../../tests/gateout.js';
 import { boss, cam, f, inShip, key, label, nose, outline, overlay, point, sim, steer, sw, v } from '../kit.js';
 
-let b, act, eye, look, top, way = null;
+export let b, act;
+let eye, look, top, way = null;
 /** `p` in its fire's frame (its face is to -Z), in the world. */
-const put = (p) => v(...p).applyQuaternion(act.fire.turn).add(act.fire.at);
+export const put = (p) => v(...p).applyQuaternion(act.fire.turn).add(act.fire.at);
 /** Nobody else comes; you are hurt as you would be, and never die. */
 function hold() {
   for (const e of sim.enemies) if (e !== b && e.mount?.host !== b) e.alive = false;
@@ -64,10 +66,10 @@ function meet(what, stage, more) {
   if (!act?.fire) throw new Error(`no ${what}`);
   Object.assign(sim.player.dmg, { hull: sim.player.dmg.hullMax, shield: sim.player.dmg.shieldMax }); // (what its small guns took till now)
 }
-const ringOf = (r, z, x = 0, y = 0) => Array.from({ length: 41 }, (_, k) => [x + r * Math.cos(k * Math.PI / 20), y + r * Math.sin(k * Math.PI / 20), z]);
+export const ringOf = (r, z, x = 0, y = 0) => Array.from({ length: 41 }, (_, k) => [x + r * Math.cos(k * Math.PI / 20), y + r * Math.sin(k * Math.PI / 20), z]);
 const _out = {}, _mid = [0, 0];
 /** Where each attack leaves you be, in its fire's frame, now: `line` round it, and `at`, the middle of it. */
-const SAFE = {
+export const SAFE = {
   wall: (t) => {
     const w = wallAt(t, _out), a = FIRE.wall.open, on = (r, d) => [r * Math.cos(w.open + d), r * Math.sin(w.open + d), -w.ahead];
     return { line: [on(80, 0), ...Array.from({ length: 9 }, (_, k) => on(w.wide, (k / 4 - 1) * a)), on(80, 0)], at: on(0.6 * w.wide, 0) };
@@ -105,7 +107,7 @@ function marks() {
   outline([-1, 0, 1].map((k) => (k ? tip.clone().addScaledVector(on, -1.2 * r).addScaledVector(side, 0.9 * k * r) : tip).toArray()), { colour: BLUE, wide: 6 });
 }
 /** `what` from aside: `from` and `to` where the camera is and looks, and `up` its up, in its fire's frame as the scene opens. */
-const aside = (what, stage, words, seconds, view, more) => ({
+export const aside = (what, stage, words, seconds, view, more) => ({
   words, seconds, rigid: true, fov: 60, up: () => top,
   set: () => {
     meet(what, stage, more);
@@ -119,7 +121,7 @@ const aside = (what, stage, words, seconds, view, more) => ({
 /** The page's canvas for lines: a dark band where a seat's words are, to be read over any fire. */
 const band = () => { const g = [...document.querySelectorAll('body > canvas')].at(-1).getContext('2d'); g.fillStyle = 'rgba(6,8,14,.62)'; g.fillRect(120, 92, 1040, 46); };
 /** …and from your seat. */
-const seat = (what, stage, words, seconds, more) => ({
+export const seat = (what, stage, words, seconds, more) => ({
   words, seconds, seat: true, top: 92,
   set: () => { meet(what, stage, more); if (words) overlay(band); }, fly: () => fly(what, more, more.ease),
 });
