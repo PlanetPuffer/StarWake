@@ -10,6 +10,7 @@ import { FILL_GLSL, RELIEF } from './relief.js';
 const CELL = 48;    // a cell's side, in units
 const A_FRAME = 8;  // the cells of a kind strewn in a frame at most: a ship at full Boost crosses fewer…
 export const AT_FIRST = 40; // …and before the first: those nearest, the rest being strewn before you are down among them
+const TRODDEN = 0.72; // no flower stands within this share of the ground a home keeps the wood off
 const LEAF = 0.02, STONE = 0.2; // how deep a plant and a stone sit, by their size
 export const TALLEST = 8; // nothing of it stands higher than this, in units: it hides nothing that shoots
 
@@ -48,15 +49,31 @@ function tuft(blades, wide, lean) {
   for (const [name, of] of [['position', pos], ['normal', nor], ['color', col]]) g.setAttribute(name, new THREE.Float32BufferAttribute(of, 3));
   return g;
 }
+/** Flowers on their stems, a few together: the stems green whatever hue the flowers are given. */
+function flowers(count) {
+  const pos = [], col = [], r = createRng(hashSeed('flowers', count));
+  for (let k = 0; k < count; k++) {
+    const a = k * 2.4, d = 0.28 * Math.sqrt(k), x = Math.cos(a) * d, z = Math.sin(a) * d, y = r.range(0.45, 0.9), w = r.range(0.1, 0.17), c = Math.cos(a), s = Math.sin(a);
+    pos.push(x - s * 0.03, 0, z + c * 0.03, x + s * 0.03, 0, z - c * 0.03, x, y, z);
+    col.push(0.1, 0.26, 0.05, 0.1, 0.26, 0.05, 0.16, 0.4, 0.08);
+    for (const [p, q] of [[0, 1], [1, 2], [2, 0]]) { const at = (i) => [x + Math.cos(a + i * 2.1) * w, y + 0.06, z + Math.sin(a + i * 2.1) * w]; pos.push(...at(p), ...at(q), x, y - 0.05, z); col.push(1.25, 1.25, 1.25, 1.25, 1.25, 1.25, 0.8, 0.7, 0.4); }
+  }
+  const g = new THREE.BufferGeometry();
+  for (const [name, of] of [['position', pos], ['normal', pos.map((_, i) => (i % 3 === 1 ? 1 : 0))], ['color', col]]) g.setAttribute(name, new THREE.Float32BufferAttribute(of, 3));
+  return g;
+}
 
 /**
  * Per wild ground its kinds: the shape, how many a cell tries, how far off they are drawn, their sizes (most near the
- * least), their colours, `drift` (how much of the ground they gather on) and `up` (the steepest ground they lie on).
+ * least), their colours, `drift` (how much of the ground they gather on) and `up` (the steepest ground they lie on); `glade`: they
+ * stand in a wood's glades and nowhere else (gen/woods.js).
  */
 const stone = (over) => Object.freeze({ shape: () => rock(0.75, 0.2), plant: false, tries: 22, reach: 460, size: [0.9, 7.6], drift: 0.55, up: 0.62, ...over });
 const grass = (over) => Object.freeze({ shape: () => tuft(9, 0.07, 0.35), plant: true, tries: 130, reach: 210, size: [1.5, 3.8], drift: 0.65, up: 0.84, ...over });
 export const LITTER = Object.freeze({
   rocky: [stone({ hues: [0x7d7a6c, 0x8d8876, 0x696a60], tries: 26 }), grass({ hues: [0x66702f, 0x7f8440, 0x8f8a50, 0x55652c] }), grass({ shape: () => tuft(14, 0.16, 0.5), hues: [0x46561f, 0x5a5f26, 0x6a4a2c], tries: 20, reach: 380, size: [2.2, 6.2], drift: 0.55 })],
+  forest: [stone({ hues: [0x7a7768, 0x6a6c5c, 0x8a8674], tries: 12, drift: 0.45 }), grass({ hues: [0x5f7a30, 0x7a8f3c, 0x9a9a4c, 0x4c6a2c], tries: 80 }), grass({ shape: () => tuft(16, 0.2, 0.62), hues: [0x3a5a24, 0x4a6c28, 0x7a6a30], tries: 18, reach: 340, size: [2, 5.6], drift: 0.55 }),
+    grass({ shape: () => flowers(7), hues: [0xf2d24a, 0xf6f0dc, 0xb26ad0, 0xe87aa0], tries: 80, reach: 260, size: [1.3, 3], drift: 0.9, glade: true })],
   ice: [stone({ shape: () => rock(1.0, 0.7, 0.3), hues: [0x9cc4dc, 0xb8d8ea, 0x7fb0d0], tries: 34, size: [0.8, 7.9], drift: 0.36 }), stone({ shape: () => rock(0.42, 0.1, 0.5), hues: [0xc9d8e6, 0xb4c8da], size: [1.2, 7.9], drift: 0.36 })],
   desert: [stone({ hues: [0xa06a42, 0xb87e50, 0x8a5636], drift: 0.45 }), grass({ hues: [0xa08c4c, 0x8c8248, 0xb49a5c], tries: 26, reach: 240, size: [1.2, 3.2], drift: 0.35 })],
   lava: [stone({ shape: () => rock(1.0, 0.5), hues: [0x3a3234, 0x2c2628, 0x4c4042], drift: 0.6 })],
@@ -81,8 +98,8 @@ function litterMaterial({ plant, reach }, fill) {
   return material;
 }
 
-/** The litter of `terrain` by `seed`: none in a city. Kept off its pads, the `clear` places ([{ x, z, r }]) and a road's cutting (`cut`, see convoy.js, or null). */
-export function createLitter(terrain, seed, clear = [], cut = null) {
+/** The litter of `terrain` by `seed`: none in a city. Kept off its pads, the `clear` places ([{ x, z, r }]) and a road's cutting (`cut`, see convoy.js, or null); `glade(x, z)`: how thick a wood's flowers stand there. */
+export function createLitter(terrain, seed, clear = [], cut = null, glade = () => 0) {
   const { plan, pads } = terrain, group = new THREE.Group(), floor = (plan.liquid?.level ?? -Infinity) + 0.6;
   const n = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3(), size = new THREE.Vector3(), turn = new THREE.Quaternion(), spin = new THREE.Quaternion(), m = new THREE.Matrix4(), c = new THREE.Color();
   const bare = (x, z, y) => pads.some((p) => Math.hypot(x - p.x, z - p.z) < p.radius + 2) || clear.some((p) => Math.hypot(x - p.x, z - p.z) < p.r) || (cut !== null && cut(x, z, y) < y - 0.02);
@@ -98,15 +115,17 @@ export function createLitter(terrain, seed, clear = [], cut = null) {
     return { ...k, id, side, mesh, lie: 0, i: new Int32Array(cells).fill(1 << 30), j: new Int32Array(cells), held: new Uint16Array(cells), places: new Float32Array(cells * k.tries * 16), tones: new Float32Array(cells * k.tries * 3) };
   });
 
+  const homes = [], slotOf = (k, i, j) => (((j % k.side) + k.side) % k.side) * k.side + (((i % k.side) + k.side) % k.side);
+  let known = 0;
   function strew(k, i, j, slot) {
     const r = createRng(hashSeed(seed, k.id, i, j));
     let held = 0;
     for (let t = 0; t < k.tries; t++) {
       const x = (i + r.next()) * CELL, z = (j + r.next()) * CELL, big = r.next() ** 2.4, hue = r.pick(k.hues), yaw = r.range(0, Math.PI * 2), shade = r.range(0.8, 1.2), luck = r.next();
-      const deep = (drifts(x / 85, k.id * 9.7, z / 85) * 0.5 + drifts(x / 23, k.id * 5.1 + 3, z / 23) * 0.22 - 0.5 + k.drift) * 3; // how deep in a drift it lies
+      const deep = (drifts(x / 85, k.id * 9.7, z / 85) * 0.5 + drifts(x / 23, k.id * 5.1 + 3, z / 23) * 0.22 - 0.5 + k.drift) * 3 * (k.glade ? glade(x, z) : 1); // how deep in a drift it lies
       if (deep <= luck) continue;
       const y = terrain.heightAt(x, z);
-      if (y < floor || bare(x, z, y)) continue;
+      if (y < floor || bare(x, z, y) || (k.glade && homes.some((h) => Math.hypot(x - h.x, z - h.z) < TRODDEN * h.r))) continue;
       terrain.normalAt(x, z, n);
       if (n.y < k.up) continue;
       const s = k.size[0] + (k.size[1] - k.size[0]) * big * Math.min(1, deep * 0.7 + 0.2);
@@ -143,15 +162,22 @@ export function createLitter(terrain, seed, clear = [], cut = null) {
     /**
      * The ground round the camera at `eye` strewn, nearest first, at most `limit` cells of a kind; from higher than a kind is seen, but
      * one of it is drawn (too far off to show): always one, so that the view's warm-up (warmup.js) draws every kind and none is first drawn in flight.
+     * `settled`: where people have made their homes ([{ x, z, r, glade? }], which grows: see planetlife/index.js): a wood's flowers are cut there.
      */
-    update(eye, limit = A_FRAME) {
+    update(eye, limit = A_FRAME, settled = []) {
+      for (; known < settled.length; known++) {
+        const { x, z, r, glade: grazed } = settled[known];
+        if (grazed !== undefined) continue; // (they grow where a herd grazes)
+        homes.push(settled[known]);
+        for (const k of kinds) if (k.glade) for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++) for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++) { const slot = slotOf(k, i, j); if (k.i[slot] === i && k.j[slot] === j) k.i[slot] = 1 << 30; }
+      }
       const over = eye.y - terrain.heightAt(eye.x, eye.z);
       for (const k of kinds) {
         if (over >= k.reach) { k.mesh.count = 1; continue; }
         const half = (k.side - 1) / 2, ci = Math.floor(eye.x / CELL), cj = Math.floor(eye.z / CELL);
         let done = 0;
         for (let ring = 0; ring <= half && done < limit; ring++) for (let b = -ring; b <= ring && done < limit; b++) for (let a = -ring; a <= ring && done < limit; a += Math.abs(b) === ring ? 1 : 2 * ring) {
-          const i = ci + a, j = cj + b, slot = (((j % k.side) + k.side) % k.side) * k.side + (((i % k.side) + k.side) % k.side);
+          const i = ci + a, j = cj + b, slot = slotOf(k, i, j);
           if (k.i[slot] === i && k.j[slot] === j) continue;
           strew(k, i, j, slot);
           done++;

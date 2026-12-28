@@ -9,7 +9,7 @@ import { heldFor } from '../src/render/planetlife/living.js';
 import { ONE, alive, landed } from './lifekit.js';
 
 setFlagsFromString('--expose-gc');
-const gc = runInNewContext('gc'), BIOMES = ['rocky', 'ice', 'desert', 'lava', 'ocean', 'city', 'alien'];
+const gc = runInNewContext('gc'), BIOMES = ['rocky', 'ice', 'desert', 'lava', 'ocean', 'city', 'alien', 'forest'];
 
 /** A planet of `biome` landed on, flown over and left: its materials, those freed with it, and a weak hold on its land. */
 function visit(biome) {

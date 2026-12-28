@@ -40,10 +40,10 @@ const ROLES = ['generator', 'flak', 'hive', 'generator', 'flak', 'battery'];
 test('each biome draws one overlay by its bands, the same every time, its kinds spread evenly; the city none', () => {
   assert.deepEqual(OVERLAYS, {
     rocky: ['craters', 'overgrowth', 'river', 'ruins'], ice: ['craters', 'ruins', 'river'], desert: ['craters', 'ruins', 'river'],
-    lava: ['craters', 'river'], ocean: ['overgrowth', 'ruins'], city: [], alien: ['ruins', 'craters'],
+    lava: ['craters', 'river'], ocean: ['overgrowth', 'ruins'], city: [], alien: ['ruins', 'craters'], forest: ['river', 'ruins'],
   });
   for (const biome of BIOMES) {
-    const seen = {}, n = 600;
+    const seen = {}, n = 600, due = (kind) => (biome === 'forest' ? { river: 3 / 4, ruins: 1 / 4 }[kind] : 1 / OVERLAYS[biome].length); // (a forest is mostly a river's valley)
     for (let seed = 1; seed <= n; seed++) {
       const plan = planSurface(seed, biome);
       assert.deepEqual(plan.overlay, planSurface(seed, biome).overlay, `${biome} seed ${seed}`);
@@ -53,13 +53,13 @@ test('each biome draws one overlay by its bands, the same every time, its kinds 
     if (OVERLAYS[biome].length === 0) assert.deepEqual(seen, { null: n }, biome);
     else {
       assert.deepEqual(Object.keys(seen).sort(), [...OVERLAYS[biome]].sort(), biome);
-      for (const kind of OVERLAYS[biome]) assert.ok(Math.abs(seen[kind] - n / OVERLAYS[biome].length) < n * 0.06, `${biome}: ${JSON.stringify(seen)}`);
+      for (const kind of OVERLAYS[biome]) assert.ok(Math.abs(seen[kind] - n * due(kind)) < n * 0.06, `${biome}: ${JSON.stringify(seen)}`);
     }
     // Each band's share is its kind's even share, whichever bands a kind holds.
     let from = 0;
     const share = {};
     for (const [kind, bound] of OVERLAY_BANDS[biome]) { share[kind] = (share[kind] ?? 0) + bound - from; from = bound; }
-    for (const kind of OVERLAYS[biome]) assert.ok(Math.abs(share[kind] - 1 / OVERLAYS[biome].length) < 1e-12, `${biome}: ${kind} has ${share[kind]}`);
+    for (const kind of OVERLAYS[biome]) assert.ok(Math.abs(share[kind] - due(kind)) < 1e-12, `${biome}: ${kind} has ${share[kind]}`);
   }
 });
 
@@ -80,10 +80,10 @@ test('a seed that keeps the kind it had before the standing kinds came keeps its
 
 test("an overlay draws from its own stream: every surface's sky, ground colours, sun and wind are as before overlays", () => {
   const parts = [];
-  for (const biome of BIOMES.filter((b) => b !== 'alien')) for (let seed = 1; seed <= 50; seed++) {
+  for (const biome of BIOMES.filter((b) => b !== 'alien' && b !== 'forest')) for (let seed = 1; seed <= 50; seed++) {
     const { overlay, liquid, ...rest } = planSurface(seed, biome);
     parts.push(JSON.stringify(rest));
-  } // (the alien world came after)
+  } // (the alien world and the forest came after)
   assert.equal(hashSeed(...parts), 3126683548); // these plans' hash before overlays were added
 });
 
@@ -122,7 +122,7 @@ test('a crater field: up to 12 craters, never fewer than 5, one of them big', ()
 });
 
 test('a crater: apart from the others, a floor sunk under the ground, a bowl and a rim in bounds', () => {
-  for (const biome of OVERLAID) for (const seed of seedsWith(biome, 'craters', 12)) {
+  for (const biome of OVERLAID.filter((b) => OVERLAYS[b].includes('craters'))) for (const seed of seedsWith(biome, 'craters', 12)) {
     const plan = planSurface(seed, biome), { craters } = plan.overlay, base = createTerrain(bare(plan)), t = createTerrain(plan);
     const where = `${biome} seed ${seed}`;
     for (const [i, c] of craters.entries()) {
