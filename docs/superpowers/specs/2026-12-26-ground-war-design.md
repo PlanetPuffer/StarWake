@@ -1015,9 +1015,14 @@ The aim is 10 on High from 150 and 60 with 1.5 left for the air (PR 4): 0.1 to 0
   18.8 at 12** (the owner's 18 to 20; 192 fights each, chance alone some 0.7) and **a siege 10.8 and 12.0** (10 to 14; 96 each). An average pilot over it wins 191 of 192 assaults and does 51 and 44% of the force himself (40 at least).
   With five dropships it held 21 to 23 of 24 however close the waves came, so that pace alone did not do it: hence the sixth, and an assault's waves some 7 seconds closer; the breath is as it was. A siege is
   settled by its pace alone. No defence and no upgrade is changed.
-- **Two limits do not hold, and wait for a ruling** (seeds 1 to 96 at sectors 8 and 12, nothing loosened). *A flak gun on every spot, nobody firing* (25% at most): 47 and 17%, 32 over both; before the waves 27 and 14, 20 over both.
-  *A weak pilot with the usual base loses fewer things in a fight won than skipping it breaks* (3.8): 4.7 and 4.0, 4.3 over both; before the waves 3.7 and 3.2. They pull apart: with fewer fliers (every 24 to 34 s, or 34 to 46) the
-  weak pilot is at 4.3 and 4.1, still over, and flak wins 48 and 60% over both; with five dropships at the old pace, 3.9 and 44%, and the full base holds too often. So no pace and no number of dropships meets both.
+- **Two of the old limits did not hold, and the owner moved them** (27 December 2026, asked whether a base with only flak guns may win up to 40% of fights on its own, and a weak pilot who defends lose up to one more thing than one
+  who skips the fight: "Yes to both of cairns limits"; earlier: "Leave the upgrades as strong as they are"). No defence, upgrade or pace was changed for either.
+  *A flak gun on every spot, nobody firing* (it was 25% at most, now 40): it holds 45% of assaults at sector 8 and 22% at 12, **34% over both** (seeds 1 to 340 less 97 to 100, 336 fights a sector, chance some 4 either way; 41, 21 and
+  31% over the 384 of them no test had flown before); before the waves 27 and 14, 20 over both. Every dropship gets down; its guns are what breaks, 6 to 7 of them a fight. Its test (`basebandsships.test.js`, whose fights are shared
+  out over the machines) asks it of 384 fights, not 96: seeds 101 to 148 alone gave 47%.
+  *A weak pilot with the usual base, a fight won* (it was no more things broken than skipping breaks, now one more, so 4.8): 4.2 against 3.8 (`basebandsweak.test.js`; seeds 1 to 96: 4.3); before the waves 3.7 and 3.2.
+  They pull apart, so that no pace and no number of dropships meets both old limits: with fewer fliers (every 24 to 34 s, or 34 to 46) the weak pilot is at 4.3 and 4.1 and flak wins 48 and 60% over both; with five dropships at the old
+  pace, 3.9 and 44%, and the full base holds too often.
 - **How long:** an average pilot with the usual base wins an assault in 171, 279 and 274 seconds at 5, 8 and 12 and a siege in 492 and 481; the card says about 3 minutes before sector 8 and 5 from it, 2 for a raid and 8 for a siege, by the place on the curve, as the dropships are.
 - **A siege mortar's shell** goes so high that it clears the tower where that stands on its way, not at the middle of it: from i2 and i3 to the far grounds every one had hit the tower's head. A beam tower by the strip takes who stands at the
   north-western way's breach and cannot hit him over the rise, as it could not at the western ground (`MISSES`, `tests/baseguns.test.js`): left as it is.

@@ -34,3 +34,9 @@ test('and it costs him something at 8 and 12: one to two things broken, fewer th
   atLeast(late, (r) => r.tower, 0.5);
   atMost(late, (r) => r.tower, 0.92);
 });
+
+const stays = [8, 12].map((sector) => flownSample(`stays at ${sector}`, 'average', usualAt(sector), [sector], 24, { stays: true }));
+test('a pilot who never flies out to where they land wins as often as one who hunts them, within 5 in 100', () => {
+  const [near, hunts] = [stays, usual.slice(1)].map((all) => share(all.flatMap((fights) => fights().slice(0, 24)), (r) => r.won)); // the same seeds of each
+  assert.ok(Math.abs(near - hunts) <= 0.05, `stays ${near.toFixed(2)}, hunts ${hunts.toFixed(2)}`);
+});

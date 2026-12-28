@@ -68,7 +68,7 @@ export const BASES = Object.freeze({
 export const BARE = { ...BASES.full, ships: [] };
 /**
  * `base` with gun `id` at III on every spot, as many as may stand there: field guns where it may not, on the wall or past a limit of its own. One gun is not to be the
- * answer to everything (tests/basebandsfull.test.js, basebandsships.test.js).
+ * answer to everything (tests/basebandsships.test.js).
  */
 export function allOf(id, base = BASES.full) {
   let left = LIMITED.includes(id) ? allowed(base, id) : Infinity;
