@@ -11,7 +11,7 @@ import { PAINTS, SHAPES } from '../gen/warships/gate/gate.js';
 import { DEG, DRIVE, ENGINE, HORN, HORNS, HULLS, N, POINTS, R, REST, UNIT, along, clamp, createStand, ease, mix, on, ringPiece, standGate, TAU } from '../gen/warships/gate/rig.js';
 import { pickSidePalette } from '../gen/sidepaints.js';
 import { FIRE } from '../sim/gateshapes.js';
-import { GATE, thrownOff, thrownWith } from '../sim/gatebody.js';
+import { GATE, holed, thrownOff, thrownWith } from '../sim/gatebody.js';
 import { STRAY, homing } from '../sim/gatestray.js';
 import { createGateFire } from './gatefire.js';
 import { paintsOf, shipMaterial } from './kitship.js';
@@ -387,8 +387,9 @@ export function createGateView(group, effects) {
       l.put(_p, wide * 0.4 * left, HUE.gold, 1.1 * left);
     });
     road.set(time, 1.15 * open);
-    l.put(_p.set(0, 0, 250), 260, HUE.green, 0.8 * open); // its eye
-    l.put(_p.set(0, 0, 230), 70, HUE.pale, 1.1 * open);
+    const eye = body.grown > 0 ? open : Math.max(open, holed(ai) ? 0.8 : 0); // (seen through a hole in its door, too)
+    l.put(_p.set(0, 0, 250), 260, HUE.green, 0.8 * eye); // its eye
+    l.put(_p.set(0, 0, 230), 70, HUE.pale, 1.1 * eye);
     const lit = flicker(time, 0) * (1 - 0.55 * ease(body.open * 1.5 - 0.5)) * (1 + 1.2 * Math.sin(Math.PI * clamp(body.open * 1.4))), alive = 1 - body.open, wakes = mix(0.25, 1, body.wake);
     placed('heart', MIDDLE).z -= mix(40, 20, grown);
     l.put(_p, mix(mix(120, 90, body.door), 400, grown), HUE.gold, mix(0.7 * wakes, 1.1, grown) * lit);

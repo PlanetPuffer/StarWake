@@ -60,7 +60,7 @@ Each is a new outline, so a pilot far off knows the stage without a word. Its hu
 | **4. Broken** | to 16% | The ring breaks into six arcs: two wheels of three, the horns' close round the shut door, the warships' outside it, turning against each other | The wheels lean over; the whole drifts and lunges | 1:45 |
 | **5. The heart** | to nothing | The arcs drift dead. The throat grows a coat of plates, throws its six petals wide for a star of blades, and its gold heart hangs bare on three arms | Small and quick, a fighter's turns; it lunges | 0:50 |
 
-**Between stages, a breath of ten seconds** while it changes: it fires nothing, and the change is a thing to watch. Its hull still takes harm. Each
+**Between stages, a breath** while it changes: ten seconds the first two times, some four the last two. It fires nothing, and the change is a thing to watch. Its hull still takes harm. Each
 change shakes one old lifeboat loose with its lamp lit; fly by it and it mends 10% of your hull. It waits 30 seconds, and nothing asks you to take it.
 
 **The whole:** 7:50 of stages, 40 seconds of breaths, 2:00 of duel and a few seconds to break open: **about 10 1/2 minutes, 12 at the most**. If it runs longer in
@@ -127,8 +127,8 @@ The hull's three rules, and no other boss has them.
 | **Keep them warm** | Kindness that harms: the lid, the barrel and the door close round you | Out under, or go on through |
 | **Leave nobody outside** | A horn or bow you shot off drifts for 6 s, lights its engines and flies home along a line drawn for all to see. Its dead ring comes home too, once, for Whole again. The horns that slash never leave it, and a ship it throws never comes back | Keep off the line, or shoot it: what dies on its way never comes back |
 
-**Mending never shuts a ship out.** Its hull comes back only after 8 s in which nobody has hit it (the Starwake's own rule), 0.3% a second, and
-never past the last stage's mark. So one hit in every 8 s, from any gun, holds all of it.
+**Mending never shuts a ship out.** Its hull comes back only after 8 s in which nobody has hit it (the Starwake's own rule), 0.3% a second, never while an attack has its
+body (who is in its fire is fighting it), and never past the last stage's mark. So one hit in every 8 s, from any gun, holds all of it.
 
 **Fair to every way of flying.** No part must go first, and the hull always takes harm, shut or open. A gap, an open sheath or the bare heart is quicker, never required.
 Nothing asks you to hide. It comes to you, so a short gun and a long one both get their turn.
@@ -530,7 +530,7 @@ Reached only by Tab+Right (again: its next stage) and by the shot, film and meas
 `ships.js` the shapes, near and far, `body.js` its hull and its 20 parts. `src/sim/`: `gatebody.js` stages, changes, gaps, mending and the dead ring; `gateflight.js` how it flies; `gatefight.js` its mind,
 empty but for its fires; `gateshapes.js` the fires' shapes, which the hits must read too. `src/render/`: `gateview.js`, `gatefire.js`.
 
-**Rulings.** Its role is `greatgate`, as `gate` is the way out of a sector. It has no seal at its marks (100, 86, 62, 38 and 16 in 100): it changes for ten seconds, and is hurt all the while. A hit on a part passes half
+**Rulings.** Its role is `greatgate`, as `gate` is the way out of a sector. It has no seal at its marks (step 3 has them as they are now): it changes for ten seconds into stages 2 and 3, some four into 4 and 5, and is hurt all the while. A hit on a part passes half
 (a hood's three quarters) to the hull; the eye and the heart never break; the eye passes 1.2 and the heart one and a half. A bow shot off takes its great guns with it, and they come back no sooner than it does. The dead ring takes none of the hull with it, and lies there as cover till the fight ends.
 
 **Its look** was held beside `design.jpg` and `attacks.jpg` from the same places (`npm run shot -- last-boss --gpu --sheet`; in motion `npm run film -- last-boss`). It is drawn in full to 3,500 off, so all across its sector

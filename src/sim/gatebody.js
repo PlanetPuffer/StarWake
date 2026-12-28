@@ -132,11 +132,13 @@ function layPart(boss, part) {
 }
 /** Its door's petals, by PARTS. */
 const PETALS_OF = PARTS.filter((p) => p.role === 'gatepetal').map((p) => p.n);
+/** Whether there is a hole in its door: a petal is off it. */
+export const holed = ({ gaps }) => PETALS_OF.some((n) => gaps[n].state !== 'whole');
 /** Whether part `p` lies under something of it now: a bow and its great guns under the hoods while any stand over them, the eye behind the door while no petal is off it, the heart behind it or under the rim. */
 function under({ ai }, p) {
   const { body, gaps } = ai;
   if (p.role === 'gatebow' || p.role === 'gategun') return body.wake < 0.7 && gaps[OVER.get(p.arc)].state === 'whole';
-  if (p.role === 'gateeye') return (body.door < 0.5 && PETALS_OF.every((n) => gaps[n].state === 'whole')) || body.grown > 0;
+  if (p.role === 'gateeye') return (body.door < 0.5 && !holed(ai)) || body.grown > 0;
   return p.role === 'gateheart' && body.door < 0.5 && body.grown < 0.5;
 }
 

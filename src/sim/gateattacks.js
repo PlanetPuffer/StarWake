@@ -9,7 +9,7 @@ import { Quaternion, Vector3 } from 'three';
 import { forwardOf } from './flight.js';
 import { HULLS, STAGES, STEP } from '../gen/warships/gate/rig.js';
 import { SHARE, markFor, restAfter, showsTill, spend } from './bossquarry.js';
-import { partOf } from './gatebody.js';
+import { changing, partOf } from './gatebody.js';
 import { createGuns } from './gateguns.js';
 import { aim, drawOff, faced, faceOn, flown, hastes, lightFire, onPlace } from './gatehelm.js';
 import { STRAY, homing, inItsWay } from './gatestray.js';
@@ -526,7 +526,7 @@ export function burnGate(ship, dt, io) {
   const { ai, flight } = ship, { act } = ai;
   if (!ship.alive) return;
   if (ai.through.size > 0) for (const id of ai.through.keys()) { const left = ai.through.get(id) - dt; if (left > 0) ai.through.set(id, left); else ai.through.delete(id); }
-  if (act && act.mode === 'tell' && !act.told) {
+  if (act && act.mode === 'tell' && !act.told && !changing(ai)) {
     act.told = true;
     io.emit('sign', flight.position, act.fire.who, { of: act.what, kind: act.fire.kind });
   }
@@ -534,6 +534,7 @@ export function burnGate(ship, dt, io) {
   if (stepLast(ship)) io.seals(ship);
   for (const { stray } of ai.gaps) if (stray && homing(stray)) { _ship = ship; _io = io; _stray = stray; io.each(rammed); if (!ship.alive) return; }
   for (const f of ai.fire) {
+    if (changing(ai) && bodily(f)) continue; // (it began to this step: what comes out of its body is out, see dropAttacks)
     const spec = FIRE[f.kind];
     if (f.rides && !(f.t > LOOSE[f.kind])) {
       f.at.copy(flight.position);

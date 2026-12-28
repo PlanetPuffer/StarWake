@@ -144,14 +144,17 @@ test('its lane goes into one of its dead arcs, and off that again', () => {
   assert.ok(a.t >= ATTACKS.spring.tell && b.t >= ATTACKS.spring.tell, 'each with its sign');
 });
 
-test('it leaps all the same when it cannot have them before any of its dead arcs: one who keeps after it, wherever those lie', () => {
-  for (const off of [[900, 700, 0], [-2300, 0, 900], [0, -1500, -1500], [3500, 0, 0]]) {
-    const { sim, boss } = gate({ stage: 5, at: new Vector3(0, 0, -600) });
-    boss.ai.husk.flight.position.add(new Vector3(...off));
-    const act = begin(boss, 'spring', sim.player);
-    for (let t = 0; t < 9 && act.mode === 'set'; t += DT) sim.step(DT, controls(sim, { throttle: 1, aimDir: boss.flight.position.clone().sub(sim.player.flight.position).normalize() }));
-    assert.notEqual(act.mode, 'set', `${off}`);
+test('it leaps all the same when it cannot have them before any of its dead arcs: its ring kept to one side of them, whichever way it goes', () => {
+  const { sim, boss } = gate({ stage: 5, at: new Vector3(0, 0, -1000) }), act = begin(boss, 'spring', sim.player), aside = new Vector3();
+  let t = 0;
+  for (; t < 12 && act.mode === 'set'; t += DT) {
+    aside.copy(boss.flight.position).sub(sim.player.flight.position).cross(new Vector3(0, 1, 0)).setLength(1700);
+    boss.ai.husk.flight.position.copy(sim.player.flight.position).add(aside);
+    sim.step(DT, controls(sim));
   }
+  assert.ok(boss.ai.act === act && act.mode === 'tell', 'it is not given up');
+  assert.equal(act.wreck, null, 'it leaps to no wreck');
+  assert.ok(t > 4 && t < 7, `after ${t} s`);
 });
 
 test('killed in any stage, one wreck stands: open, solid, drifting no faster than its ring, with one event for whoever waits', () => {
@@ -204,6 +207,22 @@ test('its ring dies in the middle of an attack: nothing of it leaps, and no wars
     assert.ok(ai.thrown.every((o) => o.hull.solids.length > 6), 'none thrown but whole');
     assert.ok(!ai.fire.some((f) => f.kind === 'ship' && !f.body), 'nor a sign left of one who never came');
   }
+});
+
+test('its ring dies in the step it would let a warship go: no broadside is heard of one that is not there', () => {
+  let tried = 0;
+  for (let early = -1; early < 4; early++) {
+    const { sim, boss } = gate({ stage: 4, at: new Vector3(0, 0, -far(ATTACKS.letgo)) }), act = begin(boss, 'letgo', sim.player), said = [];
+    for (let t = 0; t < 15 && !(act.mode !== 'set' && act.t > ATTACKS.letgo.tell - early * DT); t += DT) sim.step(DT, controls(sim));
+    if (boss.ai.thrown.length > 0) continue;
+    sim.drainEvents();
+    boss.phase = 5;
+    on(sim, 1, (events) => { said.push(...events); });
+    assert.equal(boss.ai.thrown.length, 0);
+    assert.deepEqual(said.filter((e) => e.what === 'fires' || e.what === 'sign'), [], `${early}`);
+    tried++;
+  }
+  assert.ok(tried > 1);
 });
 
 test('she holds her fire at one who is not to be seen, and does not make up for it at once when they are', () => {
