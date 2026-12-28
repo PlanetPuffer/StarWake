@@ -1210,7 +1210,39 @@ Theirs, behind the ground war's debug key (Tab+PgUp, from sector 5). `src/sim/wa
 - **Waking.** 40 of your damage within 5 s, times what the sector does to hulls. Nearness never does it, and your wing's fire does not. Awake it leaves your army alone and no new fliers of theirs come.
 - **Down.** Their army holds its fire and gives ground for 10 s, and their next place falls to you.
 - **With all five places yours** it walks home, and comes back if they retake one.
-- **Not built:** your own walker (from sector 7), the lifter that lets one down, and its coming with a wave.
+- **The keep's strike.** Its five missiles climb at least 100 over its crown, take 2.2 s or more, and all come down together; one of them draws the whole salvo's blow (a great burst, earth, smoke). Damage as before.
+- **Near it, nothing of theirs on the ground goes for you** while it is at you: flak tanks, their other vehicles' guns, post guns, bunkers, and the crawler with its guard (within 400 of the walker). They fire at your fliers and army.
+- **Breaking off.** 900 from it for 10 s and it goes back to its work.
+- **A shaken army takes no place,** so the one that falls to you stays yours for those 10 s. Before, their vehicles standing by the mast took it back in 4.
+- **Not built:** your own walker (from sector 7, below), the lifter that lets one down, and its coming with a wave.
+
+**What it is worth** (`warform`, sector as said, 24 seeds, 300 s; vehicles lost, then battles that end with more places yours, then with fewer). The walker's settings were picked on these same seeds, so read it as a check of the build and not as an independent measure.
+
+| | no walker | left alone | down at 170 s |
+|---|---|---|---|
+| sector 5, you do nothing | 16.6 / 0 / 0 | 23.1 / 0 / 3 | 17.6 / 0 / 1 |
+| sector 8, you do nothing | 15.2 / 1 / 0 | 20.5 / 0 / 2 | 16.5 / 1 / 0 |
+| sector 5, two marked targets | 12.5 / 22 / 0 | 17.8 / 16 / 0 | 13.3 / 19 / 0 |
+| sector 8, two marked targets | 12.3 / 22 / 0 | 17.5 / 14 / 0 | 13.3 / 19 / 0 |
+
+Kept busy at sector 5, 12.5 vehicles are lost, as no new fliers of theirs come.
+
+**The hands** (`warwalkerhands`, seeds 1-24, wins of 24: weak / average / good; "battle": with the armies fighting round them; "alone": the walker on its own ground).
+
+| | siege gun | keep | gantry |
+|---|---|---|---|
+| sector 5, battle | 10 / 21 / 23 | 10 / 23 / 23 | 11 / 22 / 23 |
+| sector 5, alone | 13 / 19 / 17 | 12 / 20 / 24 | 11 / 21 / 24 |
+| sector 8, battle | SECTOR8 |
+| sector 8, alone | 10 / 17 / 17 | 5 / 20 / 22 | 12 / 19 / 22 |
+
+At sector 8 a weak hand wins far less often in the battle than alone. Nobody has to fight it: it may stay hard, given that the ground near it leaves them be and that they can break off (both above, both tested). SECTOR8NOTE
+
+**What your own walker needs** (a later step):
+- `warwalker.js` made for either army: it takes `armies[1]`, picks its marks from yours, and its strikes (`world.js` `walkerStrikes`) are fired as the enemy's. Each needs the side as given.
+- A way for it on your side: the road `battlefield.js` eases is theirs alone, from their end, and `walkerpath.js` must make one going up as well.
+- Their siege guns, fliers and walker shooting at its knees; with three gone it kneels and fires on; with its core gone your army gives up a place (`breaks`, the other way about).
+- It fires at nobody in the air, comes from sector 7 when you attack or both push, one battle in three, and breaks a stand every 20 seconds or so (section 6).
 
 ### PR 16, attacks on Cairn in waves and in three sizes (ground-waves)
 
