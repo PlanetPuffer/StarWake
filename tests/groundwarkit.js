@@ -6,10 +6,10 @@ import { DEFAULT_LOADOUT, mergeLoadout } from '../src/sim/loadout.js';
 import { THEIRS, YOURS } from '../src/sim/warair.js';
 import { PLACES_OF } from '../src/sim/vehicles.js';
 
-/** A pilot's fittings and ship with everything on it at `level`, the gun `primary` and the launcher `secondary`: `{ loadout, fleet }`, for `warSim`. */
+/** A pilot's fittings and ship with everything on it at `level`, the gun `primary` and the launchers `secondary` (one, or several by commas): `{ loadout, fleet }`, for `warSim`. */
 export const fitted = (level, { primary = 'pulse', secondary = 'seeker' } = {}) => ({
-  loadout: mergeLoadout({ primary: { id: primary, level }, secondaries: [{ id: secondary, level }], shield: { id: 'standard', level } }),
-  fleet: { wayfarer: { secondarySlots: 1, moduleSlots: 1, tracks: Object.fromEntries(trackIds('wayfarer').map((t) => [t, level])) } },
+  loadout: mergeLoadout({ primary: { id: primary, level }, secondaries: secondary.split(',').map((id) => ({ id, level })), secondarySlots: secondary.split(',').length, shield: { id: 'standard', level } }),
+  fleet: { wayfarer: { secondarySlots: secondary.split(',').length, moduleSlots: 1, tracks: Object.fromEntries(trackIds('wayfarer').map((t) => [t, level])) } },
 });
 /** The battle of `seed` at `sector`, `side` against the other navy, `role` as groundwar.js ROLES has them. */
 export const warSim = ({ seed = 5, sector = 5, side = 'compact', role = 'push', biome = 'desert', loadout, fleet = {} } = {}) => createSim({

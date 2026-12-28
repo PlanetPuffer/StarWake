@@ -30,7 +30,7 @@ const HEAVY = Object.freeze({ hull: 330, speed: 6, turns: Math.PI / 3, heavy: tr
  * `flies` at least and rises `lob` a second of it. A flak tank fires `burst` shells, `apart`, then rests. A rocket rack stands its slab up as steep as `loft` (radians) and sends its rockets as `salvo` says (rocketsalvo.js), one after another over `wide` units of
  * ground, `aside` at most to either side, then has nothing for `rest`; at a ship that has hit it and is within `air` of it, straight, in three lanes. A stalker fights as a tank does, and goes over the wall (stalkers.js).
  * All but that one are a mount on a hull: a tank's is plated thicker, a siege gun slows it. A shield, on the heavy one, holds a wall of light up before it (walls.js) with any foe on the ground within `wards` of it, or whoever of you has hit it within `turnsTo`, and
- * turns it to them; with nobody there for `folds` seconds it folds its arms. Great rockets are a salvo of two, as steep as `loft`, at whatever stands closest together from `least` to `reach` off; the second for whoever of you has done them `owes` of damage within `air`, flying `shot` fast and turning `turn` (radians a second); each does `damage` to all on the ground within `blast` and `flier` to
+ * turns it to them; with nobody there for `folds` seconds it folds its arms. (One that `watches`, a crawler's, has it up toward whoever flies nearest within that, unhit, and its wall `holds` so many times as much.) Great rockets are a salvo of two, as steep as `loft`, at whatever stands closest together from `least` to `reach` off; the second for whoever of you has done them `owes` of damage within `air`, flying `shot` fast and turning `turn` (radians a second); each does `damage` to all on the ground within `blast` and `flier` to
  * whoever flies, and is brought down by `skin`; on the rails the pair takes `rails.skin`, then takes all within `rails.blast` with it. An arc gun fills for `lit`, then strikes one within `reach`, who flies before who drives, and `jumps` more within `leap` of that for `share` of it; what strikes its back does `coils` times as much.
  */
 export const VEHICLES = Object.freeze({
@@ -140,7 +140,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     Object.assign(ship.ai, { hitBy: -1, out: 0, tuck: from ? 1 : 0, charge: 0, shots: 0 });
     const v = { ship, kind, st, swings: ATTACKERS[plan.design].swings, squad: n, lane, next: 1, job: jobOf(kind, n), counts: kind === 'stalker' ? COUNTS : 1, main: plan.pivots[0].guns.length, yaw, high: ship.flight.position.y - ground(a.x, a.z), look: rng.range(0, LOOK), wait: rng.range(0.5, 2), light: rng.range(0, 1), at: new Vector3(), near: null, rakes: 0, mark: null, late: 0, lights: false, glance: 0, skew: 0, barred: 0, gap: 0, stood: 0, aim: null, turned: null, until: 0, lit: 0, shots: 0, i, waits: false, stands: false, found: { e: null, kind: null }, slope: leans ? { up: new Vector3(0, 1, 0), to: new Vector3(0, 1, 0), wait: 0 } : null, from, exits, up: a.up ?? 0, tip: 0 };
     if (kind === 'rack') Object.assign(v, { salvo: salvoState(v.wait), over: new Vector3(), foe: null, struck: null, since: 0 }); // `foe`: whom its salvo is for, or null for the ground at `over`; `struck`: who hit it last, till `since`
-    if (kind === 'shield') Object.assign(v, { wall: arms.wall(ship, size), faces: null, struck: null, since: 0, idle: Infinity }); // `faces`: the yaw it turns to; `struck`: who of you hit it last, till `since`; `idle`: s with nobody to face
+    if (kind === 'shield') Object.assign(v, { wall: arms.wall(ship, size, v.st.holds), faces: null, struck: null, since: 0, idle: Infinity }); // `faces`: the yaw it turns to; `struck`: who of you hit it last, till `since`; `idle`: s with nobody to face
     if (kind === 'greatrockets') { // `over`: where the next is to come down; `crowd`: whom it would fire at now, loaded, for which its squad may open an exchange; `spot`: where the first was sent; `owed`: what whoever of you has done to it since it last answered; `skin`: what its rockets still take on their rails; `down`: who brought it down
       Object.assign(v, { salvo: salvoState(v.wait), over: new Vector3(), spot: new Vector3(), crowd: null, owed: 0, skin: 0, down: { by: null, source: -1 } });
       ship.ai.loaded = v.main;
@@ -507,9 +507,9 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     v.look -= dt;
     if (v.look <= 0) {
       v.look += LOOK;
-      const foe = sim.time < v.since && sees(v.struck, p, st.turnsTo) ? v.struck : nearestMark(v, st.wards);
+      const foe = sim.time < v.since && sees(v.struck, p, st.turnsTo) ? v.struck : nearestMark(v, st.wards) ?? (st.watches ? overhead(v, 1, st.watches) : null);
       v.faces = foe ? Math.atan2(p.x - foe.flight.position.x, p.z - foe.flight.position.z) : null;
-      v.stands = foe !== null && foe === v.struck; // (it stops to turn to you)
+      v.stands = foe !== null && !foe.grounded; // (it stops to turn to you)
     }
     if (v.stands) turn(v, wrap(v.faces - v.yaw), dt);
     v.idle = v.faces === null ? v.idle + dt : 0;

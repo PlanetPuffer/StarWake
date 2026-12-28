@@ -5556,7 +5556,7 @@ export const SCENARIOS = {
         at(1, 30, 130, 60, salvo), FRAMES(26), { shot: '3-flares', say: 'Three missiles on their way: its flares' },
         at(1, 30, 110, 60, breaks('flares', 'quick', 'flak')), FRAMES(24), { shot: '4-parts', say: 'A rack, a quick gun and its flak shot off' }, FRAMES(150), at(1, 30, 110, 60), { shot: '5-parts-gone', say: 'Without them' },
         at(1, 150, 120, 90, 'c.ship.dmg.hull = c.ship.dmg.hullMax * 0.49'), FRAMES(70), { shot: '6-smoke', say: 'At half its hull: smoke' },
-        at(1, 120, 120, 80, "c.ship.dmg.hull = 0.01; sim.projectiles.spawn({ pos: q.clone().add(new V(0, 90, 0)), vel: new V(0, -300, 0), damage: 5, owner: 'player', life: 1, radius: 1 })"), FRAMES(40), { shot: '7-end', say: 'Its end' }, FRAMES(240), { shot: '8-after', say: 'Four seconds later' },
+        at(1, 120, 120, 80, "c.ship.dmg.hull = 0.01; sim.projectiles.spawn({ pos: q.clone().add(new V(0, 90, 0)), vel: new V(0, -300, 0), damage: 5, owner: 'player', life: 1, radius: 1 })"), FRAMES(40), { shot: '7-end', say: 'Its end' }, FRAMES(240), at(1, 120, 120, 80), { shot: '8-after', say: 'Four seconds later' },
         at(0, 210, 120, 150), { shot: '9-yours-from-150', say: 'Yours and its guard, from 150 up' }, at(0, 90, 60, 40), { shot: '10-yours-close', say: 'Close' },
       ];
     },

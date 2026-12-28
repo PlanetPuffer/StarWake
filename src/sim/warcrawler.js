@@ -9,7 +9,7 @@ import { hullPoint } from './boss.js';
 import { createFlares } from './capitalflares.js';
 import { gunPoint, pivotPoint, turnPivot } from './pivots.js';
 import { hostile } from './sides.js';
-import { inSmoke, openCloud } from './smoke.js';
+import { openCloud } from './smoke.js';
 import { createVehicles, leftOf } from './vehicles.js';
 
 /**
@@ -20,13 +20,17 @@ export const CRAWLER = Object.freeze({ from: 8, hull: 1200, speed: 6, turns: 0.3
 /** Its flares: six as soon as `from` missiles are on their way to it and one is near (capitalflares.js FLARE_NEAR), then none for `gap` s; it never runs out. */
 export const CRAWLER_FLARES = Object.freeze({ throws: Infinity, from: 2, gap: 12 });
 /** A quick gun: a missile within `missiles` of it, one each `every` s (`skin` off one that takes more than a shot); with none, a few shots at a ship within `reach`, and a rest. */
-export const QUICK = Object.freeze({ missiles: 120, every: 0.6, skin: 25, reach: 200, shots: 6, apart: 0.12, rest: 1.2, damage: 4, shot: 260, spread: 1.6 });
+export const QUICK = Object.freeze({ missiles: 120, every: 0.6, skin: 25, reach: 200, shots: 6, apart: 0.12, rest: 3, damage: 4, shot: 260, spread: 1.6 });
 /** Its flak fires as a flak tank does; where it has two guns, each half as often. */
 const TWO = Object.freeze({ burst: 3, rest: [3.5, 4.9] });
 /** Its guard, `[kind, ahead, toward the lanes]` from its middle: none farther than 90. */
 export const GUARD = Object.freeze([['shield', 68, 8], ['flaktank', 6, 66], ['tank', 52, 60], ['tank', -46, 62]]);
 
+/** …and what the shield of that guard does besides: its wall is up toward whoever flies nearest within `watches` before anything has hit it, and `holds` so many times what another's does. */
+const WARD = Object.freeze({ watches: 700, holds: 2.5 });
+
 const LOOK = 0.25, ON = 0.14;    // s between a quick gun's looks for a mark, and how near it must point (radians)
+const PUFFS = 0.45, TEARS = 0.35; // its smoke is two clouds in one, so far before and behind its middle (of its radius); s between two parts that come away
 const EVEN = 70;                 // the ground so far round its place is looked at
 const SAYS = Object.freeze([[0.5, "The crawler's taking hits. We could use you back there."], [0.25, "The crawler won't last much longer. We could use you back there."]]);
 const LOST = Object.freeze({ yours: "We've lost the crawler. Two of our squads aren't coming.", theirs: "That's their crawler gone. Two of their squads aren't coming." });
@@ -61,15 +65,16 @@ export function createWarCrawlers(world, { armies, field, ground, call, rng }) {
       const [ahead, across] = spots[i], points = [CRAWLER.drives, 0].map((back) => { const u = site.u + a.way * (ahead - back), v = site.v + across; return { x: field.at.x(u, v), z: field.at.z(u, v), u, v }; }), left = leftOf(points);
       return { way, points, breach: 1, hold: 1, left, rank: left };
     };
-    const ways = [{ from: 'end', points: null, breach: 0 }], weapons = ground.weapons(a), c = { a, site, ship: null, v: null, parts: [], quick: [], flares: null, guard: null, foe: null, cloud: null, calls: 0, said: 0, down: false };
+    const ways = [{ from: 'end', points: null, breach: 0 }], weapons = ground.weapons(a), c = { a, site, ship: null, v: null, parts: [], quick: [], flares: null, guard: null, foe: null, cloud: null, tears: 0, calls: 0, said: 0, down: false };
     const driven = createVehicles({ sim, emit, spent: world.spent, drawn: (kind) => world.drawn(a.side, kind), vehicle: (...of) => world.vehicle(a.side, ...of), arms: world.arms, clear: world.clear }, {
       ground: {
         ways, lane: (w, kind, i) => lane(i, ways[0]), closes: () => null, route: () => null, tall: () => false, marks: [], jobOf: () => [], atGoal: [], reached() {},
-        prey: a.prey, also: ground.also(a), pace: () => 1, weapons: { ...weapons, crawler: { ...weapons.flaktank, hull: CRAWLER.hull, speed: CRAWLER.speed, turns: CRAWLER.turns, leans: CRAWLER.leans } }, bears: () => false, aimUp: ground.aimUp, leans: true, size: ground.size, beside: ground.beside, foeBy,
+        prey: a.prey, also: ground.also(a), pace: () => 1, weapons: { ...weapons, shield: { ...weapons.shield, ...WARD }, crawler: { ...weapons.flaktank, hull: CRAWLER.hull, speed: CRAWLER.speed, turns: CRAWLER.turns, leans: CRAWLER.leans } }, bears: () => false, aimUp: ground.aimUp, leans: true, size: ground.size, beside: ground.beside, foeBy,
       }, rng: rng.fork(a.side), squad: () => kinds,
     });
     const [v, ...guard] = driven.place(0, () => 0), { ship } = v, look = ATTACKERS[ship.plan.design], s = ship.plan.radius / look.reach, two = look.turrets.filter((t) => t.of.startsWith('flak')).length > 1;
     ship.crew = [];
+    ship.lasting = true; // (its wreck lies there to the end)
     ship.ai.gone = []; // the parts of it that are shot off, by their names in its drawing
     for (const p of look.parts) {
       const at = (q) => [q[0] * s, (q[1] - look.foot) * s, q[2] * s], part = world.addPart(ship, p.kind === 'flares' ? 'crawlerrack' : 'crawlergun', { at: at(p.at), normal: p.side ? [p.side, 0, 0] : [0, 1, 0], hull: p.hull, radius: p.radius * s });
@@ -115,10 +120,11 @@ export function createWarCrawlers(world, { armies, field, ground, call, rng }) {
   function hides(c) {
     const { ship } = c, p = ship.flight.position;
     if (!c.cloud && ship.dmg.hull <= ship.dmg.hullMax * CRAWLER.smokes) {
-      c.cloud = openCloud(sim.smoke, p, 'crawler');
+      const along = _way.set(0, 0, -1).applyQuaternion(ship.flight.quaternion).multiplyScalar(PUFFS * ship.radius);
+      for (const k of [1, -1]) c.cloud = openCloud(sim.smoke, _at.copy(p).addScaledVector(along, k), 'crawler'); // (one is no longer than half of it)
       sim.ordnance.forEachActive((o) => { if (against(c, o) && isAt(c, o)) [o.target, o.targetId] = [null, -1]; });
     }
-    const dark = Boolean(c.cloud) && inSmoke(sim.smoke, p), hidden = dark && !sim.player.smoked;
+    const dark = c.cloud?.left > 0, hidden = dark && !sim.player.smoked;
     if (c.v.blind === dark && ship.hidden === hidden) return;
     c.v.blind = dark;
     ship.hidden = hidden;
@@ -185,9 +191,11 @@ export function createWarCrawlers(world, { armies, field, ground, call, rng }) {
         c.driven.step(dt);
         c.flares.step(dt);
         if (c.ship.crew.length && c.ship.crew.every((g) => !g.alive)) c.ship.crew.length = 0;
-        for (const p of c.parts) if (!p.alive && !c.ship.ai.gone.includes(p.of)) {
+        c.tears -= dt;
+        for (const p of c.parts) if (c.tears <= 0 && !p.alive && !c.ship.ai.gone.includes(p.of)) { // (one after another: together their blasts hid the fight)
+          c.tears = TEARS;
           c.ship.ai.gone.push(p.of);
-          if (c.ship.alive) emit({ type: 'crawlerTorn', id: c.ship.id, part: p.of, takes: [p.of], from: p.mount.offset.clone(), pos: p.flight.position.clone(), blows: [p.flight.position.clone()], size: 0.4 * p.radius });
+          if (c.ship.alive) emit({ type: 'crawlerTorn', id: c.ship.id, part: p.of, takes: [p.of], from: p.mount.offset.clone(), pos: p.flight.position.clone(), blows: [p.flight.position.clone()], size: 0.16 * p.radius });
         }
         if (c.ship.alive) {
           if (!(c.ship.stun > 0)) for (const g of c.quick) if (g.part.alive) quick(c, g, dt);

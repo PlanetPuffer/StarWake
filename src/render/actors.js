@@ -822,6 +822,7 @@ export function* buildActors(sim, root, shade = null) {
           break;
         }
         const dying = entry?.ship, host = dying?.mount?.host;
+        if (dying && CRAWLER_PARTS.has(dying.role)) break; // its own blast is `crawlerTorn`'s, or its crawler's
         if (entry?.whole && host && !host.alive) break; // it goes with its ship, whose own blasts these are
         if (dying?.role === 'greatgate') { // it breaks open and stands: no fireball to hide that
           gate.end(dying);

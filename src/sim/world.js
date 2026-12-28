@@ -2594,8 +2594,8 @@ export function createSim({
         if (!battle) emit({ type: 'flakMark', id: ship.id, pos: at.clone(), radius: st.blast, life: flies });
       },
       /** The wall of light of shield vehicle `ship`, `size` times Cairn's: folded away as yet (see walls.js). */
-      wall(ship, size) {
-        const wall = createWall(ship.id, !against(ship.side), size, sim.difficulty.hull);
+      wall(ship, size, holds = 1) {
+        const wall = createWall(ship.id, !against(ship.side), size, sim.difficulty.hull * holds);
         sim.walls.push(wall);
         return wall;
       },
@@ -5822,7 +5822,7 @@ export function createSim({
     }
     crowdWrecks();
     if (keep.length) rebuildObstacleGrid();
-    return { quaternion: f.quaternion.clone(), velocity, cells, stays, lies, ...(falls && { falls }) };
+    return { quaternion: f.quaternion.clone(), velocity, cells, stays, lies, ...(falls && { falls }), ...(ship.lasting && { lasting: true }) };
   }
 
   /** Past MAX_WRECK_HULKS hulks the oldest go. */

@@ -5,6 +5,8 @@ import { Vector3 } from 'three';
 import { CRAWLER, GUARD, QUICK } from '../src/sim/warcrawler.js';
 import { FLARES } from '../src/sim/capitalflares.js';
 import { FIRE } from '../src/sim/groundwar.js';
+import { inSmoke } from '../src/sim/smoke.js';
+import { WALL } from '../src/sim/walls.js';
 import { DT, controls } from './simkit.js';
 import { warSim } from './groundwarkit.js';
 
@@ -97,7 +99,8 @@ test('at half its hull it stands in smoke, once, and what was after it has lost 
   sim.ordnance.forEachActive((o) => { if (o.target === c.ship) after++; });
   assert.equal(after, 0);
   assert.ok(c.ship.hidden && c.v.blind);
-  assert.equal(sim.smoke.clouds.length, 1);
+  assert.equal(sim.smoke.clouds.length, 2, 'one before its middle and one behind it');
+  for (const end of [-0.8, 0.8]) assert.ok(inSmoke(sim.smoke, new Vector3(0, 0, end * c.ship.radius).applyQuaternion(c.ship.flight.quaternion).add(c.ship.flight.position)), 'to its ends');
   run(sim, 10, away);
   assert.ok(!c.ship.hidden && !c.v.blind);
   assert.equal(sim.smoke.clouds.length, 0);
@@ -130,4 +133,32 @@ test('the shield of its guard turns to whoever hits it, and the next lot of its 
 test('their fire does the whole of its damage to your crawler and its parts, and the usual share to the rest of what is yours', () => {
   const { sim, yours, theirs } = battle(), { groundFight: war } = sim, by = theirs.guard[0].ship.id;
   assert.deepEqual([yours.ship, yours.parts[0], yours.guard[1].ship].map((e) => war.takes(e, by)), [1, 1, FIRE.theirs]);
+});
+
+test('its shield has its wall up toward whoever comes, before anything has hit it, and that wall holds more than another', () => {
+  const { sim, theirs: c } = battle(), g = c.guard.find((q) => q.wall), ahead = new Vector3(0, 60, -500).applyQuaternion(c.ship.flight.quaternion).add(c.ship.flight.position);
+  assert.equal(g.wall.up, false, 'folded with nobody near');
+  run(sim, 6, () => { sim.player.flight.position.copy(ahead); sim.player.flight.velocity.set(0, 0, 0); });
+  assert.ok(g.wall.up);
+  assert.ok(g.wall.breakAt > 2 * WALL.breaks * sim.difficulty.hull);
+  const p = g.ship.flight.position, want = Math.atan2(p.x - ahead.x, p.z - ahead.z);
+  assert.ok(Math.abs(Math.atan2(Math.sin(want - g.yaw), Math.cos(want - g.yaw))) < 0.1);
+  assert.equal(c.ship.dmg.hull, c.ship.dmg.hullMax);
+});
+
+test('parts shot off together come away one after another, and its wreck lies there to the end', () => {
+  const { sim, theirs: c, away } = battle();
+  for (const p of c.parts) {
+    p.dmg.hull = 0.01;
+    sim.projectiles.spawn({ pos: p.flight.position.clone().add(new Vector3(0, 40, 0)), vel: new Vector3(0, -300, 0), damage: 5, owner: 'player', life: 1, radius: 1 });
+  }
+  const steps = [];
+  run(sim, 4, () => { away(); steps.push(c.ship.ai.gone.length); });
+  assert.ok(c.parts.filter((p) => !p.alive).length >= 3);
+  assert.equal(c.ship.ai.gone.length, c.parts.filter((p) => !p.alive).length);
+  assert.ok(steps.every((n, i) => i < 10 || n - steps[i - 10] <= 1), 'never two in a sixth of a second');
+  c.ship.dmg.hull = 0.01;
+  sim.projectiles.spawn({ pos: c.ship.flight.position.clone().add(new Vector3(0, 90, 0)), vel: new Vector3(0, -300, 0), damage: 5, owner: 'player', life: 1, radius: 1 });
+  const end = run(sim, 0.6, away).find((e) => e.type === 'explode' && e.id === c.ship.id);
+  assert.equal(end.wreck.lasting, true);
 });

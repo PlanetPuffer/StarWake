@@ -12,7 +12,7 @@ import { bakeStormNoise, stormNoise } from './storm.js';
 import { sunDirection } from './surface.js';
 import { glowTexture } from './textures.js';
 
-const CLOUDS = 2, ON_GROUND = 1; // drawn at once: one sent for you and one for your wing (see sim/smoke.js send), in a ground fight one of its own
+const CLOUDS = 2, ON_GROUND = 4; // drawn at once: one sent for you and one for your wing (see sim/smoke.js send), in a ground fight one of its own, or two for each command crawler
 const BOMBS = 4;
 const SPARKS = 4;       // …and the places marked for them
 const CLEAR = 45;
