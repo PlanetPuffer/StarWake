@@ -34,6 +34,7 @@ import { RECORDINGS, headOf } from '../sim/voyagewords.js';
 import { ENVIRONMENT_NAMES } from '../gen/scene.js';
 import { GAS } from '../gen/terrain.js';
 import { thingName as nameOfThing } from './basemodel.js';
+import { PORT_PAYS } from '../sim/base.js';
 import { SIDE_MARKS } from './sidemarks.js';
 import { scoreText, signedText } from './figures.js';
 
@@ -82,7 +83,7 @@ const swarmSays = (what, sim, tone = 'plain') => ({ news: news(tone, SWARM_SAYS[
 
 /** What of your base has broken, by name, or counted past two. */
 const thingName = ({ at, thing }) => (thing === 'wall' ? `WALL ${at.slice(4)}` : nameOfThing(thing).toUpperCase());
-const brokenAt = (all) => (all.length > 2 ? `${all.length} THINGS BROKEN` : `${all.map(thingName).join(', ')} BROKEN`);
+const brokenAt = (all) => (all.length === 1 && all[0].at === 'port' ? `PORT HIT · PAYS ${PORT_PAYS[all[0].level - 1]} TILL FIXED` : all.length > 2 ? `${all.length} THINGS BROKEN` : `${all.map(thingName).join(', ')} BROKEN`);
 
 /** `seconds` as the HUD's clock, rounded up: '2:30', '0:07'. */
 export const clock = (seconds) => {

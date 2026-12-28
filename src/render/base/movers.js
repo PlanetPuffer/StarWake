@@ -57,7 +57,8 @@ export function createMovers() {
     shape(name, draw) {
       if (shapes.has(name)) return;
       const s = createSoup(), limbs = [], lamps = [];
-      draw({ s, glow: s, vines: s, limb(k, high, fn) { const from = s.parts.kinds.length; fn(); limbs.push([from, s.parts.kinds.length, k, high]); }, lamp: (at, size, tone, blink = 0) => lamps.push([...s.at(at), size, tone, blink]) });
+      const lit = { ...s, stand: (_at, _yaw, fn) => fn(), turned: (_map, fn) => fn() }; // (the one soup under its other names: `within` turns it once, not three times)
+      draw({ s, glow: lit, vines: lit, limb(k, high, fn) { const from = s.parts.kinds.length; fn(); limbs.push([from, s.parts.kinds.length, k, high]); }, lamp: (at, size, tone, blink = 0) => lamps.push([...s.at(at), size, tone, blink]) });
       const swing = new Float32Array(s.parts.kinds.length);
       for (const [a, b, k, high] of limbs) for (let i = a; i < b; i++) swing[i] = k * Math.max(0, 1 - s.pos[i * 3 + 1] / high);
       shapes.set(name, { soup: s, swing, lamps, geometry: null });

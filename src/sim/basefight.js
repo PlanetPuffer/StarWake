@@ -37,10 +37,10 @@ const FIRST = 20, FLIERS_FIRST = 3; // s: the first dropship after you arrive; t
 /**
  * With each wave so many raids are sent at the base itself, before the fliers that come for you: how many `groups` at sector
  * `s`, of which kinds, and what each group goes for, in turn. They drop a `load` of shells on it, shared over all of them, from within the `bomb`'s
- * `reach`: a shot brings one down, as a siege gun's. Then they fight as the others do; one that you hit turns on you a while (see ai.js).
+ * `reach`: a shot brings one down, as a siege gun's. With a trade port that has a level to lose, so many of them (`port`, a share) go for that first. Then they fight as the others do; one that you hit turns on you a while (see ai.js).
  */
 export const RAIDS = Object.freeze({
-  groups: (s) => (s < 7 ? 1 : 2), roles: ['dart', 'strafer', 'frigate', 'gunboat'], jobs: ['tower', 'gun', 'building', 'tower'], load: (s) => Math.max(12, s),
+  groups: (s) => (s < 7 ? 1 : 2), roles: ['dart', 'strafer', 'frigate', 'gunboat'], jobs: ['tower', 'gun', 'building', 'tower'], load: (s) => Math.max(12, s), port: 0.25,
   bomb: { reach: 300, every: 4, damage: 60, blast: 20, flies: 2.2, lob: 8 },
 });
 const COVER = 380;                     // units: your guns this near a landing ground count as in reach of it, so that a wave's later dropships come where few are
@@ -78,6 +78,7 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
   let gap = FLIERS_FIRST, next = null, over = null, falling = 0, told = 0, warned = 0, called = false;
   const raids = mix.filter(([role]) => RAIDS.roles.includes(role)), light = raids.reduce((n, [, p]) => n + p, 0), raidMix = raids.map(([role, p]) => [role, p / light]);
   let sent = 0, due = RAIDS.groups(sector), laid = false;
+  const atPort = rng.fork('raids at the port'); // its own stream: the fight is the same without a port
   const stalkers = as.light ? new Set() : stalkersAmong(createRng(seed).fork('stalkers'), sector, total);
   const driven = createVehicles({ sim, emit, spent: world.spent, drawn: world.drawn, vehicle: world.vehicle, arms: world.arms, clear: world.open }, { ground: baseGround(sim, guns), rng, stalkers, squad: as.light ? () => LIGHT : squadOf }), vehicles = driven.list;
 
@@ -151,14 +152,17 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
     if (came.length === 0) return; // no clear spot this step
     fliers.push(...came);
     next = null;
-    if (raids) came.forEach((e, i) => { e.raid = { job: sent, wait: 0, left: Math.floor((RAIDS.load(sector) / RAIDS.groups(sector) + i) / came.length) }; }); // each its part, whole shells
+    const port = raids && atPort.chance(RAIDS.port);
+    if (raids) came.forEach((e, i) => { e.raid = { job: sent, port, wait: 0, left: Math.floor((RAIDS.load(sector) / RAIDS.groups(sector) + i) / came.length) }; }); // each its part, whole shells
     if (raids) [sent, due] = [sent + 1, due - 1];
     gap = raids && due > 0 ? 0 : rng.range(...as.fliers);
   }
-  /** What raider `e` goes for: the nearest thing of its job that stands, or of the next. */
+  /** What raider `e` goes for: the port if its group was sent at that and its top level stands; else the nearest thing of its job that stands, or of the next, the port among the buildings. */
   function aimRaid(e) {
+    const port = e.raid.port && sim.standing.find((s) => s.alive && s.stand.kind === 'port');
+    if (port) return port;
     for (let i = 0; i < RAIDS.jobs.length; i++) {
-      const job = RAIDS.jobs[(e.raid.job + i) % RAIDS.jobs.length], all = job === 'gun' ? guns.guns.map((g) => g.ship) : sim.standing.filter((s) => s.stand.kind === job);
+      const job = RAIDS.jobs[(e.raid.job + i) % RAIDS.jobs.length], all = job === 'gun' ? guns.guns.map((g) => g.ship) : sim.standing.filter((s) => s.stand.kind === job || (job === 'building' && s.stand.kind === 'port'));
       let best = null, least = Infinity;
       for (const t of all) {
         const d = t.flight.position.distanceTo(e.flight.position);
@@ -198,7 +202,7 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
       if (left && !ship.toldLeft) emit({ type: 'towerLeft', id: ship.id, what: list === landings ? 'dropship' : ship.ai.walker ? 'stalker' : 'tank' });
       ship.toldLeft = left;
     }
-    for (; told < broken.length; told++) if (broken[told] !== 'tower') emit({ type: 'baseBroken', at: broken[told], thing: thingAt(base, broken[told]).id ?? 'wall' });
+    for (; told < broken.length; told++) if (broken[told] !== 'tower') emit({ type: 'baseBroken', at: broken[told], thing: thingAt(base, broken[told]).id ?? 'wall', level: thingAt(base, broken[told]).level });
     if (over || warned >= WARNED.length || towerShare() > WARNED[warned]) return;
     while (warned < WARNED.length && towerShare() <= WARNED[warned]) warned++;
     emit({ type: 'towerWarn', share: WARNED[warned - 1] });

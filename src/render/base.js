@@ -10,6 +10,7 @@
 //   store  [{ id: 'flak', level: 1 }, …]   its defences that do not stand: the town grows by them too
 //   ships  [{ ship: 'gunship', level: 2, look: 4, i: 1, berth: 0, broken, mending }, …]   its own ships that have a berth (gen/baseberths.js), `i` their place in the line, `look` what they are drawn by
 //   dark   the share of the windows gone dark, 0 to 1
+//   port   { level, broken, mending }   the trade port on the cliff, or null
 //   shields  whether its domes are up
 import * as THREE from 'three';
 import { createRng } from '../core/rng.js';
@@ -69,7 +70,7 @@ function glowTexture() {
 /**
  * The base, made for good, in steps (a generator, for the page to go on between them): `object` and `fog` for the view's scene,
  * `view` its still camera ({ eye, look, fov }). `show(state)` draws it as `state` has it, `showing(state)` the same in steps (the next
- * one, `finish()` or `rest()` runs to its end what is left of them);
+ * one, `finish()` or `rest()` runs what is left of them till all stands); what moves over it comes last: `showing(state)` once more goes on with that, as does each frame drawn;
  * `update(time, camera, quality)` each frame, in the light of `clock`'s `hour`; `solids()` makes, in steps, what a ship must keep clear of as it stands; `rest()`
  * frees all it holds on the GPU, to be drawn there again by the next `show`.
  */
@@ -152,8 +153,11 @@ export function* buildBase(gfx, clock) {
   const skin = skinMaterial(noise.map.texture);
   let parked = null, stood = null, shown = null, awake = false, rested = false, painting = false, heartLight = null, burnt = null; // burnt: where fire has been, as last drawn
 
-  let kept = null, bared = false, flown = false; // kept: where shuttles come down. bared: without the lift and the waterfall's spout, as on Low; `flown` over, it stays as it began, so that what is seen is what is solid
-  const upNow = () => [...pieces].flatMap(([name, p]) => (name === 'cliff' && bared ? [] : [p]));
+  let kept = null, bared = false, flown = false; // kept: where shuttles come down. bared: nothing moves, as on Low, and the lift and the waterfall's spout are gone but for a fight, where they are solid; `flown` over, it stays as it began, so that what is seen is what is solid
+  /** Whether piece `name` is there: the lift and the spout, and the port's cranes, which swing where things move (life.js). */
+  const isUp = (name) => (name === 'cliff' ? !bared || Boolean(shown?.fight) : name === 'cranes' ? bared || Boolean(shown?.fight) : true);
+  const HUNG = ['port', 'cranes']; // what reaches down the cliff, under the plateau's own grid (basesolids.js)
+  const upNow = (hung) => [...pieces].flatMap(([name, p]) => (isUp(name) && HUNG.includes(name) === hung ? [p.points] : []));
 
   const clear = (o) => o.traverse((m) => { if (m.userData.dispose) m.userData.dispose(); m.geometry?.dispose(); m.material?.dispose(); });
   const halo = (at, R) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: light, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); s.position.set(...at); s.scale.setScalar(R * 5.4); return s; };
@@ -164,11 +168,10 @@ export function* buildBase(gfx, clock) {
     for (const [name, part] of parts) {
       const key = JSON.stringify(part), had = pieces.get(name);
       if (had?.key === key) continue;
-      for (const m of had?.meshes ?? []) { object.remove(m); m.geometry.dispose(); }
       const site = drawPiece(name, part, bare);
       site.s.join(site.vines);
       site.s.join(site.glow);
-      changed.push([name, site.s]);
+      changed.push([name, site.s, had?.meshes ?? []]);
       pieces.set(name, { key, site: { ...site, s: null, glow: null, vines: null }, points: Float32Array.from(site.s.pos), meshes: [] });
       sinkRim(site);
       yield;
@@ -178,17 +181,19 @@ export function* buildBase(gfx, clock) {
     for (const { points } of pieces.values()) shade.add(points);
     yield;
     const sites = [...pieces.values()].map((p) => p.site), all = (what) => sites.flatMap((s) => s[what]);
-    for (const [name, soup] of changed) {
-      const p = pieces.get(name), soups = name === 'town' || name === 'yard' || name === 'fill' ? soup.quarters() : [soup]; // round the tower, only the side you face is drawn
+    for (const [name, soup, old] of changed) {
+      const p = pieces.get(name), made = [], soups = name === 'town' || name === 'yard' || name === 'fill' ? soup.quarters() : [soup]; // round the tower, only the side you face is drawn
       for (const part of soups) {
         if (part.pos.length === 0) continue;
-        const m = new THREE.Mesh(part.finish(0.5, shade.open), skin);
+        const m = new THREE.Mesh(yield* part.finishing(0.5, shade.open), skin);
         m.castShadow = m.receiveShadow = true;
         m.geometry.computeBoundingSphere();
-        p.meshes.push(m);
-        object.add(m);
+        made.push(m);
         yield;
       }
+      for (const m of old) { object.remove(m); m.geometry.dispose(); } // the old goes as the new comes: a fight draws between two steps
+      if (made.length) object.add(...made);
+      p.meshes = made;
     }
     const burns = all('burns'), sooty = JSON.stringify(burns);
     for (const [name, p] of pieces) if (sooty !== burnt || changed.some(([n]) => n === name)) for (const m of p.meshes) burn(m.geometry, burns);
@@ -200,7 +205,7 @@ export function* buildBase(gfx, clock) {
     plants.terraces(shade.top, kept);
     picture.heights.needsUpdate = true;
     yield;
-    yield* life.showing(state, all('lamps'), shade.top, gfx.quality);
+    life.show(state, all('lamps'), shade.top);
     yield;
     // What stands on it that is the game's own: defences, smoke, light and domes; and the ships at their berths.
     clear(works);
@@ -238,10 +243,10 @@ export function* buildBase(gfx, clock) {
     renderer.shadowMap.needsUpdate = true;
   });
 
-  let under = null; // the steps of the last `showing`, which may not have been run to their end
-  /** What is under way, finished now: half drawn, a piece has lost its old triangles and not yet its new. */
-  const finish = () => { if (under) inOneGo(under); };
-  function* stand(state) {
+  let under = null; // the last `showing`, which may not have been run to its end: { steps, state, stands: whether all stands there and only what moves over it is still to be laid }
+  /** What is under way, finished now. What moves is laid as frames go by (life.js). */
+  const finish = () => { while (under && !under.stands) if (under.steps.next().done) under = null; };
+  function* stand(state, me) {
     const { renderer } = gfx, fresh = JSON.stringify(state) !== JSON.stringify(shown);
     if (fresh) yield* build(state);
     if (rested) for (const d of bakes) { d(renderer); yield; }
@@ -255,12 +260,17 @@ export function* buildBase(gfx, clock) {
     awake = true;
     rested = false;
     shown = state;
+    me.stands = true;
+    yield;
+    yield* life.laying(gfx.quality);
   }
 
   return {
     object, view: STRIP_VIEW, // another of its views may be set here (base/showing.js)
     get fog() { return air.fog; },
     get state() { return shown; },
+    /** Whether it is drawn, or at rest. */
+    get awake() { return awake; },
     /** Whether all the land in reach of the camera last given to `update` is there: it is made a little each frame. */
     get whole() { return world.whole; },
     /** All the land in reach of a camera at `eye` made at once, for a view drawn once and left. */
@@ -282,25 +292,28 @@ export function* buildBase(gfx, clock) {
       parked.only(stood = stands);
       cast = true;
     },
-    show(state) { inOneGo(this.showing(state)); },
+    show(state) { this.showing(state); finish(); },
     showing(state) {
-      finish();
       flown = false;
-      under = stand(state);
-      return under;
+      if (under?.stands && under.state === state) return under.steps;
+      finish();
+      under?.steps.return(); // what it was still laying is out of date
+      under = { state, stands: false };
+      under.steps = stand(state, under);
+      return under.steps;
     },
     finish,
     solids() {
       finish(); // what is solid is what was bought, though it was still being stood
       bared = gfx.quality === 'low';
       flown = true;
-      return buildSolids(terrain, upNow().map((p) => p.points), [...pieces.values()].flatMap(({ site }) => site.guns.map(({ x, y, z }) => [x, y, z, 5])).concat(berthsIn(shown).map(({ berth: { at: [x, y, z] } }) => [x, y - 1, z, 4])));
+      return buildSolids(terrain, upNow(false), [...pieces.values()].flatMap(({ site }) => site.guns.map(({ x, y, z }) => [x, y, z, 5])).concat(berthsIn(shown).map(({ berth: { at: [x, y, z] } }) => [x, y - 1, z, 4])), upNow(true));
     },
     update(time, camera, quality) {
       sky.mesh.position.copy(camera.position);
       for (const { meshes } of pieces.values()) for (const m of meshes) m.renderOrder = order(m, camera);
       if (!flown) bared = quality === 'low';
-      for (const m of pieces.get('cliff')?.meshes ?? []) if (m.visible === bared) { m.visible = !m.visible; cast = true; }
+      for (const name of ['cliff', 'cranes']) for (const m of pieces.get(name)?.meshes ?? []) if (m.visible !== isUp(name)) { m.visible = !m.visible; cast = true; }
       top.renderOrder = HIDES;
       plants.update(camera.position, quality);
       relight();
@@ -314,6 +327,7 @@ export function* buildBase(gfx, clock) {
     get cloud() { return cloud; },
     rest() {
       finish();
+      under = null;
       if (!awake) return;
       awake = false;
       rested = true;
