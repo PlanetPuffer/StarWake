@@ -2,7 +2,7 @@
 // flies straight on; far, who hangs far off) wins, how long it lasts, what is left of its hull, how large it is on the screen and how much of the time, how often and why it boosts, what it answers with, and what each
 // of its guns takes from you a second it is on. `--each ships`, `guns` or `seconds`: that for each of those (`--only a,b`: for these of them; `--from` the first seed). `--saves`: the share of a pilot's harm its answers save it, `--time` seconds
 // flown with them and without, you unable to die. `--with primary=rail,secondary=lance,ship=mattock`: that on you in every one of them. By attack: what each takes a fight,
-// what struck last, and what it did to you in the ten seconds before you fell. tests/starwakefight.test.js holds the terms. Six to 24 fights say little: 60 a cell, on GitHub:
+// and what struck last; and what your gun does. tests/starwakefight.test.js holds the terms. Six to 24 fights say little: 60 a cell, on GitHub:
 //
 //   npm run remote -- starwakefight --branch b -- --hands good --each guns --seeds 60 -- --hands good --each ships --seeds 60
 //   node tests/tools/starwakefight.mjs [--hands weak,average,good] [--each ships|guns|seconds [--only a,b]] [--with ...] [--from 1] [--level 1-5] [--seeds N] [--saves] [--time 120]

@@ -44,7 +44,8 @@ export function createStarwakeLights(sim, group) {
     update(dt) {
       const { great, ending } = sim.starwake;
       let any = false;
-      great.lights.forEach((l, i) => {
+      for (let i = 0; i < great.lights.length; i++) {
+        const l = great.lights[i];
         shown[i] += (l.on - shown[i]) * (1 - Math.exp(-dt / 0.12));
         if (l.on === 0 && shown[i] < 0.02) shown[i] = 0;
         any ||= shown[i] > 0;
@@ -52,12 +53,13 @@ export function createStarwakeLights(sim, group) {
         else ships.getMatrixAt(i, at); // it fades where it was
         ships.setMatrixAt(i, shown[i] > 0 ? at : NONE);
         ships.setColorAt(i, tint.copy(PALE).multiplyScalar(shown[i]));
-      });
+      }
       ships.visible = any;
       if (any) ships.instanceMatrix.needsUpdate = ships.instanceColor.needsUpdate = true;
-      for (const mesh of road) mesh.visible = ending.beacons.length > 0;
+      for (let k = 0; k < road.length; k++) road[k].visible = ending.beacons.length > 0;
       if (ending.beacons.length === 0) return;
-      ending.beacons.forEach((p, i) => {
+      for (let i = 0; i < ending.beacons.length; i++) {
+        const p = ending.beacons[i];
         burns[i] += ((i < ending.lit ? 1 : 0) - burns[i]) * (1 - Math.exp(-dt / 0.25));
         up.copy(p).setY(p.y - DROPPED);
         if (!stood) {
@@ -67,7 +69,7 @@ export function createStarwakeLights(sim, group) {
         rings.setColorAt(i, tint.copy(GOLD).multiplyScalar(0.02 + burns[i]));
         roads.setMatrixAt(i, at.makeScale(WIDE, TALL * Math.max(burns[i], 1e-3), WIDE).setPosition(up.setY(up.y + CROWN)));
         roads.setColorAt(i, tint.copy(GOLD).multiplyScalar(burns[i]));
-      });
+      }
       if (!stood) towers.instanceMatrix.needsUpdate = rings.instanceMatrix.needsUpdate = stood = true;
       rings.instanceColor.needsUpdate = roads.instanceMatrix.needsUpdate = roads.instanceColor.needsUpdate = true;
     },

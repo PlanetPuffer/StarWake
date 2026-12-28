@@ -19,16 +19,14 @@ export function armsChange(entry, ev, now) {
   entry.arms = ev.type === 'starwakeBare' ? { bare: now, out: Infinity, color: null } : { bare: -Infinity, out: now, color: new THREE.Color(muzzleColor('player', ev.main)) };
 }
 
-/** Its guns as the change under way has them, `now`: `{ stowed, glow }`, each 0 to 1. */
-export function armsAt({ bare, out }, now) {
-  if (now < out) return { stowed: smooth((now - bare) / IN), glow: 0 };
-  return { stowed: 1 - smooth((now - out) / OUT), glow: 1 - smooth((now - out) / CHANGE.fresh) };
-}
+/** Its guns as the change under way has them, `now`: how far in they are and how bright, each 0 to 1. */
+export const stowedAt = ({ bare, out }, now) => (now < out ? smooth((now - bare) / IN) : 1 - smooth((now - out) / OUT));
+export const glowAt = ({ out }, now) => (now < out ? 0 : 1 - smooth((now - out) / CHANGE.fresh));
 
 /** While `entry.arms`: its hull told, and a light at each mount. */
 function showArms(entry, now, effects) {
-  const { mesh, arms, ship } = entry, { stowed, glow } = armsAt(arms, now);
-  mesh.userData.setArms?.(stowed, arms.color ? _glow.copy(arms.color).multiplyScalar(2.5 * glow) : null);
+  const { mesh, arms, ship } = entry, glow = glowAt(arms, now);
+  mesh.userData.setArms?.(stowedAt(arms, now), arms.color ? _glow.copy(arms.color).multiplyScalar(2.5 * glow) : null);
   if (glow > 0 && !ship.hidden) for (const g of ship.plan.guns) effects.mountLight(_at.fromArray(g).applyQuaternion(mesh.quaternion).add(mesh.position), arms.color, LIGHT * glow);
   if (now > arms.out + CHANGE.fresh) entry.arms = null;
 }
@@ -48,6 +46,6 @@ export function showStar(entry, now, effects) {
     const share = Math.min(1, ship.lifts * ROW - k);
     if (share <= 0) break;
     const x = INNER + ((TIP - INNER) * k) / (ROW - 1);
-    for (const side of [-1, 1]) effects.mountLight(on(mesh, scale, _row.set(side * x, 0.5, 0.5 + (BACK * k) / ROW)), SIGN, SIGN_WIDE * share);
+    for (let side = -1; side <= 1; side += 2) effects.mountLight(on(mesh, scale, _row.set(side * x, 0.5, 0.5 + (BACK * k) / ROW)), SIGN, SIGN_WIDE * share);
   }
 }

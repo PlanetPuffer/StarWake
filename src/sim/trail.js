@@ -13,6 +13,8 @@ export const TRAIL = Object.freeze({ life: 6, every: 0.05, points: 122, from: 0.
 
 /** Two points further apart than this are no path flown (a blink): no band between them. */
 export const JUMP = 40;
+/** A wake that `settles` draws its corners in for `points` points after each is laid, `turns` times a point, `by` that share of the way to between its neighbours: the Starwake you fight turns on itself, and what it leaves is a ribbon, not a bent wire. */
+export const SETTLES = Object.freeze({ points: 30, turns: 4, by: 0.5 });
 /** A friend is told of again (`trailMend`) this long after it last left the wake at the least. */
 const AGAIN = 8;
 
@@ -25,11 +27,11 @@ export function widthAt(age) {
 /**
  * A trail with nothing in it: a ring of the last points, the newest at `last` (`count` ever kept): `at`, six numbers a
  * point (the left band's place, then the right's), `born`, the sim time each was kept, and `cut`, 1 where it does not
- * join the one before it; `size`, how much larger than its own the ship that leaves it is.
+ * join the one before it; `size`, how much larger than its own the ship that leaves it is; `settles`: see SETTLES.
  */
-export function newTrail(size = 1) {
+export function newTrail(size = 1, settles = false) {
   const { points } = TRAIL;
-  return { size, at: new Float64Array(points * 6), born: new Float64Array(points).fill(-Infinity), cut: new Uint8Array(points), last: -1, count: 0, wait: 0, broken: true, low: new Vector3(), high: new Vector3(), told: new Map() };
+  return { size, settles, at: new Float64Array(points * 6), born: new Float64Array(points).fill(-Infinity), cut: new Uint8Array(points), last: -1, count: 0, wait: 0, broken: true, low: new Vector3(), high: new Vector3(), told: new Map() };
 }
 
 const _tip = new Vector3();
@@ -49,7 +51,20 @@ export function stepTrail(trail, flight, now, dt) {
   born[i] = now;
   trail.broken = false;
   trail.count++;
+  if (trail.settles) settle(trail);
   bound(trail, now);
+}
+
+/** Its last points a turn nearer to a smooth curve: the newest and the oldest of them lie still, and so does each end at a cut. */
+function settle({ at, cut, last, count }) {
+  const size = TRAIL.points, many = Math.min(count, size, SETTLES.points);
+  for (let turn = 0; turn < SETTLES.turns; turn++) {
+    for (let back = 1; back < many - 1; back++) {
+      const i = (last - back + size) % size, next = (i + 1) % size, before = (i - 1 + size) % size;
+      if (cut[i] || cut[next]) continue;
+      for (let k = 0; k < 6; k++) at[i * 6 + k] += SETTLES.by * ((at[next * 6 + k] + at[before * 6 + k]) / 2 - at[i * 6 + k]);
+    }
+  }
 }
 
 /** The box round what is left of `trail`, its widest band's half all round. */

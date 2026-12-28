@@ -11272,7 +11272,6 @@ export function createSim({
         sim.projectiles.forEachActive((b) => { if (b.owner === 'enemy') sim.projectiles.kill(b); });
         sim.ordnance.forEachActive((o) => { if (o.owner === 'enemy') sim.ordnance.kill(o); });
         endModules(); // and nothing of yours goes on firing
-        if (player.ability?.active > 0) endAbility();
         if (player.ability) player.ability.strike = null;
       },
       flares: () => throwFlares(foe, flares, FLARE_COUNT) > 0,

@@ -61,11 +61,11 @@ const BUCKETS = 12;
 export function createStarwakeFight(sim, foe, io) {
   const m = sim.mission, f = foe.flight, you = sim.player, { emit, rng } = io;
   const arms = armoury(), left = { main: [...PRIMARY_IDS], second: [...SECONDARY_IDS] };
-  const habits = createHabits(), how = [], drive = createDrive(), answers = createAnswers(), trail = newTrail(SIZE);
+  const habits = createHabits(), how = [], drive = createDrive(), answers = createAnswers(), trail = newTrail(SIZE, true);
   const lostIn = new Float64Array(BUCKETS), said = new Set();
   const to = new Vector3(), goal = new Vector3(), rel = new Vector3(), nose = new Vector3(), yours = new Vector3(), side = new Vector3(), up = new Vector3(), escape = new Vector3(), aim = new Vector3(), was = new Vector3(), mark = new Vector3();
   const controls = { pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false, aim: null, drift: null };
-  const kitTargets = [you], great = createGreat(), ending = createEnding();
+  const press = { held: false, target: you, candidates: [you], slow: sim.ship.lockSlow }, great = createGreat(), ending = createEnding();
   let changes = 0;
   const gun = { main: null, second: null, next: null }, s = {
     outrun: false, change: 'none', t: 0, nextAt: CHANGE.every, hold: 0, trigger: 0, held: false,
@@ -404,7 +404,9 @@ export function createStarwakeFight(sim, foe, io) {
   function flyGreat(d, dt) {
     const last = great.pass !== null, ahead = -to.dot(yours);
     let why = null;
-    Object.assign(controls, { fire: false, drift: null, boost: false, throttle: 1 });
+    controls.fire = controls.boost = false;
+    controls.drift = null;
+    controls.throttle = 1;
     great.t += dt;
     if (great.mode === 'sets') {
       const off = place(d, DASH.from, great.side * 50, 20), there_ = d > SIGNS.near && ahead > SIGNS.before * d && (off < 60 || d < 300); // (by its place, or far enough off, and before you)
@@ -545,7 +547,9 @@ export function createStarwakeFight(sim, foe, io) {
       if (w.phase === 'charging') layLine(w);
       else foe.line = null;
     }
-    const was = w.phase, shot = stepSecondary(w, { held, target: you, candidates: kitTargets, slow: sim.ship.lockSlow }, dt);
+    const was = w.phase;
+    press.held = held;
+    const shot = stepSecondary(w, press, dt);
     if (was === 'idle' && (w.phase === 'locking' || w.phase === 'painting')) emit({ type: 'lockWarn', id: foe.id });
     if ((w.phase === 'locking' || w.phase === 'locked' || w.phase === 'painting') && !sim.lockingPlayer.includes(foe)) sim.lockingPlayer.push(foe);
     if (shot && io.second(w.stats, shot)) spendCharge(w);
@@ -627,7 +631,7 @@ export function createStarwakeFight(sim, foe, io) {
         if (id !== null) {
           once(id, ANSWER_NAMES[id]);
           if (id === 'cloak') emit({ type: 'starwakeCloak', id: foe.id, on: true, pos: f.position.clone() });
-          if (id !== 'cloak') Object.assign(s, id === 'phaseblink' ? { trigger: 0, held: false } : {});
+          if (id === 'phaseblink') { s.trigger = 0; s.held = false; }
           if (id === 'flares' && foe.kit.secondaries[0]) foe.kit.secondaries[0].charges = Math.max(1, foe.kit.secondaries[0].charges); // its second gun at once
           to.copy(there.at).sub(f.position); // it may have leapt
         }

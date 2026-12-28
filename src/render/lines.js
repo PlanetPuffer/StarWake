@@ -220,13 +220,14 @@ export function clampLines(lines, e, from, to, reach, time) {
   _u.set(1, 0, 0).applyQuaternion(from.quaternion);
   _side.set(1, 0, 0).applyQuaternion(to.quaternion);
   if (_side.dot(_u) < 0) _u.negate(); // (face to face, its left is your right)
-  const at = (out, side, share) => out.copy(from.position).addScaledVector(_u, side * 0.8 * e.radius).lerp(_end.copy(to.position).addScaledVector(_side, side * 1.3 * reach), share);
-  for (const side of [-1, 1]) lines.add(at(_from, side, 0), at(_to, side, e.tow), _color, wide);
+  for (let side = -1; side <= 1; side += 2) lines.add(rung(_from, e, from, to, reach, side, 0), rung(_to, e, from, to, reach, side, e.tow), _color, wide);
   for (let k = 0; k < RUNGS; k++) {
     const share = 1 - ((k / RUNGS + time * 0.9) % 1);
-    if (share < e.tow) lines.add(at(_from, -1, share), at(_to, 1, share), _color, 0.7 * wide);
+    if (share < e.tow) lines.add(rung(_from, e, from, to, reach, -1, share), rung(_to, e, from, to, reach, 1, share), _color, 0.7 * wide);
   }
 }
+/** The place `share` of the way along the ladder's strand on `side`, into `out` (clampLines sets which way each ship's wings lie). */
+const rung = (out, e, from, to, reach, side, share) => out.copy(from.position).addScaledVector(_u, side * 0.8 * e.radius).lerp(_end.copy(to.position).addScaledVector(_side, side * 1.3 * reach), share);
 
 /**
  * A Tether's tractor (see sim/ai.js tether): while it aims, a faint amber line from it to what it aims at, brightening

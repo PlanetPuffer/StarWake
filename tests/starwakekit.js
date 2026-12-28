@@ -16,14 +16,14 @@ import { inTrail } from '../src/sim/trail.js';
 import { shooter } from './handskit.js';
 import { DT, controls } from './simkit.js';
 
-/** Its sector for `ship` with every track and item at `level`: `primary`, a `secondary` in each of its first racks, and flares. `answers`: the only ones it may give. */
-export function starwakeSim({ seed = 7, side = 'compact', ship = 'wayfarer', primary = 'pulse', secondary = 'seeker', level = 3, answers = null } = {}) {
+/** Its sector for `ship` with every track and item at `level`: `primary`, a `secondary` in each of its first racks, a `module`, an `ability` of its side's and what it carries. `answers`: the only ones it may give. */
+export function starwakeSim({ seed = 7, side = 'compact', ship = 'wayfarer', primary = 'pulse', secondary = 'seeker', level = 3, module = 'flares', ability = null, consumables = [], answers = null } = {}) {
   const run = { ...createRun(seed, [], ship, side, {}, 0, [], []), sector: 9, planet: false, twist: null, boss: null, capital: null, battle: null, territory: fillTerritory('open', side), mix: STARWAKE_MIX };
   const start = startingProgress(seed), racks = SHIPS[ship].slots.secondary[0], own = { tracks: Object.fromEntries(trackIds(ship).map((t) => [t, level])), secondarySlots: racks, moduleSlots: 1 };
   const options = sectorOptions(run);
   return createSim({
-    ...options, sector: { ...options.sector, starwakeAnswers: answers }, ship: shipStats({ ...start, side, ship, fleet: { ...start.fleet, [ship]: own } }),
-    loadout: mergeLoadout({ primary: { id: primary, level }, shield: { id: 'standard', level }, secondaries: Array.from({ length: racks }, () => ({ id: secondary, level })), modules: [{ id: 'flares', level }] }),
+    ...options, sector: { ...options.sector, starwakeAnswers: answers, consumables: consumables.map((id) => ({ id, count: 2 })) }, ship: shipStats({ ...start, side, ship, fleet: { ...start.fleet, [ship]: own } }),
+    loadout: mergeLoadout({ primary: { id: primary, level }, shield: { id: 'standard', level }, secondaries: Array.from({ length: racks }, () => ({ id: secondary, level })), modules: [{ id: module, level }], abilities: { [side]: ability && { id: ability, level } } }),
   });
 }
 
@@ -92,7 +92,7 @@ const _turned = new Quaternion();
 export const middle = (list, share = 0.5) => (list.length ? [...list].sort((a, b) => a - b)[Math.min(list.length - 1, Math.floor(list.length * share))] : 0);
 
 /** What of the Starwake's struck you, a step at a time: `before()`, then `after(events)` its name in LIKELY's order, by which of its shots near you are gone. */
-const LIKELY = ['its dash', 'the last pass', 'arc burst', 'missile', 'lance', 'mortar', 'flak', 'mine', 'spores', 'main', 'its light', 'wake', 'burn'];
+const LIKELY = ['its dash', 'the last pass', 'arc burst', 'missile', 'lance', 'mortar', 'flak', 'mine', 'spores', 'main', 'its light', 'wake'];
 const NAMES = Object.freeze({ shell: 'mortar', cloud: 'spores', glob: 'spores' });
 function blowsOn(sim) {
   const p = sim.player, star = sim.starwake, near = [], at = new Vector3();
@@ -107,7 +107,7 @@ function blowsOn(sim) {
         if (ev.type === 'arcBurst') seen.add('arc burst');
       }
       if (inTrail(star.trail, p.flight.position, p.hitRadius ?? p.radius, sim.time)) seen.add('wake');
-      const what = LIKELY.find((w) => seen.has(w)) ?? (events.some((ev) => ev.type === 'playerHit') ? 'main' : 'burn'); // (an arc or a beam is there in the step it is fired)
+      const what = LIKELY.find((w) => seen.has(w)) ?? (events.some((ev) => ev.type === 'playerHit') ? 'main' : star.gun.main === 'acidsprayer' ? 'acid burning' : 'spores'); // (an arc or a beam is there in the step it is fired)
       return what === 'main' ? `main ${star.gun.main ?? ''}` : what;
     },
   };

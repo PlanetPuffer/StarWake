@@ -15,7 +15,7 @@ import { DT, controls } from './simkit.js';
 import { middle, starwakeFight, starwakeSim } from './starwakekit.js';
 import { DASH, LAST, LIGHT, createGreat } from '../src/sim/starwakegreat.js';
 import { END, WORDS, darkAt } from '../src/sim/starwakeending.js';
-import { armsAt, showStar } from '../src/render/starwakearms.js';
+import { glowAt, showStar, stowedAt } from '../src/render/starwakearms.js';
 import { clampLines } from '../src/render/lines.js';
 import { starwakePalette } from '../src/gen/palettes.js';
 import { kitScale } from '../src/render/kitbuild.js';
@@ -147,8 +147,8 @@ test('before you it turns on itself and faces you, sliding on ahead; behind you 
 
 test('its new guns come out of its hull within a second, in their light, and are out before they fire', () => {
   const bare = { bare: 10, out: Infinity }, out = { bare: -Infinity, out: 10 };
-  assert.deepEqual([armsAt(bare, 10).stowed, armsAt(bare, 10 + CHANGE.bare).stowed], [0, 1]);
-  assert.deepEqual([armsAt(out, 10), armsAt(out, 10 + CHANGE.fresh)], [{ stowed: 1, glow: 1 }, { stowed: 0, glow: 0 }]);
+  assert.deepEqual([stowedAt(bare, 10), stowedAt(bare, 10 + CHANGE.bare)], [0, 1]);
+  assert.deepEqual([stowedAt(out, 10), glowAt(out, 10), stowedAt(out, 10 + CHANGE.fresh), glowAt(out, 10 + CHANGE.fresh)], [1, 1, 0, 0]);
 });
 
 test('its answers share a gap, and each waits out its own', () => {
@@ -295,6 +295,24 @@ test('its wake burns whoever crosses it, and a homing missile of either side los
 const FIRED = ['shot', 'emp', 'beam', 'missile', 'flakFire', 'mortarFire', 'podFire', 'mineDrop'];
 
 /** `sim`'s Starwake at the last of its hull. */
+test('its wake is a ribbon, not a bent wire: a second and a half old, its bands turn by less than 20 degrees at 99 points of a hundred', () => {
+  const sim = safe(), { trail } = sim.starwake, a = new Vector3(), b = new Vector3(), size = trail.born.length;
+  const turns = [];
+  let seen = 0;
+  flown(sim, 60, null, () => {
+    if (trail.count < size || seen === trail.count) return false;
+    seen = trail.count;
+    for (const k of [0, 3]) {
+      const i = (trail.last - 30 + size) % size, j = (i + 1) % size, h = (i - 1 + size) % size, at = (n, out) => out.fromArray(trail.at, n * 6 + k);
+      if (trail.cut[i] || trail.cut[j]) continue;
+      const from = at(i, a).sub(at(h, new Vector3())), on = at(j, b).sub(at(i, new Vector3()));
+      if (from.length() > 0.5 && on.length() > 0.5) turns.push((from.angleTo(on) * 180) / Math.PI);
+    }
+    return false;
+  });
+  assert.ok(turns.length > 500 && middle(turns, 0.99) < 20, `${middle(turns, 0.99).toFixed(0)} degrees`);
+});
+
 test('it is lit to be seen: more of its paint given off than by one you fly, an edge, a lamp at its nose; dark of its lamp when its boost is spent, and no light at all of it cloaked', () => {
   const { foe } = starwakeSim().starwake, plain = starwakePalette(null);
   assert.ok(foe.palette.fill > 0.4 && foe.palette.rim && plain.fill === undefined);
@@ -522,6 +540,25 @@ test('won, nothing of it can still kill you: its wake does not burn and its shot
   const was = p.dmg.hull;
   sim.step(DT, controls(sim));
   assert.ok(p.dmg.hull >= was);
+});
+
+test('won, nothing of yours goes on either: a drone out, a strike marked, its shells to come, and what you press then', () => {
+  const sim = starwakeSim({ side: 'hegemony', module: 'drone', ability: 'mortarstrike', consumables: ['decoy'] }), { foe } = sim.starwake;
+  sim.invincible = true;
+  const press = (of) => (it) => controls(it, { aimDir: foe.flight.position.clone().sub(it.player.flight.position).normalize(), throttle: 0.4, ...of });
+  flown(sim, 5);
+  const began = flown(sim, 0.4, press({ modules: [true], ability: true, useConsumable: true }));
+  for (const type of ['module', 'ability', 'consumable']) assert.ok(began.some((e) => e.type === type), `it does all three: ${type}`);
+  assert.ok(sim.player.ability.strike && sim.player.modules[0].active > 0);
+  sim.starwake.beaten();
+  const { hull } = foe.dmg, left = sim.player.consumables[0].count;
+  for (const a of [sim.player.ability, ...sim.player.modules]) a.cooldown = 0;
+  const mine = () => { let n = 0; sim.ordnance.forEachActive((o) => { n += o.owner === 'player'; }); return n; };
+  sim.ordnance.forEachActive((o) => sim.ordnance.kill(o));
+  flown(sim, 0.1, press({}));
+  const after = flown(sim, 6, press({ fire: true, secondary: true, modules: [true], ability: true, useConsumable: true }), () => { assert.equal(mine(), 0); return false; });
+  assert.deepEqual([...new Set(after.filter((e) => ['shot', 'ordnance', 'mortarFire', 'ability', 'consumable', 'missile'].includes(e.type) || (e.type === 'module' && e.on)).map((e) => e.type))], []);
+  assert.deepEqual([foe.dmg.hull, sim.player.consumables[0].count], [hull, left]);
 });
 
 test('its second gun, ready and bearing, stays still while it is stunned', () => {
