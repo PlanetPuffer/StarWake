@@ -180,6 +180,9 @@ down the road, and you fly out along them with the wake behind you for the first
 
 *(Owner, 27 December 2026)* "This boss should be very difficult"; of the story's missions, "it shouldn't be a simple match". The three targets above stand as what that means, until a build is flown.
 
+*(Owner, the same evening, on the average pilot dying in 40 of 48 before stage 4)* "It's okay if it dies. It's fine. The mission is supposed to be hard". So how often the average hand dies is written down and is no target.
+What is asked of the build: the good hand is made to work, dying in 5 to 15 of 100 in the first three stages; no single blow over 40% of a stock hull; no sign made shorter; a way out of every attack; and in good hands every stock ship can get through.
+
 - **10 to 12 minutes** for a win. Losing costs that run only, and the last sector is offered again in the next.
 - **Lost to what can be learned.** Every attack has one warning and one way out that never change; order varies, shape does not. At most two aimed
   attacks at you at once, never both from behind. No single hit takes more than 40% of a stock ship from full.
@@ -276,7 +279,7 @@ Tests `tests/gateattacks.test.js` (when, for whom, what a blow does), `gatewayso
 - *Its hull* is 3,300, not the first guess of 9,000, and a hit on one of its hoods passes three quarters of it.
 - *The pinwheel* cannot be turned with: its way out is out of its plane. Its sign is 1.5 s, its arms thinner, and it burns 30 a second. It leaves only once its arms are out: going sooner, it carried them over whoever had just got out.
 - *The lid's* sign is 1.45 s; it comes over ahead of you, shuts like an iris, and goes on past whoever is under it by its reach and 105.
-- *The hollow barrel's* sign is 2.3 s, its wall laid on you, and it burns 26 a second; it comes on at only 20 a second meanwhile: at 45 it burnt who had got out of it. *The filled one's* is 4 s: the Mattock on boost, from the very middle, was still caught in 1 of 12 at 3.6 s and never at 3.7, and 0.3 s more.
+- *The hollow barrel's* sign is 2.3 s, its wall laid on you, and it burns 26 a second; it comes on at only 20 a second meanwhile: at 45 it burnt who had got out of it. *The filled one's* is 4.15 s: the Mattock on boost, from the very middle, with the Gate flying fast as it begins, was still caught in 1 of 96 at 4 s and in none of 240 at 4.15.
 - *The door* comes at 480 a second, from 1,200 off or more, its hole passing behind you. Its petals shut behind whoever it is for, too late to burn them: only somebody farther along its way can be caught by them.
 - *The old war's* rivers are brought over you with its roll held; *the slot* is laid 110 above or below you, and does not come once the Hegemony ship's great guns are shot off.
 - *Two in the air:* a lid whoever it was for has got out of still burns down where it is, beside its next attack.
