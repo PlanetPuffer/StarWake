@@ -5733,14 +5733,18 @@ export const SCENARIOS = {
     },
   },
   lastsector: {
-    describe: "the story's last sector (--gpu): its card on the route map, the Gate standing ahead as you arrive, the duel's bar, stopped, on the road out, its warp gate, the ending's page for --side, the next cards after it, and the Gate's page in Encounters",
+    describe: "the story's last sector (--gpu): its card on the route map, the Gate standing ahead as you arrive, the duel's bar, stopped, on the road out, its warp gate, the ending's page for --side (NOSIDE=1: of a pilot of no side), the next cards after it, and the Gate's page in Encounters",
     steps: ({ side }) => {
+      const none = process.env.NOSIDE === '1'; // the page of a pilot of no side: no door offers one, so the run's side is put away at the warp gate
       const steps = (n, until = 'false') => `for (let i = 0; i < ${n} && !(${until}); i++) sw.advance(1 / 60);`;
       const call = (body) => ({ call: `(() => { const sw = starwake, s = () => sw.sim; ${body} })()` });
       const down = (what) => call(`const V = s().player.flight.position.constructor, M = sw.gfx.camera.matrix.constructor; s().step = ((step) => (dt, c) => step.call(s(), dt, { ...c, aimDir: s().starwake.ending.gate.pos.clone().sub(s().player.flight.position).normalize(), throttle: 1, boost: false }))(s().step); ${what}`);
       return [
         { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 },
-        call(`sw.progress.voyage = { heard: 20, done: 4 }; sw.progress.standing = { [sw.progress.side ?? 'compact']: { points: 1e6 } }; return 'ok';`), ...launchFromDock(6),
+        call(`sw.progress.voyage = { heard: 20, done: 5, ship: true, ends: [${none ? "'none'" : 'sw.progress.side'}] }; sw.progress.defeated.greatgate = 1; return 'ok';`), // the dock as it is with the story over: the Gate's page, and the log with its ending
+        { click: '.dock-tab[data-tab="encounters"]' }, { wait: 600 }, call(`document.querySelector('.enc-page-tab[data-page="bosses"]').click(); document.querySelector('.enc-tile[data-id="greatgate"]').click(); return 'ok';`), { settle: 6 }, { wait: 9000 }, { shot: '0-guide' },
+        { click: '.dock-tab[data-tab="log"]' }, { wait: 600 }, call(`for (const e of document.querySelectorAll('.dock-box *')) if (e.scrollHeight > e.clientHeight) e.scrollTop = e.scrollHeight; return 'ok';`), { wait: 200 }, { shot: '0-log' },
+        call(`sw.progress.voyage = { heard: 20, done: 4 }; sw.progress.standing = { [sw.progress.side ?? 'compact']: { points: 1e6 } }; return 'ok';`), { click: '.dock-tab[data-tab="loadout"]' }, { wait: 300 }, ...launchFromDock(6),
         call(`sw.run.bossless = 0; sw.run.sector = 7; return sw.warpToRoute() ? 'ok' : 'FAIL: no route';`), FRAMES(95), { wait: 2600 },
         call(`const i = [...document.querySelectorAll('.route-dest')].findIndex((b) => /Gate/i.test(b.textContent + b.getAttribute('aria-label'))); if (i < 0) return 'FAIL: no card of the story'; document.querySelectorAll('.route-dest')[i].focus(); window.__card = i; return 'ok';`), { wait: 300 }, { shot: '1-card' },
         call(`document.querySelectorAll('.route-dest')[window.__card].click(); sw.settleJump(); s().invincible = true; return s().mix.story ? 'ok' : 'FAIL: not its sector';`), FRAMES(120), { shot: '2-gate' },
@@ -5748,6 +5752,7 @@ export const SCENARIOS = {
         call(`s().starwake.beaten(); return 'ok';`), FRAMES(300), { shot: '4-stopped' }, FRAMES(700),
         down(`${steps(200, 's().starwake.ending.lit >= 1')} return s().ship.id === 'starwake' && sw.progress.voyage.ship ? 'ok' : 'FAIL: not aboard';`), FRAMES(30), { shot: '5-road' },
         FRAMES(280), { shot: '6-lit' }, call(`${steps(1200, 's().gate && s().gate.pos.distanceTo(s().player.flight.position) < 260')} return s().gate ? 'ok' : 'FAIL: no gate';`), { shot: '7-gate' },
+        ...(none ? [call(`sw.run.side = null; return 'ok';`)] : []), // (no door offers a pilot of no side: the page goes by the run's)
         call(`${steps(600, "sw.mode === 'route'")} return sw.mode === 'route' ? 'ok' : 'FAIL: not through, ' + sw.mode;`), FRAMES(100), { wait: 1400 }, { shot: '8-page' },
         { click: '.ending-on' }, FRAMES(120), { wait: 2600 }, { shot: '9-cards' },
         call(`document.querySelectorAll('.route-dest')[0].click(); sw.settleJump(); return s().ship.id === 'starwake' ? 'ok' : 'FAIL: not in it';`), FRAMES(200), { shot: '10-on' },

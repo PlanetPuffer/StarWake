@@ -350,6 +350,16 @@ const ROAD = `${DUEL}
   sw.sim.starwake.beaten(); for (let i = 0; i < 60 * 26; i++) { sw.sim.player.flight.throttle = 0.4; sw.advance(1 / 60); }
   if (!sw.sim.starwake.aboard) throw new Error('not aboard');`;
 
+/** Page code: the story's last sector (src/sim/voyageend.js), flown to the road out: the Gate broken open, the duel stopped at once, you aboard, the dead Gate about you, the beacons and the warp gate ahead. */
+const LAST_ROAD = `sw.progress.voyage = { heard: 20, done: 4 };
+  if (!sw.jumpToSector(6, { planet: false, twist: null, battle: null, boss: null, capital: null, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'starwake', wing: 0, gate: true, story: true }, sectorSeed: 4421 })) throw new Error('no last sector');
+  { const s = () => sw.sim; s().invincible = true; sw.advance(1); s().wearGate(5, true);
+    for (let i = 0; i < 4000 && s().starwake.waits; i++) { const b = s().boss; if (b) { b.dmg.hull = 0; b.dmg.staying.heat = 0; s().projectiles.spawn({ pos: (b.parts.find((p) => p.alive)?.flight.position ?? b.flight.position).clone(), vel: s().player.flight.velocity.clone(), damage: 1e6, owner: 'player', life: 0.1, radius: 2 }); } sw.advance(1 / 60); }
+    if (s().starwake.waits) throw new Error('the Gate never opened');
+    sw.advance(5); s().starwake.beaten();
+    for (let i = 0; i < 60 * 24 && s().starwake.ending.lit < 4; i++) { s().player.flight.throttle = 0.4; sw.advance(1 / 60); }
+    if (s().ship.id !== 'starwake') throw new Error('not aboard'); }`;
+
 /** Page code: your base with everything built, in a siege, at the most the ground fight has in the air and on it, eight fliers, three dropships, eight ships of the base's own and the Beacon's three, seen from `eye` to `at`. */
 const ATTACKED = (eye, at, how = 'full') => `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('${how}', null, 'siege')) throw new Error('no attack'); sw.sim.invincible = true;
     { const s = sw.sim, f = s.player.flight, fight = s.baseFight, mend = (e) => { e.dmg.hull = e.dmg.hullMax; e.dmg.shield = e.dmg.shieldMax; };
@@ -466,6 +476,7 @@ export const SCENES = {
   communionlight: COMMUNES(23.4, [14, 16, 18]), // …and its light at its height, from every eye through your ship
   starwakelast: LAST_PASS, // its last pass, a light on each side of it
   starwakeroad: ROAD, // you in it, the road's beacons lit
+  lastsectorroad: LAST_ROAD, // the story's last sector: you in it on the way out, past the dead Gate to its warp gate
   standoff: STANDOFF(false), // the story's two warships, both close to firing, from the gap between them
   standofffires: STANDOFF(true),
   lastwatch: LASTWATCH, // the story's old guard close to, his star up
