@@ -10,9 +10,16 @@ import { ARMS, wallArms } from './wallarms.js';
 const FOLD = [[0, 1], [0.5, 0.97], [0.74, 0.78], [1, 0.02], [0.95, -0.42], [0.7, -1], [0, -1]];
 const RING = 1.4; // how far along z its ring stands
 /** The light hull and the heavy one: half its width and its length, how high its deck is, its ring's half, and how much larger than the light one's all that stands on it is. */
-const LIGHT = { W: 5.6, L: 8.5, D: 3.35, r: 1.9, u: 1 }, HEAVY = { W: 7.8, L: 13.4, D: 4.4, r: 3.1, u: 1.42, light: [0, 4.65, -7.8], lightSize: 1.45 };
-/** Its shoulders: a fan's radius, where the two on a side stand (shares of L) and how far out (of W), how far they tilt at full speed (radians) and slide in for the ride, and how fast the blades go round (radians a second). */
-const SHOULDER = { r: 1.8, at: [-0.52, 0.72], out: 0.74, tilt: 0.17, in: 0.85, whirl: 7 };
+const LIGHT = { W: 5.6, L: 8.5, D: 3.35, r: 1.9, u: 1, ring: RING, at: [-0.52, 0.72], lamps: [-0.05, 0.2] }, HEAVY = { ...LIGHT, W: 7.8, L: 13.4, D: 4.4, r: 3.1, u: 1.42, light: [0, 4.65, -7.8], lightSize: 1.45, house: [0.62, 4.6] };
+/** …and as a battle has them, each kind's: shorter, wider, on three fans a side, and the heavy one on four; `deck` ([from, to], shares of L): plates over the length it has more of, `aft` what stands behind its ring. */
+const FIELD = {
+  flaktank: { ...LIGHT, L: 6.9, at: [-0.46, 0.62], lamps: [] },
+  rack: { ...LIGHT, L: 7.7, W: 7.2, at: [-0.48, 0.68] },
+  siegegun: { ...LIGHT, L: 11.8, W: 5.4, ring: 4.6, at: [-0.62, 0.05, 0.72], lamps: [-0.285, 0.385], deck: [-0.4, -0.1] },
+};
+const LONG = { ...HEAVY, L: 17, at: [-0.63, -0.185, 0.26, 0.705], lamps: [], light: [0, 4.65, -10.9], house: [0.68, 6.0] };
+/** Its shoulders: a fan's radius, how far out it stands (of W; `at` of a hull: where along it, shares of L), how far they tilt at full speed (radians) and slide in for the ride, and how fast the blades go round (radians a second). */
+const SHOULDER = { r: 1.8, out: 0.74, tilt: 0.17, in: 0.85, whirl: 7 };
 const ends = ['dark', 'dark'];
 /** A folded body through `rows` ([share of L from z0, of W, how full], bow to stern), from `under` to `top`. */
 export function folded(b, { W, L, z0 = 0, under, top, rows, o = {} }) {
@@ -39,25 +46,44 @@ function shoulder(b, z, { W, D, u }) {
 
 /** One of their hulls, which any of the mounts below that it takes stands on. */
 const body = (S) => (b) => {
-  const { W, L, D, r, u } = S, { plate, box, bl, vent, drum, row, detail, hose } = b;
+  const { W, L, D, r, u, ring: R } = S, { plate, box, bl, vent, drum, row, detail, hose } = b;
   const rows = [[-1, 0.34, 0.42], [-0.95, 0.44, 0.66], [-0.6, 0.72, 0.94], [-0.18, 0.98, 1], [0.5, 1, 1], [0.86, 0.84, 0.9], [1, 0.66, 0.6]];
   const h = folded(b, { W, L, under: 0.9 * u, top: D, rows });
   plate(h, [-L * 0.93, -L * 0.62], [0, 1.9], { rise: 0.12, lift: 0.12, both: true, slant: 0.4 }); plate(h, [-L * 0.56, -L * 0.42], [0, 2.9], { rise: 0.1, lift: 0.1, both: true, paint: 'accent' });
   plate(h, [-L * 0.36, L * 0.04], [1.2, 2.9], { rise: 0.12, lift: 0.12, both: true, slant: 0.5, paint: 'patch' }); plate(h, [L * 0.62, L * 0.84], [0, 1.9], { rise: 0.12, both: true, paint: 'patch' });
-  for (const z of SHOULDER.at) shoulder(b, z * L, S);
+  for (const z of S.at) shoulder(b, z * L, S);
   // Its eyes: a band of glass across the bow, a brow over it. Lamps along its chine.
   box([W * 0.56, 0.46 * u, 0.5 * u], [0, D * 0.62, -L * 0.985], { both: false, paint: 'lamp', cut: 0.1 }); box([W * 0.7, 0.36 * u, 1.3 * u], [0, D * 0.79, -L * 0.93], { both: false, paint: 'accent', cut: 0.12 });
-  for (const q of [-0.05, 0.2]) bl([0.3 * u, 0.36 * u, L * 0.2], [W * 0.95, D * 0.45, q * L], { paint: 'lamp' });
+  for (const q of S.lamps) bl([0.3 * u, 0.36 * u, L * 0.2], [W * 0.95, D * 0.45, q * L], { paint: 'lamp' });
   vent([W * 0.8, 0.7 * u], [0, D * 0.56, L + 0.04], { rot: [0, Math.PI, 0], slats: 0, deep: 0.5, frame: 'metal', both: false }); // its engine's slot, across the stern
   // The ring that takes a weapon, its light round it.
-  drum([0, 0], [[D - 0.7, r * 1.2, r * 1.2, 'dark'], [D, r * 1.14, r * 1.14, 'metal'], [D + 0.06, r, r, 'lamp'], [D + 0.1, r * 0.9, r * 0.9, 'dark'], [D + 0.02, r * 0.86, r * 0.86, 'soot'], [D + 0.02, r * 0.5, r * 0.5, 'metal'], [D + 0.16, r * 0.42, r * 0.42, 'dark'], [D + 0.16, 0.001, 0.001, 'dark']], { seg: 24, both: false, stand: [0, RING] });
+  drum([0, 0], [[D - 0.7, r * 1.2, r * 1.2, 'dark'], [D, r * 1.14, r * 1.14, 'metal'], [D + 0.06, r, r, 'lamp'], [D + 0.1, r * 0.9, r * 0.9, 'dark'], [D + 0.02, r * 0.86, r * 0.86, 'soot'], [D + 0.02, r * 0.5, r * 0.5, 'metal'], [D + 0.16, r * 0.42, r * 0.42, 'dark'], [D + 0.16, 0.001, 0.001, 'dark']], { seg: 24, both: false, stand: [0, R] });
   if (S.light) { // the heavy one's own light gun before the ring, and its engine's house behind
-    tracker(b, S.light, S.lightSize, [0.7, 0.7]); box([W * 0.62, 1.4, 4.6], [0, D + 0.5, L * 0.62], { both: false, cut: 0.4, nose: [0.9, 0.5], tail: [0.8, 0.7] }); vent([W * 0.44, 1.8], [0, D + 1.16, L * 0.62], { rot: [Math.PI / 2, 0, 0], slats: 4, both: false });
+    tracker(b, S.light, S.lightSize, [0.7, 0.7]); const [at, long] = S.house; box([W * 0.62, 1.4, long], [0, D + 0.5, L * at], { both: false, cut: 0.4, nose: [0.9, 0.5], tail: [0.8, 0.7] }); vent([W * 0.44, 1.8], [0, D + 1.16, L * at], { rot: [Math.PI / 2, 0, 0], slats: 4, both: false });
   } else box([W * 0.3, 0.5, 1.3], [0, D + 0.05, L * 0.74], { both: false, paint: 'dark', cut: 0.16 });
   detail(() => {
     row([0.9 * u, D + 0.02, -L * 0.36], [2.1 * u, D - 0.02, -L * 0.34], 3, [0.2, 0.12, 0.2]); row([1.3 * u, D * 0.3 + 0.2 * (u - 1), -L * 0.9], [2.0 * u, D * 0.3 + 0.2 * (u - 1), -L * 0.8], 2, [0.3, 0.16, 0.2], 'lamp');
     if (!S.light) { hose([[1.1, D + 0.08, L * 0.7], [2.0, D + 0.05, L * 0.62], [2.3, D - 0.02, L * 0.46]], 0.1, { paint: 'metal' }); bl([0.7, 0.24, 1.1], [1.9, D + 0.02, L * 0.79], { cut: 0.08 }); }
   });
+  if (S.deck) { const [q0, q1] = S.deck; plate(h, [q0 * L, q1 * L], [0, 2.4], { rise: 0.12, lift: 0.12, both: true, slant: 0.4 }); plate(h, [q1 * L + 0.25, q1 * L + 1.0], [0, 2.9], { rise: 0.1, lift: 0.1, both: true, paint: 'accent' }); }
+  if (S.aft) S.aft(b, S);
+};
+
+/** What stands on the longer deck behind the ring: a shield vehicle's six cells, … */
+const cells = ({ drum, box }, { D }) => {
+  for (const z of [3.4, 5.7, 8.0]) drum([1.55, 0], [[D, 1.15, 1.15, 'metal'], [D + 0.4, 1.15, 1.15, 'dark'], [D + 0.4, 0.9, 0.9, 'vein'], [D + 1.3, 0.9, 0.9, 'vein'], [D + 1.3, 1.15, 1.15, 'body'], [D + 1.8, 1.0, 1.0, 'accent'], [D + 1.8, 0.001, 0.001, 'accent']], { ring: 'square', seg: 12, both: true, stand: [0, z] });
+  box([0.7, 0.5, 6.4], [0, D + 0.2, 5.2], { both: false, paint: 'dark', cut: 0.14 });
+};
+/** …what the great rockets' fire is turned up by, … */
+const deflector = ({ box, vent, pair, ...b }, { D }) => {
+  pair((s) => slab(b, [[5.9, D - 0.2], [8.2, D + 1.7], [8.7, D + 1.7], [8.7, D - 0.2]], s * 2.7, s * 3.2, { paint: 'body', ends: ['body', 'body'] }));
+  box([5.4, 0.4, 3.0], [0, D + 0.75, 7.2], { both: false, paint: 'soot', cut: 0.1, rot: [-0.69, 0, 0] }); box([5.4, 0.3, 0.5], [0, D + 1.72, 8.4], { both: false, paint: 'accent', cut: 0.08 });
+};
+/** …and an arc gun's dynamo, lying across. */
+const dynamo = ({ box, rod, hose }, { D }) => {
+  box([5.2, 0.8, 2.6], [0, D + 0.2, 7.2], { both: false, paint: 'patch', cut: 0.24 }); box([3.6, 1.7, 1.9], [0, D + 1.2, 7.2], { both: false, cut: 0.5 });
+  for (const x of [0, 0.9]) box([0.4, 1.9, 2.1], [x, D + 1.2, 7.2], { both: x > 0, paint: x ? 'dark' : 'accent', cut: 0.5 }); rod([1.8, D + 1.2, 7.2], [2.3, D + 1.2, 7.2], 0.62, { both: true, seg: 12, paint: 'vein' });
+  hose([[1.3, D + 0.6, 6.2], [1.6, D + 0.7, 5.4], [1.3, D - 0.1, 4.9]], 0.18, { paint: 'metal' });
 };
 
 const WALL = { y: 7.0 };
@@ -160,29 +186,31 @@ function flaktank(b) {
   });
 }
 
-const SIEGE = { hinge: [0, 5.5, RING + 1.6], rest: 0.12, lift: 0.67, tip: RING - 11.85, coils: 6, kicks: 1.7 };
+const SIEGE = { hinge: [0, 5.5, RING + 1.6], rest: 0.12, lift: 0.67, tip: RING - 11.85, coils: 6, kicks: 1.7, ring: RING, legs: [-0.6, 2.3], barrel: [11.4, -7.6, 2.0], collars: [-3.6, -6.4, -9.2, -12.6], lit: [[-4.55, 0.7], [-5.4, 0.7], [-7.35, 0.7], [-8.2, 0.7], [-10.3, 0.9], [-11.45, 0.9]] };
+/** …and as a battle has it: a longer barrel with a collar and two coils more, further back on the longer hull. */
+const SIEGE_LONG = { ...SIEGE, hinge: [0, 5.8, 6.2], tip: -10.3, coils: 8, ring: 4.6, legs: [4.0, 5.55], barrel: [14.6, -9.2, 2.12], collars: [-3.6, -6.4, -9.2, -12.0, -15.9], lit: [[-4.55, 0.7], [-5.4, 0.7], [-7.35, 0.7], [-8.2, 0.7], [-10.15, 0.7], [-11.0, 0.7], [-13.4, 1.0], [-14.7, 1.0]] };
 /** One broad square barrel in collars of light, which lifts as it is made ready, on a low cradle open behind; four legs slide out of its flanks and stand. */
-function siegegun(b) {
-  const { box, bl, move, pair, rod, drum, vent, load, hose } = b, [, y, z] = SIEGE.hinge, foot = y - 0.6;
-  drum([0, 0], [[foot - 1.6, 2.2, 2.2, 'metal'], [foot - 0.9, 2.6, 2.6, 'body'], [foot - 0.6, 2.2, 2.2, 'dark']], { seg: 18, both: false, stand: [0, RING] });
+const siegegun = (S) => (b) => {
+  const { box, bl, move, pair, rod, drum, vent, load, hose } = b, [, y, z] = S.hinge, foot = y - 0.6, [l0, l1] = S.legs, leg = (l0 + l1) / 2;
+  drum([0, 0], [[foot - 1.6, 2.2, 2.2, 'metal'], [foot - 0.9, 2.6, 2.6, 'body'], [foot - 0.6, 2.2, 2.2, 'dark']], { seg: 18, both: false, stand: [0, S.ring] });
   pair((s) => slab(b, [[z - 3.4, foot - 0.9], [z - 1.4, foot + 1.7], [z + 1.6, foot + 1.7], [z + 3.0, foot - 0.9]], s * 1.8, s * 2.7, { paint: 'patch', ends: ['body', 'body'] })); rod([1.7, y, z], [2.95, y, z], 0.8, { both: true, seg: 12, paint: 'accent' });
-  move([5.2, 1.9, 0.85], posed((_, slide, s) => { slide[0] = -2.3 * (1 - ease(s.act, 0, 0.45)); }), () => {
-    for (const q of [-0.6, 2.3]) box([3.4, 0.8, 1.2], [5.9, 1.9, q], { cut: 0.18, paint: 'patch' });
-    move([7.1, 1.6, 0.85], posed((_, slide, s) => { slide[1] = 1.1 * (1 - ease(s.act, 0.35, 0.65)); }), () => {
-      for (const q of [-0.6, 2.3]) { rod([7.1, 0.9, q], [7.1, 2.5, q], 0.42, { both: true, seg: 8, paint: 'metal' }); box([1.7, 0.5, 2.0], [7.1, 0.7, q], { cut: 0.14, paint: 'accent' }); }
+  move([5.2, 1.9, leg], posed((_, slide, s) => { slide[0] = -2.3 * (1 - ease(s.act, 0, 0.45)); }), () => {
+    for (const q of S.legs) box([3.4, 0.8, 1.2], [5.9, 1.9, q], { cut: 0.18, paint: 'patch' });
+    move([7.1, 1.6, leg], posed((_, slide, s) => { slide[1] = 1.1 * (1 - ease(s.act, 0.35, 0.65)); }), () => {
+      for (const q of S.legs) { rod([7.1, 0.9, q], [7.1, 2.5, q], 0.42, { both: true, seg: 8, paint: 'metal' }); box([1.7, 0.5, 2.0], [7.1, 0.7, q], { cut: 0.14, paint: 'accent' }); }
     });
   });
-  move(SIEGE.hinge, posed((turn, _, s) => { turn[0] = SIEGE.rest + (SIEGE.lift - SIEGE.rest) * ease(s.act, 0.3, 1); }), () => {
+  move(S.hinge, posed((turn, _, s) => { turn[0] = SIEGE.rest + (SIEGE.lift - SIEGE.rest) * ease(s.act, 0.3, 1); }), () => {
     box([3.0, 2.7, 5.4], [0, y, z + 0.4], { both: false, cut: 0.6, tail: [0.8, 0.8] }); vent([1.8, 1.4], [0, y, z + 3.14], { rot: [0, Math.PI, 0], slats: 3, frame: 'metal', both: false }); box([3.3, 0.6, 2.4], [0, y + 1.4, z + 0.6], { both: false, paint: 'accent', cut: 0.2 });
     move([0, y, z - 2], posed((_, slide, s) => { slide[2] = SIEGE.kicks * s.turrets[0].kick; }), () => {
-      box([2.0, 2.0, 11.4], [0, y, z - 7.6], { both: false, cut: 0.5 });
-      for (const q of [-3.6, -6.4, -9.2, -12.6]) box([2.9, 2.9, 1.1], [0, y, z + q], { both: false, paint: q < -12 ? 'accent' : 'dark', cut: 0.6 });
-      [[-4.55, 0.7], [-5.4, 0.7], [-7.35, 0.7], [-8.2, 0.7], [-10.3, 0.9], [-11.45, 0.9]].forEach(([q, l], i) => load(0, i, () => bl([2.3, 0.7, l], [0, y, z + q], { paint: 'vein', both: false }))); // its coils, lit one by one
-      box([1.4, 1.4, 0.3], [0, y, SIEGE.tip + 0.15], { both: false, paint: 'vein', cut: 0.2 });
+      box([S.barrel[2], S.barrel[2], S.barrel[0]], [0, y, z + S.barrel[1]], { both: false, cut: 0.5 });
+      for (const q of S.collars) box([2.9, 2.9, 1.1], [0, y, z + q], { both: false, paint: q === S.collars.at(-1) ? 'accent' : 'dark', cut: 0.6 });
+      S.lit.forEach(([q, l], i) => load(0, i, () => bl([2.3, 0.7, l], [0, y, z + q], { paint: 'vein', both: false }))); // its coils, lit one by one
+      box([1.4, 1.4, 0.3], [0, y, S.tip + 0.15], { both: false, paint: 'vein', cut: 0.2 });
     });
   });
   hose([[1.6, foot - 0.4, z + 2.6], [2.2, foot - 0.7, z + 3.4], [2.0, foot - 1.3, z + 3.8]], 0.14, { paint: 'metal' });
-}
+};
 
 const RACK = { hinge: [0, 5.7, RING + 1.2], low: 6.82, apart: [1.64, 1.18], tip: RING - 4.6 };
 /** The middle row stands a little wider than the two beside it, as the case does. */
@@ -205,6 +233,10 @@ function rack(b) {
   });
 }
 
+/** The longer heavy hull with `aft` behind its ring, and what shots meet of it: the hull and the house at its stern. */
+const longHull = (aft, ring = RING) => ({ draw: body({ ...LONG, aft, ring }), foot: 4.0, swings: 2.6, light: trackerAt(LONG.light, LONG.lightSize) });
+const LONG_BOXES = [[0, 2.8, 0, 9.0, 2.2, 17], [0, 5.2, 11.6, 2.4, 0.8, 3.0]];
+
 /** Their hulls and the mounts on them, as breakers.js has the Hegemony's. Square at its corners, it is met a little farther out than half its length (8.6): the sphere is as full of it as theirs is. */
 export const LANCES = Object.freeze({
   hulls: { light: { draw: body(LIGHT), foot: 3.0, reach: 9.2, swings: 2.6 }, heavy: { draw: body(HEAVY), foot: 4.0, reach: 14, swings: 2.6, light: trackerAt(HEAVY.light, HEAVY.lightSize) } },
@@ -213,8 +245,17 @@ export const LANCES = Object.freeze({
     greatrockets: { hull: 'heavy', draw: greatrockets, gun: [0, RAILS.y, RAILS.z], muzzles: railMuzzles('compact'), plates: LAMPS },
     arcgun: { hull: 'heavy', draw: arcgun, turns: RING, gun: ARC.hinge, muzzles: [[0, ARC.y, ARC.tip]], plates: 8 },
     tank: { draw: tank, turns: TANK.foot[2], gun: TANK.gun, muzzles: [[0, TANK.gun[1], TANK.tip]], light: trackerAt(TANK.light, TANK.lightSize) },
-    siegegun: { draw: siegegun, gun: SIEGE.hinge, lift: SIEGE.lift, tip: SIEGE.tip, plates: SIEGE.coils },
+    siegegun: { draw: siegegun(SIEGE), gun: SIEGE.hinge, lift: SIEGE.lift, tip: SIEGE.tip, plates: SIEGE.coils },
     rack: { draw: rack, turns: RING, gun: RACK.hinge, plates: TUBES.length, muzzles: TUBES.map((at) => [...tubeAt(at), RACK.tip]) },
     flaktank: { draw: flaktank, abreast: 2, turns: FLAK.gun[2], gun: FLAK.gun, muzzles: FLAK.hand.flatMap(([out, up]) => [1, -1].map((s) => [s * (FLAK.arm + out), FLAK.gun[1] + up, FLAK.tip])) },
+  },
+  fields: {
+    flaktank: { hull: { draw: body({ ...FIELD.flaktank, ring: 1.0 }), foot: 3.0, swings: 2.6 }, size: 0.72, by: [1, 1, 1], to: [-0.94, -0.68], reach: 7.2, long: 5.1 },
+    rack: { hull: { draw: body(FIELD.rack), foot: 3.0, swings: 2.6 }, size: 1.12, by: [1.57, 1.03, 1.12], to: [0.3, 0], reach: 9.8, long: 8.8 },
+    siegegun: { hull: { draw: body(FIELD.siegegun), foot: 3.0, swings: 2.6 }, size: 1.18, by: [1.18, 1.18, 1.18], reach: 14, long: 13.9, mount: { draw: siegegun(SIEGE_LONG), gun: SIEGE_LONG.hinge, lift: SIEGE.lift, tip: SIEGE_LONG.tip, plates: SIEGE_LONG.coils },
+      boxes: [[0, 2.4, 0, 7.4, 2.0, 13.9], [0, 5.4, 7.3, 2.6, 1.9, 3.4], [0, 6.85, -0.6, 1.75, 1.75, 11.8]], moves: { lifts: [SIEGE.rest, SIEGE.lift, 0.3, 1] } },
+    shield: { hull: longHull(cells, RING - 3.7), by: [1, 1, 1], to: [0, -3.7], ahead: 3.7, reach: 17.5, long: 17, boxes: [...LONG_BOXES, [0, 7.4, RING - 3.7, 3.5, 3.1, 3.5]] },
+    greatrockets: { hull: longHull(deflector), by: [1, 1, 1.2], to: [0, -0.52], rails: 1.2, reach: 17.5, long: 17, boxes: [...LONG_BOXES, [0, 8.0, -5.1, 5.1, 2.4, 10.9]], moves: { lifts: [0, RAILS.lift, 0, 1] } },
+    arcgun: { hull: longHull(dynamo), by: [1.15, 1.15, 1.15], to: [-0.66, -0.21], reach: 17.5, long: 17, boxes: [...LONG_BOXES, [0, 9.2, 2.6, 4.0, 5.0, 3.6], [0, 8.1, -9.5, 5.4, 1.6, 7.3]], moves: { turns: true } },
   },
 });
