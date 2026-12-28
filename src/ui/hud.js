@@ -59,6 +59,7 @@ import { inLane } from '../sim/broadside.js';
 import { inTheWay } from '../sim/crescentcharge.js';
 import { broadsideWarns } from '../sim/dreadnought.js';
 import { mateOf } from '../sim/bossquarry.js';
+import { gateAtYou } from '../sim/gateattacks.js';
 import { litShare, tenderShare } from '../sim/beacon.js';
 import { CONVOY_SIZE, progressOf } from '../sim/escort.js';
 import { goingIn } from '../sim/pairs.js';
@@ -78,8 +79,8 @@ import { scoreText, signedText } from './figures.js';
 const yours = (doing) => Boolean(doing) && !doing.who.wing;
 /** Whether a Devilfish (its mind `ai`) is at you: its attack from its sign on, the last shots of one, its ring of fire, its hold. */
 const rayAtYou = ({ act, over, noose, caught }) => (act?.mode !== 'set' && yours(act)) || yours(over) || yours(noose) || yours(caught);
-/** Whether `e` is a Devilfish winding up at you: its edge arrow blinks through the whole of the sign, for what you have turned from. */
-const windingUp = (e) => e.role === 'devilfish' && e.ai.act?.mode === 'tell' && yours(e.ai.act);
+/** Whether `e` is a Devilfish or the Gate winding up at you: its edge arrow blinks through the whole of the sign, for what you have turned from. */
+export const windingUp = (e) => (e.role === 'devilfish' || e.role === 'greatgate') && e.ai.act?.mode === 'tell' && yours(e.ai.act);
 /**
  * An enemy whose edge arrow warns of danger: one charging, aiming (a lance, a Tether's tractor), holding a ship in its
  * tractor, lunging, its lamps lit for a burst at you, about to rake, pulse or spit, coming with its saw, or opening to fire; and the Bloom's growth on a
@@ -91,15 +92,15 @@ export function dangerous(e) {
   return e.role === 'rammer' || emitterTell(e) > 0 || (spitTell(e) > 0 && !mateOf(e, 'spew')) || sawRevs(e) || (ROLE_STATS[e.role].lance && mode === 'aim') || (e.ai.beam && e.ai.beam.mode !== 'idle' && !mateOf(e, 'lance')) || menaces(e)
     || (ROLE_STATS[e.role].tractor && mode !== 'move')
     || (e.role === 'mimic' && mode === 'lunge') || (e.role === 'veilwing' && mode !== 'glide')
-    || (e.role === 'devilfish' && rayAtYou(e.ai)) || ((e.role === 'grazer' || e.role === 'warden') && e.ai.charge > 0 && (e.ai.quarry?.role ?? 'player') === 'player')
+    || (e.role === 'devilfish' && rayAtYou(e.ai)) || (e.role === 'greatgate' && gateAtYou(e.ai)) || ((e.role === 'grazer' || e.role === 'warden') && e.ai.charge > 0 && (e.ai.quarry?.role ?? 'player') === 'player')
     || (e.role === 'barbshell' && mode === 'tell') || (e.role === 'husk' && !e.claim.hauled);
 }
 
 /**
  * How far off an enemy's edge arrow still shows: ARROW_RANGE, or any distance for a barbshell, which may never come to
- * you, and for a Devilfish as it winds up at you. An intercept's courier has its own mark at any range (see objectiveShips).
+ * you, and for a Devilfish or the Gate as it winds up at you, or the Gate's fire is on its way. An intercept's courier has its own mark at any range (see objectiveShips).
  */
-export const arrowRange = (e) => (e.role === 'barbshell' || windingUp(e) ? Infinity : ARROW_RANGE);
+export const arrowRange = (e) => (e.role === 'barbshell' || windingUp(e) || (e.role === 'greatgate' && gateAtYou(e.ai)) ? Infinity : ARROW_RANGE);
 
 /**
  * Edge arrows in the pool: one for every flier the field can hold, MAX_FIELD of room (the biggest field's), the fins
