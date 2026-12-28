@@ -13,12 +13,12 @@ export const LAUNCH = { first: 3, every: 8, opens: 1.3, apart: 0.8, holds: 0.5, 
 /** How many launches it carries. */
 export const LAUNCHES = 8;
 /**
- * What it carries: how often each kind is drawn, the `most` of it in a launch, the sector it comes `from`. The smaller first, as they leave. (No frigate: its missiles on top of the fortress's own
- * were a sixth of all that hit you. No shield drone: it would shelter the fans.)
+ * What it carries: how often each kind is drawn, the `most` of it in a launch, the sector it comes `from`; of the `odd` ones, which hurt four times what a dart does, a launch has one at the most. The smaller first, as they leave.
+ * None a minelayer or a frigate: a minelayer's mines and a frigate's missiles took more of you than all the rest it launched. No shield drone: it would shelter the fans.
  */
 export const CARRIES = Object.freeze({
-  dart: { often: 5, most: 3 }, rammer: { often: 1.5, most: 1 }, pulsedrone: { often: 2, most: 1 }, buzzsaw: { often: 1, most: 1, from: 6 },
-  sniper: { often: 2, most: 1 }, minelayer: { often: 2, most: 1 }, strafer: { often: 4, most: 2 },
+  dart: { often: 5, most: 3 }, rammer: { often: 2, most: 1, odd: true }, pulsedrone: { often: 2, most: 1, odd: true }, buzzsaw: { often: 2, most: 1, odd: true, from: 6 },
+  sniper: { often: 3, most: 2 }, strafer: { often: 4, most: 2 },
 });
 /** The fewest and the most ships of a launch in sector `s`. */
 export const sizesAt = (s) => [s < 9 ? 2 : 3, s < 7 ? 4 : s < 10 ? 5 : 6];
@@ -31,7 +31,7 @@ export function planLaunches(rng, s) {
   while (loads.length < LAUNCHES) {
     const load = [], n = rng.int(least, most);
     while (load.length < n) {
-      const may = KINDS.filter((k) => s >= (CARRIES[k].from ?? 0) && load.filter((r) => r === k).length < CARRIES[k].most && !(load.length === 2 && load[0] === k && load[1] === k));
+      const may = KINDS.filter((k) => s >= (CARRIES[k].from ?? 0) && load.filter((r) => r === k).length < CARRIES[k].most && !(CARRIES[k].odd && load.some((r) => CARRIES[r].odd)) && !(load.length === 2 && load[0] === k && load[1] === k));
       let at = rng.range(0, may.reduce((sum, k) => sum + CARRIES[k].often, 0));
       load.push(may.find((k) => (at -= CARRIES[k].often) < 0) ?? may.at(-1));
     }

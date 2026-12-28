@@ -31,6 +31,7 @@ test('it carries eight launches of 2 to 6, small early and larger late, at least
         load.forEach((role) => kinds.add(role));
         if (load.length > 2) assert.ok(new Set(load).size > 1, `${load} is all one kind`);
         for (const [role, { most }] of Object.entries(CARRIES)) assert.ok(load.filter((r) => r === role).length <= most, `${load}: too many of ${role}`);
+        assert.ok(load.filter((r) => CARRIES[r].odd).length <= 1, `${load}: two of the odd ones`);
         if (i) assert.notDeepEqual([...load].sort(), [...plan[i - 1]].sort(), 'the same again');
       });
     }

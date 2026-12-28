@@ -29,10 +29,10 @@ function meet(biome, side, loads, [out, round, up], wing = 0) {
     sw.advance(1 / 60);
   }
 }
-/** At its bow, then after what has come out of it. */
-const watch = (u, till = 0.6) => {
+/** Slowly on toward its bow, level, then after what has come out of it. */
+const watch = (u, till = 0.72) => {
   steady(); sw.input.fire = false; f.throttle = 0.3;
-  if (u < till) steer(bow(), 0.3);
+  if (u < till) { steer(bow(), 0.3); f.velocity.copy(nose()).multiplyScalar(14).setY(0); f.position.y = seat.y; }
   else steer(own().reduce((sum, s) => sum.add(s.flight.position), v(0, 0, 0)).divideScalar(Math.max(1, own().length)), 0.05);
 };
 /** At the nearest of what it launched. */
@@ -41,7 +41,7 @@ const fight = () => { steady(); const e = own().sort((a, b) => a.flight.position
 export const SCENES = () => ({
   six: {
     words: 'Its jaws open, and six come out', seconds: 7.5, seat: true,
-    set: () => meet('city', 'hegemony', [['dart', 'dart', 'rammer', 'buzzsaw', 'strafer', 'strafer'], ['dart', 'strafer']], [400, 26, 10]),
+    set: () => meet('city', 'hegemony', [['dart', 'dart', 'rammer', 'buzzsaw', 'strafer', 'strafer'], ['dart', 'strafer']], [262, 32, 4]),
     fly: (u) => watch(u),
   },
   wing: {
@@ -51,12 +51,12 @@ export const SCENES = () => ({
   },
   mix: {
     words: 'The next launch is never the same', seconds: 7, seat: true,
-    set: () => meet('gas', 'compact', [['dart', 'pulsedrone', 'sniper', 'minelayer', 'strafer'], ['dart', 'strafer']], [400, -28, 8]),
+    set: () => meet('gas', 'compact', [['dart', 'pulsedrone', 'sniper', 'minelayer', 'strafer'], ['dart', 'strafer']], [262, -34, 2]),
     fly: (u) => watch(u),
   },
   dark: {
     words: 'Up to eight launches. Then its mouth goes dark', seconds: 8, seat: true,
-    set: () => meet('city', 'hegemony', [['dart', 'rammer', 'strafer']], [430, 18, 0]),
+    set: () => meet('city', 'hegemony', [['dart', 'rammer', 'strafer']], [290, 26, 2]),
     fly: () => watch(0),
   },
 });
