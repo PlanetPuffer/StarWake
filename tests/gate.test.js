@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { BOSS_PHASES, isShut, shipHit } from '../src/sim/boss.js';
-import { GATE, TEARS, gapAt, partOf } from '../src/sim/gatebody.js';
+import { GATE, TEARS, changeOf, gapAt, partOf } from '../src/sim/gatebody.js';
 import { DOOR, REST, STAGES, UNIT, changeAt, createStand, standGate } from '../src/gen/warships/gate/rig.js';
 import { PARTS } from '../src/gen/warships/gate/body.js';
 import { bring, gateFight, hit, lineTo, partOn, pass, put, shootOff, still } from './gatekit.js';
@@ -126,7 +126,7 @@ test('its hull is hurt while it changes, and it says it is changing', () => {
   assert.ok(boss.ai.change > 0.5);
   assert.ok(boss.dmg.staying.seal <= 0);
   assert.ok(hit(sim, boss, v(200, 340, -900), v(200, 340, 0)) > 0);
-  pass(sim, GATE.change);
+  pass(sim, changeOf(1));
   assert.equal(boss.ai.change, null);
   assert.equal(boss.ai.at, 2);
 });

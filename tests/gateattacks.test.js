@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { AT_ONCE, THROUGH, begin, burnGate } from '../src/sim/gateattacks.js';
 import { BOSS_PHASES } from '../src/sim/boss.js';
-import { GATE, gapAt, gapTakes, partOf } from '../src/sim/gatebody.js';
+import { GATE, changeOf, gapAt, gapTakes, partOf } from '../src/sim/gatebody.js';
 import { FIRE } from '../src/sim/gateshapes.js';
 import { HULLS } from '../src/gen/warships/gate/rig.js';
 import { warned } from '../src/sim/bossquarry.js';
@@ -90,7 +90,7 @@ test('it fires nothing while it changes, and what burnt from its body goes out a
   attacked(kit, 'lid', { seconds: 14, watch({ act }) { if (act.mode === 'do' && act.t > 1 && !begun) { begun = true; sim.wearGate(2); } } });
   assert.ok(begun && boss.ai.change !== null && boss.ai.act === null && boss.ai.fire.length === 0);
   boss.ai.rest = 0;
-  while (boss.ai.change !== null && boss.ai.change < GATE.change - 0.1) {
+  while (boss.ai.change !== null && boss.ai.change < changeOf(1) - 0.1) {
     sim.step(DT, controls(sim));
     assert.ok(boss.ai.act === null && boss.ai.fire.length === 0);
   }

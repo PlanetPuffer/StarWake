@@ -107,7 +107,7 @@ import { MINE_DRAG, createOrdnance } from './ordnance.js';
 import { bearsDown, clingsFor, jointsOpen, RAY, stepRay } from './devilfishattacks.js';
 import { RAY_TEARS, standRay } from './devilfishfight.js';
 import { flyRay } from './devilfishflight.js';
-import { GATE, gapTakes, layGate, losePart, stepGateBody, strays } from './gatebody.js';
+import { changeOf, gapTakes, layGate, losePart, stepGateBody, strays } from './gatebody.js';
 import { flyGate } from './gateflight.js';
 import { attacking, burnGate, ofGate, throughIt } from './gateattacks.js';
 import { lightFire } from './gatehelm.js';
@@ -1802,7 +1802,7 @@ export function createSim({
       for (let s = boss.phase + 1; s <= Math.min(stage, phases.length); s++) {
         boss.dmg.hull = Math.min(boss.dmg.hull, phases[s - 1].at * boss.dmg.hullMax);
         updatePhase(boss);
-        if (through) stepGateBody(boss, sim, GATE.change, phases, gateIo);
+        if (through) stepGateBody(boss, sim, changeOf(boss.ai.at), phases, gateIo);
       }
       if (through) layGate(boss);
     },
@@ -4601,7 +4601,10 @@ export function createSim({
     if (sim.works) for (const w of sim.works) sim.solidHulls.push(w);
     for (const o of sim.afloat) if (o.alive) sim.solidHulls.push(o);
     if (deadShip) sim.solidHulls.push(deadShip);
-    if (sim.boss?.ai.husk) sim.solidHulls.push(sim.boss.ai.husk); // a Gate's ring, once it is dead
+    if (sim.boss?.role === 'greatgate') { // a Gate's ring, once it is dead, and the warships it has thrown
+      if (sim.boss.ai.husk) sim.solidHulls.push(sim.boss.ai.husk);
+      for (const o of sim.boss.ai.thrown) if (o.alive) sim.solidHulls.push(o);
+    }
     if (sim.groundFight) for (const s of sim.groundFight.solid) sim.solidHulls.push(s);
     if (sim.swarm?.launch?.solid && !arriving(sim.swarm.boss)) { // what brought the Swarm, while it is there (see launchship.js): it breaks the rocks it touches, as a boss does
       sim.solidHulls.push(sim.swarm.launch);
@@ -9138,6 +9141,7 @@ export function createSim({
   const gateIo = {
     newId: () => nextId++,
     fell: (part) => destroy(part, 'player'), // its arc is dead, and it with it: yours
+    drop: (part) => destroy(part, null), // …or is thrown, and it with it: nobody's
     /** Its part `n` grown back in its gap, at `share` of its hull: paid for already. */
     regrow(host, n, share) {
       const p = bossParts(host.plan, host.look)[n], part = addPart(host, p.plan, mountOn(p.mount, host.parts), { paid: true });
@@ -9190,7 +9194,7 @@ export function createSim({
 
   /** What the Gate's attacks and its small guns need of the world (gateattacks.js burnGate, gateguns.js). */
   const gateFightIo = {
-    each: stormIo.each, radius: stormIo.radius, bolt: rayIo.bolt,
+    each: stormIo.each, radius: stormIo.radius, bolt: rayIo.bolt, newId: gateIo.newId, drop: gateIo.drop,
     /** `amount` before the sector's scale, `through` of it past the shield. */
     damage(ship, amount, through, at, from, by) {
       const all = amount * damageScale(by), up = ship.dmg.shield > 0, { hull } = ship.dmg;

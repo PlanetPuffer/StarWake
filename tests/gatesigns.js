@@ -17,6 +17,8 @@ const SIGNS = {
   war: every('point', HULLS), slot: () => [-1, -0.5, 0, 0.5, 1].flatMap((x) => [1, -1].flatMap((side) => [150, 350].map((z) => new Vector3(680 * x, side * FIRE.slot.high, -z)))), // (the near end of its two grids)
   wheel: every('point'), rope: every('point'),
   cut: (ai, fire) => { const n = ai.body.lash.findIndex((l) => l.fire === fire), horn = ai.stand[`horn${HORNS[Math.max(0, n)]}`]; return Array.from({ length: 8 }, (_, k) => new Vector3(...along((k * (HORN + 4)) / 7).slice(0, 3)).applyMatrix4(horn).multiplyScalar(UNIT)); },
+  ship: (ai, fire) => { const arc = ai.stand[`arc${ai.act?.arc ?? 0}`]; return Array.from({ length: 6 }, (_, k) => new Vector3(28 + 5 * k, 12 * (k % 3) - 12, 0).applyMatrix4(arc).multiplyScalar(UNIT)); },
+  mill: () => ring(FIRE.mill.hole + 200, -FIRE.mill.face), geysers: () => ring(450, -FIRE.geysers.from),
 };
 /** Where the sign of `fire` of the Gate `boss` shows, in the world. */
 export const signOf = (boss, fire) => SIGNS[fire.kind](boss.ai, fire).map((p) => p.applyQuaternion(boss.flight.quaternion).add(boss.flight.position));

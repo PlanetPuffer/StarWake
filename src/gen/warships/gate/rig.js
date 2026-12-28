@@ -21,9 +21,10 @@ export const on = (q, r, z) => [Math.cos(q) * r, Math.sin(q) * r, z];
 /**
  * What its body is doing. `wake`: the hoods drawn back off the warships, horns up; `guns`: its grown guns out; `door`: 0 shut, 1 its
  * petals back and the heart in the rim; `unfold`: horns and ships swung right out; `apart`: the ring broken into two wheels, which turn
- * against each other by `roll`; `lost`: its arcs adrift; `grown`: its throat in a coat of its own, its petals thrown wide, its heart bare.
+ * against each other by `roll`; `gather`: the warships' wheel drawn in flat about the horns' again; `mill`: how far it stands off before them (its drawing's units);
+ * `lost`: its arcs adrift; `grown`: its throat in a coat of its own, its petals thrown wide, its heart bare.
  */
-export const REST = Object.freeze({ wake: 0, guns: 0, door: 0, unfold: 0, apart: 0, roll: 0, lost: 0, grown: 0 });
+export const REST = Object.freeze({ wake: 0, guns: 0, door: 0, unfold: 0, apart: 0, roll: 0, gather: 0, mill: 0, lost: 0, grown: 0 });
 /** …in each of its five stages (its roll apart, which goes on). */
 export const STAGES = Object.freeze([
   REST,
@@ -70,12 +71,12 @@ export const NEST = Object.freeze([0, DOOR - 2.5, -4]);
 
 const Z = new Vector3(0, 0, 1), LEANS = new Vector3(0.9, 0.44, 0);
 /** How far the warships' arcs go out from the horns' as the ring breaks. */
-const OUT = 48;
+const OUT = 48, GATHERED = 0.2; // (…and how much of that is left, gathered)
 /** How far a warship's root slides out of its arc as it swings, for each radian; how far it is turned in from the rim, asleep. */
 const SLIDE = 6, SHUT = 0.42;
-const swing = (i, wake, unfold, apart) => (i % 2 ? Math.max(0.5 * wake * (1 - apart), 1.16 * unfold, 1.16 * Math.sin(Math.PI * clamp(apart * 1.1)) ** 0.4) : -SHUT + Math.max(0.4 * wake, 1.36 * unfold));
-/** How far what arc `i` carries stands swung out (radians): shut, along the rim; lifted once it wakes; right out unfolded; the horns out of the way of the arcs that go past as the ring breaks, then in again. */
-export const swung = (i, s) => swing(i, s.wake, s.unfold, s.apart);
+const swing = (i, wake, unfold, apart, gather) => (i % 2 ? Math.max(0.5 * wake * Math.max(1 - apart, gather), 1.16 * unfold, 1.16 * Math.sin(Math.PI * clamp(apart * 1.1)) ** 0.4) : -SHUT + Math.max(0.4 * wake, 1.36 * unfold));
+/** How far what arc `i` carries stands swung out (radians): shut, along the rim; lifted once it wakes; right out unfolded; the horns out of the way of the arcs that go past as the ring breaks, then in again, and lifted as the wheels gather. */
+export const swung = (i, s) => swing(i, s.wake, s.unfold, s.apart, s.gather);
 /** How hood `n` of `held` stands, `open` 0 out over the bow, 1 drawn back on the root: [how far along the ship, how large, how far drawn together], into `out`. */
 function hoodAt(held, last, n, open, out) {
   const u = ease(clamp(open * 1.4 - (HOODS - 1 - n) * 0.13));
@@ -108,17 +109,22 @@ export const createLash = () => HORNS.map(() => ({ held: 0, turn: new Quaternion
 /** A stand for `standGate` to fill: a matrix for each piece, in the drawing's units. */
 export const createStand = () => Object.fromEntries(PIECES.map((name) => [name, new Matrix4()]));
 
+const TURNED = 40, X = new Vector3(1, 0, 0), _flip = new Quaternion(); // (as far off as it is turned about)
 const _q = new Quaternion(), _tilt = new Quaternion(), _lost = new Quaternion(), _p = new Vector3(), _s = new Vector3(1, 1, 1), _m = new Matrix4(), _h = [0, 0, 0], ONE = new Vector3(1, 1, 1), Y = new Vector3(0, 1, 0);
 /** Where each piece of it is in state `s` (as REST), into `out` (createStand). Nothing is made. */
 export function standGate(s, out) {
-  const { wake, guns, door, unfold, apart, roll, lost, grown } = s, u = ease(apart);
+  const { wake, guns, door, unfold, apart, roll, gather, mill, lost, grown } = s, u = ease(apart), near = ease(gather);
   for (let i = 0; i < N; i++) {
     // Broken, the arcs with a warship go out to a wider wheel, which leans over and turns against the horns'.
-    const wide = i % 2 === 0, a = i * STEP + (wide ? -roll : roll), go = u * (wide ? OUT : 3) + lost * (wide ? 78 + 14 * hash(i, 3) : 58 + 8 * hash(i, 3)), arc = out[`arc${i}`];
-    _tilt.setFromAxisAngle(LEANS, wide ? 0.26 * u : -0.14 * u);
+    const wide = i % 2 === 0, a = i * STEP + (wide ? -roll : roll), go = u * (wide ? OUT * mix(1, GATHERED, near) : 3) + lost * (wide ? 78 + 14 * hash(i, 3) : 58 + 8 * hash(i, 3)), arc = out[`arc${i}`];
+    _tilt.setFromAxisAngle(LEANS, (wide ? 0.26 : -0.14) * u * (1 - near));
     _p.set(Math.cos(a) * go, Math.sin(a) * go, lost * 40 * (hash(i, 8) - 0.5)).applyQuaternion(_tilt);
+    if (wide && mill > 0) { // …or stands off before the horns', turned about as it goes, its face to theirs
+      _tilt.premultiply(_flip.setFromAxisAngle(X, Math.PI * ease(mill / TURNED)));
+      _p.applyQuaternion(_flip).z -= mill;
+    }
     arc.compose(_p, _tilt.multiply(_q.setFromAxisAngle(Z, a)).multiply(_lost.setFromAxisAngle(LEANS, lost * (hash(i, 5) - 0.5) * 2)), ONE);
-    const w = clamp(wake * 1.25 - (i % 3) * 0.1), turn = swing(i, wake, unfold, apart);
+    const w = clamp(wake * 1.25 - (i % 3) * 0.1), turn = swing(i, wake, unfold, apart, near);
     out[`gun${i}`].copy(arc).multiply(_m.makeTranslation(0, 0, 11 * (1 - Math.min(w, guns))));
     if (!wide) {
       const horn = out[`horn${i}`].copy(arc).multiply(HORN_ROOT).multiply(_m.makeRotationZ(-turn)), l = s.lash?.[(i - 1) / 2];

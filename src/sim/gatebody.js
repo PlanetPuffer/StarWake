@@ -1,16 +1,17 @@
 // The Gate's body as the sim has it (docs/superpowers/specs/2026-12-27-starwake-boss-design.md): what it does with itself by its stage
 // and in the ten seconds between two, where that puts its hull's solids and its parts (gen/warships/gate), and the gaps its lost
-// parts leave, which close. When its ring is lost its arcs stay where they were, a dead thing of their own (`husk`): cover, no more.
+// parts leave, which close. A warship it throws (gatebroken.js) is off it for good, arc and all, a thing of its own (`thrown`). When its ring is
+// lost its arcs stay where they were, a dead thing of their own (`husk`): cover, no more. Its hull gone it breaks open, and stands (`breakOpen`).
 // No attack is here. It asks of the world only what `io` hands it (world.js gateIo).
-import { Quaternion, Vector3 } from 'three';
+import { Matrix4, Quaternion, Vector3 } from 'three';
 import { GAP, HOODED, HULL, PARTS } from '../gen/warships/gate/body.js';
-import { REST, STAGES, UNIT, changeAt, createLash, createStand, ease, mix, standGate } from '../gen/warships/gate/rig.js';
+import { PIECES, REST, STAGES, UNIT, changeAt, createLash, createStand, ease, mix, ringPiece, standGate } from '../gen/warships/gate/rig.js';
 import { hullOf, refitHull } from './boss.js';
 import { solidExtent } from './solids.js';
 import { COMES_HOME, STRAY, stepStray, strayOf } from './gatestray.js';
 
 export const GATE = Object.freeze({
-  change: 10,      // seconds it changes for between stages: it fires nothing, and its hull is hurt as ever
+  change: Object.freeze([10, 10, 3.6, 4]), // seconds it changes for, out of each stage: it fires nothing, and its hull is hurt as ever
   soft: 1.5,       // what a hit in an open gap counts for
   closes: 40,      // seconds a gap takes to close, from both ends…
   held: 3,         // …but not while it was hit so lately
@@ -18,6 +19,8 @@ export const GATE = Object.freeze({
   mends: 0.003,    // of its full hull a second…
   after: 8,        // …once nobody has hit it for so long, and never past the last stage's mark
   drift: 5,        // the arcs' drift, lost: units a second
+  wheels: 0.35,    // how fast its two wheels turn against each other, broken (radians a second each)
+  opens: 2.6,      // seconds it takes to break open, its hull gone
 });
 /** The share of its full hull each part takes with it, the first time. */
 export const TEARS = Object.freeze({ gatebow: 0.012, gategun: 0.008, gatehood: 0.006, gatehorn: 0.012, gatepetal: 0.003, gateeye: 0, gateheart: 0 });
@@ -32,11 +35,15 @@ const _p = new Vector3(), _q = new Quaternion(), _s = new Vector3(), _v = new Ve
 export const createGateBody = () => ({
   at: 1, change: null, moved: true, body: { ...REST, lash: createLash() }, stand: createStand(),
   gaps: PARTS.map(() => ({ state: 'whole', shut: 0, held: 0, mended: false, stray: null })), // whole, gap (closing by `shut`, or till its `stray` is home: gatestray.js) or gone for good
-  hitAt: -Infinity, husk: null, wheels: 0.35, // how fast its two wheels turn against each other, broken (radians a second each)
+  hitAt: -Infinity, husk: null, thrown: [], list: HULL, wheels: GATE.wheels, // `list`: what of HULL is still its own; `wheels`: how fast its two wheels turn now
 });
 
 /** Whether it is changing: it fires nothing. */
 export const changing = (gate) => gate.change !== null;
+/** Seconds its change out of stage `at` takes. */
+export const changeOf = (at) => GATE.change[at - 1];
+/** Whether arc `i` is off it, thrown. */
+export const thrownOff = (gate, i) => gate.thrown.some((o) => o.arc === i);
 /** The solids of `list` (of HULL's shape) laid by `stand` into `solids`. */
 function lay(list, solids, stand) {
   for (let i = 0; i < list.length; i++) {
@@ -48,7 +55,7 @@ function lay(list, solids, stand) {
     s.inv.copy(s.turn).invert();
   }
 }
-const OWN = HULL.filter((h) => !h.ring), RINGED = HULL.filter((h) => h.ring);
+const OWN = HULL.filter((h) => !h.ring);
 /** A hull of HULL's `list`, to be laid. */
 const hullFor = (list) => hullOf({ solids: list.map(({ solid }) => ({ ...solid, turn: new Quaternion(), center: [0, 0, 0], half: solid.type === 'box' ? solid.half.map((v) => v * UNIT) : solid.half * UNIT, ...(solid.radius ? { radius: solid.radius * UNIT } : { inner: solid.inner * UNIT, outer: solid.outer * UNIT }) })) });
 
@@ -67,10 +74,10 @@ export function layGate(boss) {
   g.moved = false;
   standGate(g.body, g.stand);
   if (g.husk) {
-    lay(RINGED, g.husk.hull.solids, g.stand);
+    lay(g.husk.list, g.husk.hull.solids, g.stand);
     refitHull(g.husk.hull);
-    lay(OWN, boss.hull.solids, g.stand);
-  } else lay(HULL, boss.hull.solids, g.stand);
+  }
+  lay(g.list, boss.hull.solids, g.stand);
   coat(boss.hull.solids[0], g.body.grown);
   refitHull(boss.hull);
   for (const part of boss.parts) if (part.alive) layPart(boss, part);
@@ -155,16 +162,45 @@ export function gapTakes(boss, at) {
 /** How far its hull may mend: to the mark its stage began at. */
 const mark = (boss, phases) => phases[(boss.phase ?? 1) - 1].at * boss.dmg.hullMax;
 
+/** What of it goes with arc `i`: its pieces. */
+const ARCS = [0, 1, 2, 3, 4, 5].map((i) => PIECES.filter((p) => ringPiece(p) && p.replace(/^\D+/, '')[0] === `${i}`));
+/** Its own middle along a thrown warship, from the root of its sheath (the drawing's units). */
+const AMID = new Matrix4().makeTranslation(0, 0, -30), _frame = new Matrix4();
+/**
+ * Its arc `i` off it with its warship, for good: a thing of its own, solid, that nothing hurts. Its frame is the ship's own: its bow along -z, its deck up. What rode on it that still stood goes with it (`bare`: what did not).
+ * It pays nothing: nobody shot it off.
+ */
+export function throwArc(boss, i, io) {
+  const g = boss.ai, f = boss.flight, on = new Set(ARCS[i]), bare = g.gaps.map((gap) => gap.state !== 'whole'), stand = {};
+  _frame.multiplyMatrices(g.stand[`ship${i}`], AMID);
+  _frame.decompose(_p, _q, _s);
+  const flight = { position: _p.clone().multiplyScalar(UNIT).applyQuaternion(f.quaternion).add(f.position), velocity: f.velocity.clone(), quaternion: f.quaternion.clone().multiply(_q) };
+  _frame.invert();
+  for (const piece of on) stand[piece] = new Matrix4().multiplyMatrices(_frame, g.stand[piece]);
+  const bow = PARTS.find((p) => p.role === 'gatebow' && p.arc === i), list = [...HULL.filter((h) => on.has(h.on)), ...(bare[bow.n] ? [] : bow.solids.map((solid) => ({ on: bow.on, solid })))], hull = hullFor(list);
+  lay(list, hull.solids, stand);
+  refitHull(hull);
+  const o = { id: io.newId(), role: 'warship of the gate', thrown: true, arc: i, t: 0, dead: null, burnt: 0, side: boss.side, alive: true, friendly: false, arrival: 0, radius: boss.radius, plan: { radius: boss.radius }, hull, dmg: null, mount: null, bare, stand, flight, ai: { through: g.through } };
+  g.thrown.push(o);
+  g.list = g.list.filter((h) => !on.has(h.on));
+  boss.hull = hullFor(g.list);
+  g.moved = true;
+  for (const p of PARTS) if (p.root && on.has(p.on)) Object.assign(g.gaps[p.n], { state: 'gone', stray: null, mended: true });
+  for (const part of [...boss.parts]) if (part.alive && on.has(partOf(part).on)) io.drop(part);
+  return o;
+}
+
 /** Its ring dead where it is: a thing of its own, which nothing hurts. */
 function letGoRing(boss, io) {
   const g = boss.ai, f = boss.flight;
   const bare = g.gaps.map((gap) => gap.state !== 'whole'); // what was off it already: the rest lies dead on its arcs
   for (const p of PARTS) if (RING.has(p.role)) Object.assign(g.gaps[p.n], { state: 'gone', stray: null });
-  const hull = hullFor(RINGED);
+  const list = g.list.filter((h) => h.ring), hull = hullFor(list);
   g.husk = {
-    id: io.newId(), role: 'husk of the gate', side: boss.side, alive: true, friendly: false, arrival: 0, radius: boss.radius, plan: { radius: boss.radius }, hull, dmg: null, mount: null, bare,
+    id: io.newId(), role: 'husk of the gate', list, thrown: true, side: boss.side, alive: true, friendly: false, arrival: 0, radius: boss.radius, plan: { radius: boss.radius }, hull, dmg: null, mount: null, bare, ai: { through: g.through },
     flight: { position: f.position.clone(), velocity: f.velocity.clone().setLength(GATE.drift), quaternion: f.quaternion.clone() },
   };
+  g.list = OWN;
   boss.hull = hullFor(OWN);
   for (const part of [...boss.parts]) if (part.alive && RING.has(part.role)) io.fell(part); // (it tears nothing off the hull: see losePart)
 }
@@ -195,17 +231,17 @@ export function stepGateBody(boss, sim, dt, phases, io) {
   }
   if (g.change !== null) {
     g.change += dt;
-    changeAt(g.at, Math.min(1, g.change / GATE.change), body);
+    changeAt(g.at, Math.min(1, g.change / changeOf(g.at)), body);
     body.unfold = unfoldsFrom(g.folded, STAGES[g.at - 1].unfold, STAGES[Math.min(g.at, STAGES.length - 1)].unfold, body.unfold, g.change);
     g.moved = true;
-    if (g.change >= GATE.change) {
+    if (g.change >= changeOf(g.at)) {
       g.at++;
       g.change = null;
       Object.assign(body, STAGES[g.at - 1], { roll: body.roll });
       io.emit('stage', { stage: g.at });
     }
   }
-  if (body.apart > 0.6 && body.lost === 0) {
+  if (body.apart > 0.6 && body.lost === 0 && g.wheels !== 0) {
     body.roll = (body.roll + g.wheels * dt) % (2 * Math.PI);
     g.moved = true;
   }
