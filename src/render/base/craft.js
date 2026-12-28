@@ -1,11 +1,11 @@
 // The small things that move about Cairn, and who works there: shuttles, a plane, a tug, carts, the lift's car, a crew and its gear. Bows to +z,
 // drawn from the base's own shapes and skin; each a `draw(c)` of movers.js `shape`. No navy's colours, and no red: sea green, straw and violet on cream.
 import { P } from './parts.js';
-import { KIND, SECTION, paint } from './soup.js';
+import { KIND, SECTION, TAU, paint } from './soup.js';
 
 const lamp = (r, g, b) => [r, g, b, KIND.light];
 /** Lamps, all under the bloom's threshold by day. */
-export const LIT = { warm: lamp(0.95, 0.66, 0.4), white: lamp(0.85, 0.82, 0.74), green: lamp(0.3, 0.85, 0.5), amber: lamp(1.0, 0.6, 0.12) };
+export const LIT = { warm: lamp(0.95, 0.66, 0.4), white: lamp(0.85, 0.82, 0.74), green: lamp(0.3, 0.85, 0.5), amber: lamp(1.0, 0.6, 0.12), jet: lamp(0.95, 0.74, 0.5) };
 /** What traffic shows by night, stronger than a lamp that stands: white before and amber behind, to be told from the lit town far off. */
 const HEAD = [1, 0.92, 0.72], TAIL = [1, 0.5, 0.12];
 const TRADES = [0x3d8f80, 0xc9a04a, 0x7566ad].map((hex) => ({ coat: paint(hex, 'plate', 1.02), flat: paint(hex) }));
@@ -186,4 +186,35 @@ export function liftCar(c) {
   for (const x of [-4.7, 4.7]) { s.box([0.5, 7, 0.8], [x, 0.5, 0.6], P.steel); s.rod([x, 7.4, 0.6], [x, 1, 11.8], 0.2, P.steel, 0.2, 4); s.box([0.3, 0.3, 11], [x, 2, 6.6], P.metal); for (const z of [4, 8, 11.6]) s.box([0.3, 1.2, 0.3], [x, 1, z], P.metal); }
   s.box([9.6, 0.6, 0.6], [0, 7, 0.6], P.steel); crate(c, [-2, 1.2, 5.4], [4, 3.2, 7], 0); crate(c, [2.6, 1.2, 6], [3.2, 2.8, 6], 2); s.box([0.8, 0.8, 0.8], [0, 7.6, 0.6], LIT.amber);
   c.lamp([0, 8.2, 0.6], 9, LIT.amber); for (const x of [-4.7, 4.7]) { s.box([0.5, 0.5, 0.5], [x, 2.2, 12], LIT.warm); c.lamp([x, 2.6, 12.4], 6, LIT.warm); }
+}
+
+// ---------- the port's own ----------
+/** Engines at [x, y, z, r], each a drum with a lit throat. */
+const jets = (c, list) => { for (const [x, y, z, r] of list) { c.s.hull([[z - r * 0.9, r * 0.86, r * 0.86, x, y], [z + r * 1.6, r * 1.1, r * 1.1, x, y], [z + r * 3.4, r * 0.7, r * 0.7, x, y]], (v) => (v < z ? P.steel : P.shell), { section: SECTION.round, ends: [null, P.dark] }); const ring = Array.from({ length: 8 }, (_, i) => [x + Math.cos((i / 8) * TAU) * r * 0.74, y + Math.sin((i / 8) * TAU) * r * 0.74, z - r * 0.8]); c.s.fan(ring, LIT.jet); } };
+/** A trader, 38 long: a glazed cab, six boxes of freight slung along its spine, three engines astern. */
+export const trader = (k) => (c) => {
+  const { s } = c, t = TRADES[k];
+  s.hull([[9, 3, 2.6, 0, 5], [10.4, 3.7, 3.3, 0, 5.2], [14, 3.6, 3.1, 0, 5.2], [16.6, 2.6, 1.9, 0, 4.7], [18.6, 1.2, 0.8, 0, 4]], (z, j) => (z > 14 && z < 16.6 && j > 1 && j < 5 ? GLASS : z > 16.6 ? t.flat : j === 1 || j === 5 ? P.windows : t.coat), { ends: [P.dark, P.edge] });
+  s.hull([[9.2, 3.95, 3.5, 0, 5.2], [10, 3.95, 3.5, 0, 5.2]], t.flat, { ends: [P.edge, P.edge] }); s.box([2.6, 1.6, 3], [0, 8.2, 11.6], P.shell, { cut: 0.5, top: [0.7, 0.7] }); s.rod([0.7, 9.6, 11], [0.7, 13, 10.4], 0.12, P.metal, 0.06, 4);
+  s.hull([[-13, 1.3, 1.5, 0, 6.2], [9.4, 1.3, 1.5, 0, 6.2]], (z, j) => (j === 3 ? P.dim : t.coat), {});
+  for (let q = 0; q < 3; q++) for (const e of [-1, 1]) { const z = 5.2 - q * 6.7; crate(c, [e * 2.7, 1.1, z], [3.6, 4.1, 6], (k * 2 + q * 3 + (e > 0 ? 1 : 0)) % 9); }
+  for (let q = 0; q < 4; q++) s.box([6.6, 0.8, 0.7], [0, 5.6, 8.6 - q * 6.7], P.edge);
+  s.hull([[-17.6, 2, 2, 0, 5.8], [-15.6, 3.1, 2.7, 0, 5.8], [-12.8, 2.7, 2.4, 0, 5.8]], (z, j) => (j === 1 || j === 5 ? PALE : t.coat), { ends: [P.dark, P.edge] });
+  for (const e of [-1, 1]) { s.quad([e * 2, 7, -16], [e * 7, 6.7, -17], [e * 7, 6.7, -13.6], [e * 2, 7, -12.8], PALE); s.quad([e * 6.6, 7, -17.6], [e * 8.2, 11.4, -20], [e * 8.2, 11.4, -18], [e * 6.6, 7, -13.8], t.flat); s.box([0.5, 2.4, 1.6], [e * 2.6, 0, 10.6], P.steel); s.box([0.5, 0.5, 0.5], [e * 8.2, 11.2, -19], e > 0 ? LIT.green : LIT.warm); }
+  jets(c, [[-7, 6, -16.5, 1.7], [7, 6, -16.5, 1.7], [0, 5.8, -17.4, 1.3]]); s.box([1.8, 0.4, 0.4], [0, 4.1, 18.4], LIT.white); c.lamp([0, 4.3, 19], 9, HEAD); c.lamp([0, 6, -19.4], 8, TAIL, 0.4);
+};
+/** The bulker of the great arch, 104 long: a whale's bow, twenty great boxes in a ribbed cage, a bridge astern, five drums of engines. */
+export function bulker(c) {
+  const { s } = c, t = TRADES[0];
+  const bow = s.hull([[31, 11, 8.6, 0, 11], [33, 12.6, 10, 0, 11.4], [40, 12.4, 9.6, 0, 11.4], [47, 10, 7.4, 0, 10.6], [52, 6.4, 4, 0, 9], [55, 3, 1.4, 0, 7.8]], (z, j) => (z < 33 ? t.flat : j === 3 ? PALE : j === 1 || j === 5 ? (z < 47 ? P.windows : t.coat) : t.coat), { ends: [P.dark, P.edge] });
+  s.plate(bow, [34, 45], [2.15, 2.85], PALE, 0.5); s.plate(bow, [34, 45], [4.15, 4.85], PALE, 0.5); s.plate(bow, [35, 39], [3.2, 3.8], P.edge, 0.6);
+  s.hull([[41, 5, 2.6, 0, 21], [43, 5.6, 3, 0, 21.4], [47, 4, 2, 0, 19.6]], (z, j) => (z > 43 && j > 1 && j < 5 ? GLASS : j === 1 || j === 5 ? P.windows : PALE), { ends: [P.shell, P.edge] });
+  s.hull([[-36, 3, 3.4, 0, 14], [32, 3, 3.4, 0, 14]], (z, j) => (j === 3 ? P.floor : P.shell), {}); s.hull([[-36, 8, 1.6, 0, 2.6], [32, 8, 1.6, 0, 2.6]], P.dim, {});
+  for (let q = 0; q < 5; q++) for (const e of [-1, 1]) for (const v of [0, 1]) crate(c, [e * 6.6, 4 + v * 8.6, 24.6 - q * 13.2], [7.4, 8.2, 12.2], (q * 3 + v * 2 + (e > 0 ? 1 : 0) * 5) % 13);
+  for (let q = 0; q <= 5; q++) { const z = 31.2 - q * 13.2; for (const e of [-1, 1]) { s.box([1.2, 18.6, 1.3], [e * 11, 3, z], P.edge, { cut: 0.2 }); s.box([0.8, 0.8, 0.8], [e * 11, 22, z], q % 2 ? LIT.white : LIT.warm); } s.box([22.6, 1.2, 1.3], [0, 21.2, z], P.edge); s.box([22.6, 1.2, 1.3], [0, 2, z], P.edge); }
+  const aft = s.hull([[-49, 9, 7, 0, 11.6], [-46, 12.4, 9.6, 0, 11.8], [-37, 12.6, 9.8, 0, 11.8], [-35, 11, 8.6, 0, 11.4]], (z, j) => (z > -37 ? t.flat : j === 3 ? PALE : j === 1 || j === 5 ? t.coat : P.shell), { ends: [P.dark, P.edge] });
+  s.plate(aft, [-46, -38], [0.1, 0.9], PALE, 0.5); s.plate(aft, [-46, -38], [6.1, 6.9], PALE, 0.5);
+  s.box([12, 7, 7], [0, 20.6, -41], PALE, { cut: 1.4, top: [0.8, 0.8] }); s.box([15, 3.6, 5.4], [0, 27.2, -40.4], P.windows, { cut: 1, cap: P.edge }); s.box([16, 0.9, 6.2], [0, 30.6, -40.4], t.flat, { cut: 1 }); for (const e of [-1, 1]) { s.rod([e * 5, 31, -42], [e * 6, 41, -44], 0.35, P.metal, 0.12, 4); s.quad([e * 11.6, 16, -48], [e * 21, 28, -54], [e * 21, 28, -48.6], [e * 11.6, 16, -37], t.coat); s.box([1, 1, 1], [e * 21, 27.8, -51], e > 0 ? LIT.green : LIT.warm); }
+  jets(c, [[-7, 15.6, -49, 3.2], [7, 15.6, -49, 3.2], [-7, 7.4, -49, 3.2], [7, 7.4, -49, 3.2], [0, 11.6, -50, 2.4]]); s.box([4, 0.8, 0.8], [0, 8, 54.6], LIT.white);
+  c.lamp([0, 8.4, 55.4], 14, HEAD); c.lamp([0, 11.6, -53], 14, TAIL, 0.3); for (const e of [-1, 1]) c.lamp([e * 21, 28.6, -51], 8, HEAD);
 }

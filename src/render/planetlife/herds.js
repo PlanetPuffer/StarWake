@@ -14,6 +14,7 @@ import { createHerd } from './roam.js';
  */
 export const HERDS = Object.freeze({
   rocky: { apart: 750, herds: 3, of: 12, long: [7, 9.5], young: 0.2, walk: 2.2, run: 30, stride: 1.1, spread: 30, steep: 0.5, dry: 2, needs: 260, dust: 0xb0a488 },
+  forest: { apart: 900, herds: 2, of: 7, long: [6, 8], young: 0.25, walk: 2, run: 30, stride: 1.1, spread: 24, steep: 0.5, dry: 2, needs: 260 },
   ice: { apart: 1000, herds: 2, of: 13, long: [7.5, 9.8], young: 0.15, walk: 5, run: 25, stride: 1.0, gap: 13, steep: 0.5, dry: 2, needs: 300, dust: 0xf4f8ff },
   desert: { apart: 1000, herds: 2, of: 8, long: [8.5, 10], walk: 5.5, run: 23, stride: 1.3, gap: 17, steep: 0.45, dry: 2, needs: 260, dust: 0xe4c08c },
   lava: { apart: 620, herds: 2, of: 11, long: [6.5, 9], young: 0.2, walk: 2, run: 21, stride: 1.0, spread: 28, steep: 0.5, dry: 38, needs: 200, dust: 0x6a5c58 },
@@ -51,7 +52,7 @@ function shadeMaterial(shared, lay, place, giant) {
   return dark;
 }
 
-export function createHerds({ terrain, seed, shared, puffs, sun, fill, cut, fought, barsNear, thingsNear, looseStones, takenNear, settled }) {
+export function createHerds({ terrain, seed, shared, puffs, sun, fill, cut, fought, barsNear, thingsNear, looseStones, takenNear, clears, settled }) {
   const { biome } = terrain.plan, kind = HERDS[biome];
   if (!kind) return null;
   const giant = biome === 'alien', geometry = GRAZERS[biome](), count = kind.herds * kind.of, told = crowd(geometry, count), group = new THREE.Group(), keep = kind.long[1] * 0.5 + 7;
@@ -75,10 +76,11 @@ export function createHerds({ terrain, seed, shared, puffs, sun, fill, cut, foug
     *settle({ x, z, rng }) {
       const land = yield* surveyLand(terrain, x, z, { half: HALF, bars: [...barsNear(x, z, HALF * Math.SQRT2, 14 + (giant ? 50 : 0)), ...yield* takenNear(x, z, HALF * Math.SQRT2)], cut, steep: kind.steep, dry: kind.dry, keep });
       if (land.area < kind.needs || fought(land.mid.x, land.mid.z, OFF)) return null;
-      settled.push({ x: land.mid.x, z: land.mid.z, r: HALF * 0.75 });
+      settled.push({ x: land.mid.x, z: land.mid.z, r: HALF * 0.75, glade: 58 });
       return { x: land.mid.x, z: land.mid.z, things: giant ? [] : yield* thingsNear(x, z, HALF), land, rng };
     },
   });
+  clears(homes);
   const herds = new Array(kind.herds).fill(null), stones = herds.map(() => []);
   const slots = createSlots(homes, kind.herds, giant ? SEEN_GIANT : SEEN, (i, home) => {
     herds[i] = home.herd ??= createHerd(home.land, kind, home.rng, home.things); // (one you come back to is as you left it)

@@ -2259,3 +2259,8 @@ it), and add new deferred findings here in the PR that defers them.
 - With eight hurt at once the last waits some three minutes to land: one takes off between two that land.
 - Two squads from one landing ground that take the same way through a whole wall: the second's tanks stand behind the first's at the tower's foot for as long as those live, with nothing to do. Older than the
   ships (`tests/vehicles.test.js`, whole wall, seeds 16 and 40, squads 48 s apart, a tower that cannot fall); not looked for in a real fight, where they are 95 s apart.
+
+## The forest planet (forest-look)
+
+- Two saw yards in 92 reach up to 24 units past their own square of the land (`createHomes`), so one could stand near another kind's home. None has been seen to.
+- The wrecks there are the rocky planet's; no hazard and no walker is its own yet.

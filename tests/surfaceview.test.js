@@ -159,6 +159,7 @@ test("an alien world's fog is thinner, so its stalk groves show at distance; it 
     const { near, far } = scene.fog;
     assert.equal(far, SURFACE.fog[1], `${biome}'s fog ends past the chunks it streams`);
     if (biome === 'alien') assert.ok(near >= SURFACE.fog[0] + 250, `the alien fog starts at ${near}`);
+    else if (biome === 'forest') assert.ok(near < SURFACE.fog[0] + 250, `the forest's haze starts at ${near}`); // (no older planet's moved)
     else assert.equal(near, SURFACE.fog[0], biome);
     // Thinner: a grove 1000 off is fogged as three's fog has it (smoothstep from near to far) by under a quarter,
     // where the fog every other ground has fogs it by nearly half.
@@ -166,4 +167,27 @@ test("an alien world's fog is thinner, so its stalk groves show at distance; it 
     if (biome === 'alien') assert.ok(fogged < 0.25, `a grove 1000 off is ${(fogged * 100).toFixed(0)}% fogged`);
     world.dispose();
   }
+});
+
+test('the ground two armies fight over says how whole it is, for the sand to keep off what is torn; no other ground does', async () => {
+  const { warSim } = await import('./groundwarkit.js');
+  const tones = (sim) => {
+    const root = new THREE.Group(), world = createSurfaceWorld(sim, root, new THREE.Scene(), noBake), camera = new THREE.PerspectiveCamera(60, 1.6, 0.5, 5000);
+    camera.position.copy(sim.player.flight.position);
+    for (let i = 0; i < 40; i++) world.update(i / 60, camera, 'high');
+    return root.children.filter((m) => m.isMesh && m.geometry.index && m.geometry.attributes.position.count >= 33 * 33 && m.geometry.attributes.color).map((m) => m.geometry.attributes);
+  };
+  const war = warSim(), { at } = war.groundFight.field, laid = tones(war);
+  assert.ok(laid.length > 4);
+  let torn = 0, whole = 0;
+  for (const { position, color } of laid) {
+    assert.equal(color.itemSize, 4);
+    for (let i = 0; i < position.count; i += 7) {
+      const u = at.u(position.getX(i), position.getZ(i)), v = at.v(position.getX(i), position.getZ(i));
+      if (u > 0 && u < 1200 && Math.abs(v) < 150) { assert.equal(color.getW(i), 0); torn++; }
+      if (Math.abs(v) > 600) { assert.equal(color.getW(i), 1); whole++; }
+    }
+  }
+  assert.ok(torn > 100 && whole > 100, `${torn} torn, ${whole} whole`);
+  for (const { color } of tones(surfaceSim('desert'))) assert.equal(color.itemSize, 3);
 });

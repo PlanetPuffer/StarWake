@@ -23,6 +23,16 @@ export function still(boss) {
   boss.ai.wheels = 0;
   boss.ai.fly.hold = { way: new Vector3(0, 0, -1), face: new Vector3(0, 0, -1), pace: 0, spin: 0 };
 }
+/** `part` of it shot off as it flies and rolls, by a shot from near by: a few steps at the most. */
+export function shootOffInFlight(sim, boss, part) {
+  for (let k = 0; k < 40 && part.alive; k++) {
+    const way = new Vector3(Math.sin(k * 2.4), Math.cos(k * 1.7), Math.sin(k * 5.1)).normalize();
+    part.dmg.hull = 0.01;
+    sim.projectiles.spawn({ pos: part.flight.position.clone().addScaledVector(way, 40 + 4 * k), vel: way.multiplyScalar(-1200).add(boss.flight.velocity), damage: 2, owner: 'player', life: 0.5, radius: 20 });
+    sim.step(DT, controls(sim));
+  }
+  if (part.alive) throw new Error(`${part.mount.joint} still stands`);
+}
 /** You, held at `p` in its frame. */
 export function put(sim, boss, p) {
   sim.player.flight.position.copy(p).applyQuaternion(boss.flight.quaternion).add(boss.flight.position);

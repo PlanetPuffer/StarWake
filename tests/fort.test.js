@@ -62,12 +62,12 @@ test('drawn: its fans turn, its jaws go dark with none left to launch, what is l
   const view = createFortView(sim, group, new Vector3(300, 800, 200), { explosion: (p, n) => blasts.push([p.y, n]) }), fit = view.ship.fittings, draw = (dt) => view.sync(dt, sim.time, 'high', eye);
   draw(1 / 60);
   const turned = FORT.fans.map((f) => fit[f.name].yaw);
-  fort.launching = true;
+  fort.launching = true; fort.loads = [['dart', 'strafer']];
   go(sim, 2, draw);
   FORT.fans.forEach((f, i) => assert.notEqual(fit[f.name].yaw, turned[i], `${f.name} stands still`));
   assert.ok(fit.jaws.open === 1 && fit.jaws.heat > 0.8, 'its jaws are shut, or dark');
   assert.equal(fit.house.open, 0);
-  fort.fighters = 0; fort.lose(1); fort.lose(2); fort.left = 0.4;
+  fort.launching = false; fort.loads = []; fort.lose(1); fort.lose(2); fort.left = 0.4;
   go(sim, 3, draw);
   assert.ok(fit.jaws.heat === 0 && fit['fan-2'].gone && fit['fan-3'].gone && !fit['fan-1'].gone && fit.house.open === 1);
   assert.equal(view.ship.fires.length, 4, 'two fans and two scars burn');

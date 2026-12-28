@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { FILL, LEVEL, LOTS, SPOTS, TOWN_FOOT, WAYS, bare } from '../src/gen/baseplan.js';
+import { portAt, portPlan } from '../src/gen/baseport.js';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
 import { BUILDINGS } from '../src/sim/base.js';
@@ -75,3 +76,17 @@ test('the tops: the ground outside, the town and the wall as high as they stand,
   const up = tops.normalAt(420, 0, new Vector3());
   assert.ok(up.y > 0.999);
 });
+
+for (const level of [1, 2, 3, 4, 5]) for (const broken of [false, true]) {
+  test(`the port at level ${level}${broken ? ', its top level broken' : ''}: what is drawn is solid, its bays and all, and what is solid is drawn`, () => {
+    const state = { ...BASE_STATES.start, port: { level, ...(broken && { broken }) } }, stand = standing(state).find((s) => s.at === 'port');
+    assert.equal(stand.hull, broken ? 0 : [400, 500, 600, 750, 900][level - 1]);
+    const points = drawn(state, 'port'), out = points.filter((p) => gapTo(stand, p) > 4);
+    assert.ok(out.length / points.length < 0.13, `${((100 * out.length) / points.length).toFixed(0)} in 100 of it is drawn past its solids`);
+    for (const s of stand.hull3.solids) {
+      const alone = { ...stand, hull3: { solids: [s] } }, near = points.filter((p) => gapTo(alone, p) < 3);
+      assert.ok(near.length > 0, `a solid at ${s.center.toArray().map(Math.round)} with nothing drawn by it`);
+    }
+    for (const { mouth, at } of portPlan(level, broken).berths) if (mouth) { const [x, y, z] = portAt([at[0], at[1] + 6, at[2] - 8]); assert.ok(gapTo(stand, new Vector3(x, y, z)) > 5, 'a bay is hollow'); }
+  });
+}

@@ -116,7 +116,7 @@ function incursionLines(card, aligned) {
 }
 
 /** What each objective puts at stake (and an escort's or a defend's wing guards), as a card says it. */
-const CHARGE = { escort: 'CONVOY', defend: 'STATION', intercept: 'COURIER', beacon: 'TENDER', wound: 'LIVING HULL', standoff: 'PEACE', lastwatch: 'LAST BEACON' };
+const CHARGE = { escort: 'CONVOY', defend: 'STATION', intercept: 'COURIER', beacon: 'TENDER', wound: 'LIVING HULL', standoff: 'PEACE', lastwatch: 'LAST BEACON', starwake: 'STARWAKE' };
 
 /**
  * What a card's sector ends in: its boss and what it pays (see bosspay.js bossPay), or with none (the boss odds design,

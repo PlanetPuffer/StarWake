@@ -1,11 +1,12 @@
 // How long a planet takes to load, in two builds side by side:
 //
-//   node tests/tools/planetload.mjs <before.html> <after.html> [--biomes rocky,ice] [--seeds 8] [--each] [--gas]
+//   node tests/tools/planetload.mjs <before.html> <after.html> [--biomes rocky,ice] [--seeds 8] [--each] [--gas|--forest]
 //
 // Each file is a build (dist/starwake.html; make the other with `npm run build` in its own checkout). Both games land on
 // the same planets in turn on the real GPU, and a landing is timed from the key to its first frame drawn. A line for each
 // pair of landmarks met: how many planets, the median milliseconds in each build, and the median and the most the second
-// takes over the first. `--gas`: the first build's ocean beside the second's gas giant (which only a debug key reaches). Other programs move the times, so read the medians. For a change to what a planet is made of.
+// takes over the first. `--gas`: the first build's ocean beside the second's gas giant (which only a debug key reaches); `--forest`: its rocky world beside the second's
+// forest, which the same key brings. Other programs move the times, so read the medians. For a change to what a planet is made of.
 //
 // --each: every planet by itself instead, landed on four times in each build, the builds taking turns to go first. A line
 // a planet (its number and landmark): the four times in the first build | in the second, the best of each, and the best
@@ -15,8 +16,8 @@ import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
 import { SECTOR, openGame } from './gamepage.mjs';
 
 const args = process.argv.slice(2), files = args.slice(0, 2), option = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);
-if (files.length < 2 || files.some((f) => f.startsWith('--'))) throw new Error('node tests/tools/planetload.mjs <before.html> <after.html> [--biomes a,b] [--seeds n] [--each] [--gas]');
-const each = args.includes('--each'), gas = args.includes('--gas'), biomes = gas ? ['ocean'] : option('--biomes', 'rocky,ice,desert,lava,ocean,city,alien').split(','), seeds = Number(option('--seeds', '8'));
+if (files.length < 2 || files.some((f) => f.startsWith('--'))) throw new Error('node tests/tools/planetload.mjs <before.html> <after.html> [--biomes a,b] [--seeds n] [--each] [--gas|--forest]');
+const each = args.includes('--each'), beside = args.includes('--gas') ? ['ocean', 'gas'] : args.includes('--forest') ? ['rocky', 'forest'] : null, biomes = beside ? [beside[0]] : option('--biomes', 'rocky,ice,desert,lava,ocean,city,alien').split(','), seeds = Number(option('--seeds', '8'));
 
 /** Down to `biome` in the sector of `seed`: its landmark and the milliseconds of the landing itself. */
 const land = (tab, biome, seed) => tab.evaluate(([biome, seed, sector]) => {
@@ -41,7 +42,7 @@ try {
   const tabs = [];
   for (const file of files) tabs.push(await openGame(browser, file, { size: [1728, 1000], ratio: 2 }));
   for (const biome of biomes) {
-    const kinds = [biome, gas ? 'gas' : biome];
+    const kinds = beside ?? [biome, biome];
     for (const [n, tab] of tabs.entries()) await land(tab, kinds[n], 1); // the first of a kind compiles its shaders
     if (each) {
       const planets = new Map();
@@ -59,7 +60,7 @@ try {
     }
     const met = new Map();
     for (let i = 1; i <= seeds; i++) {
-      const [a, b] = [await land(tabs[0], biome, i * 7919), await land(tabs[1], kinds[1], i * 7919)], pair = `${a.landmark} / ${b.landmark}`;
+      const [a, b] = [await land(tabs[0], kinds[0], i * 7919), await land(tabs[1], kinds[1], i * 7919)], pair = `${a.landmark} / ${b.landmark}`;
       met.set(pair, [...(met.get(pair) ?? []), [a.ms, b.ms]]);
     }
     for (const [pair, times] of met) {

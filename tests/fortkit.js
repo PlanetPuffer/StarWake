@@ -86,7 +86,7 @@ export function breakFans(sim, n, see = null) {
 const letGo = (s) => (s.use === 'lock' ? s.phase === 'locked' : s.use === 'paint' ? s.painted.length > 0 && (s.painted.length >= s.stats.targets || s.paintT === 0) : s.use === 'charge' ? s.chargeT >= s.stats.chargeTime : s.wasHeld);
 const PAST = 400, ABOUT = 120, CHASES = 260;
 
-/** One fight: as walkerkit.js fightWalker's: `{ won, died, time, low, by, sim }`. `plan`: 'fans', two of them and its core; 'guns', what guns of it are nearer first; `never` dodges nothing. */
+/** One fight: as walkerkit.js fightWalker's: `{ won, died, time, low, by, sim }`. `plan`: 'fans', two of them and its core; 'guns', what guns of it are nearer first; 'farm', nothing of it, only what it launches, till `seconds` are gone; `never` dodges nothing. */
 export function fightFort({ who = 'average', sky = 0, sector = 8, turn: go = 0, seconds = 400, hits = null, wing = 0, plan = 'fans', see = null, ...with_ }) {
   const { hands, notice, late } = FIGHTERS[who], { wander, lag, cone, reach } = HANDS[hands], [biome, seed] = SKIES[sky % SKIES.length];
   const sim = openSky({ biome, seed, sector, level: levelIn(who, sector), wing, ...with_ });
@@ -129,8 +129,9 @@ export function fightFort({ who = 'average', sky = 0, sector = 8, turn: go = 0, 
   };
   for (let i = 0; i < seconds / DT; i++) {
     const parts = w.bare ? [w.core] : [...w.fans, ...(plan === 'guns' ? w.guns : [])].filter((e) => e.alive).sort((a, b) => dist(a) - dist(b));
-    const hunter = w.attacks.ships.filter((e) => e.alive).sort((a, b) => dist(a) - dist(b))[0];
-    if (hunter && dist(hunter) < CHASES && f.position.distanceTo(mid) < 520 && forwardOf(f.quaternion, nose).angleTo(rel.copy(hunter.flight.position).sub(f.position)) < 40 * DEG) foe = hunter;
+    const farm = plan === 'farm', hunter = w.attacks.ships.filter((e) => e.alive).sort((a, b) => dist(a) - dist(b))[0];
+    if (farm) { w.takes(w.fans[0], 'player'); foe = hunter ?? parts[0]; }
+    else if (hunter && dist(hunter) < CHASES && f.position.distanceTo(mid) < 520 && forwardOf(f.quaternion, nose).angleTo(rel.copy(hunter.flight.position).sub(f.position)) < 40 * DEG) foe = hunter;
     else if (!foe.alive || !w.has(foe) || (foe === w.core) !== w.bare) foe = parts[0];
     const part = w.has(foe), d = dist(foe);
     if (part && d < ABOUT && !away) {
@@ -173,7 +174,7 @@ export function fightFort({ who = 'average', sky = 0, sector = 8, turn: go = 0, 
     }
     aim.lerp(want, 1 - Math.exp(-DT / lag)).normalize();
     const off = forwardOf(f.quaternion, nose).angleTo(rel.copy(foe.flight.position).sub(f.position).normalize()), had = p.dmg.hull + p.dmg.shield, lit = { ...w.attacks.lit };
-    const s = p.secondaries[p.selected], loaded = s && !s.charges ? p.secondaries.findIndex((o) => o.charges > 0) : -1, at_ = !away && !turn && d < reach, fire = at_ && off < cone * DEG;
+    const s = p.secondaries[p.selected], loaded = s && !s.charges ? p.secondaries.findIndex((o) => o.charges > 0) : -1, at_ = !away && !turn && d < reach && !(farm && w.has(foe)), fire = at_ && off < cone * DEG;
     sim.step(DT, controls(sim, { aimDir: aim.clone(), aimUp: UP, throttle: 1, boost: height > 25 && (Boolean(turn) || d > 600), fire, secondary: at_ && s && loaded < 0 && !letGo(s), select: loaded < 0 ? null : loaded }));
     if (w.mode === 'fight') woke ??= sim.time;
     for (const name of Object.keys(answered)) if (lit[name] < 0 && w.attacks.lit[name] >= 0 && !w.core.ai.marks?.[name]?.on && rng.chance(notice)) warned.push({ name, at: sim.time + answered[name] + late });

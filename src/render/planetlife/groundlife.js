@@ -6,7 +6,7 @@ import { slowNoise } from './living.js';
 
 /** Per planet: how dark a cloud's shadow is and how much of the sky is cloud; how strong its gusts, or the light along its cracks; what blows over the level (its colour, how solid). */
 export const GROUND_LIFE = Object.freeze({
-  rocky: { dark: 0.62, cover: 0.46, gust: 0.75 }, ocean: { dark: 0.55, cover: 0.4, gust: 0.7 },
+  rocky: { dark: 0.62, cover: 0.46, gust: 0.75 }, forest: { dark: 0.55, cover: 0.42, gust: 0.7 }, ocean: { dark: 0.55, cover: 0.4, gust: 0.7 },
   desert: { dark: 0.3, cover: 0.36, blow: [0.86, 0.64, 0.38, 0.5] }, ice: { dark: 0.5, cover: 0.46, blow: [0.6, 0.68, 0.78, 0.6] },
   lava: { dark: 0.3, cover: 0.5, pulse: 1.5 }, alien: { dark: 0.5, cover: 0.46, pulse: 1.8 }, city: { dark: 0.5, cover: 0.46 },
 });
@@ -25,6 +25,9 @@ const LAID = /* glsl */ `#include <lights_fragment_end>
 		if (uBlow.a > 0.0) { // sand or snow low over the level, in long streams
 			float s = texture2D(uSlow, vec2((w.x - uLifeTime * 95.0) / 1500.0, w.y / 210.0 + 0.02 * sin(w.x / 90.0))).g, wide = texture2D(uSlow, vec2(w.x - uLifeTime * 60.0, w.y) / 1500.0).r;
 			float b = uBlow.a * level * smoothstep(0.52, 0.8, s) * smoothstep(0.35, 0.6, wide);
+			#ifdef USE_COLOR_ALPHA
+			b *= 0.15 + 0.85 * vColor.a; // little of it over what a battle has torn up (surface.js tear)
+			#endif
 			reflectedLight.directDiffuse = mix(reflectedLight.directDiffuse, uBlow.rgb * (0.44 * directionalLights[0].color * (1.0 - cloud) + 0.33 * hemisphereLights[0].skyColor), b);
 		}
 		#endif

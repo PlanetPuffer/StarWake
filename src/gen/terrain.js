@@ -3,14 +3,16 @@
 // camera past the edge still has ground under it.
 import { createRng } from '../core/rng.js';
 import { createNoise3D, fbm3 } from '../core/noise.js';
-import { overlaid, planOverlay } from './overlays.js';
+import { SHAPING, overlaid, planOverlay } from './overlays.js';
 
-export const BIOMES = ['rocky', 'ice', 'desert', 'lava', 'ocean', 'city', 'alien'];
+/** Every ground there is to build on. The debug key that cycles planets goes round them all. */
+export const BIOMES = ['rocky', 'ice', 'desert', 'lava', 'ocean', 'city', 'alien', 'forest'];
 /**
  * The wild biomes: every one but the city, whose ground is built on (see city.js), and the alien world, the Bloom's
- * (see the creature expansion's §6). Those two are only ever a descent planet, each drawn from a fork of its own.
+ * (see the creature expansion's §6). Those two are only ever a descent planet, each drawn from a fork of its own. Nor is the
+ * forest one yet: until it has its place in a run, no run draws it.
  */
-export const WILDS = BIOMES.filter((b) => b !== 'city' && b !== 'alien');
+export const WILDS = BIOMES.filter((b) => b !== 'city' && b !== 'alien' && b !== 'forest');
 
 /**
  * The gas giant (see sim/gasgiant.js and render/gasgiant/): not one of BIOMES, which are grounds to build on. It has no ground: the
@@ -69,6 +71,14 @@ const BIOME = {
     skies: [[0x221a46, 0x7e5a9a], [0x183622, 0x4e8a6c], [0x183428, 0x7e5c9c]],
     liquid: null,
   },
+  // Lower peaks than a rocky world's, of grey rock broken into ledges, their valley floors wide and level, its sun never high: where its
+  // wood grows is gen/woods.js's.
+  forest: {
+    mean: 65, low: 34, high: 259, sun: [18, 32],
+    ground: [[0x55692f, 0x78804a, 0x56574f], [0x5f7034, 0x8a8856, 0x5a584e], [0x4b6638, 0x6e7c50, 0x4e5250]],
+    skies: [[0x3a70b8, 0xc4d6de], [0x4a78ae, 0xd8d6c6], [0x3f74a8, 0xcadcd8]],
+    liquid: null,
+  },
   // A gas giant (GAS): no ground at all but the sea of cloud, whose level its mean is. Tones: umber, the belts between, cream.
   gas: {
     mean: 0,
@@ -85,6 +95,8 @@ export const smooth = (a, b, x) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
+
+const LEDGE = 34; // how far apart a forest world's ledges are, up its hills
 
 /** The ground palettes ([low, high, steep]) `biome` picks from; a planet of that type wears one of them too. */
 export const groundPalettes = (biome) => BIOME[biome].ground;
@@ -104,7 +116,7 @@ export function planSurface(seed, biome, ground = null) {
   const plan = {
     seed, biome, sky: { zenith, horizon }, ground: colors,
     liquid: kind.liquid ? { ...kind.liquid } : null,
-    sunElevation: r.range(25, 60) * DEG, sunAzimuth: r.range(0, 360) * DEG, wind: r.range(0, 360) * DEG,
+    sunElevation: r.range(...(kind.sun ?? [25, 60])) * DEG, sunAzimuth: r.range(0, 360) * DEG, wind: r.range(0, 360) * DEG,
     overlay: null,
   };
   let own = null; // the biome's own ground, built only if the overlay asks its height
@@ -112,6 +124,12 @@ export function planSurface(seed, biome, ground = null) {
   plan.overlay = planOverlay(seed, biome, { ground: { low: kind.low, high: kind.high }, liquid: kind.liquid, heightAt });
   if (plan.overlay?.kind === 'river' && !kind.liquid) plan.liquid = { kind: 'water', level: plan.overlay.level };
   return plan;
+}
+
+/** `plan` (planSurface's) without an overlay that reshapes the ground, and what liquid that brought: a battlefield is laid on the land as it is. */
+export function withoutShaping(plan) {
+  if (!SHAPING.includes(plan.overlay?.kind)) return plan;
+  return { ...plan, overlay: null, liquid: BIOME[plan.biome].liquid && { ...BIOME[plan.biome].liquid } };
 }
 
 const PAD_CELL = 128; // the side of a cell of the pads' grid (see padGrid)
@@ -145,9 +163,9 @@ function padGrid(pads) {
  * The height is the biome's noise, the plan's overlay laid over it (or a fixed plan's own `land(x, z)`, of its own `mean`: see
  * gen/baseplan.js; no biome is ever drawn as one), then the pads: each of `pads` ({ x, z, radius,
  * rim, level }, kept as `pads`) levels the ground: flat at `level` out to `radius`, blending back to the ground over
- * the `rim` past it.
+ * the `rim` past it. `field`: a battlefield laid over all of that (see battlefield.js), or null.
  */
-export function createTerrain(plan, pads = []) {
+export function createTerrain(plan, pads = [], field = null) {
   const r = createRng(plan.seed).fork('terrain');
   const n1 = createNoise3D(r.fork('a')), n2 = createNoise3D(r.fork('b'));
   const f = (noise, x, z, scale, octaves) => fbm3(noise, x / scale, 0.37, z / scale, { octaves });
@@ -185,6 +203,16 @@ export function createTerrain(plan, pads = []) {
     city(x, z) { // broad plains of gentle relief, built on
       return 30 + 18 * f(n1, x, z, 900, 3) + 6 * f(n2, x, z, 250, 2);
     },
+    forest(x, z) {
+      const floor = 44 + 10 * f(n2, x + 5000, z, 210, 1), high = smooth(-0.02, 0.6, f(n1, x, z, 900, 3));
+      if (high === 0) return floor; // (half of it is: a height is asked for some 100,000 times as a planet loads)
+      const ridge = 1 - Math.abs(f(n2, x, z, 420, 4)), hill = 205 * ridge * ridge * high;
+      if (hill < 14) return floor + hill;
+      // Its hills are broken: cut by gullies down their sides, and standing in ledges, of no one height all round.
+      const broken = smooth(14, 60, hill), cut = hill * (1 - 0.3 * broken * smooth(0.34, 0, Math.abs(f(n1, x + 3000, z, 120, 1))));
+      const at = cut / LEDGE + 0.9 * f(n2, x, z + 7000, 260, 1), step = Math.floor(at), stood = step + smooth(0.42, 0.92, at - step);
+      return floor + cut + 0.8 * broken * Math.min(0, stood - at) * LEDGE;
+    },
     gas: () => BIOME.gas.mean, // the level of its cloud, whatever its billows show
     alien(x, z) { // living ground: broad swells, folded on the high ground into soft ridges like grown tissue
       const swell = smooth(-0.4, 0.6, f(n1, x, z, 700, 4));
@@ -195,7 +223,7 @@ export function createTerrain(plan, pads = []) {
 
   const shape = plan.land ?? (plan.overlay ? overlaid(plan.overlay, SHAPES[plan.biome]) : SHAPES[plan.biome]);
   const padsAt = pads.length === 0 ? null : padGrid(pads);
-  const heightAt = !padsAt ? shape : (x, z) => {
+  const padded = !padsAt ? shape : (x, z) => {
     let h = shape(x, z);
     for (const p of padsAt(x, z)) {
       const d = Math.hypot(x - p.x, z - p.z);
@@ -203,12 +231,14 @@ export function createTerrain(plan, pads = []) {
     }
     return h;
   };
+  const heightAt = field ? field.over(padded) : padded;
   const { liquid } = plan;
   const liquidAt = (x, z) => (liquid && liquid.level > heightAt(x, z) ? liquid : null);
   const mean = plan.mean ?? BIOME[plan.biome].mean;
   return {
     plan,
     pads,
+    field,
     heightAt,
     liquidAt,
     /** The ground's height, or the liquid's where it lies over the ground. */

@@ -92,6 +92,7 @@ export const RELIEF = Object.freeze({
   lava: wild({ shade: null, soft: 1.1, rock: 1.6, line: 0.2, tint: [2.0, 1.6, 1.45], level: 0.84, cover: { color: [0.062, 0.035, 0.029], share: 0.4, strength: 0.8 }, fill: 0.36, shine: [0.03, 0.09, 0.1] }),
   ocean: wild({ soft: 0.8, rock: 1.5, line: 0.2, tint: [1.7, 1.6, 1.45], cover: { color: [0.09, 0.17, 0.035], share: 0.5, strength: 0.75 }, fill: 0.32, beds: [12, 0.35] }),
   alien: wild({ shade: null, soft: 1.1, rock: 1.2, line: 0.3, tint: [1.95, 1.5, 2.25], level: 0.86, cover: { color: [0.088, 0.028, 0.14], share: 0.4, strength: 0.7 }, cracks: { color: [0.02, 0.01, 0.03], strength: 0.5 }, fill: 0.52, shine: [0.02, 0.07, 0.035] }),
+  forest: wild({ shade: [0.3, 1.05, 0.24], soft: 0.8, rock: 1.5, line: 0.27, tint: [1.9, 1.85, 1.75], level: 0.85, cover: { color: [0.13, 0.19, 0.04], share: 0.5, strength: 0.7, grows: true }, fill: 0.42, beds: [17, 0.34] }),
   city: null, base: null,
 });
 
@@ -193,11 +194,12 @@ vec3 relief(vec3 base, vec3 p, vec3 n) {
       mat2 turn = mat2(uDrift.x, -uDrift.y, uDrift.y, uDrift.x);
       vec2 size = vec2(uDrift.w * 7.0, uDrift.w);
       vec4 cut = textureGrad(uSoftMap, turn * p.xz / size, turn * alongX.xz / size, turn * alongY.xz / size);
-      lean += vec2(-uDrift.y, uDrift.x) * (cut.g - 0.5) * uDrift.z;
-      soft.b = mix(soft.b, cut.b, 0.5);
+      lean += vec2(-uDrift.y, uDrift.x) * (cut.g - 0.5) * uDrift.z * (1.0 - 0.8 * torn);
+      soft.b = mix(soft.b, cut.b, 0.5 - 0.5 * torn);
     }
-    float cover = smoothstep(-0.04, 0.05, wide.b - 1.0 + uCoverShare + 0.45 * (soft.b - 0.5) + 0.22 * (fine.b - 0.5));
+    float cover = smoothstep(-0.04, 0.05, wide.b - 1.0 + uCoverShare + 0.45 * (soft.b - 0.5) + 0.22 * (fine.b - 0.5)) * (1.0 - torn);
     vec3 level = mix(col, uCover.rgb, cover * uCover.a) * (0.72 + 0.36 * soft.b + 0.22 * fine.b) * uRough.w;
+    level *= 1.0 - torn * (0.05 + 0.5 * smoothstep(0.3, 0.75, 0.35 * fine.b + 0.65 * soft.b)); // clods, and the damp earth under them
     if (close && uCracks.a > 0.0 && cover > 0.0) level = mix(level, uCracks.rgb, uCracks.a * cover * smoothstep(0.55, 1.0, LOOK(uRockMap, p, xz, 47.0).a));
     bump = vec3(lean.x, 0.0, lean.y) * uRough.x * (1.0 - rocky);
     gloss = mix(uShine.x, uShine.y, cover) * (1.0 - rocky) * (0.4 + 0.9 * fine.b);

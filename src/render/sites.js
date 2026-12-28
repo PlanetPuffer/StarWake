@@ -30,6 +30,7 @@ const FUEL_AS = { accent: 'mark', patch: 'bar' }; // …in these slots, in place
 const PAVING = { base: 0x55534e, ridge: 0x5a564e, canyon: 0x5e5446, spread: 0x58564f, network: 0x4f5458, islands: 0x5a5650, camp: 0x5e5446, nest: 0x3e3040 };
 /** A spread outpost's links by biome: their colour, half-width and lift over the ground; `glow` drawn unlit (a vein). */
 const LINKS = {
+  forest: { color: 0x2f2a20, half: 2.4, lift: 0.35 },
   rocky: { color: 0x2c2a26, half: 2.4, lift: 0.35 }, ice: { color: 0x39434c, half: 2.4, lift: 0.35 }, // cable trenches
   desert: { color: 0x6a5e4c, half: 3.4, lift: 0.3 },                                                 // a track
   lava: { color: 0x7c7a74, half: 1.3, lift: 1.4 }, ocean: { color: 0x7c7a74, half: 1.3, lift: 1.4 },   // pipes

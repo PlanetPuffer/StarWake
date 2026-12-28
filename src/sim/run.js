@@ -32,7 +32,7 @@ import { DUEL, duelDue, duelTier, theirShips } from './duel.js';
 import { bankHeard } from './voices/heard.js';
 import { isObjective, objectiveCard } from './objectives.js';
 import { DEAD_SHIP_FROM, FIELD_TIMES, ODDS } from './deadship.js';
-import { BETWEEN, quieter, thingAt, yardOn, yardWork } from './base.js';
+import { BETWEEN, portPays, quieter, thingAt, yardOn, yardWork } from './base.js';
 import { angered, attackCard, comesFrom, comesNext, isBaseFight, settleAlone, worthTaking } from './baseattack.js';
 
 /** Darts fly in packs of this many. */
@@ -903,6 +903,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     fight: null,   // the attack on your base this sector is (its card's `fight`), till it is settled
     held: null,    // how the last attack on it ended, `{ by, fell, broken }`, told in this sector, or null
     attacksHeld: 0, // attacks on your base beaten, each a point of mastery and two of standing more than the clear
+    portPay: 0,    // what its trade port has paid for the sectors cleared behind
     baseSpent: 0,  // credits paid there, less what was salvaged there: below 0 when that came to more
     ship,          // the ship flown now (a change of ship aboard changes it), which each sector's mastery goes to
     side,          // the side it was launched for, which its standing goes to (see endRun), or null
@@ -983,12 +984,12 @@ const twistPaid = (run, sim) => {
 
 /**
  * The run as `sim`'s sector is left through its gate, before the next is chosen (the home-planet design's §4): the fight over your
- * base settled, if this was one, its yard a sector on, who comes for it for what was done here, the attack offered now, if one comes for the next sector (`attack`, a card beside routeCards'), and whether one comes a sector on (`due`).
+ * base settled, its port paid and its yard a sector on (see sectorLeft), who comes for it for what was done here, the attack offered now, if one comes for the next sector (`attack`, a card beside routeCards'), and whether one comes a sector on (`due`).
  * The same however often it is asked: once `warped`, nothing you do at your base on a visit changes what comes.
  */
 export function atWarp(run, sim) {
   if (run.warped) return run;
-  const now = yardWorked(baseSettled(run, sim), sim), k = run.sector + 1;
+  const now = sectorLeft(run, sim), k = run.sector + 1;
   const line = run.war.line ?? 0, comes = run.due === k && worthTaking(now.base), wrath = run.wrath ?? wrathFor(run, sim);
   const next = !comes && comesNext({ seed: run.seed, k: k + 1, wrath, quiet: sectorOn(now).base?.quiet, line });
   return { ...now, warped: true, wrath, due: next ? k + 1 : null, attack: comes ? attackCard({ seed: run.seed, k, curve: curveAfter(run), by: wrath.by, line, last: now.base.last }) : null };
@@ -1003,9 +1004,18 @@ export const attackBeside = (run, cards) => run.attack && { ...run.attack, battl
 /** The run with the fight over your base settled as it stands in `sim`. */
 function baseSettled(run, sim) {
   if (!run.fight) return run;
-  const { base, ...held } = sim.groundFight.settle();
+  const { base, ...held } = sim.baseFight.settle();
   return { ...run, fight: null, base, held };
 }
+
+/**
+ * The run with `sim`'s sector behind it, once a sector, in this order: the fight over your base settled, your trade port paid for a sector cleared by what still
+ * stands of it, the yard a sector on. What you do to the port after that, on a visit or at the yard, pays from the next.
+ */
+const sectorLeft = (run, sim) => yardWorked(portPaid(baseSettled(run, sim), sim), sim);
+
+/** The run with what its base's port pays, for a sector that was cleared. */
+const portPaid = (run, sim) => (run.base && sim.cleared ? { ...run, portPay: run.portPay + portPays(run.base) } : run);
 
 /** The run with its base's yard a sector on, for one that was cleared; `yardMended`: what it mended, to tell in the next. */
 function yardWorked(run, sim) {
@@ -1289,7 +1299,7 @@ function bankStock(stock, took, left, stowed) {
 
 /**
  * What the run has earned if it ended now in `sim`'s sector, by source: score ÷ 10 (rounded down), 100 per sector
- * cleared (the one in `sim` too, once cleared), the credit chips, what twists paid, and what saved freighters paid;
+ * cleared (the one in `sim` too, once cleared), the credit chips, what twists paid, what saved freighters paid, and your trade port for the sectors left;
  * `spent`, what the warp shop was paid, and `baseSpent`, what your base was (below 0: what it gave).
  */
 function earnings(run, sim) {
@@ -1299,12 +1309,13 @@ function earnings(run, sim) {
     fromChips: run.chips + sim.chips,
     fromTwists: run.twistCredits + twistPaid(run, sim),
     fromRescues: run.rescueCredits + sim.rescue,
+    fromPort: run.portPay,
     spent: run.spent,
     baseSpent: run.baseSpent ?? 0,
   };
 }
 
-const net = (e) => e.fromScore + e.fromSectors + e.fromChips + e.fromTwists + e.fromRescues - e.spent - e.baseSpent;
+const net = (e) => e.fromScore + e.fromSectors + e.fromChips + e.fromTwists + e.fromRescues + e.fromPort - e.spent - e.baseSpent;
 
 /**
  * The credits the run would bank if it ended now in `sim`'s sector: what it has earned (see earnings) less what it
@@ -1491,7 +1502,7 @@ function masteryLine(mastery, ship, gained) {
  */
 export function endRun(flown, sim, progress) {
   if (flown.over) return null;
-  const settled = baseSettled({ ...flown, spent: flown.spent - (sim.ordersOwed?.() ?? 0) }, sim), left = flown.warped ? settled : yardWorked(settled, sim), here = sectorOn(left);
+  const owed = { ...flown, spent: flown.spent - (sim.ordersOwed?.() ?? 0) }, here = sectorOn(owed.warped ? owed : sectorLeft(owed, sim));
   const run = here.attack ? skipped(here) : here; // an attack offered and not flown is skipped
   const score = sim.score;
   const e = earnings(run, sim);
@@ -1533,7 +1544,7 @@ export function endRun(flown, sim, progress) {
       word: wordOf(run, sim),
       pods: pods.lines,
       capital: broken.length > 0 ? { design: CAPITALS[run.side], broken } : null,
-      ...((run.held ?? sim.groundFight) && { base: run.held ?? toldOf(sim.groundFight) }),
+      ...((run.held ?? sim.baseFight) && { base: run.held ?? toldOf(sim.baseFight) }),
     },
   };
 }
@@ -1618,7 +1629,7 @@ export function mergeSummary(saved) {
     score: n('score'), best: n('best'), newBest: saved.newBest === true, ...(saved.given === true && { given: true }), sector: Math.max(1, n('sector')),
     sectorsCleared: n('sectorsCleared'), kills: n('kills'), credits: cleanWhole(saved.credits),
     fromScore: n('fromScore'), fromSectors: n('fromSectors'), fromChips: n('fromChips'), fromTwists: n('fromTwists'),
-    fromRescues: n('fromRescues'), spent: n('spent'), baseSpent: cleanWhole(saved.baseSpent), fromWar: n('fromWar'),
+    fromRescues: n('fromRescues'), fromPort: n('fromPort'), spent: n('spent'), baseSpent: cleanWhole(saved.baseSpent), fromWar: n('fromWar'),
     mastery: mergeMasteryLines(saved.mastery),
     standing: mergeStandingLine(saved.standing),
     war: mergeWarLine(saved.war),

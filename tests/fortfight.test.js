@@ -1,4 +1,4 @@
-// The sky fortress's fight taken apart (src/sim/fortfight.js, fortattacks.js): what wakes it, how it breaks, what it pays, each attack with its sign and its way out, and what it launches.
+// The sky fortress's fight taken apart (src/sim/fortfight.js, fortattacks.js): what wakes it, how it breaks, what it pays, each attack with its sign and its way out. What it launches: fortlaunch.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
@@ -14,7 +14,7 @@ const FAR = [700, Math.PI / 2, 0];
 test('it leaves you alone: near its targets, or 300 off, nothing of it fires and nothing is launched; it says once that it is there', () => {
   const sim = openSky(), { fort } = sim, events = stay(sim, 40, hangBeside(sim, 320, 1.2, 60));
   assert.equal(fort.mode, 'work');
-  assert.deepEqual([told(events, 'fired').length, told(events, 'launched').length, fort.fighters], [0, 0, 8]);
+  assert.deepEqual([told(events, 'fired').length, told(events, 'launched').length, fort.loads.length], [0, 0, 8]);
   assert.equal(events.filter((e) => e.type === 'chatter' || e.type === 'comms' || JSON.stringify(e).includes('Sky fortress up there')).length > 0, true);
 });
 
@@ -57,9 +57,9 @@ test('its core is sealed till two fans are gone; then it sinks 90, launches no m
   assert.ok(Math.abs(y - fort.body.flight.position.y - 90) < 0.5);
   assert.equal(closedBy(sim, fort.core), null);
   assert.ok(Math.abs(fort.remains() - fort.opensAt) < 0.01, 'the bar is not at its mark as its core is bare');
-  const { fighters } = fort, later = stay(sim, 20, hangBeside(sim, 400, 1, 0));
+  const { length } = fort.loads, later = stay(sim, 20, hangBeside(sim, 400, 1, 0));
   assert.equal(told(later, 'launched').length, 0);
-  assert.equal(fort.fighters, fighters);
+  assert.equal(fort.loads.length, length);
   for (const way of [[0, -1, 0], [1, 0, 0], [0, -0.4, -1]]) {
     const had = fort.core.dmg.hull;
     strike(sim, fort.core, 50, 'player', way);
@@ -162,22 +162,6 @@ test('its beam follows you, stands, burns down to the ground and comes round aft
     assert.ok(seen > 60 && burnt.y < 5, 'it stops short of the ground');
     assert.equal(hits, goes ? 0 : 1, `flying ${goes}`);
   }
-});
-
-test('it launches two at a time, 12 s apart, never more than four up, and eight in all; none before it is woken', () => {
-  const sim = openSky(), { fort } = sim, out = [];
-  strike(sim, fort.fans[0], 1);
-  let most = 0;
-  stay(sim, 90, hangBeside(sim, 850, 2, 80), (now) => {
-    for (const e of now) if (e.type === 'fort' && e.what === 'launched') out.push([sim.time, sim.enemies.find((s) => s.id === e.ship).role]);
-    most = Math.max(most, fort.attacks.ships.filter((s) => s.alive).length);
-    if (sim.time > 40) for (const s of fort.attacks.ships) s.alive = false;
-  });
-  assert.equal(out.length, 8);
-  assert.equal(fort.fighters, 0);
-  assert.equal(most, 4);
-  assert.deepEqual(new Set(out.map(([, role]) => role)), new Set(['dart', 'strafer']));
-  assert.ok(Math.abs(out[2][0] - out[0][0] - 12) < 0.1 && out[1][0] - out[0][0] < 1.5, `${out[2][0] - out[0][0]}`);
 });
 
 test('its shots are not stopped by its own hull, and nothing of it hurts it', () => {

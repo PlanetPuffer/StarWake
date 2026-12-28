@@ -111,6 +111,15 @@ const LANDMARK = (biome, kind, seed, far, up, high) => `${DOWN(biome, seed)} {
 }`;
 /** Page code: down to a surface of `biome`, your ship held `up` over its ground looking out across it, or as `then` has it. */
 const SURFACE = (biome, up, then = FACE(`{ x: 0, y: sw.sim.terrain.surfaceAt(0, 0) + ${up}, z: 0 }`, `{ x: 400, y: sw.sim.terrain.surfaceAt(0, 0) + ${up - 30}, z: 60 }`)) => `${DOWN(biome, seedFor('belt', 4242))} ${then}`;
+/** Page code: by a surface's fullest site from 170 off, as you come in on it: its guns, generators and buildings */
+const AT_SITE = `{
+  const s = sw.sim, pts = (x) => [...x.targets, ...x.pieces, ...x.guards];
+  const site = [...s.sites].sort((a, b) => pts(b).length - pts(a).length)[0], all = pts(site);
+  const x = all.reduce((n, p) => n + p.x, 0) / all.length, z = all.reduce((n, p) => n + p.z, 0) / all.length, y = s.terrain.surfaceAt(x, z), way = site.approach ?? 0;
+  ${FACE('{ x: x + Math.cos(way) * 170, y: y + 90, z: z + Math.sin(way) * 170 }', '{ x, y, z }')}
+}`;
+/** …the same on `biome`, its guns at you and yours at it for a few seconds. */
+const SITE_FIGHT = (biome) => SURFACE(biome, 0, `${AT_SITE} sw.input.fire = true; sw.advance(2.5); ${AT_SITE} sw.input.fire = false;`);
 /** Page code: by the first of a desert's `kind` ('storms', its walls of dust; 'spouts', its tornadoes), `s` in the expressions `at` and `to`. */
 const STORM = (kind, at, to) => SURFACE('desert', 0, `{
   const s = sw.sim.hazards.${kind}[0], { mean } = sw.sim.terrain, c = Math.cos(s.heading), n = Math.sin(s.heading), out = s.radius * 0.625 + 60;
@@ -290,8 +299,14 @@ const ARSENAL = (n) => SPACE('belt', 12, `{
     }
   }`);
 
+/** Page code: the last duel (src/sim/starwakefight.js) 24 s in, both your noses on each other, its wake all round you. */
+const DUEL = `if (!sw.jumpToSector(9, { planet: false, twist: null, battle: null, boss: null, capital: null, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'starwake', wing: 0 }, sectorSeed: 5 })) throw new Error('no duel');
+  sw.settleJump();
+  sw.sim.invincible = true;
+  for (let i = 0; i < 24 * 30; i++) { const f = sw.sim.player.flight; f.throttle = 0.5; f.quaternion.setFromUnitVectors(f.position.clone().set(0, 0, -1), sw.sim.starwake.foe.flight.position.clone().sub(f.position).normalize()); sw.aim.reset(f.quaternion); sw.advance(1 / 30); }`;
+
 /** Page code: your base with everything built, in a siege, at the most the ground fight has in the air and on it, eight fliers, three dropships, eight ships of the base's own and the Beacon's three, seen from `eye` to `at`. */
-const ATTACKED = (eye, at) => `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('full', null, 'siege')) throw new Error('no attack'); sw.sim.invincible = true;
+const ATTACKED = (eye, at, how = 'full') => `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('${how}', null, 'siege')) throw new Error('no attack'); sw.sim.invincible = true;
     { const s = sw.sim, f = s.player.flight, fight = s.baseFight, mend = (e) => { e.dmg.hull = e.dmg.hullMax; e.dmg.shield = e.dmg.shieldMax; };
       const low = () => fight.landings.filter((k) => k.ship.alive && k.phase !== 'landed').length;
       for (let t = 0; t < 800 && !(fight.fliers.length >= 5 && low() && fight.vehicles.some((v) => v.walker && v.next > 2)); t++) { // (a stalker on its way among them)
@@ -381,6 +396,7 @@ export const SCENES = {
   beacondark: BEACON(false), // the same before it is lit
   wound: WOUND(false), // the living hull with its wound half shut and its drones at it
   woundwhole: WOUND(true),
+  starwakeduel: DUEL, // the Starwake against you alone, close, its wake burning round you
   standoff: STANDOFF(false), // the story's two warships, both close to firing, from the gap between them
   standofffires: STANDOFF(true),
   lastwatch: LASTWATCH, // the story's old guard close to, his star up
@@ -566,6 +582,9 @@ export const SCENES = {
   gatewar: LASTBOSS(2, [180, 90, -700], { fire: ['war', 'hollow'], t: [2.6, 3.2] }),
   gatelid: LASTBOSS(1, [0, 0, -760], { fire: 'lid', t: 5.2, look: [200, 0, -1400] }),
   gatearms: LASTBOSS(1, [500, 1150, -300], { fire: 'arms', t: 3.6 }),
+  gatewheel: LASTBOSS(3, [500, 300, -900], { fire: 'wheel', t: 2.4 }), // …stage 3's own: the cartwheel about to go by, the rope from within, and its three cuts over the screen
+  gaterope: LASTBOSS(3, [100, 60, -1100], { fire: 'rope', t: 4 }),
+  gatecuts: LASTBOSS(3, [60, 420, 500], { fire: ['cut', 'cut', 'cut'], t: [2.5, 2.8, 3.1], look: [0, 100, -400] }),
   gatefilled: LASTBOSS(2, [380, 90, -900], { fire: 'filled', t: 3.4, look: [0, 40, -200] }),
   devilfishguns: `${BOSS('devilfish', 330)} { // all fourteen of its guns lit, their glows between you and it
     const { ai } = sw.sim.boss; ai.rest = Infinity; ai.act = { what: 'cross', who: sw.sim.player, mode: 'tell', t: 0.7, side: 1, ghost: null, goes: 1 }; sw.advance(0.05); if (ai.lit.ports.some((k) => k < 0.5)) throw new Error('its guns are not lit'); }`,
@@ -697,6 +716,9 @@ export const SCENES = {
     { const cap = sw.sim.finisher.cap, at = (x, y, z) => cap.flight.position.clone().add(cap.flight.position.clone().set(x, y, z).applyQuaternion(cap.flight.quaternion));
       ${FACE('at(120, 70, -24)', 'at(0, 45, 0)')} }`,
   rocky: SURFACE('rocky', 220),
+  // …and the forest beside it, each from three heights and by a site with its guns at you.
+  forest: SURFACE('forest', 220),
+  ...Object.fromEntries(['rocky', 'forest'].flatMap((biome) => [[`${biome}low`, SURFACE(biome, 40)], [`${biome}high`, SURFACE(biome, 480)], [`${biome}fight`, SITE_FIGHT(biome)]])),
   ice: SURFACE('ice', 60),
   desert: SURFACE('desert', 60),
   sandstorm: STORM('storms', '{ x: s.x, y: mean + 60, z: s.z }', '{ x: s.x + 100, y: mean + 50, z: s.z }'), // deep in a wall of dust
@@ -755,6 +777,12 @@ export const SCENES = {
   city: SURFACE('city', 60),
   fort: FORTRESS('', [-150, 60, -210]), // the sky fortress over a city, filling the view…
   fortnone: FORTRESS('', [-150, 60, -210], false), // …the same view without it…
+  fortships: FORTRESS(`{ // …with the most it may have in the air before your nose…
+    const p = sw.sim.player.flight, UP = 6; sw.sim.invincible = true; w.loads.splice(0, Infinity, ['dart', 'rammer', 'pulsedrone', 'buzzsaw', 'sniper', 'strafer']);
+    for (let k = 0; k < 3000 && w.attacks.ships.length < UP; k++) { p.position.set(at.x - 250, at.y + 60, at.z - 350); p.velocity.set(0, 0, 0); w.takes(w.core, 'player'); sw.advance(1 / 60); }
+    if (w.attacks.ships.length < UP) throw new Error('its ships are not up');
+    w.attacks.ships.forEach((s, i) => { s.idle = true; s.flight.velocity.set(0, 0, 0); const k = (i % 4) - 1.5; s.flight.position.set(at.x - 104 + 19 * k, at.y + 58 + 18 * (i >> 2), at.z - 146 - 14 * k); }); // (held before your nose)
+  }`, [-150, 60, -210]),
   forthurt: FORTRESS("w.lose(2); w.lose(3); w.core.dmg.hull = 0.2 * w.core.dmg.hullMax; w.place.sunk = 90", [-150, 20, -120]), // …from close in, two of its fans out, its hull open and burning…
   forthurtnone: FORTRESS('', [-150, 20, -120], false), // …and that view without it
   cityhigh: SURFACE('city', 0, FACE('{ x: -450, y: sw.sim.terrain.surfaceAt(-450, 300) + 320, z: 300 }', '{ x: 40, y: sw.sim.terrain.surfaceAt(40, -140) + 40, z: -140 }')), // over downtown
@@ -820,12 +848,7 @@ export const SCENES = {
   cloudout: SMOKED(24), // a smoke gun's cloud filling the view from outside it…
   cloudin: SMOKED(0), // …from its middle…
   cloudless: SMOKED(24, false), // …and the first view without it
-  site: SURFACE('rocky', 0, `{ // a surface's fullest site from 170 off, as you come in on it: its guns, generators and buildings
-    const s = sw.sim, pts = (x) => [...x.targets, ...x.pieces, ...x.guards];
-    const site = [...s.sites].sort((a, b) => pts(b).length - pts(a).length)[0], all = pts(site);
-    const x = all.reduce((n, p) => n + p.x, 0) / all.length, z = all.reduce((n, p) => n + p.z, 0) / all.length, y = s.terrain.surfaceAt(x, z), way = site.approach ?? 0;
-    ${FACE('{ x: x + Math.cos(way) * 170, y: y + 90, z: z + Math.sin(way) * 170 }', '{ x, y, z }')}
-  }`),
+  site: SURFACE('rocky', 0, AT_SITE),
   convoy: `
     for (let n = 1; !(sw.sim.convoy && sw.sim.terrain.plan.biome === 'ice'); n++) { // the first of ice's convoys, from over the end of its column
       if (n > 40 || !sw.jumpToSector(9, { twist: null, battle: null, capital: null, sectorSeed: n * 7919 })) throw new Error('no convoy');
@@ -861,6 +884,13 @@ export const SCENES = {
   basemending: `sw.showBase('mending', 'wall');`, // …and hurt, what its yard is on in scaffolding
   ...Object.fromEntries([['basefight', '{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }'], ['basefightover', '{ x: -40, y: 420, z: 360 }', '{ x: 120, y: 200, z: -80 }'], ['basestalker', '{ x: w.x + 45, y: w.y + 25, z: w.z + 45 }', 'w']].map(([name, eye, at]) => [name, ATTACKED(eye, at)])), // attacked with everything built, all of it firing; and a stalker from near by
   basedropship: COMES_DOWN,
+  // Two armies over a strip of desert half a minute on (sim/groundwar.js), from 150 and from 60 up, and at ground's height among them.
+  ...Object.fromEntries([['groundwar', 330, -30, 150, 640], ['groundwarlow', 440, 40, 60, 640], ['groundwarin', 520, -40, 22, 680]].map(([name, u, v, up, to]) => [name, `${SPACE('belt', 5)} sw.groundWar('push', 8); sw.sim.invincible = true; sw.advance(22); for (let i = 0; i < 360; i++) sw.advance(1 / 60); // (the last seconds drawn as they go: the war round the armies, its shells and its dust, is there only once it has been drawn that long)
+    { const { sim } = sw, { at } = sim.groundFight.field, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, on = (u, v, up) => new V(at.x(u, v), sim.terrain.surfaceAt(at.x(u, v), at.z(u, v)) + up, at.z(u, v));
+      f.position.copy(on(${u}, ${v}, ${up})); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, on(${to}, 0, 0), new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); }`])),
+  // The same with the trade port at V, its cranes, carts and ships: beside `basecity`, `basedrop` and `basefight`, what it costs.
+  portcity: `sw.showBase('fullport', 'cityfar');`, portdrop: `sw.showBase('fullport', 'drop');`, portview: `sw.showBase('fullport', 'port');`, portbare: `sw.showBase('full', 'port');`,
+  portfight: ATTACKED('{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }', 'fullport'),
   warp: `${SPACE('belt', 2)} sw.warpToRoute(); sw.advance(2);`, // last: its keys are the route screen's
 };
 

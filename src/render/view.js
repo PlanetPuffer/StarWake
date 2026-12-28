@@ -29,6 +29,7 @@ import { createDrones, droneShapes } from './drones.js';
 import { createHullLight, hullShapes } from './livinghull.js';
 import { createSnareView } from './snare.js';
 import { createAirfieldView } from './airfieldview.js';
+import { createWarView } from './groundwar.js';
 import { createDiverView, diverShapes } from './diverview.js';
 import { createFortView, fortShapes } from './fortview.js';
 import { createWalkerView } from './walkerview.js';
@@ -57,6 +58,7 @@ import { createSmokeView } from './smoke.js';
 import { createTrailView } from './trail.js';
 import { bakeStormNoise } from './storm.js';
 import { breakAt, placeOf } from '../sim/base.js';
+const ITS_WAKE = Object.freeze({ strength: 0.55 }); // you fly through the wake of the Starwake you fight, close: a full one would blind you
 
 const BOOST_SMOOTH = 6;
 const LEAVE_TIME = 2.2; // seconds the camera takes from the base's still view to behind the ship as its engines light
@@ -179,9 +181,11 @@ export function* buildView(sim, gfx, base = null) {
   const spaceEvents = createSpaceEvents(sim, root, poseOf);
   const smoke = sim.smoke ? createSmokeView(sim, root, scene, effects, base?.smoke) : null;
   let wake = sim.trail ? createTrailView(root) : null; // the Starwake's, or made once one is boarded in mid-sector
+  const itsWake = sim.starwake ? createTrailView(root, ITS_WAKE) : null; // the Starwake's you fight (starwakefight.js)
   const drawWake = (alpha) => {
     if (sim.trail) (wake ??= createTrailView(root)).update(sim, actors.meshOf(sim.player), alpha, gfx.quality, slid);
     else wake?.hide();
+    if (itsWake) itsWake.update({ trail: sim.starwake.trail, time: sim.time, player: sim.starwake.foe }, actors.meshOf(sim.starwake.foe), alpha, gfx.quality, slid);
   };
   if (sim.smoke && sim.enemies.some((e) => e.role === 'smokegun')) yield* smoke.ready();
   passOver(scene, actors.ships, world.before);
@@ -196,6 +200,7 @@ export function* buildView(sim, gfx, base = null) {
   const gate = createGate();
   root.add(gate.object);
   const walker = sim.walker ? createWalkerView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000), effects) : null;
+  const war = sim.groundFight?.places ? createWarView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000), world.smoke) : null; // two armies' posts, and the war round them
   const airfield = sim.airfield ? createAirfieldView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000), effects, { meshOf: actors.meshOf, shade: world.shade }) : null;
   if (sim.diver) yield* diverShapes(sim.diver.side);
   const diver = sim.diver ? createDiverView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000), effects) : null;
@@ -257,6 +262,7 @@ export function* buildView(sim, gfx, base = null) {
     finisher.handle(ev);
     crewLook.handle(ev, sim.capitals);
     smoke?.handle(ev);
+    war?.handle(ev);
     switch (ev.type) {
       case 'gateOpen':
         gate.show(sim.gate, time);
@@ -351,6 +357,7 @@ export function* buildView(sim, gfx, base = null) {
     deadShip?.sync(camera, gfx.quality, time);
     spaceEvents.update(time, gfx.quality, alpha);
     gate.update(time);
+    war?.update(dt, time, gfx.quality);
     hullLight?.update(time);
     drones?.sync(time, dt, camera);
     gfx.renderer.toneMappingExposure = beacon?.update(time) ?? 1; // the picture brightens a moment as the beacon fires
@@ -401,6 +408,8 @@ export function* buildView(sim, gfx, base = null) {
   return {
     scene,
     effects,
+    /** The shells that came down round two armies in the last frame, `[{ x, y, z, size }]` (wararound.js), or null. */
+    shelled: war?.struck ?? null,
     cruisers,
     crescent,
     poseOf,
@@ -504,6 +513,7 @@ export function* buildView(sim, gfx, base = null) {
       hazards?.dispose();
       smoke?.dispose();
       wake?.dispose();
+      itsWake?.dispose();
       burners?.dispose();
       walker?.dispose();
       airfield?.dispose();

@@ -1,7 +1,7 @@
 // What the build map of your base says (the home-planet design's §3), apart from the page: the places on the map, the one
 // panel for what is picked, the words, and which place an arrow key goes to. Pure; ui/basemap.js draws it.
 import { LOTS, SECTIONS, SPOTS, sideOf } from '../gen/baseplan.js';
-import { BASE_NAME, BEACON_SHIPS, BUILDINGS, DEFENCES, MEDICAL, SCHOOL, SHIP_PRICES, SPOT_AT, WORKSHOP_OFF, YARD_EVERY, ZONES, allowed, allowsAt, countOf, dutyPlaces, fixAll, keysOf, movesFor, onDuty, placeOf, sellsFor, thingAt, tryAct, yardWork } from '../sim/base.js';
+import { BASE_NAME, BEACON_SHIPS, BUILDINGS, DEFENCES, MEDICAL, PORT_PAYS, PORT_PRICES, SCHOOL, SHIP_PRICES, SPOT_AT, WORKSHOP_OFF, YARD_EVERY, ZONES, allowed, allowsAt, breakAt, countOf, dutyPlaces, fixAll, keysOf, movesFor, onDuty, placeOf, portPays, sellsFor, thingAt, tryAct, yardWork } from '../sim/base.js';
 import { GUNS } from '../sim/baseguns.js';
 import { UP_MOST } from '../sim/baseships.js';
 import { STAND_HULL } from '../sim/basestands.js';
@@ -36,14 +36,19 @@ export const THINGS = Object.freeze({
   beacon: ['Beacon', 'Once an attack, friendly ships come as the tower falls under half.'],
   medical: ['Medical bay', 'A defending ship shot down flies again, once a fight.'],
   wall: ['Wall', 'Stops vehicles and their shots. Never yours.'],
+  port: ['Trade port', 'Pays for every sector you clear.'],
   tower: ['Tower armour', 'If the tower falls while you fight there, the run is over.'],
 });
 const ZONE_WORDS = Object.freeze({ inside: 'Inside the wall', wall: 'On the wall', outside: 'Outside the wall', strip: 'By the strip' });
-const { wall: WALL_HULL, tower: TOWER_HULL } = STAND_HULL, ROMAN = Object.freeze(['', 'I', 'II', 'III']);
+const { wall: WALL_HULL, tower: TOWER_HULL } = STAND_HULL, ROMAN = Object.freeze(['', 'I', 'II', 'III', 'IV', 'V']);
+/** The best level of the thing `id`. */
+const mostOf = (id) => (id === 'port' ? PORT_PRICES.length : 3);
 
 const SHIPS_LINE = `They take off from your strip when Cairn is attacked, ${UP_MOST} at a time.`;
 /** Where the defending ships are on the map: south of the pads they stand on. */
 const SHIPS_AT = Object.freeze([-46, 366]);
+/** …and the trade port, at the brink. */
+const PORT_AT = Object.freeze([98, 386]);
 
 /** The spots a rig cannot leave for the town: the strip's cutting lies between. */
 const CUT_OFF = new Set(['s1', 's2', 's3']);
@@ -91,10 +96,20 @@ function givesAt(id, level) {
   return id === 'workshop' ? `${counted(repairrig, 'repair rig', 'repair rigs')}, fixing ${WORKSHOP_OFF[level]}% cheaper` : RADAR_TELLS[level];
 }
 
+/** What each level of the port brings to see beside its pay. */
+const PORT_ADDS = Object.freeze(['', '', ', and a second bay', ', and the first pier', ', and a pier on each side', ', and the great arch']);
+/** What the port that stands pays, and what a hit would cost to fix; broken, what it pays till then. */
+function portLine(base) {
+  const pays = `Pays ${portPays(base)}`;
+  if (base.port.broken) return `Level ${ROMAN[base.port.level]} broken. ${pays} till fixed.`;
+  return `${pays} a sector. Hit, ${scoreText(tryAct(breakAt(base, 'port'), { do: 'fix', at: 'port' }).cost)} to fix.`;
+}
+
 /** What the next level of `t` adds. */
 function nextLine(t) {
   const level = t.level + 1;
-  if (level > 3) return '';
+  if (level > mostOf(t.id)) return '';
+  if (t.id === 'port') return `Level ${ROMAN[level]}: pays ${PORT_PAYS[level]} a sector${PORT_ADDS[level]}.`;
   if (t.id === 'wall') return `Level ${ROMAN[level]}: ${scoreText(WALL_HULL[level - 1])} hull.`;
   if (t.id === 'tower') return `Level ${ROMAN[level]}: ${scoreText(TOWER_HULL[level - 1])} hull.`;
   if (Object.hasOwn(BUILDINGS, t.id)) return `Level ${ROMAN[level]}: ${givesAt(t.id, level)}.`;
@@ -287,6 +302,12 @@ function panelOf(progress, { pick = null, move = null, ask = null }, readOnly, f
         buttons: readOnly ? [] : [button(progress, { do: 'buy', at: pick }, 'Armour')],
       };
     }
+    if (kind === 'port') {
+      return {
+        ...panel, title: THINGS.port[0], sub: 'Not built', line: THINGS.port[1], then: nextLine({ id: 'port', level: 0 }),
+        buttons: readOnly ? [] : [button(progress, { do: 'buy', at: pick }, 'Build')],
+      };
+    }
     const lists = readOnly ? [] : forPlace(progress, pick);
     const sub = kind === 'lot' ? 'Building lot' : SPOT_AT[pick].zone === 'wall' ? 'On the wall: light guns only' : zoneOf(pick);
     return { ...panel, title: kind === 'lot' ? 'Empty lot' : 'Empty spot', sub, parts: lists, line: lists.length || readOnly ? '' : 'Nothing more to build here yet.' };
@@ -295,6 +316,7 @@ function panelOf(progress, { pick = null, move = null, ask = null }, readOnly, f
     ...panel, title: nameOf(base, pick), hits: hitsOf(t.id), line: `${THINGS[t.id][1]}${t.id === 'repairrig' && CUT_OFF.has(pick) ? ' From here: only what stands by the strip.' : ''}`,
     sub: [t.broken && 'Broken', `Level ${ROMAN[t.level]}`, kind === 'store' ? 'In store' : zoneOf(pick)].filter(Boolean).join(' · '),
   };
+  if (kind === 'port') out.line = portLine(base);
   if (kind === 'store') {
     out.level = t.level;
     if (!readOnly) Object.assign(out, { buttons: storeButtons(progress, pick, ask), hint: t.broken ? '' : placeWords(base, pick), note: move ? 'Esc puts it back.' : '' });
@@ -304,10 +326,10 @@ function panelOf(progress, { pick = null, move = null, ask = null }, readOnly, f
   if (t.broken) {
     const fix = button(progress, { do: 'fix', at: pick }, 'Fix'), salvage = button(progress, { do: 'salvage', at: pick }, 'Salvage');
     if (ask === pick) Object.assign(salvage, { label: 'Salvage for', asked: true });
-    out.buttons = [fix, salvage, ...markButton(progress, pick)];
+    out.buttons = [fix, ...(kind === 'port' ? [] : [salvage]), ...markButton(progress, pick)];
   } else {
-    if (t.level < 3) out.buttons = [button(progress, { do: 'improve', at: pick }, 'Improve')];
-    out.then = t.level < 3 ? nextLine(t) : 'At its best.';
+    if (t.level < mostOf(t.id)) out.buttons = [button(progress, { do: 'improve', at: pick }, 'Improve')];
+    out.then = nextLine(t) || 'At its best.';
   }
   if (kind === 'spot') {
     out.buttons.push(button(progress, { do: 'move', at: pick, to: 'store' }, 'Take down'));
@@ -320,8 +342,8 @@ function panelOf(progress, { pick = null, move = null, ask = null }, readOnly, f
 /** A spot, a lot or a section of wall on the map, `x` and `y` as shares of VIEW. */
 function place(at, x, z, kind, base, ui, lit) {
   const t = thingAt(base, at), next = at === ui.next, where = kind === 'spot' ? zoneOf(at) : kind === 'lot' ? 'Building lot' : '';
-  const name = kind === 'wall' ? `Wall ${at.slice(4)}` : kind === 'tower' ? 'Tower' : t ? THINGS[t.id][0] : kind === 'lot' ? 'Empty lot' : 'Empty spot';
-  const words = [name, !t && where, t && `level ${t.level}`, t?.broken && 'broken', next && 'mended next', !t && kind === 'wall' && 'not built', !t && kind === 'tower' && 'no armour', t && where].filter(Boolean).join(', ');
+  const name = kind === 'wall' ? `Wall ${at.slice(4)}` : kind === 'tower' ? 'Tower' : kind === 'port' ? THINGS.port[0] : t ? THINGS[t.id][0] : kind === 'lot' ? 'Empty lot' : 'Empty spot';
+  const words = [name, !t && where, t && `level ${t.level}`, t?.broken && 'broken', next && 'mended next', !t && (kind === 'wall' || kind === 'port') && 'not built', !t && kind === 'tower' && 'no armour', t && where].filter(Boolean).join(', ');
   return {
     at, kind, x: (x - VIEW[0]) / VIEW[2], y: (z - VIEW[1]) / VIEW[3], id: t?.id ?? null, level: t?.level ?? 0, broken: Boolean(t?.broken),
     on: ui.pick === at, next, lit: lit.includes(at), label: words,
@@ -369,7 +391,7 @@ export function baseMapModel(progress, asked = {}, { readOnly = false, foe = nul
       yard: yardLine(base),
       fixAll: !readOnly && every.keys.length ? { act: { do: 'fixAll' }, label: 'Fix all', price: scoreText(every.cost), short: !some.ok, why: some.ok ? '' : whyText(some.why), ok: some.ok } : null,
     },
-    places: [...spots, ...lots, place('tower', 0, 0, 'tower', base, ui, lit), shipsPlace(base, ui)], walls, panel: panelOf(progress, ui, readOnly, foe),
+    places: [...spots, ...lots, place('tower', 0, 0, 'tower', base, ui, lit), place('port', ...PORT_AT, 'port', base, ui, lit), shipsPlace(base, ui)], walls, panel: panelOf(progress, ui, readOnly, foe),
   };
 }
 

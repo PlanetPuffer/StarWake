@@ -388,3 +388,49 @@ test('a defence added for a measure stands where the shop would let it: on the w
   assert.throws(() => withMore(BASES.start, 'generator', 9), /no room/);
   assert.deepEqual(Object.keys(withMore(BASES.start, 'fieldgun', 3).spots).filter((at) => at.startsWith('w')), []);
 });
+
+test('raiders go for the trade port as for a building; its top level broken, never again, in no wave, and no vehicle ever does', () => {
+  const base = { ...BASE_STATES.fight, lots: {}, port: { level: 3 } }, going = new Set(), after = [];
+  let hit = 0;
+  for (let seed = 1; seed <= 3 && !hit; seed++) {
+    const sim = baseSim({ sector: 8, seed, base }), f = sim.baseFight, port = () => sim.standing.find((s) => s.stand.at === 'port');
+    assert.ok(port(), 'it stands');
+    fly(sim, 260, { until: () => f.fliers.some((e) => e.raids && e.raids === port()), each: () => { f.stands.tower.dmg.hull = f.stands.tower.dmg.hullMax; for (const v of f.vehicles) if (v.ship.ai.quarry?.stand?.at === 'port') going.add(v.ship.role); } });
+    if (!f.fliers.some((e) => e.raids && e.raids === port())) continue;
+    hit = seed;
+    const e = port();
+    e.dmg.hull = 1;
+    e.dmg.shield = 0;
+    e.struck({ owner: 'enemy', side: 'hegemony', damage: 1e5, damageKind: null, source: -1 });
+    const events = fly(sim, 200, { each: () => { f.stands.tower.dmg.hull = f.stands.tower.dmg.hullMax; for (const r of f.fliers) if (r.alive && r.raids?.stand?.at === 'port' && r.raids !== e) after.push(r.role); } });
+    assert.deepEqual(typed(events, 'baseBroken').filter((b) => b.at === 'port').map(({ thing, level }) => [thing, level]), [['port', 3]], 'once');
+    assert.equal(port(), undefined, 'nothing left to go for');
+    const left = f.stands.solid.filter((s) => s.stand.at === 'port');
+    assert.deepEqual(left.map((s) => s.stand.hull), [0], 'what is left of it is still solid');
+    assert.ok(f.fliers.every((r) => r.raids !== e || !r.alive));
+    assert.match(messageFor({ type: 'baseBroken', at: 'port', thing: 'port', level: 3, all: [] }, sim)?.news?.text ?? '', /^PORT HIT · PAYS 25 TILL FIXED$/);
+  }
+  assert.ok(hit, 'no raider went for it');
+  assert.deepEqual([...going, ...after], []);
+});
+
+test('one raid in four goes for the trade port itself, all of its group, past nearer buildings; the others as without it, and none for one with nothing left to lose', () => {
+  assert.equal(RAIDS.port, 0.25);
+  const lots = { l1: { id: 'homes', level: 2 }, l5: { id: 'workshop', level: 1 } }, share = { sent: 0, port: 0 };
+  /** What each raid of the first wave goes for, by group, and all who flew, in order. */
+  const wave = (seed, port) => {
+    const sim = baseSim({ sector: 8, seed, base: { ...BASE_STATES.fight, lots, port } }), f = sim.baseFight, groups = new Map(), roles = new Map();
+    fly(sim, 6, { each: () => { for (const e of f.fliers) { roles.set(e, e.role); if (e.raids) groups.set(e.raid.job, (groups.get(e.raid.job) ?? new Set()).add(e.raids.stand?.at ?? 'gun')); } } });
+    return { groups, came: [...roles.values()] };
+  };
+  for (let seed = 1; seed <= 14; seed++) {
+    const { groups, came } = wave(seed, { level: 3 }), bare = wave(seed, null);
+    assert.deepEqual(came, bare.came, `seed ${seed}: the port brings no flier`);
+    for (const [job, at] of groups) {
+      share.sent++;
+      if (at.has('port')) { share.port++; assert.deepEqual([...at], ['port'], `seed ${seed}: the whole group`); } else assert.deepEqual(at, bare.groups.get(job), `seed ${seed}: as without it`);
+    }
+    if (seed <= 3) assert.deepEqual([...wave(seed, { level: 3, broken: true }).groups], [...bare.groups], `seed ${seed}: broken already`);
+  }
+  assert.ok(share.sent >= 20 && share.port >= share.sent * 0.1 && share.port <= share.sent * 0.45, `${share.port} of ${share.sent}`);
+});
