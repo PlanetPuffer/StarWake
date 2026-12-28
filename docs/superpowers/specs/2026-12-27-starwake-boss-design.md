@@ -1013,20 +1013,20 @@ No ship or gun is shut out, and who never boosts does as well. It is milder than
 |---|---|---|---|---|
 | Aim | 0 to 1 | 3 to 7 | 26 to 34 | 0 |
 | Before | 0 | 14 | 39 | 0 |
-| After | 0, 0 | 7, 5 | 29, 36 | 0 |
+| After | 1, 0 | 11, 6 | 29, 37 | 0 |
 
 | Ship | Nightjar | gunship | tendership | Wayfarer | interceptor | Mattock |
 |---|---|---|---|---|---|---|
 | Before | 46 | 46 | 37 | 39 | 34 | 19 |
-| After | 39, 35 | 39, 39 | 29, 39 | 29, 36 | 33, 28 | 25, 25 |
+| After | 40, 36 | 42, 43 | 32, 37 | 29, 37 | 35, 24 | 27, 31 |
 
 | Gun | acid sprayer | needlegun | beam carbine | mass driver | pulse | scatter | rail | ricochet | arc caster |
 |---|---|---|---|---|---|---|---|---|---|
 | Before | 47 | 44 | 42 | 42 | 39 | 38 | 26 | 26 | 24 |
-| After | 36, 37 | 30, 41 | 33, 35 | 22, 26 | 29, 36 | 24, 27 | 24, 28 | 17, 26 | **19, 13** |
+| After | 42, 37 | 31, 41 | 35, 40 | 28, 23 | 29, 37 | 25, 27 | 26, 27 | 19, 24 | **19, 23** |
 
-*Not fighting it* (20 fights each): straight on, circling one way, far off and hiding behind the wreck's pieces win none, and hardly scratch it. *The jump alone* (60 flights, you whole as it begins): 55 good pilots leave it, 52 average, 36 weak, in 62 s (65 before); in the whole duel it takes 46 to 51 s, the lost counted.
-NOBOOST
+*Not fighting it* (120 fights each): straight on, circling one way, far off and hiding behind the wreck's pieces win none, and hardly scratch it. *The jump alone* (60 flights, you whole as it begins): 52 good pilots leave it, 49 average, 29 weak, in 63 s (65 before; 75 the weak); in the whole duel it takes 46 to 51 s, the lost counted.
+*Never boosting*, in good hands: 12 and 18 of 60 (29 and 37 with it); over 200 more seeds, 56 against 109. So about half as often, no more than that; before the last part of this step it was 3 against 19 of 40, and all of that at the end of the road. What is left of the gap is mostly the jump (44% of those who come to it are lost there, 28% with the boost), and there mostly the needle gun, whose darts bend after you: 105 points a minute against 62. It is the next to look at, if they should win more.
 
 **Why the far ones were far, and what was done.**
 - *Its missiles were shot down by chance.* They flew down the line between you, into whatever you fired: a stream (acid, needles) brought down 43 to 50% of them, a slow gun 17 to 27%. So a slow gun was hit by twice as many. Now they leave it to either side and come round, and 26 to 37% fall whatever you fire.
@@ -1034,7 +1034,7 @@ NOBOOST
 - *The Mattock flew with one of its two racks* in the bench: two of the same missile are not allowed, and the second was dropped. It has a penetration missile in the other now, and uses it.
 - *The Nightjar goes dark by itself* for a seventh of the fight, and the Starwake held its fire each time. Now it goes on firing for 2.5 s where you were bound (`RECKONS`): turn as you vanish and it misses. Any cloak meets the same. The rest of the Nightjar's lead is its small hull and quick turn.
 - *The gunship* has the largest hull and shield together, and nothing was done to it alone.
-- *The arc caster stays under the aim (16 of 60).* The cause is the gun: it lands two thirds of what the pulse does on one ship, as its own words say ("Little against one ship; made for swarms"). It was left alone.
+- *The arc caster stays near the foot of the aim (21 of 60).* The cause is the gun: it lands two thirds of what the pulse does on one ship, as its own words say ("Little against one ship; made for swarms"). It was left alone.
 
 **Why never boosting cost so much, and what was done.** All of it was at the end of the road, and none of it was the boost's to answer: each of these came sooner than a ship can turn away. Harm to who turns 0.2 s after the sign, without boost, of what one who flies on takes, before and after:
 - *The breath:* a fifth to two fifths, now a tenth or less. Its points turn in for 1.1 s (0.8 before).
