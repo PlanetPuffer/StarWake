@@ -980,11 +980,11 @@ Behind the same key. **All of it only drawn**: nothing in `src/sim` or `src/gen`
 
 | | High before | High now | Low before | Low now |
 |---|---|---|---|---|
-| From 150 up | 8.3 (8.5) | 8.7 (8.8) | 2.5 (2.6) | 3.2 (3.3) |
-| From 60 up | 7.9 (7.9) | 8.5 (8.6) | 2.2 (2.3) | 3.0 (3.1) |
+| From 150 up | 8.6 (8.7) | 8.8 (9.0) | 2.6 (2.6) | 3.3 (3.4) |
+| From 60 up | 7.9 (8.0) | 8.6 (8.7) | 2.3 (2.3) | 3.1 (3.1) |
 | Among them, 22 up | 7.9 (8.0) | 8.8 (8.9) | 2.3 (2.4) | 3.1 (3.1) |
 
-The aim is 10 on High from 150 and 60 with 1.5 left for the air (PR 4): from 150 up 0.2 over that share. If the air needs more, smoke gives first (`PUFFS` and `STANDS`).
+The aim is 10 on High from 150 and 60 with 1.5 left for the air (PR 4): 0.1 to 0.3 over that share. If the air needs more, smoke gives first (`PUFFS` and `STANDS`).
 
 **The film:** `npm run film -- ground-war <out>`, 51 s.
 
