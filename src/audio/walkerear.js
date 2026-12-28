@@ -23,6 +23,11 @@ export function createWalkerEar(audio, heard) {
     sweep: (ev) => audio.walkerSweeps(heard(ev.pos)),
     rockets: (ev) => audio.walkerRocket(heard(ev.pos)),
   };
+  const LAYS = {
+    siege: (ev) => audio.walkerLays(ev.warn, heard(ev.pos)),
+    keep: (ev) => audio.walkerCrown(ev.warn, heard(ev.pos)),
+    gantry: (ev) => audio.walkerCharges(ev.warn, heard(ev.pos)),
+  };
   const HEARD = {
     woken: (ev) => audio[WOKEN[ev.walker]](heard(ev.pos, YOURS)),
     horizon: (ev) => audio[OVER[ev.gun]](heard(ev.pos)),
@@ -38,6 +43,7 @@ export function createWalkerEar(audio, heard) {
     rockets: (ev) => audio.walkerRacks(ev.warn, warned(ev)),
     poured: (ev) => audio.walkerPours(heard(ev.pos)),
     vents: (ev) => audio.walkerSwells(ev.warn, warned(ev)),
+    lays: (ev) => LAYS[ev.gun](ev), // …for your army
     fired: (ev) => FIRED[ev.gun]?.(ev),
     stamped: (ev) => audio.walkerStamps(heard(ev.pos)),
     vented: (ev) => audio.walkerVents(heard(ev.pos)),

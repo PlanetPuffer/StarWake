@@ -1108,6 +1108,7 @@ Behind the same key, on the ground war of PR 3b. In a file of its own (`src/sim/
 - **With the air over it (PR 4).** A rack of theirs answers you and your wing, never your navy's ships, and one of yours answers nobody that flies *(Ruling: it did, with twelve rockets for each raider that grazed it, outside its squad's exchange)*.
   By `warform --sector 8`, seeds 1 to 12, 200 s each, you standing back: 13.1 rounds in the air in the mean (4.6 at whoever flies, 2.5 of the ships; 11.3 without racks, over 40 seeds), 1 moment in 20 has more than 25; 6.3 salvos a minute, never two of an army at once; 14.5 and 6.1 vehicles lost.
 - **What a rack does about you.** It remembers a hit of yours till it has loaded and 8 seconds more, and answers it with one salvo. Its slab lies at 46 degrees at the most, or it would cut into its own ring: from steeper above it cannot come round to you, and it fires at the ground as if you were not there. *(Ruling: that is one of the ways to beat it.)*
+- **It fills up in sight** (the owner, 28 December: "just let them reappear so it seems refilled"): once its slab is down the rockets are back one at a time over the rest, the last half a second before it may fire; a salvo broken off keeps what it has not fired and fills from there; a rest stretched by a lost crawler fills as slowly. Seen only (`racked`, `src/sim/vehicles.js`): times and harm are as they were.
 - **The frame** (`gpuframe`, High and Low, main and this one in turn on one machine): from 150 up 8.1 and 2.9 ms (8.1 and 2.9 before), from 60 7.9 and 2.7 (7.9 and 2.8), at 22 7.9 and 2.6 (8.1 and 2.7).
 
 ### Row 8, the heavy hull and the wall of light (ground-heavy)
@@ -1140,6 +1141,7 @@ Behind the same key, on the ground war of PR 3b. In a file of its own (`src/sim/
 ### Row 9, the great rockets and the arc gun (ground-rockets)
 
 - **The great rockets** (`VEHICLES.greatrockets`, `src/sim/greatrockets.js`): the hull turns to where the most stand within 35 of each other, from 130 to 420 off, the rails rise for 4 s, both go up and over 1.6 s apart, and it lies bare for 40 s. The second goes to another crowd than the first.
+- **They come back in sight** (the owner, 28 December: "does it ever shoot more than 2 rockets in total? If so, how does it show visually replenishing?"): yes, two every time it has loaded, for as long as it lives. The first stands on its rail again 20 s into the 40, the second 2.4 s before it may fire. Seen only: on the rails they blow, as before, only from when the rails rise. *(Ruling: no crane and no new part. The rocket carrier at its sites keeps its rockets drawn in their mouths, only their noses dimming, so it never looked spent and is as it was.)*
   They come down steeply, so a wall of light before a crowd does not save it; one that meets a wall on its way stops there and strains it.
 - **The second is for you** once you or your wing have done its carrier 60 (times the sector's hull) since it last answered, and are within 600; with you out of that, for the nearest of your wing within it. *(Ruling: only for you and yours, never your army's ships.)* A carrier whose tank is lost calls for an exchange itself. It flies 130, turns 0.6 a second, takes 30 to bring down, and one turned inside flies on and is done.
   *(Ruling: **60 to whoever flies, not 160**, which is a whole ship in one hit; 160 on the ground.)*
@@ -1200,6 +1202,51 @@ Behind the same key, on the ground war of PR 3b. In a file of its own (`src/sim/
 - **The frame** (`gpuframe`, High): beside it 6.8 ms. **In its smoke 9.5**, over the 9 asked and under the 12 every scene is held to; it was 15.3 before its clouds were looked along seven times a ray and only where they are. One usual smoke cloud that fills the view is 10.7. `groundwar` is as it was.
 - **Cairn** is as it was (`simtrace`, its 12 attacks, one seed).
 - **Every ground vehicle's left wheels turn about their own hubs** since this (`drawGround`): they were drawn as one with the right ones.
+
+### Row 6, the great walkers lead an army (ground-walkers)
+
+Theirs, behind the ground war's debug key (Tab+PgUp, from sector 5). `src/sim/warwalker.js` is its duty with an army; the body, its knees, core, attacks and pay are the walker as built (`walkerfight.js`). Any of the three shapes, by the seed.
+
+- **The way.** It stands in the haze from the start and sets out at 100 s, or when two of their places are lost. Row 5's waves should send it in place of that clock. It walks a road of its own, 400 to the wide side, 150 behind their first tanks, round their crawler. The ground is eased along that road, in a battle with a walker only; natural ground gave no way on 35 to 80 of 100 seeds. Tanks keep off the road.
+- **Its strike.** The thickest knot of your vehicles, guns and bunkers within 1000, every 17 to 24 s: a mark on the ground turns onto it, then lies still before the shot. One great shell, five missiles from the crown, or the gantry's beam along a strip. Damage 155 over a blast of 22, not the 200 over 60 of section 6: that took more than a tank a strike.
+- **Waking.** 40 of your damage within 5 s, times what the sector does to hulls. Nearness never does it, and your wing's fire does not. Awake it leaves your army alone and no new fliers of theirs come.
+- **Down.** Their army holds its fire and gives ground for 10 s, and their next place falls to you.
+- **With all five places yours** it walks home, and comes back if they retake one.
+- **The keep's strike.** Its five missiles climb at least 100 over its crown, take 2.2 s or more, and all come down together; one of them draws the whole salvo's blow (a great burst, earth, smoke). Damage as before.
+- **Near it, nothing of theirs on the ground goes for you** while it is at you: flak tanks, their other vehicles' guns, post guns, bunkers, and the crawler with its guard (within 400 of the walker). They fire at your fliers and army.
+- **A flier takes one dose a strike,** by the sector's damage: the keep's five share it, as they share the rest.
+- **Shaken,** all of theirs on the ground hold their fire, the crawler, its guard and the post guns too. A rocket rack you have hit does not answer you while the walker is at you.
+- **Breaking off.** 900 from it for 10 s and it goes back to its work.
+- **A shaken army takes no place,** so the one that falls to you stays yours for those 10 s. Before, their vehicles standing by the mast took it back in 4.
+- **Not built:** your own walker (from sector 7, below), the lifter that lets one down, and its coming with a wave.
+
+**What it is worth** (`warform`, sector as said, 24 seeds, 300 s; vehicles lost, then battles that end with more places yours, then with fewer). The walker's settings were picked on these same seeds, so read it as a check of the build and not as an independent measure. Taken before the last changes here (a shaken army takes no place, its guns near the walker hold).
+
+| | no walker | left alone | down at 170 s |
+|---|---|---|---|
+| sector 5, you do nothing | 16.6 / 0 / 0 | 23.1 / 0 / 3 | 17.6 / 0 / 1 |
+| sector 8, you do nothing | 15.2 / 1 / 0 | 20.5 / 0 / 2 | 16.5 / 1 / 0 |
+| sector 5, two marked targets | 12.5 / 22 / 0 | 17.8 / 16 / 0 | 13.3 / 19 / 0 |
+| sector 8, two marked targets | 12.3 / 22 / 0 | 17.5 / 14 / 0 | 13.3 / 19 / 0 |
+
+Kept busy at sector 5, 12.5 vehicles are lost, as no new fliers of theirs come.
+
+**The hands** (`warwalkerhands`, seeds 1-24, wins of 24: weak / average / good; "battle": with the armies fighting round them; "alone": the walker on its own ground).
+
+| | siege gun | keep | gantry |
+|---|---|---|---|
+| sector 5, battle | 9 / 22 / 23 | 8 / 23 / 22 | 13 / 21 / 24 |
+| sector 5, alone | 13 / 19 / 17 | 12 / 20 / 24 | 11 / 21 / 24 |
+| sector 8, battle | 10 / 20 / 21 | 6 / 22 / 21 | 15 / 21 / 23 |
+| sector 8, alone | 10 / 17 / 17 | 5 / 20 / 22 | 12 / 19 / 22 |
+
+Before the ground near it left you be, a weak hand at sector 8 won far less often in the battle than alone: 0 / 2 / 7 against 10 / 5 / 12, a quarter of the harm from the ground. Nobody has to fight it.
+
+**What your own walker needs** (a later step):
+- `warwalker.js` made for either army: it takes `armies[1]`, picks its marks from yours, and its strikes (`world.js` `walkerStrikes`) are fired as the enemy's. Each needs the side as given.
+- A way for it on your side: the road `battlefield.js` eases is theirs alone, from their end, and `walkerpath.js` must make one going up as well.
+- Their siege guns, fliers and walker shooting at its knees; with three gone it kneels and fires on; with its core gone your army gives up a place (`breaks`, the other way about).
+- It fires at nobody in the air, comes from sector 7 when you attack or both push, one battle in three, and breaks a stand every 20 seconds or so (section 6).
 
 ### PR 16, attacks on Cairn in waves and in three sizes (ground-waves)
 

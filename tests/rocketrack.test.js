@@ -146,3 +146,41 @@ test('a hit of your own gun is told to the rack it falls on', () => {
   assert.ok(v.struck === sim.player);
   assert.ok(v.since > sim.time);
 });
+
+/** How many stand in `v`'s slab as it is drawn (groundlook.js lights so many of a mount's rounds by its charge). */
+const standing = (v) => Math.min(12, Math.floor(v.ship.ai.charge * 12.5));
+
+test('its rockets are back one after another over its rest, from when its slab is down till just before it may fire', () => {
+  const { sim, fly, racks } = battle();
+  let v = null;
+  assert.ok(fly(90, () => { v = racks().find((r) => r.salvo.mode === 'set'); return !v; }), 'one begins');
+  v.ship.dmg.hull = v.ship.dmg.hullMax = 1e6;
+  assert.equal(standing(v), 12, 'full as it sets');
+  fly(12, () => v.salvo.sent < 12 || v.salvo.mode !== 'stow');
+  const last = sim.time, seen = [];
+  fly(ST.rest - DT, () => void seen.push([sim.time - last, standing(v), v.salvo.mode]));
+  const at = (t) => seen.find(([s]) => s >= t)[1], full = seen.find(([, n]) => n === 12)[0];
+  assert.ok(seen.every(([, n, mode]) => mode === 'pack' || n === 0), 'none before the slab is down');
+  assert.ok(seen.every(([, n], i) => i === 0 || n - seen[i - 1][1] === 0 || n - seen[i - 1][1] === 1), 'one at a time');
+  assert.deepEqual([at(1.5), at(3.4), at(5.7), at(7.9)], [0, 3, 6, 9]);
+  assert.ok(full > ST.rest - 0.7 && full < ST.rest - 0.3, `the last ${ST.rest - full} s before it may fire`);
+});
+
+test('a salvo broken off half way keeps what it has not fired and fills up from there', () => {
+  const { sim, fly, racks } = battle(), at = new Vector3();
+  let v = null;
+  assert.ok(fly(120, () => { v = racks().find((r) => r.salvo.mode === 'stow'); return !v; }));
+  v.ship.dmg.hull = v.ship.dmg.hullMax = 1e6;
+  v.ship.ai.hitBy = sim.player.id;
+  const near = () => { const p = v.ship.flight.position; at.set(p.x, p.y + 110, p.z + 190); };
+  near();
+  assert.ok(fly(50, () => { near(); return !(v.salvo.mode === 'fire' && v.foe && v.salvo.sent >= 5); }, at), 'one for you');
+  const kept = 12 - v.salvo.sent;
+  fly(DT, undefined, new Vector3(0, 900, 0)); // (you are out of its reach)
+  assert.equal(v.salvo.mode, 'stow', 'broken off');
+  assert.equal(standing(v), 12 - v.salvo.sent);
+  const seen = [];
+  fly(ST.rest - 0.2, () => void seen.push(standing(v)));
+  assert.ok(seen.every((n, i) => n >= (seen[i - 1] ?? kept - 1) && n >= 12 - v.salvo.sent), `${[...new Set(seen)]}`);
+  assert.ok(seen[0] <= kept && seen.at(-1) === 12);
+});
