@@ -135,7 +135,7 @@ export function createStarwakeFight(sim, foe, io) {
   }
   const went = new Vector3();
   /** Gone dark so lately that it still fires where it takes you to be. */
-  const reckons = () => you.alive && you.unseen && !you.landing && sim.time - s.seenAt < RECKONS;
+  const reckons = () => you.alive && you.unseen && !you.landing && sim.time - s.seenAt < RECKONS, guess = { position: there.at, velocity: there.vel };
 
   /** The pair it takes next, by how you flew. */
   function pick() {
@@ -945,6 +945,8 @@ export function createStarwakeFight(sim, foe, io) {
     get pulled() { return Boolean(wreck?.on) && wreck.leaving !== null && wreck.leaving >= TEAR.draws; },
     /** Whether the Gate is still to be fought: it is nowhere yet, and the duel begins once that stands broken open. */
     waits: io.waits, begins() { api.waits = false; begins(); },
+    /** Where it takes you to be, a flight, while it still fires there though you are gone dark; else null. */
+    get guess() { return reckons() ? guess : null; },
     /** Whether the shot now leaving goes along the line that was drawn for it. */
     drawn: () => foe.kit.primary.id === 'rail',
     /** Its main gun's shot this step (the world's kitGun). */
@@ -952,7 +954,7 @@ export function createStarwakeFight(sim, foe, io) {
       const shot = primaryShot(foe.kit.primary, sim.tuning);
       if (wreck?.on) shot.damage *= WRECK.harm;
       if (s.over > 0) shot.period /= DRIVES.rate;
-      if (road.warm.on) shot.period /= WARM.rate;
+      if (road.warm.on || road.again.busy) shot.period /= WARM.rate; // (the violet you hunting is enough to mind)
       if (s.surge > 0) shot.pierce = (shot.pierce ?? 0) + 1;
       return shot;
     },
@@ -1066,6 +1068,7 @@ export function createStarwakeFight(sim, foe, io) {
       if (m.elapsed >= SPEAKS) once('comes', SAYS);
       if (m.elapsed >= SPEAKS && gun.main === null && gun.next === null && s.change === 'none') { pick(); arm(); s.nextAt = FIRES + CHANGE.every - CHANGE.comes / 2; }
       if (m.beaten === null) {
+        if (foe.stun > 0) look(); // (stunned it flies by no controls, and sees you all the same)
         if (foe.stun > 0 && (great.mode === 'sign' || great.mode === 'goes')) { // stunned: a dash is broken off, one of the last three begun again
           if (great.pass === null) great.end(m.elapsed, 5);
           else great.begin(great.pass);

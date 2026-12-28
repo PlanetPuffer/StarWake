@@ -5,12 +5,12 @@ import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { PRIMARY_IDS, SECONDARY_IDS } from '../src/sim/arsenal.js';
-import { forwardOf, upOf } from '../src/sim/flight.js';
+import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
 import { SHARED_SHIPS, SHIPS } from '../src/sim/progress.js';
 import { ANSWERS, ARC, CLAMP, DRIVES, GAP, STRIKE, createAnswers, stepAnswers } from '../src/sim/starwakeanswers.js';
 import { BACK, KEEPS, REASONS, createDrive, stepDrive } from '../src/sim/starwakeboost.js';
 import { CHANGE, HULL, MOST, SIZE } from '../src/sim/starwakefight.js';
-import { MAIN, REACHES, SECOND, createHabits, noteHabits, shown, takeNext } from '../src/sim/starwakeguns.js';
+import { MAIN, REACHES, SECOND, armoury, createHabits, noteHabits, shown, takeNext } from '../src/sim/starwakeguns.js';
 import { DT, controls } from './simkit.js';
 import { middle, outOfWake, starwakeFight, starwakeSim } from './starwakekit.js';
 import { TRAIL, inTrail, newTrail, slotOf, stepTrail } from '../src/sim/trail.js';
@@ -830,9 +830,9 @@ test('unseen, you are looked for where it last saw you', () => {
   assert.ok(nose.y > 0.7, `${nose.y}`);
 });
 
-test('gone dark before its eyes, you are fired at where you would have flown on to, for two seconds and a half; then it holds its fire', () => {
+for (const [main, much] of [['pulse', 'a gun without a sign'], ['rail', 'the rail, whose line is laid there first']]) test(`gone dark before its eyes, you are fired at where you would have flown on to, for two seconds and a half; then it holds its fire: ${much}`, () => {
   let sim, seed = 0;
-  do { sim = safe({ module: 'cloak', answers: [], seed: ++seed }); flown(sim, 5); } while (sim.starwake.gun.main !== 'pulse'); // (a gun without a sign)
+  do { sim = safe({ module: 'cloak', answers: [], seed: ++seed }); flown(sim, 5); } while (sim.starwake.gun.main !== main);
   const { foe } = sim.starwake, { position, velocity, quaternion } = sim.player.flight, ahead = forwardOf(quaternion, new Vector3());
   foe.flight.position.copy(position).addScaledVector(ahead, 100);
   const was = position.clone(), went = velocity.clone(), fired = [], from = sim.time;
@@ -844,6 +844,40 @@ test('gone dark before its eyes, you are fired at where you would have flown on 
   }).forEach((e) => { if (e.type === 'shot' && e.id === foe.id) fired.push(e.t - from); });
   assert.ok(off < 40, `aimed ${off.toFixed(0)} from there`);
   assert.ok(fired.some((t) => t > 0.5) && fired.every((t) => t < 2.6), `${fired.map((t) => t.toFixed(1))}`);
+});
+
+test('stunned as you go dark, it still knows where you were bound', () => {
+  const sim = safe({ module: 'cloak', answers: [] }), { foe } = sim.starwake, f = sim.player.flight;
+  flown(sim, 5);
+  foe.stun = 4;
+  flown(sim, 2, (at) => controls(at, { throttle: 1, aimDir: upOf(f.quaternion, new Vector3()) }));
+  const was = f.position.clone(), went = f.velocity.clone();
+  flown(sim, 0.5, (at) => controls(at, { modules: [!at.player.unseen], throttle: 1 }));
+  assert.ok(sim.player.unseen && foe.stun > 0);
+  const { guess } = sim.starwake, far = guess.position.distanceTo(was.addScaledVector(went, 0.5));
+  assert.ok(far < 15, `${far.toFixed(0)} from there`);
+});
+
+test('its missiles leave it to the one side and the other by turns, also those that go one at a time', () => {
+  for (const id of ['penetrator', 'seeker']) {
+    const sim = safe({ answers: [] }), { foe } = sim.starwake, rack = armoury().second[id], sides = [];
+    const known = new Set();
+    for (let i = 0; i < 60 * 60 && sides.length < 4; i++) {
+      foe.kit.primary = null;
+      foe.kit.secondaries = rack;
+      sim.step(DT, controls(sim, { throttle: 0.6 }));
+      sim.drainEvents();
+      sim.ordnance.forEachActive((o) => {
+        if (o.kind !== 'missile' || o.source !== foe.id || known.has(o.serial)) return;
+        known.add(o.serial);
+        const v = o.vel.clone().normalize();
+        const off = v.angleTo(forwardOf(foe.flight.quaternion, new Vector3()));
+        assert.ok(off > 0.4, `well off its nose: ${off.toFixed(2)}, missile ${sides.length} of a ${id}`);
+        sides.push(Math.sign(v.dot(rightOf(foe.flight.quaternion, new Vector3()))));
+      });
+    }
+    assert.ok(sides.length >= 4 && sides.every((s, i) => i === 0 || s === -sides[i - 1]), `${id}: ${sides}`);
+  }
 });
 
 test('the same seed flies the same fight; flying straight dies, and hanging far off never wins', () => {

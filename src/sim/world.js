@@ -8990,7 +8990,7 @@ export function createSim({
   /** Enemy `e`'s rails alight for `left` seconds before its slug; one who lays his gun (oldguard.js LAYS) picks now where you will be by then, by how you fly now. */
   function lightRails(e, left) {
     if (e.kit.plan.lays) {
-      const t = preyShip(e, sim)?.flight;
+      const t = e.star?.guess ?? preyShip(e, sim)?.flight;
       if (!t) return; // nobody to lay it on
       e.kit.laid = t.position.clone().addScaledVector(t.velocity, left);
     }
@@ -12319,7 +12319,7 @@ export function createSim({
   /**
    * `per` missiles at each of `targets` (null: fly straight), from `shooter`'s nose, fanned out by `spread` degrees,
    * dealing `kind`; a penetration missile's (`st.breachFactor`) breach what they hit. `st.aside`: they leave so far off the
-   * nose (radians), one to a side and one to the other, and come round (the Starwake's, see starwakeguns.js).
+   * nose (radians), by turns to the one side and the other, and come round (the Starwake's, see starwakeguns.js).
    */
   function launchMissiles(shooter, st, targets, per, spread, kind, weapon) {
     const each = (t) => (t?.drone === undefined ? per : 1); // one dart to a drone
@@ -12331,7 +12331,7 @@ export function createSim({
     for (const t of targets) {
       for (let k = 0; k < each(t); k++) {
         const dir = spread > 0 ? spreadDirection(_fwd, spread, rng, _w) : _w.copy(_fwd);
-        if (st.aside) dir.applyAxisAngle(upOf(f.quaternion, _rackUp), k % 2 === 0 ? st.aside : -st.aside);
+        if (st.aside) dir.applyAxisAngle(upOf(f.quaternion, _rackUp), (shooter.asides = ((shooter.asides ?? 0) + 1) % 2) ? st.aside : -st.aside);
         sim.ordnance.spawn({
           kind: 'missile', pos: _from, vel: dir.multiplyScalar(st.speed), damage: st.damage, life: st.life,
           turnRate: st.turnRate, speed: st.speed, target: t, targetId: t ? t.id : -1, owner, damageKind: kind,
@@ -13262,7 +13262,7 @@ export function createSim({
     }
     crew.forEach((e, i) => {
       const c = enemyControls[i], kit = e.kit, gun = kitGun(e), fire = !e.disarmed && (aiGuns(e, sim, dt) ?? c.fire);
-      if (kit?.glint > 0 && (e.stun > 0 || !visible(sim, e))) kit.glint = 0; // called off: stunned, or what it flies at unseen (see ai.js visible)
+      if (kit?.glint > 0 && (e.stun > 0 || !(visible(sim, e) || e.star?.guess))) kit.glint = 0; // called off: stunned, or what it flies at unseen (see ai.js visible), unless it is the Starwake, which fires on where you were bound
       if (kit?.glint > 0 && (kit.glint -= dt) <= 0 && e.alive) fireEnemy(e, gun); // a rail slug, its glint over
       if (trigger(e, fire && e.plan.guns.length > 0 && !(kit?.glint > 0), gun ? gun.period : fireInterval(e), dt * (e.ai?.haste ?? 1))) { // a rail's next glint waits for its slug
         if (kit?.primary?.id === 'rail' && !gunGone(e, e.gunIndex % e.plan.guns.length)) {

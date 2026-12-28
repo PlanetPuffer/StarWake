@@ -48,7 +48,7 @@ export const STAR_HANDS = Object.freeze({
 });
 const SIGNS = new Set(['glint', 'starwakeWinds', 'flakMark', 'empWind', 'starwakeDash', 'starwakeTurns', 'starwakeLoose', 'starwakeAims']);
 const AGAIN = 0.45; // a second sign of the road's is answered so long after the last break began: whoever has just turned turns again (s)
-const OFF_LINE = 16, OFF_STAR = 12, SEES = 0.9, SOONER = 1.6; // the road's constellation: how far off a line, and beyond a burst's edge, they think themselves safe; how long before its work they look at it, and at one that bursts if they never boost: a star stands there 2.3 s before it does (s)
+const OFF_LINE = 16, OFF_STAR = 12, SEES = 0.9; // the road's constellation: how far off a line, and beyond a burst's edge, they think themselves safe; how long before its work they look at it (s)
 const SEES_HULL = 0.9; // so far ahead they see that they will hit a piece of the wreck (s)
 const PLATE = 0.4; // a dash is broken from as its last plates lift, so long before it goes: it takes aim then (s)
 const VIEW = 0.6; // so far off their nose the one with a wake is on their screen (radians)
@@ -99,7 +99,7 @@ export function outOfWake(trail, at, fwd, out) {
 }
 
 /** One of STAR_HANDS at the stick: `fly(sim)` its controls, `saw(events)` what the step showed it. */
-function hand(h, seed, boosts = true) {
+function hand(h, seed) {
   let twin = null; // their violet self, while it flies: they go after it first, since it falls and the Starwake falters
   const fly = shooter(h, seed, { hunts: true, takes: (e) => twin === null || e === twin }), rng = createRng(seed).fork('duel hands'), up = new Vector3(), fwd = new Vector3(), to = new Vector3();
   let breakAt = -Infinity, sign = 1, behind = 0, flares = false, now = 0, burns = 0, leaves = 0, sees = false;
@@ -125,7 +125,7 @@ function hand(h, seed, boosts = true) {
     }
     for (let k = 0; k < stars.stars.length; k++) {
       const star = stars.stars[k], till = stars.works(k) - stars.t;
-      if (!star.cast || till > (stars.kind === 'bursts' && !boosts ? SOONER : SEES) || till < (stars.kind === 'plain' ? -PLAIN.every - PLAIN.burns : 0)) continue;
+      if (!star.cast || till > SEES || till < (stars.kind === 'plain' ? -PLAIN.every - PLAIN.burns : 0)) continue;
       const next = stars.stars[(k + 1) % stars.stars.length], ahead = Math.max(0, till);
       if (stars.kind === 'plain') {
         if (!next.cast) continue;
@@ -335,7 +335,7 @@ function refusal(s, heat, spare) {
  */
 export function starwakeFight({ hands = 'average', seconds = 480, seed = 1, invincible = false, watch = null, hull = null, dark = false, boosts = true, ...of } = {}) {
   const sim = starwakeSim({ ...of, dark, seed }), p = sim.player, d = p.dmg, star = sim.starwake, foe = star.foe;
-  const who = STAR_HANDS[hands] ? hand(STAR_HANDS[hands], seed, boosts) : OTHERS[hands](seed);
+  const who = STAR_HANDS[hands] ? hand(STAR_HANDS[hands], seed) : OTHERS[hands](seed);
   sim.invincible = invincible;
   if (hull) Object.assign(foe.dmg, { hull: hull[0], hullMax: hull[0], staying: createStaying(hull[0], hull[1], [LAST.at], hull[2], hull[3]) });
   const blows = blowsOn(sim), out = { by: {}, last: null, firing: 0, inReach: 0, hurting: 0, hard: 0, landed: 0, refused: 0, boosts: {}, boosted: 0, spent: 0, answers: star.answers.used, met: { main: [], second: [] }, changes: [], took: {}, communion: [], wake: 0, close: 0, seen: 0, hid: 0, sizes: [], offs: [], gone: [], found: [], twins: [] };

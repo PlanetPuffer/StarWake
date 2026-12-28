@@ -203,7 +203,7 @@ The whole list, and where each stands. One plain picture, one sign, one way out 
 | 2 | **The long way round** | What it fires away from you down the tunnel comes back out of the other end, behind you | Each shot leaves a thread of light the length of the tunnel, past you on both sides. It turns red half a second before | Be in none of the lanes | Six lanes, 30 and more apart; back after 2.7 s; 20% a lane |
 | 2 | **The road remembers** (great) | The wall tears. Outside, in light, is a boss you have beaten, and it fires its one great shot across the road | The rent opens far ahead, 1.3 s; a thin line crosses the tunnel, 0.75 s | The shaft stands across the road and you come to it: over it or under it | Two in a row, from two sides; 28 thick in a tunnel of 300; 38% |
 | 2 | **The winding stair** | It winds round the wall ahead with its guns turned in, and its fire stands where it was fired: a winding stair of light, coming at you | You see the stair before it reaches you, 0.5 s or more | Turn round the middle as it turned, on the side away from the light | One turn in 5 s, a turn and a half; from the wall to the middle, so near the middle 25 a second is enough; 33% |
-| 3 | **Held breath** (great) | Its shots, red darts, stop in the air about you and hang there in a shell. Then it breathes out, and all of them fly at where you are. It opens every round, and grows | They turn their points to you, and its plates lift, 0.8 s | Go, and turn: they meet where you were. There is always a way out ahead, never closed | 30 to a near shell, 60 to a far one; none within 25 of the line of your nose; 320 a second; 4% each, 36% at most a shell |
+| 3 | **Held breath** (great) | Its shots, red darts, stop in the air about you and hang there in a shell. Then it breathes out, and all of them fly at where you are. It opens every round, and grows | They turn their points to you, and its plates lift, 1.1 s | Go, and turn: they meet where you were. There is always a way out ahead, never closed | 30 to a near shell, 60 to a far one; none within 25 of the line of your nose; 320 a second; 4% each, 36% at most a shell |
 | 3 | **The constellation**, four ends | It leaves bright stars as it flies, and lines join them. Then the figure does one of four things: below | The stars themselves say which, 1.7 s; the lines white and broken, 0.65 s | One for each end: below | Eight or ten stars, gaps of 110 and more |
 | 3 | **You, again** | A ship of violet light slides off *you* and hunts you down your own trail, three times. After the third it is a real ship: below | It is seen to leave you and run back, 0.8 s; behind you your trail turns violet as far as it has come | Break hard as it closes: it is too quick to follow, and flies wide. Later, shoot the ship | In round 3; and again later, but never while a violet ship flies |
 | 3 | **Stay warm** (great) | The cold closes in from everywhere, a glittering white frost. Only about the ship itself is it warm, a great pool of gold that moves with it; and there its guns are. It is the one attack you must fly *to* | The frost gathers far off, all round, and closes over 4 s | Into the gold, and fight it there, close | 7 s of cold; the pool 120 each way at first, 150 if that is too hard; it flies at 45 a second meanwhile; outside, 4% of your hull a second, and frost on the glass; it fires at half its pace |
@@ -244,7 +244,7 @@ The whole list, and where each stands. One plain picture, one sign, one way out 
 |---|---|---|---|---|
 | **Plain** | Crosses, quite still | Fire runs along the lines in the order they were laid, and they burn on | Between the lines | 0.26 s a line; burns 2.4 s; 20% as it runs, 10% a second after |
 | **A. It bursts** | Round, swelling and sinking, each with a thin ring as wide as its burst will be | Each swells, 0.6 s, and bursts, one after another | Out by those that have burst: nothing is left there | Bursts 46 each way, 0.34 s apart; 26% |
-| **B. It charges** | Three-pointed, spinning ever faster and straining at the lines | The lines snap one by one, and the star flies at where you are, bursting there | Turn across each as it comes; or shoot it, one good hit | 0.36 s apart, 0.8 s on the way; 14% each |
+| **B. It charges** | Three-pointed, spinning ever faster and straining at the lines | The lines snap one by one, and the star flies at where you are, bursting there | Turn across each as it comes; or shoot it, one good hit | 0.36 s apart, 1.1 s on the way; 14% each |
 | **C. It opens** | Laid as an even wheel that turns, each star with an arc of light behind it | The wheel closes and is a window: another sky, and a beaten boss in it. It fires through, and the window shuts | The boss's own | 190 across; open 0.5 s, then the boss's own warning |
 
 **Three bosses for the window,** two in each fight, in turn. "The road remembers" is one plain shaft; here each fires what it is known for, and no two are escaped alike:
@@ -321,15 +321,15 @@ All eighteen: your nine main guns and nine secondaries. **Both swap every 15 s,*
 
 | Gun | In its hands |
 |---|---|
-| Pulse blasters | Pairs of bolts with the right lead, 1.2 s on, 0.4 s off. Keep turning. 11% a bolt |
+| Pulse blasters | Pairs of bolts with the right lead, 1.2 s on, 0.4 s off. Keep turning. 12% a bolt |
 | Scatter gun | It comes within 85 first. Eight pellets. Stay out of reach. 40% if all of them land |
 | Rail driver | The rails brighten and draw a line, 0.6 s. One step aside. 40% |
-| Needle gun | A stream that bends after you, 1.6 s. Turn across it, not away. 3.9% a dart |
-| Arc caster | Crackles 0.5 s, then strikes within 110, no lead. Be further off. 28% |
-| Ricochet gun | Glances off whatever stands about. Watch that as well. 21% |
-| Beam carbine | Half strength at first, full after 0.8 s. Break its line before it warms. 35% a second |
-| Mass driver | Slow, then a hammer. You hear and see it wind up, 1.5 s. Be gone by then. 15% a slug |
-| Acid sprayer | A short stream, 120 long, 10% a second, that goes on burning you 7% a second for 2 s. Stay out of reach |
+| Needle gun | A stream that bends after you, 1.6 s. Turn across it, not away. 4.3% a dart |
+| Arc caster | Crackles 0.5 s, then strikes within 110, no lead. Be further off. 31% |
+| Ricochet gun | Glances off whatever stands about. Watch that as well. 23% |
+| Beam carbine | Half strength at first, full after 0.8 s. Break its line before it warms. 38% a second |
+| Mass driver | Slow, then a hammer. You hear and see it wind up, 1.5 s. Be gone by then. 16.5% a slug |
+| Acid sprayer | A short stream, 120 long, 11% a second, that goes on burning you 7.7% a second for 2 s. Stay out of reach |
 
 | Second | In its hands |
 |---|---|
@@ -340,7 +340,7 @@ All eighteen: your nine main guns and nine secondaries. **Both swap every 15 s,*
 | Flak cannon | A shell that bursts beside you. Change your height. 20% |
 | Mine dropper | Three behind it, that wake after half a second. Do not sit on its tail. 20% each |
 | EMP burst | A ring 80 wide that closes in 1.6 s, while it draws back. Turn and boost, and the slowest ship is out; or lose your shield, and your guns (never your controls) for 2 s |
-| Siege mortar | Lobbed at where you are headed, with a ring drawn there, 1.6 s. Turn. 30% |
+| Siege mortar | Lobbed at where you are headed, with a ring drawn there, 50 wide, 2.1 s. Turn, or brake hard. 30% |
 | Spore pod | A cloud that hangs for 6 s. Go round. 8% a second |
 
 ### Its answers: your abilities, in its hands
@@ -821,9 +821,9 @@ The last half of its hull, still only by Tab+PgDn. The first half is as it was. 
 
 **Rulings.**
 - *A slice that lasts* gets two others after its own list, then its breath again, never the same twice running. From round 3 the first of the two is the chases, if no violet ship flies.
-- *Its breath goes where you go* until its sign begins; from then the shell drifts on as you flew then. So whoever turns or changes speed is out, in every ship. A shell takes 30% at most.
+- *Its breath goes where you go* until its sign begins; from then the shell drifts on as you flew then. So whoever turns or changes speed is out, in every ship. A shell takes 36% at most.
 - *The constellation is cast,* star by star, from the ship to where you will be when its work comes, and is not flown out line by line. The fire along a line runs through you once.
-- *It answers nothing, changes no gun and fires nothing* while a breath hangs or a constellation gives its sign. In the cold it has its main gun alone, at half its pace; as the light hunts you it only answers nothing.
+- *It answers nothing, changes no gun and fires nothing* while a breath hangs or a constellation gives its sign. In the cold it has its main gun alone, at half its pace; and so as the light hunts you.
 - *Stay warm:* the cold closes in 4 s to 120 round it, stands 7 s, and takes 4% of your hull a second. The Starwake holds still for it, nearly, and faces you.
 - *The chases* keep the table's distances and gains, but are on you in 4.2, 3.4 and 2.7 s at the most, or a slow ship would wait. It takes aim 1.2 s before you, once.
 - *Your violet self* is a veteran's hand. It pays nothing and is no kill, since it can come again. The Starwake's wake burns it as it burns you, and shakes the missiles you send at it.
@@ -930,7 +930,7 @@ through, into the jump (below).
 - *Two ways out:* out of the gap, or shoot the two knots at one end. Caught between, your shield is crushed for 12 s (said once in the comms) and you take 40%. The crushed shield stands beside the 40%:
   it takes no more hull. The thread itself sears 12%.
 - *It does not sew through a planet,* and a gap with no free way to it is left alone.
-- *Its main gun does 0.85 of its later harm* (1.1 until the balance step, when its guns did less everywhere): it answers less here.
+- *Its main gun does 0.85 of its later harm* (1.1 until the balance step, when its guns did less everywhere): there is less room here.
 - *It answers less:* the wreck's cover and its own thread stand in for what comes later.
 - *The dash does 40% here,* not the table's 35%: it comes sooner and does more.
 - *The jump is torn open clear of planets and the star,* the way you face if it can be, else the nearest way that is; and as you are drawn in nothing of the sector can hurt you.

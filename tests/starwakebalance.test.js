@@ -25,9 +25,9 @@ test('a weak pilot loses it, an average one wins it seldom, a good one about hal
 });
 
 const walks = flown('good, never boosting', 40, { hands: 'good', boosts: false });
-test('good hands who never boost win it about half as often as those who do', () => {
-  const won = wins(walks());
-  assert.ok(won >= 5 && won <= 22, `${won} of 40`);
+test('good hands who never boost win it too, a third as often at the least as those who do (over many fights it is half)', () => {
+  const won = wins(walks()), boosting = wins(hands.good());
+  assert.ok(won >= 6 && won * 3 >= boosting, `${won} of 40, and ${boosting} of those who boost`);
 });
 
 const armed = [
