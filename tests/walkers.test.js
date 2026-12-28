@@ -1,7 +1,5 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { setFlagsFromString } from 'node:v8';
-import { runInNewContext } from 'node:vm';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { get } from '../src/render/kitbuild.js';
 import { WALKERS, liftOf, planWalker } from '../src/gen/walkerplan.js';
@@ -13,9 +11,8 @@ import { WHEN } from '../src/gen/warships/fittings.js';
 import { makeSolid, solidGap } from '../src/sim/solids.js';
 import { createWalker, posedWalker } from '../src/render/walker.js';
 import { report, checkModel } from '../scripts/studio/check.js';
+import { madeBy } from './madekit.js';
 
-setFlagsFromString('--expose_gc');
-const gc = runInNewContext('gc');
 const shapeOf = (design) => get({ warship: design }, true);
 const trisOf = (design) => shapeOf(design).geometry.attributes.position.count / 3;
 
@@ -124,17 +121,10 @@ for (const [id, { body, leg }] of Object.entries(WALKER_DESIGNS)) {
 
   test(`${id}: stood on its gait each frame, it makes next to no garbage`, () => {
     const walker = createWalker(id), g = placeGait(createGait(w), () => 0, 0, 0, 0);
-    const step = (n) => { for (let i = 0; i < n; i++) { stepGait(g, 1 / 60, () => 0, 9, 0.05); walker.follow(g); } };
-    step(3000);
-    let each = Infinity; // the least of a few goes: what the engine makes meanwhile (code it is still building) only adds
-    for (let k = 0; k < 12 && each >= 2048; k++) {
-      step(1000);
-      gc();
-      const was = process.memoryUsage().heapUsed;
-      step(200);
-      each = Math.min(each, (process.memoryUsage().heapUsed - was) / 200);
-    }
-    assert.ok(each < 2048, `${Math.round(each)} bytes a frame`);
+    const flat = () => 0; // one, as a new one each frame would count
+    const step = () => { stepGait(g, 1 / 60, flat, 9, 0.05); walker.follow(g); };
+    const made = madeBy(step);
+    assert.ok(made <= 0.1, `${made} objects a frame`);
     walker.dispose();
   });
 }

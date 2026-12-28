@@ -106,7 +106,10 @@ function build(model) {
       const stood = new THREE.Group(), hinge = new THREE.Group();
       if (piece.at) stood.position.fromArray(piece.at);
       if (piece.stood) stood.rotation.set(...piece.stood, 'YXZ');
-      hinge.add(drawn(model, piece.draw).object);
+      if (piece.object) { // no drawing of the kit's (a shot, a glow): no part of the model's size or counts
+        hinge.add(piece.object());
+        hinge.traverse((o) => { o.userData.fire = true; });
+      } else hinge.add(drawn({ ...model, paints: { ...model.paints, ...piece.paints } }, piece.draw).object);
       stood.add(hinge);
       hinges[key] = hinge;
     }
