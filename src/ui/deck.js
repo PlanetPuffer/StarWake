@@ -189,6 +189,8 @@ export function createDeck(root) {
       set(shield, p.dmg.shield, p.dmg.shieldMax, true);
       set(hull, p.dmg.hull + p.dmg.flesh, p.dmg.hullMax + p.dmg.fleshMax, true); // a Bloom pilot's flesh is hull that heals (see sides.js)
       set(boost, p.flight.boost, sim.playerParams.boostMax, false);
+      setText(shield.label, p.dmg.clung > 0 ? 'GLOW' : 'SHIELD'); // a Devilfish's, on you: it does not begin to come back
+      shield.row.classList.toggle('clung', p.dmg.clung > 0);
       setText(hull.label, p.acid > 0 ? 'ACID' : 'HULL');
       hull.row.classList.toggle('acid', p.acid > 0);
       const d = darkMark(sim);

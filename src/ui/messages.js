@@ -197,6 +197,7 @@ const RAY_FIRST = Object.freeze({
   breach: 'COMING UP AT YOU · CROSS THE BAR OF LIGHT',
   noose: "IT'S DRAWING FIRE ROUND YOU · CLIMB OR DIVE",
   shears: 'TWO BEAMS CLOSING · CLIMB OR DIVE',
+  cling: 'ITS GLOW IS ON YOU · YOUR SHIELD WAITS TILL IT FADES',
   shut: 'ITS JOINTS ARE OPEN · HIT IT NOW',
 });
 /** …and what of its is on a wingman. */
