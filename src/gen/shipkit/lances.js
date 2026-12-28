@@ -121,7 +121,7 @@ const RACK = { hinge: [0, 5.7, RING + 1.2], low: 6.82, apart: [1.64, 1.18], tip:
 const tubeAt = ([c, r]) => [c * RACK.apart[0] * (r === 1 ? 1 : 0.92), RACK.low + r * RACK.apart[1]];
 /** Twelve small rockets in a smooth case that stands up over the stern, open above: from the air the upper four lie side by side in it, and are gone one by one as they fire. */
 function rack(b) {
-  const { box, bl, hull, move, pair, rod, drum, vent } = b, [, y, z] = RACK.hinge;
+  const { box, bl, hull, move, pair, rod, drum } = b, [, y, z] = RACK.hinge;
   move([0, 3.4, RING], yaws(0), () => {
     drum([0, 0], [[y - 2.4, 2.0, 2.0, 'metal'], [y - 1.8, 2.3, 2.3, 'body'], [y - 1.4, 1.9, 1.9, 'dark']], { seg: 18, both: false, stand: [0, RING] });
     pair((s) => slab(b, [[RING - 0.9, y - 1.7], [z - 0.7, y + 0.7], [z + 0.7, y + 0.7], [RING + 2.2, y - 1.7]], s * 2.2, s * 2.8, { paint: 'patch', ends: ['body', 'body'] })); rod([2.0, y, z], [2.95, y, z], 0.55, { both: true, seg: 12, paint: 'accent' });
