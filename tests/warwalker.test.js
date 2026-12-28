@@ -1,0 +1,163 @@
+// The great walker that leads their army in the ground war (src/sim/warwalker.js; the ground war design, section 6): where it walks and when, what it does to your army and what turns it on you, and what its end is worth.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { APART, PLACES, ROAD } from '../src/gen/battlefield.js';
+import { WALKERS } from '../src/gen/walkerplan.js';
+import { WAR_WALKER } from '../src/sim/warwalker.js';
+import { warSim } from './groundwarkit.js';
+import { DT, controls } from './simkit.js';
+
+const SHAPES = Object.keys(WALKERS), END = (PLACES - 1) * APART;
+/** `seconds` of `sim`, `each(events, t)` a step; you hang where you are and nothing hurts you. */
+function runs(sim, seconds, each = () => {}) {
+  sim.invincible = true;
+  for (let i = 0; i < seconds / DT; i++) {
+    sim.step(DT, controls(sim));
+    if (each(sim.drainEvents(), i * DT) === 'stop') return true;
+  }
+  return false;
+}
+/** A battle whose walker has set out at once, stood where a place `u` along is on its way. */
+function out(walker, { seed = 1, u = 900, ...as } = {}) {
+  const sim = warSim({ seed, walker, ...as }), g = sim.groundFight, w = sim.walker;
+  runs(sim, 100.5);
+  const k = w.beat.places.findIndex((p) => g.field.at.u(p.x, p.z) <= u), { x, z } = w.beat.places[k];
+  w.along = k * 30;
+  w.gait.pos[0] = x; w.gait.pos[2] = z;
+  runs(sim, 1);
+  return { sim, g, w, at: g.field.at };
+}
+const uOf = (g, e) => g.field.at.u(e.flight.position.x, e.flight.position.z);
+
+test('one leads their army where the battle asks for one, from its sector on, and in no other battle', () => {
+  assert.equal(warSim({ seed: 1 }).walker, null);
+  assert.equal(warSim({ seed: 1, sector: WAR_WALKER.from - 1, walker: true }).walker, null);
+  const { walker, groundFight: g } = warSim({ seed: 1, walker: 'keep' });
+  assert.equal(walker.id, 'keep');
+  assert.equal(walker.side, g.theirs);
+  assert.ok(SHAPES.includes(warSim({ seed: 2, walker: true }).walker.id));
+});
+
+test('whatever its shape it has a way from the haze to your end, with a crawler on it or none, off all that drives and stands', () => {
+  for (const sector of [5, 8]) for (const id of SHAPES) for (let seed = 1; seed <= 4; seed++) {
+    const { walker, groundFight: { field: { at, side }, crawlers } } = warSim({ seed, sector, walker: id }), us = walker.beat.places.map((p) => at.u(p.x, p.z));
+    assert.ok(us[0] >= ROAD.to - 1 && us.at(-1) < 260, `${id} ${sector} ${seed}: ${us[0]} to ${us.at(-1)}`);
+    for (const p of walker.beat.places) {
+      assert.ok(at.v(p.x, p.z) * side > 390);
+      for (const c of crawlers) assert.ok(Math.hypot(p.x - c.ship.flight.position.x, p.z - c.ship.flight.position.z) > 140, 'it walks through a crawler');
+    }
+  }
+});
+
+test('it stands in the haze till it is sent, then comes up behind their first tanks, and nobody is ever under its feet', () => {
+  const sim = warSim({ seed: 4, walker: 'gantry' }), g = sim.groundFight, w = sim.walker, body = { flight: w.body.flight }, said = [];
+  let near = Infinity, foot = Infinity, last = 0;
+  runs(sim, 260, (events, t) => {
+    for (const e of events) if (e.type === 'callout') said.push([t, e.text]);
+    if (t < WAR_WALKER.after - 1) assert.ok(uOf(g, body) > ROAD.to - 5, 'it went before its time');
+    near = Math.min(near, uOf(g, body) - (END - g.armies[1].fore));
+    for (const l of w.gait.legs) if (l.t >= 1) for (const a of g.armies) for (const { ship: { flight: { position: p }, alive } } of a.driven.list) if (alive) foot = Math.min(foot, Math.hypot(p.x - l.foot[0], p.z - l.foot[2]));
+    last = uOf(g, body);
+  });
+  assert.equal(said.filter(([, s]) => /Walker/.test(s)).length, 1);
+  assert.ok(last < 900, `it came no further than ${last}`);
+  assert.ok(near > 60, `it came within ${near} of the first of their tanks`);
+  assert.ok(foot > 40, `one was ${foot} from a foot`);
+});
+
+test('it goes for your army alone: its mark lies still before it strikes, and whoever stood there is hit', () => {
+  for (const id of SHAPES) {
+    const { sim, g, w } = out(id), mine = new Map();
+    const p = sim.player.flight.position;
+    let marked = null, held = 0, moved = false, strikes = 0, hurt = 0, near = Infinity;
+    runs(sim, 90, (events) => {
+      const { shot } = w.army;
+      if (shot?.held && shot.phase === 'lays') { if (marked && marked.shot === shot) { held += DT; moved ||= marked.at.distanceTo(shot.at) > 0; } marked = { shot, at: shot.at.clone() }; near = Math.min(near, shot.at.distanceTo(p)); }
+      for (const e of events) if (e.type === 'walker' && e.what === 'lays') strikes++;
+      const landed = events.some((e) => e.type === 'burst' && e.by === w.core.id) || shot?.phase === 'burns';
+      for (const { ship } of g.armies[0].driven.list) if (!mine.has(ship)) mine.set(ship, ship.dmg.hull);
+      for (const [ship, was] of mine) { if (landed && was - ship.dmg.hull > 20) hurt++; mine.set(ship, ship.dmg.hull); }
+    });
+    assert.ok(strikes >= 3, `${id}: ${strikes} strikes`);
+    assert.ok(held >= 0.5 * strikes && !moved, `${id}: its mark lay still for ${held} s in ${strikes}`);
+    assert.ok(hurt >= 2, `${id} hurt ${hurt} of yours`);
+    assert.ok(w.mode === 'work' && near > 100);
+  }
+});
+
+test('it strikes at a knot no oftener than every 17 seconds', () => {
+  const { sim, w } = out('keep'), at = [];
+  runs(sim, 100, (events, t) => { for (const e of events) if (e.type === 'walker' && e.what === 'lays') at.push(t); });
+  assert.ok(at.length >= 3);
+  at.slice(1).forEach((t, i) => assert.ok(t - at[i] >= WAR_WALKER.every[0] - 0.1, `${t - at[i]}`));
+  assert.equal(w.mode, 'work');
+});
+
+test('being near does not turn it on you, nor does a stray burst: 40 of damage within 5 seconds does, and those hits count', () => {
+  const { sim, w } = out('siege'), knee = w.knees[0], need = WAR_WALKER.wakes * sim.difficulty.hull;
+  sim.player.flight.position.copy(w.body.flight.position).add(new Vector3(0, 120, 60));
+  runs(sim, 0.5);
+  assert.equal(w.mode, 'work', 'it woke for somebody near');
+  assert.equal(w.takes(knee, 'player', need * 0.7), true, 'a hit before it wakes is lost');
+  assert.equal(w.mode, 'work');
+  runs(sim, WAR_WALKER.within + 0.5);
+  w.takes(knee, 'player', need * 0.7);
+  assert.equal(w.mode, 'work', 'two bursts far apart woke it');
+  assert.equal(w.takes(knee, 'wing', 1000), false, 'your wing hurt it at its work');
+  assert.equal(w.mode, 'work');
+  w.takes(knee, 'player', need * 0.4);
+  assert.equal(w.mode, 'fight');
+});
+
+test('while it is at you it leaves your army alone and no more of their fliers come', () => {
+  const { sim, g, w } = out('siege');
+  w.takes(w.knees[0], 'player', 1e3);
+  const were = new Set(g.air.theirs), p = sim.player.flight.position;
+  runs(sim, 45, (events) => {
+    p.copy(w.body.flight.position).add(new Vector3(0, 200, 300));
+    assert.equal(w.army.shot, null);
+    for (const e of g.air.theirs) assert.ok(were.has(e), 'one came');
+    assert.ok(!events.some((e) => e.type === 'walker' && e.what === 'lays'));
+  });
+  assert.equal(w.mode, 'fight');
+  assert.ok(g.walker.busy({ flight: { position: w.body.flight.position } }));
+  assert.ok(!g.walker.busy({ flight: { position: w.body.flight.position.clone().add(new Vector3(500, 0, 0)) } }));
+});
+
+test('down, a place falls to you and their army holds its fire and gives ground for ten seconds, then fights on', () => {
+  const { sim, g, w } = out('keep'), [mine, theirs] = g.armies, held = g.places.filter((p) => p.side === g.yours).length, id = new Set();
+  w.down(w.core, 'player');
+  let shots = 0, later = 0, said = 0;
+  const from = new Map();
+  runs(sim, 30, (events, t) => {
+    for (const v of theirs.driven.list) id.add(v.ship.id);
+    if (t < 1) for (const v of theirs.driven.list) from.set(v, v.war.u);
+    for (const e of events) {
+      if (e.type === 'shot' && id.has(e.id)) if (t > 0.1 && t < WAR_WALKER.shaken - 0.1) shots++; else later++;
+      if (e.type === 'callout' && /falling back/.test(e.text)) said++;
+    }
+    if (Math.abs(t - 9) < DT / 2) {
+      const back = [...from].filter(([v]) => v.ship.alive && v.war.u < from.get(v) - 5).length;
+      assert.ok(back >= 3, `${back} of ${from.size} gave ground`);
+    }
+  });
+  assert.equal(shots, 0);
+  assert.ok(later > 0, 'they never fired again');
+  assert.equal(said, 1);
+  assert.ok(g.places.filter((p) => p.side === g.yours).length > held);
+  assert.ok(mine.driven.list.length);
+});
+
+test('with every place yours it turns and walks home', () => {
+  const { sim, g, w } = out('siege', { u: 700 }), was = uOf(g, w.body);
+  for (const p of g.places) { p.side = g.yours; for (const e of [p.gun, p.bunker]) if (e) e.alive = false; }
+  runs(sim, 40);
+  assert.equal(w.army.to(), 0);
+  assert.ok(uOf(g, w.body) > was + 100, `${was} to ${uOf(g, w.body)}`);
+});
+
+test('the same seed sends the same walker to the same place', () => {
+  const go = () => { const sim = warSim({ seed: 9, walker: true }); runs(sim, 150); return [sim.walker.id, ...sim.walker.gait.pos, sim.groundFight.armies.map((a) => a.fore)].flat(); };
+  assert.deepEqual(go(), go());
+});

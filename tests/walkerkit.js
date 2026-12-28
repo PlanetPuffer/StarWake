@@ -13,18 +13,19 @@ import { shipStats, trackIds } from '../src/sim/progress.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 import { createSim } from '../src/sim/world.js';
 import { legsBeside } from '../src/gen/walkerplan.js';
-import { HANDS } from './handskit.js';
+import { DUEL_HANDS } from './duelkit.js';
 import { DT, controls } from './simkit.js';
 
 const DEG = Math.PI / 180, UP = new Vector3(0, 1, 0);
 /** Who fights it: `hands` (handskit.js HANDS), the share of its warnings they `notice` and how `late` they answer. `never` dodges. */
 export const FIGHTERS = Object.freeze({
+  weak: Object.freeze({ hands: 'weak', notice: 0.4, late: 0.6 }),
   never: Object.freeze({ hands: 'average', notice: 0, late: 0 }),
   average: Object.freeze({ hands: 'average', notice: 0.6, late: 0.5 }),
   good: Object.freeze({ hands: 'good', notice: 0.9, late: 0.3 }),
 });
 /** Their gear's level in sector `sector`. */
-export const levelIn = (who, sector) => (who === 'good' ? 5 : sector >= 12 ? 4 : 3);
+export const levelIn = (who, sector) => (who === 'weak' ? 2 : who === 'good' ? 5 : sector >= 12 ? 4 : 3);
 /** Seeds whose surfaces at sectors 5 to 18 have a siege gun and a Keep, or on the rock a gantry (which has the desert's too). */
 export const GROUNDS = Object.freeze({ desert: [1, 2, 3, 4, 6, 7], ice: [1, 2, 3, 4, 6, 7], rocky: [8, 10, 12, 14, 16, 27] });
 /** The two biomes walker `id` is fought on: a gantry never comes on ice. */
@@ -48,10 +49,10 @@ export function walkerGround({ seed, sector = 8, biome = 'desert', walker = 'sie
 const letGo = (s) => (s.use === 'lock' ? s.phase === 'locked' : s.use === 'paint' ? s.painted.length > 0 && (s.painted.length >= s.stats.targets || s.paintT === 0) : s.use === 'charge' ? s.chargeT >= s.stats.chargeTime : s.wasHeld);
 
 const PAST = 420, ABOUT = 125, AWAY = 900;
-/** One fight: `{ won, died, time, low }`, `low` the least of shield and hull together the pilot fell to (a share), `time` from the first hit. `turn`: which of many goes on the same ground; `log(sim, lost, from)` is told of each loss, `see(sim, events)` of each step; `hits`: its damage's scale, in place of its own; `wing`: with a wing called; `plan`: so many of the Keep's guns, side by side, shot out before its knees, and the rest fought from the side of the first two; of the gantry's 1 its beam gun, then its knees most hurt first, 2 the turret at the end that brought low too. */
-export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 0, seconds = 300, log = null, see = null, hits = null, wing = false, plan = 0, walker = 'siege', ...with_ }) {
-  const { hands, notice, late } = FIGHTERS[who], { wander, lag, cone, reach } = HANDS[hands];
-  const sim = walkerGround({ seed, sector, level: levelIn(who, sector), walker, ...with_ });
+/** One fight, on walkerGround's or on what `ground()` makes: `{ won, died, time, low }`, `low` the least of shield and hull together the pilot fell to (a share), `time` from the first hit. `turn`: which of many goes on the same ground; `log(sim, lost, from)` is told of each loss, `see(sim, events)` of each step; `hits`: its damage's scale, in place of its own; `wing`: with a wing called; `plan`: so many of the Keep's guns, side by side, shot out before its knees, and the rest fought from the side of the first two; of the gantry's 1 its beam gun, then its knees most hurt first, 2 the turret at the end that brought low too. */
+export function fightWalker({ who = 'average', seed = 1, sector = 8, turn: go = 0, seconds = 300, log = null, see = null, hits = null, wing = false, plan = 0, walker = 'siege', ground = null, ...with_ }) {
+  const { hands, notice, late } = FIGHTERS[who], { wander, lag, cone, reach } = DUEL_HANDS[hands];
+  const sim = ground ? ground() : walkerGround({ seed, sector, level: levelIn(who, sector), walker, ...with_ });
   if (!sim) return null;
   if (hits) sim.walker.hits = hits;
   if (wing) sim.callWing();

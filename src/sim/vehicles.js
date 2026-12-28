@@ -445,7 +445,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     const { ship, st } = v;
     v.wait = Math.max(0, v.wait - dt);
     if (v.wall) stands(v, dt); // (stunned or not: it is what its shots meet)
-    if (ship.stun > 0 || v.fall || (leaving(v) && !(v.walker && lies(ship)))) return;
+    if (ship.stun > 0 || mute?.() || v.fall || (leaving(v) && !(v.walker && lies(ship)))) return;
     if (v.guns) { if (!v.blind) for (const g of v.guns) if (g.part.alive) { g.wait = Math.max(0, g.wait - dt); flak(v, dt, g.k, g); } return; } // (a command crawler's: each gun with its own state)
     if (v.kind === 'flaktank') return flak(v, dt);
     if (v.wall) return ward(v, dt);
@@ -776,7 +776,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     step(dt) {
       for (let i = list.length - 1; i >= 0; i--) if (!list[i].ship.alive) { if (list[i].kind === 'greatrockets') goesUp(list[i]); if (list[i].wall) sim.walls.splice(sim.walls.indexOf(list[i].wall), 1); list.splice(i, 1); }
       for (const v of list) draw(v, dt);
-      for (const v of list) { drive(v, dt); if (v.ship.alive && !mute?.()) fire(v, dt); } // (one that lies may burn out as it is driven)
+      for (const v of list) { drive(v, dt); if (v.ship.alive) fire(v, dt); } // (one that lies may burn out as it is driven)
     },
   };
 }
