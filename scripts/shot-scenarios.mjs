@@ -7337,6 +7337,25 @@ export const SCENARIOS = {
       ]),
     ],
   },
+  'starfall-many': {
+    describe: "a Starfall shared out: three darts and a frigate before you, the shell full, let go, on its way, and what is left of them, from your seat",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector), ...invincible, { key: 'Tab+KeyW' }, { settle: 2 },
+      { call: `(() => {
+        if (!starwake.jumpToSector(${Math.max(sector, 9)}, { planet: false, twist: null, battle: null, capital: null })) return 'FAIL: jumpToSector refused';
+        starwake.advance(0.5);
+        const { sim } = starwake, p = sim.player, V = p.flight.position.constructor;
+        for (const e of sim.enemies) e.alive = false;
+        p.ability.cooldown = 0;
+        const place = (at) => new V(...at).applyQuaternion(p.flight.quaternion).add(p.flight.position);
+        const foes = [['dart', [0, 4, -130]], ['dart', [-48, 16, -150]], ['dart', [34, 26, -140]], ['frigate', [62, -14, -230]]].map(([role, at]) => { const e = sim.spawnEnemy(role, place(at)); e.stun = 60; return { e, at }; });
+        window.__hold = (s) => { for (let t = 0; t < s; t += 1 / 60) { for (const { e, at } of foes) if (e.alive) { e.flight.position.copy(place(at)); e.flight.quaternion.copy(p.flight.quaternion); e.flight.velocity.copy(p.flight.velocity); } starwake.advance(1 / 60); } return foes.map(({ e }) => e.role + (e.alive ? ' ' + Math.round(e.dmg.shield + e.dmg.hull) : ' down')).join(', '); };
+        return __hold(0.1);
+      })()` },
+      { call: `(() => { const key = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyX' })); key('keydown'); __hold(1 / 60); key('keyup'); return __hold(2.8); })()` }, { shot: 'full', say: 'The shell full: three darts and a frigate' },
+      ...[[0.25, 'let-go', 'Let go'], [0.1, 'parting', 'A tenth of a second on'], [0.1, 'parted', 'Two tenths'], [0.5, 'after', 'What is left']].flatMap(([s, shot, say]) => [{ call: `__hold(${s})` }, { shot, say }]),
+    ],
+  },
   'mystery-ship': {
     describe: 'the ship nobody knows in the Shop with 0 to 5 chapters done and in the Loadout, the black coming off it once it is won, and its row, sheet and ability after',
     steps: ({ side }) => {
