@@ -1212,6 +1212,8 @@ Theirs, behind the ground war's debug key (Tab+PgUp, from sector 5). `src/sim/wa
 - **With all five places yours** it walks home, and comes back if they retake one.
 - **The keep's strike.** Its five missiles climb at least 100 over its crown, take 2.2 s or more, and all come down together; one of them draws the whole salvo's blow (a great burst, earth, smoke). Damage as before.
 - **Near it, nothing of theirs on the ground goes for you** while it is at you: flak tanks, their other vehicles' guns, post guns, bunkers, and the crawler with its guard (within 400 of the walker). They fire at your fliers and army.
+- **A flier takes one dose a strike,** by the sector's damage: the keep's five share it, as they share the rest.
+- **Shaken,** all of theirs on the ground hold their fire, the crawler, its guard and the post guns too. A rocket rack you have hit does not answer you while the walker is at you.
 - **Breaking off.** 900 from it for 10 s and it goes back to its work.
 - **A shaken army takes no place,** so the one that falls to you stays yours for those 10 s. Before, their vehicles standing by the mast took it back in 4.
 - **Not built:** your own walker (from sector 7, below), the lifter that lets one down, and its coming with a wave.
@@ -1233,10 +1235,10 @@ Kept busy at sector 5, 12.5 vehicles are lost, as no new fliers of theirs come.
 |---|---|---|---|
 | sector 5, battle | 10 / 21 / 23 | 10 / 23 / 23 | 11 / 22 / 23 |
 | sector 5, alone | 13 / 19 / 17 | 12 / 20 / 24 | 11 / 21 / 24 |
-| sector 8, battle | SECTOR8 |
+| sector 8, battle | 10 / 20 / 21 | 6 / 22 / 21 | 15 / 21 / 23 |
 | sector 8, alone | 10 / 17 / 17 | 5 / 20 / 22 | 12 / 19 / 22 |
 
-At sector 8 a weak hand wins far less often in the battle than alone. Nobody has to fight it: it may stay hard, given that the ground near it leaves them be and that they can break off (both above, both tested). SECTOR8NOTE
+Before the ground near it left you be, a weak hand at sector 8 won far less often in the battle than alone: 0 / 2 / 7 against 10 / 5 / 12, a quarter of the harm from the ground. Nobody has to fight it.
 
 **What your own walker needs** (a later step):
 - `warwalker.js` made for either army: it takes `armies[1]`, picks its marks from yours, and its strikes (`world.js` `walkerStrikes`) are fired as the enemy's. Each needs the side as given.

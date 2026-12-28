@@ -536,17 +536,17 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   }
   /** A rocket rack stands to fire: its slab goes up for a second, then its rockets leave one after another, over the ground or in three lanes at who has hit it, and it lies down with nothing left. */
   function rack(v, dt) {
-    const { ship, st, salvo: s } = v, { ai } = ship, count = v.main;
+    const { ship, st, salvo: s } = v, { ai } = ship, count = v.main, left = (e) => e === sim.player && spares?.(ship);
     s.timer = Math.max(0, s.timer - dt);
     if (s.mode === 'pack') {
-      v.foe = sim.time < v.since && sees(v.struck, sight(v, _from), st.air) && reaches(ship, 0, arms.lead(_from, v.struck, st, _dir)) ? v.struck : null; // (from too steep above it cannot: the ground it is, then)
+      v.foe = sim.time < v.since && !left(v.struck) && sees(v.struck, sight(v, _from), st.air) && reaches(ship, 0, arms.lead(_from, v.struck, st, _dir)) ? v.struck : null; // (from too steep above it cannot: the ground it is, then)
       if (s.timer === 0 && arms.room(count) && (v.foe || (v.wait === 0 && v.aim?.e.alive && fires(v) && begins(v, st.salvo.set + count * st.salvo.every)))) {
         s.mode = 'set';
         v.over.copy(v.at);
         v.late = 0;
         if (v.foe) v.since = 0; // (a hit is answered once: another brings another)
       }
-    } else if (v.foe && !sees(v.foe, sight(v, _from), st.air)) breakSalvo(s, st.rest);
+    } else if (v.foe && (left(v.foe) || !sees(v.foe, sight(v, _from), st.air))) breakSalvo(s, st.rest);
     const up = s.mode === 'set' || s.mode === 'fire';
     if (up && v.foe) arms.lead(sight(v, _from), v.foe, st, _dir);
     else if (up) { _dir.copy(v.over).sub(sight(v, _from)).setY(0).normalize().multiplyScalar(Math.cos(st.loft)); _dir.y = Math.sin(st.loft); }

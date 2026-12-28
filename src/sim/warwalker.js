@@ -41,7 +41,7 @@ export function roadOf({ at, road }) {
  */
 export function createWarWalker(world, { armies, places, field, rng }) {
   const { sim, emit } = world, [mine, theirs] = armies, { at } = field, ground = sim.terrain.surfaceAt, last = (PLACES - 1) * APART;
-  const spec = { damage: WAR_WALKER.damage * sim.difficulty.hull, air: WAR_WALKER.air * sim.difficulty.hull, blast: WAR_WALKER.blast };
+  const spec = { damage: WAR_WALKER.damage * sim.difficulty.hull, air: WAR_WALKER.air * sim.difficulty.damage, blast: WAR_WALKER.blast };
   const from = new Vector3(), way = new Vector3(), spot = new Vector3(), _at = [0, 0, 0], _dir = [0, 0, 0], _aim = { yaw: 0, pitch: 0, run: 0 };
   const held = places.filter((p) => p.side === theirs.side).length;
   let out = false, front = null, goes = 0, next = 0, hurt = 0, mourned = false;
@@ -192,7 +192,7 @@ export function createWarWalker(world, { armies, places, field, rng }) {
         const high = Math.max(far * Math.tan(S.loft), 2 * rise - drop + 2 * Math.sqrt(Math.max(0, rise * (rise - drop)))) / 4; // (the second: what tops out `rise` above where it leaves)
         const up = { takes: s.takes - s.sent * S.every, high, quake: s.sent === 0 };
         s.sent++;
-        world.strikes.missile(w.core, from, s.at, up, { ...spec, damage: spec.damage / S.count });
+        world.strikes.missile(w.core, from, s.at, up, { ...spec, damage: spec.damage / S.count, air: spec.air / S.count });
         tell('fired', from, { gun: 'salvo', way: new Vector3(0, 1, 0) });
       }
       if (s.sent >= S.count) return over(rng.range(...WAR_WALKER.every) - WAR_WALKER.lays);

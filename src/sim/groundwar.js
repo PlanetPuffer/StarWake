@@ -276,9 +276,10 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
         for (const p of places) {
           if (!p.gun?.alive) continue;
           if (p.gun.friendly) p.gun.ai.quarry = nearestOf(prey, p.gun, POST_GUN.reach);
-          else if (kept(p.gun) || p.gun.ai.spares) { // theirs, with their walker at you by it, fires at your fliers and not at you
-            p.gun.ai.spares = kept(p.gun);
-            p.gun.ai.quarry = p.gun.ai.spares ? nearestOf(flying, p.gun, POST_GUN.reach) : null;
+          else { // theirs: held while their army is shaken, and with their walker at you by it, at your fliers and not at you
+            const shaken = armies[1].shaken > 0, holds = shaken || kept(p.gun);
+            if (holds || p.gun.ai.waits) p.gun.ai.quarry = holds && !shaken ? nearestOf(flying, p.gun, POST_GUN.reach) : null;
+            p.gun.ai.waits = holds;
           }
         }
       }

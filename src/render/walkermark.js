@@ -27,9 +27,10 @@ export function walkerMark(lines, sim) {
 
 /** The ring round `at`, its posts, and the one that closes on it, `k` of the way. */
 function closes(lines, at, k, light, ground, bright) {
-  for (const [r, share, wide] of [[WAR_WALKER.blast, 1, 0.8], [WAR_WALKER.blast * (OPEN + (1 - OPEN) * k), 0.7, 0.5]]) for (let i = 0; i < SIDES; i++) {
-    for (const [v, n] of [[_a, i], [_b, i + 1]]) ground(v.set(at.x + r * Math.cos((n / SIDES) * 2 * Math.PI), 0, at.z + r * Math.sin((n / SIDES) * 2 * Math.PI)));
-    lines.add(_a, _b, _c.copy(light).multiplyScalar(bright * share), wide, NEAR);
+  const round = (v, r, n) => ground(v.set(at.x + r * Math.cos((n / SIDES) * 2 * Math.PI), 0, at.z + r * Math.sin((n / SIDES) * 2 * Math.PI)));
+  for (let ring = 0; ring < 2; ring++) { // the mark's own, and the one that closes on it
+    const r = WAR_WALKER.blast * (ring ? OPEN + (1 - OPEN) * k : 1);
+    for (let i = 0; i < SIDES; i++) lines.add(round(_a, r, i), round(_b, r, i + 1), _c.copy(light).multiplyScalar(bright * (ring ? 0.7 : 1)), ring ? 0.5 : 0.8, NEAR);
   }
   for (let i = 0; i < POSTS; i++) {
     const n = (i / POSTS) * 2 * Math.PI;

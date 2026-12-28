@@ -69,7 +69,7 @@ export function createWarCrawlers(world, { armies, field, ground, call, rng }) {
     const driven = createVehicles({ sim, emit, spent: world.spent, drawn: (kind) => world.drawn(a.side, kind), vehicle: (...of) => world.vehicle(a.side, ...of), arms: world.arms, clear: world.clear }, {
       ground: {
         ways, lane: (w, kind, i) => lane(i, ways[0]), closes: () => null, route: () => null, tall: () => false, marks: [], jobOf: () => [], atGoal: [], reached() {},
-        prey: a.prey, also: ground.also(a), spares: a.prey ? null : ground.spares, pace: () => 1, slow: () => a.slow, weapons: { ...weapons, shield: { ...weapons.shield, ...WARD }, crawler: { ...weapons.flaktank, hull: CRAWLER.hull, speed: CRAWLER.speed, turns: CRAWLER.turns, leans: CRAWLER.leans } }, bears: () => false, aimUp: ground.aimUp, leans: true, size: ground.size, beside: ground.beside, foeBy,
+        prey: a.prey, also: ground.also(a), spares: a.prey ? null : ground.spares, mute: () => a.shaken > 0, pace: () => 1, slow: () => a.slow, weapons: { ...weapons, shield: { ...weapons.shield, ...WARD }, crawler: { ...weapons.flaktank, hull: CRAWLER.hull, speed: CRAWLER.speed, turns: CRAWLER.turns, leans: CRAWLER.leans } }, bears: () => false, aimUp: ground.aimUp, leans: true, size: ground.size, beside: ground.beside, foeBy,
       }, rng: rng.fork(a.side), squad: () => kinds,
     });
     const [v, ...guard] = driven.place(0, () => 0), { ship } = v, look = ATTACKERS[ship.plan.design], s = ship.plan.radius / look.reach, two = look.turrets.filter((t) => t.of.startsWith('flak')).length > 1;
@@ -200,7 +200,7 @@ export function createWarCrawlers(world, { armies, field, ground, call, rng }) {
           if (c.ship.alive) emit({ type: 'crawlerTorn', id: c.ship.id, part: p.of, takes: [p.of], from: p.mount.offset.clone(), pos: p.flight.position.clone(), blows: [p.flight.position.clone()], size: 0.16 * p.radius });
         }
         if (c.ship.alive) {
-          if (!(c.ship.stun > 0)) for (const g of c.quick) if (g.part.alive) quick(c, g, dt);
+          if (!(c.ship.stun > 0 || c.a.shaken > 0)) for (const g of c.quick) if (g.part.alive) quick(c, g, dt);
           hurts(c, dt);
         } else if (!c.down) {
           c.down = true;

@@ -184,7 +184,7 @@ test('break off and it lets you go: far from it for ten seconds, it goes back to
   for (const id of SHAPES) {
     const { sim, w } = hovers(id, 1, 5);
     assert.equal(w.mode, 'fight');
-    const p = sim.player.flight.position, W = w.body.flight.position, x = W.x + 1000, hurt = [];
+    const p = sim.player.flight.position, W = w.body.flight.position, x = W.x + 1000;
     let took = null;
     for (let t = 0; t < 20 && took === null; t += DT) {
       p.set(x, sim.terrain.surfaceAt(x, W.z) + 120, W.z);
@@ -194,6 +194,16 @@ test('break off and it lets you go: far from it for ten seconds, it goes back to
       if (w.mode === 'work') took = t;
     }
     assert.ok(took !== null && took < 11, `${id}: ${took} s`);
+    sim.invincible = false;
+    let hit = 0;
+    for (let t = 0; t < 8; t += DT) {
+      p.set(x, sim.terrain.surfaceAt(x, W.z) + 120, W.z);
+      const was = sim.player.dmg.hull + sim.player.dmg.shield;
+      sim.step(DT, controls(sim));
+      sim.drainEvents();
+      if (t > 3 && sim.player.dmg.hull + sim.player.dmg.shield < was && (sim.hurtYou.by === w.core.id || w.has(sim.enemies.find((e) => e.id === sim.hurtYou.by)))) hit++;
+    }
+    assert.equal(hit, 0, `${id}: it still hurts you`);
   }
 });
 
@@ -230,6 +240,59 @@ test('the place that falls to you is not taken back by those still giving ground
     const lost = [];
     runs(sim, WAR_WALKER.shaken - 0.1, (_, t) => { if (t > 0.1 && next.side !== g.yours) lost.push(t.toFixed(0)); });
     assert.equal(lost[0], undefined, `seed ${seed}: theirs again after ${lost[0]} s`);
+  }
+});
+
+test('a rack near it that you have hit does not answer you while it is at you', () => {
+  for (const seed of [8, 13]) {
+    const sim = warSim({ seed, sector: 8, walker: 'siege' }), g = sim.groundFight, w = sim.walker;
+    runs(sim, 101);
+    const rack = g.armies[1].driven.list.find((v) => v.kind === 'rack' && v.ship.alive), at = rack.ship.flight.position;
+    const k = w.beat.places.map((q, n) => [Math.hypot(q.x - at.x, q.z - at.z), n]).sort((a, b) => a[0] - b[0])[0][1]; // stood by it
+    w.along = k * 30;
+    w.gait.pos[0] = w.beat.places[k].x; w.gait.pos[2] = w.beat.places[k].z;
+    runs(sim, 0.5);
+    w.takes(w.knees[0], 'player', 999);
+    runs(sim, 3);
+    const p = sim.player.flight.position;
+    let laid = 0, beside = 0;
+    for (let t = 0; t < 20; t += DT) {
+      p.set(at.x + 120, at.y + 90, at.z);
+      sim.player.flight.velocity.set(0, 0, 0);
+      rack.ship.dmg.hull = rack.ship.dmg.hullMax;
+      if (Math.abs(t - 1) < DT / 2) rack.ship.ai.hitBy = sim.player.id;
+      sim.step(DT, controls(sim));
+      sim.drainEvents();
+      if (w.mode === 'fight' && at.distanceTo(w.body.flight.position) < WAR_WALKER.near) { beside++; if (rack.foe === sim.player) laid++; }
+    }
+    assert.ok(beside * DT > 8, `seed ${seed}: the rack stood by it for ${(beside * DT).toFixed(1)} s only`);
+    assert.equal(laid, 0, `seed ${seed}: laid on you for ${(laid * DT).toFixed(1)} s`);
+  }
+});
+
+test('a strike does a flier one dose, by the sector’s damage, however many missiles it takes', () => {
+  for (const id of ['siege', 'keep']) {
+    const { sim, w } = out(id, { sector: 8 });
+    const doses = new Map();
+    runs(sim, 60, () => sim.ordnance.forEachActive((o) => { if (o.source === w.core.id && o.air > 0) doses.set(`${o.index}:${o.serial}`, o.air); }));
+    const each = WAR_WALKER.air * sim.difficulty.damage / (id === 'keep' ? SHOTS.keep.count : 1);
+    assert.ok(doses.size > 0 && [...doses.values()].every((a) => Math.abs(a - each) < 0.01), `${id}: ${[...new Set(doses.values())]} for ${each}`);
+  }
+});
+
+test('down, their crawler, its guard and their posts hold their fire too', () => {
+  for (const seed of [1, 2]) {
+    const sim = warSim({ seed, sector: 8, walker: 'keep' }), g = sim.groundFight, w = sim.walker;
+    runs(sim, 130);
+    const crawler = g.crawlers[1], posts = g.places.filter((p) => p.gun?.alive && !p.gun.friendly).map((p) => p.gun);
+    const ids = new Set([crawler.ship, ...crawler.guard.map((v) => v.ship), ...crawler.parts, ...posts].map((e) => e.id));
+    w.down(w.core, 'player');
+    const p = sim.player.flight.position, at = crawler.ship.flight.position, shots = [];
+    runs(sim, WAR_WALKER.shaken - 0.2, (events, t) => {
+      p.set(at.x + 80, at.y + 90, at.z);
+      for (const e of events) if (['shot', 'flakFire'].includes(e.type) && ids.has(e.id) && t > 0.5) shots.push(e.type);
+    });
+    assert.equal(shots.length, 0, `seed ${seed}: ${shots.length} shots`);
   }
 });
 
