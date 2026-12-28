@@ -40,7 +40,7 @@ test("the ripple's notes leave out the gun that is dark, whichever it is; a torn
   }
 });
 
-test('all it does is heard, but its letting go and its hits, which your ship tells', () => {
+test('all it does is heard, but its letting go, its hits and its glow, which your ship tells', () => {
   const heard = new Set(), dumb = new Set();
   for (const what of Object.keys(RAY)) for (const seed of [1, 2, 3]) { // (it holds what it catches less than half the time)
     for (const ev of [...attacked(ray({ seed, stage: 3 }), what).events, ...(what === 'horns' ? attacked(ray({ seed }), what, { out: true }).events : [])]) if (ev.type === 'ray') {
@@ -50,5 +50,5 @@ test('all it does is heard, but its letting go and its hits, which your ship tel
     }
   }
   assert.deepEqual([...heard].sort(), [...Object.keys(RAY), 'again', 'beam', 'closed', 'cut', 'gun', 'held', 'shut', 'snap', 'tight', 'walls'].sort());
-  assert.deepEqual([...dumb].sort(), ['freed', 'hit']);
+  assert.deepEqual([...dumb].sort(), ['cling', 'freed', 'hit']);
 });

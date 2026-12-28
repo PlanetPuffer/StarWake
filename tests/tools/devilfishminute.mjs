@@ -1,7 +1,7 @@
 // What a minute against a Devilfish held in each stage costs the scripted pilots of its harness (tests/raypilots.js), over as many
 // seeds as you like: the harness flies six, and six jump about. For a change to how often or where it does its attacks.
 //
-//   node tests/tools/devilfishminute.mjs [--pilots strafer,ace] [--seeds 18] [--from 1] [--stages 1,2,3] [--sector 3] [--with spit.damage=3] (as devilfishfight.mjs has it)
+//   node tests/tools/devilfishminute.mjs [--pilots strafer,ace] [--seeds 18] [--from 1] [--stages 1,2,3] [--sector 3] [--with horns.damage=70] (as devilfishfight.mjs has it)
 //
 // A row a pilot and stage: the hull lost and all taken a minute, how the boss spends the minute (resting, getting into place,
 // showing, doing), then of each attack: begun a minute / those that hurt / what they took a minute.

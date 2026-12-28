@@ -2,7 +2,7 @@
 // about it or taking its way out, and what of it landed.
 import { Vector3 } from 'three';
 import { LIKES, PACES, THEN, begin } from '../src/sim/devilfishmind.js';
-import { RAY, SEEKERS, SPIT } from '../src/sim/devilfishattacks.js';
+import { CLINGS, RAY, SEEKERS } from '../src/sim/devilfishattacks.js';
 import { DT, arena, controls, landed, openSpace } from './simkit.js';
 
 const FULL = 85; // your speed at full throttle
@@ -17,7 +17,7 @@ export function ray({ seed = 5, at = new Vector3(0, 0, -500), stage = 1, options
   const boss = landed(sim.spawnBoss(at.clone().add(sim.player.flight.position), 'devilfish'));
   boss.phase = stage;
   boss.ai.wrapped = true;
-  boss.ai.seeks = boss.ai.spits = Infinity; // its missiles and its small guns are other tests'
+  boss.ai.seeks = Infinity; // its missiles are another test's
   Object.assign(sim.player.dmg, { hull: DEEP, hullMax: DEEP, shield: 0, shieldMax: 0, shieldRegen: 0 });
   return { sim, boss };
 }
@@ -111,9 +111,9 @@ export function attacked({ sim, boss }, what, { throttle = 0, out = false, extra
   const hits = events.filter((e) => e.what === 'hit').length, lost = was - player.dmg.hull;
   return { lost, hits, landed: BOLTS.has(what) ? lost > 0 : hits > 0, warned: harmed === null ? null : harmed - warnedAt, began: warnedAt, events, act };
 }
-/** For the tools: each `--with <what>.<figure>=<value>` of `args` put into its figures: an attack's of `RAY`, or of `seekers`, `spit`, `likes`, `then` or `paces`. */
+/** For the tools: each `--with <what>.<figure>=<value>` of `args` put into its figures: an attack's of `RAY`, or of `seekers`, `clings`, `likes`, `then` or `paces`. */
 export function withFigures(args) {
-  const all = { ...RAY, seekers: SEEKERS, spit: SPIT, likes: LIKES, then: THEN, paces: PACES };
+  const all = { ...RAY, seekers: SEEKERS, clings: CLINGS, likes: LIKES, then: THEN, paces: PACES };
   args.forEach((a, i) => {
     if (args[i - 1] !== '--with') return;
     const [, what, figure, value] = a.match(/^(\w+)\.(\w+)=(.+)$/);

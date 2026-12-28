@@ -5,8 +5,8 @@
 //
 // Each attack: how many a fight, how many of them hurt you, the hull and shield they took a fight, and in how many of the fights that
 // reached its stage it came at all (whoever it was for). `horns gone`: in how many fights, and at what hull. `bump`: its hull or yours
-// flown into. `--dodge`: they take the way out of what they see coming (raypilots.js `heeder`), where the bare hands never do; `--brief`: two lines a sector, how often each lands (the horns and the shears also: of those begun with both horns whole). `--with`: with that figure of `RAY`, or of `seekers`, `spit` or `likes` (any number of them, `horns.snaps=[2,2]`). `--spent`: how it
-// spends the fight, for what share of it nothing at all comes at you (no sign, no attack, no shot or missile of its on its way), and a minute: the shield and hull you lose, the shield that comes back;
+// flown into. `--dodge`: they take the way out of what they see coming (raypilots.js `heeder`), where the bare hands never do; `--brief`: two lines a sector, how often each lands (the horns and the shears also: of those begun with both horns whole). `--with`: with that figure of `RAY`, or of `seekers`, `clings` or `likes` (any number of them, `horns.snaps=[2,2]`). `--spent`: how it
+// spends the fight, for what share of it nothing at all comes at you (no sign, no attack, no shot or missile of its on its way), and a minute: the shield and hull you lose, the shield that comes back; `clung`: the share of it its light clings to you;
 // `left`: the hull you would have at the end, of a hull's worth, the middle one of its fights (and your full hull and shield). `far`: the share of the fight it was more than 400 off you. `--gun`: your gun, for how a short one fares. `--aims`: only
 // at its horns while it has one and at its hull from then on, or at its hull all along (else at whatever of it is nearest). `whole`, `one horn`, `none`: what you took a minute
 // (hull and shield) while it had both horns, one, and none. `--gone`: those parts of it (by their joints: horn, wing, right, left; tail) are off from the first. A bolt's harm is put to the last attack that fired any.
@@ -35,9 +35,9 @@ function comesAt({ boss: { ai, id }, player, ordnance, projectiles }) {
 for (const hands of option('--hands', 'average,good').split(',')) for (const number of option('--sectors', '5,10').split(',').map(Number)) {
   const by = {}, rows = [], met = [], bare = [], horned = [[0, 0], [0, 0], [0, 0]];
   let steps = 0, off = 0;
-  const secs = { rest: 0, set: 0, tell: 0, do: 0, idle: 0 }, bled = { hull: 0, shield: 0, back: 0 }, left = [], full = { hull: 0, shield: 0 };
+  const secs = { rest: 0, set: 0, tell: 0, do: 0, idle: 0, clung: 0 }, bled = { hull: 0, shield: 0, back: 0 }, left = [], full = { hull: 0, shield: 0 };
   for (let seed = from; seed < from + seeds; seed++) {
-    let act = null, firing = null, shield = Infinity, small = 0, hurt = new Set(), whole = new Set(), hornless = null, cost = 0;
+    let act = null, firing = null, shield = Infinity, hurt = new Set(), whole = new Set(), hornless = null, cost = 0;
     const came = new Set(), reached = { stage: 1, came };
     met.push(reached);
     rows.push(flyBoss({ boss: 'devilfish', primary: option('--gun', 'pulse'), number, wing, mates: wing, tier: 'regular', hands: aims ? (n) => shooter(HANDS[hands], n, { takes: AIMS[aims] }) : dodge ? heeder(hands) : hands, seed, roster: seed, seconds, level: hands === 'good' ? 5 : 3, watch(sim, events, lost) {
@@ -57,9 +57,7 @@ for (const hands of option('--hands', 'average,good').split(',')) for (const num
         if (NEEDS_HORNS.has(now.what) && !sim.boss.ai.lost.hornR && !sim.boss.ai.lost.hornL) { whole.add(now); [row.whole, row.both] = [(row.whole ?? 0) + 1, row.both ?? 0]; }
       }
       for (const e of events) if (e.type === 'missile' && e.owner === 'enemy') (by.missiles ??= { n: 0, landed: 0, took: 0 }).n++;
-      for (const e of ours) if (e.what === 'gun' || e.what === 'walls') if (e.of !== 'spit') firing = [sim.boss?.ai.act, sim.boss?.ai.over].find((a) => a?.what === e.of) ?? firing;
-      if (ours.some((e) => e.of === 'spit')) sim.projectiles.forEachActive((b) => { if (b.owner === 'enemy') small = small ? Math.min(small, b.damage) : b.damage; }); // (they are its least)
-      for (const e of ours) if (e.of === 'spit') (by.spit ??= { n: 0, landed: 0, took: 0 }).n++;
+      for (const e of ours) if (e.what === 'gun' || e.what === 'walls') firing = [sim.boss?.ai.act, sim.boss?.ai.over].find((a) => a?.what === e.of) ?? firing;
       const took = lost.hull + lost.shield;
       if (sim.boss?.role === 'devilfish') {
         const row = horned[sim.boss.ai.lost.hornR + sim.boss.ai.lost.hornL];
@@ -67,14 +65,15 @@ for (const hands of option('--hands', 'average,good').split(',')) for (const num
       }
       if (took > 0) {
         const hit = ours.find((e) => e.what === 'hit'), held = ours.some((e) => e.what === 'held'), bolt = Math.abs(took / (4 * sim.difficulty.damage) % 0.25) < 2;
-        const missile = events.some((e) => e.type === 'ordnanceHit' && e.targetId === sim.player.id), spat = !hit && !held && !missile && took < 1.4 * small, what = spat ? 'spit' : missile && !hit ? 'missiles' : hit?.of ?? (sim.boss?.ai.caught ? 'horns' : events.some((e) => e.type === 'playerHit') && bolt && firing ? firing.what : 'bump');
-        const row = (by[what] ??= { n: 0, landed: 0, took: 0 }), one = what === 'missiles' || spat ? {} : hit || held ? act : what === 'horns' ? null : firing;
+        const missile = events.some((e) => e.type === 'ordnanceHit' && e.targetId === sim.player.id), what = missile && !hit ? 'missiles' : hit?.of ?? (sim.boss?.ai.caught ? 'horns' : events.some((e) => e.type === 'playerHit') && bolt && firing ? firing.what : 'bump');
+        const row = (by[what] ??= { n: 0, landed: 0, took: 0 }), one = what === 'missiles' ? {} : hit || held ? act : what === 'horns' ? null : firing;
         row.took += took;
         if (one && !hurt.has(one)) { hurt.add(one); row.landed++; if (whole.has(one)) row.both++; }
       }
       if (sim.boss?.alive) {
         secs[now?.mode ?? 'rest']++;
         if (!comesAt(sim)) secs.idle++;
+        if (dmg.clung > 0) secs.clung++;
         [full.hull, full.shield] = [dmg.hullMax, dmg.shieldMax];
         bled.hull += lost.hull;
         bled.shield += lost.shield;
@@ -92,10 +91,10 @@ for (const hands of option('--hands', 'average,good').split(',')) for (const num
     console.log(`  ${Object.entries(secs).map(([k, n]) => `${k} ${((100 * n) / steps).toFixed(0)}%`).join(', ')}; a minute: ${Object.entries(bled).map(([k, n]) => `${k} ${(n / minutes).toFixed(0)}`).join(', ')}; left ${left.sort((a, b) => a - b)[left.length >> 1].toFixed(2)} (of hull ${full.hull.toFixed(0)}, shield ${full.shield.toFixed(0)})`);
   }
   if (brief) {
-    console.log(`  ${[...Object.keys(RAY), 'spit', 'missiles', 'bump'].filter((what) => by[what]).map((what) => `${what} ${by[what].n ? ((100 * by[what].landed) / by[what].n).toFixed(0) : '-'}%${by[what].whole ? ` [${((100 * by[what].both) / by[what].whole).toFixed(0)}% of ${by[what].whole} with both horns]` : ''} (${(by[what].n / seeds).toFixed(1)}, ${(by[what].took / seeds).toFixed(0)})`).join('  ')}`);
+    console.log(`  ${[...Object.keys(RAY), 'missiles', 'bump'].filter((what) => by[what]).map((what) => `${what} ${by[what].n ? ((100 * by[what].landed) / by[what].n).toFixed(0) : '-'}%${by[what].whole ? ` [${((100 * by[what].both) / by[what].whole).toFixed(0)}% of ${by[what].whole} with both horns]` : ''} (${(by[what].n / seeds).toFixed(1)}, ${(by[what].took / seeds).toFixed(0)})`).join('  ')}`);
     continue;
   }
   const inHow = (what) => { const of = met.filter((m) => m.stage >= RAY[what].stage); return `${of.filter((m) => m.came.has(what)).length} of ${of.length}`; };
   console.log(`  horns gone in ${bare.length}${bare.length ? `, half of them by ${(100 * bare.sort((a, b) => a - b)[bare.length >> 1]).toFixed(0)}%` : ''}; you took a minute ${horned.map(([took, minutes], k) => `${['whole', 'one horn', 'none'][k]} ${minutes ? (took / minutes).toFixed(0) : '-'}`).join(', ')}`);
-  console.log([...Object.keys(RAY), 'spit', 'missiles', 'bump'].map((what) => [what, by[what] ?? { n: 0, landed: 0, took: 0 }]).sort((a, b) => b[1].took - a[1].took).map(([what, r]) => `  ${what} ${(r.n / seeds).toFixed(1)}, ${(r.landed / seeds).toFixed(1)} landed, ${(r.took / seeds).toFixed(0)}${RAY[what] ? `, came in ${inHow(what)}` : ''}`).join('\n'));
+  console.log([...Object.keys(RAY), 'missiles', 'bump'].map((what) => [what, by[what] ?? { n: 0, landed: 0, took: 0 }]).sort((a, b) => b[1].took - a[1].took).map(([what, r]) => `  ${what} ${(r.n / seeds).toFixed(1)}, ${(r.landed / seeds).toFixed(1)} landed, ${(r.took / seeds).toFixed(0)}${RAY[what] ? `, came in ${inHow(what)}` : ''}`).join('\n'));
 }

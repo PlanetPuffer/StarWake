@@ -4,7 +4,7 @@ import { RAY } from '../sim/devilfishattacks.js';
 
 const LEAST = 0.35; // how loud, at the least, a warning of something meant for you is
 /** Its guns, by the attack that fires them. */
-const GUNS = Object.freeze({ ripple: 'rayGun', drill: 'rayGun', whip: 'rayLash', spit: 'rayGun' });
+const GUNS = Object.freeze({ ripple: 'rayGun', drill: 'rayGun', whip: 'rayLash' });
 
 /** `heard` is createHearing's. `told(ev)`: a 'ray' event heard. */
 export function createDevilfishEar(audio, heard) {

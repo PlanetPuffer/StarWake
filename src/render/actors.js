@@ -464,6 +464,9 @@ export function* buildActors(sim, root, shade = null) {
     if (mod?.id === 'repair' && mod.active > 0 && Math.random() < REPAIR_SPARKS * dt) effects.repairSparks(mesh.position);
   }
 
+  /** How bright a Devilfish's glow burns on whoever it clings to, with `left` seconds of it to go: it wavers, and dies away over its last second. */
+  const clungLook = (left, t) => Math.min(1, left) * (0.85 + 0.15 * Math.sin(t * 9));
+
   const ringOnMaw = (radius, share) => ordnance.windRing(_maw, radius, share);
 
   /**
@@ -1035,6 +1038,7 @@ export function* buildActors(sim, root, shade = null) {
         mesh.position.lerpVectors(entry.prevPos, ship.flight.position, alpha);
         mesh.quaternion.slerpQuaternions(entry.prevQuat, ship.flight.quaternion, alpha);
         if (ship.pieces?.flight) limp(entry, dt);
+        if (ship === sim.player || ship.wing) mesh.userData.setClung?.(clungLook(ship.dmg.clung, time));
         const sliding = arrive(entry, alpha);
         if (entry.jets) fireJets(entry, sliding, stepDt, dt, time);
         burn(entry, stepDt, dt);
