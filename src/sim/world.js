@@ -219,7 +219,7 @@ import { GUARD_TOUGH, HELP as GUARD_HELP, createGuardHelp } from './guardhelp.js
 import { ROCKETS, rocketOf, stepDrive } from './groundcrew.js';
 import { FLAK_WALL, POPUP } from './groundguns.js';
 import { SMOKE_BOMB, SMOKE_TELL, createSmoke, inSmoke, openCloud, stepSmoke } from './smoke.js';
-import { TURRET_SOURCE, createBatteries, createBatteriesState } from './batteries.js';
+import { TURRET_SOURCE, createBatteries, createBatteriesState, mayFire } from './batteries.js';
 import { RACK_SOURCE, createRack, createRackState, grownSet } from './rack.js';
 import { blowAt, remembers } from './memory.js';
 import { NEMESIS, oaths } from './story.js';
@@ -3725,7 +3725,7 @@ export function createSim({
   /** What a Starfall's shots go for first: your target, or with none in their reach the nearest foe before you that is; null for none at all. */
   function fallTarget(shell) {
     const t = player.target && targetable(player.target) ? player.target : null, first = shell.shots[0];
-    if (t && t.flight.position.distanceTo(player.flight.position) < first.speed * first.life) return t;
+    if (t && t.flight.position.distanceTo(player.flight.position) - t.radius < first.speed * first.life) return t;
     markFoes(shell);
     let best = null;
     for (let i = 0; i < _marksN; i++) if (!best || _marks[i].d < best.d) best = _marks[i];
@@ -3742,6 +3742,11 @@ export function createSim({
     m.d = d;
     m.need = m.tough = harmToEnd(e, kind);
   }
+  /**
+   * Whether a Starfall's shot may go for `e`: your target, or what a gun that fires by itself may fire at (never one that
+   * asked for quarter), but not the hull your target passes all it takes to: they are one body, and yours the better place.
+   */
+  const fallsOn = (e) => (e === player.target ? targetable(e) : !(player.target?.mount && oneBody(player.target) === e) && mayFire(sim, e, player.flight.position, stormy));
   /** Your target and the foes before you, those that the shots of `shell` reach. */
   function markFoes(shell) {
     _marksN = 0;
@@ -3749,15 +3754,18 @@ export function createSim({
     const f = player.flight, first = shell.shots[0], reach = first.speed * first.life, ahead = Math.cos(player.ability.stats.wide * DEG);
     forwardOf(f.quaternion, _n);
     for (const e of sim.enemies) {
-      if (!foe(e) || !targetable(e) || !hurtable(sim, e)) continue;
+      if (!fallsOn(e)) continue;
       const d = _v.copy(e.flight.position).sub(f.position).length();
-      if (d < reach && (e === player.target || _v.dot(_n) > d * ahead)) markFoe(e, d, first.damageKind);
+      if (d - e.radius < reach && (e === player.target || _v.dot(_n) > d * ahead)) markFoe(e, d, first.damageKind);
     }
   }
   /** What a shot of `kind` must do, all told, to end `e` (see hurt). */
   function harmToEnd(e, kind) {
-    const { shield, flesh, hull } = e.dmg;
-    return (shield / multiplier(kind, 'shield') + flesh / multiplier(kind, 'creature') + hull / multiplier(kind, e.class)) / (e.wardTakes * (shut(e) ? SHELL_TAKES : 1) * plated(e));
+    const { relay, weak = 1 } = ROLE_STATS[e.role] ?? {};
+    if (relay !== undefined) return harmToEnd(e.mount.host, kind) / (relay * weak); // a part that never dies: its host's hull
+    const { shield, flesh, hull } = e.dmg, of = e.mount?.host;
+    const takes = e.wardTakes * (shut(e) ? SHELL_TAKES : 1) * plated(e) * (e === sim.boss && isGuarded(e) ? BOSS_ARMOR : 1) * (of?.battle && !of.flagship && !isFinisherPart(e) ? YOUR_FIRE : 1);
+    return (shield / multiplier(kind, 'shield') + flesh / multiplier(kind, 'creature') + hull / multiplier(kind, e.class)) / takes;
   }
 
   let starsDown = 0; // seconds a Starfall's shots may still be on their way
@@ -3772,7 +3780,7 @@ export function createSim({
     sim.projectiles.forEachActive(countStray);
     if (_strays === 0) return;
     _marksN = 0;
-    for (const e of sim.enemies) if (foe(e) && targetable(e) && hurtable(sim, e)) markFoe(e, 0, _strayKind);
+    for (const e of sim.enemies) if (fallsOn(e)) markFoe(e, 0, _strayKind);
     sim.projectiles.forEachActive(countOnWay);
     sim.projectiles.forEachActive(fallAgain);
   }

@@ -17,7 +17,7 @@ import { shopCategories } from '../src/ui/hangar.js';
 import { unveiled } from '../src/ui/mystery.js';
 import { armedCost, finaleOf, pilot } from './curvekit.js';
 import { approach, quiet, withCarrier } from './landingkit.js';
-import { DT, arena, controls, dartAhead, placeAhead, run } from './simkit.js';
+import { DT, arena, bareBridge, controls, dartAhead, landed, openSpace, placeAhead, run } from './simkit.js';
 
 const ST = statsFor('starfall', 1);
 const given = (side = null) => ({ ...startingProgress(0), side, ship: 'starwake', voyage: { heard: 20, done: 5, ship: true } });
@@ -120,8 +120,9 @@ test('one whose target dies while it is on its way goes for the next foe before 
 });
 
 /** The Starwake with `foes` (`[hull, ahead, to the side]`, the first of them its target) held before it through a full shell, and what each lost once it has fallen. */
-function fallOn(foes, primary = 'pulse') {
-  const sim = flown(primary), all = foes.map(([hull, ahead, side]) => ({ e: dartAhead(sim, ahead, side), hull, ahead, side }));
+function fallOn(foes, set = () => {}) {
+  const sim = flown(), all = foes.map(([hull, ahead, side]) => ({ e: dartAhead(sim, ahead, side), hull, ahead, side }));
+  set(...all.map(({ e }) => e));
   const keep = () => { for (const { e, ahead, side } of all) if (e.alive) placeAhead(sim, e, ahead, side).flight.velocity.copy(sim.player.flight.velocity); };
   run(sim, 3 + 4 * DT, (i) => { keep(); for (const { e, hull } of all) e.dmg.hull = e.dmg.hullMax = hull; return press(sim)(i); });
   const sent = all.map(({ e }) => flying(sim).filter((b) => b.target === e).length);
@@ -134,6 +135,35 @@ test('with several foes before you each is given what ends it, your target first
   assert.ok(sent.every((n) => n > 0) && sent[0] < 6, `${sent} shots of ${shots} sent at each`);
   assert.ok(sent[2] > shots / 2, `the toughest has most of it: ${sent}`);
   assert.ok(lost[2] > 150, `and loses ${lost[2].toFixed(0)}`);
+});
+
+test('your target has what it needs before a nearer foe has any, wherever it lies off your nose, and by its hull, not its middle', () => {
+  const far = fallOn([[5000, 320, 0], [40, 200, 60]]);
+  assert.deepEqual(far.sent, [far.shots, 0]);
+  const big = fallOn([[5000, 640, 0], [40, 300, 90]], (e) => { e.radius = 222; }); // its middle is past the gun's reach
+  assert.deepEqual(big.sent, [big.shots, 0]);
+});
+
+test('no shot goes for one who asked for quarter, as it falls or after', () => {
+  const { sent, lost } = fallOn([[40, 250, 0], [40, 270, 60]], (_, e) => { e.terms = 'quarter'; e.counts = Infinity; });
+  assert.deepEqual([sent[1], lost[1]], [0, 0]);
+  assert.equal(lost[0], 40);
+});
+
+test('a weak point that passes its boss all it takes has all of it, though it has next to no hull of its own', () => {
+  const sim = openSpace(flown()), { boss, bridge, at, up } = bareBridge(sim), f = sim.player.flight;
+  for (const e of sim.enemies) e.stun = 1000;
+  run(sim, 3 + 4 * DT, (i) => {
+    for (const e of sim.enemies) if (e !== boss && e !== bridge) e.alive = false; // its darts would have their share
+    f.position.copy(at).addScaledVector(up, 200);
+    f.velocity.set(0, 0, 0);
+    f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), up.clone().negate());
+    return press(sim)(i);
+  });
+  assert.equal(sim.player.target, bridge);
+  const shots = flying(sim);
+  assert.ok(shots.length > 15 && boss.alive);
+  assert.equal(shots.filter((b) => b.target === bridge).length, shots.length);
 });
 
 test('with one foe before you all of it falls on that one', () => {
@@ -153,7 +183,7 @@ test('those whose target is gone share themselves among the next foes before the
 });
 
 /** The share of a full shell that lands on a dart 260 ahead crossing at 70, breaking at `turn` radians a second. */
-function landed(turn) {
+function landedOn(turn) {
   const sim = flown(), e = dartAhead(sim, 260), v = new Vector3(70, 0, 0), up = new Vector3(0, 1, 0), at = e.flight.position.clone();
   e.dmg.hull = e.dmg.hullMax = 1e6;
   let fell = false, held = 0;
@@ -170,7 +200,7 @@ function landed(turn) {
   return (1e6 - e.dmg.hull) / held;
 }
 test('a ship flying straight is hit by nearly all of it, one that breaks hard by little', () => {
-  const straight = landed(0), breaking = landed(2.5);
+  const straight = landedOn(0), breaking = landedOn(2.5);
   assert.ok(straight > 0.9, `straight ${straight.toFixed(2)}`);
   assert.ok(breaking < 0.4, `breaking ${breaking.toFixed(2)}`);
 });
