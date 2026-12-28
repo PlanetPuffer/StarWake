@@ -132,14 +132,14 @@ const SPARKS = {
   },
   wheel(put, t, fire) { strewn(put, SHEETS.wheel[0], t, 260, 0.4, 80, GOLD, 2.8 * clamp(t / FIRE.wheel.warns), fire); },
   rope(put, t, fire) { // six thin lines where its beams will be, and their waist to be, before them
-    const f = FIRE.rope, k = clamp(t / 0.4) * (1 - ease((t - f.warns) / 0.3));
+    const f = FIRE.rope, deep = fire.deep ?? 1000, k = clamp(t / 0.4) * (1 - ease((t - f.warns) / 0.3));
     for (let i = 0; i < 6; i++) {
-      if (!fire.spokes[i]) continue;
+      if (!(fire.spokes?.[i] ?? true)) continue;
       const hue = i === 0 ? GOLD : i % 2 ? LIME : ICE;
-      if (k > 0) for (let n = 0; n < 40; n++) { ropeAt(i, ((n + t * 9) % 40) / 40, t, fire.deep, _w); put(_w[0], _w[1], _w[2], 8, hue, 2.4 * k); }
-      else for (let n = 0; n < 24; n++) { ropeAt(i, (chance(n, i) + t * 1.3) % 1, t, fire.deep, _w); put(_w[0] + (chance(n, 4) - 0.5) * 50, _w[1] + (chance(n, 5) - 0.5) * 50, _w[2], 5, hue, 2.6); }
+      if (k > 0) for (let n = 0; n < 40; n++) { ropeAt(i, ((n + t * 9) % 40) / 40, t, deep, _w); put(_w[0], _w[1], _w[2], 8, hue, 2.4 * k); }
+      else for (let n = 0; n < 24; n++) { ropeAt(i, (chance(n, i) + t * 1.3) % 1, t, deep, _w); put(_w[0] + (chance(n, 4) - 0.5) * 50, _w[1] + (chance(n, 5) - 0.5) * 50, _w[2], 5, hue, 2.6); }
     }
-    if (k > 0) for (let n = 0; n < 48; n++) { const a = (n / 48) * 2 * Math.PI; put(Math.cos(a) * f.waist, Math.sin(a) * f.waist, -fire.deep, 6, LIME, 1.6 * k); }
+    if (k > 0) for (let n = 0; n < 48; n++) { const a = (n / 48) * 2 * Math.PI; put(Math.cos(a) * f.waist, Math.sin(a) * f.waist, -deep, 6, LIME, 1.6 * k); }
   },
   cut(put, t) { // a thin line where the horn will pass, out from whom it is at; and then what flies off the cut
     const f = FIRE.cut, g = clamp(t / 0.5) * (1 - ease((t - f.warns - 0.1) / 0.3));

@@ -11,6 +11,7 @@ import { PAINTS, SHAPES } from '../gen/warships/gate/gate.js';
 import { DEG, DRIVE, ENGINE, HORN, HORNS, HULLS, N, POINTS, R, REST, UNIT, along, clamp, createStand, ease, mix, on, ringPiece, standGate, TAU } from '../gen/warships/gate/rig.js';
 import { pickSidePalette } from '../gen/sidepaints.js';
 import { FIRE } from '../sim/gateshapes.js';
+import { STRAY, homing } from '../sim/gatestray.js';
 import { createGateFire } from './gatefire.js';
 import { paintsOf, shipMaterial } from './kitship.js';
 import { glowTexture } from './textures.js';
@@ -191,14 +192,20 @@ export function createGateView(group, effects) {
     if (ai.body.apart > 0.6 && ai.body.lost === 0) made.body.roll -= ai.wheels * late;
     standGate(made.body, made.stand);
   }
+  /** Where part `n`'s piece is as it `strays`, into `_m`. */
+  function strayAt({ at, vel, turn }, n, late) {
+    _p.fromArray(PARTS[n].middle).multiplyScalar(-UNIT).applyQuaternion(turn).add(at).addScaledVector(vel, -late);
+    _m.compose(_p, turn, ONE).premultiply(_home).multiply(SCALE);
+  }
   /** Each piece where the rig has it, by its near or its far version, or not at all. */
-  function pieces(ai, near) {
+  function pieces(ai, near, late) {
     const { stand } = made;
     for (const { mesh, rows } of made.batches) for (const r of rows) {
       if (r.name === 'lid') continue;
-      const bare = r.n >= 0 && (r.ring && ai.husk ? ai.husk.bare[r.n] : ai.gaps[r.n].state !== 'whole');
+      const stray = r.n >= 0 && !(r.ring && ai.husk) ? ai.gaps[r.n].stray : null; // off it, and coming home
+      const bare = r.n >= 0 && !stray && (r.ring && ai.husk ? ai.husk.bare[r.n] : ai.gaps[r.n].state !== 'whole');
       if (bare || (r.piece === 'coat' && made.body.grown <= 0)) { mesh.setVisibleAt(r.id, false); continue; }
-      _m.multiplyMatrices(r.ring && ai.husk ? _husk : SCALE, stand[r.piece]);
+      if (stray) strayAt(stray, r.n, late); else _m.multiplyMatrices(r.ring && ai.husk ? _husk : SCALE, stand[r.piece]);
       mesh.setMatrixAt(r.id, _m);
       const d = _p.copy(r.middle).applyMatrix4(_m).distanceTo(_e) - r.wide * UNIT * 0.6;
       const close = d < near * (r.near ? SLACK : 1);
@@ -283,7 +290,7 @@ export function createGateView(group, effects) {
       else if (f.kind === 'hollow') for (const { gun, mouth } of LIT) l.put(placed(gun, mouth), 100 * k, HUE.lime, 1.5 * k);
       else if (f.kind === 'face') for (let i = 0; i < 6; i++) l.put(_p.set(Math.cos(i * TAU / 6) * 268, Math.sin(i * TAU / 6) * 268, -40), 120 * k, HUE.lime, 1.4 * k);
       else if (f.kind === 'war') HULLS.forEach((i) => l.put(placed(POINTS[`point${i}`].on, POINTS[`point${i}`].at), 160 * k, i === 0 ? HUE.fire : HUE.ice, 1.6 * k));
-      else if (f.kind === 'wheel' || f.kind === 'rope') for (let i = 0; i < N; i++) { if (f.spokes[i]) l.put(placed(POINTS[`point${i}`].on, POINTS[`point${i}`].at), 170 * k, i === 0 ? HUE.fire : i % 2 ? HUE.lime : HUE.ice, 1.7 * k); }
+      else if (f.kind === 'wheel' || f.kind === 'rope') for (let i = 0; i < N; i++) { if (f.spokes?.[i] ?? true) l.put(placed(POINTS[`point${i}`].on, POINTS[`point${i}`].at), 170 * k, i === 0 ? HUE.fire : i % 2 ? HUE.lime : HUE.ice, 1.7 * k); }
       else if (f.kind === 'cut') { // its horn lights from root to point
         const n = ai.body.lash.findIndex((h) => h.fire === f);
         if (n >= 0) for (const [q, at] of HORN_LIT.entries()) l.put(placed(`horn${HORNS[n]}`, at), 95 - 4 * q, q % 2 ? HUE.gold : HUE.fire, 1.5 * k * clamp(k * 2.4 - q / 9));
@@ -291,6 +298,18 @@ export function createGateView(group, effects) {
       else if (f.kind === 'slot') l.put(placed(POINTS.point0.on, POINTS.point0.at), 180 * k, HUE.fire, 1.7 * k);
     }
     for (const { mouths, lit } of ai.guns) if (lit > 0.02) for (const m of mouths) l.put(placed(m.on, m.at), 25 + 45 * lit, HUE.lime, 1.4 * lit);
+  }
+  /** What `stray` burns as it flies home, and the line it will fly, to its gap at `_p`. */
+  function flying({ t, at, vel }, time, late) {
+    const { lights: l, flames: f } = made, k = clamp((t - late - STRAY.drifts) / STRAY.lights);
+    _x.copy(_p);
+    _a.copy(at).addScaledVector(vel, -late).applyMatrix4(_home);
+    const far = _d.copy(_x).sub(_a).length();
+    _d.divideScalar(far || 1);
+    f.thread(_a, _d, 7, far, HUE.gold, 1.6 * k * (0.75 + 0.25 * Math.sin(time * 14)));
+    f.burn(_b.copy(_a).addScaledVector(_d, -60), _c.copy(_d).negate(), 60, 330 * k * flicker(time, 3), HUE.green, 1.1 * k);
+    l.put(_b, 150 * k, HUE.green, 1.1 * k);
+    _p.copy(_x);
   }
   function lights(ai, time, late) {
     const { lights: l, flames: f, road, body } = made, open = body.door * (1 - ease(body.grown * 2)), grown = ease(body.grown);
@@ -302,6 +321,7 @@ export function createGateView(group, effects) {
       const { root, role } = PARTS[k], left = 1 - gap.shut, wide = role === 'gatepetal' ? 60 : 110;
       if (gap.state !== 'gap') return;
       placed(root.on, root.at);
+      if (gap.stray && homing(gap.stray)) flying(gap.stray, time, late);
       l.put(_p, wide * (0.6 + 0.4 * left), HUE.red, 1.3 * left * (0.75 + 0.25 * Math.sin(time * 5 + k)));
       l.put(_p, wide * 0.4 * left, HUE.gold, 1.1 * left);
     });
@@ -358,7 +378,7 @@ export function createGateView(group, effects) {
         const f = ai.husk.flight;
         _husk.compose(_p.copy(f.position).addScaledVector(f.velocity, -late), f.quaternion, ONE).premultiply(_home).multiply(SCALE);
       }
-      pieces(ai, (NEAR * heightPx * camera.projectionMatrix.elements[5]) / (1000 * 1.6));
+      pieces(ai, (NEAR * heightPx * camera.projectionMatrix.elements[5]) / (1000 * 1.6), late);
       lids(ai, v.lids);
       lights(ai, time, late);
       const beat = 0.5 + 0.5 * Math.sin(time * 2.6);

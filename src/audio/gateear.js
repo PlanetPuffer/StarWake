@@ -2,6 +2,7 @@
 // is played by one the game has, of its length and as near its kind as there is. What is for a wingman is as loud as it is near.
 import { ATTACKS } from '../sim/gateattacks.js';
 import { FIRE } from '../sim/gateshapes.js';
+import { STRAY } from '../sim/gatestray.js';
 
 const LEAST = 0.35; // how loud, at the least, a warning of something meant for you is
 
@@ -25,6 +26,7 @@ export function createGateEar(audio, heard) {
   return { told(ev) {
     if (ev.what === 'sign') SIGN[of(ev)]?.(ev);
     else if (ev.what === 'fires') FIRES[of(ev)]?.(ev);
+    else if (ev.what === 'homing') audio.rayBurns(STRAY.lights, heard(ev.pos, { least: LEAST }));
     else if (ev.what === 'gun') audio.rayGun(heard(ev.pos));
   } };
 }

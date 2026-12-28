@@ -762,6 +762,7 @@ export function messageFor(ev, sim) {
       return ev.first && RAY_FIRST[ev.what] ? { news: news(ev.what === 'shut' ? 'good' : 'plain', RAY_FIRST[ev.what]) } : null;
     case 'greatgate': // the Gate's: only its door, coming down on you, is said in the centre
       if (ev.what === 'through') return ev.first ? { news: news('plain', 'ITS FIRE GOES PAST SHIELDS · A PART OF EVERY HIT') } : null;
+      if (ev.what === 'homing') return { news: news('plain', 'IT FLIES HOME · OFF ITS LINE, OR SHOOT IT') };
       if (ev.what !== 'sign') return null;
       if (ev.mate) return onMate(ev, sim, 'FIRE');
       if (ev.of === 'door') return { centre: windUp(sim, ev.id, 'COMING OVER YOU', { over: BOSS_NAMES.greatgate, under: 'Through its door' }) };

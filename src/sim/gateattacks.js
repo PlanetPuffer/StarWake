@@ -12,6 +12,7 @@ import { SHARE, markFor, restAfter, showsTill, spend } from './bossquarry.js';
 import { partOf } from './gatebody.js';
 import { createGuns } from './gateguns.js';
 import { aim, drawOff, faced, faceOn, flown, lightFire, onPlace } from './gatehelm.js';
+import { STRAY, homing, inItsWay } from './gatestray.js';
 import { UNFOLDED, stepFold, stepLash } from './gateunfolded.js';
 import { BURNS, FIRE, RIVERS, WAR_DEEP, barrelMid, lasts, wallAt } from './gateshapes.js';
 
@@ -480,6 +481,14 @@ function scorch(o) {
   row.hits?.(_ship, o, _io);
   strike(_ship, o, f.of, burns * (row.takes ?? (f.burns ?? row.burns) * BEAT), _io, last === undefined);
 }
+let _stray = null;
+/** Whoever is in the way of a horn or bow that flies home takes its blow, once. */
+function rammed(o) {
+  if (!inItsWay(_stray, o.id, o.flight.position, _io.radius(o))) return;
+  _stray.burnt.add(o.id);
+  _ship.ai.through.set(o.id, 0.8);
+  strike(_ship, o, 'stray', STRAY.takes, _io, true);
+}
 /** It hits `o` with `what`, for `harm` before the sector's scale; `first`: this fire had not yet. */
 function strike(ship, o, what, harm, io, first) {
   if (first) io.emit('hit', o.flight.position, o, { of: what });
@@ -498,6 +507,7 @@ export function burnGate(ship, dt, io) {
     act.told = true;
     io.emit('sign', flight.position, act.fire.who, { of: act.what, kind: act.fire.kind });
   }
+  for (const { stray } of ai.gaps) if (stray && homing(stray)) { _ship = ship; _io = io; _stray = stray; io.each(rammed); if (!ship.alive) return; }
   for (const f of ai.fire) {
     const spec = FIRE[f.kind];
     if (f.rides && !(LOOSE.has(f.kind) && f.t > spec.warns)) {

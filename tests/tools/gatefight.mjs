@@ -43,7 +43,7 @@ for (const hands of option('--hands', 'average,good').split(',')) {
       if (ai.change === null) t[stage] = (t[stage] ?? 0) + 1 / 60;
       if (ai.act?.mode === 'set') s.set += 1 / 60;
       for (const e of events) if (e.type === 'greatgate' && e.what === 'sign' && !e.mate) { row(stage, e.of === 'barrel' ? e.kind : e.of).n++; s.sets++; }
-      const burnt = ai.fire.find((f) => f.of && f.struck.get(me.id) === f.t), what = burnt ? (burnt.of === 'barrel' ? burnt.kind : burnt.of) : events.some((e) => e.type === 'hit' && e.targetId === me.id) ? 'guns' : 'bump';
+      const burnt = ai.fire.find((f) => f.of && f.struck.get(me.id) === f.t), what = burnt ? (burnt.of === 'barrel' ? burnt.kind : burnt.of) : events.some((e) => e.type === 'greatgate' && e.of === 'stray' && !e.mate) ? 'stray' : events.some((e) => e.type === 'hit' && e.targetId === me.id) ? 'guns' : 'bump';
       if (lost <= 0) return;
       s.took += lost;
       const r = row(stage, what);

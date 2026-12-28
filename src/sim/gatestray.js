@@ -1,0 +1,54 @@
+// A horn or a bow shot off the Gate (docs/superpowers/specs/2026-12-27-starwake-boss-design.md, "Leave nobody outside"): it drifts, lights
+// its engines, and flies home along a line drawn from it to its gap, where it sits again at half its strength. It is its own thing till then: it
+// passes nothing of what hits it to the hull, burns whoever is in its way, and dead on its way it never comes back. It does so once.
+import { Quaternion, Vector3 } from 'three';
+import { UNIT, clamp } from '../gen/warships/gate/rig.js';
+import { PARTS } from '../gen/warships/gate/body.js';
+
+export const STRAY = Object.freeze({
+  drifts: 6, away: 60, tumbles: 0.35, // seconds it only drifts, how fast at first, and how fast it turns about itself (radians a second)
+  lights: 1.1,                        // seconds its engines are lit, and its line drawn, before it goes
+  pace: 300, quick: 260,              // how fast it flies home, over the Gate's own way, and how quickly it comes to that
+  seats: 220, home: 26,               // within so far of its place it turns to sit in it; within so far it is home
+  takes: 22, wide: 45,                // what it does to whoever is in its way, flying, and how wide it is
+});
+/** The parts that come home so. */
+export const COMES_HOME = new Set(['gatehorn', 'gatebow']);
+
+const _to = new Vector3(), _home = new Vector3(), _p = new Vector3(), _s = new Vector3(), _q = new Quaternion(), AHEAD = new Vector3(0, 0, -1);
+
+/** Part `part` of the Gate `boss`, just off it: how it goes on. */
+export function strayOf(boss, part) {
+  const out = part.flight.position.clone().sub(boss.flight.position).normalize();
+  return { t: 0, at: part.flight.position.clone(), turn: part.flight.quaternion.clone(), vel: boss.flight.velocity.clone().multiplyScalar(0.4).addScaledVector(out, STRAY.away), axis: new Vector3(out.y, out.z, out.x).normalize(), burnt: new Set() };
+}
+/** Whether it has lit its engines: its line is drawn. */
+export const homing = (stray) => stray.t >= STRAY.drifts;
+/** Where part `n` of the Gate sits, in the world: its middle into `at`, and how it stands into `turn`. */
+export function seatOf(boss, n, at, turn) {
+  const p = PARTS[n], f = boss.flight;
+  boss.ai.stand[p.on].decompose(_p, turn, _s);
+  turn.premultiply(f.quaternion);
+  return at.fromArray(p.middle).applyMatrix4(boss.ai.stand[p.on]).multiplyScalar(UNIT).applyQuaternion(f.quaternion).add(f.position);
+}
+
+/** Stray `s`, part `n` of `boss`, a step on: true once it is home. */
+export function stepStray(boss, n, s, dt) {
+  s.t += dt;
+  seatOf(boss, n, _home, _q);
+  const goes = s.t - STRAY.drifts - STRAY.lights, far = _to.copy(_home).sub(s.at).length();
+  if (goes < 0) {
+    s.vel.multiplyScalar(1 - 0.12 * dt);
+    s.turn.premultiply(_tumble.setFromAxisAngle(s.axis, STRAY.tumbles * dt * clamp(-goes / STRAY.lights)));
+  } else {
+    _to.divideScalar(far || 1).multiplyScalar(STRAY.pace).add(boss.flight.velocity).sub(s.vel);
+    const more = _to.length();
+    s.vel.addScaledVector(_to, more > 0 ? Math.min(1, (STRAY.quick + 400 * clamp(goes)) * dt / more) : 0);
+    if (far < STRAY.seats) s.turn.slerp(_q, Math.min(1, 6 * dt)); else s.turn.slerp(_toward.setFromUnitVectors(AHEAD, _to.copy(_home).sub(s.at).normalize()), Math.min(1, 2 * dt));
+  }
+  s.at.addScaledVector(s.vel, dt);
+  return goes >= 0 && far < STRAY.home + STRAY.pace * dt;
+}
+const _tumble = new Quaternion(), _toward = new Quaternion();
+/** Whether stray `s` burns a ship `r` wide at `at` that it had not. */
+export const inItsWay = (s, id, at, r) => s.t > STRAY.drifts + STRAY.lights && !s.burnt.has(id) && s.at.distanceToSquared(at) < (STRAY.wide + r) ** 2;
