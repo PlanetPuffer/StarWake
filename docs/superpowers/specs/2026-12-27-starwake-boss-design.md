@@ -317,28 +317,32 @@ the door: there the hull about you fills the view and a fire is a sheet across i
   A horn is straightened and hooked along its chord as it swings (its place in the rig, no new drawing cost): it does not bend like a whip.
 - *The cartwheel's* sign is 1.7 s, and it turns once in 5.7 s, not 3.3. It times its roll on whoever it is for, so that they are in the back of a fan. Its spokes stand in pairs, so the ways through are three.
 - *The rope* waits 1.4 s, wrings for 2.2 and then turns, its waist 390 from the middle; 14 at each touch in place of 18 a second. From well outside, away; from anywhere near, into the waist.
-- *A horn or bow shot off* is hung on it anew at half its strength as it drifts, so it is a thing to shoot at; it passes the hull nothing, flies home at 300 over the Gate's own way, and does 22 to whoever is in its way. It does so once, in place of the 40 s its gap
-  took to close; the other parts' gaps close as before.
+- *A horn or bow shot off* is hung on it anew at half its strength as it drifts, so it is a thing to shoot at; it passes the hull nothing, and does 22 to whoever is in its way. It drifts for 6 s and lights its engines for 1.1, then flies at 300, and within 2.5 s
+  goes round with the ring as its place does: its place comes round at up to 2,000 a second, faster than anything could fly after it, and before this one bow took over 90 s. It is home 8 to 17 s after it was shot off (32 of them, stages 2 and 3, mean 13). It does so
+  once, in place of the 40 s its gap took to close; the other parts' gaps close as before.
 - *An attack is given up* if what it is made with is shot off as it gets into place.
+- *A horn shot off in the middle of the cuts* cuts no more, waiting or winding back, and the next takes over; a spoke shot off as it rolls has no fan.
+- *The cartwheel goes over you wherever you are*, as the door does, out of the sector too: held back at its edge it never reached who was there, and stood at it for up to 40 s.
+- *With almost every horn and ship shot off* it still attacks: its wall, which its ring needs nothing for, comes by turns with what it has left.
+- *It changes to stage 4 in the middle of the cuts* from where its horns and ships are, not in a leap.
 - *Two in the air*: its three cuts are one attack, and stand together.
 
 **From step 2a.** Each attack but the pinwheel and the barrel stands and holds its sign back till the Gate is on the screen of whoever it is for, 0.6 s at the most; then the arrow at the edge marks it. The door's petals now shut as it goes by: who takes the way out in time is 150 from the
-middle of its hole and is not touched, who is 0.9 s late is often caught by them.
+middle of its hole and is not touched, who is 0.9 s late is often caught by them. The wall and the slot begin from as far off as in step 2a.
 
-**How hard, so far: not yet as asked.** Stages 1 to 3 in one go, sector 12, a wayfarer alone, 450 s at the most. Asked: the average hand dies in half to two thirds, the good hand in 5 to 15 of 100.
+**What overlaps, from stage 2.** What makes good hands work is more at once, not harder blows: no blow was raised.
 
-| Hands | Would have died | Hull lost | Stage 1 | Stage 2 | Stage 3 |
-|---|---|---|---|---|---|
-| Average | 40 of 48 | 144% | 100 s | 157 s | 159 s (14 of 39 were through it in time) |
-| Good | 0 of 36 (12 more were not flown to the end: a crash, since mended) | 46% | 87 s | 84 s | 131 s |
+- *The next attack begins sooner:* no rest between two (0.4 s before), quicker into place (2.9 s in stage 2 and 1.6 in stage 3, before 3.9 and 2.5), and while what it let go still burns it takes sooner what it can begin from where it is. Never more than two at once, never a second from behind.
+  Most of its attacks go with its own body, so only the wall, the slot and the cuts can burn on beside the next: a sixth of its signs in stage 2 and a fifth in stage 3 light as another still burns.
+- *The door begins from as far off as whoever flies at it needs.* It used to wait for them at one distance, and one who flew straight at it kept it from ever coming.
+- *Its small guns fire on through its attacks* from stage 2, and stray 0.4 as far then. They hardly reach the hull, but they keep a shield from coming back.
 
-How many land in stage 3, average and good hand: cuts 34 and 16 in 100, slot 50 and 35, cartwheel 18 and 15, rope 31 and 26. The cuts take two thirds of all the average hand loses there. In stage 1 the wall now lands 31 and 14 (48 and 20 before it began from
-farther off), the lid 31 and 10 (45 and 7).
+**With a wing.** The second cut's sign is on the squadmate it is for, who gets out of its way. A slot at a squadmate is one attack fewer at you, which no longer rest can make up for: about one attack in twenty-five.
 
-*(Flown before the barrel was put back to begin from 480 to 950 off, and it and the pinwheel to begin at once: to be flown again.)*
+@@HARD@@
 
 **Measured** (High and Low, as above): the cartwheel 9.4 and 3.6, the rope 6.3 and 1.4, the three cuts 6.3 and 1.5, stage 3 with no fire 6.3 and 1.4. The attacks' step makes nothing.
 
-**How much of a sign is on the screen as it lights** (`gatesigns.mjs`, good hands, few of each, so rough): before any change wall 66%, pinwheel 71, lid 35, door 48, hollow 61, filled 39. Begun 100 to 200 farther off, and held back up to 1.2 s: wall 79, pinwheel 89, door 60,
-hollow 72; but then stage 1 took 142 s in place of 88 and the wall landed 28 in 100. Between the two (the barrel since put back as it was): wall 70, pinwheel 71, lid 34, door 54, hollow 55, filled 51; cartwheel 52, cuts 38, rope 35. **So this is hardly better than before**: what is not on the screen
-is marked at its edge, but the shape is not whole. Distance alone will not do it: pilots are turned away from it more than half the time.
+**How much of a sign is on the screen as it lights** (`gatesigns.mjs`, good hands, few of each, so rough): of the wall two thirds (66 to 70%) and of the door about half (48 to 64%); pinwheel 70, lid 34, hollow 58, filled 36, slot 35, old war 18, cartwheel, cuts and rope 34 to 37. **This is settled as it is.**
+A pilot is turned away from the Gate more than half the time, so no distance shows them the whole of it: begun 100 to 200 farther off and held back up to 1.2 s, the wall came to 79% and the door to 60, but stage 1 took 142 s in place of 88 and the attacks grew soft. What is off the screen is
+told by the arrow at its edge and the line in the comms, as for every other attack in the game.

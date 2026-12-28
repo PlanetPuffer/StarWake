@@ -3,7 +3,7 @@
 // gateshapes.js's; the world steps `burnGate` once its body stands where it will be drawn.
 //
 // An attack is `ai.act`: { what, who (the ship it is for), mode ('set': getting into place; 'tell': its sign; 'do'), t (seconds into
-// that), fire (what it lit), way (a way of its own, fixed as its sign begins) }. It has its body until it is done with it (`frees`); what it
+// that), fire (what it lit), way (a way of its own, fixed as its sign begins) }. It has its body until it is done with it (`over`); what it
 // let go burns on in `ai.fire`, and only so many at once (AT_ONCE).
 import { Quaternion, Vector3 } from 'three';
 import { forwardOf } from './flight.js';
@@ -48,13 +48,13 @@ const SHORT = 22;
 
 /**
  * Each attack: `likes`, how dear it is to it by its stage (0, or none: never); `all`: it is for everyone before it, and aimed at you (else one in four is a squadmate's);
- * `takes` a blow's harm, before the sector's scale (38 at the most: 40 in 100 of the lightest stock ship's hull and shield where that scale is greatest), or `burns` its harm a second; `near`, `far` how far off it is begun (`atOnce`: as soon as it stands right, seen or not: see WAITS); `tell` and `does` its seconds, `frees` how long into
- * the second it needs its body (or `over`, whether it is done with it). `place` flies it there, true once it stands right; `light` begins its sign; `holds` flies it meanwhile.
+ * `takes` a blow's harm, before the sector's scale (38 at the most: 40 in 100 of the lightest stock ship's hull and shield where that scale is greatest), or `burns` its harm a second; `near`, `far` how far off it is begun (`atOnce`: as soon as it stands right, seen or not: see WAITS); `tell` and `does` its seconds, or `over`, whether it is
+ * done with its body; it is as well once all it lit has burnt out. `through`: it goes over them wherever they are, out of the sector too. `place` flies it there, true once it stands right; `light` begins its sign; `holds` flies it meanwhile.
  */
 export const ATTACKS = Object.freeze({
-  /** One wall as wide as itself, open in one slice, which turns. */
+  /** One wall as wide as itself, open in one slice, which turns. (In stage 3 only for want of others: it is what it can do with every horn and ship shot off.) */
   wall: {
-    likes: [1, 0.6], all: true, fire: 'wall', takes: 38, near: 680, far: 1000, tell: FIRE.wall.warns, does: 0.2,
+    likes: [1, 0.6, 0.01], all: true, fire: 'wall', takes: 38, near: 680, far: 1000, tell: FIRE.wall.warns, does: 0.2,
     place(ship, act, q, hold) {
       const far = leadTo(ship, q, _to);
       hold.face.copy(_to);
@@ -219,7 +219,7 @@ export const ATTACKS = Object.freeze({
   },
   /** Itself, its face ablaze: it comes over them, and its door shuts. */
   door: {
-    likes: [0, 1.3], all: true, fire: 'face', takes: 38, near: 880, far: 1350, tell: FIRE.face.warns, does: Infinity, pace: 480, leads: 0.7,
+    likes: [0, 1.3], all: true, fire: 'face', takes: 38, near: 880, far: 1350, tell: FIRE.face.warns, does: Infinity, through: true, pace: 480, leads: 0.7,
     place(ship, act, q, hold) {
       const comes = -_to.copy(q.position).sub(ship.flight.position).normalize().dot(q.velocity);
       _off.far = this.far;
@@ -438,7 +438,7 @@ export function think(ship, sim, dt, helm) {
     act.who = who;
   } else if (act.mode === 'tell') markOf(ship, sim, act.what, helm, true); // (kept: see bossquarry.js)
   hold.flies = false;
-  hold.home = !held ? true : act.what === 'door' ? null : false;
+  hold.home = !held ? true : row.through ? null : false;
   faced(hold);
   ai.fly.hold = hold;
   const q = act.who.flight;
@@ -462,7 +462,7 @@ export function think(ship, sim, dt, helm) {
   }
   row.holds(ship, act, q, hold, dt, sim);
   if (act.mode === 'tell' && act.t >= (row.signs?.(act) ?? row.tell)) Object.assign(act, { mode: 'do', t: 0 });
-  if (act.mode === 'do' && (row.over ? row.over(ship, act) : act.t >= row.does)) finish(ship, sim);
+  if (act.mode === 'do' && ((row.over ? row.over(ship, act) : act.t >= row.does) || !ai.fire.includes(act.fire))) finish(ship, sim);
 }
 /** What bossquarry.js is asked by: one, made once. */
 const _asks = { at: null, seen: false, may: (f) => f.position.distanceToSquared(_asks.at) < REACH * REACH, held: false, share: SHARE };

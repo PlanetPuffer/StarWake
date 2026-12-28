@@ -9,6 +9,8 @@ export const STRAY = Object.freeze({
   drifts: 6, away: 60, tumbles: 0.35, // seconds it only drifts, how fast at first, and how fast it turns about itself (radians a second)
   lights: 1.1,                        // seconds its engines are lit, and its line drawn, before it goes
   pace: 300, quick: 260,              // how fast it flies home, over the Gate's own way, and how quickly it comes to that
+  joins: 2.5,                         // seconds of its flight till it goes round and along with the Gate as its place does: its place goes faster than anything could fly after it
+  reach: 900,                         // …and, from farther out than this, round it no faster than from here
   seats: 220, home: 26,               // within so far of its place it turns to sit in it; within so far it is home
   takes: 22, wide: 45,                // what it does to whoever is in its way, flying, and how wide it is
 });
@@ -20,7 +22,7 @@ const _to = new Vector3(), _home = new Vector3(), _p = new Vector3(), _s = new V
 /** Part `part` of the Gate `boss`, just off it: how it goes on. */
 export function strayOf(boss, part) {
   const out = part.flight.position.clone().sub(boss.flight.position).normalize();
-  return { t: 0, at: part.flight.position.clone(), turn: part.flight.quaternion.clone(), vel: boss.flight.velocity.clone().multiplyScalar(0.4).addScaledVector(out, STRAY.away), axis: new Vector3(out.y, out.z, out.x).normalize(), burnt: new Set() };
+  return { t: 0, at: part.flight.position.clone(), turn: part.flight.quaternion.clone(), vel: boss.flight.velocity.clone().multiplyScalar(0.4).addScaledVector(out, STRAY.away), axis: new Vector3(out.y, out.z, out.x).normalize(), own: null, by: boss.flight.position.clone(), stood: boss.flight.quaternion.clone(), burnt: new Set() };
 }
 /** Whether it has lit its engines: its line is drawn. */
 export const homing = (stray) => stray.t >= STRAY.drifts;
@@ -39,16 +41,27 @@ export function stepStray(boss, n, s, dt) {
   const goes = s.t - STRAY.drifts - STRAY.lights, far = _to.copy(_home).sub(s.at).length();
   if (goes < 0) {
     s.vel.multiplyScalar(1 - 0.12 * dt);
+    s.at.addScaledVector(s.vel, dt);
     s.turn.premultiply(_tumble.setFromAxisAngle(s.axis, STRAY.tumbles * dt * clamp(-goes / STRAY.lights)));
   } else {
-    _to.divideScalar(far || 1).multiplyScalar(STRAY.pace).add(boss.flight.velocity).sub(s.vel);
+    // Its `own` way, straight home; and on top of it, more and more, what the Gate itself went and turned this step.
+    const f = boss.flight, joined = clamp(goes / STRAY.joins);
+    s.own ??= s.vel.clone();
+    _to.divideScalar(far || 1).multiplyScalar(STRAY.pace).addScaledVector(f.velocity, 1 - joined).sub(s.own);
     const more = _to.length();
-    s.vel.addScaledVector(_to, more > 0 ? Math.min(1, (STRAY.quick + 400 * clamp(goes)) * dt / more) : 0);
+    s.own.addScaledVector(_to, more > 0 ? Math.min(1, (STRAY.quick + 400 * clamp(goes)) * dt / more) : 0);
+    _turned.identity().slerp(_tumble.copy(s.stood).conjugate().premultiply(f.quaternion), joined * Math.min(1, STRAY.reach / (s.at.distanceTo(s.by) || 1)));
+    _p.copy(s.at);
+    s.at.sub(s.by).applyQuaternion(_turned).add(s.by).addScaledVector(_s.copy(f.position).sub(s.by), joined).addScaledVector(s.own, dt);
+    s.own.applyQuaternion(_turned);
+    s.turn.premultiply(_turned);
+    s.vel.copy(s.at).sub(_p).divideScalar(dt);
     if (far < STRAY.seats) s.turn.slerp(_q, Math.min(1, 6 * dt)); else s.turn.slerp(_toward.setFromUnitVectors(AHEAD, _to.copy(_home).sub(s.at).normalize()), Math.min(1, 2 * dt));
   }
-  s.at.addScaledVector(s.vel, dt);
+  s.by.copy(boss.flight.position);
+  s.stood.copy(boss.flight.quaternion);
   return goes >= 0 && far < STRAY.home + STRAY.pace * dt;
 }
-const _tumble = new Quaternion(), _toward = new Quaternion();
+const _tumble = new Quaternion(), _toward = new Quaternion(), _turned = new Quaternion();
 /** Whether stray `s` burns a ship `r` wide at `at` that it had not. */
 export const inItsWay = (s, id, at, r) => s.t > STRAY.drifts + STRAY.lights && !s.burnt.has(id) && s.at.distanceToSquared(at) < (STRAY.wide + r) ** 2;

@@ -143,10 +143,10 @@ const SPARKS = {
   },
   cut(put, t) { // a thin line where the horn will pass, out from whom it is at; and then what flies off the cut
     const f = FIRE.cut, g = clamp(t / 0.5) * (1 - ease((t - f.warns - 0.1) / 0.3));
-    if (g > 0) for (const [r, wide] of [[f.reach - 40, 9], [f.from + 230, 6]]) for (let n = 0; n < 60; n++) {
-      const v = n / 59, a = CUT.back + (CUT.through - CUT.back) * v;
-      cutArm(a, _c).multiplyScalar(r);
-      put(_c.x, _c.y, _c.z, wide, ORANGE, 3 * clamp(g * 2.2 - Math.abs(v - 0.53) * 2.2));
+    if (g > 0) for (let n = 0; n < 120; n++) {
+      const far = n < 60, v = (n % 60) / 59, a = CUT.back + (CUT.through - CUT.back) * v;
+      cutArm(a, _c).multiplyScalar(far ? f.reach - 40 : f.from + 230);
+      put(_c.x, _c.y, _c.z, far ? 9 : 6, ORANGE, 3 * clamp(g * 2.2 - Math.abs(v - 0.53) * 2.2));
     }
     if (t > f.warns) strewn(put, SHEETS.cut[0], t, 120, 0.05, 40, GOLD, 2.6);
   },

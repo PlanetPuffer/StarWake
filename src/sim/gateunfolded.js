@@ -2,7 +2,7 @@
 // attacks", 8 to 10): rows of gateattacks.js ATTACKS, by whose terms they are written. The cuts also move its horns: `stepLash`.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { DEG, HORNED, HORNS, STAGES, STEP, UNIT, clamp, ease } from '../gen/warships/gate/rig.js';
-import { fairGame } from './bossquarry.js';
+import { fairGame, pointsAt } from './bossquarry.js';
 import { partOf } from './gatebody.js';
 import { CUT, FIRE, cutArm, cutEdge, fanBack } from './gateshapes.js';
 import { drawOff, faceOn, faced, flown, lightFire } from './gatehelm.js';
@@ -34,7 +34,7 @@ const unfolded = ({ ai }) => ai.body.unfold > 0.98;
 export const UNFOLDED = Object.freeze({
   /** The whole star, a fan of fire behind each spoke, comes over them; there is a way through between two. */
   cartwheel: {
-    likes: [0, 0, 1.3], all: true, fire: 'wheel', takes: 38, near: 1300, far: 1950, tell: FIRE.wheel.warns, does: Infinity, pace: 640, quick: 900, spins: 1.1, leads: 0.85,
+    likes: [0, 0, 1.3], all: true, fire: 'wheel', takes: 38, near: 1300, far: 1950, tell: FIRE.wheel.warns, does: Infinity, through: true, pace: 640, quick: 900, spins: 1.1, leads: 0.85,
     /** How far out it goes by whoever it is for, and how far they are into the back of a fan if they only fly on. */
     out: 660, into: 48,
     needs: (ship) => spokes(ship) >= 2,
@@ -69,6 +69,7 @@ export const UNFOLDED = Object.freeze({
       hold.way.copy(act.way);
       flown(hold, act.mode === 'tell' ? 0 : left > -0.35 ? this.pace : 200, this.quick, 5, 1.6, this.spins + clamp(off, -0.6, 0.6), 2.5);
       if (left < -0.4) act.fire.ends ??= act.fire.t + 0.8; // its fans go out behind them
+      if (act.fire.t % 0.5 < 0.02) standing(ship, act.fire.spokes); // a spoke shot off meanwhile has no fan
     },
     over(ship, act) { return act.fire.ends !== undefined && ship.flight.velocity.length() < 260; },
     hits(ship, o) { ship.ai.through.set(o.id, 1.2); }, // (out behind it, never carried along)
@@ -112,9 +113,7 @@ export const UNFOLDED = Object.freeze({
     },
     /** One for each horn it has: at them, then at a squadmate beside them if there is one, then at them. */
     light(ship, act, q, sim) {
-      standing(ship, _has);
-      act.horns = HORNS.filter((i) => _has[i]);
-      act.most = act.horns.length;
+      act.horns = [...HORNS];
       act.many = 0;
       act.glides = new Vector3();
       act.across = new Vector3();
@@ -143,7 +142,8 @@ export const UNFOLDED = Object.freeze({
       // The horn nearest to there takes it.
       let least = Infinity;
       const round = roundOf(ship, act.way);
-      for (const i of act.horns) { const off = Math.abs(wrapped(round - rootRound(i))); if (off < least) [least, act.horn] = [off, i]; }
+      standing(ship, _has);
+      for (const i of act.horns) { if (!_has[i]) continue; const off = Math.abs(wrapped(round - rootRound(i))); if (off < least) [least, act.horn] = [off, i]; }
       act.horns.splice(act.horns.indexOf(act.horn), 1);
       const lash = ship.ai.body.lash[HORNS.indexOf(act.horn)];
       lash.fire = fire;
@@ -152,23 +152,31 @@ export const UNFOLDED = Object.freeze({
       return fire;
     },
     holds(ship, act, q, hold, dt, sim) {
+      if (!ship.ai.fire.includes(act.fire)) act.mode = 'do'; // (its horn was shot off before it had cut: the next takes over)
       const f = ship.flight, tells = act.mode === 'tell', left = FIRE.cut.warns - act.t;
       edgeTo(act.way, forwardOf(f.quaternion, _a), hold.face);
       const pace = act.glides.length(), slashing = act.many > 1 && tells && act.t < FIRE.cut.swing - 0.1;
       hold.way.copy(pace > 1 ? act.glides : act.way).normalize();
       const off = wrapped(roundOf(ship, act.way) - rootRound(act.horn));
       flown(hold, pace, 600, 8, 1.6, slashing || !tells ? 0 : clamp(off / Math.max(0.12, left - 0.2) * 1.3, -3.4, 3.4), 14);
-      if (!tells && act.many < act.most) {
+      if (!tells && more(ship, act)) {
         const mate = act.many === 1 ? beside(sim, act.who, 700) : null;
         this.lay(ship, act, mate ?? act.who, sim);
+        if (mate) pointsAt(sim, ship, 'cut', mate, sim.time + FIRE.cut.warns + FIRE.cut.swing); // (its sign is on them, as the whole attack is on whoever it is for)
         Object.assign(act, { mode: 'tell', t: 0, told: false });
       }
     },
-    over: (ship, act) => act.many === act.most && act.t > FIRE.cut.swing + 0.3,
+    over: (ship, act) => !more(ship, act) && act.t > FIRE.cut.swing + 0.3,
     hits(ship, o) { ship.ai.through.set(o.id, 0.8); },
   },
 });
 
+/** Whether it has a horn that has not cut yet in `act`. */
+function more(ship, act) {
+  standing(ship, _has);
+  for (const i of act.horns) if (_has[i]) return true;
+  return false;
+}
 /** Where horn `i`'s root is, round its ring. */
 const rootRound = (i) => i * STEP + HORNED.d * DEG;
 /** Its axis, square to `way` and as near to `fwd` as that can be, into `out`: its edge to them. */
@@ -204,10 +212,22 @@ function beside(sim, who, most) {
 
 /** How a horn comes to be held by its slash, and lets go of it: seconds of winding back, following through, and coming home. */
 const WINDS = 0.8, FOLLOWS = 0.35, HOMES = 0.75;
-/** Its horns a step on, each at the cut it makes. */
-export function stepLash({ ai, flight }, dt) {
-  for (const l of ai.body.lash) {
+/** `fire` gone at once, as if it had not been lit. */
+function putOut(ai, fire) { ai.fire = ai.fire.filter((f) => f !== fire); }
+/** Its horns a step on, each at the cut it makes; one shot off before it has cut makes none. */
+export function stepLash(ship, dt) {
+  const { ai, flight } = ship;
+  let looked = false;
+  for (let n = 0; n < HORNS.length; n++) {
+    const l = ai.body.lash[n];
     if (!l.fire && l.held === 0) continue;
+    if (!looked) { looked = true; standing(ship, _has); }
+    if (!_has[HORNS[n]]) {
+      if (l.fire && l.fire.t < FIRE.cut.warns) putOut(ai, l.fire);
+      Object.assign(l, { fire: null, held: 0 });
+      ai.moved = true;
+      continue;
+    }
     if (l.fire && !ai.fire.includes(l.fire)) l.fire = null;
     ai.moved = true;
     const t = l.fire ? l.fire.t - FIRE.cut.warns : Infinity, v = clamp(t / FIRE.cut.swing), after = t - FIRE.cut.swing;

@@ -80,7 +80,7 @@ for (const stage of [1, 2, 3]) test(`stage ${stage}: each of its attacks comes, 
     own.forEach((what, i) => assert.ok(i === 0 || own[i - 1] !== what, `the ${what} twice running`));
     came.push(...own);
   }
-  assert.deepEqual([...new Set(came)].sort(), Object.keys(ATTACKS).filter((w) => ATTACKS[w].likes[stage - 1] > 0).sort());
+  assert.deepEqual([...new Set(came)].filter((w) => stage < 3 || w !== 'wall').sort(), Object.keys(ATTACKS).filter((w) => ATTACKS[w].likes[stage - 1] > 0.05).sort()); // (the wall comes in stage 3 for want of others only)
   assert.ok(came.length >= 2 * 7, `${came.length} in 220 s`);
 });
 
@@ -193,7 +193,7 @@ test('the wingman a slot is for is told of it till it has burnt out', () => {
   assert.ok(told > 60, `${told} steps`);
 });
 
-test('no attack but its door takes it out of the sector, however near the edge you are and wherever you fly', () => {
+test('no attack but its door and its cartwheel, which go over you, takes it out of the sector, however near the edge you are and wherever you fly', () => {
   for (const what of ['lid', 'pinwheel', 'oldwar', 'wall']) {
     const { sim, boss } = gate({ stage: stageOf(what) }), room = 2600, edge = new Vector3(room - 60, 0, 0);
     sim.plan.arena = room;

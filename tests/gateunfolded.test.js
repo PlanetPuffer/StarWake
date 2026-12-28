@@ -4,11 +4,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { HORNS, POINTS, UNIT } from '../src/gen/warships/gate/rig.js';
+import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
 import { begin } from '../src/sim/gateattacks.js';
 import { BURNS, CUT, FIRE, SHEETS, cutArm } from '../src/sim/gateshapes.js';
+import { warned } from '../src/sim/bossquarry.js';
 import { messageFor } from '../src/ui/messages.js';
 import { flyBoss } from './bossquarrykit.js';
-import { partOn, shootOff, still } from './gatekit.js';
+import { partOn, shootOff, shootOffInFlight, still } from './gatekit.js';
 import { ATTACKS, attacked, gate } from './gateways.js';
 import { inFire } from './gateout.js';
 import { DT, controls } from './simkit.js';
@@ -66,12 +68,12 @@ test('the second of its cuts goes at a squadmate beside you, whose sign is told 
       boss.dmg.hull = Math.max(boss.dmg.hull, 0.5 * boss.dmg.hullMax);
       boss.ai.next = 'cuts';
       for (const e of events) if (e.type === 'greatgate' && e.what === 'sign') told.push(Boolean(e.mate));
-      for (const f of boss.ai.fire) if (f.kind === 'cut' && !order.has(f)) order.set(f, { n: boss.ai.act.many, mate: f.who !== player, near: f.who.flight.position.distanceTo(player.flight.position) });
+      for (const f of boss.ai.fire) if (f.kind === 'cut' && !order.has(f)) order.set(f, { told: f.who === player || warned(boss, f.who, sim.time), n: boss.ai.act.many, mate: f.who !== player, near: f.who.flight.position.distanceTo(player.flight.position) });
     } });
   }
   const cuts = [...order.values()], theirs = cuts.filter((c) => c.mate);
   assert.ok(cuts.length >= 12 && theirs.length >= 2, `${theirs.length} of ${cuts.length} at a squadmate`);
-  assert.ok(theirs.every((c) => c.n === 2 && c.near <= 701));
+  assert.ok(theirs.every((c) => c.n === 2 && c.near <= 701 && c.told));
   assert.equal(told.filter(Boolean).length, theirs.length);
 });
 
@@ -83,7 +85,7 @@ test('a horn shot off slashes no more, and its spoke, its fan and its beam are g
   boss.ai.fly.hold = null;
   const act = begin(boss, 'cuts', sim.player);
   for (let t = 0; t < 20 && boss.ai.act === act; t += DT) { sim.step(DT, controls(sim)); assert.notEqual(act.horn, 3); }
-  assert.equal(act.most, 2);
+  assert.equal(act.many, 2);
   const spokes = [true, true, true, false, true, true], r = 8;
   // Behind arc 3's horn, and along its beam, nothing burns any more.
   const [sheet] = SHEETS.rope, out = [0, 0, 0, 0, 0, 0], t = FIRE.rope.warns + 0.6;
@@ -95,6 +97,91 @@ test('a horn shot off slashes no more, and its spoke, its fan and its beam are g
   p.set(...out.slice(0, 3)).setZ(-FIRE.wheel.ahead);
   assert.equal(BURNS.wheel({ t: 2, ends: 9, spokes: null }, p, r), true);
   assert.equal(BURNS.wheel({ t: 2, ends: 9, spokes }, p, r), false);
+});
+
+test('a horn shot off in the middle of the cuts: it cuts no more, whether it waits its turn or winds back, and the next takes it over', () => {
+  for (const which of ['waits', 'winds']) {
+    const { sim, boss } = met('cuts'), act = begin(boss, 'cuts', sim.player);
+    let off = null, after = 0;
+    for (let t = 0; t < 30 && boss.ai.act === act; t += DT) {
+      sim.step(DT, controls(sim));
+      if (off === null && act.mode === 'tell' && act.t > 0.6) {
+        off = which === 'winds' ? act.horn : HORNS.find((i) => act.horns.includes(i));
+        shootOffInFlight(sim, boss, partOn(boss, 'gatehorn', off));
+        after = act.many;
+        continue;
+      }
+      if (off !== null && act.fire && boss.ai.fire.includes(act.fire) && (act.many > after || which === 'winds')) assert.notEqual(act.horn, off, which);
+    }
+    assert.notEqual(boss.ai.act, act, 'and it is over');
+    assert.ok(off !== null);
+    assert.equal(act.many, which === 'winds' ? 3 : 2, `${which}: signs begun`);
+  }
+});
+
+test('every horn shot off as the first winds back: no cut comes of it, and it is over at once', () => {
+  const { sim, boss } = met('cuts'), act = begin(boss, 'cuts', sim.player);
+  for (let t = 0; t < 20 && !(act.mode === 'tell' && act.t > 0.6); t += DT) sim.step(DT, controls(sim));
+  for (const i of HORNS) shootOffInFlight(sim, boss, partOn(boss, 'gatehorn', i));
+  for (let k = 0; k < 3; k++) sim.step(DT, controls(sim));
+  assert.notEqual(boss.ai.act, act);
+  assert.ok(!boss.ai.fire.some((f) => f.kind === 'cut'));
+  assert.ok(boss.ai.body.lash.every((l) => l.fire === null));
+});
+
+test('a spoke shot off as it rolls over you has no fan any more', () => {
+  const { sim, boss } = met('cartwheel'), act = begin(boss, 'cartwheel', sim.player);
+  for (let t = 0; t < 20 && act.mode !== 'do'; t += DT) sim.step(DT, controls(sim));
+  shootOffInFlight(sim, boss, partOn(boss, 'gatehorn', 3));
+  for (let k = 0; k < 32; k++) sim.step(DT, controls(sim));
+  assert.equal(act.fire.spokes[3], false);
+});
+
+test('at the very edge of the sector it still rolls over you and is done: nobody is out of its reach there', () => {
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const { sim, boss } = gate({ stage: 3, seed }), a = seed * 1.1, edge = new Vector3(Math.cos(a), 0.2, Math.sin(a)).setLength(BATTLE_ARENA_RADIUS - 30);
+    sim.plan.arena = BATTLE_ARENA_RADIUS;
+    boss.flight.position.copy(edge).multiplyScalar(0.4);
+    const act = begin(boss, 'cartwheel', sim.player);
+    let signed = 0;
+    for (let t = 0; t < 40 && boss.ai.act === act; t += DT) {
+      sim.step(DT, controls(sim));
+      sim.player.flight.position.copy(edge);
+      sim.player.flight.velocity.setScalar(0);
+      if (act.mode !== 'set') signed += DT;
+    }
+    assert.ok(act.mode === 'do' && signed < 7.5, `seed ${seed}: ${signed.toFixed(1)} s from its sign till it was over`);
+  }
+});
+
+test('with next to nothing left to attack with it still attacks: what it can, and its wall', () => {
+  for (const gone of [[['gatehorn', 1], ['gatehorn', 3], ['gatehorn', 5], ['gatebow', 0]], [['gatebow', 0], ['gatebow', 2], ['gatebow', 4], ['gatehorn', 1], ['gatehorn', 3]]]) {
+    const { sim, boss } = met('cuts');
+    sim.plan.arena = BATTLE_ARENA_RADIUS;
+    for (const [role, i] of gone) { const n = boss.parts.indexOf(partOn(boss, role, i)); shootOffInFlight(sim, boss, boss.parts[n]); Object.assign(boss.ai.gaps[n], { state: 'gone', stray: null }); }
+    boss.ai.rest = 0;
+    const came = [];
+    for (let t = 0; t < 70; t += DT) {
+      boss.dmg.hull = boss.dmg.hullMax * 0.6;
+      sim.step(DT, controls(sim, { throttle: 0 }));
+      for (const e of sim.drainEvents()) if (e.type === 'greatgate' && e.what === 'sign') came.push(e.of);
+    }
+    assert.ok(came.length >= 6 && new Set(came).size >= 2, `${came}`);
+  }
+});
+
+test('it changes in the middle of the cuts: its horns and ships swing on from where they are, and the horn that slashed is let go', () => {
+  const { sim, boss } = met('cuts'), act = begin(boss, 'cuts', sim.player), { body } = boss.ai;
+  for (let t = 0; t < 20 && !(act.many === 2 && act.mode === 'tell' && act.t > 0.3); t += DT) sim.step(DT, controls(sim));
+  assert.ok(body.unfold < 0.4 && body.lash.some((l) => l.held > 0.5));
+  sim.wearGate(4);
+  let was = body.unfold;
+  for (let t = 0; t < 4; t += DT) {
+    sim.step(DT, controls(sim));
+    assert.ok(Math.abs(body.unfold - was) < 0.05, `from ${was.toFixed(2)} to ${body.unfold.toFixed(2)} in a step`);
+    was = body.unfold;
+  }
+  assert.ok(boss.ai.change !== null && body.lash.every((l) => l.held === 0));
 });
 
 test('a cut burns where it is drawn, once the horn has been by and no sooner; the horn itself twice as hard', () => {

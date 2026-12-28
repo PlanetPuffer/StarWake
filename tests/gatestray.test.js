@@ -4,11 +4,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
 import { GATE, TEARS } from '../src/sim/gatebody.js';
+import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
+import { BOSS_PHASES } from '../src/sim/boss.js';
+import { gate } from './gateways.js';
 import { STRAY, homing, seatOf } from '../src/sim/gatestray.js';
 import { messageFor } from '../src/ui/messages.js';
-import { bring, gateFight, partOn, pass, put, shootOff, still } from './gatekit.js';
+import { bring, gateFight, partOn, pass, put, shootOff, shootOffInFlight, still } from './gatekit.js';
 import { controls, DT } from './simkit.js';
 
+/** Seconds, of which it drifts and lights its engines for 7. */
+const HOME = 19;
 /** The Gate awake, its `role` on arc `i` just shot off. */
 function off(role, i, options = {}) {
   const kit = gateFight(), { sim, boss } = kit;
@@ -48,10 +53,23 @@ for (const [role, i] of [['gatehorn', 3], ['gatebow', 2]]) test(`a ${role} shot 
   assert.equal(gap.stray, null);
 });
 
-test('it comes home to a Gate that flies, in any stage', () => {
-  const { gap, sim } = off('gatehorn', 1, { flies: true });
-  pass(sim, STRAY.drifts + 10);
-  assert.equal(gap.state, 'whole');
+for (const stage of [2, 3]) test(`it is home within ${HOME} s of being shot off, as the Gate fights on in stage ${stage}, however it rolls`, () => {
+  for (const [role, i, seed] of [['gatehorn', 1, 1], ['gatehorn', 5, 2], ['gatebow', 2, 3], ['gatebow', 4, 4]]) {
+    const { sim, boss } = gate({ stage, seed });
+    sim.plan.arena = BATTLE_ARENA_RADIUS;
+    boss.ai.rest = 0;
+    pass(sim, 4 + seed);
+    const part = partOn(boss, role, i), gap = boss.ai.gaps[boss.parts.indexOf(part)];
+    shootOffInFlight(sim, boss, part);
+    let took = 0, was = null;
+    for (; gap.state !== 'whole' && took < 60; took += DT) {
+      boss.dmg.hull = boss.dmg.hullMax * BOSS_PHASES.greatgate[stage - 1].at;
+      sim.step(DT, controls(sim, { throttle: 0 }));
+      if (gap.stray && was) assert.ok(gap.stray.at.distanceTo(was) < 2600 * DT, `no leap in how it flies: ${gap.stray.at.distanceTo(was).toFixed(0)} in a step`);
+      was = gap.stray?.at.clone() ?? null;
+    }
+    assert.ok(took < HOME, `${role} ${i}: ${took.toFixed(1)} s`);
+  }
 });
 
 test('what dies on its way never comes back, tears nothing more off it, and passes the hull nothing', () => {

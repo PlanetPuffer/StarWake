@@ -187,12 +187,14 @@ export function stepGateBody(boss, sim, dt, phases, io) {
   const g = boss.ai, { body } = g;
   if (g.change === null && g.at < boss.phase) {
     g.change = 0;
+    g.folded = body.unfold - STAGES[g.at - 1].unfold; // (an attack may have it drawn in as it changes)
     if (g.at === STAGES.length - 1) letGoRing(boss, io);
     io.emit('change', { stage: g.at + 1 });
   }
   if (g.change !== null) {
     g.change += dt;
     changeAt(g.at, Math.min(1, g.change / GATE.change), body);
+    body.unfold += g.folded * (1 - ease(g.change / 1.8));
     g.moved = true;
     if (g.change >= GATE.change) {
       g.at++;
