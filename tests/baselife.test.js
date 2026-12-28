@@ -388,6 +388,9 @@ test('the beams go round as an attack begins, as each next wave does and while t
   const reach = [], farthest = Object.entries(piecesOf(BASE_STATES.port5)).reduce((most, [name, part]) => { if (/^(port|cranes)$/.test(name)) { const { pos } = drawPiece(name, part, bare).s; for (let i = 0; i < pos.length; i += 3) most = Math.max(most, Math.hypot(pos[i], pos[i + 2])); } return most; }, 0);
   for (let t = 0; t <= SHUT[1]; t += 0.5) { mood.step(T + t, fight); reach.push(windows.x); }
   assert.ok(reach.every((r, i) => !i || r >= reach[i - 1]) && reach.at(-1) > farthest + 24, `the dark goes out from the tower: ${reach.map(Math.round)}`);
+  const posts = Math.max(...OUTPOSTS.map((o) => Math.hypot(o.x, o.z))) + 62;
+  mood.step(T + 2 * SHUT[1], fight);
+  assert.ok(windows.x > posts, `and on over the outposts: ${windows.x} of ${posts}`);
   const on = (t) => { mood.step(T + t, fight); return mood.beams(T + t); };
   assert.ok(on(BEAMS - 0.1) && !on(BEAMS + 0.1));
   Object.assign(fight, { wave: 1, breath: true });
@@ -399,7 +402,9 @@ test('the beams go round as an attack begins, as each next wave does and while t
   Object.assign(fight, { over: 'won', tower: 1 });
   assert.ok(!on(130) && mood.now.name === 'won');
   mood.step(T + 130 + SHUT[1], fight);
-  assert.ok(windows.y >= windows.x, 'every window is back');
+  assert.ok(windows.y > farthest + 24, 'every window of the town is back');
+  mood.step(T + 130 + 2 * SHUT[1], fight);
+  assert.ok(windows.y >= windows.x, 'and the outposts\'');
   mood.stand(full);
   mood.step(400, null);
   assert.deepEqual([windows.x, windows.y, windows.z, windows.w], [0, 0, 0, 0]);
