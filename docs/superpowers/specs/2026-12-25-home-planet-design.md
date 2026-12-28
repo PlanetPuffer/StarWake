@@ -130,7 +130,7 @@ it earns credits *(Owner)*, but for the trade port, which the owner added on 26 
   down for good is broken. They take none of your wing's four places and leave your own beacon free. On the HUD they are one count
   by the tower's bar.
 - **They guard the base, not you:** each goes for the nearest enemy flier or dropship anywhere in the fight, but every third never
-  further than 500 from the tower (in space, from the way down). That is a mind of their own (`baseThink`, asked before
+  further than 500 from the tower. (In space two go with you and the rest guard the way down: §13, "A fight of two forces".) That is a mind of their own (`baseThink`, asked before
   `guardThink`): as `sim.station`'s guards they would turn back at `STATION_GUARD`, 320, short of the dropships, and hold your
   wing there with them.
 - **Their fire is one number for all of them**, `BASE_SHIP_FIRE`, and what an attack's dropships take of it another, `SHIP_ON_FORCE` (§13, PR 9):
@@ -1570,7 +1570,7 @@ The owner on the film of PR 9, 27 December: "For the ships we by at the strip vi
 a cruiser that holds a place and fires on Cairn), `render/cairnground.js` and `cairnbelow.js` (Cairn from up there, and what is done to it).
 
 - **As designed:** you come out over the planet; dropships in twos behind raiders cross to the way down; the cruiser comes at 60 s, its first shot leaves at some 92 and is spoiled at its gun; what gets past breaks one
-  thing; the eighth shot fells the tower; up to eight ships rise, dive home at 40% and come up again. They set out five seconds in and come up close before you, into your view, at about 14.
+  thing; the eighth shot fells the tower; up to eight ships rise, dive home at 40% and come up again. They set out five seconds in and come up close before you, into your view, at about 14. (Raiders, what a base ship's shot does and how hard it is have changed since: "A fight of two forces" below.)
 - *(Rulings)* **The waves are the ground attack's**, as many and as large, not one every 35 s. **A raid has no cruiser.** A cruiser counts as two dropships of the attack's force, in what you are paid and in what is
   left if you leave. **The outposts' ships stay home.** One drawn "both" is flown on the ground till PR 11. **The base's guns do nothing up here** *(open: the owner)*.
 - **What a base ship's shot does** is set for each kind it meets: 16 times over on a dropship, 4.4 on the cruiser, and on a raider all that a wingman's does. At their own share a raider's shield grew back
@@ -1593,6 +1593,26 @@ a cruiser that holds a place and fires on Cairn), `render/cairnground.js` and `c
 - **How it looks:** Cairn is its island as the visit has it, drawn once, with coast, shallows and cloud, its lamps lit at night. A hit is a flash and a ring; then a column of smoke stays for each thing broken, fourteen at
   most, and from eight the place burns. One that gets past goes down as a falling light. The Vigil has a lens under its keel that gathers light before it burns down.
 - **The frame** (High, 1728 by 1000 at 2, this machine under a load of 8 to 11): 5.6 to 6.0 ms from where you fly, 7.7 low over the island (`gpuframe`, `overcairn` and `overcairnlow`; 9 at most was asked). Its step is held to the base's own limit in `tests/baseperf.test.js`.
+
+### A fight of two forces: the attack in space (space-busier)
+
+*(Owner, on the film of PR 10)* "just to confirm, they have other ships other than cruiser and drop ships right. I didn't see them in the video." and "Also the ships shouldn't all follow me. I can be in outer space or on the
+ground. They should be defending ground first. With a couple that comes with me." Counted on what landed: 1.7 to 2.0 raiders up with nobody firing and 0.3 to 0.8 with a pilot there, none at all for 23 to 81% of a fight.
+
+- **Raiders** (`src/sim/baseraiders.js`, in place of the ground's lots): a group is sent for as soon as fewer than four are up (three in a raid; one more with five or more of the base's ships up), from the navy's whole mix at the sector; with no heavy ship
+  up the next is one, a gunboat, a Missile frigate, the Compact's Aegis or the Hegemony's Tether. More, to six in all (a raid four), fly beside a dropship as it sets out, or by the cruiser: they fight whoever comes within 460 of it and go free once it is
+  gone. Nobody comes once nothing of the force is left.
+- **What makes room for them** *(Rulings)*: a raider has half its hull and shield and does half its harm, and those that hold a trigger down fire in bursts and rest; three at most go for you, the nearest, and the others leave you to them while any
+  of the base's ships is up. A dropship up here has 0.55 of its hull and shield and flies at 36, not 42. Nothing of this is on the ground.
+- **Force and pay** stay as the tables have them: the force is the dropships and the cruiser. So many more raiders would have paid more, so one pays 0.15 of its points, and leaves a chip or a patch 0.15 as often.
+- **Two with you, the rest on guard** (`shareDuties`, `baseships.js`): the first two in line that fly keep to your sides, 36 off, and fight whoever is within 480 of you; one that falls or goes home hurt is followed by the next. The rest go only for who is
+  within 760 of the way down, and with nobody there go to and fro before it, on the side the attack comes from. One in three of them never leaves it; the others go out to the cruiser too, for it fires on the base. With the last of the force gone they go out
+  after the last raiders, or a fight could never end. **The ground fight does not use it**: nobody follows you there today (each goes for the nearest foe, one in three keeping by the tower), and `simtrace` finds its fights the same to the last bit. Any
+  roster may ask for it. With two ships bought both go with you and nobody guards *(open: the owner)*.
+- **What a base ship's shot does** now grows with how tough theirs are at the sector (times `difficulty.hull`: 9.3 on a dropship, 2.1 on the cruiser, 3.9 on a raider), so that the same base holds as well at 12 as at 8.
+- **Hard as measured** (`basefight --kind space`), before and after:
+
+@@TABLE@@
 
 ### Day and night
 

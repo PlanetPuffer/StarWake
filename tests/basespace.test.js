@@ -358,9 +358,11 @@ test('one of so many raiders pays its share of the points, and leaves its share 
       Object.assign(e, { paysShare: share, stun: 100 });
       e.flight.velocity.set(0, 0, 0);
       s.player.flight.velocity.set(0, 0, 0);
-      s.combo = 1; s.comboTimer = 0;
-      s.projectiles.spawn({ pos: e.flight.position.clone().addScaledVector(nose, -10), vel: nose.clone().multiplyScalar(300), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
-      for (let k = 0; k < 6 && e.alive; k++) s.step(DT, controls(s));
+      for (let k = 0; k < 60 && e.alive; k++) {
+        s.combo = 1; s.comboTimer = 0;
+        if (k % 6 === 0) s.projectiles.spawn({ pos: e.flight.position.clone().addScaledVector(nose, -10), vel: nose.clone().multiplyScalar(300), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+        s.step(DT, controls(s));
+      }
       assert.ok(!e.alive);
       for (const ev of s.drainEvents()) { if (ev.type === 'kill') points += ev.points; if (ev.type === 'drop') drops++; }
       for (const p of s.pickups) p.alive = false;
