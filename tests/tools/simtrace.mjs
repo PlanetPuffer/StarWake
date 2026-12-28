@@ -3,7 +3,7 @@
 // and shot in the air, and every event), to the last bit. For a change meant only to make the step cheaper.
 //   node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s] [--ignore type.field,type,...]
 // --ignore: event fields, or all events of a type, left out of the comparison, for a change that tells the sim's events more.
-// The six attacks on Cairn fly 200 s each whatever --seconds says, or no vehicle of theirs drives.
+// The six attacks on Cairn, each without a trade port and with one, fly 200 s each whatever --seconds says, or no vehicle of theirs drives.
 // The other checkout (a `git worktree` of the base, with `npm ci` run in it) flies its own sim, kits and pilot. It
 // prints a line a scenario and exits 1 if any differs; a filter runs those whose name holds it, so parts can run at
 // once. Three seeds of every scenario, 40 s each, take some ten minutes in one process.
@@ -133,7 +133,7 @@ for (const holder of ['compact', 'hegemony']) for (const number of [5, 8]) add(`
 for (const [side, by] of [['compact', 'hegemony'], ['hegemony', 'compact'], ['bloom', 'compact']]) add(`your base ${side}`, (k, seed) => k.attack.baseSim({ seed, sector: 12, side, by, base: k.attack.BASES.full }));
 add('your base at its fullest', (k, seed) => fullAttack(k.attack, FULL[seed - 1]));
 // And from its start as it goes: squads ashore, a wall down, the base's guns on whom you hit (tests/simtrace.test.js counts them).
-for (const a of TRACED.attacks) add(`attack on Cairn ${a.by} ${a.sector}`, (k, seed) => tracedAttack(k.attack, a, seed), TRACED.seconds);
+for (const [port, words] of [[0, ''], [4, ' and its port']]) for (const a of TRACED.attacks) add(`attack on Cairn${words} ${a.by} ${a.sector}`, (k, seed) => tracedAttack(k.attack, { ...a, port }, seed), TRACED.seconds);
 add('surface squadron', (k, seed) => sector(k, seed, { number: 12, biome: 'rocky', mix: { kind: 'squadron', role: 'attack', wing: 3 }, mates: 3, more: { planet: true, leg: 'surface' } }));
 for (const environment of ['belt', 'ringed', 'corona', 'nebula', 'wrecks']) {
   add(`sector ${environment}`, (k, seed) => k.world.createSim({ seed, environment, sector: { number: 12, boss: null, hull: null, score: 0, slot: 0 } }));
