@@ -10,3 +10,5 @@ In a run in space, press Tab+Right three times: the Gate comes, in its third sta
 - [ ] With a wing along, a squadmate near you is told of the second cut.
 - [ ] Stage 2's door: go through late or near its edge and the petals burn you; through the middle in time, never.
 - [ ] It stays smooth with three cuts across the screen.
+- [ ] From stage 2 on its next attack often begins while the last still burns: hard, but each way out can still be told.
+- [ ] Its small guns go on firing while it attacks, from stage 2: they press you without hiding the attack's sign.

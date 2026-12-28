@@ -7,5 +7,8 @@
 
 ### Changed
 
-- The Gate holds an attack's sign back for a moment till it is on your screen, and begins the wall, the door and the slot from
-  a little farther off. Its door now shuts soon enough to burn whoever is late through it.
+- The Gate is harder from its second stage on: it begins its next attack sooner, now and then while the last still burns, and its small guns no
+  longer rest while it attacks: they fire on, and straighter.
+- One who flies straight at the Gate no longer keeps its door from coming.
+- The Gate holds an attack's sign back for a moment till it is on your screen, and begins the door from a little farther off. The door now shuts
+  soon enough to burn whoever is late through it.

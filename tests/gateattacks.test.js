@@ -115,6 +115,7 @@ test('between its attacks its small guns fire, a pair at a time lit before it do
     boss.ai.guns.forEach((g) => { g.t = 1; });
     left(kit, 60, (sim, b, events) => {
       boss.ai.rest = Math.max(boss.ai.rest, goes < 6 ? 1 : 0);
+      boss.dmg.hull = boss.dmg.hullMax * BOSS_PHASES.greatgate[stage - 1].at; // (it stays in this stage, whatever you hit)
       const busy = boss.ai.act !== null && boss.ai.act.mode !== 'set';
       goes += events.filter((e) => e.what === 'gun').length;
       if (busy && boss.ai.act.mode === 'do') through += events.filter((e) => e.what === 'gun').length;
@@ -144,6 +145,7 @@ test('from stage 2 its next attack is not long in coming, whatever it is, and on
   for (const stage of [2, 3]) {
     const kit = gate({ stage, seed: 6 });
     let waited = 0, signs = 0;
+    kit.sim.plan.arena = BATTLE_ARENA_RADIUS; // (as large as its own sector: at the edge of a small one it could make no room)
     left(kit, 110, (sim, boss, events) => {
       boss.dmg.hull = boss.dmg.hullMax * BOSS_PHASES.greatgate[stage - 1].at;
       signs += events.filter((e) => e.what === 'sign').length;
@@ -153,7 +155,7 @@ test('from stage 2 its next attack is not long in coming, whatever it is, and on
   }
   for (const side of SIDES) {
     const kit = gate({ stage: 2, at: side.clone().multiplyScalar(600) }), to = new Vector3();
-    kit.sim.plan.arena = BATTLE_ARENA_RADIUS; // (as large as its own sector: at the edge of a small one it could make no room)
+    kit.sim.plan.arena = BATTLE_ARENA_RADIUS;
     const r = attacked(kit, 'door', { hands: (boss) => flownBy(kit.sim, to.copy(boss.flight.position).sub(kit.sim.player.flight.position).normalize()) });
     assert.ok(r.began !== null && r.began < 6, `begun after ${r.began?.toFixed(1)} s`);
   }

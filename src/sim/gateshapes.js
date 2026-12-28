@@ -20,7 +20,7 @@ export const FIRE = Object.freeze({
   /** Fire that stands out of the rim of the hole, `r` from its middle: none inside. */
   hollow: Object.freeze({ warns: 2.3, r: 300, long: 2350, comes: 0.45, stands: 1.85, goes: 0.5, sways: 0 }),
   /** Fire out of the hole itself, in great rolls, `r` from its middle. Lit `sways` s after the hollow one, it sways as that one did. */
-  filled: Object.freeze({ warns: 4, r: 190, long: 2350, comes: 0.4, stands: 1.4, goes: 0.5, sways: 4.2 }),
+  filled: Object.freeze({ warns: 4.15, r: 190, long: 2350, comes: 0.4, stands: 1.4, goes: 0.5, sways: 4.2 }),
   /** The whole star: behind each spoke a fan of fire, `from` to `past` its point out, `back` radians deep at its point and `slim` of that at its foot; its ring burns too, from `hole`. */
   wheel: Object.freeze({ warns: 1.7, hole: 290, from: 440, past: 110, back: 0.6, slim: 0.6, ahead: 60, ends: 9 }),
   /** Six beams, one from the point of each horn and bow, `half` as wide, wrung till each goes by `waist` from their middle half way along; then it turns. */
