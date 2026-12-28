@@ -3,9 +3,9 @@
 // what guards the base. Pure, all from forks of its own. The run holds and settles it (run.js atWarp); basefight.js is the
 // fight.
 import { createRng, hashSeed } from '../core/rng.js';
-import { LANDINGS } from '../gen/baseplan.js';
+import { LANDINGS, OUTPOSTS } from '../gen/baseplan.js';
 import { seedFor } from '../gen/scene.js';
-import { DEFENCES, SCHOOL, breakAt, keysOf, levelOf, onDuty, placeOf, portStands, standingOf, thingAt } from './base.js';
+import { DEFENCES, SCHOOL, breakAt, keysOf, levelOf, levelStands, onDuty, placeOf, postKey, standingOf, thingAt } from './base.js';
 import { UP_MOST } from './baseships.js';
 import { battlePay } from './bosspay.js';
 import { CAPITALS } from './capitalraid.js';
@@ -57,15 +57,23 @@ export const DROPS_MOST = 5;
 export const forceAt = (s, size = 'assault') => 2 * Math.min(8, Math.max(1, 4 + Math.floor((s - 4) / 2))) * SIZES[size].force;
 /** What an attack of `size` pays in sector `s`, in whole credits at ×1: an assault what a fleet battle does. */
 export const attackPay = (s, size = 'assault') => Math.round(battlePay(s) * SIZES[size].pay);
-/** The near landing grounds, by name, in an order drawn from `rng`: where an attack's waves come down first, in turn. */
-export function landingOrder(rng) {
-  const from = LANDINGS.filter(({ far }) => !far).map(({ id }) => id);
-  for (let i = from.length - 1; i > 0; i--) {
+/** `list` in an order drawn from `rng`, in place. */
+function shuffled(rng, list) {
+  for (let i = list.length - 1; i > 0; i--) {
     const j = rng.int(0, i);
-    [from[i], from[j]] = [from[j], from[i]];
+    [list[i], list[j]] = [list[j], list[i]];
   }
-  return from;
+  return list;
 }
+/** The near landing grounds, by name, in an order drawn from `rng`: where an attack's waves come down first, in turn. */
+export const landingOrder = (rng) => shuffled(rng, LANDINGS.filter(({ far }) => !far).map(({ id }) => id));
+
+/** The share of attacks that go for an outpost too, for one of them; and how often it breaks with nobody there: the chance the fight itself comes to (baseposts.js), for an attack nobody flies to its end. */
+export const FOR_POSTS = 0.5, POST_BREAKS = 0.4;
+/** Which outposts an attack would go for, the first whole one in turn (the four sides, drawn), or null: it goes for none. */
+export const drawPosts = (rng) => (rng.chance(FOR_POSTS) ? shuffled(rng, OUTPOSTS.map(({ id }) => id)) : null);
+/** The side of `base`'s outpost that an attack drawn to go for `posts` goes for, or null: the first whole one. */
+export const postFor = (base, posts) => posts?.find((side) => base.posts?.[side] && !base.posts[side].broken) ?? null;
 
 /**
  * The navy the sector just cleared, `done`, was taken from or hurt in so that it comes for your base, or null: the one whose warship `boss` was
@@ -105,8 +113,8 @@ export function drawSize(rng, k, { line = 0, last = null } = {}) {
   return x < raid ? 'raid' : x < raid + big ? 'siege' : 'assault';
 }
 
-/** Whether anything you bought is whole at `base`, or a level of the port stands: the store and the reserve too, or an empty base with a full store would never be attacked. */
-export const worthTaking = (base) => portStands(base.port) > 0 || keysOf(base).some((at) => { const t = thingAt(base, at); return !t.broken && !(t.free && t.level === 1); });
+/** Whether anything you bought is whole at `base`, or a level of the port or of an outpost stands: the store and the reserve too, or an empty base with a full store would never be attacked. */
+export const worthTaking = (base) => levelStands(base.port) > 0 || Object.values(base.posts ?? {}).some((o) => levelStands(o) > 0) || keysOf(base).some((at) => { const t = thingAt(base, at); return !t.broken && !(t.free && t.level === 1); });
 
 const KINDS = Object.freeze([['ground', 9], ['both', 6], ['space', 5]]), BOTH_FROM = 7; // of 20
 /** Where an attack at sector `k` is fought, `{ kind, first }`: on the ground, in space or both, `first` (both alone) where it begins. */
@@ -122,7 +130,7 @@ const asBuilt = (_drawn) => GROUND;
 /**
  * The attack's card beside a route's, whole, for the run from `seed` at sector `k`, its place on the curve `curve`: going there is that
  * sector. `line`: how far the front is pushed; `last`: the size of the attack before (see drawSize). Its `fight`: who comes, of what size, where it is fought, how many dropships, about how many minutes it takes, on
- * which landing grounds each wave comes down first, in turn, and the seed it is settled by if nobody flies it.
+ * which landing grounds each wave comes down first, in turn, which outposts it goes for (`posts`, see drawPosts), and the seed it is settled by if nobody flies it.
  */
 export function attackCard({ seed, k, curve, by, line = 0, last = null }) {
   const own = hashSeed(seed, 'base attack', k), rng = createRng(own), { kind, first } = asBuilt(drawKind(rng.fork('kind'), k));
@@ -130,14 +138,14 @@ export function attackCard({ seed, k, curve, by, line = 0, last = null }) {
   return {
     index: 'base', sectorSeed: seedFor('belt', own), environment: 'belt', planet: true, biome: null, boss: null, twist: null, capital: null, battle: null, spaceWaves: null,
     leg: kind === 'ground' || first === 'ground' ? 'surface' : 'space', mix: BASE_MIX, territory: Object.freeze({ kind: 'open', sides: Object.freeze([by]) }),
-    fight: { by, size, kind, first, drops: drops(curve, size), force: forceAt(curve, size), minutes: SIZES[size].minutes(curve), from, seed: own },
+    fight: { by, size, kind, first, drops: drops(curve, size), force: forceAt(curve, size), minutes: SIZES[size].minutes(curve), from, posts: drawPosts(rng.fork('outposts')), seed: own },
   };
 }
 
-/** What `base`'s Radar station tells of `fight` as it is offered: who, of what size and how long; from level I how many dropships; from II the landing grounds, in turn. */
-export function knownOf(base, { by, size, minutes, drops: n, from }) {
-  const radar = levelOf(base, 'radar');
-  return { by, size, minutes, ...(radar >= 1 && { drops: n }), ...(radar >= 2 && { from }) };
+/** What `base`'s Radar station tells of `fight` as it is offered: who, of what size and how long; from level I how many dropships; from II the landing grounds, in turn, and the outpost it goes for, if any. */
+export function knownOf(base, { by, size, minutes, drops: n, from, posts }) {
+  const radar = levelOf(base, 'radar'), post = radar >= 2 ? postFor(base, posts) : null;
+  return { by, size, minutes, ...(radar >= 1 && { drops: n }), ...(radar >= 2 && { from }), ...(post && { post }) };
 }
 /** The navy `base`'s Radar station sees coming, at level III, a sector before its attack is offered at the warp to sector `k` (`run`'s `wrath` and `due`), or null. */
 export const seenSooner = (base, { wrath, due }, k) => (wrath && due === k + 1 && levelOf(base, 'radar') >= 3 && worthTaking(base) ? wrath.by : null);
@@ -150,7 +158,8 @@ const OUTER = 3;         // how many times as likely what stands outside, by the
 
 /** The ships that would fly against what is left of an attack on `base`, by their keys: the first whole ones of `duty`, as many as fly at once. */
 const flown = (base, duty) => duty.filter((at) => !thingAt(base, at).broken).slice(0, UP_MOST);
-const standing = (base, ships) => standingOf(base, ships).filter((at) => at !== 'tower').filter((at) => !thingAt(base, at).broken);
+/** What of it an attack skipped may break: not the armour, nor the outposts, which are gone for apart (settleAlone). */
+const standing = (base, ships) => standingOf(base, ships).filter((at) => at !== 'tower' && placeOf(at) !== 'post').filter((at) => !thingAt(base, at).broken);
 
 /** What stands guard at `base`: its whole defences by size and level, its ships, its wall, its Beacon and Medical bay, and its tower's armour. `duty`: who was on duty as the attack began (see base.js standingOf). */
 export function guardOf(base, duty = onDuty(base)) {
@@ -171,9 +180,9 @@ export const breaks = (force, guard) => (force > 0 ? (force * force) / (force + 
 /** Whether what stands at `at` is inside the wall, or no way leads to it: the port, on the cliff. */
 const inside = (at) => at[0] === 'i' || at[0] === 'l' || at === 'port'; // (a ship's key is none of them)
 
-/** The keys of `n` things of `base` broken, drawn from `rng`, at most half of what stands, and ships at most half of them: a gun that goes down with its section is one of them, and goes alone where it is the last. `duty` as for guardOf. */
-export function drawBroken(base, n, rng, duty = onDuty(base)) {
-  const ships = flown(base, duty), all = standing(base, ships).length, most = Math.min(Math.floor(n) + (rng.next() < n % 1 ? 1 : 0), Math.ceil(all / 2)), keys = [];
+/** The keys of `n` things of `base` broken, drawn from `rng`, at most half of what stands, and ships at most half of them: a gun that goes down with its section is one of them, and goes alone where it is the last. `duty` as for guardOf. With `post`, the key of an outpost that breaks too, it is broken in the place of the last of them, or alone. */
+export function drawBroken(base, n, rng, duty = onDuty(base), post = null) {
+  const ships = flown(base, duty), all = standing(base, ships).length, most = Math.min(Math.floor(n) + (rng.next() < n % 1 ? 1 : 0), Math.ceil(all / 2)), keys = post ? [post] : [];
   let now = base, downed = Math.ceil(most / 2); // …how many more of them may be ships
   while (keys.length < most) {
     const left = standing(now, downed > 0 ? ships : []);
@@ -189,8 +198,11 @@ export function drawBroken(base, n, rng, duty = onDuty(base)) {
   return keys;
 }
 
+/** Whether the outpost on `side` (null: none is gone for) breaks in the attack settled by `seed` with nobody to see it out: its key, or null. */
+export const postLost = (side, seed) => (side && createRng(seed).fork('outpost').chance(POST_BREAKS) ? postKey(side) : null);
+
 /** `fight` skipped: `base` holds it off alone, its tower never falling: `{ by, fell, broken (how many things), base }`, the same every time. */
-export function settleAlone(base, { by, force, seed }) {
-  const keys = drawBroken(base, breaks(force, guardOf(base)), createRng(seed).fork('alone'));
+export function settleAlone(base, { by, force, seed, posts }) {
+  const keys = drawBroken(base, breaks(force, guardOf(base)), createRng(seed).fork('alone'), undefined, postLost(postFor(base, posts), seed));
   return { by, fell: false, broken: keys.length, base: keys.reduce(breakAt, base) };
 }

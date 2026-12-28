@@ -4,8 +4,9 @@
 // (the world's solidHulls), and an enemy's shot hurts it. What breaks is solid no more: that is the gap they come in by.
 // The houses are never a target and never break (the home-planet design's §2).
 import { Quaternion, Vector3 } from 'three';
+import { postKey } from './base.js';
 import { DECK, LEAN, PORT_YAW, onPier, padAt, padWide, portAt, portPlan, rim, standAt } from '../gen/baseport.js';
-import { BASTION, FILL, LEVEL, LOTS, SECTIONS, WALL, grownBy, sideOf, wallHigh } from '../gen/baseplan.js';
+import { BASTION, FILL, LEVEL, LOTS, OUTPOSTS, POST_FLOOR, SECTIONS, WALL, grownBy, onPost, sideOf, wallHigh } from '../gen/baseplan.js';
 
 /** The hull of the tower, a building and a section of wall, by level, before the sector's growth. */
 export const STAND_HULL = Object.freeze({ tower: [3000, 4000, 5000], building: [400, 600, 900], wall: [600, 1000, 1600], port: [400, 500, 600, 750, 900] });
@@ -94,10 +95,18 @@ function portStand({ level, broken }) {
   return { at: 'port', kind: 'port', id: 'port', level, x, z, hull: broken ? 0 : STAND_HULL.port[level - 1], solids: portSolids(plan, mid) };
 }
 
+/** What of an outpost is solid, as BODIES, by its strip's way: the ground it is on with its strip, and two houses; burnt, what is left of those. */
+const POST = [[62, 42, 0.6, 0, 1], [13, 11, 11, -26, -8], [9, 8, 5, 4, 6]], POST_BURNT = [POST[0], [12, 10, 5, -26, -8], [8, 7, 2, 4, 6]];
+/** Outpost `o` of `base`'s, as it stands or `broken`: on its hill, at a height of its own (`y`). Nothing hurts it but the shells of those who go for it (baseposts.js). */
+function postStand(o, { level, broken }) {
+  const [x, z] = onPost(o, 0, 0), stand = { x, z, yaw: o.yaw };
+  return { at: postKey(o.id), kind: 'post', id: 'post', level, x, z, y: o.top + POST_FLOOR, hull: 0, solids: bodyOf(broken ? POST_BURNT : POST, stand) };
+}
+
 /**
  * Everything whole that stands at `base` (as the save has it, sim/base.js), the tower first and the houses last:
- * the port too with its top level broken: `{ at (its key in the save; null for the houses), kind ('tower', 'building', 'wall', 'port' or 'houses'), id, x, z, hull (0: nothing hurts it), solids }`,
- * its solids about (x, LEVEL, z).
+ * the port and the outposts too with their top level broken: `{ at (its key in the save; null for the houses), kind ('tower', 'building', 'wall', 'port', 'post' or 'houses'), id, x, z, y (of an outpost alone), hull (0: nothing hurts it), solids }`,
+ * its solids about (x, y, z), y LEVEL where it has none.
  */
 export function standsOf(base) {
   const out = [{ at: 'tower', kind: 'tower', id: 'tower', x: 0, z: 0, hull: STAND_HULL.tower[base.tower.broken ? 0 : (base.tower.level ?? 1) - 1], solids: [...TERRACES.map(([r, h]) => drum(0, 0, r, FOOT, h, 0, 0)), ...SPIRE.map(([r, a, b]) => drum(0, 0, r, a, b, 0, 0))] }];
@@ -112,6 +121,7 @@ export function standsOf(base) {
     out.push({ at: `wall${s.id}`, kind: 'wall', id: 'wall', x, z, hull: STAND_HULL.wall[w.level - 1], solids: wallSolids(s, w.level, x, z) });
   }
   if (base.port) out.push(portStand(base.port));
+  for (const o of OUTPOSTS) if (base.posts?.[o.id]) out.push(postStand(o, base.posts[o.id]));
   const grown = grownBy(base), houses = FILL.filter(({ from }) => grown >= from);
   out.push({ at: null, kind: 'houses', id: 'houses', x: 0, z: 0, hull: 0, solids: houses.flatMap((f) => bodyOf([GROWN[f.what]], f).map((s) => ({ ...s, center: [s.center[0] + f.x, s.center[1], s.center[2] + f.z] }))) });
   return out;
@@ -120,6 +130,7 @@ export function standsOf(base) {
 // ---------- how high they stand ----------
 
 const HALF = 622.5, CELL = 7.5, N = (2 * HALF) / CELL + 1, PAD = CELL * 0.75, EPS = CELL * 1.5; // a grid over the town and the port on its cliff: half its side, its cell, and how much wider than drawn each thing stands on it
+const POST_WIDE = 100, POST_HIGH = 16; // an outpost is no part of the grid: a disc so wide, so much higher than its floor
 
 /**
  * The ground of a fight as whoever flies over it must see it: `terrain`'s, or the top of what stands there, whichever is
@@ -140,16 +151,20 @@ export function createTops(terrain) {
       if (high > top[j * N + i]) top[j * N + i] = high;
     }
   }
+  let posts = [];
   const surfaceAt = (x, z) => {
     const i = Math.round((x + HALF) / CELL), j = Math.round((z + HALF) / CELL), g = terrain.surfaceAt(x, z);
-    return i < 0 || j < 0 || i >= N || j >= N ? g : Math.max(g, top[j * N + i]);
+    if (i >= 0 && j >= 0 && i < N && j < N) return Math.max(g, top[j * N + i]);
+    for (let k = 0; k < posts.length; k++) if (Math.hypot(x - posts[k].x, z - posts[k].z) < POST_WIDE) return Math.max(g, posts[k].y + POST_HIGH);
+    return g;
   };
   return {
     surfaceAt,
     normalAt: (x, z, out) => out.set(surfaceAt(x - EPS, z) - surfaceAt(x + EPS, z), 2 * EPS, surfaceAt(x, z - EPS) - surfaceAt(x, z + EPS)).normalize(),
     lay(stands) {
       top.fill(0);
-      for (const stand of stands) for (const s of stand.solids) if (!(stand.kind === 'tower' && s.center[1] - s.half > 0)) mark(stand, s);
+      posts = stands.filter(({ kind }) => kind === 'post');
+      for (const stand of stands) if (stand.kind !== 'post') for (const s of stand.solids) if (!(stand.kind === 'tower' && s.center[1] - s.half > 0)) mark(stand, s);
     },
   };
 }
@@ -158,20 +173,23 @@ export function createTops(terrain) {
  * What stands at `base`, made: `world` is `{ sim, thing(stand, hull) (a ship-like of your side's with that hull and those
  * solids; no hull of its own where it is 0), growth (`hull`: what the sector makes of theirs) }`. `sim.standing` holds what can be
  * hurt and still stands, the tower first; `solid` all of it that ships and shots meet, the houses too. `step()` lets go of
- * what has broken and returns the stands that broke since the last, their keys put onto `broken`; the port, its top level broken, stands on and can be hurt no more.
+ * what has broken and returns the stands that broke since the last, their keys put onto `broken`; the port or an outpost, its top level broken, stands on and can be hurt no more. `posts`: the outposts among `solid`.
  */
 export function createBaseStands({ sim, thing, growth }, { base, broken }) {
-  const all = standsOf(base).filter((s) => s.solids.length > 0), tops = createTops(sim.terrain), solid = all.map((s) => thing(s, s.hull * growth.hull)), NOTHING = [];
+  const all = standsOf(base).filter((s) => s.solids.length > 0), tops = createTops(sim.terrain), solid = all.map((s) => thing(s, s.hull * growth.hull)), NOTHING = [], posts = solid.filter((s) => s.stand.kind === 'post'), stood = (s) => s.alive;
   sim.standing.push(...solid.filter((s) => s.stand.hull > 0));
   sim.terrain.air = tops;
   tops.lay(all);
   return {
-    solid, tower: solid[0],
+    solid, tower: solid[0], posts,
     step() {
-      if (sim.standing.every((s) => s.alive)) return NOTHING;
-      const down = sim.standing.filter((s) => !s.alive).map((s) => s.stand);
-      for (const list of [sim.standing, solid]) for (let i = list.length - 1; i >= 0; i--) if (!list[i].alive) list.splice(i, 1);
-      for (const { kind, level } of down) if (kind === 'port') solid.push(thing(portStand({ level, broken: true }), 0));
+      if (sim.standing.every(stood) && posts.every(stood)) return NOTHING;
+      const down = [...sim.standing, ...posts].filter((s) => !s.alive).map((s) => s.stand);
+      for (const list of [sim.standing, solid, posts]) for (let i = list.length - 1; i >= 0; i--) if (!list[i].alive) list.splice(i, 1);
+      for (const { at, kind, level } of down) {
+        if (kind === 'port') solid.push(thing(portStand({ level, broken: true }), 0));
+        if (kind === 'post') solid.push(thing(postStand(OUTPOSTS.find(({ id }) => postKey(id) === at), { level, broken: true }), 0));
+      }
       tops.lay(solid.map((s) => s.stand));
       broken.push(...down.map((s) => s.at));
       return down;

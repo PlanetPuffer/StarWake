@@ -80,6 +80,20 @@ test('the lower table lies all round the foot of the top, and no hill stands in 
   }
 });
 
+test('the four hills for the outposts: where the owner agreed to them, level over the whole of one, clear of the lower table, and nothing high along the line of any strip', () => {
+  assert.deepEqual(B.OUTPOSTS.map((o) => [o.id, o.x, o.z, o.top]), [['west', -1020, 220, 250], ['north', 100, -1140, 170], ['east', 1120, 140, 250], ['south', -220, 1000, 230]]);
+  const land = createTerrain(B.BASE_PLAN), high = (p) => land.surfaceAt(...p);
+  for (const o of B.OUTPOSTS) {
+    for (let a = -92; a <= 92; a += 4) for (let b = -51; b <= 51; b += 3) assert.ok(Math.abs(high(B.onPost(o, a, b)) - o.top) < 4 && high(B.onPost(o, a, b)) < o.top + B.POST_FLOOR, `${o.id} ${a} ${b}`);
+    for (let d = 0; d < 360; d += 2) {
+      const x = o.x + 175 * Math.cos(d * DEG), z = o.z + 175 * Math.sin(d * DEG);
+      assert.ok(Math.hypot(x, z) - B.lowerBrink(Math.atan2(z, x)) > 90, `${o.id}'s foot`);
+    }
+    for (let a = 60; a < 700; a += 5) for (const e of [-1, 1]) for (const w of [-20, 0, 20]) assert.ok(high(B.onPost(o, e * a, w + B.POST_STRIP.off)) < 265, `${o.id}, ${e * a} along its strip`);
+  }
+  assert.deepEqual([...new Set(B.OUTPOSTS.flatMap((o) => o.sees))].sort(), B.LANDINGS.map(({ id }) => id).sort(), 'every landing ground is looked over by one at least');
+});
+
 test('a way from every landing ground to each section it faces, and on to the tower, over level ground and round what stands there', () => {
   assert.deepEqual(B.WAYS.map((w) => `${w.from} ${w.section}`), B.LANDINGS.flatMap((l) => l.faces.map((f) => `${l.id} ${f}`)));
   for (const w of B.WAYS) {

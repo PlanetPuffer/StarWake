@@ -3,10 +3,10 @@
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
-import { LEVEL } from '../src/gen/baseplan.js';
+import { LEVEL, POST_FLOOR, POST_STRIP, onPost, outpostAt } from '../src/gen/baseplan.js';
 import { leadTarget, targetable } from '../src/sim/ai.js';
 import { ITEMS } from '../src/sim/arsenal.js';
-import { breaks, forceAt, guardOf } from '../src/sim/baseattack.js';
+import { breaks, drawPosts, forceAt, guardOf } from '../src/sim/baseattack.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { mergeLoadout } from '../src/sim/loadout.js';
 import { GLIDE_TIME } from '../src/sim/dropships.js';
@@ -33,6 +33,7 @@ const HIGH = LEVEL + 300;  // over this they pass what flies downward: the fight
 const EARLY = 300; // s: as long as a fight may take: what the base destroys in it by itself is held to a limit
 const STAYS = 420;         // units: one who stays by the base leaves whoever is further out from its middle than this to come on: past the wall's guns, before the landing grounds
 const LEVEL_TURN = 80 * DEG;
+const GUARDS = 0.25, SHORT_OF = 0.3; // one who guards an outpost counts whoever goes for it as this near; one who takes its shield sets out for the nearest that has one with this share of his own left
 const ROUND = 330; // with nobody to fight they circle the town this far out
 
 /** The two who do not fight: one hangs where they came in and is shot at; `away`, out of all reach and hurt by nothing: what the base does alone. */
@@ -45,15 +46,17 @@ const atTower = (sim, e) => sim.baseFight.vehicles.some((v) => v.ship === e && !
  * The controls of a shooting hand (duelkit.js HANDS: weak, average or good) over your base, a step at a time: it goes for the dropships,
  * the vehicles and whoever flies near, dives at what is on the ground, breaks off and comes round, over the wall and round the tower.
  * Its shield down, it jinks off whoever hits it; it dodges nothing else. `stays`: it goes for nobody past STAYS, and never hunts at the landing grounds.
+ * `guards`: it goes for the raiders of an outpost first; `takes`: it fetches the full shields of the outposts.
  */
-export function defender({ wander, lag, cone, reach }, seed, stays = false) {
+export function defender({ wander, lag, cone, reach }, seed, stays = false, { guards = false, takes = false } = {}) {
   const rng = createRng(seed).fork('base hands'), phase = [0, 1, 2, 3].map(() => rng.range(0, 2 * Math.PI));
   const want = new Vector3(), aim = new Vector3(), rel = new Vector3(), side = new Vector3(), nose = new Vector3(), out = new Vector3(), clean = new Vector3();
   const square = new Vector3();
-  let foe = null, away = 0, started = false, jink = 0;
+  let foe = null, away = 0, started = false, jink = 0, fetch = null;
+  const strip = new Vector3(), overStrip = ({ id }) => { const o = outpostAt(id), [x, z] = onPost(o, 0, POST_STRIP.off); return strip.set(x, o.top + POST_FLOOR + 25, z); };
   return (sim) => {
     const p = sim.player, f = p.flight, t = sim.time, { fliers, landings } = sim.baseFight, dist = (e) => e.flight.position.distanceTo(f.position);
-    const worth = (e) => dist(e) * (landings.some((k) => k.ship === e) ? (landings.some((k) => k.ship === e && !k.out) ? WANT.loaded : WANT.dropship) : !fliers.includes(e) ? (atTower(sim, e) ? WANT.tower : WANT.vehicle) : dist(e) < NEAR ? WANT.near : WANT.flier);
+    const worth = (e) => dist(e) * (guards && e.raid?.far ? GUARDS : landings.some((k) => k.ship === e) ? (landings.some((k) => k.ship === e && !k.out) ? WANT.loaded : WANT.dropship) : !fliers.includes(e) ? (atTower(sim, e) ? WANT.tower : WANT.vehicle) : dist(e) < NEAR ? WANT.near : WANT.flier);
     const near = (e) => !stays || Math.hypot(e.flight.position.x, e.flight.position.z) < STAYS;
     if (foe && (!foe.alive || !targetable(foe) || !near(foe))) [foe, away] = [null, 0];
     if (!away || !foe) for (const e of sim.enemies) if (e.alive && !e.friendly && targetable(e) && near(e) && (!foe || worth(e) < KEEP * worth(foe))) foe = e;
@@ -75,7 +78,9 @@ export function defender({ wander, lag, cone, reach }, seed, stays = false) {
       want.set(-f.position.z / out - (back * f.position.x) / out, (LEVEL + 180 - f.position.y) / 400, f.position.x / out - (back * f.position.z) / out).normalize();
     }
     if (away) want.copy(out);
-    if (jink <= -HOLDS && p.dmg.shield <= 0 && t - sim.hurtYou.at < STRUCK) {
+    if (takes && !(fetch && sim.baseFight.posts.lit(fetch))) fetch = p.dmg.shield < SHORT_OF * p.dmg.shieldMax ? Object.keys(sim.baseFight.base.posts ?? {}).filter(sim.baseFight.posts.lit).sort((a, b) => overStrip({ id: a }).distanceTo(f.position) - overStrip({ id: b }).distanceTo(f.position))[0] ?? null : null;
+    if (fetch) { want.copy(overStrip({ id: fetch })).sub(f.position).normalize(); away = 0; }
+    if (!fetch && jink <= -HOLDS && p.dmg.shield <= 0 && t - sim.hurtYou.at < STRUCK) {
       const by = sim.enemies.find((e) => e.id === sim.hurtYou.by);
       if (by) {
         rel.copy(by.flight.position).sub(f.position).normalize();
@@ -104,13 +109,19 @@ export function defender({ wander, lag, cone, reach }, seed, stays = false) {
       rel.set(-f.position.x, 0, -f.position.z).normalize();
       const turn = Math.sign(rel.x * f.velocity.z - rel.z * f.velocity.x) || 1;
       want.set(-rel.z * turn, Math.max(0.2, want.y), rel.x * turn).normalize();
-    } else if (least < LOW) want.setY(Math.max(want.y, least < LOWEST ? 1.5 : 0.5)).normalize();
+    } else if (least < LOW && !(fetch && overStrip({ id: fetch }).distanceTo(f.position) < 300)) want.setY(Math.max(want.y, least < LOWEST ? 1.5 : 0.5)).normalize();
     if (!started) forwardOf(f.quaternion, aim);
     started = true;
     aim.lerp(want, 1 - Math.exp(-DT / lag)).normalize();
     const off = forwardOf(f.quaternion, nose).angleTo(clean), s = p.secondaries[p.selected], on = foe && !away && jink <= 0 && d < reach;
-    return controls(sim, { aimDir: aim.clone(), aimUp: UP, throttle: 1, brake: Boolean(on && jink <= 0 && d < EASE.within && off < cone * DEG && f.velocity.length() > EASE.to), boost: ridden || jink > 0 || (foe !== null && d > 700), fire: Boolean(on && off < cone * DEG), secondary: Boolean(on && s?.phase !== 'locked') });
+    return controls(sim, { aimDir: aim.clone(), aimUp: UP, throttle: 1, brake: Boolean(on && jink <= 0 && d < EASE.within && off < cone * DEG && f.velocity.length() > EASE.to), boost: ridden || jink > 0 || fetch !== null || (foe !== null && d > 700), fire: Boolean(on && off < cone * DEG), secondary: Boolean(on && s?.phase !== 'locked') });
   };
+}
+
+/** The outposts of `base` the attack of `seed` goes for, as its card has them; null at a base with none. */
+function drawnFor(base, seed, always) {
+  if (!Object.keys(base.posts ?? {}).length) return null;
+  for (let rng = createRng(seed).fork('which outposts'); ;) { const posts = drawPosts(rng); if (posts || !always) return posts; }
 }
 
 /** Whose blow brought `ship` down in a step with `kills`: a kill of your side's is told of, one of the base's is not. */
@@ -127,14 +138,15 @@ function killerOf(sim, ship, kills) {
  * (its share left), `broken` (keys), `skipped` (what skipping it breaks on average), the shares of the dropships and vehicles, those aboard one
  * shot down with it, destroyed by `yours` and `base` (`early`: in the first EARLY seconds), the same of the fliers that came (`fliers`: `{ came, yours, base }`), and `taken`, hull and shield lost a minute.
  * `drops`, each dropship that came: `opened` (its load set down), or `at`, how far down it was when shot down with it aboard (0 to 1), `side`,
- * and `by` whom: 'you', 'wing', 'guns' (the base's), 'ships' (the base's) or 'deck' (its deck shot off). `wing`: a beacon's wing flies with you all through; `stays`: he never goes out to where they land.
+ * and `by` whom: 'you', 'wing', 'guns' (the base's), 'ships' (the base's) or 'deck' (its deck shot off). `wing`: a beacon's wing flies with you all through; `stays`: he never goes out to where they land. With outposts at `base` the attack goes for
+ * one of them as often as one does, or with `raided` always; `guards`, `takes`: as for `defender`. `post`: `{ raid, hit, shields }`, whether one was gone for and broke, and the full shields taken.
  */
-export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hull = 'wayfarer', gun = 'pulse', level = HANDS[hands]?.level ?? 3, seconds = 720, wing = false, size = 'assault', stays = false, watch = null }) {
+export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hull = 'wayfarer', gun = 'pulse', level = HANDS[hands]?.level ?? 3, seconds = 720, wing = false, size = 'assault', stays = false, raided = false, guards = false, takes = false, watch = null }) {
   const [side, by] = PILOTS[seed % PILOTS.length], item = (id) => ({ id, level }), start = startingProgress(seed), h = HANDS[hands];
   const ship = shipStats({ ...start, side, fleet: { ...start.fleet, [hull]: { secondarySlots: 1, moduleSlots: 1, tracks: Object.fromEntries(trackIds(hull).map((t) => [t, level])) } } }, hull);
   const loadout = mergeLoadout({ primary: item(gun), secondaries: [item('seeker')], shield: item('standard'), modules: [] });
-  const sim = baseSim({ seed, sector, side, by, base, size, ship, loadout, invincible: hands === 'away' }), { baseFight: fight, player: p } = sim, fly = h ? defender({ ...h, reach: Math.min(h.reach, ITEMS[gun].base.longRange ?? ITEMS[gun].base.range ?? Infinity) }, seed, stays) : (s) => controls(s);
-  const out = { seed, won: false, died: false, killer: null, seconds: 0, yours: 0, base: 0, early: 0, fliers: { came: 0, yours: 0, base: 0 }, taken: 0, drops: [] }, alive = new Set(), down = new Map();
+  const sim = baseSim({ seed, sector, side, by, base, size, posts: drawnFor(base, seed, raided), ship, loadout, invincible: hands === 'away' }), { baseFight: fight, player: p } = sim, fly = h ? defender({ ...h, reach: Math.min(h.reach, ITEMS[gun].base.longRange ?? ITEMS[gun].base.range ?? Infinity) }, seed, stays, { guards, takes }) : (s) => controls(s);
+  const out = { seed, won: false, died: false, killer: null, seconds: 0, yours: 0, base: 0, early: 0, fliers: { came: 0, yours: 0, base: 0 }, taken: 0, drops: [], post: { raid: false, hit: false, shields: 0 } }, alive = new Set(), down = new Map();
   if (wing) {
     sim.callWing();
     sim.beacon.left = seconds;
@@ -144,7 +156,12 @@ export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hu
     const had = p.dmg.hull + p.dmg.shield;
     sim.step(DT, fly(sim));
     out.taken += Math.max(0, had - p.dmg.hull - p.dmg.shield);
-    const kills = sim.drainEvents().filter((e) => e.type === 'kill');
+    const events = sim.drainEvents(), kills = events.filter((e) => e.type === 'kill');
+    for (const e of events) {
+      if (e.type === 'postRaid') out.post.raid = true;
+      if (e.type === 'postShield') out.post.shields++;
+      if (e.type === 'baseBroken' && e.thing === 'post') out.post.hit = true;
+    }
     for (const e of alive) {
       if (e.alive) continue;
       const who = kills.some((k) => k.pos.distanceTo(e.flight.position) < 1e-6) ? 'yours' : 'base', share = fight.worth(e);

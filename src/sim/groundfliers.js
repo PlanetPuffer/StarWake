@@ -3,39 +3,47 @@
 // a front line (warair.js) hand in what a raid goes for, how much it drops, how often a lot comes and where from.
 import { extraGroup } from './run.js';
 
+const ABOVE = 20; // units: what is sent at a place on a hill drops from so high over it at least, or its shells would meet the hill
+
 /**
- * `mix`: the roles they are drawn from; `most` of them at once; `first`, `every`: s till the first lot, and between two. `fly(role, count)`: a lot made, the ships that came (none: no clear spot this step).
+ * `mix`: the roles they are drawn from; `most` of them at once; `first`, `every`: s till the first lot, and between two. `fly(role, count, far)`: a lot made, at `far.from` if it is sent at a place far off, the ships that came (none: no clear spot this step).
  * `raid`: `{ roles, load (shells of a lot, shared over its ships), bomb ({ reach, every, flies, … }: see world.js lob), aim(e) (what raider `e` goes for: `e.raid.job`, how many raids came before it, `e.raid.port`), port() (whether a lot is sent at the trade port, asked once a lot; none without it), hidden(to) }`.
- * `came(ships, raid)`: a lot is here.
+ * `soon(job)`, for one who is told of raids: the next is `tell` s off, and goes for `job` (none said of one at another's heels). `far()`, asked from `tell` s before a lot for whoever flies comes: null, or `{ from, to, shells }`,
+ * for that lot to be raiders sent at the place `to` in its stead, for whom `aim` is asked with `e.raid.far`. `came(ships, raid, far)`: a lot is here.
  */
-export function createFlierLots({ sim, rng, mix, most, first, every, raid, fly, lob, came = () => {} }) {
+export function createFlierLots({ sim, rng, mix, most, first, every, raid, fly, lob, came = () => {}, far = () => null, soon = null, tell = 0 }) {
   const fliers = [], some = mix.filter(([role]) => raid.roles.includes(role)), all = some.reduce((n, [, p]) => n + p, 0), raidMix = some.map(([role, p]) => [role, p / all]);
-  let gap = first, next = null, sent = 0, due = 0;
+  let gap = first, next = null, away = null, sent = 0, due = 0, port = null, said = false;
+  /** Whether the next raid goes for the trade port: drawn once a raid, as it is told of or sets out. */
+  const atPort = () => (port ??= raid.port?.() ?? false);
 
   /** The next lot, once there is room for all of it. */
   function send() {
-    const raids = due > 0;
-    next ??= extraGroup(rng, raids ? raidMix : mix, fliers.map(({ role }) => ({ role, count: 1 })));
+    const raids = due > 0 && !away;
+    next ??= extraGroup(rng, raids || away ? raidMix : mix, fliers.map(({ role }) => ({ role, count: 1 })));
     if (fliers.length + next.count > most) return;
-    const ships = fly(next.role, next.count);
+    const ships = fly(next.role, next.count, away);
     if (ships.length === 0) return;
     fliers.push(...ships);
     next = null;
     if (raids) {
-      const port = raid.port?.() ?? false;
-      ships.forEach((e, i) => { e.raid = { job: sent, port, wait: 0, left: Math.floor((raid.load + i) / ships.length) }; }); // each its part, whole shells
+      const toPort = atPort();
+      ships.forEach((e, i) => { e.raid = { job: sent, port: toPort, wait: 0, left: Math.floor((raid.load + i) / ships.length) }; }); // each its part, whole shells
+      port = null;
       sent++;
       due--;
     }
+    if (away) ships.forEach((e, i) => { e.raid = { far: true, wait: 0, left: Math.floor((away.shells + i) / ships.length) }; });
     gap = raids && due > 0 ? 0 : rng.range(...every);
-    came(ships, raids);
+    came(ships, raids, away);
+    away = null;
   }
   /** Raider `e` over `dt`: on to the next thing once its own is broken, and a shell for it whenever it is near enough and it shows. */
   function bomb(e, dt) {
     if (!e.raids?.alive) e.raids = raid.aim(e);
     const { reach, every: rest, flies } = raid.bomb, to = e.raids;
     e.raid.wait -= dt;
-    if (!to || e.raid.wait > 0 || e.ai.quarry !== to || to.flight.position.distanceTo(e.flight.position) > reach || raid.hidden(to)) return;
+    if (!to || e.raid.wait > 0 || e.ai.quarry !== to || to.flight.position.distanceTo(e.flight.position) > reach || raid.hidden(to) || (e.raid.far && e.flight.position.y < to.flight.position.y + ABOVE)) return;
     e.raid.wait = rest;
     if (--e.raid.left <= 0) e.raid = e.raids = null;
     lob(e, e.flight.position.clone(), to.flight.position.clone(), flies, raid.bomb);
@@ -45,15 +53,19 @@ export function createFlierLots({ sim, rng, mix, most, first, every, raid, fly, 
     /** Those that fly. */
     fliers,
     /** The next `n` lots are raids. */
-    owe(n) { due += n; },
+    owe(n) { due += n; said = false; },
     /** They fight for `dt` more. */
     step(dt) {
       for (let i = fliers.length - 1; i >= 0; i--) if (!fliers[i].alive) fliers.splice(i, 1);
       for (const e of fliers) if (e.raid) bomb(e, dt);
     },
+    /** Whether a group that is to go for a place far off has been told of and is still to come. */
+    get pending() { return away !== null; },
     /** …and the next lot is so much nearer. */
     next(dt) {
       gap -= dt;
+      if (!next && !away && due === 0 && gap <= tell) away = far();
+      if (soon && due > 0 && !said && gap <= tell) { said = true; soon(sent, atPort()); }
       if (gap <= 0) send();
     },
     /** There is nothing left to raid. */

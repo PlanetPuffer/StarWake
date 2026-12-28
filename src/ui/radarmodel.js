@@ -15,7 +15,7 @@ import { goneDark } from '../sim/ghostfight.js';
 import { arriving } from '../sim/hyperspace.js';
 import { drifting } from '../sim/rescue.js';
 import { halfWidth, shows } from '../sim/spaceevents.js';
-import { markOf } from './sidemarks.js';
+import { SIDE_MARKS, markOf } from './sidemarks.js';
 
 /** The rim's distance: the edge arrows' range, and the furthest any enemy acts from (a hive's reach). */
 export const RADAR_RANGE = 800;
@@ -49,8 +49,8 @@ const _rel = new Vector3();
  * soonest first). Filled by what matters most, so the cap cuts from the least: the boss, a wave's cruiser (a diamond too), missiles homing on you,
  * an intercept's courier (a diamond in its glow, as the boss), every other ship (its side's mark, ringed for a kit; a ground target a square and a boss's free part or ship a dot,
  * in their flame; its riding parts and hidden ones off, unless a scan runs), wingmen (the ally's mark), a distress
- * call's freighter and a defend's station (a square in its ally glow), a thrown decoy (a ring in the ally colour), a downed mate's pod (a cross in it), drops, other missiles (no
- * other mines, no flak or eggs). Past the range the boss, the cruiser, the courier, homing missiles, the freighter, the station and the pods stay, faded and held in at the rim;
+ * call's freighter and a defend's station (a square in its ally glow), a thrown decoy (a ring in the ally colour), over your base the outpost its raiders go for (a square in it) and the ground a dropship is told to come down on (a hollow one in theirs), a downed mate's pod (a cross in it), drops, other missiles (no
+ * other mines, no flak or eggs). Past the range the boss, the cruiser, the courier, homing missiles, the freighter, the station, the outpost, that ground and the pods stay, faded and held in at the rim;
  * everything else drops off. Nothing while the player is destroyed.
  */
 export function radarBlips(sim, me, incoming, out) {
@@ -100,6 +100,7 @@ export function radarBlips(sim, me, incoming, out) {
   for (const f of sim.freighters) if (f.alive && !add(f.flight.position, 'square', f.palette.glow, true)) return n;
   if (sim.station?.alive && !add(sim.station.flight.position, 'square', sim.station.palette.glow, true)) return n; // a defend's, as a freighter
   if (sim.decoy?.alive && !add(sim.decoy.flight.position, 'dot', ALLY_COLOR, false, false, true)) return n;
+  if (sim.baseFight) for (const { at, what } of sim.baseFight.posts.marks) if (!add(at, 'square', what === 'post' ? ALLY_COLOR : SIDE_MARKS[sim.baseFight.by].color, true, what === 'landing')) return n;
   for (const p of sim.pods) if (drifting(p) && !add(p.pos, 'plus', ALLY_COLOR, true)) return n;
   for (const p of sim.pickups) if (p.alive && !add(p.pos, 'plus', DROP_COLORS[p.kind], false)) return n;
   sim.ordnance.forEachActive((o) => {

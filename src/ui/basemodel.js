@@ -40,7 +40,8 @@ export const THINGS = Object.freeze({
   tower: ['Tower armour', 'If the tower falls while you fight there, the run is over.'],
 });
 const ZONE_WORDS = Object.freeze({ inside: 'Inside the wall', wall: 'On the wall', outside: 'Outside the wall', strip: 'By the strip' });
-const { wall: WALL_HULL, tower: TOWER_HULL } = STAND_HULL, ROMAN = Object.freeze(['', 'I', 'II', 'III', 'IV', 'V']);
+const { wall: WALL_HULL, tower: TOWER_HULL } = STAND_HULL;
+export const ROMAN = Object.freeze(['', 'I', 'II', 'III', 'IV', 'V']);
 /** The best level of the thing `id`. */
 const mostOf = (id) => (id === 'port' ? PORT_PRICES.length : 3);
 

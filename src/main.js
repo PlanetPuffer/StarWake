@@ -720,7 +720,7 @@ function route(ev, cleared, arrivals) {
     case 'falseOrder': audio.swarmOrders(); break; // the ticks of an order, sent by your ark
     case 'pulledBack': audio.phaseblink(); break; // the jump into the bay (see capitalown.js)
     case 'salvaged': audio.pickup('credits'); break;
-    case 'supply': audio.pickup('consumable'); break;
+    case 'supply': case 'postShield': audio.pickup('consumable'); break;
     case 'lock': audio.lockTone(); break;
     case 'paint': audio.paint(); break;
     case 'storm': hearStorm.told(ev, sim.boss?.phase ?? 1); break; // a Storm Fort's: audio/stormear.js
