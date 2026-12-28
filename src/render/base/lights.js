@@ -79,6 +79,6 @@ export function fireworks({ uClock, uTall, uPower, uFeast, uDusk }, hung = []) {
         gl_PointSize = clamp(size * uTall * projectionMatrix[1][1] / gl_Position.w, 2.5, 30.0); vTone = vec4(tone, way.w < 0.0 ? a : a * smoothstep(45.0, 110.0, length(v.xyz)));
         if (a <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       }`,
-    fragmentShader: `uniform float uDusk; varying vec4 vTone; void main() { float r = 2.0 * length(gl_PointCoord - 0.5), a = vTone.a * pow(max(0.0, 1.0 - r), 1.3); gl_FragColor = vec4(mix(pow(vTone.rgb, vec3(1.8)) * 0.6, vTone.rgb, uDusk) * a, a * (1.0 - uDusk)); ${OUT} }`,
+    fragmentShader: `uniform float uDusk; varying vec4 vTone; void main() { float r = 2.0 * length(gl_PointCoord - 0.5), a = vTone.a * pow(max(0.0, 1.0 - r), 1.3); gl_FragColor = vec4(pow(vTone.rgb, vec3(1.8)) * mix(0.6, 0.72, uDusk) * a, a * (1.0 - uDusk)); ${OUT} }`,
   })), 'fireworks');
 }

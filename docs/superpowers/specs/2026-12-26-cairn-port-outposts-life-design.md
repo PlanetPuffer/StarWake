@@ -412,3 +412,28 @@ Measured on High, 1728 by 1000 at 2x, best of 12, with a port at V beside the sa
 | In the fight (`basefight`, `portfight`) | 6.8 | 6.8 | 6.7 | 6.7 |
 
 One draw more. Nothing had to give way. The film: `npm run film -- cairn-port <out>`; the stills: `npm run shot -- cairnport --gpu --sheet`.
+
+### C, the city reacts (`cairn-reacts`)
+
+Four moods, decided by `moodOf` (`render/base/mood.js`, a file of its own beside `life.js`), told from 100 to 400 up:
+
+- **Alarm.** In order: the lamps on the sirens and the town's siren (once); amber beams, the nearest to the tower first (in 3 s all); the windows dark from the tower out to the wall and the port (1.5 to 6.5 s); carts to the nearest door
+  and in (3 to 11 s); shuttles and haulers to their plates and down under them (5 to 13 s); freighters, visitors and the port's ships off over the drop. All of it gone by 15 s; the first dropship comes at 20.
+- **The waves read by it** *(ruling)*: the beams stop after 20 s; between waves and in them only the lamps blink. They go round again for 8 s as each next wave begins, and all the time while the tower is under half. The windows stay dark till it is won.
+- **Won.** The light comes back the way the dark went, rockets go up (all of them for 20 s, then two in five for whoever still flies there), lanterns hang along the wall, the strip and the terraces, and the traffic comes back.
+  On a visit, in a take-off and in View city: three sectors, a third less each (`feast` in the save: 4 as it is won, the same gate takes the first; 0 as the tower falls, and for a fight left or skipped nothing is added).
+- **Hurt.** A share of the town's quarters is dark (a fifth with one thing broken, 5 in 100 more for each other, at most 6 in 10; 72 in 100 with the tower down; all of it as it falls). At the two dearest things a repair craft that lets parts down, sparks, the yard's fire cart,
+  and at the dearest a second cart. The smoke was there. It may feast and be hurt at once.
+
+Where it differs, and why:
+
+- **No people** *(the owner: "yeah carts but no people", newer than §5)*: no crowd, and the four hands at each broken thing are gone for the repair craft. The strip's crew and those who walk to a shuttle, of A, are as they were: calm was to stay as it is.
+- **No searchlights by night**: they would lie over the sky a foe is told against. So never two of three is now never both of two: beams, or rockets.
+- **The sirens stand on what is there**, 8 to 13 of them, on the wall and in the town, only while an attack is on, seen and not solid: the fight is the same to the last bit (`simtrace`: the four on a full base, the six attacks with and without a port, the whole ones).
+- **The windows are one uniform of the skin** (`WINDOWS`), so a hit draws nothing anew for them. The share burnt into the shapes (`dark`, which nothing in a run ever set) is gone.
+- **Rockets by day** stand before the sky in colour, by night they are light. None bursts over the strip's end, and close to you they fade.
+- **The traffic of peace is laid once the fight is won**, 2 ms of a frame, over the base as it is then; each craft comes into view at its next stop, or out of sight in space, its load with it.
+- **On Low** only the windows and the siren.
+- **The sounds** are told by the view (`base.hear`), so the sim has no new event: `townSiren`, a hand-wound pair of horns, 4.6 s, once; `rocket`, a dull thud and its sparks.
+- A repair craft is kept clear of by the rest: their ways go over it.
+

@@ -78,8 +78,8 @@ export function createLife(noise) {
   const alarm = { ...light, uTime: at(0), uWays: at(null), uDusk: at(1) }, air = { uTime: light.uTime, uTall: light.uTall, uDusk: light.uDusk, uPower: at(0), uSince: at(0), uClock: at(0) }, feast = { ...air, uPower: at(0), uFeast: at(0) };
   const falls = water(noise, light), birds = flock(FLOCKS, BIRDS, light);
   /** All that moves by one picture of ways, and its lamps' glow. */
-  const crowd = (by) => [Object.assign(new THREE.Mesh(new THREE.BufferGeometry(), movingSkin(noise, { uTime: by.uTime, uWays: by.uWays })), { name: 'movers', frustumCulled: false, receiveShadow: true }), Object.assign(new THREE.Points(new THREE.BufferGeometry(), glowSkin(by)), { name: 'glows', frustumCulled: false, renderOrder: 9 })];
-  const [moving, glow] = crowd(light), [hiding, blinks] = crowd(alarm), sweep = beams([], air), rocketry = fireworks(feast);
+  const crowd = (by, names) => [Object.assign(new THREE.Mesh(new THREE.BufferGeometry(), movingSkin(noise, { uTime: by.uTime, uWays: by.uWays })), { name: names[0], frustumCulled: false, receiveShadow: true }), Object.assign(new THREE.Points(new THREE.BufferGeometry(), glowSkin(by)), { name: names[1], frustumCulled: false, renderOrder: 9 })];
+  const [moving, glow] = crowd(light, ['movers', 'glows']), [hiding, blinks] = crowd(alarm, ['hiding', 'sirens']), sweep = beams([], air), rocketry = fireworks(feast);
   let key = null, still = true, owed = null; // owed: the steps of what is to be laid since the base last changed, on Low left till it is High again
   let shown = null, given = null, laid = null, back = false, posts = 0, rang = false, was = 0; // shown: what `show` was last given; given: the attack on it; laid: what moves at peace; back: whether that has come back after a fight won; posts: how much of the alarm's crowd stays
   const step = () => { if (owed.next().done) owed = null; };

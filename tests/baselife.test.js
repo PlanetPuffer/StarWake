@@ -402,8 +402,8 @@ test('in an attack all that is out at peace is gone, all takes cover in time, an
   assert.ok(at(1).includes('birds'));
   life.show(fighting, [], top); inOneGo(life.laying('high'));
   life.react(fight);
-  const begun = at(2), all = life.object.children.find((o) => o.name === 'movers' && o.visible);
-  assert.deepEqual(begun, ['movers', 'glows', 'beams'], 'nothing of a day at peace');
+  const begun = at(2), all = life.object.getObjectByName('hiding');
+  assert.deepEqual(begun, ['hiding', 'sirens', 'beams'], 'nothing of a day at peace');
   assert.equal(all.geometry.drawRange.count, Infinity);
   const { geometry } = all;
   life.show({ ...hurtBase, tower: {}, fight: true }, [], top); // something breaks
@@ -411,7 +411,7 @@ test('in an attack all that is out at peace is gone, all takes cover in time, an
   assert.equal(all.geometry, geometry, 'nothing is laid as things break');
   assert.ok(all.geometry.drawRange.count > 0 && all.geometry.drawRange.count < geometry.attributes.position.count / 3, 'the sirens alone are drawn once all are home');
   assert.deepEqual(heard, { sirens: 1, rockets: 0 });
-  assert.deepEqual(at(40), ['movers', 'glows'], 'only their lamps between waves');
+  assert.deepEqual(at(40), ['hiding', 'sirens'], 'only their lamps between waves');
   assert.deepEqual(at(40.1, 'low'), [], 'none of it on Low');
   assert.ok(WINDOWS.value.x > 460, 'but for the windows');
   fight.over = 'won';
