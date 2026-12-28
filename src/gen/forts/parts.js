@@ -2,7 +2,7 @@
 // rockets' boxes, its flak and its fans. Lengths are the drawing's, UNIT of the world's to one; forward is -z, up +y. What works or
 // can be shot off is a fitting, by its name (../warships/fittings.js); a `style` is the navy's own cut (index.js).
 import { hypot3 } from '../../sim/hypot.js';
-import { TAU, beam, block, into, loft, ngon, oct, pipe, solid, stack, stand } from '../shipkit/groundparts.js';
+import { TAU, beam, block, cross, faces, into, loft, ngon, oct, pipe, solid, stack, stand, sub, unit } from '../shipkit/groundparts.js';
 import { hash } from '../warships/fittings.js';
 import { SIDES, core, joint, plate } from '../walkers/shared.js';
 
@@ -32,6 +32,12 @@ export function dress(k, q, style, { size = 1, salt = 0, accent = null, rise = 1
 /** Every side of solid `s` dressed, over its `bands` and its sides `over` picks. */
 export function clad(k, s, style, { bands = null, over = () => true, accent = null, salt = 0, ...o } = {}) {
   for (let b = 0; b < s.rings.length - 1; b++) if (!bands || bands.includes(b)) for (let j = 0; j < s.rings[0].length; j++) if (over(b, j)) dress(k, s.face(b, j), style, { salt: salt + b * 9 + j, accent: accent && ((u, v, nu, nv) => accent(b, j, u, v, nu, nv)), ...o });
+}
+
+/** A lit port on face `q`, from `u` and `v` of it to theirs, over its armour. */
+function pane(k, q, [u0, u1], [v0, v1]) {
+  const n = unit(cross(sub(q[1], q[0]), sub(q[2], q[0]))), at = (u, v) => [0, 1, 2].map((i) => (q[0][i] * (1 - u) + q[1][i] * u) * (1 - v) + (q[3][i] * (1 - u) + q[2][i] * u) * v + n[i] * 0.11);
+  faces(k, [[at(u0, v0), at(u1, v0), at(u1, v1), at(u0, v1)]], 'vein');
 }
 
 /** Part of a ring about `at`, from angle `a0` to `a1` in `n` straight pieces, `profile` ([out, up], convex) its section. */
@@ -148,8 +154,11 @@ export function fan(k, rig, f, style) {
   const P = style.duct(r), o = { ends: ['soot', 'soot'], paint: style.ductPaint };
   const skin = (g, m, salt, outer) => clad(k, g, style, { salt, over: (_, j) => style.ductSkin.includes(j), size: 1.5, accent: (b, j) => j === style.ductSkin.at(-1) && style.flash(b, m, outer) });
   const turns = k.fine ? style.round : 12, inner = Math.round(turns * 0.66), out = turns - inner; // (their pieces fewer far off)
-  skin(arc(k, at, mid + half, mid + TAU - half, inner, P, o), inner, 7, false);
+  const ring = arc(k, at, mid + half, mid + TAU - half, inner, P, o);
+  skin(ring, inner, 7, false);
   rig.act(name, {}, () => skin(arc(k, at, mid - half, mid + half, out, P, o), out, 1, true));
+  // Its crews' ports, in threes, on the side of it that stays.
+  for (let i = 0; i < inner; i += 2) { const q = ring.face(i, style.ports); for (const u of [0.3, 0.5, 0.7]) pane(k, q, [0.44, 0.56], [u - 0.05, u + 0.05]); }
   // Great ribs round it, and its torn edge once its outer half is gone: broken frames, and plate curled off them.
   if (style.rib) k.detail(() => { for (let i = 1; i < inner; i += 2) { const a = mid + half + ((TAU - 2 * half) * i) / inner; style.rib(k, at, a, r); } });
   rig.act(name, { when: 'gone' }, () => { for (const e of SIDES) for (let i = 0; i < 4; i++) {
@@ -181,7 +190,7 @@ export function fan(k, rig, f, style) {
   rig.act(name, { when: 'gone' }, () => {
     for (let i = 0; i < 2; i++) { const a = mid + Math.PI - 0.5 + i; beam(k, [polar(a, r + 0.1, -0.5, at), polar(a, 0.4, -0.9, at)], [[0.34, 0.26], [0.5, 0.4]], { paint: 'dark', side: [Math.cos(a), 0, Math.sin(a)] }); }
     arc(k, at, mid + half + 0.1, mid + TAU - half - 0.1, 8, [[r - 0.12, -1.3], [r + 0.02, -1.4], [r + 0.02, 0.9], [r - 0.12, 0.7]], { paint: 'soot', ends: ['soot', 'soot'] });
-    for (let i = 0; i < 4; i++) { const a = mid + half + 0.4 + i * 0.95, y = -0.9 + 1.3 * hash(i, 4); arc(k, at, a, a + 0.12 + 0.2 * hash(i, 7), 1, [[r - 0.16, y], [r - 0.1, y], [r - 0.1, y + 0.2], [r - 0.16, y + 0.12]], { paint: 'lamp', ends: ['soot', 'soot'] }); } // its inside still burning
+    for (let i = 0; i < 3; i++) { const a = mid + half + 0.5 + i * 1.2, y = -0.9 + 1.3 * hash(i, 4); arc(k, at, a, a + 0.12 + 0.2 * hash(i, 7), 1, [[r - 0.16, y], [r - 0.1, y], [r - 0.1, y + 0.2], [r - 0.16, y + 0.12]], { paint: 'lamp', ends: ['soot', 'soot'] }); } // its inside still burning
     stack(k, [[-1.6, 0.5], [-0.9, 0.8], [-0.1, 0.62]].map(([y, q]) => level(at[1] + y, ngon(9, q), at[0] + y * 0.2, at[2])), { paint: 'soot', ends: ['soot', 'soot'] });
     k.detail(() => { for (const [a, l] of [[mid + 2.6, 0.55], [mid - 2.3, 0.75]]) beam(k, [polar(a, 0.5, -0.4, at), polar(a, r * l, -0.6, at), polar(a + 0.2, r * l * 1.25, -1.5, at)], [[0.7, 0.18], [1.1, 0.12], [0.5, 0.06]], { paint: 'dark', side: [Math.cos(a), 0.5, Math.sin(a)] }); });
   });

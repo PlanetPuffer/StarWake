@@ -45,13 +45,13 @@ export function jaws(k, rig, style) {
   for (const s of SIDES) {
     const c = loft(k, [[-12.1, 3.0, 3.25, 0.7], [-11.2, 3.0, 3.6, 1.25], [-8.8, 3.0, 3.75, 1.7]].map(([z, a, b, y]) => [z, [[s * a, -y * 1.1], [s * b, -y * 0.6], [s * b, y * 0.6], [s * a, y]]]), { ends: ['accent', 'dark'], paint: 'body' });
     clad(k, c, style, { salt: 51, over: (b, j) => j < 3, size: 0.8 });
-    pipe(k, [s * 2.7, 1.25, -9.2], [s * 3.95, 1.25, -9.2], 0.34, { n: 10, paint: 'metal', ends: [true, true] });
-    pipe(k, [s * 2.7, -1.45, -9.2], [s * 3.95, -1.45, -9.2], 0.4, { n: 10, paint: 'metal', ends: [true, true] });
+    pipe(k, [s * 2.7, 1.25, -9.2], [s * 3.95, 1.25, -9.2], 0.34, { n: 10, paint: 'dark', ends: [true, true] });
+    pipe(k, [s * 2.7, -1.45, -9.2], [s * 3.95, -1.45, -9.2], 0.4, { n: 10, paint: 'dark', ends: [true, true] });
   }
   rig.act('jaws', { how: 'turn', hinge: [0, 1.25, -9.2], axis: [1, 0, 0], turn: 0.2 }, () => {
     const up = loft(k, style.upper.map(([z, w, y0, y1]) => [z, across(w, y0, y1, ut)]), { ends: ['accent', 'dark'], paint: (b, j) => (j === 0 ? 'dark' : 'body') });
     for (let b = 0; b < style.upper.length - 1; b++) { dress(k, up.face(b, 2), style, { salt: 4 + b, rise: 1.2, accent: style.brow(b) }); for (const j of [1, 3]) dress(k, up.face(b, j), style, { salt: 14 + b, size: 0.8 }); }
-    for (const s of SIDES) loft(k, style.upper.map(([z, w, y0]) => [z, [[s * (w - 0.42), 0.05], [s * w, 0.05], [s * w, y0 + 0.02], [s * (w - 0.42), y0 + 0.02]]]), { ends: ['accent', 'dark'], paint: (b, j) => (j === 0 ? 'metal' : j === 3 ? 'dark' : 'body') });
+    for (const s of SIDES) loft(k, style.upper.map(([z, w, y0]) => [z, [[s * (w - 0.42), 0.05], [s * w, 0.05], [s * w, y0 + 0.02], [s * (w - 0.42), y0 + 0.02]]]), { ends: ['accent', 'dark'], paint: (b, j) => (j === 0 ? 'patch' : j === 3 ? 'dark' : 'body') });
     for (const x of [-1.5, -0.5, 0.5, 1.5]) block(k, [0.16, 0.2, 3.2], [x, 0.72, -10.9], { paint: 'dark' }); // ribs in its roof
     for (const s of SIDES) block(k, [0.14, 0.12, 2.6], [s * 1.0, 0.74, -10.9], { paint: 'lamp' }); // the deck's own lights, over it
     style.crest(k);
@@ -60,7 +60,7 @@ export function jaws(k, rig, style) {
     const low = loft(k, style.lower.map(([z, w, y0, y1]) => [z, across(w, y0, y1, lt)]), { ends: ['accent', 'dark'], paint: (b, j) => (j === 0 ? 'patch' : 'body') });
     for (let b = 0; b < style.lower.length - 1; b++) { dress(k, low.face(b, 2), style, { salt: 24 + b, rise: 1.2 }); for (const j of [1, 3]) dress(k, low.face(b, j), style, { salt: 34 + b, size: 0.8, accent: () => b === 0 && !style.lapped }); }
     for (const s of SIDES) {
-      loft(k, style.lower.map(([z, w, y0]) => [z, [[s * (w - 0.34), y0 - 0.02], [s * w, y0 - 0.02], [s * w, -0.06], [s * (w - 0.34), -0.06]]]), { ends: ['accent', 'dark'], paint: (b, j) => (j === 2 ? 'metal' : j === 3 ? 'dark' : 'body') });
+      loft(k, style.lower.map(([z, w, y0]) => [z, [[s * (w - 0.34), y0 - 0.02], [s * w, y0 - 0.02], [s * w, -0.06], [s * (w - 0.34), -0.06]]]), { ends: ['accent', 'dark'], paint: (b, j) => (j === 2 ? 'patch' : j === 3 ? 'dark' : 'body') });
       for (let i = 0; i < 6; i++) block(k, [0.18, 0.16, 0.42], [s * 1.55, style.floor(-9.9 - i * 0.72) - 0.1, -9.9 - i * 0.72], { paint: 'lamp' }); // down both sides of its deck
       block(k, [0.09, 0.1, 3.6], [s * 0.55, style.floor(-11) - 0.02, -11.2], { paint: 'metal' }); // the rails they run out on
     }

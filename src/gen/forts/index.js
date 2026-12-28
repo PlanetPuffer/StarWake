@@ -13,9 +13,9 @@ const deckAt = (w, z0, z1, line) => line.map(([x, z]) => [x, z + (z0 + z1) / 2])
 const soft = (w, d, c) => [[1, -1], [1, 1], [-1, 1], [-1, -1]].flatMap(([sx, sz], i) => [0, 1, 2, 3].map((j) => { const a = i * (TAU / 4) + (j / 3) * (TAU / 4); return [sx * (w / 2 - c) + Math.sin(a) * c, sz * (d / 2 - c) - Math.cos(a) * c]; }));
 
 const HEGEMONY = {
-  sill: 2.09, round: 12, tile: [2.35, 1.55], gap: 0.07, rise: 0.075, lapped: true, quilt: ['body', 'body', 'patch', 'body', 'body', 'flesh', 'patch'], number: [4, 1], petals: 6, blades: 9, chord: [0.8, 1.7, 1.5],
+  sill: 2.09, ports: 3, round: 12, tile: [2.4, 1.6], gap: 0.07, rise: 0.075, lapped: true, quilt: ['body', 'body', 'patch', 'body', 'body', 'flesh', 'patch'], number: [4, 1], petals: 6, blades: 9, chord: [0.8, 1.7, 1.5],
   belt: [[0.5, -1], [0.92, -0.72], [1, -0.12], [1, 0.34], [0.9, 0.78], [0.68, 1]], waist: [2], keel: [[0.42, 0], [0.9, 0.3], [1, 0.72], [0.9, 1]],
-  sash: (b, shoulder, t) => shoulder && b === 2 && t === 0, pipes: [-0.4, -0.12, 0.16],
+  sash: (b, shoulder, t) => shoulder && b === 2 && t === 0, pipes: [-0.4, 0.05],
   duct: (r) => [[r, -2.0], [r + 0.5, -2.45], [r + 1.2, -1.75], [r + 1.45, -0.1], [r + 1.2, 1.0], [r + 0.5, 1.55], [r, 1.25]], ductPaint: (i, j) => (j === 6 || j === 0 ? 'dark' : j === 5 || (j === 2 && i % 2) ? 'patch' : 'body'), ductSkin: [3, 4], flash: (b, m, outer) => outer && b === 1,
   boss: [[-0.3, 0.86], [0.35, 0.86], [0.8, 0.5], [0.95, 0.16]], leaf: [[1, 0, 0.24], [0.92, 0.5, 0.24], [0, 1, 0.14]],
   jawTaper: [0.78, 0.76], floor: (z) => (z > -12.9 ? -1.36 : -1.36 + (-12.9 - z) * 0.36),
@@ -50,7 +50,7 @@ const HEGEMONY = {
 };
 
 const COMPACT = {
-  sill: 1.92, round: 14, tile: [4.0, 1.7], gap: 0.05, rise: 0.05, lapped: false, quilt: ['body', 'body', 'body', 'body', 'patch'], number: [2, 7], petals: 6, blades: 7, chord: [1.0, 2.1, 1.9],
+  sill: 1.92, ports: 4, round: 14, tile: [4.0, 1.7], gap: 0.05, rise: 0.05, lapped: false, quilt: ['body', 'body', 'body', 'body', 'patch'], number: [2, 7], petals: 6, blades: 7, chord: [1.0, 2.1, 1.9],
   belt: [[0.42, -1], [0.78, -0.86], [0.97, -0.42], [1, 0.1], [0.94, 0.62], [0.7, 1]], waist: [], keel: [[0.34, 0], [0.76, 0.14], [0.98, 0.5], [0.96, 1]],
   sash: () => false, pipes: [-0.2],
   duct: (r) => [[r, -2.0], [r + 0.35, -2.4], [r + 0.95, -2.1], [r + 1.38, -1.0], [r + 1.38, 0.2], [r + 0.95, 1.2], [r + 0.4, 1.5], [r, 1.2]], ductPaint: (i, j) => (j === 7 || j === 0 ? 'dark' : j === 6 ? 'accent' : j === 2 ? 'patch' : 'body'), ductSkin: [3, 4], flash: () => false, // its lip blue all round
