@@ -11,7 +11,7 @@ import { leadTarget } from './ai.js';
  */
 export const AGAIN = Object.freeze({
   behind: Object.freeze([300, 240, 180]), faster: Object.freeze([1.15, 1.3, 1.5]), closes: Object.freeze([4.2, 3.4, 2.7]),
-  leaves: 0.8, commits: 1.2, past: 150, wide: 4, harm: 0.18, rests: 0.7, gathers: 1.1, before: 70,
+  leaves: 0.8, commits: 1.2, past: 150, wide: 4, harm: 0.2, rests: 0.7, gathers: 1.1, before: 70,
 });
 /** The ship it becomes: your whole shield, this share of your full hull, and this share of the harm your two guns do. */
 export const TWIN = Object.freeze({ hull: 0.5, harm: 0.5 });

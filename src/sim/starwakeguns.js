@@ -28,11 +28,11 @@ export const MAIN = Object.freeze({
 const ASIDE = 0.9;
 /** Each second in its hands: what of its stats differ from yours (weapons.js), `reach` and `cone` (degrees off its nose; mines: its tail) it is used in, and `least`, no nearer than this. */
 export const SECOND = Object.freeze({
-  seeker: { stats: { damage: 17, lockTime: 1.5, charges: 1, recharge: 3, pair: 2, aside: ASIDE }, reach: 600, cone: 25 },
-  penetrator: { stats: { damage: 10, lockTime: 1.5, charges: 1, recharge: 3.5, breachFactor: 1.25, breachTime: 6, aside: ASIDE }, reach: 600, cone: 25 },
-  swarm: { stats: { damage: 5, targets: 1, perTarget: 8, paintInterval: 0.9, charges: 1, recharge: 3.5, aside: ASIDE }, reach: 450, cone: 30 },
+  seeker: { stats: { damage: 21, lockTime: 1.5, charges: 1, recharge: 3, pair: 2, aside: ASIDE }, reach: 600, cone: 25 },
+  penetrator: { stats: { damage: 13, lockTime: 1.5, charges: 1, recharge: 3.5, breachFactor: 1.25, breachTime: 6, aside: ASIDE }, reach: 600, cone: 25 },
+  swarm: { stats: { damage: 6.5, targets: 1, perTarget: 8, paintInterval: 0.9, charges: 1, recharge: 3.5, aside: ASIDE }, reach: 450, cone: 30 },
   lance: { stats: { damage: 36, chargeTime: 1.2, overchargeTime: 0, charges: 1, recharge: 2.75 }, reach: 800, cone: 12 },
-  flak: { stats: { damage: 17, charges: 1, recharge: 1.5 }, reach: 380, cone: 9 },
+  flak: { stats: { damage: 20, charges: 1, recharge: 1.5 }, reach: 380, cone: 9 },
   mines: { stats: { damage: 20, charges: 3, recharge: 1 }, reach: 260, cone: 70 },
   emp: { stats: { radius: 80, stun: 2, charges: 1, recharge: 4.5 }, reach: 80, cone: 180, least: 50, wind: 1.6 },
   siegemortar: { stats: { damage: 30, flies: 1.6, charges: 1, recharge: 2.25 }, reach: 700, cone: 60, least: 70 },

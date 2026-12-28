@@ -830,6 +830,22 @@ test('unseen, you are looked for where it last saw you', () => {
   assert.ok(nose.y > 0.7, `${nose.y}`);
 });
 
+test('gone dark before its eyes, you are fired at where you would have flown on to, for two seconds and a half; then it holds its fire', () => {
+  let sim, seed = 0;
+  do { sim = safe({ module: 'cloak', answers: [], seed: ++seed }); flown(sim, 5); } while (sim.starwake.gun.main !== 'pulse'); // (a gun without a sign)
+  const { foe } = sim.starwake, { position, velocity, quaternion } = sim.player.flight, ahead = forwardOf(quaternion, new Vector3());
+  foe.flight.position.copy(position).addScaledVector(ahead, 100);
+  const was = position.clone(), went = velocity.clone(), fired = [], from = sim.time;
+  let off = Infinity;
+  flown(sim, 4, (at) => {
+    if (sim.time - from > 0.9 && sim.time - from < 1.1) off = Math.min(off, foe.kit.laid.distanceTo(was.clone().addScaledVector(went, sim.time - from)));
+    assert.ok(sim.time === from || at.player.unseen, 'cloaked');
+    return controls(at, { modules: [sim.time === from], throttle: 1, aimDir: upOf(quaternion, new Vector3()) }); // (you turn away as you vanish)
+  }).forEach((e) => { if (e.type === 'shot' && e.id === foe.id) fired.push(e.t - from); });
+  assert.ok(off < 40, `aimed ${off.toFixed(0)} from there`);
+  assert.ok(fired.some((t) => t > 0.5) && fired.every((t) => t < 2.6), `${fired.map((t) => t.toFixed(1))}`);
+});
+
 test('the same seed flies the same fight; flying straight dies, and hanging far off never wins', () => {
   const a = starwakeFight({ hands: 'good', seed: 4, seconds: 40 }), b = starwakeFight({ hands: 'good', seed: 4, seconds: 40 });
   assert.deepEqual([a.left, a.met, a.boosts], [b.left, b.met, b.boosts]);
