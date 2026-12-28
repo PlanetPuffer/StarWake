@@ -5,8 +5,9 @@
 import { Vector3 } from 'three';
 import { CUT, FIRE, cutArm, fanBack } from '../../../src/sim/gateshapes.js';
 import { STRAY } from '../../../src/sim/gatestray.js';
-import { SAFE, act, aside, ringOf, seat } from './gate-attacks.mjs';
+import { SAFE, act, aside, b, over, put, ringOf, seat } from './gate-attacks.mjs';
 import { boss, f, inShip, point, sim, steer, sw } from '../kit.js';
+import { inFire } from '../../../tests/gateout.js';
 
 const _way = new Vector3();
 Object.assign(SAFE, {
@@ -29,12 +30,52 @@ Object.assign(SAFE, {
 const spoke = () => [0, 1, 2, 3, 4, 5].reduce((n, i) => (Math.abs(fanBack(i, 660) - act.round) < Math.abs(fanBack(n, 660) - act.round) ? i : n), 0);
 
 const WHEEL = 'THE CARTWHEEL: the whole star rolls over you. Go through between two spokes', ROPE = 'THE ROPE: six beams wring tight round you. Stay in the middle', CUTS = 'THE CUTS: its horns slash, and what they cut burns on. Get out of the line';
-let horn = null;
+let horn = null, cut = null, side = 1;
+const _eye = new Vector3(), _at = new Vector3(), _off = new Vector3();
+/** Over the sheet of the cut that is coming, on the side you get out to: the horn, its line, what it leaves and you are all in the picture. */
+const beside = {
+  set() { cut = null; this.eye(1); },
+  eye(u, ease = 0.06) {
+    if (cut !== act.fire) {
+      const p = inFire(act.fire, f.position.clone().addScaledVector(f.velocity, 0.5)), far = p.length();
+      side = Math.sign(Math.asin(p.y / far) - CUT.dish) || 1;
+      if (cut === null) ease = 1;
+      cut = act.fire;
+    }
+    _off.copy(f.position).sub(b.flight.position).normalize().multiplyScalar(430);
+    _way.set(0, Math.cos(CUT.dish), Math.sin(CUT.dish)).applyQuaternion(cut.turn).multiplyScalar(side * 330);
+    _eye.lerp(_off.add(_way).add(f.position), ease);
+    _at.copy(b.flight.position).lerp(f.position, 0.8);
+    return _eye;
+  },
+  at: () => _at,
+};
+/** You are in the middle of the rope, on the far side of its waist from the Gate, so that all six beams go by round you. */
+const within = (scene) => ({ ...scene, set() {
+  scene.set();
+  f.position.copy(put([0, 0, -act.fire.deep - 560]));
+  f.velocity.set(0, 0, 0);
+  point(b.flight.position);
+  sw.advance(1 / 60);
+}, fly() { b.ai.rest = 9; steer(b.flight.position, 0.1); f.throttle = 0.1; } });
+/** It unfolds before you, its hull worn to its third stage's mark. */
+function unfolds() {
+  inShip('wayfarer', { primary: 'pulse' });
+  boss('greatgate', { n: 12, ahead: 1500, sectorSeed: 6562 });
+  sim.phase = 'boss';
+  for (const rock of sim.asteroids) rock.pos.y -= 9000;
+  for (const e of [sim.boss, ...sim.boss.parts]) e.arrival = 0;
+  sim.wearGate(2, true);
+  sim.boss.ai.rest = 1e9;
+  point(sim.boss.flight.position);
+  sw.advance(0.5);
+  sim.wearGate(3);
+}
 /** A horn of it just shot off, you beside it. */
 function shotOff() {
   inShip('wayfarer', { primary: 'pulse' });
   boss('greatgate', { n: 12, ahead: 1500, sectorSeed: 6562 });
-  sim.waveIndex = sim.waveTotal;
+  sim.phase = 'boss';
   for (const rock of sim.asteroids) rock.pos.y -= 9000;
   for (const e of [sim.boss, ...sim.boss.parts]) e.arrival = 0;
   sim.wearGate(3, true);
@@ -47,13 +88,14 @@ function shotOff() {
   sim.projectiles.spawn({ pos: sim.boss.parts[n].flight.position.clone().add(new Vector3(0, 0, 60)), vel: new Vector3(0, 0, -600), damage: 1e5, owner: 'player', life: 1, radius: 30 });
 }
 export const SCENES = {
-  cuts: aside('cuts', 3, CUTS, 4.6, [[900, 1000, 500], [0, 120, -420]], { far: 1140, later: FIRE.cut.warns - 0.5, from: 0.2 }),
-  cutsseat: seat('cuts', 3, CUTS, 5.4, { far: 1140, later: 0.3, from: 0.2, lean: 1.2 }),
+  unfolds: { words: 'Stage 3: its horns and its warships swing right out', seconds: 8.5, seat: true, top: 92, set: unfolds, fly: () => { steer(sim.boss.flight.position, 0.1); f.throttle = 0; } },
+  cuts: aside('cuts', 3, CUTS, 5, [[900, 1000, 500], [0, 120, -420]], { far: 1140, later: FIRE.cut.warns - 0.5, from: 0.2 }),
+  cutsby: over('cuts', 3, CUTS, 6.4, beside, { far: 1140, later: 0.3, from: 0.4 }),
   cartwheel: aside('cartwheel', 3, WHEEL, 3.2, [[1500, 900, -2300], [0, 0, -500]], { far: 1500, later: 1.3, from: 0.3 }),
-  cartwheelseat: seat('cartwheel', 3, WHEEL, 4.4, { far: 1500, later: 0.3, from: 0.3, lean: 1.2 }),
-  rope: aside('rope', 3, ROPE, 3.8, [[1900, 1100, -2700], [0, 0, -800]], { far: 1170, later: 1.2, from: 0.5 }),
-  ropeseat: seat('rope', 3, ROPE, 4.6, { far: 1170, later: 0.6, from: 0.5, lean: 1 }),
-  stray: { words: 'A horn shot off drifts, lights its engines and flies home', seconds: 7, seat: true, top: 92,
+  cartwheelseat: seat('cartwheel', 3, WHEEL, 4.8, { far: 1500, later: 0.3, from: 0.3, lean: 1.2 }),
+  rope: aside('rope', 3, ROPE, 4.4, [[-1900, -1000, -2700], [0, 0, -800]], { far: 1170, later: 1.2, from: 0.5 }),
+  ropeseat: within(seat('rope', 3, ROPE, 5.4, { far: 1170, later: 0.6, from: null })),
+  stray: { words: 'A horn shot off drifts, lights its engines and flies home', seconds: 9, seat: true, top: 92,
     set: () => { shotOff(); for (let k = 0; k < 400 && (horn.stray?.t ?? 0) < STRAY.drifts - 2.2; k++) { if (horn.stray) steer(horn.stray.at, 0.2); sw.advance(1 / 30); } if (!horn.stray) throw new Error('no horn off it'); },
     fly: () => { steer(horn.stray?.at ?? sim.boss.flight.position, 0.12); f.throttle = 0.2; } },
 };

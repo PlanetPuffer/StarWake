@@ -43,7 +43,7 @@ function meet(what, stage, more) {
   boss('greatgate', { n: 12, ahead: far, sectorSeed: 6562 });
   b = sim.boss;
   sim.invincible = false;
-  sim.waveIndex = sim.waveTotal;
+  sim.phase = 'boss'; // (no waves: they are neither in the picture nor in its HUD)
   for (const rock of sim.asteroids) rock.pos.y -= 9000; // nothing between you and it…
   const all = sw.gfx.scene.children[0].children, i = all.findIndex((o) => o.isHemisphereLight);
   for (const o of all.slice(i + 1, i + 4)) o.visible = false; // …nor any of the sector's hulks
@@ -106,6 +106,10 @@ function marks() {
   outline([f.position.clone().addScaledVector(on, 1.2 * r).toArray(), tip.toArray()], { colour: BLUE, wide: 6 });
   outline([-1, 0, 1].map((k) => (k ? tip.clone().addScaledVector(on, -1.2 * r).addScaledVector(side, 0.9 * k * r) : tip).toArray()), { colour: BLUE, wide: 6 });
 }
+/** …and from behind you, ship and all, where a seat is too near to show it: `eye()` and `at()` are where the camera is and looks. */
+export const over = (what, stage, words, seconds, view, more) => ({
+  words, seconds, fov: 68, rigid: true, ...view, set: () => { meet(what, stage, more); view.set?.(); overlay(marks); }, fly: () => fly(what, more),
+});
 /** `what` from aside: `from` and `to` where the camera is and looks, and `up` its up, in its fire's frame as the scene opens. */
 export const aside = (what, stage, words, seconds, view, more) => ({
   words, seconds, rigid: true, fov: 60, up: () => top,

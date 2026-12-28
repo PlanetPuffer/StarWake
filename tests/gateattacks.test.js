@@ -12,9 +12,10 @@ import { warned } from '../src/sim/bossquarry.js';
 import { GUNS, stepGuns } from '../src/sim/gateguns.js';
 import { bossGrowth, difficulty } from '../src/sim/run.js';
 import { gate as mind } from '../src/sim/gatefight.js';
+import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
 import { flyBoss } from './bossquarrykit.js';
 import { shootOff, still } from './gatekit.js';
-import { ATTACKS, attacked, gate } from './gateways.js';
+import { ATTACKS, SIDES, attacked, flownBy, gate } from './gateways.js';
 import { madeBy } from './madekit.js';
 import { messageFor } from '../src/ui/messages.js';
 import { DT, controls } from './simkit.js';
@@ -107,22 +108,54 @@ test('whoever its door catches goes through it and is out behind it, hurt by it 
   assert.ok(sim.player.alive);
 });
 
-test('between its attacks its small guns fire, a pair at a time lit before it does; none while an attack shows or burns from its body', () => {
+test('between its attacks its small guns fire, a pair at a time lit before it does; while an attack has its body none in stage 1, and from stage 2 as before and straighter', () => {
   for (const stage of [1, 2]) {
     const kit = gate({ stage, at: new Vector3(0, 0, -700) }), { boss } = kit, lit = [0, 0, 0];
-    let goes = 0;
+    let goes = 0, through = 0;
     boss.ai.guns.forEach((g) => { g.t = 1; });
     left(kit, 60, (sim, b, events) => {
       boss.ai.rest = Math.max(boss.ai.rest, goes < 6 ? 1 : 0);
       const busy = boss.ai.act !== null && boss.ai.act.mode !== 'set';
       goes += events.filter((e) => e.what === 'gun').length;
-      if (busy && boss.ai.act.mode === 'do') assert.ok(!events.some((e) => e.what === 'gun'), 'a pair opened up in the middle of an attack');
+      if (busy && boss.ai.act.mode === 'do') through += events.filter((e) => e.what === 'gun').length;
       boss.ai.guns.forEach((g, i) => {
         if (g.fired === 1 && lit[i] !== null) { assert.ok(lit[i] >= GUNS.lit - 3 * DT, `lit ${lit[i].toFixed(2)} s before it fired`); lit[i] = null; }
         if (g.fired === 0) lit[i] = g.lit > 0 ? (lit[i] ?? 0) + DT : 0;
       });
     });
     assert.ok(goes >= 6, `${goes} goes`);
+    if (stage === 1) assert.equal(through, 0, 'a pair opened up in the middle of an attack'); else assert.ok(through >= 2, `${through} goes in the middle of an attack`);
+  }
+  const { sim, boss } = gate({ stage: 2, at: new Vector3(0, 0, -700) });
+  sim.step(DT, controls(sim));
+  sim.player.flight.velocity.setScalar(0);
+  const wide = [false, true].map((busy) => {
+    let most = 0;
+    for (let k = 0; k < 40; k++) {
+      Object.assign(boss.ai.guns[0], { t: 0, fired: 1, lit: 1 });
+      stepGuns(boss, sim, 0, busy, { bolt(ship, from, dir) { most = Math.max(most, dir.angleTo(sim.player.flight.position.clone().sub(from))); }, emit() {} });
+    }
+    return most;
+  });
+  assert.ok(wide[0] > 0.02 && wide[1] < 0.5 * wide[0], `${wide.map((a) => a.toFixed(3))} off, between attacks and during one`);
+});
+
+test('from stage 2 its next attack is not long in coming, whatever it is, and one who flies straight at it cannot keep its door from beginning', () => {
+  for (const stage of [2, 3]) {
+    const kit = gate({ stage, seed: 6 });
+    let waited = 0, signs = 0;
+    left(kit, 110, (sim, boss, events) => {
+      boss.dmg.hull = boss.dmg.hullMax * BOSS_PHASES.greatgate[stage - 1].at;
+      signs += events.filter((e) => e.what === 'sign').length;
+      if (boss.ai.act === null || boss.ai.act.mode === 'set') waited += DT;
+    });
+    assert.ok(waited / signs < 4, `stage ${stage}: ${(waited / signs).toFixed(1)} s between them`);
+  }
+  for (const side of SIDES) {
+    const kit = gate({ stage: 2, at: side.clone().multiplyScalar(600) }), to = new Vector3();
+    kit.sim.plan.arena = BATTLE_ARENA_RADIUS; // (as large as its own sector: at the edge of a small one it could make no room)
+    const r = attacked(kit, 'door', { hands: (boss) => flownBy(kit.sim, to.copy(boss.flight.position).sub(kit.sim.player.flight.position).normalize()) });
+    assert.ok(r.began !== null && r.began < 6, `begun after ${r.began?.toFixed(1)} s`);
   }
 });
 

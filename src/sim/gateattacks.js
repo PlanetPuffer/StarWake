@@ -11,7 +11,7 @@ import { HULLS, STAGES, STEP } from '../gen/warships/gate/rig.js';
 import { SHARE, markFor, restAfter, showsTill, spend } from './bossquarry.js';
 import { partOf } from './gatebody.js';
 import { createGuns } from './gateguns.js';
-import { aim, drawOff, faced, faceOn, flown, lightFire, onPlace } from './gatehelm.js';
+import { aim, drawOff, faced, faceOn, flown, hastes, lightFire, onPlace } from './gatehelm.js';
 import { STRAY, homing, inItsWay } from './gatestray.js';
 import { UNFOLDED, stepFold, stepLash } from './gateunfolded.js';
 import { BURNS, FIRE, RIVERS, WAR_DEEP, barrelMid, lasts, wallAt } from './gateshapes.js';
@@ -22,7 +22,7 @@ export const AT_ONCE = [1, 2, 2, 2, 2];
 export const THROUGH = 0.2;
 /** Seconds it rests after an attack, by its stage; and before its first. */
 const RESTS = [0.8, 0, 0, 0.9, 0.9], FIRST = 2.5;
-/** From stage 2 it takes sooner what it can begin from where it is, so that its next comes while its last still burns: one it would have to move so far for is half as dear. */
+/** From stage 2, while what it let go still burns, it takes sooner what it can begin from where it is, so that both are in the air: one it would have to move so far for is half as dear. */
 const NEARER = 300;
 /** It gives up getting into place after this long, and takes another. */
 const PATIENCE = 9;
@@ -222,7 +222,9 @@ export const ATTACKS = Object.freeze({
     likes: [0, 1.3], all: true, fire: 'face', takes: 38, near: 880, far: 1350, tell: FIRE.face.warns, does: Infinity, pace: 480, leads: 0.7,
     place(ship, act, q, hold) {
       const comes = -_to.copy(q.position).sub(ship.flight.position).normalize().dot(q.velocity);
-      Object.assign(_off, { far: this.far, tell: this.tell }).near = Math.min(this.far - 150, this.near + 4 * Math.max(0, comes)); // (one who flies at it meets it so much sooner)
+      _off.far = this.far;
+      _off.tell = this.tell;
+      _off.near = Math.min(this.far - 150, this.near + 4 * Math.max(0, comes)); // (one who flies at it meets it so much sooner)
       return faceOn(ship, q, hold, _off, 1);
     },
     /** How far off its hole goes by, `late` s on, one who flies `fast` at the most: as far into it for a slow ship as for a quick one. */
@@ -376,7 +378,7 @@ function choose(ship, sim) {
   if (ai.next) return ai.next;
   let best = null, most = 0;
   for (const what in ATTACKS) {
-    const { near, far, likes: all } = ATTACKS[what], likes = all[ai.at - 1] ?? 0, moves = ai.at > 1 ? Math.max(0, near - off, off - far) : 0;
+    const { near, far, likes: all } = ATTACKS[what], likes = all[ai.at - 1] ?? 0, moves = ai.at > 1 && ai.fire.length > 0 ? Math.max(0, near - off, off - far) : 0;
     if (likes === 0 || what === ai.last || (ATTACKS[what].needs && !ATTACKS[what].needs(ship))) continue;
     const score = likes * Math.max(0.1, Math.min(4, ai.count - (ai.used[what] ?? -3))) * (0.6 + 0.8 * ai.draws.next()) / (1 + moves / NEARER);
     if (score > most) [best, most] = [what, score];
@@ -441,6 +443,7 @@ export function think(ship, sim, dt, helm) {
   ai.fly.hold = hold;
   const q = act.who.flight;
   if (!held) {
+    hastes(ship, hold);
     const right = row.place(ship, act, q, hold);
     if (right && !row.atOnce && !(inFront(q, ship.flight.position) || (act.waits += dt) > WAITS)) {
       if (!hold.flies) { hold.flies = true; hold.way.copy(ship.flight.velocity).normalize(); hold.pace = 0; hold.quick = 220; } // (coming on, it would be too near by then)
@@ -516,7 +519,7 @@ function strike(ship, o, what, harm, io, first) {
 export function burnGate(ship, dt, io) {
   const { ai, flight } = ship, { act } = ai;
   if (!ship.alive) return;
-  if (ai.through.size > 0) for (const [id, left] of ai.through) if (left > dt) ai.through.set(id, left - dt); else ai.through.delete(id);
+  if (ai.through.size > 0) for (const id of ai.through.keys()) { const left = ai.through.get(id) - dt; if (left > 0) ai.through.set(id, left); else ai.through.delete(id); }
   if (act && act.mode === 'tell' && !act.told) {
     act.told = true;
     io.emit('sign', flight.position, act.fire.who, { of: act.what, kind: act.fire.kind });
