@@ -11771,6 +11771,7 @@ export function createSim({
         for (const a of asteroids) a.alive = false;
         bodies.length = 0;
         moves(player.flight.position.clone().negate()); // the road lies in the sector's middle, far from its edge
+        player.outside = foe.outside = false; // (nor is anybody still turned for home from past it)
       },
     });
     fight.road.plan = planShip(createRng(ship.seed ?? 0).fork('ship'), ship.id, null, kitLoadout(twinPilot(player.primary.id, player.secondaries[player.selected]?.id ?? null).kit)); // your violet self's

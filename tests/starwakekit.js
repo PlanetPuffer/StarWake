@@ -235,8 +235,26 @@ function hand(h, seed) {
     },
   };
 }
-/** Two who do not fight it: one who flies straight on, firing at what crosses its nose; one who hangs far off, and fires from there. */
+const COVER = 40, ROUND = 0.5; // the one who hides keeps so far off the far side of a piece; the one who circles turns so (radians ahead of their nose)
+/** Those who do not fight it as it asks: one who flies straight on, firing at what crosses its nose; one who circles one way, firing all the while; one who hangs far off, and fires from there; and a good one who in the wreck keeps behind its pieces, and shoots from there. */
 const OTHERS = {
+  circles: (seed) => {
+    const up = new Vector3(), way = seed % 2 ? 1 : -1;
+    return { saw() {}, fly: (sim) => { const q = sim.player.flight.quaternion; return controls(sim, { aimDir: forwardOf(q, new Vector3()).applyAxisAngle(upOf(q, up), way * ROUND), throttle: 1, fire: true }); } };
+  },
+  hides: (seed) => {
+    const good = hand(STAR_HANDS.good, seed), spot = new Vector3(), best = new Vector3();
+    return { ...good, fly(sim) {
+      const c = good.fly(sim), { wreck, foe } = sim.starwake, p = sim.player.flight.position;
+      if (!wreck || wreck.leaving !== null) return c;
+      let near = Infinity;
+      for (const { o } of wreck.pieces) {
+        spot.copy(o.flight.position).sub(foe.flight.position).setLength(o.hull.reach + COVER).add(o.flight.position);
+        if (spot.distanceTo(p) < near) { near = spot.distanceTo(p); best.copy(spot); }
+      }
+      return near > COVER ? Object.assign(c, { aimDir: best.sub(p).normalize().clone(), throttle: 1, fire: false }) : Object.assign(c, { throttle: -1, boost: false });
+    } };
+  },
   straight: () => ({ fly: (sim) => controls(sim, { throttle: 1, fire: true }), saw() {} }),
   far: (seed) => {
     const fly = shooter(DUEL_HANDS.good, seed, { hunts: true }), away = new Vector3();
@@ -264,11 +282,11 @@ export const middle = (list, share = 0.5) => (list.length ? [...list].sort((a, b
 
 /** What of the Starwake's struck you, a step at a time: `before()`, then `after(events)` its name in LIKELY's order, by which of its shots near you are gone. */
 const ROAD_NAMES = Object.freeze({ round: 'the long way round', stair: 'the stair', remembers: 'the road remembers' });
-const LIKELY = [...Object.values(ROAD_NAMES), 'the breath', 'a star', 'violet main', 'violet second', 'the violet light', 'its dash', 'the last pass', 'the window', 'arc burst', 'EMP', 'missile', 'lance', 'mortar', 'flak', 'mine', 'spores', 'main', 'its light', 'fire lines', 'wake', 'the cold'];
+const LIKELY = [...Object.values(ROAD_NAMES), 'the breath', 'a star', 'violet main', 'violet second', 'the violet light', 'its dash', 'the last pass', 'the window', 'arc burst', 'EMP', 'missile', 'lance', 'mortar', 'flak', 'mine', 'spores', 'main', 'its light', 'fire lines', 'wake', 'the cold', 'the wall', 'the dark behind', 'needle and thread', 'a cloud'];
 const NAMES = Object.freeze({ dart: 'the breath', star: 'a star', shell: 'mortar', cloud: 'spores', glob: 'spores' });
 function blowsOn(sim) {
   const p = sim.player, star = sim.starwake, near = [], at = new Vector3();
-  const note = (what) => (s) => { if (s.owner === 'enemy' && s.pos.distanceTo(at) < 60 + s.vel.length() * DT * 2) near.push([s, s.serial, star.road.twin?.id === s.source ? (what ? 'violet main' : 'violet second') : NAMES[s.kind] ?? what ?? s.kind]); };
+  const note = (what) => (s) => { if (s.owner === 'enemy' && s.pos.distanceTo(at) < 60 + s.vel.length() * DT * 2) near.push([s, s.serial, star.road.twin?.id === s.source ? (what ? 'violet main' : 'violet second') : (s.damage > 0 ? NAMES[s.kind] ?? what ?? s.kind : 'needle and thread')]); };
   const main = note('main'), other = note();
   return {
     before() { near.length = 0; at.copy(p.flight.position); sim.projectiles.forEachActive(main); sim.ordnance.forEachActive(other); },
@@ -283,6 +301,9 @@ function blowsOn(sim) {
       }
       if (inTrail(star.trail, p.flight.position, p.hitRadius ?? p.radius, sim.time)) seen.add('wake');
       if (star.road.warm.on && star.road.warm.cold > 0) seen.add('the cold');
+      if (events.some((ev) => ev.type === 'starwakeJump' && ev.what === 'wall')) seen.add('the wall');
+      if (star.jump?.dark) seen.add('the dark behind');
+      if (events.some((ev) => ev.type === 'starwakeWreck' && (ev.what === 'sears' || ev.what === 'shut'))) seen.add('needle and thread');
       if (star.road.stars.kind === 'opens' && star.road.stars.window.since > 1) seen.add('the window');
       if (star.road.stars.kind === 'plain' && !star.road.stars.signs) seen.add('fire lines');
       const what = LIKELY.find((w) => seen.has(w)) ?? (events.some((ev) => ev.type === 'playerHit') ? 'main' : star.gun.main === 'acidsprayer' ? 'acid burning' : 'spores'); // (an arc or a beam is there in the step it is fired)

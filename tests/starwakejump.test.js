@@ -325,6 +325,15 @@ test('entered far out in the sector, the road is laid in its middle: its end is 
   assert.ok(sim.starwake.foe.flight.position.length() < 200);
 });
 
+test('drawn into it from past the sector\'s edge, you are not turned for home: you fly on in it', () => {
+  const sim = starwakeSim({ dark: false, jump: true, answers: [] });
+  sim.player.flight.position.set(5000, 0, 0);
+  sim.player.outside = true; // (as the step before had you)
+  for (let i = 0; i < 60; i++) sim.step(DT, controls(sim));
+  const { position, quaternion } = sim.player.flight;
+  assert.ok(position.length() < 200 && Number.isFinite(quaternion.w), `${position.toArray()}`);
+});
+
 test('ended in it, by your death or by the end of the duel, nothing of the road is left', () => {
   const dies = inside();
   run(dies, 2);
