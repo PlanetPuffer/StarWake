@@ -64,7 +64,7 @@ export const SCENES = {
   arcs: { words: 'You come close: its arcs', seconds: 3.5, seat: true, set: () => { duel(10, 34); ready('arcburst'); }, fly: () => after(true, 0.12, 0.5) },
   dash: { words: 'The dash: its plates lift, then it comes', seconds: 5.5, seat: true, set: () => { duel(10, 190, { away: false }); ready(null); sim.starwake.great.nextAt = 0; }, fly: () => aside(1) },
   light: { words: 'Its light flies its last pass again', seconds: 6.5, seat: true, set: () => { duel(31, 110); ready(null); }, fly: () => after(true, 0.1, 0.5) },
-  pass: { words: 'The last pass', seconds: 11.8, hud: 'comms', eye: watch, at: () => looks, set: () => { line = stands = null; last(); }, fly: () => aside(sim.starwake.great.pass === 1 ? -sim.starwake.great.side : 1) },
+  pass: { words: 'The last pass', seconds: 12.6, hud: 'comms', eye: watch, at: () => looks, set: () => { line = stands = null; last(); }, fly: () => aside(sim.starwake.great.pass === 1 ? -sim.starwake.great.side : 1) },
   end: { words: '', seconds: 6, seat: true, set: () => ending(9), fly: () => { f.throttle = 0.3; } },
   road: { words: '', seconds: 11.8, seat: true, set: () => ending(17.1), fly: () => { f.throttle = 0.8; } },
 };

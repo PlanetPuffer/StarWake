@@ -112,6 +112,7 @@ const FRAME_BLAST = 3;   // a frame of launch doors has its own blow besides (ri
 const COMMAND_BLAST = 5; // a command drone's while another lives: small enough to see its drones' lights go out round it
 const FITTING_BLAST = 8; // a great ship's fitting blows no bigger than one this big: several go at once, on a hull that stays
 const LOAD_PUFF = 2; // the smoke a vehicle trails that falls out of a dropship shot down with it aboard
+const YOUR_BLAST = 2; // a missile's on your own hull, a ship's length before the camera: any bigger and it is all you see for half a second
 const FIELD_BLAST = 3.5; // the first of an airfield's blasts, over the rest that come (airfieldBurst)
 const DARK_BEAT = 0.3; // a moment both its strobes are dark: a Starwake that has stopped
 const DIM = 0.22; // how much of its engines' flame is left the Starwake with its boost spent
@@ -879,7 +880,7 @@ export function* buildActors(sim, root, shade = null) {
       case 'tendril': case 'tendrilSlip': break; // seen as they are (lash.js)
       case 'gunTaken': lash.taken(ev); break;
       case 'wakeRise': effects.debris(ev.pos, 4); effects.explosion(ev.pos, 0.5); break; // a woken wreck tears free of its growth
-      case 'ordnanceHit': if (ev.smoke) effects.smokeFizzle(ev.pos); else if (ev.salvo) effects.sparks(ev.pos, false); else effects.explosion(ev.pos, 0.8); break; // eight explosions on your own hull washed the screen white
+      case 'ordnanceHit': if (ev.smoke) effects.smokeFizzle(ev.pos); else if (ev.salvo) effects.sparks(ev.pos, false); else if (ev.targetId === sim.player.id) { effects.pop(ev.pos, YOUR_BLAST); effects.sparks(ev.pos, false); } else effects.explosion(ev.pos, 0.8); break; // (eight of a salvo on your own hull washed the screen white)
       case 'breach':
         if (ev.link) chains.add(ev.fromId, ev.from, ev.targetId, ev.pos, ev.link); // it flashes as the arc reaches it
         else effects.breachHit(ev.pos);
