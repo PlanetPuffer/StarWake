@@ -26,5 +26,4 @@ export const ROUND = roundOf([
   ['real', 'You, again: made real', 'Now it is a ship. Yours, in violet, with your guns', [0.2, 2.6], 2.0],
   ['beside', 'You, and the Starwake', 'Two against you. Shoot it down, and the Starwake falters', [0.2, 4.6], 1.5],
   ['pass', 'The last pass', 'Alone. Then with one of its ghosts. Then with two: up', [0.5, 4.3], 3.75],
-  ['door', 'The breaking wreck: a door', 'It lights, leaves its frame, and comes at you', [0.3, 3.0], 2.0],
 ], ROUNDS);
