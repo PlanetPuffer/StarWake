@@ -108,7 +108,7 @@ export function boltShape(kind, owner) {
   return (LOOKS[kind] ?? LOOKS.bolt)[owner];
 }
 
-const VIOLET = new THREE.Color(0xa050ff).multiplyScalar(3), violets = new Map(); // (made once a kind)
+const VIOLET = new THREE.Color(0x9a40ff).multiplyScalar(2.2), violets = new Map(); // (made once a kind)
 /** …fired by your violet self (sim/starwakeagain.js). */
 function violetShape(kind) {
   if (!violets.has(kind)) violets.set(kind, look(boltShape(kind, 'enemy').scale, VIOLET));

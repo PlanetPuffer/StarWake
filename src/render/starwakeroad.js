@@ -15,9 +15,17 @@ import { shipLight } from './starwakelights.js';
 
 const additive = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false, side: THREE.DoubleSide };
 const DARTS = BREATH.shells.reduce((n, s) => n + s.count, 0);
-const EMBER = new THREE.Color(2.7, 0.28, 0.1), CORE = new THREE.Color(3.2, 0.95, 0.45);
-const [CROSS, ROUND, POINTED, BURNT, POOL] = [1, 2, 3, 4, 5];
-const VIOLET = new THREE.Color(1.15, 0.5, 2.6), WAY = 40; // (WAY: how many stretches of your way are drawn violet)
+const EMBER = new THREE.Color(1.25, 0.13, 0.04), CORE = new THREE.Color(1.9, 0.4, 0.15);
+/** A dart that hangs: red at its edges, hot along its heart; thin as it passes your eye. */
+const dartMaterial = () => new THREE.ShaderMaterial({
+  ...additive,
+  vertexShader: `varying vec3 vN, vE, vC; varying float vNear;
+void main() { vec4 p = modelViewMatrix * instanceMatrix * vec4(position, 1.0); vN = normalize(mat3(modelViewMatrix) * mat3(instanceMatrix) * normal); vE = normalize(-p.xyz); vC = instanceColor; vNear = smoothstep(4.0, 26.0, -p.z); gl_Position = projectionMatrix * p; }`,
+  fragmentShader: `varying vec3 vN, vE, vC; varying float vNear;
+void main() { float f = abs(dot(normalize(vN), normalize(vE))); gl_FragColor = vec4((vC * (0.3 + 0.6 * f) + vec3(1.0, 0.4, 0.2) * pow(f, 6.0) * 0.28) * vNear, 1.0); }`,
+});
+const [CROSS, ROUND, POINTED, BURNT, POOL, HALO] = [1, 2, 3, 4, 5, 6];
+const VIOLET = new THREE.Color(3.2, 1.5, 6.5), WAY = 40; // (WAY: how many stretches of your way are drawn violet)
 const LOOKS = Object.freeze({ plain: CROSS, bursts: ROUND, charges: POINTED });
 const CROSS_WIDE = 30, POINTED_WIDE = 16, FIRE = 0.55; // half as wide as each is drawn; how long a burst is seen (s)
 
@@ -25,7 +33,7 @@ const CROSS_WIDE = 30, POINTED_WIDE = 16, FIRE = 0.55; // half as wide as each i
 const starsMaterial = () => new THREE.ShaderMaterial({
   ...additive,
   vertexShader: `attribute vec4 aAt; attribute vec4 aLook; varying vec2 vP; varying vec4 vLook; varying float vNear;
-void main() { vP = position.xy; vLook = aLook; vec4 p = viewMatrix * vec4(aAt.xyz, 1.0); vNear = 0.7 * smoothstep(3.0, 70.0, -p.z); p.xy += position.xy * aAt.w; gl_Position = projectionMatrix * p; }`,
+void main() { vP = position.xy; vLook = aLook; vec4 p = viewMatrix * vec4(aAt.xyz, 1.0); vNear = 0.7 * smoothstep(3.0, 70.0, -p.z); p.xy += position.xy * (aLook.x > 2.5 && aLook.x < 3.5 ? min(aAt.w, -0.2 * p.z) : aAt.w); gl_Position = projectionMatrix * p; }`,
   fragmentShader: `varying vec2 vP; varying vec4 vLook; varying float vNear;
 float hump(float x, float w) { return 1.0 - smoothstep(0.0, w, abs(x)); }
 void main() {
@@ -42,6 +50,8 @@ void main() {
     float a = atan(vP.y, vP.x) + vLook.z, m = 6.2831853 / 3.0; a = abs(mod(a, m) - 0.5 * m);  // (three horns)
     k = 1.4 * exp(-r * 9.0) + (1.0 - smoothstep(0.1, 0.13 + 0.05 * (1.0 - r), r * sin(0.5 * m - a) * 1.6 + r * 0.1)) * 1.1 * (1.0 - r);
     c = mix(pale, fire, hot);
+  } else if (vLook.x > 5.5) { // about your violet self
+    k = 0.26 * exp(-r * r * 8.0); c = vec3(0.6, 0.25, 1.0);
   } else if (vLook.x > 4.5) { // the warmth about the ship: gold, with no edge
     k = 0.34 * exp(-r * r * 4.5) * (1.0 - r); c = vec3(1.0, 0.6, 0.2);
   } else { // burst: a ball of embers that opens and goes out
@@ -52,17 +62,17 @@ void main() {
 }`,
 });
 /** A strip that faces you between two points: `aFrom` and `aTo` (and half its width), `aHow` how far it is drawn, how far the fire has run, how far it has died, its turn. */
-const linesMaterial = (fire = [1, 0.46, 0.13], heart = [1, 0.86, 0.6]) => new THREE.ShaderMaterial({
+const linesMaterial = (fire = [1, 0.36, 0.07], heart = [1, 0.66, 0.3]) => new THREE.ShaderMaterial({
   ...additive, uniforms: { time: { value: 0 }, fire: { value: fire }, heart: { value: heart } },
   vertexShader: `attribute vec3 aFrom; attribute vec4 aTo; attribute vec4 aHow; varying vec2 vP; varying vec4 vHow; varying float vLong; varying vec3 vEye;
 void main() { vP = position.xy; vHow = aHow; vec3 along = aTo.xyz - aFrom; vLong = length(along); vec3 p = mix(aFrom, aTo.xyz, position.x), eye = cameraPosition - p; vEye = eye;
-  p += normalize(cross(along, eye) + vec3(1e-5)) * position.y * min(aTo.w, 0.045 * length(eye)); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
+  p += normalize(cross(along, eye) + vec3(1e-5)) * position.y * min(aTo.w, 0.035 * length(eye)); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
   fragmentShader: `uniform float time; uniform vec3 fire, heart; varying vec2 vP; varying vec4 vHow; varying float vLong; varying vec3 vEye;
 void main() {
   float vNear = smoothstep(6.0, 70.0, length(vEye)), x = vP.x * vLong, y = abs(vP.y), k; vec3 c;
   if (vP.x < vHow.y) { // the fire that ran along it
     float w = 0.55 + 0.2 * sin(x * 0.35 - time * 17.0 + vHow.w) + 0.15 * sin(x * 0.9 + time * 29.0), head = exp(-(vHow.y - vP.x) * vLong * 0.05) * step(vHow.y, 0.999);
-    k = (exp(-y * y * 26.0) * 1.1 + 0.4 * (1.0 - smoothstep(0.0, w, y))) * (1.0 - vHow.z) + head * (1.0 - y); c = mix(fire, heart, exp(-y * y * 30.0));
+    k = (exp(-y * y * 26.0) * 0.55 + 0.4 * (1.0 - smoothstep(0.0, w, y))) * (1.0 - vHow.z) + 0.5 * head * (1.0 - y); c = mix(fire, heart, exp(-y * y * 30.0));
   } else { // white and broken
     if (vP.x > vHow.x || fract(x / 9.0) > 0.55) discard;
     k = (1.0 - smoothstep(0.12, 0.4, y)) * 0.6 * (1.0 - vHow.z); c = vec3(1.0, 0.95, 0.86);
@@ -85,12 +95,12 @@ function strip(count, attributes, material, base) {
 /** Drawn in `group` for the duel in `sim`: `burst(pos)` one of its stars goes off there; `update(dt, you)` each frame, `you` where your ship is drawn; `dispose()`. */
 export function createStarwakeRoad(sim, group) {
   const { road } = sim.starwake, m = new THREE.Matrix4(), q = new THREE.Quaternion(), p = new THREE.Vector3(), d = new THREE.Vector3(), one = new THREE.Vector3(), Z = new THREE.Vector3(0, 0, 1), off = new THREE.Vector3();
-  const shape = new THREE.ConeGeometry(1, 11, 6, 1).rotateX(Math.PI / 2); // (its point the way it will fly)
-  const darts = new THREE.InstancedMesh(shape, new THREE.MeshBasicMaterial({ toneMapped: false, fog: false }), DARTS), tint = new THREE.Color();
+  const shape = new THREE.LatheGeometry([[0, -3.4], [0.75, -2.5], [1.05, -1.2], [0.8, 1.2], [0, 7.5]].map(([x, y]) => new THREE.Vector2(x, y)), 10).rotateX(Math.PI / 2); // (its point the way it will fly)
+  const darts = new THREE.InstancedMesh(shape, dartMaterial(), DARTS), tint = new THREE.Color();
   darts.setColorAt(0, tint);
   darts.frustumCulled = darts.visible = false;
   const cuts = 24, along = Array.from({ length: cuts + 1 }, (_, i) => [i / cuts, -1, 0, i / cuts, 1, 0]).flat(); // (cut, so that it thins as it passes your eye)
-  const FIRES = 10, stars = strip(STARS.count + FIRES + 1, { aAt: 4, aLook: 4 }, starsMaterial(), [-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]);
+  const FIRES = 10, stars = strip(STARS.count + FIRES + 2, { aAt: 4, aLook: 4 }, starsMaterial(), [-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]);
   const lines = strip(STARS.count, { aFrom: 3, aTo: 4, aHow: 4 }, linesMaterial(), along);
   const way = strip(WAY, { aFrom: 3, aTo: 4, aHow: 4 }, linesMaterial([0.5, 0.16, 1], [0.85, 0.65, 1]), along.filter((_, i) => i < 6 || i >= along.length - 6));
   const built = get(specOf(road.plan), false), scale = new THREE.Vector3().setScalar(kitScale(road.plan)), light = new THREE.InstancedMesh(built.geometry, shipLight(), 1);
@@ -172,6 +182,7 @@ export function createStarwakeRoad(sim, group) {
       aLook.setXYZW(n++, look, hot, turn, bright * flash);
     }
     if (road.warm.on) { aAt.setXYZW(n, its.x, its.y, its.z, 190); aLook.setXYZW(n++, POOL, 0, 0, road.warm.shows); }
+    if (road.again.busy && road.again.on > 0) { const g = road.again; aAt.setXYZW(n, g.position.x, g.position.y, g.position.z, g.mode === 'commits' ? 26 : 19); aLook.setXYZW(n++, HALO, 0, 0, g.on * (g.mode === 'commits' ? 1.5 : 1)); }
     for (const fire of fires) {
       if (fire.age >= 1) continue;
       fire.age += dt / FIRE;
@@ -193,7 +204,7 @@ export function createStarwakeRoad(sim, group) {
         aHow.setXYZW(n++, 1, 1, 0.25, k);
       } else if (how > 0 && how < 3) {
         aFrom.setXYZ(n, star.at.x, star.at.y, star.at.z);
-        aTo.setXYZW(n, next.at.x, next.at.y, next.at.z, s.kind === 'plain' ? PLAIN.wide * 1.7 : 2.4);
+        aTo.setXYZW(n, next.at.x, next.at.y, next.at.z, s.kind === 'plain' && how > 1 ? PLAIN.wide * 1.7 : 1.8);
         aHow.setXYZW(n++, Math.min(1, how), Math.min(1, Math.max(0, how - 1)), Math.max(0, how - 2), k * 2.1);
       }
     }
