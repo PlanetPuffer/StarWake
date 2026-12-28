@@ -3561,7 +3561,7 @@ export function createSim({
     sim.flares.forEachAlive((fl) => {
       const t = fl.target, stop = fl.owner === 'enemy' && fl.from ? fireStop('enemy', firesFor(fl.from), fl.prev, fl.flight.position) : null;
       if (stop) { // it dies on a dome of your base's
-        stopAt(stop.by, fl.prev, fl.flight.position, stop.t, _v, fl.damage, 'enemy');
+        stopAt(stop.by, fl.prev, fl.flight.position, stop.t, _v, fl.damage, 'enemy', fl.from.id);
         flareOut(fl, true);
         return;
       }
@@ -9100,7 +9100,7 @@ export function createSim({
     traceAim(ship);
     _to.copy(ship.ai.aim).multiplyScalar(ship.ai.reach).add(_from);
     const stop = fireStop('enemy', firesFor(ship), _from, _to);
-    if (stop) stopAt(stop.by, _from, _to, stop.t, _to, spec.damage * sim.difficulty.damage, 'enemy');
+    if (stop) stopAt(stop.by, _from, _to, stop.t, _to, spec.damage * sim.difficulty.damage, 'enemy', ship.id);
     const hits = [];
     for (const e of foesOf('enemy', firesFor(ship))) {
       const t = segmentSphereHit(_from, _to, e.flight.position, e.radius * HIT_SCALE + SNIPE_BEAM);
@@ -11186,7 +11186,7 @@ export function createSim({
       _at.copy(b.prev).lerp(b.pos, stopT);
       if (!glances) { sim.projectiles.kill(b, _at); lands(b); }
       if (dome) {
-        stopAt(dome, b.prev, b.pos, stopT, _v, b.damage, b.owner);
+        stopAt(dome, b.prev, b.pos, stopT, _v, b.damage, b.owner, b.source);
         return;
       }
       if (shot) {
@@ -12379,7 +12379,7 @@ export function createSim({
     const foes = foesOf(owner, firesFor(shooter));
     const stop = fireStop(owner, firesFor(shooter), _from, _to);
     if (stop && stop.t < reach) {
-      stopAt(stop.by, _from, _to, stop.t, _to, damage, owner);
+      stopAt(stop.by, _from, _to, stop.t, _to, damage, owner, shooter.id);
       worn = met = null;
     } else _to.lerp(_from, 1 - reach);
     if (owner !== 'enemy' && sim.works?.includes(met)) hurtOn(met, shooter.id, sim.time);
@@ -12834,11 +12834,12 @@ export function createSim({
   }
   /**
    * The point just outside `stop` over where the segment from `a` to `b` crosses it at `t`, in `out`; a ripple there.
-   * What stopped there, `damage` of `owner`'s, strains it: a burst breaks it (see stops.js).
+   * What stopped there, `damage` of `owner`'s (gun or ship `source` of theirs), strains it: a burst breaks it (see stops.js).
    */
-  function stopAt(stop, a, b, t, out, damage, owner) {
+  function stopAt(stop, a, b, t, out, damage, owner, source = -1) {
     offSkin(stop, out.copy(a).lerp(b, t));
     stopSays(stop, 'hit', out, owner);
+    if (stop.sheet && !stop.yours && sim.baseFight) damage *= sim.baseFight.strains(stop.id, owner, source);
     if (strainStop(stop, damage)) stopSays(stop, 'breaks', out, owner);
     return out;
   }
@@ -13025,7 +13026,7 @@ export function createSim({
       }
       const met = hitsTerrain(o.prev, o.pos, _v, null, ofYourGuns(o.owner, o.side ?? null), o.owner === 'enemy', o.clearOf);
       if (td !== null && (!met || o.prev.distanceTo(_v) > td * o.prev.distanceTo(o.pos))) {
-        stopAt(stop.by, o.prev, o.pos, td, _v, o.damage, o.owner); // it goes off at the dome
+        stopAt(stop.by, o.prev, o.pos, td, _v, o.damage, o.owner, o.source); // it goes off at the dome
         if (!goesOff(o, _v)) {
           emit({ type: 'ordnanceHit', targetId: null, pos: _v.clone() });
           sim.ordnance.kill(o);
