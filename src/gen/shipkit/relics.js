@@ -4,6 +4,7 @@
 // its solid there. relicsland.js has the rocky, the ice and the lava planet's, relicscity.js the city's, relicsalien.js the alien world's.
 import { BARREL, FRAMES, LEGS, RING, TORN, WARGUNS, YOKE, ringAt } from '../relics.js';
 import { ALIEN_SHAPES } from './relicsalien.js';
+import { FOREST_SHAPES } from './relicsforest.js';
 import { CITY_SHAPES } from './relicscity.js';
 import { LAND_SHAPES } from './relicsland.js';
 
@@ -186,4 +187,5 @@ export const RELIC_SHAPES = {
   ...LAND_SHAPES,
   ...CITY_SHAPES,
   ...ALIEN_SHAPES,
+  ...FOREST_SHAPES,
 };

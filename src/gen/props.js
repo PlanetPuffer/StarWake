@@ -29,6 +29,7 @@ const WET_SMALL_DEPTH = 5;   // …and a small one (a reef head) at most this mu
 const CANDIDATES = 8;        // a chunk proposes a formation at the best-suited of this many spots in it, for any of its groups…
 const SUIT_MIN = 0.25;       // …if that suits it at least this well (see groupSuit)
 const OUTRANK = 0.25;        // a proposal's priority is its suit plus up to this much chance
+const BARE_OF = { forest: 0.5 }; // this share of a wood's chunks propose none: its hills are rock enough
 const RUBBLE = [6, 14];      // small props at a formation's foot…
 const RUBBLE_TRIES = 160;    // …from this many tries, round the foot of a piece…
 const RUBBLE_OUT = 3;        // …out to this many times its size, and within this of the anchor
@@ -53,6 +54,7 @@ export const PROP_KINDS = Object.freeze({
   desert: [kind('shrub', 'shrub', [1, 2.5]), kind('stone', 'lump', [1, 2.5])],
   lava: [kind('spike', 'cone', [0.8, 2.5]), kind('vent', 'cone', [2, 3.5])],
   ocean: [kind('reef head', 'lump', [1.5, 3.5], { wet: true }), kind('scrub', 'shrub', [1, 2.2]), kind('rock', 'lump', [1, 2.5])],
+  forest: [kind('boulder', 'lump', [1.5, 3.5], { ring: 6 }), kind('fern', 'shrub', [1, 2.2], { ring: 6 })],
   alien: [kind('blister', 'lump', [1.2, 3]), kind('frond', 'shrub', [1, 2.6]), kind('tendril', 'cone', [0.7, 2])],
 });
 
@@ -96,20 +98,22 @@ export function createProps(terrain, seed, clearings, rails) {
 
   /**
    * The lowest and highest ground under `feet` ([[x, z, r]]), each sampled at its centre, on RINGS rings and on one
-   * `edge` times its radius out, as far as its drawn shape reaches, `points` round each ring: [low, high].
+   * `edge` times its radius out, as far as its drawn shape reaches, `points` round each ring: [low, high], or null as soon
+   * as they are more than `most` apart.
    */
-  const relief = (feet, edge, points = RING) => {
+  const relief = (feet, edge, most, points = RING) => {
     let low = Infinity, high = -Infinity;
     for (const [x, z, r] of feet) {
       const h0 = terrain.heightAt(x, z);
       low = Math.min(low, h0);
       high = Math.max(high, h0);
-      for (const ring of [...RINGS, edge]) {
+      for (const ring of [edge, ...RINGS]) { // (the widest first: it soonest shows what will not do)
         for (let k = 0; k < points; k++) {
           const a = (k / points) * Math.PI * 2, h = terrain.heightAt(x + Math.cos(a) * r * ring, z + Math.sin(a) * r * ring);
           low = Math.min(low, h);
           high = Math.max(high, h);
         }
+        if (high - low > most) return null;
       }
     }
     return [low, high];
@@ -125,18 +129,18 @@ export function createProps(terrain, seed, clearings, rails) {
   /** A small prop of kind `k` at (x, z), or null where it cannot stand. */
   function small(k, x, z, s, yaw) {
     if (!footing(k.wet, false, x, z) || (!k.wet && normalUp(terrain, x, z) < k.minUp) || cleared(x, z, s, true)) return null;
-    const [low, high] = relief([[x, z, s]], 1 + SMALL_JITTER, k.ring);
-    if (high - low > RELIEF * s) return null;
-    return { kind: k.name, shape: k.shape, big: false, wet: k.wet, x, y: low - SINK * s, z, size: s, height: Math.min(7.5, s * SMALL_HEIGHT[k.shape]), yaw, spheres: [] };
+    const ground = relief([[x, z, s]], 1 + SMALL_JITTER, RELIEF * s, k.ring);
+    if (!ground) return null;
+    return { kind: k.name, shape: k.shape, big: false, wet: k.wet, x, y: ground[0] - SINK * s, z, size: s, height: Math.min(7.5, s * SMALL_HEIGHT[k.shape]), yaw, spheres: [] };
   }
 
   /** A formation's piece standing on the ground (its `y` and spheres set), or null where it cannot. */
   function place(p) {
     if (!footing(p.wet, true, p.x, p.z) || (!p.wet && normalUp(terrain, p.x, p.z) < p.minUp)) return null;
     if (cleared(p.x, p.z, reachOf(p))) return null;
-    const [low, high] = relief(feetOf(p), 1 + ROUGH);
-    if (high - low > RELIEF * p.size) return null;
-    const y = low - SINK * p.size;
+    const ground = relief(feetOf(p), 1 + ROUGH, RELIEF * p.size);
+    if (!ground) return null;
+    const y = ground[0] - SINK * p.size;
     if (p.wet && level - y > WET_BIG_SUNK * p.height) return null;
     const placed = { ...p, big: true, y };
     placed.spheres = spheresOf(placed);
@@ -164,6 +168,7 @@ export function createProps(terrain, seed, clearings, rails) {
     const key = `${i},${j}`;
     if (proposals.has(key)) return proposals.get(key);
     const rng = createRng(seed).fork(`formation ${i} ${j}`);
+    if (BARE_OF[biome] && rng.chance(BARE_OF[biome])) { proposals.set(key, null); return null; }
     const arch = arches.has(key);
     const groups = arch ? ['great arch'] : rng.chance(0.5) ? FORMATIONS[biome] : [...FORMATIONS[biome]].reverse();
     let best = null;

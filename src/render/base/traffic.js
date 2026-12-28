@@ -1,9 +1,10 @@
 // What flies and drives about Cairn at peace, and why (the timetable, timetable.js, says when). Each craft has one errand and keeps to it, between
 // things that stand there: freight from space to the lift, ammunition from the lift to the guns, parts to the ships, people between the houses and
-// the tower and from space to it, a pair on patrol from the strip. What is not bought, or is broken, is nobody's errand.
+// the tower and from space to it, a pair on patrol from the strip, and trade by the port. What is not bought, or is broken, is nobody's errand.
 import { CARTWAYS, DOME_REACH, FILL, LEVEL, LOTS, LOT_HALF, PADS, PLATES, SPOTS, STRIP, STRIP_DECK, TOWN_FOOT, grownBy, offWay, plateSize, topAt } from '../../gen/baseplan.js';
+import { PORT_YAW, portAt, portPlan } from '../../gen/baseport.js';
 import { BRIDGE, berthBy, stackBy } from './cliff.js';
-import { BED, ammunition, cart, cutter, freight, freighter, hauler, pad, parts, party, shuttle, skiff } from './craft.js';
+import { BED, ammunition, bulker, cart, cutter, freight, freighter, hauler, pad, parts, party, shuttle, skiff, trader } from './craft.js';
 import { BEAT, ROUND, ROWS, lay, load, people, placed, wayFrom } from './timetable.js';
 import { TAU } from './soup.js';
 const DEG = Math.PI / 180, AWAY = 1850; // how far off, in cloud and haze, a craft is gone from sight
@@ -16,8 +17,9 @@ export function level(top, [x, z], r, rough = 0.9) {
     if (Math.hypot(a, b) > r) continue;
     const y = Math.max(top(x + a, z + b), topAt(x + a, z + b));
     low = Math.min(low, y); high = Math.max(high, y);
+    if (high - low >= rough) return null;
   }
-  return high - low < rough ? high : null;
+  return high;
 }
 /** Whether (x, z) lies `by` off the carts' ways. */
 export const offWays = ([x, z], by) => CARTWAYS.every((way) => offWay(way, x, z) > by);
@@ -66,7 +68,7 @@ export const landings = (state, top) => Object.values(towerPads(state, top)).fla
 
 // ---------- the errands ----------
 const GUNS = { flak: 'flak gun', fieldgun: 'field gun', popup: 'pop-up gun', pointdef: 'missile stopper', smokegun: 'smoke gun', mortar: 'mortar', rocketcarrier: 'rocket carrier', battery: 'battery', flakbattery: 'flak battery' };
-const WORKS = { homes: 'the Homes', workshop: 'the Workshop', hangar: 'the Hangar', builders: "the Builders' yard" };
+const WORKS = { homes: 'the Homes', workshop: 'the Workshop', hangar: 'the Hangar', builders: "the Builders' yard", power: 'the Power station', medical: 'the Medical bay', gunnery: 'the Gunnery school', radar: 'the Radar station', beacon: 'the Beacon' };
 /**
  * A place outside the town that an errand may begin or end at. `space(deg)`: the way in, over the drop, on that bearing. An outpost's strip is to be one
  * more, { name, by, at, yaw, run, landed } as `runway` here: an errand that names it flies there, and nothing else need know.
@@ -96,6 +98,8 @@ function plateHigh([x, z], r) {
 // Each kind of craft: how fast it goes, how steeply it climbs, the room it takes, how high over the plateau it goes, how much of the round it spends on its way.
 const FREIGHTER = { what: 'freighter', fast: 27, slope: 0.28, room: 26, size: 1.9, soft: 8, high: 105, aloft: 0.75 }, HAULER = { what: 'hauler', fast: 21, slope: 1.1, room: 14, size: 1.2, soft: 6, high: 58, aloft: 0.6 };
 const SHUTTLE = { fast: 19, slope: 0.8, room: 7, size: 1.6, soft: 5, high: 48, aloft: 0.6 }, SKIFF = { fast: 38, slope: 0.42, room: 10, size: 1.9, soft: 7, high: 100, aloft: 0.75 };
+/** Who calls at the port, by its berth: `out`: how far it goes straight before it climbs or turns away, `back`: how far of that it backs. */
+const PORT_CRAFT = { skiff: { ...SKIFF, high: 40, aloft: 0.5, out: 45, back: 24 }, trader: { fast: 32, slope: 0.35, room: 17, size: 1, soft: 8, high: 60, aloft: 0.5, out: 60, back: 34 }, bulker: { fast: 20, slope: 0.16, room: 45, size: 1, soft: 14, high: 20, aloft: 0.4, out: 160, back: 110 } };
 /**
  * Who flies over `state`, what for, and between what: { what, errand, from: the key it should begin at, round: its stops in turn, each { name, by: the id of what it is
  * there for ('tower', 'lift', 'strip' too), at, … }, or `gone`; `carry`: with its load on from there }. None goes to what does not stand.
@@ -118,13 +122,33 @@ export function errands(state, top) {
     if (at) out.push({ ...SHUTTLE, what: `shuttle ${i % 3}`, from: 90 + i * 210, errand: `people between ${home.name} and the tower`, load: 'people', round: [{ ...carry(home), ...by(home.at, CENTRES[home.by]), wait: 9 }, { ...tower(at), ...by(at, [0, 0]), wait: 5 }] });
   }
   for (const [i, [deg, back]] of [[112, 84], [152, 97], [66, 124]].entries()) if (pads.skiff[i]) out.push({ ...SKIFF, what: `skiff ${i}`, from: 170 + i * 330, errand: 'visitors from space to the tower', load: 'people', round: [{ ...tower(pads.skiff[i]), ...by(pads.skiff[i], [0, 0]), wait: 6 }, { ...carry(space(back)), leaves: space(deg) }] });
+  return [...out, ...called(state, there)];
+}
+/**
+ * Who calls at the port, each at a berth of its own as long as that stands: ships from space, and from level III, off its piers, small haulers that take what they brought to the
+ * buildings nobody else flies to. In a bay a ship comes straight in from over the drop, and backs out before it turns; on a pier it comes down from over its pad.
+ */
+function called({ port }, there) {
+  if (!port) return [];
+  const { berths } = portPlan(port.level, port.broken), inTown = ['medical', 'gunnery', 'power', 'beacon', 'radar'].map(there.works).filter(Boolean), out = [];
+  let small = 0;
+  berths.forEach(({ kind, at, yaw, mouth }, i) => {
+    const place = { name: 'the port', by: 'port', at: portAt(at), yaw: PORT_YAW + yaw }, fly = PORT_CRAFT[kind], [near, far] = i % 2 ? [54 + 5 * (i % 5), 122 + 6 * (i % 4)] : [148 - 5 * (i % 5), 76 - 5 * (i % 4)];
+    const stop = !mouth ? place : { ...place, yaw: PORT_YAW, run: fly.out, landed: fly.out, backs: fly.back, leaves: { ...place, run: fly.out, landed: fly.out } };
+    const to = kind === 'skiff' && !mouth && small++ % 2 === 0 ? inTown[(small - 1) / 2] : null, from = 60 + i * 131;
+    if (to) out.push({ ...HAULER, from, errand: `goods from the port to ${to.name}`, load: 'parts', round: [{ ...to, wait: 4 }, { ...place, carry: true, wait: 6 }] });
+    else out.push({ ...fly, what: kind === 'bulker' ? kind : `${kind} ${i % 3}`, from, errand: 'goods from space to the port', round: [{ ...stop, wait: 9 }, { ...space(near, 260 + 20 * (i % 4)), leaves: space(far, 280) }] });
+  });
   return out;
 }
-const WIDE = 456, CELL = 6, SIDE = (2 * WIDE) / CELL; // what the base stands on, and the squares it is looked at in
-/** The highest thing in each square of the base: a mast between two looks at `top` would be missed. */
-function talls(top) {
+const WIDE = 624, CELL = 6, SIDE = (2 * WIDE) / CELL; // what the base stands on, its port over the drop too, and the squares it is looked at in
+/** The highest thing in each square of the base: a mast between two looks at `top` would be missed. In steps: a million looks. */
+function* talls(top) {
   const map = new Float32Array(SIDE * SIDE).fill(-Infinity);
-  for (let i = 0; i < SIDE * 5; i++) for (let j = 0; j < SIDE * 5; j++) { const k = Math.floor(i / 5) * SIDE + Math.floor(j / 5), y = top((j + 0.5) * (CELL / 5) - WIDE, (i + 0.5) * (CELL / 5) - WIDE); if (y > map[k]) map[k] = y; }
+  for (let i = 0; i < SIDE * 5; i++) {
+    if (i % 40 === 39) yield null;
+    for (let j = 0; j < SIDE * 5; j++) { const k = Math.floor(i / 5) * SIDE + Math.floor(j / 5), y = top((j + 0.5) * (CELL / 5) - WIDE, (i + 0.5) * (CELL / 5) - WIDE); if (y > map[k]) map[k] = y; }
+  }
   return map;
 }
 /** Whether (x, z) is over the part of the strip where your ship runs, or your way in to it. */
@@ -138,7 +162,7 @@ function shortWay(keys) {
 function* flown(state, top) {
   const list = errands(state, top), domes = domesOf(state);
   yield null;
-  const tall = talls(top), square = (v) => Math.min(SIDE - 1, Math.max(0, Math.floor((v + WIDE) / CELL)));
+  const tall = yield* talls(top), square = (v) => Math.min(SIDE - 1, Math.max(0, Math.floor((v + WIDE) / CELL)));
   const over = (wide) => (x, z) => {
     if (Math.hypot(x, z) > 800) return 290; // the tops beyond, and what grows on them
     let y = topAt(x, z) + 24;
@@ -156,7 +180,8 @@ function* flown(state, top) {
       const flies = () => { const via = ways.next().value; return via && wayFrom(from, to, { ...f, high: LEVEL + f.high * (1 + 0.16 * turn), via, over: least, ...round }); };
       let keys = flies();
       while (keys.some(({ at: [x, , z] }) => overRun(x, z)) || (!f.via && !shortWay(keys))) { const other = flies(); if (!other) break; keys = other; }
-      return { keys, wait: from.gone ? 1 : from.wait ?? 3, brief: from.brief, gone: from.gone, carry: from.carry };
+      const { backs } = from, clear = backs && keys.findIndex(({ at }) => Math.hypot(at[0] - p[0], at[2] - p[2]) > backs);
+      return { keys, backs: clear, wait: from.gone ? 1 : from.wait ?? 3, brief: from.brief, gone: from.gone, carry: from.carry };
     }));
     yield { ...f, rounds, times: Math.max(1, Math.min(14, Math.round((f.aloft * ROUND) / rounds[0].reduce((n, { keys }) => n + keys.length, 0)))) };
   }
@@ -216,12 +241,13 @@ export function* timetable(state, top) {
   }
   return sky;
 }
-const DRAWN = { freighter: () => freighter, hauler: () => hauler, cutter: () => cutter, skiff, shuttle, cart }, LOADS = { freight, ammunition, parts };
+const DRAWN = { trader, bulker: () => bulker, freighter: () => freighter, hauler: () => hauler, cutter: () => cutter, skiff, shuttle, cart }, LOADS = { freight, ammunition, parts };
 const STOWED = 7; // how far down what is set down goes, under the plate
-/** Puts what `sky` has into the crowd `m` (movers.js), with what it carries and the plates it lands on. */
-export function traffic(m, sky) {
+/** Puts what `sky` has into the crowd `m` (movers.js), with what it carries and the plates it lands on; in steps. */
+export function* traffic(m, sky) {
   const add = (what, draw, craft) => { m.shape(what, draw); m.add(what, placed(craft), { period: ROUND * BEAT, rows: ROWS, size: craft.size }); }, laid = new Set();
   for (const craft of sky) {
+    yield;
     const [kind, k] = craft.what.split(' ');
     add(craft.what, DRAWN[kind](Number(k)), craft);
     if (craft.load === 'people') { m.shape('people', party); m.add('people', placed({ ...craft, keys: people(craft) }), { period: ROUND * BEAT, rows: ROWS, step: 8, size: 1.2 }); }

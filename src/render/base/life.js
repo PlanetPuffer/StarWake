@@ -11,6 +11,7 @@ import { flock, glowSkin, glowsOf } from './air.js';
 import { CARS, water } from './cliff.js';
 import { COATS, cart, fireCart, gear, hand, liftCar, plane, stores, tug } from './craft.js';
 import { createMovers, ease, movingSkin, road, round } from './movers.js';
+import { portMoves } from './port.js';
 import { TAU } from './soup.js';
 import { level, offWays, timetable, traffic } from './traffic.js';
 
@@ -66,12 +67,14 @@ export function* gathering(state, top) {
   const m = createMovers();
   m.shape('lift car', liftCar);
   CARS.forEach((way) => m.add('lift car', way, { period: 187 }));
-  traffic(m, yield* timetable(state, top)); yield;
+  yield* traffic(m, yield* timetable(state, top)); yield;
+  if (state.port) { portMoves(m, state.port); yield; }
   crew(m, state); yield;
   mending(m, state, top); yield;
   return m;
 }
 
+const LAY_FOR = 2; // ms of a frame drawn that go to laying what is owed
 /** The life of the base: `noise` its noise's picture. `object` goes into its scene. */
 export function createLife(noise) {
   const object = new THREE.Group(), at = (value) => ({ value });
@@ -79,32 +82,33 @@ export function createLife(noise) {
   const falls = water(noise, light), birds = flock(FLOCKS, BIRDS, light), skin = movingSkin(noise, { uTime: light.uTime, uWays: light.uWays });
   const moving = Object.assign(new THREE.Mesh(new THREE.BufferGeometry(), skin), { name: 'movers', frustumCulled: false, receiveShadow: true });
   const glow = Object.assign(new THREE.Points(new THREE.BufferGeometry(), glowSkin(light)), { name: 'glows', frustumCulled: false, renderOrder: 9 });
-  let key = null, still = true, owed = null; // owed: what is to be made since the base last changed, on Low till it is High again
+  let key = null, still = true, owed = null; // owed: the steps of what is to be laid since the base last changed, on Low left till it is High again
+  const step = () => { if (owed.next().done) owed = null; };
   object.add(moving, falls, birds, glow);
   object.visible = false;
   return {
     object,
-    /** As the base stands now: `lamps` those that stand on it, `top` as in gathering. In steps. In a fight all of it is under cover; on Low none of it is made. */
-    *showing(state, lamps, top, quality) {
+    /** As the base stands now: `lamps` those that stand on it, `top` as in gathering. What was laid moves on till `laying` or the frames drawn have laid the new. In a fight all of it is under cover. */
+    show(state, lamps, top) {
       still = Boolean(state.fight);
-      const now = JSON.stringify([state.spots, state.lots, state.walls, state.tower, state.ships, grownBy(state)]);
+      const now = JSON.stringify([state.spots, state.lots, state.walls, state.tower, state.ships, state.port, grownBy(state)]);
       if (still || now === key) return;
       key = now;
-      const make = function* () {
+      owed = (function* () {
         const m = yield* gathering(state, top), { geometry, ways: picture } = yield* m.finishing();
         light.uWays.value?.dispose();
         light.uWays.value = picture;
         const all = [...lamps.map((l) => [...l, -1]), ...m.list.flatMap(({ name, row }) => m.shapes.get(name).lamps.map((l) => [...l, row]))];
         for (const [o, g] of [[moving, geometry], [glow, glowsOf(all)]]) { o.geometry.dispose(); o.geometry = g; }
-      };
-      owed = quality === 'low' ? make : null;
-      if (!owed) yield* make();
+      })();
     },
+    /** What is owed, laid, in steps; on Low, and in a fight, none of it. */
+    *laying(quality) { while (owed && !still && quality !== 'low') { step(); yield; } },
     /** Each frame drawn: `lamps` 0 by day to 1 by night, `fog` the scene's, `tall` the picture's height in pixels. */
     update(time, { position }, quality, lamps, fog, tall) {
       object.visible = !still && quality !== 'low';
       if (!object.visible) return;
-      if (owed) { inOneGo(owed()); owed = null; }
+      for (const until = performance.now() + LAY_FOR; owed && performance.now() < until;) step();
       const { uTime, uShip, uWas } = light, gone = Math.min(0.1, Math.max(0, time - uTime.value));
       uTime.value = time; light.uDusk.value = lamps; light.uTall.value = tall;
       light.uFogTone.value.copy(fog.color); light.uHaze.value.set(fog.near, fog.far);

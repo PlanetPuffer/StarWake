@@ -92,6 +92,7 @@ export const RELIEF = Object.freeze({
   lava: wild({ shade: null, soft: 1.1, rock: 1.6, line: 0.2, tint: [2.0, 1.6, 1.45], level: 0.84, cover: { color: [0.062, 0.035, 0.029], share: 0.4, strength: 0.8 }, fill: 0.36, shine: [0.03, 0.09, 0.1] }),
   ocean: wild({ soft: 0.8, rock: 1.5, line: 0.2, tint: [1.7, 1.6, 1.45], cover: { color: [0.09, 0.17, 0.035], share: 0.5, strength: 0.75 }, fill: 0.32, beds: [12, 0.35] }),
   alien: wild({ shade: null, soft: 1.1, rock: 1.2, line: 0.3, tint: [1.95, 1.5, 2.25], level: 0.86, cover: { color: [0.088, 0.028, 0.14], share: 0.4, strength: 0.7 }, cracks: { color: [0.02, 0.01, 0.03], strength: 0.5 }, fill: 0.52, shine: [0.02, 0.07, 0.035] }),
+  forest: wild({ shade: [0.3, 1.05, 0.24], soft: 0.8, rock: 1.5, line: 0.27, tint: [1.9, 1.85, 1.75], level: 0.85, cover: { color: [0.13, 0.19, 0.04], share: 0.5, strength: 0.7, grows: true }, fill: 0.42, beds: [17, 0.34] }),
   city: null, base: null,
 });
 

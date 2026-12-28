@@ -359,6 +359,23 @@ All eighteen: your nine main guns and nine secondaries. **Both swap every 15 s,*
 - **To measure:** cloak, blink and flares together save it at most a fifth of what a good pilot would do to it; every one can be baited by the good pilot of the harness; no more than some eight answers a minute, all told.
 - **The cloak is the Ghost's trick too.** Told apart: the Ghost goes dark and leaves nothing, this one leaves a gold line to its tail. The sky does not go dark.
 
+### Its boost
+
+*(Owner, 28 December 2026)* "Another thing I want for starwake to have: a boost ability. So it can boost when required (intelligently)."
+
+The same drive as yours, 207 a second, with a store of its own that empties in some 4 s. It fills at a sixth of the pace yours would, some 30 s from empty. **It never boosts merely because the store is full:** only for one of these, the first that holds:
+
+| Reason | What it does | What you can do with that |
+|---|---|---|
+| A mortar's ring round it, a mine near, your lance's light on it | Straight out of it | Make it spend: a shell it must leave costs it, whether it hits or not |
+| You sit on its tail and hit | Breaks hard to one side, away | Do not follow the turn: wait for its end, it flies wide |
+| You run, or hang past 350 off | Comes after you, to 200 | It comes straight: turn, and it is before your guns |
+| It has gone past you | Out and round, behind you | Turn as it passes; brake, and it comes out in front |
+| It must be before you: to change its guns, and in time for the dash | To its place | You know where it is going |
+
+- **It keeps a third back** for the first two, the ways out; the other three stop there. Five seconds at the least between two that are not a way out.
+- **Spent, it flies without until half is back,** some 15 s, whatever comes. Its engines go dim, a sound says it, and the status line says so. That is your chance.
+
 ### Its words
 
 It believes it is bringing you in. No taunt, no name, five lines in all, in the comms (but for Communion's three, which many voices say): as it comes out of the Gate, **"Hold still."**; at the first needle and thread, **"It is only a wound."**; as the jump opens, **"Nobody stays outside."**; where the road ends, **"It is dark here. Stay close."**;
@@ -649,3 +666,21 @@ their own (`gatebody.js` `husk`, `throwArc`, `breakOpen`). Tests `gatebroken`, w
 - *Whole again:* sign 4.8 s, shut at 6.1, bursts at 7.4. It goes along with whoever flies on, in its plane too: before, the quickest ships outran the burst, a way out nobody was shown. Each ship it threw leaves a gap in the circle, the ring and the burst.
   At its last quarter its hull stays shut till this is over, once.
 - *Its end:* small blasts round its rim, and no fireball of a boss's over it, which hid it as it opened. It stands (`sim.gateWreck`), and `{ type: 'greatgate', what: 'open' }` says when: the duel will begin from it.
+
+### The duel, step 1, first half: in open dark
+
+Reached only by Tab+PgDn, the film and the measuring tool; nothing of it is in any run. `src/sim/starwakefight.js` its mind, `starwakeguns.js` its guns, `starwakeboost.js` its boost, `starwakeanswers.js` its answers.
+**In:** its flight, wake, eighteen guns by turns, boost, and the cloak, blink and flares. **Not in, the next PR:** the ghost, the dash, the last pass, the ending, the other answers; until then it stops with its engines out, and a gate opens.
+
+**Rulings.**
+- *Your own weapon code.* Its guns are `createPrimary` and `createSecondary` at level 3, fired by the world's `fireKit` and `fireSecondary`; only harm, pace and warning are its own. Harm is of 100, a stock hull, whatever the sector. Four things those functions could not do for an enemy were added there: two seekers at once, a mortar that is there in 1.6 s with its ring, a lance along the line it has shown, spores that eat at you.
+- *Its hull* is 5,600, a first value, and it hardens under heavy fire as a boss does. It has no shield.
+- *The blink* goes 85 aside from where it is, not to your flank: out there it cost a pilot 6 s to find it again, and the blink alone saved it a third.
+- *Countdowns,* to keep the three under a fifth together: cloak 40 s (not 25), blink 24 (not 16), flares 20 (not 14). The cloak lasts 3.5 s and comes at 4% of its hull in 3 s: at 6% it hardly ever came. Not before its hull is at 75%, as "At first, little" has it.
+- *Its wake* is drawn at about half the light of yours, since you fly through it.
+- *A change of guns* waits for it to be before you, 3 s at the most, then happens where it is.
+- *Its EMP* silences both your guns for 2 s, and the status line says so. *Unseen* (cloaked, in smoke, in a storm), you are looked for where it last saw you. *Won,* its wake burns no more and its shots are gone.
+
+**Measured** (30 fights a hand, a Wayfarer with pulse and seeker, level 3 of 5; `tests/tools/starwakefight.mjs`), for the owner to judge, with no target set: a weak hand wins 1, an average one 9, a good one 16. A win takes some 3 minutes, a loss comes after some 80 to 90 s. Flying straight or hanging far off wins none.
+It boosts some 6 times a minute: off your tail 2.5, to be before you 1.5, after you 1.4, round behind you 0.5; its store is spent 9% of the time. Its answers save it 15%.
+With a good hand every ship wins 4 to 8 of 10. By main gun it is 6 to 8 of 10 for pulse, needles and acid, 3 for the scatter gun, 1 or 2 for the rail, arc, beam and mass driver, and none for the ricochet: ten fights each, so rough, and taken before the last fixes. Open, for when the ending is in.

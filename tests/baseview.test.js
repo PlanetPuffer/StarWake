@@ -1,5 +1,6 @@
 // Your base drawn from a state (src/render/base.js, src/render/base/): any mix of what may stand there, only what changed
 // drawn again, and the land kept from one view of the hangar to the next.
+import { onPier, portAt, portPlan } from '../src/gen/baseport.js';
 import { berthOf } from '../src/gen/baseberths.js';
 import { berthsIn, createParked } from '../src/render/base/parked.js';
 import { test } from 'node:test';
@@ -141,7 +142,7 @@ test('a purchase stood in steps and overtaken by the next, or by a run, is whole
     const base = inOneGo(buildBase(stubGfx().gfx, createDayClock()));
     base.show(FREE_START);
     const steps = base.showing(walled);
-    steps.next(); // its old section of wall is gone and the new not yet there
+    steps.next(); // its new section of wall is not yet there
     finish(base);
     assert.equal(meshes(base), fresh(more));
     assert.ok(steps.next().done, 'the steps overtaken have nothing left to do');
@@ -153,6 +154,35 @@ test('a purchase stood in steps and overtaken by the next, or by a run, is whole
     overtake(base);
     assert.equal(base.state, walled);
   }
+});
+
+test('the port is solid to a take-off down to its lowest floor and pier, and open in its bays and beside them', () => {
+  const base = inOneGo(buildBase(stubGfx().gfx, createDayClock())), up = (p, by) => { const [x, y, z] = portAt(p); return [x, y + by, z]; };
+  for (const level of [1, 4, 5]) {
+    base.show({ ...FREE_START, port: { level } });
+    const { clear } = inOneGo(base.solids()), { bays, piers } = portPlan(level);
+    for (const b of bays) {
+      const floor = [(b.x0 + b.x1) / 2, b.y0 + 2.4, b.Z], what = `level ${level}, ${b.kind} bay at ${floor.map(Math.round)}`;
+      assert.ok(!clear(...up(floor, 1)), `${what}: through its floor`);
+      assert.ok(clear(...up(floor, (b.y1 - b.y0) * 0.4)), `${what}: shut`);
+    }
+    for (const q of piers) for (const t of [0.3, 0.6, 0.9]) assert.ok(!clear(...up(onPier(q, t), 0)), `level ${level}: through a pier at ${t}`);
+    assert.ok(clear(...up([0, -60, 330], 0)), 'out over the drop');
+  }
+  base.show(FREE_START);
+  assert.ok(inOneGo(base.solids()).clear(...up([0, -60, 60], 0)), 'nothing there without it');
+});
+
+test('what is drawn anew is there all the while, the old till the new is whole', () => {
+  const base = inOneGo(buildBase(stubGfx().gfx, createDayClock())), port = { level: 5 }, state = { ...FREE_START, port }, at = new THREE.Box3(), size = new THREE.Vector3();
+  /** How many meshes reach out over the drop where the port is. */
+  const there = () => base.object.children.filter((o) => { if (!o.isMesh || !o.castShadow) return false; at.setFromObject(o).getSize(size); return at.max.z > 400 && size.y > 30 && size.x < 500 && size.z < 500; }).length;
+  base.show(FREE_START);
+  const bare = there();
+  base.show(state);
+  const whole = there();
+  assert.ok(whole > bare);
+  for (const _ of base.showing({ ...state, port: { ...port, broken: true } })) assert.equal(there(), whole);
 });
 
 test('Low or High chosen in a flight over the base hides nothing that is solid, nor shows what is not', () => {
