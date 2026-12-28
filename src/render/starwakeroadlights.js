@@ -47,7 +47,7 @@ const rentMaterial = (uBend, u) => new THREE.ShaderMaterial({
   ...additive, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uBend, ...u },
   vertexShader: `${BENT} uniform vec2 uRent; varying vec2 vAt; void main() { float a = position.x * ${(1.5 * RENT.round).toFixed(3)}, z = uRent.y + position.y * ${(1.1 * RENT.long).toFixed(1)}; vAt = vec2(a, z); gl_Position = projectionMatrix * modelViewMatrix * vec4(bent(vec3(cos(uRent.x + a), sin(uRent.x + a), 0.0) * ${(JUMP.radius - 3).toFixed(1)} + vec3(0.0, 0.0, z)), 1.0); }`,
   fragmentShader: `${TORN} uniform vec3 uTint; uniform float uHot; varying vec2 vAt;
-void main() { float e = torn(vAt.x, vAt.y), within = smoothstep(0.0, 0.03, e), rim = exp(-abs(e) * 38.0) * step(0.02, uOpen), shreds = exp(-max(-e, 0.0) * 5.0) * pow(rag(vAt.y * 0.21 + step(0.0, vAt.x) * 9.0), 3.0) * (1.0 - within);
+void main() { float e = torn(vAt.x, vAt.y), within = smoothstep(0.0, 0.03, e), rim = exp(-abs(e) * 38.0) * step(0.02, uOpen), strand = rag(vAt.y * 0.21 + step(0.0, vAt.x) * 9.0), shreds = exp(-max(-e, 0.0) * 5.0) * strand * strand * strand * (1.0 - within);
   gl_FragColor = vec4((vec3(0.75, 0.9, 1.0) * (1.5 * rim + 0.7 * shreds) + uTint * within * (0.03 + 0.05 * uHot + 0.06 * rag(vAt.y * 0.05) * rag(vAt.x * 6.0 + vAt.y * 0.03))) * uOpen, within * 0.97); }`,
 });
 /** A boss outside, in light, seen only through its rent, wherever you are: each pixel asks where the eye's line to it goes through the wall. */

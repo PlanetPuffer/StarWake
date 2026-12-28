@@ -8,7 +8,7 @@ import { forwardOf } from './flight.js';
 
 /**
  * It lasts from the wreck to `to` of its hull. `radius`: the tunnel's. The road runs at `flows` a second for who flies at half throttle; none and full are `shifts` less and more, whatever the ship and wherever its nose points, taken up at `eases` a second a second;
- * a boost shifts `boosts` times that; thrown past the stretch's front (a blink), you are brought back at up to `returns` a second. The Starwake keeps within `far` ahead of that. You keep within `ahead` and `back` of the stretch's middle, slowed over the last `soft`; behind `back` is the dark, which costs `dark` of a stock hull a second, and no one falls further than `deep` into it. Its spores are blown back along the road at `blows` a second: a cloud there would be all you see.
+ * a boost shifts `boosts` times that; thrown past the stretch's front (a blink), you are brought back at up to `returns` a second. The Starwake keeps within `far` of its two ends. You keep within `ahead` and `back` of the stretch's middle, slowed over the last `soft`; behind `back` is the dark, which costs `dark` of a stock hull a second, and no one falls further than `deep` into it. Its spores are blown back along the road at `blows` a second: a cloud there would be all you see.
  */
 export const JUMP = Object.freeze({ to: 0.5, radius: 150, flows: 535, shifts: 85, eases: 30, boosts: 1.5, returns: 220, far: 340, ahead: 300, back: 300, soft: 40, dark: 0.05, deep: 20, blows: 150 });
 /** The wall: from `soft` before it on it turns your nose along it, at `turns` radians a second; touching it costs `harm`, once in `rest` s, and it gives you back `gives` a second. The Starwake keeps `keeps` from the middle. */
@@ -80,7 +80,7 @@ export function createJump(you, rng, io) {
         const out = v.dot(_n);
         if (out > 0) v.addScaledVector(_n, -out);
       }
-      const past = z - Math.max(-JUMP.back, Math.min(JUMP.ahead + JUMP.far, z));
+      const past = z - Math.max(-JUMP.back - JUMP.far, Math.min(JUMP.ahead + JUMP.far, z));
       if (past !== 0) p.addScaledVector(way, -past);
     },
     /** Off the wall for who flies at `p` with speed `v`, added to `out`. */

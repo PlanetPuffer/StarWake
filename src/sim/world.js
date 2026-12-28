@@ -11694,6 +11694,7 @@ export function createSim({
     const moves = (by) => {
       for (const ship of [player, foe, ...sim.wing]) ship.flight.position.add(by);
       sim.lastSeen.add(by);
+      player.ability?.anchor?.add(by); // (where a siege lock holds you)
       for (const pool of [sim.projectiles, sim.ordnance]) pool.forEachActive((b) => { b.pos.add(by); b.prev.add(by); });
       emit({ type: 'starwakeHome', by });
     };

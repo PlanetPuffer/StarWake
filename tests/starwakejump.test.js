@@ -350,3 +350,33 @@ test('whoever flies straight on in it is never answered with a mortar strike: th
   assert.ok(Object.keys(at.star.answers.used).length > 0, 'it answers');
   assert.ok(!at.star.answers.used.mortarstrike);
 });
+
+test('facing back down the road, it dashes at you from there; flown across it, it does not fall silent to look for a place it cannot have', () => {
+  const back = inside({ throttle: 0.25 }), level = back.jump.way.clone().negate().addScaledVector(back.jump.up, 0.02).normalize();
+  run(back, 7, () => ({ aimDir: level }));
+  assert.ok(along(back) < -100, along(back).toFixed(0));
+  back.you.flight.throttle = 0.5;
+  Object.assign(back.jump, { station: 1, stationT: 0 }); // (it comes from where you look, so it is behind you on the road)
+  back.star.great.nextAt = 0;
+  assert.ok(run(back, 12, () => ({ aimDir: level })).some((e) => e.type === 'starwakeDash'), 'from behind');
+  const over = inside();
+  let sets = 0;
+  over.sim.invincible = true;
+  over.star.great.nextAt = 3;
+  run(over, 30, () => { sets += Number(over.star.great.mode === 'sets') * DT; return { aimDir: over.jump.side.clone().multiplyScalar(Math.sin(over.jump.t * 1.2) < 0 ? -1 : 1) }; }, true);
+  assert.ok(sets < 1.5, `${sets.toFixed(1)} s of 30 on its way to one`);
+});
+
+test('a siege lock held as you are taken in holds you there, not where it was dropped', () => {
+  const sim = starwakeSim({ dark: false, answers: [], side: 'hegemony', ability: 'siegelock' }), { foe } = sim.starwake;
+  sim.invincible = true;
+  const go = (seconds, c = {}) => { for (let t = 0; t < seconds; t += DT) { sim.step(DT, controls(sim, c)); sim.drainEvents(); } };
+  go(6);
+  foe.dmg.hull = (WRECK.to - 0.01) * foe.dmg.hullMax;
+  for (let t = 0; t < 8 && !(sim.starwake.wreck?.leaving > TEAR.draws - 0.4); t += DT) go(DT);
+  go(DT, { ability: true });
+  assert.ok(sim.player.ability.active > 0, 'locked');
+  for (let t = 0; t < 8 && !sim.starwake.jump; t += DT) go(DT);
+  go(0.5);
+  assert.ok(sim.starwake.jump.holds(sim.player.flight.position) && Math.abs(sim.starwake.jump.along(sim.player.flight.position)) < 100);
+});

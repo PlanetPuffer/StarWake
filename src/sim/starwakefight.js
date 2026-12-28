@@ -595,6 +595,8 @@ export function createStarwakeFight(sim, foe, io) {
 
   /** It gives the sign of a dash no nearer than `near` of the way it is to come from, and before you: that share of the way off along your nose. */
   const SIGNS = Object.freeze({ near: 0.85, before: 0.8 });
+  /** Whether there is room before you for a dash to come from: in the jump, not where the wall is. */
+  const hasRoom = () => !jump || jump.holds(goal.copy(yours).multiplyScalar(1.2 * DASH.off * DASH.speed).add(there.at));
   let store = 0; // of its boost, as its dash began
   /** It begins a great attack now, if it may: the last pass at the last of its hull, else the dash in its time, once it is before you, with nothing else under way. */
   function beginGreat() {
@@ -607,7 +609,7 @@ export function createStarwakeFight(sim, foe, io) {
       great.lightOut();
       great.begin(0);
       once('last', LAST_SAYS);
-    } else if ((road.on ? road.dashes : m.elapsed >= great.nextAt) && s.change === 'none' && s.cloaked <= 0 && s.mode === 'fight' && -to.dot(yours) > 0.5 * to.length() && s.nextAt - m.elapsed > 3 && s.arc <= 0 && s.reaches <= 0 && s.tow <= 0 && sees()) {
+    } else if ((road.on ? road.dashes : m.elapsed >= great.nextAt) && s.change === 'none' && s.cloaked <= 0 && s.mode === 'fight' && -to.dot(yours) > 0.5 * to.length() && s.nextAt - m.elapsed > 3 && s.arc <= 0 && s.reaches <= 0 && s.tow <= 0 && sees() && hasRoom()) {
       great.side = -great.side;
       great.begin();
     } else return;
@@ -623,6 +625,7 @@ export function createStarwakeFight(sim, foe, io) {
     controls.drift = null;
     controls.throttle = 1;
     great.t += dt;
+    if (great.mode === 'sets' && !hasRoom()) { great.end(m.elapsed, 3); foe.lifts = 0; turnIn(d); return void steerTo(f, goal.copy(to).normalize(), UP, undefined, undefined, controls); } // (you have turned to the wall)
     if (great.mode === 'sets') {
       const { from } = great, near = SIGNS.near * from, off = place(d, 1.2 * from, great.side * 30, 20), there_ = d > near && ahead > SIGNS.before * d && (off < 60 || d < 1.25 * from); // (by its place, or far enough off, and before you)
       if (off > 100) why = 'front';
