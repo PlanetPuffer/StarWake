@@ -110,7 +110,7 @@ void main() {
   float there = step(mod(k, ${STARS.count}.0) + 0.5, uLaid), reach = mix(0.62, 1.05, uShut), arc = there * mix(pow(max(0.0, 1.0 - back / reach), 1.4), 1.0, uShut);
   float line = 1.0 - smoothstep(0.004, 0.016, abs(off)), soft = exp(-abs(off) * 26.0) * 0.35, wave = 0.85 + 0.15 * sin(turn * 9.0 - uTime * 6.0);
   vec3 c = mix(vec3(1.0, 0.93, 0.8), uTint, 0.35 + 0.65 * smoothstep(0.0, 0.1, off) * uOpen);
-  float bead = uOpen * 1.6 * exp(-1500.0 * off * off) * exp(-60.0 * pow(abs(fract(turn + 0.5) - 0.5), 2.0));
+  float side = fract(turn + 0.5) - 0.5, bead = uOpen * 1.6 * exp(-1500.0 * off * off) * exp(-60.0 * side * side);
   gl_FragColor = vec4(c * (arc * (1.9 * line + soft * (1.0 + 1.6 * uOpen)) * wave + bead) * (1.0 - smoothstep(0.22, 0.3, abs(off))), 1.0);
 }`,
 });
@@ -195,7 +195,7 @@ function createBoss(boss) {
   };
 }
 const ASIS = new THREE.Quaternion(), ABOUT = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
-const VIOLET = new THREE.Color(0.75, 0.42, 1.5), BURNING = new THREE.Color(0.5, 0.3, 1.05), SHELL = new THREE.Color(1.9, 1.05, 0.4);
+const VIOLET = new THREE.Color(0.75, 0.42, 1.5), BURNING = new THREE.Color(0.32, 0.17, 0.8), SHELL = new THREE.Color(1.9, 1.05, 0.4);
 
 /** Under `group` for the constellation `road.stars`, its two bosses standing ready: `update(dt, camera)` each frame. */
 export function createStarwakeWindow(road, group) {

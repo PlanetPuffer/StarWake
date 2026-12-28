@@ -1,5 +1,6 @@
 // The window at the end of the last duel (src/sim/starwakewindow.js, src/render/starwakewindow.js): each of its three bosses from the seat with the way out of it flown, one from aside, and your violet self closing in from behind. For a change (best with `--sound`) to how any of it looks, sounds or is escaped.
 import { seedFor } from '../../../src/gen/scene.js';
+import { AGAIN } from '../../../src/sim/starwakeagain.js';
 import { f, inShip, nose, sector, sim, slow, steer, sw, v } from '../kit.js';
 import { SCENES as ROAD } from './starwake-road.mjs';
 
@@ -23,7 +24,7 @@ const open = (boss, wait = 0.5) => () => {
   for (let s = 0; s < 4; s += 1 / 60) { hush(); f.throttle = 0.6; sw.advance(1 / 60); }
   sim.ordnance.forEachActive((o) => sim.ordnance.kill(o));
   sim.projectiles.forEachActive((b) => sim.projectiles.kill(b));
-  foe.flight.position.copy(f.position).addScaledVector(nose(), 210).add(v(120, 60, 0).applyQuaternion(f.quaternion));
+  foe.flight.position.copy(f.position).addScaledVector(nose(), 160).add(v(-460, 170, 0).applyQuaternion(f.quaternion));
   sim.starwake.trail.born.fill(-Infinity);
   foe.dmg.hull = 0.09 * foe.dmg.hullMax;
   road.communion.done = true;
@@ -40,8 +41,8 @@ function flies() {
   f.throttle = 0.6;
   if (w.t < 0.35 || (!w.fires && w.boss !== 'organ')) return;
   let to = null;
-  if (w.boss === 'organ') { if (w.since < 1.9) { to = side; sw.input.boost = w.since > 0.2; } else to = w.at.clone().sub(f.position).normalize().add(side.multiplyScalar(0.8)); } // out, then round to look at it go by
-  if (w.boss === 'dreadnought') to = v(w.side, 0, -0.5).applyQuaternion(w.facing);
+  if (w.boss === 'organ') { to = w.at.clone().sub(f.position).normalize().add(side.multiplyScalar(0.55)); sw.input.boost = w.since > 0.1 && w.since < 2.6; } // out, with an eye on it
+  if (w.boss === 'dreadnought') { to = v(w.side * 0.6, 0, -1).applyQuaternion(w.facing); sw.input.boost = w.since > 0.3; }
   if (w.boss === 'maelstrom') {
     f.throttle = 0.35;
     if (w.lot === 1 && w.burning < -0.2) { mind ??= v(1, 0.7, 0).applyQuaternion(f.quaternion); to = on.clone().addScaledVector(mind, 0.75); f.throttle = 1; } else to = w.at.clone().sub(f.position).normalize();
@@ -49,12 +50,14 @@ function flies() {
   if (to) steer(f.position.clone().addScaledVector(to.normalize(), 100), 0.07);
 }
 const seat = (words, boss, seconds) => ({ words, seconds, seat: true, set: open(boss), fly: flies });
+/** A chase of the road's film from as far behind you as it starts. */
+const closing = (name, k, seconds, words) => ({ ...ROAD[name], words, seconds, set: () => { ROAD[name].set(); sim.starwake.road.again.gap = AGAIN.behind[k] - 1; } });
 export const SCENES = {
-  organ: seat('Its stars close, and are a window: the Organ', 'organ', 6.8),
+  organ: seat('Its stars close, and are a window: the Organ', 'organ', 6.6),
   aside: { words: 'From aside: out from before it', seconds: 4.4, rigid: true, hud: false, eye: () => (held ??= { at: w.at.clone(), q: w.facing.clone() }).at.clone().add(v(330, 120, 260).applyQuaternion(held.q)), at: () => held.at.clone().add(v(10, 0, 110).applyQuaternion(held.q)), set: open('organ', 2.75), fly: flies },
-  maelstrom: seat('The Maelstrom: between its lines, and stay', 'maelstrom', 7.4),
-  dreadnought: seat('The Dreadnought: toward its bow', 'dreadnought', 7),
-  again: { ...ROAD.again, words: 'You, again: you hear it close in' },
-  twice: { ...ROAD.twice, words: 'nearer, and quicker' },
-  thrice: { ...ROAD.thrice, words: 'and from your seat' },
+  maelstrom: seat('The Maelstrom: between its lines, and stay', 'maelstrom', 6.8),
+  dreadnought: seat('The Dreadnought: toward its bow', 'dreadnought', 7.8),
+  again: closing('again', 0, 5.4, 'You, again: you hear it close in'),
+  twice: closing('twice', 1, 4.6, 'nearer, and quicker'),
+  thrice: closing('thrice', 2, 4.2, 'and from your seat'),
 };
