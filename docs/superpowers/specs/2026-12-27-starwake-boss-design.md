@@ -667,14 +667,15 @@ their own (`gatebody.js` `husk`, `throwArc`, `breakOpen`). Tests `gatebroken`, w
   At its last quarter its hull stays shut till this is over, once.
 - *Its end:* small blasts round its rim, and no fireball of a boss's over it, which hid it as it opened. It stands (`sim.gateWreck`), and `{ type: 'greatgate', what: 'open' }` says when: the duel will begin from it.
 
-**Its numbers, by measure.** Hull 9,200 (was 3,300). Its stages begin at 100, 89, 58, 46 and 13 in 100 of it (were 100, 86, 62, 38 and 16). Between attacks it rests 1.6 s in stage 3, 0.3 s in stage 4 and 0.4 s in stage 5. The flower does 14 every half second in it, not 15 a second.
+**Its numbers, by measure.** Hull 10,100 (was 3,300). Its stages begin at 100, 90, 61, 46 and 13 in 100 of it (were 100, 86, 62, 38 and 16). Between attacks it rests 1.6 s in stage 3, 0.3 s in stage 4 and 0.4 s in stage 5. The flower does 14 every half second in it, not 15 a second.
 
-**Why the slow and the short of reach could not finish it, and what was mended.** Traced shot by shot (`tests/tools/gateshots.mjs`), in stages 3 and 4, for three ships beside each other. Not the ships: four faults of the Gate, and one of the hands that measured it.
+**Why the slow and the short of reach could not finish it, and what was mended.** Traced shot by shot (`tests/tools/gateshots.mjs`), in stages 3 and 4, for three ships beside each other. Not the ships: faults of the Gate, and one of the hands that measured it.
 
 - *Its turning parts said they stood still.* Each told the world it goes as the Gate's middle goes, though its ring turns by up to 500 a second at a horn. The lead mark, the aim assist and the hands all led wrong: a third of all shots passed behind what they were for. Now each says how it goes.
 - *It stood off.* From stage 3 its attacks begin at 1,000 and more from its middle, most guns reach 420 to 460, and it began the next at once: 45 to 75% of the time nothing of it was in reach. Too far off for its next attack it flew round by its usual way; now it comes straight in. In stage 3 it comes by you between its attacks, for 1.6 s.
 - *It mended all that while.* Half of what the slow ships did came back. Now it mends nothing while an attack has its body: who is in its fire is fighting it. It still mends, after 8 s unhurt, as it gets into place and rests.
 - *A petal shot off its shut door left a hole that nothing could be hit through.* Now its eye is there, lit.
+- *Its hull shoved a ship along before it,* for seconds, out of the sector too, as it rolled over them in the cartwheel or drew off by them. Whoever it is at goes through it then, as whoever its fires hit did already.
 - *The hands* aimed at its middle once little else was left on it: a hole, 660 off, with its rim at 250. They aim at the ring now, as anyone would, and go for nothing else in the sector. Every ship was measured again.
 
 With its hull reached, it was three times as quick to kill, so it has more.

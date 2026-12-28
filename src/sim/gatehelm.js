@@ -24,8 +24,11 @@ export function hastes(ship, hold) { if (ship.ai.at > 1) hold.quick = HASTE[ship
 
 /** Nearer than this to its heart, they are among its petals. */
 const WITHIN = 380;
+/** Its body lets `who` through it for a second: it rolls over them, or draws off by them, and one its hull shoves along before it would never be by it. */
+export const goesThrough = (ship, who) => ship.ai.through.set(who.id, 1.2);
 /** It makes room between it and `q`, `short` more at the least, quickly, its face to them still: on by them the way it goes, and never out over the sector's edge. */
 export function drawOff(ship, q, hold, short) {
+  goesThrough(ship, ship.ai.act.who);
   const f = ship.flight, out = f.position.length() / ship.ai.room;
   hold.way.copy(f.position).sub(q.position).normalize();
   if (ship.ai.at === 5 && q.position.distanceTo(f.position) < WITHIN) { // among its petals: straight off them by its open face or its back, or a petal takes them along

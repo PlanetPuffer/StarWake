@@ -6,7 +6,7 @@ import { Vector3 } from 'three';
 import { HORNS, POINTS, UNIT } from '../src/gen/warships/gate/rig.js';
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
 import { begin } from '../src/sim/gateattacks.js';
-import { BOSS_PHASES } from '../src/sim/boss.js';
+import { BOSS_PHASES, shipGap } from '../src/sim/boss.js';
 import { changeOf } from '../src/sim/gatebody.js';
 import { BURNS, CUT, FIRE, SHEETS, cutArm } from '../src/sim/gateshapes.js';
 import { warned } from '../src/sim/bossquarry.js';
@@ -156,18 +156,23 @@ test('at the very edge of the sector it still rolls over you and is done: nobody
   }
 });
 
-test('one its ring shoves along before it as it rolls is not carried off: it goes a little past where they were to be, and is done', () => {
-  const { sim, boss } = met('cartwheel'), act = begin(boss, 'cartwheel', sim.player);
-  let rolled = 0, t = 0;
-  for (; t < 12 && boss.ai.act === act; t += DT) {
-    sim.step(DT, controls(sim));
-    if (act.mode !== 'do') continue;
-    const past = boss.flight.position.clone().sub(act.goes).dot(act.way);
-    if (past > -300) sim.player.flight.position.copy(boss.flight.position).addScaledVector(act.way, 90).addScaledVector(act.exit, 500); // still before it
-    rolled = Math.max(rolled, past);
+test('nobody is shoved along before it: whoever it rolls over, or draws off by, goes through it', () => {
+  for (const [what, mode] of [['cartwheel', 'do'], ['cuts', 'set']]) for (let round = 0; round < 6; round += 1) {
+    const { sim, boss } = met(what), act = begin(boss, what, sim.player), at = new Vector3(), way = new Vector3();
+    let held = 0, longest = 0, put = false;
+    for (let t = 0; t < 14 && boss.ai.act === act && !(mode === 'set' && act.mode !== 'set'); t += DT) {
+      if (act.mode === mode && !put) { // right before an arc of its ring, on the way it goes
+        put = true;
+        at.set(480 * Math.cos(round), 480 * Math.sin(round), 0).applyQuaternion(boss.flight.quaternion).add(boss.flight.position);
+        way.copy(mode === 'do' ? act.way : at.clone().sub(boss.flight.position).normalize());
+        sim.player.flight.position.copy(at).addScaledVector(way, 150);
+      }
+      sim.step(DT, controls(sim, { throttle: 0 }));
+      held = put && shipGap(boss, sim.player.flight.position) < 25 ? held + DT : 0;
+      longest = Math.max(longest, held);
+    }
+    assert.ok(put && longest < 1.2, `${what}, ${round}: touched for ${longest.toFixed(1)} s`);
   }
-  assert.notEqual(boss.ai.act, act, 'it is over');
-  assert.ok(rolled < 1100, `${rolled.toFixed(0)} past`);
 });
 
 test('too far off for its next attack it comes straight in, and stops where it is to begin it', () => {
@@ -180,7 +185,7 @@ test('too far off for its next attack it comes straight in, and stops where it i
       was = off();
     }
     assert.equal(act.mode, 'tell', what);
-    assert.ok(t < 5 && off() > row.near - 30 && off() < row.far + 30, `${what}: ${off().toFixed(0)} off after ${t.toFixed(1)} s`);
+    assert.ok(t < 2.5 && off() > row.near - 30 && off() < row.far + 30, `${what}: ${off().toFixed(0)} off after ${t.toFixed(1)} s`);
   }
 });
 
