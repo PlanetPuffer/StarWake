@@ -1,8 +1,8 @@
 // Shared helpers for the Devilfish's tests (not a test file itself): one of its attacks taken at you from any side, you doing nothing
 // about it or taking its way out, and what of it landed.
 import { Vector3 } from 'three';
-import { begin } from '../src/sim/devilfishmind.js';
-import { RAY } from '../src/sim/devilfishattacks.js';
+import { LIKES, PACES, THEN, begin } from '../src/sim/devilfishmind.js';
+import { CLINGS, RAY, SEEKERS } from '../src/sim/devilfishattacks.js';
 import { DT, arena, controls, landed, openSpace } from './simkit.js';
 
 const FULL = 85; // your speed at full throttle
@@ -110,6 +110,16 @@ export function attacked({ sim, boss }, what, { throttle = 0, out = false, extra
   }
   const hits = events.filter((e) => e.what === 'hit').length, lost = was - player.dmg.hull;
   return { lost, hits, landed: BOLTS.has(what) ? lost > 0 : hits > 0, warned: harmed === null ? null : harmed - warnedAt, began: warnedAt, events, act };
+}
+/** For the tools: each `--with <what>.<figure>=<value>` of `args` put into its figures: an attack's of `RAY`, or of `seekers`, `clings`, `likes`, `then` or `paces`. */
+export function withFigures(args) {
+  const all = { ...RAY, seekers: SEEKERS, clings: CLINGS, likes: LIKES, then: THEN, paces: PACES };
+  args.forEach((a, i) => {
+    if (args[i - 1] !== '--with') return;
+    const [, what, figure, value] = a.match(/^(\w+)\.(\w+)=(.+)$/);
+    if (all[what]?.[figure] === undefined) throw new Error(`no figure ${what}.${figure}`);
+    all[what][figure] = JSON.parse(value);
+  });
 }
 /** Those that are bolts: the rest tell of each hit themselves. */
 const BOLTS = new Set(['ripple', 'drill', 'whip', 'cross']);

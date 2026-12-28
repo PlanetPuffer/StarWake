@@ -1042,6 +1042,7 @@ export function* buildActors(sim, root, shade = null) {
         mesh.position.lerpVectors(entry.prevPos, ship.flight.position, alpha);
         mesh.quaternion.slerpQuaternions(entry.prevQuat, ship.flight.quaternion, alpha);
         if (ship.pieces?.flight) limp(entry, dt);
+        if (ship === sim.player || ship.wing) mesh.userData.setClung?.(ship.dmg.clung);
         const sliding = arrive(entry, alpha);
         if (entry.jets) fireJets(entry, sliding, stepDt, dt, time);
         burn(entry, stepDt, dt);

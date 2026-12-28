@@ -9,6 +9,7 @@ import { flyRay } from '../src/sim/devilfishflight.js';
 import { begin } from '../src/sim/devilfishmind.js';
 import { STUDS } from '../src/gen/warships/devilfishrig.js';
 import { SEEKERS, lampPoint, webOf } from '../src/sim/devilfishattacks.js';
+import { bossSim } from './bossquarrykit.js';
 import { DEEP, RAY, SIDES, WAYS_OUT, attacked, partOf, ray, without } from './raykit.js';
 import { incomingMissiles } from '../src/ui/hud.js';
 import { messageFor } from '../src/ui/messages.js';
@@ -373,6 +374,7 @@ test('whoever the noose is for out of the ring, it breaks off that moment: its f
   }
 });
 
+// (Its next is always its drill now, which begins farther out than the rest: 3.5 s, where it took what it stood nearest right for in 3.)
 test('…and the sign of its next comes soon after, whether it got them or not', () => {
   const next = (at, seed, { when, hurt = false }) => {
     const { sim, boss } = ray({ at, stage: 2, seed }), { ai } = boss, { flight } = sim.player, step = () => sim.step(DT, controls(sim, { throttle: 0.6 }));
@@ -389,22 +391,47 @@ test('…and the sign of its next comes soon after, whether it got them or not',
   const middle = (o) => SIDES.flatMap((at) => [5, 6].map((seed) => next(at, seed, o))).sort((a, b) => a - b)[SIDES.length];
   for (const when of [1.2, null]) {
     const out = middle({ when }), got = middle({ when, hurt: true });
-    assert.ok(out <= 3 && out <= got + 0.5, `${when === null ? 'as it draws tight' : 'as it is drawn'}: ${out.toFixed(1)} s, and ${got.toFixed(1)} after one it hurt`);
+    assert.ok(out <= 3.5 && out <= got + 0.5, `${when === null ? 'as it draws tight' : 'as it is drawn'}: ${out.toFixed(1)} s, and ${got.toFixed(1)} after one it hurt`);
   }
 });
 
-test('a drill it had picked as the ring drew tight it drops when that breaks off, for what it stands nearest to', () => {
-  for (const put of [false, true]) {
-    const { sim, boss } = ray({ at: SIDES[0], stage: 2 }), { ai } = boss, p = sim.player.flight.position;
+// (Its lance is its answer to whoever is behind it, at any time.)
+test('two of its attacks have a fixed one after them, for the same ship: its drill after its noose, its horns after its cross', () => {
+  for (const [first, then] of [['noose', 'drill'], ['cross', 'horns']]) {
+    const kit = ray({ at: SIDES[0], stage: 2 }), { sim, boss } = kit, { ai } = boss, order = [];
     ai.rest = Infinity;
     sim.step(DT, controls(sim));
-    begin(boss, 'noose', sim.player, 2);
-    for (let t = 0; t < 20 && !(ai.noose?.shut > 0.1); t += DT) sim.step(DT, controls(sim));
-    begin(boss, 'drill', sim.player, 2);
-    if (put) { begin(boss, 'whip', sim.player, 2); ai.next = 'drill'; } // put off for a short one
-    p.y += 90;
-    for (let k = 0; k < 3; k++) sim.step(DT, controls(sim));
-    assert.ok(ai.act && ai.act.what !== 'drill' && ai.next !== 'drill', `${ai.act?.what}, then ${ai.next}`);
+    begin(boss, first, sim.player, 2);
+    for (let t = 0; t < 40 && order.length < 2; t += DT) {
+      sim.step(DT, controls(sim, { throttle: 0.6 }));
+      if (ai.act && ai.act.mode !== 'set' && ai.act.what !== 'lance' && order.at(-1) !== ai.act.what) { order.push(ai.act.what); assert.equal(ai.act.who, sim.player); }
+    }
+    assert.deepEqual(order, [first, then]);
+  }
+});
+
+test('…but its great move, owed as its second stage opens, comes in place of the second of a pair', () => {
+  const { sim, boss } = ray({ at: SIDES[0], stage: 1 }), { ai } = boss;
+  ai.rest = Infinity;
+  sim.step(DT, controls(sim));
+  Object.assign(ai, { next: 'horns', then: sim.player, rest: 0, wrapped: false });
+  boss.phase = 2;
+  sim.step(DT, controls(sim));
+  assert.equal(ai.act.what, 'wrap');
+});
+
+test('…and a squadmate the first was for has the second too, whoever else is nearer', () => {
+  const sim = bossSim({ boss: 'devilfish', number: 8, wing: 3, mates: 3, tier: 'regular', seed: 3 }), { boss, wing, player } = sim, { ai } = boss;
+  for (const { dmg } of [player, ...wing]) Object.assign(dmg, { hull: 1e6, hullMax: 1e6 });
+  for (let t = 0; t < 2; t += DT) sim.step(DT, controls(sim));
+  for (const mate of wing) {
+    Object.assign(ai, { act: null, owes: false, wrapped: true, last: [], next: 'horns', then: mate, rest: 0 });
+    boss.phase = 2;
+    boss.flight.position.copy(player.flight.position).y += 500;
+    sim.step(DT, controls(sim));
+    assert.equal(ai.act.what, 'horns');
+    assert.equal(ai.act.who.id, mate.id);
+    assert.ok(ai.act.chain);
   }
 });
 
