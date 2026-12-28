@@ -1,4 +1,4 @@
-// The flares an improved capital throws in a battle (docs/superpowers/specs/2026-12-23-capital-tab-design.md, "A third
+// The flares an improved capital throws in a battle, and a command crawler of the ground war (warcrawler.js, which hands in its own racks and numbers) (docs/superpowers/specs/2026-12-23-capital-tab-design.md, "A third
 // improvement for each part"): as the enemy's missiles come at it, a handful out of the racks on that flank, ahead of
 // them, each burning a moment and setting off any that passes near. Its decoys are for bombers (see capitalguard.js).
 // What burns is listed in `cap.crew` for the view (render/capitalguards.js). It draws from no stream.
@@ -23,17 +23,29 @@ export const FLARE_REACH = 16;
 
 const _at = new Vector3(), _local = new Vector3(), UPRIGHT = Object.freeze(new Quaternion());
 
-/** `cap`'s flares in `sim`, `emit` its events: `step(dt)` each step. */
-export function createFlares(cap, { sim, emit, newId }) {
-  const burning = [], coming = [];
-  let throws = FLARE_THROWS, wait = 0;
-  const theirs = (o) => o.kind === 'missile' && o.owner === 'enemy' && o.side && hostile(o.side, cap.side);
-  const note = (o) => { if (theirs(o) && o.target?.mount?.host === cap) coming.push({ o, d: o.pos.distanceTo(o.target.flight.position) }); };
+/** The mouth of the rack of capital `cap` nearest to where `first` comes from, on that side. */
+function rackOf(cap, first) {
+  const { x, y, zs } = FLARE_RACKS[cap.design], s = Math.sign(toLocal(cap, first.pos, _local).x) || 1, z = zs.reduce((a, b) => (Math.abs(b - _local.z) < Math.abs(a - _local.z) ? b : a));
+  return hullPoint(cap, new Vector3(s * (x + 9), y, z), new Vector3());
+}
 
-  /** Thrown at `missiles`, nearest first, from the racks on the side `first` comes from: each to where it meets one of them. */
-  function toss(missiles, first) {
-    const { x, y, zs } = FLARE_RACKS[cap.design], s = Math.sign(toLocal(cap, first.pos, _local).x) || 1;
-    const z = zs.reduce((a, b) => (Math.abs(b - _local.z) < Math.abs(a - _local.z) ? b : a)), mouth = hullPoint(cap, new Vector3(s * (x + 9), y, z), new Vector3());
+/**
+ * `cap`'s flares in `sim`, `emit` its events: `step(dt)` each step. It throws `throws` times, with `from` missiles on their way to it, `gap` s apart. What else than a capital throws them says which are `theirs`, which are `aimed` at it,
+ * and the `mouth` they leave by toward missile `first`, or null with no rack there.
+ */
+export function createFlares(cap, { sim, emit, newId }, {
+  throws = FLARE_THROWS, from = FLARES_FOR, gap = FLARE_GAP, mouth: mouthFor = (first) => rackOf(cap, first), aimed = (o) => o.target?.mount?.host === cap,
+  theirs = (o) => o.kind === 'missile' && o.owner === 'enemy' && o.side && hostile(o.side, cap.side),
+} = {}) {
+  const burning = [], coming = [];
+  let wait = 0;
+  const note = (o) => { if (theirs(o) && aimed(o)) coming.push({ o, d: o.pos.distanceTo(o.target.flight.position) }); };
+
+  /** Thrown at `missiles`, nearest first, from the racks on the side the first comes from (…that has one): each to where it meets one of them. */
+  function toss(missiles) {
+    let mouth = null;
+    for (let i = 0; !mouth && i < missiles.length && coming[i].d < FLARE_NEAR; i++) mouth = mouthFor(missiles[i]);
+    if (!mouth) return;
     for (let i = 0; i < FLARES; i++) {
       const o = missiles[i % missiles.length], flown = Math.min(FLARE_TIME, o.pos.distanceTo(mouth) / (FLARE_SPEED + o.speed));
       const way = _at.copy(o.pos).addScaledVector(o.vel, flown).sub(mouth).normalize();
@@ -41,9 +53,8 @@ export function createFlares(cap, { sim, emit, newId }) {
       burning.push({ id: newId(), kind: 'flare', alive: true, left: FLARE_TIME, flight: { position: mouth.clone(), quaternion: UPRIGHT.clone(), velocity } });
     }
     cap.crew.push(...burning);
-    throws--;
-    wait = FLARE_GAP;
-    emit({ type: 'flaresOut', id: cap.id, pos: mouth, first: throws === FLARE_THROWS - 1 });
+    wait = gap;
+    emit({ type: 'flaresOut', id: cap.id, pos: mouth, first: throws-- === FLARE_THROWS });
   }
 
   return {
@@ -53,7 +64,7 @@ export function createFlares(cap, { sim, emit, newId }) {
         coming.length = 0;
         sim.ordnance.forEachActive(note);
         coming.sort((a, b) => a.d - b.d || a.o.index - b.o.index);
-        if (coming.length >= FLARES_FOR && coming[0].d < FLARE_NEAR) toss(coming.map((c) => c.o), coming[0].o);
+        if (coming.length >= from && coming[0].d < FLARE_NEAR) toss(coming.map((c) => c.o));
       }
       if (burning.length === 0) return;
       for (const g of burning) {

@@ -299,11 +299,15 @@ const ARSENAL = (n) => SPACE('belt', 12, `{
     }
   }`);
 
-/** Page code: the last duel (src/sim/starwakefight.js) 24 s in, both your noses on each other, its wake all round you. */
-const DUEL = `if (!sw.jumpToSector(9, { planet: false, twist: null, battle: null, boss: null, capital: null, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'starwake', wing: 0, dark: true }, sectorSeed: 5 })) throw new Error('no duel');
+/** Page code: the last duel (src/sim/starwakefight.js), one with `boss` (page code) in its windows if that is given, 24 s in, both your noses on each other, its wake all round you. */
+const DUEL_WITH = (boss) => `for (let sectorSeed = 5; ; sectorSeed++) {
+    if (!sw.jumpToSector(9, { planet: false, twist: null, battle: null, boss: null, capital: null, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'starwake', wing: 0, dark: true }, sectorSeed })) throw new Error('no duel');
+    if (!${boss} || sw.sim.starwake.road.windows.includes(${boss})) break;
+  }
   sw.settleJump();
   sw.sim.invincible = true;
   for (let i = 0; i < 24 * 30; i++) { const f = sw.sim.player.flight; f.throttle = 0.5; f.quaternion.setFromUnitVectors(f.position.clone().set(0, 0, -1), sw.sim.starwake.foe.flight.position.clone().sub(f.position).normalize()); sw.aim.reset(f.quaternion); sw.advance(1 / 30); }`;
+const DUEL = DUEL_WITH(null);
 /** The duel's first place (src/sim/starwakewreck.js) as it sews: every piece of the dead Gate about you, you in a gap, its thread white. */
 const WRECK_SEWS = `${DUEL.replace(', dark: true', '')}
   const { wreck, foe } = sw.sim.starwake, f = sw.sim.player.flight, p = wreck.pieces.find((o) => o.corner === 0), q = wreck.pieces.find((o) => o.corner === 5), mid = p.home.clone().add(q.home).multiplyScalar(0.5);
@@ -315,13 +319,14 @@ const WRECK_SEWS = `${DUEL.replace(', dark: true', '')}
   foe.dmg.hull = foe.dmg.hullMax;
   for (let i = 0; i < 400 && !(wreck.needle.mode === 'tight' && wreck.needle.t > 1); i++) { if (wreck.needle.mode === 'none') foe.flight.position.copy(at).addScaledVector(up, 25); stay(); sw.advance(1 / 60); }
   if (wreck.needle.mode !== 'tight') throw new Error('it does not sew');`;
-/** The end of the road (src/sim/starwakerounds.js) with all of it at once: the trail of a whole round, your violet self beside it, and `what` begun and `t` s on, before you. */
-const ROUND = (what, k, t) => `${DUEL}
+/** The end of the road (src/sim/starwakerounds.js) with all of it at once: the trail of a whole round, your violet self beside it, and `what` begun and `t` s on, before you; `boss` in the window it opens. */
+const ROUND = (what, k, t, boss = null) => `${DUEL_WITH(boss && `'${boss}'`)}
+  if ('${boss}' !== 'null') sw.sim.starwake.road.windows.sort((a) => (a === '${boss}' ? -1 : 1));
   { const { sim } = sw, star = sim.starwake, { road, foe } = star, f = sim.player.flight; foe.dmg.hull = 0.45 * foe.dmg.hullMax; sim.invincible = true;
     const on = (s) => { for (let i = 0; i < s * 60; i++) { f.throttle = 0.5; f.quaternion.setFromUnitVectors(f.position.clone().set(0, 0, -1), foe.flight.position.clone().sub(f.position).normalize()); sw.advance(1 / 60); } };
     on(1); const { step } = road; road.step = () => null; on(50); Object.assign(road.again, { mode: 'gathers', t: 0, chase: 2 }); on(2.2); if (!road.twin) throw new Error('no violet ship');
     road.round = ${k}; road.breath.end(); road.stars.end(); const n = f.position.clone().set(0, 0, -1).applyQuaternion(f.quaternion), q = f.quaternion.clone(); foe.flight.position.copy(f.position).addScaledVector(n, 130); road.begin('${what}', f);
-    for (let i = 0; i < ${t} * 60; i++) { f.throttle = 0.5; f.quaternion.copy(q); road.twin.flight.position.copy(f.position).addScaledVector(n, 60); sw.advance(1 / 60); } if (!(road.breath.busy || road.stars.busy || road.warm.on)) throw new Error('over'); road.step = step; }`;
+    for (let i = 0; i < ${t} * 60; i++) { f.throttle = 0.5; f.quaternion.copy(q); if ('${boss}' !== 'null') sw.aim.reset(q); road.twin.flight.position.copy(f.position).addScaledVector(n, 60); sw.advance(1 / 60); } if (!(road.breath.busy || road.stars.busy || road.warm.on)) throw new Error('over'); road.step = step; }`;
 /** Communion (src/sim/starwakecommunion.js), `t` s in, you looking at its great eye, `turned` from it (radians); struck at each of `hits` s. */
 const COMMUNES = (t, hits = [], turned = 0) => `${DUEL}
   { const { sim } = sw, { road, foe } = sim.starwake, f = sim.player.flight, c = road.communion; foe.dmg.hull = 0.28 * foe.dmg.hullMax; road.step = () => null; road.end(); road.now = 'communion'; road.round = 2; c.begin(); foe.hidden = true;
@@ -438,6 +443,10 @@ export const SCENES = {
   starwakeduel: DUEL, // the Starwake against you alone, close, its wake burning round you
   starwakebreath: ROUND('breath', 4, 3.1), // the end of its road: the trail of a whole round, your violet self, its last breath hanging inside a constellation, its lines burning
   starwakewarm: ROUND('warm', 1, 5), // …and the cold closed in, you in the warmth about it
+  windoworgan: ROUND('opens', 4, 4.2, 'organ'), // …and the window (src/render/starwakewindow.js), each of its bosses in it as it fires
+  windowmaelstrom: ROUND('opens', 4, 4.2, 'maelstrom'),
+  windowdreadnought: ROUND('opens', 4, 4.8, 'dreadnought'),
+  windowshut: `${ROUND('opens', 4, 4.2, 'organ')} sw.sim.starwake.road.stars.end(); sw.advance(1 / 60);`, // …and the same without it, for what it adds
   communionsky: COMMUNES(12.9), // Communion's sky (src/render/starwakesky.js) all open, filling the screen, the great eye before you
   communionside: COMMUNES(12.9, [], 1.2), // …and from aside, its largest eyes
   communionplates: COMMUNES(17, [], 0.9), // …and the many, with your display's words and the plates over your wings
@@ -487,6 +496,10 @@ export const SCENES = {
   raidersfar: RAIDERS(4), // the same four times as far off, at fighting distance
   starwake: STARWAKE(SPACE('belt', 1, LOOK_BACK)), // the Starwake, its wake at its longest across the view
   starwakefight: STARWAKE(RAIDERS(1)), // …and in a full fight, to set beside `raiders`
+  starfall: STARWAKE(`sw.progress.items.scatter = 5; sw.progress.items.starfall = 5; sw.run.loadouts.starwake = { ...sw.run.loadouts.starwake, primary: { id: 'scatter', level: 5 } }; ${RAIDERS(1)} // …and with a full shell of its own ability's shots hanging about it
+    if (!sw.sim.player.ability) throw new Error('no ability');
+    { const p = sw.sim.player; p.ability.cooldown = 0; send('keydown', 'KeyX'); sw.advance(1 / 60); send('keyup', 'KeyX'); sw.advance(4.7); // (held 5 s at level 5)
+      if (p.ability.shell.count < 40) throw new Error('hanging: ' + p.ability.shell.count); }`),
   armour: ARMOUR(SPACE('belt', 6)), // you in the Bastion's Bolt-on armour
   beasts: RAIDERS(1, ['leech', 'jelly', 'barbshell', 'rider']), // the wild animals
   odd: RAIDERS(1, ODD), // the odd ones, the parts they carry on them
@@ -949,10 +962,15 @@ export const SCENES = {
       if (!g || !a) throw new Error('no launch and stroke at once');
       const p = g.ship.flight.position, q = a.ship.flight.position, off = p.clone().sub(q).setY(0).normalize(); f.position.copy(p).addScaledVector(off, 60).add(new V(0, 26, 0)); f.velocity.set(0, 0, 0);
       sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, p.clone().lerp(q, 0.3).add(new V(0, 14, 0)), new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`,
+  // Their command crawler and its guard from as near as one flies, its wall up, and the same in its smoke, two clouds that fill the view (sim/warcrawler.js).
+  ...Object.fromEntries([['groundcrawler', 1, 95], ['groundcrawlersmoke', 0.49, 80]].map(([name, left, far]) => [name, `${SPACE('belt', 8)} sw.groundWar('push', 8); sw.sim.invincible = true; sw.advance(16);
+    { const { sim } = sw, c = sim.groundFight.crawlers[1], p = c.ship.flight.position, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, at = new V(-${far} * 0.8 * Math.sign(c.site.v), 0, -${far} * 0.6).applyQuaternion(c.ship.flight.quaternion).add(p); at.y = Math.max(p.y, sim.terrain.surfaceAt(at.x, at.z)) + 34;
+      const stay = (s) => { for (let i = 0; i < s * 60; i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, p, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); } };
+      stay(4); if (!sim.walls.some((w) => w.up)) throw new Error('no wall up'); c.ship.dmg.hull = ${left} * c.ship.dmg.hullMax; stay(2); }`])),
   // The same with the trade port at V, its cranes, carts and ships: beside `basecity`, `basedrop` and `basefight`, what it costs.
   portcity: `sw.showBase('fullport', 'cityfar');`, portdrop: `sw.showBase('fullport', 'drop');`, portview: `sw.showBase('fullport', 'port');`, portbare: `sw.showBase('full', 'port');`,
   portfight: ATTACKED('{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }', 'fullport'),
-  // The same with four outposts on their hills, one of them burnt: beside `portcity` and `portfight`, what they cost; and from over the north one, the town behind it, at peace and in the fight.
+  // The same with four outposts at IV on their hills: beside `portcity` and `portfight`, what they cost; and from over the north one, the town behind it, at peace and in the fight.
   postcity: `sw.showBase('fullposts', 'cityfar');`, postfight: ATTACKED('{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }', 'fullposts'),
   ...Object.fromEntries([['postnear', 'fullposts'], ['postbare', 'fullport']].map(([name, how]) => [name, ATTACKED('{ x: 150, y: 235, z: -1275 }', '{ x: 60, y: 180, z: -1000 }', how)])),
   // The city as it reacts (render/base/mood.js): the same two fights with the sirens' beams going round, and View city over a feast at its height.

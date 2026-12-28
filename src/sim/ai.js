@@ -294,6 +294,9 @@ export const ROLE_STATS = {
   firenode: { class: 'structure', big: true, hull: 300, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   // A cruiser's (see cruiser.js; its small guns are its capital's turrets): the Vigil's lamp gun, and the Bombard's breech and
   // recoil rams. Its plan says how much hull each has.
+  // A command crawler's flare racks and guns (see warcrawler.js, which says what each takes and does).
+  crawlerrack: { class: 'armoured', big: true, hull: 120, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  crawlergun: { class: 'armoured', big: true, hull: 90, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   lampgun: { class: 'armoured', big: true, hull: 125, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   breech: { class: 'structure', big: true, hull: 630, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   recoilram: { class: 'structure', big: true, hull: 310, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
@@ -1080,7 +1083,7 @@ export const leftToYou = (e) => Boolean(e.ace) && !e.friendly;
  * QUARRY_GUARD of its distance, and in a defend), the freighters (a distress call's, an escort's convoy), a defend's
  * station (at QUARRY_STATION of its distance to its hull's reach), and every other enemy of a
  * hostile side that shows (not hidden), flies free (not a part pinned to its host) and is not fenced off (see the
- * world's makeShip: no boss, add, ground site or hostile satellite), nor a bounty's ace (see leftToYou). A
+ * world's makeShip: no boss, add, ground site or hostile satellite), nor a gun of an outpost's (baseguns.js), nor a bounty's ace (see leftToYou). A
  * fenced `ship` fights only your side, so takes no other enemy. A ship still jumping in is no one's quarry yet. An
  * escort on watch (see escort) takes only a ship within ESCORT_REACH of its guard, else none. A rider takes only a
  * ship it may (see rideable). With no one else out, the player or null. Draws nothing.
@@ -1114,7 +1117,7 @@ export function pickQuarry(ship, sim, spare = null) {
   if (sim.station) nearer(sim.station, QUARRY_STATION, sim.station.hull.reach);
   if (ship.presses) nearer(ship.presses, 1, TOWER_REACH); // a dropship over your base, its squad gone (see basefight.js)
   // A ship of your side leaves a rival you have terms with (parley.js).
-  if (!ship.fenced) for (const e of sim.enemies) if (!e.fenced && !leftToYou(e) && !e.hidden && !(e.mount && !e.mount.free) && !(e.terms && ship.friendly)) nearer(e, e.grounded ? QUARRY_ROOTED : 1);
+  if (!ship.fenced) for (const e of sim.enemies) if (!e.fenced && !e.ofPost && !leftToYou(e) && !e.hidden && !(e.mount && !e.mount.free) && !(e.terms && ship.friendly)) nearer(e, e.grounded ? QUARRY_ROOTED : 1);
   return best;
 }
 
@@ -2037,7 +2040,7 @@ function turretQuarry(ship, sim, dt) {
   for (const w of sim.wing) nearer(w);
   for (const f of sim.freighters) nearer(f);
   nearer(sim.station);
-  for (const e of sim.enemies) if (!e.fenced && !e.mount) nearer(e);
+  for (const e of sim.enemies) if (!e.fenced && !e.ofPost && !e.mount) nearer(e);
   ai.quarry = best;
 }
 
@@ -2892,7 +2895,7 @@ const prismShip = (ship, sim, dt) => flyPrism(ship, sim, dt, HELM);
 const BEHAVIOURS = {
   dart, strafer, grazer: (ship, sim, dt) => grazer(ship, sim, dt, HELM, quarry(ship, sim)), rammer, sniper, minelayer, courier, frigate, shielder, gunboat, warden: (ship, sim, dt) => warden(ship, sim, dt, HELM, quarry(ship, sim)), aegis, aegisring: () => HOLD, reaver, scrap: () => HOLD, tether, tetherarm: () => HOLD, pulsedrone, scavenger, buzzsaw, buzzblade: () => HOLD, carrier, dreadnought: (ship, sim, dt) => dreadnought(ship, sim, dt, HELM), turret: (ship, sim, dt) => (ship.mount?.host.ai.doors ? deckGun(ship, turret(ship, sim, dt)) : turret(ship, sim, dt)), deckgun: turret, hangar, vent: () => HOLD, broadside: (ship, sim, dt) => greatGun(ship, sim, dt, HELM), slab: () => HOLD, rack: () => HOLD, core: () => HOLD, bridge: () => HOLD,
   arsenal: (ship, sim, dt) => arsenal(ship, sim, dt, HELM), frame: () => HOLD, hatch: () => HOLD, rockets: () => HOLD,
-  pdturret: capitalGun, terracegun: capitalGun, bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, firenode: () => HOLD, coolant: () => HOLD, coupling: () => HOLD, forge: () => HOLD, root: () => HOLD, lampgun: () => HOLD, breech: () => HOLD, recoilram: () => HOLD, linewinch: () => HOLD, sterngate: () => HOLD, hornpeak: () => HOLD, sterndrive: () => HOLD,
+  pdturret: capitalGun, terracegun: capitalGun, bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, firenode: () => HOLD, coolant: () => HOLD, coupling: () => HOLD, forge: () => HOLD, root: () => HOLD, crawlerrack: () => HOLD, crawlergun: () => HOLD, lampgun: () => HOLD, breech: () => HOLD, recoilram: () => HOLD, linewinch: () => HOLD, sterngate: () => HOLD, hornpeak: () => HOLD, sterndrive: () => HOLD,
   devilfish: (ship, sim, dt) => devilfish(ship, sim, dt, HELM), rayhorn: () => HOLD, raywing: () => HOLD, raytail: () => HOLD,
   greatgate: (ship, sim, dt) => gate(ship, sim, dt, HELM), gatebow: () => HOLD, gategun: () => HOLD, gatehood: () => HOLD, gatehorn: () => HOLD, gatepetal: () => HOLD, gateeye: () => HOLD, gateheart: () => HOLD,
   ghost: (ship, sim, dt) => ghost(ship, sim, dt, HELM), nose: () => HOLD, drive: () => HOLD, tailgun: () => HOLD, veilmast: () => HOLD,

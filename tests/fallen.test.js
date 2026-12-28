@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { LANDINGS } from '../src/gen/baseplan.js';
-import { Box3, Group, Vector3 } from 'three';
+import { Box3, BoxGeometry, BufferAttribute, Group, Quaternion, Vector3 } from 'three';
 
 // Enough of a 2D canvas for the engine glow texture (see preview.test.js); there is no WebGL in node.
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } });
@@ -12,7 +12,7 @@ globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 
 const { createActors } = await import('../src/render/actors.js');
 const { buildSlices, pending, wantRaiders } = await import('../src/render/kitbuild.js');
-const { MAX_FALLEN } = await import('../src/render/fallen.js');
+const { MAX_FALLEN, createFallen } = await import('../src/render/fallen.js');
 const { forwardOf } = await import('../src/sim/flight.js');
 const { HULK_FADE } = await import('../src/sim/wreck.js');
 const { DT, arena, controls } = await import('./simkit.js');
@@ -167,4 +167,21 @@ test('out of a fleet battle a wreck is as it was: hulks in the sim, nothing left
   assert.equal(named(root, 'fallen').length, 0);
   assert.ok(sim.wreckHulks.length > 0);
   actors.dispose();
+});
+
+test("a command crawler's wreck stays to the end, past the time of a vehicle's and past those that fall after it", () => {
+  const group = new Group(), fallen = createFallen(group, new Vector3(0, 1, 0)), quaternion = new Quaternion(), velocity = new Vector3();
+  const lies = (id, lasting) => {
+    const geometry = new BoxGeometry(4, 4, 4).toNonIndexed();
+    geometry.setAttribute('color', new BufferAttribute(new Float32Array(geometry.attributes.position.count * 3).fill(1), 3));
+    fallen.add(id, [{ geometry, center: new Vector3(), reach: 4 }], { quaternion, velocity, lies: 2, stays: true, cells: [], ...(lasting && { lasting }) }, new Vector3(id * 50, 2, 0), 10);
+  };
+  const on = (s) => { for (let t = 0; t < s; t += 0.1) fallen.update(0.1, [], 'high', () => 0); };
+  lies(1, true);
+  for (let id = 2; id <= MAX_FALLEN + 3; id++) lies(id, false);
+  on(3);
+  assert.equal(fallen.count, MAX_FALLEN);
+  on(60);
+  assert.equal(fallen.count, 1, 'it alone');
+  fallen.dispose();
 });

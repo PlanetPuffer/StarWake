@@ -5473,14 +5473,14 @@ export const SCENARIOS = {
     },
   },
   cairnoutposts: {
-    describe: 'the west outpost of your base (--gpu --sheet): from Cairn, 300 up, from its near side and low along its strip, whole, burnt and being mended, by day and at night; the four of them; POST=whole,burnt,mended for some, POSTHOURS=day, POSTAT=north',
+    describe: 'the west outpost of your base (--gpu --sheet): from Cairn, 300 up, from its near side and low along its strip, whole, burnt and being mended, by day and at night; the four of them; POST=whole,burnt,mended,2,2burnt,3,3burnt,4,4burnt for some (else the first three), POSTVIEW=near,strip, POSTHOURS=day, POSTAT=north',
     sheet: { columns: 4, kb: 1400 },
     steps: ({ side }) => {
-      const { air, from } = OVER_CAIRN, { POST = 'whole,burnt,mended', POSTHOURS = 'day,night', POSTAT = 'west' } = process.env, hours = Object.entries({ day: 12, night: 23 }).filter(([name]) => POSTHOURS.includes(name));
+      const { air, from } = OVER_CAIRN, { POST = 'whole,burnt,mended', POSTHOURS = 'day,night', POSTAT = 'west', POSTVIEW = 'cairn,over,near,strip' } = process.env, hours = Object.entries({ day: 12, night: 23 }).filter(([name]) => POSTHOURS.includes(name));
       const o = OUTPOSTS.find(({ id }) => id === POSTAT), on = (along, up, across) => { const [x, z] = onPost(o, along, across); return `${x}, ${o.top + POST_FLOOR + up}, ${z}`; }, d = Math.hypot(o.x, o.z), k = 260 / d;
       const AT = { cairn: [`${o.x * k}, 300, ${o.z * k}`, `${o.x}, ${o.top + 5}, ${o.z}`, 50], over: [on(-60, 300, 200), on(0, 0, 0), 46], near: [on(70, 44, 92), on(-4, 2, 2), 52], strip: [on(-108, 16, 34), on(20, 3, 16), 62] };
-      return [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, air('outposts'), ...Object.entries({ whole: 'outposts', burnt: 'outpostburnt', mended: 'outpostmended' }).filter(([name]) => POST.includes(name))
-        .flatMap(([name, state]) => [{ call: `starwake.showBase('${state}', 'strip') && 'ok'` }, ...hours.flatMap(([h, hour]) => Object.entries(AT).flatMap(([at, view], i) => from(`${name}-${h}-${at}`, hour, ...view, i ? 0 : 14)))])];
+      return [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, air('outposts'), ...Object.entries({ whole: 'outposts', burnt: 'outpostburnt', mended: 'outpostmended', ...Object.fromEntries([2, 3, 4].flatMap((n) => [[`${n}`, `outposts${n}`], [`${n}burnt`, `outposts${n}burnt`]])) }).filter(([name]) => POST.split(',').includes(name))
+        .flatMap(([name, state]) => [{ call: `starwake.showBase('${state}', 'strip') && 'ok'` }, ...hours.flatMap(([h, hour]) => Object.entries(AT).filter(([at]) => POSTVIEW.split(',').includes(at)).flatMap(([at, view], i) => from(`${name}-${h}-${at}`, hour, ...view, i ? 0 : 14)))])];
     },
   },
   cairnreacts: {
@@ -5549,6 +5549,27 @@ export const SCENARIOS = {
         FRAMES(1500), hot, from('F - 250', 'X * 0.6', 150, 'F + 10', 'X * 0.8'), { shot: '2-from-150' }, hot, from('F - 150', 'X + 40', 60, 'F + 20', 'X'), { shot: '3-from-60' },
         hot, from('F - 95', 'X - 30', 26, 'F + 20', 'X', 6), { shot: '4-close' }, from('BU - 110', 'BV - 60', 40, 'BU', 'BV'), { shot: '5-bunker' },
         FRAMES(6000), hot, from('F - 250', 0, 150, 'F + 10', 0), { shot: '6-later' },
+      ];
+    },
+  },
+  groundcrawlers: {
+    describe: "The two armies' command crawlers (Tab+PgUp at sector 8; --gpu --sheet --sector 8): theirs with its guard from 150 up, close from the front and the side, its flares, its parts gone, its smoke and its end, then yours",
+    sheet: { columns: 2, kb: 1000 },
+    steps: ({ side, sector }) => {
+      // From `ahead`, `aside` and `up` of crawler `n` (0 yours), looking at its middle, `then` done to it first.
+      const at = (n, ahead, aside, up, then = '') => ({ call: `(() => { const sw = starwake, { sim } = sw, c = sim.groundFight.crawlers[${n}], f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, q = c.ship.flight.position; ${then};
+        f.position.set(${aside} * Math.sign(c.site.v) * (c.a.way > 0 ? -1 : 1), 0, ${-1} * ${ahead}).applyQuaternion(c.ship.flight.quaternion).add(q); f.position.y = q.y + ${up}; f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, q, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); return 'ok'; })()` });
+      const salvo = `const O = sim.ordnance; for (const k of [0, 1, 2]) { const from = new V(170, 60 + 14 * k, 30 * k).applyQuaternion(c.ship.flight.quaternion).add(q); O.spawn({ kind: 'missile', pos: from, vel: q.clone().sub(from).normalize().multiplyScalar(80), life: 8, damage: 1, blast: 0, turnRate: 1, speed: 80, target: c.ship, targetId: c.ship.id, owner: 'player' }); }`;
+      const breaks = (...names) => `for (const p of c.parts) if (${JSON.stringify(names)}.includes(p.of)) { p.dmg.hull = 0.01; sim.projectiles.spawn({ pos: p.flight.position.clone().add(new V(0, 40, 0)), vel: new V(0, -300, 0), damage: 5, owner: 'player', life: 1, radius: 1 }); }`;
+      const bare = { call: `(() => { document.getElementById('hud').style.display = 'none'; return 'ok'; })()` };
+      return [
+        ...launchRun(side, sector), { call: `(() => starwake.groundWar('push') ? 'ok' : 'FAIL')()` }, { wait: 400 }, ...invincible, bare, FRAMES(780),
+        at(1, 260, 150, 150), FRAMES(40), at(1, 260, 150, 150), { shot: '1-theirs-from-150', say: 'Theirs and its guard, from 150 up' }, at(1, 90, 60, 40), { shot: '2-theirs-close', say: 'Close' },
+        at(1, 30, 130, 60, salvo), FRAMES(26), { shot: '3-flares', say: 'Three missiles on their way: its flares' },
+        at(1, 30, 110, 60, breaks('flares', 'quick', 'flak')), FRAMES(24), { shot: '4-parts', say: 'A rack, a quick gun and its flak shot off' }, FRAMES(150), at(1, 30, 110, 60), { shot: '5-parts-gone', say: 'Without them' },
+        at(1, 150, 120, 90, 'c.ship.dmg.hull = c.ship.dmg.hullMax * 0.49'), FRAMES(70), { shot: '6-smoke', say: 'At half its hull: smoke' },
+        at(1, 120, 120, 80, "c.ship.dmg.hull = 0.01; sim.projectiles.spawn({ pos: q.clone().add(new V(0, 90, 0)), vel: new V(0, -300, 0), damage: 5, owner: 'player', life: 1, radius: 1 })"), FRAMES(40), { shot: '7-end', say: 'Its end' }, FRAMES(560), at(1, 90, 95, 55), { shot: '8-after', say: 'Its wreck, which stays' },
+        at(0, 260, 150, 150), FRAMES(40), at(0, 260, 150, 150), { shot: '9-yours-from-150', say: 'Yours and its guard, from 150 up' }, at(0, 90, 60, 40), { shot: '10-yours-close', say: 'Close' },
       ];
     },
   },
@@ -7356,6 +7377,88 @@ export const SCENARIOS = {
       { settle: 1 }, { shot: 'cairn' },
     ],
   },
+  starfall: {
+    describe: "the Starwake's own ability: its shell filling with the main gun's shots, full, and all of them falling on a dart ahead, with the pulse blasters, the scatter gun, the needle gun and the arc caster",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector), ...invincible, { key: 'Tab+KeyW' }, { settle: 2 },
+      ...['pulse', 'scatter', 'needlegun', 'arccaster'].flatMap((gun) => [
+        { call: `(() => {
+          const { run } = starwake, armed = run.loadouts[run.ship];
+          starwake.progress.items['${gun}'] = 3;
+          run.loadouts = { ...run.loadouts, [run.ship]: { ...armed, primary: { id: '${gun}', level: 3 } } };
+          if (!starwake.jumpToSector(${Math.max(sector, 9)}, { planet: false, twist: null, battle: null, capital: null })) return 'FAIL: jumpToSector refused';
+          starwake.advance(0.5);
+          const { sim } = starwake, p = sim.player;
+          if (p.primary.id !== '${gun}') return 'FAIL: armed with ' + p.primary.id;
+          for (const e of sim.enemies) e.alive = false;
+          p.ability.cooldown = 0;
+          const V = p.flight.position.constructor, ahead = new V(0, 0, -1).applyQuaternion(p.flight.quaternion);
+          const mark = window.__mark = sim.spawnEnemy('gunboat', ahead.multiplyScalar(170).add(p.flight.position));
+          mark.stun = 60; mark.dmg.hull = mark.dmg.hullMax = 1e5;
+          window.__hold = (s, on) => { for (let t = 0; t < s; t += 1 / 60) { mark.flight.position.copy(new V(0, 2, -170).applyQuaternion(p.flight.quaternion).add(p.flight.position)); mark.flight.velocity.copy(p.flight.velocity); starwake.input.press = on; starwake.advance(1 / 60); } return p.ability.active.toFixed(2) + ' s left, ' + p.ability.shell.count + ' hang'; };
+          return p.ability.id;
+        })()` },
+        { call: `(() => { const key = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyX' })); key('keydown'); __hold(1 / 60); key('keyup'); return __hold(1); })()` }, { shot: `${gun}-filling` }, { call: '__hold(1.8)' }, { shot: `${gun}-full` }, { call: '__hold(0.3)' }, { shot: `${gun}-falling` },
+      ]),
+    ],
+  },
+  'starfall-many': {
+    describe: "a Starfall shared out, from your seat: nobody, one, three and six foes before you at level 1 and six at level 5, the shell full, on its way, and what is left of them",
+    steps: ({ side, sector }) => [
+      ...launchRun(side, sector), ...invincible, { key: 'Tab+KeyW' }, { settle: 2 },
+      ...[[0, 1], [1, 1], [3, 1], [6, 1], [6, 5]].flatMap(([many, level]) => [
+        { call: `(() => {
+          const { run } = starwake, armed = run.loadouts[run.ship], seats = Object.fromEntries(Object.keys(armed.abilities).map((k) => [k, { id: 'starfall', level: ${level} }]));
+          starwake.progress.items.starfall = ${level};
+          run.loadouts = { ...run.loadouts, [run.ship]: { ...armed, abilities: seats } };
+          if (!starwake.jumpToSector(${Math.max(sector, 9)}, { planet: false, twist: null, battle: null, capital: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: ${seedFor('ringed', 4242)} })) return 'FAIL: jumpToSector refused';
+          starwake.advance(0.5);
+          const { sim } = starwake, p = sim.player, V = p.flight.position.constructor;
+          if (p.ability.id !== 'starfall' || p.ability.level !== ${level}) return 'FAIL: ' + p.ability.id + ' ' + p.ability.level;
+          for (const e of [...sim.enemies, ...sim.wing]) e.alive = false;
+          p.ability.cooldown = 0;
+          const place = ([, off, up, d]) => new V(Math.sin(off * Math.PI / 180) * d, up, -Math.cos(off * Math.PI / 180) * d).applyQuaternion(p.flight.quaternion).add(p.flight.position);
+          // Each: what it is, its degrees off your nose, how high, how far.
+          const foes = [['dart', 2, 6, 140], ['dart', -17, 14, 150], ['frigate', 15, -12, 240], ['dart', 23, 10, 150], ['dart', -31, 4, 160], ['dart', 38, 8, 160]].slice(0, ${many}).map((at) => { const e = sim.spawnEnemy(at[0], place(at)); e.stun = 60; return { e, at }; });
+          window.__hold = (s) => { for (let t = 0; t < s; t += 1 / 60) { for (const e of sim.enemies) if (!foes.some((f) => f.e === e)) e.alive = false; for (const { e, at } of foes) if (e.alive) { e.flight.position.copy(place(at)); e.flight.quaternion.copy(p.flight.quaternion); e.flight.velocity.copy(p.flight.velocity); } starwake.advance(1 / 60); } return p.ability.active.toFixed(2) + ' s left; ' + (foes.map(({ e, at }) => e.role + ' at ' + at[1] + (e.alive ? ' has ' + Math.round(e.dmg.shield + e.dmg.hull) : ' down')).join(', ') || 'nobody'); };
+          return __hold(0.1);
+        })()` },
+        { call: `(() => { const key = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyX' })); key('keydown'); __hold(1 / 60); key('keyup'); return __hold(starwake.sim.player.ability.active - 0.1); })()` },
+        ...[[0, 'full', 'full'], [0.3, 'falls', 'on its way'], [0.7, 'after', 'after']].flatMap(([s, shot, say]) => [{ call: `__hold(${s})` }, { shot: `${many}-level-${level}-${shot}`, say: `Level ${level}, ${many || 'no'} foe${many === 1 ? '' : 's'}: ${say}` }]),
+      ]),
+    ],
+  },
+  'mystery-ship': {
+    describe: 'the ship nobody knows in the Shop with 0 to 5 chapters done and in the Loadout, the black coming off it once it is won, and its row, sheet and ability after',
+    steps: ({ side }) => {
+      const at = (voyage) => ({ call: `(() => { starwake.progress.voyage = ${JSON.stringify(voyage)}; return 'ok'; })()` });
+      const shop = [{ click: '#dock-tab-loadout' }, { click: '#dock-tab-shop' }, { click: '.shop-cat[data-cat="ships"]' }, { click: '.shop-pick[data-pick="ship:unknown"]' }];
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 400 },
+        ...[0, 1, 2, 3, 4, 5].flatMap((done) => [at({ heard: 4 * done, done }), ...shop, { wait: 2600 }, { shot: `chapters-${done}`, say: `${done} chapters done` }]),
+        { click: '#dock-tab-loadout' }, { click: '.sheet-pick' }, { wait: 500 }, { shot: 'loadout', say: 'The Loadout' },
+        { call: `(() => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', key: 'W', shiftKey: true })); return starwake.progress.voyage.ship ? 'won' : 'FAIL: not won'; })()` },
+        ...[500, 700, 500].flatMap((ms, k) => [{ wait: ms }, { shot: `unveiling-${k + 1}`, say: `The black coming off, ${k + 1}` }]),
+        { wait: 2600 }, { shot: 'won', say: 'Won' },
+        { click: '#dock-tab-loadout' }, { wait: 900 }, { shot: 'won-loadout', say: 'Won, in the Loadout' },
+        { click: '.dock-pin[data-group="ability"]' }, { wait: 500 }, { shot: 'won-ability', say: 'Its own ability' },
+      ];
+    },
+  },
+  'starfall-card': {
+    describe: "Starfall's card in the Shop (the Starwake's upgrades) and its choice in the Loadout at levels 1, 3 and 5",
+    steps: ({ side }) => [
+      { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 400 },
+      { call: `(() => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', key: 'W', shiftKey: true })); return starwake.progress.voyage.ship ? 'won' : 'FAIL: not won'; })()` },
+      { wait: 4500 }, // the black comes off it
+      ...[1, 3, 5].flatMap((level) => [
+        { call: `(() => { starwake.progress.credits = 20000; starwake.progress.items.starfall = ${level}; return 'ok'; })()` },
+        { click: '#dock-tab-loadout' }, { click: '#dock-tab-shop' }, { click: '.shop-cat[data-cat="upgrades"]' }, { click: '.shop-pick[data-pick="item:starfall"]' }, { wait: 900 }, { shot: `shop-${level}`, say: `Shop, level ${level}` },
+        { click: '#dock-tab-loadout' }, { click: '.dock-pin[data-group="ability"]' }, { wait: 600 }, { shot: `loadout-${level}`, say: `Loadout, level ${level}` },
+      ]),
+    ],
+  },
+
   city: {
     describe: 'a city surface (L until the biome is a city; the city biome needs sector 5 or later, so this starts there)',
     steps: ({ side, sector }) => [

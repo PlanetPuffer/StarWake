@@ -1,10 +1,10 @@
-// Your outposts in an attack on Cairn (the port, outposts and life design's §4), as far as they are built, at level I: each
-// tells of what comes on its own side sooner, and once an attack fills the shield of a pilot who flies low along its strip;
-// and one attack in two sends a group of raiders at one of them. Losing it changes nothing about winning. basefight.js asks
-// it; what of an outpost is solid stands with the rest (basestands.js).
+// Your outposts in an attack on Cairn (the port, outposts and life design's §4): from level I each tells of what comes on its
+// own side sooner, and once an attack fills the shield of a pilot who flies low along its strip; and one attack in two sends
+// a group of raiders at one of them, whose hits break its top level alone. Losing it changes nothing about winning. basefight.js
+// asks it; what of an outpost is solid stands with the rest (basestands.js), its guns are in baseguns.js, its ships in baseships.js.
 import { Vector3 } from 'three';
 import { LANDINGS, OUTPOSTS, POST_FLOOR, POST_STRIP, outpostAt } from '../gen/baseplan.js';
-import { levelStands, postKey } from './base.js';
+import { postKey, postLeft } from './base.js';
 import { postFor } from './baseattack.js';
 
 /** How long before a dropship starts down one is told of it, and before the next raid on the base sets out (s). */
@@ -17,11 +17,11 @@ const NEAR = 90, OVER = 40; // a shell that bursts so near an outpost's middle, 
 const LANDS = 2.5;          // s after the last shell is let go of, by when it is down
 
 /**
- * The outposts of `base` in a fight: `posts`, the order the attack goes for them in (baseattack.js drawPosts), `stands` what stands (createBaseStands), `landings` the fight's, sent in turn, `rng` a stream of its own,
+ * The outposts of `base` in a fight: `posts`, the order the attack goes for them in (baseattack.js drawPosts), `stands` what stands (createBaseStands), `landings` the fight's, sent in turn, `broken` what has broken in it, `rng` a stream of its own,
  * `down(ship)` the world's, for one that breaks. With none that stands nothing here draws or says anything.
  */
-export function createBasePosts({ sim, emit, down }, { base, posts, stands, landings, rng }) {
-  const mine = OUTPOSTS.filter(({ id }) => levelStands(base.posts?.[id]) > 0), at = (side) => stands.posts.find((s) => s.stand.at === postKey(side) && s.alive);
+export function createBasePosts({ sim, emit, down }, { base, broken, posts, stands, landings, rng }) {
+  const mine = OUTPOSTS.filter(({ id }) => postLeft(base, id) > 0), at = (side) => (postLeft(base, side, broken) > 0 ? stands.posts.find((s) => s.stand.at === postKey(side) && s.alive) : null);
   const lamps = Object.fromEntries(mine.map(({ id }) => [id, 0])); // by side, how long you have been low over its strip; gone once its shield is taken
   const target = postFor(base, posts), marks = [], pin = { at: new Vector3(), what: 'post' };
   let phase = target ? 'waits' : 'none', raiders = [], hits = 0, falling = 0, toldLot = -1;

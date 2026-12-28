@@ -48,7 +48,7 @@ const tearMaterial = () => new THREE.ShaderMaterial({
 float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1, 0), vec2(127.1, 311.7)), dot(i + vec2(0, 1), vec2(127.1, 311.7)), dot(i + 1.0, vec2(127.1, 311.7)))) * 43758.5); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
 void main() {
   float a = atan(vP.y, vP.x), r = length(vP), rag = 0.74 + 0.2 * (n(vec2(a * 5.0 + 9.0, 2.0)) - 0.5) + 0.22 * (n(vec2(a * 15.0 + 40.0, time * 2.0)) - 0.5), lip = r - rag * open;
-  float streaks = pow(n(vec2(a * 16.0, 6.0 * r * r + 5.0 / (r + 0.12) - time * 7.0)), 3.0), within = 1.0 - smoothstep(-0.03, 0.0, lip);
+  float streaks = pow(max(n(vec2(a * 16.0, 6.0 * r * r + 5.0 / (r + 0.12) - time * 7.0)), 0.0), 3.0), within = 1.0 - smoothstep(-0.03, 0.0, lip);
   vec3 c = within * (vec3(0.2, 0.09, 0.5) * (0.5 + 0.6 * r) + vec3(0.75, 0.6, 1.0) * streaks * 1.3 + vec3(0.8, 0.75, 1.0) * 0.5 * exp(-r * r * 30.0));
   c += vec3(0.62, 0.8, 1.0) * (1.9 * exp(-abs(lip) * 42.0) + 0.5 * exp(-max(lip, 0.0) * 9.0) * step(0.0, lip)) * (1.0 - smoothstep(0.8, 1.0, r)) * step(0.01, open);
   gl_FragColor = vec4(c, 1.0);

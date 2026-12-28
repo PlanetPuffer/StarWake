@@ -89,7 +89,7 @@ export function stepSmoke(sim, dt) {
       c.way.copy(_wind);
     }
     c.age += dt;
-    if (c.left > 0) hold(sim, c.by, c.pos);
+    if (c.left > 0 && smoke.sent[c.by]) hold(sim, c.by, c.pos); // (a command crawler's was sent by no gun: warcrawler.js)
     c.left -= dt * (c.left > 0 ? drains(c) : 1);
     c.tear = Math.min(1, c.tear + (c.wind * dt) / GATHERS);
     c.pos.addScaledVector(c.way, dt * (DRIFT[0] * c.wind + DRIFT[1] * GATHERS * c.tear));

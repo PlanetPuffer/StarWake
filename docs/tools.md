@@ -31,6 +31,10 @@ whole. Each tool's own header says more.
 - `node tests/tools/primaries.mjs ['<overrides>'] ['<ids>'] [--squad]`: the new common primaries for each playable side
   (or a side gear primary, named, for its own side) at their rank, the worst of each band figure and where, their gain and the envelope check, in a minute or two, for
   tuning their numbers (see that file); `tests/curve.test.js` stays the authority.
+- `node tests/tools/starfall.mjs [--guns pulse,...] [--hands average] [--sectors 4,8,12] [--boss dreadnought] [--seeds 6] [--levels 1,3,5] [--set '{"harm":[1.1,1.3]}']`: the
+  Starwake's own ability flown by scripted hands beside the same ship without it, gun by gun and level by level: what the enemies lose
+  a second and the chance in that, and where the harm in a shell goes (taken, too much, its foe dead, missed, let go at nobody), for a
+  change to its numbers or its fall (see that file). Its gain "by its own harm" and how long a shell is held set the model's `FALL`. Many seeds: `npm run remote -- starfall`.
 - `node tests/tools/sideships.mjs ['<overrides>'] [parity|bands|perks|ships|rank6|nightjar|sim]`: the side ships against the difficulty
   model in seconds, and (`sim [ordinary|squadron|boss|duel] [--ship shepherd|ironclad|grafter] [--hands good|average|weak] [--perks aab]`) a side ship beside its
   side's Wayfarer flown by scripted hands in waves, squadron sectors, bosses and duels, with the share of the damage that
@@ -156,10 +160,10 @@ whole. Each tool's own header says more.
 - `node tests/tools/mapfit.mjs [WxH ...] [--five] [--runs n]`: how a warp's choices and the last three sectors flown fit on the war map, for the
   four kinds of pilot (picture sizes, milliseconds, dots shown), for a change to how they are placed or to a symbol (see that file); `npm run shot -- route-map`
   shows them, `tests/mapplaceperf.test.js` holds the time.
-- `npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--mb n] [--quality low] [--html x.html] [--sound]`: **every film of the game**, from a
+- `npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--mb n] [--quality low] [--html x.html] [--sound [effects]]`: **every film of the game**, from a
   file that holds only its scenes (all in `scripts/film/scenes/`, each named for what it shows; what a scene may use is
   `scripts/film/kit.js`: `inShip(ship, kit)` before `sector()` puts you in any ship you can fly, armed as you say; a scene's `up` is the
-  way up in the picture). `--sound`: with the game's own sound under it (`scripts/film/sound.mjs`). `--stills` first: three pictures a scene on one sheet, in half a minute. `--at 0.1,0.5,0.9`: at those shares of each scene instead; `--zoom n`: nearer. The film is 1280x720, 60 fps,
+  way up in the picture). `--sound`: with the game's own sound under it, `--sound effects` without its music (`scripts/film/sound.mjs`). `--stills` first: three pictures a scene on one sheet, in half a minute. `--at 0.1,0.5,0.9`: at those shares of each scene instead; `--zoom n`: nearer. The film is 1280x720, 60 fps,
   under 20 MB, with a sheet of its frames beside it. See `scripts/film/film.mjs`. Film and round end a Chrome that stalls, try once more and then fail by name
   (`scripts/chrome.mjs`; `STARWAKE_WAIT_SCALE` stretches the limits).
 - `npm run round -- <design file> <out folder> [--film]`: **a design round for the owner** from rough kit models: one sheet (each
@@ -261,10 +265,10 @@ whole. Each tool's own header says more.
   when, the hull its parts healed (`--healed`), how far behind either side falls and how often it wins after all (`--leads`), each battle's own line with its extra waves and both bars (`--raw`), a pilot that turns on the rival's extra wave (`--answers`), with ships and repairs bought aboard your capital (`--buy`) or a capital that comes hurt (`--ours`, `--theirs`) or improved (`--levels`), for tuning a battle or an order's price (see that file);
   `tests/battlemodel.test.js` stays the authority.
 - `node tests/tools/soundcheck.mjs [<id> ...] [--only game|page] [--group weapons,dock] [--against <checkout>] [--takes] [--layers]
-  [--pictures <dir>] [--budget] [--press] [--live]`: every sound of the game, and of the sound design's page, measured in
+  [--pictures <dir>] [--budget] [--press] [--live] [--apart gateSign [--over gate]]`: every sound of the game, and of the sound design's page, measured in
   headless Chrome (peak, loudness, spectrum, length, clicks), beside another checkout's, with spectrogram sheets and what a
   battle of them costs; the page pressed through live; and (`--live`) the built game's sound asleep where it should be, for a
-  change to a sound or the mix (see that file). After a change under `src/audio/` or `docs/mockups/sound/src/`, first
+  change to a sound or the mix (see that file); `--apart`: how alike the sounds whose names begin so are, to each other and to every other warning, and what of each is lost under others, for a new boss's signs. After a change under `src/audio/` or `docs/mockups/sound/src/`, first
   `node docs/mockups/sound/build.mjs`.
 - `node tests/tools/soundrecord.mjs [--scenes dogfight,battle,bossmusic,battlemusic,raid,duel,incursion,swarm,organ,organloose,organguards,organrun] [--seconds 25] [--html before=x.html,after=y.html]
   [--film]`: the built game's own sound recorded into `shots/`, a scripted hand flying the same fight in each build, to listen to;
@@ -321,12 +325,15 @@ whole. Each tool's own header says more.
 - `npm run film -- gas-giant-fight <out folder>`: a sector's surface over the gas giant from your seat: the works struck, hiding in the cloud, too deep and the climb, a bolt, the gate.
 - `npm run film -- gas-giant-life <out folder>`: what floats over the gas giant besides its works, and its guards: past each, the racks let go, an Anvil and Forks fought, a balloon and a barge shot down.
 - `npm run film -- walkers <out folder>`: the three great walkers walking, firing, kneeling and falling on desert and ice, 40 s.
+- `node tests/tools/crawlerhands.mjs [--ways rush,missiles,guard,late,never,idle] [--seeds 1-6] [--seconds 200] [--sector 8] [--side compact] [--hands good]`: what the ground war's command crawlers cost and are worth, flown by
+  scripted hands: one that goes straight for theirs, one that does with missiles alone, one that breaks its guard first, one that never does, one that does nothing: hulls lost, when it fell, how long yours stood, vehicles and places won (see that file).
 - `node tests/tools/warform.mjs [--seeds 1-6] [--seconds 200] [--role push] [--side compact] [--sector 5] [--calm] [--over] [--marks n]`: how the two armies on the ground stand, fire and fall, a line a seed: how lined up they are, rounds in the air (the ground's, at whoever flies, the ships'), who flies, great shells at once, salvos of rockets, losses, hulls in each other, how long one stood barred, slopes, how far the front went, posts that changed hands, how many more posts were yours at the end (`won`), for each army's wall of light how long it stood, how often it burst and what it stopped, the pairs of great rockets sent and blown up on their rails, and an arc gun's strokes, those that leapt and the leaps.
 - `npm run film -- ground-vehicles <out folder>`: the Compact's vehicles and both navies' rocket rack near by, a salvo walking over a line, and one at you, 50 s. `npm run film -- vehicle-kinds <out folder>`: each kind of both
   armies from 150 up with a number and no name, for somebody who has not seen them to say what each is: add a kind there with each new vehicle.
 - `npm run film -- ground-rockets <out folder>`: the great rockets and the arc guns of both navies: rising, landing, shot on their rails, one turned inside, two strokes and one broken from behind, 46 s.
 - `npm run film -- ground-war <out folder>`: two armies over a strip of desert and the war round them, from the haze down to among the tanks, you on a column, a post falling, 51 s. `npm run shot -- groundwar --gpu --sheet`: the same in six stills.
-- `npm run film -- ground-war-air <out folder> --mb 11`: ground and air as one battle, mostly from the seat: down through the fight for the sky, one falling, a bombing run of each side, low over the armies, 53 s. `npm run gpuframe -- --scenes groundair,groundairlow`: a frame with that air full and five going down. `--scenes groundheavy`: a great rocket leaving near by as an arc gun strikes.
+- `npm run film -- ground-war-air <out folder> --mb 11`: ground and air as one battle, mostly from the seat: down through the fight for the sky, one falling, a bombing run of each side, low over the armies, 53 s. `npm run gpuframe -- --scenes groundair,groundairlow`: a frame with that air full and five going down. `--scenes groundheavy`: a great rocket leaving near by as an arc gun strikes. `--scenes groundcrawler,groundcrawlersmoke`: their command crawler near by, its guard's wall up, and in its smoke.
+- `npm run film -- ground-crawlers <out folder> --mb 11.5`: both armies' command crawlers: whole, flares, the wall coming round, parts shot off, smoke, the end; then yours in trouble, 50 s. `npm run shot -- groundcrawlers --sector 8 --gpu --sheet`: the same in ten stills.
 - `npm run film -- ground-guns <out folder> --guns <role,role>` (was `groundfilm`): ground defences as a player meets them,
   `--slow` to see what they do, `--near` each gun close by as well (see `scripts/film/scenes/ground-guns.mjs`).
 - `node tests/tools/basefight.mjs [--hands ...] [--bases ...] [--sectors ...] [--sizes raid,assault,siege] [--seeds 1-16] [--ships all] [--wing] [--stays] [--plus none,flak:3] [--all none,flak]`: the attack on your base flown to its
@@ -340,6 +347,7 @@ whole. Each tool's own header says more.
   and what mending that costs beside what it pays, by the yard.
 - `npm run film -- cairn-reacts <out folder>`: the city as an attack begins, in it, won, in feast and hurt, 52 s. `npm run shot -- cairnalarm --gpu`: the first 30 s of an attack and after it is won, by day and night, from two places; `cairnreacts`: calm,
   feast, hurt, fallen. `npm run gpuframe -- --scenes basefight,basealarm,portfight,portalarm,portcity,portfeast`: what the sirens' beams and a feast cost a frame.
+- `npm run film -- outpost-levels <out folder>`: the same at levels II to IV, 48 s: each, one improved, a ship rising, the guns at raiders, a level lost, by night (`npm run shot -- cairnoutposts` with `POST=2,3,4,4burnt`).
 - `npm run film -- cairn-outposts <out folder>`: the outposts, 48 s: the four hills, one bought, its plane to Cairn and back, the shield, a raid, burnt, mended. `npm run shot -- cairnoutposts --gpu --sheet`: one
   whole, burnt and mended by day and night; `cairnmap`: on the build map. `npm run gpuframe -- --scenes postcity,postfight,postnear,postbare`: four of them, one burnt; `postbare` is `postnear` without.
 - `npm run film -- cairn-port <out folder>`: the trade port, 56 s: its five levels, the piers, the bulker, night, a raid. `npm run gpuframe -- --scenes basecity,portcity,basedrop,portdrop,portbare,portview,basefight,portfight`:
@@ -348,6 +356,9 @@ whole. Each tool's own header says more.
   it lasts and how many gun-seconds of the ring it meets, low and high, for two ships; for a change to the yard's hulls, shutters or what sees you.
 - `node tests/tools/nightfoes.mjs [--side compact] [--hours 0,18.6] [--far 60,150,300,500] [--foes 4] [--shots <dir>]`: how far the enemies attacking your base
   stand out from what is round them at each hour, beside noon, fliers and vehicles, for a change to the hours' light or to how an enemy is lit (see that file).
+- `npm run film -- starfall <out folder>`: the mystery ship in the Shop as chapters are done and as it is won, then Starfall from your
+  seat and from near. `npm run shot -- starfall` is the shell filling, full and falling with four guns, `starfall-many` one let go at nobody, one, three and six foes at level 1 and six at level 5, `npm run shot -- mystery-ship`
+  the Shop and Loadout from no chapter to won, `npm run shot -- starfall-card` its card at levels 1, 3 and 5, and `npm run gpuframe`'s scene `starfall` what a full shell costs in a fight.
 - `npm run film -- capital-own <out folder>`: the upgrades only the Compact's capital has, 47 s: bought in the tab, your shield far from the ship and near it (Shelter),
   shot down in a battle and in its bay (Pull-back), out again. `npm run shot -- capital-own` is the tab alone.
 - `npm run film -- two-guns <out folder>`: the relic of the story's third chapter beside your ship, 53 s: joined, a lean, a turn, a shot, the blast, a boost, left
@@ -424,4 +435,4 @@ whole. Each tool's own header says more.
   the step timed here and there in turn beside the prism's fight, for a change meant to make it cheaper, or with `--whole <n> [--guns flak] [--size siege]` whole attacks on your base, in seconds a fight (see that file).
   The times are for GitHub (`npm run remote -- stepcost`) or a quiet machine; run `simtrace.mjs` first.
 - `scripts/restack.sh <worktree> <squash commit>`: for a branch stacked on a PR since squashed into main, merges main
-  in without the false clashes (see that file).
+  in without the false clashes (see that file). `scripts/land.sh A B` needs none: it takes a whole stack in one run.

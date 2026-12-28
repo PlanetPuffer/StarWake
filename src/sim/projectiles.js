@@ -1,10 +1,11 @@
 // Preallocated projectile pool. Slots are reused; nothing is allocated per shot.
 // Iteration walks every slot, so killing any projectile mid-iteration is safe.
 import { Vector3 } from 'three';
-import { targetable } from './ai.js';
+import { leadTarget, targetable } from './ai.js';
 import { offHeading, turnToward } from './steer.js';
 import { taperAt } from './guns.js';
 
+const _lead = new Vector3();
 const STRIKES = 64; // more than end between two frames
 
 export function createProjectiles(max = 400) {
@@ -27,6 +28,8 @@ export function createProjectiles(max = 400) {
     // A Needle dart's homing (see steer): the ship it curves toward (by `targetId`, so a recycled ship is never
     // chased), `turn` radians a second at most, while it lies within `seek` radians of its heading. null: none.
     target: null, targetId: -1, turn: 0, seek: 0,
+    falls: false, // it left a Starfall's shell (see starfall.js): it curves toward where its target will be, not where it is
+    star: false,  // …and is drawn with that shell's gold edge
     clings: 0,    // a Devilfish's: how long its light clings to whoever it burns (see damage.js); 0: none
     bundle: null, // one of many that fly at once: `left` of them may still strike you (a breath's: starwakebreath.js); null: alone
     violet: false, // your violet self's (starwakeagain.js), drawn so
@@ -69,14 +72,15 @@ export function createProjectiles(max = 400) {
       s.target = null;
       return;
     }
-    turnToward(s.vel, s.pos, t.flight.position, s.turn * dt, s.vel.length());
+    const speed = s.vel.length(), at = (s.falls && leadTarget(s.pos, t.flight.position, t.flight.velocity, speed, _lead)) || t.flight.position;
+    turnToward(s.vel, s.pos, at, s.turn * dt, speed);
   }
 
   const api = {
     max,
     activeCount: 0,
     strikes,
-    spawn({ pos, vel, damage, owner, life, radius, clings = 0, kind = 'bolt', pierce = 1, damageKind = null, source = -1, side = null, target = null, turn = 0, seek = 0, leaps = 0, leap = 0, falloff = 0, bounces = 0, bounce = null, burst = 0, clearOf = null, taper = null, muzzle = 0, twin = -1, fall = 0, bundle = null, violet = false }) {
+    spawn({ pos, vel, damage, owner, life, radius, clings = 0, kind = 'bolt', pierce = 1, damageKind = null, source = -1, side = null, target = null, turn = 0, seek = 0, leaps = 0, leap = 0, falloff = 0, bounces = 0, bounce = null, burst = 0, clearOf = null, taper = null, muzzle = 0, twin = -1, fall = 0, falls = false, star = false, bundle = null, violet = false }) {
       const s = free.pop();
       if (!s) return false;
       s.serial++;
@@ -109,6 +113,8 @@ export function createProjectiles(max = 400) {
       s.targetId = s.target ? s.target.id : -1;
       s.turn = turn;
       s.seek = seek;
+      s.falls = falls;
+      s.star = star;
       s.leaps = leaps;
       s.leap = leap;
       s.falloff = falloff;

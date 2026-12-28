@@ -282,9 +282,10 @@ export function planBattlefield(seed, heightAt) {
   };
 }
 
-/** Where nothing large may stand: circles down the length of `field`, as the sim's `clearings` are. */
-export function fieldClearings({ at }) {
+/** Where nothing large may stand: circles down the length of `field`, as the sim's `clearings` are, and with `crawlers` one at each end where a command crawler stands (sim/warcrawler.js). */
+export function fieldClearings({ at, side }, crawlers = false) {
   const out = [];
   for (let u = STRIP.from; u <= STRIP.to; u += 100) out.push({ x: at.x(u, 0), z: at.z(u, 0), r: STRIP.half });
+  if (crawlers) for (const u of [STRIP.from, STRIP.to]) out.push({ x: at.x(u, side * 340), z: at.z(u, side * 340), r: 150 });
   return out;
 }

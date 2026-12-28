@@ -11,10 +11,10 @@ const every = (spots) => ({
 
 /**
  * The attack of `seed` at its fullest, a siege, every defence a base can hold bought: seven or eight fliers, a dropship still on its way down, vehicles, and most guns
- * with something to fire at; null if it never fills in FILLS seconds.
+ * with something to fire at; null if it never fills in FILLS seconds. `posts`: its outposts, as the save has them.
  */
-export function fullAttack({ baseSim, baseWith, DT, controls, SPOTS }, seed) {
-  const sim = baseSim({ seed, sector: 16, size: 'siege', base: { ...baseWith(every(SPOTS), { wall: 3 }), lots: { l1: { id: 'gunnery', level: 3 }, l2: { id: 'beacon', level: 3 } } } });
+export function fullAttack({ baseSim, baseWith, DT, controls, SPOTS }, seed, posts = {}) {
+  const sim = baseSim({ seed, sector: 16, size: 'siege', base: { ...baseWith(every(SPOTS), { wall: 3 }), lots: { l1: { id: 'gunnery', level: 3 }, l2: { id: 'beacon', level: 3 } }, posts } });
   const full = ({ fliers, landings, vehicles, guns }) => fliers.length >= 7 && guns.guns.filter((g) => g.ship.ai.quarry).length > 14 && landings.some((k) => k.ship.alive && k.phase === 'glide') && vehicles.length > 0;
   for (let i = 0; !full(sim.baseFight); i++) {
     if (i > FILLS / DT) return null;

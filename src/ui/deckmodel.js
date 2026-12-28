@@ -28,7 +28,7 @@ export const TILE_WORDS = Object.freeze({
   cloak: 'CLOAK', repair: 'REPAIR', overdrive: 'OVERDRIVE', drone: 'DRONE', flares: 'FLARES',
   arcburst: 'ARC', phaseblink: 'BLINK', beamsurge: 'BEAM', tractorclamp: 'CLAMP', armoursurge: 'ARMOUR', mortarstrike: 'STRIKE', aegisbubble: 'AEGIS',
   needles: 'NEEDLES', barrier: 'BARRIER', ramprow: 'RAM', talons: 'TALONS', siegelock: 'SIEGE', launchrider: 'RIDER', wakewreck: 'WAKE', callshoal: 'SHOAL',
-  regrow: 'REGROW', acidspit: 'SPIT', shed: 'SHED',
+  regrow: 'REGROW', acidspit: 'SPIT', shed: 'SHED', starfall: 'STARFALL',
 });
 
 /**
@@ -136,6 +136,7 @@ export const MODULE_ICONS = {
   flares: 'M4 1 L8 6 L12 1 L8 3.5 Z M1.2 11 A1.8 1.8 0 1 0 4.8 11 A1.8 1.8 0 1 0 1.2 11 Z M6.2 13.5 A1.8 1.8 0 1 0 9.8 13.5 A1.8 1.8 0 1 0 6.2 13.5 Z M11.2 11 A1.8 1.8 0 1 0 14.8 11 A1.8 1.8 0 1 0 11.2 11 Z',
   arcburst: 'M6.5 6.5h3v3h-3Z M7 0h2l-1 4Z M7 16h2l-1-4Z M0 7v2l4-1Z M16 7v2l-4-1Z M2 3.4 3.4 2 5.8 5.1Z M12.6 2 14 3.4 10.9 5.8Z M2 12.6 3.4 14 5.1 10.2Z M14 12.6 12.6 14 10.2 10.9Z',
   phaseblink: 'M9 2 L15 8 L9 14 V10.5 L11.5 8 L9 5.5 Z M1 7h2v2H1Z M4.5 7h2.5v2H4.5Z',
+  starfall: 'M8 4.6 9 7 11.4 8 9 9 8 11.4 7 9 4.6 8 7 7Z M8 0l.6 1.6L8 3.2 7.4 1.6Z M13.6 2.4l-.6 1.6-1.6.6.6-1.6Z M2.4 2.4 4 3l.6 1.6L3 4Z M14.4 8l-1.2.6-1.2-.6 1.2-.6Z M4 8l-1.2.6L1.6 8l1.2-.6Z M13.4 13.4 12 12.8 11.4 11.4 12.8 12Z M4.6 11.4 4 12.8l-1.4.6.6-1.4Z M8 12.8l.6 1.4L8 16l-.6-1.8Z',
   beamsurge: 'M1 7h14v2H1Z M3.5 3.5h1.5v9H3.5Z M7.25 3.5h1.5v9h-1.5Z M11 3.5h1.5v9H11Z',
   tractorclamp: 'M2 2h3v6a3 3 0 0 0 6 0V2h3v6a6 6 0 0 1-12 0Z M6.5 6.5h3v3h-3Z',
   armoursurge: 'M8 1 L14 3.5 V8 Q14 13 8 15 Q2 13 2 8 V3.5 Z M8 4.5 L11.5 8.5 H9.5 V11.5 H6.5 V8.5 H4.5 Z',

@@ -21,6 +21,7 @@ import { BURST } from '../../src/sim/ovarch.js';
 import { STOLEN } from '../../src/sim/rack.js';
 import { PLAYABLE_SIDES, SIM_SIDES } from '../../src/sim/sides.js';
 import { WING_GUN } from '../../src/sim/wing.js';
+import { gateSounds } from './gatecatalogue.js';
 
 /** What `createAudio` has that is no sound: turning it on and off, and asking after it. */
 const CONTROLS = ['volume', 'resume', 'suspend', 'finish', 'setHidden', 'setVolume', 'sample', 'playing', 'cut'];
@@ -321,6 +322,8 @@ export function catalogue() {
     twice('Missiles and secondaries', `${ITEMS.swarm.name}, a target marked`, 'Your swarm pod paints an enemy', 'paint'),
     twice('Missiles and secondaries', 'Mine dropper, a mine waking', 'A mine arms or goes after someone', 'mineArm'),
     ...ABILITY_IDS.map((id) => twice('Abilities', ITEMS[id].name, 'You use it', id)),
+    twice('Abilities', 'Starfall', "The Starwake's own ability begins: its shots start to hang", 'starfall'),
+    twice('Abilities', 'Starfall, let go', 'Its shots all fall at once', 'starfallGo'),
     ...modules(),
     twice('Modules and shields', 'Switchblade, wings folding', 'Its wings snap back: a boost, or flat out', 'wingsFold'),
     entry('Modules and shields', 'Switchblade, wings opening', 'Its wings swing open, on the brake or under easy throttle, and lock', 2.4, [0, 1.2].flatMap((at) => [[at, 'wingsOpen'], [at + 0.45, 'wingsLock']])),
@@ -405,9 +408,11 @@ export function catalogue() {
     twice('World', 'An Organ’s guards riding out', 'Five of them go down their rails at once', 'railsRun'),
     twice('World', 'An Organ’s guard ringing', 'Its own sound has gone over a guard, which fires twice as fast for a while', 'guardRings'),
     twice('Warnings', 'An Anvil’s shell due', 'An Organ’s heavy guard is about to throw a shell', 'shellDue'),
+    entry('Warnings', 'Your violet self closing in', 'It comes up your own way behind you: its engine’s beat nears and quickens', 4, Array.from({ length: 12 }, (_, i) => [[0, 0.6, 1.15, 1.66, 2.12, 2.53, 2.9, 3.22, 3.5, 3.73, 3.92, 4.1][i], 'violetNears', Math.min(7, Math.floor(i * 0.7))])),
     entry('Warnings', 'An Organ’s sound nearing', 'A front of sound comes at you: its hum climbs as it nears', 1.9, Array.from({ length: 8 }, (_, i) => [i * 0.2, 'soundNears', Math.floor(i * 0.75)])),
     twice('Hits', 'Your hull ringing', 'An Organ’s sound goes through your ship', 'hullRings', 1),
     ...devilfish(),
+    ...gateSounds(entry),
     twice('Warnings', 'A Ghost fading', 'Its masts latch up, its veil runs down it and its engines go out', 'ghostFades'),
     run('Warnings', 'A Ghost in the dark', 'It hums where it is, while it cannot be seen', 4, 1.2, 'ghostHum'),
     twice('Warnings', 'A Ghost kicking in the dark', 'It fires its cold engines for a moment and leaves a wisp', 'ghostCough'),

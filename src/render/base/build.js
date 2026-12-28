@@ -7,7 +7,7 @@ import { FILL, HALLS, LEVEL, LOTS, OUTPOSTS, SECTIONS, SPOTS, STRIP, STRIP_DECK,
 import { BUILDINGS, HIGH, TOWN, emptyLot } from './buildings.js';
 import { lift, spout } from './cliff.js';
 import { berthsIn } from './parked.js';
-import { outpost } from './outpost.js';
+import { farGuns, outpost } from './outpost.js';
 import { cranes, port } from './port.js';
 import { L, P, cliffs, corners, createSite, hang, hash, heart, mast, mix3, rubble, scaffold, spot, terraceTop, wall, within } from './parts.js';
 import { SECTION, TAU, upright } from './soup.js';
@@ -68,6 +68,8 @@ const DRAW = {
     berths.forEach((b) => atBerth(c, b));
   },
 };
+/** What is drawn of piece `name` from far off alone, onto soup `s` after all the rest: an outpost's guns. */
+export const drawFar = (name, part, s) => { if (part && isPost(name)) farGuns(s, OUTPOSTS.find(({ id }) => name === `post${id}`), part); };
 /** Whether piece `name` is an outpost, off on a hill of its own. */
 export const isPost = (name) => name.startsWith('post');
 /** Piece `name` drawn from `part` of the state (piecesOf): a site (createSite). `free(x, z, w)`: whether the plateau is bare there. */

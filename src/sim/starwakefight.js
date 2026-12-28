@@ -19,6 +19,7 @@ import { BREATH } from './starwakebreath.js';
 import { COMMUNION, HINTS } from './starwakecommunion.js';
 import { WARM } from './starwakewarm.js';
 import { STARS } from './starwakestars.js';
+import { SAYS as BOSS_SAYS } from './starwakewindow.js';
 import { createRounds } from './starwakerounds.js';
 import { NEEDLE, TEAR, WRECK, createWreck } from './starwakewreck.js';
 import { REFILL, createDrive, stepDrive } from './starwakeboost.js';
@@ -589,6 +590,8 @@ export function createStarwakeFight(sim, foe, io) {
     steerTo(f, goal, UP, undefined, undefined, controls);
   }
 
+  /** A blow of the road's: the share of your hull, and your ship is seen and heard to take it. */
+  function strikes(harm) { io.burn(harm); emit({ type: 'starwakeRam', id: foe.id, pos: you.flight.position.clone() }); }
   /** What its great attacks at the end of the road do in the world (starwakebreath.js, starwakestars.js). */
   const breathes = {
     turns: (i) => emit({ type: 'starwakeTurns', id: foe.id, shell: i, lasts: BREATH.turns, pos: f.position.clone() }),
@@ -602,18 +605,25 @@ export function createStarwakeFight(sim, foe, io) {
     casts: (k) => emit({ type: 'starwakeCasts', id: foe.id, kind: road.stars.kind, star: k, pos: f.position.clone() }),
     joins: () => emit({ type: 'starwakeJoins', id: foe.id, kind: road.stars.kind, lasts: STARS.joins, pos: road.stars.stars[0].at.clone() }),
     runs: (k) => emit({ type: 'starwakeRuns', id: foe.id, star: k, pos: road.stars.stars[k].at.clone() }),
-    bursts: io.bursts,
+    bursts: (at) => (road.stars.kind === 'opens' ? emit({ type: 'starwakeShell', id: foe.id, pos: at }) : io.bursts(at)),
     stands: io.star,
+    opens(boss) {
+      emit({ type: 'starwakeWindow', id: foe.id, what: 'opens', boss, pos: road.stars.window.at.clone() });
+      if (!said.has(boss)) { said.add(boss); emit({ type: 'callout', what: STARWAKE, name: HINTS.by, text: BOSS_SAYS[boss] }); }
+    },
+    warns: (boss, lasts, lot) => emit({ type: 'starwakeWindow', id: foe.id, what: 'warns', boss, lasts, k: lot, pos: road.stars.window.at.clone() }),
+    fires: (boss, k) => emit({ type: 'starwakeWindow', id: foe.id, what: 'fires', boss, k, pos: road.stars.window.at.clone() }),
     looses(star, vel, life) {
       star.vel.copy(vel);
       star.life = life;
       emit({ type: 'starwakeLoose', id: foe.id, pos: star.pos.clone() });
     },
     burns: io.burn,
+    strikes,
   }, returns = {
     leaves: (i) => emit({ type: 'starwakeAgain', id: foe.id, what: 'leaves', chase: i, pos: you.flight.position.clone() }),
     aims: (lasts) => emit({ type: 'starwakeAgain', id: foe.id, what: 'aims', lasts, pos: road.again.position.clone() }),
-    strikes(harm) { io.burn(harm); emit({ type: 'starwakeRam', id: foe.id, pos: you.flight.position.clone() }); },
+    strikes,
     gathers: () => emit({ type: 'starwakeAgain', id: foe.id, what: 'gathers', pos: road.again.position.clone() }),
     stands() {
       road.twin = io.twin(road.again.position, road.again.quaternion);

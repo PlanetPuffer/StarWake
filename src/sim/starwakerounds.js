@@ -8,6 +8,7 @@ import { createBreath } from './starwakebreath.js';
 import { createCommunion } from './starwakecommunion.js';
 import { LAST as LAST_PASS } from './starwakegreat.js';
 import { createStars } from './starwakestars.js';
+import { BOSSES } from './starwakewindow.js';
 import { createWarmth } from './starwakewarm.js';
 
 /** The first half of its hull is the duel as it is; from `from` on, the rounds: each down `to` that share, and its great attacks after the breath. */
@@ -18,7 +19,7 @@ export const ROUNDS = Object.freeze({
     Object.freeze({ to: 0.32, does: Object.freeze(['bursts', 'warm']) }),
     Object.freeze({ to: 0.23, does: Object.freeze(['again', 'communion']) }),
     Object.freeze({ to: 0.14, does: Object.freeze(['charges', 'dash']) }),
-    Object.freeze({ to: 0.04, does: Object.freeze(['bursts', 'charges']) }),
+    Object.freeze({ to: 0.04, does: Object.freeze(['opens', 'opens']) }),
   ]),
 });
 /** Seconds of its guns and answers between two of its great attacks, and before the first of a round; and how long it waits for the moment for a dash. */
@@ -33,10 +34,14 @@ const AGAIN_FROM = 2, HELD = 2, OTHERS = ['plain', 'bursts', 'charges', 'dash', 
 export function createRounds(rng, before = false) {
   const breath = createBreath(), stars = createStars(), warm = createWarmth(), again = createAgain(), communion = createCommunion(rng.fork('communion')), swaps = rng.chance(0.5); // (A and B change places in some fights)
   let next = 0, rests = 0, extra = [], waited = 0, began = false, last = null; // (the last begun but for a breath)
+  const windows = [...BOSSES]; // two of them in each fight, in turn
+  windows.splice(rng.fork('the window').int(0, windows.length - 1), 1);
+  if (swaps) windows.reverse();
+  let opened = 0;
   const named = (what) => (swaps && what === 'bursts' ? 'charges' : swaps && what === 'charges' ? 'bursts' : what);
   const due = (share) => { let r = -1; if (share <= ROUNDS.from) { r = 0; while (r < LAST && share <= ROUNDS.each[r].to) r++; } return r > HELD && !communion.done ? HELD : r; };
   const s = {
-    breath, stars, warm, again, communion, twin: null, round: -1, now: null,
+    breath, stars, warm, again, communion, windows, twin: null, round: -1, now: null,
     get on() { return s.round >= 0; },
     /** It is to dash, and has not begun to. */
     get dashes() { return s.now === 'dash' && !began; },
@@ -57,7 +62,7 @@ export function createRounds(rng, before = false) {
       } else if (what === 'warm') warm.begin();
       else if (what === 'again') again.begin();
       else if (what === 'communion') communion.begin(before);
-      else if (what !== 'dash') stars.begin(what, turnOf(), you);
+      else if (what !== 'dash') stars.begin(what, turnOf(), you, what === 'opens' ? windows[opened++ % windows.length] : null);
     },
     /** `dashes`: whether a dash is under way. */
     step(dt, share, may, dashes, you) {

@@ -99,21 +99,21 @@ export function belt(b, [x, y, z], r, w, a0, a1, n) {
 
 /** Where the light gun drawn by `tracker` at `at`, `u` big, hinges and fires from. */
 export const trackerAt = ([x, y, z], u) => ({ at: [x, y + 0.42 * u, z], hinge: 0.2 * u, muzzles: [-0.62, 0.62].map((q) => [x + q * u, y + 0.46 * u, z - 2.1 * u]) });
-/** The light gun that follows ships: a small house and two barrels on a ring of its own at `at`; it turns by `turrets[1]`, its nose narrowed by `nose`. */
-export function tracker(b, at, u, nose = [0.9, 0.55]) {
+/** The light gun that follows ships: a small house and two barrels on a ring of its own at `at`; it turns by `turrets[n]`, its nose narrowed by `nose`; with a `name` it can come off. */
+export function tracker(b, at, u, nose = [0.9, 0.55], n = 1, name = null) {
   const { box, bl, barrel, move, rod } = b, [x, y, z] = at;
   rod([x, y - 0.5, z], [x, y + 0.2, z], 0.62 * u, { paint: 'dark', seg: 10 });
-  move([x, y, z], yaws(1), () => {
+  move([x, y, z], yaws(n), () => {
     box([0.95 * u, 0.62 * u, 1.25 * u], [x, y + 0.42 * u, z + 0.12 * u], { both: false, nose, tail: [0.8, 0.8], cut: 0.12 * u, paint: 'patch' });
     bl([0.5 * u, 0.1 * u, 0.06], [x, y + 0.62 * u, z - 0.46 * u], { paint: 'lamp', both: false });
-    move([x, y + 0.42 * u, z - 0.2 * u], lifts(1, 0.16), () => {
+    move([x, y + 0.42 * u, z - 0.2 * u], lifts(n, 0.16), () => {
       for (const q of [-0.62, 0.62]) {
         box([0.24 * u, 0.36 * u, 1.0 * u], [x + q * u, y + 0.42 * u, z - 0.2 * u], { both: false, paint: 'dark', cut: 0.05 });
         barrel([x + q * u, y + 0.46 * u], z - 2.1 * u, z - 0.6 * u, [[0, 0.1 * u, 'accent'], [0.18, 0.1 * u, 'metal'], [0.2, 0.07 * u, 'metal'], [1, 0.08 * u, 'dark']], 0.045 * u, { seg: 6, deep: 0.2, both: false });
       }
       bl([1.3 * u, 0.2 * u, 0.24 * u], [x, y + 0.42 * u, z - 0.1 * u], { both: false });
     });
-  });
+  }, { far: name !== null, name });
 }
 
 /** A rocket rack's twelve tubes as rocketsalvo.js counts them: the four of its left pod, of the middle one and of the right, each [column (-1.5 to 1.5), row (0 lowest)]. */

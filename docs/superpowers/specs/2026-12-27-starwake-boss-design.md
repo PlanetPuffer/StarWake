@@ -591,7 +591,7 @@ No stock ship that takes a way out at once is caught, from any side (`gateways.m
 **Its film** (`npm run film -- gate-attacks`): each attack from aside, with what is safe marked by the film, then from the seat. A fresh reader of its stills could tell every attack and its way out from aside, but from the seat alone only
 the door: there the hull about you fills the view and a fire is a sheet across it. What tells a pilot is the sign, the line in the comms and the arrow at the edge.
 
-**Its sounds** are all borrowed from the Devilfish and others: none is its own yet. **Not in it:** its attacks in stages 4 and 5 (stage 3's: step 2b).
+**Its sounds:** "The Gate's sounds", below. **Not in it:** its attacks in stages 4 and 5 (stage 3's: step 2b).
 
 ### Step 2b: stage 3's attacks, and the horn that flies home
 
@@ -708,6 +708,50 @@ With its hull reached, it was three times as quick to kill, so it has more.
 
 *Ruled by the coordinating session:* this is where it stays. The older rule of thumb, no ship over 1.6 times the Wayfarer, gives way to "every ship wins over a third in a good hand": the Mattock and the Switchblade die about twice as often as the Wayfarer.
 
+### The Gate's sounds
+
+**Where things are.** `src/audio/gate.js` the sounds, 41 of them; `gateear.js` when each is heard, by its events and, for what goes on between them, by how it stands. Tests `gatesound`. Names for the
+owner `tests/tools/gatecatalogue.js`. Film `npm run film -- gate-sounds <out> --sound effects`. *Nobody has heard any of it: it is judged by its levels, its pictures and the measures below.*
+
+**One voice in three:** old iron under strain, breath through a throat, and its heart's one clear note (587 Hz), which is under everything from stage 1, 21 dB lower than in stage 5 where it is alone.
+
+**A sign for each attack,** as long as its tell and fullest as it ends:
+
+| Attack | Its sign | Nearest other sign | Nearest other warning |
+|---|---|---|---|
+| The wall | three swells of one low voice, each higher and wider | 0.56 | 0.44 |
+| The pinwheel | five even strokes, each falling | 0.58 | 0.52 |
+| The lid | everything falls, link by link, on a chain | 0.69 | 0.68 |
+| The barrel, hollow | six bare strokes round a pipe that begins to hum | 0.74 | 0.64 |
+| The barrel, filled | rolls of low fire, quicker and quicker, 4.2 s | 0.61 | 0.66 |
+| The door | a train's horn: one short, one long, never changing | 0.64 | 0.50 |
+| The old war | three ships' horns: low, high, between | 0.64 | 0.57 |
+| The slot | two ticks, high and low, drawing together | 0.73 | 0.65 |
+| The cartwheel | iron spokes going over, quicker and quicker | 0.70 | 0.67 |
+| The rope | six strands plucked and strained, creaking | 0.84 | 0.71 |
+| The cuts | a blade drawn, with nothing under it | 0.73 | 0.64 |
+| Let go | four threads snap, and a drive lights | 0.64 | 0.53 |
+| The millstones | stone on stone, slow, one wheel to each side | 0.61 | 0.62 |
+| The geysers | knocks from under a plate, two and two, higher each time | 0.56 | 0.56 |
+| Wreck to wreck | its heart's note alone, then the octave; the wreck answers, struck three times | 0.85 | 0.79 |
+| The flower | six notes out from the middle, all of them staying | 0.69 | 0.58 |
+| Whole again | six blows, nearer together, over one long breath | 0.61 | 0.79 |
+
+*The measure* (`tests/soundshape.js`, `soundcheck.mjs --apart`): each sound's picture by tenths of a second and thirds of an octave, as the ear weighs them, 30 dB deep; how much of either is not in the other,
+0 the same and 1 nothing alike, wherever within 0.2 s they are most alike. The yardstick is the Devilfish's signs, which are on the game now: the two nearest have 0.54, and one of them is 0.25 from another boss's warning.
+
+**Which way.** *The wall* calls from its open side, a soft double note every half second till it has gone by, higher the higher the slice is over you, and from the middle once you are in it. *The pinwheel* is heard from the side its
+arms come from. *The lane* sounds at both its ends. *The millstones* sound from where each wheel will stand. The rest come from the Gate itself. Left and right only: the game's sound has no up and down, so the wall says it by pitch.
+
+**Two at once.** Most of its attacks are over before the next sign, and a sheet of fire is heard no longer than it burns. The wall, the lid, the slot, a cut, the clap and a thrown ship outlast their turn: over each of them, at least half of what
+every other sign of its stage is known by stands out, at the worst moment for it to begin (by the recipes, in the test). Its bed is some 15 dB under every sign, and nine tenths of each stands over it.
+
+**Levels and cost.** The signs are -17 to -21 dB, as the Devilfish's; the greatest blows (the clap, the burst, its end) -13 to -14; nothing over -5.8 dBFS; its fight at its busiest costs the audio thread 2.0 yardsticks, the Swarm's 2.9, 3.5 allowed.
+
+**Rulings.** A change of stage cuts whatever it was at, but not what it had let go: a wall or a ship on its way to you is heard till it is by. Its killing blow is its own sound and not a ship's blast; that is heard out (6.3 s; it
+stands open at 2.6), then one far blow on iron, and nothing. *Still the game's own, as every boss's:* the alarm as it
+comes, the alarm of its last stage, the tone as its hull is sealed, and the blast of a part as it goes, under the tearing that is the Gate's.
+
 ### The duel, step 1, first half: in open dark
 
 Reached only by Tab+PgDn, the film and the measuring tool; nothing of it is in any run. `src/sim/starwakefight.js` its mind, `starwakeguns.js` its guns, `starwakeboost.js` its boost, `starwakeanswers.js` its answers.
@@ -773,7 +817,7 @@ A win takes a good hand 3:15 to 4:30, the shortest of all these 2:57; a loss com
 ### The duel, step 2, first part: the end of the road
 
 The last half of its hull, still only by Tab+PgDn. The first half is as it was. `src/sim/starwakerounds.js` the five rounds, `starwakebreath.js` Starfall, `starwakestars.js` the constellation, `starwakewarm.js`, `starwakeagain.js` the chases (the ship is `standTwin` in `world.js`), `trail.js` the wake that stays; `src/render/starwakeroad.js` and `starwakefrost.js` how they look.
-**Not in:** Communion (its first part is below), the constellation's window (round 5 takes its bursts and its charge again meanwhile), the wreck, the jump, the Gate.
+**Not in:** Communion (its first part is below), the constellation's window (below), the wreck, the jump, the Gate.
 
 **Rulings.**
 - *A slice that lasts* gets two others after its own list, then its breath again, never the same twice running. From round 3 the first of the two is the chases, if no violet ship flies.
@@ -848,3 +892,24 @@ The rest came in its second part, below.
 **Balance** (60 fights a cell, `starwakefight.mjs` on GitHub; before in brackets). Wins of 60 for a good hand: Wayfarer 30 (27), Nightjar 47 (50), needle 30 (30), rail 13 (11), Mattock 19 (11); average 5 (5), weak 0 (0). The Mattock's eight more are chance: over 240 fights 59 with Communion and 58 without, some 15 of 60. A good hand strikes 4.8, 6.4 and 8.5 s after the many stand; an average one 8, 11 and 17. *Sitting it out* (a good hand that strikes nothing, `--hands sits`) wins 28 of 60 against 30 and takes 47 s longer: no profit in it.
 
 **Frame** (`gpuframe`, High, 2560x1440 at ratio 2, best of 5): the duel 12.4 ms, Communion's sky 11.8, with the plates 13.6, turned aside 13.8, the light 16.3. So it adds at most 1.4 ms, and 3.9 in the light's 3 s; on Low 1.4 and 2.0.
+
+### The duel, step 2, the window
+
+The constellation's third ending. `src/sim/starwakewindow.js` the window and what each boss fires, `starwakestars.js` the wheel; `src/render/starwakewindow.js` how it looks; `src/audio/roadear.js` when it and the violet chaser are heard. `tests/starwakekit.js` (`WINDOW_WAYS`) has the way the scripted hands fly out of each; their Maelstrom one is poor at a late start, so `tests/starwakewindow.test.js` has its own swerve for that.
+
+**Rulings.**
+- *Two of the three* come in each duel, by its seed, in turn, and both in round 5, which no longer repeats the bursts and the charge.
+- *The window goes with you,* 300 ahead, and eases round to your nose, until the boss gives its warning; from then it stands still, so whoever moves aside is out.
+- *The Organ's front* leaves at 200 a second, is 88 round as it starts and grows on the way; 28% of a stock hull. Its horns light over the 1.1 s before.
+- *The Maelstrom's lines* are two lots of 25, spread flat and running side by side, not out of one point: on lines that met, whoever flew in was struck by all of them. Thin for 1.05 s, burning for 0.7 s; 17% as one strikes, 12% a second on it.
+- *The Dreadnought's guns* are eight, 0.22 s apart, bow to stern, each lit before it fires. A shell goes where you will be, but its aim is fixed 0.35 s before. It bursts 17 wide for 7%, the whole broadside 30% at most.
+- *It hides what is behind it.* The other sky, the boss, its light and the rim are drawn before all that is see-through, and the boss is cut off at the rim, so nothing of it stands out of the hole.
+- *Both bosses are built as the duel is,* a slice at a time, and drawn once unseen, so nothing is made or sent to the graphics chip when a window opens.
+- *The comms* (WREN) say each boss's name and its way out the first time in a duel that it comes.
+- *The violet chaser's sound* is its engine's beat, two low thuds, from where it is: 0.62 s apart far off, 0.17 on you, higher and harder by eight steps. It stops as it flies by.
+
+**Measured** (28 December, load about 10). *Frame* (`gpuframe`, 1728x1000 at ratio 2, best of 7, High and Low): the duel in its first half 5.4 and 1.2 ms; the same moment of round 5 without a window 4.7 and 1.0, with the Organ 5.3 and 1.4, the Maelstrom 5.2 and 1.3, the Dreadnought 5.2 and 1.4. So it adds at most 0.6 ms. *Build:* 0.8 to 1.4 s for a pair, in slices of 4 ms. One step of the Organ was 35 ms and is 26 now (ruled fine: it falls in the wait before the duel), the rest under 20 (its drawing is in smaller parts, the same to the last bit).
+*As it opens:* the longest frame, the graphics chip waited for, 8 to 20 ms by run, beside a middle one of 6.5 to 8; no shader is made then.
+*Ways out,* answered 0.2 s after the warning: no harm from any of the three, with one exception. The Organ's front catches the two slowest, the Mattock and the Ironclad, unless they boost: with boost every ship is out even 0.5 s after the warning. The Maelstrom's first lot misses whoever flies on as they were; after its second warning a braking swerve clears it. Flying straight on costs 25 to 27%. A blow (the front, a line as it strikes, a shell) is seen and heard as a ram is; what goes on burning is not.
+*Balance* (60 fights a cell, `starwakefight.mjs` on GitHub; before in brackets), wins of 60 for a good hand: Wayfarer 30 (30), Mattock 20 (19), rail 13 (13), Nightjar 49 (47); average 5 (5). Of the Wayfarer's lost fights round 5 had none. Run at cb9ef5f; `src/sim` has since changed only in what is told of a blow, not in the fight.
+*Sound* (`soundcheck.mjs`; nobody has listened): a warning stays the loudest, so the chaser's beat at its nearest is 6 dB under a missile's warning (-40 against -34 dB, weighted) and 12 dB under it far off (-46). It is low (its middle at 215 to 425 Hz), and every warning turns it down by half, as it does guns. It may be faint in a fight: one number in `sheet.js`, `violetNears`.

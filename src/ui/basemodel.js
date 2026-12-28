@@ -1,7 +1,7 @@
 // What the build map of your base says (the home-planet design's §3), apart from the page: the places on the map, the one
 // panel for what is picked, the words, and which place an arrow key goes to. Pure; ui/basemap.js draws it.
 import { LOTS, OUTPOSTS, SECTIONS, SPOTS, sideOf } from '../gen/baseplan.js';
-import { BASE_NAME, BEACON_SHIPS, BUILDINGS, DEFENCES, MEDICAL, PORT_PAYS, PORT_PRICES, POST_PRICES, SCHOOL, SHIP_PRICES, SPOT_AT, WORKSHOP_OFF, YARD_EVERY, ZONES, allowed, allowsAt, breakAt, countOf, dutyPlaces, fixAll, keysOf, movesFor, onDuty, placeOf, postKey, portPays, sellsFor, thingAt, tryAct, yardWork } from '../sim/base.js';
+import { BASE_NAME, BEACON_SHIPS, BUILDINGS, DEFENCES, MEDICAL, PORT_PAYS, PORT_PRICES, POST_PRICES, SCHOOL, SHIP_PRICES, SPOT_AT, WORKSHOP_OFF, YARD_EVERY, ZONES, allowed, allowsAt, breakAt, countOf, dutyPlaces, fixAll, keysOf, levelStands, movesFor, onDuty, placeOf, postKey, portPays, sellsFor, thingAt, tryAct, yardWork } from '../sim/base.js';
 import { GUNS } from '../sim/baseguns.js';
 import { UP_MOST } from '../sim/baseships.js';
 import { STAND_HULL } from '../sim/basestands.js';
@@ -111,11 +111,15 @@ function portLine(base) {
   return `${pays} a sector. Hit, ${scoreText(tryAct(breakAt(base, 'port'), { do: 'fix', at: 'port' }).cost)} to fix.`;
 }
 
-/** What the outpost at `at` does at level I, and, built, what a hit would cost to fix or that it does nothing till then. */
+/** What each level of an outpost brings, and all that stands at each. */
+const POST_ADDS = Object.freeze(['', '', 'two flak guns', 'a flak battery and a ship of its own', 'a second flak battery and a second, better ship']);
+const POST_HAS = Object.freeze(['', '', ' Two flak guns.', ' Two flak guns, a flak battery, a ship.', ' Two flak guns, two flak batteries, two ships.']);
+/** What the outpost at `at` does at level I, and, built, what stands there and what a hit would cost to fix, or what it is worth till then. */
 const postGives = (at) => `Tells of ${at === 'postsouth' ? 'raids' : 'landings on its side'} sooner. Fly low along its strip, once an attack: full shield.`;
 function postLine(base, at) {
-  if (thingAt(base, at).broken) return 'Broken. It does nothing till fixed.';
-  return `${postGives(at)} Hit, ${scoreText(tryAct(breakAt(base, at), { do: 'fix', at }).cost)} to fix.`;
+  const { level, broken } = thingAt(base, at);
+  if (broken) return level === 1 ? 'Broken. It does nothing till fixed.' : `Level ${ROMAN[level]} broken. Works as level ${ROMAN[level - 1]}.`;
+  return `${postGives(at)}${POST_HAS[level]} Hit, ${scoreText(tryAct(breakAt(base, at), { do: 'fix', at }).cost)} to fix.`;
 }
 
 /** What the next level of `t` adds. */
@@ -123,15 +127,17 @@ function nextLine(t) {
   const level = t.level + 1;
   if (level > mostOf(t.id)) return '';
   if (t.id === 'port') return `Level ${ROMAN[level]}: pays ${PORT_PAYS[level]} a sector${PORT_ADDS[level]}.`;
+  if (t.id === 'post') return `Level ${ROMAN[level]}: ${POST_ADDS[level]}.`;
   if (t.id === 'wall') return `Level ${ROMAN[level]}: ${scoreText(WALL_HULL[level - 1])} hull.`;
   if (t.id === 'tower') return `Level ${ROMAN[level]}: ${scoreText(TOWER_HULL[level - 1])} hull.`;
   if (Object.hasOwn(BUILDINGS, t.id)) return `Level ${ROMAN[level]}: ${givesAt(t.id, level)}.`;
   return level === 2 ? 'Level II: a quarter more hull, 15% more fire.' : 'Level III: half more hull, 30% more fire.';
 }
 
+const AIR = Object.freeze({ words: 'HITS AIR', marks: Object.freeze(['ship']) });
 /** What a defence or a defending ship hits, `{ words, marks }`, a gun's read from the guns' own table, or null for one that does not shoot. */
 export function hitsOf(id) {
-  if (Object.hasOwn(SHIP_PRICES, id)) return { words: 'HITS AIR', marks: ['ship'] };
+  if (Object.hasOwn(SHIP_PRICES, id)) return AIR;
   if (id === 'pointdef') return { words: 'STOPS SHELLS AND MISSILES', marks: [] };
   const { ground, air } = GUNS[id] ?? {};
   if (!ground && !air) return null;
@@ -336,7 +342,7 @@ function panelOf(progress, { pick = null, move = null, ask = null }, readOnly, f
     sub: [t.broken && 'Broken', `Level ${ROMAN[t.level]}`, kind === 'store' ? 'In store' : zoneOf(pick)].filter(Boolean).join(' · '),
   };
   if (kind === 'port') out.line = portLine(base);
-  if (kind === 'post') out.line = postLine(base, pick);
+  if (kind === 'post') Object.assign(out, { line: postLine(base, pick), hits: levelStands(t) >= 2 ? AIR : null });
   if (kind === 'store') {
     out.level = t.level;
     if (!readOnly) Object.assign(out, { buttons: storeButtons(progress, pick, ask), hint: t.broken ? '' : placeWords(base, pick), note: move ? 'Esc puts it back.' : '' });
@@ -349,7 +355,7 @@ function panelOf(progress, { pick = null, move = null, ask = null }, readOnly, f
     out.buttons = [fix, ...(kind === 'port' || kind === 'post' ? [] : [salvage]), ...markButton(progress, pick)];
   } else {
     if (t.level < mostOf(t.id)) out.buttons = [button(progress, { do: 'improve', at: pick }, 'Improve')];
-    if (kind !== 'post') out.then = nextLine(t) || 'At its best.'; // (more levels of an outpost are to come)
+    out.then = nextLine(t) || 'At its best.';
   }
   if (kind === 'spot') {
     out.buttons.push(button(progress, { do: 'move', at: pick, to: 'store' }, 'Take down'));

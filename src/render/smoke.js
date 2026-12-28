@@ -12,12 +12,12 @@ import { bakeStormNoise, stormNoise } from './storm.js';
 import { sunDirection } from './surface.js';
 import { glowTexture } from './textures.js';
 
-const CLOUDS = 2, ON_GROUND = 1; // drawn at once: one sent for you and one for your wing (see sim/smoke.js send), in a ground fight one of its own
+const CLOUDS = 2, ON_GROUND = 4; // drawn at once: one sent for you and one for your wing (see sim/smoke.js send), in a ground fight one of its own, or two for each command crawler
 const BOMBS = 4;
 const SPARKS = 4;       // …and the places marked for them
 const CLEAR = 45;
 const PAST = [14, 10];  // its billows stray this far out of it, level and up
-const STEPS = { high: 24, low: 14 }, WITHIN = 0.5; // looks along a ray, and the share of them it takes from inside, where a veil does the rest
+const STEPS = { high: 24, low: 14 }, PAIRED = 7, WITHIN = 0.5; // looks along a ray, and the share of them it takes from inside, where a veil does the rest; a crawler's two lie over each other and fill the view, so each is looked along this seldom, without its finest billows
 const BOMB = 2.3;       // a bomb's radius
 const FLIES = 0.6;      // a spark is this long on its way to its place
 const BLINK = 13;       // it and its bomb blink together: this much of a turn a second
@@ -57,6 +57,13 @@ void main() {
   vec3 ro = cameraPosition - uAt, rd = normalize(vW - cameraPosition), mid = uMid - uAt;
   vec3 a = (mid - uHalf - ro) / rd, b = (mid + uHalf - ro) / rd, lo = min(a, b), hi = max(a, b);
   float t0 = max(max(lo.x, max(lo.y, lo.z)), 9.0), t1 = min(hi.x, min(hi.y, hi.z));
+  if (uTear < 0.01) { // whole, it is a flat ball: only what of the ray lies in it is looked along
+    vec3 e = vec3(1.0, ${SMOKE.flat.toFixed(3)}, 1.0), o = ro * e, d = rd * e;
+    float a2 = dot(d, d), half2 = dot(o, d), far2 = ${(SMOKE.radius * 1.45).toFixed(1)} * uOpen, in2 = half2 * half2 - a2 * (dot(o, o) - far2 * far2);
+    if (in2 <= 0.0) discard;
+    t0 = max(t0, (-half2 - sqrt(in2)) / a2);
+    t1 = min(t1, (-half2 + sqrt(in2)) / a2);
+  }
   if (t1 <= t0) discard;
   float stride = (t1 - t0) / uSteps, clear = 1.0, met = 0.0, lit = 0.0;
   float t = t0 + stride * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
@@ -147,11 +154,11 @@ export function createSmokeView(sim, root, scene, effects, light = { way: sunDir
     box = new THREE.BoxGeometry(2, 2, 2);
     const shared = {
       uNoise: { value: stormNoise() }, uSun: { value: light.way }, uTone: { value: light.tone }, uHaze: { value: new THREE.Color() },
-      uFog: { value: new THREE.Vector2(1e6, 2e6) }, uFine: { value: 1 },
+      uFog: { value: new THREE.Vector2(1e6, 2e6) },
     };
     for (let i = 0; i < (sim.groundFight ? ON_GROUND : CLOUDS); i++) {
       const own = { uAt: { value: new THREE.Vector3() }, uMid: { value: new THREE.Vector3() }, uHalf: { value: new THREE.Vector3() }, uWay: { value: new THREE.Vector3(1, 0, 0) } };
-      for (const k of ['uOpen', 'uTear', 'uGone', 'uAge', 'uInside', 'uSteps']) own[k] = { value: 0 };
+      for (const k of ['uOpen', 'uTear', 'uGone', 'uAge', 'uInside', 'uSteps', 'uFine']) own[k] = { value: 0 };
       const mesh = new THREE.Mesh(box, new THREE.ShaderMaterial({ uniforms: { ...shared, ...own }, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, side: THREE.BackSide, fog: false }));
       mesh.name = 'smokeCloud';
       mesh.frustumCulled = false; // its place is in its uniforms
@@ -255,8 +262,9 @@ export function createSmokeView(sim, root, scene, effects, light = { way: sunDir
         u.uHaze.value.copy(scene.fog.color);
         u.uFog.value.set(scene.fog.near, scene.fog.far);
       }
-      u.uSteps.value = Math.round(STEPS[quality === 'low' ? 'low' : 'high'] * (1 - (1 - WITHIN) * u.uInside.value));
-      u.uFine.value = quality === 'low' ? 0 : 1;
+      const paired = c.by === 'crawler';
+      u.uSteps.value = Math.round((paired ? PAIRED : STEPS[quality === 'low' ? 'low' : 'high']) * (1 - (1 - WITHIN) * u.uInside.value));
+      u.uFine.value = paired || quality === 'low' ? 0 : 1;
       // Where it sorts among what is see-through: at its near side, and never nearer than it covers, so your flames lie over it.
       _p.copy(c.pos).sub(eye);
       const off = _p.length();

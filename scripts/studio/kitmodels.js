@@ -134,6 +134,8 @@ const GUNS = [['pd', 'pdturret'], ['heavy', 'terracegun']].flatMap(([kind, role]
 /** By defence, how far its guns are ever laid, where that is less than the check would try. */
 const LAID = { grazer: { turretYaw: CRADLE_MOUNT.yaw, turretPitch: CRADLE_MOUNT.pitch }, warden: { turretPitch: WARDEN_MOUNT.pitch }, rocketcarrier: { turretPitch: [0.1, 1.31] }, smokegun: { turretPitch: [SMOKE_PITCH, SMOKE_PITCH] }, anvil: { turretPitch: [-1.4, 0.12] } };
 
+/** How far round all of `turrets` may go (crawlers.js). */
+const inAll = (turrets) => turrets.reduce(([a, b], { yaw = [-3.1, 3.1] }) => [Math.max(a, yaw[0]), Math.min(b, yaw[1])], [-3.1, 3.1]);
 /** What passes into another part on purpose in an attacker's vehicle. */
 const into = (part, over, why) => ({ kind: 'cuts', part: `moving part ${part}`, into: over && `moving part ${over}`, why });
 const RECOIL = 'the gun runs back into its housing as it fires';
@@ -192,8 +194,8 @@ const ALL = [
   ...Object.entries(RELIC_SHAPES).map(([id, draw]) => ({ name: `relic ${id}`, draw, ground: 0 })),
   ...Object.entries(GROUND).filter(([id]) => !VEHICLES[id] && !ATTACKERS[id]).map(([id, { draw, field }]) => ({ name: `defence ${id}`, draw, ground: 0, travel: LAID[id] ?? (field ? (id.endsWith('falls') ? { falls: [0, 1] } : { left: [0, 20], door0: [0, 1], door1: [0, 1], door2: [0, 1], clock: [0, 6] }) : undefined) })),
   ...Object.entries(VEHICLES).map(([name, { draw }]) => ({ name: `convoy ${name}`, draw, ground: 0 })),
-  ...Object.entries(ATTACKERS).map(([id, { draw, laid, kind, hovers }]) => ({ name: `attacker ${id}`, draw, ground: 0, allow: RUNS_IN[id],
-    travel: { turretYaw: kind === 'siegegun' ? [0, 0] : [-3.1, 3.1], turretPitch: laid, ...(kind === 'flaktank' && { jab: [0, 1] }), ...(hovers && { drives: [0, 1], tuck: [0, 1] }), ...(kind === 'stalker' && { jab: [0, 1], walk: [0, 6], stride: [0, 1], jet: [0, 1] }) } })),
+  ...Object.entries(ATTACKERS).map(([id, { draw, laid, kind, hovers, turrets }]) => ({ name: `attacker ${id}`, draw, ground: 0, allow: RUNS_IN[id],
+    travel: { turretYaw: kind === 'siegegun' ? [0, 0] : turrets ? inAll(turrets) : [-3.1, 3.1], turretPitch: laid, ...(kind === 'flaktank' && { jab: [0, 1] }), ...(hovers && { drives: [0, 1], tuck: [0, 1] }), ...(kind === 'stalker' && { jab: [0, 1], walk: [0, 6], stride: [0, 1], jet: [0, 1] }) } })),
   ...['hegemony', 'compact'].flatMap((side) => [
     ['folded', { tuck: [0, 1], jet: [0, 1] }], ['sunk', { low: LOWS[side], jet: [0, 1] }],
     ...['down', 'up'].map((way, i) => [`walking, its guns ${way}`, { walk: [0, 6], turretYaw: [-3.1, 3.1] }, { stride: 1, turretPitch: ATTACKERS[`${side} stalker`].laid[i] }]),
