@@ -5,6 +5,7 @@
 // A test file that times steps with it is named `<name>perf.test.js`: `npm test` runs those after the rest, one file at
 // a time, so no other test file loads the machine while they time (load skews the ratios, not only the times).
 import assert from 'node:assert/strict';
+import { heldLine } from '../scripts/test-queue-lib.mjs';
 import { FLEET_OUT_MOST } from '../src/sim/fleetjobs.js';
 import { TURNING_POINT } from '../src/sim/commander.js';
 import { CAPITAL_ARRIVAL } from '../src/sim/capital.js';
@@ -344,6 +345,16 @@ function* benchRounds(fights, chunks, steps, countSpares) {
     for (let c = 0; c < chunks; c++) take(sims, c);
     yield { ms: least.map(median), sims };
   }
+}
+
+/**
+ * A timing test's `figure` held to `limit` (at most that), `name` its own in its file. Each reading is printed, one over
+ * its limit too, for the test queue to name those near it (see scripts/test-queue-lib.mjs nearLines). `detail` goes
+ * with the failure.
+ */
+export function held(name, figure, limit, detail = '') {
+  console.log(heldLine(name, figure, limit));
+  assert.ok(figure <= limit, `${name}: ${figure.toFixed(3)} over its limit ${limit}${detail && `: ${detail}`}`);
 }
 
 /** `fights` timed over one round (see benchRounds), as `npm run bench` prints them: `{ ms, sims }`. */

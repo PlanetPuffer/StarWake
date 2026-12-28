@@ -132,7 +132,7 @@ function death(signal) {
 /** The reporter's JSON lines as `{ counts, failures, took }` (`took`: the seconds of each test not within another, in order); a parent that failed only through its subtests is left out. */
 export function parseEvents(text) {
   const counts = { tests: 0, pass: 0, fail: 0, cancelled: 0, skipped: 0 };
-  const failures = [], took = [];
+  const failures = [], took = [], held = [];
   for (const line of text.split('\n')) {
     let e;
     try {
@@ -141,6 +141,7 @@ export function parseEvents(text) {
       continue; // empty, or cut off by a kill
     }
     if (e.t === 'took') took.push(e.ms / 1000);
+    else if (e.t === 'held') held.push({ name: e.name, figure: e.figure, limit: e.limit, file: e.file });
     else if (e.t === 'diagnostic') {
       const m = /^(\w+) (\d+)$/.exec(e.message);
       if (m && m[1] in counts) counts[m[1]] = Number(m[2]);
@@ -148,7 +149,29 @@ export function parseEvents(text) {
       failures.push(e.signal ? { name: `${basename(e.file)} ${death(e.signal)}`, file: e.file } : { name: e.name, file: e.file, line: e.line, ...(e.error && { error: e.error }) });
     }
   }
-  return { counts, failures, took };
+  return { counts, failures, took, held };
+}
+
+/** The line a timing test says a figure and its limit in (see tests/benchkit.js `held`), and such lines read out of `text`, what it printed. */
+export const heldLine = (name, figure, limit) => `held ${JSON.stringify({ name, figure, limit })}`;
+export const heldIn = (text) => [...text.matchAll(/^held (\{"name":.*\})$/gm)].map((m) => JSON.parse(m[1]));
+
+/** A figure at this share of its limit or more is near it. */
+const NEAR = 0.95;
+/**
+ * A line for each figure of `held` (`{ name, figure, limit, file }`, a reading each, in the order read) of which any
+ * reading came within 5% of its limit, the nearest first: so one over its limit in a round and under it in a later one
+ * is named, and how it read last.
+ */
+export function nearLines(held) {
+  const figures = new Map();
+  for (const h of held) {
+    const key = `${h.file}\n${h.name}`, most = figures.get(key)?.most;
+    figures.set(key, { ...h, most: Math.max(h.figure, most ?? h.figure), last: h.figure });
+  }
+  const n = (x) => Number(x.toPrecision(4));
+  return [...figures.values()].filter((f) => f.most >= f.limit * NEAR).sort((a, b) => b.most / b.limit - a.most / a.limit)
+    .map((f) => `near its limit: ${f.name} ${n(f.most)} of ${n(f.limit)} (${((100 * f.most) / f.limit).toFixed(1)}%)${f.most > f.limit ? `, ${n(f.last)} when last read` : ''}${f.file ? ` (${f.file})` : ''}`);
 }
 
 const clip = (s, n = 160) => (s.length > n ? `${s.slice(0, n - 3)}...` : s);
@@ -156,10 +179,10 @@ const clip = (s, n = 160) => (s.length > n ? `${s.slice(0, n - 3)}...` : s);
 export const said = (f) => `${f.name}${f.file ? ` (${f.file}${f.line ? `:${f.line}` : ''})` : ''}`;
 
 /**
- * What goes to stdout, at most MAX_LINES: commit, counts, the flaky timing tests, the failing tests, the log, the exit
+ * What goes to stdout, at most MAX_LINES and the `near` lines (see nearLines), which are never cut: commit, counts, the flaky timing tests, the failing tests, the log, the exit
  * code. `twice`: what GitHub ran once more, and why. When there are too many, the failures are cut (and said to be), never the flaky ones' line.
  */
-export function summaryLines({ commit, counts, failures, flaky = [], slow = [], twice = [], note, log, code }) {
+export function summaryLines({ commit, counts, failures, flaky = [], slow = [], twice = [], near = [], note, log, code }) {
   const head = [`commit ${commit}`, `${counts.tests} tests: ${counts.pass} pass, ${counts.fail} fail, ${counts.cancelled} cancelled, ${counts.skipped} skipped${note ? `; ${note}` : ''}`];
   if (flaky.length) head.push(clip(`flaky perf, failed in the run and passed alone: ${flaky.map(said).join('; ')}`, 300));
   if (slow.length) head.push(clip(`slow and new, nothing of it checked here, left to the full suite: ${slow.join(', ')}`, 300));
@@ -168,15 +191,15 @@ export function summaryLines({ commit, counts, failures, flaky = [], slow = [], 
   const room = MAX_LINES - head.length - tail.length;
   let listed = failures.map((f) => clip(`FAIL ${said(f)}`));
   if (listed.length > room) listed = [...listed.slice(0, room - 1), `FAIL ... ${listed.length - room + 1} more in the log`];
-  return [...head, ...listed, ...tail];
+  return [...head, ...listed, ...near, ...tail];
 }
 
 /** What `npm run t` says: commit, counts, every failing test in full (what was thrown), the log and the exit code. */
-export function fullLines({ commit, counts, failures, flaky = [], log, code }) {
+export function fullLines({ commit, counts, failures, flaky = [], near = [], log, code }) {
   return [`commit ${commit}`, `${counts.tests} tests: ${counts.pass} pass, ${counts.fail} fail, ${counts.cancelled} cancelled, ${counts.skipped} skipped`,
     ...(flaky.length ? [`flaky perf, failed in the run and passed alone: ${flaky.map(said).join('; ')}`] : []),
     ...failures.flatMap((f) => [`FAIL ${said(f)}`, ...(f.error ? f.error.trimEnd().split('\n').map((l) => `  ${l}`) : [])]),
-    `log ${log}`, `exit ${code}`];
+    ...near, `log ${log}`, `exit ${code}`];
 }
 
 const VALUED = ['--test-name-pattern', '--test-skip-pattern', '--test-timeout'];

@@ -8,6 +8,7 @@ const { AWAY, beside, shoot, shown } = await import('./deathkit.js');
 const { BREAKUP_TIME } = await import('../src/sim/capitalbreak.js');
 const { raidSector, watch } = await import('./capitalkit.js');
 const { DT } = await import('./simkit.js');
+const { held } = await import('./benchkit.js');
 
 for (const [name, side, pieces] of [['the Bastion', 'hegemony', 5], ['the Talon', 'compact', 6]]) test(`${name}, done for in one go: all ${pieces} of its pieces are drawn before it splits, a little each frame, so the break holds no frame up`, () => {
   const sim = raidSector(3, 8, side);
@@ -25,7 +26,8 @@ for (const [name, side, pieces] of [['the Bastion', 'hegemony', 5], ['the Talon'
     else if (!at) slowest = Math.max(slowest, performance.now() - was);
   }
   assert.equal(view.sections().length, pieces);
-  assert.ok(at > 0 && at < 2 * slowest + 5, `the frame it splits in took ${at.toFixed(1)} ms, the slowest before it ${slowest.toFixed(1)}`);
+  assert.ok(at > 0, 'it split');
+  held(`the frame ${name} splits in (ms)`, at, 2 * slowest + 5, `the slowest before it ${slowest.toFixed(1)}`);
 });
 
 for (const [open, when] of [[9, 'once its finisher lies open'], [0.5, 'at once as it opens, its guns still sagging']]) test(`the Talon's shells are drawn ${when}, a little each frame, so one torn loose holds no frame up either`, () => {
@@ -47,5 +49,5 @@ for (const [open, when] of [[9, 'once its finisher lies open'], [0.5, 'at once a
     }
   }
   assert.equal(took.length, 3);
-  assert.ok(Math.max(...took) < 2 * slowest + 5, `the frames a shell comes away in took ${took.map((t) => t.toFixed(1)).join(', ')} ms, the slowest before them ${slowest.toFixed(1)}`);
+  held(`a frame a shell comes away in, ${when} (ms)`, Math.max(...took), 2 * slowest + 5, `${took.map((t) => t.toFixed(1)).join(', ')} ms, the slowest before them ${slowest.toFixed(1)}`);
 });

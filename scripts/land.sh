@@ -119,13 +119,14 @@ restack() {
 }
 
 # (Not local, as the traps read them: the branch and worktree it makes, what it has made so far, what runs and what is merged.)
-name='' tree='' made='' pushed='' running='' merged='' merging='' left=''
+name='' tree='' made='' pushed='' running='' merged='' merging='' left='' said=''
 tidy() {
   trap '' INT TERM HUP
   local run
   [ -z "$pushed" ] || for run in $(ghp run list --branch "$name" --json databaseId,status --jq '.[]|select(.status!="completed").databaseId' 2>/dev/null); do ghp run cancel "$run" >/dev/null 2>&1 || true; done
   [ -z "$made" ] || { git worktree remove --force "$tree" 2>/dev/null || true; git branch -qD "$name" 2>/dev/null || true; }
   [ -z "$pushed" ] || git push -q origin --delete "$name" 2>/dev/null || true
+  [ -z "$said" ] || { grep '^near its limit:' "$said" || true; rm -f "$said"; } # last, however it ended
 }
 trap tidy EXIT
 # Runs a command in the worktree, in the background, as bash hears a signal only between two commands or in a `wait`.
@@ -188,7 +189,11 @@ main() {
   done
   # Meanwhile the files that take seconds: they fail here in two minutes what the suite would in fifteen, and `tidy` ends it.
   within npm run --silent test:quick || refuse "the quick tests failed on $name (named above): nothing was merged"
-  within npm run --silent test:queue -- --remote || refuse "the suite failed on $name: nothing was merged"
+  said="$(mktemp)"
+  local code=0
+  within npm run --silent test:queue -- --remote >"$said" || code=$?
+  cat "$said"
+  [ "$code" = 0 ] || refuse "the suite failed on $name: nothing was merged"
 
   i=0
   for n in "$@"; do
