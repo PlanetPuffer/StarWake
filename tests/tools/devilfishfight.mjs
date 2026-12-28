@@ -12,21 +12,16 @@
 // (hull and shield) while it had both horns, one, and none. `--gone`: those parts of it (by their joints: horn, wing, right, left; tail) are off from the first. A bolt's harm is put to the last attack that fired any.
 import { flyBoss } from '../bossquarrykit.js';
 import { HANDS, shooter } from '../handskit.js';
+import { withFigures } from '../raykit.js';
 import { heeder } from '../raypilots.js';
-import { RAY, SEEKERS, SPIT } from '../../src/sim/devilfishattacks.js';
-import { LIKES } from '../../src/sim/devilfishmind.js';
+import { RAY } from '../../src/sim/devilfishattacks.js';
 import { holdSlot } from '../../scripts/test-slots.mjs';
 
 await holdSlot();
 
 const args = process.argv.slice(2), option = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);
 const seeds = Number(option('--seeds', 6)), from = Number(option('--from', 1)), seconds = Number(option('--seconds', 300)), wing = Number(option('--wing', 0)), gone = option('--gone', '').split(','), aims = option('--aims', null), dodge = args.includes('--dodge'), brief = args.includes('--brief'), spent = args.includes('--spent');
-const FIGURES = { ...RAY, seekers: SEEKERS, spit: SPIT, likes: LIKES };
-for (const [i, a] of args.entries()) if (args[i - 1] === '--with') {
-  const [, what, figure, value] = a.match(/^(\w+)\.(\w+)=(.+)$/);
-  if (FIGURES[what]?.[figure] === undefined) throw new Error(`no figure ${what}.${figure}`);
-  FIGURES[what][figure] = JSON.parse(value);
-}
+withFigures(args);
 const NEEDS_HORNS = new Set(['horns', 'shears']);
 const AIMS = { horns: (e) => e.role === 'rayhorn' || (e.role === 'devilfish' && e.ai.lost.hornR && e.ai.lost.hornL), hull: (e) => e.role === 'devilfish' };
 /** Whether anything of its comes at you now. */

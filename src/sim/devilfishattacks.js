@@ -17,16 +17,16 @@ const HORN_MUZZLE = Object.freeze([2.42, 0.04, -16.6]);
  * nearly ahead of it its mark must be (radians); `least`: …once it has tried for a while; `room`: how much farther out it goes, to come about in; `holds`: it is a shape, for which it slips by its mark, its face to them, about so far off; `again`: seconds into it at which their mark is taken afresh, for the next of its volleys; `follows`: …and its aim goes after them all the while, so fast (units a second); `trails`: it flies on for its next this long before its last shots are out; `body`: it is its own body that hits you; `snaps`: how many times its horns may shut, one after another, while they shut on nobody (a range: no more than three), and how fast (units a second) its aim `chases` them from the second on; `stands`: how far off them it is as they shut, and between: nearer, whoever leaves flies into its horns; `comes`: how fast it comes at them for it, at most, over what they fly; `looks`: how near their nose it is before its sign begins, where that is nearer than for the others; and what it does.
  */
 export const RAY = Object.freeze({
-  ripple: { stage: 1, tell: 0.9, does: 1.15, fix: 0.8, again: [1.5], follows: 40, level: true, up: true, near: 420, far: 760, face: 0.6, holds: 470, trails: 0.7, step: 0.075, gap: 0.1, shots: 7, lane: 34, aside: 30, speed: 480, reach: 900, damage: 11, second: 1.6 },
-  drill: { stage: 1, tell: 1.3, does: 2.4, fix: 0.6, up: false, near: 570, least: 540, far: 1250, room: 120, face: 0.45, ends: 420, passes: 280, every: 0.05, guns: 3, apart: 30, speed: 430, reach: 1300, damage: 15, radius: 5, spin: 120 * DEG, aside: 60, drift: 60 },
-  horns: { body: true, stage: 1, tell: 1.3, does: 0.8, fix: 0.35, up: true, near: 430, far: 620, room: 30, face: 0.55, comes: 330, shuts: 0.3, half: 120, thick: 20, ahead: 180, stands: 170, joins: 0.08, burns: 0.7, damage: 62, shove: 60, snaps: [2, 3], chases: 50, hold: { grip: 12, squeeze: 12, beat: 0.5, lasts: 3, mate: 1.5, boost: 0.3, breaks: 60 } },
-  lance: { stage: 1, tell: 1.5, does: 0.6, fix: 0.7, up: false, near: 120, far: 900, sees: 0.7, cone: 20 * DEG, width: 4.5, reach: 900, damage: 70, sweep: 15 * DEG, sweeps: 0.8 },
-  whip: { stage: 1, tell: 1.2, does: 1.8, fix: 0.9, follows: 60, straight: true, up: true, near: 390, far: 760, face: 0.6, holds: 430, trails: 1.2, every: 0.03, beat: 5, bend: 70, high: 5, speed: 440, reach: 1000, damage: 15 },
-  cross: { stage: 2, tell: 0.9, does: 2.2, fix: 0.65, again: [0.6, 1.6], follows: 45, straight: true, up: true, near: 395, far: 800, face: 0.6, holds: 435, trails: 0.1, walls: 3, apart: 1, hole: 48, rows: 2, late: 0.13, passes: 240, speed: 500, reach: 900, damage: 15 },
-  breach: { body: true, stage: 2, tell: 1.6, does: 2, rises: 1.6, under: 620, half: 120, bare: 70, thick: 17, damage: 85, weak: 60, shove: 80 },
-  noose: { stage: 2, tell: 1, does: 9, up: true, near: 420, far: 760, face: 0.6, holds: 460, radius: 230, flies: 300, pace: 620, high: 22, follows: 55, damage: 50, tight: 1.3, least: 1, thick: 3, clear: 10, dies: 0.35, quits: 4 },
+  ripple: { stage: 1, tell: 0.9, does: 1.15, fix: 0.88, again: [1.5], follows: 60, level: true, up: true, near: 420, far: 760, face: 0.6, holds: 470, trails: 0.7, step: 0.075, gap: 0.1, shots: 7, lane: 34, aside: 30, speed: 480, reach: 900, damage: 11, second: 1.6 },
+  drill: { stage: 1, tell: 1.3, does: 2.4, fix: 0.8, up: false, near: 570, least: 540, far: 1250, room: 120, face: 0.45, ends: 420, passes: 280, every: 0.05, guns: 3, apart: 30, speed: 460, reach: 1300, damage: 15, radius: 5, spin: 120 * DEG, aside: 60, drift: 60 },
+  horns: { body: true, stage: 1, tell: 1.3, does: 0.8, fix: 0.35, up: true, near: 460, far: 560, room: 40, face: 0.55, comes: 280, shuts: 0.3, half: 120, thick: 28, ahead: 180, stands: 170, joins: 0.08, burns: 0.7, damage: 62, shove: 60, snaps: [2, 3], chases: 72, hold: { grip: 12, squeeze: 12, beat: 0.5, lasts: 3, mate: 1.5, boost: 0.3, breaks: 60 } },
+  lance: { stage: 1, tell: 1.5, does: 0.6, fix: 0.8, up: false, near: 120, far: 900, sees: 0.7, cone: 20 * DEG, width: 5, reach: 900, damage: 70, sweep: 15 * DEG, sweeps: 0.8 },
+  whip: { stage: 1, tell: 1.2, does: 1.8, fix: 1.1, follows: 78, straight: true, up: true, near: 390, far: 760, face: 0.6, holds: 430, trails: 1.2, every: 0.03, beat: 5, bend: 70, high: 5, speed: 440, reach: 1000, damage: 15 },
+  cross: { stage: 2, tell: 0.9, does: 2.2, fix: 0.85, again: [0.8, 1.8], follows: 68, straight: true, up: true, near: 395, far: 800, face: 0.6, holds: 435, trails: 0.1, walls: 3, apart: 1, hole: 48, rows: 2, late: 0.13, passes: 240, speed: 500, reach: 900, damage: 15 },
+  breach: { body: true, stage: 2, tell: 1.6, does: 2, rises: 1.6, under: 620, half: 120, bare: 70, thick: 17, damage: 80, weak: 60, shove: 80 },
+  noose: { stage: 2, tell: 1, does: 9, up: true, near: 420, far: 760, face: 0.6, holds: 460, radius: 230, flies: 300, pace: 620, high: 22, follows: 55, damage: 50, tight: 1.05, least: 1, thick: 4, clear: 10, dies: 0.35, quits: 4 },
   shears: { stage: 2, tell: 1, does: 1.7, fix: 0.35, follows: 40, up: true, near: 440, far: 850, face: 0.6, holds: 470, looks: 0.35, wide: 35 * DEG, past: 8 * DEG, shuts: 1.4, width: 4.5, reach: 900, damage: 70 },
-  wrap: { body: true, stage: 2, tell: 2.6, does: 1.8, up: false, near: 560, least: 460, far: 1200, room: 40, face: 1.2, pace: 280, blind: 480, half: 200, prow: 30, inner: 90, over: 24, under: 32, mouth: 110, long: 130, damage: 130, opens: 3, passes: 1.2, takes: 1.5 },
+  wrap: { body: true, stage: 2, tell: 2.6, does: 1.8, up: false, near: 560, least: 460, far: 1200, room: 40, face: 1.2, pace: 280, blind: 480, half: 200, prow: 30, inner: 90, over: 24, under: 32, mouth: 110, long: 130, damage: 80, opens: 3, passes: 1.2, takes: 1.5 },
 });
 /**
  * Its missiles, let go now and then whatever else it is at: `count` of them by its stage, one every `apart` seconds, from its wings by turns, `every` so many seconds (a range, by its stage) at whoever
@@ -37,7 +37,7 @@ export const SEEKERS = { count: [2, 3, 4], every: [[18, 23], [17, 22], [12, 16]]
  * Its small guns, while it gets into place for its next: a burst of `shots`, one every `gap` seconds, every so many (at sector 4, and from 12 on), at whoever is `near` to `far` off and within `wide`
  * of its nose (radians), where they will be if they fly straight on, `strays` off that at most: to turn is to be out of it. None once its next sign has begun.
  */
-export const SPIT = { shots: 3, gap: 0.12, every: [1.6, 0.9], near: 130, far: 700, wide: 2, strays: 8, speed: 460, reach: 800, damage: 4 };
+export const SPIT = { shots: 3, gap: 0.12, every: [1.6, 0.9], near: 260, far: 700, wide: 2, strays: 0, speed: 340, reach: 800, damage: 3 };
 /** The radius of what its guns fire. */
 const BOLT = 3;
 

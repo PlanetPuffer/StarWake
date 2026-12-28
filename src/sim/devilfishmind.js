@@ -13,11 +13,13 @@ const RESTS = [0.1, 0.1, 0.1], FIRST = 2.5;
 /** …and so much longer for each outer wing it has lost: it is slower to come about. */
 const LAME = 0.6;
 /** Getting into place it comes about, and gathers way, so much harder than it does else, at sector 4 and from 12 on; and how fast it goes out for room, over what they fly. */
-const KEEN = [1.25, 1.7], OUT = [300, 380];
-/** Each of these is followed by the same other one, begun as it ends, whenever that can be done: the way out of the first is toward the second. */
-export const THEN = Object.freeze({ cross: 'horns', noose: 'drill' });
-/** …for which it needs no more than this much room. */
-const THEN_NEAR = { horns: 330, drill: 500 };
+export const PACES = { keen: [1.25, 1.7], out: [300, 380] };
+/** Each of these is followed by the same other one, begun as it ends: the way out of the first is toward the second. (With both horns gone, its walls are by its breach.) */
+export const THEN = { noose: ['drill'], cross: ['horns', 'breach'] };
+/** …for which it needs no more room than this. */
+const THEN_NEAR = { drill: 500, horns: 330 };
+/** What follows `what` as its body is now, or null. */
+export const after = (ship, what) => THEN[what]?.find((next) => whole(ship, next)) ?? null;
 /** It gives up getting into place after this long, and takes another. */
 const PATIENCE = 5;
 /** Getting into place for so long, it does one of its short ones on the way if it stands right for it. */
@@ -33,7 +35,7 @@ const TURNS = 120, GIVES = 15;
 /** Standing off, it comes round ahead of whoever it is for, within this of their nose (radians: well inside the window), before its sign begins; so long at most, for one who will not look. */
 const SEEN = 0.45, WAITS = 1;
 /** These begin with its nose on them, from far enough off. */
-const AIMED = new Set(['drill', 'horns']);
+const AIMED = new Set(['drill']);
 /** …but these come at them, from wherever it is. */
 const CLOSE = new Set(['horns', 'lance', 'breach', 'wrap']);
 /** An attack it stands right for is worth more to it than one it must fly to: half as much for each this many seconds of the way; far more so as it breaks off a noose. */
@@ -70,7 +72,7 @@ function whole({ ai: { lost } }, what) {
 }
 
 /** Whether it may do `what` now: it can, it did neither of its last two, it is not left the way its noose is, and is no breach or great move straight after that: whoever is just out of the ring flies fast up or down, the way those come; nor a drill as it breaks its noose off, the slowest to line up. */
-const free = (ship, what, stage) => LIKES[what][stage - 1] > 0 && !ship.ai.last.includes(what) && whole(ship, what) && !(ship.ai.noose?.dies === null && RAY[what].up) && !((what === 'breach' || what === 'wrap') && ship.ai.last[0] === 'noose') && !(THEN[what] && ship.ai.last.includes(THEN[what]) && whole(ship, THEN[what]));
+const free = (ship, what, stage) => LIKES[what][stage - 1] > 0 && !ship.ai.last.includes(what) && whole(ship, what) && !(ship.ai.noose?.dies === null && RAY[what].up) && !((what === 'breach' || what === 'wrap') && ship.ai.last[0] === 'noose') && !ship.ai.last.includes(after(ship, what));
 
 /** In a nebula's gas you see but so far: it stands off for its shapes at this much of the way. */
 const MURK = 0.66;
@@ -90,6 +92,7 @@ function soon(ship, what, q) {
 /** The attack it takes next at flight `q`. */
 function choose(ship, stage, q) {
   const { ai } = ship, far = q.position.distanceTo(ship.flight.position);
+  if (ai.then && whole(ship, ai.next)) return ai.next; // the second of a pair before all else
   if (ai.owes) return 'wrap';
   if (ai.next && whole(ship, ai.next)) return ai.next;
   let best = null, most = 0;
@@ -128,7 +131,7 @@ function finish(ship, sim, stage, { rest = RESTS[stage - 1], used = true } = {})
   if (used) {
     ai.count++;
     ai.last = [what, ...ai.last].slice(0, 2);
-    if (THEN[what] && whole(ship, THEN[what])) [ai.next, ai.then, ai.rest] = [THEN[what], ai.act.who, 0];
+    if (after(ship, what)) [ai.next, ai.then, ai.rest] = [after(ship, what), ai.act.who, 0];
   }
   ai.act = null;
   ai.fly.lean = null;
@@ -193,7 +196,7 @@ function seek(ship, sim, dt, stage, seen) {
 function snipe(ship, sim, dt, seen) {
   const { ai, flight: f } = ship;
   ai.spits -= dt;
-  if (ai.spits > 0 || ai.spit || ai.caught || (ai.act && ai.act.mode !== 'set')) return;
+  if (ai.spits > 0 || ai.spit || bearsDown(ship)) return;
   const sights = (q) => { const d = _to.copy(q.position).sub(f.position).length(); return d > SPIT.near && d < SPIT.far && forwardOf(f.quaternion, _fwd).angleTo(_to) < SPIT.wide; };
   pickGunMark(ship, ship, sim, REPICK, sights);
   const who = ai.quarry ?? sim.player;
@@ -232,14 +235,15 @@ const offNose = (at, q) => forwardOf(q.quaternion, _up).angleTo(_right.copy(at).
 /** Get into place for `act` at flight `q`: true once it is there. */
 function getThere(ship, act, q, dt) {
   const { ai, flight: f } = ship, { fly } = ai, spec = RAY[act.what];
-  const d = _to.copy(q.position).sub(f.position).length(), near = act.chain ? THEN_NEAR[act.what] : nearest(ship, act.what, act.t);
+  const d = _to.copy(q.position).sub(f.position).length(), near = act.chain ? THEN_NEAR[act.what] ?? 0 : nearest(ship, act.what, act.t);
+  const out = PACES.out[0] + (PACES.out[1] - PACES.out[0]) * ai.hard;
   forwardOf(f.quaternion, _fwd);
   if (act.what === 'breach') { // down past you, and well under
     _aim.position.copy(q.position).y -= spec.under;
     _way.copy(_aim.position).sub(f.position);
     const deep = _way.length() < 220;
-    go(fly, _way, OUT[0], q);
-    fly.turn = 1.6;
+    go(fly, _way, out, q, out);
+    fly.turn = 2.2;
     return deep;
   }
   if (spec.holds && d >= (act.goes ? near - GIVES : near) && d <= spec.far) { // (there once, it does not go out again for a step they take after it)
@@ -253,7 +257,7 @@ function getThere(ship, act, q, dt) {
     act.out = false;
     return _fwd.angleTo(_to) < spec.face;
   }
-  if (act.what === 'wrap' && d >= near && d <= spec.far && _fwd.angleTo(_to) < spec.face) return true;
+  if (!spec.holds && !AIMED.has(act.what) && d >= near && d <= spec.far && _fwd.angleTo(_to) < spec.face) return true;
   if (d < 300 && _way.copy(f.velocity).sub(q.velocity).angleTo(_to) < 0.7) { // it is coming right at you: on past, first
     act.out = d < near;
     comeAt(ship, q);
@@ -265,7 +269,6 @@ function getThere(ship, act, q, dt) {
     _way.copy(f.velocity).sub(q.velocity).normalize().addScaledVector(_to.normalize(), -0.9);
     if (_way.lengthSq() < 0.01) rightOf(f.quaternion, _way);
     _way.y *= 0.5;
-    const out = OUT[0] + (OUT[1] - OUT[0]) * ai.hard;
     go(fly, _way, out, q, out);
     Object.assign(fly, { turn: 2.2, haste: 3, lean: null });
     if (spec.holds && d > near - TURNS) fly.face = fly.toward.copy(_to).normalize();
@@ -519,7 +522,7 @@ export function think(ship, sim, dt, q, stage, seen, helm) {
   } else goOn(ship, sim, ai.act, dt, stage, helm);
   if (ai.quit && (ai.act?.mode ?? 'set') === 'set') Object.assign(ai.fly, { turn: QUIT_FLIES.turn, haste: QUIT_FLIES.haste });
   if (ai.over && (ai.act?.mode ?? 'set') === 'set' && ai.over.who.alive) ai.fly.face = ai.fly.toward.copy(ai.over.who.flight.position).sub(ship.flight.position).normalize(); // its last shots leave it with its face to them still
-  if ((ai.act?.mode ?? 'set') === 'set') ai.fly.keen = KEEN[0] + (KEEN[1] - KEEN[0]) * ai.hard;
+  if ((ai.act?.mode ?? 'set') === 'set') ai.fly.keen = PACES.keen[0] + (PACES.keen[1] - PACES.keen[0]) * ai.hard;
   else ai.fly.keen = 1;
   seek(ship, sim, dt, stage, seen);
   snipe(ship, sim, dt, seen);
