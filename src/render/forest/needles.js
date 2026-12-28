@@ -47,10 +47,10 @@ export function createNeedles(light) {
   points.onBeforeRender = (renderer) => { material.uniforms.uHigh.value = 0.5 * renderer.getDrawingBufferSize(size).y; };
   let next = 0, owed = 0, last = -Infinity, touched = null;
   const ship = { x: 0, y: 0, z: 0 };
+  const r = () => Math.random() - 0.5;
   const touch = (tx, ty, tz, h, kind, tint = 0) => { if (touched === null && brushes(ship.x, ship.y, ship.z, tx, ty, tz, h, kind)) touched = tint >= GOLD ? 2 : kind === FIR ? 0 : 1; };
   return {
     points,
-    get flying() { return last; },
     update(dt, time, { position: p, velocity: v }, near) {
       material.uniforms.uTime.value = time;
       ship.x = p.x; ship.y = p.y; ship.z = p.z; touched = null;
@@ -59,10 +59,11 @@ export function createNeedles(light) {
       if (touched === null) { owed = 0; return; }
       const speed = Math.hypot(v.x, v.y, v.z), from = next;
       for (owed += A_SECOND * dt * Math.min(1.5, speed / 60); owed >= 1; owed--) {
-        const r = () => Math.random() - 0.5, c = GREENS[touched], light = 0.7 + Math.random() * 0.7;
-        at.set([p.x + r() * 9, p.y + r() * 3 - 1, p.z + r() * 9, time], next * 4);
-        way.set([v.x * 0.45 + r() * 26, v.y * 0.3 + 5 + r() * 16, v.z * 0.45 + r() * 26], next * 3);
-        tint.set([c.r * light, c.g * light, c.b * light], next * 3);
+        const c = GREENS[touched], light = 0.7 + Math.random() * 0.7;
+        const a = next * 4, b = next * 3;
+        at[a] = p.x + r() * 9; at[a + 1] = p.y + r() * 3 - 1; at[a + 2] = p.z + r() * 9; at[a + 3] = time;
+        way[b] = v.x * 0.45 + r() * 26; way[b + 1] = v.y * 0.3 + 5 + r() * 16; way[b + 2] = v.z * 0.45 + r() * 26;
+        tint[b] = c.r * light; tint[b + 1] = c.g * light; tint[b + 2] = c.b * light;
         next = (next + 1) % NEEDLES;
         last = time;
       }

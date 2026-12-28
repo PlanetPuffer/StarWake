@@ -52,7 +52,7 @@ function shadeMaterial(shared, lay, place, giant) {
   return dark;
 }
 
-export function createHerds({ terrain, seed, shared, puffs, sun, fill, cut, fought, barsNear, thingsNear, looseStones, takenNear, settled }) {
+export function createHerds({ terrain, seed, shared, puffs, sun, fill, cut, fought, barsNear, thingsNear, looseStones, takenNear, clears, settled }) {
   const { biome } = terrain.plan, kind = HERDS[biome];
   if (!kind) return null;
   const giant = biome === 'alien', geometry = GRAZERS[biome](), count = kind.herds * kind.of, told = crowd(geometry, count), group = new THREE.Group(), keep = kind.long[1] * 0.5 + 7;
@@ -80,6 +80,7 @@ export function createHerds({ terrain, seed, shared, puffs, sun, fill, cut, foug
       return { x: land.mid.x, z: land.mid.z, things: giant ? [] : yield* thingsNear(x, z, HALF), land, rng };
     },
   });
+  clears(homes);
   const herds = new Array(kind.herds).fill(null), stones = herds.map(() => []);
   const slots = createSlots(homes, kind.herds, giant ? SEEN_GIANT : SEEN, (i, home) => {
     herds[i] = home.herd ??= createHerd(home.land, kind, home.rng, home.things); // (one you come back to is as you left it)

@@ -29,6 +29,7 @@ const WET_SMALL_DEPTH = 5;   // …and a small one (a reef head) at most this mu
 const CANDIDATES = 8;        // a chunk proposes a formation at the best-suited of this many spots in it, for any of its groups…
 const SUIT_MIN = 0.25;       // …if that suits it at least this well (see groupSuit)
 const OUTRANK = 0.25;        // a proposal's priority is its suit plus up to this much chance
+const BARE_OF = { forest: 0.5 }; // this share of a wood's chunks propose none: its hills are rock enough
 const RUBBLE = [6, 14];      // small props at a formation's foot…
 const RUBBLE_TRIES = 160;    // …from this many tries, round the foot of a piece…
 const RUBBLE_OUT = 3;        // …out to this many times its size, and within this of the anchor
@@ -94,7 +95,6 @@ export function createProps(terrain, seed, clearings, rails) {
   const full = new Map(), formations = new Map(), proposals = new Map(); // by chunk key
   const level = terrain.plan.liquid?.level ?? -Infinity;
   const growth = terrain.plan.overlay?.kind === 'overgrowth' ? terrain.plan.overlay : null;
-  const points = biome === 'forest' ? 8 : RING; // round a big piece's foot: closer together than the ground's own cells, and enough (the older worlds stay as they were drawn)
 
   /**
    * The lowest and highest ground under `feet` ([[x, z, r]]), each sampled at its centre, on RINGS rings and on one
@@ -107,7 +107,7 @@ export function createProps(terrain, seed, clearings, rails) {
       const h0 = terrain.heightAt(x, z);
       low = Math.min(low, h0);
       high = Math.max(high, h0);
-      for (const ring of [...RINGS, edge]) {
+      for (const ring of [edge, ...RINGS]) { // (the widest first: it soonest shows what will not do)
         for (let k = 0; k < points; k++) {
           const a = (k / points) * Math.PI * 2, h = terrain.heightAt(x + Math.cos(a) * r * ring, z + Math.sin(a) * r * ring);
           low = Math.min(low, h);
@@ -138,7 +138,7 @@ export function createProps(terrain, seed, clearings, rails) {
   function place(p) {
     if (!footing(p.wet, true, p.x, p.z) || (!p.wet && normalUp(terrain, p.x, p.z) < p.minUp)) return null;
     if (cleared(p.x, p.z, reachOf(p))) return null;
-    const ground = relief(feetOf(p), 1 + ROUGH, RELIEF * p.size, points);
+    const ground = relief(feetOf(p), 1 + ROUGH, RELIEF * p.size);
     if (!ground) return null;
     const y = ground[0] - SINK * p.size;
     if (p.wet && level - y > WET_BIG_SUNK * p.height) return null;
@@ -168,6 +168,7 @@ export function createProps(terrain, seed, clearings, rails) {
     const key = `${i},${j}`;
     if (proposals.has(key)) return proposals.get(key);
     const rng = createRng(seed).fork(`formation ${i} ${j}`);
+    if (BARE_OF[biome] && rng.chance(BARE_OF[biome])) { proposals.set(key, null); return null; }
     const arch = arches.has(key);
     const groups = arch ? ['great arch'] : rng.chance(0.5) ? FORMATIONS[biome] : [...FORMATIONS[biome]].reverse();
     let best = null;

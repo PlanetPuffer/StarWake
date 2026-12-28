@@ -1,7 +1,7 @@
 // A forest world's trees (gen/woods.js), all of them one draw of one shape: three open cones and a trunk, 41 triangles, which each tree's own
 // numbers make a fir, a broad crown or an old bare trunk. They are kept in squares that wrap round the camera and are planted as they come into
 // reach, deep in the haze, where a tree is of no size yet and grows as you near it: nothing ever stands up out of the ground before you. Two
-// layers: the first out to where the haze closes, the second nearer, so that the wood thins the further off it is. Low draws the first alone.
+// layers: the first out to where the haze closes, the second nearer, so that the wood thins the further off it is. Low has the first alone.
 import * as THREE from 'three';
 import { radialFog } from '../fog.js';
 import { FILL_GLSL, RELIEF } from '../relief.js';
@@ -117,7 +117,7 @@ function treeMaterial(fill, uniforms) {
 
 /**
  * The trees of `woods` (gen/woods.js) on `biome`'s ground, under a wind along `wind`. `mesh`; `material`, for the shade and the life of the ground to be laid on
- * before its first use; `update(eye, time, quality, { limit, settled })` each frame; `near(x, z, visit)`: every tree in the squares round (x, z), as (x, y, z, height, kind, tint).
+ * before its first use; `update(eye, time, quality, { limit, settled })` each frame; `near(x, z, visit)`: every tree in the squares round (x, z), as (x, y, z, height, kind, tint); `tops`.
  */
 export function createWood(woods, biome, wind) {
   const time = { value: 0 }, geometry = treeShape();
@@ -146,17 +146,21 @@ export function createWood(woods, biome, wind) {
   /** All that stands, for the GPU, the nearest squares first: what a tree hides is then not drawn. */
   function gather(ci, cj) {
     let n = 0;
-    for (const l of layers) {
+    for (const l of shown) {
       const from = n;
-      for (const [a, b] of l.outward) { const slot = slotOf(l, ci + a, cj + b); if (l.held[slot]) { data.array.set(l.trees.subarray(slot * l.tries * NUMBERS, (slot * l.tries + l.held[slot]) * NUMBERS), n * NUMBERS); n += l.held[slot]; } }
+      for (const [a, b] of l.outward) {
+        const slot = slotOf(l, ci + a, cj + b), first = slot * l.tries * NUMBERS, many = l.held[slot] * NUMBERS;
+        for (let k = 0; k < many; k++) data.array[n * NUMBERS + k] = l.trees[first + k];
+        n += l.held[slot];
+      }
       l.lie = n - from;
     }
     data.clearUpdateRanges();
     data.addUpdateRange(0, Math.max(1, n) * NUMBERS);
     data.needsUpdate = true;
   }
-  let known = 0;
-  /** The wood gives way to `settled` ([{ x, z, r, glade? }], see planetlife/index.js), which grows: those are found as you come near, far off in the haze. */
+  let known = 0, shown = layers; // (Low has the first alone)
+  /** The wood gives way to `settled` ([{ x, z, r, glade? }], see planetlife/index.js), which grows: those near where you land are known before it is planted, the rest found far off in the haze. */
   function giveWay(settled) {
     for (; known < settled.length; known++) {
       const { x, z, r, glade = r } = settled[known];
@@ -171,8 +175,9 @@ export function createWood(woods, biome, wind) {
       giveWay(settled);
       time.value = now;
       const ci = Math.floor(eye.x / CELL), cj = Math.floor(eye.z / CELL);
-      let any = false;
-      for (const l of layers) {
+      let any = shown.length !== (quality === 'low' ? 1 : 2);
+      if (any) shown = quality === 'low' ? layers.slice(0, 1) : layers;
+      for (const l of shown) {
         if (l.at === ci * 65536 + cj) continue;
         let done = 0;
         for (const [a, b] of l.outward) {
@@ -186,15 +191,24 @@ export function createWood(woods, biome, wind) {
         any ||= done > 0;
       }
       if (any) gather(ci, cj);
-      geometry.instanceCount = quality === 'low' ? layers[0].lie : layers[0].lie + layers[1].lie;
+      geometry.instanceCount = shown.reduce((sum, l) => sum + l.lie, 0);
     },
     near(x, z, visit) {
       const ci = Math.floor(x / CELL), cj = Math.floor(z / CELL);
-      for (const l of layers) for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) {
+      for (const l of shown) for (let j = cj - 1; j <= cj + 1; j++) for (let i = ci - 1; i <= ci + 1; i++) {
         const slot = slotOf(l, i, j);
         if (l.i[slot] !== i || l.j[slot] !== j) continue;
         for (let k = 0; k < l.held[slot]; k++) { const o = (slot * l.tries + k) * NUMBERS, t = l.trees; visit(t[o], t[o + 1], t[o + 2], t[o + 3], t[o + 4], t[o + 6]); }
       }
+    },
+    /** The tops of the trees within `far` of (x, z) that a bird can sit on, of those planted, [x, y, z] each, the nearest first. */
+    tops(x, z, far) {
+      const out = [], from = (v) => Math.floor((v - far) / CELL), to = (v) => Math.floor((v + far) / CELL);
+      for (const l of shown) for (let i = from(x); i <= to(x); i++) for (let j = from(z); j <= to(z); j++) {
+        const slot = slotOf(l, i, j);
+        if (l.i[slot] === i && l.j[slot] === j) for (let k = 0; k < l.held[slot]; k++) { const o = (slot * l.tries + k) * NUMBERS, t = l.trees, d = Math.hypot(t[o] - x, t[o + 2] - z); if (d < far) out.push([t[o], t[o + 1] + t[o + 3], t[o + 2], d]); }
+      }
+      return out.sort((a, b) => a[3] - b[3]);
     },
     dispose() { geometry.dispose(); material.dispose(); },
   };

@@ -48,9 +48,9 @@ const FOG_NEAR = { alien: 800, forest: 620, base: 700 }, FOG_FAR = { base: 2150 
 export const surfaceFog = (biome) => [FOG_NEAR[biome] ?? SURFACE.fog[0], FOG_FAR[biome] ?? SURFACE.fog[1]];
 
 // Per biome, the heights (above the mean ground) over which the ground turns from its low colour to its high one.
-const BANDS = { rocky: [-80, 220], ice: [-40, 40], desert: [-20, 120], lava: [-10, 50], ocean: [0, 40], base: [0, 40], city: [-20, 30], alien: [-34, 66], forest: [-50, 110], gas: [-30, 10] }; // (a gas giant's cloud, in the encounters show alone)
+const BANDS = { rocky: [-80, 220], ice: [-40, 40], desert: [-20, 120], lava: [-10, 50], ocean: [0, 40], base: [0, 40], city: [-20, 30], alien: [-34, 66], forest: [-25, 135], gas: [-30, 10] }; // (a gas giant's cloud, in the encounters show alone)
 const LAVA = 0xff5a1a;
-const WOODED = [120, 158]; // over the mean ground, where a wood's floor gives way to open heights
+const WOODED = [145, 183]; // over the mean ground, where a wood's floor gives way to open heights
 
 /** The air inside a wall of dust (see storm.js): the fog's and the sky's colour at the horizon, and the sky's overhead. */
 export const DUST = new THREE.Color(0.3, 0.175, 0.085);
@@ -79,10 +79,10 @@ export function chunksAround(x, z, radius, size) {
 function buildChunk(terrain, i, j, colors, cut = null, woods = null) {
   const n = CELLS + 1, step = CHUNK / CELLS, x0 = i * CHUNK, z0 = j * CHUNK;
   const g = CELLS + 3;
-  const h = new Float32Array(g * g);
+  const h = new Float32Array(g * g), { corner } = drawnGround(terrain);
   for (let b = 0; b < g; b++) {
     for (let a = 0; a < g; a++) {
-      const x = x0 + (a - 1) * step, z = z0 + (b - 1) * step, y = terrain.heightAt(x, z);
+      const x = x0 + (a - 1) * step, z = z0 + (b - 1) * step, y = corner(x / step, z / step);
       h[b * g + a] = cut ? cut(x, z, y) : y;
     }
   }
@@ -340,12 +340,13 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   paintClouds();
 
   // What lives and moves here (see planetlife/), on every planet but one laid out by hand.
-  const wild = plan.land ? null : createPlanetLife(sim, root, { ground: [ground, buildingMaterial, ...(wood ? [wood.material] : []), ...(litter?.group.children.map((m) => m.material) ?? [])], sun, clouds: { lit: air.uHighTone.value, shade: mist }, stones: litter?.group.children[0] ?? null, props, cut, water, woods });
+  const wild = plan.land ? null : createPlanetLife(sim, root, { ground: [ground, buildingMaterial, ...(wood ? [wood.material] : []), ...(litter?.group.children.map((m) => m.material) ?? [])], sun, clouds: { lit: air.uHighTone.value, shade: mist }, stones: litter?.group.children[0] ?? null, props, cut, water, wood });
 
   const start = sim.player.flight.position;
   want(start.x, start.z);
   litter?.update(start, AT_FIRST);
-  wood?.update(start, 0, 'high', { limit: Infinity });
+  if (wood) wild.settle(start.x, start.z); // (or the trees where people live would go before your eyes, as those are found)
+  wood?.update(start, 0, 'high', { limit: Infinity, settled: wild.settled });
   build(Infinity); // the ground in view is there from the first frame
 
   return {

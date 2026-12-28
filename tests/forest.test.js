@@ -13,6 +13,7 @@ import { createWood, treeShape } from '../src/render/forest/wood.js';
 import { radialFog } from '../src/render/fog.js';
 import { drawnGround } from '../src/render/planetlife/land.js';
 import { TIMBER, TIMBER_BODIES, loopOf, truckAt } from '../src/render/planetlife/timber.js';
+import { createPlanetLife } from '../src/render/planetlife/index.js';
 import { alive, allFreed, drawnAt, free, landed, places, readsLittle, soundBody } from './lifekit.js';
 
 const wooded = (seed, open = []) => { const terrain = createTerrain(planSurface(seed, 'forest')); return { terrain, woods: planWoods(terrain, seed, { open, ground: drawnGround(terrain).at }) }; };
@@ -90,7 +91,7 @@ test("no tree stands on a target's ground, in what is kept clear, in the water o
 });
 
 test('a tree is of no size where it is planted and where it goes: none is seen to appear', () => {
-  const { terrain, woods } = wooded(4), wood = createWood(woods, 'forest', 0), eye = { x: 0, y: 300, z: 0 }, a = wood.mesh.geometry.attributes.stands.data;
+  const { woods } = wooded(4), wood = createWood(woods, 'forest', 0), eye = { x: 0, y: 300, z: 0 }, a = wood.mesh.geometry.attributes.stands.data;
   wood.update(eye, 0, 'high', { limit: Infinity });
   const now = () => { const out = new Map(); for (let i = 0; i < wood.mesh.geometry.instanceCount; i++) { const o = i * a.stride; out.set(`${a.array[o]},${a.array[o + 2]}`, a.array[o + 7]); } return out; };
   const seen = (key, far) => { const [x, z] = key.split(',').map(Number); return Math.hypot(x - eye.x, z - eye.z) < far; };
@@ -108,11 +109,44 @@ test('a tree is of no size where it is planted and where it goes: none is seen t
   assert.ok(met > 100);
   wood.update(eye, 5, 'low');
   assert.equal(wood.mesh.geometry.instanceCount, wood.standing[0], 'Low draws the first layer alone');
-  assert.ok(terrain);
   // It gives way to people as they are found.
   const at = { x: Math.round(eye.x) + 300, z: 0, r: 80 };
   for (let t = 0; t < 30; t++) wood.update(eye, 6 + t / 60, 'high', { settled: [at] });
   for (const key of now().keys()) { const [x, z] = key.split(',').map(Number); assert.ok(Math.hypot(x - at.x, z - at.z) >= at.r, 'a tree in the yard'); }
+  wood.dispose();
+});
+
+test('no tree in sight is cut for a home found after you land: those near are known before the wood is planted', () => {
+  for (const seed of [1, 3, 4, 8]) {
+    const sim = landed('forest', seed), { terrain } = sim, woods = planWoods(terrain, seed, { open: sim.clearings, ground: drawnGround(terrain).at }), wood = createWood(woods, 'forest', 0), eye = { x: 0, y: terrain.mean + 60, z: 0 };
+    const life = createPlanetLife(sim, new THREE.Group(), { ground: [], sun: new THREE.DirectionalLight(), clouds: { lit: new THREE.Color(), shade: new THREE.Color() }, stones: null, props: null, cut: null, wood });
+    life.settle(0, 0);
+    assert.ok(life.settled.length > 5);
+    wood.update(eye, 0, 'high', { limit: Infinity, settled: life.settled });
+    const a = wood.mesh.geometry.attributes.stands.data, ship = { position: new THREE.Vector3(), velocity: new THREE.Vector3(120, 0, 0) }, near = () => { const out = new Set(); for (let i = 0; i < wood.mesh.geometry.instanceCount; i++) { const o = i * a.stride; if (Math.hypot(a.array[o] - eye.x, a.array[o + 2] - eye.z) < 800) out.add(`${a.array[o]},${a.array[o + 2]}`); } return out; };
+    let was = near();
+    for (let t = 1 / 60, k = 1; t < 8; t += 1 / 60, k++) {
+      eye.x = 120 * t; ship.position.set(eye.x, eye.y, 0);
+      life.update(t, ship, 'high');
+      wood.update(eye, t, 'high', { settled: life.settled });
+      if (k % 6) continue;
+      const is = near();
+      for (const key of was) { const [x, z] = key.split(',').map(Number); assert.ok(is.has(key) || Math.hypot(x - eye.x, z - eye.z) > 780, `seed ${seed}: a tree ${Math.hypot(x - eye.x, z - eye.z).toFixed(0)} off went at ${t.toFixed(1)} s`); }
+      was = is;
+    }
+    life.dispose(); wood.dispose();
+  }
+});
+
+test('Low has the first layer alone: no needle flies from a tree that is not drawn', () => {
+  const wood = createWood(wooded(4).woods, 'forest', 0), eye = { x: 0, y: 300, z: 0 }, count = () => { let n = 0; for (let x = -600; x <= 600; x += 192) for (let z = -600; z <= 600; z += 192) wood.near(x, z, () => { n++; }); return n; };
+  wood.update(eye, 0, 'high', { limit: Infinity });
+  const high = count(), tops = wood.tops(0, 0, 300);
+  assert.ok(tops.length > 20 && tops.every((t, i) => i === 0 || t[3] >= tops[i - 1][3]) && tops.at(-1)[3] < 300);
+  wood.update(eye, 1, 'low');
+  assert.ok(count() < 0.6 * high, `${count()} of ${high}`);
+  wood.update(eye, 2, 'high');
+  assert.equal(count(), high);
   wood.dispose();
 });
 

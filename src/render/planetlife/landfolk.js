@@ -33,7 +33,7 @@ export function layHamlet(land, reach, rng, wind, things) {
   return { x: mid.x, z: mid.z, r: Math.max(...[...houses, ...(wheel ? [wheel] : [])].map((h) => Math.hypot(h.x - mid.x, h.z - mid.z))) + reach * HALL, houses, mill: wheel };
 }
 
-export function createLandFolk({ terrain, seed, shared, sun, fill, cut, fought, barsNear, thingsNear, takenNear, takes, settled }) {
+export function createLandFolk({ terrain, seed, shared, sun, fill, cut, fought, barsNear, thingsNear, takenNear, takes, clears, settled }) {
   const { biome, wind } = terrain.plan, { reach } = COTTAGE[biome], { near, houses: [, most] } = HAMLETS, roofs = ROOFS[biome].map((c) => new THREE.Color(c)), half = 90;
   const uLamps = { value: 0.5 }, group = new THREE.Group(), puffs = createPuffs(shared, near, { colour: SMOKE, rise: 3.2, life: 5, size: [1, 6.5] });
   const material = landMaterial(shared, fill, uLamps), kinds = [[cottage(biome), near * most, 'house'], [mill(biome), near, 'mill']].map(([geometry, count, name]) => {
@@ -58,6 +58,7 @@ export function createLandFolk({ terrain, seed, shared, sun, fill, cut, fought, 
     },
   });
   takes(homes);
+  clears(homes);
   const shown = new Array(near).fill(null), built = shown.map(() => -1);
   group.userData.shown = shown; // (for the films)
   const send = () => { houses.send(); mills.send(); };

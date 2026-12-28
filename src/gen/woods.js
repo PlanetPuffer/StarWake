@@ -10,8 +10,6 @@ export const FIR = 0, BROAD = 1, BARE = 2;
 export const CROWN = Object.freeze([0.27, 0.4, 0.14]);
 /** The least and most a kind stands high, in units. */
 export const TALL = Object.freeze([[17, 44], [12, 22], [15, 32]]);
-/** The tallest there is. */
-export const TALLEST_TREE = 44;
 /** What a tree's tint says, 0 to 1: up to OLD the dark green of an old stand, paler up to a young one's, and from GOLD on golden. */
 export const OLD = 0.2, GOLD = 0.8;
 /** The side of the squares it is planted by, and its layers: how many a square tries, the least and most a tree of it is seen from (by its luck). */
@@ -21,7 +19,7 @@ export const LAYERS = Object.freeze([Object.freeze({ tries: 7, seen: [1000, 1600
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const STEEP = 0.62;   // the ground's normal y under which no tree holds
 const OVER = 1.2;    // a tree stands this far over the water at least
-const LINE = [120, 158]; // over the mean ground the wood thins between these heights, and ends
+const LINE = [145, 183]; // over the mean ground the wood thins between these heights, and ends
 const PROBE = 5;     // the ground's slope is taken over this far
 
 /**
@@ -51,7 +49,7 @@ export function planWoods(terrain, seed, { open = [], cut = null, ground = terra
         if (y < level + OVER || smooth(LINE[1], LINE[0], y - terrain.mean) <= last) continue;
         const dx = ground(x + PROBE, z) - y, dz = ground(x, z + PROBE) - y;
         if (PROBE / Math.hypot(dx, PROBE, dz) < STEEP) continue;
-        const grove = wide(x / 260, 31.5, z / 260) + 0.45 * smooth(26, 4, y - level) - 0.5 * smooth(-10, 70, y - terrain.mean); // broad crowns gather, low down and by the water most
+        const grove = wide(x / 260, 31.5, z / 260) + 0.45 * smooth(26, 4, y - level) - 0.5 * smooth(15, 95, y - terrain.mean); // broad crowns gather, low down and by the water most
         const kind = sort < 0.03 + 0.5 * smooth(0.5, 0.66, wide(x / 150, 57.5, z / 150)) ? BARE : grove > 0.34 + 0.3 * (sort - 0.5) ? BROAD : FIR, [least, most] = TALL[kind];
         const young = smooth(-0.32, 0.36, wide(x / 340, 71.5, z / 340)), golden = wide(x / 210, 90.5, z / 210) > 0.48 + 0.1 * (tint - 0.5); // it stands in stands, each of an age, and here and there one is golden
         const edge = 0.62 + 0.38 * here, grown = 1 - 0.5 * young; // lower where the wood ends, and where it is young
@@ -60,12 +58,6 @@ export function planWoods(terrain, seed, { open = [], cut = null, ground = terra
         out.push([x, y, z, h, kind, turn, golden ? GOLD + (1 - GOLD) * tint : (GOLD - 0.05) * Math.min(1, 0.72 * young + 0.28 * tint), last]);
       }
       return out;
-    },
-    /** The tops of the trees within `far` of (x, z) that a bird can sit on, [x, y, z] each, the nearest first. */
-    tops(x, z, far) {
-      const out = [], from = (v) => Math.floor((v - far) / SQUARE), to = (v) => Math.floor((v + far) / SQUARE);
-      LAYERS.forEach((l, id) => { for (let i = from(x); i <= to(x); i++) for (let j = from(z); j <= to(z); j++) woods.trees(id, i, j, SQUARE, l.tries, out); });
-      return out.filter((t) => Math.hypot(t[0] - x, t[2] - z) < far).sort((a, b) => Math.hypot(a[0] - x, a[2] - z) - Math.hypot(b[0] - x, b[2] - z)).map(([tx, y, tz, h]) => [tx, y + h, tz]);
     },
   };
   return woods;

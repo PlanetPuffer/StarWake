@@ -74,7 +74,7 @@ const BIOME = {
   // Lower peaks than a rocky world's, of grey rock broken into ledges, their valley floors wide and level, its sun never high: where its
   // wood grows is gen/woods.js's.
   forest: {
-    mean: 90, low: 34, high: 259, sun: [18, 32],
+    mean: 65, low: 34, high: 259, sun: [18, 32],
     ground: [[0x55692f, 0x78804a, 0x56574f], [0x5f7034, 0x8a8856, 0x5a584e], [0x4b6638, 0x6e7c50, 0x4e5250]],
     skies: [[0x3a70b8, 0xc4d6de], [0x4a78ae, 0xd8d6c6], [0x3f74a8, 0xcadcd8]],
     liquid: null,
@@ -198,12 +198,12 @@ export function createTerrain(plan, pads = []) {
       return 30 + 18 * f(n1, x, z, 900, 3) + 6 * f(n2, x, z, 250, 2);
     },
     forest(x, z) {
-      const floor = 44 + 10 * f(n2, x + 5000, z, 210, 2), high = smooth(-0.02, 0.6, f(n1, x, z, 900, 3));
+      const floor = 44 + 10 * f(n2, x + 5000, z, 210, 1), high = smooth(-0.02, 0.6, f(n1, x, z, 900, 3));
       if (high === 0) return floor; // (half of it is: a height is asked for some 100,000 times as a planet loads)
       const ridge = 1 - Math.abs(f(n2, x, z, 420, 4)), hill = 205 * ridge * ridge * high;
       if (hill < 14) return floor + hill;
       // Its hills are broken: cut by gullies down their sides, and standing in ledges, of no one height all round.
-      const broken = smooth(14, 60, hill), cut = hill * (1 - 0.3 * broken * smooth(0.34, 0, Math.abs(f(n1, x + 3000, z, 120, 2))));
+      const broken = smooth(14, 60, hill), cut = hill * (1 - 0.3 * broken * smooth(0.34, 0, Math.abs(f(n1, x + 3000, z, 120, 1))));
       const at = cut / LEDGE + 0.9 * f(n2, x, z + 7000, 260, 1), step = Math.floor(at), stood = step + smooth(0.42, 0.92, at - step);
       return floor + cut + 0.8 * broken * Math.min(0, stood - at) * LEDGE;
     },

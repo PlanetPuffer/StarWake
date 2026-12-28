@@ -13,15 +13,17 @@ const SEEN = { reach: 1250, fade: 220 }, BENDS = 64, WIDE = 2.5, DRY = 4, STACKS
 const WOOD = 0x8a6a48, PALE = 0xc9a878, BARK = 0x5a4434, ROOF = 0x4f6a5e, IRON = 0x565c60, CREAM = 0xe2d8bc, TEAL = 0x3a8a86, EARTH = 0xa08660;
 const LIT = { back: 0xfff6dc, move: () => [0, 0, 0, 1] };
 
-/** The road round from the yard (u = 0) to the felling (0.5) and back: `at(u)` gives its place and the way along it, [x, z, dx, dz]. */
+/** The road round from the yard (u = 0) to the felling (0.5) and back: `at(u, out)` gives its place and the way along it, [x, z, dx, dz]. */
 export function loopOf({ x, z, way, long, lanes }) {
   const c = Math.cos(way), s = Math.sin(way), r = lanes, half = Math.PI * r, whole = 2 * long + 2 * half;
-  return { whole, at(u) {
-    let d = (((u % 1) + 1) % 1) * whole, a, b, da, db; // from the middle of the yard's bend, out along one side
-    const turn = (from, mid, q) => { const t = from + q / r; a = mid + Math.cos(t) * r; b = Math.sin(t) * r; da = -Math.sin(t); db = Math.cos(t); };
+  let a, b, da, db;
+  const turn = (from, mid, q) => { const t = from + q / r; a = mid + Math.cos(t) * r; b = Math.sin(t) * r; da = -Math.sin(t); db = Math.cos(t); };
+  return { whole, at(u, out = []) {
+    let d = (((u % 1) + 1) % 1) * whole; // from the middle of the yard's bend, out along one side
     if (d < half / 2) turn(Math.PI, 0, d); else if ((d -= half / 2) < long) { a = d; b = -r; da = 1; db = 0; } else if ((d -= long) < half) turn(-Math.PI / 2, long, d);
     else if ((d -= half) < long) { a = long - d; b = r; da = -1; db = 0; } else turn(Math.PI / 2, 0, d - long);
-    return [x + a * c - b * s, z + a * s + b * c, da * c - db * s, da * s + db * c];
+    out[0] = x + a * c - b * s; out[1] = z + a * s + b * c; out[2] = da * c - db * s; out[3] = da * s + db * c;
+    return out;
   } };
 }
 
@@ -80,16 +82,18 @@ export const TIMBER_BODIES = {
   },
 };
 
-/** The truck's place on its round at `t` seconds: { u, laden }: it stands at the yard to unload and at the felling to load. */
-export function truckAt(t, whole) {
-  const { speed, stands } = TIMBER, leg = whole / 2 / speed, round = 2 * (leg + stands), q = ((t % round) + round) % round, ease = (k) => k * k * (3 - 2 * k) * 0.3 + k * 0.7;
-  if (q < stands) return { u: 0, laden: q < stands * 0.6 };
-  if (q < stands + leg) return { u: 0.5 * ease((q - stands) / leg), laden: false };
-  if (q < 2 * stands + leg) return { u: 0.5, laden: q > stands + leg + stands * 0.6 };
-  return { u: 0.5 + 0.5 * ease((q - 2 * stands - leg) / leg), laden: true };
+const eased = (k) => k * k * (3 - 2 * k) * 0.3 + k * 0.7;
+/** The truck's place on its round at `t` seconds, put in `out`: { u, laden }: it stands at the yard to unload and at the felling to load. */
+export function truckAt(t, whole, out = {}) {
+  const { speed, stands } = TIMBER, leg = whole / 2 / speed, round = 2 * (leg + stands), q = ((t % round) + round) % round;
+  if (q < stands) { out.u = 0; out.laden = q < stands * 0.6; }
+  else if (q < stands + leg) { out.u = 0.5 * eased((q - stands) / leg); out.laden = false; }
+  else if (q < 2 * stands + leg) { out.u = 0.5; out.laden = q > stands + leg + stands * 0.6; }
+  else { out.u = 0.5 + 0.5 * eased((q - 2 * stands - leg) / leg); out.laden = true; }
+  return out;
 }
 
-export function createTimber({ terrain, seed, shared, sun, fill, cut, fought, barsNear, takenNear, takes, settled }) {
+export function createTimber({ terrain, seed, shared, sun, fill, cut, fought, barsNear, takenNear, takes, clears, settled }) {
   const land = drawnGround(terrain), wet = (terrain.plan.liquid?.level ?? -Infinity) + DRY, group = new THREE.Group(), uLamps = { value: 0.5 };
   const material = landMaterial(shared, fill, uLamps), puffs = createPuffs(shared, 1, { colour: 0xe6e6e8, rise: 3.4, life: 5, size: [1.2, 7] });
   const strip = new THREE.InstancedBufferGeometry(), along = (BENDS + 1) * 2;
@@ -150,20 +154,26 @@ export function createTimber({ terrain, seed, shared, sun, fill, cut, fought, ba
     },
   });
   takes(homes);
+  clears(homes);
   const shown = [null];
   let built = -1;
+  const truck = {}, place = [0, 0, 0, 0];
   Object.assign(group.userData, { shown, time: () => shared.uLifeTime.value }); // (for the films)
-  const slots = createSlots(homes, 1, SEEN, (i, home) => { shown[0] = home; built = -1; }, () => { shown[0] = null; puffs.off(0); });
+  const slots = createSlots(homes, 1, SEEN, (i, home) => { shown[0] = home; built = -1; lay(home); }, () => { shown[0] = null; puffs.off(0); });
 
-  function build(home, big) {
-    const put = (kind, i, p, dir, size = 1) => (p ? told[kind].set(i, p.x, p.y, p.z, size * big, Math.sin(dir), 0, Math.cos(dir), 0, 1, 1, 1, 0) : told[kind].hide(i)), east = (way) => -way; // (a body's own X lies along `way`)
+  /** Its road, laid once as it comes into sight. */
+  function lay(home) {
     const y0 = land.at(home.x, home.z), p = strip.attributes.position, n = strip.attributes.normal;
     for (let i = 0; i <= BENDS; i++) {
       const [x, z, dx, dz] = home.loop.at(i / BENDS), w = WIDE * (0.9 + 0.2 * Math.sin(i * 2.7));
       [1, -1].forEach((s, k) => { const px = x - dz * w * s, pz = z + dx * w * s, up = [-(land.at(px + 4, pz) - land.at(px - 4, pz)) / 8, 1, -(land.at(px, pz + 4) - land.at(px, pz - 4)) / 8]; p.setXYZ(2 * i + k, px - home.x, land.at(px, pz) + 0.3 - y0, pz - home.z); n.setXYZ(2 * i + k, ...up); });
     }
     p.needsUpdate = n.needsUpdate = true;
-    told.road.set(0, home.x, y0, home.z, big, 0, 0, 1, 0, 1, 1, 1, 0);
+  }
+  /** All that stands there, `big` of its size. */
+  function build(home, big) {
+    const put = (kind, i, p, dir, size = 1) => (p ? told[kind].set(i, p.x, p.y, p.z, size * big, Math.sin(dir), 0, Math.cos(dir), 0, 1, 1, 1, 0) : told[kind].hide(i)), east = (way) => -way; // (a body's own X lies along `way`)
+    told.road.set(0, home.x, land.at(home.x, home.z), home.z, big, 0, 0, 1, 0, 1, 1, 1, 0);
     put('shed', 0, home.shed, east(home.way));
     for (let i = 0; i < STACKS; i++) put('stack', i, home.stacks[i], home.stacks[i] ? Math.PI / 2 - home.stacks[i].dir : 0);
     for (let i = 0; i < STUMPS; i++) put('stump', i, home.stumps[i], i, home.stumps[i]?.size ?? 1);
@@ -181,7 +191,7 @@ export function createTimber({ terrain, seed, shared, sun, fill, cut, fought, ba
       if (!home) return;
       uLamps.value = lamplight(sun);
       if (slots.size[0] !== built) build(home, (built = slots.size[0]));
-      const { u, laden } = truckAt(shared.uLifeTime.value + home.luck, home.loop.whole), [x, z, dx, dz] = home.loop.at(u), front = land.at(x + dx * 3, z + dz * 3), back = land.at(x - dx * 3, z - dz * 3), up = (front - back) / 6, l = Math.hypot(1, up);
+      const { u, laden } = truckAt(shared.uLifeTime.value + home.luck, home.loop.whole, truck), [x, z, dx, dz] = home.loop.at(u, place), front = land.at(x + dx * 3, z + dz * 3), back = land.at(x - dx * 3, z - dz * 3), up = (front - back) / 6, l = Math.hypot(1, up);
       told.truck.set(0, x, (front + back) / 2 + 0.35, z, built, dx / l, up / l, dz / l, laden ? 1 : 0, 1, 1, 1, 0);
       told.truck.send();
       puffs.show();

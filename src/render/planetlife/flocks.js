@@ -75,7 +75,7 @@ const BELLS = /* glsl */ `float luck = aHow.w, pulse = sin(uLifeTime * (1.1 + 0.
 /** A flock that sits, sat in the tops of the trees there instead ([x, y, z] each, the nearest first), so many of it as there are: the rest stay down. */
 function perch(flock, tops) { if (flock.down) flock.birds.forEach((b, k) => { if (tops[k]) [b.x, b.y, b.z] = tops[k]; }); return flock; }
 
-export function createFlocks({ terrain, seed, shared, fill, fought, barsNear, topsNear, takenNear, foesFly, woods }) {
+export function createFlocks({ terrain, seed, shared, fill, fought, barsNear, topsNear, takenNear, foesFly, wood }) {
   const { biome } = terrain.plan, kind = FLOCKS[biome], geometry = FLIERS[biome](), told = crowd(geometry, kind.flocks * kind.of), half = Math.ceil((flockReach(kind) + SHIFT + 12) / 10) * 10, level = terrain.plan.liquid?.level ?? -Infinity;
   const material = living(shared, { name: kind.bells ? 'bells' : 'birds', fill, place: kind.bells ? BELLS : WINGS, glow: kind.bells ? 'totalEmissiveRadiance += vColor.rgb * 0.2;' : '' });
   const mesh = new THREE.Mesh(geometry, material);
@@ -88,8 +88,8 @@ export function createFlocks({ terrain, seed, shared, fill, fought, barsNear, to
       const tops = [...topsNear(x, z, half * Math.SQRT2), ...taken.map((b) => [b.x, b.z, b.to])];
       if (fought(land.mid.x, land.mid.z, OFF)) return null;
       for (let k = 0; k < land.heights.length; k++) tops.push([land.x0 + (k % land.n) * 10, land.z0 + Math.floor(k / land.n) * 10, Math.max(level, land.heights[k])]);
-      if (woods) yield REST; // (its trees are found in a frame of their own)
-      const crowns = woods?.tops(land.mid.x, land.mid.z, flockReach(kind)).slice(0, 60) ?? [];
+      if (wood) yield REST; // (its trees are found in a frame of their own)
+      const crowns = wood?.tops(land.mid.x, land.mid.z, flockReach(kind)).slice(0, 60) ?? [];
       for (const [tx, ty, tz] of crowns) tops.push([tx, tz, Math.max(ty, land.mid.y)]);
       const flock = createFlock(land, tops, kind, rng);
       return { x: land.mid.x, z: land.mid.z, flock: perch(flock, crowns.filter(([tx, , tz]) => Math.hypot(tx - land.mid.x, tz - land.mid.z) < 2 * SIT)) };

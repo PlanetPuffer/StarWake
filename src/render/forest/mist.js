@@ -23,7 +23,7 @@ vec4 mistOf(vec3 way) { // way: from the eye to here, in the world
 
 /** The mist over `terrain` under a sun along `sunDir`, of `sun`'s colour, in the air's `horizon` (both read as they stand). `wear(material)`, one fogged by distance, before its first use; `update(time)`. */
 export function createMist(terrain, sunDir, sun, horizon) {
-  const { wind } = terrain.plan, low = Math.max(terrain.plan.liquid?.level ?? -Infinity, terrain.mean - 50);
+  const { wind } = terrain.plan, low = Math.max(terrain.plan.liquid?.level ?? -Infinity, terrain.mean - 25);
   const uniforms = {
     uMist: { value: new THREE.Vector4(low + MIST.foot, 1 / MIST.falls, MIST.thick, MIST.most) }, uMistLit: { value: horizon.clone().lerp(sun, 0.6).multiplyScalar(1.9) },
     uMistDim: { value: horizon.clone().multiplyScalar(0.95) }, uMistSun: { value: sunDir }, uMistAt: { value: new THREE.Vector2() }, uMistBanks: { value: slowNoise() },

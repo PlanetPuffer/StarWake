@@ -1,7 +1,7 @@
 // The forest world: from orbit, down over its wood, low through the crowns, its valley with the sun in the mist, the saw yard and its truck, a herd in its clearing, a
 // site under attack in its own, and the elder.
 //
-//   npm run film -- forest <out> [--stills] [--only crowns,elder] [--seed 4242]
+//   npm run film -- forest <out> [--stills] [--only crowns,elder] [--seed 4400]
 import { ahead, engage, f, planet, ride, sector, sim, sw, tail, v } from '../kit.js';
 import { groundPalettes } from '../../../src/gen/terrain.js';
 import { createPlanet } from '../../../src/render/bodies.js';
@@ -42,7 +42,7 @@ const truck = () => { const { loop, luck } = shown('timber'), [x, z] = loop.at(t
 /** Down in the river's valley, the sun ahead. */
 const valley = (o) => (seconds) => {
   const { terrain } = sim, level = terrain.plan.liquid?.level;
-  if (level === undefined) throw new Error('no river here');
+  if (level === undefined || sim.landmark?.kind !== 'elder') throw new Error('no river here, or a wreck across it');
   const a = sunward(), low = (x, z) => { let sum = 0; for (let d = 60; d <= 760; d += 100) for (let e = -240; e <= 240; e += 120) sum += Math.max(0, terrain.surfaceAt(x + Math.cos(a) * d - Math.sin(a) * e, z + Math.sin(a) * d + Math.cos(a) * e) - level - 12); return sum / 40; };
   let best = null; // (where the ground before you is low: there the mist lies)
   for (let x = -1100; x <= 1100; x += 110) for (let z = -1100; z <= 1100; z += 110) if (terrain.heightAt(x, z) < level + 6) { const cost = line({ x, z }, a, { seconds, ...o }) + 12 * low(x, z); if (!best || cost < best.cost) best = { x, z, cost }; }
@@ -98,14 +98,14 @@ function attack(words, { seconds, seed }) {
 }
 
 export const SCENES = (options) => {
-  const seed = Number(options.seed ?? 4242), seat = (scene, back = 15, up = 5) => ({ ...scene, seat: true, hud: false, eye: () => tail(back, up), at: () => ahead(60) }), o = { seed, settled: 10 };
-  return {
+  const seed = Number(options.seed ?? 4400), seat = (scene, back = 15, up = 5) => ({ ...scene, seat: true, hud: false, eye: () => tail(back, up), at: () => ahead(60) }), o = { seed, settled: 10 };
+  return { // (a seed of its own where another planet shows the thing better)
     orbit: orbit('A forest world, from orbit', { seconds: 4 }),
     down: seat(over('Down over its woods', 'forest', (seconds) => past(elder(), { seconds, up: 190, off: 260, share: 0.95, speed: 85 }), { ...o, seconds: 8 })),
-    crowns: seat(over('Low over the crowns: needles fly where you brush one', 'forest', crowns({ up: 18, speed: 52 }), { ...o, seconds: 8 })),
+    crowns: seat(over('Low over the crowns: needles fly where you brush one', 'forest', crowns({ up: 18, speed: 52 }), { ...o, seed: seed - 100, seconds: 8 })),
     mist: seat(over('Mist in the valley, over the river', 'forest', valley({ up: 34, speed: 60 }), { ...o, seconds: 7 })),
     yard: { ...over('A saw yard: the truck brings the logs home', 'forest', hauled, { ...o, seconds: 8, back: 11, up: 3.5 }), at: truck },
-    herd: seat(over('A herd in its glade', 'forest', (seconds) => past(thickest(told('herds'), 60, 1900), { seconds, up: 34, off: 26, share: 0.8, speed: 34 }), { ...o, seconds: 6 })),
+    herd: seat(over('A herd in its glade', 'forest', (seconds) => past(thickest(told('herds'), 60, 1900), { seconds, up: 34, off: 26, share: 0.8, speed: 34 }), { ...o, seed: seed - 158, seconds: 6 })),
     fight: attack('A site in its clearing, and its guns', { seed, seconds: 9 }),
     elder: seat(over('The elder, and the lookout on it', 'forest', (seconds) => past(elder(), { seconds, up: 95, off: 105, share: 0.85, speed: 48 }), { ...o, seconds: 8 })),
   };
