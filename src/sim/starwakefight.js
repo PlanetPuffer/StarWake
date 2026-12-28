@@ -38,11 +38,13 @@ export const AHEAD = 700, SPEAKS = 1.5, FIRES = 4;
 /** A change of guns: every `every` s; it comes before you, for `comes` s at the most, `before` you and no further than `near`; its mounts stand `bare`, and the new guns are `fresh` before they fire (s). */
 export const CHANGE = Object.freeze({ every: 15, comes: 3, before: 65, near: 120, bare: 0.5, fresh: 1 });
 /** Its guns are laid this far off its nose (radians) on where you will be, straying this share of the way there. */
-const LAYS = 0.12, STRAYS = 0.06, SWINGS = 0.5; // (SWINGS: how far off its nose the line of a rail may lie, rad)
+const LAYS = 0.12, STRAYS = 0.035, SWINGS = 0.5; // (SWINGS: how far off its nose the line of a rail may lie, rad)
 /** On its tail: within `far`, this far behind its beam (cosine), your nose within `nose` (cosine) of it, for `sits` s and hitting it. */
 const TAIL = Object.freeze({ far: 280, behind: -0.5, nose: Math.cos(0.3), hit: 0.8, sits: 1.6, breaks: 0.8, rests: 5 });
 /** It flies where you can see it. In: it turns on itself and faces you, firing, still sliding on ahead of you, `sways` to and fro (units a second), as `near` as its gun likes, for `front` s; or comes at you from wherever else it is, for `blind` s. Then out across your nose, for `out` s at the most (`past` if it must come by you first), `aside` and `over` of its gun's `far` off it. From behind you it comes by you this far aside (`by`), and nearer than `room` it bears away from your line. */
 const PASS = Object.freeze({ front: 2, blind: 2, out: 2.4, past: 3.5, sways: 24, room: 40, aside: 0.42, over: 0.24, by: 38 });
+/** You have had your back to it for so long (s): it no longer flies out to be seen, it stays behind you and fires until you turn. */
+const SHUNS = 3.5;
 /** You hang far off past `far`, or run past `run`; it closes to `to`. */
 const CHASE = Object.freeze({ far: 350, run: 170, to: 200 });
 /** A heavy shell's fall, a mine and a lance's line it gets out of: so near, and for so long. */
@@ -69,7 +71,7 @@ export function createStarwakeFight(sim, foe, io) {
   let changes = 0;
   const gun = { main: null, second: null, next: null }, s = {
     outrun: false, change: 'none', t: 0, nextAt: CHANGE.every, hold: 0, trigger: 0, held: false,
-    mode: 'fight', until: 0, sign: 1, leg: 'in', legT: 0, side: 1, high: 0.5, tailRest: 0, tailed: 0, arc: 0, reaches: 0, tow: 0, strain: 0, over: 0, surge: 0, cloaked: 0, burnt: 0, burn: 0, silenced: 0, emp: 0, lays: false, bucket: 0, bucketT: 0, pressed: false, spent: false, inWake: false, wander: 0,
+    mode: 'fight', until: 0, sign: 1, shunned: 0, leg: 'in', legT: 0, side: 1, high: 0.5, tailRest: 0, tailed: 0, arc: 0, reaches: 0, tow: 0, strain: 0, over: 0, surge: 0, cloaked: 0, burnt: 0, burn: 0, silenced: 0, emp: 0, lays: false, bucket: 0, bucketT: 0, pressed: false, spent: false, inWake: false, wander: 0,
   };
   const OVERDRIVE = { id: 'overdrive', stats: statsFor('overdrive', PILOT.kit.level), active: 0, cooldown: Infinity }; // (as a kit's module: the world runs it down and its fins glow)
   const phases = [0, 1, 2, 3].map(() => rng.range(0, 2 * Math.PI));
@@ -462,7 +464,9 @@ export function createStarwakeFight(sim, foe, io) {
   function hunt(d, dt) {
     const g = MAIN[gun.main] ?? MAIN.pulse, ahead = -to.dot(yours), before = ahead > 0.6 * d; // (how far before you it is)
     s.legT += dt;
-    if (s.leg === 'in' ? s.legT > (before ? PASS.front : PASS.blind) || (!before && d < g.near && !s.outrun) : ahead > g.far || s.legT > (ahead < 40 ? PASS.past : PASS.out)) leg(s.leg === 'in' ? 'out' : 'in');
+    s.shunned = ahead < 0 && inFight() ? s.shunned + dt : 0;
+    const hunted = s.shunned > SHUNS;
+    if (hunted ? s.leg === 'out' : s.leg === 'in' ? s.legT > (before ? PASS.front : PASS.blind) || (!before && d < g.near && !s.outrun) : ahead > g.far || s.legT > (ahead < 40 ? PASS.past : PASS.out)) leg(s.leg === 'in' ? 'out' : 'in');
     if (s.leg === 'in') {
       goal.copy(mark).sub(f.position).normalize();
       if (before) { // sliding: your own way, to its place before you, swaying
