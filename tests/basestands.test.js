@@ -7,9 +7,11 @@ import { portAt, portPlan } from '../src/gen/baseport.js';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
 import { BUILDINGS } from '../src/sim/base.js';
-import { hullOf } from '../src/sim/boss.js';
+import { hullBounds, hullOf } from '../src/sim/boss.js';
 import { solidGap } from '../src/sim/solids.js';
 import { createTops, standsOf } from '../src/sim/basestands.js';
+import { avoidance } from '../src/sim/ai.js';
+import { BASES, baseSim } from './basefightkit.js';
 
 const levels = (level) => ({ ...BASE_STATES.full, tower: { level }, spots: {}, lots: Object.fromEntries(Object.entries(BASE_STATES.full.lots).map(([k, l]) => [k, { ...l, level }])), walls: Object.fromEntries(Object.entries(BASE_STATES.full.walls).map(([k]) => [k, { level }])) });
 /** Points all over the drawn triangles of piece `name` of `state`. */
@@ -90,3 +92,24 @@ for (const level of [1, 2, 3, 4, 5]) for (const broken of [false, true]) {
     for (const { mouth, at } of portPlan(level, broken).berths) if (mouth) { const [x, y, z] = portAt([at[0], at[1] + 6, at[2] - 8]); assert.ok(gapTo(stand, new Vector3(x, y, z)) > 5, 'a bay is hollow'); }
   });
 }
+
+test('no part of what stands is as high as its roof, under which alone it is tested against what flies', () => {
+  const sim = baseSim({ base: { ...BASES.full, port: { level: 5 } }, quiet: true }), lo = new Vector3(), hi = new Vector3();
+  sim.step(1 / 60, { aimDir: new Vector3(0, 0, -1), aimUp: new Vector3(0, 1, 0) });
+  assert.ok(sim.solidHulls.length > 15);
+  for (const s of sim.solidHulls) {
+    hullBounds(s, lo, hi);
+    assert.ok(s.roof > hi.y && s.roof < hi.y + 3, `${s.stand.at}: ${s.roof}, its top ${hi.y}`);
+  }
+  // and what steers round them steers the same as if each were tested
+  const flat = { ...sim, solidHulls: sim.solidHulls.map((s) => ({ ...s, roof: undefined })) }, got = new Vector3(), want = new Vector3();
+  let pushed = 0;
+  for (let i = 0; i < 6000; i++) {
+    const at = (k) => Math.sin(i * 12.9898 + k * 78.233), f = { position: new Vector3(at(1) * 320, LEVEL + 90 + at(2) * 90, at(3) * 320), velocity: new Vector3(at(4), at(5), at(6)).multiplyScalar(110), quaternion: sim.player.flight.quaternion };
+    avoidance({ flight: f, radius: 3 }, sim, got);
+    avoidance({ flight: f, radius: 3 }, flat, want);
+    assert.deepEqual(got, want);
+    if (want.lengthSq() > 0) pushed++;
+  }
+  assert.ok(pushed > 200, `${pushed} pushed`);
+});

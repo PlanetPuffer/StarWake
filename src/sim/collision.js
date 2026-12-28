@@ -11,6 +11,7 @@ export function createSpatialGrid(cellSize) {
    * is looked for in `out` itself: a query finds a few things, and a set made for each costs more than the look.
    */
   function gather(ax, ay, az, bx, by, bz, out) {
+    if (used.length === 0) return out; // nothing is in it: over your base there is no rock, and a beam's box is a thousand cells
     const from = out.length;
     const x0 = Math.floor(ax * inv), x1 = Math.floor(bx * inv);
     const y0 = Math.floor(ay * inv), y1 = Math.floor(by * inv);
