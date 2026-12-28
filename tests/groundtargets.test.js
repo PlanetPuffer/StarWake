@@ -11,7 +11,7 @@ import { TARGET_HIT } from '../src/sim/world.js';
 import { DT, controls, inRun, shoot } from './simkit.js';
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const grounded = (sim) => sim.enemies.filter((e) => e.grounded && !(sim.walker ?? sim.diver)?.has(e)); // (a mini-boss's parts belong to no site)
+const grounded = (sim) => sim.enemies.filter((e) => e.grounded && !(sim.walker ?? sim.diver ?? sim.fort)?.has(e)); // (a mini-boss's parts belong to no site)
 /** The first radar a run on `biome` at sector `n` stands, seeds from 1. */
 function radarIn(biome, n) {
   for (let seed = 1; ; seed++) {

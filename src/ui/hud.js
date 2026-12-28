@@ -1077,6 +1077,7 @@ export function bossBar(sim) {
   if (!b?.alive && walker?.mode === 'fight') { // a great walker, while it is on you: what is left to get through, marked where its core opens
     return { name: walker.plan.name.toUpperCase(), hull: walker.left(), shield: 0, armored: false, hardened: false, sealed: 0, veiled: false, marks: [walker.opensAt], fuse: null };
   }
+  if (!b?.alive && sim.fort?.mode === 'fight') return { name: sim.fort.plan.name.toUpperCase(), hull: sim.fort.remains(), shield: 0, armored: false, hardened: false, sealed: 0, veiled: false, marks: [sim.fort.opensAt], fuse: null };
   if (!b?.alive && sim.diver?.mode === 'fight') return { name: sim.diver.plan.name.toUpperCase(), hull: sim.diver.left(), shield: 0, armored: false, hardened: false, sealed: 0, veiled: false, marks: [], fuse: null };
   if (!b?.alive) return null;
   const d = b.dmg, bodies = b.split?.bodies.filter((x) => x.alive), swarm = sim.swarm?.boss === b ? sim.swarm : null;

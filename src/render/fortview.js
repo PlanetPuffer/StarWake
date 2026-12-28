@@ -5,6 +5,8 @@ import { Box3, Matrix4, Quaternion, Vector3 } from 'three';
 import { FORT } from '../gen/fortplan.js';
 import { FORTS, SCARS } from '../gen/forts/index.js';
 import { BURNS } from '../sim/fort.js';
+import { hasFort, builderOf } from '../gen/fortloop.js';
+import { buildSlices, pending, want } from './kitbuild.js';
 import { createWarship } from './warship.js';
 import { createWreckFire } from './wreckfire.js';
 
@@ -23,9 +25,22 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const toward = (v, to, by) => (v < to ? Math.min(to, v + by) : Math.max(to, v - by));
 const kickOf = (since) => (since >= 0 && since < 2 ? Math.min(1, since / 0.04) * Math.exp(-since * 7) : 0);
 
+const SLICE = 3;     // milliseconds of a frame its shape takes, built ahead
+const shapesOf = (navy) => [FORTS[navy], FORTS[navy].far].filter(Boolean).map((warship) => ({ warship }));
+/** The fortress of the planet under `sim`'s space, if it may have one, asked for ahead: the way down builds all it shows in one go. */
+export function wantFort(sim) {
+  const { seed, curve, raiders, plan } = sim;
+  if (raiders !== 'bloom' && hasFort(seed, curve ?? 1, plan?.planets?.[plan.descent]?.type)) for (const shape of shapesOf(builderOf(seed, raiders))) want(shape, true);
+}
+/** `navy`'s fortress built a slice at a time, ahead of its view: a generator that yields between them. */
+export function* fortShapes(navy) {
+  for (const shape of shapesOf(navy)) want(shape, true);
+  for (; pending() > 0; yield) buildSlices(SLICE);
+}
+
 /** The fortress of `sim` under `group`, lit by the sun at `sun`, `effects` the picture's: `sync(dt, time, quality, eye)` each frame, `eye` the camera's place; `dispose()`. */
 export function createFortView(sim, group, sun, effects) {
-  const it = sim.fort, ship = createWarship(FORTS[it.side]), { fittings: fit, object } = ship, fire = createWreckFire(group, FIRES, sun);
+  const it = sim.fort, ship = createWarship(FORTS[it.navy]), { fittings: fit, object } = ship, fire = createWreckFire(group, FIRES, sun);
   const fans = FORT.fans.map((f) => fit[f.name]), guns = FORT.turrets.map((g) => fit[g.name]), racks = FORT.racks.map((r) => fit[r.name]), hatches = FORT.hatches.map((h) => fit[h.name]);
   const at = new Vector3(), spin = new Quaternion(), speeds = FORT.fans.map(() => SPIN);
   let near = null, scars = 0, blown = 0, pieces = null, flung = null, burning = ship.fires;

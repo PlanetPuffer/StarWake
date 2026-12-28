@@ -238,7 +238,7 @@ test('the ground spots and the start are clear of props', () => {
     const props = createProps(sim.terrain, sim.seed, sim.clearings);
     const every = fieldChunks(2000).flatMap(([i, j]) => props.chunk(i, j));
     for (const c of sim.clearings) for (const p of every) if (p.big || !c.tall) assert.ok(Math.hypot(p.x - c.x, p.z - c.z) > c.r, `${biome}: a ${p.kind} in a clearing`); // (a great walker's beat keeps its small stones)
-    for (const e of sim.enemies.filter((q) => q.grounded)) { // each well inside a clearing (a site's, for the targets and its flak)
+    for (const e of sim.enemies.filter((q) => q.grounded && !sim.fort?.has(q))) { // each well inside a clearing (a site's, for the targets and its flak; a sky fortress's parts hang in the air)
       assert.ok(sim.clearings.some((c) => Math.hypot(e.flight.position.x - c.x, e.flight.position.z - c.z) + 16 <= c.r), `${biome}: a target with no clearing`);
     }
   }
