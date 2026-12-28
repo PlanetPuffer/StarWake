@@ -36,7 +36,7 @@ export const UNFOLDED = Object.freeze({
   cartwheel: {
     likes: [0, 0, 1.3], all: true, fire: 'wheel', takes: 38, near: 1300, far: 1950, tell: FIRE.wheel.warns, does: Infinity, pace: 640, quick: 900, spins: 1.1, leads: 0.85,
     /** How far out it goes by whoever it is for, and how far they are into the back of a fan if they only fly on. */
-    out: 660, into: 40,
+    out: 660, into: 48,
     needs: (ship) => spokes(ship) >= 2,
     place(ship, act, q, hold) { return faceOn(ship, q, hold, this, 0.6) && unfolded(ship); },
     late(far) { return FIRE.wheel.warns + 0.36 + Math.max(0, far) / this.pace; },
@@ -75,7 +75,7 @@ export const UNFOLDED = Object.freeze({
   },
   /** A beam from the point of each horn and bow, that the ring wrings like a rope, and turns. */
   rope: {
-    likes: [0, 0, 1.1], all: true, fire: 'rope', takes: 14, again: 0.5, near: 1050, far: 1600, tell: FIRE.rope.warns, does: FIRE.rope.ends - FIRE.rope.warns, leads: 1, spins: 0.95,
+    likes: [0, 0, 1.1], all: true, fire: 'rope', takes: 14, again: 0.5, near: 1050, far: 1600, tell: FIRE.rope.warns, does: FIRE.rope.ends - FIRE.rope.warns, leads: 1, spins: 1.15,
     needs: (ship) => spokes(ship) >= 3,
     place(ship, act, q, hold) { return faceOn(ship, q, hold, this, 1) && unfolded(ship); },
     /** Its axis to one side of the way they fly, so that if they only fly on they are where its waist will be drawn to. */

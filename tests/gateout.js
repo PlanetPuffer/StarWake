@@ -54,7 +54,7 @@ export const WAYS_OUT = {
   cartwheel(sim, boss, { at, exit, way }) {
     const f = sim.player.flight;
     if (boss.flight.position.clone().sub(f.position).dot(way) > 60) return null;
-    const left = 125 - f.position.clone().addScaledVector(f.velocity, STAYS).sub(at).dot(exit);
+    const left = 155 - f.position.clone().addScaledVector(f.velocity, STAYS).sub(at).dot(exit);
     return exit.clone().multiplyScalar(left / Math.max(30, Math.abs(left)));
   },
   /** To the middle of its waist; from well outside, away. */

@@ -24,9 +24,9 @@ export const FIRE = Object.freeze({
   /** The whole star: behind each spoke a fan of fire, `from` to `past` its point out, `back` radians deep at its point and `slim` of that at its foot; its ring burns too, from `hole`. */
   wheel: Object.freeze({ warns: 1.7, hole: 290, from: 440, past: 110, back: 0.6, slim: 0.6, ahead: 60, ends: 9 }),
   /** Six beams, one from the point of each horn and bow, `half` as wide, wrung till each goes by `waist` from their middle half way along; then it turns. */
-  rope: Object.freeze({ warns: 1.4, wrings: 2.2, half: 30, waist: 400, ends: 5.7 }),
+  rope: Object.freeze({ warns: 1.4, wrings: 2.2, half: 38, waist: 390, ends: 5.7 }),
   /** What a horn has cut: a dished sheet, `from` to `reach` from its root, through `swing` s of it; it stands `burns` s from where it was cut. */
-  cut: Object.freeze({ warns: 1.7, swing: 0.55, from: 330, reach: 800, burns: 2.4, ends: 4.65 }),
+  cut: Object.freeze({ warns: 1.75, swing: 0.55, from: 330, reach: 800, burns: 2.4, ends: 4.7 }),
 });
 /** How a horn slashes: from `back` of whom it is at to `through` past them (radians), `dish` out of flat. */
 export const CUT = Object.freeze({ back: -1.95, through: 1.75, dish: 0.3 });

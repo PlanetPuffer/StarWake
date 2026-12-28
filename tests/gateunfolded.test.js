@@ -1,0 +1,131 @@
+// The Gate's third stage (docs/superpowers/specs/2026-12-27-starwake-boss-design.md, attacks 8 to 10): what is its own of the cartwheel, the
+// rope and the cuts. That each hits who flies on and has its way out is gatewaysout.test.js's.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { HORNS, POINTS, UNIT } from '../src/gen/warships/gate/rig.js';
+import { begin } from '../src/sim/gateattacks.js';
+import { BURNS, CUT, FIRE, SHEETS, cutArm } from '../src/sim/gateshapes.js';
+import { messageFor } from '../src/ui/messages.js';
+import { flyBoss } from './bossquarrykit.js';
+import { partOn, shootOff, still } from './gatekit.js';
+import { ATTACKS, attacked, gate } from './gateways.js';
+import { inFire } from './gateout.js';
+import { DT, controls } from './simkit.js';
+
+const far = ({ near, far: most }) => (near + most) / 2;
+const met = (what, more = {}) => gate({ stage: 3, at: new Vector3(0, 0, -far(ATTACKS[what])), ...more });
+/** Point `name` of `boss`, in the world. */
+const pointOf = (boss, name) => { const { on, at } = POINTS[name], f = boss.flight; return new Vector3(...at).applyMatrix4(boss.ai.stand[on]).multiplyScalar(UNIT).applyQuaternion(f.quaternion).add(f.position); };
+
+test('the cuts: three slashes, a horn each, one after another; each leaves a sheet that stays where it was made, and each crosses the last', () => {
+  const kit = met('cuts'), cuts = new Map(), stood = new Map(), horns = [];
+  let together = 0, near = Infinity;
+  const { events } = attacked(kit, 'cuts', { watch({ boss, act }) {
+    const now = boss.ai.fire.filter((f) => f.kind === 'cut');
+    for (const f of now) {
+      if (!cuts.has(f)) { cuts.set(f, [f.at.clone(), f.turn.clone()]); horns.push(act.horn); }
+      stood.set(f, f.at.distanceTo(cuts.get(f)[0]) + f.turn.angleTo(cuts.get(f)[1]));
+      const v = f.t - FIRE.cut.warns;
+      if (v > 0.2 && v < 0.32) near = Math.min(near, pointOf(boss, `point${horns[[...cuts.keys()].indexOf(f)]}`).distanceTo(f.at)); // how far out its point is as it goes by
+    }
+    together = Math.max(together, now.filter((f) => f.t > FIRE.cut.warns).length);
+  } });
+  assert.equal(cuts.size, 3);
+  assert.deepEqual([...horns].sort(), [...HORNS]);
+  assert.ok([...stood.values()].every((d) => d < 1e-6), 'a cut does not move');
+  assert.ok(together >= 2, `${together} stand at once`);
+  assert.ok(near > 600 && near < 900, `its point ${near.toFixed(0)} from the root`);
+  const flat = [...cuts.values()].map(([, turn]) => new Vector3(0, 1, 0).applyQuaternion(turn));
+  for (let i = 1; i < flat.length; i++) { const a = flat[i].angleTo(flat[i - 1]), off = Math.min(a, Math.PI - a); assert.ok(off > 0.5, `cut ${i} crosses the last at ${(off * 57.3).toFixed(0)} degrees`); }
+  assert.equal(events.filter((e) => e.what === 'sign').length, 3, 'a sign for each');
+});
+
+test('its horn is drawn, and hit, where what it cuts is: the point of the slashing horn is on the edge of its sheet', () => {
+  const kit = met('cuts');
+  let looks = 0, f = null, horn = null;
+  attacked(kit, 'cuts', { watch({ boss, act }) {
+    if (!f && act.fire) [f, horn] = [act.fire, act.horn]; // its first
+    const v = f ? f.t - FIRE.cut.warns : 0;
+    if (v < 0.1 || v > 0.45) return;
+    looks++;
+    const p = inFire(f, pointOf(boss, `point${horn}`)), off = p.length() * (Math.asin(p.y / p.length()) - CUT.dish);
+    assert.ok(Math.abs(off) < 90, `${off.toFixed(0)} off its sheet`);
+  } });
+  assert.ok(looks > 10);
+});
+
+test('the second of its cuts goes at a squadmate beside you, whose sign is told as theirs; the first and the last are yours', () => {
+  const order = new Map(), told = [];
+  for (const seed of [1, 2, 3]) {
+    let k = 0;
+    flyBoss({ boss: 'greatgate', number: 12, wing: 3, mates: 3, tier: 'regular', hands: 'average', seed, roster: seed, seconds: 60, level: 3, watch(sim, events) {
+      const { boss, player } = sim;
+      if (!boss?.alive) return;
+      if (k++ === 0) sim.wearGate(3, true);
+      boss.dmg.hull = Math.max(boss.dmg.hull, 0.5 * boss.dmg.hullMax);
+      boss.ai.next = 'cuts';
+      for (const e of events) if (e.type === 'greatgate' && e.what === 'sign') told.push(Boolean(e.mate));
+      for (const f of boss.ai.fire) if (f.kind === 'cut' && !order.has(f)) order.set(f, { n: boss.ai.act.many, mate: f.who !== player, near: f.who.flight.position.distanceTo(player.flight.position) });
+    } });
+  }
+  const cuts = [...order.values()], theirs = cuts.filter((c) => c.mate);
+  assert.ok(cuts.length >= 12 && theirs.length >= 2, `${theirs.length} of ${cuts.length} at a squadmate`);
+  assert.ok(theirs.every((c) => c.n === 2 && c.near <= 701));
+  assert.equal(told.filter(Boolean).length, theirs.length);
+});
+
+test('a horn shot off slashes no more, and its spoke, its fan and its beam are gone', () => {
+  const { sim, boss } = met('cuts');
+  still(boss);
+  sim.step(DT, controls(sim));
+  shootOff(sim, boss, partOn(boss, 'gatehorn', 3));
+  boss.ai.fly.hold = null;
+  const act = begin(boss, 'cuts', sim.player);
+  for (let t = 0; t < 20 && boss.ai.act === act; t += DT) { sim.step(DT, controls(sim)); assert.notEqual(act.horn, 3); }
+  assert.equal(act.most, 2);
+  const spokes = [true, true, true, false, true, true], r = 8;
+  // Behind arc 3's horn, and along its beam, nothing burns any more.
+  const [sheet] = SHEETS.rope, out = [0, 0, 0, 0, 0, 0], t = FIRE.rope.warns + 0.6;
+  sheet.lay(7 / 14, 0.5, t, out, { spokes: null, deep: 900 });
+  const p = new Vector3(...out.slice(0, 3));
+  assert.equal(BURNS.rope({ t, deep: 900, spokes: null }, p, r), true);
+  assert.equal(BURNS.rope({ t, deep: 900, spokes }, p, r), false);
+  SHEETS.wheel[0].lay((3 * 13 + 6) / 77, 0.4, 2, out, { spokes: null });
+  p.set(...out.slice(0, 3)).setZ(-FIRE.wheel.ahead);
+  assert.equal(BURNS.wheel({ t: 2, ends: 9, spokes: null }, p, r), true);
+  assert.equal(BURNS.wheel({ t: 2, ends: 9, spokes }, p, r), false);
+});
+
+test('a cut burns where it is drawn, once the horn has been by and no sooner; the horn itself twice as hard', () => {
+  const at = (a) => cutArm(a, new Vector3()).multiplyScalar(600), t = FIRE.cut.warns + FIRE.cut.swing, side = new Vector3(0, 60, 0);
+  assert.equal(BURNS.cut({ t: FIRE.cut.warns + 0.05 }, at(0), 8, DT), 0);
+  let horn = 0;
+  for (let u = FIRE.cut.warns; u < t; u += DT) if (BURNS.cut({ t: u }, at(0), 8, DT) === 1) horn++;
+  assert.ok(horn >= 1 && horn <= 3, `${horn} steps`);
+  assert.equal(BURNS.cut({ t: t + 1 }, at(0), 8, DT), 0.5);
+  assert.equal(BURNS.cut({ t: t + 1 }, at(0).add(side), 8, DT), 0);
+  assert.equal(BURNS.cut({ t: FIRE.cut.ends }, at(0), 8, DT), 0);
+});
+
+test('in the middle of the rope\'s waist nothing burns, all the while', () => {
+  for (let t = 0; t < FIRE.rope.ends; t += 0.1) for (const r of [0, 150, 300]) for (let k = 0; k < 8; k++) assert.equal(BURNS.rope({ t, deep: 1100, spokes: null }, new Vector3(r * Math.cos(k), r * Math.sin(k), -1100), 12), false);
+});
+
+test('it draws its horns and ships in for the cuts, and swings them out again after', () => {
+  const kit = met('cuts'), { sim, boss } = kit;
+  let least = 1;
+  attacked(kit, 'cuts', { watch: ({ boss: { ai } }) => { least = Math.min(least, ai.body.unfold); } });
+  assert.ok(Math.abs(least - ATTACKS.cuts.folds) < 0.03, `${least}`);
+  for (let t = 0; t < 2; t += DT) sim.step(DT, controls(sim));
+  assert.equal(boss.ai.body.unfold, 1);
+  assert.ok(boss.ai.body.lash.every((l) => l.held === 0 && l.fire === null), 'its horns at rest');
+});
+
+test('each of the three is named in the comms the first time, none of them in the centre', () => {
+  for (const what of ['cartwheel', 'rope', 'cuts']) {
+    const kit = met(what), { events } = attacked(kit, what), said = events.filter((e) => e.what === 'sign').map((e) => messageFor(e, kit.sim)).filter(Boolean);
+    assert.equal(said.length, 1, what);
+    assert.ok(said[0].news && !said[0].centre);
+  }
+});

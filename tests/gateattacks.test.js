@@ -62,17 +62,17 @@ function left({ sim, boss }, seconds, each) {
     each(sim, boss, sim.drainEvents().filter((e) => e.type === 'greatgate'));
   }
 }
-/** Its fires still to come to `you`: a wall 140 past burns nobody there any more (the sim lets its next come at 150). */
-const inTheAir = ({ ai }, you) => ai.fire.filter((f) => !f.gone).filter((f) => f.kind !== 'wall' || f.t < FIRE.wall.warns || you.clone().sub(f.at).dot(new Vector3(0, 0, -1).applyQuaternion(f.turn)) + 140 > FIRE.wall.from + FIRE.wall.speed * (f.t - FIRE.wall.warns)).length;
+/** Its fires still to come to `you`: a wall 140 past burns nobody there any more (the sim lets its next come at 150); its three cuts, which stand together, are one attack. */
+const inTheAir = ({ ai }, you) => ai.fire.filter((f) => !f.gone).filter((f, i, all) => f.kind !== 'cut' || all.findIndex((o) => o.kind === 'cut') === i).filter((f) => f.kind !== 'wall' || f.t < FIRE.wall.warns || you.clone().sub(f.at).dot(new Vector3(0, 0, -1).applyQuaternion(f.turn)) + 140 > FIRE.wall.from + FIRE.wall.speed * (f.t - FIRE.wall.warns)).length;
 
-for (const stage of [1, 2]) test(`stage ${stage}: each of its attacks comes, never the same twice running, and never more than ${AT_ONCE[stage - 1]} in the air (but for a lid whoever it was for is out of, as it burns down)`, () => {
+for (const stage of [1, 2, 3]) test(`stage ${stage}: each of its attacks comes, never the same twice running, and never more than ${AT_ONCE[stage - 1]} in the air (but for a lid whoever it was for is out of, as it burns down)`, () => {
   const came = [];
   for (const seed of [3, 4]) {
     const kit = gate({ stage, seed }), own = [];
     let chained = false;
     left(kit, 110, (sim, boss, events) => {
-      boss.dmg.hull = boss.dmg.hullMax * (stage === 1 ? 1 : BOSS_PHASES.greatgate[1].at); // (it stays in this stage, whatever you hit)
-      for (const e of events) if (e.what === 'sign' && !(chained && e.kind === 'filled')) own.push(e.of); // (the hollow barrel's eye taking light is that attack going on)
+      boss.dmg.hull = boss.dmg.hullMax * (stage === 1 ? 1 : BOSS_PHASES.greatgate[stage - 1].at); // (it stays in this stage, whatever you hit)
+      for (const e of events) if (e.what === 'sign' && !(chained && e.kind === 'filled') && !(e.of === 'cuts' && boss.ai.act.many > 1)) own.push(e.of); // (the hollow barrel's eye taking light, and its second and third cuts, are that attack going on)
       chained = boss.ai.act?.chains === true;
       assert.ok(inTheAir(boss, sim.player.flight.position) <= AT_ONCE[stage - 1], `${boss.ai.fire.map((f) => `${f.of} ${f.t.toFixed(2)} of ${f.ends ?? ''}`)} at once`);
     });

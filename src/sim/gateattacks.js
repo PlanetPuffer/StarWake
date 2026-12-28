@@ -21,7 +21,7 @@ export const AT_ONCE = [1, 2, 2, 2, 2];
 /** So much of what its great fires do burns the hull through the shield, up or not. */
 export const THROUGH = 0.2;
 /** Seconds it rests after an attack, by its stage; and before its first. */
-const RESTS = [0.8, 0.4, 0.9, 0.9, 0.9], FIRST = 2.5;
+const RESTS = [0.8, 0.4, 0.4, 0.9, 0.9], FIRST = 2.5;
 /** It gives up getting into place after this long, and takes another. */
 const PATIENCE = 9;
 /** Whoever is farther off than this is out of its reach. */
@@ -52,7 +52,7 @@ const SHORT = 22;
 export const ATTACKS = Object.freeze({
   /** One wall as wide as itself, open in one slice, which turns. */
   wall: {
-    likes: [1, 0.6], all: true, fire: 'wall', takes: 38, near: 780, far: 1120, tell: FIRE.wall.warns, does: 0.2,
+    likes: [1, 0.6], all: true, fire: 'wall', takes: 38, near: 720, far: 1050, tell: FIRE.wall.warns, does: 0.2,
     place(ship, act, q, hold) {
       const far = leadTo(ship, q, _to);
       hold.face.copy(_to);
@@ -167,7 +167,7 @@ export const ATTACKS = Object.freeze({
   },
   /** Fire out of the rim of its hole, none inside; then, by turns, out of the hole itself. */
   barrel: {
-    likes: [0, 1.2], all: true, burns: { hollow: 26, filled: 40 }, near: 620, far: 1020, tell: FIRE.hollow.warns, does: FIRE.hollow.comes + FIRE.hollow.stands + FIRE.hollow.goes, chains: 0.8, leads: 0.55, follows: 0.8,
+    likes: [0, 1.2], all: true, burns: { hollow: 26, filled: 40 }, near: 530, far: 980, tell: FIRE.hollow.warns, does: FIRE.hollow.comes + FIRE.hollow.stands + FIRE.hollow.goes, chains: 0.8, leads: 0.55, follows: 0.8,
     place(ship, act, q, hold) { return faceOn(ship, q, hold, this, 1); },
     light(ship, act, q) {
       const { ai } = ship, kind = ai.filled ? 'filled' : 'hollow';
@@ -217,7 +217,7 @@ export const ATTACKS = Object.freeze({
   },
   /** Itself, its face ablaze: it comes over them, and its door shuts. */
   door: {
-    likes: [0, 1.3], all: true, fire: 'face', takes: 38, near: 1000, far: 1450, tell: FIRE.face.warns, does: Infinity, pace: 480, leads: 0.7,
+    likes: [0, 1.3], all: true, fire: 'face', takes: 38, near: 880, far: 1350, tell: FIRE.face.warns, does: Infinity, pace: 480, leads: 0.7,
     place(ship, act, q, hold) {
       const right = faceOn(ship, q, hold, this, 1);
       return right && _to.copy(q.position).sub(ship.flight.position).length() + _to.normalize().dot(q.velocity) * 4 > this.near; // (one who flies at it meets it so much sooner)
@@ -294,7 +294,7 @@ export const ATTACKS = Object.freeze({
   },
   /** A floor of its Hegemony ship's bursts and a ceiling of them, and the slot between, which closes and tilts. */
   slot: {
-    likes: [0, 1.1, 0.8], fire: 'slot', takes: 12, again: 0.5, near: 640, far: 1020, tell: FIRE.slot.warns, does: FIRE.slot.lays, aside: 110,
+    likes: [0, 1.1, 0.8], fire: 'slot', takes: 12, again: 0.5, near: 560, far: 980, tell: FIRE.slot.warns, does: FIRE.slot.lays, aside: 110,
     needs: (ship) => armed(ship, HULLS[0]), // the Hegemony ship's
     place(ship, act, q, hold) { return faceOn(ship, q, hold, this, LEADS); },
     light(ship, act, q) {
@@ -357,7 +357,7 @@ function inAir(ai) {
 const behind = (who, at) => forwardOf(who.flight.quaternion, _fwd).dot(_b.copy(at).sub(who.flight.position)) < 0;
 
 /** Standing right, it holds its sign back till it is on the screen of whoever it is for, so many seconds at the most (after that it is only marked at the edge). */
-const WAITS = 1.2, SCREEN = Math.cos(0.55);
+const WAITS = 0.6, SCREEN = Math.cos(0.55);
 const inFront = (q, at) => forwardOf(q.quaternion, _fwd).dot(_b.copy(at).sub(q.position).normalize()) > SCREEN;
 
 /** Whether one more from where it stands would be the second from behind `who`: never both are. */
@@ -439,7 +439,10 @@ export function think(ship, sim, dt, helm) {
   const q = act.who.flight;
   if (!held) {
     const right = row.place(ship, act, q, hold);
-    if (right && !(inFront(q, ship.flight.position) || (act.waits += dt) > WAITS)) return;
+    if (right && !(inFront(q, ship.flight.position) || (act.waits += dt) > WAITS)) {
+      if (!hold.flies) { hold.flies = true; hold.way.copy(ship.flight.velocity).normalize(); hold.pace = 0; hold.quick = 220; } // (coming on, it would be too near by then)
+      return;
+    }
     if (!right || inAir(ai) >= AT_ONCE[ai.at - 1] || behindToo(ship, act.who)) return;
     row.light(ship, act, q, sim);
     act.fire = ai.fire[ai.fire.length - 1];
