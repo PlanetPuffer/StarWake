@@ -100,12 +100,12 @@ const pull = (w, e) => (w.firstFor === 'cruiser' && e.mount?.host.errand ? (e ==
 /** How far `e` counts as for base ship `w`: as it is, farther with another of the base's on it; Infinity where `w` may not go for it, or it is not within `most` as it is. */
 function far(w, e, sim, most = Infinity) {
   const d = e.flight.position.distanceTo(w.flight.position);
-  if (d >= most || !fair(e) || e.arrival > 0 || (w.keeps && hypot2(e.flight.position.x - w.keeps.x, e.flight.position.z - w.keeps.z) > w.keeps.r)) return Infinity;
+  if (d >= most || !fair(e) || e.arrival > 0 || (w.keeps && hypot2(e.flight.position.x - w.keeps.x, e.flight.position.z - w.keeps.z) > w.keeps.r) || (w.guards && e.landing && e.flight.position.distanceTo(w.guards.at) > w.guards.r)) return Infinity;
   const as = d * pull(w, e);
   return sim.wing.some((o) => o !== w && o.ofBase && o.alive && o.mind.foe === e) ? as * CROWD : as;
 }
 
-/** The mind of base ship `w`, every step: the nearest enemy that flies, a dropship on the ground too, anywhere in the fight (or, for one that `keeps` by a place, `{ x, z, r }`, within `r` of that); with none, round the town, or its outpost. */
+/** The mind of base ship `w`, every step: the nearest enemy that flies, a dropship on the ground too, anywhere in the fight (or, for one that `keeps` by a place, `{ x, z, r }`, within `r` of that; for one that `guards` a place in space, `{ at, r }`, a dropship only within `r` of it); with none, round the town, or its outpost. */
 export function baseThink(w, sim) {
   const m = w.mind;
   const foe = nearestFoe(m.foe, sim.enemies, w, far, sim);

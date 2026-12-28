@@ -13,6 +13,8 @@ const NEXT = 1.5;               // s between two that come up alone
 const DIVE = Object.freeze({ takes: 4, from: 90 }); // s from over the way down till the planet's air has it; how near it comes to that by itself
 const BEAT = Object.freeze({ out: [160, 420], high: [60, 260], there: 70 }); // with nobody to fight they circle the way down so far out and so high over it
 const COME = Object.freeze({ out: 380, high: 240, apart: 38 }); // where the Beacon's come in, round the way down
+/** Units from the way down within which they meet a dropship: farther out it is yours to go for, and what you leave they take. */
+export const GUARD = 760;
 const TURN = 3;                 // rad/s at most, on its way
 const UP = new Vector3(0, 1, 0);
 
@@ -25,6 +27,7 @@ export function createShipsUp({ sim, emit, ship }, { rng, base, broken, out, hom
   // One of the base's own: `at` 'waits', 'rises', 'up', 'home' (making for the way down), 'dives', 'mends', 'bay' (shot down, a new hull coming) or 'gone'.
   const own = onLine(base).map((o) => ({ ...o, at: 'waits', left: 0, again: false, w: null, t: 0, takes: 0, from: new Vector3(), out: new Vector3(), to: new Vector3(), on: new Vector3() }));
   const turn = [...own];
+  const guards = Object.freeze({ at: over, r: GUARD });
   let wait = FIRST, first = true;
   const bay = () => levelLeft(base, 'medical', broken);
   /** With nobody to fight: the next place on ship `w`'s round, its `n`th, `some(k)` a draw of its own. */
@@ -34,7 +37,7 @@ export function createShipsUp({ sim, emit, ship }, { rng, base, broken, out, hom
   } };
 
   function enrol(w, n) {
-    Object.assign(w, { beat: n, home: beat, keeps: null, firstFor: n % 4 < 2 ? 'dropship' : 'cruiser' }); // (pair by pair, in turn)
+    Object.assign(w, { beat: n, home: beat, keeps: null, guards, firstFor: n % 4 < 2 ? 'dropship' : 'cruiser' }); // (pair by pair, in turn)
     ids.add(w.id);
     ships.push(w);
     return w;

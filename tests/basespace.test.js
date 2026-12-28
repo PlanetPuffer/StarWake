@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { breaks, forceAt, guardOf } from '../src/sim/baseattack.js';
 import { onDuty, thingAt } from '../src/sim/base.js';
-import { CAIRN, CRUISER, OVER } from '../src/sim/basespace.js';
+import { CAIRN, CRUISER, OVER, THROUGH } from '../src/sim/basespace.js';
+import { GUARD } from '../src/sim/baseshipsup.js';
 import { errandGun } from '../src/sim/cruiserwave.js';
 import { REPAIR_TIME } from '../src/sim/capitalraid.js';
 import { BASES, baseSim, usualAt } from './basefightkit.js';
@@ -115,6 +116,16 @@ test('a quarter of its gun\'s hull lost in the warning spoils the shot, and its 
   gun.dmg.hull = 0; gun.alive = false;
   go(60, clear);
   assert.equal(of('baseStruck').length, 0);
+});
+
+test('the base\'s ships leave a dropship far out to you, and meet it nearer the way down', () => {
+  const { sim, fight, go } = over({ sector: 12, seed: 5 }), met = [];
+  go(90, () => {
+    for (const e of sim.enemies) if (!e.friendly && !e.ofLanding) e.alive = false;
+    for (const w of fight.ships.ships) if (w.mind.foe?.landing) met.push(w.mind.foe.flight.position.length());
+  });
+  assert.ok(met.length > 100 && Math.max(...met) <= GUARD + 400, `${met.length}, ${Math.round(Math.max(...met))}`);
+  assert.ok(fight.landings.some((k) => k.from.distanceTo(THROUGH) > 2 * GUARD), 'they come from far beyond it');
 });
 
 test('a raid brings no cruiser', () => {

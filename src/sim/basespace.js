@@ -64,7 +64,7 @@ export function spaceStart(seed) {
 
 /**
  * The attack of `size` by navy `by` on `base` at `sector`, in space. `world`: `{ sim, emit, dropship(at, facing), fly(role, count, { from, to }), ship(spec, at, to, stands)
- * (one of the base's own), cruiser(design, errand, hull) (one of theirs with an errand of its own: cruiserwave.js), strikes(c) (its shot meets whoever is in its lane) }`.
+ * (one of the base's own), cruiser(design, errand, hull) (one of theirs with an errand of its own: cruiserwave.js) }`.
  */
 export function createBaseSpace(world, { seed, sector, by, base, size = 'assault', posts: goes = null, quiet = false }) {
   const { sim, emit } = world, rng = createRng(seed).fork('base space'), broken = [], landings = [], as = SIZES[size], pace = SPACE_PACE[size];
