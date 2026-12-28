@@ -13,7 +13,7 @@ import { leadTarget } from './ai.js';
  */
 export const BREATH = Object.freeze({
   shells: Object.freeze([Object.freeze({ count: 30, wide: 46 }), Object.freeze({ count: 60, wide: 92 })]),
-  lays: 0.9, settles: 0.4, hangs: 0.5, turns: 0.8, clear: 25, speed: 320, harm: 3, most: 10, apart: 1.6, swing: 0.8, small: 0.62, large: 1.2, follows: 7, past: 80,
+  lays: 0.9, settles: 0.4, hangs: 0.5, turns: 0.8, clear: 25, speed: 320, harm: 4, most: 9, apart: 1.6, swing: 0.8, small: 0.62, large: 1.2, follows: 7, past: 80,
 });
 /** The five, one for each round: how many shells, whether they breathe, and how long after the attack begins the first is laid (the last has the constellation round it, whose lines burn first). */
 export const FORMS = Object.freeze([

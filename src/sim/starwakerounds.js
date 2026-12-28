@@ -23,7 +23,7 @@ export const ROUNDS = Object.freeze({
   ]),
 });
 /** Seconds of its guns and answers between two of its great attacks, and before the first of a round; and how long it waits for the moment for a dash. */
-export const RESTS = Object.freeze({ between: 3, first: 1, dash: 9 });
+export const RESTS = Object.freeze({ between: 2, first: 1, dash: 9 });
 const LAST = ROUNDS.each.length - 1;
 /** From round AGAIN_FROM on, one that lasts has your violet self again, if none flies. Round HELD has Communion, once in the fight: it is not over before that has been. */
 const AGAIN_FROM = 2, HELD = 2, OTHERS = ['plain', 'bursts', 'charges', 'dash', 'warm'];

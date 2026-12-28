@@ -6,13 +6,13 @@ import { Vector3 } from 'three';
 import { JUMP } from './starwakejump.js';
 
 /** The first `first` s in, the next `every` s after one ends; the dash no sooner than `apart` after one. */
-export const PACE = Object.freeze({ first: 5, every: 4, apart: 2 });
+export const PACE = Object.freeze({ first: 4, every: 3, apart: 2 });
 /** The long way round: `volleys` of `lanes`, `every` s apart, a shot each `gap` s; each lane's shot is back `back` s after it left, its thread red for the last `red`, and runs its lane at `speed`. Lanes lie `apart` at least, `near` the first of them round where you will be; `thick` round, `harm` of a stock hull each. */
-export const ROUND = Object.freeze({ lanes: 6, volleys: 2, every: 1.9, gap: 0.08, back: 2.7, red: 0.5, speed: 1100, apart: 34, near: 6, wide: 62, thick: 6, harm: 0.16 });
+export const ROUND = Object.freeze({ lanes: 6, volleys: 2, every: 1.9, gap: 0.08, back: 2.7, red: 0.5, speed: 1100, apart: 34, near: 6, wide: 62, thick: 6, harm: 0.18 });
 /** The winding stair: it is at the wall `ahead` of you after `sets` s, `behind` your own place round the middle (radians); it turns once in `turn` s, `turns` times; its fire is `thick`, and costs `harm`, once in `rest` s. */
-export const STAIR = Object.freeze({ ahead: 330, sets: 1.3, behind: 2.1, turn: 5, turns: 1.5, wall: 122, thick: 5, harm: 0.25, rest: 1.3 });
+export const STAIR = Object.freeze({ ahead: 330, sets: 1.3, behind: 2.1, turn: 5, turns: 1.5, wall: 122, thick: 5, harm: 0.3, rest: 1.3 });
 /** The road remembers: `lots` rents, `every` s apart, from two sides: each opens far ahead `opens` s before its line crosses the road, `warns` s before the shaft stands there, and that comes to you `comes` s later: `thick` through, `harm`. */
-export const REMEMBERS = Object.freeze({ lots: 2, every: 2.1, opens: 1.3, warns: 0.75, comes: 0.55, thick: 28, harm: 0.3, leaves: 0.9 });
+export const REMEMBERS = Object.freeze({ lots: 2, every: 2.1, opens: 1.3, warns: 0.75, comes: 0.55, thick: 28, harm: 0.35, leaves: 0.9 });
 
 const KINDS = Object.freeze(['round', 'stair', 'remembers']);
 
