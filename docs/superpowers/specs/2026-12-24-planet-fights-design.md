@@ -1115,7 +1115,8 @@ From sector 3 one planet in eight of the wild kinds is a forest: from sector 5, 
 So it is as hard as ice and desert, and **not level with rocky**: about half as much damage again, though a pilot flies into its hills a tenth as often. It has the same guns: from 40 and 90 up a gun has a clear line to 82 places in 100 round it,
 against 60 on rocky, 73 on desert and 92 on ice. Its hills are half as high, by design. No number was moved to hide that: fewer guns here, or higher hills, would be the way if it should be as gentle as rocky.
 
-GREATWALKERS
+**The great walkers** (`walkerfight`, average hands, share won, forest beside desert): the siege gun 90 and 89 in 100 at sectors 5 and 12, against 79 and 73 on desert and 91 and 91 on ice (360 fights each);
+the Keep 79 and 77 at sectors 5 and 8 against 78 and 83; the gantry 83 and 73 against 82 and 80 (120 each). The limits are 60 to 90, flown on desert and ice together (the gantry's on desert and rocky); on the forest alone the siege gun stands at the top one, as on ice.
 
 **Frame**, M2 Pro, 1728 by 1000 at double density, `gpuframe`, best of 5, High then Low, rocky / forest: a site's fight 6.8 / 6.5, then 1.8 / 1.8; 40 up 5.7 / 5.9, then 1.3 / 1.5; 220 up 6.2 / 6.3, then 1.5 / 1.6. The limit is 12.
 Loading is the look's: nothing here adds to it.
