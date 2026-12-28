@@ -8,9 +8,9 @@ import { forwardOf } from './flight.js';
 
 /**
  * It lasts from the wreck to `to` of its hull. `radius`: the tunnel's. The road runs at `flows` a second for who flies at half throttle; none and full are `shifts` less and more, whatever the ship and wherever its nose points, taken up at `eases` a second a second;
- * a boost shifts `boosts` times that; thrown past the stretch's front (a blink), you are brought back at up to `returns` a second. The Starwake keeps within `far` ahead of that. You keep within `ahead` and `back` of the stretch's middle, slowed over the last `soft`; behind `back` is the dark, which costs `dark` of a stock hull a second, and no one falls further than `deep` into it.
+ * a boost shifts `boosts` times that; thrown past the stretch's front (a blink), you are brought back at up to `returns` a second. The Starwake keeps within `far` ahead of that. You keep within `ahead` and `back` of the stretch's middle, slowed over the last `soft`; behind `back` is the dark, which costs `dark` of a stock hull a second, and no one falls further than `deep` into it. Its spores are blown back along the road at `blows` a second: a cloud there would be all you see.
  */
-export const JUMP = Object.freeze({ to: 0.5, radius: 150, flows: 535, shifts: 85, eases: 30, boosts: 1.5, returns: 220, far: 340, ahead: 300, back: 300, soft: 40, dark: 0.05, deep: 20 });
+export const JUMP = Object.freeze({ to: 0.5, radius: 150, flows: 535, shifts: 85, eases: 30, boosts: 1.5, returns: 220, far: 340, ahead: 300, back: 300, soft: 40, dark: 0.05, deep: 20, blows: 150 });
 /** The wall: from `soft` before it on it turns your nose along it, at `turns` radians a second; touching it costs `harm`, once in `rest` s, and it gives you back `gives` a second. The Starwake keeps `keeps` from the middle. */
 export const WALL = Object.freeze({ soft: 24, turns: 3, harm: 0.05, rest: 1.2, gives: 14, keeps: 118 });
 /** Where it flies, by turns, `lasts` s each: so far `off` you along the road, `wide` of you and `aside` to a side of it, drifting round you at `rounds` radians a second. It faces you for `front` s, then flies on by its nose for `out` s (never behind you: it has you before it there). */

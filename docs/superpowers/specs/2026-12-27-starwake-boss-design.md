@@ -921,7 +921,7 @@ apart (`scatter`); `src/render/starwakethread.js` the thread, the knots and the 
 
 **Built.** Six of the dead Gate's arcs stand about you, 100 and more apart, and drift after you. The Starwake comes out of the broken heart. Its needle sews two pieces together with you between them
 and draws them shut. Unhurt for 8 s its wound closes (seen from 2.5 s, 4% of its hull back); any hit holds it. At 75% it holds its fire, the pieces fly apart, it tears the jump open and you are both
-through, into open dark (inside the jump is not built).
+through, into the jump (below).
 
 **Rulings.**
 - *It begins from the Gate fought.* The Gate's death leaves it standing; the arcs that are left become the pieces. Tab+Right brings the Gate in the last boss's sector and the duel waits till it dies,
@@ -955,3 +955,43 @@ through, into open dark (inside the jump is not built).
 | After | 50 | 44 | 38 | 35 | 31 | 31 | 27 | 23 | 23 |
 
 An average hand wins much less often than before (5 of 60, from 15); it is left so, not tuned: the duel is the story's last and meant to be hard.
+
+### The duel, step 4: inside the jump
+
+The duel's second place, from 75% to 50% of its hull, and its three attacks. `src/sim/starwakejump.js` the road, the wall, the dark, where it keeps to and the way out; `starwakejumpgreat.js` its attacks;
+`src/render/starwaketunnel.js` the tunnel, `starwakeroadlights.js` the attacks. Reached from the wreck (Tab+PgDn), or begun in by `mix.jump: true`, as `mix.dark: true` begins in open dark.
+
+**Built.** You are both pulled out of the wreck into the tunnel, 300 across, and fly and fight in it. Half throttle holds your place, whatever the ship and whichever way it faces; the throttle shifts you in a stretch
+600 long; who stops is in the dark behind after some 5 s. It flies ahead, then behind, then beside, 17 s each. Its attacks come by turns, never the same twice running, with the dash between them. At half its hull it holds its fire,
+the wall goes dark lane by lane, and you are both out in the open dark, where the duel goes on as before.
+
+**Rulings.**
+- *The road runs, you do not:* the sim's place is the stretch of road you are on, at rest. The road carries you by up to 85 a second either way of 535. So shots, leads, locks, missiles, the camera and the radar work as anywhere.
+- *The throttle works along the road wherever your nose points,* so that turning round to face it costs no place. Sideways and up you fly as in open space.
+- *The wall* turns your nose along the road as you near it, and costs 5% when touched, at most once in 1.2 s. The Starwake is kept off it for nothing. Shots end at it.
+- *Its wake runs back with the road,* two burning lines behind it, not a path that stays.
+- *The way it bends is only drawn,* from 650 ahead on. What is nearer lies as it is seen.
+- *The long way round:* two volleys of six, 1.9 s apart, the first lane of each where you are bound. 16% a lane whatever gun it has on, not "the harm of the gun": its guns differ too much for one sign to mean one thing.
+- *The winding stair:* its guns are the stair, so it fires nothing else, and it can be shot as it winds. Stunned, it breaks off.
+- *The road remembers* shows the same two bosses as the fight's window, already built. Their light is orange, violet or red, never blue.
+- *One thing at a time:* while it uses the road, its second gun and its answers rest. Its main gun goes on, but for the stair.
+- *No mortar strike of its in here:* there is no sky for it to fall from, and its rings hid the road. Its spores are blown back along the road, 150 a second: a cloud that hung there was all you saw.
+- *The road is laid in the sector's middle,* everybody moved there as you are pulled in, so that its end is never past the sector's edge.
+- *New words:* one, on the status line, in the dark behind: "THE DARK BURNS · FASTER". Its attacks have no names on the screen.
+
+**Measured** (28 December). *Frame* (`gpuframe`, High, 1728x1000 at ratio 2, the Mac busy, load about 11): the tunnel with both ships 4.9 ms, the long way round 4.9, the stair 4.9, the road remembers 5.1; open dark 5.5. Within 10.
+*Longest frame* (the chip waited for): into the jump 14 ms, its attacks 12 to 16, out of it 15. Nothing is built in it.
+*The place alone* (`starwakejump.mjs` on GitHub, 120 flights a row, you whole as it begins; before the review's mending):
+
+| Hand, ship, gun | Leave it alive | Hull left, the lost at 0 | Seconds | Its time within 150 |
+|---|---|---|---|---|
+| weak | 68 | 0.41 | 79 | 70% |
+| average | 95 | 0.58 | 69 | 67% |
+| good | 109 | 0.71 | 67 | 67% |
+| good, never boosts | 106 | 0.69 | 64 | 67% |
+| good, Mattock | 115 | 0.67 | 71 | 68% |
+| good, rail | 108 | 0.72 | 65 | 65% |
+| good, arc caster | 110 | 0.70 | 70 | 66% |
+| good, scatter | 109 | 0.71 | 68 | 66% |
+
+WHOLE

@@ -72,6 +72,7 @@ export const starwakeMission = () => ({ kind: STARWAKE, total: 1, saved: 0, done
 const WHO = 'The Starwake', SAYS = 'Hold still.', ROAD_SAYS = 'It is dark here. Stay close.', LAST_SAYS = 'Are you warm?', SEWS_SAYS = 'It is only a wound.', TEARS_SAYS = 'Nobody stays outside.', ANSWER_NAMES = Object.freeze(Object.fromEntries(ANSWERS.map(({ id }) => [id, ITEMS[id].name])));
 /** The hints of the wreck, each the first time: its wound is seen to close; two pieces shut on you. And the only answers it gives before the jump. */
 const WOUND_HINT = 'Its wound is closing. Any hit stops it.', CRUSH_HINT = 'They crushed your shield. Get out of the gap.', EARLY = Object.freeze(['phaseblink', 'flares']);
+const INSIDE = Object.freeze(ANSWERS.map(({ id }) => id).filter((id) => id !== 'mortarstrike')); // (in the jump there is no sky for a strike to fall from)
 const COMES = 9; // so long at the most it comes out of the Gate's heart to you, in the wreck (s)
 const COMES_TO = 0.9; // the dark lifts so long after the jump it tore (s)
 const ABOUT = new Quaternion(0, 1, 0, 0);
@@ -1017,7 +1018,7 @@ export function createStarwakeFight(sim, foe, io) {
       if (m.elapsed >= SPEAKS) beginGreat();
       if (you.alive) stepChange(d, dt);
       if (you.alive && m.elapsed >= SPEAKS) {
-        const id = stepAnswers(answers, it, share(), s.cloaked > 0 || s.change === 'bare' || great.busy || road.holds || wreck?.quiet || jump?.quiet || ways?.busy || m.elapsed < great.restsTill, dt, io.answers ?? (wreck?.on ? EARLY : null));
+        const id = stepAnswers(answers, it, share(), s.cloaked > 0 || s.change === 'bare' || great.busy || road.holds || wreck?.quiet || jump?.quiet || ways?.busy || m.elapsed < great.restsTill, dt, io.answers ?? (wreck?.on ? EARLY : jump ? INSIDE : null));
         if (id !== null) {
           once(id, ANSWER_NAMES[id]);
           if (id === 'cloak') emit({ type: 'starwakeCloak', id: foe.id, on: true, pos: f.position.clone() });
@@ -1099,9 +1100,12 @@ export function createStarwakeFight(sim, foe, io) {
     flow(trail, rel.copy(jump.way).multiplyScalar(-JUMP.flows * dt), (x, y, z) => jump.along(goal.set(x, y, z)) < -JUMP.back - 100);
     sim.projectiles.forEachActive(stops);
     sim.ordnance.forEachActive(lost);
+    rel.copy(jump.way).multiplyScalar(-JUMP.blows * dt);
+    sim.spores.forEachActive(blown);
     jump.keeps(foe);
   }
   const stops = (b) => { if (jump.off(b.pos, goal) > JUMP.radius) sim.projectiles.kill(b); }, lost = (o) => { if (jump.off(o.pos, goal) > JUMP.radius + 25 && o.vel.dot(goal) > 0) sim.ordnance.kill(o); }; // (what is thrown in from outside comes in)
+  const blown = (p) => { if (p.theirs) p.pos.add(rel); };
   /** A homing missile, yours, its or your violet self's, that crosses its wake flies on straight. */
   function loses(o) {
     if (o.kind !== 'missile' || o.target === null || (o.target !== foe && o.target !== you && o.target !== road.twin) || !inTrail(trail, o.pos, 1, sim.time)) return;

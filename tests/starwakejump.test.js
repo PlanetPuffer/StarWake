@@ -309,6 +309,14 @@ test('what falls in from outside the wall is not stopped by it: a mortar strike 
   assert.ok(least < 60, `it came to ${least.toFixed(0)}`);
 });
 
+test('its spores are blown back along the road, and yours are not', () => {
+  const at = inside(), z = (p) => at.jump.along(p.pos);
+  run(at, 2);
+  const [its, yours] = [true, false].map((theirs) => Object.assign(at.sim.spores.lay(at.jump.at, 20, 5), { theirs, damage: 0 }));
+  run(at, 1);
+  assert.ok(z(its) < -JUMP.blows + 10 && Math.abs(z(yours)) < 1);
+});
+
 test('entered far out in the sector, the road is laid in its middle: its end is no edge', () => {
   const sim = starwakeSim({ dark: false, jump: true, answers: [] });
   sim.player.flight.position.set(1500, 0, 0);
@@ -333,4 +341,12 @@ test('ended in it, by your death or by the end of the duel, nothing of the road 
   run(won, 3);
   assert.equal(won.star.jump, null);
   assert.equal(won.star.ways, null);
+});
+
+test('whoever flies straight on in it is never answered with a mortar strike: there is no sky for one to fall from', () => {
+  const at = inside({ answers: null });
+  at.sim.invincible = true;
+  run(at, 50, () => ({}), true);
+  assert.ok(Object.keys(at.star.answers.used).length > 0, 'it answers');
+  assert.ok(!at.star.answers.used.mortarstrike);
 });
