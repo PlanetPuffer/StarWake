@@ -81,9 +81,9 @@ function columnsMesh() {
 }
 
 let shapes = null;
-/** The tower's and its lights' shapes, made in steps with the first view of its sector and kept for the next try at it. */
+/** The tower's and its lights' shapes, `{ tower, lights }`, made in steps with the first view of its sector and kept for the next try at it. */
 export function* beaconShapes() {
-  if (shapes) return;
+  if (shapes) return shapes;
   const kit = createKit(), lamps = createKit();
   drawBeacon(kit);
   yield;
@@ -91,7 +91,14 @@ export function* beaconShapes() {
   yield;
   drawBeaconLights(lamps);
   const lights = lamps.finish();
-  shapes = { tower: { geometry: tower, flames: null, parts: kit.parts }, lights };
+  return (shapes = { tower: { geometry: tower, flames: null, parts: kit.parts }, lights });
+}
+/** The same, at once. */
+export function beaconShapesNow() {
+  const making = beaconShapes();
+  let step = making.next();
+  while (!step.done) step = making.next();
+  return step.value;
 }
 
 /** The last beacon of the road stands dark in the open, with no tender's lamps by it: its edges pale and its plates lifted `fill` times, so it is seen as you arrive. */
@@ -99,7 +106,7 @@ const AFAR = { rim: 0x9cc4e6, fill: 3 };
 
 /** The beacon, dead until `set` says else, seen from `afar` or not. Its `object` is stood where the tower's middle is, its berth to +z: `stand(foot, dir)`, `dir` the way the road runs on. */
 function createBeaconModel(afar) {
-  for (const _ of beaconShapes());
+  beaconShapesNow();
   const object = new THREE.Group(), wounds = Array.from({ length: WOUNDS }, () => new THREE.Vector3());
   const tower = assembleKitShip(shapes.tower, { palette: { ...tenderPalette(), rim: afar ? AFAR.rim : null }, radius: 1, flame: 0, wounds });
   tower.pose(restState(), 0, 0);

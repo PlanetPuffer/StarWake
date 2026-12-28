@@ -10,7 +10,7 @@ import { MAX_SECONDARY_SLOTS } from '../../sim/loadout.js';
 
 /** The paints by number: hull, the side's colour, second paint, gunmetal, bare metal, glass, soot, an engine's fire, a lamp, a Bloom ship's flesh and its lit veins, a marking's paint, a kill bar's, the overdrive's fins, and the skin grown over the Starwake and the light that runs in it, and the Bastion's plates' iron, their ground edges and one's primer (boltplates.js). */
 export const SLOTS = ['body', 'accent', 'patch', 'dark', 'metal', 'glass', 'soot', 'fire', 'lamp', 'flesh', 'vein', 'mark', 'bar', 'heat', 'skin', 'fibre', 'iron', 'keen', 'primer'];
-export const PARTS = 28; // the most moving parts a ship has
+export const PARTS = 29; // the most moving parts a ship has
 export const DEEP = 5;   // the most parts that ride one on another, that one included: as far as render/kitmoves.js follows them
 /** What a ship's rounds are counted by: its racks' slots, then one for each plate bolted on it (`load`, motion.js `stock`): plate i is the one round of slot BOLTED + i. */
 export const BOLTED = MAX_SECONDARY_SLOTS;

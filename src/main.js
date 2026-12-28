@@ -21,6 +21,7 @@ import { createRenderer } from './render/renderer.js';
 import { buildView, createView, warmSpace } from './render/view.js';
 import { ON_STRIP, STRIP_VIEW, buildBase } from './render/base.js';
 import { BASE_STATES, BASE_VIEWS } from './render/base/showing.js';
+import { LEVEL } from './gen/baseplan.js';
 import { createCityView } from './ui/cityview.js';
 import { CITY, portRound } from './render/base/orbit.js';
 import { createJump } from './render/jump.js';
@@ -93,6 +94,7 @@ import { SOLO, isSquadron } from './sim/sectormix.js';
 import { BATTLE_MIX } from './sim/battleroute.js';
 import { canRedraw, fitRelic, redraw } from './sim/storyrelics.js';
 import { BEACON_MIX, STANDOFF_MIX, STARWAKE_MIX, WATCH_MIX, WOUND_MIX } from './sim/storycard.js';
+import { darkAt } from './sim/starwakeending.js';
 import { OBJECTIVES } from './sim/objectives.js';
 import { withCapital } from './sim/yourcapital.js';
 import { castFor, lineFor, toggleMate } from './sim/campaign.js';
@@ -561,7 +563,11 @@ function route(ev, cleared, arrivals) {
     case 'starwakeSpent': if (ev.spent) audio.boostBroken(heard(ev.pos, FULL)); break;
     case 'starwakeStops': audio.boostBroken(heard(ev.pos, FULL)); break;
     case 'starwakeArm': audio.armsGear(heard(ev.pos, FULL)); break;
-    case 'starwakeWinds': audio.boostTell(ev.lasts, heard(ev.pos, FULL)); break;
+    case 'starwakeWinds': case 'starwakeDash': audio.boostTell(ev.lasts, heard(ev.pos, FULL)); break;
+    case 'starwakeGoes': audio.boost(true, heard(ev.pos, FULL)); break;
+    case 'starwakeRam': audio.hitYou(true); break;
+    case 'starwakeLight': audio.uncloak(); break;
+    case 'starwakeClamp': if (ev.what === 'reaches') audio.boostTell(ev.lasts, heard(ev.pos, FULL)); else if (ev.what === 'holds') audio.hitYou(true); break;
     case 'starwakeCloak': if (ev.on) audio.cloak(); else audio.uncloak(); break;
     case 'holdPost': audio.bowDraw(heard(ev.pos, FULL)); break; // his blades open to a star
     case 'capitalJumpOut': audio.departure('capital', heard(ev.pos, FULL)); break;
@@ -818,6 +824,8 @@ function route(ev, cleared, arrivals) {
   }
 }
 
+/** What your town is heard to do: its sirens as an attack begins, loud wherever you are, and the rockets of its feast. */
+const townSirens = () => audio.townSiren(heard(_shell.set(0, LEVEL, 0), FULL)), townRocket = ([x, y, z]) => audio.rocket(heard(_shell.set(x, y, z)));
 /** `interval` is the uncapped seconds since the last frame drawn; frames drawn outside the loop have none. */
 function frame(dt, alpha, interval = null) {
   const t0 = probe ? performance.now() : 0;
@@ -835,6 +843,7 @@ function frame(dt, alpha, interval = null) {
   for (const ev of events) route(ev, cleared, arrivals);
   for (const { pos, size } of view.struck) audio.explosion(size * CRASHES, heard(pos)); // a wreck comes down on the ground
   view.struck.length = 0; // each heard once, though a frame draws no wreck
+  base?.hear(townSirens, townRocket);
   if (view.shelled) {
     for (const { x, y, z, size } of view.shelled) audio.explosion(size * SHELLED, heard(_shell.set(x, y, z)));
     view.shelled.length = 0;
@@ -880,7 +889,9 @@ function frame(dt, alpha, interval = null) {
     if (dock.isOpen) dock.setClock(model.timeLeft);
   }
   hud.setEntry(wash, base?.cloud);
-  hud.setJumpLight(jump.look.light, jump.look.calm);
+  if (sim.starwake && mode !== 'jump') hud.setJumpLight(darkAt(sim.mission.beaten), true); // you go aboard, and it ends, in the dark
+  else hud.setJumpLight(jump.look.light, jump.look.calm);
+  if (events.some((e) => e.type === 'starwakeOver')) { hud.setJumpLight(0, true); debugDuel(); } // the last duel is over: its sector as it was (the story's end will stand here)
   if (probe) recordFrame(interval, performance.now() - t0, events);
 }
 

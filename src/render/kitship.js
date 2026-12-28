@@ -65,6 +65,8 @@ export function panelMap() {
 const VERTEX = `
 attribute float slot; attribute vec3 edge; attribute float lit;${MOVES}
 uniform vec3 uPaint[${SLOTS.length}]; uniform vec4 uFinish[${SLOTS.length}]; uniform float uShare[${SLOTS.length}]; // the share of its paint a ground defence or a site's building gives off, slot by slot (groundlook.js); none on a ship
+uniform vec4 uArms; // what it carries: its light, and how far it is slid back into the hull (starwakearms.js); 0 on every other ship
+varying float vArms;
 varying float vShare;
 #ifdef WORN
 ${WORN_VERTEX}
@@ -82,7 +84,9 @@ void main() {
 #endif
   vTough = abs(round) > 0.5 || k == ${SLOTS.indexOf('flesh')} || k == ${SLOTS.indexOf('skin')} ? 1.0 : 0.0;
   vInto = transpose(mat3(modelViewMatrix)) * (modelViewMatrix * vec4(movedAt, 1.0)).xyz; // the way the eye looks through it, in the ship's own axes
-  if (round > 0.5) { float r = round - 1.0, s = floor(r / 16.0); if (r - 16.0 * s > uStock[int(s)] - 0.5) movedAt = vec3(0.0); }`;
+  if (round > 0.5) { float r = round - 1.0, s = floor(r / 16.0); if (r - 16.0 * s > uStock[int(s)] - 0.5) movedAt = vec3(0.0); }
+  vArms = abs(round) > 0.5 ? 1.0 : 0.0;
+  if (uArms.w * vArms > 0.0) movedAt = uArms.w > 0.99 ? vec3(0.0) : movedAt + uArms.w * vec3(0.0, -0.7, 1.6);`;
 /**
  * How an enemy is drawn at midnight at your base, so that it stands out as at noon (tests/tools/nightfoes.mjs): of the light on its dark
  * paint, how much goes; how much of its pale paint it gives off; and a faint `line` of moonlight along the edges its plates meet in,
@@ -90,7 +94,7 @@ void main() {
  */
 const NIGHT = { dark: '0.7', pale: '0.3', line: '0.2', wide: '0.01', moon: '0.6, 0.75, 1.0' };
 const FRAGMENT = `
-varying float vShare;
+varying float vShare, vArms; uniform vec4 uArms;
 uniform float uFill, uFire, uLamp, uWear, uHurt, uGlow, uUnit, uHeat, uVein, uMottle; uniform vec2 uNight; uniform vec3 uRim, uBrace, uWound[${WOUNDS}]; uniform float uOpen[${WOUNDS}];
 varying vec3 vPaint; varying vec4 vFinish; varying vec3 vEdge; varying float vLit; varying float vFire; varying vec3 vAt; varying float vDress, vTough; varying vec3 vInto;
 uniform vec3 uMark; uniform vec4 uBand; // a marking's two bands round the hull: the middle and half width of each along it, none where the width is 0
@@ -181,19 +185,20 @@ function patch(shader) {
       if (uBrace.g > 0.0) totalEmissiveRadiance += uBrace * vFinish.z * (0.06 + 1.0 - smoothstep(0.1, 0.6, texture2D(map, vMapUv, -2.0).g)); // a boss's bracing, in the joints of its plates
       #ifdef USE_COLOR
         totalEmissiveRadiance *= vColor.rgb; // an instance's shade takes its glow with it (turrets.js: a gun gone dark)
-      #endif`)
+      #endif
+      totalEmissiveRadiance += uArms.rgb * vArms;`)
     .replace('#include <aomap_fragment>', 'if (vFire < 0.5) { reflectedLight.indirectDiffuse *= shone; reflectedLight.directDiffuse *= shone; reflectedLight.indirectDiffuse *= shade; reflectedLight.directDiffuse *= 0.35 + 0.65 * shade; reflectedLight.directSpecular *= shade; reflectedLight.indirectSpecular *= shade; }');
 }
 
 const SKYLIGHT = 0xa3a8b0, luma = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 const FILL = 0.12; // the share of its paint a hull gives off, so one flown at the sun still reads
 /** The one material of a ship in `paints`. `poised`: for an InstancedMesh each of whose instances turns its own parts (kitmoves.js `poise`). */
-export function shipMaterial(paints, { rim = null, moves, wear = null, poised = false, wounds = Array.from({ length: WOUNDS }, () => new THREE.Vector3()) } = {}) {
+export function shipMaterial(paints, { rim = null, fill = FILL, moves, wear = null, poised = false, wounds = Array.from({ length: WOUNDS }, () => new THREE.Vector3()) } = {}) {
   const m = new THREE.MeshStandardMaterial({ map: panelMap() });
   m.userData.u = {
     uPaint: { value: SLOTS.map((s) => paints[s]) }, uFinish: { value: SLOTS.map((s) => new THREE.Vector4(...FINISH[s])) },
     ...moves.uniforms,
-    uFill: { value: FILL }, uShare: { value: new Array(SLOTS.length).fill(0) }, uFire: { value: 1 }, uLamp: { value: 1 }, uWear: { value: 1 }, uHurt: { value: 0 }, uOpen: { value: new Array(WOUNDS).fill(0) }, uGlow: { value: 1 }, uUnit: { value: 1 }, uHeat: { value: 0 }, uBrace: { value: new THREE.Color(0, 0, 0) }, uVein: { value: 1 }, uMottle: { value: 0 }, uNight: { value: new THREE.Vector2() }, uBand: { value: new THREE.Vector4(0, 0, 0, 0) }, uMark: { value: paints.mark }, uWound: { value: wounds }, uRim: { value: rim === null ? new THREE.Color(SKYLIGHT).multiplyScalar(luma(paints.body) < 0.12 ? 0.1 : 0.03) : new THREE.Color(rim).multiplyScalar(0.35) }, // a dark hull shows its edge against a dark sky
+    uArms: { value: new THREE.Vector4(0, 0, 0, 0) }, uFill: { value: fill }, uShare: { value: new Array(SLOTS.length).fill(0) }, uFire: { value: 1 }, uLamp: { value: 1 }, uWear: { value: 1 }, uHurt: { value: 0 }, uOpen: { value: new Array(WOUNDS).fill(0) }, uGlow: { value: 1 }, uUnit: { value: 1 }, uHeat: { value: 0 }, uBrace: { value: new THREE.Color(0, 0, 0) }, uVein: { value: 1 }, uMottle: { value: 0 }, uNight: { value: new THREE.Vector2() }, uBand: { value: new THREE.Vector4(0, 0, 0, 0) }, uMark: { value: paints.mark }, uWound: { value: wounds }, uRim: { value: rim === null ? new THREE.Color(SKYLIGHT).multiplyScalar(luma(paints.body) < 0.12 ? 0.1 : 0.03) : new THREE.Color(rim).multiplyScalar(0.35) }, // a dark hull shows its edge against a dark sky
   };
   if (wear) {
     m.defines = { WORN: '' };
@@ -250,7 +255,7 @@ export function buildKitShip(kit, { seed = 0, wounds, ...look }) {
  */
 export function assembleKitShip({ geometry, flames, parts, worn = null }, { palette, radius, flame, night = false, paints = paintsOf(palette, { night }), wounds }) {
   const moves = createMoves(parts);
-  const material = shipMaterial(paints, { moves, rim: palette.rim ?? null, wounds, wear: worn });
+  const material = shipMaterial(paints, { moves, rim: palette.rim ?? null, fill: palette.fill, wounds, wear: worn });
   const hull = new THREE.Mesh(geometry, material);
   hull.frustumCulled = false; // its moving parts reach past the bounds of the ship at rest
   hull.userData.paintOf = paintOf(geometry, material.userData.u, moves);

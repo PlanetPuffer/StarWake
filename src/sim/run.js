@@ -32,7 +32,7 @@ import { DUEL, duelDue, duelTier, theirShips } from './duel.js';
 import { bankHeard } from './voices/heard.js';
 import { isObjective, objectiveCard } from './objectives.js';
 import { DEAD_SHIP_FROM, FIELD_TIMES, ODDS } from './deadship.js';
-import { BETWEEN, portPays, quieter, thingAt, yardOn, yardWork } from './base.js';
+import { BETWEEN, FEAST, portPays, quieter, thingAt, yardOn, yardWork } from './base.js';
 import { angered, attackCard, comesFrom, comesNext, isBaseFight, settleAlone, worthTaking } from './baseattack.js';
 
 /** Darts fly in packs of this many. */
@@ -1005,7 +1005,7 @@ export const attackBeside = (run, cards) => run.attack && { ...run.attack, battl
 function baseSettled(run, sim) {
   if (!run.fight) return run;
   const { base, ...held } = sim.baseFight.settle();
-  return { ...run, fight: null, base, held };
+  return { ...run, fight: null, base: sim.baseFight.over === 'won' ? { ...base, feast: FEAST } : base, held };
 }
 
 /**
