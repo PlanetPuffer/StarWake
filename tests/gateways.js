@@ -2,7 +2,7 @@
 // flying on or taking its way out, and what of it landed.
 import { Vector3 } from 'three';
 import { ATTACKS, begin } from '../src/sim/gateattacks.js';
-import { FIRE, wallAt } from '../src/sim/gateshapes.js';
+import { FIRE, barrelMid, slotAt, wallAt } from '../src/sim/gateshapes.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { SHIP_IDS, shipStats, startingProgress, trackIds } from '../src/sim/progress.js';
 import { DT, arena, controls, landed, openSpace } from './simkit.js';
@@ -51,6 +51,27 @@ export const WAYS_OUT = {
   },
   /** Straight down, out from under it. */
   lid: (sim, boss, { fire }) => forwardOf(fire.turn, new Vector3()),
+  /** Hollow: into it, or right out, whichever is nearer. Filled: straight out. */
+  barrel(sim, boss, { fire: f }) {
+    const p = inFire(f, sim.player.flight.position), mid = barrelMid(-p.z, f.t + 0.6 + FIRE[f.kind].sways, [0, 0]), x = p.x - mid[0], y = p.y - mid[1], r = Math.hypot(x, y) || 1, to = f.kind === 'filled' ? 420 - r : r < FIRE.hollow.r + 12 ? Math.min(0, 200 - r) : 380 - r;
+    return outOf(f, new Vector3(x / r, y / r, 0).multiplyScalar(to / Math.max(30, Math.abs(to))));
+  },
+  /** Into the hole, before it comes. */
+  door(sim, boss, { goes, way, fire }) {
+    const to = goes.clone().sub(sim.player.flight.position);
+    to.addScaledVector(way, -to.dot(way));
+    return fire.t > 1.6 && boss.flight.position.clone().sub(sim.player.flight.position).dot(way) > 60 ? null : to.divideScalar(Math.max(40, to.length()));
+  },
+  /** In from the river that comes round, and round with the triangle's middle. */
+  oldwar(sim, boss, { fire: f, goes }) {
+    const p = inFire(f, sim.player.flight.position), r = Math.hypot(p.x, p.y), in_ = outOf(f, new Vector3(-p.x / r, -p.y / r, 0));
+    return in_.multiplyScalar(Math.max(0, Math.min(1, (r - 300) / 50))).addScaledVector(goes, 1 / 60);
+  },
+  /** To the middle of the slot, whichever way it leans. */
+  slot(sim, boss, { fire: f }) {
+    const p = inFire(f, sim.player.flight.position), { roll } = slotAt(f.t + 0.4, {}), off = p.y * Math.cos(roll) - p.x * Math.sin(roll);
+    return outOf(f, new Vector3(Math.sin(roll), -Math.cos(roll), 0).multiplyScalar(off / Math.max(30, Math.abs(off))));
+  },
 };
 
 /** The controls that fly `way`, as fast as it is long (1: flat out), braking to come down to it. */
@@ -59,24 +80,25 @@ export function flownBy(sim, way, boost = false) {
   return { aimDir: way.clone().normalize(), throttle: Math.max(-1, Math.min(1, (want - now) * 5)), brake: want < 0.5 && now > want, boost: boost && want > 0.9 };
 }
 /**
- * `what` taken at you, till it is over and all it lit has gone. You fly on at `throttle`, or with `out` take its way out, `late` seconds into its sign (with `boost`: boosting); `watch` is
+ * `what` taken at you, till it is over and all it lit has gone. You fly on at `throttle`, or with `out` take its way out, `form`: which barrel, `late` seconds into its sign (with `boost`: boosting); `watch` is
  * shown each step. What came of it: `lost`, the share of a stock hull it took, `hits` the blows, `most` the greatest, `warned` the seconds from its sign to the first harm, `events` of it.
  */
-export function attacked({ sim, boss, full }, what, { throttle = 0, out = false, late = 0.3, boost = false, watch = null, hands = null, seconds = 40 } = {}) {
+export function attacked({ sim, boss, full }, what, { throttle = 0, out = false, late = 0.3, boost = false, watch = null, hands = null, seconds = 40, form = null } = {}) {
   const { player } = sim, { ai } = boss, events = [], share = Math.min(100, full);
   for (let k = 0; k < 90; k++) sim.step(DT, controls(sim, { throttle, fire: true })); // (a Nightjar that fires is seen)
   sim.drainEvents();
+  if (form) ai.filled = form === 'filled';
   const act = begin(boss, what, player);
   let warned = null, began = null, hits = 0, most = 0, lost = 0, way = null, last;
   for (let t = 0; t < seconds; t += DT) {
-    if (out && began !== null && t - began >= late) way = WAYS_OUT[what](sim, boss, act);
+    if (out && began !== null && t - began >= late) way = act.fire && ai.fire.includes(act.fire) ? WAYS_OUT[what](sim, boss, act) : null;
     const was = player.dmg.hull;
     sim.step(DT, controls(sim, { throttle, fire: true, ...(way && flownBy(sim, way, boost)), ...hands?.(boss, act) }));
     for (const ev of sim.drainEvents()) if (ev.type === 'greatgate') events.push({ ...ev, t });
     const lit = act.fire, struck = lit?.struck.get(player.id);
     const took = struck !== undefined && struck !== last ? (was - player.dmg.hull) / share : 0; // (its hull flown into is none of it)
     last = struck;
-    if (began === null && act.mode !== 'set') began = t;
+    if (began === null && act.mode !== 'set') [began, act.chains] = [t, false]; // (one form of the barrel at a time)
     if (took > 0) { hits++; most = Math.max(most, took); lost += took; warned ??= t - began; }
     watch?.({ sim, boss, act, t, took });
     if (ai.act !== act) ai.rest = Infinity;

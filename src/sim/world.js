@@ -107,7 +107,7 @@ import { RAY_TEARS, standRay } from './devilfishfight.js';
 import { flyRay } from './devilfishflight.js';
 import { GATE, gapTakes, layGate, losePart, stepGateBody } from './gatebody.js';
 import { flyGate } from './gateflight.js';
-import { burnGate, lightFire } from './gateattacks.js';
+import { burnGate, lightFire, runsOver, throughIt } from './gateattacks.js';
 import { startBurst, stepBurst, BURST } from './ovarch.js';
 import { GLOB, stepAcid } from './ovarchfight.js';
 import { CRYSTALS, RAM, boosting, breakOff as breakOffPrism, charging, ofPrism, rejoined, stepPrism, struckGlowing } from './prismfight.js';
@@ -10250,7 +10250,7 @@ export function createSim({
    */
   function pushOutOfHull(ship, host) {
     const minD = ship.radius * COLLIDE_SCALE, pos = ship.flight.position;
-    if (!nearHull(host, pos, minD)) return;
+    if (!nearHull(host, pos, minD) || throughIt(host, ship)) return;
     toLocal(host, pos, _own); // once, and again once it has been pushed
     const { solids } = host.hull;
     let near = solidsAlong(host.hull, _own, _own, minD, _touched);
@@ -10260,7 +10260,7 @@ export function createSim({
       const gap = solidContact(host, solid, pos, _n, minD);
       if (gap >= minD) continue;
       const impact = shove(ship, minD - gap);
-      if (ship.parent !== host.id && !softBay(ship, host, minD) && !charging(host) && !runsDown(host) && !bearsDown(host)) crash(ship, impact);
+      if (ship.parent !== host.id && !softBay(ship, host, minD) && !charging(host) && !runsDown(host) && !bearsDown(host) && !runsOver(host)) crash(ship, impact);
       if (host.dmg && !host.friendly && ship === player && impact > CRASH_SPEED && sim.ship.ram.dealt > 0) hurt(host, crashHurt(impact) * sim.ship.ram.dealt, null, _w.copy(_n), 'player'); // Ram plate
       const from = _touched[k];
       toLocal(host, pos, _own);

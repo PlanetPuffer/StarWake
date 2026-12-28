@@ -12,10 +12,12 @@ const _avoid = new Vector3();
 /** Its mind as it arrives. `fire`: its great fires that burn now (gateshapes.js), lit by its attacks. */
 export const createGate = () => ({ turn: new Vector3(), ...createGateBody(), fly: createGateFlight(), fire: [], ...createAttacks() });
 
+/** Whether fire `f` has burnt out. */
+const out = (f) => f.t >= (f.ends ?? lasts(f.kind));
 /** Its fires `dt` on, those burnt out gone. */
 function burn(ai, dt) {
   for (const f of ai.fire) f.t += dt;
-  if (ai.fire.some((f) => f.t >= lasts(f.kind))) ai.fire = ai.fire.filter((f) => f.t < lasts(f.kind));
+  if (ai.fire.some(out)) ai.fire = ai.fire.filter((f) => !out(f));
 }
 
 /** Its controls this step: none, as it flies by `ai.fly` (see flyGate); its attacks, and its way past whoever it goes for, clear of what is in it. */

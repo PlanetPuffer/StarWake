@@ -1,7 +1,7 @@
 // What the Gate's great fires are shaped like: pure sums the sim's hits and the drawn sheets (render/gatefire.js) both read, so what
 // is seen is what burns. A fire is `{ kind, t, at, turn }` (gatefight.js `ai.fire`), `t` its age in seconds; its frame has the Gate's
 // middle at 0 as it was lit, and what it is fired at down -Z. Lengths are the world's units.
-import { clamp, ease, mix } from '../gen/warships/gate/rig.js';
+import { HULLS, POINTS, STAGES, UNIT, clamp, createStand, ease, mix, standGate } from '../gen/warships/gate/rig.js';
 
 const TAU = Math.PI * 2;
 export const FIRE = Object.freeze({
@@ -13,6 +13,10 @@ export const FIRE = Object.freeze({
   lid: Object.freeze({ warns: 1.2, falls: 3.3, closes: 0.9, rises: 1.1, r: 720, flares: 40, from: 100, deep: 800, ends: 6.5 }),
   /** A floor and a ceiling of bursts: the slot between them closes from `high` to `low` (half its height) and rolls. */
   slot: Object.freeze({ warns: 1.1, lays: 0.7, half: 1150, high: 230, low: 62, shuts: 2.2, long: 2200, from: 150, ends: 4.6, rolls: 0.5, pace: 1.15 }),
+  /** Its own face ablaze, from `r` to `r + wide` from its middle, `ahead` of it, till it has gone by (its fire says when: `ends`). */
+  face: Object.freeze({ warns: 1.6, r: 285, wide: 480, ahead: 235, deep: 110, ends: 9 }),
+  /** What its three warships fire at each other: three rivers, `half` as wide and `tall` as deep, from `off` before one's bow to as near the next's. */
+  war: Object.freeze({ warns: 1.2, half: 34, tall: 120, off: 60, ends: 5.4 }),
   /** Fire that stands out of the rim of the hole, `r` from its middle: none inside. */
   hollow: Object.freeze({ warns: 1.2, r: 300, long: 2350, comes: 0.45, stands: 1.85, goes: 0.5, sways: 0 }),
   /** Fire out of the hole itself, in great rolls, `r` from its middle. Lit `sways` s after the hollow one, it sways as that one did. */
@@ -35,6 +39,21 @@ export function barrelReach(kind, t, out) {
   out[0] = f.long * clamp((u - f.comes - f.stands) / f.goes);
   return out;
 }
+/** How far from its middle the hollow barrel's fire is, `d` ahead and `a` round it at second `t`. */
+const hollowEdge = (a, d, t) => FIRE.hollow.r * (1 + 0.03 * Math.sin(a * 5 + d * 0.012 - t * 9));
+/** …and the filled one's edge, `d` ahead, its head having come as far as `head`, `v` of the whole of it that burns along it. */
+function filledEdge(a, d, v, head, t) {
+  const f = FIRE.filled, w = d / f.long;
+  return f.r * mix(0.72, 1, clamp(w * 6)) * (0.86 + 0.24 * rollOf(w, t)) * (1 + 0.09 * Math.sin(a * 3 + w * 16 - t * 6) + 0.05 * Math.sin(a * 7 - w * 40 + t * 9)) * (head < f.long ? 1 + 0.5 * clamp((v - 0.86) * 8) : 1);
+}
+/** Where the bows of its three warships are, awake, in the ring's frame (the world's units), and which two each river runs between. */
+const BOWS = (() => { const stand = standGate(STAGES[1], createStand()); return HULLS.map((i) => { const { on, at } = POINTS[`point${i}`], e = stand[on].elements, [x, y, z] = at; return [0, 1, 2].map((r) => UNIT * (e[r] * x + e[4 + r] * y + e[8 + r] * z + e[12 + r])); }); })();
+export const WAR_DEEP = -BOWS.reduce((sum, b) => sum + b[2] / 3, 0);
+/** Each river: from, to, how long, and the way across it (out from the ring's middle), how far that is from the middle, and round. */
+export const RIVERS = Object.freeze([[0, 1], [1, 2], [2, 0]].map(([i, j]) => {
+  const [ax, ay] = BOWS[i], [bx, by] = BOWS[j], long = Math.hypot(bx - ax, by - ay), x = (bx - ax) / long, y = (by - ay) / long, side = ax * y - ay * x > 0 ? 1 : -1, nx = y * side, ny = -x * side;
+  return Object.freeze({ ships: [i, j], ax, ay, x, y, long, nx, ny, far: ax * nx + ay * ny, round: Math.atan2(ny, nx) });
+}));
 /** How far from its middle the edge of the filled barrel is, `v` of the way along it at second `t`: it comes in rolls. */
 export const rollOf = (v, t) => Math.max(0, 0.62 * Math.sin(v * 23 - t * 13) + 0.5 * Math.sin(v * 41.7 - t * 17 + 2) + 0.25 * Math.sin(v * 9.3 - t * 8)) ** 1.5;
 /** The wall at second `t`: how far ahead, how wide, and where the middle of its open slice is (radians round), into `out`. */
@@ -85,7 +104,7 @@ const _mid = [0, 0], _reach = [0, 0], _wall = {}, _slot = {}, _arms = {}, _lid =
 export const SHEETS = Object.freeze({
   hollow: [{ cols: 41, rows: 36, core: 0, lay(u, v, t, out) {
     const f = FIRE.hollow; barrelReach('hollow', t, _reach);
-    const d = mix(_reach[0], _reach[1], v), a = u * TAU, r = f.r * (1 + 0.03 * Math.sin(a * 5 + d * 0.012 - t * 9)); barrelMid(d, t + f.sways, _mid);
+    const d = mix(_reach[0], _reach[1], v), a = u * TAU, r = hollowEdge(a, d, t); barrelMid(d, t + f.sways, _mid);
     const ends = (_reach[1] < f.long && v === 1) || (_reach[0] > 0 && v === 0) ? 0 : 1;
     out[0] = _mid[0] + Math.cos(a) * r; out[1] = _mid[1] + Math.sin(a) * r; out[2] = -d;
     out[3] = ends * (v === 1 ? 0 : 1) * (0.75 + 0.5 * Math.max(0, Math.sin(d * 0.0091 - t * 15)));
@@ -94,7 +113,7 @@ export const SHEETS = Object.freeze({
   filled: [{ cols: 41, rows: 56, core: 2, lay(u, v, t, out) {
     const f = FIRE.filled; barrelReach('filled', t, _reach);
     const d = mix(_reach[0], _reach[1], v), w = d / f.long, a = u * TAU, lap = rollOf(w, t); barrelMid(d, t + f.sways, _mid);
-    const r = f.r * mix(0.72, 1, clamp(w * 6)) * (0.86 + 0.24 * lap) * (1 + 0.09 * Math.sin(a * 3 + w * 16 - t * 6) + 0.05 * Math.sin(a * 7 - w * 40 + t * 9)) * (_reach[1] < f.long ? 1 + 0.5 * clamp((v - 0.86) * 8) : 1);
+    const r = filledEdge(a, d, v, _reach[1], t);
     out[0] = _mid[0] + Math.cos(a) * r; out[1] = _mid[1] + Math.sin(a) * r; out[2] = -d;
     out[3] = (v === 1 ? 0 : _reach[0] > 0 ? clamp(v * 4.2) : 1) * (0.72 + 0.55 * lap);
     out[4] = d / 420; out[5] = u * 3;
@@ -119,6 +138,19 @@ export const SHEETS = Object.freeze({
     out[3] = (s.burns ? 1 : 0) * (0.62 + 0.8 * clamp((down - 0.75) / 0.2)) * (over > 0 && s.hole > 1 ? 1 + 0.5 * over ** 6 : 1);
     out[4] = over > 0 ? (f.from + long + (f.r - r)) / 330 : (f.from + long * down) / 330; out[5] = u * 6;
   } }],
+  face: [{ cols: 49, rows: 8, core: 0, lay(u, v, t, out, fire) {
+    const f = FIRE.face, k = ease((t - 0.7) / 0.9) * (1 - ease((t - (fire?.ends ?? f.ends) + 0.6) / 0.6)), a = u * TAU, r = f.r + f.wide * k * v * (1 + 0.05 * v * Math.sin(a * 9 + t * 5));
+    out[0] = Math.cos(a) * r; out[1] = Math.sin(a) * r; out[2] = -f.ahead - 30 * v * Math.sin(a * 5 - t * 6);
+    out[3] = k * (v === 1 ? 0 : 1.25 * (1 - v) ** 0.6);
+    out[4] = r / 300; out[5] = u * 5;
+  } }],
+  war: RIVERS.map((w, n) => ({ cols: 10, rows: 30, strip: 5, core: 0, hue: n === 1 ? 0x58a8ff : 0xff7a2a, lay(u, v, t, out, fire) { // each a ribbon across and one that stands on it
+    const f = FIRE.war, c = Math.round(u * 9), stands = c > 4, e = (c % 5) / 2 - 1, d = f.off + (w.long - 2 * f.off) * v, on = (fire?.rivers?.[n] ?? true) ? ease((t - f.warns) / 0.25) * (1 - ease((t - f.ends + 0.4) / 0.4)) : 0;
+    const off = stands ? 0 : e * f.half * 1.2;
+    out[0] = w.ax + w.x * d + w.nx * off; out[1] = w.ay + w.y * d + w.ny * off; out[2] = -WAR_DEEP + (stands ? e * f.tall * 1.15 : 0);
+    out[3] = on * [0, 0.9, 1.3, 0.9, 0][c % 5] * (0.75 + 0.7 * Math.max(0, Math.sin(d * 0.05 - t * 26)));
+    out[4] = d / 260; out[5] = e * 0.4 + (stands ? 0.5 : 0);
+  } })),
   slot: [1, -1].map((side) => ({ cols: 33, rows: 28, core: 0, lay(u, v, t, out) {
     const f = FIRE.slot, s = slotAt(t, _slot), x = u * 2 - 1, d = f.from + f.long * v * s.laid, off = -side * (s.high + 16 * Math.sin(x * 9 - d * 0.012 + t * 3) + 82 * Math.abs(x) ** 3), across = x * f.half, c = Math.cos(s.roll), q = Math.sin(s.roll);
     out[0] = across * c - off * q; out[1] = across * q + off * c; out[2] = -d;
@@ -153,5 +185,44 @@ export const BURNS = Object.freeze({
     if (!s.burns) return false;
     if (d > f.from && d < s.deep && Math.abs(far - f.r - f.flares * (d - f.from) / Math.max(1, s.deep - f.from)) < THICK + r) return true;
     return far > s.hole - r && far < f.r + f.flares && d > Math.min(was, s.deep) - THICK - r && d < Math.max(was, s.deep) + THICK + r && s.hole < f.r + f.flares - 1;
+  },
+  hollow({ t }, p, r) {
+    const f = FIRE.hollow, d = -p.z;
+    barrelReach('hollow', t, _reach);
+    if (d < _reach[0] || d > _reach[1]) return false;
+    barrelMid(d, t + f.sways, _mid);
+    const x = p.x - _mid[0], y = p.y - _mid[1];
+    return Math.abs(Math.hypot(x, y) - hollowEdge(Math.atan2(y, x), d, t)) < THICK + r;
+  },
+  filled({ t }, p, r) {
+    const f = FIRE.filled, d = -p.z;
+    barrelReach('filled', t, _reach);
+    if (d < _reach[0] || d > _reach[1]) return false;
+    barrelMid(d, t + f.sways, _mid);
+    const x = p.x - _mid[0], y = p.y - _mid[1];
+    return Math.hypot(x, y) < filledEdge(Math.atan2(y, x), d, (d - _reach[0]) / Math.max(1, _reach[1] - _reach[0]), _reach[1], t) + r;
+  },
+  /** Its face; or, half as hard, its petals as they shut: `door` is how open they are. */
+  face({ t, ends, door }, p, r) {
+    const f = FIRE.face, far = Math.hypot(p.x, p.y);
+    if (t > ends - 0.3 || p.z > 150 || p.z < -f.ahead - r) return 0;
+    if (far > f.r - r) return far < f.r + f.wide + r ? 1 : 0;
+    return Math.abs(p.z) < 90 && far > 270 - 260 * Math.cos(1.72 * door) - r ? 0.5 : 0;
+  },
+  war({ t, rivers }, p, r) {
+    const f = FIRE.war;
+    if (t > f.ends - 0.2 || Math.abs(p.z + WAR_DEEP) > f.tall + r) return false;
+    for (let n = 0; n < RIVERS.length; n++) {
+      const w = RIVERS[n], along = (p.x - w.ax) * w.x + (p.y - w.ay) * w.y;
+      if (rivers[n] && along > f.off && along < w.long - f.off && Math.abs(p.x * w.nx + p.y * w.ny - w.far) < f.half + r) return true;
+    }
+    return false;
+  },
+  /** In the bursts over it or under it: from the sheet as it is drawn, and so far out as they go off. */
+  slot({ t }, p, r) {
+    const f = FIRE.slot, s = slotAt(t, _slot), c = Math.cos(s.roll), q = Math.sin(s.roll), x = (p.x * c + p.y * q) / f.half, off = Math.abs(p.y * c - p.x * q), d = -p.z;
+    if (!s.burns || Math.abs(x) > 0.94 || d < f.from || d > f.from + f.long * s.laid) return false;
+    const from = s.high + 16 * Math.sin(x * 9 - d * 0.012 + t * 3) + 82 * Math.abs(x) ** 3;
+    return off > from - r && off < from + 110;
   },
 });

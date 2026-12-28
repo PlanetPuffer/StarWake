@@ -1,7 +1,7 @@
 // Whether each of the Gate's attacks has its way out for every stock ship, and how near the edge its figures are: taken at a pilot from every
 // side, one who flies on and one who takes the way out (tests/gateways.js WAYS_OUT, no boost). For a change to a figure of an attack or its fire.
 //
-//   node tests/tools/gateways.mjs <attack> [--late 0.3] [--ships mattock,wayfarer|all] [--stage n] [--boost]
+//   node tests/tools/gateways.mjs <attack> [--late 0.3] [--ships mattock,wayfarer|all] [--stage n] [--boost] [--form hollow|filled]
 //
 // A row for each ship: of 12 cases, how many who fly on are hit (what it takes of them, on average), how many who take the way out are, and which cases those are (side/throttle).
 import { ATTACKS, SHIPS, SIDES, attacked, gate } from '../gateways.js';
@@ -15,7 +15,7 @@ for (const ship of ships === 'all' ? Object.keys(SHIPS) : ships.split(',')) {
   let n = 0, hit = 0, took = 0, out = 0, never = 0, sooner = Infinity;
   const where = [];
   SIDES.forEach((side, i) => { for (const throttle of [0, 1]) {
-    const go = (o) => attacked(gate({ at: side.clone().multiplyScalar(((row.near ?? 900) + (row.far ?? 1300)) / 2), stage, ship, seed: 5 + i }), what, { throttle, out: o, late, boost: rest.includes('--boost') }), a = go(false), b = go(true);
+    const go = (o) => attacked(gate({ at: side.clone().multiplyScalar(((row.near ?? 900) + (row.far ?? 1300)) / 2), stage, ship, seed: 5 + i }), what, { throttle, out: o, late, form: option('--form', null), boost: rest.includes('--boost') }), a = go(false), b = go(true);
     n++;
     never += a.began === null || b.began === null;
     hit += a.landed;
