@@ -13,7 +13,8 @@ import { SPIRE_SPAN, createBaseStands } from './basestands.js';
 import { baseGround } from './basevehicles.js';
 import { createDropships, createLanding } from './dropships.js';
 import { OPENS, SHUT, fitOut, setAct, shieldFails } from './lander.js';
-import { extraGroup, roleMix } from './run.js';
+import { createFlierLots } from './groundfliers.js';
+import { roleMix } from './run.js';
 import { inSmoke } from './smoke.js';
 import { gunFire, spotted } from './spotted.js';
 import { stalkersAmong } from './stalkers.js';
@@ -73,11 +74,10 @@ const PRESS = Object.freeze([0, LEVEL + 130, 0]); // where a dropship circles on
 export function createBaseFight(world, { seed, sector, by, base, size = 'assault', from = null, quiet = false }) {
   const { sim, emit, clear, dropship } = world, rng = createRng(seed).fork('base fight');
   const ground = (x, z) => sim.terrain.surfaceAt(x, z), broken = [], stands = createBaseStands(world, { base, broken }), guns = createBaseGuns(world, { base, broken, tower: () => sim.standing[0] }), ships = createBaseShips(world, { rng: rng.fork('base ships'), base, broken });
-  const mix = roleMix(sector, null, 1, { [by]: 1 }), fliers = [], landings = [], as = SIZES[size], total = drops(sector, size), list = wavesOf(sector, size);
+  const mix = roleMix(sector, null, 1, { [by]: 1 }), landings = [], as = SIZES[size], total = drops(sector, size), list = wavesOf(sector, size);
   const force = forceAt(sector, size), order = from ?? landingOrder(rng.fork('landings'));
-  let gap = FLIERS_FIRST, next = null, over = null, falling = 0, told = 0, warned = 0, called = false;
-  const raids = mix.filter(([role]) => RAIDS.roles.includes(role)), light = raids.reduce((n, [, p]) => n + p, 0), raidMix = raids.map(([role, p]) => [role, p / light]);
-  let sent = 0, due = RAIDS.groups(sector), laid = false;
+  let over = null, falling = 0, told = 0, warned = 0, called = false;
+  let laid = false;
   const stalkers = as.light ? new Set() : stalkersAmong(createRng(seed).fork('stalkers'), sector, total);
   const driven = createVehicles({ sim, emit, spent: world.spent, drawn: world.drawn, vehicle: world.vehicle, arms: world.arms, clear: world.open }, { ground: baseGround(sim, guns), rng, stalkers, squad: as.light ? () => LIGHT : squadOf }), vehicles = driven.list;
 
@@ -138,23 +138,10 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
     /** The comms tell of the next wave as the breath before it begins, and your Radar station, at level II, of where it will land. */
     told(w) {
       grounds = groundsOf(w);
-      due += RAIDS.groups(sector);
+      lots.owe(RAIDS.groups(sector));
       emit({ type: 'waveNext', n: w + 1, from: levelLeft(base, 'radar', broken) >= 2 ? grounds : null });
     },
   });
-  /** The next group of theirs, once there is room for all of it. */
-  function sendFliers() {
-    const raids = due > 0;
-    next ??= extraGroup(rng, raids ? raidMix : mix, fliers.map(({ role }) => ({ role, count: 1 })));
-    if (fliers.length + next.count > FLIERS_MOST) return;
-    const came = world.fly(next.role, next.count);
-    if (came.length === 0) return; // no clear spot this step
-    fliers.push(...came);
-    next = null;
-    if (raids) came.forEach((e, i) => { e.raid = { job: sent, wait: 0, left: Math.floor((RAIDS.load(sector) / RAIDS.groups(sector) + i) / came.length) }; }); // each its part, whole shells
-    if (raids) [sent, due] = [sent + 1, due - 1];
-    gap = raids && due > 0 ? 0 : rng.range(...as.fliers);
-  }
   /** What raider `e` goes for: the nearest thing of its job that stands, or of the next. */
   function aimRaid(e) {
     for (let i = 0; i < RAIDS.jobs.length; i++) {
@@ -168,16 +155,12 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
     }
     return null;
   }
-  /** Raider `e` over `dt`: on to the next thing once its own is broken, and a shell for it whenever it is near enough and it shows. */
-  function bomb(e, dt) {
-    if (!e.raids?.alive) e.raids = aimRaid(e);
-    const { reach, every, flies } = RAIDS.bomb, to = e.raids;
-    e.raid.wait -= dt;
-    if (!to || e.raid.wait > 0 || e.ai.quarry !== to || to.flight.position.distanceTo(e.flight.position) > reach || (to.stand?.kind !== 'tower' && inSmoke(sim.smoke, to.flight.position))) return;
-    e.raid.wait = every;
-    if (--e.raid.left <= 0) e.raid = e.raids = null;
-    world.arms.lob(e, e.flight.position.clone(), to.flight.position.clone(), flies, RAIDS.bomb);
-  }
+  // Its ships, by the lot (see groundfliers.js): the raids at the base itself, each its share of the shells, and the rest, who come for you.
+  const lots = createFlierLots({
+    sim, rng, mix, most: FLIERS_MOST, first: FLIERS_FIRST, every: as.fliers, fly: world.fly, lob: world.arms.lob,
+    raid: { roles: RAIDS.roles, load: RAIDS.load(sector) / RAIDS.groups(sector), bomb: RAIDS.bomb, aim: aimRaid, hidden: (to) => to.stand?.kind !== 'tower' && inSmoke(sim.smoke, to.flight.position) },
+  }), { fliers } = lots;
+  lots.owe(RAIDS.groups(sector));
   /** What still drives, as so many vehicles: a stalker is a whole squad's worth. */
   const load = () => vehicles.reduce((n, v) => n + v.counts, 0);
   const towerShare = () => Math.max(0, stands.tower.dmg.hull / stands.tower.dmg.hullMax);
@@ -218,7 +201,6 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
     if (Math.floor(was / BLASTS) !== Math.floor(falling / BLASTS)) emit({ type: 'baseBlast', pos: new Vector3(rng.range(-22, 22), LEVEL + rng.range(20, 60 + 90 * (falling / FALLING)), rng.range(-22, 22)), size: rng.range(2, 4.5) });
     if (falling === 0) emit({ type: 'baseFell', by });
   }
-  const drop = (list, gone) => { for (let i = list.length - 1; i >= 0; i--) if (gone(list[i])) list.splice(i, 1); };
 
   return {
     guns, stands, fliers, landings,
@@ -293,8 +275,7 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
       beacon();
       report();
       if (quiet) return;
-      drop(fliers, (e) => !e.alive);
-      for (const e of fliers) if (e.raid) bomb(e, dt);
+      lots.step(dt);
       for (const k of landings) {
         carriers.step(k, dt);
         if (k.ship.alive && shieldFails(k.ship)) emit({ type: 'landerShield', id: k.ship.id, pos: k.ship.flight.position.clone() });
@@ -311,12 +292,11 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
       if (waves.spent && landings.every(spent)) {
         over = 'won';
         sim.standing.length = 0; // nothing of it breaks any more (see the world's hurt), and whoever still flies there leaves it be
-        for (const e of fliers) e.raid = e.raids = null;
+        lots.leaveOff();
         return;
       }
       if (waves.breath && !as.always) return;
-      gap -= dt;
-      if (gap <= 0) sendFliers();
+      lots.next(dt);
     },
   };
 }

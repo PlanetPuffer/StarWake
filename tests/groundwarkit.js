@@ -22,3 +22,11 @@ export function fullWar(seed, { DT = 1 / 60, seconds = 40 } = {}) {
   }
   return sim;
 }
+
+/** You, going round over the front of `sim`'s battle, 130 up, as somebody who does nothing would: called before each step. */
+export function circle(sim) {
+  const { field: { at, places }, armies } = sim.groundFight, a = sim.time * 0.35, f = sim.player.flight, long = places.at(-1).u;
+  const u = (armies[0].fore + long - armies[1].fore) / 2 - 150 + 200 * Math.cos(a), v = 200 * Math.sin(a), x = at.x(u, v), z = at.z(u, v), was = f.position.clone();
+  f.position.set(x, sim.terrain.surfaceAt(x, z) + 130, z);
+  f.velocity.copy(f.position).sub(was).multiplyScalar(60).clampLength(0, 90);
+}

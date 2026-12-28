@@ -1,0 +1,151 @@
+// The air over two armies (src/sim/warair.js; the ground war design, §3b): who comes, what they go for, how high, what falls, and what breaking their lots brings.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { circle, warSim } from './groundwarkit.js';
+import { DT, controls } from './simkit.js';
+import { FIRE } from '../src/sim/groundwar.js';
+import { AIR_MOST, RUN, THEIRS, YOURS } from '../src/sim/warair.js';
+
+const war = (over) => { const sim = warSim(over); sim.invincible = true; return sim; };
+const fly = (sim, seconds, each = () => {}, until = () => false) => {
+  const events = [];
+  for (let i = 0; i < seconds / DT && !until(); i++) { circle(sim); sim.step(DT, controls(sim)); const now = sim.drainEvents(); events.push(...now); each(now, i); }
+  return events;
+};
+const kill = (sim, ship, by = { owner: 'player' }) => sim.projectiles.spawn({ pos: ship.flight.position.clone().setY(ship.flight.position.y + 12), vel: new Vector3(0, -900, 0), damage: 1e6, life: 0.05, radius: 1, ...by });
+const high = (sim, e) => e.flight.position.y - sim.terrain.surfaceAt(e.flight.position.x, e.flight.position.z);
+const stands = (sim) => sim.groundFight.places.filter((p) => p.side === sim.groundFight.theirs).flatMap((p) => [p.gun, p.bunker]).filter((e) => e?.alive);
+
+test('theirs come by the lot, at most eight, every raider their own navy\'s; four of yours fly from sector 5, three before', () => {
+  for (const [side, sector] of [['compact', 8], ['hegemony', 3]]) {
+    const sim = war({ side, sector }), { air, theirs } = sim.groundFight;
+    let most = 0;
+    fly(sim, 100, (_, i) => {
+      if (i % 30) return;
+      const them = air.theirs.filter((e) => e.alive);
+      most = Math.max(most, them.length);
+      assert.ok(them.length <= THEIRS && air.ours.length <= YOURS);
+      for (const e of them) assert.ok(e.side === theirs && !e.friendly && !e.fenced);
+      for (const e of air.ours) assert.ok(e.side === side && e.friendly);
+      assert.ok(sim.enemies.filter((e) => !e.grounded).length <= AIR_MOST);
+    });
+    assert.ok(most >= 5, `${most} at once`);
+    const first = war({ side, sector });
+    fly(first, 3);
+    assert.equal(first.groundFight.air.ours.length, sector < 5 ? 3 : 4);
+  }
+});
+
+test('they come out of the haze, never beside you, and keep to their layers: the big ones high, the rest under them', () => {
+  const at = { big: [], rest: [] };
+  for (const seed of [3, 4]) {
+    const sim = war({ sector: 12, seed, side: 'hegemony' }), { air } = sim.groundFight, met = new Set();
+    fly(sim, 90, (_, i) => {
+      for (const e of [...air.theirs, ...air.ours]) if (!met.has(e)) { met.add(e); assert.ok(e.flight.position.distanceTo(sim.player.flight.position) > 200, 'beside you'); }
+      if (i % 30 === 0) for (const e of met) if (e.alive) at[['gunboat', 'frigate', 'sniper', 'aegis'].includes(e.role) ? 'big' : 'rest'].push(high(sim, e));
+    });
+  }
+  for (const l of Object.values(at)) l.sort((a, b) => a - b);
+  const of = (l, q) => l[Math.floor(q * (l.length - 1))];
+  assert.ok(of(at.big, 0.1) > 170 && of(at.big, 0.95) < 440, `${of(at.big, 0.1)} to ${of(at.big, 0.95)}`);
+  assert.ok(of(at.rest, 0.5) > 50 && of(at.rest, 0.95) < 290, `${of(at.rest, 0.5)}, ${of(at.rest, 0.95)}`);
+});
+
+test('one lot in two bombs your armour, and turns on you when you hit it; the rest come for you and your wing', () => {
+  const sim = war({ sector: 8 }), { air, armies: [mine], places } = sim.groundFight, lots = new Map(), marks = new Set();
+  const raids = [];
+  fly(sim, 160, (events) => {
+    for (const e of air.theirs) if (!lots.has(e.lot)) lots.set(e.lot, Boolean(e.raid));
+    for (const ev of events) if (ev.type === 'armourRaid') raids.push(sim.time);
+    for (const e of air.theirs) { if (e.raid && e.raids) marks.add(e.raids); if (sim.time % 20 < DT && !e.raid) kill(sim, e); } // room for more
+    sim.groundFight.mark(armies0(sim));
+  });
+  const kinds = [...lots.values()];
+  assert.ok(kinds.length >= 4, `${kinds.length} lots`);
+  kinds.forEach((raid, i) => assert.equal(raid, i % 2 === 1, `lot ${i + 1}`));
+  assert.equal(raids.length, kinds.filter(Boolean).length);
+  const own = new Set(places.flatMap((p) => [p.gun, p.bunker]));
+  assert.ok(marks.size > 1);
+  for (const e of marks) assert.ok(e.side === mine.side && e.grounded && (e.role === 'vehicle' || own.has(e)));
+
+  const raider = () => air.theirs.find((e) => e.alive && e.raid && e.ai.quarry === e.raids);
+  fly(sim, 90, () => { for (const e of air.theirs) if (!e.raid && sim.time % 10 < DT) kill(sim, e); }, () => Boolean(raider()));
+  const e = raider();
+  sim.groundFight.mark(e);
+  fly(sim, 1);
+  assert.ok(e.ai.quarry === sim.player);
+  fly(sim, 5);
+  assert.ok(!e.alive || !e.raid || e.ai.quarry === e.raids, 'and goes back to its work');
+});
+const armies0 = (sim) => sim.groundFight.armies[1].driven.list[0].ship;
+
+test('left alone yours hold the sky about a minute and a half, then lose it: with nobody hit by you half of theirs go for your navy\'s and your armour, and no run of yours ever comes', () => {
+  const held = [], on = { you: 0, others: 0 };
+  for (const [seed, sector, side] of [[21, 3, 'compact'], [22, 5, 'hegemony'], [23, 8, 'compact'], [24, 12, 'hegemony'], [25, 5, 'compact'], [26, 8, 'hegemony'], [27, 12, 'compact']]) {
+    const sim = war({ seed, sector, side }), { air } = sim.groundFight;
+    let thin = null;
+    const events = fly(sim, 240, (_, i) => {
+      if (i % 30 || sim.time < 30) return;
+      for (const e of air.theirs) if (e.ai.quarry) on[e.ai.quarry === sim.player ? 'you' : 'others']++;
+      if (air.ours.filter((e) => e.alive).length > 1) thin = null; else thin ??= sim.time;
+    });
+    held.push(thin ?? 240);
+    assert.equal(air.broken, 0);
+    assert.ok(!events.some((e) => e.type === 'bombRun'));
+  }
+  held.sort((a, b) => a - b);
+  console.log(`one or none of yours left after ${held.map(Math.round).join(' ')} s`);
+  assert.ok(held[3] >= 45 && held[3] <= 180, `${held.map(Math.round)}`);
+  assert.ok(on.others > 0.35 * (on.you + on.others), JSON.stringify(on));
+});
+
+test('what a hit does in the air: yours little to one you have not hit, theirs the whole of it, and one that yours hit turns on them', () => {
+  const sim = war({ sector: 8 }), { air, takes, mark } = sim.groundFight;
+  fly(sim, 4);
+  const [e] = air.theirs, [own] = air.ours;
+  assert.equal(takes(e, own.id), FIRE.yours);
+  mark(e);
+  assert.equal(takes(e, own.id), FIRE.spotted);
+  assert.equal(takes(own, e.id), 1);
+  assert.equal(takes(sim.player, e.id), 1);
+  e.raid = null;
+  sim.groundFight.takes(e, own.id);
+  e.spottedAt = -Infinity;
+  fly(sim, 0.6);
+  assert.ok(e.raids === own);
+});
+
+test('every second lot of theirs that you break brings two strafers of yours, low from behind you, onto their foremost post; nobody else\'s kills do', () => {
+  const sim = war({ sector: 5, seed: 7 }), { air } = sim.groundFight, breaks = (by) => { const n = air.theirs.filter((e) => e.alive).length; for (const e of [...air.theirs]) kill(sim, e, by); fly(sim, 0.2); return n; };
+  fly(sim, 3);
+  const spare = air.spare;
+  assert.ok(breaks({ owner: 'enemy', side: 'compact', source: air.ours[0].id }) > 0);
+  assert.equal(air.broken, 0, 'your navy\'s own win you nothing');
+  for (let n = 1; n <= 2; n++) {
+    fly(sim, 60, () => { for (const e of air.ours) e.dmg.hull = e.dmg.hullMax; }, () => air.theirs.some((e) => e.alive));
+    if (n === 2) for (const e of stands(sim)) e.dmg.hull = e.dmg.hullMax;
+    breaks();
+    assert.equal(air.broken, n);
+    assert.equal(air.bombers.length, n === 2 ? RUN.ships : 0);
+  }
+  assert.equal(air.spare, spare + 2, 'and one more of yours for each');
+  const p = sim.player.flight.position, on = stands(sim)[0], hull = on.dmg.hull + on.dmg.shield, way = on.flight.position.clone().sub(p).setY(0).normalize();
+  for (const { ship } of air.bombers) {
+    assert.ok(ship.flight.position.clone().sub(p).dot(way) < -100, 'from behind you');
+    assert.ok(high(sim, ship) < 90, `${high(sim, ship)} up`);
+  }
+  const low = [];
+  fly(sim, 25, () => { for (const b of air.bombers) if (b.left > 0) low.push(high(sim, b.ship)); });
+  assert.ok(Math.max(...low) < 120, `${Math.max(...low)} up`);
+  assert.ok(!on.alive || hull - on.dmg.hull - on.dmg.shield > 0.7 * hull, `${on.role}: ${on.dmg.hull} of ${hull} left`);
+  fly(sim, 25);
+  assert.equal(air.bombers.length, 0, 'they go home');
+});
+
+test('whoever is shot down over it falls, burning, and stays where it comes down', () => {
+  const sim = war({ sector: 5, seed: 9 }), { air } = sim.groundFight;
+  fly(sim, 5);
+  const e = air.theirs[0], events = (kill(sim, e), fly(sim, 0.2)), gone = events.find((ev) => ev.type === 'explode' && ev.id === e.id);
+  assert.ok(gone.wreck.falls && gone.wreck.stays && gone.wreck.lies > 0 && gone.wreck.velocity.length() > 10);
+});
