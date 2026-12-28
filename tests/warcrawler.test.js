@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { CRAWLER, GUARD, QUICK } from '../src/sim/warcrawler.js';
 import { FLARES } from '../src/sim/capitalflares.js';
+import { FIRE } from '../src/sim/groundwar.js';
 import { DT, controls } from './simkit.js';
 import { warSim } from './groundwarkit.js';
 
@@ -124,4 +125,9 @@ test('the shield of its guard turns to whoever hits it, and the next lot of its 
   assert.ok(off < 0.2, `turned to within ${off}`);
   assert.equal(c.foe, sim.player);
   assert.ok(sim.enemies.some((e) => e.lot?.home === c), 'a lot has come');
+});
+
+test('their fire does the whole of its damage to your crawler and its parts, and the usual share to the rest of what is yours', () => {
+  const { sim, yours, theirs } = battle(), { groundFight: war } = sim, by = theirs.guard[0].ship.id;
+  assert.deepEqual([yours.ship, yours.parts[0], yours.guard[1].ship].map((e) => war.takes(e, by)), [1, 1, FIRE.theirs]);
 });

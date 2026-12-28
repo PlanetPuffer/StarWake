@@ -272,7 +272,7 @@ export const EVENT_TYPES = [
   'closeCall', 'wreckGunWakes', 'grazerRise', 'wardenRises', 'wardenLamps', 'airfieldScramble', 'airfieldLaunch', 'airfieldRun', 'airfieldBurst', 'pieceOff',
   'traffic', // a city's: what a shot or your ship did to one of its craft (citytraffic.js)
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'boltTell', 'bolt', 'tooDeep', 'rockTell', 'rockfall', 'rockLand',
-  'targetDown', 'vehicleEscaped', 'objectiveDone', 'dropship', 'dropshipDown', 'landerShield', 'landerTorn', 'legTorn', 'stalkerBail', 'stalkerJets', 'stalkerCrouch', 'stalkerLeap', 'stalkerLand', 'beachhead', 'nestBurning', 'nestLost', 'groundLost', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
+  'targetDown', 'vehicleEscaped', 'objectiveDone', 'dropship', 'dropshipDown', 'landerShield', 'landerTorn', 'legTorn', 'crawlerTorn', 'stalkerBail', 'stalkerJets', 'stalkerCrouch', 'stalkerLeap', 'stalkerLand', 'beachhead', 'nestBurning', 'nestLost', 'groundLost', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
   'helpCall', 'helped', 'rescue', 'tailWarned',
   'quarterAsked', 'quarterGiven', 'quarterRefused', 'calledOut', 'challengeTaken', 'challengePassed', 'challengeOff', 'challengeWon', 'rivalHolds',
   'warpIn', 'arrived', 'wingOut', 'wingLeaving', 'wingDown', 'allyRetreat', 'allyDocked', 'allyLaunched', 'callout', 'recording',

@@ -189,10 +189,11 @@ export function* buildView(sim, gfx, base = null) {
     else wake?.hide();
     if (itsWake) itsWake.update({ trail: sim.starwake.trail, time: sim.time, player: sim.starwake.foe }, actors.meshOf(sim.starwake.foe), alpha, gfx.quality, slid);
   };
-  if (sim.smoke && sim.enemies.some((e) => e.role === 'smokegun')) yield* smoke.ready();
+  if (sim.smoke && (sim.groundFight?.crawlers?.length || sim.enemies.some((e) => e.role === 'smokegun'))) yield* smoke.ready(); // (a command crawler throws a cloud of its own)
   passOver(scene, actors.ships, world.before);
   yield;
-  const capitals = createCapitals(sim, root, effects), guards = createCapitalGuards(root), crewLook = createCrewLook(root, effects);
+  const capitals = createCapitals(sim, root, effects), guards = createCapitalGuards(root), throwers = sim.groundFight?.crawlers?.length ? sim.groundFight.crawlers.map((c) => c.ship) : sim.capitals, // (two armies' command crawlers throw a capital's flares)
+     crewLook = createCrewLook(root, effects);
   if (sim.yours.crew.drones) readyCrew(sim.ship.side, ['drone']);
   if (sim.yours.crew.tug) readyCrew(sim.ship.side, ['tug']);
   const capitalFight = createCapitalFight(sim, root, effects, capitals);
@@ -340,7 +341,7 @@ export function* buildView(sim, gfx, base = null) {
 
     scramble.sync(dt, camera);
     finisher.sync(dt, camera.position);
-    guards.sync(sim.capitals, alpha);
+    guards.sync(throwers, alpha);
     crewLook.sync(dt, sim.capitals, camera.position);
     cruiserFight.sync(dt, alpha, camera.position);
     cruisers.update(dt, time, gfx.quality, camera.position);

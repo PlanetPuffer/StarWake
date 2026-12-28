@@ -185,7 +185,10 @@ export function createWarCrawlers(world, { armies, field, ground, call, rng }) {
         c.driven.step(dt);
         c.flares.step(dt);
         if (c.ship.crew.length && c.ship.crew.every((g) => !g.alive)) c.ship.crew.length = 0;
-        for (const p of c.parts) if (!p.alive && !c.ship.ai.gone.includes(p.of)) c.ship.ai.gone.push(p.of);
+        for (const p of c.parts) if (!p.alive && !c.ship.ai.gone.includes(p.of)) {
+          c.ship.ai.gone.push(p.of);
+          if (c.ship.alive) emit({ type: 'crawlerTorn', id: c.ship.id, part: p.of, takes: [p.of], from: p.mount.offset.clone(), pos: p.flight.position.clone(), blows: [p.flight.position.clone()], size: 0.4 * p.radius });
+        }
         if (c.ship.alive) {
           if (!(c.ship.stun > 0)) for (const g of c.quick) if (g.part.alive) quick(c, g, dt);
           hurts(c, dt);

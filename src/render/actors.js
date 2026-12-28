@@ -77,6 +77,7 @@ import { createConvoyView } from './convoy.js';
 import { createDomes } from './domes.js';
 import { easeFlame, flameLength } from './flames.js';
 
+const CRAWLER_PARTS = new Set(['crawlerrack', 'crawlergun']);
 const STUN_SPARKS = 8; // per second, on a ship an EMP left drifting
 const LEAN = 0.2, LEANS = 0.5; // a ship with an engine shot off lists this far to that side (radians), easing there in about this long (s)
 const ASTERN = new THREE.Vector3(0, 0, 1);
@@ -685,6 +686,7 @@ export function* buildActors(sim, root, shade = null) {
     if (ship.pieces?.lost > 0) mesh.userData.lose(ship.pieces.list.filter((p) => p.off).map((p) => p.name)); // one a rider has fused: grown over, not mended
     if (ship.plates) mesh.userData.setPlates(ship.plates); // those shot off in a sector before
     if (ship.lander?.off.size > 0) mesh.userData.lose(landerLook.gone(ship.lander));
+    if (ship.ai?.gone?.length > 0) mesh.userData.lose(ship.ai.gone); // (a command crawler's: warcrawler.js)
     if (ship.ai?.walker?.off.size > 0) mesh.userData.lose(stalkers.gone(ship));
     return mesh;
   }
@@ -696,7 +698,7 @@ export function* buildActors(sim, root, shade = null) {
       ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0, own: {} });
       return;
     }
-    if (ship.role === TURRET_ROLE || ship.mount?.host.cruiser) { // in the scene, so a muzzle flash or a shield's flash on it is drawn; a cruiser's parts are its own mesh's (cruiserfight.js, crescentview.js)
+    if (ship.role === TURRET_ROLE || ship.mount?.host.cruiser || CRAWLER_PARTS.has(ship.role)) { // in the scene, so a muzzle flash or a shield's flash on it is drawn; a cruiser's parts are its own mesh's (cruiserfight.js, crescentview.js), and a command crawler's
       const pose = turretPose();
       group.add(pose);
       ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0, own: {} });
@@ -769,7 +771,7 @@ export function* buildActors(sim, root, shade = null) {
       case 'stalkerLeap': effects.debris(ev.pos, 5); break;
       case 'stalkerLand': effects.debris(ev.pos, 9); break;
       case 'standDown': effects.debris(ev.pos, 9); effects.explosion(ev.pos, 6); break;
-      case 'legTorn': case 'landerTorn': { // a part shot off a stalker or a dropship over your base: it falls away before its hull is drawn without it
+      case 'legTorn': case 'landerTorn': case 'crawlerTorn': { // a part shot off a stalker, a dropship over your base or a command crawler: it falls away before its hull is drawn without it
         const entry = ships.get(ev.id);
         if (entry?.mesh.userData.version) {
           wreckage.tear(entry.ship, entry.mesh, ev);

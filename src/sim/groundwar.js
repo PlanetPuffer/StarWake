@@ -183,7 +183,9 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
 
   // ---------- the whole of it ----------
 
-  const sideOf = (id) => sides.get(id), mineOf = () => crawlers?.list[0].ship;
+  const sideOf = (id) => sides.get(id);
+  /** Whether `ship` is your command crawler or a part of it. */
+  const ofCrawler = (ship) => crawlers !== null && (ship.mount?.host ?? ship) === crawlers.list[0].ship;
   const sides = new Map(); // by id, the dead too: a shot outlives who fired it
   const known = (e, side) => { sides.set(e.id, side); return e; };
   let looked = 0;
@@ -236,7 +238,7 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
       if (by === undefined || ship === sim.player || ship.wing || air.bombs(source)) return 1;
       if (!ship.grounded && by === yours) air.sting(ship, source);
       if (!ship.grounded && by !== yours) return 1;
-      return (by === yours ? gunFire(ship, sim.time, FIRE.spotted, FIRE.yours) : ship === mineOf() || ship.mount?.host === mineOf() ? FIRE.crawler : FIRE.theirs) * (ship.ai?.war?.dug ? FIRE.dugIn : 1);
+      return (by === yours ? gunFire(ship, sim.time, FIRE.spotted, FIRE.yours) : ofCrawler(ship) ? FIRE.crawler : FIRE.theirs) * (ship.ai?.war?.dug ? FIRE.dugIn : 1);
     },
     worth: () => 0,
     spill: () => 0,
