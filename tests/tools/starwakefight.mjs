@@ -5,7 +5,7 @@
 // and what struck last; and what your gun does. tests/starwakefight.test.js holds the terms. Six to 24 fights say little: 60 a cell, on GitHub:
 //
 //   npm run remote -- starwakefight --branch b -- --hands good --each guns --seeds 60 -- --hands good --each ships --seeds 60
-//   node tests/tools/starwakefight.mjs [--hands weak,average,good] [--each ships|guns|seconds [--only a,b]] [--with ...] [--from 1] [--level 1-5] [--seeds N] [--saves] [--time 120]
+//   node tests/tools/starwakefight.mjs [--hands weak,average,good] [--each ships|guns|seconds [--only a,b]] [--with ...] [--from 1] [--level 1-5] [--seeds N] [--saves] [--time 120] [--hull 9000,0.008,0.003]
 import { ITEMS } from '../../src/sim/arsenal.js';
 import { ANSWERS } from '../../src/sim/starwakeanswers.js';
 import { SHARED_SHIPS } from '../../src/sim/progress.js';
@@ -17,7 +17,8 @@ const kinds = (kind) => Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kin
 const whose = each === 'ships' ? SHARED_SHIPS.map((ship) => ({ ship })) : each === 'guns' ? kinds('primary').map((primary) => ({ primary })) : each === 'seconds' ? kinds('secondary').map((secondary) => ({ secondary })) : [{}], only = word('--only', null)?.split(','), first = +word('--from', 1);
 const own = Object.fromEntries((word('--with', null) ?? '').split(',').filter(Boolean).map((kv) => kv.split('=')));
 const sum = (list, of) => list.reduce((s, g) => s + of(g), 0), mid = (list) => (list.length ? [...list].sort((a, b) => a - b)[list.length >> 1].toFixed(0) : '-');
-const fly = (of) => Array.from({ length: n }, (_, i) => starwakeFight({ level, seed: first + i, ...own, ...of }));
+const hull = word('--hull', null)?.split(',').map(Number) ?? null; // another hull for it: points, knee, free (staying.js)
+const fly = (of) => Array.from({ length: n }, (_, i) => starwakeFight({ level, seed: first + i, hull, ...own, ...of }));
 for (const hands of word('--hands', 'weak,average,good').split(',')) for (const of of whose.filter((w) => !only || only.includes(Object.values(w)[0]))) {
   const name = [hands, ...Object.values(own), ...Object.values(of)].join(' ');
   if (args.includes('--saves')) {
@@ -33,5 +34,5 @@ for (const hands of word('--hands', 'weak,average,good').split(',')) for (const 
   console.log(`  boosts a minute ${Object.entries(all('boosts')).map(([k, v]) => `${k} ${per(v)}`).join(', ')}; on ${((100 * sum(got, (g) => g.boosted)) / secs).toFixed(0)}%, spent ${((100 * sum(got, (g) => g.spent)) / secs).toFixed(0)}%; answers a minute ${Object.entries(all('answers')).map(([k, v]) => `${k} ${per(v)}`).join(', ')}; it takes a minute ${Object.entries(all('took')).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${per(v)}`).join(', ')}`);
   const share = (list, total) => Object.entries(list).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${(100 * v / total).toFixed(0)}`).join(', ') || '-', blows = all('by'), last = died.reduce((o, g) => ({ ...o, [g.last]: (o[g.last] ?? 0) + 1 }), {});
   console.log(`  by attack, of what it takes a fight (%): ${share(blows, sum(got, (g) => sum(Object.values(g.by), (x) => x)))}; struck last (% of deaths): ${share(last, died.length)}; your hull's worth a minute ${(60 * sum(got, (g) => sum(Object.values(g.by), (x) => x) / g.yours) / secs).toFixed(2)}`);
-  console.log(`  you: trigger down ${pc(sum(got, (g) => g.firing) / secs)}, of that it in your gun's reach ${pc(sum(got, (g) => g.inReach) / Math.max(1, sum(got, (g) => g.firing)))}, hurting it ${pc(sum(got, (g) => g.hurting) / secs)} of the time, ${middle(put('offs'), 0.25).toFixed(0)} to ${middle(put('offs'), 0.75).toFixed(0)} off for half of it; its hull then refuses ${pc(sum(got, (g) => g.hard) / Math.max(1, sum(got, (g) => g.hurting)))} of a hit`);
+  console.log(`  you: trigger down ${pc(sum(got, (g) => g.firing) / secs)}, of that it in your gun's reach ${pc(sum(got, (g) => g.inReach) / Math.max(1, sum(got, (g) => g.firing)))}, hurting it ${pc(sum(got, (g) => g.hurting) / secs)} of the time, ${middle(put('offs'), 0.25).toFixed(0)} to ${middle(put('offs'), 0.75).toFixed(0)} off for half of it; its hull refuses ${pc(sum(got, (g) => g.refused) / Math.max(1, sum(got, (g) => g.landed)))} of all you land, and at the last of a burst ${pc(sum(got, (g) => g.hard) / Math.max(1, sum(got, (g) => g.hurting)))} of a hit; the shortest win ${won.length ? Math.min(...won.map((g) => g.seconds)).toFixed(0) : '-'} s`);
 }

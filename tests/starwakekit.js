@@ -11,8 +11,9 @@ import { STARWAKE_MIX } from '../src/sim/storycard.js';
 import { fillTerritory } from '../src/sim/territory.js';
 import { createSim } from '../src/sim/world.js';
 import { DUEL_HANDS } from './duelkit.js';
-import { hardness } from '../src/sim/staying.js';
+import { FADE, createStaying, hardness } from '../src/sim/staying.js';
 import { inTrail } from '../src/sim/trail.js';
+import { LAST } from '../src/sim/starwakegreat.js';
 import { shooter } from './handskit.js';
 import { DT, controls } from './simkit.js';
 
@@ -27,7 +28,7 @@ export function starwakeSim({ seed = 7, side = 'compact', ship = 'wayfarer', pri
   });
 }
 
-/** What a pilot makes of its signs: the share they break from, how long they take to (s), whether they throw flares at its missiles, and how long it sits on their tail before they break (s). */
+/** What a pilot makes of its signs: the share they break from (and of its wake's burning that they turn out of), how long they take to (s), whether they throw flares at its missiles, and how long it sits on their tail before they break (s). */
 export const STAR_HANDS = Object.freeze({
   weak: Object.freeze({ ...DUEL_HANDS.weak, breaks: 0.15, late: 0.5, flares: 0, tail: 3 }),
   average: Object.freeze({ ...DUEL_HANDS.average, breaks: 0.4, late: 0.35, flares: 0.5, tail: 1.8 }),
@@ -35,12 +36,25 @@ export const STAR_HANDS = Object.freeze({
 });
 const SIGNS = new Set(['glint', 'starwakeWinds', 'flakMark', 'empWind', 'starwakeDash']);
 const PLATE = 0.4; // a dash is broken from as its last plates lift, so long before it goes: it takes aim then (s)
-const BREAK_FOR = 0.9, BREAK_BY = 1.25, FAR = 560;
+const BREAK_FOR = 0.9, BREAK_BY = 1.25, FAR = 560, LEAVES = 0.35;
+
+/** The way out of the band of `trail` that `at` is in, across the way `fwd` it flies: off its nearest place, and from its very middle out, away from the other band. */
+export function outOfWake(trail, at, fwd, out) {
+  let near = Infinity, i = 0;
+  for (let k = 0; k < trail.at.length; k += 3) {
+    const d = (trail.at[k] - at.x) ** 2 + (trail.at[k + 1] - at.y) ** 2 + (trail.at[k + 2] - at.z) ** 2;
+    if (d < near) { near = d; i = k; }
+  }
+  const other = i % 6 ? i - 3 : i + 3;
+  out.set(at.x - trail.at[i], at.y - trail.at[i + 1], at.z - trail.at[i + 2]).addScaledVector(fwd, -out.dot(fwd));
+  if (out.length() < 1) { out.set(trail.at[i] - trail.at[other], trail.at[i + 1] - trail.at[other + 1], trail.at[i + 2] - trail.at[other + 2]); out.addScaledVector(fwd, -out.dot(fwd)); }
+  return out.normalize();
+}
 
 /** One of STAR_HANDS at the stick: `fly(sim)` its controls, `saw(events)` what the step showed it. */
 function hand(h, seed) {
   const fly = shooter(h, seed, { hunts: true }), rng = createRng(seed).fork('duel hands'), up = new Vector3(), fwd = new Vector3(), to = new Vector3();
-  let breakAt = -Infinity, sign = 1, behind = 0, flares = false, now = 0;
+  let breakAt = -Infinity, sign = 1, behind = 0, flares = false, now = 0, burns = 0, leaves = 0, sees = false;
   const turn = (late) => { breakAt = now + late; sign = rng.chance(0.5) ? 1 : -1; };
   return {
     fly(sim) {
@@ -50,6 +64,11 @@ function hand(h, seed) {
       const d = to.length(), on = d < 320 && to.dot(forwardOf(e.flight.quaternion, fwd)) > 0.95 * d && to.dot(forwardOf(f.quaternion, up)) > 0;
       behind = on ? behind + DT : 0;
       if (behind > h.tail && now > breakAt + BREAK_FOR) { turn(0); behind = 0; }
+      const inWake = inTrail(sim.starwake.trail, f.position, sim.player.hitRadius ?? sim.player.radius, now);
+      if (inWake && burns === 0) sees = rng.chance(h.breaks);
+      burns = inWake ? burns + DT : 0;
+      if (sees && burns > h.late) leaves = LEAVES;
+      if ((leaves -= DT) > 0) Object.assign(c, { aimDir: outOfWake(sim.starwake.trail, f.position, forwardOf(f.quaternion, fwd), to).multiplyScalar(0.8).add(fwd).normalize().clone(), throttle: 1, fire: false });
       if (now >= breakAt && now < breakAt + BREAK_FOR) Object.assign(c, { aimDir: forwardOf(f.quaternion, new Vector3()).applyAxisAngle(upOf(f.quaternion, up), sign * BREAK_BY), throttle: 1, boost: true, fire: false });
       const s = sim.player.secondaries[sim.player.selected];
       if (s?.wasHeld && s.phase === 'idle') c.secondary = false; // a lock its pulse broke is begun again
@@ -116,21 +135,30 @@ function blowsOn(sim) {
   };
 }
 
+/** What your hits of the last step were worth on a hull that hardens as `s` (staying.js), and what of that it refused: its `heat` and `spare` before it. */
+function refusal(s, heat, spare) {
+  const k = FADE * s.knee * s.full, cooled = heat * Math.exp(-DT / FADE), past = s.heat - cooled;
+  if (past < 1e-6) return { landed: Math.max(0, Math.min(s.free * s.full, spare + s.free * s.full * DT) - s.spare), refused: 0 };
+  return { landed: past + spare, refused: past - k * Math.log((k + s.heat) / (k + cooled)) };
+}
+
 /**
  * The duel by `hands` of FLYERS: `{ won, died, seconds, left (its hull's share), took (your harm by the gun of its pair it is likest), wake, met (main guns, seconds),
  * by (your harm by what of its struck you), last (what struck you last), firing, inReach (it in your gun's reach meanwhile), hurting (s), hard (how hardened its hull is then, summed), boosts (by reason), boosted (s), spent (s), answers (by name), close (share within 150), changes (s),
  * seen (share of the time it is on your screen, its cloak's few seconds not counted), sizes (its length on it, of the picture's height, every tenth of a second it is there), offs (how far it is then),
  * gone (each time it was off your screen, s), found (after each boost, how long till it is on it, s) }`.
- * `invincible`: you cannot die, so every flight runs its `seconds`.
+ * landed, refused (what your hits were worth, and what of that its hull did not take).
+ * `invincible`: you cannot die, so every flight runs its `seconds`. `hull`: another hull for it, `[points, knee, free]`.
  */
-export function starwakeFight({ hands = 'average', seconds = 480, seed = 1, invincible = false, watch = null, ...of } = {}) {
+export function starwakeFight({ hands = 'average', seconds = 480, seed = 1, invincible = false, watch = null, hull = null, ...of } = {}) {
   const sim = starwakeSim({ ...of, seed }), p = sim.player, d = p.dmg, star = sim.starwake, foe = star.foe;
   const who = STAR_HANDS[hands] ? hand(STAR_HANDS[hands], seed) : OTHERS[hands](seed);
   sim.invincible = invincible;
-  const blows = blowsOn(sim), out = { by: {}, last: null, firing: 0, inReach: 0, hurting: 0, hard: 0, boosts: {}, boosted: 0, spent: 0, answers: star.answers.used, met: { main: [], second: [] }, changes: [], took: {}, wake: 0, close: 0, seen: 0, hid: 0, sizes: [], offs: [], gone: [], found: [] };
+  if (hull) Object.assign(foe.dmg, { hull: hull[0], hullMax: hull[0], staying: createStaying(hull[0], hull[1], [LAST.at], hull[2]) });
+  const blows = blowsOn(sim), out = { by: {}, last: null, firing: 0, inReach: 0, hurting: 0, hard: 0, landed: 0, refused: 0, boosts: {}, boosted: 0, spent: 0, answers: star.answers.used, met: { main: [], second: [] }, changes: [], took: {}, wake: 0, close: 0, seen: 0, hid: 0, sizes: [], offs: [], gone: [], found: [] };
   let i = 0, searing = false, away = 0, since = null;
   for (; i * DT < seconds && !sim.mission.done && p.alive; i++) {
-    const was = d.hull + d.shield, c = who.fly(sim), its = foe.dmg.hull;
+    const was = d.hull + d.shield, c = who.fly(sim), its = foe.dmg.hull, { heat, spare } = foe.dmg.staying;
     blows.before();
     sim.step(DT, c);
     const events = sim.drainEvents(), lost = was - d.hull - d.shield;
@@ -143,6 +171,9 @@ export function starwakeFight({ hands = 'average', seconds = 480, seed = 1, invi
     if (lost > 0) { const by = searing ? 'wake' : star.gun.main; out.took[by] = (out.took[by] ?? 0) + lost; }
     if (lost > 0) { out.last = blows.after(events); out.by[out.last] = (out.by[out.last] ?? 0) + lost; }
     if (c.fire) { out.firing += DT; if (foe.flight.position.distanceTo(p.flight.position) < p.primary.shot.life * p.primary.shot.speed) out.inReach += DT; }
+    const refuses = refusal(foe.dmg.staying, heat, spare);
+    out.landed += refuses.landed;
+    out.refused += refuses.refused;
     if (foe.dmg.hull < its) { out.hurting += DT; out.hard += DT * hardness(foe.dmg.staying); }
     searing = false;
     if (foe.cloaked) out.hid += DT;
