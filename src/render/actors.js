@@ -51,6 +51,8 @@ import { HYPERSPACE_TIME } from '../sim/hyperspace.js';
 import { HULK_FILL } from '../sim/wreck.js';
 import { HUSK_OVER } from '../sim/wake.js';
 import { RIPPLE_RADII, slideOffset } from './arrival.js';
+import { outpostAt } from '../gen/baseplan.js';
+import { gunsNear } from './base/outpost.js';
 import { STRUCTURES } from '../gen/sites.js';
 import { createEffects, muzzleColor } from './effects.js';
 import { armsChange, showStar } from './starwakearms.js';
@@ -1175,6 +1177,8 @@ export function* buildActors(sim, root, shade = null) {
       domes?.update(dt, time);
       return events;
     },
+    /** The guns of outposts (baseguns.js createPostGuns) seen from `eye`: from far off they are in the outpost's own mesh. */
+    postGuns(eye) { for (const { ship, mesh } of ships.values()) if (ship.ofPost) mesh.visible = ship.alive && gunsNear(outpostAt(ship.ofPost), eye); },
     /** `foes`: how an enemy is drawn to stand out in the light as it is, where the hour goes round (base.js); your side's ships are as they are. */
     draw(dt, camera, heightPx, foes = null) {
       marks.sync(marked, markTime, camera);

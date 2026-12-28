@@ -282,13 +282,12 @@ export const WAKES = Object.freeze({ within: 750, every: 1 });
 
 /**
  * The guns of `base`'s outposts, as the base's own at level I but for what flies alone, by the level each works at (postLeft) with what has `broken`. They are no mark of the attackers' and nothing
- * hurts them (`ofPost`: see ai.js pickQuarry and the world's enemyFoe): they go with their level. An outpost sleeps till an enemy flies near it: its guns are none of `sim.enemies` meanwhile, take no step
- * and are not drawn one by one (`hidden`). `world` as for createBaseGuns, with `down(ship)`, one blown up.
+ * hurts them (`ofPost`, the side theirs is on: see ai.js pickQuarry and the world's enemyFoe): they go with their level. An outpost sleeps till an enemy flies near it: its guns are none of `sim.enemies` meanwhile and take no step. `world` as for createBaseGuns, with `down(ship)`, one blown up.
  */
 export function createPostGuns({ sim, stand, growth, down }, { base, broken, tower }) {
   const posts = OUTPOSTS.map((o) => ({ o, awake: false, guns: POST_GUNS.filter(({ from }) => postLeft(base, o.id) >= from).map(({ id, at, up, from }) => {
     const [x, z] = onPost(o, ...at), ship = stand(id, x, o.top + POST_FLOOR + up, z, Math.atan2(x - o.x, z - o.z) + Math.PI);
-    Object.assign(ship, { ofPost: true, hidden: true });
+    ship.ofPost = o.id;
     Object.assign(ship.ai, { quarry: null, power: GUNS[id].fire * POST_FIRE * growth.damage, quick: 1 });
     return { ship, from };
   }) })).filter(({ guns }) => guns.length > 0);
@@ -300,7 +299,6 @@ export function createPostGuns({ sim, stand, growth, down }, { base, broken, tow
     if (p.awake === yes) return;
     p.awake = yes;
     for (const { ship } of p.guns) {
-      ship.hidden = !yes;
       ship.ai.quarry = null;
       if (yes) sim.enemies.push(ship);
       else sim.enemies.splice(sim.enemies.indexOf(ship), 1);

@@ -6,7 +6,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { postKey } from './base.js';
 import { DECK, LEAN, PORT_YAW, onPier, padAt, padWide, portAt, portPlan, rim, standAt } from '../gen/baseport.js';
-import { BASTION, FILL, LEVEL, LOTS, OUTPOSTS, POST_FLOOR, POST_GUNS, POST_PADS, SECTIONS, WALL, grownBy, onPost, sideOf, wallHigh } from '../gen/baseplan.js';
+import { BASTION, FILL, LEVEL, LOTS, OUTPOSTS, POST_FLOOR, POST_GUNS, POST_PADS, POST_WALL, SECTIONS, WALL, grownBy, onPost, sideOf, wallHigh } from '../gen/baseplan.js';
 
 /** The hull of the tower, a building and a section of wall, by level, before the sector's growth. */
 export const STAND_HULL = Object.freeze({ tower: [3000, 4000, 5000], building: [400, 600, 900], wall: [600, 1000, 1600], port: [400, 500, 600, 750, 900] });
@@ -39,10 +39,10 @@ const mix = (a, b, t) => a + (b - a) * t;
 /** A box standing on the plateau, `h` high, about its hull's own middle (mx, mz). */
 const box = (x, z, hx, hz, h, yaw, mx, mz) => ({ type: 'box', center: [x - mx, (h + FOOT) / 2, z - mz], half: [hx, (h - FOOT) / 2, hz], turn: new Quaternion().setFromAxisAngle(UP, yaw) });
 const drum = (x, z, r, from, to, mx, mz) => ({ type: 'cylinder', center: [x - mx, (from + to) / 2, z - mz], radius: r, half: (to - from) / 2, turn: ROUND });
-/** The boxes of `bodies` on a stand at (x, z) turned `yaw`. */
-const bodyOf = (bodies, { x, z, yaw }) => bodies.map(([hx, hz, h, cx = 0, cz = 0]) => {
+/** The boxes of `bodies` on a stand at (x, z) turned `yaw`, one with a sixth number turned by that too. */
+const bodyOf = (bodies, { x, z, yaw }) => bodies.map(([hx, hz, h, cx = 0, cz = 0, turn = 0]) => {
   const c = Math.cos(yaw), s = Math.sin(yaw);
-  return box(x + cx * c + cz * s, z - cx * s + cz * c, hx, hz, h, yaw, x, z);
+  return box(x + cx * c + cz * s, z - cx * s + cz * c, hx, hz, h, yaw + turn, x, z);
 });
 
 /** The solids of wall section `s` at `level`, about (mx, mz): its sides, and the head at the corner each starts from. */
@@ -97,14 +97,17 @@ function portStand({ level, broken }) {
 
 /** What of an outpost at level I is solid, as BODIES, by its strip's way (render/base/outpost.js): the ground it is on with its strip, its houses, the one by itself, its lookout, its freight and its plane; burnt, what is left of those. */
 const POST = [[62, 42, 0.4, 0, 1], [18, 15, 11, -26, -9], [6, 5, 7, 5, -7], [4.6, 4.6, 14, 27, -20], [8, 6, 5, 5, 9], [7, 6, 3.4, 33, 11]], POST_BURNT = [POST[0], [16, 13, 5, -26, -9], [6, 5, 4, 5, -7], [4.6, 4.6, 5, 27, -20]];
-/** What each level past the first adds, whole and burnt: its shed and greenhouse; its watch tower, round the lookout; its hall and its dish. The stands of its guns and its pads are as POST_GUNS and POST_PADS have them. */
-const POST_ADDS = [[], [], [[7, 7.5, 9, -53, -4], [8.5, 10, 6, -2, -28]], [[4.6, 4.6, 38, 27, -20]], [[11, 10, 14, 46, -34], [6, 6, 22, -8, -46]]];
-const lowered = (bodies) => bodies.map(([a, b, h, x, z]) => [a, b, Math.min(5, h), x, z]);
+/** What each level past the first adds, whole and burnt: its greenhouse and shed; its watch tower and two houses; its dish and the wall behind it, side by side. The stands of its guns and its pads are as POST_GUNS and POST_PADS have them. */
+const POST_ADDS = [[], [], [[8.5, 10, 6, -2, -28], [8, 7, 8, -53, -4]], [[4.6, 4, 30, 13, -21], [4.8, 3.8, 6.4, -31, -34], [4.8, 3.8, 6.4, 40, -29]], [[6, 6, 20, -6, -48], ...POST_WALL.at.slice(1).map(([p, q], i) => {
+  const [a, b] = POST_WALL.at[i];
+  return [Math.hypot(p - a, q - b) / 2 + 2, 2.3, POST_WALL.high, (a + p) / 2, (b + q) / 2, Math.atan2(b - q, p - a)];
+})]];
+const lowered = (bodies) => bodies.map(([a, b, h, ...on]) => [a, b, Math.min(5, h), ...on]);
 /** All that is solid of an outpost at `level`, its top one burnt if `broken`. */
 const postBodies = (level, broken) => [
   ...(broken && level === 1 ? POST_BURNT : POST),
   ...POST_ADDS.slice(2, level + 1).flatMap((add, i) => (broken && i + 2 === level ? lowered(add) : add)),
-  ...POST_GUNS.filter(({ from }) => from <= level).map(({ at, wide, up, from }) => [wide, wide, broken && from === level ? up / 2 : up, ...at]),
+  ...POST_GUNS.filter(({ from }) => from <= level).map(({ at, wide, up, from }) => [wide, wide, broken && from === level ? Math.min(up, 6) : up, ...at]),
   ...POST_PADS.filter(({ from }) => from <= level).map(({ at }) => [11, 11, 0.6, ...at]),
 ];
 /** Outpost `o` of `base`'s, as it stands or `broken`: on its hill, at a height of its own (`y`). Nothing hurts it but the shells of those who go for it (baseposts.js). */
@@ -140,7 +143,7 @@ export function standsOf(base) {
 // ---------- how high they stand ----------
 
 const HALF = 622.5, CELL = 7.5, N = (2 * HALF) / CELL + 1, PAD = CELL * 0.75, EPS = CELL * 1.5; // a grid over the town and the port on its cliff: half its side, its cell, and how much wider than drawn each thing stands on it
-const POST_WIDE = 100, POST_HIGH = 16; // an outpost is no part of the grid: a disc so wide, so much higher than its floor
+const POST_WIDE = 100, POST_HIGH = [16, 20, 38, 38]; // an outpost is no part of the grid: a disc so wide, so much higher than its floor by its level
 
 /**
  * The ground of a fight as whoever flies over it must see it: `terrain`'s, or the top of what stands there, whichever is
@@ -165,7 +168,7 @@ export function createTops(terrain) {
   const surfaceAt = (x, z) => {
     const i = Math.round((x + HALF) / CELL), j = Math.round((z + HALF) / CELL), g = terrain.surfaceAt(x, z);
     if (i >= 0 && j >= 0 && i < N && j < N) return Math.max(g, top[j * N + i]);
-    for (let k = 0; k < posts.length; k++) if (Math.hypot(x - posts[k].x, z - posts[k].z) < POST_WIDE) return Math.max(g, posts[k].y + POST_HIGH);
+    for (let k = 0; k < posts.length; k++) if (Math.hypot(x - posts[k].x, z - posts[k].z) < POST_WIDE) return Math.max(g, posts[k].y + POST_HIGH[posts[k].level - 1]);
     return g;
   };
   return {

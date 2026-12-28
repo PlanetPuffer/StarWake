@@ -6,7 +6,7 @@ import { LANDINGS, OUTPOSTS, POST_FLOOR, POST_STRIP, onPost, outpostAt } from '.
 import { POST_PRICES, breakAt, fall, fixAll, mergeBase, newBase, onDuty, postLeft, sceneOf, tryAct, yardOn } from '../src/sim/base.js';
 import { POST_BREAKS, attackCard, drawBroken, guardOf, knownOf, postFor, settleAlone, worthTaking } from '../src/sim/baseattack.js';
 import { POST_RAID, SOONER } from '../src/sim/baseposts.js';
-import { POST_KEEPS, POST_UP } from '../src/sim/baseships.js';
+import { POST_KEEPS, POST_UP, padOf } from '../src/sim/baseships.js';
 import { createRng } from '../src/core/rng.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
 import { messageFor } from '../src/ui/messages.js';
@@ -320,7 +320,7 @@ test('its guns sleep, no part of the fight, till an enemy flies near, and each h
   const o = outpostAt('west'), sim = baseSim({ base: withPosts(BASES.start, SIDES, 4), quiet: true }), { postGuns } = sim.baseFight;
   fly(sim, 2);
   assert.deepEqual([postGuns.all.length, postGuns.awake.length], [16, 0]);
-  assert.ok(postGuns.all.every(({ ship }) => ship.hidden && !sim.enemies.includes(ship)));
+  assert.ok(postGuns.all.every(({ ship }) => !sim.enemies.includes(ship)));
   const [{ ship: tank }] = sim.baseFight.driven.setDown('west', { x: o.x + 150, z: o.z });
   fly(sim, 3);
   assert.equal(postGuns.awake.length, 0, 'nor for what drives');
@@ -369,11 +369,11 @@ const ofPosts = (sim) => sim.baseFight.ships.ships.filter((w) => w.home && w.ali
 test('its ships rise as the first dropship sets out: one from each outpost, the nearest to it first, never past four, and the next as one falls', () => {
   const sim = baseSim({ base: withPosts(BASES.start, SIDES, 4), seed: 3 });
   assert.equal(ofPosts(sim).length, 0);
-  assert.ok(SIDES.every((side) => sim.baseFight.ships.onPad(side, 0) && sim.baseFight.ships.onPad(side, 1)));
+  assert.ok(SIDES.every((side) => sim.baseFight.ships.stands[padOf(side, 0)] && sim.baseFight.ships.stands[padOf(side, 1)]));
   const lifts = typed(fly(sim, 30, { each: () => assert.ok(ofPosts(sim).length <= POST_UP) }), 'postLift');
   const { x, z } = LANDINGS.find(({ id }) => id === sim.baseFight.landings[0].on.id), off = (side) => Math.hypot(outpostAt(side).x - x, outpostAt(side).z - z);
   assert.deepEqual(lifts.map((e) => e.side), SIDES.toSorted((a, b) => off(a) - off(b)));
-  assert.ok(ofPosts(sim).every((w) => w.role !== 'gunship' && !sim.baseFight.ships.onPad(lifts[0].side, 0) && sim.baseFight.ships.onPad(lifts[0].side, 1)));
+  assert.ok(ofPosts(sim).every((w) => w.role !== 'gunship' && !sim.baseFight.ships.stands[padOf(lifts[0].side, 0)] && sim.baseFight.ships.stands[padOf(lifts[0].side, 1)]));
   ofPosts(sim)[0].alive = false;
   const next = typed(fly(sim, 2, { each: () => assert.ok(ofPosts(sim).length <= POST_UP) }), 'postLift');
   assert.deepEqual([next.length, next[0].side], [1, lifts[0].side]);
@@ -393,7 +393,7 @@ test('one rises straight up and leaves along its strip, no step of it a leap, an
   const other = baseSim({ base: withPosts(BASES.start, ['east'], 4), seed: 3 });
   other.baseFight.stands.posts[0].alive = false;
   fly(other, 1);
-  assert.deepEqual([other.baseFight.ships.onPad('east', 0), other.baseFight.ships.onPad('east', 1)], [true, false]);
+  assert.deepEqual([other.baseFight.ships.stands[padOf('east', 0)], other.baseFight.ships.stands[padOf('east', 1)]], [true, false]);
   fly(other, 25);
   assert.equal(ofPosts(other).length, 1);
 });

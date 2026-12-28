@@ -22,8 +22,8 @@ const FULL = {
 const hurt = (list, how) => Object.fromEntries(Object.entries(list).map(([key, thing]) => [key, { ...thing, ...(how[key] ?? {}) }]));
 const lotOf = (id) => LOTS[ORDER.indexOf(id)].id, broken = { broken: true };
 
-/** The four outposts, some of them as `how` has it. */
-const posts = (how = {}) => hurt(Object.fromEntries(OUTPOSTS.map(({ id }) => [id, { level: 1 }])), how);
+/** The four outposts at `level`, some of them as `how` has it. */
+const posts = (how = {}, level = 1) => hurt(Object.fromEntries(OUTPOSTS.map(({ id }) => [id, { level }])), how);
 const worksAt = (level) => hurt(FULL.lots, Object.fromEntries(['builders', 'gunnery', 'beacon'].map((id) => [lotOf(id), { level }])));
 
 export const BASE_STATES = Object.freeze({
@@ -53,7 +53,8 @@ export const BASE_STATES = Object.freeze({
   fullport: { ...FULL, shields: true, port: { level: 5 } }, // `full` with it, for what it costs to draw
   // Its outposts on their hills: all four, and one of them hit, or being mended; and with all there is, for what it costs to draw.
   outposts: { ...FULL, port: { level: 3 }, posts: posts() }, outpostburnt: { ...FULL, port: { level: 3 }, posts: posts({ west: broken }) }, outpostmended: { ...FULL, port: { level: 3 }, posts: posts({ west: { broken: true, mending: true } }) },
-  fullposts: { ...FULL, shields: true, port: { level: 5 }, posts: posts({ west: broken }) },
+  ...Object.fromEntries([2, 3, 4].flatMap((level) => [['', {}], ['burnt', { west: broken }]].map(([hit, how]) => [`outposts${level}${hit}`, { ...FULL, port: { level: 3 }, posts: posts(how, level) }]))),
+  fullposts: { ...FULL, shields: true, port: { level: 5 }, posts: posts({}, 4) },
   // Its ships: none, eight on the pads, sixteen (`full`), and some of them broken.
   ships0: { ...FULL, ships: [] }, ships8: { ...FULL, ships: fleet(8) }, shipsburnt: { ...FULL, ships: fleet(16, 1, 4, 11) },
   // Attacked (sim/basefight.js), with what a pilot some ten runs in has bought: `fight`, its defences the fight's own to draw.

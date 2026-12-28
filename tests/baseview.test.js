@@ -2,16 +2,17 @@
 // drawn again, and the land kept from one view of the hangar to the next.
 import { onPier, portAt, portPlan } from '../src/gen/baseport.js';
 import { berthOf } from '../src/gen/baseberths.js';
-import { berthsIn, createParked } from '../src/render/base/parked.js';
+import { berthsIn, createParked, parkedIn } from '../src/render/base/parked.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { installDom } from './domkit.js';
-import { BASE_PLAN, LEVEL, LOTS, OUTPOSTS, POST_FLOOR, POST_STRIP, SECTIONS, SPOTS, bare, onPost } from '../src/gen/baseplan.js';
+import { BASE_PLAN, LEVEL, LOTS, OUTPOSTS, POST_FLOOR, POST_GUNS, POST_STRIP, SECTIONS, SPOTS, bare, onPost, outpostAt } from '../src/gen/baseplan.js';
 import { BUILDINGS, HIGH } from '../src/render/base/buildings.js';
-import { drawPiece, piecesOf } from '../src/render/base/build.js';
+import { drawFar, drawPiece, piecesOf } from '../src/render/base/build.js';
+import { padOf } from '../src/sim/baseships.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
-import { createStripLamps } from '../src/render/base/outpost.js';
+import { FAR_GUNS, createStripLamps } from '../src/render/base/outpost.js';
 import { createPlants } from '../src/render/base/plants.js';
 import { createTerrain } from '../src/gen/terrain.js';
 import { inOneGo } from '../src/core/steps.js';
@@ -193,7 +194,27 @@ test('an outpost is solid to a take-off where it is drawn, its hill bare without
       for (let k = 0; k < 40; k++) { const x = o.x - 60 + k * 3, z = o.z + 50 - k * 2.5; assert.ok(Math.abs(floor(x, z) - land.surfaceAt(x, z)) < 3, `${o.id}: its ground ${floor(x, z) - land.surfaceAt(x, z)} off`); }
     }
   }
-  for (const part of [{ level: 1 }, { level: 1, broken: true }, { level: 1, broken: true, mending: true }]) { const c = drawPiece('postwest', part, () => true); assert.ok((c.s.pos.length + c.glow.pos.length) / 9 < 5000, `${JSON.stringify(part)}: ${(c.s.pos.length + c.glow.pos.length) / 9} triangles`); }
+  for (const part of [1, 2, 3, 4].flatMap((level) => [{ level }, { level, broken: true }, { level, broken: true, mending: true }])) { const c = drawPiece('postwest', part, () => true); drawFar('postwest', part, c.s); assert.ok((c.s.pos.length + c.glow.pos.length) / 9 < 5000, `${JSON.stringify(part)}: ${(c.s.pos.length + c.glow.pos.length) / 9} triangles`); }
+});
+
+test('at levels II to IV its guns are the game\'s own from near and plain shapes of its one mesh from far off, its ships stand on their pads, and its guns are solid', () => {
+  const base = inOneGo(buildBase(stubGfx().gfx, createDayClock())), o = outpostAt('west'), camera = new THREE.PerspectiveCamera(), dist = (a, m) => Math.hypot(a[0] - m.position.x, a[2] - m.position.z);
+  base.show({ ...FREE_START, posts: { west: { level: 4 } } });
+  const mesh = base.object.children.find((m) => m.geometry?.boundingSphere && Math.hypot(m.geometry.boundingSphere.center.x - o.x, m.geometry.boundingSphere.center.z - o.z) < 60), all = mesh.geometry.attributes.position.count, guns = [];
+  base.object.traverse((m) => { if (m.userData.post === o) guns.push(m); });
+  assert.equal(guns.length, 4);
+  for (const g of POST_GUNS) { const [x, z] = onPost(o, ...g.at); assert.ok(guns.some((m) => dist([x, 0, z], m) < 0.5), g.id); }
+  for (const [far, near] of [[FAR_GUNS - 50, true], [FAR_GUNS + 50, false]]) {
+    camera.position.set(o.x + far, o.top, o.z);
+    base.update(1, camera, 'high');
+    assert.ok(guns.every((g) => g.visible === near));
+    assert.equal(mesh.geometry.drawRange.count < all, near);
+  }
+  const { clear } = inOneGo(base.solids()), over = (at, up) => { const [x, z] = onPost(o, ...at); return clear(x, o.top + POST_FLOOR + up, z); };
+  for (const g of POST_GUNS) assert.ok(!over(g.at, g.up + 2), `through its ${g.id}`);
+  const posts = Object.fromEntries(OUTPOSTS.map(({ id }, i) => [id, { level: i + 1 }]));
+  assert.deepEqual(parkedIn({ ships: [], posts }).map((s) => [s.i, s.ship, s.level]), [[padOf('east', 0), 'interceptor', 1], [padOf('south', 0), 'interceptor', 2], [padOf('south', 1), 'gunship', 2]]);
+  assert.equal(parkedIn({ ships: [], posts: { west: { level: 4, broken: true } } }).length, 1);
 });
 
 test('the lamps of an outpost\'s strip run while its shield is to be had, stand still else, and are out where it is burnt or not there', () => {
@@ -203,6 +224,9 @@ test('the lamps of an outpost\'s strip run while its shield is to be had, stand 
   strips.show({ west: { level: 1 }, north: { level: 1, broken: true }, east: { level: 1 } });
   assert.ok(strips.points.visible);
   assert.deepEqual(now(null), [1, 0, 1, 0]);
+  strips.show({ west: { level: 1 }, north: { level: 2, broken: true }, east: { level: 1 } });
+  assert.deepEqual(now(null), [1, 1, 1, 0], 'its top level burnt, what is under it stands');
+  strips.show({ west: { level: 1 }, north: { level: 1, broken: true }, east: { level: 1 } });
   assert.deepEqual(now(fight), [2, 0, 1, 0]);
   lit.delete('west');
   assert.deepEqual(now(fight), [1, 0, 1, 0]);

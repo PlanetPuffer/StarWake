@@ -66,8 +66,14 @@ const GEAR = Object.freeze([
 export const drawnAs = (look, level) => ({ look: 7001 + 13 * look, loadout: GEAR[level - 1] });
 const gunOf = (level = 1) => ({ rate: WING_GUN.rate, damage: WING_GUN.damage * BASE_SHIP_FIRE * FIRE[level - 1] });
 const TEMPER = Object.freeze({ spot: 'above', roam: Infinity, repick: 0, linger: 0 });
-/** The look of the first of the outposts' ships, past any that is bought; its beat, a pair's own; and how high a pad stands over its outpost's ground. */
-const POST_LOOK = 900, POST_BEATS = 40, PAD_HIGH = 0.7;
+const POST_BEATS = 40, PAD_HIGH = 0.7; // the beat of the first of the outposts' ships, a pair's own for each outpost; and how high a pad stands over its outpost's ground
+/** The place in `stands` of the ship on pad `n` of the outpost on `side`, past any in the line of those bought; and that ship's own look. */
+export const padOf = (side, n) => 100 + 2 * OUTPOSTS.findIndex(({ id }) => id === side) + n, padLook = (i) => 800 + i;
+/** Pad `n` of outpost `o` (OUTPOSTS), and the way the nose of the ship on it points, off the hill. */
+export function padPlace(o, n) {
+  const [x, z] = onPost(o, ...POST_PADS[n].at), { out } = POST_PADS[n];
+  return { x, y: o.top + POST_FLOOR + PAD_HIGH, z, yaw: Math.atan2(Math.cos(o.yaw) * out, -Math.sin(o.yaw) * out) };
+}
 const BETWEEN = 1.2;            // s at least between two that set out
 const TURNS_IN = 60, OVER_IT = 34; // how near a ship coming home is to the places of HOME_LINE as it goes on from them
 const TURN = 3;                 // rad/s at most, on its way
@@ -162,15 +168,17 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
   }
  /** The outposts' ships, in the order they go up: `n`, the pad; `at` as for the base's own, 'stands', 'sent', 'up' or 'gone'. */
   const theirs = OUTPOSTS.flatMap((o, i) => POST_SHIPS[postLeft(base, o.id)].map(([ship, level], n) => ({ i, n, o, ship, level, at: 'stands', w: null, way: null, t: 0 })));
+  for (const { o, n } of theirs) stands[padOf(o.id, n)] = true;
   let line = null; // …those that wait for their turn, once the first dropship has set out
   /** What sets out from its pad: straight up, then along its outpost's strip and off the hill. */
   function rise(o) {
-    const { o: { id, x, z, top, yaw }, i, n } = o, [px, pz] = onPost(o.o, ...POST_PADS[n].at), { out } = POST_PADS[n], way = new Vector3(Math.cos(yaw) * out, 0, -Math.sin(yaw) * out), nose = Math.atan2(way.x, way.z);
-    const at = new Vector3(px, top + POST_FLOOR + PAD_HIGH, pz), { runs, up, high, away, out: far, over, speed } = RISES, key = (t, h, along, vy, v) => ({ t, p: way.clone().multiplyScalar(along).add(at).setY(at.y + h), v: way.clone().multiplyScalar(v).setY(vy), yaw: nose });
-    const { look, loadout } = drawnAs(POST_LOOK + 2 * i + n, o.level);
+    const { o: { id, x, z, top }, i, n } = o, place = padPlace(o.o, n), { yaw: nose } = place, way = new Vector3(Math.sin(nose), 0, Math.cos(nose));
+    const at = new Vector3(place.x, place.y, place.z), { runs, up, high, away, out: far, over, speed } = RISES, key = (t, h, along, vy, v) => ({ t, p: way.clone().multiplyScalar(along).add(at).setY(at.y + h), v: way.clone().multiplyScalar(v).setY(vy), yaw: nose });
+    const { look, loadout } = drawnAs(padLook(padOf(id, n)), o.level);
     o.w = enrol(ship({ ship: o.ship, look, loadout, callsign: '', temper: TEMPER, gun: gunOf(o.level), tough: BASE_SHIP_HULL * SHIPS[o.ship].hull * TOUGH[o.level - 1], ofBase: true }, at, way.clone().add(at), true), POST_BEATS + 2 * i + n);
     Object.assign(o.w, { pressShy: PRESS_SHY, taxi: o, keeps: { x, z, r: POST_KEEPS }, home: { x, z, beat: { out: POST_BEAT.out, high: POST_BEAT.high.map((h) => top + h) } } });
     Object.assign(o, { at: 'sent', t: 0, yaw: nose, flat: 0, ...LEVELLED, way: { keys: [key(0, 0, 0, 0, 0), key(runs, 0, 0, 0, 0), key(up, high, 0, 5, 0), key(away, over, far, 8, speed)], lifts: runs, down: up } });
+    stands[padOf(id, n)] = false;
     changed++;
     emit({ type: 'postLift', side: id, pos: at });
   }
@@ -182,6 +190,7 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
       if (o.w && !o.w.alive) Object.assign(o, { at: 'gone', w: null });
       if (o.at === 'stands' && o.n >= POST_SHIPS[postLeft(base, o.o.id, broken)].length) { // burnt on its pad, with its level
         o.at = 'gone';
+        stands[padOf(o.o.id, o.n)] = false;
         changed++;
       }
       if (o.w) up++;
@@ -261,11 +270,9 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
     ships,
     /** Whether ship `id` is, or was, one of them. */
     has: (id) => ids.has(id),
-    /** What stands at its berth now, by its place in the line; `changed` counts up whenever that does. */
+    /** What stands at its berth now, by its place in the line, or on its pad (padOf); `changed` counts up whenever that does. */
     stands,
     get changed() { return changed; },
-    /** Whether the ship of pad `n` stands there, at the outpost on `side`. */
-    onPad: (side, n) => theirs.some((o) => o.o.id === side && o.n === n && o.at === 'stands'),
     call(n) {
       const p = sim.player.flight.position, a = Math.atan2(p.z, p.x) + (rng.chance(0.5) ? COME.off : -COME.off), way = new Vector3(-Math.sin(a), 0, Math.cos(a));
       _in.set(0, COME.high, 0);
