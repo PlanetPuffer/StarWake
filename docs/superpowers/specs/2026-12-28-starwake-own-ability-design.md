@@ -81,6 +81,12 @@ Rulings:
   levels 1 to 5: x1.050, x1.062, x1.077, x1.093, x1.113, against the best side ability at each level of x1.053, x1.049,
   x1.045, x1.043, x1.041. Level 1 is within it; from level 2 it is over, by 7% at level 5, on purpose. The test holds each
   level above the one before and level 5 at no more than x1.115.
+- Levels 1, 3 and 5 flown (9 guns, sectors 4, 8 and 12, 6 seeds; what the enemies lose a second with it beside without,
+  mean over the guns): good hands x1.17, x0.99, x0.97; average x1.20, x1.11, x1.15; weak x1.42, x1.38, x1.49. **By hands a
+  level does not help more than the one before**, though the model says it does: for good hands the bought levels are
+  worse than level 1, and at 3 and 5 slightly worse than no ability. Each shell is worth a little more (x0.98, x1.02,
+  x1.21 of three seconds of the gun for good hands), but the guns are not heard for longer and it is used more often. Not
+  tuned: the owner's figures stand, and the question is theirs.
 - Won and not yet seen, `voyage.seen` is absent: the next opening of the hangar unveils it and sets it. A save from before
   this shows the lines its chapters have earned, and one that already has the ship sees the unveiling once.
 - Computer only.
