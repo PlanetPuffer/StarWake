@@ -21,7 +21,9 @@ export const AT_ONCE = [1, 2, 2, 2, 2];
 /** So much of what its great fires do burns the hull through the shield, up or not. */
 export const THROUGH = 0.2;
 /** Seconds it rests after an attack, by its stage; and before its first. */
-const RESTS = [0.8, 0.4, 0.4, 0.9, 0.9], FIRST = 2.5;
+const RESTS = [0.8, 0, 0, 0.9, 0.9], FIRST = 2.5;
+/** From stage 2 it takes sooner what it can begin from where it is, so that its next comes while its last still burns: one it would have to move so far for is half as dear. */
+const NEARER = 300;
 /** It gives up getting into place after this long, and takes another. */
 const PATIENCE = 9;
 /** Whoever is farther off than this is out of its reach. */
@@ -52,12 +54,12 @@ const SHORT = 22;
 export const ATTACKS = Object.freeze({
   /** One wall as wide as itself, open in one slice, which turns. */
   wall: {
-    likes: [1, 0.6], all: true, fire: 'wall', takes: 38, near: 720, far: 1050, tell: FIRE.wall.warns, does: 0.2,
+    likes: [1, 0.6], all: true, fire: 'wall', takes: 38, near: 680, far: 1000, tell: FIRE.wall.warns, does: 0.2,
     place(ship, act, q, hold) {
       const far = leadTo(ship, q, _to);
       hold.face.copy(_to);
       hold.tilts = 2.2;
-      if (far < this.near + 40) drawOff(ship, q, hold); else if (far > this.far - 100) hold.pace = 190;
+      if (far < this.near + 40) drawOff(ship, q, hold, this.near - far); else if (far > this.far - 100) hold.pace = 190;
       return far > this.near && far < this.far && forwardOf(ship.flight.quaternion, _fwd).angleTo(_to) < 0.2;
     },
     light(ship, act, q) {
@@ -95,7 +97,7 @@ export const ATTACKS = Object.freeze({
       if (_a.lengthSq() < 1e-3) _a.crossVectors(_to, Math.abs(_to.y) < 0.9 ? UP : Z);
       hold.face.copy(_a.normalize()).multiplyScalar(_a.dot(fwd) < 0 ? -1 : 1);
       hold.tilts = 1.6;
-      if (far > this.far) { hold.way.copy(_to); hold.pace = 170; hold.flies = true; } else if (far < this.near + 60) drawOff(ship, q, hold);
+      if (far > this.far) { hold.way.copy(_to); hold.pace = 170; hold.flies = true; } else if (far < this.near + 60) drawOff(ship, q, hold, this.near - far);
       return far > this.near && far < this.far && fwd.angleTo(hold.face) < 0.1;
     },
     light(ship, act, q) {
@@ -219,8 +221,9 @@ export const ATTACKS = Object.freeze({
   door: {
     likes: [0, 1.3], all: true, fire: 'face', takes: 38, near: 880, far: 1350, tell: FIRE.face.warns, does: Infinity, pace: 480, leads: 0.7,
     place(ship, act, q, hold) {
-      const right = faceOn(ship, q, hold, this, 1);
-      return right && _to.copy(q.position).sub(ship.flight.position).length() + _to.normalize().dot(q.velocity) * 4 > this.near; // (one who flies at it meets it so much sooner)
+      const comes = -_to.copy(q.position).sub(ship.flight.position).normalize().dot(q.velocity);
+      Object.assign(_off, { far: this.far, tell: this.tell }).near = Math.min(this.far - 150, this.near + 4 * Math.max(0, comes)); // (one who flies at it meets it so much sooner)
+      return faceOn(ship, q, hold, _off, 1);
     },
     /** How far off its hole goes by, `late` s on, one who flies `fast` at the most: as far into it for a slow ship as for a quick one. */
     aside: (late, fast) => 255 + 0.84 * fast * (late - 1.4),
@@ -268,7 +271,7 @@ export const ATTACKS = Object.freeze({
       _a.multiplyScalar(1.1).add(q.velocity);
       const pace = _a.length();
       hold.way.copy(_a).divideScalar(pace || 1);
-      flown(hold, Math.min(300, pace), 260, 4, 1.2, 0, 0.6);
+      flown(hold, Math.min(420, pace), 420, 4, 1.8, 0, 1);
       return left < 30 && fwd.angleTo(act.way) < 0.1;
     },
     /** How far round it they are to be as its sign begins, for river `w` to come to them when it should. */
@@ -294,7 +297,7 @@ export const ATTACKS = Object.freeze({
   },
   /** A floor of its Hegemony ship's bursts and a ceiling of them, and the slot between, which closes and tilts. */
   slot: {
-    likes: [0, 1.1, 0.8], fire: 'slot', takes: 12, again: 0.5, near: 560, far: 980, tell: FIRE.slot.warns, does: FIRE.slot.lays, aside: 110,
+    likes: [0, 1.1, 0.8], fire: 'slot', takes: 12, again: 0.5, near: 500, far: 950, tell: FIRE.slot.warns, does: FIRE.slot.lays, aside: 110,
     needs: (ship) => armed(ship, HULLS[0]), // the Hegemony ship's
     place(ship, act, q, hold) { return faceOn(ship, q, hold, this, LEADS); },
     light(ship, act, q) {
@@ -329,7 +332,7 @@ function leadTo(ship, q, out) {
   return far;
 }
 
-const _mid = [0, 0];
+const _mid = [0, 0], _off = { near: 0, far: 0, tell: 0 };
 const ease01 = (t) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u); };
 /** Whether its warship on arc `i` has any of her great guns. */
 function armed(ship, i) {
@@ -368,14 +371,14 @@ function behindToo({ ai, flight }, who) {
 }
 
 /** The attack it takes next: each as dear as it is to its stage, and the dearer the longer it has not come; never the last again while there is another. */
-function choose(ship) {
-  const { ai } = ship;
+function choose(ship, sim) {
+  const { ai } = ship, off = sim.player.flight.position.distanceTo(ship.flight.position);
   if (ai.next) return ai.next;
   let best = null, most = 0;
   for (const what in ATTACKS) {
-    const likes = ATTACKS[what].likes[ai.at - 1] ?? 0;
+    const { near, far, likes: all } = ATTACKS[what], likes = all[ai.at - 1] ?? 0, moves = ai.at > 1 ? Math.max(0, near - off, off - far) : 0;
     if (likes === 0 || what === ai.last || (ATTACKS[what].needs && !ATTACKS[what].needs(ship))) continue;
-    const score = likes * Math.max(0.1, Math.min(4, ai.count - (ai.used[what] ?? -3))) * (0.6 + 0.8 * ai.draws.next());
+    const score = likes * Math.max(0.1, Math.min(4, ai.count - (ai.used[what] ?? -3))) * (0.6 + 0.8 * ai.draws.next()) / (1 + moves / NEARER);
     if (score > most) [best, most] = [what, score];
   }
   return best;
@@ -418,7 +421,7 @@ export function think(ship, sim, dt, helm) {
   if (!ai.act) {
     ai.rest -= dt;
     if (ai.rest > 0 || inAir(ai) >= AT_ONCE[ai.at - 1]) return;
-    ai.next = choose(ship);
+    ai.next = choose(ship, sim);
     if (!ai.next) return;
     const who = markOf(ship, sim, ai.next, helm, false);
     if (!who) return;
@@ -473,8 +476,8 @@ function markOf(ship, sim, what, helm, held) {
 
 /** The fires it lets go as their sign is over: they burn on where they are, and it may turn to its next. */
 const LOOSE = new Set(['wall', 'slot']);
-/** Whether it is changing, or an attack has its body: its small guns hold their fire. */
-export const attacking = ({ ai }) => ai.change !== null || (ai.act !== null && ai.act.mode !== 'set');
+/** Whether an attack has its body. */
+export const attacking = ({ ai }) => ai.act !== null && ai.act.mode !== 'set';
 /** Whether `o` goes through `host`, the Gate or a part of it, now: caught by its door, they are thrown out behind it, never carried on before it. */
 export const throughIt = (host, o) => ((host.mount?.host ?? host).ai?.through?.size > 0 && (host.mount?.host ?? host).ai.through.has(o.id));
 /** Whether `host` is the Gate or a part of it, whose hull only shoves: its ring rolls all the while, and its rim comes round faster than anyone could see. */

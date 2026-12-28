@@ -14,24 +14,36 @@ export function lightFire({ ai, flight }, kind, t = 0, more = null) {
 /** `turn` brought round, least of all, till its fire goes along `dir`. */
 export const aim = (turn, dir) => turn.premultiply(_q.setFromUnitVectors(forwardOf(turn, _fwd), dir));
 
-/** It makes room between it and `q`, quickly, its face to them still: on by them the way it goes, and never out over the sector's edge. */
-export function drawOff(ship, q, hold) {
+/** How quickly it gets into place, by its stage: how fast it goes at the most, and what it gains or loses of that a second. */
+const HASTE = [[330, 220], [450, 420], [520, 520], [520, 520], [520, 520]];
+/** …from stage 2 slowing in time to stand there, `left` to go from one who comes after it at `after`. */
+const paceFor = (stage, left, after) => { const [most, quick] = HASTE[stage - 1]; return stage === 1 ? most : Math.min(most, Math.max(0, after) + Math.sqrt(2 * quick * Math.max(20, left))); };
+
+/** It makes room between it and `q`, `short` more at the least, quickly, its face to them still: on by them the way it goes, and never out over the sector's edge. */
+export function drawOff(ship, q, hold, short) {
   const f = ship.flight, out = f.position.length() / ship.ai.room;
-  hold.way.copy(f.position).sub(q.position).normalize().addScaledVector(_b.copy(f.velocity).normalize(), 0.5);
+  hold.way.copy(f.position).sub(q.position).normalize();
+  const after = hold.way.dot(q.velocity);
+  hold.way.addScaledVector(_b.copy(f.velocity).normalize(), 0.5);
   if (out > 0.6) hold.way.addScaledVector(_b.copy(f.position).normalize(), -Math.max(0, hold.way.dot(_b)) - 2 * (out - 0.6));
   if (hold.way.lengthSq() < 0.05) hold.way.crossVectors(f.position, UP);
   hold.way.normalize();
   hold.flies = true;
-  hold.pace = 330;
-  hold.quick = 220;
+  hold.pace = paceFor(ship.ai.at, short + 60, after);
+  hold.quick = HASTE[ship.ai.at - 1][1];
   hold.turn = 1.6;
+}
+/** It comes on at `pace`, from stage 2 at once. */
+export function comeOn(ship, hold, pace) {
+  hold.pace = pace;
+  if (ship.ai.at > 1) hold.quick = HASTE[ship.ai.at - 1][1];
 }
 /** Its face brought round to where `q` will be, `leads` of its way ahead, from as far off as `row` asks: true once it stands right. */
 export function faceOn(ship, q, hold, { near, far: most, tell }, leads) {
   const f = ship.flight, far = q.position.distanceTo(f.position);
   hold.face.copy(q.position).addScaledVector(q.velocity, leads * (tell + 1)).sub(f.position).normalize();
   hold.tilts = 2.2;
-  if (far < near + 40) drawOff(ship, q, hold); else if (far > most - 100) hold.pace = 220;
+  if (far < near + 40) drawOff(ship, q, hold, near - far); else if (far > most - 100) comeOn(ship, hold, 220);
   return far > near && far < most && forwardOf(f.quaternion, _fwd).angleTo(hold.face) < 0.2;
 }
 /** Fire `f` and its face held on the place `act` is aimed at, however it goes itself, while its sign shows. */

@@ -107,7 +107,7 @@ export const UNFOLDED = Object.freeze({
       _to.divideScalar(far);
       edgeTo(_to, fwd, hold.face);
       hold.tilts = 1.6;
-      if (far < this.near + 40) drawOff(ship, q, hold); else if (far > this.far - 60) { hold.way.copy(_to); hold.pace = 220; hold.flies = true; }
+      if (far < this.near + 40) drawOff(ship, q, hold, this.near - far); else if (far > this.far - 60) { hold.way.copy(_to); hold.pace = 220; hold.flies = true; }
       return far > this.near && far < this.far && fwd.angleTo(hold.face) < 0.12 && ship.ai.body.unfold < this.folds + 0.02;
     },
     /** One for each horn it has: at them, then at a squadmate beside them if there is one, then at them. */
