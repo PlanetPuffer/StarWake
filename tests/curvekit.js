@@ -615,7 +615,12 @@ const ORDNANCE_ROLES = new Set(['frigate', 'minelayer', 'courier']);
  * - Shed: while its husk is out (its `duration`), the field's quarry roles' fire on you (the waves' `quarryPerSlot`,
  *   what a decoy draws: ai.js sideQuarry) falls by HUSK_DRAWS (those within its reach). What it sheds and the drains
  *   it keeps off are not modelled: nothing latches onto a Bloom pilot today, and the curve has no drains.
+ * The Starwake's own (docs/superpowers/specs/2026-12-28-starwake-own-ability-design.md):
+ * - Starfall: for its run the gun's fire goes into its shell, and then lands at FALL_LANDS of the rate the gun's own
+ *   does, times its `harm`.
  */
+/** How much more of a Starfall's shell lands than of the gun's own fire: measured with scripted hands (tests/tools/starfall.mjs). */
+export const FALL_LANDS = 1.5;
 export const PIERCE_FINDS = 0.3;
 export const STRIKE_CATCHES = 0.5;
 export const ARC_CATCHES = 0.75;
@@ -854,6 +859,7 @@ export function abilityEffect(a, kind, kinds, { size, dealt, shots, ordnance, qu
   else if (a.id === 'phaseblink') out.taken = 1 - duty;
   else if (a.id === 'tractorclamp') out.taken = 1 - duty / size;
   else if (a.id === 'beamsurge') out.gun = kind === 'energy' ? 1 + duty * st.pierce * PIERCE_FINDS : 1;
+  else if (a.id === 'starfall') out.gun = 1 + duty * (st.harm * FALL_LANDS - 1);
   else if (a.id === 'mortarstrike') out.strike = (st.shells * st.damage * STRIKE_CATCHES * kinds[kindOf(a.id)]) / cycle;
   else if (a.id === 'arcburst') out.strike = (st.damage * ARC_CATCHES * kinds[kindOf(a.id)]) / cycle;
   else if (a.id === 'aegisbubble') out.taken = 1 - Math.min(st.own, dealt * st.duration) / (dealt * cycle);

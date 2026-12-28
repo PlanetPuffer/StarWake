@@ -241,6 +241,17 @@ export const POWER_SOUNDS = Object.freeze({
   refract: power(0.25, (k, t, out) => {
     k.tone('sine', 1320, 1980, t, 0.16, 0.08, out, { slide: 0.06 });
     k.tone('sine', 1980, 2640, t + 0.03, 0.16, 0.05, out, { slide: 0.06 }); }),
+  // the Starwake's own: its wake's fifth, breathed
+  /** Starfall: a breath drawn in, and held. */
+  starfall: power(1.5, (k, t, out) => {
+    k.burst(t, 1.3, 0.16, 'bandpass', 260, 3400, out, { a: 0.95, q: 1 });
+    for (const [f, g, p] of [[147, 220, 0.09], [220, 330, 0.06], [440, 660, 0.025]]) k.tone('sine', f, g, t, 1.45, p, out, { a: 0.9, slide: 1.1 }); }),
+  /** Let go: the breath out, all of it at once, and what it carries. */
+  starfallGo: power(1.1, (k, t, out) => {
+    k.tone('thump', 130, 34, t, 0.5, 0.44, out);
+    k.burst(t, 0.9, 0.24, 'bandpass', 4600, 240, out, { q: 0.8 });
+    for (const [f, g, p] of [[660, 220, 0.08], [440, 147, 0.07]]) k.tone('sine', f, g, t, 0.9, p, out, { a: 0.005, slide: 0.5 });
+    crackle(k, t + 0.02, 0.3, 14, 0.09, out, 4200); }),
   // the Compact's: clean, exact, a fifth in all of them
   arcburst: power(0.54, (k, t, out) => {
     k.tone('thump', 100, 34, t, 0.5, 0.42, out);

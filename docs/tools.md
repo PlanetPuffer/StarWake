@@ -31,6 +31,9 @@ whole. Each tool's own header says more.
 - `node tests/tools/primaries.mjs ['<overrides>'] ['<ids>'] [--squad]`: the new common primaries for each playable side
   (or a side gear primary, named, for its own side) at their rank, the worst of each band figure and where, their gain and the envelope check, in a minute or two, for
   tuning their numbers (see that file); `tests/curve.test.js` stays the authority.
+- `node tests/tools/starfall.mjs [--guns pulse,...] [--hands average] [--sectors 4,8,12] [--seeds 6] [--set '{"cooldown":35}']`: the
+  Starwake's own ability flown by scripted hands beside the same ship without it, gun by gun: how much of a falling shell
+  lands, what the enemies lose a second, the seconds to clear, for a change to its numbers (see that file).
 - `node tests/tools/sideships.mjs ['<overrides>'] [parity|bands|perks|ships|rank6|nightjar|sim]`: the side ships against the difficulty
   model in seconds, and (`sim [ordinary|squadron|boss|duel] [--ship shepherd|ironclad|grafter] [--hands good|average|weak] [--perks aab]`) a side ship beside its
   side's Wayfarer flown by scripted hands in waves, squadron sectors, bosses and duels, with the share of the damage that

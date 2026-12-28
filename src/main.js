@@ -36,6 +36,7 @@ import { WALKERS } from './gen/walkerplan.js';
 import { GAS } from './gen/terrain.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
+import { filling } from './sim/abilities.js';
 import { GIVEN_SHIP, SHIPS, armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
 import { CONSUMABLE_IDS, MAX_LEVEL, MIN_LEVEL } from './sim/arsenal.js';
 import { broodOf, togglePick } from './sim/brood.js';
@@ -778,6 +779,7 @@ function route(ev, cleared, arrivals) {
     case 'ability': // your side ability, its own sound as it starts
       if (ev.on) audio[ev.id]();
       break;
+    case 'starfall': audio.starfallGo(); break; // your shots let go, all at once
     case 'module':
       if (!ev.on) break;
       if (ev.id === 'repair') audio.repair();
@@ -832,7 +834,7 @@ function frame(dt, alpha, interval = null) {
     creakedAt = sim.time;
   }
   audio.setSnare(mode === 'playing' && p.alive && sim.snare && !sim.gate ? sim.snare.whole : 0);
-  audio.setCarbine(mode === 'playing' && p.alive && p.primary.id === 'beamcarbine' && p.primary.held ? p.primary.ramp : null, gunLevel('beamcarbine'));
+  audio.setCarbine(mode === 'playing' && p.alive && p.primary.id === 'beamcarbine' && p.primary.held && !filling(p) ? p.primary.ramp : null, gunLevel('beamcarbine'));
   if (sec?.phase === 'locking' && sec.lockTarget) audio.lockTick(sec.lockT / sec.stats.lockTime);
   const lock = p.alive && mode !== 'jump' ? enemyLock(sim) : null; // in the tunnel, what you left behind warns of nothing
   if (lock) audio.lockWarn(lock.progress);

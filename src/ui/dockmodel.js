@@ -5,6 +5,7 @@
 import { BASE_NAME } from '../sim/base.js';
 import { MODULE_ACTIONS, SECONDARY_ACTIONS, keyText } from '../input/bindings.js';
 import { loadoutRows } from './loadout.js';
+import { ABILITY_SEATS } from '../sim/loadout.js';
 import { ENCOUNTER_IDS } from '../sim/encounters.js';
 import { encounterFacts } from '../sim/encounterfacts.js';
 import { ENCOUNTER_PAGES, entrySide, pageOf } from '../sim/encounterpages.js';
@@ -259,7 +260,7 @@ export const SLOT_GROUPS = {
   secondary: { title: (slot) => `Slot ${slot + 1} · key ${keyText(SECONDARY_ACTIONS[slot])}`, emptyFrom: 1, taken: (slot) => `In slot ${slot + 1}` },
   shield: { title: () => 'Shield' },
   module: { title: (slot) => `Module ${slot + 1} · key ${keyName(slot)}`, emptyFrom: 0, taken: (slot) => `On key ${keyName(slot)}` },
-  ability: { title: () => `Side ability · key ${keyText('ability')}`, emptyFrom: 0 }, // one slot: nothing is ever "taken"
+  ability: { title: (seat) => `${ABILITY_SEATS[seat] === 'none' ? 'Ability' : 'Side ability'} · key ${keyText('ability')}`, emptyFrom: 0 }, // one slot: nothing is ever "taken"
 };
 
 /**

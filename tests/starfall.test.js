@@ -1,0 +1,179 @@
+// Starfall, the Starwake's own ability (docs/superpowers/specs/2026-12-28-starwake-own-ability-design.md): the main gun's
+// shots hang about the ship, then fall on the target together. In a quiet arena, with every main gun.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { ABILITY_IDS, LEVELLED_IDS, PRIMARY_IDS, abilitiesOf, ownAbility, statsFor } from '../src/sim/arsenal.js';
+import { armedLoadout, fitsShip, mergeLoadouts, ownedIds, refusalOf, shipStats, startingProgress } from '../src/sim/progress.js';
+import { mergeLoadout } from '../src/sim/loadout.js';
+import { forwardOf } from '../src/sim/flight.js';
+import { PLAYABLE_SIDES } from '../src/sim/sides.js';
+import { armedCost, pilot } from './curvekit.js';
+import { ownSector } from './sidebands.js';
+import { DT, arena, controls, dartAhead, placeAhead, run } from './simkit.js';
+
+const ST = statsFor('starfall', 1);
+const given = (side = null) => ({ ...startingProgress(0), side, ship: 'starwake', voyage: { heard: 20, done: 5, ship: true } });
+/** The Starwake in a quiet arena, `primary` in its mounts, Starfall on its key, flown for `side`. */
+const flown = (primary = 'pulse', side = null, extra = {}) => arena({ primary: { id: primary, level: 3 }, ...extra, abilities: { [side ?? 'none']: { id: 'starfall', level: 1 } } }, {}, 5, { ship: shipStats(given(side), 'starwake') });
+/** Ability pressed on the steps in `at`, else `extra` alone. */
+const press = (sim, at = [2], extra = {}) => (i) => controls(sim, { ...extra, ability: at.includes(i) });
+const shell = (sim) => sim.player.ability.shell;
+const flying = (sim) => { const out = []; sim.projectiles.forEachActive((b) => { if (b.owner === 'player') out.push(b); }); return out; };
+
+test('for its three seconds the gun fires by itself, and every shot hangs about the ship and hits nothing', () => {
+  const sim = flown(), e = dartAhead(sim, 60);
+  const events = run(sim, 2.5, (i) => { placeAhead(sim, e, 60); return press(sim)(i); });
+  assert.ok(shell(sim).count > 15, `${shell(sim).count} hang`);
+  assert.equal(flying(sim).length, 0);
+  assert.equal(e.dmg.hull, 1000);
+  assert.ok(events.filter((v) => v.type === 'shot').every((v) => v.hung));
+  const r = sim.player.radius;
+  for (let k = 0; k < shell(sim).count - 4; k++) {
+    const d = shell(sim).shots[k].off.length();
+    assert.ok(d > r + 3 && d < r + 16, `shot ${k} hangs ${d.toFixed(1)} out`);
+  }
+});
+
+for (const id of PRIMARY_IDS) test(`${id}: all of it falls at once on a target ahead, for about 1.3 times what the gun would have done`, () => {
+  const sim = flown(id), e = dartAhead(sim, 120);
+  e.dmg.hull = e.dmg.hullMax = 1e6;
+  const events = run(sim, 3 + 5 * DT, (i) => { placeAhead(sim, e, 120); return press(sim)(i); });
+  const fell = events.filter((v) => v.type === 'starfall');
+  assert.equal(fell.length, 1);
+  assert.equal(shell(sim).count, 0);
+  run(sim, 1.5, () => { placeAhead(sim, e, 120); return controls(sim); });
+  const did = 1e6 - e.dmg.hull;
+  // the same gun held on the same ship for three seconds, no ability
+  const plain = flown(id), foe = dartAhead(plain, 120);
+  foe.dmg.hull = foe.dmg.hullMax = 1e6;
+  run(plain, 3, () => { placeAhead(plain, foe, 120); return controls(plain, { fire: true }); });
+  run(plain, 2, () => { placeAhead(plain, foe, 120); return controls(plain); });
+  const worth = did / (1e6 - foe.dmg.hull);
+  assert.ok(worth > 1.05 && worth < 1.75, `${id}: ${worth.toFixed(2)} times three seconds of fire`);
+});
+
+test('a second press lets go at once, and the wait begins', () => {
+  const sim = flown();
+  const events = run(sim, 1.2, press(sim, [2, 60]));
+  assert.equal(events.filter((v) => v.type === 'starfall').length, 1);
+  assert.ok(flying(sim).length > 4);
+  assert.equal(sim.player.ability.active, 0);
+  assert.ok(sim.player.ability.cooldown > ST.cooldown - 1);
+});
+
+test('no more than its cap hang, and what more is fired is folded into those there', () => {
+  const sim = flown('needlegun', null, { primary: { id: 'needlegun', level: 5 } });
+  run(sim, 2.9, press(sim));
+  const s = shell(sim);
+  assert.equal(s.count, ST.most);
+  assert.ok(s.laid > ST.most, `${s.laid} laid`);
+  assert.ok(s.shots[0].damage > 1.9 * s.shots[ST.most - 1].damage);
+});
+
+test('with no target they go where the nose points; with the target dead, for the nearest foe before you', () => {
+  const sim = flown();
+  run(sim, 3 + 4 * DT, press(sim));
+  const nose = forwardOf(sim.player.flight.quaternion, new Vector3());
+  const shots = flying(sim);
+  assert.ok(shots.length > 10);
+  for (const b of shots) assert.ok(b.vel.clone().normalize().dot(nose) > 0.98);
+  const other = flown(), mark = dartAhead(other, 100), next = dartAhead(other, 140, 80);
+  const beside = () => placeAhead(other, next, 140, 80).flight.velocity.copy(other.player.flight.velocity); // flying as you are
+  run(other, 2.9, (i) => { placeAhead(other, mark, 100); beside(); return press(other)(i); });
+  mark.alive = false;
+  run(other, 0.8, () => { beside(); return controls(other); });
+  assert.ok(next.dmg.hull < 1000, 'the next one took them');
+});
+
+/** The share of a full shell that lands on a dart 260 ahead crossing at 70, breaking at `turn` radians a second. */
+function landed(turn) {
+  const sim = flown(), e = dartAhead(sim, 260), v = new Vector3(70, 0, 0), up = new Vector3(0, 1, 0), at = e.flight.position.clone();
+  e.dmg.hull = e.dmg.hullMax = 1e6;
+  let fell = false, held = 0;
+  run(sim, 5, (i) => {
+    if (fell) v.applyAxisAngle(up, turn * DT);
+    else at.copy(placeAhead(sim, e, 260).flight.position);
+    if (fell) at.addScaledVector(v, DT);
+    e.flight.position.copy(at);
+    e.flight.velocity.copy(v);
+    if (sim.player.ability.active > 0) held = shell(sim).count && [...shell(sim).shots].slice(0, shell(sim).count).reduce((n, s) => n + s.damage, 0);
+    else if (i > 10) fell = true;
+    return press(sim)(i);
+  });
+  return (1e6 - e.dmg.hull) / held;
+}
+test('a ship flying straight is hit by nearly all of it, one that breaks hard by little', () => {
+  const straight = landed(0), breaking = landed(2.5);
+  assert.ok(straight > 0.9, `straight ${straight.toFixed(2)}`);
+  assert.ok(breaking < 0.4, `breaking ${breaking.toFixed(2)}`);
+});
+
+test('the shots that hang are lost with the ship', () => {
+  const sim = flown();
+  sim.invincible = false;
+  run(sim, 2, press(sim));
+  assert.ok(shell(sim).count > 5);
+  sim.player.dmg.shield = 0;
+  sim.player.dmg.hull = 0.1;
+  const p = sim.player.flight.position;
+  sim.projectiles.spawn({ pos: p.clone().add(new Vector3(0, 12, 0)), vel: new Vector3(0, -600, 0), damage: 500, owner: 'enemy', life: 1, radius: 0.6 });
+  const events = run(sim, 0.3, () => controls(sim));
+  assert.equal(sim.player.alive, false);
+  assert.equal(shell(sim).count, 0);
+  assert.ok(!events.some((e) => e.type === 'starfall'));
+});
+
+test('a step with a full shell makes nothing new: its slots are those it was armed with', () => {
+  const sim = flown('scatter');
+  const was = [...shell(sim).shots];
+  run(sim, 5, press(sim));
+  assert.ok(shell(sim).shots.every((s, k) => s === was[k]));
+});
+
+test('it breaks a cloak as it starts', () => {
+  const sim = flown('pulse', null, { modules: [{ id: 'cloak', level: 1 }] });
+  run(sim, 0.5, (i) => controls(sim, { modules: [i === 2] }));
+  assert.equal(sim.player.cloaked, true);
+  run(sim, 0.2, press(sim));
+  assert.equal(sim.player.cloaked, false);
+});
+
+test('only the Starwake has it: no side lists it, no other ship can fit it, it is never sold or levelled', () => {
+  assert.equal(ownAbility('starwake'), 'starfall');
+  assert.equal(ownAbility('wayfarer'), null);
+  assert.ok(!ABILITY_IDS.includes('starfall') && !LEVELLED_IDS.includes('starfall'));
+  for (const side of PLAYABLE_SIDES) assert.ok(!abilitiesOf(side).includes('starfall'));
+  assert.ok(!fitsShip('wayfarer', 'starfall') && fitsShip('starwake', 'starfall'));
+  assert.equal(refusalOf(given(), { kind: 'unlock', id: 'starfall' }), 'unknown');
+  for (const side of [null, ...PLAYABLE_SIDES]) {
+    const p = given(side), seat = side ?? 'none', saved = mergeLoadout({ abilities: { [seat]: { id: 'starfall', level: 1 } } });
+    assert.ok(ownedIds(p, 'ability', 'starwake').includes('starfall'), side);
+    assert.ok(!ownedIds(p, 'ability', 'wayfarer').includes('starfall'), side);
+    assert.equal(armedLoadout(p, saved, 'starwake').abilities[seat].id, 'starfall');
+    assert.equal(armedLoadout(p, saved, 'wayfarer').abilities[seat], null);
+    assert.equal(armedLoadout({ ...p, voyage: { heard: 0, done: 0 } }, saved, 'starwake').abilities[seat], null, 'not won');
+  }
+});
+
+test('the ship arrives with it fitted, a pick of the side\'s own is kept beside it, side by side', () => {
+  const p = { ...given('compact'), items: { ...startingProgress(0).items, arcburst: 2 } };
+  const won = mergeLoadouts({ wayfarer: {} }, null, p).starwake;
+  for (const seat of [...PLAYABLE_SIDES, 'none']) assert.equal(won.abilities[seat].id, 'starfall', seat);
+  const kept = mergeLoadouts({ starwake: { ...won, abilities: { ...won.abilities, compact: { id: 'arcburst', level: 1 } } } }, null, p).starwake;
+  assert.deepEqual([kept.abilities.compact.id, kept.abilities.hegemony.id], ['arcburst', 'starfall']);
+  assert.deepEqual(armedLoadout(p, kept, 'starwake').abilities.compact, { id: 'arcburst', level: 2 });
+});
+
+/** What a maxed pilot flying for `side` gains in sector 12 from ability `id` at `level` (the harness's own measure: see curve.test.js abilityGain). */
+const gain = (side, id, level = 5) => {
+  const at = (fit) => armedCost(12, pilot(level, 1, side, 'pulse', fit), ownSector(false)).attrition;
+  return at({}) / at({ ability: id });
+};
+test('it is worth something, and no more than any side\'s best ability', (t) => {
+  for (const side of PLAYABLE_SIDES) {
+    const own = gain(side, 'starfall'), best = Math.max(...abilitiesOf(side).map((id) => gain(side, id)));
+    t.diagnostic(`${side}: starfall x${own.toFixed(3)}; ${abilitiesOf(side).map((id) => `${id} x${gain(side, id).toFixed(3)}`).join(', ')}`);
+    assert.ok(own > 1.01 && own <= best, `${side}: x${own.toFixed(3)} against x${best.toFixed(3)}`);
+  }
+});

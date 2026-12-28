@@ -16,7 +16,7 @@ test('six consumables, a kind of their own with no levels', () => {
     assert.equal(ITEMS[id].kind, 'consumable', id);
     assert.equal(ITEMS[id].l1, undefined, `${id} has levels`);
   }
-  assert.deepEqual(LEVELLED_IDS, Object.keys(ITEMS).filter((id) => !CONSUMABLE_IDS.includes(id)));
+  assert.deepEqual(LEVELLED_IDS, Object.keys(ITEMS).filter((id) => !CONSUMABLE_IDS.includes(id) && !ITEMS[id].ship)); // (a ship's own ability has none either)
   assert.deepEqual(statsFor('repairkit', 3), { heal: 0.4 });
   assert.deepEqual(statsFor('overcharge', 1), { damageMul: 2, duration: 8 });
   assert.deepEqual(statsFor('scanner', 5), { duration: 10 });

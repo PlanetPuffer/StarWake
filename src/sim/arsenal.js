@@ -354,6 +354,12 @@ export const ITEMS = {
     l1: { duration: 2.5, cooldown: 60, reach: 600 },
     l5: { duration: 3, cooldown: 55, reach: 800 },
   },
+  // The Starwake's own (starfall.js): the one ship that carries it has it from the start, at no price and no level.
+  starfall: {
+    kind: 'ability', ship: 'starwake', name: 'Starfall',
+    blurb: 'For three seconds the shots of your main gun stop and hang about you like stars. Then they all fall on your target at once. Press again to let go sooner.',
+    base: { duration: 3, cooldown: 40, harm: 1.3, most: 48 }, // harm: what each shot does, times its own; most: how many hang
+  },
   repairkit: {
     kind: 'consumable', name: 'Repair kit',
     blurb: 'Restores 40% of your maximum hull at once.',
@@ -400,8 +406,10 @@ export const SECONDARY_IDS = idsOf('secondary');
 export const SHIELD_IDS = idsOf('shield');
 export const MODULE_IDS = idsOf('module');
 export const CONSUMABLE_IDS = idsOf('consumable');
-/** The side abilities, in catalogue order: each side's ladder, rung by rung. */
-export const ABILITY_IDS = idsOf('ability');
+/** The side abilities, in catalogue order: each side's ladder, rung by rung. A ship's own (`ship`) is none of them. */
+export const ABILITY_IDS = idsOf('ability').filter((id) => !ITEMS[id].ship);
+/** Ship `ship`'s own ability, or null: it comes with the ship, whichever side it flies for. */
+export const ownAbility = (ship) => idsOf('ability').find((id) => ITEMS[id].ship === ship) ?? null;
 /** Side `side`'s abilities, in catalogue order (its ladder). */
 export const abilitiesOf = (side) => ABILITY_IDS.filter((id) => ITEMS[id].side === side);
 /** The side gear (see `side` above), in catalogue order: the side's items, not its abilities. */
@@ -410,8 +418,8 @@ export const SIDE_GEAR = Object.keys(ITEMS).filter((id) => ITEMS[id].side !== un
 export const gearOf = (side) => SIDE_GEAR.filter((id) => ITEMS[id].side === side);
 /** `ids` without the side gear: what anyone may carry, as the kits draw it. */
 export const commonIds = (ids) => ids.filter((id) => ITEMS[id].side === undefined);
-/** Every item owned at a level (all but the consumables), in catalogue order. */
-export const LEVELLED_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].kind !== 'consumable');
+/** Every item owned at a level (all but the consumables and a ship's own ability), in catalogue order. */
+export const LEVELLED_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].kind !== 'consumable' && !ITEMS[id].ship);
 
 const COUNTS = new Set(['charges', 'targets', 'perTarget', 'maxLive', 'pierce', 'pellets', 'count', 'shells', 'leaps', 'bounces', 'chain']);
 

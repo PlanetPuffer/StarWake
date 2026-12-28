@@ -6,8 +6,8 @@
 // never arm more than you own. A saved record may come from an older build or be garbage, so mergeProgress and
 // mergeLoadouts repair it field by field, as mergeLoadout does.
 import { mergeBrood, unboughtBrood } from './brood.js';
-import { ABILITY_IDS, CONSUMABLE_IDS, ITEMS, LEVELLED_IDS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS } from './arsenal.js';
-import { DEFAULT_LOADOUT, mergeLoadout } from './loadout.js';
+import { ABILITY_IDS, CONSUMABLE_IDS, ITEMS, LEVELLED_IDS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, ownAbility } from './arsenal.js';
+import { ABILITY_SEATS, DEFAULT_LOADOUT, mergeLoadout } from './loadout.js';
 import { mergeDefeats, mergeElites, mergeSideDefeats } from './encounters.js';
 import { PLAYABLE_SIDES, SIDES, SIDE_IDS, SIM_SIDES, standingRank } from './sides.js';
 import { rankPerks } from './ranks.js';
@@ -526,6 +526,9 @@ function mergeSideCounts(saved, sides) {
 /** The wars won for each navy from whatever was saved; a save from before they were counted has those its `history` still holds. */
 const mergeWarsWon = (saved, history) => mergeSideCounts(isRecord(saved) ? saved : Object.fromEntries(SIDE_IDS.map((side) => [side, history.filter((h) => h.won && h.side === side).length])), SIDE_IDS);
 
+/** Every seat's ability on a ship that has just come to you with one of its own (`id`): that one. */
+const withOwn = (id) => Object.fromEntries(ABILITY_SEATS.map((seat) => [seat, { id: ownAbility(id), level: MIN_LEVEL }]));
+
 /**
  * A loadout per owned ship (`{ [shipId]: loadout }`, in catalogue order) from whatever was saved, each through
  * mergeLoadout. A ship with a saved entry keeps it, and one with none (newly bought) starts on the default. A save
@@ -537,7 +540,9 @@ export function mergeLoadouts(savedLoadouts, legacyLoadout, progress) {
   const loadouts = {};
   for (const id of FLOWN_IDS) {
     if (!ownsShip(progress, id)) continue;
-    loadouts[id] = withoutBarred(mergeLoadout(saved ? (Object.hasOwn(saved, id) ? saved[id] : null) : legacyLoadout), id);
+    const had = saved ? (Object.hasOwn(saved, id) ? saved[id] : null) : legacyLoadout;
+    loadouts[id] = withoutBarred(mergeLoadout(had), id);
+    if (ownAbility(id) && !(saved && had)) loadouts[id].abilities = withOwn(id); // it arrives with its own fitted
   }
   return loadouts;
 }
@@ -663,12 +668,13 @@ export function chooseShip(progress, id) {
 
 /** Whether item `id` can be armed: owned, and not side gear of a side other than the one you fly for (none included). */
 export function usable(progress, id) {
+  if (ITEMS[id]?.ship) return ownsShip(progress, ITEMS[id].ship);
   const side = ITEMS[id]?.side;
   return progress.items[id] !== undefined && (side === undefined || side === progress.side);
 }
 
-/** Whether item `id` fits ship `ship`: every item does but those it bars (the Nightjar's cloak is its own). */
-export const fitsShip = (ship, id) => !SHIPS[ship].barred?.includes(id);
+/** Whether item `id` fits ship `ship`: every item does but those it bars (the Nightjar's cloak is its own), and another ship's own ability. */
+export const fitsShip = (ship, id) => !SHIPS[ship].barred?.includes(id) && (ITEMS[id]?.ship ?? ship) === ship;
 
 /** `loadout` with every module slot emptied that holds one `ship` bars (see fitsShip). */
 const withoutBarred = (loadout, ship) => ({ ...loadout, modules: loadout.modules.map((m) => (m && !fitsShip(ship, m.id) ? null : m)) });
@@ -678,7 +684,8 @@ const withoutBarred = (loadout, ship) => ({ ...loadout, modules: loadout.modules
  * unless named; see usable and fitsShip), in catalogue order; none of any other kind.
  */
 export function ownedIds(progress, kind, ship = progress.ship) {
-  return (IDS_BY_KIND[kind] ?? []).filter((id) => usable(progress, id) && fitsShip(ship, id));
+  const own = kind === 'ability' ? ownAbility(ship) : null; // a ship's own, first
+  return [...(own ? [own] : []), ...(IDS_BY_KIND[kind] ?? [])].filter((id) => usable(progress, id) && fitsShip(ship, id));
 }
 
 /**
@@ -691,7 +698,7 @@ export function ownedIds(progress, kind, ship = progress.ship) {
  */
 export function armedLoadout(progress, loadout, ship = progress.ship) {
   const l = mergeLoadout(loadout);
-  const own = (entry, start) => (entry && !usable(progress, entry.id) ? start : entry);
+  const own = (entry, start) => (entry && !(usable(progress, entry.id) && (!ITEMS[entry.id].ship || fitsShip(ship, entry.id))) ? start : entry);
   const d = DEFAULT_LOADOUT;
   const slots = shipRecord(progress, ship);
   const merged = withoutBarred(mergeLoadout({
@@ -704,7 +711,7 @@ export function armedLoadout(progress, loadout, ship = progress.ship) {
     consumables: l.consumables,
     abilities: Object.fromEntries(Object.entries(l.abilities).map(([side, a]) => [side, own(a, null)])),
   }), ship);
-  const level = (entry) => (entry ? { id: entry.id, level: progress.items[entry.id] } : null);
+  const level = (entry) => (entry ? { id: entry.id, level: progress.items[entry.id] ?? MIN_LEVEL } : null); // (a ship's own ability has none)
   return {
     ...merged,
     primary: level(merged.primary),

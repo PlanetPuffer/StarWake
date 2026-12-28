@@ -117,11 +117,12 @@ import { CRYSTALS, RAM, boosting, breakOff as breakOffPrism, charging, ofPrism, 
 import { CLING, LOB_PUFF, createCloud } from './cloud.js';
 import { createFlares } from './flares.js';
 import { createSecondary, lanceDamage, overcharge, resetSecondary, secondaryStats, spendCharge, stepSecondary } from './weapons.js';
-import { DEFAULT_LOADOUT } from './loadout.js';
+import { DEFAULT_LOADOUT, seatOf } from './loadout.js';
+import { FALL_TURN, MOTES, emptyShell, layShot, stepShell } from './starfall.js';
 import { GOLDEN, SPRAY_BURN_KIND, createPrimary, primaryShot, scatterPattern, stepPrimary } from './guns.js';
 import { createModule, endModule, moduleStats, relayCooldowns, shieldFor, stepModule } from './modules.js';
 import {
-  ATTACKS, CALLS, FIGHTERS, STRIKE_FALL, STRIKE_HEIGHT, clampRefusal, createAbility, drainProof, freshMove, holdRefusal, inGout, movingOf, phased, reelIn,
+  ATTACKS, CALLS, FIGHTERS, STRIKE_FALL, STRIKE_HEIGHT, clampRefusal, createAbility, drainProof, filling, freshMove, holdRefusal, inGout, movingOf, phased, reelIn,
   regrowInto, regrowRefusal, riderRefusal, running, shellLeaves, shoalSpots, siegeBoost, soakBubble, strikePattern, surgePierce, takenMul, wallCrossing, wreckFor,
 } from './abilities.js';
 import { addOne, carryRefusal, cleanPick, copyCarry, nextPick, spendOne } from './consumables.js';
@@ -243,7 +244,7 @@ export const EVENT_TYPES = [
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'trailMend', 'trailShake', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply', 'sporeBurst', 'brood',
   'pulledBack', 'sheltered', 'foundryIdle', 'plateOff', 'veiled', 'falseOrder', 'orderAway', 'orderRefunded', 'enemyAnswers', 'rivalHeals', 'podAboard', 'podFetched', 'shuttleLost',
-  'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock',
+  'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock', 'starfall',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
   'klaxon', 'doorsJammed', 'frameBlow', 'rocketLane', 'storm', 'organ', 'worksGuard', 'ray', 'ghost', 'greatgate', 'glint', 'lockWarn', 'empWind', 'kitModule', 'eliteArrive', 'aceArrive', 'pilotArrive', 'pilotDown', 'pilotPulls', 'pilotOut', 'flightBreaks', 'oath',
   'snipe', 'bossWarning', 'bossArrive', 'swarm', 'capitalIn', 'capitalArrived', 'groupAway', 'reservesOut', 'extraWave', 'finisherOpen', 'shellTorn', 'shellFlash', 'relight', 'shellAway', 'shellStrike', 'capitalFinished', 'capitalJumpOut', 'capitalCrippled', 'capitalRaid', 'decoysOut', 'flaresOut', 'dronesMended', 'salvaged', 'fighterRetreat', 'fighterDocked', 'fightersLost', 'alarm', 'bayFlare', 'sectionShield', 'sectionDark', 'repairDone', 'repairLost', 'repairStopped', 'rootExposed', 'rootBurned', 'sacRegrown', 'battleOpen', 'battleOver', 'fleetOut', 'broadside', 'broadsideHit', 'coreExposed', 'capitalDown', 'capitalBlast', 'capitalBreak', 'lampBurn', 'cruiserCharge', 'shotSpoiled', 'cruiserDown', 'cruiserOut', 'sectionGone', 'landing', 'landed', 'launch', 'bayClear', 'bayRefused', 'refit', 'bossPhase', 'bossSeal', 'bossUnseal', 'lastStand', 'bossShatter', 'lockingUp', 'bossFuse', 'maelstrom', 'debrisFling', 'debrisStrike', 'debrisBreak', 'hulkCrush', 'scramble', 'beamCharge', 'gunsLaid', 'birth', 'clutch', 'acidVolley', 'acidMark', 'acidJets', 'sacTell', 'sacBurst', 'prismLance', 'facets', 'crystals', 'boost', 'ramTell', 'covering',
@@ -432,6 +433,7 @@ export const ACE_NAMES = Object.freeze(['VEX', 'SABLE', 'KORRIN', 'MARROW', 'ASH
 export const rockHp = (radius) => ROCK_TOUGHNESS * radius ** 1.5;
 
 const MAX_PROJECTILES = 400;
+const FALL_AHEAD = 0.5; // a Starfall with no target of yours looks for one within 60 degrees of your nose
 const EXTRA_ASTEROIDS = 200; // the rock list holds at most this many more than the field starts with
 const BARE_SPIN = 0.1;       // rad/s: a bare field's rocks tumble this fast (a derelict's own tumble is 0.04–0.2)
 const BOLT_RADIUS = 0.6;
@@ -704,6 +706,7 @@ const _entry = { t: 0, cap: null }; // capitalEntry's answer
 const _homeUp = new Vector3();
 const _rel = new Vector3();
 const _gunLead = new Vector3();
+const _off = new Vector3(); // where a Starfall's shot leaves the ship
 const _fwd = new Vector3();
 const _from = new Vector3();
 const _to = new Vector3();
@@ -2980,7 +2983,7 @@ export function createSim({
     player.selected = Math.max(0, player.secondaries.findIndex((w) => w.slot === slot));
     const { moduleSlots, modules } = sim.loadout;
     player.modules = modules.slice(0, moduleSlots).flatMap((m, slot) => (m ? [createModule(m.id, m.level, slot, moduleStats(m.id, m.level, ship))] : []));
-    const ability = sim.loadout.abilities?.[ship.side] ?? null; // only the flown side's (see progress.js armedLoadout)
+    const ability = sim.loadout.abilities?.[seatOf(ship.side)] ?? null; // only the flown side's (see progress.js armedLoadout)
     player.ability = ability ? createAbility(ability.id, ability.level) : null;
     player.cloaked = false;
     player.dark = ship.cloak && createDark(ship.cloak);
@@ -3588,11 +3591,12 @@ export function createSim({
 
   /**
    * A running ability's effect is over (its time is up, or it was ended): a clamp lets go, an aegis bubble's ships lose
-   * what is left of it, a call's fighters warp out, a siege lock lets the ship move, and what a Bloom ability brought
-   * goes (see dismiss).
+   * what is left of it, a call's fighters warp out, a siege lock lets the ship move, shots a Starfall still holds are
+   * lost, and what a Bloom ability brought goes (see dismiss).
    */
   function letGo(a) {
     a.held = null;
+    if (a.shell) emptyShell(a.shell);
     for (const s of a.warded ?? []) s.aegis = 0;
     a.warded = null;
     a.struck = null;
@@ -3644,6 +3648,7 @@ export function createSim({
     const t = player.target && targetable(player.target) ? player.target : null;
     const refusal = abilityRefusal(a, t);
     const was = a.active > 0;
+    if (was && a.shell) stepStarfall(a, player.alive && controls.ability === true && !a.wasHeld, dt);
     const r = stepModule(a, player.alive && controls.ability === true, dt, refusal === null);
     if (r === 'refused') emit({ type: 'abilityRefused', id: a.id, reason: refusal });
     if (r === 'start') {
@@ -3663,10 +3668,64 @@ export function createSim({
       else if (a.id === 'acidspit') spitAcid(a.stats);
       else if (a.id === 'shed') shedSkin(a.stats);
     }
-    if (r === 'end') letGo(a);
+    if (r === 'end') {
+      if (a.shell) starfall(a.shell);
+      letGo(a);
+    }
     else if (was && a.active > 0 && a.id === 'tractorclamp' && !a.held?.alive) endAbility(); // its ship is gone
     else if (was && a.active > 0 && a.brought && !a.brought.some((s) => s.alive)) endAbility(); // all it brought is down (a rider shot off, its ship freed)
     if (a.strike) stepStrike(a, dt);
+  }
+
+  /**
+   * A running Starfall this step (see starfall.js): its shots hang about you, their points turned to your target, or
+   * down your nose with none. Another press (`again`) lets them fall now: the run ends with this step.
+   */
+  function stepStarfall(a, again, dt) {
+    if (!player.alive) return;
+    stepShell(a.shell, player, dt);
+    const t = fallTarget(a.shell);
+    if (t) a.shell.at.copy(t.flight.position);
+    else forwardOf(player.flight.quaternion, a.shell.at).multiplyScalar(CONVERGE_RANGE).add(player.flight.position);
+    if (again) a.active = Math.min(a.active, dt / 2);
+  }
+
+  /** What a Starfall's shots go for: your target, or with none the nearest foe before you that they reach; null for none. */
+  function fallTarget(shell) {
+    if (player.target && targetable(player.target)) return player.target;
+    if (stormy(player.flight.position)) return null; // nothing is seen out of a storm
+    const f = player.flight, first = shell.shots[0];
+    let best = null, bestD = shell.count > 0 ? first.speed * first.life : 0;
+    forwardOf(f.quaternion, _n);
+    for (const e of sim.enemies) {
+      if (!foe(e) || !targetable(e)) continue;
+      const d = _v.copy(e.flight.position).sub(f.position).length();
+      if (d >= bestD || _v.dot(_n) <= d * FALL_AHEAD) continue;
+      best = e;
+      bestD = d;
+    }
+    return best;
+  }
+
+  /** The shots in `shell` all fall at once: each at where the target will be as it gets there, bending a little after it, or with none along your nose. */
+  function starfall(shell) {
+    if (!player.alive || shell.count === 0) return;
+    const f = player.flight, t = fallTarget(shell);
+    rightOf(f.quaternion, _right);
+    upOf(f.quaternion, _up);
+    for (let k = 0; k < shell.count; k++) {
+      const s = shell.shots[k];
+      _v.copy(f.position).add(s.off);
+      if (!(t && leadPlayer(_v, t.flight, s, _n))) _n.copy(shell.at);
+      _w.copy(_n).sub(_v).normalize().addScaledVector(_right, Math.tan(s.x)).addScaledVector(_up, Math.tan(s.y)).normalize().multiplyScalar(s.speed).add(f.velocity);
+      sim.projectiles.spawn({
+        pos: _v, vel: _w, damage: s.damage, owner: 'player', life: s.life, radius: BOLT_RADIUS, kind: s.kind, pierce: s.pierce, damageKind: s.damageKind,
+        target: t, turn: s.turn || (s.wide ? 0 : FALL_TURN), seek: s.turn > 0 ? s.seek : Math.PI / 2, falls: s.turn === 0, star: true, // (a pellet keeps its cone)
+        leaps: s.leaps, leap: s.leap, falloff: s.falloff, bounces: s.bounces, bounce: s.bounce, taper: s.taper, muzzle: s.speed,
+      });
+    }
+    emit({ type: 'starfall', count: shell.count, pos: f.position.clone() });
+    attacked();
   }
 
   // The Bloom's abilities (the creature expansion, §5; PR 4b). Each brings ships of the Bloom's into the enemies,
@@ -9760,26 +9819,46 @@ export function createSim({
     });
   }
 
+  /** Where each pellet of your next pull lies in its cone, the pattern turned on for the one after. */
+  function scattered(shot) {
+    shot.pattern(shot.pellets, shot.cone, player.scatterTurn, _pattern);
+    player.scatterTurn = (player.scatterTurn + GOLDEN) % (Math.PI * 2);
+    return _pattern;
+  }
+
   /** One pull of the primary's trigger: a bolt or slug, or the scatter gun's pellets around the aimed line. */
   function firePrimary(shot) {
     const f = player.flight;
     if (player.primary.id === 'beamcarbine') gunCentre(player, _v); // one beam, from the middle
     else nextMuzzle(player, _v);
     aimPlayerBolt(_v, _n, shot);
+    if (filling(player)) return hangPrimary(shot);
     let fired = false;
     if (shot.pellets === 1) fired = spawnPlayerBolt(_v, _n, shot);
     else {
       rightOf(f.quaternion, _right);
       upOf(f.quaternion, _up);
-      shot.pattern(shot.pellets, shot.cone, player.scatterTurn, _pattern);
-      player.scatterTurn = (player.scatterTurn + GOLDEN) % (Math.PI * 2);
-      for (const p of _pattern) {
+      for (const p of scattered(shot)) {
         _dir.copy(_n).addScaledVector(_right, Math.tan(p.x)).addScaledVector(_up, Math.tan(p.y)).normalize();
         if (spawnPlayerBolt(_v, _dir, shot)) fired = true;
       }
     }
     if (!fired) return;
     emit({ type: 'shot', owner: 'player', id: player.id, weapon: player.primary.id, pos: _v.clone(), dir: _n.clone() });
+    attacked();
+  }
+
+  /**
+   * A pull of the trigger while a Starfall fills its shell, from the muzzle in _v along _n: its shot, or each of its
+   * pellets, hangs there; a gun that throws none lays one mote with all the pull would have done, its burn too.
+   */
+  function hangPrimary(shot) {
+    const { shell, stats } = player.ability, mote = MOTES[player.primary.id] ?? null;
+    _off.copy(_v).sub(player.flight.position);
+    if (mote) layShot(shell, _off, shot, (shot.damage * shot.pellets + shot.burn * shot.period) * stats.harm, mote);
+    else if (shot.pellets === 1) layShot(shell, _off, shot, shot.damage * stats.harm);
+    else for (const p of scattered(shot)) layShot(shell, _off, shot, shot.damage * stats.harm, null, p);
+    emit({ type: 'shot', owner: 'player', id: player.id, weapon: player.primary.id, hung: true, pos: _v.clone(), dir: _n.clone() });
     attacked();
   }
 
@@ -10227,7 +10306,7 @@ export function createSim({
       const kept = loadout.modules.slice(0, loadout.moduleSlots)[m.slot]?.id === m.id;
       if (!kept && endModule(m)) announce(m, false);
     }
-    if (ability?.active > 0 && loadout.abilities?.[ship.side]?.id !== ability.id) endAbility();
+    if (ability?.active > 0 && loadout.abilities?.[seatOf(ship.side)]?.id !== ability.id) endAbility();
     armAboard(ship, loadout, consumables, dmg.hull);
     player.dmg.shield = Math.min(player.dmg.shield, dmg.shield);
     player.dmg.mendWait = dmg.mendWait;
@@ -12636,11 +12715,12 @@ export function createSim({
 
     stepVeils(dt);
     stepConsumables(controls, dt); // before the guns, so an overcharge used now drives this step's shot
-    stepPrimary(player.primary, player.alive && controls.fire, dt); // a ramped gun's spin or warmth, before its shot
+    const firing = player.alive && (controls.fire || filling(player)); // a Starfall's gun fires by itself
+    stepPrimary(player.primary, firing, dt); // a ramped gun's spin or warmth, before its shot
     const shot = primaryShot(player.primary, tuning, primaryBoost(), ship);
     shot.pierce += surgePierce(player.ability, shot.damageKind); // a beam surge's energy shots go on through
     aimAtTarget(controls.aimDir, shot);
-    if (trigger(player, player.alive && controls.fire, shot.period, dt)) {
+    if (trigger(player, firing, shot.period, dt)) {
       if (riderOnYou() && misfireRng.chance(RIDER_MISFIRE)) emit({ type: 'misfire', id: player.id }); // the rider jams the shot
       else firePrimary(shot);
     }
