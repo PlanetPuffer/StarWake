@@ -1,9 +1,9 @@
-// The forest world as a debug planet (gen/woods.js, gen/relicsforest.js, render/forest/, planetlife/timber.js): that no run has one, where its trees
+// The forest world (gen/woods.js, gen/relicsforest.js, render/forest/, planetlife/timber.js): which runs have one, where its trees
 // stand and where they never do, that none is ever seen to appear, and that what lives and works there has its ground.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { nextBiome, planSector } from '../src/gen/scene.js';
+import { FOREST_FROM, nextBiome, planSector } from '../src/gen/scene.js';
 import { BIOMES, WILDS, createTerrain, planSurface } from '../src/gen/terrain.js';
 import { BARE, BROAD, CROWN, FIR, GOLD, LAYERS, OLD, SQUARE, TALL, planWoods } from '../src/gen/woods.js';
 import { createLitter } from '../src/render/litter.js';
@@ -19,12 +19,18 @@ import { alive, allFreed, drawnAt, free, landed, places, readsLittle, soundBody 
 const wooded = (seed, open = []) => { const terrain = createTerrain(planSurface(seed, 'forest')); return { terrain, woods: planWoods(terrain, seed, { open, ground: drawnGround(terrain).at }) }; };
 const all = (woods, layer = 0, reach = 20) => { const out = []; for (let i = -reach; i < reach; i++) for (let j = -reach; j < reach; j++) woods.trees(layer, i, j, SQUARE, LAYERS[layer].tries, out); return out; };
 
-test('no run has a forest: the debug key that goes round the planets alone brings one', () => {
-  assert.ok(BIOMES.includes('forest') && !WILDS.includes('forest'));
-  for (const sector of [1, 4, 5, 6, 9, 14, 30]) for (const alien of [false, true]) for (let s = 1; s <= 400; s++) {
-    for (const p of planSector(s * 104729, null, { descent: true, sector, alien }).planets) assert.notEqual(p.type, 'forest', `sector ${sector}, seed ${s}`);
+test('a run has forests from sector 3, each in one of its own palettes, and its surface is the same one: which planets they are, gasgiant.test.js holds', () => {
+  assert.ok(BIOMES.includes('forest') && !WILDS.includes('forest'), 'only ever a wild planet turned to one');
+  let n = 0;
+  for (let s = 1; s <= 200; s++) for (const sector of [2, 3, 9]) {
+    const { planets, descent } = planSector(s * 104729, null, { descent: true, sector });
+    planets.forEach((p, i) => { if (p.type === 'forest') assert.ok(i === descent && sector >= FOREST_FROM, `sector ${sector}, seed ${s}: planet ${i}`); });
+    if (planets[descent].type !== 'forest') continue;
+    n++;
+    assert.deepEqual(planSurface(s, 'forest', planets[descent].ground).ground, planets[descent].colors);
   }
-  for (let s = 1; s <= 400; s++) for (const p of planSector(s * 104729, null, { sector: 9 }).planets) assert.notEqual(p.type, 'forest');
+  assert.ok(n > 20, `${n} forests`);
+  for (let s = 1; s <= 400; s++) for (const p of planSector(s * 104729, null, { sector: 9 }).planets) assert.notEqual(p.type, 'forest', 'a sector with no way down');
   assert.equal(nextBiome('alien', 9), 'forest');
   assert.equal(nextBiome('forest', 9), 'rocky');
 });

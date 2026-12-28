@@ -19,7 +19,7 @@ function steps(h, terrain, seconds, seed = 1) {
 }
 
 test('every wild world and the gas giant have their hazard, and the city none', () => {
-  assert.deepEqual(HAZARD_OF, { desert: 'storm', lava: 'geyser', ice: 'gust', ocean: 'spout', rocky: 'rockfall', gas: 'lightning' });
+  assert.deepEqual(HAZARD_OF, { desert: 'storm', lava: 'geyser', ice: 'gust', ocean: 'spout', rocky: 'rockfall', forest: 'rockfall', gas: 'lightning' });
   assert.equal(plan('city'), null);
   for (const biome of BIOMES) {
     const h = plan(biome);
@@ -32,12 +32,12 @@ test('every wild world and the gas giant have their hazard, and the city none', 
     assert.equal(h.vents.length > 0, biome === 'lava', `${biome}: vents`);
     assert.equal(h.gust !== null, biome === 'ice', `${biome}: gust`);
     assert.equal(h.spouts.length > 0, biome === 'ocean' || biome === 'desert', `${biome}: spouts`);
-    assert.equal(h.rock !== null, biome === 'rocky', `${biome}: rockfall`);
+    assert.equal(h.rock !== null, biome === 'rocky' || biome === 'forest', `${biome}: rockfall`);
   }
 });
 
 test('the same seed plans the same hazards; another seed differs', () => {
-  for (const biome of ['desert', 'lava', 'ice', 'ocean', 'rocky']) {
+  for (const biome of ['desert', 'lava', 'ice', 'ocean', 'rocky', 'forest']) {
     assert.deepEqual(plan(biome, 4), plan(biome, 4), biome);
     assert.notDeepEqual(plan(biome, 4), plan(biome, 5), biome);
   }

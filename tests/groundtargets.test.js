@@ -36,7 +36,7 @@ test("on open ground a run's required targets stand TARGET_GROW their size, hit 
   assert.equal(TARGET_GROW.ground, 1.6);
   assert.equal(GUARD_GROW.ground, 1.15);
   assert.equal(TARGET_HIT, 1.15);
-  for (const [biome, seed] of [['rocky', 1], ['ice', 2], ['alien', 3], ['desert', 4]]) {
+  for (const [biome, seed] of [['rocky', 1], ['ice', 2], ['alien', 3], ['desert', 4], ['forest', 5]]) {
     const sim = inRun(biome, 9, seed), where = `${biome} seed ${seed}`;
     const required = grounded(sim).filter((e) => e.objective), guards = grounded(sim).filter((e) => !e.objective && !e.relay); // a network's relays stand as they are
     assert.ok(required.length >= 4 && guards.length > 0, where);
@@ -80,7 +80,7 @@ test('every guard stands under every required target: the targets stay the bigge
     const smallest = Math.min(...targets.map((r) => ROLE_RADIUS[r][0])) * TARGET_GROW[kind];
     assert.ok(biggest < smallest, `${kind}: the biggest guard ${biggest.toFixed(2)}, the smallest target ${smallest.toFixed(2)}`);
   }
-  for (const biome of ['rocky', 'desert', 'ocean', 'alien', 'city']) for (const n of [6, 9, 14]) for (let seed = 1; seed <= 4; seed++) {
+  for (const biome of ['rocky', 'forest', 'desert', 'ocean', 'alien', 'city']) for (const n of [6, 9, 14]) for (let seed = 1; seed <= 4; seed++) {
     const sim = inRun(biome, n, seed), ground = grounded(sim).filter((e) => !e.relay && e !== sim.convoy?.gun);
     const guard = Math.max(0, ...ground.filter((e) => !e.objective).map((e) => e.plan.radius));
     const target = Math.min(...ground.filter((e) => e.objective).map((e) => e.plan.radius));
@@ -267,7 +267,7 @@ test('drawn, the radar takes the next marker after the targets, labelled RADAR, 
 test('every radar a surface stands is marked on the HUD: the most on any surface fits RADAR_MARKS', async () => {
   const { RADAR_MARKS } = await import('../src/ui/hud.js');
   let most = 0;
-  for (const biome of ['rocky', 'alien', 'city']) for (const n of [9, 14]) for (let seed = 1; seed <= 6; seed++) {
+  for (const biome of ['rocky', 'forest', 'alien', 'city']) for (const n of [9, 14]) for (let seed = 1; seed <= 6; seed++) {
     most = Math.max(most, grounded(inRun(biome, n, seed)).filter((e) => e.caller).length);
   }
   assert.ok(most >= 1 && most <= RADAR_MARKS, `${most} radars on one surface`);

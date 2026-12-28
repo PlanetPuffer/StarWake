@@ -511,7 +511,7 @@ const planetSectors = (test) => sectorsWhere((s) => s >= PLANET_FROM && test(s))
 
 /** Where a convoy's vehicles drive (see gen/convoys.js): about one surface in three has a convoy. */
 const CONVOY_PLACES = {
-  truck: { text: 'Convoys on rocky, icy, desert and lava worlds, about one surface in three' },
+  truck: { text: 'Convoys on rocky, forest, icy, desert and lava worlds, about one surface in three' },
   railcar: { text: "A city's train, about one city in three, and half of a desert's convoys" },
   crawler: { text: 'Migrating broods on alien worlds, about one surface in three', from: BLOOM_FROM },
 };
@@ -580,7 +580,7 @@ function foundOf(id, section) {
   if (LANDING_ROLES.includes(id)) return { from: Math.max(PLANET_FROM, MIX_FROM), places: ["A Bloom pilot's own ground, in a home defence with a planet"] };
   if (id === 'fortcore') return { from: WALKER_FROM, places: ['Half of the cities, lava worlds and gas giants with no convoy, drifting high off to one side of the targets'] };
   if (id === 'divercore') return { from: WALKER_FROM, places: ['Half of all ocean worlds, sailing its round off to one side of the targets'] };
-  if (id === 'walkercore') return { from: WALKER_FROM, places: ['Some rocky, icy and desert worlds with no convoy, walking its beat off to one side of the targets'] };
+  if (id === 'walkercore') return { from: WALKER_FROM, places: ['Some rocky, forest, icy and desert worlds with no convoy, walking its beat off to one side of the targets'] };
   if (id === 'airfield') return { from: AIRFIELDS_FROM, places: ['About half the rocky, desert and icy worlds the Bloom does not hold, one of the targets, in place of a generator'] };
   if (section === 'Ground') return groundPlaces(id);
   if (section === 'Guards') return { from: GAS_FROM, places: ['Gas giants, on racks under the works', 'The bay of an Organ'] };

@@ -202,7 +202,7 @@ test('each layout has its shape: a ridge stands high, a canyon low, a spread out
 const plainRole = (role) => STAND_INS[role]?.for ?? role;
 
 test('a stand-in takes the place of its kin and changes nothing else about a site', () => {
-  for (const biome of ['ice', 'rocky', 'desert', 'ocean']) for (let seed = 1; seed <= 12; seed++) {
+  for (const biome of ['ice', 'rocky', 'forest', 'desert', 'ocean']) for (let seed = 1; seed <= 12; seed++) {
     const t = raw(biome, seed), at = (sector) => planSites(t, seed, { roles: ROLES[5], sector, start: { x: 0, z: 0 } });
     assert.deepEqual(at(9), at(9));
     for (const s of at(9)) {
@@ -260,7 +260,7 @@ test('sites stand guards only from their sectors, at most three a site, and ever
 });
 
 test('guards never displace targets, pieces or flak', () => {
-  for (const biome of ['ice', 'rocky', 'desert', 'alien', 'lava']) for (let seed = 1; seed <= 4; seed++) {
+  for (const biome of ['ice', 'rocky', 'forest', 'desert', 'alien', 'lava']) for (let seed = 1; seed <= 4; seed++) {
     const t = raw(biome, seed);
     const at = (sector) => planSites(t, seed, { roles: ROLES[5], sector, start: { x: 0, z: 0 } });
     const early = at(4), late = at(7), flak = groundRole(biome, 'flak');
@@ -310,7 +310,7 @@ test('ground with room for one site holds only the targets one site can: three, 
 
 test('in a run, every required target stands at its site and counts, and the optional guards around them do not', () => {
   // Surfaces with no convoy (whose vehicles take three of the roles' places: see convoysim.test.js).
-  for (const [biome, seed] of [['rocky', 1], ['ocean', 2], ['ice', 3], ['lava', 4], ['desert', 5]]) {
+  for (const [biome, seed] of [['rocky', 1], ['ocean', 2], ['ice', 3], ['lava', 4], ['desert', 5], ['forest', 6]]) {
     const sim = inRun(biome, 9, seed), where = `${biome} seed ${seed}`;
     assert.equal(sim.convoy, null, where);
     const required = sim.enemies.filter((e) => e.objective), optional = sim.enemies.filter((e) => e.grounded && !e.objective && !e.relay && !sim.airfield?.guns.includes(e) && !(sim.walker ?? sim.diver ?? sim.fort)?.has(e));

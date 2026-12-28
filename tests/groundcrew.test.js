@@ -261,7 +261,7 @@ test('two rigs never mend one thing, and one that finds its patient whole keeps 
 
 test('at real sites a rig finds its way to half of what stands on the ground near it or more, and drives through none of it', () => {
   let near = 0, reached = 0;
-  for (const biome of ['rocky', 'ice', 'desert']) for (let seed = 1; seed <= 8; seed++) {
+  for (const biome of ['rocky', 'forest', 'ice', 'desert']) for (let seed = 1; seed <= 8; seed++) {
     const sim = createSim({ seed, surface: { biome }, sector: { number: 9, boss: 'carrier', hull: null, score: 0, slot: 0 } });
     sim.invincible = true;
     for (const e of sim.enemies.filter((x) => x.alive && x.role === 'radar' && !x.objective)) { // a rig for every radar

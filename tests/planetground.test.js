@@ -116,7 +116,7 @@ test("a convoy's road is kept clear of it", () => {
 
 test("a vent's glow and a buried creature are never covered", () => {
   let places = 0;
-  for (const biome of ['lava', 'rocky', 'desert']) for (const seed of [1, 2]) {
+  for (const biome of ['lava', 'rocky', 'forest', 'desert']) for (const seed of [1, 2]) {
     const sim = landed(biome, seed), root = new THREE.Group(), world = createSurfaceWorld(sim, root, new THREE.Scene(), () => () => {}), group = root.children.find((o) => o.name === 'litter');
     const camera = new THREE.PerspectiveCamera();
     const spots = [...(sim.hazards?.vents ?? []).slice(0, 3).map((v) => ({ x: v.x, z: v.z, r: 12 })), ...sim.enemies.filter((e) => e.role === 'mimic').slice(0, 3).map((e) => ({ x: e.flight.position.x, z: e.flight.position.z, r: e.radius }))];

@@ -205,7 +205,7 @@ test('a flier steers round a big prop in its path', () => {
 
 // A mimic lurks 250–400 ahead of the player, within 40° of their heading, so each case points the player at a tall prop.
 test('no enemy spawns inside a big prop', () => {
-  for (const biome of ['rocky', 'ice', 'lava']) {
+  for (const biome of ['rocky', 'forest', 'ice', 'lava']) {
     const sim = surface(biome);
     sim.invincible = true;
     const spheres = sim.props.flatMap((p) => p.spheres).map((s) => ({ c: v3(s.pos), r: s.radius }));
