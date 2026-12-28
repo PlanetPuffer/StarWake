@@ -8,7 +8,8 @@ import { IN, JUMP, OUT, STATIONS, WALL } from '../src/sim/starwakejump.js';
 import { TEAR, WRECK } from '../src/sim/starwakewreck.js';
 import { REMEMBERS, ROUND, STAIR } from '../src/sim/starwakejumpgreat.js';
 import { DT, controls } from './simkit.js';
-import { JUMP_WAYS, starwakeSim } from './starwakekit.js';
+import { JUMP_WAYS } from './jumpways.js';
+import { starwakeSim } from './starwakekit.js';
 
 /** The duel begun in the jump, its guns and answers still, yours at `throttle`. */
 function inside({ ship = 'wayfarer', throttle = 0.5, ...of } = {}) {

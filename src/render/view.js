@@ -60,6 +60,7 @@ import { createStarwakeMany } from './starwakemany.js';
 import { createStarwakeThread } from './starwakethread.js';
 import { createStarwakeTunnel } from './starwaketunnel.js';
 import { createStarwakeRoad } from './starwakeroad.js';
+import { createStarwakeRoadLights } from './starwakeroadlights.js';
 import { windowShapes } from './starwakewindow.js';
 import { createStarwakePlates } from './starwakeplates.js';
 import { createStarwakeSky } from './starwakesky.js';
@@ -207,6 +208,7 @@ export function* buildView(sim, gfx, base = null) {
   const itsRoad = sim.starwake ? createStarwakeRoad(sim, root) : null; // …and what it hangs in the sky at the end of the road
   const itsThread = sim.starwake ? createStarwakeThread(sim, root) : null; // …and what it sews in the wreck
   const itsTunnel = sim.starwake ? createStarwakeTunnel(sim, root) : null; // …and the road inside the jump
+  const itsRoadLights = itsTunnel && createStarwakeRoadLights(sim, root, itsTunnel); // …with what it does with it
   const itsSky = sim.starwake ? createStarwakeSky(sim.starwake.road.communion, root) : null, forgetSky = []; // …and the sky that opens there: its map is drawn now, a tile a frame
   for (const tile of itsSky?.bakes ?? []) {
     forgetSky.push(gfx.bake(tile));
@@ -392,6 +394,7 @@ export function* buildView(sim, gfx, base = null) {
       itsPlates.update(p, sim.starwake.road.communion, itsSky.look, camera, gfx.lessStrange);
       actors.breathe(1 + (0.75 * itsSky.look.air - 0.35) * itsSky.look.shown);
       itsTunnel.update(dt);
+      itsRoadLights.update(dt, camera, poseOf(sim.player).position);
       world.hide(itsSky.covers || itsTunnel.covers, sim.starwake.emptied, itsTunnel.covers);
       world.dim(itsSky.look.dark);
     }
@@ -571,6 +574,7 @@ export function* buildView(sim, gfx, base = null) {
       itsLights?.dispose();
       itsRoad?.dispose();
       itsThread?.dispose();
+      itsRoadLights?.dispose();
       itsTunnel?.dispose();
       for (const f of forgetSky) f();
       itsMany?.dispose();

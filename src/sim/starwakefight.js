@@ -1015,7 +1015,7 @@ export function createStarwakeFight(sim, foe, io) {
       if (m.elapsed >= SPEAKS) beginGreat();
       if (you.alive) stepChange(d, dt);
       if (you.alive && m.elapsed >= SPEAKS) {
-        const id = stepAnswers(answers, it, share(), s.cloaked > 0 || s.change === 'bare' || great.busy || road.holds || wreck?.quiet || jump?.quiet || ways?.winds || m.elapsed < great.restsTill, dt, io.answers ?? (wreck?.on ? EARLY : null));
+        const id = stepAnswers(answers, it, share(), s.cloaked > 0 || s.change === 'bare' || great.busy || road.holds || wreck?.quiet || jump?.quiet || ways?.busy || m.elapsed < great.restsTill, dt, io.answers ?? (wreck?.on ? EARLY : null));
         if (id !== null) {
           once(id, ANSWER_NAMES[id]);
           if (id === 'cloak') emit({ type: 'starwakeCloak', id: foe.id, on: true, pos: f.position.clone() });
@@ -1035,7 +1035,7 @@ export function createStarwakeFight(sim, foe, io) {
     second(dt) {
       to.copy(there.at).sub(f.position);
       forwardOf(f.quaternion, nose);
-      stepSecond(Math.max(to.length(), 1e-6), able() && !road.warm.on && !(foe.stun > 0), dt);
+      stepSecond(Math.max(to.length(), 1e-6), able() && !road.warm.on && !ways?.busy && !(foe.stun > 0), dt); // (while it uses the jump's road, its main gun alone)
     },
     /** The sector a step on: its words, its wake, what burns. */
     step(dt) {
