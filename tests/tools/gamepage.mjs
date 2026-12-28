@@ -290,6 +290,12 @@ const ARSENAL = (n) => SPACE('belt', 12, `{
     }
   }`);
 
+/** Page code: the last duel (src/sim/starwakefight.js) 24 s in, both your noses on each other, its wake all round you. */
+const DUEL = `if (!sw.jumpToSector(9, { planet: false, twist: null, battle: null, boss: null, capital: null, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'starwake', wing: 0 }, sectorSeed: 5 })) throw new Error('no duel');
+  sw.settleJump();
+  sw.sim.invincible = true;
+  for (let i = 0; i < 24 * 30; i++) { const f = sw.sim.player.flight; f.throttle = 0.5; f.quaternion.setFromUnitVectors(f.position.clone().set(0, 0, -1), sw.sim.starwake.foe.flight.position.clone().sub(f.position).normalize()); sw.aim.reset(f.quaternion); sw.advance(1 / 30); }`;
+
 /** Page code: your base with everything built, attacked at the most the ground fight has in the air and on it, eight fliers, three dropships, eight ships of the base's own and the Beacon's three, seen from `eye` to `at`. */
 const ATTACKED = (eye, at) => `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('full')) throw new Error('no attack'); sw.sim.invincible = true;
     { const s = sw.sim, f = s.player.flight, fight = s.baseFight, mend = (e) => { e.dmg.hull = e.dmg.hullMax; e.dmg.shield = e.dmg.shieldMax; };
@@ -381,6 +387,7 @@ export const SCENES = {
   beacondark: BEACON(false), // the same before it is lit
   wound: WOUND(false), // the living hull with its wound half shut and its drones at it
   woundwhole: WOUND(true),
+  starwakeduel: DUEL, // the Starwake against you alone, close, its wake burning round you
   standoff: STANDOFF(false), // the story's two warships, both close to firing, from the gap between them
   standofffires: STANDOFF(true),
   lastwatch: LASTWATCH, // the story's old guard close to, his star up

@@ -599,5 +599,6 @@ Reached only by Tab+PgDn, the film and the measuring tool; nothing of it is in a
 - *A change of guns* waits for it to be before you, 3 s at the most, then happens where it is.
 - *Its EMP* silences both your guns for 2 s, and the status line says so. *Unseen* (cloaked, in smoke, in a storm), you are looked for where it last saw you. *Won,* its wake burns no more and its shots are gone.
 
-**Measured** (30 fights a hand, a Wayfarer with pulse and seeker, level 3 of 5; `tests/tools/starwakefight.mjs`), for the owner to judge, with no target set: a weak hand wins none, an average one 7, a good one 12. A win takes some 3 minutes, a loss comes after some 80 to 90 s. Flying straight or hanging far off wins none.
-It boosts some 6 times a minute: off your tail 2.7, to be before you 1.5, after you 1.3, round behind you 0.6; its store is spent 9% of the time. Its answers save it 15 to 16%.
+**Measured** (30 fights a hand, a Wayfarer with pulse and seeker, level 3 of 5; `tests/tools/starwakefight.mjs`), for the owner to judge, with no target set: a weak hand wins 1, an average one 9, a good one 16. A win takes some 3 minutes, a loss comes after some 80 to 90 s. Flying straight or hanging far off wins none.
+It boosts some 6 times a minute: off your tail 2.5, to be before you 1.5, after you 1.4, round behind you 0.5; its store is spent 9% of the time. Its answers save it 15%.
+With a good hand every ship wins 4 to 8 of 10. By main gun it is 6 to 8 of 10 for pulse, needles and acid, 3 for the scatter gun, 1 or 2 for the rail, arc, beam and mass driver, and none for the ricochet: ten fights each, so rough, and taken before the last fixes. Open, for when the ending is in.
