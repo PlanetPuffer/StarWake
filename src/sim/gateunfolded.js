@@ -34,7 +34,7 @@ const unfolded = ({ ai }) => ai.body.unfold > 0.98;
 export const UNFOLDED = Object.freeze({
   /** The whole star, a fan of fire behind each spoke, comes over them; there is a way through between two. */
   cartwheel: {
-    likes: [0, 0, 1.3], all: true, fire: 'wheel', takes: 38, near: 1150, far: 1900, tell: FIRE.wheel.warns, does: Infinity, pace: 640, quick: 900, spins: 1.1, leads: 0.85,
+    likes: [0, 0, 1.3], all: true, fire: 'wheel', takes: 38, near: 1300, far: 1950, tell: FIRE.wheel.warns, does: Infinity, pace: 640, quick: 900, spins: 1.1, leads: 0.85,
     /** How far out it goes by whoever it is for, and how far they are into the back of a fan if they only fly on. */
     out: 660, into: 40,
     needs: (ship) => spokes(ship) >= 2,
@@ -75,7 +75,7 @@ export const UNFOLDED = Object.freeze({
   },
   /** A beam from the point of each horn and bow, that the ring wrings like a rope, and turns. */
   rope: {
-    likes: [0, 0, 1.1], all: true, fire: 'rope', takes: 14, again: 0.5, near: 850, far: 1500, tell: FIRE.rope.warns, does: FIRE.rope.ends - FIRE.rope.warns, leads: 1, spins: 0.95,
+    likes: [0, 0, 1.1], all: true, fire: 'rope', takes: 14, again: 0.5, near: 1050, far: 1600, tell: FIRE.rope.warns, does: FIRE.rope.ends - FIRE.rope.warns, leads: 1, spins: 0.95,
     needs: (ship) => spokes(ship) >= 3,
     place(ship, act, q, hold) { return faceOn(ship, q, hold, this, 1) && unfolded(ship); },
     /** Its axis to one side of the way they fly, so that if they only fly on they are where its waist will be drawn to. */
@@ -83,7 +83,7 @@ export const UNFOLDED = Object.freeze({
       const f = ship.flight, late = FIRE.rope.warns + FIRE.rope.wrings + 0.5;
       act.goes.copy(q.position).addScaledVector(q.velocity, this.leads * late);
       _to.copy(act.goes).sub(f.position);
-      const far = _to.length(), a = Math.asin(FIRE.rope.waist / far);
+      const far = _to.length(), a = Math.asin(Math.min(0.9, FIRE.rope.waist / far));
       _u.crossVectors(_to, q.velocity.lengthSq() > 100 ? q.velocity : UP);
       if (_u.lengthSq() < 1) _u.crossVectors(_to, Math.abs(_to.y) < 0.9 * far ? UP : Z);
       _to.multiplyScalar(Math.cos(a)).addScaledVector(_u.normalize(), (ship.ai.draws.next() < 0.5 ? -1 : 1) * Math.sin(a) * far);

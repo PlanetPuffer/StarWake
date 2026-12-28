@@ -33,14 +33,14 @@ async function drawnHud() {
 test('the whole of every sign of its at you is on the screen, or its arrow blinks at the edge on its side', async () => {
   const blinks = await drawnHud(), came = {}, unseen = [];
   let looks = 0, off = 0;
-  for (const stage of [1, 2]) for (const hands of ['average', 'good']) for (const seed of [1, 2, 3]) {
+  for (const stage of [1, 2, 3]) for (const hands of ['average', 'good']) for (const seed of [1, 2, 3]) {
     const camera = new PerspectiveCamera(BASE_FOV, WIDE / HIGH, 0.1, 1e5), rig = createChaseRig(), seen = new Set();
     let k = 0;
     flyBoss({ boss: 'greatgate', arena: BATTLE_ARENA_RADIUS, number: 12, wing: 0, mates: 0, tier: 'regular', hands: heeder(hands), seed, roster: seed, seconds: 70, level: 5, watch(sim) {
       const { boss, player } = sim, { flight } = player;
       if (!boss?.alive) return;
       if (k === 0 && stage > 1) sim.wearGate(stage, true);
-      boss.dmg.hull = Math.max(boss.dmg.hull, [0.9, 0.7][stage - 1] * boss.dmg.hullMax);
+      boss.dmg.hull = Math.max(boss.dmg.hull, [0.9, 0.7, 0.45][stage - 1] * boss.dmg.hullMax);
       updateChaseCamera(camera, rig, flight.position, flight.quaternion, DT, 0, 0);
       const { act } = boss.ai;
       if (k++ % EVERY || act?.mode !== 'tell' || act.who !== player) return;

@@ -212,14 +212,14 @@ export const SHEETS = Object.freeze({
     out[3] = on ? k * (v === 1 ? 0 : 1) * (e === 1 ? 0 : 0.7 + 0.75 * e ** 2 + (e === 0 ? 0.7 : 0)) : 0;
     out[4] = (1 - e) * 1.6 + i * 0.4; out[5] = r / 300;
   } }],
-  rope: [{ cols: 30, rows: 25, strip: 5, core: 0, lay(u, v, t, out, fire) { // each beam a flat ribbon square to the way it is wrung
-    const f = FIRE.rope, c = Math.round(u * 29), i = Math.floor(c / 5), e = (c % 5) / 2 - 1, deep = fire?.deep ?? 1000;
+  rope: [[[1, 3, 5], 0x62e63c], [[0], 0xff7a2a], [[2, 4], 0x58a8ff]].map(([arcs, hue]) => ({ cols: 5 * arcs.length, rows: 25, strip: 5, core: 0, hue, lay(u, v, t, out, fire) { // each beam a flat ribbon square to the way it is wrung
+    const f = FIRE.rope, c = Math.round(u * (5 * arcs.length - 1)), i = arcs[Math.floor(c / 5)], e = (c % 5) / 2 - 1, deep = fire?.deep ?? 1000;
     ropeAt(i, 0, t, deep, _on); ropeAt(i, 1, t, deep, _to);
     const x = _to[0] - _on[0], y = _to[1] - _on[1], z = _to[2] - _on[2], long = Math.sqrt(x * x + y * y), w = e * f.half * 1.25, a = SPOKES[i].round, sx = long > 1 ? -y / long : -Math.sin(a), sy = long > 1 ? x / long : Math.cos(a);
     out[0] = _on[0] + x * v + sx * w; out[1] = _on[1] + y * v + sy * w; out[2] = _on[2] + z * v;
     out[3] = (fire?.spokes?.[i] ?? true) ? ease((t - f.warns) / 0.15) * (1 - ease((t - f.ends + 0.3) / 0.3)) * [0, 1.5, 2.1, 1.5, 0][c % 5] : 0;
     out[4] = v * deep / 160; out[5] = e * 0.3 + i * 0.17;
-  } }],
+  } })),
   cut: [{ cols: 14, rows: 45, core: 0, lay(u, v, t, out) { // `v` along the slash as far as it has come
     const f = FIRE.cut, edge = cutEdge(t), a = mix(CUT.back, edge, v), r = mix(f.from, f.reach, u), age = cutAge(a, t);
     out[0] = Math.cos(CUT.dish) * Math.sin(a) * r; out[1] = Math.sin(CUT.dish) * r; out[2] = -Math.cos(CUT.dish) * Math.cos(a) * r;

@@ -52,7 +52,7 @@ const SHORT = 22;
 export const ATTACKS = Object.freeze({
   /** One wall as wide as itself, open in one slice, which turns. */
   wall: {
-    likes: [1, 0.6], all: true, fire: 'wall', takes: 38, near: 680, far: 1000, tell: FIRE.wall.warns, does: 0.2,
+    likes: [1, 0.6], all: true, fire: 'wall', takes: 38, near: 780, far: 1120, tell: FIRE.wall.warns, does: 0.2,
     place(ship, act, q, hold) {
       const far = leadTo(ship, q, _to);
       hold.face.copy(_to);
@@ -167,7 +167,7 @@ export const ATTACKS = Object.freeze({
   },
   /** Fire out of the rim of its hole, none inside; then, by turns, out of the hole itself. */
   barrel: {
-    likes: [0, 1.2], all: true, burns: { hollow: 26, filled: 40 }, near: 480, far: 950, tell: FIRE.hollow.warns, does: FIRE.hollow.comes + FIRE.hollow.stands + FIRE.hollow.goes, chains: 0.8, leads: 0.55, follows: 0.8,
+    likes: [0, 1.2], all: true, burns: { hollow: 26, filled: 40 }, near: 620, far: 1020, tell: FIRE.hollow.warns, does: FIRE.hollow.comes + FIRE.hollow.stands + FIRE.hollow.goes, chains: 0.8, leads: 0.55, follows: 0.8,
     place(ship, act, q, hold) { return faceOn(ship, q, hold, this, 1); },
     light(ship, act, q) {
       const { ai } = ship, kind = ai.filled ? 'filled' : 'hollow';
@@ -217,7 +217,7 @@ export const ATTACKS = Object.freeze({
   },
   /** Itself, its face ablaze: it comes over them, and its door shuts. */
   door: {
-    likes: [0, 1.3], all: true, fire: 'face', takes: 38, near: 800, far: 1300, tell: FIRE.face.warns, does: Infinity, pace: 480, leads: 0.7,
+    likes: [0, 1.3], all: true, fire: 'face', takes: 38, near: 1000, far: 1450, tell: FIRE.face.warns, does: Infinity, pace: 480, leads: 0.7,
     place(ship, act, q, hold) {
       const right = faceOn(ship, q, hold, this, 1);
       return right && _to.copy(q.position).sub(ship.flight.position).length() + _to.normalize().dot(q.velocity) * 4 > this.near; // (one who flies at it meets it so much sooner)
@@ -241,7 +241,7 @@ export const ATTACKS = Object.freeze({
       hold.face.copy(act.way);
       hold.way.copy(act.way);
       flown(hold, act.mode === 'tell' ? 60 : this.pace, 420, 4, 1.5);
-      act.fire.door = left > -1.1 ? 1 - ease01((-left - 0.3) / 0.3) : ease01((-left - 1.1) / 0.5);
+      act.fire.door = left > -1.1 ? 1 - ease01((SHUTS - left) / 0.5) : ease01((-left - 1.1) / 0.5);
       if (left < -0.4) act.fire.ends ??= act.fire.t + 0.9; // its face goes out behind them
       ai.body.door = act.fire.door;
       ai.moved = true;
@@ -294,7 +294,7 @@ export const ATTACKS = Object.freeze({
   },
   /** A floor of its Hegemony ship's bursts and a ceiling of them, and the slot between, which closes and tilts. */
   slot: {
-    likes: [0, 1.1, 0.8], fire: 'slot', takes: 12, again: 0.5, near: 500, far: 950, tell: FIRE.slot.warns, does: FIRE.slot.lays, aside: 110,
+    likes: [0, 1.1, 0.8], fire: 'slot', takes: 12, again: 0.5, near: 640, far: 1020, tell: FIRE.slot.warns, does: FIRE.slot.lays, aside: 110,
     needs: (ship) => armed(ship, HULLS[0]), // the Hegemony ship's
     place(ship, act, q, hold) { return faceOn(ship, q, hold, this, LEADS); },
     light(ship, act, q) {
@@ -313,6 +313,8 @@ export const ATTACKS = Object.freeze({
   ...UNFOLDED,
 });
 
+/** Its door's petals begin to shut so many seconds before it is by whoever it is for: they burn whoever is far from the middle of its hole as it goes by. */
+const SHUTS = -0.05;
 /** Whether whoever `act` is for has been clear of its fire for CLEAR seconds (`now`: they are). */
 const CLEAR = 0.6;
 function clearOf(act, now) {
@@ -354,6 +356,10 @@ function inAir(ai) {
 /** Whether point `at` is behind the pilot of `who`. */
 const behind = (who, at) => forwardOf(who.flight.quaternion, _fwd).dot(_b.copy(at).sub(who.flight.position)) < 0;
 
+/** Standing right, it holds its sign back till it is on the screen of whoever it is for, so many seconds at the most (after that it is only marked at the edge). */
+const WAITS = 1.2, SCREEN = Math.cos(0.55);
+const inFront = (q, at) => forwardOf(q.quaternion, _fwd).dot(_b.copy(at).sub(q.position).normalize()) > SCREEN;
+
 /** Whether one more from where it stands would be the second from behind `who`: never both are. */
 function behindToo({ ai, flight }, who) {
   if (ai.fire.length === 0 || !behind(who, flight.position)) return false;
@@ -378,7 +384,7 @@ function choose(ship) {
 /** `what` is begun at `who`: it gets into place for it. */
 export function begin(ship, what, who) {
   const { ai } = ship;
-  ai.act = { what, who, mode: 'set', t: 0, fire: null, way: new Vector3(), goes: new Vector3(), clear: null };
+  ai.act = { what, who, mode: 'set', t: 0, fire: null, way: new Vector3(), goes: new Vector3(), clear: null, waits: 0 };
   return ai.act;
 }
 
@@ -433,6 +439,7 @@ export function think(ship, sim, dt, helm) {
   const q = act.who.flight;
   if (!held) {
     const right = row.place(ship, act, q, hold);
+    if (right && !(inFront(q, ship.flight.position) || (act.waits += dt) > WAITS)) return;
     if (!right || inAir(ai) >= AT_ONCE[ai.at - 1] || behindToo(ship, act.who)) return;
     row.light(ship, act, q, sim);
     act.fire = ai.fire[ai.fire.length - 1];
