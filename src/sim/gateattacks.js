@@ -46,7 +46,7 @@ const wallIn = (far) => FIRE.wall.warns + Math.max(0, far - FIRE.wall.from) / FI
 /** How much of the way they fly the wall is aimed ahead of whoever it is for: with all of it nobody who flies flat out could come farther on. */
 const LEADS = 0.6;
 /** How far off its middle it is aimed: so far away from the slice. */
-const SHORT = 25;
+const SHORT = 22;
 
 /**
  * Each attack: `likes`, how dear it is to it by its stage (0, or none: never); `all`: it is for everyone before it, and aimed at you (else one in four is a squadmate's);
@@ -84,7 +84,7 @@ export const ATTACKS = Object.freeze({
       act.way.copy(act.goes).sub(ship.flight.position).normalize();
       if (act.fire.rides) aim(act.fire.turn, act.way);
       hold.face.copy(act.way);
-      Object.assign(hold, { spin: FIRE.wall.turns, tilts: 0.9 });
+      Object.assign(hold, { spin: FIRE.wall.turns, tilts: 0.9, pace: 40, quick: 160 });
     },
   },
   /** Six arms of fire from its rim, that turn with it: a wheel you are in the plane of. */
@@ -191,10 +191,10 @@ export const ATTACKS = Object.freeze({
   },
   /** Itself, its face ablaze: it comes over them, and its door shuts. */
   door: {
-    likes: [0, 1.3], all: true, fire: 'face', takes: 0.4, near: 1250, far: 2100, tell: FIRE.face.warns, does: Infinity, pace: 480, aside: 320,
+    likes: [0, 1.3], all: true, fire: 'face', takes: 0.4, near: 1200, far: 2100, tell: FIRE.face.warns, does: Infinity, pace: 480, aside: 320,
     place(ship, act, q, hold) {
       const right = faceOn(ship, q, hold, this, 1);
-      return right && _to.copy(q.position).sub(ship.flight.position).length() + _to.normalize().dot(q.velocity) * 2.5 > this.near; // (one who flies at it meets it so much sooner)
+      return right && _to.copy(q.position).sub(ship.flight.position).length() + _to.normalize().dot(q.velocity) * 4 > this.near; // (one who flies at it meets it so much sooner)
     },
     /** Seconds from its sign till it goes by one `far` off. */
     late(far) { return FIRE.face.warns + 0.6 + Math.max(0, far - 140) / this.pace; },
@@ -208,7 +208,7 @@ export const ATTACKS = Object.freeze({
       aim(fire.turn, act.way.copy(act.goes).sub(f.position).normalize());
     },
     holds(ship, act, q, hold) {
-      const f = ship.flight, { ai } = ship, left = _to.copy(act.goes).sub(f.position).dot(act.way) / this.pace; // seconds till it is over the place
+      const f = ship.flight, { ai } = ship, left = _to.copy(q.position).sub(f.position).dot(act.way) / this.pace; // seconds till it is by them, wherever they have got to
       if (act.mode === 'tell') onPlace(ship, act, act.fire);
       hold.face.copy(act.way);
       hold.way.copy(act.way);
@@ -218,7 +218,7 @@ export const ATTACKS = Object.freeze({
       ai.body.door = act.fire.door;
       ai.moved = true;
     },
-    over(ship, act) { return act.t > 0.5 && _to.copy(act.goes).sub(ship.flight.position).dot(act.way) < -1.7 * this.pace; },
+    over(ship, act) { return act.t > 0.5 && _to.copy(act.who.flight.position).sub(ship.flight.position).dot(act.way) < -1.7 * this.pace; },
     /** Whoever it catches goes through it, and is out behind it. */
     hits(ship, o, io) { ship.ai.through.set(o.id, 1.6); },
   },
