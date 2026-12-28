@@ -2370,7 +2370,7 @@ function hangOff(ship, sim, range, params) {
  */
 function flak(ship, sim, dt) {
   const q = sideQuarry(ship, sim);
-  if (!q && ship.friendly) return HOLD;
+  if (!q && (ship.friendly || ship.ai.spares)) return HOLD; // (spares: groundwar.js, a gun that leaves you to their walker)
   if (q?.grounded && ship.role === 'flak') return flakLow(ship, sim, dt, HELM);
   const t = q?.flight ?? target(sim);
   return sights(ship, sim, ship.up, FLAK_RANGE, FLAK_CONE, t) && track(ship, sim, dt, t) < ON_AIM ? FIRE : HOLD;

@@ -111,7 +111,7 @@ const wrap = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
  * across the way now, or null; `route(ax, az, bx, bz)`, the corners of the open ground's way from a to b, or null; `tall(x, z)`, whether what stands there is too high for a stalker to fall past; `marks`, `[{ e, kind }]`, all there is to shoot at, `kind` 'gun' for what may hit back; `jobOf(kind, n)`, the kinds of mark one of squad `n` makes for, in turn; `atGoal`, the same for one at the end of
  * its lane, the first what stands there, seen through any smoke; `reached(ship)`: one fires from there.
  * A battle's `ground` (groundwar.js) has these besides, all of one army's: `prey`, whom its light and flak guns are for in the air (else you and your wing), and `also`, whom its flak guns fire at with none of those in reach; their light guns, with nobody there, laid with the big one; `pace(v)`, how many times its speed `v` drives at now (0: it stands, its hull `skew` radians aside,
- * below 0: it backs off the way it came, its front where it was); `slow()`, how many times as long its flak tanks and racks rest; `mute()`, whether it holds its fire; `spares(ship)`, whether a flak tank leaves you to somebody else; `foeBy(id)`, whose the id is that a shield there may turn to, whoever hit it; `wants()`, what its great rockets go for before any crowd, or null; `weapons`, what each kind is and fires in place of VEHICLES (a light gun's `rakes` is how it fires along the ground); `bears(v, e)`, whether it may shoot at `e` from where it stands; `fires(v)` whether it does so now, and `begins(v, takes)` whether a siege gun or a rack may now start what will be over in `takes` seconds; an idle turret looks `glance` radians aside; `aimUp`, how far over a vehicle's middle a shot at it is laid; `leans`, whether they stand as the land slopes; `size`, how many times Cairn's size they are; `beside`, the room one leaves to either side of it, at Cairn's size.
+ * below 0: it backs off the way it came, its front where it was); `slow()`, how many times as long its flak tanks and racks rest; `mute()`, whether it holds its fire; `spares(ship)`, whether its guns leave you to somebody else; `foeBy(id)`, whose the id is that a shield there may turn to, whoever hit it; `wants()`, what its great rockets go for before any crowd, or null; `weapons`, what each kind is and fires in place of VEHICLES (a light gun's `rakes` is how it fires along the ground); `bears(v, e)`, whether it may shoot at `e` from where it stands; `fires(v)` whether it does so now, and `begins(v, takes)` whether a siege gun or a rack may now start what will be over in `takes` seconds; an idle turret looks `glance` radians aside; `aimUp`, how far over a vehicle's middle a shot at it is laid; `leans`, whether they stand as the land slopes; `size`, how many times Cairn's size they are; `beside`, the room one leaves to either side of it, at Cairn's size.
  */
 export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }, { ground: { ways, lane: laneFor, closes, route, tall, marks, jobOf, atGoal, reached, prey = null, also = null, pace = null, weapons = VEHICLES, bears = null, mute = null, spares = null, fires = () => true, begins = () => true, aimUp = 0, leans = false, size = 1, slow = () => 1, foeBy = null, wants = null, beside = BESIDE }, rng, stalkers = new Set(), squad: threeOf = squadOf }) {
   const list = [];
@@ -645,16 +645,17 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   }
   /** How long one of `v`'s takes up and over to where it is laid (s). */
   const flightOf = ({ ship, over, st }) => hypot2(over.x - ship.flight.position.x, over.z - ship.flight.position.z) / (st.shot * Math.cos(st.loft));
-  /** You, where `p` sees you within `reach`; else the nearest of your wing it sees; or null. */
-  function inAir(p, reach) {
-    if (sees(sim.player, p, reach)) return sim.player;
+  /** You, where `ship` sees you within `reach` and does not leave you (`spares`); else the nearest of your wing it sees; or null. */
+  function inAir(ship, reach) {
+    const p = ship.flight.position;
+    if (!spares?.(ship) && sees(sim.player, p, reach)) return sim.player;
     let best = null, least = reach;
     for (const e of sim.wing) { const d = e.flight.position.distanceTo(p); if (d < least && e.arrival <= 0 && e.side === sim.player.side && sees(e, p, reach)) [best, least] = [e, d]; }
     return best;
   }
   /** One of `v`'s two leaves: once you or yours have done it enough, the `last` at you, or with you out of reach at one of your wing; else at where most stand, for the last elsewhere than the first. */
   function sendGreat(v, last) {
-    const { ship, st, salvo: { sent } } = v, foe = last && !prey && v.owed >= st.owes * sim.difficulty.hull ? inAir(ship.flight.position, st.air) : null;
+    const { ship, st, salvo: { sent } } = v, foe = last && !prey && v.owed >= st.owes * sim.difficulty.hull ? inAir(ship, st.air) : null;
     ship.pivots[0].fired = sim.time;
     ship.ai.shots++;
     gunPoint(ship, sent - 1, _from);
@@ -711,7 +712,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     const p = sim.player;
     let best = null, least = reach;
     for (const e of [p, ...sim.wing]) {
-      if (!sees(e, _from, reach) || e.arrival > 0 || e.side !== p.side) continue;
+      if (!sees(e, _from, reach) || e.arrival > 0 || e.side !== p.side || (e === p && spares?.(v.ship))) continue;
       const far = e.flight.position.distanceTo(_from) * (e === p ? 0.6 : 1);
       if (far < least && clear(_from, e.flight.position, e)) [best, least] = [e, far];
     }

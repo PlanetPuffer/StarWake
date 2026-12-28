@@ -73,7 +73,7 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
       ground: {
         ways: a.ways, lane: (w, kind, i) => a.paths[i], closes: () => null, route: () => null, tall: () => false,
         marks: a.marks, jobOf: (kind) => JOBS[kind], atGoal: KINDS, reached() {},
-        prey: a.prey, also: a.prey ? null : flying, pace: (v, dt) => squads.pace(a, v, dt), weapons: a.prey ? YOUR_ARMS : ARMS, bears: (v, e) => squads.bears(a, v, e), fires: exchanges.fires, begins: exchanges.begins, slow: () => a.slow, mute: () => a.shaken > 0, spares: a.prey ? null : (ship) => walker !== null && walker.busy(ship), wants: a.prey ? null : () => { const c = crawlers?.of(armies[0]); return c && !c.v.blind ? c.ship : null; } /* (none at one in its smoke) */, aimUp: AIM_UP, leans: true, size: LARGER, beside: BESIDE,
+        prey: a.prey, also: a.prey ? null : flying, pace: (v, dt) => squads.pace(a, v, dt), weapons: a.prey ? YOUR_ARMS : ARMS, bears: (v, e) => squads.bears(a, v, e), fires: exchanges.fires, begins: exchanges.begins, slow: () => a.slow, mute: () => a.shaken > 0, spares: a.prey ? null : kept, wants: a.prey ? null : () => { const c = crawlers?.of(armies[0]); return c && !c.v.blind ? c.ship : null; } /* (none at one in its smoke) */, aimUp: AIM_UP, leans: true, size: LARGER, beside: BESIDE,
       }, rng: rng.fork(`${a.side} drives`), squad: () => a.kinds,
     });
   }
@@ -104,6 +104,8 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
     for (let k = 0; k < PLACES; k++) { const p = places[a.way > 0 ? k : PLACES - 1 - k]; if (p.side !== a.side) return p; }
     return null;
   }
+  /** Whether whoever of theirs shoots from the ground at `ship`'s spot leaves you be: their walker is at you near it (warwalker.js). */
+  function kept(ship) { return walker !== null && walker.busy(ship); }
   const guarded = (p) => Boolean(p.gun?.alive || p.bunker?.alive);
   /** Gun and bunker of place `p`, as it begins. */
   function fortify(p) {
@@ -177,7 +179,7 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
       if (d < least && inFront(ship, e) && (!e.grounded || exchanges.answers(e)) && world.clear(from, e.flight.position, e)) [best, least] = [e, d];
     };
     if (a.prey) for (const e of a.prey) look(e);
-    else { look(sim.player, 0.6); for (const w of sim.wing) if (w.side === sim.player.side) look(w); }
+    else { if (!kept(ship)) look(sim.player, 0.6); for (const w of sim.wing) if (w.side === sim.player.side) look(w); }
     if (!best) for (const m of a.marks) if (m.kind === 'vehicle') look(m.e);
     return best;
   }
@@ -217,7 +219,7 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
   armies.forEach(drawUp);
   for (const e of stands) known(e, e.side);
   for (const a of armies) for (const v of a.driven.list) known(v.ship, a.side);
-  if (sector >= CRAWLER.from) crawlers = createWarCrawlers(world, { armies, field, rng: rng.fork('crawlers'), call: (a, c) => air.call(a, c), ground: { weapons: (a) => (a.prey ? YOUR_ARMS : ARMS), also: (a) => (a.prey ? null : flying), aimUp: AIM_UP, size: LARGER, beside: BESIDE, known } });
+  if (sector >= CRAWLER.from) crawlers = createWarCrawlers(world, { armies, field, rng: rng.fork('crawlers'), call: (a, c) => air.call(a, c), ground: { weapons: (a) => (a.prey ? YOUR_ARMS : ARMS), also: (a) => (a.prey ? null : flying), spares: kept, aimUp: AIM_UP, size: LARGER, beside: BESIDE, known } });
   walker = field.road ? createWarWalker(world, { armies, places, field, rng: rng.fork('walker') }) : null;
   const air = createWarAir({ ...world, fly: (side, ...of) => world.fly(side, ...of).map((e) => known(e, side)) }, { armies, places, field, crawlers, walker }, { rng: rng.fork('air'), sector });
 
@@ -271,7 +273,14 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
         flying.length = 0;
         for (const e of air.ours) if (e.alive) flying.push(e);
         for (const b of air.bombers) if (b.ship.alive) flying.push(b.ship);
-        for (const p of places) if (p.gun?.alive && p.gun.friendly) p.gun.ai.quarry = nearestOf(prey, p.gun, POST_GUN.reach);
+        for (const p of places) {
+          if (!p.gun?.alive) continue;
+          if (p.gun.friendly) p.gun.ai.quarry = nearestOf(prey, p.gun, POST_GUN.reach);
+          else if (kept(p.gun) || p.gun.ai.spares) { // theirs, with their walker at you by it, fires at your fliers and not at you
+            p.gun.ai.spares = kept(p.gun);
+            p.gun.ai.quarry = p.gun.ai.spares ? nearestOf(flying, p.gun, POST_GUN.reach) : null;
+          }
+        }
       }
       lines();
       if (walker?.step(dt)) breaks(armies);

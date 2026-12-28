@@ -53,7 +53,7 @@ function siteOf(a, field, high) {
 
 /**
  * The crawlers of `armies` (yours first) over `field`. `world` is groundwar.js's, with `addPart(host, role, { at, normal, hull, radius })` and `say(text)` besides; `ground`, what its own vehicles are handed that the army's are too (vehicles.js):
- * `{ weapons(a), also(a), aimUp, size, beside, known(e, side) }`; `call(a, crawler)` asks for the next lot of `a`'s fliers. `list`: `{ a, ship, v, parts, guard, foe (who last hit it) }`, one an army.
+ * `{ weapons(a), also(a), spares(ship), aimUp, size, beside, known(e, side) }`; `call(a, crawler)` asks for the next lot of `a`'s fliers. `list`: `{ a, ship, v, parts, guard, foe (who last hit it) }`, one an army.
  */
 export function createWarCrawlers(world, { armies, field, ground, call, rng }) {
   const { sim, emit } = world, high = (x, z) => sim.terrain.surfaceAt(x, z), list = armies.map(make);
@@ -69,7 +69,7 @@ export function createWarCrawlers(world, { armies, field, ground, call, rng }) {
     const driven = createVehicles({ sim, emit, spent: world.spent, drawn: (kind) => world.drawn(a.side, kind), vehicle: (...of) => world.vehicle(a.side, ...of), arms: world.arms, clear: world.clear }, {
       ground: {
         ways, lane: (w, kind, i) => lane(i, ways[0]), closes: () => null, route: () => null, tall: () => false, marks: [], jobOf: () => [], atGoal: [], reached() {},
-        prey: a.prey, also: ground.also(a), pace: () => 1, slow: () => a.slow, weapons: { ...weapons, shield: { ...weapons.shield, ...WARD }, crawler: { ...weapons.flaktank, hull: CRAWLER.hull, speed: CRAWLER.speed, turns: CRAWLER.turns, leans: CRAWLER.leans } }, bears: () => false, aimUp: ground.aimUp, leans: true, size: ground.size, beside: ground.beside, foeBy,
+        prey: a.prey, also: ground.also(a), spares: a.prey ? null : ground.spares, pace: () => 1, slow: () => a.slow, weapons: { ...weapons, shield: { ...weapons.shield, ...WARD }, crawler: { ...weapons.flaktank, hull: CRAWLER.hull, speed: CRAWLER.speed, turns: CRAWLER.turns, leans: CRAWLER.leans } }, bears: () => false, aimUp: ground.aimUp, leans: true, size: ground.size, beside: ground.beside, foeBy,
       }, rng: rng.fork(a.side), squad: () => kinds,
     });
     const [v, ...guard] = driven.place(0, () => 0), { ship } = v, look = ATTACKERS[ship.plan.design], s = ship.plan.radius / look.reach, two = look.turrets.filter((t) => t.of.startsWith('flak')).length > 1;
@@ -145,7 +145,7 @@ export function createWarCrawlers(world, { armies, field, ground, call, rng }) {
       if (d < least && turnsTo(c, k, e.flight.position) && world.clear(from, e.flight.position, e)) [best, least] = [e, d];
     };
     if (c.a.prey) for (const e of c.a.prey) look(e);
-    else { look(sim.player); for (const w of sim.wing) if (w.side === sim.player.side) look(w); }
+    else { if (!ground.spares?.(c.ship)) look(sim.player); for (const w of sim.wing) if (w.side === sim.player.side) look(w); }
     return best;
   }
   function quick(c, g, dt) {

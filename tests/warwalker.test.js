@@ -146,6 +146,57 @@ test('while it is at you it leaves your army alone and no more of their fliers c
   assert.ok(!g.walker.busy({ flight: { position: w.body.flight.position.clone().add(new Vector3(500, 0, 0)) } }));
 });
 
+/** `out`'s battle at sector 8, their walker at you and you `far` from it, `round` it, `up` over the ground; `each` is told of each step who hurt you. */
+function hovers(walker, seed, seconds, each, { far = 150, up = 70, turn = 0.05, ready } = {}) {
+  const { sim, g, w } = out(walker, { seed, sector: 8 }), p = sim.player, W = w.body.flight.position;
+  w.takes(w.knees[0], 'player', 999);
+  sim.invincible = false;
+  ready?.({ sim, g, w });
+  let a = seed;
+  for (let t = 0; t < seconds; t += DT) {
+    a += turn * DT;
+    const x = W.x + far * Math.cos(a), z = W.z + far * Math.sin(a);
+    p.flight.position.set(x, sim.terrain.surfaceAt(x, z) + up, z);
+    p.flight.velocity.set(0, 0, 0);
+    [p.dmg.hull, p.dmg.shield] = [p.dmg.hullMax, p.dmg.shieldMax];
+    sim.step(DT, controls(sim));
+    sim.drainEvents();
+    each?.(p.dmg.hull + p.dmg.shield < p.dmg.hullMax + p.dmg.shieldMax ? sim.hurtYou.by : null, t);
+  }
+  return { sim, g, w };
+}
+
+test('while it is at you nothing that shoots from their ground near it goes for you, at sector 8 with their crawler and all', () => {
+  const near = [];
+  for (const id of SHAPES) for (const seed of [1, 2, 3]) {
+    let at = null;
+    const ground = new Map();
+    hovers(id, seed, 40, (by, t) => {
+      for (const e of at.sim.enemies) if (e.grounded && !at.w.has(e)) ground.set(e.id, e);
+      const e = ground.get(by);
+      if (t > 1 && at.w.mode === 'fight' && e && e.flight.position.distanceTo(at.w.body.flight.position) < WAR_WALKER.near - 40) near.push(`${id} ${seed} at ${t.toFixed(0)} s: ${e.role}, r ${e.radius.toFixed(0)}`);
+    }, { ready: (s) => { at = s; } });
+  }
+  assert.deepEqual(near.slice(0, 6), []);
+});
+
+test('break off and it lets you go: far from it for ten seconds, it goes back to its work', () => {
+  for (const id of SHAPES) {
+    const { sim, w } = hovers(id, 1, 5);
+    assert.equal(w.mode, 'fight');
+    const p = sim.player.flight.position, W = w.body.flight.position, x = W.x + 1000, hurt = [];
+    let took = null;
+    for (let t = 0; t < 20 && took === null; t += DT) {
+      p.set(x, sim.terrain.surfaceAt(x, W.z) + 120, W.z);
+      sim.player.flight.velocity.set(0, 0, 0);
+      sim.step(DT, controls(sim));
+      sim.drainEvents();
+      if (w.mode === 'work') took = t;
+    }
+    assert.ok(took !== null && took < 11, `${id}: ${took} s`);
+  }
+});
+
 test('down, a place falls to you and their army holds its fire and gives ground for ten seconds, then fights on', () => {
   const { sim, g, w } = out('keep'), [mine, theirs] = g.armies, held = g.places.filter((p) => p.side === g.yours).length, id = new Set();
   w.down(w.core, 'player');
