@@ -92,6 +92,47 @@ test('at you only within 350 and once you have hit it: three lanes, straight, a 
   }
 });
 
+test('hit once while it is empty, its next salvo is yet for you; from steep over it, it fires at the ground all the same', () => {
+  for (const [up, back, atYou] of [[110, 190, true], [215, 35, false]]) {
+    const { sim, fly, racks } = battle(), at = new Vector3();
+    let v = null;
+    assert.ok(fly(120, () => { v = racks().find((r) => r.salvo.mode === 'stow'); return !v; }), 'one that is empty');
+    v.ship.dmg.hull = v.ship.dmg.hullMax = 1e6;
+    v.ship.ai.hitBy = sim.player.id;
+    const ways = [];
+    let sent = 12;
+    fly(40, () => {
+      const p = v.ship.flight.position;
+      at.set(p.x, p.y + up, p.z + back);
+      if (!atYou) v.ship.ai.hitBy = sim.player.id; // (all the time)
+      if (v.salvo.mode !== 'pack' && v.salvo.sent !== sent) ways.push(v.foe !== null);
+      sent = v.salvo.sent;
+      return ways.length < 12;
+    }, at);
+    assert.deepEqual([ways.length, ways.every((w) => w === atYou)], [12, true], `${up}`);
+  }
+});
+
+test('of an army one rack at a time fires at the ground, and only while its squad is in an exchange as it begins', () => {
+  let begun = 0;
+  for (const seed of [1, 2]) {
+    const { sim, fly } = battle({ seed }), was = new Map();
+    fly(150, () => {
+      for (const a of sim.groundFight.armies) {
+        let at = 0;
+        for (const v of a.driven.list) if (v.kind === 'rack') {
+          const { mode } = v.salvo;
+          if ((mode === 'set' || mode === 'fire') && v.ship.alive) at++;
+          if (mode === 'set' && was.get(v) === 'pack') { begun++; assert.ok(v.war.squad.exchange, 'in an exchange'); }
+          was.set(v, mode);
+        }
+        assert.ok(at <= 1, `${at} at once`);
+      }
+    });
+  }
+  assert.ok(begun >= 10, `${begun} salvos`);
+});
+
 test('a hit of your own gun is told to the rack it falls on', () => {
   const { sim, racks } = battle(), v = racks()[0], f = sim.player.flight, down = new Vector3();
   for (let i = 0; i < 3 / DT && v.struck === null; i++) {

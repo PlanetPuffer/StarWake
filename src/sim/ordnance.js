@@ -152,7 +152,7 @@ export function createOrdnance(max = 160) {
     onDown: null,
     /**
      * `s` is shot down by some defence. One with a `blast` sets off each other missile of its ship's within it of where
-     * it goes, and they theirs (a missile has no other use for a blast).
+     * it goes, and they theirs (a rack's rocket on its way to the ground too).
      */
     shootDown(s, chained = false) {
       api.kill(s);

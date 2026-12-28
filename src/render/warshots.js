@@ -19,9 +19,10 @@ export const SHOTS = Object.freeze({
 export const GREAT = Object.freeze({ glow: 13, ember: 2.6, apart: 5, burns: 1, earth: 2.1, ring: 1.6 });
 /**
  * A rocket rack's salvo: twelve small quick rockets, one after another, and small bursts walking over the ground. `puff`: the smoke each leaves, and the flame in it, every `apart`; `flash`: how large the
- * light where one comes down, and how long (s), `soot`: the puffs of smoke it leaves; `earth` as above.
+ * light where one comes down, and how long (s), `soot`: the puffs of smoke it leaves; `earth` as above, by one in `every`: there is room for
+ * so many fans of it at once (warline.js SHELLS), and a great shell's is not to be cut short.
  */
-export const RIPPLE = Object.freeze({ puff: [0.6, 0.7], apart: 3.6, flash: [12, 0.2], soot: 4, earth: 0.42 });
+export const RIPPLE = Object.freeze({ puff: [0.6, 0.7], apart: 3.6, flash: [12, 0.2], soot: 4, earth: 0.42, every: 3 });
 const HOT = new THREE.Color(2.3, 2, 1.6);
 
 /** The flash and smoke of one shot, by its event `ev` (`arm`, `side`, `pos`, `dir`), through `effects`. */

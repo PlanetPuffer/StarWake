@@ -9,6 +9,8 @@ import { planVehicle } from '../src/gen/shipplan.js';
 import { DROPSHIPS } from '../src/gen/shipkit/dropships.js';
 import { buildShipMesh } from '../src/render/ships.js';
 import { TUCKS } from '../src/sim/vehicles.js';
+import { baseSim, baseWith } from './basefightkit.js';
+import { DT, controls } from './simkit.js';
 import { outlineOf } from './vehiclekit.js';
 
 const MOUNTS = ['tank', 'siegegun', 'flaktank', 'rack'];
@@ -46,4 +48,24 @@ test('its fans turn, and tilt while it drives', () => {
   drive(0, 2);
   assert.ok(state.drives < 0.05, 'and level again');
   assert.ok(TUCKS > 0.3 && TUCKS < 2);
+});
+
+test('it comes down with its shoulders in, puts them out once it is off its dropship, and draws them in again where its way goes through a wall', () => {
+  const sim = baseSim({ base: baseWith({}, { free: false }), seed: 1, sector: 5, side: 'hegemony', by: 'compact' }), seen = new Map();
+  sim.invincible = true;
+  let through = null;
+  for (let i = 0; i < 260 / DT && !through; i++) {
+    sim.player.flight.position.set(0, 800, 0);
+    sim.step(DT, controls(sim));
+    sim.drainEvents();
+    for (const v of sim.baseFight.vehicles) {
+      const { tuck } = v.ship.ai, was = seen.get(v) ?? { first: tuck, out: false, near: false }, { breach, left } = v.lane;
+      seen.set(v, was);
+      if (v.next < v.exits) assert.equal(tuck, 1, 'in while it is aboard');
+      const off = Math.abs(left[v.next] - left[breach]);
+      if (v.next > v.exits + 2 && off > 60 && tuck === 0) was.out = true;
+      if (was.out && v.next === breach && tuck === 1) through = was;
+    }
+  }
+  assert.ok(through && through.first === 1, 'one rode in, spread, and went in narrow');
 });

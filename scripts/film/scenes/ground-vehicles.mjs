@@ -49,7 +49,7 @@ export const SCENES = {
       const [u, w] = uv(who.ship);
       path = (t) => over(u - 190, w - 90 + 34 * t, 0).setY(who.ship.flight.position.y + 105);
       for (let t = 0; t < 1.6; t += 1 / 60) { ride(path, 0); sw.advance(1 / 60); }
-      
+
     },
     fly: (u) => ride(path, u * 5), eye: () => by(30, 16, -22), at: () => who.ship.flight.position.clone().lerp(f.position, 0.09).add(v(0, 1, 0)),
   },
