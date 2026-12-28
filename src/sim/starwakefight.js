@@ -25,7 +25,7 @@ export const PILOT = Object.freeze({
   kit: Object.freeze({ primary: 'pulse', secondaries: Object.freeze(['seeker']), module: null, shield: 'standard', level: 3 }),
 });
 /** Its hull; it hardens under heavy fire as a boss's does (staying.js), so no gun makes it short and none hopeless. It has no shield. */
-export const HULL = 6000, HARDENS = Object.freeze({ knee: 0.012, free: 0.002 });
+export const HULL = 6000, HARDENS = Object.freeze({ knee: 0.006, free: 0.004 });
 /** What multiplies the flight numbers of a stock ship: its own ship's, but for how fast its boost fills. */
 export const FLIES = Object.freeze({ speed: SHIPS.starwake.speed, turn: SHIPS.starwake.turn, boost: SHIPS.starwake.boost, boostSpeed: 1, boostRefill: REFILL });
 /** The one you fight is this much larger than the one you will fly, so that you see it: its hull, what a shot hits of it, and how far apart its wake's bands are. */
@@ -44,7 +44,7 @@ const TAIL = Object.freeze({ far: 280, behind: -0.5, nose: Math.cos(0.3), hit: 0
 /** It flies where you can see it. In: it turns on itself and faces you, firing, still sliding on ahead of you, `sways` to and fro (units a second), as `near` as its gun likes, for `front` s; or comes at you from wherever else it is, for `blind` s. Then out across your nose, for `out` s at the most (`past` if it must come by you first), `aside` and `over` of its gun's `far` off it. From behind you it comes by you this far aside (`by`), and nearer than `room` it bears away from your line. */
 const PASS = Object.freeze({ front: 2, blind: 2, out: 2.4, past: 3.5, sways: 24, room: 40, aside: 0.42, over: 0.24, by: 38 });
 /** You have had your back to it for so long (s): it no longer flies out to be seen, it stays behind you and fires until you turn. */
-const SHUNS = 3.5;
+const SHUNS = 5.5;
 /** You hang far off past `far`, or run past `run`; it closes to `to`. */
 const CHASE = Object.freeze({ far: 350, run: 170, to: 200 });
 /** A heavy shell's fall, a mine and a lance's line it gets out of: so near, and for so long. */
@@ -71,7 +71,7 @@ export function createStarwakeFight(sim, foe, io) {
   let changes = 0;
   const gun = { main: null, second: null, next: null }, s = {
     outrun: false, change: 'none', t: 0, nextAt: CHANGE.every, hold: 0, trigger: 0, held: false,
-    mode: 'fight', until: 0, sign: 1, shunned: 0, leg: 'in', legT: 0, side: 1, high: 0.5, tailRest: 0, tailed: 0, arc: 0, reaches: 0, tow: 0, strain: 0, over: 0, surge: 0, cloaked: 0, burnt: 0, burn: 0, silenced: 0, emp: 0, lays: false, bucket: 0, bucketT: 0, pressed: false, spent: false, inWake: false, wander: 0,
+    mode: 'fight', until: 0, sign: 1, shunned: 0, under: 0, lull: Infinity, leg: 'in', legT: 0, side: 1, high: 0.5, tailRest: 0, tailed: 0, arc: 0, reaches: 0, tow: 0, strain: 0, over: 0, surge: 0, cloaked: 0, burnt: 0, burn: 0, silenced: 0, emp: 0, lays: false, bucket: 0, bucketT: 0, pressed: false, spent: false, inWake: false, wander: 0,
   };
   const OVERDRIVE = { id: 'overdrive', stats: statsFor('overdrive', PILOT.kit.level), active: 0, cooldown: Infinity }; // (as a kit's module: the world runs it down and its fins glow)
   const phases = [0, 1, 2, 3].map(() => rng.range(0, 2 * Math.PI));
@@ -176,7 +176,7 @@ export function createStarwakeFight(sim, foe, io) {
     volley() {
       volleyHarm = 0;
       sim.projectiles.forEachActive(nearShot);
-      return volleyHarm >= BLINKS.harm;
+      return volleyHarm >= BLINKS.harm || (s.under >= BLINKS.under);
     },
     hunted: () => io.hunted(),
     cloak() {
@@ -196,6 +196,7 @@ export function createStarwakeFight(sim, foe, io) {
         goal.copy(f.position).addScaledVector(there.right, sign * BLINKS.aside);
         if (!io.clear(f.position, goal)) continue;
         io.leap(goal);
+        s.under = 0;
         s.mode = 'fight';
         return true;
       }
@@ -247,6 +248,8 @@ export function createStarwakeFight(sim, foe, io) {
     s.over = Math.max(0, s.over - dt);
     if (s.over === 0 && foe.kit.module) foe.kit.module = null;
     s.surge = Math.max(0, s.surge - dt);
+    s.lull += dt;
+    s.under = s.lull < BLINKS.lull ? s.under + dt : 0;
     if (s.arc > 0) {
       foe.kit.empWind = s.arc = Math.max(0, s.arc - dt);
       if (s.arc === 0) {
@@ -366,6 +369,7 @@ export function createStarwakeFight(sim, foe, io) {
       if ((d > CHASE.far || (d > CHASE.run && opens && inFight() && you.flight.boosting) || (drive.on && drive.why === 'chase' && d > CHASE.to)) && goal.dot(nose) > 0.8) why = 'chase';
     }
     const pressed = stepDrive(drive, why, f.boost / foe.params.boostMax, dt);
+    if (pressed) foe.burn = null; // its boost puts out what burns on it
     if (pressed !== s.pressed) {
       s.pressed = pressed;
       emit({ type: 'starwakeBoost', id: foe.id, on: pressed, why: drive.why, pos: f.position.clone() });
@@ -581,7 +585,10 @@ export function createStarwakeFight(sim, foe, io) {
     /** A shot of its main gun has left it. */
     fires() { fired = true; },
     /** It has lost `hull`. */
-    struck(hull) { lostIn[s.bucket] += hull; },
+    struck(hull) {
+      lostIn[s.bucket] += hull;
+      s.lull = 0;
+    },
     /** A shot of its main gun has hurt you: the acid sprayer's goes on burning. */
     seared() { const g = MAIN[gun.main]; if (g?.burn) { s.burnt = g.burnTime; s.burn = g.burn; } },
     /** Its pulse has caught you: your guns are out for `lasts` s, never your controls. */

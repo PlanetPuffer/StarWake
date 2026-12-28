@@ -90,7 +90,7 @@ test('its guns change some every 15 s: bare half a second, and a full second bef
 test('its shot does the harm its table says, by your own gun', () => {
   const sim = safe({ seed: 2 });
   const harms = new Set();
-  flown(sim, 140, null, () => { sim.projectiles.forEachActive((b) => { if (b.owner === 'enemy' && !b.bounced) harms.add(`${sim.starwake.gun.main}:${b.damage.toFixed(2)}`); }); return false; });
+  flown(sim, 140, null, () => { sim.projectiles.forEachActive((b) => { if (b.owner === 'enemy' && !b.bounced && !sim.starwake.great.flying) harms.add(`${sim.starwake.gun.main}:${b.damage.toFixed(2)}`); }); return false; });
   for (const id of ['pulse', 'scatter', 'rail', 'needlegun', 'arccaster', 'massdriver']) if ([...harms].some((h) => h.startsWith(`${id}:`))) assert.ok(harms.has(`${id}:${MAIN[id].harm.toFixed(2)}`), `${id}: ${[...harms]}`);
   assert.ok(harms.size >= 5);
 });
@@ -671,7 +671,7 @@ test('its aim is its own again after a rail', () => {
 test('its penetration missile opens you for its time, not for good', () => {
   const sim = safe();
   let longest = 0, held = 0;
-  for (let i = 0; i < 150 * 60; i++) {
+  for (let i = 0; i < 300 * 60; i++) {
     sim.step(DT, controls(sim));
     sim.drainEvents();
     held = sim.player.breach.left > 0 ? held + DT : 0;

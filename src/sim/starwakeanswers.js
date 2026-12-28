@@ -16,8 +16,8 @@ export const ANSWERS = Object.freeze([
 ]);
 /** Its cloak: at so much of its hull lost within `within` seconds, for `lasts`. */
 export const CLOAKS = Object.freeze({ at: 0.035, within: 3, lasts: 3.5 });
-/** Its blink: a volley of `harm` at the least, `soon` seconds from it. It leaps so far `aside`, across your nose, toward the flank of yours it is nearer. */
-export const BLINKS = Object.freeze({ soon: 0.3, harm: 30, aside: 85 });
+/** Its blink: a volley of `harm` at the least, `soon` seconds from it, or fire that has not let it go for `under` s, no more than `lull` between two hits (an arc or a beam is there as it is fired: nobody sees one coming). It leaps so far `aside`, across your nose, toward the flank of yours it is nearer. */
+export const BLINKS = Object.freeze({ soon: 0.3, harm: 30, under: 0.7, lull: 0.3, aside: 85 });
 
 /** Its arc burst: you within `near`; a ring as wide as `radius` closes in for `warns` s, and strikes whoever is in it then: `harm` of a stock hull at its heart. */
 export const ARC = Object.freeze({ near: 40, radius: 75, warns: 0.6, harm: 22 });
