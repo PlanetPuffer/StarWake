@@ -65,5 +65,5 @@ export const COMMUNION_SOUNDS = Object.freeze({
     k.burst(at + 1, 5.6, 0.03, 'bandpass', 2400, 5200, out, { q: 0.7, a: 2.8 });
   } },
   /** The hint before it: your own name for a star, said once, close by your ear. */
-  communionHint: { bus: 'ships', takes: 0, dur: 3.1, play(k, t, out) { voice(k, t, out, WAYS[2], 104, 2.9, 0.1); } },
+  communionHint: { bus: 'ships', takes: 0, dur: 2.92, play(k, t, out) { voice(k, t, out, WAYS[2], 104, 2.9, 0.1); } },
 });

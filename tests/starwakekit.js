@@ -37,6 +37,7 @@ export const STAR_HANDS = Object.freeze({
   weak: Object.freeze({ ...DUEL_HANDS.weak, breaks: 0.15, late: 0.5, flares: 0, tail: 3, finds: 4 }),
   average: Object.freeze({ ...DUEL_HANDS.average, breaks: 0.4, late: 0.35, flares: 0.5, tail: 1.8, finds: 2 }),
   good: Object.freeze({ ...DUEL_HANDS.good, breaks: 0.75, late: 0.2, flares: 1, tail: 0.9, finds: 1.2 }),
+  sits: Object.freeze({ ...DUEL_HANDS.good, breaks: 0.75, late: 0.2, flares: 1, tail: 0.9, finds: Infinity }), // a good one who lets Communion run out
 });
 const SIGNS = new Set(['glint', 'starwakeWinds', 'flakMark', 'empWind', 'starwakeDash', 'starwakeTurns', 'starwakeLoose', 'starwakeAims']);
 const AGAIN = 0.45; // a second sign of the road's is answered so long after the last break began: whoever has just turned turns again (s)
