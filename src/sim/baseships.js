@@ -66,10 +66,10 @@ const STRIP_HOST = Object.freeze({ id: -1, flight: Object.freeze({ velocity: Obj
 
 const outOf = (p) => hypot2(p.x, p.z);
 
-/** How far `e` counts as for base ship `w`: as it is, farther with another of the base's on it; Infinity where `w` may not go for it. */
-function far(w, e, sim) {
-  if (!fair(e) || e.arrival > 0 || (w.keeps && outOf(e.flight.position) > KEEPS)) return Infinity;
+/** How far `e` counts as for base ship `w`: as it is, farther with another of the base's on it; Infinity where `w` may not go for it, or it is not within `most` as it is. */
+function far(w, e, sim, most = Infinity) {
   const d = e.flight.position.distanceTo(w.flight.position);
+  if (d >= most || !fair(e) || e.arrival > 0 || (w.keeps && outOf(e.flight.position) > KEEPS)) return Infinity;
   return sim.wing.some((o) => o !== w && o.ofBase && o.alive && o.mind.foe === e) ? d * CROWD : d;
 }
 

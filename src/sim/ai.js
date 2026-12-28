@@ -21,7 +21,7 @@ import { arriving } from './hyperspace.js';
 import { ON_AIM, barrel, gunPoint, pivotOf, pivotPoint, reachLeft, turnPivot } from './pivots.js';
 import { createOvarch, ovarch } from './ovarchfight.js';
 import { ORBS, createMaelstrom, maelstrom } from './maelstromfight.js';
-import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, bodily, emitterOf, isShut, jammed, mawOf, phaseOf, shipGap, shipHit, stageOf } from './boss.js';
+import { BEAMS, BOSS_PHASES, CARRIER_FIGHTERS, SQRT3, bodily, emitterOf, isShut, jammed, mawOf, phaseOf, shipGap, shipHit, stageOf } from './boss.js';
 import { carryBeam, chargeBeam, createBeam, stepBeam } from './beam.js';
 import { harmer, holdMark, markFor, mateOf, pickGunMark, restAfter, showsTill, spend, stung } from './bossquarry.js';
 import { hullAvoidance } from './capital.js';
@@ -539,6 +539,10 @@ export const ROLE_STATS = {
   // wreck's (HUSK_SHARE); its `creep` runs 0 to 1, and at 1 the wreck rises. A `growth`: it pays and drops nothing.
   husk: { class: 'creature', hull: 1, shield: 0, fireInterval: Infinity, creature: true, moored: true, growth: true, flight: FLIGHT_DEFAULTS },
 };
+// Each with every field any of them has, undefined where it has none, in one order, so that they are all laid out alike: the step reads a few of these fields of every ship many times
+// over, each ship of another role, and an engine reads a field several times faster of things laid out alike.
+const NO_STATS = Object.fromEntries(Object.values(ROLE_STATS).flatMap(Object.keys).map((field) => [field, undefined]));
+for (const role of Object.keys(ROLE_STATS)) ROLE_STATS[role] = { ...NO_STATS, ...ROLE_STATS[role] };
 
 const AIM_TRACK = 8;           // per second: an unlocked aim keeps up with the player, so only the lock can be dodged
 const SNIPER_AHEAD = 300;      // a sniper's station: this far ahead of the player…
@@ -889,7 +893,8 @@ export function avoidance(ship, sim, out, also = NO_OBSTACLES) {
   for (const o of sim.bodies) bodyPush(ship, o, out);
   if (sim.space?.kind === 'flare' && shows(sim.space)) flarePush(ship, sim, out);
   for (const o of also) push(ship, o, out);
-  for (const cap of sim.solidHulls) hullAvoidance(ship, cap, LOOKAHEAD, AVOID_MARGIN, AVOID_STRENGTH, out); // by its solids (a capital's or a section's): a sphere would shut its gaps
+  const low = Math.min(pos.y, pos.y + vel.y * LOOKAHEAD) - (ship.radius + AVOID_MARGIN) * SQRT3;
+  for (const cap of sim.solidHulls) if (!(low > cap.roof)) hullAvoidance(ship, cap, LOOKAHEAD, AVOID_MARGIN, AVOID_STRENGTH, out); // by its solids (a capital's or a section's): a sphere would shut its gaps
   return out;
 }
 
