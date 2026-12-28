@@ -144,15 +144,16 @@ export function* lay(sky, craft) {
   if (idle < trips.length * 4) return false;
   const ways = trips.map(({ keys, gone, backs }, i) => (gone ? keys : turned(keys, trips.at(i - 1).keys.at(-1).yaw, backs || (craft.drives ? 0 : OFF)))), waits = trips.map(({ wait, brief }) => brief ?? Math.floor((idle * wait) / share)), extra = ROUND - flying - waits.reduce((n, w) => n + w, 0);
   const stands = trips.map(({ gone }, i) => ({ ...ways[i][0], yaw: trips.at(i - 1).keys.at(-1).yaw, pitch: 0, roll: 0, size: gone ? 0 : 1 }));
+  const hit = ways.map(() => 0), busy = ways.map(() => 0); // where each way, and each place it waits at, last met another: looked at first, as it mostly does again a little later
   for (let turn = 0; turn < ROUND; turn += 13) {
-    if (turn % 4 === 0) yield;
+    yield;
     const keys = new Array(ROUND), begin = craft.from + turn;
     let k = begin, spare = extra;
     const wait = (i, n) => { const p = stands[i]; for (; n > 0; n--, k++) { if (p.size && !clear(sky, craft, k % ROUND, p.at, p.at)) return false; keys[k % ROUND] = p; } return true; };
-    const met = (way) => { for (let j = 0; j < way.length - 1; j++) if (!clear(sky, craft, (k + j) % ROUND, way[j].at, way[j + 1].at)) return true; return false; };
-    const taken = (i, from) => { const p = stands[i % trips.length]; if (p.size) for (let j = 0; j < waits[i]; j++) if (!clear(sky, craft, (from + j) % ROUND, p.at, p.at)) return true; return false; };
+    const met = (i) => { const way = ways[i], n = way.length - 1, from = hit[i]; for (let m = 0; m < n; m++) { const j = (from + m) % n; if (!clear(sky, craft, (k + j) % ROUND, way[j].at, way[j + 1].at)) { hit[i] = j; return true; } } return false; };
+    const taken = (i, from) => { const at = i % trips.length, p = stands[at], n = waits[at], first = busy[at]; if (p.size) for (let m = 0; m < n; m++) { const j = (first + m) % n; if (!clear(sky, craft, (from + j) % ROUND, p.at, p.at)) { busy[at] = j; return true; } } return false; };
     const fits = wait(0, waits[0]) && trips.every((_, i) => { // it sets off once its way is clear, and the place it goes to for as long as it stands there
-      while (met(ways[i]) || taken(i + 1, k + ways[i].length)) { if ((spare -= 2) < 0 || !wait(i, 2)) return false; }
+      while (met(i) || taken(i + 1, k + ways[i].length)) { if ((spare -= 2) < 0 || !wait(i, 2)) return false; }
       for (const p of ways[i]) keys[k++ % ROUND] = p;
       return i === trips.length - 1 || wait(i + 1, waits[i + 1]);
     }) && wait(0, begin + ROUND - k);

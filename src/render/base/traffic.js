@@ -17,8 +17,9 @@ export function level(top, [x, z], r, rough = 0.9) {
     if (Math.hypot(a, b) > r) continue;
     const y = Math.max(top(x + a, z + b), topAt(x + a, z + b));
     low = Math.min(low, y); high = Math.max(high, y);
+    if (high - low >= rough) return null;
   }
-  return high - low < rough ? high : null;
+  return high;
 }
 /** Whether (x, z) lies `by` off the carts' ways. */
 export const offWays = ([x, z], by) => CARTWAYS.every((way) => offWay(way, x, z) > by);
@@ -141,10 +142,13 @@ function called({ port }, there) {
   return out;
 }
 const WIDE = 624, CELL = 6, SIDE = (2 * WIDE) / CELL; // what the base stands on, its port over the drop too, and the squares it is looked at in
-/** The highest thing in each square of the base: a mast between two looks at `top` would be missed. */
-function talls(top) {
+/** The highest thing in each square of the base: a mast between two looks at `top` would be missed. In steps: a million looks. */
+function* talls(top) {
   const map = new Float32Array(SIDE * SIDE).fill(-Infinity);
-  for (let i = 0; i < SIDE * 5; i++) for (let j = 0; j < SIDE * 5; j++) { const k = Math.floor(i / 5) * SIDE + Math.floor(j / 5), y = top((j + 0.5) * (CELL / 5) - WIDE, (i + 0.5) * (CELL / 5) - WIDE); if (y > map[k]) map[k] = y; }
+  for (let i = 0; i < SIDE * 5; i++) {
+    if (i % 40 === 39) yield null;
+    for (let j = 0; j < SIDE * 5; j++) { const k = Math.floor(i / 5) * SIDE + Math.floor(j / 5), y = top((j + 0.5) * (CELL / 5) - WIDE, (i + 0.5) * (CELL / 5) - WIDE); if (y > map[k]) map[k] = y; }
+  }
   return map;
 }
 /** Whether (x, z) is over the part of the strip where your ship runs, or your way in to it. */
@@ -158,7 +162,7 @@ function shortWay(keys) {
 function* flown(state, top) {
   const list = errands(state, top), domes = domesOf(state);
   yield null;
-  const tall = talls(top), square = (v) => Math.min(SIDE - 1, Math.max(0, Math.floor((v + WIDE) / CELL)));
+  const tall = yield* talls(top), square = (v) => Math.min(SIDE - 1, Math.max(0, Math.floor((v + WIDE) / CELL)));
   const over = (wide) => (x, z) => {
     if (Math.hypot(x, z) > 800) return 290; // the tops beyond, and what grows on them
     let y = topAt(x, z) + 24;
@@ -239,10 +243,11 @@ export function* timetable(state, top) {
 }
 const DRAWN = { trader, bulker: () => bulker, freighter: () => freighter, hauler: () => hauler, cutter: () => cutter, skiff, shuttle, cart }, LOADS = { freight, ammunition, parts };
 const STOWED = 7; // how far down what is set down goes, under the plate
-/** Puts what `sky` has into the crowd `m` (movers.js), with what it carries and the plates it lands on. */
-export function traffic(m, sky) {
+/** Puts what `sky` has into the crowd `m` (movers.js), with what it carries and the plates it lands on; in steps. */
+export function* traffic(m, sky) {
   const add = (what, draw, craft) => { m.shape(what, draw); m.add(what, placed(craft), { period: ROUND * BEAT, rows: ROWS, size: craft.size }); }, laid = new Set();
   for (const craft of sky) {
+    yield;
     const [kind, k] = craft.what.split(' ');
     add(craft.what, DRAWN[kind](Number(k)), craft);
     if (craft.load === 'people') { m.shape('people', party); m.add('people', placed({ ...craft, keys: people(craft) }), { period: ROUND * BEAT, rows: ROWS, step: 8, size: 1.2 }); }

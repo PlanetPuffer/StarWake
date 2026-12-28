@@ -70,7 +70,7 @@ function glowTexture() {
 /**
  * The base, made for good, in steps (a generator, for the page to go on between them): `object` and `fog` for the view's scene,
  * `view` its still camera ({ eye, look, fov }). `show(state)` draws it as `state` has it, `showing(state)` the same in steps (the next
- * one, `finish()` or `rest()` runs to its end what is left of them);
+ * one, `finish()` or `rest()` runs what is left of them till all stands); what moves over it comes last: `showing(state)` once more goes on with that, as does each frame drawn;
  * `update(time, camera, quality)` each frame, in the light of `clock`'s `hour`; `solids()` makes, in steps, what a ship must keep clear of as it stands; `rest()`
  * frees all it holds on the GPU, to be drawn there again by the next `show`.
  */
@@ -203,7 +203,7 @@ export function* buildBase(gfx, clock) {
     plants.terraces(shade.top, kept);
     picture.heights.needsUpdate = true;
     yield;
-    yield* life.showing(state, all('lamps'), shade.top, gfx.quality);
+    life.show(state, all('lamps'), shade.top);
     yield;
     // What stands on it that is the game's own: defences, smoke, light and domes; and the ships at their berths.
     clear(works);
@@ -241,10 +241,10 @@ export function* buildBase(gfx, clock) {
     renderer.shadowMap.needsUpdate = true;
   });
 
-  let under = null; // the steps of the last `showing`, which may not have been run to their end
-  /** What is under way, finished now: half drawn, a piece has lost its old triangles and not yet its new. */
-  const finish = () => { if (under) inOneGo(under); };
-  function* stand(state) {
+  let under = null; // the last `showing`, which may not have been run to its end: { steps, state, stands: whether all stands there and only what moves over it is still to be laid }
+  /** What is under way, finished now: half drawn, a piece has lost its old triangles and not yet its new. What moves is laid as frames go by (life.js). */
+  const finish = () => { while (under && !under.stands) if (under.steps.next().done) under = null; };
+  function* stand(state, me) {
     const { renderer } = gfx, fresh = JSON.stringify(state) !== JSON.stringify(shown);
     if (fresh) yield* build(state);
     if (rested) for (const d of bakes) { d(renderer); yield; }
@@ -258,6 +258,9 @@ export function* buildBase(gfx, clock) {
     awake = true;
     rested = false;
     shown = state;
+    me.stands = true;
+    yield;
+    yield* life.laying(gfx.quality);
   }
 
   return {
@@ -285,12 +288,15 @@ export function* buildBase(gfx, clock) {
       parked.only(stood = stands);
       cast = true;
     },
-    show(state) { inOneGo(this.showing(state)); },
+    show(state) { this.showing(state); finish(); },
     showing(state) {
-      finish();
       flown = false;
-      under = stand(state);
-      return under;
+      if (under?.stands && under.state === state) return under.steps;
+      finish();
+      under?.steps.return(); // what it was still laying is out of date
+      under = { state, stands: false };
+      under.steps = stand(state, under);
+      return under.steps;
     },
     finish,
     solids() {
@@ -317,6 +323,7 @@ export function* buildBase(gfx, clock) {
     get cloud() { return cloud; },
     rest() {
       finish();
+      under = null;
       if (!awake) return;
       awake = false;
       rested = true;

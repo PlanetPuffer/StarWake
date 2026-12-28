@@ -16,6 +16,7 @@
 //   summary → the run is over and banked; Continue goes to the hangar
 import { Vector3 } from 'three';
 import { randomSeed } from './core/rng.js';
+import { inOneGo } from './core/steps.js';
 import { createRenderer } from './render/renderer.js';
 import { buildView, createView, warmSpace } from './render/view.js';
 import { ON_STRIP, STRIP_VIEW, buildBase } from './render/base.js';
@@ -285,7 +286,7 @@ function show(next, made = null, place = null) {
   else jump.stop(); // shown at once, whatever was under way
   view = made ?? createView(sim, gfx, place);
   last?.dispose();
-  if (!place) base?.rest();
+  if (!place) { wanted = null; base?.rest(); }
   wasBoosting = false;
   if (mode !== 'takeoff' && !visit) audio.setMusic(sim.seed, sim.plan.environment);
 }
@@ -310,28 +311,34 @@ function shipAtBase() {
   return at;
 }
 
-let standing = false; // whether a purchase is being stood on your base
+let wanted = null; // how your base is to stand, while it is being stood so
 /**
- * What the hangar just bought for your base, stood there a part of a frame at a time, and drawn once it is whole. Bought
- * while one is under way, it waits its turn: starting at once would finish the other in one go.
+ * Your base stood as `state` has it a part of a frame at a time, and drawn once it is whole: what was just bought, or what is left to lay
+ * of what moves there. Wanted while one is under way, it waits its turn: starting at once would finish the other in one go.
  */
-function standBought() {
-  if (standing) return;
-  standing = true;
-  let of = progress.base, steps = base.showing(sceneOf(of));
+function standAs(state) {
+  const under = wanted;
+  wanted = state;
+  if (under) return;
+  let of = state, steps = base.showing(of);
   const more = () => {
     if (workOn(steps, 4).done) {
-      if (of === progress.base) {
-        standing = false;
+      if (!wanted || of === wanted) {
+        wanted = null;
         if (mode === 'hangar') frame(0, 1);
         return;
       }
-      of = progress.base;
-      steps = base.showing(sceneOf(of));
+      of = wanted;
+      steps = base.showing(of);
     }
     requestAnimationFrame(more);
   };
   requestAnimationFrame(more);
+}
+/** What waits to be stood there, there now. */
+function stoodNow() {
+  if (wanted) base.show(wanted);
+  wanted = null;
 }
 
 /** Your ship there, behind the title and the hangar. */
@@ -341,6 +348,7 @@ function showBackdrop(state = sceneOf(progress.base)) {
   base.settle(STRIP_VIEW.eye); // drawn once and left: the land you flew away from is made again now
   show(shipAtBase(), null, base);
   frame(0, 1); // places the camera so the screen sits over the base
+  standAs(state); // what moves there is laid behind it
 }
 
 /** The first backdrop of the page, made in steps with the title up. */
@@ -1132,6 +1140,7 @@ function launch() {
  */
 function takeOff(next) {
   if (opening) raiseBackdrop(true);
+  stoodNow(); // what is solid is what was bought
   const { player, playerParams } = sim;
   takeoff = {
     next, solids: null, over: null, // over: space over the base, ready to be flown in
@@ -1416,7 +1425,7 @@ function actAtBase(act) {
     audio.mend();
   } else {
     soundAct(act, run.base);
-    if (visit) base.show(sceneOf(run.base)); // what was built stands there as you take off
+    if (visit) standAs(sceneOf(run.base)); // what was built stands there as you take off
   }
   showVisit();
 }
@@ -1886,7 +1895,7 @@ const city = createCityView(document.getElementById('cityview'), {
 });
 function viewCity() {
   if (opening) raiseBackdrop(true);
-  base.finish(); // a purchase still being stood there
+  stoodNow(); // a purchase still being stood there
   setMode('cityview');
   dock.setWatched(false); // its ship stands still while unseen
   city.open(STRIP_VIEW);
@@ -2059,7 +2068,7 @@ const dock = createDock(document.getElementById('dock'), {
     soundAct(act, progress.base);
     saveProgress();
     dock.refresh(progress, loadouts);
-    standBought();
+    standAs(sceneOf(progress.base));
   },
   onFix(part) { // a broken part of your capital, or all of them: between runs only, as the Shop
     if (liveRun()) return;
@@ -2255,6 +2264,7 @@ window.starwake = {
   showBase(state, from = null) {
     showBackdrop(BASE_STATES[state]);
     base.view = BASE_VIEWS[from] ?? STRIP_VIEW;
+    inOneGo(base.showing(BASE_STATES[state])); // what moves there too
     frame(0, 1);
     return true;
   },

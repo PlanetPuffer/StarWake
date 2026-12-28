@@ -285,7 +285,7 @@ test('its places in the picture are the way it was given, to half a unit', () =>
 
 test('the glows are drawn by night only; none in a fight, and on Low nothing is made till it is High', () => {
   const life = createLife(new THREE.Texture()), eye = { position: new THREE.Vector3(0, 300, 500) }, { top } = stood(BASE_STATES.full), fog = { color: new THREE.Color(), near: 700, far: 2150 };
-  const drawn = (state, quality, lamps) => { inOneGo(life.showing(state, [[0, 210, 0, 1, '#ffffff', 0]], top, quality)); life.update(1, eye, quality, lamps, fog, 900); return life.object.visible ? life.object.children.filter((o) => o.visible).map((o) => o.name) : []; };
+  const drawn = (state, quality, lamps) => { life.show(state, [[0, 210, 0, 1, '#ffffff', 0]], top); inOneGo(life.laying(quality)); life.update(1, eye, quality, lamps, fog, 900); return life.object.visible ? life.object.children.filter((o) => o.visible).map((o) => o.name) : []; };
   const movers = life.object.children.find((o) => o.name === 'movers');
   assert.deepEqual(drawn(BASE_STATES.full, 'low', 0), []);
   assert.equal(movers.geometry.attributes.position, undefined, 'made on Low');
@@ -302,6 +302,23 @@ test('the glows are drawn by night only; none in a fight, and on Low nothing is 
   const { geometry: small } = movers;
   drawn({ ...BASE_STATES.broken, store: [{ id: 'flak', level: 3 }] }, 'high', 0);
   assert.notEqual(movers.geometry, small, 'not made again though the store, and so the town, has grown');
+  life.rest();
+});
+
+test('what moves is laid a part of a frame at a time by the frames drawn, the old going on till the new is whole; none in a fight', () => {
+  const life = createLife(new THREE.Texture()), eye = { position: new THREE.Vector3(0, 300, 500) }, fog = { color: new THREE.Color(), near: 700, far: 2150 }, movers = life.object.children.find((o) => o.name === 'movers');
+  const show = (state) => life.show(state, [], stood(BASE_STATES.port5).top), frame = () => { const was = performance.now(); life.update(1, eye, 'high', 0, fog, 900); return performance.now() - was; };
+  show(BASE_STATES.port5);
+  const { geometry } = movers, took = [];
+  while (movers.geometry === geometry && took.length < 5000) took.push(frame());
+  assert.ok(movers.geometry !== geometry && took.length > 20, `laid in ${took.length} frames`);
+  const whole = movers.geometry;
+  show(BASE_STATES.port5broken);
+  frame();
+  assert.ok(life.object.visible && movers.geometry === whole, 'as it was till the new is laid');
+  show({ ...BASE_STATES.port5broken, fight: true });
+  for (let i = 0; i < 50; i++) frame();
+  assert.ok(!life.object.visible && movers.geometry === whole, 'nothing is laid in a fight');
   life.rest();
 });
 
