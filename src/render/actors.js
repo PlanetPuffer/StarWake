@@ -944,6 +944,10 @@ export function* buildActors(sim, root, shade = null) {
         if (ev.kind === 'acid') ordnance.acidBurst(ev.pos, ev.radius);
         else if (ev.kind === 'smoke') effects.smokeBurst(ev.pos);
         else if (ev.kind === 'great') ordnance.greatBurst(ev.pos, ev.radius); // a great rocket's
+        else if (ev.quake) { // a great walker's salvo coming down together
+          ordnance.greatBurst(ev.pos, ev.radius);
+          for (let k = 0; k < 4; k++) effects.soot(ev.pos, 6, 2.2);
+        }
         else if (ev.kind === 'star') effects.sparks(ev.pos, false, 'strong'); // its fire is starwakeroad.js's: no ring, for it is often on you
         else if (ev.kind === 'rocket') rippleLands(effects, ev.pos); // a rack's, on the ground
         else if (ev.wall || (ev.kind === 'flak' && ev.by === (sim.walker ?? sim.diver ?? sim.fort)?.core.id)) { // (its gun may have been destroyed since it fired)

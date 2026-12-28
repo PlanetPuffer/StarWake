@@ -2753,12 +2753,11 @@ export function createSim({
         const far = from.distanceTo(at);
         sim.ordnance.spawn({ ...shot(core, st), kind: 'shell', great: true, clearOf: sim.walker.body, pos: from, vel: _w.copy(at).sub(from).multiplyScalar(speed / far), life: far / speed });
       },
-      /** A missile up out of its crown and over, down there. */
-      missile(core, from, at, { speed, loft }, st) {
-        const far = Math.hypot(at.x - from.x, at.z - from.z), high = (far * Math.tan(loft)) / 4, life = far / (speed * Math.cos(loft));
-        _w.copy(at).sub(from).divideScalar(life);
-        _w.y += (4 * high) / life;
-        sim.ordnance.spawn({ ...shot(core, st), kind: 'missile', rack: true, clearOf: sim.walker.body, size: 1.8, pos: from, vel: _w, fall: (8 * high) / life ** 2, speed, turnRate: 0, target: null, life: life + 1 }); // (it goes on till it meets the ground)
+      /** A missile up out of its crown, `high` over the straight way, and down there `takes` s on; `quake`: its burst is drawn as the whole salvo's blow. */
+      missile(core, from, at, { takes, high, quake }, st) {
+        _w.copy(at).sub(from).divideScalar(takes);
+        _w.y += (4 * high) / takes;
+        sim.ordnance.spawn({ ...shot(core, st), kind: 'missile', rack: true, quake, clearOf: sim.walker.body, size: 1.8, pos: from, vel: _w, fall: (8 * high) / takes ** 2, turnRate: 0, target: null, life: takes + 1 }); // (it goes on till it meets the ground)
       },
       /** Its beam, on the ground at `to` now: whoever stands within `wide` of that, or flies into it, is burnt once (`met`). Where it ends: a wall or a dome of yours stops it. */
       beam(core, from, to, wide, met, { damage, air }) {
@@ -12677,9 +12676,9 @@ export function createSim({
    * a nova goes off when an enemy breaks the shield: an enemy must never set off a tank beside the player.
    */
   function burst(o, at, kind) {
-    const radius = o.blast, damage = o.damage, owner = o.owner, damageKind = o.damageKind, source = o.source, side = o.side, center = at.clone(), { wall, quiet, bomb, air } = o;
+    const radius = o.blast, damage = o.damage, owner = o.owner, damageKind = o.damageKind, source = o.source, side = o.side, center = at.clone(), { wall, quiet, bomb, air, quake } = o;
     sim.ordnance.kill(o);
-    emit({ type: 'burst', kind, pos: center.clone(), radius, by: source, ...(wall && { wall, quiet }), ...(bomb && { bomb }) });
+    emit({ type: 'burst', kind, pos: center.clone(), radius, by: source, ...(wall && { wall, quiet }), ...(bomb && { bomb }), ...(quake && { quake }) });
     if (air > 0) return greatBlast(foesOf(owner, side).filter((e) => !fireStop(owner, side, center, e.flight.position)), center, radius, damage, air, credit(owner), damageKind, source);
     blast(center, radius, damage, owner, damageKind, source, side);
     if (owner === 'player') {

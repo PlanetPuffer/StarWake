@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { APART, PLACES, ROAD } from '../src/gen/battlefield.js';
 import { WALKERS } from '../src/gen/walkerplan.js';
-import { WAR_WALKER } from '../src/sim/warwalker.js';
+import { SHOTS, WAR_WALKER } from '../src/sim/warwalker.js';
 import { warSim } from './groundwarkit.js';
 import { DT, controls } from './simkit.js';
 
@@ -84,6 +84,27 @@ test('it goes for your army alone: its mark lies still before it strikes, and wh
     assert.ok(hurt >= 2, `${id} hurt ${hurt} of yours`);
     assert.ok(w.mode === 'work' && near > 100);
   }
+});
+
+test('the keep’s missiles are seen going up from it and come down together, as one great blow', () => {
+  const { sim, w } = out('keep');
+  let top = -Infinity, from = null, salvos = [], sent = [];
+  runs(sim, 90, (events, t) => {
+    sim.ordnance.forEachActive((o) => { if (o.source === w.core.id && o.kind === 'missile' && from !== null) top = Math.max(top, o.pos.y - from); });
+    for (const e of events) {
+      if (e.type === 'walker' && e.what === 'fired') { from ??= e.pos.y; sent.push(t); }
+      if (e.type === 'burst' && e.by === w.core.id) { if (!(t - salvos.at(-1)?.[0].t < 1)) salvos.push([]); salvos.at(-1).push({ t, quake: Boolean(e.quake) }); }
+    }
+    return salvos.length === 2 && t - salvos[1][0].t > 1 ? 'stop' : undefined;
+  });
+  assert.equal(salvos.length, 2);
+  for (const salvo of salvos) {
+    assert.equal(salvo.length, SHOTS.keep.count);
+    assert.ok(salvo.at(-1).t - salvo[0].t < 0.15, `came down over ${salvo.at(-1).t - salvo[0].t} s`);
+    assert.equal(salvo.filter((b) => b.quake).length, 1);
+  }
+  assert.ok(salvos[0][0].t - sent[0] >= SHOTS.keep.takes - 0.1, `${salvos[0][0].t - sent[0]} s up`);
+  assert.ok(top >= SHOTS.keep.rise * 0.9, `climbed ${top}`);
 });
 
 test('it strikes at a knot no oftener than every 17 seconds', () => {

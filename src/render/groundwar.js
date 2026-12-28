@@ -78,7 +78,7 @@ export function createWarView(sim, root, sun, sky) {
       else if (ev.type === 'explode' && ev.role === 'vehicle') around.shell(ev.pos.x, ev.pos.z, 1);
       else if (ev.type === 'burst' && ev.by !== sim.player.id && !sim.wing.some((w) => w.id === ev.by)) {
         if (ev.kind === 'shell') around.shell(ev.pos.x, ev.pos.z, ev.bomb ? BOMBED : GREAT.earth);
-        else if (ev.kind === 'great') { if (ev.pos.y - ground(ev.pos.x, ev.pos.z) < LOW) around.shell(ev.pos.x, ev.pos.z, GREAT.earth); }
+        else if (ev.quake || ev.kind === 'great') { if (ev.pos.y - ground(ev.pos.x, ev.pos.z) < LOW) around.shell(ev.pos.x, ev.pos.z, GREAT.earth); }
         else if (ev.kind === 'rocket' && ev.pos.y - ground(ev.pos.x, ev.pos.z) < LOW && rockets++ % RIPPLE.every === 0) around.shell(ev.pos.x, ev.pos.z, RIPPLE.earth);
       }
     },

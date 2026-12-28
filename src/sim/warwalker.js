@@ -13,8 +13,8 @@ import { hypot2 } from './hypot.js';
  * It turns on you once you have done it `wakes` (times the sector's hull too) `within` so many s, and then their flak tanks within `near` of it leave you to it. Lost, its army holds its fire and gives ground for `shaken` s, and a place falls.
  */
 export const WAR_WALKER = Object.freeze({ from: 5, taken: 2, after: 100, behind: 150, off: 130, again: 70, every: Object.freeze([17, 24]), reach: 1000, lays: 3, holds: 0.7, damage: 155, blast: 22, air: 60, wakes: 40, within: 5, near: 400, shaken: 10 });
-/** What each does it with: the siege gun's great shell, so fast; so many of the keep's missiles, one every `every` s, all at one spot; the gantry's beam, drawn `long` over the ground in `lasts`, which does `share` of that to all it goes over, `wide` to either side. */
-export const SHOTS = Object.freeze({ siege: Object.freeze({ speed: 420 }), keep: Object.freeze({ count: 5, every: 0.16, speed: 320, loft: 0.75 }), gantry: Object.freeze({ long: 110, lasts: 1.5, wide: 13, share: 0.7 }) });
+/** What each does it with: the siege gun's great shell, so fast; so many of the keep's missiles, one every `every` s, climbing at least `rise` above its crown and all down together at one spot, `takes` s or more after the first; the gantry's beam, drawn `long` over the ground in `lasts`, which does `share` of that to all it goes over, `wide` to either side. */
+export const SHOTS = Object.freeze({ siege: Object.freeze({ speed: 420 }), keep: Object.freeze({ count: 5, every: 0.16, speed: 320, loft: 0.75, takes: 2.2, rise: 100 }), gantry: Object.freeze({ long: 110, lasts: 1.5, wide: 13, share: 0.7 }) });
 
 const LEAST = 16;                 // places of its way it must be able to walk, STEP apart, or there is none
 const TURNING = 9;                // s it tries to bring its gun round, and lets it be
@@ -159,7 +159,7 @@ export function createWarWalker(world, { armies, places, field, rng }) {
       for (const [end, k] of [[s.a, -0.4], [s.b, 0.6]]) { end.copy(s.at).addScaledVector(way, k * SHOTS.gantry.long); end.y = ground(end.x, end.z); }
     }
   }
-  const flies = (far) => far / (SHOTS.keep.speed * Math.cos(SHOTS.keep.loft));
+  const flies = (far) => Math.max(SHOTS.keep.takes, far / (SHOTS.keep.speed * Math.cos(SHOTS.keep.loft)));
 
   function works(dt) {
     let s = army.shot;
@@ -185,9 +185,14 @@ export function createWarWalker(world, { armies, places, field, rng }) {
       lays(onto, dt);
       const S = SHOTS.keep;
       while (s.sent < S.count && s.t >= s.sent * S.every) {
-        onBody(gait, plan.missiles[s.sent++ % plan.missiles.length], _at);
-        if (s.sent === 1) lands(s.at, flies(hypot2(s.at.x - _at[0], s.at.z - _at[2])));
-        world.strikes.missile(w.core, from.set(_at[0], _at[1] + 6, _at[2]), s.at, S, { ...spec, damage: spec.damage / S.count });
+        onBody(gait, plan.missiles[s.sent % plan.missiles.length], _at);
+        if (s.sent === 0) lands(s.at, s.takes = flies(hypot2(s.at.x - _at[0], s.at.z - _at[2])));
+        from.set(_at[0], _at[1] + 6, _at[2]);
+        const far = hypot2(s.at.x - from.x, s.at.z - from.z), drop = s.at.y - from.y, { rise } = S;
+        const high = Math.max(far * Math.tan(S.loft), 2 * rise - drop + 2 * Math.sqrt(Math.max(0, rise * (rise - drop)))) / 4; // (the second: what tops out `rise` above where it leaves)
+        const up = { takes: s.takes - s.sent * S.every, high, quake: s.sent === 0 };
+        s.sent++;
+        world.strikes.missile(w.core, from, s.at, up, { ...spec, damage: spec.damage / S.count });
         tell('fired', from, { gun: 'salvo', way: new Vector3(0, 1, 0) });
       }
       if (s.sent >= S.count) return over(rng.range(...WAR_WALKER.every) - WAR_WALKER.lays);
