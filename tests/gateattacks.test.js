@@ -222,7 +222,7 @@ test('with a wing along, some of its aimed attacks are for a squadmate, their si
       if (act.who !== sim.player) { mates++; assert.ok(sim.wing.includes(act.who)); }
     } });
   }
-  assert.ok(aimed >= 12 && mates >= 2 && mates < aimed, `${mates} of ${aimed}`);
+  assert.ok(aimed >= 13 && mates >= 3 && mates < aimed, `${mates} of ${aimed}`);
 });
 
 test('never two at once from behind you: with one of its fires behind you, no other begins there', () => {
