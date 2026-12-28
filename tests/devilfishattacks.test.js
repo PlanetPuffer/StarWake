@@ -9,6 +9,7 @@ import { flyRay } from '../src/sim/devilfishflight.js';
 import { begin } from '../src/sim/devilfishmind.js';
 import { STUDS } from '../src/gen/warships/devilfishrig.js';
 import { SEEKERS, lampPoint, webOf } from '../src/sim/devilfishattacks.js';
+import { bossSim } from './bossquarrykit.js';
 import { DEEP, RAY, SIDES, WAYS_OUT, attacked, partOf, ray, without } from './raykit.js';
 import { incomingMissiles } from '../src/ui/hud.js';
 import { messageFor } from '../src/ui/messages.js';
@@ -409,7 +410,7 @@ test('two of its attacks have a fixed one after them, for the same ship: its dri
   }
 });
 
-test('…but its great move, owed as its second stage opens, comes before the second of a pair', () => {
+test('…but its great move, owed as its second stage opens, comes in place of the second of a pair', () => {
   const { sim, boss } = ray({ at: SIDES[0], stage: 1 }), { ai } = boss;
   ai.rest = Infinity;
   sim.step(DT, controls(sim));
@@ -417,6 +418,21 @@ test('…but its great move, owed as its second stage opens, comes before the se
   boss.phase = 2;
   sim.step(DT, controls(sim));
   assert.equal(ai.act.what, 'wrap');
+});
+
+test('…and a squadmate the first was for has the second too, whoever else is nearer', () => {
+  const sim = bossSim({ boss: 'devilfish', number: 8, wing: 3, mates: 3, tier: 'regular', seed: 3 }), { boss, wing, player } = sim, { ai } = boss;
+  for (const { dmg } of [player, ...wing]) Object.assign(dmg, { hull: 1e6, hullMax: 1e6 });
+  for (let t = 0; t < 2; t += DT) sim.step(DT, controls(sim));
+  for (const mate of wing) {
+    Object.assign(ai, { act: null, owes: false, wrapped: true, last: [], next: 'horns', then: mate, rest: 0 });
+    boss.phase = 2;
+    boss.flight.position.copy(player.flight.position).y += 500;
+    sim.step(DT, controls(sim));
+    assert.equal(ai.act.what, 'horns');
+    assert.equal(ai.act.who, mate);
+    assert.ok(ai.act.chain);
+  }
 });
 
 test('out of the noose and out of its reach, it does not hunt on at that pace for ever', () => {

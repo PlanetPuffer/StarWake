@@ -71,7 +71,7 @@ function whole({ ai: { lost } }, what) {
   return true;
 }
 
-/** Whether it may do `what` now: it can, it did neither of its last two, it is not left the way its noose is, and is no breach or great move straight after that: whoever is just out of the ring flies fast up or down, the way those come; nor a drill as it breaks its noose off, the slowest to line up. */
+/** Whether it may do `what` now: it can, it did neither of its last two, it is not left the way its noose is, and is no breach or great move straight after that: whoever is just out of the ring flies fast up or down, the way those come; and none that brings with it one of its last two. */
 const free = (ship, what, stage) => LIKES[what][stage - 1] > 0 && !ship.ai.last.includes(what) && whole(ship, what) && !(ship.ai.noose?.dies === null && RAY[what].up) && !((what === 'breach' || what === 'wrap') && ship.ai.last[0] === 'noose') && !ship.ai.last.includes(after(ship, what));
 
 /** In a nebula's gas you see but so far: it stands off for its shapes at this much of the way, and begins none from farther off than MURK_SIGHT, where its sign would not be seen. */
@@ -132,7 +132,7 @@ function finish(ship, sim, stage, { rest = RESTS[stage - 1], used = true } = {})
   if (used) {
     ai.count++;
     ai.last = [what, ...ai.last].slice(0, 2);
-    if (after(ship, what)) [ai.next, ai.then, ai.rest] = [after(ship, what), ai.act.who, 0];
+    if (!ai.owes && after(ship, what)) [ai.next, ai.then, ai.rest] = [after(ship, what), ai.act.who, 0];
   }
   ai.act = null;
   ai.fly.lean = null;
@@ -437,8 +437,7 @@ function goOn(ship, sim, act, dt, stage, helm) {
     const { noose } = ai;
     if (noose?.dies !== null) { // they are out of it: on to the next, at once
       circleOn(ai.fly);
-      finish(ship, sim, stage, { rest: 0 });
-      ai.rest = 0; // (nor for a wing it lost)
+      finish(ship, sim, stage);
       return;
     }
     noose.swept += act.round;
@@ -485,19 +484,14 @@ export function think(ship, sim, dt, q, stage, seen, helm) {
     if (ai.over.t >= lasts(ai.over) || !whole(ship, ai.over.what)) ai.over = null;
   }
   ai.fly.face = null;
-  if (ai.quit) { // its noose broken off: no rest
-    if (ai.quit === RAY.noose.quits) {
-      ai.rest = 0;
-    }
-    ai.quit = ai.act && ai.act.mode !== 'set' && ai.act.what !== 'noose' ? 0 : Math.max(0, ai.quit - dt); // (over as its next sign begins)
-  }
+  if (ai.quit) ai.quit = ai.act && ai.act.mode !== 'set' && ai.act.what !== 'noose' ? 0 : Math.max(0, ai.quit - dt); // its noose broken off: over as its next sign begins
   if (!ai.act) {
     wheel(ship, q, dt);
     ai.rest -= dt;
     if (ai.rest <= 0) {
       const what = choose(ship, stage, q);
       const chain = what === ai.next && ai.then !== null; // whoever the first of the two was for has the second
-      const who = what && markFor(ship, sim, what, { seen, may: (f) => f.position.distanceTo(ship.flight.position) < REACH, ...((chain || YOURS.has(what)) && { share: chain && ai.then !== sim.player ? 1 : 0 }) });
+      const who = what && markFor(ship, sim, what, { seen, may: (f) => f.position.distanceTo(ship.flight.position) < REACH, mate: chain && ai.then !== sim.player ? ai.then : null, ...((chain || YOURS.has(what)) && { share: 0 }) });
       if (who) {
         begin(ship, what, who, stage);
         ai.act.again = what === ai.next; // what it put off once it does not put off again for a short one

@@ -19,6 +19,17 @@ function shielded(options) {
   Object.assign(kit.sim.player.dmg, { shield: 5e5, shieldMax: 1e6, regenRate: 30, regenDelay: 3 });
   return kit;
 }
+/** Shot down, as it happens in a fight. */
+function fell(sim, boss) {
+  boss.dmg.floor = 0;
+  for (let k = 0; k < 40 && boss.alive; k++) {
+    boss.dmg.hull = Math.min(boss.dmg.hull, 1);
+    if (boss.dmg.staying) boss.dmg.staying.seal = 0;
+    sim.projectiles.spawn({ pos: boss.flight.position.clone().add(new Vector3(0, 60, 0)), vel: new Vector3(0, -600, 0), damage: 1e6, owner: 'player', life: 1, radius: 3 });
+    for (let n = 0; n < 12; n++) sim.step(DT, controls(sim));
+  }
+  assert.ok(!boss.alive, 'it falls');
+}
 
 test('what clings keeps a shield from beginning to come back, starts afresh with each burn and never adds up', () => {
   const d = createDamageable({ hull: 100, shield: 100, regenDelay: 3, regenRate: 10 });
@@ -80,6 +91,33 @@ test('who dodges it all never meets it: out of each of its attacks, no light cli
   }
 });
 
+test('a refractor shield is burned like any other, and what it turns back leaves no light on its own', () => {
+  for (const what of ['ripple', 'drill', 'whip', 'cross']) {
+    const kit = shielded({ stage: RAY[what].stage, at: SIDES[0] }), { sim, boss } = kit;
+    sim.player.shield.returnShare = 0.5;
+    let most = 0, turned = 0, theirs = 0;
+    attacked(kit, what, { watch() {
+      most = Math.max(most, sim.player.dmg.clung);
+      theirs = Math.max(theirs, boss.dmg.clung, ...boss.parts.map((p) => p.dmg.clung));
+      sim.projectiles.forEachActive((b) => { if (b.owner === 'player') { turned++; assert.equal(b.clings, 0, what); } });
+    } });
+    assert.ok(turned > 0, `${what}: some are turned back`);
+    assert.ok(most > LASTS - 0.1, `${what}: its light clings to you`);
+    assert.equal(theirs, 0, `${what}: and not to it`);
+  }
+});
+
+test('it falls with its shots in the air: they burn you still, and leave no light', () => {
+  const { sim, boss } = shielded({ stage: 1, at: SIDES[0] });
+  for (let k = 0; k < 4; k++) sim.projectiles.spawn({ pos: sim.player.flight.position.clone().add(new Vector3(0, 0, -400 - 10 * k)), vel: new Vector3(0, 0, 150), damage: 5, owner: 'enemy', life: 20, radius: 3, clings: LASTS, source: boss.id });
+  boss.ai.rest = Infinity;
+  fell(sim, boss);
+  assert.equal(sim.projectiles.activeCount > 0, true, 'some still fly');
+  let burnt = false;
+  for (let t = 0; t < 6; t += DT) { const was = sim.player.dmg.shield; sim.step(DT, controls(sim)); burnt ||= sim.player.dmg.shield < was; assert.equal(sim.player.dmg.clung, 0); }
+  assert.ok(burnt, 'they burn you');
+});
+
 test('its missiles leave no light on you', () => {
   const { sim, boss } = shielded({ stage: 3, at: SIDES[0] });
   boss.ai.seeks = 0;
@@ -107,14 +145,7 @@ test('it clings to a squadmate as to you, told as theirs; and is off everyone as
   const { shield } = mate.dmg;
   for (let t = 0; t < 4; t += DT) { boss.ai.rest = Infinity; boss.ai.act = boss.ai.caught = null; sim.step(DT, controls(sim)); assert.ok(mate.dmg.shield <= shield, 'their shield is held as yours is'); }
   clingTo(player.dmg, 5);
-  boss.dmg.floor = 0;
-  for (let k = 0; k < 40 && boss.alive; k++) {
-    boss.dmg.hull = Math.min(boss.dmg.hull, 1);
-    if (boss.dmg.staying) boss.dmg.staying.seal = 0;
-    sim.projectiles.spawn({ pos: boss.flight.position.clone().add(new Vector3(0, 60, 0)), vel: new Vector3(0, -600, 0), damage: 1e6, owner: 'player', life: 1, radius: 3 });
-    for (let n = 0; n < 12; n++) sim.step(DT, controls(sim));
-  }
-  assert.ok(!boss.alive, 'it falls');
+  fell(sim, boss);
   assert.deepEqual([player, ...sim.wing].map((s) => s.dmg.clung), [player, ...sim.wing].map(() => 0));
 });
 

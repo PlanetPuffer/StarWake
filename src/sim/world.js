@@ -5935,7 +5935,10 @@ export function createSim({
   function bossDown(boss) {
     sim.cloud.clear();
     player.acid = 0;
-    for (const s of [player, ...sim.wing]) s.dmg.clung = 0;
+    if (boss.role === 'devilfish') {
+      for (const s of [player, ...sim.wing]) s.dmg.clung = 0;
+      sim.projectiles.forEachActive((b) => { b.clings = 0; }); // nor does what it still has in the air leave any
+    }
     const parts = new Set(boss.parts.map((p) => p.id));
     sim.ordnance.forEachActive((o) => {
       if (boss.role === 'arsenal' && o.kind === 'missile' && o.source === boss.id) o.target = null; // its missiles and torpedoes lose you, and fly on
@@ -10686,7 +10689,9 @@ export function createSim({
         }
         if (ship === player && b.owner === 'enemy' && refracts()) { // the shield takes it, and turns it back at its shooter
           _at.copy(_v);
+          const had = layersOf(ship);
           hurt(ship, b.damage, _at, _w, credit(b.owner), b.damageKind, b.source);
+          if (b.clings > 0 && ship.alive && layersOf(ship) < had) lightClings(ship, b.clings);
           const from = sim.enemies.find((e) => e.id === b.source && e.alive), speed = b.vel.length();
           if (from && leadTarget(_at, from.flight.position, from.flight.velocity, speed, _bounce)) _bounce.sub(_at).normalize(); // where it is going
           else _bounce.copy(b.vel).normalize().negate();
