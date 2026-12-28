@@ -6,7 +6,8 @@ import { extraGroup } from './run.js';
 
 /** By the size of the attack: a group is sent for as soon as fewer than `least` are up, and past that only beside a dropship or the cruiser, till there are `most`. With MANY of the base's ships up against them it is one more. */
 export const RAIDERS_UP = Object.freeze({ raid: Object.freeze({ least: 3, most: 4 }), assault: Object.freeze({ least: 4, most: 6 }), siege: Object.freeze({ least: 4, most: 6 }) });
-const MANY = 5;
+/** So many of the base's ships up are many. */
+export const MANY = 5;
 export const RAIDERS_MOST = Math.max(...Object.values(RAIDERS_UP).map(({ most }) => most));
 /** The heavy ships, those of them a navy has at the sector (roleMix), and how often each comes beside the others. */
 export const HEAVIES = Object.freeze({ gunboat: 3, frigate: 3, aegis: 2, tether: 2 });
@@ -14,8 +15,8 @@ export const HEAVIES = Object.freeze({ gunboat: 3, frigate: 3, aegis: 2, tether:
 export const RAIDER_FIRE = 0.5;
 /** …and they fire so many `shots`, then rest (s): the ones that hold a trigger down. A frigate's missiles, a sniper's or an Aegis's beam and a Tether's hold have pauses of their own. */
 export const RAIDER_SALVOS = Object.freeze({ dart: Object.freeze({ shots: 4, rest: 1 }), strafer: Object.freeze({ shots: 8, rest: 1 }), gunboat: Object.freeze({ shots: 6, rest: 1.8 }) });
-/** How many of them go for you at once, the nearest, while the base has ships up for the others to fight. What has no choice (a sniper, a minelayer, an Aegis…: ai.js QUARRY_ROLES) is counted first. */
-export const ON_YOU = 3;
+/** How many of them go for you at once, the nearest, with fewer than MANY of the base's ships up and with that many: the others fight those ships. With few up there is one beside you at most, to help. What has no choice (a sniper, a minelayer, an Aegis…: ai.js QUARRY_ROLES) is counted first. */
+export const ON_YOU = Object.freeze({ few: 2, many: 3 });
 /** How much hull and shield they have, of a raider's elsewhere. */
 export const RAIDER_HULL = 0.5;
 /** What a kill of one pays, of what it does elsewhere: as they keep coming all through the fight, all of them together are to pay what a group now and then did, and the attack what its size says. */
@@ -33,10 +34,11 @@ export function createRaiders({ sim, rng, mix, size, way, across, out, fly, drop
 
   /** Who goes for you from now on, and who leaves you to them (see ai.js pickQuarry). */
   function share() {
+    const you = ours() >= MANY ? ON_YOU.many : ON_YOU.few;
     near.length = 0;
     near.push(...fliers);
     near.sort((a, b) => far(a) - far(b));
-    near.forEach((e, i) => { e.raider.leavesYou = i >= ON_YOU; });
+    near.forEach((e, i) => { e.raider.leavesYou = i >= you; });
   }
 
   /** The ship the next group flies beside, or null: it goes for whoever is near. */

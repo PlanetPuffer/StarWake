@@ -6,7 +6,7 @@ import { breaks, drops, forceAt, guardOf } from '../src/sim/baseattack.js';
 import { onDuty, thingAt } from '../src/sim/base.js';
 import { CAIRN, CRUISER, OVER, THROUGH } from '../src/sim/basespace.js';
 import { GUARD } from '../src/sim/baseshipsup.js';
-import { HEAVIES, RAIDERS_UP, RAIDER_PAY } from '../src/sim/baseraiders.js';
+import { HEAVIES, ON_YOU, RAIDERS_UP, RAIDER_PAY } from '../src/sim/baseraiders.js';
 import { WITH_YOU, withYouOf } from '../src/sim/baseships.js';
 import { sideQuarry } from '../src/sim/ai.js';
 import { FIRES, errandGun } from '../src/sim/cruiserwave.js';
@@ -267,6 +267,18 @@ for (const by of ['hegemony', 'compact']) {
 test('a raid has fewer raiders up, four at most', () => {
   const c = counted({ size: 'raid' }, 60);
   assert.ok(c.mean >= 2 && Math.max(...c.up.map(({ n }) => n)) <= RAIDERS_UP.raid.most, `${c.mean.toFixed(1)}`);
+});
+
+test('three raiders at most go for you, and two with few of the base\'s ships up: the others leave you to them', () => {
+  for (const [ships, most] of [[2, ON_YOU.few], [8, ON_YOU.many]]) {
+    const { fight, go } = over({ base: { ...BASES.full, ships: BASES.full.ships.slice(0, ships) } });
+    for (const w of [16, 4, 4]) {
+      go(w, () => { for (const e of [...fight.fliers, ...fight.ships.ships]) e.dmg.hull = e.dmg.hullMax; });
+      go(0.6);
+      assert.ok(fight.fliers.length >= RAIDERS_UP.assault.least);
+      assert.equal(fight.fliers.filter((e) => !e.raider.leavesYou).length, most, `${ships} ships`);
+    }
+  }
 });
 
 test('a raider that flew beside a dropship or the cruiser fights on its own once that is gone', () => {
