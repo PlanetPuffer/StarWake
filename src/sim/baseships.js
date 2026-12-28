@@ -36,7 +36,7 @@ const BY_TOWER = Object.freeze({ x: 0, z: 0, r: KEEPS });
  * An outpost's ships: what each of its levels has, `[ship, at what level]`, each on its pad; how many of all four outposts' fly at once; and how far from its outpost
  * one still goes for a foe: its own landing grounds, and never the air over the town.
  */
-export const POST_SHIPS = Object.freeze([[], [], [], [['interceptor', 1]], [['interceptor', 2], ['gunship', 2]]]), POST_UP = 4, POST_KEEPS = 650;
+export const POST_SHIPS = Object.freeze([[], [], [], [['interceptor', 1]], [['interceptor', 2], ['gunship', 2]]]), POST_UP = 4, POST_KEEPS = 450;
 /** One rises off its pad: s its engines run first, then till it is so high over it, then till it is under way, so far out, so much higher and so fast. */
 const RISES = Object.freeze({ runs: 1, up: 3, high: 14, away: 5.4, out: 58, over: 32, speed: 46 });
 /** With nobody there it circles its outpost so far out and so high over its ground. */

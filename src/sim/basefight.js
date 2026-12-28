@@ -241,8 +241,11 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
     solid: stands.solid,
     /** A hit of yours on `ship`: your guns lay on it (spotted.js), and a tank or a dropship at the tower is no longer left alone (see towerFire). */
     mark(ship) { ship.spottedAt = sim.time; },
-    /** What a hit on `ship` by gun or ship `source` of the base's is worth: more of a gun's on a dropship or a vehicle that you have marked; a flier takes it whole. */
-    takes: (ship, source) => (!ship.ofLanding ? 1 : ships.has(source) ? SHIP_ON_FORCE : gunFire(ship, sim.time, SPOTTED_FIRE, BASE_FIRE * sim.difficulty.hull)),
+    /**
+     * What a hit on `ship` by gun or ship `source` of the base's is worth: more of a gun's on a dropship or a vehicle that you have marked, and of an outpost's gun nothing on one you have not (so
+     * that outposts win no fight at the tower); a flier takes it whole.
+     */
+    takes: (ship, source) => (!ship.ofLanding ? 1 : ships.has(source) ? SHIP_ON_FORCE : gunFire(ship, sim.time, SPOTTED_FIRE, postGuns.has(source) ? 0 : BASE_FIRE * sim.difficulty.hull)),
     /** The share of what the attack pays for its force that destroying `ship` pays: a dropship shot down loaded, its squad's with it. */
     worth(ship) {
       const all = total * (1 + SQUAD), k = landings.find((l) => l.ship === ship);

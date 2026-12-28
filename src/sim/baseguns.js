@@ -291,7 +291,7 @@ export function createPostGuns({ sim, stand, growth, down }, { base, broken, tow
     Object.assign(ship.ai, { quarry: null, power: GUNS[id].fire * POST_FIRE * growth.damage, quick: 1 });
     return { ship, from };
   }) })).filter(({ guns }) => guns.length > 0);
-  const all = new Set(posts.flatMap(({ guns }) => guns.map(({ ship }) => ship)));
+  const all = new Set(posts.flatMap(({ guns }) => guns.map(({ ship }) => ship))), ids = new Set([...all].map((s) => s.id));
   if (all.size > 0) sim.enemies.splice(0, sim.enemies.length, ...sim.enemies.filter((e) => !all.has(e)));
   let due = 0, turn = 0, looks = 0;
 
@@ -310,6 +310,8 @@ export function createPostGuns({ sim, stand, growth, down }, { base, broken, tow
     /** Those that are awake now, and all there are, `{ ship }` each. */
     get awake() { return posts.flatMap((p) => (p.awake ? p.guns : [])); },
     get all() { return posts.flatMap((p) => p.guns); },
+    /** Whether the ship of this id is or was one of them. */
+    has: (id) => ids.has(id),
     /** The outpost on `side` has lost a level: the guns that came with it go. */
     lose(side) {
       const p = posts.find(({ o }) => o.id === side), left = postLeft(base, side, broken);

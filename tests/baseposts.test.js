@@ -398,7 +398,17 @@ test('one rises straight up and leaves along its strip, no step of it a leap, an
   assert.equal(ofPosts(other).length, 1);
 });
 
-test('its ships go for nobody past 650 of their outpost, so for none over the town, and circle it when there is nobody', () => {
+test('an outpost\'s gun does nothing to a dropship you have not hit, and what the base\'s own do to one you have', () => {
+  const sim = baseSim({ base: withPosts(BASES.start, ['west'], 4), quiet: true }), { baseFight: fight } = sim, [{ ship: gun }] = fight.postGuns.all, own = fight.guns.guns[0].ship, drop = { ofLanding: true, spottedAt: -Infinity }, flier = {};
+  assert.equal(fight.takes(drop, gun.id), 0);
+  assert.ok(fight.takes(drop, own.id) > 0);
+  fight.mark(drop);
+  assert.ok(fight.takes(drop, gun.id) > 0);
+  assert.equal(fight.takes(drop, gun.id), fight.takes(drop, own.id));
+  assert.equal(fight.takes(flier, gun.id), 1);
+});
+
+test('its ships go for nobody past 450 of their outpost, so for none over the town or at a landing ground, and circle it when there is nobody', () => {
   const o = outpostAt('west'), sim = baseSim({ base: withPosts(BASES.start, ['west'], 3), quiet: true }), e = foeAt(sim, near(o, 300, 120));
   sim.baseFight.landings.push({ on: { id: 'west' }, ship: { alive: false }, phase: 'down', squad: [] });
   const [w] = (fly(sim, 9, { each: () => e.flight.position.copy(near(o, 300, 120)) }), ofPosts(sim));
