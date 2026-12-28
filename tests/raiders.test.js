@@ -155,7 +155,7 @@ function sniperReady(sim, d = 300) {
 test('every role scores', () => {
   const finisher = ['coupling', 'forge', 'root']; // a raid's finisher pays for the whole of it, not a part (see finisher.js); a root's sacs paid for it
   const thrown = ['stormrod']; // a Storm Fort's wall throws four more of them each time (stormwall.js)
-  const unpaid = ['organsat', 'fork', 'anvil', 'crescent', 'vigil', 'bombard']; // an Organ's sound satellites pay nothing: fewer of them is less sound, and that is the reward; nor do its guards, who keep coming (its design, §5); a cruiser pays by its winches, whatever breaks it (crescent.js strip)
+  const unpaid = ['organsat', 'fork', 'anvil', 'crescent', 'vigil', 'bombard', 'crawlerrack', 'crawlergun']; // an Organ's sound satellites pay nothing: fewer of them is less sound, and that is the reward; nor do its guards, who keep coming (its design, §5); a cruiser pays by its winches; nothing of the ground war's pays yet, a command crawler's parts neither (its design, §7c), whatever breaks it (crescent.js strip)
   const walker = ['walkerknee', 'walkergun', 'walkercore', 'divergun', 'divercore', 'fortfan', 'fortgun', 'fortcore']; // a mini-boss's pay is shared out by its own fight (walkerfight.js walkerPay)
   // a boss that is only its bodies (a Swarm) pays by them, its command drones
   for (const role of Object.keys(ROLE_STATS)) if (!finisher.includes(role) && !thrown.includes(role) && !unpaid.includes(role) && !walker.includes(role) && !ROLE_STATS[role].bodies && ROLE_STATS[role].relay === undefined && ROLE_STATS[role].jam === undefined && !ROLE_STATS[role].growth) assert.ok(POINTS[role] > 0, role); // the Bloom's growth on a wreck (a husk) pays nothing (see wake.js); a Carrier's bridge, a saw and a gear never die

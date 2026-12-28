@@ -82,15 +82,15 @@ function openWay(sim, along, far) {
  * The controls of `hands` over a surface, a step at a time: `(sim) => controls`. They dive at the nearest target that no dome
  * covers (or at what holds the dome up), coming round to a side where nothing solid is in their way, climb away from it by an
  * open way, fight the fliers near them for a while, and dive again. `straight`: they never come round, and fire into what stands
- * before it. `field`: they go for an airfield 'first', or leave it for 'last'. They never hide in a cloud, nor turn out of a hazard.
+ * before it. `field`: they go for an airfield 'first', or leave it for 'last'. `wants(e)`: whether they dive at `e`, in place of all that; `turn`: how long they fight the fliers after a dive. They never hide in a cloud, nor turn out of a hazard.
  */
-export function surfacePilot(hands, seed, { straight = false, field = null } = {}) {
+export function surfacePilot(hands, seed, { straight = false, field = null, wants = null, turn = TURN } = {}) {
   const way = new Vector3(), away = new Vector3(), flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   let leaves = null, fights = 0, now = null, looked = -1, side = null;
   const holds = (d, e) => d.sources?.some((s) => s.id === e.id);
   const covered = (e) => now.domes.some((d) => d.up && flat(d.center, e.flight.position) < d.radius && !(holds(d, e) && flat(d.center, e.flight.position) > d.radius));
   const turnOf = (e) => field === null || !now.airfield?.e.alive || (field === 'first') === (e === now.airfield.e) || (field === 'last' && !now.enemies.some((o) => o.alive && o.objective && o !== now.airfield.e));
-  const wanted = (e) => e.grounded && turnOf(e) && (e.objective || now.domes.some((d) => d.up && holds(d, e))) && !covered(e);
+  const wanted = wants ?? ((e) => e.grounded && turnOf(e) && (e.objective || now.domes.some((d) => d.up && holds(d, e))) && !covered(e));
   const near = (e) => !e.grounded && e.flight.position.distanceTo(now.player.flight.position) < ROUND;
   const shoots = shooter(DUEL_HANDS[hands], seed, { hunts: true, takes: (e) => (now.time < fights ? near(e) : wanted(e)) });
   return (sim) => {
@@ -102,7 +102,7 @@ export function surfacePilot(hands, seed, { straight = false, field = null } = {
     if (!leaves && sim.time > fights) {
       leaves = sim.enemies.find((e) => e.alive && wanted(e) && e.flight.position.distanceTo(f.position) < DIVE) ?? null;
       if (leaves) away.copy(openWay(sim, f.velocity.clone().setY(0).normalize().setY(0.45).normalize(), 180));
-    } else if (leaves && leaves.flight.position.distanceTo(f.position) > OUT) [leaves, fights] = [null, sim.time + TURN];
+    } else if (leaves && leaves.flight.position.distanceTo(f.position) > OUT) [leaves, fights] = [null, sim.time + turn];
     const foe = shoots.foe();
     if (sim.time >= looked + GLANCE) {
       looked = sim.time;

@@ -14,6 +14,11 @@ const LIGHT = { W: 5.6, L: 8.5, D: 3.35, r: 1.9, u: 1 }, HEAVY = { W: 7.8, L: 13
 /** Its shoulders: a fan's radius, where the two on a side stand (shares of L) and how far out (of W), how far they tilt at full speed (radians) and slide in for the ride, and how fast the blades go round (radians a second). */
 const SHOULDER = { r: 1.8, at: [-0.52, 0.72], out: 0.74, tilt: 0.17, in: 0.85, whirl: 7 };
 const ends = ['dark', 'dark'];
+/** A folded body through `rows` ([share of L from z0, of W, how full], bow to stern), from `under` to `top`. */
+export function folded(b, { W, L, z0 = 0, under, top, rows, o = {} }) {
+  const mid = under + (top - under) * 0.42;
+  return b.hull(rows.map(([q, w, t]) => [z0 + q * L, W * w, (top - mid) * t, (mid - under) * (0.4 + 0.6 * t), 0, mid]), { section: FOLD, steps: 1, ends, paint: (_, s) => (Math.abs(s) > 3.6 ? 'dark' : 'body'), ...o });
+}
 
 /** A shoulder of armour each side at `z` with a lift fan sunk in it, looked down into: blades over light, more light under its foot. */
 function shoulder(b, z, { W, D, u }) {
@@ -34,9 +39,9 @@ function shoulder(b, z, { W, D, u }) {
 
 /** One of their hulls, which any of the mounts below that it takes stands on. */
 const body = (S) => (b) => {
-  const { W, L, D, r, u } = S, { hull, plate, box, bl, vent, drum, row, detail, hose } = b, under = 0.9 * u, mid = under + (D - under) * 0.42;
+  const { W, L, D, r, u } = S, { plate, box, bl, vent, drum, row, detail, hose } = b;
   const rows = [[-1, 0.34, 0.42], [-0.95, 0.44, 0.66], [-0.6, 0.72, 0.94], [-0.18, 0.98, 1], [0.5, 1, 1], [0.86, 0.84, 0.9], [1, 0.66, 0.6]];
-  const h = hull(rows.map(([q, w, t]) => [q * L, W * w, (D - mid) * t, (mid - under) * (0.4 + 0.6 * t), 0, mid]), { section: FOLD, steps: 1, ends, paint: (_, s) => (Math.abs(s) > 3.6 ? 'dark' : 'body') });
+  const h = folded(b, { W, L, under: 0.9 * u, top: D, rows });
   plate(h, [-L * 0.93, -L * 0.62], [0, 1.9], { rise: 0.12, lift: 0.12, both: true, slant: 0.4 }); plate(h, [-L * 0.56, -L * 0.42], [0, 2.9], { rise: 0.1, lift: 0.1, both: true, paint: 'accent' });
   plate(h, [-L * 0.36, L * 0.04], [1.2, 2.9], { rise: 0.12, lift: 0.12, both: true, slant: 0.5, paint: 'patch' }); plate(h, [L * 0.62, L * 0.84], [0, 1.9], { rise: 0.12, both: true, paint: 'patch' });
   for (const z of SHOULDER.at) shoulder(b, z * L, S);

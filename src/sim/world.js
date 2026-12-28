@@ -29,6 +29,7 @@ import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmospher
 import { GAS, SURFACE, createTerrain, planSurface, withoutShaping } from '../gen/terrain.js';
 import { fieldClearings, planBattlefield } from '../gen/battlefield.js';
 import { LARGER, createGroundWar } from './groundwar.js';
+import { CRAWLER } from './warcrawler.js';
 import { AIR_MOST, OURS_FIRE, OURS_HULL, SALVOS, WIDER } from './warair.js';
 import { createFloats, floatRoom } from './gasfloats.js';
 import { createDive, createWorks, dealSeats, stepDive } from './gasgiant.js';
@@ -275,7 +276,7 @@ export const EVENT_TYPES = [
   'closeCall', 'wreckGunWakes', 'grazerRise', 'wardenRises', 'wardenLamps', 'airfieldScramble', 'airfieldLaunch', 'airfieldRun', 'airfieldBurst', 'pieceOff',
   'traffic', // a city's: what a shot or your ship did to one of its craft (citytraffic.js)
   'geyserTell', 'geyser', 'gustTell', 'gust', 'spout', 'boltTell', 'bolt', 'tooDeep', 'rockTell', 'rockfall', 'rockLand',
-  'targetDown', 'vehicleEscaped', 'objectiveDone', 'dropship', 'dropshipDown', 'landerShield', 'landerTorn', 'legTorn', 'stalkerBail', 'stalkerJets', 'stalkerCrouch', 'stalkerLeap', 'stalkerLand', 'beachhead', 'nestBurning', 'nestLost', 'groundLost', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
+  'targetDown', 'vehicleEscaped', 'objectiveDone', 'dropship', 'dropshipDown', 'landerShield', 'landerTorn', 'legTorn', 'crawlerTorn', 'stalkerBail', 'stalkerJets', 'stalkerCrouch', 'stalkerLeap', 'stalkerLand', 'beachhead', 'nestBurning', 'nestLost', 'groundLost', 'lowFlight', 'descent', 'atmosphere', 'structureDown', 'bounty',
   'helpCall', 'helped', 'rescue', 'tailWarned',
   'quarterAsked', 'quarterGiven', 'quarterRefused', 'calledOut', 'challengeTaken', 'challengePassed', 'challengeOff', 'challengeWon', 'rivalHolds',
   'warpIn', 'arrived', 'wingOut', 'wingLeaving', 'wingDown', 'allyRetreat', 'allyDocked', 'allyLaunched', 'callout', 'recording',
@@ -337,6 +338,7 @@ export const POINTS = Object.freeze({
   reflector: 200,
   reaver: 400, scrap: 50, // the rogues' frigate, above a gunboat; a plate it bolted on
   pdturret: 60, terracegun: 150, bay: 300, engine: 300, emitter: 250, firenode: 400, coolant: 200, // a capital ship's parts, paid as a boss's are (see capitalPay)
+  crawlerrack: 0, crawlergun: 0, // a command crawler's (warcrawler.js), which pay nothing yet
   lampgun: 150, breech: 500, recoilram: 250, linewinch: 150, sterngate: 150, hornpeak: 50, sterndrive: 50, // a cruiser's (see cruiser.js, crescent.js)
   coupling: 0, forge: 0, // its finisher's: the finishing bonus pays for them (see finisher.js)
   root: 0, // a Hive-ark sac's, bared: its sac paid
@@ -1337,7 +1339,7 @@ export function createSim({
       { x: 0, z: 0, r: PROP_START_CLEAR },
       ...(landmark ? [{ x: landmark.x, z: landmark.z, r: landmark.reach }] : []),
       ...(ruins?.pads.map((p) => ({ x: p.x, z: p.z, r: p.radius + p.rim })) ?? []),
-      ...(field ? fieldClearings(field) : []),
+      ...(field ? fieldClearings(field, curve >= CRAWLER.from) : []),
     ] : [],
     landmark,           // on a surface: its landmark (see gen/landmarks.js), solid in the obstacle grid; null where none fits
     ruins,              // on a surface with a ruins overlay: its cluster (see gen/ruins.js), solid in the obstacle grid; null where none
@@ -2599,8 +2601,8 @@ export function createSim({
         if (!battle) emit({ type: 'flakMark', id: ship.id, pos: at.clone(), radius: st.blast, life: flies });
       },
       /** The wall of light of shield vehicle `ship`, `size` times Cairn's: folded away as yet (see walls.js). */
-      wall(ship, size) {
-        const wall = createWall(ship.id, !against(ship.side), size, sim.difficulty.hull);
+      wall(ship, size, holds = 1) {
+        const wall = createWall(ship.id, !against(ship.side), size, sim.difficulty.hull * holds);
         sim.walls.push(wall);
         return wall;
       },
@@ -2713,7 +2715,13 @@ export function createSim({
         return Object.assign(e, { ofLanding: !e.friendly });
       },
       gun: (side, x, z, yaw) => { const e = sim.spawnGround('flak', x, z, looks.int(0, 0xffffffff), { objective: false, side, yaw, paint: { ...DEFENCE_PAINTS[side] } }); return Object.assign(e, { ofLanding: !e.friendly }); },
-      arms, lob: arms.lob, open: isClearSpawn, leave,
+      arms, lob: arms.lob, open: isClearSpawn, leave, newId: () => nextId++, say: (text) => saySpace(text, true),
+      addPart(host, role, { at, normal, hull, radius }) {
+        const part = addPart(host, planShip(looks, role), { kind: role, pos: at, normal }, { paid: true });
+        part.dmg = createDamageable({ hull: hull * sim.difficulty.hull, shield: 0 });
+        part.radius = radius;
+        return part;
+      },
       fly(side, role, count, at, to) {
         const ships = sim.spawnGroup(role, at, count, lookRotation(at, to, new Quaternion()), looks.int(0, 0xffffffff), { side, radius: ROLE_RADIUS[role][1] * WIDER });
         for (const e of ships) {
@@ -5978,7 +5986,7 @@ export function createSim({
     }
     crowdWrecks();
     if (keep.length) rebuildObstacleGrid();
-    return { quaternion: f.quaternion.clone(), velocity, cells, stays, lies, ...(falls && { falls }) };
+    return { quaternion: f.quaternion.clone(), velocity, cells, stays, lies, ...(falls && { falls }), ...(ship.lasting && { lasting: true }) };
   }
 
   /** Past MAX_WRECK_HULKS hulks the oldest go. */
@@ -6590,7 +6598,7 @@ export function createSim({
   }
 
   /** An ovarch's gland while the plate it lies under stands: hidden, and whatever reaches it lands on the plate. */
-  const covered = (e) => e.mount?.under?.alive === true;
+  function covered(e) { return e.mount?.under?.alive === true; } // (hoisted: the parts of two ground armies' crawlers are asked before this line is reached)
 
   /** A barbshell whose shell is shut, or a pop-up gun sunk under its lids: closed, and not breached (a breach lets damage through it while it holds). */
   const shut = (ship) => SHELLED.has(ship.role) && ship.ai.mode === 'shut' && !breached(ship.breach);
@@ -7302,9 +7310,9 @@ export function createSim({
     return sim.wing.filter((w) => w.alive && w.mate && w.pilot && w.side === player.side && !w.taken);
   }
 
-  /** A space event's line in the comms: a mate's, else your side's control where your side is in the sector, else your own ship's. */
-  function saySpace(text) {
-    const mate = voices()[0], control = SIDE_IDS.includes(player.side) && (sim.home || territory?.kind === 'yours');
+  /** A space event's line in the comms: a mate's, else your side's control where your side is in the sector, else your own ship's; `far`: from far behind you, always your control. */
+  function saySpace(text, far = false) {
+    const mate = far ? undefined : voices()[0], control = SIDE_IDS.includes(player.side) && (far || sim.home || territory?.kind === 'yours');
     emit({ type: 'callout', what: 'space', id: mate?.id ?? -1, name: mate?.callsign ?? (control ? `${SIDES[player.side].short} control` : SHIPS[sim.ship.id].name), text });
   }
 

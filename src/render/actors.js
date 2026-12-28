@@ -80,6 +80,7 @@ import { createConvoyView } from './convoy.js';
 import { createDomes } from './domes.js';
 import { easeFlame, flameLength } from './flames.js';
 
+const CRAWLER_PARTS = new Set(['crawlerrack', 'crawlergun']);
 const STUN_SPARKS = 8; // per second, on a ship an EMP left drifting
 const LEAN = 0.2, LEANS = 0.5; // a ship with an engine shot off lists this far to that side (radians), easing there in about this long (s)
 const ASTERN = new THREE.Vector3(0, 0, 1);
@@ -123,6 +124,7 @@ const DIM = 0.22; // how much of its engines' flame is left the Starwake with it
 const LANDER_BLAST = 16; // a dropship over your base: its hull stays to fall and burn, seen, not hidden in a flash as wide as it is
 const FALLS_BLAST = 2; // the blast of a ship shot down over a battle, which burns on as it falls: its light is some 20 wide
 const FLAK_HEART = Object.freeze({ yours: new THREE.Color(0.5, 0.95, 2.4), theirs: new THREE.Color(2.6, 1.1, 0.3) }); // what a flak burst's middle glows in over a battle
+const COOKS = 7, COOK = 0.45; // the blasts of a command crawler's end after the first, and s between two
 const WAR_BLAST = 3; // the most of a vehicle's between two armies: four or five go up a minute, and the earth with each (render/groundwar.js)
 const FUME_UP = new THREE.Vector3(0, 1, 0); // a ship your spit burns fumes all round (a flung sphere's axis)…
 const CLING_EVERY = 0.3;  // a boss's acid on you fumes this often, seconds, while it lasts…
@@ -436,6 +438,7 @@ export function* buildActors(sim, root, shade = null) {
   let late = 0; // how far behind the sim this frame is drawn (s)
   const stormlight = createStormLight(group); // what a Storm Fort throws
   const floor = sim.terrain ? (sim.terrain.cloud === null ? sim.terrain.surfaceAt : () => -Infinity) : null; // into a gas giant's cloud they sink out of sight
+  const cooks = []; // blasts still to come, { pos, wait }
   const wreckage = createWreckage(group, effects, new THREE.Vector3().fromArray(sim.plan.star.pos), warships);
   yield;
   const ordnance = createOrdnanceView(group, effects, sim.ordnance.max);
@@ -690,6 +693,7 @@ export function* buildActors(sim, root, shade = null) {
     if (ship.pieces?.lost > 0) mesh.userData.lose(ship.pieces.list.filter((p) => p.off).map((p) => p.name)); // one a rider has fused: grown over, not mended
     if (ship.plates) mesh.userData.setPlates(ship.plates); // those shot off in a sector before
     if (ship.lander?.off.size > 0) mesh.userData.lose(landerLook.gone(ship.lander));
+    if (ship.ai?.gone?.length > 0) mesh.userData.lose(ship.ai.gone); // (a command crawler's: warcrawler.js)
     if (ship.ai?.walker?.off.size > 0) mesh.userData.lose(stalkers.gone(ship));
     return mesh;
   }
@@ -701,7 +705,7 @@ export function* buildActors(sim, root, shade = null) {
       ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0, own: {} });
       return;
     }
-    if (ship.role === TURRET_ROLE || ship.mount?.host.cruiser) { // in the scene, so a muzzle flash or a shield's flash on it is drawn; a cruiser's parts are its own mesh's (cruiserfight.js, crescentview.js)
+    if (ship.role === TURRET_ROLE || ship.mount?.host.cruiser || CRAWLER_PARTS.has(ship.role)) { // in the scene, so a muzzle flash or a shield's flash on it is drawn; a cruiser's parts are its own mesh's (cruiserfight.js, crescentview.js), and a command crawler's
       const pose = turretPose();
       group.add(pose);
       ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0, own: {} });
@@ -776,7 +780,7 @@ export function* buildActors(sim, root, shade = null) {
       case 'stalkerLeap': effects.debris(ev.pos, 5); break;
       case 'stalkerLand': effects.debris(ev.pos, 9); break;
       case 'standDown': effects.debris(ev.pos, 9); effects.explosion(ev.pos, 6); break;
-      case 'legTorn': case 'landerTorn': { // a part shot off a stalker or a dropship over your base: it falls away before its hull is drawn without it
+      case 'legTorn': case 'landerTorn': case 'crawlerTorn': { // a part shot off a stalker, a dropship over your base or a command crawler: it falls away before its hull is drawn without it
         const entry = ships.get(ev.id);
         if (entry?.mesh.userData.version) {
           wreckage.tear(entry.ship, entry.mesh, ev);
@@ -827,6 +831,7 @@ export function* buildActors(sim, root, shade = null) {
           break;
         }
         const dying = entry?.ship, host = dying?.mount?.host;
+        if (dying && CRAWLER_PARTS.has(dying.role)) break; // its own blast is `crawlerTorn`'s, or its crawler's
         if (entry?.whole && host && !host.alive) break; // it goes with its ship, whose own blasts these are
         if (dying?.role === 'greatgate') { // it breaks open and stands: no fireball to hide that
           gate.end(dying);
@@ -846,6 +851,9 @@ export function* buildActors(sim, root, shade = null) {
           break;
         }
         const size = ev.role === 'airfield' ? FIELD_BLAST : entry?.whole ? Math.min(ev.size, ev.role === 'frame' ? FRAME_BLAST : FITTING_BLAST) : entry?.ship.lander ? LANDER_BLAST : ev.role === 'vehicle' && sim.groundFight?.places ? Math.min(ev.size, WAR_BLAST) : ev.role === 'commanddrone' && sim.boss?.alive ? Math.min(ev.size, COMMAND_BLAST) : ev.size; // the last of them goes up as a boss does
+        if (ev.wreck?.lasting) for (let k = 0; k < COOKS; k++) { // a command crawler's burns out from end to end, one blast at a time
+          cooks.push({ pos: new THREE.Vector3((k % 2 ? 0.2 : -0.2) * ev.size, 0.32 * ev.size, (((k * 3) % COOKS) / (COOKS - 1) - 0.5) * 1.5 * ev.size).applyQuaternion(ev.wreck.quaternion).add(ev.pos), wait: COOK * (k + 1) });
+        }
         if (ev.wreck?.falls) { // over a battle, where they go down one after another and burn on as they fall: a burst about as large as the ship, and no ring
           effects.explosion(ev.pos, FALLS_BLAST);
           break;
@@ -1189,6 +1197,11 @@ export function* buildActors(sim, root, shade = null) {
       const shell = filling(player) ? player.ability.shell : null; // a Starfall's, about your ship as it is drawn
       effects.syncBolts(sim.projectiles, joinOf, shell, shell && poseOf(player).position);
       drawStrikes();
+      for (let i = cooks.length - 1; i >= 0; i--) if ((cooks[i].wait -= dt) <= 0) {
+        const [{ pos }] = cooks.splice(i, 1);
+        effects.explosion(pos, 2.2);
+        effects.debris(pos, 6);
+      }
       wreckage.update(dt, floor, sim.capitals, quality); // on a surface the chunks fall to the ground
       ordnance.sync(sim.ordnance, time);
       heavyFire?.update(dt, time);
