@@ -2059,7 +2059,7 @@ export function createSim({
   });
   /**
    * The ships a bolt, missile, mine or blast of `owner`'s can hurt: the other side's. The player's hurt the enemies
-   * but your side's own (see makeShip `friendly`); the wing's those but the ground targets, which stay yours; both also
+   * but your side's own (see makeShip `friendly`); the wing's those but the ground targets, which stay yours (but one you have just hit in a battle on the ground, groundwar.js `forWing`); both also
    * hurt a wingman a rider has turned to the Bloom (see turnedWing). Your capital's turrets' (`cover`, fired for
    * `side`) the wing's but a fenced ship (a boss, its parts and adds), a bounty's ace (yours to take) and one of a side
    * not hostile to `side`. An enemy's, fired for `side` (see firesFor), the player and a distress call's freighter
@@ -2084,7 +2084,7 @@ export function createSim({
 
   /** Whether enemy `e` is among the foes of `owner`'s fire for `side` (see foesOf). */
   const enemyFoe = (owner, side, e) => (owner === 'player' ? !passedBy(e)
-    : owner === 'wing' ? !e.grounded && !passedBy(e)
+    : owner === 'wing' ? (!e.grounded || e.forWing) && !passedBy(e)
       : owner === 'cover' ? !e.fenced && !e.ace && !e.grounded && !passedBy(e) && hostile(side, e.side) // see stepCover
         : side !== null && e.alive && !e.fenced && !e.ofPost && !arriving(e) && hostile(side, e.side) && !(leftToYou(e) && hostile(side, player.side)));
 

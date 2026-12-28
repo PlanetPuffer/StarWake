@@ -7,7 +7,7 @@ import { PACE, SQUAD, createForces, forcesOf } from '../src/sim/warforces.js';
 import { thirdsAt } from '../src/sim/vehicles.js';
 import { ARMY } from '../src/sim/groundwar.js';
 import { warSim } from './groundwarkit.js';
-import { DT, controls } from './simkit.js';
+import { DT, controls, landed } from './simkit.js';
 
 const sum = (list) => list.reduce((a, b) => a + b, 0);
 
@@ -108,4 +108,27 @@ test('over, nobody on the ground fires or can be shot, who lost drives back, and
   assert.ok(they.filter(([v, from]) => u(v) > from + 15).length >= they.length / 2, 'they go back');
   assert.equal(g.air.theirs.filter((e) => e.alive).length, 0, 'their ships are gone');
   assert.ok(g.armies.every((a) => a.driven.list.length <= ARMY));
+});
+
+test('your wing leaves the ground alone till you hit something there, then goes for that for eight seconds, fliers first; it marks nothing for the army', () => {
+  const sim = warSim({ seed: 2, sector: 5, side: 'compact' }), g = sim.groundFight, [, they] = g.armies;
+  sim.invincible = true;
+  const wing = landed(sim.callWing({ elite: false, ship: 'wayfarer' })), v = they.driven.list[0], e = v.ship;
+  e.dmg.hull = e.dmg.hullMax = 1e6;
+  for (const o of sim.enemies) if (!o.grounded && !o.friendly) o.alive = false;
+  g.air.step = () => {};
+  const over = () => { const q = e.flight.position; sim.player.flight.position.set(q.x, q.y + 160, q.z + 120); sim.player.flight.velocity.set(0, 0, 0); for (const w of wing) w.dmg.hull = w.dmg.hullMax; };
+  const run = (seconds, each = () => {}) => { for (let i = 0; i < seconds / DT; i++) { over(); each(); sim.step(DT, controls(sim)); sim.drainEvents(); } };
+  run(6);
+  assert.ok(!e.forWing && wing.every((w) => w.mind.foe !== e), 'nobody asked them to');
+  const was = e.dmg.hull;
+  let on = 0, low = Infinity;
+  e.spottedAt = -1e9;
+  run(12, () => { if (Math.floor(sim.time * 2) % 4 === 0) g.mark(e); if (wing.some((w) => w.mind.foe === e)) on += DT; for (const w of wing) low = Math.min(low, w.flight.position.y - sim.terrain.surfaceAt(w.flight.position.x, w.flight.position.z)); });
+  assert.ok(e.forWing && on > 4, `on it for ${on} s`);
+  assert.ok(e.dmg.hull < was, 'and hit it');
+  assert.ok(low > 3 && wing.every((w) => w.alive), `as low as ${low}`);
+  run(9);
+  assert.ok(!e.forWing, 'eight seconds after your last hit it is the army\'s again');
+  assert.ok(sim.time - e.spottedAt > 8);
 });

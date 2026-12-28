@@ -5,7 +5,7 @@
 import { createRng } from '../core/rng.js';
 import { APART, PLACES, STRIP } from '../gen/battlefield.js';
 import { hostile } from './sides.js';
-import { gunFire } from './spotted.js';
+import { SPOTTED_FOR, gunFire } from './spotted.js';
 import { gunPoint, pivotPoint, turnPivot } from './pivots.js';
 import { onField } from '../gen/shipkit/vehicles.js';
 import { PLACES_OF, createVehicles, roomOf, thirdsAt } from './vehicles.js';
@@ -222,6 +222,7 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
   const worths = new Map(); // by id, what breaking one of theirs is worth
   const known = (e, side, kind = null) => { sides.set(e.id, side); if (kind && side === theirs) worths.set(e.id, worthOf(kind)); return e; };
   let looked = 0;
+  const lent = []; // what you hit a moment ago, which your wing may go for besides whoever flies (`forWing`: wing.js, and world.js for their shots)
   const gone = (list, dead) => { let n = 0; for (let i = 0; i < list.length; i++) if (!dead(list[i])) list[n++] = list[i]; list.length = n; };
   const isGone = (m) => !m.e.alive, isDown = (b) => !b.ship.alive;
 
@@ -295,6 +296,9 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
     mark(ship) {
       ship.spottedAt = sim.time;
       air.mark(ship);
+      if (!ship.grounded || ship.forWing || !sides.has(ship.id)) return;
+      ship.forWing = true;
+      lent.push(ship);
     },
     /** What a hit on `ship` by gun `source` of either army is worth: the whole of it on you, your wing and your navy's fliers, and of what a bombing run of yours drops. */
     takes(ship, source) {
@@ -315,6 +319,7 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
       looked -= dt;
       if (looked <= 0) { // whom your armour's light guns and flak are for
         looked += LOOK;
+        for (let i = lent.length - 1; i >= 0; i--) if (!lent[i].alive || sim.time - lent[i].spottedAt > SPOTTED_FOR) { lent[i].forWing = false; lent.splice(i, 1); }
         const { prey } = armies[0];
         prey.length = 0;
         for (const e of sim.enemies) if (e.alive && !e.grounded && !e.mount && hostile(yours, e.side)) prey.push(e);

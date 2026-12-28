@@ -20,14 +20,14 @@ import { sample } from './sample.js';
 import { DT, controls } from './simkit.js';
 
 const DEG = Math.PI / 180, UP = new Vector3(0, 1, 0);
-const GROUND = { from: 420, off: 130, most: 6 }, AIR = { from: 150, off: 70, most: 1.4 }; // units: they dive at what is on the ground from this far and break off this near; and past what flies; never off it longer than `most` (s)
+export const GROUND = { from: 420, off: 130, most: 6 }, AIR = { from: 150, off: 70, most: 1.4 }; // units: they dive at what is on the ground from this far and break off this near; and past what flies; never off it longer than `most` (s)
 /** What they go for first: a foe counts as this many times as far off. What the attack stands on, as they are told, and first a tank at the tower's foot, whose bar they see fall; a flier only while it is NEAR. */
 const WANT = Object.freeze({ tower: 0.3, loaded: 0.5, vehicle: 0.7, dropship: 1, near: 1.4, flier: 5 });
 const NEAR = 250;          // units
-const CLOSING = 30;        // units a second: they fly on past only a flier they are closing on faster than this, so one that keeps by them is shot (as handskit.js's do)
-const EASE = Object.freeze({ within: 350, to: 38 }); // with a foe under their guns this near they tap the brake to about half their speed (units a second), as tools/switchblade.mjs's do: a longer pass, and a Switchblade's wings open
+export const CLOSING = 30;        // units a second: they fly on past only a flier they are closing on faster than this, so one that keeps by them is shot (as handskit.js's do)
+export const EASE = Object.freeze({ within: 350, to: 38 }); // with a foe under their guns this near they tap the brake to about half their speed (units a second), as tools/switchblade.mjs's do: a longer pass, and a Switchblade's wings open
 const KEEP = 0.6;          // they change to another only when it is this much nearer
-const JINK = 1.5, STRUCK = 0.3, HOLDS = 2.5; // s: with their shield down and just hit (this lately) they turn square off the line to whoever hit them and boost, this long, as fightkit.js's ace does off a gun's; then fight on this long at least
+export const JINK = 1.5, STRUCK = 0.3, HOLDS = 2.5; // s: with their shield down and just hit (this lately) they turn square off the line to whoever hit them and boost, this long, as fightkit.js's ace does off a gun's; then fight on this long at least
 const SPIRE = 60, OVER = LEVEL + 250; // they go round the tower's spire this far out, below its top
 const SHORT = 0.6;         // with a gun that reaches less than theirs does they come this much nearer
 const LOW = 35, LOWEST = 15; // units over what is below them
