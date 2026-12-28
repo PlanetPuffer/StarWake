@@ -437,3 +437,20 @@ Where it differs, and why:
 - **The sounds** are told by the view (`base.hear`), so the sim has no new event: `townSiren`, a hand-wound pair of horns, 4.6 s, once; `rocket`, a dull thud and its sparks.
 - A repair craft is kept clear of by the rest: their ways go over it.
 
+
+### D, the outposts at level I (`cairn-outposts`)
+
+What it does (`src/sim/baseposts.js`, asked by `basefight.js`). Rulings, and where it differs:
+
+- **Level I is all there is**: one price in `POST_PRICES`, one chance in `POST_BREAKS`, no `POSTS_SOLD` and nothing of `G`: a second level is a second price there, added with its guns and ships by E.
+- **"The second lot of dropships" is the second wave** *(from before the three sizes)*: the group for the outpost is due from the first dropship of an attack's second wave, in an assault and a siege alike; a raid of one wave has it from its second
+  dropship. It takes the place of the next group that would have come for you, whenever that is; the raids on the base are owed as before and all come.
+- **Told 10 s before they come in, not as they do:** they come in 740 beyond it, not 900 (the land ends at 2,000), and drop their first shell 6 to 12 s later, so you have 16 to 22 s. One told of in the last of a wave still comes in the breath after it.
+- **They drop from 20 over it at least**, or the shells of darts that had gone past met the hill's side.
+- **Its hull is a count**: it stands nine of their shells and breaks on the tenth, at every sector, wherever on it they burst. No other shot, shell or blast does anything to it, and it is in no list of what their raids or vehicles choose from.
+- **The two far landing grounds**, newer than the design, are each looked over by the outposts on both sides of them: the north west by west and north, the north east by north and east.
+- **On the radar** the ground told of is a hollow square in the attacker's colour, till the dropship is down or shot down; the outpost gone for a square in yours, held in at the rim.
+- **The four hills change a few fights, bought on or not**: whoever flies out there flies over other land. With the same land in both, every attack `simtrace` flies is the same to the last bit with no outpost bought.
+- **On the build map** the defending ships' sign stands 26 further east, or the south outpost's would lie on it.
+- **What skipping costs** (`basepace.mjs --posts`, assaults): usual base, sector 8, 1,015 with none and 1,161 with one or four, against 1,350; sector 12, 1,676 and 1,809 of 2,150; everything built, 1,233 and 1,165 of 1,350, 2,076 and 2,049 of 2,150. Raids under half.
+  Sieges in a full base were over the pay before (2,526 of 2,430 and 4,269 of 3,870) and are a little less so with outposts.
