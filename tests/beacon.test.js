@@ -59,12 +59,12 @@ for (const side of SIDES) test(`flying for ${side ?? 'no one'}: the tender cross
   assert.equal(sim.wing.length, 0, 'no wing comes');
   const { place } = sim.mission;
   for (const o of [...sim.asteroids, ...sim.hulks]) assert.ok(o.pos.distanceTo(place.foot) - o.radius >= 95 && o.pos.distanceTo(place.gate.pos) - o.radius >= 95, 'nothing drifts in the way');
-  fly(sim, (s) => s.mission.progress > 0.98);
+  fly(sim, (s) => s.mission.progress > 0.88);
   assert.equal(sim.waveIndex, sim.waveTotal - 2, 'two attacks still to come');
   const way = fly(sim, (s) => s.mission.docked > 0);
   assert.equal(typed(way, 'tenderDocked').length, 1);
   assert.ok(sim.time > 60 && sim.time < BEACON_ROUTE / 25 + 30, `docked after ${sim.time.toFixed(0)} s`);
-  assert.equal(sim.waveIndex, sim.waveTotal - 1, 'the next comes as it docks');
+  assert.equal(sim.waveIndex, sim.waveTotal - 1, 'the next came before it was in, and the last is still to come');
   const began = sim.time, lit = fly(sim, (s) => s.mission.fired !== null);
   assert.ok(Math.abs(sim.time - began - DOCK_TIME - LIGHT_TIME) < 0.5, `lit after ${(sim.time - began).toFixed(1)} s`);
   assert.equal(typed(lit, 'beaconLit').length, 1);

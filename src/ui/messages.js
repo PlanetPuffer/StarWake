@@ -679,7 +679,7 @@ export function messageFor(ev, sim) {
       return { news: ev.name ? news('money', `BOUNTY · ${ev.name} DOWN · +${ev.credits} CREDITS`)
         : news('money', rogueBounties([ev.credits]), { key: 'rogue bounty', value: ev.credits, join: rogueBounties }) };
     case 'rogueRaid': return { news: news('money', 'ROGUE RAID · A BOUNTY ON EVERY ROGUE') };
-    case 'reaverArrive': return { news: news('bad', `REAVER · STRIPPING WRECKS · BOUNTY ${ev.credits}`) };
+    case 'reaverArrive': return { news: news('bad', `REAVER · ${ev.hunts ? 'COMING FOR YOU' : 'STRIPPING WRECKS'} · BOUNTY ${ev.credits}`) };
     case 'aceArrive': return { news: news('bad', `ACE ${ev.name} · ${encounterFacts(ev.role).name.toUpperCase()}`) };
     case 'eliteArrive': return { news: news('bad', `ELITE ${encounterFacts(ev.role).name.toUpperCase()}`) };
     case 'pilotArrive': return pilotArrival(ev, sim);
@@ -876,6 +876,7 @@ export function messageFor(ev, sim) {
     case 'freighterLost': return { news: news('bad', ev.tender ? beaconText(ev) : ev.left === null ? distressText(ev) : escortText(ev), { ends: true }) }; // a convoy's says how many are left
     case 'tenderDocked': return { news: news('plain', beaconText(ev)) };
     case 'beaconStall': return { news: news('bad', beaconText(ev)) };
+    case 'huntersBehind': return { news: news('bad', 'HUNTERS COMING IN BEHIND YOU') };
     case 'woundTorn': return { news: news('bad', 'THEY CUT THE WOUND OPEN AGAIN · KEEP THEM OFF THE HULL') };
     case 'beaconLit': return { news: news('good', beaconText(ev), { ends: true }) };
     case 'convoySafe': return { news: news('good', escortText(ev)) };

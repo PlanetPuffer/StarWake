@@ -204,7 +204,7 @@ import { HURT_SHARE, KILL_COUNTS, LAST_HULL, RADIO_GAP, createRadio } from './ra
 import { createOnAir } from './voices/onair.js';
 import { createVoyage } from './voyage.js';
 import { ROOM as STANDOFF_ROOM, clearOfShips, createStandoff, layStandoff, offLine, planStrikes, standoffMission } from './standoff.js';
-import { provoke } from './storystrikes.js';
+import { BEHIND_ROUND, BEHIND_YOU, provoke } from './storystrikes.js';
 import { ARC, STRIKE } from './starwakeanswers.js';
 import { BREATH } from './starwakebreath.js';
 import { TWIN, twinPilot } from './starwakeagain.js';
@@ -283,7 +283,7 @@ export const EVENT_TYPES = [
   'quarterAsked', 'quarterGiven', 'quarterRefused', 'calledOut', 'challengeTaken', 'challengePassed', 'challengeOff', 'challengeWon', 'rivalHolds',
   'warpIn', 'arrived', 'wingOut', 'wingLeaving', 'wingDown', 'allyRetreat', 'allyDocked', 'allyLaunched', 'callout', 'recording',
   'distress', 'freighterSafe', 'freighterLost',
-  'tenderArrive', 'tenderDocked', 'beaconStall', 'beaconLit', 'woundTorn', 'droneMend', 'crewMend', 'twinBlast',
+  'tenderArrive', 'tenderDocked', 'beaconStall', 'beaconLit', 'woundTorn', 'huntersBehind', 'droneMend', 'crewMend', 'twinBlast',
   'convoyArrive', 'convoySafe', 'convoyThrough', 'convoyLost',
   'standoffStrike', 'standoffWarn', 'standoffLost', 'standoffWon',
   'holdPost', 'guardBeaten', 'guardFree', 'thornWind',
@@ -5549,6 +5549,24 @@ export function createSim({
       if (isClearSpawn(position)) return { position, quaternion: lookRotation(position, f.position, new Quaternion()) };
     }
     return null;
+  }
+
+  /** Where group `g` comes in at your back (storystrikes.js `behind`), the same for all of it however you turn: a clear point BEHIND_YOU off, straight behind you or as near to it as there is one (BEHIND_ROUND), facing you. Null with none, and it comes as the rest do. */
+  function behindYou(g) {
+    if (g.at) return g.at;
+    const f = player.flight, back = forwardOf(f.quaternion, new Vector3()).negate(), up = upOf(f.quaternion, new Vector3());
+    for (const round of BEHIND_ROUND) {
+      const position = f.position.clone().addScaledVector(_v.copy(back).applyAxisAngle(up, round), BEHIND_YOU);
+      if (isClearSpawn(position)) return (g.at = { position, quaternion: lookRotation(position, f.position, new Quaternion()) });
+    }
+    return null;
+  }
+
+  /** Group `g` comes in at your back, `came` of it now: said once. */
+  function saidBehind(g, came) {
+    if (g.said || came.length === 0) return;
+    g.said = true;
+    emit({ type: 'huntersBehind' });
   }
 
   /**
@@ -11493,7 +11511,7 @@ export function createSim({
       raided = true;
       emit({ type: 'rogueRaid' });
     }
-    if (next.role === 'reaver' && group.length > 0) emit({ type: 'reaverArrive', id: group[0].id, credits: ROGUE_BOUNTY.reaver });
+    if (next.role === 'reaver' && group.length > 0) emit({ type: 'reaverArrive', id: group[0].id, credits: ROGUE_BOUNTY.reaver, ...(next.huntsFor && { hunts: true }) });
     if (lead) emit({ type: 'eliteArrive', role: next.role });
     for (const e of group) if (e.ace) emit({ type: 'aceArrive', id: e.id, name: e.ace, role: e.role });
     if (next.flight && group.length > 0) { // its rival flight arrives with it (the rival flights design, §3)
@@ -11538,8 +11556,8 @@ export function createSim({
     const next = queue[0];
     if (next && sim.spawnTimer <= 0 && fieldMax - freeEnemies() >= roomFor(next.role, next.count)) {
       sim.spawnTimer = rng.range(...GROUP_GAP);
-      const ways = beacon ? new Set([next.from, 'left', 'right', 'ahead']) : [next.from]; // the beacon's stands still at the end, so a world on that side would be in the way for good
-      let spot = null;
+      const back = next.behind ? behindYou(next) : null, ways = beacon ? new Set([next.from ?? 'left', 'left', 'right', 'ahead']) : [next.from]; // the beacon's stands still at the end, so a world on that side would be in the way for good
+      let spot = back;
       for (const from of ways) spot ??= attackSpot(from, next.ahead);
       if (spot) {
         const came = spawnPlanned(next, spot, next.wave);
@@ -11547,6 +11565,7 @@ export function createSim({
           e.attacker = true;
           if (!e.kit && !e.raid) warpIn(e); // the holder's attackers jump in on the convoy
         }
+        if (back) saidBehind(next, came);
         beacon?.sent(next, came);
         if (next.count <= 0) queue.shift();
       }
@@ -11621,13 +11640,14 @@ export function createSim({
     const next = queue[0];
     if (next && sim.spawnTimer <= 0 && fieldMax - freeEnemies() >= roomFor(next.role, next.count)) {
       sim.spawnTimer = rng.range(...GROUP_GAP);
-      const spot = stationAttackSpot(next.bearing, next.range);
+      const back = next.behind ? behindYou(next) : null, spot = back ?? stationAttackSpot(next.bearing, next.range);
       if (spot) {
         const came = spawnPlanned(next, spot, next.wave);
         for (const e of came) {
           e.attacker = true;
           if (!e.kit && !e.raid) warpIn(e); // the holder's attackers jump in on the station
         }
+        if (back) saidBehind(next, came);
         wound?.sent(next, came);
         if (next.count <= 0) queue.shift();
       }

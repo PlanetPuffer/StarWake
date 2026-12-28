@@ -633,8 +633,40 @@ Wayfarer with pulse blasters, `storyfight`. Now: 120 fights a figure (seeds 501-
 
 **Where it misses what was asked**: the average pilot wins about 1 in 20 more than asked in all three, and a weak one 1 of 20 in the standoff, not 2 to 4. There a
 weak pilot holds out hardly longer than one who does nothing (both lose at about 2:10 to 2:20), so what lets him win lets idling win: four sets of strikes and tempers from 2,100 to 2,350 showed it.
-**The first two are not harder for an average pilot by wins alone**: before, he already lost 8 or 9 of 20. What changed is why: the first beacon was won
-by doing nothing in 9 of 20, and a good pilot lost 4 of 20 whatever he did. Now flying well wins and nothing else does.
+**The first two were not harder for an average pilot by wins alone**: before, he already lost 8 or 9 of 20. What changed is why: the first beacon was won
+by doing nothing in 9 of 20, and a good pilot lost 4 of 20 whatever he did. The owner then asked for them to be harder to win: see the next section, whose
+strikes and figures for these two replace those above.
 
 **Any ship, any gun**, a good pilot, of 20: every ship wins 19 or 20 in the first beacon and 18 to 20 in the living hull, every main gun 18 to 20 in both. In the standoff the ships win 15
 to 19 (Mattock and Ironclad 15) and the guns 17 to 19. An average pilot wins least in the Mattock (8, 5 and 3 of 20) and the Ironclad (9, 6 and 5).
+
+### The first two missions harder to win (branch `story-harder`)
+The owner, 28 December, told that an average pilot still won the first two as often as before: "Yes harder to win." Nothing more comes than before, no more are up
+at once (9 and 12, as before) and no hull or shield is changed. The standoff is as it was.
+
+- **Why he won and lost** (`storyfight --why`): an average pilot lost only by being shot down, nearly always in the last strike and by its gunboats, the tender and
+  the hull hardly scratched (three quarters and more left). The Mattock and the Ironclad cannot get off a gunboat's line, so it was those that hurt them most.
+- **The first beacon.** The fourth strike comes before the tender is in its berth, and the last 17 s after it: it goes by the time in the berth, no longer by the
+  lights, so fire on the tender does not put it off. In both a pack of rammers comes in **behind you** (420 off, from one spot however you turn, and on you before
+  any other hunter), and the comms say HUNTERS COMING IN BEHIND YOU. The fourth's gunboat is after you for 18 s and then goes for the tender. The elite of the last
+  strike is its frigate, not its gunboat.
+- **The living hull.** The **Reaver comes for you** for 30 s and then goes for the hull (REAVER · COMING FOR YOU). The fourth strike's rammers come in behind you. The
+  last strike comes at 115 s, not 120, and one of its two gunboats, the elite, goes for the hull.
+- *(Ruling: with three mates was not flown: these two bring nobody's squadron.)*
+
+| Wins of 20, alone (average / good / weak) | before | now | asked |
+|---|---|---|---|
+| First beacon, sectors 3, 5, 9 | 15.2 / 19.3 / 4.8 | **12.0 / 19.7 / 3.4** | 10-11 / 16 up / 3-5 |
+| Living hull, sectors 4, 6, 10 | 11.7 / 19.4 / 3.3 | **8.3 / 20.0 / 3.0** | 9-10 / 16 up / 2-4 |
+| Average in the Mattock, beacon / hull | 7.0 / 4.8 | **7.0 / 8.4** | 5 up |
+| Average in the Ironclad, beacon / hull | 8.1 / 6.3 | **7.9 / 6.1** | 5 up |
+
+Before and now on the same 180 fights a figure (seeds 801-860), never used to set a number; such a figure is good to about 0.75. Doing nothing and flying off win 0 of 30 each. The numbers were
+set on 601 to 720. **501 to 540, the table above's, were to be the check, and a first set of numbers missed on them** (13.0 / 19.5 / 2.2 and 7.7 / 20 / 4.2), so they were
+set again and checked on the new seeds. What is built wins 11.2 / 19.0 / 4.5 and 9.0 / 19.7 / 4.0 on 501 to 540.
+
+**Where it misses what was asked**: on the new seeds the average pilot wins the first beacon about 1 of 20 too often and the living hull about 1 too seldom. The living hull is
+hardest at sector 6 (5 of 20 there, 10 at sectors 4 and 10); before, it was hardest there too. He is now mostly shot down with the Reaver on him or soon after.
+
+**Any ship, any gun**, a good pilot, of 20 (sectors 5 and 6): every ship wins 17 to 20 in the first beacon and 15 to 20 in the living hull (Mattock 15), every main gun 20 and 15 to
+20 (arc caster 15). Twenty fights each, so good to about 2.
