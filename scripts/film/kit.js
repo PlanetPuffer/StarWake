@@ -253,7 +253,7 @@ export function roll(scenes, rate) {
   canvas = Object.assign(document.createElement('canvas'), { width: 1280, height: 720 });
   canvas.style.cssText = 'position:fixed;inset:0;width:1280px;height:720px;z-index:98;pointer-events:none';
   const style = document.createElement('style');
-  style.textContent = 'body:not([data-film="on"]):not([data-film="comms"]) #hud, body[data-film="comms"] #hud :is(.top, .deck, .hud-svg, .warnings, .radar-box) { visibility: hidden !important; }';
+  style.textContent = 'body:not([data-film="on"]):not([data-film="comms"]) #hud, body[data-film="comms"] #hud :is(.top, .deck, .hud-svg, .shots, .warnings, .radar-box) { visibility: hidden !important; }';
   document.body.append(canvas, words);
   document.head.append(style);
   window.film = {

@@ -109,6 +109,7 @@ const _color = new THREE.Color();
 export const ABILITY_RING = 10;
 const _u = new THREE.Vector3();
 const _w = new THREE.Vector3();
+const _side = new THREE.Vector3(), _end = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 
 /** A ring of ABILITY_RING lines about `centre`, `radius` out, in the plane of `quaternion`'s local `x` and `y` axes. */
@@ -161,6 +162,7 @@ export function raiderLines(lines, sim, poseOf, time) {
       const blink = e.ai.locked ? 0.55 + 0.45 * Math.sin(time * 40) : 1;
       lines.add(_from, _to, _color.copy(AIM).multiplyScalar((0.25 + 0.75 * e.ai.charge) * blink), AIM_WIDTH);
     }
+    if (e.tow > 0) clampLines(lines, e, poseOf(e), poseOf(sim.player), sim.player.radius, time);
     const lit = e.star && e.kit.glint > 0;
     if (e.line || lit) { // the Starwake's lance, or its rail: the line it will burn along
       _from.copy(poseOf(e).position);
@@ -206,6 +208,26 @@ export function raiderLines(lines, sim, poseOf, time) {
     if (warder) lines.add(poseOf(warder).position, poseOf(e).position, TETHER, TETHER_WIDTH);
   }
 }
+
+const RUNGS = 5, CLAMP_WIDE = 0.18, CLAMP_NEAR = 14; // (CLAMP_NEAR: nearer your eye than this it thins away. As you run it comes from behind you, past the camera, where it would fill the screen)
+/**
+ * The Starwake's tractor clamp (sim/starwakefight.js): a ladder of light from its wings to yours, two strands and the rungs
+ * between them, which run back to it. It comes out to you as `e.tow` goes to 1, and is bright once it has you.
+ */
+export function clampLines(lines, e, from, to, reach, time) {
+  const has = e.tow >= 1, wide = has ? CLAMP_WIDE : 0.5 * CLAMP_WIDE;
+  _color.copy(CLAMP).multiplyScalar(has ? 0.75 : 0.5);
+  _u.set(1, 0, 0).applyQuaternion(from.quaternion);
+  _side.set(1, 0, 0).applyQuaternion(to.quaternion);
+  if (_side.dot(_u) < 0) _u.negate(); // (face to face, its left is your right)
+  for (let side = -1; side <= 1; side += 2) lines.add(rung(_from, e, from, to, reach, side, 0), rung(_to, e, from, to, reach, side, e.tow), _color, wide, CLAMP_NEAR);
+  for (let k = 0; k < RUNGS; k++) {
+    const share = 1 - ((k / RUNGS + time * 0.9) % 1);
+    if (share < e.tow) lines.add(rung(_from, e, from, to, reach, -1, share), rung(_to, e, from, to, reach, 1, share), _color, 0.7 * wide, CLAMP_NEAR);
+  }
+}
+/** The place `share` of the way along the ladder's strand on `side`, into `out` (clampLines sets which way each ship's wings lie). */
+const rung = (out, e, from, to, reach, side, share) => out.copy(from.position).addScaledVector(_u, side * 0.8 * e.radius).lerp(_end.copy(to.position).addScaledVector(_side, side * 1.3 * reach), share);
 
 /**
  * A Tether's tractor (see sim/ai.js tether): while it aims, a faint amber line from it to what it aims at, brightening
