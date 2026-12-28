@@ -1053,6 +1053,14 @@ How it goes (`tests/tools/fortfight.mjs`, as the table of step 12: share won, th
 
 - **Its flak hits for 9, not 12,** for the Mattock's sake; its guns are as they were (at 5 and at 5.5 the same share won).
 - **How many launches a fight sees:** 1.3 to 2.1, some 5 ships, 4 to 5 of them up at once (before: 1.9 and 3.6). The scripted pilots have two fans out in half a minute and shoot at half of what flies at them. Who shoots down what it launches and leaves its fans alone meets 6 to 7 launches, 21 to 29 ships, in two and a half minutes.
+- **Since it does not run out,** the three pilots' fights at the fans, 96 a sector at 5, 8 and 12, are the same in every figure: none lasts to a ninth launch. Who leaves its fans alone for four minutes (48 fights a sector) is not ended by it, no more than before (0 to 4% died, 0 to 4% before), but has more to shoot at for nothing:
+
+  | Leaves the fans alone, 240 s | Launches met, before and now (5, 8, 12) | Ships met | Credits |
+  | --- | --- | --- | --- |
+  | Average, Wayfarer | 6.6, 6.6, 6.8; now 12.7, 9.6, 7.8 | 19, 23, 31; now 31, 28, 34 | 137, 148, 162; now the same |
+  | Good, Wayfarer | 7.5, 7.5, 7.8; now 17.0, 16.6, 11.6 | 22, 26, 36; now 41, 44, 46 | 171, 175, 171; now 185, 181, 171 |
+
+  The few credits more are the share of a fan hit by chance while shooting at what flies past it; no ship after the eighth launch paid.
 - **Pay of a won fight** in sectors 5, 8 and 12: 265, 431 and 664 credits, a rogue's bounties among them; 247, 420 and 656 before, without those. **Who only farms its launches** for 150 seconds: 147, 162 and 155 credits; 143, 168 and 154 before.
 - **Cost:** on High over a city 7.8 ms a frame with eight ships of its kinds before your nose, as measured before the limit was 6 and 7, 7.8 with none; on Low 2.6 and 2.6. With six (`fortships`), on a busy computer, 9.1 and 8.5.
 - **Its film:** `npm run film -- fortlaunch <out> --mb 12`, 31 s.
