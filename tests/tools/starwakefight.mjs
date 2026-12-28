@@ -1,9 +1,9 @@
 // The last duel (src/sim/starwakefight.js), for tuning the Starwake: how many of `--seeds` fights (20) each of `--hands` (weak, average, good; straight, who
 // flies straight on; far, who hangs far off) wins, how long it lasts, what is left of its hull, how large it is on the screen and how much of the time, how often and why it boosts, what it answers with, and what each
-// of its guns takes from you a second it is on. `--each ships`, `guns` or `seconds`: that for each of those. `--saves`: the share of a pilot's harm its answers save it, `--time` seconds
+// of its guns takes from you a second it is on. `--each ships`, `guns` or `seconds`: that for each of those (`--only a,b`: for these of them; `--from` the first seed). `--saves`: the share of a pilot's harm its answers save it, `--time` seconds
 // flown with them and without, you unable to die. tests/starwakefight.test.js holds the terms.
 //
-//   node tests/tools/starwakefight.mjs [--hands weak,average,good] [--each ships|guns|seconds] [--level 1-5] [--seeds N] [--saves] [--time 120]
+//   node tests/tools/starwakefight.mjs [--hands weak,average,good] [--each ships|guns|seconds [--only a,b]] [--from 1] [--level 1-5] [--seeds N] [--saves] [--time 120]
 import { ITEMS } from '../../src/sim/arsenal.js';
 import { ANSWERS } from '../../src/sim/starwakeanswers.js';
 import { SHARED_SHIPS } from '../../src/sim/progress.js';
@@ -12,10 +12,10 @@ import { middle, starwakeFight } from '../starwakekit.js';
 const args = process.argv.slice(2), word = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);
 const n = +word('--seeds', 20), level = +word('--level', 3), each = word('--each', null), time = +word('--time', 120);
 const kinds = (kind) => Object.keys(ITEMS).filter((id) => ITEMS[id].kind === kind);
-const whose = each === 'ships' ? SHARED_SHIPS.map((ship) => ({ ship })) : each === 'guns' ? kinds('primary').map((primary) => ({ primary })) : each === 'seconds' ? kinds('secondary').map((secondary) => ({ secondary })) : [{}];
+const whose = each === 'ships' ? SHARED_SHIPS.map((ship) => ({ ship })) : each === 'guns' ? kinds('primary').map((primary) => ({ primary })) : each === 'seconds' ? kinds('secondary').map((secondary) => ({ secondary })) : [{}], only = word('--only', null)?.split(','), first = +word('--from', 1);
 const sum = (list, of) => list.reduce((s, g) => s + of(g), 0), mid = (list) => (list.length ? [...list].sort((a, b) => a - b)[list.length >> 1].toFixed(0) : '-');
-const fly = (of) => Array.from({ length: n }, (_, i) => starwakeFight({ level, seed: i + 1, ...of }));
-for (const hands of word('--hands', 'weak,average,good').split(',')) for (const of of whose) {
+const fly = (of) => Array.from({ length: n }, (_, i) => starwakeFight({ level, seed: first + i, ...of }));
+for (const hands of word('--hands', 'weak,average,good').split(',')) for (const of of whose.filter((w) => !only || only.includes(Object.values(w)[0]))) {
   const name = [hands, ...Object.values(of)].join(' ');
   if (args.includes('--saves')) {
     const does = (answers) => { const got = fly({ hands, seconds: time, invincible: true, answers, ...of }); return sum(got, (g) => g.done) / sum(got, (g) => g.seconds); }, off = does([]), saved = (ids) => `${(100 * (1 - does(ids) / off)).toFixed(0)}%`;

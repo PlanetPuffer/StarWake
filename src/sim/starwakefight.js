@@ -68,7 +68,7 @@ export function createStarwakeFight(sim, foe, io) {
   const kitTargets = [you], great = createGreat(), ending = createEnding();
   let changes = 0;
   const gun = { main: null, second: null, next: null }, s = {
-    change: 'none', t: 0, nextAt: CHANGE.every, hold: 0, trigger: 0, held: false,
+    outrun: false, change: 'none', t: 0, nextAt: CHANGE.every, hold: 0, trigger: 0, held: false,
     mode: 'fight', until: 0, sign: 1, leg: 'in', legT: 0, side: 1, high: 0.5, tailRest: 0, tailed: 0, arc: 0, reaches: 0, tow: 0, strain: 0, over: 0, surge: 0, cloaked: 0, burnt: 0, burn: 0, silenced: 0, emp: 0, lays: false, bucket: 0, bucketT: 0, pressed: false, spent: false, inWake: false, wander: 0,
   };
   const OVERDRIVE = { id: 'overdrive', stats: statsFor('overdrive', PILOT.kit.level), active: 0, cooldown: Infinity }; // (as a kit's module: the world runs it down and its fins glow)
@@ -378,7 +378,7 @@ export function createStarwakeFight(sim, foe, io) {
   const UP = new Vector3(0, 1, 0);
 
   let store = 0; // of its boost, as its dash began
-  /** It begins a great attack now, if it may: the last pass at the last of its hull, else the dash in its time, with nothing else under way. */
+  /** It begins a great attack now, if it may: the last pass at the last of its hull, else the dash in its time, once it is before you, with nothing else under way. */
   function beginGreat() {
     if (great.busy || !inFight()) return;
     if (share() <= LAST.at + 1e-6) {
@@ -389,7 +389,7 @@ export function createStarwakeFight(sim, foe, io) {
       great.lightOut();
       great.begin(0);
       once('last', LAST_SAYS);
-    } else if (m.elapsed >= great.nextAt && s.change === 'none' && s.cloaked <= 0 && s.mode === 'fight' && s.nextAt - m.elapsed > 3 && s.arc <= 0 && s.reaches <= 0 && s.tow <= 0) {
+    } else if (m.elapsed >= great.nextAt && s.change === 'none' && s.cloaked <= 0 && s.mode === 'fight' && -to.dot(yours) > 0.5 * to.length() && s.nextAt - m.elapsed > 3 && s.arc <= 0 && s.reaches <= 0 && s.tow <= 0) {
       great.side = -great.side;
       great.begin();
     } else return;
@@ -448,6 +448,7 @@ export function createStarwakeFight(sim, foe, io) {
   /** It comes in at you, or, too near for it, goes out first. */
   const turnIn = (d) => leg(d < 60 ? 'out' : 'in');
   function leg(way) {
+    s.outrun = way === 'in' && s.leg === 'out' && -to.dot(yours) < 40; // you fly on from it, and it could not get before you: then it fires from where it is
     s.leg = way;
     s.legT = 0;
     if (way === 'out') { s.side = -s.side; s.high = rng.range(-1, 1); }
@@ -456,7 +457,7 @@ export function createStarwakeFight(sim, foe, io) {
   function hunt(d, dt) {
     const g = MAIN[gun.main] ?? MAIN.pulse, ahead = -to.dot(yours), before = ahead > 0.6 * d; // (how far before you it is)
     s.legT += dt;
-    if (s.leg === 'in' ? s.legT > (before ? PASS.front : PASS.blind) || (!before && d < g.near) : ahead > g.far || s.legT > (ahead < 40 ? PASS.past : PASS.out)) leg(s.leg === 'in' ? 'out' : 'in');
+    if (s.leg === 'in' ? s.legT > (before ? PASS.front : PASS.blind) || (!before && d < g.near && !s.outrun) : ahead > g.far || s.legT > (ahead < 40 ? PASS.past : PASS.out)) leg(s.leg === 'in' ? 'out' : 'in');
     if (s.leg === 'in') {
       goal.copy(mark).sub(f.position).normalize();
       if (before) { // sliding: your own way, to its place before you, swaying
@@ -660,7 +661,7 @@ export function createStarwakeFight(sim, foe, io) {
         }
         if (s.change === 'none' && !great.busy && !great.flying && gun.main !== null) great.keep(f, fired ? mark : null, you.flight);
         fired = false;
-        great.stepLight(f, dt, lightFires);
+        great.stepLight(f, you.flight, dt, lightFires);
       } else {
         const was = m.beaten;
         m.beaten += dt;

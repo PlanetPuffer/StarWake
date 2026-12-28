@@ -20,7 +20,7 @@ const shipLight = () => new THREE.ShaderMaterial({
   vertexShader: `varying vec3 vN, vE; varying vec3 vC;
 void main() { vec4 p = modelViewMatrix * instanceMatrix * vec4(position, 1.0); vN = normalize(mat3(modelViewMatrix) * mat3(instanceMatrix) * normal); vE = normalize(-p.xyz); vC = instanceColor; gl_Position = projectionMatrix * p; }`,
   fragmentShader: `varying vec3 vN, vE; varying vec3 vC;
-void main() { float rim = 1.0 - abs(dot(normalize(vN), normalize(vE))); gl_FragColor = vec4(vC * (0.3 + 1.5 * rim * rim), 1.0); }`,
+void main() { float rim = 1.0 - abs(dot(normalize(vN), normalize(vE))); gl_FragColor = vec4(vC * (0.13 + 0.8 * rim * rim), 1.0); }`,
 });
 
 /** Drawn in `group` for the duel in `sim`: `update(dt)` each frame, `dispose()`. */
