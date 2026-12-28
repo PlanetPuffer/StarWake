@@ -82,13 +82,13 @@ const beside = (back, up, side, mix) => ({
   at: () => f.position.clone().lerp(at(), mix),
 });
 /** One attack: you keep your nose on it, `sees` seconds in you take `out`, for `lasts` seconds, then turn on it again; seen as `view` (eye, at) has it. */
-const attack = (what, words, seconds, out, { sees = 0.5, lasts = 1.1, more, view, then = '', throttle = 0.1 } = {}) => ({
+const attack = (what, words, seconds, out, { sees = 0.5, lasts = 1.1, more, view, then = '', throttle = 0.1, ease = 0.14 } = {}) => ({
   words, seconds, rigid: true, ...view, set: () => until(what, more),
   fly() {
     t += 1 / 60;
     only();
     if (then && t > sees + lasts) say(then);
-    if (t > sees && t < sees + lasts) on(out(), 0.14, 1, false);
+    if (t > sees && t < sees + lasts) on(out(), ease, 1, false);
     else on(at(), 0.12, throttle);
   },
 });
@@ -97,6 +97,9 @@ const darkLane = () => { const { act } = b.ai; way ??= toIt().cross(UP()).normal
 
 /** The ring seen whole: from over and behind where you first looked. */
 const over = { eye: () => { way ??= nose().setY(0).normalize(); return f.position.clone().addScaledVector(way, -430).add(v(0, 420, 0)); }, at: () => f.position.clone().addScaledVector(way ?? nose(), 40) };
+
+/** Both of you, from `off` to one side of the middle between you and `high` over it. */
+const between = (off, high) => { const mid = () => f.position.clone().lerp(at(), 0.5); return { eye: () => { axis ??= toIt().cross(UP()).normalize(); return mid().addScaledVector(axis, off).add(v(0, high, 0)); }, at: mid }; };
 
 export const SCENES = {
   comes: {
@@ -107,6 +110,7 @@ export const SCENES = {
   drill: attack('drill', 'THE DRILL: it rolls as it fires. Go with the middle of the turn', 4.4, () => aside(b.ai.act?.side ?? 1, 1.6)(), { sees: 0.7, lasts: 2.8, more: { phase: 1, ahead: 700 }, view: beside(110, 45, 30, 0.6) }),
   ripple: attack('ripple', 'THE RIPPLE: its guns light and fire from root to tip. One stays dark: go there', 4.4, darkLane, { sees: 0.6, lasts: 0.8, more: { phase: 2, as: (act) => { act.twice = true; } }, view: beside(90, 60, 30, 0.45) }),
   horns: attack('horns', 'THE HORNS: they snap shut, and their lights join across: all between burns', 4.4, climb(-1), { sees: 9, more: { phase: 1, as: (act) => { act.holds = false; } }, view: beside(75, 95, 30, 0.45) }),
+  again: attack('horns', 'THEY MISS YOU? They open again and come after you, three or four times. Turn back each time', 6.2, () => ahead(v(0, b.ai.act?.missed % 2 ? 1 : -1, 0), 0), { sees: 0.1, lasts: 9, ease: 0.6, more: { phase: 1, as: (act) => { act.holds = false; } }, view: between(250, 130) }),
   lance: attack('lance', 'THE TAIL: behind it, the eye finds you. Late in the fight its beam sweeps: go over it', 3.8, climb(1), { sees: 0.8, lasts: 1.7, more: { phase: 3 }, view: beside(60, 26, 0, 0.6), throttle: 0.8 }),
   whip: attack('whip', 'THE WHIP: its tail lashes over its back, and the fire weaves. Go over it', 4, climb(1), { sees: 1.3, lasts: 1.4, more: { phase: 1 }, view: beside(80, 60, -40, 0.45) }),
   cross: attack('cross', 'THE CROSS: a wall that lies, one that stands, one that lies, each laid on you afresh', 4.6, climb(1), { sees: 1.2, lasts: 1, more: { phase: 2 }, view: beside(90, 75, 0, 0.35) }),

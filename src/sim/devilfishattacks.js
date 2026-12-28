@@ -25,7 +25,7 @@ export const RAY = Object.freeze({
   cross: { stage: 2, tell: 0.9, does: 2.2, fix: 0.65, again: [0.6, 1.6], follows: 45, straight: true, up: true, near: 395, far: 800, face: 0.6, holds: 435, trails: 0.1, walls: 3, apart: 1, hole: 48, rows: 2, late: 0.13, passes: 240, speed: 500, reach: 900, damage: 15 },
   breach: { body: true, stage: 2, tell: 1.6, does: 2, rises: 1.6, under: 620, half: 120, bare: 70, thick: 17, damage: 85, weak: 60, shove: 80 },
   noose: { stage: 2, tell: 1, does: 9, up: true, near: 420, far: 760, face: 0.6, holds: 460, radius: 230, flies: 300, pace: 620, high: 22, follows: 55, damage: 50, tight: 1.3, least: 1, thick: 3, clear: 10, dies: 0.35, quits: 4 },
-  shears: { stage: 2, tell: 1, does: 1.7, fix: 0.35, follows: 45, up: true, near: 440, far: 850, face: 0.6, holds: 470, looks: 0.35, wide: 35 * DEG, past: 8 * DEG, shuts: 1.4, width: 4.5, reach: 900, damage: 70 },
+  shears: { stage: 2, tell: 1, does: 1.7, fix: 0.35, follows: 40, up: true, near: 440, far: 850, face: 0.6, holds: 470, looks: 0.35, wide: 35 * DEG, past: 8 * DEG, shuts: 1.4, width: 4.5, reach: 900, damage: 70 },
   wrap: { body: true, stage: 2, tell: 2.6, does: 1.8, up: false, near: 560, least: 460, far: 1200, room: 40, face: 1.2, pace: 280, blind: 480, half: 200, prow: 30, inner: 90, over: 24, under: 32, mouth: 110, long: 130, damage: 130, opens: 3, passes: 1.2, takes: 1.5 },
 });
 /**
