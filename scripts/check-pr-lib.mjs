@@ -113,19 +113,71 @@ const isSlow = (file) => isPerf(file) || /^tests\/curve[^/]*\.test\.js$/.test(fi
 /** The longest (seconds) a related test may take, by scripts/test-times.json, to be run here. */
 const RELATED_SECONDS = 40;
 
+/** The files under src/gen that lay out a planet's surface, and what a line of world.js that places something there names. */
+const LAYOUT = /^src\/gen\/(\w*plan|terrain|sites|convoys|ruins|landmarks|districts|overlays|props|walkerpath|diverloop)\.js$/;
+const PLACES = /\bplan(Surface|Sites|ConvoySites|ConvoyDistricts|Airfield|FieldSites|Beat|Loop|Landmark|Ruins|Hazards)\b|\b(createTerrain|createBaseTerrain|createProps|districtClear|surfacePlan|siting|sites|structures)\b/;
+const COMMENT = /^\s*(\/\/|\/?\*|$)/;
+
+/** Whether the `changes` (see parseDiff) change how a planet's surface is laid out. */
+export const laysOutSurface = (changes) => changes.some((c) => !COMMENT.test(c.text) && (LAYOUT.test(c.file) || (c.file === 'src/sim/world.js' && PLACES.test(c.text))));
+
+/** What source that makes a planet's surface says: a sim asked for one (or a run's planet leg), or its ground built. */
+const MAKES = /\bsurface\s*:\s*(\{|\w+\s*[?&|,}])|[{,]\s*surface\s*[,}]|\bstage:\s*'surface'|\bplanet:\s*true|\bcreate\w*Terrain\(|\bplanSurface\(|\bbuildBase\(|\bstageShow\b/;
+const bare = (source) => source.replace(/^\s*(\/\/|\/?\*).*$|\s\/\/ .*$/gm, '');
+const says = (text, word) => new RegExp(`(?<![\\w$.])${word.replace(/[.$]/g, '\\$&')}(?![\\w$])`).test(text);
+
+/** A module's top-level declarations, exported or not, as `[name, its text]`. */
+function declarations(source) {
+  const lines = source.split('\n'), found = [];
+  for (const [i, line] of lines.entries()) {
+    const name = DECLARED.exec(line)?.[2];
+    if (!name) continue;
+    let to = i + 1;
+    while (to < lines.length && !TOP.test(lines[to])) to += 1;
+    found.push([name, lines.slice(i, to).join('\n')]);
+  }
+  return found;
+}
+
+/**
+ * The test files of `sources` (`{path: text}`, the tests and their helpers) that make a planet's surface: by their own words,
+ * or by using something of a helper's that does (a kit's function that flies over one, and what calls that).
+ */
+export function surfaceTests(sources) {
+  const modules = Object.entries(sources).map(([path, source]) => {
+    const text = bare(source);
+    return { path, text, imports: reads(text, posix.dirname(path)), decls: path.endsWith('.test.js') ? [] : declarations(text) };
+  });
+  const makers = new Set(), uses = (m, text) => m.imports.filter(([from, name]) => makers.has(`${from} ${name}`)).some(([, , local]) => says(text, local));
+  for (let grew = true; grew;) {
+    grew = false;
+    for (const m of modules) {
+      for (const [name, text] of m.decls) {
+        const key = `${m.path} ${name}`;
+        if (!makers.has(key) && (MAKES.test(text) || uses(m, text) || m.decls.some(([other]) => other !== name && makers.has(`${m.path} ${other}`) && says(text, other)))) {
+          makers.add(key);
+          grew = true;
+        }
+      }
+    }
+  }
+  return modules.filter((m) => m.path.endsWith('.test.js') && (MAKES.test(m.text) || uses(m, m.text))).map((m) => m.path).sort();
+}
+
 /**
  * The tests to run for a change, in order: of the changed test files (`changedTests`) and those of `sources` (`{path: text}`)
  * that import a changed file, first the short ones (as in the quick step), then the changed, then the nearest: a changed file
  * counts for less the more tests import it. Those that `times` puts over RELATED_SECONDS, the curves and the timing tests
  * are only named (`slow`).
  */
-export function relatedTests(sources, changed, changedTests, times) {
+export function relatedTests(sources, changed, changedTests, times, surface = []) {
   const importers = Object.entries(sources).filter(([f]) => !changedTests.includes(f))
     .map(([f, text]) => ({ f, hits: new Set(imports(text, posix.dirname(f)).filter((i) => changed.includes(i))) })).filter((t) => t.hits.size);
   const near = ({ hits }) => [...hits].reduce((sum, i) => sum + 1 / importers.filter((t) => t.hits.has(i)).length, 0);
   const short = (f) => f in times && lengthOf(times[f]) < QUICK_SECONDS;
-  const found = [...changedTests.map((f) => ({ f, near: Infinity })), ...importers.map((t) => ({ f: t.f, near: near(t) }))]
-    .sort((a, b) => short(b.f) - short(a.f) || (a.near === b.near ? a.f.localeCompare(b.f) : b.near - a.near)).map((t) => t.f);
+  const nearness = new Map([...surface.map((f) => [f, 0]), ...importers.map((t) => [t.f, near(t)]), ...changedTests.map((f) => [f, Infinity])]);
+  const must = (f) => surface.includes(f); // all of them run, however long that takes: so before the others
+  const found = [...nearness].sort(([a, x], [b, y]) => must(b) - must(a) || short(b) - short(a) || (x === y ? a.localeCompare(b) : y - x)).map(([f]) => f);
   const slow = found.filter((f) => isSlow(f) || (f in times && lengthOf(times[f]) > RELATED_SECONDS));
   return { run: found.filter((f) => !slow.includes(f)), slow };
 }
@@ -218,11 +270,11 @@ export function bearing(sources, names, times, ran = []) {
   }).filter((t) => t.score).sort((a, b) => b.score - a.score || a.file.localeCompare(b.file)).map(({ file, why }) => ({ file, why }));
 }
 
-/** `run(file)` for each of `files` in order, `slots` side by side, none begun after `until` (ms): `{ results, left }`. */
-export async function runWithin(files, run, { slots, until, now = Date.now }) {
+/** `run(file)` for each of `files` in order, `slots` side by side, none but those of `must` begun after `until` (ms): `{ results, left }`. */
+export async function runWithin(files, run, { slots, until, must = [], now = Date.now }) {
   const left = [...files], results = [];
   await Promise.all(Array.from({ length: slots }, async () => {
-    while (left.length && now() < until) results.push(await run(left.shift()));
+    while (left.length && (now() < until || must.includes(left[0]))) results.push(await run(left.shift()));
   }));
   return { results, left };
 }
@@ -247,6 +299,8 @@ export async function runTest(tree, file, seconds) {
   return { file, counts, failures };
 }
 
+/** Past so many, `--slow` runs none: a job each, four at a time, they take longer than the whole suite does on its sixteen machines. */
+const SLOW_MOST = 12;
 /**
  * Run `files` on GitHub for the pushed `branch` (`npm run remote -- testfiles`, from the checkout `root`) and wait: a line
  * for the outcome, the failing tests, and where the whole output is.
@@ -254,6 +308,7 @@ export async function runTest(tree, file, seconds) {
 export function slowRun(root, branch, head, files, run = spawnSync) {
   const pushed = run('git', ['-C', root, 'ls-remote', 'origin', `refs/heads/${branch}`], { encoding: 'utf8' }).stdout.split('\t')[0];
   if (pushed !== head) return [`--slow: origin/${branch} is not the PR's head: nothing run`];
+  if (files.length > SLOW_MOST) return [`--slow: ${files.length} files, longer than the whole suite: nothing run; in its checkout, npm run test:queue -- --remote`];
   const got = run(process.execPath, [join(root, 'scripts/remote.mjs'), 'testfiles', '--branch', branch, ...files.flatMap((f) => ['--', f])], // a job each
     { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'inherit'] });
   const log = join(tmpdir(), `starwake-check-slow-${process.pid}.log`);
@@ -277,8 +332,11 @@ export function named(why, files) {
 }
 
 /** The warning when a PR of these changed `paths` carries the tests' times beside work of its own, else none: every branch that did clashed with the next. */
-export const timesCarried = (paths) => (paths.includes('scripts/test-times.json') && paths.some((p) => p !== 'scripts/test-times.json' && !/^(docs|changes)\//.test(p))
-  ? ['TAKE IT OUT: scripts/test-times.json is refreshed by a PR of its own (git checkout origin/main -- scripts/test-times.json)'] : []);
+export function timesCarried(paths) {
+  const times = ['scripts/test-times.json', 'scripts/test-runs.json'], carried = paths.filter((p) => times.includes(p));
+  return carried.length && paths.some((p) => !times.includes(p) && !/^(docs|changes)\//.test(p))
+    ? carried.map((p) => `TAKE IT OUT: ${p} is refreshed by a PR of its own (git checkout origin/main -- ${p})`) : [];
+}
 
 /** The PR body's "Not checked" section or list, or else the lines that say something was not checked or seen. */
 export function notChecked(body) {
