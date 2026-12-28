@@ -17,7 +17,7 @@ export const LAUNCHES = 8;
  * None a minelayer or a frigate: a minelayer's mines and a frigate's missiles took more of you than all the rest it launched. No shield drone: it would shelter the fans.
  */
 export const CARRIES = Object.freeze({
-  dart: { often: 5, most: 3 }, rammer: { often: 2, most: 1, odd: true }, pulsedrone: { often: 2, most: 1, odd: true }, buzzsaw: { often: 2, most: 1, odd: true, from: 6 },
+  dart: { often: 5, most: 3 }, rammer: { often: 1.5, most: 1, odd: true }, pulsedrone: { often: 1.5, most: 1, odd: true, from: 9 }, buzzsaw: { often: 1.5, most: 1, odd: true, from: 6 },
   sniper: { often: 3, most: 2 }, strafer: { often: 4, most: 2 },
 });
 /** The fewest and the most ships of a launch in sector `s`. */

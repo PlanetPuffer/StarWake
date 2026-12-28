@@ -148,7 +148,7 @@ The rest is the pause after an attack before its next warning; it shortens as pa
 `sky-fortress.jpg`, the first idea; its look since is "Built: the sky fortress's look" below. *(Owner, 27 December, of three looks: "I pick A".)* About 290 long and 270 wide: a deep iron wing on **four great turning fans** (it was six lift engines), a launching deck in the jaws of its bow. It hangs above the tallest towers.
 
 - **It launches fighters** once you have woken it. *(Owner, 27 December: "can you make it so it drops 2-6 varied ships each time. Dropping up to 8 times?")* See "Built: what the sky fortress launches". It was two at a time, twelve seconds apart, eight in all. With the targets down it may still launch, but only while you fight it.
-- **Guns all round**: the nearest three of its six turrets, within 520, bursts of six bolts of 6 (rest 3 s, lamps 0.5 s).
+- **Guns all round**: the nearest three of its six turrets, within 520, bursts of six bolts of 5 (6 till it launched in numbers; rest 3 s, lamps 0.5 s).
 - **Flak ahead of you**, to 950, 26 wide for 13 (rest 3.2 s, sparks 0.9 s where it will burst).
 - **Rockets at whoever is above it**, within 700: eight, unguided, 11 each (rest 4.5 s, the rack's doors lift for 1.1 s). Go across their path. Whoever is over it, higher above its back than out to its side, also gets the walkers' pair of missiles.
 - **A beam straight down**, when you are below and within 260 of its middle: a violet line follows you for 1.2 s, stands for 0.4 s, then the beam burns there for 1.2 s and creeps after you, 16 wide, 34 damage, the beam tower's (rest 4.2 s). Keep flying straight out of it; never turn back into it.
@@ -981,7 +981,7 @@ navies' cuts in `index.js`), `src/sim/fort.js` how it flies, lists, sinks and la
 
 **Departures from section 1:**
 
-- **The flak** reaches 1500, not 950 (your rail reaches 1400), and is four shells about the ring's middle, 12 each, not one of 13; it shows for 1 second, not 0.9, and rests 3.4. **The missiles** go for anybody past 450 as well as whoever is
+- **The flak** reaches 1500, not 950 (your rail reaches 1400), and is four shells about the ring's middle, 10 each (12 till it launched in numbers), not one of 13; it shows for 1 second, not 0.9, and rests 3.4. **The missiles** go for anybody past 450 as well as whoever is
   over its back, two pairs past there, 10 each, every 6 seconds; **its flak shot out, for anybody anywhere:** else a pilot who shot its guns out first had a safe ring from 150 to 520 off.
 - **The rockets** hit for 14, not 11, and rest 6 seconds, not 4.5: fewer and heavier. With everything oftener instead, a good pilot spent the fight turning away and it lasted up to three minutes.
 - **The beam** is for whoever is within 360 of its middle, not 260, and rests 3.4 seconds, not 4.2: coming up at the core you start from about there.
@@ -1025,7 +1025,7 @@ How it goes (`tests/tools/fortfight.mjs`; share won, the middle win's lowest shi
 - **What it does not carry:** a minelayer or a frigate (36 fights a sector: a minelayer's mines cost you about 40 each and a frigate's missiles 110, a dart 5, a strafer 6; with both aboard the average pilot won 6 to 25 in 36),
   a shield drone (it would shelter the fans), a gunboat or a navy's own frigate (too wide for the jaws beside another), a grazer (it keeps to the ground).
 - **Down two rails** from behind the black wall of its hangar, a row of two every 0.8 seconds, each flown by the fortress till it is 18 clear of its bow. The jaws stand open and lit till the last is out.
-- **When:** the first 3 seconds after you wake it, then every 8 (it was 12), each once there is room for all of it: 8 of its own in the air at the most, and the game's own limit of 8 enemies still holds, those on the rails among them. A launch that waits is not lost.
+- **When:** the first 3 seconds after you wake it, then every 8 (it was 12), each once there is room for all of it: 6 of its own in the air at the most (8 was tried), and the game's own limit of 8 enemies still holds, those on the rails among them. A launch that waits is not lost.
   A shorter pause cost the average pilot nothing that could be measured: what holds a launch up is that the last one still flies.
 - **Two fans gone, it launches no more;** those on the rails get out, the rest stay aboard. The core gone, whatever is on the rails burns with it.
 - **Pay:** the first two of each launch pay, up to eight ships a fight, as its eight did. The rest pay and drop nothing and leave the combo as it was.
