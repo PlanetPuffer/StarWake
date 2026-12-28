@@ -13,15 +13,15 @@ const LEVEL = Math.round((MIN_LEVEL + MAX_LEVEL) / 2); // the shape of a gun (it
  * crackle, a driver's spin); it fires within `reach`, faces you from as `near` as this, and goes out as `far` before you; `burn` harm a second for `burnTime` after.
  */
 export const MAIN = Object.freeze({
-  pulse: { harm: 3, rate: 5, on: 1.2, off: 0.8, warns: 0, reach: 420, near: 75, far: 130 },
-  scatter: { harm: 14 / 8, rate: 0.9, on: 1.6, off: 1.8, warns: 0, reach: 110, near: 48, far: 95 },
-  rail: { harm: 15, rate: 0.6, on: 99, off: 0, warns: 0.6, reach: 900, near: 95, far: 170 },
-  needlegun: { harm: 1, rate: 10, on: 1.6, off: 0.9, warns: 0, reach: 380, near: 75, far: 130 },
-  arccaster: { harm: 8, rate: 0.9, on: 1.8, off: 1.8, warns: 0.5, reach: 110, near: 55, far: 100 },
-  ricochet: { harm: 6, rate: 1.8, on: 2, off: 0.8, warns: 0, reach: 520, near: 75, far: 130 },
-  beamcarbine: { harm: 9 / 11, rate: 11, on: 2.6, off: 1.2, warns: 0, reach: 420, near: 75, far: 140 },
-  massdriver: { harm: 4, rate: 6, on: 2, off: 1.6, warns: 1.5, reach: 700, near: 85, far: 150 },
-  acidsprayer: { harm: 5 / 21, rate: 10.5, on: 1.2, off: 2.2, warns: 0, reach: 120, near: 52, far: 95, burn: 2, burnTime: 2 },
+  pulse: { harm: 3, rate: 5, on: 1.2, off: 0.8, warns: 0, reach: 420, near: 58, far: 110 },
+  scatter: { harm: 14 / 8, rate: 0.9, on: 1.6, off: 1.8, warns: 0, reach: 110, near: 52, far: 85 },
+  rail: { harm: 15, rate: 0.6, on: 99, off: 0, warns: 0.6, reach: 900, near: 72, far: 130 },
+  needlegun: { harm: 1, rate: 10, on: 1.6, off: 0.9, warns: 0, reach: 380, near: 58, far: 110 },
+  arccaster: { harm: 8, rate: 0.9, on: 1.8, off: 1.8, warns: 0.5, reach: 110, near: 54, far: 85 },
+  ricochet: { harm: 6, rate: 1.8, on: 2, off: 0.8, warns: 0, reach: 520, near: 58, far: 110 },
+  beamcarbine: { harm: 9 / 11, rate: 11, on: 2.6, off: 1.2, warns: 0, reach: 420, near: 58, far: 115 },
+  massdriver: { harm: 4, rate: 6, on: 2, off: 1.6, warns: 1.5, reach: 700, near: 64, far: 125 },
+  acidsprayer: { harm: 5 / 21, rate: 10.5, on: 1.2, off: 2.2, warns: 0, reach: 120, near: 52, far: 85, burn: 2, burnTime: 2 },
 });
 
 /** Each second in its hands: what of its stats differ from yours (weapons.js), `reach` and `cone` (degrees off its nose; mines: its tail) it is used in, and `least`, no nearer than this. */

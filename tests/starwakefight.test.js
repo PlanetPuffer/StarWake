@@ -7,12 +7,13 @@ import { createRng } from '../src/core/rng.js';
 import { PRIMARY_IDS, SECONDARY_IDS } from '../src/sim/arsenal.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { SHIPS } from '../src/sim/progress.js';
-import { ANSWERS, GAP, createAnswers, stepAnswers } from '../src/sim/starwakeanswers.js';
+import { ANSWERS, ARC, CLAMP, DRIVES, GAP, STRIKE, createAnswers, stepAnswers } from '../src/sim/starwakeanswers.js';
 import { BACK, KEEPS, REASONS, createDrive, stepDrive } from '../src/sim/starwakeboost.js';
 import { CHANGE, HULL } from '../src/sim/starwakefight.js';
 import { MAIN, REACHES, SECOND, createHabits, noteHabits, shown, takeNext } from '../src/sim/starwakeguns.js';
 import { DT, controls } from './simkit.js';
-import { starwakeFight, starwakeSim } from './starwakekit.js';
+import { middle, starwakeFight, starwakeSim } from './starwakekit.js';
+import { armsAt } from '../src/render/starwakearms.js';
 
 /** `sim` flown `seconds` on by `make(sim)`'s controls (still, looking at it), every event it gave; `until` stops it. */
 function flown(sim, seconds, make = null, until = null) {
@@ -107,9 +108,7 @@ test('it boosts after you when you run, away when you sit on its tail and hit, a
   assert.ok(whys(safe(), 12, (sim) => controls(sim, { aimDir: forwardOf(sim.player.flight.quaternion, new Vector3()).clone(), throttle: 1, boost: true })).has('chase'));
   const tail = safe();
   flown(tail, 3);
-  const foe = put(tail, 110);
-  foe.hurtAt = tail.time;
-  assert.ok(whys(tail, 0.2).has('tail'));
+  assert.ok(whys(tail, 3, (sim) => { put(sim, 110).hurtAt = sim.time; return controls(sim); }).has('tail'));
   const shell = safe();
   flown(shell, 3);
   const g = put(shell, 200, false);
@@ -118,12 +117,41 @@ test('it boosts after you when you run, away when you sit on its tail and hit, a
   assert.deepEqual(Object.keys(REASONS), ['danger', 'tail', 'chase', 'round', 'front']);
 });
 
+test('you see whom you fight: on the screen, and near, two thirds of the time, and soon found again after a boost', () => {
+  const got = [1, 2, 3, 4, 5, 6].map((seed) => starwakeFight({ hands: 'good', seed, seconds: 60, invincible: true })), all = (key) => got.flatMap((g) => g[key]);
+  const seen = got.reduce((s, g) => s + g.seen, 0) / got.length;
+  assert.ok(seen > 0.67, `${seen}`);
+  assert.ok(middle(all('sizes')) > 0.14, `${middle(all('sizes'))}`);
+  assert.ok(middle(all('found'), 0.9) < 2, `${middle(all('found'), 0.9)}`);
+});
+
+test('before you it turns on itself and faces you, sliding on ahead; behind you it comes by you, never through you', () => {
+  const front = safe();
+  flown(front, 5);
+  const foe = put(front, 90), nose = new Vector3(), to = new Vector3(), was = to.copy(foe.flight.position).sub(front.player.flight.position).length();
+  let faced = 0;
+  flown(front, 4, (sim) => { if (sim.starwake.flies === 'in' && forwardOf(foe.flight.quaternion, nose).dot(to.copy(sim.player.flight.position).sub(foe.flight.position).normalize()) > 0.95) faced += DT; return controls(sim, { throttle: 0.6 }); });
+  assert.ok(faced > 1 && was < 150, `${faced}`);
+  const behind = safe();
+  flown(behind, 5);
+  let least = Infinity, ahead = -Infinity;
+  put(behind, -90);
+  flown(behind, 7, (sim) => { const f = sim.player.flight; to.copy(sim.starwake.foe.flight.position).sub(f.position); least = Math.min(least, to.length()); ahead = Math.max(ahead, to.dot(forwardOf(f.quaternion, nose))); return controls(sim, { throttle: 0.6 }); });
+  assert.ok(least > 15 && ahead > 40, `${least}, ${ahead}`);
+});
+
+test('its new guns come out of its hull within a second, in their light, and are out before they fire', () => {
+  const bare = { bare: 10, out: Infinity }, out = { bare: -Infinity, out: 10 };
+  assert.deepEqual([armsAt(bare, 10).stowed, armsAt(bare, 10 + CHANGE.bare).stowed], [0, 1]);
+  assert.deepEqual([armsAt(out, 10), armsAt(out, 10 + CHANGE.fresh)], [{ stowed: 1, glow: 1 }, { stowed: 0, glow: 0 }]);
+});
+
 test('its answers share a gap, and each waits out its own', () => {
-  const s = createAnswers(), it = { lost: () => 1, volley: () => true, hunted: () => true, cloak: () => true, blink: () => true, flares: () => true }, got = [];
+  const s = createAnswers(), it = { lost: () => 1, volley: () => true, hunted: () => true, cloak: () => true, blink: () => true, flares: () => true, near: () => 0, fled: 9, straight: 9, sat: 9, faced: 9, arc: () => true, clamp: () => true, strike: () => true, drive: () => true, surge: () => true }, got = [];
   for (let i = 0; i < 60 * 60; i++) { const id = stepAnswers(s, it, 0.5, false, DT); if (id) got.push([id, i * DT]); }
   got.forEach(([, t], i) => i && assert.ok(t - got[i - 1][1] >= GAP - 2 * DT));
   for (const { id, after } of ANSWERS) { const at = got.filter(([x]) => x === id).map(([, t]) => t); at.forEach((t, i) => i && assert.ok(t - at[i - 1] >= after - 2 * DT)); assert.ok(at.length > 0, id); }
-  assert.equal(stepAnswers(createAnswers(), { ...it, volley: () => false, hunted: () => false }, 0.9, false, DT), null, 'no cloak while its hull is whole');
+  assert.equal(stepAnswers(createAnswers(), { ...it, volley: () => false, hunted: () => false, near: () => 99, fled: 0, straight: 0, sat: 0, faced: 0 }, 0.9, false, DT), null, 'no cloak while its hull is whole');
 });
 
 test('it blinks aside from a volley about to land, throws flares at a missile, and cloaks badly hurt, its wake going on', () => {
@@ -131,7 +159,7 @@ test('it blinks aside from a volley about to land, throws flares at a missile, a
   const a = safe(); flown(a, 3);
   const foe = put(a, 200, false); volley(a, foe);
   const blinked = flown(a, 0.1).find((e) => e.type === 'blink');
-  assert.ok(blinked && blinked.from.distanceTo(blinked.to) > 60);
+  assert.ok(blinked && blinked.from.distanceTo(blinked.to) > 60, `${JSON.stringify(blinked)} ${JSON.stringify(a.starwake.answers.used)}`);
   const b = safe(); flown(b, 3);
   const prey = put(b, 200, false);
   b.ordnance.spawn({ kind: 'missile', pos: b.player.flight.position.clone(), vel: new Vector3(0, 0, -140), damage: 60, life: 6, turnRate: 3, speed: 140, target: prey, targetId: prey.id, owner: 'player', damageKind: 'explosive', source: b.player.id });
@@ -148,9 +176,101 @@ test('it blinks aside from a volley about to land, throws flares at a missile, a
   assert.ok(!hurt.hidden);
 });
 
+/** `sim`, whose Starwake may answer with `id` alone, flown by `make` until it does. */
+const answersOf = (sim, id, seconds, make) => {
+  flown(sim, 5);
+  const { answers } = sim.starwake;
+  Object.assign(answers, { gap: 0, waits: { ...answers.waits, [id]: 0 }, used: { ...answers.used, [id]: 0 } });
+  return flown(sim, seconds, make, () => sim.starwake.answers.used[id] > 0);
+};
+
+test('you within 40: a ring closes in for its time and strikes, and only whoever is still in it', () => {
+  for (const out of [false, true]) {
+    const sim = starwakeSim({ answers: ['arcburst'] });
+    answersOf(sim, 'arcburst', 1, () => { put(sim, 34); return controls(sim, { throttle: 0.4 }); });
+    assert.equal(sim.starwake.answers.used.arcburst, 1);
+    sim.player.dmg.shield = sim.player.dmg.shieldMax;
+    sim.player.dmg.hull = sim.player.dmg.hullMax;
+    if (out) sim.player.flight.position.add(new Vector3(0, 300, 0));
+    const was = sim.player.dmg.shield, foe = sim.starwake.foe, events = [];
+    let hit = 0;
+    for (let i = 0; i < 60; i++) {
+      if (!out) { foe.flight.position.copy(sim.player.flight.position).add(new Vector3(0, 0, -34)); foe.stun = 1; }
+      sim.step(DT, controls(sim));
+      for (const e of sim.drainEvents()) { events.push(e.type); if (e.type === 'arcBurst') hit = i * DT; }
+      if (hit) break;
+    }
+    assert.ok(Math.abs(hit - ARC.warns) < 0.1, `${hit}`);
+    assert.equal(sim.player.dmg.shield < was - ARC.harm / 4, !out);
+  }
+});
+
+test('you run: its clamp reaches out, and draws you in, unless you boost as it takes you; boosting in it frees you', () => {
+  const flight = (boosts) => {
+    const sim = safe({ answers: ['tractorclamp'] });
+    flown(sim, 5);
+    const foe = sim.starwake.foe, seen = [];
+    let near = Infinity, far = 0;
+    for (let i = 0; i < 6 * 60; i++) {
+      const held = seen.at(-1);
+      if (!sim.starwake.answers.used.tractorclamp) { foe.flight.position.copy(sim.player.flight.position).add(new Vector3(0, 0, 420)); }
+      sim.step(DT, controls(sim, { aimDir: new Vector3(0, 0, -1), throttle: 0.5, boost: boosts(held) }));
+      for (const e of sim.drainEvents()) if (e.type === 'starwakeClamp') seen.push(e.what);
+      const d = foe.flight.position.distanceTo(sim.player.flight.position);
+      if (held === 'holds') [near, far] = [Math.min(near, d), Math.max(far, d)];
+    }
+    return { seen, drawn: far - near };
+  };
+  const still = flight(() => false);
+  assert.deepEqual(still.seen.slice(0, 3), ['reaches', 'holds', 'off']);
+  assert.ok(still.drawn > 0.6 * CLAMP.pulls * CLAMP.holds, `${still.drawn}`);
+  assert.equal(flight((held) => held === 'reaches').seen.includes('holds'), false);
+  const broke = flight((held) => held === 'holds');
+  assert.ok(broke.seen.includes('off') && broke.drawn < still.drawn);
+});
+
+test('you fly straight for three seconds: shells fall where you are headed, each with its ring; turned, you are under none', () => {
+  for (const turns of [false, true]) {
+    const sim = starwakeSim({ answers: ['mortarstrike'] });
+    answersOf(sim, 'mortarstrike', 12, () => controls(sim, { throttle: 0.6 }));
+    assert.equal(sim.starwake.answers.used.mortarstrike, 1);
+    let shells = 0;
+    sim.player.dmg.shield = sim.player.dmg.shieldMax;
+    sim.player.dmg.hull = sim.player.dmg.hullMax;
+    sim.projectiles.forEachActive((b) => sim.projectiles.kill(b));
+    sim.ordnance.forEachActive((o) => { if (o.kind === 'shell' && o.owner === 'enemy' && o.damage === STRIKE.harm) shells++; });
+    assert.equal(shells, STRIKE.shells);
+    sim.starwake.foe.stun = 3; // (its guns still)
+    const f = sim.player.flight, aside = new Vector3(1, 0.2, 0).applyQuaternion(f.quaternion);
+    for (let i = 0; i < 2.4 * 60; i++) {
+      sim.step(DT, controls(sim, turns ? { aimDir: aside.clone(), throttle: 1, boost: true } : { throttle: 0.6 }));
+      sim.drainEvents();
+    }
+    const lost = sim.player.dmg.shieldMax + sim.player.dmg.hullMax - sim.player.dmg.shield - sim.player.dmg.hull;
+    if (!turns) assert.ok(lost > 0); else assert.ok(lost < 1e-6, `${lost}`);
+  }
+});
+
+test('you sit on its tail: its guns run faster for a while, and then no longer', () => {
+  const sim = safe({ answers: ['overdrive'] });
+  flown(sim, 5);
+  const foe = sim.starwake.foe, plain = sim.starwake.shot().period;
+  flown(sim, 6, () => { put(sim, 100); foe.hurtAt = -9; return controls(sim); }, () => sim.starwake.answers.used.overdrive > 0);
+  assert.equal(sim.starwake.answers.used.overdrive, 1);
+  assert.ok(foe.kit.module.active > 0);
+  const p = foe.kit.primary;
+  assert.ok(Math.abs(sim.starwake.shot().period * DRIVES.rate - (p.id === 'pulse' ? plain : sim.starwake.shot().period * DRIVES.rate)) < 1e-9);
+  flown(sim, DRIVES.lasts + 0.5);
+  assert.equal(foe.kit.module, null);
+});
+
 test('its wake burns whoever crosses it, and a homing missile of either side loses its mark there', () => {
   const sim = starwakeSim(); flown(sim, 5);
   const { trail, foe } = sim.starwake, p = sim.player, i = (trail.last + 122 - 10) % 122;
+  p.dmg.regenRate = 0;
+  p.flight.position.add(new Vector3(0, 400, 0)); // out of it first
+  sim.step(DT, controls(sim));
+  sim.drainEvents();
   p.flight.position.fromArray(trail.at, i * 6);
   const was = p.dmg.hull + p.dmg.shield, events = [];
   for (const [owner, target] of [['player', foe], ['enemy', p]]) sim.ordnance.spawn({ kind: 'missile', pos: p.flight.position.clone(), vel: new Vector3(0, 0, -1), damage: 0, life: 6, turnRate: 0, speed: 1, target, targetId: target.id, owner, source: owner === 'enemy' ? foe.id : p.id });
@@ -325,5 +445,6 @@ test('the same seed flies the same fight; flying straight dies, and hanging far 
 
 test('what it answers with saves it at most a fifth of what a good pilot would do', () => {
   const does = (answers) => { let done = 0; for (let seed = 1; seed <= 40; seed++) done += starwakeFight({ hands: 'good', seed, seconds: 120, invincible: true, answers }).done; return done; };
-  assert.ok(does(null) >= 0.8 * does([]));
+  const all = does(null), none = does([]);
+  assert.ok(all >= 0.8 * none, `${1 - all / none}`);
 });

@@ -161,6 +161,11 @@ export function raiderLines(lines, sim, poseOf, time) {
       const blink = e.ai.locked ? 0.55 + 0.45 * Math.sin(time * 40) : 1;
       lines.add(_from, _to, _color.copy(AIM).multiplyScalar((0.25 + 0.75 * e.ai.charge) * blink), AIM_WIDTH);
     }
+    if (e.tow > 0) { // the Starwake's tractor clamp: its light comes out to you, and then has you
+      _from.copy(poseOf(e).position);
+      _to.copy(poseOf(sim.player).position).lerp(_from, 1 - e.tow);
+      lines.add(_from, _to, _color.copy(CLAMP).multiplyScalar(e.tow < 1 ? 0.7 : 1.3), e.tow < 1 ? AIM_WIDTH : 2.5 * AIM_WIDTH);
+    }
     const lit = e.star && e.kit.glint > 0;
     if (e.line || lit) { // the Starwake's lance, or its rail: the line it will burn along
       _from.copy(poseOf(e).position);

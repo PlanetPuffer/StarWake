@@ -4,14 +4,14 @@
 // code what it asks for. So far in open dark, behind a debug key: its great attacks and its ending are not in.
 import { Vector3 } from 'three';
 import { SHIPS } from './progress.js';
-import { ITEMS, SECONDARY_IDS, PRIMARY_IDS } from './arsenal.js';
+import { ITEMS, SECONDARY_IDS, PRIMARY_IDS, statsFor } from './arsenal.js';
 import { leadTarget } from './ai.js';
 import { forwardOf, rightOf, steerTo, throttleFor, upOf } from './flight.js';
 import { primaryShot, stepPrimary } from './guns.js';
 import { createStaying, stepStaying } from './staying.js';
 import { inTrail, newTrail, stepTrail } from './trail.js';
 import { resetSecondary, spendCharge, stepSecondary } from './weapons.js';
-import { BLINKS, CLOAKS, createAnswers, stepAnswers } from './starwakeanswers.js';
+import { ANSWERS, ARC, BLINKS, CLAMP, CLOAKS, DRIVES, STRIKE, SURGE, createAnswers, stepAnswers } from './starwakeanswers.js';
 import { REFILL, createDrive, stepDrive } from './starwakeboost.js';
 import { MAIN, SECOND, armoury, createHabits, noteHabits, shown, takeNext } from './starwakeguns.js';
 
@@ -23,7 +23,7 @@ export const PILOT = Object.freeze({
   kit: Object.freeze({ primary: 'pulse', secondaries: Object.freeze(['seeker']), module: null, shield: 'standard', level: 3 }),
 });
 /** Its hull; it hardens under heavy fire as a boss's does (staying.js), so no gun makes it short and none hopeless. It has no shield. */
-export const HULL = 5000, HARDENS = Object.freeze({ knee: 0.012, free: 0.002 });
+export const HULL = 3800, HARDENS = Object.freeze({ knee: 0.012, free: 0.002 });
 /** What multiplies the flight numbers of a stock ship: its own ship's, but for how fast its boost fills. */
 export const FLIES = Object.freeze({ speed: SHIPS.starwake.speed, turn: SHIPS.starwake.turn, boost: SHIPS.starwake.boost, boostSpeed: 1, boostRefill: REFILL });
 export const HIT = SHIPS.starwake.hit;
@@ -32,13 +32,13 @@ export const BURNS = 0.12;
 /** It waits this far ahead of you, speaks, and fires on you from then on (s). */
 export const AHEAD = 700, SPEAKS = 1.5, FIRES = 4;
 /** A change of guns: every `every` s; it comes before you, for `comes` s at the most, `before` you and no further than `near`; its mounts stand `bare`, and the new guns are `fresh` before they fire (s). */
-export const CHANGE = Object.freeze({ every: 15, comes: 3, before: 85, near: 120, bare: 0.5, fresh: 1 });
+export const CHANGE = Object.freeze({ every: 15, comes: 3, before: 65, near: 120, bare: 0.5, fresh: 1 });
 /** Its guns are laid this far off its nose (radians) on where you will be, straying this share of the way there. */
-const LAYS = 0.12, STRAYS = 0.045, SWINGS = 0.5; // (SWINGS: how far off its nose the line of a rail may lie, rad)
+const LAYS = 0.12, STRAYS = 0.06, SWINGS = 0.5; // (SWINGS: how far off its nose the line of a rail may lie, rad)
 /** On its tail: within `far`, this far behind its beam (cosine), your nose within `nose` (cosine) of it, for `sits` s and hitting it. */
-const TAIL = Object.freeze({ far: 280, behind: -0.5, nose: Math.cos(0.3), hit: 0.8, sits: 1.6, breaks: 1.1, rests: 5 });
+const TAIL = Object.freeze({ far: 280, behind: -0.5, nose: Math.cos(0.3), hit: 0.8, sits: 1.6, breaks: 0.8, rests: 5 });
 /** It flies where you can see it. In: it turns on itself and faces you, firing, still sliding on ahead of you, `sways` to and fro (units a second), as `near` as its gun likes, for `front` s; or comes at you from wherever else it is, for `blind` s. Then out across your nose, for `out` s at the most (`past` if it must come by you first), `aside` and `over` of its gun's `far` off it. From behind you it comes by you this far aside (`by`), and nearer than `room` it bears away from your line. */
-const PASS = Object.freeze({ front: 2.4, blind: 2.2, out: 2, past: 3.5, sways: 26, room: 45, aside: 0.42, over: 0.24, by: 38 });
+const PASS = Object.freeze({ front: 2, blind: 2, out: 2.4, past: 3.5, sways: 24, room: 40, aside: 0.42, over: 0.24, by: 38 });
 /** You hang far off past `far`, or run past `run`; it closes to `to`. */
 const CHASE = Object.freeze({ far: 350, run: 170, to: 200 });
 /** A heavy shell's fall, a mine and a lance's line it gets out of: so near, and for so long. */
@@ -49,13 +49,13 @@ export const starwakeMission = () => ({ kind: STARWAKE, total: 1, saved: 0, done
 /** Beaten, its engines out: the gate opens this long after (s). (The ending takes this place.) */
 const SETTLES = 5;
 
-const WHO = 'The Starwake', SAYS = 'Hold still.', ANSWER_NAMES = Object.freeze({ cloak: ITEMS.cloak.name, phaseblink: ITEMS.phaseblink.name, flares: ITEMS.flares.name });
+const WHO = 'The Starwake', SAYS = 'Hold still.', ANSWER_NAMES = Object.freeze(Object.fromEntries(ANSWERS.map(({ id }) => [id, ITEMS[id].name])));
 const BUCKETS = 12;
 
 /**
  * The duel in `sim` against `foe`, armed here. `io`: `emit`; `burn(share)` you lose that share of a stock ship's full hull; `spend()` what it has in the air is gone; `hunted()` a
  * homing missile of yours is close on it; `flares()`; `leap(to)` and `clear(from, to)` its blink; `plan(main, second)` its ship so armed; `second(stats, shot)` fires its second gun, whether it could;
- * `rng` its own stream; `answers`: the only ones it may give (a measurement's).
+ * `arc()` its arc burst strikes; `takes()` whether its clamp can hold you; `strike(k)` lobs shell `k` of its strike; `rng` its own stream; `answers`: the only ones it may give (a measurement's).
  */
 export function createStarwakeFight(sim, foe, io) {
   const m = sim.mission, f = foe.flight, you = sim.player, { emit, rng } = io;
@@ -67,8 +67,9 @@ export function createStarwakeFight(sim, foe, io) {
   const kitTargets = [you];
   const gun = { main: null, second: null, next: null }, s = {
     change: 'none', t: 0, nextAt: CHANGE.every, hold: 0, trigger: 0, held: false,
-    mode: 'fight', until: 0, sign: 1, leg: 'in', legT: 0, side: 1, high: 0.5, tailRest: 0, tailed: 0, cloaked: 0, burnt: 0, burn: 0, silenced: 0, emp: 0, lays: false, bucket: 0, bucketT: 0, pressed: false, spent: false, inWake: false, wander: 0,
+    mode: 'fight', until: 0, sign: 1, leg: 'in', legT: 0, side: 1, high: 0.5, tailRest: 0, tailed: 0, arc: 0, reaches: 0, tow: 0, strain: 0, over: 0, surge: 0, cloaked: 0, burnt: 0, burn: 0, silenced: 0, emp: 0, lays: false, bucket: 0, bucketT: 0, pressed: false, spent: false, inWake: false, wander: 0,
   };
+  const OVERDRIVE = { id: 'overdrive', stats: statsFor('overdrive', PILOT.kit.level), active: 0, cooldown: Infinity }; // (as a kit's module: the world runs it down and its fins glow)
   const phases = [0, 1, 2, 3].map(() => rng.range(0, 2 * Math.PI));
 
   foe.kit.laid = mark;
@@ -152,6 +153,8 @@ export function createStarwakeFight(sim, foe, io) {
   }
 
   const it = {
+    fled: 0, straight: 0, sat: 0, faced: 0, // how long you have run or hung far off, flown straight, sat on its tail (of late, in all), and hung before its nose (s)
+    near: () => (inFight() ? to.length() : Infinity),
     lost: () => { let sum = 0; for (let i = 0; i < BUCKETS; i++) sum += lostIn[i]; return sum / foe.dmg.hullMax; },
     volley() {
       volleyHarm = 0;
@@ -182,7 +185,76 @@ export function createStarwakeFight(sim, foe, io) {
       return false;
     },
     flares: () => io.flares(),
+    arc() {
+      if (s.emp > 0) return false;
+      s.arc = ARC.warns;
+      emit({ type: 'empWind', id: foe.id, radius: ARC.radius, wind: ARC.warns });
+      return true;
+    },
+    clamp() {
+      if (to.length() > CLAMP.reach || !inFight()) return false;
+      s.reaches = CLAMP.warns;
+      emit({ type: 'starwakeClamp', id: foe.id, what: 'reaches', lasts: CLAMP.warns, pos: f.position.clone() });
+      return true;
+    },
+    strike() {
+      for (let k = 0; k < STRIKE.shells; k++) io.strike(k);
+      leg('out'); // it stands off to watch it fall
+      return true;
+    },
+    drive() {
+      s.over = DRIVES.lasts;
+      foe.kit.module = OVERDRIVE;
+      OVERDRIVE.active = DRIVES.lasts;
+      s.trigger = 0;
+      it.sat = 0;
+      return true;
+    },
+    surge() {
+      s.surge = SURGE.lasts;
+      s.trigger = 0;
+      return true;
+    },
   };
+  /** What you have been doing, for its answers: `turn` your nose's turning (radians a second), this step's `d` and `tailed`. */
+  function watch(d, turn, dt) {
+    const on = inFight() && m.elapsed >= FIRES, opens = rel.copy(there.vel).sub(f.velocity).dot(to) > 0;
+    it.fled = on && (d > CHASE.far || (d > CHASE.run && opens && you.flight.boosting)) ? it.fled + dt : 0;
+    it.straight = on && turn < 0.15 ? it.straight + dt : 0;
+    it.sat = on && to.dot(nose) < TAIL.behind * d && -to.dot(yours) > TAIL.nose * d ? it.sat + dt : Math.max(0, it.sat - 0.5 * dt);
+    it.faced = on && to.dot(nose) > 0.97 * d && d < 300 ? it.faced + dt : 0;
+  }
+  /** Its answers under way a step on: the arcs' ring, the clamp's light and hold, its guns' haste. */
+  function stepUnderWay(dt) {
+    const d = to.copy(there.at).sub(f.position).length();
+    s.over = Math.max(0, s.over - dt);
+    if (s.over === 0 && foe.kit.module) foe.kit.module = null;
+    s.surge = Math.max(0, s.surge - dt);
+    if (s.arc > 0) {
+      foe.kit.empWind = s.arc = Math.max(0, s.arc - dt);
+      if (s.arc === 0) {
+        io.arc();
+        s.sign = -s.sign;
+        escape.copy(there.right).multiplyScalar(s.sign).addScaledVector(yours, 0.9).normalize(); // and it is away
+        at('tail', TAIL.breaks);
+      }
+    }
+    if (s.reaches > 0 && (s.reaches -= dt) <= 0 && inFight() && d < CLAMP.reach && !you.flight.boosting && io.takes()) {
+      s.tow = CLAMP.holds;
+      s.strain = 0;
+      emit({ type: 'starwakeClamp', id: foe.id, what: 'holds', lasts: CLAMP.holds, pos: you.flight.position.clone() });
+      if (foe.kit.secondaries[0]) foe.kit.secondaries[0].charges = Math.max(1, foe.kit.secondaries[0].charges); // its heavy gun
+    }
+    if (s.tow > 0) {
+      s.tow -= dt;
+      s.strain = you.flight.boosting ? s.strain + dt : 0;
+      if (s.tow <= 0 || s.strain >= CLAMP.strain || !inFight() || d <= CLAMP.to || !io.takes()) {
+        s.tow = 0;
+        emit({ type: 'starwakeClamp', id: foe.id, what: 'off', lasts: 0, pos: you.flight.position.clone() });
+      } else you.flight.position.addScaledVector(to, (-CLAMP.pulls * dt) / d);
+    }
+    foe.tow = s.reaches > 0 ? 1 - s.reaches / CLAMP.warns : s.tow > 0 ? 1 : 0;
+  }
   let volleyHarm = 0;
   /** Adds the harm of your shot `b` if it will be on it within BLINKS.soon as both fly now. */
   function nearShot(b) {
@@ -404,7 +476,12 @@ export function createStarwakeFight(sim, foe, io) {
     /** Its main gun's shot this step (the world's kitGun). */
     /** Whether the shot now leaving goes along the line that was drawn for it. */
     drawn: () => foe.kit.primary.id === 'rail',
-    shot() { return primaryShot(foe.kit.primary, sim.tuning); },
+    shot() {
+      const shot = primaryShot(foe.kit.primary, sim.tuning);
+      if (s.over > 0) shot.period /= DRIVES.rate;
+      if (s.surge > 0) shot.pierce = (shot.pierce ?? 0) + 1;
+      return shot;
+    },
     /** It has lost `hull`. */
     struck(hull) { lostIn[s.bucket] += hull; },
     /** A shot of its main gun has hurt you: the acid sprayer's goes on burning. */
@@ -419,7 +496,8 @@ export function createStarwakeFight(sim, foe, io) {
     beaten() {
       if (m.done) return;
       Object.assign(m, { done: true, won: true, saved: 1, beaten: 0 });
-      s.cloaked = s.burnt = 0;
+      s.cloaked = s.burnt = s.arc = s.reaches = s.tow = s.over = foe.tow = 0;
+      foe.kit.module = null;
       io.spend();
       foe.cloaked = foe.hidden = false;
       foe.dim = true;
@@ -438,7 +516,9 @@ export function createStarwakeFight(sim, foe, io) {
       if (s.cloaked > 0 && !you.alive) uncloak(); // nobody left to hide from
       to.copy(there.at).sub(f.position);
       const d = Math.max(to.length(), 1e-6);
-      if (inFight()) noteHabits(habits, d, to.dot(nose) < TAIL.behind * d && -to.dot(yours) > TAIL.nose * d, was.lengthSq() > 0 ? was.angleTo(yours) / dt : 0, dt);
+      const turn = was.lengthSq() > 0 ? was.angleTo(yours) / dt : 0;
+      if (inFight()) noteHabits(habits, d, to.dot(nose) < TAIL.behind * d && -to.dot(yours) > TAIL.nose * d, turn, dt);
+      watch(d, turn, dt);
       was.copy(yours);
       if (you.alive) stepChange(d, dt);
       if (you.alive && m.elapsed >= SPEAKS) {
@@ -476,6 +556,7 @@ export function createStarwakeFight(sim, foe, io) {
       if (m.elapsed >= SPEAKS) once('comes', SAYS);
       if (m.elapsed >= SPEAKS && gun.main === null && gun.next === null && s.change === 'none') { pick(); arm(); s.nextAt = FIRES + CHANGE.every - CHANGE.comes / 2; }
       if (m.beaten === null) {
+        if (m.elapsed >= SPEAKS) stepUnderWay(dt);
         stepStaying(foe.dmg.staying, dt);
         if (you.alive && !m.done && s.burnt > 0) {
           s.burnt -= dt;
