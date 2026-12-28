@@ -76,6 +76,7 @@ const CLEAR = 13;          // units past its ramp's end one's middle is before t
 const DROPS = 22, TIPS = 2.5; // how fast one falls to the ground whose ramp is gone from under it (units a second), and how fast it noses down one (radians a second)
 const LIGHT_HULL = Object.freeze({ long: 8.4, wide: 6 }), SWUNG = 1; // units: half a tank's hull; and a long one stops turning where it stands with an end of it this near to another
 const ROOM = 1.7;          // units a long vehicle leaves before its own hull and behind it (its `long`), where there are such: AHEAD goes by the length of both
+const NEARLY = 0.3;        // radians off its way at which one drives on all the same
 const TURN = 1.4, STRIDES_ROUND = 1.1; // radians a second; a stalker, on its legs
 const WIDE = { room: 3, ahead: 9 }; // units more one leaves beside it and ahead where either is a stalker, whose legs stand out and which takes a stride to stop, or a heavy one
 /** …and with nobody heavy so near ahead of, behind or beside its way (units) one goes by them, whichever way they turn: no hull into the other. */
@@ -345,8 +346,8 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     if (guards(v)) return;
     const times = pace ? pace(v, dt) : 1;
     if (times <= 0) return void backOff(v, to, -times * v.st.speed * dt, dt);
-    const want = Math.atan2(p.x - to.x, p.z - to.z), off = wrap(want - v.yaw), most = (v.walker ? STRIDES_ROUND : v.st.turns ?? TURN) * dt, turns = Math.min(most, Math.max(-most, off)), by = held(v, to.x, to.z);
-    v.waits = by !== null || (v.long && strikes(v, turns)); // (a long one with no room to swing round is barred as by who is in its way)
+    const want = Math.atan2(p.x - to.x, p.z - to.z), off = wrap(want - v.yaw), most = (v.walker ? STRIDES_ROUND : v.st.turns ?? TURN) * dt, by = held(v, to.x, to.z), swing = Math.min(most, Math.max(-most, off)), tight = v.long && strikes(v, swing), turns = tight ? 0 : swing;
+    v.waits = by !== null || (tight && Math.abs(off) > NEARLY); // (a long one with no room to swing round is barred as by who is in its way; one that all but faces its way drives on as it stands)
     v.barred = v.waits ? v.barred + dt : 0; // how long it has stood so (s)
     v.queues = !pace && by !== null && !hunter(v) && !hunter(by) && (arrived(by) || by.queues); // behind one at its place, or behind others who are
     if (v.waits && !v.walker) return;
@@ -393,7 +394,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     p.y = ground(p.x, p.z) + v.high;
   }
   /** The hull of `v` on the ground, were it turned to `yaw`, into `out`. */
-  function lies(v, yaw, out) {
+  function hullAt(v, yaw, out) {
     const { x, z } = v.ship.flight.position, { long, wide, on } = v.lies;
     out.x = x + Math.sin(yaw) * on; out.z = z + Math.cos(yaw) * on;
     out.yaw = yaw; out.long = long; out.wide = wide;
@@ -405,9 +406,9 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     for (let i = 0; i < list.length; i++) {
       const o = list[i], p = o.ship.flight.position;
       if (o === v || !o.ship.alive || hypot2(p.x - x, p.z - z) > v.lies.long + o.lies.long + Math.abs(v.lies.on) + Math.abs(o.lies.on) + SWUNG) continue;
-      lies(o, o.yaw, _other);
-      const then = apart(lies(v, v.yaw + by, _mine), _other);
-      if (then < SWUNG && then < apart(lies(v, v.yaw, _mine), _other)) return true;
+      hullAt(o, o.yaw, _other);
+      const then = apart(hullAt(v, v.yaw + by, _mine), _other);
+      if (then < SWUNG && then < apart(hullAt(v, v.yaw, _mine), _other)) return true;
     }
     return false;
   }
