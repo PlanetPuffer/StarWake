@@ -99,21 +99,23 @@ test('never while nothing you bought stands', () => {
 });
 
 test('its card is whole, and going is the next sector: a step on the curve, the war unmoved, nothing of the route counting it', () => {
+  const met = new Set();
   for (const side of SIDES) for (let seed = 0; seed < 12; seed++) {
     const run = { ...coming(on(at(6, { side, seed }))), bossless: 1, lastPlanet: 5, lastBattle: 0, planet: false }, cards = routeCards(run);
-    const attack = attackBeside(atWarp(run, over()), cards);
+    const attack = attackBeside(atWarp(run, over()), cards), { by, size, kind, first, drops: n, from, posts } = attack.fight, leg = kind === 'space' ? 'space' : 'surface';
+    met.add(kind);
     assert.deepEqual({ ...attack, sectorSeed: 0, fight: 0 }, {
-      index: 'base', sectorSeed: 0, environment: 'belt', planet: true, biome: null, boss: null, twist: null, capital: null, battle: null, spaceWaves: null, leg: 'surface',
+      index: 'base', sectorSeed: 0, environment: 'belt', planet: true, biome: null, boss: null, twist: null, capital: null, battle: null, spaceWaves: null, leg,
       battleOffered: cards[0].battleOffered, mix: { kind: 'base' }, territory: { kind: 'open', sides: [NAVY[side]] }, fight: 0,
     });
     assert.equal(environmentOf(attack.sectorSeed), 'belt');
-    const { by, size, kind, first, drops: n, from } = attack.fight;
-    assert.deepEqual([by, kind, first, n], [NAVY[side], 'ground', null, drops(8, size)]);
-    assert.ok(new Set(from).size === (size === 'raid' ? 2 : 3) && from.every((id) => ['east', 'north', 'west'].includes(id)));
+    assert.deepEqual([by, first, n], [NAVY[side], null, drops(8, size)]);
+    if (kind === 'space') assert.deepEqual([from, posts], [null, null], 'no landing ground, no outpost in it');
+    else assert.ok(new Set(from).size === (size === 'raid' ? 2 : 3) && from.every((id) => ['east', 'north', 'west'].includes(id)));
     assert.deepEqual(attackBeside(atWarp(run, over()), cards), attack, 'the same whenever it is asked');
 
     const next = on(run, over(), { pick: defend });
-    assert.deepEqual([next.sector, next.curveLag, next.leg, next.planet, next.fight, next.route.at(-1)], [8, 0, 'surface', true, attack.fight, 'base']);
+    assert.deepEqual([next.sector, next.curveLag, next.leg, next.planet, next.fight, next.route.at(-1)], [8, 0, leg, true, attack.fight, 'base']);
     assert.deepEqual([next.bossless, next.lastPlanet, next.snared, next.deadShip, next.lastDuel], [1, 5, false, false, 0]);
     assert.equal(isOrdinary(next), false);
     assert.deepEqual([next.wrath, next.due, next.base.quiet, next.base.last], [null, null, BETWEEN, size]);
@@ -124,6 +126,7 @@ test('its card is whole, and going is the next sector: a step on the curve, the 
     for (const k of ['rivalCleared', 'borderCleared', 'frontLost']) assert.equal(after.war[k], next.war[k]);
     assert.ok(routeCards({ ...next, fight: null }).some((c) => c.planet), 'its planet is not the route\'s: one is due, and may come');
   }
+  assert.deepEqual([...met].sort(), ['ground', 'space'], 'both were asked');
 });
 
 test('the sector is made of your base as the run has it, the attacker\'s ships over it', () => {
@@ -168,13 +171,14 @@ test('ground, both or space, both from sector 7: drawn on its own fork; till the
   assert.ok(Math.abs(firsts.space / (firsts.space + firsts.ground) - 0.5) < 0.04);
 });
 
-test("an attack's card says about how long it takes, by its place on the curve as its dropships are: an assault longer from 8 on, where it brings six", () => {
-  const told = {};
+test("an attack's card says about how long it takes, by its place on the curve as its dropships are and by where it is fought: on the ground an assault longer from 8 on, where it brings six", () => {
+  const told = { ground: {}, space: {} };
   for (const curve of [7, 8]) for (let seed = 0; seed < 40; seed++) {
-    const { size, minutes, drops: n } = attackCard({ seed, k: 8, curve, by: 'compact', last: 'raid' }).fight;
-    told[`${size} ${curve}`] = [minutes, n];
+    const { size, kind, minutes, drops: n } = attackCard({ seed, k: 8, curve, by: 'compact', last: 'raid' }).fight;
+    told[kind][`${size} ${curve}`] = [minutes, n];
   }
-  assert.deepEqual(told, { 'raid 7': [2, 2], 'assault 7': [3, 4], 'siege 7': [8, 9], 'raid 8': [2, 3], 'assault 8': [5, 6], 'siege 8': [8, 9] });
+  assert.deepEqual(told.space, { 'raid 7': [2, 2], 'assault 7': [4, 4], 'siege 7': [6, 9], 'raid 8': [2, 3], 'assault 8': [4, 6], 'siege 8': [6, 9] });
+  assert.deepEqual(told.ground, { 'raid 7': [2, 2], 'assault 7': [3, 4], 'siege 7': [8, 9], 'raid 8': [2, 3], 'assault 8': [5, 6], 'siege 8': [8, 9] });
 });
 
 test('what the radar station knows', () => {

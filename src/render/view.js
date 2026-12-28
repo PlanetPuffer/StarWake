@@ -37,6 +37,7 @@ import { createShadowCasters } from './shadowcasters.js';
 import { createDeadShipView } from './deadship.js';
 import { createCruisers } from './cruiser.js';
 import { createCruiserFight } from './cruiserfight.js';
+import { drawnAs, errandPlan } from '../gen/cruiserplan.js';
 import { createCairnBelow } from './cairnbelow.js';
 import { createCrescentView } from './crescentview.js';
 import { createPickups } from './pickups.js';
@@ -440,7 +441,8 @@ export function* buildView(sim, gfx, base = null) {
       yield* capitals.build(gfx.quality);
       yield* cruiserFight.build();
       if (sim.cruiserDue === 'crescent') crescent.ready();
-      else if (sim.cruiserDue ?? sim.baseFight?.cruiserDue) yield* cruisers.prepare(sim.cruiserDue ?? sim.baseFight.cruiserDue);
+      else if (sim.cruiserDue) yield* cruisers.prepare(sim.cruiserDue);
+      else if (sim.baseFight?.cruiserDue) yield* cruisers.prepare(drawnAs(errandPlan(sim.baseFight.cruiserDue)));
       yield* actors.read(gfx.quality);
       beacon?.ready();
       gate.ready();

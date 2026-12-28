@@ -74,6 +74,7 @@ export const VIGIL = freeze({
  */
 export const VIGIL_LENSED = freeze({
   ...VIGIL,
+  drawn: 'lensed',
   parts: [...VIGIL.parts, { name: 'lens', kind: 'lens', mount: null, pos: [0, -44, 6], normal: [0, -1, 0], hull: 420, vital: true, wound: 18 }],
   muzzle: [0, -44, -46],
 });
@@ -109,4 +110,8 @@ export const BOMBARD = freeze({
 
 /** Every cruiser's plan by its design, and by the side that flies it. */
 export const CRUISER_PLANS = Object.freeze({ vigil: VIGIL, bombard: BOMBARD });
+/** The plan a cruiser of `design` comes in with an errand of its own (sim/cruiserwave.js): a Vigil with its lens. */
+export const errandPlan = (design) => (design === 'vigil' ? VIGIL_LENSED : CRUISER_PLANS[design]);
+/** What a cruiser of `plan` is drawn as (render/cruiser.js): its design, but for one with more on it. */
+export const drawnAs = (plan) => plan.drawn ?? plan.design;
 export const CRUISER_OF = Object.freeze({ compact: 'vigil', hegemony: 'bombard' });

@@ -5518,7 +5518,7 @@ export const SCENARIOS = {
         { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(sector > 1 ? sector : 8),
         { call: `starwake.attackBase('full', '${by}', 'assault', null, 'space') ? 'ok' : 'FAIL'` }, { wait: 400 },
         ...till('s.time > 1.5', '1-in', 'The way in: Cairn below you'),
-        ...till('s.time > 11.5', '2-rise', "Cairn's ships come up past you"),
+        ...till('s.time > 8.2', '2-rise', "Cairn's ships come up past you"),
         ...till('f_(s).landings.some((k) => k.gone > 500)', '3-dropships', 'Dropships crossing to the way down', 'f.landings[0].ship.flight.position.clone().add(new V(60, 45, 60))', 'f.landings[0].ship.flight.position'),
         ...till('f_(s).cruiser?.volley && f_(s).cruiser.wait < 2', '4-aims', 'The cruiser takes aim, from your seat'),
         ...till('f_(s).cruiser?.volley && f_(s).cruiser.wait < 1', '5-aims-near', 'and from beside it', `${gun}.clone().multiplyScalar(1.28).add(new V(120, 120, 0))`, `${CAIRN}.lerp(${gun}, 0.4)`),

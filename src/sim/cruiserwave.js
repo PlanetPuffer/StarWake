@@ -6,7 +6,7 @@
 // cover burns one of you, down a line that follows, holds still and burns (lineshot.js). A missile of yours no lamp ever
 // touches. Whom each attack is for: bossquarry.js. It is in `sim.cruisers`, which draws it, and is `sim.waveCruiser`.
 import { Matrix4, Quaternion, Vector3 } from 'three';
-import { CRUISER_OF, CRUISER_PLANS, VIGIL_LENSED } from '../gen/cruiserplan.js';
+import { CRUISER_OF, CRUISER_PLANS, errandPlan } from '../gen/cruiserplan.js';
 import { createRng } from '../core/rng.js';
 import { CAPITAL_KEEP, bodiesNear, bodyClearance, holdClear } from './bodyclear.js';
 import { hullGap, shipHit } from './boss.js';
@@ -87,7 +87,7 @@ export function createWaveCruiser(world) {
    */
   function stand(design, from, { wave = null, palette, errand = null, hull = 1 }) {
     if (sim.waveCruiser || sim.cruisers.length) return null;
-    const plan = errand && design === 'vigil' ? VIGIL_LENSED : CRUISER_PLANS[design], c = makeCruiser(world, plan, {
+    const plan = errand ? errandPlan(design) : CRUISER_PLANS[design], c = makeCruiser(world, plan, {
       side: plan.side, palette, errand, arrival: CAPITAL_ARRIVAL, flagship: null, battle: false, leads: true, wave, payScale: PAYS[design],
       normal: null, rounds: null, ai: {}, harm: new Map(), hit: null, // the way round it goes; whom its attacks are for and who has lately hurt it (bossquarry.js); whom its shot has met
       dmg: createDamageable({ hull: HULL[design] * hull * sim.difficulty.hull }),
