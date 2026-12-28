@@ -236,6 +236,7 @@ export const EVENT_TYPES = [
   'walker', // a planet's great walker's (walkerfight.js): `what` of it
   'diver', // an ocean's diving warship's (diverfight.js), likewise
   'fort', // a sky fortress's (fortfight.js), likewise
+  'placeTaken', // of two armies' five (groundwar.js): `n`, and `by` whom
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
   'playerHit', 'shieldDown', 'arc', 'ricochet', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
@@ -2537,7 +2538,7 @@ export function createSim({
     const way = new Vector3();
     const bolt = (ship, from, dir, { damage, shot, reach }, radius, kind = voiceOf(ship)) => {
       if (!sim.projectiles.spawn({ pos: from, vel: _w.copy(dir).multiplyScalar(shot), damage: damage * damageScale(ship), owner: 'enemy', life: (reach * 1.2) / shot, radius, damageKind: fireOf(ship), source: ship.id, side: firesFor(ship), ...(battle && { kind: `${radius > BOLT_RADIUS ? 'shell' : 'round'} ${ship.side}` }) })) return;
-      emit({ type: 'shot', owner: 'enemy', friendly: ship.friendly, id: ship.id, kind, pos: from.clone(), dir: dir.clone() });
+      emit({ type: 'shot', owner: 'enemy', friendly: ship.friendly, id: ship.id, kind, pos: from.clone(), dir: dir.clone(), ...(battle && radius > BOLT_RADIUS && { shell: true }) }); // (a tank's is heard as one, whoever's)
     };
     const spread = (dir, st) => spreadDirection(dir, st.spread, draws, way); // `st.spread` degrees off at most
     return {

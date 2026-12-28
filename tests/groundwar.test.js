@@ -94,19 +94,72 @@ test('a place falls with its guns gone and a vehicle at its mast, held for a whi
 test('your army\'s fire passes you and yours by, and yours passes them', () => {
   const sim = war();
   sim.invincible = false;
-  const hull = () => sim.player.dmg.hull + sim.player.dmg.shield, before = hull(), [mine, theirs] = sim.groundFight.armies;
+  const hull = () => sim.player.dmg.hull + sim.player.dmg.shield, [mine, theirs] = sim.groundFight.armies, [gun] = theirs.driven.list;
   raze(sim, [...theirs.driven.list.map((v) => v.ship), ...sim.groundFight.places.flatMap((p) => (p.side === theirs.side ? [p.gun, p.bunker] : []))]);
   theirs.next = Infinity;
   const v = mine.driven.list[0], p = v.ship.flight.position;
   sim.player.flight.position.copy(p).y += 12;
+  /** A round of `of`'s goes through where you are: what it cost you. */
+  const through = (of) => {
+    const was = hull(), at = sim.player.flight.position, vel = p.clone().set(200, 0, 0);
+    sim.projectiles.spawn({ pos: at.clone().addScaledVector(vel, -0.05), vel, damage: 5, owner: 'enemy', life: 1, radius: 1, source: of.ship.id, side: of.ship.side });
+    fly(sim, 0.2);
+    return was - hull();
+  };
+  assert.ok(through(gun) > 0, 'theirs');
+  assert.equal(through(v), 0, 'yours');
   const own = v.ship.dmg.hull;
   sim.projectiles.spawn({ pos: p.clone().setY(p.y + 8), vel: p.clone().set(0, -200, 0), damage: 50, owner: 'player', life: 1, radius: 0.6 });
   fly(sim, 0.5);
   assert.equal(v.ship.dmg.hull, own);
-  assert.ok(hull() >= before);
 });
 
 test('the same seed fights the same battle', () => {
   const run = () => { const sim = war({ seed: 9 }); fly(sim, 40); return all(sim.groundFight).map(({ v, p }) => [v.kind, p.x, p.z, v.ship.dmg.hull]); };
   assert.deepEqual(run(), run());
+});
+
+test('the armies begin apart in every role, none on the bare slope of another\'s front', () => {
+  for (const role of ['push', 'attack', 'defend']) {
+    const { armies: [mine, theirs], field: { at } } = war({ role }).groundFight, u = (v) => at.u(v.ship.flight.position.x, v.ship.flight.position.z);
+    const gap = Math.min(...theirs.driven.list.map(u)) - Math.max(...mine.driven.list.map(u));
+    assert.ok(gap > 140, `${role}: ${gap.toFixed(0)} apart`);
+  }
+});
+
+test('one hurt that backs off keeps to its lane, a siege gun turned to its mark too, and nobody stays dug in past the last scrape', () => {
+  for (const [role, seed] of [['push', 3], ['defend', 3]]) {
+    const sim = war({ role, seed }), { field: { at } } = sim.groundFight;
+    let backed = 0;
+    fly(sim, 240, (_, i) => {
+      if (i % 30) return;
+      for (const { v, p } of all(sim.groundFight)) {
+        if (v.war.backs > 0) backed++;
+        assert.ok(Math.abs(at.v(p.x, p.z) - LANES[v.war.lane]) < 14, `${v.kind} ${Math.abs(at.v(p.x, p.z) - LANES[v.war.lane]).toFixed(0)} off its lane`);
+        if (!v.war.scrapes[v.war.next]) assert.equal(v.war.dug, false);
+      }
+    });
+    assert.ok(backed > 0);
+  }
+});
+
+test('no squad is set down on one that still stands at the end of the strip', () => {
+  const sim = war(), { armies: [mine] } = sim.groundFight, [v] = mine.driven.list, end = mine.lanes[2].points[0];
+  raze(sim, mine.driven.list.slice(3).map((o) => o.ship));
+  Object.assign(v.ship.flight.position, { x: end.x, z: end.z }); // (the middle lane: all threes have it)
+  v.stands = v.war.holds = 1e9;
+  v.war.backs = 0;
+  mine.next = 0;
+  fly(sim, 3);
+  assert.equal(mine.driven.list.length, 3);
+  raze(sim, [v.ship]);
+  fly(sim, 1);
+  assert.ok(mine.driven.list.length >= 5);
+});
+
+test('a place half taken is let go when the army that took it may no longer have it', () => {
+  const sim = war(), { places } = sim.groundFight;
+  Object.assign(places[3], { by: 'compact', held: 2.5 }); // (theirs, and the one before it nobody's)
+  fly(sim, 0.1);
+  assert.deepEqual([places[3].by, places[3].held], [null, 0]);
 });

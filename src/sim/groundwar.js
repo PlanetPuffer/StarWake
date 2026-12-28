@@ -31,6 +31,7 @@ const SITS = [7, 14];            // s it fights from one scrape before it goes o
 const TRAILS = Object.freeze({ flaktank: 55, siegegun: 130 }); // these two keep this far behind the foremost tank of their side
 const PAST = 24;                 // they go this far past the mast of the place they are to take
 const BACKS = Object.freeze({ odds: 0.2, under: 0.5, by: 55, speed: 0.7, waits: 12 }); // one in so many, hurt under so much of its hull, backs off so far, at this share of its speed, and holds there for so long (s)
+const ROOM = 45;                 // a squad sets out only where nobody stands this near to its places
 const LOOK = 0.5;                // s between a bunker's looks for a foe
 const AIM_UP = 2.5;              // a shot at a vehicle is laid this far over its middle: at its turret, which shows over a scrape's lip
 const KINDS = Object.freeze(['stand', 'vehicle']);
@@ -93,7 +94,8 @@ export function createGroundWar(world, { seed, yours, theirs, role = 'push', fie
     }
     // The next scrape on its lane: it stops there while it has something to shoot at.
     const s = war.scrapes[war.next];
-    if (s) {
+    if (!s) war.dug = false; // (past the last)
+    else {
       const d = on(a, s.u) - u;
       war.dug = Math.hypot(s.x - p.x, s.z - p.z) < SCRAPE.long * 0.6;
       if (d < 0.5) { war.next++; if (aim && v.kind === 'tank') war.sits = rng.range(...SITS); }
@@ -128,14 +130,22 @@ export function createGroundWar(world, { seed, yours, theirs, role = 'push', fie
       a.foe.marks.push({ e: v.ship, kind: 'vehicle' });
     });
   }
-  /** The next squad of `a` sets out from its end of the strip, on three lanes side by side, the threes in turn. */
-  function send(a) {
-    const w = a.sent++ % TRIPLES, [x, z] = [a.lanes[w + 1].points[0].x, a.lanes[w + 1].points[0].z];
+  /** Whether nobody stands where a squad on the threes `w` would set out from. */
+  function clearAt(a, w) {
+    for (const { driven: { list } } of armies) for (let i = 0; i < list.length; i++) if (list[i].ship.alive) for (let l = w; l < w + SQUAD; l++) {
+      const { x, z } = a.lanes[l].points[0], p = list[i].ship.flight.position;
+      if (Math.hypot(p.x - x, p.z - z) < ROOM) return false;
+    }
+    return true;
+  }
+  /** The next squad of `a` sets out from its end of the strip, on the threes `w`. */
+  function send(a, w) {
+    const [x, z] = [a.lanes[w + 1].points[0].x, a.lanes[w + 1].points[0].z];
     enlist(a, a.driven.setDown('end', { x, z }, null, null, w), w);
   }
   /** Those that stand on the ground as it begins: four squads, the first nearest to where the two meet. */
   function drawUp(a) {
-    const line = a.limit - PAST - APART / 2;
+    const line = a.line;
     for (let k = 0; k * SQUAD < ARMY; k++) {
       const w = a.sent++ % TRIPLES, back = line - [20, 85, 160, 240][k], first = a.lanes[0].points[0].u;
       enlist(a, a.driven.place(w, (i) => Math.max(1, Math.round(Math.abs((a.way > 0 ? back : (PLACES - 1) * APART - back) - first) / 20) - (i === 2 ? 2 : 0) - (i === 1 ? 1 : 0))), w);
@@ -171,6 +181,7 @@ export function createGroundWar(world, { seed, yours, theirs, role = 'push', fie
   function hold(dt) {
     for (const a of armies) {
       const p = goal(a);
+      for (let i = 0; i < PLACES; i++) if (places[i] !== p && places[i].by === a.side) Object.assign(places[i], { by: null, held: 0 }); // (half taken, and out of reach again)
       if (!p) continue;
       const here = !guarded(p) && standsAt(a, p) && !standsAt(a.foe, p);
       p.by = here ? a.side : p.by === a.side ? null : p.by;
@@ -237,6 +248,11 @@ export function createGroundWar(world, { seed, yours, theirs, role = 'push', fie
 
   places.forEach(fortify);
   lines();
+  { // each army's first line, half way to the place it is to take; where no place lies between, the one with more room behind it stands further back
+    for (const a of armies) a.line = a.limit - PAST - APART / 2;
+    const back = armies[0].line > armies[1].line ? armies[0] : armies[1], gap = (PLACES - 1) * APART - armies[0].line - armies[1].line;
+    back.line -= Math.max(0, APART / 2 - gap);
+  }
   armies.forEach(drawUp);
   for (const e of stands) known(e, e.side);
   for (const a of armies) for (const v of a.driven.list) known(v.ship, a.side);
@@ -286,9 +302,11 @@ export function createGroundWar(world, { seed, yours, theirs, role = 'push', fie
       for (const a of armies) {
         a.next -= dt;
         if (a.next > 0 || a.driven.list.length + SQUAD > ARMY) continue;
+        const n = a.driven.list.length, w = a.sent % TRIPLES;
+        if (!clearAt(a, w)) { a.sent++; continue; } // (the next threes, a step later)
         a.next = rng.range(...NEXT);
-        const n = a.driven.list.length;
-        send(a);
+        a.sent++;
+        send(a, w);
         for (let i = n; i < a.driven.list.length; i++) known(a.driven.list[i].ship, a.side);
       }
     },

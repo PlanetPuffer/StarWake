@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTerrain, planSurface } from '../src/gen/terrain.js';
+import { groundPatch } from '../src/render/surface.js';
 import { LANES, LANE_SLOPE, PLACES, STRIP, planBattlefield } from '../src/gen/battlefield.js';
 
 const lay = (seed, biome = 'desert') => {
@@ -49,4 +50,20 @@ test('it is torn: pits and trenches show in it, and past its rim the land is as 
 test('the same seed lays the same field, and asking again gives the same height', () => {
   const a = lay(11), b = lay(11), { at } = a.field;
   for (let u = 0; u < 1200; u += 37) assert.equal(a.terrain.heightAt(at.x(u, 31), at.z(u, 31)), b.terrain.heightAt(at.x(u, 31), at.z(u, 31)));
+});
+
+test('where fine ground meets coarse no gap shows, and on the strip what is drawn is what is driven on', () => {
+  const { terrain, field } = lay(5), chunks = groundPatch(terrain, field.at.x(600, 0), field.at.z(600, 0), 1300), rims = new Map(), sizes = new Set();
+  for (const g of chunks) {
+    const p = g.attributes.position, n = Math.sqrt(p.count);
+    sizes.add(n);
+    for (const [at, along] of [[(k) => k, 0], [(k) => (n - 1) * n + k, 0], [(k) => k * n, 2], [(k) => k * n + n - 1, 2]]) {
+      const line = Array.from({ length: n }, (_, k) => [p.array[3 * at(k) + along], p.getY(at(k))]), key = `${along} ${p.array[3 * at(0)]} ${p.array[3 * at(0) + 2]}`;
+      if (!rims.has(key)) { rims.set(key, line); continue; }
+      const [a, b] = [rims.get(key), line].sort((x, y) => y.length - x.length), step = (a.length - 1) / (b.length - 1);
+      a.forEach(([, y], k) => { const i = Math.min(b.length - 2, Math.floor(k / step)), f = k / step - i; assert.ok(Math.abs(y - (b[i][1] * (1 - f) + b[i + 1][1] * f)) < 1e-3, `a gap at ${key}`); });
+    }
+    for (let k = 0; k < p.count; k += 37) { const x = p.getX(k), z = p.getZ(k); if (field.torn(x, z, -40)) assert.ok(Math.abs(p.getY(k) - terrain.heightAt(x, z)) < 1e-3); }
+  }
+  assert.equal(sizes.size, 2);
 });

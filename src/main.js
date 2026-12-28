@@ -478,7 +478,7 @@ function route(ev, cleared, arrivals) {
   if (ev.type !== 'domeHit') hud.show(messageFor(ev, sim)); // its words, in their homes (the dome's once a run, below)
   switch (ev.type) {
     case 'shot':
-      if (ev.friendly || ev.owner === 'wing' || ev.owner === 'cover') audio.blaster(0, heard(ev.pos, WING_SHOT)); // an ally's, your fleet's, or your capital's turrets'
+      if ((ev.friendly && !ev.shell) || ev.owner === 'wing' || ev.owner === 'cover') audio.blaster(0, heard(ev.pos, WING_SHOT)); // an ally's, your fleet's, or your capital's turrets'
       else if (ev.owner === 'enemy') audio.foe(ev.kind, heard(ev.pos));
       else if (ev.drone) { if (!ev.quiet) audio.blaster(0, heard(ev.pos, WING_SHOT)); } // of a pack, one drone is heard
       else if (ev.twin !== undefined) audio.twinShot(ev.twin);
@@ -1676,7 +1676,7 @@ function debugBaseFight(how = 'fight', who = null, size = 'assault') {
 const WAR_ROLES = ['push', 'attack', 'defend'];
 /**
  * Debug: two armies on a desert under you (sim/groundwar.js), yours and the other navy's, `role` as WAR_ROLES (pressed again there: the next). A pilot of no navy flies for the Compact.
- * Nothing of it is won, paid or kept, and N leaves it.
+ * No battle pays yet (what you shoot down in it counts in the run as anywhere, and so does the side), and N leaves it.
  */
 function debugGroundWar(role = null, sector = Math.max(run.sector, 5)) {
   if (!sim.player.alive) return;

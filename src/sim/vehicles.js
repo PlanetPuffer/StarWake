@@ -114,6 +114,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     const v = { ship, kind, st, squad: n, lane, next: 1, job: jobOf(kind, n), counts: kind === 'stalker' ? COUNTS : 1, main: plan.pivots[0].guns.length, yaw, high: ship.flight.position.y - ground(a.x, a.z), look: rng.range(0, LOOK), wait: rng.range(0.5, 2), light: rng.range(0, 1), at: new Vector3(), near: null, rakes: 0, mark: null, late: 0, lights: false, aim: null, turned: null, until: 0, lit: 0, shots: 0, i, waits: false, stands: false, found: { e: null, kind: null }, slope: leans ? { up: new Vector3(0, 1, 0), to: new Vector3(0, 1, 0), wait: 0 } : null, from, exits, up: a.up ?? 0, tip: 0 };
     ship.flight.position.y += v.up;
     if (kind === 'stalker') walkers.fit(v);
+    if (v.slope) { lean(v, 0); v.slope.up.copy(v.slope.to); lean(v, 0); } // on the land from its first moment
     return v;
   }
   /**
@@ -260,7 +261,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     const gap = toWall(v);
     if (v.kind !== 'stalker' && (v.kind === 'tank' ? gap > -1 && gap <= SHORT[v.i] && whole(v.lane) : arrived(v))) return;
     const times = pace ? pace(v, dt) : 1;
-    if (times <= 0) return void backOff(v, -times * v.st.speed * dt);
+    if (times <= 0) return void backOff(v, to, -times * v.st.speed * dt, dt);
     v.waits = held(v, to.x, to.z);
     if (v.waits && !v.walker) return;
     const room = v.waits ? 0 : gap > 0 && whole(v.lane) ? Math.max(0, gap - LEAP.from) : leftFor(v);
@@ -285,10 +286,13 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     if (v.up > 0) v.up = to.up ?? 0;
   }
 
-  /** `v` goes `by` units backward, its front where it was, unless one of its own stands there. */
-  function backOff(v, by) {
-    const f = v.ship.flight, p = f.position, x = Math.sin(v.yaw), z = Math.cos(v.yaw);
+  /** `v` goes `by` units backward along its lane, away from `to`, its front to where it was going (it turns there first), unless one of its own stands there. */
+  function backOff(v, to, by, dt) {
     if (by === 0) return;
+    const f = v.ship.flight, p = f.position, off = wrap(Math.atan2(p.x - to.x, p.z - to.z) - v.yaw);
+    turn(v, off, dt);
+    by *= Math.max(0, Math.cos(off));
+    const x = Math.sin(v.yaw), z = Math.cos(v.yaw);
     for (const o of list) {
       if (o === v || !o.ship.alive) continue;
       const dx = o.ship.flight.position.x - p.x, dz = o.ship.flight.position.z - p.z, on = dx * x + dz * z;
@@ -297,6 +301,12 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     p.x += x * by;
     p.z += z * by;
     p.y = ground(p.x, p.z) + v.high;
+  }
+  /** `v` turns toward `off` radians round from its front, as far as it can in `dt`, standing as the land does. */
+  function turn(v, off, dt) {
+    v.yaw += Math.min(TURN * dt, Math.max(-TURN * dt, off));
+    if (v.slope) lean(v, dt);
+    else v.ship.flight.quaternion.setFromAxisAngle(UP, v.yaw);
   }
   /** `v` stands as the land under it does, looked at a few times a second and eased to between. */
   function lean(v, dt) {
@@ -406,10 +416,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     const { ship, st } = v, { ai } = ship, p = ship.flight.position, at = v.aim?.e.alive ? v.at : null;
     v.stands = v.lit > 0 || (at !== null && (v.wait === 0 || v.next > v.lane.hold));
     const off = at ? wrap(Math.atan2(p.x - at.x, p.z - at.z) - v.yaw) : 0, digs = v.lit > 0 || (v.stands && Math.abs(off) < TRUE);
-    if (v.stands && !digs && ai.out === 0) {
-      v.yaw += Math.min(TURN * dt, Math.max(-TURN * dt, off));
-      ship.flight.quaternion.setFromAxisAngle(UP, v.yaw);
-    }
+    if (v.stands && !digs && ai.out === 0) turn(v, off, dt);
     ai.out = Math.min(1, Math.max(0, ai.out + (digs ? dt / DIGS : -dt / FOLDS)));
     if (v.lit === 0) {
       if (digs && v.wait === 0) [v.lit, v.wait] = [st.lit, st.every];

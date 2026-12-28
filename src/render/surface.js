@@ -88,14 +88,14 @@ function meetCoarser(terrain, i, j, h, g, cells) {
 const EARTH = Object.freeze({ churned: [0.62, 0.5], turned: 0.72, worn: 0.34, black: 0.09 });
 const _soil = { own: 0, black: 0, turned: 0, worn: 0, grime: 0 }, _earth = new THREE.Color();
 function tear(c, steep, x, z, field) {
-  const s = field.soil(x, z, _soil);
-  if (s.own <= 0) return;
-  _earth.copy(steep).multiplyScalar(EARTH.churned[0] - EARTH.churned[1] * s.grime).lerp(c, 0.25 * (1 - s.grime));
+  const earth = field.soil(x, z, _soil);
+  if (earth.own <= 0) return;
+  _earth.copy(steep).multiplyScalar(EARTH.churned[0] - EARTH.churned[1] * earth.grime).lerp(c, 0.25 * (1 - earth.grime));
   const to = (share, k) => { _earth.r += (steep.r * share - _earth.r) * k; _earth.g += (steep.g * share - _earth.g) * k; _earth.b += (steep.b * share - _earth.b) * k; };
-  to(EARTH.turned, s.turned * 0.55);
-  to(EARTH.worn, s.worn * 0.7);
-  to(EARTH.black, s.black * 0.92);
-  c.lerp(_earth, s.own * Math.min(1, 0.74 + 0.26 * s.grime + s.black + 0.5 * s.turned + 0.5 * s.worn));
+  to(EARTH.turned, earth.turned * 0.55);
+  to(EARTH.worn, earth.worn * 0.7);
+  to(EARTH.black, earth.black * 0.92);
+  c.lerp(_earth, earth.own * Math.min(1, 0.74 + 0.26 * earth.grime + earth.black + 0.5 * earth.turned + 0.5 * earth.worn));
 }
 
 /** One chunk's geometry: heights on a grid with a cell of border, so normals match across chunk edges, cut away under a road by `cut` (see roadCutting in convoy.js). */
