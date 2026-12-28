@@ -119,7 +119,7 @@ import { createFlares } from './flares.js';
 import { createSecondary, lanceDamage, overcharge, resetSecondary, secondaryStats, spendCharge, stepSecondary } from './weapons.js';
 import { DEFAULT_LOADOUT, seatOf } from './loadout.js';
 import { AGAIN_TURN, AGAIN_WIDE, FALL_TURN, MOTES, emptyShell, layShot, stepShell } from './starfall.js';
-import { GOLDEN, SPRAY_BURN_KIND, createPrimary, primaryShot, scatterPattern, stepPrimary } from './guns.js';
+import { GOLDEN, SPRAY_BURN_KIND, createPrimary, primaryShot, scatterPattern, stepPrimary, taperAt } from './guns.js';
 import { createModule, endModule, moduleStats, relayCooldowns, shieldFor, stepModule } from './modules.js';
 import {
   ATTACKS, CALLS, FIGHTERS, STRIKE_FALL, STRIKE_HEIGHT, clampRefusal, createAbility, drainProof, filling, freshMove, holdRefusal, inGout, movingOf, phased, reelIn,
@@ -433,7 +433,6 @@ export const ACE_NAMES = Object.freeze(['VEX', 'SABLE', 'KORRIN', 'MARROW', 'ASH
 export const rockHp = (radius) => ROCK_TOUGHNESS * radius ** 1.5;
 
 const MAX_PROJECTILES = 400;
-const FALL_AHEAD = 0.5; // a Starfall with no target of yours looks for one within 60 degrees of your nose
 const EXTRA_ASTEROIDS = 200; // the rock list holds at most this many more than the field starts with
 const BARE_SPIN = 0.1;       // rad/s: a bare field's rocks tumble this fast (a derelict's own tumble is 0.04–0.2)
 const BOLT_RADIUS = 0.6;
@@ -3691,56 +3690,118 @@ export function createSim({
     if (again) a.active = Math.min(a.active, dt / 2);
   }
 
-  /** What a Starfall's shots go for: your target, or with none the nearest foe before you that they reach; null for none. */
+  /** What a Starfall's shots go for first: your target, or with none in their reach the nearest foe before you that is; null for none at all. */
   function fallTarget(shell) {
-    if (player.target && targetable(player.target)) return player.target;
-    if (stormy(player.flight.position)) return null; // nothing is seen out of a storm
-    const f = player.flight, first = shell.shots[0];
-    let best = null, bestD = shell.count > 0 ? first.speed * first.life : 0;
+    const t = player.target && targetable(player.target) ? player.target : null, first = shell.shots[0];
+    if (t && t.flight.position.distanceTo(player.flight.position) < first.speed * first.life) return t;
+    markFoes(shell);
+    let best = null;
+    for (let i = 0; i < _marksN; i++) if (!best || _marks[i].d < best.d) best = _marks[i];
+    return best?.e ?? t;
+  }
+
+  // The foes a Starfall's shots may go for, and what each still needs: the harm that ends it, less what is on its way.
+  const _marks = []; // { e, d, need, tough }, kept from fall to fall; _marksN of them now
+  let _marksN = 0;
+  /** `e`, `d` off, is one of them; `kind`: the damage kind of the shots. */
+  function markFoe(e, d, kind) {
+    const m = _marks[_marksN++] ?? (_marks[_marksN - 1] = { e: null, d: 0, need: 0, tough: 0 });
+    m.e = e;
+    m.d = d;
+    m.need = m.tough = harmToEnd(e, kind);
+  }
+  /** The foes before you that the shots of `shell` reach. */
+  function markFoes(shell) {
+    _marksN = 0;
+    if (shell.count === 0 || stormy(player.flight.position)) return; // nothing is seen out of a storm
+    const f = player.flight, first = shell.shots[0], reach = first.speed * first.life, ahead = Math.cos(player.ability.stats.wide * DEG);
     forwardOf(f.quaternion, _n);
     for (const e of sim.enemies) {
-      if (!foe(e) || !targetable(e)) continue;
+      if (!foe(e) || !targetable(e) || !hurtable(sim, e)) continue;
       const d = _v.copy(e.flight.position).sub(f.position).length();
-      if (d >= bestD || _v.dot(_n) <= d * FALL_AHEAD) continue;
-      best = e;
-      bestD = d;
+      if (d < reach && _v.dot(_n) > d * ahead) markFoe(e, d, first.damageKind);
     }
-    return best;
+  }
+  /** What a shot of `kind` must do, all told, to end `e` (see hurt). */
+  function harmToEnd(e, kind) {
+    const { shield, flesh, hull } = e.dmg;
+    return (shield / multiplier(kind, 'shield') + flesh / multiplier(kind, 'creature') + hull / multiplier(kind, e.class)) / (e.wardTakes * (shut(e) ? SHELL_TAKES : 1) * plated(e));
   }
 
   let starsDown = 0; // seconds a Starfall's shots may still be on their way
-  /** Its shots on their way: one let go at a target now gone (another took the last of it, or it slipped past) goes for the next foe before it. */
+  /**
+   * Its shots on their way: one let go at a target now gone (another took the last of it, or it slipped past) goes for the
+   * next foe before it, the nearest that needs more than is on its way to it.
+   */
   function stepFalling(dt) {
     if (starsDown <= 0) return;
     starsDown -= dt;
+    _strays = 0;
+    sim.projectiles.forEachActive(countStray);
+    if (_strays === 0) return;
+    _marksN = 0;
+    for (const e of sim.enemies) if (foe(e) && targetable(e) && hurtable(sim, e)) markFoe(e, 0, _strayKind);
+    sim.projectiles.forEachActive(countOnWay);
     sim.projectiles.forEachActive(fallAgain);
   }
+  let _strays = 0, _strayKind = null;
+  const strays = (b) => b.star && !b.target && b.targetId !== -1 && b.turn > 0; // (let go along the nose it flies on, and a pellet keeps its cone)
+  function countStray(b) {
+    if (!strays(b)) return;
+    _strays++;
+    _strayKind = b.damageKind;
+  }
+  function countOnWay(b) {
+    if (!b.star || !b.target) return;
+    for (let i = 0; i < _marksN; i++) if (_marks[i].e === b.target) _marks[i].need -= b.damage;
+  }
   function fallAgain(b) {
-    if (!b.star || b.target || b.targetId === -1 || b.turn === 0) return; // (let go along the nose it flies on, and a pellet keeps its cone)
-    const speed = b.vel.length();
-    let best = null, bestD = speed * b.life;
-    for (const e of sim.enemies) {
-      if (!foe(e) || !targetable(e) || e.id === b.targetId || b.hits.includes(e.id)) continue;
+    if (!strays(b)) return;
+    const speed = b.vel.length(), reach = speed * b.life;
+    let best = null, bestD = 0;
+    for (let i = 0; i < _marksN; i++) {
+      const m = _marks[i], { e } = m;
+      if (e.id === b.targetId || b.hits.includes(e.id)) continue;
       const d = _v.copy(e.flight.position).sub(b.pos).length();
-      if (d >= bestD || _v.dot(b.vel) <= d * speed * AGAIN_WIDE) continue;
-      best = e;
+      if (d >= reach || _v.dot(b.vel) <= d * speed * AGAIN_WIDE) continue;
+      if (best && (m.need > 0) === (best.need > 0) ? d >= bestD : best && m.need <= 0) continue;
+      best = m;
       bestD = d;
     }
     if (!best) return;
-    b.target = best;
-    b.targetId = best.id;
+    best.need -= b.damage;
+    b.target = best.e;
+    b.targetId = best.e.id;
     b.turn = Math.max(b.turn, AGAIN_TURN);
     b.seek = Math.PI / 2;
   }
 
-  /** The shots in `shell` all fall at once: each at where the target will be as it gets there, bending a little after it, or with none along your nose. */
+  /**
+   * The shots in `shell` all fall at once. Each foe before you is given what ends it, your target first, then the nearest,
+   * and what is left goes to the toughest of them: with one foe there, all of it. Each shot flies at where its foe will
+   * be as it gets there, bending a little after it, or with none along your nose.
+   */
   function starfall(shell) {
     if (!player.alive || shell.count === 0) return;
-    const f = player.flight, t = fallTarget(shell);
+    const f = player.flight, first = fallTarget(shell);
+    markFoes(shell);
+    let at = null, tough = null;
+    for (let i = 0; i < _marksN; i++) {
+      const m = _marks[i];
+      if (m.e === first) at = m;
+      if (!tough || m.tough > tough.tough) tough = m;
+    }
     rightOf(f.quaternion, _right);
     upOf(f.quaternion, _up);
     for (let k = 0; k < shell.count; k++) {
       const s = shell.shots[k];
+      if (at && at.need <= 0) {
+        at = tough;
+        let near = Infinity;
+        for (let i = 0; i < _marksN; i++) if (_marks[i].need > 0 && _marks[i].d < near) [at, near] = [_marks[i], _marks[i].d];
+      }
+      const t = at?.e ?? first; // (a target of yours past their reach is not among them)
+      if (at) at.need -= s.damage * (s.taper ? taperAt(s.taper, at.d) : 1);
       _v.copy(f.position).add(s.off);
       if (!(t && leadPlayer(_v, t.flight, s, _n))) _n.copy(shell.at);
       _w.copy(_n).sub(_v).normalize().addScaledVector(_right, Math.tan(s.x)).addScaledVector(_up, Math.tan(s.y)).normalize().multiplyScalar(s.speed).add(f.velocity);

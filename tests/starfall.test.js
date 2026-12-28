@@ -119,6 +119,39 @@ test('one whose target dies while it is on its way goes for the next foe before 
   }
 });
 
+/** The Starwake with `foes` (`[hull, ahead, to the side]`, the first of them its target) held before it through a full shell, and what each lost once it has fallen. */
+function fallOn(foes, primary = 'pulse') {
+  const sim = flown(primary), all = foes.map(([hull, ahead, side]) => ({ e: dartAhead(sim, ahead, side), hull, ahead, side }));
+  const keep = () => { for (const { e, ahead, side } of all) if (e.alive) placeAhead(sim, e, ahead, side).flight.velocity.copy(sim.player.flight.velocity); };
+  run(sim, 3 + 4 * DT, (i) => { keep(); for (const { e, hull } of all) e.dmg.hull = e.dmg.hullMax = hull; return press(sim)(i); });
+  const sent = all.map(({ e }) => flying(sim).filter((b) => b.target === e).length);
+  run(sim, 1.2, () => { keep(); return controls(sim); });
+  return { sent, lost: all.map(({ e, hull }) => hull - (e.alive ? e.dmg.hull : 0)), shots: sent.reduce((n, x) => n + x, 0) };
+}
+test('with several foes before you each is given what ends it, your target first, and the toughest the rest', () => {
+  const { sent, lost, shots } = fallOn([[40, 250, 0], [40, 270, 60], [5000, 290, -70], [40, 260, -40]]);
+  assert.deepEqual([lost[0], lost[1], lost[3]], [40, 40, 40], 'the three small ones are down');
+  assert.ok(sent.every((n) => n > 0) && sent[0] < 6, `${sent} shots of ${shots} sent at each`);
+  assert.ok(sent[2] > shots / 2, `the toughest has most of it: ${sent}`);
+  assert.ok(lost[2] > 150, `and loses ${lost[2].toFixed(0)}`);
+});
+
+test('with one foe before you all of it falls on that one', () => {
+  const { sent, shots } = fallOn([[40, 250, 0]]);
+  assert.ok(shots > 15);
+  assert.equal(sent[0], shots);
+});
+
+test('those whose target is gone share themselves among the next foes before them', () => {
+  const sim = flown(), mark = dartAhead(sim, 200), next = [dartAhead(sim, 400, 30), dartAhead(sim, 470, -30)];
+  run(sim, 3 + 4 * DT, (i) => { placeAhead(sim, mark, 200); for (const e of next) { placeAhead(sim, e, -900); e.dmg.hull = 40; } return press(sim)(i); }); // behind you, for now
+  assert.ok(flying(sim).length > 15 && flying(sim).every((b) => b.target === mark));
+  mark.alive = false;
+  run(sim, 3 * DT, () => { next.forEach((e, k) => placeAhead(sim, e, k ? 470 : 400, k ? -30 : 30)); return controls(sim); });
+  const sent = next.map((e) => flying(sim).filter((b) => b.target === e).length);
+  assert.ok(sent.every((n) => n >= 2), `${sent} at the two of them`);
+});
+
 /** The share of a full shell that lands on a dart 260 ahead crossing at 70, breaking at `turn` radians a second. */
 function landed(turn) {
   const sim = flown(), e = dartAhead(sim, 260), v = new Vector3(70, 0, 0), up = new Vector3(0, 1, 0), at = e.flight.position.clone();
