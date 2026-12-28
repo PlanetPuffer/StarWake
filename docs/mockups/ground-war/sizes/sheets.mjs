@@ -1,6 +1,7 @@
 // The owner's sheets of the three choices, from the stills scenes.mjs gives of each of pages.mjs's pages (`--pictures 2`, one folder a choice).
 //
 //   node docs/mockups/ground-war/sizes/sheets.mjs <folder with today/, A/ and B/>      (sizes.jpg, sizes-2.jpg, battle.jpg in it)
+//   node docs/mockups/ground-war/sizes/sheets.mjs <folder with colours/> colours       (of the colours, from B's page's scenes battle0 to 3, far0 to 3, one3 and two3: battle.jpg, far.jpg, kinds.jpg in it)
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -35,8 +36,25 @@ function battle() {
   const crop = [110, 215, 1100, 440], h = Math.round((W * crop[3]) / crop[2]);
   return [CHOICES.map(([choice, name], i) => ({ x: 0, y: i * (h + 70) + 70, w: W, h, url: part(choice, 'battle', crop), title: name.split(':')[0], font: 42 })), 3 * (h + 70)];
 }
+const WORN = ["Today's colours", '1: no pools of light', '2: a tone for each kind', '3: a colour for each weapon'], PICK = 3;
+/** The four colours of one moment one under the other, `crop` of the picture. */
+function worn(scene, crop) {
+  const h = Math.round((W * crop[3]) / crop[2]);
+  return [WORN.map((title, i) => ({ x: 0, y: i * (h + 84) + 84, w: W, h, url: part('colours', `${scene}${i}`, crop), title, font: 54 })), 4 * (h + 84)];
+}
+/** All seven kinds of each navy in the pick. */
+function kinds() {
+  const cells = [], h = Math.round((W * FAR[3]) / FAR[2]);
+  ['one', 'two'].forEach((id, k) => {
+    const y = 84 + k * (h + 84 + FOOT);
+    cells.push({ x: 0, y, w: W, h, url: part('colours', `${id}${PICK}`, FAR), title: ['Compact', 'Hegemony'][k], font: 54 });
+    NAMES.forEach((says, i) => cells.push({ x: AT.one[i] - 115, y: y + h, w: 230, h: FOOT, says, centre: true, font: 33 }));
+  });
+  return [cells, 2 * (h + 84 + FOOT)];
+}
+const SHEETS = process.argv[3] === 'colours' ? { battle: () => worn('battle', [110, 215, 1100, 440]), far: () => worn('far', [0, 0, 1280, 720]), kinds } : { sizes: () => line('one'), 'sizes-2': () => line('two'), battle };
 const chrome = keeper(async (browser) => browser);
 await chrome.use('the sheets', async (_, browser) => {
-  for (const [name, [cells, high]] of [['sizes', line('one')], ['sizes-2', line('two')], ['battle', battle()]]) console.log(name, high, await writeSheet(browser, join(dir, `${name}.jpg`), [W, high], cells, 1.6e6));
+  for (const [name, make] of Object.entries(SHEETS)) { const [cells, high] = make(); console.log(name, high, await writeSheet(browser, join(dir, `${name}.jpg`), [W, high], cells, 1.6e6)); }
 });
 await chrome.end();

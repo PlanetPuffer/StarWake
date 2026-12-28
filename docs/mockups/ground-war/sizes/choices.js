@@ -3,6 +3,7 @@
 //   A: the game's own drawings, each kind as a whole so many times as large.
 //   B: that, and the hull's shape goes with the kind: tracks and fans repeated, hulls and guns stretched.
 // Only what is drawn changes: what a shot meets, and the whole battle, go on as they do today, so that a moment is the same moment in all three.
+import { onHull } from './colours.js';
 import { bench } from '../../../../src/gen/shipkit/vehicleparts.js';
 
 const HEAVY = ['shield', 'greatrockets', 'arcgun'], NAVIES = ['hegemony', 'compact'];
@@ -36,7 +37,7 @@ const all = (...draws) => (k) => { for (const draw of draws) draw(k); };
 
 /** Hulls and mounts of B: `parts` is what pages.mjs opens up in breakers.js and lances.js. */
 function reshaped({ BREAKERS, LANCES, podless, pods, fanned, LIGHT, HEAVIER }) {
-  const { light, heavy } = BREAKERS.hulls, m = BREAKERS.mounts, n = LANCES.mounts, on = (o) => (b) => pods(b, o);
+  const { light, heavy } = BREAKERS.hulls, [m, n] = [BREAKERS, LANCES].map(({ mounts }) => Object.fromEntries(Object.entries(mounts).map(([kind, mount]) => [kind, { ...mount, draw: onHull(mount.draw) }]))), on = (o) => (b) => pods(b, o);
   const hull = (of, z, at, x = same, aside = 0) => all(shaped({ x, z }, podless(of.draw)), on(of === light ? { at, X: 3.75 + aside } : { at, X: 5, u: 1.29, raised: 1 }));
   const wide = either(through([[0, 0], [2.6, 3.9]]));
   const long = hull(heavy, through([[-5.05, -8.75], [-3.35, -3.35], [3.75, 3.75], [5.45, 9.15]]), [-12.3, -3.95, 4.4, 12.7]);

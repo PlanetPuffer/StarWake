@@ -500,6 +500,36 @@ It drives in with the first squads and stands **behind its side's last place, of
 
 **The pick: B, on the strip only.** A is one builder's step; B two or three: the sizes and room, then the hulls of each navy at the finish of today's.
 
+### 7e. Colours (three choices drawn on B, none built)
+
+*(Owner: "Let's do B for the ground units. Maybe it's the fact that there's so much of blue or orange that make it seem so blended?")* Yes, and most of it is not paint: it is the pool of light each vehicle stands in.
+`colours.js` beside the sizes in `docs/mockups/ground-war/sizes/` has the choices, the same scene and page take the pictures (`battle0` to `battle3`, `far0` to `far3`, `mixed3rocky` and the like), `sheets.mjs <folder> colours` makes the sheets.
+
+**What the blue and orange are made of**: B in the battle's moment, one thing left out at a time, the share of the picture that is clearly blue or clearly orange (6.57% and 0.70% as it is):
+
+| Left out | Blue | Orange | |
+|---|---|---|---|
+| The pools under the vehicles | 4.34 | 0.21 | a third of the blue, 70% of the orange |
+| The lamps on the masts | 4.70 | - | two lamps, off by themselves: they join nothing |
+| The shield's wall and the shots | 5.22 | 0.70 | all of it the wall |
+| The paint on tips, fans and stripes | 5.72 | 0.48 | an eighth and a third |
+| Lamps, coils and engines | 6.29 | 0.69 | next to nothing |
+
+So the pools matter most, and they are the only one of these that covers a hull's outline and runs into the next one's.
+
+- **1, no pools.** A dark shadow the shape of the hull, a thin line of its side's light round it. The outlines are back; every hull of a navy is still the same white or grey with the same tips, and the line looks a little like a chosen piece in a board game.
+- **2, a tone for each kind.** 1 without the line; hulls in tones of their own (tank as today, flak tank dark, rack green-grey, siege gun sand, great rockets lilac-grey or green-grey, arc gun slate), the side's colour in one broad band over the stern's roof, no coloured tips. Calm, but dull:
+  the weapons are what tells a kind, and they are now the darkest thing on it, and in smoke the Hegemony's sink into the ground.
+- **3, a colour for each weapon. The pick.** Hulls stay near today's tone (the Hegemony's a step darker, so that pale is a friend's or a foe's too), and what stands on them has paint of its own, the same in both navies: flak guns dull yellow, rack dark with white rockets, siege gun black with a white muzzle, great rockets white with red heads, arc gun black with violet coils, the shield's arms dark; the tank, the plain one, is all its navy's.
+  The side's colour is a broad band over the stern and a stripe over the bow (you mostly meet the enemy head on, and there the weapon hides the stern), lit a little, and its engine's light on the ground behind it. None of the weapon colours is near blue or orange. Past 600 off, where no outline is to be seen, the light under it comes in again, small, so that whose it is can be told as far as today.
+
+The posts' guns and bunkers have the thin line of 1 in all three. Masts, walls and shots stay as they are.
+
+BLIND
+
+**What a build of it takes**: one builder's step, best in the same PR as B's hulls. Nothing is drawn that is not drawn now: the pool's one quad a vehicle becomes the shadow and the engine's light (`wararound.js`), about as large as it is today; the band is the one every hull's shader can already draw (`kitship.js` `uBand`), let onto moving parts of a vehicle; the weapon's paints are slots of the kit no vehicle uses (`groundlook.js`, and the mounts drawn into them).
+`VEHICLE_PAINTS` gets a paint a kind. To settle there: Cairn's attackers and the vehicles you own wear the same paints and should follow; the burnt hulks stay as they are; `groundlit`, `modelcheck` and the vehicle tests; the frame's cost with `gpuframe` (not measured here), and the thin line and the band's edges in motion (seen only in stills).
+
 ## 8. The walker yard
 
 *(Owner: "a walker yard too with some ground defenses that is anti air".)* Always in the rival's space, on any ground but the ocean and the Bloom's; a level place 560 across, made as a site's pad is.

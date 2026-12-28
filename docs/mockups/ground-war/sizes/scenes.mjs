@@ -71,12 +71,12 @@ const GROUP = [
   [0, 'shield', -52, -8, 0.05, 1], [0, 'tank', -92, 4, 0.2], [0, 'tank', -70, -52, -0.15], [0, 'flaktank', -112, -40, 0.5], [0, 'siegegun', -138, 22, 0.1], [0, 'rack', -128, 66, -0.1], [0, 'tank', -58, 44, 0.3], [0, 'greatrockets', -178, -14, 0.12], [0, 'arcgun', -86, 92, -0.35],
   [1, 'arcgun', 48, 12, -0.1], [1, 'tank', 66, -34, 0.25], [1, 'flaktank', 92, 34, -0.4], [1, 'tank', 84, 74, -0.2], [1, 'rack', 128, -44, 0.15], [1, 'siegegun', 140, 14, -0.1], [1, 'tank', 104, -78, 0.1], [1, 'greatrockets', 172, 52, -0.2],
 ];
-const group = (up, off, fov, turn) => ({
+const group = (up, off, fov, turn, who = GROUP) => ({
   words: '', seconds: 1, fov, rigid: true,
   set() {
     war(MEET);
     const along = over(MEET[0] + 1, MEET[1]).sub(mid).setY(0).normalize(), ahead = Math.atan2(-along.x, -along.z);
-    settle(GROUP.map(([a, kind, u, w, askew, out]) => { const p = over(MEET[0] + u * 0.8, MEET[1] + w); return made(a, kind, p.x, p.z, ahead + (a ? Math.PI : 0) + askew, out); }));
+    settle(who.map(([a, kind, u, w, askew, out]) => { const p = over(MEET[0] + u * 0.8, MEET[1] + w); return made(a, kind, p.x, p.z, ahead + (a ? Math.PI : 0) + askew, out); }));
     const to = ahead + Math.PI + turn;
     eye.set(mid.x - Math.sin(to) * off, mid.y + up, mid.z - Math.cos(to) * off);
   },
@@ -87,3 +87,24 @@ export const SCENES = {
   one: line(0, 150, 250, 37), onelow: line(0, 60, 150, 64), two: line(1, 150, 250, 37), twolow: line(1, 60, 150, 64),
   battle: group(150, 250, 50, 1.1),
 };
+
+/** `scene` with the vehicles in the colours `worn` (colours.js), on `biome`'s ground. */
+const coloured = (scene, worn, biome) => ({ ...scene, set() {
+  Object.assign(globalThis, { vehicleColours: worn, vehicleBiome: biome });
+  const { compact, hegemony } = globalThis.vehicleNavy, was = [compact.getHex(), hegemony.getHex()];
+  if (worn === 'noshots') for (const c of [compact, hegemony]) c.set(0x808080);
+  scene.set();
+  compact.set(was[0]); hegemony.set(was[1]);
+} });
+/** Both armies' vehicles among each other, near together. */
+const MIXED = [
+  [0, 'tank', -60, -30, 0.2], [1, 'tank', -38, -4, -0.3], [0, 'flaktank', -50, 34, 0.9], [1, 'flaktank', -14, -40, 0.4], [0, 'rack', -8, 28, -0.2], [1, 'rack', 22, 2, 0.5], [1, 'siegegun', 12, 62, -0.6], [0, 'siegegun', 28, -36, 0.3],
+  [0, 'greatrockets', 60, 40, 1.2], [1, 'greatrockets', 74, -20, 0.4], [1, 'tank', 48, 84, 0.8], [0, 'tank', 100, 10, -1.0], [0, 'arcgun', -90, 12, 0.6], [1, 'arcgun', -84, 74, -0.2],
+];
+for (const worn of ['0', '1', '2', '3']) {
+  SCENES[`battle${worn}`] = coloured(SCENES.battle, worn);
+  SCENES[`far${worn}`] = coloured(group(190, 420, 70, 1.1), worn);
+  for (const biome of ['desert', 'rocky', 'forest', 'ice']) SCENES[`mixed${worn}${biome}`] = coloured(group(170, 260, 50, 0.4, MIXED), worn, biome);
+  for (const id of ['one', 'two']) SCENES[`${id}${worn}`] = coloured(SCENES[id], worn);
+}
+for (const less of ['nopools', 'nopaint', 'nolamps', 'noshots', 'nowalls', 'nomasts']) SCENES[less] = coloured(SCENES.battle, less);
