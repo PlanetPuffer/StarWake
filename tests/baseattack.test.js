@@ -12,6 +12,7 @@ import { BASE_SHIP, startingProgress } from '../src/sim/progress.js';
 import { environmentOf } from '../src/gen/scene.js';
 import { createSim } from '../src/sim/world.js';
 import { baseSim, baseWith } from './basefightkit.js';
+import { DT, controls } from './simkit.js';
 import { BASES, LENGTHS, PILOTS, pace, skippedAt, withPosts, withYard, worthOf } from './basepacekit.js';
 
 const NAVY = { compact: 'hegemony', hegemony: 'compact', bloom: 'compact', null: 'hegemony' };
@@ -138,6 +139,22 @@ test('the sector is made of your base as the run has it, the attacker\'s ships o
   assert.equal(sim.baseFight.dropsLeft(), next.fight.drops);
   assert.equal(sectorOptions(on(at(6))).sector.fight, undefined);
   assert.equal(restartSector(next).leg, 'surface');
+});
+
+test('an attack in space is flown on the sector\'s space leg, begins whole again when it is flown again, and left half way it settles what it broke', () => {
+  const next = Array.from({ length: 60 }, (_, seed) => on(coming(on(at(6, { seed }))), over(), { pick: defend })).find((run) => run.fight?.kind === 'space');
+  const { surface, sector } = sectorOptions(next), sim = createSim(sectorOptions(next)), fight = sim.baseFight;
+  assert.deepEqual([next.leg, surface, sector.fight], ['space', null, { ...next.fight, base: next.base }]);
+  assert.ok(fight.inSpace && !sim.terrain);
+  assert.equal(fight.dropsLeft(), next.fight.drops);
+  sim.invincible = true;
+  for (let t = 0; t < 75; t += DT) { sim.step(DT, controls(sim)); sim.drainEvents(); }
+  assert.ok(fight.broken.length > 0 && fight.over === null, `${fight.broken.length} ${fight.over}`);
+  const again = restartSector(next), fresh = createSim(sectorOptions(again)).baseFight;
+  assert.deepEqual([again.leg, fresh.broken.length, fresh.dropsLeft()], ['space', 0, next.fight.drops]);
+  const end = endRun(next, sim, startingProgress(1)), kept_ = (b) => JSON.stringify([b.spots, b.walls, b.lots, b.ships]);
+  assert.ok(fight.settle().broken >= fight.broken.length);
+  assert.notEqual(kept_(end.progress.base), kept_(next.base), 'what is broken is kept');
 });
 
 test('no draw of any other card moves: a run whose attacks are all skipped flies the same cards as one with no base', () => {
