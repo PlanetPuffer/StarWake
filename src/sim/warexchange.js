@@ -4,16 +4,16 @@
 import { VEHICLES } from './vehicles.js';
 
 /**
- * What each fires in a battle, where that differs from Cairn's (VEHICLES): a tank's gun slower and heavier, its light gun on the ground `rakes`: `shots` at a time, `apart` (s), then so long a gap; `arm`: what its shot is
- * drawn as (render/warshots.js). A new weapon needs nothing here: it fights by its own numbers.
+ * What each fires in a battle, where that differs from Cairn's (VEHICLES): a tank's gun slower and heavier, its light gun on the ground `rakes`: `shots` at a time, `apart` (s), then so long a `gap`; `arm`: what its shot is
+ * drawn as (render/warshots.js; without one, as what goes at whoever flies). A new weapon needs nothing here: it fights by its own numbers.
  */
 export const ARMS = Object.freeze({
   ...VEHICLES,
-  tank: { ...VEHICLES.tank, every: 3.4, damage: 16, arm: 'cannon', light: { ...VEHICLES.tank.light, arm: 'light', rakes: { shots: 3, apart: 0.1, gap: [1.5, 3], damage: 1 } } },
+  tank: { ...VEHICLES.tank, every: 3, damage: 15, arm: 'cannon', light: { ...VEHICLES.tank.light, rakes: { ...VEHICLES.tank.light, arm: 'light', damage: 0.7, shots: 4, apart: 0.1, gap: [1, 2.2] } } },
   siegegun: { ...VEHICLES.siegegun, damage: 34, blast: 24 },
 });
 /** Exchanges at once, for how long that many (s); how long one lasts and a squad is quiet after it; how far apart two are; and how late whoever is shot at answers. */
-const AT_ONCE = [3, 3, 2, 3, 1], TILL = [10, 18], LASTS = [6, 10], RESTS = [3, 7], APART = 95, ANSWERS = [0.6, 1.8], OPENS = 1.3;
+const AT_ONCE = [3, 3, 2, 3, 2, 1], TILL = [10, 18], LASTS = [6, 10], RESTS = [3, 7], APART = 95, ANSWERS = [0.6, 1.8], OPENS = 1.3;
 const SPOTTED = 8;               // s: a squad that aims at what you have hit goes first
 const GREAT = 1.6;               // s a great shell's burst takes
 

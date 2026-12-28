@@ -16,6 +16,7 @@ const LOOSE = [0.9, 1.3], OFF = 6;                 // a shape is drawn so much w
 const TRAILS = Object.freeze({ flaktank: 35, siegegun: 105 }); // these stand so much further back than their shape has them
 const FLANK = Object.freeze({ odds: 0.3, from: 280, till: 130, wide: 70 }); // so many go round: out at the edge from so far before the front till so far past it, on the strip's wide side so much further out
 const BENDS = 190, SWAY = 62;                      // a way bends every so often, by so much at the most
+const FACES = [0.75, 35];                          // so many are sent to face a squad of theirs, so far aside of it at the most: the fight is in knots too
 const SPREAD = 45;                                 // squads keep this far from the strip's edge
 const ROOM = 36;                                   // nobody is set down nearer than this to another
 const UP_TO = 2, BEHIND = 150;                     // they come up at this many times their speed till they are this near to their own foremost
@@ -48,8 +49,10 @@ export function createSquads({ field, armies, rng, on }) {
     for (const { a: o, driven: { list } } of armies.map((o) => ({ a: o, driven: o.driven }))) for (const e of list) if (e.ship.alive && e.war && Math.hypot(uAt(o, e.war.u) - uAt(a, along), e.war.v - v) < ROOM) return false;
     return true;
   }
-  /** Of a few places across, the one furthest from where `a`'s other squads are. */
+  /** Where across a squad of `a` is to fight: before one of theirs that nobody of its own is at, or, of a few places, the one furthest from its army's other squads. */
   function apart(a) {
+    const foes = a.foe.squads.filter((f) => a.squads.every((s) => Math.abs(s.across - f.across) > FACES[1] + 30));
+    if (foes.length && rng.chance(FACES[0])) return rng.pick(foes).across + rng.range(-FACES[1], FACES[1]);
     let best = 0, most = -1;
     for (let i = 0; i < 6; i++) {
       const v = rng.range(-STRIP.half + SPREAD, STRIP.half - SPREAD);

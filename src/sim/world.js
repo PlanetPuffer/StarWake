@@ -236,6 +236,7 @@ export const EVENT_TYPES = [
   'walker', // a planet's great walker's (walkerfight.js): `what` of it
   'diver', // an ocean's diving warship's (diverfight.js), likewise
   'fort', // a sky fortress's (fortfight.js), likewise
+  'shellLands', // a tank's shell between two armies (groundwar.js), on a hull or the ground
   'placeTaken', // of two armies' five (groundwar.js): `n`, and `by` whom
   'shot', 'hit', 'explode', 'spawn', 'despawn', 'asteroidBreak', 'asteroidSpawn',
   'playerHit', 'shieldDown', 'arc', 'ricochet', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
@@ -2536,9 +2537,9 @@ export function createSim({
   /** How the attackers' vehicles fire (see vehicles.js), each by its numbers `st`; `draws`, their own stream; `battle`: two armies' (groundwar.js): each shot is known by its weapon (`arm`) and its navy, and is drawn so (render/warshots.js), and no siege gun's shell shows where it comes down, for it falls on nobody who flies. */
   function vehicleArms(draws, battle = false) {
     const way = new Vector3();
-    const bolt = (ship, from, dir, { damage, shot, reach, arm }, radius, kind = voiceOf(ship)) => {
+    const bolt = (ship, from, dir, { damage, shot, reach, arm = 'tracer' }, radius, kind = voiceOf(ship)) => {
       if (!sim.projectiles.spawn({ pos: from, vel: _w.copy(dir).multiplyScalar(shot), damage: damage * damageScale(ship), owner: 'enemy', life: (reach * 1.2) / shot, radius, damageKind: fireOf(ship), source: ship.id, side: firesFor(ship), ...(battle && { kind: `${arm} ${ship.side}` }) })) return;
-      emit({ type: 'shot', owner: 'enemy', friendly: ship.friendly, id: ship.id, kind, pos: from.clone(), dir: dir.clone(), ...(battle && { arm }) }); // (a tank's is heard as a shell, whoever's)
+      emit({ type: 'shot', owner: 'enemy', friendly: ship.friendly, id: ship.id, kind, pos: from.clone(), dir: dir.clone(), ...(battle && { arm, side: ship.side }) }); // (a tank's is heard as a shell, whoever's)
     };
     const spread = (dir, st) => spreadDirection(dir, st.spread, draws, way); // `st.spread` degrees off at most
     return {
@@ -2548,7 +2549,7 @@ export function createSim({
         return out.sub(from).normalize();
       },
       shell: (ship, from, dir, st) => bolt(ship, from, dir, st, 1.2, 'explosive'), // (heard as a shell)
-      light: (ship, from, dir, st, damage = st.damage) => bolt(ship, from, spread(dir, st), damage === st.damage ? st : { ...st, damage }, BOLT_RADIUS),
+      light: (ship, from, dir, st) => bolt(ship, from, spread(dir, st), st, BOLT_RADIUS),
       flak(ship, from, dir, st) {
         sendFlak(ship, from, spread(dir, st), { damage: st.damage * damageScale(ship), blast: st.blast, fuse: st.fuse, speed: st.shot }, (st.reach * 1.1) / st.shot, fireOf(ship));
       },
@@ -2556,7 +2557,7 @@ export function createSim({
       lob(ship, from, at, flies, st) {
         const high = st.lob * flies, vel = at.clone().sub(from).divideScalar(flies);
         vel.y += (4 * high) / flies;
-        const shell = sim.ordnance.spawn({ kind: 'shell', pos: from, vel, fall: (8 * high) / flies ** 2, life: flies, damage: st.damage * damageScale(ship), blast: st.blast, owner: 'enemy', source: ship.id, damageKind: fireOf(ship), side: firesFor(ship), size: 1.5, soft: true });
+        const shell = sim.ordnance.spawn({ kind: 'shell', pos: from, vel, fall: (8 * high) / flies ** 2, life: flies, damage: st.damage * damageScale(ship), blast: st.blast, owner: 'enemy', source: ship.id, damageKind: fireOf(ship), side: firesFor(ship), size: 1.5, soft: true, great: battle });
         if (!shell) return;
         emit({ type: 'mortarFire', pos: from.clone(), owner: 'enemy' });
         if (!battle) emit({ type: 'flakMark', id: ship.id, pos: at.clone(), radius: st.blast, life: flies });
@@ -10761,6 +10762,7 @@ export function createSim({
           _at.copy(b.prev).lerp(b.pos, _hitTs[i]);
           if (b.bounces) ricochet(b, _at, _bounce.copy(_at).sub(ship.flight.position), false); // a Ricochet slug glances off
           else sim.projectiles.kill(b, _at);
+          lands(b);
           _hitShips.fill(null, 0, n);
           return;
         }
@@ -10771,7 +10773,7 @@ export function createSim({
       // A Ricochet slug glances off a rock, a hulk, a prop, flung debris or the ground; anything else spends it.
       const glances = b.bounces > 0 && !dome && !shot && (rock ? !rock.structure : ground && stopT !== hullT);
       _at.copy(b.prev).lerp(b.pos, stopT);
-      if (!glances) sim.projectiles.kill(b, _at);
+      if (!glances) { sim.projectiles.kill(b, _at); lands(b); }
       if (dome) {
         stopAtDome(dome, b.prev, b.pos, stopT, _v, b.damage, b.owner);
         return;
@@ -12139,6 +12141,10 @@ export function createSim({
   const hasMet = (shot, e) => Boolean(shot.hits) && (shot.hits.includes(e.id) || shot.hits.includes(oneBody(e).id));
   const passes = createPasses(sim, { fireStop, hasMet, unhit });
   const arcLeap = createArc(sim, { foesFor, hurt, oneBody, passes, credit, emit });
+  /** Bolt `b` has come down at `_at`: a tank's shell between two armies is seen to (render/groundwar.js). */
+  function lands(b) {
+    if (b.kind === 'cannon compact' || b.kind === 'cannon hegemony') emit({ type: 'shellLands', pos: _at.clone() });
+  }
   const ricochet = createRicochet(sim, { foesFor, passes, emit });
 
   /**

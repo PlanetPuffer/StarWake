@@ -467,7 +467,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     if (on && off <= ON && (!along || fires(v)) && clear(pivotPoint(ship, 1, _from), on.flight.position, on)) {
       const [a, b] = ship.plan.pivots[1].guns;
       leaves(v, 1, (v.lights = !v.lights) ? a : b, null);
-      arms.light(ship, _from, arms.lead(_from, on, g, _dir), g, along ? rakes.damage : g.damage);
+      arms.light(ship, _from, arms.lead(_from, on, g, _dir), along ? rakes : g);
       if (along) {
         if (++v.rakes % rakes.shots) return void (v.light = rakes.apart);
         v.light = rng.range(...rakes.gap);

@@ -3,6 +3,7 @@
 // acid globs and thrown blades (spinning steel stars) (instanced, synced from the sim's ordnance pool each frame), lance beams that flicker and fade with a
 // flare at each end, and rings that grow out of bursts, EMP pulses and blown-up ships. Trails are laid by distance flown, so they look and cost the same at any frame rate.
 import * as THREE from 'three';
+import { GREAT, NAVY } from './warshots.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ACID, CHARGE, emitAlong } from './effects.js';
 import { createJagArcs, hashNoise } from './jagarcs.js';
@@ -29,6 +30,7 @@ const OVER_BRIGHT = 0.6; // …the brightness of both…
 const OVER_FLARE = 0.8;  // …and the size of the flares at its ends
 const WAKE_SPACING = 3, WAKE_SIZE = 0.9, WAKE_LIFE = 0.45; // a hunting mine's flame: one puff per this many units, how big, and how long it lasts
 const SMOKE_SPACING = 2.2; // a missile's trail: one puff of smoke (and flame) per this many units flown
+const _great = new THREE.Color();
 const MORTAR_SHELL = 2.4; // a siege mortar's shell is drawn this many times a flak shell's size
 const TRACER_SPACING = 2.5; // a flak shell's
 const FLAK = new THREE.Color(1.0, 0.9, 0.4).multiplyScalar(3);
@@ -334,6 +336,7 @@ export function createOrdnanceView(scene, effects, max) {
   };
   const tracer = (p) => effects.flame(p, FLAK, 0.5, 0.22);
   const chargeTracer = (p) => effects.flame(p, CHARGE, 0.7, 0.22); // an Ironclad's broadside's
+  const embers = Object.fromEntries(Object.entries(NAVY).map(([side, hue]) => [side, (p) => effects.flame(p, hue, GREAT.ember, GREAT.burns)])); // a great shell's
   const wakes = Object.fromEntries(Object.entries(MINE_LOOKS).map(([owner, { armed }]) => [owner, (p) => effects.flame(p, armed, WAKE_SIZE, WAKE_LIFE)])); // a hunting mine's thrust
   /** `o`'s trail is laid on from where it last was; for one new to its slot, from where its last step began. */
   function follow(o) {
@@ -385,6 +388,11 @@ export function createOrdnanceView(scene, effects, max) {
     burst(pos, radius) {
       effects.explosion(pos, Math.max(0.8, radius / 14));
       ring(pos, radius, BURST_RING, 0.4);
+    },
+    /** A siege gun's shell comes down between two armies (warshots.js GREAT). */
+    greatBurst(pos, radius) {
+      effects.explosion(pos, 1.6);
+      ring(pos, radius * GREAT.ring, BURST_RING, 0.7);
     },
     /** Your spore pod breaking open into its cloud, out to `radius`: a ring in the spores' mauve (the cloud is cloud.js's). */
     sporeBurst(pos, radius) {
@@ -509,6 +517,12 @@ export function createOrdnanceView(scene, effects, max) {
           tails.setMatrixAt(nm++, m);
           if (o.ribbon) ribbons.follow(o);
           else carry[i] = emitAlong(last[i], o.pos, SMOKE_SPACING, carry[i], o.grown ? grownPuff : puff);
+        } else if (o.great) { // a siege gun's between two armies: one slow light, and its embers all along its arc
+          const hue = NAVY[o.side ?? 'hegemony'];
+          shells.setColorAt(ns, hue);
+          shells.setMatrixAt(ns++, m);
+          effects.flame(o.pos, _great.copy(hue).multiplyScalar(2.2), GREAT.glow, 0.05);
+          carry[i] = emitAlong(last[i], o.pos, GREAT.apart, carry[i], embers[o.side ?? 'hegemony']);
         } else {
           const charge = o.source === TURRET_SOURCE;
           shells.setColorAt(ns, charge ? CHARGE : FLAK);

@@ -11,7 +11,7 @@ export const COLUMNS = STANDS.front + STANDS.beyond + STANDS.posts + STANDS.bank
 /** The s a puff of smoke takes to the top of its column. */
 export const RISE = 38;
 /** Shells in the air or bursting at once, how near you none ever comes down, and how near a vehicle. */
-export const SHELLS = 24, CLEAR = 60, SPARES = 20;
+export const SHELLS = 32, CLEAR = 60, SPARES = 20;
 
 const EASES = 5;                 // s in which the front comes to where the armies are (a tank lost at its head does not throw it back)
 const HEAVY = 3, STAYS = [18, 34]; // heavy places, and how long one lasts before the guns look for another (s)
@@ -47,10 +47,10 @@ export function createWarLine(sim) {
     for (let tries = 0; !hot.length && (tries === 0 || (tries < 12 && !clear(v))); tries++) v = r.range(-WELL_IN, WELL_IN);
     return { u: front + r.range(-28, 28), v, left: r.range(...STAYS) };
   }
-  /** Where a column may stand near (u, v): in a pit, where nobody drives. */
+  /** Where a column may stand near (u, v): in a pit on the front, where nobody drives, that has none yet. */
   function pitBy(u, v) {
-    let best = null, least = Infinity;
-    for (const p of field.pits) { const d = Math.hypot(p.u - u, p.v - v); if (d < least && slots.front.every((c) => c.ends !== Infinity || Math.hypot(c.u - p.u, c.v - p.v) > 8)) [best, least] = [p, d]; }
+    let best = { u: front, v }, least = Infinity;
+    for (const p of field.pits) if (Math.abs(p.u - front) < FAR - 15) { const d = Math.hypot(p.u - u, p.v - v); if (d < least && slots.front.every((c) => c.ends !== Infinity || c.u !== p.u || c.v !== p.v)) [best, least] = [p, d]; }
     return best;
   }
   /** The columns that stand on the front: great ones, each at a heavy place as it begins, and lesser ones. They burn on when the guns have gone elsewhere, till the front leaves them. */

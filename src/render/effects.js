@@ -4,6 +4,7 @@
 // view compiles them all when it is built and nothing compiles mid-fight; nothing is allocated per event; when
 // a pool is full new particles are dropped, never grown.
 import * as THREE from 'three';
+import { NAVY, SHOTS } from './warshots.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ALLY_COLOR } from '../gen/palettes.js';
 
@@ -54,14 +55,11 @@ const SHAPES = {
   needle: [0.5, 0.5, 8],     // the Needle gun's: thin bright darts
   turret: [2, 2, 6],         // the Ironclad's turrets': one fat charge at a time
   acidbolt: [0.9, 0.9, 6],   // a stolen Repeater's: small and quick
-  warround: [1.7, 1.7, 13],  // two armies' light guns (sim/groundwar.js)…
-  warshell: [3.2, 3.2, 17],  // …and their tanks' shells: seen from 150 up
   acidslug: [2.4, 2.4, 6],   // a stolen Cannon's: one fat slug
   arc: [1.5, 1.5, 34],       // the Arc caster's: a short, fat spark, gone in a few frames
   ricochet: [2.4, 2.4, 10],  // the Ricochet gun's: a chunky slug, short and round beside the rail driver's
 };
 const THORN = new THREE.Color(0xc4ff5e).multiplyScalar(2.8); // the Crescent's: its own acid, paler than an enemy's fire
-const WAR_BLUE = new THREE.Color(0x3d9bff).multiplyScalar(3.4), WAR_ORANGE = new THREE.Color(0xff7a1c).multiplyScalar(3.4);
 const QUILL = new THREE.Color(0xb6f258).multiplyScalar(3); // a Devilfish's: the light of its own lamps
 const BARB = new THREE.Color(0xff3a6a).multiplyScalar(3);
 const WHITE = new THREE.Color(1, 1, 1);
@@ -84,7 +82,7 @@ const LOOKS = {
   slug: { player: look(SHAPES.slug, SLUG), enemy: look(SHAPES.slug, SLUG), wing: look(SHAPES.slug, SLUG) },
   turret: { player: look(SHAPES.turret, CHARGE), enemy: look(SHAPES.turret, ENEMY_BOLT), wing: look(SHAPES.turret, WING_BOLT) }, // a mirror plate turns one back
   twinblue: { player: look(SHAPES.turret, WING_BOLT), enemy: look(SHAPES.turret, ENEMY_BOLT), wing: look(SHAPES.turret, WING_BOLT) }, // the two guns' (sim/twoguns.js), each in its navy's light
-  ...Object.fromEntries(['round', 'shell'].flatMap((what) => [['compact', WAR_BLUE], ['hegemony', WAR_ORANGE]].map(([side, hue]) => { const one = look(SHAPES[`war${what}`], hue); return [`${what} ${side}`, { player: one, enemy: one, wing: one }]; }))), // an army's, in its navy's light
+  ...Object.fromEntries(Object.entries(SHOTS).flatMap(([arm, { round, bright }]) => Object.entries(NAVY).map(([side, hue]) => { const one = look(round, hue.clone().multiplyScalar(bright)); return [`${arm} ${side}`, { player: one, enemy: one, wing: one }]; }))), // two armies', by weapon and navy
   twinamber: { player: look(SHAPES.turret, CHARGE), enemy: look(SHAPES.turret, ENEMY_BOLT), wing: look(SHAPES.turret, WING_BOLT) },
   barb: { player: look(SHAPES.barb, BARB), enemy: look(SHAPES.barb, BARB), wing: look(SHAPES.barb, BARB) },
   thorn: { player: look(SHAPES.thorn, THORN), enemy: look(SHAPES.thorn, THORN), wing: look(SHAPES.thorn, THORN) },

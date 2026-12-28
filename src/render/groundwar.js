@@ -7,6 +7,7 @@ import { MAST_LAMP, mast, ruin } from '../gen/shipkit/posts.js';
 import { radialFog } from './fog.js';
 import { plain } from './plainkit.js';
 import { createWarAround } from './wararound.js';
+import { GREAT, SHOTS } from './warshots.js';
 import { createWreckFire } from './wreckfire.js';
 
 const TALL = 1.5;            // a mast is this much larger than its numbers, to be seen from 150 up
@@ -16,6 +17,7 @@ const PAINT = Object.freeze({ patch: 0x77726a, metal: 0x4a4c50, dark: 0x26262a }
 const BLINKS = 3;            // a lamp blinks so many times a second while someone is taking its place
 const RUIN = Object.freeze({ tongues: 4, long: 9, trail: 135, wide: 7, sinks: 40 }); // what burns on a ruin: flames, their length, its smoke's, how far apart they stand, and how long the flames take to burn low (s)
 const HULK = Object.freeze({ most: 10, for: 75, tongues: 2, long: 6, trail: 95 }); // the last so many hulks of the armies' vehicles burn on so long (s), with so many flames
+const LOW = 9;               // a tank's shell throws the ground up where it comes down this near it, on a hull too
 const UP = new THREE.Vector3(0, 1, 0), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
 
 /** The posts of `sim`'s battle in `root`, lit from `sun`, and the war round them under `sky` (see wararound.js): `update(dt, time, quality)`, and `struck`, the shells that came down in it. */
@@ -63,8 +65,12 @@ export function createWarView(sim, root, sun, sky) {
 
   return {
     struck: around.struck,
-    /** A siege gun's shell that has come down throws the ground up too. */
-    handle(ev) { if (ev.type === 'burst' && ev.kind === 'shell' && ev.by !== sim.player.id && !sim.wing.some((w) => w.id === ev.by)) around.shell(ev.pos.x, ev.pos.z, 0.9); },
+    /** What the armies' own fire does to the ground: dust blown up before a tank's gun, and earth thrown where its shell or a siege gun's comes down. */
+    handle(ev) {
+      if (ev.type === 'shot' && ev.arm) around.kick(ev.pos, ev.dir, SHOTS[ev.arm].kick);
+      else if (ev.type === 'shellLands') { if (ev.pos.y - ground(ev.pos.x, ev.pos.z) < LOW) around.shell(ev.pos.x, ev.pos.z, SHOTS.cannon.earth); }
+      else if (ev.type === 'burst' && ev.kind === 'shell' && ev.by !== sim.player.id && !sim.wing.some((w) => w.id === ev.by)) around.shell(ev.pos.x, ev.pos.z, GREAT.earth);
+    },
     update(dt, time, quality) {
       around.update(dt);
       for (let i = stood.length - 1; i >= 0; i--) if (!stood[i][0][stood[i][1]].alive) wreck(stood.splice(i, 1)[0]);

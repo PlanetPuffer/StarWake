@@ -84,7 +84,7 @@ test('they fire in exchanges, two or three places at once and each at whoever is
   let quiet = 0, busy = 0, steps = 0, great = 0, shots = 0;
   fly(sim, 120, (events) => {
     for (const { a, v } of all(sim.groundFight)) tanks.set(v.ship.id, { a, v });
-    for (const ev of events) if (ev.type === 'shot' && tanks.has(ev.id) && !(ev.arm === 'light' && !tanks.get(ev.id).v.near?.grounded)) { // (but for a light gun on you)
+    for (const ev of events) if (ev.type === 'shot' && tanks.has(ev.id) && ev.arm !== 'tracer') { // (that is at you)
       const { a, v } = tanks.get(ev.id), way = at.u(ev.pos.x + ev.dir.x, ev.pos.z + ev.dir.z) - at.u(ev.pos.x, ev.pos.z);
       shots++;
       assert.ok(v.war.squad.exchange, 'who fires is in an exchange');

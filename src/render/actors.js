@@ -53,6 +53,7 @@ import { HUSK_OVER } from '../sim/wake.js';
 import { RIPPLE_RADII, slideOffset } from './arrival.js';
 import { STRUCTURES } from '../gen/sites.js';
 import { createEffects, muzzleColor } from './effects.js';
+import { flashes } from './warshots.js';
 import { bankLevels } from './organview.js';
 import { createThrusters, easeLevels, jetLevels, shipMotion } from './thrusters.js';
 import { createDamageLook } from './damagelook.js';
@@ -768,6 +769,7 @@ export function* buildActors(sim, root, shade = null) {
       case 'twinBlast': twoGuns.blast(ev.pos, ev.radius, quality); break;
       case 'shot': {
         if (ev.twin !== undefined) { twoGuns.shot(ev.twin, ev.pos, quality); break; }
+        if (ev.arm) { flashes(effects, ev); break; } // between two armies: by its weapon
         const entry = ev.drone ? null : ships.get(ev.id);
         if (ev.weapon === 'beamcarbine' && ev.owner === 'player') { // no flash a tick: the beam has its own glow at the nose
           const gun = sim.player.primary.shot;
@@ -902,9 +904,9 @@ export function* buildActors(sim, root, shade = null) {
           ordnance.markedBurst(ev.pos, ev.radius, true);
           effects.smoke(ev.pos, WALL_SMOKE);
         } else if (ev.kind === 'flak' && MARKED_FLAK.has(ships.get(ev.by)?.ship.role)) ordnance.markedBurst(ev.pos, ev.radius);
-        else if (sim.groundFight?.places && (ev.kind === 'shell' || ev.kind === 'flak') && ev.by !== sim.player.id && !sim.wing.some((w) => w.id === ev.by)) { // between two armies, where they burst by the dozen: a siege gun's throws the ground up (wararound.js), a flak tank's leaves a dark puff
-          if (ev.kind === 'shell') effects.explosion(ev.pos, 1);
-          else { effects.sparks(ev.pos, false); for (let k = 0; k < 4; k++) effects.soot(ev.pos, 5, 1.6); }
+        else if (sim.groundFight?.places && (ev.kind === 'shell' || ev.kind === 'flak') && ev.by !== sim.player.id && !sim.wing.some((w) => w.id === ev.by)) { // between two armies: a siege gun's is the great moment (the ground goes up with it: wararound.js), a flak tank's leaves a dark puff
+          if (ev.kind === 'shell') ordnance.greatBurst(ev.pos, ev.radius);
+          else { effects.sparks(ev.pos, false); for (let k = 0; k < 3; k++) effects.soot(ev.pos, 3.6, 1.4); }
         }
         else ordnance.burst(ev.pos, ev.radius);
         break;
