@@ -352,7 +352,7 @@ export function* buildView(sim, gfx, base = null) {
     hazards?.update(dt, time, camera, gfx.quality);
     smoke?.update(dt, time, camera, gfx.quality);
     itsLights?.update(dt);
-    itsRoad?.update(dt, poseOf(sim.player).position, poseOf(sim.starwake.foe).position, gfx.renderer.domElement.height);
+    itsRoad?.update(dt, poseOf(sim.player).position, poseOf(sim.starwake.foe).position, gfx.renderer.domElement.height, sim.starwake.road.twin?.alive ? poseOf(sim.starwake.road.twin) : null);
     drawWake(alpha);
     burners?.update(time);
     walker?.sync(dt, time, gfx.quality, camera.position);

@@ -730,6 +730,9 @@ The last half of its hull, still only by Tab+PgDn. The first half is as it was. 
 - *Stay warm:* the cold closes in 4 s to 120 round it, stands 7 s, and takes 4% of your hull a second. The Starwake holds still for it, nearly, and faces you.
 - *The chases* keep the table's distances and gains, but are on you in 4.2, 3.4 and 2.7 s at the most, or a slow ship would wait. It takes aim 1.2 s before you, once.
 - *Your violet self* is a veteran's hand. It pays nothing and is no kill, since it can come again. The Starwake's wake burns it as it burns you, and shakes the missiles you send at it.
+- *How your violet self looks* (`src/render/starwakeviolet.js`): the hull of the ship you fly, in its violet paint and lit of itself, a halo no wider than it, and your way violet behind it: two draws. It gathers patch by patch as streaks of light run in. Real, it keeps the halo and a short violet trail, so that it reads as a ship 150 off. It breaks up in its own light, no wider than three ships, with no white flash and no smoke.
+- *From your seat* it is a violet arrow at the screen's edge, which blinks once it has taken aim, a violet mark on the radar however far off, and its light on your own ship's edges as it closes. You hear it leave you, and again as it takes aim.
+- *The constellation's stars* are the brightest things in the sky as they are laid, and thin as they pass your eye.
 - *At the last 4% of its hull* what is in the air is flown to its end before the last pass, which is up to 12 s (the cold); a chase under way is the last, and no violet ship comes of it. Its hull holds meanwhile.
 - *Its own smoke* is two fifths of a ship's: below half its hull it hid the ship.
 

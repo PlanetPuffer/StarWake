@@ -94,7 +94,7 @@ const Z = new THREE.Vector3(0, 0, 1);
 
 /**
  * The lit jets of every ship under `parent`, in one instanced mesh of at most `max`: one draw, no pass of its own,
- * nothing allocated a frame. Each frame `begin()`, then `add(pose, thrusters, levels, seed, time)` for each ship (its
+ * nothing allocated a frame. Each frame `begin()`, then `add(pose, thrusters, levels, seed, time, color)` for each ship (its
  * drawn pose, its plan's jets and their levels; `seed` puts its shimmer out of step with the others'; once the mesh is
  * full the rest are dropped), then `end()`.
  */
@@ -111,7 +111,7 @@ export function createThrusters(parent, max = MAX_JETS) {
   return {
     mesh,
     begin() { n = 0; },
-    add(pose, thrusters, levels, seed, time) {
+    add(pose, thrusters, levels, seed, time, color = COLOR) {
       _ship.compose(pose.position, pose.quaternion, ONE);
       for (let k = 0; k < thrusters.length; k++) {
         const level = levels[k];
@@ -122,7 +122,7 @@ export function createThrusters(parent, max = MAX_JETS) {
         _q.setFromUnitVectors(Z, _d.set(dir[0], dir[1], dir[2]));
         _jet.compose(_p.set(at[0], at[1], at[2]), _q, _s.set(wide, wide, size * FLAME * level * shimmer));
         mesh.setMatrixAt(n, _jet.premultiply(_ship));
-        mesh.setColorAt(n, _c.copy(COLOR).multiplyScalar(0.4 + 0.6 * level));
+        mesh.setColorAt(n, _c.copy(color).multiplyScalar(0.4 + 0.6 * level));
         n++;
       }
     },

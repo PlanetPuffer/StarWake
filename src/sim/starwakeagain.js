@@ -31,6 +31,10 @@ export function createAgain() {
   const s = {
     mode: 'none', t: 0, chase: 0, on: 0, gap: 0, struck: false, over: false, position: new Vector3(), quaternion: new Quaternion(), velocity: new Vector3(), way, last: -1, count: 0, KEPT, EVERY,
     get busy() { return s.mode !== 'none'; },
+    /** How near it has come behind you, 0 to 1, for what you see of it; it is less again as soon as it has flown by. */
+    get near() { return s.mode === 'hunts' ? 1 - s.gap / AGAIN.behind[s.chase] : s.mode === 'commits' ? Math.min(1, Math.max(0, 1 - (s.t - AGAIN.commits) / 0.4)) : 0; },
+    /** Whether it is out on your way after you. */
+    get hunting() { return s.mode === 'leaves' || s.mode === 'hunts' || s.mode === 'commits'; },
     begin() { Object.assign(s, { mode: 'leaves', t: 0, chase: 0, struck: false, over: false }); },
     end() { s.mode = 'none'; s.on = 0; },
     /** Where your way was `back` units behind you, into `out`; past what is kept, straight on behind it. */
