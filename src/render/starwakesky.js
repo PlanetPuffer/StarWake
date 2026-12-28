@@ -43,7 +43,7 @@ float lobe(float x) { return pow(max(0.00001, abs(sin(x))), 0.62); }
 float high(vec3 d) {
   vec2 q = roundIt(d);
   float a = lobe(q.x * 6.8), across = lobe(q.y * 9.0 + 1.6 * snoise(d * 1.8 + 3.0) + q.x * 2.0);
-  return a * 1.01 + 0.33 * across * smoothstep(0.25, 0.8, q.x) * a + 0.10 * snoise(vec3(q.x * 26.0, q.y * 3.0, 2.0)) * a + 0.022 * fbm(d * 24.0, 2);
+  return a * 1.01 + 0.33 * across * smoothstep(0.25, 0.8, q.x) * a + 0.10 * snoise(vec3(q.x * 26.0, 2.6 * cos(q.y), 2.6 * sin(q.y))) * a + 0.022 * fbm(d * 24.0, 2);
 }
 void main() {
   vec3 d = normalize(wayOf(gl_FragCoord.xy / uSide * 2.0 - 1.0));
@@ -80,6 +80,7 @@ const wallMaterial = (uniforms) => new THREE.ShaderMaterial({
   fragmentShader: /* glsl */ `
 uniform float uShown, uAir, uGreat, uMist, uEaten, uTime;
 uniform vec3 uToward;
+uniform sampler2D uSkin;
 varying vec3 vD;
 const vec3 E = ${vec(E)};
 ${TORN}
@@ -93,6 +94,8 @@ void main() {
     vec4 b = textureCube(uFolds, d);
     vec2 slope = b.xy * 2.0 - 1.0;
     slope = slope / (1.0 - min(abs(slope), 0.96)) * (0.94 + 0.12 * uAir); // it breathes: its folds stand higher
+    float flat_ = smoothstep(0.55, 0.75, abs(d.z)); // its skin, finer than the map: laid on from before, and from aside
+    slope += (mix(texture2D(uSkin, d.zy * 6.0).xy, texture2D(uSkin, d.xy * 6.0).xy, flat_) - 0.5) * 0.34 * smoothstep(0.25, 0.7, b.z / 0.7);
     vec3 t1 = normalize(cross(d, vec3(0.03, 1.0, 0.02))), t2 = cross(d, t1), n = normalize(-d - t1 * slope.x - t2 * slope.y);
     float deep = smoothstep(0.15, 1.05, b.z / 0.7), off = acos(clamp(dot(d, E), -1.0, 1.0));
     float key = max(0.0, dot(n, normalize(vec3(-0.45, 0.8, 0.5)))), from = max(0.0, dot(n, normalize(E * 0.9 - d * 0.35))), rim = 1.0 - max(0.0, dot(n, -d));
@@ -270,11 +273,33 @@ export function lookOf(c, out) {
   return out;
 }
 
+/** Skin that repeats: how steep it is, both ways, in fine wrinkles, once for all. */
+let skin = null;
+function skinNow() {
+  if (skin) return skin;
+  const N = 256, rng = createRng(91).fork('skin'), h = new Float32Array(N * N), data = new Uint8Array(N * N * 4);
+  for (const [cells, tall] of [[16, 0.5], [32, 0.32], [64, 0.2]]) {
+    const at = Float32Array.from({ length: cells * cells }, () => rng.next()), step = N / cells;
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const i = Math.floor(x / step), j = Math.floor(y / step), u = smooth(x / step - i), v = smooth(y / step - j), of = (a, b) => at[((b % cells) * cells) + (a % cells)];
+      h[y * N + x] += tall * Math.abs(2 * ((of(i, j) * (1 - u) + of(i + 1, j) * u) * (1 - v) + (of(i, j + 1) * (1 - u) + of(i + 1, j + 1) * u) * v) - 1);
+    }
+  }
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const k = 4 * (y * N + x), slope = (a, b) => 127.5 * (1 + Math.max(-1, Math.min(1, 6 * (a - b))));
+    data[k] = slope(h[y * N + ((x + 1) % N)], h[y * N + ((x + N - 1) % N)]);
+    data[k + 1] = slope(h[((y + 1) % N) * N + x], h[((y + N - 1) % N) * N + x]);
+  }
+  skin = new THREE.DataTexture(data, N, N);
+  Object.assign(skin, { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, magFilter: THREE.LinearFilter, minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, needsUpdate: true });
+  return skin;
+}
+
 /** Drawn in `group` for `c`: `bakes` its map's tiles, each `(renderer)` once before it is seen; `update(dt, camera, high)` each frame, `high` the picture's height in pixels; `covers` whether nothing of the true sky is seen; `dispose()`. */
 export function createStarwakeSky(c, group) {
   const map = new THREE.WebGLCubeRenderTarget(FACE, { depthBuffer: false }), strips = [new THREE.Vector4(1, 0, 0, 0), new THREE.Vector4(1, 0, 0, 0)], opens = new THREE.Vector2(), look = {};
   const shared = { uFolds: { value: map.texture }, uStrip: { value: strips }, uOpen: { value: opens }, uAir: { value: 0 }, uShown: { value: 0 } };
-  const w = { ...shared, uGreat: { value: 0 }, uMist: { value: 0 }, uEaten: { value: 0 }, uTime: { value: 0 }, uToward: { value: new THREE.Vector3() } };
+  const w = { ...shared, uGreat: { value: 0 }, uMist: { value: 0 }, uEaten: { value: 0 }, uTime: { value: 0 }, uSkin: { value: skinNow() }, uToward: { value: new THREE.Vector3() } };
   const e = { ...shared, uFleshy: { value: 0 }, uV: { value: 0 }, uCalled: { value: -1 }, uPixel: { value: 1e-3 }, uBeam: { value: 0 }, uEaten: { value: 0 }, uK: { value: 1 }, uYou: { value: new THREE.Vector2() } };
   const sphere = new THREE.SphereGeometry(FAR, 64, 32), wall = new THREE.Mesh(sphere, wallMaterial(w));
   const list = eyesNow(), quad = new THREE.InstancedBufferGeometry();
