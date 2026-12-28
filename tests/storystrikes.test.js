@@ -2,9 +2,9 @@
 // planned, whom they go for, and what each sector does of its own as they land. How hard they are: tests/storyhard.test.js.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
-import { DOCK_TIME, STALLS, STRIKES as BEACON, planBeacon } from '../src/sim/beacon.js';
+import { DOCK_TIME, LIGHT_TIME, STALLS, STRIKES as BEACON, planBeacon } from '../src/sim/beacon.js';
 import { DEFEND_TIME } from '../src/sim/defend.js';
 import { forwardOf } from '../src/sim/flight.js';
 import { planStrikes } from '../src/sim/standoff.js';
@@ -79,6 +79,25 @@ test('one that hunts only for so long goes for what you guard after it, and leav
   assert.deepEqual(on(), [false, true, true, true]);
 });
 
+test('a pack at your back is on you at once, whoever hunted you before it', () => {
+  const you = {}, mark = {}, came = Array.from({ length: HUNT_MOST + 2 }, () => ({ alive: true })), hunt = createHunt(you);
+  hunt.sent({ hunt: HUNT_MOST }, came.slice(0, HUNT_MOST), () => mark);
+  hunt.sent({ hunt: 2, behind: true }, came.slice(HUNT_MOST), () => mark);
+  hunt.step();
+  assert.deepEqual(came.map((e) => e.raids === you), [true, false, false, true, true]);
+});
+
+test('one that hunts only for so long, turned by a rider and freed again, goes for what you guard', () => {
+  const you = {}, mark = {}, reaver = { alive: true }, hunt = createHunt(you);
+  hunt.sent({ hunt: 1, huntsFor: 5 }, [reaver], () => mark);
+  hunt.step(1);
+  reaver.friendly = true;
+  hunt.step(1);
+  reaver.friendly = false;
+  hunt.step(1);
+  assert.equal(reaver.raids, mark);
+});
+
 test('one you hit turns on you, and no hit of yours holds it there', () => {
   const rogue = {};
   provoke(rogue, 10);
@@ -99,32 +118,69 @@ test('its hunters come for you and the rest for the tender, however near you are
   assert.ok(hunters.filter((e) => e.alive).every((e) => e.ai.quarry !== sim.player));
 });
 
-for (const { chapter, number, strikes } of [{ chapter: 1, number: 3, strikes: BEACON }, { chapter: 2, number: 4, strikes: WOUND }]) {
-  test(`chapter ${chapter}: a pack comes in at your back, a way off, and hunts you, and the comms say so once`, () => {
-    const sim = sectorOf({ chapter, number, seed: 4 }), packs = strikes.flatMap((a) => a.groups).filter((g) => g.behind), nose = new Vector3(), off = new Vector3(), told = [], roles = new Set(packs.map((g) => g.role));
-    sim.invincible = true;
-    let came = [];
-    for (let t = 0; t < 125; t += DT) {
-      calm(sim);
-      sim.step(DT, controls(sim));
-      const heard = typed(sim.drainEvents(), 'huntersBehind');
-      told.push(...heard);
-      if (heard.length === 0 || came.length > 0) continue;
-      came = sim.enemies.filter((e) => e.alive && e.attacker);
-      const { position, quaternion } = sim.player.flight;
-      forwardOf(quaternion, nose);
-      for (const e of came) {
-        off.copy(e.flight.position).sub(position);
-        assert.ok(roles.has(e.role) && off.length() > 0.8 * BEHIND_YOU && off.normalize().dot(nose) < -0.7, `${e.role}: ${off.dot(nose)}`);
-      }
-      step(sim, DT);
-      for (const e of came) assert.equal(e.raids, sim.player);
+/** `sim` flown by `fly` till its next pack at your back has all come in: each of it as it came, `{ e, from (the way from you, against your nose as the first came), far, on (whether it came for you) }`, and how often it was said. */
+function packIn(sim, count, fly = () => {}) {
+  const nose = new Vector3(), pack = [], seen = new Set();
+  let told = 0;
+  for (let t = 0; t < 125 && !(pack.length === count && pack.every((p) => p.on !== undefined)); t += DT) {
+    fly(sim, pack);
+    for (const e of sim.enemies) seen.add(e.id);
+    sim.step(DT, controls(sim));
+    const { position, quaternion } = sim.player.flight;
+    told += typed(sim.drainEvents(), 'huntersBehind').length;
+    if (told > 0) for (const e of sim.enemies) if (!seen.has(e.id) && e.attacker && e.role === 'rammer') {
+      if (pack.length === 0) forwardOf(quaternion, nose);
+      const off = e.flight.position.clone().sub(position), far = off.length();
+      pack.push({ e, from: off.normalize().dot(nose), far });
     }
-    assert.ok(came.length > 0);
-    assert.ok(told.length <= packs.length, `said ${told.length} times`);
-    assert.match(JSON.stringify(messageFor(told[0], sim).news), /BEHIND YOU/);
+    for (const p of pack) if ((p.steps = (p.steps ?? 0) + 1) === 3) p.on = p.e.raids === sim.player;
+  }
+  return { pack, told };
+}
+for (const { chapter, number, strikes } of [{ chapter: 1, number: 3, strikes: BEACON }, { chapter: 2, number: 4, strikes: WOUND }]) {
+  const at = strikes.findIndex((a) => a.groups.some((g) => g.behind)), { count } = strikes[at].groups.find((g) => g.behind);
+  /** The sector from the strike before that pack's on, with you out by what you guard, its health kept whole. */
+  const near = () => {
+    const sim = sectorOf({ chapter, number, seed: 4 });
+    sim.invincible = true;
+    const keep = () => { const { dmg } = sim.station ?? sim.freighters[0]; Object.assign(dmg, { hull: dmg.hullMax, shield: dmg.shieldMax }); };
+    for (let t = 0; t < 125 && sim.waveIndex <= at; t += DT) { keep(); calm(sim); step(sim, DT); }
+    sim.player.flight.position.copy((sim.station ?? sim.freighters[0]).flight.position).add(new Vector3(0, 120, 0));
+    return sim;
+  };
+  test(`chapter ${chapter}: a pack comes in at your back, a way off, all of it for you, and the comms say so once`, () => {
+    const sim = near(), { pack, told } = packIn(sim, count);
+    assert.equal(pack.length, count);
+    for (const { from, far, on } of pack) assert.ok(from < -0.2 && far > 0.8 * BEHIND_YOU && on, `${from.toFixed(2)}, ${far.toFixed(0)}, ${on}`);
+    assert.equal(told, 1);
+    assert.match(JSON.stringify(messageFor({ type: 'huntersBehind' }, sim).news), /BEHIND YOU/);
+  });
+  test(`chapter ${chapter}: turn on them as they come, and the rest of the pack comes from there too`, () => {
+    const turned = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI);
+    let done = false;
+    const { pack } = packIn(near(), count, (sim, came) => { if (came.length > 0 && !done) { sim.player.flight.quaternion.premultiply(turned); done = true; } });
+    assert.equal(pack.length, count);
+    assert.ok(pack.every(({ from }) => from < -0.2), pack.map(({ from }) => from.toFixed(2)).join());
   });
 }
+
+test('your back to the edge of the sector, a pack still comes in behind you', () => {
+  const sim = sectorOf({ chapter: 2, number: 4, seed: 4 }), edge = new Vector3(0, 0, -(sim.plan.arena - 400));
+  sim.invincible = true;
+  const hold = () => { calm(sim); sim.player.flight.position.copy(edge); sim.player.flight.velocity.set(0, 0, 0); sim.player.flight.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), new Vector3(0, 0, 1)); };
+  const { pack, told } = packIn(sim, 1, hold);
+  assert.equal(told, 1);
+  assert.ok(pack[0].from < -0.2, `${pack[0].from}`);
+});
+
+test('the last strike on the beacon comes on time, though fire holds the reactor', () => {
+  const sim = sectorOf({ chapter: 1, number: 3, seed: 4 }), m = sim.mission, last = BEACON.at(-1).at;
+  sim.invincible = true;
+  for (let t = 0; t < 200 && m.docked < DOCK_TIME; t += DT) step(sim, DT, calm);
+  step(sim, (last - 1) * LIGHT_TIME + 0.5, () => { calm(sim); sim.freighters[0].dmg.hull -= 0.01; });
+  assert.ok(m.lit < 1, `${m.lit}`);
+  assert.equal(sim.waveIndex, BEACON.length);
+});
 
 test('the Reaver comes for you as it jumps in, the comms say so, and then it goes for the hull', () => {
   const sim = sectorOf({ chapter: 2, number: 4, seed: 4 }), group = WOUND[2].groups[0];
