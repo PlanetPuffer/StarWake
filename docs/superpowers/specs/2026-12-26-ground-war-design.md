@@ -1064,12 +1064,17 @@ Before is seeds 1 to 6, now 1 to 200. In 3 of the 200 someone stood for a moment
   0.2 s apart over 60 of ground, then nothing for 10.6 s. At a ship only if it has hit the rack and is within 350: three lanes. From sector 6 it is a squad's
   third in turn (`thirdsAt`), in the two armies.
 - **In the quiet of 3b**: it stands some 65 behind its tanks, fires at the ground only while its squad is in an exchange, and one rack an army at a time (`begins`, in `warexchange.js`,
-  the rule the great shells have). @@FORM@@
-- **Its look** is a row of `warshots.js` (`RIPPLE`): small rockets with a thin trail, each a short flash and a little earth, no ring. Those that come at you are as large and trail as much as any missile.
+  the rule the great shells have). By `warform --sector 8`, eight seeds of 200 seconds: 3.3 salvos a minute an army,
+  never two racks of one at once, 7.8 rounds in the air in the mean (6.1 without racks), as many moments with nothing in the air as before (6%), 10.4 and 6.6 vehicles lost (8.6 and 6.0).
+- **Its look** is a row of `warshots.js` (`RIPPLE`): small rockets with a thin trail, each a short flash, no ring, and a little earth by one in three (there is room for only so many at once, and a great shell's is not to be cut short). Those that come at you are as large and trail as much as any missile.
 - **A gun of yours was not known to what it hit** (`ai.hitBy` was -1 for the player's own shots), so no rack would ever have answered you: put right in `world.js`. It changes nothing at Cairn, where the vehicles turn on guns alone.
 - **Wrecks**: the new hull and both racks burn out as their own hulks, and lie so.
-- **From 150 up, without names** (`npm run film -- vehicle-kinds <out>`), @@BLIND@@
-- **At Cairn** @@CAIRN@@
+- **From 150 up, without names** (`npm run film -- vehicle-kinds <out>`), read by somebody who had not seen them: whose, 8 of 8. The two racks are a slab with no gun, alike in both navies
+  and like nothing else, but not known for rockets till they fire ("a crate, a shield or a closed launcher"). The quick guns and the tanks were told. The Hegemony's siege gun lying flat, which is as it was, was taken for a rack of rockets: its muzzle wants to be seen from above, in a PR of its own.
+- **At Cairn** a weak pilot with the usual base, 48 fights at sector 8 and 48 at 12: with the new hull he loses 4.6 things a fight won, where 4.8 is allowed (one more than skipping it), so the hull is hit within 9.2.
+  With the rack in the landings from sector 6 he loses 5.0. So it stays on the strip: row 7's other half waits for something that makes room for it there.
+- **What a rack does about you.** It remembers a hit of yours till it has loaded and 8 seconds more. Its slab lies at 46 degrees at the most, or it would cut into its own ring: from steeper above it cannot come round to you, and it fires at the ground as if you were not there. *(Ruling: that is one of the ways to beat it.)*
+- **The frame** (`gpuframe`, High and Low, main and this one in turn on one machine): from 150 up 8.2 and 2.9 ms (8.1 and 2.9 before), from 60 7.9 and 2.7 (8.0 and 2.8), at 22 7.8 and 2.6 (8.1 and 2.7).
 
 ### PR 16, attacks on Cairn in waves and in three sizes (ground-waves)
 
