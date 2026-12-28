@@ -236,6 +236,7 @@ export const EVENT_TYPES = [
   'playerHit', 'shieldDown', 'arc', 'ricochet', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
   'cruiserIn', 'lampTurns', 'crescentIn', 'thornsLit', 'thornsThrown', 'lineThrown', 'lineHeld', 'lineLost', 'cradleShut', 'raiderOut', 'raiderClear',
+  'starwakeNext', 'starwakeBare', 'starwakeArm', 'starwakeBoost', 'starwakeSpent', 'starwakeWinds', 'starwakeCloak', 'starwakeSears', 'starwakeStops',
   'broodStirs', 'broodOut', 'crescentTurns', 'crescentWinds', 'crescentCharges', 'crescentSpent',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown',
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'trailMend', 'trailShake', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
@@ -9442,7 +9443,7 @@ export function createSim({
       const puff = sim.spores.touching(e.flight.position, e.radius, (p) => (p.theirs || domeStop(p.pos, e.flight.position) ? 0 : p.damage));
       if (puff) hits.push({ ship: e, amount: puff.damage * dt, at: null, from: null });
     }
-    if (starFight && player.alive) { // its spores eat at you
+    if (starFight && player.alive && !sim.mission.done) { // its spores eat at you
       const puff = sim.spores.touching(player.flight.position, shotRadius(player), (p) => (p.theirs ? p.damage : 0));
       if (puff) drain(player, puff.damage * dt, starFight.foe.id);
     }
@@ -11263,6 +11264,10 @@ export function createSim({
       emit, rng: createRng(seed).fork('the last duel'), answers: sector.starwakeAnswers, plan,
       burn: (share) => drain(player, share * tuning.playerHull, foe.id),
       hunted: () => missileOn(foe, near),
+      spend() {
+        sim.projectiles.forEachActive((b) => { if (b.owner === 'enemy') sim.projectiles.kill(b); });
+        sim.ordnance.forEachActive((o) => { if (o.owner === 'enemy') sim.ordnance.kill(o); });
+      },
       flares: () => throwFlares(foe, flares, FLARE_COUNT) > 0,
       leap: (to) => leap(foe, to),
       clear: (from, to) => landsClear(from, to, foe.radius),
@@ -11690,7 +11695,7 @@ export function createSim({
     const stormedNow = stormy(player.flight.position); // where the player is now, as the aim and the swarm ask
     for (let i = 0; i < list.length; i++) {
       const s = list[i];
-      const held = player.alive && i === player.selected && controls.secondary === true;
+      const held = player.alive && i === player.selected && controls.secondary === true && !starFight?.silenced;
       for (let k = s.painted.length - 1; k >= 0; k--) { // a storm wipes a paint, as it drops a lock (aimAtTarget)
         if (stormedNow || stormy(s.painted[k].flight.position)) s.painted.splice(k, 1);
       }
@@ -12333,7 +12338,7 @@ export function createSim({
    */
   function breachTarget(t, factor, time, at) {
     if (factor <= 0 || !t.alive || t.hp === Infinity) return;
-    const structure = t.spheres !== undefined, big = structure ? structureBig(t.kind) : isBig(t.role);
+    const structure = t.spheres !== undefined, big = structure ? structureBig(t.kind) : t === player || isBig(t.role); // (on you, the Starwake's: for its time)
     if (applyBreach(t.breach, factor, time, big)) emit({ type: 'breach', targetId: structure ? null : t.id, pos: at, big });
   }
 
@@ -12378,7 +12383,7 @@ export function createSim({
     sim.ordnance.kill(o);
     const at = _v.clone(), factor = o.breachFactor, time = o.breachTime, chain = o.chain, keeper = keeperIn(e); // its own hit lands first, unboosted by its breach
     const stopped = e.role === 'warden' && ploughStops(e, o.vel); // a plough takes the breach and the stripping too
-    if ((chain && !stopped) || (e === player && factor > 0)) stripShield(bodyOf(e)); // (the Starwake's, on you)
+    if ((chain && !stopped) || (starFight && e === player && factor > 0)) stripShield(bodyOf(e)); // (the Starwake's, on you)
     hurt(e, o.damage, at, _w.copy(o.prev).sub(e.flight.position).normalize(), credit(o.owner), o.damageKind, o.source, 1, false, o.vel);
     if (o.owner !== 'player' && (!o.side || hostile(o.side, player.side))) pack.blast(at, DRONE.splash); // its own blast, small
     if (stopped) return true;

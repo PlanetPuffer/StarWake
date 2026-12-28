@@ -115,6 +115,7 @@ const CRUISERS = "the cruisers' sounds are build 3 of their design";
 
 /** Event type to why it makes no sound. */
 export const QUIET = Object.freeze({
+  starwakeNext: 'its model is made ahead, nothing seen', starwakeBare: 'half a second before its guns snap on, which is heard', starwakeSears: 'sparks, and your shield and hull say it',
   airfieldLaunch: 'the fighter rolls out at a walk; its run down the strip is heard (airfieldRun)',
   despawn: BOOKKEEPING, asteroidSpawn: BOOKKEEPING, boundary: SHOWN,
   waveStart: 'its ships are heard as they come (arrivals.js)', warp: 'your jump is heard part by part, as it is seen (arrivals.js createJumpEar)',

@@ -157,7 +157,13 @@ test('its wake burns whoever crosses it, and a homing missile of either side los
   sim.step(DT, controls(sim));
   events.push(...sim.drainEvents());
   assert.ok(events.some((e) => e.type === 'starwakeSears') && p.dmg.hull + p.dmg.shield < was);
-  assert.ok(events.filter((e) => e.type === 'trailShake').length >= 1);
+  for (const [owner, target] of [['player', foe], ['enemy', p]]) { // each side's alone, so that neither stands for the other
+    const s = starwakeSim(); flown(s, 5);
+    const at = new Vector3().fromArray(s.starwake.trail.at, ((s.starwake.trail.last + 122 - 10) % 122) * 6), mark = target === foe ? s.starwake.foe : s.player;
+    s.ordnance.spawn({ kind: 'missile', pos: at, vel: new Vector3(0, 0, -1), damage: 0, life: 6, turnRate: 0, speed: 1, target: mark, targetId: mark.id, owner, side: owner === 'player' ? null : 'rogue', radius: 1, source: -1 });
+    s.step(DT, controls(s));
+    assert.ok(s.drainEvents().some((e) => e.type === 'trailShake'), owner);
+  }
 });
 
 test('its hull gone, it is not killed: it stops, fires no more, and a gate opens', () => {
@@ -169,6 +175,80 @@ test('its hull gone, it is not killed: it stops, fires no more, and a gate opens
   assert.ok(sim.mission.won && sim.starwake.foe.alive && sim.gate);
   const { t } = events.find((e) => e.type === 'starwakeStops');
   assert.ok(!events.some((e) => e.type === 'shot' && e.owner === 'enemy' && e.t > t));
+});
+
+test('won, nothing of it can still kill you: its wake does not burn and its shots are gone', () => {
+  const sim = starwakeSim(); flown(sim, 6);
+  sim.starwake.foe.dmg.hull = 0.01;
+  sim.starwake.answers.gap = 9;
+  const { position, velocity } = sim.starwake.foe.flight;
+  for (let i = 0; i < 40 && !sim.mission.done; i++) {
+    sim.projectiles.spawn({ pos: position.clone().add(new Vector3(0, 8, 0)), vel: velocity.clone().add(new Vector3(0, -300, 0)), damage: 13, owner: 'player', life: 1, radius: 0.5, source: sim.player.id });
+    flown(sim, 0.1);
+  }
+  assert.ok(sim.mission.won);
+  let left = 0;
+  sim.projectiles.forEachActive((b) => { left += b.owner === 'enemy'; });
+  sim.ordnance.forEachActive((o) => { left += o.owner === 'enemy'; });
+  assert.equal(left, 0);
+  const { trail } = sim.starwake, p = sim.player;
+  p.flight.position.fromArray(trail.at, ((trail.last + 122 - 10) % 122) * 6);
+  p.dmg.shield = 0;
+  const was = p.dmg.hull;
+  sim.step(DT, controls(sim));
+  assert.ok(p.dmg.hull >= was);
+});
+
+test('stunned or cloaked it fires nothing, a rail already lit included', () => {
+  for (const how of ['stun', 'cloak']) for (let seed = 1; seed <= 6; seed++) {
+    const sim = safe({ seed }); flown(sim, 5 + seed * 4);
+    const { foe, answers, struck } = sim.starwake;
+    if (how === 'stun') foe.stun = 3;
+    else {
+      foe.dmg.hull = 0.5 * foe.dmg.hullMax;
+      for (const id of Object.keys(answers.waits)) answers.waits[id] = id === 'cloak' ? 0 : 20;
+      answers.gap = 0;
+      foe.kit.glint = 0.4;
+      struck(0.06 * foe.dmg.hullMax);
+    }
+    sim.step(DT, controls(sim));
+    if (how === 'cloak') assert.ok(foe.hidden, `seed ${seed}`);
+    const at = foe.id, events = [...sim.drainEvents(), ...flown(sim, 2)].filter((e) => ['shot', 'empPulse', 'lance', 'missileLaunch'].includes(e.type) && (e.shooterId ?? e.id ?? e.source) === at);
+    assert.deepEqual(events.map((e) => e.type), [], `${how}, seed ${seed}`);
+  }
+});
+
+test('its aim is its own again after a rail', () => {
+  const sim = safe(); flown(sim, 5);
+  const { foe } = sim.starwake;
+  foe.kit.laid = new Vector3(1e5, 0, 0); // as the world leaves it once a rail has lit
+  foe.kit.glint = 0;
+  flown(sim, 0.5);
+  assert.ok(foe.kit.laid.distanceTo(sim.player.flight.position) < 400);
+});
+
+test('its penetration missile opens you for its time, not for good', () => {
+  const sim = safe();
+  let longest = 0, held = 0;
+  for (let i = 0; i < 150 * 60; i++) {
+    sim.step(DT, controls(sim));
+    sim.drainEvents();
+    held = sim.player.breach.left > 0 ? held + DT : 0;
+    assert.ok(Number.isFinite(sim.player.breach.left));
+    longest = Math.max(longest, held);
+  }
+  assert.ok(longest > 0 && longest < 8, `${longest} s`);
+});
+
+test('unseen, you are looked for where it last saw you', () => {
+  const sim = safe(); flown(sim, 5);
+  const { foe } = sim.starwake;
+  foe.kit.glint = 0;
+  sim.player.stormed = true;
+  sim.lastSeen.copy(foe.flight.position).add(new Vector3(0, 900, 0));
+  sim.starwake.controls(DT);
+  const nose = foe.kit.laid.clone().sub(foe.flight.position).normalize(); // (it leads for its own speed)
+  assert.ok(nose.y > 0.7, `${nose.y}`);
 });
 
 test('the same seed flies the same fight; flying straight dies, and hanging far off never wins', () => {

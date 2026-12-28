@@ -161,9 +161,13 @@ export function raiderLines(lines, sim, poseOf, time) {
       const blink = e.ai.locked ? 0.55 + 0.45 * Math.sin(time * 40) : 1;
       lines.add(_from, _to, _color.copy(AIM).multiplyScalar((0.25 + 0.75 * e.ai.charge) * blink), AIM_WIDTH);
     }
-    if (e.line) { // the Starwake's lance: the line it will burn along
-      _from.copy(poseOf(e).position).addScaledVector(e.line, e.radius);
-      _to.copy(e.line).multiplyScalar(STAR_LINE).add(_from);
+    const lit = e.star && e.kit.glint > 0;
+    if (e.line || lit) { // the Starwake's lance, or its rail: the line it will burn along
+      _from.copy(poseOf(e).position);
+      if (lit) _to.copy(e.kit.laid).sub(_from).normalize();
+      else _to.copy(e.line);
+      _from.addScaledVector(_to, e.radius);
+      _to.multiplyScalar(STAR_LINE).add(_from);
       lines.add(_from, _to, _color.copy(AIM).multiplyScalar(0.8 + 0.2 * Math.sin(time * 40)), AIM_WIDTH);
     }
     const beam = e.ai?.beam;

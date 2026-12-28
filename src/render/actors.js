@@ -746,8 +746,8 @@ export function* buildActors(sim, root, shade = null) {
       case 'starwakeNext': want(specOf(ev.plan), false); break; // the Starwake's next guns, made before they are due
       case 'starwakeBare': ships.get(ev.id)?.mesh.userData.lose?.(TURRETS); break;
       case 'starwakeArm': for (const g of ships.get(ev.id)?.ship.plan.guns ?? []) effects.warpFlash(_seenAt.fromArray(g).applyQuaternion(ships.get(ev.id).ship.flight.quaternion).add(ev.pos)); break; // a white flash at each mount
-      case 'starwakeCloak': case 'starwakeSpent': effects.sparks(ev.pos, true); break;
-      case 'starwakeSears': effects.sparks(ev.pos, false, 'strong'); break;
+      case 'starwakeCloak': case 'starwakeSpent': case 'starwakeStops': effects.sparks(ev.pos, true); break;
+      case 'starwakeSears': effects.sparks(ev.pos, false); break;
       case 'wingOut': case 'freighterSafe': case 'fleetOut': case 'pilotOut': case 'convoySafe': case 'courierJump': effects.warpFlash(ev.pos); break; // an ally leaves (a convoy freighter through its warp point), a beaten fleet's ship, or an intercept's courier jumps
       case 'arrived': // a ship in from hyperspace
         effects.arrivalFlash(ev.pos, ev.radius);

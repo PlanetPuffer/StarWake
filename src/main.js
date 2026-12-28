@@ -547,6 +547,7 @@ function route(ev, cleared, arrivals) {
     case 'thornWind': audio.thornsLit(heard(ev.pos, TELL)); break; // the living hull on him lights to throw its thorns
     case 'starwakeBoost': if (ev.on) audio.boost(true, heard(ev.pos, FULL)); break; // the Starwake you fight (starwakefight.js)
     case 'starwakeSpent': if (ev.spent) audio.boostBroken(heard(ev.pos, FULL)); break;
+    case 'starwakeStops': audio.boostBroken(heard(ev.pos, FULL)); break;
     case 'starwakeArm': audio.armsGear(heard(ev.pos, FULL)); break;
     case 'starwakeWinds': audio.boostTell(ev.lasts, heard(ev.pos, FULL)); break;
     case 'starwakeCloak': if (ev.on) audio.cloak(); else audio.uncloak(); break;

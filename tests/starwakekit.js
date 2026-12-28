@@ -30,7 +30,7 @@ export const STAR_HANDS = Object.freeze({
   average: Object.freeze({ ...DUEL_HANDS.average, breaks: 0.4, late: 0.35, flares: 0.5, tail: 1.8 }),
   good: Object.freeze({ ...DUEL_HANDS.good, breaks: 0.75, late: 0.2, flares: 1, tail: 0.9 }),
 });
-const SIGNS = new Set(['glint', 'starwakeWinds', 'flakMark', 'empWind', 'starwakeLine']);
+const SIGNS = new Set(['glint', 'starwakeWinds', 'flakMark', 'empWind']);
 const BREAK_FOR = 0.9, BREAK_BY = 1.25, FAR = 560;
 
 /** One of STAR_HANDS at the stick: `fly(sim)` its controls, `saw(events)` what the step showed it. */
@@ -78,7 +78,7 @@ export const FLYERS = [...Object.keys(STAR_HANDS), ...Object.keys(OTHERS)];
 
 /**
  * The duel by `hands` of FLYERS: `{ won, died, seconds, left (its hull's share), took (your harm by the gun of its pair it is likest), wake, met (main guns, seconds),
- * boosts (by reason), boosted (s), spent (s), answers (by name), close (share within 150), gaps }`.
+ * boosts (by reason), boosted (s), spent (s), answers (by name), close (share within 150), changes (s) }`.
  * `invincible`: you cannot die, so every flight runs its `seconds`.
  */
 export function starwakeFight({ hands = 'average', seconds = 480, seed = 1, invincible = false, ...of } = {}) {

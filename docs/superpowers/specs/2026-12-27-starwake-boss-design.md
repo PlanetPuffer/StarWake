@@ -597,3 +597,7 @@ Reached only by Tab+PgDn, the film and the measuring tool; nothing of it is in a
 - *Countdowns,* to keep the three under a fifth together: cloak 40 s (not 25), blink 24 (not 16), flares 20 (not 14). The cloak lasts 3.5 s and comes at 4% of its hull in 3 s: at 6% it hardly ever came. Not before its hull is at 75%, as "At first, little" has it.
 - *Its wake* is drawn at about half the light of yours, since you fly through it.
 - *A change of guns* waits for it to be before you, 3 s at the most, then happens where it is.
+- *Its EMP* silences both your guns for 2 s, and the status line says so. *Unseen* (cloaked, in smoke, in a storm), you are looked for where it last saw you. *Won,* its wake burns no more and its shots are gone.
+
+**Measured** (30 fights a hand, a Wayfarer with pulse and seeker, level 3 of 5; `tests/tools/starwakefight.mjs`), for the owner to judge, with no target set: a weak hand wins none, an average one 7, a good one 12. A win takes some 3 minutes, a loss comes after some 80 to 90 s. Flying straight or hanging far off wins none.
+It boosts some 6 times a minute: off your tail 2.7, to be before you 1.5, after you 1.3, round behind you 0.6; its store is spent 9% of the time. Its answers save it 15 to 16%.
