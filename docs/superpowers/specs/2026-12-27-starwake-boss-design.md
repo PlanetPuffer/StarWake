@@ -754,7 +754,7 @@ comes, the alarm of its last stage, the tone as its hull is sealed, and the blas
 
 ### The duel, step 1, first half: in open dark
 
-Reached only by Tab+PgDn, the film and the measuring tool; nothing of it is in any run. `src/sim/starwakefight.js` its mind, `starwakeguns.js` its guns, `starwakeboost.js` its boost, `starwakeanswers.js` its answers.
+Reached only by Tab+PgDn, the film and the measuring tool (since step 3, also by Tab+Right, after the Gate); nothing of it is in any run. `src/sim/starwakefight.js` its mind, `starwakeguns.js` its guns, `starwakeboost.js` its boost, `starwakeanswers.js` its answers.
 **In:** its flight, wake, eighteen guns by turns, boost, and the cloak, blink and flares. The ghost, the dash, the last pass, the ending and the other answers are the second half, below.
 
 **Rulings.**
@@ -913,3 +913,43 @@ The constellation's third ending. `src/sim/starwakewindow.js` the window and wha
 *Ways out,* answered 0.2 s after the warning: no harm from any of the three, with one exception. The Organ's front catches the two slowest, the Mattock and the Ironclad, unless they boost: with boost every ship is out even 0.5 s after the warning. The Maelstrom's first lot misses whoever flies on as they were; after its second warning a braking swerve clears it. Flying straight on costs 25 to 27%. A blow (the front, a line as it strikes, a shell) is seen and heard as a ram is; what goes on burning is not.
 *Balance* (60 fights a cell, `starwakefight.mjs` on GitHub; before in brackets), wins of 60 for a good hand: Wayfarer 30 (30), Mattock 20 (19), rail 13 (13), Nightjar 49 (47); average 5 (5). Of the Wayfarer's lost fights round 5 had none. Run at cb9ef5f; `src/sim` has since changed only in what is told of a blow, not in the fight.
 *Sound* (`soundcheck.mjs`; nobody has listened): a warning stays the loudest, so the chaser's beat at its nearest is 6 dB under a missile's warning (-40 against -34 dB, weighted) and 12 dB under it far off (-46). It is low (its middle at 215 to 425 Hz), and every warning turns it down by half, as it does guns. It may be faint in a fight: one number in `sheet.js`, `violetNears`.
+
+### The duel, step 3: the breaking wreck
+
+The duel's first place, from all its hull to 75%. `src/sim/starwakewreck.js` the pieces, needle and thread, the wound and the way out; `starwakefight.js` its mind among them; `gatebody.js` the arcs come
+apart (`scatter`); `src/render/starwakethread.js` the thread, the knots and the torn jump. Reached by Tab+PgDn (in a dead Gate), by Tab+Right (the Gate fought first), the film and the measuring tools.
+
+**Built.** Six of the dead Gate's arcs stand about you, 100 and more apart, and drift after you. The Starwake comes out of the broken heart. Its needle sews two pieces together with you between them
+and draws them shut. Unhurt for 8 s its wound closes (seen from 2.5 s, 4% of its hull back); any hit holds it. At 75% it holds its fire, the pieces fly apart, it tears the jump open and you are both
+through, into open dark (inside the jump is not built).
+
+**Rulings.**
+- *It begins from the Gate fought.* The Gate's death leaves it standing; the arcs that are left become the pieces. Tab+Right brings the Gate in the last boss's sector and the duel waits till it dies,
+  beginning at `open`. Tab+PgDn begins at once. The Gate's marks do not stay on its hull bar.
+- *Needle and thread:* first at 9 s, then every 6 s, taking turns with the dash (first at 6 s, then every 6). It turns on you as the thread tightens, and changes no gun then.
+- *Two ways out:* out of the gap, or shoot the two knots at one end. Caught between, your shield is crushed for 12 s (said once in the comms) and you take 40%. The crushed shield stands beside the 40%:
+  it takes no more hull. The thread itself sears 12%.
+- *It does not sew through a planet,* and a gap with no free way to it is left alone.
+- *Its main gun does 1.1 of its later harm* (first tried 1.5): it answers less here.
+- *It answers less:* the wreck's cover and its own thread stand in for what comes later.
+
+**Measured** (28 December). *Frame* (`gpuframe starwakewreck`, High, 1728x1000 at ratio 2, the Mac busy, load about 25): 6.6 and 6.7 ms, within 10.
+*As it begins* (from the Gate's death to 5 s into the duel, graphics chip waited for, warmed up): the longest frame 22 and 20 ms; the same span with the Gate dying and no duel, 24 ms. Nothing is built in the middle of the fight.
+*Balance* (60 fights a cell, `starwakefight.mjs` on GitHub), wins of 60, before (the duel begun in open dark, 98660caec) and after:
+
+| Hands | weak | average | good | straight | far |
+|---|---|---|---|---|---|
+| Before | 0 | 15 | 36 | 0 | 0 |
+| After | 0 | 5 | 31 | 0 | 0 |
+
+| Good hand, ship | Nightjar | gunship | interceptor | tendership | Wayfarer | Mattock |
+|---|---|---|---|---|---|---|
+| Before | 49 | 41 | 44 | 36 | 36 | 19 |
+| After | 52 | 48 | 35 | 34 | 31 | 20 |
+
+| Good hand, gun | acid sprayer | needlegun | beam carbine | scatter | pulse | mass driver | ricochet | rail | arc caster |
+|---|---|---|---|---|---|---|---|---|---|
+| Before | 46 | 33 | 34 | 34 | 36 | 28 | 27 | 22 | 20 |
+| After | 50 | 44 | 38 | 35 | 31 | 31 | 27 | 23 | 23 |
+
+An average hand wins much less often than before (5 of 60, from 15); it is left so, not tuned: the duel is the story's last and meant to be hard.

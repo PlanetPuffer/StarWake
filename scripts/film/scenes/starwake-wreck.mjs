@@ -33,11 +33,13 @@ function gateDies() {
   ({ foe } = sim.starwake);
   sim.killAllEnemies();
 }
-/** You drift on, looking at it, till the Starwake comes; then you go for it. */
+/** You drift on, looking at it, till the Starwake comes; then you go for it, the dead Gate's pieces held in the picture with it. */
 function meetIt() {
   if (sim.starwake.waits) { steer(sim.gateWreck.flight.position, 0.05); f.throttle = 0.25; return; }
   ({ wreck } = sim.starwake);
-  after(wreck.t > 3);
+  const at = foe.flight.position.clone().lerp(wreck.at, 0.25);
+  steer(at, 0.12);
+  f.throttle = 0.35;
 }
 /** After it as a good hand flies, off what lies in the way. */
 function after(fire = true, ease = 0.06, throttle = 0.6) {
@@ -58,6 +60,9 @@ function between(i) {
   foe.flight.position.copy(f.position).addScaledVector(way, 130).addScaledVector(up, 30);
   wreck.needle.nextAt = 0;
   out = { way, up };
+  const held = f.position.clone(), as = f.quaternion.clone();
+  for (let t = 0; t < 12 && wreck.needle.mode === 'none'; t += 1 / 60) { f.position.copy(held); f.quaternion.copy(as); f.velocity.copy(way).multiplyScalar(30); sw.advance(1 / 60); } // it has its other great attack to end first
+  if (wreck.needle.mode !== 'sews') throw new Error('it did not sew');
 }
 /** Up out of the gap, once its thread is white. */
 function upOut() {
@@ -66,11 +71,21 @@ function upOut() {
   sw.input.boost = go;
   if (go) steer(f.position.clone().add(out.up.clone().multiplyScalar(80)).addScaledVector(out.way, 25), 0.05);
 }
+/** Its two knots ahead of you shot out, and on through the end they held. */
+function shootOut() {
+  const { needle } = wreck, k = needle.knots, last = k.length - 1;
+  const ahead = out.way.dot(k.length > 1 ? k[last].at.clone().sub(k[0].at) : out.way) > 0 ? [last, last - 1] : [0, 1];
+  const next = k.length === 5 ? ahead.map((i) => k[i]).find((knot) => knot.holds) : null;
+  sw.input.fire = Boolean(next) && next.at.clone().sub(f.position).angleTo(nose()) < 0.1;
+  if (next) steer(next.at, 0.35);
+  else steer(f.position.clone().add(out.way), 0.05);
+  f.throttle = k.length === 5 && !next ? 0.9 : 0.25;
+}
 export const SCENES = {
-  gate: { words: 'The Gate dies, and it comes out of its heart', seconds: 13, seat: true, set: gateDies, fly: meetIt },
-  comes: { words: 'The dead Gate comes round you, and the Starwake out of it', seconds: 9, seat: true, set: () => duel(0.2, { left: 1 }), fly: () => after(true) },
-  fight: { words: 'Among the pieces', seconds: 8, seat: true, set: () => duel(9), fly: () => after(true) },
+  gate: { words: 'The Gate dies, and it comes out of its heart', seconds: 12, seat: true, set: gateDies, fly: meetIt },
+  fight: { words: 'Among the pieces', seconds: 7, seat: true, set: () => duel(9), fly: () => after(true) },
   needle: { words: 'Needle and thread: up, out of the gap', seconds: 9, seat: true, set: () => between(0), fly: upOut },
-  wound: { words: 'Unhurt, its wound closes. Any hit holds it', seconds: 9.5, seat: true, set: () => { duel(12, { left: 0.86 }); wreck.still = 1.5; wreck.needle.nextAt = Infinity; }, fly: () => after(wreck.mended > 0) },
+  cut: { words: 'Or shoot its knots, and fly out where they held', seconds: 8.5, seat: true, set: () => between(0), fly: shootOut },
+  wound: { words: 'Unhurt, its wound closes. Any hit holds it', seconds: 9, seat: true, set: () => { duel(12, { left: 0.86 }); wreck.still = 1.5; wreck.needle.nextAt = Infinity; }, fly: () => after(wreck.mended > 0) },
   leaves: { words: 'It tears the jump open, and you both go in', seconds: 7, seat: true, set: () => duel(14, { left: 0.755 }), fly: () => { if (sim.starwake.wreck?.leaving === null) foe.dmg.hull = 0.75 * foe.dmg.hullMax; after(false); } },
 };
