@@ -1089,7 +1089,7 @@ export const leftToYou = (e) => Boolean(e.ace) && !e.friendly;
  * escort on watch (see escort) takes only a ship within ESCORT_REACH of its guard, else none. A rider takes only a
  * ship it may (see rideable). With no one else out, the player or null. Draws nothing.
  * One that keeps note of who hurts it (a warden: see the world's hurt) counts them as nearer (bossquarry.js stung).
- * `spare`: a ship it is kept off (a flight's two on you: see squad.js); one that `leavesYou` leaves you to the others of its force while there is anyone else (baseraiders.js). A rival with a score to settle goes for whoever
+ * `spare`: a ship it is kept off (a flight's two on you: see squad.js); one whose `raider` says it `leavesYou` leaves you to the others of its force while there is anyone else (baseraiders.js). A rival with a score to settle goes for whoever
  * they are sworn to before all that, while they show (see swornFoe).
  */
 export function pickQuarry(ship, sim, spare = null) {
@@ -1098,7 +1098,7 @@ export function pickQuarry(ship, sim, spare = null) {
   const oath = swornFoe(ship, sim);
   if (oath && oath !== spare) return oath;
   if (ship.raids?.alive && !ship.friendly && !(ship.raids === p && p.unseen) && !(sim.time - ship.spottedAt <= RAID_TURNS)) return ship.raids; // sent at your base itself (see basefight.js), or at what a story's sector says (storystrikes.js), till you hit it
-  const habit = ship.flying?.habit, seen = p !== spare && !ship.leavesYou && p.alive && !p.unseen && hostile(ship.side, p.side) && watched(p);
+  const habit = ship.flying?.habit, seen = p !== spare && !ship.raider?.leavesYou && p.alive && !p.unseen && hostile(ship.side, p.side) && watched(p);
   if (habit === 'grudge' || habit === 'guardian') {
     const g = habit === 'grudge' ? grudgeOf(ship, sim) : guardOf(ship, sim);
     if (g && g !== spare && (habit === 'grudge' || watched(g))) return g; // an escort on watch guards a wingmate only within its reach

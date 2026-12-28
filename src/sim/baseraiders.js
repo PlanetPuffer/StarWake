@@ -36,12 +36,12 @@ export function createRaiders({ sim, rng, mix, size, way, across, out, fly, drop
     near.length = 0;
     near.push(...fliers);
     near.sort((a, b) => far(a) - far(b));
-    near.forEach((e, i) => { e.leavesYou = i >= ON_YOU; });
+    near.forEach((e, i) => { e.raider.leavesYou = i >= ON_YOU; });
   }
 
-  /** Whom the next group flies beside, `{ ship, side }`, or null: it goes for whoever is near. */
+  /** The ship the next group flies beside, or null: it goes for whoever is near. */
   function host() {
-    const by = (ship) => fliers.reduce((n, e) => n + (e.beside === ship ? 1 : 0), 0), going = dropships().filter((k) => k.gone < BESIDE.early * k.long);
+    const by = (ship) => fliers.reduce((n, e) => n + (e.raider.beside === ship ? 1 : 0), 0), going = dropships().filter((k) => k.gone < BESIDE.early * k.long);
     if (going.reduce((n, k) => n + by(k.ship), 0) < BESIDE.dropships) {
       const k = going.find(({ ship }) => by(ship) === 0);
       if (k) return k.ship;
@@ -59,11 +59,10 @@ export function createRaiders({ sim, rng, mix, size, way, across, out, fly, drop
     const ships = fly(role, n, { from, to: by?.landing ? new Vector3() : sim.player.flight.position });
     ships.forEach((e, i) => {
       e.ai.power = RAIDER_FIRE * sim.difficulty.damage;
-      e.paysShare = RAIDER_PAY;
+      e.raider = { beside: by, leavesYou: false, paysShare: RAIDER_PAY };
       e.salvo = RAIDER_SALVOS[e.role] ?? null;
       for (const k of ['hull', 'hullMax', 'shield', 'shieldMax']) e.dmg[k] *= RAIDER_HULL;
       if (!by) return;
-      e.beside = by;
       e.keeps = { position: new Vector3(), velocity: by.flight.velocity, about: by.flight.position, reach: BESIDE.reach, whoever: true, off: from.clone().sub(by.flight.position).addScaledVector(across, side * 16 * i) };
     });
     fliers.push(...ships);
@@ -77,8 +76,8 @@ export function createRaiders({ sim, rng, mix, size, way, across, out, fly, drop
       for (let i = fliers.length - 1; i >= 0; i--) {
         const e = fliers[i];
         if (!e.alive) fliers.splice(i, 1);
-        else if (e.beside && !(e.beside.alive && (e.beside.landing || e.beside === cruiser()))) e.beside = e.keeps = null; // (gone, or it has nothing left to land: they fight on their own)
-        else if (e.beside) e.keeps.position.copy(e.beside.flight.position).add(e.keeps.off);
+        else if (e.raider.beside && !(e.raider.beside.alive && (e.raider.beside.landing || e.raider.beside === cruiser()))) e.raider.beside = e.keeps = null; // (gone, or it has nothing left to land: they fight on their own)
+        else if (e.raider.beside) e.keeps.position.copy(e.raider.beside.flight.position).add(e.keeps.off);
       }
       if ((look -= dt) <= 0) {
         look = LOOKS;

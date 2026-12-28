@@ -8,7 +8,7 @@ let foe = null;
 const place = (e) => e.flight.position, noseOf = (e) => v(0, 0, -1).applyQuaternion(e.flight.quaternion);
 /** An attack in which raider `role` comes within `far` of the way down in its first minute and a half (`steady`: beside a dropship, flying straight): that one, hard to kill. */
 function come(role, how, far, steady) {
-  const is = (e) => e.role === role && (!steady || e.beside?.landing) && e.alive && !(e.arrival > 0) && place(e).length() < far;
+  const is = (e) => e.role === role && (!steady || e.raider.beside?.landing) && e.alive && !(e.arrival > 0) && place(e).length() < far;
   for (let seed = 4242; seed < 4262; seed++) {
     begin({ ...how, seed });
     on(() => sim.time > 90 || fight.fliers.some(is));
@@ -48,8 +48,8 @@ export const SCENES = {
   aegis: near('aegis', 'The Compact\'s Aegis', { how: { by: 'compact' }, back: 14, high: 5, side: 6 }),
   escort: {
     words: 'Some fly beside the dropships', seconds: 5.5, up,
-    set: () => { const mate = () => fight.fliers.find((e) => e.beside?.landing && place(e.beside).length() < 1250); begin(); on(mate); foe = mate(); },
-    eye: () => { const p = place(foe), d = p.clone().sub(place(foe.beside ?? foe)).normalize(); return p.clone().addScaledVector(d, 24).addScaledVector(OUT(), 8).addScaledVector(fight.way, -14); }, at: () => place(foe).clone().lerp(place(foe.beside ?? foe), 0.4),
+    set: () => { const mate = () => fight.fliers.find((e) => e.raider.beside?.landing && place(e.raider.beside).length() < 1250); begin(); on(mate); foe = mate(); },
+    eye: () => { const p = place(foe), d = p.clone().sub(place(foe.raider.beside ?? foe)).normalize(); return p.clone().addScaledVector(d, 24).addScaledVector(OUT(), 8).addScaledVector(fight.way, -14); }, at: () => place(foe).clone().lerp(place(foe.raider.beside ?? foe), 0.4),
   },
   fires: {
     words: 'Their cruiser fires on Cairn', seconds: 7, up,

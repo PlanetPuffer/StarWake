@@ -238,8 +238,8 @@ function counted(opts, seconds = 170) {
     up.push({ n: now.length, heavy: now.some((e) => HEAVIES[e.role]) });
     for (const e of now) {
       roles.add(e.role);
-      if (e.beside?.landing) seen.ship++;
-      if (e.beside && e.beside === fight.cruiser) seen.cruiser++;
+      if (e.raider.beside?.landing) seen.ship++;
+      if (e.raider.beside && e.raider.beside === fight.cruiser) seen.cruiser++;
       if (sideQuarry(e, sim)?.ofBase) seen.ours++;
       else seen.you++;
     }
@@ -272,9 +272,9 @@ test('a raid has fewer raiders up, four at most', () => {
 test('a raider that flew beside a dropship or the cruiser fights on its own once that is gone', () => {
   const { sim, fight, go } = over({ base: BASES.start });
   go(23);
-  const mate = fight.fliers.find((e) => e.beside?.landing);
-  assert.ok(mate && mate.flight.position.distanceTo(mate.beside.flight.position) < 200, 'it is beside its dropship');
-  mate.beside.alive = false;
+  const mate = fight.fliers.find((e) => e.raider.beside?.landing);
+  assert.ok(mate && mate.flight.position.distanceTo(mate.raider.beside.flight.position) < 200, 'it is beside its dropship');
+  mate.raider.beside.alive = false;
   go(DT);
   assert.equal(mate.keeps, null);
   assert.ok(sim.enemies.includes(mate) && mate.alive);
@@ -349,13 +349,13 @@ test('nobody of the base\'s follows you in a fight on the ground', () => {
 test('one of so many raiders pays its share of the points, and leaves its share of the chips and patches', () => {
   const { sim, fight, go } = over({ base: BASES.start });
   go(8);
-  assert.ok(fight.fliers.length > 0 && fight.fliers.every((e) => e.paysShare === RAIDER_PAY));
+  assert.ok(fight.fliers.length > 0 && fight.fliers.every((e) => e.raider.paysShare === RAIDER_PAY));
   const nose = new Vector3(0, 0, -1).applyQuaternion(sim.player.flight.quaternion), of = (share) => {
     const { sim: s } = over({ quiet: true, base: BASES.start });
     let points = 0, drops = 0;
     for (let i = 0; i < 300; i++) { // (each off to a side of the last, whose wreck would stop the shot)
       const [e] = s.spawnGroup('frigate', s.player.flight.position.clone().addScaledVector(nose, 120).add(new Vector3(0, 40 * (i % 12) - 220, 0)), 1, undefined, 7, { side: 'hegemony' });
-      Object.assign(e, { paysShare: share, stun: 100 });
+      Object.assign(e, { raider: share && { paysShare: share }, stun: 100 });
       e.flight.velocity.set(0, 0, 0);
       s.player.flight.velocity.set(0, 0, 0);
       for (let k = 0; k < 60 && e.alive; k++) {

@@ -1089,7 +1089,7 @@ export function createSim({
       callsign: undefined, temper: undefined, beacon: undefined, wing: undefined, brood: undefined, spore: undefined,
       leaving: undefined, escaped: undefined, ace: undefined, nature: undefined, terms: undefined,
       holdUntil: undefined, asked: undefined, arrivedAt: undefined, rally: undefined, rallyAt: undefined,
-      attacker: undefined, attackedAt: undefined, keeps: undefined, beside: undefined, leavesYou: undefined, paysShare: undefined, withYou: undefined, guards: undefined, quarry: undefined, screenT: undefined, escorts: undefined, led: undefined,
+      attacker: undefined, attackedAt: undefined, keeps: undefined, raider: undefined, quarry: undefined, screenT: undefined, escorts: undefined, led: undefined,
     };
   }
 
@@ -6760,14 +6760,14 @@ export function createSim({
    * What a kill of `ship` pays before the combo: a boss's or its part's POINTS at its boss's pay scale, rounded; any
    * other's POINTS times its rank, ELITE_POINTS for a kitted elite and ACE_POINTS for an ace; a woken wreck WAKE_SCORE of
    * its POINTS, rounded. A ship of a boss-less sector's final wave pays FINALE_PAY of that, rounded, and the lead the
-   * final wave was given as a plain ship (the boss odds design, Built). One of many has its share of it alone (`paysShare`, baseraiders.js). A part pays once a place:
+   * final wave was given as a plain ship (the boss odds design, Built). One of many has its share of it alone (its `raider`'s, baseraiders.js). A part pays once a place:
    * one in a place already paid (a socket's rebuild) pays nothing.
    */
   function pointsOf(ship) {
     if (paidFor(ship)) return 0;
     const scale = payScaleOf(ship);
     if (scale) return Math.round(POINTS[ship.role] * scale);
-    const points = ship.paysShare !== undefined ? Math.round(POINTS[ship.role] * ship.paysShare) : ship.woken
+    const points = ship.raider ? Math.round(POINTS[ship.role] * ship.raider.paysShare) : ship.woken
       ? POINTS[ship.role] * WAKE_SCORE // a woken wreck, at its share (it never carries a kit)
       : POINTS[ship.role] * (!ship.kit || ship.finaleLead ? 1 : ship.ace ? ACE_POINTS : ELITE_POINTS);
     return Math.round(finale && !cruiserDue && ship.wave === waves.length - 1 ? points * FINALE_PAY : points); // a cruiser's has none of the ships that share is for
@@ -6790,9 +6790,9 @@ export function createSim({
   /** How many times as often things drop here: SALVAGE_DROPS in a salvage field, else once. */
   const salvaged = () => (twist === 'salvage' ? SALVAGE_DROPS : 1);
 
-  /** A player kill may leave a hull patch or a credit chip where it died (more often in a salvage field, less often one of many: `paysShare`), if the pool has room. */
+  /** A player kill may leave a hull patch or a credit chip where it died (more often in a salvage field, less often one of many: its `raider`'s share), if the pool has room. */
   function dropFrom(ship) {
-    const part = ship.paysShare ?? 1, roll = dropRng.next() / (salvaged() * part);
+    const part = ship.raider?.paysShare ?? 1, roll = dropRng.next() / (salvaged() * part);
     const kind = roll < DROP_HULL ? 'hull' : roll < DROP_HULL + DROP_CHIP ? 'credits' : null;
     if (kind) addPickup(kind, ship.flight.position, ship.flight.velocity.clone().multiplyScalar(DROP_CARRY), false);
     const pod = part === 1 || dropRng.chance(part) ? seeds?.drop() : null;
