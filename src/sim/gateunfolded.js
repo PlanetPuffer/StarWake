@@ -27,6 +27,11 @@ export function standing(ship, out) {
   return out;
 }
 const _has = new Array(6).fill(false);
+/** Of `on`, the spokes a fire was lit with, those it has lost since put out; one that has come home meanwhile is not lit: nobody saw a sign of it. */
+function lost(ship, on) {
+  standing(ship, _has);
+  for (let i = 0; i < on.length; i++) on[i] &&= _has[i];
+}
 const spokes = (ship) => { standing(ship, _has); return _has.reduce((n, on) => n + on, 0); };
 /** Whether its horns and ships are swung right out. */
 const unfolded = ({ ai }) => ai.body.unfold > 0.98;
@@ -69,7 +74,7 @@ export const UNFOLDED = Object.freeze({
       hold.way.copy(act.way);
       flown(hold, act.mode === 'tell' ? 0 : left > -0.35 ? this.pace : 200, this.quick, 5, 1.6, this.spins + clamp(off, -0.6, 0.6), 2.5);
       if (left < -0.4) act.fire.ends ??= act.fire.t + 0.8; // its fans go out behind them
-      if (act.fire.t % 0.5 < 0.02) standing(ship, act.fire.spokes); // a spoke shot off meanwhile has no fan
+      if (act.fire.t % 0.5 < 0.02) lost(ship, act.fire.spokes); // a spoke shot off meanwhile has no fan
     },
     over(ship, act) { return act.fire.ends !== undefined && ship.flight.velocity.length() < 260; },
     hits(ship, o) { ship.ai.through.set(o.id, 1.2); }, // (out behind it, never carried along)
@@ -96,7 +101,7 @@ export const UNFOLDED = Object.freeze({
       hold.face.copy(act.way);
       hold.way.copy(act.way);
       flown(hold, 10, 200, 4, 1.4, this.spins, 0.8);
-      if (act.fire.t % 0.5 < 0.02) standing(ship, act.fire.spokes); // one shot off meanwhile is out of it
+      if (act.fire.t % 0.5 < 0.02) lost(ship, act.fire.spokes); // one shot off meanwhile is out of it
     },
   },
   /** It turns its edge to them and slashes with its horns, one after another; where an edge has passed, the dark stays cut. */
@@ -214,7 +219,7 @@ function beside(sim, who, most) {
 const WINDS = 0.8, FOLLOWS = 0.35, HOMES = 0.75;
 /** `fire` gone at once, as if it had not been lit. */
 function putOut(ai, fire) { ai.fire = ai.fire.filter((f) => f !== fire); }
-/** Its horns a step on, each at the cut it makes; one shot off before it has cut makes none. */
+/** Its horns a step on, each at the cut it makes; one shot off before it is through makes none. */
 export function stepLash(ship, dt) {
   const { ai, flight } = ship;
   let looked = false;
@@ -223,7 +228,7 @@ export function stepLash(ship, dt) {
     if (!l.fire && l.held === 0) continue;
     if (!looked) { looked = true; standing(ship, _has); }
     if (!_has[HORNS[n]]) {
-      if (l.fire && l.fire.t < FIRE.cut.warns) putOut(ai, l.fire);
+      if (l.fire && l.fire.t < FIRE.cut.warns + FIRE.cut.swing) putOut(ai, l.fire);
       Object.assign(l, { fire: null, held: 0 });
       ai.moved = true;
       continue;

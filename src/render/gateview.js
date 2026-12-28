@@ -170,8 +170,9 @@ const LIT = Array.from({ length: N }, (_, i) => ({
 /** Where the wall's sign lights each arc's face, from the middle out. */
 const SEAMS = [[-22, 44], [0, 34], [20, 44], [0, 22], [-14, 32], [14, 32]].map(([d, r]) => ({ at: on(d * DEG, r, -24), late: (44 - r) / 40 }));
 /** Along a horn, from its root to its point, where a slash lights it. */
-const HORN_OF = HORNS.map((i) => `horn${i}`);
 const HORN_LIT = Array.from({ length: 10 }, (_, i) => along(4 + (i * (HORN + 2)) / 9).slice(0, 3));
+/** Each horn's place in its rig. */
+const HORN_OF = HORNS.map((i) => `horn${i}`);
 const TIED = [on(33 * DEG, R - 2, 0), on(-34 * DEG, R - 2, 0)], MIDDLE = [0, 0, 0];
 
 /** The Gate under `group`. */

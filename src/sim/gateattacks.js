@@ -376,14 +376,15 @@ function behindToo({ ai, flight }, who) {
 function choose(ship, sim) {
   const { ai } = ship, off = sim.player.flight.position.distanceTo(ship.flight.position);
   if (ai.next) return ai.next;
-  let best = null, most = 0;
+  let best = null, most = 0, again = null;
   for (const what in ATTACKS) {
     const { near, far, likes: all } = ATTACKS[what], likes = all[ai.at - 1] ?? 0, moves = ai.at > 1 && ai.fire.length > 0 ? Math.max(0, near - off, off - far) : 0;
-    if (likes === 0 || what === ai.last || (ATTACKS[what].needs && !ATTACKS[what].needs(ship))) continue;
+    if (likes === 0 || (ATTACKS[what].needs && !ATTACKS[what].needs(ship))) continue;
+    if (what === ai.last) { again = what; continue; }
     const score = likes * Math.max(0.1, Math.min(4, ai.count - (ai.used[what] ?? -3))) * (0.6 + 0.8 * ai.draws.next()) / (1 + moves / NEARER);
     if (score > most) [best, most] = [what, score];
   }
-  return best;
+  return best ?? again;
 }
 
 /** `what` is begun at `who`: it gets into place for it. */

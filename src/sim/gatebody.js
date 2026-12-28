@@ -182,19 +182,21 @@ function comeHome(boss, n, gap, dt, io) {
   if (home) Object.assign(gap, { state: 'whole', shut: 0, stray: null });
 }
 
+/** How far its horns and ships are out `t` seconds into a change that began with them at `was`: as the change has them (`now`, on their way from `from` to `to`), but straight from where they were. */
+const unfoldsFrom = (was, from, to, now, t) => (from === to ? mix(was, to, ease(t / 1.8)) : to + (now - to) * (was - to) / (from - to));
 /** Its body a step on: its change from one stage to the next, its wheels, its gaps and its hull, which mend. `phases`: BOSS_PHASES' of it. */
 export function stepGateBody(boss, sim, dt, phases, io) {
   const g = boss.ai, { body } = g;
   if (g.change === null && g.at < boss.phase) {
     g.change = 0;
-    g.folded = body.unfold - STAGES[g.at - 1].unfold; // (an attack may have it drawn in as it changes)
+    g.folded = body.unfold; // (an attack may have it drawn in as it changes)
     if (g.at === STAGES.length - 1) letGoRing(boss, io);
     io.emit('change', { stage: g.at + 1 });
   }
   if (g.change !== null) {
     g.change += dt;
     changeAt(g.at, Math.min(1, g.change / GATE.change), body);
-    body.unfold += g.folded * (1 - ease(g.change / 1.8));
+    body.unfold = unfoldsFrom(g.folded, STAGES[g.at - 1].unfold, STAGES[Math.min(g.at, STAGES.length - 1)].unfold, body.unfold, g.change);
     g.moved = true;
     if (g.change >= GATE.change) {
       g.at++;

@@ -22,7 +22,7 @@ const _to = new Vector3(), _home = new Vector3(), _p = new Vector3(), _s = new V
 /** Part `part` of the Gate `boss`, just off it: how it goes on. */
 export function strayOf(boss, part) {
   const out = part.flight.position.clone().sub(boss.flight.position).normalize();
-  return { t: 0, at: part.flight.position.clone(), turn: part.flight.quaternion.clone(), vel: boss.flight.velocity.clone().multiplyScalar(0.4).addScaledVector(out, STRAY.away), axis: new Vector3(out.y, out.z, out.x).normalize(), own: null, by: boss.flight.position.clone(), stood: boss.flight.quaternion.clone(), burnt: new Set() };
+  return { t: 0, at: part.flight.position.clone(), turn: part.flight.quaternion.clone(), vel: boss.flight.velocity.clone().multiplyScalar(0.4).addScaledVector(out, STRAY.away), axis: new Vector3(out.y, out.z, out.x).normalize(), own: null, by: boss.flight.position.clone(), stood: new Quaternion(), burnt: new Set() };
 }
 /** Whether it has lit its engines: its line is drawn. */
 export const homing = (stray) => stray.t >= STRAY.drifts;
@@ -34,6 +34,8 @@ export function seatOf(boss, n, at, turn) {
   return at.fromArray(p.middle).applyMatrix4(boss.ai.stand[p.on]).multiplyScalar(UNIT).applyQuaternion(f.quaternion).add(f.position);
 }
 
+/** How the arc that part `n` of `boss` sits on stands, in the world, into `out`: as the ring goes round, or its broken wheel. */
+const arcOf = (boss, n, out) => { boss.ai.stand[PARTS[n].root.on].decompose(_p, out, _s); return out.premultiply(boss.flight.quaternion); };
 /** Stray `s`, part `n` of `boss`, a step on: true once it is home. */
 export function stepStray(boss, n, s, dt) {
   s.t += dt;
@@ -50,7 +52,7 @@ export function stepStray(boss, n, s, dt) {
     _to.divideScalar(far || 1).multiplyScalar(STRAY.pace).addScaledVector(f.velocity, 1 - joined).sub(s.own);
     const more = _to.length();
     s.own.addScaledVector(_to, more > 0 ? Math.min(1, (STRAY.quick + 400 * clamp(goes)) * dt / more) : 0);
-    _turned.identity().slerp(_tumble.copy(s.stood).conjugate().premultiply(f.quaternion), joined * Math.min(1, STRAY.reach / (s.at.distanceTo(s.by) || 1)));
+    _turned.identity().slerp(_tumble.copy(s.stood).conjugate().premultiply(arcOf(boss, n, _arc)), joined * Math.min(1, STRAY.reach / (s.at.distanceTo(s.by) || 1)));
     _p.copy(s.at);
     s.at.sub(s.by).applyQuaternion(_turned).add(s.by).addScaledVector(_s.copy(f.position).sub(s.by), joined).addScaledVector(s.own, dt);
     s.own.applyQuaternion(_turned);
@@ -59,9 +61,13 @@ export function stepStray(boss, n, s, dt) {
     if (far < STRAY.seats) s.turn.slerp(_q, Math.min(1, 6 * dt)); else s.turn.slerp(_toward.setFromUnitVectors(AHEAD, _to.copy(_home).sub(s.at).normalize()), Math.min(1, 2 * dt));
   }
   s.by.copy(boss.flight.position);
-  s.stood.copy(boss.flight.quaternion);
+  arcOf(boss, n, s.stood);
   return goes >= 0 && far < STRAY.home + STRAY.pace * dt;
 }
-const _tumble = new Quaternion(), _toward = new Quaternion(), _turned = new Quaternion();
-/** Whether stray `s` burns a ship `r` wide at `at` that it had not. */
-export const inItsWay = (s, id, at, r) => s.t > STRAY.drifts + STRAY.lights && !s.burnt.has(id) && s.at.distanceToSquared(at) < (STRAY.wide + r) ** 2;
+const _tumble = new Quaternion(), _toward = new Quaternion(), _turned = new Quaternion(), _arc = new Quaternion();
+/** Whether stray `s` burns a ship `r` wide at `at` that it had not: one ahead of it on its line, not one the ring carries it by sideways. */
+export const inItsWay = (s, id, at, r) => {
+  if (s.own === null || s.burnt.has(id)) return false;
+  const far = _to.copy(at).sub(s.at).length();
+  return far < STRAY.wide + r && _to.dot(s.own) >= 0.5 * far * s.own.length();
+};

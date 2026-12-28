@@ -7,7 +7,7 @@ import { GATE, TEARS } from '../src/sim/gatebody.js';
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
 import { BOSS_PHASES } from '../src/sim/boss.js';
 import { gate } from './gateways.js';
-import { STRAY, homing, seatOf } from '../src/sim/gatestray.js';
+import { STRAY, homing, inItsWay, seatOf } from '../src/sim/gatestray.js';
 import { messageFor } from '../src/ui/messages.js';
 import { bring, gateFight, partOn, pass, put, shootOff, shootOffInFlight, still } from './gatekit.js';
 import { controls, DT } from './simkit.js';
@@ -53,7 +53,7 @@ for (const [role, i] of [['gatehorn', 3], ['gatebow', 2]]) test(`a ${role} shot 
   assert.equal(gap.stray, null);
 });
 
-for (const stage of [2, 3]) test(`it is home within ${HOME} s of being shot off, as the Gate fights on in stage ${stage}, however it rolls`, () => {
+for (const stage of [2, 3, 4]) test(`it is home within ${HOME} s of being shot off, as the Gate fights on in stage ${stage}, however it rolls`, () => {
   for (const [role, i, seed] of [['gatehorn', 1, 1], ['gatehorn', 5, 2], ['gatebow', 2, 3], ['gatebow', 4, 4]]) {
     const { sim, boss } = gate({ stage, seed });
     sim.plan.arena = BATTLE_ARENA_RADIUS;
@@ -102,6 +102,13 @@ test('whoever is in its way as it flies home is hit, once; whoever is by it as i
   assert.equal(blow.length, 1);
   assert.equal(blow[0].of, 'stray');
   assert.ok(Math.abs(hull - sim.player.dmg.hull - STRAY.takes) < 0.5, `${(hull - sim.player.dmg.hull).toFixed(1)}`);
+});
+
+test('it burns who is ahead of it on its line, not who is beside or behind it as the ring carries it by', () => {
+  const s = { own: new Vector3(0, 0, -STRAY.pace), at: new Vector3(), burnt: new Set() }, on = (x, z) => inItsWay(s, 1, new Vector3(x, 0, z), 5);
+  assert.ok(on(0, -40) && on(20, -30));
+  assert.ok(!on(40, 0) && !on(0, 40) && !on(0, -60));
+  assert.ok(!inItsWay({ ...s, own: null }, 1, new Vector3(0, 0, -10), 5), 'nor anybody before it goes');
 });
 
 test('when its ring dies what is on its way home dies with it', () => {

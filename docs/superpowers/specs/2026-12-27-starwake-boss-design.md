@@ -317,13 +317,13 @@ the door: there the hull about you fills the view and a fire is a sheet across i
   A horn is straightened and hooked along its chord as it swings (its place in the rig, no new drawing cost): it does not bend like a whip.
 - *The cartwheel's* sign is 1.7 s, and it turns once in 5.7 s, not 3.3. It times its roll on whoever it is for, so that they are in the back of a fan. Its spokes stand in pairs, so the ways through are three.
 - *The rope* waits 1.4 s, wrings for 2.2 and then turns, its waist 390 from the middle; 14 at each touch in place of 18 a second. From well outside, away; from anywhere near, into the waist.
-- *A horn or bow shot off* is hung on it anew at half its strength as it drifts, so it is a thing to shoot at; it passes the hull nothing, and does 22 to whoever is in its way. It drifts for 6 s and lights its engines for 1.1, then flies at 300, and within 2.5 s
-  goes round with the ring as its place does: its place comes round at up to 2,000 a second, faster than anything could fly after it, and before this one bow took over 90 s. It is home 8 to 17 s after it was shot off (32 of them, stages 2 and 3, mean 13). It does so
+- *A horn or bow shot off* is hung on it anew at half its strength as it drifts, so it is a thing to shoot at; it passes the hull nothing, and does 22 to whoever is ahead of it on its line. It drifts for 6 s and lights its engines for 1.1, then flies at 300, and within 2.5 s
+  goes round with the ring, or in stage 4 its broken wheel, as its place does: its place comes round at up to 2,000 a second, faster than anything could fly after it, and before this one bow took over 90 s. It is home 8 to 17 s after it was shot off (32 of them, stages 2 and 3, mean 13). It does so
   once, in place of the 40 s its gap took to close; the other parts' gaps close as before.
 - *An attack is given up* if what it is made with is shot off as it gets into place.
-- *A horn shot off in the middle of the cuts* cuts no more, waiting or winding back, and the next takes over; a spoke shot off as it rolls has no fan.
+- *A horn shot off in the middle of the cuts* cuts no more, waiting, winding back or swinging, and the next takes over; a spoke shot off as it rolls has no fan, and one home again meanwhile lights none before the next.
 - *The cartwheel goes over you wherever you are*, as the door does, out of the sector too: held back at its edge it never reached who was there, and stood at it for up to 40 s.
-- *With almost every horn and ship shot off* it still attacks: its wall, which its ring needs nothing for, comes by turns with what it has left.
+- *With almost every horn and ship shot off* it still attacks: its wall, which its ring needs nothing for, comes by turns with what it has left, or alone.
 - *It changes to stage 4 in the middle of the cuts* from where its horns and ships are, not in a leap.
 - *Two in the air*: its three cuts are one attack, and stand together.
 
@@ -339,7 +339,18 @@ middle of its hole and is not touched, who is 0.9 s late is often caught by them
 
 **With a wing.** The second cut's sign is on the squadmate it is for, who gets out of its way. A slot at a squadmate is one attack fewer at you, which no longer rest can make up for: about one attack in twenty-five.
 
-@@HARD@@
+**How hard.** Stages 1 to 3 in one go, sector 12, 48 fights a hand, a wayfarer alone, 450 s at the most (@@HOW@@). Asked: the good hand dies in 5 to 15 of 100. The average hand's figure is no target (see "How hard").
+
+| Hands | Would have died | Hull lost | Stage 1 | Stage 2 | Stage 3 |
+|---|---|---|---|---|---|
+| Average | 38 of 48 | 198% | 88 s | 100 s | 170 s |
+| Good | 5 of 48 | 55% | 75 s | 56 s | 118 s |
+
+*(Before the overlaps: 28 and 4 of 48.)* How many land, average and good hand: wall 43 and 20 in 100, lid 27 and 8, pinwheel 29 and 14; door 40 and 21, hollow 47 and 30, filled 17 and 8, old war 24 and 13, slot 39 and 24; in stage 3 the cuts 33 and 15, slot 57 and 40, cartwheel 29 and 28, rope 30 and 31.
+
+**Stage 2 is shorter than the design asks** (1:00 to 1:40, not 2:00), the Gate being nearer to its pilot; its hull's marks are what would lengthen it, once all five stages are flown together.
+
+**Every ship in good hands**, 900 s at the most: @@SHIPS@@
 
 **Measured** (High and Low, as above): the cartwheel 9.4 and 3.6, the rope 6.3 and 1.4, the three cuts 6.3 and 1.5, stage 3 with no fire 6.3 and 1.4. The attacks' step makes nothing.
 

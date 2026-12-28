@@ -100,22 +100,22 @@ test('a horn shot off slashes no more, and its spoke, its fan and its beam are g
 });
 
 test('a horn shot off in the middle of the cuts: it cuts no more, whether it waits its turn or winds back, and the next takes it over', () => {
-  for (const which of ['waits', 'winds']) {
+  for (const which of ['waits', 'winds', 'swings']) {
     const { sim, boss } = met('cuts'), act = begin(boss, 'cuts', sim.player);
     let off = null, after = 0;
     for (let t = 0; t < 30 && boss.ai.act === act; t += DT) {
       sim.step(DT, controls(sim));
-      if (off === null && act.mode === 'tell' && act.t > 0.6) {
-        off = which === 'winds' ? act.horn : HORNS.find((i) => act.horns.includes(i));
+      if (off === null && act.mode === (which === 'swings' ? 'do' : 'tell') && act.t > (which === 'swings' ? -1 : 0.6)) {
+        off = which !== 'waits' ? act.horn : HORNS.find((i) => act.horns.includes(i));
         shootOffInFlight(sim, boss, partOn(boss, 'gatehorn', off));
         after = act.many;
         continue;
       }
-      if (off !== null && act.fire && boss.ai.fire.includes(act.fire) && (act.many > after || which === 'winds')) assert.notEqual(act.horn, off, which);
+      if (off !== null && act.fire && boss.ai.fire.includes(act.fire) && (act.many > after || which !== 'waits')) assert.notEqual(act.horn, off, which);
     }
     assert.notEqual(boss.ai.act, act, 'and it is over');
     assert.ok(off !== null);
-    assert.equal(act.many, which === 'winds' ? 3 : 2, `${which}: signs begun`);
+    assert.equal(act.many, which === 'waits' ? 2 : 3, `${which}: signs begun`);
   }
 });
 
@@ -154,11 +154,12 @@ test('at the very edge of the sector it still rolls over you and is done: nobody
   }
 });
 
-test('with next to nothing left to attack with it still attacks: what it can, and its wall', () => {
-  for (const gone of [[['gatehorn', 1], ['gatehorn', 3], ['gatehorn', 5], ['gatebow', 0]], [['gatebow', 0], ['gatebow', 2], ['gatebow', 4], ['gatehorn', 1], ['gatehorn', 3]]]) {
+test('with next to nothing left to attack with it still attacks: with what it can, and its wall, which needs nothing', () => {
+  const HORNLESS = [['gatehorn', 1], ['gatehorn', 3], ['gatehorn', 5], ['gatebow', 0]];
+  for (const [gone, comes] of [[HORNLESS, ['cartwheel', 'wall']], [[...HORNLESS, ['gatebow', 2], ['gatebow', 4]], ['wall']]]) {
     const { sim, boss } = met('cuts');
     sim.plan.arena = BATTLE_ARENA_RADIUS;
-    for (const [role, i] of gone) { const n = boss.parts.indexOf(partOn(boss, role, i)); shootOffInFlight(sim, boss, boss.parts[n]); Object.assign(boss.ai.gaps[n], { state: 'gone', stray: null }); }
+    for (const [role, i] of gone) { const part = partOn(boss, role, i), gap = boss.ai.gaps[boss.parts.indexOf(part)]; gap.mended = true; shootOffInFlight(sim, boss, part); assert.equal(gap.state, 'gone'); }
     boss.ai.rest = 0;
     const came = [];
     for (let t = 0; t < 70; t += DT) {
@@ -166,7 +167,20 @@ test('with next to nothing left to attack with it still attacks: what it can, an
       sim.step(DT, controls(sim, { throttle: 0 }));
       for (const e of sim.drainEvents()) if (e.type === 'greatgate' && e.what === 'sign') came.push(e.of);
     }
-    assert.ok(came.length >= 6 && new Set(came).size >= 2, `${came}`);
+    assert.ok(came.length >= 6, `${came}`);
+    assert.deepEqual([...new Set(came)].sort(), comes);
+  }
+});
+
+test('a horn home again in the middle of a roll or a rope lights no fan and no beam that nobody saw a sign of', () => {
+  for (const what of ['cartwheel', 'rope']) {
+    const { sim, boss } = met(what), n = boss.parts.indexOf(partOn(boss, 'gatehorn', 3)), gap = boss.ai.gaps[n];
+    shootOffInFlight(sim, boss, boss.parts[n]);
+    const act = begin(boss, what, sim.player);
+    for (let t = 0; t < 20 && act.mode === 'set'; t += DT) { if (gap.stray) gap.stray.t = Math.min(gap.stray.t, 1); sim.step(DT, controls(sim)); }
+    assert.equal(act.fire.spokes[3], false, what);
+    Object.assign(gap, { state: 'whole', shut: 0, stray: null });
+    for (let t = 0; t < 1.5 && boss.ai.act === act; t += DT) { sim.step(DT, controls(sim)); assert.equal(act.fire.spokes[3], false, what); }
   }
 });
 
@@ -178,7 +192,7 @@ test('it changes in the middle of the cuts: its horns and ships swing on from wh
   let was = body.unfold;
   for (let t = 0; t < 4; t += DT) {
     sim.step(DT, controls(sim));
-    assert.ok(Math.abs(body.unfold - was) < 0.05, `from ${was.toFixed(2)} to ${body.unfold.toFixed(2)} in a step`);
+    assert.ok(body.unfold < was + 1e-6 && was - body.unfold < 0.05, `from ${was.toFixed(2)} to ${body.unfold.toFixed(2)} in a step`);
     was = body.unfold;
   }
   assert.ok(boss.ai.change !== null && body.lash.every((l) => l.held === 0));
