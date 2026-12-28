@@ -44,7 +44,7 @@ export const FIRE = Object.freeze({
 /** How a horn slashes: from `back` of whom it is at to `through` past them (radians), `dish` out of flat. */
 export const CUT = Object.freeze({ back: -1.95, through: 1.75, dish: 0.3 });
 /** What fires that go by where they were begun are given to be looked at by themselves (the debug light, a picture). */
-export const SHOWN = Object.freeze({ ship: { long: 1500 }, lane: { long: 1500, far: 900, was: 860, wreck: null }, mill: { wide: 1400 }, geysers: { pillars: new Float32Array(32), laid: 1 } });
+export const SHOWN = Object.freeze({ ship: { long: 1500 }, lane: { long: 1500, far: 900, was: 860, wreck: null }, mill: { wide: 1400 }, geysers: { pillars: Float32Array.from({ length: 2 * FIRE.geysers.many }, (_, i) => { const k = i >> 1, a = -0.7 + 0.12 * k, r = 460 + 90 * Math.sin(k * 2.2); return r * (i % 2 ? Math.sin(a) : Math.cos(a)); }), laid: FIRE.geysers.many } });
 /** Seconds the whole of `kind` takes. */
 export const lasts = (kind) => { const f = FIRE[kind]; return f.ends ?? f.warns + f.comes + f.stands + f.goes; };
 
@@ -171,7 +171,7 @@ export function wholeAt(t, out) {
   const f = FIRE.whole, age = (t - f.bursts) / f.gone;
   out.burst = age > 0;
   out.edge = age > 0 ? mix(620, f.out, 1 - (1 - clamp(age)) ** 2) : mix(480, 620, ease((t - f.shut) / (f.bursts - f.shut)));
-  out.from = age > 0 ? out.edge * mix(0.45, 0.76, clamp(age * 3)) : f.from;
+  out.from = age > 0 ? out.edge * mix(0.45, 0.64, clamp(age * 3)) : f.from;
   out.lit = age > 0 ? (1 - clamp(age)) ** 0.7 : 0.75 * ease((t - f.shut) / (f.bursts - f.shut));
   return out;
 }
@@ -296,9 +296,9 @@ export const SHEETS = Object.freeze({
     out[4] = r / 320 + back; out[5] = u * 5;
   } })),
   geysers: [{ cols: PILLARS * 9, rows: 9, strip: 9, front: true, core: 0, lay(u, v, t, out, fire) { // each a tube that widens as it goes up; the last to be lit has the place of the first
-    const f = FIRE.geysers, c = Math.round(u * (PILLARS * 9 - 1)), n = Math.floor(c / 9), a = ((c % 9) / 8) * TAU, k = pillarIn(n, t), s = pillarAt(k, t, _pillar), at = fire?.pillars, w = pillarWide(v * s.tall) * (1 + 0.12 * Math.sin(a * 3 + v * 9 - t * 9));
-    out[0] = (at ? at[2 * k] : 0) + Math.cos(a) * w; out[1] = (at ? at[2 * k + 1] : 0) + Math.sin(a) * w; out[2] = -f.from - f.high * v * s.tall;
-    out[3] = (at && k < f.many && at[2 * k] < NOWHERE ? s.lit : 0) * (v === 1 ? 0 : 1.5 - 0.7 * v);
+    const f = FIRE.geysers, c = Math.round(u * (PILLARS * 9 - 1)), n = Math.floor(c / 9), a = ((c % 9) / 8) * TAU, k = pillarIn(n, t), s = pillarAt(k, t, _pillar), at = fire?.pillars, w = pillarWide(v * s.tall) * (1 + (0.1 + 0.12 * v) * Math.sin(a * 3 + v * 9 - t * 9) + 0.5 * (1 - v) ** 6), lean = 26 * v * v * Math.sin(t * 5 + k * 2);
+    out[0] = (at ? at[2 * k] : 0) + Math.cos(a) * w + lean; out[1] = (at ? at[2 * k + 1] : 0) + Math.sin(a) * w; out[2] = -f.from - f.high * v * s.tall * (1 + 0.07 * v * Math.sin(a * 2 + t * 11));
+    out[3] = (at && k < f.many && at[2 * k] < NOWHERE ? s.lit : 0) * (v === 1 ? 0 : 1.7 - 1.05 * v);
     out[4] = v * 2.2 + k * 0.37; out[5] = ((c % 9) / 8) * 2;
   } }],
   lane: [{ cols: 18, rows: 14, strip: 3, core: 0, lay(u, v, t, out, fire) { // six lines along it, that burn thicker as it comes
@@ -307,17 +307,17 @@ export const SHEETS = Object.freeze({
     out[3] = k * (e === 0 ? 2.1 : 0);
     out[4] = v * 3; out[5] = e * 0.2 + c * 0.13;
   } }],
-  petals: [{ cols: 54, rows: 17, strip: 9, core: 0, lay(u, v, t, out) {
-    const f = FIRE.petals, s = petalsAt(t, _petals), c = Math.round(u * 53), j = Math.floor(c / 9), e = (c % 9) / 4 - 1, w = v * s.out, a = j * (TAU / 6) + f.turns * t + e * petalWide(w);
+  petals: [0xff7a2a, 0xff2a20].map((hue, odd) => ({ hue, cols: 27, rows: 17, strip: 9, core: 0, lay(u, v, t, out) { // gold and crimson by turns, so that each is told from the next
+    const f = FIRE.petals, s = petalsAt(t, _petals), c = Math.round(u * 26), j = 2 * Math.floor(c / 9) + odd, e = (c % 9) / 4 - 1, w = v * s.out, a = j * (TAU / 6) + f.turns * t + e * petalWide(w);
     petalLine(w, _to);
     out[0] = Math.cos(a) * _to[0]; out[1] = Math.sin(a) * _to[0]; out[2] = -_to[1] - 60 * (1 - e * e) * w;
-    out[3] = s.lit * (Math.abs(e) === 1 || v === 1 ? 0 : 0.8 + 0.6 * e ** 4) * (0.85 + 0.6 * clamp((v - 0.8) / 0.2)) * (1 - 0.3 * w);
+    out[3] = s.lit * (Math.abs(e) === 1 || v === 1 ? 0 : 1 + 0.7 * e ** 4) * (0.9 + 0.6 * clamp((v - 0.8) / 0.2)) * (1 - 0.15 * w);
     out[4] = w * 3.4 + j * 0.31; out[5] = e * 0.7 + j * 0.17;
-  } }],
+  } })),
   whole: [{ cols: 65, rows: 9, core: 0, lay(u, v, t, out) {
     const w = wholeAt(t, _whole), a = u * TAU, r = mix(w.from, w.edge, v) * (1 + 0.03 * v * Math.sin(a * 11 + t * 4));
     out[0] = Math.cos(a) * r; out[1] = Math.sin(a) * r; out[2] = -20 * v * Math.sin(a * 5 - t * 6) - (w.burst ? 0 : 140);
-    out[3] = w.lit * (v === 1 || v === 0 ? 0 : 0.8 + 0.9 * v);
+    out[3] = w.lit * (v === 1 || v === 0 ? 0 : 0.95 + 0.9 * v);
     out[4] = r / 330; out[5] = u * 7;
   } }],
 });

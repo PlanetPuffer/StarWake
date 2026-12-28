@@ -5984,7 +5984,7 @@ export function createSim({
       emit({ type: 'ordnanceHit', targetId: null, pos: o.pos.clone() });
       sim.ordnance.kill(o);
     });
-    if (!boss.plan.breaks) for (const z of [-0.6, 0, 0.6]) { // bow, middle and stern; a warship's go off as it falls
+    if (!boss.plan.breaks && boss.role !== 'greatgate') for (const z of [-0.6, 0, 0.6]) { // bow, middle and stern; a warship's go off as it falls, and the Gate's as it opens
       const at = new Vector3(0, 0, z * boss.radius);
       emit({ type: 'explode', pos: hullPoint(boss, at, at), size: boss.radius * 0.2, id: -1, role: boss.role });
     }

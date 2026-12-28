@@ -32,7 +32,8 @@ export const BROKEN = Object.freeze({
     place(ship, act, q, hold) { return faceOn(ship, q, hold, this, 1) && Math.abs(ship.ai.wheels) < 0.02; },
     light(ship, act, q) {
       let least = Infinity;
-      for (const i of HULLS) { if (thrownOff(ship.ai, i)) continue; const far = arcMiddle(ship.ai.stand, ship.flight, i, _a).distanceToSquared(q.position); if (far < least) [least, act.arc] = [far, i]; }
+      forwardOf(q.quaternion, _v);
+      for (const i of HULLS) { if (thrownOff(ship.ai, i)) continue; const off = arcMiddle(ship.ai.stand, ship.flight, i, _a).sub(q.position).angleTo(_v); if (off < least) [least, act.arc] = [off, i]; } // the one most before their eyes, for they are to see her let go
       const from = arcMiddle(ship.ai.stand, ship.flight, act.arc, _a), late = this.tell + 0.45 + q.position.distanceTo(from) / THROWN.pace;
       act.goes.copy(q.position).addScaledVector(q.velocity, late);
       act.deck = asideOf(_to.copy(act.goes).sub(from).normalize(), q, _u).multiplyScalar(ship.ai.draws.next() < 0.5 ? 1 : -1).clone(); // her deck is to them, and they fly on just over it
@@ -114,7 +115,7 @@ export const BROKEN = Object.freeze({
       flown(hold, pace, 300, 4, 1.4, 0, 1.2);
       for (; f.laid < many && f.t >= f.laid * every; f.laid++) this.lay(ship, act, q, f, f.laid);
     },
-    /** Pillar `k` is laid where they are over its ground, so whoever moves along it is out of it by the time it stands; or, two in three, to one side of that and the other. */
+    /** Pillar `k` is laid where they are over its ground, so whoever moves along it is out of it by the time it stands; or, two in three, to one side of that and the other, half of them farther along, before their eyes. */
     lay(ship, act, q, f, k) {
       const { draws } = ship.ai;
       _q.copy(f.turn).conjugate();
@@ -124,7 +125,7 @@ export const BROKEN = Object.freeze({
       _u.applyQuaternion(_q).setZ(0);
       if (_u.length() < 8) _u.set(-_to.y, _to.x, 0);
       _u.normalize();
-      const side = k % 2 ? 1 : -1, off = k % 3 === 0 ? side * draws.range(0.4, 1) * this.off : side * draws.range(...this.flank), along = k % 3 === 0 ? 0 : draws.range(-70, 30);
+      const side = k % 2 ? 1 : -1, off = k % 3 === 0 ? side * draws.range(0.4, 1) * this.off : side * draws.range(...this.flank), along = k % 3 === 0 ? 0 : k % 3 === 1 ? draws.range(-70, 30) : draws.range(60, 260);
       const x = _to.x + _u.x * along - _u.y * off, y = _to.y + _u.y * along + _u.x * off, r = Math.sqrt(x * x + y * y), on = r > this.inner && r < this.outer; // (only out of its own ground: where there is none there is no pillar)
       f.pillars[2 * k] = on ? x : NOWHERE;
       f.pillars[2 * k + 1] = on ? y : NOWHERE;

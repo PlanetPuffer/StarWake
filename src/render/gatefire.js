@@ -12,7 +12,7 @@ const NEAR = 60;        // a sheet is seen through this near to the eye
 const SIZE = 256;       // the noise's width in pixels
 const AT_ONCE = 2;      // fires of one kind burning at once, at most…
 const CUTS = 3;         // …but for its cuts, which stand together
-const HUES = Object.freeze({ wall: 0xff6a26, arms: 0x62e63c, lid: 0xff6a26, face: 0xff6a26, war: 0xff7a2a, slot: 0xff5a22, hollow: 0x62e63c, filled: 0xff6a26, wheel: 0xff6a26, rope: 0x62e63c, cut: 0xff8a30, ship: 0x58a8ff, mill: 0xff6a26, geysers: 0xff6a26, lane: 0xffc890, petals: 0xff5a22, whole: 0xffa840 }); // green: you may be inside; orange: you may not
+const HUES = Object.freeze({ wall: 0xff6a26, arms: 0x62e63c, lid: 0xff6a26, face: 0xff6a26, war: 0xff7a2a, slot: 0xff5a22, hollow: 0x62e63c, filled: 0xff6a26, wheel: 0xff6a26, rope: 0x62e63c, cut: 0xff8a30, ship: 0x58a8ff, mill: 0xff6a26, geysers: 0xff6a26, lane: 0xffc890, whole: 0xffa840 }); // green: you may be inside; orange: you may not
 
 /** A noise that repeats, 0 to 1, in two grains: red the slow one, green the fine. */
 function grain() {
@@ -179,11 +179,11 @@ const SPARKS = {
   petals(put, t) { // six roots of light; then what falls from each as it comes down
     const f = FIRE.petals, s = petalsAt(t, _s), g = clamp(t / f.warns) * (1 - ease((t - f.warns) / 0.8));
     if (g > 0) for (let j = 0; j < 6; j++) { const a = j * Math.PI / 3 + f.turns * t; for (let i = 0; i < 12; i++) { const v = i / 12 * 0.42; petalLine(v, _m); put(Math.cos(a) * _m[0], Math.sin(a) * _m[0], -_m[1], (i ? 9 : 130), i ? GOLD : ORANGE, (i ? 2.4 * clamp(g * 1.6 - v) : 1.2 * g)); } }
-    if (s.lit > 0) strewn(put, SHEETS.petals[0], t, 230, 0.3, 70, GOLD, 2.8);
+    if (s.lit > 0) for (const sheet of SHEETS.petals) strewn(put, sheet, t, 115, 0.3, 70, GOLD, 2.8);
   },
   whole(put, t) { // two rings of light, where its ring will shut; and then what the burst throws out
     const f = FIRE.whole, w = wholeAt(t, _s), g = clamp((t - 0.1) / 0.5) * (1 - ease((t - f.shut) / 0.4));
-    if (g > 0) for (const r of [f.ring - 120, f.ring + 210]) for (let i = 0; i < 90; i++) { const a = (i / 90 + t * 0.02) * 2 * Math.PI; put(Math.cos(a) * r, Math.sin(a) * r, 0, 9, ORANGE, 2.8 * g * (0.75 + 0.25 * Math.sin(t * 14))); }
+    if (g > 0) for (const r of [f.ring - 120, f.ring + 210]) for (let i = 0; i < 150; i++) { const a = (i / 150 + t * 0.02) * 2 * Math.PI; put(Math.cos(a) * r, Math.sin(a) * r, 0, 11, ORANGE, 3 * g * (0.75 + 0.25 * Math.sin(t * 14))); }
     if (t > f.shut && !w.burst) put(0, 0, -160, 300 + 700 * w.lit, GOLD, 1.3 * w.lit);
     if (w.burst) { const age = t - f.bursts; put(0, 0, 0, 1900, WHITE, 1.3 * Math.exp(-age * 5)); put(0, 0, 0, 800, GOLD, 0.9 * Math.exp(-age * 1.3)); }
     if (t > f.shut) strewn(put, SHEETS.whole[0], t, 260, 0.3, 110, GOLD, 3);

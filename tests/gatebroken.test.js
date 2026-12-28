@@ -7,7 +7,7 @@ import { BOSS_PHASES } from '../src/sim/boss.js';
 import { GATE, changeOf, partOf, thrownOff } from '../src/sim/gatebody.js';
 import { FIRE } from '../src/sim/gateshapes.js';
 import { HULLS } from '../src/gen/warships/gate/rig.js';
-import { BROKEN, THROWN } from '../src/sim/gatebroken.js';
+import { BROKEN, THROWN, arcMiddle } from '../src/sim/gatebroken.js';
 import { LAST, deadArc } from '../src/sim/gateheart.js';
 import { begin } from '../src/sim/gateattacks.js';
 import { ATTACKS, attacked, gate } from './gateways.js';
@@ -49,6 +49,14 @@ test('a warship it throws never comes back: she flies on past you, breaks up, an
   for (const p of boss.parts) if (p.role !== 'gateeye' && p.role !== 'gateheart' && p.role !== 'gatepetal' && partOf(p).arc === o.arc) assert.equal(p.alive, false, p.mount.joint);
   bring(sim, boss, 5);
   assert.ok(ai.husk.hull.reach > 0 && thrownOff(ai, o.arc), 'nor is she in its dead ring');
+});
+
+test('it throws the warship most before their eyes, so that they see her let go', () => {
+  for (const want of HULLS) {
+    const { sim, boss } = gate({ stage: 4, at: new Vector3(0, 0, -far(ATTACKS.letgo)) }), act = begin(boss, 'letgo', sim.player), way = new Vector3();
+    for (let t = 0; t < 25 && !act.fire; t += DT) sim.step(DT, { ...controls(sim), aimDir: way.copy(arcMiddle(boss.ai.stand, boss.flight, want, way)).sub(sim.player.flight.position).normalize() });
+    assert.equal(act.arc, want);
+  }
 });
 
 test('it has three to throw, half a minute apart at the least, and does without when they are gone', () => {
@@ -142,6 +150,7 @@ test('killed in any stage, one wreck stands: open, solid, drifting no faster tha
     const said = [];
     hit(sim, boss, new Vector3(300, 250, -900), new Vector3(300, 250, 0), 60);
     assert.equal(sim.boss, null, `stage ${stage}`);
+    assert.ok(!sim.drainEvents().some((e) => e.type === 'explode' && e.role === 'greatgate' && e.id === -1), 'no fireballs before it to hide it as it opens');
     pass(sim, GATE.opens + 6, () => said.push(...sim.drainEvents().filter((e) => e.what === 'open')));
     assert.equal(said.length, 1);
     assert.ok(sim.gateWreck.flight.velocity.length() <= GATE.drift + 1e-9);

@@ -114,7 +114,7 @@ export const HEART = Object.freeze({
   },
   /** It opens like a flower: six petals of fire rise before it, curl over and come down all round it. In, close to it; or out between two. */
   flower: {
-    likes: [0, 0, 0, 0, 1.1], all: true, fire: 'petals', takes: 14, again: 0.5, near: 960, far: 1320, tell: FIRE.petals.warns, does: FIRE.petals.ends - FIRE.petals.warns, falls: 1.5, into: 0.12,
+    likes: [0, 0, 0, 0, 1.1], all: true, fire: 'petals', takes: 14, again: 0.5, near: 820, far: 1080, tell: FIRE.petals.warns, does: FIRE.petals.ends - FIRE.petals.warns, falls: 1.5, into: 0.12,
     place(ship, act, q, hold) { return faceOn(ship, q, hold, this, 0.4); },
     /** Its axis turned from them so that where they will be is where a petal comes down, and stays; in the middle of one. */
     light(ship, act, q) {
