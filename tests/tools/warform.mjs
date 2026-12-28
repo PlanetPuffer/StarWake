@@ -1,18 +1,18 @@
 // How two armies on the ground (src/sim/groundwar.js) stand, fire and fall, by seed: what a film shows and a test cannot say in a word.
 //
-//   node tests/tools/warform.mjs [--seeds 1-6] [--seconds 200] [--role push] [--side compact] [--calm] [--marks n]
-// `--calm`: with nobody in the air over them; `--marks`: so many of theirs hit by you all the time, the foremost.
+//   node tests/tools/warform.mjs [--seeds 1-6] [--seconds 200] [--role push] [--side compact] [--calm] [--over] [--marks n]
+// `--calm`: with nobody in the air over them; `--over`: you go round over the front, 130 up, for all to fire at, and do nothing (else you stay where you came in); `--marks`: so many of theirs hit by you all the time, the foremost.
 //
 // A line a seed: how much they are `lined` up (of the pairs of one army within 180 of each other, the share that lies within 7 degrees of straight along or straight across the strip: 0.16 is chance),
 // the rounds in the air (the mean, and what 1 moment in 20 has more than; of the mean, what the armies fire at each other, `up` at whoever flies, and what the ships fire and drop, `sky`; `mines` lie apart; how many ships `fly`), great shells aloft at the most, shots a minute, the share of moments with nothing in the air, vehicles lost (yours, theirs), the least room between
 // two hulls of one army (below 0: one in the other) and between two foes, the share dug in, the most new ways one made from one spot, barred by another, the steepest ground one stood on (degrees), and how far the front went.
 import { Vector3 } from 'three';
 import { createWarLine } from '../../src/render/warline.js';
-import { hullGap, warSim } from '../groundwarkit.js';
+import { circle, hullGap, warSim } from '../groundwarkit.js';
 import { DT, controls } from '../simkit.js';
 
 const arg = (name, usual) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? usual : process.argv[i + 1]; };
-const [from, to = from] = arg('seeds', '1-6').split('-').map(Number), seconds = Number(arg('seconds', 200)), role = arg('role', 'push'), calm = process.argv.includes('--calm'), side = arg('side', 'compact'), marks = Number(arg('marks', 0));
+const [from, to = from] = arg('seeds', '1-6').split('-').map(Number), seconds = Number(arg('seconds', 200)), role = arg('role', 'push'), calm = process.argv.includes('--calm'), over = process.argv.includes('--over'), side = arg('side', 'compact'), marks = Number(arg('marks', 0));
 const ALONG = /^(cannon|light|rattle) /; // what one army fires at the other
 const mean = (a) => a.reduce((n, x) => n + x, 0) / Math.max(1, a.length), sums = [];
 
@@ -25,6 +25,7 @@ for (let seed = from; seed <= to; seed++) {
   let great = 0, dug = 0, stood = 0, shots = 0, lined = 0, pairs = 0, near = Infinity, foes = Infinity, ways = 0, steep = 0, f0 = Infinity, f1 = -Infinity;
   for (let i = 0; i < seconds / DT; i++) {
     if (marks && i % 30 === 0) for (const v of armies[1].driven.list.filter((o) => o.ship.alive).sort((p, q) => at.u(p.ship.flight.position.x, p.ship.flight.position.z) - at.u(q.ship.flight.position.x, q.ship.flight.position.z)).slice(0, marks)) sim.groundFight.mark(v.ship);
+    if (over) circle(sim);
     sim.step(DT, controls(sim));
     line.step(DT);
     for (const a of armies) for (const v of a.driven.list) if (!sides.has(v.ship.id)) sides.set(v.ship.id, a);

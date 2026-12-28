@@ -54,7 +54,7 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
   const armies = [yours, theirs].map((side, k) => ({ side, way: k ? -1 : 1, fore: -Infinity, next: 0, sent: 0, marks: [], prey: null, foe: null, driven: null, squads: [], paths: null, ways: [{ from: 'end', points: null, breach: 0 }] }));
   armies[0].foe = armies[1];
   armies[1].foe = armies[0];
-  armies[0].prey = []; // (theirs go for you and your wing, as at Cairn, and with neither in reach for your navy's fliers)
+  armies[0].prey = []; // (theirs go for you and your wing, as at Cairn, and their flak tanks, with neither in reach, for your navy's fliers)
   const flying = []; // …these
   const bunkers = [], stands = [];
 
@@ -154,7 +154,7 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
       if (d < least && inFront(ship, e) && (!e.grounded || exchanges.answers(e)) && world.clear(from, e.flight.position, e)) [best, least] = [e, d];
     };
     if (a.prey) for (const e of a.prey) look(e);
-    else { look(sim.player, 0.6); for (const w of sim.wing) if (w.side === sim.player.side) look(w); for (const e of flying) look(e); }
+    else { look(sim.player, 0.6); for (const w of sim.wing) if (w.side === sim.player.side) look(w); }
     if (!best) for (const m of a.marks) if (m.kind === 'vehicle') look(m.e);
     return best;
   }

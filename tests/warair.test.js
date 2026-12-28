@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import { Color, Group, Vector3 } from 'three';
 import { circle, warSim } from './groundwarkit.js';
 import { DT, controls } from './simkit.js';
-import { FIRE } from '../src/sim/groundwar.js';
+import { createRng } from '../src/core/rng.js';
+import { FIRE, POST_GUN } from '../src/sim/groundwar.js';
+import { createFlierLots } from '../src/sim/groundfliers.js';
 import { createEffects } from '../src/render/effects.js';
 import { createOrdnanceView } from '../src/render/ordnance.js';
 import { createWarFlights, LINE } from '../src/render/warflights.js';
@@ -234,4 +236,38 @@ test('every ship over it draws a line behind it, in its navy\'s light, and lets 
   kill(sim, air.theirs[0]);
   fly(sim, 0.5, () => flights.update(sim.time, drawn));
   assert.equal(lit()[1], was - 1);
+});
+
+test('with you in the thick of it ground and air together have some 16 rounds up at most, the ground alone having 10; a post gun of yours fires three at a time, at nobody far off', () => {
+  let rounds = 0, looks = 0;
+  for (const seed of [2, 3, 6]) {
+    const sim = war({ seed }), guns = new Map(sim.groundFight.places.filter((p) => p.gun?.friendly).map((p) => [p.gun.id, { gun: p.gun, at: [] }]));
+    assert.ok(guns.size && sim.groundFight.places.every((p) => !p.gun || p.gun.friendly || p.gun.salvo === null), "what theirs fire at you is as anywhere");
+    fly(sim, 100, (events, i) => {
+      for (const ev of events) if (ev.type === 'shot' && guns.has(ev.id)) guns.get(ev.id).at.push(sim.time);
+      for (const { gun } of guns.values()) if (gun.alive && gun.ai.quarry && i % 30 === 0) assert.ok(gun.ai.quarry.flight.position.distanceTo(gun.flight.position) < POST_GUN.reach + 60);
+      if (i % 6) return;
+      looks++;
+      sim.projectiles.forEachActive(() => rounds++);
+      sim.ordnance.forEachActive((o) => { if (o.kind !== 'mine') rounds++; });
+    });
+    for (const { at } of guns.values()) for (let k = POST_GUN.shots; k < at.length; k++) assert.ok(at[k] - at[k - POST_GUN.shots] > POST_GUN.rest, `${at[k - POST_GUN.shots]} to ${at[k]}`);
+  }
+  assert.ok(rounds / looks < 17, `${(rounds / looks).toFixed(1)} rounds in the air`);
+});
+
+test('a lot of raiders is sent at the port or not as one, asked once a lot, and never where there is none to ask', () => {
+  const lots = (port) => {
+    let asked = 0;
+    const l = createFlierLots({
+      sim: {}, rng: createRng(3), mix: [['dart', 1]], most: 40, first: 0, every: [1, 1], lob() {}, fly: (role, count) => Array.from({ length: count }, () => ({ role, alive: true })),
+      raid: { roles: ['dart'], load: 8, bomb: RAIDS.bomb, aim: () => null, hidden: () => false, ...(port && { port: () => asked++ % 2 === 0 }) },
+    });
+    l.owe(4);
+    for (let i = 0; i < 4; i++) l.next(1);
+    const by = [0, 1, 2, 3].map((job) => [...new Set(l.fliers.filter((e) => e.raid.job === job).map((e) => e.raid.port))]);
+    return { by, asked };
+  };
+  assert.deepEqual(lots(true), { by: [[true], [false], [true], [false]], asked: 4 });
+  assert.deepEqual(lots(false).by, [[false], [false], [false], [false]]);
 });

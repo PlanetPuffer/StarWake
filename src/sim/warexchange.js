@@ -11,11 +11,11 @@ export const ARMS = Object.freeze({
   ...VEHICLES,
   tank: { ...VEHICLES.tank, every: 3, damage: 15, arm: 'cannon', light: { ...VEHICLES.tank.light, rakes: { ...VEHICLES.tank.light, arm: 'light', damage: 0.7, shots: 4, apart: 0.1, gap: [1, 2.2] } } },
 });
-/** …and yours, whose guns for what flies have theirs for a mark, not you: a flak tank fires half the shells, each doing twice as much, a tank's light gun four for five, so that the sky over a battle is no carpet of them. Theirs fire at you as at Cairn. */
+/** …and yours, whose guns for what flies have theirs for a mark, not you: a flak tank fires fewer shells, each doing two and a half times as much, a tank's light gun too, so that the sky over a battle is no carpet of them. Theirs fire at you as at Cairn. */
 export const YOUR_ARMS = Object.freeze({
   ...ARMS,
-  tank: { ...ARMS.tank, light: { ...ARMS.tank.light, every: 1, damage: 2.5 } },
-  flaktank: { ...ARMS.flaktank, burst: 3, rest: [3.5, 4.9], damage: 2 * ARMS.flaktank.damage },
+  tank: { ...ARMS.tank, light: { ...ARMS.tank.light, every: 1.6, damage: 4 } },
+  flaktank: { ...ARMS.flaktank, burst: 3, rest: [4.6, 6], damage: 2.5 * ARMS.flaktank.damage },
 });
 /** Exchanges at once, for how long that many (s); how long one lasts and a squad is quiet after it; how far apart two are; and how late whoever is shot at answers. */
 const AT_ONCE = [3, 3, 2, 3, 2, 1], TILL = [10, 18], LASTS = [6, 10], RESTS = [3, 7], APART = 95, ANSWERS = [0.6, 1.8], OPENS = 1.3;
