@@ -1008,6 +1008,7 @@ export function createSim({
       mount: null, // a host's part (a boss's, a small machine's): where it is pinned (see boss.js)
       idle: false, // a capital's part that neither thinks, flies nor fires (see capitalraid.js IDLE_PARTS): the step's ship loops pass it over
       salvo: null, // over a battle, it fires so many `shots` at a time and `rest`s (s, see warair.js)
+      falls: false, // shot down it goes down whole and burning, as those over a battle do (see fallen.js)
       band: null, // over a battle, the heights it stays between, { from, to } (see warair.js)
       grounded: false, // a ground target, held where it stands on a surface, `up` along the ground's normal
       objective: false, // one the surface's objective counts (a required target, not an optional gun)
@@ -2620,7 +2621,8 @@ export function createSim({
         const ships = sim.spawnGroup(role, at, count, lookRotation(at, to, new Quaternion()), looks.int(0, 0xffffffff), { side, radius: ROLE_RADIUS[role][1] * WIDER });
         for (const e of ships) {
           e.salvo = SALVOS[e.role] ?? null;
-          e.ai.power = (side === ship.side ? OURS_FIRE * wingGrowth(sim.difficulty.damage) : sim.difficulty.damage) * (e.salvo?.hits ?? 1);
+          e.ai.power = (side === ship.side ? OURS_FIRE * wingGrowth(sim.difficulty.damage) : sim.difficulty.damage);
+          e.falls = true;
           if (side === ship.side) e.dmg = createDamageable({ hull: e.dmg.hullMax * OURS_HULL, shield: e.dmg.shieldMax * OURS_HULL });
         }
         return ships;
@@ -5695,7 +5697,7 @@ export function createSim({
   function breakUp(ship) {
     const f = ship.flight, velocity = (ship.mount?.host ?? ship).flight.velocity.clone();
     if (ship.plan.breaks) return { ...fallApart(ship), quaternion: f.quaternion.clone(), velocity };
-    const kind = wreckClass(ship, !terrain), falls = ship.band !== null, lies = ship.role === 'vehicle' || ship.lander ? ship.plan.foot : falls ? ship.radius * 0.35 : null, stays = lies !== null || (battle !== null && kind === 'big');
+    const kind = wreckClass(ship, !terrain), { falls } = ship, lies = ship.role === 'vehicle' || ship.lander ? ship.plan.foot : falls ? ship.radius * 0.35 : null, stays = lies !== null || (battle !== null && kind === 'big');
     const cells = cutPlan(ship.plan, wreckRng, WRECK_CHUNKS[kind]).map((c) => ({ ...c, hulk: null }));
     const keep = [...cells].sort((a, b) => b.reach - a.reach).slice(0, stays ? 0 : WRECK_HULKS[kind]);
     const ships = keep.length ? shipsHere().filter((s) => s.alive && s.mount?.host !== ship) : [];
@@ -5711,7 +5713,7 @@ export function createSim({
     }
     crowdWrecks();
     if (keep.length) rebuildObstacleGrid();
-    return { quaternion: f.quaternion.clone(), velocity, cells, stays, lies, falls };
+    return { quaternion: f.quaternion.clone(), velocity, cells, stays, lies, ...(falls && { falls }) };
   }
 
   /** Past MAX_WRECK_HULKS hulks the oldest go. */
@@ -8623,7 +8625,7 @@ export function createSim({
       _w.copy(_n).multiplyScalar(stats.boltSpeed ?? tuning.enemyBoltSpeed).add(f.velocity);
       const life = ship.role === 'broadside' ? shellLife(ship, ENEMY_BOLT_LIFE) : ENEMY_BOLT_LIFE; // a great gun's gets there from however far
       fired = sim.projectiles.spawn({
-        pos: _v, vel: _w, damage: (formOf(ship)?.damage ?? stats.boltDamage ?? tuning.enemyBoltDamage) * damageScale(ship), owner: 'enemy', life, radius: stats.boltRadius ?? BOLT_RADIUS,
+        pos: _v, vel: _w, damage: (formOf(ship)?.damage ?? stats.boltDamage ?? tuning.enemyBoltDamage) * damageScale(ship) * (ship.salvo?.hits ?? 1), owner: 'enemy', life, radius: stats.boltRadius ?? BOLT_RADIUS,
         damageKind: fireOf(ship), source: ship.id, side: firesFor(ship), burst: stats.burst ?? 0, clearOf: flownClear(ship, _v, _w, life),
         fall: ship.ai.rise > 0 ? overWall(ship, _v, _n, stats.boltSpeed) : 0, // (a field gun's, over the ground between)
       });

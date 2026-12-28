@@ -366,7 +366,7 @@ const FULL_AIR = `{ const { sim } = sw, { air, theirs, field: { at } } = sim.gro
     if (air.theirs.length < 7) throw new Error('the air never filled: ' + air.theirs.length);
     const V = sim.player.flight.position.constructor, spot = (i) => { const u = 520 + (i * 53) % 210, v = -150 + (i * 97) % 300, x = at.x(u, v), z = at.z(u, v); return new V(x, sim.terrain.surfaceAt(x, z) + 60 + (i * 41) % 130, z); };
     up().forEach((e, i) => e.flight.position.copy(spot(i)));
-    for (let i = 0; i < 5; i++) { const [e] = sim.spawnGroup('strafer', spot(20 + i), 1, undefined, i, { side: theirs, radius: 7 }); e.band = { from: -1e9, to: 1e9 }; sw.advance(1 / 60); sim.projectiles.spawn({ pos: e.flight.position.clone(), vel: new V(0, 0, 1), damage: 1e7, owner: 'player', life: 0.1, radius: 5 }); sw.advance(0.1); } }`;
+    for (let i = 0; i < 5; i++) { const [e] = sim.spawnGroup('strafer', spot(20 + i), 1, undefined, i, { side: theirs, radius: 7 }); e.falls = true; sw.advance(1 / 60); sim.projectiles.spawn({ pos: e.flight.position.clone(), vel: new V(0, 0, 1), damage: 1e7, owner: 'player', life: 0.1, radius: 5 }); sw.advance(0.1); } }`;
 /** Each scene: page code over `sw` (window.starwake) `key(code)`, a key pressed, and `chord(code)`, one pressed with Tab held (a debug key); every one starts from its own sector. */
 export const SCENES = {
   space: SPACE('belt', 12),

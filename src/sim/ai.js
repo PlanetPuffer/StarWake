@@ -1230,7 +1230,7 @@ export const visible = (sim, ship) => {
 const KEEPS_IN = 1.5; // how hard one with a `band`, heights it stays between over a battle (see warair.js), is turned back into it
 function steer(ship, sim, seekDir, avoidWeight, also = NO_OBSTACLES) {
   _steer.copy(seekDir).addScaledVector(avoidance(ship, sim, _avoid, also), avoidWeight);
-  if (ship.band !== null) _steer.y += Math.max(0, Math.min(KEEPS_IN, (ship.band.from - ship.flight.position.y) / 60)) - Math.max(0, Math.min(KEEPS_IN, (ship.flight.position.y - ship.band.to) / 60));
+  if (ship.band !== null) _steer.y += Math.max(0, Math.min(KEEPS_IN, (ship.band.from - ship.flight.position.y) / 30)) - Math.max(0, Math.min(KEEPS_IN, (ship.flight.position.y - ship.band.to) / 30));
   if (_steer.lengthSq() < 1e-12) _steer.copy(seekDir); // avoidance cancelled the seek exactly: just seek
   return steerToward(ship.flight, _steer.normalize());
 }

@@ -251,7 +251,6 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
   const sideOf = (id) => sides.get(id);
   const sides = new Map(); // by id, the dead too: a shot outlives who fired it
   const known = (e, side) => { sides.set(e.id, side); return e; };
-  const flown = new Map(); // …and who flies, the dead too
   let looked = 0;
   const gone = (list, dead) => { let n = 0; for (let i = 0; i < list.length; i++) if (!dead(list[i])) list[n++] = list[i]; list.length = n; };
   const isGone = (m) => !m.e.alive, isDown = (b) => !b.ship.alive;
@@ -266,11 +265,13 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
   armies.forEach(drawUp);
   for (const e of stands) known(e, e.side);
   for (const a of armies) for (const v of a.driven.list) known(v.ship, a.side);
-  const air = createWarAir({ ...world, fly: (side, ...of) => world.fly(side, ...of).map((e) => { flown.set(e.id, e); return known(e, side); }) }, { armies, places, field }, { rng: rng.fork('air'), sector });
+  const air = createWarAir({ ...world, fly: (side, ...of) => world.fly(side, ...of).map((e) => known(e, side)) }, { armies, places, field }, { rng: rng.fork('air'), sector });
 
   return {
     /** The places, from your end: `{ n, u, mast, side (who holds it, or null), held (s someone else has stood there), by }`. */
     places, field, yours, theirs, role,
+    /** Whose ship, vehicle or gun `id` is or was, a navy; undefined for you, your wing and whatever is neither army's. */
+    sideOf,
     /** Who fights over it (warair.js). */
     air,
     /** Both armies: `{ side, way, driven, marks }`, yours first. */
@@ -293,7 +294,7 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
     takes(ship, source) {
       const by = sideOf(source);
       if (by === undefined || ship === sim.player || ship.wing || air.bombs(source)) return 1;
-      if (!ship.grounded && by === yours && flown.has(source)) air.sting(ship, flown.get(source));
+      if (!ship.grounded && by === yours) air.sting(ship, source);
       if (!ship.grounded && by !== yours) return 1;
       return (by === yours ? gunFire(ship, sim.time, FIRE.spotted, FIRE.yours) : FIRE.theirs) * (ship.ai?.war?.dug ? FIRE.dugIn : 1);
     },

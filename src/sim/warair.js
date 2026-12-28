@@ -29,9 +29,9 @@ export const OURS_HULL = 0.4;
 export const SALVOS = Object.freeze({ dart: Object.freeze({ shots: 3, rest: 1, hits: 2 }), strafer: Object.freeze({ shots: 6, rest: 0.7, hits: 1.8 }), gunboat: Object.freeze({ shots: 3, rest: 1.8, hits: 2.3 }) });
 /** A raid of theirs drops so many shells, each doing what those that fall on your base do, but dark, and let go of without a flash: they fall from a ship you can see. */
 export const LOAD = 8, BOMB = Object.freeze({ ...RAIDS.bomb, falls: true });
-/** A bombing run of yours: how many strafers, how many shells each and what one does, how low they come (over the ground), from how far behind you, and the most and least they fly to it. */
-export const RUN = Object.freeze({ ships: 2, shells: 5, low: 46, behind: 300, way: [520, 1000], drops: 120, apart: 7, aside: 13, bomb: { damage: 40, blast: 16, flies: 1.1, lob: 4, falls: true }, leaves: 9 });
-/** Every second lot of theirs that you broke brings one: half of it at least shot down by you or your wing, and you had a hand in it. */
+/** A bombing run of yours: how many strafers, how many shells each and what one does (OURS_FIRE of it), how low they come (over the ground), from how far behind you, and the most and least they fly to it. */
+export const RUN = Object.freeze({ ships: 2, shells: 5, low: 46, behind: 300, way: [520, 1000], drops: 120, apart: 7, aside: 13, bomb: { damage: 80, blast: 16, flies: 1.1, lob: 4, falls: true }, leaves: 9 });
+/** Every second lot of theirs that you broke brings one, one run at a time: half of it at least shot down by you or your wing, or by anyone just after you hit it, and you had a hand in it. */
 export const WINS = 2;
 /** The most ships that are up in all, beside your wing. */
 export const AIR_MOST = THEIRS + YOURS + RUN.ships;
@@ -124,12 +124,12 @@ export function createWarAir({ sim, emit, lob, open, fly, leave }, { armies, pla
       else e.raids = markFor(e, sim, 'flier', { seen: p.alive && !p.unseen, may: anywhere, squad: true });
     }
   }
-  const armoured = [], anywhere = () => true, near = (w, e) => (e.alive && e.side === mine.side ? e.flight.position.distanceTo(w.flight.position) : Infinity);
+  const armoured = [], anywhere = () => true, near = (w, e) => (e.alive && (up.includes(e) || armoured.includes(e)) ? e.flight.position.distanceTo(w.flight.position) : Infinity); // (never you or your wing)
 
   // ---------- yours ----------
 
-  const ours = OURS.flies.filter(([, from]) => sector >= from).map(([role]) => ({ role, ship: null, wait: 0, gone: false })), up = [];
-  let spare = OURS.all - ours.length;
+  const ours = OURS.flies.filter(([, from]) => sector >= from).map(([role]) => ({ role, ship: null, wait: 0 })), up = [];
+  let spare = OURS.all;
   /** How far enemy `e` counts as for `w` of yours: nearer on its way to your armour, farther with another of yours on it. */
   function far(w, e) {
     if (!e.alive || e.hidden || e.arrival > 0 || (!e.grounded && (e.mount || !hostile(mine.side, e.side)))) return Infinity;
@@ -151,15 +151,14 @@ export function createWarAir({ sim, emit, lob, open, fly, leave }, { armies, pla
   }
   function send(dt) {
     for (const s of ours) {
-      if (s.ship?.alive || s.gone) continue;
-      if (s.ship) {
-        Object.assign(s, { ship: null, wait: OURS.back, gone: spare === 0 });
-        spare = Math.max(0, spare - 1);
-      }
+      if (s.ship?.alive) continue;
+      if (s.ship) Object.assign(s, { ship: null, wait: OURS.back });
       s.wait -= dt;
-      if (s.wait > 0 || s.gone) continue;
+      if (s.wait > 0 || spare === 0) continue;
       const [ship] = come(mine, s.role, 1, sim.time < 1 ? COMES.ours : COMES.ahead);
-      if (ship) s.ship = ship;
+      if (!ship) continue;
+      s.ship = ship;
+      spare--;
     }
   }
 
@@ -235,8 +234,8 @@ export function createWarAir({ sim, emit, lob, open, fly, leave }, { armies, pla
       ship.lot.yours = true;
       Object.assign(ship.ai, { quarry: p, quarryT: ON_YOU }); // it turns on you
     },
-    /** `ship` of theirs was hit by `by`, one of your navy's. */
-    sting(ship, by) { Object.assign(ship, { stungBy: by, stungAt: sim.time }); },
+    /** `ship` of theirs was hit by `by`, the id of one of your navy's. */
+    sting(ship, by) { for (const e of up) if (e.id === by) Object.assign(ship, { stungBy: e, stungAt: sim.time }); },
     /** `ship` is shot down, `by` 'player', 'wing' or anyone else. */
     fell(ship, by) {
       const { lot } = ship;
@@ -253,7 +252,7 @@ export function createWarAir({ sim, emit, lob, open, fly, leave }, { armies, pla
       theirs.step(dt);
       theirs.next(dt);
       send(dt);
-      if (owed > 0) { const on = foremost(); if (on && set(on)) owed--; }
+      if (owed > 0 && !bombers.length) { const on = foremost(); if (on && set(on)) owed--; }
       bombs(dt);
       look -= dt;
       if (look > 0) return;

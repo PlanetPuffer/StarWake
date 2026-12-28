@@ -9,6 +9,7 @@ import { createEffects } from '../src/render/effects.js';
 import { createOrdnanceView } from '../src/render/ordnance.js';
 import { createWarFlights, LINE } from '../src/render/warflights.js';
 import { createOrdnance } from '../src/sim/ordnance.js';
+import { RAIDS } from '../src/sim/basefight.js';
 import { AIR_MOST, RUN, THEIRS, YOURS } from '../src/sim/warair.js';
 
 const war = (over) => { const sim = warSim(over); sim.invincible = true; return sim; };
@@ -46,7 +47,7 @@ test('they come out of the haze, never beside you, and keep to their layers: the
   for (const seed of [3, 4]) {
     const sim = war({ sector: 12, seed, side: 'hegemony' }), { air } = sim.groundFight, met = new Set();
     fly(sim, 90, (_, i) => {
-      for (const e of [...air.theirs, ...air.ours]) if (!met.has(e)) { met.add(e); assert.ok(e.flight.position.distanceTo(sim.player.flight.position) > 200, 'beside you'); }
+      for (const e of [...air.theirs, ...air.ours]) if (!met.has(e)) { met.add(e); assert.ok(e.flight.position.distanceTo(sim.player.flight.position) > 300, 'beside you'); }
       if (i % 30 === 0) for (const e of met) if (e.alive) at[['gunboat', 'frigate', 'sniper', 'aegis'].includes(e.role) ? 'big' : 'rest'].push(high(sim, e));
     });
   }
@@ -84,7 +85,7 @@ test('one lot in two bombs your armour, and turns on you when you hit it; the re
 });
 const armies0 = (sim) => sim.groundFight.armies[1].driven.list[0].ship;
 
-test('left alone yours hold the sky about a minute and a half, then lose it: with nobody hit by you half of theirs go for your navy\'s and your armour, and no run of yours ever comes', () => {
+test('left alone yours hold the sky one to three minutes, then lose it: with nobody hit by you half of theirs go for your navy\'s and your armour, and no run of yours ever comes', () => {
   const held = [], on = { you: 0, others: 0 };
   for (const [seed, sector, side] of [[21, 3, 'compact'], [22, 5, 'hegemony'], [23, 8, 'compact'], [24, 12, 'hegemony'], [25, 5, 'compact'], [26, 8, 'hegemony'], [27, 12, 'compact']]) {
     const sim = war({ seed, sector, side }), { air } = sim.groundFight;
@@ -99,8 +100,7 @@ test('left alone yours hold the sky about a minute and a half, then lose it: wit
     assert.ok(!events.some((e) => e.type === 'bombRun'));
   }
   held.sort((a, b) => a - b);
-  console.log(`one or none of yours left after ${held.map(Math.round).join(' ')} s`);
-  assert.ok(held[3] >= 45 && held[3] <= 180, `${held.map(Math.round)}`);
+  assert.ok(held[3] >= 60 && held[3] <= 180, `${held.map(Math.round)}`);
   assert.ok(on.others > 0.35 * (on.you + on.others), JSON.stringify(on));
 });
 
@@ -162,11 +162,53 @@ test('they fire a few shots and stop: never more than six in a row from one ship
   assert.ok(shots > 20 && shots < 60 * 6, `${shots} in a minute`);
 });
 
-test('whoever is shot down over it falls, burning, and stays where it comes down', () => {
+test('with nothing left to send your navy sends again once you break a lot', () => {
+  const sim = war({ sector: 5, seed: 7 }), { air } = sim.groundFight, up = () => air.ours.filter((e) => e.alive).length;
+  const none = () => { for (const e of air.ours) if (e.alive) kill(sim, e, { owner: 'enemy', side: 'hegemony', source: -5 }); };
+  fly(sim, 200, none, () => air.spare === 0 && up() === 0);
+  assert.equal(air.spare, 0);
+  fly(sim, 40, none);
+  assert.equal(up(), 0, 'one came though none was left');
+  fly(sim, 60, () => {}, () => air.theirs.some((e) => e.alive));
+  const { broken } = air;
+  for (const e of [...air.theirs]) kill(sim, e);
+  fly(sim, 1);
+  assert.ok(air.broken > broken);
+  assert.ok(up() > 0, 'the one you won never came');
+});
+
+test('sitting out with none of yours up sends half of them to your armour, never back to you', () => {
+  const sim = war({ sector: 5, seed: 21 }), { air } = sim.groundFight, on = { you: 0, armour: 0 };
+  fly(sim, 90, (_, i) => {
+    for (const e of air.ours) if (e.alive) kill(sim, e, { owner: 'enemy', side: 'hegemony', source: -5 });
+    if (sim.time < 45 || i % 30) return;
+    for (const e of air.theirs) if (e.alive && e.loose && !e.raid && e.raids?.alive) on[e.raids.role === 'vehicle' ? 'armour' : 'you']++;
+  });
+  assert.ok(on.armour > 20 && on.you < 0.1 * on.armour, JSON.stringify(on));
+});
+
+test('a bomb of theirs does what one over your base does, and a run of yours never has more than its two bombers up', () => {
+  const sim = war({ sector: 8, seed: 5 }), { air } = sim.groundFight, seen = new Set();
+  fly(sim, 200, () => {
+    for (const e of air.theirs) if (e.alive && !e.raid) kill(sim, e);
+    assert.ok(air.bombers.length <= RUN.ships);
+    sim.ordnance.forEachActive((o) => { if (o.bomb && !air.bombs(o.source)) seen.add(o.damage); });
+  });
+  assert.deepEqual([...seen], [RAIDS.bomb.damage * sim.difficulty.damage]);
+});
+
+test('whoever is shot down over it falls, burning, and stays where it comes down, a bomber of yours too', () => {
   const sim = war({ sector: 5, seed: 9 }), { air } = sim.groundFight;
   fly(sim, 5);
-  const e = air.theirs[0], events = (kill(sim, e), fly(sim, 0.2)), gone = events.find((ev) => ev.type === 'explode' && ev.id === e.id);
-  assert.ok(gone.wreck.falls && gone.wreck.stays && gone.wreck.lies > 0 && gone.wreck.velocity.length() > 10);
+  const falls = (e, by) => {
+    const gone = (kill(sim, e, by), fly(sim, 0.2)).find((ev) => ev.type === 'explode' && ev.id === e.id);
+    assert.ok(gone.wreck.falls && gone.wreck.stays && gone.wreck.lies > 0 && gone.wreck.velocity.length() > 10);
+  };
+  const [first] = air.theirs;
+  falls(first);
+  assert.equal(sim.groundFight.sideOf(first.id), sim.groundFight.theirs, 'its last shots are nobody\'s');
+  fly(sim, 150, () => { for (const e of air.theirs) if (e.alive) kill(sim, e); }, () => air.bombers.length > 0);
+  falls(air.bombers[0].ship, { owner: 'enemy', side: 'hegemony', source: -5 });
 });
 
 test('a bomb let go of over it is a dark lump with no tracer and no flash; a shell fired at you is a light still', () => {
@@ -183,13 +225,13 @@ test('a bomb let go of over it is a dark lump with no tracer and no flash; a she
 });
 
 test('every ship over it draws a line behind it, in its navy\'s light, and lets go of it when it is gone', () => {
-  const sim = war({ sector: 5, seed: 9 }), { air } = sim.groundFight, group = new Group(), flights = createWarFlights(sim, group);
+  const sim = war({ sector: 5, seed: 9 }), { air } = sim.groundFight, group = new Group(), flights = createWarFlights(sim, group), drawn = (id) => sim.enemies.find((e) => e.id === id)?.flight.position ?? null;
   const lit = () => group.children.map((m) => { const born = m.geometry.attributes.born.array; let n = 0; for (let l = 0; l < born.length; l += LINE.most * 4) if (born.subarray(l, l + LINE.most * 4).some((t) => t >= sim.time - 0.1)) n++; return n; });
-  fly(sim, 6, () => flights.update(sim.time));
+  fly(sim, 6, () => flights.update(sim.time, drawn));
   assert.deepEqual(lit(), [air.ours.length, air.theirs.length]);
   assert.notDeepEqual(...group.children.map((m) => m.material.uniforms.uHot.value.toArray()));
   const was = air.theirs.length;
   kill(sim, air.theirs[0]);
-  fly(sim, 0.5, () => flights.update(sim.time));
+  fly(sim, 0.5, () => flights.update(sim.time, drawn));
   assert.equal(lit()[1], was - 1);
 });

@@ -911,7 +911,7 @@ export function* buildActors(sim, root, shade = null) {
         else if (sim.groundFight?.places && (ev.kind === 'shell' || ev.kind === 'flak') && ev.by !== sim.player.id && !sim.wing.some((w) => w.id === ev.by)) { // between two armies, where they burst by the dozen: a siege gun's throws the ground up (wararound.js), a flak tank's leaves a dark puff
           if (ev.kind === 'shell') effects.explosion(ev.pos, 1);
           else { // theirs black with an orange heart, yours grey with a blue one (its gun may be gone since it fired)
-            const own = ships.get(ev.by)?.ship.friendly === true;
+            const own = sim.groundFight.sideOf(ev.by) === sim.groundFight.yours;
             effects.flame(ev.pos, own ? FLAK_HEART.yours : FLAK_HEART.theirs, 5, 0.22);
             for (let k = 0; k < 4; k++) if (own) effects.smoke(ev.pos, 4.5); else effects.soot(ev.pos, 5, 2.4);
           }
@@ -1189,6 +1189,8 @@ export function* buildActors(sim, root, shade = null) {
     /** Where the stars are bent as seen from `eye` (backdrop.js), into `out`: whether they are. */
     bends: warships.bends,
     struck: wreckage.struck,
+    /** Where ship `id` is drawn, or null. */
+    endOf,
     soloPlayer() {
       const yours = yourOwn();
       for (const child of group.children) child.visible = yours.includes(child);
