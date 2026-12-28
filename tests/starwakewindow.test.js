@@ -1,4 +1,6 @@
 // The window at the end of the road (src/sim/starwakewindow.js): the stars close into a wheel, it opens, and a boss you have beaten fires out of it.
+import { DUCKS } from '../src/audio/mix.js';
+import { SOUNDS } from '../src/audio/sounds.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
@@ -151,4 +153,9 @@ test('your violet self is heard closing in from behind: from where it is, each b
     for (let i = 1; i < mine.length; i++) assert.ok(mine[i].step >= mine[i - 1].step && mine[i].place.least >= mine[i - 1].place.least);
     assert.ok(mine[0].step <= 1 && mine.at(-1).step >= 6);
   }
+});
+
+test('a warning turns the violet beat down, never the other way', () => {
+  assert.ok(DUCKS.warn[SOUNDS.violetNears.bus] <= 0.5 && DUCKS.alarm[SOUNDS.violetNears.bus] <= 0.5);
+  assert.equal(SOUNDS.violetNears.duck, undefined);
 });

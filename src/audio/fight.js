@@ -144,7 +144,7 @@ export const FIGHT_SOUNDS = Object.freeze({
   stand: { bus: 'warn', takes: 1, dur: (side = 'hegemony') => Math.max(sungFor(side, HURRIED), 0.9), duck: 'alarm', play: stand },
   snared: { bus: 'warn', takes: 1, dur: KLAXON + 2 * CALL + 0.04, duck: 'alarm', play: snared },
   /** Your violet self on your tail (sim/starwakeagain.js), one beat of its engine: two low thuds and the air it drives before it, from step 0, far off, to 7, on you: higher and harder. */
-  violetNears: { bus: 'ships', takes: 1, dur: 0.34, play(k, t, out, step) {
+  violetNears: { bus: 'guns', takes: 1, dur: 0.34, play(k, t, out, step) {
     const f = 62 * 1.09 ** step, near = step / 7;
     k.tone('thump', f * 2, f, t, 0.16, 0.18 + 0.12 * near, out, { slide: 0.08 });
     k.tone('thump', f * 1.7, f * 0.9, t + 0.09, 0.14, 0.11 + 0.08 * near, out, { slide: 0.07 });
