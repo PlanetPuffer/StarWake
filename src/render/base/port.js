@@ -108,7 +108,7 @@ function pier(c, p) {
 /** Every crane of plan `p`, on the terrace and on what stands of its piers: { at, h, reach, yaw, k }, in the port's frame. */
 function cranesOf({ level, Z, cranes, piers }) {
   const out = cranes.map((x, k) => ({ at: [x, DECK, Z - 6], h: 16 + 2 * level + 3 * (k % 2), reach: 20 + 2 * level, yaw: 0.2 + (k % 2 ? -0.16 : 0.16), k }));
-  piers.forEach((p, i) => p.cranes.forEach((t, k) => { if (t < p.to) out.push({ at: standAt(p, t), h: 20 + 3 * (k % 2) + p.half, reach: 24 + p.half, yaw: 0.2 + p.e * 0.44, k: i * 2 + k }); }));
+  piers.forEach((p, i) => p.cranes.forEach((t, k) => { if (t < p.to) out.push({ at: standAt(p, t), h: 20 + 3 * (k % 2) + p.half, reach: 19 + p.half, yaw: 0.2 + p.e * 0.44, k: i * 2 + k }); }));
   return out;
 }
 const crane = (h, reach, k) => (c) => jib(c, [0, 0, 0], h, reach, 0, { drop: h * 0.45, load: () => crate(c, [0, -3.4, 0], [4.4, 3.2, 7], k) });
@@ -150,7 +150,7 @@ function wrecked(c, { bays, piers }, mending) {
 const WAIT = 9; // s a cart stands at each end
 /** From the quay down pier `p` to a pad and back on the other side, a wait at each: a cart's way at share `u` of its `period`. */
 function rounds(p, period) {
-  const w = p.half * 0.45, far = p.pads.at(-1)[0] - 0.06, go = Array.from({ length: 15 }, (_, j) => mix(0.13, far, j / 14)), down = go.map((t) => portAt(onPier(p, t, -p.e * w, 0.35))), up = go.toReversed().map((t) => portAt(onPier(p, t, p.e * w, 0.35)));
+  const w = p.half * 0.4, far = p.pads.at(-1)[0] - 0.06, go = Array.from({ length: 15 }, (_, j) => mix(0.13, far, j / 14)), down = go.map((t) => portAt(onPier(p, t, -p.e * w, 0.35))), up = go.toReversed().map((t) => portAt(onPier(p, t, p.e * w, 0.35)));
   const long = (l) => l.slice(1).reduce((n, q, i) => n + Math.hypot(...q.map((v, k) => v - l[i][k])), 0), line = [...down, ...up], legs = [long(down), Math.hypot(...up[0].map((v, k) => v - down.at(-1)[k])), long(up), Math.hypot(...down[0].map((v, k) => v - up.at(-1)[k]))], all = legs.reduce((a, b) => a + b, 0), on = round(line);
   const turn = (legs[0] + legs[1] / 2) / all, end = 1 - legs[3] / 2 / all, idle = WAIT / period, half = 0.5 - idle;
   return (u) => on(u < idle ? end - 1 : u < 0.5 ? mix(end - 1, turn, ease((u - idle) / half)) : u < 0.5 + idle ? turn : mix(turn, end, ease((u - 0.5 - idle) / half)));

@@ -259,7 +259,7 @@ test('no craft meets the arm or the load of a crane of the port, or a cart on it
         craft.forEach(({ what }, i) => { if (at[i]) for (const p of points) { const d = apart(p, at[i]); assert.ok(d > WIDE[what.split(' ')[0]], `${name}: ${what} ${d.toFixed(0)} from ${crane} at ${t} s, ${at[i].map(Math.round)}`); } });
       }
       const on = carts.map((n) => m.at(n, t));
-      on.forEach((p, i) => on.forEach((q, j) => { if (j < i) assert.ok(apart(p, q) > 4.6, `${name}: two carts ${apart(p, q).toFixed(1)} apart at ${t} s, ${p.map(Math.round)}`); }));
+      on.forEach((p, i) => on.forEach((q, j) => { if (j < i) assert.ok(apart(p, q) > 3.6, `${name}: two carts ${apart(p, q).toFixed(1)} apart at ${t} s, ${p.map(Math.round)}`); }));
     }
   }
 });

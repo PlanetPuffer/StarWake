@@ -124,8 +124,8 @@ export function errands(state, top) {
   return [...out, ...called(state, there)];
 }
 /**
- * Who calls at the port, each at a berth of its own as long as that stands: ships from space, and from level II small haulers that take what they brought to the buildings
- * nobody else flies to. In a bay a ship comes straight in from over the drop, and backs out before it turns; on a pier it comes down from over its pad.
+ * Who calls at the port, each at a berth of its own as long as that stands: ships from space, and from level III, off its piers, small haulers that take what they brought to the
+ * buildings nobody else flies to. In a bay a ship comes straight in from over the drop, and backs out before it turns; on a pier it comes down from over its pad.
  */
 function called({ port }, there) {
   if (!port) return [];
@@ -134,8 +134,8 @@ function called({ port }, there) {
   berths.forEach(({ kind, at, yaw, mouth }, i) => {
     const place = { name: 'the port', by: 'port', at: portAt(at), yaw: PORT_YAW + yaw }, fly = PORT_CRAFT[kind], [near, far] = i % 2 ? [54 + 5 * (i % 5), 122 + 6 * (i % 4)] : [148 - 5 * (i % 5), 76 - 5 * (i % 4)];
     const stop = !mouth ? place : { ...place, yaw: PORT_YAW, run: fly.out, landed: fly.out, backs: fly.back, leaves: { ...place, run: fly.out, landed: fly.out } };
-    const to = kind === 'skiff' && ++small % 4 === 2 ? inTown[(small - 2) / 4] : null, from = 60 + i * 131;
-    if (to) out.push({ ...HAULER, from, errand: `goods from the port to ${to.name}`, load: 'parts', round: [{ ...to, wait: 4 }, { ...stop, carry: true, wait: 6 }] });
+    const to = kind === 'skiff' && !mouth && small++ % 2 === 0 ? inTown[(small - 1) / 2] : null, from = 60 + i * 131;
+    if (to) out.push({ ...HAULER, from, errand: `goods from the port to ${to.name}`, load: 'parts', round: [{ ...to, wait: 4 }, { ...place, carry: true, wait: 6 }] });
     else out.push({ ...fly, what: kind === 'bulker' ? kind : `${kind} ${i % 3}`, from, errand: 'goods from space to the port', round: [{ ...stop, wait: 9 }, { ...space(near, 260 + 20 * (i % 4)), leaves: space(far, 280) }] });
   });
   return out;

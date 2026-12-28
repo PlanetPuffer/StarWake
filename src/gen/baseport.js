@@ -35,8 +35,8 @@ const TOPS = [
   { halls: [[0, 16, 9, 14]], stacks: [], cranes: [13] },
   { halls: [[-24, 22, 13, 20]], stacks: [[6, 4, 1.8]], cranes: [-6, 34] },
   { halls: [[-46, 26, 15, 22]], stacks: [[-20, 5, 2.2]], tower: [56, 0, 40, 4.4], cranes: [-24, 30, -60] },
-  { halls: [[-72, 30, 18, 24], [20, 26, 15, 22]], stacks: [[-46, 6, 2.6]], tower: [54, 0, 56, 5], cranes: [-48, 4, 66, -86] },
-  { halls: [[-74, 34, 21, 26], [74, 34, 21, 26]], stacks: [[-122, 4, 2.6], [102, 4, 2.6]], tower: [0, 0, 78, 6.4], cranes: [-94, -50, 50, 94] },
+  { halls: [[-72, 30, 18, 24], [20, 26, 15, 22]], stacks: [[-46, 6, 2.6]], tower: [54, 0, 53, 5], cranes: [-48, 4, 58, -78] },
+  { halls: [[-74, 34, 21, 26], [74, 34, 21, 26]], stacks: [[-122, 4, 2.6], [102, 4, 2.6]], tower: [0, 0, 68, 6.4], cranes: [-84, -50, 50, 78] },
 ];
 /** Its piers: on side `e`, down from y0 to y1, `wide` to the side and `reach` out, `pads` [share, kind], `cranes` by their share, `carts` that drive on it; `inner`: its pads are on the harbour's side, out from under the pier over it. The one a hit breaks off first. */
 const great = (e, more) => ({ e, y0: DECK, z0: -22, ...more }), PIERS = [[], [],
