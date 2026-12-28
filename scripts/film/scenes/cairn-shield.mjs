@@ -33,18 +33,19 @@ const seat = (from, to) => { eye = eye ? eye.lerp(from, 0.06) : from.clone(); f.
 const stopped = () => sh.next > sh.lane.hold && sh.wall.up;
 const still = () => { if (!sh && !k.ship.lander.cargo) find(); alone(); park(); if (sh) { tough(sh.ship, 30); tough(tank.ship, 30); } };
 const HOLD = { hegemony: [-46, 4, -84], compact: [-34, 22, -78] };
-const out = (side, words) => ({ words, seconds: 11, cut: true, set: () => lands(side), fly: still, eye: (u) => { const [x, y, z] = HOLD[side]; return about(x + 12 * u, y + 6 * u, z - 12 * u); }, at: (u) => about(0, -10, -18 - 14 * u) });
-/** It stands before your wall, its guns and yours at work, and you hit it from its side: it turns its wall to you. */
-const day = (h, scene) => ({ ...scene, set: () => { scene.set(); hour(h); } });
-
+const out = (side, words) => ({ words, seconds: 7.5, cut: true, set: () => { lands(side); for (let i = 0; i < 60; i++) { sw.advance(1 / 30); still(); } }, fly: still, eye: (u) => { const [x, y, z] = HOLD[side]; return about(x + 12 * u, y + 6 * u, z - 12 * u); }, at: (u) => about(0, -10, -18 - 14 * u) });
 export const SCENES = {
   'hegemony-out': out('hegemony', 'With one tank, in the place of a whole squad'),
   'compact-out': out('compact', "The Compact's, let down on its raft"),
-  up: { words: 'Up to your wall, its tank behind the light', seconds: 6, cut: true, set: () => sets('hegemony', 1, () => sh.next > 16 && sh.wall.up), fly: still, eye: (u) => by(62 - 14 * u, 84, 34 + 4 * u), at: () => by(-22, 6, 4) },
-  before: { words: 'From there it shells your wall, through the sheet', seconds: 6, cut: true, set: () => sets('compact', 1, stopped), fly: still, eye: (u) => by(-92 + 8 * u, -46, 36), at: () => by(30, 4, 4) },
-  front: { words: 'From the front it stops all you have', seconds: 5.5, seat: true, set: () => sets('hegemony', 1, stopped), fly: () => { still(); seat(by(120, 6, 58), by(-10, 0, 4)); sw.input.fire = true; } },
-  above: { words: 'From above you hit what is behind it', seconds: 5.5, seat: true, set: () => sets('hegemony', 1, stopped), fly: (u) => { still(); seat(by(70 - 30 * u, 26, 120), tank.ship.flight.position); sw.input.fire = true; } },
-  side: { words: 'Hit it from the side: it turns its wall to you', seconds: 6, seat: true, set: () => sets('compact', 1, stopped), fly: (u) => { still(); seat(by.fixed ??= by(8, 120, 34), sh.ship.flight.position); sw.input.fire = u > 0.08; } },
-  guns: { words: 'and your guns have what stood behind it', seconds: 5, cut: true, set: () => { sets('hegemony', 1, stopped, { tame: false }); }, fly: () => { alone(); park(); }, eye: (u) => by.from ??= by(-40, 96, 62), at: () => tank.ship.flight.position.clone().lerp(sh.ship.flight.position, 0.5) },
-  night: day(22.5, { words: 'By night', seconds: 5, cut: true, set: () => sets('compact', 1, () => sh.next > 22 && sh.wall.up), fly: still, eye: (u) => by(96 - 10 * u, 66, 40), at: () => by(-16, 0, 6) }),
+  up: { words: 'Up to your wall, its tank behind the light', seconds: 5, cut: true, set: () => sets('hegemony', 1, () => sh.next > 16 && sh.wall.up), fly: still, eye: (u) => by(62 - 14 * u, 84, 34 + 4 * u), at: () => by(-22, 6, 4) },
+  before: { words: 'From there it shells your wall, through the sheet', seconds: 5, cut: true, set: () => sets('compact', 1, stopped), fly: still, eye: (u) => by(-92 + 8 * u, -46, 36), at: () => by(30, 4, 4) },
+  front: { words: 'From the front it stops all you have', seconds: 5, seat: true, set: () => sets('hegemony', 1, stopped), fly: () => { still(); seat(by(120, 6, 58), by(-10, 0, 4)); sw.input.fire = true; } },
+  above: { words: 'From above you hit what is behind it', seconds: 5, seat: true, set: () => sets('hegemony', 1, stopped), fly: (u) => { still(); seat(by(70 - 30 * u, 26, 120), tank.ship.flight.position); sw.input.fire = true; } },
+  side: { words: 'Hit it from the side: it turns its wall to you', seconds: 5.5, seat: true, set: () => sets('compact', 1, stopped), fly: (u) => { still(); seat(by.fixed ??= by(8, 120, 34), sh.ship.flight.position); sw.input.fire = u > 0.08; } },
+  guns: {
+    words: 'and your guns have the tank it stood before', seconds: 5.5, cut: true,
+    set: () => { sets('compact', 1, stopped, { tame: false }); by.from = by(-64, 74, 46); }, eye: () => by.from, at: () => tank.ship.flight.position.clone().lerp(sh.ship.flight.position, 0.4),
+    fly: () => { alone(); f.position.copy(by.off ??= by(20, 260, 60)); f.velocity.set(0, 0, 0); tough(sh.ship, 30); Object.assign(sh, { struck: sim.player, since: sim.time + 5 }); tank.ship.spottedAt = sim.time; },
+  },
+  night: { words: 'By night', seconds: 4.5, cut: true, set: () => { sets('hegemony', 1, () => sh.next > 22 && sh.wall.up); hour(22.5); }, fly: still, eye: (u) => by(74 - 10 * u, 78, 46), at: () => by(-16, 0, 6) },
 };

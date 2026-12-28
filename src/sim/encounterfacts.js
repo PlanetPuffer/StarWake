@@ -92,8 +92,8 @@ const ENTRIES = {
     tip: 'Bring it down before it crosses. MINE with its time to impact means one is after you: boost away from it, or shoot it.',
   },
   dropship: {
-    name: 'Dropship', description: "A lander of the navy that attacks a Bloom pilot's home ground: a freighter's hull under armour, a gun on its back and one under its chin. It glides down, sets a flak gun and a burner on the ground, then climbs away to circle and fire. Those that attack Cairn are twice the size, carry tanks, and come down in a shield that never recharges and fails as they open.",
-    tip: 'Kill it on its way down and what it carries goes with it. Explosives crack its armour. At Cairn, what strips shields opens it early, and once it stands open it has none.',
+    name: 'Dropship', description: "A lander of the navy that attacks a Bloom pilot's home ground: a freighter's hull under armour, a gun on its back and one under its chin. It glides down, sets a flak gun and a burner on the ground, then climbs away to circle and fire. Those that attack Cairn are twice the size, carry tanks, and come down in a shield that never recharges and fails as they open. From sector 6 some bring a shield vehicle, whose wall of light stops all that is fired at its front.",
+    tip: 'Kill it on its way down and what it carries goes with it. Explosives crack its armour. At Cairn, what strips shields opens it early, and once it stands open it has none. A wall of light you pass over or round, or shoot until it bursts.',
   },
   courier: {
     name: 'Courier', description: `Built to run, not to fight: a long sealed hull with no guns, its cargo racked down its flanks and its jump ring astern. In an intercept it warps in with an escort, crosses the sector to a warp point and charges its jump there; ${INTERCEPT_TIME} seconds into the sector it is gone. While you are within ${ROLE_STATS.courier.mines.reach} of it, it drops a mine astern every ${ROLE_STATS.courier.mines.gap} seconds, each of which goes after you once you are near it.`,
