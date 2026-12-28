@@ -27,7 +27,7 @@ export const BAKED = /* glsl */ `
   float vn(vec2 p, float w) { return both(p, w).g; }`;
 const SKIN = /* glsl */ `
   {
-    vec2 m = vMetre; float k = floor(vKind), sky = min(1.0, (vKind - k) / 0.98), w = max(length(fwidth(m)), 1e-4), W = max(length(fwidth(vWorld)), 1e-4); bool off = k == 9.0; if (off) k = 2.0;
+    vec2 m = vMetre; float k = floor(vKind), sky = min(1.0, (vKind - k) / 0.98), w = max(length(fwidth(m)), 1e-4), W = max(length(fwidth(vWorld)), 1e-4);
     vec3 c = vInk;
     #ifdef GROUND
       c = texture2D(uGround, vWorld.xz / GROUND + 0.5).rgb; c *= c;
@@ -44,14 +44,16 @@ const SKIN = /* glsl */ `
       c *= 1.0 - 0.5 * seam * near;
       c *= 0.94 + 0.12 * fbm(m * vec2(0.5, 0.09), w * 0.5); // rain has run down it
     }
+    // Which windows are lit: none where the alarm has gone by, no quarter that is out, all in a feast.
+    float far = length(vWorld.xz), on = (1.0 - (1.0 - smoothstep(uCity.x - 24.0, uCity.x, far)) * smoothstep(uCity.y - 24.0, uCity.y, far)) * step(uCity.z, hh(floor((vWorld.xz + 11.0) / 47.0) + 0.7));
     if (k == 2.0) {
       vec2 cell = vec2(2.3, 3.0), q = m / cell, id = floor(q), f = fract(q);
       vec2 e = smoothstep(vec2(0.0), vec2(w * 0.6) / cell, vec2(0.33, 0.28) - abs(f - 0.5)); float pane = e.x * e.y;
       pane = mix(pane, 0.36, smoothstep(0.9, 2.4, w));
-      float lit = step(0.42 - 0.12 * uLamps, hh(id + 2.7));
-      lit = off ? 0.0 : mix(lit, 0.58, smoothstep(0.9, 2.4, w));
+      float lit = step(mix(0.42 - 0.12 * uLamps, 0.08, uCity.w), hh(id + 2.7));
+      lit = mix(lit, mix(0.58, 0.9, uCity.w), smoothstep(0.9, 2.4, w)) * on;
       c = mix(c, vec3(0.035, 0.05, 0.07), pane);
-      totalEmissiveRadiance += vec3(1.0, 0.62, 0.3) * lit * pane * (0.55 + 0.5 * hh(id)) * (1.0 + 0.55 * uLamps);
+      totalEmissiveRadiance += vec3(1.0, 0.62, 0.3) * lit * pane * (0.55 + 0.5 * hh(id)) * (1.0 + 0.55 * uLamps + 1.1 * uCity.w);
     }
     if (k == 3.0) { // rock in beds, stained down its face
       float y = vWorld.y + 5.0 * vn(vWorld.xz * 0.02, W * 0.02) + 1.2 * vn(vWorld.xz * 0.15, W * 0.15), b = vn(vec2(y * 0.62, 1.0), W * 0.62), fineBed = vn(vec2(y * 2.3, 5.0), W * 2.3);
@@ -67,7 +69,7 @@ const SKIN = /* glsl */ `
     if (k == 7.0) { // a lit room seen through its glass
       float bar = min(abs(fract(m.x / 2.7) - 0.5) * 2.7, 9.0);
       float glass = mix(smoothstep(0.07, 0.07 + w, bar), 0.85, smoothstep(0.6, 1.6, w));
-      totalEmissiveRadiance += c * glass * (0.55 + 0.6 * vn(m * 0.45, w * 0.45)) * (1.0 + 0.4 * uLamps); c *= 0.1;
+      totalEmissiveRadiance += c * glass * (0.55 + 0.6 * vn(m * 0.45, w * 0.45)) * (1.0 + 0.4 * uLamps + 0.5 * uCity.w) * on; c *= 0.1;
     }
     if (vSoot > 0.0) { float soot = smoothstep(0.1, 0.6, vSoot + 0.7 * (fbm(vWorld.xz * 0.13 + vWorld.y * 0.17, W * 0.2) - 0.45)); c *= 1.0 - 0.8 * soot; totalEmissiveRadiance *= 1.0 - soot; }
     // What the ground and the sky throw back into the shade; the deep pink takes the most, or it goes black there.
@@ -79,6 +81,8 @@ const SKIN = /* glsl */ `
 
 /** How far the city's windows and lit rooms are up, 0 by day to 1 by night: one for all it wears. */
 export const LAMPS = { value: 0 };
+/** How the city takes what happens to it (mood.js): the windows are dark from the tower out to `x` but not nearer it than `y`, a share `z` of its quarters is out, and it feasts by `w`. */
+export const WINDOWS = { value: new THREE.Vector4() };
 
 /** Its light, with the shadow looked up only where the sun could reach: what faces away from it is dark whatever stands there. */
 const LIT = THREE.ShaderChunk.lights_fragment_begin.replace(/directLight\.visible && receiveShadow(?=[^;]*getShadow\( directionalShadowMap)/, '$& && dot(geometryNormal, directLight.direction) > 0.0');
@@ -95,10 +99,11 @@ export function skinMaterial(noise, ground = null) {
     fogged(shader);
     shader.uniforms.uNoise = { value: noise };
     shader.uniforms.uLamps = LAMPS;
+    shader.uniforms.uCity = WINDOWS;
     if (ground) shader.uniforms.uGround = { value: ground };
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 metre; attribute vec4 ink; attribute float soot; varying vec2 vMetre; varying float vKind, vUp, vSoot; varying vec3 vWorld, vInk;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvMetre = metre; vSoot = soot; vInk = ink.rgb * ${INK_MOST.toFixed(1)}; vKind = ink.a * 16.0; vUp = abs(normal.y); vWorld = position;`);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vMetre; varying float vKind, vUp, vSoot; varying vec3 vWorld, vInk; uniform float uLamps;${defines}${BAKED}`).replace('#include <color_fragment>', SKIN).replace('#include <lights_fragment_begin>', LIT);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec2 vMetre; varying float vKind, vUp, vSoot; varying vec3 vWorld, vInk; uniform float uLamps; uniform vec4 uCity;${defines}${BAKED}`).replace('#include <color_fragment>', SKIN).replace('#include <lights_fragment_begin>', LIT);
   };
   material.customProgramCacheKey = () => `base${Boolean(ground)}`;
   return material;

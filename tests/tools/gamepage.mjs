@@ -304,6 +304,14 @@ const DUEL = `if (!sw.jumpToSector(9, { planet: false, twist: null, battle: null
   sw.settleJump();
   sw.sim.invincible = true;
   for (let i = 0; i < 24 * 30; i++) { const f = sw.sim.player.flight; f.throttle = 0.5; f.quaternion.setFromUnitVectors(f.position.clone().set(0, 0, -1), sw.sim.starwake.foe.flight.position.clone().sub(f.position).normalize()); sw.aim.reset(f.quaternion); sw.advance(1 / 30); }`;
+/** Page code: the same at the last pass's third dash, a light on each side of it, close; and on the road out in it, the beacons lit. */
+const LAST_PASS = `${DUEL}
+  { const { great, foe } = sw.sim.starwake; foe.dmg.hull = 0.04 * foe.dmg.hullMax;
+    for (let i = 0; i < 60 * 30 && !(great.pass === 2 && great.mode === 'sign' && great.lifts > 0.8); i++) sw.advance(1 / 60);
+    if (great.pass !== 2) throw new Error('no last pass'); }`;
+const ROAD = `${DUEL}
+  sw.sim.starwake.beaten(); for (let i = 0; i < 60 * 26; i++) { sw.sim.player.flight.throttle = 0.4; sw.advance(1 / 60); }
+  if (!sw.sim.starwake.aboard) throw new Error('not aboard');`;
 
 /** Page code: your base with everything built, in a siege, at the most the ground fight has in the air and on it, eight fliers, three dropships, eight ships of the base's own and the Beacon's three, seen from `eye` to `at`. */
 const ATTACKED = (eye, at, how = 'full') => `if (!sw.jumpToSector(16, { planet: false, twist: null, battle: null, capital: null, sectorSeed: 4242 }) || !sw.attackBase('${how}', null, 'siege')) throw new Error('no attack'); sw.sim.invincible = true;
@@ -404,6 +412,8 @@ export const SCENES = {
   wound: WOUND(false), // the living hull with its wound half shut and its drones at it
   woundwhole: WOUND(true),
   starwakeduel: DUEL, // the Starwake against you alone, close, its wake burning round you
+  starwakelast: LAST_PASS, // its last pass, a light on each side of it
+  starwakeroad: ROAD, // you in it, the road's beacons lit
   standoff: STANDOFF(false), // the story's two warships, both close to firing, from the gap between them
   standofffires: STANDOFF(true),
   lastwatch: LASTWATCH, // the story's old guard close to, his star up
@@ -898,6 +908,9 @@ export const SCENES = {
   // The same with the trade port at V, its cranes, carts and ships: beside `basecity`, `basedrop` and `basefight`, what it costs.
   portcity: `sw.showBase('fullport', 'cityfar');`, portdrop: `sw.showBase('fullport', 'drop');`, portview: `sw.showBase('fullport', 'port');`, portbare: `sw.showBase('full', 'port');`,
   portfight: ATTACKED('{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }', 'fullport'),
+  // The city as it reacts (render/base/mood.js): the same two fights with the sirens' beams going round, and View city over a feast at its height.
+  ...Object.fromEntries([['basealarm', 'full'], ['portalarm', 'fullport']].map(([name, how]) => [name, `${ATTACKED('{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }', how)} { const { dmg } = sw.sim.baseFight.stands.tower; dmg.hull = 0.45 * dmg.hullMax; for (let i = 0; i < 60; i++) sw.advance(1 / 60); }`])),
+  portfeast: `sw.showBase('feastport', 'cityfar'); for (let i = 0; i < 120; i++) sw.advance(1 / 60);`,
   warp: `${SPACE('belt', 2)} sw.warpToRoute(); sw.advance(2);`, // last: its keys are the route screen's
 };
 

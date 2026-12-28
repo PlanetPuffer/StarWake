@@ -16,6 +16,8 @@ export const BASE_NAME = 'Cairn';
 export const TAUGHT = 3;
 /** Sectors to fly, after the tower's fall, before another attack may come; after an attack that was held, or skipped, only so many. */
 export const QUIET = 6, BETWEEN = 2;
+/** Sectors the city still feasts for an attack flown and won: the gate out of that one takes the first. */
+export const FEAST = 4;
 /** The sizes of attack (see baseattack.js SIZES), the least first. */
 export const ATTACKS = Object.freeze(['raid', 'assault', 'siege']);
 
@@ -68,7 +70,7 @@ const LOT_IDS = LOTS.map(({ id }) => id), SECTION_IDS = SECTIONS.map(({ id }) =>
 const given = () => ({ s1: { id: 'flak', level: 1, free: true }, s3: { id: 'flak', level: 1, free: true } });
 
 /** The base every pilot starts with. */
-export const newBase = () => ({ spots: given(), lots: {}, walls: {}, store: [], ships: [], tower: {}, port: null, quiet: 0, last: null, yard: { cleared: 0, next: null }, fell: null, starts: 0 });
+export const newBase = () => ({ spots: given(), lots: {}, walls: {}, store: [], ships: [], tower: {}, port: null, feast: 0, quiet: 0, last: null, yard: { cleared: 0, next: null }, fell: null, starts: 0 });
 
 // ---------- what is there ----------
 
@@ -381,11 +383,14 @@ export function fall(base, by, duty) {
     const t = thingAt(b, at);
     return t.broken ? b : put(b, at, record(at, t, { broken: 'fell' }));
   }, base);
-  return { ...now, fell: by, quiet: QUIET };
+  return { ...now, fell: by, quiet: QUIET, feast: 0 };
 }
 
-/** `base` with one more sector flown: one nearer to when an attack may come, and what brought its tower down forgotten by then. */
-export const quieter = (base) => (base.quiet > 0 ? { ...base, quiet: base.quiet - 1, fell: base.quiet > 1 ? base.fell : null } : base);
+/** `base` with one more sector flown: one nearer to when an attack may come, what brought its tower down forgotten by then, and its feast a sector older. */
+export function quieter(base) {
+  const { quiet, feast } = base;
+  return quiet || feast ? { ...base, quiet: Math.max(0, quiet - 1), fell: quiet > 1 ? base.fell : null, feast: Math.max(0, feast - 1) } : base;
+}
 
 // ---------- the Builders' yard ----------
 
@@ -471,6 +476,7 @@ export function mergeBase(saved) {
   }
   if (levelIn(src.tower?.level, 2)) base.tower = src.tower.broken ? { level: src.tower.level, broken: 'fell' } : { level: src.tower.level };
   if (levelIn(src.port?.level, 1, PORT_PRICES.length)) base.port = { level: src.port.level, ...(damage(src.port.broken) && { broken: damage(src.port.broken) }) };
+  base.feast = count(src.feast, FEAST);
   base.quiet = count(src.quiet, QUIET);
   base.last = ATTACKS.includes(src.last) ? src.last : null;
   base.fell = base.quiet > 0 && Object.hasOwn(SIDES, src.fell) ? src.fell : null;
@@ -487,7 +493,7 @@ export function sceneOf(base) {
   const { fell } = base, { at } = yardWork(base) ?? {}, on = at ? thingAt(base, at) : null;
   const { spots, lots, walls, store, ships, port } = on && at !== 'tower' ? put(base, at, record(at, on, { mending: true })) : base;
   const tower = fell ? { hurt: true } : { ...(base.tower.level && !base.tower.broken && { level: base.tower.level }), ...(at === 'tower' && { mending: true }) };
-  return { spots, lots, walls, store, ships: berthsOf(base).map(({ i, berth }) => ({ ...ships[i], i, berth })), tower, port: port ?? null };
+  return { spots, lots, walls, store, ships: berthsOf(base).map(({ i, berth }) => ({ ...ships[i], i, berth })), tower, port: port ?? null, feast: base.feast };
 }
 
 /** How many things of `base` are broken, but for the store's: what the build map offers to fix. */

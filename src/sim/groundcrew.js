@@ -4,12 +4,12 @@
 // HELM), which imports this file.
 import { Matrix4, Vector3 } from 'three';
 import { TOWN_FOOT } from '../gen/baseplan.js';
-import { FAN, REPAIR_RIG, RIG_TOOLS } from '../gen/shipkit/groundcrew.js';
+import { REPAIR_RIG, RIG_TOOLS } from '../gen/shipkit/groundcrew.js';
 import { restAfter, spend } from './bossquarry.js';
 import { forwardOf } from './flight.js';
 import { layPivot, preyOf } from './groundguns.js';
 import { hypot2 } from './hypot.js';
-import { gunPoint } from './pivots.js';
+import { breakSalvo, salvoState, stepSalvo } from './rocketsalvo.js';
 
 /** How both drive: their most (units a second) and how fast they come up to it, how fast they turn (radians a second), and the least level ground (its normal's y) they cross. */
 export const DRIVE = Object.freeze({ speed: 22, gather: 30, turn: 1.9, level: 0.85 });
@@ -17,7 +17,7 @@ export const DRIVE = Object.freeze({ speed: 22, gather: 30, turn: 1.9, level: 0.
  * A rocket carrier drives to another stand, `move` off its last and within `roam` of the first, then sets: it settles, lifts its spine
  * and fans its side pods over `set` seconds, fires a rocket `every` so often, turning after its mark, and packs up over
  * `stow`. The middle pod's four go where its mark will be, and land what a missile battery's salvo does on one who stays
- * there; the others' go wide to either side (FAN).
+ * there; the others' go wide to either side (rocketsalvo.js, whose rule its salvo goes by).
  */
 export const ROCKETS = Object.freeze({ reach: 650, rest: Object.freeze([2.5, 4]), set: 1.1, every: 1 / 12, stow: 1, speed: 190, damage: 14, roam: 60, move: Object.freeze([20, 45]) });
 /**
@@ -34,7 +34,6 @@ export const REPAIR = Object.freeze({ reach: 200, under: 0.9, calm: 3, open: 1, 
 export const BASE_REPAIR = Object.freeze({ ...REPAIR, reach: 320, calm: 1, rate: 0.4, tower: 0.08, towerUnder: 0.8 });
 const repairOf = (ship) => (ship.friendly ? BASE_REPAIR : REPAIR);
 
-const POD = 4, TURNS = [1, 0, 2]; // four rockets a pod; the pods take turns, the middle one first
 const SPARKS = 4;       // sprays of sparks a second from a rig's torches
 const STRIDE = 4;       // the ground of a way is looked at this often along it
 const STEEP = Math.sqrt(1 - DRIVE.level ** 2) / DRIVE.level; // rise over run at the steepest it crosses
@@ -140,20 +139,17 @@ export function stepDrive(ship, terrain, sink, dt) {
 
 // ---------- the rocket carrier ----------
 
-/** A rocket carrier's state: `up` how far it is set (0 packed to 1 firing), `charge` its warning, `sent` the rockets gone of its twelve, `home` its first place. */
-export const carrierState = (rng) => ({ mode: 'pack', timer: rng.range(1, 3), up: 0, charge: 0, sent: 0, home: null, drive: drives() });
+/** A rocket carrier's state: its salvo's (rocketsalvo.js), and `home` its first place. */
+export const carrierState = (rng) => ({ ...salvoState(rng.range(1, 3)), home: null, drive: drives() });
 
 export function rocketcarrier(ship, sim, dt, helm) {
-  const ai = ship.ai;
+  const { ai } = ship, count = ship.plan.guns.length;
   ai.timer = Math.max(0, ai.timer - dt);
   if (ai.mode === 'stow') {
-    ai.up = Math.max(0, ai.up - dt / ROCKETS.stow);
-    if (ai.up > 0) return helm.HOLD;
-    ai.mode = 'pack';
-    moveOn(ship, sim);
+    if (stepSalvo(ai, ROCKETS, count, dt) === 'packed') moveOn(ship, sim);
     return helm.HOLD;
   }
-  if (ai.mode === 'pack' && (ai.timer > 0 || !arrived(ai.drive) || sim.ordnance.max - sim.ordnance.activeCount < ship.plan.guns.length)) return helm.HOLD;
+  if (ai.mode === 'pack' && (ai.timer > 0 || !arrived(ai.drive) || sim.ordnance.max - sim.ordnance.activeCount < count)) return helm.HOLD;
   const mark = preyOf(ship, sim, helm, 'shot', ROCKETS.reach, ai.mode !== 'pack');
   if (ai.mode === 'pack') {
     if (!mark) return helm.HOLD;
@@ -166,16 +162,10 @@ export function rocketcarrier(ship, sim, dt, helm) {
     return helm.HOLD;
   }
   layPivot(ship, helm.attackAim(ship, sim, 'shot'), (1 - ai.up) * ROCKETS.set, ROCKETS.speed, dt, helm);
-  if (ai.mode === 'set') {
-    ai.up = Math.min(1, ai.up + dt / ROCKETS.set);
-    ai.charge = ai.up;
-    if (ai.up < 1) return helm.HOLD;
-    Object.assign(ai, { mode: 'fire', timer: 0, sent: 0 });
-  }
-  if (ai.timer > 0) return helm.HOLD;
-  ai.timer = ROCKETS.every;
-  if (++ai.sent === ship.plan.guns.length) {
-    Object.assign(ai, { mode: 'stow', charge: 0, timer: restAfter(ship, 'shot', sim.rng.range(...ROCKETS.rest), sim.time, ROCKETS.set) + ROCKETS.stow });
+  const did = stepSalvo(ai, ROCKETS, count, dt);
+  if (!did) return helm.HOLD;
+  if (did === 'last') {
+    ai.timer = restAfter(ship, 'shot', sim.rng.range(...ROCKETS.rest), sim.time, ROCKETS.set) + ROCKETS.stow;
     spend(ship, 'shot');
   }
   return { ...helm.HOLD, act: 'rocket' };
@@ -184,7 +174,7 @@ export function rocketcarrier(ship, sim, dt, helm) {
 /** A carrier loses the rockets it has not fired: it packs up and drives on. */
 export function packUp(ai) {
   halt(ai.drive);
-  if (ai.mode === 'set' || ai.mode === 'fire') Object.assign(ai, { mode: 'stow', charge: 0, timer: ROCKETS.stow + 1 });
+  breakSalvo(ai, ROCKETS.stow + 1);
 }
 
 /** A carrier drives off to another stand near its first, or stays where it is with no clear way to one. */
@@ -198,13 +188,6 @@ function moveOn(ship, sim) {
     ai.drive.way.push({ x, z });
     return;
   }
-}
-
-/** Where the rocket a carrier has just been told to fire leaves from and the way it goes (a unit vector): down its own tube, a side pod's `FAN` off its spine. */
-export function rocketOf(ship, from, way) {
-  const n = ship.ai.sent - 1, pod = TURNS[n % 3], g = pod * POD + Math.floor(n / 3), { yaw, pitch } = ship.pivots[0], a = (1 - pod) * FAN;
-  gunPoint(ship, g, from);
-  return way.set(-Math.sin(a), 0, -Math.cos(a)).applyAxisAngle(_right.set(1, 0, 0), pitch).applyAxisAngle(_up.set(0, 1, 0), yaw).applyQuaternion(ship.flight.quaternion);
 }
 
 // ---------- the repair rig ----------

@@ -55,10 +55,11 @@ import { CONVERGE_RANGE } from '../sim/world.js';
 import { createCloseRoll } from './closeroll.js';
 import { createSpaceEvents } from './spaceevents.js';
 import { createSmokeView } from './smoke.js';
+import { createStarwakeLights } from './starwakelights.js';
 import { createTrailView } from './trail.js';
 import { bakeStormNoise } from './storm.js';
 import { breakAt, placeOf } from '../sim/base.js';
-const ITS_WAKE = Object.freeze({ strength: 0.55 }); // you fly through the wake of the Starwake you fight, close: a full one would blind you
+const ITS_WAKE = Object.freeze({ strength: 0.55, slim: Object.freeze({ to: 0.35, eye: 160, ship: 1.2 }) }); // you fly through the wake of the Starwake you fight, close: it leads to the ship, and never hides it
 
 const BOOST_SMOOTH = 6;
 const LEAVE_TIME = 2.2; // seconds the camera takes from the base's still view to behind the ship as its engines light
@@ -151,7 +152,7 @@ function standIn(base, root, scene) {
   root.add(base.object);
   base.object.visible = true; // a view that left through the tunnel hid what was in it (warpFrame)
   scene.fog = base.fog;
-  return { update: base.update, foes: base.foes, dispose() { root.remove(base.object); } };
+  return { update: base.update, foes: base.foes, dispose() { root.remove(base.object); base.react(null); } };
 }
 
 /**
@@ -181,6 +182,7 @@ export function* buildView(sim, gfx, base = null) {
   const spaceEvents = createSpaceEvents(sim, root, poseOf);
   const smoke = sim.smoke ? createSmokeView(sim, root, scene, effects, base?.smoke) : null;
   let wake = sim.trail ? createTrailView(root) : null; // the Starwake's, or made once one is boarded in mid-sector
+  const itsLights = sim.starwake ? createStarwakeLights(sim, root) : null; // …and what stands there besides the two of you
   const itsWake = sim.starwake ? createTrailView(root, ITS_WAKE) : null; // the Starwake's you fight (starwakefight.js)
   const drawWake = (alpha) => {
     if (sim.trail) (wake ??= createTrailView(root)).update(sim, actors.meshOf(sim.player), alpha, gfx.quality, slid);
@@ -345,6 +347,7 @@ export function* buildView(sim, gfx, base = null) {
     crescent.sync(dt, alpha, camera.position, gfx.quality);
     hazards?.update(dt, time, camera, gfx.quality);
     smoke?.update(dt, time, camera, gfx.quality);
+    itsLights?.update(dt);
     drawWake(alpha);
     burners?.update(time);
     walker?.sync(dt, time, gfx.quality, camera.position);
@@ -369,6 +372,7 @@ export function* buildView(sim, gfx, base = null) {
     airfield?.draw(camera, gfx.renderer.domElement.height, world.foes);
     world.bend?.(actors.bends);
     if (sim.baseFight) {
+      base.react(sim.baseFight);
       drawBroken();
       if (sim.baseFight.over === 'fell') base.topple(sim.baseFight.down);
     }
@@ -514,6 +518,7 @@ export function* buildView(sim, gfx, base = null) {
       smoke?.dispose();
       wake?.dispose();
       itsWake?.dispose();
+      itsLights?.dispose();
       burners?.dispose();
       walker?.dispose();
       airfield?.dispose();

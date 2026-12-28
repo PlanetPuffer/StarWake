@@ -5,7 +5,7 @@ import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js';
 import { inOneGo } from '../../core/steps.js';
 
 export const TAU = Math.PI * 2;
-export const KIND = { plain: 0, plate: 1, windows: 2, rock: 3, green: 4, deck: 5, fine: 6, room: 7, earth: 8, dark: 9, light: 10 };
+export const KIND = { plain: 0, plate: 1, windows: 2, rock: 3, green: 4, deck: 5, fine: 6, room: 7, earth: 8, light: 10 };
 /** The brightest a colour may be: a lamp's. */
 export const INK_MOST = 2.5;
 const STEP = 12000; // corners inked in one step
@@ -136,16 +136,6 @@ export function createSoup() {
     };
     for (let t = 0; t < old.kinds.length / 3; t++) { const c = t * 9; keep([0, 1, 2].map((k) => ({ p: old.pos.slice(c + k * 3, c + k * 3 + 3), u: old.uvs.slice(t * 6 + k * 2, t * 6 + k * 2 + 2) })), [...old.col.slice(c, c + 3), old.kinds[t * 3]]); }
   }
-  /** The lights out in every window and room `dark(x, y, z)` says. */
-  function dim(dark) {
-    for (let t = 0; t < kinds.length; t += 3) {
-      if (kinds[t] !== KIND.windows && kinds[t] !== KIND.room) continue;
-      const p = t * 3, [x, y, z] = [0, 1, 2].map((i) => (pos[p + i] + pos[p + 3 + i] + pos[p + 6 + i]) / 3);
-      if (!dark(x, y, z)) continue;
-      const room = kinds[t] === KIND.room;
-      for (let k = 0; k < 3; k++) { kinds[t + k] = room ? KIND.plain : KIND.dark; if (room) for (let i = 0; i < 3; i++) col[(t + k) * 3 + i] = 0.02; }
-    }
-  }
   /**
    * All of it as one geometry, faces that meet at more than `crease` meeting in an edge. `ink`: its colour as a share of
    * INK_MOST, and its kind with, in the fraction, how much sky it sees (`open(x, y, z, nx, ny, nz)`, 0 to 1; all of it, untold). In steps.
@@ -183,7 +173,7 @@ export function createSoup() {
     }
     return out;
   }
-  return { tri, quad, fan, sweep, lathe, hull, plate, box, rod, stand, turned, at: (p) => here(p), mark, wreck, dim, finish, finishing, coloured, join, quarters, pos, parts: { pos, col, uvs, kinds } };
+  return { tri, quad, fan, sweep, lathe, hull, plate, box, rod, stand, turned, at: (p) => here(p), mark, wreck, finish, finishing, coloured, join, quarters, pos, parts: { pos, col, uvs, kinds } };
 }
 /** A frame that stands a thing drawn along z on its tail: z up, y toward the viewer's side. */
 export const upright = ([x, y, z]) => [x, z, y];

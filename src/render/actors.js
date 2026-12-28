@@ -53,7 +53,8 @@ import { HUSK_OVER } from '../sim/wake.js';
 import { RIPPLE_RADII, slideOffset } from './arrival.js';
 import { STRUCTURES } from '../gen/sites.js';
 import { createEffects, muzzleColor } from './effects.js';
-import { flashes } from './warshots.js';
+import { armsChange, showStar } from './starwakearms.js';
+import { flashes, rippleLands } from './warshots.js';
 import { bankLevels } from './organview.js';
 import { createThrusters, easeLevels, jetLevels, shipMotion } from './thrusters.js';
 import { createDamageLook } from './damagelook.js';
@@ -111,9 +112,10 @@ const FRAME_BLAST = 3;   // a frame of launch doors has its own blow besides (ri
 const COMMAND_BLAST = 5; // a command drone's while another lives: small enough to see its drones' lights go out round it
 const FITTING_BLAST = 8; // a great ship's fitting blows no bigger than one this big: several go at once, on a hull that stays
 const LOAD_PUFF = 2; // the smoke a vehicle trails that falls out of a dropship shot down with it aboard
+const YOUR_BLAST = 2; // a missile's on your own hull, a ship's length before the camera: any bigger and it is all you see for half a second
 const FIELD_BLAST = 3.5; // the first of an airfield's blasts, over the rest that come (airfieldBurst)
+const DARK_BEAT = 0.3; // a moment both its strobes are dark: a Starwake that has stopped
 const DIM = 0.22; // how much of its engines' flame is left the Starwake with its boost spent
-const TURRETS = Object.freeze(Array.from({ length: 12 }, (_, i) => `turret${i}`)); // its guns on their mounts, by name
 const LANDER_BLAST = 16; // a dropship over your base: its hull stays to fall and burn, seen, not hidden in a flash as wide as it is
 const FALLS_BLAST = 2; // the blast of a ship shot down over a battle, which burns on as it falls: its light is some 20 wide
 const FLAK_HEART = Object.freeze({ yours: new THREE.Color(0.5, 0.95, 2.4), theirs: new THREE.Color(2.6, 1.1, 0.3) }); // what a flak burst's middle glows in over a battle
@@ -284,6 +286,7 @@ const LOOKS = {
     const { out, charge, shots } = ship.ai, since = now - ship.pivots[0].fired;
     if (!ship.ai.walker) walkOn(mesh);
     mesh.userData.setAct(out);
+    if (!ship.ai.walker) mesh.userData.state.tuck = ship.ai.tuck ?? 0; // its shoulders come out as it leaves its dropship
     mesh.userData.setGlow(charge); // its coils light as its gun charges
     mesh.userData.setHeat(HOT * Math.max(0, 1 - since / COOLING)); // its muzzle glows after a shot
     mesh.userData.setFire(shots, recoil(since), since < WHIRLS);
@@ -577,6 +580,7 @@ export function* buildActors(sim, root, shade = null) {
       own.out = out;
       return sim.time - (own.launched ?? -Infinity) < DECK_FOR;
     },
+    starwake: ({ ship }) => ship.hatch, // its canopy stands open for you, at the end of the last duel
     grafter: ({ ship }) => ship === sim.player && lash.out, // its bow stands open while its tendril is out
   };
   const running = (m) => m.active > 0;
@@ -596,7 +600,7 @@ export function* buildActors(sim, root, shade = null) {
     asked.wings = ship.wings ? wingsSeen(ship.wings, mesh.userData.state.act, dt) : null;
     asked.hurt = ship.plan.design === 'grafter' ? Math.min(1, Math.max(0, (HURT_FROM - ship.dmg.hull / ship.dmg.hullMax) / HURT_FROM)) : 0; // a Grafter's flesh splits and dims as it smokes
     if (ship.plan.design === 'starwake') { // its wings' plates stand open over its wounds
-      const torn = openPlates(entry.own.torn ??= wholeWings(), ship.dmg.hull / ship.dmg.hullMax, entry.own.side);
+      const torn = openPlates(entry.own.torn ??= wholeWings(), Math.max(ship.shuts ?? 0, Math.min(ship.dmg.hull / ship.dmg.hullMax, 1 - (ship.lifts ?? 0))), entry.own.side); // (those of the one you fight lift for its dash, and shut at the end)
       asked.tornR = torn.right;
       asked.tornL = torn.left;
     }
@@ -751,9 +755,8 @@ export function* buildActors(sim, root, shade = null) {
       case 'bossWarning': wantBoss(ev.role); warships.want(ev.role, sim.curve ?? 1, ev.side); gate.want(ev.role); droneSwarm.want(ev.role, ev.side); break; // its hull is built while it is on its way
       case 'refit': refitShip(ev.id); break;
       case 'starwakeNext': want(specOf(ev.plan), false); break; // the Starwake's next guns, made before they are due
-      case 'starwakeBare': ships.get(ev.id)?.mesh.userData.lose?.(TURRETS); break;
-      case 'starwakeArm': for (const g of ships.get(ev.id)?.ship.plan.guns ?? []) effects.warpFlash(_seenAt.fromArray(g).applyQuaternion(ships.get(ev.id).ship.flight.quaternion).add(ev.pos)); break; // a white flash at each mount
-      case 'starwakeCloak': case 'starwakeSpent': case 'starwakeStops': effects.sparks(ev.pos, true); break;
+      case 'starwakeBare': case 'starwakeArm': { const entry = ships.get(ev.id); if (entry) armsChange(entry, ev, sim.time); break; } // its old guns go in; the new come out
+      case 'starwakeCloak': case 'starwakeSpent': case 'starwakeStops': case 'starwakeLight': case 'starwakeRam': effects.sparks(ev.pos, true, 'strong'); break;
       case 'starwakeSears': effects.sparks(ev.pos, false); break;
       case 'wingOut': case 'freighterSafe': case 'fleetOut': case 'pilotOut': case 'convoySafe': case 'courierJump': effects.warpFlash(ev.pos); break; // an ally leaves (a convoy freighter through its warp point), a beaten fleet's ship, or an intercept's courier jumps
       case 'arrived': // a ship in from hyperspace
@@ -888,7 +891,7 @@ export function* buildActors(sim, root, shade = null) {
       case 'tendril': case 'tendrilSlip': break; // seen as they are (lash.js)
       case 'gunTaken': lash.taken(ev); break;
       case 'wakeRise': effects.debris(ev.pos, 4); effects.explosion(ev.pos, 0.5); break; // a woken wreck tears free of its growth
-      case 'ordnanceHit': if (ev.smoke) effects.smokeFizzle(ev.pos); else if (ev.salvo) effects.sparks(ev.pos, false); else effects.explosion(ev.pos, 0.8); break; // eight explosions on your own hull washed the screen white
+      case 'ordnanceHit': if (ev.smoke) effects.smokeFizzle(ev.pos); else if (ev.salvo) effects.sparks(ev.pos, false); else if (ev.targetId === sim.player.id) { effects.pop(ev.pos, YOUR_BLAST); effects.sparks(ev.pos, false); } else effects.explosion(ev.pos, 0.8); break; // (eight of a salvo on your own hull washed the screen white)
       case 'breach':
         if (ev.link) chains.add(ev.fromId, ev.from, ev.targetId, ev.pos, ev.link); // it flashes as the arc reaches it
         else effects.breachHit(ev.pos);
@@ -920,6 +923,7 @@ export function* buildActors(sim, root, shade = null) {
       case 'burst':
         if (ev.kind === 'acid') ordnance.acidBurst(ev.pos, ev.radius);
         else if (ev.kind === 'smoke') effects.smokeBurst(ev.pos);
+        else if (ev.kind === 'rocket') rippleLands(effects, ev.pos); // a rack's, on the ground
         else if (ev.wall || (ev.kind === 'flak' && ev.by === (sim.walker ?? sim.diver ?? sim.fort)?.core.id)) { // (its gun may have been destroyed since it fired)
           ordnance.markedBurst(ev.pos, ev.radius, true);
           effects.smoke(ev.pos, WALL_SMOKE);
@@ -1090,7 +1094,8 @@ export function* buildActors(sim, root, shade = null) {
         if (mesh.userData.setLife) liveCreature(entry, sim.time, stepDt, ship.id, ship.brood ? sim.brood?.kills[ship.brood.id] : 0);
         ship.pivots.forEach((p, k) => mesh.userData.setPivot(k, p.yaw, p.pitch, ship.plan.pivots[k].kick * recoil(sim.time - p.fired))); // its guns on their mounts, kicked back as each shot leaves
         if (ship.stun > 0 && !ship.hidden && Math.random() < STUN_SPARKS * dt) effects.sparks(mesh.position, true);
-        if (ship.kit) eliteLook(entry, time + ship.id * 0.618, dt); // out of step with one another
+        if (ship.kit) eliteLook(entry, ship.shuts ? DARK_BEAT : time + ship.id * 0.618, dt); // out of step with one another
+        if (ship.star) showStar(entry, sim.player.flight.position, sim.time, effects);
         if (ship.required || ship.caller) mesh.userData.setBeacon(time + ship.id * 0.618);
         if (ship.dmg.staying) braceLook(entry, dt);
         if (ship.role === 'ironmaw') {

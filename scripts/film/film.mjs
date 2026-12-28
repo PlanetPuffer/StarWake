@@ -1,11 +1,11 @@
 // A film of the built game, from a file that holds only its scenes (see kit.js for what they are made of), on the GPU,
 // your ship flown by the scenes, no port used and no save touched. Needs ffmpeg for a film.
 //
-//   npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--mb n] [--quality low] [--html x.html]
+//   npm run film -- <name or scene file> <out folder> [--stills [--at 0.1,0.2] [--zoom n]] [--only a,b] [--mb n] [--quality low] [--html x.html]
 //
 // <name>: a file of scripts/film/scenes. Writes `<name>.mp4`
 // (1280x720, 60 fps, under 20 MB) and `<name>-frames.jpg`, 20 of its frames. `--stills`: no film but `<name>-stills.jpg`, three pictures a scene:
-// look at that before filming. `--only`: those scenes, in that order. `--mb`: about how large the film is to be (18). `--quality`: `low`, not High. `--html`: another build. Any other `--key value` goes to the
+// look at that before filming; `--at`: so many a scene as these shares of it, for what lasts a second; `--zoom`: the middle of each, `n` times as large. `--only`: those scenes, in that order. `--mb`: about how large the film is to be (18). `--quality`: `low`, not High. `--html`: another build. Any other `--key value` goes to the
 // scene file, which says what it takes.
 //
 // A Chrome that stalls or crashes is ended and its scene filmed again in a fresh one; twice, and the run ends with the
@@ -55,6 +55,7 @@ async function main(argv) {
   const unknown = only.filter((id) => !scenes[id]);
   if (unknown.length) throw new Error(`no scene ${unknown.join()}: it has ${Object.keys(scenes).join()}`);
   const stills = Boolean(opts.stills), seconds = only.reduce((sum, id) => sum + scenes[id].seconds, 0);
+  const shares = typeof opts.at === 'string' ? opts.at.split(',').map(Number).sort((a, b) => a - b) : [0.1, 0.5, 0.92], zoom = Number(opts.zoom) || 1;
   const code = await script(file, opts), html = opts.html ? resolve(opts.html) : builtPage();
   mkdirSync(dir, { recursive: true });
 
@@ -74,7 +75,7 @@ async function main(argv) {
     if (stills) {
       let done = 0;
       pictures[i].length = 0;
-      for (const share of [0.1, 0.5, 0.92]) { // (many frames to a step here)
+      for (const share of shares) { // (many frames to a step here)
         const to = Math.round(frames * share) + 1;
         pictures[i].push(await within(LIMIT.frame + (to - done) / 10, 'a still', shot(done, to)));
         done = to;
@@ -112,12 +113,12 @@ async function main(argv) {
     if (broke) throw broke.reason;
     const took = () => `${Math.round((Date.now() - started) / 1000)} s`;
     if (stills) {
-      const sheet = join(dir, `${title}-stills.jpg`), W = 532, H = 299, GAP = 2, HEAD = 40;
+      const sheet = join(dir, `${title}-stills.jpg`), W = 532, H = 299, GAP = 2, HEAD = 40, rows = Math.ceil(shares.length / 3), tall = HEAD + rows * (H + GAP) - GAP;
       const cells = only.flatMap((id, row) => {
-        const y = row * (H + HEAD) + HEAD;
-        return [{ x: 0, y, w: 0, h: 0, title: `${id} (${scenes[id].seconds} s)` }, ...pictures[row].map((jpeg, i) => ({ x: i * (W + GAP), y, w: W, h: H, url: address(jpeg) }))];
+        const y = row * tall + HEAD;
+        return [{ x: 0, y, w: 0, h: 0, title: `${id} (${scenes[id].seconds} s)` }, ...pictures[row].map((jpeg, i) => ({ x: (i % 3) * (W + GAP), y: y + Math.floor(i / 3) * (H + GAP), w: W, h: H, zoom, url: address(jpeg) }))];
       });
-      await cameras[0].use('the sheet of stills', (_, browser) => within(LIMIT.sheet, 'the sheet to be drawn', writeSheet(browser, sheet, [3 * W + 2 * GAP, only.length * (H + HEAD)], cells)));
+      await cameras[0].use('the sheet of stills', (_, browser) => within(LIMIT.sheet, 'the sheet to be drawn', writeSheet(browser, sheet, [3 * W + 2 * GAP, only.length * tall], cells)));
       for (const line of failed) console.log(`FAILED ${line}`);
       console.log(`${sheet}  (${only.length} scene${only.length > 1 ? 's' : ''}, ${seconds} s of film, took ${took()})`);
       if (failed.length) process.exitCode = 1;

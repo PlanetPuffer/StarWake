@@ -45,6 +45,7 @@ export const RAIDS = Object.freeze({
   bomb: { reach: 300, every: 4, damage: 60, blast: 20, flies: 2.2, lob: 8 },
 });
 const COVER = 380;                     // units: your guns this near a landing ground count as in reach of it, so that a wave's later dropships come where few are
+const COMES = Object.freeze(['tank', 'siegegun', 'flaktank', 'stalker']); // the vehicles that attack your base (a rocket rack does not yet)
 const LIGHT = Object.freeze(['tank', 'tank', 'flaktank']); // a raid's squads: nothing that outreaches your wall
 const FALLING = 3;                     // s: the tower breaks up in view, then the run is over
 const BLASTS = 0.22;                   // s between the bursts it comes down in
@@ -210,13 +211,15 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
     /** The base's own ships (see baseships.js). */
     ships,
     /** All that comes, `{ role }` or `{ vehicle }`, for it to be drawn ahead. */
-    brings: [...mix.map(([role]) => ({ role })), { role: 'lander' }, ...Object.keys(VEHICLES).filter((kind) => (kind === 'stalker' ? stalkers.size > 0 : !as.light || LIGHT.includes(kind))).map((vehicle) => ({ vehicle }))],
+    brings: [...mix.map(([role]) => ({ role })), { role: 'lander' }, ...COMES.filter((kind) => (kind === 'stalker' ? stalkers.size > 0 : !as.light || LIGHT.includes(kind))).map((vehicle) => ({ vehicle }))],
     /** What has broken in it, by its key in the save (see base.js), in turn. */
     broken,
     /** The vehicles that still drive. */
     vehicles, driven, by, dropsLeft, towerShare,
     /** Which of its waves is on, or comes after the breath, from 0. */
     get wave() { return waves.wave; },
+    /** Whether it is the breath between two of them. */
+    get breath() { return waves.breath; },
     /** 'won' with every dropship and vehicle of theirs destroyed, 'fell' as the tower goes down, or null. */
     get over() { return over; },
     /** How far the tower has come down, 0 to 1. */

@@ -1,7 +1,7 @@
 // The Hegemony's vehicles, Breakers (the attack on your base; vehicleparts.js has their state's dials): brutal. A ram for a
 // prow, four great track pods, a furnace showing through their sides, and one huge gun. Numbers are game units.
 import { TAU, slab } from './groundparts.js';
-import { belt, dish, ease, lifts, posed, tracker, trackerAt, yaws } from './vehicleparts.js';
+import { TUBES, belt, dish, ease, lifts, loaded, posed, stoodUp, tracker, trackerAt, yaws } from './vehicleparts.js';
 
 const WHEEL = 1.45, PODS = [-3.75, 3.85], POD_X = 3.75, POD_WIDE = 2.1, POD_LONG = 2.75;
 /** A pod's belt in a side view, its middle at `z`, running round from its nose down, back and up; the run under the armour is not drawn. */
@@ -100,7 +100,7 @@ function tank(b) {
   });
 }
 
-const SIEGE = { hinge: [0, 5.0, 3.6], lift: 0.72, out: 4.6, tip: -7.6, coils: 6 };
+const SIEGE = { hinge: [0, 5.0, 3.6], lift: 0.72, out: 2.4, tip: -9.8, coils: 6, coil: 1.04 }; // (`out`: how far its tube still runs out as it sets; lying flat it stands well clear of its coils, a long barrel seen from above)
 function siegegun(b) {
   const { box, bl, barrel, move, vent, row, rod, hose, detail, drum, load, pair } = b, [, y, z] = SIEGE.hinge, square = { ring: 'square', seg: 14 };
   // Its cradle: two cheeks as thick as the ram, and the rams that lift the gun.
@@ -121,7 +121,7 @@ function siegegun(b) {
   move([1.9, 3.1, 6.5], posed((turn, _, s) => { turn[0] = -1.7 * folded(s); }), () => {
     rod([1.35, 3.1, 6.5], [2.45, 3.1, 6.5], 0.4, { both: true, seg: 8, paint: 'metal' });
     box([0.9, 0.8, 4.0], [1.9, 1.95, 8.0], { rot: [0.62, 0, 0], cut: 0.14, paint: 'patch' }); bl([0.6, 0.16, 1.8], [1.9, 2.72, 7.7], { paint: 'accent', rot: [0.62, 0, 0] });
-    box([1.9, 1.7, 0.5], [1.9, 0.35, 9.7], { rot: [0.5, 0, 0], cut: 0.14, paint: 'accent', nose: [0.7, 0.8] });
+    box([1.9, 1.7, 0.5], [1.9, 0.35, 9.7], { rot: [0.5, 0, 0], cut: 0.14, paint: 'dark', nose: [0.7, 0.8] });
     for (const q of [1.3, 2.5]) bl([0.3, 1.0, 0.36], [q, -0.1, 9.75], { paint: 'metal', rot: [0.5, 0, 0] });
   });
   // The gun: a jacket of coils, and the tube that runs out of it.
@@ -129,16 +129,17 @@ function siegegun(b) {
     box([3.1, 2.3, 2.6], [0, y, z + 0.4], { both: false, cut: 0.3, tail: [0.85, 0.85] });
     box([2.5, 0.3, 1.7], [0, y + 1.24, z + 0.3], { both: false, paint: 'accent', cut: 0.1 });
     vent([1.7, 1.2], [0, y, z + 1.76], { rot: [0, Math.PI, 0], slats: 4 });
-    barrel([0, y], -6.2, z - 0.7, [[0, 1.42, 'accent'], [0.07, 1.42, 'accent'], [0.09, 1.0, 'dark'], [0.93, 1.0, 'dark'], [1, 1.4, 'dark']], 1.12, { ...square, deep: 1.4 });
+    barrel([0, y], -4.7, z - 0.7, [[0, 1.42, 'accent'], [0.07, 1.42, 'accent'], [0.09, 1.0, 'dark'], [0.93, 1.0, 'dark'], [1, 1.4, 'dark']], 1.12, { ...square, deep: 1.4 });
     for (let i = 0; i < SIEGE.coils; i++) { // its ribs, with a coil between each two
-      const q = 1.55 - i * 1.32, ring = (from, to, r, paint) => drum([0, y], [[from, 1.0, 1.0, paint], [from, r, r, paint], [to, r, r, paint], [to, 1.0, 1.0, paint]], { ring: 'square', seg: 12, both: false });
-      detail(() => ring(q - 0.3, q + 0.3, 1.38, 'body'));
-      load(0, i, () => ring(q - 1.02, q - 0.3, 1.24, 'vein'));
+      const q = 1.6 - i * SIEGE.coil, ring = (from, to, r, paint) => drum([0, y], [[from, 1.0, 1.0, paint], [from, r, r, paint], [to, r, r, paint], [to, 1.0, 1.0, paint]], { ring: 'square', seg: 12, both: false });
+      detail(() => ring(q - 0.4, q + 0.4, 1.38, 'body'));
+      load(0, i, () => ring(q - 0.64, q - 0.4, 1.3, 'vein'));
     }
-    box([0.42, 0.5, 8.2], [1.15, y + 1.2, -1.9], { cut: 0.1 });
-    rod([1.2, y - 1.05, 1.9], [1.2, y - 1.05, -3.6], 0.24, { both: true, seg: 6, paint: 'dark' }); rod([1.2, y - 1.05, -3.5], [1.2, y - 1.05, -5.4], 0.14, { both: true, seg: 6, paint: 'metal' });
-    move([0, y, -4], posed((_, slide, s) => { slide[2] = 1.6 * s.turrets[0].kick - SIEGE.out * ease(s.act, 0.7, 1); }), () => {
-      barrel([0, y], SIEGE.tip, -0.4, [[0, 1.12, 'accent'], [0.14, 1.2, 'accent'], [0.16, 0.92, 'heat'], [0.22, 0.92, 'heat'], [0.24, 0.84, 'metal'], [0.5, 0.84, 'metal'], [0.52, 0.92, 'patch'], [0.56, 0.92, 'patch'], [0.58, 0.84, 'metal'], [0.95, 0.84, 'metal'], [0.95, 1.13, 'dark'], [1, 1.13, 'dark']], 0.66, { ...square, deep: 1.5, glow: 'vein' });
+    box([0.4, 0.6, 6.7], [1.42, y - 0.1, -1.15], { cut: 0.1 });
+    rod([1.2, y - 1.05, 1.9], [1.2, y - 1.05, -2.6], 0.24, { both: true, seg: 6, paint: 'dark' }); rod([1.2, y - 1.05, -2.5], [1.2, y - 1.05, -4.4], 0.14, { both: true, seg: 6, paint: 'metal' });
+    move([0, y, -4], posed((_, slide, s) => { slide[2] = 1.4 * s.turrets[0].kick - SIEGE.out * ease(s.act, 0.7, 1); }), () => {
+      barrel([0, y], SIEGE.tip, -0.4, [[0, 1.12, 'accent'], [0.14, 1.2, 'accent'], [0.16, 0.92, 'heat'], [0.22, 0.92, 'heat'], [0.24, 0.98, 'metal'], [0.95, 0.98, 'metal'], [0.95, 1.13, 'dark'], [1, 1.13, 'dark']], 0.66, { ...square, deep: 1.5, glow: 'vein' });
+      box([3.0, 1.7, 1.5], [0, y, SIEGE.tip + 1.35], { both: false, cut: 0.35, paint: 'accent' }); for (const q of [0.95, 1.75]) bl([3.04, 0.7, 0.36], [0, y + 0.1, SIEGE.tip + q], { both: false, paint: 'soot' }); // a muzzle broader than the tube, seen from above
     });
   });
   // Its next shells, in plain sight on the deck behind.
@@ -176,8 +177,28 @@ function flaktank(b) {
   });
 }
 
+const RACK = { hinge: [0, 6.0, 1.7], ring: 0.5, low: 7.1, apart: [1.8, 1.2], tip: -4.7 };
+const tubeAt = ([c, r]) => [c * RACK.apart[0], RACK.low + r * RACK.apart[1]];
+/** Twelve small rockets in a slab of a frame that stands up over the stern, open above: from the air the upper four lie side by side in it, and are gone one by one as they fire; behind, a nozzle for each. */
+function rack(b) {
+  const { box, bl, move, pair, rod, drum, vent } = b, [, y, z] = RACK.hinge;
+  move([0, 3.7, RACK.ring], yaws(0), () => {
+    drum([0, 0], [[3.4, 2.1, 2.1, 'metal'], [4.3, 2.3, 2.3, 'body'], [4.6, 1.9, 1.9, 'dark']], { seg: 14, both: false, stand: [0, RACK.ring] });
+    box([4.2, 0.9, 4.0], [0, 4.4, 0.6], { both: false, cut: 0.25, nose: [0.8, 0.6] }); vent([2.0, 0.34], [0, 4.4, -1.44], { slats: 3, both: false });
+    pair((s) => slab(b, [[0.2, 4.4], [0.9, 6.3], [2.5, 6.3], [3.4, 4.4]], s * 2.1, s * 2.6, { paint: 'patch', ends: ['body', 'body'] })); rod([1.95, y, z], [2.75, y, z], 0.55, { both: true, seg: 10, paint: 'accent' });
+    move(RACK.hinge, stoodUp(), () => {
+      box([3.8, 0.7, 5.6], [0, y - 0.1, -0.2], { both: false, paint: 'dark', cut: 0.12 });
+      box([7.0, 3.0, 5.6], [0, y + 1.8, 0.4], { both: false }); bl([6.6, 0.1, 5.4], [0, y + 3.3, 0.4], { both: false, paint: 'soot' }); bl([0.3, 0.7, 5.5], [0, y + 3.6, 0.4], { both: false, paint: 'metal' }); bl([0.3, 0.7, 5.5], [1.8, y + 3.6, 0.4], { paint: 'metal' }); box([0.5, 4.0, 5.6], [3.45, y + 2.3, 0.4], { cut: 0.2 }); for (const q of [-1.6, 2.4]) box([0.6, 4.3, 0.6], [3.55, y + 2.3, q], { paint: 'accent', cut: 0.2 });
+      bl([6.6, 3.0, 0.2], [0, y + 1.8, -2.42], { both: false, paint: 'soot' });
+      bl([0.16, 1.6, 2.2], [3.78, y + 2.3, 0.4], { paint: 'patch' });
+      for (const at of TUBES) { const [x, h] = tubeAt(at); if (at[1] < 2) rod([x, h, -2.9], [x, h, -2.4], 0.52, { both: false, seg: 10, paint: 'metal' }); rod([x, h, 3.1], [x, h, 3.42], 0.56, { both: false, seg: 8, paint: 'soot' }); }
+      loaded(b, (c, r) => { const [x, h] = tubeAt([c, r]); rod([x, h, -2.7], [x, h, RACK.tip], 0.5, { both: false, r1: 0.1, seg: 10, paint: 'accent' }); if (r === 2) { rod([x, h, 2.9], [x, h, -0.9], 0.6, { both: false, seg: 10, paint: 'body' }); rod([x, h, -0.9], [x, h, -2.7], 0.6, { both: false, seg: 10, paint: 'accent' }); } });
+    });
+  });
+}
+
 /**
- * Their hulls: the drawing, how far under its middle the ground is (`foot`), and the radius its size goes by (`reach`: what shots, blasts and other ships meet, about its half length, its gun's reach not counted);
+ * Their hulls: the drawing, how far under its middle the ground is (`foot`), and the radius its size goes by (`reach`: what shots, blasts and other ships meet, about its half length, its gun's reach not counted), and, where it is broad, `swings`: how much farther to the side another gives way to one that may turn (units);
  * and the mounts, what stands on a hull's ring: each kind's drawing, and where its guns hinge and fire from (vehicles.js).
  */
 export const BREAKERS = Object.freeze({
@@ -185,6 +206,7 @@ export const BREAKERS = Object.freeze({
   mounts: {
     tank: { draw: tank, turns: TANK.foot[2], gun: TANK.gun, muzzles: [[0, TANK.gun[1], TANK.tip]], light: trackerAt(TANK.light, TANK.lightSize) },
     siegegun: { draw: siegegun, gun: SIEGE.hinge, lift: SIEGE.lift, tip: SIEGE.tip - SIEGE.out, plates: SIEGE.coils },
+    rack: { draw: rack, turns: RACK.ring, gun: RACK.hinge, plates: TUBES.length, muzzles: TUBES.map((at) => [...tubeAt(at), RACK.tip]) },
     flaktank: { draw: flaktank, turns: FLAK.gun[2], gun: FLAK.gun, muzzles: [1, -1].map((s) => [s * FLAK.out, FLAK.gun[1] + FLAK.round, FLAK.tip]) },
   },
 });

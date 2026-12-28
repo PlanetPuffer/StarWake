@@ -161,7 +161,7 @@ export function portMoves(m, { level, broken }) {
   cranesOf(p).forEach(({ at, h, reach, yaw, k }, i) => {
     const name = `crane ${Math.round(h)} ${Math.round(reach)} ${k % 4}`;
     m.shape(name, crane(h, reach, k % 4));
-    m.add(name, (u) => ({ at: portAt(at), yaw: PORT_YAW + yaw + 1.1 * (ease((u - 0.1) / 0.25) - ease((u - 0.6) / 0.25)) }), { period: 41 + 7 * (i % 4), phase: i * 0.31 });
+    m.add(name, (u) => ({ at: portAt(at), yaw: PORT_YAW + yaw + 1.1 * (ease((u - 0.1) / 0.25) - ease((u - 0.6) / 0.25)) }), { stays: true, period: 41 + 7 * (i % 4), phase: i * 0.31 });
   });
   p.piers.forEach((q, i) => {
     if (q.to < 1) return;
