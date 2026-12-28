@@ -1,17 +1,19 @@
 // What the Starwake's own ability (sim/starfall.js) is worth, flown by scripted hands, seed by seed beside the same ship
 // without it, and where the shots of its shells go.
 //
-//   node tests/tools/starfall.mjs [--guns pulse,scatter,...] [--hands good|average|weak] [--levels 1,3,5] [--sectors 4,8,12] [--boss dreadnought] [--seeds 6] [--from 1] [--set '{"harm":1.5}'] [--hand plain]
+//   node tests/tools/starfall.mjs [--guns pulse,scatter,...] [--hands good|average|weak] [--levels 1,3,5] [--sectors 4,8,12] [--boss dreadnought] [--seeds 6] [--from 1] [--set '{"harm":[1.1,1.3]}'] [--hand plain]
 //
 // For each gun, a line for each level:
 // - what the enemies lose a second, beside without it, with one standard error (each seed left out in turn);
 // - the same by its own harm: what its shells took, less what the gun does without it in the seconds the same hands would
 //   have held one. Chance moves this far less, but it leaves out what a foe gone sooner spares you.
 //   The difficulty model's FALL (tests/curvekit.js) is set by it;
+// - how long it stood ready and unused in a fight, and how much of that with their target out of reach;
 // - what a shell took, in seconds of what the gun does over a whole fight;
 // - of the harm in a shell, the share a foe took, that was more than the foe it met had left, that found its foe dead and
 //   nobody after it, that missed one alive, and that was let go at nobody. A shot that goes through several counts at the first.
-// A last line has the mean over the guns. `--boss`: each sector is that boss's fight. `--set`: the ability's own numbers, in memory only.
+// The last lines have the mean over the guns, and each level's step over the one before with one standard error of the step itself. `--boss`: each sector is that boss's fight. `--set`: the ability's own numbers, in memory only
+// (`[a, b]`: at levels 1 and 5, even steps between).
 //
 // The hands use it as a player would: they press it with a foe in reach that is not alone or takes the gun more than a second,
 // and let go, with one before them, when what hangs is enough for all of those there, or in its last second.
@@ -38,7 +40,15 @@ const flag = (name, otherwise) => { const i = args.indexOf(`--${name}`); return 
 const guns = flag('guns', PRIMARY_IDS.join(',')).split(','), hands = flag('hands', 'average'), seeds = Number(flag('seeds', 6)), from = Number(flag('from', 1));
 const levels = flag('levels', '1,3,5').split(',').map(Number), sectors = flag('sectors', '4,8,12').split(',').map(Number), boss = flag('boss', null), HAND = DUEL_HANDS[hands];
 const plain = flag('hand', 'person') === 'plain';
-ITEMS.starfall = { ...ITEMS.starfall, base: { ...ITEMS.starfall.base, ...JSON.parse(flag('set', '{}')) } };
+{
+  const { base, l1, l5 } = ITEMS.starfall, item = { ...ITEMS.starfall, base: { ...base }, l1: { ...l1 }, l5: { ...l5 } };
+  for (const [k, v] of Object.entries(JSON.parse(flag('set', '{}')))) {
+    if (Array.isArray(v)) [item.l1[k], item.l5[k]] = v;
+    else if (k in item.l1) item.l1[k] = item.l5[k] = v;
+    else item.base[k] = v;
+  }
+  ITEMS.starfall = item;
+}
 
 const layers = (e) => e.dmg.shield + e.dmg.flesh + e.dmg.hull;
 const _to = new Vector3(), _nose = new Vector3();
@@ -52,7 +62,7 @@ function fly(gun, n, seed, level) {
   const sim = createSim({ ...sectorOptions(run), ship: shipStats(progress, 'starwake'), tuning: { ...TUNING_DEFAULTS }, loadout });
   sim.invincible = true;
   const pilot = shooter(HAND, seed, { hunts: true }), p = sim.player, st = statsFor('starfall', level || 1), wide = Math.cos((st.wide * Math.PI) / 180);
-  const out = { hurt: 0, fought: 0, time: null, shells: 0, held: 0, laid: 0, folded: 0, starHurt: 0, ownHurt: 0, winHurt: 0, winTime: 0, took: 0, over: 0, dead: 0, missed: 0, nobody: 0 };
+  const out = { idle: 0, far: 0, hurt: 0, fought: 0, time: null, shells: 0, held: 0, laid: 0, folded: 0, starHurt: 0, ownHurt: 0, winHurt: 0, winTime: 0, took: 0, over: 0, dead: 0, missed: 0, nobody: 0 };
 
   // Each shot of a shell on its way (by its slot), and what struck each enemy in this step.
   const falling = new Map(), struck = new Map(), last = new Map();
@@ -108,6 +118,10 @@ function fly(gun, n, seed, level) {
       const ripe = a.active > 0 && (plain ? near && p.leadAngle < 0.15 && a.active < 1 : many > 0 && (a.active < 1 || hung > 1.5 * ahead));
       down = !down && ((ready && a.active <= 0 && a.cooldown <= 0) || ripe);
       if (a.active > 0) out.held += DT;
+      else if (a.cooldown <= 0 && sim.enemies.some((e) => e.alive && !e.friendly)) {
+        out.idle += DT;
+        if (!near) out.far += DT;
+      }
     } else { // the seconds they would have used it in, and what the gun does in them
       if (window > 0) {
         window -= DT;
@@ -180,16 +194,24 @@ const means = new Map(levels.map((l) => [l, []]));
 console.log(`${hands} hands, ${boss ? `the ${boss}, ` : ''}sectors ${sectors.join(' ')}, ${seeds} seeds from ${from}`);
 for (const gun of guns) {
   const o = flown(gun, 0);
+  let below = null; // the level before it, as flown
   console.log(`${gun}: without it they lose ${rate(o).toFixed(1)} a second, clear ${median(o)}`);
   for (const level of levels) {
     const w = flown(gun, level), [gain, se] = chance(w, o, (a, b) => rate(a) / rate(b)), laid = WAYS.reduce((n, k) => n + sum(w, k), 0) || 1, shells = sum(w, 'shells') || 1;
     const worth = sum(w, 'starHurt') / shells / (sum(o, 'ownHurt') / sum(o, 'fought')), held = sum(w, 'held') / shells;
     const does = (r) => sum(r, 'winHurt') / sum(r, 'winTime'), [own, ownSe] = chance(w, o, (a, b) => 1 / (1 - (sum(a, 'starHurt') - sum(a, 'held') * does(b)) / sum(a, 'hurt')));
-    means.get(level).push({ gain, se, worth, held, own, ownSe });
-    console.log(`  L${level} x${gain.toFixed(3)} +-${se.toFixed(3)}, by its own harm x${own.toFixed(3)} +-${ownSe.toFixed(3)}; clear ${median(w)}; ${(shells / w.length).toFixed(1)} shells of ${held.toFixed(1)} s, ${(sum(w, 'laid') / shells).toFixed(0)} in each (${pct(sum(w, 'folded') / sum(w, 'laid'))} past the cap), took ${(sum(w, 'starHurt') / shells).toFixed(0)}: worth ${worth.toFixed(1)} s of the gun; ${WAYS.map((k) => `${k} ${pct(sum(w, k) / laid)}`).join(', ')}`);
+    const harm = (r) => 1 / (1 - (sum(r, 'starHurt') - sum(r, 'held') * does(o)) / sum(r, 'hurt')), step = {};
+    if (below) {
+      [step.up, step.upSe] = chance(w, below, (a, b) => (rate(a) - rate(b)) / rate(o));
+      [step.ownUp, step.ownUpSe] = chance(w, below, (a, b) => harm(a) - harm(b));
+    }
+    below = w;
+    means.get(level).push({ gain, se, worth, held, own, ownSe, ...step });
+    console.log(`  L${level} x${gain.toFixed(3)} +-${se.toFixed(3)}, by its own harm x${own.toFixed(3)} +-${ownSe.toFixed(3)}; clear ${median(w)}; ${(shells / w.length).toFixed(1)} shells of ${held.toFixed(1)} s, ${(sum(w, 'laid') / shells).toFixed(0)} in each (${pct(sum(w, 'folded') / sum(w, 'laid'))} past the cap), ready and not used ${(sum(w, 'idle') / w.length).toFixed(0)} s of a fight's ${(sum(w, 'fought') / w.length).toFixed(0)} (${pct(sum(w, 'far') / (sum(w, 'idle') || 1))} nobody in reach), took ${(sum(w, 'starHurt') / shells).toFixed(0)}: worth ${worth.toFixed(1)} s of the gun; ${WAYS.map((k) => `${k} ${pct(sum(w, k) / laid)}`).join(', ')}`);
   }
 }
 for (const [level, r] of means) {
   const mean = (k) => r.reduce((n, x) => n + x[k], 0) / r.length, off = (k) => (Math.sqrt(r.reduce((n, x) => n + x[k] ** 2, 0)) / r.length).toFixed(3);
   console.log(`all ${r.length} guns, ${hands}, L${level}: x${mean('gain').toFixed(3)} +-${off('se')}, by its own harm x${mean('own').toFixed(3)} +-${off('ownSe')} (the least x${Math.min(...r.map((x) => x.own)).toFixed(3)}), a shell worth ${mean('worth').toFixed(2)} s of the gun, held ${mean('held').toFixed(2)} s`);
+  if ('up' in r[0]) console.log(`  over the level before: x${mean('up').toFixed(3)} +-${off('upSe')}, by its own harm x${mean('ownUp').toFixed(3)} +-${off('ownUpSe')}`);
 }
