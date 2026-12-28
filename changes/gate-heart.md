@@ -7,4 +7,9 @@
 
 ### Changed
 
-- The Gate's second stage lasts longer, and its third is shorter.
+- The Gate has more hull, comes straight in when you are out of its reach, and mends nothing while it attacks.
+- A petal shot off the Gate's shut door leaves a hole, and its eye can be hit through it.
+
+### Fixed
+
+- Your aim mark and aim assist lead the Gate's turning horns, guns and hoods by the way they really go: before, shots at them passed behind.

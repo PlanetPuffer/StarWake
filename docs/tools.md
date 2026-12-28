@@ -75,6 +75,8 @@ whole. Each tool's own header says more.
   stage: how long each lasts, what it takes of you, how often each attack came, landed and what it took; `--dodge`: hands that take the way out of what they see (see that file).
 - `node tests/tools/gatefights.mjs [--seeds 48] [--stages 1,2,3] ...`: many of the Gate's fights (gatefight's), flown on GitHub on the branch as pushed and put together by stage and attack, for the last boss's bands; `--sum <files>`
   adds up what was flown already.
+- `node tests/tools/gateshots.mjs [--ship wayfarer,mattock] [--stages 3,4] [--hands good] [--seeds n]`: what becomes of every shot fired at the Gate, the last boss: what it hit, or whether its mark had moved on, was out of
+  reach or a hole; the share of the time it is in reach, and how much its mending gives back. For a ship that is too slow to win.
 - `node tests/tools/gatesigns.mjs [--stages 1,2,3] [--hands good] [--seeds n]`: how much of the shape of each of the Gate's signs is on the screen as it lights and through it, and from how far off, for a change to where the last boss's
   attacks begin.
 - `node tests/tools/gateways.mjs <attack> [--late s] [--ships a,b|all] [--stage n] [--boost] [--form hollow|filled]`: one attack of the Gate's at every stock ship from every side: who

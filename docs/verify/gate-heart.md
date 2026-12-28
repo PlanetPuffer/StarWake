@@ -11,3 +11,5 @@ In a run in space, press Tab+Right four times for its fourth stage, five for its
 - [ ] The flower: gold and crimson petals come down all round it; close to it you are safe.
 - [ ] Whole again, once: two circles show where its ring will shut. Out by the front or the back, and it misses you; fly on in its plane, however fast, and it does not.
 - [ ] It breaks open with small blasts round its rim, not one great white one, and stands there, its heart still lit.
+- [ ] In its third stage (Tab+Right three times), aim at a horn as the star turns: your aim mark stands ahead of it, the way it goes round, and shots there hit it.
+- [ ] Shoot a petal off its shut door (first or fourth stage): there is a hole, a green light in it, and shots through it hurt.

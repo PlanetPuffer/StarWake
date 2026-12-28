@@ -45,7 +45,10 @@ for (const [role, i] of [['gatehorn', 3], ['gatebow', 2]]) test(`a ${role} shot 
   assert.equal(gap.state, 'whole');
   assert.ok(took < 5, `home ${took.toFixed(1)} s after it lit its engines`);
   pass(sim, 0.1);
-  assert.ok(now().flight.position.distanceTo(seat(boss, n)) < 1 && now().mount.vel === null);
+  const was = seat(boss, n);
+  pass(sim, DT / 2);
+  assert.ok(now().flight.position.distanceTo(seat(boss, n)) < 1);
+  assert.ok(now().flight.velocity.distanceTo(seat(boss, n).sub(was).divideScalar(DT)) < 5, 'and it goes as its place goes');
   assert.equal(said.length, 1);
   assert.ok(messageFor(said[0], sim).news && !messageFor(said[0], sim).centre, 'told of in the comms');
   shootOff(sim, boss, now());
