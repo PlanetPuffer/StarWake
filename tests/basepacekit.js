@@ -98,7 +98,7 @@ export function worthOf({ side, base, length: [from, to], runs, go = false, seed
     for (let k = 1; k <= n; k++) {
       const sim = over(run.battle ? (rng.chance(0.5) ? 'won' : 'lost') : null), had = brokenIn(run.base), r = atWarp(run, sim);
       out.yard += had - brokenIn(r.base);
-      if (k === n) { now = { ...r.base, quiet: Math.max(0, r.base.quiet - 1) }; out.portPay += run.portPay ?? 0; break; }
+      if (k === n) { now = { ...r.base, quiet: Math.max(0, r.base.quiet - 1) }; out.portPay += r.portPay ?? 0; break; }
       if (r.attack && r.base.port?.broken) out.portFixing += tryAct(r.base, { do: 'fix', at: 'port' }).cost;
       const paid = r.attack ? fixAll(r.base) : { base: r.base, cost: 0 };
       out.fixing += paid.cost;

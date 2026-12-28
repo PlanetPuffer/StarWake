@@ -4,9 +4,8 @@
 import { LEVEL } from '../gen/baseplan.js';
 import { layFloor } from './baseground.js';
 
-/** The grid: half its side round the tower and its height over the plateau, in units; a cell. */
+/** The grid over the plateau: half its side round the tower, its height over the plateau, in units; a cell. */
 const HALF = 720, FOOT = LEVEL - 40, TOP = LEVEL + 264, CELL = 2.5;
-const N = (2 * HALF) / CELL, H = Math.ceil((TOP - FOOT) / CELL);
 /** How near a ship's middle may come to what is drawn, beside it and over or under it, and to open ground: a ship is wide and flat. */
 export const CLEAR = 5, FLAT = 3, LOW = 4.5;
 const HILLS = 280; // over the highest ground in reach (270, out past the land): from there up none need be looked for
@@ -18,51 +17,77 @@ const GROWN = (() => {
   return out;
 })();
 
+/** A grid of cells from corner `[x, y, z]` to `[x, y, z]`: `mark(x, y, z)` a point of something solid, `grow()`, in steps, all marked by a ship's half width, `free(x, y, z)`. */
+function createGrid(from, to) {
+  const [N, H, D] = from.map((v, i) => Math.ceil((to[i] - v) / CELL)), full = new Uint32Array(Math.ceil((N * H * D) / 32)), drawn = [];
+  const has = (c) => ((full[c >>> 5] >>> (c & 31)) & 1) === 1, set = (c) => { full[c >>> 5] |= 1 << (c & 31); }, cell = (v, i) => Math.floor((v - from[i]) / CELL);
+  return {
+    mark(x, y, z) {
+      const i = cell(x, 0), j = cell(y, 1), k = cell(z, 2);
+      if (i < 2 || k < 2 || j < 0 || i >= N - 2 || k >= D - 2 || j >= H) return;
+      const c = (j * D + k) * N + i;
+      if (has(c)) return;
+      set(c);
+      drawn.push(c);
+    },
+    *grow() {
+      for (let i = 0; i < drawn.length; i++) {
+        const c = drawn[i], x = c % N, k = Math.floor(c / N), z = k % D, y = Math.floor(k / D);
+        for (const [dx, dy, dz] of GROWN) if (y + dy >= 0 && y + dy < H) set(((y + dy) * D + z + dz) * N + x + dx);
+        if (i % 6000 === 5999) yield;
+      }
+    },
+    free(x, y, z) {
+      const i = cell(x, 0), j = cell(y, 1), k = cell(z, 2);
+      return i < 0 || k < 0 || j < 0 || i >= N || k >= D || j >= H || !has((j * D + k) * N + i);
+    },
+  };
+}
+/** Marks what the drawn triangles `p` cover in `grid`, in steps. */
+function* markAll({ mark }, p) {
+  for (let t = 0, n = 0; t < p.length; t += 9) {
+    const ux = p[t + 3] - p[t], uy = p[t + 4] - p[t + 1], uz = p[t + 5] - p[t + 2], vx = p[t + 6] - p[t], vy = p[t + 7] - p[t + 1], vz = p[t + 8] - p[t + 2];
+    const a = Math.ceil(Math.hypot(ux, uy, uz) / CELL) + 1, b = Math.ceil(Math.hypot(vx, vy, vz) / CELL) + 1;
+    for (let i = 0; i <= a; i++) for (let j = 0; j <= b; j++) {
+      const u = i / a, v = j / b;
+      if (u + v > 1 + 1e-9) break;
+      mark(p[t] + ux * u + vx * v, p[t + 1] + uy * u + vy * v, p[t + 2] + uz * u + vz * v);
+    }
+    if ((n += a * b) > 12000) { n = 0; yield; }
+  }
+  yield;
+}
+/** A grid for what of `p` hangs under the plateau's, or null if nothing of it does. */
+function under(p) {
+  const least = [Infinity, Infinity, Infinity], most = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < p.length; i++) { const k = i % 3; least[k] = Math.min(least[k], p[i]); most[k] = Math.max(most[k], p[i]); }
+  const by = CLEAR + 3 * CELL;
+  return least[1] < FOOT ? createGrid(least.map((v) => v - by), [most[0] + by, Math.min(most[1] + by, FOOT + by), most[2] + by]) : null;
+}
+
 /**
  * Made in steps, a generator that yields between them: the solids of `pieces` (each the points of drawn triangles, nine
- * numbers a triangle) and of `posts` (`[x, y, z, r]`: a gun, a ship at rest) on the ground of `terrain`. Returns
- * `clear(x, y, z)`, whether a ship's middle may be there, and `floor(x, z)`, the ground under it.
+ * numbers a triangle), of `posts` (`[x, y, z, r]`: a gun, a ship at rest) and of `hung`, pieces that reach down the cliff (the trade
+ * port), on the ground of `terrain`. Returns `clear(x, y, z)`, whether a ship's middle may be there, and `floor(x, z)`, the ground under it.
  */
-export function* buildSolids(terrain, pieces, posts = []) {
-  const full = new Uint32Array(Math.ceil((N * N * H) / 32));
-  const at = (v) => Math.floor((v + HALF) / CELL), up = (y) => Math.floor((y - FOOT) / CELL);
-  const has = (c) => ((full[c >>> 5] >>> (c & 31)) & 1) === 1, set = (c) => { full[c >>> 5] |= 1 << (c & 31); };
-  const drawn = [];
-  /** A point of something solid. */
-  function mark(x, y, z) {
-    const i = at(x), j = up(y), k = at(z);
-    if (i < 2 || k < 2 || j < 0 || i >= N - 2 || k >= N - 2 || j >= H) return;
-    const c = (j * N + k) * N + i;
-    if (has(c)) return;
-    set(c);
-    drawn.push(c);
+export function* buildSolids(terrain, pieces, posts = [], hung = []) {
+  const plateau = createGrid([-HALF, FOOT, -HALF], [HALF, TOP, HALF]), grids = [plateau];
+  for (const p of [...pieces, ...hung]) yield* markAll(plateau, p);
+  for (const [x, y, z, r] of posts) for (let a = -r; a <= r; a += CELL) for (let b = 0; b <= 2 * r; b += CELL) for (let c = -r; c <= r; c += CELL) plateau.mark(x + a, y + b, z + c);
+  for (const p of hung) {
+    const low = under(p);
+    if (!low) continue;
+    yield* markAll(low, p);
+    grids.push(low);
   }
-  for (const p of pieces) {
-    for (let t = 0, n = 0; t < p.length; t += 9) {
-      const ux = p[t + 3] - p[t], uy = p[t + 4] - p[t + 1], uz = p[t + 5] - p[t + 2], vx = p[t + 6] - p[t], vy = p[t + 7] - p[t + 1], vz = p[t + 8] - p[t + 2];
-      const a = Math.ceil(Math.hypot(ux, uy, uz) / CELL) + 1, b = Math.ceil(Math.hypot(vx, vy, vz) / CELL) + 1;
-      for (let i = 0; i <= a; i++) for (let j = 0; j <= b; j++) {
-        const u = i / a, v = j / b;
-        if (u + v > 1 + 1e-9) break;
-        mark(p[t] + ux * u + vx * v, p[t + 1] + uy * u + vy * v, p[t + 2] + uz * u + vz * v);
-      }
-      if ((n += a * b) > 12000) { n = 0; yield; }
-    }
-    yield;
-  }
-  for (const [x, y, z, r] of posts) for (let a = -r; a <= r; a += CELL) for (let b = 0; b <= 2 * r; b += CELL) for (let c = -r; c <= r; c += CELL) mark(x + a, y + b, z + c);
-  for (let i = 0; i < drawn.length; i++) {
-    const c = drawn[i], x = c % N, k = Math.floor(c / N), z = k % N, y = Math.floor(k / N);
-    for (const [dx, dy, dz] of GROWN) if (y + dy >= 0 && y + dy < H) set(((y + dy) * N + z + dz) * N + x + dx);
-    if (i % 6000 === 5999) yield;
-  }
+  for (const grid of grids) yield* grid.grow();
   const floor = yield* layFloor(terrain);
   return {
     floor,
     clear(x, y, z) {
       if (y < HILLS && y < floor(x, z) + LOW) return false;
-      const i = at(x), j = up(y), k = at(z);
-      return i < 0 || k < 0 || j < 0 || i >= N || k >= N || j >= H || !has((j * N + k) * N + i);
+      for (let i = 0; i < grids.length; i++) if (!grids[i].free(x, y, z)) return false;
+      return true;
     },
   };
 }

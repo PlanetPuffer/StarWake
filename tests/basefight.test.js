@@ -408,7 +408,7 @@ test('raiders go for the trade port as for a building; its top level broken, nev
     const left = f.stands.solid.filter((s) => s.stand.at === 'port');
     assert.deepEqual(left.map((s) => s.stand.hull), [0], 'what is left of it is still solid');
     assert.ok(f.fliers.every((r) => r.raids !== e || !r.alive));
-    assert.match(messageFor({ type: 'baseBroken', at: 'port', thing: 'port', level: 3, all: [] }, sim)?.news?.text ?? 'PORT HIT · PAYS 25 TILL FIXED', /^PORT HIT · PAYS 25 TILL FIXED$/);
+    assert.match(messageFor({ type: 'baseBroken', at: 'port', thing: 'port', level: 3, all: [] }, sim)?.news?.text ?? '', /^PORT HIT · PAYS 25 TILL FIXED$/);
   }
   assert.ok(hit, 'no raider went for it');
   assert.deepEqual([...going, ...after], []);

@@ -326,6 +326,7 @@ function standAs(state) {
       if (!wanted || of === wanted) {
         wanted = null;
         if (mode === 'hangar') frame(0, 1);
+        else redrawIfStill();
         return;
       }
       of = wanted;
@@ -1883,7 +1884,7 @@ const city = createCityView(document.getElementById('cityview'), {
     base.view = seen;
     frame(dt, 1);
   },
-  whole: () => base.whole,
+  whole: () => base.whole && !wanted,
   onClose() {
     base.view = STRIP_VIEW;
     base.settle(STRIP_VIEW.eye); // the dock draws it once and leaves it
@@ -1896,6 +1897,7 @@ const city = createCityView(document.getElementById('cityview'), {
 function viewCity() {
   if (opening) raiseBackdrop(true);
   stoodNow(); // a purchase still being stood there
+  standAs(base.state); // and what moves over it
   setMode('cityview');
   dock.setWatched(false); // its ship stands still while unseen
   city.open(STRIP_VIEW);
@@ -1976,6 +1978,7 @@ const screens = createScreens(document.getElementById('screen'), {
     gfx.setQuality(gfx.quality === 'high' ? 'low' : 'high');
     storage.set('quality', gfx.quality);
     screens.setQuality(gfx.quality);
+    if (base?.awake) standAs(base.state); // what moves there was not laid on Low
     redrawIfStill();
   },
   onFrameRate() {

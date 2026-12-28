@@ -156,7 +156,8 @@ export function* buildBase(gfx, clock) {
   let kept = null, bared = false, flown = false; // kept: where shuttles come down. bared: nothing moves, as on Low, and the lift and the waterfall's spout are gone but for a fight, where they are solid; `flown` over, it stays as it began, so that what is seen is what is solid
   /** Whether piece `name` is there: the lift and the spout, and the port's cranes, which swing where things move (life.js). */
   const isUp = (name) => (name === 'cliff' ? !bared || Boolean(shown?.fight) : name === 'cranes' ? bared || Boolean(shown?.fight) : true);
-  const upNow = () => [...pieces].flatMap(([name, p]) => (isUp(name) ? [p] : []));
+  const HUNG = ['port', 'cranes']; // what reaches down the cliff, under the plateau's own grid (basesolids.js)
+  const upNow = (hung) => [...pieces].flatMap(([name, p]) => (isUp(name) && HUNG.includes(name) === hung ? [p.points] : []));
 
   const clear = (o) => o.traverse((m) => { if (m.userData.dispose) m.userData.dispose(); m.geometry?.dispose(); m.material?.dispose(); });
   const halo = (at, R) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: light, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); s.position.set(...at); s.scale.setScalar(R * 5.4); return s; };
@@ -268,6 +269,8 @@ export function* buildBase(gfx, clock) {
     object, view: STRIP_VIEW, // another of its views may be set here (base/showing.js)
     get fog() { return air.fog; },
     get state() { return shown; },
+    /** Whether it is drawn, or at rest. */
+    get awake() { return awake; },
     /** Whether all the land in reach of the camera last given to `update` is there: it is made a little each frame. */
     get whole() { return world.whole; },
     /** All the land in reach of a camera at `eye` made at once, for a view drawn once and left. */
@@ -304,7 +307,7 @@ export function* buildBase(gfx, clock) {
       finish(); // what is solid is what was bought, though it was still being stood
       bared = gfx.quality === 'low';
       flown = true;
-      return buildSolids(terrain, upNow().map((p) => p.points), [...pieces.values()].flatMap(({ site }) => site.guns.map(({ x, y, z }) => [x, y, z, 5])).concat(berthsIn(shown).map(({ berth: { at: [x, y, z] } }) => [x, y - 1, z, 4])));
+      return buildSolids(terrain, upNow(false), [...pieces.values()].flatMap(({ site }) => site.guns.map(({ x, y, z }) => [x, y, z, 5])).concat(berthsIn(shown).map(({ berth: { at: [x, y, z] } }) => [x, y - 1, z, 4])), upNow(true));
     },
     update(time, camera, quality) {
       sky.mesh.position.copy(camera.position);
