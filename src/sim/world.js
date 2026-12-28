@@ -66,7 +66,7 @@ import { TARGET_RANGE, closedBy, createTargeting, hurtable } from './targeting.j
 import { effectOf, kindOf, multiplier, sporeKind, structureClass } from './matchups.js';
 import { BLOOM_HEAL, ROGUE_BOUNTY, ROGUE_RINGS, SIDES, SIDE_IDS, UNALIGNED, classFor, fireKind, hostile, leanRole, ownSide, wingRefit } from './sides.js';
 import { createBaseTerrain } from './baseground.js';
-import { DROPS_MOST } from './baseattack.js';
+import { DROPS_MOST, attackPay } from './baseattack.js';
 import { tear, tornFrom } from './lander.js';
 import { tearLeg } from './stalkers.js';
 import { baseThink } from './baseships.js';
@@ -265,7 +265,7 @@ export const EVENT_TYPES = [
   'standoffStrike', 'standoffWarn', 'standoffLost', 'standoffWon',
   'holdPost', 'guardBeaten', 'guardFree', 'thornWind',
   'courierArrive', 'courierCharge', 'courierDown', 'courierJump',
-  'formUp', 'duelOver', 'droneDown', 'wakeClaim', 'wakeRise', 'wakeStop', 'boostRefill', 'tendril', 'tendrilSlip', 'gunTaken', 'rogueRaid', 'stationWarn', 'stationHeld', 'stationLost', 'standDown', 'baseBroken', 'towerWarn', 'towerLeft', 'gunsLay', 'baseShips', 'towerDown', 'baseBlast', 'baseFell',
+  'formUp', 'duelOver', 'droneDown', 'wakeClaim', 'wakeRise', 'wakeStop', 'boostRefill', 'tendril', 'tendrilSlip', 'gunTaken', 'rogueRaid', 'stationWarn', 'stationHeld', 'stationLost', 'standDown', 'baseBroken', 'towerWarn', 'towerLeft', 'waveNext', 'gunsLay', 'baseShips', 'towerDown', 'baseBlast', 'baseFell',
 ];
 export const MAX_ENEMIES = 8;
 /** The most enemies any field holds at once: MAX_ENEMIES and the most room a sector adds (see sectormix.js). */
@@ -642,7 +642,6 @@ const WALKER_HERE = Object.freeze({
   gantry: "Gantry walker on the ground here. Not our target. There's pay in it if you want it.",
 });
 const DIVER_HERE = 'Warship out there, one of the diving kind. Leave it or sink it, it pays.';
-const FORT_LAUNCHES = 70;     // its fighters leave it this fast
 const FORT_HERE = 'Sky fortress up there. Not our job today. Good pay if you want it.';
 const SHELL_FUSE = 5, SHELL_SIZE = 3; // a great walker's shell bursts this near a ship, and is drawn this many times a flak shell's size
 const WALKER_CLEAR = 125;       // the props too big to step on keep this far off a great walker's beat
@@ -2593,7 +2592,7 @@ export function createSim({
       arms: vehicleArms(createRng(seed).fork('base arms')),
       open: (from, to, except) => { const met = hitsTerrain(from, to, _open); return met === null || met === except; },
       fly: (role, count) => sim.spawnGroup(role, undefined, count, undefined, undefined, { side: by }).map(theirs),
-    }, { seed, sector: curve, by, base: attack.base, from: attack.from, quiet: attack.quiet });
+    }, { seed, sector: curve, by, base: attack.base, size: attack.size, from: attack.from, quiet: attack.quiet });
   }
 
   /**
@@ -2887,11 +2886,14 @@ export function createSim({
         if (points > 0) emit({ type: 'kill', role: ship.role, points, combo: 1, by: by ?? 'wing', pos: ship.flight.position.clone() });
       },
       patch: (at) => addPickup('hull', at, sim.zero, false),
-      /** A fighter of its own, `role`, out at `at` along `way`; none while the sky is as full as it may be. */
-      launch(role, at, way) {
+      fork: (label) => createRng(seed).fork(`${kind} ${label}`),
+      /** How many more enemies may fly. */
+      room: () => fieldMax - freeEnemies(),
+      /** A ship of its own, `role`, made at `at` along `way`, that pays and drops something only if it `pays`; none while the sky is as full as it may be. */
+      launch(role, at, way, pays) {
         if (fieldMax - freeEnemies() < 1) return null;
-        const e = addEnemy(role, at.clone(), new Quaternion().setFromUnitVectors(_w.set(0, 0, -1), way), walkerRng.int(0, 0xffffffff), { side, draws: walkerRng });
-        e.flight.velocity.copy(way).multiplyScalar(FORT_LAUNCHES);
+        const e = addEnemy(role, at.clone(), new Quaternion().setFromUnitVectors(_w.set(0, 0, -1), way), walkerRng.int(0, 0xffffffff), { side, rings: pays ? ROGUE_RINGS.plain : 0, draws: walkerRng });
+        if (!pays) e.place = { paid: true };
         return e;
       },
       drop(ship) {
@@ -5347,7 +5349,7 @@ export function createSim({
     let n = sim.boss?.alive && sim.boss.split ? 1 : 0;
     let fins = 0;
     for (const e of sim.enemies) {
-      if ((e.mount && !e.ai?.holds) || e.onStrip || e.grounded || ROLE_STATS[e.role].moored === true || e.called || e.bought || e.keeps) continue; // what a Bloom ability brought, you bought aboard, or your Hive-ark sent, is yours, not the field's; what stands on a deck is not on it yet
+      if ((e.mount && !e.ai?.holds) || (e.onStrip && e.onStrip.host !== sim.fort?.body) || e.grounded || ROLE_STATS[e.role].moored === true || e.called || e.bought || e.keeps) continue; // what a Bloom ability brought, you bought aboard, or your Hive-ark sent, is yours, not the field's; what stands on a deck is not on it yet, but for what a sky fortress is sending out
       if (e.role === 'needlefin') fins++;
       else n++;
     }
@@ -5554,7 +5556,7 @@ export function createSim({
         sim.bounty += credits;
         sim.acePaid += credits;
         emit({ type: 'bounty', name: ship.ace, credits, by });
-      } else if ((ship.taken?.from ?? ship.side) === 'rogue' && !ship.fenced && !ship.mount) { // a part (a Reaver's plate) is its host's: none of its own; a rogue a rider took is still a rogue
+      } else if ((ship.taken?.from ?? ship.side) === 'rogue' && !ship.fenced && !ship.mount && !wasPaid) { // a part (a Reaver's plate) is its host's: none of its own, nor what is paid for already; a rogue a rider took is still a rogue
         const credits = ROGUE_BOUNTY[ship.role] ?? (ship.elite ? ROGUE_BOUNTY.elite : ROGUE_BOUNTY.plain); // a rogue's bounty, whoever of yours downed it: a Reaver's its own
         sim.bounty += credits;
         emit({ type: 'bounty', name: null, credits, by });
@@ -11492,9 +11494,9 @@ export function createSim({
     openGate();
   }
 
-  /** The attack on your base beaten: half a fleet battle's pay for the win, the supply drop and the gate. */
+  /** The attack on your base beaten: half of what it pays for the win, the supply drop and the gate. */
   function clearBase() {
-    payClear(Math.round(10 * battlePay(sim.sector) * ATTACK_WIN), null, null, { held: sim.baseFight.broken.length });
+    payClear(Math.round(10 * attackPay(sim.sector, attack.size) * ATTACK_WIN), null, null, { held: sim.baseFight.broken.length });
     deliver(supplyKind(), 'boss');
     openGate();
   }
@@ -11512,7 +11514,7 @@ export function createSim({
   function payForce(ship) {
     payShare(sim.groundFight.worth(ship));
   }
-  function payShare(share) { if (share > 0) sim.score += Math.round(10 * battlePay(sim.sector) * (1 - ATTACK_WIN) * share); }
+  function payShare(share) { if (share > 0) sim.score += Math.round(10 * attackPay(sim.sector, attack.size) * (1 - ATTACK_WIN) * share); }
 
   /** This leg of a planet sector is over: down into the atmosphere (`entering`) or up out of it. */
   function leaveLeg(entering) {

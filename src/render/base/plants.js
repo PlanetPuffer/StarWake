@@ -9,6 +9,9 @@ import { hash } from './parts.js';
 import { TAU, createSoup } from './soup.js';
 import { BAY, offPlates } from './traffic.js';
 
+/** The open rock by the strip where a tug tows a plane round (life.js), kept free of trees: [x, z, how far]. */
+const TOWED = [-60, 341, 26];
+
 const WIND = 0.5, HUES = [0x7d9150, 0x64803f, 0x8fa060, 0x5a7a4c, 0x9aa552, 0x76904a, 0xc78a9b];
 
 /** One crown layer: a flat, ragged pad, thick to the wind and thin to the lee. */
@@ -91,7 +94,7 @@ export function createPlants(terrain) {
     tufts.push({ ...one(r, x, topAt(x, z), z, r.range(1.1, 2.7)), hue: [0xa7a75c, 0x8b9a4e, 0xc7b878, 0x74883f][i % 4] });
   }
   // (left out once all have their places: the rest stay where they were)
-  const free = ({ x, z, size }) => CLEAR.every(([p, q, d]) => Math.hypot(x - p, z - q) > d + size * 0.4) && offPlates(x, z, size * 0.4) && CARTWAYS.every((way) => offWay(way, x, z) > BAY + 4 + size * 0.5), offRoad = ({ x, z }) => CARTWAYS.every((way) => offWay(way, x, z) > 2.4);
+  const free = ({ x, z, size }) => [...CLEAR, TOWED].every(([p, q, d]) => Math.hypot(x - p, z - q) > d + size * 0.4) && offPlates(x, z, size * 0.4) && CARTWAYS.every((way) => offWay(way, x, z) > BAY + 4 + size * 0.5), offRoad = ({ x, z }) => CARTWAYS.every((way) => offWay(way, x, z) > 2.4);
   const group = new THREE.Group(), shapes = [treeShape(true), treeShape(false), tuftShape()];
   const top = near.filter(free), full = instanced(shapes[0], top), plain = instanced(shapes[1], top), wild = instanced(shapes[1], far.filter(free), { cast: false }), grass = instanced(shapes[2], tufts.filter(offRoad), { cast: false, grass: true });
   group.add(full, plain, wild, grass);

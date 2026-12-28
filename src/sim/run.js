@@ -32,8 +32,8 @@ import { DUEL, duelDue, duelTier, theirShips } from './duel.js';
 import { bankHeard } from './voices/heard.js';
 import { isObjective, objectiveCard } from './objectives.js';
 import { DEAD_SHIP_FROM, FIELD_TIMES, ODDS } from './deadship.js';
-import { QUIET, quieter, thingAt, yardOn, yardWork } from './base.js';
-import { angered, attackCard, comesAt, isBaseFight, settleAlone, worthTaking } from './baseattack.js';
+import { BETWEEN, quieter, thingAt, yardOn, yardWork } from './base.js';
+import { angered, attackCard, comesFrom, comesNext, isBaseFight, settleAlone, worthTaking } from './baseattack.js';
 
 /** Darts fly in packs of this many. */
 export const DART_PACK = 3;
@@ -895,7 +895,8 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     stowed: {},    // consumables collected with no room in the carry, `{ [id]: count }`, for the stock when the run banks
     spent: 0,      // credits paid in the warp shop, taken from what the run earns when it banks (see runCredits)
     base,          // your base as this run has it (see visit.js baseOf), or null for as it is saved
-    wrath: null,   // the navy on its way to your base, `{ by, at }`, the sector it comes at (see baseattack.js), or null
+    wrath: null,   // the navy that will come for your base, `{ by, at }`, the first sector it may come at (see baseattack.js), or null…
+    due: null,     // …and the sector it does come at, drawn one ahead (see atWarp), or null
     yardMended: null, // what its yard mended as the last sector was cleared, `{ at, thing }`, or null
     warped: false, // this sector is left through its gate, and what it leads to is known (see atWarp)
     attack: null,  // the attack on your base offered at this warp: its card (see baseattack.js attackCard), or null
@@ -982,14 +983,15 @@ const twistPaid = (run, sim) => {
 
 /**
  * The run as `sim`'s sector is left through its gate, before the next is chosen (the home-planet design's §4): the fight over your
- * base settled, if this was one, its yard a sector on, who comes for it for what was done here, and the attack offered now, if one comes for the next sector (`attack`, a card beside routeCards').
+ * base settled, if this was one, its yard a sector on, who comes for it for what was done here, the attack offered now, if one comes for the next sector (`attack`, a card beside routeCards'), and whether one comes a sector on (`due`).
  * The same however often it is asked: once `warped`, nothing you do at your base on a visit changes what comes.
  */
 export function atWarp(run, sim) {
   if (run.warped) return run;
   const now = yardWorked(baseSettled(run, sim), sim), k = run.sector + 1;
-  const comes = run.wrath?.at === k && worthTaking(now.base);
-  return { ...now, warped: true, wrath: run.wrath ?? wrathFor(run, sim, sectorOn(now)), attack: comes ? attackCard({ seed: run.seed, k, curve: curveAfter(run), by: run.wrath.by }) : null };
+  const line = run.war.line ?? 0, comes = run.due === k && worthTaking(now.base), wrath = run.wrath ?? wrathFor(run, sim);
+  const next = !comes && comesNext({ seed: run.seed, k: k + 1, wrath, quiet: sectorOn(now).base?.quiet, line });
+  return { ...now, warped: true, wrath, due: next ? k + 1 : null, attack: comes ? attackCard({ seed: run.seed, k, curve: curveAfter(run), by: wrath.by, line, last: now.base.last }) : null };
 }
 
 /** How the skipped attack ended, to tell as `run` arrives in `sim`, or null: a jump trap on the way has its own words, and it is told out of it. */
@@ -1011,21 +1013,23 @@ function yardWorked(run, sim) {
   return work ? { ...run, base: yardOn(run.base), yardMended: work.left > 1 ? null : { at: work.at, thing: thingAt(run.base, work.at).id } } : { ...run, yardMended: null };
 }
 
+/** `base` with `fight` over it flown or skipped: how long none comes, and of what size it was. */
+const attacked = (base, { size }) => ({ ...base, quiet: BETWEEN, last: size });
+
 /** The run with the attack offered at its warp skipped: your base has held it off by itself (§5). */
 function skipped(run) {
   const { base, ...held } = settleAlone(run.base, run.attack.fight);
-  return { ...run, attack: null, base: { ...base, quiet: QUIET }, held };
+  return { ...run, attack: null, base: attacked(base, run.attack.fight), held };
 }
 
 /** `run` with its base a sector nearer to the next attack; its tower fallen in this one, the quiet begins with the next. */
 const sectorOn = (run) => (run.base && !run.held?.fell ? { ...run, base: quieter(run.base) } : run);
 
-/** Who comes for your base for what was done in `sim`'s sector, `{ by, at }`, or null; `now`: the run with its base a sector on. */
-function wrathFor(run, sim, now) {
+/** Who comes for your base for what was done in `sim`'s sector, `{ by, at }`, or null. */
+function wrathFor(run, sim) {
   if (!run.base || !sim.cleared) return null;
   const by = angered({ sector: run.sector, side: run.side, boss: bossSector(run) ? run.boss : null, territory: run.territory, capital: run.capital, beaten: run.battle && battleEnd(sim) === 'won' ? run.battle.rival : null });
-  const at = by && comesAt(run.sector, now.base.quiet);
-  return at ? { by, at } : null;
+  return by ? { by, at: comesFrom(run.sector) } : null;
 }
 
 /**
@@ -1037,7 +1041,7 @@ function wrathFor(run, sim, now) {
 export function advanceRun(flown, sim, card) {
   const { hull, hullMax } = sim.player.dmg;
   const run = atWarp(flown, sim), trap = snared(run, card), here = sectorOn(run);
-  const { base, held } = card.fight ? { base: { ...here.base, quiet: QUIET }, held: null } : here.attack ? skipped(here) : { base: here.base, held: null };
+  const { base, held } = card.fight ? { base: attacked(here.base, card.fight), held: null } : here.attack ? skipped(here) : { base: here.base, held: null };
   return entering({
     ...run,
     base,
@@ -1045,7 +1049,7 @@ export function advanceRun(flown, sim, card) {
     warped: false,
     attack: null,
     fight: card.fight ?? null,
-    wrath: run.wrath?.at > run.sector + 1 ? run.wrath : null, // at most one is ever on its way
+    wrath: run.attack ? null : run.wrath, // spent once it has come; till then no other is owed
     attacksHeld: attacksHeld(run, sim),
     brood: settled(run.brood, sim, true),
     seeds: [...run.seeds, ...(sim.seeds ?? [])],

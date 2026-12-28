@@ -149,12 +149,16 @@ test('its legs: a shot along one takes that one; with one off it limps and still
   assert.ok(!ship.alive);
 });
 
+/** Every dropship of `fight` whose tanks are out is gone: those that have landed stay, and the last of six waits for room. */
+const cleared = (fight) => { for (const k of fight.landings) if (k.squad?.every((o) => !o.walker && !(o.ship.alive && o.from.landing))) k.ship.alive = false; };
+
 test('it comes alone in its dropship, folded, walks out of it, and is worth the three it comes for', () => {
   for (const [by, seed] of [['hegemony', 1], ['compact', 2]]) {
     const sim = baseSim({ sector: 8, by, side: OTHER[by], seed, base: { ...baseWith({}, { free: false }), walls: WALLS } }), fight = sim.baseFight, all = drops(8) * (1 + COUNTS);
     let v = null, out = false;
     run(sim, 700, { until: () => out || fight.over, each: () => {
       mend(sim);
+      cleared(fight);
       for (const o of fight.vehicles) if (!o.walker && !o.from.landing) o.ship.dmg.hull = -1, o.ship.alive = false;
       if (!v) { v = fight.vehicles.find((o) => o.walker) ?? null; if (v) { assert.equal(v.walker.tuck, 1); assert.equal(fight.landings.find((k) => k.squad?.includes(v)).squad.length, 1); assert.equal(fight.worth(v.ship), COUNTS / all); } }
       if (v && !v.from.landing) out = true;
@@ -227,7 +231,7 @@ test('one that lies burns out within half a minute, paid to whoever brought it d
 test('with two legs off in the dropship it still fires, and the dropship leaves once it is gone', () => {
   const sim = baseSim({ sector: 8, base: { ...baseWith({}, { free: false }), walls: WALLS } }), fight = sim.baseFight;
   let v = null;
-  run(sim, 700, { until: () => v?.next === 2, each: () => { mend(sim); for (const o of fight.vehicles) if (!o.walker) o.ship.alive = false; v ??= fight.vehicles.find((o) => o.walker) ?? null; } });
+  run(sim, 700, { until: () => v?.next === 2, each: () => { mend(sim); cleared(fight); for (const o of fight.vehicles) if (!o.walker) o.ship.alive = false; v ??= fight.vehicles.find((o) => o.walker) ?? null; } });
   v.walker.off.add(0).add(1);
   sim.invincible = true;
   sim.player.flight.position.copy(v.ship.flight.position).add(new Vector3(60, 60, -60));

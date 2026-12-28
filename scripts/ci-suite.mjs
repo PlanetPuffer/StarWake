@@ -91,8 +91,8 @@ async function runPiece(piece, out, limitOf, given = null) {
   return { result: { file: piece, seconds, ...got, flown: all.reduce((sum, r) => sum + r.seconds, 0), ...(declared && { declared }), ...(share && { runs: all }), ...(stopped && { stopped: most.says }) }, text };
 }
 
-/** Runs the pieces of `list`, `slots` at a time, into shard `i`'s results in `out` after `done`; `more` goes over each result. */
-async function runAll(list, { i, out, limitOf, slots = SLOTS, done = [], given = () => null, more = () => null }) {
+/** Runs the pieces of `list`, `slots` at a time, into shard `i`'s results in `out` after `done`, with `grown`, which they were split by; `more` goes over each result. */
+async function runAll(list, { i, out, limitOf, grown, slots = SLOTS, done = [], given = () => null, more = () => null }) {
   mkdirSync(out, { recursive: true });
   let next = 0;
   await Promise.all(Array.from({ length: slots }, async () => {
@@ -101,7 +101,7 @@ async function runAll(list, { i, out, limitOf, slots = SLOTS, done = [], given =
       const last = { ...result, ...more(piece) };
       done.push(last);
       appendFileSync(join(out, `shard-${i}.log`), text);
-      writeFileSync(join(out, `shard-${i}.json`), JSON.stringify({ shard: i, files: done })); // kept if the job is cut off
+      writeFileSync(join(out, `shard-${i}.json`), JSON.stringify({ shard: i, grown, files: done })); // kept if the job is cut off
       if (last.stopped) annotate('warning', 'STOPPED', `${piece}: ${last.stopped}`);
       else for (const f of last.failures) annotate('error', 'FAIL', said(f));
     }
@@ -113,7 +113,7 @@ const limits = ({ list, known, grown }) => limitsOf(list, known, grown, fileMinu
 
 async function shard(i, n) {
   const p = await plan();
-  const done = await runAll(split(p.list, p.known, n, SLOTS, p.grown)[i - 1], { i, out: join(root, 'ci-results'), limitOf: limits(p) });
+  const done = await runAll(split(p.list, p.known, n, SLOTS, p.grown)[i - 1], { i, out: join(root, 'ci-results'), limitOf: limits(p), grown: p.grown });
   if (done.some((r) => r.failures.length && !r.stopped)) process.exitCode = 1;
 }
 
@@ -146,7 +146,7 @@ async function finish(dir) {
   const p = await plan(), expected = pieces(p.list, p.known, p.grown), last = sampled(p.list, p.known, p.grown);
   let { stopped, lost } = repeats(expected, results(dir));
   if (lost.length) ({ lost } = repeats(expected, results(dir), await failedShards(p)));
-  const into = { i: 0, out: join(dir, 'shard-0'), limitOf: limits(p) };
+  const into = { i: 0, out: join(dir, 'shard-0'), limitOf: limits(p), grown: p.grown };
   const why = new Map(standing(results(dir)).filter((r) => r.stopped).map((r) => [r.file, r.stopped]));
   // What a limit stopped goes alone, as it may have been short of the machine; what a lost machine took goes side by side.
   const done = await runAll(stopped, { ...into, slots: 1, more: (piece) => ({ again: why.get(piece), stopped: false }) });

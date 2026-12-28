@@ -31,6 +31,7 @@ const SHORT = 0.6;         // with a gun that reaches less than theirs does they
 const LOW = 35, LOWEST = 15; // units over what is below them
 const HIGH = LEVEL + 300;  // over this they pass what flies downward: the fight is below
 const EARLY = 300; // s: as long as a fight may take: what the base destroys in it by itself is held to a limit
+const STAYS = 420;         // units: one who stays by the base leaves whoever is further out from its middle than this to come on: past the wall's guns, before the landing grounds
 const LEVEL_TURN = 80 * DEG;
 const ROUND = 330; // with nobody to fight they circle the town this far out
 
@@ -43,9 +44,9 @@ const atTower = (sim, e) => sim.baseFight.vehicles.some((v) => v.ship === e && !
 /**
  * The controls of a shooting hand (duelkit.js HANDS: weak, average or good) over your base, a step at a time: it goes for the dropships,
  * the vehicles and whoever flies near, dives at what is on the ground, breaks off and comes round, over the wall and round the tower.
- * Its shield down, it jinks off whoever hits it; it dodges nothing else.
+ * Its shield down, it jinks off whoever hits it; it dodges nothing else. `stays`: it goes for nobody past STAYS, and never hunts at the landing grounds.
  */
-export function defender({ wander, lag, cone, reach }, seed) {
+export function defender({ wander, lag, cone, reach }, seed, stays = false) {
   const rng = createRng(seed).fork('base hands'), phase = [0, 1, 2, 3].map(() => rng.range(0, 2 * Math.PI));
   const want = new Vector3(), aim = new Vector3(), rel = new Vector3(), side = new Vector3(), nose = new Vector3(), out = new Vector3(), clean = new Vector3();
   const square = new Vector3();
@@ -53,8 +54,9 @@ export function defender({ wander, lag, cone, reach }, seed) {
   return (sim) => {
     const p = sim.player, f = p.flight, t = sim.time, { fliers, landings } = sim.baseFight, dist = (e) => e.flight.position.distanceTo(f.position);
     const worth = (e) => dist(e) * (landings.some((k) => k.ship === e) ? (landings.some((k) => k.ship === e && !k.out) ? WANT.loaded : WANT.dropship) : !fliers.includes(e) ? (atTower(sim, e) ? WANT.tower : WANT.vehicle) : dist(e) < NEAR ? WANT.near : WANT.flier);
-    if (foe && (!foe.alive || !targetable(foe))) [foe, away] = [null, 0];
-    if (!away || !foe) for (const e of sim.enemies) if (e.alive && !e.friendly && targetable(e) && (!foe || worth(e) < KEEP * worth(foe))) foe = e;
+    const near = (e) => !stays || Math.hypot(e.flight.position.x, e.flight.position.z) < STAYS;
+    if (foe && (!foe.alive || !targetable(foe) || !near(foe))) [foe, away] = [null, 0];
+    if (!away || !foe) for (const e of sim.enemies) if (e.alive && !e.friendly && targetable(e) && near(e) && (!foe || worth(e) < KEEP * worth(foe))) foe = e;
     const ridden = sim.enemies.some((e) => e.alive && e.latch?.host === p);
     let d = Infinity, low = false;
     if (foe) {
@@ -119,19 +121,19 @@ function killerOf(sim, ship, kills) {
 }
 
 /**
- * One attack on `base` at `sector` to its end, by the four kinds of pilot in turn (`seed` picks: both navies come), flown by `hands` (HANDS, or a
+ * One attack of `size` on `base` at `sector` to its end, by the four kinds of pilot in turn (`seed` picks: both navies come), flown by `hands` (HANDS, or a
  * sitter) in ship `hull` with first gun `gun`, all of it at `level` (the hands' own by default), alone and with nothing mended. What came of it:
  * `won`, `died` and to whom (`killer`, a role), `fell` (the tower, in the fight or as they are lost: see basefight.js settle), `seconds`, `tower`
  * (its share left), `broken` (keys), `skipped` (what skipping it breaks on average), the shares of the dropships and vehicles, those aboard one
  * shot down with it, destroyed by `yours` and `base` (`early`: in the first EARLY seconds), the same of the fliers that came (`fliers`: `{ came, yours, base }`), and `taken`, hull and shield lost a minute.
  * `drops`, each dropship that came: `opened` (its load set down), or `at`, how far down it was when shot down with it aboard (0 to 1), `side`,
- * and `by` whom: 'you', 'wing', 'guns' (the base's), 'ships' (the base's) or 'deck' (its deck shot off). `wing`: a beacon's wing flies with you all through.
+ * and `by` whom: 'you', 'wing', 'guns' (the base's), 'ships' (the base's) or 'deck' (its deck shot off). `wing`: a beacon's wing flies with you all through; `stays`: he never goes out to where they land.
  */
-export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hull = 'wayfarer', gun = 'pulse', level = HANDS[hands]?.level ?? 3, seconds = 720, wing = false, watch = null }) {
+export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hull = 'wayfarer', gun = 'pulse', level = HANDS[hands]?.level ?? 3, seconds = 720, wing = false, size = 'assault', stays = false, watch = null }) {
   const [side, by] = PILOTS[seed % PILOTS.length], item = (id) => ({ id, level }), start = startingProgress(seed), h = HANDS[hands];
   const ship = shipStats({ ...start, side, fleet: { ...start.fleet, [hull]: { secondarySlots: 1, moduleSlots: 1, tracks: Object.fromEntries(trackIds(hull).map((t) => [t, level])) } } }, hull);
   const loadout = mergeLoadout({ primary: item(gun), secondaries: [item('seeker')], shield: item('standard'), modules: [] });
-  const sim = baseSim({ seed, sector, side, by, base, ship, loadout, invincible: hands === 'away' }), { baseFight: fight, player: p } = sim, fly = h ? defender({ ...h, reach: Math.min(h.reach, ITEMS[gun].base.longRange ?? ITEMS[gun].base.range ?? Infinity) }, seed) : (s) => controls(s);
+  const sim = baseSim({ seed, sector, side, by, base, size, ship, loadout, invincible: hands === 'away' }), { baseFight: fight, player: p } = sim, fly = h ? defender({ ...h, reach: Math.min(h.reach, ITEMS[gun].base.longRange ?? ITEMS[gun].base.range ?? Infinity) }, seed, stays) : (s) => controls(s);
   const out = { seed, won: false, died: false, killer: null, seconds: 0, yours: 0, base: 0, early: 0, fliers: { came: 0, yours: 0, base: 0 }, taken: 0, drops: [] }, alive = new Set(), down = new Map();
   if (wing) {
     sim.callWing();
@@ -166,16 +168,18 @@ export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hu
   }
   const died = !p.alive, end = fight.settle();
   if (died) out.killer = sim.enemies.find((e) => e.id === sim.hurtYou.by)?.role ?? 'crash';
-  return { ...out, won: fight.over === 'won', died, fell: end.fell, tower: fight.towerShare(), broken: [...fight.broken], skipped: breaks(forceAt(sector), guardOf(base)), taken: (60 * out.taken) / out.seconds };
+  return { ...out, won: fight.over === 'won', died, fell: end.fell, tower: fight.towerShare(), broken: [...fight.broken], skipped: breaks(forceAt(sector, size), guardOf(base)), taken: (60 * out.taken) / out.seconds };
 }
 
 // ---------- many of them, held to a limit ----------
 
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
-/** `n` fights of each of `sectors` by `hands` for `base` (one, or by sector). */
-export const flown = (hands, base, sectors, n, more = {}) => sectors.flatMap((sector) => Array.from({ length: n }, (_, i) => flyBaseFight({ hands, sector, seed: 101 + i, base: typeof base === 'function' ? base(sector) : base, ...more })));
-/** The same as a sample (sample.js), `name` its own in the file, that machines can share: to be asked for as the file loads; returns a function that gives the fights. */
-export const flownSample = (name, hands, base, sectors, n) => sample(name, sectors.flatMap((sector) => Array.from({ length: n }, (_, i) => ({ sector, seed: 101 + i }))), (key) => flyBaseFight({ hands, base, ...key }));
+/**
+ * `n` fights of each of `sectors` by `hands` for `base` (one, or by sector), as a sample (sample.js), `name` its own in the file, that machines can share:
+ * to be asked for as the file loads; returns a function that gives the fights.
+ */
+export const flownSample = (name, hands, base, sectors, n, more = {}) => sample(name, sectors.flatMap((sector) => Array.from({ length: n }, (_, i) => ({ sector, seed: 101 + i }))),
+  (key) => flyBaseFight({ hands, base: typeof base === 'function' ? base(key.sector) : base, ...more, ...key }));
 /** The middle length of those won of fights `all` (s). */
 export const lengthOf = (all) => all.filter((r) => r.won).map((r) => r.seconds).sort((a, b) => a - b)[Math.floor(all.filter((r) => r.won).length / 2)];
 /** The mean of `of` over fights `all`; and that held to a limit, every fight told where it is not. */
