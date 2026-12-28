@@ -1231,13 +1231,13 @@ function vehicle(design) {
   return { ...defence(design, design), deck: GROUND[design].deck - GROUND[design].foot };
 }
 /** What a vehicle's main gun and its light gun turn at (radians a second); a siege gun's hull does its turning. */
-const LAYS = Object.freeze({ bunker: [1.6, 1.6], tank: [2.4, 1.6], siegegun: [0, 0], flaktank: [2.8, 2.2], rack: [2.2, 1.4], shield: [0, 0], stalker: [2.4, 1.6], light: [5, 4] });
+const LAYS = Object.freeze({ bunker: [1.6, 1.6], tank: [2.4, 1.6], siegegun: [0, 0], flaktank: [2.8, 2.2], rack: [2.2, 1.4], shield: [0, 0], greatrockets: [0, 0], arcgun: [1.8, 1.4], stalker: [2.4, 1.6], light: [5, 4] });
 /**
  * An attacker's vehicle of `kind` as `side` builds it (shipkit/vehicles.js), as big as it is drawn: its main guns on their
  * turret, the light one, if it has one, riding that or on the hull itself. `size`: so many times as large as Cairn's (a front line's: sim/groundwar.js).
  */
 export function planVehicle(rng, side, kind, size = 1) {
-  const id = `${side} ${kind}`, { foot, main, light, fast, laid, reach } = ATTACKERS[id], fixed = kind === 'siegegun' || kind === 'shield';
+  const id = `${side} ${kind}`, { foot, main, light, fast, laid, reach } = ATTACKERS[id], fixed = LAYS[kind][0] === 0;
   const built = defence(id, id, { yaw: fixed ? [0, 0] : kind === 'bunker' ? [-1.15, 1.15] : null, pitch: laid, rate: LAYS[kind], kick: 1 }), up = ([x, y, z]) => [x, y - foot, z];
   built.pivots[0].guns = built.pivots[0].guns.slice(0, main);
   if (light) built.pivots.push({ ...(!fast && { on: 0 }), at: up(light.at), trunnion: light.hinge, yaw: null, pitch: [-0.1, 1.4], rate: LAYS.light, kick: 1, guns: light.muzzles.map((_, i) => main + i) });

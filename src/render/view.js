@@ -58,7 +58,10 @@ import { createCloseRoll } from './closeroll.js';
 import { createSpaceEvents } from './spaceevents.js';
 import { createSmokeView } from './smoke.js';
 import { createStarwakeLights } from './starwakelights.js';
+import { createStarwakeMany } from './starwakemany.js';
 import { createStarwakeRoad } from './starwakeroad.js';
+import { createStarwakePlates } from './starwakeplates.js';
+import { createStarwakeSky } from './starwakesky.js';
 import { STAYS } from '../sim/trail.js';
 import { createTrailView } from './trail.js';
 import { bakeStormNoise } from './storm.js';
@@ -102,8 +105,8 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
   const sun = new THREE.DirectionalLight(star.color, 2.6);
   sun.position.fromArray(sim.plan.star.pos);
   root.add(sun, sun.target);
-  root.add(new THREE.AmbientLight(0x2a3550, 0.9));
-  root.add(new THREE.HemisphereLight(0x3a4a70, 0x120c08, 0.6));
+  const round = new THREE.AmbientLight(0x2a3550, 0.9), over = new THREE.HemisphereLight(0x3a4a70, 0x120c08, 0.6), lights = [sun, round, over].map((light) => [light, light.intensity]);
+  root.add(round, over);
 
   yield;
   const asteroids = yield* buildAsteroids(sim);
@@ -117,7 +120,17 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
   const dust = createSpaceDust();
   root.add(dust.object);
   yield;
+  const far = [clouds, star, ...planets];
   return {
+    /** Whether the stars are drawn: not while Communion's sky lies over all of it (starwakesky.js); and whether the bodies and clouds before them are, which its light then lies over. */
+    hide(hidden, emptied) {
+      backdrop.object.visible = !hidden;
+      for (const { object } of far) object.visible = !emptied;
+    },
+    /** What of the bodies and clouds is seen through comes before anything else that is. */
+    sinks() { for (const { object } of far) object.traverse((o) => { o.renderOrder -= 10; }); },
+    /** Its lights down by the share `k`: what stands before Communion's light is dark. */
+    dim(k) { for (const [light, full] of lights) light.intensity = full * (1 - k); },
     /** Its stars bent where `bends(eye, out)` says they are (warshipview.js). */
     bend(bends) { if (!bends(backdrop.object.position, backdrop.bend)) backdrop.bend.w = 0; },
     update(time, camera) {
@@ -188,11 +201,19 @@ export function* buildView(sim, gfx, base = null) {
   let wake = sim.trail ? createTrailView(root) : null; // the Starwake's, or made once one is boarded in mid-sector
   const itsLights = sim.starwake ? createStarwakeLights(sim, root) : null; // …and what stands there besides the two of you
   const itsRoad = sim.starwake ? createStarwakeRoad(sim, root) : null; // …and what it hangs in the sky at the end of the road
+  const itsSky = sim.starwake ? createStarwakeSky(sim.starwake.road.communion, root) : null, forgetSky = []; // …and the sky that opens there: its map is drawn now, a tile a frame
+  for (const tile of itsSky?.bakes ?? []) {
+    forgetSky.push(gfx.bake(tile));
+    yield WAIT;
+  }
+  if (itsSky) world.sinks();
+  const itsMany = itsSky && createStarwakeMany(sim, root, itsSky), itsPlates = itsSky && createStarwakePlates(root);
+  itsPlates?.ready(actors.meshOf(sim.player));
   const itsWake = sim.starwake ? createTrailView(root, ITS_WAKE) : null; // the Starwake's you fight (starwakefight.js)
   const drawWake = (alpha) => {
     if (sim.trail) (wake ??= createTrailView(root)).update(sim, actors.meshOf(sim.player), alpha, gfx.quality, slid);
     else wake?.hide();
-    if (itsWake) itsWake.update({ trail: sim.starwake.trail, time: sim.time, player: sim.starwake.foe }, actors.meshOf(sim.starwake.foe), alpha, gfx.quality, slid);
+    if (itsWake) itsWake.update({ trail: sim.starwake.trail, time: sim.time, player: sim.starwake.foe, glows: itsSky.look.wake }, actors.meshOf(sim.starwake.foe), alpha, gfx.quality, slid);
   };
   if (sim.smoke && sim.enemies.some((e) => e.role === 'smokegun')) yield* smoke.ready();
   passOver(scene, actors.ships, world.before);
@@ -277,6 +298,7 @@ export function* buildView(sim, gfx, base = null) {
       case 'gateOpen':
         gate.show(sim.gate, time);
         break;
+      case 'starwakeHint': itsSky.hint(camera); break;
       case 'closeCall': closeRoll.kick(ev.side); break;
       case 'pickup': {
         const p = actors.meshOf(sim.player);
@@ -358,6 +380,14 @@ export function* buildView(sim, gfx, base = null) {
     smoke?.update(dt, time, camera, gfx.quality);
     itsLights?.update(dt);
     itsRoad?.update(dt, poseOf(sim.player).position, poseOf(sim.starwake.foe).position, gfx.renderer.domElement.height, sim.starwake.road.twin?.alive ? poseOf(sim.starwake.road.twin) : null);
+    if (itsSky) {
+      itsSky.update(dt, camera, gfx.renderer.domElement.height, gfx.lessStrange);
+      itsMany.update(dt, poseOf(sim.player).position, camera);
+      itsPlates.update(p, sim.starwake.road.communion, itsSky.look, camera, gfx.lessStrange);
+      actors.breathe(1 + (0.75 * itsSky.look.air - 0.35) * itsSky.look.shown);
+      world.hide(itsSky.covers, sim.starwake.emptied);
+      world.dim(itsSky.look.dark);
+    }
     drawWake(alpha);
     burners?.update(time);
     walker?.sync(dt, time, gfx.quality, camera.position);
@@ -534,6 +564,10 @@ export function* buildView(sim, gfx, base = null) {
       itsWake?.dispose();
       itsLights?.dispose();
       itsRoad?.dispose();
+      for (const f of forgetSky) f();
+      itsMany?.dispose();
+      itsPlates?.dispose();
+      itsSky?.dispose();
       burners?.dispose();
       walker?.dispose();
       airfield?.dispose();

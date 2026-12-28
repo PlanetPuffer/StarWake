@@ -115,6 +115,15 @@ test('of two at once the deeper wins while it lasts, then the other for the rest
   assert.deepEqual([0.6, 1.1, 2.4, 2.6].map((t) => turnedTo(mix, 'music', t)), [DUCKS.alarm.music, DUCKS.warn.music, DUCKS.warn.music, 1]);
 });
 
+test('what gave way to a sound that is cut comes back with it, and nothing else does', () => {
+  const { mix, ctx } = mixed();
+  mix.duck('stilled', 0, 7, 'it');
+  mix.duck('warn', 0, 7);
+  ctx.currentTime = 1;
+  mix.cut('it', 1);
+  assert.deepEqual(['yours', 'music'].map((name) => turnedTo(mix, name, 3)), [1, DUCKS.warn.music]);
+});
+
 test('an alarm is not held down by the warnings that come after it, however many', () => {
   const { mix, ctx } = mixed();
   mix.duck('alarm', 0, 1.2);

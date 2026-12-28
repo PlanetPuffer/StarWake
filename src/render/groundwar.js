@@ -74,9 +74,11 @@ export function createWarView(sim, root, sun, sky) {
       if (ev.type === 'wallHit') walls.hit(ev);
       else if (ev.type === 'shot' && ev.arm) around.kick(ev.pos, ev.dir, SHOTS[ev.arm].kick);
       else if (ev.type === 'shellLands') { if (ev.pos.y - ground(ev.pos.x, ev.pos.z) < LOW) around.shell(ev.pos.x, ev.pos.z, SHOTS.cannon.earth); }
+      else if (ev.type === 'rails') { if (ev.what === 'blow') around.shell(ev.pos.x, ev.pos.z, GREAT.earth); }
       else if (ev.type === 'explode' && ev.role === 'vehicle') around.shell(ev.pos.x, ev.pos.z, 1);
       else if (ev.type === 'burst' && ev.by !== sim.player.id && !sim.wing.some((w) => w.id === ev.by)) {
         if (ev.kind === 'shell') around.shell(ev.pos.x, ev.pos.z, ev.bomb ? BOMBED : GREAT.earth);
+        else if (ev.kind === 'great') { if (ev.pos.y - ground(ev.pos.x, ev.pos.z) < LOW) around.shell(ev.pos.x, ev.pos.z, GREAT.earth); }
         else if (ev.kind === 'rocket' && ev.pos.y - ground(ev.pos.x, ev.pos.z) < LOW && rockets++ % RIPPLE.every === 0) around.shell(ev.pos.x, ev.pos.z, RIPPLE.earth);
       }
     },

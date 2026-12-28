@@ -212,6 +212,13 @@ test('the client lists, reads (checked), writes, and survives a server that is g
   assert.equal((await dead.write('w', ok)).ok, false);
 });
 
+test('strange sights and having been through Communion are kept by a save, and full and not yet when it says nothing', () => {
+  const kept = (keys) => { const { strange, communed } = sanitizeSave(buildSave('s', { progress: richProgress(), ...keys }, 5), 1).keys; return [strange, communed]; };
+  assert.deepEqual(kept({ strange: 'less', communed: true }), ['less', true]);
+  assert.deepEqual(kept({ strange: 'odd', communed: 'yes' }), ['full', false]);
+  assert.deepEqual(kept({}), ['full', false]);
+});
+
 test('every key the game writes to storage survives a load (a new key must be added to sanitizeSave)', async () => {
   const { readFileSync } = await import('node:fs');
   const src = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');

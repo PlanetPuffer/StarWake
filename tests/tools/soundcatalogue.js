@@ -21,6 +21,7 @@ import { BURST } from '../../src/sim/ovarch.js';
 import { STOLEN } from '../../src/sim/rack.js';
 import { PLAYABLE_SIDES, SIM_SIDES } from '../../src/sim/sides.js';
 import { WING_GUN } from '../../src/sim/wing.js';
+import { gateSounds } from './gatecatalogue.js';
 
 /** What `createAudio` has that is no sound: turning it on and off, and asking after it. */
 const CONTROLS = ['volume', 'resume', 'suspend', 'finish', 'setHidden', 'setVolume', 'sample', 'playing', 'cut'];
@@ -386,6 +387,13 @@ export function catalogue() {
     twice('Warnings', 'The Crescent’s cradle shutting', 'A wreck goes in, and its lids lift one after another toward the stern', 'cradleShut'),
     twice('Warnings', 'The Crescent’s gate opening', 'What it woke comes out of its stern', 'raiderOut'),
     twice('Enemy fire', 'A woken raider clear of the gate', 'Its engines catch, and it comes for you', 'raiderClear'),
+    entry('World', 'Communion, the sky opening', 'The black sky opens its eyes: your own noise is drawn away', 1, [[0, 'communionOpens']]),
+    entry('World', 'Communion, one breath', 'Under all of it, in for three seconds and out for three', 1, [[0, 'communionBreath']]),
+    entry('World', 'Communion, a name', 'Three voices say one name, slowed, none quite together', 1, [[0, 'communionName', 1, 3]]),
+    entry('World', 'Communion, a voice that is not there', 'The hint in the rounds before it', 1, [[0, 'communionHint']]),
+    entry('World', 'Communion, your guns from behind a wall', 'Till the first tear your own noise is dull; then it is plain again', 4, [[0, 'setMuffled', true], ...[1.6, 1.8, 2, 2.2].map((t) => [t, 'blaster', 0]), [2.8, 'setMuffled', false], ...[3.2, 3.4, 3.6].map((t) => [t, 'blaster', 0])]),
+    entry('World', 'Communion, the sky tearing', 'You hit the one that is real, and a strip of the sky comes away', 1, [[0, 'communionTears']]),
+    entry('World', 'Communion, the light', 'The third hit: a silence, then every eye at once, one chord', 1, [[0, 'communionLight']]),
     twice('Warnings', 'An Organ’s horns filling', 'Its great horns shudder: sound leaves them in a second', 'hornsSwell', 'horns'),
     twice('Warnings', 'An Organ’s horns and satellites filling', 'Its horns and its docked satellites shudder together', 'hornsSwell', 'chord'),
     twice('Warnings', 'An Organ’s satellites filling', 'You are too near its great horns: its satellites shudder alone', 'hornsSwell', 'satellites'),
@@ -401,6 +409,7 @@ export function catalogue() {
     entry('Warnings', 'An Organ’s sound nearing', 'A front of sound comes at you: its hum climbs as it nears', 1.9, Array.from({ length: 8 }, (_, i) => [i * 0.2, 'soundNears', Math.floor(i * 0.75)])),
     twice('Hits', 'Your hull ringing', 'An Organ’s sound goes through your ship', 'hullRings', 1),
     ...devilfish(),
+    ...gateSounds(entry),
     twice('Warnings', 'A Ghost fading', 'Its masts latch up, its veil runs down it and its engines go out', 'ghostFades'),
     run('Warnings', 'A Ghost in the dark', 'It hums where it is, while it cannot be seen', 4, 1.2, 'ghostHum'),
     twice('Warnings', 'A Ghost kicking in the dark', 'It fires its cold engines for a moment and leaves a wisp', 'ghostCough'),
@@ -429,6 +438,9 @@ export function catalogue() {
     entry('Blasts and kills', 'The diving warship sinking', 'You destroy its core', 7.6, [[0, 'diverSinks']]),
     twice('Warnings', 'A warden coming up', 'You come within 500 of one, or shoot it, on a planet', 'wardenRises'),
     entry('Warnings', 'A warden’s lamps', 'Half a second before each of its bursts', 2.2, [[0, 'wardenLamps', 0.5], [1.4, 'wardenLamps', 0.5]]),
+    entry('Warnings', 'Great rockets on their rails', 'Their rails rise in a ground battle; then both go', 8.4, [[0, 'railsRise', 4], [4, 'greatRocket'], [5.6, 'greatRocket']]),
+    entry('Warnings', 'An arc gun', 'Its horns fill in a ground battle, and it strikes', 2.5, [[0, 'arcFills', 1.5], [1.5, 'arcStrikes']]),
+    entry('Warnings', 'An arc gun losing its mark', 'Whoever it filled for got away', 1.9, [[0, 'arcFills', 1.5], [1.2, 'arcDies']]),
     run('World', 'A great walker walking', 'Its feet come down near you, on a planet', 5, 1.1, 'walkerStep'),
     twice('Warnings', 'A great walker turning on you', 'You hit it, or came near it', 'walkerWakes'),
     entry('Warnings', 'A siege gun’s great shell', 'Its gun follows you, stops, and fires down its line', 5.4, [[0, 'walkerLays', 2.6], [1.9, 'walkerStops'], [2.6, 'walkerShot']]),

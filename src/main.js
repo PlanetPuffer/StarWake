@@ -79,6 +79,7 @@ import { createDiverEar } from './audio/diverear.js';
 import { createFortEar } from './audio/fortear.js';
 import { createDevilfishEar } from './audio/devilfishear.js';
 import { createGateEar } from './audio/gateear.js';
+import { createCommunionEar } from './audio/communionear.js';
 import { createOrganEar } from './audio/organear.js';
 import { createStormEar } from './audio/stormear.js';
 import { createSwarmEar } from './audio/swarmear.js';
@@ -159,7 +160,7 @@ let frameRate = frameRateOf(storage.get('frameRate', null)); // '60' or 'display
 const rate = (idle = false) => (frameRate === 'display' ? Infinity : idle ? IDLE_RATE : FRAME_RATE);
 const audio = createAudio(globalThis.AudioContext, { volume: mergeVolume(storage.get(VOLUME_KEY, null), storage.get('muted', true)) }); // 'muted': a save from before the sliders
 const heard = createHearing(gfx.camera);
-const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning(), hearStorm = createStormEar(audio, heard), hearOrgan = createOrganEar(audio, heard), hearRay = createDevilfishEar(audio, heard), hearGate = createGateEar(audio, heard), hearFort = createFortEar(audio, heard), hearGhost = createGhostEar(audio, heard), hearSwarm = createSwarmEar(audio, heard), hearWalker = createWalkerEar(audio, heard), hearDiver = createDiverEar(audio, heard);
+const hearJump = createJumpEar(audio), hearArrivals = createArrivalEar(), conduct = createConductor(audio), groans = createGroaning(), hearStorm = createStormEar(audio, heard), hearCommunion = createCommunionEar(audio), hearOrgan = createOrganEar(audio, heard), hearRay = createDevilfishEar(audio, heard), hearGate = createGateEar(audio, heard), hearFort = createFortEar(audio, heard), hearGhost = createGhostEar(audio, heard), hearSwarm = createSwarmEar(audio, heard), hearWalker = createWalkerEar(audio, heard), hearDiver = createDiverEar(audio, heard);
 /** The place an event's sound comes from: none for your own, which are here. */
 const from = (ev, pos = ev.pos) => (ev.owner === 'player' ? undefined : heard(pos));
 /** How far your weapon `id` is levelled, 0 (level 1) to 1 (level 5): what it sounds like. A shade more with a Switchblade's wings open, so its guns are lower and fuller there. */
@@ -390,7 +391,8 @@ const runShip = (r) => ({ loadout: armedLoadout(progress, r.loadouts[r.ship] ?? 
  * `walker` puts that great walker on it, and `airfield` an airfield (debug).
  */
 function sectorSim(r, { biome, walker, airfield } = {}) {
-  return createSim({ tuning, ...runShip(r), ...sectorOptions(r, { biome, walker, airfield }) });
+  const options = sectorOptions(r, { biome, walker, airfield });
+  return createSim({ tuning, ...runShip(r), ...options, sector: { ...options.sector, communed: storage.get('communed', false) === true } }); // (who has been through Communion once is taken in sooner)
 }
 
 /** Build the run's current sector and show it at once. */
@@ -510,6 +512,7 @@ function route(ev, cleared, arrivals) {
     case 'explode':
       audio.cut(ev.id);
       if (ev.wreck?.fall && ev.role === 'arsenal') audio.arsenalEnds(heard(ev.pos)); // its magazines, its back, its air
+      else if (ev.role === 'greatgate' && ev.id >= 0) hearGate.ends(ev, sim); // it breaks open: no blast of a ship's
       else audio.explosion(ev.torn ? 1 : ev.size, heard(ev.pos)); // a gun torn off a big ship breaks away, no blast
       break;
     case 'kill': if (ev.by === 'player') audio.killed(cleared); break; // its knocks, under its blast
@@ -559,6 +562,10 @@ function route(ev, cleared, arrivals) {
     case 'standoffLost': audio.lost(); audio.tell(LANE_TIME, { level: 1 }); break; // the peace is gone, and two seconds till the shells
     case 'standoffWon': case 'guardFree': audio.mend(); break;
     case 'thornWind': audio.thornsLit(heard(ev.pos, TELL)); break; // the living hull on him lights to throw its thorns
+    case 'starwakeCommunion': case 'starwakeHint': // Communion's: audio/communionear.js
+      hearCommunion.told(ev);
+      if (ev.what === 'many') storage.set('communed', true);
+      break;
     case 'starwakeBoost': if (ev.on) audio.boost(true, heard(ev.pos, FULL)); break; // the Starwake you fight (starwakefight.js)
     case 'starwakeSpent': if (ev.spent) audio.boostBroken(heard(ev.pos, FULL)); break;
     case 'starwakeStops': audio.boostBroken(heard(ev.pos, FULL)); break;
@@ -749,7 +756,7 @@ function route(ev, cleared, arrivals) {
     case 'storm': hearStorm.told(ev, sim.boss?.phase ?? 1); break; // a Storm Fort's: audio/stormear.js
     case 'organ': // an Organ's: audio/organear.js
     case 'worksGuard': hearOrgan.told(ev, sim); break; // and the same guards' over a gas giant
-    case 'greatgate': hearGate.told(ev); break; // the Gate's: audio/gateear.js
+    case 'greatgate': hearGate.told(ev, sim); break; // the Gate's: audio/gateear.js
     case 'ray': hearRay.told(ev); break; // a Devilfish's: audio/devilfishear.js
     case 'walker': hearWalker.told(ev); break; // a great walker's: audio/walkerear.js
     case 'diver': hearDiver.told(ev); break; // an ocean's diving warship's: audio/diverear.js
@@ -776,6 +783,11 @@ function route(ev, cleared, arrivals) {
     case 'tendril': audio.tendril(); break;
     case 'gunTaken': if (ev.place < 0) audio.gunEaten(); else audio.gunGrown(); break;
     case 'overcharged': audio.overcharged(); break;
+    case 'rails': if (ev.what === 'rise') audio.railsRise(ev.delay, heard(ev.pos, { of: ev.id })); else audio.explosion(ev.radius / 15, heard(ev.pos)); break; // great rockets (blown up or shot down as they rise, they are heard no more: see 'explode')
+    case 'greatRocket': audio.greatRocket(heard(ev.pos)); break;
+    case 'warArc': // an arc gun
+      if (ev.what === 'fills') audio.arcFills(ev.delay, heard(ev.pos, { of: ev.id })); else if (ev.what === 'strikes') audio.arcStrikes(heard(ev.pos)); else audio.arcDies(heard(ev.pos));
+      break;
     case 'mortarFire': if (ev.turret) audio.turretShot(); else audio.mortar(ev.owner === 'player' ? gunLevel('siegemortar') : 0, from(ev)); break;
     case 'flakFire': audio.flak(ev.owner === 'player' ? gunLevel('flak') : 0, from(ev)); break;
     case 'smokeFire': audio.mortar(0, heard(ev.pos)); break;
@@ -865,9 +877,11 @@ function frame(dt, alpha, interval = null) {
   audio.setWind(Math.max(windOn(sim), takeoff ? takeoff.flown.wind : 0) * (1 - cover));
   hearStorm.listen(sim);
   hearOrgan.listen(sim);
+  hearCommunion.listen(sim);
   hearGhost.listen(sim);
   hearWalker.listen(sim);
   hearDiver.listen(sim);
+  hearGate.listen(sim);
   hearSwarm.listen(sim);
   if (groans(sim)) audio.hullGroan(heard(sim.deadShip.flight.position, FULL));
   audio.setBurner(sim.landing ? burnerRoar(sim, p.flight.position) : 0);
@@ -1550,6 +1564,13 @@ function redrawIfStill() {
   if (mode !== 'playing' && mode !== 'takeoff') view?.redraw();
 }
 
+/** "Strange sights", full or less, on every screen it changes. */
+function showStrange() {
+  gfx.lessStrange = storage.get('strange', 'full') === 'less';
+  hud.setStrange(gfx.lessStrange);
+  screens.setStrange(gfx.lessStrange);
+}
+
 /** The player's volume as the sliders, M or the corner button now have it (see volume.js), kept. */
 function setVolume(next) {
   audio.setVolume(next);
@@ -2050,6 +2071,11 @@ const screens = createScreens(document.getElementById('screen'), {
     storage.set('frameRate', frameRate);
     screens.setFrameRate(frameRate);
   },
+  onStrange() {
+    storage.set('strange', gfx.lessStrange ? 'full' : 'less');
+    showStrange();
+    redrawIfStill();
+  },
   onLoadout: openLoadout,
   onEndRun: () => (takeoff && !visit ? turnBack() : finishRun()),
   onContinue: () => leaveRunOver('shop'),
@@ -2204,6 +2230,7 @@ function openLoadout() {
 }
 screens.setQuality(gfx.quality);
 screens.setFrameRate(frameRate);
+showStrange();
 const soundToggle = createSoundToggle(document.getElementById('btn-sound'), toggleSound);
 const soundSliders = createSoundSliders(document.getElementById('volume'), (which, to) => {
   setVolume(moved(audio.volume, which, to));

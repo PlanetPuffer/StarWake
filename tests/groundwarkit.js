@@ -1,6 +1,6 @@
 // A battle on the ground (src/sim/groundwar.js) for the tests and the tools: `warSim`, one a pilot has just flown down to.
 import { createSim } from '../src/sim/world.js';
-import { controls } from './simkit.js';
+import { DT, controls } from './simkit.js';
 import { shipStats } from '../src/sim/progress.js';
 import { DEFAULT_LOADOUT } from '../src/sim/loadout.js';
 import { THEIRS, YOURS } from '../src/sim/warair.js';
@@ -49,4 +49,41 @@ export function hullGap(v, o) {
     gap = Math.max(gap, Math.abs(dx * x + dz * z) - reach);
   }
   return gap;
+}
+
+/** A battle stilled round one vehicle of `kind` of army `a`, which stands and fires while nobody else does anything: `{ sim, it (the vehicle), foes (`n` tanks of the other army), before(d, aside, up) (a place d before it), run(seconds, each) (its events) }`. */
+export function alone(kind, a = 1, { n = 3, sector = 8, side = 'compact' } = {}) {
+  let sim = null, it = null;
+  for (let seed = 1; seed < 40 && !it; seed++) {
+    sim = warSim({ sector, seed, side });
+    it = sim.groundFight.armies[a].driven.list.find((v) => v.kind === kind);
+  }
+  const { armies, field: { at } } = sim.groundFight, own = armies[a], p = it.ship.flight.position, way = own.way, foes = own.foe.driven.list.filter((v) => v.kind === 'tank').slice(0, n).map((v) => v.ship);
+  sim.invincible = true;
+  for (const e of sim.enemies) if (e !== it.ship && !foes.includes(e)) e.alive = false;
+  sim.projectiles.forEachActive((b) => sim.projectiles.kill(b));
+  own.marks.length = 0;
+  own.marks.push(...foes.map((e) => ({ e, kind: 'vehicle' })));
+  it.war.squad.exchange = {};
+  it.war.holds = Infinity;
+  it.wait = it.lit = 0;
+  if (it.salvo) it.salvo.timer = 0;
+  for (const e of [it.ship, ...foes]) { e.dmg.hull = e.dmg.hullMax = 1e5; e.flight.velocity.set(0, 0, 0); }
+  sim.groundFight.step = (dt) => own.driven.step(dt); // (nobody else is driven)
+  const u0 = at.u(p.x, p.z), v0 = at.v(p.x, p.z);
+  const before = (d, aside = 0, up = 6) => { const x = at.x(u0 + way * d, v0 + aside), z = at.z(u0 + way * d, v0 + aside); return p.clone().set(x, sim.terrain.surfaceAt(x, z) + up, z); };
+  foes.forEach((e, i) => e.flight.position.copy(before(900 + 80 * i)));
+  let you = before(0, 0, 900);
+  const run = (seconds, each = null, more = {}) => {
+    const events = [];
+    for (let i = 0; i < seconds / DT; i++) {
+      sim.player.flight.position.copy(you);
+      sim.player.flight.velocity.set(0, 0, 0);
+      each?.(i * DT);
+      sim.step(DT, controls(sim, more));
+      for (const e of sim.drainEvents()) events.push({ ...e, at: i * DT });
+    }
+    return events;
+  };
+  return { sim, it, foes, before, run, stay: (at) => { you = at; } };
 }

@@ -438,7 +438,7 @@ Called silly: the plates ("wet leaves"), the eyes ("one identical sticker"), the
 | The breaking wreck | The dearest: up to six great pieces, but they are the Gate's own arcs, already drawn, with the ring itself gone. | Great pieces that move and are solid; its way through them must be laid out by hand, gap by gap, or it will fly into them |
 | Inside the jump | Likely the cheapest: the tunnel shuts out sky, wreck and planet. Its shader fills the screen, so measure it first (`npm run gpuframe`) | **The most to build.** Today the tunnel hangs on the camera and the sim is frozen in it. The duel needs it as a place in the world: a wall that turns ships, a road that carries them, the camera, radar and aim inside it. Two bosses' shapes to load, as light without their fittings |
 | The end of the road | Nothing there but the two of you, the trail, and at most two more: the violet you, which may still fly in the rounds after its own, and a boss in the window. Measure those two together. The frost is points of light alone, no sheets | The trail of a round is some 600 points a side: one draw, but hits must look near you only (a grid). **The window is the dearest thing in the duel:** a hole with another place in it, three bosses built beforehand, their fires cut free of them. The violet you is a hostile wing ship with your loadout: cheap. |
-| Communion | **Not measured, and the film's way is far too dear:** its folds are worked out three times a pixel from live noise. In the game: the folds baked once into a cube map in the breath before the duel, and one sky shader that lights them, breathes, tears and holds the small lights, drawn *instead of* the stars. The eyes one draw (3,600 in the film, 1,500 would do), at the stars' own places from the start of the last place, so nothing is swapped in sight. The beams one draw, some 1,000 ribbons, the brighter of two shown and never their sum. The plates one draw | The baked sky must be sharp enough up close. The many are some 30 Starwakes: its far model, instanced, or it will not hold. The beams cover the screen for 4 s: measure them first on High. Each ship you can fly needs its own places for the plates, found by casting down on it |
+| Communion | **Its sky, many and light are built and measured (see "The duel, step 2, Communion's first part").** The film's way was far too dear: its folds are worked out three times a pixel from live noise. In the game: the folds baked once into a cube map in the breath before the duel, and one sky shader that lights them, breathes, tears and holds the small lights, drawn *instead of* the stars. The eyes one draw (3,600 in the film, 1,500 would do), at the stars' own places from the start of the last place, so nothing is swapped in sight. The beams one draw, some 1,000 ribbons, the brighter of two shown and never their sum. The plates one draw | The baked sky must be sharp enough up close. The many are some 30 Starwakes: its far model, instanced, or it will not hold. The beams cover the screen for 4 s: measure them first on High. Each ship you can fly needs its own places for the plates, found by casting down on it |
 | Its guns and its answers | As your own | All are in the game, but fired by *you*: eighteen guns and eight abilities must be made to work for an enemy, and the bots must learn to bait them. **The most work after the tunnel** |
 
 The riskiest attack is **the road remembers**: the owner wants each boss to keep its own trick. It borrows no trick, only their shapes; all fire the one same shaft. If it is too much, the same rent shows only the Gate.
@@ -591,7 +591,7 @@ No stock ship that takes a way out at once is caught, from any side (`gateways.m
 **Its film** (`npm run film -- gate-attacks`): each attack from aside, with what is safe marked by the film, then from the seat. A fresh reader of its stills could tell every attack and its way out from aside, but from the seat alone only
 the door: there the hull about you fills the view and a fire is a sheet across it. What tells a pilot is the sign, the line in the comms and the arrow at the edge.
 
-**Its sounds** are all borrowed from the Devilfish and others: none is its own yet. **Not in it:** its attacks in stages 4 and 5 (stage 3's: step 2b).
+**Its sounds:** "The Gate's sounds", below. **Not in it:** its attacks in stages 4 and 5 (stage 3's: step 2b).
 
 ### Step 2b: stage 3's attacks, and the horn that flies home
 
@@ -708,6 +708,50 @@ With its hull reached, it was three times as quick to kill, so it has more.
 
 *Ruled by the coordinating session:* this is where it stays. The older rule of thumb, no ship over 1.6 times the Wayfarer, gives way to "every ship wins over a third in a good hand": the Mattock and the Switchblade die about twice as often as the Wayfarer.
 
+### The Gate's sounds
+
+**Where things are.** `src/audio/gate.js` the sounds, 41 of them; `gateear.js` when each is heard, by its events and, for what goes on between them, by how it stands. Tests `gatesound`. Names for the
+owner `tests/tools/gatecatalogue.js`. Film `npm run film -- gate-sounds <out> --sound effects`. *Nobody has heard any of it: it is judged by its levels, its pictures and the measures below.*
+
+**One voice in three:** old iron under strain, breath through a throat, and its heart's one clear note (587 Hz), which is under everything from stage 1, 21 dB lower than in stage 5 where it is alone.
+
+**A sign for each attack,** as long as its tell and fullest as it ends:
+
+| Attack | Its sign | Nearest other sign | Nearest other warning |
+|---|---|---|---|
+| The wall | three swells of one low voice, each higher and wider | 0.56 | 0.44 |
+| The pinwheel | five even strokes, each falling | 0.58 | 0.52 |
+| The lid | everything falls, link by link, on a chain | 0.69 | 0.68 |
+| The barrel, hollow | six bare strokes round a pipe that begins to hum | 0.74 | 0.64 |
+| The barrel, filled | rolls of low fire, quicker and quicker, 4.2 s | 0.61 | 0.66 |
+| The door | a train's horn: one short, one long, never changing | 0.64 | 0.50 |
+| The old war | three ships' horns: low, high, between | 0.64 | 0.57 |
+| The slot | two ticks, high and low, drawing together | 0.73 | 0.65 |
+| The cartwheel | iron spokes going over, quicker and quicker | 0.70 | 0.67 |
+| The rope | six strands plucked and strained, creaking | 0.84 | 0.71 |
+| The cuts | a blade drawn, with nothing under it | 0.73 | 0.64 |
+| Let go | four threads snap, and a drive lights | 0.64 | 0.53 |
+| The millstones | stone on stone, slow, one wheel to each side | 0.61 | 0.62 |
+| The geysers | knocks from under a plate, two and two, higher each time | 0.56 | 0.56 |
+| Wreck to wreck | its heart's note alone, then the octave; the wreck answers, struck three times | 0.85 | 0.79 |
+| The flower | six notes out from the middle, all of them staying | 0.69 | 0.58 |
+| Whole again | six blows, nearer together, over one long breath | 0.61 | 0.79 |
+
+*The measure* (`tests/soundshape.js`, `soundcheck.mjs --apart`): each sound's picture by tenths of a second and thirds of an octave, as the ear weighs them, 30 dB deep; how much of either is not in the other,
+0 the same and 1 nothing alike, wherever within 0.2 s they are most alike. The yardstick is the Devilfish's signs, which are on the game now: the two nearest have 0.54, and one of them is 0.25 from another boss's warning.
+
+**Which way.** *The wall* calls from its open side, a soft double note every half second till it has gone by, higher the higher the slice is over you, and from the middle once you are in it. *The pinwheel* is heard from the side its
+arms come from. *The lane* sounds at both its ends. *The millstones* sound from where each wheel will stand. The rest come from the Gate itself. Left and right only: the game's sound has no up and down, so the wall says it by pitch.
+
+**Two at once.** Most of its attacks are over before the next sign, and a sheet of fire is heard no longer than it burns. The wall, the lid, the slot, a cut, the clap and a thrown ship outlast their turn: over each of them, at least half of what
+every other sign of its stage is known by stands out, at the worst moment for it to begin (by the recipes, in the test). Its bed is some 15 dB under every sign, and nine tenths of each stands over it.
+
+**Levels and cost.** The signs are -17 to -21 dB, as the Devilfish's; the greatest blows (the clap, the burst, its end) -13 to -14; nothing over -5.8 dBFS; its fight at its busiest costs the audio thread 2.0 yardsticks, the Swarm's 2.9, 3.5 allowed.
+
+**Rulings.** A change of stage cuts whatever it was at, but not what it had let go: a wall or a ship on its way to you is heard till it is by. Its killing blow is its own sound and not a ship's blast; that is heard out (6.3 s; it
+stands open at 2.6), then one far blow on iron, and nothing. *Still the game's own, as every boss's:* the alarm as it
+comes, the alarm of its last stage, the tone as its hull is sealed, and the blast of a part as it goes, under the tearing that is the Gate's.
+
 ### The duel, step 1, first half: in open dark
 
 Reached only by Tab+PgDn, the film and the measuring tool; nothing of it is in any run. `src/sim/starwakefight.js` its mind, `starwakeguns.js` its guns, `starwakeboost.js` its boost, `starwakeanswers.js` its answers.
@@ -773,7 +817,7 @@ A win takes a good hand 3:15 to 4:30, the shortest of all these 2:57; a loss com
 ### The duel, step 2, first part: the end of the road
 
 The last half of its hull, still only by Tab+PgDn. The first half is as it was. `src/sim/starwakerounds.js` the five rounds, `starwakebreath.js` Starfall, `starwakestars.js` the constellation, `starwakewarm.js`, `starwakeagain.js` the chases (the ship is `standTwin` in `world.js`), `trail.js` the wake that stays; `src/render/starwakeroad.js` and `starwakefrost.js` how they look.
-**Not in:** Communion (round 3 stands without it), the constellation's window (round 5 takes its bursts and its charge again meanwhile), the wreck, the jump, the Gate.
+**Not in:** Communion (its first part is below), the constellation's window (round 5 takes its bursts and its charge again meanwhile), the wreck, the jump, the Gate.
 
 **Rulings.**
 - *A slice that lasts* gets two others after its own list, then its breath again, never the same twice running. From round 3 the first of the two is the chases, if no violet ship flies.
@@ -806,3 +850,45 @@ The last half of its hull, still only by Tab+PgDn. The first half is as it was. 
 A win takes a good hand some 4:23 with the pulse (3:36 to 5:07 by gun), 2:31 of it on the road. The lost: 12 before the road, then 5, 2, 7, 4 and 3 in its five rounds. The violet ship flies in some six fights of ten and lasts 8 s.
 
 **Held:** the Wayfarer at 24 to 32, the average hand at 3 to 10, every ship at 6 or more. **Not held: no gun under 12.** The rail won 11 here, and over 240 fights 32, which is 8 of 60 (the pulse 27.5, the average hand 6). A hull of 9,000 gave it 9 and the pulse 32; 1.5 s between attacks 9.5, and 5 s 8. None of these mends it, so hull (9,500) and rest (3 s) stay as they were. It loses 42% of its fights before the road begins, the pulse 25%: its trouble lies in the first half.
+
+### The duel, step 2, Communion's first part: the sky, the many, the light
+
+Round 3 of the end of the road, after its chases. `src/sim/starwakecommunion.js` its course, flown by `starwakefight.js` and called by `starwakerounds.js`; `src/render/starwakesky.js` the folds and the eyes, `starwakemany.js` the many and the beams.
+The rest came in its second part, below.
+
+**Rulings.**
+- *Once a duel,* and round 3 does not end before it has been, however fast its hull goes: at its last 4% Communion comes at once, and the last pass after it.
+- *The 40 s and the mending* (1% a second, to 32% at most) count from when the many are there, not from the first star.
+- *Nothing else is in the air.* Its shots and missiles go as the sky begins to open, and again at the light, its wake with them; rocks, the sun and planets as it has shut: they would show, and burn, through the tears. The rocks do not come back; the sun and planets do (below). There is no edge to the arena meanwhile.
+- *The violet ship* is taken out and stands again 2 s after the light, with the hull and kit it had.
+- *The many* are 130 copies all round you, of which only those before you are drawn, some 25 to 40 wherever you look; they are only drawn, and shots pass through them. A tear takes those before it along.
+- *The real one* has no mark, no name and no lit engines, and its wake burns three times brighter than in the duel. The wake harms nobody here. A lock cannot find it; a shot can. Every 6 s it makes one slow pass with five red darts of 3% each.
+- *A tear* opens where you struck it, but clear of the great eye. Hits count 1.5 s apart.
+- *The light* rises once and falls once, each over about a second or more, and is a warm gold, never white.
+- *The scripted hands* must have had the wake in view for 1.2 s (good), 2 s (average) or 4 s (weak) before they shoot.
+
+**Measured** (28 December, one busy computer, load 10 to 22, so the figures are only good beside each other).
+- *A frame,* High, 2560x1440 at ratio 2, best of 6: the duel by itself 19.0 ms, the open sky 18.6, from aside 19.1, the light 18.0. On Low 4.8, 4.0, 3.5 and 4.1. **The 9 ms asked for is not shown:** the duel without any of it was over that here. By layers, drawn turn about in one page: 1.2 ms more for the open sky, 2.0 with it torn, 4.1 in the light.
+- *The bake:* 50 steps, one a frame, as the sector is built: 7 ms the middle one, 21 the longest (the map's memory). It adds about a second to that wait.
+- *Fights,* too few to judge by (16 a hand, before the last changes): a good hand won 9 and an average one 2; the good hand's three hits came at 4.7, 6.5 and 8.1 s, the average one's at 11.6, 19.4 and 23.9.
+
+### The duel, step 2, Communion's second part: your display, your ship, its voices
+
+`src/ui/taken.js` what it takes of the display; `src/render/starwakeplates.js` the plates; the rows of lights and the hint's star in `starwakesky.js`; `src/audio/communion.js` its sounds and `communionear.js` when they are heard.
+
+**Rulings.**
+- *The real sky comes back whole* but for its rocks. At the light's height, 6.7 s in, when it hides everything, all that flies is set back by as far as you have flown since the sky shut: the sun, the planets and the sector's edge are where they were then, and nobody sees it happen. Cut short, by your loss or its end, they are back at once.
+- *The Starwake has a bar* at the top of the screen in the whole duel, as the film has; it had none. In Communion your own ship's name stands on it, in your colour, and the place at the top left is HOME.
+- *The words* come at 11, 12, 13 and 14 s: WARM, HELD, KEPT, the name. HELD goes back with the first hit, KEPT and the name with the second, WARM in the light. 26 friends stand on the radar and eight are named beside it; 60% are left after one hit, a quarter after two.
+- *The three lines* are friends' in the comms: WREN, your own ship, HOME. Struck soon, they come sooner, and none is left out.
+- *The hints:* 11 s after the breath of round 1 a star near the middle of your view swells, shuts and opens again (none, if round 1 is over sooner); 11 s after that of round 2 WREN says "Right beside you."
+- *The plates* are laid on whatever hull you fly, 760 leaves in one draw, a few with a light; they go from the tips to the glass and burn off the same way.
+- *"Strange sights: full, less"* is a button on the pause screen, kept in the save. Less is by the list above; the sounds and the comms stay. The first time the sky opens the news line says where it is, once a save.
+- *The second time* counts from when you have once stood among the many, also kept in the save; the turn then runs at 13/6 of its pace, all its steps alike.
+- *The voices* are made as all sounds here are: a throat through three moving bands. One at first, three to a name at the thickest, fewer with each tear. Your guns and engines come from behind a wall (520 Hz) till the first tear. A warning is never turned down.
+
+**Measured** *(`soundcheck.mjs`; nobody has listened)*: every sound is 10 dB or more under full; a name and the breath are each some 25 dB under it in loudness, the chord 18, a missile's warning 34 but at 2,200 Hz, where nothing of Communion is but the tear's crack.
+
+**Balance** (60 fights a cell, `starwakefight.mjs` on GitHub; before in brackets). Wins of 60 for a good hand: Wayfarer 30 (27), Nightjar 47 (50), needle 30 (30), rail 13 (11), Mattock 19 (11); average 5 (5), weak 0 (0). The Mattock's eight more are chance: over 240 fights 59 with Communion and 58 without, some 15 of 60. A good hand strikes 4.8, 6.4 and 8.5 s after the many stand; an average one 8, 11 and 17. *Sitting it out* (a good hand that strikes nothing, `--hands sits`) wins 28 of 60 against 30 and takes 47 s longer: no profit in it.
+
+**Frame** (`gpuframe`, High, 2560x1440 at ratio 2, best of 5): the duel 12.4 ms, Communion's sky 11.8, with the plates 13.6, turned aside 13.8, the light 16.3. So it adds at most 1.4 ms, and 3.9 in the light's 3 s; on Low 1.4 and 2.0.

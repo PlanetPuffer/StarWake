@@ -355,7 +355,7 @@ test('its clamp is a ladder of light from its wings to yours: part of the way as
 });
 
 /** `sim`'s Starwake at the last of its hull. */
-const spent = (sim) => { sim.starwake.foe.dmg.hull = LAST.at * HULL; return sim; };
+const spent = (sim) => { sim.starwake.foe.dmg.hull = LAST.at * HULL; sim.starwake.road.communion.done = true; return sim; }; // (Communion comes before the last pass)
 
 test('the dash: its plates lift for the whole of its sign, then it goes the one way it took aim, and aside is out of it', () => {
   for (const aside of [false, true]) {
