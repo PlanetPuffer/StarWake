@@ -96,8 +96,8 @@ test('with no target they go where the nose points; with the target dead, for th
   const shots = flying(sim);
   assert.ok(shots.length > 10);
   for (const b of shots) assert.ok(b.vel.clone().normalize().dot(nose) > 0.98);
-  const other = flown(), mark = dartAhead(other, 100), next = dartAhead(other, 140, 80);
-  const beside = () => placeAhead(other, next, 140, 80).flight.velocity.copy(other.player.flight.velocity); // flying as you are
+  const other = flown(), mark = dartAhead(other, 100), next = dartAhead(other, 140, 50);
+  const beside = () => placeAhead(other, next, 140, 50).flight.velocity.copy(other.player.flight.velocity); // flying as you are
   run(other, 2.9, (i) => { placeAhead(other, mark, 100); beside(); return press(other)(i); });
   mark.alive = false;
   run(other, 0.8, () => { beside(); return controls(other); });
@@ -120,11 +120,11 @@ test('one whose target dies while it is on its way goes for the next foe before 
 });
 
 /** The Starwake with `foes` (`[hull, ahead, to the side]`, the first of them its target) held before it through a full shell, and what each lost once it has fallen. */
-function fallOn(foes, set = () => {}) {
-  const sim = flown(), all = foes.map(([hull, ahead, side]) => ({ e: dartAhead(sim, ahead, side), hull, ahead, side }));
+function fallOn(foes, set = () => {}, level = 1) {
+  const sim = flown('pulse', null, {}, level), all = foes.map(([hull, ahead, side]) => ({ e: dartAhead(sim, ahead, side), hull, ahead, side }));
   set(...all.map(({ e }) => e));
   const keep = () => { for (const { e, ahead, side } of all) if (e.alive) placeAhead(sim, e, ahead, side).flight.velocity.copy(sim.player.flight.velocity); };
-  run(sim, 3 + 4 * DT, (i) => { keep(); for (const { e, hull } of all) e.dmg.hull = e.dmg.hullMax = hull; return press(sim)(i); });
+  run(sim, statsFor('starfall', level).duration + 4 * DT, (i) => { keep(); for (const { e, hull } of all) e.dmg.hull = e.dmg.hullMax = hull; return press(sim)(i); });
   const sent = all.map(({ e }) => flying(sim).filter((b) => b.target === e).length);
   run(sim, 1.2, () => { keep(); return controls(sim); });
   return { sent, lost: all.map(({ e, hull }) => hull - (e.alive ? e.dmg.hull : 0)), shots: sent.reduce((n, x) => n + x, 0) };
@@ -135,6 +135,15 @@ test('with several foes before you each is given what ends it, your target first
   assert.ok(sent.every((n) => n > 0) && sent[0] < 6, `${sent} shots of ${shots} sent at each`);
   assert.ok(sent[2] > shots / 2, `the toughest has most of it: ${sent}`);
   assert.ok(lost[2] > 150, `and loses ${lost[2].toFixed(0)}`);
+});
+
+test('each level reaches foes further off the nose, to either side: 25, 34, 43, 51 and 60 degrees', () => {
+  const off = (deg) => [40, 250 * Math.cos(deg * Math.PI / 180), 250 * Math.sin(deg * Math.PI / 180)];
+  for (const [level, wide] of [25, 33.75, 42.5, 51.25, 60].entries()) {
+    const { sent, shots } = fallOn([[40, 250, 0], off(wide - 2), off(-(wide - 2)), off(wide + 2), off(-(wide + 2))], undefined, level + 1);
+    assert.ok(shots > 15 && sent[1] > 0 && sent[2] > 0, `L${level + 1}: ${sent}`);
+    assert.deepEqual(sent.slice(3), [0, 0], `L${level + 1}`);
+  }
 });
 
 test('your target has what it needs before a nearer foe has any, and is reached by its hull, not its middle', () => {
@@ -268,11 +277,12 @@ test('landing on your carrier ends the run: nothing hangs or falls from the deck
   assert.deepEqual([sim.player.ability.active, shell(sim).count], [0, 0]);
 });
 
-test('it has five levels, from 3 s held, 45 s of recharge and each shot its own harm to 5 s, 30 s and 1.3', () => {
+test('it has five levels, from 3 s held, 45 s of recharge, each shot its own harm and 25 degrees off the nose to 5 s, 30 s, 1.3 and 60', () => {
   const at = [1, 2, 3, 4, 5].map((level) => statsFor('starfall', level));
   assert.deepEqual(at.map((a) => a.duration), [3, 3.5, 4, 4.5, 5]);
   assert.deepEqual(at.map((a) => a.cooldown), [45, 41.25, 37.5, 33.75, 30]);
   assert.deepEqual(at.map((a) => Number(a.harm.toFixed(6))), [1, 1.075, 1.15, 1.225, 1.3]);
+  assert.deepEqual(at.map((a) => a.wide), [25, 33.75, 42.5, 51.25, 60]);
 });
 
 test('its levels are sold to who has the ship, at 1000, 2000, 4000 and 8000, one level for every side', () => {
@@ -300,9 +310,9 @@ test('the Shop and the Loadout show its level and the next, and nothing of it be
   assert.deepEqual(upgrades(given()), [], 'won, not yet unveiled');
   const [card] = upgrades(unveiled({ ...given(), credits: 1000 }));
   assert.deepEqual([card.level, card.maxLevel, card.label], [1, 5, 'Level up 1000']);
-  assert.match(card.effect, /Starfall 1 → 2 · Holds 3 s → 3\.5 s · Cooldown 45 s → 41\.25 s · Damage of each shot ×1 → ×1\.08$/);
+  assert.match(card.effect, /Starfall 1 → 2 · Holds 3 s → 3\.5 s · Cooldown 45 s → 41\.25 s · Damage of each shot ×1 → ×1\.08 · Reach to each side 25° → 34°$/);
   const top = upgrades(unveiled({ ...given(), items: { ...given().items, starfall: 5 } }))[0];
-  assert.match(top.effect, /^Starfall 5 · Holds 5 s · Cooldown 30 s · Damage of each shot ×1\.3$/);
+  assert.match(top.effect, /^Starfall 5 · Holds 5 s · Cooldown 30 s · Damage of each shot ×1\.3 · Reach to each side 60°$/);
 });
 
 test('a save from before this, with the ship and its loadout already, has it fitted where the seat was empty', () => {

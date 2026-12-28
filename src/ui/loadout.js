@@ -13,6 +13,7 @@ const seconds = (v) => `${round2(v)} s`;
 const perSecond = (v) => `${round2(v)} /s`;
 const times = (v) => `×${round2(v)}`;
 const percent = (v) => `${Math.round(v * 100)}%`;
+const degrees = (v) => `${Math.round(v)}°`;
 const degreesPerSecond = (v) => `${Math.round((v * 180) / Math.PI)}°/s`; // from radians a second
 
 /** The numbers each item shows, in order: [key into its numbers (see numbersOf), label, format]. */
@@ -74,7 +75,7 @@ const SHOWN = {
   callshoal: [['count', 'Skimmers', round2], ...TIMED],
   regrow: [['heal', 'Hull regrown', percent], ['cooldown', 'Cooldown', seconds]],
   acidspit: [['damage', 'Damage', round2], ['burn', 'Burn', perSecond], ['burnTime', 'Burns for', seconds], ['reach', 'Reach', round2], ['cooldown', 'Cooldown', seconds]],
-  starfall: [['duration', 'Holds', seconds], ['cooldown', 'Cooldown', seconds], ['harm', 'Damage of each shot', times]],
+  starfall: [['duration', 'Holds', seconds], ['cooldown', 'Cooldown', seconds], ['harm', 'Damage of each shot', times], ['wide', 'Reach to each side', degrees]],
   shed: [['duration', 'Husk lasts', seconds], ['cooldown', 'Cooldown', seconds], ['reach', 'Husk draws within', round2], ['pull', 'Missiles turned within', round2]],
 };
 
