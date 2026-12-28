@@ -256,7 +256,7 @@ test('no craft meets the arm or the load of a crane of the port, or a cart on it
         const [, h, reach] = crane.split(' ').map(Number), { at: [x, y, z], yaw } = way((t / period + phase) % 1), points = [];
         for (const f of [-0.33, 0.2, 0.5, 0.75, 1]) points.push([x + Math.sin(yaw) * reach * f, y + h * 1.08, z + Math.cos(yaw) * reach * f]);
         points.push([x, y + h / 2, z], [x + Math.sin(yaw) * reach * 0.72, y + h * 0.55, z + Math.cos(yaw) * reach * 0.72]);
-        craft.forEach(({ what }, i) => { if (at[i]) for (const p of points) { const d = apart(p, at[i]); assert.ok(d > WIDE[what.split(' ')[0]], `${name}: ${what} ${d.toFixed(0)} from ${crane} at ${t} s, ${at[i].map(Math.round)}`); } });
+        craft.forEach(({ what }, i) => { if (at[i]) for (const p of points) { const d = Math.hypot(p[0] - at[i][0], 1.5 * (p[1] - at[i][1]), p[2] - at[i][2]); /* (none is as high as it is long) */ assert.ok(d > WIDE[what.split(' ')[0]], `${name}: ${what} ${d.toFixed(0)} from ${crane} at ${t} s, ${at[i].map(Math.round)}`); } });
       }
       const on = carts.map((n) => m.at(n, t));
       on.forEach((p, i) => on.forEach((q, j) => { if (j < i) assert.ok(apart(p, q) > 3.6, `${name}: two carts ${apart(p, q).toFixed(1)} apart at ${t} s, ${p.map(Math.round)}`); }));

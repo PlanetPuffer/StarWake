@@ -107,7 +107,7 @@ function pier(c, p) {
 // ---------- its cranes ----------
 /** Every crane of plan `p`, on the terrace and on what stands of its piers: { at, h, reach, yaw, k }, in the port's frame. */
 function cranesOf({ level, Z, cranes, piers }) {
-  const out = cranes.map((x, k) => ({ at: [x, DECK, Z - 6], h: 16 + 2 * level + 3 * (k % 2), reach: 20 + 2 * level, yaw: 0.2 + (k % 2 ? -0.16 : 0.16), k }));
+  const out = cranes.map((x, k) => ({ at: [x, DECK, Z - 6], h: 16 + 2 * level + 3 * (k % 2), reach: 15 + 2 * level, yaw: 0.2 + (k % 2 ? -0.16 : 0.16), k }));
   piers.forEach((p, i) => p.cranes.forEach((t, k) => { if (t < p.to) out.push({ at: standAt(p, t), h: 20 + 3 * (k % 2) + p.half, reach: 19 + p.half, yaw: 0.2 + p.e * 0.44, k: i * 2 + k }); }));
   return out;
 }
