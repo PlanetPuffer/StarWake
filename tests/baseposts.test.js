@@ -9,6 +9,8 @@ import { POST_RAID, SOONER } from '../src/sim/baseposts.js';
 import { createRng } from '../src/core/rng.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
 import { messageFor } from '../src/ui/messages.js';
+import { VIEW, baseMapModel } from '../src/ui/basemodel.js';
+import { startingProgress } from '../src/sim/progress.js';
 import { DT, controls } from './simkit.js';
 import { BASES, baseSim, withPosts } from './basefightkit.js';
 
@@ -199,4 +201,26 @@ test('left before it is settled it breaks as often as one nobody guards; won, it
   assert.equal(sim.baseFight.over, 'won');
   if (!sim.baseFight.broken.includes('posteast')) assert.ok(!sim.baseFight.settle().base.posts.east.broken);
   assert.equal(onDuty(sim.baseFight.settle().base).length, 0);
+});
+
+test('on the map: four marks at its edge on their own bearings, what one does said before it is bought, what a hit costs after; no level that is not there', () => {
+  const model = (base, pick, more = {}) => baseMapModel({ ...startingProgress(1), credits: 6000, base }, { pick }, more), posts = model(newBase(), null).places.filter((p) => p.kind === 'post');
+  assert.deepEqual(posts.map((p) => p.at), KEYS);
+  for (const [i, p] of posts.entries()) {
+    const x = VIEW[0] + p.x * VIEW[2], z = VIEW[1] + p.y * VIEW[3], o = OUTPOSTS[i];
+    assert.ok(p.x > 0.01 && p.x < 0.99 && p.y > 0.01 && p.y < 0.98);
+    assert.ok(Math.abs(Math.atan2(z, x) - Math.atan2(o.z, o.x)) < 1e-6, p.at);
+    assert.equal(p.label, `${o.id[0].toUpperCase()}${o.id.slice(1)} outpost, not built`);
+  }
+  const bare = model(newBase(), 'postwest').panel;
+  assert.deepEqual([bare.title, bare.sub, bare.buttons.map((b) => b.label)], ['West outpost', 'Not built', ['Build']]);
+  assert.match(bare.then, /landings.*sooner.*full shield/);
+  assert.match(model(newBase(), 'postsouth').panel.then, /raids sooner/);
+  const built = model(withPosts(newBase()), 'postwest').panel;
+  assert.match(built.line, /full shield.* Hit, 1,250 to fix\.$/);
+  assert.deepEqual([built.sub, built.then, built.buttons], ['Level I', '', []]);
+  const hit = model(breakAt(withPosts(newBase()), 'postwest'), 'postwest').panel;
+  assert.equal(hit.line, 'Broken. It does nothing till fixed.');
+  assert.deepEqual(hit.buttons.map((b) => b.label), ['Fix']);
+  assert.match(model(withPosts(newBase()), null, { foe: { by: 'compact', size: 'raid', drops: 3, post: 'west' } }).panel.line, /They will go for the west outpost\.$/);
 });
