@@ -200,7 +200,7 @@ export const trader = (k) => (c) => {
   for (let q = 0; q < 3; q++) for (const e of [-1, 1]) { const z = 5.2 - q * 6.7; crate(c, [e * 2.7, 1.1, z], [3.6, 4.1, 6], (k * 2 + q * 3 + (e > 0 ? 1 : 0)) % 9); }
   for (let q = 0; q < 4; q++) s.box([6.6, 0.8, 0.7], [0, 5.6, 8.6 - q * 6.7], P.edge);
   s.hull([[-17.6, 2, 2, 0, 5.8], [-15.6, 3.1, 2.7, 0, 5.8], [-12.8, 2.7, 2.4, 0, 5.8]], (z, j) => (j === 1 || j === 5 ? PALE : t.coat), { ends: [P.dark, P.edge] });
-  for (const e of [-1, 1]) { s.quad([e * 2, 7, -16], [e * 7, 6.7, -17], [e * 7, 6.7, -13.6], [e * 2, 7, -12.8], PALE); s.quad([e * 6.6, 7, -17.6], [e * 8.2, 11.4, -20], [e * 8.2, 11.4, -18], [e * 6.6, 7, -13.8], t.flat); s.box([0.5, 1.2, 1.6], [e * 2.6, 0, 10.6], P.steel); s.box([0.5, 0.5, 0.5], [e * 8.2, 11.2, -19], e > 0 ? LIT.green : LIT.warm); }
+  for (const e of [-1, 1]) { s.quad([e * 2, 7, -16], [e * 7, 6.7, -17], [e * 7, 6.7, -13.6], [e * 2, 7, -12.8], PALE); s.quad([e * 6.6, 7, -17.6], [e * 8.2, 11.4, -20], [e * 8.2, 11.4, -18], [e * 6.6, 7, -13.8], t.flat); s.box([0.5, 2.4, 1.6], [e * 2.6, 0, 10.6], P.steel); s.box([0.5, 0.5, 0.5], [e * 8.2, 11.2, -19], e > 0 ? LIT.green : LIT.warm); }
   jets(c, [[-7, 6, -16.5, 1.7], [7, 6, -16.5, 1.7], [0, 5.8, -17.4, 1.3]]); s.box([1.8, 0.4, 0.4], [0, 4.1, 18.4], LIT.white); c.lamp([0, 4.3, 19], 9, HEAD); c.lamp([0, 6, -19.4], 8, TAIL, 0.4);
 };
 /** The bulker of the great arch, 104 long: a whale's bow, twenty great boxes in a ribbed cage, a bridge astern, five drums of engines. */

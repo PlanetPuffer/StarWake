@@ -19,7 +19,7 @@ function tower(c, at, h, R) {
   const { s } = c;
   within(c, at, 0, () => {
     s.lathe([0, 0, 0], [[R * 2, -8], [R * 1.7, 2], [R * 1.1, 5], [R * 0.62, h * 0.42], [R * 0.6, h * 0.74]], [P.rock, P.edge, P.shell, P.shell], { seg: 8 });
-    for (let k = 0; k < 4; k++) s.lathe([0, h * (0.2 + 0.13 * k), 0], [[R * 0.86, 0], [R * 0.86, 1]], k === 3 ? P.rose : P.windows, { seg: 8 });
+    for (let k = 0; k < 4; k++) s.lathe([0, h * (0.2 + 0.13 * k), 0], [[R * 0.55, 0], [R * 0.86, 0], [R * 0.86, 1], [R * 0.55, 1]], k === 3 ? P.rose : [P.edge, P.windows, P.edge], { seg: 8 });
     s.lathe([0, h * 0.74, 0], [[R * 0.6, 0], [R * 1.5, h * 0.05], [R * 1.72, h * 0.06], [R * 1.72, h * 0.075], [R * 1.5, h * 0.08], [R * 1.62, h * 0.15], [R * 1.74, h * 0.155], [R * 1.5, h * 0.18], [R * 0.5, h * 0.2], [0.01, h * 0.205]], [P.shell, P.edge, P.rose, P.edge, P.windows, P.edge, P.shell, P.shell, P.edge], { seg: 16 });
     for (const k of [-1, 1]) {
       const e = [[k * R * 1.2, 0], [k * R * 2.7, 0], [k * R * 1.95, h * 0.62], [k * R * 2.3, h * 0.9], [k * R * 1.5, h * 1.16], [k * R * 1.72, h * 0.8], [k * R * 1.2, h * 0.5]];
@@ -47,16 +47,16 @@ function bay(c, { x0, x1, y0, y1, Z, deep, lip, kind, dark, freight }, salt) {
   const zf = Z + (y1 - floor) * LEAN, L1 = half * 0.94;
   s.fan(arc.map(([x, y]) => p(x, y, -deep)), dark ? P.black : P.dusk);
   if (dark) rubble(c, [m, floor, zf - deep * 0.4], half * 0.6, great ? 9 : 5, salt + 20);
-  else { s.box([half * 1.3, rise * 0.13, 1.4], [m, floor + rise * 0.36, zf - deep + 0.7], P.cool, { cap: P.edge }); s.box([half * 1.44, 0.8, 2.6], [m, floor + rise * 0.33, zf - deep + 1], P.rose); if (freight) stacks(c, [m - half * 0.6, floor, zf - deep + 5], Math.floor(half / 5), great ? 3.4 : 1.8, salt + 3); }
+  else { s.box([half * 1.3, rise * 0.13, 1.4], [m, floor + rise * 0.36, p(m, floor + rise * 0.36, -deep)[2] + 0.7], P.cool, { cap: P.edge }); s.box([half * 1.44, 0.8, 2.6], [m, floor + rise * 0.33, p(m, floor + rise * 0.33, -deep)[2] + 1], P.rose); if (freight) stacks(c, [m - half * 0.6, floor, zf - deep + 5], Math.floor(half / 5), great ? 3.4 : 1.8, salt + 3); }
   // Its dock: a floor that runs out into a lip, a kerb at its sides, lamps under the arch and along the lip.
   const o = [[m - L1 - 2, zf], [m - L1 - 2, zf + lip * 0.55], [m - L1 * 0.6, zf + lip], [m + L1 * 0.6, zf + lip], [m + L1 + 2, zf + lip * 0.55], [m + L1 + 2, zf]];
   s.quad([m - half, floor, zf - deep], [m + half, floor, zf - deep], [m + half, floor, zf], [m - half, floor, zf], P.floor); s.fan(o.map(([x, z]) => [x, floor + 0.05, z]), P.floor);
   for (let i = 0; i < 5; i++) {
     const [[a, d], [b, e]] = [o[i], o[i + 1]], up = floor + (i > 0 && i < 4 ? 0.05 : 1), low = (x, z) => [m + (x - m) * 0.7, floor - 5 - lip * 0.35, zf + (z - zf) * 0.2];
     s.quad([a, up, d], [b, up, e], [b, floor - 1.4, e], [a, floor - 1.4, d], i % 2 ? P.edge : P.rose); s.quad([a, floor - 1.4, d], [b, floor - 1.4, e], low(b, e), low(a, d), P.shell);
-    if (!dark) lampAt(c, [mix(a, b, 0.5), floor + 1, mix(d, e, 0.5)], LIT.white, 6);
+    if (!dark) lampAt(c, [mix(a, b, 0.5), floor + 0.3, mix(d, e, 0.5)], LIT.white, 6);
   }
-  if (!dark) { lampAt(c, p(m, top - 1.4, -5), LIT.warm, great ? 26 : 15); for (const e of [-1, 1]) lampAt(c, p(m + e * half * 0.9, floor + rise * 0.45, -deep * 0.5), LIT.warm, 9); }
+  if (!dark) { lampAt(c, p(m, top - 0.6, -5), LIT.warm, great ? 26 : 15); for (const e of [-1, 1]) lampAt(c, p(m + e * half * 0.975, floor + rise * 0.45, -deep * 0.5), LIT.warm, 9); }
   const foot = Z + (y1 - y0) * LEAN;
   s.quad([x0, y0, foot], [x1, y0, foot], [x1, y0 - 30, foot - 26], [x0, y0 - 30, foot - 26], P.rock); // the rock under it, back into the cliff
 }
@@ -86,8 +86,8 @@ function deck(c, p, steps = 18, lamps = 6) {
 /** A round landing at [x, y, z], `r` wide, on a short neck from the pier's side at [rx, rz]. */
 function pad(c, [x, y, z], r, [rx, rz]) {
   c.s.lathe([x, y, z], [[r * 0.3, -r * 0.42], [r * 0.8, -r * 0.24], [r + 0.8, -1.8], [r + 1, 0.7], [r, 0.9], [r - 0.3, 0], [0.01, 0]], [P.shell, P.shell, P.edge, P.rose, P.edge, P.floor], { seg: 20 }); ring(c, [x, y, z], r * 0.62);
-  const e = Math.sign(x - rx) || 1, l = Math.abs(x - rx) - r + 1;
-  c.s.box([l, 2.2, 4], [rx + e * (l / 2 + 1.5), y - 2.4, z], P.shell, { cap: P.floor }); strut(c, [x, y - r * 0.4, z], [rx, y - r * 0.6 - 4, rz], 1);
+  const l = Math.hypot(x - rx, z - rz) - r + 5.5;
+  within(c, [rx, y, rz], Math.atan2(x - rx, z - rz), () => c.s.box([4, 2.2, l], [0, -2.4, l / 2 - 4], P.shell, { cap: P.floor })); strut(c, [x, y - r * 0.4, z], [rx, y - r * 0.6 - 4, rz], 1);
   for (let k = 0; k < 4; k++) { const a = (k * TAU) / 4 + 0.78; lampAt(c, [x + Math.cos(a) * r, y + 0.9, z + Math.sin(a) * r], LIT.white, 5); }
 }
 /** Pier `p`: its deck, struts, pads, the stands of its cranes, and a light at its head. */
