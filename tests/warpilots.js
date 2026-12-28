@@ -16,7 +16,7 @@ const DEG = Math.PI / 180, UP = new Vector3(0, 1, 0);
 const WANT = Object.freeze({ stand: 0.6, dropship: 0.4, vehicle: 0.8, near: 1.2, flier: 5, past: 2, crawler: 3 });
 const NEAR = 250, KEEP = 0.6;      // units; they change to another only when it is this much nearer
 const LOW = 35, LOWEST = 15;       // units over the ground
-const LEVEL_TURN = 80 * DEG;
+const LEVEL_TURN = 80 * DEG, LEVEL_UNDER = 250;
 const HIGH = Object.freeze({ at: 310, from: 700, off: 340 }); // one who never comes lower than 300: how high, and how they pass
 const ROUND = Object.freeze({ out: 200, up: 130, far: 0.35 });
 /** What each goes for: all there is; nothing (`idle`, going round over the front; `away`: out of all reach); only stands, vehicles or fliers; all of it from over 300 up; the walker too, once it is out. */
@@ -33,8 +33,8 @@ export function warrior({ wander, lag, cone, reach }, seed, plan = 'all') {
     const kindOf = (e) => (e.mount ? null : e.role === 'dropship' ? 'dropship' : !e.grounded ? 'flier' : e.role === 'flak' || places.some((q) => q.bunker === e) ? 'stand' : g.crawlers.some((c) => c.ship === e) ? 'crawler' : 'vehicle');
     /** How far off `e` counts as, or Infinity for what they leave be. */
     function worth(e) {
-      const walks = sim.walker && (e === sim.walker.body || e.mount?.host === sim.walker.body), kind = kindOf(e);
-      if (walks) return plan === 'walker' && g.walker.out && e !== sim.walker.body ? 0.5 * dist(e) : Infinity;
+      const walks = e.role.startsWith('walker'), kind = kindOf(e);
+      if (walks) return plan === 'walker' && sim.walker.army.out ? 0.5 * dist(e) : Infinity;
       if (!kind || plan === 'none' || (plan === 'stands' && kind !== 'stand') || (plan === 'vehicles' && kind !== 'vehicle') || (plan === 'fliers' && kind !== 'flier' && kind !== 'dropship')) return Infinity;
       const d = dist(e);
       if (kind === 'flier') return d * (d < NEAR || plan === 'fliers' ? WANT.near : WANT.flier);
@@ -71,7 +71,7 @@ export function warrior({ wander, lag, cone, reach }, seed, plan = 'all') {
     jink -= DT;
     if (jink > 0) want.copy(square);
     const flat = Math.hypot(f.velocity.x, f.velocity.z), turn = Math.atan2(f.velocity.x * want.z - f.velocity.z * want.x, f.velocity.x * want.x + f.velocity.z * want.z);
-    if (flat > 1 && Math.abs(turn) > LEVEL_TURN) { // to what is behind them they come round level
+    if (flat > 1 && Math.abs(turn) > LEVEL_TURN && f.position.y - sim.terrain.surfaceAt(f.position.x, f.position.z) < LEVEL_UNDER) { // to what is behind them they come round level: the short way is nose down, into the ground
       rel.set(f.velocity.x / flat, 0, f.velocity.z / flat);
       want.copy(rel).multiplyScalar(Math.cos(LEVEL_TURN)).addScaledVector(side.set(-rel.z, 0, rel.x), Math.sign(turn) * Math.sin(LEVEL_TURN));
     }
