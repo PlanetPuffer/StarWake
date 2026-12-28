@@ -988,6 +988,16 @@ The aim is 10 on High from 150 and 60 with 1.5 left for the air (PR 4): 0.1 to 0
 
 **The film:** `npm run film -- ground-war <out>`, 51 s.
 
+### Ground vehicles, step 1 (ground-vehicles)
+
+- **The Compact's light hull** (`shipkit/lances.js`): 17.4 long and 12.8 wide, four lift fans that turn and tilt as it drives. The old hull is gone.
+  It is hit within 9.2 of its middle (8.6 before), so that its sphere is as full of hull as the Hegemony's. Hull points, speed and guns are as they were.
+- **Its shoulders slide in** for the ride in a dropship, and also where its lane goes through a gap in a wall. Drawn in it is some 11.5 wide, not the
+  10 of 7a: the heavy hull's place on a deck has to allow for that.
+- **The rocket rack** (`VEHICLES.rack`), both navies, by one rule with the rocket carrier (`src/sim/rocketsalvo.js`): a second to stand up, twelve rockets
+  0.2 s apart over 60 of ground, then nothing for 10.6 s. At a ship only if it has hit the rack and is within 350: three lanes. From sector 6 it is a squad's
+  third in turn (`thirdsAt`), in the two armies only: Cairn's attackers do not bring it.
+
 ### PR 16, attacks on Cairn in waves and in three sizes (ground-waves)
 
 - **`src/sim/waves.js`** is section 3d's rule alone: a list of waves, each of lots, handed `first`, `lasts`, `breath` and `share`, and who calls it says how much of theirs still stands and whether there is room.
