@@ -1,12 +1,12 @@
 // What a step of a fleet battle's sim goes on, and what a change to it saves. For making the step cheaper:
-//   node tests/tools/stepcost.mjs [--fight bought|battle|prism|meridian|bastion|base] [--seeds 7,1] [--steps 1200] [--top 25] [--lines step,fly] [--under aiControls,turnPivot]
+//   node tests/tools/stepcost.mjs [--fight bought|battle|prism|meridian|bastion|base|ground] [--seeds 7,1] [--steps 1200] [--top 25] [--lines step,fly] [--under aiControls,turnPivot]
 //     the dearest functions (their own share, and with what they call), what allocates, and how much there is of each
 //     thing in the fight (ships, parts, bolts, rocks, solids); `--lines`: and those functions line by line; `--under`: and what each of those calls;
 //   node tests/tools/stepcost.mjs --against <checkout, or origin's branch or commit> [--fight bought] [--rounds 8] [--chunks 20]
 //     the fight timed here and there in turn, each chunk of steps the least of its rounds, beside the prism's fight
 //     (the yardstick of tests/fleetperf.test.js): the ratio to it in both. A branch or a commit is fetched and checked out for it.
 // `bought` is fleetperf.test.js's battle with everything bought out; `meridian` and `bastion` capitalperf.test.js's
-// boss's fight in a squadron sector with your side's capital; `base` baseperf.test.js's attack on your base. Shares and counts can be read on a loaded machine;
+// boss's fight in a squadron sector with your side's capital; `base` baseperf.test.js's attack on your base, `ground` groundwarperf.test.js's two armies. Shares and counts can be read on a loaded machine;
 // times cannot: run those on GitHub (`npm run remote -- stepcost --branch b -- --against <sha>`) or on a quiet one.
 // A comparison means nothing unless the two behave alike: run tests/tools/simtrace.mjs first.
 import { Session } from 'node:inspector/promises';
@@ -38,6 +38,7 @@ async function load(root) {
   const m = (p) => import(pathToFileURL(join(root, p)).href);
   const [bench, { DT, controls }, { flying }, { sendOrders }, { pilot }, { work }] = await Promise.all(
     ['tests/benchkit.js', 'tests/simkit.js', 'tests/battlekit.js', 'tests/battlepilots.js', 'tests/bosskit.js', 'src/sim/work.js'].map(m));
+  const { fullWar: groundWar } = FIGHT === 'ground' ? await m('tests/groundwarkit.js') : {};
   const base = FIGHT === 'base' ? await m('tests/basefightkit.js') : null, { SPOTS } = base ? await m('src/gen/baseplan.js') : {}; // (a checkout from before it has none)
   const steps = (sim, n) => {
     for (let i = 0; i < n; i++) {
@@ -49,6 +50,7 @@ async function load(root) {
     if (fight === 'prism') return bench.yardstick?.() ?? bench.bossFight(bench.BUSIEST_BOSS); // (a checkout from before the yardstick: the fight itself)
     if (fight === 'battle') return bench.fleetBattle({ seed });
     if (fight === 'meridian' || fight === 'bastion') return bench.yourSquadron({ seed, side: fight === 'meridian' ? 'compact' : 'hegemony', boss: true });
+    if (fight === 'ground') return groundWar(seed);
     if (fight === 'base') {
       const sim = fullAttack({ baseSim: base.baseSim, baseWith: base.baseWith, DT, controls, SPOTS }, seed);
       if (!sim) throw new NeverFills(`the attack of seed ${seed} never fills in ${root === here ? 'this checkout' : 'the other'}`);

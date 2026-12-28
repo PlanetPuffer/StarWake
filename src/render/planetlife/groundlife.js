@@ -25,6 +25,9 @@ const LAID = /* glsl */ `#include <lights_fragment_end>
 		if (uBlow.a > 0.0) { // sand or snow low over the level, in long streams
 			float s = texture2D(uSlow, vec2((w.x - uLifeTime * 95.0) / 1500.0, w.y / 210.0 + 0.02 * sin(w.x / 90.0))).g, wide = texture2D(uSlow, vec2(w.x - uLifeTime * 60.0, w.y) / 1500.0).r;
 			float b = uBlow.a * level * smoothstep(0.52, 0.8, s) * smoothstep(0.35, 0.6, wide);
+			#ifdef USE_COLOR_ALPHA
+			b *= 0.15 + 0.85 * vColor.a; // little of it over what a battle has torn up (surface.js tear)
+			#endif
 			reflectedLight.directDiffuse = mix(reflectedLight.directDiffuse, uBlow.rgb * (0.44 * directionalLights[0].color * (1.0 - cloud) + 0.33 * hemisphereLights[0].skyColor), b);
 		}
 		#endif
