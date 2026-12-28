@@ -285,7 +285,17 @@ Tests `tests/gateattacks.test.js` (when, for whom, what a blow does), `gatewayso
 The comms say so the first time it burns you so. Its page of the field guide is written (`encounterfacts.js` `greatgate`) and says it too, but is not in the catalogue until its fight is in a run (step 4): a page
 nobody can earn would never let the catalogue be full.
 
-**How hard, so far.** FIGURES
+**How hard, so far.** 48 fights a hand, sector 12, a wayfarer alone, hands that take the way out of what they see:
+
+| Hands | Would have died | Hull lost by the end of stage 2 | Stage 1 | Stage 2 |
+|---|---|---|---|---|
+| Average | 16 of 48 | 81% | 88 s | 136 s |
+| Good | 0 of 48 | 19% | 69 s | 115 s |
+
+Of each attack, how many land on the average and the good hand: wall in stage 1 48 and 20 in 100 (over the four samples of 48 fights flown with this sign, 42 and 26), lid 45 and 7, pinwheel 30 and 12, hollow barrel 36 and 26, filled 25 and 13, door 40 and 7, old war 30 and 13, slot 37 and 24, wall in stage 2 22 and 7.
+With nothing past the shield (`THROUGH` 0, 48 good-hand fights) the good hand loses no hull at all: that fifth is all that wears them down.
+
+No stock ship that takes a way out at once is caught, from any side (`gateways.mjs`; the filled barrel's asks for boost).
 
 **Its film** (`npm run film -- gate-attacks`): each attack from aside, with what is safe marked by the film, then from the seat. A fresh reader of its stills could tell every attack and its way out from aside, but from the seat alone only
 the door: there the hull about you fills the view and a fire is a sheet across it. What tells a pilot is the sign, the line in the comms and the arrow at the edge.
