@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
-import { aiControls, leadTarget, steerToward } from '../src/sim/ai.js';
+import { ROLE_STATS, aiControls, leadTarget, steerToward } from '../src/sim/ai.js';
 import { createFlightState } from '../src/sim/flight.js';
 
 const v = (x, y, z) => new Vector3(x, y, z);
@@ -58,4 +58,12 @@ test('a stunned ship gets no turn, no throttle change and no fire, whatever its 
     const c = aiControls({ role, stun: 0.5 }, null, 1 / 60);
     assert.deepEqual({ ...c }, { pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false }, role);
   }
+});
+
+test("every role's numbers are laid out alike, as an engine reads them fastest: the same fields in the same order, undefined where a role has none", () => {
+  const [first, ...rest] = Object.values(ROLE_STATS).map((stats) => Object.keys(stats).join());
+  assert.ok(first.split(',').length > 40);
+  for (const keys of rest) assert.equal(keys, first);
+  assert.equal(ROLE_STATS.dart.hull, 20);
+  assert.equal(ROLE_STATS.dart.big, undefined);
 });

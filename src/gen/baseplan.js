@@ -109,10 +109,21 @@ export function wallAt(a) {
 export function inWall(x, z, by = 0) {
   return WALL.every((_, i) => { const [[ax, az], [bx, bz]] = sideOf(i); return ((bx - ax) * (z - az) - (bz - az) * (x - ax)) / Math.hypot(bx - ax, bz - az) < -by; });
 }
-/** How far (x, z) is from the wall's line. */
-export function offWall(x, z) {
-  let least = Infinity;
+const SIDES = Object.freeze(WALL.map((_, i) => i));
+/** The wall's sides (their numbers) that may come within `by` of the line from (ax, az) to (bx, bz), into `out`: by the box each lies in. */
+export function sidesBy(ax, az, bx, bz, by, out) {
+  const x0 = Math.min(ax, bx) - by, x1 = Math.max(ax, bx) + by, z0 = Math.min(az, bz) - by, z1 = Math.max(az, bz) + by;
+  out.length = 0;
   for (let i = 0; i < WALL.length; i++) {
+    const [ux, uz] = WALL[i], [vx, vz] = WALL[(i + 1) % WALL.length];
+    if ((ux >= x0 || vx >= x0) && (ux <= x1 || vx <= x1) && (uz >= z0 || vz >= z0) && (uz <= z1 || vz <= z1)) out.push(i);
+  }
+  return out;
+}
+/** How far (x, z) is from the wall's line, or of it only from `sides`. */
+export function offWall(x, z, sides = SIDES) {
+  let least = Infinity;
+  for (const i of sides) {
     const a = WALL[i], b = WALL[(i + 1) % WALL.length], ex = b[0] - a[0], ez = b[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez))), dx = x - a[0] - t * ex, dz = z - a[1] - t * ez;
     least = Math.min(least, dx * dx + dz * dz);
   }

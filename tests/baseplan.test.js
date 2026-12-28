@@ -149,3 +149,16 @@ test('every other surface is the same to the last bit', () => {
   }
   assert.equal(hash.digest('hex').slice(0, 24), 'c5772c018ceb35eb1ebb8040');
 });
+
+test('the sides of the wall by a line are all that any point of it is near to', () => {
+  let by = 0;
+  for (let i = 0; i < 4000; i++) {
+    const at = (k) => Math.sin(i * 12.9898 + k * 78.233) * 430, [ax, az, bx, bz] = [at(1), at(2), at(3), at(4)], sides = B.sidesBy(ax, az, bx, bz, 7, []);
+    for (let t = 0; t <= 1; t += 0.05) {
+      const x = ax + (bx - ax) * t, z = az + (bz - az) * t, off = B.offWall(x, z);
+      if (off < 7) { by++; assert.equal(B.offWall(x, z, sides), off, `${x}, ${z}`); } else assert.ok(B.offWall(x, z, sides) >= off);
+    }
+  }
+  assert.ok(by > 1000, `${by} points by the wall`);
+  assert.deepEqual(B.sidesBy(0, 0, 20, 20, 7, [3]), [], 'in the middle of the town: none, and nothing left of the last asked for');
+});
