@@ -7,10 +7,10 @@ import { eye, f, groundWar, inShip, point, ride, sim, sw, v } from '../kit.js';
 let g = null, w = null, side = 1, path = null, mark = null, sent = 0, left = [], seen = null;
 const away = () => { f.position.set(0, sim.terrain.surfaceAt(0, 0) + 900, 0); f.velocity.set(0, 0, 0); sw.input.fire = false; };
 /** The battle goes on, you far off, till `done`. */
-function till(done, most = 200) {
+const till = (done, most = 200) => {
   for (let t = 0; t < most; t += 1 / 60) { if (done()) return; away(); sw.advance(1 / 60); }
   throw new Error(`never: ${done}`);
-}
+};
 const at = () => g.field.at, W = () => w.body.flight.position, wu = () => at().u(W().x, W().z), wv = () => at().v(W().x, W().z);
 const on = (u, side_, up) => { const x = at().x(u, side_), z = at().z(u, side_); return v(x, sim.terrain.surfaceAt(x, z) + up, z); };
 const front = () => (g.armies[0].fore + 1200 - g.armies[1].fore) / 2;
@@ -37,10 +37,10 @@ function beyond(p, far, aside, high) {
   return up(q, high);
 }
 /** You in the seat at `from`, your nose on `to()`. */
-function seat(from, to) {
+const seat = (from, to) => {
   path = from;
   for (let i = 0; i < 40; i++) { ride(path, 0); point(to()); sw.advance(1 / 60); }
-}
+};
 const flown = (seconds, to, fire) => (u) => { ride(path, u * seconds); point(to()); sw.input.fire = fire(u); };
 /** Its mark seen from beyond your tanks with it behind, and as the Keep sends them, the missiles leaving its crown. */
 function strike() {
