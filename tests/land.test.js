@@ -16,6 +16,7 @@ const skip = process.platform === 'win32' && 'the stand-ins are shell scripts';
 // then on each PR's head and whether it fits are origin's own, once it has been asked \$FAKE_LATE times and answered as before.
 const GH = `#!/usr/bin/env bash
 set -e
+[ ! -e "$FAKE/down" ] || exit 1
 git=(git -c user.name=t -c user.email=t@t)
 case "$1 $2" in
   "auth token") echo token ;;
@@ -42,7 +43,7 @@ case "$1 $2" in
     "\${git[@]}" merge -q --squash "origin/b$3"; "\${git[@]}" commit -qm "$8"; git push -q origin main
     touch "$FAKE/merged"; rm -f "$FAKE"/asked*; [ "$3" != "$FAKE_AFTER" ] || eval "$FAKE_THEN"
     sed -i.bak 's/^OPEN/MERGED/' "$FAKE/pr$3" ;;
-  "api "*) grep -q "$(cut -d/ -f5 <<<"$2")" "$FAKE/before" 2>/dev/null && echo true || echo false ;;
+  "api "*) grep -q "$(cut -d/ -f5 <<<"$2")" "$FAKE/before" 2>/dev/null && cut -d' ' -f2 "$FAKE/before" || true ;;
   "workflow run") echo "$5" > "$FAKE/suite" ;;
   "run list") [ ! -e "$FAKE/suite" ] || echo 77 ;;
   "run cancel") [ "$3" = 77 ] && rm "$FAKE/suite" ;;
@@ -214,7 +215,7 @@ for (const [what, prs, tested, end, before = () => {}, env = {}] of [
     s.git(s.main, 'merge', '-q', '--squash', 'b1');
     s.git(s.main, 'commit', '-qm', 'zero');
     s.git(s.main, 'push', '-q', 'origin', 'main');
-    writeFileSync(join(s.fake, 'before'), old);
+    writeFileSync(join(s.fake, 'before'), `${old} ${s.git(s.main, 'rev-parse', 'main')}`);
     for (const n of [1, 2]) s.git(join(s.fake, `tree${n}`), 'merge', '-q', '--no-edit', '-s', 'ours', 'main');
     more(s, 1, 'a.txt', 'three\n');
     more(s, 2, 'c.txt', 'two\nmore\n');
@@ -239,12 +240,21 @@ for (const [what, prs, tested, end, before = () => {}, env = {}] of [
   });
 }
 
-for (const [what, prs, before, message] of [
+for (const [what, prs, before, message, log = ['first']] of [
   ['the second holds an older commit of the first', STACK, (s) => more(s, 1, 'a.txt', 'one, mended\n'), /PR #2 and PR #1 share [0-9a-f]{8}, but neither holds the other's last commit/],
   ['the same, though nothing would clash and the first\'s mend be undone', [['b.txt', 'one\n'], ['c.txt', 'two\n', 1]], (s) => {
     s.git(join(s.fake, 'tree1'), 'rm', '-q', 'b.txt');
     more(s, 1, 'c.txt', 'two\n');
   }, /PR #2 and PR #1 share [0-9a-f]{8}/],
+  ['both were on one merged before, whose squash the second has not', [['a.txt', 'one\n'], ['c.txt', 'two\n', 1]], (s) => {
+    const old = s.git(s.main, 'rev-parse', 'b1');
+    s.git(s.main, 'merge', '-q', '--squash', 'b1');
+    s.git(s.main, 'commit', '-qm', 'zero');
+    s.git(s.main, 'push', '-q', 'origin', 'main');
+    writeFileSync(join(s.fake, 'before'), `${old} ${s.git(s.main, 'rev-parse', 'main')}`);
+    s.git(join(s.fake, 'tree1'), 'merge', '-q', '--no-edit', '-s', 'ours', 'main');
+    more(s, 1, 'a.txt', 'main\n');
+  }, /PR #2 and PR #1 share [0-9a-f]{8}/, ['zero', 'first']],
   ['they are named the wrong way round', [['a.txt', 'one\n'], ['c.txt', 'two\n']], (s) => {
     s.git(join(s.fake, 'tree1'), 'merge', '-q', '--no-edit', 'b2');
     more(s, 1, 'a.txt', 'over two\n');
@@ -258,11 +268,12 @@ for (const [what, prs, before, message] of [
     assert.equal(r.status, 1, r.stdout + r.stderr);
     assert.match(r.stderr, message);
     assert.ok(!existsSync(join(s.fake, 'tested')));
-    assert.deepEqual(s.log(), ['first']);
+    assert.deepEqual(s.log(), log);
   });
 }
 
 for (const [what, env, message, end] of [
+  ['GitHub goes quiet as the first goes in', { FAKE_AFTER: '1', FAKE_THEN: 'touch "$FAKE/down"' }, /GitHub does not say whether PR #1 went in: look/, 'one'],
   ['the first cannot be squashed', { FAKE_MERGE_FAILS: '1' }, /stopped at PR #1[^]*on main now: none of them\. Left: #1 #2\./, 'main'],
   ['the second cannot be squashed', { FAKE_MERGE_FAILS: '2' }, /stopped at PR #2[^]*on main now: #1\. Left: #2\./, 'one'],
   ['GitHub never says the second fits', { FAKE_LATE: '200' }, /stopped at PR #2[^]*on main now: #1\. Left: #2\./, 'one'],

@@ -19,7 +19,9 @@ set -euo pipefail
 
 refuse() { echo "land: $*" >&2; exit 1; }
 ghp() { GH_TOKEN="$token" gh "$@"; }
-fields() { ghp pr view "$1" --json mergeable,headRefName,headRefOid --jq '[.mergeable,.headRefName,.headRefOid]|@tsv'; }
+# What `gh` reads, asked again where GitHub does not answer.
+ask() { local i; for i in 1 2 3; do ghp "$@" 2>/dev/null && return 0; sleep "${LAND_WAIT:-5}"; done; ghp "$@"; }
+fields() { ask pr view "$1" --json mergeable,headRefName,headRefOid --jq '[.mergeable,.headRefName,.headRefOid]|@tsv'; }
 # Waits a minute for GitHub to work out whether PR $1 fits, which it does afresh each time main moves. With $2, the head it
 # is known to fit with: five, till GitHub says so of that head, as it can go on answering for the one before.
 settled() {
@@ -35,7 +37,7 @@ can() {
   local n
   for n in "$@"; do
     settled "$n"
-    [ "$(ghp pr view "$n" --json isDraft --jq .isDraft)" = false ] || refuse "PR #$n is a draft: nothing was merged"
+    [ "$(ask pr view "$n" --json isDraft --jq .isDraft)" = false ] || refuse "PR #$n is a draft: nothing was merged"
     bash "$here/merge-pr.sh" "$n" --dry >/dev/null || refuse "PR #$n cannot be merged: nothing was"
   done
 }
@@ -59,15 +61,17 @@ join() {
 }
 
 # Refuses where PR $1 and PR ${prs[$2]}, which it does not hold, share a commit that is not on main, nor in a PR it does hold, nor
-# in one merged before (whose squash main has): one is stacked on an older commit of the other, and squashed one after the
+# in one merged before whose squash both have: one is stacked on an older commit of the other, and squashed one after the
 # other it would undo, unseen where nothing clashes, what the other has mended since.
 apart() {
-  local b k in
+  local b k by both
   for b in $(git merge-base --all "$oid" "${heads[$2]}"); do
     ! holds "$from" "$b" || continue
     for ((k = 0; k < ${#heads[@]}; k++)); do ! holds "$oid" "${heads[$k]}" || ! holds "${heads[$k]}" "$b" || continue 2; done
-    in="$(ghp api "repos/{owner}/{repo}/commits/$b/pulls" --jq 'any(.[]; .merged_at != null)')" || refuse "cannot ask GitHub which PRs hold ${b:0:8}"
-    [ "$in" = true ] || refuse "PR #$1 and PR #${prs[$2]} share ${b:0:8}, but neither holds the other's last commit: merge the one's branch into the other's first"
+    by="$(ask api "repos/{owner}/{repo}/commits/$b/pulls" --jq '.[]|select(.merged_at != null).merge_commit_sha')" || refuse "cannot ask GitHub which PRs hold ${b:0:8}"
+    both=''
+    for k in $by; do ! holds "$oid" "$k" || ! holds "${heads[$2]}" "$k" || both=1; done
+    [ -n "$both" ] || refuse "PR #$1 and PR #${prs[$2]} share ${b:0:8}, but neither holds the other's last commit: merge the one's branch into the other's first, or scripts/restack.sh both where it is of a PR squashed since, or name the PR both are on before them"
   done
 }
 
@@ -148,7 +152,7 @@ halfway() {
 }
 
 main() {
-  local root here n i mergeable branch oid from email combined now why prs heads=() branches=() tips=() squashes=() on=() dry='' bad=0
+  local root here n i mergeable branch oid from email combined now why state prs heads=() branches=() tips=() squashes=() on=() dry='' bad=0
   [ "${1:-}" != --dry ] || { dry=1; shift; }
   [ $# -gt 0 ] || refuse 'usage: scripts/land.sh [--dry] <n> [<n> ...]'
   for n in "$@"; do [[ "$n" =~ ^[0-9]+$ ]] || refuse "$n is no PR number"; done
@@ -201,7 +205,8 @@ main() {
     settled "$n" "$oid"
     merging="$n"
     why="$(bash "$here/merge-pr.sh" "$n" --head="$oid" 2>&1)" || {
-      [ "$(ghp pr view "$n" --json state --jq .state)" != MERGED ] || went "$n" # it stopped after the merge itself
+      state="$(ask pr view "$n" --json state --jq .state)" || refuse "stopped at PR #$n: $why$(halfway)"$'\n'"land: GitHub does not say whether PR #$n went in: look"
+      [ "$state" != MERGED ] || went "$n" # it stopped after the merge itself
       refuse "stopped at PR #$n: $why$(halfway)"
     }
     echo "$why"
