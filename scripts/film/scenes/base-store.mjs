@@ -33,13 +33,13 @@ function point(to) {
   pointer.style.transform = `translate(${to[0] - 2}px,${to[1] - 2}px)`;
   send($('.bm'), 'pointermove', to, held ? { buttons: 1 } : {});
 }
-/** The dock open on Cairn with `base` (as it starts, else), the pointer at rest, `steps` to do: `[second, 'click', what]` or `[second, 'drag', what, onto, till]`. */
-function tab(steps) {
+/** The dock open on Cairn with `base`, the pointer at rest, `steps` to do: `[second, 'click', what]` or `[second, 'drag', what, onto, till]`. */
+export function tab(steps, base = BASE()) {
   sw.run.over = false;
   sector();
   sw.run.over = true;
   sw.progress.credits = 24500;
-  Object.assign(sw.progress.base, BASE());
+  Object.assign(sw.progress.base, base);
   sw.showRunOver({ sector: 9 }, { still: true });
   $('#btn-continue').click();
   $('.dock-tab[data-tab="cairn"]').click();
@@ -48,7 +48,10 @@ function tab(steps) {
   arrow();
   point([640, 420]);
 }
-function work(seconds, u) {
+/** The pointer away, for a scene after that is not of the dock. */
+export const noPointer = () => pointer?.remove();
+/** What of tab's steps is due at share `u` of a scene of `seconds`. */
+export function work(seconds, u) {
   const now = u * seconds, step = todo[0];
   if (!step) return;
   const [when, kind, what, onto, till] = step;

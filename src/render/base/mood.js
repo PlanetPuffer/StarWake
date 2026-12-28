@@ -6,7 +6,7 @@ import { broken } from './mending.js';
 const { min, max } = Math;
 /** s: the alarm's beams go round for so long as it begins, and as each next wave does; the windows go out from the tower to the wall between these; the first rockets of a fight won come for so long. */
 export const BEAMS = 20, STIR = 8, SHUT = [1.5, 6.5], FIRST_NIGHT = 20;
-const WALL = 640; // units: past the last window from the tower, the port's at level V
+const WALL = 640, LAST = 1250; // units: past the last window from the tower, the port's at level V; and past the outposts', to which it goes on
 /** The share of the windows out while the tower is down or burnt; with one thing broken, and for each more. */
 const DARK = { tower: 0.72, one: 0.2, more: 0.05, most: 0.6 };
 
@@ -28,7 +28,7 @@ export function moodOf(state, fight = null) {
  */
 export function createMood(windows) {
   let state = null, fight = null, over = null, now = CALM, began = 0, until = 0, wave = 0, won = 0;
-  const reach = (t) => WALL * min(1, max(0, (t - SHUT[0]) / (SHUT[1] - SHUT[0]))), think = () => { now = state.fight && !fight ? CALM : moodOf(state, fight); };
+  const reach = (t) => min(LAST, WALL * max(0, (t - SHUT[0]) / (SHUT[1] - SHUT[0]))), think = () => { now = state.fight && !fight ? CALM : moodOf(state, fight); };
   return {
     get now() { return now; },
     /** s since the attack began, and since it was won. */

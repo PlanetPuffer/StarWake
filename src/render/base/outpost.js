@@ -23,7 +23,7 @@ function terrace(c) {
     const out = (k, j) => on(i + j, 1 + [0, 0.03, 0.1, 0.24][k] * (0.7 + 0.6 * hash((i + j) % N, k)), [0, -0.7, -3.6, -13][k]);
     for (let k = 0; k < 3; k++) s.quad(out(k, 0), out(k + 1, 0), out(k + 1, 1), out(k, 1), P.green);
   }
-  for (let i = 0; i < 13; i++) { const [x, , z] = on(hash(i, 5) * N, 1.02 + 0.08 * hash(i, 6)), R = 1.6 + 2.4 * hash(i, 7); s.lathe([x, -3.4, z], [[R * 1.2, 0], [R, R * 0.9], [R * 0.4, R * 1.5], [0.01, R * 1.5]], P.rock, { seg: 5, turn: i, sx: 1.3 }); }
+  for (let i = 0; i < 13; i++) { const [x, , z] = on(hash(i, 5) * N, 1.02 + 0.08 * hash(i, 6)), R = 1.2 + 1.7 * hash(i, 7); s.lathe([x, -2.6, z], [[R * 1.2, 0], [R, R * 0.9], [R * 0.4, R * 1.5], [0.01, R * 1.5]], P.rock, { seg: 5, turn: i, sx: 1.3 }); }
   const laid = [[-37, 20], [-38, 9], [-31, 3], [-12, 2], [-9, 5], [12, 4], [20, 1.5], [44, 2.5], [46, 9], [44, 20]].map(([x, z]) => [x, 0.12, z]); s.fan(laid, P.stone);
 }
 function strip(c, broken) {

@@ -5731,6 +5731,18 @@ export const SCENARIOS = {
       ];
     },
   },
+  cairnmap: {
+    describe: "the four outposts on the hangar's build map (--gpu --fonts --size 1728x1000, and 1280x720): none bought with the west's panel open, two bought, the south one picked with the ships' sign by it, one hit",
+    steps: ({ side }) => {
+      const tap = (selector) => ({ call: `(() => { const b = document.querySelector('${selector}'); if (!b) return 'FAIL: nothing at ${selector.replaceAll("'", '')}'; b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); return 'ok'; })()` }), at = (key) => tap(`.bm-at[data-at="${key}"]`);
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, { call: `(() => { starwake.progress.credits = 12000; Object.assign(starwake.progress.base, { port: { level: 2 }, ships: [{ ship: 'interceptor', level: 1, look: 0 }, { ship: 'gunship', level: 1, look: 1 }] }); return 'ok'; })()` },
+        { click: '.dock-tab[data-tab="cairn"]' }, { wait: 300 }, at('postwest'), { wait: 100 }, { shot: 'west-unbought' }, tap('.bm-panel .bm-do'), { wait: 100 }, { shot: 'west-bought' },
+        at('postsouth'), tap('.bm-panel .bm-do'), { wait: 100 }, { shot: 'south-bought' },
+        { call: `(() => { starwake.progress.base.posts.west.broken = true; return 'ok'; })()` }, at('postnorth'), at('postwest'), { wait: 100 }, { shot: 'west-hit' },
+      ];
+    },
+  },
   'cairn-store': {
     describe: "the hangar's Cairn tab, the store (as docs/mockups/base-store/store.jpg has it): a free spot of the wall, a gun of the store in hand, the ships' line with one open, the store itself, something just bought, a sale asked, a drag under way (timed) and 40 things in store",
     steps: ({ side }) => {

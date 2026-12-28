@@ -44,8 +44,8 @@ const SKIN = /* glsl */ `
       c *= 1.0 - 0.5 * seam * near;
       c *= 0.94 + 0.12 * fbm(m * vec2(0.5, 0.09), w * 0.5); // rain has run down it
     }
-    // Which windows are lit: none where the alarm has gone by, no quarter that is out, all in a feast.
-    float far = length(vWorld.xz), on = (1.0 - (1.0 - smoothstep(uCity.x - 24.0, uCity.x, far)) * smoothstep(uCity.y - 24.0, uCity.y, far)) * step(uCity.z, hh(floor((vWorld.xz + 11.0) / 47.0) + 0.7));
+    // Which windows are lit: none where the alarm has gone by, no quarter of the town that is out (an outpost's are its own), all in a feast.
+    float far = length(vWorld.xz), on = (1.0 - (1.0 - smoothstep(uCity.x - 24.0, uCity.x, far)) * smoothstep(uCity.y - 24.0, uCity.y, far)) * step(uCity.z * step(far, 900.0), hh(floor((vWorld.xz + 11.0) / 47.0) + 0.7));
     if (k == 2.0) {
       vec2 cell = vec2(2.3, 3.0), q = m / cell, id = floor(q), f = fract(q);
       vec2 e = smoothstep(vec2(0.0), vec2(w * 0.6) / cell, vec2(0.33, 0.28) - abs(f - 0.5)); float pane = e.x * e.y;

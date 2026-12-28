@@ -119,7 +119,7 @@ export function errands(state, top) {
   const lift = { name: 'the lift', by: 'lift', ...BRIDGE, brief: 16 }, carry = (o) => ({ ...o, carry: true });
   if ([-190, -135, -80, -20, 40, 110].every((x) => open(domesOf(state), [x, STRIP.z], 10))) out.push({ ...SKIFF, what: 'cutter', size: 1.7, fast: 56, room: 13, high: 120, from: 0, errand: 'patrol from the strip and back to it', pair: { late: 2, gap: 34, by: [-27, 5, 22] }, round: [runway, { ...space(215, 160), leaves: space(48) }], via: [[[175, 400]], [[-740, -160], [-640, 190]]] });
   for (const [i, o] of OUTPOSTS.entries()) if (state.posts?.[o.id] && !state.posts[o.id].broken) {
-    const at = [-64, ...runway.at.slice(1)], strip = { ...runway, at, yaw: -Math.PI / 2, leaves: { ...runway, at } }; // (off again to the west: the other end is your ship's)
+    const at = [-38, ...runway.at.slice(1)], strip = { ...runway, at, yaw: -Math.PI / 2, leaves: { ...runway, at } }; // (off again to the west: the other end is your ship's)
     out.push({ ...PLANE, from: 210 + i * 230, high: PLANE.high + 12 * i, errand: `people between the ${o.id} outpost and the strip`, load: 'people', round: [{ ...postStrip(o), carry: true, wait: 9 }, { ...strip, ...by(strip.at, [strip.at[0], STRIP.z - 60]), brief: 14 }], ...(VIA[o.id] && { via: VIA[o.id] }) });
   }
   for (const [e, deg, back] of [[1, 70, 58], [-1, 142, 128]]) out.push({ ...FREIGHTER, from: e > 0 ? 40 : 520, errand: 'freight from space to the lift', load: 'freight', side: e, round: [{ ...lift, ...berthBy(e) }, { ...carry(space(back)), leaves: space(deg) }] });

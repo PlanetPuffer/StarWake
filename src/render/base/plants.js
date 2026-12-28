@@ -120,6 +120,7 @@ export function createPlants(terrain) {
       if (now === posts) return;
       posts = now;
       for (const t of top) t.felled = onHill(t) && inWay(theirs, t.x, t.z, t.size * 0.6);
+      full.userData.only((t) => !t.felled); // (till `update` shares them out by how near they are)
       seen = null;
     },
     update(eye, quality) {

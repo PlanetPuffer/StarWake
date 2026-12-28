@@ -96,7 +96,7 @@ function portStand({ level, broken }) {
 }
 
 /** What of an outpost is solid, as BODIES, by its strip's way (render/base/outpost.js): the ground it is on with its strip, its houses, the one by itself, its lookout, its freight and its plane; burnt, what is left of those. */
-const POST = [[62, 42, 0.4, 0, 1], [18, 15, 11, -26, -9], [6, 5, 7, 5, -7], [4.6, 4.6, 11, 27, -20], [8, 6, 5, 5, 9], [7, 6, 3.4, 33, 11]], POST_BURNT = [POST[0], [16, 13, 5, -26, -9], [6, 5, 4, 5, -7], [4.6, 4.6, 5, 27, -20]];
+const POST = [[62, 42, 0.4, 0, 1], [18, 15, 11, -26, -9], [6, 5, 7, 5, -7], [4.6, 4.6, 14, 27, -20], [8, 6, 5, 5, 9], [7, 6, 3.4, 33, 11]], POST_BURNT = [POST[0], [16, 13, 5, -26, -9], [6, 5, 4, 5, -7], [4.6, 4.6, 5, 27, -20]];
 /** Outpost `o` of `base`'s, as it stands or `broken`: on its hill, at a height of its own (`y`). Nothing hurts it but the shells of those who go for it (baseposts.js). */
 function postStand(o, { level, broken }) {
   const [x, z] = onPost(o, 0, 0), stand = { x, z, yaw: o.yaw };
