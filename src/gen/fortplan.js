@@ -16,7 +16,7 @@ const gun = (name, at, rest, size, arc = 1.7) => ({ name, at, mouths: [[-2.7 * s
  *   it turns, `dip` and `lift` how far down and up (radians), `size` round as a target, over the hull it stands on. `flak`, its four long barrels abreast, the same; it turns right round.
  * - `tips`: how far a fan's disc tips to steer, at the most (radians). `racks`: the two boxes of rockets, `tubes` where each leaves, straight up. `hatches`: where its two missiles leave its back.
  * - `jaws`: the bow that opens; a fighter comes out at `at` along `way`. `beam`: the lens the beam goes straight down from.
- * - `core`: under its keel, in plates that fall open. `solids`: what ships and shots stop on. `pieces`: what it breaks into as it dies.
+ * - `core`: under its keel, in plates that fall open, `size` round as a target, the frame it hangs in with it. `solids`: what ships and shots stop on. `pieces`: what it breaks into as it dies.
  */
 export const FORT = deepFreeze({
   name: 'Sky fortress', long: 293, wide: 270, top: 108, keel: 89, radius: 170, falls: 2, tips: 0.32,
@@ -36,7 +36,7 @@ export const FORT = deepFreeze({
   hatches: [1, -1].map((s, i) => ({ name: `hatch-${i + 1}`, at: [s * 11, 45, 12] })),
   jaws: { at: [0, -6, -150], way: [0, -0.2, -1] },
   beam: { at: [0, -89, 6] },
-  core: { at: [0, -70, 6], radius: 13 },
+  core: { at: [0, -70, 6], radius: 13, size: 22 },
   solids: [
     { type: 'cylinder', center: [0, -4, 0], radius: 34, half: 98 },
     { type: 'box', center: [0, -44, 0], half: [26, 23, 60] },

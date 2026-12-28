@@ -1,6 +1,6 @@
 // The sky fortress fought by scripted hands in its own sky, for its tests and tools/fortfight.mjs (not a test file): the pilot comes in at
 // the nearest fan that stands, breaks off, comes round; two gone, it drops under it and comes up at the core. A fighter of its
-// that is nearer than that is shot at first. They are walkerkit.js's own fighters: hands, kit, share of the warnings they notice, how late they answer. The
+// before their nose, near the fortress, is shot at in passing. They are walkerkit.js's own fighters: hands, kit, share of the warnings they notice, how late they answer. The
 // other fliers and the ground's own guns are cleared away. Read the comparisons, not the seconds.
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
@@ -107,7 +107,7 @@ export function fightFort({ who = 'average', sky = 0, sector = 8, turn: go = 0, 
     side.crossVectors(nose, UP).normalize();
     if (name === 'flak') { // off the way they were turning, and up or down
       flee.copy(nose).addScaledVector(side, w.attacks.read.turn.dot(side) > 0 ? -1 : 1).addScaledVector(UP, rng.chance(0.5) ? 0.4 : -0.4).normalize();
-      return ATTACKS.flak.warn + ATTACKS.flak.flies - late;
+      return ATTACKS.flak.warn + 0.5 - late;
     }
     if (name === 'beam') { // straight on, out of its line
       const { beam } = w.attacks;
@@ -129,7 +129,7 @@ export function fightFort({ who = 'average', sky = 0, sector = 8, turn: go = 0, 
   for (let i = 0; i < seconds / DT; i++) {
     const parts = w.bare ? [w.core] : [...w.fans, ...(plan === 'guns' ? w.guns : [])].filter((e) => e.alive).sort((a, b) => dist(a) - dist(b));
     const hunter = w.attacks.ships.filter((e) => e.alive).sort((a, b) => dist(a) - dist(b))[0];
-    if (hunter && dist(hunter) < CHASES && dist(hunter) < dist(parts[0])) foe = hunter;
+    if (hunter && dist(hunter) < CHASES && f.position.distanceTo(mid) < 520 && forwardOf(f.quaternion, nose).angleTo(rel.copy(hunter.flight.position).sub(f.position)) < 40 * DEG) foe = hunter;
     else if (!foe.alive || !w.has(foe) || (foe === w.core) !== w.bare) foe = parts[0];
     const part = w.has(foe), d = dist(foe);
     if (part && d < ABOUT && !away) {
@@ -139,6 +139,7 @@ export function fightFort({ who = 'average', sky = 0, sector = 8, turn: go = 0, 
     } else if (d > PAST) away = false;
     if (away) want.copy(out);
     else {
+      if (f.position.y > mid.y - 60) under = false;
       if (foe === w.core && !under) { // round to a place under it and to one side first
         rel.copy(f.position).sub(mid).setY(0).normalize();
         at.copy(mid).addScaledVector(rel, 330).setY(Math.max(mid.y - 230, sim.terrain.surfaceAt(mid.x + rel.x * 330, mid.z + rel.z * 330) + 60));

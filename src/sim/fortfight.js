@@ -33,7 +33,7 @@ export function createFortFight(world, loop, side, navy) {
   let away = 0, paid = 0, told = false, gone = 0;
   Object.assign(fort, {
     side, plan: FORT, beat: loop, gone: 0, attacks: null,
-    fans: FORT.fans.map((f) => world.part('fortfan', f.size)), guns: guns.map((g) => world.part('fortgun', g.size)), core: world.part('fortcore', FORT.core.radius),
+    fans: FORT.fans.map((f) => world.part('fortfan', f.size)), guns: guns.map((g) => world.part('fortgun', g.size)), core: world.part('fortcore', FORT.core.size),
     hits: walkerHits(sim.curve ?? 1), // what its attacks' damage goes by
     step, has, takes, down,
   });

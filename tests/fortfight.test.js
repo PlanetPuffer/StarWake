@@ -57,7 +57,7 @@ test('its core is sealed till two fans are gone; then it sinks 90, launches no m
   const { fighters } = fort, later = stay(sim, 20, hangBeside(sim, 400, 1, 0));
   assert.equal(told(later, 'launched').length, 0);
   assert.equal(fort.fighters, fighters);
-  for (const way of [[0, -1, 0], [1, 0, 0], [0, 0, 1]]) {
+  for (const way of [[0, -1, 0], [1, 0, 0], [0, -0.4, -1]]) {
     const had = fort.core.dmg.hull;
     strike(sim, fort.core, 50, 'player', way);
     stay(sim, 0.4, hangBeside(sim, ...FAR));
@@ -96,7 +96,7 @@ function firsts(sim, seconds, place) {
 test('each attack is for its own place, and shows itself for its whole warning first', () => {
   const { table } = openSky().fort.attacks;
   for (const [name, place, others] of [
-    ['guns', [330, 1.2, 40], ['beam', 'rockets', 'missiles']], ['flak', [900, 2, 100], ['guns', 'beam', 'rockets']],
+    ['guns', [330, 1.2, 40], ['beam', 'rockets', 'missiles']], ['flak', [580, 2, 60], ['guns', 'beam', 'rockets', 'missiles']],
     ['rockets', [350, 0.8, 260], ['beam']], ['missiles', [120, 0.8, 330], ['beam']], ['beam', [120, 2, -200], ['rockets', 'missiles']],
   ]) {
     const sim = openSky(), when = firsts(sim, 14, hangBeside(sim, ...place)), fired = name === 'beam' ? when.beamed : when[`${name} fired`];

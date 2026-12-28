@@ -15,14 +15,14 @@ export const QUICKER = 0.3;
 /**
  * Its attacks by name. Seconds of `rest` and of `warn`, damage before its scale (walkerfight.js walkerHits), and how far off each is begun (`to`):
  * - `guns`: the nearest three of its turrets that bear, in bursts of `shots`, one `every` so long.
- * - `flak`: four shells, burst `blast` wide round where its mark will be in the turn it is in, `apart` from there, `flies` seconds after each leaves; a ring stands there from the first of its warning.
+ * - `flak`: four shells, burst `blast` wide round where its mark will be in the turn it is in, `apart` from there, each on its way `flies` seconds for `per` of the way, `least` at the least; a ring stands there from the first of its warning.
  * - `rockets`: one from each of its tubes, straight, `spread` degrees off at the most, at whoever is `high` (radians) or more over it.
- * - `missiles`: a pair at whoever is higher over its back than out to its side, `more` pairs for one past `beyond`, there within `within` seconds and never wider in their turn than `tight`; its flak gone, at anybody past its guns.
+ * - `missiles`: a pair at whoever is higher over its back than out to its side, and at anybody past `beyond`, `more` pairs for them, there within `within` seconds and never wider in their turn than `tight`; its flak gone, at anybody past its guns.
  * - `beam`: down from its keel at whoever is under it, within `wide` of its middle: a line follows them for `warn` less `stands`, stands so long, then the beam burns there for `lasts`, `half` as wide, coming round after them `creeps` radians a second at most.
  */
 export const ATTACKS = {
   guns: { to: 520, rest: 3, warn: 0.5, shots: 6, every: 0.12, speed: 260, spread: 1, damage: 6 },
-  flak: { to: 1500, rest: 3.2, warn: 0.9, every: 0.12, shots: 4, flies: 0.9, apart: 16, blast: 26, size: 1.7, damage: 13 },
+  flak: { to: 1500, rest: 3.2, warn: 0.9, every: 0.12, shots: 4, flies: 0.9, per: 1500, least: 0.35, apart: 16, blast: 26, size: 1.7, damage: 13 },
   rockets: { to: 700, rest: 4.5, warn: 1.1, every: 0.07, high: 0.35, speed: 210, spread: 1.6, size: 1.6, damage: 11, kind: 'rocket' },
   missiles: { to: 1500, rest: 7, warn: 1.2, damage: 10, within: 4.5, beyond: 600, more: 1, tight: 80 },
   beam: { to: 620, rest: 4.2, warn: 1.6, stands: 0.4, lasts: 1.2, wide: 260, half: 8, creeps: 0.16, damage: 34 },
@@ -42,7 +42,7 @@ export function createAttacks(w, io) {
   const { sim } = io, { core, body } = w, mid = body.flight.position;
   const MAY = {}, turns = createTurns(core, sim, ATTACKS, MAY, io.tell), { rests, lit, begins, meant, done } = turns;
   const read = { turn: new Vector3(), seen: null }, eye = { ai: {}, flight: { position: mid } };
-  const burst = { guns: [], left: 0, next: 0, who: null }, shells = { left: 0, next: 0, mark: new Vector3() }, rack = { left: 0, next: 0, who: null };
+  const burst = { guns: [], left: 0, next: 0, who: null }, shells = { left: 0, next: 0, flies: 0, mark: new Vector3() }, rack = { left: 0, next: 0, who: null };
   const deck = { wait: LAUNCH.first, open: 0, left: 0, turn: 0, ships: [] };
   const tubes = FORT.racks.flatMap((r) => r.tubes), beam = { from: new Vector3(), to: new Vector3(), way: new Vector3(), burns: 0, met: [], stands: false };
   const attacks = {
@@ -67,7 +67,7 @@ export function createAttacks(w, io) {
     guns: (f) => off(f) <= ATTACKS.guns.to && FORT.turrets.some((_, i) => bears(i, f.position)),
     flak: (f) => off(f) <= ATTACKS.flak.to && w.flak.alive,
     rockets: (f) => off(f) <= ATTACKS.rockets.to && steep(f) >= ATTACKS.rockets.high,
-    missiles: (f) => off(f) <= ATTACKS.missiles.to && (steep(f) > Math.PI / 4 || !w.flak.alive && off(f) > ATTACKS.guns.to),
+    missiles: (f) => off(f) <= ATTACKS.missiles.to && (steep(f) > Math.PI / 4 || off(f) > (w.flak.alive ? ATTACKS.missiles.beyond : ATTACKS.guns.to)),
     beam: (f) => mid.y - f.position.y > LOW && mid.y - f.position.y < ATTACKS.beam.to && flat(f) <= ATTACKS.beam.wide,
   });
   /** Where `who` will be in `t` seconds as they fly now, into `out`: you round the turn you are in. */
@@ -115,9 +115,9 @@ export function createAttacks(w, io) {
       if (w.flak.alive) w.lay(FORT.flak, w.flak, at && at.flight.position, dt);
       const who = begins('flak', dt);
       if (!who) return;
-      soon(who, F.warn + F.flies, shells.mark);
-      Object.assign(shells, { left: F.shots, next: F.warn });
-      io.ring(shells.mark, F.blast + F.apart, F.warn + F.flies);
+      Object.assign(shells, { left: F.shots, next: F.warn, flies: Math.max(F.least, (F.flies * off(who.flight)) / F.per) });
+      soon(who, F.warn + shells.flies, shells.mark);
+      io.ring(shells.mark, F.blast + F.apart, F.warn + shells.flies);
       return;
     }
     meant('flak');
@@ -132,10 +132,10 @@ export function createAttacks(w, io) {
       _to.copy(shells.mark);
       _to.x += Math.cos(a) * F.apart; _to.z += Math.sin(a) * F.apart; _to.y += (round % 2 ? 0.5 : -0.5) * F.apart;
       const far = _from.distanceTo(_to);
-      io.shell(_from.clone(), _to.sub(_from).divideScalar(far), { ...F, speed: far / F.flies }, F.flies, true);
+      io.shell(_from.clone(), _to.sub(_from).divideScalar(far), { ...F, speed: far / shells.flies }, shells.flies, true);
       io.tell('fired', _from, null, { gun: 'flak', way: _way.clone() });
     }
-    if (lit.flak >= till) done('flak', F.flies);
+    if (lit.flak >= till) done('flak', shells.flies);
   }
 
   function rockets(dt) {
