@@ -120,7 +120,7 @@ test('what burns or presses goes past them to your hull', () => {
   assert.deepEqual(off(events), []);
 });
 
-for (const [biome, seed, under] of [['lava', 3, 1], ['gas', 1, DEEP.crush]]) {
+for (const [biome, seed, under] of [['lava', 15, 1], ['gas', 1, DEEP.crush]]) {
   test(`${biome}: its ground or its depths wear your hull, not your plates`, () => {
     const sim = groundSim({ side: 'hegemony', seed }), { player } = sim, { position: p, velocity } = player.flight;
     assert.equal(sim.terrain.plan.biome, biome);

@@ -24,27 +24,29 @@ function grounds() {
   return h.digest('hex');
 }
 
-/** The planets of 1200 planet sectors number `sector`: how many are of each kind to land on, and a digest of all of them, less the kind of those turned to gas giants. */
+/** The planets of 1200 planet sectors number `sector`: how many are of each kind to land on, and a digest of all of them, less the kind of those turned to gas giants or forests. */
 function planets(sector, alien = false) {
   const h = createHash('sha1'), kinds = {};
   for (let s = 1; s <= 1200; s++) {
     const { planets: all, descent, ...rest } = planSector(s * 104729, null, { descent: true, sector, alien });
     const { type, colors, ground, ...place } = all[descent];
     kinds[type] = (kinds[type] ?? 0) + 1;
-    if (type !== GAS) Object.assign(place, { type, colors, ground });
+    if (type !== GAS && type !== 'forest') Object.assign(place, { type, colors, ground });
     h.update(JSON.stringify([all.map((p, i) => (i === descent ? Object.entries(place).sort(([a], [b]) => (a < b ? -1 : 1)) : p)), descent, rest.star, rest.asteroids.length]));
   }
   return { kinds, digest: h.digest('hex') };
 }
 
-test('from sector 5 one in eight of the wild planets is a gas giant, never a city or an alien world, and nothing else of any sector moves', () => {
+test('one in eight of the wild planets is a gas giant from sector 5, and one in eight of the rest a forest from sector 3, never a city or an alien world, and nothing else of any sector moves', () => {
   assert.ok(!BIOMES.includes(GAS) && !WILDS.includes(GAS), 'a gas giant is no ground to build on');
   assert.equal(grounds(), 'ac60d130c7415dbb994f57fcd26c43d0eaa21707');
-  for (const [sector, digest] of [[4, '6ddf7dd3fba71160e4237af4e7a4a0af92f6d67a'], [9, 'bd0e5eee17fdece932a1e1c93d392a82c10addd1']]) {
-    const now = planets(sector), wild = WILDS.reduce((n, k) => n + now.kinds[k], 0), gas = now.kinds[GAS] ?? 0;
-    assert.equal(now.digest, digest, `the planets of sector ${sector} that are no gas giants moved`);
+  for (const [sector, digest] of [[2, '6ddf7dd3fba71160e4237af4e7a4a0af92f6d67a'], [3, 'fe2c46e8f1d2e0dd3de5d20dc45b8bac45cff17e'], [4, 'fe2c46e8f1d2e0dd3de5d20dc45b8bac45cff17e'], [9, '1fb313cafd1f73fa00d1d789d4ebdd17235ee3ba']]) {
+    const now = planets(sector), wild = WILDS.reduce((n, k) => n + now.kinds[k], 0), gas = now.kinds[GAS] ?? 0, forest = now.kinds.forest ?? 0;
+    assert.equal(now.digest, digest, `the planets of sector ${sector} that are neither moved`);
     if (sector < 5) assert.equal(gas, 0);
-    else assert.ok(Math.abs(gas / (wild + gas) - 1 / 8) < 0.03, `${gas} of ${wild + gas}`);
+    else assert.ok(Math.abs(gas / (wild + forest + gas) - 1 / 8) < 0.03, `${gas} of ${wild + forest + gas}`);
+    if (sector < 3) assert.equal(forest, 0);
+    else assert.ok(Math.abs(forest / (wild + forest) - 1 / 8) < 0.03, `${forest} forests of ${wild + forest}`);
   }
   assert.deepEqual(Object.keys(planets(9, true).kinds), ['alien'], 'the Bloom\'s own ground is never one');
 });

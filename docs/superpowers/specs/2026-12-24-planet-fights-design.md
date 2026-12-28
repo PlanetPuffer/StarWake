@@ -1055,9 +1055,9 @@ How it goes (`tests/tools/fortfight.mjs`, as the table of step 12: share won, th
 - **Cost:** on High over a city 7.8 ms a frame with eight ships of its kinds before your nose, as measured before the limit was 6 and 7, 7.8 with none; on Low 2.6 and 2.6. With six (`fortships`), on a busy computer, 9.1 and 8.5.
 - **Its film:** `npm run film -- fortlaunch <out> --mb 12`, 31 s.
 
-## Built: step 15, the forest's look (no place in a run yet)
+## Built: step 15, the forest's look
 
-A debug planet: L goes round to it after the alien world. No run has one, and a test holds every other planet to that. `src/sim/world.js` is untouched.
+Built first as a debug planet: L goes round to it after the alien world. `src/sim/world.js` is untouched.
 `npm run film -- forest`, `npm run shot -- forest`. The owner had said of new planets: "Make it feel somewhat livelier? Right now they all feel like dead rocks."
 
 - **The ground** (`src/gen/terrain.js`): peaks to about 170 over the floors, half a rocky world's, of grey rock cut by gullies and standing in ledges 34 apart, green and wooded
@@ -1071,7 +1071,7 @@ A debug planet: L goes round to it after the alien world. No run has one, and a 
 - **The landmark** is the elder, a tree many times the height of the rest, with a lookout round it, solid as it is drawn. **Rocky's wreck is the other: they share it.**
 - **From orbit:** broad dark woods, open country, bare heights, lakes, rivers, a few clouds.
 
-**Not there yet:** no hazard, no walker, no place in a run. Mist hides nothing from anyone: it is the look of the hazard section 3 speaks of, not the hazard.
+**Its place in a run came after:** see "the forest's place in a run". Mist hides nothing from anyone: it is the look of the hazard section 3 speaks of, not the hazard.
 
 **Frame cost**, M2 Pro, 1728 by 1000 at double density, `gpuframe`, best of 7, beside a rocky world from the same heights:
 
@@ -1088,3 +1088,35 @@ valley floors ask for no hills; one map of the drawn ground (`drawnGround`) serv
 
 **Rulings:** the wood stays as thick as it is for its few tenths of a millisecond; a target's open way is looked along twice as finely here, for a ledge's crest is narrow; the ledges make a height differ from the drawn ground by up to some 20 at an edge (a rocky world's by up to 100), so a tree
 stands on the ground as drawn; loose stones and tufts do not, and one may hang a little over a ledge's edge, as on every planet.
+
+## Built: step 15, the forest's place in a run
+
+From sector 3 one planet in eight of the wild kinds is a forest: from sector 5, of those the gas giant's draw has left. The draw is the last of all, from a fork of its own
+(`src/gen/scene.js`), and `tests/gasgiant.test.js` holds every other planet of 1,200 sectors to what it was, by digests made with the code before it (those the draw turns left out). The ball in space, the way down, the map's symbol
+("Forest world"), the card (PLANET · FOREST), the log and the comms ("Forest surface") had their words from the look. `npm run film -- forest-run`, `npm run shot -- forest-card`.
+
+- **What came to it:** the three great walkers (a beat for each on 60 planets of 60 tried, where rocky has one on 40 to 52), convoys, wardens, grazers, sites, the battle of two armies.
+- **What stays off it:** the airfield, for now (the coordinating session's ruling; its strip takes rocky, desert and ice); the diving warship, which wants a sea; the sky fortress, which hangs over cities, lava
+  and gas giants. The canyon run is no layout of its, as its hills have no canyons.
+- **Its hazard is rocky's rockfall**, not the low mist of section 3: the nearest there is. Its cliffs are fewer, so boulders fall about a third as often. The mist is only looked at. A mist that hides would be a rule of its own, and a gentler planet.
+- **Nothing drives through a tree.** Convoys and rigs did not. In a battle of two armies vehicles did, on 5 planets of 40: the strip's wide side was never kept clear, on any planet. `fieldClearings` now covers it, and a hull's room more. No run has such a battle yet.
+- **Under the trees:** from 300 off and 30 up a crown stands in the way of 22 lines in 100 to a target or gun, 8 at 60 up, 3 at 100 (a hill in 23, 16 and 10). Shots go through crowns, and the marks show through them.
+- **No night:** no planet of a run has one; suns only stand higher or lower.
+
+**Difficulty**, scripted hands (`surfacefight`), sectors 8 and 12 together, 48 flights each. Damage is the median; hulls and crashes are a flight's mean.
+
+| | Rocky | Forest | Ice | Desert |
+|---|---|---|---|---|
+| Weak: time / damage | 184 s / 397 | 179 / 596 | 175 / 724 | 186 / 639 |
+| Weak: hulls emptied / crashes | 1.00 / 0.52 | 2.48 (one flight in particular; ±1.33) / 0.04 | 1.50 / 0.02 | 1.21 / 0.21 |
+| Average: time / damage | 143 s / 286 | 128 / 453 | 130 / 528 | 123 / 394 |
+| Average: hulls emptied / crashes | 0.23 / 0.58 | 0.58 / 0.04 | 0.83 / 0.00 | 0.48 / 0.21 |
+
+So it is as hard as ice and desert, and **not level with rocky**: about half as much damage again, though a pilot flies into its hills a tenth as often. It has the same guns: from 40 and 90 up a gun has a clear line to 82 places in 100 round it,
+against 60 on rocky, 73 on desert and 92 on ice. Its hills are half as high, by design. No number was moved to hide that: fewer guns here, or higher hills, would be the way if it should be as gentle as rocky.
+
+**The great walkers** (`walkerfight`, average hands, share won, forest beside desert): the siege gun 90 and 89 in 100 at sectors 5 and 12, against 79 and 73 on desert and 91 and 91 on ice (360 fights each);
+the Keep 79 and 77 at sectors 5 and 8 against 78 and 83; the gantry 83 and 73 against 82 and 80 (120 each). The limits are 60 to 90, flown on desert and ice together (the gantry's on desert and rocky); on the forest alone the siege gun stands at the top one, as on ice.
+
+**Frame**, M2 Pro, 1728 by 1000 at double density, `gpuframe`, best of 5, High then Low, rocky / forest: a site's fight 6.8 / 6.5, then 1.8 / 1.8; 40 up 5.7 / 5.9, then 1.3 / 1.5; 220 up 6.2 / 6.3, then 1.5 / 1.6. The limit is 12.
+Loading is the look's: nothing here adds to it.

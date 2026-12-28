@@ -25,7 +25,7 @@ function dry(sim) {
 }
 
 test('a surface sim has terrain instead of rocks and bodies, and the player starts high over the centre', () => {
-  for (const biome of ['rocky', 'ice', 'desert', 'lava', 'ocean']) {
+  for (const biome of ['rocky', 'forest', 'ice', 'desert', 'lava', 'ocean']) {
     const sim = surface(biome);
     assert.ok(sim.terrain);
     assert.equal(sim.asteroids.length, 0);
