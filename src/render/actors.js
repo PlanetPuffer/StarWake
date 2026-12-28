@@ -818,8 +818,12 @@ export function* buildActors(sim, root, shade = null) {
         }
         const dying = entry?.ship, host = dying?.mount?.host;
         if (entry?.whole && host && !host.alive) break; // it goes with its ship, whose own blasts these are
+        if (dying?.role === 'greatgate') { // it breaks open and stands: no fireball to hide that
+          gate.end(dying);
+          ordnance.shockwave(ev.pos, ev.size * 0.6 * SHOCK_REACH);
+          break;
+        }
         if (host?.role === 'greatgate') gate.lost(dying);
-        else if (dying?.role === 'greatgate') gate.end(dying);
         else if (entry?.whole) warships.lost(entry.ship);
         else if (entry) { // cut from its mesh before its despawn takes it away
           if (entry.ship.lander) landerLook.spill(entry, (drawn) => wreckage.spill(entry.ship, drawn, LOAD_PUFF));
@@ -1188,7 +1192,7 @@ export function* buildActors(sim, root, shade = null) {
       turrets.lod(camera, heightPx);
       landerShields?.sync(ships, sim.time, camera.position);
       droneSwarm.draw(camera, heightPx);
-      gate.draw(sim.time, late, camera, heightPx);
+      gate.draw(sim.time, late, camera, heightPx, sim.gateWreck);
       const p = sim.player, you = ships.get(p.id);
       carbine.update(dt, you && p.alive && p.primary.id === 'beamcarbine' ? p.primary : null, you?.mesh, p.radius);
       effects.update(dt, heightPx, camera);

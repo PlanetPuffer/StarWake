@@ -13,7 +13,7 @@ import { turnToward } from './devilfishflight.js';
 export const FLIGHT = Object.freeze([
   { pace: 130, turn: 0.36, spin: 0.28, tilts: 0.36, pass: 480, past: 700, edge: 0 },                       // straight on, slowly
   { pace: 150, turn: 0.42, spin: 0.42, tilts: 0.4, pass: 440, past: 700, edge: 3 },                     // over you, and about
-  { pace: 170, turn: 0.45, spin: 0.55, tilts: 0.5, pass: 760, past: 1100, edge: 2 },                     // on its edge as often as on its face
+  { pace: 300, turn: 0.9, spin: 0.55, tilts: 0.5, pass: 640, past: 900, edge: 2 },                      // by you between its attacks, on its edge as often as on its face
   { pace: 70, turn: 0.4, spin: 0.16, tilts: 0.35, pass: 700, past: 700, edge: 2, lunge: [9, 2.2, 260] }, // it drifts, and lunges
   { pace: 250, turn: 1.15, spin: 0.9, tilts: 1.7, pass: 210, past: 620, edge: 0, lunge: [5, 1, 420] },    // small and quick
 ].map(Object.freeze));

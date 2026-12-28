@@ -27,7 +27,7 @@ export const DEBUG_ROWS = Object.freeze([
   { tab: true, label: 'Tab+T', keys: { KeyT: ['boss', 'stormfort'] }, text: 'Bring in a Storm Fort (no gate when it dies)' },
   { tab: true, label: 'Tab+Q', keys: { KeyQ: ['boss', 'organ'] }, text: 'Bring in an Organ, the fort of horns: its sound, its guns, its satellites and the guards in its keel (no gate when it dies)' },
   { tab: true, label: 'Tab+S', keys: { KeyS: ['boss', 'ghost'] }, text: 'Bring in a Ghost, the ship that dogfights you and hides (no gate when it dies)' },
-  { tab: true, label: 'Tab+Right', keys: { ArrowRight: ['gate'] }, text: 'Bring in the Gate, the last boss; again for its next stage (its attacks are built for the first two; no gate when it dies)' },
+  { tab: true, label: 'Tab+Right', keys: { ArrowRight: ['gate'] }, text: 'Bring in the Gate, the last boss; again for its next stage (no gate when it dies)' },
   { tab: true, label: 'Tab+PgDn', keys: { PageDown: ['duel'] }, text: 'Rebuild this sector as the last duel: the Starwake against you alone in open dark, with your guns, its boost, its answers, its dash, its light, its last pass and its ending; again for a plain sector' },
   { tab: true, label: 'Tab+H', keys: { KeyH: ['capital'] }, text: "Warp in your side's capital ship ahead (the Compact's Meridian carrier, the Hegemony's Bastion; unaligned, a Meridian), broadside, crawling across your view: fly into one of its bays at anything short of boost to land (a Bastion opens its door for you)" },
   { tab: true, label: 'Tab+Z', keys: { KeyZ: ['raid'] }, text: "Rebuild this sector as a capital raid in your rival's space: its capital (a Compact pilot meets the Bastion, the others the Meridian) and its fighters, no waves and no boss; again for a plain sector" },

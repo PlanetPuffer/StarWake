@@ -772,6 +772,7 @@ test('your hit that kills a boss, whichever it is, is drawn though the boss is g
     const sim = arena({}, {}, 3), actors = createActors(sim, new THREE.Group()), boss = sim.spawnBoss(new THREE.Vector3(0, 0, -500), role);
     boss.arrival = 0;
     sim.invincible = true;
+    if (role === 'greatgate') boss.ai.whole = 'done'; // (at its last quarter it takes no more till it has been whole again: its killing blow comes after)
     let late = 0;
     const bodies = boss.split?.bodies ?? [boss]; // a boss in several bodies is hit on them, the last one's death its own
     const frames = (n) => {

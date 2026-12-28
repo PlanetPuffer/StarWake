@@ -6,6 +6,8 @@ import { Vector3 } from 'three';
 import { HORNS, POINTS, UNIT } from '../src/gen/warships/gate/rig.js';
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
 import { begin } from '../src/sim/gateattacks.js';
+import { BOSS_PHASES, shipGap } from '../src/sim/boss.js';
+import { changeOf } from '../src/sim/gatebody.js';
 import { BURNS, CUT, FIRE, SHEETS, cutArm } from '../src/sim/gateshapes.js';
 import { warned } from '../src/sim/bossquarry.js';
 import { messageFor } from '../src/ui/messages.js';
@@ -65,7 +67,7 @@ test('the second of its cuts goes at a squadmate beside you, whose sign is told 
       const { boss, player } = sim;
       if (!boss?.alive) return;
       if (k++ === 0) sim.wearGate(3, true);
-      boss.dmg.hull = Math.max(boss.dmg.hull, 0.5 * boss.dmg.hullMax);
+      boss.dmg.hull = Math.max(boss.dmg.hull, (BOSS_PHASES.greatgate[3].at + 0.02) * boss.dmg.hullMax);
       boss.ai.next = 'cuts';
       for (const e of events) if (e.type === 'greatgate' && e.what === 'sign') told.push(Boolean(e.mate));
       for (const f of boss.ai.fire) if (f.kind === 'cut' && !order.has(f)) order.set(f, { told: f.who === player || warned(boss, f.who, sim.time), n: boss.ai.act.many, mate: f.who !== player, near: f.who.flight.position.distanceTo(player.flight.position) });
@@ -154,6 +156,39 @@ test('at the very edge of the sector it still rolls over you and is done: nobody
   }
 });
 
+test('nobody is shoved along before it: whoever it rolls over, or draws off by, goes through it', () => {
+  for (const [what, mode] of [['cartwheel', 'do'], ['cuts', 'set']]) for (let round = 0; round < 6; round += 1) {
+    const { sim, boss } = met(what), act = begin(boss, what, sim.player), at = new Vector3(), way = new Vector3();
+    let held = 0, longest = 0, put = false;
+    for (let t = 0; t < 14 && boss.ai.act === act && !(mode === 'set' && act.mode !== 'set'); t += DT) {
+      if (act.mode === mode && !put) { // right before an arc of its ring, on the way it goes
+        put = true;
+        at.set(480 * Math.cos(round), 480 * Math.sin(round), 0).applyQuaternion(boss.flight.quaternion).add(boss.flight.position);
+        way.copy(mode === 'do' ? act.way : at.clone().sub(boss.flight.position).normalize());
+        sim.player.flight.position.copy(at).addScaledVector(way, 150);
+      }
+      sim.step(DT, controls(sim, { throttle: 0 }));
+      held = put && shipGap(boss, sim.player.flight.position) < 25 ? held + DT : 0;
+      longest = Math.max(longest, held);
+    }
+    assert.ok(put && longest < 1.2, `${what}, ${round}: touched for ${longest.toFixed(1)} s`);
+  }
+});
+
+test('too far off for its next attack it comes straight in, and stops where it is to begin it', () => {
+  for (const [what, stage] of [['slot', 2], ['cuts', 3], ['millstones', 4]]) {
+    const row = ATTACKS[what], { sim, boss } = gate({ stage, at: new Vector3(300, 200, -row.far - 700) }), act = begin(boss, what, sim.player), off = () => boss.flight.position.distanceTo(sim.player.flight.position);
+    let t = 0;
+    for (let was = off(); t < 9 && act.mode === 'set'; t += DT) {
+      sim.step(DT, controls(sim, { throttle: 0 }));
+      if (t > 0.5 && was > row.far) assert.ok(off() < was, `${what}: nearer all the while`);
+      was = off();
+    }
+    assert.equal(act.mode, 'tell', what);
+    assert.ok(t < 2.5 && off() > row.near - 30 && off() < row.far + 30, `${what}: ${off().toFixed(0)} off after ${t.toFixed(1)} s`);
+  }
+});
+
 test('with next to nothing left to attack with it still attacks: with what it can, and its wall, which needs nothing', () => {
   const HORNLESS = [['gatehorn', 1], ['gatehorn', 3], ['gatehorn', 5], ['gatebow', 0]];
   for (const [gone, comes] of [[HORNLESS, ['cartwheel', 'wall']], [[...HORNLESS, ['gatebow', 2], ['gatebow', 4]], ['wall']]]) {
@@ -190,7 +225,7 @@ test('it changes in the middle of the cuts: its horns and ships swing on from wh
   assert.ok(body.unfold < 0.4 && body.lash.some((l) => l.held > 0.5));
   sim.wearGate(4);
   let was = body.unfold;
-  for (let t = 0; t < 4; t += DT) {
+  for (let t = 0; t < changeOf(3) - 0.2; t += DT) {
     sim.step(DT, controls(sim));
     assert.ok(body.unfold < was + 1e-6 && was - body.unfold < 0.05, `from ${was.toFixed(2)} to ${body.unfold.toFixed(2)} in a step`);
     was = body.unfold;

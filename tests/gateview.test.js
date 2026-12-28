@@ -80,19 +80,21 @@ test('its great fires are drawn while they burn, and nothing of them after', () 
   }
 });
 
-test('its heart killed by your own shot, its fire still burning: the frames after are drawn without it', () => {
+test('its heart killed by your own shot, its fire still burning: its wreck stands open, drawn as it was, and its fire is out', () => {
   const { sim, boss, on, hulls, flares } = drawn();
   sim.wearGate(5, true);
   still(boss);
   put(sim, boss, new THREE.Vector3(0, 0, -900));
   sim.lightGate('filled', 2.6);
+  boss.ai.whole = 'done';
   on(0.2);
   assert.equal(hulls().length, 4);
+  const whole = pieces(hulls());
   boss.dmg.hull = 1;
   hit(sim, boss, new THREE.Vector3(170, 300, -900), new THREE.Vector3(170, 300, 0), 60);
   assert.equal(sim.boss, null);
-  on(2);
-  assert.equal(hulls().length, 0, 'nothing of it is left standing');
+  on(GATE.opens + 1);
+  assert.equal(pieces(hulls()), whole, 'all of it that there was');
   assert.equal(flares(), 0);
 });
 
@@ -102,6 +104,8 @@ test('a second one after the first is drawn as whole as the first was', () => {
   const whole = pieces(hulls());
   sim.wearGate(5, true);
   still(boss);
+  boss.ai.whole = 'done';
+  on(0.05);
   boss.dmg.hull = 1;
   hit(sim, boss, new THREE.Vector3(170, 300, -900), new THREE.Vector3(170, 300, 0), 60);
   on(0.5);

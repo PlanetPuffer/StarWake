@@ -3,12 +3,13 @@
 // cannot show. No helper marks: its scenes are gate-attacks.mjs's, flown closer and firing.
 //
 //   npm run film -- gate-fight <out>
+// gate-heart.mjs makes stages 4 and 5 by what is here.
 import { Quaternion, Vector3 } from 'three';
 import { STRAY } from '../../../src/sim/gatestray.js';
 import { aside, b, put, act, seat, way } from './gate-attacks.mjs';
 import { boss, f, inShip, nose, overlay, point, sim, steer, sw } from '../kit.js';
 
-let n = 0, hull = null, name = '', horn, part, title = false;
+let n = 0, hull = null, name = '', horn, part, title = null;
 const _to = new Vector3(), _side = new Vector3();
 
 /** The attack's name, small at the top; on the first scene, the part's card. */
@@ -21,34 +22,34 @@ function caption() {
   };
   if (name) write(name, 640, 80, 19, 'center');
   if (title && n < 150) {
-    write('Part 1 of 5: the Gate', 1254, 654, 30, 'right', 700);
+    write(title, 1254, 654, 30, 'right', 700);
     write('From the real game', 1254, 686, 21, 'right', 400);
   }
 }
 /** `scene`, its hull's bar going from `from` to `to` of a whole one, `what` named over it. */
-const fought = (what, [from, to], scene, card = false) => ({
+export const fought = (what, [from, to], scene, card = null) => ({
   ...scene, words: '',
   set() { scene.set(); n = 0; name = what; title = card; hull = sim.boss.dmg; hull.hull = from * hull.hullMax; overlay(caption); },
   fly(u) { scene.fly(u); hull.hull = (from + (to - from) * u) * hull.hullMax; n++; },
 });
 /** You make for it and about it, never straight, and fire when your nose is on it. */
-function press(near = 620) {
+export function press(near = 620) {
   const at = sim.boss.flight.position, off = at.distanceTo(f.position);
   _side.set(1, 0, 0).applyQuaternion(f.quaternion).multiplyScalar(110 * Math.sin(n / 34));
   _side.y += 60 * Math.sin(n / 23);
   steer(_to.copy(at).add(_side), 0.05);
   f.throttle = off > near ? 0.75 : off > 0.6 * near ? 0.35 : 0.15;
 }
-const gun = () => { sw.input.fire = nose().angleTo(_to.copy(sim.boss.flight.position).sub(f.position)) < 0.16; };
+export const gun = () => { sw.input.fire = nose().angleTo(_to.copy(sim.boss.flight.position).sub(f.position)) < 0.16; };
 /** From your seat: out of its way while it is at you, and at it for the rest. */
-const taken = (what, stage, seconds, more, near) => {
+export const taken = (what, stage, seconds, more, near) => {
   const s = seat(what, stage, '', seconds, more);
   return { ...s, fly: () => { s.fly(); if (!way) press(near); gun(); } };
 };
 /** From aside, no marks. */
-const wide = (what, stage, seconds, view, more) => aside(what, stage, '', seconds, view, more);
+export const wide = (what, stage, seconds, view, more) => aside(what, stage, '', seconds, view, more);
 /** It in stage `stage`, `far` ahead, nothing coming yet. */
-function there(stage, far) {
+export function there(stage, far) {
   inShip('wayfarer', { primary: 'pulse' });
   boss('greatgate', { n: 12, ahead: far, sectorSeed: 6562 });
   sim.phase = 'boss';
@@ -63,11 +64,11 @@ function there(stage, far) {
   f.velocity.copy(nose()).multiplyScalar(70);
   sw.advance(0.5);
 }
-const only = () => { for (const e of sim.enemies) if (e !== sim.boss && e.mount?.host !== sim.boss) e.alive = false; sim.boss.ai.rest = 1e9; };
+export const only = () => { for (const e of sim.enemies) if (e !== sim.boss && e.mount?.host !== sim.boss) e.alive = false; sim.boss.ai.rest = 1e9; };
 /** It asleep, and you coming up to it. */
 const asleep = { seconds: 4.4, seat: true, set: () => there(1, 2700), fly: () => { only(); steer(sim.boss.flight.position, 0.1); f.throttle = 0.9; sw.input.fire = n > 215; } };
 /** It changing to stage `to`, `into` seconds gone. */
-const change = (to, seconds, into, far) => ({
+export const change = (to, seconds, into, far) => ({
   seconds, seat: true,
   set: () => {
     there(to - 1, far);
@@ -134,7 +135,7 @@ const home = { seconds: 4.2, seat: true,
   },
 };
 export const SCENES = {
-  asleep: fought('', [1, 0.99], asleep, true),
+  asleep: fought('', [1, 0.99], asleep, 'Part 1 of 5: the Gate'),
   wall: fought('The wall', [0.98, 0.95], taken('wall', 1, 4, { later: 0.1, lean: 1.2 })),
   pinwheel: fought('The pinwheel', [0.95, 0.94], backed(taken('pinwheel', 1, 2.6, { later: 1.6, from: 2.6, till: 4.2, lean: 0.8 }), 1.7)),
   pinwheelwide: fought('The pinwheel', [0.94, 0.92], wide('pinwheel', 1, 1.8, () => [[500, 2100, -1100 * act.side], [0, 100, 0], [0, 0, -act.side]], { later: 1.9 })),
