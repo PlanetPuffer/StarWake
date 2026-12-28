@@ -53,7 +53,7 @@ for (const hands of option('--hands', 'average,good').split(',')) for (const num
     let act = null, firing = null, shield = Infinity, hurt = new Set(), whole = new Set(), hornless = null, cost = 0;
     const came = new Set(), reached = { stage: 1, came };
     met.push(reached);
-    rows.push(flyBoss({ boss: 'devilfish', hull: option('--ship', 'wayfarer'), primary: option('--gun', 'pulse'), number, wing, mates: wing, tier: 'regular', modules: flares ? ['flares'] : [], hands: flares ? flaring(flown(hands)) : flown(hands), seed, roster: seed, seconds, level: hands === 'good' ? 5 : 3, watch(sim, events, lost) {
+    rows.push(flyBoss({ boss: 'devilfish', hull: option('--ship', 'wayfarer'), primary: option('--gun', 'pulse'), number, wing, mates: wing, tier: 'regular', modules: flares ? ['flares'] : [], hands: flares ? flaring(flown(hands)) : flown(hands), seed, roster: seed, seconds, level: hands === 'good' ? 5 : 3, watch(sim, events, took, deep) {
       for (const p of sim.boss?.role === 'devilfish' ? sim.boss.parts : []) if (gone.includes(p.mount.joint)) p.alive = false;
       if (sim.boss?.alive) [steps, off] = [steps + 1, off + (sim.boss.flight.position.distanceTo(sim.player.flight.position) > 400)];
       if (sim.boss?.role === 'devilfish') {
@@ -71,7 +71,6 @@ for (const hands of option('--hands', 'average,good').split(',')) for (const num
       }
       for (const e of events) if (e.type === 'missile' && e.owner === 'enemy') (by.missiles ??= { n: 0, landed: 0, took: 0 }).n++;
       for (const e of ours) if (e.what === 'gun' || e.what === 'walls') firing = [sim.boss?.ai.act, sim.boss?.ai.over].find((a) => a?.what === e.of) ?? firing;
-      const took = lost.hull + lost.shield;
       if (sim.boss?.role === 'devilfish') {
         const row = horned[sim.boss.ai.lost.hornR + sim.boss.ai.lost.hornL];
         [row[0], row[1]] = [row[0] + took, row[1] + 1 / 3600];
@@ -88,10 +87,10 @@ for (const hands of option('--hands', 'average,good').split(',')) for (const num
         if (!comesAt(sim)) secs.idle++;
         if (dmg.clung > 0) secs.clung++;
         [full.hull, full.shield] = [dmg.hullMax, dmg.shieldMax];
-        bled.hull += lost.hull;
-        bled.shield += lost.shield;
+        bled.hull += deep;
+        bled.shield += took - deep;
         bled.back += Math.max(0, dmg.shield - shield);
-        cost += lost.hull / dmg.hullMax;
+        cost += deep / dmg.hullMax;
       }
       shield = dmg.shield;
     } }));

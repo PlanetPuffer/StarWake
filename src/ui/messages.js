@@ -171,6 +171,11 @@ const STORM_FIRST = Object.freeze({
 /** …and what of its is on a wingman. */
 const STORM_ON = Object.freeze({ glint: 'DART', gas: 'BOLT', wall: 'WALL' });
 
+/** What each of the Gate's attacks asks of you, the first time it comes. */
+const GATE_FIRST = {
+  wall: 'A WALL OF FIRE · ONE SLICE IS OPEN · BE IN IT', pinwheel: 'ITS ARMS SWEEP ROUND · OUT OF ITS PLANE', lid: 'FIRE FALLS ALL ROUND YOU · OUT UNDER IT', oldwar: 'ITS SHIPS FIRE AT EACH OTHER · KEEP BETWEEN THEM', slot: 'FLAK ABOVE AND BELOW · FLY THE SLOT',
+  hollow: 'GREEN · INSIDE THE BARREL IS SAFE', filled: 'ITS EYE FILLS · OUT OF THE MIDDLE',
+};
 /** What a Devilfish does, told the first time it does it to you… */
 const RAY_FIRST = Object.freeze({
   ripple: 'ITS GUNS GO ONE BY ONE · FLY WHERE ONE STAYED DARK',
@@ -755,6 +760,12 @@ export function messageFor(ev, sim) {
       if (ev.what === 'wrap') return { centre: windUp(sim, ev.id, 'CLOSING ON YOU', { over: BOSS_NAMES.devilfish, under: 'Out over its back' }) };
       if (ev.what === 'held') return { centre: danger('HELD', { over: BOSS_NAMES.devilfish, under: 'Boost, or shoot a horn', still: () => sim.boss?.ai.caught?.who === sim.player }) };
       return ev.first && RAY_FIRST[ev.what] ? { news: news(ev.what === 'shut' ? 'good' : 'plain', RAY_FIRST[ev.what]) } : null;
+    case 'greatgate': // the Gate's: only its door, coming down on you, is said in the centre
+      if (ev.what === 'through') return ev.first ? { news: news('plain', 'ITS FIRE GOES PAST SHIELDS · A PART OF EVERY HIT') } : null;
+      if (ev.what !== 'sign') return null;
+      if (ev.mate) return onMate(ev, sim, 'FIRE');
+      if (ev.of === 'door') return { centre: windUp(sim, ev.id, 'COMING OVER YOU', { over: BOSS_NAMES.greatgate, under: 'Through its door' }) };
+      return ev.first ? { news: news('plain', GATE_FIRST[ev.of === 'barrel' ? ev.kind : ev.of]) } : null;
     case 'organ':
       if (ev.what === 'leave') return { news: news('plain', 'SATELLITES OUT · SOUND FROM THE SIDES') };
       if (ev.what === 'keel') return { news: news('plain', "ITS UNDERSIDE'S OPEN · GUARDS · SHOOT IN THERE FOR MORE") };
