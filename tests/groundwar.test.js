@@ -92,6 +92,23 @@ test('one that was barred before still backs off when it is hurt, one in two', (
   assert.ok(hurt >= 6 && hurt <= 18, `${hurt} of ${vs.length}`);
 });
 
+test('whoever stops to fight from a scrape is at one, a new way or not', () => {
+  for (const [role, seed] of [['push', 1], ['attack', 3]]) {
+    const sim = war({ role, seed }), { scrapes } = sim.groundFight.field, held = new Map();
+    let stops = 0;
+    fly(sim, 200, () => {
+      for (const { v, p } of all(sim.groundFight)) {
+        const { lane, war: { holds, next } } = v, was = held.get(v) ?? { holds, next, lane };
+        held.set(v, { holds, next, lane });
+        if (holds <= was.holds || (next === was.next && lane === was.lane)) continue; // (it has just come past a scrape)
+        stops++;
+        assert.ok(scrapes.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 18), `${v.kind} sat down in the open at ${sim.time.toFixed(0)}`);
+      }
+    });
+    assert.ok(stops > 3, `${stops}`);
+  }
+});
+
 test('they fire in exchanges, two or three places at once and each at whoever is across from it, and are quiet between; one great shell a side', () => {
   const sim = war({ seed: 2 }), { exchanges, armies, field: { at } } = sim.groundFight, tanks = new Map();
   let quiet = 0, busy = 0, steps = 0, great = 0, shots = 0;

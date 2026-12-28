@@ -77,9 +77,9 @@ export function createSquads({ field, armies, rng, on }) {
   function wayOn(a, war, along, v, others, came = []) {
     const { squad, side } = war, points = ways.path(a.way, uAt(a, along), v, (u) => squad.wish(u) + side, others);
     if (!points) return null;
-    points.unshift(...came);
-    const left = leftOf(points), n = points.length - 1, last = points[n].u;
     war.scrapes = field.scrapes.filter((s) => points.some((p) => Math.hypot(p.x - s.x, p.z - s.z) < 14)).map((s) => ({ x: s.x, z: s.z, along: on(a, s.u) })).sort((p, q) => p.along - q.along);
+    points.unshift(...came); // (behind it: what scrapes lie there it has left)
+    const left = leftOf(points), n = points.length - 1, last = points[n].u;
     return { way: a.ways[0], points, breach: n, hold: n, left, rank: points.map((p) => Math.abs(p.u - last)) };
   }
 
