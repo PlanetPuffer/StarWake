@@ -5,6 +5,7 @@ import { FILL, LOTS, SPOTS, TOWN_FOOT, WAYS, brink, offWall } from '../gen/basep
 import { LEAP } from '../gen/shipkit/stalkerleap.js';
 import { hypot2 } from './hypot.js';
 import { HELD, JOINS, leftOf } from './vehicles.js';
+import { WALL } from './walls.js';
 
 /** What squads make for, a third each, and what each turns to when there is none of it left or in reach. A tank at the end of its way, by the tower, does as the first. */
 export const JOBS = Object.freeze([['tower', 'gun', 'building'], ['gun', 'building', 'tower'], ['building', 'gun', 'tower']]);
@@ -15,6 +16,8 @@ const HUNTS = Object.freeze(['gun', 'tower', 'building']); // a stalker's: the g
 
 const LANES = { tank: [-8, 8], siegegun: -24, flaktank: 24, stalker: 0 }; // units off the way's middle, by whose place in its squad it is
 const SHIELD = { aside: 33, half: 9 }; // a shield vehicle's: so far to whichever side has the most room, broad as it is: where it stops every tank that drives in has room beside it
+/** …and it stops where none of your defences that stand so near (units) could fire round its wall at who is `behind` it: out before the ones outside your wall, not between them. */
+const BARE = { near: 110, behind: 30 };
 const KEEP_OUT = 50, CLEAR_OF = 22; // those two go no nearer the wall than this along their way, and stop where their lane is this far off the middle
 const RAM = 10.5, SWINGS = 29; // units: a tank's ram ahead of its middle, and how far off the wall a siege gun has room to turn round
 const STEP = 6, HALF = 7, LEGS_OUT = [9.6, 9.1, 8.7, 8.2, 7.7], NARROW = 5, WALL_NEAR = 24, LEAN = 0.6; // units between a lane's points, a vehicle's half width with room to spare, and a stalker's across its feet; its most off the middle by the wall; how fast a lane may leave the middle
@@ -57,7 +60,7 @@ function laneOf(way, aside, { half = HALF, clearOf = CLEAR_OF, from = 0 } = {}) 
   stopShort(points);
   const nearest = breach - Math.ceil(KEEP_OUT / STEP), side = LANES.tank[sign < 0 ? 0 : 1], by = half > HALF ? laneOf(way, side).points : null, turns = (i) => offWall(points[i].x, points[i].z) > SWINGS;
   const back = (fits) => { for (let i = nearest; i > JOINS; i--) if (fits(i)) return i; return null; };
-  return { way, points, breach, side: sign, room, hold: back((i) => room[i] >= clearOf && turns(i) && (!by || goesBy(by, points[i]))) ?? back(turns) ?? nearest, left: leftOf(points), rank: leftOf(out.slice(0, points.length)) };
+  return { way, points, breach, side: sign, room, hold: back((i) => room[i] >= clearOf && turns(i) && (!by || (goesBy(by, points[i]) && shut(points[i], points[breach])))) ?? back(turns) ?? nearest, left: leftOf(points), rank: leftOf(out.slice(0, points.length)) };
 }
 /** The lane of `way` a shield vehicle drives: on the side where it stops nearest the wall with room beside it, and of two alike the one it is less pressed to the middle of on the way there. */
 function shieldLane(way) {
@@ -85,6 +88,11 @@ function stopShort(points) {
   while (out({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t }) < end && t > 0) t -= 0.05;
   points[points.length - 1] = { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t };
 }
+/** Whether a wall of light at `at`, held toward `to`, stands between whoever is behind it and each spot for a defence near by. */
+function shut(at, to) {
+  const long = hypot2(to.x - at.x, to.z - at.z), x = (to.x - at.x) / long, z = (to.z - at.z) / long, back = WALL.ahead + BARE.behind;
+  return SPOTS.every((s) => { const dx = s.x - at.x, dz = s.z - at.z; return hypot2(dx, dz) > BARE.near || Math.abs(dx * z - dz * x) * back < (WALL.wide / 2) * (dx * x + dz * z + BARE.behind); });
+}
 /** Whether one who drives lane `points` goes by whoever stands broad and askew at `at`, and never waits behind them (vehicles.js `held`). */
 const goesBy = (points, at) => points.every((p, i) => {
   const q = points[i + 1];
@@ -93,7 +101,7 @@ const goesBy = (points, at) => points.every((p, i) => {
   return on < -HELD.behind || on > HELD.ahead || Math.abs(dx * z - dz * x) / long > HELD.beside;
 });
 const lanes = new Map();
-/** The lane a `kind` drives of way number `w`, `i` of its squad; `follows`: a tank that comes behind a shield vehicle, on that one's own (and leaves it by the tank's lane beside it: see vehicles.js). */
+/** The lane a `kind` drives of way number `w`, `i` of its squad; `follows`: one that comes behind a shield vehicle, on that one's own. */
 export function laneFor(w, kind, i, follows = false) {
   const aside = follows ? 'behind' : kind === 'tank' ? LANES.tank[i] : LANES[kind] ?? kind, key = `${w} ${aside}`;
   if (!lanes.has(key)) lanes.set(key, kind === 'stalker' ? straightOf(WAYS[w]) : kind === 'shield' ? shieldLane(WAYS[w]) : follows ? laneOf(WAYS[w], laneFor(w, 'shield', 0).side * SHIELD.aside, { half: SHIELD.half, from: JOINS }) : laneOf(WAYS[w], aside));

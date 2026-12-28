@@ -1,4 +1,4 @@
-// The shield vehicle in the attacks on your base (the ground war's design, rows 7b and 8): when it comes, its place in a dropship of each navy, how its tank keeps behind it, and what your guns
+// The shield vehicle in the attacks on your base (the ground war's design, rows 7b and 8): when it comes, its place in a dropship of each navy, how the siege gun or flak tank it covers keeps behind it, and what your guns
 // and you do about its wall of light. The wall itself: walloflight.test.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -13,24 +13,28 @@ import { SHIELDS_FROM, drops, shieldsAmong, wavesOf } from '../src/sim/baseattac
 import { BASE_FIRE, SPOTTED_FIRE, foeOf } from '../src/sim/baseguns.js';
 import { stalkersAmong } from '../src/sim/stalkers.js';
 import { meets } from '../src/sim/stops.js';
+import { VEHICLES, squadOf } from '../src/sim/vehicles.js';
 import { PILOTS, baseSim, baseWith } from './basefightkit.js';
 import { DT, controls } from './simkit.js';
 import { overlap, plotOf } from './vehiclekit.js';
 
 const run = (sim, seconds, each = () => {}) => { const events = []; for (let i = 0; i < seconds / DT; i++) { sim.step(DT, controls(sim)); events.push(...sim.drainEvents()); if (each() === true) break; } return events; };
-/** A fight where nothing comes but what is set down by hand at `from`: the shield vehicle and its tank, `{ sim, shield, tank }`. */
-function field({ from = 'east', by = 'hegemony', side = 'compact', base = baseWith({}, { free: false }), seed = 1, sector = 6 } = {}) {
-  const sim = baseSim({ quiet: true, base, seed, sector, by, side }), { driven } = sim.baseFight;
-  sim.player.flight.position.set(0, 800, 0);
-  const own = LANDINGS.find(({ id }) => id === from);
-  for (let n = 0; n < 9; n++) {
-    const cargo = driven.load();
-    if (cargo.all[0].kind !== 'shield') continue;
-    const [shield, tank] = driven.setDown(from, own, cargo);
-    return { sim, shield, tank };
+const COVERED = ['siegegun', 'flaktank'];
+/** A quiet fight and its load that comes behind a wall of light with a `kind`: `{ sim, pair, others }`, the rest of what is loaded with it. */
+function brings(kind, more) {
+  for (let seed = 1; seed < 40; seed++) {
+    const sim = baseSim({ quiet: true, base: baseWith({}, { free: false }), sector: 6, ...more, seed }), loads = Array.from({ length: 6 }, () => sim.baseFight.driven.load()), pair = loads.find((l) => l.all[0].kind === 'shield');
+    if (pair?.all[1].kind === kind) return { sim, pair, others: loads.filter((l) => l !== pair) };
   }
-  throw new Error('no shield vehicle among its loads');
+  throw new Error(`no shield vehicle with a ${kind} among its loads`);
 }
+/** A fight where nothing comes but what is set down by hand at `from`: the shield vehicle and the `kind` it covers, `{ sim, shield, gun }`. */
+function field({ from = 'east', kind = 'siegegun', w, ...more } = {}) {
+  const { sim, pair } = brings(kind, more), [shield, gun] = sim.baseFight.driven.setDown(from, LANDINGS.find(({ id }) => id === from), pair, null, w);
+  sim.player.flight.position.set(0, 800, 0);
+  return { sim, shield, gun };
+}
+const whole = (sim) => { for (const s of sim.standing) s.dmg.hull = s.dmg.hullMax; };
 
 test('from sector 6 one of an assault\'s loads and two of a siege\'s come behind a wall of light, none of a raid\'s, never in the first wave nor where a stalker comes', () => {
   const many = (size, s, seed) => { const stalkers = stalkersAmong(createRng(seed).fork('stalkers'), s, drops(s, size)), out = shieldsAmong(createRng(seed), s, size, stalkers); for (const n of out) assert.ok(!stalkers.has(n) && n >= wavesOf(s, size)[0].length && n < drops(s, size)); return out.size; };
@@ -40,9 +44,16 @@ test('from sector 6 one of an assault\'s loads and two of a siege\'s come behind
   }
 });
 
-test('it takes the room of two of the three a dropship brings', () => {
-  const { shield, tank } = field();
-  assert.deepEqual([shield.kind, shield.counts, tank.kind, tank.counts], ['shield', 2, 'tank', 1]);
+test('it takes the room of its squad\'s two tanks, and comes with that squad\'s siege gun or flak tank', () => {
+  const seen = new Set();
+  for (let seed = 1; seed < 12; seed++) {
+    const { driven } = baseSim({ quiet: true, seed, sector: 12, size: 'siege' }).baseFight, pairs = Array.from({ length: drops(12, 'siege') }, () => driven.load()).filter((l) => l.all[0].kind === 'shield');
+    assert.equal(pairs.length, 2);
+    for (const { n, all } of pairs) { assert.deepEqual(all.map((o) => o.kind), ['shield', squadOf(n)[2]]); seen.add(all[1].kind); }
+  }
+  assert.deepEqual([...seen].sort(), [...COVERED].sort());
+  const { shield, gun } = field();
+  assert.deepEqual([shield.counts, gun.counts], [2, 1]);
 });
 
 /** How far what is drawn of vehicle `id` reaches, folded for the ride. */
@@ -54,66 +65,114 @@ function bounds(id) {
   for (let i = 0; i < position.count; i++) { moves.carry(p.fromBufferAttribute(position, i), part.getX(i)); low.min(p); high.max(p); }
   return { low, high };
 }
-for (const side of ['hegemony', 'compact']) test(`${side}: it rides in a hold with its tank, neither through the other, the hold's sides or its roof`, () => {
-  const { hold } = DROPSHIPS[side], [a, b] = placesIn(side, 2).map(([x, , z], i) => { const { low, high } = bounds(`${side} ${i ? 'tank' : 'shield'}`); return { x: [x + low.x, x + high.x], z: [z + low.z, z + high.z], high: high.y }; });
+for (const side of ['hegemony', 'compact']) for (const kind of COVERED) test(`${side}: it rides in a hold with a ${kind}, neither through the other, the hold's sides or its roof`, () => {
+  const { hold } = DROPSHIPS[side], [a, b] = placesIn(side, 2).map(([x, , z], i) => { const { low, high } = bounds(`${side} ${i ? kind : 'shield'}`); return { x: [x + low.x, x + high.x], z: [z + low.z, z + high.z], high: high.y }; });
   for (const { x, high } of [a, b]) assert.ok(x[0] > -hold.wide / 2 + 0.8 && x[1] < hold.wide / 2 - 0.8 && high < hold.high, `${x}, ${high} high in ${hold.wide} by ${hold.high}`);
   assert.ok(b.x[0] - a.x[1] > 1.5 || b.z[0] - a.z[1] > 1.5, `${JSON.stringify([a, b])}`);
 });
 
-test('its tank keeps behind it on the way up, and there shells the wall through the sheet; with the wall down it goes by and in, and the shield vehicle stays', () => {
-  for (const [by, side] of [['hegemony', 'compact'], ['compact', 'hegemony']]) for (const from of ['east', 'north', 'west']) {
-    const { sim, shield, tank } = field({ by, side, from }), whole = () => { for (const s of sim.standing) s.dmg.hull = s.dmg.hullMax; }, gap = () => tank.ship.flight.position.distanceTo(shield.ship.flight.position);
-    let near = Infinity, at = 0;
-    run(sim, 110, () => { whole(); if ((at += DT) > 25) near = Math.min(near, gap()); });
-    assert.ok(near > 24, `${from}: ${near.toFixed(0)} behind it`);
-    if (from === 'west' && shield.lane.way.section === 8) continue; // (this way in is so pressed that it stops too far off for a tank's shells)
-    assert.equal(tank.lane.way, shield.lane.way);
-    assert.ok(shield.next > shield.lane.hold && shield.wall.up && tank.lead === shield, `${by} ${from}: stopped, its wall up`);
-    assert.equal(tank.aim?.kind, 'wall');
-    assert.ok(tank.ship.ai.shots > 0);
-    const section = sim.standing.find((s) => s.stand.at === `wall${shield.lane.way.section}`), was = shield.ship.flight.position.clone();
-    section.alive = false;
-    run(sim, 60, () => { for (const s of sim.standing) if (s !== section) s.dmg.hull = s.dmg.hullMax; });
-    assert.equal(tank.lead, null);
-    assert.ok(Math.hypot(tank.ship.flight.position.x, tank.ship.flight.position.z) < 200, `${by} ${from}: in`);
-    assert.ok(shield.ship.flight.position.distanceTo(was) < 1);
-  }
-});
-
-test('behind others of theirs who wait for a place it takes the one it can get, and its tank goes on by itself once the wall is down, on every way', () => {
-  const walls = baseWith({}, { free: false });
-  for (const [w, way] of WAYS.entries()) for (const kind of ['flaktank', 'siegegun']) {
-    const sim = baseSim({ quiet: true, base: walls, sector: 6 }), { driven } = sim.baseFight, on = LANDINGS.find(({ id }) => id === way.from), loads = Array.from({ length: 9 }, () => driven.load());
-    const all = loads.flatMap((l) => l.all), pair = loads.find((l) => l.all[0].kind === 'shield'), one = all.find((v) => v.kind === kind);
-    const go = (seconds, until = () => false) => run(sim, seconds, () => { sim.player.flight.position.set(0, 800, 0); for (const s of sim.standing) s.dmg.hull = s.dmg.hullMax; return until(); });
-    for (let k = 0; k < 2; k++) { driven.setDown(way.from, on, { n: 20 + k, all: [one] }, null, w); go(48); }
-    const [shield, tank] = driven.setDown(way.from, on, pair, null, w);
-    go(120);
+test('what it covers keeps behind it all the way up, on every way in, and fires from there: its wall stands before that as it does, and it waits meanwhile; with your wall down both stay', () => {
+  for (const [w, way] of WAYS.entries()) for (const kind of COVERED) {
+    const { sim, shield, gun } = field({ from: way.from, kind, w }), name = `${way.from} ${way.section}, ${kind}`, { sheet } = shield.wall, p = gun.ship.flight.position, q = shield.ship.flight.position, was = q.clone(), ahead = p.clone();
+    let t = 0, near = Infinity, far = 0, moved = 0, stood = 0;
+    run(sim, 170, () => {
+      whole(sim);
+      if ((t += DT) > 25) { near = Math.min(near, p.distanceTo(q)); far = Math.max(far, p.distanceTo(q)); }
+      if (t > 25 && gun.stands && shield.wall.up) { // a shot from far ahead of the wall, as it faces
+        stood++;
+        moved = Math.max(moved, q.distanceTo(was));
+        ahead.set(sheet.x + 200 * sheet.nx, sheet.y + 8, sheet.z + 200 * sheet.nz);
+        assert.ok(meets(shield.wall, ahead, p) !== null, `${name}: bare as it fires, ${t.toFixed(0)} s`);
+      }
+      was.copy(q);
+    });
+    assert.ok(near > 24 && far < 60, `${name}: ${near.toFixed(0)} to ${far.toFixed(0)} behind it`);
+    assert.ok(shield.next > shield.lane.hold && gun.next > gun.lane.hold, `${name}: both at their places`);
+    assert.ok(shield.lane.left[shield.lane.hold] - shield.lane.left[shield.lane.breach] + p.distanceTo(q) < VEHICLES[kind].reach);
+    if (kind === 'siegegun') assert.ok(stood > 0 && gun.ship.ai.shots > 5 && moved < 0.2, `${name}: ${gun.ship.ai.shots} shots, moved ${moved}`);
     sim.standing.find((s) => s.stand.at === `wall${way.section}`).alive = false;
-    go(1);
-    assert.equal(tank.lead, null, `${way.from} ${way.section} behind two of ${kind}: still waiting, ${shield.next} of ${shield.lane.hold}`);
+    const [a, b] = [p.clone(), q.clone()];
+    run(sim, 10, () => whole(sim));
+    assert.ok(p.distanceTo(a) < 1 && q.distanceTo(b) < 1, `${name}: stayed`);
   }
 });
 
-test('it drives out of a dropship of either navy with its tank after it, neither into the other, and that shuts and leaves', () => {
-  for (const [by, side] of [['hegemony', 'compact'], ['compact', 'hegemony']]) {
-    const sim = baseSim({ sector: 8, by, side, base: baseWith({}, { free: false, wall: 0 }) }), { landings, vehicles } = sim.baseFight;
+test('with its shield vehicle lost it goes on by itself, to a place of its own outside the wall', () => {
+  for (const kind of COVERED) {
+    const { sim, shield, gun } = field({ kind });
+    run(sim, 20, () => whole(sim));
+    shield.ship.alive = false;
+    const { next } = gun;
+    run(sim, 200, () => whole(sim));
+    assert.equal(gun.lead, null);
+    assert.ok(gun.next > next + 5 && gun.next > gun.lane.hold, `${kind}: ${gun.next} of ${gun.lane.hold}`);
+  }
+});
+
+test('behind others of theirs who wait for a place, and with a squad after it: nobody waits for ever for the pair, on every way: it stops and fires, and what tanks go in without it go by it', () => {
+  for (const [w, way] of WAYS.entries()) for (const kind of COVERED) {
+    const name = `${way.from} ${way.section} behind two of ${kind}`;
+    const goIn = (paired) => {
+      const { sim, pair, others } = brings(kind), { driven } = sim.baseFight, on = LANDINGS.find(({ id }) => id === way.from), one = others.flatMap((l) => l.all).find((v) => v.kind === kind);
+      const go = (seconds) => run(sim, seconds, () => { sim.player.flight.position.set(0, 800, 0); whole(sim); });
+      for (let k = 0; k < 2; k++) { driven.setDown(way.from, on, { n: 20 + k, all: [one] }, null, w); go(48); }
+      const two = paired ? driven.setDown(way.from, on, pair, null, w) : [];
+      go(60);
+      const tanks = driven.setDown(way.from, on, { n: 30, all: others[0].all.slice(0, 2) }, null, w);
+      go(60);
+      for (const v of two) assert.ok(v.next > v.lane.hold, `${name}: the ${v.kind} still under way, ${v.next} of ${v.lane.hold}`);
+      if (paired && kind === 'siegegun') assert.ok(two[1].ship.ai.shots > 0, `${name}: it never fired`);
+      sim.standing.find((s) => s.stand.at === `wall${way.section}`).alive = false;
+      go(45);
+      return tanks.filter(({ ship: { flight: { position: p } } }) => Math.hypot(p.x, p.z) < 200).length;
+    };
+    const without = goIn(false); // (one may be held up by who queues on a bend, pair or none: docs/backlog.md)
+    assert.ok(goIn(true) >= without, `${name}: fewer than ${without} of the tanks after it went in`);
+  }
+});
+
+test('it drives out of a dropship of either navy with what it covers after it, neither into the other, and that shuts and leaves', () => {
+  for (const [by, side] of [['hegemony', 'compact'], ['compact', 'hegemony']]) for (const seed of [1, 2, 3, 4]) {
+    const sim = baseSim({ sector: 8, by, side, seed, base: baseWith({}, { free: false, wall: 0 }) }), { landings, vehicles } = sim.baseFight;
     let k = null, out = 0;
     run(sim, 420, () => {
       sim.player.flight.position.set(0, 900, 0);
-      for (const s of sim.standing) s.dmg.hull = s.dmg.hullMax;
+      whole(sim);
       k ??= landings.find((l) => l.ship.lander?.cargo?.all[0].kind === 'shield');
       for (const l of landings) if (l !== k && l.out) l.ship.alive = false;
       for (const v of vehicles) if (!k?.squad?.includes(v)) v.ship.alive = false;
       if (!k?.squad) return false;
       const [a, b] = k.squad.map(plotOf);
-      assert.equal(overlap(a, b), 0, `${by}: its tank into it, ${out.toFixed(1)} s out`);
+      assert.equal(overlap(a, b), 0, `${by}: one into the other, ${out.toFixed(1)} s out`);
       return (out += DT) > 40;
     });
     assert.ok(k?.squad, `${by}: it came`);
     assert.notEqual(k.phase, 'unload', `${by}: shut again`);
     assert.ok(k.squad.every((v) => v.next > v.exits), `${by}: both out`);
   }
+});
+
+test('off its ramp its arms swing out as it drives on: its wall is up before it has come to its way', () => {
+  for (const [by, side] of [['hegemony', 'compact'], ['compact', 'hegemony']]) {
+    const sim = baseSim({ sector: 8, by, side, base: baseWith({}, { free: false, wall: 0 }) });
+    let v = null, tip = 0, t = 0;
+    run(sim, 420, () => { sim.player.flight.position.set(0, 900, 0); whole(sim); t += DT; v ??= sim.baseFight.vehicles.find((o) => o.wall); if (v && v.next > 2) tip ||= t; if (v && v.next <= 2) assert.equal(v.ship.ai.out, 0, 'folded in its dropship'); return v?.wall.up; });
+    assert.ok(v.next <= v.exits && t - tip < 2, `${by}: ${(t - tip).toFixed(1)} s after its ramp`);
+  }
+});
+
+test('where it stands its wall is turned to where most of your guns are, and to you once you hit it', () => {
+  const { sim, shield } = field({ base: baseWith({ o1: 'fieldgun', o2: 'fieldgun', o3: 'fieldgun' }, { free: false }), w: 1 }), p = shield.ship.flight.position;
+  const off = (e) => { const x = e.flight.position.x - p.x, z = e.flight.position.z - p.z, a = Math.atan2(-x, -z) - shield.yaw; return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))); };
+  const keep = () => { whole(sim); shield.wall.strain = 0; shield.ship.dmg.hull = shield.ship.dmg.hullMax; for (const v of sim.baseFight.vehicles) v.ship.dmg.hull = v.ship.dmg.hullMax; };
+  run(sim, 150, keep);
+  assert.ok(shield.next > shield.lane.hold);
+  const guns = sim.baseFight.guns.guns.map((g) => g.ship).filter((e) => e.flight.position.distanceTo(p) < shield.st.turnsTo), faced = guns.filter((e) => off(e) < 0.65).length;
+  for (const to of guns) { const x = (e) => Math.atan2(p.x - e.flight.position.x, p.z - e.flight.position.z), n = guns.filter((e) => Math.abs(Math.atan2(Math.sin(x(e) - x(to)), Math.cos(x(e) - x(to)))) < 0.6).length; assert.ok(faced >= n, `${faced} of its guns faced, ${n} toward another`); }
+  sim.player.flight.position.set(p.x + 150, p.y + 40, p.z + 150);
+  shield.ship.ai.hitBy = sim.player.id;
+  run(sim, 5, keep);
+  assert.ok(off(sim.player) < 0.2, `turned to you, ${off(sim.player).toFixed(2)} off`);
 });
 
 test('a hit of a gun of your base\'s is worth to the wall what it is to the vehicle, more once you have hit either; yours is worth the whole of itself, and marks it', () => {
@@ -130,16 +189,16 @@ test('a hit of a gun of your base\'s is worth to the wall what it is to the vehi
 
 test('your base\'s guns shoot whoever is not behind a wall of light before one who is, and one who is when there is nobody else: that opens it', () => {
   for (const [side, by] of PILOTS) {
-    const { sim, shield, tank } = field({ side, by, base: baseWith({ o3: 'fieldgun' }) }), guns = sim.baseFight.guns.guns, gun = guns.find((g) => g.ship.role === 'fieldgun').ship, tower = null;
+    const { sim, shield, gun: covered } = field({ side, by, base: baseWith({ o3: 'fieldgun' }) }), guns = sim.baseFight.guns.guns, gun = guns.find((g) => g.ship.role === 'fieldgun').ship, tower = null;
     const put = (v, d, aside = 0) => { v.ship.flight.position.copy(gun.flight.position).add(new Vector3(d, 0, aside)); };
     const { sheet } = shield.wall, p = gun.flight.position;
-    put(shield, 150); put(tank, 200);
+    put(shield, 150); put(covered, 200);
     Object.assign(sheet, { x: p.x + 130, y: p.y - 5, z: p.z, nx: -1, nz: 0, wasX: p.x + 130, wasZ: p.z, wasNx: -1, wasNz: 0 });
     shield.wall.up = true;
-    assert.ok(meets(shield.wall, p, tank.ship.flight.position) !== null);
+    assert.ok(meets(shield.wall, p, covered.ship.flight.position) !== null);
     assert.equal(foeOf(gun, sim, { guns, tower }), shield.ship, 'both behind it: the nearer');
-    put(tank, 200, 160); // out from behind it
-    assert.equal(foeOf(gun, sim, { guns, tower }), tank.ship);
+    put(covered, 200, 160); // out from behind it
+    assert.equal(foeOf(gun, sim, { guns, tower }), covered.ship);
     shield.wall.up = false;
     assert.equal(foeOf(gun, sim, { guns, tower }), shield.ship);
   }

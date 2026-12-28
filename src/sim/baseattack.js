@@ -44,7 +44,7 @@ export const SIZES = Object.freeze({
   assault: { name: 'Assault on', drops: assaultDrops, force: 1, pay: 1, shields: 1, waves: () => 3, ...PACE.assault, minutes: (s) => (s < SIEGE_FROM ? 3 : 5) },
   siege: { name: 'Siege of', drops: () => SIEGE_DROPS, force: 1.5, pay: 1.8, shields: 2, waves: () => 5, ...PACE.siege, minutes: () => 8 },
 });
-/** From this sector on an assault and a siege bring shield vehicles, so many of an attack's loads (vehicles.js), in place of the squads those would have been. */
+/** From this sector on an assault and a siege bring shield vehicles, so many of an attack's loads (vehicles.js), each in place of its squad's two tanks. */
 export const SHIELDS_FROM = 6;
 /**
  * Which of the loads of an attack of `size` at `sector` come behind a wall of light, by their place in it: never of the first wave, so that you have met what comes, never one of `stalkers`, and of

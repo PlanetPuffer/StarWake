@@ -486,7 +486,7 @@ const freeze = (v) => { Object.values(v).forEach((x) => { if (x && typeof x === 
  * `reach`: how far from its middle it goes. `guns`: in the order of the state's `turrets`, the last two fired as a pair:
  * where each turns, where its barrels hinge, how far it turns (to its left) and lifts (radians), its muzzles.
  * `hold`: `floor` how high its floor is as it lies open (and `lift` how much higher it rides shut, where it is let down), `wide` and `high` the room over it, shut or open; `places` where what it
- * carries stands, the first out first: three vehicles, a heavy one and a tank, or one stalker, folded up (see `placesIn`); `way` the line each drives out by, as far off its middle as its place is, from the lip of its floor down its ramp and on along the ground.
+ * carries stands, the first out first: three vehicles, a heavy one and another, or one stalker, folded up (see `placesIn`); `way` the line each drives out by, as far off its middle as its place is, from the lip of its floor down its ramp and on along the ground.
  * `solids`: boxes, `[x, y, z, half x, half y, half z]`: the hull's own, and those of all that moves (jaws, deck, legs, engines, fans) as it flies and as it stands open.
  * `solids.room`: the room of a hold with no walls fore and aft, solid as it flies with its deck drawn up under it: its middle, which every gun is laid on, is in it.
  * `solids.of`: which of the flying and of the landed ones, by their places, go with each part that can be shot off.
