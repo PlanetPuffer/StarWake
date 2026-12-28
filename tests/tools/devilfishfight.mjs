@@ -1,11 +1,11 @@
 // What the Devilfish's fight is like: how often it falls and in how long, whether you would have died, and what each of its attacks
 // took off you, by hands and sector. For a change to its attacks (src/sim/devilfishattacks.js) or its mind (devilfishmind.js).
 //
-//   node tests/tools/devilfishfight.mjs [--hands average,good] [--sectors 5,10] [--seeds 6] [--from 1] [--wing 0] [--seconds 300] [--gone 'tail,horn left'] [--gun scatter] [--aims horns|hull] [--dodge] [--brief]
+//   node tests/tools/devilfishfight.mjs [--hands average,good] [--sectors 5,10] [--seeds 6] [--from 1] [--wing 0] [--seconds 300] [--gone 'tail,horn left'] [--gun scatter] [--aims horns|hull] [--dodge] [--brief] [--with horns.damage=70]
 //
 // Each attack: how many a fight, how many of them hurt you, the hull and shield they took a fight, and in how many of the fights that
 // reached its stage it came at all (whoever it was for). `horns gone`: in how many fights, and at what hull. `bump`: its hull or yours
-// flown into. `--dodge`: they take the way out of what they see coming (raypilots.js `heeder`), where the bare hands never do; `--brief`: two lines a sector, how often each lands (the horns and the shears also: of those begun with both horns whole). `far`: the share of the fight it was more than 400 off you. `--gun`: your gun, for how a short one fares. `--aims`: only
+// flown into. `--dodge`: they take the way out of what they see coming (raypilots.js `heeder`), where the bare hands never do; `--brief`: two lines a sector, how often each lands (the horns and the shears also: of those begun with both horns whole). `--with`: with that figure of `RAY` (any number of them, `horns.snaps=[2,2]`). `far`: the share of the fight it was more than 400 off you. `--gun`: your gun, for how a short one fares. `--aims`: only
 // at its horns while it has one and at its hull from then on, or at its hull all along (else at whatever of it is nearest). `whole`, `one horn`, `none`: what you took a minute
 // (hull and shield) while it had both horns, one, and none. `--gone`: those parts of it (by their joints: horn, wing, right, left; tail) are off from the first. A bolt's harm is put to the last attack that fired any.
 import { flyBoss } from '../bossquarrykit.js';
@@ -18,6 +18,10 @@ await holdSlot();
 
 const args = process.argv.slice(2), option = (name, or) => (args.includes(name) ? args[args.indexOf(name) + 1] : or);
 const seeds = Number(option('--seeds', 6)), from = Number(option('--from', 1)), seconds = Number(option('--seconds', 300)), wing = Number(option('--wing', 0)), gone = option('--gone', '').split(','), aims = option('--aims', null), dodge = args.includes('--dodge'), brief = args.includes('--brief');
+for (const [i, a] of args.entries()) if (args[i - 1] === '--with') {
+  const [, what, figure, value] = a.match(/^(\w+)\.(\w+)=(.+)$/);
+  RAY[what][figure] = JSON.parse(value);
+}
 const NEEDS_HORNS = new Set(['horns', 'shears']);
 const AIMS = { horns: (e) => e.role === 'rayhorn' || (e.role === 'devilfish' && e.ai.lost.hornR && e.ai.lost.hornL), hull: (e) => e.role === 'devilfish' };
 for (const hands of option('--hands', 'average,good').split(',')) for (const number of option('--sectors', '5,10').split(',').map(Number)) {
