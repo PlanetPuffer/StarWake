@@ -120,16 +120,16 @@ export const ATTACKS = Object.freeze({
       hold.way.divideScalar(pace || 1);
       flown(hold, pace, 300, 4, 1.6, 0.9, 0.7);
     },
-    /** Its arms go out as whoever it is for has been out of its plane a while: it is after them again. */
+    /** Its arms go out as whoever it is for has been out of its plane a while, and it is after them again: not before they are out, or it would carry them along. */
     over(ship, act) {
       const off = Math.abs(_to.copy(act.who.flight.position).sub(ship.flight.position).dot(act.way));
       if (clearOf(act, off > 0.8 * FIRE.arms.high * FIRE.arms.wide + 50)) act.fire.ends = Math.min(act.fire.ends ?? Infinity, act.fire.t + 0.5);
-      return act.t >= this.does || act.fire.ends !== undefined;
+      return act.t >= this.does || act.fire.t >= act.fire.ends;
     },
   },
   /** Fire from its whole rim, that falls all round whoever is under it, shuts, and comes up through them. */
   lid: {
-    likes: [1, 0], fire: 'lid', takes: 36, near: 640, far: 820, tell: FIRE.lid.warns, does: FIRE.lid.ends - FIRE.lid.warns,
+    likes: [1, 0], fire: 'lid', takes: 36, near: 640, far: 820, tell: FIRE.lid.warns, does: FIRE.lid.ends - FIRE.lid.warns, follows: 1.2,
     /** How deep its hem falls round one `far` under it who goes down at `down`: `room` farther, more than they would come by themselves. */
     deepFor: (far, down, room) => far + room + down * (down > 0 ? 1.5 : 0.9),
     /** That room, for one who flies `fast` at the most: now less, now all that they can get out of in the time, `draw` 0 to 1. */
@@ -153,7 +153,7 @@ export const ATTACKS = Object.freeze({
     },
     holds(ship, act, q, hold) {
       const pace = act.goes.length();
-      if (act.mode === 'tell') { // (as deep as they are going when it falls: who dived at once has it after them)
+      if (act.mode === 'tell' && act.t < this.follows) { // (as deep as they are going just before it falls: who dived at once has it after them)
         const far = _to.copy(q.position).sub(ship.flight.position).dot(act.way);
         act.fire.deep = Math.max(act.fire.deep, this.deepFor(far, act.way.dot(q.velocity), act.fire.room));
       }
@@ -172,7 +172,7 @@ export const ATTACKS = Object.freeze({
   },
   /** Fire out of the rim of its hole, none inside; then, by turns, out of the hole itself. */
   barrel: {
-    likes: [0, 1.2], all: true, burns: { hollow: 26, filled: 40 }, near: 480, far: 950, tell: FIRE.hollow.warns, does: FIRE.hollow.comes + FIRE.hollow.stands + FIRE.hollow.goes, chains: 0.8, leads: 0.55, follows: 0.8,
+    likes: [0, 1.2], all: true, burns: { hollow: 26, filled: 40 }, near: 600, far: 950, tell: FIRE.hollow.warns, does: FIRE.hollow.comes + FIRE.hollow.stands + FIRE.hollow.goes, chains: 0.8, leads: 0.55, follows: 0.8,
     place(ship, act, q, hold) { return faceOn(ship, q, hold, this, 1); },
     light(ship, act, q) {
       const { ai } = ship, kind = ai.filled ? 'filled' : 'hollow';

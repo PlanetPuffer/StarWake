@@ -18,9 +18,9 @@ export const FIRE = Object.freeze({
   /** What its three warships fire at each other: three rivers, `half` as wide and `tall` as deep, from `off` before one's bow to as near the next's. */
   war: Object.freeze({ warns: 1.4, half: 28, tall: 120, off: 60, ends: 5.4 }),
   /** Fire that stands out of the rim of the hole, `r` from its middle: none inside. */
-  hollow: Object.freeze({ warns: 2.5, r: 300, long: 2350, comes: 0.45, stands: 1.85, goes: 0.5, sways: 0 }),
+  hollow: Object.freeze({ warns: 2.8, r: 300, long: 2350, comes: 0.45, stands: 1.85, goes: 0.5, sways: 0 }),
   /** Fire out of the hole itself, in great rolls, `r` from its middle. Lit `sways` s after the hollow one, it sways as that one did. */
-  filled: Object.freeze({ warns: 4, r: 190, long: 2350, comes: 0.4, stands: 1.4, goes: 0.5, sways: 4.4 }),
+  filled: Object.freeze({ warns: 4, r: 190, long: 2350, comes: 0.4, stands: 1.4, goes: 0.5, sways: 4.7 }),
 });
 /** Seconds the whole of `kind` takes. */
 export const lasts = (kind) => { const f = FIRE[kind]; return f.ends ?? f.warns + f.comes + f.stands + f.goes; };
