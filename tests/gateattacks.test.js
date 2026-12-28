@@ -208,7 +208,7 @@ test('no attack but its door and its cartwheel, which go over you, takes it out 
 
 test('with a wing along, some of its aimed attacks are for a squadmate, their sign on them; one for all never is', () => {
   let aimed = 0, mates = 0;
-  for (const seed of [1, 2, 3]) {
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
     const seen = new Set();
     flyBoss({ boss: 'greatgate', number: 12, hull: 'wayfarer', wing: 3, mates: 3, tier: 'regular', hands: 'average', seed, roster: seed, seconds: 100, level: 3, watch(sim) {
       const { boss } = sim, act = boss?.alive ? boss.ai.act : null;
@@ -222,7 +222,7 @@ test('with a wing along, some of its aimed attacks are for a squadmate, their si
       if (act.who !== sim.player) { mates++; assert.ok(sim.wing.includes(act.who)); }
     } });
   }
-  assert.ok(aimed >= 6 && mates >= 1 && mates < aimed, `${mates} of ${aimed}`);
+  assert.ok(aimed >= 12 && mates >= 2 && mates < aimed, `${mates} of ${aimed}`);
 });
 
 test('never two at once from behind you: with one of its fires behind you, no other begins there', () => {
