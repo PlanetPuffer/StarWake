@@ -11,16 +11,16 @@ const range = (n, f) => Array.from({ length: n }, (_, i) => f(i)), ring = (r, a,
 /** 0 before `from`, 1 for `long`, 0 again, eased over `soft`. */
 const during = (t, from, long, soft = 0.3) => ease((t - from) / soft) * (1 - ease((t - from - long) / soft));
 /** A smooth way through `points` ([second, place]). */
-const way = (points) => (t) => {
+export const way = (points) => (t) => {
   const n = points.length, i = Math.max(0, Math.min(n - 2, points.findLastIndex(([s]) => s <= t))), at = (j) => points[clamp(j, 0, n - 1)], [t0, a] = at(i), [t1, b] = at(i + 1), h = t1 - t0, u = (t - t0) / h;
   const slope = (j) => { const [s0, p] = at(j - 1), [s1, q] = at(j + 1); return sub(q, p).map((v) => v / (s1 - s0)); }, m0 = slope(i), m1 = slope(i + 1);
   if (u < 0) return a.map((v, c) => v + m0[c] * h * u); if (u > 1) return b.map((v, c) => v + m1[c] * h * (u - 1));
   const u2 = u * u, u3 = u2 * u; return a.map((v, c) => v * (2 * u3 - 3 * u2 + 1) + m0[c] * h * (u3 - 2 * u2 + u) + b[c] * (3 * u2 - 2 * u3) + m1[c] * h * (u3 - u2));
 };
 /** A ship on `path` at `t`, leaning into its turns. */
-const flown = (path, t) => { const p = path(t), a = sub(p, path(t - 0.1)), b = sub(path(t + 0.1), p), d = unit(add(a, b)), pull = sub(b, a).map((v) => v / 0.01), l = Math.hypot(d[2], d[0]) || 1, side = (pull[0] * -d[2] + pull[2] * d[0]) / l; return yours(p, d, clamp(-side / 160, -1.25, 1.25)); };
+export const flown = (path, t) => { const p = path(t), a = sub(p, path(t - 0.1)), b = sub(path(t + 0.1), p), d = unit(add(a, b)), pull = sub(b, a).map((v) => v / 0.01), l = Math.hypot(d[2], d[0]) || 1, side = (pull[0] * -d[2] + pull[2] * d[0]) / l; return yours(p, d, clamp(-side / 160, -1.25, 1.25)); };
 /** You on `path`, your engine lit and the dust you go through. */
-function pilot(things, fx, path, t, k = 0.6) {
+export function pilot(things, fx, path, t, k = 0.6) {
   const me = flown(path, t); things.push(me); lit(fx, me, COLD, k);
   for (let i = 0; i < 170; i++) put(fx, 'ember', [me.at.map((v, c) => v + ((((hash(i, c + 40) * 700 - v) % 700) + 700) % 700) - 350), 0.5 + hash(i, 44) * 0.6, 0x9fb4d8, 0.55]);
   return me;
@@ -28,7 +28,7 @@ function pilot(things, fx, path, t, k = 0.6) {
 /** A squadmate on `path`. */
 const mate = (things, fx, path, t, k = 1.4) => { const m = flown(path, t); things.push(m); lit(fx, m, COLD, k); return m; };
 /** The eye behind the ship on `path`, both turned `w` of the way from its nose to `to`: the ship stays in the middle, low. */
-function chase(path, t, { far = 38, up = 10.5, side = 0, to = null, w = 0.5, lean = 0.3, shake = 0 }) {
+export function chase(path, t, { far = 38, up = 10.5, side = 0, to = null, w = 0.5, lean = 0.3, shake = 0 }) {
   const p = path(t), d = unit(sub(path(t + 0.05), path(t - 0.4))), l = Math.hypot(d[0], d[2]) || 1, right = [-d[2] / l, 0, d[0] / l], jolt = [0, 1, 2].map((c) => shake * Math.sin(t * (47 + c * 13) + c) * Math.sin(t * 23 + c * 2));
   const gaze = to ? unit(lerp(d, unit(sub(to, p)), w)) : d, eye = add(add(add(add(p, gaze, -far), right, side), [0, up, 0]), jolt), roll = flown(path, t).roll * lean;
   return { eye, look: add(add(eye, gaze, 500), jolt, 2), up: add([0, 1, 0], right, -roll) };
