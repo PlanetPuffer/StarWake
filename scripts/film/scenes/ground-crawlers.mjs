@@ -65,7 +65,7 @@ export const SCENES = {
     },
   },
   wall: {
-    words: 'Its guard keeps a wall of light between you and it. Go round, or over', seconds: 7, fov: 50, rigid: true, eye: () => by(150, 95, 105), at: () => by(45, 20, 10),
+    words: 'Its guard keeps a wall of light between you and it. Go round, or over', seconds: 6, fov: 50, rigid: true, eye: () => by(150, 95, 105), at: () => by(45, 20, 10),
     set() { its(1); seat(() => [260, 0, 60]); on(3, () => { ride(path, 0); point(middle()); }); path = (t) => by(230 * Math.cos(0.26 * t), 230 * Math.sin(0.26 * t), 55); },
     fly: flown(7, 0.05, 0.95),
   },
@@ -80,7 +80,7 @@ export const SCENES = {
     set() { its(1); on(9); left = [c.ship]; }, fly(u) { away(); if (left.length && u > 0.14) breaks(left.shift()); },
   },
   trouble: {
-    words: '', seconds: 8, hud: 'comms', fov: 58, rigid: true, eye: () => path[0], at: () => path[1],
+    words: 'Yours in trouble: the comms call you back', seconds: 8, hud: 'comms', fov: 58, rigid: true, eye: () => path[0], at: () => path[1],
     set() {
       its(0);
       sim.groundFight.air.call(sim.groundFight.armies[1], c);

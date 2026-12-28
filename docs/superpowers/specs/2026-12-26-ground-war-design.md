@@ -1165,6 +1165,28 @@ Behind the same key, on the ground war of PR 3b. In a file of its own (`src/sim/
 - **The frame** (`gpuframe`, High): `groundwar` 8.8 ms, 8.9 without it in the same run; a launch near by with a stroke behind it (`groundheavy`, new) 8.2.
 - **Not seen**: either by night, and how the sounds are to the ear (they are checked by their levels).
 
+### Row 10, the command crawlers (ground-crawler)
+
+- **One a side from sector 8** (`src/sim/warcrawler.js`; models `src/gen/shipkit/crawlers.js`), behind its last place with a guard of four round it: a shield vehicle, a flak tank, a tank and a rack. Its guns, racks and flares are parts, each shot off by itself. On the strip only (debug key); none at Cairn.
+- **So that nobody just guns it** *(Owner: "it should have a few defenses such as flares"; "somehow prevent the user from just gunning the objective and win it")*: the guard's wall of light is up toward whoever flies nearest within 700 before any hit, and holds 2.5 times a usual one; white flares when two missiles come, then none for 12 s; quick guns shoot missiles down, or six shots at a ship and 5 s of rest; at half its hull, once, 7 s of smoke. None of it is more hull, and none of it shuts a way.
+- *(Rulings.)* The quick guns fire at ships as well, 6 shots of 4. Your army's fire on yours does its whole damage. The crawler and its guard are in no army's list of marks. Its parts pay nothing until row 5. Its smoke is two clouds, one before and one behind its middle, for it is longer than one.
+- **Lost**, two of its army's squads never set out, and its flak and racks fire a third slower, its own guard's too.
+- **Yours**: one lot of theirs in three goes for it, and their great rockets from up to 1,000 off *(ruling: past their usual reach of 420, as none ever stood nearer than 481)*. Your side's control says so at half and at a quarter of its hull, never a wingman or your own ship, who are with you.
+- **Its end**: seven small blasts from end to end, one at a time, then a burnt wreck that stays till the battle is over.
+- **Measured** by `crawlerhands`, sector 8, 24 seeds, 180 s. Times are from the battle's start, of which 12 to 17 s is the way there:
+
+@@HANDS@@
+
+- **Before and after**, straight in: the good hand took 37 s for 0.4 of a hull before the guard's wall and the quick guns' rest, on 12 seeds.
+- **The battle** by `warform`, 24 seeds, 200 s:
+
+@@FORM@@
+
+- **Read blind** from 150 up among all the other kinds, by somebody told nothing: both named at once as their army's flagship, sure, the Citadel first of all, "a shield vehicle screens it".
+- **The frame** (`gpuframe`, High): beside it 6.8 ms. **In its smoke 9.5**, over the 9 asked and under the 12 every scene is held to; it was 15.3 before its clouds were looked along seven times a ray and only where they are. One usual smoke cloud that fills the view is 10.7. `groundwar` is as it was.
+- **Cairn** is as it was (`simtrace`, its 12 attacks, one seed).
+- **Every ground vehicle's left wheels turn about their own hubs** since this (`drawGround`): they were drawn as one with the right ones.
+
 ### PR 16, attacks on Cairn in waves and in three sizes (ground-waves)
 
 - **`src/sim/waves.js`** is section 3d's rule alone: a list of waves, each of lots, handed `first`, `lasts`, `breath` and `share`, and who calls it says how much of theirs still stands and whether there is room.

@@ -8,4 +8,3 @@
 - [ ] Its end: small blasts from end to end, then a wreck that stays. Is that enough for so large a thing?
 - [ ] Yours in trouble: do the comms make you turn back, and can you get there in time?
 - [ ] By ear: the quick guns, the flares, a part coming off, its end. They are sounds the game had.
-- [ ] By night: is the Citadel's hull light enough to read?
