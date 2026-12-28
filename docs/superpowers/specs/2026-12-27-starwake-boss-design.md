@@ -632,3 +632,20 @@ So at least 13 of 24 reach stage 4 even in the two that find it hardest. Those t
 **How much of a sign is on the screen as it lights** (`gatesigns.mjs`, good hands, few of each, so rough): of the wall two thirds (66 to 70%) and of the door about half (48 to 64%); pinwheel 70, lid 34, hollow 58, filled 36, slot 35, old war 18, cartwheel, cuts and rope 34 to 37. **This is settled as it is.**
 A pilot is turned away from the Gate more than half the time, so no distance shows them the whole of it: begun 100 to 200 farther off and held back up to 1.2 s, the wall came to 79% and the door to 60, but stage 1 took 142 s in place of 88 and the attacks grew soft. What is off the screen is
 told by the arrow at its edge and the line in the comms, as for every other attack in the game.
+
+### Step 3: stages 4 and 5, both changes and its end
+
+**Files.** `src/sim/`: `gatebroken.js` (let go, the millstones, the geysers; its two wheels; the warships it has thrown) and `gateheart.js` (wreck to wreck, the flower, whole again; its last stand). Its dead ring, a thrown warship and its wreck are bodies of
+their own (`gatebody.js` `husk`, `throwArc`, `breakOpen`). Tests `gatebroken`, with `gatewaysout` and `gateseen` for all sixteen; film `gate-heart`.
+
+**Changed from the design, by measure or by look.**
+
+- *The changes into stages 4 and 5* are 3.6 and 4 s, not ten: moments, with nothing fired in them. An attack cut short by one eases out: its wheels, its door and its horns go on from where they are.
+- *Let go:* 1.6 s of sign, down two lines of blue lights. It throws the warship most before your eyes, so that you see her go. From 1,000 to 1,700 off, 35 s apart at the least.
+- *The millstones:* sign 2.4 s; the way out is the hole, or far out sideways.
+- *The geysers:* a plate glows 1.8 s before it goes, not half a second. Twelve pillars, five a second: on you, beside you, and farther along the way you go, before your eyes. One in them is hurt every 1.2 s at the most.
+- *Wreck to wreck:* sign 2.6 s for each leap. If nobody is to be had before a wreck within 4 s, it leaps from where it is. The second leap's sign is on whom that one is for, a squadmate too.
+- *The flower:* three gold petals and three crimson. It opens tilted to you, as it must to come down on you, so from the seat you see the near petals and not all six round it as the film drew them.
+- *Whole again:* sign 4.8 s, shut at 6.1, bursts at 7.4. It goes along with whoever flies on, in its plane too: before, the quickest ships outran the burst, a way out nobody was shown. Each ship it threw leaves a gap in the circle, the ring and the burst.
+  At its last quarter its hull stays shut till this is over, once.
+- *Its end:* small blasts round its rim, and no fireball of a boss's over it, which hid it as it opened. It stands (`sim.gateWreck`), and `{ type: 'greatgate', what: 'open' }` says when: the duel will begin from it.
