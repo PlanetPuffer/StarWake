@@ -363,6 +363,8 @@ export function createSurfaceWorld(sim, root, scene, bake) {
 
   return {
     sky, sun, shade,
+    /** What smoke over it is drawn with: its sheet of clouds, and its sky's uniforms. */
+    smoke: { sheet: sheet.texture, air },
     /** The colours of its air, open sky, sun and clouds as built, for the hours to start from (base/hours.js). */
     get day() { return { horizon: horizon.clone(), zenith: zenith.clone(), sky: open.color.clone(), key: sunColor.clone(), clouds: cloudTones(plan.biome, { zenith, horizon }) }; },
     /** In the light `l` of an hour ({ horizon, zenith, clouds, sun, key, up, sky, hemi, ambient }, see base/hours.js); how its sun shines on what stands there is the caller's (base/daylight.js). */

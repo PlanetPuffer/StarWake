@@ -197,7 +197,7 @@ export function* buildView(sim, gfx, base = null) {
   const gate = createGate();
   root.add(gate.object);
   const walker = sim.walker ? createWalkerView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000), effects) : null;
-  const war = sim.groundFight?.places ? createWarView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000)) : null; // two armies' posts
+  const war = sim.groundFight?.places ? createWarView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000), world.smoke) : null; // two armies' posts, and the war round them
   const airfield = sim.airfield ? createAirfieldView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000), effects, { meshOf: actors.meshOf, shade: world.shade }) : null;
   if (sim.diver) yield* diverShapes(sim.diver.side);
   const diver = sim.diver ? createDiverView(sim, root, sunDirection(sim.terrain.plan).multiplyScalar(1000), effects) : null;

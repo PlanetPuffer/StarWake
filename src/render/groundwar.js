@@ -4,8 +4,9 @@
 import * as THREE from 'three';
 import { PLACES } from '../gen/battlefield.js';
 import { MAST_LAMP, mast, ruin } from '../gen/shipkit/posts.js';
-import { createKit, SLOTS } from '../gen/shipkit/kit.js';
 import { radialFog } from './fog.js';
+import { plain } from './plainkit.js';
+import { createWarAround } from './wararound.js';
 import { createWreckFire } from './wreckfire.js';
 
 const TALL = 1.5;            // a mast is this much larger than its numbers, to be seen from 150 up
@@ -16,23 +17,9 @@ const BLINKS = 3;            // a lamp blinks so many times a second while someo
 const RUIN = Object.freeze({ tongues: 4, long: 9, trail: 135, wide: 7, sinks: 40 }); // what burns on a ruin: flames, their length, its smoke's, how far apart they stand, and how long the flames take to burn low (s)
 const UP = new THREE.Vector3(0, 1, 0), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
 
-/** What `draw` draws, as one plain geometry in `paints`. */
-function plain(draw, paints) {
-  const k = createKit();
-  draw(k);
-  const g = k.finish(), { slot } = g.attributes, colour = new Float32Array(slot.count * 3), of = SLOTS.map((name) => new THREE.Color(paints[name] ?? 0x808080));
-  for (let v = 0; v < slot.count; v++) of[slot.getX(v)].toArray(colour, v * 3);
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', g.attributes.position.clone());
-  if (g.index) out.setIndex(g.index.clone());
-  out.setAttribute('color', new THREE.BufferAttribute(colour, 3));
-  out.computeVertexNormals();
-  g.dispose();
-  return out;
-}
-
-/** The posts of `sim`'s battle in `root`, lit from `sun`: `update(dt, time, quality)`. */
-export function createWarView(sim, root, sun) {
+/** The posts of `sim`'s battle in `root`, lit from `sun`, and the war round them under `sky` (see wararound.js): `update(dt, time, quality)`, and `struck`, the shells that came down in it. */
+export function createWarView(sim, root, sun, sky) {
+  const around = createWarAround(sim, root, sky);
   const { places } = sim.groundFight, ground = (x, z) => sim.terrain.surfaceAt(x, z), material = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
   const masts = new THREE.InstancedMesh(plain(mast, PAINT), material, PLACES), lamps = new THREE.InstancedMesh(new THREE.OctahedronGeometry(LAMP, 1), radialFog(new THREE.MeshBasicMaterial({ toneMapped: false })), PLACES), ruins = new THREE.InstancedMesh(plain(ruin, BURNT), material, 2 * PLACES);
   for (const mesh of [masts, lamps, ruins]) { mesh.frustumCulled = false; root.add(mesh); } // (one draw each, and they stand from end to end of the strip)
@@ -62,7 +49,9 @@ export function createWarView(sim, root, sun) {
   }
 
   return {
+    struck: around.struck,
     update(dt, time, quality) {
+      around.update(dt);
       for (let i = stood.length - 1; i >= 0; i--) if (!stood[i][0][stood[i][1]].alive) wreck(stood.splice(i, 1)[0]);
       places.forEach((p, i) => {
         const by = p.by !== null && Math.sin(time * BLINKS * 2 * Math.PI) > 0 ? p.by : p.by === null ? p.side : null;
