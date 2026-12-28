@@ -1191,10 +1191,10 @@ Behind the same key, on the ground war of PR 3b. In a file of its own (`src/sim/
   | | in the air | vehicles lost, yours and theirs | won | how far the front goes |
   |---|---|---|---|---|
   | sector 5 | 11.0 | 10.7 and 3.0 | 0.13 | 130 |
-  | sector 8 | 12.2 | 9.8 and 4.8 | 0.04 | 126 |
-  | sector 8, you marking two | 11.3 | 8.9 and 13.4 | 0.92 | 168 |
+  | sector 8 | 12.1 | 10.0 and 4.3 | 0.04 | 136 |
+  | sector 8, you marking two | 11.6 | 8.2 and 13.8 | 0.96 | 160 |
 
-  Sector 5 is as before to the last figure. **Sitting out does not pay**: 0.04 against 0.92.
+  Sector 5 is as before to the last figure. **Sitting out does not pay**: 0.04 against 0.96.
 
 - **Read blind** from 150 up among all the other kinds, by somebody told nothing: both named at once as their army's flagship, sure, the Citadel first of all, "a shield vehicle screens it".
 - **The frame** (`gpuframe`, High): beside it 6.8 ms. **In its smoke 9.5**, over the 9 asked and under the 12 every scene is held to; it was 15.3 before its clouds were looked along seven times a ray and only where they are. One usual smoke cloud that fills the view is 10.7. `groundwar` is as it was.
