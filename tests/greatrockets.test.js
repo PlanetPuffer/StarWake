@@ -127,6 +127,44 @@ test('the second is for you only once you have done it 60 of damage', () => {
   assert.equal(hit.it.owed, 0, 'a hit is answered once');
 });
 
+test('with you out of its reach the second is for whoever of your wing is in it', () => {
+  const { sim, it, foes, before, run, stay } = alone('greatrockets', 1, { n: 1 });
+  stay(before(0, 0, 900));
+  sim.callWing({ elite: false });
+  const [mate] = sim.wing;
+  mate.arrival = 0;
+  foes[0].flight.position.copy(before(300));
+  shoot(sim, it.ship.flight.position.clone(), new Vector3(0, -1, 0), 1, 61 * sim.difficulty.hull);
+  const targets = new Set();
+  run(9, () => {
+    mate.flight.position.copy(before(120, 60, 120));
+    mate.flight.velocity.set(0, 0, 0);
+    sim.ordnance.forEachActive((o) => { if (o.skin > 0 && o.target) targets.add(o.target); });
+  });
+  assert.deepEqual([...targets], [mate]);
+});
+
+test('its tank lost, it still fires once it has loaded: it calls for an exchange itself', () => {
+  let fired = 0;
+  for (const seed of [1, 3, 5]) {
+    const sim = warSim({ sector: 8, seed }), { armies } = sim.groundFight, idle = new Map();
+    sim.invincible = true;
+    for (let i = 0; i < 150 / DT; i++) {
+      for (const a of armies) for (const v of a.driven.list) if (v.kind === 'greatrockets') {
+        for (const o of v.war.squad.all) if (o !== v) o.ship.alive = false;
+        v.ship.dmg.hull = v.ship.dmg.hullMax = 1e5;
+        const p = v.ship.flight.position, near = a.marks.some(({ e }) => { const d = e.flight.position.distanceTo(p); return e.alive && d > 160 && d < 380; });
+        if (v.salvo.mode === 'set' && idle.get(v) > 0) fired++;
+        idle.set(v, near && v.salvo.mode === 'pack' && v.salvo.timer === 0 ? (idle.get(v) ?? 0) + DT : 0);
+        assert.ok(idle.get(v) < 25, `seed ${seed}, ${a.side}: loaded and with someone in reach for ${idle.get(v).toFixed(0)} s`);
+      }
+      sim.step(DT, controls(sim));
+      sim.drainEvents();
+    }
+  }
+  assert.ok(fired > 3, `${fired} salvos`);
+});
+
 test('it reaches somebody who does not move, and does 60 to them, not 160', () => {
   const { sim, run } = provoked(61);
   sim.invincible = false;

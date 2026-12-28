@@ -2,9 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
+import { createRng } from '../src/core/rng.js';
 import { atCoils } from '../src/sim/arcgun.js';
 import { gunPoint } from '../src/sim/pivots.js';
 import { VEHICLES } from '../src/sim/vehicles.js';
+import { createExchanges } from '../src/sim/warexchange.js';
 import { WALL, createWall, placeSheet } from '../src/sim/walls.js';
 import { alone } from './groundwarkit.js';
 import { DT } from './simkit.js';
@@ -135,4 +137,14 @@ test('broken as its horns fill, it strikes nobody', () => {
     assert.equal(events.filter((e) => e.type === 'warArc').length, 0, `army ${a}, ${filled} s in`);
     assert.ok(foes.every((e) => took(e) === 0));
   }
+});
+
+test('it waits for no exchange: one that opens holds a tank back, never its horns', () => {
+  const vehicle = (kind, e) => ({ kind, wait: 0, gap: 0, ship: { alive: true }, aim: e ? { e } : null }), foe = { alive: true, ai: {} };
+  const tank = vehicle('tank', foe), gun = vehicle('arcgun'), squad = { all: [tank, gun], exchange: null, rests: 0, across: 0 }, armies = [{ squads: [squad] }, { squads: [] }];
+  let t = 0;
+  const exchanges = createExchanges({ armies, rng: createRng(1), now: () => t });
+  for (; t < 20 && !squad.exchange; t += DT) exchanges.step(DT);
+  assert.ok(squad.exchange && tank.wait > 0);
+  assert.equal(gun.wait, 0);
 });

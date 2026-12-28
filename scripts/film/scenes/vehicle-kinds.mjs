@@ -11,7 +11,7 @@ export const SCENES = Object.fromEntries(KINDS.map(([a, kind], i) => [`n${i + 1}
   set: () => {
     if (!sim?.groundFight?.places) { groundWar('push', { n: 8 }); for (let t = 0; t < 45; t += 1 / 60) { park(v(0, 900, 0)); sw.advance(1 / 60); } }
     const fits = (x) => x.kind === kind && x.ship.alive && !x.ship.ai.war.dug && x.ship.dmg.hull > 0.7 * x.ship.dmg.hullMax && (!x.salvo || (x.salvo.mode === 'pack' && x.salvo.timer === 0)); // (whole, and a rack with its rockets in it: they are gone 11 seconds of a salvo's 14)
-    for (let t = 0; t < 60 && !(who = sim.groundFight.armies[a].driven.list.find(fits)); t += 1 / 60) sw.advance(1 / 60);
+    for (let t = 0; t < 300 && !(who = sim.groundFight.armies[a].driven.list.find(fits)); t += 1 / 30) sw.advance(1 / 30); // (an army has one of a heavy kind at a time, and may have none)
     const p = who.ship.flight.position, yaw = who.yaw + 0.7;
     eye.set(p.x + 105 * Math.sin(yaw), p.y + 150, p.z + 105 * Math.cos(yaw));
     overlay(() => { const q = who.ship.flight.position; label(`${i + 1}`, [q.x, q.y + 17, q.z]); });

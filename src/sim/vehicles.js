@@ -141,8 +141,8 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     const v = { ship, kind, st, swings: ATTACKERS[plan.design].swings, squad: n, lane, next: 1, job: jobOf(kind, n), counts: kind === 'stalker' ? COUNTS : 1, main: plan.pivots[0].guns.length, yaw, high: ship.flight.position.y - ground(a.x, a.z), look: rng.range(0, LOOK), wait: rng.range(0.5, 2), light: rng.range(0, 1), at: new Vector3(), near: null, rakes: 0, mark: null, late: 0, lights: false, glance: 0, skew: 0, barred: 0, gap: 0, stood: 0, aim: null, turned: null, until: 0, lit: 0, shots: 0, i, waits: false, stands: false, found: { e: null, kind: null }, slope: leans ? { up: new Vector3(0, 1, 0), to: new Vector3(0, 1, 0), wait: 0 } : null, from, exits, up: a.up ?? 0, tip: 0 };
     if (kind === 'rack') Object.assign(v, { salvo: salvoState(v.wait), over: new Vector3(), foe: null, struck: null, since: 0 }); // `foe`: whom its salvo is for, or null for the ground at `over`; `struck`: who hit it last, till `since`
     if (kind === 'shield') Object.assign(v, { wall: arms.wall(ship, size), faces: null, struck: null, since: 0, idle: Infinity }); // `faces`: the yaw it turns to; `struck`: who of you hit it last, till `since`; `idle`: s with nobody to face
-    if (kind === 'greatrockets') { // `over`: where the next is to come down; `spot`: where the first was sent; `owed`: what whoever of you has done to it since it last answered; `skin`: what its rockets still take on their rails; `down`: who brought it down
-      Object.assign(v, { salvo: salvoState(v.wait), over: new Vector3(), spot: new Vector3(), owed: 0, skin: 0, down: { by: null, source: -1 } });
+    if (kind === 'greatrockets') { // `over`: where the next is to come down; `crowd`: whom it would fire at now, loaded, for which its squad may open an exchange; `spot`: where the first was sent; `owed`: what whoever of you has done to it since it last answered; `skin`: what its rockets still take on their rails; `down`: who brought it down
+      Object.assign(v, { salvo: salvoState(v.wait), over: new Vector3(), spot: new Vector3(), crowd: null, owed: 0, skin: 0, down: { by: null, source: -1 } });
       ship.ai.loaded = v.main;
       ship.struckHull = (...hit) => struckRails(v, ...hit);
     }
@@ -607,11 +607,11 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     }
     return best;
   }
-  /** Lays great rockets `v` on such a crowd, into `over`, elsewhere than `not`; whether there is one. */
+  /** Lays great rockets `v` on such a crowd, into `over`, elsewhere than `not`; whom, or null. */
   function layOver(v, not = null) {
     const e = crowd(v, v.st.blast, v.st.least, not);
     if (e) v.over.copy(e.flight.position);
-    return e !== null;
+    return e;
   }
   /** Great rockets stand to fire: the hull turns to where the first is to come down, the rails rise, both go up and over, and it lies bare till it has loaded. The second is for whoever of you has done it enough. */
   function great(v, dt) {
@@ -620,12 +620,13 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     s.timer = Math.max(0, s.timer - dt);
     if (s.mode === 'pack') {
       v.look -= dt;
-      if (v.look <= 0) { v.look += LOOK; v.stands = s.timer === 0 && fires(v) && arms.room(v.main) && layOver(v); }
+      if (v.look <= 0) { v.look += LOOK; v.crowd = s.timer === 0 && arms.room(v.main) ? layOver(v) : null; v.stands = v.crowd !== null && fires(v); }
       const off = v.stands ? wrap(Math.atan2(p.x - v.over.x, p.z - v.over.z) - v.yaw) : 0;
       if (v.stands && Math.abs(off) > TRUE) turn(v, off, dt);
       else if (v.stands) {
         if (begins(v, st.salvo.set + st.salvo.every + flightOf(v))) {
           s.mode = 'set';
+          v.crowd = null;
           v.skin = st.rails.skin * sim.difficulty.hull;
           emit({ type: 'rails', what: 'rise', id: ship.id, side: ship.side, pos: p.clone(), delay: st.salvo.set });
         } else v.stands = false;
@@ -642,14 +643,20 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
   }
   /** How long one of `v`'s takes up and over to where it is laid (s). */
   const flightOf = ({ ship, over, st }) => hypot2(over.x - ship.flight.position.x, over.z - ship.flight.position.z) / (st.shot * Math.cos(st.loft));
-  /** One of `v`'s two leaves: the `last` at whoever of you has done it enough, if they are in reach; else at where most stand, for the last elsewhere than the first. */
+  /** You, where `p` sees you within `reach`; else the nearest of your wing it sees; or null. */
+  function inAir(p, reach) {
+    if (sees(sim.player, p, reach)) return sim.player;
+    let best = null, least = reach;
+    for (const e of sim.wing) { const d = e.flight.position.distanceTo(p); if (d < least && e.arrival <= 0 && e.side === sim.player.side && sees(e, p, reach)) [best, least] = [e, d]; }
+    return best;
+  }
+  /** One of `v`'s two leaves: once you or yours have done it enough, the `last` at you, or with you out of reach at one of your wing; else at where most stand, for the last elsewhere than the first. */
   function sendGreat(v, last) {
-    const { ship, st, salvo: { sent } } = v, by = sim.player, p = ship.flight.position;
+    const { ship, st, salvo: { sent } } = v, foe = last && !prey && v.owed >= st.owes * sim.difficulty.hull ? inAir(ship.flight.position, st.air) : null;
     ship.pivots[0].fired = sim.time;
     ship.ai.shots++;
     gunPoint(ship, sent - 1, _from);
     _dir.set(0, Math.sin(st.loft), -Math.cos(st.loft)).applyQuaternion(ship.flight.quaternion);
-    const foe = last && !prey && v.owed >= st.owes * sim.difficulty.hull && sees(by, p, st.air) ? by : null;
     if (foe) v.owed = 0;
     else layOver(v, last ? v.spot : null); // (with nobody left there it goes where the first was laid)
     v.spot.copy(v.over);
@@ -677,9 +684,9 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     v.lit = Math.max(0, v.lit - dt);
     ai.charge = 1 - v.lit / st.lit;
     if (v.lit > 0) return;
-    const struck = holds && off <= ON_ARC && clear(leaves(v, 0, 0, null), holds.flight.position, holds);
+    const struck = holds && off <= ON_ARC && clear(gunPoint(ship, 0, _from), holds.flight.position, holds);
     v.wait = struck ? st.every : DIES;
-    if (struck) arms.arc(ship, _from, holds, st);
+    if (struck) arms.arc(ship, leaves(v, 0, 0, null), holds, st);
     else emit({ type: 'warArc', what: 'dies', id: ship.id, side: ship.side, pos: ship.flight.position.clone() });
   }
 

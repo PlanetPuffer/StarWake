@@ -23,6 +23,7 @@ export const YOUR_ARMS = Object.freeze({
 });
 /** Exchanges at once, for how long that many (s); how long one lasts and a squad is quiet after it; how far apart two are; and how late whoever is shot at answers. */
 const AT_ONCE = [3, 3, 2, 3, 2, 1], TILL = [10, 18], LASTS = [6, 10], RESTS = [3, 7], APART = 95, ANSWERS = [0.6, 1.8], OPENS = 1.3;
+const FREE = new Set(['flaktank', 'siegegun', 'arcgun']); // these are not held back as one opens
 const SPOTTED = 8;               // s: a squad that aims at what you have hit goes first
 const DOWN = Object.freeze({ siegegun: 1.6, rack: 2.4, greatrockets: 3 }); // s a great shell's burst takes, the last of a salvo to come down, and a great rocket's column to thin
 
@@ -31,11 +32,16 @@ export function createExchanges({ armies, rng, now }) {
   const list = [], able = [], busy = new Map(armies.map((a) => [a, { siegegun: 0, rack: 0, greatrockets: 0 }]));
   let most = 2, till = 0, wait = 1.5;
 
-  const aimOf = ({ all }) => { for (const v of all) if (v.ship.alive && v.kind !== 'siegegun' && v.aim?.e.alive) return v.aim; return null; };
+  /** Whom `squad` would open an exchange with: whoever one of it aims at, or its great rockets, loaded, would come down on; null with none. */
+  const aimOf = ({ all }) => {
+    for (const v of all) if (v.ship.alive && v.kind !== 'siegegun' && v.aim?.e.alive) return v.aim.e;
+    for (const v of all) if (v.ship.alive && v.crowd?.alive) return v.crowd;
+    return null;
+  };
   /** `squad` fires from `after` seconds on, each at its own moment. */
   function opens(squad, x, after) {
     squad.exchange = x;
-    for (const v of squad.all) if (v.kind !== 'flaktank' && v.kind !== 'siegegun') { v.wait = Math.max(v.wait, after + rng.range(0, OPENS)); v.gap = Math.max(v.gap, after + rng.range(0, OPENS)); } // (what goes at whoever flies waits for nobody)
+    for (const v of squad.all) if (!FREE.has(v.kind)) { v.wait = Math.max(v.wait, after + rng.range(0, OPENS)); v.gap = Math.max(v.gap, after + rng.range(0, OPENS)); } // (what goes at whoever flies waits for nobody, nor what has a rest of its own)
   }
   const quiet = (squad) => { if (squad) { squad.exchange = null; squad.rests = rng.range(...RESTS); } };
   function begin() {
@@ -44,12 +50,12 @@ export function createExchanges({ armies, rng, now }) {
     for (const a of armies) for (const s of a.squads) {
       const aim = s.exchange || s.rests > 0 ? null : aimOf(s);
       if (!aim || list.some((x) => Math.abs(x.across - s.across) < APART)) continue;
-      const hit = a === armies[0] && now() - (aim.e.spottedAt ?? -Infinity) < SPOTTED;
+      const hit = a === armies[0] && now() - (aim.spottedAt ?? -Infinity) < SPOTTED;
       if (hit && !first) { first = true; able.length = 0; }
       if (hit === first) able.push(s);
     }
     if (!able.length) return;
-    const a = rng.pick(able), { e } = aimOf(a), b = e.ai.war?.squad ?? null, x = { a, b: b && !b.exchange ? b : null, stand: b ? null : e, across: a.across, left: rng.range(...LASTS) };
+    const a = rng.pick(able), e = aimOf(a), b = e.ai.war?.squad ?? null, x = { a, b: b && !b.exchange ? b : null, stand: b ? null : e, across: a.across, left: rng.range(...LASTS) };
     list.push(x);
     opens(a, x, 0);
     if (x.b) opens(x.b, x, rng.range(...ANSWERS));
