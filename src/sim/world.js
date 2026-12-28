@@ -1093,7 +1093,7 @@ export function createSim({
       callsign: undefined, temper: undefined, beacon: undefined, wing: undefined, brood: undefined, spore: undefined,
       leaving: undefined, escaped: undefined, ace: undefined, nature: undefined, terms: undefined,
       holdUntil: undefined, asked: undefined, arrivedAt: undefined, rally: undefined, rallyAt: undefined,
-      attacker: undefined, attackedAt: undefined, keeps: undefined, quarry: undefined, screenT: undefined, escorts: undefined, led: undefined,
+      attacker: undefined, attackedAt: undefined, keeps: undefined, raider: undefined, quarry: undefined, screenT: undefined, escorts: undefined, led: undefined,
     };
   }
 
@@ -2687,9 +2687,9 @@ export function createSim({
     const grown = (e, hull, shield) => { e.dmg = createDamageable({ hull, shield }); };
     return {
       theirs, grown,
-      dropship(at, facing) {
+      dropship(at, facing, tough = 1) {
         const look = looks.int(0, 0xffffffff), e = addEnemy('dropship', at, facing, look, { side: by, body: planLander(createRng(look), by), paint: { ...DROPSHIP_PAINTS[by] } });
-        grown(e, e.dmg.hullMax * DROPSHIP_HULL, e.dmg.shieldMax * DROPSHIP_SHIELD);
+        grown(e, e.dmg.hullMax * DROPSHIP_HULL * tough, e.dmg.shieldMax * DROPSHIP_SHIELD * tough);
         e.dmg.regenRate = 0;
         e.ai.power = DROPSHIP_FIRE * sim.difficulty.damage;
         return theirs(Object.assign(e, { ofLanding: true }));
@@ -6792,14 +6792,14 @@ export function createSim({
    * What a kill of `ship` pays before the combo: a boss's or its part's POINTS at its boss's pay scale, rounded; any
    * other's POINTS times its rank, ELITE_POINTS for a kitted elite and ACE_POINTS for an ace; a woken wreck WAKE_SCORE of
    * its POINTS, rounded. A ship of a boss-less sector's final wave pays FINALE_PAY of that, rounded, and the lead the
-   * final wave was given as a plain ship (the boss odds design, Built). A part pays once a place:
+   * final wave was given as a plain ship (the boss odds design, Built). One of many has its share of it alone (its `raider`'s, baseraiders.js). A part pays once a place:
    * one in a place already paid (a socket's rebuild) pays nothing.
    */
   function pointsOf(ship) {
     if (paidFor(ship)) return 0;
     const scale = payScaleOf(ship);
     if (scale) return Math.round(POINTS[ship.role] * scale);
-    const points = ship.woken
+    const points = ship.raider ? Math.round(POINTS[ship.role] * ship.raider.paysShare) : ship.woken
       ? POINTS[ship.role] * WAKE_SCORE // a woken wreck, at its share (it never carries a kit)
       : POINTS[ship.role] * (!ship.kit || ship.finaleLead ? 1 : ship.ace ? ACE_POINTS : ELITE_POINTS);
     return Math.round(finale && !cruiserDue && ship.wave === waves.length - 1 ? points * FINALE_PAY : points); // a cruiser's has none of the ships that share is for
@@ -6822,12 +6822,12 @@ export function createSim({
   /** How many times as often things drop here: SALVAGE_DROPS in a salvage field, else once. */
   const salvaged = () => (twist === 'salvage' ? SALVAGE_DROPS : 1);
 
-  /** A player kill may leave a hull patch or a credit chip where it died (more often in a salvage field), if the pool has room. */
+  /** A player kill may leave a hull patch or a credit chip where it died (more often in a salvage field, less often one of many: its `raider`'s share), if the pool has room. */
   function dropFrom(ship) {
-    const roll = dropRng.next() / salvaged();
+    const part = ship.raider?.paysShare ?? 1, roll = dropRng.next() / (salvaged() * part);
     const kind = roll < DROP_HULL ? 'hull' : roll < DROP_HULL + DROP_CHIP ? 'credits' : null;
     if (kind) addPickup(kind, ship.flight.position, ship.flight.velocity.clone().multiplyScalar(DROP_CARRY), false);
-    const pod = seeds?.drop();
+    const pod = part === 1 || dropRng.chance(part) ? seeds?.drop() : null;
     if (pod) addPickup('seed', ship.flight.position, ship.flight.velocity.clone().multiplyScalar(DROP_CARRY), false, pod);
   }
 

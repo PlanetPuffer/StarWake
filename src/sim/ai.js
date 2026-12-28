@@ -1089,7 +1089,7 @@ export const leftToYou = (e) => Boolean(e.ace) && !e.friendly;
  * escort on watch (see escort) takes only a ship within ESCORT_REACH of its guard, else none. A rider takes only a
  * ship it may (see rideable). With no one else out, the player or null. Draws nothing.
  * One that keeps note of who hurts it (a warden: see the world's hurt) counts them as nearer (bossquarry.js stung).
- * `spare`: a ship it is kept off (a flight's two on you: see squad.js). A rival with a score to settle goes for whoever
+ * `spare`: a ship it is kept off (a flight's two on you: see squad.js); one whose `raider` says it `leavesYou` leaves you to the others of its force while there is anyone else (baseraiders.js). A rival with a score to settle goes for whoever
  * they are sworn to before all that, while they show (see swornFoe).
  */
 export function pickQuarry(ship, sim, spare = null) {
@@ -1098,7 +1098,7 @@ export function pickQuarry(ship, sim, spare = null) {
   const oath = swornFoe(ship, sim);
   if (oath && oath !== spare) return oath;
   if (ship.raids?.alive && !ship.friendly && !(ship.raids === p && p.unseen) && !(sim.time - ship.spottedAt <= RAID_TURNS)) return ship.raids; // sent at your base itself (see basefight.js), or at what a story's sector says (storystrikes.js), till you hit it
-  const habit = ship.flying?.habit, seen = p !== spare && p.alive && !p.unseen && hostile(ship.side, p.side) && watched(p);
+  const habit = ship.flying?.habit, seen = p !== spare && !ship.raider?.leavesYou && p.alive && !p.unseen && hostile(ship.side, p.side) && watched(p);
   if (habit === 'grudge' || habit === 'guardian') {
     const g = habit === 'grudge' ? grudgeOf(ship, sim) : guardOf(ship, sim);
     if (g && g !== spare && (habit === 'grudge' || watched(g))) return g; // an escort on watch guards a wingmate only within its reach
@@ -2994,10 +2994,13 @@ export function aiControls(ship, sim, dt, dodge = null) {
     if (!bay) ship.escort = null;
     else if (ship.flight.position.distanceTo(bay.flight.position) > BAY_REACH) return closeOn(ship, sim, bay.flight.position, ship.escort.flight.velocity, flightOf(ship), 1.5);
   }
-  // Your Hive-ark's skimmers circle it while there is no one near it to take (see hivehome.js).
+  // Your Hive-ark's skimmers circle it while there is no one near it to take (see hivehome.js); one that keeps so by a ship of theirs goes for `whoever` comes near it, you too (baseraiders.js).
   if (ship.keeps) {
-    const { position, velocity, about, reach } = ship.keeps, q = sideQuarry(ship, sim);
-    if (!q || q.flight.position.distanceTo(about) > reach) return closeOn(ship, sim, position, velocity, flightOf(ship), 1.5);
+    const { position, velocity, about, reach, whoever } = ship.keeps, q = whoever ? preyShip(ship, sim) : sideQuarry(ship, sim);
+    if (!q || q.flight.position.distanceTo(about) > reach) {
+      if (whoever) interrupt(ship); // (an aim it had begun is let go, not taken up again where it was)
+      return closeOn(ship, sim, position, velocity, flightOf(ship), 1.5);
+    }
   }
   // A fusion flies its role's way erratically (see fusion.js): its behaviour's clock at its pace, its headings jittered.
   const e = ship.erratic, clock = e ? dt * e.pace : dt;

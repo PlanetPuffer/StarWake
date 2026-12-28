@@ -1,20 +1,23 @@
 // The base's own ships in a fight in space over it (the home-planet design's §4 "In space"): up to eight rise from the planet in one group a
 // few seconds after you come out over it, and pass you on their way to the fight; as one falls or goes down hurt the next that waits comes
 // up. One at RETREAT_AT of its hull dives home, is gone once in the planet's air, and comes up again mended after REPAIR_TIME. Who they
-// are, how tough and how they fight: baseships.js, whose roster over the ground is another way home. The outposts' ships keep by their hills.
+// are, how tough and how they fight: baseships.js, whose roster over the ground is another way home. Two of them go with you (one with two or three up, none with one), the rest stand
+// between the way down and whoever comes for it (createDuties there). The outposts' ships keep by their hills.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { MEDICAL, levelLeft } from './base.js';
-import { UP_MOST, beaconSpec, onLine, ownSpec, STRIP_HOST } from './baseships.js';
+import { UP_MOST, beaconSpec, createDuties, onLine, ownSpec, STRIP_HOST } from './baseships.js';
 import { REPAIR_TIME, RETREAT_AT } from './capitalraid.js';
 
 const FIRST = 5;                // s after you arrive that the first of them rise
 const RISE = Object.freeze({ takes: 9, alone: 6, speed: 95, joins: 42, ahead: 72, off: 9, apart: 13 }); // s the group takes up to you, and one alone to over the way down; how fast they are then, alone and with you (faster, they would swing round behind you first); how far ahead of you they come up, how far to a side of your nose the nearest are, and how far from each other
 const NEXT = 1.5;               // s between two that come up alone
 const DIVE = Object.freeze({ takes: 4, from: 90 }); // s from over the way down till the planet's air has it; how near it comes to that by itself
-const BEAT = Object.freeze({ out: [160, 420], high: [60, 260], there: 70 }); // with nobody to fight they circle the way down so far out and so high over it
+const BEAT = Object.freeze({ out: [160, 420], high: [40, 240], arc: 1.1, there: 70 }); // with nobody to fight they go to and fro before the way down, on the side the attack comes from: so far out, so high over it and at most so far round (radians)
 const COME = Object.freeze({ out: 380, high: 240, apart: 38 }); // where the Beacon's come in, round the way down
-/** Units from the way down within which they meet a dropship: farther out it is yours to go for, and what you leave they take. */
+/** Units from the way down within which those that guard it meet whoever comes: farther out he is yours to go for, and what you leave they take. */
 export const GUARD = 760;
+const SHARES = 0.3;             // s between two looks at who goes with you
+const BEACONS = 16;             // the place on the roster of the first of the Beacon's
 const TURN = 3;                 // rad/s at most, on its way
 const UP = new Vector3(0, 1, 0);
 
@@ -28,16 +31,17 @@ export function createShipsUp({ sim, emit, ship }, { rng, base, broken, out, hom
   const own = onLine(base).map((o) => ({ ...o, at: 'waits', left: 0, again: false, w: null, t: 0, takes: 0, from: new Vector3(), out: new Vector3(), to: new Vector3(), on: new Vector3(), joins: false, by: new Vector3() })); // (`joins`: on its way up to you, wherever you are, to `by` from you)
   const turn = [...own];
   const guards = Object.freeze({ at: over, r: GUARD });
-  let wait = FIRST, first = true;
+  const free = [], shareDuties = createDuties(); // those that fly for themselves, by the line
+  let wait = FIRST, first = true, shares = 0;
   const bay = () => levelLeft(base, 'medical', broken);
   /** With nobody to fight: the next place on ship `w`'s round, its `n`th, `some(k)` a draw of its own. */
   const beat = { there: BEAT.there, next(w, n, some, to) {
-    const p = _at.copy(w.flight.position).sub(over), a = Math.atan2(p.dot(way), p.dot(side)) + (w.beat % 4 < 2 ? 1 : -1) * (0.7 + 1.5 * some(1)), r = BEAT.out[0] + (BEAT.out[1] - BEAT.out[0]) * some(2);
-    to.copy(over).addScaledVector(side, Math.cos(a) * r).addScaledVector(way, Math.sin(a) * r).addScaledVector(out, BEAT.high[0] + (BEAT.high[1] - BEAT.high[0]) * some(3));
+    const a = (w.beat % 4 < 2 ? 1 : -1) * (n % 2 ? 1 : -1) * BEAT.arc * some(1), r = BEAT.out[0] + (BEAT.out[1] - BEAT.out[0]) * some(2);
+    to.copy(over).addScaledVector(way, Math.cos(a) * r).addScaledVector(side, Math.sin(a) * r).addScaledVector(out, BEAT.high[0] + (BEAT.high[1] - BEAT.high[0]) * some(3));
   } };
 
   function enrol(w, n) {
-    Object.assign(w, { beat: n, home: beat, keeps: null, guards, firstFor: n % 4 < 2 ? 'dropship' : 'cruiser' }); // (pair by pair, in turn)
+    Object.assign(w, { beat: n, home: beat, keeps: null, guards: null, withYou: null, firstFor: null });
     ids.add(w.id);
     ships.push(w);
     return w;
@@ -74,7 +78,7 @@ export function createShipsUp({ sim, emit, ship }, { rng, base, broken, out, hom
     call(n) {
       for (let i = 0; i < n; i++) {
         const at = over.clone().addScaledVector(way, -COME.out).addScaledVector(out, COME.high).addScaledVector(side, (i - (n - 1) / 2) * COME.apart);
-        enrol(ship(beaconSpec(i, rng), at, _at.copy(at).add(way)), 16 + i);
+        enrol(ship(beaconSpec(i, rng), at, _at.copy(at).add(way)), BEACONS + i);
       }
       emit({ type: 'baseShips', count: n });
     },
@@ -98,7 +102,8 @@ export function createShipsUp({ sim, emit, ship }, { rng, base, broken, out, hom
         Object.assign(o, { at: 'mends', left: REPAIR_TIME, w: null });
       }
     },
-    step(dt, over_ = false) {
+    /** `last`: no dropship and no cruiser of theirs is left or to come: there is nothing to guard, and they go out after the last raiders. */
+    step(dt, over_ = false, last = false) {
       let up = 0;
       for (const o of own) {
         const { w } = o;
@@ -124,6 +129,13 @@ export function createShipsUp({ sim, emit, ship }, { rng, base, broken, out, hom
           w.taxi = o;
         }
         if (flies(o)) up++;
+      }
+      if ((shares -= dt) <= 0) {
+        shares = SHARES;
+        free.length = 0;
+        for (const o of own) if (o.at === 'up') free.push(o.w);
+        for (const w of ships) if (w.beat >= BEACONS && w.alive) free.push(w);
+        shareDuties(free, last ? null : guards, SHARES);
       }
       for (let i = ships.length - 1; i >= 0; i--) if (!ships[i].alive) ships.splice(i, 1);
       if (over_ || (wait -= dt) > 0 || turn.length === 0 || up >= UP_MOST) return;

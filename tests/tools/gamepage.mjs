@@ -971,6 +971,12 @@ export const SCENES = {
       while (fight.broken.length < 9) fight.broken.push(fight.broken[0] ?? 'wall1');
       const at = new V().copy(${at}), to = fight.town.flight.position.clone(); to.lerp(fight.cruiser.flight.position, ${1 - down});
       f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, to, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`])),
+  // …and a siege of it as the most of them are up: raiders, two dropships, the cruiser and your base's ships, all before you.
+  overcairnfull: `if (!sw.attackBase('full', 'hegemony', 'siege', null, 'space')) throw new Error('no attack');
+    { const { sim } = sw, f = sim.player.flight, fight = sim.baseFight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, at = fight.way.clone().multiplyScalar(-420).add(new V(0, 120, 0)); sim.invincible = true;
+      const full = () => fight.cruiser?.alive && fight.fliers.length >= 6 && fight.landings.filter((k) => k.ship.alive && k.gone > 500).length >= 2;
+      for (let i = 0; i < 6000 && !full(); i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.advance(1 / 60); }
+      f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, fight.way.clone().multiplyScalar(500), new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`,
   basestreet: `sw.showBase('full', 'low');`, // …low among its buildings…
   basedrop: `sw.showBase('full', 'drop');`, // …and from out over the drop, as it is flown over
   basemending: `sw.showBase('mending', 'wall');`, // …and hurt, what its yard is on in scaffolding
