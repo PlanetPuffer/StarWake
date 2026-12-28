@@ -5501,6 +5501,13 @@ export function createSim({
     return null;
   }
 
+  /** Group `g` comes in at your back, `came` of it now: said once. */
+  function saidBehind(g, came) {
+    if (g.said || came.length === 0) return;
+    g.said = true;
+    emit({ type: 'huntersBehind' });
+  }
+
   /**
    * A barbshell clamped to a perch (see findPerch), sat PERCH_LIFT of its radius off the perch's surface, its mouth out
    * from it; with no perch in reach, loose at a spawn point. Unless the field is full (fieldMax).
@@ -11495,7 +11502,7 @@ export function createSim({
           e.attacker = true;
           if (!e.kit && !e.raid) warpIn(e); // the holder's attackers jump in on the convoy
         }
-        if (back && came.length > 0) emit({ type: 'huntersBehind' });
+        if (back) saidBehind(next, came);
         beacon?.sent(next, came);
         if (next.count <= 0) queue.shift();
       }
@@ -11577,7 +11584,7 @@ export function createSim({
           e.attacker = true;
           if (!e.kit && !e.raid) warpIn(e); // the holder's attackers jump in on the station
         }
-        if (back && came.length > 0) emit({ type: 'huntersBehind' });
+        if (back) saidBehind(next, came);
         wound?.sent(next, came);
         if (next.count <= 0) queue.shift();
       }

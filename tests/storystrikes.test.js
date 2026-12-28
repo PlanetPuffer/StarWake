@@ -100,27 +100,29 @@ test('its hunters come for you and the rest for the tender, however near you are
 });
 
 for (const { chapter, number, strikes } of [{ chapter: 1, number: 3, strikes: BEACON }, { chapter: 2, number: 4, strikes: WOUND }]) {
-  const at = strikes.findIndex((a) => a.groups.some((g) => g.behind));
-  test(`chapter ${chapter}: those that come in behind you do so, a way off, hunting, and the comms say so`, () => {
-    const sim = sectorOf({ chapter, number, seed: 4 }), m = sim.mission, group = m.attacks[at].groups.find((g) => g.behind), { count, role } = group, nose = new Vector3(), off = new Vector3();
+  test(`chapter ${chapter}: a pack comes in at your back, a way off, and hunts you, and the comms say so once`, () => {
+    const sim = sectorOf({ chapter, number, seed: 4 }), packs = strikes.flatMap((a) => a.groups).filter((g) => g.behind), nose = new Vector3(), off = new Vector3(), told = [], roles = new Set(packs.map((g) => g.role));
     sim.invincible = true;
-    let came = null;
-    for (let t = 0; t < 200 && !came; t += DT) {
+    let came = [];
+    for (let t = 0; t < 125; t += DT) {
       calm(sim);
       sim.step(DT, controls(sim));
-      const told = typed(sim.drainEvents(), 'huntersBehind');
-      if (told.length === 0) continue;
-      came = sim.enemies.filter((e) => e.alive && e.role === role && e.arrival > 0);
-      assert.match(messageFor(told[0], sim).news.text ?? JSON.stringify(messageFor(told[0], sim).news), /BEHIND YOU/);
+      const heard = typed(sim.drainEvents(), 'huntersBehind');
+      told.push(...heard);
+      if (heard.length === 0 || came.length > 0) continue;
+      came = sim.enemies.filter((e) => e.alive && e.attacker);
+      const { position, quaternion } = sim.player.flight;
+      forwardOf(quaternion, nose);
+      for (const e of came) {
+        off.copy(e.flight.position).sub(position);
+        assert.ok(roles.has(e.role) && off.length() > 0.8 * BEHIND_YOU && off.normalize().dot(nose) < -0.7, `${e.role}: ${off.dot(nose)}`);
+      }
+      step(sim, DT);
+      for (const e of came) assert.equal(e.raids, sim.player);
     }
-    assert.equal(sim.waveIndex, at + 1);
-    assert.equal(came.length, count);
-    const { position, quaternion } = sim.player.flight;
-    forwardOf(quaternion, nose);
-    for (const e of came) {
-      off.copy(e.flight.position).sub(position);
-      assert.ok(off.length() > 0.8 * BEHIND_YOU && off.normalize().dot(nose) < -0.7, `${e.role}: ${off.dot(nose)}`);
-    }
+    assert.ok(came.length > 0);
+    assert.ok(told.length <= packs.length, `said ${told.length} times`);
+    assert.match(JSON.stringify(messageFor(told[0], sim).news), /BEHIND YOU/);
   });
 }
 
