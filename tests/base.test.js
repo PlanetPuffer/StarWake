@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BUILDINGS, DEFENCES, SHIP_PRICES, SPOT_AT, TAUGHT, ZONES, allowed, baseAct, berthsOf, breakAt, countOf, brokenIn, fall, fixAll, keysOf, mergeBase, movesFor, newBase, onDuty,
+  BUILDINGS, DEFENCES, FEAST, QUIET, quieter, SHIP_PRICES, SPOT_AT, TAUGHT, ZONES, allowed, baseAct, berthsOf, breakAt, countOf, brokenIn, fall, fixAll, keysOf, mergeBase, movesFor, newBase, onDuty,
   placeOf, sceneOf, standingOf, thingAt, tookOff, tryAct, yardOn, yardWork,
 } from '../src/sim/base.js';
 import { createRng } from '../src/core/rng.js';
@@ -506,4 +506,21 @@ test('a save’s defence that can stand nowhere goes into the store, and one ove
     const { base } = mergeBase({ ...BASES.full, lots });
     assert.deepEqual([Object.keys(base.spots).length, base.store, base.ships.length], [26, [], 16]);
   }
+});
+
+test('the feast for an attack won: a sector less at each gate, over runs, gone with the tower; an old save has none', () => {
+  let base = { ...newBase(), feast: FEAST };
+  assert.equal(sceneOf(base).feast, FEAST);
+  assert.equal(mergeBase(JSON.parse(JSON.stringify(base))).base.feast, FEAST, 'the save keeps it');
+  assert.equal(fall({ ...base, spots: { ...base.spots } }, 'hegemony', onDuty(base)).feast, 0);
+  const left = Array.from({ length: FEAST + 1 }, () => (base = quieter(base)).feast);
+  assert.deepEqual(left, [3, 2, 1, 0, 0]);
+  assert.equal(base.quiet, 0);
+  assert.equal(quieter(base), base, 'nothing of it to make anew');
+  assert.deepEqual(['quiet', 'fell', 'feast'].map((k) => quieter({ ...base, quiet: 1, fell: 'hegemony', feast: 2 })[k]), [0, null, 1]);
+  const old = JSON.parse(JSON.stringify(newBase()));
+  delete old.feast;
+  assert.deepEqual(mergeBase(old), { base: newBase(), paidBack: 0 });
+  for (const feast of [undefined, -1, null, {}, 'x']) assert.equal(mergeBase({ ...old, feast }).base.feast, 0, String(feast));
+  assert.equal(mergeBase({ ...old, feast: 99 }).base.feast, FEAST);
 });

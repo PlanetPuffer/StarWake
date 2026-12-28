@@ -5471,6 +5471,26 @@ export const SCENARIOS = {
       ];
     },
   },
+  cairnreacts: {
+    describe: 'the moods of your base from your height (--gpu), by day and night: calm, the feast after an attack won and its last sector, hurt, and with its tower fallen; cairnalarm has the attack',
+    steps: ({ side }) => {
+      const { air, from } = OVER_CAIRN, SEAT = ['250, 430, 640', '0, 215, 40', 62], HURT = ['190, 330, 250', '20, 205, -20', 60];
+      const both = (state, tag, at) => [air(state), ...[['day', 12], ['night', 23]].flatMap(([name, hour]) => from(`${tag}-${name}`, hour, ...at, 8))];
+      return [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...both('fullport', 'calm', SEAT), ...both('feast', 'won', SEAT), ...both('feastlast', 'wonlast', SEAT), ...both('mending', 'hurt', HURT), ...both('broken', 'fallen', SEAT)];
+    },
+  },
+  cairnalarm: {
+    describe: 'an attack on your base beginning (--gpu), 0.5, 3, 6, 10 and 30 s in, from out over the drop and from over the wall, by day and night, and 4 and 22 s after it is won',
+    steps: ({ side }) => {
+      const DROP = ['250, 430, 640', '0, 215, 40', 62], WALLS = ['330, 330, 300', '-20, 215, 30', 62];
+      const look = (until, at, shot) => [{ call: `(() => { const sw = starwake, f = sw.sim.player.flight, c = sw.gfx.camera, from = sw.sim.time; for (let n = 0; n < 6000 && !(${until}); n++) { f.position.set(700, 420, 700); f.velocity.set(0, 0, 0); sw.advance(1 / 60); }
+        c.position.set(${at[0]}); c.up.set(0, 1, 0); c.lookAt(${at[1]}); c.fov = ${at[2]}; c.updateProjectionMatrix(); c.updateMatrixWorld(); sw.view.redraw(); return 'ok'; })()` }, { shot }];
+      const fight = (name, hour) => [{ call: `starwake.attackBase('fullport') ? 'ok' : 'FAIL'` }, { call: `(() => { const sw = starwake; sw.loop.setPaused(true); sw.sim.invincible = true; for (const id of ['hud', 'screen', 'dock']) document.getElementById(id)?.style.setProperty('display', 'none'); sw.day.set(${hour}); return 'ok'; })()` },
+        ...[0.5, 3, 6, 10, 30].flatMap((t) => [DROP, WALLS].flatMap((at, i) => look(`sw.sim.time >= ${t}`, at, `${name}-${i ? 'wall' : 'drop'}-${t}`))),
+        { call: `(() => { const sw = starwake; for (let n = 0; n < 1500 && sw.sim.baseFight.over !== 'won'; n++) { for (const e of sw.sim.enemies) if (!e.friendly) e.alive = false; sw.sim.player.flight.position.set(700, 420, 700); sw.advance(0.2); } return sw.sim.baseFight.over === 'won' ? 'ok' : 'FAIL'; })()` }, ...[4, 22].flatMap((t) => look(`sw.sim.time >= from + ${t === 4 ? 4 : 18}`, DROP, `${name}-won-${t}`))];
+      return [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 400 }, ...launchFromDock(6), ...fight('day', 12), ...fight('night', 23)];
+    },
+  },
   baselife: {
     describe: 'what moves over your base at peace (--gpu): from the strip, 60, 150 and 400 up and as View city has it, four shots six seconds apart each, by day, dusk and night; then near: the lift, what lands by its bridge, carts, crew, tug',
     steps: ({ side }) => {

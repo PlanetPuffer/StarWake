@@ -222,6 +222,8 @@ export const SHEET = Object.freeze({
   swarmStops: 0.6,
   airfieldScramble: 1,
   airfieldRun: 1,
+  townSiren: 1,
+  rocket: 0.7,
   diverPings: 1,
   diverWakes: 1,
   diverDives: 1,

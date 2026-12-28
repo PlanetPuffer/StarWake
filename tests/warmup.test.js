@@ -301,7 +301,7 @@ test('the programs are asked whether they are ready only once the GPU has taken 
 });
 
 test('over the base the camera takes no wall for one till it has once been clear of them all, and then keeps out of every one', () => {
-  const gfx = stubGfx(), sim = createSim({ seed: 1 }), base = { object: new THREE.Group(), fog: null, view: { eye: [0, 0, 0], look: [0, 0, 1], fov: 60 }, update() {} };
+  const gfx = stubGfx(), sim = createSim({ seed: 1 }), base = { object: new THREE.Group(), fog: null, view: { eye: [0, 0, 0], look: [0, 0, 1], fov: 60 }, update() {}, react() {} };
   const view = inOneGo(buildView(sim, gfx, base)), { position } = sim.player.flight;
   let wall = Infinity; // how far behind the ship something stands
   const far = () => { view.frame(1 / 60, 1, new THREE.Quaternion()); return gfx.camera.position.distanceTo(position); };

@@ -144,6 +144,24 @@ export function fireCart(c) {
   s.lathe([0, 1.3, -1.4], [[1.1, 0], [1.1, 1.8], [0.01, 2.2]], flat, { seg: 8 }); s.box([0.9, 0.5, 0.5], [0, 2.9, 2.4], LIT.amber); wheels(s, 1.3, [-2.2, 2.2]);
   c.lamp([0, 3.4, 2.4], 11, LIT.amber, 0.9);
 }
+/** One of the town's sirens, on its post: four horns and the amber lamp over them. They are put up as an attack begins. */
+export function siren(c) {
+  const { s } = c;
+  s.box([1.1, 7, 1.1], [0, 0, 0], P.white, { top: [0.6, 0.6] });
+  for (const e of [-1, 1]) for (const yaw of [0, TAU / 4]) s.stand([0, 5.2, 0], yaw, () => s.box([1.9, 1.5, 2.3], [0, 0, e * 1.3], P.rose, { top: [0.8, 0.8] }));
+  s.box([1.5, 2.4, 1.5], [0, 6.5, 0], LIT.amber, { cut: 0.4 });
+  c.lamp([0, 9, 0], 46, [1.7, 0.76, 0.1], 0.55);
+}
+/** What mends the town from the air, 20 long: a cream hull hung between four fans, a straw crane arm down its back, its work lamps on what is under it, an amber one blinking behind. */
+export function mender(c) {
+  const { s } = c, { flat, coat } = TRADES[1];
+  s.hull([[-9.5, 1.3, 1, 0, 5.4], [-7.4, 2.3, 1.7, 0, 5.2], [4.6, 2.3, 1.8, 0, 5.2], [7.6, 2, 1.5, 0, 4.9], [9.8, 0.9, 0.6, 0, 4.4]], (z, j) => (z > 4 && j > 0 && j < 6 ? GLASS : j === 3 ? flat : CREAM), { ends: [P.dark, GLASS] });
+  s.box([1.1, 1.1, 14], [0, 6.8, -0.5], coat, { top: [0.6, 1] });
+  for (const e of [-1, 1]) for (const z of [-5, 4]) { s.box([3.4, 0.6, 1], [e * 3.4, 5.4, z], P.steel); s.lathe([e * 6.4, 5.7, z], [[1.3, 0.5], [1.3, -0.5], [2.1, -0.5], [2.1, 0.5], [1.3, 0.5]], [P.dark, flat, flat, P.edge], { seg: 5 }); }
+  c.lamp([0, 3, 4.6], 17, [0.95, 0.9, 0.8]); c.lamp([0, 3, -4.6], 17, [0.95, 0.9, 0.8]); c.lamp([0, 7.6, -7.8], 20, [1.5, 0.8, 0.15], 0.7);
+}
+/** Where metal is being cut and joined: a blue-white spark that comes and goes. */
+export const weld = (c) => { c.s.box([0.8, 0.5, 0.8], [0, 0, 0], P.steel); c.lamp([0, 0.6, 0], 17, [0.8, 1.15, 1.7], 1.9); c.lamp([1.6, 0.9, 0.8], 13, [1.1, 1.3, 1.7], 3.1); };
 /** A strip tug, 4 long, low and heavy, an amber lamp on its cab, its bar out behind. */
 export function tug(c) {
   const { s } = c;

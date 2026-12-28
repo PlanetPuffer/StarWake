@@ -8,7 +8,7 @@ import { skinMaterial } from './skin.js';
 import { createSoup } from './soup.js';
 
 export const KEYS = 256;
-const WIDE = KEYS * 2 + 1;
+const WIDE = KEYS * 2 + 2;
 export const ease = (t) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u); };
 
 /** GLSL: where the mover of row `way.x` is at uTime, how it is turned and how large, and the swing of its legs. */
@@ -22,8 +22,9 @@ export const WAY = /* glsl */ `
     int all = int(how.w + 0.5); float u = fract(uTime / how.x + how.y) * how.w; int i = int(u); float f = fract(u);
     vec4 a = wayKey(i - 1, 0, all), b = wayKey(i, 0, all), c = wayKey(i + 1, 0, all), d = wayKey(i + 2, 0, all);
     at = 0.5 * (2.0 * b.xyz + (c.xyz - a.xyz) * f + (2.0 * a.xyz - 5.0 * b.xyz + 4.0 * c.xyz - d.xyz) * f * f + (3.0 * b.xyz - a.xyz - 3.0 * c.xyz + d.xyz) * f * f * f);
+    vec2 from = texelFetch(uWays, ivec2(${KEYS * 2 + 1}, int(way.x + 0.5)), 0).xy;
     vec4 r = wayKey(i, 1, all), s = wayKey(i + 1, 1, all);
-    turn = turnOf(mix(r.xyz, wrapped(s.xyz, r.xyz), f)); size = mix(b.w, c.w, f);
+    turn = turnOf(mix(r.xyz, wrapped(s.xyz, r.xyz), f)); size = mix(b.w, c.w, f) * smoothstep(from.x, from.x + 0.01 + from.y, uTime);
     beat = how.z > 0.0 ? sin(uTime * how.z + how.y * 40.0) * min(1.0, distance(b.xyz, c.xyz) * 8.0) : 0.0; // legs go only while they walk
   }`;
 const CARRY = /* glsl */ `
@@ -47,7 +48,7 @@ const shapes = new Map(); // every look, drawn once for good: a name is one draw
 /** A crowd of movers: `shape(name, draw)` for each look, `add(name, way, …)` each of them, then `finish()`, or `finishing()` in steps. */
 export function createMovers() {
   const list = [];
-  let data = null;
+  let data = null, picture = null;
   return {
     list, shapes,
     /**
@@ -64,7 +65,21 @@ export function createMovers() {
       shapes.set(name, { soup: s, swing, lamps, geometry: null });
     },
     /** `way(u)`: { at: [x, y, z], yaw, pitch, roll, size: 0 while it is gone } at share `u` of its round of `period` s, kept in `rows` of the picture; `step`: how fast its legs go. */
-    add(name, way, { period = 60, phase = 0, step = 0, size = 1, rows = 1 } = {}) { const last = list.at(-1); list.push({ name, way, period, phase, step, size, rows, row: last ? last.row + last.rows : 0 }); },
+    add(name, way, { period = 60, phase = 0, step = 0, size = 1, rows = 1, stops = null, stays = false } = {}) { const last = list.at(-1); list.push({ name, way, period, phase, step, size, rows, stops, stays, row: last ? last.row + last.rows : 0 }); },
+    /** Hides all of it till it comes back after `time`, or with null has it all there; when each does: what flies and drives as it is next at a stop, the rest one after another; what `stays` was never gone. */
+    since(time) {
+      const from = list.map(({ row, period, phase, rows, stops, stays }, n) => {
+        const all = KEYS * rows, key = (time / period + phase) * all, at = time === null || stays ? -1 : stops ? time + ((stops(Math.ceil(key) % all) - (Math.ceil(key) % all) + Math.ceil(key) - key) * period) / all : time + 2 + (n * 0.37) % 6;
+        data.set([at, at < 0 ? 0 : 0.8], (row * WIDE + KEYS * 2 + 1) * 4);
+        return at;
+      });
+      if (picture) picture.needsUpdate = true;
+      return from;
+    },
+    /** Mover `n` is gone for good. */
+    drop(n) { data[(list[n].row * WIDE + KEYS * 2 + 1) * 4] = 1e4; picture.needsUpdate = true; },
+    /** How many corners the first `n` movers have: as far as they are drawn alone. */
+    corners: (n) => list.slice(0, n).reduce((sum, { name }) => sum + shapes.get(name).swing.length, 0),
     /** Where mover `n` is at `time`, by the picture: as the shader has it. */
     at(n, time) {
       const { row, rows, period, phase } = list[n], all = KEYS * rows, u = (((time / period + phase) % 1) + 1) % 1 * all, i = Math.floor(u), f = u - i;
@@ -83,10 +98,12 @@ export function createMovers() {
         n += shape.swing.length;
         for (let i = 0; i < all; i++) { const { at, yaw = 0, pitch = 0, roll = 0, size = 1 } = m.way(i / all); data.set([...at, m.size * size, yaw, pitch, roll, 0], ((m.row + Math.floor(i / KEYS)) * WIDE + (i % KEYS) * 2) * 4); }
         data.set([m.period, m.phase, m.step, all], (m.row * WIDE + KEYS * 2) * 4);
+        data[(m.row * WIDE + KEYS * 2 + 1) * 4] = -1;
         yield;
       }
       const ways = new THREE.DataTexture(data, WIDE, deep, THREE.RGBAFormat, THREE.FloatType), geometry = new THREE.BufferGeometry();
       ways.needsUpdate = true;
+      picture = ways;
       for (const [key, Kind, size] of [['position', Float32Array, 3], ['normal', Int8Array, 4], ['ink', Uint16Array, 4], ['metre', Float32Array, 2], ['way', Float32Array, 2]]) {
         const out = new Kind(n * size);
         let at = 0;
