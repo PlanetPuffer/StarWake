@@ -1612,7 +1612,20 @@ ground. They should be defending ground first. With a couple that comes with me.
 - **What a base ship's shot does** now grows with how tough theirs are at the sector (times `difficulty.hull`: 9.3 on a dropship, 2.1 on the cruiser, 3.9 on a raider), so that the same base holds as well at 12 as at 8.
 - **Hard as measured** (`basefight --kind space`), before and after:
 
-@@TABLE@@
+| | assault 8 | assault 12 | siege 8 | siege 12 |
+|---|---|---|---|---|
+| Everything bought, nobody firing (96 fights): won of 24 | 21.8 → **18.8** | 16.0 → **19.2** | 13.8 → **11.8** | 12.0 → **12.0** |
+| the same: raiders up, share of the time none is | 1.8, 28% → 5.0, 1% | 1.9, 23% → 5.0, 1% | 1.7, 34% → 5.1, 1% | 2.0, 28% → 5.2, 1% |
+| the same: share of the time a heavy ship is up | 21% → 97% | 21% → 97% | 18% → 97% | 20% → 97% |
+| Average pilot, everything bought (48): their own share of the force | 46% → 59% | 44% → 48% | 50% → 53% | 44% → 48% |
+| the same: raiders up, share of the time none is | 0.3, 81% → 4.7, 2% | 0.3, 79% → 4.7, 2% | 0.3, 80% → 4.8, 1% | 0.3, 81% → 4.8, 1% |
+| Average pilot, usual base (48): won | 48 → 48 | 48 → 48 | 48 → 45 | 48 → 47 |
+| the same: things broken, and by skipping it | 0.8 → 2.6, 3.8 | 0.6 → 1.9, 3.8 | 3.4 → 5.3, 7.4 | 3.0 → 4.9, 7.6 |
+| Weak pilot, usual base (48): things broken, and by skipping it | 3.5 → 4.4, 3.8 | 3.7 → 4.1, 3.8 | 6.0 → 7.8, 7.4 | 5.0 → 6.7, 7.6 |
+| the same: shot down | 6% → 2% | 4% → 2% | 4% → 10% | 6% → 8% |
+| Score, average pilot, usual base | 20637 → 20625 | 29075 → 30828 | 30543 → 29466 | 41352 → 44133 |
+
+A raid (24 fights a cell, sectors 5, 8 and 12): the average and the weak pilot win every one, 0 to 0.8 things broken, 2.7 to 2.9 raiders up. `tests/basebandsspace.test.js` holds these, and that every stock ship can win.
 
 ### Day and night
 
