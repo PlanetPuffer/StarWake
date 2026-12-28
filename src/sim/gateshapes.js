@@ -6,13 +6,13 @@ import { HULLS, POINTS, STAGES, UNIT, clamp, createStand, ease, mix, standGate }
 const TAU = Math.PI * 2;
 export const FIRE = Object.freeze({
   /** One wall, let go at `go`: from `narrow` to `wide` across its half, over `opens` s, at `speed`; one slice of it, `open` to each side of its middle and never less than `clear` to each side of that, is no fire, and turns. */
-  wall: Object.freeze({ warns: 1.8, narrow: 520, wide: 830, hole: 20, opens: 0.62, speed: 427, from: 230, open: 0.36, clear: 52, turns: 0.3, ends: 9 }),
+  wall: Object.freeze({ warns: 1.8, narrow: 520, wide: 830, hole: 20, opens: 0.62, speed: 427, from: 230, open: 0.36, clear: 56, turns: 0.3, ends: 9 }),
   /** Six arms from its rim, that turn with it: `root` to `root + long` from its middle, half as wide as `narrow` to `wide`, `high` of that thick, each bent back by `bend` radians for every 1,000 out. */
   arms: Object.freeze({ warns: 1.5, opens: 1.6, root: 545, long: 1150, narrow: 80, wide: 290, high: 0.36, bend: 1.25, off: 0.62, ends: 5.4 }),
   /** A bell from its rim: the hem falls to `deep`, draws shut like an iris under whoever is in it, and comes up through them. */
   lid: Object.freeze({ warns: 1.2, falls: 3.3, closes: 0.9, rises: 1.1, r: 720, flares: 40, from: 100, deep: 800, ends: 6.5 }),
   /** A floor and a ceiling of bursts: the slot between them closes from `high` to `low` (half its height) and rolls. */
-  slot: Object.freeze({ warns: 1.3, lays: 0.7, half: 1150, high: 230, low: 80, shuts: 2.6, long: 2200, from: 150, ends: 4.6, rolls: 0.5, pace: 1.15 }),
+  slot: Object.freeze({ warns: 1.3, lays: 0.7, half: 1150, high: 235, low: 90, shuts: 2.8, long: 2200, from: 150, ends: 4.6, rolls: 0.5, pace: 1.15 }),
   /** Its own face ablaze, from `r` to `r + wide` from its middle, `ahead` of it, till it has gone by (its fire says when: `ends`). */
   face: Object.freeze({ warns: 1.6, r: 285, wide: 480, ahead: 235, deep: 110, ends: 9 }),
   /** What its three warships fire at each other: three rivers, `half` as wide and `tall` as deep, from `off` before one's bow to as near the next's. */

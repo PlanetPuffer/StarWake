@@ -9141,7 +9141,13 @@ export function createSim({
 
   /** What the Gate's attacks and its small guns need of the world (gateattacks.js burnGate, gateguns.js). */
   const gateFightIo = {
-    each: stormIo.each, radius: stormIo.radius, damage: stormIo.damage, bolt: rayIo.bolt,
+    each: stormIo.each, radius: stormIo.radius, bolt: rayIo.bolt,
+    /** `amount` before the sector's scale, `through` of it past the shield. */
+    damage(ship, amount, through, at, from, by) {
+      const all = amount * damageScale(by);
+      hurt(ship, all * (1 - through), at, from, null, null, by.id);
+      hurt(ship, all * through, null, null, null, null, by.id, 1, true);
+    },
     emit: (what, pos, who, more) => gateIo.emit(what, { pos: pos.clone(), ...more, ...(who === player ? sim.boss && firstTime(sim.boss, `${what} ${more?.kind ?? more?.of}`) && { first: true } : meantFor(who)) }),
   };
 
