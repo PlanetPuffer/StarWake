@@ -55,8 +55,9 @@ test('the top is some 1,190 across, four fifths of it outside the wall, and no w
   assert.equal(B.STRIP_END, 356); // the drop is as near past your ship as the take-off and the view from the strip need it
 });
 
-test('three landing grounds, bare and level, well clear of the wall, with the top going on round them', () => {
-  assert.deepEqual(B.LANDINGS.map((l) => l.id), ['east', 'north', 'west']);
+test('three landing grounds near and two far out, bare and level, well clear of the wall, with the top going on round them, none on another', () => {
+  assert.deepEqual(B.LANDINGS.map((l) => [l.id, l.far]), [['east', false], ['north', false], ['west', false], ['north-east', true], ['north-west', true]]);
+  for (const a of B.LANDINGS) for (const b of B.LANDINGS) if (a !== b) assert.ok(dist(a, b) > a.r + b.r + 60, `${a.id} by ${b.id}`);
   for (const l of B.LANDINGS) {
     const mid = Math.atan2(l.z, l.x) / DEG, deep = B.offWall(l.x, l.z) - l.r;
     assert.ok(deep >= 170, `${l.id}: ${deep} of open ground before the wall`);
@@ -67,7 +68,7 @@ test('three landing grounds, bare and level, well clear of the wall, with the to
     }
     for (let k = 0; k < 24; k++) for (const r of [15, 30, 45]) assert.ok(steep(l.x + Math.cos(k) * r, l.z + Math.sin(k) * r) < 3, `${l.id} is not level`);
     for (let d = 0; d < 360; d += 5) { const x = l.x + Math.cos(d * DEG) * (l.r + 20), z = l.z + Math.sin(d * DEG) * (l.r + 20); assert.ok(Math.hypot(x, z) < B.brink(Math.atan2(z, x)), `${l.id} hangs over the brink`); }
-    assert.ok(l.faces.length === 2 || l.faces.length === 3);
+    assert.ok(l.far ? l.faces.length === 1 : l.faces.length === 2 || l.faces.length === 3);
   }
 });
 

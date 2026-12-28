@@ -1321,7 +1321,7 @@ function redrawRoute() {
 /** What was dealt at this warp on screen, `again` after a visit. */
 function showRoute(again = false) {
   const sector = run.sector + 1, yours = baseOf(run, progress), card = dealt.attack ? defendCard(dealt.attack, yours) : BASE_CARD;
-  routeScreen.show(dealt.cards, card, warningOf({ card, base: yours, wrath: run.wrath, sector }), sector, warpShop(run, behind(), progress), dealt.map, run.ship, again, canRedraw(run));
+  routeScreen.show(dealt.cards, card, warningOf({ card, base: yours, run, sector }), sector, warpShop(run, behind(), progress), dealt.map, run.ship, again, canRedraw(run));
 }
 
 let defence = null; // the attack you are about to meet, `{ card, flown }` (see takeRoute), while the build map is up before it
@@ -1658,9 +1658,9 @@ function debugAirfield() {
 
 /**
  * Debug: an attack on your base on the ground (sim/basefight.js), as this sector of the run, by a navy against
- * yours; the base is a usual one, not yours (`how`, one of BASE_STATES). Nothing of it is kept, and N leaves it.
+ * yours, of `size`; the base is a usual one, not yours (`how`, one of BASE_STATES). Nothing of it is kept, and N leaves it.
  */
-function debugBaseFight(how = 'fight', who = null) {
+function debugBaseFight(how = 'fight', who = null, size = 'assault') {
   if (!sim.player.alive || !base) return;
   run = foldLeg({ ...run, side: who && who === run.side ? SIDE_IDS.find((id) => id !== who && id !== 'bloom') : run.side, planet: true, snared: false, deadShip: false }, behind(), 'surface');
   const state = { ...BASE_STATES[how], shields: false, fight: true }, options = sectorOptions(run), by = who ?? (run.side === 'compact' ? 'hegemony' : 'compact');
@@ -1668,7 +1668,7 @@ function debugBaseFight(how = 'fight', who = null) {
   base.show(state);
   base.settle(FIGHT_START);
   const own = runShip(run);
-  show(createSim({ tuning, ...own, ship: { ...own.ship, side: run.side }, ...options, surface: { biome: 'base' }, sector: { ...options.sector, boss: null, fight: { by, base: state } } }), null, base);
+  show(createSim({ tuning, ...own, ship: { ...own.ship, side: run.side }, ...options, surface: { biome: 'base' }, sector: { ...options.sector, boss: null, fight: { by, base: state, size } } }), null, base);
   hud.clear();
   hud.debug('YOUR BASE UNDER ATTACK');
 }
@@ -2249,10 +2249,10 @@ window.starwake = {
     frame(0, 1);
     return true;
   },
-  /** Debug (the same): the attack on your base (Tab+A), from the run, on a base in one of BASE_STATES, by the other navy or `by`. */
-  attackBase(how, by) { debugBaseFight(how, by); return Boolean(sim.baseFight); },
+  /** Debug (the same): the attack on your base (Tab+A), from the run, on a base in one of BASE_STATES, by the other navy or `by`, of `size` (an assault). */
+  attackBase(how, by, size) { debugBaseFight(how, by, size); return Boolean(sim.baseFight); },
   /** Debug (the same): navy `by` comes for your base at the next warp, as if you had hurt it two sectors ago. */
-  anger(by) { run = { ...run, wrath: { by, at: run.sector + 1 } }; return Boolean(run.base); },
+  anger(by) { run = { ...run, wrath: { by, at: run.sector + 1 }, due: run.sector + 1 }; return Boolean(run.base); },
   /** The frame probe's record (P), with its logged spikes, or null while it is off. */
   get probe() { return probe?.stats ?? null; },
   /** Debug (the screenshot tool): the run-over screen for summary `s`, as a saved one would be read, over this sector. */

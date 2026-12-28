@@ -1,7 +1,7 @@
 // What the Gate's great fires are shaped like: pure sums the sim's hits and the drawn sheets (render/gatefire.js) both read, so what
 // is seen is what burns. A fire is `{ kind, t, at, turn }` (gatefight.js `ai.fire`), `t` its age in seconds; its frame has the Gate's
 // middle at 0 as it was lit, and what it is fired at down -Z. Lengths are the world's units.
-import { HULLS, POINTS, STAGES, UNIT, clamp, createStand, ease, mix, standGate } from '../gen/warships/gate/rig.js';
+import { HULLS, N, POINTS, STAGES, UNIT, along, clamp, createStand, ease, mix, standGate } from '../gen/warships/gate/rig.js';
 
 const TAU = Math.PI * 2;
 export const FIRE = Object.freeze({
@@ -20,8 +20,16 @@ export const FIRE = Object.freeze({
   /** Fire that stands out of the rim of the hole, `r` from its middle: none inside. */
   hollow: Object.freeze({ warns: 2.3, r: 300, long: 2350, comes: 0.45, stands: 1.85, goes: 0.5, sways: 0 }),
   /** Fire out of the hole itself, in great rolls, `r` from its middle. Lit `sways` s after the hollow one, it sways as that one did. */
-  filled: Object.freeze({ warns: 4, r: 190, long: 2350, comes: 0.4, stands: 1.4, goes: 0.5, sways: 4.2 }),
+  filled: Object.freeze({ warns: 4.15, r: 190, long: 2350, comes: 0.4, stands: 1.4, goes: 0.5, sways: 4.2 }),
+  /** The whole star: behind each spoke a fan of fire, `from` to `past` its point out, `back` radians deep at its point and `slim` of that at its foot; its ring burns too, from `hole`. */
+  wheel: Object.freeze({ warns: 1.7, hole: 290, from: 440, past: 110, back: 0.6, slim: 0.6, ahead: 60, ends: 9 }),
+  /** Six beams, one from the point of each horn and bow, `half` as wide, wrung till each goes by `waist` from their middle half way along; then it turns. */
+  rope: Object.freeze({ warns: 1.4, wrings: 2.2, half: 38, waist: 390, ends: 5.7 }),
+  /** What a horn has cut: a dished sheet, `from` to `reach` from its root, through `swing` s of it; it stands `burns` s from where it was cut. */
+  cut: Object.freeze({ warns: 1.75, swing: 0.55, from: 330, reach: 800, burns: 2.4, ends: 4.7 }),
 });
+/** How a horn slashes: from `back` of whom it is at to `through` past them (radians), `dish` out of flat. */
+export const CUT = Object.freeze({ back: -1.95, through: 1.75, dish: 0.3 });
 /** Seconds the whole of `kind` takes. */
 export const lasts = (kind) => { const f = FIRE[kind]; return f.ends ?? f.warns + f.comes + f.stands + f.goes; };
 
@@ -78,6 +86,42 @@ export function slotAt(t, out) {
   return out;
 }
 
+/** Its spokes unfolded, by arc: how far out and round each goes, from its root to its point (the ring's frame, the world's units), how wide it is, and how deep its point stands. */
+const SPOKES = (() => {
+  const stand = standGate(STAGES[2], createStand());
+  return Array.from({ length: N }, (_, i) => {
+    const { on, at } = POINTS[`point${i}`], e = stand[on].elements, place = (p) => [0, 1, 2].map((r) => UNIT * (e[r] * p[0] + e[4 + r] * p[1] + e[8 + r] * p[2] + e[12 + r]));
+    const line = Array.from({ length: 13 }, (_, k) => { const v = k / 12, [x, y] = place(i % 2 ? along(66 * v) : at.map((c) => c * v)); return [Math.hypot(x, y), Math.atan2(y, x)]; });
+    for (let k = 1; k < line.length; k++) line[k][1] -= TAU * Math.round((line[k][1] - line[k - 1][1]) / TAU);
+    return Object.freeze({ line, far: line.at(-1)[0], round: line.at(-1)[1], deep: place(at)[2], wide: i % 2 ? 50 : 125 });
+  });
+})();
+/** How far round spoke `i` is, `r` out. */
+export function spokeAt(i, r) {
+  const { line } = SPOKES[i];
+  let k = 1;
+  while (k < line.length - 1 && line[k][0] < r) k++;
+  return mix(line[k - 1][1], line[k][1], clamp((r - line[k - 1][0]) / (line[k][0] - line[k - 1][0])));
+}
+/** …and how far round the back of the fan behind it is. */
+export const fanBack = (i, r) => { const f = FIRE.wheel; return spokeAt(i, r) - f.back * mix(f.slim, 1, clamp((r - f.from) / (SPOKES[i].far + f.past - f.from))); };
+/** How far the rope is wrung at second `t`, 0 to 1. */
+const wrungAt = (t) => ease((t - FIRE.rope.warns) / FIRE.rope.wrings);
+/** Beam `i` of the rope `deep` to its waist, `v` of the way along it at second `t`, into `out` ([x, y, z]). */
+export function ropeAt(i, v, t, deep, out) {
+  const { far, round, deep: z } = SPOKES[i], to = round + 2 * Math.acos(FIRE.rope.waist / far) * wrungAt(t);
+  out[0] = far * mix(Math.cos(round), Math.cos(to), v);
+  out[1] = far * mix(Math.sin(round), Math.sin(to), v);
+  out[2] = mix(z, -2 * deep - z, v);
+  return out;
+}
+/** How far round its slash a horn is at second `t` of its cut. */
+export const cutEdge = (t) => mix(CUT.back, CUT.through, ease((t - FIRE.cut.warns) / FIRE.cut.swing));
+/** How long ago, at second `t`, a horn went by `a` round its slash; under 0: not yet. */
+const cutAge = (a, t) => t - FIRE.cut.warns - FIRE.cut.swing * (0.5 - Math.sin(Math.asin(1 - 2 * clamp((a - CUT.back) / (CUT.through - CUT.back))) / 3));
+/** The way a horn points `a` round its slash, in its cut's frame, into `out` (a Vector3). */
+export const cutArm = (a, out) => out.set(Math.cos(CUT.dish) * Math.sin(a), Math.sin(CUT.dish), -Math.cos(CUT.dish) * Math.cos(a));
+
 /** Arm fire at second `t`, out by `ends`: how far out from its root it is, 0 to 1, and how much of it burns, into `out`. */
 export function armsAt(t, out, ends = FIRE.arms.ends) {
   const f = FIRE.arms;
@@ -98,6 +142,7 @@ export function lidAt(t, deep, out) {
   return out;
 }
 
+const _on = [0, 0, 0], _to = [0, 0, 0];
 const _mid = [0, 0], _reach = [0, 0], _wall = {}, _slot = {}, _arms = {}, _lid = {};
 /**
  * Each fire's sheets, for the drawing: `cols` by `rows` corners, and `lay(u, v, t, out)` putting corner `u`, `v` (each 0 to 1; `v` along what
@@ -160,7 +205,30 @@ export const SHEETS = Object.freeze({
     out[3] = (s.burns ? 1 - ease((t - f.ends + 0.4) / 0.4) : 0) * (1 - x ** 8) * (v === 1 ? 0 : 1) * (0.95 + 0.25 * Math.sin(t * 11 - d * 0.02));
     out[4] = d / 330 + side; out[5] = across / 330;
   } })),
+  wheel: [{ cols: 78, rows: 9, strip: 13, core: 0, lay(u, v, t, out, fire) { // a fan behind each spoke, hottest at it; `v` out along it
+    const f = FIRE.wheel, c = Math.round(u * 77), i = Math.floor(c / 13), e = (c % 13) / 12, on = fire?.spokes?.[i] ?? true, r = mix(f.from, SPOKES[i].far + f.past, v), a = mix(fanBack(i, r), spokeAt(i, r) + 20 / r, e);
+    const k = ease((t - 0.2) / (f.warns - 0.2)) * (1 - ease((t - (fire?.ends ?? f.ends) + 0.6) / 0.6));
+    out[0] = Math.cos(a) * r; out[1] = Math.sin(a) * r; out[2] = -f.ahead - 24 * Math.sin(e * 9 + t * 6);
+    out[3] = on ? k * (v === 1 ? 0 : 1) * (e === 1 ? 0 : 0.7 + 0.75 * e ** 2 + (e === 0 ? 0.7 : 0)) : 0;
+    out[4] = (1 - e) * 1.6 + i * 0.4; out[5] = r / 300;
+  } }],
+  rope: [[[1, 3, 5], 0x62e63c], [[0], 0xff7a2a], [[2, 4], 0x58a8ff]].map(([arcs, hue]) => ({ cols: 5 * arcs.length, rows: 25, strip: 5, core: 0, hue, lay(u, v, t, out, fire) { // each beam a flat ribbon square to the way it is wrung
+    const f = FIRE.rope, c = Math.round(u * (5 * arcs.length - 1)), i = arcs[Math.floor(c / 5)], e = (c % 5) / 2 - 1, deep = fire?.deep ?? 1000;
+    ropeAt(i, 0, t, deep, _on); ropeAt(i, 1, t, deep, _to);
+    const x = _to[0] - _on[0], y = _to[1] - _on[1], z = _to[2] - _on[2], long = Math.sqrt(x * x + y * y), w = e * f.half * 1.25, a = SPOKES[i].round, sx = long > 1 ? -y / long : -Math.sin(a), sy = long > 1 ? x / long : Math.cos(a);
+    out[0] = _on[0] + x * v + sx * w; out[1] = _on[1] + y * v + sy * w; out[2] = _on[2] + z * v;
+    out[3] = (fire?.spokes?.[i] ?? true) ? ease((t - f.warns) / 0.15) * (1 - ease((t - f.ends + 0.3) / 0.3)) * [0, 1.5, 2.1, 1.5, 0][c % 5] : 0;
+    out[4] = v * deep / 160; out[5] = e * 0.3 + i * 0.17;
+  } })),
+  cut: [{ cols: 14, rows: 45, core: 0, lay(u, v, t, out) { // `v` along the slash as far as it has come
+    const f = FIRE.cut, edge = cutEdge(t), a = mix(CUT.back, edge, v), r = mix(f.from, f.reach, u), age = cutAge(a, t);
+    out[0] = Math.cos(CUT.dish) * Math.sin(a) * r; out[1] = Math.sin(CUT.dish) * r; out[2] = -Math.cos(CUT.dish) * Math.cos(a) * r;
+    out[3] = t <= f.warns || age < 0 && v < 1 ? 0 : (1 - ease((age - f.burns + 0.5) / 0.5)) * (0.55 + 0.7 * Math.exp(-age * 5)) * ACROSS[Math.round(u * 13)] * clamp(v * 8);
+    out[4] = r / 420 + a * 0.5; out[5] = a * 1.4;
+  } }],
 });
+/** How hot a cut is across it, from the horn's root to its point. */
+const ACROSS = [0, 1.25, 0.95, 0.75, 0.66, 0.62, 0.62, 0.66, 0.75, 0.95, 1.5, 2, 1.1, 0];
 
 // ---------- what they burn ----------
 
@@ -229,5 +297,38 @@ export const BURNS = Object.freeze({
     if (!s.burns || Math.abs(x) > 0.94 || d < f.from || d > f.from + f.long * s.laid) return false;
     const from = s.high + 16 * Math.sin(x * 9 - d * 0.012 + t * 3) + 82 * Math.abs(x) ** 3;
     return off > from - r && off < from + 110;
+  },
+  /** Its ring, its spokes and the fans behind them, as they go by. */
+  wheel({ t, ends, spokes }, p, r) {
+    const f = FIRE.wheel, far = lengthOf(p.x, p.y);
+    if (t > ends - 0.3 || Math.abs(p.z + f.ahead) > THICK + r + 8 || far < f.hole - r) return false;
+    if (far < 540) return true;
+    const a = Math.atan2(p.y, p.x), near = r / far;
+    for (let i = 0; i < N; i++) {
+      if (!(spokes?.[i] ?? true) || far > SPOKES[i].far + f.past + r) continue;
+      const to = spokeAt(i, far) + (far < SPOKES[i].far ? 0.6 * SPOKES[i].wide / far : 0), back = to - fanBack(i, far), off = (((to + near - a) % TAU) + TAU) % TAU;
+      if (off < back + 2 * near) return true;
+    }
+    return false;
+  },
+  rope({ t, spokes, deep }, p, r) {
+    const f = FIRE.rope;
+    if (t > f.ends - 0.15) return false;
+    for (let i = 0; i < N; i++) {
+      if (!(spokes?.[i] ?? true)) continue;
+      ropeAt(i, 0, t, deep, _on); ropeAt(i, 1, t, deep, _to);
+      const x = _to[0] - _on[0], y = _to[1] - _on[1], z = _to[2] - _on[2], X = p.x - _on[0], Y = p.y - _on[1], Q = p.z - _on[2], v = clamp((X * x + Y * y + Q * z) / (x * x + y * y + z * z));
+      if ((X - x * v) ** 2 + (Y - y * v) ** 2 + (Q - z * v) ** 2 < (f.half + r) ** 2) return true;
+    }
+    return false;
+  },
+  /** The horn as it goes by; or, half as hard, what it has cut. */
+  cut({ t }, p, r, dt) {
+    const f = FIRE.cut, far = Math.sqrt(p.x * p.x + p.y * p.y + p.z * p.z);
+    if (far < f.from - r || far > f.reach + r) return 0;
+    const off = far * Math.abs(Math.sin(Math.asin(p.y / far) - CUT.dish)), a = Math.atan2(p.x, -p.z), age = a > CUT.back && a < CUT.through ? cutAge(a, t) : -1;
+    if (age < 0) return 0;
+    if (age < dt + 0.02) return off < 26 + r ? 1 : 0;
+    return age < f.burns - 0.25 && off < THICK + r ? 0.5 : 0;
   },
 });

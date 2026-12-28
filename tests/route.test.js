@@ -96,21 +96,21 @@ test('your base is on the map after the cards: picked, it is a visit and no card
   assert.deepEqual(chosen, [1], 'open sooner than out of a sector');
 });
 
-test('under attack your base wears the attacker\'s colours and reads Defend: what is coming is said over the map, and picking it hands over the attack', () => {
+test('under attack your base wears the attacker\'s colours and reads what comes, a raid here: what is coming is said over the map, and picking it hands over the attack', () => {
   const attack = attackCard({ seed: 4, k: 8, curve: 8, by: 'hegemony' }), radar = (level) => ({ ...newBase(), lots: level ? { l1: { id: 'radar', level } } : {}, walls: { 1: { level: 1 } } });
-  const up = (level) => { const base = defendCard(attack, radar(level)); return shown([card(0), card(1)], {}, MAP, base, warningOf({ card: base, base: radar(level), wrath: null, sector: 8 })); };
-  const { from } = attack.fight, landing = `landing ${from[0]}, then ${from[1]}, then ${from[2]}`;
-  for (const [level, more] of [[0, ''], [1, ' · 5 dropships'], [2, ` · 5 dropships, ${landing}`]]) assert.equal(all(up(level).root, 'route-attack')[0].textContent, `The Hegemony is coming for Cairn${more}`);
+  const up = (level) => { const base = defendCard(attack, radar(level)); return shown([card(0), card(1)], {}, MAP, base, warningOf({ card: base, base: radar(level), run: { wrath: null, due: null }, sector: 8 })); };
+  const { from } = attack.fight, landing = `landing ${from[0]}, then ${from[1]}`;
+  for (const [level, more] of [[0, ''], [1, ' · 3 dropships'], [2, ` · 3 dropships, ${landing}`]]) assert.equal(all(up(level).root, 'route-attack')[0].textContent, `The Hegemony is coming for Cairn${more}`);
   const { dests, screen, visits, chosen, root } = up(2);
-  assert.match(dests[2].getAttribute('aria-label'), new RegExp(`^3 Defend Cairn, Hegemony attack: HEGEMONY ATTACKS YOUR BASE · 5 DROPSHIPS, ${landing.toUpperCase()} · 563 CREDITS TO HOLD IT · ITS TOWER FALLS, THE RUN IS OVER · GO ELSEWHERE AND IT FIGHTS ALONE`));
+  assert.match(dests[2].getAttribute('aria-label'), new RegExp(`^3 Raid on Cairn, Hegemony attack: RAID ON CAIRN · HEGEMONY · ABOUT 2 MINUTES · 3 DROPSHIPS, ${landing.toUpperCase()} · 338 CREDITS TO HOLD IT · ITS TOWER FALLS, THE RUN IS OVER · GO ELSEWHERE AND IT FIGHTS ALONE`));
   dests[2].dispatch('focus');
-  assert.equal(all(root, 'route-line').length, 5);
+  assert.equal(all(root, 'route-line').length, 6);
   screen.choose(2);
   assert.deepEqual([visits, chosen], [[['hegemony', 2]], []]);
   const plain = shown([card(0), card(1)], {});
   assert.deepEqual(all(plain.root, 'route-attack'), []);
-  assert.deepEqual(warningOf({ card: BASE_CARD, base: radar(3), wrath: { by: 'compact', at: 9 }, sector: 8 }), { by: 'compact', text: 'The Compact is coming for Cairn after the next sector' });
-  assert.equal(warningOf({ card: BASE_CARD, base: radar(2), wrath: { by: 'compact', at: 9 }, sector: 8 }), null);
+  assert.deepEqual(warningOf({ card: BASE_CARD, base: radar(3), run: { wrath: { by: 'compact', at: 7 }, due: 9 }, sector: 8 }), { by: 'compact', text: 'The Compact is coming for Cairn after the next sector' });
+  assert.equal(warningOf({ card: BASE_CARD, base: radar(2), run: { wrath: { by: 'compact', at: 7 }, due: 9 }, sector: 8 }), null);
 });
 
 test("a choice hands over the way with its own place on it, by click or key: open space at the top, the Bloom at the foot", () => {

@@ -2,9 +2,8 @@
 // every sector but the last cleared, half the fleet battles won, a card at random at each warp: for tests/baseattack.test.js and
 // tests/tools/basepace.mjs. Not a test file itself.
 import { createRng, hashSeed } from '../src/core/rng.js';
-import { attackCard, breaks, drawBroken, forceAt, guardOf, settleAlone } from '../src/sim/baseattack.js';
+import { attackCard, attackPay, breaks, drawBroken, drops, forceAt, guardOf, settleAlone } from '../src/sim/baseattack.js';
 import { breakAt, brokenIn, fixAll, keysOf, newBase, thingAt } from '../src/sim/base.js';
-import { battlePay } from '../src/sim/bosspay.js';
 import { BASE_SHIP } from '../src/sim/progress.js';
 import { advanceRun, atWarp, createRun, routeCards } from '../src/sim/run.js';
 import { runCredits } from './economykit.js';
@@ -44,13 +43,14 @@ const over = (won) => ({
 /**
  * `runs` runs one after another by a pilot of `side`, each ending in sector `from` to `to`, with `base`, every attack skipped.
  * `fix`: what breaks is paid for at once; otherwise the base is made whole between attacks, for how often they come alone.
- * Gives `{ sectors, attacks, seen (the share of the runs that met one), broken, fixing, earned }`.
+ * `line`: how far the front is pushed. Gives `{ sectors, attacks, seen (the share of the runs that met one), broken, fixing, earned }`.
  */
-export function pace({ side, base, length: [from, to], runs, seed = 1, fix = false }) {
+export function pace({ side, base, length: [from, to], runs, seed = 1, fix = false, line = 0 }) {
   const rng = createRng(hashSeed(seed, 'base pace', String(side)));
   let now = base, sectors = 0, attacks = 0, seen = 0, broken = 0, fixing = 0, earned = 0;
   for (let i = 0; i < runs; i++) {
     let run = createRun(rng.int(0, 2 ** 31), [], 'wayfarer', side, {}, 0, [], [], '', null, null, [], undefined, null, now), met = 0;
+    run.war = { ...run.war, line };
     const n = rng.int(from, to);
     for (let k = 1; k <= n; k++) {
       const sim = over(run.battle ? (rng.chance(0.5) ? 'won' : 'lost') : null), r = atWarp(run, sim);
@@ -61,7 +61,7 @@ export function pace({ side, base, length: [from, to], runs, seed = 1, fix = fal
       broken += run.held.broken;
       const mended = fixAll(run.base);
       fixing += mended.cost;
-      run = { ...run, base: fix ? mended.base : { ...base, quiet: run.base.quiet } };
+      run = { ...run, base: fix ? mended.base : { ...base, quiet: run.base.quiet, last: run.base.last } };
     }
     sectors += n;
     attacks += met;
@@ -100,8 +100,8 @@ export function worthOf({ side, base, length: [from, to], runs, go = false, seed
       out.attacks++;
       if (go) {
         const keys = drawBroken(paid.base, FOUGHT(run.sector), draws);
-        run = { ...run, base: { ...keys.reduce(breakAt, paid.base), quiet: run.base.quiet } };
-        out.pay += battlePay(run.sector);
+        run = { ...run, base: { ...keys.reduce(breakAt, paid.base), quiet: run.base.quiet, last: run.base.last } };
+        out.pay += attackPay(run.sector, r.attack.fight.size);
       }
       out.broken += brokenIn(run.base);
     }
@@ -109,15 +109,15 @@ export function worthOf({ side, base, length: [from, to], runs, go = false, seed
   return out;
 }
 
-/** One attack at sector `s` skipped `n` times by `base`: things broken and what fixing them costs, on average; `by` the rule; the most it could. */
-export function skippedAt(base, s, n = 400) {
+/** One attack of `size` at sector `s` skipped `n` times by `base`: things broken and what fixing them costs, on average; `by` the rule; the most it could. */
+export function skippedAt(base, s, size, n = 400) {
   let broken = 0, fixing = 0, most = 0;
   for (let i = 0; i < n; i++) {
-    const { fight } = attackCard({ seed: i, k: s, curve: s, by: 'compact' }), after = settleAlone(base, fight), { cost } = fixAll(after.base);
+    const { fight } = attackCard({ seed: i, k: s, curve: s, by: 'compact' }), after = settleAlone(base, { ...fight, size, drops: drops(s, size), force: forceAt(s, size) }), { cost } = fixAll(after.base);
     broken += after.broken / n;
     fixing += cost / n;
     most = Math.max(most, cost);
   }
   const guard = guardOf(base), stands = keysOf(base).filter((k) => k !== 'tower' && !thingAt(base, k).broken).length;
-  return { force: forceAt(s), guard, rule: breaks(forceAt(s), guard), stands, broken, fixing, most, pay: battlePay(s) };
+  return { force: forceAt(s, size), guard, rule: breaks(forceAt(s, size), guard), stands, broken, fixing, most, pay: attackPay(s, size) };
 }

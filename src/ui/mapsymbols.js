@@ -7,6 +7,7 @@ import { BOSS_NAMES, CAPITAL_NAMES } from './messages.js';
 import { BASE_NAME } from '../sim/base.js';
 import { isBaseFight } from '../sim/baseattack.js';
 import { SIDES } from '../sim/sides.js';
+import { attackName } from './routemodel.js';
 import { SHAPES } from './mapshapes.js';
 
 /** A side's two tones on the map, its body's and what the light strikes, the same whoever looks at it; you are white. */
@@ -58,7 +59,7 @@ function boss(id, tone, x, y, w, h) {
  * The Compact's ships fly to the right and the Hegemony's to the left, whoever looks at them, as their grounds lie.
  */
 export function symbolOf(card, side) {
-  if (card.known) return { kind: `Defend ${BASE_NAME}`, what: `${SIDES[card.known.by].short} attack`, w: 96, h: 82, pieces: BASE.map((p) => (p.fill in WORN ? { ...p, fill: TONES[card.known.by][WORN[p.fill]] } : p)) };
+  if (card.known) return { kind: attackName(card.known.size), what: `${SIDES[card.known.by].short} attack`, w: 96, h: 82, pieces: BASE.map((p) => (p.fill in WORN ? { ...p, fill: TONES[card.known.by][WORN[p.fill]] } : p)) };
   if (card.yourBase || isBaseFight(card.mix)) return { kind: BASE_NAME, what: 'Your base', w: 96, h: 82, pieces: BASE };
   const { mix, territory: t, planet, biome, capital, battle, environment } = card, foe = t.sides[0], own = Object.hasOwn(CAPITALS, side ?? '') ? side : null;
   const border = t.kind === 'border' && mix.kind === 'solo' && !capital && !battle;

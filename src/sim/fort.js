@@ -38,7 +38,7 @@ export function createFort(sim, navy, loop) {
     mode: 'work', diedAt: -1, settled: false,
     fans: FORT.fans.map(() => ({ alive: true })), turrets: FORT.turrets.map(gunState), flak: gunState(FORT.flak),
     turn: 0, going: 1,             // how hard it steers (radians a second to the left, for its fans to tip to) and drives
-    fighters: 8, launching: false, // its jaws open to launch; with none left they stay dark
+    loads: [], launching: false,   // what each launch still aboard brings (fortlaunch.js); its jaws open to launch, and with none left stay dark
     rockets: { open: false, spent: 0 }, hatches: false,
     lit: { guns: 0, flak: 0, rockets: 0, missiles: 0, beam: 0 }, // how far each attack's warning has gone, 0 to 1
     left: 1,                       // the share of its core's hull
