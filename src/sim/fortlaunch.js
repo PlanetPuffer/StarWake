@@ -9,7 +9,7 @@ import { FORT } from '../gen/fortplan.js';
  * The first launch `first` seconds after it wakes, then one `every` so long (the opening of its jaws to the next), each once there is room for all of it: never more than `up` of its own in the air at once, and never past the game's own limit.
  * Its jaws are open `opens` seconds before the first leaves, the rows come `apart`, and it holds them `holds` after the last is out. Of each launch the first `each` pay, up to `pays` in a fight.
  */
-export const LAUNCH = { first: 3, every: 8, opens: 1.3, apart: 0.8, holds: 0.5, up: 8, each: 2, pays: 8 };
+export const LAUNCH = { first: 3, every: 8, opens: 1.3, apart: 0.8, holds: 0.5, up: 6, each: 2, pays: 8 };
 /** How many launches it carries. */
 export const LAUNCHES = 8;
 /**

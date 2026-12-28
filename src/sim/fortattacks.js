@@ -22,8 +22,8 @@ export const QUICKER = 0.3;
  * - `beam`: down from its keel at whoever is under it, within `wide` of its middle: a line follows them for `warn` less `stands`, stands so long, then the beam burns there for `lasts`, `half` as wide, coming round after them `creeps` radians a second at most.
  */
 export const ATTACKS = {
-  guns: { to: 520, rest: 3, warn: 0.5, shots: 6, every: 0.12, speed: 260, spread: 1, damage: 6 },
-  flak: { to: 1500, rest: 3.4, warn: 1, every: 0.12, shots: 4, flies: 0.9, per: 1500, least: 0.35, apart: 16, blast: 26, size: 1.7, damage: 12 },
+  guns: { to: 520, rest: 3, warn: 0.5, shots: 6, every: 0.12, speed: 260, spread: 1, damage: 5 },
+  flak: { to: 1500, rest: 3.4, warn: 1, every: 0.12, shots: 4, flies: 0.9, per: 1500, least: 0.35, apart: 16, blast: 26, size: 1.7, damage: 10 },
   rockets: { to: 700, rest: 6, warn: 1.1, every: 0.07, high: 0.2, speed: 210, spread: 1.6, size: 1.6, damage: 14, kind: 'rocket' },
   missiles: { to: 1500, rest: 6, warn: 1.2, damage: 10, within: 4.5, beyond: 450, more: 1, tight: 80 },
   beam: { to: 620, rest: 3.4, warn: 1.6, stands: 0.4, lasts: 1.2, wide: 360, half: 8, creeps: 0.16, damage: 34 },
