@@ -481,7 +481,7 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
         v.gap = rng.range(...rakes.gap);
       }
     }
-    v.light = g.every;
+    v.light = (on && !along ? g : rakes ?? g).every; // (one slower at whoever flies is no slower along the ground)
     v.near = nearest(v, g);
   }
 
@@ -507,7 +507,9 @@ export function createVehicles({ sim, emit, spent, drawn, vehicle, arms, clear }
     Object.assign(v, { mark: null, late: 0, wait: st.apart });
     if (++v.shots < st.burst) return;
     v.shots = 0;
-    v.wait = restAfter(ship, 'shot', rng.range(...st.rest), sim.time, 0);
+    v.wait = rng.range(...st.rest);
+    if (also?.includes(v.near)) return; // (a burst at your navy's is none of what it owes you)
+    v.wait = restAfter(ship, 'shot', v.wait, sim.time, 0);
     spend(ship, 'shot');
   }
 

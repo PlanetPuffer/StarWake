@@ -238,7 +238,7 @@ test('every ship over it draws a line behind it, in its navy\'s light, and lets 
   assert.equal(lit()[1], was - 1);
 });
 
-test('with you in the thick of it ground and air together have some 16 rounds up at most, the ground alone having 10; a post gun of yours fires three at a time, at nobody far off', () => {
+test('with you in the thick of it ground and air together have fewer than 17 rounds up on average; a post gun of yours fires three at a time, at nobody far off', () => {
   let rounds = 0, looks = 0;
   for (const seed of [2, 3, 6]) {
     const sim = war({ seed }), guns = new Map(sim.groundFight.places.filter((p) => p.gun?.friendly).map((p) => [p.gun.id, { gun: p.gun, at: [] }]));
@@ -251,6 +251,7 @@ test('with you in the thick of it ground and air together have some 16 rounds up
       sim.projectiles.forEachActive(() => rounds++);
       sim.ordnance.forEachActive((o) => { if (o.kind !== 'mine') rounds++; });
     });
+    assert.ok([...guns.values()].some(({ at }) => at.length > 5), 'one of them fires');
     for (const { at } of guns.values()) for (let k = POST_GUN.shots; k < at.length; k++) assert.ok(at[k] - at[k - POST_GUN.shots] > POST_GUN.rest, `${at[k - POST_GUN.shots]} to ${at[k]}`);
   }
   assert.ok(rounds / looks < 17, `${(rounds / looks).toFixed(1)} rounds in the air`);

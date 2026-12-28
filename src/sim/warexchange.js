@@ -11,7 +11,7 @@ export const ARMS = Object.freeze({
   ...VEHICLES,
   tank: { ...VEHICLES.tank, every: 3, damage: 15, arm: 'cannon', light: { ...VEHICLES.tank.light, rakes: { ...VEHICLES.tank.light, arm: 'light', damage: 0.7, shots: 4, apart: 0.1, gap: [1, 2.2] } } },
 });
-/** …and yours, whose guns for what flies have theirs for a mark, not you: a flak tank fires fewer shells, each doing two and a half times as much, a tank's light gun too, so that the sky over a battle is no carpet of them. Theirs fire at you as at Cairn. */
+/** …and yours, whose guns for what flies have theirs for a mark, not you: a flak tank fires fewer shells, each doing two and a half times as much, a tank's light gun one for two (no slower along the ground), so that the sky over a battle is no carpet of them. Theirs fire at you as at Cairn. */
 export const YOUR_ARMS = Object.freeze({
   ...ARMS,
   tank: { ...ARMS.tank, light: { ...ARMS.tank.light, every: 1.6, damage: 4 } },
