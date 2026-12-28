@@ -21,10 +21,10 @@ export function outlineOf(id, tuck = 0) {
   }
   return outlines.get(key);
 }
-/** That of vehicle `v` (sim/vehicles.js) where it stands. */
-export function plotOf(v) {
+/** That of vehicle `v` (sim/vehicles.js) where it stands, drawn `size` times Cairn's. */
+export function plotOf(v, size = 1) {
   const { x, z } = v.ship.flight.position, c = Math.cos(v.yaw), s = Math.sin(v.yaw);
-  return outlineOf(v.ship.plan.design, v.walker ? 0 : v.ship.ai.tuck).map(([u, w]) => [x + u * c + w * s, z - u * s + w * c]);
+  return outlineOf(v.ship.plan.design, v.walker ? 0 : v.ship.ai.tuck).map(([u, w]) => [x + size * (u * c + w * s), z + size * (w * c - u * s)]);
 }
 /** How deep two convex plots on the ground reach into each other, 0 if they do not touch. */
 export function overlap(a, b) {

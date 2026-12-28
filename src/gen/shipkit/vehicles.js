@@ -20,14 +20,14 @@ const crawler = (side, { draw, turrets, boxes, parts, ...hull }) => ({ ...vehicl
 const mounted = ({ draw, ...hull }, { hull: _, ...mount }) => ({ ...mount, ...hull, fast: Boolean(hull.light), draw(k) { const b = bench(k); draw(b); mount.draw(b); } });
 /**
  * A battle's own form of a kind (`field-<kind>`): the ground war's design, section 7d. `hull`: the hull it stands on there, drawn `size` times as large; its mount (its kind's, or one of its own; `draws`: its drawing, where only that is) `by` times as large and moved `to` ([y, z]), so what of
- * it the fight goes by (its hinge, its muzzles) is moved with it. `long`: half its hull's length, which who drives behind it goes by; `boxes`: what shots meet of a long one, the last of them moving with its gun (`moves`: sim/hullboxes.js); `ahead`: how much further on its wall of light stands; `rails`: so
+ * it the fight goes by (its hinge, its muzzles) is moved with it. `long`, `wide`: half its hull's length and width, which who drives behind it goes by, and it itself as it turns where it stands; `boxes`: what shots meet of a long one, the last of them moving with its gun (`moves`: sim/hullboxes.js); `ahead`: how much further on its wall of light stands; `rails`: so
  * many times as long its rockets lie.
  */
-function fielded(side, kind, mounts, { hull, size = 1, by, to = [0, 0], mount = mounts[kind], draws = mount.draw, reach, long, boxes = null, moves = null, ahead = 0, rails = 1 }) {
+function fielded(side, kind, mounts, { hull, size = 1, by, to = [0, 0], mount = mounts[kind], draws = mount.draw, reach, long, wide, boxes = null, moves = null, ahead = 0, rails = 1 }) {
   const at = ([x, y, z]) => [x * by[0], y * by[1] + to[0], z * by[2] + to[1]], on = (z) => z * by[2] + to[1], { light = null } = hull;
   const made = { ...mount, gun: at(mount.gun), turns: on(mount.turns ?? mount.gun[2]), ...(mount.muzzles && { muzzles: mount.muzzles.map(at) }), ...(mount.tip !== undefined && { tip: on(mount.tip) }) };
   const drawn = { draw(k) { const b = bench(k); b.sized([size, size, size], [0, 0], () => hull.draw(b)); b.sized(by, to, () => draws(b)); }, foot: hull.foot * size, swings: hull.swings ?? 1, light, fast: Boolean(light) };
-  return Object.freeze({ ...vehicle(side, kind, { ...made, ...drawn, reach }), long, boxes, moves, ahead, rails });
+  return Object.freeze({ ...vehicle(side, kind, { ...made, ...drawn, reach }), long, wide, boxes, moves, ahead, rails });
 }
 /** The kind `side`'s army has in a battle for `kind`: its own form of it where there is one. */
 export const onField = (side, kind) => (ATTACKERS[`${side} field-${kind}`] ? `field-${kind}` : kind);

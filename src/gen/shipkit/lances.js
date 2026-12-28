@@ -188,7 +188,7 @@ function flaktank(b) {
 
 const SIEGE = { hinge: [0, 5.5, RING + 1.6], rest: 0.12, lift: 0.67, tip: RING - 11.85, coils: 6, kicks: 1.7, ring: RING, legs: [-0.6, 2.3], barrel: [11.4, -7.6, 2.0], collars: [-3.6, -6.4, -9.2, -12.6], lit: [[-4.55, 0.7], [-5.4, 0.7], [-7.35, 0.7], [-8.2, 0.7], [-10.3, 0.9], [-11.45, 0.9]] };
 /** …and as a battle has it: a longer barrel with a collar and two coils more, further back on the longer hull. */
-const SIEGE_LONG = { ...SIEGE, hinge: [0, 5.8, 6.2], tip: -10.3, coils: 8, ring: 4.6, legs: [4.0, 5.55], barrel: [14.6, -9.2, 2.12], collars: [-3.6, -6.4, -9.2, -12.0, -15.9], lit: [[-4.55, 0.7], [-5.4, 0.7], [-7.35, 0.7], [-8.2, 0.7], [-10.15, 0.7], [-11.0, 0.7], [-13.4, 1.0], [-14.7, 1.0]] };
+const SIEGE_LONG = { ...SIEGE, hinge: [0, 5.8, 6.2], tip: -10.3, coils: 8, ring: 4.6, legs: [4.0, 5.55], barrel: [14.6, -9.2, 2.2], collars: [-3.6, -6.4, -9.2, -12.0, -15.9], lit: [[-4.55, 0.7], [-5.4, 0.7], [-7.35, 0.7], [-8.2, 0.7], [-10.15, 0.7], [-11.0, 0.7], [-13.4, 1.0], [-14.7, 1.0]] };
 /** One broad square barrel in collars of light, which lifts as it is made ready, on a low cradle open behind; four legs slide out of its flanks and stand. */
 const siegegun = (S) => (b) => {
   const { box, bl, move, pair, rod, drum, vent, load, hose } = b, [, y, z] = S.hinge, foot = y - 0.6, [l0, l1] = S.legs, leg = (l0 + l1) / 2;
@@ -250,12 +250,12 @@ export const LANCES = Object.freeze({
     flaktank: { draw: flaktank, abreast: 2, turns: FLAK.gun[2], gun: FLAK.gun, muzzles: FLAK.hand.flatMap(([out, up]) => [1, -1].map((s) => [s * (FLAK.arm + out), FLAK.gun[1] + up, FLAK.tip])) },
   },
   fields: {
-    flaktank: { hull: { draw: body({ ...FIELD.flaktank, ring: 1.0 }), foot: 3.0, swings: 2.6 }, size: 0.72, by: [1, 1, 1], to: [-0.94, -0.68], reach: 7.2, long: 5.1 },
-    rack: { hull: { draw: body(FIELD.rack), foot: 3.0, swings: 2.6 }, size: 1.12, by: [1.57, 1.03, 1.12], to: [0.3, 0], reach: 9.8, long: 8.8 },
-    siegegun: { hull: { draw: body(FIELD.siegegun), foot: 3.0, swings: 2.6 }, size: 1.18, by: [1.18, 1.18, 1.18], reach: 14, long: 13.9, mount: { draw: siegegun(SIEGE_LONG), gun: SIEGE_LONG.hinge, lift: SIEGE.lift, tip: SIEGE_LONG.tip, plates: SIEGE_LONG.coils },
+    flaktank: { hull: { draw: body({ ...FIELD.flaktank, ring: 1.0 }), foot: 3.0, swings: 2.6 }, size: 0.72, by: [1, 1, 1], to: [-0.94, -0.68], reach: 7.2, long: 5.1, wide: 4.6 },
+    rack: { hull: { draw: body(FIELD.rack), foot: 3.0, swings: 2.6 }, size: 1.12, by: [1.57, 1.03, 1.12], to: [0.3, 0], reach: 9.8, long: 8.8, wide: 8.5 },
+    siegegun: { hull: { draw: body(FIELD.siegegun), foot: 3.0, swings: 2.6 }, size: 1.18, by: [1.18, 1.18, 1.18], reach: 14, long: 13.9, wide: 7.6, mount: { draw: siegegun(SIEGE_LONG), gun: SIEGE_LONG.hinge, lift: SIEGE.lift, tip: SIEGE_LONG.tip, plates: SIEGE_LONG.coils },
       boxes: [[0, 2.4, 0, 7.4, 2.0, 13.9], [0, 5.4, 7.3, 2.6, 1.9, 3.4], [0, 6.85, -0.6, 1.75, 1.75, 11.8]], moves: { lifts: [SIEGE.rest, SIEGE.lift, 0.3, 1] } },
-    shield: { hull: longHull(cells, RING - 3.7), by: [1, 1, 1], to: [0, -3.7], ahead: 3.7, reach: 17.5, long: 17, boxes: [...LONG_BOXES, [0, 7.4, RING - 3.7, 3.5, 3.1, 3.5]] },
-    greatrockets: { hull: longHull(deflector), by: [1, 1, 1.2], to: [0, -0.52], rails: 1.2, reach: 17.5, long: 17, boxes: [...LONG_BOXES, [0, 8.0, -5.1, 5.1, 2.4, 10.9]], moves: { lifts: [0, RAILS.lift, 0, 1] } },
-    arcgun: { hull: longHull(dynamo), by: [1.15, 1.15, 1.15], to: [-0.66, -0.21], reach: 17.5, long: 17, boxes: [...LONG_BOXES, [0, 9.2, 2.6, 4.0, 5.0, 3.6], [0, 8.1, -9.5, 5.4, 1.6, 7.3]], moves: { turns: true } },
+    shield: { hull: longHull(cells, RING - 3.7), by: [1, 1, 1], to: [0, -3.7], ahead: 3.7, reach: 17.5, long: 17, wide: 9.0, boxes: [...LONG_BOXES, [0, 7.4, RING - 3.7, 3.5, 3.1, 3.5]] },
+    greatrockets: { hull: longHull(deflector), by: [1, 1, 1.2], to: [0, -0.52], rails: 1.2, reach: 17.5, long: 17, wide: 9.0, boxes: [...LONG_BOXES, [0, 8.0, -5.1, 5.1, 2.4, 10.9]], moves: { lifts: [0, RAILS.lift, 0, 1] } },
+    arcgun: { hull: longHull(dynamo), by: [1.15, 1.15, 1.15], to: [-0.66, -0.21], reach: 17.5, long: 17, wide: 9.0, boxes: [...LONG_BOXES, [0, 9.2, 2.6, 4.0, 5.0, 3.6], [0, 8.1, -9.5, 5.4, 1.6, 7.3]], moves: { turns: true } },
   },
 });
