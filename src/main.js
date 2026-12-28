@@ -549,7 +549,11 @@ function route(ev, cleared, arrivals) {
     case 'starwakeSpent': if (ev.spent) audio.boostBroken(heard(ev.pos, FULL)); break;
     case 'starwakeStops': audio.boostBroken(heard(ev.pos, FULL)); break;
     case 'starwakeArm': audio.armsGear(heard(ev.pos, FULL)); break;
-    case 'starwakeWinds': audio.boostTell(ev.lasts, heard(ev.pos, FULL)); break;
+    case 'starwakeWinds': case 'starwakeDash': audio.boostTell(ev.lasts, heard(ev.pos, FULL)); break;
+    case 'starwakeGoes': audio.boost(true, heard(ev.pos, FULL)); break;
+    case 'starwakeRam': audio.hitYou(true); break;
+    case 'starwakeLight': audio.uncloak(); break;
+    case 'starwakeClamp': if (ev.what === 'reaches') audio.boostTell(ev.lasts, heard(ev.pos, FULL)); else if (ev.what === 'holds') audio.hitYou(true); break;
     case 'starwakeCloak': if (ev.on) audio.cloak(); else audio.uncloak(); break;
     case 'holdPost': audio.bowDraw(heard(ev.pos, FULL)); break; // his blades open to a star
     case 'capitalJumpOut': audio.departure('capital', heard(ev.pos, FULL)); break;

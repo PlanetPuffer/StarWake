@@ -31,7 +31,7 @@ export const STAR_HANDS = Object.freeze({
   average: Object.freeze({ ...DUEL_HANDS.average, breaks: 0.4, late: 0.35, flares: 0.5, tail: 1.8 }),
   good: Object.freeze({ ...DUEL_HANDS.good, breaks: 0.75, late: 0.2, flares: 1, tail: 0.9 }),
 });
-const SIGNS = new Set(['glint', 'starwakeWinds', 'flakMark', 'empWind']);
+const SIGNS = new Set(['glint', 'starwakeWinds', 'flakMark', 'empWind', 'starwakeDash']);
 const BREAK_FOR = 0.9, BREAK_BY = 1.25, FAR = 560;
 
 /** One of STAR_HANDS at the stick: `fly(sim)` its controls, `saw(events)` what the step showed it. */

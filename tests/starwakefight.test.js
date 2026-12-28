@@ -13,6 +13,8 @@ import { CHANGE, HULL } from '../src/sim/starwakefight.js';
 import { MAIN, REACHES, SECOND, createHabits, noteHabits, shown, takeNext } from '../src/sim/starwakeguns.js';
 import { DT, controls } from './simkit.js';
 import { middle, starwakeFight, starwakeSim } from './starwakekit.js';
+import { DASH, LAST, LIGHT } from '../src/sim/starwakegreat.js';
+import { END, WORDS } from '../src/sim/starwakeending.js';
 import { armsAt } from '../src/render/starwakearms.js';
 
 /** `sim` flown `seconds` on by `make(sim)`'s controls (still, looking at it), every event it gave; `until` stops it. */
@@ -286,12 +288,101 @@ test('its wake burns whoever crosses it, and a homing missile of either side los
   }
 });
 
+/** What the sim says as a gun of either kind goes off: you fire nothing here. */
+const FIRED = ['shot', 'emp', 'beam', 'missile', 'flakFire', 'mortarFire', 'podFire', 'mineDrop'];
+
+/** `sim`'s Starwake at the last of its hull. */
+const spent = (sim) => { sim.starwake.foe.dmg.hull = LAST.at * HULL; return sim; };
+
+test('the dash: its plates lift for the whole of its sign, then it goes the one way it took aim, and aside is out of it', () => {
+  for (const aside of [false, true]) {
+    const sim = starwakeSim({ answers: [] }), { great, foe } = sim.starwake, p = sim.player;
+    flown(sim, 5);
+    great.nextAt = 0;
+    const events = flown(sim, 12, () => {
+      Object.assign(p.dmg, { shield: p.dmg.shieldMax, hull: p.dmg.hullMax });
+      if (great.mode === 'sets') put(sim, 220, false);
+      const goes = great.busy && great.mode !== 'sets';
+      return controls(sim, aside && goes ? { aimDir: new Vector3(1, 0, 0).applyQuaternion(p.flight.quaternion), throttle: 1, boost: true } : { throttle: 0.5 });
+    }, () => sim.time > 6 && !great.busy && great.nextAt > 0);
+    const at = (type) => events.find((e) => e.type === type)?.t;
+    assert.ok(at('starwakeGoes') - at('starwakeDash') >= DASH.warns - 2 * DT, `${at('starwakeGoes')} ${at('starwakeDash')}`);
+    assert.equal(at('starwakeRam') !== undefined, !aside);
+    assert.ok(!events.some((e) => e.type === 'shot' && e.owner === 'enemy' && e.id === foe.id && e.t > at('starwakeDash') && e.t < at('starwakeGoes')));
+  }
+});
+
+test('its light, at every second change: back over its wake, then its last pass again, its shots at half their harm; nobody can hit it', () => {
+  const sim = safe({ answers: [] }), { great } = sim.starwake;
+  great.nextAt = Infinity;
+  const events = flown(sim, 70), lit = events.filter((e) => e.type === 'starwakeLight'), arms = events.filter((e) => e.type === 'starwakeArm');
+  assert.deepEqual(lit.map((e) => arms.findIndex((a) => Math.abs(a.t - e.t) < 1e-9)), [2, 4]);
+  flown(sim, 30, null, () => great.flying);
+  assert.ok(great.flying);
+  flown(sim, LIGHT.back + LIGHT.lasts + 0.2);
+  assert.ok(!great.flying && great.lights[0].on === 0);
+  assert.ok(!sim.enemies.includes(great.lights[0]));
+});
+
+test('at the last of its hull it holds, and comes three times, faster each time, a light beside it, then two; then it stops', () => {
+  const sim = safe();
+  flown(sim, 5);
+  spent(sim);
+  const beside = [], events = flown(sim, 60, (s) => { const { great } = s.starwake; if (great.mode === 'goes') beside[great.pass] = great.lights.filter((l) => l.on > 0).length; return controls(s, { fire: true, aimDir: s.starwake.foe.flight.position.clone().sub(s.player.flight.position).normalize(), throttle: 0.4 }); }, (e) => e?.type === 'starwakeStops');
+  const signs = events.filter((e) => e.type === 'starwakeDash'), goes = events.filter((e) => e.type === 'starwakeGoes');
+  assert.deepEqual(signs.map((e) => e.pass), [0, 1, 2]);
+  goes.forEach((e, i) => assert.ok(e.t - signs[i].t >= LAST.warns[i] - 2 * DT));
+  assert.deepEqual(beside, [0, 1, 2]);
+  assert.ok(sim.mission.won && Math.abs(sim.starwake.foe.dmg.hull / HULL - LAST.at) < 1e-6, `${sim.starwake.foe.dmg.hull / HULL}`);
+  assert.equal(events.filter((e) => e.type === 'callout' && e.text === 'Are you warm?').length, 1);
+});
+
+test('the ending: it comes to rest beside you, its plates shut, the four lines are said, the beacons light in turn, and the road opens', () => {
+  const sim = safe();
+  flown(sim, 5);
+  sim.starwake.beaten();
+  const events = flown(sim, END.done - 0.5, (s) => controls(s, { throttle: -1, fire: true })), said = events.filter((e) => e.type === 'callout').map((e) => e.text);
+  assert.deepEqual(said.slice(-4), WORDS.map((w) => w.text));
+  const { foe, ending } = sim.starwake;
+  assert.ok(foe.flight.position.distanceTo(sim.player.flight.position) < 60, `${foe.flight.position.distanceTo(sim.player.flight.position)}`);
+  assert.ok(foe.shuts === 1 && foe.hatch && ending.lit === END.beacons);
+  assert.ok(!events.some((e) => FIRED.includes(e.type)), 'no shot leaves either of you');
+});
+
+test('its rail burns along the line it drew', () => {
+  const sim = safe({ answers: [] }), foe = sim.starwake.foe;
+  sim.starwake.great.nextAt = Infinity;
+  let drawn = null, checked = 0;
+  flown(sim, 150, null, (e) => {
+    if (e?.type === 'shot' && e.id === foe.id && sim.starwake.gun.main === 'rail' && drawn && e.t === sim.time) { assert.ok(drawn.clone().sub(e.pos).normalize().dot(e.dir) > 0.9999); checked++; }
+    drawn = foe.kit.glint > 0 ? foe.kit.laid.clone() : drawn;
+    return checked >= 2;
+  });
+  assert.ok(checked >= 2, `${checked}`);
+});
+
+test('won, the acid that burns you and the spores about you are over', () => {
+  const sim = starwakeSim(), { dmg } = sim.player;
+  flown(sim, 5);
+  dmg.regenRate = 0;
+  sim.starwake.gun.main = 'acidsprayer';
+  sim.starwake.seared();
+  let was = dmg.shield + dmg.hull;
+  flown(sim, 0.2);
+  assert.ok(dmg.shield + dmg.hull < was - 0.1, 'it burns');
+  sim.starwake.seared();
+  sim.starwake.beaten();
+  flown(sim, 0.1);
+  was = dmg.shield + dmg.hull;
+  sim.ordnance.spawn({ kind: 'pod', pos: sim.player.flight.position.clone(), vel: new Vector3(), damage: 5, blast: 20, life: 0.01, linger: 6, owner: 'enemy', damageKind: 'acid', source: sim.starwake.foe.id });
+  flown(sim, 2);
+  assert.ok(dmg.shield + dmg.hull >= was - 1e-9, `${was - dmg.shield - dmg.hull}`);
+});
+
 test('its hull gone, it is not killed: it stops, fires no more, and a gate opens', () => {
-  const sim = starwakeSim(); flown(sim, 3);
-  sim.starwake.foe.dmg.hull = 1; sim.starwake.answers.gap = 9; // (or it blinks out of what follows)
-  const from = put(sim, 60).flight.position;
-  for (let i = 0; i < 40; i++) sim.projectiles.spawn({ pos: from.clone().add(new Vector3(0, 8, 0)), vel: sim.starwake.foe.flight.velocity.clone().add(new Vector3(0, -300, 0)), damage: 13, owner: 'player', life: 1, radius: 0.5, source: sim.player.id });
-  const events = flown(sim, 7);
+  const sim = safe(); flown(sim, 3);
+  spent(sim);
+  const events = flown(sim, 60 + END.done, null, () => sim.gate);
   assert.ok(sim.mission.won && sim.starwake.foe.alive && sim.gate);
   const { t } = events.find((e) => e.type === 'starwakeStops');
   assert.ok(!events.some((e) => e.type === 'shot' && e.owner === 'enemy' && e.t > t));
@@ -299,13 +390,7 @@ test('its hull gone, it is not killed: it stops, fires no more, and a gate opens
 
 test('won, nothing of it can still kill you: its wake does not burn and its shots are gone', () => {
   const sim = starwakeSim(); flown(sim, 6);
-  sim.starwake.foe.dmg.hull = 0.01;
-  sim.starwake.answers.gap = 9;
-  const { position, velocity } = sim.starwake.foe.flight;
-  for (let i = 0; i < 40 && !sim.mission.done; i++) {
-    sim.projectiles.spawn({ pos: position.clone().add(new Vector3(0, 8, 0)), vel: velocity.clone().add(new Vector3(0, -300, 0)), damage: 13, owner: 'player', life: 1, radius: 0.5, source: sim.player.id });
-    flown(sim, 0.1);
-  }
+  sim.starwake.beaten();
   assert.ok(sim.mission.won);
   let left = 0;
   sim.projectiles.forEachActive((b) => { left += b.owner === 'enemy'; });
@@ -318,9 +403,6 @@ test('won, nothing of it can still kill you: its wake does not burn and its shot
   sim.step(DT, controls(sim));
   assert.ok(p.dmg.hull >= was);
 });
-
-/** What the sim says as a gun of either kind goes off: you fire nothing here. */
-const FIRED = ['shot', 'emp', 'beam', 'missile', 'flakFire', 'mortarFire', 'podFire', 'mineDrop'];
 
 test('its second gun, ready and bearing, stays still while it is stunned', () => {
   let fired = 0;
@@ -383,8 +465,9 @@ test('no rail lights in the step you die in', () => {
 
 test('stunned or cloaked it fires nothing, a rail already lit included', () => {
   for (const how of ['stun', 'cloak']) for (let seed = 1; seed <= 6; seed++) {
-    const sim = safe({ seed }); flown(sim, 5 + seed * 4);
-    const { foe, answers, struck } = sim.starwake;
+    const sim = safe({ seed }), { foe, answers, struck, great } = sim.starwake;
+    great.nextAt = Infinity;
+    flown(sim, 5 + seed * 4);
     if (how === 'stun') foe.stun = 3;
     else {
       foe.dmg.hull = 0.5 * foe.dmg.hullMax;

@@ -589,7 +589,7 @@ export function* buildActors(sim, root, shade = null) {
     asked.wings = ship.wings ? wingsSeen(ship.wings, mesh.userData.state.act, dt) : null;
     asked.hurt = ship.plan.design === 'grafter' ? Math.min(1, Math.max(0, (HURT_FROM - ship.dmg.hull / ship.dmg.hullMax) / HURT_FROM)) : 0; // a Grafter's flesh splits and dims as it smokes
     if (ship.plan.design === 'starwake') { // its wings' plates stand open over its wounds
-      const torn = openPlates(entry.own.torn ??= wholeWings(), ship.dmg.hull / ship.dmg.hullMax, entry.own.side);
+      const torn = openPlates(entry.own.torn ??= wholeWings(), Math.max(ship.shuts ?? 0, Math.min(ship.dmg.hull / ship.dmg.hullMax, 1 - (ship.lifts ?? 0))), entry.own.side); // (those of the one you fight lift for its dash, and shut at the end)
       asked.tornR = torn.right;
       asked.tornL = torn.left;
     }
@@ -745,7 +745,7 @@ export function* buildActors(sim, root, shade = null) {
       case 'refit': refitShip(ev.id); break;
       case 'starwakeNext': want(specOf(ev.plan), false); break; // the Starwake's next guns, made before they are due
       case 'starwakeBare': case 'starwakeArm': { const entry = ships.get(ev.id); if (entry) armsChange(entry, ev, sim.time); break; } // its old guns go in; the new come out
-      case 'starwakeCloak': case 'starwakeSpent': case 'starwakeStops': effects.sparks(ev.pos, true); break;
+      case 'starwakeCloak': case 'starwakeSpent': case 'starwakeStops': case 'starwakeLight': case 'starwakeRam': effects.sparks(ev.pos, true, 'strong'); break;
       case 'starwakeSears': effects.sparks(ev.pos, false); break;
       case 'wingOut': case 'freighterSafe': case 'fleetOut': case 'pilotOut': case 'convoySafe': case 'courierJump': effects.warpFlash(ev.pos); break; // an ally leaves (a convoy freighter through its warp point), a beaten fleet's ship, or an intercept's courier jumps
       case 'arrived': // a ship in from hyperspace

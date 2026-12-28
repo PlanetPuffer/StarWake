@@ -842,7 +842,7 @@ export function phaseLabel(sim, status, raid, next = null, job = next && nextJob
       const m = sim.mission;
       return m.won ? 'THEY STAND DOWN' : m.done ? 'THE PEACE IS LOST · GET CLEAR' : `STANDOFF · ${clock(m.left)} · KEEP THE ROGUES OFF`;
     }
-    case 'starwake': return sim.mission.done ? 'IT HAS STOPPED' : sim.starwake.silenced ? 'YOUR GUNS ARE OUT' : sim.starwake.drive.spent ? 'ITS BOOST IS SPENT · GO FOR IT' : 'THE STARWAKE';
+    case 'starwake': return sim.mission.done ? 'IT HAS STOPPED' : sim.starwake.great.pass !== null ? 'IT COMES THREE TIMES · GET ASIDE' : sim.starwake.silenced ? 'YOUR GUNS ARE OUT' : sim.starwake.drive.spent ? 'ITS BOOST IS SPENT · GO FOR IT' : 'THE STARWAKE';
     case 'lastwatch': {
       const m = sim.mission;
       return m.fired !== null ? 'THE BEACON IS LIT' : m.freed ? 'HE HAS COME IN' : m.done ? 'HE HOLDS HIS FIRE' : (sim.enemies.some((e) => e.guarding?.open > 0.5) ? 'HE HOLDS THE POST · FLY ROUND HIM' : 'BEAT THE OLD GUARD');

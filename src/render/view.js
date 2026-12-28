@@ -54,6 +54,7 @@ import { CONVERGE_RANGE } from '../sim/world.js';
 import { createCloseRoll } from './closeroll.js';
 import { createSpaceEvents } from './spaceevents.js';
 import { createSmokeView } from './smoke.js';
+import { createStarwakeLights } from './starwakelights.js';
 import { createTrailView } from './trail.js';
 import { bakeStormNoise } from './storm.js';
 import { breakAt, placeOf } from '../sim/base.js';
@@ -180,6 +181,7 @@ export function* buildView(sim, gfx, base = null) {
   const spaceEvents = createSpaceEvents(sim, root, poseOf);
   const smoke = sim.smoke ? createSmokeView(sim, root, scene, effects, base?.smoke) : null;
   let wake = sim.trail ? createTrailView(root) : null; // the Starwake's, or made once one is boarded in mid-sector
+  const itsLights = sim.starwake ? createStarwakeLights(sim, root) : null; // …and what stands there besides the two of you
   const itsWake = sim.starwake ? createTrailView(root, ITS_WAKE) : null; // the Starwake's you fight (starwakefight.js)
   const drawWake = (alpha) => {
     if (sim.trail) (wake ??= createTrailView(root)).update(sim, actors.meshOf(sim.player), alpha, gfx.quality, slid);
@@ -345,6 +347,7 @@ export function* buildView(sim, gfx, base = null) {
     crescent.sync(dt, alpha, camera.position, gfx.quality);
     hazards?.update(dt, time, camera, gfx.quality);
     smoke?.update(dt, time, camera, gfx.quality);
+    itsLights?.update(dt);
     drawWake(alpha);
     burners?.update(time);
     walker?.sync(dt, time, gfx.quality, camera.position);
@@ -511,6 +514,7 @@ export function* buildView(sim, gfx, base = null) {
       smoke?.dispose();
       wake?.dispose();
       itsWake?.dispose();
+      itsLights?.dispose();
       burners?.dispose();
       walker?.dispose();
       airfield?.dispose();
