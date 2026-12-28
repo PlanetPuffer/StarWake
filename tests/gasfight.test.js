@@ -46,7 +46,7 @@ function held(sim, deep, seconds) {
 
 test('every target of a surface stands on a seat of a works, each on its own, with its guards; no creature, convoy, walker, landmark or prop', () => {
   for (const n of [5, 8, 12]) for (let seed = 1; seed <= 12; seed++) {
-    const sim = over(n, seed), stood = sim.enemies.filter((e) => e.grounded), targets = stood.filter((e) => e.objective);
+    const sim = over(n, seed), stood = sim.enemies.filter((e) => e.grounded && !sim.fort?.has(e)), targets = stood.filter((e) => e.objective); // (a sky fortress's parts hang in the air)
     assert.equal(targets.length, sim.objective.total);
     assert.equal(targets.length, Math.min(6, 3 + Math.ceil(n / 3)));
     assert.ok(stood.length > targets.length + 1 && stood.length <= 3 * sim.works.length);
