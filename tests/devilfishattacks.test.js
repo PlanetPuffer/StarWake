@@ -430,7 +430,7 @@ test('…and a squadmate the first was for has the second too, whoever else is n
     boss.flight.position.copy(player.flight.position).y += 500;
     sim.step(DT, controls(sim));
     assert.equal(ai.act.what, 'horns');
-    assert.equal(ai.act.who, mate);
+    assert.equal(ai.act.who.id, mate.id);
     assert.ok(ai.act.chain);
   }
 });
