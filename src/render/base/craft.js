@@ -150,7 +150,7 @@ export function siren(c) {
   s.box([1.1, 7, 1.1], [0, 0, 0], P.white, { top: [0.6, 0.6] });
   for (const e of [-1, 1]) for (const yaw of [0, TAU / 4]) s.stand([0, 5.2, 0], yaw, () => s.box([1.9, 1.5, 2.3], [0, 0, e * 1.3], P.rose, { top: [0.8, 0.8] }));
   s.box([1.5, 2.4, 1.5], [0, 6.5, 0], LIT.amber, { cut: 0.4 });
-  c.lamp([0, 9, 0], 46, [1.7, 0.76, 0.1], 0.55);
+  c.lamp([0, 9, 0], 30, [1.7, 0.76, 0.1], 0.55);
 }
 /** What mends the town from the air, 20 long: a cream hull hung between four fans, a straw crane arm down its back, its work lamps on what is under it, an amber one blinking behind. */
 export function mender(c) {

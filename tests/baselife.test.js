@@ -523,7 +523,7 @@ test('what moves at peace is laid after an attack that came before it ever was, 
   life.show(fighting, [], top); inOneGo(life.laying('high'));
   life.react(attack());
   at(1);
-  const { position } = life.object.getObjectByName('beams').geometry.attributes, up = () => { let n = 0; for (let i = 0; i < position.count; i += 24) if (position.getY(i) > 0) n++; return n; }, all = up();
+  const { position } = life.object.getObjectByName('beams').geometry.attributes, up = () => { let n = 0; for (let i = 0; i < position.count; i += 12) if (position.getY(i) > 0) n++; return n; }, all = up();
   assert.equal(all, sirensOn(top).length);
   life.show(fighting, [], (x, z) => (z > 200 ? 200 : top(x, z)));
   assert.ok(up() < all && up() > 4, `${up()} of ${all} sirens`);
