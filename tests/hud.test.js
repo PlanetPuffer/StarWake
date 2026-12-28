@@ -445,6 +445,32 @@ test('the hull\'s word reads ACID while a boss\'s acid is on you', async () => {
   assert.deepEqual(word(), ['SHIELD', 'HULL']);
 });
 
+test('the shield\'s word reads GLOW, its bar marked, while a Devilfish\'s glow is on you', async () => {
+  const { installDom } = await import('./domkit.js');
+  const { arena } = await import('./simkit.js');
+  const { PerspectiveCamera } = await import('three');
+  installDom();
+  document.body.toggleAttribute = () => {};
+  globalThis.window.innerWidth = 1280;
+  globalThis.window.innerHeight = 720;
+  const { createHud } = await import('../src/ui/hud.js');
+  const root = document.createElement('div'), hud = createHud(root), sim = arena();
+  const view = { poseOf: (x) => ({ position: x.flight.position, quaternion: x.flight.quaternion }) };
+  const draw = () => hud.update(sim, view, new PerspectiveCamera(70, 1280 / 720, 0.1, 1e6), 60, 1 / 60, { locked: true, cursor: { x: 0, y: 0 }, steerArmed: true }, { lock: null, incoming: [] });
+  const word = () => root.querySelectorAll('.vital-label').map((e) => e.textContent).slice(0, 2);
+  const marked = () => root.querySelectorAll('.vital')[0].classList.contains('clung');
+  draw();
+  assert.ok(!marked());
+  assert.deepEqual(word(), ['SHIELD', 'HULL']);
+  sim.player.dmg.clung = 1;
+  draw();
+  assert.deepEqual(word(), ['GLOW', 'HULL']);
+  assert.ok(marked());
+  sim.player.dmg.clung = 0;
+  draw();
+  assert.deepEqual(word(), ['SHIELD', 'HULL']);
+});
+
 test("the Devilfish's edge arrow warns from an attack's sign till it is done, if it is yours", () => {
   const you = {}, mate = { wing: true }, boss = (act) => ({ alive: true, role: 'devilfish', ai: { act } });
   for (const [act, warns] of [[null, false], [{ what: 'ripple', mode: 'set', who: you }, false], [{ what: 'ripple', mode: 'tell', who: you }, true], [{ what: 'drill', mode: 'do', who: you }, true], [{ what: 'drill', mode: 'tell', who: mate }, false]]) assert.equal(dangerous(boss(act)), warns, `${act?.what} ${act?.mode}`);

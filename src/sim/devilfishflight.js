@@ -10,6 +10,7 @@ export const PACE = Object.freeze({ wheel: 170, tight: 110, least: 90, most: 300
 const ACCEL = 90;             // it gains and loses speed by this much a second, at its ordinary haste
 const TURN = 1.05;            // radians a second it comes about, at most
 const TURN_EASE = 2.6;        // …and full on until within 1 / this of its way
+const TURNS = 3.2;            // …however keen it is, never more than so many times that
 const ROLL = 2.4;             // …and rolls
 const SLIP = 1.25;            // its nose stands at most this far off the way it goes (radians), as it slips by with its face to you…
 const SLIPS = 1.7, FACES = 1.5; // …comes to that and goes back in 1 / this seconds, and turns so fast (radians a second) after whoever it faces
@@ -35,13 +36,13 @@ export function turnToward(v, to, most) {
   return v.multiplyScalar(Math.cos(most)).addScaledVector(_off.normalize(), Math.sin(most)).normalize();
 }
 
-/** What it wants of its flight (`face`: whom its nose is to, a unit way, or null: the way it goes; `faced`, `slip`: how it stands to that), and where it is in the wheel: `leg` (turn, over, down, under, away or in), for how long, which `side` it goes round, how far it has `swept` of this turn. */
-export const createFlight = () => ({ way: new Vector3(0, 0, -1), pace: PACE.wheel, haste: 1, turn: 1, lean: null, face: null, toward: new Vector3(), faced: new Vector3(), tilt: new Vector3(), slip: 0, leg: 'turn', t: 0, side: 1, swept: 0, under: false, bank: 0 });
+/** What it wants of its flight (`keen`: how much harder it comes about and gathers way than else; `face`: whom its nose is to, a unit way, or null: the way it goes; `faced`, `slip`: how it stands to that), and where it is in the wheel: `leg` (turn, over, down, under, away or in), for how long, which `side` it goes round, how far it has `swept` of this turn. */
+export const createFlight = () => ({ way: new Vector3(0, 0, -1), pace: PACE.wheel, haste: 1, turn: 1, keen: 1, lean: null, face: null, toward: new Vector3(), faced: new Vector3(), tilt: new Vector3(), slip: 0, leg: 'turn', t: 0, side: 1, swept: 0, under: false, bank: 0 });
 
 /** Where its nose points this step, into _nose: from where it did, no faster than NODS, to the way it goes, `_h`, or off that toward whom it faces. */
 function noseOf({ flight, ai: { fly } }, dt) {
   if (fly.face && fly.slip === 0) fly.faced.copy(_h);
-  if (fly.face) turnToward(fly.faced, fly.face, FACES * dt);
+  if (fly.face) turnToward(fly.faced, fly.face, FACES * fly.keen * dt);
   fly.slip = clamp(fly.slip + (fly.face ? SLIPS : -SLIPS) * dt, 0, 1);
   _nose.copy(_h);
   if (fly.slip > 0) turnToward(_nose, fly.faced, Math.min(SLIP, _h.angleTo(fly.faced)) * fly.slip * fly.slip * (3 - 2 * fly.slip));
@@ -54,11 +55,11 @@ export function flyRay(ship, dt) {
   const f = ship.flight, { fly, lost } = ship.ai, speed = f.velocity.length();
   if (speed > 1) _h.copy(f.velocity).divideScalar(speed); else forwardOf(f.quaternion, _h);
   _was.copy(_h);
-  const now = speed + clamp(fly.pace - speed, -ACCEL * fly.haste * dt, ACCEL * fly.haste * dt);
+  const now = speed + clamp(fly.pace - speed, -ACCEL * fly.haste * fly.keen * dt, ACCEL * fly.haste * fly.keen * dt);
   const right = _right.set(1, 0, 0).applyQuaternion(f.quaternion);
   right.addScaledVector(_h, -right.dot(_h)).normalize(); // of the way it goes: its nose may stand well off that
   const toward = fly.way.dot(right);
-  const most = TURN * fly.turn * ((toward > 0 ? lost.wingR : lost.wingL) ? LOST_WING : 1);
+  const most = TURN * Math.min(TURNS, fly.turn * fly.keen) * ((toward > 0 ? lost.wingR : lost.wingL) ? LOST_WING : 1);
   turnToward(_h, fly.way, Math.min(1, _h.angleTo(fly.way) * TURN_EASE) * most * dt);
   // It leans into its turn, as far as its turn is hard, unless it holds itself some other way.
   _pull.copy(_h).sub(_was).divideScalar(TURN * dt);
