@@ -36,9 +36,9 @@ export const PILOT = Object.freeze({
 });
 /**
  * Its hull. It hardens under heavy fire as a boss's does (staying.js), for one thing: that no burst, of any gun or level, ends the fight in under a minute and a half.
- * So its hull is large and the hardening slight: a good pilot is refused some two fifths of what they land, never half. It has no shield.
+ * So its hull is large and the hardening slight: a good pilot is refused some two fifths of what they land, never half. What lands in full is kept for a gun that fires seldom, or a pilot who has just turned away (`keeps`, s): else only what never lets go of it had all of that. It has no shield.
  */
-export const HULL = 9500, HARDENS = Object.freeze({ knee: 0.0075, free: 0.0025 });
+export const HULL = 9500, HARDENS = Object.freeze({ knee: 0.0075, free: 0.0025, keeps: 4 });
 /** What multiplies the flight numbers of a stock ship: its own ship's, but for how fast its boost fills. */
 export const FLIES = Object.freeze({ speed: SHIPS.starwake.speed, turn: SHIPS.starwake.turn, boost: SHIPS.starwake.boost, boostSpeed: 1, boostRefill: REFILL });
 /** The one you fight is this much larger than the one you will fly, so that you see it: its hull, what a shot hits of it, and how far apart its wake's bands are. */
@@ -103,7 +103,7 @@ export function createStarwakeFight(sim, foe, io) {
   foe.kit.laid = mark;
   foe.kit.plan = { ...foe.kit.plan, lays: LAYS, glint: MAIN.rail.warns };
   foe.kit.secondaries = [];
-  foe.dmg.staying = createStaying(foe.dmg.hullMax, HARDENS.knee, [LAST.at], HARDENS.free);
+  foe.dmg.staying = createStaying(foe.dmg.hullMax, HARDENS.knee, [LAST.at], HARDENS.free, HARDENS.keeps);
   f.boost = foe.params.boostMax;
   you.dmg.hitCap = Math.min(you.dmg.hitCap, MOST);
 

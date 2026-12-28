@@ -317,7 +317,7 @@ function blowsOn(sim) {
 /** What your hits of the last step were worth on a hull that hardens as `s` (staying.js), and what of that it refused: its `heat` and `spare` before it. */
 function refusal(s, heat, spare) {
   const k = FADE * s.knee * s.full, cooled = heat * Math.exp(-DT / FADE), past = s.heat - cooled;
-  if (past < 1e-6) return { landed: Math.max(0, Math.min(s.free * s.full, spare + s.free * s.full * DT) - s.spare), refused: 0 };
+  if (past < 1e-6) return { landed: Math.max(0, Math.min(s.keeps * s.free * s.full, spare + s.free * s.full * DT) - s.spare), refused: 0 };
   return { landed: past + spare, refused: past - k * Math.log((k + s.heat) / (k + cooled)) };
 }
 
@@ -328,13 +328,13 @@ function refusal(s, heat, spare) {
  * gone (each time it was off your screen, s), found (after each boost, how long till it is on it, s) }`.
  * communion (when each hit on the one with a wake came, s from when the many stood; none if it never came to that),
  * landed, refused (what your hits were worth, and what of that its hull did not take).
- * `boosts`: false for one who never does. `invincible`: you cannot die, so every flight runs its `seconds`. `hull`: another hull for it, `[points, knee, free]`.
+ * `boosts`: false for one who never does. `invincible`: you cannot die, so every flight runs its `seconds`. `hull`: another hull for it, `[points, knee, free, keeps]`.
  */
 export function starwakeFight({ hands = 'average', seconds = 480, seed = 1, invincible = false, watch = null, hull = null, dark = false, boosts = true, ...of } = {}) {
   const sim = starwakeSim({ ...of, dark, seed }), p = sim.player, d = p.dmg, star = sim.starwake, foe = star.foe;
   const who = STAR_HANDS[hands] ? hand(STAR_HANDS[hands], seed) : OTHERS[hands](seed);
   sim.invincible = invincible;
-  if (hull) Object.assign(foe.dmg, { hull: hull[0], hullMax: hull[0], staying: createStaying(hull[0], hull[1], [LAST.at], hull[2]) });
+  if (hull) Object.assign(foe.dmg, { hull: hull[0], hullMax: hull[0], staying: createStaying(hull[0], hull[1], [LAST.at], hull[2], hull[3]) });
   const blows = blowsOn(sim), out = { by: {}, last: null, firing: 0, inReach: 0, hurting: 0, hard: 0, landed: 0, refused: 0, boosts: {}, boosted: 0, spent: 0, answers: star.answers.used, met: { main: [], second: [] }, changes: [], took: {}, communion: [], wake: 0, close: 0, seen: 0, hid: 0, sizes: [], offs: [], gone: [], found: [], twins: [] };
   let half = null, manyAt = null, i = 0, searing = false, away = 0, since = null;
   for (; i * DT < seconds && !sim.mission.done && p.alive; i++) {
