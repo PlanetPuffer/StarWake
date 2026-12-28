@@ -1218,7 +1218,7 @@ Theirs, behind the ground war's debug key (Tab+PgUp, from sector 5). `src/sim/wa
 - **A shaken army takes no place,** so the one that falls to you stays yours for those 10 s. Before, their vehicles standing by the mast took it back in 4.
 - **Not built:** your own walker (from sector 7, below), the lifter that lets one down, and its coming with a wave.
 
-**What it is worth** (`warform`, sector as said, 24 seeds, 300 s; vehicles lost, then battles that end with more places yours, then with fewer). The walker's settings were picked on these same seeds, so read it as a check of the build and not as an independent measure.
+**What it is worth** (`warform`, sector as said, 24 seeds, 300 s; vehicles lost, then battles that end with more places yours, then with fewer). The walker's settings were picked on these same seeds, so read it as a check of the build and not as an independent measure. Taken before the last changes here (a shaken army takes no place, its guns near the walker hold).
 
 | | no walker | left alone | down at 170 s |
 |---|---|---|---|
@@ -1233,7 +1233,7 @@ Kept busy at sector 5, 12.5 vehicles are lost, as no new fliers of theirs come.
 
 | | siege gun | keep | gantry |
 |---|---|---|---|
-| sector 5, battle | 10 / 21 / 23 | 10 / 23 / 23 | 11 / 22 / 23 |
+| sector 5, battle | 9 / 22 / 23 | 8 / 23 / 22 | 13 / 21 / 24 |
 | sector 5, alone | 13 / 19 / 17 | 12 / 20 / 24 | 11 / 21 / 24 |
 | sector 8, battle | 10 / 20 / 21 | 6 / 22 / 21 | 15 / 21 / 23 |
 | sector 8, alone | 10 / 17 / 17 | 5 / 20 / 22 | 12 / 19 / 22 |
