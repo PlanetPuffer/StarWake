@@ -12,7 +12,7 @@ import { DT } from './simkit.js';
 const A = VEHICLES.arcgun, of = (events, what) => events.filter((e) => e.type === 'warArc' && e.what === what);
 const took = (e) => 1e5 - e.dmg.hull;
 
-test('its horns fill for a second and a half, then it strikes one, and two more within 45 of that at half, and no further', () => {
+test('its horns fill for a second and a half, then it strikes one, and two more near that at half, and no further', () => {
   for (const a of [0, 1]) {
     const { it, foes, before, run } = alone('arcgun', a, { n: 5 });
     if (foes.length < 5) assert.fail(`${foes.length} tanks`);

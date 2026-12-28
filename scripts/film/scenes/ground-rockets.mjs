@@ -1,5 +1,5 @@
 // The great rockets and the arc guns of both navies in the war on the strip (sim/vehicles.js): the rails up and both rockets going, a pair shot on
-// its rails, one that comes for you turned inside, an arc along a knot, and an arc gun broken from behind. You fly for the Compact.
+// its rails, one that comes for you turned inside, an arc along a knot, one at you, and an arc gun broken from behind. You fly for the Compact.
 //
 //   npm run film -- ground-rockets <out folder> [--stills]
 import { eye, f, groundWar, inShip, nose, point, ride, sim, sw, tough, v } from '../kit.js';
@@ -75,7 +75,7 @@ export const SCENES = {
   lands: { words: 'Each to where the most stand', seconds: 7, fov: 55, rigid: true, set: () => { find('greatrockets', 0, risen(0.9)); }, fly: away, eye: () => by(-70, 34, 40), at: () => { const p = who.ship.flight.position, m = who.mark ?? p; return p.clone().lerp(m, 0.5).add(v(0, 20, 0)); } },
   shot: { words: 'Shoot them on their rails', seconds: 6, seat: true, set: () => { find('greatrockets', 1, rising); tough(who.ship, 1); before((t) => [-0.7, 150 - 9 * t, 45]); }, fly: flown(6, 0.05, 1) },
   yours: {
-    words: 'Hurt it, and its second is for you. Turn inside it', seconds: 8, seat: true,
+    words: 'Hurt it, and its second is for you. Turn inside it', seconds: 5.5, seat: true,
     set() {
       find('greatrockets', 1, risen(0.93));
       who.owed = 1e4;
@@ -86,7 +86,7 @@ export const SCENES = {
       settle();
     },
     fly(u) { // toward it, then hard round inside its turn
-      const t = u * 8, dt = Math.max(0, t - last), hard = t > 1.1 && t < 4.2;
+      const t = u * 5.5, dt = Math.max(0, t - last), hard = t > 1.1 && t < 4.2;
       last = t;
       sw.input.fire = false;
       const d = nose(), side = v(-d.z, 0, d.x).normalize();
@@ -97,5 +97,6 @@ export const SCENES = {
   },
   arc: stroke('An arc gun fills its horns, strikes one, and on to those beside', 5, 0, 98),
   theirs: stroke('Theirs', 4, 1, 98),
+  near: { words: 'Nearer to one than 160 and it is for you', seconds: 4.5, seat: true, set: () => { find('arcgun', 1, (x) => x.lit === 0 && x.wait < 0.3); before((t) => [0.35, 125 - 4 * t, 48]); who.wait = who.lit = 0; }, fly: flown(4.5, 2, 1) },
   back: { words: 'Its coils stand open on its back: twice the damage', seconds: 6, seat: true, set: () => { find('arcgun', 1, (x) => x.ship.ai.charge > 0 || x.lit > 0); tough(who.ship, 1 / 60); before((t) => [Math.PI, 115 - 8 * t, 42]); }, fly: flown(6, 0.1, 1) },
 };
