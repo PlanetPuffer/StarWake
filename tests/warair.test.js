@@ -178,7 +178,7 @@ test('with nothing left to send your navy sends again once you break a lot', () 
 });
 
 test('sitting out with none of yours up sends half of them to your armour, never back to you', () => {
-  const sim = war({ sector: 5, seed: 21 }), { air } = sim.groundFight, on = { you: 0, armour: 0 };
+  const sim = war({ sector: 8, seed: 23 }), { air } = sim.groundFight, on = { you: 0, armour: 0 };
   fly(sim, 90, (_, i) => {
     for (const e of air.ours) if (e.alive) kill(sim, e, { owner: 'enemy', side: 'hegemony', source: -5 });
     if (sim.time < 45 || i % 30) return;
