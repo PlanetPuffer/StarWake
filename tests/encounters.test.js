@@ -69,6 +69,7 @@ const HELD = {
     burner: 170,
     crawler: 200,
     divercore: 260,
+    fortcore: 262,
     dropship: 160,
     eggsac: 150,
     flak: 20,

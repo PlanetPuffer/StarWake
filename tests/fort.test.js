@@ -12,9 +12,12 @@ const { FORT } = await import('../src/gen/fortplan.js');
 const { BURNS, SINKS, createFort, hangs } = await import('../src/sim/fort.js');
 const { mouthAt } = await import('../src/gen/diverplan.js');
 const { createFortView } = await import('../src/render/fortview.js');
+const { createActors } = await import('../src/render/actors.js');
+const { hangBeside, openSky, strike } = await import('./fortkit.js');
+const { DT, controls } = await import('./simkit.js');
 
 const lost = (...gone) => FORT.fans.map((_, i) => gone.includes(i));
-const world = () => { const sim = { time: 0, player: { flight: { position: new Vector3(0, 300, -400) } } }; sim.fort = createFort(sim, 'hegemony', new Vector3(0, 400, 0)); return sim; };
+const world = () => { const sim = { time: 0, player: { flight: { position: new Vector3(0, 300, -400) } } }; sim.fort = createFort(sim, 'hegemony', { x: 0, z: 0, y: 400, long: 200, wide: 200, turn: 0, way: 1, from: 0 }); return sim; };
 const go = (sim, seconds, each = () => {}) => { for (let t = 0; t < seconds; t += 1 / 60) { sim.time += 1 / 60; sim.fort.step(1 / 60); each(1 / 60); } };
 
 test('its fans are worth what three engines of the first design were: two of them down, the core bare', () => {
@@ -29,8 +32,9 @@ test('its fans are worth what three engines of the first design were: two of the
 
 test('it drifts level while they hold, and with two gone lists over them and sinks, and no further', () => {
   const sim = world(), { fort } = sim, { position: p } = fort.body.flight, right = new Vector3();
+  const from = p.clone();
   go(sim, 20);
-  assert.ok(Math.abs(p.y - 400) < 0.01 && Math.hypot(p.x, p.z) > 60, 'it does not drift, or climbs');
+  assert.ok(Math.abs(p.y - 400) < 0.01 && Math.abs(Math.hypot(p.x, p.z) - 200) < 0.01 && Math.abs(from.distanceTo(p) - 118) < 3, 'it does not drift, or climbs');
   fort.lose(0); fort.lose(1); // both on its right
   assert.ok(fort.bare);
   go(sim, 40);
@@ -42,14 +46,15 @@ test('it drifts level while they hold, and with two gone lists over them and sin
 test('its guns come round to you, and never swing past their arcs, however you go round it', () => {
   const sim = world(), { fort } = sim, you = sim.player.flight.position, off = (i) => { const d = fort.turrets[i].yaw - FORT.turrets[i].rest; return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))); };
   const at = new Vector3(), way = new Vector3(), to = new Vector3();
-  fort.turn = fort.going = 0;
+  fort.going = 0;
+  const lay = () => { FORT.turrets.forEach((g, i) => fort.lay(g, fort.turrets[i], you, 1 / 60)); fort.lay(FORT.flak, fort.flak, you, 1 / 60); };
   const misses = (g, state) => { mouthAt(g, state, 0, at, way); return way.angleTo(to.copy(you).sub(fort.body.flight.position).applyQuaternion(fort.body.flight.quaternion.clone().invert()).sub(at.fromArray(g.at))); };
-  you.set(-500, 520, -300);
-  go(sim, 6);
+  you.set(-300, 520, -300);
+  go(sim, 6, lay);
   const on = FORT.turrets.filter((g, i) => misses(g, fort.turrets[i]) < 0.03).length;
   assert.ok(on >= 3, `${on} of its turrets bear on you`);
   assert.ok(misses(FORT.flak, fort.flak) < 0.03, 'its flak does not');
-  go(sim, 60, () => { const a = sim.time * 0.8; you.set(Math.sin(a) * 500, 450, Math.cos(a) * 500); for (const [i, g] of FORT.turrets.entries()) assert.ok(off(i) <= g.arc + 1e-6, `${g.name} is ${off(i)} off its rest`); });
+  go(sim, 60, () => { const a = sim.time * 0.8, { x, z } = fort.body.flight.position; you.set(x + Math.sin(a) * 500, 450, z + Math.cos(a) * 500); lay(); for (const [i, g] of FORT.turrets.entries()) assert.ok(off(i) <= g.arc + 1e-6, `${g.name} is ${off(i)} off its rest`); });
 });
 
 test('drawn: its fans turn, its jaws go dark with none left to launch, what is lost is lost, and its end leaves nothing', () => {
@@ -99,5 +104,28 @@ test('its pieces burn out before the ground, low over it, and take their fires w
   assert.ok(seen > 50, 'no pieces fell');
   assert.equal(pieces().length, 0);
   assert.equal(flames(), 0, 'flames hang where a piece was');
+  view.dispose();
+});
+
+test('killed by your own shot as its beam burns, its missiles still in the air: the frames after are drawn, and it leaves nothing', () => {
+  const sim = openSky(), { fort } = sim, p = sim.player, scene = new Scene(), actors = createActors(sim, scene), view = createFortView(sim, scene, new Vector3(300, 800, 200), actors.effects), eye = new Vector3();
+  const pieces = () => scene.children.filter((o) => o.name.endsWith('piece') && o.visible).length;
+  const step = (at = null) => {
+    if (at) { p.flight.position.copy(at()); p.flight.velocity.set(0, 0, 0); p.dmg.hull = p.dmg.hullMax; }
+    sim.step(DT, controls(sim));
+    actors.sync(DT, 1, sim.time);
+    view.sync(DT, sim.time, 'high', eye.copy(fort.body.flight.position).add(new Vector3(120, -60, 260)));
+  };
+  const under = hangBeside(sim, 120, 1, -200), till = (done, what) => { for (let t = 0; !done(); t += DT) { assert.ok(t < 60, what); step(under); } };
+  for (const fan of fort.fans.slice(0, 2)) { fan.dmg.hull = 1; strike(sim, fan, 60); till(() => !fan.alive, 'a fan still stands'); }
+  till(() => fort.open, 'its core never opens');
+  till(() => fort.attacks.beam?.burns > 0, 'its beam never burns');
+  fort.core.dmg.hull = 1;
+  strike(sim, fort.core, 1e5, 'player', [0, -1, 0]);
+  till(() => !fort.core.alive, 'its core still stands');
+  assert.equal(fort.mode, 'dead');
+  let most = 0;
+  for (let t = 0; t < BURNS + 0.5; t += DT) { step(under); most = Math.max(most, pieces()); }
+  assert.ok(most === FORT.pieces && pieces() === 0 && fort.settled, `${most} pieces, ${pieces()} left`);
   view.dispose();
 });
