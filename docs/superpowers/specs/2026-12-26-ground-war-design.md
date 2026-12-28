@@ -970,7 +970,7 @@ Behind the same key. **Only drawn** but for the lamps; nothing here is of the fi
 - **The war further off** (`farwar.js`) stands round it too.
 - **Not yet:** the rolling floor of guns, shells heard coming over, a sound for a post taken (`silent.js` says so); things that happen without you; lights on smoke trails; dust behind the vehicles; the film.
 
-**Measured** on a loaded Mac, before and after in turn, so to be done again on a quiet one: from 150 up 17.2 before and 19.1 after, about a tenth more (7.3 was the figure before on a quiet one).
+**Measured** (`gpuframe`, High, ratio 2, the best of five, PR 2 and this in turn on a Mac other builds were using, so to be done once more on a quiet one): from 150 up 7.8 ms before and 9.2 after, from 60 up 7.7 and 9.5. The limit is 12, the aim 10; the air (PR 4) has to fit in what is left.
 
 ### PR 16, attacks on Cairn in waves and in three sizes (ground-waves)
 
