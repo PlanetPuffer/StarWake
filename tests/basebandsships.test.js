@@ -19,6 +19,14 @@ test('everything built, its ships too, holds alone 18 to 20 times in 24, at sect
   assert.ok(share(all, won) > share(without(), won));
 });
 
+// The owner, 27 December 2026, of a siege met by everything built alone, held 10 to 14 times of 24: "Keep that for now". Two of 24 are left on each side for chance.
+const [raid, siege] = ['raid', 'siege'].map((size) => flownSample(`${size} alone`, 'away', BASES.full, LATE, 24, { size }));
+test('everything built and nobody firing holds a raid 23 times of 24, and a siege 10 to 14 times', () => {
+  atLeast(raid(), won, 0.92);
+  atLeast(siege(), won, 0.33);
+  atMost(siege(), won, 0.67);
+});
+
 // Since any gun may stand on any spot (27 December 2026) they won every fight: batteries clear the sky, and the wall's field guns the ground. Over 96 fights at each sector they now
 // win fewer than the mixed base; over the same 48 of each, one and a half of 24 are left for chance.
 test('one gun is no better than a good mix: missile batteries on every spot, field guns on the wall, hold alone no oftener than the mixed base', () => {
