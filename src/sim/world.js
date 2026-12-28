@@ -6,7 +6,7 @@ import { createRng } from '../core/rng.js';
 import { planSector, ATMOSPHERE_SHELL, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../gen/scene.js';
 import { hulkSpheres } from '../gen/hulks.js';
 import { LANDER_RADIUS, OVARCH_GROWN, ROLE_RADIUS, planAirfieldFor, planBaseFlak, planLander, planShip, planStation, planVehicle } from '../gen/shipplan.js';
-import { BASE_SHIP_PAINT, DEFENCE_PAINTS, DROPSHIP_PAINTS, RAIDER_FINISH, VEHICLE_PAINTS, broodPaint, convoyPaint, markPaint, pickPalette, hullPalette, starwakePalette, tenderPalette, wornPalette } from '../gen/palettes.js';
+import { BASE_SHIP_PAINT, DEFENCE_PAINTS, DROPSHIP_PAINTS, RAIDER_FINISH, VEHICLE_PAINTS, broodPaint, convoyPaint, markPaint, pickPalette, hullPalette, starwakeFoePalette, tenderPalette, wornPalette } from '../gen/palettes.js';
 import { SIDE_ROLES, buildersOf, planSideShip, withoutBounty } from '../gen/sidekits.js';
 import { pickSidePalette } from '../gen/sidepaints.js';
 import { CRUISER_PLANS } from '../gen/cruiserplan.js';
@@ -124,7 +124,7 @@ import {
 } from './abilities.js';
 import { addOne, carryRefusal, cleanPick, copyCarry, nextPick, spendOne } from './consumables.js';
 import { CONSUMABLE_IDS, ITEMS, statsFor } from './arsenal.js';
-import { BASE_SHIP, SHIPS } from './progress.js';
+import { BASE_SHIP, SHIPS, shipStats, startingProgress } from './progress.js';
 import { bountyFor } from './twists.js';
 import { createCloseCalls } from './closecall.js';
 import { TWISTS_APART, createSpaceEvents, drawSpaceEvent, shows, spaceEvent } from './spaceevents.js';
@@ -3048,7 +3048,7 @@ export function createSim({
    */
   function stepModules(controls, dt) {
     for (const m of player.modules) {
-      const held = player.alive && controls.modules?.[m.slot] === true;
+      const held = player.alive && !(starFight && sim.mission.done) && controls.modules?.[m.slot] === true; // (the last duel won, nothing leaves your ship)
       const r = stepModule(m, held, dt);
       if (r) announce(m, r === 'start');
       if (r === 'end') ranOut(m);
@@ -3625,7 +3625,7 @@ export function createSim({
     const t = player.target && targetable(player.target) ? player.target : null;
     const refusal = abilityRefusal(a, t);
     const was = a.active > 0;
-    const r = stepModule(a, player.alive && controls.ability === true, dt, refusal === null);
+    const r = stepModule(a, player.alive && !(starFight && sim.mission.done) && controls.ability === true, dt, refusal === null);
     if (r === 'refused') emit({ type: 'abilityRefused', id: a.id, reason: refusal });
     if (r === 'start') {
       emit({ type: 'ability', id: a.id, on: true });
@@ -10048,8 +10048,8 @@ export function createSim({
 
   function keepInside(ship, dt) {
     const f = ship.flight;
-    const outside = outsideArena(f.position, 0, ship !== player || stage !== 'surface' || endsOnSurface); // a surface leg is left by its ceiling, but the one that ends its sector
-    // The player's autopilot is steered home instead (see step), so its own flight model does the turning; the Gate, whose face is not the way it goes, comes home by its own (gateflight.js).
+    const outside = !(ship === player && starFight?.aboard) && outsideArena(f.position, 0, ship !== player || stage !== 'surface' || endsOnSurface); // a surface leg is left by its ceiling, but the one that ends its sector
+    // (The Starwake's road out, once you are aboard it, has no end.) The player's autopilot is steered home instead (see step), so its own flight model does the turning; the Gate, whose face is not the way it goes, comes home by its own (gateflight.js).
     if (outside && ship !== player && ship.role !== 'greatgate') f.quaternion.rotateTowards(lookRotation(f.position, homeward(f.position, _home).add(f.position), _q), BOUNDARY_TURN_RATE * dt);
     if (ship === player && outside !== ship.outside) emit({ type: 'boundary', inside: !outside });
     ship.outside = outside;
@@ -11256,7 +11256,7 @@ export function createSim({
   function standStarwake() {
     const at = forwardOf(player.flight.quaternion, new Vector3()).multiplyScalar(STAR_AHEAD).add(player.flight.position);
     const look = 11, plan = (primary, second) => planShip(createRng(look).fork('ship'), 'starwake', ROLE_RADIUS.starwake[0] * STAR_SIZE, kitLoadout({ ...STAR_PILOT.kit, primary, secondaries: [second] }));
-    const foe = seatRival(STAR_PILOT, { shipId: 'starwake', look, plan: plan('pulse', 'seeker'), palette: starwakePalette(null) }, 1, at, lookRotation(at, player.flight.position, new Quaternion()));
+    const foe = seatRival(STAR_PILOT, { shipId: 'starwake', look, plan: plan('pulse', 'seeker'), palette: starwakeFoePalette() }, 1, at, lookRotation(at, player.flight.position, new Quaternion()));
     Object.assign(foe.dmg, { hull: STAR_HULL, hullMax: STAR_HULL, shield: 0, shieldMax: 0, regenRate: 0 });
     scaledParams(tuning, STAR_FLIES, foe.params);
     Object.assign(foe, { hitRadius: STAR_HIT, nature: { asks: false, calls: false }, cloaked: false, dim: false, line: null, tow: 0, lifts: 0, shuts: 0, hatch: false });
@@ -11282,16 +11282,29 @@ export function createSim({
       lightFires: (shade, shot) => fireEnemy(shade, shot),
       takes: () => holdBar(player) === null,
       strike: (k) => lobShell(foe, strike[k], ITEMS.mortarstrike.damageKind),
+      board: () => boardStarwake(foe),
     });
     sim.starwake = foe.star = fight;
     return fight;
   }
 
-  /** The last duel's director (see starwakefight.js): from the first step; it stops or you are lost, and a gate opens. */
+  /** The Starwake `foe`, stopped, is yours: you fly it from where it lies, whole, and there is no other. */
+  function boardStarwake(foe) {
+    const { position, quaternion } = foe.flight, f = player.flight;
+    endModules();
+    armAboard(shipStats({ ...startingProgress(ship.seed), side: ship.side }, 'starwake'), sim.loadout, player.consumables, null);
+    f.position.copy(position);
+    f.quaternion.copy(quaternion);
+    forwardOf(quaternion, f.velocity).multiplyScalar(0.6 * playerParams.maxSpeed);
+    f.boost = playerParams.boostMax;
+    foe.alive = false;
+    emit({ type: 'despawn', id: foe.id });
+  }
+
+  /** The last duel's director (see starwakefight.js): from the first step, till it says it is over ('starwakeOver'). */
   function directStarwake(dt) {
     if (sim.phase === 'arrive' && (sim.phaseTimer -= dt) <= 0) sim.phase = STARWAKE;
     starFight.step(dt);
-    if (!sim.gate && starFight.settles() && !player.landing) openGate();
   }
 
   /** The living hull on old guard `foe` throws its thorns at where you will be, from his grown side (see lastwatch.js THORNS). */

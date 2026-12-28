@@ -2,7 +2,7 @@
 // wake; a rule a test. How it goes over many fights is measured by tests/tools/starwakefight.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { PRIMARY_IDS, SECONDARY_IDS } from '../src/sim/arsenal.js';
 import { forwardOf } from '../src/sim/flight.js';
@@ -14,8 +14,11 @@ import { MAIN, REACHES, SECOND, createHabits, noteHabits, shown, takeNext } from
 import { DT, controls } from './simkit.js';
 import { middle, starwakeFight, starwakeSim } from './starwakekit.js';
 import { DASH, LAST, LIGHT } from '../src/sim/starwakegreat.js';
-import { END, WORDS } from '../src/sim/starwakeending.js';
-import { armsAt } from '../src/render/starwakearms.js';
+import { END, WORDS, darkAt } from '../src/sim/starwakeending.js';
+import { armsAt, showStar } from '../src/render/starwakearms.js';
+import { clampLines } from '../src/render/lines.js';
+import { starwakePalette } from '../src/gen/palettes.js';
+import { kitScale } from '../src/render/kitbuild.js';
 
 /** `sim` flown `seconds` on by `make(sim)`'s controls (still, looking at it), every event it gave; `until` stops it. */
 function flown(sim, seconds, make = null, until = null) {
@@ -292,6 +295,32 @@ test('its wake burns whoever crosses it, and a homing missile of either side los
 const FIRED = ['shot', 'emp', 'beam', 'missile', 'flakFire', 'mortarFire', 'podFire', 'mineDrop'];
 
 /** `sim`'s Starwake at the last of its hull. */
+test('it is lit to be seen: more of its paint given off than by one you fly, an edge, a lamp at its nose; dark of its lamp when its boost is spent, and no light at all of it cloaked', () => {
+  const { foe } = starwakeSim().starwake, plain = starwakePalette(null);
+  assert.ok(foe.palette.fill > 0.4 && foe.palette.rim && plain.fill === undefined);
+  const lights = (ship) => { const list = []; showStar({ mesh: { position: new Vector3(), quaternion: new Quaternion(), userData: {} }, arms: null, ship: { ...foe, plan: foe.plan, dim: false, hidden: false, lifts: 0, ...ship } }, 0, { mountLight: (p) => list.push(p.clone()) }); return list; };
+  const [lamp, ...more] = lights({});
+  assert.ok(lamp.z < -6 * kitScale(foe.plan) && more.length === 0);
+  assert.deepEqual([lights({ dim: true }).length, lights({ hidden: true, lifts: 1 }).length], [0, 0]);
+});
+
+test('the sign of its dash: light runs out along both wings from the spine as their plates lift, to the tips by its end', () => {
+  const { foe } = starwakeSim().starwake;
+  const span = (lifts) => { let least = 0, most = 0; showStar({ mesh: { position: new Vector3(), quaternion: new Quaternion(), userData: {} }, arms: null, ship: { plan: foe.plan, dim: true, hidden: false, lifts } }, 0, { mountLight: (p) => { least = Math.min(least, p.x); most = Math.max(most, p.x); } }); return [least, most].map((x) => x / kitScale(foe.plan)); };
+  assert.deepEqual(span(0), [0, 0]);
+  const half = span(0.5), whole = span(1);
+  assert.ok(half[1] > 2 && half[1] < 5 && whole[1] > 7 && whole[0] < -7, `${half} ${whole}`);
+});
+
+test('its clamp is a ladder of light from its wings to yours: part of the way as it comes, all of it once it has you', () => {
+  const from = { position: new Vector3(0, 0, -200), quaternion: new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), Math.PI) }, to = { position: new Vector3(), quaternion: new Quaternion() };
+  const ends = (tow) => { const list = []; clampLines({ add: (a, b) => list.push([a.clone(), b.clone()]) }, { tow, radius: 8 }, from, to, 3, 0.3); return list; };
+  const comes = ends(0.5), has = ends(1);
+  assert.ok(Math.abs(comes[0][1].z + 100) < 1 && has[0][1].z === 0);
+  assert.ok(has[0][0].x * has[1][0].x < 0 && has[0][1].x * has[1][1].x < 0 && has[0][0].x * has[0][1].x > 0, 'a strand a side, uncrossed');
+  assert.ok(has.length > comes.length && comes.length >= 2);
+});
+
 const spent = (sim) => { sim.starwake.foe.dmg.hull = LAST.at * HULL; return sim; };
 
 test('the dash: its plates lift for the whole of its sign, then it goes the one way it took aim, and aside is out of it', () => {
@@ -324,6 +353,19 @@ test('its light, at every second change: back over its wake, then its last pass 
   assert.ok(!sim.enemies.includes(great.lights[0]));
 });
 
+test('its light flies its pass before your eyes: on your screen most of its time, though you have flown on', () => {
+  let lit = 0, seen = 0;
+  const q = new Quaternion(), at = new Vector3();
+  for (const seed of [1, 2, 3, 4]) starwakeFight({ hands: 'good', seed, seconds: 75, invincible: true, watch: ({ starwake, player: { flight: f } }) => {
+    const l = starwake.great.lights[0];
+    if (l.on === 0) return;
+    at.copy(l.position).sub(f.position).applyQuaternion(q.copy(f.quaternion).invert());
+    lit++;
+    if (at.z < 0 && Math.abs(at.x) < -at.z && Math.abs(at.y) < -0.55 * at.z) seen++;
+  } });
+  assert.ok(lit > 600 && seen / lit > 0.5, `${lit} ${(seen / lit).toFixed(2)}`);
+});
+
 test('at the last of its hull it holds, and comes three times, faster each time, a light beside it, then two; then it stops', () => {
   const sim = safe();
   flown(sim, 5);
@@ -337,16 +379,39 @@ test('at the last of its hull it holds, and comes three times, faster each time,
   assert.equal(events.filter((e) => e.type === 'callout' && e.text === 'Are you warm?').length, 1);
 });
 
-test('the ending: it comes to rest beside you, its plates shut, the four lines are said, the beacons light in turn, and the road opens', () => {
+test('the ending: it comes to rest beside you, its plates shut, the four lines are said; then it is yours, the beacons light in turn, and it is over', () => {
   const sim = safe();
   flown(sim, 5);
   sim.starwake.beaten();
-  const events = flown(sim, END.done - 0.5, (s) => controls(s, { throttle: -1, fire: true })), said = events.filter((e) => e.type === 'callout').map((e) => e.text);
+  const { foe, ending } = sim.starwake, was = sim.player.plan.design, stick = (s) => controls(s, { throttle: -1, fire: true, secondary: true, modules: [true], ability: true });
+  const events = flown(sim, END.aboard - 0.1, stick), said = events.filter((e) => e.type === 'callout').map((e) => e.text);
   assert.deepEqual(said.slice(-4), WORDS.map((w) => w.text));
-  const { foe, ending } = sim.starwake;
   assert.ok(foe.flight.position.distanceTo(sim.player.flight.position) < 60, `${foe.flight.position.distanceTo(sim.player.flight.position)}`);
-  assert.ok(foe.shuts === 1 && foe.hatch && ending.lit === END.beacons);
+  assert.ok(foe.shuts === 1 && foe.hatch && ending.lit === 0 && was === 'wayfarer');
+  const lay = foe.flight.position.clone();
+  events.push(...flown(sim, 0.2, stick));
+  assert.ok(sim.player.plan.design === 'starwake' && sim.trail && !foe.alive && sim.player.flight.position.distanceTo(lay) < 30);
+  events.push(...flown(sim, END.done - END.aboard - 0.5, stick));
+  assert.ok(ending.lit === END.beacons && !events.some((e) => e.type === 'starwakeOver'));
+  events.push(...flown(sim, 1, stick));
+  assert.equal(events.filter((e) => e.type === 'starwakeOver').length, 1);
   assert.ok(!events.some((e) => FIRED.includes(e.type)), 'no shot leaves either of you');
+});
+
+test('the dark falls as you go aboard and at the end, and at no other time', () => {
+  const at = [null, 0, END.hatch, END.aboard, END.lights, END.done - 3, END.done].map(darkAt);
+  assert.deepEqual(at.map((x) => x > 0), [false, false, false, true, false, false, true]);
+  assert.deepEqual([at[3], at[6]], [1, 1]);
+});
+
+test('its road out has no end: past the edge of the sector you are not turned back', () => {
+  const sim = safe();
+  flown(sim, 5);
+  sim.starwake.beaten();
+  flown(sim, END.aboard + 1);
+  sim.player.flight.position.setLength(4000);
+  const events = flown(sim, 1, (s) => controls(s, { throttle: 1 }));
+  assert.ok(!sim.player.outside && !events.some((e) => e.type === 'boundary'));
 });
 
 test('its rail burns along the line it drew', () => {
@@ -379,11 +444,11 @@ test('won, the acid that burns you and the spores about you are over', () => {
   assert.ok(dmg.shield + dmg.hull >= was - 1e-9, `${was - dmg.shield - dmg.hull}`);
 });
 
-test('its hull gone, it is not killed: it stops, fires no more, and a gate opens', () => {
+test('its hull gone, it is not killed: it stops, fires no more, and no gate opens: the road does', () => {
   const sim = safe(); flown(sim, 3);
   spent(sim);
-  const events = flown(sim, 60 + END.done, null, () => sim.gate);
-  assert.ok(sim.mission.won && sim.starwake.foe.alive && sim.gate);
+  const events = flown(sim, 60 + END.done, null, (ev) => ev?.type === 'starwakeOver');
+  assert.ok(sim.mission.won && sim.starwake.aboard && !sim.gate && events.at(-1).type === 'starwakeOver');
   const { t } = events.find((e) => e.type === 'starwakeStops');
   assert.ok(!events.some((e) => e.type === 'shot' && e.owner === 'enemy' && e.t > t));
 });

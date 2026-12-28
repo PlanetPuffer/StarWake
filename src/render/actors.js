@@ -51,7 +51,7 @@ import { HUSK_OVER } from '../sim/wake.js';
 import { RIPPLE_RADII, slideOffset } from './arrival.js';
 import { STRUCTURES } from '../gen/sites.js';
 import { createEffects, muzzleColor } from './effects.js';
-import { armsChange, showArms } from './starwakearms.js';
+import { armsChange, showStar } from './starwakearms.js';
 import { bankLevels } from './organview.js';
 import { createThrusters, easeLevels, jetLevels, shipMotion } from './thrusters.js';
 import { createDamageLook } from './damagelook.js';
@@ -110,6 +110,7 @@ const COMMAND_BLAST = 5; // a command drone's while another lives: small enough 
 const FITTING_BLAST = 8; // a great ship's fitting blows no bigger than one this big: several go at once, on a hull that stays
 const LOAD_PUFF = 2; // the smoke a vehicle trails that falls out of a dropship shot down with it aboard
 const FIELD_BLAST = 3.5; // the first of an airfield's blasts, over the rest that come (airfieldBurst)
+const DARK_BEAT = 0.3; // a moment both its strobes are dark: a Starwake that has stopped
 const DIM = 0.22; // how much of its engines' flame is left the Starwake with its boost spent
 const LANDER_BLAST = 16; // a dropship over your base: its hull stays to fall and burn, seen, not hidden in a flash as wide as it is
 const FUME_UP = new THREE.Vector3(0, 1, 0); // a ship your spit burns fumes all round (a flung sphere's axis)…
@@ -570,6 +571,7 @@ export function* buildActors(sim, root, shade = null) {
       own.out = out;
       return sim.time - (own.launched ?? -Infinity) < DECK_FOR;
     },
+    starwake: ({ ship }) => ship.hatch, // its canopy stands open for you, at the end of the last duel
     grafter: ({ ship }) => ship === sim.player && lash.out, // its bow stands open while its tendril is out
   };
   const running = (m) => m.active > 0;
@@ -1059,8 +1061,8 @@ export function* buildActors(sim, root, shade = null) {
         if (mesh.userData.setLife) liveCreature(entry, sim.time, stepDt, ship.id, ship.brood ? sim.brood?.kills[ship.brood.id] : 0);
         ship.pivots.forEach((p, k) => mesh.userData.setPivot(k, p.yaw, p.pitch, ship.plan.pivots[k].kick * recoil(sim.time - p.fired))); // its guns on their mounts, kicked back as each shot leaves
         if (ship.stun > 0 && !ship.hidden && Math.random() < STUN_SPARKS * dt) effects.sparks(mesh.position, true);
-        if (ship.kit) eliteLook(entry, time + ship.id * 0.618, dt); // out of step with one another
-        if (entry.arms) showArms(entry, sim.time, effects);
+        if (ship.kit) eliteLook(entry, ship.shuts ? DARK_BEAT : time + ship.id * 0.618, dt); // out of step with one another
+        if (ship.star) showStar(entry, sim.time, effects);
         if (ship.required || ship.caller) mesh.userData.setBeacon(time + ship.id * 0.618);
         if (ship.dmg.staying) braceLook(entry, dt);
         if (ship.role === 'ironmaw') {

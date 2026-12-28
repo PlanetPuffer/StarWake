@@ -109,6 +109,7 @@ const _color = new THREE.Color();
 export const ABILITY_RING = 10;
 const _u = new THREE.Vector3();
 const _w = new THREE.Vector3();
+const _side = new THREE.Vector3(), _end = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 
 /** A ring of ABILITY_RING lines about `centre`, `radius` out, in the plane of `quaternion`'s local `x` and `y` axes. */
@@ -161,11 +162,7 @@ export function raiderLines(lines, sim, poseOf, time) {
       const blink = e.ai.locked ? 0.55 + 0.45 * Math.sin(time * 40) : 1;
       lines.add(_from, _to, _color.copy(AIM).multiplyScalar((0.25 + 0.75 * e.ai.charge) * blink), AIM_WIDTH);
     }
-    if (e.tow > 0) { // the Starwake's tractor clamp: its light comes out to you, and then has you
-      _from.copy(poseOf(e).position);
-      _to.copy(poseOf(sim.player).position).lerp(_from, 1 - e.tow);
-      lines.add(_from, _to, _color.copy(CLAMP).multiplyScalar(e.tow < 1 ? 0.7 : 1.3), e.tow < 1 ? AIM_WIDTH : 2.5 * AIM_WIDTH);
-    }
+    if (e.tow > 0) clampLines(lines, e, poseOf(e), poseOf(sim.player), sim.player.radius, time);
     const lit = e.star && e.kit.glint > 0;
     if (e.line || lit) { // the Starwake's lance, or its rail: the line it will burn along
       _from.copy(poseOf(e).position);
@@ -216,6 +213,25 @@ export function raiderLines(lines, sim, poseOf, time) {
  * A Tether's tractor (see sim/ai.js tether): while it aims, a faint amber line from it to what it aims at, brightening
  * as it charges; while it holds, a beam (your clamp's amber) from each standing arm to what it holds.
  */
+const RUNGS = 5, CLAMP_WIDE = 0.35;
+/**
+ * The Starwake's tractor clamp (sim/starwakefight.js): a ladder of light from its wings to yours, two strands and the rungs
+ * between them, which run back to it. It comes out to you as `e.tow` goes to 1, and is bright once it has you.
+ */
+export function clampLines(lines, e, from, to, reach, time) {
+  const has = e.tow >= 1, wide = has ? CLAMP_WIDE : 0.5 * CLAMP_WIDE;
+  _color.copy(CLAMP).multiplyScalar(has ? 1.4 : 0.8);
+  _u.set(1, 0, 0).applyQuaternion(from.quaternion);
+  _side.set(1, 0, 0).applyQuaternion(to.quaternion);
+  if (_side.dot(_u) < 0) _u.negate(); // (face to face, its left is your right)
+  const at = (out, side, share) => out.copy(from.position).addScaledVector(_u, side * 0.8 * e.radius).lerp(_end.copy(to.position).addScaledVector(_side, side * 1.3 * reach), share);
+  for (const side of [-1, 1]) lines.add(at(_from, side, 0), at(_to, side, e.tow), _color, wide);
+  for (let k = 0; k < RUNGS; k++) {
+    const share = 1 - ((k / RUNGS + time * 0.9) % 1);
+    if (share < e.tow) lines.add(at(_from, -1, share), at(_to, 1, share), _color, 0.7 * wide);
+  }
+}
+
 function tractorLines(lines, e, poseOf) {
   const { mode, mark, held, charge } = e.ai;
   if (mode === 'aim' && mark?.alive) lines.add(poseOf(e).position, poseOf(mark).position, _color.copy(CLAMP).multiplyScalar(0.15 + 0.55 * charge), AIM_WIDTH);

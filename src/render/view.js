@@ -58,7 +58,7 @@ import { createStarwakeLights } from './starwakelights.js';
 import { createTrailView } from './trail.js';
 import { bakeStormNoise } from './storm.js';
 import { breakAt, placeOf } from '../sim/base.js';
-const ITS_WAKE = Object.freeze({ strength: 0.55 }); // you fly through the wake of the Starwake you fight, close: a full one would blind you
+const ITS_WAKE = Object.freeze({ strength: 0.55, slim: Object.freeze({ to: 0.35, eye: 160, ship: 1.2 }) }); // you fly through the wake of the Starwake you fight, close: it leads to the ship, and never hides it
 
 const BOOST_SMOOTH = 6;
 const LEAVE_TIME = 2.2; // seconds the camera takes from the base's still view to behind the ship as its engines light

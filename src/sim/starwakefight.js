@@ -1,7 +1,7 @@
 // The last duel (docs/superpowers/specs/2026-12-27-starwake-boss-design.md, "The Starwake, one on one"): the Starwake
 // against you alone. Here is its mind: how it flies, when it changes its guns (starwakeguns.js), boosts (starwakeboost.js)
 // and answers you (starwakeanswers.js), and its wake, which burns. The world steps it, and does with your own weapon
-// code what it asks for. So far in open dark, behind a debug key: its great attacks and its ending are not in.
+// code what it asks for. So far in open dark, behind a debug key; its great attacks are in starwakegreat.js, its ending in starwakeending.js.
 import { Vector3 } from 'three';
 import { SHIPS } from './progress.js';
 import { ITEMS, SECONDARY_IDS, PRIMARY_IDS, statsFor } from './arsenal.js';
@@ -56,7 +56,7 @@ const BUCKETS = 12;
 /**
  * The duel in `sim` against `foe`, armed here. `io`: `emit`; `burn(share)` you lose that share of a stock ship's full hull; `spend()` what it has in the air is gone; `hunted()` a
  * homing missile of yours is close on it; `flares()`; `leap(to)` and `clear(from, to)` its blink; `plan(main, second)` its ship so armed; `second(stats, shot)` fires its second gun, whether it could;
- * `lightFires(shade, shot)` its light fires; `arc()` its arc burst strikes; `takes()` whether its clamp can hold you; `strike(k)` lobs shell `k` of its strike; `rng` its own stream; `answers`: the only ones it may give (a measurement's).
+ * `lightFires(shade, shot)` its light fires; `arc()` its arc burst strikes; `takes()` whether its clamp can hold you; `strike(k)` lobs shell `k` of its strike; `board()` it is yours, and you fly it; `rng` its own stream; `answers`: the only ones it may give (a measurement's).
  */
 export function createStarwakeFight(sim, foe, io) {
   const m = sim.mission, f = foe.flight, you = sim.player, { emit, rng } = io;
@@ -119,7 +119,7 @@ export function createStarwakeFight(sim, foe, io) {
   function arm() {
     if (++changes > 1 && changes % 2 === 1 && gun.main !== null) { // (the first is no change)
       shade.kit.primary = arms.main[gun.main];
-      if (great.lightUp()) emit({ type: 'starwakeLight', id: foe.id, pos: f.position.clone() });
+      if (great.lightUp(you.flight)) emit({ type: 'starwakeLight', id: foe.id, pos: f.position.clone() });
     }
     foe.plan = gun.next.plan;
     Object.assign(gun, { main: gun.next.main, second: gun.next.second, next: null });
@@ -594,7 +594,8 @@ export function createStarwakeFight(sim, foe, io) {
       bare();
       emit({ type: 'starwakeStops', id: foe.id, pos: f.position.clone() });
     },
-    settles: () => m.done && m.beaten >= END.done,
+    /** Whether it is yours now, and you fly it down the road. */
+    get aboard() { return m.beaten >= END.aboard; },
     /** Its controls this step. */
     controls(dt) {
       if (m.done) { // its engines out, it slides to rest beside you
@@ -657,11 +658,15 @@ export function createStarwakeFight(sim, foe, io) {
           s.burnt -= dt;
           io.burn((s.burn / 100) * dt);
         }
-        if (s.change === 'none' && !great.busy && !great.flying && gun.main !== null) great.keep(f, fired ? mark : null);
+        if (s.change === 'none' && !great.busy && !great.flying && gun.main !== null) great.keep(f, fired ? mark : null, you.flight);
         fired = false;
         great.stepLight(f, dt, lightFires);
       } else {
+        const was = m.beaten;
         m.beaten += dt;
+        if (was < END.aboard && m.beaten >= END.aboard && you.alive) io.board();
+        look();
+        if (was < END.done && m.beaten >= END.done) emit({ type: 'starwakeOver' });
         foe.shuts = plateShare(m.beaten, share());
         foe.hatch = m.beaten >= END.hatch;
         if (you.alive) stepEnding(ending, m.beaten, you.flight.position, yours, there.right, say);

@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { JUMP, TRAIL, slotOf } from '../sim/trail.js';
 
+const WHOLE = Object.freeze({ to: 1, eye: 1, ship: 1 }); // a wake drawn whole everywhere
 const NEAR = 6;     // it is gone this near your eye, so flying back through it never fills the screen
 const DEEP = 1.9; // how much deeper its colour is than the ship's lamps'
 const RECORD = 8;   // numbers a point: the left band's place and when it was laid, the right's and whether it is cut off from the one before
@@ -15,6 +16,7 @@ attribute vec4 l0; attribute vec4 l1; attribute vec4 l2; attribute vec4 l3; // f
 attribute vec4 r0; attribute vec4 r1; attribute vec4 r2; attribute vec4 r3;
 attribute vec3 corner; // which band, which end, which edge
 uniform float uTime, uThin;
+uniform vec3 uSlim; // createTrailView slim: to, eye, ship
 varying float vAge, vSide, vNear;
 void main() {
   bool right = corner.x > 0.5, far = corner.y > 0.5;
@@ -32,7 +34,9 @@ void main() {
   vAge = age / ${TRAIL.life.toFixed(2)};
   vSide = corner.z;
   vNear = smoothstep(${(NEAR * 0.5).toFixed(2)}, ${(NEAR * 1.5).toFixed(2)}, off);
-  float half_ = max(0.5 * wide * mix(1.0, 0.22, uThin), off * 0.0026);
+  float slim = mix(uSlim.x, 1.0, min(smoothstep(0.15, 1.0, off / uSlim.y), smoothstep(0.0, 1.0, age / uSlim.z)));
+  vNear *= slim;
+  float half_ = max(0.5 * wide * slim * mix(1.0, 0.22, uThin), off * 0.0026);
   gl_Position = r2.w > 0.5 || vAge > 1.02 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(at + side * corner.z * half_, 1.0);
 }`;
 
@@ -56,9 +60,10 @@ const _tip = new THREE.Vector3();
 
 /**
  * The wake in `group`: `update(sim, mesh, alpha, quality, slid)` each frame, `mesh` the ship as it is drawn, `slid` from where
- * it is (as it drops out of a jump: its wake slides in with it); `strength`: how bright, to yours; `hide()` while no Starwake flies.
+ * it is (as it drops out of a jump: its wake slides in with it); `strength`: how bright, to yours;
+ * `slim`: `to` that share of its width and light at your eye and at the ship, whole `eye` units off and `ship` s old, so that it leads to a ship and does not hide it; `hide()` while no Starwake flies.
  */
-export function createTrailView(group, { strength = 1 } = {}) {
+export function createTrailView(group, { strength = 1, slim = WHOLE } = {}) {
   const data = new Float32Array((MOST + 3) * RECORD), buffer = new THREE.InstancedInterleavedBuffer(data, RECORD).setUsage(THREE.DynamicDrawUsage);
   const geometry = new THREE.InstancedBufferGeometry(), corners = [], index = [];
   for (const band of [0, 1]) {
@@ -74,7 +79,7 @@ export function createTrailView(group, { strength = 1 } = {}) {
   geometry.setIndex(index);
   geometry.instanceCount = 0;
   const light = new THREE.Color(), material = new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 }, uThin: { value: 0 }, uLight: { value: light } },
+    uniforms: { uTime: { value: 0 }, uThin: { value: 0 }, uLight: { value: light }, uSlim: { value: new THREE.Vector3(slim.to, slim.eye, slim.ship) } },
     vertexShader: vertex, fragmentShader: fragment, transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   });

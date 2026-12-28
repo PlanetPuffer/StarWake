@@ -172,6 +172,12 @@ test('in the sim only the Starwake leaves one: it mends a mate, never you, and a
   assert.deepEqual(['trailMend', 'trailShake'].map((type) => all.filter((e) => e.type === type).length), [1, 1]);
 });
 
+test('the wake of the one you fight is thin and dim at your eye and at the ship, and yours is whole', () => {
+  const slim = (of) => createTrailView(new Group(), of).mesh.material.uniforms.uSlim.value.toArray();
+  assert.equal(slim()[0], 1);
+  assert.deepEqual(slim({ slim: { to: 0.35, eye: 160, ship: 1.2 } }), [0.35, 160, 1.2]);
+});
+
 /** The left band as `view` draws it: its points in the world, oldest first, and whether each joins the one before. */
 const drawn = (view) => {
   const { array: data } = view.mesh.geometry.attributes.l0.data, n = view.mesh.visible ? view.mesh.geometry.instanceCount : 0;

@@ -7,11 +7,11 @@ import { Quaternion, Vector3 } from 'three';
 export const DASH = Object.freeze({ from: 195, sets: 3.5, warns: 0.95, speed: 207, past: 70, harm: 0.35, wide: 12, first: 24, every: 15 });
 /** The last pass: at `at` of its hull, which holds there till the third has gone by. Its light beside it, `aside` of it: none, one side, both. `rests` s between. */
 export const LAST = Object.freeze({ at: 0.04, warns: Object.freeze([0.9, 0.7, 0.5]), speeds: Object.freeze([207, 260, 320]), harm: 0.35, light: 0.18, aside: 48, rests: 0.5 });
-/** Its light: at every second change of guns it runs back over its last `lasts` s in `back` s, and flies them again; its shots do `harm` of theirs. */
+/** Its light: at every second change of guns it runs back over its last `lasts` s in `back` s, and flies them again, about you as you fly now (where it first flew them lies far behind you by then); its shots do `harm` of theirs. */
 export const LIGHT = Object.freeze({ lasts: 4, back: 1.1, harm: 0.5 });
-const RATE = 60, KEPT = LIGHT.lasts * RATE, WIDTH = 11; // a step kept: its place, its turn, whether it fired, and the mark it fired at
+const RATE = 60, KEPT = LIGHT.lasts * RATE, WIDTH = 15; // a step kept: its place from you, its turn, whether it fired, the mark it fired at from you, and your own turn
 
-const _side = new Vector3(), _at = new Vector3();
+const _side = new Vector3(), _at = new Vector3(), _q = new Quaternion();
 
 /** One of its lights as it is drawn: `on` 0 (not there) to 1. */
 const light = () => ({ on: 0, position: new Vector3(), quaternion: new Quaternion(), velocity: new Vector3() });
@@ -22,6 +22,7 @@ const light = () => ({ on: 0, position: new Vector3(), quaternion: new Quaternio
  */
 export function createGreat() {
   const lights = [light(), light(), light()], kept = new Float32Array(KEPT * WIDTH), line = new Vector3();
+  const about = new Vector3(), drift = new Vector3(), turn = new Quaternion(); // its light's pass: the place it is flown about, how that goes on, and how far you have turned since
   let n = 0, head = 0, replay = -1, length = 0, start = 0;
   const g = {
     lights, line, mode: 'none', t: 0, pass: null, side: 1, lifts: 0, nextAt: DASH.first, restsTill: 0, hit: 0,
@@ -57,18 +58,26 @@ export function createGreat() {
       for (const k of [1, 2]) if (lights[k].on && !(g.hit & (1 << k)) && near(lights[k].position)) { g.hit |= 1 << k; harm += LAST.light; }
       return harm;
     },
-    /** This step of its flight, kept: where `f` is, and where it fired (`mark`), or null. */
-    keep(f, mark) {
+    /** This step of its flight about `you`, kept: where `f` is, and where it fired (`mark`), or null. */
+    keep(f, mark, you) {
       const i = head * WIDTH;
-      f.position.toArray(kept, i);
+      _at.copy(f.position).sub(you.position).toArray(kept, i);
       f.quaternion.toArray(kept, i + 3);
       kept[i + 7] = mark ? 1 : 0;
-      if (mark) mark.toArray(kept, i + 8);
+      if (mark) _at.copy(mark).sub(you.position).toArray(kept, i + 8);
+      you.quaternion.toArray(kept, i + 11);
       head = (head + 1) % KEPT;
       n = Math.min(n + 1, KEPT);
     },
-    /** Its light slides off it, if it has flown long enough. */
-    lightUp() { if (n < RATE) return false; [replay, length, start] = [0, n, (head - n + KEPT) % KEPT]; return true; },
+    /** Its light slides off it, to fly about `you`, if it has flown long enough. */
+    lightUp(you) {
+      if (n < RATE) return false;
+      [replay, length, start] = [0, n, (head - n + KEPT) % KEPT];
+      about.copy(you.position);
+      drift.copy(you.velocity);
+      turn.copy(you.quaternion).multiply(_q.fromArray(kept, ((start + (n >> 1)) % KEPT) * WIDTH + 11).invert());
+      return true;
+    },
     get flying() { return replay >= 0; },
     lightOut() { replay = -1; lights[0].on = 0; },
     /** Its light a step on from `f`, the ship: where it is; `fires(mark)` is called as it fires again. */
@@ -78,13 +87,14 @@ export function createGreat() {
       let k = step < back ? Math.round((length - 1) * (1 - step / back)) : Math.floor(step - back);
       if (k >= length) { g.lightOut(); n = 0; return; }
       k = ((start + k) % KEPT) * WIDTH;
-      l.position.fromArray(kept, k);
-      l.quaternion.fromArray(kept, k + 3);
+      about.addScaledVector(drift, dt);
+      l.position.fromArray(kept, k).applyQuaternion(turn).add(about);
+      l.quaternion.fromArray(kept, k + 3).premultiply(turn);
       const leaves = Math.min(1, step / 15); // it is seen to leave the ship
       if (leaves < 1) l.position.lerp(f.position, 1 - leaves);
       l.on = step < back ? 0.7 : 1;
       l.velocity.copy(l.position).sub(was).divideScalar(dt);
-      if (step >= back && kept[k + 7]) fires(_at.fromArray(kept, k + 8));
+      if (step >= back && kept[k + 7]) fires(_at.fromArray(kept, k + 8).applyQuaternion(turn).add(about));
     },
   };
   return g;

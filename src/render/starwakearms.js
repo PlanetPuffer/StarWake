@@ -1,11 +1,16 @@
-// The Starwake you fight changes its guns (sim/starwakefight.js), as its hull shows it: the old pair slides back into it, its
-// mounts stand bare, and the new ones slide out in their own colour, their light dying as they are ready to fire.
+// What the Starwake you fight shows on its hull (sim/starwakefight.js). It changes its guns: the old pair slides back into it, its
+// mounts stand bare, and the new ones slide out in their own colour, their light dying as they are ready to fire. Its running
+// lights: one at its nose, so you know which way it looks. And the sign of its dash: light runs out along its wings as their plates lift.
 import * as THREE from 'three';
 import { CHANGE } from '../sim/starwakefight.js';
 import { muzzleColor } from './effects.js';
+import { kitScale } from './kitbuild.js';
 
 const IN = 0.3, OUT = 0.6; // seconds the old pair takes to go in, and the new to come out
 const LIGHT = 7;           // how wide the light at a mount is as they come (the hull is some 20 long)
+const NOSE = new THREE.Vector3(0, 0, -6.9), LAMP = new THREE.Color(1.5, 1.05, 0.55), LAMP_WIDE = 2.4; // (places on it: the kit's units)
+const SIGN = new THREE.Color(2.5, 1.65, 0.7), ROW = 6, INNER = 1.4, TIP = 7.4, BACK = 2.6, SIGN_WIDE = 3.8; // its dash's sign: so many lights a wing, from the spine to the tip
+const SEAT = new THREE.Vector3(0, 0.95, -2.9), SEAT_WIDE = 5; // the light in its open canopy, at the end
 const smooth = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
 const _at = new THREE.Vector3(), _glow = new THREE.Color();
 
@@ -20,10 +25,26 @@ export function armsAt({ bare, out }, now) {
   return { stowed: 1 - smooth((now - out) / OUT), glow: 1 - smooth((now - out) / CHANGE.fresh) };
 }
 
-/** Each frame while `entry.arms`: its hull told, and a light at each mount. */
-export function showArms(entry, now, effects) {
+/** While `entry.arms`: its hull told, and a light at each mount. */
+function showArms(entry, now, effects) {
   const { mesh, arms, ship } = entry, { stowed, glow } = armsAt(arms, now);
   mesh.userData.setArms?.(stowed, arms.color ? _glow.copy(arms.color).multiplyScalar(2.5 * glow) : null);
   if (glow > 0 && !ship.hidden) for (const g of ship.plan.guns) effects.mountLight(_at.fromArray(g).applyQuaternion(mesh.quaternion).add(mesh.position), arms.color, LIGHT * glow);
   if (now > arms.out + CHANGE.fresh) entry.arms = null;
+}
+
+/** Each frame of the duel, `entry` the Starwake: its guns, its lamp, its dash's sign. */
+export function showStar(entry, now, effects) {
+  const { mesh, ship } = entry, scale = kitScale(ship.plan);
+  if (entry.arms) showArms(entry, now, effects);
+  if (ship.hidden) return;
+  const on = (x, y, z) => _at.set(x, y, z).multiplyScalar(scale).applyQuaternion(mesh.quaternion).add(mesh.position);
+  if (ship.hatch) effects.mountLight(on(SEAT.x, SEAT.y, SEAT.z), SIGN, SEAT_WIDE * (0.9 + 0.1 * Math.sin(now * 3)));
+  if (!ship.dim) effects.mountLight(on(NOSE.x, NOSE.y, NOSE.z), LAMP, LAMP_WIDE);
+  for (let k = 0; k < ROW; k++) {
+    const share = Math.min(1, ship.lifts * ROW - k);
+    if (share <= 0) break;
+    const x = INNER + ((TIP - INNER) * k) / (ROW - 1);
+    for (const side of [-1, 1]) effects.mountLight(on(side * x, 0.5, 0.5 + (BACK * k) / ROW), SIGN, SIGN_WIDE * share);
+  }
 }
