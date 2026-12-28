@@ -264,3 +264,19 @@ where those had two to six, so a little less deep, and the guns of its warships 
 **What step 2 needs** (stages 1 to 3's attacks): choose them in `gatefight.js` `gate`, never while `changing`; light a great fire by `lightFire`, and read its shape for what it burns; take its flight by `ai.fly.hold`; muzzles by
 `rig.js` `POINTS`, each on a piece of `ai.stand`, in its own frame (or, for what rode its ring, the dead ring's). The horns' bend for the cuts, and a lost horn's drift and flight home, are not there. A sector of 2,600 at least. **Step 3** (stages 4 and 5, balance): its hull of 9,000 and its parts' are first
 guesses; the ring that lies dead is `ai.husk`. **Step 4** (the duel, the ending, chapter 5's sector): it dies with a plain blast, and its dead ring goes with it at once; both must stay for the duel.
+
+### Step 2 (under way): its first seven attacks, stages 1 and 2
+
+**Files.** `src/sim/`: `gateattacks.js` (which comes when and for whom, the attacks themselves as rows, what burns), `gateguns.js` (its small guns); the fires' shapes and their hits are in `gateshapes.js` (`BURNS`). `src/audio/gateear.js`.
+Tests `tests/gateattacks.test.js`; tools `tests/tools/gatefight.mjs` (the fight, by stage and attack) and `gateways.mjs` (one attack, every ship and side). Stages 3 to 5 add a row each, with its `likes` by stage.
+
+**Changed from the design, by measure.** Stock ships do 49 to 71, not the hundreds some ways out asked for.
+
+- *Every attack* is laid where whoever it is for will be if they fly on, so doing nothing is hit and there is a way out near. A blow is a share of a stock hull (100, or the ship's own where that is less), whatever the sector.
+- *The pinwheel* cannot be turned with: its way out is out of its plane. Its sign is 1.5 s, its arms thinner, and it burns 30 a second.
+- *The lid* comes over ahead of you, shuts like an iris, and goes on past whoever is under it by its reach and 105.
+- *The hollow barrel's* sign is 2.1 s, its wall laid on you, and it burns 25 a second. *The filled one's* is 4 s: the Mattock on boost, from the very middle, was still caught in 1 of 12 at 3.6 s and never at 3.7, and 0.3 s more.
+- *The door* comes at 480 a second, from 1,200 off or more, its hole passing behind you.
+- *The old war's* rivers are brought over you with its roll held; *the slot* is laid 92 above or below you.
+
+**Its sounds** are all borrowed from the Devilfish and others: none is its own yet.

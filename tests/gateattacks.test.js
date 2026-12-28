@@ -6,6 +6,8 @@ import { Vector3 } from 'three';
 import { AT_ONCE, STOCK } from '../src/sim/gateattacks.js';
 import { GATE } from '../src/sim/gatebody.js';
 import { FIRE } from '../src/sim/gateshapes.js';
+import { GUNS } from '../src/sim/gateguns.js';
+import { flyBoss } from './bossquarrykit.js';
 import { ATTACKS, SHIPS, SIDES, attacked, gate } from './gateways.js';
 import { DT, controls } from './simkit.js';
 
@@ -51,8 +53,10 @@ for (const stage of [1, 2]) test(`stage ${stage}: each of its attacks comes, nev
   const came = [];
   for (const seed of [3, 4]) {
     const kit = gate({ stage, seed }), own = [];
+    let chained = false;
     left(kit, 110, (sim, boss, events) => {
-      for (const e of events) if (e.what === 'sign') own.push(e.of);
+      for (const e of events) if (e.what === 'sign' && !(chained && e.kind === 'filled')) own.push(e.of); // (the hollow barrel's eye taking light is that attack going on)
+      chained = boss.ai.act?.chains === true;
       assert.ok(inTheAir(boss, sim.player.flight.position) <= AT_ONCE[stage - 1], `${inTheAir(boss, sim.player.flight.position)} at once`);
     });
     own.forEach((what, i) => assert.ok(i === 0 || own[i - 1] !== what, `the ${what} twice running`));
@@ -72,4 +76,63 @@ test('it fires nothing while it changes, and what burnt from its body goes out a
     sim.step(DT, controls(sim));
     assert.ok(boss.ai.act === null && boss.ai.fire.length === 0);
   }
+});
+
+test('the filled barrel, begun with you in its very middle: every stock ship is out of it on boost, and none who stays', () => {
+  Object.keys(SHIPS).forEach((ship, k) => SIDES.forEach((side, i) => {
+    const go = (out) => attacked(gate({ ship, stage: 2, at: side.clone().multiplyScalar(far(ATTACKS.barrel)), seed: 5 + i }), 'barrel', { form: 'filled', throttle: (i + k) % 2, out, boost: true });
+    const held = go(false), gone = go(true);
+    assert.ok(held.landed && held.warned >= FIRE.filled.warns - 2 * DT, `${ship}, side ${i}: it burns whoever stays, ${held.warned} s after its sign began`);
+    assert.ok(!gone.landed, `${ship}, side ${i}: ${(100 * gone.lost).toFixed(0)}% lost on boost`);
+  }));
+});
+
+test('whoever its door catches goes through it and is out behind it, hurt by it once and by its hull not at all', () => {
+  const kit = gate({ stage: 2, at: new Vector3(0, 0, -1600) }), { sim, boss } = kit;
+  let hit = null, back = null;
+  const r = attacked(kit, 'door', { throttle: 1, watch({ t, took }) {
+    if (took > 0) hit ??= t;
+    if (hit !== null && back === null && t > hit + 1.5) back = sim.player.flight.position.clone().sub(boss.flight.position).applyQuaternion(boss.flight.quaternion.clone().invert()).z;
+  } });
+  assert.ok(r.landed && r.hits === 1);
+  assert.ok(back > 0, `${back?.toFixed(0)} behind its ring, 1.5 s after`);
+  assert.ok(sim.player.alive);
+});
+
+test('between its attacks its small guns fire, a pair at a time lit before it does; none while an attack shows or burns from its body', () => {
+  for (const stage of [1, 2]) {
+    const kit = gate({ stage, at: new Vector3(0, 0, -700) }), { boss } = kit, lit = [0, 0, 0];
+    let goes = 0;
+    boss.ai.guns.forEach((g) => { g.t = 1; });
+    left(kit, 40, (sim, b, events) => {
+      boss.ai.rest = Math.max(boss.ai.rest, goes < 6 ? 1 : 0);
+      const busy = boss.ai.act !== null && boss.ai.act.mode !== 'set';
+      goes += events.filter((e) => e.what === 'gun').length;
+      if (busy && boss.ai.act.mode === 'do') assert.ok(!events.some((e) => e.what === 'gun'), 'a pair opened up in the middle of an attack');
+      boss.ai.guns.forEach((g, i) => {
+        if (g.fired === 1 && lit[i] !== null) { assert.ok(lit[i] >= GUNS.lit - 3 * DT, `lit ${lit[i].toFixed(2)} s before it fired`); lit[i] = null; }
+        if (g.fired === 0) lit[i] = g.lit > 0 ? (lit[i] ?? 0) + DT : 0;
+      });
+    });
+    assert.ok(goes >= 6, `${goes} goes`);
+  }
+});
+
+test('with a wing along, some of its aimed attacks are for a squadmate, their sign on them; one for all never is', () => {
+  let aimed = 0, mates = 0;
+  for (const seed of [1, 2, 3]) {
+    const seen = new Set();
+    flyBoss({ boss: 'greatgate', number: 12, hull: 'wayfarer', wing: 3, mates: 3, tier: 'regular', hands: 'average', seed, roster: seed, seconds: 100, level: 3, watch(sim) {
+      const { boss } = sim, act = boss?.alive ? boss.ai.act : null;
+      if (!act) return;
+      boss.dmg.hull = Math.max(boss.dmg.hull, 0.9 * boss.dmg.hullMax);
+      if (act.mode === 'set' || seen.has(act)) return;
+      seen.add(act);
+      assert.equal(act.fire.who, act.who);
+      if (ATTACKS[act.what].all) return assert.equal(act.who, sim.player, act.what);
+      aimed++;
+      if (act.who !== sim.player) { mates++; assert.ok(sim.wing.includes(act.who)); }
+    } });
+  }
+  assert.ok(aimed >= 6 && mates >= 1 && mates < aimed, `${mates} of ${aimed}`);
 });

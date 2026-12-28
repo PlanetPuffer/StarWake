@@ -336,8 +336,8 @@ function choose(ship) {
   let best = null, most = 0;
   for (const what in ATTACKS) {
     const likes = ATTACKS[what].likes[ai.at - 1] ?? 0;
-    if (likes === 0 || (what === ai.last && best) || (ATTACKS[what].needs && !ATTACKS[what].needs(ship))) continue;
-    const score = likes * Math.min(4, ai.count - (ai.used[what] ?? -3)) * (0.6 + 0.8 * ai.draws.next()) * (what === ai.last ? 0.05 : 1);
+    if (likes === 0 || what === ai.last || (ATTACKS[what].needs && !ATTACKS[what].needs(ship))) continue;
+    const score = likes * Math.max(0.1, Math.min(4, ai.count - (ai.used[what] ?? -3))) * (0.6 + 0.8 * ai.draws.next());
     if (score > most) [best, most] = [what, score];
   }
   return best;
@@ -355,8 +355,7 @@ function finish(ship, sim, did = true) {
   const { ai } = ship, { what } = ai.act;
   ai.rest = restAfter(ship, what, RESTS[ai.at - 1], sim.time);
   spend(ship, what);
-  if (did) ai.used[what] = ++ai.count;
-  ai.last = what;
+  if (did) { ai.used[what] = ++ai.count; ai.last = what; } else ai.used[what] = ai.count; // (given up: something else first)
   if (what === 'door' && !ai.husk && ai.change === null) Object.assign(ai, { moved: true }).body.door = STAGES[ai.at - 1].door; // open again, as its stage has it
   ai.act = ai.fly.hold = null;
 }

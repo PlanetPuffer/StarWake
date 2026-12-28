@@ -71,6 +71,10 @@ whole. Each tool's own header says more.
   an Organ's sound, but for that share it never notices). The limits: `tests/bosstime.test.js`.
 - `node tests/tools/fightsectors.mjs [<boss>] [--sectors 6,10,14] [--pilots strafer,ring:150:heed] [--root <checkout>]`: what a boss's fight pilots lose
   to it a minute by phase at those sectors, here or in another checkout, for a change to its attacks (see that file).
+- `node tests/tools/gatefight.mjs [--hands average,good] [--dodge] [--stages 1,2] [--held] [--seeds n] [--wing n] [--ship wayfarer]`: the fight with the Gate, the last boss, stage by
+  stage: how long each lasts, what it takes of you, how often each attack came, landed and what it took; `--dodge`: hands that take the way out of what they see (see that file).
+- `node tests/tools/gateways.mjs <attack> [--late s] [--ships a,b|all] [--stage n] [--boost] [--form hollow|filled]`: one attack of the Gate's at every stock ship from every side: who
+  flies on is hit, who takes its way out is not, and how soon after its sign (see that file).
 - `node tests/tools/devilfishfight.mjs [--hands average,good] [--sectors 5,10] [--seeds n] [--wing n] [--aims horns|hull]`: how long the Devilfish
   lasts, whether you would have died, how many of each of its attacks come, land and what they take, and in how many of the fights that reach its
   stage each comes at all, for a change to its attacks or its mind; `--aims`: what going for its horns first is worth (see that file).

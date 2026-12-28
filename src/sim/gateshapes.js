@@ -8,7 +8,7 @@ export const FIRE = Object.freeze({
   /** One wall, let go at `go`: from `narrow` to `wide` across its half, over `opens` s, at `speed`; one slice of it, `open` to each side of its middle, is no fire, and turns. */
   wall: Object.freeze({ warns: 1.7, narrow: 520, wide: 830, hole: 20, opens: 0.62, speed: 427, from: 230, open: 0.33, turns: 0.3, ends: 9 }),
   /** Six arms from its rim, that turn with it: `root` to `root + long` from its middle, half as wide as `narrow` to `wide`, `high` of that thick, each bent back by `bend` radians for every 1,000 out. */
-  arms: Object.freeze({ warns: 1.4, opens: 1.6, root: 545, long: 1150, narrow: 80, wide: 290, high: 0.4, bend: 1.25, off: 0.62, ends: 5.4 }),
+  arms: Object.freeze({ warns: 1.5, opens: 1.6, root: 545, long: 1150, narrow: 80, wide: 290, high: 0.36, bend: 1.25, off: 0.62, ends: 5.4 }),
   /** A bell from its rim: the hem falls to `deep`, draws shut like an iris under whoever is in it, and comes up through them. */
   lid: Object.freeze({ warns: 1.2, falls: 3.3, closes: 0.9, rises: 1.1, r: 720, flares: 40, from: 100, deep: 800, ends: 6.5 }),
   /** A floor and a ceiling of bursts: the slot between them closes from `high` to `low` (half its height) and rolls. */
