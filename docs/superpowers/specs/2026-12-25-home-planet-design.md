@@ -1605,10 +1605,11 @@ ground. They should be defending ground first. With a couple that comes with me.
 - **What makes room for them** *(Rulings)*: a raider has half its hull and shield and does half its harm, and those that hold a trigger down fire in bursts and rest; three at most go for you, the nearest, and the others leave you to them while any
   of the base's ships is up. A dropship up here has 0.55 of its hull and shield and flies at 36, not 42. Nothing of this is on the ground.
 - **Force and pay** stay as the tables have them: the force is the dropships and the cruiser. So many more raiders would have paid more, so one pays 0.15 of its points, and leaves a chip or a patch 0.15 as often.
-- **Two with you, the rest on guard** (`shareDuties`, `baseships.js`): the first two in line that fly keep to your sides, 36 off, and fight whoever is within 480 of you; one that falls or goes home hurt is followed by the next. The rest go only for who is
+- **Two with you, the rest on guard** (`createDuties`, `baseships.js`), and **never more with you than on guard**: one with two or three up, none with one. When the count falls the last in line of those with you goes on guard at once; another comes only once
+  there have been enough up for 5 s together, so that one that goes home to be mended as the next comes up sends nobody to and fro. The first two in line that fly keep to your sides, 36 off, and fight whoever is within 480 of you; one that falls or goes home hurt is followed by the next. The rest go only for who is
   within 760 of the way down, and with nobody there go to and fro before it, on the side the attack comes from. One in three of them never leaves it; the others go out to the cruiser too, for it fires on the base. With the last of the force gone they go out
   after the last raiders, or a fight could never end. **The ground fight does not use it**: nobody follows you there today (each goes for the nearest foe, one in three keeping by the tower), and `simtrace` finds its fights the same to the last bit. Any
-  roster may ask for it. With two ships bought both go with you and nobody guards *(open: the owner)*.
+  roster may ask for it.
 - **What a base ship's shot does** now grows with how tough theirs are at the sector (times `difficulty.hull`: 9.3 on a dropship, 2.1 on the cruiser, 3.9 on a raider), so that the same base holds as well at 12 as at 8.
 - **Hard as measured** (`basefight --kind space`), before and after:
 

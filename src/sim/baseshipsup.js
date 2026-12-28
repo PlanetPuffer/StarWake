@@ -1,11 +1,11 @@
 // The base's own ships in a fight in space over it (the home-planet design's §4 "In space"): up to eight rise from the planet in one group a
 // few seconds after you come out over it, and pass you on their way to the fight; as one falls or goes down hurt the next that waits comes
 // up. One at RETREAT_AT of its hull dives home, is gone once in the planet's air, and comes up again mended after REPAIR_TIME. Who they
-// are, how tough and how they fight: baseships.js, whose roster over the ground is another way home. Two of them go with you, the rest stand
-// between the way down and whoever comes for it (shareDuties there). The outposts' ships keep by their hills.
+// are, how tough and how they fight: baseships.js, whose roster over the ground is another way home. Two of them go with you (one with two or three up, none with one), the rest stand
+// between the way down and whoever comes for it (createDuties there). The outposts' ships keep by their hills.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { MEDICAL, levelLeft } from './base.js';
-import { UP_MOST, beaconSpec, onLine, ownSpec, shareDuties, STRIP_HOST } from './baseships.js';
+import { UP_MOST, beaconSpec, createDuties, onLine, ownSpec, STRIP_HOST } from './baseships.js';
 import { REPAIR_TIME, RETREAT_AT } from './capitalraid.js';
 
 const FIRST = 5;                // s after you arrive that the first of them rise
@@ -31,7 +31,7 @@ export function createShipsUp({ sim, emit, ship }, { rng, base, broken, out, hom
   const own = onLine(base).map((o) => ({ ...o, at: 'waits', left: 0, again: false, w: null, t: 0, takes: 0, from: new Vector3(), out: new Vector3(), to: new Vector3(), on: new Vector3(), joins: false, by: new Vector3() })); // (`joins`: on its way up to you, wherever you are, to `by` from you)
   const turn = [...own];
   const guards = Object.freeze({ at: over, r: GUARD });
-  const free = []; // those that fly for themselves, by the line
+  const free = [], shareDuties = createDuties(); // those that fly for themselves, by the line
   let wait = FIRST, first = true, shares = 0;
   const bay = () => levelLeft(base, 'medical', broken);
   /** With nobody to fight: the next place on ship `w`'s round, its `n`th, `some(k)` a draw of its own. */
@@ -135,7 +135,7 @@ export function createShipsUp({ sim, emit, ship }, { rng, base, broken, out, hom
         free.length = 0;
         for (const o of own) if (o.at === 'up') free.push(o.w);
         for (const w of ships) if (w.beat >= BEACONS && w.alive) free.push(w);
-        shareDuties(free, last ? null : guards);
+        shareDuties(free, last ? null : guards, SHARES);
       }
       for (let i = ships.length - 1; i >= 0; i--) if (!ships[i].alive) ships.splice(i, 1);
       if (over_ || (wait -= dt) > 0 || turn.length === 0 || up >= UP_MOST) return;

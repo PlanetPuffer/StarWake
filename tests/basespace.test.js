@@ -7,7 +7,7 @@ import { onDuty, thingAt } from '../src/sim/base.js';
 import { CAIRN, CRUISER, OVER, THROUGH } from '../src/sim/basespace.js';
 import { GUARD } from '../src/sim/baseshipsup.js';
 import { HEAVIES, RAIDERS_UP, RAIDER_PAY } from '../src/sim/baseraiders.js';
-import { WITH_YOU } from '../src/sim/baseships.js';
+import { WITH_YOU, withYouOf } from '../src/sim/baseships.js';
 import { sideQuarry } from '../src/sim/ai.js';
 import { FIRES, errandGun } from '../src/sim/cruiserwave.js';
 import { REPAIR_TIME } from '../src/sim/capitalraid.js';
@@ -338,6 +338,37 @@ test('one that went with you and falls, or goes home hurt, is followed by the ne
   b.w.dmg.hull = 0.3 * b.w.dmg.hullMax;
   go(1);
   assert.deepEqual(mine().map((o) => o.n).sort(), [2, 3]);
+});
+
+test('never more go with you than guard: none of one, one of two or three, two of four or more', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5, 8].map(withYouOf), [0, 0, 1, 1, 2, 2, 2]);
+  for (const [n, mine] of [[1, 0], [2, 1], [3, 1], [4, 2], [5, 2]]) {
+    const { fight, go } = over({ quiet: true, base: { ...BASES.full, ships: BASES.full.ships.slice(0, n) } });
+    go(16);
+    const up = flown(fight).filter((o) => o.at === 'up').map((o) => o.w);
+    assert.equal(up.length, n);
+    assert.equal(up.filter((w) => w.withYou).length, mine, `${n} up`);
+    assert.ok(up.every((w) => Boolean(w.withYou) !== Boolean(w.guards)));
+  }
+});
+
+test('as the count falls whoever is with you beyond it goes back on guard at once, and another comes only once enough have been up a while', () => {
+  const { fight, go } = over({ quiet: true, base: { ...BASES.full, ships: BASES.full.ships.slice(0, 5) } });
+  const up = () => flown(fight).filter((o) => o.at === 'up'), mine = () => up().filter((o) => o.w.withYou).map((o) => o.n), hurt = (o) => { o.w.dmg.hull = 0.3 * o.w.dmg.hullMax; };
+  let turns = 0, was = '';
+  const count = () => { const now = mine().join(); if (now !== was) turns++; was = now; };
+  go(16, count);
+  assert.deepEqual([mine(), turns], [[0, 1], 1]);
+  const [, , c, d] = up();
+  c.w.dmg.hull = 0; c.w.alive = false;
+  go(1, count);
+  assert.deepEqual(mine(), [0, 1], 'four are up');
+  hurt(d);
+  go(0.7, count);
+  assert.deepEqual([up().length, mine(), turns], [3, [0], 2], 'three are up: one goes back, the first in line stays');
+  assert.ok(up().filter((o) => o.n > 0).every((o) => o.w.guards && o.w.firstFor));
+  go(REPAIR_TIME + 30, () => { count(); if (up().length < 4) assert.deepEqual(mine(), [0]); });
+  assert.deepEqual([up().length, mine(), turns], [5, [0, 1], 3], 'the mended one is up again, and the one the Medical bay had: one came back to you, three turns in all');
 });
 
 test('nobody of the base\'s follows you in a fight on the ground', () => {
