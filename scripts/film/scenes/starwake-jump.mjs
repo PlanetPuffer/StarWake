@@ -7,15 +7,16 @@ import { f, inShip, nose, sector, sim, slow, steer, sw } from '../kit.js';
 const KIT = { primary: 'pulse', secondaries: ['seeker'], modules: [], side: 'compact' };
 let foe, jump;
 /** The duel `t` seconds into the jump, flown after it, with `left` of its hull, in its station `at` (starwakejump.js STATIONS). */
-function duel(t, { left = 0.72, at = 0, answers = [] } = {}) {
+function duel(t, { left = 0.72, at = 0 } = {}) {
   slow(1);
   sw.input.fire = sw.input.secondary = sw.input.boost = false;
   inShip('wayfarer', KIT);
-  sector(9, { sectorSeed: STARWAKE_SEED, starwakeAnswers: answers, boss: null, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'starwake', wing: 0, jump: true } });
+  sector(9, { sectorSeed: STARWAKE_SEED, boss: null, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'starwake', wing: 0, jump: true } });
   sim.invincible = true;
   sw.advance(1 / 60);
   ({ foe, jump } = sim.starwake);
   jump.station = at;
+  sim.starwake.ways.nextAt = Infinity; // (its great attacks have scenes of their own)
   for (let s = 0; s < t; s += 1 / 60) { after(false); sw.advance(1 / 60); }
   foe.dmg.hull = left * foe.dmg.hullMax;
 }
@@ -26,9 +27,9 @@ function after(fire = true, ease = 0.06, throttle = 0.5) {
   f.throttle = throttle;
   sw.input.fire = fire && at.clone().sub(f.position).angleTo(nose()) < 0.16 && !foe.hidden;
 }
-/** The duel as it begins `kind` of what it does with the road, `t` s in; the way out of it flown by `out`. */
-function does(kind, { t = 3, ...of } = {}) {
-  duel(t, of);
+/** The duel as it begins `kind` of what it does with the road; the way out of it flown by `out`. */
+function does(kind) {
+  duel(3);
   const { ways } = sim.starwake;
   for (let s = 0; s < 12 && (ways.busy || sim.starwake.great.busy || jump.quiet); s += 1 / 60) { after(false); sw.advance(1 / 60); }
   sim.starwake.wayBegins(kind);

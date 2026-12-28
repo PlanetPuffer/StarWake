@@ -128,6 +128,9 @@ whole. Each tool's own header says more.
 - `node tests/tools/starwakewreck.mjs [good|average|weak] [seeds] [ship] [main gun]`: the last duel's first place alone (`src/sim/starwakewreck.js`), for tuning it: seconds in it, what it does to
   you, your hull as you leave, crashes into its pieces (its and yours), how near they are, and how often it sews, catches you, mends and has its thread cut. `DARK=1`: the same slice of its hull in open dark.
   `npm run film -- starwake-wreck <out folder> --stills`; `npm run gpuframe -- --scenes starwakeduel,starwakewreck`.
+- `node tests/tools/starwakejump.mjs [seeds] [row,row]`: the last duel's second place alone, inside the jump (`src/sim/starwakejump.js`, `starwakejumpgreat.js`), for tuning it: how many of each pilot, ship and gun leave it
+  alive, with how much hull, after how long, what did them harm, how near it flies, touches of the wall and seconds in the dark. `mix.jump: true` begins the duel there. The way out of each attack, for hands and film: `tests/jumpways.js`.
+  `npm run film -- starwake-jump <out folder> --stills`; `npm run gpuframe -- --scenes starwakejump,jumpround,jumpstair,jumpremembers`.
 - `node tests/tools/starwakefight.mjs [--hands weak,average,good,straight,far] [--each ships|guns|seconds] [--level 1-5] [--seeds N] [--saves] [--time 120]`: the last duel, the Starwake against you
   (`src/sim/starwakefight.js`): how many fights each hand wins, how long they last, how often and why it boosts, what it answers with and what its guns take; `--saves`, how much its answers save it. It says too in which round of the end of the road the lost were lost, and how long that half took. For a change to it.
 - `node tests/tools/watchduel.mjs [--hands weak,average,good] [--sectors 8] [--each ships|guns] [--level 1-5] [--gun 1-5] [--seeds N]`: the story's duel with the old guard (`src/sim/lastwatch.js`): how many fights a weak,
