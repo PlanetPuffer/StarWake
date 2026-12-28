@@ -15,6 +15,7 @@ const LIT = Object.freeze({ compact: [0.35, 1.3, 3.4], hegemony: [3.4, 1.05, 0.2
 const PAINT = Object.freeze({ patch: 0x77726a, metal: 0x4a4c50, dark: 0x26262a }), BURNT = Object.freeze({ patch: 0x2c2724, dark: 0x171412 });
 const BLINKS = 3;            // a lamp blinks so many times a second while someone is taking its place
 const RUIN = Object.freeze({ tongues: 4, long: 9, trail: 135, wide: 7, sinks: 40 }); // what burns on a ruin: flames, their length, its smoke's, how far apart they stand, and how long the flames take to burn low (s)
+const HULK = Object.freeze({ most: 10, for: 75, tongues: 2, long: 6, trail: 95 }); // the last so many hulks of the armies' vehicles burn on so long (s), with so many flames
 const UP = new THREE.Vector3(0, 1, 0), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Color();
 
 /** The posts of `sim`'s battle in `root`, lit from `sun`, and the war round them under `sky` (see wararound.js): `update(dt, time, quality)`, and `struck`, the shells that came down in it. */
@@ -32,7 +33,7 @@ export function createWarView(sim, root, sun, sky) {
   });
   ruins.count = 0;
   const stood = places.flatMap((p) => [[p, 'gun'], [p, 'bunker']]).filter(([p, of]) => p[of]), fires = [];
-  const fire = createWreckFire(root, stood.length * (RUIN.tongues + 1), sun);
+  const fire = createWreckFire(root, stood.length * (RUIN.tongues + 1) + HULK.most * (HULK.tongues + 1), sun), hulks = [], burning = [];
 
   /** What is left of the gun or bunker (`of`) of place `p`. */
   function wreck([p, of]) {
@@ -46,6 +47,18 @@ export function createWarView(sim, root, sun, sky) {
       tongues: Array.from({ length: RUIN.tongues }, (_, k) => { const a = k * 2.4 + i; return { at: new THREE.Vector3(Math.cos(a), 0, Math.sin(a)).multiplyScalar(k ? RUIN.wide * size : 0), out: UP, long: RUIN.long * (k ? 0.7 : 1), full: RUIN.long * (k ? 0.7 : 1), seed: (k * 0.37 + i * 0.21) % 1 }; }),
       trails: [{ at: new THREE.Vector3(), long: RUIN.trail * (0.8 + 0.4 * ((i * 0.61) % 1)), seed: (i * 0.43) % 1 }],
     });
+  }
+
+  /** A vehicle's hulk at (x, z) burns on, and the oldest that does goes out. */
+  function burn({ x, z }) {
+    const frame = new THREE.Object3D(), y = ground(x, z) + 4, seed = Math.abs(x * 0.37 + z * 0.71) % 1;
+    frame.position.set(x, y, z);
+    hulks.push({
+      mesh: frame, wind: new THREE.Vector3(0.32, 1, 0.14).normalize(), age: 1,
+      tongues: Array.from({ length: HULK.tongues }, (_, k) => ({ at: new THREE.Vector3(k * 5 - 2, 0, k * 4 - 3), out: UP, long: HULK.long, full: HULK.long, seed: (seed + k * 0.4) % 1 })),
+      trails: [{ at: new THREE.Vector3(), long: HULK.trail * (0.75 + 0.5 * seed), full: HULK.trail * (0.75 + 0.5 * seed), seed }],
+    });
+    if (hulks.length > HULK.most) hulks.shift();
   }
 
   return {
@@ -62,7 +75,18 @@ export function createWarView(sim, root, sun, sky) {
         f.age += dt;
         for (const t of f.tongues) t.long = t.full * (0.35 + 0.65 * Math.exp(-f.age / RUIN.sinks));
       }
-      fire.sync(fires, time, quality);
+      around.left.forEach(burn);
+      for (const h of hulks) {
+        h.age += dt;
+        const share = Math.min(1, Math.max(0, (HULK.for - h.age) / 15));
+        for (const t of h.tongues) t.long = t.full * share;
+        for (const t of h.trails) t.long = t.full * share;
+      }
+      while (hulks.length && hulks[0].age > HULK.for) hulks.shift();
+      burning.length = 0;
+      for (const f of fires) burning.push(f);
+      for (const h of hulks) burning.push(h);
+      fire.sync(burning, time, quality);
     },
   };
 }

@@ -958,6 +958,20 @@ Behind a debug key alone (Tab+PgDn: each press the next of attack, push and defe
 
 Nothing has to give way for now. `tests/groundwarperf.test.js` holds the step within the fleet battle's own margin; `gpuframe` has the scenes `groundwar`, `groundwarlow` and `groundwarin`, `stepcost` the fight `ground`.
 
+### PR 3, the war around it (ground-war-around), begun
+
+Behind the same key. **Only drawn** but for the lamps; nothing here is of the fight.
+
+- **Where** (`src/render/warline.js`): the front is half way between the two armies' foremost tanks and follows them within some 5 seconds, so it moves when a post falls. On it lie three heavy places at a time, each for 18 to 34 seconds or till the front leaves it, with quiet ground between. Salvos of 4 to 8 shells go in there, then 1 to 3 seconds of nothing; one shell in eight strays. None within 60 of you or 20 of a vehicle.
+- **Smoke:** five columns on the front, off the lanes, four where it goes on over the hills at either side, one on each of the last four posts broken, and six low banks of dust. A column the front has left thins from its foot up.
+- **Shells** (`src/render/wararound.js`): earth thrown up in dark streaks, dust that hangs, a pale flash, a black place left on the land (the last 40), and its blast heard.
+- **Strewn:** 300 traps, stakes, wires and burnt posts in clumps; ten hulks of days before. **Hulks of this hour** lie where a vehicle fell, the last 12 a side, and the last ten burn on for 75 seconds.
+- **The two sides:** a small light over every vehicle, gun and bunker in its navy's colour, never less than a few pixels: from 150 up it says at a glance whose is whose. *(Ruling: it is true, so it may be blue and orange.)*
+- **The war further off** (`farwar.js`) stands round it too.
+- **Not yet:** the rolling floor of guns, shells heard coming over, a sound for a post taken (`silent.js` says so); things that happen without you; lights on smoke trails; dust behind the vehicles; the film.
+
+**Measured** on a loaded Mac, before and after in turn, so to be done again on a quiet one: from 150 up 17.2 before and 19.1 after, about a tenth more (7.3 was the figure before on a quiet one).
+
 ### PR 16, attacks on Cairn in waves and in three sizes (ground-waves)
 
 - **`src/sim/waves.js`** is section 3d's rule alone: a list of waves, each of lots, handed `first`, `lasts`, `breath` and `share`, and who calls it says how much of theirs still stands and whether there is room.

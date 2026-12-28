@@ -20,7 +20,7 @@ const CLODS = 90, DUSTS = 8;     // of a shell: what it throws, and the puffs th
 const BURSTS = 6;                // s after which nothing of a shell is left
 const SCARS = 40, SCAR = 7, WIDE = 11; // black places shells leave, so many corners a side, their half width (units)
 const HULKS = 24, OLD = 10;      // hulks of this hour that stay, and of days before
-const LEAVES = 50;               // a vehicle's own wreck burns this long (fallen.js); then its hulk lies there
+const LEAVES = 24;               // a vehicle's own wreck lies this long (fallen.js, which shrinks away over its last two seconds); then its hulk does, in the same place, and burns on (groundwar.js)
 const BELTS = 26, STREWN = 300;  // clumps of what bars a tank's way, and the pieces in all
 const LAMP = Object.freeze({ size: 4.2, least: 0.0095, high: 10 }), LAMPS = 40; // the light over a vehicle: its half width, never less than this share of how far it is, how high it hangs
 const LIT = Object.freeze({ compact: [0.14, 0.5, 1.5], hegemony: [1.6, 0.42, 0.05] });
@@ -171,7 +171,7 @@ function strewn(field, ground, r) {
   return g;
 }
 
-/** All of it in `root`, for the battle in `sim`: `sheet` the sky's sheet of clouds, `air` its sky's uniforms (surface.js). `update(dt, time)`; `struck`: the shells that came down in it. */
+/** All of it in `root`, for the battle in `sim`: `sheet` the sky's sheet of clouds, `air` its sky's uniforms (surface.js). `update(dt, time)`; `struck`: the shells that came down in it, `left`: the hulks it laid. */
 export function createWarAround(sim, root, { sheet, air }) {
   const { field, armies, places } = sim.groundFight, ground = (x, z) => sim.terrain.surfaceAt(x, z), r = createRng(sim.terrain.plan.seed).fork('war around'), line = createWarLine(sim);
   const solid = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
@@ -192,7 +192,7 @@ export function createWarAround(sim, root, { sheet, air }) {
     if (Math.abs(v - POST.mast) < 20 && places.some((p) => Math.abs(p.u - u) < 30)) continue;
     hulk(i % 2, field.at.x(u, v), field.at.z(u, v), r.range(0, 6.28), r.range(-0.35, 0.35), laid[i % 2]++);
   }
-  const old = [...laid], downs = [], known = new Map(); // (vehicles seen alive, and where they were last)
+  const old = [...laid], downs = [], left = [], known = new Map(); // (vehicles seen alive, and where they were last)
 
   // Smoke and shells.
   const list = [];
@@ -265,7 +265,10 @@ export function createWarAround(sim, root, { sheet, air }) {
   return {
     line,
     struck: line.struck,
+    /** The hulks laid in the last update, `[{ x, z }]`. */
+    left,
     update(dt) {
+      left.length = 0;
       line.step(dt);
       uniforms.uTime.value = line.time;
       line.columns.forEach((c, i) => {
@@ -296,6 +299,7 @@ export function createWarAround(sim, root, { sheet, air }) {
       for (const [ship, was] of known) if (!ship.alive) { known.delete(ship); downs.push({ ...was, at: line.time + LEAVES }); }
       while (downs.length && downs[0].at <= line.time) {
         const d = downs.shift();
+        left.push(d);
         hulk(d.k, d.x, d.z, d.yaw, 0.12 * Math.sin(d.x), old[d.k] + ((laid[d.k]++ - old[d.k]) % (HULKS / 2)));
       }
     },
