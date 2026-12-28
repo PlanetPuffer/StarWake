@@ -91,16 +91,18 @@ test('its arrow at the edge of the screen blinks while it winds up at you, howev
   assert.equal(blinks('tell', -150, { wing: true, flight: f, alive: true }), false, 'at a wingman');
 });
 
-test("in a nebula's gas, where you see but so far, it stands off nearer for them", () => {
-  const begun = (fog) => {
+test("in a nebula's gas, where you see but so far, it stands off nearer for them, and begins none that you would not see", () => {
+  const begun = (what, fog) => {
     const kit = ray({ stage: 3 });
     kit.sim.plan.fog = fog;
     let off = null;
-    attacked(kit, 'cross', { watch({ sim, boss, act }) { if (act.mode === 'tell') off ??= boss.flight.position.distanceTo(sim.player.flight.position); } });
+    attacked(kit, what, { watch({ sim, boss, act }) { if (act.mode === 'tell') off ??= boss.flight.position.distanceTo(sim.player.flight.position); } });
     return off;
   };
-  const clear = begun(null), murk = begun({ color: 0, density: 0.003 });
-  assert.ok(clear > 400 && murk < 400 && murk > 260, `${clear.toFixed(0)} off, and ${murk.toFixed(0)}`);
+  for (const what of SHAPES) {
+    const clear = begun(what, null), murk = begun(what, { color: 0, density: 0.003 });
+    assert.ok(clear > 400 && murk < 400 && murk > 260, `the ${what}: ${clear.toFixed(0)} off, and ${murk.toFixed(0)}`);
+  }
 });
 
 test('for a shape it stands off, its face to you, and flies on across you: it never stops, and never comes round on the spot', () => {

@@ -29,6 +29,7 @@ export function reflectBolt(bolt, at, dir, rule, source, owner = 'enemy', kind =
   bolt.source = source;
   bolt.life = rule.life;
   bolt.target = null; // a turned dart homes no more
+  bolt.clings = 0;    // a Devilfish's light stays on whoever it burned
   bolt.leaps = 0;     // and a turned arc leaps no more
   bolt.bounces = 0;   // nor a turned slug bounce
 }

@@ -56,7 +56,7 @@ import { createWell, placeWell, pullOfWells, wellDrag } from './wells.js';
 import { createDebris, dropHold, fling, holdDebris, inBall, stepDebris } from './debris.js';
 import { clampTakes, stepMaelstrom } from './maelstromfight.js';
 import { inTrail, mendIn, newTrail, stepTrail } from './trail.js';
-import { createDamageable, applyDamage, loseHull, stepDamageable } from './damage.js';
+import { createDamageable, applyDamage, clingTo, loseHull, stepDamageable } from './damage.js';
 import { breakDark, createDark, heldLit, stepDark, strikeMul } from './dark.js';
 import { bossStats, guarding, isGuarded } from './stages.js';
 import { openTubes } from './dreadnought.js';
@@ -106,7 +106,7 @@ import { TUNING_DEFAULTS } from './tuning.js';
 import { attach, detach, hostsOf, pinLatched, ridersOn } from './latch.js';
 import { HYPERSPACE_TIME, arriving, holdCourse } from './hyperspace.js';
 import { MINE_DRAG, createOrdnance } from './ordnance.js';
-import { bearsDown, jointsOpen, RAY, stepRay } from './devilfishattacks.js';
+import { bearsDown, clingsFor, jointsOpen, RAY, stepRay } from './devilfishattacks.js';
 import { RAY_TEARS, standRay } from './devilfishfight.js';
 import { flyRay } from './devilfishflight.js';
 import { GATE, gapTakes, layGate, losePart, stepGateBody } from './gatebody.js';
@@ -5980,11 +5980,15 @@ export function createSim({
 
   /**
    * The boss is down, its parts with it (see destroy): so are the eggs an ovarch has in flight, unhatched, its
-   * globs and its acid, on you as well, a Storm Fort's balls of lightning, and its parts' blades; its hull breaks up. (The director clears the sector.)
+   * globs and its acid, on you as well, a Devilfish's light on any of you, a Storm Fort's balls of lightning, and its parts' blades; its hull breaks up. (The director clears the sector.)
    */
   function bossDown(boss) {
     sim.cloud.clear();
     player.acid = 0;
+    if (boss.role === 'devilfish') {
+      for (const s of [player, ...sim.wing]) s.dmg.clung = 0;
+      sim.projectiles.forEachActive((b) => { b.clings = 0; }); // nor does what it still has in the air leave any
+    }
     const parts = new Set(boss.parts.map((p) => p.id));
     sim.ordnance.forEachActive((o) => {
       if (boss.role === 'arsenal' && o.kind === 'missile' && o.source === boss.id) o.target = null; // its missiles and torpedoes lose you, and fly on
@@ -9179,12 +9183,23 @@ export function createSim({
     if (tear > 0 && gate.alive) tearHull(gate, by, part.flight.position, tear);
   }
 
+  /** A Devilfish's light clings to `ship`, which it has burned: told when it did not already. */
+  function lightClings(ship, seconds) {
+    if (ship.dmg.clung === 0) rayIo.emit('cling', ship.flight.position.clone(), ship);
+    clingTo(ship.dmg, seconds);
+  }
+
   /** What a Devilfish's attacks need of the world (devilfishattacks.js stepRay). */
   const rayIo = {
-    each: stormIo.each, radius: stormIo.radius, damage: stormIo.damage, stopped: stormIo.stopped, shove: stormIo.shove,
+    each: stormIo.each, radius: stormIo.radius, stopped: stormIo.stopped, shove: stormIo.shove,
+    damage(ship, ...hit) {
+      const was = layersOf(ship);
+      stormIo.damage(ship, ...hit);
+      if (ship.alive && layersOf(ship) < was) lightClings(ship, clingsFor(sim.curve ?? 1));
+    },
     you: (ship) => ship === player,
     bolt: (ship, pos, dir, { speed, reach, damage }, radius) => sim.projectiles.spawn({
-      pos, vel: _w.copy(dir).multiplyScalar(speed), damage: damage * damageScale(ship), owner: 'enemy', life: reach / speed, radius, kind: 'quill', damageKind: fireOf(ship), source: ship.id, side: firesFor(ship),
+      pos, vel: _w.copy(dir).multiplyScalar(speed), damage: damage * damageScale(ship), owner: 'enemy', life: reach / speed, radius, kind: 'quill', clings: clingsFor(sim.curve ?? 1), damageKind: fireOf(ship), source: ship.id, side: firesFor(ship),
     }),
     missile(ship, pos, dir, { speed, turnRate, life, damage }, who) {
       if (!sim.ordnance.spawn({
@@ -10737,7 +10752,9 @@ export function createSim({
         }
         if (ship === player && b.owner === 'enemy' && refracts()) { // the shield takes it, and turns it back at its shooter
           _at.copy(_v);
+          const had = layersOf(ship);
           hurt(ship, b.damage, _at, _w, credit(b.owner), b.damageKind, b.source);
+          if (b.clings > 0 && ship.alive && layersOf(ship) < had) lightClings(ship, b.clings);
           const from = sim.enemies.find((e) => e.id === b.source && e.alive), speed = b.vel.length();
           if (from && leadTarget(_at, from.flight.position, from.flight.velocity, speed, _bounce)) _bounce.sub(_at).normalize(); // where it is going
           else _bounce.copy(b.vel).normalize().negate();
@@ -10749,7 +10766,7 @@ export function createSim({
         }
         if (b.burst > 0) emit({ type: 'burst', kind: 'flak', pos: _v.clone(), radius: b.burst, by: b.source });
         const yours = b.kind === 'spray' && b.owner === 'player'; // your droplets, not one a mirror plate turned back
-        const burnt = shutInto(ship), was = yours ? layersOf(burnt) : 0, met = oneBody(ship), leapt = b.leaps ? layersOf(met) : 0;
+        const burnt = shutInto(ship), was = yours || b.clings > 0 ? layersOf(burnt) : 0, met = oneBody(ship), leapt = b.leaps ? layersOf(met) : 0;
         b.hits.push(met.id);
         if (met !== ship) b.hits.push(ship.id);
         const body = ship.mount?.host ?? ship, stood = body.alive, kills = sim.kills;
@@ -10757,6 +10774,7 @@ export function createSim({
         if (b.twin >= 0) sim.twoGuns.struck(b.twin, met, _at.copy(b.prev).lerp(b.pos, _hitTs[i]));
         if (b.taper && stood && !body.alive && sim.kills > kills && b.flown < b.taper.full) refillBoost(b.taper.refillShare); // a close kill: a ship, not a part
         if (yours && burnt.alive && layersOf(burnt) < was) sprayBurn(burnt); // what a droplet hurt burns
+        if (b.clings > 0 && burnt.alive && layersOf(burnt) < was) lightClings(burnt, b.clings);
         if (b.leaps && layersOf(met) < leapt) { arcLeap(b, ship); b.leaps = 0; } // an arc leaps on from the first ship it hurts
         if (--b.pierce <= 0 || ship === worn) {
           _at.copy(b.prev).lerp(b.pos, _hitTs[i]);
