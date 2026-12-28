@@ -79,7 +79,7 @@ export const SCENES = () => ({
     fly: (u) => { steady(); only('guns'); if (w.fans[2].alive) engage(w.fans[2]); else fly(on(-83, 0, -48), 0.05); f.throttle = 0.3; if (u > 0.55) end(w.fans[2]); },
   },
   falls: {
-    words: 'Two gone: it sinks, and fires everything it has', seconds: 5.4, seat: true,
+    words: 'Two gone: it sinks, and fires everything it has', seconds: 5, seat: true,
     set: () => { meet('gas', 'compact'); held(400, 50, 80, () => true); gone(3); held(400, 50, 80, () => a.lit.guns < 0 && a.lit.flak < 0 && a.lit.missiles < 0); w.fans[2].dmg.hull = 5; },
     fly: (u) => { steady(); if (u > 0.05) end(w.fans[2]); fly(on(-20, -20, -20), 0.3, 0.4); },
   },
@@ -89,7 +89,7 @@ export const SCENES = () => ({
     fly: () => { steady(); only('guns', 'missiles'); engage(w.core); f.throttle = 0.35; },
   },
   end: {
-    words: 'It comes apart in the air. Good pay, and never needed', seconds: 9,
+    words: 'It comes apart in the air. Good pay, and never needed', seconds: 7.6,
     set: () => { meet('gas', 'compact'); held(420, 60, 0, () => true); gone(2, 3); held(300, 60, -120, () => w.open && w.place.sunk > 88, { high: -70 }); seat = mid().clone(); eye.copy(by(430, 60, 40)); },
     fly: (u) => { steady(); only(); if (u > 0.05) end(w.core); f.position.copy(eye).add(v(0, -40, 0)); f.velocity.set(0, 0, 0); point(seat); },
     eye: (u) => { const t = 1 + 0.25 * u; return v(seat.x + (by(430, 60, 0).x - seat.x) * t, seat.y + 50 + 40 * u, seat.z + (by(430, 60, 0).z - seat.z) * t); },

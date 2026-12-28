@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { FORT } from '../src/gen/fortplan.js';
-import { ANSWER } from '../src/sim/fortattacks.js';
+import { ANSWER, ATTACKS } from '../src/sim/fortattacks.js';
 import { closedBy } from '../src/sim/targeting.js';
 import { walkerPay } from '../src/sim/walkerfight.js';
 import { messageFor } from '../src/ui/messages.js';
@@ -118,7 +118,7 @@ test('its rests shorten by three tenths a fan, its warnings never', () => {
   };
   const [whole, two] = [every(0), every(2)];
   assert.ok(two.gap < whole.gap - 0.6, `${whole.gap} then ${two.gap}`);
-  assert.ok(two.warn >= 0.86 && whole.warn >= 0.86);
+  assert.ok(two.warn >= ATTACKS.flak.warn - 0.04 && whole.warn >= ATTACKS.flak.warn - 0.04);
 });
 
 test('hurt badly, a fan lost or a quarter of its core, it answers at once with all it has, each still shown first, and it is said once', () => {
