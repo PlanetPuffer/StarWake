@@ -279,6 +279,17 @@ function swornOf(w, sim) {
   return e && weighed(w, e, sim) < Infinity ? e : null;
 }
 
+/** Whom of `foes` ship `w` of a ground fight goes for: the nearest by `far(w, e, sim, most)` (Infinity: not for it, or not within `most`, which it may leave unasked), or the one it `was` on unless another is SWITCH as near; null with none. */
+export function nearestFoe(was, foes, w, far, sim) {
+  const still = was ? far(w, was, sim) : Infinity; // (Infinity: dead, or no longer one for it)
+  let foe = still < Infinity ? was : null, near = SWITCH * still; // another only when it is this much nearer
+  for (const e of foes) {
+    const d = far(w, e, sim, near);
+    if (d < near) [foe, near] = [e, d];
+  }
+  return foe;
+}
+
 /** The enemy a hunting `w` goes for: the one weighed nearest (see weighed), keeping its current one unless another is SWITCH × nearer. */
 export function hunt(w, sim, crew, mark) {
   let best = null, bestD = Infinity;

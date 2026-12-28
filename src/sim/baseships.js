@@ -10,7 +10,7 @@ import { HALLS, LEVEL } from '../gen/baseplan.js';
 import { MEDICAL, berthsOf, levelLeft, onDuty } from './base.js';
 import { REPAIR_TIME, RETREAT_AT } from './capitalraid.js';
 import { SHIPS } from './progress.js';
-import { CROWD, SWITCH, WING_GUN, fair } from './wing.js';
+import { CROWD, WING_GUN, fair, nearestFoe } from './wing.js';
 import { hypot2 } from './hypot.js';
 
 /** What a shot of theirs does, of a wingman's: the one number for all the base's ships, a flier takes it whole. */
@@ -76,12 +76,7 @@ function far(w, e, sim, most = Infinity) {
 /** The mind of base ship `w`, every step: the nearest enemy that flies, a dropship on the ground too, anywhere in the fight (or, for one that `keeps` by it, near the tower); with none, round the town. */
 export function baseThink(w, sim) {
   const m = w.mind;
-  const still = m.foe ? far(w, m.foe, sim) : Infinity; // (Infinity: dead, or no longer one for it)
-  let foe = still < Infinity ? m.foe : null, near = SWITCH * still; // another only when it is this much nearer
-  for (const e of sim.enemies) {
-    const d = far(w, e, sim, near);
-    if (d < near) [foe, near] = [e, d];
-  }
+  const foe = nearestFoe(m.foe, sim.enemies, w, far, sim);
   if (foe !== m.foe) m.pass = 0;
   m.foe = foe;
   m.doing = foe ? 'hunt' : 'escort';

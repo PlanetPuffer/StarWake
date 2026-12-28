@@ -54,7 +54,7 @@ import { RIPPLE_RADII, slideOffset } from './arrival.js';
 import { STRUCTURES } from '../gen/sites.js';
 import { createEffects, muzzleColor } from './effects.js';
 import { armsChange, showStar } from './starwakearms.js';
-import { flashes } from './warshots.js';
+import { flashes, rippleLands } from './warshots.js';
 import { bankLevels } from './organview.js';
 import { createThrusters, easeLevels, jetLevels, shipMotion } from './thrusters.js';
 import { createDamageLook } from './damagelook.js';
@@ -117,7 +117,9 @@ const FIELD_BLAST = 3.5; // the first of an airfield's blasts, over the rest tha
 const DARK_BEAT = 0.3; // a moment both its strobes are dark: a Starwake that has stopped
 const DIM = 0.22; // how much of its engines' flame is left the Starwake with its boost spent
 const LANDER_BLAST = 16; // a dropship over your base: its hull stays to fall and burn, seen, not hidden in a flash as wide as it is
-const WAR_BLAST = 3; // a vehicle's between two armies: four or five go up a minute, and the earth with each (render/groundwar.js)
+const FALLS_BLAST = 2; // the blast of a ship shot down over a battle, which burns on as it falls: its light is some 20 wide
+const FLAK_HEART = Object.freeze({ yours: new THREE.Color(0.5, 0.95, 2.4), theirs: new THREE.Color(2.6, 1.1, 0.3) }); // what a flak burst's middle glows in over a battle
+const WAR_BLAST = 3; // the most of a vehicle's between two armies: four or five go up a minute, and the earth with each (render/groundwar.js)
 const FUME_UP = new THREE.Vector3(0, 1, 0); // a ship your spit burns fumes all round (a flung sphere's axis)…
 const CLING_EVERY = 0.3;  // a boss's acid on you fumes this often, seconds, while it lasts…
 const CLING_DROPS = 6;    // …this many droplets
@@ -284,6 +286,7 @@ const LOOKS = {
     const { out, charge, shots } = ship.ai, since = now - ship.pivots[0].fired;
     if (!ship.ai.walker) walkOn(mesh);
     mesh.userData.setAct(out);
+    if (!ship.ai.walker) mesh.userData.state.tuck = ship.ai.tuck ?? 0; // its shoulders come out as it leaves its dropship
     mesh.userData.setGlow(charge); // its coils light as its gun charges
     mesh.userData.setHeat(HOT * Math.max(0, 1 - since / COOLING)); // its muzzle glows after a shot
     mesh.userData.setFire(shots, recoil(since), since < WHIRLS);
@@ -828,6 +831,10 @@ export function* buildActors(sim, root, shade = null) {
           break;
         }
         const size = ev.role === 'airfield' ? FIELD_BLAST : entry?.whole ? Math.min(ev.size, ev.role === 'frame' ? FRAME_BLAST : FITTING_BLAST) : entry?.ship.lander ? LANDER_BLAST : ev.role === 'vehicle' && sim.groundFight?.places ? Math.min(ev.size, WAR_BLAST) : ev.role === 'commanddrone' && sim.boss?.alive ? Math.min(ev.size, COMMAND_BLAST) : ev.size; // the last of them goes up as a boss does
+        if (ev.wreck?.falls) { // over a battle, where they go down one after another and burn on as they fall: a burst about as large as the ship, and no ring
+          effects.explosion(ev.pos, FALLS_BLAST);
+          break;
+        }
         effects.explosion(ev.pos, Math.max(1, size * 0.6));
         ordnance.shockwave(ev.pos, size * SHOCK_REACH);
         if (ev.role === 'launcher') effects.debris(ev.pos, 14); // its rack cooks off
@@ -912,13 +919,19 @@ export function* buildActors(sim, root, shade = null) {
       case 'burst':
         if (ev.kind === 'acid') ordnance.acidBurst(ev.pos, ev.radius);
         else if (ev.kind === 'smoke') effects.smokeBurst(ev.pos);
+        else if (ev.kind === 'rocket') rippleLands(effects, ev.pos); // a rack's, on the ground
         else if (ev.wall || (ev.kind === 'flak' && ev.by === (sim.walker ?? sim.diver ?? sim.fort)?.core.id)) { // (its gun may have been destroyed since it fired)
           ordnance.markedBurst(ev.pos, ev.radius, true);
           effects.smoke(ev.pos, WALL_SMOKE);
         } else if (ev.kind === 'flak' && MARKED_FLAK.has(ships.get(ev.by)?.ship.role)) ordnance.markedBurst(ev.pos, ev.radius);
-        else if (sim.groundFight?.places && (ev.kind === 'shell' || ev.kind === 'flak') && ev.by !== sim.player.id && !sim.wing.some((w) => w.id === ev.by)) { // between two armies: a siege gun's is the great moment (the ground goes up with it: wararound.js), a flak tank's leaves a dark puff
-          if (ev.kind === 'shell') ordnance.greatBurst(ev.pos, ev.radius);
-          else { effects.sparks(ev.pos, false); for (let k = 0; k < 3; k++) effects.soot(ev.pos, 3.6, 1.4); }
+        else if (sim.groundFight?.places && (ev.kind === 'shell' || ev.kind === 'flak') && ev.by !== sim.player.id && !sim.wing.some((w) => w.id === ev.by)) { // between two armies: a siege gun's is the great moment (the ground goes up with it: wararound.js), a flak tank's leaves dark puffs
+          if (ev.bomb) effects.explosion(ev.pos, 1);
+          else if (ev.kind === 'shell') ordnance.greatBurst(ev.pos, ev.radius);
+          else { // theirs black with an orange heart, yours grey with a blue one (its gun may be gone since it fired)
+            const own = sim.groundFight.sideOf(ev.by) === sim.groundFight.yours;
+            effects.flame(ev.pos, own ? FLAK_HEART.yours : FLAK_HEART.theirs, 3.6, 0.2);
+            for (let k = 0; k < 3; k++) if (own) effects.smoke(ev.pos, 3.4); else effects.soot(ev.pos, 3.6, 1.4);
+          }
         }
         else ordnance.burst(ev.pos, ev.radius);
         break;
@@ -1195,6 +1208,8 @@ export function* buildActors(sim, root, shade = null) {
     /** Where the stars are bent as seen from `eye` (backdrop.js), into `out`: whether they are. */
     bends: warships.bends,
     struck: wreckage.struck,
+    /** Where ship `id` is drawn, or null. */
+    endOf,
     soloPlayer() {
       const yours = yourOwn();
       for (const child of group.children) child.visible = yours.includes(child);
