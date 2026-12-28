@@ -99,6 +99,12 @@ export const PIECES = Object.freeze([
 /** The pieces of its ring: what drifts off with its arcs when they are lost. */
 export const ringPiece = (name) => /^(arc|gun|ship|hood|horn)/.test(name);
 
+/**
+ * Its horns as they slash, by HORNS, in what its body does (`lash`, or none): `held`, how far each is at its slash (0: at rest), `turn` how it stands there in the ring's frame (its chord along x, the way it hooks along y),
+ * `claw` how much it hooks (1: as it grew) and `reach` how far it stretches; `fire`: the cut it makes.
+ */
+export const createLash = () => HORNS.map(() => ({ held: 0, turn: new Quaternion(), claw: 1, reach: 1, fire: null }));
+
 /** A stand for `standGate` to fill: a matrix for each piece, in the drawing's units. */
 export const createStand = () => Object.fromEntries(PIECES.map((name) => [name, new Matrix4()]));
 
@@ -115,7 +121,11 @@ export function standGate(s, out) {
     const w = clamp(wake * 1.25 - (i % 3) * 0.1), turn = swing(i, wake, unfold, apart);
     out[`gun${i}`].copy(arc).multiply(_m.makeTranslation(0, 0, 11 * (1 - Math.min(w, guns))));
     if (!wide) {
-      out[`horn${i}`].copy(arc).multiply(HORN_ROOT).multiply(_m.makeRotationZ(-turn));
+      const horn = out[`horn${i}`].copy(arc).multiply(HORN_ROOT).multiply(_m.makeRotationZ(-turn)), l = s.lash?.[(i - 1) / 2];
+      if (l?.held > 0) { // …or at its slash, straightened or hooked along its chord, its root where it is
+        horn.multiply(CHORD).decompose(_p, _q, _s);
+        horn.compose(_p, _q.slerp(l.turn, l.held), _s.set(l.reach, l.claw, 1)).multiply(UNCHORD);
+      }
       continue;
     }
     const ship = out[`ship${i}`].copy(arc).multiply(SHIP_ROOT).multiply(_m.makeTranslation(SLIDE * (turn + SHUT), 0, 0)).multiply(_m.makeRotationZ(-turn)).multiply(ABOARD), held = HELD[HOLDS[i]];
@@ -146,6 +156,9 @@ export const LINE = (() => {
 })();
 /** The place `s` along a horn, in its own frame. */
 export const along = (s) => { if (s <= 0) return [0, s, 0, 0]; const i = Math.min(LINE.length - 2, Math.floor(s)); return LINE[i].map((v, c) => mix(v, LINE[i + 1][c], s - i)); };
+
+/** A horn's chord, from its root to its point, in its own frame: x along it, y the way it hooks. */
+const CHORD = (() => { const [x, y] = along(HORN + 6), a = Math.atan2(y, x), c = Math.cos(a), q = Math.sin(a); return new Matrix4().makeBasis(new Vector3(c, q, 0), new Vector3(-q, c, 0), new Vector3(0, 0, 1)); })(), UNCHORD = CHORD.clone().invert();
 
 /** Where it fires and is aimed at: each a piece it rides and a place on it, in that piece's frame. */
 export const POINTS = Object.freeze({

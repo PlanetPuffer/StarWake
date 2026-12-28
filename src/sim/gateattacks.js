@@ -1,5 +1,5 @@
 // What the Gate's attacks are and which comes when (docs/superpowers/specs/2026-12-27-starwake-boss-design.md, "Its sixteen attacks"):
-// a row each in ATTACKS, stages 1 and 2's; a later stage only adds rows. What each fire is shaped like, and so whom it burns, is
+// a row each in ATTACKS, stages 1 and 2's here and stage 3's in gateunfolded.js. What each fire is shaped like, and so whom it burns, is
 // gateshapes.js's; the world steps `burnGate` once its body stands where it will be drawn.
 //
 // An attack is `ai.act`: { what, who (the ship it is for), mode ('set': getting into place; 'tell': its sign; 'do'), t (seconds into
@@ -11,6 +11,8 @@ import { HULLS, STAGES, STEP } from '../gen/warships/gate/rig.js';
 import { SHARE, markFor, restAfter, showsTill, spend } from './bossquarry.js';
 import { partOf } from './gatebody.js';
 import { createGuns } from './gateguns.js';
+import { aim, drawOff, faced, faceOn, flown, lightFire, onPlace } from './gatehelm.js';
+import { UNFOLDED, stepFold, stepLash } from './gateunfolded.js';
 import { BURNS, FIRE, RIVERS, WAR_DEEP, barrelMid, lasts, wallAt } from './gateshapes.js';
 
 /** Fires and signs in the air at once, by its stage. */
@@ -27,20 +29,12 @@ const REACH = 2600;
 export const BEAT = 0.2;
 
 const UP = new Vector3(0, 1, 0);
-const _to = new Vector3(), _fwd = new Vector3(), _a = new Vector3(), _b = new Vector3(), _u = new Vector3(), _p = new Vector3(), _q = new Quaternion(), _inv = new Quaternion(), Z = new Vector3(0, 0, 1), AHEAD = new Vector3(0, 0, -1);
+const _to = new Vector3(), _fwd = new Vector3(), _a = new Vector3(), _b = new Vector3(), _u = new Vector3(), _p = new Vector3(), _q = new Quaternion(), _inv = new Quaternion(), Z = new Vector3(0, 0, 1);
 const _wall = {};
 
 /** What its mind keeps of its attacks (`told`: what you have been told of once, stormfortfight.js firstTime). */
 export const createAttacks = () => ({ act: null, rest: FIRST, last: null, used: {}, count: 0, told: new Set(), filled: false, through: new Map(), guns: createGuns(), steers: { way: new Vector3(), pace: null, face: new Vector3(), home: null, spin: null, tilts: null, quick: null, turn: null }, next: null });
 
-/** Its fire `kind` lit from where it is, `t` seconds on; `more`: whom it is for, and how it goes with it (`rides`: 'place', or 'whole', its roll too). */
-export function lightFire({ ai, flight }, kind, t = 0, more = null) {
-  const fire = { kind, t, at: flight.position.clone(), turn: flight.quaternion.clone(), who: null, rides: null, struck: new Map(), ...more };
-  ai.fire.push(fire);
-  return fire;
-}
-/** `turn` brought round, least of all, till its fire goes along `dir`. */
-const aim = (turn, dir) => turn.premultiply(_q.setFromUnitVectors(forwardOf(turn, _fwd), dir));
 
 /** Seconds from its sign till the wall is `far` off. */
 const wallIn = (far) => FIRE.wall.warns + Math.max(0, far - FIRE.wall.from) / FIRE.wall.speed;
@@ -299,7 +293,7 @@ export const ATTACKS = Object.freeze({
   },
   /** A floor of its Hegemony ship's bursts and a ceiling of them, and the slot between, which closes and tilts. */
   slot: {
-    likes: [0, 1.1], fire: 'slot', takes: 12, again: 0.5, near: 500, far: 950, tell: FIRE.slot.warns, does: FIRE.slot.lays, aside: 110,
+    likes: [0, 1.1, 0.8], fire: 'slot', takes: 12, again: 0.5, near: 500, far: 950, tell: FIRE.slot.warns, does: FIRE.slot.lays, aside: 110,
     needs: (ship) => armed(ship, HULLS[0]), // the Hegemony ship's
     place(ship, act, q, hold) { return faceOn(ship, q, hold, this, LEADS); },
     light(ship, act, q) {
@@ -315,6 +309,7 @@ export const ATTACKS = Object.freeze({
       faced(hold, 60, 120, null, 0.9);
     },
   },
+  ...UNFOLDED,
 });
 
 /** Whether whoever `act` is for has been clear of its fire for CLEAR seconds (`now`: they are). */
@@ -333,45 +328,6 @@ function leadTo(ship, q, out) {
 
 const _mid = [0, 0];
 const ease01 = (t) => { const u = Math.min(1, Math.max(0, t)); return u * u * (3 - 2 * u); };
-/** It makes room between it and `q`, quickly, its face to them still: on by them the way it goes, and never out over the sector's edge. */
-function drawOff(ship, q, hold) {
-  const f = ship.flight, out = f.position.length() / ship.ai.room;
-  hold.way.copy(f.position).sub(q.position).normalize().addScaledVector(_b.copy(f.velocity).normalize(), 0.5);
-  if (out > 0.6) hold.way.addScaledVector(_b.copy(f.position).normalize(), -Math.max(0, hold.way.dot(_b)) - 2 * (out - 0.6));
-  if (hold.way.lengthSq() < 0.05) hold.way.crossVectors(f.position, UP);
-  hold.way.normalize();
-  hold.flies = true;
-  hold.pace = 330;
-  hold.quick = 220;
-  hold.turn = 1.6;
-}
-/** Its face brought round to where `q` will be, `leads` of its way ahead, from as far off as `row` asks: true once it stands right. */
-function faceOn(ship, q, hold, { near, far: most, tell }, leads) {
-  const f = ship.flight, far = q.position.distanceTo(f.position);
-  hold.face.copy(q.position).addScaledVector(q.velocity, leads * (tell + 1)).sub(f.position).normalize();
-  hold.tilts = 2.2;
-  if (far < near + 40) drawOff(ship, q, hold); else if (far > most - 100) hold.pace = 220;
-  return far > near && far < most && forwardOf(f.quaternion, _fwd).angleTo(hold.face) < 0.2;
-}
-/** Fire `f` and its face held on the place `act` is aimed at, however it goes itself, while its sign shows. */
-function onPlace(ship, act, f) {
-  act.way.copy(act.goes).sub(ship.flight.position).normalize();
-  aim(f.turn, act.way);
-}
-/** How it is to fly for an attack, its `hold.way` set (gateflight.js createGateFlight): how fast, and how quickly it comes to that, about, and round; what is not given is its stage's. */
-function flown(hold, pace, quick, turn, tilts, spin, whirls) {
-  hold.flies = true;
-  faced(hold, pace, quick, turn, tilts, spin, whirls);
-}
-/** …or its own way, only its face held (`hold.face`). */
-function faced(hold, pace = null, quick = null, turn = null, tilts = null, spin = null, whirls = null) {
-  hold.pace = pace;
-  hold.quick = quick;
-  hold.turn = turn;
-  hold.tilts = tilts;
-  hold.spin = spin;
-  hold.whirls = whirls;
-}
 /** Whether its warship on arc `i` has any of her great guns. */
 function armed(ship, i) {
   for (const p of ship.parts) if (p.alive && p.role === 'gategun' && partOf(p).arc === i) return true;
@@ -436,18 +392,22 @@ function finish(ship, sim, did = true) {
   ai.act = ai.fly.hold = null;
 }
 
+/** Whether fire `f` still comes out of its body, or is only its sign. */
+const bodily = (f) => f.rides !== null || f.t < FIRE[f.kind].warns;
 /** It changes: whatever it was at is off, and what burns from its body goes out; what it let go burns on. */
 export function dropAttacks(ship, sim) {
   const { ai } = ship;
   if (ai.act) finish(ship, sim, false);
   ai.next = null;
-  if (ai.fire.some((f) => f.rides)) ai.fire = ai.fire.filter((f) => !f.rides);
+  if (ai.fire.some(bodily)) ai.fire = ai.fire.filter((f) => !bodily(f));
 }
 
 /** Its attacks a step on: what it is at, or the next. */
 export function think(ship, sim, dt, helm) {
   const { ai } = ship, hold = ai.steers;
   ai.room = sim.plan.arena ?? Infinity;
+  stepLash(ship, dt);
+  stepFold(ship, ATTACKS[ai.act?.what]?.folds, dt);
   if (!ai.act) {
     ai.rest -= dt;
     if (ai.rest > 0 || inAir(ai) >= AT_ONCE[ai.at - 1]) return;
@@ -482,7 +442,7 @@ export function think(ship, sim, dt, helm) {
     act.told = false;
     markOf(ship, sim, act.what, helm, true);
   }
-  row.holds(ship, act, q, hold, dt);
+  row.holds(ship, act, q, hold, dt, sim);
   if (act.mode === 'tell' && act.t >= (row.signs?.(act) ?? row.tell)) Object.assign(act, { mode: 'do', t: 0 });
   if (act.mode === 'do' && (row.over ? row.over(ship, act) : act.t >= row.does)) finish(ship, sim);
 }
@@ -536,7 +496,7 @@ export function burnGate(ship, dt, io) {
   if (ai.through.size > 0) for (const [id, left] of ai.through) if (left > dt) ai.through.set(id, left - dt); else ai.through.delete(id);
   if (act && act.mode === 'tell' && !act.told) {
     act.told = true;
-    io.emit('sign', flight.position, act.who, { of: act.what, kind: act.fire.kind });
+    io.emit('sign', flight.position, act.fire.who, { of: act.what, kind: act.fire.kind });
   }
   for (const f of ai.fire) {
     const spec = FIRE[f.kind];

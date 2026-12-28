@@ -174,6 +174,7 @@ const STORM_ON = Object.freeze({ glint: 'DART', gas: 'BOLT', wall: 'WALL' });
 /** What each of the Gate's attacks asks of you, the first time it comes. */
 const GATE_FIRST = {
   wall: 'A WALL OF FIRE · ONE SLICE IS OPEN · BE IN IT', pinwheel: 'ITS ARMS SWEEP ROUND · OUT OF ITS PLANE', lid: 'FIRE FALLS ALL ROUND YOU · OUT UNDER IT', oldwar: 'ITS SHIPS FIRE AT EACH OTHER · KEEP BETWEEN THEM', slot: 'FLAK ABOVE AND BELOW · FLY THE SLOT',
+  cartwheel: 'IT ROLLS OVER YOU · THROUGH BETWEEN TWO SPOKES', rope: 'SIX BEAMS TWIST TIGHT · INTO THE MIDDLE', cuts: 'ITS HORNS SLASH · OUT OF THE LINE',
   hollow: 'GREEN · INSIDE THE BARREL IS SAFE', filled: 'ITS EYE FILLS · OUT OF THE MIDDLE',
 };
 /** What a Devilfish does, told the first time it does it to you… */

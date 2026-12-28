@@ -4,7 +4,7 @@
 // No attack is here. It asks of the world only what `io` hands it (world.js gateIo).
 import { Quaternion, Vector3 } from 'three';
 import { GAP, HOODED, HULL, PARTS } from '../gen/warships/gate/body.js';
-import { REST, STAGES, UNIT, changeAt, createStand, ease, mix, standGate } from '../gen/warships/gate/rig.js';
+import { REST, STAGES, UNIT, changeAt, createLash, createStand, ease, mix, standGate } from '../gen/warships/gate/rig.js';
 import { hullOf, refitHull } from './boss.js';
 import { solidExtent } from './solids.js';
 
@@ -29,7 +29,7 @@ const _p = new Vector3(), _q = new Quaternion(), _s = new Vector3(), _v = new Ve
 
 /** Its body as it arrives, asleep. `at`: the stage it has come to; `change`: seconds into the next, or null; `gaps`: a part's, by PARTS: `{ state, shut, held, mended }`. */
 export const createGateBody = () => ({
-  at: 1, change: null, moved: true, body: { ...REST }, stand: createStand(),
+  at: 1, change: null, moved: true, body: { ...REST, lash: createLash() }, stand: createStand(),
   gaps: PARTS.map(() => ({ state: 'whole', shut: 0, held: 0, mended: false })), // whole, gap (closing by `shut`) or gone for good
   hitAt: -Infinity, husk: null, wheels: 0.35, // how fast its two wheels turn against each other, broken (radians a second each)
 });

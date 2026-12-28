@@ -3,15 +3,16 @@
 // them for one fire, a sheet thins out within NEAR of the eye, and nothing is made once it stands. A fire is lit by naming it in
 // the Gate's `ai.fire`. Its sparks, and the light where it comes from, are one more draw for all of them.
 import * as THREE from 'three';
-import { FIRE, RIVERS, SHEETS, WAR_DEEP, barrelMid, barrelReach, slotAt } from '../sim/gateshapes.js';
+import { CUT, FIRE, RIVERS, SHEETS, WAR_DEEP, barrelMid, barrelReach, cutArm, ropeAt, slotAt } from '../sim/gateshapes.js';
 import { createRng } from '../core/rng.js';
 import { clamp, ease } from '../gen/warships/gate/rig.js';
 import { glowTexture } from './textures.js';
 
 const NEAR = 60;        // a sheet is seen through this near to the eye
 const SIZE = 256;       // the noise's width in pixels
-const AT_ONCE = 2;      // fires of one kind burning at once, at most
-const HUES = Object.freeze({ wall: 0xff6a26, arms: 0x62e63c, lid: 0xff6a26, face: 0xff6a26, war: 0xff7a2a, slot: 0xff5a22, hollow: 0x62e63c, filled: 0xff6a26 }); // green: you may be inside; orange: you may not
+const AT_ONCE = 2;      // fires of one kind burning at once, at most…
+const CUTS = 3;         // …but for its cuts, which stand together
+const HUES = Object.freeze({ wall: 0xff6a26, arms: 0x62e63c, lid: 0xff6a26, face: 0xff6a26, war: 0xff7a2a, slot: 0xff5a22, hollow: 0x62e63c, filled: 0xff6a26, wheel: 0xff6a26, rope: 0x62e63c, cut: 0xff8a30 }); // green: you may be inside; orange: you may not
 
 /** A noise that repeats, 0 to 1, in two grains: red the slow one, green the fine. */
 function grain() {
@@ -85,7 +86,7 @@ const GOLD = new THREE.Color(0xffa840), LIME = new THREE.Color(0xb6f258), ICE = 
 const CHANCE = (() => { const rng = createRng(43); return Float32Array.from({ length: 4096 }, () => rng.range(0, 1)); })();
 const chance = (i, k) => CHANCE[(i * 13 + k * 977) & 4095];
 
-const _o = [0, 0, 0, 0, 0, 0], _m = [0, 0], _r = [0, 0], _s = {};
+const _c = new THREE.Vector3(), _w = [0, 0, 0], _o = [0, 0, 0, 0, 0, 0], _m = [0, 0], _r = [0, 0], _s = {};
 /** `n` sparks thrown off sheet `sheet` as it streams, `rate` of its length a second, as far as `out` off it. */
 function strewn(put, sheet, t, n, rate, out, hue, k, fire) {
   for (let i = 0; i < n; i++) {
@@ -128,6 +129,26 @@ const SPARKS = {
     strewn(put, SHEETS.filled[0], t, 170, 0.8, 90, GOLD, 3.4);
     barrelReach('filled', t, _r);
     if (_r[1] > 0 && _r[1] < f.long) { barrelMid(_r[1], t + f.sways, _m); put(_m[0], _m[1], -_r[1], 420, ORANGE, 0.8); } // its head
+  },
+  wheel(put, t, fire) { strewn(put, SHEETS.wheel[0], t, 260, 0.4, 80, GOLD, 2.8 * clamp(t / FIRE.wheel.warns), fire); },
+  rope(put, t, fire) { // six thin lines where its beams will be, and their waist to be, before them
+    const f = FIRE.rope, k = clamp(t / 0.4) * (1 - ease((t - f.warns) / 0.3));
+    for (let i = 0; i < 6; i++) {
+      if (!fire.spokes[i]) continue;
+      const hue = i === 0 ? GOLD : i % 2 ? LIME : ICE;
+      if (k > 0) for (let n = 0; n < 40; n++) { ropeAt(i, ((n + t * 9) % 40) / 40, t, fire.deep, _w); put(_w[0], _w[1], _w[2], 8, hue, 2.4 * k); }
+      else for (let n = 0; n < 24; n++) { ropeAt(i, (chance(n, i) + t * 1.3) % 1, t, fire.deep, _w); put(_w[0] + (chance(n, 4) - 0.5) * 50, _w[1] + (chance(n, 5) - 0.5) * 50, _w[2], 5, hue, 2.6); }
+    }
+    if (k > 0) for (let n = 0; n < 48; n++) { const a = (n / 48) * 2 * Math.PI; put(Math.cos(a) * f.waist, Math.sin(a) * f.waist, -fire.deep, 6, LIME, 1.6 * k); }
+  },
+  cut(put, t) { // a thin line where the horn will pass, out from whom it is at; and then what flies off the cut
+    const f = FIRE.cut, g = clamp(t / 0.5) * (1 - ease((t - f.warns - 0.1) / 0.3));
+    if (g > 0) for (const [r, wide] of [[f.reach - 40, 9], [f.from + 230, 6]]) for (let n = 0; n < 60; n++) {
+      const v = n / 59, a = CUT.back + (CUT.through - CUT.back) * v;
+      cutArm(a, _c).multiplyScalar(r);
+      put(_c.x, _c.y, _c.z, wide, ORANGE, 3 * clamp(g * 2.2 - Math.abs(v - 0.53) * 2.2));
+    }
+    if (t > f.warns) strewn(put, SHEETS.cut[0], t, 120, 0.05, 40, GOLD, 2.6);
   },
   slot(put, t) { // the bursts its floor and its ceiling are made of, each a place of its own, over and over
     const f = FIRE.slot, s = slotAt(t, _s), long = 0.62, k = 1 - ease((t - f.ends + 0.4) / 0.4), c = Math.cos(s.roll), q = Math.sin(s.roll), g = clamp(t / 0.4) * (1 - ease((t - f.warns - 0.2) / 0.3));
@@ -177,7 +198,7 @@ function createMotes() {
 
 /** The Gate's fires, in `group`'s frame, which is the world's. */
 export function createGateFire(group) {
-  const map = grain(), pools = Object.fromEntries(Object.entries(SHEETS).map(([kind, specs]) => [kind, Array.from({ length: AT_ONCE }, () => specs.map((s) => sheetOf(s, map, s.hue ?? HUES[kind])))])), used = {};
+  const map = grain(), pools = Object.fromEntries(Object.entries(SHEETS).map(([kind, specs]) => [kind, Array.from({ length: kind === 'cut' ? CUTS : AT_ONCE }, () => specs.map((s) => sheetOf(s, map, s.hue ?? HUES[kind])))])), used = {};
   const all = Object.values(pools).flat(2);
   const motes = createMotes();
   for (const s of [...all, motes]) group.add(s.mesh);

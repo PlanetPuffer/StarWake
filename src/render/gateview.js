@@ -8,7 +8,7 @@ import { createKit } from '../gen/shipkit/kit.js';
 import { createMoves } from '../gen/shipkit/motion.js';
 import { PARTS } from '../gen/warships/gate/body.js';
 import { PAINTS, SHAPES } from '../gen/warships/gate/gate.js';
-import { DEG, DRIVE, ENGINE, HULLS, N, POINTS, R, REST, UNIT, clamp, createStand, ease, mix, on, ringPiece, standGate, TAU } from '../gen/warships/gate/rig.js';
+import { DEG, DRIVE, ENGINE, HORN, HORNS, HULLS, N, POINTS, R, REST, UNIT, along, clamp, createStand, ease, mix, on, ringPiece, standGate, TAU } from '../gen/warships/gate/rig.js';
 import { pickSidePalette } from '../gen/sidepaints.js';
 import { FIRE } from '../sim/gateshapes.js';
 import { createGateFire } from './gatefire.js';
@@ -168,6 +168,8 @@ const LIT = Array.from({ length: N }, (_, i) => ({
 }));
 /** Where the wall's sign lights each arc's face, from the middle out. */
 const SEAMS = [[-22, 44], [0, 34], [20, 44], [0, 22], [-14, 32], [14, 32]].map(([d, r]) => ({ at: on(d * DEG, r, -24), late: (44 - r) / 40 }));
+/** Along a horn, from its root to its point, where a slash lights it. */
+const HORN_LIT = Array.from({ length: 10 }, (_, i) => along(4 + (i * (HORN + 2)) / 9).slice(0, 3));
 const TIED = [on(33 * DEG, R - 2, 0), on(-34 * DEG, R - 2, 0)], MIDDLE = [0, 0, 0];
 
 /** The Gate under `group`. */
@@ -281,6 +283,11 @@ export function createGateView(group, effects) {
       else if (f.kind === 'hollow') for (const { gun, mouth } of LIT) l.put(placed(gun, mouth), 100 * k, HUE.lime, 1.5 * k);
       else if (f.kind === 'face') for (let i = 0; i < 6; i++) l.put(_p.set(Math.cos(i * TAU / 6) * 268, Math.sin(i * TAU / 6) * 268, -40), 120 * k, HUE.lime, 1.4 * k);
       else if (f.kind === 'war') HULLS.forEach((i) => l.put(placed(POINTS[`point${i}`].on, POINTS[`point${i}`].at), 160 * k, i === 0 ? HUE.fire : HUE.ice, 1.6 * k));
+      else if (f.kind === 'wheel' || f.kind === 'rope') for (let i = 0; i < N; i++) { if (f.spokes[i]) l.put(placed(POINTS[`point${i}`].on, POINTS[`point${i}`].at), 170 * k, i === 0 ? HUE.fire : i % 2 ? HUE.lime : HUE.ice, 1.7 * k); }
+      else if (f.kind === 'cut') { // its horn lights from root to point
+        const n = ai.body.lash.findIndex((h) => h.fire === f);
+        if (n >= 0) for (const [q, at] of HORN_LIT.entries()) l.put(placed(`horn${HORNS[n]}`, at), 95 - 4 * q, q % 2 ? HUE.gold : HUE.fire, 1.5 * k * clamp(k * 2.4 - q / 9));
+      }
       else if (f.kind === 'slot') l.put(placed(POINTS.point0.on, POINTS.point0.at), 180 * k, HUE.fire, 1.7 * k);
     }
     for (const { mouths, lit } of ai.guns) if (lit > 0.02) for (const m of mouths) l.put(placed(m.on, m.at), 25 + 45 * lit, HUE.lime, 1.4 * lit);
