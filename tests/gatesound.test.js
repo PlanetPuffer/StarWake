@@ -102,7 +102,8 @@ test('…nor nearer to any other warning of the game than 0.4', () => {
 test('two at once: whatever else of its stage may still be sounding as a sign begins, half of what the sign is known by stands over it', () => {
   const WARNED = 2.5; // dB a warning turns the blasts down (mix.js DUCKS)
   // What each attack that gives way to the next while it still sounds is heard as, and the soonest after that the next sign may begin (the lid: whoever it is for has been out from under it 0.6 s).
-  const LETS_GO = { wall: ['gateFire', [2.6, 0], ATTACKS.wall.does], lid: ['gateFire', [4.2, 0.45], 0.6], slot: ['gateBattery', [3.3, 1], ATTACKS.slot.does], letgo: ['gateRush', [2, 0.7], ATTACKS.letgo.does] };
+  const LETS_GO = { wall: ['gateFire', [2.6, 0], ATTACKS.wall.does], lid: ['gateFire', [4.2, 0.45], 0.6], slot: ['gateBattery', [3.3, 1], ATTACKS.slot.does], letgo: ['gateRush', [2, 0.7], ATTACKS.letgo.does],
+    millstones: ['gateClaps', [2.2], ATTACKS.millstones.does], cuts: ['gateSlash', [], FIRE.cut.swing] };
   // The rest are over with their attack, and so is their sound; or have gone by (`does` is Infinity).
   const WHOLE = { pinwheel: ['gateFire', [3.9, 0.25]], barrel: ['gateFire', [2.8, 1]], oldwar: ['gateBattery', [4, 0]], rope: ['gateWrings', [2.2]], geysers: ['gateSpouts', [12, 0.2]], flower: ['gateFire', [3.8, 0.8]] };
   for (const [what, [sound, args]] of Object.entries(WHOLE)) assert.ok(drawn(SOUNDS[sound], args).length * 0.1 <= ATTACKS[what].does + 0.11, `${what} is still heard as the next sign may begin`);
@@ -263,18 +264,19 @@ test('the wreck it leaps for answers from where that lies, and the two wheels so
 });
 
 test('what it had let go is heard on through a change of stage, and what came out of its body is not', () => {
-  const cuts = (what, stage) => {
+  const cuts = (what, stage, into = 0.3) => {
     const kit = gate({ stage, at: new Vector3(0, 0, -(ATTACKS[what].near + ATTACKS[what].far) / 2) }), h = listened(kit), act = begin(kit.boss, what, kit.sim.player);
-    h.on(40, () => act.fire && act.fire.t > FIRE[act.fire.kind].warns + 0.3);
+    h.on(40, () => act.fire && act.fire.t > FIRE[act.fire.kind].warns + into);
     assert.ok(act.fire, `${what} never came`);
     const { place } = h.named(OF[act.fire.kind][1])[0], from = h.list.length;
     kit.sim.wearGate(stage + 1);
     h.on(0.2);
-    assert.ok(h.list.slice(from).some((l) => Object.values({ 2: 'gateWakes', 3: 'gateUnfolds', 5: 'gateBares' }).includes(l.name)), 'it changes');
+    assert.ok(h.list.slice(from).some((l) => Object.values({ 2: 'gateWakes', 3: 'gateUnfolds', 4: 'gateBreaks', 5: 'gateBares' }).includes(l.name)), 'it changes');
     assert.ok(h.list.slice(from).some((l) => l.name === 'gateBed'), 'its bed comes in anew');
     return h.list.slice(from).some((l) => l.name === 'cut' && l.args[0] === place.of);
   };
   assert.deepEqual([cuts('wall', 1), cuts('slot', 2), cuts('letgo', 4)], [false, false, false]);
+  assert.deepEqual([cuts('millstones', 4, 2.4), cuts('millstones', 4), cuts('cuts', 3)], [false, true, false], 'the ring of fire that goes out as they have clapped; and not, if they never do');
   assert.deepEqual([cuts('lid', 1), cuts('oldwar', 2), cuts('geysers', 4)], [true, true, true]);
 });
 
@@ -296,6 +298,7 @@ test('its last quarter, its killing blow, and it stands open: a sound each, once
   assert.ok(sim.boss === null);
   h.on(GATE.opens + 10);
   const after = h.list.slice(h.list.findIndex((l) => l.name === 'gateDies'));
-  assert.deepEqual(after.map((l) => l.name), ['gateDies', 'gateStands']);
-  assert.ok(after[1].t - after[0].t >= ENDS, 'its end is heard out first');
+  assert.deepEqual(after.filter((l) => l.name !== 'cut').map((l) => l.name), ['gateDies', 'gateStands']);
+  assert.ok(after.some((l) => l.name === 'cut' && l.args[0] === 'the ship it threw'));
+  assert.ok(after.at(-1).t - after[0].t >= ENDS, 'its end is heard out first');
 });

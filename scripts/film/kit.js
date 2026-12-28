@@ -244,34 +244,8 @@ function draw() {
   sw.gfx.render();
 }
 
-/**
- * What the game asks of its own sound from here on (film.mjs `--sound`), `[film seconds, name, ...arguments]` each in `calls`, a held sound's only as it changes;
- * `at(seconds)`: the film's clock; `opens()`, a scene set up: what was asked for meanwhile is gone, but for what is held and what began with its last moment.
- */
-function listening() {
-  const NOT = new Set(['resume', 'suspend', 'finish', 'setHidden', 'setVolume', 'sample', 'playing']), held = {};
-  let calls = [], now = 0;
-  for (const [name, fn] of Object.entries(sw.audio)) {
-    if (typeof fn !== 'function' || NOT.has(name)) continue;
-    sw.audio[name] = (...args) => {
-      const said = JSON.stringify(args);
-      if (!name.startsWith('set')) calls.push([now, name, ...JSON.parse(said), sw.sim.time]);
-      else if (held[name] !== said) { held[name] = said; calls.push([now, name, ...JSON.parse(said), sw.sim.time]); }
-      return fn(...args);
-    };
-  }
-  return {
-    at: (seconds) => { now = seconds; },
-    opens() {
-      const start = sw.sim.time, late = calls.filter((c) => !c[1].startsWith('set') && c[1] !== 'cut' && start - c.at(-1) < 0.3 && start >= c.at(-1));
-      calls = [...Object.entries(held).map(([name, said]) => [0, name, ...JSON.parse(said), 0]), ...late.map((c) => [0, ...c.slice(1)])];
-    },
-    get calls() { return calls.map((c) => c.slice(0, -1)); },
-  };
-}
-
-/** The page side of film.mjs: `window.film`, to start a scene of `scenes` and step it; `sound`: and to say what it asked of the game's sound. */
-export function roll(scenes, rate, sound = false) {
+/** The page side of film.mjs: `window.film`, to start a scene of `scenes` and step it. */
+export function roll(scenes, rate) {
   sw = window.starwake; cam = sw.gfx.camera; V = cam.position.constructor; RATE = rate; FAR = cam.far;
   eye = new V(); aim = new V();
   words = document.createElement('div');
@@ -282,10 +256,7 @@ export function roll(scenes, rate, sound = false) {
   style.textContent = 'body:not([data-film="on"]):not([data-film="comms"]) #hud, body[data-film="comms"] #hud :is(.top, .deck, .hud-svg, .shots, .warnings, .radar-box) { visibility: hidden !important; }';
   document.body.append(canvas, words);
   document.head.append(style);
-  const ears = sound ? listening() : null;
   window.film = {
-    /** What the scene now filmed asked of the game's sound. */
-    heard: () => ears.calls,
     start(id) {
       const c = scenes[id];
       window.__shotReseed(7); // (a scene comes out the same whatever was filmed before it)
@@ -299,13 +270,11 @@ export function roll(scenes, rate, sound = false) {
       Object.assign(words.style, hud ? { top: `${c.top ?? (sw.sim.boss ? 92 : 84)}px`, bottom: 'auto' } : { top: 'auto', bottom: '40px' }); // (clear of the HUD, a boss's bar on it; a battle's bars are taller: its scene says `top`)
       sw.loop.setPaused(true);
       look(c, 0, true);
-      ears?.opens();
     },
     /** Frames `from` to before `to` of the scene's `frames`; the last of them drawn. */
     steps(id, from, to, frames) {
       const c = scenes[id];
       for (let k = from; k < to; k++) {
-        ears?.at(k / RATE);
         if (keeps) mend();
         if (c.fly) c.fly(k / frames); else park();
         for (owed += scale * 60 / RATE; owed >= 1 - 1e-9; owed--) sw.advance(1 / 60);

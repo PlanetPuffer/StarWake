@@ -743,7 +743,7 @@ owner `tests/tools/gatecatalogue.js`. Film `npm run film -- gate-sounds <out> --
 **Which way.** *The wall* calls from its open side, a soft double note every half second till it has gone by, higher the higher the slice is over you, and from the middle once you are in it. *The pinwheel* is heard from the side its
 arms come from. *The lane* sounds at both its ends. *The millstones* sound from where each wheel will stand. The rest come from the Gate itself. Left and right only: the game's sound has no up and down, so the wall says it by pitch.
 
-**Two at once.** Most of its attacks are over before the next sign, and a sheet of fire is heard no longer than it burns. The wall, the lid, the slot and a thrown ship outlast their turn: over each of them, at least half of what
+**Two at once.** Most of its attacks are over before the next sign, and a sheet of fire is heard no longer than it burns. The wall, the lid, the slot, a cut, the clap and a thrown ship outlast their turn: over each of them, at least half of what
 every other sign of its stage is known by stands out, at the worst moment for it to begin (by the recipes, in the test). Its bed is some 15 dB under every sign, and nine tenths of each stands over it.
 
 **Levels and cost.** The signs are -17 to -21 dB, as the Devilfish's; the greatest blows (the clap, the burst, its end) -13 to -14; nothing over -5.8 dBFS; its fight at its busiest costs the audio thread 2.0 yardsticks, the Swarm's 2.9, 3.5 allowed.

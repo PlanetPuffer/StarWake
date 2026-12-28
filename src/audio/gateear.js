@@ -18,6 +18,7 @@ const SIDE = 300;                        // units off you that a sound is put wh
 const OPEN = 0.5, SOON = 0.3;            // seconds from one call of the wall's open side to the next, and from its sign to the first
 const STILL = 0.6;                       // seconds of nothing between its end and the one blow as it stands open
 const HUSK = 9;                          // seconds between two groans of its dead ring
+const SHE = 'the ship it threw';         // whose sounds hers are: she comes on through a change of stage, and stops only with the Gate dead
 /** What each change of stage sounds like, by the stage it ends in. */
 const CHANGES = { 2: 'gateWakes', 3: 'gateUnfolds', 4: 'gateBreaks', 5: 'gateBares' };
 const PLAIN = { lid: 'gateSignLid', hollow: 'gateSignHollow', filled: 'gateSignFilled', face: 'gateSignDoor', war: 'gateSignWar', slot: 'gateSignFuses', wheel: 'gateSignStar', rope: 'gateSignRope', cut: 'gateSignBlade', ship: 'gateSignThreads', geysers: 'gateSignKnocks', petals: 'gateSignPetals', whole: 'gateSignWhole' };
@@ -77,9 +78,9 @@ export function createGateEar(audio, heard) {
     wall: burns(2.6, 0), arms: burns(FIRE.arms.ends - FIRE.arms.warns, 0.25), lid: burns(FIRE.lid.falls + FIRE.lid.closes, 0.45),
     hollow: burns(lasts('hollow') - FIRE.hollow.warns, 1), filled: burns(lasts('filled') - FIRE.filled.warns, 0), petals: burns(FIRE.petals.ends - FIRE.petals.warns, 0.8),
     face: rush(0.8), wheel: rush(1), lane: rush(0),
-    ship(f) { audio.gateRush(due(f), 0.7, at(f, null)); audio.gateBattery(due(f) + 0.5, 0, at(f, null)); }, // (she comes on, whatever becomes of the Gate)
+    ship(f) { audio.gateRush(due(f), 0.7, at(f, SHE)); audio.gateBattery(due(f) + 0.5, 0, at(f, SHE)); },
     war: (f) => audio.gateBattery(FIRE.war.ends - FIRE.war.warns, 0, at(f, sheet(f))), slot: (f) => audio.gateBattery(FIRE.slot.ends - FIRE.slot.warns, 1, at(f, sheet(f))),
-    rope: (f, id) => audio.gateWrings(FIRE.rope.wrings, at(f, id)), cut: (f, id) => audio.gateSlash(at(f, id)), mill: (f, id) => audio.gateClaps(FIRE.mill.shuts, at(f, id)),
+    rope: (f, id) => audio.gateWrings(FIRE.rope.wrings, at(f, id)), cut: (f) => audio.gateSlash(at(f, sheet(f))), mill: (f) => audio.gateClaps(FIRE.mill.shuts, at(f, sheet(f))),
     geysers: (f, id) => audio.gateSpouts(FIRE.geysers.many, FIRE.geysers.every, at(f, id)),
     whole: (f, id) => audio.gateIsWhole(FIRE.whole.shut - FIRE.whole.warns, FIRE.whole.bursts - FIRE.whole.warns, at(f, id)),
   };
@@ -138,6 +139,7 @@ export function createGateEar(audio, heard) {
     listen(sim) {
       const boss = sim.boss?.role === 'greatgate' ? sim.boss : null;
       if (boss !== was) {
+        if (was) audio.cut(SHE);
         [was, whole, husk, torn] = [boss, null, null, []];
         next = { bed: 0, open: 0, husk: 0 };
       }
