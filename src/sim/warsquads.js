@@ -1,0 +1,264 @@
+// How a squad moves in a battle on the ground (the ground war design, §3c: knots, not rows; groundwar.js has the battle): the shape it keeps, the
+// way each of it finds over the torn ground (gen/battleways.js), and what it is about: it drives up, holds behind what cover there is while another goes on,
+// then rushes on and stops again, or gives ground. Some go round by a flank, the hurt back off, and one whose way is barred looks for another.
+import { STRIP } from '../gen/battlefield.js';
+import { through } from '../gen/battleways.js';
+import { leftOf } from './vehicles.js';
+
+/** Where a squad's tanks and its third stand: so far `back` from its foremost, so far to one `side`. */
+export const SHAPES = Object.freeze({
+  wedge: [[0, 0], [27, 31], [32, -29]],
+  pair: [[0, 0], [11, 36], [62, 14]],
+  line: [[0, -36], [7, 2], [-4, 39]],
+  steps: [[0, 0], [25, 29], [48, 57]],
+});
+const LOOSE = [0.9, 1.3], OFF = 6;                 // a shape is drawn so much wider or closer, and each of it stands this far off its place
+const TRAILS = Object.freeze({ flaktank: 35, rack: 65, siegegun: 105 }); // these stand so much further back than their shape has them
+const FLANK = Object.freeze({ odds: 0.3, from: 280, till: 130, wide: 70 }); // so many go round: out at the edge from so far before the front till so far past it, on the strip's wide side so much further out
+const BENDS = 190, SWAY = 62;                      // a way bends every so often, by so much at the most
+const FACES = [0.75, 35];                          // so many are sent to face a squad of theirs, so far aside of it at the most: the fight is in knots too
+const SPREAD = 45;                                 // squads keep this far from the strip's edge
+const ROOM = 36;                                   // nobody is set down nearer than this to another
+const UP_TO = 2, BEHIND = 150;                     // they come up at this many times their speed till they are this near to their own foremost
+const RUSH = Object.freeze({ speed: 2, takes: [3, 6.5], late: 1.1, joins: 0.35 }); // a push: at so many times its speed, for so long (s), each up to so much late; and how often the squad beside it goes too
+const YIELDS = Object.freeze({ odds: 0.4, near: 105, takes: [5, 9] }); // a squad that has them so near gives ground now and then instead, its guns on them, for so long (s)
+const HOLDS = [5, 13], STOPS = 2.2;                // s between two pushes, and in which each stops for it
+const FIGHTS = 190, SITS = [5, 12];                // …and one that comes to a scrape with any of theirs this near fights from it for so long (s)
+const COVER = 75;                                  // one that is to stop goes on to a scrape on its way this near
+const SEES = 230;                                  // a squad is in the fight with one of theirs this far ahead
+const STAND_OFF = Object.freeze({ vehicle: 75, stand: 95 }), ABREAST = 260; // it goes no nearer than this, along the strip, to any of theirs that is not further aside than that, or to a stand it shoots at
+const STATION = Object.freeze({ off: 13, slow: 0.45, quick: 1.35 }); // one so far ahead of its place in the squad slows down, one so far behind it hurries
+const BACKS = Object.freeze({ odds: 0.5, under: 0.5, by: 55, speed: 0.7, waits: 12 }); // one in two, hurt under so much of its hull, backs off so far, at this share of its speed, and holds there for so long (s)
+const BARRED = Object.freeze({ after: 2.5, by: 22, most: 3, room: 20, near: 40, keeps: 4, waits: [6, 12] }); // one that has waited so long (s) for another goes back so far, and round whoever stands there with as much room as it must leave them (groundwar.js BESIDE); twice and thrice (`most`) as far when it is barred again this near, and after that it waits a while where it is (s); and it knows so many points of the way it came
+const SKEW = 0.6, GLANCE = 1.1, GLANCES = [2, 6];  // how far one that stops swings its hull aside, and its idle turret looks round (radians), and how often (s)
+const CLOSE = 32;                                  // …but with nobody of its own this near
+const TRIES = 14;
+const FALLEN = 24;                                 // the last so many that fell here are driven round
+const LIES = 9;
+
+/** The squads of a battle's `armies` over `field` (battlefield.js): `rng` their own stream, `on(a, u)` how far along its way what stands at `u` is for army `a`. */
+export function createSquads({ field, armies, rng, on }) {
+  const { at, ways } = field, fallen = [], stands = [];
+  const uAt = (a, along) => (a.way > 0 ? along : on(a, along)); // (it is its own way back)
+  const place = (v) => { const { x, z } = v.ship.flight.position; v.war.v = at.v(x, z); v.war.u = on(v.war.squad.a, at.u(x, z)); };
+  const edge = (s) => s * (STRIP.half - SPREAD + (s === field.side ? FLANK.wide + SPREAD : 0));
+
+  /** Whether nobody stands near (along, v) of army `a`'s, and the ground is good. */
+  function free(a, along, v) {
+    if (!ways.open(uAt(a, along), v)) return false;
+    for (const { a: o, driven: { list } } of armies.map((o) => ({ a: o, driven: o.driven }))) for (const e of list) if (e.ship.alive && e.war && Math.hypot(uAt(o, e.war.u) - uAt(a, along), e.war.v - v) < ROOM) return false;
+    return true;
+  }
+  /** Where across a squad of `a` is to fight: before one of theirs that nobody of its own is at, or, of a few places, the one furthest from its army's other squads. */
+  function apart(a) {
+    const foes = a.foe.squads.filter((f) => a.squads.every((s) => Math.abs(s.across - f.across) > FACES[1] + 30));
+    if (foes.length && rng.chance(FACES[0])) return rng.pick(foes).across + rng.range(-FACES[1], FACES[1]);
+    let best = 0, most = -1;
+    for (let i = 0; i < 6; i++) {
+      const v = rng.range(-STRIP.half + SPREAD, STRIP.half - SPREAD);
+      let near = Infinity;
+      for (const s of a.squads) near = Math.min(near, Math.abs(s.across - v));
+      if (near > most) [best, most] = [v, near];
+    }
+    return best;
+  }
+  /** Where a squad that starts at (along, v0) and is to fight about `across` wishes to be at each u; one in some goes round by a flank. */
+  function wishOf(a, along, v0, across) {
+    const flank = rng.chance(FLANK.odds) ? edge(rng.chance(0.65) ? field.side : -field.side) : null, knots = [[along, v0]];
+    for (let u = along + BENDS * rng.range(0.5, 1); u < STRIP.to + BENDS; u += BENDS * rng.range(0.7, 1.2)) {
+      const d = u - a.fore, out = flank !== null && d > -FLANK.from && d < FLANK.till;
+      knots.push([u, out ? flank + rng.range(-12, 12) : Math.max(-STRIP.half + 25, Math.min(STRIP.half - 25, across + rng.range(-SWAY, SWAY)))]);
+    }
+    const go = through(knots);
+    return { flank, wish: (u) => go(on(a, u)) };
+  }
+
+  /** The way of `war`'s vehicle from (along, v) on, as a lane of vehicles.js, or null, with the points it `came` by before that; and the scrapes on it. */
+  function wayOn(a, war, along, v, others, came = []) {
+    const { squad, side } = war, points = ways.path(a.way, uAt(a, along), v, (u) => squad.wish(u) + side, others);
+    if (!points) return null;
+    war.scrapes = field.scrapes.filter((s) => points.some((p) => Math.hypot(p.x - s.x, p.z - s.z) < 14)).map((s) => ({ x: s.x, z: s.z, along: on(a, s.u) })).sort((p, q) => p.along - q.along);
+    points.unshift(...came); // (behind it: what scrapes lie there it has left)
+    const left = leftOf(points), n = points.length - 1, last = points[n].u;
+    return { way: a.ways[0], points, breach: n, hold: n, left, rank: points.map((p) => Math.abs(p.u - last)) };
+  }
+
+  /**
+   * The next squad of `a`, its foremost `lead` along its way, set down there: null if there is no room. `kinds`: its three (squadOf).
+   */
+  function muster(a, lead, kinds) {
+    for (let tries = 0; tries < TRIES; tries++) {
+      const across = apart(a), v0 = Math.max(-STRIP.half + SPREAD, Math.min(STRIP.half - SPREAD, across * 0.8 + rng.range(-70, 70))), shape = SHAPES[rng.pick(Object.keys(SHAPES))], turned = rng.chance(0.5) ? 1 : -1, loose = rng.range(...LOOSE);
+      const spots = kinds.map((kind, i) => ({ back: shape[i][0] * loose + (TRAILS[kind] ?? 0) + rng.range(-OFF, OFF), side: turned * shape[i][1] * loose + rng.range(-OFF, OFF) }));
+      const starts = spots.map(({ back, side }) => [Math.max(STRIP.from, lead - back), v0 + side]);
+      if (!starts.every(([u, v], i) => free(a, u, v) && starts.every(([p, q], k) => k >= i || Math.hypot(p - u, q - v) > ROOM - 6))) continue;
+      const squad = { a, all: null, across, order: 'drive', left: 0, lead, exchange: null, rests: rng.range(0, 3), ...wishOf(a, lead, v0, across) };
+      const wars = spots.map((spot, i) => ({ squad, ...spot, u: starts[i][0], v: starts[i][1], backs: 0, asked: false, hurt: false, bars: 0, barU: 0, barV: 0, holds: 0, dug: false, next: 0, scrapes: [], late: 0, still: false, looks: 0 }));
+      a.paths = wars.map((war, i) => wayOn(a, war, ...starts[i], fallen));
+      if (a.paths.includes(null)) continue;
+      squad.all = a.driven.place(0, () => 0);
+      squad.all.forEach((v, i) => { v.war = v.ship.ai.war = wars[i]; });
+      a.squads.push(squad);
+      return squad;
+    }
+    return null;
+  }
+
+  /** One whose way is barred finds another from where it stands, round whoever is near it; if there is none it goes back a little more. */
+  function wayRound(a, v) {
+    stands.length = 0;
+    stands.push(...fallen);
+    for (const o of armies) for (const e of o.driven.list) if (e !== v && e.ship.alive && Math.hypot(e.war.v - v.war.v, uAt(o, e.war.u) - uAt(a, v.war.u)) < 140) stands.push({ u: uAt(o, e.war.u), v: e.war.v, r: BARRED.room });
+    const came = v.lane.points.slice(Math.max(0, v.next - BARRED.keeps), v.next), lane = wayOn(a, v.war, v.war.u, v.war.v, stands, came);
+    if (!lane) { v.war.backs = BARRED.by; return; }
+    v.lane = lane;
+    v.next = came.length + 1;
+    v.war.next = 0;
+  }
+
+  /** How far ahead of `v` the nearest of the other army is, of those not far aside: Infinity with none. */
+  function foeAhead(a, { war }) {
+    const { list } = a.foe.driven;
+    let least = Infinity;
+    for (let i = 0; i < list.length; i++) {
+      const { ship, war: w } = list[i];
+      if (ship.alive && Math.abs(w.v - war.v) < ABREAST) { const d = on(a, uAt(a.foe, w.u)) - war.u; if (d > -STAND_OFF.vehicle) least = Math.min(least, d); }
+    }
+    return least;
+  }
+
+  // ---------- what a squad is about ----------
+
+  function begin(squad, order, left) {
+    squad.order = order;
+    squad.left = left;
+    for (const v of squad.all) v.war.late = rng.range(0, order === 'rush' ? RUSH.late : STOPS);
+  }
+  function command(a, squad, dt) {
+    const { all } = squad;
+    let lead = 0, across = 0, n = 0, tanks = 0, fights = false, near = Infinity;
+    for (let i = 0; i < all.length; i++) {
+      const v = all[i];
+      if (!v.ship.alive) continue;
+      n++;
+      across += v.war.v;
+      if (TRAILS[v.kind]) continue;
+      tanks++;
+      lead += v.war.u + v.war.back;
+      near = Math.min(near, foeAhead(a, v));
+      if (v.aim?.e.alive || near < SEES) fights = true;
+    }
+    if (n === 0) return false;
+    squad.across = across / n;
+    squad.lead = tanks ? lead / tanks : Infinity;
+    squad.left -= dt;
+    if (squad.order === 'drive') { if (fights) begin(squad, 'hold', rng.range(...HOLDS)); }
+    else if (squad.left > 0) return true;
+    else if (squad.order === 'rush' || squad.order === 'yield') begin(squad, 'hold', rng.range(...HOLDS));
+    else if (!fights) begin(squad, 'drive', 0);
+    else if (near < YIELDS.near && rng.chance(YIELDS.odds)) begin(squad, 'yield', rng.range(...YIELDS.takes));
+    else if (a.squads.some((s) => s.order === 'rush')) squad.left = rng.range(1, 3); // (one push at a time: the others hold)
+    else {
+      const takes = rng.range(...RUSH.takes);
+      begin(squad, 'rush', takes);
+      if (rng.chance(RUSH.joins)) {
+        let beside = null;
+        for (const s of a.squads) if (s !== squad && s.order === 'hold' && Math.abs(s.across - squad.across) < 170 && (!beside || Math.abs(s.across - squad.across) < Math.abs(beside.across - squad.across))) beside = s;
+        if (beside) begin(beside, 'rush', takes);
+      }
+    }
+    return true;
+  }
+
+  /** Whether one of its squad backs off from a barred way, close by: then whoever trails goes back too, or they could not. */
+  function comeBack(v) {
+    const { all } = v.war.squad;
+    for (let i = 0; i < all.length; i++) if (all[i] !== v && all[i].ship.alive && all[i].war.backs > 0 && Math.hypot(all[i].war.u - v.war.u, all[i].war.v - v.war.v) < CLOSE + BARRED.by) return true;
+    return false;
+  }
+
+  /** `v` stands: its hull swings aside, as nobody stops dead straight, where there is room to. */
+  function halts(v) {
+    const { war } = v;
+    if (war.still) return 0;
+    war.still = true;
+    v.skew = rng.range(-SKEW, SKEW);
+    const { list } = war.squad.a.driven;
+    for (let i = 0; i < list.length; i++) if (list[i] !== v && list[i].ship.alive && Math.hypot(list[i].war.u - war.u, list[i].war.v - war.v) < CLOSE) v.skew = 0;
+    return 0;
+  }
+  /** How many times its speed `v` of army `a` drives at now (see createVehicles' `pace`). */
+  function pace(a, v, dt) {
+    const { war, ship } = v, { squad } = war, p = ship.flight.position;
+    if (!war.asked && ship.dmg.hull < ship.dmg.hullMax * BACKS.under) { war.asked = true; if (rng.chance(BACKS.odds)) { war.backs = BACKS.by; war.hurt = true; } }
+    if (war.backs > 0) {
+      war.backs -= BACKS.speed * v.st.speed * dt;
+      war.dug = war.still = false;
+      if (war.backs > 0) return -BACKS.speed;
+      if (war.hurt) { war.hurt = false; war.holds = BACKS.waits; } else wayRound(a, v);
+    }
+    if (war.holds > 0) { war.holds -= dt; return halts(v); }
+    if (v.barred > BARRED.after) {
+      war.bars = Math.hypot(war.u - war.barU, war.v - war.barV) < BARRED.near ? war.bars + 1 : 1;
+      war.barU = war.u;
+      war.barV = war.v;
+      v.barred = 0;
+      if (war.bars > BARRED.most) { war.bars = 0; war.holds = rng.range(...BARRED.waits); return halts(v); } // (it is in reserve till they go on)
+      war.backs = BARRED.by * war.bars;
+      return -BACKS.speed;
+    }
+    if (squad.order === 'yield' && (war.late -= dt) <= 0) { war.dug = war.still = false; return -BACKS.speed; }
+    // The next scrape on its way: cover, if it is to stop.
+    let s = war.scrapes[war.next];
+    while (s && s.along < war.u - 0.5) {
+      s = war.scrapes[++war.next];
+      if (foeAhead(a, v) < FIGHTS && squad.order !== 'yield') { war.holds = rng.range(...SITS); return halts(v); }
+    }
+    const before = war.scrapes[war.next - 1];
+    war.dug = Boolean((s && Math.hypot(s.x - p.x, s.z - p.z) < 14) || (before && Math.hypot(before.x - p.x, before.z - p.z) < 14));
+    if (war.u >= a.limit || foeAhead(a, v) < STAND_OFF.vehicle) return halts(v);
+    const trails = TRAILS[v.kind];
+    if (!trails && v.aim?.e.alive && v.aim.kind === 'stand') { const q = v.aim.e.flight.position; if (on(a, at.u(q.x, q.z)) - war.u < STAND_OFF.stand) return halts(v); }
+    war.late -= dt;
+    let times = a.fore - war.u > BEHIND ? UP_TO : 1;
+    if (trails && comeBack(v)) return -BACKS.speed;
+    if (trails && squad.lead === Infinity) return war.u < a.fore - trails ? moves(v, times) : halts(v); // (its tanks are gone: behind anyone's)
+    const off = war.u + war.back - squad.lead;
+    if (trails) return off > STATION.off || war.u > a.fore - trails * 0.5 ? halts(v) : moves(v, off < -STATION.off ? times * STATION.quick : times);
+    if (squad.order === 'hold') {
+      if (war.late <= 0 && !(s && s.along - war.u < COVER && s.along - war.u > 1)) return halts(v);
+    } else if (squad.order === 'rush') {
+      if (war.late > 0) return halts(v);
+      times = Math.max(times, RUSH.speed);
+    }
+    return moves(v, off > STATION.off ? times * STATION.slow : off < -STATION.off ? times * STATION.quick : times);
+  }
+  const moves = (v, times) => { v.war.still = false; return times; };
+
+  return {
+    muster, pace,
+    /** Whether `e` lies across the line from `v`, not along it. */
+    bears(a, v, e) {
+      const q = e.flight.position, { war } = v;
+      return on(a, at.u(q.x, q.z)) - war.u > Math.abs(at.v(q.x, q.z) - war.v) * 0.6;
+    },
+    /** Where each stands, and what each squad is about, before they are driven. */
+    step(dt) {
+      for (const a of armies) for (const v of a.driven.list) {
+        if (!v.ship.alive) continue;
+        place(v);
+        if ((v.war.looks -= dt) <= 0) { v.war.looks = rng.range(...GLANCES); v.glance = rng.range(-GLANCE, GLANCE); }
+      }
+      for (const a of armies) for (let i = a.squads.length - 1; i >= 0; i--) {
+        const squad = a.squads[i];
+        for (let k = squad.all.length - 1; k >= 0; k--) if (!squad.all[k].ship.alive) {
+          const { war } = squad.all[k];
+          fallen.push({ u: uAt(a, war.u), v: war.v, r: LIES });
+          if (fallen.length > FALLEN) fallen.shift();
+          squad.all.splice(k, 1);
+        }
+        if (!command(a, squad, dt)) a.squads.splice(i, 1);
+      }
+    },
+  };
+}

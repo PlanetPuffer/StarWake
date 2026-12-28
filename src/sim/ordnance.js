@@ -101,6 +101,7 @@ export function createOrdnance(max = 160) {
       if (spec.via) s.via.copy(spec.via);
       s.ribbon = spec.ribbon ?? false;
       s.salvo = spec.salvo ?? false;
+      s.great = spec.great ?? false;
       s.grown = spec.grown ?? false;
       s.torpedo = spec.torpedo ?? false;
       s.ball = spec.ball ?? false;

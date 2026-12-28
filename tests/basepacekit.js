@@ -3,7 +3,7 @@
 // tests/tools/basepace.mjs. Not a test file itself.
 import { createRng, hashSeed } from '../src/core/rng.js';
 import { attackCard, attackPay, breaks, drawBroken, drops, forceAt, guardOf, settleAlone } from '../src/sim/baseattack.js';
-import { breakAt, brokenIn, fixAll, keysOf, newBase, thingAt } from '../src/sim/base.js';
+import { breakAt, brokenIn, fixAll, keysOf, newBase, thingAt, tryAct } from '../src/sim/base.js';
 import { BASE_SHIP } from '../src/sim/progress.js';
 import { advanceRun, atWarp, createRun, routeCards } from '../src/sim/run.js';
 import { runCredits } from './economykit.js';
@@ -78,13 +78,19 @@ export function withYard(base, level) {
 }
 /** What a won fight at sector `s` breaks, on average, for an average pilot with the usual base (tests/tools/basefight.mjs). */
 const FOUGHT = (s) => Math.max(1.2, 1.2 + 0.09 * (s - 5));
+/** How often such a fight breaks the trade port's top level, by that level, at sectors 5, 8 and 12 (basefight.mjs --plus port:1 and so on, 96 fights a cell); those between, and at II and IV, in the middle. */
+const PORT_HIT = Object.freeze({ 1: [0.12, 0.45, 0.4], 3: [0.06, 0.29, 0.2], 5: [0.01, 0.13, 0.05] });
+export function portHit(level, s) {
+  const row = PORT_HIT[level] ?? PORT_HIT[level - 1].map((p, i) => (p + PORT_HIT[level + 1][i]) / 2), i = s < 8 ? 0 : 1, f = Math.min(1, Math.max(0, i ? (s - 8) / 4 : (s - 5) / 3));
+  return row[i] + (row[i + 1] - row[i]) * f;
+}
 /**
  * What an attack is worth to a pilot of `side`, every one skipped or, `go`, every one won, over `runs` runs ending in sector `from` to `to`: nothing is
  * paid for till the next is offered, so that the yard mends what it can first, then all the rest. Each skipped one is that of the same card.
- * Gives `{ attacks, broken, yard (things it mended), fixing, pay }`.
+ * Gives `{ attacks, broken, yard (things it mended), fixing, pay }`, and with a trade port `port`, how often it was broken, `portFixing`, what of `fixing` was for it, and `portPay`, what it paid.
  */
 export function worthOf({ side, base, length: [from, to], runs, go = false, seed = 1 }) {
-  const rng = createRng(hashSeed(seed, 'base worth', String(side))), draws = rng.fork('broken'), out = { attacks: 0, broken: 0, yard: 0, fixing: 0, pay: 0 };
+  const rng = createRng(hashSeed(seed, 'base worth', String(side))), draws = rng.fork('broken'), out = { attacks: 0, broken: 0, yard: 0, fixing: 0, pay: 0, port: 0, portFixing: 0, portPay: 0 }, hits = rng.fork('port');
   let now = base;
   for (let i = 0; i < runs; i++) {
     let run = createRun(rng.int(0, 2 ** 31), [], 'wayfarer', side, {}, 0, [], [], '', null, null, [], undefined, null, now);
@@ -92,18 +98,21 @@ export function worthOf({ side, base, length: [from, to], runs, go = false, seed
     for (let k = 1; k <= n; k++) {
       const sim = over(run.battle ? (rng.chance(0.5) ? 'won' : 'lost') : null), had = brokenIn(run.base), r = atWarp(run, sim);
       out.yard += had - brokenIn(r.base);
-      if (k === n) { now = { ...r.base, quiet: Math.max(0, r.base.quiet - 1) }; break; }
+      if (k === n) { now = { ...r.base, quiet: Math.max(0, r.base.quiet - 1) }; out.portPay += r.portPay ?? 0; break; }
+      if (r.attack && r.base.port?.broken) out.portFixing += tryAct(r.base, { do: 'fix', at: 'port' }).cost;
       const paid = r.attack ? fixAll(r.base) : { base: r.base, cost: 0 };
       out.fixing += paid.cost;
       run = advanceRun({ ...r, base: paid.base }, sim, rng.pick(routeCards(r)));
       if (!r.attack) continue;
       out.attacks++;
       if (go) {
-        const keys = drawBroken(paid.base, FOUGHT(run.sector), draws);
+        const keys = drawBroken({ ...paid.base, port: null }, FOUGHT(run.sector), draws);
+        if (paid.base.port && hits.chance(portHit(paid.base.port.level, run.sector))) keys.push('port');
         run = { ...run, base: { ...keys.reduce(breakAt, paid.base), quiet: run.base.quiet, last: run.base.last } };
         out.pay += attackPay(run.sector, r.attack.fight.size);
       }
       out.broken += brokenIn(run.base);
+      if (run.base.port?.broken) out.port++;
     }
   }
   return out;

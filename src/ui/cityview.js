@@ -1,4 +1,4 @@
-// The hangar's "View city": the dock away, your base filling the screen, one Back button. Drag, the wheel, the arrows and
+// The hangar's "View city": the dock away, your base filling the screen, one Back button, and the names of the places to look at once there are two. Drag, the wheel, the arrows and
 // + and - look round it (render/base/orbit.js). It keeps its own animation frames, at the dock's cap, and asks for none
 // once nothing moves, as the title draws nothing.
 import { createPacer } from '../platform/loop.js';
@@ -11,10 +11,10 @@ const WHEEL = 0.0012, WHEEL_LINE = 16; // the distance's log a pixel of wheel; p
 const LONGEST = 0.1; // seconds one frame may move by
 
 /**
- * The view in `root` (hidden until opened). `calm()`: less motion is wanted; `rate()`: frames a second; `draw(view, dt)`
+ * The view in `root` (hidden until opened). `places()`: where one may look, the city first, `{ name, of }` each (`of` as orbit.js CITY); `calm()`: less motion is wanted; `rate()`: frames a second; `draw(view, dt)`
  * draws the base from `view`; `whole()`: all the land in sight is there; `onClose()` after Back, Esc or V.
  */
-export function createCityView(root, { calm, rate, draw, whole, onClose }) {
+export function createCityView(root, { places, calm, rate, draw, whole, onClose }) {
   const back = document.createElement('button');
   back.setAttribute('type', 'button');
   back.className = 'cityview-back';
@@ -27,7 +27,9 @@ export function createCityView(root, { calm, rate, draw, whole, onClose }) {
   root.setAttribute('aria-modal', 'true');
   root.setAttribute('aria-label', 'Cairn, your city');
   root.setAttribute('aria-describedby', said.id);
-  root.append(back, said);
+  const names = document.createElement('div');
+  names.className = 'cityview-names';
+  root.append(back, names, said);
 
   const pacer = createPacer();
   const held = new Set();
@@ -69,9 +71,26 @@ export function createCityView(root, { calm, rate, draw, whole, onClose }) {
     onClose();
   }
 
+  /** A button for each place there is to look at, the first of them pressed; none with the city alone. */
+  function name() {
+    const all = places(), buttons = all.map(({ name: text, of }, i) => {
+      const b = document.createElement('button');
+      b.setAttribute('type', 'button');
+      b.setAttribute('aria-pressed', String(i === 0));
+      b.textContent = text;
+      b.addEventListener('click', () => {
+        if (!orbit) return;
+        for (const o of buttons) o.setAttribute('aria-pressed', String(o === b));
+        orbit = createOrbit(orbit.view, { calm: calm(), there: true, of });
+        wake();
+      });
+      return b;
+    });
+    names.replaceChildren(...(all.length > 1 ? buttons : []));
+  }
   back.addEventListener('click', close);
   root.addEventListener('pointerdown', (e) => {
-    if (!orbit || e.target === back || e.button > 0) return;
+    if (!orbit || e.target === back || names.contains(e.target) || e.button > 0) return;
     e.preventDefault();
     root.setPointerCapture?.(e.pointerId);
     grip = [e.clientX, e.clientY];
@@ -97,6 +116,7 @@ export function createCityView(root, { calm, rate, draw, whole, onClose }) {
     /** Over the base, from the view `from`. */
     open(from) {
       orbit = createOrbit(from, { calm: calm() });
+      name();
       watched = true;
       root.hidden = false;
       back.focus();

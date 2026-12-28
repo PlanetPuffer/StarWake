@@ -146,7 +146,7 @@ export const LOTS = Object.freeze([[-48, 0.73], [-22, 0.71], [4, 0.7], [30, 0.72
 export const LOT_HALF = Object.freeze([27, 22]);
 export const FILL_HALF = Object.freeze({ houses: [16, 13], greenhouse: [12, 15], market: [17, 12], garden: [16, 16] });
 /** What stands on the brink south of the town, by its angle round it: the cargo lift and the waterfall. */
-export const CLIFF = Object.freeze({ lift: 103 * DEG, falls: 114 * DEG });
+export const CLIFF = Object.freeze({ port: 77 * DEG, lift: 103 * DEG, falls: 114 * DEG });
 /**
  * The carts' two ways inside the wall, closed lines of [x, z] that share the stretch south of the town: round the town's foot, and round the
  * yard between the wall and what may stand there. No cart on them touches anything that stands, whatever is bought (`baselife.test.js`).
@@ -175,8 +175,8 @@ export const PLATES = Object.freeze({
 /** Half a plate: a hauler's, and a shuttle's by the houses and the crew. */
 const PLATE_HALF = Object.freeze({ large: 12.5, small: 8 });
 export const plateSize = (id) => (/^(fill|hands)/.test(id) ? PLATE_HALF.small : PLATE_HALF.large);
-/** Every level bought of what is owned in `state` (`{ lots, walls, spots, store }`, the store none unless given), the two guns given aside: what the town grows by. */
-export const grownBy = ({ lots, walls, spots, store = [] }) => [lots, walls, spots, store].reduce((n, things) => n + Object.values(things).reduce((m, t) => m + (t.free ? 0 : t.level), 0), 0);
+/** Every level bought of what is owned in `state` (`{ lots, walls, spots, store, port }`, the last two none unless given), the two guns given aside: what the town grows by. */
+export const grownBy = ({ lots, walls, spots, store = [], port = null }) => [lots, walls, spots, store, port ? [port] : []].reduce((n, things) => n + Object.values(things).reduce((m, t) => m + (t.free ? 0 : t.level), 0), 0);
 /** The middle of the gate in side `i`. */
 export const gateAt = (i) => { const [a, b] = sideOf(i); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; };
 /** How far out the town's lowest terrace reaches: a vehicle that comes this near is at the tower's foot. */

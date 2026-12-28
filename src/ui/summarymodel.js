@@ -186,7 +186,7 @@ function wordOf(s) {
 /** What left the face of the screen: sections of label and value, a section with nothing in it a note instead. */
 function detailsOf(s, news) {
   const sources = [
-    ['Score', s.fromScore], ['Sectors cleared', s.fromSectors], ['Chips', s.fromChips], ['Twists and bounties', s.fromTwists],
+    ['Score', s.fromScore], ['Sectors cleared', s.fromSectors], ['Trade port', s.fromPort], ['Chips', s.fromChips], ['Twists and bounties', s.fromTwists],
     ['Rescues', s.fromRescues], ['The war', s.fromWar], ['Warp shop', -s.spent], [BASE_NAME, -s.baseSpent],
   ].filter(([, n]) => n !== 0).map(([label, n]) => [label, signedText(n)]);
   const sections = [

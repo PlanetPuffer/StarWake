@@ -176,6 +176,12 @@ export function gather(expected, results) {
   return { counts, failures, twice };
 }
 
+/** The results of a whole run of `files`, gathered away from it: what should have run is what its shards were split by, `grown` as they say it. */
+export function gatherSuite(files, times, results) {
+  const grown = results.find((r) => r.grown)?.grown;
+  return gather([...pieces(files, times, grown), ...sampled(files, times, grown)], results);
+}
+
 /** `name` if it is a tool of `available` (the names in tests/tools) that can run remotely; throws saying why not. */
 export function checkTool(name, available) {
   const tools = available.filter((f) => f.endsWith('.mjs')).map((f) => f.slice(0, -4)).filter((t) => !LOCAL_TOOLS.includes(t));

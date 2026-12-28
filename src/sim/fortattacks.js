@@ -1,12 +1,13 @@
 // What the sky fortress does to whoever fights it (docs/superpowers/specs/2026-12-24-planet-fights-design.md, "The sky fortress"):
 // each attack rests, shows itself, then falls (miniturns.js). Its guns are for whoever is near, its flak for anybody it can see, its
-// rockets for whoever is above it, its missiles for whoever is over its back, its beam for whoever is under it; and it launches its fighters, two at a
-// time. Each fan lost shortens the rests, never the showing. Whom each is for is the bosses' own rule (bossquarry.js).
+// rockets for whoever is above it, its missiles for whoever is over its back, its beam for whoever is under it; what it launches is fortlaunch.js's.
+// Each fan lost shortens the rests, never the showing. Whom each is for is the bosses' own rule (bossquarry.js).
 import { Vector3 } from 'three';
 import { FORT } from '../gen/fortplan.js';
 import { shortOf } from '../gen/diverplan.js';
 import { curveAhead, readTurn } from './ai.js';
 import { pickGunMark } from './bossquarry.js';
+import { createDeck } from './fortlaunch.js';
 import { hypot2 } from './hypot.js';
 import { createTurns } from './miniturns.js';
 
@@ -22,13 +23,11 @@ export const QUICKER = 0.3;
  */
 export const ATTACKS = {
   guns: { to: 520, rest: 3, warn: 0.5, shots: 6, every: 0.12, speed: 260, spread: 1, damage: 6 },
-  flak: { to: 1500, rest: 3.4, warn: 1, every: 0.12, shots: 4, flies: 0.9, per: 1500, least: 0.35, apart: 16, blast: 26, size: 1.7, damage: 12 },
+  flak: { to: 1500, rest: 3.4, warn: 1, every: 0.12, shots: 4, flies: 0.9, per: 1500, least: 0.35, apart: 16, blast: 26, size: 1.7, damage: 9 },
   rockets: { to: 700, rest: 6, warn: 1.1, every: 0.07, high: 0.2, speed: 210, spread: 1.6, size: 1.6, damage: 14, kind: 'rocket' },
   missiles: { to: 1500, rest: 6, warn: 1.2, damage: 10, within: 4.5, beyond: 450, more: 1, tight: 80 },
   beam: { to: 620, rest: 3.4, warn: 1.6, stands: 0.4, lasts: 1.2, wide: 360, half: 8, creeps: 0.16, damage: 34 },
 };
-/** Its fighters: `every` so long, `pair` of them, `opens` seconds after its jaws begin to, `apart` from each other; never more than `up` in the air. By turns these `roles`. */
-export const LAUNCH = Object.freeze({ first: 3, every: 12, pair: 2, opens: 1.5, apart: 0.7, holds: 1.2, up: 4, roles: Object.freeze(['dart', 'strafer']) });
 /** Hurt badly (a fan lost, or so much more of its core), it answers with all it has: nothing of these rests, and for `lasts` its missiles are for whoever it can see. */
 export const ANSWER = Object.freeze({ of: Object.freeze(['flak', 'rockets', 'missiles']), lasts: 3, core: 1 / 4 });
 const READY = 0.6;     // woken, each has this much of its rest behind it
@@ -39,20 +38,22 @@ const DIPS = 0.08;     // its guns are fired at one this much lower than they di
 const _from = new Vector3(), _way = new Vector3(), _to = new Vector3(), _in = new Vector3(), _aim = new Vector3(), _mark = new Vector3();
 const NOBODY = Object.freeze({ velocity: new Vector3() });
 
-/** The attacks of fortress `w` (fortfight.js). `io` is the world's, as walkerattacks.js createAttacks', and `launch(role, at, way)`. */
+/** The attacks of fortress `w` (fortfight.js). `io` is the world's, as walkerattacks.js createAttacks', and what its deck needs (fortlaunch.js createDeck). */
 export function createAttacks(w, io) {
   const { sim } = io, { core, body } = w, mid = body.flight.position;
   const MAY = {}, turns = createTurns(core, sim, ATTACKS, MAY, io.tell), { rests, lit, begins, meant, done } = turns;
   const read = { turn: new Vector3(), seen: null }, eye = { ai: {}, flight: { position: mid } };
   const burst = { guns: [], left: 0, next: 0, who: null }, shells = { left: 0, next: 0, flies: 0, mark: new Vector3() }, rack = { left: 0, next: 0, who: null, at: new Vector3() };
-  const deck = { wait: LAUNCH.first, open: 0, left: 0, turn: 0, ships: [] };
+  const deck = createDeck(w, io);
   const tubes = FORT.racks.flatMap((r) => r.tubes), beam = { from: new Vector3(), to: new Vector3(), way: new Vector3(), burns: 0, met: [], stands: false };
   let angry = -Infinity, answers = 0; // …until when it answers, and how often it has
   const attacks = {
     lit, rests, read, table: ATTACKS,
     beam: null,        // its line, or the beam itself: { from, to, burns (seconds of it left, 0 before it burns), stands }
     ships: deck.ships, // its fighters in the air
-    begin() { turns.begin(READY); deck.wait = LAUNCH.first; }, step, end,
+    begin() { turns.begin(READY); deck.begin(); }, step, end,
+    /** `dt` of a launch under way, whatever it is at; `burns`, it is gone, and what is still on its deck with it. */
+    launches: (dt) => deck.runs(dt, w.mode === 'fight'), burns: deck.burns,
     /** It has been hurt badly, and answers. */
     answer() {
       for (const k of ANSWER.of) rests[k] = 0;
@@ -250,34 +251,6 @@ export function createAttacks(w, io) {
     io.tell('beamed', beam.from, null);
   }
 
-  /** Its fighters: its jaws open, two leave, they shut; none once it lists, or once its eight are gone. */
-  function launches(dt) {
-    for (let i = deck.ships.length - 1; i >= 0; i--) if (!deck.ships[i].alive) deck.ships.splice(i, 1);
-    if (w.bare) return void (w.launching = false);
-    deck.wait -= dt;
-    if (!w.launching) {
-      if (deck.wait > 0 || w.fighters <= 0 || deck.ships.length > LAUNCH.up - LAUNCH.pair) return;
-      Object.assign(deck, { wait: LAUNCH.every, open: 0, left: Math.min(LAUNCH.pair, w.fighters) });
-      w.launching = true;
-      return io.tell('jaws', w.out(FORT.jaws.at, _from), null, { warn: LAUNCH.opens });
-    }
-    deck.open += dt;
-    if (deck.left > 0 && deck.open >= LAUNCH.opens) {
-      _way.fromArray(FORT.jaws.way).normalize().applyQuaternion(body.flight.quaternion);
-      const ship = io.launch(LAUNCH.roles[deck.turn % LAUNCH.roles.length], w.out(FORT.jaws.at, _from), _way);
-      if (ship) {
-        deck.ships.push(ship);
-        deck.turn++;
-        w.fighters--;
-        io.tell('launched', _from, null, { ship: ship.id, left: w.fighters });
-      }
-      deck.left--;
-      deck.open -= LAUNCH.apart;
-    }
-    if (deck.left > 0 || deck.open < LAUNCH.opens - LAUNCH.apart + LAUNCH.holds) return;
-    w.launching = false;
-  }
-
   /** `dt` of its fight. */
   function step(dt) {
     turns.pace = 1 + QUICKER * w.gone;
@@ -288,7 +261,7 @@ export function createAttacks(w, io) {
     rockets(dt);
     missiles(dt);
     beams(dt);
-    launches(dt);
+    deck.step(dt);
     shows();
   }
   /** What of it is lit, for the picture. */
@@ -300,7 +273,7 @@ export function createAttacks(w, io) {
     burst.left = shells.left = rack.left = beam.burns = 0;
     burst.guns.length = 0;
     burst.who = rack.who = beam.who = attacks.beam = null;
-    w.launching = w.hatches = w.rockets.open = false;
+    w.hatches = w.rockets.open = false;
     shows();
   }
   return attacks;

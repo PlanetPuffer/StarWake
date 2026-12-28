@@ -11,6 +11,7 @@ export const FORMATIONS = Object.freeze({
   desert: ['hoodoo group', 'leaning slabs'],
   lava: ['basalt cluster', 'cinder cones'],
   ocean: ['sea-stack line', 'coastal rocks'],
+  forest: ['slab stack'], // rock through the trees, here and there
   alien: ['stalk grove', 'polyp bed'], // towering growths in place of rock spires
 });
 

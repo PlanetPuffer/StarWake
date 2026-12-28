@@ -9,6 +9,8 @@ const BEFORE = 50; // s they have been at it
 let fight, field, front, post, prey;
 /** Over (u, w) of the strip, `up` over the ground. */
 const over = (u, w, up = 0) => { const x = field.at.x(u, w), z = field.at.z(u, w); return v(x, sim.terrain.surfaceAt(x, z) + up, z); };
+/** Across, where they are at it: the exchange nearest to `v`, or `v`. */
+const hot = (w = 0) => [...fight.exchanges].sort((a, b) => Math.abs(a.across - w) - Math.abs(b.across - w))[0]?.across ?? w;
 const middle = () => (fight.armies[0].fore + 1200 - fight.armies[1].fore) / 2;
 /** On till `done()` or for `most` seconds, every frame drawn, you high over your own end of it. */
 function on(most, done = () => false) {
@@ -40,35 +42,35 @@ function strafe() {
 }
 /** The post's guns and whoever of theirs is at it go at the next hit: a post is taken once it is quiet there, and a film cannot wait for that. */
 function gives() {
-  const near = theirs().filter((e) => Math.abs(field.at.u(e.flight.position.x, e.flight.position.z) - post.u) < 150);
+  const near = theirs().filter((e) => Math.abs(field.at.u(e.flight.position.x, e.flight.position.z) - post.u) < 190);
   for (const e of [post.gun, post.bunker, ...near]) if (e?.alive) e.dmg.hull = Math.min(e.dmg.hull, 1);
 }
-let path = null;
+let path = null, aside = 0;
 const worn = new Set();
 const flown = (seconds) => (u) => ride(path, u * seconds);
 
 export const SCENES = {
   haze: {
-    words: 'Two armies, and a front between them', seconds: 9, seat: true, hud: false,
-    set: () => { war(); path = along([front - 700, -90, 215], [front - 190, 10, 150], 9); ride(path, 0); settle(); }, fly: flown(9),
+    words: 'Two armies, and a front between them', seconds: 10, seat: true, hud: false,
+    set: () => { war(); path = along([front - 640, hot() - 90, 215], [front - 170, hot() - 10, 150], 10); ride(path, 0); settle(); }, fly: flown(10),
   },
   down: {
-    words: 'Down along it. Blue is yours, orange theirs', seconds: 10, seat: true, hud: false,
-    set: () => { war(); path = along([front - 400, -200, 150], [front - 20, 30, 58], 10); ride(path, 0); settle(); }, fly: flown(10),
+    words: 'Down to it. Blue is yours, orange theirs', seconds: 10, seat: true, hud: false,
+    set: () => { war(); path = along([front - 380, hot() - 100, 140], [front - 60, hot(), 55], 10); ride(path, 0); settle(); }, fly: flown(10),
   },
   among: {
     words: 'Among the tanks', seconds: 6.5, fov: 55, rigid: true,
-    set: () => { war(); path = along([front - 420, 40, 150], [front - 330, 30, 170], 6.5); ride(path, 0); eye.copy(over(front - 130, 40, 13)); },
-    fly: flown(6.5), eye: (u) => over(front - 135 + 55 * u, 42 - 14 * u, 13 + 5 * u), at: () => over(front + 80, -10, 12),
+    set: () => { war(); aside = hot(); path = along([front - 420, 40, 150], [front - 330, 30, 170], 6.5); ride(path, 0); eye.copy(over(front - 100, aside + 30, 13)); },
+    fly: flown(6.5), eye: (u) => over(front - 105 + 40 * u, aside + 32 - 14 * u, 14 + 5 * u), at: () => over(front + 70, aside - 5, 10),
   },
   column: {
     words: 'You, on a column of theirs', seconds: 8, seat: true, hud: false,
-    set: () => { war(); prey = null; f.position.copy(over(front - 330, -70, 120)); point(over(front + 40, -10, 5)); settle(); },
+    set: () => { war(); prey = null; f.position.copy(over(front - 330, hot() - 60, 120)); point(over(front + 40, hot(), 5)); settle(); },
     fly: () => strafe(),
   },
   seat: {
     words: '', seconds: 9, seat: true,
-    set: () => { war(); prey = null; f.position.copy(over(front - 300, 60, 100)); point(over(front + 60, 20, 5)); settle(); sim.invincible = true; },
+    set: () => { war(); prey = null; f.position.copy(over(front - 300, hot(60) + 40, 100)); point(over(front + 60, hot(60), 5)); settle(); sim.invincible = true; },
     fly: () => strafe(),
   },
   post: {
@@ -76,9 +78,9 @@ export const SCENES = {
     set: () => {
       war();
       post = fight.places.find((p) => p.side !== fight.armies[0].side);
-      on(150, () => { gives(); return post.held > 2.4 && post.by === fight.armies[0].side; });
+      on(260, () => { gives(); return post.held > 2.4 && post.by === fight.armies[0].side; });
       path = along([post.u - 420, 60, 160], [post.u - 300, 90, 170], 9); ride(path, 0);
     },
-    fly: (u) => { gives(); flown(9)(u); }, eye: (u) => over(post.u - 85 + 20 * u, -10 - 40 * u, 34 + 18 * u), at: () => over(post.u + 10, 40, 24),
+    fly: (u) => { gives(); flown(9)(u); }, eye: (u) => over(post.u - 85 + 20 * u, field.at.v(post.mast.x, post.mast.z) - 50 - 40 * u, 34 + 18 * u), at: () => over(post.u + 10, field.at.v(post.mast.x, post.mast.z), 24),
   },
 };

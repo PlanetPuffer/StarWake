@@ -261,6 +261,7 @@ test('no order of being attacked, skipping, falling, fixing, salvaging and reloa
     for (const l of ['l1', 'l2', 'l3', 'l4']) act({ do: 'buy', at: l, id: ['homes', 'power', 'workshop', 'radar'][Number(l[1]) - 1] });
     for (let i = 1; i <= 8; i++) act({ do: 'buy', at: `wall${i}` });
     for (const [spot, id] of [['i1', 'generator'], ['i2', 'repairrig'], ['w1', 'beamtower'], ['o1', 'mortar']]) act({ do: 'buy', at: spot, id });
+    act({ do: 'buy', at: 'port' });
     const worth = wallet;
     for (let i = 0; i < 25; i++) {
       const keys = keysOf(base);

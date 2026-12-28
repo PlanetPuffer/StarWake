@@ -24,6 +24,8 @@ export function top(x, z) {
   return y;
 }
 let way;
+/** Where the way last laid is at `t` seconds. */
+export const wayAt = (t) => way(t);
 /** A straight way through `p` along `a` for `seconds`, `p` at `share` of it and `off` to its side, `up` over all that stands under and before it. */
 export function line(p, a, { seconds, share = 0.5, off = 0, up = 45, speed = SPEED }) {
   const c = Math.cos(a), s = Math.sin(a), long = seconds * speed, at = (t) => { const d = (t - share) * long; return [p.x + c * d - s * off, p.z + s * d + c * off]; };

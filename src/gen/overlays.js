@@ -22,6 +22,7 @@ export const OVERLAY_BANDS = Object.freeze({
   lava: bands(['craters', 1 / 2], ['river', 1]),
   ocean: bands(['overgrowth', 1 / 2], ['ruins', 1]),
   city: bands(),
+  forest: bands(['river', 3 / 4], ['ruins', 1]),
   alien: bands(['ruins', 1 / 2], ['craters', 1]), // an alien world's ruins stand overgrown, its craters are burst pits
 });
 /** The kinds of overlay each biome draws from. */

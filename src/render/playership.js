@@ -14,6 +14,7 @@ import { glowTexture } from './textures.js';
 import { BRAKE } from '../sim/flight.js';
 import { FLICKER_LOW, FLICKER_RATE, GLOW_BOOST, HARD_GLOW, SEAL_GLOW, RIM_PULSE, RIM_RATE, STROBE_EVERY, STROBE_ON, STROBE_SIZE } from './tells.js';
 
+const CLUNG = new THREE.Color(0xb6f258).multiplyScalar(0.4), _glow = new THREE.Color(); // a Devilfish's glow on its edges
 export const FAR_UNDER = 80; // pixels across: a ship smaller on screen than this is drawn in its far version (measured: the ship looks design, "Step 6")
 const NEAR_AT = 90;          // …and takes its near one again at this, so one at the line does not flicker between them
 const HALO_FULL = 20;        // a ship's glow stands at its widest and brightest (kitbuild.js `halo`) once it is this many pixels across or less; a raider's by its distance (raiderlook.js)
@@ -76,7 +77,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
   const vehicle = ground?.vehicle ?? null; // an attacker's (gen/shipkit/vehicles.js)
   if (vehicle) Object.assign(state, DRIVEN());
   let firing = false, whirl = 0, gone = 0; // whether its flak guns are at it, and how fast their barrels go round; how far it had driven a frame ago
-  let length = IDLE_FLAME, steady = IDLE_FLAME, lamps = 1, heat = 0, opacity = 1, docked = true, rim = 1;
+  let length = IDLE_FLAME, steady = IDLE_FLAME, lamps = 1, heat = 0, opacity = 1, docked = true, rim = 1, clung = 0;
   let night = DAY;
   const stocks = []; // by slot, the rounds its rack holds
   const lost = new Set(); // the names of the moving parts shot off it
@@ -140,6 +141,7 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     u.uGlow.value = 1 + 0.6 * share(hurt, 3, 4) + (calm() ? 0 : 0.18 * Math.sin(smoulder * 6.1) + 0.12 * Math.sin(smoulder * 15.7));
     u.uVein.value = ground ? ground.vein(level, state.charge, state.time, state.act) : 1 - 0.85 * state.hurt + (raider?.furnace || raider?.grown ? heat : 0); // a Grafter's veins dim as it is hurt; a boss's furnace burns hotter
     u.uRim.value.copy(v.rim).multiplyScalar(raider ? rim * raider.edge(risen) : rim);
+    if (clung > 0) u.uRim.value.add(_glow.copy(CLUNG).multiplyScalar(Math.min(1, clung) * (calm() ? 1 : 0.85 + 0.15 * Math.sin(clung * 9)))); // it wavers, and dies away over its last second
     u.uNight.value.set(night.dark, vehicle ? 0.85 * night.dark : night.pale); // on the ground there is no bright sky behind it, nor so much to stand out from
     u.uBrace.value = brace;
     v.pose(state, length, steady);
@@ -286,6 +288,8 @@ export function buildPlayerShip(plan, palette, { elite = false, strobe = 0xfffff
     setHeat(level) {
       heat = level;
     },
+    /** A Devilfish's glow clinging to its skin (sim/damage.js `clung`), `left` seconds more: its edges burn green. */
+    setClung(left) { clung = left; },
     setDocked(is) {
       if (is === docked) return;
       docked = is;

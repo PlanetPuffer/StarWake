@@ -16,11 +16,13 @@
 //   summary → the run is over and banked; Continue goes to the hangar
 import { Vector3 } from 'three';
 import { randomSeed } from './core/rng.js';
+import { inOneGo } from './core/steps.js';
 import { createRenderer } from './render/renderer.js';
 import { buildView, createView, warmSpace } from './render/view.js';
 import { ON_STRIP, STRIP_VIEW, buildBase } from './render/base.js';
 import { BASE_STATES, BASE_VIEWS } from './render/base/showing.js';
 import { createCityView } from './ui/cityview.js';
+import { CITY, portRound } from './render/base/orbit.js';
 import { createJump } from './render/jump.js';
 import { warmUp, workOn } from './render/warmup.js';
 import { burnerRoar } from './render/burners.js';
@@ -90,7 +92,7 @@ import { alienWorld, bloomHeld, fillTerritory } from './sim/territory.js';
 import { SOLO, isSquadron } from './sim/sectormix.js';
 import { BATTLE_MIX } from './sim/battleroute.js';
 import { canRedraw, fitRelic, redraw } from './sim/storyrelics.js';
-import { BEACON_MIX, STANDOFF_MIX, WATCH_MIX, WOUND_MIX } from './sim/storycard.js';
+import { BEACON_MIX, STANDOFF_MIX, STARWAKE_MIX, WATCH_MIX, WOUND_MIX } from './sim/storycard.js';
 import { OBJECTIVES } from './sim/objectives.js';
 import { withCapital } from './sim/yourcapital.js';
 import { castFor, lineFor, toggleMate } from './sim/campaign.js';
@@ -286,7 +288,7 @@ function show(next, made = null, place = null) {
   else jump.stop(); // shown at once, whatever was under way
   view = made ?? createView(sim, gfx, place);
   last?.dispose();
-  if (!place) base?.rest();
+  if (!place) { wanted = null; base?.rest(); }
   wasBoosting = false;
   if (mode !== 'takeoff' && !visit) audio.setMusic(sim.seed, sim.plan.environment);
 }
@@ -311,28 +313,35 @@ function shipAtBase() {
   return at;
 }
 
-let standing = false; // whether a purchase is being stood on your base
+let wanted = null; // how your base is to stand, while it is being stood so
 /**
- * What the hangar just bought for your base, stood there a part of a frame at a time, and drawn once it is whole. Bought
- * while one is under way, it waits its turn: starting at once would finish the other in one go.
+ * Your base stood as `state` has it a part of a frame at a time, and drawn once it is whole: what was just bought, or what is left to lay
+ * of what moves there. Wanted while one is under way, it waits its turn: starting at once would finish the other in one go.
  */
-function standBought() {
-  if (standing) return;
-  standing = true;
-  let of = progress.base, steps = base.showing(sceneOf(of));
+function standAs(state) {
+  const under = wanted;
+  wanted = state;
+  if (under) return;
+  let of = state, steps = base.showing(of);
   const more = () => {
     if (workOn(steps, 4).done) {
-      if (of === progress.base) {
-        standing = false;
+      if (!wanted || of === wanted) {
+        wanted = null;
         if (mode === 'hangar') frame(0, 1);
+        else redrawIfStill();
         return;
       }
-      of = progress.base;
-      steps = base.showing(sceneOf(of));
+      of = wanted;
+      steps = base.showing(of);
     }
     requestAnimationFrame(more);
   };
   requestAnimationFrame(more);
+}
+/** What waits to be stood there, there now. */
+function stoodNow() {
+  if (wanted) base.show(wanted);
+  wanted = null;
 }
 
 /** Your ship there, behind the title and the hangar. */
@@ -342,6 +351,7 @@ function showBackdrop(state = sceneOf(progress.base)) {
   base.settle(STRIP_VIEW.eye); // drawn once and left: the land you flew away from is made again now
   show(shipAtBase(), null, base);
   frame(0, 1); // places the camera so the screen sits over the base
+  standAs(state); // what moves there is laid behind it
 }
 
 /** The first backdrop of the page, made in steps with the title up. */
@@ -479,7 +489,7 @@ function route(ev, cleared, arrivals) {
   if (ev.type !== 'domeHit') hud.show(messageFor(ev, sim)); // its words, in their homes (the dome's once a run, below)
   switch (ev.type) {
     case 'shot':
-      if ((ev.friendly && !ev.shell) || ev.owner === 'wing' || ev.owner === 'cover') audio.blaster(0, heard(ev.pos, WING_SHOT)); // an ally's, your fleet's, or your capital's turrets'
+      if ((ev.friendly && ev.arm !== 'cannon') || ev.owner === 'wing' || ev.owner === 'cover') audio.blaster(0, heard(ev.pos, WING_SHOT)); // an ally's, your fleet's, or your capital's turrets'
       else if (ev.owner === 'enemy') audio.foe(ev.kind, heard(ev.pos));
       else if (ev.drone) { if (!ev.quiet) audio.blaster(0, heard(ev.pos, WING_SHOT)); } // of a pack, one drone is heard
       else if (ev.twin !== undefined) audio.twinShot(ev.twin);
@@ -546,6 +556,12 @@ function route(ev, cleared, arrivals) {
     case 'standoffLost': audio.lost(); audio.tell(LANE_TIME, { level: 1 }); break; // the peace is gone, and two seconds till the shells
     case 'standoffWon': case 'guardFree': audio.mend(); break;
     case 'thornWind': audio.thornsLit(heard(ev.pos, TELL)); break; // the living hull on him lights to throw its thorns
+    case 'starwakeBoost': if (ev.on) audio.boost(true, heard(ev.pos, FULL)); break; // the Starwake you fight (starwakefight.js)
+    case 'starwakeSpent': if (ev.spent) audio.boostBroken(heard(ev.pos, FULL)); break;
+    case 'starwakeStops': audio.boostBroken(heard(ev.pos, FULL)); break;
+    case 'starwakeArm': audio.armsGear(heard(ev.pos, FULL)); break;
+    case 'starwakeWinds': audio.boostTell(ev.lasts, heard(ev.pos, FULL)); break;
+    case 'starwakeCloak': if (ev.on) audio.cloak(); else audio.uncloak(); break;
     case 'holdPost': audio.bowDraw(heard(ev.pos, FULL)); break; // his blades open to a star
     case 'capitalJumpOut': audio.departure('capital', heard(ev.pos, FULL)); break;
     case 'landed': enterBay(); break;
@@ -1140,6 +1156,7 @@ function launch() {
  */
 function takeOff(next) {
   if (opening) raiseBackdrop(true);
+  stoodNow(); // what is solid is what was bought
   const { player, playerParams } = sim;
   takeoff = {
     next, solids: null, over: null, // over: space over the base, ready to be flown in
@@ -1424,7 +1441,7 @@ function actAtBase(act) {
     audio.mend();
   } else {
     soundAct(act, run.base);
-    if (visit) base.show(sceneOf(run.base)); // what was built stands there as you take off
+    if (visit) standAs(sceneOf(run.base)); // what was built stands there as you take off
   }
   showVisit();
 }
@@ -1779,6 +1796,17 @@ function debugObjective() {
   hud.debug(next === null ? 'NO OBJECTIVE' : next.says);
 }
 
+/** Debug: this sector again from its space leg as the last duel, the Starwake against you alone in open dark (starwakefight.js); from it, as a plain sector. */
+function debugDuel() {
+  if (!sim.player.alive) return;
+  const on = run.mix?.kind !== 'starwake';
+  run = on
+    ? restartSector(run, { sectorSeed: seedFor('belt', run.sectorSeed), mix: STARWAKE_MIX, twist: null, planet: false, capital: null, battle: null, arena: ARENA_RADIUS, territory: fillTerritory('open', run.side) })
+    : restartSector(run, { mix: SOLO, territory: fillTerritory('rival1', run.side) });
+  buildSector();
+  hud.debug(on ? 'THE STARWAKE' : 'NO DUEL');
+}
+
 /**
  * The sectors debug key Y cycles through (see debugTerritory), each its label, map slot, mix (see sectormix.js) and
  * whether your side's capital is in it (see yourcapital.js): a squadron's defence and attack (a wing of three) with
@@ -1881,13 +1909,14 @@ function debugSpaceEvent() {
 
 // The hangar's View city: the dock hidden (by the mode, so it keeps its tab and place) and the camera over your base.
 const city = createCityView(document.getElementById('cityview'), {
+  places: () => [{ name: 'City', of: CITY }, ...(base.state.port ? [{ name: 'Port', of: portRound(base.state.port.level) }] : [])],
   calm: () => lessMotion.matches,
   rate: () => rate(true), // the dock's cap
   draw(seen, dt) {
     base.view = seen;
     frame(dt, 1);
   },
-  whole: () => base.whole,
+  whole: () => base.whole && !wanted,
   onClose() {
     base.view = STRIP_VIEW;
     base.settle(STRIP_VIEW.eye); // the dock draws it once and leaves it
@@ -1899,7 +1928,8 @@ const city = createCityView(document.getElementById('cityview'), {
 });
 function viewCity() {
   if (opening) raiseBackdrop(true);
-  base.finish(); // a purchase still being stood there
+  stoodNow(); // a purchase still being stood there
+  standAs(base.state); // and what moves over it
   setMode('cityview');
   dock.setWatched(false); // its ship stands still while unseen
   city.open(STRIP_VIEW);
@@ -1927,6 +1957,7 @@ const DEBUG_COMMANDS = {
   spawn: spawnAhead,
   boss: spawnBossAhead,
   gate: gateAhead,
+  duel: debugDuel,
   rider: riderAhead,
   wake: wakeAhead,
   reaver: reaverAhead,
@@ -1980,6 +2011,7 @@ const screens = createScreens(document.getElementById('screen'), {
     gfx.setQuality(gfx.quality === 'high' ? 'low' : 'high');
     storage.set('quality', gfx.quality);
     screens.setQuality(gfx.quality);
+    if (base?.awake) standAs(base.state); // what moves there was not laid on Low
     redrawIfStill();
   },
   onFrameRate() {
@@ -2072,7 +2104,7 @@ const dock = createDock(document.getElementById('dock'), {
     soundAct(act, progress.base);
     saveProgress();
     dock.refresh(progress, loadouts);
-    standBought();
+    standAs(sceneOf(progress.base));
   },
   onFix(part) { // a broken part of your capital, or all of them: between runs only, as the Shop
     if (liveRun()) return;
@@ -2268,12 +2300,13 @@ window.starwake = {
   showBase(state, from = null) {
     showBackdrop(BASE_STATES[state]);
     base.view = BASE_VIEWS[from] ?? STRIP_VIEW;
+    inOneGo(base.showing(BASE_STATES[state])); // what moves there too
     frame(0, 1);
     return true;
   },
   /** Debug (the same): the attack on your base (Tab+A), from the run, on a base in one of BASE_STATES, by the other navy or `by`, of `size` (an assault). */
   attackBase(how, by, size) { debugBaseFight(how, by, size); return Boolean(sim.baseFight); },
-  /** Debug (the same): the two armies (Tab+PgDn), `role` as groundwar.js ROLES. */
+  /** Debug (the same): the two armies (Tab+PgUp), `role` as groundwar.js ROLES. */
   groundWar(role, sector) { debugGroundWar(role, sector); return Boolean(sim.groundFight?.places); },
   /** Debug (the same): navy `by` comes for your base at the next warp, as if you had hurt it two sectors ago. */
   anger(by) { run = { ...run, wrath: { by, at: run.sector + 1 }, due: run.sector + 1 }; return Boolean(run.base); },

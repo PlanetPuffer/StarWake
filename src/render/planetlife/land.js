@@ -22,18 +22,28 @@ function distances(blocked, n) {
   return far;
 }
 
-/** The ground of `terrain` as it is drawn, flat between its own corners: `at(x, z)`; `reads`: how many heights that has taken, each corner once. */
+const SIDE = 768, drawn = new WeakMap(); // corners kept each way across the arena and as far past it as a wood is planted; and each terrain's own
+/**
+ * The ground of `terrain` as it is drawn, flat between its own corners: `at(x, z)`; `corner(a, b)`: the height at CELL times those; `reads`: how many heights that has taken. One for all who
+ * ask of a terrain, the chunks that draw it too (surface.js), so that a corner is worked out once.
+ */
 export function drawnGround(terrain) {
-  const known = new Map(), ground = { reads: 0, at(x, z) {
+  if (drawn.has(terrain)) return drawn.get(terrain);
+  const known = new Float64Array(SIDE * SIDE).fill(NaN), half = SIDE / 2;
+  const ground = { reads: 0, corner, at(x, z) {
     const a = Math.floor(x / CELL), b = Math.floor(z / CELL), u = x / CELL - a, v = z / CELL - b, p = corner(a + 1, b), q = corner(a, b + 1);
     return u + v < 1 ? corner(a, b) * (1 - u - v) + u * p + v * q : corner(a + 1, b + 1) * (u + v - 1) + (1 - u) * q + (1 - v) * p;
   } };
   function corner(a, b) {
-    const key = a * 4096 + b;
-    let y = known.get(key);
-    if (y === undefined) { y = terrain.heightAt(a * CELL, b * CELL); known.set(key, y); ground.reads++; }
+    const i = a + half, j = b + half, kept = i >= 0 && j >= 0 && i < SIDE && j < SIDE;
+    let y = kept ? known[j * SIDE + i] : NaN;
+    if (y === y) return y;
+    y = terrain.heightAt(a * CELL, b * CELL);
+    ground.reads++;
+    if (kept) known[j * SIDE + i] = y;
     return y;
   }
+  drawn.set(terrain, ground);
   return ground;
 }
 
@@ -44,9 +54,9 @@ export function drawnGround(terrain) {
  */
 export function* surveyLand(terrain, x, z, { half, bars = [], cut = null, steep = 0.5, dry = 2, keep = 12, shift = half / 2 }) {
   const n = 2 * Math.round(half / CELL) + 1, x0 = Math.round((x - half) / CELL) * CELL, z0 = Math.round((z - half) / CELL) * CELL;
-  const heights = new Float32Array(n * n), blocked = new Uint8Array(n * n), floor = (terrain.plan.liquid?.level ?? -Infinity) + dry, roads = [];
+  const heights = new Float32Array(n * n), blocked = new Uint8Array(n * n), { corner } = drawnGround(terrain), floor = (terrain.plan.liquid?.level ?? -Infinity) + dry, roads = [];
   for (let k = 0; k < n * n; k++) {
-    const px = x0 + (k % n) * CELL, pz = z0 + Math.floor(k / n) * CELL, y = terrain.heightAt(px, pz);
+    const px = x0 + (k % n) * CELL, pz = z0 + Math.floor(k / n) * CELL, y = corner(px / CELL, pz / CELL);
     heights[k] = cut ? cut(px, pz, y) : y;
     if (heights[k] < y - 0.02) roads.push({ x: px, z: pz, r: ROAD });
     yield;

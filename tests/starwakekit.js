@@ -1,0 +1,108 @@
+// The last duel flown (sim/starwakefight.js), for tests/starwakefight.test.js and tests/tools/starwakefight.mjs: a scripted pilot
+// in any ship with any gun against the Starwake, in its own dark sector. Not a test file itself.
+import { Vector3 } from 'three';
+import { createRng } from '../src/core/rng.js';
+import { forwardOf, upOf } from '../src/sim/flight.js';
+import { mergeLoadout } from '../src/sim/loadout.js';
+import { SHIPS, shipStats, startingProgress, trackIds } from '../src/sim/progress.js';
+import { createRun, sectorOptions } from '../src/sim/run.js';
+import { STARWAKE_MIX } from '../src/sim/storycard.js';
+import { fillTerritory } from '../src/sim/territory.js';
+import { createSim } from '../src/sim/world.js';
+import { DUEL_HANDS } from './duelkit.js';
+import { shooter } from './handskit.js';
+import { DT, controls } from './simkit.js';
+
+/** Its sector for `ship` with every track and item at `level`: `primary`, a `secondary` in each of its first racks, and flares. `answers`: the only ones it may give. */
+export function starwakeSim({ seed = 7, side = 'compact', ship = 'wayfarer', primary = 'pulse', secondary = 'seeker', level = 3, answers = null } = {}) {
+  const run = { ...createRun(seed, [], ship, side, {}, 0, [], []), sector: 9, planet: false, twist: null, boss: null, capital: null, battle: null, territory: fillTerritory('open', side), mix: STARWAKE_MIX };
+  const start = startingProgress(seed), racks = SHIPS[ship].slots.secondary[0], own = { tracks: Object.fromEntries(trackIds(ship).map((t) => [t, level])), secondarySlots: racks, moduleSlots: 1 };
+  const options = sectorOptions(run);
+  return createSim({
+    ...options, sector: { ...options.sector, starwakeAnswers: answers }, ship: shipStats({ ...start, side, ship, fleet: { ...start.fleet, [ship]: own } }),
+    loadout: mergeLoadout({ primary: { id: primary, level }, shield: { id: 'standard', level }, secondaries: Array.from({ length: racks }, () => ({ id: secondary, level })), modules: [{ id: 'flares', level }] }),
+  });
+}
+
+/** What a pilot makes of its signs: the share they break from, how long they take to (s), whether they throw flares at its missiles, and how long it sits on their tail before they break (s). */
+export const STAR_HANDS = Object.freeze({
+  weak: Object.freeze({ ...DUEL_HANDS.weak, breaks: 0.15, late: 0.5, flares: 0, tail: 3 }),
+  average: Object.freeze({ ...DUEL_HANDS.average, breaks: 0.4, late: 0.35, flares: 0.5, tail: 1.8 }),
+  good: Object.freeze({ ...DUEL_HANDS.good, breaks: 0.75, late: 0.2, flares: 1, tail: 0.9 }),
+});
+const SIGNS = new Set(['glint', 'starwakeWinds', 'flakMark', 'empWind']);
+const BREAK_FOR = 0.9, BREAK_BY = 1.25, FAR = 560;
+
+/** One of STAR_HANDS at the stick: `fly(sim)` its controls, `saw(events)` what the step showed it. */
+function hand(h, seed) {
+  const fly = shooter(h, seed, { hunts: true }), rng = createRng(seed).fork('duel hands'), up = new Vector3(), fwd = new Vector3(), to = new Vector3();
+  let breakAt = -Infinity, sign = 1, behind = 0, flares = false, now = 0;
+  const turn = (late) => { breakAt = now + late; sign = rng.chance(0.5) ? 1 : -1; };
+  return {
+    fly(sim) {
+      const f = sim.player.flight, e = sim.starwake.foe, c = fly(sim);
+      now = sim.time;
+      to.copy(f.position).sub(e.flight.position);
+      const d = to.length(), on = d < 320 && to.dot(forwardOf(e.flight.quaternion, fwd)) > 0.95 * d && to.dot(forwardOf(f.quaternion, up)) > 0;
+      behind = on ? behind + DT : 0;
+      if (behind > h.tail && now > breakAt + BREAK_FOR) { turn(0); behind = 0; }
+      if (now >= breakAt && now < breakAt + BREAK_FOR) Object.assign(c, { aimDir: forwardOf(f.quaternion, new Vector3()).applyAxisAngle(upOf(f.quaternion, up), sign * BREAK_BY), throttle: 1, boost: true, fire: false });
+      const s = sim.player.secondaries[sim.player.selected];
+      if (s?.wasHeld && s.phase === 'idle') c.secondary = false; // a lock its pulse broke is begun again
+      if (flares) { c.modules = [true]; flares = false; }
+      return c;
+    },
+    saw(events) {
+      for (const ev of events) {
+        if (SIGNS.has(ev.type) && now > breakAt + BREAK_FOR && rng.chance(h.breaks)) turn(h.late);
+        if (ev.type === 'missile' && ev.owner === 'enemy' && rng.chance(h.flares)) flares = true;
+      }
+    },
+  };
+}
+/** Two who do not fight it: one who flies straight on, firing at what crosses its nose; one who hangs far off, and fires from there. */
+const OTHERS = {
+  straight: () => ({ fly: (sim) => controls(sim, { throttle: 0.6, fire: true }), saw() {} }),
+  far: (seed) => {
+    const fly = shooter(DUEL_HANDS.good, seed, { hunts: true }), away = new Vector3();
+    return { saw() {}, fly: (sim) => {
+      const p = sim.player.flight.position, e = sim.starwake.foe.flight.position, d = p.distanceTo(e);
+      if (d > FAR) return Object.assign(fly(sim), { throttle: -1, boost: false });
+      away.copy(p).sub(e).normalize();
+      if (p.length() > 1500) away.addScaledVector(p, -1.2 / p.length()).normalize();
+      return controls(sim, { aimDir: away.clone(), throttle: 1, boost: true });
+    } };
+  },
+};
+export const FLYERS = [...Object.keys(STAR_HANDS), ...Object.keys(OTHERS)];
+
+/**
+ * The duel by `hands` of FLYERS: `{ won, died, seconds, left (its hull's share), took (your harm by the gun of its pair it is likest), wake, met (main guns, seconds),
+ * boosts (by reason), boosted (s), spent (s), answers (by name), close (share within 150), changes (s) }`.
+ * `invincible`: you cannot die, so every flight runs its `seconds`.
+ */
+export function starwakeFight({ hands = 'average', seconds = 480, seed = 1, invincible = false, ...of } = {}) {
+  const sim = starwakeSim({ ...of, seed }), p = sim.player, d = p.dmg, star = sim.starwake, foe = star.foe;
+  const who = STAR_HANDS[hands] ? hand(STAR_HANDS[hands], seed) : OTHERS[hands](seed);
+  sim.invincible = invincible;
+  const out = { boosts: {}, boosted: 0, spent: 0, answers: star.answers.used, met: { main: [], second: [] }, changes: [], took: {}, wake: 0, close: 0 };
+  let i = 0, searing = false;
+  for (; i * DT < seconds && !sim.mission.done && p.alive; i++) {
+    const was = d.hull + d.shield, c = who.fly(sim);
+    sim.step(DT, c);
+    const events = sim.drainEvents(), lost = was - d.hull - d.shield;
+    who.saw(events);
+    for (const ev of events) {
+      if (ev.type === 'starwakeBoost' && ev.on) out.boosts[ev.why] = (out.boosts[ev.why] ?? 0) + 1;
+      if (ev.type === 'starwakeArm') { out.met.main.push(ev.main); out.met.second.push(ev.second); out.changes.push(i * DT); }
+      if (ev.type === 'starwakeSears') searing = true;
+    }
+    if (lost > 0) { const by = searing ? 'wake' : star.gun.main; out.took[by] = (out.took[by] ?? 0) + lost; }
+    searing = false;
+    if (foe.flight.boosting) out.boosted += DT;
+    if (star.drive.spent) out.spent += DT;
+    if (foe.flight.position.distanceTo(p.flight.position) < 150) out.close += DT;
+  }
+  const time = i * DT;
+  return { ...out, won: sim.mission.done, died: !p.alive, seconds: time, close: out.close / time, left: sim.mission.done ? 0 : foe.dmg.hull / foe.dmg.hullMax, done: foe.dmg.hullMax * (1 - foe.dmg.hull / foe.dmg.hullMax), yours: d.hullMax + d.shieldMax };
+}

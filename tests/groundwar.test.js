@@ -1,10 +1,9 @@
 // Two armies on the ground (src/sim/groundwar.js; the ground war design, §2 and §3): whose they are, how they drive, what a hit is worth, and how a place falls.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LANES } from '../src/gen/battlefield.js';
 import { ARMY, FIRE, TAKES } from '../src/sim/groundwar.js';
 import { phaseLabel } from '../src/ui/hud.js';
-import { warSim } from './groundwarkit.js';
+import { hullGap, warSim } from './groundwarkit.js';
 import { DT, controls } from './simkit.js';
 
 const fly = (sim, seconds, each = () => {}) => { for (let i = 0; i < seconds / DT; i++) { sim.step(DT, controls(sim)); each(sim.drainEvents(), i); } };
@@ -32,23 +31,108 @@ test('who holds what as it begins goes by the role', () => {
   assert.deepEqual(['attack', 'push', 'defend'].map(held), ['ytttt', 'yy-tt', 'yyyyt']);
 });
 
-test('they keep to their lanes, never into one another, and break: both sides lose some and more come', () => {
-  for (const seed of [1, 4]) {
-    const sim = war({ seed }), { armies, field: { at } } = sim.groundFight, gone = { compact: 0, hegemony: 0 }, sides = new Map(sim.enemies.map((e) => [e.id, e.side]));
+test('they come in knots, not rows, never into one another nor into a pit, and break: both sides lose some and more come', () => {
+  let lined = 0, pairs = 0;
+  for (const seed of [1, 4, 6]) {
+    const sim = war({ seed }), { armies, field: { at, pits } } = sim.groundFight, gone = { compact: 0, hegemony: 0 }, sides = new Map(sim.enemies.map((e) => [e.id, e.side]));
     fly(sim, 200, (events, i) => {
       for (const e of sim.enemies) sides.set(e.id, e.side);
       for (const ev of events) if (ev.type === 'explode' && sides.has(ev.id)) gone[sides.get(ev.id)]++;
       if (i % 30) return;
-      const now = all(sim.groundFight);
+      const now = all(sim.groundFight).map((o) => ({ ...o, u: at.u(o.p.x, o.p.z), w: at.v(o.p.x, o.p.z) }));
       for (const a of armies) assert.ok(a.driven.list.length <= ARMY);
-      now.forEach(({ a, v, p }, k) => {
-        assert.ok(Math.abs(at.v(p.x, p.z) - LANES[v.war.lane]) < 14, 'off its lane');
-        for (const o of now.slice(k + 1)) assert.ok(Math.hypot(p.x - o.p.x, p.z - o.p.z) > (o.a === a ? 21 : 40), `${v.kind} into ${o.v.kind} at ${sim.time.toFixed(0)}`);
+      now.forEach(({ a, v, p, u, w }, k) => {
+        assert.ok(pits.every((q) => Math.hypot(q.u - u, q.v - w) > q.r * 0.9), `${v.kind} in a pit at ${sim.time.toFixed(0)}`);
+        for (const o of now.slice(k + 1)) {
+          const d = Math.hypot(p.x - o.p.x, p.z - o.p.z), way = Math.atan2(Math.abs(o.w - w), Math.abs(o.u - u)) * (180 / Math.PI);
+          assert.ok(o.a === a ? hullGap(v, o.v) > -2 : d > 60, `${v.kind} in ${o.v.kind} at ${sim.time.toFixed(0)}, seed ${seed}`);
+          if (o.a !== a || d > 180) continue;
+          pairs++;
+          if (way < 7 || way > 83) lined++;
+        }
       });
     });
     assert.ok(gone.compact >= 3 && gone.hegemony >= 3, JSON.stringify(gone));
     assert.ok(armies.every((a) => a.driven.list.length >= ARMY - 5), 'more came');
   }
+  assert.ok(lined / pairs < 0.24, `${(lined / pairs).toFixed(2)} of the pairs lie straight along or across: 0.16 is chance, 0.38 was five lanes`);
+});
+
+test('nobody is barred for long, however often it finds a new way, and none backs off into what lies behind it', () => {
+  for (const [role, seed] of [['attack', 3], ['defend', 3]]) {
+    const sim = war({ role, seed }), { field: { at, pits } } = sim.groundFight, barred = new Map();
+    let backed = 0;
+    fly(sim, 240, (_, i) => {
+      for (const { v, p } of all(sim.groundFight)) { // (new ways made from one spot)
+        const was = barred.get(v) ?? { lane: v.lane, x: p.x, z: p.z, ways: 0 };
+        if (Math.hypot(p.x - was.x, p.z - was.z) > 40) Object.assign(was, { x: p.x, z: p.z, ways: 0 });
+        if (v.lane !== was.lane) { was.lane = v.lane; was.ways++; }
+        barred.set(v, was);
+        assert.ok(was.ways < 5, `${v.kind} found ${was.ways} ways from one spot at ${sim.time.toFixed(0)}`);
+      }
+      if (i % 30) return;
+      for (const { v, p } of all(sim.groundFight)) if (v.war.backs > 0) {
+        backed++;
+        const u = at.u(p.x, p.z), w = at.v(p.x, p.z);
+        assert.ok(pits.every((q) => Math.hypot(q.u - u, q.v - w) > q.r * 0.9), `${v.kind} in a pit`);
+      }
+    });
+    assert.ok(backed > 0);
+  }
+});
+
+test('one that was barred before still backs off when it is hurt, one in two', () => {
+  const sim = war({ seed: 7 }), vs = sim.groundFight.armies.flatMap((a) => a.driven.list);
+  for (const v of vs) v.barred = 10;
+  fly(sim, 6);
+  assert.ok(vs.filter((v) => v.war.bars > 0).length > 8);
+  for (const v of vs) v.ship.dmg.hull = v.ship.dmg.hullMax * 0.45;
+  fly(sim, 0.5);
+  const hurt = vs.filter((v) => v.war.hurt).length;
+  assert.ok(hurt >= 6 && hurt <= 18, `${hurt} of ${vs.length}`);
+});
+
+test('whoever stops to fight from a scrape is at one, a new way or not', () => {
+  for (const [role, seed] of [['push', 1], ['attack', 3]]) {
+    const sim = war({ role, seed }), { scrapes } = sim.groundFight.field, held = new Map();
+    let stops = 0;
+    fly(sim, 200, () => {
+      for (const { v, p } of all(sim.groundFight)) {
+        const { lane, war: { holds, next } } = v, was = held.get(v) ?? { holds, next, lane };
+        held.set(v, { holds, next, lane });
+        if (holds <= was.holds || (next === was.next && lane === was.lane)) continue; // (it has just come past a scrape)
+        stops++;
+        assert.ok(scrapes.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 18), `${v.kind} sat down in the open at ${sim.time.toFixed(0)}`);
+      }
+    });
+    assert.ok(stops > 3, `${stops}`);
+  }
+});
+
+test('they fire in exchanges, two or three places at once and each at whoever is across from it, and are quiet between; one great shell a side', () => {
+  const sim = war({ seed: 2 }), { exchanges, armies, field: { at } } = sim.groundFight, tanks = new Map();
+  let quiet = 0, busy = 0, steps = 0, great = 0, shots = 0;
+  fly(sim, 120, (events) => {
+    for (const { a, v } of all(sim.groundFight)) {
+      tanks.set(v.ship.id, { a, v });
+      assert.ok(v.light <= 1, 'a light gun is ever ready for whoever flies'); // (exchanges hold it on the ground alone)
+    }
+    for (const ev of events) if (ev.type === 'shot' && tanks.has(ev.id) && ev.arm !== 'tracer') { // (that is at you)
+      const { a, v } = tanks.get(ev.id), way = at.u(ev.pos.x + ev.dir.x, ev.pos.z + ev.dir.z) - at.u(ev.pos.x, ev.pos.z);
+      shots++;
+      assert.ok(v.war.squad.exchange, 'who fires is in an exchange');
+      assert.ok(way * a.way > 0.4, `across the line, not along it: ${(way * a.way).toFixed(2)}`);
+    }
+    steps++;
+    if (exchanges.length === 0) quiet++;
+    if (exchanges.length > 1) busy++;
+    assert.ok(exchanges.length <= 3);
+    for (const x of exchanges) for (const y of exchanges) assert.ok(x === y || Math.abs(x.across - y.across) > 40);
+    let n = 0;
+    sim.ordnance.forEachActive((o) => { if (o.kind === 'shell') n++; });
+    great = Math.max(great, n);
+  });
+  assert.ok(shots > 100 && busy > steps * 0.3 && great >= 1 && great <= armies.length, `${shots} shots, ${(busy / steps).toFixed(2)} busy, ${great} great shells`);
 });
 
 test('a hit of yours is what your army fires at: three shares, and the whole of it on whoever flies', () => {
@@ -65,14 +149,14 @@ test('a hit of yours is what your army fires at: three shares, and the whole of 
 
 test('a scrape is cover, not a wall: whoever stands in one is still hit', () => {
   const sim = war({ seed: 2 }), hurt = new Set();
-  fly(sim, 60, (events) => { for (const ev of events) if (ev.type === 'hit') for (const { v } of all(sim.groundFight)) if (v.ship.id === ev.targetId && v.war.dug) hurt.add(v.ship.id); });
+  fly(sim, 200, (events) => { for (const ev of events) if (ev.type === 'hit') for (const { v } of all(sim.groundFight)) if (v.ship.id === ev.targetId && v.war.dug) hurt.add(v.ship.id); });
   assert.ok(hurt.size >= 3, `${hurt.size}`);
 });
 
 test('a place falls with its guns gone and a vehicle at its mast, held for a while, and never before the one ahead of it', () => {
   const sim = war({ role: 'attack' }), { places, armies: [mine, theirs], field: { at } } = sim.groundFight, taken = [];
   const see = (events) => { for (const ev of events) if (ev.type === 'placeTaken') taken.push([ev.n, ev.by]); };
-  const stand = (v, p) => { const x = at.x(p.u, LANES[v.war.lane]), z = at.z(p.u, LANES[v.war.lane]); v.ship.flight.position.set(x, sim.terrain.surfaceAt(x, z) + v.high, z); v.war.holds = Infinity; v.ship.dmg.hull = v.ship.dmg.hullMax; };
+  const stand = (v, p) => { const x = at.x(p.u, 0), z = at.z(p.u, 0); v.ship.flight.position.set(x, sim.terrain.surfaceAt(x, z) + v.high, z); v.war.holds = Infinity; v.ship.dmg.hull = v.ship.dmg.hullMax; };
   const alone = () => { raze(sim, theirs.driven.list.map((v) => v.ship)); theirs.next = Infinity; };
   alone();
   const [v] = mine.driven.list;
@@ -127,43 +211,24 @@ test('the armies begin apart in every role, none on the bare slope of another\'s
   }
 });
 
-test('one hurt that backs off keeps to its lane, a siege gun turned to its mark too', () => {
-  for (const [role, seed] of [['attack', 3], ['defend', 3]]) {
-    const sim = war({ role, seed }), { field: { at } } = sim.groundFight;
-    let backed = 0;
-    fly(sim, 240, (_, i) => {
-      if (i % 30) return;
-      for (const { v, p } of all(sim.groundFight)) {
-        if (v.war.backs > 0) backed++;
-        assert.ok(Math.abs(at.v(p.x, p.z) - LANES[v.war.lane]) < 14, `${v.kind} ${Math.abs(at.v(p.x, p.z) - LANES[v.war.lane]).toFixed(0)} off its lane`);
-      }
-    });
-    assert.ok(backed > 0);
-  }
-});
-
-test('no squad is set down on one that still stands at the end of the strip', () => {
-  const sim = war(), { armies: [mine] } = sim.groundFight, [v] = mine.driven.list, end = mine.lanes[2].points[0];
+test('no squad is set down on one that still stands at the end of the strip, and one comes as soon as there is room', () => {
+  const sim = war(), { armies: [mine], field: { at } } = sim.groundFight, u = (v) => at.u(v.ship.flight.position.x, v.ship.flight.position.z), [v] = mine.driven.list;
   raze(sim, mine.driven.list.slice(3).map((o) => o.ship));
-  Object.assign(v.ship.flight.position, { x: end.x, z: end.z }); // (the middle lane: all threes have it)
+  const x = at.x(-70, 0), z = at.z(-70, 0);
+  Object.assign(v.ship.flight.position, { x, z });
   v.stands = v.war.holds = 1e9;
   v.war.backs = 0;
   mine.next = 0;
-  fly(sim, 3);
-  assert.equal(mine.driven.list.length, 3);
-  raze(sim, [v.ship]);
-  fly(sim, 1);
-  assert.ok(mine.driven.list.length >= 5);
+  let came = false;
+  fly(sim, 6, () => { for (const o of mine.driven.list.slice(3)) if (!came) { came = true; for (const e of mine.driven.list) if (e !== v) assert.ok(Math.hypot(e.ship.flight.position.x - x, e.ship.flight.position.z - z) > 30 || u(e) > 0, 'clear of it'); } });
+  assert.ok(came);
 });
 
-test('past the last scrape of its lane nobody is dug in any more', () => {
-  const sim = war(), [{ war: w, ship }] = sim.groundFight.armies[0].driven.list, last = w.scrapes.at(-1), { at } = sim.groundFight.field, p = ship.flight.position;
-  Object.assign(w, { next: w.scrapes.length, dug: true });
-  Object.assign(p, { x: at.x(last.u + 60, last.v), z: at.z(last.u + 60, last.v) });
-  raze(sim, sim.groundFight.armies[1].driven.list.map((v) => v.ship));
-  sim.groundFight.places.forEach((q) => { q.side = 'compact'; });
-  fly(sim, 0.2);
-  assert.equal(w.dug, false);
+test('nobody is dug in but in a scrape', () => {
+  const sim = war({ seed: 3 }), { field: { scrapes } } = sim.groundFight;
+  let dug = 0;
+  fly(sim, 90, (_, i) => { if (i % 30 === 0) for (const { v, p } of all(sim.groundFight)) if (v.war.dug) { dug++; assert.ok(scrapes.some((s) => Math.hypot(s.x - p.x, s.z - p.z) < 16)); } });
+  assert.ok(dug > 20, `${dug}`);
 });
 
 test('an army thrown back to its end is still sent more: nobody stands in their way for long', () => {

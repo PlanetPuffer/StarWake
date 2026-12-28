@@ -1,14 +1,13 @@
 // The war round two armies (src/render/warline.js): where its smoke stands and its shells fall, against where the armies are.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LANES } from '../src/gen/battlefield.js';
-import { CLEAR, COLUMNS, ROUNDS, SPARES, createWarLine } from '../src/render/warline.js';
+import { CLEAR, COLUMNS, SPARES, createWarLine } from '../src/render/warline.js';
 import { warSim } from './groundwarkit.js';
 import { DT, controls } from './simkit.js';
 
 const middle = ({ armies: [a, b] }) => (a.fore + 1200 - b.fore) / 2;
 
-test('smoke stands on the front from the first moment, off every lane, and goes with it when it moves', () => {
+test('smoke stands on the front from the first moment, in pits where nobody drives, and goes with it when it moves', () => {
   const sim = warSim(), war = sim.groundFight, line = createWarLine(sim), on = () => line.columns.filter((c) => c.kind === 'front' && c.ends === Infinity);
   assert.equal(line.columns.length, COLUMNS);
   assert.ok(on().length >= 4 && Math.abs(line.front - middle(war)) < 1);
@@ -21,7 +20,7 @@ test('smoke stands on the front from the first moment, off every lane, and goes 
   assert.ok(on().length >= 4);
   for (const c of on()) {
     assert.ok(Math.abs(c.u - line.front) < 80, `${c.u.toFixed(0)} against ${line.front.toFixed(0)}`);
-    assert.ok(LANES.every((l) => Math.abs(c.v - l) > 23));
+    assert.ok(war.field.pits.some((p) => p.u === c.u && p.v === c.v));
   }
 });
 
@@ -45,39 +44,6 @@ test('shells come in salvos at the heavy places, never near you, never on a vehi
   assert.ok(near > falls.length * 0.6, 'where the armies are');
   const gaps = falls.slice(1).map((s, i) => s.at - falls[i].at);
   assert.ok(gaps.some((g) => g > 1) && gaps.filter((g) => g < 0.75).length > gaps.length / 2);
-});
-
-test('fire crosses between the lines both ways, clear of the land, and none of it near you or toward you', () => {
-  const sim = warSim({ seed: 9 }), line = createWarLine(sim), p = sim.player.flight.position, { at } = sim.groundFight.field, ground = (x, z) => sim.terrain.surfaceAt(x, z), fired = [];
-  sim.invincible = true;
-  for (let i = 0; i < 60 / DT; i++) {
-    sim.step(DT, controls(sim));
-    sim.drainEvents();
-    const x = at.x(line.front - 60, 20), z = at.z(line.front - 60, 20);
-    p.set(x, ground(x, z) + 12, z); // (you, low in the thick of it)
-    sim.player.flight.velocity.set(Math.sin(i / 300) * 120, 0, Math.cos(i / 300) * 120); // (and on your way somewhere)
-    line.step(DT);
-    for (const b of line.fired) {
-      fired.push(b);
-      const way = b.to.clone().sub(b.from), you = p.clone().sub(b.from);
-      assert.ok(way.angleTo(you) > 0.19, 'not toward you');
-      for (let k = 0; k <= 32; k++) {
-        const t = k / 32, q = b.from.clone().lerp(b.to, t);
-        q.y += 4 * b.lift * t * (1 - t);
-        for (let n = 0; n < b.rounds; n++) {
-          const off = q.distanceTo(p.clone().addScaledVector(sim.player.flight.velocity, n * b.gap + t * b.takes));
-          assert.ok(off > 45, `round ${n} ${off.toFixed(0)} from you`);
-        }
-        assert.ok(q.y > ground(q.x, q.z) - 2.5, 'over the land');
-      }
-      assert.ok(b.rounds >= 3 && b.rounds <= ROUNDS && b.takes > 0);
-    }
-  }
-  assert.ok(fired.length > 200, `${fired.length} bursts in a minute`);
-  for (const k of [0, 1]) {
-    const own = fired.filter((b) => b.k === k), ahead = own.filter((b) => (at.u(b.to.x, b.to.z) - at.u(b.from.x, b.from.z)) * (k ? -1 : 1) > 0);
-    assert.ok(own.length > fired.length * 0.25 && ahead.length > own.length * 0.95, 'each at the other');
-  }
 });
 
 test('a barrage walks along the front and a store goes up now and then, without you', () => {

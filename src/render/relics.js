@@ -28,6 +28,7 @@ const WORN = {
   icebound: { body: 0xa39c8c, accent: 0x7c5148, patch: 0xb8b2a4, dark: 0x4c5358, fill: 0.26, own: { bar: 0xc6d3de } },  // a cream house, a dull red hull, snow
   drill: { body: 0x84909a, accent: 0x9a6c48, patch: 0xa8b0b4, dark: 0x4a5158, fill: 0.26, own: { bar: 0xc6d3de } },     // blue-grey, dull orange, snow
   foundry: { body: 0x7a6e66, accent: 0x6e4a3a, patch: 0x908478, dark: 0x4c4644, fill: 0.4 },    // sooted brick, rust
+  elder: { body: 0x6e5a48, accent: 0x9a7c54, patch: 0x86705a, dark: 0x4a3c30, fill: 0.34, grown: true, own: { bar: 0x5f7a34, flesh: 0x3c5628, vein: 0xffd890 } }, // old bark, sawn planks, leaf dark and light, lamplight
   dam: { body: 0x8a8178, accent: 0x6a5548, patch: 0x7c736b, dark: 0x4e4a48, fill: 0.36 },       // old concrete
   shell: { body: 0xa89a90, accent: 0x6c5262, patch: 0xcabfb0, dark: 0x453a48, fill: 0.34, grown: true, own: { bar: 0xdccfc0, flesh: 0x74707e } }, // bone, bands of dull plum, grey nacre inside
   swallowed: { body: 0x8a9096, accent: 0x8c6048, patch: 0xaaaca6, dark: 0x454a52, fill: 0.4, own: { flesh: 0x56385e, bar: 0x365a4c, vein: 0x6f9a86 } }, // old grey steel, rust; the growth plum and green

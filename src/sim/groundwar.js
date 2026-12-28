@@ -1,13 +1,15 @@
 // Two armies over a strip of ground (the ground war design, §2 and §3): five places, each held by a side, squads of three that
-// drive the lanes between them, stop in the scrapes dug there, fire, are hit and burn, and take a place once its guns are gone.
-// The ground itself is gen/battlefield.js; how a vehicle drives, aims and fires is vehicles.js, handed here what a battle asks
+// drive up between them, fire, are hit and burn, and take a place once its guns are gone.
+// The ground itself is gen/battlefield.js; how a squad moves is warsquads.js, who fires when warexchange.js; how a vehicle drives, aims and fires is vehicles.js, handed here what a battle asks
 // of it. Behind a debug key so far: nothing is won or paid, and squads come for as long as you stay.
 import { createRng } from '../core/rng.js';
-import { APART, LANES, PLACES, POST, SCRAPE } from '../gen/battlefield.js';
+import { APART, PLACES, STRIP } from '../gen/battlefield.js';
 import { hostile } from './sides.js';
 import { gunFire } from './spotted.js';
 import { gunPoint, pivotPoint, turnPivot } from './pivots.js';
-import { createVehicles, leftOf, squadOf, thirdsAt } from './vehicles.js';
+import { createVehicles, squadOf, thirdsAt } from './vehicles.js';
+import { ARMS, createExchanges } from './warexchange.js';
+import { createSquads } from './warsquads.js';
 import { Vector3 } from 'three';
 
 /** Whose the places are as it begins, from your end: yours, nobody's, theirs. */
@@ -18,36 +20,24 @@ export const LARGER = 1.25;
 export const ARMY = 12, SQUAD = 3, NEXT = [7, 12];
 /** A bunker: its hull, and its two guns, which fire in turn at whoever is before them, a flier of the other side first. */
 export const BUNKER = Object.freeze({ hull: 260, reach: 300, every: 0.4, damage: 3, shot: 260, spread: 1.4 });
-/** The share of its damage a gun does: yours at what you hit a moment ago, and at the rest; theirs at what is yours. What stands in a scrape takes this much of either's. */
-export const FIRE = Object.freeze({ spotted: 0.65, yours: 0.15, theirs: 0.2, dugIn: 0.6 });
+/** …and what it fires at whoever is on the ground: the same, drawn as its own (render/warshots.js). */
+const RATTLE = Object.freeze({ ...BUNKER, arm: 'rattle' });
+/** How much of its damage a gun does (they fire less than half the time, so it may be more than the whole): yours at what you hit a moment ago, and at the rest; theirs at what is yours. What stands in a scrape takes this much of either's. */
+export const FIRE = Object.freeze({ spotted: 1.9, yours: 0.45, theirs: 0.52, dugIn: 0.6 });
 /** A place falls with its guns gone and a vehicle of the other side within `near` of its mast along the strip, none of its own there, for `for` seconds. */
 export const TAKES = Object.freeze({ near: 60, for: 4 });
 
-const UP_TO = 2;                 // they come up to where their own fight at this many times their speed
-const BEHIND = 150;              // that is, till they are this near to their own foremost
-const STAND_OFF = Object.freeze({ vehicle: 75, stand: 95 }); // a tank goes no nearer than this to what it shoots at, along the strip
-const MEETS = 46;                // nor to a vehicle of theirs on its own lane, whether it sees that or not
-const SITS = [7, 14];            // s it fights from one scrape before it goes on to the next
-const TRAILS = Object.freeze({ flaktank: 55, rack: 85, siegegun: 130 }); // these keep this far behind the foremost tank of their side
 const PAST = 24;                 // they go this far past the mast of the place they are to take
-const BACKS = Object.freeze({ odds: 0.2, under: 0.5, by: 55, speed: 0.7, waits: 12 }); // one in so many, hurt under so much of its hull, backs off so far, at this share of its speed, and holds there for so long (s)
-const ROOM = 45;                 // a squad sets out only where nobody stands this near to its places
-const BLOCKS = 60;                // one that keeps back drives on all the same with a tank of its own this near behind it on its lane
+const LINES = [16, 52, 105, 180], DEEP = 28; // so far behind its first line an army's four squads begin, and up to so much more
+const SETS_OUT = 60;             // a squad's foremost sets out this far into the strip
+const NO_ROOM = 1.5;             // s till it is tried again where there was no room to set out
+const BESIDE = 20;               // the room each leaves to either side of it, at Cairn's size
 const LOOK = 0.5;                // s between a bunker's looks for a foe
 const AIM_UP = 2.5;              // a shot at a vehicle is laid this far over its middle: at its turret, which shows over a scrape's lip
 const KINDS = Object.freeze(['stand', 'vehicle']);
 const JOBS = Object.freeze({ tank: ['vehicle', 'stand'], siegegun: KINDS, rack: ['vehicle', 'stand'], flaktank: [] });
-const TRIPLES = LANES.length - SQUAD + 1; // of the lanes, those side by side a squad may have
 
 const _from = new Vector3(), _way = new Vector3();
-
-/** The lanes of `field` as `side`'s vehicles drive them (`way` 1: yours, from your end; -1: theirs), as createVehicles asks for them. */
-function lanesOf(field, way, ways) {
-  return field.lanes.map(({ points }) => {
-    const mine = way > 0 ? points : [...points].reverse(), left = leftOf(mine), n = mine.length - 1;
-    return { way: ways[0], points: mine, breach: n, hold: n, left, rank: left };
-  });
-}
 
 /**
  * The battle over `field` (gen/battlefield.js): `yours` and `theirs` the two navies, `role` one of ROLES. `world`: `{ sim, emit, spent, clear, arms, drawn(side, kind), vehicle(side, hull, x, z, yaw, body, paint), gun(side, x, z, yaw) (a post's flak gun) }`,
@@ -57,7 +47,7 @@ export function createGroundWar(world, { seed, yours, theirs, role = 'push', fie
   const { sim, emit } = world, rng = createRng(seed).fork('ground war'), { at } = field, [mine, open] = ROLES[role], thirds = thirdsAt(sector);
   const along = (ship) => at.u(ship.flight.position.x, ship.flight.position.z);
   const places = field.places.map((p, i) => ({ ...p, n: i, side: i < mine ? yours : i < mine + open ? null : theirs, held: 0, by: null, gun: null, bunker: null, spot: p.mast, from: { gun: p.gun, bunker: p.bunker } }));
-  const armies = [yours, theirs].map((side, k) => ({ side, way: k ? -1 : 1, fore: -Infinity, next: 0, sent: rng.int(0, TRIPLES - 1), marks: [], prey: null, foe: null, driven: null, lanes: null }));
+  const armies = [yours, theirs].map((side, k) => ({ side, way: k ? -1 : 1, fore: -Infinity, next: 0, sent: 0, marks: [], prey: null, foe: null, driven: null, squads: [], paths: null, ways: [{ from: 'end', points: null, breach: 0 }] }));
   armies[0].foe = armies[1];
   armies[1].foe = armies[0];
   armies[0].prey = []; // (theirs go for you and your wing, as at Cairn)
@@ -66,96 +56,30 @@ export function createGroundWar(world, { seed, yours, theirs, role = 'push', fie
   /** How far along its own way what stands at `u` is, for army `a`. */
   const on = (a, u) => (a.way > 0 ? u : (PLACES - 1) * APART - u);
 
-  // ---------- how one drives ----------
-
-  /** Whether something of theirs, on the lane `v` drives, is close ahead. */
-  function meets(a, v, u) {
-    const { list } = a.foe.driven;
-    for (let i = 0; i < list.length; i++) if (list[i].ship.alive && list[i].war.lane === v.war.lane) { const d = on(a, along(list[i].ship)) - u; if (d > 0 && d < MEETS) return true; }
-    return false;
-  }
-  /** Whether `v` stands in the way of a tank of its own on its lane. */
-  function blocks(a, v, u) {
-    const { list } = a.driven;
-    for (let i = 0; i < list.length; i++) if (list[i].kind === 'tank' && list[i].ship.alive && list[i].war.lane === v.war.lane) { const d = u - on(a, along(list[i].ship)); if (d > 0 && d < BLOCKS) return true; }
-    return false;
-  }
-  /** How many times its speed `v` of army `a` drives at now (see createVehicles' `pace`). */
-  function pace(a, v, dt) {
-    const { war, ship } = v, u = on(a, along(ship)), p = ship.flight.position;
-    if (war.backs === null && ship.dmg.hull < ship.dmg.hullMax * BACKS.under) war.backs = rng.chance(BACKS.odds) ? BACKS.by : 0;
-    if (war.backs > 0) {
-      war.backs -= BACKS.speed * v.st.speed * dt;
-      war.dug = false;
-      war.holds = BACKS.waits;
-      return -BACKS.speed;
-    }
-    if (war.holds > 0) { war.holds -= dt; return 0; }
-    const own = v.kind === 'tank' || blocks(a, v, u) ? Infinity : a.fore - TRAILS[v.kind];
-    if (u >= Math.min(own, a.limit) || meets(a, v, u)) return 0;
-    const aim = v.kind === 'tank' && v.aim?.e.alive ? v.aim : null;
-    if (aim) {
-      if (on(a, along(aim.e)) - u < STAND_OFF[aim.kind]) return 0;
-      if (war.sits > 0) { war.sits -= dt; return 0; }
-    }
-    // The next scrape on its lane: it stops there while it has something to shoot at.
-    const s = war.scrapes[war.next];
-    if (!s) war.dug = false; // (past the last)
-    else {
-      const d = on(a, s.u) - u;
-      war.dug = Math.hypot(s.x - p.x, s.z - p.z) < SCRAPE.long * 0.6;
-      if (d < 0.5) { war.next++; if (aim && v.kind === 'tank') war.sits = rng.range(...SITS); }
-    }
-    return a.fore - u > BEHIND ? UP_TO : 1;
-  }
+  const squads = createSquads({ field, armies, rng: rng.fork('squads'), on }), exchanges = createExchanges({ armies, rng: rng.fork('exchanges'), now: () => sim.time });
 
   // ---------- the two armies ----------
 
   for (const a of armies) {
-    const ways = Array.from({ length: TRIPLES }, (_, w) => ({ from: 'end', w, points: null, breach: 0 })), lanes = lanesOf(field, a.way, ways);
-    for (const way of ways) way.points = lanes[way.w + 1].points.map(({ x, z }) => [x, z]);
-    const scrapes = LANES.map((_, l) => field.scrapes.filter((s) => s.lane === l).sort((p, q) => a.way * (p.u - q.u)));
-    a.lanes = lanes;
-    a.scrapes = scrapes;
     a.driven = createVehicles({ sim, emit, spent: world.spent, drawn: (kind) => world.drawn(a.side, kind), vehicle: (...of) => world.vehicle(a.side, ...of), arms: world.arms, clear: world.clear }, {
       ground: {
-        ways, lane: (w, kind, i) => lanes[w + i], closes: () => null, route: () => null, tall: () => false,
+        ways: a.ways, lane: (w, kind, i) => a.paths[i], closes: () => null, route: () => null, tall: () => false,
         marks: a.marks, jobOf: (kind) => JOBS[kind], atGoal: KINDS, reached() {},
-        prey: a.prey, pace: (v, dt) => pace(a, v, dt), aimUp: AIM_UP, leans: true, size: LARGER,
+        prey: a.prey, pace: (v, dt) => squads.pace(a, v, dt), weapons: ARMS, bears: (v, e) => squads.bears(a, v, e), fires: exchanges.fires, begins: exchanges.begins, aimUp: AIM_UP, leans: true, size: LARGER, beside: BESIDE,
       }, rng: rng.fork(`${a.side} drives`), squad: (n) => squadOf(n, thirds),
     });
   }
-  /** What a battle keeps of each of a squad: its lane, the scrapes on it and which is next, how long it still sits in one, whether it is `dug` in, and whether it backs off when hurt (null: not yet asked). */
-  function enlist(a, squad, w) {
-    squad.forEach((v, i) => {
-      const lane = w + i, u = on(a, along(v.ship)), scrapes = a.scrapes[lane];
-      let next = scrapes.findIndex((s) => on(a, s.u) > u);
-      if (next < 0) next = scrapes.length;
-      v.war = { lane, scrapes, next, sits: 0, dug: false, backs: null, holds: 0 };
-      v.ship.ai.war = v.war;
-      a.foe.marks.push({ e: v.ship, kind: 'vehicle' });
-    });
-  }
-  /** Whether nobody stands where a squad on the threes `w` would set out from. */
-  function clearAt(a, w) {
-    for (const { driven: { list } } of armies) for (let i = 0; i < list.length; i++) if (list[i].ship.alive) for (let l = w; l < w + SQUAD; l++) {
-      const { x, z } = a.lanes[l].points[0], p = list[i].ship.flight.position;
-      if (Math.hypot(p.x - x, p.z - z) < ROOM) return false;
-    }
+  /** The next squad of `a`, its foremost `lead` along its way; whether there was room for it. */
+  function send(a, lead) {
+    const squad = squads.muster(a, lead, squadOf(a.sent, thirds));
+    if (!squad) return false;
+    a.sent++;
+    for (const v of squad.all) a.foe.marks.push({ e: v.ship, kind: 'vehicle' });
     return true;
-  }
-  /** The next squad of `a` sets out from its end of the strip, on the threes `w`. */
-  function send(a, w) {
-    const [x, z] = [a.lanes[w + 1].points[0].x, a.lanes[w + 1].points[0].z];
-    enlist(a, a.driven.setDown('end', { x, z }, null, null, w), w);
   }
   /** Those that stand on the ground as it begins: four squads, the first nearest to where the two meet. */
   function drawUp(a) {
-    const line = a.line;
-    for (let k = 0; k * SQUAD < ARMY; k++) {
-      const w = a.sent++ % TRIPLES, back = line - [20, 85, 160, 240][k], first = a.lanes[0].points[0].u;
-      enlist(a, a.driven.place(w, (i) => Math.max(1, Math.round(Math.abs((a.way > 0 ? back : (PLACES - 1) * APART - back) - first) / 20) - (i === 2 ? 2 : 0) - (i === 1 ? 1 : 0))), w);
-    }
+    for (const back of LINES) for (let more = 0; more < 200 && !send(a, a.line - back - rng.range(0, DEEP) - more); more += 20);
   }
 
   // ---------- the places ----------
@@ -221,14 +145,14 @@ export function createGroundWar(world, { seed, yours, theirs, role = 'push', fie
     const look = (e, near = 1) => {
       if (!seen(e, from)) return;
       const d = e.flight.position.distanceTo(from) * near;
-      if (d < least && inFront(ship, e) && world.clear(from, e.flight.position, e)) [best, least] = [e, d];
+      if (d < least && inFront(ship, e) && (!e.grounded || exchanges.answers(e)) && world.clear(from, e.flight.position, e)) [best, least] = [e, d];
     };
     if (a.prey) for (const e of a.prey) look(e);
     else { look(sim.player, 0.6); for (const w of sim.wing) if (w.side === sim.player.side) look(w); }
     if (!best) for (const m of a.marks) if (m.kind === 'vehicle') look(m.e);
     return best;
   }
-  const inFront = (ship, e) => { _way.set(0, 0, -1).applyQuaternion(ship.flight.quaternion); const p = ship.flight.position, q = e.flight.position; return (q.x - p.x) * _way.x + (q.z - p.z) * _way.z > 0.35 * Math.hypot(q.x - p.x, q.z - p.z); };
+  const inFront = (ship, e) => { _way.set(0, 0, -1).applyQuaternion(ship.flight.quaternion); const p = ship.flight.position, q = e.flight.position; return (q.x - p.x) * _way.x + (q.z - p.z) * _way.z > (e.grounded ? 0.52 : 0.35) * Math.hypot(q.x - p.x, q.z - p.z); };
   function fireBunker(b, dt) {
     const { ship } = b;
     b.look -= dt;
@@ -240,7 +164,7 @@ export function createGroundWar(world, { seed, yours, theirs, role = 'push', fie
     const g = ship.ai.shots++ % 2;
     b.wait = ship.ai.shots % 6 === 0 ? BUNKER.every * 4 : BUNKER.every; // in bursts, with gaps
     ship.pivots[0].fired = sim.time;
-    world.arms.light(ship, gunPoint(ship, g, _from), world.arms.lead(_from, b.foe, BUNKER, _way), BUNKER);
+    world.arms.light(ship, gunPoint(ship, g, _from), world.arms.lead(_from, b.foe, BUNKER, _way), b.foe.grounded ? RATTLE : BUNKER);
   }
 
   // ---------- the whole of it ----------
@@ -268,6 +192,8 @@ export function createGroundWar(world, { seed, yours, theirs, role = 'push', fie
     places, field, yours, theirs, role,
     /** Both armies: `{ side, way, driven, marks }`, yours first. */
     armies,
+    /** Where they fire now (warexchange.js `list`). */
+    exchanges: exchanges.list,
     by: theirs,
     get vehicles() { return armies[1].driven.list; },
     brings: armies.flatMap(({ side }) => ['tank', ...thirds, 'bunker'].map((vehicle) => ({ vehicle, side }))),
@@ -298,6 +224,8 @@ export function createGroundWar(world, { seed, yours, theirs, role = 'push', fie
         for (const p of places) if (p.gun?.alive && p.gun.friendly) p.gun.ai.quarry = nearestOf(prey, p.gun);
       }
       lines();
+      squads.step(dt);
+      exchanges.step(dt);
       for (const a of armies) {
         a.driven.step(dt);
         gone(a.marks, isGone);
@@ -308,11 +236,9 @@ export function createGroundWar(world, { seed, yours, theirs, role = 'push', fie
       for (const a of armies) {
         a.next -= dt;
         if (a.next > 0 || a.driven.list.length + SQUAD > ARMY) continue;
-        const n = a.driven.list.length, w = a.sent % TRIPLES;
-        if (!clearAt(a, w)) { a.sent++; continue; } // (the next threes, a step later)
+        const n = a.driven.list.length;
+        if (!send(a, (a.way > 0 ? STRIP.from : (PLACES - 1) * APART - STRIP.to) + SETS_OUT + rng.range(0, SETS_OUT))) { a.next = NO_ROOM; continue; }
         a.next = rng.range(...NEXT);
-        a.sent++;
-        send(a, w);
         for (let i = n; i < a.driven.list.length; i++) known(a.driven.list[i].ship, a.side);
       }
     },

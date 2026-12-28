@@ -1,5 +1,6 @@
-// A capital ship's whole death flown and drawn as the game does both, for tests/bastiondeath.test.js and tests/talondeath.test.js.
+// A capital ship's whole death flown and drawn as the game does both, for tests/bastiondeath.test.js, talondeath.test.js and capitaldeathperf.test.js.
 import * as THREE from 'three';
+import { MERIDIAN } from '../src/gen/capitalplan.js';
 import { hullPoint } from '../src/sim/boss.js';
 import { controls, DT } from './simkit.js';
 
@@ -32,3 +33,11 @@ export function shown(sim, cap) {
   const named = (name) => { const out = []; gfx.scene.traverse((o) => { if (o.name === name) out.push(o); }); return out; };
   return { step, events, at: () => time, sections: () => named('section'), whole: () => named('capital').length, group: () => gfx.scene };
 }
+
+/** The Talon's coupling `i` open, broken by one shot of yours from close by, a step from its end. */
+export function shoot(sim, i) {
+  const p = sim.finisher.parts[i], up = p.mount.up.clone();
+  sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(up, p.radius + 4), vel: up.multiplyScalar(-400), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+}
+/** Beside its coupling `i`, in the slot. */
+export const beside = (i) => MERIDIAN.shells[i].coupling.pos.map((v, c) => v + [22, -10, 24][c]);
