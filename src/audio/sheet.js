@@ -54,7 +54,7 @@ export const SHEET = Object.freeze({
   nova: 0.685,
   refract: 1.05,
   starfall: 0.8,
-  starfallGo: 0.8,
+  starfallGo: 0.65,
   arcburst: 0.855,
   phaseblink: 0.873,
   beamsurge: 1.16,
