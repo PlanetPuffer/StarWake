@@ -3,30 +3,32 @@
 // createTerrain), so what is flown over, driven on, shot into and drawn is one ground.
 //
 // Places are given as `u`, along the strip from your first place toward theirs, and `v`, to the right of that. Five places stand
-// 300 apart, five lanes run the length of it 80 apart, and nothing dug lies across a lane but the scrapes tanks fight from.
+// 300 apart. Nothing on it is in rows: pits, trenches' gaps, scrapes, wire and posts lie as chance has them, and whoever drives finds a way between (battleways.js).
 import { createRng } from '../core/rng.js';
+import { WAY, createWays } from './battleways.js';
+import { hypot2 } from '../sim/hypot.js';
 import { smooth } from './terrain.js';
 
 /** The strip: from `from` to `to` along, `half` to each side and `wide` more on one, `rim` over which it goes back to the land as it is; your first place stands `ahead` of where you arrive. */
 export const STRIP = Object.freeze({ from: -150, to: 1350, half: 260, wide: 160, rim: 260, ahead: 350 });
 export const PLACES = 5, APART = 300;
-/** The lanes' middles, across. */
-export const LANES = Object.freeze([-160, -80, 0, 80, 160]);
-/** Where a post's gun, bunker and mast stand, across: between two lanes each. */
-export const POST = Object.freeze({ gun: 120, bunker: -120, mast: 40 });
-/** No lane is steeper than this anywhere along it (degrees). */
-export const LANE_SLOPE = 18;
+/** Where a post's gun, bunker and mast stand, across, the first two on either side of the middle, and how far along from the place itself. */
+export const POST = Object.freeze({ gun: [95, 175], bunker: [95, 175], mast: [15, 60], along: 26 });
+/** Nowhere anyone drives is it steeper than this (degrees). */
+export const STEEPEST = 18;
 /** A scrape: a tank's length of lane dug `deep`, `long` and `broad` half ways, its earth thrown up `lip` high before and behind it: whoever stands in it shows its turret alone. */
 export const SCRAPE = Object.freeze({ deep: 2.2, long: 24, broad: 13, lip: 0.7 });
 
 const NODE = 5;                 // the ground is worked out at points this far apart, and lies straight between them (what is drawn is the same points: surface.js)
-const STEP = 20;                // between two of a lane's points
 const KEEP = 0.15, MOST = 16, SOFT = 60;   // of its rise and fall round the line down its middle the strip keeps this share, never more than about this much, and nothing sharper than the land's height at points SOFT apart can tell: a mesa's edge is a slope a tank climbs
-const KNOTS = 150, CLIMB = 0.09; // that line goes by the land's mean height at places this far apart, and climbs no more than this from one to the next
+const EVEN = [-160, -80, 0, 80, 160], KNOTS = 150, CLIMB = 0.09; // that line goes by the land's mean height at EVEN across, at places this far apart, and climbs no more than this from one to the next
 const HEADINGS = 16, LEANS = [-35, -18, 0, 18, 35]; // the ways the strip is tried: where you face as you arrive, and how far to one side it runs from there (degrees)
-const LANE_ROOM = 17;           // to either side of a lane's middle nothing is dug
-const WANDER = 9;               // a lane leaves its middle by this much at the most
-const CRATERS = 104, SMALL = [7, 14], BIG = [14, 30]; // pits between the lanes, and past them where there is room for more
+const CRATERS = 104, SMALL = [7, 14], BIG = [14, 30], GREAT = 0.3; // pits, so many of them great ones
+const SCRAPES = 56;             // scrapes, strewn, each turned its own way by up to ASKEW
+const ASKEW = 0.5;
+const GAPS = 5, OPEN = [54, 74], GAP = [36, 16]; // a trench is broken in so many places, so wide, and nothing lies so near to the middle of one, along and across
+const BELTS = 26, OLD = 22;     // clumps of what bars a tank's way, and hulks of days before
+const RUTS = 7;                 // ways that have been driven so often that they show
 const PIT = Math.sqrt(6);       // a pit's earth is thrown so many times its size
 const BIN = 20;                 // what is dug is looked up by where along the strip it is, in stretches this long
 const TRENCHES = Object.freeze([118, 228, 972, 1082]); // two lines a side, along, broken where a lane goes through
@@ -56,8 +58,8 @@ function middleLine(at, heightAt) {
   const from = STRIP.from - STRIP.rim, n = Math.ceil((STRIP.to + STRIP.rim - from) / KNOTS) + 1, line = [];
   for (let k = 0; k < n; k++) {
     let sum = 0;
-    for (const v of LANES) sum += heightAt(at.x(from + k * KNOTS, v), at.z(from + k * KNOTS, v));
-    line.push(sum / LANES.length);
+    for (const v of EVEN) sum += heightAt(at.x(from + k * KNOTS, v), at.z(from + k * KNOTS, v));
+    line.push(sum / EVEN.length);
   }
   const rise = CLIMB * KNOTS;
   for (let k = 1; k < n; k++) line[k] = clamp(line[k], line[k - 1] - rise, line[k - 1] + rise);
@@ -108,38 +110,56 @@ function layStrip(heightAt, r) {
   return { ...best, side };
 }
 
-/** How far a lane's way lies off its middle at `u`. */
-const wander = (l, u) => WANDER * (0.65 * Math.sin(u / 83 + l * 2.4) + 0.35 * Math.sin(u / 37 + l * 5.1));
+/** Where each place's gun, bunker and mast stand: `[{ gun, bunker, mast }]`, `[u, v]` each, on no one line from end to end. */
+function planPosts(r) {
+  return Array.from({ length: PLACES }, (_, p) => {
+    const s = r.chance(0.5) ? 1 : -1, off = () => p * APART + r.range(-POST.along, POST.along);
+    return { gun: [off(), s * r.range(...POST.gun)], bunker: [off(), -s * r.range(...POST.bunker)], mast: [p * APART, (r.chance(0.5) ? 1 : -1) * r.range(...POST.mast)] };
+  });
+}
 
-/** What is dug into the strip: `pits` `[{ u, v, r }]`, `cuts` (a trench's stretches, `[{ line: [[u, v]], way }]`, `way` the side its higher bank is on) and `scrapes` `[{ lane, u, v }]`. */
-function planDug(r, side) {
-  const pits = [], cuts = [], scrapes = [];
+/**
+ * What is dug into the strip and left lying on it: `pits` `[{ u, v, r }]`, `cuts` (a trench's stretches, `[{ line: [[u, v]], way }]`, `way` the side its higher bank is on), `scrapes` `[{ u, v, a }]` (`a` how far it is turned),
+ * `belts` (clumps of traps, wire and stakes: `[{ u, v, kind, long, turn }]`) and `hulks` `[{ u, v }]` of days before; clear of the `posts`.
+ */
+function planDug(r, side, posts) {
+  const pits = [], cuts = [], gaps = [], scrapes = [], belts = [], hulks = [], stood = posts.flatMap(({ gun, bunker, mast }) => [[...gun, 24], [...bunker, 24], [...mast, 10]]);
+  const byPost = (u, v, room) => stood.some(([a, b, own]) => Math.hypot(u - a, v - b) < own + room), left = -STRIP.half - (side < 0 ? STRIP.wide : 0), right = STRIP.half + (side > 0 ? STRIP.wide : 0);
+  const byCut = (u, v, room) => cuts.some((c) => Math.abs(c.line[0][0] - u) < room + 14 && v > c.line[0][1] - room && v < c.line.at(-1)[1] + room);
+  const inGap = (u, v, room) => gaps.some(([a, b]) => Math.abs(u - a) < GAP[0] + room && Math.abs(v - b) < GAP[1] + room);
   for (const u of TRENCHES) {
-    const way = u < 600 ? 1 : -1, edges = [...LANES.flatMap((v) => [v - LANE_ROOM - 5, v + LANE_ROOM + 5])];
-    for (let k = 0; k <= LANES.length; k++) {
-      const a = k === 0 ? -STRIP.half + r.range(10, 40) : edges[2 * k - 1], b = k === LANES.length ? STRIP.half - r.range(10, 40) : edges[2 * k];
-      const line = [], out = r.range(-8, 8);
+    const way = u < 600 ? 1 : -1, wide = (2 * STRIP.half) / GAPS, edges = [-STRIP.half + r.range(10, 40)];
+    for (let k = 0; k < GAPS; k++) { const v = -STRIP.half + wide * (k + 0.5) + r.range(-0.33, 0.33) * wide, open = r.range(...OPEN) / 2; edges.push(v - open, v + open); gaps.push([u, v]); }
+    edges.push(STRIP.half - r.range(10, 40));
+    for (let k = 0; k < edges.length; k += 2) {
+      const a = edges[k], b = edges[k + 1], line = [], out = r.range(-14, 14);
+      if (b - a < 24) continue;
       for (let v = a, i = 0; v < b + 1; v += (b - a) / Math.max(2, Math.round((b - a) / 14)), i++) line.push([u + out + (i % 4 < 2 ? -5 : 5) + r.range(-1.5, 1.5), v]);
       cuts.push({ line, way });
     }
   }
-  for (let l = 0; l < LANES.length; l++) for (let p = 0; p < PLACES - 1; p++) for (const f of [0.2, 0.5, 0.8]) {
-    const u = (p + f) * APART + r.range(-14, 14);
-    if (TRENCHES.some((t) => Math.abs(t - u) < 6)) continue;
-    scrapes.push({ lane: l, u, v: LANES[l] + wander(l, u) });
+  for (let tries = 0; scrapes.length < SCRAPES && tries < 2000; tries++) {
+    const u = r.range(20, (PLACES - 1) * APART - 20), v = r.range(-STRIP.half + 25, STRIP.half - 25);
+    if (byPost(u, v, 22) || byCut(u, v, 30) || scrapes.some((s) => Math.hypot(s.u - u, s.v - v) < 56)) continue;
+    scrapes.push({ u, v, a: r.range(-ASKEW, ASKEW) });
   }
-  const offLane = (v) => Math.min(...LANES.map((l) => Math.abs(v - l)));
-  const posts = Array.from({ length: PLACES }, (_, p) => p * APART);
-  for (let tries = 0; pits.length < CRATERS && tries < 3000; tries++) {
-    const u = r.range(STRIP.from + 20, STRIP.to - 20), v = r.range(-STRIP.half - (side < 0 ? STRIP.wide : 0), STRIP.half + (side > 0 ? STRIP.wide : 0)), out = Math.abs(v) > 160 + LANE_ROOM;
-    const size = r.range(...(out && r.chance(0.45) ? BIG : SMALL)), reach = size * 1.45;
-    if (offLane(v) < LANE_ROOM + reach) continue;
-    if (posts.some((p) => Math.abs(u - p) < 24 + reach && Math.abs(Math.abs(v) - 120) < 24 + reach) || posts.some((p) => Math.hypot(u - p, v - POST.mast) < 8 + reach)) continue;
-    if (cuts.some((c) => Math.abs(c.line[0][0] - u) < reach + 14 && v > c.line[0][1] - reach && v < c.line.at(-1)[1] + reach)) continue;
-    if (pits.some((p) => Math.hypot(p.u - u, p.v - v) < (p.r + size) * 1.05)) continue;
+  const byScrape = (u, v, room) => scrapes.some((s) => Math.hypot(s.u - u, s.v - v) < SCRAPE.long + room);
+  for (let tries = 0; pits.length < CRATERS && tries < 4000; tries++) {
+    const u = r.range(STRIP.from + 20, STRIP.to - 20), v = r.range(left, right), size = r.range(...(r.chance(GREAT) ? BIG : SMALL)), reach = size * 1.45;
+    if (byPost(u, v, reach) || byCut(u, v, reach) || inGap(u, v, reach) || byScrape(u, v, reach - 6) || pits.some((p) => Math.hypot(p.u - u, p.v - v) < (p.r + size) * 1.05)) continue;
     pits.push({ u, v, r: size });
   }
-  return { pits, cuts, scrapes };
+  for (let tries = 0; belts.length < BELTS && tries < 600; tries++) {
+    const b = { u: r.range(40, (PLACES - 1) * APART - 40), v: r.range(-STRIP.half, STRIP.half), kind: r.pick([0, 0, 1, 2, 2, 3]), long: r.range(18, 60), turn: r.range(-0.7, 0.7) };
+    if (byPost(b.u, b.v, 20 + b.long * 0.5) || inGap(b.u, b.v, 10 + b.long * 0.9) || byScrape(b.u, b.v, b.long * 0.5) || belts.some((o) => Math.hypot(o.u - b.u, o.v - b.v) < 40 + b.long)) continue;
+    belts.push(b);
+  }
+  for (let tries = 0; hulks.length < OLD && tries < 600; tries++) {
+    const u = r.range(60, (PLACES - 1) * APART - 60), v = r.range(-STRIP.half + 10, STRIP.half - 10);
+    if (byPost(u, v, 16) || byScrape(u, v, 4) || byCut(u, v, 10) || inGap(u, v, 14) || hulks.some((h) => Math.hypot(h.u - u, h.v - v) < 34)) continue;
+    hulks.push({ u, v });
+  }
+  return { pits, cuts, scrapes, belts, hulks };
 }
 
 /** How far (u, v) is from the line through `pts`, and on which side of it: `out[0]`, `out[1]` (1 along +u). */
@@ -165,21 +185,18 @@ function byStretch(list, reach) {
 }
 
 /**
- * The battlefield on the ground whose own height is `heightAt`, for `seed`: `{ facing (the way you arrive, radians from -z toward +x), side, places: [{ u, mast, gun, bunker }] (each { x, z }), lanes: [{ v, points: [{ x, z, u }] }]
- * (from your end to theirs), scrapes: [{ lane, u, x, z }], at (its frame: x(u, v), z(u, v), u(x, z), v(x, z)), over(heightAt), torn(x, z, room), soil(x, z, out) }`: `over` gives the land with the strip in it, `torn` whether
+ * The battlefield on the ground whose own height is `heightAt`, for `seed`: `{ facing (the way you arrive, radians from -z toward +x), side (1 or -1: where it is wider), places: [{ u, mast, gun, bunker }] (each { x, z }), scrapes: [{ u, v, a, x, z }], pits, belts, hulks (planDug's),
+ * ways (createWays': how one drives over it), at (its frame: x(u, v), z(u, v), u(x, z), v(x, z)), over(heightAt), torn(x, z, room), soil(x, z, out) }`: `over` gives the land with the strip in it, `torn` whether
  * (x, z) is within `room` of the strip itself, `soil` how `black`, how freshly `turned` and how `worn` the earth is there (0 to 1 each) and how much of the strip's own it is (`own`).
  */
 export function planBattlefield(seed, heightAt) {
-  const r = createRng(seed).fork('battlefield'), { at, line, facing, heading, side } = layStrip(heightAt, r.fork('lay')), own = softened(at, line, heightAt), dug = planDug(r.fork('dug'), side), off = [0, 0];
+  const r = createRng(seed).fork('battlefield'), { at, line, facing, heading, side } = layStrip(heightAt, r.fork('lay')), own = softened(at, line, heightAt), posts = planPosts(r.fork('posts')), dug = planDug(r.fork('dug'), side, posts), off = [0, 0];
   const spot = (u, v) => ({ x: at.x(u, v), z: at.z(u, v) });
-  const lanes = LANES.map((v, l) => {
-    const points = [];
-    for (let u = STRIP.from; u <= STRIP.to; u += STEP) points.push({ ...spot(u, v + wander(l, u)), u });
-    return { v, points };
-  });
-  const places = Array.from({ length: PLACES }, (_, p) => ({ u: p * APART, mast: spot(p * APART, POST.mast), gun: spot(p * APART, POST.gun), bunker: spot(p * APART, POST.bunker) }));
+  const places = posts.map(({ gun, bunker, mast }, p) => ({ u: p * APART, mast: spot(...mast), gun: spot(...gun), bunker: spot(...bunker) }));
+  const ways = createWays({ strip: STRIP, high: own, side, at, ...dug, posts });
+  const rutted = r.fork('ruts'), ruts = Array.from({ length: RUTS }, (_, i) => ({ deep: rutted.range(0.35, 0.9), v: ways.line(1, STRIP.from, rutted.range(-0.8, 0.8) * STRIP.half, ways.wander(rutted, i % 2 ? rutted.range(-0.8, 0.8) * STRIP.half : 0)) }));
 
-  const pitsAt = byStretch(dug.pits, (p) => [p.u - p.r * PIT, p.u + p.r * PIT]), cutsAt = byStretch(dug.cuts, ({ line: [[u]] }) => [u - 34, u + 34]), scrapesAt = byStretch(dug.scrapes, ({ u }) => [u - 34, u + 34]);
+  const pitsAt = byStretch(dug.pits, (p) => [p.u - p.r * PIT, p.u + p.r * PIT]), cutsAt = byStretch(dug.cuts, ({ line: [[u]] }) => [u - 34, u + 34]), scrapesAt = byStretch(dug.scrapes, ({ u }) => [u - 40, u + 40]);
   /** What is dug or heaped at (u, v), in units up; with `out`, what the earth there looks like is put in it. */
   function digs(u, v, out = null) {
     let h = 0, black = 0, turned = 0, worn = 0;
@@ -206,16 +223,17 @@ export function planBattlefield(seed, heightAt) {
       if (out) { black = Math.max(black, 1 - smooth(TRENCH - 1, TRENCH + 2, d)); turned = Math.max(turned, 1 - smooth(9, 18, d)); }
     }
     for (let k = 0; k < scrapes.length; k++) {
-      const s = scrapes[k], x = Math.abs(u - s.u), y = Math.abs(v - s.v);
+      const s = scrapes[k], c = Math.cos(s.a), n = Math.sin(s.a), x = Math.abs((u - s.u) * c + (v - s.v) * n), y = Math.abs((v - s.v) * c - (u - s.u) * n);
       if (x > 34 || y > 22) continue;
       const broad = 1 - smooth(SCRAPE.broad - 6, SCRAPE.broad + 5, y);
       h += broad * (SCRAPE.lip * Math.exp(-(((x - SCRAPE.long - 3) / 5) ** 2)) - SCRAPE.deep * (1 - smooth(4, SCRAPE.long, x)));
       if (out) turned = Math.max(turned, broad * (1 - smooth(SCRAPE.long, SCRAPE.long + 10, x)));
     }
     if (out) {
-      for (let l = 0; l < LANES.length; l++) { // two ruts, the middle lane's a road
-        const d = Math.abs(v - LANES[l] - wander(l, u));
-        if (d < 16) worn = Math.max(worn, (l === 2 ? 0.95 : 0.6) * Math.exp(-(((d - 5.2) / 2.6) ** 2)), l === 2 ? 0.5 * (1 - smooth(6, 13, d)) : 0);
+      const t = clamp((u - STRIP.from) / WAY, 0, ruts[0].v.length - 1.001), i = Math.floor(t), f = t - i;
+      for (let l = 0; l < ruts.length; l++) { // two ruts, where many have driven
+        const { v: line, deep } = ruts[l], d = Math.abs(v - line[i] * (1 - f) - line[i + 1] * f) / hypot2(1, (line[i + 1] - line[i]) / WAY);
+        if (d < 16) worn = Math.max(worn, deep * Math.exp(-(((d - 5.2) / 2.6) ** 2)));
       }
       out.black = black; out.turned = turned; out.worn = worn;
     }
@@ -229,7 +247,7 @@ export function planBattlefield(seed, heightAt) {
   const within = (u, v, room) => u > STRIP.from - room && u < STRIP.to + room && Math.abs(v) < STRIP.half + (v * side > 0 ? STRIP.wide : 0) + room;
 
   return {
-    facing, heading, side, places, lanes, at,
+    facing, heading, side, places, ways, at, pits: dug.pits, belts: dug.belts, hulks: dug.hulks,
     scrapes: dug.scrapes.map((s) => ({ ...s, ...spot(s.u, s.v) })),
     torn: (x, z, room = 0) => within(at.u(x, z), at.v(x, z), room),
     /** The land `below` with the strip in it. Each point is worked out once, the first time it is asked for: in a fight it is a look-up. */
@@ -264,7 +282,7 @@ export function planBattlefield(seed, heightAt) {
   };
 }
 
-/** Where nothing large may stand: circles down the length of `field` that take in every lane, as the sim's `clearings` are. */
+/** Where nothing large may stand: circles down the length of `field`, as the sim's `clearings` are. */
 export function fieldClearings({ at }) {
   const out = [];
   for (let u = STRIP.from; u <= STRIP.to; u += 100) out.push({ x: at.x(u, 0), z: at.z(u, 0), r: STRIP.half });
