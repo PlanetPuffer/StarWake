@@ -30,7 +30,7 @@ const AGAIN_FROM = 2, OTHERS = ['plain', 'bursts', 'charges', 'dash', 'warm'];
  */
 export function createRounds(rng) {
   const breath = createBreath(), stars = createStars(), warm = createWarmth(), again = createAgain(), swaps = rng.chance(0.5); // (A and B change places in some fights)
-  let next = 0, rests = 0, extra = [], waited = 0, began = false;
+  let next = 0, rests = 0, extra = [], waited = 0, began = false, last = null; // (the last begun but for a breath)
   const named = (what) => (swaps && what === 'bursts' ? 'charges' : swaps && what === 'charges' ? 'bursts' : what);
   const due = (share) => { let r = -1; if (share <= ROUNDS.from) { r = 0; while (r < LAST && share <= ROUNDS.each[r].to) r++; } return r; };
   const s = {
@@ -46,6 +46,7 @@ export function createRounds(rng) {
     get busy() { return breath.busy || stars.busy || warm.on || again.busy; },
     begin(what, you) {
       s.now = what;
+      if (what !== 'breath') last = what;
       waited = 0;
       began = false;
       if (what === 'breath') {
@@ -74,10 +75,10 @@ export function createRounds(rng) {
       }
       if ((rests -= dt) > 0 || !may) return null;
       const list = ROUNDS.each[round].does;
-      if (next > list.length && extra.length === 0) extra = others(named(list[list.length - 1]), round);
+      if (next > list.length && extra.length === 0) extra = others(round);
       if (next > list.length + extra.length) { next = 0; extra = []; }
       let what = next === 0 ? 'breath' : next <= list.length ? named(list[next - 1]) : extra[next - 1 - list.length];
-      if (what === 'again' && s.twin !== null) what = rng.pick(OTHERS); // one of you at a time
+      if (what === 'again' && s.twin !== null) what = rng.pick(OTHERS.filter((w) => w !== last)); // one of you at a time
       next++;
       s.begin(what, you);
       return what;
@@ -86,9 +87,9 @@ export function createRounds(rng) {
   };
   const turnOf = () => rng.range(0, 2 * Math.PI);
   /** Two more for a slice that lasts, neither the one just done nor the same twice. */
-  function others(before, round) {
-    const pool = OTHERS.filter((w) => w !== before);
-    const first = round >= AGAIN_FROM && s.twin === null && before !== 'again' ? 'again' : rng.pick(pool);
+  function others(round) {
+    const pool = OTHERS.filter((w) => w !== last);
+    const first = round >= AGAIN_FROM && s.twin === null && last !== 'again' ? 'again' : rng.pick(pool);
     return [first, rng.pick(pool.filter((w) => w !== first))];
   }
   return s;

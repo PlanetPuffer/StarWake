@@ -78,10 +78,11 @@ export function createAgain() {
         if (seen && !s.struck && s.position.distanceTo(you.position) < AGAIN.wide + radius) { s.struck = true; tell.strikes(AGAIN.harm); }
         const out = AGAIN.commits + AGAIN.past / s.velocity.length();
         s.on = Math.min(1, Math.max(0, (out + 0.3 - s.t) / 0.3));
-        if (s.t > out + 0.3) { go(i === 2 ? 'gathers' : 'rests'); if (i === 2) tell.gathers(); }
+        if (s.t > out + 0.3 && s.over) s.end(); // the one under way was the last
+        else if (s.t > out + 0.3) { go(i === 2 ? 'gathers' : 'rests'); if (i === 2) tell.gathers(); }
       } else if (s.mode === 'rests') {
         s.on = 0;
-        if (s.over) s.end(); // the one under way was the last
+        if (s.over) s.end();
         else if (s.t > AGAIN.rests) { s.chase++; go('leaves'); }
       } else { // the light gathers before you, and is a ship
         s.on = Math.min(1, s.t / AGAIN.gathers);
@@ -89,7 +90,8 @@ export function createAgain() {
         if (was === 0) s.velocity.set(0.55, 0.2, 0).applyQuaternion(you.quaternion).add(_v).multiplyScalar(AGAIN.before);
         s.position.copy(you.position).add(s.velocity);
         turn(_v);
-        if (s.t > AGAIN.gathers) { s.end(); tell.stands(); }
+        if (s.over) s.end(); // too late to be a ship
+        else if (s.t > AGAIN.gathers) { s.end(); tell.stands(); }
       }
     },
   };

@@ -146,7 +146,7 @@ test('nothing of it hangs or stands on once it is beaten or you are lost', () =>
 });
 
 test('at the last of its hull what is in the air is flown to its end, the chase under way is the last, and only then its last pass', () => {
-  for (const [what, after] of [['charges', WORKS + 0.5], ['warm', 2], ['again', 2]]) {
+  for (const [what, after] of [['charges', WORKS + 0.5], ['warm', 2], ['again', 2], ['again', 14], ['again', 18]]) {
     const at = road(), { star, foe } = at;
     only(at, what, 3);
     flown(at, after);
@@ -157,8 +157,9 @@ test('at the last of its hull what is in the air is flown to its end, the chase 
       if (star.great.pass === null) continue;
       assert.equal(inTheAir(at), 0, `${what}: nothing of it is left as the pass begins`);
     }
-    assert.ok(t > 0.5 && t < 20, `${what}: ${t} s`);
+    assert.ok(t > (after > 10 ? 0 : 0.5) && t < 20, `${what}: ${t} s`);
     assert.equal(chases, 0);
+    assert.equal(star.road.twin, null, 'the first pass is alone');
   }
 });
 
@@ -323,7 +324,7 @@ test('then it is real: your ship and guns, your whole shield, half your hull, an
 test('its own round lasts, and still only one of you flies; its wake burns that one as it does you, and shakes your missiles at it', () => {
   const at = road(), { sim, star, foe, you } = at;
   only(at, 'again', 2);
-  let most = 0, began = 0;
+  let most = 0, began = 0, before = null, now = null;
   for (let i = 0; i < 60 * 90; i++) {
     foe.dmg.hull = 0.3 * foe.dmg.hullMax;
     you.dmg.hull = you.dmg.hullMax;
@@ -331,6 +332,10 @@ test('its own round lasts, and still only one of you flies; its wake burns that 
     if (twin) [twin.dmg.shield, twin.dmg.hull] = [twin.dmg.shieldMax, twin.dmg.hullMax];
     sim.step(DT, controls(sim, { throttle: 0.6 }));
     began += sim.drainEvents().filter((e) => e.what === 'stands').length;
+    if (star.road.now !== now) {
+      now = star.road.now;
+      if (now && now !== 'breath') { assert.notEqual(now, before, 'never the same twice running'); before = now; }
+    }
     most = Math.max(most, sim.enemies.filter((e) => e.violet && e.alive).length);
   }
   assert.deepEqual([most, began], [1, 1]);
