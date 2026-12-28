@@ -17,6 +17,9 @@ const heavy = (p, damage) => { const dir = p.clone().sub(f.position).normalize()
 const alone = () => { for (const e of sim.enemies) if (e !== b && e.mount?.host !== b) e.alive = false; };
 const only = () => { alone(); Object.assign(b.ai, { last: Object.keys(b.ai.used), rest: Math.max(b.ai.rest, 1), seeks: 1e9 }); };
 
+/** …nothing but what it is at, and the one that is always after it. */
+const pairs = () => { alone(); Object.assign(b.ai, { seeks: 1e9, last: ['lance', ...b.ai.last.filter((w) => w !== 'lance')] }); if (!b.ai.act && !b.ai.then) b.ai.rest = 1e9; };
+
 /** It is in, in its stage `phase`, `ahead` of you in open space. */
 function meet({ phase = 3, ahead = 420 } = {}) {
   inShip('wayfarer', { primary: 'pulse' });
@@ -137,6 +140,40 @@ export const SCENES = {
   },
   shears: attack('shears', 'THE SHEARS: a beam from each horn, closing on you. Climb or dive', 3.6, climb(1), { sees: 1.5, lasts: 1.3, more: { phase: 2 }, view: beside(80, 110, 0, 0.4) }),
   wrap: attack('wrap', 'ITS GREAT MOVE: it rolls on its side and shuts round you. Get out over its back', 4.6, outBack, { sees: 1.6, lasts: 1.5, more: { later: 1.1 }, then: 'Then its joints stand open: hit it', view: beside(190, 90, 100, 0.4) }),
+  // From your seat, for `--only pair,held,second`: one attack straight after another, and its glow on you.
+  pair: {
+    words: 'Its attacks now come in pairs: its cross, and its horns straight after', seconds: 12, rigid: true, seat: true, hud: 'comms', set: () => { until('cross', { phase: 2 }); sim.invincible = false; },
+    fly() {
+      t += 1 / 60;
+      pairs();
+      const { act } = b.ai;
+      if (act?.what === 'horns' && act.mode !== 'set') { say('Its horns: this time, up and out of them'); on(ahead(v(0, act.missed % 2 ? -1 : 1, 0), 0.1), 0.2, 1, false); key('Space', true); return; }
+      key('Space', false);
+      if (sim.player.dmg.clung > 0) say('Hit. Its green glow stays on you, and your shield waits');
+      on(at(), 0.12, 0.2);
+    },
+  },
+  held: {
+    words: 'Hit: its glow clings, and your shield does not begin to come back until it fades', seconds: 12, rigid: true, seat: true, hud: 'comms', set: () => { until('whip', { phase: 1 }); sim.invincible = false; },
+    fly() {
+      t += 1 / 60;
+      only();
+      if (t > 4 && sim.player.dmg.clung === 0) say('It has faded: your shield comes back');
+      on(at(), 0.12, 0.25, t > 3);
+    },
+  },
+  second: {
+    words: 'Its ring of fire, and its drill straight after', seconds: 13, rigid: true, seat: true, hud: 'comms', set: () => { until('noose', { phase: 2 }); sim.invincible = false; },
+    fly() {
+      t += 1 / 60;
+      pairs();
+      const { act, noose } = b.ai, out = noose && noose.dies === null;
+      if (act?.what === 'drill' && act.mode !== 'set') { say('Go with the middle of the turn: nothing hits you, nothing clings'); on(ahead(aside(act.side ?? 1, 1.6)().sub(f.position).normalize(), 0.6), 0.14, 1, false); return; }
+      key('Space', Boolean(out) && t > 1.5);
+      if (out && t > 1.5) on(ahead(v(0, 1, 0), 0.3), 0.14, 1, false);
+      else on(at(), 0.12, 0.3);
+    },
+  },
   wing: {
     words: 'SHOOT A WING OFF: fewer guns, and it turns wide that way', seconds: 2.7, rigid: true, set: () => { meet({ phase: 2, ahead: 330 }); sw.advance(1); },
     fly() {

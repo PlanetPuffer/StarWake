@@ -14,7 +14,7 @@ import { glowTexture } from './textures.js';
 import { BRAKE } from '../sim/flight.js';
 import { FLICKER_LOW, FLICKER_RATE, GLOW_BOOST, HARD_GLOW, SEAL_GLOW, RIM_PULSE, RIM_RATE, STROBE_EVERY, STROBE_ON, STROBE_SIZE } from './tells.js';
 
-const CLUNG = new THREE.Color(0xb6f258).multiplyScalar(0.9), _glow = new THREE.Color(); // a Devilfish's glow on its edges
+const CLUNG = new THREE.Color(0xb6f258).multiplyScalar(0.4), _glow = new THREE.Color(); // a Devilfish's glow on its edges
 export const FAR_UNDER = 80; // pixels across: a ship smaller on screen than this is drawn in its far version (measured: the ship looks design, "Step 6")
 const NEAR_AT = 90;          // …and takes its near one again at this, so one at the line does not flicker between them
 const HALO_FULL = 20;        // a ship's glow stands at its widest and brightest (kitbuild.js `halo`) once it is this many pixels across or less; a raider's by its distance (raiderlook.js)

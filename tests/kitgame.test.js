@@ -269,7 +269,7 @@ test('a Devilfish’s glow lights a kit ship’s edges green while it clings, an
   const mesh = buildShipMesh(plan('ironclad'), PALETTE), [hull] = mesh.children[0].children[0].children, { uRim } = hull.material.userData.u;
   const edge = (k) => { mesh.userData.setClung(k); mesh.userData.setEngines(1); return uRim.value.clone(); };
   const bare = edge(0), lit = edge(1);
-  assert.ok(lit.g > bare.g + 0.3 && lit.g - bare.g > lit.b - bare.b);
+  assert.ok(lit.g > bare.g + 0.15 && lit.g - bare.g > lit.b - bare.b);
   assert.ok(edge(0).equals(bare));
 });
 
