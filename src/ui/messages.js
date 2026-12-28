@@ -670,6 +670,7 @@ export function messageFor(ev, sim) {
       if (ev.role === 'relay') return { news: news('good', 'RELAY DOWN · REINFORCEMENTS CUT') };
       return ev.role === 'tender' ? { news: news('good', 'MINE TENDER DOWN') } : null;
     }
+    case 'starwakeCommunion': return ev.what === 'opens' && !ev.before ? { news: news('plain', 'STRANGE SIGHTS · PAUSE TO SHOW LESS OF THEM') } : null;
     case 'shieldDown': return { news: news('bad', 'SHIELDS DOWN', { quiet: true }), flash: true };
     case 'playerDestroyed': return { centre: danger('SHIP DESTROYED', { death: true, seconds: Infinity, under: ev.by ? `by ${nameOf(ev.by)}` : undefined }) };
     case 'boundary': // read out every time you cross

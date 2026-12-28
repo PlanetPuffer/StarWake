@@ -21,6 +21,7 @@ import { chromeArgs, findChrome } from '../../scripts/shot-lib.mjs';
 import { castFor, newWar } from '../../src/sim/campaign.js';
 import { matesAt } from '../handskit.js';
 import { seedFor } from '../../src/gen/scene.js';
+import { OFFLINE } from '../../scripts/film/sound.mjs';
 import { pageScript } from './soundpage.mjs';
 import { SCENES, builtPage, launch, openPage, root, setScene, toDock } from './gamepage.mjs';
 
@@ -169,21 +170,6 @@ const FIGHTS = {
   },
 };
 for (const [name, { seconds }] of Object.entries(FIGHTS)) if (opt.film && !seconds && opt.scenes.split(',').includes(name)) throw new Error(`${name} is no show: --film is for ${Object.keys(FIGHTS).filter((n) => FIGHTS[n].seconds)}`);
-
-/** Page code: the game's AudioContext is one rendered off line, and its music's timer is called by hand (`__sound.tick`). */
-const OFFLINE = (seconds) => `(() => {
-  const RATE = 44100, sound = window.__sound = { off: null, tick: null };
-  window.AudioContext = function () {
-    const off = sound.off = new OfflineAudioContext(2, ${seconds} * RATE, RATE), done = async () => {};
-    return new Proxy(off, { get(_, name) {
-      if (name === 'state') return 'running';
-      if (name === 'resume' || name === 'suspend' || name === 'close') return done;
-      return typeof off[name] === 'function' ? off[name].bind(off) : off[name];
-    } });
-  };
-  const { setInterval } = window;
-  window.setInterval = (fn, ms, ...a) => { if (ms !== 25) return setInterval(fn, ms, ...a); sound.tick = fn; return 0; };
-})()`;
 
 /** In the page: `seconds` of the fight flown and heard, as 16-bit samples in base64, and how often each sound was asked for. A show has its `cues`; `film` frames a second of it are taken, or none. */
 async function record({ seconds, opens, captions, cues = [], orbit, round, path, among, prism, organ, side, under, close, film, gain }) {
@@ -380,7 +366,6 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
       const side = (own) => sw.sim.capitals.find((c) => c.battle && (c.side === sw.sim.ship.side) === own);
       due.shift()[1](sw, strike, sw.sim.boss, side(true), side(false));
     }
-    __sound.tick?.();
     sw.advance(1 / 60);
     if (opens || captions) wordsDue(n / 60);
     const now = (span) => span && n >= 60 * span[0] && n < 60 * span[1];
@@ -389,15 +374,8 @@ async function record({ seconds, opens, captions, cues = [], orbit, round, path,
     if (now(side) && (sw.sim.boss || stood)) (side[2] === 'front' ? seenFromInFront : seenFromTheSide)();
     if (film && n % (60 / film) === 0) await filmFrame();
   };
-  await frame(0);
-  const faults = Array.from({ length: seconds * 60 - 2 }, (_, i) => off.suspend((i + 1) / 60).then(() => frame(i + 1)).then(() => { off.resume(); }));
-  const buf = await Promise.race([off.startRendering(), Promise.all(faults).then(() => new Promise(() => {}))]);
-  const [l, r] = [0, 1].map((c) => buf.getChannelData(c)), out = new Int16Array(l.length * 2);
-  for (let i = 0; i < l.length; i++) for (const [c, d] of [l, r].entries()) out[2 * i + c] = Math.max(-1, Math.min(1, d[i] * 10 ** (gain / 20))) * 32767;
-  const bytes = new Uint8Array(out.buffer);
-  let text = '';
-  for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768));
-  return { pcm: btoa(text), asked, told: globalThis.told };
+  const pcm = await __sound.render(seconds, frame, gain);
+  return { pcm, asked, told: globalThis.told };
 }
 
 /** In the page: big words over the picture: what the music is told, `opens` first; or, with none, only what a show's cues say (`caption`). */

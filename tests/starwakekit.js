@@ -11,35 +11,39 @@ import { STARWAKE_MIX } from '../src/sim/storycard.js';
 import { fillTerritory } from '../src/sim/territory.js';
 import { createSim } from '../src/sim/world.js';
 import { DUEL_HANDS } from './duelkit.js';
+import { leadTarget } from '../src/sim/ai.js';
 import { FADE, createStaying, hardness } from '../src/sim/staying.js';
 import { inTrail } from '../src/sim/trail.js';
 import { LAST } from '../src/sim/starwakegreat.js';
+import { HEART } from '../src/sim/starwakecommunion.js';
 import { BURSTS, PLAIN } from '../src/sim/starwakestars.js';
 import { WARM } from '../src/sim/starwakewarm.js';
 import { shooter } from './handskit.js';
 import { DT, controls } from './simkit.js';
 
-/** Its sector for `ship` with every track and item at `level`: `primary`, a `secondary` in each of its first racks, a `module`, an `ability` of its side's and what it carries. `answers`: the only ones it may give. */
-export function starwakeSim({ seed = 7, side = 'compact', ship = 'wayfarer', primary = 'pulse', secondary = 'seeker', level = 3, module = 'flares', ability = null, consumables = [], answers = null } = {}) {
+/** Its sector for `ship` with every track and item at `level`: `primary`, a `secondary` in each of its first racks, a `module`, an `ability` of its side's and what it carries. `answers`: the only ones it may give; `communed`: you have been through its Communion before. */
+export function starwakeSim({ seed = 7, side = 'compact', ship = 'wayfarer', primary = 'pulse', secondary = 'seeker', level = 3, module = 'flares', ability = null, consumables = [], answers = null, communed = false } = {}) {
   const run = { ...createRun(seed, [], ship, side, {}, 0, [], []), sector: 9, planet: false, twist: null, boss: null, capital: null, battle: null, territory: fillTerritory('open', side), mix: STARWAKE_MIX };
   const start = startingProgress(seed), racks = SHIPS[ship].slots.secondary[0], own = { tracks: Object.fromEntries(trackIds(ship).map((t) => [t, level])), secondarySlots: racks, moduleSlots: 1 };
   const options = sectorOptions(run);
   return createSim({
-    ...options, sector: { ...options.sector, starwakeAnswers: answers, consumables: consumables.map((id) => ({ id, count: 2 })) }, ship: shipStats({ ...start, side, ship, fleet: { ...start.fleet, [ship]: own } }),
+    ...options, sector: { ...options.sector, starwakeAnswers: answers, communed, consumables: consumables.map((id) => ({ id, count: 2 })) }, ship: shipStats({ ...start, side, ship, fleet: { ...start.fleet, [ship]: own } }),
     loadout: mergeLoadout({ primary: { id: primary, level }, shield: { id: 'standard', level }, secondaries: Array.from({ length: racks }, () => ({ id: secondary, level })), modules: [{ id: module, level }], abilities: { [side]: ability && { id: ability, level } } }),
   });
 }
 
-/** What a pilot makes of its signs: the share they break from (and of its wake's burning that they turn out of), how long they take to (s), whether they throw flares at its missiles, and how long it sits on their tail before they break (s). */
+/** What a pilot makes of its signs: the share they break from (and of its wake's burning that they turn out of), how long they take to (s), whether they throw flares at its missiles, how long it sits on their tail before they break (s), and how long they have to look at the one with a wake, among the many, before they know it (s). */
 export const STAR_HANDS = Object.freeze({
-  weak: Object.freeze({ ...DUEL_HANDS.weak, breaks: 0.15, late: 0.5, flares: 0, tail: 3 }),
-  average: Object.freeze({ ...DUEL_HANDS.average, breaks: 0.4, late: 0.35, flares: 0.5, tail: 1.8 }),
-  good: Object.freeze({ ...DUEL_HANDS.good, breaks: 0.75, late: 0.2, flares: 1, tail: 0.9 }),
+  weak: Object.freeze({ ...DUEL_HANDS.weak, breaks: 0.15, late: 0.5, flares: 0, tail: 3, finds: 4 }),
+  average: Object.freeze({ ...DUEL_HANDS.average, breaks: 0.4, late: 0.35, flares: 0.5, tail: 1.8, finds: 2 }),
+  good: Object.freeze({ ...DUEL_HANDS.good, breaks: 0.75, late: 0.2, flares: 1, tail: 0.9, finds: 1.2 }),
+  sits: Object.freeze({ ...DUEL_HANDS.good, breaks: 0.75, late: 0.2, flares: 1, tail: 0.9, finds: Infinity }), // a good one who lets Communion run out
 });
 const SIGNS = new Set(['glint', 'starwakeWinds', 'flakMark', 'empWind', 'starwakeDash', 'starwakeTurns', 'starwakeLoose', 'starwakeAims']);
 const AGAIN = 0.45; // a second sign of the road's is answered so long after the last break began: whoever has just turned turns again (s)
 const OFF_LINE = 16, OFF_STAR = 12, SEES = 0.9; // the road's constellation: how far off a line, and beyond a burst's edge, they think themselves safe; how long before its work they look at it (s)
 const PLATE = 0.4; // a dash is broken from as its last plates lift, so long before it goes: it takes aim then (s)
+const VIEW = 0.6; // so far off their nose the one with a wake is on their screen (radians)
 const BREAK_FOR = 0.9, BREAK_BY = 1.25, FAR = 560, LEAVES = 0.35;
 
 /** The way out of the band of `trail` that `at` is in, across the way `fwd` it flies: off its nearest place, and from its very middle out, away from the other band. */
@@ -100,13 +104,33 @@ function hand(h, seed) {
     if (off.length() < 2) { if (line) off.crossVectors(line, f_); else upOf(f.quaternion, off); }
     return off.normalize().multiplyScalar(1.1).add(f_).normalize().clone();
   }
+  const many = { looked: 0, hits: 0 }, at_ = new Vector3(), sway = { one: (seed * 1.7) % 7, two: (seed * 2.9) % 7 };
+  /** In Communion: they look at its heart as it opens, then about them till the one with a wake has been before them long enough, and shoot at that one, on no lock, until it is struck and has moved off. */
+  function among(sim) {
+    const { communion } = sim.starwake.road, f = sim.player.flight, foe = sim.starwake.foe.flight, c = controls(sim, { throttle: 0.4 });
+    if (communion.mode !== 'many') { many.looked = many.hits = 0; at_.copy(forwardOf(f.quaternion, f_)); return communion.mode === 'turn' ? Object.assign(c, { aimDir: off.fromArray(HEART).clone() }) : c; }
+    if (communion.hits !== many.hits) { many.hits = communion.hits; many.looked = Math.min(many.looked, 0.6 * h.finds); }
+    forwardOf(f.quaternion, f_);
+    off.copy(foe.position).sub(f.position);
+    const d = off.length(), before = off.angleTo(f_) < VIEW;
+    if (before) many.looked += DT;
+    if (many.looked < h.finds) return Object.assign(c, { aimDir: before ? f_.clone() : f_.clone().setY(0.4 * f_.y).applyAxisAngle(up.set(0, 1, 0), -0.9).normalize() }); // (round one way, level, till they see it)
+    const st = sim.player.primary.shot, speed = st.speed || 1e4;
+    if (!leadTarget(f.position, foe.position, along.copy(foe.velocity).sub(f.velocity), speed, off)) off.copy(foe.position);
+    off.sub(f.position).normalize();
+    const w = (h.wander * Math.PI) / 180, exact = off.clone();
+    off.addScaledVector(upOf(f.quaternion, up), w * Math.sin(1.3 * now + sway.one)).addScaledVector(up.cross(exact), w * Math.sin(1.7 * now + sway.two)).normalize();
+    at_.lerp(off, 1 - Math.exp(-DT / h.lag)).normalize();
+    return Object.assign(c, { aimDir: at_.clone(), throttle: d > 0.8 * st.life * speed || d > 110 ? 1 : 0.4, fire: exact.angleTo(f_) < 0.2 });
+  }
   const turn = (late) => { breakAt = now + late; sign = rng.chance(0.5) ? 1 : -1; };
   return {
     fly(sim) {
       const f = sim.player.flight, e = sim.starwake.foe;
       twin = sim.starwake.road.twin;
-      const c = fly(sim);
       now = sim.time;
+      if (sim.starwake.road.communion.on) return among(sim);
+      const c = fly(sim);
       to.copy(f.position).sub(e.flight.position);
       const d = to.length(), on = d < 320 && to.dot(forwardOf(e.flight.quaternion, fwd)) > 0.95 * d && to.dot(forwardOf(f.quaternion, up)) > 0;
       behind = on ? behind + DT : 0;
@@ -200,6 +224,7 @@ function refusal(s, heat, spare) {
  * by (your harm by what of its struck you), last (what struck you last), firing, inReach (it in your gun's reach meanwhile), hurting (s), hard (how hardened its hull is then, summed), boosts (by reason), boosted (s), spent (s), answers (by name), close (share within 150), changes (s),
  * seen (share of the time it is on your screen, its cloak's few seconds not counted), sizes (its length on it, of the picture's height, every tenth of a second it is there), offs (how far it is then),
  * gone (each time it was off your screen, s), found (after each boost, how long till it is on it, s) }`.
+ * communion (when each hit on the one with a wake came, s from when the many stood; none if it never came to that),
  * landed, refused (what your hits were worth, and what of that its hull did not take).
  * `invincible`: you cannot die, so every flight runs its `seconds`. `hull`: another hull for it, `[points, knee, free]`.
  */
@@ -208,8 +233,8 @@ export function starwakeFight({ hands = 'average', seconds = 480, seed = 1, invi
   const who = STAR_HANDS[hands] ? hand(STAR_HANDS[hands], seed) : OTHERS[hands](seed);
   sim.invincible = invincible;
   if (hull) Object.assign(foe.dmg, { hull: hull[0], hullMax: hull[0], staying: createStaying(hull[0], hull[1], [LAST.at], hull[2]) });
-  const blows = blowsOn(sim), out = { by: {}, last: null, firing: 0, inReach: 0, hurting: 0, hard: 0, landed: 0, refused: 0, boosts: {}, boosted: 0, spent: 0, answers: star.answers.used, met: { main: [], second: [] }, changes: [], took: {}, wake: 0, close: 0, seen: 0, hid: 0, sizes: [], offs: [], gone: [], found: [], twins: [] };
-  let half = null, i = 0, searing = false, away = 0, since = null;
+  const blows = blowsOn(sim), out = { by: {}, last: null, firing: 0, inReach: 0, hurting: 0, hard: 0, landed: 0, refused: 0, boosts: {}, boosted: 0, spent: 0, answers: star.answers.used, met: { main: [], second: [] }, changes: [], took: {}, communion: [], wake: 0, close: 0, seen: 0, hid: 0, sizes: [], offs: [], gone: [], found: [], twins: [] };
+  let half = null, manyAt = null, i = 0, searing = false, away = 0, since = null;
   for (; i * DT < seconds && !sim.mission.done && p.alive; i++) {
     const was = d.hull + d.shield, c = who.fly(sim), its = foe.dmg.hull, { heat, spare } = foe.dmg.staying;
     blows.before();
@@ -221,6 +246,9 @@ export function starwakeFight({ hands = 'average', seconds = 480, seed = 1, invi
       if (ev.type === 'starwakeArm') { out.met.main.push(ev.main); out.met.second.push(ev.second); out.changes.push(i * DT); }
       if (ev.type === 'starwakeSears') searing = true;
     }
+    const { communion } = star.road;
+    if (communion.mode === 'many' || communion.mode === 'light') while (out.communion.length < communion.hits) out.communion.push(i * DT - (manyAt ??= i * DT));
+    if (communion.mode === 'many') manyAt ??= i * DT;
     if (lost > 0) { const by = searing ? 'wake' : star.gun.main; out.took[by] = (out.took[by] ?? 0) + lost; }
     if (lost > 0) { out.last = blows.after(events); out.by[out.last] = (out.by[out.last] ?? 0) + lost; }
     if (star.road.twin !== null) { if (events.some((ev) => ev.what === 'stands')) out.twins.push(0); out.twins[out.twins.length - 1] += DT; }

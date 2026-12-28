@@ -105,6 +105,8 @@ export function createRenderer(canvas, { quality = 'high' } = {}) {
     },
     /** Draw something kept in a texture, now and whenever it is lost (see createBakes). */
     bake: bakes.add,
+    /** "Strange sights: less" (settings), for the view (starwakesky.js). */
+    lessStrange: false,
     setQuality(q) {
       if (q !== gfx.quality) frames[gfx.quality].target.dispose(); // the largest buffer by far; drawn into again, it is made again
       gfx.quality = q;
