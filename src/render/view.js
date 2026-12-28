@@ -57,10 +57,11 @@ import { createSpaceEvents } from './spaceevents.js';
 import { createSmokeView } from './smoke.js';
 import { createStarwakeLights } from './starwakelights.js';
 import { createStarwakeRoad } from './starwakeroad.js';
+import { STAYS } from '../sim/trail.js';
 import { createTrailView } from './trail.js';
 import { bakeStormNoise } from './storm.js';
 import { breakAt, placeOf } from '../sim/base.js';
-const ITS_WAKE = Object.freeze({ strength: 0.55, slim: Object.freeze({ to: 0.35, eye: 160, ship: 1.2 }) }); // you fly through the wake of the Starwake you fight, close: it leads to the ship, and never hides it
+const ITS_WAKE = Object.freeze({ points: STAYS.points, strength: 0.55, slim: Object.freeze({ to: 0.35, eye: 160, ship: 1.2 }) }); // you fly through the wake of the Starwake you fight, close: it leads to the ship, and never hides it
 
 const BOOST_SMOOTH = 6;
 const LEAVE_TIME = 2.2; // seconds the camera takes from the base's still view to behind the ship as its engines light
@@ -351,7 +352,7 @@ export function* buildView(sim, gfx, base = null) {
     hazards?.update(dt, time, camera, gfx.quality);
     smoke?.update(dt, time, camera, gfx.quality);
     itsLights?.update(dt);
-    itsRoad?.update(dt, poseOf(sim.player).position);
+    itsRoad?.update(dt, poseOf(sim.player).position, poseOf(sim.starwake.foe).position, gfx.renderer.domElement.height);
     drawWake(alpha);
     burners?.update(time);
     walker?.sync(dt, time, gfx.quality, camera.position);

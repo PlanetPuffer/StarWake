@@ -751,6 +751,8 @@ export function* buildActors(sim, root, shade = null) {
       case 'despawn': removeShip(ev.id); break;
       case 'bossWarning': wantBoss(ev.role); warships.want(ev.role, sim.curve ?? 1, ev.side); gate.want(ev.role); droneSwarm.want(ev.role, ev.side); break; // its hull is built while it is on its way
       case 'refit': refitShip(ev.id); break;
+      case 'starwakeAgain': if (ev.what === 'leaves') want(specOf(sim.starwake.road.plan), false); else if (ev.what !== 'aims') effects.sparks(ev.pos, true, 'strong'); break; // your violet self, made before it is due
+      case 'starwakeFalters': effects.debris(ev.pos, 10); effects.sparks(ev.pos, false, 'strong'); break;
       case 'starwakeNext': want(specOf(ev.plan), false); break; // the Starwake's next guns, made before they are due
       case 'starwakeBare': case 'starwakeArm': { const entry = ships.get(ev.id); if (entry) armsChange(entry, ev, sim.time); break; } // its old guns go in; the new come out
       case 'starwakeCloak': case 'starwakeSpent': case 'starwakeStops': case 'starwakeLight': case 'starwakeRam': effects.sparks(ev.pos, true, 'strong'); break;

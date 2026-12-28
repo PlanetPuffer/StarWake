@@ -72,6 +72,9 @@ export const starwakePalette = (side) => ({ ...STARWAKE[side ?? 'none'], ...WORN
 /** …and the one you fight in the dark (sim/starwakefight.js): the bare ship's, lit so that its shape and its nose read under any sky: how much of its paint it gives off (`fill`), and a warm edge. */
 export const starwakeFoePalette = () => ({ ...starwakePalette(null), fill: 0.55, rim: 0xffe2b0 });
 
+/** You, made real by it (sim/starwakeagain.js): your ship, violet from nose to tail, lit of itself. */
+export const violetPalette = () => ({ body: 0x9d6bff, accent: 0x5a1fd0, patch: 0x7440e0, glow: 0xb07cff, dark: 0x1d0a3a, mark: 0xd9c2ff, fill: 0.6, rim: 0xc79bff, ...WORN_FINISH });
+
 /** The beacon tender's (shipkit/beacon.js): the core's old cream worn thin over grey, its lamps amber, and the ally's rim. It is nobody's. */
 export const tenderPalette = () => ({ body: 0xdcd5c2, accent: 0xb8863a, patch: 0xa2a6ad, glow: 0xffc980, dark: 0x3b4047, rim: ALLY_COLOR, ...WORN_FINISH });
 

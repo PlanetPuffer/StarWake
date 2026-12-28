@@ -6,7 +6,7 @@ import { createRng } from '../core/rng.js';
 import { planSector, ATMOSPHERE_SHELL, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../gen/scene.js';
 import { hulkSpheres } from '../gen/hulks.js';
 import { LANDER_RADIUS, OVARCH_GROWN, ROLE_RADIUS, planAirfieldFor, planBaseFlak, planLander, planShip, planStation, planVehicle } from '../gen/shipplan.js';
-import { BASE_SHIP_PAINT, DEFENCE_PAINTS, DROPSHIP_PAINTS, RAIDER_FINISH, VEHICLE_PAINTS, broodPaint, convoyPaint, markPaint, pickPalette, hullPalette, starwakeFoePalette, tenderPalette, wornPalette } from '../gen/palettes.js';
+import { BASE_SHIP_PAINT, DEFENCE_PAINTS, DROPSHIP_PAINTS, RAIDER_FINISH, VEHICLE_PAINTS, broodPaint, convoyPaint, markPaint, pickPalette, hullPalette, starwakeFoePalette, violetPalette, tenderPalette, wornPalette } from '../gen/palettes.js';
 import { SIDE_ROLES, buildersOf, planSideShip, withoutBounty } from '../gen/sidekits.js';
 import { pickSidePalette } from '../gen/sidepaints.js';
 import { CRUISER_PLANS } from '../gen/cruiserplan.js';
@@ -200,6 +200,7 @@ import { ROOM as STANDOFF_ROOM, clearOfShips, createStandoff, layStandoff, offLi
 import { provoke } from './storystrikes.js';
 import { ARC, STRIKE } from './starwakeanswers.js';
 import { BREATH } from './starwakebreath.js';
+import { TWIN, twinPilot } from './starwakeagain.js';
 import { BURSTS as STAR_BURSTS, CHARGES } from './starwakestars.js';
 import { AHEAD as STAR_AHEAD, FLIES as STAR_FLIES, HIT as STAR_HIT, HULL as STAR_HULL, PILOT as STAR_PILOT, SIZE as STAR_SIZE, STARWAKE, createStarwakeFight, starwakeMission } from './starwakefight.js';
 import { LEVEL as WATCH_LEVEL, ROAD, STANDS, THORNS, TOUGH as WATCH_TOUGH, createLastWatch, watchMission } from './lastwatch.js';
@@ -6177,7 +6178,7 @@ export function createSim({
     const ghost = ship.role === 'ghost' ? ship : ship.mount?.host.role === 'ghost' ? ship.mount.host : null;
     if (ghost && (by !== null || source >= 0)) noteGhostHit(ghost, amount, source, sim.time, { landed: hitPos !== null, sweep });
     const armour = ship !== sim.boss || !isGuarded(ship) ? 1 : ship.role === 'stormfort' ? bubbleTakes(ship, shooterPos(by, source)) : BOSS_ARMOR; // on its hull alone in a fight in stages, on the whole hit in any other
-    const boost = ship === player ? braced() * (starFight ? breachFactor(player.breach) : 1) : by === 'player' ? breachFactor(ship.breach) * reachFactor(ship) * lean(kind) : 1; // only the Starwake's missile breaches the player
+    const boost = ship === player ? braced() * (starFight ? breachFactor(player.breach) : 1) : by === 'player' ? breachFactor(ship.breach) * reachFactor(ship) * lean(kind) * (ship.star?.opens ?? 1) : 1; // only the Starwake's missile breaches the player
     const dealt = amount * ship.wardTakes * (ship.form ? 1 : armour) * shelled * boost * plated(ship) * (ship.role === 'devilfish' && jointsOpen(ship) ? RAY.wrap.takes : ship.role === 'greatgate' ? gateHit(ship, hitPos) : 1);
     struckGlowing(ship, amount);
     const passed = pastShield ? dealt : soakBubble(ship, dealt, mult.shield); // an aegis bubble over it takes the hit first
@@ -6698,6 +6699,11 @@ export function createSim({
   function kitGun(e) {
     if (!e.kit?.primary) return null;
     if (e.star) return e.star.shot();
+    if (e.violet) { // yours, at its share of your harm
+      const shot = primaryShot(e.kit.primary, tuning);
+      shot.damage *= TWIN.harm;
+      return shot;
+    }
     const dps = e.wing ? WING_GUN.damage * WING_GUN.rate * kitDamage(e) : (tuning.enemyBoltDamage * kitDamage(e) * (e.role === 'rival' ? RIVAL_FIRE : e.ace ? aceFire(e.role, sim.curve ?? 1) : 1)) / ROLE_STATS[e.role].fireInterval;
     const stray = e.wing ? (e.flying ? e.flying.fly.spread - 1 : 0) : null;
     const shot = kitShot(e.kit.primary, tuning, dps, overdriving(e) ? e.kit.module.stats.rateMul : 1, stray), { every } = e.kit.plan;
@@ -8730,7 +8736,7 @@ export function createSim({
     const target = shot.turn > 0 ? (ship.wing ? foeOf(ship) : preyShip(ship, sim)) : null;
     return sim.projectiles.spawn({
       pos, vel: _w, damage: shot.damage, owner, life: shot.life, radius: BOLT_RADIUS, kind: shot.kind, pierce: shot.pierce,
-      damageKind: shot.damageKind, source: ship.id, side: firesFor(ship), target, turn: shot.turn, seek: shot.seek, leaps: shot.leaps, leap: shot.leap, falloff: shot.falloff, bounces: shot.bounces, bounce: shot.bounce,
+      damageKind: shot.damageKind, source: ship.id, side: firesFor(ship), target, turn: shot.turn, seek: shot.seek, leaps: shot.leaps, leap: shot.leap, falloff: shot.falloff, bounces: shot.bounces, bounce: shot.bounce, violet: ship.violet === true,
     });
   }
 
@@ -11371,10 +11377,28 @@ export function createSim({
         blast(at, STAR_BURSTS.wide, STAR_BURSTS.harm, 'enemy', null, foe.id, foe.side);
       },
       star: (at) => sim.ordnance.spawn({ kind: 'star', pos: at, vel: STILL, life: 60, damage: CHARGES.harm, blast: CHARGES.wide, fuse: 2, size: CHARGES.size, owner: 'enemy', source: foe.id, side: firesFor(foe) }),
+      twin: standTwin,
+      unmakes(twin) {
+        twin.alive = false;
+        emit({ type: 'starwakeAgain', id: twin.id, what: 'goes', pos: twin.flight.position.clone() });
+        emit({ type: 'despawn', id: twin.id });
+      },
       board: () => boardStarwake(foe),
     });
+    fight.road.plan = planShip(createRng(ship.seed ?? 0).fork('ship'), ship.id, null, kitLoadout(twinPilot(player.primary.id, player.secondaries[player.selected]?.id ?? null).kit)); // your violet self's
     sim.starwake = foe.star = fight;
     return fight;
+  }
+
+  /** You, made real by the Starwake (see starwakeagain.js), at `at`: your ship and your two guns, violet; your whole shield, which comes back as yours does, a share of your hull, and as much of your harm. It fights to the end, and asks for nothing. */
+  function standTwin(at, facing) {
+    const { primary, dmg } = player, second = player.secondaries[player.selected] ?? null, pilot = twinPilot(primary.id, second?.id ?? null);
+    const e = seatRival(pilot, { shipId: ship.id, look: ship.seed ?? 0, plan: starFight.road.plan, palette: violetPalette() }, 1, at.clone(), facing.clone());
+    Object.assign(e.dmg, { hull: TWIN.hull * dmg.hullMax, hullMax: TWIN.hull * dmg.hullMax, shield: dmg.shieldMax, shieldMax: dmg.shieldMax, regenRate: dmg.regenRate, regenDelay: dmg.regenDelay });
+    Object.assign(e, { violet: true, nature: { asks: false, calls: false } });
+    e.kit.primary = createPrimary(primary.id, primary.level ?? sim.loadout.primary.level);
+    if (second) e.kit.secondaries = [createSecondary(second.id, second.level ?? 1, 0, { ...second.stats, damage: (second.stats.damage ?? 0) * TWIN.harm })];
+    return e;
   }
 
   /** The Starwake `foe`, stopped, is yours: you fly it from where it lies, whole, and there is no other. */

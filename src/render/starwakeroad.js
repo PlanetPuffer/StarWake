@@ -2,15 +2,22 @@
 // darts of its breath, still, their points turning in; and its constellation, whose stars say by their shape and movement
 // what they will do: crosses that stand still, round ones that swell and sink in a ring as wide as their burst, three-pointed
 // ones that spin. Their lines are drawn white and broken, then fire runs along them. All pale until they do their work.
-// Three draws, each only while there is something of it; nothing is filled in, and what is near your eye is thin.
+// And you, again (sim/starwakeagain.js): a ship of violet light on your way behind you, that way violet as far as it has come. Its frost is starwakefrost.js's.
+// Each is a draw only while there is something of it; nothing is filled in, and what is near your eye is thin.
 import * as THREE from 'three';
+import { AGAIN } from '../sim/starwakeagain.js';
 import { BREATH } from '../sim/starwakebreath.js';
 import { BURSTS, PLAIN, STARS } from '../sim/starwakestars.js';
+
+import { createFrost } from './starwakefrost.js';
+import { get, kitScale, specOf, use } from './kitbuild.js';
+import { shipLight } from './starwakelights.js';
 
 const additive = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false, side: THREE.DoubleSide };
 const DARTS = BREATH.shells.reduce((n, s) => n + s.count, 0);
 const EMBER = new THREE.Color(2.7, 0.28, 0.1), CORE = new THREE.Color(3.2, 0.95, 0.45);
-const [CROSS, ROUND, POINTED, BURNT] = [1, 2, 3, 4];
+const [CROSS, ROUND, POINTED, BURNT, POOL] = [1, 2, 3, 4, 5];
+const VIOLET = new THREE.Color(1.15, 0.5, 2.6), WAY = 40; // (WAY: how many stretches of your way are drawn violet)
 const LOOKS = Object.freeze({ plain: CROSS, bursts: ROUND, charges: POINTED });
 const CROSS_WIDE = 30, POINTED_WIDE = 16, FIRE = 0.55; // half as wide as each is drawn; how long a burst is seen (s)
 
@@ -35,6 +42,8 @@ void main() {
     float a = atan(vP.y, vP.x) + vLook.z, m = 6.2831853 / 3.0; a = abs(mod(a, m) - 0.5 * m);  // (three horns)
     k = 1.4 * exp(-r * 9.0) + (1.0 - smoothstep(0.1, 0.13 + 0.05 * (1.0 - r), r * sin(0.5 * m - a) * 1.6 + r * 0.1)) * 1.1 * (1.0 - r);
     c = mix(pale, fire, hot);
+  } else if (vLook.x > 4.5) { // the warmth about the ship: gold, with no edge
+    k = 0.34 * exp(-r * r * 4.5) * (1.0 - r); c = vec3(1.0, 0.6, 0.2);
   } else { // burst: a ball of embers that opens and goes out
     float t = vLook.z, edge = 1.0 - exp(-7.0 * t), n = 0.5 + 0.5 * sin(vP.x * 9.0 + vLook.y * 40.0) * sin(vP.y * 11.0 + vLook.y * 23.0) + 0.3 * sin((vP.x + vP.y) * 23.0);
     k = (hump(r - edge * 0.9, 0.16) * 1.1 + 0.5 * (1.0 - smoothstep(0.2, edge, r)) * n) * (1.0 - t) * (1.0 - t); c = mix(vec3(1.0, 0.75, 0.45), fire, t);
@@ -43,17 +52,17 @@ void main() {
 }`,
 });
 /** A strip that faces you between two points: `aFrom` and `aTo` (and half its width), `aHow` how far it is drawn, how far the fire has run, how far it has died, its turn. */
-const linesMaterial = () => new THREE.ShaderMaterial({
-  ...additive, uniforms: { time: { value: 0 } },
+const linesMaterial = (fire = [1, 0.46, 0.13], heart = [1, 0.86, 0.6]) => new THREE.ShaderMaterial({
+  ...additive, uniforms: { time: { value: 0 }, fire: { value: fire }, heart: { value: heart } },
   vertexShader: `attribute vec3 aFrom; attribute vec4 aTo; attribute vec4 aHow; varying vec2 vP; varying vec4 vHow; varying float vLong; varying vec3 vEye;
 void main() { vP = position.xy; vHow = aHow; vec3 along = aTo.xyz - aFrom; vLong = length(along); vec3 p = mix(aFrom, aTo.xyz, position.x), eye = cameraPosition - p; vEye = eye;
   p += normalize(cross(along, eye) + vec3(1e-5)) * position.y * min(aTo.w, 0.045 * length(eye)); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
-  fragmentShader: `uniform float time; varying vec2 vP; varying vec4 vHow; varying float vLong; varying vec3 vEye;
+  fragmentShader: `uniform float time; uniform vec3 fire, heart; varying vec2 vP; varying vec4 vHow; varying float vLong; varying vec3 vEye;
 void main() {
   float vNear = smoothstep(6.0, 70.0, length(vEye)), x = vP.x * vLong, y = abs(vP.y), k; vec3 c;
   if (vP.x < vHow.y) { // the fire that ran along it
     float w = 0.55 + 0.2 * sin(x * 0.35 - time * 17.0 + vHow.w) + 0.15 * sin(x * 0.9 + time * 29.0), head = exp(-(vHow.y - vP.x) * vLong * 0.05) * step(vHow.y, 0.999);
-    k = (exp(-y * y * 26.0) * 1.1 + 0.4 * (1.0 - smoothstep(0.0, w, y))) * (1.0 - vHow.z) + head * (1.0 - y); c = mix(vec3(1.0, 0.46, 0.13), vec3(1.0, 0.86, 0.6), exp(-y * y * 30.0));
+    k = (exp(-y * y * 26.0) * 1.1 + 0.4 * (1.0 - smoothstep(0.0, w, y))) * (1.0 - vHow.z) + head * (1.0 - y); c = mix(fire, heart, exp(-y * y * 30.0));
   } else { // white and broken
     if (vP.x > vHow.x || fract(x / 9.0) > 0.55) discard;
     k = (1.0 - smoothstep(0.12, 0.4, y)) * 0.6 * (1.0 - vHow.z); c = vec3(1.0, 0.95, 0.86);
@@ -81,9 +90,15 @@ export function createStarwakeRoad(sim, group) {
   darts.setColorAt(0, tint);
   darts.frustumCulled = darts.visible = false;
   const cuts = 24, along = Array.from({ length: cuts + 1 }, (_, i) => [i / cuts, -1, 0, i / cuts, 1, 0]).flat(); // (cut, so that it thins as it passes your eye)
-  const FIRES = 10, stars = strip(STARS.count + FIRES, { aAt: 4, aLook: 4 }, starsMaterial(), [-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]);
+  const FIRES = 10, stars = strip(STARS.count + FIRES + 1, { aAt: 4, aLook: 4 }, starsMaterial(), [-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0]);
   const lines = strip(STARS.count, { aFrom: 3, aTo: 4, aHow: 4 }, linesMaterial(), along);
-  group.add(darts, stars.mesh, lines.mesh);
+  const way = strip(WAY, { aFrom: 3, aTo: 4, aHow: 4 }, linesMaterial([0.5, 0.16, 1], [0.85, 0.65, 1]), along.filter((_, i) => i < 6 || i >= along.length - 6));
+  const built = get(specOf(road.plan), false), scale = new THREE.Vector3().setScalar(kitScale(road.plan)), light = new THREE.InstancedMesh(built.geometry, shipLight(), 1);
+  use(built);
+  light.setColorAt(0, tint);
+  light.frustumCulled = light.visible = false;
+  const frost = createFrost(road.warm, group);
+  group.add(darts, stars.mesh, lines.mesh, way.mesh, light);
   const fires = Array.from({ length: FIRES }, () => ({ at: new THREE.Vector3(), wide: 0, age: 1, turn: 0 }));
   let lit = 0, time = 0;
 
@@ -109,7 +124,30 @@ export function createStarwakeRoad(sim, group) {
     if (n > 0) darts.instanceMatrix.needsUpdate = darts.instanceColor.needsUpdate = true;
   }
   const spin = new THREE.Quaternion();
-  function showStars(dt) {
+  /** You in violet light, on your way behind you, and as much of that way violet as it has come up. */
+  function showAgain() {
+    const g = road.again;
+    light.visible = g.busy && g.on > 0;
+    if (light.visible) {
+      light.setMatrixAt(0, m.compose(g.position, g.quaternion, scale));
+      light.setColorAt(0, tint.copy(VIOLET).multiplyScalar(g.on * (g.mode === 'commits' ? 1.7 : g.mode === 'gathers' ? 0.6 + 1.6 * g.on : 1)));
+      light.instanceMatrix.needsUpdate = light.instanceColor.needsUpdate = true;
+    }
+    if (g.mode !== 'leaves' && g.mode !== 'hunts' && g.mode !== 'commits') { way.show(0); return; }
+    const { aFrom, aTo, aHow } = way.of, you = sim.player.flight, far = g.mode === 'leaves' ? 0 : AGAIN.behind[g.chase] * 1.05, near = g.mode === 'leaves' ? 0 : g.gap, to = g.mode === 'leaves' ? g.gap : far;
+    if (g.mode === 'commits') { d.copy(g.position).sub(p.copy(g.velocity).multiplyScalar(0.35)); aFrom.setXYZ(0, g.position.x, g.position.y, g.position.z); aTo.setXYZW(0, d.x, d.y, d.z, 3.2); aHow.setXYZW(0, 1, 1, 0.3, 0); way.show(1); return; }
+    g.behind(near, you, p);
+    for (let k = 0; k < WAY; k++) {
+      g.behind(near + ((to - near) * (k + 1)) / WAY, you, d);
+      aFrom.setXYZ(k, p.x, p.y, p.z);
+      aTo.setXYZW(k, d.x, d.y, d.z, 2.6);
+      aHow.setXYZW(k, 1, 1, 0.25 + (0.7 * k) / WAY, 0);
+      p.copy(d);
+    }
+    way.mesh.material.uniforms.time.value = time;
+    way.show(WAY);
+  }
+  function showStars(dt, its) {
     const s = road.stars, { aAt, aLook } = stars.of;
     let n = 0;
     if (s.busy) for (let k = 0; k < s.stars.length; k++) {
@@ -133,6 +171,7 @@ export function createStarwakeRoad(sim, group) {
       aAt.setXYZW(n, p.x, p.y, p.z, wide);
       aLook.setXYZW(n++, look, hot, turn, bright * flash);
     }
+    if (road.warm.on) { aAt.setXYZW(n, its.x, its.y, its.z, 190); aLook.setXYZW(n++, POOL, 0, 0, road.warm.shows); }
     for (const fire of fires) {
       if (fire.age >= 1) continue;
       fire.age += dt / FIRE;
@@ -162,20 +201,27 @@ export function createStarwakeRoad(sim, group) {
     lines.show(n);
   }
   return {
-    darts, stars: stars.mesh, lines: lines.mesh,
+    darts, stars: stars.mesh, lines: lines.mesh, light, frost: frost.points,
     burst(pos, wide) { const fire = fires[lit++ % FIRES]; fire.at.copy(pos); Object.assign(fire, { wide: wide * 1.1, age: 0, turn: (lit * 0.37) % 1 }); },
-    update(dt, you) {
+    /** …`its` where the Starwake is drawn, `high` the picture's height. */
+    update(dt, you, its, high) {
       time += dt;
       showDarts(you);
-      showStars(dt);
+      showStars(dt, its);
+      showAgain();
+      frost.update(its, dt, high);
       showLines();
     },
     dispose() {
-      group.remove(darts, stars.mesh, lines.mesh);
+      group.remove(darts, stars.mesh, lines.mesh, way.mesh, light);
+      light.material.dispose();
+      light.dispose();
+      use(built, -1);
+      frost.dispose();
       shape.dispose();
       darts.material.dispose();
       darts.dispose();
-      for (const { mesh } of [stars, lines]) { mesh.geometry.dispose(); mesh.material.dispose(); }
+      for (const { mesh } of [stars, lines, way]) { mesh.geometry.dispose(); mesh.material.dispose(); }
     },
   };
 }

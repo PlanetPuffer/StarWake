@@ -90,7 +90,7 @@ export function radarBlips(sim, me, incoming, out) {
     const left = leftAtTower(e, sim.time);
     const own = mark === null; // the boss's part or ship, or a ground target: in its flame (a dome's generator in the dome's colour)
     const shape = e.grounded ? 'square' : own ? 'dot' : mark.shape;
-    if (!add(e.flight.position, shape, own ? (powers(sim, e) ? DOME_COLOR : e.palette.glow) : mark.color, false, e.hidden, (!own && Boolean(e.kit)) || left, left || e === sim.aid?.warned?.ship)) return n;
+    if (!add(e.flight.position, shape, own ? (powers(sim, e) ? DOME_COLOR : e.palette.glow) : e.violet ? e.palette.glow : mark.color, false, e.hidden, (!own && Boolean(e.kit)) || left, left || e === sim.aid?.warned?.ship)) return n;
   }
   for (const w of sim.wing) {
     if (!w.alive || w.hidden) continue;

@@ -15,7 +15,8 @@ const TALL = 520, WIDE = 0.9, CROWN = 50; // a beacon's column of light, from th
 const DROPPED = 14; // how far below your road a beacon's middle stands
 const TOWER = Object.freeze({ fill: 0.4, rim: 0x9c8a6a }); // …and its tower, seen in the dark
 
-const shipLight = () => new THREE.ShaderMaterial({
+/** A ship made of light, by its instances' colours. */
+export const shipLight = () => new THREE.ShaderMaterial({
   ...additive,
   vertexShader: `varying vec3 vN, vE; varying vec3 vC;
 void main() { vec4 p = modelViewMatrix * instanceMatrix * vec4(position, 1.0); vN = normalize(mat3(modelViewMatrix) * mat3(instanceMatrix) * normal); vE = normalize(-p.xyz); vC = instanceColor; gl_Position = projectionMatrix * p; }`,

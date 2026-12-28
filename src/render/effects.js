@@ -108,6 +108,13 @@ export function boltShape(kind, owner) {
   return (LOOKS[kind] ?? LOOKS.bolt)[owner];
 }
 
+const VIOLET = new THREE.Color(0xa050ff).multiplyScalar(3), violets = new Map(); // (made once a kind)
+/** …fired by your violet self (sim/starwakeagain.js). */
+function violetShape(kind) {
+  if (!violets.has(kind)) violets.set(kind, look(boltShape(kind, 'enemy').scale, VIOLET));
+  return violets.get(kind);
+}
+
 /** How heavy projectile `b` is drawn: what its damage has come to of what it left with, 1 for one that never falls off. */
 export const boltWeight = (b) => (b.taper ? b.damage / b.full : 1);
 
@@ -858,7 +865,7 @@ export function createEffects(scene) {
         if (b.kind === 'beamlet' && b.owner === 'player' && !b.turned) return; // your carbine's tick: its beam is drawn (carbinebeam.js)
         bd.copy(b.vel).normalize();
         bq.setFromUnitVectors(zAxis, bd);
-        const shape = boltShape(b.kind, b.owner);
+        const shape = b.violet ? violetShape(b.kind) : boltShape(b.kind, b.owner);
         const weight = boltWeight(b); // your scatter pellet: big and bright up close, thin and dim far off
         const at = offset?.(b, boltOff) ? boltOff.add(b.pos) : b.pos;
         bm.compose(at, bq, bs.fromArray(shape.scale).multiplyScalar(weight));

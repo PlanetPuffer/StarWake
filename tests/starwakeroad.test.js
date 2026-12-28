@@ -1,11 +1,15 @@
 // The end of the road, the second half of the last duel (src/sim/starwakerounds.js): its rounds, its breath (starwakebreath.js) and its constellation (starwakestars.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { forwardOf, rightOf } from '../src/sim/flight.js';
 import { BREATH, FORMS, turnsAt } from '../src/sim/starwakebreath.js';
 import { ROUNDS } from '../src/sim/starwakerounds.js';
 import { BURSTS, CHARGES, PLAIN, STARS, WORKS } from '../src/sim/starwakestars.js';
+import { AGAIN, TWIN } from '../src/sim/starwakeagain.js';
+import { FALTERS } from '../src/sim/starwakefight.js';
+import { WARM } from '../src/sim/starwakewarm.js';
+import { STAYS, TRAIL, inTrail, keep, blow, newTrail, stepTrail } from '../src/sim/trail.js';
 import { DT, controls } from './simkit.js';
 import { starwakeSim } from './starwakekit.js';
 
@@ -185,6 +189,99 @@ test('a star that charges is brought down by a shot of yours, where it stands an
   flown(at, 5, () => ({}), (events) => { loose += events.filter((e) => e.type === 'starwakeLoose').length; });
   assert.equal(shell.active && shell.serial === star.serial, false);
   assert.equal(loose, STARS.count - 1);
+});
+
+test('its wake stays while a round lasts and burns whoever comes back to it; a breath blows the old of it out, and what it lays then stays again', () => {
+  const trail = newTrail(1.5, true, STAYS.points), f = { position: new Vector3(), quaternion: new Quaternion() }, at = (t) => new Vector3(11, 0, -60 * t);
+  let now = 0;
+  const on = (seconds) => { for (let i = 0; i < Math.round(seconds * 60); i++) { now += DT; f.position.set(0, 0, -60 * now); stepTrail(trail, f, now, DT); } };
+  on(8);
+  assert.equal(inTrail(trail, at(1), 2, now), false, 'it fades as ever at first');
+  keep(trail, now);
+  assert.equal(inTrail(trail, at(1), 2, now), false, 'and what had faded does not come back');
+  assert.equal(inTrail(trail, at(6), 2, now), true);
+  on(30);
+  assert.equal(inTrail(trail, at(6), 2, now), true, 'a round long');
+  assert.equal(inTrail(trail, at(6).add(new Vector3(30, 0, 0)), 2, now), false);
+  blow(trail, now);
+  on(STAYS.out + 0.1);
+  assert.equal(inTrail(trail, at(6), 2, now), false);
+  assert.equal(inTrail(trail, at(now - 1.5), 2, now), true);
+  on(20);
+  blow(trail, now);
+  on(0.1);
+  assert.equal(inTrail(trail, at(6), 2, now), false, 'gone for good');
+  assert.ok(TRAIL.points < STAYS.points);
+});
+
+test('stay warm: the cold closes over its time, bites whoever is outside it, and a stock ship 350 off that flies to it is warm before it has shut', () => {
+  const at = road();
+  only(at, 'warm', 1);
+  const cold = flown(at, WARM.closes + WARM.stands + 1, () => ({ boost: true }));
+  assert.ok(Math.abs(cold - 100 * WARM.bites * WARM.stands) < 10, `it takes its share of one who flies off: ${cold}`);
+  for (const ship of ['wayfarer', 'mattock']) {
+    const to = road({ ship });
+    to.foe.flight.position.copy(to.you.flight.position).add(forwardOf(to.you.flight.quaternion, new Vector3()).multiplyScalar(350));
+    only(to, 'warm', 1);
+    const harm = flown(to, WARM.closes + WARM.stands + 1, (sim) => { const d = to.foe.flight.position.clone().sub(sim.player.flight.position); return { aimDir: d.clone().normalize(), throttle: d.length() > 60 ? 1 : 0.3, boost: d.length() > 200 }; });
+    assert.ok(harm < 4, `${ship}: ${harm}`);
+  }
+});
+
+test('you, again: three chases down your own way, each a hard turn throws wide, in any ship, without its boost; whoever flies on is struck by all three', () => {
+  const at = road();
+  only(at, 'again', 2);
+  const harm = flown(at, 22);
+  assert.ok(Math.abs(harm - 300 * AGAIN.harm) < 2, `${harm} to one who flies on`);
+  for (const ship of ['wayfarer', 'mattock']) {
+    const other = road({ ship });
+    only(other, 'again', 2);
+    let since = -9;
+    const got = flown(other, 22, (sim, t) => (t - since > 0.3 && t - since < 1.2 ? { ...turning(sim), boost: false } : {}), (events, t) => { if (events.some((e) => e.what === 'aims')) since = t; });
+    assert.ok(got < 1, `${ship}: ${got}`);
+  }
+});
+
+test('then it is real: your ship and guns, your whole shield, half your hull, an enemy that asks for nothing; it stays till it is shot down, and none comes while it flies', () => {
+  const at = road(), { sim, star, foe, you } = at;
+  only(at, 'again', 2);
+  flown(at, 21);
+  const { twin } = star.road;
+  assert.ok(twin?.alive && sim.enemies.includes(twin) && twin.violet);
+  assert.equal(twin.dmg.hullMax, TWIN.hull * you.dmg.hullMax);
+  assert.equal(twin.dmg.shieldMax, you.dmg.shieldMax);
+  assert.equal(twin.dmg.regenRate, you.dmg.regenRate);
+  assert.equal(twin.shipId, 'wayfarer');
+  assert.equal(twin.kit.primary.id, you.primary.id);
+  assert.deepEqual(twin.nature, { asks: false, calls: false });
+  star.road.round = 3;
+  foe.dmg.hull = 0.2 * foe.dmg.hullMax;
+  let again = 0;
+  sim.invincible = true;
+  for (let i = 0; i < 60 * 45; i++) { foe.dmg.hull = 0.2 * foe.dmg.hullMax; you.dmg.hull = you.dmg.hullMax; sim.step(DT, controls(sim, { throttle: 0.6 })); again += sim.drainEvents().filter((e) => e.what === 'leaves').length; }
+  assert.equal(again, 0);
+  assert.ok(twin.alive && star.road.twin === twin, 'through a round');
+  twin.dmg.shield = 0;
+  twin.dmg.hull = 0.5;
+  twin.dmg.regenTimer = 9;
+  sim.projectiles.spawn({ pos: twin.flight.position.clone().add(new Vector3(0, 6, 0)), vel: new Vector3(0, -300, 0).add(twin.flight.velocity), damage: 40, owner: 'player', life: 1, radius: 1 });
+  const seen = [];
+  for (let i = 0; i < 30; i++) { sim.step(DT, controls(sim, { throttle: 0.6 })); seen.push(...sim.drainEvents()); }
+  assert.equal(twin.alive, false);
+  assert.equal(star.road.twin, null);
+  assert.ok(seen.some((e) => e.type === 'starwakeFalters'));
+  assert.ok(foe.stun > FALTERS.lasts - 0.6 && star.opens === FALTERS.twice, 'it falters, and every hit counts twice');
+  for (let i = 0; i < 60 * 4; i++) sim.step(DT, controls(sim));
+  assert.equal(star.opens, 1);
+});
+
+test('beaten, your violet self is gone with it', () => {
+  const at = road();
+  only(at, 'again', 2);
+  flown(at, 21);
+  const { twin } = at.star.road;
+  at.star.beaten();
+  assert.equal(twin.alive, false);
 });
 
 test('no single hit of any of them takes over two fifths of your hull', () => {
