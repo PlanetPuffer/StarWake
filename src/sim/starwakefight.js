@@ -36,9 +36,9 @@ export const PILOT = Object.freeze({
 });
 /**
  * Its hull. It hardens under heavy fire as a boss's does (staying.js), for one thing: that no burst, of any gun or level, ends the fight in under a minute and a half.
- * So its hull is large and the hardening slight: a good pilot is refused some two fifths of what they land, never half. It has no shield.
+ * So its hull is large and the hardening slight: a good pilot is refused some two fifths of what they land, never half. What lands in full is kept for a gun that fires seldom, or a pilot who has just turned away (`keeps`, s): else only what never lets go of it had all of that. It has no shield.
  */
-export const HULL = 9500, HARDENS = Object.freeze({ knee: 0.0075, free: 0.0025 });
+export const HULL = 9500, HARDENS = Object.freeze({ knee: 0.0075, free: 0.0025, keeps: 4 });
 /** What multiplies the flight numbers of a stock ship: its own ship's, but for how fast its boost fills. */
 export const FLIES = Object.freeze({ speed: SHIPS.starwake.speed, turn: SHIPS.starwake.turn, boost: SHIPS.starwake.boost, boostSpeed: 1, boostRefill: REFILL });
 /** The one you fight is this much larger than the one you will fly, so that you see it: its hull, what a shot hits of it, and how far apart its wake's bands are. */
@@ -64,6 +64,8 @@ const SHUNS = 6;
 const CHASE = Object.freeze({ far: 350, run: 170, to: 200 });
 /** Your violet self shot down, it falters for so long (s): it does nothing, its plates stand open, and every hit counts `twice` over. */
 export const FALTERS = Object.freeze({ lasts: 3, twice: 2 });
+/** You go dark before its eyes: so long it takes you to fly on as you did, and its main gun goes on at you there (s). Whoever turns as they vanish is not there. Then it looks for you where that ends. */
+const RECKONS = 2.5;
 /** A heavy shell's fall, a mine and a lance's line it gets out of: so near, and for so long. */
 const DANGER = Object.freeze({ shell: 1.25, mine: 75, line: Math.cos(0.07), lasts: 0.8 });
 
@@ -95,7 +97,7 @@ export function createStarwakeFight(sim, foe, io) {
   let changes = 0, wreck = null, jump = null, ways = null; // (the first and second of its three places, each while it lasts: starwakewreck.js, starwakejump.js; and what it does with that one's road)
   const gun = { main: null, second: null, next: null }, s = {
     outrun: false, change: 'none', t: 0, nextAt: CHANGE.every, hold: 0, trigger: 0, held: false,
-    mode: 'fight', until: 0, sign: 1, shunned: 0, under: 0, lull: Infinity, leg: 'in', legT: 0, side: 1, high: 0.5, tailRest: 0, tailed: 0, arc: 0, reaches: 0, tow: 0, strain: 0, over: 0, surge: 0, cloaked: 0, burnt: 0, burn: 0, silenced: 0, falters: 0, emp: 0, lays: false, bucket: 0, bucketT: 0, emptied: false, past: false, dark: 0, sees: true, looks: 0, hints: 0, hintAt: Infinity, pressed: false, spent: false, inWake: false, wander: 0,
+    mode: 'fight', until: 0, sign: 1, shunned: 0, under: 0, lull: Infinity, leg: 'in', legT: 0, side: 1, high: 0.5, tailRest: 0, tailed: 0, seenAt: 0, arc: 0, reaches: 0, tow: 0, strain: 0, over: 0, surge: 0, cloaked: 0, burnt: 0, burn: 0, silenced: 0, falters: 0, emp: 0, lays: false, bucket: 0, bucketT: 0, emptied: false, past: false, dark: 0, sees: true, looks: 0, hints: 0, hintAt: Infinity, pressed: false, spent: false, inWake: false, wander: 0,
   };
   const OVERDRIVE = { id: 'overdrive', stats: statsFor('overdrive', PILOT.kit.level), active: 0, cooldown: Infinity }; // (as a kit's module: the world runs it down and its fins glow)
   const phases = [0, 1, 2, 3].map(() => rng.range(0, 2 * Math.PI));
@@ -103,7 +105,7 @@ export function createStarwakeFight(sim, foe, io) {
   foe.kit.laid = mark;
   foe.kit.plan = { ...foe.kit.plan, lays: LAYS, glint: MAIN.rail.warns };
   foe.kit.secondaries = [];
-  foe.dmg.staying = createStaying(foe.dmg.hullMax, HARDENS.knee, [LAST.at], HARDENS.free);
+  foe.dmg.staying = createStaying(foe.dmg.hullMax, HARDENS.knee, [LAST.at], HARDENS.free, HARDENS.keeps);
   f.boost = foe.params.boostMax;
   you.dmg.hitCap = Math.min(you.dmg.hitCap, MOST);
 
@@ -114,7 +116,7 @@ export function createStarwakeFight(sim, foe, io) {
   const holds = () => { if (share() <= LAST.at + 1e-6) foe.dmg.staying.seal = Infinity; };
   const inFight = () => you.alive && !you.unseen && !you.landing;
   const sees = () => !wreck?.on || s.sees; // no piece of the wreck lies between you
-  /** Where it takes you to be, and flying how: `at`, `vel`, your nose `yours` and your `right`; what it last saw while you are unseen. */
+  /** Where it takes you to be, and flying how: `at`, `vel`, your nose `yours` and your `right`; what it last saw while you are unseen, and flown on from there for RECKONS. */
   const there = { at: you.flight.position.clone(), vel: new Vector3(), right: rightOf(you.flight.quaternion, new Vector3()), up: upOf(you.flight.quaternion, new Vector3()) };
   function look() {
     if (inFight()) {
@@ -123,11 +125,17 @@ export function createStarwakeFight(sim, foe, io) {
       forwardOf(you.flight.quaternion, yours);
       rightOf(you.flight.quaternion, there.right);
       upOf(you.flight.quaternion, there.up);
+      went.copy(there.vel);
+      s.seenAt = sim.time;
     } else {
-      there.at.copy(sim.lastSeen);
-      there.vel.set(0, 0, 0);
+      const flies = you.alive && !you.landing, since = flies ? Math.min(sim.time - s.seenAt, RECKONS) : 0;
+      there.at.copy(sim.lastSeen).addScaledVector(went, since);
+      there.vel.copy(went).multiplyScalar(flies && since < RECKONS ? 1 : 0);
     }
   }
+  const went = new Vector3();
+  /** Gone dark so lately that it still fires where it takes you to be. */
+  const reckons = () => you.alive && you.unseen && !you.landing && sim.time - s.seenAt < RECKONS, guess = { position: there.at, velocity: there.vel };
 
   /** The pair it takes next, by how you flew. */
   function pick() {
@@ -168,7 +176,7 @@ export function createStarwakeFight(sim, foe, io) {
   /** Its light: flown as it flew (`flight`), with the guns it has just put away. The world fires it as it fires the ship. */
   const shade = Object.assign(Object.create(foe), { flight: great.lights[0], gunIndex: 0, pivots: [], draws: rng.fork('its light'), star: { drawn: () => true, fires() {} }, kit: { plan: foe.kit.plan, primary: null, laid: new Vector3() } });
   const lightFires = (at) => {
-    if (!inFight() || m.done || great.busy) return;
+    if (!inFight() || m.done || great.busy || road.holds) return;
     shade.kit.laid.copy(at);
     const shot = primaryShot(shade.kit.primary, sim.tuning);
     shot.damage *= LIGHT.harm;
@@ -179,7 +187,7 @@ export function createStarwakeFight(sim, foe, io) {
     s.hold = Math.max(0, s.hold - dt);
     s.t += dt;
     if (s.change === 'none') {
-      if (m.elapsed < s.nextAt || s.cloaked > 0 || great.busy || road.quiet || road.warm.on || wreck?.quiet || wreck?.pulls || jump?.quiet || ways?.busy) return;
+      if (m.elapsed < s.nextAt || s.cloaked > 0 || great.busy || road.holds || wreck?.quiet || wreck?.pulls || jump?.quiet || ways?.busy) return;
       s.change = 'comes';
       s.t = 0;
       pick();
@@ -348,8 +356,8 @@ export function createStarwakeFight(sim, foe, io) {
     Object.assign(s, { cloaked: 0, trigger: 0, mode: 'fight' });
     emit({ type: 'starwakeCloak', id: foe.id, on: false, pos: f.position.clone() });
   }
-  /** Whether it may fire on you now. */
-  const able = () => inFight() && !m.done && !great.busy && !road.quiet && !wreck?.quiet && !jump?.quiet && !ways?.winds && sees() && s.cloaked <= 0 && s.change === 'none' && m.elapsed >= FIRES;
+  /** Whether it may fire on you now; `guess`: on where it takes you to be too. */
+  const able = (guess = false) => (inFight() || (guess && reckons())) && !m.done && !great.busy && !road.quiet && !wreck?.quiet && !jump?.quiet && !ways?.winds && sees() && s.cloaked <= 0 && s.change === 'none' && m.elapsed >= FIRES;
   const at = (mode, lasts) => { s.mode = mode; s.until = sim.time + lasts; };
 
   /** Where it flies and why it boosts, this step: `goal` a direction, the throttle, and the reason, or null. */
@@ -937,6 +945,8 @@ export function createStarwakeFight(sim, foe, io) {
     get pulled() { return Boolean(wreck?.on) && wreck.leaving !== null && wreck.leaving >= TEAR.draws; },
     /** Whether the Gate is still to be fought: it is nowhere yet, and the duel begins once that stands broken open. */
     waits: io.waits, begins() { api.waits = false; begins(); },
+    /** Where it takes you to be, a flight, while it still fires there though you are gone dark; else null. */
+    get guess() { return reckons() ? guess : null; },
     /** Whether the shot now leaving goes along the line that was drawn for it. */
     drawn: () => foe.kit.primary.id === 'rail',
     /** Its main gun's shot this step (the world's kitGun). */
@@ -944,7 +954,7 @@ export function createStarwakeFight(sim, foe, io) {
       const shot = primaryShot(foe.kit.primary, sim.tuning);
       if (wreck?.on) shot.damage *= WRECK.harm;
       if (s.over > 0) shot.period /= DRIVES.rate;
-      if (road.warm.on) shot.period /= WARM.rate;
+      if (road.warm.on || road.again.busy) shot.period /= WARM.rate; // (the violet you hunting is enough to mind)
       if (s.surge > 0) shot.pierce = (shot.pierce ?? 0) + 1;
       return shot;
     },
@@ -1034,14 +1044,14 @@ export function createStarwakeFight(sim, foe, io) {
       lay(now, dt);
       fly(now, dt);
       if (wreck?.on && !wreck.quiet && great.mode !== 'goes') io.slides();
-      stepMain(now, able(), dt);
+      stepMain(now, able(true), dt);
       return controls;
     },
     /** Its second gun, once its guns have fired this step (the world's stepEnemyKits). */
     second(dt) {
       to.copy(there.at).sub(f.position);
       forwardOf(f.quaternion, nose);
-      stepSecond(Math.max(to.length(), 1e-6), able() && !road.warm.on && !ways?.busy && !(foe.stun > 0), dt); // (while it uses the jump's road, its main gun alone)
+      stepSecond(Math.max(to.length(), 1e-6), able() && !road.warm.on && !road.again.busy && !ways?.busy && !(foe.stun > 0), dt); // (in the cold, while your violet self hunts you and while it uses the jump's road, its main gun alone)
     },
     /** The sector a step on: its words, its wake, what burns. */
     step(dt) {
@@ -1058,6 +1068,7 @@ export function createStarwakeFight(sim, foe, io) {
       if (m.elapsed >= SPEAKS) once('comes', SAYS);
       if (m.elapsed >= SPEAKS && gun.main === null && gun.next === null && s.change === 'none') { pick(); arm(); s.nextAt = FIRES + CHANGE.every - CHANGE.comes / 2; }
       if (m.beaten === null) {
+        if (foe.stun > 0) look(); // (stunned it flies by no controls, and sees you all the same)
         if (foe.stun > 0 && (great.mode === 'sign' || great.mode === 'goes')) { // stunned: a dash is broken off, one of the last three begun again
           if (great.pass === null) great.end(m.elapsed, 5);
           else great.begin(great.pass);

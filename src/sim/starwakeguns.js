@@ -13,27 +13,29 @@ const LEVEL = Math.round((MIN_LEVEL + MAX_LEVEL) / 2); // the shape of a gun (it
  * crackle, a driver's spin); it fires within `reach`, faces you from as `near` as this, and goes out as `far` before you; `burn` harm a second for `burnTime` after.
  */
 export const MAIN = Object.freeze({
-  pulse: { harm: 7, rate: 5, on: 1.2, off: 0.4, warns: 0, reach: 420, near: 58, far: 110 },
-  scatter: { harm: 33 / 8, rate: 0.9, on: 1.6, off: 0.9, warns: 0, reach: 110, near: 52, far: 85 },
-  rail: { harm: 34, rate: 0.6, on: 99, off: 0, warns: 0.6, reach: 900, near: 72, far: 130 },
-  needlegun: { harm: 2.4, rate: 10, on: 1.6, off: 0.45, warns: 0, reach: 380, near: 58, far: 110 },
-  arccaster: { harm: 18, rate: 0.9, on: 1.8, off: 0.9, warns: 0.5, reach: 110, near: 54, far: 85 },
-  ricochet: { harm: 14, rate: 1.8, on: 2, off: 0.4, warns: 0, reach: 520, near: 58, far: 110 },
-  beamcarbine: { harm: 22 / 11, rate: 11, on: 2.6, off: 0.6, warns: 0, reach: 420, near: 58, far: 115 },
-  massdriver: { harm: 9.5, rate: 6, on: 2, off: 0.8, warns: 1.5, reach: 700, near: 64, far: 125 },
-  acidsprayer: { harm: 12 / 21, rate: 10.5, on: 1.2, off: 1.1, warns: 0, reach: 120, near: 52, far: 85, burn: 5, burnTime: 2 },
+  pulse: { harm: 13, rate: 5, on: 1.2, off: 0.4, warns: 0, reach: 420, near: 58, far: 110 },
+  scatter: { harm: 40 / 8, rate: 1.1, on: 1.6, off: 0.9, warns: 0, reach: 110, near: 52, far: 85 },
+  rail: { harm: 40, rate: 0.73, on: 99, off: 0, warns: 0.6, reach: 900, near: 72, far: 130 },
+  needlegun: { harm: 4.7, rate: 10, on: 1.6, off: 0.45, warns: 0, reach: 380, near: 58, far: 110 },
+  arccaster: { harm: 33, rate: 0.9, on: 1.8, off: 0.9, warns: 0.5, reach: 110, near: 54, far: 85 },
+  ricochet: { harm: 25, rate: 1.8, on: 2, off: 0.4, warns: 0, reach: 520, near: 58, far: 110 },
+  beamcarbine: { harm: 42 / 11, rate: 11, on: 2.6, off: 0.6, warns: 0, reach: 420, near: 58, far: 115 },
+  massdriver: { harm: 17.5, rate: 6, on: 2, off: 0.8, warns: 1.5, reach: 700, near: 64, far: 125 },
+  acidsprayer: { harm: 24 / 21, rate: 10.5, on: 1.2, off: 1.1, warns: 0, reach: 120, near: 52, far: 85, burn: 8.3, burnTime: 2 },
 });
 
+/** Its missiles leave it so far off its nose, to either side (radians): straight at you, they would fly into whatever you fire at it, and a gun that never stops would bring down half of them. */
+const ASIDE = 0.9;
 /** Each second in its hands: what of its stats differ from yours (weapons.js), `reach` and `cone` (degrees off its nose; mines: its tail) it is used in, and `least`, no nearer than this. */
 export const SECOND = Object.freeze({
-  seeker: { stats: { damage: 17, lockTime: 1.5, charges: 1, recharge: 3, pair: 2 }, reach: 600, cone: 25 },
-  penetrator: { stats: { damage: 10, lockTime: 1.5, charges: 1, recharge: 3.5, breachFactor: 1.25, breachTime: 6 }, reach: 600, cone: 25 },
-  swarm: { stats: { damage: 5, targets: 1, perTarget: 8, paintInterval: 0.9, charges: 1, recharge: 3.5 }, reach: 450, cone: 30 },
+  seeker: { stats: { damage: 21, lockTime: 1.5, charges: 1, recharge: 3, pair: 2, aside: ASIDE }, reach: 600, cone: 25 },
+  penetrator: { stats: { damage: 13, lockTime: 1.5, charges: 1, recharge: 3.5, breachFactor: 1.25, breachTime: 6, aside: ASIDE }, reach: 600, cone: 25 },
+  swarm: { stats: { damage: 6.5, targets: 1, perTarget: 8, paintInterval: 0.9, charges: 1, recharge: 3.5, aside: ASIDE }, reach: 450, cone: 30 },
   lance: { stats: { damage: 36, chargeTime: 1.2, overchargeTime: 0, charges: 1, recharge: 2.75 }, reach: 800, cone: 12 },
-  flak: { stats: { damage: 17, charges: 1, recharge: 1.5 }, reach: 380, cone: 9 },
+  flak: { stats: { damage: 20, charges: 1, recharge: 1.5 }, reach: 380, cone: 9 },
   mines: { stats: { damage: 20, charges: 3, recharge: 1 }, reach: 260, cone: 70 },
   emp: { stats: { radius: 80, stun: 2, charges: 1, recharge: 4.5 }, reach: 80, cone: 180, least: 50, wind: 1.6 },
-  siegemortar: { stats: { damage: 30, flies: 1.6, charges: 1, recharge: 2.25 }, reach: 700, cone: 60, least: 70 },
+  siegemortar: { stats: { damage: 30, blast: 50, flies: 2.1, charges: 1, recharge: 2.25 }, reach: 700, cone: 60, least: 70 },
   sporepod: { stats: { damage: 8, blast: 20, linger: 6, charges: 1, recharge: 2.5 }, reach: 500, cone: 9 },
 });
 
