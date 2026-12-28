@@ -36,6 +36,8 @@ You are working alone; nobody can answer questions. Make rulings, state them in 
   Leave `scripts/test-times.json` as it is: a new test's time is a guess until the coordinating session refreshes them all.
   If the suite then finds a failure of yours, it comes back to you. Long measurements (many seeds or fights) run on GitHub with `npm run remote` (see
   `CLAUDE.md`); this machine is for focused tests. Never wait or poll for a quiet machine, and never run `npm test` beside another build's.
+- A failure seen only on GitHub is reproduced on its Node before it is mended: `npx node@22.23.5 --test tests/<name>.test.js`
+  (GitHub's is the one in `.github/workflows/tests.yml`; a figure of memory or time may differ from this computer's).
 - Waiting: run the slow command itself in the background and let its finish notify you. Never loop on `pgrep -f <pattern>`: the
   loop's own command line often matches it, and it never ends (16 such loops ran for a day). Any loop that waits has a limit.
   Before you report, stop every server, browser and waiting command you started.

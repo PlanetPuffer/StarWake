@@ -71,13 +71,19 @@ whole. Each tool's own header says more.
   an Organ's sound, but for that share it never notices). The limits: `tests/bosstime.test.js`.
 - `node tests/tools/fightsectors.mjs [<boss>] [--sectors 6,10,14] [--pilots strafer,ring:150:heed] [--root <checkout>]`: what a boss's fight pilots lose
   to it a minute by phase at those sectors, here or in another checkout, for a change to its attacks (see that file).
-- `node tests/tools/devilfishfight.mjs [--hands average,good] [--sectors 5,10] [--seeds n] [--wing n] [--aims horns|hull]`: how long the Devilfish
+- `node tests/tools/devilfishfight.mjs [--hands average,good] [--sectors 5,10] [--seeds n] [--wing n] [--aims horns|hull] [--dodge] [--brief] [--with horns.damage=70]`: how long the Devilfish
   lasts, whether you would have died, how many of each of its attacks come, land and what they take, and in how many of the fights that reach its
-  stage each comes at all, for a change to its attacks or its mind; `--aims`: what going for its horns first is worth (see that file).
+  stage each comes at all, for a change to its attacks or its mind; `--aims`: what going for its horns first is worth;
+  `--dodge`: hands that take the way out of what they see coming, as a person would, where the bare hands never do (see that file).
+- `node tests/tools/devilfishways.mjs <attack> ['{"fix":0.8}' ...]`: whether an attack of the Devilfish's still has its way out, from every
+  side, with figures of `RAY` changed as you give them: how late, fast or wide it can be made (see that file).
+- `node tests/tools/devilfishmiss.mjs <horns|shears|...> ['{"follows":45}' ...] [--stages 1,2,3] [--seeds n]`: one attack of the Devilfish's taken again and
+  again at hands that dodge: how often it lands and where they were as it missed, with figures of `RAY` changed as you give them. For one that hardly ever
+  comes. (Its parts are kept whole and it comes back to back, so it lands more often than in a fight: `devilfishfight --dodge` says that.)
 - `node tests/tools/devilfishminute.mjs [--pilots strafer,ace] [--seeds 18] [--from 1] [--stages 1,2,3]`: what a minute of each of its stages costs
   the scripted pilots of its harness (`tests/devilfishfight.test.js` flies six seeds, which jump about), and how it spends that minute (see that file).
-- `node tests/tools/devilfishseen.mjs [--hands average,good] [--sector 10] [--seeds n] [--stage 3]`: what you see from the seat of each of the
-  Devilfish's attacks, over many fights: whether its sign and its fire read, how far off it is and how much of the screen, for a change to
+- `node tests/tools/devilfishseen.mjs [--hands average,good] [--dodge] [--sector 10] [--seeds n] [--stage 3]`: what you see from the seat of each of the
+  Devilfish's attacks, over many fights: whether its sign and its fire read, how far off it is and how much of the screen, its horns as they come again apart, for a change to
   where, when or how it begins one (see that file).
 - `node tests/tools/swarmfight.mjs [landed|minute|lasts] [--sectors 5,8,12] [--seeds n] [--loadout a,b]`: what each of the
   Swarm's shapes, and a whole minute of it, lands on a pilot who heeds it and one who does not, and how long the fight
@@ -144,7 +150,7 @@ whole. Each tool's own header says more.
 - `npm run round -- <design file> <out folder> [--film]`: **a design round for the owner** from rough kit models: one sheet (each
   model large in its poses, all side by side at one scale, each from the pilot's seat) under 1.2 MB, and a film of them in their
   poses; on Cairn, in space or on a planet. A finished model says its own pictures (`rows`) and film (`scenes`) instead, as
-  `docs/mockups/starwake-built/design.js` does. `--stills`: three pictures of each scene on a sheet, before filming. The design file is described in `scripts/studio/round.mjs`.
+  `docs/mockups/starwake-built/design.js` does. `--stills`: three pictures of each scene on a sheet, before filming. The design file is described in `scripts/studio/round.mjs`. A finished model's shot may be its black `outline`, or a `picture` from an earlier round. A row's `font` is how large its labels are; a scene's `up` tilts the picture.
   In a scene a thing may fly a `path`, and a capital stands with its bays open (`show: { kind: 'capital', id: 'bastion' }`): `docs/mockups/bolt-on-armour/design.js`. Or the scene
   moves its own things: `play(t)` gives what stands where, the shots (`bolts`) and `rings`, and `events` the game's own bursts. For great models: `seat: [300, 800]`, `lens`, `high`, `tall`, `strip` (`docs/mockups/walkers/walkers.js`); the row of all has no haze.
 - `node scripts/file-design.mjs <file> --in "<folder>" --name "<name>" --row "<what it is>" --state "<sent, chosen, built>"`: a
@@ -280,6 +286,8 @@ whole. Each tool's own header says more.
   planet's ground guns land on a scripted pilot and how long its sites take to clear, with the stand-ins and without
   them (see that file); for a new ground defence or a change to one.
 - `npm run film -- gas-giant <out folder>`: over the gas giant's sea of cloud, between its works, at boost, into the cloud and out, 46 s.
+- `npm run film -- last-boss <out folder>`: the Gate, the story's last boss: its five shapes, the changes between them at twice their speed, the wall and both barrels, 34 s. `npm run shot -- last-boss --gpu --sheet`: each stage
+  as its design is drawn, its gaps closing, far off, and its great fires.
 - `npm run film -- rival-cruisers <out folder>`: a navy's cruiser at the head of a wave, the Bombard then the Vigil, 56 s (each alone: `bombard-wave`, `vigil-wave`).
 - `node tests/tools/surfacefight.mjs [--hands weak,average,good] [--biomes ...] [--sectors 5,8,12] [--seeds 12] [--from 1] [--held rival1] [--wing] [--straight] [--airfield none|first|last|comes] [--rows] [--read <file>] [--against <file>] [--by]`:
   whole ordinary planet surfaces, a gas giant's (`--biomes gas`) too, flown by scripted hands to their last target: time, what lands, how often it would down them, ships met, by biome
@@ -359,12 +367,17 @@ whole. Each tool's own header says more.
   files, leaving out those that conflict with main already.
 - `node scripts/check-pr.mjs <n> --slow`: the longer test files that read an exported name the PR changes (a name gone, a table with a new row that
   a test walks), the eight most telling, run on GitHub and waited for: before a landing. Without `--slow` they are only named.
+  A PR that lays a planet's surface out anew runs every test file that makes one (`surfaceTests`, found by what they build): the
+  quick ones here (some 130 to 140, eight minutes); the slow ones (some 40 to 50) are named, its timing tests too, to run here.
+  Past twelve files `--slow` runs none and says so: the whole suite (`npm run test:queue -- --remote`, in the PR's checkout) is sooner done.
 - `npm run remote -- testfiles --branch <b> -- tests/<name>.test.js [...] [--times n] [--only <pattern>]`: a few test files on GitHub without the
   whole suite, for one that passes here and fails there (a timing test, a layout; see `tests/tools/testfiles.mjs`).
-- `node scripts/ci-suite.mjs times <dir> ...`: how the suite is split over GitHub's machines (`scripts/test-times.json`), afresh from the results of
+- `node scripts/ci-suite.mjs times <dir> ...`: how the suite is split over GitHub's machines (`scripts/test-times.json`, and
+  `scripts/test-runs.json`, the runs each sample asked then, by which a sample made larger since gets more shares), afresh from the results of
   landing runs, five or so as machines differ by twice (`gh run download <run> -D <dir>`, kept three days), in a PR of its own: no other changes it. A file over four minutes is run in
   parts, cut between its tests; one whose time goes on samples (`tests/sample.js`: battles by seed, asked of as a whole) has
   its runs flown in shares and its tests asked once, of all of them. One new test that is long: make it a sample, or several tests.
+  On GitHub each piece's time limit is ten times its usual time, 3 to 18 minutes (18 for one never timed).
 - `node tests/tools/battleparts.mjs [--side hegemony,compact] [--hands unaided,average] [--seeds n] [--from n] [--jobs n] [--buy ... --way ... --rank n]`: where a fleet battle's
   result comes from: for each capital what its parts lose by kind, when each falls, the share of its defences and engines down, what is
   landed on it, and how often something falls that a repair mends, for a change to where a capital's parts stand (see that file; many seeds on GitHub).

@@ -27,7 +27,7 @@ when the way of working changes (edit it in a PR like any other file).
   runs it on finished PRs: two or three are tested together, merged with main, and go in only if everything passes.
   A build hands over with its touched tests and the timing tests its change bears on green (`npm run t`). GitHub runs one
   suite at a time (16 of the account's 20 jobs), so one asked for early keeps finished work waiting. The split is by `scripts/test-times.json`. **No branch
-  changes that file** (`check-pr` says so of one that does): a test it does not know gets a guess. The coordinating session refreshes it from
+  changes that file**, or `scripts/test-runs.json` beside it (`check-pr` says so of one that does): a test it does not know gets a guess. The coordinating session refreshes it from
   landing runs, in a PR of its own, about every ten PRs or when the shards drift apart (`scripts/ci-suite.mjs times`).
   A test over a long sample (battles by seed) flies it with `tests/sample.js`, so that machines can share it.
 - `npm run remote -- <tool> --branch <b> -- <args set 1> -- <args set 2>`: **long measurements go here**, not on this

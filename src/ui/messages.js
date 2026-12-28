@@ -37,7 +37,7 @@ import { thingName as nameOfThing } from './basemodel.js';
 import { SIDE_MARKS } from './sidemarks.js';
 import { scoreText, signedText } from './figures.js';
 
-export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', arsenal: 'ARSENAL', devilfish: 'DEVILFISH', stormfort: 'STORM FORT', organ: 'ORGAN', droneswarm: 'SWARM', ghost: 'GHOST', maelstrom: 'MAELSTROM', ovarch: 'OVARCH', ironmaw: 'IRONMAW', prism: 'PRISM' };
+export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', arsenal: 'ARSENAL', devilfish: 'DEVILFISH', greatgate: 'GATE', stormfort: 'STORM FORT', organ: 'ORGAN', droneswarm: 'SWARM', ghost: 'GHOST', maelstrom: 'MAELSTROM', ovarch: 'OVARCH', ironmaw: 'IRONMAW', prism: 'PRISM' };
 /** A capital ship's name as the HUD says it (see gen/capitalplan.js). */
 export const CAPITAL_NAMES = { meridian: 'MERIDIAN CARRIER', bastion: 'BASTION', hiveark: 'HIVE-ARK' };
 /** The counts a capital raid's cards say in words. */
@@ -176,6 +176,7 @@ const RAY_FIRST = Object.freeze({
   ripple: 'ITS GUNS GO ONE BY ONE · FLY WHERE ONE STAYED DARK',
   drill: "IT'S ROLLING IN · STAY WITH THE CLEAR MIDDLE",
   horns: 'HORNS OPENING · CLIMB OR DIVE',
+  again: 'HERE IT COMES AGAIN · TURN BACK',
   lance: "ITS TAIL'S ON YOU · BREAK WHEN THE LINE STOPS",
   whip: 'TAIL LASHING · CLIMB OR DIVE',
   cross: 'WINGS FORWARD · SLIP THROUGH THE HOLES',

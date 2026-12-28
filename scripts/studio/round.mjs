@@ -37,12 +37,14 @@
 //     scenes: [{ words: ['Boost', 'its plates lift in turn'], model: 'starwake', eye: [[0, 5, 22], [4, 5, 21]], look: [0, 0, 0], fov: 60, keys: [[0, {…}], [1.2, {…}]], seconds: 3 }],
 //   };
 //
+// `wide`: a sheet of rows as wide as that (pixels), not 1400; `alone` ({ name: rows }) are pictures of their own beside it, `<design>-<name>.jpg`.
 // `eye` and `look` are places in the model's own drawing (a scene's eye goes from one to the other, and its look if it has two); `things` ([{ model, at }])
-// in place of `model` stands several, at one scale (a scene's may fly instead of `at`: `path`, [[second, place, { yaw, pitch, roll }], ...], there only from its first second to its last); `keys` are the states it moves through, by the second. What a model's `load`
+// in place of `model` stands several, at one scale (a scene's may fly instead of `at`: `path`, [[second, place, { yaw, pitch, roll }], ...], there only from its first second to its last); a shot with `outline: true` is their shape alone,
+// black on a pale sky, and one with `picture` (a JPEG's path, cut to the cell's shape already) is that picture; a row's `font` is how large its labels are, a shot's its own; `keys` are the states it moves through, by the second. What a model's `load`
 // gives rides in it here too. A shot's `lights` ([{ at, color, size, on }]) are soft glows, `on` a thing (its index) in that one's drawing. `blasts` ([[second, place, size]]) are the game's own explosions; its `bolts`, `rings` and `effects`
-// are yard.js shot's. A scene may move its things itself: `play(t)` gives such a shot at each moment, and `events` ([[second, effect]]) are the bursts on its way. `--stills` draws three pictures of
+// are yard.js shot's. A scene may move its things itself: `play(t)` gives such a shot at each moment (`up`: the way up in it), and `events` ([[second, effect]]) are the bursts on its way. `--stills` draws three pictures of
 // each scene on one sheet, to look at before filming.
-import { mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { FPS, join as joinFilm, rateFor, reel } from '../film/encode.mjs';
@@ -52,7 +54,8 @@ import { LIMIT, keeper, within } from '../chrome.mjs';
 
 // The page's screen, which every picture is cut from the middle of (yard.shot).
 const SCREEN = [1280, 720];
-const WIDTH = 1400, GAP = 4, HEAD = 54, MOST = 1.2e6;
+const GAP = 4, HEAD = 54, MOST = 1.2e6;
+const WIDTH = 1400; // a sheet's, unless a round of rows says how `wide`
 const add = (a, b) => a.map((v, i) => v + b[i]);
 /** `[x, y, z]` turned `yaw` about the upright. */
 const turned = ([x, y, z], yaw) => [x * Math.cos(yaw) + z * Math.sin(yaw), y, z * Math.cos(yaw) - x * Math.sin(yaw)];
@@ -104,13 +107,13 @@ function stood({ things, model, state = {} }, models) {
   return [...hosts, ...hosts.flatMap((h, on) => (models.find((m) => m.name === h.name)?.load?.(h.state) ?? []).map(({ model: name, ...r }) => ({ ...r, name, on })))];
 }
 /** A finished model's sheet: its rows of pictures, as `layout` gives a round's. */
-export function laidOut({ rows }, models = []) {
+export function laidOut({ rows, wide = WIDTH }, models = []) {
   const cells = [];
   let y = 0;
-  for (const { title, height, shots } of rows) {
+  for (const { title, height, shots, font } of rows) {
     if (title) y += HEAD;
-    const w = Math.floor((WIDTH - GAP * (shots.length - 1)) / shots.length);
-    shots.forEach((s, i) => cells.push({ x: i * (w + GAP), y, w, h: height, ...(i === 0 && title && { title }), says: s.label, shot: { things: stood(s, models), eye: s.eye, look: s.look ?? [0, 0, 0], fov: s.fov ?? 40, zoom: s.zoom ?? 1, lights: s.lights ?? [], bolts: s.bolts ?? [], rings: s.rings ?? [], effects: s.effects ?? [], fresh: true } }));
+    const w = Math.floor((wide - GAP * (shots.length - 1)) / shots.length);
+    shots.forEach((s, i) => cells.push({ x: i * (w + GAP), y, w, h: height, ...(i === 0 && title && { title }), says: s.label, font: s.font ?? font, ...(s.picture ? { url: `data:image/jpeg;base64,${readFileSync(s.picture).toString('base64')}` } : { shot: { things: stood(s, models), eye: s.eye, look: s.look ?? [0, 0, 0], fov: s.fov ?? 40, zoom: s.zoom ?? 1, outline: s.outline ?? false, lights: s.lights ?? [], up: s.up, bolts: s.bolts ?? [], rings: s.rings ?? [], effects: s.effects ?? [], fresh: true } }) }));
     y += height + GAP;
   }
   return { cells, height: y };
@@ -233,10 +236,16 @@ async function main([file, out, flag]) {
       tab.evaluate((names) => [yard.yaw(), Object.fromEntries(names.map((n) => [n, yard.size(n)]))], names)));
     const draw = (shot, size) => camera.use(shot.things[0].name, (tab) => within(LIMIT.frame, 'a picture', tab.evaluate(([shot, size]) => yard.shot(shot, size), [shot, size])));
 
-    const stills = flag === '--stills', { cells, height } = stills ? stillsOf(ROUND, MODELS) : ROUND.rows ? laidOut(ROUND, MODELS) : layout(design, sizes, yaw), sheet = join(dir, `${title}${stills ? '-stills' : ''}.jpg`);
+    const stills = flag === '--stills', wide = (!stills && ROUND.wide) || WIDTH, { cells, height } = stills ? stillsOf(ROUND, MODELS) : ROUND.rows ? laidOut(ROUND, MODELS) : layout(design, sizes, yaw), sheet = join(dir, `${title}${stills ? '-stills' : ''}.jpg`);
     for (const cell of cells) if (cell.shot) cell.url = await draw(cell.shot, [cell.w, cell.h]);
-    const size = await camera.use('the sheet', (_, browser) => within(LIMIT.sheet, 'the sheet to be drawn', writeSheet(browser, sheet, [WIDTH, height], cells.map(({ shot, ...cell }) => cell), MOST)));
-    console.log(`${sheet}  (${WIDTH}x${height}, ${(size / 1e6).toFixed(2)} MB, took ${Math.round((Date.now() - started) / 1000)} s)`);
+    const size = await camera.use('the sheet', (_, browser) => within(LIMIT.sheet, 'the sheet to be drawn', writeSheet(browser, sheet, [wide, height], cells.map(({ shot, ...cell }) => cell), MOST)));
+    console.log(`${sheet}  (${wide}x${height}, ${(size / 1e6).toFixed(2)} MB, took ${Math.round((Date.now() - started) / 1000)} s)`);
+    for (const [name, rows] of Object.entries((!stills && ROUND.alone) || {})) {
+      const { cells, height } = laidOut({ rows, wide }, MODELS), file = join(dir, `${title}-${name}.jpg`);
+      for (const cell of cells) if (cell.shot) cell.url = await draw(cell.shot, [cell.w, cell.h]);
+      await camera.use(name, (_, browser) => within(LIMIT.sheet, 'the picture to be written', writeSheet(browser, file, [wide, height], cells.map(({ shot, ...cell }) => cell), MOST)));
+      console.log(file);
+    }
 
     if (flag === '--film') {
       const scenes = ROUND.scenes ?? ROUND.choices.flatMap((c) => c.models.map((m) => ({ ...m, title: c.title, poses: posesFor(design, m.model).filter((p) => !p.model) })));

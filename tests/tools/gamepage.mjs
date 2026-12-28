@@ -197,6 +197,14 @@ const BOSS = (role, far) => SPACE('belt', 6, `{ const s = sw.sim, f = s.player.f
     sw.advance(6);
     ${FACE(`boss.flight.position.clone().add(new V(${far}, ${far} * 0.15, 0).applyQuaternion(boss.flight.quaternion))`, 'boss.flight.position')} }`);
 
+/** Page code: the Gate held still in stage `stage`, its fire `fire` lit and `t` seconds on, seen from `eye` in its frame (its face is to -Z) toward `look`. */
+const LASTBOSS = (stage, eye, { fire = null, t = 0, look = [0, 0, 0] } = {}) => SPACE('belt', 6, `{ const s = sw.sim, f = s.player.flight, V = f.position.constructor;
+    const boss = s.spawnBoss(f.position.clone().add(new V(0, 0, -1500)), 'greatgate'), at = (p) => new V(...p).applyQuaternion(boss.flight.quaternion).add(boss.flight.position);
+    s.wearGate(${stage}, true); sw.advance(4);
+    boss.ai.fly.hold = { way: new V(0, 0, 1), face: new V(0, 0, 1), pace: 0, spin: 0 }; boss.flight.velocity.set(0, 0, 0); boss.flight.quaternion.set(0, 1, 0, 0);
+    ${FACE(`at(${JSON.stringify(eye)})`, `at(${JSON.stringify(look)})`)}
+    ${fire ? `s.lightGate('${fire}', ${t}); sw.advance(1 / 60);` : ''} }`);
+
 /** Page code: the Swarm at its most, 270 drones, in `shape`, faced from where you stood as it began it, then `then` (`s` the sim, `w` the swarm, `hold(seconds)` with you still). */
 const SWARM = (shape, look, then) => SPACE('belt', 6, `{ const s = sw.sim, f = s.player.flight, V = f.position.constructor, from = f.position.clone();
     s.spawnBoss(from.clone().add(new V(0, 0, -340)), 'droneswarm');
@@ -334,6 +342,7 @@ const MENDERS = `if (!sw.jumpToSector(5, { planet: false, twist: null, battle: n
       ${FACE('at', 'ball.pos')} }`;
 /** Page code: a fleet battle past its turning point, both fleets at their fullest, from between the capitals. */
 const FULL_BATTLE = `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(60);
+    if (sw.sim.capitals.length < 2 || sw.sim.capitals.some((c) => !c.hullBar)) throw new Error('no fleet battle: ' + sw.sim.phase + ', capitals ' + sw.sim.capitals.map((c) => c.design));
     for (const c of sw.sim.capitals) c.hullBar.hp = Math.min(c.hullBar.hp, c.hullBar.max / 2);
     sw.advance(60);
     ${FACE('sw.sim.capitals[0].flight.position.clone().lerp(sw.sim.capitals[1].flight.position, 0.25).add({ x: 0, y: 140, z: 0 })', 'sw.sim.capitals[1].flight.position')}`;
@@ -530,8 +539,21 @@ export const SCENES = {
   ovarch: BOSS('ovarch', 290),
   ironmaw: BOSS('ironmaw', 260),
   devilfish: BOSS('devilfish', 330),
+  gate1: LASTBOSS(1, [150, 90, -640]), // the Gate in each of its five stages, filling the screen…
+  gate2: LASTBOSS(2, [-150, 110, -640]),
+  gate3: LASTBOSS(3, [200, 150, -950]),
+  gate4: LASTBOSS(4, [250, 200, -950]),
+  gate5: LASTBOSS(5, [120, 90, -560]),
+  gateoff: LASTBOSS(3, [420, 400, -2300]), // …as it comes on from across its sector…
+  gatenear: LASTBOSS(2, [330, 60, -260], { look: [360, 200, 0] }), // …from close by its rim…
+  gatewall: LASTBOSS(3, [190, 120, -900], { fire: 'wall', t: 2.35 }), // …and its great fires from a pilot's seat: the wall about to go over you, the slot, both barrels
+  gateslot: LASTBOSS(2, [0, 0, -1300], { fire: 'slot', t: 3.2 }),
+  gatehollow: LASTBOSS(2, [20, -20, -1250], { fire: 'hollow', t: 2.6 }),
+  gatefilled: LASTBOSS(2, [380, 90, -900], { fire: 'filled', t: 3.4, look: [0, 40, -200] }),
   devilfishguns: `${BOSS('devilfish', 330)} { // all fourteen of its guns lit, their glows between you and it
     const { ai } = sw.sim.boss; ai.rest = Infinity; ai.act = { what: 'cross', who: sw.sim.player, mode: 'tell', t: 0.7, side: 1, ghost: null, goes: 1 }; sw.advance(0.05); if (ai.lit.ports.some((k) => k < 0.5)) throw new Error('its guns are not lit'); }`,
+  devilfishweb: `${BOSS('devilfish', 230)} { // its horns shut close before you, the web of light between them whole
+    const { ai } = sw.sim.boss; ai.rest = Infinity; ai.act = { what: 'horns', who: sw.sim.player, mode: 'do', t: 0.35, side: 1, ghost: null, goes: 1 }; sw.advance(0.05); if (ai.act?.what !== 'horns') throw new Error('no web'); }`,
   maelstrom: BOSS('maelstrom', 420),
   maelstromnear: BOSS('maelstrom', 170), // close by: its hull and ball at their largest on screen
   maelstrombeams: `${BOSS('maelstrom', 420)} { // a volley of its last stage's burning, twelve beams or more
@@ -547,7 +569,7 @@ export const SCENES = {
   ovarchburst: `${BOSS('ovarch', 290)} { // its burst's wall about to reach you: a see-through shell over the whole screen
     const boss = sw.sim.boss;
     boss.stun = 100;
-    boss.ai.wave = { r: 225, center: boss.flight.position.clone(), frame: boss.flight.quaternion.clone(), done: true, struck: false };
+    boss.ai.wave = { r: 225, center: boss.flight.position.clone(), frame: boss.flight.quaternion.clone(), done: true, struck: false, met: new Set() };
     sw.advance(0.15);
   }`,
   ovarchacid: `${BOSS('ovarch', 290)} { // its acid at its fullest: three curtains on their way, their rings and the first one's clouds

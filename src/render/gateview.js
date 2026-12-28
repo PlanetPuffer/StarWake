@@ -1,0 +1,345 @@
+// The Gate as drawn (docs/superpowers/specs/2026-12-27-starwake-boss-design.md; its shapes: gen/warships/gate; its body in the sim:
+// sim/gatebody.js). Every piece of it is one instance of a batch, stood by the same rig the sim asks, a batch for each set of paints: four draws,
+// whatever it has unfolded into. A piece far from the eye is drawn by its plain version, and the smallest not at all. All
+// its lights are one more draw, its flames and the threads between its arcs another, the green road through it a third; its great fires are gatefire.js's.
+import * as THREE from 'three';
+import { createRng } from '../core/rng.js';
+import { createKit } from '../gen/shipkit/kit.js';
+import { createMoves } from '../gen/shipkit/motion.js';
+import { PARTS } from '../gen/warships/gate/body.js';
+import { PAINTS, SHAPES } from '../gen/warships/gate/gate.js';
+import { DEG, DRIVE, ENGINE, N, POINTS, R, REST, UNIT, clamp, createStand, ease, mix, on, ringPiece, standGate } from '../gen/warships/gate/rig.js';
+import { pickSidePalette } from '../gen/sidepaints.js';
+import { createGateFire } from './gatefire.js';
+import { paintsOf, shipMaterial } from './kitship.js';
+import { glowTexture } from './textures.js';
+
+const NEAR = 4000;         // a piece nearer to the eye than this is drawn in full, on a screen a thousand pixels high: all across its sector, on any but a small window…
+const SLACK = 1.1;         // …and stays so until this much farther
+const LIGHTS = 96;         // lights at once, at most…
+const FLAMES = 64;         // …flames and threads
+const SOFT = 60;           // a light fades within this of the eye
+const THREAD = 6;          // straight pieces to a thread from arc to arc
+const COAT = 8;            // engines on the coat it grows
+const LIDS = 12;           // gaps drawn closing at once
+const DARK = new THREE.Color(0.4, 0.4, 0.4), LIVE = new THREE.Color(1, 1, 1);
+const HUE = Object.freeze({ green: new THREE.Color(0x86e04a), lime: new THREE.Color(0xb6f258), pale: new THREE.Color(0xe8ffd0), gold: new THREE.Color(0xffc070), white: new THREE.Color(0xffffff), red: new THREE.Color(0xff4a30) });
+
+// ---------- its shapes, built ahead ----------
+
+const built = new Map(); // shape name → [fine, far]
+const wanted = [];
+/** Have its shapes built, a few a frame (`buildGate`). */
+export function wantGate() {
+  if (built.size || wanted.length) return;
+  for (const [name, shape] of Object.entries(SHAPES)) wanted.push([name, shape]);
+}
+/** Its next shapes built, for `ms` milliseconds or all that are left. */
+export function buildGate(ms = Infinity) {
+  const until = performance.now() + ms;
+  while (wanted.length && performance.now() < until) {
+    const [name, { draw, near }] = wanted.shift();
+    built.set(name, [true, false].map((fine) => { if (near && !fine) return null; const k = createKit({ fine }); draw(k); const g = k.finish(); g.computeBoundingSphere(); return g; }));
+  }
+  return wanted.length === 0;
+}
+
+// ---------- its lights ----------
+
+const LIGHT_VERTEX = `
+attribute vec4 at; attribute vec3 hue; varying vec2 vAt; varying vec3 vHue;
+void main() { // at: its middle, and half its width
+  vec4 mid = modelViewMatrix * vec4(at.xyz, 1.0);
+  vAt = position.xy; vHue = hue * smoothstep(4.0, ${SOFT.toFixed(1)}, length(mid.xyz));
+  mid.xy += position.xy * at.w;
+  gl_Position = projectionMatrix * mid;
+}`;
+const LIGHT_FRAGMENT = 'uniform sampler2D map; varying vec2 vAt; varying vec3 vHue; void main() { gl_FragColor = vec4(vHue * texture2D(map, vAt * 0.5 + 0.5).a, 1.0); }';
+function createLights() {
+  const geometry = new THREE.InstancedBufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)).setIndex([0, 1, 2, 0, 2, 3]);
+  const live = (w) => new THREE.InstancedBufferAttribute(new Float32Array(LIGHTS * w), w).setUsage(THREE.DynamicDrawUsage), at = live(4), hue = live(3);
+  geometry.setAttribute('at', at).setAttribute('hue', hue);
+  const material = new THREE.ShaderMaterial({ uniforms: { map: { value: glowTexture() } }, vertexShader: LIGHT_VERTEX, fragmentShader: LIGHT_FRAGMENT, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 2;
+  let n = 0;
+  return {
+    mesh,
+    begin() { n = 0; },
+    /** A light at `p`, `wide` across its half, `k` bright. */
+    put(p, wide, colour, k) {
+      if (n === LIGHTS || k <= 0.01) return;
+      at.setXYZW(n, p.x, p.y, p.z, wide);
+      hue.setXYZ(n++, colour.r * k, colour.g * k, colour.b * k);
+    },
+    end() { geometry.instanceCount = n; for (const a of [at, hue]) a.needsUpdate = true; },
+    dispose() { geometry.dispose(); material.dispose(); },
+  };
+}
+
+const FLAME_VERTEX = `
+attribute vec4 at; attribute vec4 way; attribute vec3 hue; varying float vZ, vNear, vEven; varying vec3 vHue;
+void main() { // at: its foot and how wide it is there; way: how far it goes and which way; way.w: 1 for a thread, as wide and as bright all along
+  vec3 along = normalize(way.xyz), side = normalize(cross(along, abs(along.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))), up = cross(side, along);
+  vZ = position.z; vEven = way.w; vHue = hue;
+  vec4 p = modelViewMatrix * vec4(at.xyz + way.xyz * vZ + (side * position.x + up * position.y) * at.w * mix(1.0 - 0.75 * vZ, 1.0, way.w), 1.0);
+  vNear = smoothstep(4.0, ${SOFT.toFixed(1)}, length(p.xyz));
+  gl_Position = projectionMatrix * p;
+}`;
+const FLAME_FRAGMENT = 'varying float vZ, vNear, vEven; varying vec3 vHue; void main() { gl_FragColor = vec4(vHue * vNear * mix(pow(max(1.0 - vZ, 0.0), 1.6), 1.0, vEven), 1.0); }';
+/** What burns behind its engines and is strung between its arcs: open tubes of light, hollow from behind. */
+function createFlames() {
+  const tube = new THREE.CylinderGeometry(1, 1, 1, 14, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5), geometry = new THREE.InstancedBufferGeometry().setAttribute('position', tube.attributes.position).setIndex(tube.index);
+  const live = (w) => new THREE.InstancedBufferAttribute(new Float32Array(FLAMES * w), w).setUsage(THREE.DynamicDrawUsage), at = live(4), way = live(4), hue = live(3);
+  geometry.setAttribute('at', at).setAttribute('way', way).setAttribute('hue', hue);
+  const material = new THREE.ShaderMaterial({ vertexShader: FLAME_VERTEX, fragmentShader: FLAME_FRAGMENT, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false });
+  const mesh = Object.assign(new THREE.Mesh(geometry, material), { frustumCulled: false, renderOrder: 2 });
+  let n = 0;
+  const one = (p, d, wide, far, colour, k, even) => {
+    if (n === FLAMES || k <= 0.01) return;
+    at.setXYZW(n, p.x, p.y, p.z, wide);
+    way.setXYZW(n, d.x * far, d.y * far, d.z * far, even);
+    hue.setXYZ(n++, colour.r * k, colour.g * k, colour.b * k);
+  };
+  return {
+    mesh,
+    begin() { n = 0; },
+    /** A flame from `p` along `d`, `wide` at its foot, `far` long, `k` bright, a whiter one in it. */
+    burn(p, d, wide, far, colour, k) { one(p, d, wide, far, colour, k, 0); one(p, d, wide * 0.55, far * 0.6, HUE.pale, k, 0); },
+    /** A thread of light from `p` along `d`, `far` long. */
+    thread(p, d, wide, far, colour, k) { one(p, d, wide, far, colour, k, 1); },
+    end() { geometry.instanceCount = n; for (const a of [at, way, hue]) a.needsUpdate = true; },
+    dispose() { tube.dispose(); geometry.dispose(); material.dispose(); },
+  };
+}
+
+/** The road through it: a bowl of green light in the hole, inside its open door, brighter and darker round it. */
+const ROAD = Object.freeze([[190, 146, 0], [152, 154, 0.4], [104, 164, 0.32], [54, 172, 0.36], [5, 178, 0.26]]); // each ring's width, depth and light
+const ROAD_VERTEX = `
+attribute float heat; uniform float time, open; varying float vLit;
+void main() {
+  vec4 p = modelViewMatrix * vec4(position, 1.0);
+  vLit = open * heat * (0.62 + 0.38 * sin(atan(position.y, position.x) * 6.0 + position.z * 0.012 - time * 2.4)) * smoothstep(4.0, ${SOFT.toFixed(1)}, length(p.xyz));
+  gl_Position = projectionMatrix * p;
+}`;
+function createRoad() {
+  const TURNS = 36, at = [], heat = [], index = [];
+  ROAD.forEach(([r, z, lit], i) => {
+    for (let j = 0; j <= TURNS; j++) {
+      const a = (j / TURNS) * 2 * Math.PI, q = i * (TURNS + 1) + j, up = q - TURNS - 1;
+      at.push(Math.cos(a) * r, Math.sin(a) * r, z);
+      heat.push(lit);
+      if (i && j) index.push(q, q - 1, up, q - 1, up - 1, up);
+    }
+  });
+  const geometry = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)).setAttribute('heat', new THREE.Float32BufferAttribute(heat, 1)).setIndex(index);
+  const material = new THREE.ShaderMaterial({ uniforms: { time: { value: 0 }, open: { value: 0 }, hue: { value: HUE.green } }, vertexShader: ROAD_VERTEX, fragmentShader: 'uniform vec3 hue; varying float vLit; void main() { gl_FragColor = vec4(hue * vLit, 1.0); }', transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, toneMapped: false });
+  const mesh = Object.assign(new THREE.Mesh(geometry, material), { frustumCulled: false, renderOrder: 2 });
+  return { mesh, set(time, open) { mesh.visible = open > 0.01; material.uniforms.time.value = time; material.uniforms.open.value = open; }, dispose() { geometry.dispose(); material.dispose(); } };
+}
+
+// ---------- the whole ----------
+
+/** Which of the sim's parts shape `of` role on `piece` is a piece of, or -1. */
+const partFor = (of, piece) => (of ? PARTS.findIndex((p) => p.role === of && (p.arc === null ? p.on === piece : p.arc === Number(piece.match(/\d/)[0]))) : -1);
+/** The batch of paints `side`: its mesh, and a row for each piece in it. */
+function batchOf(side) {
+  const shapes = Object.entries(SHAPES).filter(([, s]) => s.side === side), corners = shapes.reduce((sum, [name]) => sum + built.get(name).reduce((s, g) => s + (g?.attributes.position.count ?? 0), 0), 0);
+  const paints = { ...paintsOf(pickSidePalette(createRng(3), 'compact', 'gunboat')), ...Object.fromEntries(Object.entries(PAINTS[side]).map(([slot, hex]) => [slot, new THREE.Color(hex)])) }; // (a slot it has no colour for is on nothing of it)
+  const material = shipMaterial(paints, { moves: createMoves([]) }), count = shapes.reduce((s, [name, { rides }]) => s + (name === 'lid' ? 2 * LIDS : rides.length), 0);
+  const mesh = new THREE.BatchedMesh(count, corners, 0, material), rows = [];
+  mesh.frustumCulled = false; // each piece is culled by itself
+  for (const [name, { rides, of }] of shapes) {
+    const [fine, far] = built.get(name).map((g) => (g ? mesh.addGeometry(g) : -1)), reach = built.get(name)[0].boundingSphere;
+    for (const piece of name === 'lid' ? Array.from({ length: 2 * LIDS }, () => null) : rides) rows.push({ id: mesh.addInstance(fine), name, piece, fine, far, near: true, middle: reach.center, wide: reach.radius, n: piece && partFor(of, piece), ring: Boolean(piece && ringPiece(piece)), lit: null });
+  }
+  return { mesh, rows, material };
+}
+
+const _m = new THREE.Matrix4(), _husk = new THREE.Matrix4(), _home = new THREE.Matrix4(), _lid = new THREE.Matrix4(), _p = new THREE.Vector3(), _d = new THREE.Vector3(), _e = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _x = new THREE.Vector3(), _q = new THREE.Quaternion(), ONE = new THREE.Vector3(1, 1, 1), UP = new THREE.Vector3(0, 1, 0);
+const SCALE = new THREE.Matrix4().makeScale(UNIT, UNIT, UNIT);
+
+/** Where each arc's lights are: its seams' (two places, each before and behind, and how far round the beat they are), its gun's mouth, its engine, its drive; and what its thread is tied to. */
+const LIT = Array.from({ length: N }, (_, i) => ({
+  arc: `arc${i}`, gun: `gun${i}`, mouth: POINTS[`mouth${i}`].at, engine: POINTS[`engine${i}`].at, drive: POINTS[`drive${i}`]?.at,
+  seams: [-20, 14].map((d) => ({ before: on(d * DEG, R - 11, -9), behind: on(d * DEG, R + 2, 13), late: (i * 60 + d) * DEG * 2 })),
+}));
+const TIED = [on(33 * DEG, R - 2, 0), on(-34 * DEG, R - 2, 0)], MIDDLE = [0, 0, 0];
+
+/** The Gate under `group`. */
+export function createGateView(group, effects) {
+  let v = null, made = null, fire = null;
+
+  /** Its batches and lights, made once and kept for the next. */
+  const whole = () => {
+    if (made) return made;
+    wantGate();
+    buildGate();
+    return (made = { batches: ['bloom', 'heart', 'compact', 'hegemony'].map(batchOf), lights: createLights(), flames: createFlames(), road: createRoad(), stand: createStand(), body: { ...REST } });
+  };
+  const lidRows = () => made.batches[0].rows.filter((r) => r.name === 'lid');
+
+  /** The rig as this frame has it: the sim's, its wheels turned back by `late` seconds. */
+  function pose(ai, late) {
+    Object.assign(made.body, ai.body);
+    if (ai.body.apart > 0.6 && ai.body.lost === 0) made.body.roll -= ai.wheels * late;
+    standGate(made.body, made.stand);
+  }
+  /** Each piece where the rig has it, by its near or its far version, or not at all. */
+  function pieces(ai, near) {
+    const { stand } = made;
+    for (const { mesh, rows } of made.batches) for (const r of rows) {
+      if (r.name === 'lid') continue;
+      const bare = r.n >= 0 && (r.ring && ai.husk ? ai.husk.bare[r.n] : ai.gaps[r.n].state !== 'whole');
+      if (bare || (r.piece === 'coat' && made.body.grown <= 0)) { mesh.setVisibleAt(r.id, false); continue; }
+      _m.multiplyMatrices(r.ring && ai.husk ? _husk : SCALE, stand[r.piece]);
+      mesh.setMatrixAt(r.id, _m);
+      const d = _p.copy(r.middle).applyMatrix4(_m).distanceTo(_e) - r.wide * UNIT * 0.6;
+      const close = d < near * (r.near ? SLACK : 1);
+      mesh.setVisibleAt(r.id, close || r.far >= 0);
+      if (close !== r.near && r.far >= 0) mesh.setGeometryIdAt(r.id, close ? r.fine : r.far);
+      r.near = close;
+      const lit = r.ring && ai.husk ? DARK : LIVE;
+      if (r.lit !== lit) mesh.setColorAt(r.id, (r.lit = lit));
+    }
+  }
+  /** Over each open gap two lids of new growth, drawn together as it closes. */
+  function lids(ai, rows) {
+    const { mesh } = made.batches[0];
+    let n = 0;
+    ai.gaps.forEach((gap, k) => {
+      const root = PARTS[k].root;
+      if (gap.state !== 'gap' || n + 2 > rows.length || gap.shut < 0.02) return;
+      const small = PARTS[k].role === 'gatepetal' ? 0.32 : 0.62, open = 1 - gap.shut;
+      _q.setFromUnitVectors(UP, _d.fromArray(root.out));
+      for (const side of [1, -1]) {
+        _lid.compose(_p.set(0, 0, side * open * 15 * small).applyQuaternion(_q).add(_d.fromArray(root.at)), _q, _d.setScalar(small * (0.55 + 0.45 * gap.shut)));
+        if (side < 0) _lid.multiply(FLIP);
+        mesh.setMatrixAt(rows[n].id, _m.copy(SCALE).multiply(made.stand[root.on]).multiply(_lid));
+        mesh.setVisibleAt(rows[n++].id, true);
+      }
+    });
+    for (; n < rows.length; n++) mesh.setVisibleAt(rows[n].id, false);
+  }
+  /** Point `at` of `piece`, both the rig's, as it stands. */
+  const placed = (piece, at) => _p.set(at[0], at[1], at[2]).applyMatrix4(made.stand[piece]).multiplyScalar(UNIT);
+  const flicker = (time, i) => 0.88 + 0.12 * Math.sin(time * 31 + i * 2.3) * Math.sin(time * 17 + i);
+  /** What burns on its arcs: a slow beat of red that runs round its seams, its guns' mouths, and its engines on the rim and behind. */
+  function arcLights(time) {
+    const { lights: l, flames: f, stand, body } = made, burn = 0.3 + 0.45 * body.wake + 0.15 * body.apart, live = mix(0.5, 1.1, body.wake);
+    for (let i = 0; i < N; i++) {
+      const { arc, gun, mouth, engine, drive, seams } = LIT[i];
+      for (const { before, behind, late } of seams) {
+        const beat = 0.35 + 0.65 * Math.max(0, Math.sin(time * 2.6 - late)) ** 3;
+        l.put(placed(arc, before), 95, HUE.red, 0.3 * live * beat);
+        l.put(placed(arc, behind), 80, HUE.red, 0.2 * live * beat);
+      }
+      if (body.guns > 0) l.put(placed(gun, mouth), 26, HUE.lime, 0.4 * body.guns);
+      _d.setFromMatrixColumn(stand[arc], 1).multiplyScalar(-Math.cos(34 * DEG)).addScaledVector(_x.setFromMatrixColumn(stand[arc], 0), -Math.sin(34 * DEG)).normalize(); // back along the rim, where the engine points
+      placed(arc, engine).addScaledVector(_d, 28);
+      f.burn(_p, _d, ENGINE[2] * 8, 161 * burn * flicker(time, i), HUE.green, 0.45 * burn);
+      l.put(_p, ENGINE[2] * 14, HUE.green, 0.4 * burn);
+      if (!drive) continue;
+      _d.setFromMatrixColumn(stand[arc], 2).normalize();
+      placed(arc, drive);
+      f.burn(_p, _d, DRIVE[2] * 8, DRIVE[2] * 34 * burn * flicker(time, i), HUE.green, 0.75 * burn);
+      l.put(_p, DRIVE[2] * 11, HUE.green, 0.22 * burn);
+    }
+    const apart = ease((body.apart - 0.2) * 1.6) * (1 - ease(body.lost * 4));
+    if (apart > 0) for (let i = 0; i < N; i++) { // its two wheels' threads, from arc to arc, bowed outward
+      _a.copy(placed(LIT[i].arc, TIED[0]));
+      _b.copy(placed(LIT[(i + 2) % N].arc, TIED[1]));
+      _c.copy(_a).add(_b).multiplyScalar(0.565);
+      _p.copy(_a);
+      for (let q = 1; q <= THREAD; q++) {
+        const v = q / THREAD;
+        _d.copy(_a).multiplyScalar((1 - v) ** 2).addScaledVector(_c, 2 * v * (1 - v)).addScaledVector(_b, v * v);
+        _x.copy(_d);
+        const far = _d.sub(_p).length();
+        f.thread(_p, _d.divideScalar(far || 1), 6, far, HUE.red, 1.2 * apart);
+        _p.copy(_x);
+      }
+    }
+  }
+  function lights(ai, time) {
+    const { lights: l, flames: f, road, body } = made, open = body.door * (1 - ease(body.grown * 2)), grown = ease(body.grown);
+    l.begin();
+    f.begin();
+    if (!ai.husk) arcLights(time);
+    ai.gaps.forEach((gap, k) => { // an open gap burns, less and less as it closes
+      const { root, role } = PARTS[k], left = 1 - gap.shut, wide = role === 'gatepetal' ? 60 : 110;
+      if (gap.state !== 'gap') return;
+      placed(root.on, root.at);
+      l.put(_p, wide * (0.6 + 0.4 * left), HUE.red, 1.3 * left * (0.75 + 0.25 * Math.sin(time * 5 + k)));
+      l.put(_p, wide * 0.4 * left, HUE.gold, 1.1 * left);
+    });
+    road.set(time, 1.15 * open);
+    l.put(_p.set(0, 0, 250), 260, HUE.green, 0.8 * open); // its eye
+    l.put(_p.set(0, 0, 230), 70, HUE.pale, 1.1 * open);
+    const lit = flicker(time, 0), wakes = mix(0.25, 1, body.wake);
+    placed('heart', MIDDLE).z -= mix(40, 20, grown);
+    l.put(_p, mix(mix(120, 90, body.door), 400, grown), HUE.gold, mix(0.7 * wakes, 1.1, grown) * lit);
+    l.put(_p, mix(30, 100, grown), HUE.white, mix(0.5 * wakes, 1.1, grown));
+    if (grown > 0) {
+      l.put(_p, 150, HUE.gold, 1.2 * grown);
+      for (let i = 0; i < COAT; i++) { // the coat it grows: its seams, and its own engines
+        const a = (i / COAT) * 2 * Math.PI, x = Math.cos(a), y = Math.sin(a);
+        l.put(_p.set(x * 360, y * 360, -90), 90, HUE.red, 0.4 * grown);
+        f.burn(_p.set(x * 345, y * 345, 90), _d.set(0, 0, 1), 34, 260 * grown * flicker(time, i), HUE.green, 0.8 * grown);
+        l.put(_p, 80, HUE.green, 0.45 * grown);
+      }
+    }
+    l.end();
+    f.end();
+  }
+
+  return {
+    want: (role) => { if (role === 'greatgate') wantGate(); },
+    /** Gate `ship`, come into the sector: what stands for it in the scene. */
+    add(ship, place) {
+      const { batches, lights: l, flames, road } = whole(), mesh = new THREE.Group();
+      for (const { mesh: m } of batches) mesh.add(m);
+      mesh.add(l.mesh, flames.mesh, road.mesh);
+      fire ??= createGateFire(group);
+      mesh.userData = { ...place, dispose() { mesh.clear(); if (v?.ship === ship) v = null; fire.draw([], 0); } };
+      v = { ship, mesh, lids: lidRows() };
+      return mesh;
+    },
+    /** Its part `part` is off it. */
+    lost(part) {
+      effects.explosion(part.flight.position, 7);
+      effects.debris(part.flight.position, 16);
+    },
+    /** Gate `ship` is broken: blasts where its heart and its petals stand, as it goes. */
+    end(ship) {
+      for (const p of ship.parts) if (p.role === 'gatepetal' || p.role === 'gateheart') { effects.explosion(p.flight.position, 14); effects.debris(p.flight.position, 12); }
+    },
+    /** This frame: `late` seconds before the sim's own time, seen by `camera` on a screen `heightPx` high. */
+    draw(time, late, camera, heightPx) {
+      if (!v) return;
+      const { ship: { ai }, mesh } = v;
+      pose(ai, late);
+      mesh.updateMatrixWorld();
+      _home.copy(mesh.matrixWorld).invert();
+      _e.setFromMatrixPosition(camera.matrixWorld).applyMatrix4(_home);
+      if (ai.husk) {
+        const f = ai.husk.flight;
+        _husk.compose(_p.copy(f.position).addScaledVector(f.velocity, -late), f.quaternion, ONE).premultiply(_home).multiply(SCALE);
+      }
+      pieces(ai, (NEAR * heightPx * camera.projectionMatrix.elements[5]) / (1000 * 1.6));
+      lids(ai, v.lids);
+      lights(ai, time);
+      const beat = 0.5 + 0.5 * Math.sin(time * 2.6);
+      for (const b of made.batches) b.material.userData.u.uVein.value = mix(0.8, 1.7, beat * clamp(0.35 + ai.body.wake));
+      fire.draw(ai.fire, late);
+    },
+    dispose() {
+      if (!made) return;
+      for (const b of made.batches) { b.mesh.dispose(); b.material.dispose(); }
+      for (const drawn of [made.lights, made.flames, made.road]) drawn.dispose();
+      fire?.dispose();
+    },
+  };
+}
+const FLIP = new THREE.Matrix4().makeRotationY(Math.PI);
