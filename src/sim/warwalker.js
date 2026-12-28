@@ -12,7 +12,7 @@ import { hypot2 } from './hypot.js';
  * Every so often (`every`, s) it goes for the thickest knot of yours within `reach`: its line lies there for `lays`, still for the last `holds`, and what comes down does `damage` in the middle of `blast`, half at its edge, times the sector's hull, and `air` to whoever flies in it.
  * It turns on you once you have done it `wakes` (times the sector's hull too) `within` so many s, and then their flak tanks within `near` of it leave you to it. Lost, its army holds its fire and gives ground for `shaken` s, and a place falls.
  */
-export const WAR_WALKER = Object.freeze({ from: 5, taken: 2, after: 100, behind: 150, off: 130, again: 70, every: Object.freeze([17, 24]), reach: 1000, lays: 3, holds: 0.7, damage: 170, blast: 24, air: 60, wakes: 40, within: 5, near: 400, shaken: 10 });
+export const WAR_WALKER = Object.freeze({ from: 5, taken: 2, after: 100, behind: 150, off: 130, again: 70, every: Object.freeze([17, 24]), reach: 1000, lays: 3, holds: 0.7, damage: 155, blast: 22, air: 60, wakes: 40, within: 5, near: 400, shaken: 10 });
 /** What each does it with: the siege gun's great shell, so fast; so many of the keep's missiles, one every `every` s, all at one spot; the gantry's beam, drawn `long` over the ground in `lasts`, which does `share` of that to all it goes over, `wide` to either side. */
 export const SHOTS = Object.freeze({ siege: Object.freeze({ speed: 420 }), keep: Object.freeze({ count: 5, every: 0.16, speed: 320, loft: 0.75 }), gantry: Object.freeze({ long: 110, lasts: 1.5, wide: 13, share: 0.7 }) });
 
