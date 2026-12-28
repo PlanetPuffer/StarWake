@@ -42,6 +42,8 @@ export function gantryLines(lines, sim) {
   }
 }
 
+/** The beam itself, `half` thick each way. */
+export const gantryBeam = (lines, from, to, half) => beam(lines, from, to, half, 1);
 function beam(lines, from, to, half, bright) {
   lines.add(from, to, _color.copy(BEAM_GLOW).multiplyScalar(bright), GLOW * half, BEAM_NEAR * half);
   lines.add(from, to, _color.copy(BEAM_CORE).multiplyScalar(bright), CORE * half, BEAM_NEAR * half);
