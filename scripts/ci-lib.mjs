@@ -139,6 +139,9 @@ export function timesOf(runs) {
   }));
 }
 
+/** The shards whose results are not among a run's `shards`: its times would be too short. */
+export const lacking = (shards) => Array.from({ length: SHARDS }, (_, i) => i + 1).filter((i) => !shards.some((s) => s.shard === i));
+
 /** The runs each file's samples asked in `runs`' results (as `timesOf`), for scripts/test-runs.json: the most any piece of it declared. */
 export function runsOf(runs) {
   const asked = {};

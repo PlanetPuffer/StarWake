@@ -817,7 +817,7 @@ A win takes a good hand 3:15 to 4:30, the shortest of all these 2:57; a loss com
 ### The duel, step 2, first part: the end of the road
 
 The last half of its hull, still only by Tab+PgDn. The first half is as it was. `src/sim/starwakerounds.js` the five rounds, `starwakebreath.js` Starfall, `starwakestars.js` the constellation, `starwakewarm.js`, `starwakeagain.js` the chases (the ship is `standTwin` in `world.js`), `trail.js` the wake that stays; `src/render/starwakeroad.js` and `starwakefrost.js` how they look.
-**Not in:** Communion (its first part is below), the constellation's window (round 5 takes its bursts and its charge again meanwhile), the wreck, the jump, the Gate.
+**Not in:** Communion (its first part is below), the constellation's window (below), the wreck, the jump, the Gate.
 
 **Rulings.**
 - *A slice that lasts* gets two others after its own list, then its breath again, never the same twice running. From round 3 the first of the two is the chases, if no violet ship flies.
@@ -892,3 +892,24 @@ The rest came in its second part, below.
 **Balance** (60 fights a cell, `starwakefight.mjs` on GitHub; before in brackets). Wins of 60 for a good hand: Wayfarer 30 (27), Nightjar 47 (50), needle 30 (30), rail 13 (11), Mattock 19 (11); average 5 (5), weak 0 (0). The Mattock's eight more are chance: over 240 fights 59 with Communion and 58 without, some 15 of 60. A good hand strikes 4.8, 6.4 and 8.5 s after the many stand; an average one 8, 11 and 17. *Sitting it out* (a good hand that strikes nothing, `--hands sits`) wins 28 of 60 against 30 and takes 47 s longer: no profit in it.
 
 **Frame** (`gpuframe`, High, 2560x1440 at ratio 2, best of 5): the duel 12.4 ms, Communion's sky 11.8, with the plates 13.6, turned aside 13.8, the light 16.3. So it adds at most 1.4 ms, and 3.9 in the light's 3 s; on Low 1.4 and 2.0.
+
+### The duel, step 2, the window
+
+The constellation's third ending. `src/sim/starwakewindow.js` the window and what each boss fires, `starwakestars.js` the wheel; `src/render/starwakewindow.js` how it looks; `src/audio/roadear.js` when it and the violet chaser are heard. `tests/starwakekit.js` (`WINDOW_WAYS`) has the way the scripted hands fly out of each; their Maelstrom one is poor at a late start, so `tests/starwakewindow.test.js` has its own swerve for that.
+
+**Rulings.**
+- *Two of the three* come in each duel, by its seed, in turn, and both in round 5, which no longer repeats the bursts and the charge.
+- *The window goes with you,* 300 ahead, and eases round to your nose, until the boss gives its warning; from then it stands still, so whoever moves aside is out.
+- *The Organ's front* leaves at 200 a second, is 88 round as it starts and grows on the way; 28% of a stock hull. Its horns light over the 1.1 s before.
+- *The Maelstrom's lines* are two lots of 25, spread flat and running side by side, not out of one point: on lines that met, whoever flew in was struck by all of them. Thin for 1.05 s, burning for 0.7 s; 17% as one strikes, 12% a second on it.
+- *The Dreadnought's guns* are eight, 0.22 s apart, bow to stern, each lit before it fires. A shell goes where you will be, but its aim is fixed 0.35 s before. It bursts 17 wide for 7%, the whole broadside 30% at most.
+- *It hides what is behind it.* The other sky, the boss, its light and the rim are drawn before all that is see-through, and the boss is cut off at the rim, so nothing of it stands out of the hole.
+- *Both bosses are built as the duel is,* a slice at a time, and drawn once unseen, so nothing is made or sent to the graphics chip when a window opens.
+- *The comms* (WREN) say each boss's name and its way out the first time in a duel that it comes.
+- *The violet chaser's sound* is its engine's beat, two low thuds, from where it is: 0.62 s apart far off, 0.17 on you, higher and harder by eight steps. It stops as it flies by.
+
+**Measured** (28 December, load about 10). *Frame* (`gpuframe`, 1728x1000 at ratio 2, best of 7, High and Low): the duel in its first half 5.4 and 1.2 ms; the same moment of round 5 without a window 4.7 and 1.0, with the Organ 5.3 and 1.4, the Maelstrom 5.2 and 1.3, the Dreadnought 5.2 and 1.4. So it adds at most 0.6 ms. *Build:* 0.8 to 1.4 s for a pair, in slices of 4 ms. One step of the Organ was 35 ms and is 26 now (ruled fine: it falls in the wait before the duel), the rest under 20 (its drawing is in smaller parts, the same to the last bit).
+*As it opens:* the longest frame, the graphics chip waited for, 8 to 20 ms by run, beside a middle one of 6.5 to 8; no shader is made then.
+*Ways out,* answered 0.2 s after the warning: no harm from any of the three, with one exception. The Organ's front catches the two slowest, the Mattock and the Ironclad, unless they boost: with boost every ship is out even 0.5 s after the warning. The Maelstrom's first lot misses whoever flies on as they were; after its second warning a braking swerve clears it. Flying straight on costs 25 to 27%. A blow (the front, a line as it strikes, a shell) is seen and heard as a ram is; what goes on burning is not.
+*Balance* (60 fights a cell, `starwakefight.mjs` on GitHub; before in brackets), wins of 60 for a good hand: Wayfarer 30 (30), Mattock 20 (19), rail 13 (13), Nightjar 49 (47); average 5 (5). Of the Wayfarer's lost fights round 5 had none. Run at cb9ef5f; `src/sim` has since changed only in what is told of a blow, not in the fight.
+*Sound* (`soundcheck.mjs`; nobody has listened): a warning stays the loudest, so the chaser's beat at its nearest is 6 dB under a missile's warning (-40 against -34 dB, weighted) and 12 dB under it far off (-46). It is low (its middle at 215 to 425 Hz), and every warning turns it down by half, as it does guns. It may be faint in a fight: one number in `sheet.js`, `violetNears`.
