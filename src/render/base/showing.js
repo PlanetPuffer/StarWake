@@ -37,6 +37,7 @@ export const BASE_STATES = Object.freeze({
   },
   // In feast for an attack won: as you first come back to it, and two sectors on, with something still broken.
   feast: { ...FULL, port: { level: 4 }, feast: 3 },
+  feastport: { ...FULL, shields: true, port: { level: 5 }, feast: 3 }, // `fullport` with it, for what it costs to draw
   feastlast: { ...FULL, port: { level: 4 }, feast: 1, lots: hurt(FULL.lots, { [lotOf('workshop')]: broken }), spots: hurt(FULL.spots, { o1: broken }) },
   yard3: { ...FULL, spots: {} },
   // Its yard, school and Beacon at level I with the tower bare, and all four at II (III is `full`); and what the yard mends next.

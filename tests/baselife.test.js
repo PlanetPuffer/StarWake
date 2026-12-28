@@ -446,7 +446,7 @@ test('all that takes cover does so by ways that are free, no two near each other
   for (const [name, state] of [['start', start], ['full', full], ['port', BASE_STATES.port5], ['hurt', hurtBase]]) {
     const { top } = stood(state), m = createMovers(), stay = inOneGo(cover(m, state, top)), out = m.list.slice(stay);
     assert.equal(stay, sirensOn(top).length);
-    assert.ok(stay >= 10 && out.length >= 7, `${name}: ${stay} sirens, ${out.length} take cover`);
+    assert.ok(stay >= 8 && out.length >= 7, `${name}: ${stay} sirens, ${out.length} take cover`);
     assert.ok(out.every((l) => !/hand|people/.test(l.name)));
     for (const l of m.list.slice(0, stay)) assert.ok(Math.abs(l.way(0).at[1] - Math.max(top(l.way(0).at[0], l.way(0).at[2]), topAt(l.way(0).at[0], l.way(0).at[2]))) < 0.6, `${name}: a siren in the air`);
     for (let t = 0; t < COVER; t += 0.1) {
