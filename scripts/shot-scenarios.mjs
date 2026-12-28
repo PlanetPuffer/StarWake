@@ -7261,9 +7261,14 @@ export const SCENARIOS = {
       ...launchRun(side, sector), ...invincible, { key: 'Tab+KeyW' }, { settle: 2 },
       ...['pulse', 'scatter', 'needlegun', 'arccaster'].flatMap((gun) => [
         { call: `(() => {
+          const { run } = starwake, armed = run.loadouts[run.ship];
+          starwake.progress.items['${gun}'] = 3;
+          run.loadouts = { ...run.loadouts, [run.ship]: { ...armed, primary: { id: '${gun}', level: 3 } } };
+          if (!starwake.jumpToSector(${Math.max(sector, 9)}, { planet: false, twist: null, battle: null, capital: null })) return 'FAIL: jumpToSector refused';
+          starwake.advance(0.5);
           const { sim } = starwake, p = sim.player;
-          for (const e of sim.enemies) if (e.id !== window.__mark?.id) e.alive = false;
-          sim.refit({ ...sim.loadout, primary: { id: '${gun}', level: 3 }, abilities: { ...sim.loadout.abilities, '${side}': { id: 'starfall', level: 1 } } });
+          if (p.primary.id !== '${gun}') return 'FAIL: armed with ' + p.primary.id;
+          for (const e of sim.enemies) e.alive = false;
           p.ability.cooldown = 0;
           const V = p.flight.position.constructor, ahead = new V(0, 0, -1).applyQuaternion(p.flight.quaternion);
           const mark = window.__mark = sim.spawnEnemy('gunboat', ahead.multiplyScalar(170).add(p.flight.position));
@@ -7271,7 +7276,7 @@ export const SCENARIOS = {
           window.__hold = (s, on) => { for (let t = 0; t < s; t += 1 / 60) { mark.flight.position.copy(new V(0, 2, -170).applyQuaternion(p.flight.quaternion).add(p.flight.position)); mark.flight.velocity.copy(p.flight.velocity); starwake.input.press = on; starwake.advance(1 / 60); } return p.ability.active.toFixed(2) + ' s left, ' + p.ability.shell.count + ' hang'; };
           return p.ability.id;
         })()` },
-        { key: 'KeyX' }, { call: '__hold(1)' }, { shot: `${gun}-filling` }, { call: '__hold(1.8)' }, { shot: `${gun}-full` }, { call: '__hold(0.3)' }, { shot: `${gun}-falling` },
+        { call: `(() => { const key = (type) => window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyX' })); key('keydown'); __hold(1 / 60); key('keyup'); return __hold(1); })()` }, { shot: `${gun}-filling` }, { call: '__hold(1.8)' }, { shot: `${gun}-full` }, { call: '__hold(0.3)' }, { shot: `${gun}-falling` },
       ]),
     ],
   },

@@ -67,6 +67,7 @@ const WHITE = new THREE.Color(1, 1, 1);
 // show round the core. Hanging they are short; falling, long.
 const GOLD = new THREE.Color(0xffb83a).multiplyScalar(1.15);
 const GOLD_WIDE = 1.75, HANG_LONG = 0.7, FALL_LONG = 2.4;
+const HANG_SIZE = 0.6; // they hang near the camera, some between it and the ship
 const HANG_IN = 0.18;  // seconds one takes to be drawn whole as it leaves the gun
 
 /**
@@ -795,7 +796,7 @@ export function createEffects(scene) {
     },
     /** A Starfall let go about your ship at `p`: the gold it hung in, blown off it. */
     starfall(p) {
-      burst(light, p, 70, 46, GILT, 0.8, 0.5, 1.4);
+      burst(light, p, 36, 60, GILT, 0.3, 0.35, 1.4); // small: the shots are what is seen, and what they fly at
     },
     /** A spore call bursting at `p`: a soft cloud of pink and aqua motes drifting apart. */
     sporeCall(p) {
@@ -899,7 +900,7 @@ export function createEffects(scene) {
         const s = shell.shots[k], grown = Math.min(1, s.aged / HANG_IN);
         boltOff.copy(from).add(s.off);
         bq.setFromUnitVectors(zAxis, bd.copy(shell.at).sub(boltOff).normalize());
-        goldBolt(n++, boltOff, boltShape(s.kind, 'player'), HANG_LONG, 0.35 + 0.65 * grown, 0.8 + 0.35 * Math.sin(shell.age * 4.2 + k * 1.7)); // each breathes on its own
+        goldBolt(n++, boltOff, boltShape(s.kind, 'player'), HANG_LONG, HANG_SIZE * (0.35 + 0.65 * grown), 0.8 + 0.35 * Math.sin(shell.age * 4.2 + k * 1.7)); // each breathes on its own
       }
       for (const mesh of boltLayers) {
         mesh.count = n;
