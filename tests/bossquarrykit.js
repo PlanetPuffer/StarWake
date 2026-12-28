@@ -51,7 +51,7 @@ export function bossSim({ boss, ahead = 600, ...options }) {
 /**
  * One fight with `boss` in sector `number`, by `hands` (one of BOSS_PILOTS, or a maker of one's own: `(seed) => (sim) => controls`) for at most `seconds`: `{ down (the seconds it took
  * from its arrival, or null), left (the share of its hull and its parts' standing at the end), lost (mates shot down), taken (hull and shield you
- * lost), fell (when you would have died, or null: your hull is refilled, and flown on), hurt (hull and shield the wing lost), flown (how long it went on: one hit can end it) }`. `watch(sim, events)` each step.
+ * lost), fell (when you would have died, or null: your hull is refilled, and flown on), hurt (hull and shield the wing lost), flown (how long it went on: one hit can end it) }`. `watch(sim, events, took)` each step, `took` what you lost in it.
  */
 export function flyBoss({ boss, hands = 'average', seconds = 240, seed = 1, watch = null, ...options }) {
   const sim = bossSim({ boss, seed, ...options }), fly = (BOSS_PILOTS[hands] ?? hands)(seed), me = sim.player, b = sim.boss, from = sim.time;
@@ -62,14 +62,15 @@ export function flyBoss({ boss, hands = 'average', seconds = 240, seed = 1, watc
   while (sim.time - from < seconds && b.alive) {
     const hull = me.dmg.hull, shield = me.dmg.shield, wing = sim.wing.map((w) => [w, w.dmg.hull + w.dmg.shield]);
     sim.step(DT, fly(sim));
-    out.taken += Math.max(0, hull - me.dmg.hull) + Math.max(0, shield - me.dmg.shield);
+    const took = Math.max(0, hull - me.dmg.hull) + Math.max(0, shield - me.dmg.shield);
+    out.taken += took;
     since -= Math.max(0, hull - me.dmg.hull);
     if (since <= 0) out.fell ??= sim.time - from;
     me.dmg.hull = me.dmg.hullMax;
     for (const [w, had] of wing) out.hurt += Math.max(0, had - w.dmg.hull - w.dmg.shield);
     const events = sim.drainEvents();
     for (const e of events) if (e.type === 'wingDown') out.lost++;
-    watch?.(sim, events);
+    watch?.(sim, events, took);
     if (!me.alive) break;
   }
   if (!b.alive) out.down = sim.time - from;

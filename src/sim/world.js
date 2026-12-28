@@ -107,7 +107,8 @@ import { RAY_TEARS, standRay } from './devilfishfight.js';
 import { flyRay } from './devilfishflight.js';
 import { GATE, gapTakes, layGate, losePart, stepGateBody } from './gatebody.js';
 import { flyGate } from './gateflight.js';
-import { burnGate, lightFire, runsOver, throughIt } from './gateattacks.js';
+import { attacking, burnGate, lightFire, runsOver, throughIt } from './gateattacks.js';
+import { stepGuns } from './gateguns.js';
 import { startBurst, stepBurst, BURST } from './ovarch.js';
 import { GLOB, stepAcid } from './ovarchfight.js';
 import { CRYSTALS, RAM, boosting, breakOff as breakOffPrism, charging, ofPrism, rejoined, stepPrism, struckGlowing } from './prismfight.js';
@@ -9116,12 +9117,6 @@ export function createSim({
     },
     emit: (what, more) => emit({ type: 'greatgate', id: sim.boss?.id, what, ...more }),
   };
-  /** What its attacks need of it (gateattacks.js burnGate): a blow is a share of a hull, whatever the sector. */
-  const gateFightIo = {
-    each: stormIo.each, radius: stormIo.radius,
-    damage: (ship, amount, at, from, by) => hurt(ship, amount, at, from, null, null, by.id),
-    emit: (what, pos, who, more) => gateIo.emit(what, { pos: pos.clone(), ...more, ...(who === player ? sim.boss && firstTime(sim.boss, `${what} ${more?.of}`) && { first: true } : meantFor(who)) }),
-  };
   /** A hit at `at` on the Gate: noted, for it mends when none comes; and what it counts for there. */
   function gateHit(gate, at) {
     gate.ai.hitAt = sim.time;
@@ -9142,6 +9137,13 @@ export function createSim({
       pos, vel: _w.copy(dir).multiplyScalar(speed), damage: damage * damageScale(ship), owner: 'enemy', life: reach / speed, radius, kind: 'quill', damageKind: fireOf(ship), source: ship.id, side: firesFor(ship),
     }),
     emit: (what, pos, who, more) => emit({ type: 'ray', id: sim.boss?.id, what, pos, ...more, ...(who === player ? sim.boss && firstTime(sim.boss, what) && { first: true } : meantFor(who)) }),
+  };
+
+  /** What the Gate's attacks and its small guns need of the world (gateattacks.js burnGate, gateguns.js): a blow is a share of a hull, whatever the sector. */
+  const gateFightIo = {
+    each: stormIo.each, radius: stormIo.radius, bolt: rayIo.bolt,
+    damage: (ship, amount, at, from, by) => hurt(ship, amount, at, from, null, null, by.id),
+    emit: (what, pos, who, more) => gateIo.emit(what, { pos: pos.clone(), ...more, ...(who === player ? sim.boss && firstTime(sim.boss, `${what} ${more?.kind ?? more?.of}`) && { first: true } : meantFor(who)) }),
   };
 
   /** What an Organ's sound and its guards need of the world (organfight.js stepSound). */
@@ -12681,6 +12683,7 @@ export function createSim({
     if (sim.boss?.role === 'greatgate' && !arriving(sim.boss)) {
       stepGateBody(sim.boss, sim, dt, BOSS_PHASES.greatgate, gateIo);
       burnGate(sim.boss, dt, gateFightIo);
+      if (sim.boss) stepGuns(sim.boss, sim, dt, attacking(sim.boss), gateFightIo);
     }
     if (sim.boss?.role === 'organ') stepSound(sim.boss, dt, soundIo);
     if (orphans.length > 0) stepOrphans();

@@ -3,7 +3,10 @@
 import { Vector3 } from 'three';
 import { ATTACKS, begin } from '../src/sim/gateattacks.js';
 import { FIRE, barrelMid, slotAt, wallAt } from '../src/sim/gateshapes.js';
+import { createRng } from '../src/core/rng.js';
 import { forwardOf } from '../src/sim/flight.js';
+import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
+import { HANDS, shooter } from './handskit.js';
 import { SHIP_IDS, shipStats, startingProgress, trackIds } from '../src/sim/progress.js';
 import { DT, arena, controls, landed, openSpace } from './simkit.js';
 
@@ -106,4 +109,35 @@ export function attacked({ sim, boss, full }, what, { throttle = 0, out = false,
   }
   return { lost, hits, most, landed: hits > 0, warned, began, events, act };
 }
+
+/** How the hands of handskit.js heed its signs: the share of them they notice, how long that takes them (longer for one behind them, which only the mark at the screen's edge tells of), and how far off its way out they fly (radians, at most). */
+const HEEDS = { average: { sees: 0.75, late: 0.6, turns: 0.4, strays: 0.6 }, good: { sees: 0.92, late: 0.4, turns: 0.25, strays: 0.3 } };
+const HALF_SCREEN = 0.9; // radians off your nose that the screen shows
+const canBoost = (sim) => sim.player.flight.boosting || sim.player.flight.boost >= TUNING_DEFAULTS.boostMinStart;
+/** …and fight it otherwise, as `(seed) => (sim) => controls`: a pilot who takes the way out of what they see coming, as a person might. */
+export const heeder = (hands) => (seed) => {
+  const fly = shooter(HANDS[hands], seed), rng = createRng(seed).fork('heeds'), { sees, late, turns, strays } = HEEDS[hands], stray = new Vector3(), known = [], to = new Vector3();
+  let fire = null, act = null, notes = false, way = null, until = 0, wait = late;
+  return (sim) => {
+    const { boss, player } = sim, shoots = fly(sim), ai = boss?.role === 'greatgate' && boss.alive ? boss.ai : null;
+    if (!ai) return shoots;
+    const now = ai.act;
+    if (now && now.mode !== 'set' && now.fire !== fire && now.who === player) {
+      [act, fire, notes, known.length] = [now, now.fire, rng.next() < sees, 0];
+      wait = late + (forwardOf(player.flight.quaternion, new Vector3()).angleTo(to.copy(boss.flight.position).sub(player.flight.position)) > HALF_SCREEN ? turns : 0);
+      stray.set(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)).multiplyScalar(Math.tan(strays) / Math.sqrt(3));
+    }
+    if (fire && notes && ai.fire.includes(fire)) {
+      const out = WAYS_OUT[act.what](sim, boss, { ...act, fire });
+      known.push([sim.time, out && out.clone()]);
+    }
+    while (known.length > 0 && known[0][0] <= sim.time - wait) { // what they see they have acted on so long after
+      const [, out] = known.shift();
+      way = out && out.addScaledVector(stray, out.length());
+      until = sim.time + 0.1;
+    }
+    if (!way || sim.time > until) return shoots;
+    return { ...controls(sim), ...flownBy(sim, way, (fire.kind === 'filled' || fire.kind === 'face') && canBoost(sim)), fire: shoots.fire };
+  };
+};
 export { ATTACKS };

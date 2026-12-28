@@ -59,6 +59,7 @@ import { inLane } from '../sim/broadside.js';
 import { inTheWay } from '../sim/crescentcharge.js';
 import { broadsideWarns } from '../sim/dreadnought.js';
 import { mateOf } from '../sim/bossquarry.js';
+import { gateAtYou } from '../sim/gateattacks.js';
 import { litShare, tenderShare } from '../sim/beacon.js';
 import { CONVOY_SIZE, progressOf } from '../sim/escort.js';
 import { goingIn } from '../sim/pairs.js';
@@ -89,15 +90,15 @@ export function dangerous(e) {
   return e.role === 'rammer' || emitterTell(e) > 0 || (spitTell(e) > 0 && !mateOf(e, 'spew')) || sawRevs(e) || (ROLE_STATS[e.role].lance && mode === 'aim') || (e.ai.beam && e.ai.beam.mode !== 'idle' && !mateOf(e, 'lance')) || menaces(e)
     || (ROLE_STATS[e.role].tractor && mode !== 'move')
     || (e.role === 'mimic' && mode === 'lunge') || (e.role === 'veilwing' && mode !== 'glide')
-    || (e.role === 'devilfish' && rayAtYou(e.ai)) || ((e.role === 'grazer' || e.role === 'warden') && e.ai.charge > 0 && (e.ai.quarry?.role ?? 'player') === 'player')
+    || (e.role === 'devilfish' && rayAtYou(e.ai)) || (e.role === 'greatgate' && gateAtYou(e.ai)) || ((e.role === 'grazer' || e.role === 'warden') && e.ai.charge > 0 && (e.ai.quarry?.role ?? 'player') === 'player')
     || (e.role === 'barbshell' && mode === 'tell') || (e.role === 'husk' && !e.claim.hauled);
 }
 
 /**
  * How far off an enemy's edge arrow still shows: ARROW_RANGE, or any distance for a barbshell, which may never come to
- * you. An intercept's courier has its own mark at any range (see objectiveShips).
+ * you, and for the Gate, whose fires reach you from across the sector. An intercept's courier has its own mark at any range (see objectiveShips).
  */
-export const arrowRange = (e) => (e.role === 'barbshell' ? Infinity : ARROW_RANGE);
+export const arrowRange = (e) => (e.role === 'barbshell' || e.role === 'greatgate' ? Infinity : ARROW_RANGE);
 
 /**
  * Edge arrows in the pool: one for every flier the field can hold, MAX_FIELD of room (the biggest field's), the fins
