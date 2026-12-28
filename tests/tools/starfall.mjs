@@ -48,7 +48,7 @@ function fly(gun, n, seed, level) {
   const loadout = mergeLoadout({ primary: item(gun), secondaries: [item('seeker')], modules: [], abilities: { none: level ? { id: 'starfall', level } : null } });
   const sim = createSim({ ...sectorOptions(run), ship: shipStats(progress, 'starwake'), tuning: { ...TUNING_DEFAULTS }, loadout });
   sim.invincible = true;
-  const pilot = shooter(HAND, seed), p = sim.player, st = statsFor('starfall', level || levels[0]), wide = Math.cos((st.wide * Math.PI) / 180);
+  const pilot = shooter(HAND, seed, { hunts: true }), p = sim.player, st = statsFor('starfall', level || levels[0]), wide = Math.cos((st.wide * Math.PI) / 180);
   const out = { hurt: 0, fought: 0, time: null, shells: 0, held: 0, laid: 0, folded: 0, starHurt: 0, ownHurt: 0, winHurt: 0, winTime: 0, took: 0, over: 0, dead: 0, missed: 0, nobody: 0 };
 
   // Each shot of a shell on its way (by its slot), and what struck each enemy in this step.
