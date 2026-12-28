@@ -31,7 +31,7 @@ const shine = (hex, through) => new THREE.ShaderMaterial({
     p = instanceMatrix * p; n = mat3(instanceMatrix) * n;
     #endif
     vec4 e = modelViewMatrix * p; vN = normalize(normalMatrix * n); vE = normalize(-e.xyz); gl_Position = projectionMatrix * e; }`,
-  fragmentShader: 'uniform vec3 hex; uniform float k, base; varying vec3 vN, vE; void main() { float f = 1.0 - abs(dot(normalize(vN), normalize(vE))); gl_FragColor = vec4(hex * k * (base + 0.95 * f * f), min(1.0, 0.8 * k)); }' });
+  fragmentShader: 'uniform vec3 hex; uniform float k, base; varying vec3 vN, vE; void main() { float f = 1.0 - abs(dot(normalize(vN), normalize(vE))); gl_FragColor = vec4(hex * max(k, 1.0) * (base + 0.95 * f * f), min(1.0, 0.8 * k)); }' });
 /** `make()`'s shape in light, `k` its state's brightness. */
 const ofLight = (name, make, hex, { unit = 1, through = false } = {}) => ({
   name, origin: true, unit, pieces: { all: { object() { const look = shine(hex, through), o = make(); o.traverse((m) => { if (m.isMesh) { m.material = Array.isArray(m.material) ? m.material.map(() => look) : look; m.onBeforeRender = () => {}; if (through) m.renderOrder = 5; } if (m.isLight || m.isSprite) m.visible = false; }); o.userData.look = look; return o; } } },

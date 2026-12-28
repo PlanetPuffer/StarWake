@@ -31,7 +31,7 @@ function fire(fx, pose, t, { t0 = 0, n = 6, gap = 0.2, speed = 420, wide = 1.4, 
 /** You, without the dust of open space: in the jump, where the walls run by. */
 const me = (things, fx, path, t, k = 0.6) => { const o = flown((q) => add(path(q), [0, 0, -150 * q]), t); o.at = path(t); things.push(o); lit(fx, o, COLD, k); return o; };
 /** New guns snap on: a flash on every mount `age` seconds ago. */
-const snap = (fx, o, age) => { if (age < 0 || age > 0.35) return; const k = 1 - age / 0.35; for (const p of [...GUNS, [5.9, 0.7, 1], [-5.9, 0.7, 1]]) put(fx, 'glow', [on(o, p), 2.6 + 5 * age, WHITE, 1.5 * k]); };
+const snap = (fx, o, age) => { if (age < 0 || age > 0.35) return; const k = 1 - age / 0.35; for (const p of [...GUNS, [5.9, 0.7, 1], [-5.9, 0.7, 1]]) put(fx, 'glow', [on(o, p), 1.7 + 3 * age, WHITE, 1.2 * k]); };
 
 // ---- The wreck ----
 /** A great piece of the Gate at `at`, as long as it lies along `T`, its outside turned to `N`. */
@@ -92,7 +92,8 @@ export const SCENES = {
     if (aside) { const o = pose(clamp(g ?? 0, 0, 3)).at; return { eye: add(o, [mix(-18, 13, ease((t - 4.2) / 3)), 10, -27]), look: lerp(o, you.at, 0.35) }; }
     return chase(path, t, { far: 25, up: 6.5, to: lerp([0, 0, -70], pose(t < off ? t : clamp(g, 0, 3)).at, 0.7), w: t < 5 ? 0.6 : 0.75 });
   },
-  ghostNear(t, things, fx) { return SCENES.ghost(t, things, fx, 'near'); },
+  /** Slowed to a third as the light leaves it. */
+  ghostNear(t, things, fx) { return SCENES.ghost(t < 2.92 ? t : 2.92 + (t - 2.92) * 0.3, things, fx, 'near'); },
   ghostAside(t, things, fx) { return SCENES.ghost(t, things, fx, 'aside'); },
   dash(t, things, fx) { // its plates lift from the spine outward; then it is through you, and its two bands stand either side of you
     const go = 1.5, z = (q) => -56 - 4 * Math.min(q, go) + 330 * Math.max(0, q - go) ** 1.3, pose = (q) => ({ at: [mix(14, 0, ease(q / go)), 6 - 4 * ease((q - go) / 0.3), z(q)], yaw: Math.PI, pitch: -0.62 * (1 - ease((q - go) / 0.25)), roll: 0.12 * Math.sin(q * 3) });
@@ -115,7 +116,7 @@ export const SCENES = {
     pilot(things, fx, path, t, t > 3.6 ? 1.1 : 0.4); if (t > 4.3) { const p = path(t), u = ease((t - 5.4) / 1); return { eye: add(p, [6, 26 + 40 * u, 46 + 60 * u]), look: add(p, [0, -22 - 30 * u, -40]) }; } // from over it, as the pieces meet
     return chase(path, t, { far: 26, up: 7, to: [0, -10, -330], w: 0.62 });
   },
-  doors(t, things, fx) { // it shuts three gaps behind it, one, two, three; then the doors come in, one, two, three
+  doors(t, things, fx, aside = false) { // it shuts three gaps behind it, one, two, three; then the doors come in, one, two, three
     const line = way([[-0.6, [-440, 40, -120]], [0.15, [-380, 20, -290]], [0.85, [-340, 10, -430]], [1.35, [-160, 40, -540]], [1.85, [0, 10, -430]], [2.35, [170, -10, -300]], [2.85, [340, 10, -430]], [3.5, [430, 60, -620]], [4.6, [420, 120, -900]]]), pose = (q) => poseOf(line, q, 700);
     const path = way([[0, [20, -20, 40]], [3.5, [0, -5, -75]], [4.25, [98, 0, -100]], [4.6, [104, 0, -118]], [5.1, [14, 14, -140]], [5.45, [0, 16, -165]], [5.95, [-88, 8, -205]], [6.5, [-60, 6, -290]], [7.4, [0, 10, -430]]]), feet = [path(3.5), path(4.1), path(4.75)];
     [[-515, 2], [-170, 0], [170, 2], [515, 0]].forEach(([x, i], q) => piece(things, fx, i, [x, q % 2 ? 20 : -20, -430], [0.05 * (q - 1.5), 1, 0.06], [0.1, 0, -1], t, { scale: 0.44 })); litter(fx, [0, 0, -250], t);
@@ -125,8 +126,11 @@ export const SCENES = {
       const swell = up01(t, BLOW[i] - 0.55, 0.55) * (out < 0 ? 1 : 1); door(fx, add(add(c, d, far), [0, 0, 7]), lerp(home, d, turn), mix(190, 105, turn), 330 * mix(1, 0.62, turn), clamp(age / 0.25) * (0.5 + 0.55 * swell + 0.4 * Math.exp(-age * 5)) * (1 - ease((far - 560) / 200)), t, i + 1);
     });
     pilot(things, fx, path, t, t > 3.8 ? 0.9 : 0.4);
+    if (aside) return { eye: [150, 150, 110], look: [-70, -20, -200] };
     return chase(path, t, { far: 30, up: 7, to: [0, 0, -430], w: 0.94, shake: 2 * [...BLOW].reduce((s, b) => s + Math.exp(-((t - b - 0.75) ** 2) * 40), 0) });
   },
+  /** From aside: the doors leave their frames and cross the room to where you were. */
+  doorsAside(t, things, fx) { return SCENES.doors(t, things, fx, true); },
   breaks(t, things, fx) { // the wreck flies apart; it tears the jump open, and you both go in
     const u = ease((t - 0.2) / 2.4), open = ease((t - 0.35) / 0.9), c = [30, 10, -420], line = way([[0, [-120, 30, -170]], [0.7, [-10, 24, -260]], [1.4, [28, 12, -400]], [2, [32, 10, -640]]]), pose = (q) => poseOf(line, q), pull = clamp((t - 1.3) / 1.3) ** 2.2, path = (q) => lerp([-6, -6, 40 - 26 * q], [30, 8, -430], clamp((q - 1.2) / 1.5) ** 2.2);
     piece(things, fx, 0, [-300 - 190 * u, 60 + 60 * u, -380], [0.1, 1, 0.5 * u], [-1, 0.2 * u, 0], t); piece(things, fx, 2, [340 + 190 * u, -30 - 80 * u, -420], [-0.2 - 0.5 * u, 1, 0.1], [1, 0.1, 0], t); piece(things, fx, 1, [60, 330 + 170 * u, -620], [1, 0.2 * u, 0.1], [0, 1, 0.2], t);

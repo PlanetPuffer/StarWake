@@ -267,6 +267,9 @@ From the list the coordinating session offered:
 - *Near to another, and why it stays:* needle and thread shuts like the Gate's millstones, but by a thread you can cut, and you leave upward, not sideways. The constellation has lines, as the Maelstrom has beams, but these run between places it has been, in turn, and never at you. Held breath hangs shots round you; the Maelstrom holds orbs round itself.
 - *Tried on paper and left out:* its wake waking the Gate's dead guns (the Crescent wakes the dead); a ball of its light wound round you (a noose); lighting the dead beacons as a weapon (it would spend the ending's one great picture).
 
+**What fresh eyes said.** One reader saw frames of the first film with the captions covered. Read right: the winding stair (90% sure, "the clearest one"), the long way round (80%), needle and thread (75%), the road remembers (65%, and asked who the shooter was).
+Read wrong: the ghost (45% and 35%: "the lines look like decoration", "a flat gold model"), and the doors (35%: thought something shot out of them; "spectacular but far too bright"). Mended after it: the ghost is near white, not the wake's gold, and is seen leaving the ship; the doors are dimmer and slower and keep their shape as they fly; the tunnel's streaks are darker. Read again: the ghost 60%, "reads much better"; the doors still 40% ("the gold tears never visibly do anything"), so they are now also shown from aside, where they leave their frames: **not read again**. *For the build:* the ghost must never be the wake's colour, and a door must be seen to leave its frame.
+
 ### Cost, risk and the order to build
 
 | Place | Frame | What is hard |
