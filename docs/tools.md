@@ -326,7 +326,7 @@ whole. Each tool's own header says more.
   stand out from what is round them at each hour, beside noon, fliers and vehicles, for a change to the hours' light or to how an enemy is lit (see that file).
 - `npm run film -- starfall <out folder>`: the mystery ship in the Shop as chapters are done and as it is won, then Starfall from your
   seat and from near. `npm run shot -- starfall` is the shell filling, full and falling with four guns, `npm run shot -- mystery-ship`
-  the Shop and Loadout from no chapter to won, and `npm run gpuframe`'s scene `starfall` what a full shell costs in a fight.
+  the Shop and Loadout from no chapter to won, `npm run shot -- starfall-card` its card at levels 1, 3 and 5, and `npm run gpuframe`'s scene `starfall` what a full shell costs in a fight.
 - `npm run film -- capital-own <out folder>`: the upgrades only the Compact's capital has, 47 s: bought in the tab, your shield far from the ship and near it (Shelter),
   shot down in a battle and in its bay (Pull-back), out again. `npm run shot -- capital-own` is the tab alone.
 - `npm run film -- two-guns <out folder>`: the relic of the story's third chapter beside your ship, 53 s: joined, a lean, a turn, a shot, the blast, a boost, left

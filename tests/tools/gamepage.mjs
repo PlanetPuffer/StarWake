@@ -424,9 +424,9 @@ export const SCENES = {
   raidersfar: RAIDERS(4), // the same four times as far off, at fighting distance
   starwake: STARWAKE(SPACE('belt', 1, LOOK_BACK)), // the Starwake, its wake at its longest across the view
   starwakefight: STARWAKE(RAIDERS(1)), // …and in a full fight, to set beside `raiders`
-  starfall: STARWAKE(`sw.progress.items.scatter = 5; sw.run.loadouts.starwake = { ...sw.run.loadouts.starwake, primary: { id: 'scatter', level: 5 } }; ${RAIDERS(1)} // …and with a full shell of its own ability's shots hanging about it
+  starfall: STARWAKE(`sw.progress.items.scatter = 5; sw.progress.items.starfall = 5; sw.run.loadouts.starwake = { ...sw.run.loadouts.starwake, primary: { id: 'scatter', level: 5 } }; ${RAIDERS(1)} // …and with a full shell of its own ability's shots hanging about it
     if (!sw.sim.player.ability) throw new Error('no ability');
-    { const p = sw.sim.player; p.ability.cooldown = 0; send('keydown', 'KeyX'); sw.advance(1 / 60); send('keyup', 'KeyX'); sw.advance(2.7);
+    { const p = sw.sim.player; p.ability.cooldown = 0; send('keydown', 'KeyX'); sw.advance(1 / 60); send('keyup', 'KeyX'); sw.advance(4.7); // (held 5 s at level 5)
       if (p.ability.shell.count < 40) throw new Error('hanging: ' + p.ability.shell.count); }`),
   armour: ARMOUR(SPACE('belt', 6)), // you in the Bastion's Bolt-on armour
   beasts: RAIDERS(1, ['leech', 'jelly', 'barbshell', 'rider']), // the wild animals

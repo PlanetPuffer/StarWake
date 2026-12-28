@@ -252,6 +252,7 @@ export const PRICES = {
   track: [150, 300, 550, 900],
   gunTrack: [200, 400, 700, 1100],
   level: [120, 250, 450, 750],
+  storyLevel: [1000, 2000, 4000, 8000], // the levels of the story's prize (arsenal.js `prices`)
   unlock: {
     scatter: 500, rail: 700,
     // The new primaries (anyone's, each from its rank with the side you fly for): priced by rank as the side gear is.
@@ -526,8 +527,8 @@ function mergeSideCounts(saved, sides) {
 /** The wars won for each navy from whatever was saved; a save from before they were counted has those its `history` still holds. */
 const mergeWarsWon = (saved, history) => mergeSideCounts(isRecord(saved) ? saved : Object.fromEntries(SIDE_IDS.map((side) => [side, history.filter((h) => h.won && h.side === side).length])), SIDE_IDS);
 
-/** Every seat's ability on a ship that has just come to you with one of its own (`id`): that one. */
-const withOwn = (id) => Object.fromEntries(ABILITY_SEATS.map((seat) => [seat, { id: ownAbility(id), level: MIN_LEVEL }]));
+/** The abilities of ship `id`, come to you with one of its own: that one in every seat of `picked` left empty. */
+const withOwn = (id, picked) => Object.fromEntries(ABILITY_SEATS.map((seat) => [seat, picked[seat] ?? { id: ownAbility(id), level: MIN_LEVEL }]));
 
 /**
  * A loadout per owned ship (`{ [shipId]: loadout }`, in catalogue order) from whatever was saved, each through
@@ -542,7 +543,7 @@ export function mergeLoadouts(savedLoadouts, legacyLoadout, progress) {
     if (!ownsShip(progress, id)) continue;
     const had = saved ? (Object.hasOwn(saved, id) ? saved[id] : null) : legacyLoadout;
     loadouts[id] = withoutBarred(mergeLoadout(had), id);
-    if (ownAbility(id) && !(saved && had)) loadouts[id].abilities = withOwn(id); // it arrives with its own fitted
+    if (ownAbility(id) && !Object.hasOwn(had?.abilities ?? {}, 'none')) loadouts[id].abilities = withOwn(id, loadouts[id].abilities); // it arrives with its own fitted
   }
   return loadouts;
 }
@@ -574,14 +575,14 @@ function quote(progress, purchase) {
     return level >= MAX_LEVEL ? { reason: 'max' } : { price: (TRACKS[id].gun ? PRICES.gunTrack : PRICES.track)[level - 1] };
   }
   if (kind === 'level') {
-    if (!LEVELLED_IDS.includes(id)) return { reason: 'unknown' };
-    const level = progress.items[id];
-    if (level === undefined) return { reason: 'locked' };
+    if (!LEVELLED_IDS.includes(id) || barredOwn(progress, id)) return { reason: 'unknown' };
+    const level = levelOf(progress, id);
+    if (level === null) return { reason: 'locked' };
     if (level >= MAX_LEVEL) return { reason: 'max' };
-    return rankRefusal(progress, id, true) ?? { price: PRICES.level[level - 1] };
+    return rankRefusal(progress, id, true) ?? { price: PRICES[ITEMS[id].prices ?? 'level'][level - 1] };
   }
   if (kind === 'unlock') {
-    if (!LEVELLED_IDS.includes(id)) return { reason: 'unknown' };
+    if (!LEVELLED_IDS.includes(id) || ITEMS[id].ship) return { reason: 'unknown' }; // a ship's own comes with it
     if (progress.items[id] !== undefined) return { reason: 'owned' };
     return rankRefusal(progress, id, false) ?? { price: PRICES.unlock[id] };
   }
@@ -644,7 +645,7 @@ export function buy(progress, purchase) {
     return { ...progress.fleet, [ship]: record };
   };
   if (kind === 'track') next.fleet = refit((r) => { r.tracks[id]++; });
-  else if (kind === 'level') next.items[id]++;
+  else if (kind === 'level') next.items[id] = levelOf(progress, id) + 1;
   else if (kind === 'unlock') next.items[id] = MIN_LEVEL;
   else if (kind === 'slot') next.fleet = refit((r) => { r[SLOT_FIELD[group]]++; });
   else if (kind === 'ship') {
@@ -665,6 +666,12 @@ export const listedShips = (progress) => SHIP_IDS.filter((id) => !SHIPS[id].side
 export function chooseShip(progress, id) {
   return flyable(progress, id) && progress.ship !== id ? { ...progress, ship: id } : progress;
 }
+
+/** Whether `id` is the own ability of a ship you have not: it is never named or sold. */
+const barredOwn = (progress, id) => ITEMS[id].ship !== undefined && !ownsShip(progress, ITEMS[id].ship);
+
+/** The level you have item `id` at, or null for not yours. A ship's own ability is yours at level 1 with the ship. */
+export const levelOf = (progress, id) => (barredOwn(progress, id) ? null : progress.items[id] ?? (ITEMS[id].ship ? MIN_LEVEL : null));
 
 /** Whether item `id` can be armed: owned, and not side gear of a side other than the one you fly for (none included). */
 export function usable(progress, id) {
@@ -711,7 +718,7 @@ export function armedLoadout(progress, loadout, ship = progress.ship) {
     consumables: l.consumables,
     abilities: Object.fromEntries(Object.entries(l.abilities).map(([side, a]) => [side, own(a, null)])),
   }), ship);
-  const level = (entry) => (entry ? { id: entry.id, level: progress.items[entry.id] ?? MIN_LEVEL } : null); // (a ship's own ability has none)
+  const level = (entry) => (entry ? { id: entry.id, level: levelOf(progress, entry.id) } : null);
   return {
     ...merged,
     primary: level(merged.primary),

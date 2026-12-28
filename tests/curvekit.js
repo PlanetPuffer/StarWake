@@ -619,8 +619,11 @@ const ORDNANCE_ROLES = new Set(['frigate', 'minelayer', 'courier']);
  * - Starfall: for its run the gun's fire goes into its shell, and then lands at FALL_LANDS of the rate the gun's own
  *   does, times its `harm`.
  */
-/** How much more of a Starfall's shell lands than of the gun's own fire: measured with scripted hands (tests/tools/starfall.mjs). */
-export const FALL_LANDS = 1.5;
+/**
+ * How much more a Starfall's shell is worth than the gun's own fire: the mean worth over every main gun and three hands
+ * (tests/tools/starfall.mjs: x1.80 at `harm` 1.3), less that harm. It varies widely by gun and hand (x0.38 to x5.84).
+ */
+export const FALL_LANDS = 1.38;
 export const PIERCE_FINDS = 0.3;
 export const STRIKE_CATCHES = 0.5;
 export const ARC_CATCHES = 0.75;

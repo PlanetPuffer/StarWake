@@ -6,4 +6,6 @@
 - [ ] Fly it, press the ability key with a target ahead: shots hang about you without blocking your sights, then fall together. Does the drawing-in and letting-go sound right?
 - [ ] Press again before the 3 seconds: they fall at once. Try it with the beam carbine, arc caster and acid sprayer (motes).
 - [ ] In the Loadout, swap the ability to your side's own and back; change side; the pick is remembered for each side.
+- [ ] Once won: Shop, Upgrades with the Starwake viewed, has Starfall's level and the next; buy one and see it in the Loadout. Do five seconds of hanging (level 5) feel right?
+- [ ] Fire a Starfall at a mirror plate with the arc caster: it turns back without the gold edge.
 - [ ] Frame rate on your Mac with a full shell in a heavy fight, on High.

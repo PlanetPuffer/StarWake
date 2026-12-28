@@ -24,6 +24,18 @@ It is called **Starfall**: your shots hang about you like stars, then fall on yo
 5. Its shots are edged in gold, so they are told from the last boss's red darts of the same name. A breath is drawn in as
    it begins and let go as they fall.
 
+## Its levels
+
+The owner (28 December 2026), having seen it: "Yeah starfall looks good. Make it upgradable - increases some time from
+3-5? recharge in 45 seconds upgrade able to decreases down to 30?" Then: "Make it 1k,2k,4K, and 8k cost." This replaces
+"no price, no levels, nothing in the Shop" in 4.
+
+10. Five levels, even steps: at 1 it hangs 3 s and recharges in 45 s; at 5, 5 s and 30 s.
+11. It comes with the ship at level 1, for nothing. Levels 2 to 5 cost 1000, 2000, 4000 and 8000 credits (15,000 in all).
+    The level is one for all sides; a save that has the ship already begins at 1.
+12. It is sold only to who has the Starwake, unveiled: before that there is no row, price or name of it.
+13. Its card in the Shop (the Starwake's Upgrades) and in the Loadout shows the level and what the next one gives.
+
 ## The mystery ship
 
 6. Until it is won, the last ship of the Shop's list and of the Loadout's is a mystery: the ship's real outline, all
@@ -43,7 +55,13 @@ All of 1 to 9 above. The shell is `src/sim/starfall.js`, the world's part in `wo
 `starfall`), the picture of the mystery `src/render/mysteryship.js`, its words `src/ui/mystery.js`.
 
 Rulings:
-- Numbers: 3 s, 40 s cooldown, each shot 1.3 times its own, 48 hang at most.
+- Numbers: 3 to 5 s, 45 to 30 s cooldown (the owner's), each shot 1.3 times its own at level 1, down evenly to 1.0 at level 5 (see Worth), 48 hang at
+  most: past that, the harm of the rest is folded into those there.
+- Level prices are a row of their own (`PRICES.storyLevel`), asked for by the item (`prices`).
+- Shots still hanging are lost when you go down to a planet, come back up, are caught by a jump trap or land on a
+  carrier: the run of the ability ends there and its recharge starts.
+- A mirror that turns one of its shots back takes its gold edge and its bend off it.
+- A save from before this (no pick kept for no side) has it fitted in every seat left empty.
 - The loadout keeps one pick of ability for each side and one for no side (`ABILITY_SEATS`), so the ship carries its own with
   no side flown. It arrives with Starfall fitted in every seat.
 - The ship is the only one that may hold it: the arming (`armedLoadout`, `fitsShip`) drops it on any other, whatever a save says.
@@ -54,7 +72,11 @@ Rulings:
 - It breaks a cloak as it begins, as the other striking abilities do.
 - Worth (3): measured by `tests/tools/starfall.mjs` with scripted hands. "No more than any side's best ability" is taken as
   the best ability of all three sides in the difficulty model, not each side's own best (the coordinating session's ruling).
-  FIGURES
+  Figures (9 guns, three hands, sectors 4, 8 and 12, 6 seeds, `harm` 1.3): a shell is worth x0.38 to x5.84 of three
+  seconds of the gun, x1.80 on average (good hands x1.01, average x1.38, weak x3.01), so `FALL_LANDS` = 1.38. In the
+  model: level 1 x1.050, against the best side ability at level 1, x1.053; level 5 x1.054 with `harm` at its floor of
+  1.0, against x1.041 at level 5: over by 1.3%, left so (the prize of the whole story; the owner decides). The model
+  puts level 5 no higher than level 4 (about x1.057), since each shot does less as it holds longer.
 - Won and not yet seen, `voyage.seen` is absent: the next opening of the hangar unveils it and sets it. A save from before
   this shows the lines its chapters have earned, and one that already has the ship sees the unveiling once.
 - Computer only.

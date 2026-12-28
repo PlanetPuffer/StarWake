@@ -19,9 +19,9 @@
 // The foot holds your credits and best score, Reset progress (between runs) and Launch, or Resume mid-run. Buying
 // and saving go through main.js, which hands the new progress back with `refresh`.
 import { BROOD_STAKES, broodFile, broodUpgrades } from './broodmodel.js';
-import { CONSUMABLE_IDS, ITEMS, itemFor } from '../sim/arsenal.js';
+import { CONSUMABLE_IDS, ITEMS, MAX_LEVEL, itemFor } from '../sim/arsenal.js';
 import { keyText } from '../input/bindings.js';
-import { GIVEN_SHIP, armedLoadout, ownedIds, shipStats } from '../sim/progress.js';
+import { GIVEN_SHIP, armedLoadout, levelOf, ownedIds, shipStats } from '../sim/progress.js';
 import { shipIn } from '../sim/capitalstate.js';
 import { SIDES } from '../sim/sides.js';
 import { AUTOSAVE_ID, MAX_NAME } from '../platform/savefmt.js';
@@ -35,7 +35,7 @@ import { createPreview } from '../render/preview.js';
 import { createShowView } from '../render/show.js';
 import { VIEWS, createCapitalView } from '../render/capitalview.js';
 import { encounterVariants } from '../sim/encountervariants.js';
-import { rankTrack, shopCategories, sideBadge, switchCards } from './hangar.js';
+import { ownLine, rankTrack, shopCategories, sideBadge, switchCards } from './hangar.js';
 import { SLOTTED, consumableSlots, loadoutRows, pickLoadout, row as itemRow } from './loadout.js';
 import {
   SLOT_GROUPS, blueprintSlots, bossPhases, clockText, colorChip, damageKinds, destroyedLine, dockTabs, eliteBadge, encounterHeader, encounterPage, encounterRail, focusKey, foundLine, paneCaption,
@@ -875,9 +875,9 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
   const SHOP_FOR = { ship: 'ships', primary: 'weapons', secondary: 'weapons', shield: 'defence', module: 'defence', ability: 'side', consumable: 'consumables' };
 
   /** Under a slot's choices, between runs: the way to the Shop category that sells more for it. */
-  function drawShopLink(parent, group) {
+  function drawShopLink(parent, group, cat = SHOP_FOR[group]) {
     if (midRun) return; // the Shop is closed mid-run
-    button(parent, 'loadout-shop', 'Get more in the Shop', { act: 'shop-cat', cat: SHOP_FOR[group] });
+    button(parent, 'loadout-shop', 'Get more in the Shop', { act: 'shop-cat', cat });
   }
 
   /**
@@ -929,13 +929,14 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     for (const id of ownedIds(progress, group, flown)) {
       const elsewhere = others.findIndex((s, i) => i !== slot && s?.id === id);
       const fitted = row.id === id;
-      const level = progress.items[id] ?? null, said = level === null ? null : `Level ${level}`; // (a ship's own ability has none)
+      const level = levelOf(progress, id), said = level === null ? null : `Level ${level}`;
       const choice = button(listEl, 'choice', '', { act: 'pick', group, slot: String(slot), id }, { pressed: fitted, disabled: elsewhere >= 0 });
       choice.setAttribute('aria-label', [ITEMS[id].name, said?.toLowerCase(), fitted ? 'fitted' : null].filter(Boolean).join(', ')); // short; its numbers describe it
       const top = el('span', 'choice-top', choice);
       el('span', 'card-name', top, ITEMS[id].name);
       el('span', fitted ? 'choice-fitted' : 'card-level', top, [fitted ? 'Fitted' : null, said].filter(Boolean).join(' · '));
       el('span', 'card-blurb', choice, elsewhere >= 0 ? g.taken(elsewhere) : ITEMS[id].blurb);
+      if (ITEMS[id].ship && level < MAX_LEVEL) el('span', 'card-effect', choice, ownLine(progress, id)); // (its next level: what the story's prize grows into)
       const line = matchupLine(kindOf(id));
       if (line) el('span', 'card-matchup', choice, line);
       const stats = el('span', 'choice-stats', choice);
@@ -951,7 +952,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
       const empty = button(listEl, 'choice choice-empty', '', { act: 'pick', group, slot: String(slot), id: '' }, { pressed: row.id === null });
       el('span', 'card-name', empty, 'Empty');
     }
-    drawShopLink(sectionEl, group);
+    drawShopLink(sectionEl, group, ITEMS[row.id]?.ship ? 'upgrades' : undefined); // (a ship's own is sold among its upgrades)
   }
 
   /** A layer-by-layer list of what each kind of damage does to it: green for strong, red for weak. */

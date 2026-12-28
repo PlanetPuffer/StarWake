@@ -1993,6 +1993,7 @@ const dock = createDock(document.getElementById('dock'), {
   onUnveiled() { // the ship the story gave has shown itself: once, for good
     progress = unveiled(progress);
     saveProgress();
+    saveLoadouts(); // its own loadout, with its ability fitted
     dock.refresh(progress, loadouts);
   },
   tuning,

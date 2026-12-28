@@ -7297,6 +7297,20 @@ export const SCENARIOS = {
       ];
     },
   },
+  'starfall-card': {
+    describe: "Starfall's card in the Shop (the Starwake's upgrades) and its choice in the Loadout at levels 1, 3 and 5",
+    steps: ({ side }) => [
+      { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 400 },
+      { call: `(() => { window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyW', key: 'W', shiftKey: true })); return starwake.progress.voyage.ship ? 'won' : 'FAIL: not won'; })()` },
+      { wait: 4500 }, // the black comes off it
+      ...[1, 3, 5].flatMap((level) => [
+        { call: `(() => { starwake.progress.credits = 20000; starwake.progress.items.starfall = ${level}; return 'ok'; })()` },
+        { click: '#dock-tab-loadout' }, { click: '#dock-tab-shop' }, { click: '.shop-cat[data-cat="upgrades"]' }, { click: '.shop-pick[data-pick="item:starfall"]' }, { wait: 900 }, { shot: `shop-${level}`, say: `Shop, level ${level}` },
+        { click: '#dock-tab-loadout' }, { click: '.dock-pin[data-group="ability"]' }, { wait: 600 }, { shot: `loadout-${level}`, say: `Loadout, level ${level}` },
+      ]),
+    ],
+  },
+
   city: {
     describe: 'a city surface (L until the biome is a city; the city biome needs sector 5 or later, so this starts there)',
     steps: ({ side, sector }) => [

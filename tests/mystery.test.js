@@ -54,7 +54,8 @@ test('won, it is unveiled once: until then it is still ???, after it is a ship l
   assert.equal(viewAfter(UNKNOWN, p, after), GIVEN_SHIP);
   const card = hangarSections(after, GIVEN_SHIP).find((s) => s.title === 'Ships').cards.at(-1);
   assert.deepEqual([card.name, card.owned, card.price, card.action], ['Starwake', true, null, 'loadout-ships']);
-  assert.ok(!shopCategories(after, GIVEN_SHIP).some((c) => c.id === 'upgrades'), 'nothing on it is sold');
+  const sold = shopCategories(after, GIVEN_SHIP).find((c) => c.id === 'upgrades').sections.flatMap((s) => s.cards.map((c) => c.key));
+  assert.deepEqual(sold, ['item:starfall'], 'its own ability\'s levels, and no track or slot');
   assert.equal(shipChoices(after, after.ship).at(-1).id, GIVEN_SHIP);
   assert.match(shipSheet(after, GIVEN_SHIP).traits.at(-1).name, /Starfall/);
   assert.equal(mergeVoyage(after.voyage).seen, true, 'kept in the save');

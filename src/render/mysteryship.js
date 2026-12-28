@@ -84,7 +84,7 @@ const bandFragment = /* glsl */ `
   varying vec2 spot;
   void main() {
     float along = spot.x, across = abs(spot.y);
-    gl_FragColor = vec4(tint, strength * (1.0 - across * across) * pow(1.0 - along, 1.6) * smoothstep(0.0, 0.05, along));
+    gl_FragColor = vec4(tint, strength * (1.0 - across * across) * pow(max(0.0, 1.0 - along), 1.6) * smoothstep(0.0, 0.05, along));
     #include <colorspace_fragment>
   }
 `;

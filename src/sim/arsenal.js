@@ -354,11 +354,14 @@ export const ITEMS = {
     l1: { duration: 2.5, cooldown: 60, reach: 600 },
     l5: { duration: 3, cooldown: 55, reach: 800 },
   },
-  // The Starwake's own (starfall.js): the one ship that carries it has it from the start, at no price and no level.
+  // The Starwake's own (starfall.js): the one ship that carries it has it from the start, at level 1; its levels are its
+  // own row of prices (`prices`, progress.js PRICES).
   starfall: {
     kind: 'ability', ship: 'starwake', name: 'Starfall',
-    blurb: 'For three seconds the shots of your main gun stop and hang about you like stars. Then they all fall on your target at once. Press again to let go sooner.',
-    base: { duration: 3, cooldown: 40, harm: 1.3, most: 48 }, // harm: what each shot does, times its own; most: how many hang
+    blurb: 'For a few seconds the shots of your main gun stop and hang about you like stars. Then they all fall on your target at once. Press again to let go sooner.',
+    base: { most: 48 }, prices: 'storyLevel', // most: how many hang; harm: what each shot does, times its own
+    l1: { duration: 3, cooldown: 45, harm: 1.3 },
+    l5: { duration: 5, cooldown: 30, harm: 1 }, // (less a shot as it holds longer: tests/starfall.test.js holds its worth)
   },
   repairkit: {
     kind: 'consumable', name: 'Repair kit',
@@ -418,8 +421,8 @@ export const SIDE_GEAR = Object.keys(ITEMS).filter((id) => ITEMS[id].side !== un
 export const gearOf = (side) => SIDE_GEAR.filter((id) => ITEMS[id].side === side);
 /** `ids` without the side gear: what anyone may carry, as the kits draw it. */
 export const commonIds = (ids) => ids.filter((id) => ITEMS[id].side === undefined);
-/** Every item owned at a level (all but the consumables and a ship's own ability), in catalogue order. */
-export const LEVELLED_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].kind !== 'consumable' && !ITEMS[id].ship);
+/** Every item owned at a level (all but the consumables), in catalogue order. */
+export const LEVELLED_IDS = Object.keys(ITEMS).filter((id) => ITEMS[id].kind !== 'consumable');
 
 const COUNTS = new Set(['charges', 'targets', 'perTarget', 'maxLive', 'pierce', 'pellets', 'count', 'shells', 'leaps', 'bounces', 'chain']);
 

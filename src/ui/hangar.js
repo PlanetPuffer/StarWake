@@ -1,15 +1,16 @@
 // The shop's stock: a card for every side you can fly for, and for every ship, upgrade track, item, consumable and
 // slot, each with what it costs or what it is, in the sections the dock's Shop tab draws (see ui/dock.js). The tracks
 // and slots are the viewed ship's own: the one flown, or another picked in the Ships section.
-import { CONSUMABLE_IDS, ITEMS, MAX_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, abilitiesOf, commonIds, gearOf, itemFor } from '../sim/arsenal.js';
+import { CONSUMABLE_IDS, ITEMS, MAX_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, abilitiesOf, commonIds, gearOf, itemFor, ownAbility } from '../sim/arsenal.js';
 import { BROOD_KINDS, SEEDS } from '../sim/brood.js';
 import { seedQuote } from '../sim/broodshop.js';
 import { KIND_TEXT } from './broodmodel.js';
 import { mysteryCard, veiled } from './mystery.js';
-import { GIVEN_SHIP, PRICES, SHIPS, TRACKS, flyable, listedShips, milestoneMet, ownsShip, priceOf, refusalOf, shipRecord, standingOf, trackIds } from '../sim/progress.js';
+import { GIVEN_SHIP, PRICES, SHIPS, TRACKS, flyable, levelOf, listedShips, milestoneMet, ownsShip, priceOf, refusalOf, shipRecord, standingOf, trackIds } from '../sim/progress.js';
 import { MODULE_ACTIONS, SECONDARY_ACTIONS, keyText } from '../input/bindings.js';
 import { kindOf, matchupLine } from '../sim/matchups.js';
 import { sideShipReason, trackEffect } from './dockmodel.js';
+import { row } from './loadout.js';
 import { PLAYABLE_SIDES, RANK_TITLES, SIDES, STANDING_RANKS, standingRank, standingText } from '../sim/sides.js';
 import { wornPaints } from '../gen/palettes.js';
 import { RANKS } from '../sim/ranks.js';
@@ -109,13 +110,25 @@ function trackCard(progress, ship, id) {
 }
 
 function itemCard(progress, id) {
-  const level = progress.items[id] ?? null;
+  const level = levelOf(progress, id);
   const owned = level !== null;
   return {
     key: `item:${id}`, name: ITEMS[id].name, blurb: ITEMS[id].blurb, level, maxLevel: MAX_LEVEL, owned, chosen: false,
     matchup: matchupLine(kindOf(id)),
     ...(owned ? offer(progress, { kind: 'level', id }, 'Level up') : offer(progress, { kind: 'unlock', id }, 'Unlock')),
   };
+}
+
+/**
+ * A ship's own ability at your level and the next, each number that changes at both ("Starfall 1 → 2 · Holds 3 s →
+ * 3.5 s"); at its most, the level and every number.
+ */
+export function ownLine(progress, id) {
+  const level = levelOf(progress, id), at = (l) => row('ability', 0, { id, level: l }, null, null).stats;
+  if (level >= MAX_LEVEL) return [`${ITEMS[id].name} ${level}`, ...at(level).map(([label, text]) => `${label} ${text}`)].join(' · ');
+  const next = at(level + 1);
+  const changed = at(level).flatMap(([label, text], i) => (text === next[i][1] ? [] : [`${label} ${text} → ${next[i][1]}`]));
+  return [`${ITEMS[id].name} ${level} → ${level + 1}`, ...changed].join(' · ');
 }
 
 const KIND_NAMES = { primary: 'Primary', secondary: 'Secondary', shield: 'Shield', module: 'Module', ability: 'Side ability' };
@@ -196,6 +209,7 @@ export function hangarSections(progress, viewed = progress.ship) {
   const items = (ids) => commonIds(ids).map((id) => (ITEMS[id].rank === undefined ? itemCard(progress, id) : gearCard(progress, id)));
   const ship = SHIPS[viewed] ? viewed : progress.ship; // (none is sold for the ship nobody knows: see mystery.js)
   const whose = SHIPS[ship].name;
+  const own = ownsShip(progress, ship) && !veiled(progress) ? ownAbility(ship) : null;
   return [
     { title: 'Side', cards: PLAYABLE_SIDES.map((id) => sideCard(progress, id)) },
     ...PLAYABLE_SIDES.flatMap((id) => [ // a section with no cards is not shown
@@ -204,6 +218,7 @@ export function hangarSections(progress, viewed = progress.ship) {
     ].filter((section) => section.cards.length > 0)),
     { title: 'Ships', cards: [...listedShips(progress).map((id) => shipCard(progress, id, viewed)), veiled(progress) ? mysteryCard(progress, viewed) : shipCard(progress, GIVEN_SHIP, viewed)] },
     { title: `Upgrades · ${whose}`, cards: trackIds(ship).map((id) => trackCard(progress, ship, id)) },
+    ...(own ? [{ title: `Ability · ${whose}`, cards: [{ ...itemCard(progress, own), effect: ownLine(progress, own) }] }] : []),
     { title: 'Primaries', cards: items(PRIMARY_IDS) },
     { title: 'Secondaries', cards: items(SECONDARY_IDS) },
     { title: 'Shields', cards: items(SHIELD_IDS) },
@@ -236,12 +251,12 @@ export function shopCategories(progress, viewed = progress.ship) {
   const cats = [
     { id: 'side', title: side ? `${SIDES[side].short} gear` : '', group: 'Your side', sections: own }, // named for its gear, as every playable side has
     { id: 'ships', title: 'Ships', group: 'Your ship', sections: [by.Ships] },
-    { id: 'upgrades', title: 'Upgrades', group: 'Your ship', sections: [by[`Upgrades · ${whose}`], by[`Slots · ${whose}`]] },
+    { id: 'upgrades', title: 'Upgrades', group: 'Your ship', sections: [by[`Upgrades · ${whose}`], by[`Ability · ${whose}`], by[`Slots · ${whose}`]].filter(Boolean) },
     { id: 'weapons', title: 'Weapons', group: 'Arsenal', sections: [by.Primaries, by.Secondaries] },
     { id: 'defence', title: 'Shields and modules', group: 'Arsenal', sections: [by.Shields, by.Modules] },
     { id: 'consumables', title: 'Consumables', group: 'Arsenal', sections: [by.Consumables] },
   ];
-  return cats.map((c) => ({ ...c, sections: c.sections.filter((s) => s.cards.length > 0) })).filter((c) => c.sections.length > 0) // (the given ship has no upgrades)
+  return cats.map((c) => ({ ...c, sections: c.sections.filter((s) => s.cards.length > 0) })).filter((c) => c.sections.length > 0) // (the given ship has none but its ability)
     .map((c) => ({ ...c, count: c.sections.reduce((n, s) => n + s.cards.length, 0) }));
 }
 

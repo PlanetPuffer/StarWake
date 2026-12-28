@@ -98,9 +98,9 @@ const LOOKS = {
   acidslug: { player: look(SHAPES.acidslug, SPRAY), enemy: look(SHAPES.acidslug, ENEMY_BOLT), wing: look(SHAPES.acidslug, WING_BOLT) },
   needle: { player: look(SHAPES.needle, NEEDLE), enemy: look(SHAPES.needle, ENEMY_BOLT), wing: look(SHAPES.needle, WING_BOLT) }, // a kit's in its side's colour
   arc: { player: look(SHAPES.arc, ARC), enemy: look(SHAPES.arc, ENEMY_BOLT), wing: look(SHAPES.arc, WING_BOLT) },
-  beammote: { player: look(SHAPES.mote, BEAMLET) }, // yours alone
-  arcmote: { player: look(SHAPES.mote, ARC) },
-  acidmote: { player: look(SHAPES.mote, SPRAY) },
+  beammote: { player: look(SHAPES.mote, BEAMLET), enemy: look(SHAPES.mote, ENEMY_BOLT), wing: look(SHAPES.mote, WING_BOLT) }, // a mirror plate turns one back
+  arcmote: { player: look(SHAPES.mote, ARC), enemy: look(SHAPES.mote, ENEMY_BOLT), wing: look(SHAPES.mote, WING_BOLT) },
+  acidmote: { player: look(SHAPES.mote, SPRAY), enemy: look(SHAPES.mote, ENEMY_BOLT), wing: look(SHAPES.mote, WING_BOLT) },
   ricochet: { player: look(SHAPES.ricochet, COPPER), enemy: look(SHAPES.ricochet, ENEMY_BOLT), wing: look(SHAPES.ricochet, WING_BOLT) },
 };
 

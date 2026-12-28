@@ -1063,3 +1063,13 @@ test('won, the dock opens on it and unveils it once, and says so for the save', 
   dock.open({ progress: seen, loadouts: mergeLoadouts(null, null, seen), midRun: false, tab: 'log' });
   assert.equal(told.length, 1);
 });
+
+test('won, its own ability is chosen in the Loadout with its level and what the next one gives', () => {
+  const progress = { ...startingProgress(1), ship: 'starwake', voyage: { heard: 20, done: 5, ship: true, seen: true } };
+  const root = new FakeElement('aside');
+  const dock = createDock(root, { tuning: TUNING_DEFAULTS, onBuy: noop, onChooseShip: noop, onReset: noop, onLaunch: noop, onResume: noop, onLoadout: noop });
+  dock.open({ progress, loadouts: mergeLoadouts(null, null, progress), midRun: false, tab: 'loadout' });
+  root.querySelectorAll('.dock-pin').find((p) => p.dataset.group === 'ability').click();
+  const choice = root.querySelectorAll('.choice').find((c) => c.dataset.id === 'starfall');
+  assert.match(choice.querySelector('.card-effect').textContent, /Starfall 1 → 2/);
+});

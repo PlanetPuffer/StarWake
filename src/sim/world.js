@@ -2389,6 +2389,7 @@ export function createSim({
     for (const { slot, active, cooldown } of modules) Object.assign(player.modules.find((m) => m.slot === slot), { active, cooldown });
     if (ability && player.ability?.id === ability.id) Object.assign(player.ability, { active: ability.active, cooldown: ability.cooldown });
     if (dark && player.dark) Object.assign(player.dark, dark);
+    if (filling(player)) endAbility(); // what hung is not carried: the run ends at the leg
     if (beacon?.spore) sporeCall(beacon.left); // a creature is not carried: two come again, for the time left
     else sim.beacon = beacon && { ...beacon };
     arrive(wing);
@@ -10249,6 +10250,7 @@ export function createSim({
     player.outside = false; // pulled back from past the edge
     sim.landings++;
     cancelHolds();
+    if (filling(player)) endAbility(); // nothing hangs, or falls, aboard
     for (const e of sim.enemies) if (e.alive && e.latch?.host === player) shed(e); // a leech or a rider on yours only
     emit({ type: 'landing', capital: cap.id });
   }
