@@ -6142,7 +6142,7 @@ export const SCENARIOS = {
         const sw = starwake, sim = sw.sim, boss = sim.boss, f = sim.player.flight, ai = boss.ai, M = sw.gfx.camera.matrix.constructor;
         const up = f.position.clone().set(0, 1, 0), way = f.position.clone();
         if (${start}) {
-          boss.phase = 3; ai.wrapped = true; ai.act = null; ai.noose = null; ai.caught = null; ai.last = []; ai.used = {}; ai.next = '${what}'; ai.rest = 0;
+          boss.phase = 3; ai.wrapped = true; ai.act = null; ai.noose = null; ai.caught = null; ai.last = []; ai.used = {}; ai.next = '${what}'; ai.rest = 0; ai.seeks = 1e9; ai.salvo = null;
           sim.projectiles.forEachActive((b) => { b.life = 0; });
           f.velocity.set(0, 0, 0);
           if ('${what}' === 'lance') { ai.next = null; ai.rest = 1e9; way.set(0, 0, -1).applyQuaternion(boss.flight.quaternion).multiplyScalar(-260); f.position.copy(boss.flight.position).add(way); }
@@ -6160,13 +6160,17 @@ export const SCENARIOS = {
         }
         return 'FAIL: no ${what}: ' + JSON.stringify([ai.act?.what, ai.act?.mode, ai.act?.t]);
       })()` });
-      const each = [['ripple', 0.75, 0.45], ['drill', 0.9, 1.6], ['horns', 0.7, 0.32], ['lance', 1.3, 0.15], ['whip', 1.0, 1.1], ['cross', 0.7, 1.3], ['breach', 1.4, 1.0], ['noose', 0.9, 4.2], ['shears', 0.8, 0.9], ['wrap', 2.2, 1.5]];
+      const each = [['ripple', 0.75, 0.45], ['drill', 0.9, 1.6], ['horns', 1.1, 0.2], ['lance', 1.3, 0.15], ['whip', 1.0, 1.1], ['cross', 0.7, 1.3], ['breach', 1.4, 1.0], ['noose', 0.9, 2.2], ['shears', 0.8, 0.8], ['wrap', 2.2, 1.5]];
       return [
         ...launchRun(side, sector),
         { call: JUMP(Math.max(4, sector), JSON.stringify({ boss: 'devilfish', planet: false, twist: null, capital: null, battle: null }), `starwake.run.boss === 'devilfish'`) },
         ...invincible,
         { call: BOSS_IN }, { settle: 2 },
-        ...each.flatMap(([what, tell, does]) => [until(what, 'tell', tell, true), { shot: `${what}-1-warning` }, until(what, 'do', does, false), { shot: `${what}-2` }]),
+        ...each.flatMap(([what, tell, does]) => [until(what, 'tell', tell, true), { shot: `${what}-1-warning` }, until(what, 'do', does, false), { shot: `${what}-2` }, ...(what === 'horns' ? [until(what, 'do', 0.4, false), { shot: 'horns-3' }] : [])]),
+        // Its hold: the web from inside its horns, with your nose to it and away from it.
+        until('horns', 'tell', 0.5, true), { call: `(() => { const sw = starwake, { ai } = sw.sim.boss; ai.act.holds = true; for (let k = 0; k < 60 && !ai.caught; k++) sw.advance(1 / 15); sw.advance(0.4); return ai.caught ? 'ok' : 'FAIL: it holds nobody'; })()` }, { shot: 'held-to-it' },
+        { call: `(() => { const sw = starwake, f = sw.sim.player.flight; f.quaternion.copy(sw.sim.boss.flight.quaternion); sw.aim.reset(f.quaternion); sw.advance(0.3); return sw.sim.boss.ai.caught ? 'ok' : 'FAIL: let go'; })()` }, { shot: 'held-from-it' },
+        { call: `(() => { const { ai } = starwake.sim.boss; ai.act = null; ai.noose = null; ai.rest = 1e9; ai.seeks = 0; for (let k = 0; k < 60 && !ai.salvo; k++) starwake.advance(0.1); for (let k = 0; k < 14; k++) starwake.advance(0.1); return 'ok'; })()` }, { shot: 'missiles' },
       ];
     },
   },
@@ -6204,7 +6208,7 @@ export const SCENARIOS = {
       const view = (name, options) => [{ call: POSE({ off, ...options }) }, { shot: name }];
       const calm = 'const d = sim.player.dmg; d.hull = d.hullMax; d.shield = d.shieldMax; sim.player.acid = 0; boss.ai.brood = 9; boss.ai.next = 9; boss.ai.volley = null; boss.ai.wave = null';
       const front = [0.15, 0.2, -1], sac = 'const c = at.clone().add(new V(...boss.plan.sac))';
-      const wall = (r) => `${calm}; boss.ai.burst = Infinity; ${sac}; boss.ai.wave = { r: ${r} - 147, center: c, frame: boss.flight.quaternion.clone().identity(), done: true, struck: false }`;
+      const wall = (r) => `${calm}; boss.ai.burst = Infinity; ${sac}; boss.ai.wave = { r: ${r} - 147, center: c, frame: boss.flight.quaternion.clone().identity(), done: true, struck: false, met: new Set() }`;
       const dead = LOSE_GLANDS([0]);
       const spit = (name, shape, aimed, seconds) => [{ call: POSE({ off, from: front, set: `${calm}; boss.ai.burst = Infinity; boss.phase = 3` }) }, { call: SPIT(shape, aimed, seconds) }, { shot: name }];
       return [

@@ -563,7 +563,7 @@ test("an Ironmaw's blades go for you, and sometimes for a squadmate, whom the co
 
 test("the Devilfish's horns shut on a wingman in their way, though they are for you, and may keep one of its own", () => {
   const { sim, w, b } = oneMate('devilfish'), had = health(w), fwd = new Vector3(0, 0, -120).applyQuaternion(b.flight.quaternion);
-  const horns = (who, holds) => { b.ai.act = { what: 'horns', who, mode: 'do', t: RAY.horns.shuts - 0.001, side: 1, ghost: { position: who.flight.position.clone(), velocity: new Vector3(), turn: new Vector3() }, holds }; };
+  const horns = (who, holds) => { b.ai.act = { what: 'horns', who, mode: 'do', t: RAY.horns.shuts - 0.001, side: 1, ghost: { position: who.flight.position.clone(), velocity: new Vector3(), turn: new Vector3() }, holds, snaps: 1, missed: 0, struck: new Set() }; };
   horns(sim.player, false);
   w.flight.position.copy(b.flight.position).add(fwd);
   sim.step(DT, controls(sim));

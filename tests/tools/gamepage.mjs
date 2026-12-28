@@ -351,6 +351,7 @@ const MENDERS = `if (!sw.jumpToSector(5, { planet: false, twist: null, battle: n
       ${FACE('at', 'ball.pos')} }`;
 /** Page code: a fleet battle past its turning point, both fleets at their fullest, from between the capitals. */
 const FULL_BATTLE = `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(60);
+    if (sw.sim.capitals.length < 2 || sw.sim.capitals.some((c) => !c.hullBar)) throw new Error('no fleet battle: ' + sw.sim.phase + ', capitals ' + sw.sim.capitals.map((c) => c.design));
     for (const c of sw.sim.capitals) c.hullBar.hp = Math.min(c.hullBar.hp, c.hullBar.max / 2);
     sw.advance(60);
     ${FACE('sw.sim.capitals[0].flight.position.clone().lerp(sw.sim.capitals[1].flight.position, 0.25).add({ x: 0, y: 140, z: 0 })', 'sw.sim.capitals[1].flight.position')}`;
@@ -560,6 +561,8 @@ export const SCENES = {
   gatefilled: LASTBOSS(2, [380, 90, -900], { fire: 'filled', t: 3.4, look: [0, 40, -200] }),
   devilfishguns: `${BOSS('devilfish', 330)} { // all fourteen of its guns lit, their glows between you and it
     const { ai } = sw.sim.boss; ai.rest = Infinity; ai.act = { what: 'cross', who: sw.sim.player, mode: 'tell', t: 0.7, side: 1, ghost: null, goes: 1 }; sw.advance(0.05); if (ai.lit.ports.some((k) => k < 0.5)) throw new Error('its guns are not lit'); }`,
+  devilfishweb: `${BOSS('devilfish', 230)} { // its horns shut close before you, the web of light between them whole
+    const { ai } = sw.sim.boss; ai.rest = Infinity; ai.act = { what: 'horns', who: sw.sim.player, mode: 'do', t: 0.35, side: 1, ghost: null, goes: 1 }; sw.advance(0.05); if (ai.act?.what !== 'horns') throw new Error('no web'); }`,
   maelstrom: BOSS('maelstrom', 420),
   maelstromnear: BOSS('maelstrom', 170), // close by: its hull and ball at their largest on screen
   maelstrombeams: `${BOSS('maelstrom', 420)} { // a volley of its last stage's burning, twelve beams or more
@@ -575,7 +578,7 @@ export const SCENES = {
   ovarchburst: `${BOSS('ovarch', 290)} { // its burst's wall about to reach you: a see-through shell over the whole screen
     const boss = sw.sim.boss;
     boss.stun = 100;
-    boss.ai.wave = { r: 225, center: boss.flight.position.clone(), frame: boss.flight.quaternion.clone(), done: true, struck: false };
+    boss.ai.wave = { r: 225, center: boss.flight.position.clone(), frame: boss.flight.quaternion.clone(), done: true, struck: false, met: new Set() };
     sw.advance(0.15);
   }`,
   ovarchacid: `${BOSS('ovarch', 290)} { // its acid at its fullest: three curtains on their way, their rings and the first one's clouds

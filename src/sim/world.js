@@ -9136,6 +9136,14 @@ export function createSim({
     bolt: (ship, pos, dir, { speed, reach, damage }, radius) => sim.projectiles.spawn({
       pos, vel: _w.copy(dir).multiplyScalar(speed), damage: damage * damageScale(ship), owner: 'enemy', life: reach / speed, radius, kind: 'quill', damageKind: fireOf(ship), source: ship.id, side: firesFor(ship),
     }),
+    missile(ship, pos, dir, { speed, turnRate, life, damage }, who) {
+      if (!sim.ordnance.spawn({
+        kind: 'missile', grown: true, salvo: true, pos, vel: _w.copy(dir).multiplyScalar(speed), damage: damage * damageScale(ship), life, turnRate, speed, target: who, targetId: who.id, owner: 'enemy', source: ship.id,
+        damageKind: fireOf(ship), side: firesFor(ship),
+      })) return;
+      const at = pos.clone();
+      emit({ type: 'missile', pos: at, mouths: [at], count: 1, homing: true, owner: 'enemy', friendly: false });
+    },
     emit: (what, pos, who, more) => emit({ type: 'ray', id: sim.boss?.id, what, pos, ...more, ...(who === player ? sim.boss && firstTime(sim.boss, what) && { first: true } : meantFor(who)) }),
   };
 
