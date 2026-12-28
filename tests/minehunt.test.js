@@ -292,11 +292,11 @@ test('a mine after you is warned of where a missile is, as MINE with its time, a
 
 test('eachNear visits what measuring every foe finds, in their order', () => {
   const ship = (i) => ({ i, alive: i % 7 !== 0, radius: 2 + (i % 5), flight: { position: new Vector3(Math.sin(i * 7) * 400, Math.cos(i * 3) * 200, Math.sin(i * 1.7) * 400) } });
-  const ships = Array.from({ length: 90 }, (_, i) => ship(i)), before = [ship(91)], after = [ship(92)], takes = ships.map((s) => s.i % 4 !== 0);
-  const foes = { before, ships, chunks: shotChunks(ships), takes, after };
+  const ships = Array.from({ length: 90 }, (_, i) => ship(i)), before = [ship(91)], after = [ship(92)], listed = ships.filter((s) => s.i % 4 !== 0);
+  const foes = { before, ships: listed, chunks: shotChunks(listed), after };
   for (let k = 0; k < 40; k++) {
     const at = new Vector3(Math.sin(k) * 400, Math.cos(k) * 200, Math.sin(k * 2) * 400), seen = [];
     assert.equal(eachNear(foes, at, 160, 0.9, (s) => { seen.push(s.i); }), false);
-    assert.deepEqual(seen, [...before, ...ships.filter((s, i) => takes[i]), ...after].filter((s) => s.alive && shipGap(s, at, 0.9) <= 160).map((s) => s.i));
+    assert.deepEqual(seen, [...before, ...listed, ...after].filter((s) => s.alive && shipGap(s, at, 0.9) <= 160).map((s) => s.i));
   }
 });

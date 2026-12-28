@@ -11030,29 +11030,27 @@ export function createSim({
   }
 
   /**
-   * The foes a shot of `owner`'s for `side` meets (see foesOf), indexed for shots (see broadphase.js): the enemies
-   * chunked once a step, and each owner's and side's foes among them marked once, for the bolts and then the
-   * ordnance, rather than listed once a shot, as a fleet battle's turrets fill the sky with bolts (nothing flies
-   * between the two). A ship a shot kills stays marked, passed over as dead; one that joins (the enemies, the wing or the
-   * freighters grow) or changes sides (see regroup) marks them afresh. The bolts start the step's marks.
+   * The foes a shot of `owner`'s for `side` meets (see foesOf), indexed for shots (see broadphase.js): each owner's and
+   * side's foes among the enemies listed and chunked once a step, for the bolts and then the
+   * ordnance, rather than once a shot, as a fleet battle's turrets fill the sky with bolts (nothing flies
+   * between the two). A ship a shot kills stays listed, passed over as dead; one that joins (the enemies, the wing or the
+   * freighters grow) or changes sides (see regroup) lists them afresh. The bolts start the step's lists.
    */
   const _foeLists = []; // { owner, side, index }
-  let _foesFrom = -1, _wingFrom = -1, _freightersFrom = -1, _chunks = null;
+  let _foesFrom = -1, _wingFrom = -1, _freightersFrom = -1;
   function foesFor(owner, side) {
     if (sim.enemies.length !== _foesFrom || sim.wing.length !== _wingFrom || sim.freighters.length !== _freightersFrom) newFoes();
     const by = owner === 'enemy' || owner === 'cover' ? side ?? null : null; // only an enemy's and the cover's foes are their side's
     for (const l of _foeLists) if (l.owner === owner && l.side === by) return l.index;
-    _chunks ??= shotChunks(sim.enemies);
-    const takes = sim.enemies.map((e) => enemyFoe(owner, by, e));
-    const index = { before: foesBefore(owner, by, []), ships: sim.enemies, chunks: _chunks, takes, after: foesAfter(owner, []) };
+    const ships = sim.enemies.filter((e) => enemyFoe(owner, by, e));
+    const index = { before: foesBefore(owner, by, []), ships, chunks: shotChunks(ships), after: foesAfter(owner, []) };
     _foeLists.push({ owner, side: by, index });
     return index;
   }
 
-  /** The step's foes, marked again from the start (see foesFor). */
+  /** The step's foes, listed again from the start (see foesFor). */
   function newFoes() {
     _foeLists.length = 0;
-    _chunks = null;
     _foesFrom = sim.enemies.length;
     _wingFrom = sim.wing.length;
     _freightersFrom = sim.freighters.length;

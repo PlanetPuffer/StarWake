@@ -237,16 +237,16 @@ test('nearestFoe finds what testing every foe in order finds: the nearest within
   const ship = (x, y, z) => ({ alive: true, radius: 3, flight: { position: new Vector3(x, y, z) } });
   for (let round = 0; round < 200; round++) {
     const ships = Array.from({ length: 30 }, () => ship(Math.round(rand() * 20) * 20, 0, Math.round(rand() * 20) * 20));
-    const takes = ships.map(() => rand() < 0.8), before = [ship(rand() * 400, 0, rand() * 400)], after = [ship(rand() * 400, 0, rand() * 400)];
+    const foes = ships.filter(() => rand() < 0.8), before = [ship(rand() * 400, 0, rand() * 400)], after = [ship(rand() * 400, 0, rand() * 400)];
     const at = new Vector3(Math.round(rand() * 20) * 20, 0, Math.round(rand() * 20) * 20), reach = 40 + rand() * 150;
     const out = ships[3];
     const skip = (e) => e === out;
     let want = null, most = Infinity;
-    for (const e of [...before, ...ships.filter((_, i) => takes[i]), ...after]) {
+    for (const e of [...before, ...foes, ...after]) {
       const d = at.distanceTo(e.flight.position);
       if (!skip(e) && d <= reach && d < most) [want, most] = [e, d];
     }
-    assert.equal(nearestFoe({ before, ships, chunks: shotChunks(ships), takes, after }, at, reach, skip), want, `round ${round}`);
+    assert.equal(nearestFoe({ before, ships: foes, chunks: shotChunks(foes), after }, at, reach, skip), want, `round ${round}`);
   }
 });
 

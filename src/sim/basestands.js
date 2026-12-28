@@ -164,7 +164,7 @@ export function createTops(terrain) {
       if (high > top[j * N + i]) top[j * N + i] = high;
     }
   }
-  let posts = [];
+  let posts = [], highest = terrain.highest;
   const surfaceAt = (x, z) => {
     const i = Math.round((x + HALF) / CELL), j = Math.round((z + HALF) / CELL), g = terrain.surfaceAt(x, z);
     if (i >= 0 && j >= 0 && i < N && j < N) return Math.max(g, top[j * N + i]);
@@ -176,11 +176,14 @@ export function createTops(terrain) {
   };
   return {
     surfaceAt,
+    get highest() { return highest; },
     normalAt: (x, z, out) => out.set(surfaceAt(x - EPS, z) - surfaceAt(x + EPS, z), 2 * EPS, surfaceAt(x, z - EPS) - surfaceAt(x, z + EPS)).normalize(),
     lay(stands) {
       top.fill(0);
       posts = stands.filter(({ kind }) => kind === 'post');
       for (const stand of stands) if (stand.kind !== 'post') for (const s of stand.solids) if (!(stand.kind === 'tower' && s.center[1] - s.half > 0)) mark(stand, s);
+      highest = Math.max(terrain.highest, ...posts.map(({ y, level }) => y + POST_HIGH[level - 1]));
+      for (const y of top) if (y > highest) highest = y;
     },
   };
 }

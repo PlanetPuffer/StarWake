@@ -1,4 +1,4 @@
-// Shots against the ships they can hurt, a broad phase first. The enemies are cut, in their order, into chunks of a
+// Shots against the ships they can hurt, a broad phase first. The enemies a shot can hurt are cut, in their order, into chunks of a
 // few ships, each chunk tested as one box that holds them all (a ship with a hull is no chunk's: its solids are
 // its own), so a shot whose path does not reach a chunk's box passes over its ships without testing them. A fleet
 // battle's enemies are about a hundred ships, nearly all of them the two capitals' parts, which lie together in the
@@ -19,10 +19,10 @@ const SLACK = 1e-6;
 const SKIP_SLACK = 1e-3;
 
 /**
- * `ships` (the enemies) in chunks for shots, each `{ start, end, min, max, big }` over `ships[start]` to
+ * `ships` (the enemies a shot can hurt) in chunks for shots, each `{ start, end, min, max, big }` over `ships[start]` to
  * `ships[end - 1]`, none with a hull: `min` to `max` the box their positions lie in, `big` the largest radius among
  * them. A ship with a hull is in none. Taken as the ships stand: they must not move
- * while it is used (the world makes them once a step, once every ship has flown and its parts are pinned).
+ * while it is used (the world makes them once a step for each side's fire, once every ship has flown and its parts are pinned).
  */
 export function shotChunks(ships) {
   const chunks = [];
@@ -49,13 +49,13 @@ export function shotChunks(ships) {
 /**
  * Each live foe of `foes` the segment p0 → p1 comes within `pad` of (see boss.js shipHit, `scale` a sphere's radius),
  * in foesOf's order, with where along it (0–1): `met(ship, t)`, which stops the search by returning true. `foes` is
- * `{ before, ships, chunks, takes, after }`: the foes listed before the enemies, in their order, then the enemies
- * `ships` whose `takes` is true, in theirs (see shotChunks for `chunks`), then the foes listed after them. A chunk
+ * `{ before, ships, chunks, after }`: the foes listed before the enemies, in their order, then those among the enemies,
+ * `ships`, in theirs (see shotChunks for `chunks`), then the foes listed after them. A chunk
  * whose box the segment does not reach is passed over whole.
  */
 export function eachMet(foes, p0, p1, pad, scale, met) {
   if (eachListed(foes.before, p0, p1, pad, scale, met)) return;
-  const { ships, chunks, takes } = foes;
+  const { ships, chunks } = foes;
   // The sphere the segment lies in: a ship whose own does not reach it is passed over on its distance alone.
   const mx = (p0.x + p1.x) / 2, my = (p0.y + p1.y) / 2, mz = (p0.z + p1.z) / 2, half = p0.distanceTo(p1) / 2 + pad + SKIP_SLACK;
   let c = 0;
@@ -69,7 +69,7 @@ export function eachMet(foes, p0, p1, pad, scale, met) {
       }
     }
     const ship = ships[i];
-    if (!takes[i] || !ship.alive) continue;
+    if (!ship.alive) continue;
     work.ships++;
     if (!ship.hull) {
       const at = ship.flight.position, dx = at.x - mx, dy = at.y - my, dz = at.z - mz, near = ship.radius * scale + half;
@@ -116,7 +116,7 @@ export function nearestFoe(foes, at, reach, skip) {
   _skip = skip;
   _nearest = null;
   _most = reach;
-  const { ships, chunks, takes } = foes;
+  const { ships, chunks } = foes;
   for (const ship of foes.before) nearer(ship);
   let c = 0;
   for (let i = 0; i < ships.length; i++) {
@@ -128,7 +128,7 @@ export function nearestFoe(foes, at, reach, skip) {
         continue;
       }
     }
-    if (takes[i]) nearer(ships[i]);
+    nearer(ships[i]);
   }
   for (const ship of foes.after) nearer(ship);
   return _nearest;
@@ -141,7 +141,7 @@ export function nearestFoe(foes, at, reach, skip) {
  */
 export function eachNear(foes, at, reach, scale, visit) {
   if (eachListedNear(foes.before, at, reach, scale, visit)) return true;
-  const { ships, chunks, takes } = foes;
+  const { ships, chunks } = foes;
   let c = 0;
   for (let i = 0; i < ships.length; i++) {
     if (c < chunks.length && chunks[c].start === i) {
@@ -152,7 +152,7 @@ export function eachNear(foes, at, reach, scale, visit) {
         continue;
       }
     }
-    if (takes[i] && nearVisit(ships[i], at, reach, scale, visit)) return true;
+    if (nearVisit(ships[i], at, reach, scale, visit)) return true;
   }
   return eachListedNear(foes.after, at, reach, scale, visit);
 }
