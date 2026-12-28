@@ -317,7 +317,7 @@ All eighteen: your nine main guns and nine secondaries. **Both swap every 15 s,*
 | Fly straight | Pulse blasters, mass driver | Lance, siege mortar |
 | Turn hard and long | Needle gun, ricochet gun | Swarm pod, seeker, penetrator |
 
-*As built, on open dark; `MAIN` and `SECOND` in `src/sim/starwakeguns.js` hold every figure. Harm is of a stock hull, before your shield has its part.*
+*As built, in open dark; `MAIN` and `SECOND` in `src/sim/starwakeguns.js` hold every figure. Harm is of a stock hull of 100, before your shield has its part; a light hull takes a quarter more of light and a quarter less of a blast. No one hit takes over two fifths of your hull, whatever adds to it (`MOST`).*
 
 | Gun | In its hands |
 |---|---|
@@ -349,7 +349,7 @@ All eighteen: your nine main guns and nine secondaries. **Both swap every 15 s,*
 
 | You | It uses | And then | Again after | Your way to use that |
 |---|---|---|---|---|
-| Hurt it badly: 3.5% of its hull within 3 s, once it is under three quarters | **Cloak**, 3.5 s | It comes back from another side | 25 s | Its wake cannot be hidden: the gold goes on being drawn. Follow it, and hit it |
+| Hurt it badly: 2.6% of its hull within 3 s, once it is under three quarters | **Cloak**, 3.5 s | It comes back from another side | 25 s | Its wake cannot be hidden: the gold goes on being drawn. Follow it, and hit it |
 | Have a volley about to land, or keep any gun on it for 0.7 s without a break | **Phase blink**, 85 aside, across your nose | Its main guns, at once | 16 s | Draw it with a short burst, then fire in earnest |
 | Launch homing missiles | **Flares**, at the missiles alone: they never fly at you | Its second gun | 14 s | Two launches, one after the other |
 | Run, or stay over 350 off | **Tractor clamp**: 0.6 s to reach you, 1.5 s of pull | Its heavy gun | 20 s | Boost across it as its light reaches you, or for 0.4 s in it; or be nearer |
@@ -669,7 +669,7 @@ Reached only by Tab+PgDn, the film and the measuring tool; nothing of it is in a
 - *A change of guns* waits for it to be before you, 3 s at the most, then happens where it is.
 - *Its EMP* silences both your guns for 2 s, and the status line says so. *Unseen* (cloaked, in smoke, in a storm), you are looked for where it last saw you. *Won,* its wake burns no more and its shots are gone.
 
-**Measured** (30 fights a hand, a Wayfarer with pulse and seeker, level 3 of 5; `tests/tools/starwakefight.mjs`), for the owner to judge, with no target set: a weak hand wins 1, an average one 9, a good one 16. A win takes some 3 minutes, a loss comes after some 80 to 90 s. Flying straight or hanging far off wins none.
+**Measured, before the second half, and no longer so** (30 fights a hand, a Wayfarer with pulse and seeker, level 3 of 5; `tests/tools/starwakefight.mjs`), for the owner to judge, with no target set: a weak hand wins 1, an average one 9, a good one 16. A win takes some 3 minutes, a loss comes after some 80 to 90 s. Flying straight or hanging far off wins none.
 It boosts some 6 times a minute: off your tail 2.5, to be before you 1.5, after you 1.4, round behind you 0.5; its store is spent 9% of the time. Its answers save it 15%.
 With a good hand every ship wins 4 to 8 of 10. By main gun it is 6 to 8 of 10 for pulse, needles and acid, 3 for the scatter gun, 1 or 2 for the rail, arc, beam and mass driver, and none for the ricochet: ten fights each, so rough, and taken before the last fixes. Open, for when the ending is in.
 
@@ -690,9 +690,29 @@ Still only Tab+PgDn, the film and the measuring tool. `src/sim/starwakegreat.js`
 - *Its light* flies the pass as you saw it, about you as you fly now, and turns after you; a pass flown mostly behind you is flown before you. On the very line it first flew, that line lay far behind you: it was on your screen 4% of its time.
 - *It fires from behind* only at a pilot who flies on and leaves it no way to get before him.
 - *The last pass* comes from before you; whoever keeps it from there for 9 s has it from wherever it is, with its whole sign. Its lights keep the sides they stood on as the sign began, however you roll. Your death ends it, unwon.
-- *Its answers:* all but the cloak come from the start, though "At first, little" has only two before the jump: this duel has no jump. To be looked at again when the jump is built. Countdowns are the table's again (cloak 25 s, blink 16, flares 14); the cloak comes at 3.5% of its hull in 3 s.
-- *Its hull* is 9,000. *What its hardening is for:* one thing, that no burst of any gun, at any level, ends the fight in under a minute and a half. It is not there to make the fight long: a hull does that, and is felt as a ship that lasts, where a refused hit is felt as a gun that does nothing.
-  At 6,600 a good pilot was refused 48% of all they landed, and 61% of a hit by the end of a burst. The larger hull with the slighter hardening (`HARDENS`) refuses REFUSED, and a test holds both ends.
+- *Its answers:* all but the cloak come from the start, though "At first, little" has only two before the jump: this duel has no jump. To be looked at again when the jump is built. Countdowns are the table's again (cloak 25 s, blink 16, flares 14); the cloak comes at 2.6% of its hull in 3 s, some 0.6 times a minute with a good hand: at 3.5% of the larger hull it never came.
+- *Its hull* is 9,500. *What its hardening is for:* one thing, that no burst of any gun, at any level, ends the fight in under a minute and a half. It is not there to make the fight long: a hull does that, and is felt as a ship that lasts, where a refused hit is felt as a gun that does nothing.
+  At 6,600 a good pilot was refused 48% of all they landed, and 61% of a hit by the end of a burst. The larger hull with the slighter hardening (`HARDENS`) refuses some two fifths of all, and a test holds both ends.
 - *Its wake has a way out,* for the slowest ship as well: turned aside from a band it flies along, every stock ship is out in two thirds of a second (a test holds it). What had made the wake a fifth of the Mattock's harm was that the pilots of the measuring did not know it burnt: they flew on along it, a second behind the ship. They turn out of it now, as late and as often as they break from its other signs; the wake itself is as it was.
+- *Its hull holds at its last 4%* the moment it comes to it, whatever it is about: in a dash, with you unseen, stunned. Before, hard fire then could take the last pass away.
+- *What burns on it draws no blink:* only fire that goes on does.
+- *A missile that hits you goes off small,* in every fight: the camera is a ship's length behind you, and the whole picture was white for half a second.
 - *Its clamp's light* thins away near your eye: as you run it reaches you from behind, past the camera, where it filled the screen with white.
 - *The ending:* it stops, shuts its plates and opens its canopy; in a moment's dark you are aboard, and fly out along nine beacons, all on one side. Then dark, and the plain sector again. No gate opens. From the moment it stops nothing leaves either ship: your modules, ability and consumables are off too.
+
+**Measured, the second half** (28 December; 60 fights a cell, level 3 of 5, a Wayfarer with pulse and seeker unless the row says else; `tests/tools/starwakefight.mjs`, on GitHub). Wins of 60; chance alone moves a cell by some four.
+
+| Good hand, by main gun | Wins | | Good hand, by ship | Wins | | By hand | Wins |
+|---|---|---|---|---|---|---|---|
+| Acid sprayer | 45 | | Nightjar | 49 | | Good | 32 |
+| Scatter gun | 44 | | Interceptor | 47 | | Average | 10 |
+| Needle gun | 38 | | Gunship | 42 | | Weak | 0 |
+| Beam carbine | 38 | | Wayfarer | 32 | | Flying straight on | 0 |
+| Pulse blasters | 32 | | Tendership | 25 | | Hanging far off | 0 |
+| Mass driver | 29 | | Mattock | 17 | | | |
+| Arc caster | 21 | | | | | | |
+| Ricochet gun | 20 | | | | | | |
+| Rail driver | 18 | | | | | | |
+
+A win takes a good hand 3:15 to 4:30, the shortest of all these 2:57; a loss comes after some two minutes, with about half its hull left. Its hull refuses 39% of what the pulse lands (27% of the arcs, 46% at most, a Nightjar's). Its answers save it 8% (at a hull of 8,500), the cloak the most of that.
+**Asked and held:** the Wayfarer at 27 to 36; every gun between half and 1.6 times the middle one, 32; every ship at least half the Wayfarer. **Nearest the edge:** the rail and the Mattock, by a fight or two. Over 120 fights with the same hull the Wayfarer won 64 and the Mattock 37.
