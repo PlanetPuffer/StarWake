@@ -6,11 +6,16 @@ import { breaks, drops, forceAt, guardOf } from '../src/sim/baseattack.js';
 import { onDuty, thingAt } from '../src/sim/base.js';
 import { CAIRN, CRUISER, OVER, THROUGH } from '../src/sim/basespace.js';
 import { GUARD } from '../src/sim/baseshipsup.js';
+import { HEAVIES, RAIDERS_UP } from '../src/sim/baseraiders.js';
+import { WITH_YOU } from '../src/sim/baseships.js';
+import { sideQuarry } from '../src/sim/ai.js';
 import { FIRES, errandGun } from '../src/sim/cruiserwave.js';
 import { REPAIR_TIME } from '../src/sim/capitalraid.js';
 import { BASES, baseSim, usualAt } from './basefightkit.js';
 import { arrivalMessage } from '../src/ui/messages.js';
 import { DT, controls } from './simkit.js';
+
+const OUT = new Vector3(...OVER.middle).normalize().negate(); // up from the planet
 
 const over = (opts = {}) => {
   const sim = baseSim({ kind: 'space', base: BASES.full, sector: 8, ...opts }), fight = sim.baseFight, seen = [];
@@ -222,4 +227,99 @@ test('the same attack twice is the same fight, and things break that are there',
   assert.deepEqual(a.sim.player.flight.position.toArray(), b.sim.player.flight.position.toArray());
   for (const at of a.fight.broken) assert.ok(thingAt(usualAt(8), at), at);
   assert.equal(new Set(a.fight.broken).size, a.fight.broken.length);
+});
+
+/** The raiders of an attack flown for `seconds` with nobody shooting at them but the base's ships, counted each step from the time the first came. */
+function counted(opts, seconds = 170) {
+  const { sim, fight, go } = over(opts), up = [], roles = new Set(), seen = { ship: 0, cruiser: 0, you: 0, ours: 0 };
+  go(seconds, () => {
+    if (fight.over) return;
+    const now = fight.fliers.filter((e) => e.alive);
+    up.push({ n: now.length, heavy: now.some((e) => HEAVIES[e.role]) });
+    for (const e of now) {
+      roles.add(e.role);
+      if (e.beside?.landing) seen.ship++;
+      if (e.beside && e.beside === fight.cruiser) seen.cruiser++;
+      if (sideQuarry(e, sim)?.ofBase) seen.ours++;
+      else seen.you++;
+    }
+  });
+  const share = (of) => up.filter(of).length / up.length;
+  return { up, roles, seen, share, mean: up.reduce((n, u) => n + u.n, 0) / up.length };
+}
+for (const by of ['hegemony', 'compact']) {
+  test(`the ${by} keeps four to six raiders up through an assault, a heavy ship among them, from its whole roster`, () => {
+    const roles = new Set();
+    for (const seed of [2, 3, 4]) {
+      const c = counted({ by, side: null, seed });
+      assert.ok(c.mean >= 4 && Math.max(...c.up.map(({ n }) => n)) <= RAIDERS_UP.assault.most, `${c.mean.toFixed(1)}`);
+      assert.ok(c.share(({ n }) => n === 0) <= 0.1, 'none a tenth of the time at most');
+      assert.ok(c.share(({ heavy }) => heavy) > 0.7, `a heavy one ${c.share(({ heavy }) => heavy).toFixed(2)}`);
+      assert.ok(c.seen.ship > 300 && c.seen.cruiser > 300, `beside the dropships ${c.seen.ship}, by the cruiser ${c.seen.cruiser}`);
+      assert.ok(c.seen.ours > 0.15 * (c.seen.ours + c.seen.you) && c.seen.you > 0, `at the base's ships ${c.seen.ours}, at you ${c.seen.you}`);
+      for (const r of c.roles) roles.add(r);
+    }
+    assert.ok(roles.has('gunboat') && roles.has('frigate') && roles.has(by === 'compact' ? 'aegis' : 'tether') && !roles.has(by === 'compact' ? 'tether' : 'aegis'), [...roles].join());
+    assert.ok(roles.size >= 8, [...roles].join());
+  });
+}
+
+test('a raid has fewer raiders up, three or four', () => {
+  const c = counted({ size: 'raid' }, 60);
+  assert.ok(c.mean >= 2 && Math.max(...c.up.map(({ n }) => n)) <= RAIDERS_UP.raid.most, `${c.mean.toFixed(1)}`);
+});
+
+test('a raider that flew beside a dropship or the cruiser fights on its own once that is gone', () => {
+  const { sim, fight, go } = over({ base: BASES.start });
+  go(23);
+  const mate = fight.fliers.find((e) => e.beside?.landing);
+  assert.ok(mate && mate.flight.position.distanceTo(mate.beside.flight.position) < 200, 'it is beside its dropship');
+  mate.beside.alive = false;
+  go(DT);
+  assert.equal(mate.keeps, null);
+  assert.ok(sim.enemies.includes(mate) && mate.alive);
+});
+
+test('two of the base\'s ships go with you, however far; the rest stand between their way in and the planet', () => {
+  const { sim, fight, go } = over({ quiet: true }), { player } = sim, post = OUT.clone().multiplyScalar(900).addScaledVector(fight.way, -900);
+  go(15);
+  const from = player.flight.position.clone();
+  let t = 0;
+  go(30, () => { t += DT; player.flight.position.copy(from).lerp(post, Math.min(1, t / 25)); });
+  const far = (w) => w.flight.position.distanceTo(player.flight.position), { ships } = fight.ships;
+  assert.equal(ships.filter((w) => far(w) < 220).length, WITH_YOU.ships, ships.map((w) => Math.round(far(w))).join());
+  assert.deepEqual(flown(fight).filter((o) => o.w.withYou).map((o) => o.n), [0, 1], 'the first two on duty');
+  for (const w of ships.filter((o) => !o.withYou)) {
+    assert.ok(w.flight.position.length() < GUARD, `${Math.round(w.flight.position.length())} from the way down`);
+    assert.ok(w.flight.position.clone().dot(fight.way) > -120, 'on the side they come from');
+  }
+});
+
+test('those who guard leave a raider far from the way down to you and to the two with you, and go for it once nothing of the force is left', () => {
+  const { sim, fight, go } = over({ quiet: true }), away = OUT.clone().multiplyScalar(300).addScaledVector(fight.way, -1500);
+  go(16);
+  sim.player.flight.position.copy(away);
+  const [boat] = sim.spawnGroup('gunboat', away.clone().addScaledVector(OUT, 200), 1, undefined, undefined, { side: 'hegemony' });
+  const ats = () => fight.ships.ships.filter((w) => w.mind.foe === boat);
+  for (const w of fight.ships.ships.filter((o) => o.withYou)) w.flight.position.copy(away).addScaledVector(OUT, 60);
+  go(1);
+  assert.ok(ats().length > 0 && ats().every((w) => w.withYou), `${ats().length}`);
+});
+
+test('one that went with you and falls, or goes home hurt, is followed by the next', () => {
+  const { fight, go } = over({ quiet: true }), mine = () => flown(fight).filter((o) => o.at === 'up' && o.w.withYou);
+  go(16);
+  const [a, b] = mine();
+  a.w.dmg.hull = 0; a.w.alive = false;
+  go(1);
+  assert.deepEqual(mine().map((o) => o.n).sort(), [b.n, 2].sort());
+  b.w.dmg.hull = 0.3 * b.w.dmg.hullMax;
+  go(1);
+  assert.deepEqual(mine().map((o) => o.n).sort(), [2, 3]);
+});
+
+test('nobody of the base\'s follows you in a fight on the ground', () => {
+  const sim = baseSim({ base: BASES.full, sector: 8 });
+  for (let t = 0; t < 40; t += DT) { sim.step(DT, controls(sim)); sim.drainEvents(); }
+  assert.ok(sim.baseFight.ships.ships.length > 4 && sim.baseFight.ships.ships.every((w) => !w.withYou && !w.guards));
 });

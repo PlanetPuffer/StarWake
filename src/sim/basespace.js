@@ -10,10 +10,10 @@ import { ATMOSPHERE_SHELL } from '../gen/scene.js';
 import { CRUISER_OF } from '../gen/cruiserplan.js';
 import { BEACON_SHIPS, breakAt, fall, levelLeft, onDuty } from './base.js';
 import { SIZES, breaks, drawBroken, drops, forceAt, guardOf, wavesOf } from './baseattack.js';
-import { FALLING, RAIDS, createTelling } from './basefight.js';
+import { FALLING, createTelling } from './basefight.js';
+import { createRaiders } from './baseraiders.js';
 import { BASE_SHIP_FIRE } from './baseships.js';
 import { createShipsUp } from './baseshipsup.js';
-import { createFlierLots } from './groundfliers.js';
 import { fitOut, shieldFails } from './lander.js';
 import { roleMix } from './run.js';
 import { createWaves } from './waves.js';
@@ -35,16 +35,12 @@ const ROCKS = 750;                  // units round the way down and the lanes to
 const PAIR = 70;                    // units each of two that cross together keeps to its own side
 const PACE = 42;                    // u/s: a dropship's own speed
 const CLEAR = 460;                  // units: one with nothing left to land circles this far out from the way down
-/** s, by size: how long a wave lasts and the breath after it, as a ground attack's (waves.js); between the two of a pair; between two groups of raiders. */
-export const SPACE_PACE = Object.freeze({
-  raid: { lasts: 40, breath: 20, next: 2, fliers: [15, 20] }, assault: { lasts: 45, breath: 30, next: 2, fliers: [28, 36] }, siege: { lasts: 42, breath: 28, next: 2, fliers: [28, 36] },
-});
-/** The most raiders at once: no gun of the base's helps you with them up here. */
-export const RAIDERS_MOST = 6;
-const FIRST = 16, FLIERS_FIRST = 4; // s: the first dropships after you arrive, the first raiders before them
+/** s, by size: how long a wave lasts and the breath after it, as a ground attack's (waves.js); between the two of a pair. */
+export const SPACE_PACE = Object.freeze({ raid: { lasts: 40, breath: 20, next: 2 }, assault: { lasts: 45, breath: 30, next: 2 }, siege: { lasts: 42, breath: 28, next: 2 } });
+const FIRST = 16; // s: the first dropships after you arrive
 /** How many times over a shot of the base's ships (BASE_SHIP_FIRE of a wingman's) counts on a dropship of theirs up here, and on the cruiser. */
 export const SHIP_ON_DROPSHIP = 16;
-export const SHIP_ON_CRUISER = 4.4;
+export const SHIP_ON_CRUISER = 9;
 /** …and to a raider: all that a wingman's own does. On the ground the flak brings down what they have hurt; here at their own share its shield would grow back faster than they shoot it off, and a fight with one left would never end. */
 export const SHIP_ON_RAIDER = 1 / BASE_SHIP_FIRE;
 /** The cruiser: it comes at `at` s, holds `off` from the way down, `round` radians to a side of their way and `high` over level, having come in from `from` further out at `pace` u/s; its first shot `first` s after it is here; its small guns `rests` times as slow as one's that comes for you, raiders being about it; and how many shots fell the tower. */
@@ -153,10 +149,9 @@ export function createBaseSpace(world, { seed, sector, by, base, size = 'assault
   const waves = createWaves(list, { first: FIRST, lasts: pace.lasts, breath: [pace.breath, pace.breath] }, rng, {
     send, told(w) { emit({ type: 'waveNext', n: w + 1, from: null }); },
   });
-  const lots = createFlierLots({
-    sim, rng, mix, most: RAIDERS_MOST, first: FLIERS_FIRST, every: pace.fliers, lob: null, raid: { ...RAIDS, load: 0 }, // (none of them goes for the base itself)
-    fly: (role, count) => world.fly(role, count, { from: way.clone().multiplyScalar(rng.range(900, 1150)).addScaledVector(OUT, rng.range(120, 420)).addScaledVector(across, rng.range(-350, 350)), to: sim.player.flight.position }),
-  }), { fliers } = lots;
+  const raiders = createRaiders({ sim, rng: rng.fork('raiders'), mix, size, way, across, out: OUT, fly: world.fly, dropships: () => landings.filter((k) => k.phase === 'crosses' && k.ship.alive), cruiser: () => (cruiser?.alive ? cruiser : null) }), { fliers } = raiders;
+  /** Whether any of the force is left or to come: a dropship with its load, or the cruiser. */
+  const forceLeft = () => !waves.spent || landings.some((k) => k.phase === 'crosses' && k.ship.alive) || cruiserLeft();
   const up = () => landings.reduce((n, k) => n + k.ship.alive, 0);
 
   /** The Beacon, while it stands, brings its ships as the tower falls under half, once. */
@@ -215,23 +210,21 @@ export function createBaseSpace(world, { seed, sector, by, base, size = 'assault
     },
     step(dt) {
       if (falling > 0 && (falling = Math.max(0, falling - dt)) === 0) emit({ type: 'baseFell', by });
-      ships.step(dt, over !== null);
+      ships.step(dt, over !== null, !quiet && !forceLeft());
       telling(over !== null);
       if (quiet) return;
       beacon();
-      lots.step(dt);
+      raiders.step(dt);
       for (const k of landings) if (k.ship.alive) cross(k, dt);
       if (over) return;
       if (cruiserDue() && sim.time >= CRUISER.at) cruiser = world.cruiser(CRUISER_OF[by], errand, CRUISER.hull[size]);
       waves.step(dt, up(), () => true);
-      const more = !waves.spent || landings.some((k) => k.phase === 'crosses' && k.ship.alive) || cruiserLeft();
+      const more = forceLeft();
       if (!more && up() === 0 && fliers.length === 0) {
         over = 'won';
         return;
       }
-      if (!more) return; // (nobody else comes: those that are here are the last of them)
-      if (waves.breath && !as.always && !cruiser?.alive) lots.hold(waves.next);
-      else lots.next(dt);
+      if (more) raiders.next(dt); // (with none of the force left nobody else comes: those that are here are the last of them)
     },
   };
 }
