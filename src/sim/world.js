@@ -29,7 +29,7 @@ import { ATMOSPHERE, createFlightState, knockFlight, scaledParams, stepAtmospher
 import { GAS, SURFACE, createTerrain, planSurface, withoutShaping } from '../gen/terrain.js';
 import { fieldClearings, planBattlefield } from '../gen/battlefield.js';
 import { LARGER, createGroundWar } from './groundwar.js';
-import { AIR_MOST, OURS_FIRE, OURS_HULL, SALVOS } from './warair.js';
+import { AIR_MOST, OURS_FIRE, OURS_HULL, SALVOS, WIDER } from './warair.js';
 import { createFloats, floatRoom } from './gasfloats.js';
 import { createDive, createWorks, dealSeats, stepDive } from './gasgiant.js';
 import { WORKS_GUARDS, WORKS_RACK, createWorksGuard, hurtOn } from './worksguard.js';
@@ -1639,18 +1639,18 @@ export function createSim({
      * shoals of up to five, a needlefin shoal as one, grazers always in a pair (see spawnGrazers; none where no ground
      * near you has room for two), others alone. `limit` caps the group size (the director passes what is left of the group); `quaternion` is the lead's heading, which the wingmen share; `look` the group's
      * design and livery, else one drawn from the sim's stream; `fenced` fences it off from the other sides (see
-     * makeShip); `side` the side it flies for and `host` a fusion's host side (see addEnemy), `rings` its lead's bounty
+     * makeShip); `side` the side it flies for and `host` a fusion's host side (see addEnemy), `radius` their size in place of one drawn, `rings` its lead's bounty
      * rings and `mates` its mates' (a rogue's, see addEnemy). A Reaver comes with its escorts, whatever the limit (see
      * spawnEscorts), and with no `position` arrives beside something to strip (see arriveBeside). Returns what spawned.
      */
-    spawnGroup(role, position, limit = Infinity, quaternion, look, { fenced = false, side, rings, mates = rings, host } = {}) {
+    spawnGroup(role, position, limit = Infinity, quaternion, look, { fenced = false, side, rings, mates = rings, host, radius } = {}) {
       if (limit < 1) return [];
       look ??= rng.int(0, 0xffffffff);
       const at = position ?? (ROLE_STATS[role].disguised ? findLurk() : undefined); // a disguised creature lurks ahead
       if (role === 'needlefin') return spawnShoal(at, quaternion, look, { fenced });
       if (role === 'barbshell' && !position) return spawnBarbshell(look);
       if (role === 'grazer') return spawnGrazers(at, quaternion, look, { fenced, side, rings, host });
-      const lead = sim.spawnEnemy(role, at, quaternion, look, { fenced, side, rings, host });
+      const lead = sim.spawnEnemy(role, at, quaternion, look, { fenced, side, rings, host, radius });
       if (!lead) return [];
       const group = [lead];
       if (role === 'reaver') {
@@ -1659,7 +1659,7 @@ export function createSim({
       }
       for (let i = 0; i < packOf(role) - 1 && group.length < limit; i++) { // a dart pack's or a skimmer shoal's mates, either side behind the lead
         const wing = lead.flight.position.clone().add(_v.set((i % 2 === 0 ? 12 : -12) * (1 + (i >> 1)), rng.range(-4, 4), 10 * (1 + (i >> 1))).applyQuaternion(lead.flight.quaternion));
-        const mate = sim.spawnEnemy(role, wing, lead.flight.quaternion, look, { fenced, side, rings: mates, host });
+        const mate = sim.spawnEnemy(role, wing, lead.flight.quaternion, look, { fenced, side, rings: mates, host, radius });
         if (!mate) break;
         group.push(mate);
       }
@@ -2555,13 +2555,13 @@ export function createSim({
       flak(ship, from, dir, st) {
         sendFlak(ship, from, spread(dir, st), { damage: st.damage * damageScale(ship), blast: st.blast, fuse: st.fuse, speed: st.shot }, (st.reach * 1.1) / st.shot, fireOf(ship));
       },
-      /** A siege gun's shell, over everything, down at `at` in `flies` seconds; the ring it bursts in is drawn as it comes. A shot brings it down. */
+      /** A siege gun's shell, over everything, down at `at` in `flies` seconds; the ring it bursts in is drawn as it comes. A shot brings it down. `st.falls`: a bomb let go of, not fired. */
       lob(ship, from, at, flies, st) {
         const high = st.lob * flies, vel = at.clone().sub(from).divideScalar(flies);
         vel.y += (4 * high) / flies;
-        const shell = sim.ordnance.spawn({ kind: 'shell', pos: from, vel, fall: (8 * high) / flies ** 2, life: flies, damage: st.damage * damageScale(ship), blast: st.blast, owner: 'enemy', source: ship.id, damageKind: fireOf(ship), side: firesFor(ship), size: 1.5, soft: true });
+        const shell = sim.ordnance.spawn({ kind: 'shell', pos: from, vel, fall: (8 * high) / flies ** 2, life: flies, damage: st.damage * damageScale(ship), blast: st.blast, owner: 'enemy', source: ship.id, damageKind: fireOf(ship), side: firesFor(ship), size: 1.5, soft: true, bomb: st.falls });
         if (!shell) return;
-        emit({ type: 'mortarFire', pos: from.clone(), owner: 'enemy' });
+        if (!st.falls) emit({ type: 'mortarFire', pos: from.clone(), owner: 'enemy' });
         if (!battle) emit({ type: 'flakMark', id: ship.id, pos: at.clone(), radius: st.blast, life: flies });
       },
     };
@@ -2617,7 +2617,7 @@ export function createSim({
       gun: (side, x, z, yaw) => { const e = sim.spawnGround('flak', x, z, looks.int(0, 0xffffffff), { objective: false, side, yaw, paint: { ...DEFENCE_PAINTS[side] } }); return Object.assign(e, { ofLanding: !e.friendly }); },
       arms, lob: arms.lob, open: isClearSpawn, leave,
       fly(side, role, count, at, to) {
-        const ships = sim.spawnGroup(role, at, count, lookRotation(at, to, new Quaternion()), looks.int(0, 0xffffffff), { side });
+        const ships = sim.spawnGroup(role, at, count, lookRotation(at, to, new Quaternion()), looks.int(0, 0xffffffff), { side, radius: ROLE_RADIUS[role][1] * WIDER });
         for (const e of ships) {
           e.salvo = SALVOS[e.role] ?? null;
           e.ai.power = (side === ship.side ? OURS_FIRE * wingGrowth(sim.difficulty.damage) : sim.difficulty.damage) * (e.salvo?.hits ?? 1);

@@ -1,10 +1,14 @@
 // The air over two armies (src/sim/warair.js; the ground war design, §3b): who comes, what they go for, how high, what falls, and what breaking their lots brings.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Vector3 } from 'three';
+import { Color, Group, Vector3 } from 'three';
 import { circle, warSim } from './groundwarkit.js';
 import { DT, controls } from './simkit.js';
 import { FIRE } from '../src/sim/groundwar.js';
+import { createEffects } from '../src/render/effects.js';
+import { createOrdnanceView } from '../src/render/ordnance.js';
+import { createWarFlights, LINE } from '../src/render/warflights.js';
+import { createOrdnance } from '../src/sim/ordnance.js';
 import { AIR_MOST, RUN, THEIRS, YOURS } from '../src/sim/warair.js';
 
 const war = (over) => { const sim = warSim(over); sim.invincible = true; return sim; };
@@ -163,4 +167,29 @@ test('whoever is shot down over it falls, burning, and stays where it comes down
   fly(sim, 5);
   const e = air.theirs[0], events = (kill(sim, e), fly(sim, 0.2)), gone = events.find((ev) => ev.type === 'explode' && ev.id === e.id);
   assert.ok(gone.wreck.falls && gone.wreck.stays && gone.wreck.lies > 0 && gone.wreck.velocity.length() > 10);
+});
+
+test('a bomb let go of over it is a dark lump with no tracer and no flash; a shell fired at you is a light still', () => {
+  const drawn = (bomb) => {
+    const fx = createEffects(new Group()), scene = new Group(), view = createOrdnanceView(scene, fx, 4), pool = createOrdnance(4), colour = new Color();
+    const shell = pool.spawn({ kind: 'shell', pos: new Vector3(0, 60, 0), vel: new Vector3(0, -40, 30), life: 3, damage: 1, blast: 5, owner: 'enemy', bomb });
+    for (let i = 0; i < 20; i++) { view.sync(pool, i * DT); shell.pos.addScaledVector(shell.vel, DT); }
+    scene.children.find((c) => c.name === 'shell').getColorAt(0, colour);
+    return { bright: Math.max(colour.r, colour.g, colour.b), laid: fx.liveParticles };
+  };
+  const bomb = drawn(true), shell = drawn(false);
+  assert.ok(bomb.bright < 0.1 && bomb.laid === 0, JSON.stringify(bomb));
+  assert.ok(shell.bright > 1 && shell.laid > 0, JSON.stringify(shell));
+});
+
+test('every ship over it draws a line behind it, in its navy\'s light, and lets go of it when it is gone', () => {
+  const sim = war({ sector: 5, seed: 9 }), { air } = sim.groundFight, group = new Group(), flights = createWarFlights(sim, group);
+  const lit = () => group.children.map((m) => { const born = m.geometry.attributes.born.array; let n = 0; for (let l = 0; l < born.length; l += LINE.most * 4) if (born.subarray(l, l + LINE.most * 4).some((t) => t >= sim.time - 0.1)) n++; return n; });
+  fly(sim, 6, () => flights.update(sim.time));
+  assert.deepEqual(lit(), [air.ours.length, air.theirs.length]);
+  assert.notDeepEqual(...group.children.map((m) => m.material.uniforms.uHot.value.toArray()));
+  const was = air.theirs.length;
+  kill(sim, air.theirs[0]);
+  fly(sim, 0.5, () => flights.update(sim.time));
+  assert.equal(lit()[1], was - 1);
 });

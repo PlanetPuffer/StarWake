@@ -16,6 +16,8 @@ import { CROWD, nearestFoe } from './wing.js';
 export const THEIRS = 8, YOURS = 4, EVERY = Object.freeze([20, 30]);
 /** Yours: what flies from which sector on; one shot down is replaced so long after (s), so many in all, and one more for each lot of theirs you break. */
 export const OURS = Object.freeze({ flies: [['dart', 1], ['strafer', 1], ['dart', 1], ['gunboat', 5]], back: 25, all: 6 });
+/** They are drawn, hit and flown this much larger than the largest of their kind elsewhere, as the vehicles under them are (groundwar.js LARGER). */
+export const WIDER = 1.6;
 /** What yours does, of a wingman's fire. */
 export const OURS_FIRE = 0.5;
 /** How much hull they have, of theirs of the same kind: left to themselves they are worn down (see baseships.js BASE_SHIP_HULL). */
@@ -25,10 +27,10 @@ export const OURS_HULL = 0.4;
  * them doing `hits` times what one does elsewhere, a little less in all. A dart snaps three off, a strafer rakes, a gunboat's guns speak one after another; a frigate has its missiles and a sniper its beam.
  */
 export const SALVOS = Object.freeze({ dart: Object.freeze({ shots: 3, rest: 1, hits: 2 }), strafer: Object.freeze({ shots: 6, rest: 0.7, hits: 1.8 }), gunboat: Object.freeze({ shots: 3, rest: 1.8, hits: 2.3 }) });
-/** A raid of theirs drops so many shells, each as those that fall on your base. */
-export const LOAD = 8;
+/** A raid of theirs drops so many shells, each doing what those that fall on your base do, but dark, and let go of without a flash: they fall from a ship you can see. */
+export const LOAD = 8, BOMB = Object.freeze({ ...RAIDS.bomb, falls: true });
 /** A bombing run of yours: how many strafers, how many shells each and what one does, how low they come (over the ground), from how far behind you, and the most and least they fly to it. */
-export const RUN = Object.freeze({ ships: 2, shells: 5, low: 46, behind: 300, way: [520, 1000], drops: 120, apart: 7, aside: 13, bomb: { damage: 40, blast: 16, flies: 1.1, lob: 4 }, leaves: 9 });
+export const RUN = Object.freeze({ ships: 2, shells: 5, low: 46, behind: 300, way: [520, 1000], drops: 120, apart: 7, aside: 13, bomb: { damage: 40, blast: 16, flies: 1.1, lob: 4, falls: true }, leaves: 9 });
 /** Every second lot of theirs that you broke brings one: half of it at least shot down by you or your wing, and you had a hand in it. */
 export const WINS = 2;
 /** The most ships that are up in all, beside your wing. */
@@ -101,7 +103,7 @@ export function createWarAir({ sim, emit, lob, open, fly, leave }, { armies, pla
   const theirs = createFlierLots({
     sim, rng, mix, most: THEIRS, first: 0, every: EVERY, lob,
     fly: (role, count) => come(foe, role, count, COMES.ahead),
-    raid: { roles: RAIDS.roles, load: LOAD, bomb: RAIDS.bomb, aim, hidden: () => false },
+    raid: { roles: RAIDS.roles, load: LOAD, bomb: BOMB, aim, hidden: () => false },
     came(ships, raid) {
       const lot = { ships, downed: 0, yours: false };
       lots.push(lot);
@@ -113,14 +115,16 @@ export function createWarAir({ sim, emit, lob, open, fly, leave }, { armies, pla
   /** Whom each of theirs that is no raider goes for: you, or one in four one of your wing; one of your navy's that has just hit it; and while you hit nobody, half of them your navy's, or your armour with none of those up. */
   function marks() {
     const idle = sim.time - hitAt > IDLE;
+    armoured.length = 0;
+    if (idle) for (const v of mine.driven.list) armoured.push(v.ship);
     for (const e of theirs.fliers) {
       if (e.raid || !e.alive) continue;
       if (e.stungBy?.alive && sim.time - e.stungAt <= TURNS) e.raids = e.stungBy;
-      else if (idle && e.loose) e.raids = nearestFoe(e.raids, up, e, near) ?? nearestFoe(null, mine.driven.list.map((v) => v.ship), e, near);
+      else if (idle && e.loose) e.raids = nearestFoe(e.raids, up, e, near) ?? nearestFoe(null, armoured, e, near);
       else e.raids = markFor(e, sim, 'flier', { seen: p.alive && !p.unseen, may: anywhere, squad: true });
     }
   }
-  const anywhere = () => true, near = (w, e) => (e.alive && e.side === mine.side ? e.flight.position.distanceTo(w.flight.position) : Infinity);
+  const armoured = [], anywhere = () => true, near = (w, e) => (e.alive && e.side === mine.side ? e.flight.position.distanceTo(w.flight.position) : Infinity);
 
   // ---------- yours ----------
 

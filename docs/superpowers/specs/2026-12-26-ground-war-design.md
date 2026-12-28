@@ -988,6 +988,23 @@ The aim is 10 on High from 150 and 60 with 1.5 left for the air (PR 4): 0.1 to 0
 
 **The film:** `npm run film -- ground-war <out>`, 51 s.
 
+### PR 4, the air over it (ground-war-air)
+
+Behind the same key. In a file of its own (`src/sim/warair.js`) with small hooks in `groundwar.js`; how a lot comes and how a raid drops its shells is shared with Cairn (`src/sim/groundfliers.js`, taken out of `basefight.js`), and the six attacks on Cairn step as before to the last bit (`simtrace`).
+
+- **Theirs**: a lot every 20 to 30 s from behind their front, never nearer you than 380, at most 8 up. The first is for you, then every other one goes for your foremost vehicles (every third raid: a gun or bunker of your foremost post), 8 bombs each. A frigate, gunboat, sniper or Aegis stays 210 to 340 up, the rest under 230.
+- **Yours**: two darts and a strafer, from sector 5 a gunboat. One shot down is replaced after 25 s, six in all, and one more for each lot you break. *(Ruling: with no end to them the sky never went over to them.)* They have 0.4 of the hull of theirs of the same kind, and do half a wingman's damage.
+- **Sitting out does not pay**: left alone, yours are down to one or none after some two minutes (68 to 165 s, seven battles). With nobody hit by you for 20 s, half of those that came for you go for your navy's ships and your armour. A lot counts as broken only if half of it fell to you or your wing and you had a hand in it, so nobody wins a bombing run by waiting.
+- **Who goes for whom**: you, one in four a wingmate; for 6 s one of your navy's that hit it; for 4 s you, if you hit it, a raider too.
+- **Your bombing run**: every second lot broken sends two strafers low from behind you onto a gun or bunker of their foremost post, 5 bombs of 40 each, and one line in the comms. A raid of theirs has one too.
+- **Few shots, each its own** *(the owner: "the shots are all over the place and super frequent")*. The approved picture's density of dashes is not the aim here. A dart snaps off three and rests a second, a strafer rakes six and rests, a gunboat's guns speak three times and rest nearly two; each shot does more, a little less in all. Over the whole sky that is one to two and a half shots a second.
+- **What tells them**: they are 1.6 times the largest of their kind elsewhere, as the vehicles are drawn larger, and each draws a line of its navy's light and pale vapour behind it (`src/render/warflights.js`, two draws). Flak is black with an orange heart for theirs, grey with a blue one for yours. Bombs are dark lumps with no tracer and no flash.
+- **Whoever is shot down falls**: a burst about as large as the ship and no ring, then nose down along its way, rolling, alight, a long trail of smoke; earth thrown up where it strikes, and it lies burning some 40 s.
+- **Far off** four pairs of specks more turn about each other over the far war (`farwar.js`, in its one draw).
+- **Left for PR 5**: your wing still leaves the ground alone; dropships with their two darts come with the waves; and all that needs a run.
+- **Frame** (High, 2x, 1728 by 1000): 8.6 ms from 150 up and 8.7 from 60, with the air full and five going down burning (scenes `groundair`, `groundairlow` of `gpuframe`); 8.7 and 8.7 for the same views without. The step at its fullest is 1.1 to 1.6 times the busiest boss fight's; it is held to 2.
+- **A vehicle blowing up close by** still whites out for a moment: it is the game's own explosion at its usual size for so large a thing (a tank is 10.8 in radius, so its flash is a light 104 wide for 0.18 s; a dart's elsewhere is some 20), left as it is.
+
 ### PR 16, attacks on Cairn in waves and in three sizes (ground-waves)
 
 - **`src/sim/waves.js`** is section 3d's rule alone: a list of waves, each of lots, handed `first`, `lasts`, `breath` and `share`, and who calls it says how much of theirs still stands and whether there is room.

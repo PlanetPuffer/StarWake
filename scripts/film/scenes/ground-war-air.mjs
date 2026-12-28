@@ -1,6 +1,6 @@
 // The air over two armies (src/sim/warair.js): a lot of theirs out of the haze, the fight for the sky at mid height, one going down burning into the field,
 // theirs on your tanks, and two strafers of yours that bomb a post. One battle from end to end, so its scenes come in this order.
-// Staged: the moment each scene begins at; those you shoot at have a quarter of their hull; `falls` is shot down for you; the two lots that bring the
+// Staged: the moment each scene begins at; those you shoot at have a quarter of their hull, the raider and the bombers followed eight times theirs; `falls` is shot down for you; the two lots that bring the
 // bombers go at once. All they do is the game's own.
 //
 //   npm run film -- ground-war-air <out folder> [--stills]
@@ -31,27 +31,33 @@ const shoot = (e) => sim.projectiles.spawn({ pos: e.flight.position.clone().add(
 const ahead = (e) => e.flight.position.clone().sub(f.position).normalize().dot(nose());
 /** At whichever of theirs flies nearest your nose, one after another, never far from the front. */
 function dogfight() {
-  const p = f.position, near = (e) => e.flight.position.distanceTo(p) * (2.2 - ahead(e));
+  const p = f.position, home = over(front, 0, 100), near = (e) => (e.flight.position.distanceTo(p) + 1.6 * e.flight.position.distanceTo(home)) * (2.2 - ahead(e));
   if (!prey?.alive || prey.flight.position.distanceTo(p) > 420) prey = alive(air.theirs).sort((a, b) => near(a) - near(b))[0] ?? null;
   if (prey && !worn.has(prey)) { worn.add(prey); tough(prey, 0.25); }
-  if (prey && high(p) > 34 && prey.flight.position.distanceTo(p) > 40) { engage(prey); return; }
+  if (prey && high(p) > 34 && prey.flight.position.distanceTo(p) > 40 && p.distanceTo(home) < 420) { engage(prey); return; }
   sw.input.fire = false; f.throttle = 0.6;
-  steer(high(p) < 60 ? p.clone().addScaledVector(nose().setY(0).normalize(), 100).add(v(0, 45, 0)) : over(front, 0, 120), 0.1);
+  steer(high(p) < 60 ? p.clone().addScaledVector(nose().setY(0).normalize(), 100).add(v(0, 45, 0)) : home, 0.1);
 }
 /** Where one shot down at `p`, flying at `s`, is `t` seconds on (render/fallen.js). */
 const curve = (p, s, t) => p.clone().addScaledVector(s, t).add(v(0, -11 * t * t, 0));
 
 export const SCENES = {
   lot: {
-    words: 'Out of the haze: a lot of theirs', seconds: 9, seat: true, hud: false,
+    words: 'Out of the haze: a lot of theirs', seconds: 7, fov: 55, rigid: true,
     set: () => {
       war();
       const seen = new Set(air.theirs);
       on(70, () => air.theirs.some((e) => !seen.has(e)));
       one = air.theirs.find((e) => !seen.has(e)) ?? air.theirs[0];
-      f.position.copy(over(front - 260, -40, 130)); point(one.flight.position); settle(40);
+      on(1.5);
+      eye.copy(one.flight.position).add(v(0, 12, 0));
     },
-    fly: () => { f.throttle = 0.45; sw.input.fire = false; if (one.alive) steer(one.flight.position.clone().lerp(over(front, 0, 90), 0.25), 0.05); },
+    fly: () => { f.position.copy(over(front - 420, 0, 260)); },
+    eye: (u) => { // beside its lead and a little ahead, then let go by
+      const p = one.flight.position, w = one.flight.velocity.clone().setY(0).normalize();
+      return eye.clone().lerp(p.clone().addScaledVector(w, 34 - 70 * u).add(v(-w.z * 30, 11, w.x * 30)), 0.12);
+    },
+    at: () => one.flight.position.clone().addScaledVector(one.flight.velocity.clone().setY(0).normalize(), 6),
   },
   fight: {
     words: 'The fight for the sky', seconds: 13, seat: true,
@@ -65,8 +71,8 @@ export const SCENES = {
       on(60, () => air.theirs.some((e) => e.alive && fit(e)));
       one = air.theirs.find((e) => e.alive && fit(e)) ?? air.theirs[0];
       from = one.flight.position.clone(); went = one.flight.velocity.clone().setY(0); t0 = 0;
-      const side = v(-went.z, 0, went.x).normalize(), end = curve(from, went, 3);
-      spot = end.clone().addScaledVector(side, 95).addScaledVector(went, 0.5); spot.y = sim.terrain.surfaceAt(spot.x, spot.z) + 24;
+      const side = v(-went.z, 0, went.x).normalize(), end = curve(from, went, 3), masts = (p) => Math.min(...fight.places.map((q) => Math.hypot(q.mast.x - p.x, q.mast.z - p.z)));
+      spot = [95, -95].map((k) => end.clone().addScaledVector(side, k).addScaledVector(went, 0.5)).sort((a, b) => masts(b) - masts(a))[0]; spot.y = sim.terrain.surfaceAt(spot.x, spot.z) + 40;
       eye.copy(spot);
     },
     fly: (u) => {
@@ -82,19 +88,22 @@ export const SCENES = {
       war();
       const at = () => air.theirs.find((e) => e.alive && e.raid && e.raids?.alive && e.ai.quarry === e.raids && e.raids.flight.position.distanceTo(e.flight.position) < 420);
       on(120, () => Boolean(at()));
-      one = at() ?? air.theirs[0]; prey = one.raids ?? one;
-      eye.copy(prey.flight.position).add(v(0, 14, 0));
+      one = at() ?? air.theirs[0]; prey = one.raids ?? one; one.dmg.hull = one.dmg.hullMax *= 8;
+      eye.copy(one.flight.position).add(v(0, 20, 0));
     },
     fly: () => { f.position.copy(over(front - 420, 0, 260)); },
-    eye: () => { const p = prey.flight.position, w = p.clone().sub(one.flight.position).setY(0).normalize(); return eye.clone().lerp(p.clone().addScaledVector(w, 62).add(v(-w.z * 22, 17, w.x * 22)), 0.04); },
-    at: () => prey.flight.position.clone().lerp(one.flight.position, 0.42),
+    eye: () => { // behind the one that goes in, over its shoulder
+      const p = one.flight.position, w = one.flight.velocity.clone().setY(0).normalize();
+      return eye.clone().lerp(p.clone().addScaledVector(w, -42).add(v(-w.z * 12, 13, w.x * 12)), 0.1);
+    },
+    at: () => one.flight.position.clone().lerp(prey.flight.position, 0.3),
   },
   run: {
     words: 'Break two lots, and your bombers go in', seconds: 10, fov: 58, rigid: true,
     set: () => {
       war();
       f.position.copy(over(front - 420, 0, 200));
-      for (let i = 0; i < 12 && !air.bombers.length; i++) { for (const e of alive(air.theirs)) shoot(e); on(40, () => air.bombers.length > 0 || alive(air.theirs).length > 0); }
+      for (let i = 0; i < 12 && !air.bombers.length; i++) { for (const e of alive(air.theirs)) shoot(e); on(0.4); on(40, () => air.bombers.length > 0 || alive(air.theirs).length > 0); }
       one = air.bombers[0]; spot = one.spot; for (const b of air.bombers) b.ship.dmg.hull = b.ship.dmg.hullMax *= 8;
       eye.copy(one.ship.flight.position).addScaledVector(one.way, -60).add(v(0, 24, 0));
     },

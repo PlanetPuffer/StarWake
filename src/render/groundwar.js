@@ -7,6 +7,7 @@ import { MAST_LAMP, mast, ruin } from '../gen/shipkit/posts.js';
 import { radialFog } from './fog.js';
 import { plain } from './plainkit.js';
 import { createWarAround } from './wararound.js';
+import { createWarFlights } from './warflights.js';
 import { createWreckFire } from './wreckfire.js';
 
 const TALL = 1.5;            // a mast is this much larger than its numbers, to be seen from 150 up
@@ -20,7 +21,7 @@ const UP = new THREE.Vector3(0, 1, 0), _m = new THREE.Matrix4(), _q = new THREE.
 
 /** The posts of `sim`'s battle in `root`, lit from `sun`, and the war round them under `sky` (see wararound.js): `update(dt, time, quality, fell)`, `fell` the ships that struck the ground this frame, and `struck`, the shells that came down in it. */
 export function createWarView(sim, root, sun, sky) {
-  const around = createWarAround(sim, root, sky);
+  const around = createWarAround(sim, root, sky), flights = createWarFlights(sim, root);
   const { places } = sim.groundFight, ground = (x, z) => sim.terrain.surfaceAt(x, z), material = radialFog(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
   const masts = new THREE.InstancedMesh(plain(mast, PAINT), material, PLACES), lamps = new THREE.InstancedMesh(new THREE.OctahedronGeometry(LAMP, 1), radialFog(new THREE.MeshBasicMaterial({ toneMapped: false })), PLACES), ruins = new THREE.InstancedMesh(plain(ruin, BURNT), material, 2 * PLACES);
   for (const mesh of [masts, lamps, ruins]) { mesh.frustumCulled = false; root.add(mesh); } // (one draw each, and they stand from end to end of the strip)
@@ -67,6 +68,7 @@ export function createWarView(sim, root, sun, sky) {
     handle(ev) { if (ev.type === 'burst' && ev.kind === 'shell' && ev.by !== sim.player.id && !sim.wing.some((w) => w.id === ev.by)) around.shell(ev.pos.x, ev.pos.z, 0.9); },
     update(dt, time, quality, fell = []) {
       around.update(dt);
+      flights.update(time);
       for (const { pos } of fell) around.shell(pos.x, pos.z, 1.1); // a ship shot down strikes the ground
       for (let i = stood.length - 1; i >= 0; i--) if (!stood[i][0][stood[i][1]].alive) wreck(stood.splice(i, 1)[0]);
       places.forEach((p, i) => {
