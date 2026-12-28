@@ -138,3 +138,10 @@ test('its pieces drift apart and slow: a long battle later they still lie by whe
   assert.ok(far() > early && far() < 330, `${far()} away`);
   ship.dispose();
 });
+
+test("the Vigil that burns a base has its lens drawn, and it comes off as the part breaks", () => {
+  const plain = createCruiser('vigil'), ship = createCruiser('lensed'), many = (s) => s.object.children[0].geometry.attributes.position.count;
+  assert.ok(many(ship) > many(plain));
+  ship.hurt('lens');
+  assert.throws(() => plain.hurt('lens'), /no part lens/);
+});

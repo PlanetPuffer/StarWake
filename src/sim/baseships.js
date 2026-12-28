@@ -10,11 +10,12 @@ import { HOME_LINE, berthOf, glideIn, onWay, runsClear, wayIn, wayOut } from '..
 import { HALLS, LANDINGS, LEVEL, OUTPOSTS, POST_FLOOR, POST_PADS, onPost } from '../gen/baseplan.js';
 import { MEDICAL, berthsOf, levelLeft, onDuty, postLeft } from './base.js';
 import { REPAIR_TIME, RETREAT_AT } from './capitalraid.js';
+import { errandGun } from './cruiserwave.js';
 import { SHIPS } from './progress.js';
 import { CROWD, WING_GUN, fair, nearestFoe } from './wing.js';
 import { hypot2 } from './hypot.js';
 
-/** What a shot of theirs does, of a wingman's: the one number for all the base's ships, a flier takes it whole. */
+/** What a shot of theirs does, of a wingman's: the one number for all the base's ships, a flier takes it whole (in space each kind takes it so many times over: basespace.js). */
 export const BASE_SHIP_FIRE = 0.15;
 /**
  * What of that a dropship or a vehicle of the attack takes, whether you shoot at it too or not: they are there for what flies, and to a dropship they
@@ -65,6 +66,14 @@ const GEAR = Object.freeze([
 /** What the base's ship of number `look` (its own for good, see base.js), at `level`, is drawn from, standing or flying: `{ look, loadout }`. */
 export const drawnAs = (look, level) => ({ look: 7001 + 13 * look, loadout: GEAR[level - 1] });
 const gunOf = (level = 1) => ({ rate: WING_GUN.rate, damage: WING_GUN.damage * BASE_SHIP_FIRE * FIRE[level - 1] });
+/** The ships of `base` on duty, in the order of its line: `{ i (its place there, its key in the save), n (its place on duty), id, level, look }`. */
+export const onLine = (base) => onDuty(base).map((key, n) => {
+  const i = Number(key.slice(4)), { ship: id, level, look } = base.ships[i];
+  return { i, n, id, level, look };
+});
+/** What the world makes one of them from; and the `i`th the Beacon brings. */
+export const ownSpec = ({ id, level, look }) => ({ ship: id, ...drawnAs(look, level), callsign: '', temper: TEMPER, gun: gunOf(level), tough: BASE_SHIP_HULL * SHIPS[id].hull * TOUGH[level - 1], ofBase: true });
+export const beaconSpec = (i, rng) => ({ ship: FLOWN[i % FLOWN.length], look: rng.int(0, 0xffffffff), callsign: '', temper: TEMPER, gun: gunOf(), ofBase: true });
 const TEMPER = Object.freeze({ spot: 'above', roam: Infinity, repick: 0, linger: 0 });
 const POST_BEATS = 40, PAD_HIGH = 0.7; // the beat of the first of the outposts' ships, a pair's own for each outpost; and how high a pad stands over its outpost's ground
 /** The place in `stands` of the ship on pad `n` of the outpost on `side`, past any in the line of those bought; and that ship's own look. */
@@ -83,16 +92,19 @@ const LEANS = 0.0045, NODS = 0.08, SPRING = 60, DAMPS = 8; // how far it leans o
 const WELDS = 0.6;              // s between two sprays of sparks off one that is mended at its berth
 const CLEARS = 4;               // s after one is down on the strip for its run that it is off it
 /** What it makes for home by, as an ally does for a capital's bay (wing.js dockControls): a home that stands still. */
-const STRIP_HOST = Object.freeze({ id: -1, flight: Object.freeze({ velocity: Object.freeze(new Vector3()) }) });
+export const STRIP_HOST = Object.freeze({ id: -1, flight: Object.freeze({ velocity: Object.freeze(new Vector3()) }) });
 
-/** How far `e` counts as for base ship `w`: as it is, farther with another of the base's on it; Infinity where `w` may not go for it, or it is not within `most` as it is. */
+/** In space, how many times as far off as it is each of these counts for one that goes for it first (`firstFor`, 'cruiser' or 'dropship'): a part of their cruiser, the gun it fires on the base, a dropship on its way. */
+export const FIRST_FOR = Object.freeze({ cruiser: 0.3, gun: 0.15, dropship: 0.3 });
+const pull = (w, e) => (w.firstFor === 'cruiser' && e.mount?.host.errand ? (e === errandGun(e.mount.host) ? FIRST_FOR.gun : FIRST_FOR.cruiser) : w.firstFor === 'dropship' && e.landing ? FIRST_FOR.dropship : 1);
+/** How far `e` counts as for base ship `w`: as it is, farther with another of the base's on it; Infinity where `w` may not go for it, or it does not count as within `most`. */
 function far(w, e, sim, most = Infinity) {
-  const d = e.flight.position.distanceTo(w.flight.position);
-  if (d >= most || !fair(e) || e.arrival > 0 || (w.keeps && hypot2(e.flight.position.x - w.keeps.x, e.flight.position.z - w.keeps.z) > w.keeps.r)) return Infinity;
-  return sim.wing.some((o) => o !== w && o.ofBase && o.alive && o.mind.foe === e) ? d * CROWD : d;
+  const as = e.flight.position.distanceTo(w.flight.position) * pull(w, e); // (weighed before `most` is: that is what another weighed)
+  if (as >= most || !fair(e) || e.arrival > 0 || (w.keeps && hypot2(e.flight.position.x - w.keeps.x, e.flight.position.z - w.keeps.z) > w.keeps.r) || (w.guards && e.landing && e.flight.position.distanceTo(w.guards.at) > w.guards.r)) return Infinity;
+  return sim.wing.some((o) => o !== w && o.ofBase && o.alive && o.mind.foe === e) ? as * CROWD : as;
 }
 
-/** The mind of base ship `w`, every step: the nearest enemy that flies, a dropship on the ground too, anywhere in the fight (or, for one that `keeps` by a place, `{ x, z, r }`, within `r` of that); with none, round the town, or its outpost. */
+/** The mind of base ship `w`, every step: the nearest enemy that flies, a dropship on the ground too, anywhere in the fight (or, for one that `keeps` by a place, `{ x, z, r }`, within `r` of that; for one that `guards` a place in space, `{ at, r }`, a dropship only within `r` of it); with none, round the town, or its outpost. */
 export function baseThink(w, sim) {
   const m = w.mind;
   const foe = nearestFoe(m.foe, sim.enemies, w, far, sim);
@@ -107,8 +119,11 @@ export function baseThink(w, sim) {
   else {
     if (!w.beats || w.post.distanceTo(w.flight.position) < BEAT.there) {
       const n = w.beats = (w.beats ?? 0) + 1, some = (k) => { const v = Math.sin(w.beat * 12.99 + n * 78.23 + k * 37.7) * 43758.5453; return v - Math.floor(v); };
-      const { x, z, beat } = w.home ?? HOME, p = w.flight.position, a = Math.atan2(p.z - z, p.x - x) + (w.beat % 4 < 2 ? 1 : -1) * (0.7 + 1.5 * some(1)), out = beat.out[0] + (beat.out[1] - beat.out[0]) * some(2);
-      w.post.set(x + Math.cos(a) * out, beat.high[0] + (beat.high[1] - beat.high[0]) * some(3), z + Math.sin(a) * out);
+      if (w.home?.next) w.home.next(w, n, some, w.post);
+      else {
+        const { x, z, beat } = w.home ?? HOME, p = w.flight.position, a = Math.atan2(p.z - z, p.x - x) + (w.beat % 4 < 2 ? 1 : -1) * (0.7 + 1.5 * some(1)), out = beat.out[0] + (beat.out[1] - beat.out[0]) * some(2);
+        w.post.set(x + Math.cos(a) * out, beat.high[0] + (beat.high[1] - beat.high[0]) * some(3), z + Math.sin(a) * out);
+      }
     }
     w.rally = w.post;
   }
@@ -124,9 +139,9 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
   // One of the base's own: `at` 'stands', 'sent' (on its way to the air), 'up', 'home' (making for the strip), 'in' (down on it, to its berth),
   // 'mends', 'bay' (shot down, a new hull coming) or 'gone'; `left` seconds of a mend or a wait; `again`: the Medical bay has sent it up once.
   // `i`: its place in the line, its key in the save; `n`: its place on duty, whose berth it has.
-  const own = onDuty(base).map((key, n) => {
-    const i = Number(key.slice(4)), { ship: id, level, look } = base.ships[i];
-    return { i, n, id, level, look, at: 'stands', left: 0, again: false, w: null, way: null, t: 0, set: 0, berth: berthOf(n), out: wayOut(n) };
+  const own = onLine(base).map((o) => {
+    const { n } = o;
+    return { ...o, at: 'stands', left: 0, again: false, w: null, way: null, t: 0, set: 0, berth: berthOf(n), out: wayOut(n) };
   });
   const turn = [...own];        // those that stand whole, whoever goes next first
   const stands = base.ships.map(() => false); // what is seen at its berth, by its place in the line: all that have one, at first
@@ -145,10 +160,10 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
   }
   /** `o` sets out: from its berth to the strip, down it and off. */
   function send(o) {
-    const { berth: { at, yaw } } = o, { look, loadout } = drawnAs(o.look, o.level);
+    const { berth: { at, yaw } } = o;
     _at.set(...at);
     _to.set(Math.sin(yaw), 0, Math.cos(yaw)).add(_at);
-    o.w = enrol(ship({ ship: o.id, look, loadout, callsign: '', temper: TEMPER, gun: gunOf(o.level), tough: BASE_SHIP_HULL * SHIPS[o.id].hull * TOUGH[o.level - 1], ofBase: true }, _at, _to, true), o.n);
+    o.w = enrol(ship(ownSpec(o), _at, _to, true), o.n);
     o.w.pressShy = PRESS_SHY;
     Object.assign(o, { at: 'sent', t: 0, set: now, way: o.out, yaw, flat: 0, ...LEVELLED });
     last = o;
@@ -286,7 +301,7 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
       _in.set(0, COME.high, 0);
       for (let i = 0; i < n; i++) {
         const at = new Vector3(Math.cos(a) * COME.out, COME.high, Math.sin(a) * COME.out).addScaledVector(way, (i - (n - 1) / 2) * COME.apart);
-        enrol(ship({ ship: FLOWN[i % FLOWN.length], look: rng.int(0, 0xffffffff), callsign: '', temper: TEMPER, gun: gunOf(), ofBase: true }, at, _in), 16 + i);
+        enrol(ship(beaconSpec(i, rng), at, _in), 16 + i);
       }
       emit({ type: 'baseShips', count: n });
     },

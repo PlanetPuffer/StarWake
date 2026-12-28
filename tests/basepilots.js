@@ -12,6 +12,8 @@ import { mergeLoadout } from '../src/sim/loadout.js';
 import { GLIDE_TIME } from '../src/sim/dropships.js';
 import { shipStats, startingProgress, trackIds } from '../src/sim/progress.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
+import { OVER as PLANET } from '../src/sim/basespace.js';
+import { errandGun } from '../src/sim/cruiserwave.js';
 import { PILOTS, baseSim } from './basefightkit.js';
 import { DUEL_HANDS } from './duelkit.js';
 import { sample } from './sample.js';
@@ -118,6 +120,71 @@ export function defender({ wander, lag, cone, reach }, seed, stays = false, { gu
   };
 }
 
+/** In space: what they go for first, as WANT; the cruiser's gun once its lane is lit, whose six seconds they are told of; and how they pass its hull. */
+const WANT_UP = Object.freeze({ charging: 0.25, dropship: 0.5, gun: 0.8, cruiser: 1.1, near: 1.2, flier: 4 }), SHIP = { from: 480, off: 230, most: 2.5 };
+const HIGH_UP = 700; // units over the way down: where one who is out of it all is kept
+const AIR_OVER = 90; // units over the planet's surface they turn up at
+const DOWN = 260;    // …and with a foe lower than this over it they dive at it from above and climb out again, as at what is on the ground
+const CIRCLE = Object.freeze({ within: 260, off: 4, most: 4, out: 5, far: 480 }); // a near foe whose lead keeps so many degrees off their nose for `most` s they leave be, boosting straight on for `out` s or till it is `far` off, and come at anew
+/** The controls of a shooting hand in the fight over your base: it goes for the dropships, the cruiser's gun as it charges, the cruiser and whoever flies near, breaks off and comes round, and jinks as `defender` does. */
+export function skyDefender({ wander, lag, cone, reach }, seed) {
+  const rng = createRng(seed).fork('base hands'), phase = [0, 1, 2, 3].map(() => rng.range(0, 2 * Math.PI)), middle = new Vector3(...PLANET.middle);
+  const want = new Vector3(), aim = new Vector3(), rel = new Vector3(), side = new Vector3(), over = new Vector3(), nose = new Vector3(), out = new Vector3(), clean = new Vector3(), square = new Vector3();
+  let foe = null, away = 0, circled = 0, round = false, started = false, jink = 0;
+  return (sim) => {
+    const p = sim.player, f = p.flight, t = sim.time, fight = sim.baseFight, c = fight.cruiser, gun = c?.alive ? errandGun(c) : null, dist = (e) => e.flight.position.distanceTo(f.position);
+    const worth = (e) => dist(e) * (e === gun ? (c.volley ? WANT_UP.charging : WANT_UP.gun) : e.ofLanding ? WANT_UP.dropship : e.mount ? WANT_UP.cruiser : dist(e) < NEAR ? WANT_UP.near : WANT_UP.flier);
+    if (foe && (!foe.alive || !targetable(foe))) [foe, away] = [null, 0];
+    if (!away || !foe) for (const e of sim.enemies) if (e.alive && !e.friendly && targetable(e) && (!foe || worth(e) < KEEP * worth(foe))) foe = e;
+    let d = Infinity;
+    if (foe) {
+      const low = foe.flight.position.distanceTo(middle) < PLANET.radius + DOWN, pass = foe.mount ? SHIP : low ? GROUND : AIR;
+      d = dist(foe);
+      if (d < pass.off * (reach < 450 ? SHORT : 1) && rel.copy(foe.flight.position).sub(f.position).normalize().dot(f.velocity) - rel.dot(foe.flight.velocity) > CLOSING) {
+        if (!away) out.copy(f.velocity).normalize().addScaledVector(square.set(rng.range(-1, 1), rng.range(-1, 1), rng.range(-1, 1)), foe.mount ? 1.3 : 0.7).normalize();
+        away ||= pass.most;
+        if (low) out.copy(f.position).sub(middle).normalize().addScaledVector(square.copy(f.velocity).normalize(), 0.6).normalize();
+      }
+      if (circled > CIRCLE.most) {
+        out.copy(f.velocity).normalize();
+        [away, circled, round] = [CIRCLE.out, 0, true];
+      }
+      away = d > (round ? CIRCLE.far : Math.max(pass.from, CIRCLE.within)) ? 0 : Math.max(0, away - DT);
+      if (!away) round = false;
+      if (p.hasLead && p.target === foe) want.copy(p.lead);
+      else if (!leadTarget(f.position, foe.flight.position, rel.copy(foe.flight.velocity).sub(f.velocity), TUNING_DEFAULTS.boltSpeed, want)) want.copy(foe.flight.position);
+      want.sub(f.position).normalize();
+      circled = !away && d < CIRCLE.within && forwardOf(f.quaternion, nose).angleTo(want) > CIRCLE.off * DEG ? circled + DT : 0;
+    } else want.copy(fight.way).multiplyScalar(300).sub(f.position).normalize();
+    if (away) want.copy(out);
+    if (jink <= -HOLDS && p.dmg.shield <= 0 && t - sim.hurtYou.at < STRUCK) {
+      const by = sim.enemies.find((e) => e.id === sim.hurtYou.by);
+      if (by) {
+        rel.copy(by.flight.position).sub(f.position).normalize();
+        square.copy(f.velocity).addScaledVector(rel, -f.velocity.dot(rel)).normalize();
+        jink = JINK;
+      }
+    }
+    jink -= DT;
+    if (jink > 0) want.copy(square);
+    clean.copy(want);
+    side.crossVectors(want, Math.abs(want.y) < 0.95 ? UP : nose.set(1, 0, 0)).normalize();
+    over.crossVectors(side, want);
+    const wave = (a, b, k) => (Math.sin(a * t + phase[k]) + Math.sin(b * t + phase[k + 1])) / 2;
+    if (!away && jink <= 0) want.addScaledVector(side, Math.tan(wander * DEG * wave(1.7, 0.6, 0))).addScaledVector(over, Math.tan(wander * DEG * wave(1.3, 0.8, 2))).normalize();
+    rel.copy(f.position).addScaledVector(f.velocity, 1.5).sub(middle);
+    if (rel.length() < PLANET.radius + AIR_OVER) want.addScaledVector(rel.normalize(), 1.2).normalize();
+    if (!started) forwardOf(f.quaternion, aim);
+    started = true;
+    aim.lerp(want, 1 - Math.exp(-DT / lag)).normalize();
+    const off = forwardOf(f.quaternion, nose).angleTo(clean), s = p.secondaries[p.selected], on = foe && !away && jink <= 0 && d < reach;
+    return controls(sim, {
+      aimDir: aim.clone(), aimUp: UP, throttle: 1, brake: Boolean(on && d < EASE.within && off < cone * DEG && f.velocity.length() > EASE.to), boost: jink > 0 || (away > 0 && round) || (foe !== null && d > Math.min(700, reach)),
+      fire: Boolean(on && off < cone * DEG), secondary: Boolean(on && s?.phase !== 'locked'),
+    });
+  };
+}
+
 /** The outposts of `base` the attack of `seed` goes for, as its card has them; null at a base with none. */
 function drawnFor(base, seed, always) {
   if (!Object.keys(base.posts ?? {}).length) return null;
@@ -139,20 +206,21 @@ function killerOf(sim, ship, kills) {
  * shot down with it, destroyed by `yours` and `base` (`early`: in the first EARLY seconds), the same of the fliers that came (`fliers`: `{ came, yours, base }`), and `taken`, hull and shield lost a minute.
  * `drops`, each dropship that came: `opened` (its load set down), or `at`, how far down it was when shot down with it aboard (0 to 1), `side`,
  * and `by` whom: 'you', 'wing', 'guns' (the base's), 'ships' (the base's) or 'deck' (its deck shot off). `wing`: a beacon's wing flies with you all through; `stays`: he never goes out to where they land. With outposts at `base` the attack goes for
- * one of them as often as one does, or with `raided` always; `guards`, `takes`: as for `defender`. `post`: `{ raid, hit, shields }`, whether one was gone for and broke, and the full shields taken.
+ * one of them as often as one does, or with `raided` always; `kind`: fought on the 'ground' or in 'space' (basespace.js; `cruiser`: its shots, those spoiled, whether it is left); `guards`, `takes`: as for `defender`. `post`: `{ raid, hit, shields }`, whether one was gone for and broke, and the full shields taken.
  */
-export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hull = 'wayfarer', gun = 'pulse', level = HANDS[hands]?.level ?? 3, seconds = 720, wing = false, size = 'assault', stays = false, raided = false, guards = false, takes = false, watch = null }) {
+export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hull = 'wayfarer', gun = 'pulse', level = HANDS[hands]?.level ?? 3, seconds = 720, wing = false, size = 'assault', kind = 'ground', stays = false, raided = false, guards = false, takes = false, watch = null }) {
   const [side, by] = PILOTS[seed % PILOTS.length], item = (id) => ({ id, level }), start = startingProgress(seed), h = HANDS[hands];
   const ship = shipStats({ ...start, side, fleet: { ...start.fleet, [hull]: { secondarySlots: 1, moduleSlots: 1, tracks: Object.fromEntries(trackIds(hull).map((t) => [t, level])) } } }, hull);
   const loadout = mergeLoadout({ primary: item(gun), secondaries: [item('seeker')], shield: item('standard'), modules: [] });
-  const sim = baseSim({ seed, sector, side, by, base, size, posts: drawnFor(base, seed, raided), ship, loadout, invincible: hands === 'away' }), { baseFight: fight, player: p } = sim, fly = h ? defender({ ...h, reach: Math.min(h.reach, ITEMS[gun].base.longRange ?? ITEMS[gun].base.range ?? Infinity) }, seed, stays, { guards, takes }) : (s) => controls(s);
+  const sim = baseSim({ seed, sector, side, by, base, size, kind, posts: drawnFor(base, seed, raided), ship, loadout, invincible: hands === 'away' }), { baseFight: fight, player: p } = sim, hand = h && { ...h, reach: Math.min(h.reach, ITEMS[gun].base.longRange ?? ITEMS[gun].base.range ?? Infinity) }, fly = h ? (kind === 'space' ? skyDefender(hand, seed) : defender(hand, seed, stays, { guards, takes })) : (s) => controls(s);
   const out = { seed, won: false, died: false, killer: null, seconds: 0, yours: 0, base: 0, early: 0, fliers: { came: 0, yours: 0, base: 0 }, taken: 0, drops: [], post: { raid: false, hit: false, shields: 0 } }, alive = new Set(), down = new Map();
   if (wing) {
     sim.callWing();
     sim.beacon.left = seconds;
   }
+  const aside = kind === 'space' ? new Vector3(...PLANET.middle).normalize().multiplyScalar(-HIGH_UP) : new Vector3(0, LEVEL + 640, 0);
   for (; out.seconds < seconds && p.alive && !fight.over; out.seconds += DT) {
-    if (hands === 'away') p.flight.position.set(0, LEVEL + 640, 0);
+    if (hands === 'away') p.flight.position.copy(aside);
     const had = p.dmg.hull + p.dmg.shield;
     sim.step(DT, fly(sim));
     out.taken += Math.max(0, had - p.dmg.hull - p.dmg.shield);
@@ -164,18 +232,26 @@ export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hu
     }
     for (const e of alive) {
       if (e.alive) continue;
+      if (fight.landings.some((k) => k.ship === e && k.phase === 'past')) { alive.delete(e); continue; } // (through to the planet: nobody's)
       const who = kills.some((k) => k.pos.distanceTo(e.flight.position) < 1e-6) ? 'yours' : 'base', share = fight.worth(e);
       if (share) {
         out[who] += share;
         if (who === 'base' && out.seconds < EARLY) out.early += share;
       }
-      else out.fliers[who]++;
+      else if (!e.mount) out.fliers[who]++; // (nor a part of their cruiser)
       alive.delete(e);
     }
     for (const k of fight.landings) {
       if (!down.has(k)) { down.set(k, { side: by, opened: false, at: 0, by: null }); out.drops.push(down.get(k)); }
       const d = down.get(k);
       if (d.opened || d.by) continue;
+      if (kind === 'space') { // down through the way: `opened`, as one that has set its load down
+        d.at = Math.min(1, k.gone / k.long);
+        if (k.phase === 'past') d.opened = true;
+        else if (k.phase === 'free') d.by = 'deck';
+        else if (!k.ship.alive) d.by = killerOf(sim, k.ship, kills);
+        continue;
+      }
       if (k.ship.alive && k.phase === 'lift') d.by = 'deck';
       else if (k.ship.alive) [d.opened, d.at] = [k.phase === 'shut' || (k.out && k.phase === 'unload'), k.phase === 'glide' ? 0.8 * (k.t / GLIDE_TIME) : 0.8 + 0.2 * Math.min(1, k.t / 5)];
       else d.by = killerOf(sim, k.ship, kills);
@@ -185,7 +261,7 @@ export function flyBaseFight({ base, hands = 'average', sector = 8, seed = 1, hu
   }
   const died = !p.alive, end = fight.settle();
   if (died) out.killer = sim.enemies.find((e) => e.id === sim.hurtYou.by)?.role ?? 'crash';
-  return { ...out, won: fight.over === 'won', died, fell: end.fell, tower: fight.towerShare(), broken: [...fight.broken], skipped: breaks(forceAt(sector, size), guardOf(base)), taken: (60 * out.taken) / out.seconds };
+  return { ...out, won: fight.over === 'won', died, fell: end.fell, tower: fight.towerShare(), cruiser: kind === 'space' && fight.cruiser ? { shots: fight.cruiser.shots, spoilt: fight.cruiser.spoilt, left: fight.cruiser.alive } : null, broken: [...fight.broken], skipped: breaks(forceAt(sector, size), guardOf(base)), taken: (60 * out.taken) / out.seconds };
 }
 
 // ---------- many of them, held to a limit ----------

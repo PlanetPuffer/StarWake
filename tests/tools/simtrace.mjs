@@ -30,12 +30,12 @@ if (!other) throw new Error('usage: node tests/tools/simtrace.mjs <other checkou
 /** The sim, kits and pilot of the checkout at `root`. */
 async function load(root) {
   const m = (p) => import(pathToFileURL(join(root, p)).href);
-  const [battlekit, pilots, bench, simkit, bosskit, hands, rivals, bay, run, world, territory, loadout, progress, landings, ground, basekit, basepilots, { SPOTS, LEVEL }] = await Promise.all([
+  const [battlekit, pilots, bench, simkit, bosskit, hands, rivals, bay, run, world, territory, loadout, progress, landings, ground, basekit, basepilots, { SPOTS, LEVEL }, forts] = await Promise.all([
     'tests/battlekit.js', 'tests/battlepilots.js', 'tests/benchkit.js', 'tests/simkit.js', 'tests/bosskit.js', 'tests/handskit.js', 'tests/rivalkit.js', 'tests/baykit.js', 'src/sim/run.js',
-    'src/sim/world.js', 'src/sim/territory.js', 'src/sim/loadout.js', 'src/sim/progress.js', 'tests/landingkit.js', 'tests/groundkit.js', 'tests/basefightkit.js', 'tests/basepilots.js', 'src/gen/baseplan.js'].map(m));
+    'src/sim/world.js', 'src/sim/territory.js', 'src/sim/loadout.js', 'src/sim/progress.js', 'tests/landingkit.js', 'tests/groundkit.js', 'tests/basefightkit.js', 'tests/basepilots.js', 'src/gen/baseplan.js', 'tests/fortkit.js'].map(m));
   const { newWar, castFor } = await m('src/sim/campaign.js');
   const rivalKit = (seed) => castFor(newWar(seed).campaign, 'compact')[0].kit; // a rival's kit, as a war deals one
-  return { battlekit, pilots, bench, simkit, bosskit, hands, rivals, bay, rivalKit, run, world, territory, loadout, progress, landings, ground, attack: { ...basekit, ...basepilots, ...simkit, ...loadout, ...progress, SPOTS, LEVEL } };
+  return { battlekit, pilots, forts, bench, simkit, bosskit, hands, rivals, bay, rivalKit, run, world, territory, loadout, progress, landings, ground, attack: { ...basekit, ...basepilots, ...simkit, ...loadout, ...progress, SPOTS, LEVEL } };
 }
 
 /**
@@ -119,6 +119,12 @@ for (const [id, side] of [['interceptor', 'compact'], ['gunship', 'hegemony'], [
     return sim;
   });
 }
+// A sky fortress and nothing else, met by the pilot, who goes for the nearest of its parts and of what it launches.
+for (const sector of [5, 8, 12]) add(`sky fortress ${sector}`, (k, seed) => {
+  const [biome, sky] = k.forts.SKIES[seed % k.forts.SKIES.length], sim = k.forts.openSky({ biome, seed: sky, sector });
+  sim.fort.takes(sim.fort.fans[0], 'player'); // woken
+  return sim;
+});
 add('reaver and its escorts', (k, seed) => {
   const sim = sector(k, seed, { number: 14, slot: 'open' });
   sim.spawnGroup('reaver', sim.player.flight.position.clone().set(0, 0, -600).add(sim.player.flight.position), Infinity, undefined, undefined, { side: 'rogue' });
