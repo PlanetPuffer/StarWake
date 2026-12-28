@@ -9,7 +9,7 @@ import { frameRateOf } from './loop.js';
 
 /**
  * A checked save (see savefmt.js) with its values repaired: `{ keys }` holding progress, loadouts, tuning, bindings,
- * quality, frameRate, volume and lastRun, each as the game would have saved it. Unknown keys are dropped. `shipSeed` is used only
+ * quality, frameRate, volume, lastRun, strange and communed, each as the game would have saved it. Unknown keys are dropped. `shipSeed` is used only
  * when the file carries no valid ship seed (see mergeProgress).
  */
 export function sanitizeSave(save, shipSeed) {
@@ -25,6 +25,8 @@ export function sanitizeSave(save, shipSeed) {
       frameRate: frameRateOf(src.frameRate),
       volume: mergeVolume(src.volume, src.muted), // 'muted': a save from before the sliders
       lastRun: mergeSummary(src.lastRun),
+      strange: src.strange === 'less' ? 'less' : 'full', // "Strange sights"
+      communed: src.communed === true, // been through Communion once: the next opens sooner
     },
   };
 }
