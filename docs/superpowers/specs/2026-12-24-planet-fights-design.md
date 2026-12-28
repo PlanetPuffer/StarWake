@@ -1044,7 +1044,7 @@ A debug planet: L goes round to it after the alien world. No run has one, and a 
 
 The limit is 12.
 
-**Loading**, `node tests/tools/planetload.mjs <build> <build> --forest --each`, best of 4 on five planets: LOADLINE It was half as long again at first. What brought it down: the
+**Loading**, `node tests/tools/planetload.mjs <build> <build> --forest --each`, best of 4 on five planets with other builds running: 450 ms on the mean against a rocky world's 458. It was half as long again at first. What brought it down: the
 valley floors ask for no hills; one map of the drawn ground (`drawnGround`) serves the chunks, the trees and the herds; half as many rock stacks are tried for.
 
 **Rulings:** the wood stays as thick as it is for its few tenths of a millisecond; a target's open way is looked along twice as finely here, for a ledge's crest is narrow; the ledges make a height differ from the drawn ground by up to some 20 at an edge (a rocky world's by up to 100), so a tree
