@@ -754,7 +754,7 @@ export function* buildActors(sim, root, shade = null) {
       case 'starwakeNext': want(specOf(ev.plan), false); break; // the Starwake's next guns, made before they are due
       case 'starwakeBare': case 'starwakeArm': { const entry = ships.get(ev.id); if (entry) armsChange(entry, ev, sim.time); break; } // its old guns go in; the new come out
       case 'starwakeCloak': case 'starwakeSpent': case 'starwakeStops': case 'starwakeLight': case 'starwakeRam': effects.sparks(ev.pos, true, 'strong'); break;
-      case 'starwakeSears': effects.sparks(ev.pos, false); break;
+      case 'starwakeSears': case 'starwakeLoose': effects.sparks(ev.pos, false); break;
       case 'wingOut': case 'freighterSafe': case 'fleetOut': case 'pilotOut': case 'convoySafe': case 'courierJump': effects.warpFlash(ev.pos); break; // an ally leaves (a convoy freighter through its warp point), a beaten fleet's ship, or an intercept's courier jumps
       case 'arrived': // a ship in from hyperspace
         effects.arrivalFlash(ev.pos, ev.radius);
@@ -912,6 +912,7 @@ export function* buildActors(sim, root, shade = null) {
       case 'burst':
         if (ev.kind === 'acid') ordnance.acidBurst(ev.pos, ev.radius);
         else if (ev.kind === 'smoke') effects.smokeBurst(ev.pos);
+        else if (ev.kind === 'star') ordnance.markedBurst(ev.pos, ev.radius); // small, however near your eye: its fire is starwakeroad.js's
         else if (ev.wall || (ev.kind === 'flak' && ev.by === (sim.walker ?? sim.diver ?? sim.fort)?.core.id)) { // (its gun may have been destroyed since it fired)
           ordnance.markedBurst(ev.pos, ev.radius, true);
           effects.smoke(ev.pos, WALL_SMOKE);

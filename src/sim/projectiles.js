@@ -28,6 +28,7 @@ export function createProjectiles(max = 400) {
     // chased), `turn` radians a second at most, while it lies within `seek` radians of its heading. null: none.
     target: null, targetId: -1, turn: 0, seek: 0,
     clings: 0,    // a Devilfish's: how long its light clings to whoever it burns (see damage.js); 0: none
+    bundle: null, // one of many that fly at once: `left` of them may still strike you (a breath's: starwakebreath.js); null: alone
     twin: -1,     // which of the two guns fired it (see twoguns.js); -1: neither
     leaps: 0, leap: 0, falloff: 0, // an arc's leaps from the first ship it hurts (see arc.js); 0: none
     bounces: 0, bounce: null, // the bounces a Ricochet slug has left, and its gun's rule for one (see ricochet.js); 0: none
@@ -74,7 +75,7 @@ export function createProjectiles(max = 400) {
     max,
     activeCount: 0,
     strikes,
-    spawn({ pos, vel, damage, owner, life, radius, clings = 0, kind = 'bolt', pierce = 1, damageKind = null, source = -1, side = null, target = null, turn = 0, seek = 0, leaps = 0, leap = 0, falloff = 0, bounces = 0, bounce = null, burst = 0, clearOf = null, taper = null, muzzle = 0, twin = -1, fall = 0 }) {
+    spawn({ pos, vel, damage, owner, life, radius, clings = 0, kind = 'bolt', pierce = 1, damageKind = null, source = -1, side = null, target = null, turn = 0, seek = 0, leaps = 0, leap = 0, falloff = 0, bounces = 0, bounce = null, burst = 0, clearOf = null, taper = null, muzzle = 0, twin = -1, fall = 0, bundle = null }) {
       const s = free.pop();
       if (!s) return false;
       s.serial++;
@@ -90,6 +91,7 @@ export function createProjectiles(max = 400) {
       s.damage = taper ? damage * taperAt(taper, 0) : damage;
       s.owner = owner;
       s.twin = twin;
+      s.bundle = bundle;
       s.clings = clings;
       s.life = life;
       s.radius = radius;

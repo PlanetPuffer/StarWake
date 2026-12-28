@@ -199,6 +199,8 @@ import { createVoyage } from './voyage.js';
 import { ROOM as STANDOFF_ROOM, clearOfShips, createStandoff, layStandoff, offLine, planStrikes, standoffMission } from './standoff.js';
 import { provoke } from './storystrikes.js';
 import { ARC, STRIKE } from './starwakeanswers.js';
+import { BREATH } from './starwakebreath.js';
+import { BURSTS as STAR_BURSTS, CHARGES } from './starwakestars.js';
 import { AHEAD as STAR_AHEAD, FLIES as STAR_FLIES, HIT as STAR_HIT, HULL as STAR_HULL, PILOT as STAR_PILOT, SIZE as STAR_SIZE, STARWAKE, createStarwakeFight, starwakeMission } from './starwakefight.js';
 import { LEVEL as WATCH_LEVEL, ROAD, STANDS, THORNS, TOUGH as WATCH_TOUGH, createLastWatch, watchMission } from './lastwatch.js';
 import { LAYS, SLUG, NAMES as GUARD, PILOT as OLD_GUARD, SHIP as GUARD_SHIP, createPost, kitAt, postTakes, postTurns, shipOf as guardShip } from './oldguard.js';
@@ -502,7 +504,7 @@ const MINE_DROP_SPEED = 0.5;   // a dropped mine keeps this share of the ship's 
  * A player bolt passing this close to an enemy missile destroys it, to an enemy mine sets it off, to an ovarch's egg
  * bursts it, to an acid glob bursts it where it is (see splashAcid).
  */
-const SHOOT_REACH = Object.freeze({ missile: 1.5, mine: 2, egg: 2.5, glob: 5, smoke: 4 });
+const SHOOT_REACH = Object.freeze({ missile: 1.5, mine: 2, egg: 2.5, glob: 5, smoke: 4, star: 1 });
 const SNIPE_BEAM = 1.5;        // a lance's beam (a sniper's, an Aegis's) hits a ship within its radius plus this of the line
 const RAIL_SHOVE = 40;         // a rail shot shoves the player it hurts this fast along its line
 const TOWER_REACH = 900;       // a beam tower's line runs this far (or to the first rock, prop, structure or ground)…
@@ -687,7 +689,7 @@ const GATE_TURNS = [
   ['yaw', 0], ['yaw', 30], ['yaw', -30], ['yaw', 60], ['yaw', -60], ['pitch', 30], ['pitch', -30],
   ['yaw', 90], ['yaw', -90], ['pitch', 60], ['pitch', -60], ['yaw', 135], ['yaw', -135], ['yaw', 180],
 ];
-const BURSTS = new Set(['flak', 'shell', 'pod', 'glob', 'mine']); // the ordnance that bursts where it stops (see goesOff and meetMine)
+const BURSTS = new Set(['flak', 'shell', 'pod', 'glob', 'mine', 'star']); // the ordnance that bursts where it stops (see goesOff and meetMine)
 // What hitsTerrain met when it was a big body or the ground: no obstacle of the grid, so no rock or structure to hurt.
 const BODY_OR_GROUND = Object.freeze({});
 
@@ -730,6 +732,7 @@ const _dockTurn = new Quaternion(); // the deck's turn, in a capital's frame
 const _flungFrom = new Vector3(); // the deck a launch flings you from (see flingOut)
 const _hitShips = [], _hitTs = []; // the ships one bolt's step crosses and where (0–1 along it), nearest first
 const _at = new Vector3(), _bounce = new Vector3(), _face = new Vector3(); // where a reflected shot turns, its way back, and the face of the mirror it met
+const STILL = Object.freeze(new Vector3());
 const _hostile = []; // the enemy missiles, mines, eggs, globs and smoke bombs live this step, which the player's bolts can shoot
 const _flung = [];   // …and the flung debris
 const _flingAim = new Vector3();
@@ -10764,6 +10767,10 @@ export function createSim({
         _v.copy(b.prev).lerp(b.pos, _hitTs[i]);
         _w.copy(b.prev).sub(ship.flight.position).normalize();
         if (hasMet(b, ship)) continue; // a nearer part of this body took the hit
+        if (ship === player && b.bundle && b.bundle.left-- <= 0) { // so many of a breath have struck you: the others are spent
+          _hitShips.fill(null, 0, n);
+          return void sim.projectiles.kill(b);
+        }
         const mirror = b.owner === 'enemy' ? null : ROLE_STATS[ship.role]?.reflect;
         if (mirror && b.vel.dot(_face.set(0, 1, 0).applyQuaternion(ship.flight.quaternion)) < 0) { // met on its face: turned back the way it came (see reflect.js), the mirror taking its share
           _at.copy(_v);
@@ -11358,6 +11365,12 @@ export function createSim({
       lightFires: (shade, shot) => fireEnemy(shade, shot),
       takes: () => holdBar(player) === null,
       strike: (k) => lobShell(foe, strike[k], ITEMS.mortarstrike.damageKind),
+      dart: (pos, vel, life, bundle) => sim.projectiles.spawn({ pos, vel, life, bundle, damage: BREATH.harm, owner: 'enemy', radius: BOLT_RADIUS, kind: 'dart', source: foe.id, side: firesFor(foe) }),
+      bursts(at) {
+        emit({ type: 'burst', kind: 'star', pos: at.clone(), radius: STAR_BURSTS.wide, by: foe.id });
+        blast(at, STAR_BURSTS.wide, STAR_BURSTS.harm, 'enemy', null, foe.id, foe.side);
+      },
+      star: (at) => sim.ordnance.spawn({ kind: 'star', pos: at, vel: STILL, life: 60, damage: CHARGES.harm, blast: CHARGES.wide, fuse: 2, size: CHARGES.size, owner: 'enemy', source: foe.id, side: firesFor(foe) }),
       board: () => boardStarwake(foe),
     });
     sim.starwake = foe.star = fight;
@@ -12315,7 +12328,7 @@ export function createSim({
    * Returns whether `o` is such ordnance; the rest a caller stops itself.
    */
   function goesOff(o, at) {
-    if (o.kind === 'flak' || o.kind === 'shell') burst(o, at, o.kind);
+    if (o.kind === 'flak' || o.kind === 'shell' || o.kind === 'star') burst(o, at, o.kind);
     else if (o.kind === 'pod') sporeBurst(o, at);
     else if (o.kind === 'glob') splashAcid(o, at);
     else return false;

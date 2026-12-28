@@ -56,6 +56,7 @@ import { createCloseRoll } from './closeroll.js';
 import { createSpaceEvents } from './spaceevents.js';
 import { createSmokeView } from './smoke.js';
 import { createStarwakeLights } from './starwakelights.js';
+import { createStarwakeRoad } from './starwakeroad.js';
 import { createTrailView } from './trail.js';
 import { bakeStormNoise } from './storm.js';
 import { breakAt, placeOf } from '../sim/base.js';
@@ -183,6 +184,7 @@ export function* buildView(sim, gfx, base = null) {
   const smoke = sim.smoke ? createSmokeView(sim, root, scene, effects, base?.smoke) : null;
   let wake = sim.trail ? createTrailView(root) : null; // the Starwake's, or made once one is boarded in mid-sector
   const itsLights = sim.starwake ? createStarwakeLights(sim, root) : null; // …and what stands there besides the two of you
+  const itsRoad = sim.starwake ? createStarwakeRoad(sim, root) : null; // …and what it hangs in the sky at the end of the road
   const itsWake = sim.starwake ? createTrailView(root, ITS_WAKE) : null; // the Starwake's you fight (starwakefight.js)
   const drawWake = (alpha) => {
     if (sim.trail) (wake ??= createTrailView(root)).update(sim, actors.meshOf(sim.player), alpha, gfx.quality, slid);
@@ -266,6 +268,7 @@ export function* buildView(sim, gfx, base = null) {
     smoke?.handle(ev);
     war?.handle(ev);
     switch (ev.type) {
+      case 'burst': if (ev.kind === 'star') itsRoad?.burst(ev.pos, ev.radius); break;
       case 'gateOpen':
         gate.show(sim.gate, time);
         break;
@@ -348,6 +351,7 @@ export function* buildView(sim, gfx, base = null) {
     hazards?.update(dt, time, camera, gfx.quality);
     smoke?.update(dt, time, camera, gfx.quality);
     itsLights?.update(dt);
+    itsRoad?.update(dt, poseOf(sim.player).position);
     drawWake(alpha);
     burners?.update(time);
     walker?.sync(dt, time, gfx.quality, camera.position);
@@ -518,6 +522,7 @@ export function* buildView(sim, gfx, base = null) {
       wake?.dispose();
       itsWake?.dispose();
       itsLights?.dispose();
+      itsRoad?.dispose();
       burners?.dispose();
       walker?.dispose();
       airfield?.dispose();
