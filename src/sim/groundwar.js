@@ -7,7 +7,7 @@ import { APART, PLACES, STRIP } from '../gen/battlefield.js';
 import { hostile } from './sides.js';
 import { gunFire } from './spotted.js';
 import { gunPoint, pivotPoint, turnPivot } from './pivots.js';
-import { createVehicles, squadOf } from './vehicles.js';
+import { createVehicles, squadOf, thirdsAt } from './vehicles.js';
 import { createWarAir } from './warair.js';
 import { ARMS, YOUR_ARMS, createExchanges } from './warexchange.js';
 import { createSquads } from './warsquads.js';
@@ -38,8 +38,7 @@ const BESIDE = 20;               // the room each leaves to either side of it, a
 const LOOK = 0.5;                // s between a bunker's looks for a foe
 const AIM_UP = 2.5;              // a shot at a vehicle is laid this far over its middle: at its turret, which shows over a scrape's lip
 const KINDS = Object.freeze(['stand', 'vehicle']);
-const JOBS = Object.freeze({ tank: ['vehicle', 'stand'], siegegun: KINDS, flaktank: [] });
-const BRINGS = ['tank', 'siegegun', 'flaktank', 'bunker'];
+const JOBS = Object.freeze({ tank: ['vehicle', 'stand'], siegegun: KINDS, rack: ['vehicle', 'stand'], flaktank: [] });
 
 const _from = new Vector3(), _way = new Vector3();
 
@@ -48,7 +47,7 @@ const _from = new Vector3(), _way = new Vector3();
  * as createBaseFight has them. What a ground fight is asked it answers as that does (`sim.groundFight`).
  */
 export function createGroundWar(world, { seed, sector, yours, theirs, role = 'push', field }) {
-  const { sim, emit } = world, rng = createRng(seed).fork('ground war'), { at } = field, [mine, open] = ROLES[role];
+  const { sim, emit } = world, rng = createRng(seed).fork('ground war'), { at } = field, [mine, open] = ROLES[role], thirds = thirdsAt(sector);
   const along = (ship) => at.u(ship.flight.position.x, ship.flight.position.z);
   const places = field.places.map((p, i) => ({ ...p, n: i, side: i < mine ? yours : i < mine + open ? null : theirs, held: 0, by: null, gun: null, bunker: null, spot: p.mast, from: { gun: p.gun, bunker: p.bunker } }));
   const armies = [yours, theirs].map((side, k) => ({ side, way: k ? -1 : 1, fore: -Infinity, next: 0, sent: 0, marks: [], prey: null, foe: null, driven: null, squads: [], paths: null, ways: [{ from: 'end', points: null, breach: 0 }] }));
@@ -70,13 +69,13 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
       ground: {
         ways: a.ways, lane: (w, kind, i) => a.paths[i], closes: () => null, route: () => null, tall: () => false,
         marks: a.marks, jobOf: (kind) => JOBS[kind], atGoal: KINDS, reached() {},
-        prey: a.prey, also: a.prey ? null : flying, pace: (v, dt) => squads.pace(a, v, dt), weapons: a.prey ? YOUR_ARMS : ARMS, bears: (v, e) => squads.bears(a, v, e), fires: exchanges.fires, lobs: exchanges.lobs, aimUp: AIM_UP, leans: true, size: LARGER, beside: BESIDE,
-      }, rng: rng.fork(`${a.side} drives`), squad: squadOf,
+        prey: a.prey, also: a.prey ? null : flying, pace: (v, dt) => squads.pace(a, v, dt), weapons: a.prey ? YOUR_ARMS : ARMS, bears: (v, e) => squads.bears(a, v, e), fires: exchanges.fires, begins: exchanges.begins, aimUp: AIM_UP, leans: true, size: LARGER, beside: BESIDE,
+      }, rng: rng.fork(`${a.side} drives`), squad: (n) => squadOf(n, thirds),
     });
   }
   /** The next squad of `a`, its foremost `lead` along its way; whether there was room for it. */
   function send(a, lead) {
-    const squad = squads.muster(a, lead, squadOf(a.sent));
+    const squad = squads.muster(a, lead, squadOf(a.sent, thirds));
     if (!squad) return false;
     a.sent++;
     for (const v of squad.all) a.foe.marks.push({ e: v.ship, kind: 'vehicle' });
@@ -207,7 +206,7 @@ export function createGroundWar(world, { seed, sector, yours, theirs, role = 'pu
     exchanges: exchanges.list,
     by: theirs,
     get vehicles() { return armies[1].driven.list; },
-    brings: [...armies.flatMap(({ side }) => BRINGS.map((vehicle) => ({ vehicle, side }))), ...air.brings],
+    brings: [...armies.flatMap(({ side }) => ['tank', ...thirds, 'bunker'].map((vehicle) => ({ vehicle, side }))), ...air.brings],
     /** Nothing ends it yet. */
     over: null,
     dropsLeft: () => 0,

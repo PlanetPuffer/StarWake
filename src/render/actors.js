@@ -53,7 +53,7 @@ import { HUSK_OVER } from '../sim/wake.js';
 import { RIPPLE_RADII, slideOffset } from './arrival.js';
 import { STRUCTURES } from '../gen/sites.js';
 import { createEffects, muzzleColor } from './effects.js';
-import { flashes } from './warshots.js';
+import { flashes, rippleLands } from './warshots.js';
 import { bankLevels } from './organview.js';
 import { createThrusters, easeLevels, jetLevels, shipMotion } from './thrusters.js';
 import { createDamageLook } from './damagelook.js';
@@ -284,6 +284,7 @@ const LOOKS = {
     const { out, charge, shots } = ship.ai, since = now - ship.pivots[0].fired;
     if (!ship.ai.walker) walkOn(mesh);
     mesh.userData.setAct(out);
+    if (!ship.ai.walker) mesh.userData.state.tuck = ship.ai.tuck ?? 0; // its shoulders come out as it leaves its dropship
     mesh.userData.setGlow(charge); // its coils light as its gun charges
     mesh.userData.setHeat(HOT * Math.max(0, 1 - since / COOLING)); // its muzzle glows after a shot
     mesh.userData.setFire(shots, recoil(since), since < WHIRLS);
@@ -916,6 +917,7 @@ export function* buildActors(sim, root, shade = null) {
       case 'burst':
         if (ev.kind === 'acid') ordnance.acidBurst(ev.pos, ev.radius);
         else if (ev.kind === 'smoke') effects.smokeBurst(ev.pos);
+        else if (ev.kind === 'rocket') rippleLands(effects, ev.pos); // a rack's, on the ground
         else if (ev.wall || (ev.kind === 'flak' && ev.by === (sim.walker ?? sim.diver ?? sim.fort)?.core.id)) { // (its gun may have been destroyed since it fired)
           ordnance.markedBurst(ev.pos, ev.radius, true);
           effects.smoke(ev.pos, WALL_SMOKE);

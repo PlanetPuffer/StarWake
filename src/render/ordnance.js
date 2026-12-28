@@ -3,7 +3,7 @@
 // acid globs and thrown blades (spinning steel stars) (instanced, synced from the sim's ordnance pool each frame), lance beams that flicker and fade with a
 // flare at each end, and rings that grow out of bursts, EMP pulses and blown-up ships. Trails are laid by distance flown, so they look and cost the same at any frame rate.
 import * as THREE from 'three';
-import { GREAT, NAVY } from './warshots.js';
+import { GREAT, NAVY, RIPPLE } from './warshots.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { ACID, CHARGE, emitAlong } from './effects.js';
 import { createJagArcs, hashNoise } from './jagarcs.js';
@@ -331,6 +331,10 @@ export function createOrdnanceView(scene, effects, max) {
     effects.smoke(p, 0.75);
     effects.flame(p, MISSILE_FLAME, 0.9);
   };
+  const rackPuff = (p) => {
+    effects.smoke(p, RIPPLE.puff[0]);
+    effects.flame(p, MISSILE_FLAME, RIPPLE.puff[1], 0.12);
+  };
   const grownPuff = (p) => {
     effects.smoke(p, 0.75);
     effects.flame(p, MISSILE_LOOKS.grown.flame, 0.9);
@@ -517,7 +521,7 @@ export function createOrdnanceView(scene, effects, max) {
           m.compose(tail.copy(o.pos).addScaledVector(d, -0.85 * o.size), q, s.setScalar(o.size));
           tails.setMatrixAt(nm++, m);
           if (o.ribbon) ribbons.follow(o);
-          else carry[i] = emitAlong(last[i], o.pos, SMOKE_SPACING, carry[i], o.grown ? grownPuff : puff);
+          else carry[i] = emitAlong(last[i], o.pos, o.rack ? RIPPLE.apart : SMOKE_SPACING, carry[i], o.grown ? grownPuff : o.rack ? rackPuff : puff);
         } else if (o.great) { // a siege gun's between two armies: one slow light, and its embers all along its arc
           const hue = NAVY[o.side ?? 'hegemony'];
           shells.setColorAt(ns, hue);
