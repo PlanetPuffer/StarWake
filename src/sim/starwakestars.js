@@ -31,7 +31,7 @@ const _at = new Vector3(), _d = new Vector3(), _p = new Vector3();
 export function createStars() {
   const stars = Array.from({ length: STARS.count }, () => ({ at: new Vector3(), from: new Vector3(), on: 0, cast: false, done: false, shell: null, serial: 0 }));
   const fwd = new Vector3(), right = new Vector3(), up = new Vector3();
-  let turn = 0;
+  let turn = 0, struck = -1; // when its fire last ran through you
   const s = {
     kind: null, t: 0, stars, joined: false,
     get busy() { return s.kind !== null; },
@@ -40,6 +40,7 @@ export function createStars() {
     begin(kind, lies, you) {
       Object.assign(s, { kind, t: 0, joined: false });
       turn = lies;
+      struck = -1;
       for (const star of stars) Object.assign(star, { on: 0, cast: false, done: false, shell: null });
       rightOf(you.quaternion, right);
       upOf(you.quaternion, up);
@@ -122,7 +123,9 @@ export function createStars() {
       const u = Math.min(1, Math.max(0, _at.copy(at).sub(a).dot(d) / long));
       if (u > how - 1 || _at.addScaledVector(d, -u).lengthSq() > (PLAIN.wide + radius) ** 2) continue;
       const age = s.t - s.works(k) - u * PLAIN.every; // since the fire came by here
-      tell.burns(age <= dt * 1.5 ? PLAIN.harm : PLAIN.sears * dt);
+      const runs = age <= dt * 1.5 && s.t - struck > PLAIN.every / 2; // once a run, though two lines meet at a star
+      if (runs) struck = s.t;
+      tell.burns(runs ? PLAIN.harm : PLAIN.sears * dt);
     }
   }
   return s;

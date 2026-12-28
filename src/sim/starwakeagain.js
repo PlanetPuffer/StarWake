@@ -29,9 +29,9 @@ const _d = new Vector3(), _v = new Vector3(), _q = new Quaternion(), AHEAD = new
 export function createAgain() {
   const way = new Float32Array(KEPT * 3);
   const s = {
-    mode: 'none', t: 0, chase: 0, on: 0, gap: 0, struck: false, position: new Vector3(), quaternion: new Quaternion(), velocity: new Vector3(), way, last: -1, count: 0, KEPT, EVERY,
+    mode: 'none', t: 0, chase: 0, on: 0, gap: 0, struck: false, over: false, position: new Vector3(), quaternion: new Quaternion(), velocity: new Vector3(), way, last: -1, count: 0, KEPT, EVERY,
     get busy() { return s.mode !== 'none'; },
-    begin() { Object.assign(s, { mode: 'leaves', t: 0, chase: 0, struck: false }); },
+    begin() { Object.assign(s, { mode: 'leaves', t: 0, chase: 0, struck: false, over: false }); },
     end() { s.mode = 'none'; s.on = 0; },
     /** Where your way was `back` units behind you, into `out`; past what is kept, straight on behind it. */
     behind(back, you, out) {
@@ -47,11 +47,8 @@ export function createAgain() {
     },
     /** `you` your flight, `radius` your size, `seen` whether you are there; `tell` `{ leaves(chase), aims(lasts), strikes(harm), gathers(), stands() }`. */
     step(dt, you, radius, seen, tell) {
-      if (s.count === 0 || _d.fromArray(way, s.last * 3).distanceTo(you.position) >= EVERY) {
-        s.last = (s.last + 1) % KEPT;
-        s.count = Math.min(KEPT, s.count + 1);
-        you.position.toArray(way, s.last * 3);
-      }
+      if (s.count === 0) keeps(_v.copy(you.position));
+      for (let d = you.position.distanceTo(_v.fromArray(way, s.last * 3)); d >= EVERY; d -= EVERY) keeps(_v.lerp(you.position, EVERY / d));
       if (s.mode === 'none') return;
       const was = s.t, i = s.chase;
       s.t += dt;
@@ -84,7 +81,8 @@ export function createAgain() {
         if (s.t > out + 0.3) { go(i === 2 ? 'gathers' : 'rests'); if (i === 2) tell.gathers(); }
       } else if (s.mode === 'rests') {
         s.on = 0;
-        if (s.t > AGAIN.rests) { s.chase++; go('leaves'); }
+        if (s.over) s.end(); // the one under way was the last
+        else if (s.t > AGAIN.rests) { s.chase++; go('leaves'); }
       } else { // the light gathers before you, and is a ship
         s.on = Math.min(1, s.t / AGAIN.gathers);
         _v.copy(AHEAD).applyQuaternion(you.quaternion);
@@ -95,6 +93,11 @@ export function createAgain() {
       }
     },
   };
+  function keeps(p) {
+    s.last = (s.last + 1) % KEPT;
+    s.count = Math.min(KEPT, s.count + 1);
+    p.toArray(way, s.last * 3);
+  }
   function go(mode) { s.mode = mode; s.t = 0; }
   /** On your way, `gap` behind you, its nose along it. */
   function follow(you) {

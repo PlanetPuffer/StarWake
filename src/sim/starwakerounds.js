@@ -23,7 +23,7 @@ export const ROUNDS = Object.freeze({
 export const RESTS = Object.freeze({ between: 3, first: 1, dash: 9 });
 const LAST = ROUNDS.each.length - 1;
 /** From this round on, one that lasts has your violet self again, if none flies. */
-const AGAIN_FROM = 2;
+const AGAIN_FROM = 2, OTHERS = ['plain', 'bursts', 'charges', 'dash', 'warm'];
 
 /**
  * `{ round (-1 before the first), now (the attack under way, or null), breath, stars, warm, again, twin (your violet self while it flies, or null) }`. `step(dt, share, may)`: `share` of its hull left, `may` whether one may begin; what begins, or null: 'breath', a constellation's kind, 'dash', 'warm' or 'again'.
@@ -34,7 +34,7 @@ export function createRounds(rng) {
   const named = (what) => (swaps && what === 'bursts' ? 'charges' : swaps && what === 'charges' ? 'bursts' : what);
   const due = (share) => { let r = -1; if (share <= ROUNDS.from) { r = 0; while (r < LAST && share <= ROUNDS.each[r].to) r++; } return r; };
   const s = {
-    breath, stars, warm, again, twin: null, round: -1, now: null, breaths: 0,
+    breath, stars, warm, again, twin: null, round: -1, now: null,
     get on() { return s.round >= 0; },
     /** It is to dash, and has not begun to. */
     get dashes() { return s.now === 'dash' && !began; },
@@ -50,7 +50,6 @@ export function createRounds(rng) {
       began = false;
       if (what === 'breath') {
         breath.begin(s.round);
-        s.breaths++;
         if (s.round === LAST) stars.begin('plain', turnOf(), you);
       } else if (what === 'warm') warm.begin();
       else if (what === 'again') again.begin();
@@ -77,7 +76,8 @@ export function createRounds(rng) {
       const list = ROUNDS.each[round].does;
       if (next > list.length && extra.length === 0) extra = others(named(list[list.length - 1]), round);
       if (next > list.length + extra.length) { next = 0; extra = []; }
-      const what = next === 0 ? 'breath' : next <= list.length ? named(list[next - 1]) : extra[next - 1 - list.length];
+      let what = next === 0 ? 'breath' : next <= list.length ? named(list[next - 1]) : extra[next - 1 - list.length];
+      if (what === 'again' && s.twin !== null) what = rng.pick(OTHERS); // one of you at a time
       next++;
       s.begin(what, you);
       return what;
@@ -87,7 +87,7 @@ export function createRounds(rng) {
   const turnOf = () => rng.range(0, 2 * Math.PI);
   /** Two more for a slice that lasts, neither the one just done nor the same twice. */
   function others(before, round) {
-    const pool = ['plain', 'bursts', 'charges', 'dash', 'warm'].filter((w) => w !== before);
+    const pool = OTHERS.filter((w) => w !== before);
     const first = round >= AGAIN_FROM && s.twin === null && before !== 'again' ? 'again' : rng.pick(pool);
     return [first, rng.pick(pool.filter((w) => w !== first))];
   }

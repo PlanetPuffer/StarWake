@@ -248,7 +248,7 @@ export const EVENT_TYPES = [
   'playerHit', 'shieldDown', 'arc', 'ricochet', 'playerDestroyed', 'boundary', 'waveStart', 'waveClear', 'gateOpen', 'warp',
   'kill', 'sectorClear', 'drop', 'pickup',
   'cruiserIn', 'lampTurns', 'crescentIn', 'thornsLit', 'thornsThrown', 'lineThrown', 'lineHeld', 'lineLost', 'cradleShut', 'raiderOut', 'raiderClear',
-  'starwakeNext', 'starwakeOver', 'starwakeClamp', 'starwakeDash', 'starwakeGoes', 'starwakeRam', 'starwakeLight', 'starwakeBare', 'starwakeArm', 'starwakeBoost', 'starwakeSpent', 'starwakeWinds', 'starwakeCloak', 'starwakeSears', 'starwakeStops',
+  'starwakeNext', 'starwakeOver', 'starwakeTurns', 'starwakeJoins', 'starwakeBreath', 'starwakeCasts', 'starwakeRuns', 'starwakeLoose', 'starwakeAgain', 'starwakeFalters', 'starwakeClamp', 'starwakeDash', 'starwakeGoes', 'starwakeRam', 'starwakeLight', 'starwakeBare', 'starwakeArm', 'starwakeBoost', 'starwakeSpent', 'starwakeWinds', 'starwakeCloak', 'starwakeSears', 'starwakeStops',
   'broodStirs', 'broodOut', 'crescentTurns', 'crescentWinds', 'crescentCharges', 'crescentSpent',
   'domeHit', 'domeBreak', 'domeBack', 'domeDown',
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'trailMend', 'trailShake', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
@@ -5541,6 +5541,10 @@ export function createSim({
     }
     if (ship.station) {
       if (!sim.mission.done) stationLost(); // once held, it stays held (see holdStation)
+      emit({ type: 'despawn', id: ship.id });
+      return;
+    }
+    if (ship.violet) { // you, again: no kill, score, bounty or drop, for it comes as often as it likes
       emit({ type: 'despawn', id: ship.id });
       return;
     }
@@ -11353,6 +11357,7 @@ export function createSim({
     const fight = createStarwakeFight(sim, foe, {
       emit, rng: createRng(seed).fork('the last duel'), answers: sector.starwakeAnswers, plan,
       burn: (share) => drain(player, share * tuning.playerHull, foe.id),
+      sears: (ship, share) => drain(ship, share * tuning.playerHull, foe.id),
       hunted: () => missileOn(foe, near),
       spend() {
         sim.projectiles.forEachActive((b) => { if (b.owner === 'enemy') sim.projectiles.kill(b); });

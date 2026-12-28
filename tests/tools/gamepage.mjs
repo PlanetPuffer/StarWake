@@ -304,7 +304,6 @@ const DUEL = `if (!sw.jumpToSector(9, { planet: false, twist: null, battle: null
   sw.settleJump();
   sw.sim.invincible = true;
   for (let i = 0; i < 24 * 30; i++) { const f = sw.sim.player.flight; f.throttle = 0.5; f.quaternion.setFromUnitVectors(f.position.clone().set(0, 0, -1), sw.sim.starwake.foe.flight.position.clone().sub(f.position).normalize()); sw.aim.reset(f.quaternion); sw.advance(1 / 30); }`;
-/** Page code: the same at the last pass's third dash, a light on each side of it, close; and on the road out in it, the beacons lit. */
 /** The end of the road (src/sim/starwakerounds.js) with all of it at once: the trail of a whole round, your violet self beside it, and `what` begun and `t` s on, before you. */
 const ROUND = (what, k, t) => `${DUEL}
   { const { sim } = sw, star = sim.starwake, { road, foe } = star, f = sim.player.flight; foe.dmg.hull = 0.45 * foe.dmg.hullMax; sim.invincible = true;
@@ -312,6 +311,7 @@ const ROUND = (what, k, t) => `${DUEL}
     on(1); const { step } = road; road.step = () => null; on(50); Object.assign(road.again, { mode: 'gathers', t: 0, chase: 2 }); on(2.2); if (!road.twin) throw new Error('no violet ship');
     road.round = ${k}; road.breath.end(); road.stars.end(); const n = f.position.clone().set(0, 0, -1).applyQuaternion(f.quaternion), q = f.quaternion.clone(); foe.flight.position.copy(f.position).addScaledVector(n, 130); road.begin('${what}', f);
     for (let i = 0; i < ${t} * 60; i++) { f.throttle = 0.5; f.quaternion.copy(q); road.twin.flight.position.copy(f.position).addScaledVector(n, 60); sw.advance(1 / 60); } if (!(road.breath.busy || road.stars.busy || road.warm.on)) throw new Error('over'); road.step = step; }`;
+/** Page code: the same at the last pass's third dash, a light on each side of it, close; and on the road out in it, the beacons lit. */
 const LAST_PASS = `${DUEL}
   { const { great, foe } = sw.sim.starwake; foe.dmg.hull = 0.04 * foe.dmg.hullMax;
     for (let i = 0; i < 60 * 30 && !(great.pass === 2 && great.mode === 'sign' && great.lifts > 0.8); i++) sw.advance(1 / 60);

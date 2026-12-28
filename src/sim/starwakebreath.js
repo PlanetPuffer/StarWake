@@ -64,7 +64,7 @@ export function createBreath() {
     begin(k) {
       s.form = FORMS[k];
       s.t = 0;
-      shells.forEach((h, i) => { h.gone.fill(0); Object.assign(h, { laid: 0, size: 1, turned: 0, loose: false, over: i >= s.form.shells, bundle: null }); });
+      shells.forEach((h, i) => { h.gone.fill(0); Object.assign(h, { laid: 0, size: 1, turned: 0, loose: false, over: i >= s.form.shells, bundle: { left: BREATH.most } }); });
     },
     end() { s.form = null; for (const h of shells) { h.over = true; h.laid = 0; } },
     step(dt, ship, you, radius, seen, tell) {
@@ -112,7 +112,6 @@ export function createBreath() {
   }
   /** All of `h` at its heart, at once. */
   function go(h, tell) {
-    h.bundle = { left: BREATH.most };
     for (let k = 0; k < h.laid; k++) {
       if (h.gone[k]) continue;
       _p.fromArray(h.at, 3 * k);
@@ -128,7 +127,7 @@ export function createBreath() {
     for (let k = 0; k < h.laid; k++) {
       if (h.gone[k] || _p.fromArray(h.at, 3 * k).distanceTo(at) > radius + TOUCH) continue;
       h.gone[k] = 1;
-      tell.touches(BREATH.harm / 100);
+      if (h.bundle.left-- > 0) tell.touches(BREATH.harm / 100);
     }
   }
   return s;

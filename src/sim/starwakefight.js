@@ -413,11 +413,11 @@ export function createStarwakeFight(sim, foe, io) {
   function beginGreat() {
     if (great.busy || road.quiet || !inFight()) return;
     if (share() <= LAST.at + 1e-6) {
+      if (road.busy) { road.again.over = true; return; } // what is in the air is flown to its end first
       if (s.cloaked > 0) uncloak();
       Object.assign(s, { arc: 0, reaches: 0, tow: 0, over: 0, change: 'none', nextAt: Infinity, held: false });
       if (gun.next) arm();
       great.lightOut();
-      road.end();
       great.begin(0);
       once('last', LAST_SAYS);
     } else if ((road.on ? road.dashes : m.elapsed >= great.nextAt) && s.change === 'none' && s.cloaked <= 0 && s.mode === 'fight' && -to.dot(yours) > 0.5 * to.length() && s.nextAt - m.elapsed > 3 && s.arc <= 0 && s.reaches <= 0 && s.tow <= 0) {
@@ -533,6 +533,11 @@ export function createStarwakeFight(sim, foe, io) {
     s.falters = Math.max(0, s.falters - dt);
     foe.dim = drive.spent || s.falters > 0;
     if (road.on && !great.busy) foe.lifts = s.falters > 0 ? 1 : road.breath.lifts;
+  }
+  /** Nothing of the road goes on, and none of its stars is left standing. */
+  function endRoad() {
+    for (const { shell, serial } of road.stars.stars) if (shell?.active && shell.serial === serial) sim.ordnance.kill(shell);
+    road.end();
   }
   /** Your violet self is shot down. */
   function falter() {
@@ -699,7 +704,7 @@ export function createStarwakeFight(sim, foe, io) {
       foe.dim = true;
       if (great.busy) great.end(m.elapsed);
       great.lightOut();
-      road.end();
+      endRoad();
       foe.lifts = 0;
       foe.shuts = share();
       s.falters = foe.stun = 0;
@@ -724,6 +729,7 @@ export function createStarwakeFight(sim, foe, io) {
       upOf(f.quaternion, up);
       look();
       if (s.cloaked > 0 && !you.alive) uncloak(); // nobody left to hide from
+      if (road.busy && !you.alive) endRoad();
       to.copy(there.at).sub(f.position);
       const d = Math.max(to.length(), 1e-6);
       const turn = was.lengthSq() > 0 ? was.angleTo(yours) / dt : 0;
@@ -774,8 +780,7 @@ export function createStarwakeFight(sim, foe, io) {
           great.beside(f);
         }
         if (m.elapsed >= SPEAKS) stepUnderWay(dt);
-        if (you.alive) stepRoad(dt);
-        else road.end();
+        stepRoad(dt);
         holds();
         stepStaying(foe.dmg.staying, dt);
         if (you.alive && !m.done && s.burnt > 0) {
@@ -801,12 +806,13 @@ export function createStarwakeFight(sim, foe, io) {
         if (!s.inWake) emit({ type: 'starwakeSears', pos: you.flight.position.clone() });
         s.inWake = true;
       } else s.inWake = false;
+      if (road.twin && inTrail(trail, road.twin.flight.position, road.twin.radius, sim.time)) io.sears(road.twin, BURNS * dt);
       sim.ordnance.forEachActive(loses);
     },
   };
-  /** A homing missile, yours or its, that crosses its wake flies on straight. */
+  /** A homing missile, yours, its or your violet self's, that crosses its wake flies on straight. */
   function loses(o) {
-    if (o.kind !== 'missile' || o.target === null || (o.target !== foe && o.target !== you) || !inTrail(trail, o.pos, 1, sim.time)) return;
+    if (o.kind !== 'missile' || o.target === null || (o.target !== foe && o.target !== you && o.target !== road.twin) || !inTrail(trail, o.pos, 1, sim.time)) return;
     [o.target, o.targetId] = [null, -1];
     emit({ type: 'trailShake', pos: o.pos.clone() });
   }

@@ -5,7 +5,7 @@ import { Quaternion, Vector3 } from 'three';
 import { forwardOf, rightOf } from '../src/sim/flight.js';
 import { BREATH, FORMS, turnsAt } from '../src/sim/starwakebreath.js';
 import { ROUNDS } from '../src/sim/starwakerounds.js';
-import { BURSTS, CHARGES, PLAIN, STARS, WORKS } from '../src/sim/starwakestars.js';
+import { BURSTS, CHARGES, PLAIN, STARS, WORKS, createStars } from '../src/sim/starwakestars.js';
 import { AGAIN, TWIN } from '../src/sim/starwakeagain.js';
 import { FALTERS } from '../src/sim/starwakefight.js';
 import { WARM } from '../src/sim/starwakewarm.js';
@@ -121,15 +121,59 @@ test('whoever flies on as they did meets a shell, never more than its share; eve
   }
 });
 
-test('it fires, answers and changes nothing while it breathes, and what hangs is gone when it is beaten or you are lost', () => {
+const inTheAir = ({ sim, star }) => { let n = 0; sim.projectiles.forEachActive((b) => { n += b.kind === 'dart'; }); sim.ordnance.forEachActive((o) => { n += o.kind === 'star'; }); return n + star.road.busy; };
+test('it fires, answers and changes nothing while it breathes', () => {
   const at = road();
   only(at, 'breath', 1);
-  let shots = 0;
-  for (let i = 0; i < 60 * 3; i++) { at.sim.step(DT, controls(at.sim, { throttle: 0.5 })); shots += at.sim.drainEvents().filter((e) => e.type === 'shot' && e.owner === 'enemy').length; }
+  let shots = 0, darts = 0;
+  for (let i = 0; i < 60 * 5 && at.star.road.breath.busy; i++) { at.sim.step(DT, controls(at.sim, { throttle: 0.5 })); shots += at.sim.drainEvents().filter((e) => e.type === 'shot' && e.owner === 'enemy').length; darts = Math.max(darts, inTheAir(at)); }
   assert.equal(shots, 0);
-  at.star.beaten();
-  assert.equal(at.star.road.breath.busy, false);
-  assert.equal(at.sim.projectiles.countKind?.('dart') ?? 0, 0);
+  assert.ok(darts > 20, `${darts} of it let go`);
+});
+
+test('nothing of it hangs or stands on once it is beaten or you are lost', () => {
+  for (const ends of ['beaten', 'lost']) for (const [what, after] of [['breath', 1.5], ['charges', WORKS + 0.8]]) {
+    const at = road();
+    only(at, what, 3);
+    flown(at, after);
+    assert.ok(inTheAir(at) > 0, what);
+    if (ends === 'beaten') at.star.beaten();
+    else { at.you.dmg.shield = 0; at.you.dmg.hull = 0.01; at.sim.invincible = false; at.sim.projectiles.spawn({ pos: at.you.flight.position.clone().add(new Vector3(0, 5, 0)), vel: new Vector3(0, -300, 0).add(at.you.flight.velocity), damage: 40, owner: 'enemy', life: 1, radius: 1 }); }
+    for (let i = 0; i < 90; i++) at.sim.step(DT, controls(at.sim));
+    assert.equal(at.you.alive, ends === 'beaten');
+    assert.equal(inTheAir(at), 0, `${ends} in ${what}`);
+  }
+});
+
+test('at the last of its hull what is in the air is flown to its end, the chase under way is the last, and only then its last pass', () => {
+  for (const [what, after] of [['charges', WORKS + 0.5], ['warm', 2], ['again', 2]]) {
+    const at = road(), { star, foe } = at;
+    only(at, what, 3);
+    flown(at, after);
+    foe.dmg.hull = 0.04 * foe.dmg.hullMax;
+    let chases = 0, t = 0;
+    for (; t < 20 && star.great.pass === null; t += DT) {
+      flown(at, DT, () => ({ throttle: 0.6 }), (events) => { chases += events.filter((e) => e.what === 'leaves').length; });
+      if (star.great.pass === null) continue;
+      assert.equal(inTheAir(at), 0, `${what}: nothing of it is left as the pass begins`);
+    }
+    assert.ok(t > 0.5 && t < 20, `${what}: ${t} s`);
+    assert.equal(chases, 0);
+  }
+});
+
+test('the fire along a line runs through you once, wherever in a step it comes, and at a star where two lines meet', () => {
+  for (let i = 0; i < 40; i++) {
+    const stars = createStars(), flight = { position: new Vector3(), velocity: new Vector3(), quaternion: new Quaternion() }, at = new Vector3();
+    let runs = 0;
+    const tell = { casts() {}, joins() {}, runs() {}, burns(share) { if (share === PLAIN.harm) runs++; } };
+    stars.begin('plain', 0.3 * i, flight);
+    for (let t = 0; t < WORKS + 5; t += DT) {
+      if (t > WORKS - 0.2) at.copy(stars.stars[2].at).lerp(stars.stars[3].at, i / 39);
+      stars.step(DT, flight, t > WORKS - 0.2 ? { ...flight, position: at } : flight, 4, true, tell);
+    }
+    assert.equal(runs, 1, `${i} of 39 along it`);
+  }
 });
 
 test('the constellation: its stars say for 1.7 s which it is, its lines for 0.65 s that it is done; nothing hurts before that', () => {
@@ -162,7 +206,7 @@ test('each end of it finds whoever flies straight on, and leaves whoever answers
     },
     charges: (sim, t) => (t > WORKS - 0.3 ? turning(sim, Math.sin(t * 2.2) > 0 ? 1 : -1) : {}),
   };
-  const least = { plain: 30, bursts: 25, charges: 50 }, most = { plain: 22, bursts: 24, charges: 36 };
+  const least = { plain: 20, bursts: 25, charges: 50 }, most = { plain: 22, bursts: 24, charges: 36 };
   for (const kind of ['plain', 'bursts', 'charges']) {
     const at = road();
     only(at, kind);
@@ -265,14 +309,43 @@ test('then it is real: your ship and guns, your whole shield, half your hull, an
   twin.dmg.hull = 0.5;
   twin.dmg.regenTimer = 9;
   sim.projectiles.spawn({ pos: twin.flight.position.clone().add(new Vector3(0, 6, 0)), vel: new Vector3(0, -300, 0).add(twin.flight.velocity), damage: 40, owner: 'player', life: 1, radius: 1 });
-  const seen = [];
+  const seen = [], paid = () => [sim.kills, sim.score, sim.bounty, { ...sim.elites }], before = paid();
   for (let i = 0; i < 30; i++) { sim.step(DT, controls(sim, { throttle: 0.6 })); seen.push(...sim.drainEvents()); }
   assert.equal(twin.alive, false);
   assert.equal(star.road.twin, null);
+  assert.deepEqual(paid(), before, 'it pays nothing and is no kill');
   assert.ok(seen.some((e) => e.type === 'starwakeFalters'));
   assert.ok(foe.stun > FALTERS.lasts - 0.6 && star.opens === FALTERS.twice, 'it falters, and every hit counts twice');
   for (let i = 0; i < 60 * 4; i++) sim.step(DT, controls(sim));
   assert.equal(star.opens, 1);
+});
+
+test('its own round lasts, and still only one of you flies; its wake burns that one as it does you, and shakes your missiles at it', () => {
+  const at = road(), { sim, star, foe, you } = at;
+  only(at, 'again', 2);
+  let most = 0, began = 0;
+  for (let i = 0; i < 60 * 90; i++) {
+    foe.dmg.hull = 0.3 * foe.dmg.hullMax;
+    you.dmg.hull = you.dmg.hullMax;
+    const { twin } = star.road;
+    if (twin) [twin.dmg.shield, twin.dmg.hull] = [twin.dmg.shieldMax, twin.dmg.hullMax];
+    sim.step(DT, controls(sim, { throttle: 0.6 }));
+    began += sim.drainEvents().filter((e) => e.what === 'stands').length;
+    most = Math.max(most, sim.enemies.filter((e) => e.violet && e.alive).length);
+  }
+  assert.deepEqual([most, began], [1, 1]);
+  const { twin } = star.road, whole = () => twin.dmg.shield + twin.dmg.hull, laid = star.trail.born.findIndex((b) => b > sim.time - 15);
+  let lost = 0;
+  for (let i = 0; i < 60; i++) {
+    twin.flight.position.fromArray(star.trail.at, 6 * laid);
+    const was = whole();
+    sim.step(DT, controls(sim));
+    lost += Math.max(0, was - whole());
+  }
+  assert.ok(lost > 1, `burnt for ${lost}`);
+  const { ordnance } = sim, shot = ordnance.spawn({ kind: 'missile', pos: new Vector3().fromArray(star.trail.at, 6 * laid), vel: new Vector3(0, 0, -1), life: 5, damage: 1, owner: 'player', target: twin, targetId: twin.id });
+  sim.step(DT, controls(sim));
+  assert.equal(shot.target, null);
 });
 
 test('beaten, your violet self is gone with it', () => {

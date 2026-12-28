@@ -70,8 +70,8 @@ function hand(h, seed) {
   };
   /** What the road asks of them this step beside a break: off the line or the star of the constellation that does its work next, and to the warmth. The way there, or null. */
   function wayOnRoad(sim) {
-    const { stars, warm, breaths } = sim.starwake.road, f = sim.player.flight, foe = sim.starwake.foe.flight.position;
-    if (warm.on && warm.t < WARM.closes + WARM.stands && f.position.distanceTo(foe) > WARM.pool * 0.7 && answers(`warm ${breaths} ${Math.round((now - warm.t) * 4)}`, Math.sqrt(h.breaks))) return { to: off.copy(foe).sub(f.position).normalize().clone(), boost: f.position.distanceTo(foe) > WARM.pool, fire: true };
+    const { stars, warm } = sim.starwake.road, f = sim.player.flight, foe = sim.starwake.foe.flight.position;
+    if (warm.on && warm.t < WARM.closes + WARM.stands && f.position.distanceTo(foe) > WARM.pool * 0.7 && answers(`warm ${Math.round((now - warm.t) * 4)}`, Math.sqrt(h.breaks))) return { to: off.copy(foe).sub(f.position).normalize().clone(), boost: f.position.distanceTo(foe) > WARM.pool, fire: true };
     if (!stars.busy || stars.kind === 'charges') return null;
     const id = Math.round((now - stars.t) * 4);
     for (let k = 0; k < stars.stars.length; k++) {

@@ -42,7 +42,7 @@ function breaks(key, x, y, lasts = 1) {
   if (on) steer(f.position.clone().addScaledVector(way, 100), 0.075);
   f.throttle = on ? 1 : 0.7;
 }
-const turning = () => { const { shells } = road.breath; for (let i = 0; i < 2; i++) if (shells[i].loose && !shells[i].over && shells[i].turned > 0.5) return `${road.breaths} ${i}`; return null; };
+const turning = () => { const { shells } = road.breath; for (let i = 0; i < 2; i++) if (shells[i].loose && !shells[i].over && shells[i].turned > 0.5) return `${i}`; return null; };
 const breath = (k) => () => { done = null; open('breath', k); };
 const dodge = (side = 1) => () => { const key = turning(); breaks(key, key?.endsWith('1') ? -side : side, 0.4); };
 /** Off whichever star does its work next. */
