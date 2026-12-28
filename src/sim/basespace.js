@@ -9,7 +9,7 @@ import { CAIRN_WAY, fromBase, homePlan } from '../gen/homesystem.js';
 import { ATMOSPHERE_SHELL } from '../gen/scene.js';
 import { CRUISER_OF } from '../gen/cruiserplan.js';
 import { BEACON_SHIPS, breakAt, fall, levelLeft, onDuty } from './base.js';
-import { SIZES, breaks, drawBroken, drops, forceAt, guardOf, postLost, wavesOf } from './baseattack.js';
+import { SIZES, breaks, drawBroken, drops, forceAt, guardOf, wavesOf } from './baseattack.js';
 import { FALLING, RAIDS, createTelling } from './basefight.js';
 import { createShipsUp } from './baseshipsup.js';
 import { createFlierLots } from './groundfliers.js';
@@ -46,7 +46,6 @@ export const SHIP_ON_CRUISER = 14;
 /** The cruiser: it comes at `at` s, holds `off` from the way down, `round` radians to a side of their way and `high` over level, having come in from `from` further out at `pace` u/s; its first shot `first` s after it is here, and how many shots fell the tower. */
 export const CRUISER = Object.freeze({ at: 60, off: 900, round: 0.75, high: 0.42, from: 620, pace: 24, first: 30, shots: 8, worth: 2, hull: Object.freeze({ assault: 0.7, siege: 1.1 }) });
 /** The base's ships come up to you so long after you (s). */
-export const RISE_AT = 5;
 const BEACON_AT = 0.5;
 const _way = new Vector3(), _at = new Vector3(), _q = new Quaternion(), _m = new Matrix4();
 
