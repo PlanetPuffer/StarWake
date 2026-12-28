@@ -1149,7 +1149,9 @@ Behind the same key, on the ground war of PR 3b. In a file of its own (`src/sim/
 - **Your base's guns** (`foeOf`): to one that shoots straight, whoever is behind a wall that is up counts as three times as far off. With nobody else near they shoot, and that opens it. Siege mortars drop their shells over it.
   *(Ruling: a hit on the wall is worth to it what one on its vehicle is, for every gun and ship of the base (`strains`): else one field gun shell, 448 before what a base's gun is worth, burst any wall. Your own hit is worth all of itself, and marks the vehicle for your guns, on the sheet as on the hull.)*
 - **Field guide:** the Dropship's page says of it; neither the guide nor the build map lists a vehicle by itself.
-MEASURES
+- **The balance is not settled.** A full base alone with four outposts at IV won 40 of 48 assaults at sector 8 without it and wins 45 of 48 with it, where 36 to 40 is the limit. Before it, the other three: 38 of 48 assaults at sector 12, 20 and 23 of 48 sieges at 8 and 12.
+  A weak pilot over the usual base wins 39 and 47 of 48 assaults at 8 and 12 (37 and 46 before) and loses 5.3 and 4.0 things (6.1 and 4.1).
+- **Tried and left out:** a wall that holds 1.25 to 2.5 times as much. The pair lived 0 to 9 s longer under a full base's guns, some 30 to 39 s in all, and at 2.5 six field guns no longer open the wall in two minutes.
 
 ### Row 9, the great rockets and the arc gun (ground-rockets)
 
