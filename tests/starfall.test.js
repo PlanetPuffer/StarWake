@@ -146,16 +146,18 @@ test('each level reaches foes further off the nose, to either side: 25, 34, 43, 
   }
 });
 
-test('your own target is reached however far off your nose it is, at level 1 too', () => {
-  const sim = flown(), a = 50 * Math.PI / 180, [ahead, side] = [250 * Math.cos(a), 250 * Math.sin(a)], mark = dartAhead(sim, ahead, side);
+test('your own target is reached however far off your nose it is, at level 1 too, and those before you have the rest', () => {
+  const sim = flown(), a = 50 * Math.PI / 180, [ahead, side] = [250 * Math.cos(a), 250 * Math.sin(a)], mark = dartAhead(sim, ahead, side), other = dartAhead(sim, 290, -70);
   run(sim, 3 + 4 * DT, (i) => {
     placeAhead(sim, mark, ahead, side);
+    placeAhead(sim, other, 290, -70);
+    mark.dmg.hull = 40;
     const { position } = sim.player.flight, aimDir = mark.flight.position.clone().sub(position).normalize(); // you point at it; the ship has yet to come round
     return { ...press(sim)(i), aimDir };
   });
   assert.equal(sim.player.target, mark);
-  const shots = flying(sim);
-  assert.ok(shots.length > 15 && shots.every((b) => b.target === mark), `${shots.length} shots`);
+  const shots = flying(sim), at = shots.filter((b) => b.target === mark).length;
+  assert.ok(shots.length > 15 && at > 0 && at < 6 && shots.filter((b) => b.target === other).length === shots.length - at, `${at} of ${shots.length} at your target`);
 });
 
 test('your target has what it needs before a nearer foe has any, and is reached by its hull, not its middle', () => {

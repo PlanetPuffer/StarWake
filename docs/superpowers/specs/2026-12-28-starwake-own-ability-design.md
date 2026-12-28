@@ -18,7 +18,7 @@ It is called **Starfall**: your shots hang about you like stars, then fall on yo
 2. Every main gun. One that throws shots keeps its shot, look, kind of harm and rules (the scatter gun's pellets, the
    needle's darts). The beam carbine, the arc caster and the acid sprayer lay motes of their own colour, each with the
    harm a pull of the gun would have done. Secondaries fire as always. Shots that hang hit nothing, and are lost with you.
-3. Worth: each shot does its own harm at level 1 and 1.3 times it at level 5, and the foes it may fall on stand within 25 degrees of the nose at level 1 and 60 at level 5; each level is worth more than the one before (see "Built"). As
+3. Worth: each shot does its own harm at level 1 and 1.3 times it at level 5, and besides your target it is let go at foes within 25 degrees of the nose at level 1 and 60 at level 5; each level is worth more than the one before (see "Built"). As
    the prize for the whole story it may stand above the sides' abilities. At most 48 hang; the harm of the rest is folded into those there.
 4. It comes with the ship: no price, no levels, nothing in the Shop. It is one choice beside the flown side's own, and the
    loadout remembers the pick for each side. It carries from orbit to ground. It breaks a cloak as other striking abilities do.
