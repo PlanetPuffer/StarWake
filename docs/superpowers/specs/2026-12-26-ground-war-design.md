@@ -1201,6 +1201,17 @@ Behind the same key, on the ground war of PR 3b. In a file of its own (`src/sim/
 - **Cairn** is as it was (`simtrace`, its 12 attacks, one seed).
 - **Every ground vehicle's left wheels turn about their own hubs** since this (`drawGround`): they were drawn as one with the right ones.
 
+### Row 6, the great walkers lead an army (ground-walkers)
+
+Theirs, behind the ground war's debug key (Tab+PgUp, from sector 5). `src/sim/warwalker.js` is its duty with an army; the body, its knees, core, attacks and pay are the walker as built (`walkerfight.js`). Any of the three shapes, by the seed.
+
+- **The way.** It stands in the haze from the start and sets out at 100 s, or when two of their places are lost. Row 5's waves should send it in place of that clock. It walks a road of its own, 400 to the wide side, 150 behind their first tanks, round their crawler. The ground is eased along that road, in a battle with a walker only; natural ground gave no way on 35 to 80 of 100 seeds. Tanks keep off the road.
+- **Its strike.** The thickest knot of your vehicles, guns and bunkers within 1000, every 17 to 24 s: a mark on the ground turns onto it, then lies still before the shot. One great shell, five missiles from the crown, or the gantry's beam along a strip. Damage 155 over a blast of 22, not the 200 over 60 of section 6: that took more than a tank a strike.
+- **Waking.** 40 of your damage within 5 s, times what the sector does to hulls. Nearness never does it, and your wing's fire does not. Awake it leaves your army alone and no new fliers of theirs come.
+- **Down.** Their army holds its fire and gives ground for 10 s, and their next place falls to you.
+- **With all five places yours** it walks home, and comes back if they retake one.
+- **Not built:** your own walker (from sector 7), the lifter that lets one down, and its coming with a wave.
+
 ### PR 16, attacks on Cairn in waves and in three sizes (ground-waves)
 
 - **`src/sim/waves.js`** is section 3d's rule alone: a list of waves, each of lots, handed `first`, `lasts`, `breath` and `share`, and who calls it says how much of theirs still stands and whether there is room.

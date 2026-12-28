@@ -152,9 +152,10 @@ test('down, a place falls to you and their army holds its fire and gives ground 
 test('with every place yours it turns and walks home', () => {
   const { sim, g, w } = out('siege', { u: 700 }), was = uOf(g, w.body);
   for (const p of g.places) { p.side = g.yours; for (const e of [p.gun, p.bunker]) if (e) e.alive = false; }
-  runs(sim, 40);
+  runs(sim, 30); // (after some 36 s they have one again, and it comes back to lead them)
+  assert.ok(g.places.every((p) => p.side === g.yours));
   assert.equal(w.army.to(), 0);
-  assert.ok(uOf(g, w.body) > was + 100, `${was} to ${uOf(g, w.body)}`);
+  assert.ok(uOf(g, w.body) > was + 60, `${was} to ${uOf(g, w.body)}`);
 });
 
 test('the same seed sends the same walker to the same place', () => {
