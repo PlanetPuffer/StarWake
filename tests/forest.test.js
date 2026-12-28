@@ -138,6 +138,27 @@ test('no tree in sight is cut for a home found after you land: those near are kn
   }
 });
 
+test('the drawn ground is worked out once as far out as trees stand, and what others read of it is not charged to a home', () => {
+  const { terrain } = landed('forest', 4), ground = drawnGround(terrain), { reads } = ground;
+  for (let k = 0; k < 2; k++) for (const [x, z] of [[3720, 0], [0, -3720], [-2700, 2700]]) ground.at(x + 3, z + 3);
+  assert.ok(ground.reads - reads <= 12, `${ground.reads - reads} heights for 12 corners`);
+  /** The frame each new home of a part comes in, once you are far from where you landed, its land counting `others` heights as read before. */
+  const pace = (biome, part, others) => {
+    const sim = landed(biome, 7919), root = new THREE.Group(), ship = { position: new THREE.Vector3(-1500, sim.terrain.mean + 90, 0), velocity: new THREE.Vector3(0, 0, 0) }, out = [];
+    const life = createPlanetLife(sim, root, { ground: [], sun: new THREE.DirectionalLight(), clouds: { lit: new THREE.Color(), shade: new THREE.Color() }, stones: null, props: null, cut: null, wood: null });
+    const met = new Set();
+    for (let k = 0; k < 400; k++) {
+      if (k > 0) drawnGround(sim.terrain).reads = others;
+      life.update(k / 60, ship, 'high');
+      for (const home of root.getObjectByName(part).userData.shown) if (home && !met.has(home)) { met.add(home); if (k > 0) out.push(k); }
+      ship.position.x = 1500;
+    }
+    life.dispose();
+    return out;
+  };
+  for (const [biome, part] of [['ice', 'geysers'], ['forest', 'timber']]) { const alone = pace(biome, part, 0); assert.ok(alone.length > 0, `${biome}: no ${part}`); assert.deepEqual(pace(biome, part, 1e6), alone, part); }
+});
+
 test('Low has the first layer alone: no needle flies from a tree that is not drawn', () => {
   const wood = createWood(wooded(4).woods, 'forest', 0), eye = { x: 0, y: 300, z: 0 }, count = () => { let n = 0; for (let x = -600; x <= 600; x += 192) for (let z = -600; z <= 600; z += 192) wood.near(x, z, () => { n++; }); return n; };
   wood.update(eye, 0, 'high', { limit: Infinity });

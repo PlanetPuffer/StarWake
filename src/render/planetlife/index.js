@@ -1,5 +1,5 @@
 // A planet's life: what moves on it that is no part of the fight. Drawing only: nothing here is met, hit, warned of or on the radar, and the sim
-// never reads it. On Low there is none of it, and none of it is made until High is asked for. One call from surface.js to make it, one a frame.
+// never reads it. On Low there is none of it, and none of it is made until High is asked for (but where a wood grows: `settle`). One call from surface.js to make it, one a frame.
 //
 // A part is `{ object, update(dt, ship, budget), dispose() }`, made by a function of what `PARTS` is given: a new one goes on that list and touches no other. What
 // takes up ground tells it by `takes(homes)`, keeps within its home's own square, and stands on the list before all that must keep off it (`takenNear`). `budget.left`: the heights of the land still to be read this frame.

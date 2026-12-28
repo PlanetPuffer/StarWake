@@ -22,7 +22,7 @@ function distances(blocked, n) {
   return far;
 }
 
-const SIDE = 512, drawn = new WeakMap(); // corners kept each way across the arena and past it; and each terrain's own
+const SIDE = 768, drawn = new WeakMap(); // corners kept each way across the arena and as far past it as a wood is planted; and each terrain's own
 /**
  * The ground of `terrain` as it is drawn, flat between its own corners: `at(x, z)`; `corner(a, b)`: the height at CELL times those; `reads`: how many heights that has taken. One for all who
  * ask of a terrain, the chunks that draw it too (surface.js), so that a corner is worked out once.

@@ -121,7 +121,7 @@ export function createTimber({ terrain, seed, shared, sun, fill, cut, fought, ba
     likely: (x, z, y, rough) => (rough < 8 && y > wet ? rough : null),
     *settle({ x, z, rng }) {
       let told = land.reads;
-      const read = () => { const n = land.reads - told; told = land.reads; return n; }; // the heights read since it last gave way
+      function* read() { yield land.reads - told; told = land.reads; } // gives way, telling the heights read since it last did (others read the same land meanwhile)
       const reach = TIMBER.long[1] + 50, bars = [...barsNear(x, z, reach, 14), ...yield* takenNear(x, z, reach)], clear = (px, pz, r) => !bars.some((b) => Math.hypot(b.x - px, b.z - pz) < b.r + r) && !fought(px, pz, TIMBER.off * 0.6);
       let best = null;
       for (let k = 0, from = rng.range(0, 6.3); k < WAYS; k++) { // the way with the gentlest road
@@ -129,7 +129,7 @@ export function createTimber({ terrain, seed, shared, sun, fill, cut, fought, ba
         let steepest = 0, fits = true, last = null;
         for (let i = 0; i <= 28 && fits; i++) {
           const [px, pz] = loop.at(i / 28), y = land.at(px, pz);
-          yield read();
+          yield* read();
           if (last !== null) steepest = Math.max(steepest, Math.abs(y - last) / (loop.whole / 28));
           last = y;
           fits = y > wet && steepest < TIMBER.steep && clear(px, pz, 6) && (cut === null || cut(px, pz, y) > y - 0.02);
@@ -141,13 +141,13 @@ export function createTimber({ terrain, seed, shared, sun, fill, cut, fought, ba
       const shed = stand(-25, 4, 10);
       if (!shed) return null;
       const stacks = [[-14, -19, 0], [-3, -20, 0.1], [-13, 20, 0], [long + 20, -12, 1.5], [long + 22, 4, 1.4], [long + 6, 21, 0.2]].map(([a, b, t]) => { const p = stand(a, b, 6); return p && { ...p, dir: way + t }; }).filter(Boolean);
-      yield read();
-      for (let i = 0; i < 60 && stood.length < STUMPS; i++) { const a = i * 2.4, d = 14 + 2.2 * Math.sqrt(i) * 1.6, p = stand(long + Math.cos(a) * d, Math.sin(a) * d, 2); yield read(); if (p && Math.abs(d - TIMBER.lanes) > 3 && p.y > wet && !stacks.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 7) && !stood.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 5) && Math.cos(a) > -0.5) stood.push({ ...p, size: rng.range(0.8, 1.3) }); }
+      yield* read();
+      for (let i = 0; i < 60 && stood.length < STUMPS; i++) { const a = i * 2.4, d = 14 + 2.2 * Math.sqrt(i) * 1.6, p = stand(long + Math.cos(a) * d, Math.sin(a) * d, 2); yield* read(); if (p && Math.abs(d - TIMBER.lanes) > 3 && p.y > wet && !stacks.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 7) && !stood.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 5) && Math.cos(a) > -0.5) stood.push({ ...p, size: rng.range(0.8, 1.3) }); }
       let tower = null;
-      for (let k = 0; k < 18; k++) { const p = stand(rng.range(-30, long + 30), rng.pick([-1, 1]) * rng.range(38, 62), 9); yield read(); if (p && p.y > wet && (!tower || p.y > tower.y)) tower = p; }
+      for (let k = 0; k < 18; k++) { const p = stand(rng.range(-30, long + 30), rng.pick([-1, 1]) * rng.range(38, 62), 9); yield* read(); if (p && p.y > wet && (!tower || p.y > tower.y)) tower = p; }
       const rounds = [{ x, z, r: TIMBER.yard + 8 }, { x: put(long, 0)[0], z: put(long, 0)[1], r: TIMBER.felling + 8 }, ...Array.from({ length: Math.ceil(long / 14) }, (_, i) => { const [px, pz] = put(i * 14, 0); return { x: px, z: pz, r: TIMBER.lanes + 8 }; }), ...(tower ? [{ x: tower.x, z: tower.z, r: 10 }] : [])];
       const tops = rounds.map((r) => land.at(r.x, r.z) + (r.r === 10 ? 64 : 16));
-      yield read();
+      yield* read();
       settled.push(...rounds);
       const [mx, mz] = put(long / 2, 0);
       return { x: mx, z: mz, long, way, loop, shed: { ...shed, dir: way }, stacks, stumps: stood, tower, luck: rng.range(0, 200), bars: rounds.map((r, i) => ({ ...r, to: tops[i] })) };
