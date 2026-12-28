@@ -1582,12 +1582,12 @@ a cruiser that holds a place and fires on Cairn), `render/cairnground.js` and `c
   | who, over what base, fights each | assault 8 | assault 12 | siege 8 | siege 12 |
   |---|---|---|---|---|
   | nobody firing, everything built, won of 24 (96) | 21.8 | 16.0 | 13.8 | 12.0 |
-  | average, everything built: won, own share (48) | all, 46% | all, 43% | all, 50% | 47 of 48, 44% |
-  | average, usual base: broken, skipped (24) | 1.0, 3.8 | 0.7, 3.8 | 3.7, 7.4 | 3.0, 7.6 |
-  | weak, usual base: broken, skipped (24) | 3.0, 3.8 | 3.2, 3.8 | 5.3, 7.4 | 4.3, 7.6 |
-  | weak, usual base: shot down (24) | 13% | none | 8% | 13% |
+  | average, everything built: won, own share (48) | all, 46% | all, 44% | all, 50% | 47 of 48, 44% |
+  | average, usual base: broken, skipped (48) | 0.8, 3.8 | 0.6, 3.8 | 3.4, 7.4 | 3.0, 7.6 |
+  | weak, usual base: broken, skipped (48) | 3.5, 3.8 | 3.7, 3.8 | 6.0, 7.4 | 5.0, 7.6 |
+  | weak, usual base: shot down (48) | 6% | 4% | 4% | 6% |
 
-  Over 8 and 12 together the base alone wins 18.9 of 24 assaults and 12.9 sieges (18 to 20 and 10 to 14 asked). Raids: all won by everybody, 0.2 to 1.3 broken.
+  Over 8 and 12 together the base alone wins 18.9 of 24 assaults and 12.9 sieges (18 to 20 and 10 to 14 asked). Raids: all won by everybody, 0.2 to 1.4 broken. The longest fight took six minutes.
 
   *Open:* a weak pilot is shot down in some of these fights and on the ground in none. The base that wins alone loses more than on the ground, for each shot of the cruiser breaks one thing.
 - **How it looks:** Cairn is its island as the visit has it, drawn once, with coast, shallows and cloud, its lamps lit at night. A hit is a flash and a ring; then a column of smoke stays for each thing broken, fourteen at
