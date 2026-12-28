@@ -52,7 +52,7 @@ export const SCENES = {
   },
   burnt: {
     words: 'Ten shells and it burns. Nothing else is lost by it', seconds: 5.5, hud: 'comms', rigid: true, fov: 52, fly: AWAY,
-    set() { goingFor(300); until(() => fight.stands.posts.length < 4, 90); run(1); }, eye: (u) => on(-100 + 40 * u, 105, 34 + 10 * u), at: () => on(-4, 0, 14),
+    set() { goingFor(300); until(() => fight.broken.includes('postwest'), 90); run(1); }, eye: (u) => on(-100 + 40 * u, 105, 34 + 10 * u), at: () => on(-4, 0, 14),
   },
   mended: {
     words: 'Fixed for a quarter of its price', seconds: 4, rigid: true, fov: 50, fly: AWAY,

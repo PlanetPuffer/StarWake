@@ -39,6 +39,8 @@ import { WALKERS } from './gen/walkerplan.js';
 import { GAS } from './gen/terrain.js';
 import { ARENA_RADIUS, BATTLE_ARENA_RADIUS, nextBiome, nextEnvironment, seedFor } from './gen/scene.js';
 import { TUNING_DEFAULTS, mergeTuning } from './sim/tuning.js';
+import { unveiled } from './ui/mystery.js';
+import { filling } from './sim/abilities.js';
 import { GIVEN_SHIP, SHIPS, armedLoadout, buy, choosePerk, chooseShip, chooseSide, launchCarry, mergeLoadouts, mergeProgress, resetProgress, shipStats } from './sim/progress.js';
 import { CONSUMABLE_IDS, MAX_LEVEL, MIN_LEVEL } from './sim/arsenal.js';
 import { broodOf, togglePick } from './sim/brood.js';
@@ -512,6 +514,7 @@ function route(ev, cleared, arrivals) {
     case 'explode':
       audio.cut(ev.id);
       if (ev.wreck?.fall && ev.role === 'arsenal') audio.arsenalEnds(heard(ev.pos)); // its magazines, its back, its air
+      else if (ev.role === 'greatgate' && ev.id >= 0) hearGate.ends(ev, sim); // it breaks open: no blast of a ship's
       else audio.explosion(ev.torn ? 1 : ev.size, heard(ev.pos)); // a gun torn off a big ship breaks away, no blast
       break;
     case 'kill': if (ev.by === 'player') audio.killed(cleared); break; // its knocks, under its blast
@@ -748,12 +751,13 @@ function route(ev, cleared, arrivals) {
     case 'pulledBack': audio.phaseblink(); break; // the jump into the bay (see capitalown.js)
     case 'salvaged': audio.pickup('credits'); break;
     case 'supply': case 'postShield': audio.pickup('consumable'); break;
+    case 'postLift': audio.liftOff(heard(ev.pos)); break; // one of an outpost's ships, far off
     case 'lock': audio.lockTone(); break;
     case 'paint': audio.paint(); break;
     case 'storm': hearStorm.told(ev, sim.boss?.phase ?? 1); break; // a Storm Fort's: audio/stormear.js
     case 'organ': // an Organ's: audio/organear.js
     case 'worksGuard': hearOrgan.told(ev, sim); break; // and the same guards' over a gas giant
-    case 'greatgate': hearGate.told(ev); break; // the Gate's: audio/gateear.js
+    case 'greatgate': hearGate.told(ev, sim); break; // the Gate's: audio/gateear.js
     case 'ray': hearRay.told(ev); break; // a Devilfish's: audio/devilfishear.js
     case 'walker': hearWalker.told(ev); break; // a great walker's: audio/walkerear.js
     case 'diver': hearDiver.told(ev); break; // an ocean's diving warship's: audio/diverear.js
@@ -829,6 +833,7 @@ function route(ev, cleared, arrivals) {
     case 'ability': // your side ability, its own sound as it starts
       if (ev.on) audio[ev.id]();
       break;
+    case 'starfall': audio.starfallGo(); break; // your shots let go, all at once
     case 'module':
       if (!ev.on) break;
       if (ev.id === 'repair') audio.repair();
@@ -878,6 +883,7 @@ function frame(dt, alpha, interval = null) {
   hearGhost.listen(sim);
   hearWalker.listen(sim);
   hearDiver.listen(sim);
+  hearGate.listen(sim);
   hearSwarm.listen(sim);
   if (groans(sim)) audio.hullGroan(heard(sim.deadShip.flight.position, FULL));
   audio.setBurner(sim.landing ? burnerRoar(sim, p.flight.position) : 0);
@@ -891,7 +897,7 @@ function frame(dt, alpha, interval = null) {
     creakedAt = sim.time;
   }
   audio.setSnare(mode === 'playing' && p.alive && sim.snare && !sim.gate ? sim.snare.whole : 0);
-  audio.setCarbine(mode === 'playing' && p.alive && p.primary.id === 'beamcarbine' && p.primary.held ? p.primary.ramp : null, gunLevel('beamcarbine'));
+  audio.setCarbine(mode === 'playing' && p.alive && p.primary.id === 'beamcarbine' && p.primary.held && !filling(p) ? p.primary.ramp : null, gunLevel('beamcarbine'));
   if (sec?.phase === 'locking' && sec.lockTarget) audio.lockTick(sec.lockT / sec.stats.lockTime);
   const lock = p.alive && mode !== 'jump' ? enemyLock(sim) : null; // in the tunnel, what you left behind warns of nothing
   if (lock) audio.lockWarn(lock.progress);
@@ -1922,7 +1928,7 @@ function debugCredits() {
 /** Debug: the Starwake yours, as the end of the story will give it, and flown; again, not yours: in the dock between runs, or in flight with this sector built again. */
 function debugGiven() {
   if (mode !== 'hangar' && !sim.player.alive) return;
-  const { ship: had, ...voyage } = progress.voyage;
+  const { ship: had, seen, ...voyage } = progress.voyage;
   progress = chooseShip({ ...progress, ship: 'wayfarer', voyage: had ? voyage : giveShip(voyage) }, GIVEN_SHIP);
   saveProgress();
   saveLoadouts();
@@ -2092,6 +2098,12 @@ const screens = createScreens(document.getElementById('screen'), {
  */
 const dock = createDock(document.getElementById('dock'), {
   onViewCity: viewCity,
+  onUnveiled() { // the ship the story gave has shown itself: once, for good
+    progress = unveiled(progress);
+    saveProgress();
+    saveLoadouts(); // its own loadout, with its ability fitted
+    dock.refresh(progress, loadouts);
+  },
   tuning,
   saves,
   rate,

@@ -404,6 +404,7 @@ export function* buildView(sim, gfx, base = null) {
     pickups.sync(sim.pickups, time);
     lostPods.sync(sim.pods, time);
     decoy.sync(sim.decoy, time);
+    if (sim.baseFight) actors.postGuns(camera.position);
     actors.draw(dt, camera, gfx.renderer.domElement.height, world.foes);
     airfield?.draw(camera, gfx.renderer.domElement.height, world.foes);
     world.bend?.(actors.bends);
@@ -529,6 +530,7 @@ export function* buildView(sim, gfx, base = null) {
         burners?.update(time);
         casters?.sync(gfx.quality);
         world.update(time, camera, gfx.quality, hazards?.dust);
+        if (sim.baseFight) actors.postGuns(camera.position);
         casters?.lay(gfx.quality);
         world.bend?.(actors.bends);
         deadShip?.sync(camera, gfx.quality, time);

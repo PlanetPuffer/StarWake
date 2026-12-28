@@ -87,6 +87,12 @@ export const outpostAt = (id) => OUTPOSTS.find((o) => o.id === id);
 export const POST_FLOOR = 3.5, POST_STRIP = Object.freeze({ off: 27, long: 56, half: 6.5 });
 /** The point of outpost `o` that is `along` its strip's way and `across` it from its middle, [x, z]. */
 export const onPost = ({ x, z, yaw }, along, across) => [x + along * Math.cos(yaw) + across * Math.sin(yaw), z - along * Math.sin(yaw) + across * Math.cos(yaw)];
+/** What of an outpost shoots, each on a stand of its own at the edge of its ground, from the level it comes with (`from`): `at` along and across, how `wide` its stand is and how high `up` it stands on it. All of it is for what flies: nothing lands there. */
+export const POST_GUNS = Object.freeze([['flak', [-55, -32], 7, 6, 2], ['flak', [57, -26], 7, 6, 2], ['flakbattery', [20, -42], 10, 8, 3], ['flakbattery', [-34, -58], 11, 12, 4]].map(([id, at, wide, up, from]) => Object.freeze({ id, at: Object.freeze(at), wide, up, from })));
+/** The pads its ships stand on, the second with the second ship: `at` as above, on the hill beside its ground; `out`, the way along its strip that one leaves. */
+export const POST_PADS = Object.freeze([Object.freeze({ at: Object.freeze([78, 6]), out: 1, from: 3 }), Object.freeze({ at: Object.freeze([-84, -20]), out: -1, from: 4 })]);
+/** The wall behind an outpost at level IV: its corners in turn, along and across; and how high it stands. */
+export const POST_WALL = Object.freeze({ at: Object.freeze([[-74, 6], [-74, -6], [-62, -40], [-26, -56], [26, -60], [60, -44], [70, -12]].map(Object.freeze)), high: 7.7 });
 const HILL = 118, SLOPE_OUT = 26, HILL_REACH = 175; // about how far out a hill's top is level, how far down its side goes on from there, and how far from its middle the land is its own
 /** `y`, the land's own height at (x, z), brought up or down to the top of the outpost's hill there is there. */
 function withHills(x, z, y) {

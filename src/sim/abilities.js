@@ -5,28 +5,33 @@
 // not an ability's. Each ability's rules are here, pure; the world applies them (world.js stepAbility).
 import { Vector3 } from 'three';
 import { ROLE_STATS } from './ai.js';
+import { statsFor } from './arsenal.js';
 import { createModule } from './modules.js';
+import { createShell } from './starfall.js';
 
 /** The slot an ability's state says it is in (a module's is its key's index). */
 const ABILITY_SLOT = 'ability';
 
-/** The abilities that strike at a ship (a ring, a shelling, a clamp's jam, a rider's leap, a gout of acid): each breaks a cloak as it starts, as firing does. */
-export const ATTACKS = new Set(['arcburst', 'mortarstrike', 'tractorclamp', 'launchrider', 'acidspit']);
+/** The abilities that strike at a ship (a ring, a shelling, a clamp's jam, a rider's leap, a gout of acid, a Starfall): each breaks a cloak as it starts, as firing does. */
+export const ATTACKS = new Set(['arcburst', 'mortarstrike', 'tractorclamp', 'launchrider', 'acidspit', 'starfall']);
 
 /**
  * Ability `id` at `level`, ready: a module's state (see modules.js createModule), and what its effect holds while it
- * runs: the ship a clamp holds (`held`), a mortar strike's mark (`strike`: `{ at, t, sent, spots }`, its spot, the
+ * runs: the shots a Starfall holds (`shell`, see starfall.js), the ship a clamp holds (`held`), a mortar strike's mark (`strike`: `{ at, t, sent, spots }`, its spot, the
  * seconds since it was marked, the shells sent and where each lands), which outlives the press, the ships an aegis
  * bubble covers (`warded`), the ids of the ships a ram prow has struck (`struck`), where a siege lock holds the
  * ship (`anchor`) with whether the throttle and boost were held on the last step (`moving`, see freshMove), and the
  * ships a Bloom ability brought to fight for you (`brought`: a Rider's rider, a Raise's risen wreck, a Shoal's skimmers).
  */
 export const createAbility = (id, level) => ({
-  ...createModule(id, level, ABILITY_SLOT), held: null, strike: null, warded: null, struck: null, anchor: null, moving: null, brought: null,
+  ...createModule(id, level, ABILITY_SLOT), shell: id === 'starfall' ? createShell(statsFor(id, level).most) : null, held: null, strike: null, warded: null, struck: null, anchor: null, moving: null, brought: null,
 });
 
 /** Whether ability `a` (or none) is `id` and running now. */
 export const running = (a, id) => a !== null && a.id === id && a.active > 0;
+
+/** Whether a Starfall is filling its shell now (see starfall.js): the main gun fires by itself, at nothing, and no beam is drawn or heard. */
+export const filling = (player) => running(player.ability, 'starfall');
 
 /** What damage to the ship is multiplied by: armour surge's `cut` off it while it runs, else 1. */
 export const takenMul = (a) => (running(a, 'armoursurge') ? 1 - a.stats.cut : 1);

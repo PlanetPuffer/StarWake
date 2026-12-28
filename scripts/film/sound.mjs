@@ -29,11 +29,16 @@ export const OFFLINE = (seconds) => `(() => {
   };
 })()`;
 
-/** In the page, the kit rolling: scene `id` from its start, `frames` of it, heard. */
-export async function hear({ id, frames }) {
+/** In the page, the kit rolling: scene `id` from its start, `frames` of it, heard, with its `music` or without; and what its set-up asked for in its last 0.3 s, an attack's sign begun with the scene. */
+export async function hear({ id, frames, music }) {
+  const { audio } = starwake, own = Object.entries(audio).filter(([name, fn]) => typeof fn === 'function' && !/^(set|resume|suspend|finish|sample|playing)/.test(name)), asked = [];
+  for (const [name, fn] of own) audio[name] = (...args) => { asked.push({ fn, args: args.map((a) => (a && typeof a === 'object' ? { ...a } : a)), sim: starwake.sim, at: starwake.sim.time }); return fn(...args); };
   film.start(id);
+  Object.assign(audio, Object.fromEntries(own));
   for (const type of ['keydown', 'keyup']) window.dispatchEvent(new KeyboardEvent(type, { code: 'KeyM' }));
   if (!__sound.off) throw new Error('M built no sound');
+  if (!music) starwake.audio.setVolume({ ...starwake.audio.volume, music: 0 });
+  for (const { fn, args, sim, at } of asked) if (sim === starwake.sim && sim.time - at < 0.3) fn(...args);
   return __sound.render(frames / 60, (n) => film.steps(id, n, n + 1, frames));
 }
 

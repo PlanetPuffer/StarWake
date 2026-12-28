@@ -93,8 +93,8 @@ for (const level of [1, 2, 3, 4, 5]) for (const broken of [false, true]) {
   });
 }
 
-for (const broken of [false, true]) test(`an outpost${broken ? ', burnt' : ''}: what is drawn is solid, and what is solid is drawn`, () => {
-  const state = { ...BASE_STATES.start, posts: Object.fromEntries(OUTPOSTS.map(({ id }) => [id, { level: 1, broken }])) };
+for (const level of [1, 2, 3, 4]) for (const broken of [false, true]) test(`an outpost at level ${level}${broken ? ', that burnt' : ''}: what is drawn is solid, and what is solid is drawn`, () => {
+  const state = { ...BASE_STATES.start, posts: Object.fromEntries(OUTPOSTS.map(({ id }) => [id, { level, broken }])) };
   for (const o of OUTPOSTS) {
     const stand = standing(state).find((s) => s.at === `post${o.id}`), floor = o.top + POST_FLOOR, points = drawn(state, stand.at).filter((p) => p.y > floor - 0.5);
     assert.equal(stand.y, floor);

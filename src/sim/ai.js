@@ -1083,7 +1083,7 @@ export const leftToYou = (e) => Boolean(e.ace) && !e.friendly;
  * QUARRY_GUARD of its distance, and in a defend), the freighters (a distress call's, an escort's convoy), a defend's
  * station (at QUARRY_STATION of its distance to its hull's reach), and every other enemy of a
  * hostile side that shows (not hidden), flies free (not a part pinned to its host) and is not fenced off (see the
- * world's makeShip: no boss, add, ground site or hostile satellite), nor a bounty's ace (see leftToYou). A
+ * world's makeShip: no boss, add, ground site or hostile satellite), nor a gun of an outpost's (baseguns.js), nor a bounty's ace (see leftToYou). A
  * fenced `ship` fights only your side, so takes no other enemy. A ship still jumping in is no one's quarry yet. An
  * escort on watch (see escort) takes only a ship within ESCORT_REACH of its guard, else none. A rider takes only a
  * ship it may (see rideable). With no one else out, the player or null. Draws nothing.
@@ -1117,7 +1117,7 @@ export function pickQuarry(ship, sim, spare = null) {
   if (sim.station) nearer(sim.station, QUARRY_STATION, sim.station.hull.reach);
   if (ship.presses) nearer(ship.presses, 1, TOWER_REACH); // a dropship over your base, its squad gone (see basefight.js)
   // A ship of your side leaves a rival you have terms with (parley.js).
-  if (!ship.fenced) for (const e of sim.enemies) if (!e.fenced && !leftToYou(e) && !e.hidden && !(e.mount && !e.mount.free) && !(e.terms && ship.friendly)) nearer(e, e.grounded ? QUARRY_ROOTED : 1);
+  if (!ship.fenced) for (const e of sim.enemies) if (!e.fenced && !e.ofPost && !leftToYou(e) && !e.hidden && !(e.mount && !e.mount.free) && !(e.terms && ship.friendly)) nearer(e, e.grounded ? QUARRY_ROOTED : 1);
   return best;
 }
 
@@ -2040,7 +2040,7 @@ function turretQuarry(ship, sim, dt) {
   for (const w of sim.wing) nearer(w);
   for (const f of sim.freighters) nearer(f);
   nearer(sim.station);
-  for (const e of sim.enemies) if (!e.fenced && !e.mount) nearer(e);
+  for (const e of sim.enemies) if (!e.fenced && !e.ofPost && !e.mount) nearer(e);
   ai.quarry = best;
 }
 

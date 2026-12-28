@@ -475,6 +475,10 @@ export const SCENES = {
   raidersfar: RAIDERS(4), // the same four times as far off, at fighting distance
   starwake: STARWAKE(SPACE('belt', 1, LOOK_BACK)), // the Starwake, its wake at its longest across the view
   starwakefight: STARWAKE(RAIDERS(1)), // …and in a full fight, to set beside `raiders`
+  starfall: STARWAKE(`sw.progress.items.scatter = 5; sw.progress.items.starfall = 5; sw.run.loadouts.starwake = { ...sw.run.loadouts.starwake, primary: { id: 'scatter', level: 5 } }; ${RAIDERS(1)} // …and with a full shell of its own ability's shots hanging about it
+    if (!sw.sim.player.ability) throw new Error('no ability');
+    { const p = sw.sim.player; p.ability.cooldown = 0; send('keydown', 'KeyX'); sw.advance(1 / 60); send('keyup', 'KeyX'); sw.advance(4.7); // (held 5 s at level 5)
+      if (p.ability.shell.count < 40) throw new Error('hanging: ' + p.ability.shell.count); }`),
   armour: ARMOUR(SPACE('belt', 6)), // you in the Bastion's Bolt-on armour
   beasts: RAIDERS(1, ['leech', 'jelly', 'barbshell', 'rider']), // the wild animals
   odd: RAIDERS(1, ODD), // the odd ones, the parts they carry on them
@@ -945,7 +949,7 @@ export const SCENES = {
   // The same with the trade port at V, its cranes, carts and ships: beside `basecity`, `basedrop` and `basefight`, what it costs.
   portcity: `sw.showBase('fullport', 'cityfar');`, portdrop: `sw.showBase('fullport', 'drop');`, portview: `sw.showBase('fullport', 'port');`, portbare: `sw.showBase('full', 'port');`,
   portfight: ATTACKED('{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }', 'fullport'),
-  // The same with four outposts on their hills, one of them burnt: beside `portcity` and `portfight`, what they cost; and from over the north one, the town behind it, at peace and in the fight.
+  // The same with four outposts at IV on their hills: beside `portcity` and `portfight`, what they cost; and from over the north one, the town behind it, at peace and in the fight.
   postcity: `sw.showBase('fullposts', 'cityfar');`, postfight: ATTACKED('{ x: 330, y: 300, z: 420 }', '{ x: 90, y: 225, z: 20 }', 'fullposts'),
   ...Object.fromEntries([['postnear', 'fullposts'], ['postbare', 'fullport']].map(([name, how]) => [name, ATTACKED('{ x: 150, y: 235, z: -1275 }', '{ x: 60, y: 180, z: -1000 }', how)])),
   // The city as it reacts (render/base/mood.js): the same two fights with the sirens' beams going round, and View city over a feast at its height.

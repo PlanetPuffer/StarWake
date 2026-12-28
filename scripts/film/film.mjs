@@ -1,11 +1,11 @@
 // A film of the built game, from a file that holds only its scenes (see kit.js for what they are made of), on the GPU,
 // your ship flown by the scenes, no port used and no save touched. Needs ffmpeg for a film.
 //
-//   npm run film -- <name or scene file> <out folder> [--stills [--at 0.1,0.2] [--zoom n]] [--only a,b] [--mb n] [--quality low] [--html x.html] [--sound]
+//   npm run film -- <name or scene file> <out folder> [--stills [--at 0.1,0.2] [--zoom n]] [--only a,b] [--mb n] [--quality low] [--html x.html] [--sound [effects]]
 //
 // <name>: a file of scripts/film/scenes. Writes `<name>.mp4`
 // (1280x720, 60 fps, under 20 MB) and `<name>-frames.jpg`, 20 of its frames. `--stills`: no film but `<name>-stills.jpg`, three pictures a scene:
-// look at that before filming; `--at`: so many a scene as these shares of it, for what lasts a second; `--zoom`: the middle of each, `n` times as large. `--only`: those scenes, in that order. `--sound`: with the game's own sound, each scene flown a second time to hear it. `--mb`: about how large the film is to be (18). `--quality`: `low`, not High. `--html`: another build. Any other `--key value` goes to the
+// look at that before filming; `--at`: so many a scene as these shares of it, for what lasts a second; `--zoom`: the middle of each, `n` times as large. `--only`: those scenes, in that order. `--sound`: with the game's own sound (`--sound effects`: no music), each scene flown a second time to hear it. `--mb`: about how large the film is to be (18). `--quality`: `low`, not High. `--html`: another build. Any other `--key value` goes to the
 // scene file, which says what it takes.
 //
 // A Chrome that stalls or crashes is ended and its scene filmed again in a fresh one; twice, and the run ends with the
@@ -20,14 +20,14 @@ import { FPS, join as joinFilm, rateFor, reel } from './encode.mjs';
 import { address, writeSheet } from './sheet.mjs';
 import { OFFLINE, dub, hear } from './sound.mjs';
 
-const here = dirname(fileURLToPath(import.meta.url)), usage = 'usage: npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--mb n] [--html x.html] [--sound]';
+const here = dirname(fileURLToPath(import.meta.url)), usage = 'usage: npm run film -- <name or scene file> <out folder> [--stills] [--only a,b] [--mb n] [--html x.html] [--sound [effects]]';
 
 /** `argv` as the names given and the `--key value` (or bare `--key`) options. */
 export function parse(argv) {
   const names = [], opts = {};
   for (let i = 0; i < argv.length; i++) {
     if (!argv[i].startsWith('--')) names.push(argv[i]);
-    else opts[argv[i].slice(2)] = i + 1 < argv.length && !argv[i + 1].startsWith('--') && !['--stills', '--sound'].includes(argv[i]) ? argv[++i] : true;
+    else opts[argv[i].slice(2)] = i + 1 < argv.length && !argv[i + 1].startsWith('--') && argv[i] !== '--stills' && (argv[i] !== '--sound' || argv[i + 1] === 'effects') ? argv[++i] : true;
   }
   return { names, opts };
 }
@@ -96,7 +96,7 @@ async function main(argv) {
     const sounds = [];
     for (const id of only) {
       const tab = await open(browser, { scripts: [OFFLINE(scenes[id].seconds)] });
-      sounds.push(await within(LIMIT.set + 10 * scenes[id].seconds, 'a scene to be heard', tab.evaluate(hear, { id, frames: Math.round(scenes[id].seconds * FPS) })));
+      sounds.push(await within(LIMIT.set + 10 * scenes[id].seconds, 'a scene to be heard', tab.evaluate(hear, { id, frames: Math.round(scenes[id].seconds * FPS), music: opts.sound !== 'effects' })));
       await tab.context().close();
     }
     return sounds;

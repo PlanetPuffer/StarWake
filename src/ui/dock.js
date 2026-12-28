@@ -19,9 +19,9 @@
 // The foot holds your credits and best score, Reset progress (between runs) and Launch, or Resume mid-run. Buying
 // and saving go through main.js, which hands the new progress back with `refresh`.
 import { BROOD_STAKES, broodFile, broodUpgrades } from './broodmodel.js';
-import { CONSUMABLE_IDS, ITEMS, itemFor } from '../sim/arsenal.js';
+import { CONSUMABLE_IDS, ITEMS, MAX_LEVEL, itemFor } from '../sim/arsenal.js';
 import { keyText } from '../input/bindings.js';
-import { armedLoadout, ownedIds, shipStats } from '../sim/progress.js';
+import { GIVEN_SHIP, armedLoadout, levelOf, ownedIds, shipStats } from '../sim/progress.js';
 import { shipIn } from '../sim/capitalstate.js';
 import { SIDES } from '../sim/sides.js';
 import { AUTOSAVE_ID, MAX_NAME } from '../platform/savefmt.js';
@@ -30,15 +30,16 @@ import { addCounts, addSideCounts } from '../sim/encounters.js';
 import { CLASS_NAMES, encounterFacts } from '../sim/encounterfacts.js';
 import { entrySide, pageOf } from '../sim/encounterpages.js';
 import { playerLook } from '../gen/playerlook.js';
+import { UNKNOWN, stageOf, toUnveil } from './mystery.js';
 import { createPreview } from '../render/preview.js';
 import { createShowView } from '../render/show.js';
 import { VIEWS, createCapitalView } from '../render/capitalview.js';
 import { encounterVariants } from '../sim/encountervariants.js';
-import { rankTrack, shopCategories, sideBadge, switchCards } from './hangar.js';
+import { ownLine, rankTrack, shopCategories, sideBadge, switchCards } from './hangar.js';
 import { SLOTTED, consumableSlots, loadoutRows, pickLoadout, row as itemRow } from './loadout.js';
 import {
   SLOT_GROUPS, blueprintSlots, bossPhases, clockText, colorChip, damageKinds, destroyedLine, dockTabs, eliteBadge, encounterHeader, encounterPage, encounterRail, focusKey, foundLine, paneCaption,
-  masteryPanel, pinLayout, shipChoices, shipSheet, shopView, stepVariant, tabStep, timesDefeated, variantBar, viewAfter,
+  masteryPanel, pinLayout, shipChoices, shipSheet, stepVariant, tabStep, timesDefeated, variantBar, viewAfter,
 } from './dockmodel.js';
 import { capitalTab } from './capitalmodel.js';
 import { createBaseMap } from './basemap.js';
@@ -136,7 +137,7 @@ function drawSheet(parent, sheet, compact, pick = null) {
       el('span', 'sheet-trait-name', callout, t.name);
       el('span', 'sheet-trait-rule', callout, t.rule);
     }
-    el('div', 'sheet-signature', parent, sheet.signature);
+    if (sheet.signature) el('div', 'sheet-signature', parent, sheet.signature);
   }
   const rows = el('div', 'sheet-rows', parent);
   for (const r of sheet.rows) {
@@ -158,9 +159,10 @@ function drawSheet(parent, sheet, compact, pick = null) {
 /**
  * Ship `ship`'s mastery panel (see dockmodel.js masteryPanel) into `parent`, its toggles told apart from another
  * copy's by `where`: the bar toward the next rank with its line, then each rank with its two perks as toggles, the
- * chosen one pressed, a rank not reached greyed with the mastery it comes at.
+ * chosen one pressed, a rank not reached greyed with the mastery it comes at. Nothing for a ship with none (null).
  */
 function drawMastery(parent, panel, ship, where) {
+  if (!panel) return;
   const box = el('div', 'mastery', parent);
   el('div', 'mastery-head', box, 'Mastery');
   const bar = el('div', 'mastery-bar', box);
@@ -185,19 +187,20 @@ function drawMastery(parent, panel, ship, where) {
 
 /**
  * `tuning` is the live tuning, so the numbers shown are the ones the ship flies with. `onBuy(purchase)`,
- * `onChooseShip(id)`, `onChooseSide(id)`, `onChoosePerk(ship, rank, choice)`, `onPickMate(id)` (a pilot of your side into or out of your squadron), `onFitRelic(id)` (a relic in, or out), `onBuyMate(id, track)` (a squadron upgrade
+ * `onUnveiled()` (the ship the story gave has been unveiled: main.js saves it and redraws the dock), `onChooseShip(id)`, `onChooseSide(id)`, `onChoosePerk(ship, rank, choice)`, `onPickMate(id)` (a pilot of your side into or out of your squadron), `onFitRelic(id)` (a relic in, or out), `onBuyMate(id, track)` (a squadron upgrade
  * for a pilot of your side, see squadron.js buyMate) and `onReset()` (after the player confirms) ask main.js to change the progress; it then calls
  * `refresh`. `onLoadout(loadout)` gets the flown ship's loadout after every slot pick (the saved one between runs, the
  * run's mid-run; main.js keeps it): the pick applied to what it was (see loadout.js pickLoadout), so another side's gear
  * in another slot is kept; `draft` shows it armed. `onLaunch()` starts a run and `onResume()` flies on mid-run (aboard,
  * back to the bay). `rate(idle)` is the frames a second its preview draws at (see preview.js). Esc is main.js's: mid-run it goes back to the pause screen, or aboard to the bay.
  */
-export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onChooseSide, onChoosePerk, onPickMate = () => {}, onFitRelic = () => {}, onBuyMate = () => {}, onFix = () => {}, onImprove = () => {}, onBuyOwn = () => {}, onBase = () => {}, onReset, onLaunch, onResume, onLoadout, onViewCity = () => {}, rate, saves = null }) {
+export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onChooseSide, onChoosePerk, onPickMate = () => {}, onFitRelic = () => {}, onBuyMate = () => {}, onFix = () => {}, onImprove = () => {}, onBuyOwn = () => {}, onBase = () => {}, onReset, onLaunch, onResume, onLoadout, onViewCity = () => {}, onUnveiled = () => {}, rate, saves = null }) {
   let progress = null, draft = null, midRun = false, tab = 'shop', confirming = false;
   let aboard = false;    // mid-run, landed on your capital: a pick is a refit at once, and the consumable kinds are open
   let inMaw = false;     // …and that capital the Hive-ark, whose maw the way back is named for
   let flown = null;      // the ship flown: the hangar's selected one between runs, the run's own mid-run
   let loadouts = null;   // every owned ship's loadout (the saved ones between runs, the run's mid-run); `draft` is the flown one's, armed
+  let lifting = null;    // while the ship nobody knew is unveiled: `{ done, stop }`
   let viewed = null;     // the ship the Shop shows and sells upgrades for: the flown one until another is picked
   let run = null;  // mid-run, the run so far (run.js runSoFar: { defeated, elites, sideDefeats, battlesWon, voyage }), banked only when it ends
   let seen = null; // what the Encounters and Log tabs count: the banked record, with the run so far mid-run
@@ -352,6 +355,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
    */
   function updateLook() {
     const id = tab === 'shop' ? viewed : flown;
+    if (id === UNKNOWN) return showUnknown();
     const ship = shipStats(progress, id);
     const loadout = id === flown ? draft : armedLoadout(progress, loadouts[id] ?? null, id);
     const guns = relicFitted(progress) === 'twoguns';
@@ -360,6 +364,38 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     shownKey = key;
     look = playerLook(ship, loadout);
     preview.show(look.plan, look.palette, { guns });
+  }
+
+  /** The ship nobody knows, all black (render/mysteryship.js), as far out of it as the story has brought it. */
+  function showUnknown() {
+    const key = JSON.stringify([UNKNOWN, stageOf(progress), progress.side]);
+    if (key === shownKey) return;
+    shownKey = key;
+    const ship = shipStats(progress, GIVEN_SHIP);
+    preview.showUnknown(playerLook(ship, armedLoadout(progress, loadouts[GIVEN_SHIP] ?? null, GIVEN_SHIP)), stageOf(progress));
+  }
+
+  /**
+   * It is won, and the hangar opens for the first time since: the Shop on it, and the black peels away; then, or at any
+   * key, its name and numbers stand there (`onUnveiled` saves that they have been).
+   */
+  function unveil() {
+    tab = 'shop';
+    shopCat = 'ships';
+    viewed = UNKNOWN;
+    const done = () => {
+      if (!lifting) return;
+      document.removeEventListener('keydown', skip, true);
+      lifting = null;
+      onUnveiled();
+    };
+    const skip = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      preview.settle();
+    };
+    lifting = { done, stop: () => { document.removeEventListener('keydown', skip, true); lifting = null; } };
+    document.addEventListener('keydown', skip, true);
   }
 
   /** The side whose look the chosen entry is staged in: its page's, where that side builds it (null for none). */
@@ -644,6 +680,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
       lv.setAttribute('aria-label', `Level ${c.level} of ${c.maxLevel}`);
       for (let i = 1; i <= c.maxLevel; i++) el('i', i <= c.level ? 'pip on' : 'pip', lv);
     } else if (c.held !== undefined) lv.textContent = `Held ${c.held}`;
+    if (c.label === null) return; // nothing to buy: the ship nobody knows
     const b = button(row, 'hcard-buy', c.label, { act: c.action ?? 'none', key: c.key });
     b.disabled = c.action === null;
     if (c.action === 'buy' && !c.affordable) fallShort(b);
@@ -691,9 +728,10 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     el('h3', 'shop-detail-name', detailBox, c.name);
     if (c.maxLevel !== null) el('span', 'card-level', detailBox, c.level === null ? 'Locked' : `Level ${c.level}/${c.maxLevel}`);
     if (c.held !== undefined) el('span', 'card-level', detailBox, `Held: ${c.held}`);
-    el('p', 'card-blurb', detailBox, c.blurb);
+    for (const line of c.lines ?? [c.blurb]) el('p', 'card-blurb', detailBox, line);
     if (c.effect) el('span', 'card-effect', detailBox, c.effect);
     if (c.matchup) el('span', 'card-matchup', detailBox, c.matchup);
+    if (c.label === null) return;
     const b = button(detailBox, 'hcard-buy shop-detail-buy', c.label, { act: c.action ?? 'none', key: c.key, at: 'detail' });
     b.disabled = c.action === null;
     if (c.action === 'buy' && !c.affordable) fallShort(b);
@@ -837,9 +875,9 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
   const SHOP_FOR = { ship: 'ships', primary: 'weapons', secondary: 'weapons', shield: 'defence', module: 'defence', ability: 'side', consumable: 'consumables' };
 
   /** Under a slot's choices, between runs: the way to the Shop category that sells more for it. */
-  function drawShopLink(parent, group) {
+  function drawShopLink(parent, group, cat = SHOP_FOR[group]) {
     if (midRun) return; // the Shop is closed mid-run
-    button(parent, 'loadout-shop', 'Get more in the Shop', { act: 'shop-cat', cat: SHOP_FOR[group] });
+    button(parent, 'loadout-shop', 'Get more in the Shop', { act: 'shop-cat', cat });
   }
 
   /**
@@ -853,6 +891,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     const listEl = el('div', 'choices', sectionEl);
     for (const s of ships) {
       const choice = button(listEl, 'choice choice-ship', '', { act: 'ship', id: s.id }, { pressed: s.flying, disabled: s.refused !== null });
+      if (s.id === UNKNOWN) choice.classList.add('choice-unknown');
       choice.setAttribute('aria-label', [s.name, s.role, s.refused, s.flying ? 'flying' : null].filter(Boolean).join(', '));
       const top = el('span', 'choice-top', choice);
       const who = el('span', 'choice-who', top); // the role beside the name: a line saved on every ship
@@ -890,13 +929,14 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
     for (const id of ownedIds(progress, group, flown)) {
       const elsewhere = others.findIndex((s, i) => i !== slot && s?.id === id);
       const fitted = row.id === id;
-      const level = progress.items[id];
+      const level = levelOf(progress, id), said = level === null ? null : `Level ${level}`;
       const choice = button(listEl, 'choice', '', { act: 'pick', group, slot: String(slot), id }, { pressed: fitted, disabled: elsewhere >= 0 });
-      choice.setAttribute('aria-label', `${ITEMS[id].name}, level ${level}${fitted ? ', fitted' : ''}`); // short; its numbers describe it
+      choice.setAttribute('aria-label', [ITEMS[id].name, said?.toLowerCase(), fitted ? 'fitted' : null].filter(Boolean).join(', ')); // short; its numbers describe it
       const top = el('span', 'choice-top', choice);
       el('span', 'card-name', top, ITEMS[id].name);
-      el('span', fitted ? 'choice-fitted' : 'card-level', top, fitted ? `Fitted · Level ${level}` : `Level ${level}`);
+      el('span', fitted ? 'choice-fitted' : 'card-level', top, [fitted ? 'Fitted' : null, said].filter(Boolean).join(' · '));
       el('span', 'card-blurb', choice, elsewhere >= 0 ? g.taken(elsewhere) : ITEMS[id].blurb);
+      if (ITEMS[id].ship && level < MAX_LEVEL) el('span', 'card-effect', choice, ownLine(progress, id)); // (its next level: what the story's prize grows into)
       const line = matchupLine(kindOf(id));
       if (line) el('span', 'card-matchup', choice, line);
       const stats = el('span', 'choice-stats', choice);
@@ -912,7 +952,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
       const empty = button(listEl, 'choice choice-empty', '', { act: 'pick', group, slot: String(slot), id: '' }, { pressed: row.id === null });
       el('span', 'card-name', empty, 'Empty');
     }
-    drawShopLink(sectionEl, group);
+    drawShopLink(sectionEl, group, ITEMS[row.id]?.ship ? 'upgrades' : undefined); // (a ship's own is sold among its upgrades)
   }
 
   /** A layer-by-layer list of what each kind of damage does to it: green for strong, red for weak. */
@@ -1513,7 +1553,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
       }
       case 'ship':
         if (d.id === flown) break;
-        viewed = shopView(d.id); // the Shop views the ship you fly
+        viewed = d.id; // the Shop views the ship you fly
         onChooseShip(d.id);
         break;
       case 'slot':
@@ -1677,7 +1717,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
       seen = recordSeen();
       loadouts = l;
       flown = ship;
-      viewed = shopView(ship);
+      viewed = ship;
       draft = armedLoadout(p, l[ship] ?? null, ship);
       midRun = m;
       aboard = a;
@@ -1691,10 +1731,12 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
       capitalPick = null;
       baseMap.reset();
       selected = { group: 'primary', index: 0 };
+      if (!midRun && toUnveil(p)) unveil();
       preview ??= createPreview({ rate, onChange: () => { if (!root.hidden) render(); } }); // a lost or restored context redraws the notes and labels
       root.hidden = false; // shown before drawing, so the preview has a size
       render();
       foot.querySelector('.dock-launch').focus();
+      if (lifting) preview.lift(lifting.done);
     },
     /**
      * Redraw for changed progress and loadouts (after a purchase, a ship choice or a reset; see viewAfter), and aboard
@@ -1708,7 +1750,10 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
       loadouts = l;
       carrying = c;
       draft = armedLoadout(p, l[flown] ?? null, flown);
+      const won = !midRun && !lifting && toUnveil(p);
+      if (won) unveil();
       render();
+      if (won) preview.lift(lifting.done);
     },
     /** Aboard, the bay's clock: `seconds` left on it (landing.js bayModel's timeLeft), or null for none shown. */
     setClock(seconds) {
@@ -1722,6 +1767,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
       if (!root.hidden) turnPreview();
     },
     close() {
+      lifting?.stop();
       root.hidden = true;
       clock.hidden = true;
       preview?.stop();

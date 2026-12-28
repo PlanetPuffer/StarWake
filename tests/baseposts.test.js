@@ -2,10 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { OUTPOSTS, POST_FLOOR, POST_STRIP, onPost, outpostAt } from '../src/gen/baseplan.js';
-import { POST_PRICES, breakAt, fall, fixAll, mergeBase, newBase, onDuty, sceneOf, tryAct, yardOn } from '../src/sim/base.js';
-import { POST_BREAKS, attackCard, drawBroken, knownOf, postFor, settleAlone, worthTaking } from '../src/sim/baseattack.js';
+import { LANDINGS, OUTPOSTS, POST_FLOOR, POST_STRIP, onPost, outpostAt } from '../src/gen/baseplan.js';
+import { POST_PRICES, breakAt, fall, fixAll, mergeBase, newBase, onDuty, postLeft, sceneOf, tryAct, yardOn } from '../src/sim/base.js';
+import { POST_BREAKS, attackCard, drawBroken, guardOf, knownOf, postFor, settleAlone, worthTaking } from '../src/sim/baseattack.js';
 import { POST_RAID, SOONER } from '../src/sim/baseposts.js';
+import { POST_KEEPS, POST_UP, padOf } from '../src/sim/baseships.js';
 import { createRng } from '../src/core/rng.js';
 import { createBlips, radarBlips } from '../src/ui/radarmodel.js';
 import { messageFor } from '../src/ui/messages.js';
@@ -29,7 +30,7 @@ function fly(sim, seconds, { at = [0, 840, 0], until = () => false, each = () =>
 }
 const over = (side, along = 0, off = 0, high = 20) => { const o = outpostAt(side), [x, z] = onPost(o, along, POST_STRIP.off + off); return [x, o.top + POST_FLOOR + high, z]; };
 
-test('bought each by itself, in any order, 5,000 each, and there is no second level to buy', () => {
+test('bought each by itself, in any order, and improved a level at a time to IV: 5,000, 8,000, 14,000 and 24,000', () => {
   for (const order of [KEYS, KEYS.toReversed()]) {
     let base = newBase();
     for (const at of order) {
@@ -37,13 +38,31 @@ test('bought each by itself, in any order, 5,000 each, and there is no second le
       assert.deepEqual([r.ok, r.cost], [true, POST_PRICES[0]]);
       assert.deepEqual(tryAct(base, { do: 'buy', at }, 4990).why, { short: 10 });
       assert.deepEqual(tryAct(r.base, { do: 'buy', at }).why, { taken: true });
-      assert.deepEqual(tryAct(r.base, { do: 'improve', at }).why, { most: true });
       base = r.base;
     }
     assert.deepEqual(base.posts, withPosts(newBase()).posts);
   }
-  assert.equal(POST_PRICES[0], 5000);
+  assert.deepEqual(POST_PRICES, [5000, 8000, 14000, 24000]);
+  let one = withPosts(newBase(), ['east']);
+  for (const [i, cost] of POST_PRICES.slice(1).entries()) {
+    assert.deepEqual(tryAct(one, { do: 'improve', at: 'posteast' }, cost - 1).why, { short: 1 });
+    const r = tryAct(one, { do: 'improve', at: 'posteast' }, cost);
+    assert.deepEqual([r.ok, r.cost, r.base.posts], [true, cost, { east: { level: i + 2 } }]);
+    one = r.base;
+  }
+  assert.deepEqual(tryAct(one, { do: 'improve', at: 'posteast' }).why, { most: true });
   assert.equal(tryAct(newBase(), { do: 'buy', at: 'postsouthwest' }).ok, false);
+});
+
+test('a hit breaks its top level alone: it works a level lower, and that level is mended for a quarter of its own price', () => {
+  for (const [i, cost] of [1250, 2000, 3500, 6000].entries()) {
+    const level = i + 1, base = withPosts(newBase(), ['west'], level), hit = breakAt(base, 'postwest');
+    assert.deepEqual([postLeft(base, 'west'), postLeft(base, 'west', ['postwest']), postLeft(hit, 'west'), postLeft(base, 'east')], [level, i, i, 0]);
+    const fix = tryAct(hit, { do: 'fix', at: 'postwest' });
+    assert.deepEqual([fix.cost, fix.base.posts], [cost, base.posts]);
+    assert.equal(tryAct(hit, { do: 'improve', at: 'postwest' }).ok, false);
+    assert.deepEqual(mergeBase(JSON.parse(JSON.stringify(hit))).base, hit);
+  }
 });
 
 test('broken it is mended for a quarter, an eighth after the fall, less with a Workshop, by the yard for nothing, and never salvaged', () => {
@@ -83,8 +102,10 @@ test('one attack in two goes for one, the first whole one in an order drawn; a R
   assert.deepEqual([knownOf(radar(1), going[0]).post, knownOf(radar(2), going[0]).post], [undefined, first]);
 });
 
-test('skipped, it breaks 4 times in 10 in the place of one other thing, and nothing else of the attack is drawn anew', () => {
-  let hit = 0, n = 0;
+test('skipped, it breaks 4, 3, 2 or 1 times in 10 by its level, in the place of one other thing; at level I nothing else of the attack is drawn anew', () => {
+  const often = [1, 2, 3, 4].map((level) => { let hit = 0, n = 0; for (let seed = 0; seed < 1500; seed++) { const base = withPosts(BASES.tenth, SIDES, level), { fight } = attackCard({ seed, k: 8, curve: 8, by: 'compact' }); if (fight.posts) { n++; hit += SIDES.filter((s) => settleAlone(base, fight).base.posts[s].broken).length; } } return hit / n; });
+  often.forEach((p, i) => assert.ok(Math.abs(p - POST_BREAKS[i]) < 0.05, `${i + 1}: ${p}`));
+  assert.deepEqual(POST_BREAKS, [0.4, 0.3, 0.2, 0.1]);
   for (let seed = 0; seed < 1500; seed++) {
     const { fight } = attackCard({ seed, k: 8, curve: 8, by: 'compact' }), bare = settleAlone(BASES.tenth, fight), got = settleAlone(withPosts(BASES.tenth), fight);
     assert.deepEqual(got, settleAlone(withPosts(BASES.tenth), fight));
@@ -92,9 +113,9 @@ test('skipped, it breaks 4 times in 10 in the place of one other thing, and noth
     assert.ok(broken.length <= 1 && (fight.posts || !broken.length));
     if (!broken.length) assert.deepEqual({ ...got.base, posts: {} }, bare.base);
     else assert.equal(got.broken, Math.max(1, bare.broken));
-    if (fight.posts) { n++; hit += broken.length; }
   }
-  assert.ok(Math.abs(hit / n - POST_BREAKS) < 0.05, `${hit / n}`);
+  const guard = (level) => guardOf(withPosts(BASES.tenth, ['west', 'south'], level)) - guardOf(BASES.tenth);
+  assert.deepEqual([1, 2, 3, 4].map(guard), [0, 4, 8, 12], 'two for each level above the first');
   assert.deepEqual(drawBroken(newBase(), 0, createRng(1), [], 'posteast'), ['posteast']);
 });
 
@@ -247,7 +268,7 @@ test('left before it is settled it breaks as often as one nobody guards; won, it
   assert.equal(onDuty(sim.baseFight.settle().base).length, 0);
 });
 
-test('on the map: four marks at its edge on their own bearings, what one does said before it is bought, what a hit costs after; no level that is not there', () => {
+test('on the map: four marks at its edge on their own bearings, what one does said before it is bought, what a hit costs after, and what the next level adds', () => {
   const model = (base, pick, more = {}) => baseMapModel({ ...startingProgress(1), credits: 6000, base }, { pick }, more), posts = model(newBase(), null).places.filter((p) => p.kind === 'post');
   assert.deepEqual(posts.map((p) => p.at), KEYS);
   for (const [i, p] of posts.entries()) {
@@ -262,9 +283,142 @@ test('on the map: four marks at its edge on their own bearings, what one does sa
   assert.match(model(newBase(), 'postsouth').panel.then, /raids sooner/);
   const built = model(withPosts(newBase()), 'postwest').panel;
   assert.match(built.line, /full shield.* Hit, 1,250 to fix\.$/);
-  assert.deepEqual([built.sub, built.then, built.buttons], ['Level I', '', []]);
+  assert.deepEqual([built.sub, built.hits, built.then, built.buttons.map((b) => b.label)], ['Level I', null, 'Level II: two flak guns.', ['Improve']]);
+  const [, , three, four] = [1, 2, 3, 4].map((level) => model(withPosts(newBase(), SIDES, level), 'postwest').panel);
+  assert.deepEqual([three.sub, three.hits.words, three.then], ['Level III', 'HITS AIR', 'Level IV: a second flak battery and a second, better ship.']);
+  assert.match(three.line, / Two flak guns, a flak battery, a ship\. Hit, 3,500 to fix\.$/);
+  assert.deepEqual([four.then, four.buttons], ['At its best.', []]);
+  const lost = [2, 3].map((level) => model(breakAt(withPosts(newBase(), SIDES, level), 'postwest'), 'postwest').panel);
+  assert.deepEqual(lost.map((p) => [p.line, p.hits?.words]), [['Level II broken. Works as level I.', undefined], ['Level III broken. Works as level II.', 'HITS AIR']]);
   const hit = model(breakAt(withPosts(newBase()), 'postwest'), 'postwest').panel;
   assert.equal(hit.line, 'Broken. It does nothing till fixed.');
   assert.deepEqual(hit.buttons.map((b) => b.label), ['Fix']);
   assert.match(model(withPosts(newBase()), null, { foe: { by: 'compact', size: 'raid', drops: 3, post: 'west' } }).panel.line, /They will go for the west outpost\.$/);
+});
+
+// ---------- what it shoots with, and its ships ----------
+
+const near = (o, far = 0, up = 80) => new Vector3(o.x + far, o.top + POST_FLOOR + up, o.z);
+/** One of theirs, `role`, made at `at` and never worn down. */
+function foeAt(sim, at, role = 'gunboat') {
+  const [e] = sim.spawnGroup(role, at, 1, undefined, undefined, { side: 'hegemony' });
+  e.dmg.hull = e.dmg.hullMax = 1e7;
+  return e;
+}
+
+test('from level II it has guns of its own, two flak guns, then one flak battery, then two; they are none of the base\'s', () => {
+  for (const [level, roles] of [[1, []], [2, ['flak', 'flak']], [3, ['flak', 'flak', 'flakbattery']], [4, ['flak', 'flak', 'flakbattery', 'flakbattery']]]) {
+    const sim = baseSim({ base: withPosts(BASES.start, ['west'], level), quiet: true }), fight = sim.baseFight;
+    assert.deepEqual(fight.postGuns.all.map(({ ship }) => ship.role), roles);
+    assert.equal(fight.guns.guns.length, 2);
+    const wreck = baseSim({ base: breakAt(withPosts(BASES.start, ['west'], level), 'postwest'), quiet: true }).baseFight;
+    assert.equal(wreck.postGuns.all.length, Math.max(0, roles.length - (level === 2 ? 2 : 1)), 'without its top level');
+  }
+});
+
+test('its guns sleep, no part of the fight, till an enemy flies near, and each hits what flies and nothing on the ground', () => {
+  const o = outpostAt('west'), sim = baseSim({ base: withPosts(BASES.start, SIDES, 4), quiet: true }), { postGuns } = sim.baseFight;
+  fly(sim, 2);
+  assert.deepEqual([postGuns.all.length, postGuns.awake.length], [16, 0]);
+  assert.ok(postGuns.all.every(({ ship }) => !sim.enemies.includes(ship)));
+  const [{ ship: tank }] = sim.baseFight.driven.setDown('west', { x: o.x + 150, z: o.z });
+  fly(sim, 3);
+  assert.equal(postGuns.awake.length, 0, 'nor for what drives');
+  const blips = createBlips(), squares = () => blips.slice(0, radarBlips(sim, { position: near(o, 0, 60), quaternion: sim.player.flight.quaternion }, [], blips)).filter((b) => b.shape === 'square').length, before = squares();
+  assert.ok(before > 0, 'what drives there is on it');
+  const e = foeAt(sim, near(o, 200, 160)), shot = new Set();
+  const hits = fly(sim, 14, { each: () => { e.flight.position.copy(near(o, 200, 160)); for (const { ship } of postGuns.awake) { assert.ok(ship.ai.quarry === null || ship.ai.quarry === e); if (ship.ai.quarry) shot.add(ship.id); } } }).filter((ev) => ev.type === 'hit' && ev.targetId === e.id);
+  assert.equal(postGuns.awake.length, 4, 'that outpost\'s alone');
+  assert.equal(squares(), before, 'no square comes on the radar with them');
+  assert.equal(shot.size, 4);
+  assert.ok(e.dmg.hull + e.dmg.shield < 1e7 + e.dmg.shieldMax - 20, `they hurt it (${hits.length})`);
+  assert.equal(tank.dmg.hull, tank.dmg.hullMax);
+  e.alive = false;
+  fly(sim, 3);
+  assert.equal(postGuns.awake.length, 0, 'and sleep again');
+});
+
+test('its guns are no mark of theirs and nothing hurts them: they go with the level they came with', () => {
+  const sim = baseSim({ base: withPosts(BASES.start, ['north'], 3), posts: ['north'], quiet: true }), { postGuns, stands } = sim.baseFight, o = outpostAt('north');
+  const e = foeAt(sim, near(o, 120, 60), 'strafer');
+  sim.player.flight.position.set(900, 840, 900);
+  fly(sim, 6, { at: [900, 840, 900], each: () => { assert.ok(!e.ai.quarry?.ofPost); e.flight.position.copy(near(o, 120, 60)); } });
+  const guns = postGuns.all.map(({ ship }) => ship);
+  for (const g of guns) sim.ordnance.spawn({ kind: 'shell', pos: g.flight.position.clone().add(new Vector3(0, 20, 0)), vel: new Vector3(0, -60, 0), fall: 0, life: 2, damage: 1e6, blast: 40, owner: 'enemy', source: 999, side: 'hegemony', size: 1.5 });
+  fly(sim, 2);
+  assert.ok(guns.every((g) => g.alive && g.dmg.hull === g.dmg.hullMax));
+  sim.baseFight.posts.came([{ id: 777, alive: true, raid: { far: true } }]);
+  const there = stands.posts[0].flight.position, broke = [];
+  for (let i = 0; i <= POST_RAID.stands; i++) {
+    sim.ordnance.spawn({ kind: 'shell', pos: there.clone().add(new Vector3(0, 30, 0)), vel: new Vector3(0, -60, 0), fall: 0, life: 2, damage: 60, blast: 20, owner: 'enemy', source: 777, side: 'hegemony', size: 1.5 });
+    broke.push(...typed(fly(sim, 1), 'baseBroken'));
+  }
+  assert.match(messageFor(broke[0]).news.text, /^NORTH OUTPOST HIT · LEVEL III BROKEN$/);
+  assert.deepEqual(guns.map((g) => g.alive), [true, true, false]);
+  assert.deepEqual(postGuns.all.map(({ ship }) => ship.role), ['flak', 'flak']);
+  assert.equal(sim.baseFight.posts.lit('north'), true);
+  sim.player.dmg.shield = 1;
+  assert.equal(typed(fly(sim, 2, { at: over('north') }), 'postShield').length, 1, 'what is under it works on');
+});
+
+/** An attack on `base` as its first dropship is on its way. */
+function begun(base) {
+  const sim = baseSim({ base, seed: 3 });
+  fly(sim, 21);
+  return sim;
+}
+const ofPosts = (sim) => sim.baseFight.ships.ships.filter((w) => w.home && w.alive);
+
+test('its ships rise as the first dropship sets out: one from each outpost, the nearest to it first, never past four, and the next as one falls', () => {
+  const sim = baseSim({ base: withPosts(BASES.start, SIDES, 4), seed: 3 });
+  assert.equal(ofPosts(sim).length, 0);
+  assert.ok(SIDES.every((side) => sim.baseFight.ships.stands[padOf(side, 0)] && sim.baseFight.ships.stands[padOf(side, 1)]));
+  const lifts = typed(fly(sim, 30, { each: () => assert.ok(ofPosts(sim).length <= POST_UP) }), 'postLift');
+  const { x, z } = LANDINGS.find(({ id }) => id === sim.baseFight.landings[0].on.id), off = (side) => Math.hypot(outpostAt(side).x - x, outpostAt(side).z - z);
+  assert.deepEqual(lifts.map((e) => e.side), SIDES.toSorted((a, b) => off(a) - off(b)));
+  assert.ok(ofPosts(sim).every((w) => w.role !== 'gunship' && !sim.baseFight.ships.stands[padOf(lifts[0].side, 0)] && sim.baseFight.ships.stands[padOf(lifts[0].side, 1)]));
+  ofPosts(sim)[0].alive = false;
+  const next = typed(fly(sim, 2, { each: () => assert.ok(ofPosts(sim).length <= POST_UP) }), 'postLift');
+  assert.deepEqual([next.length, next[0].side], [1, lifts[0].side]);
+  assert.deepEqual(sim.baseFight.broken.filter((at) => at.startsWith('ship')), [], 'one lost costs nothing');
+  const two = begun(withPosts(BASES.start, ['west', 'south'], 4));
+  assert.equal(ofPosts(two).length, 4, 'both of two outposts');
+  assert.equal(ofPosts(begun(withPosts(BASES.start, SIDES, 2))).length, 0);
+  assert.equal(ofPosts(begun(withPosts(BASES.start, ['west'], 3))).length, 1);
+});
+
+test('one rises straight up and leaves along its strip, no step of it a leap, and none waits on a pad whose level is burnt', () => {
+  const sim = baseSim({ base: withPosts(BASES.start, ['east'], 4), seed: 3 }), at = new Map();
+  let steps = 0, high = Infinity;
+  fly(sim, 30, { each: () => { for (const w of ofPosts(sim)) { const p = w.flight.position; if (at.has(w.id)) { assert.ok(p.distanceTo(at.get(w.id)) < 3, `${p.distanceTo(at.get(w.id))}`); steps++; } at.set(w.id, p.clone()); if (w.taxi) high = Math.min(high, p.y); } } });
+  assert.ok(steps > 100);
+  assert.ok(high >= outpostAt('east').top + POST_FLOOR);
+  const other = baseSim({ base: withPosts(BASES.start, ['east'], 4), seed: 3 });
+  other.baseFight.stands.posts[0].alive = false;
+  fly(other, 1);
+  assert.deepEqual([other.baseFight.ships.stands[padOf('east', 0)], other.baseFight.ships.stands[padOf('east', 1)]], [true, false]);
+  fly(other, 25);
+  assert.equal(ofPosts(other).length, 1);
+});
+
+test('an outpost\'s gun does nothing to a dropship you have not hit, and what the base\'s own do to one you have', () => {
+  const sim = baseSim({ base: withPosts(BASES.start, ['west'], 4), quiet: true }), { baseFight: fight } = sim, [{ ship: gun }] = fight.postGuns.all, own = fight.guns.guns[0].ship, drop = { ofLanding: true, spottedAt: -Infinity }, flier = {};
+  assert.equal(fight.takes(drop, gun.id), 0);
+  assert.ok(fight.takes(drop, own.id) > 0);
+  fight.mark(drop);
+  assert.ok(fight.takes(drop, gun.id) > 0);
+  assert.equal(fight.takes(drop, gun.id), fight.takes(drop, own.id));
+  assert.equal(fight.takes(flier, gun.id), 1);
+});
+
+test('its ships go for nobody past 450 of their outpost, so for none over the town or at a landing ground, and circle it when there is nobody', () => {
+  const o = outpostAt('west'), sim = baseSim({ base: withPosts(BASES.start, ['west'], 3), quiet: true }), e = foeAt(sim, near(o, 300, 120));
+  sim.baseFight.landings.push({ on: { id: 'west' }, ship: { alive: false }, phase: 'down', squad: [] });
+  const [w] = (fly(sim, 9, { each: () => e.flight.position.copy(near(o, 300, 120)) }), ofPosts(sim));
+  assert.equal(w.mind.foe, e);
+  assert.ok(e.dmg.hull < 1e7 || e.dmg.shield < e.dmg.shieldMax);
+  const beyond = near(o, 520, 160);
+  fly(sim, 12, { each: () => { e.flight.position.copy(beyond); assert.notEqual(sim.time > 9.1 && w.mind.foe, e); } });
+  fly(sim, 20, { each: () => { e.flight.position.set(-250, 420, 0); assert.equal(w.mind.foe, null); assert.ok(Math.hypot(w.flight.position.x - o.x, w.flight.position.z - o.z) < 480); } });
+  for (const p of OUTPOSTS) for (const g of LANDINGS) assert.ok(Math.hypot(p.x - g.x, p.z - g.z) > POST_KEEPS + 50, `${g.id} is out of reach of the ${p.id}`);
 });

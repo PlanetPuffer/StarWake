@@ -4,9 +4,9 @@
 // what a level is worth. Whose side they are on is handed in: your own, and UNALIGNED for a pilot of none. What any ship
 // aims by is ai.js's (its HELM), which imports this file.
 import { Vector3 } from 'three';
-import { BASTION, LEVEL, SPOTS, offWall, sidesBy, standHigh } from '../gen/baseplan.js';
+import { BASTION, LEVEL, OUTPOSTS, POST_FLOOR, POST_GUNS, SPOTS, offWall, onPost, sidesBy, standHigh } from '../gen/baseplan.js';
 import { hostile } from './sides.js';
-import { SCHOOL, levelLeft } from './base.js';
+import { SCHOOL, levelLeft, postLeft } from './base.js';
 import { FLAK_WALL, POPUP, SMOKE_GUN } from './groundguns.js';
 import { ROCKETS } from './groundcrew.js';
 import { ON_AIM, gunPoint, pivotPoint, reachLeft, turnPivot } from './pivots.js';
@@ -71,10 +71,10 @@ const WALL_STEP = 6; // units between the places a shell's way is looked at for 
 const _rel = new Vector3(), _from = new Vector3(), _way = new Vector3(), _to = new Vector3();
 const _sides = []; // the wall's sides by a shell's way (riseOver)
 
-/** Whether gun `ship` may take `e`: a foe of its kind, showing, that its fire can hurt, where it can reach it. */
+/** Whether gun `ship` may take `e`: a foe of its kind (of an outpost's, only what flies), showing, that its fire can hurt, where it can reach it. */
 function mayTake(ship, e) {
   const g = GUNS[ship.role];
-  if (!e.alive || e.fenced || e.mount || e.hidden || e.arrival > 0 || !(e.grounded ? g.ground : g.air) || !hostile(ship.side, e.side)) return false;
+  if (!e.alive || e.fenced || e.mount || e.hidden || e.arrival > 0 || !(e.grounded ? g.ground && !ship.ofPost : g.air) || !hostile(ship.side, e.side)) return false;
   _rel.copy(e.flight.position).sub(ship.flight.position);
   const d = _rel.length();
   if (e.grounded) return d <= (g.low ?? g.reach) && !(d < g.near);
@@ -269,6 +269,69 @@ export function createBaseGuns({ sim, stand, hull, dome, growth }, { base, broke
         const { ship } = guns[turn];
         if (GUNS[ship.role]) ship.ai.quarry = foeOf(ship, sim, { guns, tower: tower() });
         else if (ship.role === 'smokegun') ship.ai.over = shelled(ship);
+      }
+    },
+  };
+}
+
+// ---------- the outposts' ----------
+
+/** What a gun of an outpost's is worth of one of the base's own at level I; and how near what flies has to come for an outpost's to wake, looked for so often (s): beyond the reach of any of them. */
+export const POST_FIRE = 1;
+export const WAKES = Object.freeze({ within: 750, every: 1 });
+
+/**
+ * The guns of `base`'s outposts, as the base's own at level I but for what flies alone, by the level each works at (postLeft) with what has `broken`. They are no mark of the attackers' and nothing
+ * hurts them (`ofPost`, the side theirs is on: see ai.js pickQuarry and the world's enemyFoe): they go with their level. An outpost sleeps till an enemy flies near it: its guns are none of `sim.enemies` meanwhile and take no step. `world` as for createBaseGuns, with `down(ship)`, one blown up.
+ */
+export function createPostGuns({ sim, stand, growth, down }, { base, broken, tower }) {
+  const posts = OUTPOSTS.map((o) => ({ o, awake: false, guns: POST_GUNS.filter(({ from }) => postLeft(base, o.id) >= from).map(({ id, at, up, from }) => {
+    const [x, z] = onPost(o, ...at), ship = stand(id, x, o.top + POST_FLOOR + up, z, Math.atan2(x - o.x, z - o.z) + Math.PI);
+    ship.ofPost = o.id;
+    Object.assign(ship.ai, { quarry: null, power: GUNS[id].fire * POST_FIRE * growth.damage, quick: 1 });
+    return { ship, from };
+  }) })).filter(({ guns }) => guns.length > 0);
+  const all = new Set(posts.flatMap(({ guns }) => guns.map(({ ship }) => ship))), ids = new Set([...all].map((s) => s.id));
+  if (all.size > 0) sim.enemies.splice(0, sim.enemies.length, ...sim.enemies.filter((e) => !all.has(e)));
+  let due = 0, turn = 0, looks = 0, next = 0, up = []; // (up: the guns awake, each with those of its outpost)
+  const roused = () => { up = posts.flatMap((p) => (p.awake ? p.guns.map(({ ship }) => ({ ship, p })) : [])); };
+
+  function wake(p, yes) {
+    if (p.awake === yes) return;
+    p.awake = yes;
+    for (const { ship } of p.guns) {
+      ship.ai.quarry = null;
+      if (yes) sim.enemies.push(ship);
+      else sim.enemies.splice(sim.enemies.indexOf(ship), 1);
+    }
+    roused();
+  }
+  const near = ({ o }) => sim.enemies.some((e) => e.alive && !e.friendly && !e.grounded && Math.hypot(e.flight.position.x - o.x, e.flight.position.z - o.z) < WAKES.within);
+
+  return {
+    /** Those that are awake now, and all there are, `{ ship }` each. */
+    get awake() { return posts.flatMap((p) => (p.awake ? p.guns : [])); },
+    get all() { return posts.flatMap((p) => p.guns); },
+    /** Whether the ship of this id is or was one of them. */
+    has: (id) => ids.has(id),
+    /** The outpost on `side` has lost a level: the guns that came with it go. */
+    lose(side) {
+      const p = posts.find(({ o }) => o.id === side), left = postLeft(base, side, broken);
+      if (!p) return;
+      wake(p, true);
+      for (const { ship } of p.guns.filter(({ from }) => from > left)) down(ship);
+      p.guns = p.guns.filter(({ from }) => from <= left);
+      roused();
+    },
+    step(dt) {
+      if (posts.length === 0) return;
+      for (looks += (posts.length * dt) / WAKES.every; looks >= 1; looks--) {
+        const p = posts[turn++ % posts.length];
+        wake(p, near(p));
+      }
+      for (due = Math.min(up.length, due + (up.length * dt) / LOOK); due >= 1; due--) { // (each in its turn, as the base's own)
+        const { ship, p } = up[next++ % up.length];
+        ship.ai.quarry = foeOf(ship, sim, { guns: p.guns, tower: tower() });
       }
     },
   };

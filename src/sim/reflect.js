@@ -32,4 +32,5 @@ export function reflectBolt(bolt, at, dir, rule, source, owner = 'enemy', kind =
   bolt.clings = 0;    // a Devilfish's light stays on whoever it burned
   bolt.leaps = 0;     // and a turned arc leaps no more
   bolt.bounces = 0;   // nor a turned slug bounce
+  bolt.star = bolt.falls = false; // and a Starfall's is yours no longer: no gold edge, no bend
 }
