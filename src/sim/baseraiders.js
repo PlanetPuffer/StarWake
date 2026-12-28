@@ -15,7 +15,7 @@ export const HEAVIES = Object.freeze({ gunboat: 3, frigate: 3, aegis: 2, tether:
 export const RAIDER_FIRE = 0.5;
 /** …and they fire so many `shots`, then rest (s): the ones that hold a trigger down. A frigate's missiles, a sniper's or an Aegis's beam and a Tether's hold have pauses of their own. */
 export const RAIDER_SALVOS = Object.freeze({ dart: Object.freeze({ shots: 4, rest: 1 }), strafer: Object.freeze({ shots: 8, rest: 1 }), gunboat: Object.freeze({ shots: 6, rest: 1.8 }) });
-/** How many of them go for you at once, the nearest, with fewer than MANY of the base's ships up and with that many: the others fight those ships. With few up there are two beside you at four, one at two or three and none at one (baseships.js withYouOf). What has no choice (a sniper, a minelayer, an Aegis…: not in ai.js QUARRY_ROLES) is counted first, so more of those at once than this are all on you. */
+/** How many of them go for you at once, the nearest, with fewer than MANY of the base's ships up and with that many: the others fight those ships. With few up there are at most two beside you at four, one at two or three and none at one (baseships.js withYouOf). What has no choice (a sniper, a minelayer, an Aegis…: not in ai.js QUARRY_ROLES) is counted first, so more of those at once than this are all on you. */
 export const ON_YOU = Object.freeze({ few: 2, many: 3 });
 /** How much hull and shield they have, of a raider's elsewhere. */
 export const RAIDER_HULL = 0.5;
