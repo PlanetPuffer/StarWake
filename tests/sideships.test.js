@@ -148,8 +148,8 @@ const card = (p) => ships(p).find((c) => c.key === 'ship:shepherd');
 
 test('the dock lists the Shepherd only for the side that flies it, or once owned', () => {
   for (const side of [null, 'hegemony']) assert.equal(card(pilot(side)), undefined, String(side));
-  assert.equal(ships(pilot(null)).length, 7); // the six and the Switchblade
-  assert.equal(ships(pilot()).length, 8);
+  assert.equal(ships(pilot(null)).length, 8); // the six, the Switchblade and the one nobody knows
+  assert.equal(ships(pilot()).length, 9);
   const before = card(pilot('compact', 0));
   assert.deepEqual([before.effect, before.label, before.action], ['Lieutenant with the Compact', 'Buy 3000', null]);
   assert.deepEqual([card(pilot()).label, card(pilot()).action], ['Buy 3000', 'buy']);

@@ -10,7 +10,7 @@ import { ALLY_COLOR } from '../gen/palettes.js';
 
 const MAX_PARTICLES = 3000;
 const MAX_SMOKE = 1500;
-const MAX_BOLTS = 400;
+const MAX_BOLTS = 448; // the pool's 400, and a Starfall's 48 hanging
 const MAX_SHIELDS = 16;
 const MAX_FLASHES = 24;
 const SHIELD_LIFE = 0.35;
@@ -57,12 +57,19 @@ const SHAPES = {
   acidbolt: [0.9, 0.9, 6],   // a stolen Repeater's: small and quick
   acidslug: [2.4, 2.4, 6],   // a stolen Cannon's: one fat slug
   arc: [1.5, 1.5, 34],       // the Arc caster's: a short, fat spark, gone in a few frames
+  mote: [1.7, 1.7, 3.2],     // a Starfall's, of a gun that throws nothing that could hang (sim/starfall.js)
   ricochet: [2.4, 2.4, 10],  // the Ricochet gun's: a chunky slug, short and round beside the rail driver's
 };
 const THORN = new THREE.Color(0xc4ff5e).multiplyScalar(2.8); // the Crescent's: its own acid, paler than an enemy's fire
 const QUILL = new THREE.Color(0xb6f258).multiplyScalar(3); // a Devilfish's: the light of its own lamps
 const BARB = new THREE.Color(0xff3a6a).multiplyScalar(3);
 const WHITE = new THREE.Color(1, 1, 1);
+// A Starfall's shots (sim/starfall.js), whatever their own colour: edged in gold, drawn a little wide for the edge to
+// show round the core. Hanging they are short; falling, long.
+const GOLD = new THREE.Color(0xffb83a).multiplyScalar(1.15);
+const GOLD_WIDE = 1.75, HANG_LONG = 0.7, FALL_LONG = 2.4;
+const HANG_SIZE = 0.6; // they hang near the camera, some between it and the ship
+const HANG_IN = 0.18;  // seconds one takes to be drawn whole as it leaves the gun
 
 /**
  * A shared look: its scale and hue, the glow drawn in that hue at a strength the bloom keeps coloured, and
@@ -93,6 +100,9 @@ const LOOKS = {
   acidslug: { player: look(SHAPES.acidslug, SPRAY), enemy: look(SHAPES.acidslug, ENEMY_BOLT), wing: look(SHAPES.acidslug, WING_BOLT) },
   needle: { player: look(SHAPES.needle, NEEDLE), enemy: look(SHAPES.needle, ENEMY_BOLT), wing: look(SHAPES.needle, WING_BOLT) }, // a kit's in its side's colour
   arc: { player: look(SHAPES.arc, ARC), enemy: look(SHAPES.arc, ENEMY_BOLT), wing: look(SHAPES.arc, WING_BOLT) },
+  beammote: { player: look(SHAPES.mote, BEAMLET), enemy: look(SHAPES.mote, ENEMY_BOLT), wing: look(SHAPES.mote, WING_BOLT) }, // a mirror plate turns one back
+  arcmote: { player: look(SHAPES.mote, ARC), enemy: look(SHAPES.mote, ENEMY_BOLT), wing: look(SHAPES.mote, WING_BOLT) },
+  acidmote: { player: look(SHAPES.mote, SPRAY), enemy: look(SHAPES.mote, ENEMY_BOLT), wing: look(SHAPES.mote, WING_BOLT) },
   ricochet: { player: look(SHAPES.ricochet, COPPER), enemy: look(SHAPES.ricochet, ENEMY_BOLT), wing: look(SHAPES.ricochet, WING_BOLT) },
 };
 
@@ -137,6 +147,7 @@ const FIRE = [new THREE.Color(1.0, 0.95, 0.8), new THREE.Color(1.0, 0.6, 0.2), n
 const FLASH = new THREE.Color(2.2, 2.0, 1.7);
 const PULSE = new THREE.Color(0.4, 0.85, 1.8);
 export const ACID = new THREE.Color(0.7, 1.9, 0.3); // an ovarch's lobs, stream and cloud
+const GILT = [new THREE.Color(1.9, 1.25, 0.4), new THREE.Color(1.5, 0.75, 0.2)]; // a Starfall's gold
 const SPORES = [new THREE.Color(1.8, 0.55, 1.1), new THREE.Color(0.5, 1.5, 1.2)]; // a spore call's burst
 const ACID_LIFE = 0.5; // its droplets cross its reach in this long
 const STREAM_DROPS = 4; // an acid stream's droplets a step…
@@ -454,6 +465,13 @@ export function createEffects(scene) {
   // A slug's wake, per projectile slot: where it was drawn last, how far since its last spark, which occupant that was.
   let wake = null;
   const wakeSpark = (q) => light.spawn(q, 0, 0, 0, WAKE, 0.7, 0.25, 0);
+  /** Instance `n`: a Starfall's shot at `at`, along bq: its look's core, `long` times as long, in a gold edge of brightness `lit`. */
+  function goldBolt(n, at, { scale: [x, y, z], core }, long, size, lit) {
+    glows.setMatrixAt(n, bm.compose(at, bq, bs.set(x * GOLD_WIDE * size, y * GOLD_WIDE * size, z * long * 1.15 * size)));
+    glows.setColorAt(n, tint.copy(GOLD).multiplyScalar(lit));
+    cores.setMatrixAt(n, bm.compose(at, bq, bs.set(x * 0.8 * size, y * 0.8 * size, z * long * size)));
+    cores.setColorAt(n, core);
+  }
   // An arrival's streak: one spark function for every streak, sized for the ship laying it (set per call).
   let streakSize = 1;
   const streakSpark = (q) => light.spawn(q, 0, 0, 0, STREAK, streakSize, STREAK_LIFE, 0);
@@ -800,6 +818,10 @@ export function createEffects(scene) {
         light.spawn(p, r * Math.cos(a) * speed, r * Math.sin(a) * speed, z * speed, PULSE, 0.6, 0.55, 0);
       }
     },
+    /** A Starfall let go about your ship at `p`: the gold it hung in, blown off it. */
+    starfall(p) {
+      burst(light, p, 36, 60, GILT, 0.3, 0.35, 1.4); // small: the shots are what is seen, and what they fly at
+    },
     /** A spore call bursting at `p`: a soft cloud of pink and aqua motes drifting apart. */
     sporeCall(p) {
       burst(light, p, 90, 26, SPORES, 1.1, 1.1, 1.8);
@@ -864,8 +886,8 @@ export function createEffects(scene) {
       f.mesh.material.color.copy(color).multiplyScalar(2.5);
       f.mesh.visible = true;
     },
-    /** `offset(bolt, out)`: whether `bolt` is drawn off its place, and by how much (a kit ship's, leaving its drawn gun). */
-    syncBolts(projectiles, offset = null) {
+    /** `offset(bolt, out)`: whether `bolt` is drawn off its place, and by how much (a kit ship's, leaving its drawn gun). `shell`: the shots a Starfall holds about `from` (sim/starfall.js), or null. */
+    syncBolts(projectiles, offset = null, shell = null, from = null) {
       if (!wake || wake.serials.length !== projectiles.max) {
         wake = { last: Array.from({ length: projectiles.max }, () => new THREE.Vector3()), carry: new Float32Array(projectiles.max), serials: new Uint32Array(projectiles.max) };
       }
@@ -879,12 +901,16 @@ export function createEffects(scene) {
         const shape = b.violet ? violetShape(b.kind) : boltShape(b.kind, b.owner);
         const weight = boltWeight(b); // your scatter pellet: big and bright up close, thin and dim far off
         const at = offset?.(b, boltOff) ? boltOff.add(b.pos) : b.pos;
-        bm.compose(at, bq, bs.fromArray(shape.scale).multiplyScalar(weight));
-        glows.setMatrixAt(n, bm);
-        glows.setColorAt(n, tint.copy(shape.glow).multiplyScalar(weight));
-        cores.setMatrixAt(n, bm);
-        cores.setColorAt(n, tint.copy(shape.core).multiplyScalar(weight));
-        n++;
+        if (b.star) {
+          goldBolt(n++, at, shape, FALL_LONG, 1, 1);
+        } else {
+          bm.compose(at, bq, bs.fromArray(shape.scale).multiplyScalar(weight));
+          glows.setMatrixAt(n, bm);
+          glows.setColorAt(n, tint.copy(shape.glow).multiplyScalar(weight));
+          cores.setMatrixAt(n, bm);
+          cores.setColorAt(n, tint.copy(shape.core).multiplyScalar(weight));
+          n++;
+        }
         if (b.kind !== 'slug') return;
         const i = b.index;
         if (wake.serials[i] !== b.serial) { // a slug new to this slot: its wake starts where its last step began
@@ -895,6 +921,12 @@ export function createEffects(scene) {
         wake.carry[i] = emitAlong(wake.last[i], b.pos, WAKE_SPACING, wake.carry[i], wakeSpark);
         wake.last[i].copy(b.pos);
       });
+      for (let k = 0; shell && k < shell.count && n < MAX_BOLTS; k++) {
+        const s = shell.shots[k], grown = Math.min(1, s.aged / HANG_IN);
+        boltOff.copy(from).add(s.off);
+        bq.setFromUnitVectors(zAxis, bd.copy(shell.at).sub(boltOff).normalize());
+        goldBolt(n++, boltOff, boltShape(s.kind, 'player'), HANG_LONG, HANG_SIZE * (0.35 + 0.65 * grown), 0.8 + 0.35 * Math.sin(shell.age * 4.2 + k * 1.7)); // each breathes on its own
+      }
       for (const mesh of boltLayers) {
         mesh.count = n;
         mesh.instanceMatrix.needsUpdate = true;

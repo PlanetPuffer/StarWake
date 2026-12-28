@@ -3,7 +3,7 @@
 // consumable kinds you carry into a run, and the side ability picked for each side.
 // A saved loadout may come from an older build or be garbage, so mergeLoadout
 // repairs it field by field and slot by slot rather than throwing it all away.
-import { CONSUMABLE_IDS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, abilitiesOf } from './arsenal.js';
+import { CONSUMABLE_IDS, MAX_LEVEL, MIN_LEVEL, MODULE_IDS, PRIMARY_IDS, SECONDARY_IDS, SHIELD_IDS, abilitiesOf, ownAbility } from './arsenal.js';
 import { PLAYABLE_SIDES } from './sides.js';
 
 /** The most slots any ship has (each ship's own most is in progress.js SHIPS): the loadout keeps a pick for each. */
@@ -11,6 +11,11 @@ export const MAX_SECONDARY_SLOTS = 4;
 export const MAX_MODULE_SLOTS = 3;
 /** The most consumable kinds any ship carries (see progress.js shipStats): one kind slot each in the loadout. */
 export const MAX_CONSUMABLE_KINDS = 4;
+
+/** The abilities a loadout keeps a pick of: one for each side you may fly for, and `none` for a ship with an ability of its own flown for no side. */
+export const ABILITY_SEATS = Object.freeze([...PLAYABLE_SIDES, 'none']);
+/** The seat whose pick a ship flying for `side` (null: none) carries. */
+export const seatOf = (side) => side ?? 'none';
 
 const item = (id) => Object.freeze({ id, level: MIN_LEVEL });
 
@@ -22,7 +27,7 @@ export const DEFAULT_LOADOUT = Object.freeze({
   moduleSlots: 1,
   modules: Object.freeze([item('cloak'), null, null]),
   consumables: Object.freeze([null, null, null, null]),
-  abilities: Object.freeze(Object.fromEntries(PLAYABLE_SIDES.map((side) => [side, null]))),
+  abilities: Object.freeze(Object.fromEntries(ABILITY_SEATS.map((seat) => [seat, null]))),
 });
 
 /** A level is a number, floored and clamped to 1–5; anything else is level 1. */
@@ -66,13 +71,16 @@ function cleanKinds(ids) {
   return out;
 }
 
+/** The one ability that is a ship's own. */
+const OWN = ownAbility('starwake');
+
 /**
- * The side abilities from whatever was saved: for each playable side its own ability at a clean level, or none. One
- * pick per side, so a pick made flying for one side never displaces another's, and switching back finds it.
+ * The abilities from whatever was saved: for each seat one of its side's at a clean level, the Starwake's own (which any
+ * side's pilot may pick on that ship: see progress.js armedLoadout), or none. One pick per side, so a pick made flying for one side never displaces another's, and switching back finds it.
  */
 function cleanAbilities(saved) {
   const src = saved !== null && typeof saved === 'object' && !Array.isArray(saved) ? saved : {};
-  return Object.fromEntries(PLAYABLE_SIDES.map((side) => [side, cleanItem(src[side], abilitiesOf(side))]));
+  return Object.fromEntries(ABILITY_SEATS.map((seat) => [seat, cleanItem(src[seat], [...abilitiesOf(seat), OWN])]));
 }
 
 /**
