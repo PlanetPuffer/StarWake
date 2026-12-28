@@ -9,7 +9,9 @@ import { WAYS_OUT, inFire } from '../../../tests/gateout.js';
 import { boss, cam, f, inShip, key, label, nose, outline, overlay, point, sim, steer, sw, v } from '../kit.js';
 
 export let b, act;
-let eye, look, top, way = null;
+let eye, look, top;
+/** The way out you are taking, while you take one. */
+export let way = null;
 /** `p` in its fire's frame (its face is to -Z), in the world. */
 export const put = (p) => v(...p).applyQuaternion(act.fire.turn).add(act.fire.at);
 /** Nobody else comes; you are hurt as you would be, and never die. */
