@@ -1,4 +1,5 @@
-// The duel's third film: the end of the road in rounds (see duel.js and end.js for the first two). Only what is new.
+// The duel's fourth film: the end of the road in rounds (see duel.js and end.js for the first two). Only what is new.
+// The third is its guns and its answers (guns.mjs, in the real game) and then what comes from its story (story.js).
 //
 //   npm run round -- docs/mockups/starwake-duel/rounds.js <out folder> [--stills | --film]
 import { FX } from '../starwake-boss/fx.js';
@@ -26,9 +27,4 @@ export const ROUND = roundOf([
   ['beside', 'You, and the Starwake', 'Two against you. Shoot it down, and the Starwake falters', [0.2, 4.6], 1.5],
   ['pass', 'The last pass', 'Alone. Then with one of its ghosts. Then with two: up', [0.5, 4.3], 3.75],
   ['door', 'The breaking wreck: a door', 'It lights, leaves its frame, and comes at you', [0.3, 3.0], 2.0],
-  ['cold', 'Stay warm', 'The cold closes in. Only about it is it warm: go to it', [0.6, 5.2], 3.4],
-  ['coldAside', 'Stay warm, from aside', 'The warmth moves with it, and so do its guns', [2.6, 5.4], 4.2],
-  ['lane', 'Somebody is outside', 'It opens, and its light draws you in', [0.2, 4.2], 2.4],
-  ['inside', 'Somebody is outside: held', 'It mends you. Then it is too warm. Shoot the seam', [0.1, 4.0], 2.4],
-  ['laneAside', 'Somebody is outside: the way out', 'Off the lane, to the side; and its heart lies open', [0.8, 4.4], 3.0],
 ], ROUNDS);

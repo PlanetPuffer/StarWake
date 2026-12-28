@@ -38,7 +38,7 @@ const WINDOW = {
   } } },
   pose({ c = [0, 0, 0], r = 1, hex = 0x803020, k = 1 }, { all }) { const m = all.children[0]; m.position.fromArray(c); m.scale.setScalar(Math.max(r, 0.01)); m.material.uniforms.hex.value.set(hex); m.material.uniforms.k.value = k; WIN.uWinR.value = r; },
 };
-const VIOLET = { body: 0xb070ff, accent: 0x3c1270, patch: 0x6a2cc0, glow: 0xe0a0ff, dark: 0x150826, rim: 0xd070ff };
+const VIOLET = { body: 0x9468d8, accent: 0xe0c4ff, patch: 0x321560, glow: 0xe0a0ff, dark: 0x150826, rim: 0xd070ff };
 export const MODELS = [
   { name: 'you made real', origin: true, unit: 1, pieces: { all: { object: () => buildShipMesh(planShip(createRng(3), 'wayfarer', null, null), { ...wornPalette(createRng(3), 'compact'), ...VIOLET }) } }, pose() {} },
   WINDOW,
