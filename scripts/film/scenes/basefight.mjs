@@ -41,7 +41,7 @@ export const SCENES = {
   },
   drops: {
     words: 'Dropships come down on two sides', seconds: 7, cut: true,
-    set: () => { attackBase(); until(pair, 330); [one, two] = pair(); },
+    set: () => { attackBase({ size: 'siege' }); until(pair, 500); [one, two] = pair(); },
     eye: (u) => past(...(u < 0.5 ? [one, two] : [two, one]).map((k) => k.ship.flight.position), 62 - 10 * u, 22 + 8 * u, 22),
     at: (u) => (u < 0.5 ? one : two).ship.flight.position.clone().lerp(v(0, 235, 0), 0.22),
   },
