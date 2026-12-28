@@ -26,6 +26,7 @@ import { AT_FIRST, createLitter } from './litter.js';
 import { createPlanetLife } from './planetlife/index.js';
 import { planWoods } from '../gen/woods.js';
 import { createMist } from './forest/mist.js';
+import { createNeedles } from './forest/needles.js';
 import { createWood } from './forest/wood.js';
 import { SPOT_CLEAR } from '../sim/world.js';
 
@@ -252,7 +253,8 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   // A forest world's trees and the mist in its valleys (see forest/).
   const forest = plan.biome === 'forest', woods = forest ? planWoods(terrain, sim.seed, { open: sim.clearings, cut }) : null;
   const wood = woods && createWood(woods, plan.biome, plan.wind), lowMist = forest ? createMist(terrain, sunDir, sunColor, horizon) : null;
-  if (wood) root.add(wood.mesh);
+  const needles = wood && createNeedles(sunColor);
+  if (wood) root.add(wood.mesh, needles.points);
   for (const material of lowMist ? [ground, wood.material, ...litter.group.children.map((m) => m.material)] : []) lowMist.wear(material);
   // Its shadows (groundshade.js), on the wild grounds light enough to show them: a city's towers have their own way, and so has a land planned by hand.
   const mood = RELIEF[plan.biome]?.shade;
@@ -265,7 +267,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
     if (ruins) shade.cast(ruins);
   }
   const chunks = new Map(); // key → the chunk's meshes: its ground, and its props when it has any; and `lift`, what takes its shadow away
-  let wanted = [];
+  let wanted = [], thrown = null; // (`thrown`: when needles last flew, or could have)
 
   /** The chunks round the camera at (x, z) now, nearest first, and those gone past DROP freed. */
   function want(x, z) {
@@ -334,7 +336,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
   paintClouds();
 
   // What lives and moves here (see planetlife/), on every planet but one laid out by hand.
-  const wild = plan.land ? null : createPlanetLife(sim, root, { ground: [ground, buildingMaterial, ...(wood ? [wood.material] : []), ...(litter?.group.children.map((m) => m.material) ?? [])], sun, clouds: { lit: air.uHighTone.value, shade: mist }, stones: litter?.group.children[0] ?? null, props, cut, water });
+  const wild = plan.land ? null : createPlanetLife(sim, root, { ground: [ground, buildingMaterial, ...(wood ? [wood.material] : []), ...(litter?.group.children.map((m) => m.material) ?? [])], sun, clouds: { lit: air.uHighTone.value, shade: mist }, stones: litter?.group.children[0] ?? null, props, cut, water, woods });
 
   const start = sim.player.flight.position;
   want(start.x, start.z);
@@ -412,6 +414,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
       wild?.update(time, sim.player.flight, quality);
       const p = camera.position;
       wood?.update(p, time, quality, wild);
+      needles?.update(Math.min(0.1, Math.max(0, time - (thrown ?? time))), (thrown = time), sim.player.flight, wood.near);
       lowMist?.update(time);
       want(p.x, p.z);
       build(BUILDS);
@@ -454,6 +457,7 @@ export function createSurfaceWorld(sim, root, scene, bake) {
       liners?.dispose();
       litter?.dispose();
       wood?.dispose();
+      needles?.dispose();
       wild?.dispose();
       shade?.dispose();
       for (const f of forget) f();

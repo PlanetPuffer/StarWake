@@ -44,9 +44,9 @@ const OWN = { // what one planet alone has: before all the others' where it take
 /**
  * The life of `sim`'s planet under `root`. `ground`: the materials its ground, what grows on it and its buildings wear, before their first use;
  * `sun`: its sunlight, read each frame as it stands (the hour may move it), `clouds`: { lit, shade }, the clouds' colours likewise; `stones`:
- * the loose stones drawn (litter.js), an InstancedMesh, or null; `props`: what is strewn on it (gen/props.js), or null; `cut`: the road's cutting (convoy.js), or null; `water`: its water (water.js), or null (an ocean always has it).
+ * the loose stones drawn (litter.js), an InstancedMesh, or null; `props`: what is strewn on it (gen/props.js), or null; `cut`: the road's cutting (convoy.js), or null; `water`: its water (water.js), or null (an ocean always has it); `woods`: what trees stand on it (gen/woods.js), or null.
  */
-export function createPlanetLife(sim, root, { ground, sun, clouds, stones, props, cut, water = null }) {
+export function createPlanetLife(sim, root, { ground, sun, clouds, stones, props, cut, water = null, woods = null }) {
   const { terrain, seed } = sim, { biome } = terrain.plan, found = [];
   const shared = { uLifeTime: { value: 0 }, uLifeOn: { value: 0 }, uLit: { value: clouds.lit }, uDim: { value: clouds.shade } };
   for (const material of ground) groundLife(material, shared, terrain.plan);
@@ -103,7 +103,7 @@ export function createPlanetLife(sim, root, { ground, sun, clouds, stones, props
   function make() {
     const herds = HERDS[biome], dusty = herds?.dust !== undefined;
     puffs = dusty ? createPuffs(shared, herds.herds, { colour: herds.dust }) : null;
-    const given = { terrain, seed, shared, puffs, sun, fill: RELIEF[biome]?.fill ?? FILL, cut, fought, barsNear, topsNear, thingsNear, looseStones, foesFly, spoutNear, water, domes: sim.domes ?? [], chunk: (i, j) => props?.chunk(i, j) ?? [], settled }; // (`settled`: where people live and sail and herds graze, { x, z, r } each, of the homes known so far)
+    const given = { terrain, seed, shared, puffs, sun, fill: RELIEF[biome]?.fill ?? FILL, cut, fought, barsNear, topsNear, thingsNear, looseStones, foesFly, spoutNear, water, woods, domes: sim.domes ?? [], chunk: (i, j) => props?.chunk(i, j) ?? [], settled }; // (`settled`: where people live and sail and herds graze, { x, z, r } each, of the homes known so far)
     const [before, after] = OWN[biome] ?? [[], []];
     const made = (part) => { const kinds = taken.length; return part({ ...given, takes: (homes) => taken.push(homes), takenNear: (x, z, far) => takenNear(kinds, x, z, far) }); }, first = before.map(made);
     parts = [...PARTS.map(made), ...first, ...after.map(made)].filter(Boolean); // (birds and herds have the first use of a frame's heights: they are nearest you, and find what lies in their way for themselves)

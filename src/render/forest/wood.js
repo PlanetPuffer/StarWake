@@ -5,10 +5,8 @@
 import * as THREE from 'three';
 import { radialFog } from '../fog.js';
 import { FILL_GLSL, RELIEF } from '../relief.js';
+import { LAYERS, SQUARE as CELL } from '../../gen/woods.js';
 
-const CELL = 64;
-/** Each layer: how many a square tries, the least and most a tree of it is seen from (by its luck). */
-export const LAYERS = Object.freeze([Object.freeze({ tries: 8, seen: [1120, 1600] }), Object.freeze({ tries: 14, seen: [700, 1200] })]);
 const A_FRAME = 14;  // squares of a layer planted in a frame at most: a ship at full Boost crosses fewer
 const SIDES = 7, NUMBERS = 8;
 
@@ -94,8 +92,8 @@ float clump(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * 
 float leaves() {
 	vec3 w = fwidth(vLeaf); float fine = 1.0 - smoothstep(0.35, 1.3, max(w.x, max(w.y, w.z)));
 	if (fine <= 0.0 || vBark > 0.5) return 1.0;
-	float a = clump(vLeaf * 0.95 + 40.0), b = clump(vLeaf * 2.7 + 90.0);
-	return 1.0 + fine * (1.1 * smoothstep(0.3, 0.75, 0.6 * a + 0.4 * b) - 0.55);
+	float a = clump(vLeaf * 1.15 + 40.0), b = clump(vLeaf * 3.1 + 90.0);
+	return 1.0 + fine * (0.72 * smoothstep(0.25, 0.8, 0.45 * a + 0.55 * b) - 0.36);
 }
 `;
 

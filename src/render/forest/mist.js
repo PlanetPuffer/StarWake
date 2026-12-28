@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { slowNoise } from '../planetlife/living.js';
 
 /** Over the lowest ground, in units: where it is thickest, and how far up it falls to a third; how thick it is, and the most of anything it hides. */
-export const MIST = Object.freeze({ foot: 4, falls: 17, thick: 0.0012, most: 0.72 });
+export const MIST = Object.freeze({ foot: 4, falls: 21, thick: 0.0019, most: 0.8 });
 const DRIFT = 9; // how fast its banks go down the wind
 
 const PARS = /* glsl */ `uniform vec4 uMist; // its foot's height, one over how far up it falls to a third, how thick, the most
@@ -17,7 +17,7 @@ vec4 mistOf(vec3 way) { // way: from the eye to here, in the world
 	float bank = 0.12 + 2.0 * smoothstep(0.4, 0.68, textureLod(uMistBanks, (cameraPosition.xz + way.xz - uMistAt) / 1500.0, 0.0).r);
 	float hid = uMist.w * (1.0 - exp(-uMist.z * bank * max(0.0, far - 40.0) * mean / uMist.w));
 	float to = max(0.0, dot(way / far, uMistSun));
-	return vec4(mix(uMistDim, uMistLit, 0.35 + 0.65 * pow(to, 5.0)), hid);
+	return vec4(mix(uMistDim, uMistLit, 0.2 + 0.8 * pow(to, 4.0)), hid);
 }
 `;
 
@@ -25,7 +25,7 @@ vec4 mistOf(vec3 way) { // way: from the eye to here, in the world
 export function createMist(terrain, sunDir, sun, horizon) {
   const { wind } = terrain.plan, low = Math.max(terrain.plan.liquid?.level ?? -Infinity, terrain.mean - 50);
   const uniforms = {
-    uMist: { value: new THREE.Vector4(low + MIST.foot, 1 / MIST.falls, MIST.thick, MIST.most) }, uMistLit: { value: horizon.clone().lerp(sun, 0.4).multiplyScalar(1.25) },
+    uMist: { value: new THREE.Vector4(low + MIST.foot, 1 / MIST.falls, MIST.thick, MIST.most) }, uMistLit: { value: horizon.clone().lerp(sun, 0.55).multiplyScalar(1.5) },
     uMistDim: { value: horizon.clone().multiplyScalar(0.95) }, uMistSun: { value: sunDir }, uMistAt: { value: new THREE.Vector2() }, uMistBanks: { value: slowNoise() },
   };
   return {

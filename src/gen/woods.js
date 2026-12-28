@@ -12,6 +12,9 @@ export const CROWN = Object.freeze([0.27, 0.4, 0.14]);
 export const TALL = Object.freeze([[17, 44], [12, 22], [15, 32]]);
 /** The tallest there is. */
 export const TALLEST_TREE = 44;
+/** The side of the squares it is planted by, and its layers: how many a square tries, the least and most a tree of it is seen from (by its luck). */
+export const SQUARE = 64;
+export const LAYERS = Object.freeze([Object.freeze({ tries: 7, seen: [1000, 1600] }), Object.freeze({ tries: 14, seen: [540, 1000] })]);
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const STEEP = 0.62;   // the ground's normal y under which no tree holds
@@ -29,7 +32,7 @@ export function planWoods(terrain, seed, { open = [], cut = null } = {}) {
   const rings = [...terrain.pads.map((p) => ({ x: p.x, z: p.z, r: p.radius + 0.6 * p.rim })), ...open];
   const thick = (x, z) => smooth(-0.3, -0.02, 0.62 * wide(x / 430, 0.5, z / 430) + 0.34 * wide(x / 135, 7.5, z / 135));
   const road = (x, z, y) => cut !== null && [[0, 0], [11, 0], [-11, 0], [0, 11], [0, -11]].some(([a, b]) => { const h = a || b ? terrain.heightAt(x + a, z + b) : y; return cut(x + a, z + b, h) < h - 0.02; });
-  return {
+  const woods = {
     thick,
     /** Nothing stands in `circle` ({ x, z, r }) from now on: for what is planted after. */
     keepOff(circle) { rings.push(circle); },
@@ -52,5 +55,12 @@ export function planWoods(terrain, seed, { open = [], cut = null } = {}) {
       }
       return out;
     },
+    /** The tops of the trees within `far` of (x, z) that a bird can sit on, [x, y, z] each, the nearest first. */
+    tops(x, z, far) {
+      const out = [], from = (v) => Math.floor((v - far) / SQUARE), to = (v) => Math.floor((v + far) / SQUARE);
+      LAYERS.forEach((l, id) => { for (let i = from(x); i <= to(x); i++) for (let j = from(z); j <= to(z); j++) woods.trees(id, i, j, SQUARE, l.tries, out); });
+      return out.filter((t) => Math.hypot(t[0] - x, t[2] - z) < far).sort((a, b) => Math.hypot(a[0] - x, a[2] - z) - Math.hypot(b[0] - x, b[2] - z)).map(([tx, y, tz, h]) => [tx, y + h, tz]);
+    },
   };
+  return woods;
 }

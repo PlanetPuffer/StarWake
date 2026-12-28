@@ -10,7 +10,7 @@ import { createPuffs } from './puffs.js';
 /** The side of the squares with one yard each at most; how long its road is from yard to felling, least and most, and how far apart its two ways lie; how steep it may be; how far from a target's ground; how fast the truck goes, and how long it stands at either end. */
 export const TIMBER = Object.freeze({ apart: 1300, long: [130, 210], lanes: 11, steep: 0.24, off: 90, speed: 13, stands: 7, yard: 30, felling: 26, tower: 50 });
 const SEEN = { reach: 1250, fade: 220 }, BENDS = 64, WIDE = 2.5, DRY = 4, STACKS = 6, STUMPS = 15, WAYS = 14;
-const WOOD = 0x8a6a48, PALE = 0xc9a878, BARK = 0x5a4434, ROOF = 0x4f6a5e, IRON = 0x565c60, CREAM = 0xe2d8bc, TEAL = 0x3a8a86, EARTH = 0x6a5438;
+const WOOD = 0x8a6a48, PALE = 0xc9a878, BARK = 0x5a4434, ROOF = 0x4f6a5e, IRON = 0x565c60, CREAM = 0xe2d8bc, TEAL = 0x3a8a86, EARTH = 0xa08660;
 const LIT = { back: 0xfff6dc, move: () => [0, 0, 0, 1] };
 
 /** The road round from the yard (u = 0) to the felling (0.5) and back: `at(u)` gives its place and the way along it, [x, z, dx, dz]. */
@@ -146,7 +146,7 @@ export function createTimber({ terrain, seed, shared, sun, fill, cut, fought, ba
   takes(homes);
   const shown = [null];
   let built = -1;
-  group.userData.shown = shown; // (for the films)
+  Object.assign(group.userData, { shown, time: () => shared.uLifeTime.value }); // (for the films)
   const slots = createSlots(homes, 1, SEEN, (i, home) => { shown[0] = home; built = -1; }, () => { shown[0] = null; puffs.off(0); });
 
   function build(home, big) {
