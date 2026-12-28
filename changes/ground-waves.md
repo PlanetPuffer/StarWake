@@ -9,5 +9,6 @@
 
 ### Changed
 
+- **An assault brings six dropships from sector 8 on,** two a wave, where it was five.
 - **More attacks the deeper you fly, and the further the line is pushed.** From sector 5 about one sector in four, from sector 11 one in three,
   never more. A navy comes for Cairn when you clear a sector it holds, not only when you hurt its warships, and once angered it waits until it comes.

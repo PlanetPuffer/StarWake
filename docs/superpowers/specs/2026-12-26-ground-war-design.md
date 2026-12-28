@@ -950,4 +950,10 @@ The five rows of section 12 marked 1. Nothing seen or felt is changed: every sce
   the runs earn, pushed 7.7% and 11.9%; with everything built, at 8 to 14 and pushed, 14.8%, just under the 15 it is held to (`baseattack.test.js`).
 - **`simtrace`** (one seed, 20 s): against the branch it was made from only the attacks on Cairn and "your base" differ, as meant; the rest is the same to the last bit. It keeps no baseline: it compares two checkouts, so what is on main
   is the next one's.
-- **Balance: not settled yet** (the numbers are on this branch's pull request once they are).
+- **Balance** (`basefight`; the last code on seeds none of the tuning saw, 7001 to 7096, the assault alone 8001 to 8096 too). Everything built and nobody firing holds **an assault 20.3 of 24 at sector 8 and
+  18.8 at 12** (the owner's 18 to 20; 192 fights each, chance alone some 0.7) and **a siege 10.8 and 12.0** (10 to 14; 96 each). An average pilot over it wins 191 of 192 assaults and does 51 and 44% of the force himself (40 at least).
+  With five dropships it held 21 to 23 of 24 however close the waves came, so that pace alone did not do it: hence the sixth, and an assault's waves some 7 seconds closer; the breath is as it was. A siege is
+  settled by its pace alone. No defence and no upgrade is changed.
+- **How long:** an average pilot with the usual base wins an assault in 171, 279 and 274 seconds at 5, 8 and 12 and a siege in 492 and 481; the card says about 3 minutes before sector 8 and 5 from it, 2 for a raid and 8 for a siege, by the place on the curve, as the dropships are.
+- **A siege mortar's shell** goes so high that it clears the tower where that stands on its way, not at the middle of it: from i2 and i3 to the far grounds every one had hit the tower's head. A beam tower by the strip takes who stands at the
+  north-western way's breach and cannot hit him over the rise, as it could not at the western ground (`MISSES`, `tests/baseguns.test.js`): left as it is.
