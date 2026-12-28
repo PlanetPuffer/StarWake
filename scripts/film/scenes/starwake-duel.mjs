@@ -16,7 +16,7 @@ function duel(t, far = 0, { away = true, left = 1, off = 0 } = {}) {
   sector(9, { sectorSeed: SKY, boss: null, territory: { kind: 'open', sides: ['rogue'] }, mix: { kind: 'starwake', wing: 0 } });
   sim.invincible = true;
   foe = sim.starwake.foe;
-  for (let s = 0; s < t; s += 1 / 60) { steer(foe.flight.position, 0.05); f.throttle = 0.5; if (t - s < 3) hush(); sw.advance(1 / 60); }
+  for (let s = 0; s < t; s += 1 / 60) { steer(foe.flight.position, 0.05); f.throttle = 0.5; if (t - s < 8) hush(); sw.advance(1 / 60); }
   foe.dmg.hull = left * foe.dmg.hullMax;
   sim.ordnance.forEachActive((o) => sim.ordnance.kill(o)); // nothing left over from the way here
   sim.projectiles.forEachActive((b) => sim.projectiles.kill(b));
@@ -40,11 +40,12 @@ const ready = (id) => { sim.starwake.great.nextAt = Infinity; const { answers } 
 /** The last pass begun, or the ending `t` seconds in. */
 const last = () => { duel(20, 170); foe.dmg.hull = 0.04 * foe.dmg.hullMax; };
 const ending = (t) => { duel(20, 90); sim.starwake.beaten(); for (let s = 0; s < t; s += 1 / 60) { f.throttle = 0.35; sw.advance(1 / 60); } };
-/** Aside, `sign` right or left, as its sign ends and while it goes. */
-const aside = (sign) => { const { great } = sim.starwake; if (great.mode === 'goes' || (great.mode === 'sign' && great.t > great.warns - 0.2)) { steer(f.position.clone().add(v(sign * 60, 12, -60).applyQuaternion(f.quaternion)), 0.05); f.throttle = 1; } else after(false, 0.1, 0.5); };
+let way = null;
+/** Aside, `sign` right or left, as its last plates lift and while it goes, no further round than keeps it in the picture. */
+const aside = (sign) => { const { great } = sim.starwake; if (great.mode === 'goes' || (great.mode === 'sign' && great.t > great.warns - 0.3)) { way ??= v(sign * 56, 14, -80).applyQuaternion(f.quaternion).normalize(); steer(f.position.clone().addScaledVector(way, 100), 0.06); f.throttle = 1; } else { way = null; after(false, 0.1, 0.5); } };
 
 export const SCENES = {
-  guns: { words: 'It turns on itself to face you, and changes its guns', seconds: 6, seat: true, set: () => { duel(17.2, 110); ready(null); }, fly: () => after(true, 0.1, 0.5) },
+  guns: { words: 'It turns on itself to face you, and changes its guns', seconds: 6, seat: true, set: () => { duel(17.2, 110); ready(null); }, fly: () => { hush(); after(true, 0.1, 0.5); } },
   tail: { words: 'On its tail: it breaks away, before you', seconds: 4.5, seat: true, set: () => { duel(10, 90); ready(null); }, fly: () => after(true, 0.12, 0.8) },
   clamp: { words: 'You run: its clamp draws you in', seconds: 4, seat: true, set: () => { duel(10, 480, { away: false }); ready('tractorclamp'); sim.starwake.drive.rest = 2; }, fly: () => after(false, 0.12, 0.2) },
   arcs: { words: 'You come close: its arcs', seconds: 3.5, seat: true, set: () => { duel(10, 34); ready('arcburst'); }, fly: () => after(true, 0.12, 0.5) },

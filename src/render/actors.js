@@ -1070,7 +1070,7 @@ export function* buildActors(sim, root, shade = null) {
         ship.pivots.forEach((p, k) => mesh.userData.setPivot(k, p.yaw, p.pitch, ship.plan.pivots[k].kick * recoil(sim.time - p.fired))); // its guns on their mounts, kicked back as each shot leaves
         if (ship.stun > 0 && !ship.hidden && Math.random() < STUN_SPARKS * dt) effects.sparks(mesh.position, true);
         if (ship.kit) eliteLook(entry, ship.shuts ? DARK_BEAT : time + ship.id * 0.618, dt); // out of step with one another
-        if (ship.star) showStar(entry, sim.time, effects);
+        if (ship.star) showStar(entry, sim.player.flight.position, sim.time, effects);
         if (ship.required || ship.caller) mesh.userData.setBeacon(time + ship.id * 0.618);
         if (ship.dmg.staying) braceLook(entry, dt);
         if (ship.role === 'ironmaw') {

@@ -316,7 +316,7 @@ test('its wake is a ribbon, not a bent wire: a second and a half old, its bands 
 test('it is lit to be seen: more of its paint given off than by one you fly, an edge, a lamp at its nose; dark of its lamp when its boost is spent, and no light at all of it cloaked', () => {
   const { foe } = starwakeSim().starwake, plain = starwakePalette(null);
   assert.ok(foe.palette.fill > 0.4 && foe.palette.rim && plain.fill === undefined);
-  const lights = (ship) => { const list = []; showStar({ mesh: { position: new Vector3(), quaternion: new Quaternion(), userData: {} }, arms: null, ship: { ...foe, plan: foe.plan, dim: false, hidden: false, lifts: 0, ...ship } }, 0, { mountLight: (p) => list.push(p.clone()) }); return list; };
+  const lights = (ship) => { const list = []; showStar({ mesh: { position: new Vector3(), quaternion: new Quaternion(), userData: {} }, arms: null, ship: { ...foe, plan: foe.plan, dim: false, hidden: false, lifts: 0, ...ship } }, new Vector3(0, 0, 200), 0, { mountLight: (p) => list.push(p.clone()) }); return list; };
   const [lamp, ...more] = lights({});
   assert.ok(lamp.z < -6 * kitScale(foe.plan) && more.length === 0);
   assert.deepEqual([lights({ dim: true }).length, lights({ hidden: true, lifts: 1 }).length], [0, 0]);
@@ -324,7 +324,7 @@ test('it is lit to be seen: more of its paint given off than by one you fly, an 
 
 test('the sign of its dash: light runs out along both wings from the spine as their plates lift, to the tips by its end', () => {
   const { foe } = starwakeSim().starwake;
-  const span = (lifts) => { let least = 0, most = 0; showStar({ mesh: { position: new Vector3(), quaternion: new Quaternion(), userData: {} }, arms: null, ship: { plan: foe.plan, dim: true, hidden: false, lifts } }, 0, { mountLight: (p) => { least = Math.min(least, p.x); most = Math.max(most, p.x); } }); return [least, most].map((x) => x / kitScale(foe.plan)); };
+  const span = (lifts) => { let least = 0, most = 0; showStar({ mesh: { position: new Vector3(), quaternion: new Quaternion(), userData: {} }, arms: null, ship: { plan: foe.plan, dim: true, hidden: false, lifts } }, new Vector3(0, 0, 200), 0, { mountLight: (p) => { least = Math.min(least, p.x); most = Math.max(most, p.x); } }); return [least, most].map((x) => x / kitScale(foe.plan)); };
   assert.deepEqual(span(0), [0, 0]);
   const half = span(0.5), whole = span(1);
   assert.ok(half[1] > 2 && half[1] < 5 && whole[1] > 7 && whole[0] < -7, `${half} ${whole}`);
