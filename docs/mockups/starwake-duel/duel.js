@@ -17,12 +17,12 @@ export const roundOf = (list) => ({
   scenes: list.map(([scene, name, line, [from, to]]) => filmOf(SCENES, scene, { from, fov: 60, seconds: to - from, words: [name, line] })),
 });
 export const ROUND = roundOf([
-  ['ghost', 'The ghost', 'Its guns change; a ship of light flies the pass again with the old ones. Off its line', [0.1, 8.1], 3.6],
-  ['ghostAside', 'The ghost, from beyond it', 'The same way, the same shots, at the same moments', [2.7, 7.6], 5.6],
+  ['ghost', 'The ghost', 'Its guns change. A ship of light flies its last pass again, with the old ones: off that line', [0.1, 8.1], 5.3],
+  ['ghostAside', 'The ghost, from beyond it', 'The same way, the same shots, at the same moments', [2.7, 7.6], 5.3],
   ['needle', '1. The breaking wreck: needle and thread', 'It sews two pieces together, with you between. Up and out', [0.1, 7.1], 2.6],
   ['doors', 'It shuts the doors', 'One, two, three. Then they come in, one, two, three', [0.1, 6.3], 4.2],
   ['breaks', 'The wreck breaks', 'It tears the jump open, and you both go in', [0.1, 2.7], 1.3],
-  ['longway', '2. Inside the jump: the long way round', 'What it fires ahead comes back from behind. Out of the lanes', [0.1, 6.3], 3.75],
+  ['longway', '2. Inside the jump: the long way round', 'What it fires ahead comes back from behind. Out of the lanes', [0.1, 5.7], 3.75],
   ['remembers', 'The road remembers', 'The wall tears, and a boss you beat fires across. Go by it', [0.1, 5.4], 2],
-  ['stair', 'The winding stair', 'It winds round the wall and its light stays. Turn as it turned', [0.1, 6.3], 2.6],
+  ['stair', 'The winding stair', 'It winds round the wall and its light stays. Turn as it turned', [0.1, 6.3], 2.9],
 ]);

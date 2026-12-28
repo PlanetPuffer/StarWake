@@ -23,15 +23,15 @@ const armed = (gun, second) => {
 /** The pairs it changes through in the film. */
 export const PAIRS = [['rail', 'seeker'], ['scatter', 'mines'], ['massdriver', 'swarm'], ['beamcarbine', 'flak'], ['needlegun', 'lance']];
 
-/** Light in the shape of a thing: bright where it turns from you, so its edges draw it. `through`: seen through what is before it. */
+/** Light in the shape of a thing: bright where it turns from you, so its edges draw it, and its near side hides its far one. `through`: seen through what is before it, all of it at once. */
 const shine = (hex, through) => new THREE.ShaderMaterial({
-  transparent: true, depthWrite: false, depthTest: !through, blending: THREE.AdditiveBlending, toneMapped: false, uniforms: { hex: { value: new THREE.Color(hex) }, k: { value: 1 }, base: { value: through ? 0.05 : 0.16 } },
+  transparent: true, depthWrite: !through, depthTest: !through, blending: through ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: false, uniforms: { hex: { value: new THREE.Color(hex) }, k: { value: 1 }, base: { value: through ? 0.05 : 0.16 } },
   vertexShader: `varying vec3 vN, vE; void main() { vec4 p = vec4(position, 1.0); vec3 n = normal;
     #ifdef USE_INSTANCING
     p = instanceMatrix * p; n = mat3(instanceMatrix) * n;
     #endif
     vec4 e = modelViewMatrix * p; vN = normalize(normalMatrix * n); vE = normalize(-e.xyz); gl_Position = projectionMatrix * e; }`,
-  fragmentShader: 'uniform vec3 hex; uniform float k, base; varying vec3 vN, vE; void main() { float f = 1.0 - abs(dot(normalize(vN), normalize(vE))); gl_FragColor = vec4(hex * k * (base + 0.95 * f * f), 1.0); }' });
+  fragmentShader: 'uniform vec3 hex; uniform float k, base; varying vec3 vN, vE; void main() { float f = 1.0 - abs(dot(normalize(vN), normalize(vE))); gl_FragColor = vec4(hex * k * (base + 0.95 * f * f), min(1.0, 0.8 * k)); }' });
 /** `make()`'s shape in light, `k` its state's brightness. */
 const ofLight = (name, make, hex, { unit = 1, through = false } = {}) => ({
   name, origin: true, unit, pieces: { all: { object() { const look = shine(hex, through), o = make(); o.traverse((m) => { if (m.isMesh) { m.material = Array.isArray(m.material) ? m.material.map(() => look) : look; m.onBeforeRender = () => {}; if (through) m.renderOrder = 5; } if (m.isLight || m.isSprite) m.visible = false; }); o.userData.look = look; return o; } } },
