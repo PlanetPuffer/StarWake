@@ -667,6 +667,19 @@ their own (`gatebody.js` `husk`, `throwArc`, `breakOpen`). Tests `gatebroken`, w
   At its last quarter its hull stays shut till this is over, once.
 - *Its end:* small blasts round its rim, and no fireball of a boss's over it, which hid it as it opened. It stands (`sim.gateWreck`), and `{ type: 'greatgate', what: 'open' }` says when: the duel will begin from it.
 
+**Its numbers, by measure.** Hull 3,700 (was 3,300). Its stages begin at 100, 86, 52, 34 and 13 in 100 of it (were 100, 86, 62, 38 and 16). Between attacks it rests 0.3 s in stage 4 and 0.4 s in stage 5. The flower does 14 every half second in it, not 15 a second.
+
+**How hard, all five stages in one go.** Sector 12, a wayfarer alone, good hands that take the ways out, 1,000 s at the most, 24 fights, flown before the reviewer's mends. Asked: dies in 25 to 45 of 100, in 7 to 10 minutes.
+
+| Would have died | Hull lost | Stage 1 | Stage 2 | Stage 3 | Stage 4 | Stage 5 | In all, with its changes |
+|---|---|---|---|---|---|---|---|
+| 7 of 24 | 82% | 94 s | 84 s | 112 s | 84 s | 60 s | 7.7 min |
+
+Two of the 24 did not get through stage 3 in time. One who sits far off with three wingmen to fight for them died in 3 of 3 and never saw stage 4.
+
+**Not right yet: the slow and the short of reach.** Six fights each, 1,200 s at the most, good hands: the Mattock would have died in 5 and the gunship in 4; stage 3 took 324 and 384 s, stage 4 took 697 and 507 s, and few reached stage 5. It mends about as fast as they hurt it.
+A longer wait before it mends (14 s for 8, tried on two seeds, not kept) did not shorten stage 4: too little of their fire reaches its hull, and why is not yet found.
+
 ### The duel, step 1, first half: in open dark
 
 Reached only by Tab+PgDn, the film and the measuring tool; nothing of it is in any run. `src/sim/starwakefight.js` its mind, `starwakeguns.js` its guns, `starwakeboost.js` its boost, `starwakeanswers.js` its answers.
