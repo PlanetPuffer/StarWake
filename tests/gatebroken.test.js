@@ -225,6 +225,24 @@ test('its ring dies in the step it would let a warship go: no broadside is heard
   assert.ok(tried > 1);
 });
 
+test('it changes in the step an attack would be told: nothing is said of it', () => {
+  const steps = (before) => {
+    const { sim, boss } = gate({ stage: 4, at: new Vector3(0, 0, -far(ATTACKS.letgo)) }), act = begin(boss, 'letgo', sim.player), said = [];
+    let k = 0;
+    for (; k < 900 && act.mode === 'set'; k++) {
+      if (k === before) boss.phase = 5;
+      sim.step(DT, controls(sim));
+      said.push(...sim.drainEvents().filter((e) => e.type === 'greatgate' && e.what === 'sign'));
+    }
+    return { k, said, mode: act.mode };
+  };
+  const told = steps(-1);
+  assert.equal(told.said.length, 1);
+  const cut = steps(told.k - 1);
+  assert.equal(cut.mode, 'tell', 'it had just begun');
+  assert.equal(cut.said.length, 0);
+});
+
 test('she holds her fire at one who is not to be seen, and does not make up for it at once when they are', () => {
   const { sim, boss } = gate({ stage: 4, at: new Vector3(0, 0, -1300) }), { guns } = THROWN;
   begin(boss, 'letgo', sim.player);

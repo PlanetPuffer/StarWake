@@ -40,8 +40,8 @@ export const UNFOLDED = Object.freeze({
   /** The whole star, a fan of fire behind each spoke, comes over them; there is a way through between two. */
   cartwheel: {
     likes: [0, 0, 1.3], all: true, fire: 'wheel', takes: 38, near: 1300, far: 1950, tell: FIRE.wheel.warns, does: Infinity, through: true, pace: 640, quick: 900, spins: 1.1, leads: 0.85,
-    /** How far out it goes by whoever it is for, and how far they are into the back of a fan if they only fly on. */
-    out: 660, into: 48,
+    /** How far out it goes by whoever it is for, how far they are into the back of a fan if they only fly on, and how far past where they were to be it goes at the most. */
+    out: 660, into: 48, past: 500,
     needs: (ship) => spokes(ship) >= 2,
     place(ship, act, q, hold) { return faceOn(ship, q, hold, this, 0.6) && unfolded(ship); },
     late(far) { return FIRE.wheel.warns + 0.36 + Math.max(0, far) / this.pace; },
@@ -70,10 +70,11 @@ export const UNFOLDED = Object.freeze({
       if (act.mode === 'tell') act.way.copy(act.goes).sub(f.position).normalize();
       _u.copy(act.at).sub(f.position).addScaledVector(act.way, -_u.dot(act.way)); // (from where its middle does go by)
       const off = left > 0.05 ? wrapped(roundOf(ship, _u) - this.spins * left - act.round) / left : 0;
+      const far = _u.copy(f.position).sub(act.goes).dot(act.way) > this.past; // (one its ring shoves along before it is never by them: it goes so far, and no farther)
       hold.face.copy(act.way);
       hold.way.copy(act.way);
-      flown(hold, act.mode === 'tell' ? 0 : left > -0.35 ? this.pace : 200, this.quick, 5, 1.6, this.spins + clamp(off, -0.6, 0.6), 2.5);
-      if (left < -0.4) act.fire.ends ??= act.fire.t + 0.8; // its fans go out behind them
+      flown(hold, act.mode === 'tell' ? 0 : left > -0.35 && !far ? this.pace : 200, this.quick, 5, 1.6, this.spins + clamp(off, -0.6, 0.6), 2.5);
+      if (left < -0.4 || far) act.fire.ends ??= act.fire.t + 0.8; // its fans go out behind them
       if (act.fire.t % 0.5 < 0.02) lost(ship, act.fire.spokes); // a spoke shot off meanwhile has no fan
     },
     over(ship, act) { return act.fire.ends !== undefined && ship.flight.velocity.length() < 260; },

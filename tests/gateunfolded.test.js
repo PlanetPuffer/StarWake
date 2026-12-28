@@ -155,6 +155,34 @@ test('at the very edge of the sector it still rolls over you and is done: nobody
   }
 });
 
+test('one its ring shoves along before it as it rolls is not carried off: it goes a little past where they were to be, and is done', () => {
+  const { sim, boss } = met('cartwheel'), act = begin(boss, 'cartwheel', sim.player);
+  let rolled = 0, t = 0;
+  for (; t < 12 && boss.ai.act === act; t += DT) {
+    sim.step(DT, controls(sim));
+    if (act.mode !== 'do') continue;
+    const past = boss.flight.position.clone().sub(act.goes).dot(act.way);
+    if (past > -300) sim.player.flight.position.copy(boss.flight.position).addScaledVector(act.way, 90).addScaledVector(act.exit, 500); // still before it
+    rolled = Math.max(rolled, past);
+  }
+  assert.notEqual(boss.ai.act, act, 'it is over');
+  assert.ok(rolled < 1100, `${rolled.toFixed(0)} past`);
+});
+
+test('too far off for its next attack it comes straight in, and stops where it is to begin it', () => {
+  for (const [what, stage] of [['slot', 2], ['cuts', 3], ['millstones', 4]]) {
+    const row = ATTACKS[what], { sim, boss } = gate({ stage, at: new Vector3(300, 200, -row.far - 700) }), act = begin(boss, what, sim.player), off = () => boss.flight.position.distanceTo(sim.player.flight.position);
+    let t = 0;
+    for (let was = off(); t < 9 && act.mode === 'set'; t += DT) {
+      sim.step(DT, controls(sim, { throttle: 0 }));
+      if (t > 0.5 && was > row.far) assert.ok(off() < was, `${what}: nearer all the while`);
+      was = off();
+    }
+    assert.equal(act.mode, 'tell', what);
+    assert.ok(t < 5 && off() > row.near - 30 && off() < row.far + 30, `${what}: ${off().toFixed(0)} off after ${t.toFixed(1)} s`);
+  }
+});
+
 test('with next to nothing left to attack with it still attacks: with what it can, and its wall, which needs nothing', () => {
   const HORNLESS = [['gatehorn', 1], ['gatehorn', 3], ['gatehorn', 5], ['gatebow', 0]];
   for (const [gone, comes] of [[HORNLESS, ['cartwheel', 'wall']], [[...HORNLESS, ['gatebow', 2], ['gatebow', 4]], ['wall']]]) {

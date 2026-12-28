@@ -250,7 +250,9 @@ function comeHome(boss, n, gap, dt, io) {
   boss.ai.moved = true;
   const home = stepStray(boss, n, stray, dt);
   if (drifted && stray.t >= STRAY.drifts) io.emit('homing', { pos: stray.at.clone() });
-  if (home) Object.assign(gap, { state: 'whole', shut: 0, stray: null });
+  if (!home) return;
+  Object.assign(gap, { state: 'whole', shut: 0, stray: null });
+  boss.parts[n].mount.was = null; // (it is seated now, a little way off: no way it goes, see timeParts)
 }
 
 /** How far its horns and ships are out `t` seconds into a change that began with them at `was`: as the change has them (`now`, on their way from `from` to `to`), but straight from where they were. */

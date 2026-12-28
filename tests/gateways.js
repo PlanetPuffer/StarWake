@@ -1,6 +1,6 @@
 // Shared helpers for the Gate's attacks (not a test file itself): one of them taken at you from any side, in any stock ship, you
 // flying on or taking its way out, and what of it landed.
-import { Vector3 } from 'three';
+import { Quaternion, Vector3 } from 'three';
 import { ATTACKS, begin } from '../src/sim/gateattacks.js';
 import { wallAt } from '../src/sim/gateshapes.js';
 import { createRng } from '../src/core/rng.js';
@@ -74,10 +74,19 @@ const HALF_SCREEN = 0.6; // radians off your nose that the screen shows whicheve
 const _to = new Vector3();
 /** They fight it, and not what else the sector they are measured in happens to hold (a relay, a tender). */
 const ofGate = (foe) => (foe.mount?.host ?? foe).role === 'greatgate';
+/** …where it is nearest them, and not at its middle, which is a hole. */
+function nearestOf(foe, from) {
+  if (foe.role !== 'greatgate') return foe.flight.position;
+  let least = Infinity;
+  _to.copy(from).sub(foe.flight.position).applyQuaternion(_back.copy(foe.flight.quaternion).conjugate());
+  for (const s of foe.hull.solids) { const far = s.type === 'ring' ? Infinity : s.center.distanceTo(_to); if (far < least) { least = far; _spot.copy(s.center); } }
+  return least === Infinity ? foe.flight.position : _spot.applyQuaternion(foe.flight.quaternion).add(foe.flight.position);
+}
+const _spot = new Vector3(), _back = new Quaternion();
 const canBoost = (sim) => sim.player.flight.boosting || sim.player.flight.boost >= TUNING_DEFAULTS.boostMinStart;
 /** …and fight it otherwise, as `(seed) => (sim) => controls`: a pilot who takes the way out of what they see coming, as a person might. */
 export const heeder = (hands) => (seed) => {
-  const fly = shooter(HANDS[hands], seed, { takes: ofGate }), rng = createRng(seed).fork('heeds'), { sees, late, turns, strays } = HEEDS[hands], stray = new Vector3(), known = [], to = new Vector3();
+  const fly = shooter(HANDS[hands], seed, { takes: ofGate, spot: nearestOf }), rng = createRng(seed).fork('heeds'), { sees, late, turns, strays } = HEEDS[hands], stray = new Vector3(), known = [], to = new Vector3();
   let fire = null, act = null, notes = false, way = null, until = 0, wait = late;
   const flies = (sim) => {
     const { boss, player } = sim, shoots = fly(sim), ai = boss?.role === 'greatgate' && boss.alive ? boss.ai : null;

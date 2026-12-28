@@ -72,9 +72,12 @@ test('a petal shot off its shut door leaves a hole, and a shot through it meets 
     pass(sim, 0.1);
     const eye = partOn(boss, 'gateeye', 'body');
     assert.equal(isShut(eye), true, `stage ${stage}: behind its door`);
-    shootOff(sim, boss, partOn(boss, 'gatepetal', 0));
+    const petal = partOn(boss, 'gatepetal', 0), hole = petal.flight.position.clone().sub(boss.flight.position).multiplyScalar(0.7);
+    shootOff(sim, boss, petal);
     pass(sim, 0.1);
     assert.equal(isShut(eye), false, `stage ${stage}`);
+    const to = eye.flight.position.clone().sub(boss.flight.position), took = hit(sim, boss, to.clone().lerp(hole, 6), to);
+    assert.ok(took > 11, `${took} of 10: a fifth more, as in its open eye`);
   }
 });
 
