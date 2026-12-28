@@ -17,7 +17,7 @@ export function ray({ seed = 5, at = new Vector3(0, 0, -500), stage = 1, options
   const boss = landed(sim.spawnBoss(at.clone().add(sim.player.flight.position), 'devilfish'));
   boss.phase = stage;
   boss.ai.wrapped = true;
-  boss.ai.seeks = Infinity; // its missiles are another test's
+  boss.ai.seeks = boss.ai.spits = Infinity; // its missiles and its small guns are other tests'
   Object.assign(sim.player.dmg, { hull: DEEP, hullMax: DEEP, shield: 0, shieldMax: 0, shieldRegen: 0 });
   return { sim, boss };
 }
