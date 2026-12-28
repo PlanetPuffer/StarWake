@@ -58,15 +58,17 @@ test('they come in knots, not rows, never into one another nor into a pit, and b
   assert.ok(lined / pairs < 0.24, `${(lined / pairs).toFixed(2)} of the pairs lie straight along or across: 0.16 is chance, 0.38 was five lanes`);
 });
 
-test('nobody stands barred for long, and none backs off into what lies behind it', () => {
+test('nobody is barred for long, however often it finds a new way, and none backs off into what lies behind it', () => {
   for (const [role, seed] of [['attack', 3], ['defend', 3]]) {
     const sim = war({ role, seed }), { field: { at, pits } } = sim.groundFight, barred = new Map();
     let backed = 0;
     fly(sim, 240, (_, i) => {
-      for (const { v } of all(sim.groundFight)) {
-        const s = v.waits ? (barred.get(v) ?? 0) + DT : 0;
-        barred.set(v, s);
-        assert.ok(s < 4, `${v.kind} barred for ${s.toFixed(0)} s`);
+      for (const { v, p } of all(sim.groundFight)) { // (new ways made from one spot)
+        const was = barred.get(v) ?? { lane: v.lane, x: p.x, z: p.z, ways: 0 };
+        if (Math.hypot(p.x - was.x, p.z - was.z) > 40) Object.assign(was, { x: p.x, z: p.z, ways: 0 });
+        if (v.lane !== was.lane) { was.lane = v.lane; was.ways++; }
+        barred.set(v, was);
+        assert.ok(was.ways < 5, `${v.kind} found ${was.ways} ways from one spot at ${sim.time.toFixed(0)}`);
       }
       if (i % 30) return;
       for (const { v, p } of all(sim.groundFight)) if (v.war.backs > 0) {
@@ -79,11 +81,25 @@ test('nobody stands barred for long, and none backs off into what lies behind it
   }
 });
 
+test('one that was barred before still backs off when it is hurt, one in two', () => {
+  const sim = war({ seed: 7 }), vs = sim.groundFight.armies.flatMap((a) => a.driven.list);
+  for (const v of vs) v.barred = 10;
+  fly(sim, 6);
+  assert.ok(vs.filter((v) => v.war.bars > 0).length > 8);
+  for (const v of vs) v.ship.dmg.hull = v.ship.dmg.hullMax * 0.45;
+  fly(sim, 0.5);
+  const hurt = vs.filter((v) => v.war.hurt).length;
+  assert.ok(hurt >= 6 && hurt <= 18, `${hurt} of ${vs.length}`);
+});
+
 test('they fire in exchanges, two or three places at once and each at whoever is across from it, and are quiet between; one great shell a side', () => {
   const sim = war({ seed: 2 }), { exchanges, armies, field: { at } } = sim.groundFight, tanks = new Map();
   let quiet = 0, busy = 0, steps = 0, great = 0, shots = 0;
   fly(sim, 120, (events) => {
-    for (const { a, v } of all(sim.groundFight)) tanks.set(v.ship.id, { a, v });
+    for (const { a, v } of all(sim.groundFight)) {
+      tanks.set(v.ship.id, { a, v });
+      assert.ok(v.light <= 1, 'a light gun is ever ready for whoever flies'); // (exchanges hold it on the ground alone)
+    }
     for (const ev of events) if (ev.type === 'shot' && tanks.has(ev.id) && ev.arm !== 'tracer') { // (that is at you)
       const { a, v } = tanks.get(ev.id), way = at.u(ev.pos.x + ev.dir.x, ev.pos.z + ev.dir.z) - at.u(ev.pos.x, ev.pos.z);
       shots++;

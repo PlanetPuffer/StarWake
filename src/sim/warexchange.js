@@ -10,7 +10,6 @@ import { VEHICLES } from './vehicles.js';
 export const ARMS = Object.freeze({
   ...VEHICLES,
   tank: { ...VEHICLES.tank, every: 3, damage: 15, arm: 'cannon', light: { ...VEHICLES.tank.light, rakes: { ...VEHICLES.tank.light, arm: 'light', damage: 0.7, shots: 4, apart: 0.1, gap: [1, 2.2] } } },
-  siegegun: { ...VEHICLES.siegegun, damage: 34, blast: 24 },
 });
 /** Exchanges at once, for how long that many (s); how long one lasts and a squad is quiet after it; how far apart two are; and how late whoever is shot at answers. */
 const AT_ONCE = [3, 3, 2, 3, 2, 1], TILL = [10, 18], LASTS = [6, 10], RESTS = [3, 7], APART = 95, ANSWERS = [0.6, 1.8], OPENS = 1.3;
@@ -26,7 +25,7 @@ export function createExchanges({ armies, rng, now }) {
   /** `squad` fires from `after` seconds on, each at its own moment. */
   function opens(squad, x, after) {
     squad.exchange = x;
-    for (const v of squad.all) { v.wait = Math.max(v.wait, after + rng.range(0, OPENS)); v.light = Math.max(v.light, after + rng.range(0, OPENS)); }
+    for (const v of squad.all) if (v.kind !== 'flaktank' && v.kind !== 'siegegun') { v.wait = Math.max(v.wait, after + rng.range(0, OPENS)); v.gap = Math.max(v.gap, after + rng.range(0, OPENS)); } // (what goes at whoever flies waits for nobody)
   }
   const quiet = (squad) => { if (squad) { squad.exchange = null; squad.rests = rng.range(...RESTS); } };
   function begin() {
@@ -51,8 +50,8 @@ export function createExchanges({ armies, rng, now }) {
     list,
     /** Whether `v` fires at what is on the ground now. */
     fires: (v) => v.war.squad.exchange !== null,
-    /** Whether bunker `e` fires at `foe` on the ground: one it is in an exchange with. */
-    answers: (e, foe) => { const x = foe.ai.war?.squad.exchange; return Boolean(x) && (x.stand === e || x.stand === null); },
+    /** Whether a bunker fires at `foe` on the ground: one that is in an exchange. */
+    answers: (foe) => Boolean(foe.ai.war?.squad.exchange),
     /** Whether siege gun `v` may light its shell now, which will take `takes` seconds to come down: none of its army's is on its way. */
     lobs(v, takes) {
       const { a } = v.war.squad;

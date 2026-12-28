@@ -6,7 +6,7 @@ import * as THREE from 'three';
 export const NAVY = Object.freeze({ compact: new THREE.Color(0x3d9bff), hegemony: new THREE.Color(0xff7a1c) });
 /**
  * `round`: how wide, high and long it flies, `bright` how bright; `flash`: how large the light at the muzzle, and how long (s); `kick`: puffs of dust blown up before it; `earth`: how large it throws up the ground where it lands, against a shell of the
- * drawn war (wararound.js), `sparks` whether it does on a hull; `trail`: the smoke it leaves.
+ * drawn war (wararound.js); `soot`: the puffs of smoke that leave the muzzle with it.
  * `tracer` is what goes at whoever flies: it can hit you, and is the brightest and largest of them.
  */
 export const SHOTS = Object.freeze({

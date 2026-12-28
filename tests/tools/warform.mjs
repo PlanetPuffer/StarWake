@@ -4,7 +4,7 @@
 //
 // A line a seed: how much they are `lined` up (of the pairs of one army within 180 of each other, the share that lies within 7 degrees of straight along or straight across the strip: 0.16 is chance),
 // the rounds in the air (the mean, and what 1 moment in 20 has more than), great shells aloft at the most, shots a minute, the share of moments with nothing in the air, vehicles lost (yours, theirs), the least room between
-// two hulls of one army (below 0: one in the other) and between two foes, the share dug in, the longest one stood waiting for another (s), the steepest ground one stood on (degrees), and how far the front went.
+// two hulls of one army (below 0: one in the other) and between two foes, the share dug in, the most new ways one made from one spot, barred by another, the steepest ground one stood on (degrees), and how far the front went.
 import { Vector3 } from 'three';
 import { createWarLine } from '../../src/render/warline.js';
 import { hullGap, warSim } from '../groundwarkit.js';
@@ -18,7 +18,7 @@ for (let seed = from; seed <= to; seed++) {
   const sim = warSim({ seed, role, side });
   sim.invincible = true;
   const { armies, field: { at } } = sim.groundFight, line = createWarLine(sim), air = [], waits = new Map(), sides = new Map(), lost = [0, 0], up = new Vector3();
-  let great = 0, dug = 0, stood = 0, shots = 0, lined = 0, pairs = 0, near = Infinity, foes = Infinity, longest = 0, steep = 0, f0 = Infinity, f1 = -Infinity;
+  let great = 0, dug = 0, stood = 0, shots = 0, lined = 0, pairs = 0, near = Infinity, foes = Infinity, ways = 0, steep = 0, f0 = Infinity, f1 = -Infinity;
   for (let i = 0; i < seconds / DT; i++) {
     sim.step(DT, controls(sim));
     line.step(DT);
@@ -28,9 +28,11 @@ for (let seed = from; seed <= to; seed++) {
       if (ev.type === 'explode' && sides.has(ev.id)) lost[armies.indexOf(sides.get(ev.id))]++;
     }
     for (const a of armies) for (const v of a.driven.list) {
-      const s = v.waits ? (waits.get(v) ?? 0) + DT : 0;
-      waits.set(v, s);
-      longest = Math.max(longest, s);
+      const p = v.ship.flight.position, was = waits.get(v) ?? { lane: v.lane, x: p.x, z: p.z, ways: 0 };
+      if (Math.hypot(p.x - was.x, p.z - was.z) > 40) Object.assign(was, { x: p.x, z: p.z, ways: 0 });
+      if (v.lane !== was.lane) { was.lane = v.lane; was.ways++; }
+      waits.set(v, was);
+      ways = Math.max(ways, was.ways);
     }
     if (i % 6) continue;
     let n = 0, big = 0;
@@ -48,7 +50,7 @@ for (let seed = from; seed <= to; seed++) {
     for (const { driven: { list } } of armies) list.forEach((v, k) => { stood++; if (v.war.dug) dug++; for (const o of list.slice(k + 1)) near = Math.min(near, hullGap(v, o)); });
     for (const [u, v] of all[0]) for (const [a, b] of all[1]) foes = Math.min(foes, Math.hypot(a - u, b - v));
   }
-  const whole = [...air].sort((a, b) => a - b), row = { lined: lined / pairs, air: mean(air), most: whole[Math.floor(whole.length * 0.95)], great, 'shots/min': (shots * 60) / seconds, quiet: whole.filter((n) => n === 0).length / whole.length, yours: lost[0], theirs: lost[1], near, foes, dug: dug / stood, waits: longest, steep, front: f1 - f0 };
+  const whole = [...air].sort((a, b) => a - b), row = { lined: lined / pairs, air: mean(air), most: whole[Math.floor(whole.length * 0.95)], great, 'shots/min': (shots * 60) / seconds, quiet: whole.filter((n) => n === 0).length / whole.length, yours: lost[0], theirs: lost[1], near, foes, dug: dug / stood, ways, steep, front: f1 - f0 };
   sums.push(row);
   console.log(`seed ${seed}: ${Object.entries(row).map(([k, x]) => `${k} ${+x.toFixed(2)}`).join('  ')}`);
 }

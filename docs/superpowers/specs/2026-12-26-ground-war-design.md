@@ -112,9 +112,9 @@ The mast stands 15 to 60 off the middle, the bunker and the gun 95 to 175 to eit
 
 | The share of its damage a gun does | |
 |---|---|
-| Yours, at what you have hit in the last 8 seconds | 0.65 |
-| Yours, at anything else (Cairn: 0.05; an army must look like one) | 0.15 |
-| Theirs, at your vehicles and stands | 0.2 |
+| Yours, at what you have hit in the last 8 seconds | 1 |
+| Yours, at anything else (Cairn: 0.05; an army must look like one) | 0.4 |
+| Theirs, at your vehicles and stands | 0.42 |
 | Either, at a wall or gate | 0.5 |
 | Anyone's at you or your wing | whole |
 | Their great rockets, arc gun and walker; a bombing run | their figures are what arrives: no share is taken |
@@ -169,10 +169,10 @@ army. They are shot at by all that shoots at you. A pilot who sits out loses wit
 
 | | How much of it | True or drawn | Drawn as |
 |---|---|---|---|
-| **Vehicles in knots**, not rows: squads leave their lanes by up to 14 and stand askew, turrets their own way; one in five backs off when hurt under half, guns still on them | 24 at once | true | as at Cairn |
+| **Vehicles in knots**, not rows: each squad has a shape and a way of its own and stands askew, turrets their own way; one in two backs off when hurt under half, guns still on them | 24 at once | true | as at Cairn |
 | **Torn ground**: some seventy craters, two trench lines a side, ruts, black earth where the line has been | the whole strip | true: it is the land itself, dug as it is made (`battlefield.js`) | nothing more: one more colour in the ground's own mesh |
-| **Tank traps, wire, stakes, burnt posts** | about 300 pieces | only drawn, off the lanes | one draw |
-| **Wrecks of days before**, black, on their sides, half in craters | 10 | only drawn, off the lanes | one draw a kind (three) |
+| **Tank traps, wire, stakes, burnt posts** | about 300 pieces | only drawn, and driven round | one draw |
+| **Wrecks of days before**, black, on their sides, half in craters | 22 | only drawn, and driven round | one draw a kind (three) |
 | **Wrecks of this hour**, burning a minute | 12 at once | what was shot | as built (`fallen.js`) |
 | **Shells going in all along the line**: earth thrown up 30 to 60 high, some as black fire | 12 at once, one every 0.3 seconds, never within 60 of you | only drawn; the armies' own hits are true and look the same | one draw, moved by its shader |
 | **Smoke**: 6 columns at the strip, 6 beyond it, 4 low banks that drift | 16 | only drawn | one draw each kind |
@@ -1010,9 +1010,9 @@ Behind the same key. Cairn fights to the bit as before (`simtrace`, its six atta
 - **No lanes** (`src/gen/battleways.js`). The strip has a map of what each place costs to drive over: steep ground, and a vehicle's width round every pit, trench, clump of wire, old hulk and post. Whoever sets out gets the cheapest way over it that stays near where its squad wishes to go; a way that would lead through something is none, and another is tried. The worst slope on some 6,000 ways over 200 deserts is 17.3 degrees (it was 19.7 in five lanes), lava 14.7 and ice 15.1 (100 each); rocky was not looked at. Trenches are broken in chance places, scrapes lie strewn and askew, posts stand each its own way, and the ruts are seven that wind. Clumps of traps and the hulks of days before are the ground's own now, and driven round.
 - **Squads** (`src/sim/warsquads.js`). Four shapes: a wedge, a pair with the third well back, a line, steps; each drawn wider or closer, turned either way, everyone up to 6 off its place, flak tanks 35 and siege guns 105 further back. Three in ten go round by a flank. Three in four are sent to face a squad of theirs, so the fight is in knots with empty ground between.
   A squad drives up; once in the fight it holds for 5 to 13 seconds, each going on to a scrape if one is near; then it rushes at twice its speed for 3 to 6 seconds and stops, one push an army at a time (one in three takes the squad beside it along), or, with theirs within 105, gives ground instead, guns on them. One hurt under half backs off, one in two. *(Ruling: it was one in five; the owner's film showed none.)* They stop with the hull askew and idle turrets look about.
-- **Nobody sticks**: one that has waited 2.5 seconds for another backs off 22 the way it came and finds a way round it. No two armies' vehicles come nearer than 75.
-- **Exchanges** (`src/sim/warexchange.js`). A squad and whoever it shoots at fire for 6 to 10 seconds, then both are quiet for 3 to 7. One to three at once, 95 or more apart across; a squad that aims at what you have hit goes first. Nobody shoots at what lies more than 59 degrees off straight across the line. A bunker answers only whom it is in an exchange with; at you it fires as before. Each army has one great shell on its way at most, so two at once in all.
-- **The numbers under it**: a tank's gun fires every 3 seconds for 15 (2.5 and 12 at Cairn), and the shares of section 3 are 1, 0.4 and 0.42 here (0.65, 0.15 and 0.2 before), because they fire less than half the time: as many fall as did (FALLS). What hits you is unchanged, but that a tank's stray shell does 15.
+- **Nobody sticks**: one that has waited 2.5 seconds for another backs off 22 the way it came, then further, finding a way round it each time; after three it waits a while where it is, in reserve. (Of 765 vehicles in 18 battles of 300 seconds 5 stood still for 40 seconds with no fight near.) No two armies' vehicles come nearer than 75.
+- **Exchanges** (`src/sim/warexchange.js`). A squad and whoever it shoots at fire for 6 to 10 seconds, then both are quiet for 3 to 7. One to three at once, 95 or more apart across; a squad that aims at what you have hit goes first. Nobody shoots at what lies more than 59 degrees off straight across the line. A bunker fires at whoever before it is in one; at you it fires as before, and so do light guns and flak tanks: no exchange holds what goes at whoever flies. Siege guns stand outside the exchanges: they fire when they can, but each army has one great shell on its way at most, so two at once in all.
+- **The numbers under it**: a tank's gun fires every 3 seconds for 15 (2.5 and 12 at Cairn), and the shares of section 3 are 1, 0.4 and 0.42 here (0.65, 0.15 and 0.2 before), because they fire less than half the time: as many fall as did (FALLS). What hits you is unchanged, but that a tank's stray shell does 15; there are half as many.
 - **The shots** (`src/render/warshots.js`, a row each; a weapon that fires bolts needs a row there and its name in its numbers):
 
 | | In flight | As it fires | As it lands |

@@ -29,7 +29,7 @@ const SEES = 230;                                  // a squad is in the fight wi
 const STAND_OFF = Object.freeze({ vehicle: 75, stand: 95 }), ABREAST = 260; // it goes no nearer than this, along the strip, to any of theirs that is not further aside than that, or to a stand it shoots at
 const STATION = Object.freeze({ off: 13, slow: 0.45, quick: 1.35 }); // one so far ahead of its place in the squad slows down, one so far behind it hurries
 const BACKS = Object.freeze({ odds: 0.5, under: 0.5, by: 55, speed: 0.7, waits: 12 }); // one in two, hurt under so much of its hull, backs off so far, at this share of its speed, and holds there for so long (s)
-const BARRED = Object.freeze({ after: 2.5, by: 22, room: 11 }); // one that has waited so long (s) for another goes back so far, and round whoever stands there
+const BARRED = Object.freeze({ after: 2.5, by: 22, most: 3, room: 20, near: 40, keeps: 4, waits: [6, 12] }); // one that has waited so long (s) for another goes back so far, and round whoever stands there with as much room as it must leave them (groundwar.js BESIDE); twice and thrice (`most`) as far when it is barred again this near, and after that it waits a while where it is (s); and it knows so many points of the way it came
 const SKEW = 0.6, GLANCE = 1.1, GLANCES = [2, 6];  // how far one that stops swings its hull aside, and its idle turret looks round (radians), and how often (s)
 const CLOSE = 32;                                  // …but with nobody of its own this near
 const TRIES = 14;
@@ -73,10 +73,11 @@ export function createSquads({ field, armies, rng, on }) {
     return { flank, wish: (u) => go(on(a, u)) };
   }
 
-  /** The way of `war`'s vehicle from (along, v) on, as a lane of vehicles.js, or null; and the scrapes on it. */
-  function wayOn(a, war, along, v, others) {
+  /** The way of `war`'s vehicle from (along, v) on, as a lane of vehicles.js, or null, with the points it `came` by before that; and the scrapes on it. */
+  function wayOn(a, war, along, v, others, came = []) {
     const { squad, side } = war, points = ways.path(a.way, uAt(a, along), v, (u) => squad.wish(u) + side, others);
     if (!points) return null;
+    points.unshift(...came);
     const left = leftOf(points), n = points.length - 1, last = points[n].u;
     war.scrapes = field.scrapes.filter((s) => points.some((p) => Math.hypot(p.x - s.x, p.z - s.z) < 14)).map((s) => ({ x: s.x, z: s.z, along: on(a, s.u) })).sort((p, q) => p.along - q.along);
     return { way: a.ways[0], points, breach: n, hold: n, left, rank: points.map((p) => Math.abs(p.u - last)) };
@@ -92,7 +93,7 @@ export function createSquads({ field, armies, rng, on }) {
       const starts = spots.map(({ back, side }) => [Math.max(STRIP.from, lead - back), v0 + side]);
       if (!starts.every(([u, v], i) => free(a, u, v) && starts.every(([p, q], k) => k >= i || Math.hypot(p - u, q - v) > ROOM - 6))) continue;
       const squad = { a, all: null, across, order: 'drive', left: 0, lead, exchange: null, rests: rng.range(0, 3), ...wishOf(a, lead, v0, across) };
-      const wars = spots.map((spot, i) => ({ squad, ...spot, u: starts[i][0], v: starts[i][1], backs: null, holds: 0, dug: false, next: 0, scrapes: [], late: 0, still: false, looks: 0 }));
+      const wars = spots.map((spot, i) => ({ squad, ...spot, u: starts[i][0], v: starts[i][1], backs: 0, asked: false, hurt: false, bars: 0, barU: 0, barV: 0, holds: 0, dug: false, next: 0, scrapes: [], late: 0, still: false, looks: 0 }));
       a.paths = wars.map((war, i) => wayOn(a, war, ...starts[i], fallen));
       if (a.paths.includes(null)) continue;
       squad.all = a.driven.place(0, () => 0);
@@ -108,10 +109,10 @@ export function createSquads({ field, armies, rng, on }) {
     stands.length = 0;
     stands.push(...fallen);
     for (const o of armies) for (const e of o.driven.list) if (e !== v && e.ship.alive && Math.hypot(e.war.v - v.war.v, uAt(o, e.war.u) - uAt(a, v.war.u)) < 140) stands.push({ u: uAt(o, e.war.u), v: e.war.v, r: BARRED.room });
-    const lane = wayOn(a, v.war, v.war.u, v.war.v, stands);
+    const came = v.lane.points.slice(Math.max(0, v.next - BARRED.keeps), v.next), lane = wayOn(a, v.war, v.war.u, v.war.v, stands, came);
     if (!lane) { v.war.backs = BARRED.by; return; }
     v.lane = lane;
-    v.next = 1;
+    v.next = came.length + 1;
     v.war.next = 0;
   }
 
@@ -182,7 +183,7 @@ export function createSquads({ field, armies, rng, on }) {
   /** How many times its speed `v` of army `a` drives at now (see createVehicles' `pace`). */
   function pace(a, v, dt) {
     const { war, ship } = v, { squad } = war, p = ship.flight.position;
-    if (war.backs === null && ship.dmg.hull < ship.dmg.hullMax * BACKS.under) { war.backs = rng.chance(BACKS.odds) ? BACKS.by : 0; war.hurt = war.backs > 0; }
+    if (!war.asked && ship.dmg.hull < ship.dmg.hullMax * BACKS.under) { war.asked = true; if (rng.chance(BACKS.odds)) { war.backs = BACKS.by; war.hurt = true; } }
     if (war.backs > 0) {
       war.backs -= BACKS.speed * v.st.speed * dt;
       war.dug = war.still = false;
@@ -190,7 +191,15 @@ export function createSquads({ field, armies, rng, on }) {
       if (war.hurt) { war.hurt = false; war.holds = BACKS.waits; } else wayRound(a, v);
     }
     if (war.holds > 0) { war.holds -= dt; return halts(v); }
-    if (v.barred > BARRED.after) { v.barred = 0; war.backs = BARRED.by; return -BACKS.speed; }
+    if (v.barred > BARRED.after) {
+      war.bars = Math.hypot(war.u - war.barU, war.v - war.barV) < BARRED.near ? war.bars + 1 : 1;
+      war.barU = war.u;
+      war.barV = war.v;
+      v.barred = 0;
+      if (war.bars > BARRED.most) { war.bars = 0; war.holds = rng.range(...BARRED.waits); return halts(v); } // (it is in reserve till they go on)
+      war.backs = BARRED.by * war.bars;
+      return -BACKS.speed;
+    }
     if (squad.order === 'yield' && (war.late -= dt) <= 0) { war.dug = war.still = false; return -BACKS.speed; }
     // The next scrape on its way: cover, if it is to stop.
     let s = war.scrapes[war.next];

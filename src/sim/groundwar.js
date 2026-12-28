@@ -31,6 +31,7 @@ const PAST = 24;                 // they go this far past the mast of the place 
 const LINES = [16, 52, 105, 180], DEEP = 28; // so far behind its first line an army's four squads begin, and up to so much more
 const SETS_OUT = 60;             // a squad's foremost sets out this far into the strip
 const NO_ROOM = 1.5;             // s till it is tried again where there was no room to set out
+const BESIDE = 20;               // the room each leaves to either side of it, at Cairn's size
 const LOOK = 0.5;                // s between a bunker's looks for a foe
 const AIM_UP = 2.5;              // a shot at a vehicle is laid this far over its middle: at its turret, which shows over a scrape's lip
 const KINDS = Object.freeze(['stand', 'vehicle']);
@@ -65,7 +66,7 @@ export function createGroundWar(world, { seed, yours, theirs, role = 'push', fie
       ground: {
         ways: a.ways, lane: (w, kind, i) => a.paths[i], closes: () => null, route: () => null, tall: () => false,
         marks: a.marks, jobOf: (kind) => JOBS[kind], atGoal: KINDS, reached() {},
-        prey: a.prey, pace: (v, dt) => squads.pace(a, v, dt), weapons: ARMS, bears: (v, e) => squads.bears(a, v, e), fires: exchanges.fires, lobs: exchanges.lobs, aimUp: AIM_UP, leans: true, size: LARGER, beside: 20,
+        prey: a.prey, pace: (v, dt) => squads.pace(a, v, dt), weapons: ARMS, bears: (v, e) => squads.bears(a, v, e), fires: exchanges.fires, lobs: exchanges.lobs, aimUp: AIM_UP, leans: true, size: LARGER, beside: BESIDE,
       }, rng: rng.fork(`${a.side} drives`), squad: squadOf,
     });
   }
@@ -145,14 +146,14 @@ export function createGroundWar(world, { seed, yours, theirs, role = 'push', fie
     const look = (e, near = 1) => {
       if (!seen(e, from)) return;
       const d = e.flight.position.distanceTo(from) * near;
-      if (d < least && inFront(ship, e) && (!e.grounded || exchanges.answers(ship, e)) && world.clear(from, e.flight.position, e)) [best, least] = [e, d];
+      if (d < least && inFront(ship, e) && (!e.grounded || exchanges.answers(e)) && world.clear(from, e.flight.position, e)) [best, least] = [e, d];
     };
     if (a.prey) for (const e of a.prey) look(e);
     else { look(sim.player, 0.6); for (const w of sim.wing) if (w.side === sim.player.side) look(w); }
     if (!best) for (const m of a.marks) if (m.kind === 'vehicle') look(m.e);
     return best;
   }
-  const inFront = (ship, e) => { _way.set(0, 0, -1).applyQuaternion(ship.flight.quaternion); const p = ship.flight.position, q = e.flight.position; return (q.x - p.x) * _way.x + (q.z - p.z) * _way.z > 0.35 * Math.hypot(q.x - p.x, q.z - p.z); };
+  const inFront = (ship, e) => { _way.set(0, 0, -1).applyQuaternion(ship.flight.quaternion); const p = ship.flight.position, q = e.flight.position; return (q.x - p.x) * _way.x + (q.z - p.z) * _way.z > (e.grounded ? 0.52 : 0.35) * Math.hypot(q.x - p.x, q.z - p.z); };
   function fireBunker(b, dt) {
     const { ship } = b;
     b.look -= dt;
