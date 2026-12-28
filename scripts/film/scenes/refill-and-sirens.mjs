@@ -9,9 +9,9 @@ let fight, field, who = null, fast = 1;
 const over = (u, w, up = 0) => { const x = field.at.x(u, w), z = field.at.z(u, w); return v(x, sim.terrain.surfaceAt(x, z) + up, z); };
 const away = () => { f.position.copy(over(-300, 0, 500)); f.velocity.set(0, 0, 0); sw.input.fire = false; };
 /** On for `most` seconds or till `done()`, every frame drawn, you out of their way. */
-export function on(most, done = () => false) { for (let t = 0; t < most && !done(); t += 1 / 60) { away(); sw.advance(1 / 60); } }
+function on(most, done = () => false) { for (let t = 0; t < most && !done(); t += 1 / 60) { away(); sw.advance(1 / 60); } }
 /** Army `a`'s first `kind` that `fits`, waited for. */
-export function find(kind, a, fits) {
+const find = (kind, a, fits) => {
   inShip('wayfarer', { side: 'compact', secondaries: ['seeker', 'seeker'] });
   groundWar('push', { n: 8, sectorSeed: SEEDS[kind] });
   fight = sim.groundFight;
@@ -22,10 +22,9 @@ export function find(kind, a, fits) {
   on(260, () => (who = fight.armies[a].driven.list.find((x) => x.kind === kind && x.ship.alive && fits(x)) ?? null));
   if (!who) throw new Error(`no ${kind} of army ${a} does so`);
   tough(who.ship, 50);
-}
+};
 /** The place `far` before it, `up` over it and `off` to its side, never in the ground. */
-export const by = (far, up, off) => { const p = who.ship.flight.position, s = Math.sin(who.yaw), c = Math.cos(who.yaw), x = p.x - s * far + c * off, z = p.z - c * far - s * off; return v(x, Math.max(p.y + up, sim.terrain.surfaceAt(x, z) + 5), z); };
-export const vehicle = () => who;
+const by = (far, up, off) => { const p = who.ship.flight.position, s = Math.sin(who.yaw), c = Math.cos(who.yaw), x = p.x - s * far + c * off, z = p.z - c * far - s * off; return v(x, Math.max(p.y + up, sim.terrain.surfaceAt(x, z) + 5), z); };
 const on_it = (up = 7) => who.ship.flight.position.clone().add(v(0, up, 0));
 /** It, from `at`; the sim goes `times` as fast while `while_()` holds. */
 const watched = (words, seconds, set, at, times = 1, while_ = () => true) => ({
