@@ -353,13 +353,14 @@ test('one of so many raiders pays its share of the points, and leaves its share 
   const nose = new Vector3(0, 0, -1).applyQuaternion(sim.player.flight.quaternion), of = (share) => {
     const { sim: s } = over({ quiet: true, base: BASES.start });
     let points = 0, drops = 0;
-    for (let i = 0; i < 300; i++) {
-      const [e] = s.spawnGroup('frigate', s.player.flight.position.clone().addScaledVector(nose, 120), 1, undefined, 7, { side: 'hegemony' });
+    for (let i = 0; i < 300; i++) { // (each off to a side of the last, whose wreck would stop the shot)
+      const [e] = s.spawnGroup('frigate', s.player.flight.position.clone().addScaledVector(nose, 120).add(new Vector3(0, 40 * (i % 12) - 220, 0)), 1, undefined, 7, { side: 'hegemony' });
       Object.assign(e, { paysShare: share, stun: 100 });
-      e.dmg.hull = 1; e.dmg.shield = 0;
+      e.flight.velocity.set(0, 0, 0);
+      s.player.flight.velocity.set(0, 0, 0);
       s.combo = 1; s.comboTimer = 0;
-      s.projectiles.spawn({ pos: e.flight.position.clone().addScaledVector(nose, -4), vel: nose.clone().multiplyScalar(300), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
-      for (let k = 0; k < 3 && e.alive; k++) s.step(DT, controls(s));
+      s.projectiles.spawn({ pos: e.flight.position.clone().addScaledVector(nose, -10), vel: nose.clone().multiplyScalar(300), damage: 1e6, owner: 'player', life: 1, radius: 0.6 });
+      for (let k = 0; k < 6 && e.alive; k++) s.step(DT, controls(s));
       assert.ok(!e.alive);
       for (const ev of s.drainEvents()) { if (ev.type === 'kill') points += ev.points; if (ev.type === 'drop') drops++; }
       for (const p of s.pickups) p.alive = false;
