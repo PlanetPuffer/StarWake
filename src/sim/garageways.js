@@ -9,10 +9,11 @@ import { FLOORS, GARAGE, GARAGE_GATE, HALL, LANDING, PAVED, RAMP, UPPER_LANE, ga
 export const DRIVE = Object.freeze({ inside: 7, ramp: 9, yard: 14, road: 18, turn: 1.4, gathers: 6, stops: 7, lift: 3, gate: 2.5 });
 /** How far a leaf of the gate stands from as it is drawn, half open (units, outward): shut, and open. */
 export const LEAF = Object.freeze({ shut: -4.5, open: 8.4 });
-/** What each takes up as it drives, folded: half its width, how far it reaches before and behind its middle, and the circle its hull turns in; both navies' (tests/garageways.test.js holds them to what is drawn). */
-const BODY = Object.freeze({ light: [6.45, 10.45, 8.85, 10.45], tank: [6.45, 12.95, 8.85, 12.95], heavy: [9.05, 16.3, 13.75, 17.35] });
+/** What each takes up as it drives, folded: half its width, how far it reaches before and behind its middle, the circles its nose and its tail turn in, and a barrel before it; both navies' (tests/garageways.test.js holds them to what is drawn). */
+const LIGHT = [6.45, 10.45, 9.85, 10.45, 10.45, 0], BODY = Object.freeze({ light: LIGHT, tank: [...LIGHT.slice(0, 5), 12.95], heavy: [9.05, 16.3, 13.75, 17.35, 15.45, 0] });
 const HEAVY = new Set(['shield', 'arcgun', 'greatrockets']);
 export const bodyOf = (id) => BODY[HEAVY.has(id) ? 'heavy' : id === 'tank' ? 'tank' : 'light'];
+const BORE = 0.4; // half a barrel's thickness
 const DT = 0.1, STEP = 0.5; // s between two poses kept; units between two points a way is laid by
 
 // ---------- the ground they drive on ----------
@@ -30,20 +31,20 @@ export function floorAt(level, x, z, high = false) {
   const [out, by] = throughGate(x, z);
   if (Math.abs(by) < 17) y = Math.max(y, mix(LEVEL + 0.7, y, Math.max(-19 - out, out - 20) / 4));
   const x1 = hallEnd(level), lift = liftAt(level), pad = padAt(level);
-  if (u < HALL.x - HALL.side - 6 || u > pad.x + 12 || v > 32) return y;
+  if (u < HALL.x - HALL.side - 6 || u > pad.x + 12 || v < HALL.back || v > 32) return y;
   if (u > HALL.x - 3 && u < x1 + 3 && v < HALL.front + 6) return BASE + mix(FLOORS[0], PAVED, (v - HALL.front - 1) / 5);
   const ring = (c, up) => mix(BASE + up, y, (Math.hypot(u - c.x, v - c.z) - c.r - 0.6) / 3);
   const paved = mix(BASE + PAVED, y, Math.max(v - HALL.front - 16.5, u - pad.x + 2, HALL.x - 4 - u) / 3);
   return Math.max(paved, ring(lift, lift.down), ring(pad, 0.55));
 }
-const PARTS = [-1, -0.8, -0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6, 0.8, 1];
+const PARTS = [-1, -0.8, -0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6, 0.8, 1], ACROSS = [-1, 0, 1];
 /** How a hull `long` to either end and `wide` to either side rests at (x, z), its nose toward `yaw`: written to `out` as `{ y, pitch (its nose up), roll (its left up) }`. */
 function rests(level, x, z, yaw, [half, front, back], high, out) {
-  const long = Math.min(front, back) * 0.9, wide = half * 0.8, s = Math.sin(yaw), c = Math.cos(yaw), at = (d, b = 0) => floorAt(level, x + s * d + c * b, z + c * d - s * b, high);
-  const under = PARTS.map((k) => at(k * long)), lean = (under.at(-1) - under[0]) / (2 * long);
-  out.y = Math.max(...under.map((y, i) => y - lean * PARTS[i] * long));
-  out.pitch = Math.atan(lean);
-  out.roll = high ? 0 : Math.atan((at(0, wide) - at(0, -wide)) / (2 * wide));
+  const long = Math.min(front, back) * 0.9, wide = half * 0.95, s = Math.sin(yaw), c = Math.cos(yaw), at = (d, b = 0) => floorAt(level, x + s * d + c * b, z + c * d - s * b, high);
+  const lean = (at(long) - at(-long)) / (2 * long), tip = high ? 0 : (at(0, wide) - at(0, -wide)) / (2 * wide);
+  let y = -Infinity;
+  for (const k of PARTS) for (const b of ACROSS) y = Math.max(y, at(k * long, b * wide) - lean * k * long - tip * b * wide);
+  out.y = y; out.pitch = Math.atan(lean); out.roll = Math.atan(tip);
   return out;
 }
 
@@ -130,30 +131,36 @@ const { inside, ramp, yard, road } = DRIVE;
 const here = (points) => points.map(([u, v, r = 0, s = yard]) => [...garageAt([u, v]), r, s]);
 /** A point `out` through the gate's middle. */
 const gateBy = (out, r, v) => [GATE_X + GO[0] * out, GATE_Z + GO[1] * out, r, v];
-/** The line they pass along before the doors, between the ramp's foot and the gun's stand over the way from it: how far out it is at `u` along the front; round to the yard at `AROUND`; and to the gate. */
-const front = (u) => 35.1 - 0.389 * (u + 22.9), AROUND = [-42, front(-42), 12], TO_GATE = [[-61, 15, 16]];
+/** The line they pass along before the doors, between the ramp's foot and the gun's stand over the way from it: how far out it is at `u` along the front; the narrowest of it, `NARROW`; round to the yard at `AROUND`, and from it at `BACK`; and to the gate. */
+const front = (u) => (u > 4 ? Math.max(21.6, 24.7 - 0.2 * Math.max(0, u - 19)) : 34.6 - 0.38 * (u + 23.4)), NARROW = [-23.4, front(-23.4), 30], AROUND = [-43.5, front(-43.5), 10], BACK = [-47, front(-47) - 2, 10], TO_GATE = [[-63.5, 16, 16]];
+const OPEN = [-61.5, 18.6]; // where there is room in the yard to turn right round, on that way
 /** From the stand `s` (garageStands) to that point, its legs; `back` home into it, its ways in the order they are driven. */
-function byDoor(s) {
+function byDoor(s, heavy) {
   const [x, , z] = s.at, turned = GARAGE.yaw + s.turn, west = GARAGE.yaw - Math.PI / 2;
   if (s.on === 'upper') {
     const lean = Math.atan2(LANDING.x + 15, LANDING.z - UPPER_LANE), first = x > -14, end = [LANDING.x, LANDING.z, 0, inside], to = first ? [[-15, UPPER_LANE, 9, inside], end] : [end], high = true;
     return {
       out: [{ drive: here([[x, UPPER_LANE, 0, inside]]), high, back: z > UPPER_LANE }, { turn: first ? west : GARAGE.yaw + lean }, { drive: here(to) }, { turn: GARAGE.yaw }, { drive: here([[RAMP.x, RAMP.foot, 0, ramp], [RAMP.x, 41, 7.4], [-49.6, 41, 7.4], ...TO_GATE]) }],
-      home: [{ drive: here([...TO_GATE, [-50, 43, 7.4], [RAMP.x, 43, 7.4], [RAMP.x, RAMP.foot, 0], [LANDING.x, LANDING.z, 0, ramp]]), high }, { turn: GARAGE.yaw + lean + Math.PI }, { drive: here([...(first ? [[-15, UPPER_LANE, 9, inside]] : []), [x, UPPER_LANE, 0, inside]]) }, { turn: GARAGE.yaw }, { drive: here([[x, z, 0, inside]]), back: z < UPPER_LANE }],
+      // Home, it turns on the landing with its tail to the door and goes in backwards: its gun would reach into whoever stands beside it.
+      home: [{ drive: here([...TO_GATE, [-50, 43, 7.4], [RAMP.x, 43, 7.4], [RAMP.x, RAMP.foot, 0], [LANDING.x, LANDING.z, 0, ramp]]), high }, { turn: GARAGE.yaw + lean }, { drive: here([...(first ? [[-15, UPPER_LANE, 9, inside]] : []), [x, UPPER_LANE, 0, inside]]), back: true }, { turn: GARAGE.yaw }, { drive: here([[x, z, 0, inside]]), back: z < UPPER_LANE }],
     };
   }
-  if (s.on === 'apron') { // it looks to the gate, and home it comes as it went, backwards, from the open yard
-    const way = [[x - 9, front(x - 9), 10], AROUND, ...TO_GATE], off = [-60, 32];
-    return { out: [{ turn: headed([x, z], way[0]) }, { drive: here(way) }], home: [{ drive: here([...TO_GATE, off]) }, { turn: headed(off, AROUND) + Math.PI }, { drive: here([AROUND, way[0], [x, z]]).map(([a, b, r]) => [a, b, r, inside]), back: true }, { turn: turned }] };
+  if (s.on === 'apron') { // it looks to the gate, and home it comes in as it went
+    const way = [[x - 9, front(x - 9), 10], AROUND, ...TO_GATE];
+    return { out: [{ turn: headed([x, z], way[0]) }, { drive: here(way) }], home: [...backwards([way[0], [x, z]]), { turn: turned }] };
   }
-  // Out of a bay or off the lift or the pad: straight on till it is clear of the door, and round; home along the front, round before its place, and in backwards.
-  const tight = x > -10, clear = tight ? Math.max(24, front(x)) : front(x), by = x > 10 ? [[4, front(4), 14]] : [], next = by[0] ?? AROUND;
-  const out = tight ? [{ drive: here([[x, clear, 0, inside]]) }, { turn: headed([x, clear], next) }, { drive: here([...by, AROUND, ...TO_GATE]) }] : [{ drive: here([[x, clear, 9, inside], AROUND, ...TO_GATE]) }];
+  // Out of a bay or off the lift or the pad: straight on till it is clear of the door, and round; home along the front, past its place, and in backwards, but for a heavy one, which has no room there.
+  const by = x > 10 ? [[4, front(4), 14]] : [], next = by[0] ?? AROUND, wide = s.on === 'bay' && x < 0 && x > -10, bend = wide ? 12 : s.on === 'bay' ? 10 : 11, past = [x + 15, front(x + 15)], turn = [x, front(x) + (wide ? -3 : s.on === 'lift' ? -1.9 : s.on === 'pad' ? 1 : 0), bend, inside], tight = s.on === 'bay' && x > 10;
+  const out = tight ? [{ drive: here([[x, 24, 0, inside]]) }, { turn: headed([x, 24], next) }, { drive: here([...by, AROUND, ...TO_GATE]) }] : [{ drive: here([turn, ...by, ...(wide ? [NARROW] : []), AROUND, ...TO_GATE]) }];
+  const down = s.on === 'lift' ? [{ lift: 1 }] : [];
+  if (heavy) return { out: [...(s.on === 'lift' ? [{ lift: 0 }] : []), { turn: GARAGE.yaw }, ...out], home: [...backwards([...(wide ? [NARROW] : by), turn, [x, z]]), { turn: turned }, ...down] };
   return {
     out: [...(s.on === 'lift' ? [{ lift: 0 }] : []), ...(s.turn ? [{ turn: GARAGE.yaw }] : []), ...out],
-    home: [{ drive: here([...TO_GATE, AROUND, ...by, [x, clear]]) }, { turn: GARAGE.yaw }, { drive: here([[x, z, 0, inside]]), back: true }, ...(s.turn ? [{ turn: turned }] : []), ...(s.on === 'lift' ? [{ lift: 1 }] : [])],
+    home: [{ drive: here([...TO_GATE, BACK, ...(past[0] > 4 ? [[4, front(4), 14]] : []), past]) }, { drive: here([tight ? [x, front(x), 4.5, inside] : s.on === 'lift' ? [x, 22.4, 7, inside] : turn, [x, z, 0, inside]]), back: true }, ...(s.turn ? [{ turn: turned }] : []), ...down],
   };
 }
+/** Home from the gate into a place with no room to turn before it: round in the open yard, and in as it came out, backwards, by `points`. */
+const backwards = (points) => [{ drive: here([OPEN]) }, { turn: headed(OPEN, AROUND) + Math.PI }, { drive: here([AROUND, ...points]).map(([a, b, r]) => [a, b, r, inside]), back: true }];
 /** The heading on the plateau from [u, v] to [p, q, …] of the Garage's frame. */
 const headed = ([u, v], [p, q]) => GARAGE.yaw + Math.atan2(p - u, q - v);
 
@@ -188,18 +195,25 @@ export function postsFor(side, ids) {
   const columns = [...COLUMNS[side]];
   return ids.map((id) => { const [s, most] = columns.shift(), off = Math.min(DEPTH[id] ?? AHEAD, most - 10); return { ...roundAt(s, off), s, off }; });
 }
+const YARD = [...here([NARROW, AROUND, ...TO_GATE]), gateBy(0)].map(([x, z]) => [x, z]), OUT = Object.freeze([...ROUND, ...Object.values(COLUMNS).flat().flatMap(([s, most]) => { const a = roundAt(s), b = roundAt(s, most); return [[a.x, a.z, true], [b.x, b.z]]; })]);
+/** How far (x, z) is from any way they drive in the open: what grows there leaves it free. */
+export const offRoads = (x, z) => [YARD, OUT].reduce((least, way) => way.reduce((d, [bx, bz, begins], i) => {
+  if (!i || begins) return d;
+  const [ax, az] = way[i - 1], ex = bx - ax, ez = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez)));
+  return Math.min(d, Math.hypot(x - ax - t * ex, z - az - t * ez));
+}, least), Infinity);
 /** The corners of the road round from the gate up to `s`, there and on by `more`. */
 const roadTo = (s) => { const { i } = roundAt(s); return ROUND.slice(1, i + 1).map(([x, z]) => [x, z, 26, road]); };
 
 /** The way out of stand `stand` (garagePlaces) of the Garage at `level` to `post`, for vehicle `id`; and home from there. */
 export function wayOut(level, stand, post, id) {
-  const { out } = byDoor(stand), legs = out.map((l) => ({ ...l })), last = legs.at(-1), [x, , z] = stand.at, [px, pz] = garageAt([x, z]), foot = roundAt(post.s);
+  const { out } = byDoor(stand, HEAVY.has(id)), legs = out.map((l) => ({ ...l })), last = legs.at(-1), [x, , z] = stand.at, [px, pz] = garageAt([x, z]), foot = roundAt(post.s);
   last.drive = [...last.drive, gateBy(-6, 0, yard), gateBy(22, 0, yard), [...ROUND[0], 15, road], ...roadTo(post.s), [foot.x, foot.z, 14, road], [post.x, post.z, 0, road]];
   return lay(level, { x: px, z: pz, yaw: GARAGE.yaw + stand.turn, rides: stand.on === 'lift' }, legs, bodyOf(id), stand.on === 'lift' ? 34 : null);
 }
 /** `turned`: it backs off its post onto the road round the wall, its nose the way home, and goes in by the gate. */
 export function wayHome(level, stand, post, id) {
-  const { home } = byDoor(stand), legs = home.map((l) => ({ ...l })), first = legs[0], foot = roundAt(post.s), past = roundAt(post.s + 24);
+  const { home } = byDoor(stand, HEAVY.has(id)), legs = home.map((l) => ({ ...l })), first = legs[0], foot = roundAt(post.s), past = roundAt(post.s + 24);
   first.drive = [...roadTo(post.s).toReversed(), [...ROUND[0], 15, road], gateBy(22, 0, yard), gateBy(-6, 0, yard), ...first.drive];
   return lay(level, { x: post.x, z: post.z, yaw: post.yaw, lift: stand.on === 'lift' ? 0 : 1 }, [{ drive: [[foot.x, foot.z, 14, yard], [past.x, past.z, 0, inside]], back: true }, ...legs], bodyOf(id));
 }
@@ -207,11 +221,14 @@ export function wayHome(level, stand, post, id) {
 // ---------- who goes when ----------
 
 const _a = {}, _b = {};
-/** How far body `[half, front, back, round]` at yaw `yaw` reaches toward (nx, nz) from its middle: its corners are cut off by the circle it turns in. */
-const reach = ([half, front, back, round], yaw, nx, nz) => { const s = Math.sin(yaw), c = Math.cos(yaw), along = nx * s + nz * c; return Math.min(round, half * Math.abs(nx * c - nz * s) + (along > 0 ? front : -back) * along); };
+/** How far body `[half, front, back, nose, tail, barrel]` at yaw `yaw` reaches toward (nx, nz) from its middle. */
+function reach([half, front, back, nose, tail, barrel], yaw, nx, nz) {
+  const s = Math.sin(yaw), c = Math.cos(yaw), along = nx * s + nz * c, wide = half * Math.abs(nx * c - nz * s);
+  return along > 0 ? Math.max(Math.min(nose, wide + front * along), barrel * along + BORE) : Math.min(tail, wide - back * along);
+}
 /** Whether two bodies at poses `a` and `b` come within `gap` of each other, seen from above; two on different floors never do. */
 function touch(a, bodyA, b, bodyB, gap) {
-  const dx = b.x - a.x, dz = b.z - a.z, far = Math.max(bodyA[3], bodyA[1]) + Math.max(bodyB[3], bodyB[1]) + gap;
+  const dx = b.x - a.x, dz = b.z - a.z, far = Math.max(bodyA[3], bodyA[5]) + Math.max(bodyB[3], bodyB[5]) + 1 + gap;
   if (dx * dx + dz * dz > far * far || Math.abs(a.y - b.y) > 8) return false;
   for (const yaw of [a.yaw, b.yaw]) for (let k = 0; k < 4; k++) {
     const nx = Math.sin(yaw + (k * Math.PI) / 2), nz = Math.cos(yaw + (k * Math.PI) / 2);
@@ -253,9 +270,15 @@ function inTurn(runs, stay) {
   }
   return [...gone, ...left];
 }
+/** `runs` home in an order that leaves each its way in: the last is one that comes by all the others where they stand by then, and so back from there. */
+function homeOrder(runs, stay) {
+  const left = [...runs], out = [], parked = (r) => ({ body: r.body, way: { at: (_, o) => r.way.at(r.way.lasts, o) } });
+  while (left.length) { const last = left.findLast((r) => !blocked(r, [...left.filter((o) => o !== r).map(parked), ...stay])) ?? left.at(-1); left.splice(left.indexOf(last), 1); out.unshift(last); }
+  return out;
+}
 /** The whole of a drive of `runs`: `{ runs, over (s, when the last is where it goes), at(i, t, out), lift(t) (1 up), gate(t) (how far its leaves stand out: LEAF) }`. `lift` before anything moves, `gate` before and after. */
 function driven(runs, lifted, [before, after]) {
-  const going = runs.filter((r) => r.leaves < Infinity), opens = Math.min(...going.map((r) => r.leaves + r.way.gate[0])), shuts = Math.max(...going.map((r) => r.leaves + r.way.gate[1])), onLift = going.find((r) => r.on === 'lift');
+  const going = runs.filter((r) => r.leaves < Infinity), opens = Math.min(...going.map((r) => r.leaves + r.way.gate[0])) - DRIVE.gate / 2, shuts = Math.max(...going.map((r) => r.leaves + r.way.gate[1])), onLift = going.find((r) => r.on === 'lift');
   const ease = (u) => { const w = Math.min(1, Math.max(0, u)); return w * w * (3 - 2 * w); }, byIndex = new Map(runs.map((r) => [r.i, r]));
   return {
     runs, over: Math.max(0, ...going.map((r) => r.arrives)),
@@ -286,5 +309,6 @@ export function rollHome(level, vehicles, out) {
   const all = standing(level, vehicles), posts = new Map(out.runs.map((r) => [r.i, r.post])), goes = all.filter((a) => a.goes && posts.has(a.i));
   const go = goes.sort((a, b) => RANK[b.stand.on] - RANK[a.stand.on] || b.stand.at[0] - a.stand.at[0]);
   const runs = go.map(({ v, i, stand }) => ({ i, id: v.id, on: stand.on, post: posts.get(i), body: bodyOf(v.id), way: wayHome(level, stand, posts.get(i), v.id) }));
-  return driven(inTurn(runs, all.filter((a) => !goes.includes(a)).map((a) => still(level, a))), 1, [LEAF.shut, 0]);
+  const stay = all.filter((a) => !goes.includes(a)).map((a) => still(level, a));
+  return driven(inTurn(homeOrder(runs, stay), stay), 1, [LEAF.shut, 0]);
 }

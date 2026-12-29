@@ -1,8 +1,8 @@
 // The Garage by the west gate (gen/garageplan.js): a hall of white stone with a wide door and lit bays you see into, vaulted roofs, the ramp to
 // its upper floor with the round landing at its head, a round watch tower at the corner, and the repair bay's lift under its gantry. Drawn with the base's own
 // kit, in its own frame. What stands in it drives out (sim/garageways.js), so its doors, its ramp and its lift are as wide and as high as that needs (tests/garageways.test.js).
-import { BAY, BAYS, FLOORS, HALL, LANDING, PAVED, RAMP, SIDE_DOOR, hallEnd, liftAt, padAt, rampAt } from '../../gen/garageplan.js';
-import { L, P, hang, hash, lampAt, litter, mast, within } from './parts.js';
+import { BAY, BAYS, FLOORS, HALL, LANDING, PAVED, RAMP, SIDE_DOOR, hallEnd, liftAt, padAt, rampAt, usedAbove } from '../../gen/garageplan.js';
+import { L, P, hang, lampAt, mast, within } from './parts.js';
 import { SECTION, TAU } from './soup.js';
 
 const { front: F, back: B, floor: Y, up: UP, side: SIDE } = HALL, ROOF = 13.4, TALL = 14.4; // how high over a floor its ceiling's beam begins; and how high the doors below are, for the tallest that drive out by them
@@ -24,7 +24,7 @@ function doorway({ s, glow }, x0, x1, y, n, below) {
 }
 /** What hangs and stands along the back of bay `i`: racks, spare wheels, shells and a bench, no two bays alike; `flat` on the wall where there is no room for them. */
 function gear({ s, glow }, x, y, i, flat) {
-  if (flat) { s.box([BAY - 4.6, 5.2, 0.24], [x, y + 3.4, B + 1.9], P.room); for (const e of [-1, 0, 1]) glow.box([2.2, 0.3, 0.12], [x + e * 3.6, y + 7.4, B + 2.05], L.pale); return; } // (upstairs they turn round before it: tools hung flat)
+  if (flat) { s.box([BAY - 4.6, 5.2, 0.24], [x, y + 3.4, B + 1.9], P.room); for (const e of [-1, 0, 1]) glow.box([2.2, 0.3, 0.12], [x + e * 3.6, y + 7.4, B + 2.05], L.pale); return; } // (where they turn upstairs, and behind the long ones at the wide door: tools hung flat)
   const z = B + 3.6; s.box([BAY - 2.6, 6.2, 0.6], [x, y + 3.4, B + 2.4], P.room);
   for (const e of [-1, 1]) s.box([0.7, 9.4, 1.2], [x + e * 6.4, y, z - 0.6], P.steel);
   if (i % 3 === 0) { for (let q = 0; q < 3; q++) s.lathe([x - 4.2 + q * 3.1, y, z + 1.4], [[1.35, 0], [1.5, 0.5], [1.35, 1], [0.6, 1], [0.6, 0.4]], [P.dark, P.dark, P.steel, P.dark], { seg: 10 }); s.box([4, 2.2, 2], [x + 4.6, y, z + 1.4], P.rose, { cut: 0.3, cap: P.steel }); }
@@ -34,14 +34,13 @@ function gear({ s, glow }, x, y, i, flat) {
 /** One floor of the hall: its deck and side walls with fins, a doorway to each bay, light down its ceilings. */
 function floorOf(c, level, f) {
   const { s, glow } = c, [across] = BAYS[level], x0 = HALL.x, x1 = hallEnd(level), w = x1 - x0, x = (x0 + x1) / 2, y = Y + f * UP, below = f === 0, high = below ? TALL + 0.6 : ROOF, door = f > 0;
-  s.box([w, 0.5, deep + 1], [x, y, mid + 0.5], P.dark, { cap: P.deck }); s.box([w + 2, high - 0.6, 1.8], [x, y, B + 0.9], P.shell);
+  s.box([w, 0.5, deep + 1], [x, y, mid + 0.5], P.dark, { cap: P.deck }); s.box([w + 1, high - 0.6, 1.8], [x, y, B + 0.9], P.shell);
   for (const [k, e] of [[x0, -1], [x1, 1]]) {
     if (door && e < 0) { // the way out to the ramp's landing: a door through this end, a lintel over it
       const [a, b] = SIDE_DOOR, m = k - SIDE / 2, H = 12;
-      for (const [from, to] of [[B, a], [b, F - 1]]) s.box([SIDE, high, to - from], [m, y, (from + to) / 2], P.white, { cap: P.edge });
+      s.box([SIDE, high, F - 1 - b], [m, y, (b + F - 1) / 2], P.white, { cap: P.edge });
       s.box([SIDE, high - H, b - a + 0.2], [m, y + H, (a + b) / 2], P.white, { cap: P.edge }); s.box([SIDE + 0.7, 1, b - a + 1.6], [m, y + H, (a + b) / 2], P.rose); s.box([SIDE + 0.4, 0.5, b - a], [m, y, (a + b) / 2], P.deck);
       glow.box([0.3, 0.4, (b - a) * 0.7], [m - SIDE / 2 - 0.4, y + H + 0.3, (a + b) / 2], L.lamp);
-      s.box([2.4, high - 1, 1.7], [k - SIDE - 0.5, y, F - 4], P.shell, { cut: 0.4, top: [0.4, 0.8], shift: [0.6, 0] });
       continue;
     }
     s.box([SIDE, high, deep - 1], [k + (e * SIDE) / 2, y, mid - 0.5], P.white, { cut: 0.9, cap: P.edge });
@@ -55,15 +54,16 @@ function floorOf(c, level, f) {
     if (below) s.box([1, high - 1.4, deep - 6], [at, y, mid - 2], P.shell); // (upstairs it is one hall: they drive along it to the ramp)
   }
   for (const [k, e] of [[x0, -1], [x1, 1]]) { s.box([4.6, high - 0.6, 4.8], [k + e * 1.6, y, F - 0.1], P.white, { cut: 1.1, top: [0.6, 0.62], shift: [e * 0.2, -0.5] }); s.box([4.9, 1.5, 5.1], [k + e * 1.6, y, F - 0.1], P.rose, { cut: 1.1, top: [0.94, 0.94] }); }
-  for (let i = 0; i < across; i++) { const m = x0 + (i + 0.5) * BAY; gear(c, m, y + 0.5, i + f * 2 + level, f > 0); for (const e of [-1, 1]) glow.box([0.45, 0.3, deep - 8], [m + e * 4.6, y + UP - 1, mid], L.lamp); s.box([1.1, 0.7, deep - 7.4], [m, y + UP - 0.7, mid], P.steel); for (const k of [-1, 0, 1]) s.box([10.4, 1.1, 0.5], [m, y + UP - 0.75, mid + k * 7], P.steel); for (const e of [-1, 1]) s.box([0.5, 0.08, deep - 6], [m + e * 6.6, y + 0.5, mid + 1.5], P.rose); }
+  for (let i = 0; i < across; i++) { const m = x0 + (i + 0.5) * BAY; gear(c, m, y + 0.5, i + f * 2 + level, f ? usedAbove(level, i) : i < 2); for (const e of [-1, 1]) glow.box([0.45, 0.3, deep - 8], [m + e * 4.6, y + UP - 1, mid], L.lamp); s.box([1.1, 0.7, deep - 7.4], [m, y + UP - 0.7, mid], P.steel); for (const k of [-1, 0, 1]) s.box([10.4, 1.1, 0.5], [m, y + UP - 0.75, mid + k * 7], P.steel); for (const e of [-1, 1]) s.box([0.5, 0.08, deep - 6], [m + e * 6.6, y + 0.5, mid + 1.5], P.rose); }
   // Its brow, a long soft fold of stone that runs round both corners, a band of rose under it.
   const brow = y + (below ? TALL + 0.5 : ROOF - 1.6), line = [[0, 0], [2.2, 0.5], [3, 1.6], [2.7, 3], [1.2, 3.9], [-1.6, 4]].map(([a, b]) => [a, b * (below ? 0.62 : 1)]), q = 3.2, r0 = x0 - SIDE + q, r1 = x1 + SIDE - q;
-  const run = [[r0 - q, B + 2, -1, 0], [r0 - q, F - q, -1, 0], ...[1, 2, 3].map((k) => { const a = (k / 4) * (TAU / 4); return [r0 - q * Math.cos(a), F - q + q * Math.sin(a), -Math.cos(a), Math.sin(a)]; }), [r0, F, 0, 1], [r1, F, 0, 1], ...[1, 2, 3].map((k) => { const a = (k / 4) * (TAU / 4); return [r1 + q * Math.sin(a), F - q + q * Math.cos(a), Math.sin(a), Math.cos(a)]; }), [r1 + q, F - q, 1, 0], [r1 + q, B + 2, 1, 0]];
+  const run = [[r0 - q, below && level > 1 ? F - q - 0.4 : B + 2, -1, 0], // (none across the way from the side door to the landing)
+    [r0 - q, F - q, -1, 0], ...[1, 2, 3].map((k) => { const a = (k / 4) * (TAU / 4); return [r0 - q * Math.cos(a), F - q + q * Math.sin(a), -Math.cos(a), Math.sin(a)]; }), [r0, F, 0, 1], [r1, F, 0, 1], ...[1, 2, 3].map((k) => { const a = (k / 4) * (TAU / 4); return [r1 + q * Math.sin(a), F - q + q * Math.cos(a), Math.sin(a), Math.cos(a)]; }), [r1 + q, F - q, 1, 0], [r1 + q, B + 2, 1, 0]];
   s.sweep((t) => { const [a, b, nx, nz] = run[Math.round(t * (run.length - 1))]; return { x: a, y: brow, z: b, nx, nz }; }, line, [P.edge, P.rose, P.white, P.white, P.edge], { steps: run.length - 1, ends: P.shell });
 }
 /** The roof over the top floor: a vault over each bay with a lit glass ridge, gutters of green between. */
 function roof(c, level) {
-  const { s, glow } = c, [across, floors] = BAYS[level], y = Y + floors * UP - 0.4, x0 = HALL.x, w = across * BAY;
+  const { s, glow } = c, [across, floors] = BAYS[level], y = Y + floors * UP + (floors > 1 ? -0.4 : 0.5), x0 = HALL.x, w = across * BAY;
   s.box([w + SIDE * 2 - 1, 1.2, deep + 1], [x0 + w / 2, y - 1.4, mid - 0.2], P.shell, { cut: 1.4, cap: P.floor });
   for (let i = 0; i < across; i++) within(c, [x0 + (i + 0.5) * BAY, y - 0.3, 0], 0, () => {
     const R = BAY / 2 - 1.1, H = 5.2;
@@ -77,7 +77,7 @@ function roof(c, level) {
   hang(c, [x0 - 2, y + 1.4, F + 2.9], [x0 + 5, y + 1.4, F + 2.9], 5, 0.3); hang(c, [x0 + w - 4, y + 1.4, F + 2.9], [x0 + w + 2, y + 1.4, F + 2.9], 4, 0.3);
   s.stand([x0 + w - 5, y - 0.2, B + 3], 0, () => { for (const e of [0, 1]) s.lathe([-e * 5.6, 0, 0], [[1.9, 0], [1.9, 3], [2.5, 3.6], [2.5, 4.4], [1.6, 4.4], [1.5, 3.6], [0.01, 3.6]], [P.steel, P.rose, P.edge, P.edge, P.dark, P.dark], { seg: 12 }); });
 }
-const TOWER_AT = [HALL.x + 1.5, 0, B - 3];
+const TOWER_AT = [HALL.x + 2.5, 0, B - 3];
 /** The watch tower at the corner behind the ramp's landing, out of the way of what turns there: round, a glazed room under a wide cap for whoever says who drives. */
 function tower(c, level) {
   const { s, glow } = c, h = [0, 19, 35, 39][level], at = [...TOWER_AT], R = 4.9;
@@ -99,7 +99,7 @@ function ramp(c) {
       s.quad([k + e * 0.9, low(u), z0], [k + e * 0.9, u + kerb, z0], [k + e * 0.9, v + kerb, z1], [k + e * 0.9, low(v), z1], P.white);
       if (i % 2 && kerb) glow.box([0.5, 0.45, 0.9], [k + e * 0.45, u + 1.5, z0], L.gold);
     }
-    if (i % 3 === 1) for (const e of [-1, 1]) s.quad([x + e * 0.2, u + 0.09, z0], [x + e * 3.4, u + 0.09, z0 + 2], [x + e * 3.4, u + 0.09, z0 + 2.8], [x + e * 0.2, u + 0.09 + (v - u) * 0.27, z0 - 0.8], P.edge);
+    if (i % 3 === 1) for (const e of [-1, 1]) { const p = (dx, z) => [x + e * dx, rampAt(z) + 0.09, z]; s.quad(p(0.2, z0), p(3.4, z0 + 2), p(3.4, z0 + 2.8), p(0.2, z0 + 0.8), P.edge); }
   }
   for (const e of [a - 0.9, b + 0.9]) s.quad([e, -4, foot], [e, PAVED + 1.5, foot], [e + (e < x ? 0.9 : -0.9), PAVED + 1.5, foot], [e + (e < x ? 0.9 : -0.9), -4, foot], P.white);
   for (const z of [14, 8, 2, -4]) { const y = rampAt(z); s.box([half * 2 + 1.4, y + 4.4, 1.7], [x, -6, z], P.shell, { cut: 0.4 }); s.box([half * 2 + 3, 1.2, 2.6], [x, Math.max(0.2, y - 3), z], P.edge, { cut: 0.5 }); }
@@ -115,7 +115,7 @@ function ramp(c) {
   s.quad(on(rim[0], r, h - 2.4), on(rim[0], r, h), on(rim[N], r, h), on(rim[N], r, h - 2.4), P.edge); s.tri([lx, h, lz], on(rim[0], r, h), on(rim[N], r, h), P.deck);
   s.box([b - HALL.x + SIDE + 0.4, 1.6, SIDE_DOOR[1] - SIDE_DOOR[0]].map(Math.abs), [(b + HALL.x - SIDE) / 2, h - 1.6, (SIDE_DOOR[0] + SIDE_DOOR[1]) / 2], P.edge, { cap: P.deck });
   s.lathe([lx, 0, lz], [[6.4, -6], [5.2, 1.4], [4.4, 3], [4.2, h - 7], [6.8, h - 3.2], [8.4, h - 2.3]], [P.rock, P.edge, P.shell, P.white, P.edge], { seg: 14 });
-  for (let k = 0; k < 6; k++) { const t = (k / 6) * TAU; s.box([1.1, 0.09, 2.4], [lx + Math.cos(t) * 7.4, h, lz + Math.sin(t) * 7.4], P.edge); }
+  for (let k = 3; k <= 6; k++) { const t = (k / 6) * TAU; s.box([1.1, 0.09, 2.4], [lx + Math.cos(t) * 7.4, h, lz + Math.sin(t) * 7.4], P.edge); }
   hang(c, on(rim[3], r, h + 0.4), on(rim[6], r, h + 0.4), 5, 0.3); hang(c, on(rim[8], r, h + 0.4), on(rim[11], r, h + 0.4), 5, 0.3);
 }
 /** The repair bay's lift as it stands, up: a round deck on its ram (build.js draws it by itself, as it comes down for whoever drives off it). */
@@ -138,10 +138,10 @@ function repairBay(c, level, bay) {
   const arm = (u, reach, low) => { const from = [x + u, 20.4, z - 5]; s.box([2.6, 2.4, 2.6], [from[0], from[1] - 1, from[2]], P.steel, { cut: 0.5 }); const elbow = [x + u * 1.35, 17.6, z + 1 + reach], tip = [x + u * 0.86, low, z + 2.6 + reach]; s.rod(from, elbow, 0.75, P.metal, 0.55); s.lathe([elbow[0], elbow[1] - 0.8, elbow[2]], [[1.05, 0], [1.05, 1.6], [0.01, 1.6]], [P.rose, P.edge], { seg: 8 }); s.rod(elbow, tip, 0.5, P.rose, 0.3); glow.box([0.6, 0.8, 0.6], [tip[0], tip[1] - 0.6, tip[2]], L.pale); };
   arm(-7, 0, 15.6); arm(7, 0, 15.6); if (bay > 2) { arm(-4, 4.5, 16); arm(4, 4.5, 16); }
   // The next one's pad, flat in the ground; and what they work with.
-  s.lathe([pad.x, 0, pad.z], [[pad.r + 0.6, -4], [pad.r, 0.5], [pad.r - 0.9, 0.55], [0.01, 0.55]], [P.rock, P.rose, P.deck], { seg: 22 }); for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU; glow.box([0.6, 0.3, 0.6], [pad.x + Math.cos(a) * (pad.r - 0.4), 0.5, pad.z + Math.sin(a) * (pad.r - 0.4)], L.gold); }
-  if (bay > 1) { const f = [x + r + 1.6, 0, z - 8]; s.box([3, 17, 3], f, P.white, { cut: 0.6, top: [0.6, 0.6] }); s.box([3.3, 1.2, 3.3], [f[0], 15.2, f[2]], P.rose, { cut: 0.6 }); s.rod([f[0], 17, f[2]], [pad.x + 1.4, 19, pad.z - 1], 0.8, P.white, 0.5, 6); s.rod([f[0], 21.4, f[2]], [pad.x - 2, 18.6, pad.z - 3], 0.22, P.metal, 0.22, 3); s.rod([f[0], 16, f[2]], [f[0], 21.6, f[2]], 0.5, P.steel, 0.3); s.rod([pad.x + 0.6, 18.8, pad.z - 1.6], [pad.x + 0.6, 12.6, pad.z - 1.6], 0.16, P.dark, 0.16, 3); s.box([1.6, 1.4, 1.6], [pad.x + 0.6, 11.4, pad.z - 1.6], P.steel, { cut: 0.4 }); glow.box([0.5, 0.4, 0.5], [pad.x + 1.4, 19.4, pad.z - 1], L.gold); }
-  const sx = hallEnd(level) + SIDE + 1.6; for (let i = 0; i < 3; i++) s.lathe([sx - 0.2, 0.2 + i * 1.3, 11.4], [[1.9, 0], [2.2, 0.6], [1.9, 1.2], [0.8, 1.2], [0.8, 0.5]], [P.dark, P.steel, P.dark, P.dark], { seg: 12 });
-  for (let k = 0; k < bay; k++) s.lathe([sx + 1.2 + k * 0.2, 0, -13 + k * 4.2], [[1.7, 0], [1.7, 5.4], [1.1, 6.6], [0.01, 6.9]], [P.white, P.rose, P.edge], { seg: 12 });
+  s.lathe([pad.x, 0, pad.z], [[pad.r + 0.6, -4], [pad.r, 0.5], [pad.r - 0.9, 0.55], [0.01, 0.55]], [P.rock, P.rose, P.deck], { seg: 22 }); for (let k = 0; k < 6; k++) { const a = (k / 6) * TAU; glow.box([0.6, 0.3, 0.6], [pad.x + Math.cos(a) * (pad.r - 0.4), 0.3, pad.z + Math.sin(a) * (pad.r - 0.4)], L.gold); }
+  if (bay > 1) { const f = [x + r + 1.6, 0, z - 14.5]; s.box([3, 17, 3], f, P.white, { cut: 0.6, top: [0.6, 0.6] }); s.box([3.3, 1.2, 3.3], [f[0], 15.2, f[2]], P.rose, { cut: 0.6 }); s.rod([f[0], 17, f[2]], [pad.x + 1.4, 19, pad.z - 1], 0.8, P.white, 0.5, 6); s.rod([f[0], 21.4, f[2]], [pad.x - 2, 18.6, pad.z - 3], 0.22, P.metal, 0.22, 3); s.rod([f[0], 16, f[2]], [f[0], 21.6, f[2]], 0.5, P.steel, 0.3); s.rod([pad.x + 0.6, 18.8, pad.z - 1.6], [pad.x + 0.6, 16.4, pad.z - 1.6], 0.16, P.dark, 0.16, 3); s.box([1.6, 1.4, 1.6], [pad.x + 0.6, 15, pad.z - 1.6], P.steel, { cut: 0.4 }); glow.box([0.5, 0.4, 0.5], [pad.x + 1.4, 19.4, pad.z - 1], L.gold); }
+  const sx = hallEnd(level) + SIDE + 1.6; for (let i = 0; i < 3; i++) s.lathe([sx + 0.6, 0.2 + i * 1.1, -12], [[1.2, 0], [1.5, 0.5], [1.2, 1], [0.6, 1], [0.6, 0.4]], [P.dark, P.steel, P.dark, P.dark], { seg: 12 });
+  for (let k = 0; k < bay; k++) s.lathe([sx + 1.2 + k * 3.7, 0, -15.2], [[1.7, 0], [1.7, 5.4], [1.1, 6.6], [0.01, 6.9]], [P.white, P.rose, P.edge], { seg: 12 });
 }
 /** The paving before its doors, with each door's lane marked to the way it takes. */
 function apron({ s, glow }, level) {
@@ -159,8 +159,7 @@ export function garage(c, level, bay = 1) {
   for (let f = 0; f < BAYS[level][1]; f++) floorOf(c, level, f);
   roof(c, level); tower(c, level); if (level > 1) ramp(c);
   repairBay(c, level, bay);
-  for (const [a, b, size] of [[HALL.x - SIDE + 0.2, F + 3, 13], [x1 + SIDE - 0.2, F + 3, 13], [padAt(level).x + 11.4, padAt(level).z - 2, 11]]) { s.box([0.8, 7, 0.8], [a, 0, b], P.steel, { top: [0.6, 0.6] }); lampAt(c, [a, 7, b], L.gold, size); }
-  s.stand([padAt(level).x + 1, 0.3, padAt(level).z - 13], 0, () => litter(c, [5, 3.4], 0, 4, level + Math.round(hash(level, 3) * 5)));
+  for (const [a, b, size] of [[HALL.x - 1.4, F + 2.8, 13], [padAt(level).x + 11.6, padAt(level).z - 11, 11]]) { s.box([0.8, 7, 0.8], [a, 0, b], P.steel, { top: [0.6, 0.6] }); lampAt(c, [a, 7, b], L.gold, size); }
 }
 /** How high it stands at each level. */
 export const GARAGE_HIGH = Object.freeze([26, 42, 46]);

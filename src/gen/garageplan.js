@@ -24,7 +24,7 @@ export const FLOORS = Object.freeze([HALL.floor + 0.5, HALL.floor + 0.5 + HALL.u
  * The ramp from the upper floor, along the hall's gate end: its middle and half its width between the kerbs, where it leaves the round landing at its head (`top`) and comes to the
  * ground (`foot`), and how round it is over its brow and at its foot (`bend`, a radius). The landing, where one turns to go down: its middle and radius; and the door to it in the hall's end, [from, to] along z.
  */
-export const RAMP = Object.freeze({ x: -34.8, half: 7.5, foot: 26, top: -10.5, bend: 16 }), LANDING = Object.freeze({ x: -34.8, z: -11, r: 11.6 }), SIDE_DOOR = Object.freeze([-15.2, 1.2]);
+export const RAMP = Object.freeze({ x: -35.4, half: 7.5, foot: 25.2, top: -10.5, bend: 16 }), LANDING = Object.freeze({ x: -35.4, z: -11, r: 11.6 }), SIDE_DOOR = Object.freeze([-17, 7.2]);
 const STEEP = (() => { // the ramp's angle: its rise is what is left of its length once both bends are taken off
   const rise = FLOORS[1] - PAVED, long = RAMP.foot - RAMP.top;
   let a = 0.3; while (rise / Math.tan(a) + 2 * RAMP.bend * Math.tan(a / 2) > long) a += 0.0005;
@@ -41,41 +41,45 @@ export function rampAt(z) {
 }
 /** The repair bay's lift, `r` across the half, that holds what stands on it `up` over the floor and comes down to `down` over the Garage's ground, level with the paving, for it to drive off; and the marked pad beside it where the next one waits. */
 export const liftAt = (level) => ({ x: hallEnd(level) + HALL.side + 12.5, z: 3, r: 12, up: 3.4, down: 0.7 });
-export const padAt = (level) => ({ x: liftAt(level).x + 21.5, z: 5, r: 9 });
+export const padAt = (level) => ({ x: liftAt(level).x + 22.3, z: 12, r: 9 });
 
 /** Where one stands in bay `i` of floor `f`: its middle, its nose out. A heavy one takes the two bays of the wide door, `i` 0.5. Upstairs they stand a little apart from the middle of their bays, for the next to turn beside them. */
-const inBay = (i, f, heavy) => ({ at: heavy ? [HALL.x + BAY, FLOORS[0], -3] : f ? [-15 + i * 17.1, FLOORS[1], UPPER_LANE + 1.8 * (i % 2)] : [[-14, 1.4, 18.5][i], FLOORS[0], -1.4 + 1.8 * (i % 2)], turn: 0, on: f ? 'upper' : 'bay' });
+const inBay = (i, f, heavy) => ({ at: heavy ? [HALL.x + BAY, FLOORS[0], -1.1] : f ? [-15 + i * 17.1, FLOORS[1], UPPER_LANE + 1.8 * (i % 2)] : [[-14, 1.4, 18.5][i], FLOORS[0], -1.4 + 1.8 * (i % 2)], turn: 0, on: f ? 'upper' : 'bay' });
 /** The line upstairs, along x, on which each turns and drives out by the side door. */
 export const UPPER_LANE = -4.4;
 /** What stands before its doors looks toward the gate. */
 const apron = (x, z, turn) => ({ at: [x, APRON, z], turn, on: 'apron' });
-/** Every place there is at `level`: `{ heavy: [stands], light: [stands] }`, as garageStands gives them. */
+/** Whether bay `i` upstairs takes a vehicle: not the last one, where none has room to turn; tools stand there. */
+export const usedAbove = (level, i) => i < BAYS[level][0] - 1;
+/** Every place there is at `level`: `{ heavy: [stands], light: [stands] }`, as garageStands gives them, null for a bay that takes none. */
 export function garagePlaces(level) {
   const [across, floors] = BAYS[level], lift = liftAt(level), pad = padAt(level), wide = across === 3;
-  const by = (heavy) => [{ at: [lift.x, HALL.floor + lift.up, lift.z], turn: heavy ? 0.1 : 0.42, on: 'lift' }, { at: [pad.x, APRON + 0.3, pad.z], turn: heavy ? -0.1 : -0.5, on: 'pad' }];
+  const up = (turn) => ({ at: [lift.x, HALL.floor + lift.up, lift.z], turn, on: 'lift' });
   return {
-    heavy: [inBay(0.5, 0, true), apron(wide ? 8 : 2, 23.5, -1.5), ...by(true)],
-    light: [...Array.from({ length: across * floors }, (_, k) => inBay(k % across, Math.floor(k / across), false)), apron(wide ? 20 : 3, 23, -0.55), apron(-13, 22, -0.95), ...by(false)],
+    heavy: [inBay(0.5, 0, true), apron(wide ? 8 : 2, 24.8, -1.5), up(0.1)],
+    light: [...Array.from({ length: across * floors }, (_, k) => (k < across || usedAbove(level, k % across) ? inBay(k % across, Math.floor(k / across), false) : null)), apron(wide ? 20 : 5, wide ? 24.8 : 27, -0.55), apron(-13, 26, -0.95), up(0.42), { at: [pad.x, APRON + 0.3, pad.z], turn: -0.1, on: 'pad' }],
   };
 }
 /**
  * Where each of `parked` stands in peace, `[{ at: [x, y, z] in the Garage's frame, turn (from its front, about the upright), on: 'bay', 'upper' (its upper floor), 'apron', 'lift' or 'pad' }]`, null for
- * one there is no room to show. Each is `{ heavy, hurt, ready }`: the hurt go on the lift and by it, the first of them up; of the rest those that are `ready` stand in the bays
- * and some before them, never in one row. A heavy one never stands upstairs, where it could not turn: a third of them waits on the lift, or on the pad with something hurt up there.
+ * one there is no room to show. Each is `{ heavy, hurt, ready }`: something hurt goes on the lift, a heavy one before any other, and a light one by it on the pad; of the rest those that are `ready` stand in the
+ * bays and some before them, never in one row. A heavy one stands neither on the pad nor upstairs, where it could not turn (sim/garageways.js): a third of them waits on the lift.
  */
 export function garageStands(level, parked) {
   const [across, floors] = BAYS[level], { heavy, light } = garagePlaces(level), all = parked.map((_, i) => i), out = parked.map(() => null), free = new Set();
   for (let f = 0; f < floors; f++) for (let i = 0; i < across; i++) free.add(i + f * across);
   const take = (...keys) => keys.every((k) => free.has(k)) && keys.every((k) => free.delete(k));
-  const heavies = all.filter((i) => parked[i].ready && parked[i].heavy && !parked[i].hurt), places = [2, 3].slice(0, heavies.length > 2 ? 1 : 2); // (of the heavy list: the lift, and the pad where no third heavy one needs it)
-  all.filter((i) => parked[i].hurt).slice(0, places.length).forEach((i, n) => { const { heavy: big } = parked[i]; out[i] = big ? heavy[places[n]] : light.at(places[n] - 4); });
-  const left = all.filter((i) => parked[i].ready && !out[i]), lifted = out.some((s) => s?.on === 'lift'), outside = light.filter((s) => s.on === 'apron');
+  const hurt = all.filter((i) => parked[i].hurt), big = hurt.find((i) => parked[i].heavy), full = all.filter((i) => parked[i].heavy && parked[i].ready).length > 2; // (three heavy ones: one of them needs the lift)
+  const up = big ?? (full ? undefined : hurt[0]), by = hurt.find((i) => !parked[i].heavy && i !== up);
+  if (up !== undefined) out[up] = parked[up].heavy ? heavy[2] : light.at(-2);
+  if (by !== undefined) out[by] = light.at(-1);
+  const left = all.filter((i) => parked[i].ready && !out[i]), outside = light.filter((s) => s?.on === 'apron');
   left.filter((k) => parked[k].heavy).forEach((i, n) => {
     if (n === 0) { take(0, 1); out[i] = heavy[0]; }
-    else if (n === 1) { out[i] = heavy[1]; outside.length = across === 3 ? 1 : 0; }
-    else out[i] = lifted ? heavy[3] : heavy[2];
+    else if (n === 1) { out[i] = heavy[1]; outside.length = 0; }
+    else out[i] = heavy[2];
   });
-  const bays = [[0, 1], [across - 1, 0], [1, 1], [0, 0], [2, 1], [1, 0]].filter(([a, f]) => a < across && f < floors).map(([a, f]) => a + f * across);
+  const bays = [[0, 1], [across - 1, 0], [1, 1], [0, 0], [1, 0]].map(([a, f]) => a + f * across).filter((k) => light[k]?.on === (k < across ? 'bay' : 'upper'));
   left.filter((k) => !parked[k].heavy).forEach((i, n) => {
     const bay = n % 3 === 1 && outside.length ? undefined : bays.find((k) => take(k)); // one in three stands out before the doors
     out[i] = bay === undefined ? outside.shift() ?? null : light[bay];

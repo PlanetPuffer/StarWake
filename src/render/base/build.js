@@ -123,7 +123,7 @@ function garageLot(c, { level, bay, broken, mending }) {
   const x1 = hallEnd(level), torn = (p, q) => 0.5 + 0.34 * Math.sin(p * 0.31 + 1.3) * Math.cos(q * 0.27 + 0.4) + 0.12 * Math.sin(p * 0.9 + q * 0.7);
   c.s.wreck(from, (p, q) => {
     const dx = p - x, dz = q - z, a = dx * Math.cos(yaw) - dz * Math.sin(yaw), b = dx * Math.sin(yaw) + dz * Math.cos(yaw), t = torn(p, q);
-    if (Math.hypot(a - HALL.x - 1.5, b - HALL.back + 3) < 9) return LEVEL + 6 + h * 0.6 * t; // the tower
+    if (Math.hypot(a - HALL.x - 2.5, b - HALL.back + 3) < 9) return LEVEL + 6 + h * 0.6 * t; // the tower
     if (b < HALL.back + 2.4 && a > HALL.x - 3 && a < x1 + 3) return LEVEL + 4 + h * 0.72 * t;
     if (b < HALL.front - 1 && (Math.abs(a - HALL.x + 1.5) < 2.6 || Math.abs(a - x1 - 1.5) < 2.6)) return LEVEL + 4 + h * 0.6 * t;
     return LEVEL + 3 + (a > lift.x + 16 ? 5 : a > x1 + 5 ? 15 : 11.5) * t; // the piers, the ramp and the gantry's legs; the crane's hook is down

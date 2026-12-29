@@ -36,7 +36,7 @@ const BODIES = Object.freeze({
 const GARAGE_BODIES = [1, 2, 3].map((level) => {
   const x1 = hallEnd(level), lift = liftAt(level), long = RAMP.foot - RAMP.top, high = [22, 38, 38][level - 1], steps = level > 1 ? [0, 1, 2, 3] : [];
   return [
-    [(x1 - HALL.x) / 2 + HALL.side + 1, (HALL.front - HALL.back) / 2 + 1, high, (x1 + HALL.x) / 2, (HALL.front + HALL.back) / 2], [6, 6, [26, 42, 46][level - 1], HALL.x + 1.5, HALL.back - 3],
+    [(x1 - HALL.x) / 2 + HALL.side + 1, (HALL.front - HALL.back) / 2 + 1, high, (x1 + HALL.x) / 2, (HALL.front + HALL.back) / 2], [6, 6, [26, 42, 46][level - 1], HALL.x + 2.5, HALL.back - 3],
     ...steps.map((k) => { const z = RAMP.foot - (long * (k + 0.5)) / 4; return [RAMP.half + 1, long / 8, rampAt(z - long / 8) + 1.5, RAMP.x, z]; }), ...(level > 1 ? [[LANDING.r * 0.86, LANDING.r * 0.86, 20, LANDING.x, LANDING.z]] : []),
     [11.4, 11.4, 6, lift.x, lift.z], ...[-1, 1].map((e) => [2.6, 3, 17, lift.x + e * (lift.r + 1.2), lift.z - 7]), [9, 2.6, 24, lift.x, lift.z - 5.4],
   ];
