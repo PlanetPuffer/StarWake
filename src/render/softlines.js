@@ -43,7 +43,7 @@ export function createSoftLines(scene, max, name) {
   strip.setAttribute('position', new Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], 3));
   strip.setIndex([0, 1, 2, 0, 2, 3]);
   for (const [key, of] of Object.entries(parts)) strip.setAttribute(key, parts[key] = new InstancedBufferAttribute(new Float32Array(max * of), of).setUsage(DynamicDrawUsage));
-  const { aFrom, aTo, aTone, aWide, aEnds } = parts, uTime = { value: 0 };
+  const { aFrom, aTo, aTone, aWide, aEnds } = parts, all = Object.values(parts), uTime = { value: 0 };
   const mesh = new Mesh(strip, new ShaderMaterial({ uniforms: { uTime }, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide }));
   Object.assign(mesh, { name, frustumCulled: false, visible: false });
   scene.add(mesh);
@@ -66,7 +66,7 @@ export function createSoftLines(scene, max, name) {
       strip.instanceCount = n;
       mesh.visible = n > 0;
       uTime.value = time % 1000;
-      if (n > 0) for (const part of [aFrom, aTo, aTone, aWide, aEnds]) part.needsUpdate = true;
+      if (n > 0) for (const part of all) part.needsUpdate = true;
     },
     dispose() {
       scene.remove(mesh);

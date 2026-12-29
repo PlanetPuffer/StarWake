@@ -16,8 +16,8 @@ const RINGS = 3, SIDES = 20; // the ice's rings, of so many sides
 const LAYERS = [[11, 1.5, COLD, 0.2], [5.5, 0.9, COLD, 0.26], [1.6, 0.3, CORE, 0.5]], FADES = 40, LEAST = 0.4;
 /** Her line before it: a hairline and the faint light about it, `hair` of half your screen's height near or far, `share` of its light: light running out along it as it looks for you, steady as it stands, and then a tail past where it is laid. */
 const HAIR = [[0.013, 0.3], [0.004, 1]], FINDS = HAIR.map(([hair, share]) => ({ hair, share, near: 9, tail: 6, runs: 0.6 })), TAIL = 8, STANDS = FINDS.map((line) => ({ ...line, tail: TAIL, runs: 0 }));
-/** The beam's light as it dies, on nobody: it runs on past you, so nearer your eye than `near` it thins away. */
-const DYING = LAYERS.map(([wide, tip, color, share]) => ({ wide, tip, color, share, near: 22 }));
+/** The beam's light as it dies: it ends softly where the one it lets go was, or, fired at nobody, runs on past you, so nearer your eye than `near` it thins away. */
+const DYING = LAYERS.map(([wide, tip, color, share]) => ({ wide, tip, color, share, near: 22, tail: 6 }));
 const WASH = [0.9, 0.65, 0.42, 0.24]; // how wide its light lies about whoever it holds, in their radii, one within another
 const DARK = 0.12, GLOWS = 0.3, HOT = new Color(1, 0.4, 0.1), COOLS = 0.8; // what her lamps show at rest; how hot her scrap guns' barrels come as they wind up, which they are for half a second after; a plate is hot from the barrel for so long…
 const STEELS = [[0.75, 0.8, 0.88], [0.42, 0.45, 0.5], [0.72, 0.36, 0.22], [0.95, 0.95, 0.92], [0.3, 0.3, 0.32]].map((c) => new Color(...c)); // …and then what it was torn off: pale plate, dark, rust

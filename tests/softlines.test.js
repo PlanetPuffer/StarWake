@@ -86,6 +86,13 @@ test('past the ship she holds nothing is drawn but a short tail', () => {
   for (const l of tubes.filter((l) => l.width > 0.2)) assert.ok(Math.max(past(l.from), past(l.to)) < 6, `${past(l.to).toFixed(1)} past you`);
 });
 
+test('as she lets you go her beam dies with a soft end at your ship', () => {
+  const { tubes, soft, f } = fight((g) => g.mode === 'rest' && g.fade > 0);
+  assert.equal(tubes.length, 0);
+  assert.ok(soft.length > 1);
+  for (const l of soft) assert.ok(l.to.distanceTo(f.position) < 1 && left(l, 1 - 0.5 / l.reach, 100) < 0.05);
+});
+
 test('fired at nobody, her beam goes on as light with soft edges, gone before it is at your eye', () => {
   const { tubes, soft, f } = fight((g) => g.mode === 'rest' && g.fade > 0, (g, f) => { if (g.mode === 'stands') f.position.y += 90 * DT; });
   assert.equal(tubes.length, 0, 'no flat tube');
