@@ -91,14 +91,15 @@ function rush(speed = 150) {
   alone();
   way = null;
   steer(at().clone().add(v(0, 25, 0)), 0.09);
-  sw.input.fire = true;
-  f.velocity.lerp(v(0, 0, -(f.position.distanceTo(at()) > BUBBLE.radius + 130 ? speed : 5)).applyQuaternion(f.quaternion), 0.06);
+  sw.input.fire = g.ai.spent > 0.4;
+  f.velocity.lerp(v(0, 0, -(f.position.distanceTo(at()) > BUBBLE.radius + 210 ? speed : 14)).applyQuaternion(f.quaternion), 0.06);
 }
 /** One step of a pilot in the storm: between its ways, and in at it while it is cold; `least`: the share of its hull it keeps. */
 function fly(far, up, least = 0) {
   sw.input.fire = false;
-  if (g.ai.spent > 0.5) rush();
-  else weave(far, up);
+  const stands = g.ai.walls.some((w) => w.t < w.end); // a wall is laid across the way you are going: in at the fort, so that you see it
+  if (g.ai.spent > 0 || (stands && g.ai.walls[0].t < 1.2)) rush();
+  else weave(stands ? 500 : far, up, stands ? 45 : 75);
   g.dmg.hull = Math.max(g.dmg.hull, least * g.dmg.hullMax);
 }
 /** The Storm Fort in its second stage, `ahead` of you, about to begin its round; `wing` wingmen with you. */
@@ -154,7 +155,7 @@ export const SCENES = {
     },
   },
   storm: {
-    words: 'Its last stage. It lets go all its gas, and the storm stays to the end', seconds: 33, seat: true, set: () => stage(640, v(0.2, 0.2, 1)),
+    words: 'Its last stage. It lets go all its gas, and the storm stays to the end', seconds: 32.4, seat: true, set: () => stage(640, v(0.2, 0.2, 1)),
     fly() {
       if (t > 0.7) g.phase = 3;
       const s = cloud(), { ai } = g, first = ai.round === 2, great = s?.strikes.some((x) => x.great && !x.struck);
