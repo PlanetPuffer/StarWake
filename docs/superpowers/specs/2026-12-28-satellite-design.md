@@ -224,3 +224,33 @@ for a target four times a second in the foes' own list, no list made.
 - **Debug:** Tab+I in flight, Shift+I in the dock; `starwake.satellite(level, broken)` for the tools.
 - **Figures** (`gpuframe`, High, without and with level IV): Cairn's sky from the strip 6.4 and 6.4 ms, the attack on the ground seen the same way 6.5 and 6.6, the fight in space with it before you 5.6 and 5.6; `basefight` 7.3. So its 23,200 triangles stay. Made while loading, level IV in some 230 ms, no step over 28 (what the sky shows: 45, none over 7).
   The attacks on Cairn are the same to the last bit as before it (`simtrace`, 12 of 12).
+
+**PR 4, `sat-theirs`, 29 December 2026.** The Hegemony's and the Compact's, in the fight above a planet you attack (`sim/rivalsat.js`, plans in `gen/rivalsatplan.js`, drawn in `gen/shipkit/theirsatellites.js`). The Bloom's, firing down and the wreck coming down are PR 5; no word in the game says it fires down.
+
+- *(Ruling)* **It is a cruiser to the rest of the sim** (`makeCruiser`, `sim.waveCruiser`): its place on the radar, its target box, what mates and shots make of it and how it comes apart are a cruiser's. Planet sectors have no cruiser of a wave.
+- *(Ruling)* **None on a planet with an ambush,** whose wave is on you as you arrive. A ground war's planets are not looked at.
+- **It stands** 700 off beside the planet, upright and leaning to you, and you arrive facing it.
+- **Hull and dish** 700, 1,300 and 2,300, and 200, 240 and 240, not the first figures of §7: those hulls fell in 3, 6 and 10 s of an average pilot's fire, these in 7, 14 and 28 (10, 18 and 30 asked).
+- *(Ruling)* **The hull takes every hit,** on the nearest of the parts it is broken by: one at the small and middling, three at the great.
+- *(Ruling)* **Only your own fire sets the alarm off,** past 20 harm (times `difficulty.hull`) to anything but the dish. A mate's shots, a drone's or a turret's do not, and the same blast or slug that hits the dish may do four times as much to what is round it. Until it has called, your wing goes only for what you target or what shoots at them.
+- *(Ruling)* **The lighter wave** spares elites, aces, a rogue raid, a rival flight and a trap's fighters.
+- *(Ruling)* **A berth** takes light raiders and frigates only, each once; they fly round the hull to it. Stun or your clamp frees one that lies there.
+- **Pay** as §7. The encounters' pages: Iron star, Lens station.
+- **Looks:** scorched and burning at two thirds and one third of its hull, in three pieces at the end.
+- **Checked:** `modelcheck` 6 of 6 clean, none too dark; `gpuframe` on High with a great one filling the view and its wave about it 5.5 ms; a sector without one the same to the last bit (`simtrace`, 140 of 140).
+- **Figures** (`satfight.mjs`, usual gear, 80 fights a line: won, and the middle win's seconds):
+
+| Sector, pilot | no satellite | left alone | dish first | all of it | dish in time |
+|---|---|---|---|---|---|
+| 4, weak | 31%, 240 s | 26%, 198 s | 33%, 221 s | 25%, 239 s | 84% |
+| 4, average | 73%, 93 s | 66%, 105 s | 75%, 104 s | 71%, 100 s | 99% |
+| 4, good | 100%, 76 s | 100%, 89 s | 100%, 82 s | 96%, 81 s | 100% |
+| 8, weak | 4%, 370 s | 5%, 313 s | 6%, 301 s | 10%, 405 s | 79% |
+| 8, average | 51%, 241 s | 46%, 211 s | 45%, 182 s | 51%, 183 s | 100% |
+| 8, good | 98%, 101 s | 88%, 107 s | 94%, 116 s | 94%, 100 s | 100% |
+| 12, weak | 4%, 326 s | 6%, 372 s | 11%, 329 s | 9%, 356 s | 74% |
+| 12, average | 51%, 215 s | 49%, 203 s | 57%, 167 s | 55%, 230 s | 98% |
+| 12, good | 95%, 113 s | 86%, 119 s | 93%, 120 s | 93%, 124 s | 99% |
+
+  Averaged over the nine, usual gear: 56% won without one, 52 left alone, 57 with the dish broken first, 56 with all of it broken; stock gear 27, 21, 27 and 24. The middle win keeps its whole hull in nearly every line. The most it moves a line: a good pilot in stock gear at 4, 68% without one and 48 left alone, which is over §8's tenth (60 fights a line, so some 9 either way).
+- **Not met:** §8's row on the alarm. In stock gear the scripted hands break the dish in time 9 to 10 in 10 (average, good) and 7 to 8 (weak), where 9, 5 and 2 were asked. They fire from the first second, as no person does, and all three shoot a thing that big and still alike; a dish tough enough for 5 in 10 at sector 4 is out of reach of stock gear at 12.

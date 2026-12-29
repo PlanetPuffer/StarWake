@@ -7,7 +7,7 @@
 //   PUT  /saves/<id>   write a save (POST does the same, for sendBeacon); `?new=1` refuses a slot already there
 // Ids are lower-case letters, digits and hyphens, so nothing leaves the folder. Only this machine and this page's own
 // origin are served, and the page carries `window.__starwakeSaves = true` only for them (see src/platform/saveclient.js).
-// Environment: PORT, STARWAKE_SAVE_DIR (the saves folder), STARWAKE_PAGE (the page to serve; tests use a stand-in).
+// Environment: PORT (0: any free one, see scripts/serve-child.mjs), STARWAKE_SAVE_DIR (the saves folder), STARWAKE_PAGE (the page to serve; tests use a stand-in).
 import { createServer } from 'node:http';
 import { readFileSync, writeFileSync, renameSync, mkdirSync, readdirSync, statSync, existsSync, unlinkSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +15,7 @@ import { dirname, join } from 'node:path';
 import { MAX_SAVE_BYTES, describeSave, isSaveId, parseSave } from './src/platform/savefmt.js';
 
 const root = dirname(fileURLToPath(import.meta.url));
-const port = Number(process.env.PORT) || 5173;
+const port = Number(process.env.PORT || 5173); // 0: whichever the system gives, said once listening
 const savesDir = process.env.STARWAKE_SAVE_DIR || join(root, 'saves');
 const pagePath = process.env.STARWAKE_PAGE || join(root, 'dist', 'starwake.html');
 
@@ -150,4 +150,4 @@ createServer((req, res) => {
   } catch {
     res.writeHead(500).end('Run `npm run build` first.');
   }
-}).listen(port, () => console.log(`Starwake on http://localhost:${port}`));
+}).listen(port, function () { console.log(`Starwake on http://localhost:${this.address().port}`); });
