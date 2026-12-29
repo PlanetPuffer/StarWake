@@ -1,5 +1,5 @@
 // The raiders of an attack on your base fought in space (basespace.js): that navy's whole roster at the sector, kept up all through the fight rather than a group now and then, so that it is two forces that
-// meet. One of them at least is a heavy ship. Some fly beside the dropships, some by the cruiser, the rest go for whoever is nearest, you or the base's ships.
+// meet. One of them at least is a heavy ship. Some fly beside the dropships, some by the cruiser, the rest go for whoever is nearest, you or the base's ships; two of those not on you at most for your satellite.
 import { Vector3 } from 'three';
 import { QUARRY_ROLES } from './ai.js';
 import { extraGroup } from './run.js';
@@ -21,6 +21,8 @@ export const ON_YOU = Object.freeze({ few: 2, many: 3 });
 export const RAIDER_HULL = 0.5;
 /** What a kill of one pays, of what it does elsewhere: as they keep coming all through the fight, all of them together are to pay what a group now and then did, and the attack what its size says. */
 export const RAIDER_PAY = 0.15;
+/** So many of those that leave you alone go for your satellite, while it stands. */
+export const ON_SAT = 2;
 const LOOKS = 0.5;              // s between two looks at who those are
 const FIRST = 4, SOON = Object.freeze([0.8, 2.2]); // s: the first of them after you arrive; and from a group till the next, or from when there is room
 const BESIDE = Object.freeze({ dropships: 2, cruiser: 2, off: 55, ahead: 30, reach: 460, early: 0.4 }); // so many fly beside the dropships and by the cruiser, so far off to a side of theirs and ahead; they go for whoever comes within `reach` of it; and only a dropship with less than this of its way behind it is sent any
@@ -32,8 +34,8 @@ export function asRaider(e, by = null) {
   for (const k of ['hull', 'hullMax', 'shield', 'shieldMax']) e.dmg[k] *= RAIDER_HULL;
 }
 
-/** `sim`; `mix`: the roles that navy flies; `size`; `way`, `across`, `out`: which way they come from, across that and up from the planet; `fly(role, count, { from, to })`; `dropships()`: those on their way, `[{ ship, gone, long }]`; `cruiser()`: theirs, or null; `ours()`: how many of the base's ships are up and fight, none that rises or goes home hurt (baseshipsup.js `up`). */
-export function createRaiders({ sim, rng, mix, size, way, across, out, fly, dropships, cruiser, ours }) {
+/** `sim`; `mix`: the roles that navy flies; `size`; `way`, `across`, `out`: which way they come from, across that and up from the planet; `fly(role, count, { from, to })`; `dropships()`: those on their way, `[{ ship, gone, long }]`; `cruiser()`: theirs, or null; `ours()`: how many of the base's ships are up and fight, none that rises or goes home hurt (baseshipsup.js `up`); `sat()`: what of your satellite they go for, or null. */
+export function createRaiders({ sim, rng, mix, size, way, across, out, fly, dropships, cruiser, ours, sat = () => null }) {
   const { least, most } = RAIDERS_UP[size], fliers = [], heavies = mix.filter(([role]) => HEAVIES[role]).map(([role]) => [role, HEAVIES[role]]), all = heavies.reduce((n, [, p]) => n + p, 0), heavy = heavies.map(([role, p]) => [role, p / all]);
   const near = [], { player } = sim, far = (e) => (QUARRY_ROLES.includes(e.role) ? e.flight.position.distanceToSquared(player.flight.position) : -1);
   let gap = FIRST, look = 0;
@@ -45,6 +47,13 @@ export function createRaiders({ sim, rng, mix, size, way, across, out, fly, drop
     near.push(...fliers);
     near.sort((a, b) => far(a) - far(b));
     near.forEach((e, i) => { e.raider.leavesYou = i >= you; });
+    const body = sat(), may = (e) => body && e.raider.leavesYou && !e.raider.beside && QUARRY_ROLES.includes(e.role);
+    let on = 0;
+    for (const e of near) if (e.raids && !(may(e) && on++ < ON_SAT)) e.raids = null; // (who is at it stays at it)
+    for (const e of near) if (on < ON_SAT && !e.raids && may(e)) {
+      e.raids = body;
+      on++;
+    }
   }
 
   /** The ship the next group flies beside, or null: it goes for whoever is near. */

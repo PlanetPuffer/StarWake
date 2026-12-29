@@ -11,7 +11,7 @@
 // `idle` hangs where it came in and is shot at; `away` is out of all reach, so what it shows is what the base does alone. `usual`: the base a
 // pilot has by that sector; `walled`: the free guns behind a wall at I (a gun on the wall needs its section: `--plus` puts none where there is none); `bare`: everything built but its ships. The four kinds of pilot fly in turn, by seed, so both navies attack. `--ships` and `--guns` fly each ship with each
 // gun, `--level 1` them stock; `--wing` brings them a beacon's wing; with `--stays` they never go out to where the dropships land. `--plus` adds so many of a defence (at a level) to the base, a row for each: what one more is worth; `port:5` the
-// trade port at that level, `post:4:3` so many outposts, at that level, one of which is gone for in every other fight, or with `--raided` in each; `--guards`: they go for whoever goes for it first; `--takes`: they fetch the outposts' full shields.
+// trade port at that level, `sat:4` the satellite, `post:4:3` so many outposts, at that level, one of which is gone for in every other fight, or with `--raided` in each; `--guards`: they go for whoever goes for it first; `--takes`: they fetch the outposts' full shields.
 // `--all`: the base with that one gun at III on every spot (a field gun where it may not stand), a row for each, `none` the base as it is.
 // `--set`: exported constants of `src/sim` by file, in a copy. A row for each: fights won, pilots shot down, towers that fell (by the rule for one
 // shot down too), the middle won fight's length; the shares of the force destroyed by you and by the base; things broken in a fight and what
@@ -44,6 +44,7 @@ for (let i = 0; i < args.length; i++) {
 const baseOf = ({ base, sector, plus, all }) => {
   const [id, n = '1', level = '1'] = plus.split(':'), as = base === 'usual' ? usualAt(sector) : base === 'bare' ? BARE : BASES[base], b = all === 'none' ? as : allOf(all, as);
   if (id === 'post') return withPosts(b, ['west', 'north', 'east', 'south'].slice(0, Number(n)), Number(level));
+  if (id === 'sat') return { ...b, sat: { level: Number(n) } };
   if (id === 'port') return { ...b, port: { level: Number(n) } };
   return plus === 'none' ? b : withMore(b, id, Number(n), Number(level));
 };
@@ -54,7 +55,7 @@ const middle = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 const most = (keys, fights) => Object.entries(keys.reduce((n, k) => ({ ...n, [k]: (n[k] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => `${k} ${(n / fights).toFixed(1)}`).join(', ');
 
 function report(row, all) {
-  const won = all.filter((r) => r.won), base = baseOf(row), things = all.flatMap((r) => r.broken.map((at) => (at === 'tower' ? 'tower' : at.startsWith('wall') ? 'wall' : thingAt(base, at).id)));
+  const won = all.filter((r) => r.won), base = baseOf(row), things = all.flatMap((r) => r.broken.map((at) => (at === 'tower' ? 'tower' : at.startsWith('wall') ? 'wall' : at === 'sat' ? 'satellite' : thingAt(base, at).id)));
   const name = [row.hands.padEnd(7), ...(row.way === 'ground' ? [] : [row.way.padEnd(7)]), `sector ${row.sector}`.padEnd(9), row.size.padEnd(7), row.base.padEnd(5), ...(row.plus === 'none' ? [] : [`+${row.plus}`]), ...(row.all === 'none' ? [] : [`all ${row.all}`]), ...(row.hull === 'wayfarer' && row.gun === 'pulse' && !row.level ? [] : [row.hull, row.gun, row.level ? `L${row.level}` : ''])].join(' ');
   console.log(`${name}  won ${String(won.length).padStart(2)} of ${all.length} (${pc(won.length / all.length)})  died ${pc(all.filter((r) => r.died).length / all.length)}  tower fell ${pc(all.filter((r) => r.fell).length / all.length)}  lost either ${pc(all.filter((r) => r.fell || r.died).length / all.length)}  won in ${won.length ? `${Math.round(middle(won.map((r) => r.seconds)))} s (most ${Math.round(Math.max(...won.map((r) => r.seconds)))})` : '-'}, others ${won.length < all.length ? `${Math.round(middle(all.filter((r) => !r.won).map((r) => r.seconds)))} s` : '-'}`);
   console.log(`    force: yours ${pc(mean(all.map((r) => r.yours)))}, base ${pc(mean(all.map((r) => r.base)))}, in 5 min ${pc(mean(all.map((r) => r.early)))} (won: ${pc(mean(won.map((r) => r.yours)))}, ${pc(mean(won.map((r) => r.base)))})  tower left ${pc(mean(all.map((r) => r.tower)))}  broken ${mean(all.map((r) => r.broken.length)).toFixed(1)} (won: ${mean(won.map((r) => r.broken.length)).toFixed(1)}), skipped ${all[0].skipped.toFixed(1)}: ${most(things, all.length)}`);

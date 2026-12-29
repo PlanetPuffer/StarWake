@@ -225,8 +225,18 @@ export function drawBroken(base, n, rng, duty = onDuty(base), post = null) {
 /** Whether `base`'s outpost on `side`, whole (null: none is gone for), breaks in the attack settled by `seed` with nobody to see it out: its key, or null. */
 export const postLost = (base, side, seed) => (side && createRng(seed).fork('outpost').chance(POST_BREAKS[base.posts[side].level - 1]) ? postKey(side) : null);
 
+/** The chance that the top level of your satellite, I to IV, breaks in an attack in space with a cruiser that nobody sees out. */
+export const SAT_BREAKS = Object.freeze([0.3, 0.2, 0.08, 0.04]);
+/** `keys`, what an attack of `kind` and `size` settled by `seed` breaks of `base` with nobody to see it out: with your satellite in the place of the last of them, now and then. It breaks nothing more, and a gun still goes down with its section. */
+export function satBreaks(base, keys, { kind, size, seed }) {
+  const level = levelStands(base.sat);
+  if (kind !== 'space' || SIZES[size].light || level === 0 || !createRng(seed).fork('satellite').chance(SAT_BREAKS[level - 1])) return keys;
+  const last = keys.findLastIndex((at) => !(at[0] === 'w' && keys.includes(`wall${at.slice(1)}`)));
+  return last < 0 ? keys : keys.with(last, 'sat');
+}
+
 /** `fight` skipped: `base` holds it off alone, its tower never falling: `{ by, fell, broken (how many things), base }`, the same every time. */
-export function settleAlone(base, { by, force, seed, posts }) {
-  const keys = drawBroken(base, breaks(force, guardOf(base)), createRng(seed).fork('alone'), undefined, postLost(base, postFor(base, posts), seed));
+export function settleAlone(base, { by, force, seed, posts, kind, size }) {
+  const keys = satBreaks(base, drawBroken(base, breaks(force, guardOf(base)), createRng(seed).fork('alone'), undefined, postLost(base, postFor(base, posts), seed)), { kind, size, seed });
   return { by, fell: false, broken: keys.length, base: keys.reduce(breakAt, base) };
 }

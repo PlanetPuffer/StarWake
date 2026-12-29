@@ -2,7 +2,8 @@
 // fight, all of it drawn, its dish going round. From the ground it is a light with a shape, 34 degrees up to the north: a place of its own in the picture, as the sky's giant has
 // one, so it goes with your eye and you never come nearer to it; two draws, its hull small and pale through the air (farair.js) and the glow of its heart. Broken it is dark.
 import * as THREE from 'three';
-import { HEART, SAT_PAINTS, SAT_UNIT, satState, satelliteShape } from '../../gen/shipkit/satellites.js';
+import { SAT_UNIT } from '../../gen/satplan.js';
+import { HEART, SAT_PAINTS, satState, satelliteShape } from '../../gen/shipkit/satellites.js';
 import { SAT_STANDS } from '../../sim/basespace.js';
 import { assembleKitShip, paintsOf } from '../kitship.js';
 import { throughAir } from './farair.js';
