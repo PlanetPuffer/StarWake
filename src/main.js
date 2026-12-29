@@ -845,7 +845,18 @@ function route(ev, cleared, arrivals) {
     case 'pulledBack': audio.phaseblink(); break; // the jump into the bay (see capitalown.js)
     case 'salvaged': audio.pickup('credits'); break;
     case 'supply': case 'postShield': audio.pickup('consumable'); break;
-    case 'baseRise': case 'postLift': audio.liftOff(heard(ev.pos)); break; // one of an outpost's ships, far off
+    case 'baseRise': case 'postLift': // one of an outpost's ships, far off
+      if (ev.seen) audio.satAlert();
+      if (!ev.there) audio.liftOff(heard(ev.pos));
+      break;
+    case 'yourSat': // your satellite over the fight (sim/satellite.js)
+      if (ev.what === 'struck') audio.section(heard(ev.pos, FULL));
+      else if (ev.what === 'broken') audio.satFalls(heard(ev.pos, FULL));
+      else if (ev.what === 'mends') audio.jawsShut(heard(ev.pos));
+      else if (ev.what === 'docked') audio.pickup('consumable');
+      else if (ev.what === 'ready') audio.tell(1, heard(ev.pos, FULL));
+      else if (ev.what === 'fires') audio.greatGun(heard(ev.from, FULL));
+      break;
     case 'lock': audio.lockTone(); break;
     case 'paint': audio.paint(); break;
     case 'storm': hearStorm.told(ev, sim.boss?.phase ?? 1); break; // a Storm Fort's: audio/stormear.js

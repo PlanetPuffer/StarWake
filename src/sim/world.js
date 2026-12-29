@@ -259,6 +259,7 @@ import {
 } from './landing.js';
 
 export const EVENT_TYPES = [
+  'yourSat', // your satellite over your base (satellite.js), by `what`: it is 'struck' by their cruiser or 'broken', its 'shield' is back, it 'mends' a ship, a berth is 'free' for you, you have 'docked', its great gun is 'ready' or 'fires', it has 'held'
   'satSees', 'satCalls', 'satSilenced', 'satMends', 'satPart', // a navy's satellite over a planet (rivalsat.js): it has seen you, calls, has lost its dish, takes a raider in, has lost a part
   'walker', // a planet's great walker's (walkerfight.js): `what` of it
   'diver', // an ocean's diving warship's (diverfight.js), likewise

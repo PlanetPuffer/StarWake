@@ -102,6 +102,21 @@ function crossedSays({ to, vehicles, drops, design, shots, here }) {
 }
 /** …each in the place of the one before it of its kind, and of no other said in the same step. */
 const ABOVE_KEYS = Object.freeze({ comes: 'cruiser above', leaves: 'cruiser above', disarmed: 'cruiser above', next: 'its mark', marks: 'its mark', lost: 'its shot', lands: 'its shot' });
+function satelliteSays(ev) {
+  const its = { key: 'cairn cruiser' };
+  switch (ev.what) {
+    case 'struck': return { news: news('bad', `THE SATELLITE IS HIT · ${ev.left} MORE AND IT BREAKS`, its) };
+    case 'broken': return { news: news('bad', 'SATELLITE BROKEN · REPAIRS GO HOME AGAIN', its) };
+    case 'shield': return { news: news('good', "THE SATELLITE'S SHIELD IS BACK", { key: 'satellite' }) };
+    case 'mends': return ev.first ? { news: news('good', 'A SHIP OF OURS MENDS AT THE SATELLITE', { key: 'satellite' }) } : null;
+    case 'free': return { news: news('plain', 'BERTH FREE · SLOW DOWN TO DOCK', { key: 'satellite' }) };
+    case 'docked': return { news: news('good', 'SHIELD FULL · HULL MENDED', { key: 'satellite' }) };
+    case 'ready': return { news: news('good', ev.first ? 'GREAT GUN READY · IT FIRES WHERE YOU HIT' : 'GREAT GUN READY', { key: 'great gun' }) };
+    case 'fires': return { news: news('good', `GREAT GUN HIT ${ev.on === 'cruiser' ? `THE ${ev.design.toUpperCase()}` : 'A DROPSHIP'}`, { key: 'great gun' }) };
+    case 'held': return { news: news('good', 'THE SATELLITE HELD', { key: 'satellite' }) };
+    default: return null;
+  }
+}
 function aboveSays(ev) {
   const said = ABOVE_SAYS[ev.what]?.(ev, CRUISER_PLANS[ev.design].name.toUpperCase());
   return said ? { news: news(...said, { key: ABOVE_KEYS[ev.what] }) } : null;
@@ -907,7 +922,7 @@ export function messageFor(ev, sim) {
     case 'cruiserIn': if (ev.again) return null; // (it was there before you came: baseboth.js)
       if (ev.errand) return { news: news('bad', `A ${ev.design.toUpperCase()} IS HERE · IT WILL FIRE ON CAIRN`, { key: 'cairn cruiser' }) };
       return { news: news('bad', ev.design === 'vigil' ? 'A VIGIL LEADS THEM · ITS LAMPS COVER THEIR SHIPS' : 'A BOMBARD LEADS THEM · KEEP OUT OF ITS LANE') };
-    case 'cruiserCharge': if (ev.errand) return { news: news('bad', `THE ${ev.design.toUpperCase()} TAKES AIM AT CAIRN · HIT ITS ${ev.design === 'vigil' ? 'LENS' : 'BREECH'}`, { key: 'cairn cruiser' }) };
+    case 'cruiserCharge': if (ev.errand) return { news: news('bad', `THE ${ev.design.toUpperCase()} TAKES AIM AT ${ev.at === 'sat' ? 'THE SATELLITE' : 'CAIRN'} · HIT ITS ${ev.design === 'vigil' ? 'LENS' : 'BREECH'}`, { key: 'cairn cruiser' }) };
       if (!ev.leads) return null; // a fleet battle's is said by nobody
       return ev.mate !== undefined ? onMate(ev, sim, 'THE BOMBARD') : ev.first ? { news: news('bad', 'THE BOMBARD IS CHARGING · HIT ITS BREECH TO SPOIL THE SHOT') } : null;
     case 'shotSpoiled': return ev.errand ? { news: news('good', 'ITS SHOT IS SPOILED', { key: 'cairn cruiser' }) } : ev.leads && ev.first ? { news: news('good', 'ITS SHOT IS SPOILED') } : null;
@@ -956,7 +971,8 @@ export function messageFor(ev, sim) {
     case 'convoyThrough': return { news: news('good', escortText(ev), { ends: true }) };
     case 'convoyLost': return { news: news('bad', escortText(ev), { ends: true }) };
     case 'baseBroken': return { news: news('bad', brokenAt([ev]), { key: 'base broken', value: ev, join: brokenAt }) };
-    case 'baseRise': return { news: news('good', "CAIRN'S SHIPS ARE COMING UP TO YOU") };
+    case 'baseRise': return { news: news('good', ev.there ? "THE SATELLITE SAW THEM · CAIRN'S SHIPS ARE WITH YOU" : ev.seen ? "THE SATELLITE SAW THEM · CAIRN'S SHIPS ARE COMING" : "CAIRN'S SHIPS ARE COMING UP TO YOU") };
+    case 'yourSat': return satelliteSays(ev);
     case 'baseStruck': return { news: news('bad', `CAIRN IS HIT · ITS TOWER TAKES ${ev.left > 0 ? `${ev.left} MORE` : 'NO MORE'}`, { key: 'cairn cruiser' }) };
     case 'cruiserAbove': return aboveSays(ev);
     case 'bothCrossed': return { news: crossedSays(ev) };

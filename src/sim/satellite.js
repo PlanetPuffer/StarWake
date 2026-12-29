@@ -24,13 +24,13 @@ export const SAT_SHOT = Object.freeze([1, 1, 1, 1]);
 /** s without a shot of the cruiser's on it till its shield is back. */
 export const SHIELD_BACK = 35;
 /** What a raider's shot does to it, of what it does to you, for each time as tough as in sector 1 it is: so that two of them left alone take some 75 a minute. They wear it down to its `last` and no further: the cruiser breaks it. */
-export const SAT_RAIDER = 0.2, LAST = 1;
+export const SAT_RAIDER = 0.32, LAST = 1;
 /** Its guns: `damage` a shot every `every` s at a raider within `reach`, the shot `speed` u/s; `others`: what it does to what is no raider; they turn `turns` rad/s, fire within `aims` of their mark and look for one every `look` s. */
 export const SAT_GUNS = Object.freeze({ damage: 8, every: 0.8, reach: 600, speed: 520, others: 1 / 20, turns: 2.4, aims: 0.08, look: 0.25, low: -0.12, high: 1.35 });
 /** Its missiles, from III: a salvo of `count` every `every` s. */
 export const SAT_MISSILES = Object.freeze({ count: 4, every: 12, damage: 30, reach: 700, speed: 150, turn: 1.9, life: 7 });
-/** Your own dock: so near a free berth, slower than `slow` u/s, for `held` s; `gives` of your hull, and all your shield. Within `near` of one you are told of it, if you need it. */
-export const DOCK = Object.freeze({ near: 170, within: 40, slow: 15, held: 3, gives: 0.5 });
+/** Your own dock: so near a free berth, slower than `slow` u/s, for `held` s; `gives` of your hull, and all your shield. Within `near` of one you are told of it and within `shows` it is marked, if you need it. */
+export const DOCK = Object.freeze({ near: 170, shows: 700, within: 40, slow: 15, held: 3, gives: 0.5 });
 /** The great gun: ready at each of `at` s and no sooner than `gathers` s after its last shot; at what you or your wing hit within `lately` s. `cruiser`, `dropship`: the share of its hull it takes, and none is left under `least`. */
 export const GREAT_SHOT = Object.freeze({ at: Object.freeze([100, 150, 200]), gathers: 10, lately: 10, cruiser: 0.1, dropship: 0.25, least: 0.25, turns: 0.9, aims: 0.04 });
 const OFF = 60;       // units out from a berth that a ship makes for before it goes in
@@ -51,13 +51,16 @@ export function createSatellite({ sim, emit, body: solid, bolt, missile, cripple
   const body = solid(plan, stands.place, turn, graze), clear = body.hull.reach + CLEAR, dmg = { hull: as.hull * scale, hullMax: as.hull * scale, shield: as.shield * scale, shieldMax: as.shield * scale };
   inverse.copy(turn).invert();
   body.dmg = dmg;
+  body.flight.off = stands.faces; // a raider that breaks off goes out the way they come from, for another pass (ai.js breakWaypoint)
   const berths = plan.berths.map(({ pos, out }) => {
     const p = at(pos), way = new Vector3(...out).applyQuaternion(turn);
     return { pos: p, out: way, off: p.clone().addScaledVector(way, OFF), quaternion: new Quaternion().setFromRotationMatrix(_m.lookAt(way, _a.set(0, 0, 0), stands.up)), ship: null, jaw: 0, held: false };
   });
   const guns = plan.guns.map((g, i) => ({ ...g, at: at(g.pos), yaw: 0, pitch: 0, kick: 0, foe: null, cool: (i * SAT_GUNS.every) / Math.max(1, plan.guns.length), look: (i * SAT_GUNS.look) / Math.max(1, plan.guns.length) }));
   const racks = plan.racks.map(at), great = plan.great && { at: at(plan.great.pos), long: plan.great.long, turn: 0.55, aim: 0.75, kick: 0, light: 0, fired: 0, last: -Infinity, ready: false, mark: null, markAt: -Infinity };
-  let clock = 0, since = 0, struck = 0, salvo = SAT_MISSILES.every / 2, near = false, docking = 0, docked = false, told = false;
+  let clock = 0, since = 0, struck = 0, salvo = SAT_MISSILES.every / 2, near = false, docking = 0, docked = false, offered = false, told = false;
+
+  const lit = { id: -2, alive: true, radius: 14, flight: { position: new Vector3(), quaternion: turn, velocity: new Vector3() }, dmg: { hull: 1, hullMax: 1, shield: 0, shieldMax: 0 } }; // the berth you may dock at, as the HUD marks it
 
   /** An enemy's shot has stopped on it. */
   function graze(shot) {
@@ -78,12 +81,12 @@ export function createSatellite({ sim, emit, body: solid, bolt, missile, cripple
     struck++;
     const shield = dmg.shield > 0;
     take(STRIKE * scale);
-    if (dmg.hull > LAST * 1.5) return void emit({ type: 'satStruck', design, left: stood(), shield, pos: stands.place.clone() });
+    if (dmg.hull > LAST * 1.5) return void emit({ type: 'yourSat', what: 'struck', design, left: stood(), shield, pos: stands.place.clone() });
     dmg.hull = 0;
     body.alive = false;
     for (const b of berths) b.ship = null;
     for (const g of guns) g.foe = null;
-    emit({ type: 'satBroken', design, level, pos: stands.place.clone() });
+    emit({ type: 'yourSat', what: 'broken', design, level, pos: stands.place.clone() });
   }
 
   // ---------- its guns ----------
@@ -140,15 +143,18 @@ export function createSatellite({ sim, emit, body: solid, bolt, missile, cripple
   const nearest = (p) => berths.reduce((n, b) => (!b.ship && (!n || b.pos.distanceToSquared(p) < n.pos.distanceToSquared(p)) ? b : n), null);
   function stepDock(dt) {
     const { player } = sim, { dmg: d, flight: f } = player, needs = player.alive && (d.shield < d.shieldMax || d.hull < d.hullMax), b = needs ? nearest(f.position) : null, off = b ? b.pos.distanceTo(f.position) : Infinity;
-    if (off < DOCK.near && !near) emit({ type: 'satDock', what: 'free', pos: b.pos.clone() });
+    offered = off < DOCK.shows;
+    if (offered) lit.flight.position.copy(b.pos);
+    if (off < DOCK.near && !near) emit({ type: 'yourSat', what: 'free', pos: b.pos.clone() });
     near = off < DOCK.near * (near ? 1.5 : 1);
     docking = off < DOCK.within && f.velocity.length() < DOCK.slow ? docking + dt : 0;
     if (docking < DOCK.held) return;
     d.shield = d.shieldMax;
     d.hull = Math.min(d.hullMax, d.hull + DOCK.gives * d.hullMax);
     docked = true;
+    offered = false;
     docking = 0;
-    emit({ type: 'satDock', what: 'done', pos: b.pos.clone() });
+    emit({ type: 'yourSat', what: 'docked', pos: b.pos.clone() });
   }
 
   // ---------- the great gun ----------
@@ -162,7 +168,7 @@ export function createSatellite({ sim, emit, body: solid, bolt, missile, cripple
     g.light = Math.min(1, Math.max(0, 1 - (from - clock) / gathers));
     if (!g.ready && g.light >= 1) {
       g.ready = true;
-      emit({ type: 'satGun', what: 'ready', first: g.fired === 0, left: times.length - g.fired, pos: g.at.clone() });
+      emit({ type: 'yourSat', what: 'ready', first: g.fired === 0, left: times.length - g.fired, pos: g.at.clone() });
     }
     const foe = marked();
     if (!foe || g.light <= 0) return;
@@ -176,7 +182,7 @@ export function createSatellite({ sim, emit, body: solid, bolt, missile, cripple
     if (on === 'cruiser') spoilt = cripple(GREAT_SHOT.cruiser, GREAT_SHOT.least);
     else foe.dmg.hull = Math.max(Math.min(foe.dmg.hull, foe.dmg.hullMax * GREAT_SHOT.least), foe.dmg.hull - foe.dmg.hullMax * GREAT_SHOT.dropship);
     Object.assign(g, { fired: g.fired + 1, last: clock, ready: false, light: 0, kick: 1, mark: null });
-    emit({ type: 'satGun', what: 'fires', on, spoilt, design: foe.design ?? null, left: times.length - g.fired, from: mouth, pos: foe.flight.position.clone() });
+    emit({ type: 'yourSat', what: 'fires', on, spoilt, design: foe.design ?? null, left: times.length - g.fired, from: mouth, pos: foe.flight.position.clone() });
   }
 
   return {
@@ -187,6 +193,8 @@ export function createSatellite({ sim, emit, body: solid, bolt, missile, cripple
     get left() { return body.alive ? stood() : 0; },
     /** You may dock here now. */
     get open() { return as.dock && body.alive && !docked; },
+    /** The berth you may dock at and would gain by, near you, as the HUD marks it; or null. */
+    get offers() { return offered && body.alive ? lit : null; },
     strike,
     /** You or your wing hit `ship`: the great gun fires at that, but at no raider. */
     hit(ship) {
@@ -218,13 +226,13 @@ export function createSatellite({ sim, emit, body: solid, bolt, missile, cripple
       for (const b of berths) b.jaw = toward(b.jaw, b.held ? 1 : 0, dt * 1.6);
       if (!body.alive) return;
       if (over) {
-        if (won && struck > 0 && !told) emit({ type: 'satHeld', pos: stands.place.clone() });
+        if (won && struck > 0 && !told) emit({ type: 'yourSat', what: 'held', pos: stands.place.clone() });
         told = true;
         return;
       }
       if (as.mends && dmg.shield < dmg.shieldMax && (since += dt) >= SHIELD_BACK) {
         dmg.shield = dmg.shieldMax;
-        emit({ type: 'satShield', pos: stands.place.clone() });
+        emit({ type: 'yourSat', what: 'shield', pos: stands.place.clone() });
       }
       for (const g of guns) stepGun(g, dt);
       if (racks.length) stepRacks(dt);

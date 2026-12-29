@@ -47,7 +47,7 @@ export function createRaiders({ sim, rng, mix, size, way, across, out, fly, drop
     near.push(...fliers);
     near.sort((a, b) => far(a) - far(b));
     near.forEach((e, i) => { e.raider.leavesYou = i >= you; });
-    const body = sat(), may = (e) => body && e.raider.leavesYou && !e.raider.beside && QUARRY_ROLES.includes(e.role);
+    const body = sat(), may = (e) => body && e.raider.leavesYou && !e.raider.beside && QUARRY_ROLES.includes(e.role) && e.role !== 'rammer'; // (a rammer would only break itself on it)
     let on = 0;
     for (const e of near) if (e.raids && !(may(e) && on++ < ON_SAT)) e.raids = null; // (who is at it stays at it)
     for (const e of near) if (on < ON_SAT && !e.raids && may(e)) {

@@ -40,6 +40,7 @@ export function createShipsUp({ sim, emit, ship }, { rng, base, broken, out, hom
   const free = [], shareDuties = createDuties(two);
   const soon = sat?.as.alert ?? { sets: FIRST, takes: RISE.takes };
   let wait = soon.sets, first = from === null, shares = 0, back = from !== null;
+  let lain = false; // whether one has lain in a berth of the satellite's yet
   const bay = () => levelLeft(base, 'medical', broken);
   /** With nobody to fight: the next place on ship `w`'s round, its `n`th, `some(k)` a draw of its own. */
   const beat = { there: BEAT.there, next(w, n, some, to) {
@@ -195,8 +196,10 @@ export function createShipsUp({ sim, emit, ship }, { rng, base, broken, out, hom
       if (s < 1) return;
       if (o.at === 'docks') {
         o.berth.held = true;
+        const mended = lain;
+        lain = true;
         Object.assign(o, { at: 'lies', left: sat.as.repair });
-        return void emit({ type: 'satMend', id: w.id, takes: o.left, pos: o.berth.pos.clone() });
+        return void emit({ type: 'yourSat', what: 'mends', first: !mended, id: w.id, takes: o.left, pos: o.berth.pos.clone() });
       }
       w.taxi = null;
       if (o.at === 'leaves') return void Object.assign(o, { at: 'up', berth: null });
