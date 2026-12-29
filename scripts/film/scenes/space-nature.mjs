@@ -45,7 +45,7 @@ const shoot = () => { clear(); f.throttle = 0; f.velocity.set(0, 0, 0); if (rock
 const by = (r, h, s) => hub.clone().addScaledVector(out, r).addScaledVector(up, h).addScaledVector(side, s);
 
 export const SCENES = {
-  rock: { words: 'Asteroids split open to what is inside, each in its own rubble', seconds: 6, set: () => { field('belt', 'rock', 3, 5); through(); fly(6)(0); }, fly: fly(6), eye: () => tail(17, 5), at: () => f.position.clone().addScaledVector(nose(), 40), fov: 68 },
+  rock: { words: 'Asteroids split open to what is inside, a little rubble by each', seconds: 6, set: () => { field('belt', 'rock', 3, 5); through(); fly(6)(0); }, fly: fly(6), eye: () => tail(17, 5), at: () => f.position.clone().addScaledVector(nose(), 40), fov: 68 },
   break: {
     words: 'Shoot one: its crust comes off, it cracks, and it breaks into its own stone', seconds: 8,
     set: () => { field('belt', 'rock', 26, 5); before(75); rock.hp = rock.hpMax = 900; run(0.3); }, fly: shoot,

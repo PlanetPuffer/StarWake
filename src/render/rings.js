@@ -7,7 +7,7 @@ import { NOISE_GLSL } from './glsl.js';
 import { createPieces } from './pieces.js';
 
 const PIECES = 900, WIDE = 420, THICK = 7; // so many pieces, in a slab this wide round the camera, this far to each side of the rings
-const CLUMPS = 90, CLUMP = 45;             // in so many clumps, this wide, with clear gaps between
+const CLUMPS = 40, CLUMP = 30;             // in so many clumps, this wide, with clear gaps between
 
 const VERTEX = 'varying vec3 vAt, vEye; void main() { vAt = position; vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 const FRAGMENT = /* glsl */ `
