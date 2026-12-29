@@ -128,6 +128,16 @@ test('it throws a few one after another after its whole sign, each bursts by one
   assert.ok(goes < 0.3 * stays, `going lost ${goes} of ${stays}`);
 });
 
+test('a boost aside as one quickens gets you clear of most of them: a shot is not timed to go off as it passes the one it is for', () => {
+  const late = ({ s, events }) => (said(events, 'quickens').length ? { aimDir: s.up.clone(), throttle: 1, boost: true } : { throttle: 0 });
+  let stays = 0, goes = 0;
+  for (const seed of [3, 4, 5, 6]) {
+    stays += cannon(null, { seed, at: (t) => t.beside(320) }).lost;
+    goes += cannon(late, { seed, at: (t) => t.beside(320) }).lost;
+  }
+  assert.ok(goes < 0.5 * stays, `${goes.toFixed(0)} of ${stays.toFixed(0)}`);
+});
+
 test('one shot on its way is gone for good, and does not burst', () => {
   const a = cannon(null, { each: ({ s }) => { for (const { i, t: aged } of s.shells) if (aged > 0.3) s.beam(new Vector3(s.px[i], s.py[i], s.pz[i]), new Vector3(s.px[i], s.py[i], s.pz[i] + 0.1), 1e3, 0); } });
   assert.equal(said(a.events, 'shock').length, 0);

@@ -1508,14 +1508,16 @@ export function createDroneSwarm(sim, boss, { sector, rng, io, way = 'surprise' 
       if (state[i] === 7) {
         one.t += dt;
         droneAt(i, _p);
-        let near = Infinity, meets = false; // the nearest of yours, and whether one of them, whoever it is for, is ahead of it and near enough its line to be hurt: it bursts as it goes by
+        let near = Infinity, meets = false, by = false; // the nearest of yours; whether another than its mark is ahead of it and near enough its line to be hurt; whether it is just past one: it bursts as it goes by
         const speed = Math.hypot(vx[i], vy[i], vz[i]) || 1;
         for (let m = -1; m < sim.wing.length; m++) {
           const e = m < 0 ? player : sim.wing[m];
           if (!e.alive) continue;
           const d2 = e.flight.position.distanceToSquared(_p), on = ((e.flight.position.x - _p.x) * vx[i] + (e.flight.position.y - _p.y) * vy[i] + (e.flight.position.z - _p.z) * vz[i]) / speed;
           near = Math.min(near, Math.sqrt(d2) - e.radius);
-          if (on > 0 && on < C.arms && d2 - on * on < C.radius * C.radius) meets = true;
+          if (e === who || d2 - on * on > C.radius * C.radius) continue;
+          if (on > 0 && on < C.arms) meets = true;
+          else if (on <= 0 && d2 < C.radius * C.radius) by = true;
         }
         const comes = who.alive && !who.unseen;
         if (one.quickens >= 0) one.quickens += dt;
@@ -1534,7 +1536,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io, way = 'surprise' 
         }
         const q = one.quickens / C.quick;
         tell[i] = q < 0 ? 0.6 : Math.sin(16 * q + 22 * q * q) > -0.2 ? 1 : 0.1;
-        const bursts = q >= 1 || near < C.touch || (q >= 0 && !meets && near < C.radius) || stopped(i, io.rocks) || stopped(i, sim.bodies) || stopped(i, io.hulks) || stopped(i, io.wrecks);
+        const bursts = q >= 1 || near < C.touch || (q >= 0 && by) || stopped(i, io.rocks) || stopped(i, sim.bodies) || stopped(i, io.hulks) || stopped(i, io.wrecks);
         if (bursts && !(thrown[i] > 0)) shock(_p);
         else if (!(thrown[i] > 0) && one.t < C.life) continue;
         state[i] = 1; // home, to its own place
@@ -2415,6 +2417,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io, way = 'surprise' 
   function shut(c, seconds) {
     const { staying } = c.ship.dmg, was = staying.seal;
     if (was <= 0) io.seal(c.ship);
+    c.lit = Math.max(c.lit, S.lit);
     staying.seal = Math.max(was, seconds);
   }
 
