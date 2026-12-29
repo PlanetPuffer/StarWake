@@ -6,8 +6,10 @@ import { DT, arena, controls } from './simkit.js';
 export const V = (...p) => new Vector3(...p);
 const FAR = 1e9;
 /** She at rest in the middle, you at `at`, which stays by her, in `stage`; `wants` (keys of her `ai`) are the attacks that may begin; `wing` squadmates with you. */
-export function meet(at, { stage = 2, wants = [], sector = 4, seed = 3, loadout = {}, wing = 0 } = {}) {
-  const sim = wing ? winged(wing, seed) : arena(loadout, {}, seed), boss = sim.spawnBoss(V(), 'barge'), { ai } = boss;
+export function meet(at, { stage = 2, wants = [], sector = 4, seed = 3, loadout = {}, wing = 0, before = () => {} } = {}) {
+  const sim = wing ? winged(wing, seed) : arena(loadout, {}, seed);
+  before(sim); // she is not in it yet
+  const boss = sim.spawnBoss(V(), 'barge'), { ai } = boss;
   sim.sector = sim.curve = sector;
   for (const s of [boss, ...boss.parts]) s.arrival = 0;
   boss.flight.quaternion.identity();

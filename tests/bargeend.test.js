@@ -170,3 +170,46 @@ test('left behind while she holds you, everything she had drawn goes with the se
   scene.traverse((o) => { if (/barge|lines/.test(o.name)) left.push(o.name); });
   assert.deepEqual(left, []);
 });
+
+test('killed in her storm: she breaks up in turn, bow to stern, in the two pieces she has left; the storm lets go, hurts nobody and is out', () => {
+  let actors = null;
+  const scene = new THREE.Group(), m = meet(V(0, 900, 0), { stage: 4, before: (its) => { actors = createActors(its, scene); } }), { sim, boss } = m, f = sim.player.flight, quiet = controls(sim), booms = [];
+  const drawn = (seconds, done) => {
+    for (let t = 0; t < seconds; t += DT) {
+      actors.beforeStep();
+      if (m.at) f.position.copy(boss.flight.position).add(m.at);
+      f.velocity.set(0, 0, 0);
+      const was = sim.player.dmg.hull;
+      sim.step(DT, quiet);
+      m.hurt += was - sim.player.dmg.hull;
+      booms.push(...actors.sync(DT, 1, sim.time).filter((e) => e.type === 'explode'));
+      actors.draw(DT, camera, 800);
+      if (done?.()) return true;
+    }
+    return false;
+  };
+  const seen = (name) => { let n = 0; scene.traverse((o) => { if (o.name === name && o.visible) n++; }); return n; };
+  assert.ok(drawn(5, () => boss.ai.block.mode === 'loose'));
+  drawn(1);
+  assert.equal(seen('barge piece'), 1, 'the block on its way');
+  assert.ok(drawn(8, () => boss.ai.storm.mode === 'turns'));
+  assert.equal(seen('barge piece'), 0);
+  assert.equal(seen('barge storm 0') + seen('barge storm 1') + seen('barge storm 2'), 3);
+  const { side } = boss.ai.block, inHer = (x, y, z) => V(x, y, z).applyQuaternion(boss.flight.quaternion);
+  boss.dmg.hull = 1;
+  if (boss.dmg.staying) Object.assign(boss.dmg.staying, { marks: [], seal: 0 });
+  sim.projectiles.spawn({ pos: inHer(-side * 180, 250, 100).add(boss.flight.position), vel: inHer(0, -700, 0), damage: 1e5, owner: 'player', life: 1, radius: 2 });
+  assert.ok(drawn(0.6, () => !boss.alive));
+  const turn = boss.flight.quaternion.clone().invert(), at = boss.flight.position.clone(), z = (e) => e.pos.clone().sub(at).applyQuaternion(turn).z;
+  booms.length = 0;
+  m.at = null;
+  sim.player.flight.position.copy(inHer(0, 440, 0).add(boss.flight.position)); // where it swirled
+  m.hurt = 0;
+  drawn(FALLS + 0.2);
+  assert.equal(seen('barge piece'), 2);
+  const along = booms.filter((e) => e.id === boss.id || e.id === -1).map(z), third = Math.floor(along.length / 3), mean = (list) => list.reduce((a, b) => a + b, 0) / list.length;
+  assert.ok(along.length >= 6 && mean(along.slice(0, third)) < mean(along.slice(-third)) - 250, `${along.map(Math.round)}`);
+  drawn(3.5);
+  assert.equal(seen('barge storm 0') + seen('barge storm 1') + seen('barge storm 2'), 0);
+  assert.equal(m.hurt, 0);
+});

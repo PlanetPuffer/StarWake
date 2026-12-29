@@ -13,7 +13,7 @@ import { Vector3 } from 'three';
  * a breath after no more than `left` of hers fly: `rests` of the time that one took to beat, `most` at the most, so that a slow ship gets a longer one. Those left
  * over count among the next. A wave comes smaller where the field has little room, but no fewer than its `least`; at one within `sees`.
  */
-export const WAVES = Object.freeze({ from: 2, first: Object.freeze([0.5, 2]), every: 11, left: 1, rests: 0.5, most: 20, least: Object.freeze({ line: 4, elites: 2 }), sees: 1500 });
+export const WAVES = Object.freeze({ from: 2, first: Object.freeze([0.5, 2]), every: 10, left: 1, rests: 0.5, most: 20, least: Object.freeze({ line: 4, elites: 2 }), sees: 1500 });
 
 /** `kind` is the next to come, `line` or `elites`, drawn as the first is due; `wait` seconds till it may; `fought`, how long the last has flown, all of it out, till it is beaten; `beaten`, whether it is. */
 export const createWaves = () => ({ kind: null, wait: null, fought: 0, beaten: true });
