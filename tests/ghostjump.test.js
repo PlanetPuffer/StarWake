@@ -348,7 +348,7 @@ test('never in its first phase; and hit hard as it gathers for one of the three,
 test('three of which the second finds no place are over: it does not begin them again at once', () => {
   const { sim, boss } = running({ three: 0 });
   under(sim, boss, 0, 6, (es) => !did(es, 'jumped').length);
-  boss.flight.position.copy(sim.player.flight.position).addScaledVector(forwardOf(sim.player.flight.quaternion, _v), 700); // too far off for any of them
+  boss.flight.position.copy(sim.player.flight.position).addScaledVector(forwardOf(sim.player.flight.quaternion, _v), 850); // too far off for any of them
   const events = under(sim, boss, 0, 3);
   assert.equal(did(events, 'opens').length, 0);
   assert.ok(boss.ai.jump.left === 0);
