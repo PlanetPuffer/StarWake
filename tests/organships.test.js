@@ -1,7 +1,7 @@
 // Every ship you can fly, stock, with its own hull and no repair, beats the Organ (docs/superpowers/specs/2026-12-25-organ-design.md §5) in the
 // hands of one who gets out of the way of every sound they hear coming, at sectors 6 and 8. With some of them missed:
 // node tests/tools/organfight.mjs ships --misses 0.25 --seeds 1-60
-import { test } from 'node:test';
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SHIPS } from '../src/sim/progress.js';
 import { loadFights } from './bosstimekit.js';
