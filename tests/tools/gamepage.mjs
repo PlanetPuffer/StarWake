@@ -1072,6 +1072,9 @@ const BARED = "{ const s = warships.put('dreadnought'); for (const f of [...s.de
 /** Page code: the Storm Fort on the stage, filling much of the view, `then` done to it (`s`). */
 const FORT = (then) => `${STAGE(SKIES.blue, 1.0)} { const s = warships.put('stormfort'); ${then} } warships.hold([330, 150, -430], [0, 0, 0], 20); warships.view({ eye: [280, 120, -370], look: [0, 0, 0], fov: 50 });`;
 /** Page code: the Storm Fort as a run would meet it, its round begun at the `what` of phase `phase` with you flying at it, `n` frames ago; seen from `eye`. */
+/** The Storm Fort's Thunderhead `seconds` in, you in its cloud. */
+const CLOUDED = (seconds) => `${STAGE(SKIES.blue, 1.0)} { warships.boss('stormfort'); const { sim } = starwake, b = sim.boss, f = sim.player.flight, look = [0, 0, 0]; sim.invincible = true; b.ai.wait = Infinity; warships.hold([200, 60, -480], look, 20);
+    const at = f.position.clone(); b.dmg.hull = 0.33 * b.dmg.hullMax; for (let i = 0; i < ${seconds} * 60; i++) { f.position.copy(at); f.velocity.set(0, 0, 0); starwake.advance(1 / 60); } warships.view({ eye: [214, 70, -512], look, fov: 62 }); }`;
 const STORMED = (what, phase, n, eye) => `${STAGE(SKIES.blue, 1.0)} { warships.boss('stormfort'); const { sim } = starwake, b = sim.boss, f = sim.player.flight, look = [0, 0, 0]; sim.invincible = true; b.ai.wait = Infinity; warships.hold([150, 40, -420], look, 20);
     const at = f.position.clone(), way = b.flight.position.clone().sub(at).setLength(20), fly = (k) => { for (let i = 0; i < k; i++) { f.position.copy(at); f.velocity.copy(way); starwake.advance(1 / 60); } };
     b.phase = ${phase}; Object.assign(b.ai, { phase: ${phase}, next: ${what}, wait: 0 }); fly(1); b.ai.wait = Infinity; fly(${n}); warships.view({ eye: ${eye}, look, fov: 62 }); }`;
@@ -1109,6 +1112,8 @@ export const STAGED = {
     warships.hold(me, look, 5); warships.view({ eye: [161, 48, -446], look, fov: 62 }); }`,
   stormfortwall: STORMED(2, 2, 330, '[161, 48, -446]'), // …a wall of its live across your way…
   stormfortsurge: STORMED(9, 3, 280, '[161, 48, -446]'), // …its surge on its way to you…
+  stormfortcloud: CLOUDED(11), // …in its Thunderhead, its strikes at their quickest…
+  stormfortgreat: CLOUDED(16.2), // …and its great strike just before it comes…
   stormfortin: `${STAGE(SKIES.blue, 1.0)} { // …you in the lane inside it, under its bubble, an arc on its way and its pulse just gone…
     warships.boss('stormfort'); const { sim } = starwake, b = sim.boss, f = sim.player.flight, at = b.flight.position.clone(); sim.invincible = true; b.ai.wait = Infinity; at.x -= 60; at.y += 30; at.z += 97; b.ai.brews = 8.2;
     for (let i = 0; i < 146; i++) { f.position.copy(at); f.velocity.set(0, 0, 0); if (i === 90) b.ai.arcT = 0; starwake.advance(1 / 60); }

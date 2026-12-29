@@ -54,6 +54,30 @@ test('all it can have in the air at once is one draw, inside buffers made once',
   assert.ok(array.slice(0, quads() * 12).every(Number.isFinite));
 });
 
+test('its Thunderhead: a cloud while there is one, every strike and the great one inside the buffers, and no flash at a blow for one who asked for less motion', () => {
+  const lights = [false, true].map((soft) => {
+    const { boss, root, step, mesh, quads } = scene({ off: 450, calm: soft }), cloud = () => root.children.find((c) => c.name === 'stormcloud');
+    step();
+    assert.equal(cloud(), undefined, 'none is made before the first');
+    boss.dmg.hull = 0.33 * boss.dmg.hullMax;
+    const { array } = mesh().geometry.attributes.position;
+    let top = 0, least = Infinity, was = 0, jump = 0, most = 0;
+    for (let i = 0; i < 17.5 / DT; i++) {
+      step();
+      top = Math.max(top, quads());
+      const now = cloud().material.uniforms.uGlow.value;
+      jump = Math.max(jump, now - was); most = Math.max(most, now); was = now;
+      if (boss.ai.spent === 0 && i > 5 / DT) least = Math.min(least, cloud().material.uniforms.uThick.value);
+    }
+    assert.ok(top > 1500 && top < 0.95 * array.length / 12, `${top} of ${array.length / 12}`);
+    assert.ok(least === 1 && array.slice(0, quads() * 12).every(Number.isFinite));
+    step(Math.ceil(6 / DT));
+    assert.equal(cloud().visible, false, 'gone');
+    return { jump, most };
+  });
+  assert.ok(lights[1].most < 0.5 * lights[0].most && lights[1].jump < 0.35 * lights[0].jump, JSON.stringify(lights));
+});
+
 test('it leaves nothing on the graphics card', () => {
   const { sim, boss, root, view, step } = scene({ off: 300 }), gone = new Set(), all = new Set();
   boss.ai.spears.push({ part: boss.parts.find((p) => p.role === 'speargun'), who: sim.player, mode: 'in', t: 0, on: 1, beat: SPEAR.beat, pos: sim.player.flight.position.clone(), vel: new Vector3() });

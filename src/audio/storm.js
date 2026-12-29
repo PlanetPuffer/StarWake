@@ -88,6 +88,37 @@ export const STORM_SOUNDS = Object.freeze({
   pulseGoes: { bus: 'blasts', takes: 0, dur: 1, play(k, t, out) {
     k.tone('thump', 110, 30, t, 0.7, 0.42, out, { slide: 0.25 });
     k.burst(t, 1, 0.3, 'lowpass', 1500, 110, out); } },
+  /** All its gas let go: the ring's note running down, and a long roar of gas opening out into a rumble. */
+  gasVents: { bus: 'warn', takes: 0, dur: 4.6, duck: 'warn', hold: 1, play(k, t, out) {
+    k.buzz('sawtooth', 210, 34, 2, 0.8, t, 1.8, 0.08, out, { a: 0.05 });
+    k.burst(t + 0.2, 3.2, 0.34, 'bandpass', 700, 2600, out, { q: 0.6, a: 0.7 });
+    k.burst(t + 0.6, 4, 0.34, 'lowpass', 240, 70, out, { deep: true, a: 1.2 });
+    k.tone('thump', 60, 26, t, 1.4, 0.3, out, { slide: 0.6 }); } },
+  /** A strike in the cloud: the crack of it, and thunder rolling off after. */
+  thunderClaps: { bus: 'blasts', takes: 0, dur: 2.2, play(k, t, out) {
+    k.burst(t, 0.07, 0.5, 'bandpass', 3400, 800, out, { q: 0.6 });
+    crackle(k, t + 0.02, 0.35, 11, 0.16, out, 3200);
+    k.tone('thump', 80, 28, t + 0.02, 0.7, 0.34, out, { slide: 0.25 });
+    k.burst(t + 0.08, 2.1, 0.26, 'lowpass', 520, 60, out, { deep: true });
+    k.burst(t + 0.5, 1.2, 0.14, 'lowpass', 260, 70, out, { deep: true, a: 0.3 }); } },
+  /** The great strike coming, `seconds` of it: every coil and the keep climbing together out of the rumble. */
+  stormGathers: { bus: 'warn', takes: 1, dur: (seconds) => seconds, duck: 'warn', hold: 1, play(k, t, out, seconds) {
+    k.buzz('sawtooth', 48, 192, 2, 1.4, t, seconds, 0.1, out, { a: seconds * 0.85 });
+    k.tone('sine', 96, 1150, t, seconds, 0.06, out, { a: seconds * 0.9 });
+    k.burst(t, seconds, 0.32, 'bandpass', 500, 4600, out, { q: 1, a: seconds * 0.9 });
+    crackle(k, t + seconds * 0.45, seconds * 0.5, 14, 0.09, out, 3600); } },
+  /** The great strike: the whole cloud at once, then thunder for seconds. */
+  greatStrike: { bus: 'blasts', takes: 0, dur: 4.8, duck: 'big', hold: 1.5, play(k, t, out) {
+    k.burst(t, 0.1, 0.6, 'bandpass', 4200, 700, out, { q: 0.5 });
+    crackle(k, t + 0.02, 0.9, 26, 0.18, out, 3000);
+    k.tone('thump', 96, 22, t, 1.3, 0.5, out, { slide: 0.4 });
+    k.burst(t + 0.04, 4.6, 0.42, 'lowpass', 900, 45, out, { deep: true });
+    k.burst(t + 0.9, 2.4, 0.22, 'lowpass', 300, 60, out, { deep: true, a: 0.5 }); } },
+  /** It is spent: everything on it running down together, and a last few ticks of hot iron. */
+  fortSpent: { bus: 'ships', takes: 0, dur: 2.8, play(k, t, out) {
+    k.buzz('sawtooth', 260, 24, 2, 1.1, t, 2.6, 0.1, out, { a: 0.03, slide: 2.2 });
+    k.tone('sine', 520, 60, t, 2.2, 0.06, out, { slide: 2 });
+    for (let i = 0; i < 6; i++) k.clang(720 - 60 * i, t + 1.1 + i * 0.26, 0.12, 0.03, out); } },
   /** A great coil gone: its hum running down to nothing under its own blast. */
   coilFalls: { bus: 'ships', takes: 0, dur: 1.5, play(k, t, out) {
     k.buzz('sawtooth', 220, 38, 2, 1.2, t + 0.1, 1.4, 0.09, out, { a: 0.03 });

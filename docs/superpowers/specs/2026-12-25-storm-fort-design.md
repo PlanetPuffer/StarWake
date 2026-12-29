@@ -119,6 +119,23 @@ Each is green alone, and **no run meets it until the last**; the Ringfort stays 
 5. The switch: how often it comes and what it pays, the guide, comms and sounds, the difficulty model; the Ringfort's plan, fight, sounds and
    words deleted.
 
+# 8. More ways it attacks (29 December 2026)
+
+*(Owner)* "Storm fort: yes to chain lightning. Bring the wall and surge ring earlier. No to closing triangle. Add another ultimate move that
+it has, be creative whilst being realistic."
+
+| Attack | At | What you see, then what lands | How to beat it |
+|---|---|---|---|
+| **Chain lightning** (to build) | the same as a bolt | Gas follows you ≈1.2 s and holds still ≈1 s, and from its end glowing threads feel their way on to whoever is near: a ship, the next, a rock. Then lightning runs all of it: ≈14, and 4 more to each ship after | Off its end as it holds still; spread out; a rock in its way, or a big one nearer than the next ship, takes it |
+| **Thunderhead** (its ultimate) | everyone | Its ring stops and it lets go all its gas: in 3 s a cloud is out to 840 all round. Eleven strikes run through the cloud, from 1.15 s apart to 0.6, each laid 1.35 to 1 s before in glowing gas, with forks and a second beside it: 15. Then the great one, out of the fort in every direction, a sheaf of its ways round you: follows you 1.1 s, holds still 1.6 s: 32 | Fly between the paths; the calm eye, within 285 of its middle, under its spear guns and its pulse; out past the edge; or break coils: each one gone takes its turns with it, and with none the great one does 0.4 of its harm |
+
+- **Spent**: after the great strike its bubble is down and it throws nothing for 6 s: fire from anywhere lands whole.
+- While the cloud hangs, fire from outside the bubble does half of what it would; from the eye, under the bubble, all of it. It is never shut to you.
+- It comes as the hull falls to 1/3, and once more at 1/8. Nothing else of its round comes while it lasts; walls let go.
+- One in four of its strikes is meant for a wingman; any of them hits whoever is in its way.
+- *(Ruling)* The cloud hides the stars, and never a ship, a path or the fort: going dark is the Ghost's.
+- *(Ruling)* Its strikes flash the cloud less than twice a second, and with Reduce flashing on they come up softly at less than half the light.
+
 # Pictures
 
 - `docs/mockups/storm-fort/walls-and-how-often.jpg`: where a wall comes from, and a round's beat.

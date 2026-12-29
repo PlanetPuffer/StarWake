@@ -9,6 +9,7 @@ import { phaseOf, stageOf } from './boss.js';
 import { beatAfter, fairGame, markFor, mateOf, pointsAt, spend } from './bossquarry.js';
 import { segmentSphereHit } from './collision.js';
 import { barrel, gunPoint, reaches, turnPivot } from './pivots.js';
+import { THUNDER, beginThunder, inCloud, keepThunder, stepThunder, storming } from './stormcloud.js';
 import { LIVE, WALL, layWall, letGo, stepWall, wallOver } from './stormwall.js';
 
 export const TURN = 0.05;  // it turns this fast about its upright axis (radians a second): a whole turn in two minutes
@@ -72,6 +73,9 @@ export const createStormfort = () => ({
   pulse: null,     // { t: 0 as it goes, met: the ships it has hit, by id, serial }
   burst: null,     // when its bubble burst
   surge: null,     // { t: 0 as it is let go, met: the ships it has hit, by id, serial }
+  thunder: null,   // its cloud and the lightning in it (stormcloud.js), while there is any
+  thunders: 0,     // how many of them it has had
+  spent: 0,        // seconds more that its bubble is down and its coils cold, after one
   told: new Set(), // what it has done to you once already (the comms say what each is for, once)
   did: [],         // what it did since the world last asked: { what, pos, who: whom it is for }
 });
@@ -93,14 +97,14 @@ export const inBubble = (ship, p) => p.distanceTo(ship.flight.position) < BUBBLE
 export const inLane = (ship, p) => Math.abs(p.y - ship.flight.position.y) < LANE.up && Math.hypot(p.x - ship.flight.position.x, p.z - ship.flight.position.z) < LANE.out;
 /** The share of a hit on its hull that lands, fired from `from` (none: nobody knows where). */
 export function bubbleTakes(ship, from) {
-  if (from && inBubble(ship, from)) return 1;
+  if (ship.ai.spent > 0 || (from && inBubble(ship, from))) return 1;
   let coils = 0, lost = 0;
   for (const p of ship.parts) if (p.role === 'stormcoil') {
     coils++;
     if (!p.alive) lost++;
   }
   const off = from ? Math.min(1, Math.max(0, (from.distanceTo(ship.flight.position) - BUBBLE.near) / (BUBBLE.most - BUBBLE.near))) : 0, takes = BUBBLE.takes * (1 + (BUBBLE.far - 1) * off);
-  return takes + ((1 - takes) * lost) / coils;
+  return (takes + ((1 - takes) * lost) / coils) * (storming(ship.ai.thunder) ? THUNDER.shade : 1); // its cloud is in the way
 }
 /** Whether `at` (from its middle) is in one of its gates, with a roof over it and a wall on each side. */
 function inGate(ship, at) {
@@ -239,6 +243,54 @@ function keepInside(ship, sim, dt, seen) {
   spend(ship, 'arc');
 }
 
+/** Begins its Thunderhead: all it has laid goes up into the cloud. */
+function vent(ship) {
+  const { ai } = ship;
+  ai.walls.forEach(letGo);
+  if (ai.surge?.t < 0) ai.surge = null;
+  ai.bolts = ai.bolts.filter((b) => b.to || b.of === ARC);
+  ai.spears = ai.spears.filter((s) => s.mode !== 'aim');
+  ai.thunder = beginThunder(++ai.serial);
+  ai.thunders++;
+  ai.did.push({ what: 'vent', who: null, pos: ship.flight.position.clone() });
+}
+
+/** Its Thunderhead a step on, and the rest it needs after; whether its round is to wait. Its spear guns go on at whoever comes in close under them. */
+function keepStorm(ship, sim, dt, seen, wayOf) {
+  const { ai } = ship, hull = ship.dmg.hull / ship.dmg.hullMax;
+  if (ai.spent > 0) {
+    ai.spent = Math.max(0, ai.spent - dt);
+    ai.thunder.t += dt;
+    if (ai.spent === 0) Object.assign(ai, { thunder: null, next: 0, wait: CHANGES });
+    return true;
+  }
+  if (!ai.thunder && hull <= THUNDER.at[ai.thunders] + 1e-6) vent(ship);
+  if (!ai.thunder) return false;
+  const near = (f) => f.position.distanceTo(ship.flight.position) < THUNDER.eye && !speared(ship, f) && gunFor(ship, f) !== null;
+  if (ai.thunder.t > THUNDER.vent && ai.spears.length === 0 && seen && near(sim.player.flight)) begin(ship, sim, 'spear', false, seen, wayOf);
+  const over = keepThunder(ship, dt, {
+    markOf() {
+      const who = markFor(ship, sim, 'thunder', { seen, may: (f) => inCloud(ship, f.position) });
+      spend(ship, 'thunder');
+      return who;
+    },
+    near: sim.player.flight.position,
+    wayTo: (who, t) => wayOf(who, t)[0],
+    coils: ship.parts.filter((p) => p.role === 'stormcoil'),
+    did(what, who, pos) {
+      if (who) pointsAt(sim, ship, 'laid', who, sim.time + 1.5);
+      ai.did.push({ what, who, pos });
+    },
+    serial: () => ++ai.serial,
+  });
+  if (over) {
+    ai.thunder.ended = ai.thunder.t;
+    ai.spent = THUNDER.spent;
+    ai.did.push({ what: 'spent', who: null, pos: ship.flight.position.clone() });
+  }
+  return true;
+}
+
 /** Its round a step on; `wayOf(who, t)`: where they will be then, and the way they will be going. */
 function keepRound(ship, sim, dt, seen, wayOf) {
   const { ai } = ship, phase = stageOf(ship);
@@ -273,8 +325,8 @@ export function stormfort(ship, sim, dt, { HOLD, ROLE_STATS, curveAhead, readTur
   };
   ai.cradles.forEach((left, k) => { ai.cradles[k] = Math.max(0, left - dt); });
   const seen = visible(sim, ship);
-  keepRound(ship, sim, dt, seen, wayOf);
-  keepInside(ship, sim, dt, seen);
+  if (!keepStorm(ship, sim, dt, seen, wayOf)) keepRound(ship, sim, dt, seen, wayOf);
+  if (!(ai.spent > 0)) keepInside(ship, sim, dt, seen);
   for (const p of ship.parts) if (p.role === 'stormcoil' && !p.alive && !p.ai.gone) {
     p.ai.gone = true;
     ai.did.push({ what: 'coil', who: null, pos: p.flight.position.clone() });
@@ -322,7 +374,7 @@ export function stormfort(ship, sim, dt, { HOLD, ROLE_STATS, curveAhead, readTur
   _way.setY(0);
   if (off > phaseOf(ship).range && _way.lengthSq() > 1) _way.setLength(DRIFT);
   else _way.set(0, 0, 0);
-  return { ...HOLD, ...slide(ship, sim, _way, params), yaw: TURN / params.yawRate };
+  return { ...HOLD, ...slide(ship, sim, _way, params), yaw: ai.thunder ? 0 : TURN / params.yawRate };
 }
 
 /** Whether `b`'s coil is gone before its lightning came: its gas comes to nothing. */
@@ -427,6 +479,7 @@ export function stepStorm(ship, dt, io) {
     if (!b.to) rootOf(ship, b, b.from);
     stepBolt(ship, b, dt, io);
   }
+  if (ai.thunder) stepThunder(ship, dt, io);
   for (const w of ai.walls) {
     if (!ship.alive) return;
     stepWall(ship, w, dt, io);

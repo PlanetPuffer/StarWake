@@ -1096,7 +1096,7 @@ export function bossBar(sim, taken = null) {
     name: BOSS_NAMES[b.role],
     hull: swarm ? swarm.bar() : d.hull / d.hullMax, // the Swarm's: a third to each command drone, its hull and its drones
     shield: d.shieldMax > 0 ? d.shield / d.shieldMax : 0,
-    armored: isGuarded(b) && !(b.role === 'stormfort' && inBubble(b, sim.player.flight.position)), // under its bubble all your fire lands
+    armored: isGuarded(b) && !(b.role === 'stormfort' && (b.ai.spent > 0 || inBubble(b, sim.player.flight.position))), // under its bubble, or with that down, all your fire lands
     hardened: bodies ? bodies.every((x) => x.dmg.staying?.hard) : d.staying.hard, // in bodies, they are all there is to hit
     sealed: bodies ? Math.min(...bodies.map((x) => x.dmg.staying?.seal ?? 0)) : d.staying.seal,
     veiled: goneDark(b),

@@ -102,6 +102,7 @@ export const WAYS = {
   rayWhets: { tell: [1] },
   rayWings: { tell: [0.9] },
   ringSpins: { surge: [3] },
+  stormGathers: { storm: [2.7] },
   sacTell: { tell: [1.6] },
   satelliteAims: { far: [0.5], near: [0.9] },
   satelliteSeeks: { far: [0.5], near: [0.1] },
