@@ -265,7 +265,7 @@ test('a piece has ten times its usual time, at least 3 minutes, at most the run\
 
 test('a sample that asks more runs than when timed is timed that many times over, and shared out by it', () => {
   const times = { 'tests/flown.test.js': { flown: 200 }, 'tests/short.test.js': 100, 'tests/same.test.js': 100 };
-  const grown = grownOf({ 'tests/flown.test.js': 96, 'tests/short.test.js': 96, 'tests/same.test.js': 20 }, { 'tests/flown.test.js': 20, 'tests/short.test.js': 20, 'tests/same.test.js': 20 });
+  const grown = grownOf({ 'tests/flown.test.js': 96, 'tests/short.test.js': 96, 'tests/same.test.js': 20 }, { 'tests/flown.test.js': 20, 'tests/short.test.js': 20, 'tests/same.test.js': 20 }, times);
   assert.deepEqual(Object.keys(grown), ['tests/flown.test.js', 'tests/short.test.js']);
   const files = Object.keys(times);
   assert.deepEqual(pieces(files, times, grown), [1, 2, 3, 4].map((i) => `tests/flown.test.js~${i}/4`).concat('tests/short.test.js~1/2', 'tests/short.test.js~2/2', 'tests/same.test.js'));
@@ -275,4 +275,11 @@ test('a sample that asks more runs than when timed is timed that many times over
   assert.deepEqual(gatherSuite(files, times, [{ grown, files: ran.slice(1) }, { grown, files: [ran[0]] }]).failures, [], 'counted by the split the shards made, not by one of our own');
   assert.deepEqual(gatherSuite(files, times, [{ grown, files: ran.slice(1) }]).failures, [{ name: '1 test file run by no shard: tests/flown.test.js~1/4' }]);
   assert.deepEqual(runsOf([[{ files: [{ file: 'tests/flown.test.js~1/2', declared: 96 }, { file: 'tests/flown.test.js~2/2', declared: 96 }, { file: 'tests/same.test.js' }] }]]), { 'tests/flown.test.js': 96 });
+});
+
+test('a new file of samples is flown in shares by how many runs it asks, each reckoned as long as the slowest known; a new one of none counts as the median', () => {
+  const files = ['tests/new.test.js', 'tests/plain.test.js', 'tests/slow.test.js', 'tests/quick.test.js'], times = { 'tests/slow.test.js': { flown: 200 }, 'tests/quick.test.js': 10 };
+  const then = { 'tests/slow.test.js': 20, 'tests/quick.test.js': 10 }, grown = grownOf({ ...then, 'tests/new.test.js': 90, 'tests/plain.test.js': 0 }, then, times);
+  assert.deepEqual(pieces(files, times, grown), [1, 2, 3, 4].map((i) => `tests/new.test.js~${i}/4`).concat('tests/plain.test.js', 'tests/slow.test.js~1/1', 'tests/quick.test.js'), '90 runs of 10 s');
+  assert.equal(limitsOf(files, times, grown, 1080)('tests/new.test.js~1/4').seconds, 1080, 'only reckoned, so held to the limit of any file');
 });
