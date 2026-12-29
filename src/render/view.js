@@ -280,7 +280,7 @@ export function* buildView(sim, gfx, base = null) {
   if (deadShip) yield* deadShip.build(gfx);
   const cruisers = createCruisers(root, effects, new THREE.Vector3(...sim.plan.star.pos)), cruiserFight = createCruiserFight(sim, root, effects, cruisers);
   const cairn = sim.baseFight?.inSpace ? createCairnBelow(sim, root, effects) : null; // your base, far below the fight over it
-  const satellite = cairn && sim.baseFight.base.sat ? yield* createSatelliteOver(sim.baseFight.base.sat, root) : null; // …and yours beside it
+  const yours = cairn && sim.baseFight.sat, satellite = cairn && sim.baseFight.base.sat ? yield* createSatelliteOver(yours ? { level: yours.level } : sim.baseFight.base.sat, root, yours, effects) : null; // …and yours beside it (broken, the level under it fights)
   const above = sim.baseFight?.above ? createCruiserAboveView(sim, root, effects, (ship) => actors.meshOf(ship)) : null; // their cruiser, far over the fight on its ground
   const crescent = createCrescentView(sim, root, effects, new THREE.Vector3(...sim.plan.star.pos));
   const pickups = createPickups(sim.pickups.length);
@@ -321,6 +321,7 @@ export function* buildView(sim, gfx, base = null) {
     capitalFight.handle(ev);
     cruiserFight.handle(ev);
     cairn?.handle(ev);
+    satellite?.handle(ev);
     above?.handle(ev);
     scramble.handle(ev);
     finisher.handle(ev);

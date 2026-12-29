@@ -16,7 +16,7 @@ import { execFile, spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { SHARDS, SLOTS, failuresOf, gather, grownOf, lacking, limitsOf, pieceOf, pieces, repeats, runsOf, sampled, split, standing, timesOf, where } from './ci-lib.mjs';
+import { SHARDS, SLOTS, failuresOf, gather, grownOf, lacking, limitsOf, pieceOf, pieces, repeats, runsOf, runsWhole, sampled, split, standing, timesOf, where } from './ci-lib.mjs';
 import { HEAP, fileMinutes, parseEvents, said, summaryLines } from './test-queue-lib.mjs';
 
 const scripts = dirname(fileURLToPath(import.meta.url));
@@ -53,7 +53,7 @@ const counted = (path) => (existsSync(path) ? readFileSync(path, 'utf8').split('
 /** What the split and the limits are made by: the test files, their times and how much their samples have grown since. */
 async function plan() {
   const list = files(), then = json(RUNS), known = times();
-  return { list, known, grown: grownOf(await asked(list.filter((f) => then[f] || !(f in known))), then, known) };
+  return { list, known, grown: grownOf(await asked(list.filter((f) => then[f] || !(f in known) && !runsWhole(readFileSync(join(root, f), 'utf8')))), then, known) };
 }
 
 /** `text` as the message of a GitHub annotation: shown on the run's page and, a failure's, by `npm run test:queue -- --remote`, as the job ends. */

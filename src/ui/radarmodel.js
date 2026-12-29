@@ -108,6 +108,9 @@ export function radarBlips(sim, me, incoming, out, taken = null) {
   if (sim.station?.alive && !add(sim.station.flight.position, 'square', sim.station.palette.glow, true)) return n; // a defend's, as a freighter
   if (sim.decoy?.alive && !add(sim.decoy.flight.position, 'dot', ALLY_COLOR, false, false, true)) return n;
   if (sim.baseFight) for (const { at, what } of sim.baseFight.posts.marks) if (!add(at, 'square', what === 'post' ? ALLY_COLOR : SIDE_MARKS[sim.baseFight.by].color, true, what === 'landing')) return n;
+  const sat = sim.baseFight?.sat; // your satellite over it: a ring, green to amber as it is hurt; and the berth you may dock at
+  if (sat?.whole && !add(sat.body.flight.position, 'dot', satColor(sat.dmg), true, false, true)) return n;
+  if (sat?.offers && !add(sat.offers.flight.position, 'square', ALLY_COLOR, true)) return n;
   const marked = sim.baseFight?.above?.mark; // what their cruiser's next shot is for, while its marker is out: it pulses in a ring, as one left at the tower does
   if (marked && sim.baseFight.above.lost === null && !add(marked.pos, 'square', SIDE_MARKS[sim.baseFight.by].color, true, false, true, true)) return n;
   for (const p of sim.pods) if (drifting(p) && !add(p.pos, 'plus', ALLY_COLOR, true)) return n;
@@ -118,6 +121,9 @@ export function radarBlips(sim, me, incoming, out, taken = null) {
   for (let i = 0; i < (taken?.friends ?? 0); i++) add(friendAt(i, sim.starwake.road.communion.v, _friend).add(me.position), 'dot', ALLY_COLOR, false);
   return n;
 }
+
+const HURT = '#ffb454'; // your satellite with less than half of it left
+const satColor = ({ hull, hullMax, shield, shieldMax }) => (hull + shield >= 0.5 * (hullMax + shieldMax) ? ALLY_COLOR : HURT);
 
 /** Whether ship `e` is a generator (or a relay) powering one of `sim`'s domes. */
 function powers(sim, e) {

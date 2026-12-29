@@ -323,7 +323,7 @@ export function createWaveCruiser(world) {
         c.volley.burns = c.design === 'vigil';
         c.hit = new Set();
         layLane(c.volley, _a.fromArray(c.plan.muzzle).applyQuaternion(c.flight.quaternion).add(c.flight.position), c.errand.mark.flight.position);
-        emit({ type: 'cruiserCharge', id: c.id, side: c.side, design: c.design, errand: true, first: c.shots + c.spoilt === 0, pos: gun.flight.position.clone(), time: c.wait });
+        emit({ type: 'cruiserCharge', id: c.id, side: c.side, design: c.design, errand: true, ...(c.errand.mark.sat && { at: 'sat' }), first: c.shots + c.spoilt === 0, pos: gun.flight.position.clone(), time: c.wait });
       }
     }
     const v = c.volley;
@@ -390,6 +390,13 @@ export function createWaveCruiser(world) {
       sim.cruisers.splice(sim.cruisers.indexOf(c), 1);
       sim.waveCruiser = null;
       emit({ type: 'cruiserOut', id: c.id, pos: c.flight.position.clone() });
+    },
+    /** A great blow on one with an errand (satellite.js): the shot it gathers is lost, and `share` of all its parts that count off those of them that stand, none left under `least` of its own. Whether a shot was lost. */
+    cripple(share, least) {
+      const c = its(), up = c.vital.filter((p) => p.alive), off = (share * c.vital.reduce((n, p) => n + p.dmg.hullMax, 0)) / Math.max(1, up.length), spoilt = c.volley?.shells[0].state === 'laid';
+      if (spoilt) spoil(c, errandGun(c), c.errand.every ?? GREAT_GUN.every);
+      for (const { dmg } of up) dmg.hull = Math.max(Math.min(dmg.hull, dmg.hullMax * least), dmg.hull - off);
+      return spoilt;
     },
     /** After the world's own ward: each lamp keeps the ship it covers while it may, and a free one takes the nearest bare ship. */
     cover() {

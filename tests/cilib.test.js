@@ -1,12 +1,12 @@
 // The GitHub runs' pure parts (scripts/ci-lib.mjs) and the workflows' safety rules.
-import test from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { LOCAL_TOOLS, MEASURE_JOBS, RUN_JOBS, SHARDS, argSets, checkTool, failuresOf, gather, gatherSuite, hasResults, heldBack, myTurn, ownCheckFiles, parseRemote, pieceOf, pieces, repeats, sampled, split, stretches, suiteLine, suiteRun, timesOf, verdictOf, where, grownOf, limitsOf, runsOf } from '../scripts/ci-lib.mjs';
+import { LOCAL_TOOLS, MEASURE_JOBS, RUN_JOBS, SHARDS, argSets, checkTool, failuresOf, gather, gatherSuite, hasResults, heldBack, myTurn, ownCheckFiles, parseRemote, pieceOf, pieces, repeats, runsWhole, sampled, split, stretches, suiteLine, suiteRun, timesOf, verdictOf, where, grownOf, limitsOf, runsOf } from '../scripts/ci-lib.mjs';
 import { summaryLines } from '../scripts/test-queue-lib.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -133,17 +133,16 @@ test("a long file's parts between them run each of its tests once, and any added
   assert.deepEqual(ran, [[0, 1, 2], [3], [4, 5, 6]]);
 });
 
-test('every file long enough to be run in parts can be: it and the kits it imports take `{ test }`', () => {
-  const times = JSON.parse(readFileSync(join(root, 'scripts/test-times.json'), 'utf8')), long = where(readdirSync(join(root, 'tests'))).remote.filter((f) => pieces([f], times).length > 1);
-  assert.ok(long.length > 0);
-  const read = new Set(), todo = long.map((f) => join(root, f));
-  while (todo.length) {
-    const file = todo.pop(), text = readFileSync(file, 'utf8');
-    if (read.has(file)) continue;
-    read.add(file);
-    assert.doesNotMatch(text, /^import (test[ ,]|.*\b(it|describe|suite)\b.*'node:test')/m, file);
-    for (const [, kit] of text.matchAll(/from '(\.\/[^']+)'/g)) todo.push(join(root, 'tests', kit));
-  }
+test('every file run in parts, or of samples and so in shares once it is long, can be: it and the kits it imports take `{ test }`', () => {
+  const times = JSON.parse(readFileSync(join(root, 'scripts/test-times.json'), 'utf8')), files = where(readdirSync(join(root, 'tests'))).remote;
+  const read = (path) => readFileSync(join(root, path), 'utf8');
+  const kitsOf = (path, all = new Set()) => { // the file itself among them
+    if (!all.has(path)) { all.add(path); for (const [, kit] of read(path).matchAll(/^(?:import|export|\}).* from '\.\/([^'/]+)'/gm)) kitsOf(join('tests', kit), all); }
+    return all;
+  };
+  const cut = files.map((f) => [f, kitsOf(f)]).filter(([f, kits]) => kits.has('tests/sample.js') || pieces([f], times).length > 1);
+  assert.ok(cut.length > 0);
+  for (const [f, kits] of cut) assert.deepEqual([...kits].filter((k) => runsWhole(read(k))), [], f);
 });
 
 test('a file no shard ran fails the whole, by name', () => {
