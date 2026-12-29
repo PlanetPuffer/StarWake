@@ -17,7 +17,7 @@ with a lit trough round it, three plates wound shut at the crown. No part hangs,
 
 1. On three legs, one ahead and two behind, one foot at a time. 2,492 triangles, 20 parts of 12 shapes. From some sides two of the legs stand in line and its outline shows only two.
 2. On four legs, flat crowned; front and back step together, then the two sides. 2,750 triangles, 23 parts of 12 shapes.
-3. **Our pick:** on its own skirt, four walls of plate, which can never meet as they step. No outline of it has legs. Its bore turns in the lit slit, any way. 2,202 triangles, 17 parts of 11 shapes.
+3. **Our pick:** on its own skirt, four walls of plate, which can never meet as they step. No outline of it has legs. Its bore turns in the lit slit, any way. 2,186 triangles, 17 parts of 11 shapes.
 
 Drawn instanced, a crowd costs a draw for each shape, whatever its number. Dying, it drops on its rim, its staves part and it lies where it fell.
 

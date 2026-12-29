@@ -130,19 +130,20 @@ const skirt = {
   cap: crown([[2.35, 6.15], [2.0, 6.8], [1.2, 7.55], [0.26, 8.0]]),
   wall: (s) => { leaf(s, 0, [[3.75, 0.45], [3.1, 1.1], [2.8, 2.1], [2.75, C.top]], [0.62, 0.68, 0.72, 0.66], { t: 0.36, nu: 4, nv: 4, keel: 0.4, foot: 0.4, paint: HEM }); hook(s, [[0, 1.5, -3.2], [0, 1.6, -4.15], [0, 0.75, -4.55]], 0.42); },
   side: (s) => { leaf(s, PI / 2, [[3.75, 0.45], [3.1, 1.1], [2.8, 2.1], [2.75, C.top]], [0.72, 0.76, 0.78, 0.7], { t: 0.36, nu: 4, nv: 4, keel: 0.4, foot: 0.4, paint: HEM }); hook(s, [[3.2, 1.5, 0], [4.15, 1.6, 0], [4.5, 0.75, 0]], 0.42, { side: [0, 0, 1] }); },
-  ...eyeParts(0.46, 0.4), socket: (s) => { s.core([-0.2, 0, -0.1], [1.75, 0.72, 0.85], { nu: 8, nv: 4, paint: DARK }); for (const k of [1, -1]) s.horn([[-1.75, 0.1 * k, -0.5], [-0.95, 0.52 * k, -1.0], [-0.15, 0.4 * k, -0.95]], [[0.1, 0.1], [0.3, 0.2], [0.08, 0.08]], { side: [0, 0, 1], n: 4, rows: 3 }); }, bore: bore(2.9, 0.66),
+  // Its eye is no eye in a face: one hot slit that runs about in the lit band, under a lid of horn, well to the side of the bore.
+  ...eyeParts(0.8, 0.24, 0.24), socket: (s) => { s.core([0, -0.12, 0], [0.95, 0.85, 0.75], { nu: 8, nv: 4, paint: DARK }); s.within(turnAbout([0, 0, 2.35], [0, 1, 0], 0.62), () => s.horn([[-0.95, 0.2, -0.3], [0, 0.44, -0.62], [0.95, 0.2, -0.3]], [[0.06, 0.06], [0.3, 0.16], [0.06, 0.06]], { side: [0, 0, 1], n: 4, rows: 4 })); }, bore: bore(2.9, 0.66),
 };
 /** A wall of the skirt that turns on its top (`[y, z]`) about the way across, its foot (at rest `z0` ahead) `dz` along and `y` up. */
 const walls = ([y1, z1], z0, dz, y) => { const L = hypot(z0 - z1, y1), rest = asin((z0 - z1) / L), to = asin(max(-0.95, min(0.95, (z0 + dz - z1) / L))), low = y1 - L * cos(to); return hinged(frame([0, y - low, 0]), [0, y1, z1], [rest - to, 0, 0]); };
 function skirtPose(st) {
-  const { walk = null, under = [0, 0, 0, 0], aim = [0, 0], fall = null } = st, own = downed(carried(st, { beats: 2, surge: 0.3 }), fall, 3.75), slot = [2.35 * sin(aim[0] * 0.8), 3.6, -2.35 * cos(aim[0] * 0.8)], on = own.clone().multiply(frame(slot, [0, -aim[0], 0]));
+  const { walk = null, under = [0, 0, 0, 0], aim = [0, 0], fall = null } = st, own = downed(carried(st, { beats: 2, surge: 0.3 }), fall, 3.75), slot = [2.35 * sin(aim[0] * 0.8), 3.6, -2.35 * cos(aim[0] * 0.8)], on = own.clone().multiply(frame(slot, [0, -aim[0], 0])), eyed = hinged(on, [0, 0, 2.35], [0, 0.62, 0]).multiply(frame([0, 0.02, -0.34]));
   const stands = [[0, -1, 0], [PI, 1, 0], [0, 0, 0.5], [PI, 0, 0.5]].map(([turn, k, beat], i) => {
     const [y, dz] = walk === null ? [0, 0] : step(walk + beat, C.duty, C.stride, C.lift, 0.05), name = i < 2 ? 'wall' : 'side', z0 = 3.75 * k, g = under[i], splay = fall === null ? 0 : ease(fall / 0.4);
     const f = walls([C.top, 2.75 * k], z0, dz, y + g); if (splay) return [name, frame([0, -0.15 * splay, 0]).multiply(frame([0, 0, 0], [0, i === 1 ? PI : i === 3 ? PI : 0, 0])).multiply(hinged(frame(), i < 2 ? [0, 0.2, -3.75] : [3.75, 0.2, 0], i < 2 ? [-1.25 * splay, 0, 0] : [0, 0, -1.25 * splay]))];
     return [name, f.multiply(frame([0, 0, 0], [0, turn, 0]))];
   });
   const q = fall === null ? 0 : clamp(fall / 0.32) ** 2;
-  return [['body', own], ['post', fall === null ? own : frame([0, -1.4 * q, 0]).multiply(new Matrix4().makeScale(1 - 0.1 * q, 1 - 0.7 * q, 1 - 0.1 * q))], ['core', sunk(own, fall, 4.9)], ...staves(own, C.n, C.rim, fall, () => 'stave'), ['cap', capOf(own, fall, 2.8, 1)], ['socket', on], ['slit', on.clone().multiply(frame([-0.92, 0, -0.82]))], ['pupil', on.clone().multiply(frame([-0.92 + 0.2 * (st.look ?? 0), 0, -0.92]))], ['bore', on.clone().multiply(frame([0.5, -0.12, 0.1 + 0.5 * (st.kick ?? 0)], [aim[1], 0, 0]))], ...stands];
+  return [['body', own], ['post', fall === null ? own : frame([0, -1.4 * q, 0]).multiply(new Matrix4().makeScale(1 - 0.1 * q, 1 - 0.7 * q, 1 - 0.1 * q))], ['core', sunk(own, fall, 4.9)], ...staves(own, C.n, C.rim, fall, () => 'stave'), ['cap', capOf(own, fall, 2.8, 1)], ['socket', on], ['slit', eyed], ['pupil', eyed.clone().multiply(frame([0.3 * (st.look ?? 0), 0, -0.06]))], ['bore', on.clone().multiply(frame([0, -0.12, 0.1 + 0.5 * (st.kick ?? 0)], [aim[1], 0, 0]))], ...stands];
 }
 
 export const IDS = ['three', 'four', 'skirt'], STRIDE = { three: THREE_LEGS.stride, four: FOUR_LEGS.stride, skirt: C.stride };
@@ -151,8 +152,8 @@ export const feet = (id, walk) => { const { stands, beats, duty, stride, lift } 
 /** How large each stands beside a navy's tank (9 high): some 6. */
 export const SCALE = { three: 0.78, four: 0.8, skirt: 0.78 };
 /** Where a shot leaves it, its bore straight ahead, in its own drawing. */
-export const MOUTH = { three: [0, 2.95, -4.7], four: [0.6, 3.6, -5.3], skirt: [0.5, 3.48, -5.2] };
+export const MOUTH = { three: [0, 2.95, -4.7], four: [0.6, 3.6, -5.3], skirt: [0, 3.48, -5.2] };
 // Up in the dark under the bell, where nobody looks, a thigh may brush the lining, and the bore runs back into its socket as it fires.
-const why = 'up in the dark under the bell', MEANT = { three: [['thigh (11)', 'core (1)'], ['thigh (11)', 'bore (10)']], four: [['thigh (11)', 'core (1)'], ['thigh (11)', 'bore (10)'], ['bore (10)', 'core (1)']], skirt: [['bore (12)', 'socket (9)'], ['bore (12)', 'pupil (11)'], ['wall (13)', 'socket (9)']] };
+const why = 'up in the dark under the bell', MEANT = { three: [['thigh (11)', 'core (1)'], ['thigh (11)', 'bore (10)']], four: [['thigh (11)', 'core (1)'], ['thigh (11)', 'bore (10)'], ['bore (10)', 'core (1)']], skirt: [['wall (13)', 'socket (9)']] };
 const travel = { walk: [0, 1], kick: [0, 1], jolt: [0, 0.6] };
 export const BELLS = [rig('three', [7, 8, 8], three, threePose, { ...LOOK, size: 2.1 }), rig('four', [8.5, 6.8, 9], four, fourPose, { ...LOOK, size: 2.3 }), rig('skirt', [8, 8, 8.5], skirt, skirtPose, { ...LOOK, size: 2.2 })].map((m) => ({ ...m, travel, allow: MEANT[m.name].map(([part, into]) => ({ kind: 'cuts', part, into, why })) }));
