@@ -219,7 +219,7 @@ const sectionOf = (p) => p.mount.section ?? p.mount.shields ?? null;
 
 /**
  * The breaches of `cap`, drawn from `uniforms` (see breachUniforms). `step(time, dt, crews)` each frame (sim time; with
- * `crews` false those at work leave, but for the crew of a part under repair, sent out at once whatever the ship's state,
+ * `crews` false those at work leave (a living ship has none), but for the crew of a part under repair, sent out at once whatever the ship's state,
  * its fire damped) opens one where each part has broken since and puts out one whose part is
  * repaired; `tear(gone)` drops those at a place `gone([x, y, z])` says went with what tore loose. The last BURNING burn;
  * the oldest makes room, but the last one burning in a fallen section stays while another can go, so a dead section
@@ -305,7 +305,7 @@ export function createBreaches(cap, uniforms) {
         s.heat = s.on && s.heat < most ? Math.min(most, s.heat + dt / CATCH) : Math.max(s.on ? most : 0, s.heat - dt / BURN_OUT);
         uniforms.uBreach.value[k].w = s.heat;
         if (s.heat > 0) burning++;
-        const out = (crews || mending) && s.on ? Math.min(1, Math.max(0, (time - s.at - CREW_AFTER) / CREW_IN)) : 0;
+        const out = (crews || mending) && s.on && !cap.plan.living ? Math.min(1, Math.max(0, (time - s.at - CREW_AFTER) / CREW_IN)) : 0;
         for (let c = 0; c < CREW; c++) uniforms.uCrew.value[k * CREW + c].w = s.ground[c] ? out : 0;
       }
       uniforms.uBurning.value = burning;

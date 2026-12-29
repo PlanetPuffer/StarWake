@@ -167,7 +167,7 @@ test('over Cairn in space: their dropships and their cruiser pass clear of it', 
   }
 });
 
-test('in Cairn\'s sky: 34 degrees up to the north, wherever you stand; two draws, one of them the glow of its heart, and broken dark; none, and nothing is drawn', () => {
+test('in Cairn\'s sky: 34 degrees up to the north, wherever you stand, small and pale through the air; two draws, one of them the glow of its heart, and broken dark; none, and nothing is drawn', () => {
   const sky = createSkySatellite(), drawn = () => { let n = 0; sky.group.traverseVisible((o) => { if (o.isMesh) n++; }); return n; };
   assert.equal(drawn(), 0);
   for (const [sat, draws] of [[{ level: 4 }, 2], [{ level: 4, broken: true }, 1], [{ level: 1 }, 2], [null, 0]]) {
@@ -182,10 +182,18 @@ test('in Cairn\'s sky: 34 degrees up to the north, wherever you stand; two draws
     assert.ok(way.z < -0.5 && way.x > 0);
   }
   const hull = () => { let m = null; sky.group.traverse((o) => { if (o.material?.userData.u) m = o; }); return m.material.userData.u; }, was = LAMPS.value;
-  LAMPS.value = 0; sky.update(new THREE.Vector3()); const day = [hull().uPaint.value[0].r, hull().uLamp.value];
-  LAMPS.value = 1; sky.update(new THREE.Vector3()); const night = [hull().uPaint.value[0].r, hull().uLamp.value];
+  LAMPS.value = 0; sky.update(new THREE.Vector3()); const day = [hull().uAir.value.b, hull().uLamp.value];
+  LAMPS.value = 1; sky.update(new THREE.Vector3()); const night = [hull().uAir.value.b, hull().uLamp.value];
   LAMPS.value = was;
-  assert.ok(night[0] < day[0] && night[1] > day[1], 'darker by night, its windows brighter');
+  assert.ok(night[0] < day[0] && night[1] > day[1], 'the air before it darker by night, its windows brighter');
+  assert.ok(hull().uThick.value > 0.5, 'more of the sky than of itself: it is far off');
+  let material = null; sky.group.traverse((o) => { if (o.material?.userData.u) material = o.material; });
+  const { vertexShader, fragmentShader } = THREE.ShaderLib.standard, shader = { uniforms: {}, vertexShader, fragmentShader };
+  material.onBeforeCompile(shader);
+  assert.ok(shader.fragmentShader.includes('mix(gl_FragColor.rgb, uAir, uThick)') && shader.uniforms.uThick === hull().uThick, 'and it is drawn so');
+  inOneGo(sky.showing({ level: 4 }));
+  const [, hullOf] = sky.group.children, across = (Math.atan(new THREE.Box3().setFromObject(hullOf).getSize(new THREE.Vector3()).length() / IN_SKY.far) * 180) / Math.PI;
+  assert.ok(across > 4 && across < 12, `the greatest is ${across.toFixed(1)} degrees from corner to corner, its parts not folded: small up there, and still a shape`);
   assert.ok(IN_SKY.far < 4000);
 });
 

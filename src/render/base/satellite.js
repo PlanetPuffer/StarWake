@@ -1,17 +1,17 @@
 // The satellite over Cairn in the picture (docs/superpowers/specs/2026-12-28-satellite-design.md §6; its shapes gen/shipkit/satellites.js). In space it stands to a side of the
 // fight, all of it drawn, its dish going round. From the ground it is a light with a shape, 34 degrees up to the north: a place of its own in the picture, as the sky's giant has
-// one, so it goes with your eye and you never come nearer to it; two draws, its hull taken toward the sky's colour and the glow of its heart. Broken it is dark.
+// one, so it goes with your eye and you never come nearer to it; two draws, its hull small and pale through the air (farair.js) and the glow of its heart. Broken it is dark.
 import * as THREE from 'three';
 import { HEART, SAT_PAINTS, SAT_UNIT, satState, satelliteShape } from '../../gen/shipkit/satellites.js';
 import { SAT_STANDS } from '../../sim/basespace.js';
 import { assembleKitShip, paintsOf } from '../kitship.js';
+import { throughAir } from './farair.js';
 import { LAMPS } from './skin.js';
 
 /** Where it is in Cairn's sky: `round` from south by east and `high` over level (radians), drawn `far` off at `times` its size, its front turned `yaw`. */
-export const IN_SKY = Object.freeze({ round: 2.42, high: 0.593, far: 2250, times: 1.05, yaw: 0.6 });
-const AIR = [new THREE.Color(0xb4c6d4), new THREE.Color(0x2a3850)], HAZE = [0.26, 0.16]; // the air it is seen through by day and by night, and how much of its paint that takes
-const GIVES = [0.3, 0.3], LIT = [1.5, 2.6];                                            // …the share of its paint it gives off, and how bright its windows are
-const GLOW = Object.freeze({ color: 0xfff0d0, sky: [56, 64, 112, 112], bright: [1, 0.8] });  // its heart's light: how wide it is in the sky, by level, and how bright, by day and by night
+export const IN_SKY = Object.freeze({ round: 2.42, high: 0.593, far: 2250, times: 0.6, yaw: 0.6 });
+const GIVES = 0.3, LIT = [1.5, 2.6];                                                    // the share of its paint it gives off, and how bright its windows are by day and by night
+const GLOW = Object.freeze({ color: 0xfff0d0, sky: [32, 37, 64, 64], bright: [0.6, 0.5] });  // its heart's light: how wide it is in the sky, by level, and how bright, by day and by night
 const DISH = 0.16;                                                                       // rad/s its dish goes round
 
 /** The light of its heart: a soft square that faces the eye, `uWide` out to each side, with four short rays; drawn a tenth of the way nearer, so that its own hull never cuts it and what stands before it does. */
@@ -57,7 +57,7 @@ export function* createSatelliteOver(sat, root) {
 /** The satellite in Cairn's sky, or none: `showing(sat)` draws `sat` there in steps (null: none), `update(eye)` each frame, in the light of the hour. */
 export function createSkySatellite() {
   const group = new THREE.Group(), glow = heartGlow(), way = new THREE.Vector3().setFromSphericalCoords(1, Math.PI / 2 - IN_SKY.high, IN_SKY.round);
-  let made = null, paints = null, shown = '', lamps = -1;
+  let made = null, air = null, shown = '', lamps = -1;
   group.name = 'satellite in the sky';
   group.visible = false;
   group.add(glow);
@@ -73,12 +73,11 @@ export function createSkySatellite() {
       lamps = -1;
       group.visible = Boolean(sat);
       if (!sat) return;
-      const { object, hull, u } = made;
-      hull.material.fog = false;
+      const { object, hull } = made;
+      air = throughAir(hull.material);
       hull.renderOrder = -0.5; // (over the clouds, which lie nearer)
       object.scale.multiplyScalar(IN_SKY.times);
       object.rotation.y = IN_SKY.yaw;
-      paints = u.uPaint.value.map((p) => p.clone());
       group.add(object);
       glow.visible = !sat.broken;
       glow.position.y = HEART * object.scale.x;
@@ -91,8 +90,8 @@ export function createSkySatellite() {
       if (Math.abs(n - lamps) < 0.01) return;
       lamps = n;
       const mix = ([day, night]) => day + (night - day) * n, { u } = made, out = glow.visible ? 1 : 0.4; // (a wreck gives off little)
-      for (let i = 0; i < paints.length; i++) u.uPaint.value[i].copy(paints[i]).lerp(AIR[0], mix(HAZE) * (1 - n)).lerp(AIR[1], mix(HAZE) * n);
-      u.uFill.value = mix(GIVES) * out;
+      air.hour(n);
+      u.uFill.value = GIVES * out;
       u.uLamp.value = mix(LIT);
       glow.material.uniforms.uK.value = mix(GLOW.bright);
     },

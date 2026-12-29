@@ -1,18 +1,22 @@
-// Your capital ship between battles (the capital tab's design): its four parts, whole or broken, what a sector breaks,
+// Your capital ship between battles (the capital tab's design): its parts (a navy's four, the Hive-ark's three), whole or broken, what a sector breaks,
 // what its crews mend, what a fix costs, how far each part is improved and for what, and the numbers both change. A
 // record is the list of its broken parts and the levels bought, kept by side in the save (progress.js `capitals`) and by
 // the run while one is flown (run.js `home`); the sim is handed the numbers alone (capitalPerks). Pure: every draw is
 // from the stream it is handed.
-import { CAPITAL_PARTS, partsIn } from './capitalparts.js';
+import { CAPITAL_PARTS, SHIP_PARTS, partsIn, partsOf } from './capitalparts.js';
 import { BAY, ENGINE, works } from './capitalraid.js';
-import { PLAYABLE_SIDES, SIDE_IDS } from './sides.js';
+import { PLAYABLE_SIDES, RANK_TITLES, SIDE_IDS, standingRank } from './sides.js';
 
 /** What fixing one part costs, whichever it is. */
 export const FIX_PRICE = 800;
 /** What a part's first improvement costs, its second and its third, whichever part it is. */
 export const IMPROVE_PRICES = Object.freeze([5000, 10000, 10000]);
 /** The improvements each part is sold, one after the other, for good. */
-export const LEVELS_MOST = Object.freeze({ bays: 3, defences: 3, engines: 3, decks: 3 });
+export const LEVELS_MOST = Object.freeze({ bays: 3, defences: 3, engines: 3, decks: 3, sacs: 2, bladders: 1, gut: 2 });
+/** The levels of side `side`'s ship with all of it bought. */
+export const allLevels = (side) => Object.fromEntries(SHIP_PARTS[side].map((id) => [id, LEVELS_MOST[id]]));
+/** The ark grows a part a second time for a pilot of this rank with the Bloom, a Captain: it wins no wars. */
+export const ARK_RANK = RANK_TITLES.indexOf('Captain');
 /** The upgrades each side's ship alone is sold (capitalown.js), of no part of it, in the tab's order; a side with none has no entry. */
 export const OWN_UPGRADES = Object.freeze({
   compact: Object.freeze(['shelter', 'pullback']),
@@ -40,15 +44,18 @@ export const TOUGHER = 0.05;
  * 72% of squadron sectors (the hangar command design, §5: the bay is the one place for orders).
  */
 export const YOUR_CAPITAL_ODDS = Object.freeze({ defence: 0.85, attack: 0.6 });
-/** …and with its engines broken, these. */
+/** …with its engines, or the ark's bladders, broken, these… */
 const SLOW_ODDS = Object.freeze({ defence: 0.6, attack: 0.3 });
-/** The most orders you may place from its bay (bayorders.js) in a fleet `battle` or any other `sector`: with its bays broken, as built, and with them improved twice. */
+/** …and with the ark's bladders improved, every defence (it is in no attack). */
+const EVERY_DEFENCE = Object.freeze({ ...YOUR_CAPITAL_ODDS, defence: 1 });
+/** The most orders you may place from its bay (bayorders.js) in a fleet `battle` or any other `sector`: with its bays broken, as built, and with them improved twice; `none` from the Hive-ark with its sacs broken. */
 export const ORDERS = Object.freeze({
   broken: Object.freeze({ battle: 1, sector: 1 }),
   built: Object.freeze({ battle: 2, sector: 3 }),
   improved: Object.freeze({ battle: 3, sector: 3 }),
+  none: Object.freeze({ battle: 0, sector: 0 }),
 });
-/** With its decks broken repair and rearm aboard cost this many times as much. */
+/** With its decks, or the ark's gut, broken repair and rearm aboard cost this many times as much. */
 const DECKS_SERVICE = 1.5;
 /** …and with them improved twice, this many. */
 const HALF_SERVICE = 0.5;
@@ -108,9 +115,9 @@ export function homeAfter(home, battle, sim) {
   return { ...home, broken: partsIn(home.broken, left), hit: partsIn(home.hit, left), lost: home.lost || lost };
 }
 
-/** `home` after a run ends in an uncleared sector beside it: one part still whole breaks, drawn from `rng`. */
-export function leftBeside(home, rng) {
-  const whole = CAPITAL_PARTS.filter((id) => !home.broken.includes(id));
+/** `home`, side `side`'s ship, after a run ends in an uncleared sector beside it: one part still whole breaks, drawn from `rng`. */
+export function leftBeside(home, side, rng) {
+  const whole = SHIP_PARTS[side].filter((id) => !home.broken.includes(id));
   if (whole.length === 0) return home;
   const part = [rng.pick(whole)];
   return { ...home, broken: partsIn(home.broken, part), hit: partsIn(home.hit, part) };
@@ -134,24 +141,27 @@ export function mended({ broken, hit }, cleared) {
  * its parts have in a battle (`tough`) and the share of them each part's own enter it with (`hulls`); what it puts out round itself
  * (`guards`: `plates`, `platforms` and `decoys`, see capitalguard.js) and its small craft (`crew`: `flares`, `drones` and `tug`, see
  * capitalcrew.js); whether you leave its bay on launch rails (`rails`, see the world's flingOut); and what it shows of them (`improved`: the `levels`
- * bought, and the parts of them that are `dark`); and what only its side's has (`own`: whether it has each of OWN_UPGRADES, see
+ * bought, and the parts of them that are `dark`); for the ark, whether Regrow is free (`freeRegrow`) and how many sectors `sooner` a fallen creature is
+ * back; and what only its side's has (`own`: whether it has each of OWN_UPGRADES, see
  * capitalown.js), whatever is broken.
  */
 export function capitalPerks({ broken, levels, own = [] }) {
   const has = (id) => broken.includes(id), at = (id) => (has(id) ? 0 : levels[id] ?? 0);
   const hull = (id) => (has(id) ? PART_FLOOR : 1);
   return {
-    odds: has('engines') ? SLOW_ODDS : YOUR_CAPITAL_ODDS,
-    orders: ORDERS[has('bays') ? 'broken' : at('bays') > 1 ? 'improved' : 'built'],
+    odds: has('engines') || has('bladders') ? SLOW_ODDS : at('bladders') > 0 ? EVERY_DEFENCE : YOUR_CAPITAL_ODDS,
+    orders: ORDERS[has('sacs') ? 'none' : has('bays') ? 'broken' : at('bays') > 1 ? 'improved' : 'built'],
     flatOrders: at('bays') > 1,
-    quick: at('bays') > 0,
+    quick: at('bays') > 0 || at('sacs') > 0,
     ward: at('decks') > 0,
-    service: has('decks') ? DECKS_SERVICE : at('decks') > 1 ? HALF_SERVICE : 1,
+    service: has('decks') || has('gut') ? DECKS_SERVICE : at('decks') > 1 || at('gut') > 1 ? HALF_SERVICE : 1,
     tough: at('engines') > 0 ? 1 + TOUGHER : 1,
     hulls: { bays: hull('bays'), defences: hull('defences'), engines: hull('engines') },
     guards: { plates: at('defences') > 0, platforms: at('defences') > 1, decoys: at('engines') > 1 },
     crew: { flares: at('defences') > 2, drones: at('engines') > 2, tug: at('decks') > 2 },
     rails: at('bays') > 2,
+    freeRegrow: at('sacs') > 1,
+    sooner: at('gut') > 0 ? 1 : 0,
     improved: { levels, dark: broken.filter((id) => levels[id] > 0) },
     own: Object.fromEntries(OWN_IDS.map((id) => [id, own.includes(id)])),
   };
@@ -199,10 +209,10 @@ export function scarsAfter(scars, cap) {
   return broken.length > 0 ? { side: cap.side, broken } : null;
 }
 
-/** The levels of a saved ship's parts, each whole and one of those sold (LEVELS_MOST); a part not improved is left out. */
-function mergeLevels(saved) {
+/** The levels of a saved ship's `parts`, each whole and one of those sold (LEVELS_MOST); a part not improved is left out. */
+function mergeLevels(parts, saved) {
   const out = {};
-  for (const id of CAPITAL_PARTS) {
+  for (const id of parts) {
     const n = Object.hasOwn(Object(saved), id) && Number.isFinite(saved[id]) ? Math.min(LEVELS_MOST[id], Math.floor(saved[id])) : 0;
     if (n > 0) out[id] = n;
   }
@@ -212,12 +222,12 @@ function mergeLevels(saved) {
 /** Of `ids`, whatever was saved, the upgrades side `side`'s ship alone is sold, once each, in order. */
 const ownOf = (side, ids) => (OWN_UPGRADES[side] ?? []).filter((id) => Array.isArray(ids) && ids.includes(id));
 
-/** Each side's ship from whatever was saved: a navy's known broken parts, in order, and its improved ones' levels (the Hive-ark has neither), and the upgrades of its own; one with none of them is as built and not kept. */
+/** Each side's ship from whatever was saved: its known broken parts, in order, its improved ones' levels, and the upgrades of its own; one with none of them is as built and not kept. */
 export function mergeCapitals(saved) {
   const out = {};
   for (const side of PLAYABLE_SIDES) {
-    const own = Object.hasOwn(Object(saved), side) ? saved[side] : null, navy = SIDE_IDS.includes(side);
-    const broken = navy && Array.isArray(own?.broken) ? partsIn(own.broken) : [], levels = mergeLevels(navy ? own?.levels : null), improved = Object.keys(levels).length > 0, bought = ownOf(side, own?.own);
+    const own = Object.hasOwn(Object(saved), side) ? saved[side] : null;
+    const broken = partsOf(side, own?.broken), levels = mergeLevels(SHIP_PARTS[side], own?.levels), improved = Object.keys(levels).length > 0, bought = ownOf(side, own?.own);
     if (broken.length > 0 || improved || bought.length > 0) out[side] = { broken, ...(improved ? { levels } : {}), ...(bought.length > 0 ? { own: bought } : {}) };
   }
   return out;
@@ -237,13 +247,17 @@ export function fixCapital(progress, part) {
 
 /**
  * The next improvement of `part` of the ship `progress`'s side flies: its `level` once bought, its `price`, and whether it
- * is still `locked` (a second and a third open with a war won for the side). Null for a broken part, one with no more, or no navy's.
+ * is still `locked` (a navy's second and third open with a war won for it, the ark's second to a Captain of the Bloom: ARK_RANK).
+ * Null for a broken part, one with no more, or one that is not that ship's.
  */
 export function nextLevel(progress, part) {
   const { side } = progress, { broken, levels } = shipIn(progress.capitals, side), level = (levels[part] ?? 0) + 1;
-  if (!SIDE_IDS.includes(side) || broken.includes(part) || !(level <= LEVELS_MOST[part])) return null;
-  return { level, price: IMPROVE_PRICES[level - 1], locked: level > 1 && !progress.warsWon[side] };
+  if (!SHIP_PARTS[side]?.includes(part) || broken.includes(part) || !(level <= LEVELS_MOST[part])) return null;
+  return { level, price: IMPROVE_PRICES[level - 1], locked: level > 1 && !opened(progress) };
 }
+
+/** Whether what each part is sold after its first improvement is open to `progress`'s pilot. */
+const opened = ({ side, standing, warsWon }) => (side === 'bloom' ? standingRank(standing.bloom?.points ?? 0) >= ARK_RANK : warsWon[side] > 0);
 
 /** Improve `part` once more (see nextLevel) for its price, for good: `{ ok, progress }`, or `{ ok: false }` with none open or short of it. */
 export function improveCapital(progress, part) {

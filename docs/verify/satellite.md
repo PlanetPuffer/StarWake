@@ -8,3 +8,4 @@ Not for sale yet: only the debug keys show it.
 - [ ] In a run press Tab+I: an attack on Cairn in space with the satellite standing to your right as you come out. Fly round it. It has no
       hull and no guns yet, and you fly through it.
 - [ ] `npm run film -- satellite <out folder>`: each level, the great gun, the jaws, from the strip.
+- [ ] In a run press Tab+A, then Tab+A again: their cruiser over Cairn. Is it small and pale enough to be far off, and is its aim still plain in time?

@@ -313,7 +313,7 @@ export function startingProgress(shipSeed) {
     base: newBase(), // your base's own (see base.js)
     heard: '', // the lines you have heard on the radio, run by run (see voices/heard.js)
     voyage: newVoyage(), // how far you are in the Starwake's story (see voyage.js)
-    capitals: {}, // `{ [side]: { broken, levels } }`: the broken parts of each navy's capital you have hurt, and the levels of those you have improved (see capitalstate.js); one not here is as built
+    capitals: {}, // `{ [side]: { broken, levels } }`: the broken parts of each side's capital you have hurt, and the levels of those you have improved (see capitalstate.js); one not here is as built
     warsWon: {}, // `{ [side]: n }`: the wars won flying for each navy
   };
 }

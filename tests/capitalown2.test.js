@@ -1,5 +1,6 @@
 // The upgrades only the Hegemony's and only the Bloom's capital has: Foundry, Veil and Old codes (src/sim/capitalown.js; the capital
 // tab's design, "Upgrades of its own"): when each works, when not, and what comes of it. The Compact's: capitalown.test.js.
+import { ARK_PARTS } from '../src/sim/capitalparts.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
@@ -245,11 +246,14 @@ test('Veil does nothing with the ark gone, falling or still jumping in', () => {
   }
 });
 
-test("a Bloom pilot's run has what its ark was sold, and brings the ark home whole, however it ends", () => {
+test("a Bloom pilot's run has what its ark was sold, and brings it all home, with one part broken if it ends beside it", () => {
   const start = { ...startingProgress(5), side: 'bloom', capitals: { bloom: { broken: [], own: ['veil'] } } };
   const sim = atHome(['veil'], { calm: false }), flown = { ...createRun(5, [], 'wayfarer', 'bloom', {}, 0, [], [], '', null, null, [], start.capitals.bloom), sector: 5 };
   assert.deepEqual(sectorOptions(flown).sector.yours.own, { shelter: false, pullback: false, foundry: false, armour: false, veil: true, oldcodes: false });
-  sim.player.alive = false; // beside the ark, the sector not cleared: a navy's ship would lose a part
+  sim.player.alive = false; // beside the ark, the sector not cleared
   const { progress, summary } = endRun(flown, sim, start);
-  assert.deepEqual([progress.capitals, summary.capital], [start.capitals, null]);
+  const { broken } = progress.capitals.bloom;
+  assert.equal(broken.length, 1);
+  assert.ok(ARK_PARTS.includes(broken[0]));
+  assert.deepEqual([progress.capitals, summary.capital], [{ bloom: { broken, own: ['veil'] } }, { design: 'hiveark', broken }]);
 });

@@ -939,17 +939,24 @@ test('the upgrades only this ship has: a row of their own, each with its words a
   assert.equal(ark.q('.cap-own').querySelector('h4').textContent, 'Only the Hive-ark has these');
   ark.q('.cap-up.veil').querySelector('.cap-buy').click();
   assert.deepEqual([ark.credits(), ark.all('.cap-yours').length], [0, 1]);
-  assert.equal(document.activeElement.id, 'dock-tab-capital', 'it has no part to take the focus');
+  assert.equal(document.activeElement.dataset.part, 'sacs', 'the focus is lost with the button');
 });
 
-test("with no side the tab offers one; the Bloom's ark needs nothing; mid-run the tab is closed", () => {
+test("the Hive-ark's parts are healed and grown by the same buttons, in its own words", () => {
+  const ark = openCapital({ side: 'bloom', credits: 5800, broken: ['sacs'] });
+  assert.deepEqual(ark.states(), ['SacsBroken', 'BladdersWhole', 'GutWhole']);
+  assert.equal(ark.q('.cap-buy').textContent, 'Heal 800');
+  ark.q('.cap-buy').click();
+  assert.deepEqual([ark.credits(), ark.states()[0], ark.q('.cap-buy').textContent], [5000, 'SacsWhole', 'Grow 5,000']);
+  ark.q('.cap-buy').click();
+  assert.deepEqual([ark.credits(), ark.states()[0]], [0, 'SacsGrown once']);
+});
+
+test("with no side the tab offers one; mid-run the tab is closed", () => {
   const none = openCapital({ side: null });
   assert.equal(none.q('.cap').textContent, 'Choose a side to have a capital ship.Choose a side');
   none.q('.cap').querySelector('button').click();
   assert.equal(none.q('.side-dialog').hidden, false);
-  const ark = openCapital({ side: 'bloom' });
-  assert.equal(ark.q('.cap').textContent.includes('It heals itself: nothing to fix.'), true);
-  assert.equal(ark.all('.cap-part').length, 0);
   const { root } = openDock({ side: 'compact', midRun: true, tab: 'loadout' });
   const tab = root.querySelectorAll('.dock-tab').find((b) => b.dataset.tab === 'capital');
   assert.equal(tab.getAttribute('aria-disabled'), 'true');

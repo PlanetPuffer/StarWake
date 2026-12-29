@@ -78,15 +78,15 @@ test('a battle lost, or left while losing, breaks all; left even or ahead the de
 test('a run that ends beside it breaks one part still whole, drawn from the run', () => {
   const seen = new Set();
   for (let seed = 1; seed <= 40; seed++) {
-    const home = leftBeside(launched(['bays']), createRng(seed));
+    const home = leftBeside(launched(['bays']), 'compact', createRng(seed));
     assert.equal(home.broken.length, 2);
     assert.deepEqual(home.hit, home.broken.filter((id) => id !== 'bays'));
     seen.add(home.hit[0]);
-    assert.deepEqual(home, leftBeside(launched(['bays']), createRng(seed)));
+    assert.deepEqual(home, leftBeside(launched(['bays']), 'compact', createRng(seed)));
   }
   assert.deepEqual([...seen].sort(), ['decks', 'defences', 'engines']);
   const all = launched(ALL);
-  assert.equal(leftBeside(all, createRng(1)), all, 'nothing left to break');
+  assert.equal(leftBeside(all, 'compact', createRng(1)), all, 'nothing left to break');
 });
 
 test('its crews mend one part a run, the first in order that was broken before it and not hit in it, after two sectors', () => {
@@ -103,7 +103,7 @@ const NOTHING = { shelter: false, pullback: false, foundry: false, armour: false
 test('a broken part changes the numbers it should and no other', () => {
   assert.deepEqual(WHOLE_PERKS, {
     odds: YOUR_CAPITAL_ODDS, orders: { battle: 2, sector: 3 }, flatOrders: false, quick: false, ward: false, service: 1,
-    tough: 1, hulls: { bays: 1, defences: 1, engines: 1 }, guards: { plates: false, platforms: false, decoys: false }, crew: { flares: false, drones: false, tug: false }, rails: false, improved: { levels: {}, dark: [] },
+    tough: 1, hulls: { bays: 1, defences: 1, engines: 1 }, guards: { plates: false, platforms: false, decoys: false }, crew: { flares: false, drones: false, tug: false }, rails: false, freeRegrow: false, sooner: 0, improved: { levels: {}, dark: [] },
     own: NOTHING,
   });
   const but = (id, over) => assert.deepEqual(capitalPerks({ broken: [id], levels: {} }), { ...WHOLE_PERKS, ...over }, id);
