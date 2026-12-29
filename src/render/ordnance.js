@@ -9,7 +9,7 @@ import { ACID, CHARGE, emitAlong } from './effects.js';
 import { MINE_LOOKS, enemyMineGeometry, enemyMineLook, enemyMineMaterial, mineFlash, mineGeometry } from './mine.js';
 import { createJagArcs, hashNoise } from './jagarcs.js';
 import { createRibbons } from './ribbons.js';
-import { ROCKET_TAIL, rocketGeometry } from './bargerocket.js';
+import { DRUM_TRAIL, FAR, FLAME, ROCKET_NOSE, ROCKET_TAIL, rocketGeometry } from './bargerocket.js';
 import { ALLY_COLOR } from '../gen/palettes.js';
 import { MAX_FIELD } from '../sim/world.js';
 import { TURRET_SOURCE } from '../sim/batteries.js';
@@ -54,8 +54,8 @@ const SPORE_RING = new THREE.Color(0.8, 0.35, 0.95); // …and the ring its clou
 const BLADE_SPIN = 24;   // rad/s an Ironmaw's blade spins, end over end as it flies…
 const BLADE_TUMBLE = 5;  // …and tumbles past its reach, shrinking away as it fades
 const BLADE_STEEL = new THREE.Color(0x6d7582), BLADE_HOT = new THREE.Color(1.0, 0.5, 0.2); // dark steel, its edges hot
-const DRUM_TRAIL = 4.5;  // a prison barge's rocket's ribbon beside an Arsenal's missile's
-const DRUM_FIRE = new THREE.Color(1.0, 0.55, 0.22).multiplyScalar(1.8); // …and the light at its tail
+const DRUM_FIRE = new THREE.Color(1.0, 0.55, 0.22).multiplyScalar(2.4); // the fire at the tail of a prison barge's rocket…
+const DRUM_LAMP = new THREE.Color(1.0, 0.36, 0.14).multiplyScalar(7); // …and the lamp blinking at its nose
 const X = new THREE.Vector3(1, 0, 0);
 const Y = new THREE.Vector3(0, 1, 0);
 
@@ -155,7 +155,7 @@ export function createOrdnanceView(scene, effects, max) {
   const s = new THREE.Vector3();
   const d = new THREE.Vector3();
   const mid = new THREE.Vector3();
-  const tail = new THREE.Vector3();
+  const tail = new THREE.Vector3(), nose = new THREE.Vector3(), eye = new THREE.Vector3(); // `eye`: where you looked from a frame ago
   const axis = new THREE.Vector3();
   const tint = new THREE.Color();
   // Per pool slot: where its trail was laid to, how far since its last puff, and which occupant that was.
@@ -413,7 +413,8 @@ export function createOrdnanceView(scene, effects, max) {
         if (o.drum) { // a prison barge's, turning slowly as it flies, its fire and smoke out of its tail
           m.compose(o.pos, q.multiply(spin.setFromAxisAngle(Z, time * 2.5 + o.index)), s.setScalar(1));
           rockets.setMatrixAt(nr++, m);
-          effects.flame(tail.copy(o.pos).addScaledVector(d, -ROCKET_TAIL), DRUM_FIRE, 11, 0.05); // seen round it as it comes at you, nose on
+          effects.flame(tail.copy(o.pos).addScaledVector(d, -ROCKET_TAIL), DRUM_FIRE, FLAME, 0.05);
+          effects.flame(nose.copy(o.pos).addScaledVector(d, ROCKET_NOSE), DRUM_LAMP, Math.max(FLAME, o.pos.distanceTo(eye) * FAR) * (0.8 + 0.2 * Math.sin(time * 22 + o.index)), 0.05);
           ribbons.follow(o, tail, DRUM_TRAIL);
           return;
         }
@@ -455,6 +456,7 @@ export function createOrdnanceView(scene, effects, max) {
     },
     /** Flicker and fade beams, grow rings (rings turn to face the camera). */
     update(dt, camera, muzzle = null) {
+      eye.copy(camera.position);
       clock += dt;
       for (const b of beams) {
         if (b.life <= 0) continue;

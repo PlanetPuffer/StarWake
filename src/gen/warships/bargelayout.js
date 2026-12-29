@@ -8,14 +8,14 @@ export const UNIT = 7;
 const SIDES = [-1, 1], DEG = Math.PI / 180;
 const world = (p) => p.map((v) => v * UNIT);
 
-/** One of her drums' rockets, its nose toward -z, its middle at the origin: rows as kit.js `drum` has them, [z, half width, paint of the band that follows]. */
-export const ROCKET = [[-6, 0.01, 'primer'], [-5.6, 0.45, 'primer'], [-4.2, 1.1, 'primer'], [-3, 1.36, 'mark'], [-2.3, 1.38, 'patch'], [2.6, 1.38, 'accent'], [3.2, 1.38, 'patch'], [4.6, 1.2, 'dark'], [4.6, 0.8, 'soot'], [4.2, 0.01, 'lamp']];
+/** One of her drums' rockets, its nose toward -z, its middle at the origin: rows as kit.js `drum` has them, [z, half width, paint of the band that follows]. Half as wide as the tube it lies in. */
+export const ROCKET = [[-4.5, 0.01, 'primer'], [-4.2, 0.26, 'primer'], [-3.15, 0.63, 'primer'], [-2.25, 0.8, 'mark'], [-1.72, 0.82, 'patch'], [1.95, 0.82, 'accent'], [2.4, 0.82, 'patch'], [3.45, 0.72, 'dark'], [3.45, 0.48, 'soot'], [3.15, 0.01, 'lamp']];
 /** How far along its tube its middle lies, and out from the drum's own. */
-export const LIES = [-1.6, 4.3];
+export const LIES = [-2.7, 4.3];
 /** A turret's frame on her roof (`up` 1) or hung under her (-1): its right, up and aft in hers. */
 const frameOf = (up) => [[up, 0, 0], [0, up, 0], [0, 0, 1]];
-/** Her three rocket drums: where each one's foot stands, and which way up. `high`: its trunnions over its foot; `s`: its size; `tubes`: how many are bored in it; `rests`: how far along it the head of a rocket in one lies. */
-export const DRUM = { s: 0.9, high: 13.8, round: 13.2, pitch: [-20 * DEG, 78 * DEG], rate: [0.5, 0.4], mouth: [0, 4.3, -14.6], tubes: 8, rests: -5.8 };
+/** Her three rocket drums: where each one's foot stands, and which way up. `high`: its trunnions over its foot; `s`: its size, the one number every part of it follows; `tubes`: how many are bored in it; `rests`: how far along it the head of a rocket in one lies. */
+export const DRUM = { s: 0.585, high: 13.8, round: 13.2, pitch: [-20 * DEG, 78 * DEG], rate: [0.5, 0.4], mouth: [0, 4.3, -14.6], tubes: 8, rests: -5.8 };
 export const DRUMS = [{ at: [25, 9.6, -26], up: 1 }, { at: [-25, 9.6, -12], up: 1 }, { at: [0, -12.6, 18], up: -1 }].map((d) => ({ ...d, frame: frameOf(d.up), pivot: [d.at[0], d.at[1] + d.up * DRUM.high * DRUM.s, d.at[2]] }));
 /**
  * Her holding beam's emitter, on a tower at her stern that lifts it over her own gantries and drums: the tower's foot and head, the
@@ -57,7 +57,7 @@ export const SOLIDS = [
     box(both(s, [16, 34.8]), [-10.7, 11], [-60, -41]), box(both(s, [21, 32.4]), [-7.4, 8.2], [-67.6, -60]), // its prow
     ...[15, 39].map((z) => box(both(s, [10.6, 18.4]), [9, 20], [z - 1.5, z + 1.5])), // a gantry's legs
   ]),
-  ...DRUMS.map(({ at: [x, y, z], up }) => box([x - 7.8, x + 7.8], up > 0 ? [y - 1, y + 2] : [y - 2, y + 1], [z - 7.8, z + 7.8])), // a drum's ring
+  ...DRUMS.map(({ at: [x, y, z], up }) => { const r = 8.7 * DRUM.s, under = 1.1 * DRUM.s, over = 2.2 * DRUM.s; return box([x - r, x + r], up > 0 ? [y - under, y + over] : [y - over, y + under], [z - r, z + r]); }), // a drum's ring
   box([-16.8, 16.8], [-12.8, -7.2], [-44, 48]),   // the yard's floor
   box([-16.9, 16.9], [-11.6, 3.2], [-46.4, -33.6]), // what her scrap guns stand in, and the heap and chutes behind
   box([-14, 14], [-8, 5.4], [-33.6, -17]),
@@ -74,7 +74,7 @@ export const SOLIDS = [
 const burns = (at, out, r, long, smoke = 0) => ({ at: world(at), out, r, long, smoke });
 /** In the order the sim has a part at each: her drums, her holding beam, her scrap guns' banks; then what only shows where she breaks. */
 export const FITTINGS = [
-  ...DRUMS.map(({ at, pivot, frame }, i) => ({ name: `drum-${i + 1}`, kind: 'rocketdrum', at: world(pivot), normal: frame[1], frame, size: [120, 120], wound: burns([at[0], at[1] + frame[1][1] * 4, at[2]], frame[1], 40, 60, 260) })),
+  ...DRUMS.map(({ at, pivot, frame }, i) => ({ name: `drum-${i + 1}`, kind: 'rocketdrum', at: world(pivot), normal: frame[1], frame, size: world([19 * DRUM.s, 19 * DRUM.s]), wound: burns([at[0], at[1] + frame[1][1] * 4.4 * DRUM.s, at[2]], frame[1], 44 * DRUM.s, 66 * DRUM.s, 290 * DRUM.s) })),
   { name: 'emitter', kind: 'catchbeam', at: world(CATCH.pivot), normal: [0, 1, 0], frame: CATCH.frame, size: [100, 120], wound: burns([8, 25, 57], [0, 1, 0], 36, 60, 260) },
   ...BANKS.map(({ at, barrels }, i) => ({ name: `bank-${i + 1}`, kind: 'scrapbank', at: world(at), normal: [0, 0, -1], size: [80, 90], barrels, wound: burns([at[0], at[1], -46], [0, 0.2, -1], 34, 40, i === 1 ? 0 : 200) })),
   { name: 'hatch', kind: 'hatch', at: world([0, 0.7, HATCH.face]), normal: [0, 0, -1], size: [100, 60], wound: burns([0, 0.7, 40], [0, 0.3, -1], 20, 30) }, // it opens for her riot line, and is no part to shoot off
@@ -93,7 +93,7 @@ const RUNS = [[0.1, [30, 6, -40], 24], [0.45, [-32, 4, -10], 28], [0.8, [8, 20, 
 /** The ball that holds her, about her middle. */
 export const REACHES = 566;
 /** What the sim hits of each kind of part: a ball about a drum's or the emitter's trunnions; a bank by its box. */
-export const RADII = { rocketdrum: 59.22, catchbeam: CATCH.round * UNIT, scrapbank: 48 };
+export const RADII = { rocketdrum: 9.4 * DRUM.s * UNIT, catchbeam: CATCH.round * UNIT, scrapbank: 48 };
 
 /** What she is planned from, for shipplan.js to finish: a mount for each fitting the sim has a part at, in their order. */
 export const bargePlan = () => ({

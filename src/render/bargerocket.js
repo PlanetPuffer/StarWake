@@ -6,9 +6,16 @@ import { DRUM, LIES, ROCKET, UNIT } from '../gen/warships/bargelayout.js';
 
 const SIZE = DRUM.s * UNIT, HEAD = DRUM.rests - LIES[0], SIDES = 12;
 /** How far behind that point its fire comes out. */
-export const ROCKET_TAIL = (4.4 - HEAD) * SIZE;
+export const ROCKET_TAIL = (ROCKET.at(-1)[0] - HEAD) * SIZE;
+/** …and how far ahead of it its nose is. */
+export const ROCKET_NOSE = (HEAD - ROCKET[0][0]) * SIZE;
+/**
+ * Its ribbon beside an Arsenal's missile's, and the lights at its tail and nose, across: all narrower than its tube. It is seen far off by how bright
+ * the lamp at its nose is, which its body cannot hide as it comes at you, and which is never less than `FAR` of its distance across.
+ */
+export const DRUM_TRAIL = 1.6, FLAME = 6, FAR = 0.008;
 const LIT = 5; // its nozzle glows by so much
-const FIN = [[2.4, 1.2], [4.9, 1.2], [5.6, 3.1], [4.4, 3.1]], THICK = 0.12; // one of four: how far along, how far out
+const FIN = [[1.8, 0.7], [3.65, 0.7], [4.2, 1.6], [3.3, 1.6]], THICK = 0.08; // one of four: how far along, how far out
 
 export function rocketGeometry() {
   const at = [], tone = [], paint = (name) => new Color(BARGE.look.paints[name]).multiplyScalar(name === 'lamp' ? LIT : 1);
