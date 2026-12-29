@@ -537,7 +537,7 @@ test('a whole fight at sector 12 in a full squadron keeps every bus within its l
   sim.invincible = true;
   sim.spawnBoss(sim.player.flight.position.clone().add(new Vector3(0, 0, -400)), 'droneswarm');
   assert.equal(sim.swarm.N, 270);
-  const HEARD = ['burst', 'ram', 'fell', 'change', 'lights', 'volley', 'light', 'shot', 'dive', 'drop', 'gore', 'shut', 'bump', 'hit', 'jumpIn', 'rack', 'jumpOut', 'lightsOut', 'peels', 'clamps', 'shaken', 'bites', 'snaps', 'wakes', 'lays', 'salvo'];
+  const HEARD = ['burst', 'ram', 'fell', 'change', 'lights', 'volley', 'light', 'shot', 'dive', 'drop', 'gore', 'shut', 'bump', 'hit', 'jumpIn', 'rack', 'jumpOut', 'lightsOut', 'peels', 'clamps', 'shaken', 'bites', 'snaps', 'wakes', 'lays', 'salvo', 'charges', 'slug', 'comes', 'drives'];
   for (let i = 0; i < 100 / DT; i++) {
     const c = controls(sim);
     sim.step(DT, { ...c, fire: true });

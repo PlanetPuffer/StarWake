@@ -78,7 +78,7 @@ export const SWARM_SAYS = Object.freeze({
   twoLeft: ["THAT'S ONE · ITS DRONES ARE ALL GONE", 'ONE DOWN, AND NONE LEFT TO RAM · TWO TO GO', 'FIRST ONE GONE · TWO STILL GIVE THE ORDERS'],
   one: ["THAT'S TWO · A FEW MORE WILL RAM · ONE LEFT", 'TWO DOWN · THE LAST ONE HAS THEM ALL NOW', 'ONE LEFT · IT HAS ALL OF THEM, AND THROWS SOME'],
   three: ["THAT'S THREE · THEY'RE GOING DARK", 'THREE DOWN · THE LIGHTS ARE GOING OUT', "THAT'S THE THIRD · THEY'VE STOPPED"],
-  wakes: ["WAIT · ONE MORE JUST LIT UP IN THERE", "IT'S NOT OVER · A FOURTH ONE, A BIG ONE", 'HOLD ON · A FOURTH WAS HIDING IN THERE'],
+  wakes: ["WAIT · ONE MORE JUST LIT UP · IT HAS ALL THE REST", "IT'S NOT OVER · A FOURTH, A BIG ONE · IT'S CALLING THEM", 'HOLD ON · A FOURTH WAS HIDING · THEY ANSWER TO IT'],
   drill: ["IT'S A DRILL · BOOST CLEAR · ROCKS WON'T STOP IT", 'DRILL FORMING · OUTRUN IT OR SHOOT ITS POINT', "THEY'RE SPINNING UP A DRILL · BREAK ITS POINT, OR BOOST"],
   peels: ['SOME ARE BLINKING · THEY WANT YOUR HULL · BOOST CLEAR', 'A FEW ARE COMING TO CLAMP ON · SHOOT THEM OR BOOST', 'BLINKING ONES CLAMP ON · DO NOT LET THEM NEAR'],
   ship: ['LAUNCH SHIP IS BACK · THEY ARE BUILDING A WARSHIP', "MORE DRONES · THEY'RE MAKING A WARSHIP OF THEMSELVES", 'THEY ARE LINING UP INTO A WARSHIP'],
@@ -863,6 +863,8 @@ export function messageFor(ev, sim) {
       if (ev.what === 'burst') return ev.mate ? onMate(ev, sim, 'DRONES') : null;
       if (ev.what === 'peels') return ev.mate ? onMate(ev, sim, 'CLAMPS') : ev.first ? swarmSays('peels', sim, 'bad') : null;
       if (ev.what === 'lays') return ev.mate ? onMate(ev, sim, 'BROADSIDE') : null; // yours is under the reticle
+      if (ev.what === 'charges') return ev.mate ? onMate(ev, sim, 'BOW GUN') : null;
+      if (ev.what === 'comes') return ev.mate ? onMate(ev, sim, 'RAM') : null;
       if (ev.what === 'wakes') return swarmSays('wakes', sim, 'bad');
       if (ev.what === 'fell') return swarmSays(ev.left === 0 ? 'three' : `${ev.left === 2 ? 'two' : 'one'}${ev.rams ? '' : 'Left'}`, sim, 'good');
       if (ev.what === 'change' && ev.shape === 'drill' && !ev.first) return ev.mate ? onMate(ev, sim, 'DRILL') : ev.fresh ? swarmSays('drill', sim, 'bad') : null;

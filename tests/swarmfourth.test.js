@@ -6,6 +6,7 @@ import { Vector3 } from 'three';
 import { layShip } from '../src/sim/droneship.js';
 import { SWARM, droneCount } from '../src/sim/droneswarm.js';
 import { DT, controls } from './simkit.js';
+import { bossBar, broadsideWarning } from '../src/ui/hud.js';
 import { swarmSim } from './swarmkit.js';
 
 const W = SWARM.wake;
@@ -30,7 +31,18 @@ function third({ seed = 3, sector = 8 } = {}) {
   };
   return { sim, s: sim.swarm, events, step, until, beside };
 }
-const built = (t) => t.until(() => t.s.shape === 'ship' && t.s.act === 'hold');
+/** …at half its hull, so that the warship is laid down, and built. */
+const half = (t) => {
+  t.until(() => t.s.fourth?.ship.alive && t.s.wakes === null && t.s.woke < Infinity);
+  const { dmg } = t.s.fourth.ship;
+  dmg.staying.seal = 0;
+  dmg.hull = dmg.hullMax / 2;
+  t.s.fourth.ship.phase = 2;
+  t.until(() => t.s.shape === 'ship');
+};
+const built = (t) => { half(t); t.until(() => t.s.act === 'hold'); };
+/** The warship set to do `act` next, at you, from where `beside` (as t.beside) puts you. */
+const sets = (t, act) => { Object.assign(t.s.ship, { act: null, side: 0, reload: 0, waits: 0, last: null, times: 0 }); t.until(() => t.s.ship.act, 4); assert.equal(t.s.ship.act, act); };
 const said = (events, what) => events.filter((e) => e.type === 'swarm' && e.what === what);
 
 test('every drone has a place in the ship, for any number of them, and with fewer it is as long and thinner', () => {
@@ -41,27 +53,69 @@ test('every drone has a place in the ship, for any number of them, and with fewe
   assert.ok(whole.plates.length > 150);
 });
 
-test('the third command drone down is not the end: it goes dark, the fourth wakes, and the bar never says it is won', () => {
+test('the third command drone down is not the end: it goes dark, the bar empties, then the fourth wakes and it climbs to half', () => {
   const t = third(), { sim, s, events } = t;
   assert.equal(s.shape, 'dark');
   assert.ok(sim.boss.alive && !s.done);
-  assert.ok(Math.abs(s.bar() - 0.25) < 1e-9, `the bar: ${s.bar()}`);
+  assert.equal(s.bar(), 0);
   assert.deepEqual(said(events, 'fell').map((e) => e.left), [0]);
   assert.equal(said(events, 'wakes').length, 0);
   t.until(() => said(events, 'wakes').length > 0, W.calm + 0.2);
   assert.ok(s.fourth.ship.dmg.staying.seal > 0, 'sealed as it wakes');
+  const seen = [];
+  for (let k = 0; k < (W.climbs + 0.1) / DT; k++) { t.step(); seen.push(s.bar()); }
+  assert.ok(seen.every((v, k) => k === 0 || v >= seen[k - 1]) && seen[Math.floor(seen.length / 2)] < 0.35, 'it climbs, it does not jump');
+  assert.equal(seen.at(-1), 0.5);
+  assert.deepEqual(bossBar(sim).marks, [0.25]);
   assert.equal(events.filter((e) => e.type === 'explode' && e.role === 'droneswarm').length, 0);
 });
 
-test('the launch ship comes back and fills the ranks, never more drones than it came with, and they build the ship', () => {
+test('the fourth flies them all in rounds of the earlier attacks, each with something beside it and never the same twice running, till half its hull', () => {
+  const kinds = new Set();
+  for (const seed of [3, 4, 5]) {
+    const t = third({ seed }), { sim, s, events } = t;
+    t.until(() => said(events, 'wakes').length > 0);
+    events.length = 0;
+    const full = droneCount(8);
+    for (let k = 0; k < 40 / DT; k++) {
+      t.step();
+      let n = 0;
+      for (let i = 0; i < s.N; i++) if (s.state[i] !== 0) n++;
+      assert.ok(n <= full, 'never more of them than it came with');
+      assert.equal(s.ship, null, 'no warship yet');
+    }
+    const rounds = said(events, 'change').map((e) => e.shape);
+    assert.ok(rounds.length >= 4, `${rounds}`);
+    rounds.forEach((shape, k) => { kinds.add(shape); assert.notEqual(shape, rounds[k - 1]); });
+    assert.ok(said(events, 'burst').length > 0 || said(events, 'peels').length > 0, 'something beside them');
+    assert.equal(sim.boss.alive, true);
+    half(t);
+  }
+  assert.ok(kinds.size >= 5, [...kinds].join());
+});
+
+test('it brings them up to a little over half as it wakes, if there are fewer', () => {
+  const t = third(), { s } = t, live = () => s.state.filter((x) => x !== 0).length;
+  for (let i = 0, n = 0; i < s.N; i++) if (s.state[i] === 2 && n++ % 4) s.state[i] = 0;
+  assert.ok(live() < 0.3 * s.N);
+  t.until(() => s.launch);
+  assert.equal(live(), Math.round(W.enough * s.N));
+  t.until(() => !s.launch);
+  t.until(() => s.act === 'hold', 12);
+  assert.ok(s.flying(3) > 0.4 * s.N);
+});
+
+test('at half its hull the launch ship comes back and fills the ranks, never more drones than it came with, and they build the ship', () => {
   for (const sector of [5, 12]) {
     const t = third({ sector }), { s } = t, N = droneCount(sector);
-    let bar = s.bar(), most = 0;
+    half(t);
+    let bar = s.bar(), most = 0, whole = 0;
     for (let k = 0; k < 18 / DT; k++) {
       t.step();
       let n = 0;
       for (let i = 0; i < s.N; i++) if (s.state[i] !== 0) n++;
       most = Math.max(most, n);
+      whole = Math.max(whole, s.ship.whole.reduce((a, b) => a + b, 0));
       assert.ok(s.bar() <= bar + 1e-9, 'the bar only falls');
       bar = s.bar();
     }
@@ -69,7 +123,6 @@ test('the launch ship comes back and fills the ranks, never more drones than it 
     assert.ok(most <= N && most > 0.98 * N, `${most} of ${N}`);
     assert.equal(s.shape, 'ship');
     assert.equal(s.launch, null);
-    const whole = s.ship.whole.reduce((a, b) => a + b, 0);
     assert.ok(whole > 0.8 * s.ship.sheets.length, `${whole} of ${s.ship.sheets.length} sheets`);
   }
 });
@@ -84,13 +137,15 @@ test('found in the dark and hurt, it wakes at once', () => {
 /** Its broadsides for `seconds` on you, off its side when the first is laid: what they took of you, holding still or (`dives`) boosting under its keel from as you see it lit. */
 function broadsides(seed, dives, seconds = 22) {
   const t = third({ seed, sector: 8 }), { sim, s, events } = t, f = sim.player.flight;
-  t.until(() => { if (s.shape === 'ship') t.beside(175); return s.shape === 'ship' && s.act === 'hold'; });
+  half(t);
+  t.until(() => { t.beside(175); return s.act === 'hold'; });
   sim.invincible = false;
   Object.assign(sim.player.dmg, { hull: 1e6, hullMax: 1e6, shield: 0, shieldMax: 0 });
   events.length = 0;
   const at = f.position.clone(), before = s.shots;
   for (let k = 0; k < seconds / DT; k++) {
     const { side, lay } = s.ship;
+    s.ship.times = 0; // its side again, for as long as it bears
     if (dives) { // down while it is lit, and back level with it after
       const to = side && lay > 0.6 ? -1 : side ? 0 : Math.sign(Math.round((s.at.y - at.y) / 20));
       at.y += to * 95 * DT;
@@ -199,4 +254,66 @@ test('the fourth killed before its lights are all back: the dark ones break up t
   }
   assert.ok(!c.ship.alive);
   t.until(() => !sim.swarm, 12);
+});
+
+/** What each of its other attacks takes of you: set off from where `at` puts you, then `input` flown (or held still) till it is over. */
+function takes(act, at, input = null, seed = 3) {
+  const t = third({ seed }), { sim, s, events } = t, p = sim.player;
+  built(t);
+  at(t);
+  sets(t, act);
+  sim.invincible = false;
+  Object.assign(p.dmg, { hull: 1e6, hullMax: 1e6, shield: 0, shieldMax: 0 });
+  events.length = 0;
+  const from = sim.time, there = p.flight.position.clone();
+  let k = 0;
+  while (k++ < 9 / DT && (s.ship?.act === act || s.state.some((x) => x === 4))) {
+    if (!input) { p.flight.position.copy(there); p.flight.velocity.set(0, 0, 0); }
+    t.step(input ? input(t) : { throttle: 0 });
+  }
+  return { lost: 1e6 - p.dmg.hull, first: events.find((e) => e.type === 'swarm' && ['slug', 'drives', 'ram'].includes(e.what)), from, t };
+}
+const AHEAD = (t) => t.beside(0, 0, 320), UNDER = (t) => t.beside(0, 150), ASTERN = (t) => t.beside(0, 0, -300);
+const aside = ({ s }) => ({ aimDir: s.up.clone(), throttle: 1, boost: true });
+
+test('ahead of it is its bow gun, under it the stream off its deck, astern of it the ship itself: each with its sign, each hits one who stays, hardly one who goes', () => {
+  for (const [act, at, sign] of [['bow', AHEAD, SWARM.ship.bow.tell], ['stream', UNDER, SWARM.ship.stream.tell], ['drive', ASTERN, SWARM.ship.drive.tell]]) {
+    let stays = 0, goes = 0;
+    for (const seed of [3, 4]) {
+      const a = takes(act, at, null, seed);
+      assert.ok(a.first && a.first.at - a.from > sign - 3 * DT, `${act}: its sign first`);
+      stays += a.lost;
+      goes += takes(act, at, aside, seed).lost;
+    }
+    assert.ok(stays > 45, `${act}: staying lost ${stays}`);
+    assert.ok(goes < 0.45 * stays, `${act}: going lost ${goes} of ${stays}`);
+  }
+});
+
+test('wherever you stay about it you meet more than one of its attacks, and the stream thins it', () => {
+  for (const at of [(t) => t.beside(200), (t) => t.beside(0, 170), (t) => t.beside(0, 0, -260), (t) => t.beside(0, 0, 300)]) {
+    const t = third(), { s, sim } = t, acts = new Set();
+    built(t);
+    let was = null;
+    for (let k = 0; k < 32 / DT; k++) {
+      at(t);
+      t.step({ throttle: 0 });
+      if (s.ship.act && s.ship.act !== was) acts.add(s.ship.act);
+      was = s.ship.act;
+    }
+    assert.ok(acts.size >= 2, [...acts].join());
+    assert.ok(sim.boss.alive);
+  }
+  const { t } = takes('stream', UNDER);
+  assert.ok(t.s.flying(3) <= t.s.N - SWARM.ship.stream.many[0] + 1);
+});
+
+test('its warnings: BROADSIDE, BOW GUN and BREAK ASIDE under the reticle for you, the comms for a wingman', () => {
+  for (const [at, act, words] of [[AHEAD, 'bow', 'BOW GUN'], [ASTERN, 'drive', 'BREAK ASIDE']]) {
+    const t = third();
+    built(t);
+    at(t);
+    sets(t, act);
+    assert.equal(broadsideWarning(t.sim), words);
+  }
 });

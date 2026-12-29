@@ -243,7 +243,7 @@ const music = () => [
 function swarm() {
   const hum = (at, seconds, share, from = 1, to = from) => [at, 'swarmHum', { seconds, share, from, to }], hums = (at, n, share) => Array.from({ length: n }, (_, i) => hum(at + i, 1, share));
   const place = (side, near = 0.7) => ({ near, side, level: 1, theirs: true }), round = (i, n) => place(Math.sin((i / n) * 2 * Math.PI)); // one of `n` places round you
-  const { cage, spear, wall, guns, run: dive, stage } = SWARM, shut = cage.hold - 0.8, [shots] = stage.shots, [missiles] = stage.missiles; // (as it fights with all three command drones)
+  const { cage, spear, drill, wall, guns, run: dive, stage } = SWARM, shut = cage.hold - 0.8, [shots] = stage.shots, [missiles] = stage.missiles; // (as it fights with all three command drones)
   return [
     entry('The Swarm', 'The drones, all of them', 'They are near you: one hum for all of them, louder the nearer', 6.4, hums(0, 6, 1)),
     entry('The Swarm', 'The drones, few left', 'The same hum with one in five left: its weight is gone', 6.4, hums(0, 6, 0.2)),

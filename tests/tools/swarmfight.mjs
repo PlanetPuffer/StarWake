@@ -1,11 +1,13 @@
 // The Swarm's fight by scripted hands: what each of its shapes lands on a pilot who heeds it and one who does not, what a
 // whole minute of it lands phase by phase, and how long the fight lasts against the boss survey's loadouts
 // (tests/bosstimekit.js), in open space, wingless.
-//   node tests/tools/swarmfight.mjs [landed|minute|lasts] [--sectors 5,8,12] [--seeds n] [--loadout stock,rail]
+//   node tests/tools/swarmfight.mjs [landed|minute|lasts|seen] [--sectors 5,8,12] [--seeds n] [--loadout stock,rail]
 //                                  [--set '{"ram":{"damage":8}}'] [--boss carrier,prism,…]
 // `landed`: hull and shield lost a time the shape is flown (from its first drone leaving to its end).
 // `minute`: the same a minute of whatever it chooses to fly, the half minute from the start and from each command drone's
 // fall (with the drones that come to ram), the pilot not firing. `--boss`: other bosses the same way, a phase each.
+// `seen`: a fight flown with the ship's own hull by the boss tests' pilot, `--share` of every hit landing (0.6: hands that dodge some): how long, who won,
+// the seconds each command drone took, and how often each attack was met. `--loadout`: rail and pulse, half and stock unless told.
 // Pilots (tests/swarmkit.js): `still` sits where it is and `straight` holds its course at full throttle; `round` circles it, never dodging; `heeds` answers each shape: across a
 // wall's way while it lights, weaving round a ring or a Defend, across the dive's line with boost as missiles come, aside
 // from the spear, away from the drill, and out of the cage's opening; it boosts those on its hull off.
@@ -77,5 +79,31 @@ if (what === 'lasts' || what === 'all') {
       times.sort((x, y) => x - y);
       console.log(`sector ${sector} ${name.padEnd(13)} middle ${times[times.length >> 1].toFixed(0)}   of ${times.map((t) => t.toFixed(0)).join(' ')}`);
     }
+  }
+}
+if (what === 'seen') {
+  const fights = bossFights({ world, boss, ai, run, loadout, progress, guns, flight, tuning, stages }), share = Number(opt('share', 0.6));
+  for (const sector of SECTORS) for (const name of ONLY ?? ['rail', 'pulse', 'half', 'stock']) {
+    const met = {}, spans = [0, 0, 0, 0], times = [];
+    let won = 0;
+    for (let seed = 1; seed <= SEEDS; seed++) {
+      const called = new Map();
+      let peeled = 0, was = 0;
+      const meet = (what) => { met[what] = (met[what] ?? 0) + 1; };
+      const watch = (sim, _, t) => {
+        const s = sim.swarm;
+        if (!s) return;
+        for (const F of s.pair ? [s, s.second] : [s]) if (called.get(F) !== F.called && F.called >= 0) { called.set(F, F.called); meet(F.shape); }
+        const few = s.clamps.drones.length;
+        if (few > 0 && peeled === 0) meet('clamps');
+        peeled = few;
+        spans[Math.min(3, s.commands.filter((c) => c.fell).length)] += t - was;
+        was = t;
+      };
+      const r = fights.fight('droneswarm', name, { sector, seed, limit: 420, share, mortal: true, watch });
+      if (Number.isFinite(r.time)) { won++; times.push(r.time); }
+    }
+    times.sort((x, y) => x - y);
+    console.log(`sector ${sector} ${name.padEnd(8)} won ${won} of ${SEEDS}, middle ${times.length ? times[times.length >> 1].toFixed(0) : '-'} s; by command drones down ${spans.map((v) => (v / SEEDS).toFixed(0)).join(' ')} s; met a fight: ${Object.entries(met).map(([k, n]) => `${k} ${(n / SEEDS).toFixed(1)}`).join(', ')}`);
   }
 }

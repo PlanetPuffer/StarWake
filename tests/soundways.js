@@ -110,6 +110,8 @@ export const WAYS = {
   soundNears: { far: [0], near: [5] },
   violetNears: { far: [0], near: [7] },
   spearDraws: { tell: [1.3] },
+  drillWinds: { tell: [1.4] },
+  drillTurns: { free: [false], rock: [true] },
   spearRoars: { opening: [true], on: [false] },
   stand: { compact: ['compact'], hegemony: ['hegemony'], bloom: ['bloom'], rogue: ['rogue'] },
   stolenShot: { bolt: [false], slug: [true] },
