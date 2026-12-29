@@ -1,7 +1,8 @@
 // The ground of your base for the attackers' vehicles (vehicles.js): a lane beside each of the ways laid by hand
 // (gen/baseplan.js WAYS), measured once, so that none is ever off the open ground, which section of its wall closes each,
 // and what of yours there is to shoot at.
-import { FILL, LOTS, SPOTS, TOWN_FOOT, WAYS, brink, offWall } from '../gen/baseplan.js';
+import { FILL, LOTS, SPOTS, TOWN_FOOT, WAYS, WAYS_BY_GARAGE, brink, offWall } from '../gen/baseplan.js';
+import { offGarage } from '../gen/garageplan.js';
 import { LEAP } from '../gen/shipkit/stalkerleap.js';
 import { hypot2 } from './hypot.js';
 import { HELD, JOINS, PASSED, leftOf } from './vehicles.js';
@@ -24,8 +25,8 @@ const RAM = 10.5, SWINGS = 29, STANDS = 60; // units: a tank's ram ahead of its 
 const HALTS = { first: [86, 106], more: [8, 32] };
 const STEP = 6, HALF = 7, LEGS_OUT = [9.6, 9.1, 8.7, 8.2, 7.7], NARROW = 5, WALL_NEAR = 24, LEAN = 0.6; // units between a lane's points, a vehicle's half width with room to spare, and a stalker's across its feet; its most off the middle by the wall; how fast a lane may leave the middle
 const TAKEN = [...SPOTS.map(({ x, z, r }) => [x, z, r]), ...LOTS.map(({ x, z }) => [x, z, 27]), ...FILL.map(({ x, z }) => [x, z, 15])];
-/** Whether a vehicle may stand at (x, z), the wall aside. */
-export const openAt = (x, z, half = HALF) => hypot2(x, z) > TOWN_FOOT - 4 && hypot2(x, z) < brink(Math.atan2(z, x)) - 20 && TAKEN.every(([p, q, r]) => hypot2(x - p, z - q) > r + half);
+/** Whether a vehicle may stand at (x, z), the wall aside; `garage`: with that on its lot. */
+export const openAt = (x, z, half = HALF, garage = false) => (!garage || offGarage(x, z) > half) && hypot2(x, z) > TOWN_FOOT - 4 && hypot2(x, z) < brink(Math.atan2(z, x)) - 20 && TAKEN.every(([p, q, r]) => hypot2(x - p, z - q) > r + half);
 
 /** Way `way` measured: its middle every STEP (`x, z`, the way across it `nx, nz`), and where it meets the wall's line (`breach`, a point's place). */
 function middleOf(way) {
@@ -53,7 +54,7 @@ function laneOf(way, aside, { half = HALF, clearOf = CLEAR_OF, from = 0, off = S
   const room = out.map(({ x, z, nx, nz }, i) => {
     const most = offWall(x, z) < WALL_NEAR ? NARROW : i < from ? LANES.tank[1] : Math.abs(aside);
     let a = 0;
-    while (a < most && openAt(x + nx * sign * (a + 1), z + nz * sign * (a + 1), half) && (most === NARROW || offWall(x + nx * sign * (a + 1), z + nz * sign * (a + 1)) > 11 + half)) a++;
+    while (a < most && openAt(x + nx * sign * (a + 1), z + nz * sign * (a + 1), half, way.garage) && (most === NARROW || offWall(x + nx * sign * (a + 1), z + nz * sign * (a + 1)) > 11 + half)) a++;
     return a;
   });
   for (let i = 1; i < room.length; i++) room[i] = Math.min(room[i], room[i - 1] + STEP * LEAN);
@@ -73,7 +74,7 @@ function shieldLane(way) {
 /** The lane of `way` a stalker walks: its middle, or as near it as its legs have room, over a few points, and straight on at the wall. */
 function straightOf(way) {
   const { out, breach } = middleOf(way), by = [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5];
-  const aside = (x, z, nx, nz) => { for (const half of LEGS_OUT) { const a = by.find((k) => openAt(x + nx * k, z + nz * k, half)); if (a !== undefined) return a; } return 0; };
+  const aside = (x, z, nx, nz) => { for (const half of LEGS_OUT) { const a = by.find((k) => openAt(x + nx * k, z + nz * k, half, way.garage)); if (a !== undefined) return a; } return 0; };
   const off = out.map(({ x, z, nx, nz }, i) => (Math.abs(i - breach) <= Math.ceil(LEAP.from / STEP) + 1 ? 0 : aside(x, z, nx, nz)));
   const ease = (from, step) => { for (let i = from; i >= 0 && i < off.length; i += step) { const was = off[i - step] ?? 0, least = Math.abs(was) - STEP * LEAN / 2; if (least > Math.abs(off[i])) off[i] = Math.sign(was) * least; } };
   ease(1, 1); ease(off.length - 2, -1);
@@ -103,10 +104,11 @@ const goesBy = (points, at, clear) => points.every((p, i) => {
   return long < 1e-6 || on < -clear.behind || on - long > clear.ahead || Math.abs(dx * z - dz * x) / long > clear.beside;
 });
 const lanes = new Map();
-/** The lane a `kind` drives of way number `w`, `i` of its squad; `follows`: one that comes behind a shield vehicle, on that one's own. */
-export function laneFor(w, kind, i, follows = false) {
-  const aside = follows ? 'behind' : kind === 'tank' ? LANES.tank[i] : LANES[kind] ?? kind, key = `${w} ${aside}`;
-  if (!lanes.has(key)) lanes.set(key, kind === 'stalker' ? straightOf(WAYS[w]) : kind === 'shield' ? shieldLane(WAYS[w]) : follows ? laneOf(WAYS[w], laneFor(w, 'shield', 0).side * SHIELD.aside, { half: SHIELD.half, from: JOINS }) : laneOf(WAYS[w], aside, kind === 'flaktank' ? { off: STANDS, passed: PASSED } : {}));
+/** The lane a `kind` drives of way number `w` of `ways`, `i` of its squad; `follows`: one that comes behind a shield vehicle, on that one's own. */
+export function laneFor(w, kind, i, follows = false, ways = WAYS) {
+  const way = ways[w];
+  const aside = follows ? 'behind' : kind === 'tank' ? LANES.tank[i] : LANES[kind] ?? kind, key = `${way.garage ? 'by the garage ' : ''}${w} ${aside}`;
+  if (!lanes.has(key)) lanes.set(key, kind === 'stalker' ? straightOf(way) : kind === 'shield' ? shieldLane(way) : follows ? laneOf(way, laneFor(w, 'shield', 0, false, ways).side * SHIELD.aside, { half: SHIELD.half, from: JOINS }) : laneOf(way, aside, kind === 'flaktank' ? { off: STANDS, passed: PASSED } : {}));
   return lanes.get(key);
 }
 const GOLDEN = 0.618, within = ([a, b], k) => a + (b - a) * (k % 1);
@@ -120,10 +122,11 @@ export function halt({ points, breach, left }, i, n) {
 // ---------- in the fight ----------
 
 const SPIRE = 45; // units: how wide of the tower's spire a stalker comes down, which is no part of the ground as it is flown over (basestands.js createTops)
-/** Your base as createVehicles' `ground`: its `guns` (createBaseGuns'), and what stands in `sim.standing` as the fight begins. */
-export function baseGround(sim, guns) {
+/** Your base as createVehicles' `ground`, `garage` whether it has one, broken or not: its `guns` (createBaseGuns'), and what stands in `sim.standing` as the fight begins. */
+export function baseGround(sim, guns, garage = false) {
+  const ways = garage ? WAYS_BY_GARAGE : WAYS;
   return {
-    ways: WAYS, lane: laneFor, atGoal: JOBS[0], halt,
+    ways, lane: (w, kind, i, follows) => laneFor(w, kind, i, follows, ways), atGoal: JOBS[0], halt,
     marks: [...guns.guns.map(({ ship }) => ({ e: ship, kind: 'gun' })), ...sim.standing.map((s) => ({ e: s, kind: s.stand.kind }))],
     closes: (way) => sim.standing.find((s) => s.stand.at === `wall${way.section}`) ?? null,
     route: sim.terrain.wayTo, tall: (x, z) => Math.hypot(x, z) < SPIRE,

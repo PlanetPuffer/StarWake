@@ -6,6 +6,7 @@
 import { Quaternion, Vector3 } from 'three';
 import { postKey } from './base.js';
 import { CROWN } from './baseground.js';
+import { GARAGE, HALL, RAMP, hallEnd, liftAt } from '../gen/garageplan.js';
 import { DECK, LEAN, PORT_YAW, onPier, padAt, padWide, portAt, portPlan, rim, standAt } from '../gen/baseport.js';
 import { BASTION, FILL, LEVEL, LOTS, OUTPOSTS, POST_FLOOR, POST_GUNS, POST_PADS, POST_WALL, SECTIONS, WALL, grownBy, onPost, sideOf, wallHigh } from '../gen/baseplan.js';
 
@@ -31,6 +32,15 @@ const BODIES = Object.freeze({
   beacon: [[[18, 18, 6], [10, 10, 17, 0, -1], [4, 4, 35]], [[18, 18, 6], [10, 10, 17, 0, -1], [5, 5, 47]], [[18, 18, 6], [9, 9, 23, 0, -1], [6, 6, 60]]],
   medical: [[[24, 19, 11]], [[23, 18, 12], [11, 8, 17, -9, -3]], [[24, 19, 12], [13, 8, 17, -7, -3]]],
   builders: [[[23, 19, 12], [10, 9, 33, 2, -2]], [[23, 19, 16], [12, 11, 42, 3, -2]], [[24, 19, 18], [16, 12, 60, 2, 0]]],
+});
+/** The Garage's, as BODIES: its hall and roof, its watch tower, its ramp in steps from level II, and the lift with the foot of its gantry on either side. */
+const GARAGE_BODIES = [1, 2, 3].map((level) => {
+  const x1 = hallEnd(level), lift = liftAt(level), long = RAMP.foot - RAMP.top, high = [22, 38, 38][level - 1], steps = level > 1 ? [0, 1, 2, 3] : [];
+  return [
+    [(x1 - HALL.x) / 2 + HALL.side + 1, (HALL.front - HALL.back) / 2 + 1, high, (x1 + HALL.x) / 2, (HALL.front + HALL.back) / 2], [6, 6, [26, 42, 46][level - 1], HALL.x - 3.2, HALL.back + 5.4],
+    ...steps.map((k) => [RAMP.half + 1, long / 8, 4 + (15.6 * (k + 1)) / 4, RAMP.x, RAMP.foot - (long * (k + 0.5)) / 4]), ...(level > 1 ? [[RAMP.half + 1, (RAMP.top - HALL.back) / 2, 20, RAMP.x, (RAMP.top + HALL.back) / 2]] : []),
+    [11.4, 11.4, 6, lift.x, lift.z], ...[-1, 1].map((e) => [2.6, 3, 17, lift.x + e * (lift.r + 1.2), lift.z - 7]), [9, 2.6, 24, lift.x, lift.z - 5.4],
+  ];
 });
 /** What the town grows by, as BODIES. */
 const GROWN = Object.freeze({ houses: [16, 13, 13], greenhouse: [12, 14, 6], market: [16, 10, 7], garden: [15, 15, 4] });
@@ -128,6 +138,8 @@ export function standsOf(base) {
     const b = base.lots[lot.id];
     if (b && !b.broken) out.push({ at: lot.id, kind: 'building', id: b.id, x: lot.x, z: lot.z, hull: STAND_HULL.building[b.level - 1], solids: bodyOf(BODIES[b.id][b.level - 1], lot) });
   }
+  const garage = base.lots[GARAGE.id];
+  if (garage && !garage.broken) out.push({ at: GARAGE.id, kind: 'building', id: 'garage', x: GARAGE.x, z: GARAGE.z, hull: STAND_HULL.building[garage.level - 1], solids: bodyOf(GARAGE_BODIES[garage.level - 1], GARAGE) });
   for (const s of SECTIONS) {
     const w = base.walls[s.id];
     if (!w || w.broken) continue;

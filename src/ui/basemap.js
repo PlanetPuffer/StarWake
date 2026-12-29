@@ -3,7 +3,7 @@
 // (`onAct`), and the map is drawn again from the save that comes back. Mouse and keys.
 import { LANDINGS, PADS, SECTIONS, STRIP, STRIP_END, WALL, brink } from '../gen/baseplan.js';
 import { BASE_NAME, SHIP_PRICES, movesFor, placeOf, thingAt } from '../sim/base.js';
-import { BEGINS, VIEW, baseMapModel, nearest, shift, thingName } from './basemodel.js';
+import { BEGINS, VIEW, baseMapModel, homeOf, nearest, shift, thingName } from './basemodel.js';
 import { scoreText } from './figures.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -39,6 +39,14 @@ export const SIGNS = Object.freeze({
   post: ['M-12 9L-3 1H8L12 9ZM-8 -1V-7L-4 -11L0 -7V-1ZM2 -1V-4L5 -7L8 -4V-1Z', bar(-8, 5.6, 9, 5.6, 1.8)],
   sat: [`${bar(-13, 1, -5, 1, 6)}${bar(5, 1, 13, 1, 6)}M-3.4 11L-5 1H5L3.4 11Z`, 'M-7 -9A7.6 7.6 0 0 0 7 -9L2 -5V2H-2V-5Z'],
   port: ['M-12 9V-2A6 6 0 0 1 0 -2A6 6 0 0 1 12 -2V9H8.4V0A2.4 2.4 0 0 0 3.6 0V9H-3.6V0A2.4 2.4 0 0 0 -8.4 0V9Z', bar(-9, -10, 9, -10, 2) + bar(-5, -10, -5, -6, 1.6)],
+  garage: ['M-11 9V-3A11 7 0 0 1 11 -3V9H8V0H-8V9Z', 'M-6 9V5L-4 2H4L6 5V9Z'],
+  tank: ['M-11 8L-9 2H9L11 8Z', `M-5 1V-4H4V1Z${bar(3, -2, 12, -3.4, 2.4)}`],
+  flaktank: ['M-11 8L-9 2H9L11 8Z', `M-5 1V-2H4V1Z${bar(-2, -2, 3, -10, 2.2)}${bar(2, -1, 7, -9, 2.2)}`],
+  siegegun: ['M-11 8L-9 2H9L11 8Z', bar(-6, 1, 6, -8, 5)],
+  rack: ['M-11 8L-9 2H9L11 8Z', `${bar(-7, -2, 5, -9, 2.8)}${bar(-5, 1.4, 7, -5.6, 2.8)}`],
+  shield: ['M-11 9L-9 4H9L11 9Z', 'M-10 2A10 11 0 0 1 10 2H7A7 8 0 0 0 -7 2Z'],
+  arcgun: ['M-11 8L-9 2H9L11 8Z', 'M-1 1L-5 -4H-1L-3 -11L5 -3H1L4 1Z'],
+  greatrockets: ['M-11 9L-9 4H9L11 9Z', `${bar(-8, 2, 1, -8, 4.4)}${bar(-1, 3, 8, -7, 4.4)}`],
   wall: ['M-12 7V-3H-8V-7H-3V-3H3V-7H8V-3H12V7Z', ''],
   tower: ['M0 -12C6 -5 6 5 3 10H-3C-6 5 -6 -5 0 -12Z', disc(0, -1, 2.8)],
   ship: ['M0 -11L3 -1L11 4V8L2 5.6L0 10L-2 5.6L-11 8V4L-3 -1Z', 'M0 -6L1.6 1L0 3L-1.6 1Z'],
@@ -164,8 +172,8 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
   let visit = null; // on a visit, or before you defend it, with no dock round it: `{ hull, foe }` (see show)
   let progress = null, readOnly = false, model = null, drag = null, dragged = false;
   let pointer = null, hold = null; // where the pointer last was on the screen, and the thing from the store that hangs at it
-  let kept = null, pick = null, row = null, move = null, ask = null, at = 's1', first = 'ground'; // `at`: the map's one tab stop; `first`: where you begin (BEGINS)
-  const ui = () => ({ pick, move, ask });
+  let kept = null, pick = null, row = null, move = null, ask = null, at = 's1', first = 'ground', wanted = null; // `wanted`: the make of vehicle on sale; `at`: the map's one tab stop; `first`: where you begin (BEGINS)
+  const ui = () => ({ pick, move, ask, make: wanted });
   /** What is off the ground or in hand (see basemodel.js). */
   const held = () => model.held;
 
@@ -224,9 +232,13 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
     for (const part of panel.parts) {
       if (part.title) make('p', 'bm-sub bm-part', side, part.title);
       if (part.empty) make('p', 'bm-sub', side, part.empty);
+      if (part.choice) {
+        const box = make('div', 'bm-first bm-makes', side);
+        for (const c of part.choice) actButton(box, c, c.on ? 'on' : '').setAttribute('aria-pressed', String(c.on));
+      }
       for (const r of part.rows) rowIn(side, r);
     }
-    side.querySelector('.bm-row.on')?.scrollIntoView?.({ block: 'nearest' }); // the list is longer than a short window
+    [...side.querySelectorAll('.bm-row.on')].at(-1)?.scrollIntoView?.({ block: 'nearest' }); // the list is longer than a short window
     if (panel.note) make('p', 'bm-note', side, panel.note);
     const end = visit?.foe?.both ? make('div', 'bm-end', side) : side;
     if (end !== side) begins(end);
@@ -271,7 +283,7 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
     if (r.grip) box.setAttribute('data-ship', r.key);
     const b = make('button', 'bm-pick', box);
     b.setAttribute(r.go ? 'data-go' : 'data-row', r.go || r.key);
-    if (r.ship || told) b.setAttribute('aria-expanded', String(Boolean(r.open || told)));
+    if (r.ship || r.opens || told) b.setAttribute('aria-expanded', String(Boolean(r.open || told)));
     b.setAttribute('aria-label', [r.name, r.level && `level ${r.level}`, r.n > 1 && `${r.n} alike`, ...r.tags].filter(Boolean).join(', '));
     if (r.ship) make('b', 'bm-num', b, r.num);
     icon(b, r.id, r.broken);
@@ -317,14 +329,16 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
 
   function choose(key) {
     pick = key === 'store' ? null : key; // (the store is what the panel shows with nothing picked)
-    if (key && placeOf(key) !== 'store') at = placeOf(key) === 'ship' ? 'ship' : key; // (the ships have one place on the map between them, the store none)
+    at = homeOf(key) ?? at;
     row = null;
     ask = null;
   }
 
-  /** Where the ship at `i` in the line is once `act` (a `line`) is done. */
+  /** Whether `key` is one of a line: a ship or a vehicle, not the place they share. */
+  const inLine = (key) => /^(ship|veh)\d+$/.test(key ?? '');
+  /** Where the one at `i` in the line is once `act` (a `line`) is done. */
   function after(i, { at: from, to }) {
-    const j = Number(from.slice(4));
+    const j = Number(from.replace(/\D+/, ''));
     if (i === j) return to;
     const without = i > j ? i - 1 : i;
     return without >= to ? without + 1 : without;
@@ -346,6 +360,11 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
       return;
     }
     if (readOnly) return;
+    if (act.do === 'make') {
+      wanted = act.at;
+      redraw();
+      return;
+    }
     if (act.do === 'salvage' && ask !== act.at) {
       ask = act.at;
       redraw();
@@ -353,8 +372,8 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
     }
     ask = null;
     const bought = act.do === 'buy' && act.at === 'store';
-    if (act.do === 'salvage') pick = placeOf(act.at) === 'ship' ? 'ship' : null;
-    if (act.do === 'line' && placeOf(pick) === 'ship' && pick !== 'ship') pick = `ship${after(Number(pick.slice(4)), act)}`;
+    if (act.do === 'salvage') pick = inLine(act.at) ? homeOf(act.at) : null;
+    if (act.do === 'line' && inLine(pick)) pick = pick.replace(/\d+/, (i) => after(Number(i), act));
     if (bought) pick = `store${progress.base.store.length}`;
     row = null;
     const before = progress;
@@ -418,11 +437,11 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
       row = line;
       redraw();
     } else if (go !== null) {
-      const ship = placeOf(go) === 'ship' && go !== 'ship';
+      const one = inLine(go);
       move = null;
-      choose(ship && pick === go ? 'ship' : go); // (the open ship's name shuts it)
+      choose(one && pick === go ? homeOf(go) : go); // (the open one's name shuts it)
       redraw();
-      if (ship) focus(`[data-go="${go}"]`);
+      if (one) focus(`[data-go="${go}"]`);
       else focusPick();
     } else if (held()) drop(key);
     else {
@@ -536,7 +555,7 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
       if (!next) return;
       const line = next.getAttribute('data-row'), go = next.getAttribute('data-go');
       if (line !== null) row = line;
-      else if (go !== null && placeOf(go) === 'ship') choose(go); // (a ship opens as it is come to)
+      else if (inLine(go)) choose(go); // (one of a line opens as it is come to)
       else {
         next.focus({ preventScroll: true });
         return;
@@ -551,16 +570,16 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
     // A thing in hand from the store; or the place or row the focus is on; or what is picked (the ships have one place on the map between them).
     const stored = held() && placeOf(held()) === 'store' ? held() : null, named = inPanel() ? here.closest('.bm-row')?.querySelector('.bm-pick') : null;
     const on = named?.getAttribute('data-go') ?? named?.getAttribute('data-row'); // (a row on sale is no thing of yours)
-    const target = stored ?? (key === 'ship' && placeOf(pick) === 'ship' ? pick : key ?? (on && ['spot', 'lot', 'wall', 'store', 'ship'].includes(placeOf(on)) && thingAt(progress.base, on) ? on : pick));
+    const target = stored ?? (inLine(pick) && key === homeOf(pick) ? pick : key ?? (on && ['spot', 'lot', 'wall', 'store', 'ship', 'veh'].includes(placeOf(on)) && thingAt(progress.base, on) ? on : pick));
     if (!target || readOnly || e.repeat) return;
     if (letter === 'move') {
       if (!startMove(target)) onRefused();
       return;
     }
     const does = (act) => (letter === 'down' ? act.do === 'move' && act.to === 'store' : act.do === letter);
-    const panel = move ? null : baseMapModel(progress, { pick: target, ask }, { readOnly }).panel;
+    const panel = move ? null : baseMapModel(progress, { ...ui(), move: null, pick: target }, { readOnly }).panel;
     const acts = panel ? [...panel.buttons, ...panel.parts.flatMap((p) => p.rows).filter((r) => r.key === target).flatMap((r) => [r.btn, ...(r.moves ?? [])]).filter(Boolean)] : [];
-    const b = acts.find((x) => does(x.act));
+    const b = acts.find((x) => x.act.at === target && does(x.act)); // (a vehicle's panel is its Garage's, whose own buttons are not the vehicle's)
     if (!b) {
       if (!move && thingAt(progress.base, target)?.broken) onRefused();
       return;

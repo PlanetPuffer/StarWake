@@ -2,7 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { BASE_PLAN, FILL, LEVEL, LOTS, OUTPOSTS, POST_FLOOR, POST_STRIP, SPOTS, TOWN_FOOT, WAYS, bare, onPost } from '../src/gen/baseplan.js';
+import { BASE_PLAN, FILL, LEVEL, LOTS, OUTPOSTS, POST_FLOOR, POST_STRIP, SPOTS, TOWN_FOOT, WAYS, WAYS_BY_GARAGE, bare, onPost } from '../src/gen/baseplan.js';
+import { createBaseTerrain } from '../src/sim/baseground.js';
 import { createTerrain } from '../src/gen/terrain.js';
 import { portAt, portPlan } from '../src/gen/baseport.js';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
@@ -14,7 +15,7 @@ import { createTops, standsOf } from '../src/sim/basestands.js';
 import { avoidance } from '../src/sim/ai.js';
 import { BASES, baseSim } from './basefightkit.js';
 
-const levels = (level) => ({ ...BASE_STATES.full, tower: { level }, spots: {}, lots: Object.fromEntries(Object.entries(BASE_STATES.full.lots).map(([k, l]) => [k, { ...l, level }])), walls: Object.fromEntries(Object.entries(BASE_STATES.full.walls).map(([k]) => [k, { level }])) });
+const levels = (level) => ({ ...BASE_STATES.full, tower: { level }, spots: {}, lots: Object.fromEntries(Object.entries({ ...BASE_STATES.full.lots, l10: { id: 'garage' } }).map(([k, l]) => [k, { ...l, level }])), walls: Object.fromEntries(Object.entries(BASE_STATES.full.walls).map(([k]) => [k, { level }])) });
 /** Points all over the drawn triangles of piece `name` of `state`. */
 function drawn(state, name) {
   const p = drawPiece(name, piecesOf(state)[name], bare).s.pos, out = [];
@@ -28,10 +29,10 @@ for (const level of [1, 2, 3]) {
   test(`level ${level}: what is drawn over the ground is solid, and what is solid is drawn`, () => {
     const state = levels(level), stands = standing(state), yard = drawn(state, 'yard');
     const near = (x, z, r, from) => from.filter((p) => p.y > LEVEL + 3 && Math.hypot(p.x - x, p.z - z) < r);
-    const pieces = stands.flatMap((s) => (s.kind === 'building' ? [[s, near(s.x, s.z, 30, yard)]]
+    const pieces = stands.flatMap((s) => (s.id === 'garage' ? [[s, drawn(state, 'garage').filter((p) => p.y > LEVEL + 3)]] : s.kind === 'building' ? [[s, near(s.x, s.z, 30, yard)]]
       : s.kind === 'wall' ? [[s, drawn(state, s.at).filter((p) => p.y > LEVEL + 3)]]
         : s.kind === 'tower' ? [[s, [...drawn(state, 'tower'), ...drawn(state, 'town').filter((p) => Math.hypot(p.x, p.z) < TOWN_FOOT)].filter((p) => p.y > LEVEL + 3)]] : []));
-    assert.equal(pieces.length, 1 + LOTS.length + 8);
+    assert.equal(pieces.length, 1 + LOTS.length + 1 + 8);
     for (const [stand, points] of pieces) {
       const out = points.filter((p) => gapTo(stand, p) > 4).length / points.length;
       assert.ok(out < 0.1, `${stand.id} ${stand.at}: ${(out * 100).toFixed(0)} in 100 of it is drawn past its solids`);
@@ -47,7 +48,7 @@ for (const level of [1, 2, 3]) {
 test('the houses of the town are solid and never break; what is broken or not bought is not there', () => {
   const full = standsOf(BASE_STATES.full), houses = full.at(-1);
   assert.deepEqual([houses.kind, houses.hull, houses.solids.length], ['houses', 0, FILL.length]);
-  assert.deepEqual(full.map((s) => s.at).filter((at) => at?.startsWith('l')).length, Object.keys(BUILDINGS).length);
+  assert.deepEqual(full.map((s) => s.at).filter((at) => at?.startsWith('l')).length, LOTS.length);
   const broken = standsOf(BASE_STATES.broken).map((s) => s.at);
   assert.ok(!broken.includes('wall2') && !broken.includes('wall8') && broken.includes('wall1'));
   const start = standsOf(BASE_STATES.start);
@@ -58,12 +59,12 @@ test('the houses of the town are solid and never break; what is broken or not bo
 test('no gun of yours stands inside a solid, and every way in is open but at its own section of wall', () => {
   const stands = standing(levels(3));
   for (const spot of SPOTS) if (spot.zone !== 'wall') for (const s of stands) assert.ok(gapTo(s, new Vector3(spot.x, LEVEL + 5, spot.z)) > 4, `${spot.id} in ${s.id} ${s.at}`);
-  for (const way of WAYS) way.points.forEach(([ax, az], i) => {
+  for (const way of [...WAYS, ...WAYS_BY_GARAGE]) way.points.forEach(([ax, az], i) => {
     if (i === way.points.length - 1) return;
     const [bx, bz] = way.points[i + 1], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 4);
     for (let k = 0; k <= n; k++) {
       const p = new Vector3(ax + ((bx - ax) * k) / n, LEVEL + 4, az + ((bz - az) * k) / n);
-      for (const s of stands) if (s.at !== `wall${way.section}`) assert.ok(gapTo(s, p) > 2, `the way to ${way.section} meets ${s.id} ${s.at} at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`);
+      for (const s of stands) if (s.at !== `wall${way.section}` && (way.garage || s.id !== 'garage')) assert.ok(gapTo(s, p) > 2, `the way to ${way.section} meets ${s.id} ${s.at} at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`);
     }
   });
 });
@@ -79,6 +80,21 @@ test('the tops: the ground outside, the town and the wall as high as they stand,
   assert.equal(tops.surfaceAt(279, 31), LEVEL);
   const up = tops.normalAt(420, 0, new Vector3());
   assert.ok(up.y > 0.999);
+});
+
+test('nothing is higher than what its squares tell of, on the laid ground with everything built, the Garage at III too, and as it breaks', () => {
+  const tops = createTops(createBaseTerrain(true)), full = BASE_STATES.full, stands = standsOf({ ...full, lots: { ...full.lots, l10: { id: 'garage', level: 3 } } }), garage = stands.find((s) => s.id === 'garage');
+  for (const left of [stands, stands.filter((s) => s !== garage), []]) {
+    tops.lay(left);
+    let lower = 0, n = 0;
+    for (let x = -838; x <= 838; x += 4) for (let z = -838; z <= 838; z += 4, n++) {
+      const most = tops.highestIn(x, z, x, z);
+      assert.ok(tops.surfaceAt(x, z) <= most + 0.05, `${x}, ${z}`);
+      if (most < tops.highest - 1) lower++;
+    }
+    assert.ok(lower > n / 2, 'and it tells more than the highest of all');
+    if (left === stands) assert.ok(tops.highestIn(garage.x, garage.z, garage.x, garage.z) > LEVEL + 30);
+  }
 });
 
 test('nothing over the base is higher than the highest it tells of: the land, the town, the outposts, and what is left as they break', () => {

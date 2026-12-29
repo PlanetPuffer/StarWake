@@ -2,6 +2,7 @@
 // (gen/baseplan.js BASE_PLAN) has the rock 26 under it. Looked up from a grid, as the ground's noise is too dear to ask for
 // at every step of every ship.
 import { BASE_PLAN, SPOTS, brink, drivable, topAt } from '../gen/baseplan.js';
+import { offGarage } from '../gen/garageplan.js';
 import { createTerrain } from '../gen/terrain.js';
 
 const LAID = 840, OUT = 2400, CELL = 6, EPS = 4; // the grid's half side round the tower and the units between the heights kept: laid ahead over the plateau and round its foot, and in a fight kept as they are asked for out to where whoever leaves it turns back
@@ -51,8 +52,9 @@ const NEXT = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -
  * The ways round the base's walls and houses for what drives there: `wayTo(ax, az, bx, bz)`, the corners of the shortest
  * from the open ground by the one to that nearest the other of all that can be driven to from there (see endsOf). The
  * last asked for is kept, by each fight for itself: a rig takes corners off the way it is given (groundcrew.js seekPatient). Returns what makes a fight's `wayTo`.
+ * `open(x, z, w)`: whether something `w` across the half may drive there.
  */
-function layLanes() {
+function layLanes(open) {
   const part = new Int32Array(LANES * LANES), from = new Int32Array(LANES * LANES), queue = new Int32Array(LANES * LANES);
   const at = (i) => [(i % LANES) * LANE_CELL - LANE_HALF, Math.floor(i / LANES) * LANE_CELL - LANE_HALF];
   /** Goes out from `start` over what is open, each square met told `seen(square, the one before)`, till that is true. */
@@ -71,7 +73,7 @@ function layLanes() {
   // Each open square's `part`: 1 up, one number for all that can be driven to from it; 0 where nothing may drive.
   for (let i = 0; i < part.length; i++) {
     const [x, z] = at(i);
-    part[i] = drivable(x, z, LANE_ROOM) && SPOTS.every((s) => Math.hypot(s.x - x, s.z - z) > BY_GUN) ? -1 : 0;
+    part[i] = open(x, z, LANE_ROOM) && SPOTS.every((s) => Math.hypot(s.x - x, s.z - z) > BY_GUN) ? -1 : 0;
   }
   for (let i = 0, parts = 0; i < part.length; i++) {
     if (part[i] !== -1) continue;
@@ -96,7 +98,7 @@ function layLanes() {
     const n = Math.ceil(Math.hypot(bx - ax, bz - az)); // looked at every unit, every third first: whoever drives it is refused one that cuts a corner
     for (let first = 1; first <= 3; first++) for (let i = first; i < n; i += 3) {
       const x = ax + ((bx - ax) * i) / n, z = az + ((bz - az) * i) / n;
-      if (!drivable(x, z, LANE_ROOM) || SPOTS.some((s) => Math.hypot(s.x - x, s.z - z) < BY_GUN)) return false;
+      if (!open(x, z, LANE_ROOM) || SPOTS.some((s) => Math.hypot(s.x - x, s.z - z) < BY_GUN)) return false;
     }
     return true;
   };
@@ -135,20 +137,22 @@ function crownsOf(floor) {
   return crowns;
 }
 
-let _kept = null; // the ground and its ways once laid: every fight's are the same, whatever stands on it
+const byGarage = (x, z, w) => offGarage(x, z) >= w && drivable(x, z, w);
+let _kept = null, _byGarage = null; // the ground and its ways once laid: every fight's are the same, whatever stands on it
 function layBase() {
   const land = createTerrain(BASE_PLAN), laying = layFloor(land, OUT);
   let laid = laying.next();
   while (!laid.done) laid = laying.next();
-  return { land, floor: laid.value, crowns: crownsOf(laid.value), ways: layLanes() };
+  return { land, floor: laid.value, crowns: crownsOf(laid.value), ways: layLanes(drivable) };
 }
 
-/** The base's surface for a sim: createTerrain's, with its grass for its ground, and `open(x, z, w)`, whether something `w` across the half may drive there, and `wayTo` (see layLanes). */
-export function createBaseTerrain() {
+/** The base's surface for a sim, `garage` whether it has one: createTerrain's, with its grass for its ground, and `open(x, z, w)`, whether something `w` across the half may drive there, and `wayTo` (see layLanes). */
+export function createBaseTerrain(garage = false) {
   _kept ??= layBase();
-  const { land, floor, crowns, ways } = _kept;
+  if (garage) _byGarage ??= layLanes(byGarage);
+  const { land, floor, crowns } = _kept, ways = garage ? _byGarage : _kept.ways;
   return { // (a new one each time: a fight's stands are put on it, see basestands.js)
-    ...land, crowns, open: drivable, wayTo: ways(), heightAt: floor, surfaceAt: floor, liquidAt: (x, z) => (Math.abs(x) < LAID && Math.abs(z) < LAID ? null : land.liquidAt(x, z)),
+    ...land, crowns, open: garage ? byGarage : drivable, wayTo: ways(), heightAt: floor, surfaceAt: floor, liquidAt: (x, z) => (Math.abs(x) < LAID && Math.abs(z) < LAID ? null : land.liquidAt(x, z)),
     normalAt: (x, z, out) => out.set(floor(x - EPS, z) - floor(x + EPS, z), 2 * EPS, floor(x, z - EPS) - floor(x, z + EPS)).normalize(),
   };
 }
