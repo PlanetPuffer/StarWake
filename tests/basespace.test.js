@@ -6,13 +6,14 @@ import { breaks, drops, forceAt, guardOf } from '../src/sim/baseattack.js';
 import { onDuty, thingAt } from '../src/sim/base.js';
 import { CAIRN, CRUISER, OVER, THROUGH } from '../src/sim/basespace.js';
 import { GUARD } from '../src/sim/baseshipsup.js';
-import { HEAVIES, ON_YOU, RAIDERS_UP, RAIDER_PAY } from '../src/sim/baseraiders.js';
+import { HEAVIES, MANY, ON_YOU, RAIDERS_UP, RAIDER_PAY, createRaiders } from '../src/sim/baseraiders.js';
 import { WITH_YOU, withYouOf } from '../src/sim/baseships.js';
 import { sideQuarry } from '../src/sim/ai.js';
 import { FIRES, errandGun } from '../src/sim/cruiserwave.js';
 import { REPAIR_TIME } from '../src/sim/capitalraid.js';
 import { BASES, baseSim, usualAt } from './basefightkit.js';
 import { arrivalMessage } from '../src/ui/messages.js';
+import { createRng } from '../src/core/rng.js';
 import { DT, controls } from './simkit.js';
 
 const OUT = new Vector3(...OVER.middle).normalize().negate(); // up from the planet
@@ -270,7 +271,7 @@ test('a raid has fewer raiders up, four at most', () => {
 });
 
 test('three raiders at most go for you, and two with few of the base\'s ships up: the others leave you to them', () => {
-  for (const [ships, most] of [[2, ON_YOU.few], [8, ON_YOU.many]]) {
+  for (const [ships, most] of [[2, ON_YOU.few], [MANY - 1, ON_YOU.few], [MANY, ON_YOU.many], [8, ON_YOU.many]]) {
     const { fight, go } = over({ base: { ...BASES.full, ships: BASES.full.ships.slice(0, ships) } });
     for (const w of [16, 4, 4]) {
       go(w, () => { for (const e of [...fight.fliers, ...fight.ships.ships]) e.dmg.hull = e.dmg.hullMax; });
@@ -278,6 +279,48 @@ test('three raiders at most go for you, and two with few of the base\'s ships up
       assert.ok(fight.fliers.length >= RAIDERS_UP.assault.least);
       assert.equal(fight.fliers.filter((e) => !e.raider.leavesYou).length, most, `${ships} ships`);
     }
+  }
+});
+
+test('only the base\'s ships that are up count, those of the Beacon\'s among them: not one on its way up, flying home hurt or diving', () => {
+  const { fight, go } = over({ quiet: true, base: { ...BASES.full, ships: BASES.full.ships.slice(0, MANY) } }), { ships } = fight;
+  const hold = () => { for (const o of flown(fight)) if (o.at === 'up') o.w.dmg.hull = o.w.dmg.hullMax; };
+  go(6);
+  assert.deepEqual([ships.ships.length, ships.up()], [MANY, 0], 'on their way up');
+  go(10, hold);
+  assert.equal(ships.up(), MANY);
+  const [a, b] = flown(fight);
+  a.w.dmg.hull = 0.3 * a.w.dmg.hullMax;
+  go(DT);
+  assert.deepEqual([a.at, ships.ships.length, ships.up()], ['home', MANY, MANY - 1]);
+  for (let t = 0; t < 40 && a.at === 'home'; t += DT) go(DT);
+  assert.deepEqual([a.at, ships.up()], ['dives', MANY - 1]);
+  b.w.alive = false;
+  assert.equal(ships.up(), MANY - 2, 'nor one shot down this moment');
+  ships.call(2);
+  assert.equal(ships.up(), MANY);
+});
+
+test('with one of five of the base\'s ships flying home, two raiders go for you, not three', () => {
+  const { fight, go } = over({ base: { ...BASES.full, ships: BASES.full.ships.slice(0, MANY) } }), on = () => fight.fliers.filter((e) => !e.raider.leavesYou).length;
+  const hold = () => { for (const e of [...fight.fliers, ...fight.ships.ships]) if (!e.dock && !e.taxi) e.dmg.hull = e.dmg.hullMax; };
+  go(20, hold);
+  go(0.6);
+  assert.equal(on(), ON_YOU.many);
+  const { w } = flown(fight).find((o) => o.at === 'up');
+  w.dmg.hull = 0.3 * w.dmg.hullMax;
+  go(0.6);
+  assert.ok(w.alive && fight.ships.ships.length === MANY && fight.fliers.length > ON_YOU.few, `${fight.ships.ships.length} listed, ${fight.fliers.length} raiders`);
+  assert.equal(on(), ON_YOU.few);
+});
+
+test('with nothing to fly beside, raiders are sent for till four are up, and five from five of the base\'s ships up', () => {
+  for (const [up, more] of [[0, 0], [MANY - 1, 0], [MANY, 1], [8, 1]]) {
+    const sim = { player: { flight: { position: new Vector3() } }, difficulty: { damage: 1 } };
+    const fly = (role, n, { from }) => Array.from({ length: n }, () => ({ role, alive: true, ai: {}, dmg: {}, flight: { position: from.clone() } }));
+    const raiders = createRaiders({ sim, rng: createRng(1), mix: [['dart', 1]], size: 'assault', way: new Vector3(0, 0, 1), across: new Vector3(1, 0, 0), out: OUT, fly, dropships: () => [], cruiser: () => null, ours: () => up });
+    for (let t = 0; t < 30; t += DT) { raiders.step(DT); raiders.next(DT); }
+    assert.equal(raiders.fliers.length, RAIDERS_UP.assault.least + more, `${up} up`);
   }
 });
 
