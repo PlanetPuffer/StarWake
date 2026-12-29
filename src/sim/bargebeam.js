@@ -2,12 +2,12 @@
 // mouths, or of her scrap guns, meets of herself. Her holding beam's warning, the beam itself and her drums ask it, every
 // step (her scrap's ways are fixed in her frame, and tested once: bargeline.test.js), so that nothing she fires leaves from anywhere but its own mouth, or passes through any of her.
 import { Quaternion, Vector3 } from 'three';
-import { DRUMS, UNIT } from '../gen/warships/bargelayout.js';
+import { DRUM, DRUMS, UNIT } from '../gen/warships/bargelayout.js';
 import { shipHit } from './boss.js';
 import { gunPoint, pivotPoint } from './pivots.js';
 
 /** A drum is held clear of by this far about its trunnions, whichever way it looks and whether it stands or not. */
-const DRUM_CLEAR = 15 * UNIT;
+const DRUM_CLEAR = 16.7 * DRUM.s * UNIT;
 const _a = new Vector3(), _b = new Vector3(), _c = new Vector3(), _d = new Vector3(), _q = new Quaternion();
 const PIVOTS = DRUMS.map(({ pivot }) => new Vector3(...pivot).multiplyScalar(UNIT));
 

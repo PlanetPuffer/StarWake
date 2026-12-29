@@ -3,13 +3,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { DRUM, ROCKET, UNIT } from '../src/gen/warships/bargelayout.js';
+import { DRUM, DRUMS, RADII, ROCKET, SOLIDS, UNIT } from '../src/gen/warships/bargelayout.js';
 import { clearLine, mouthOf } from '../src/sim/bargebeam.js';
 import { CORKSCREW, ROCKETS } from '../src/sim/bargerockets.js';
 import { warned } from '../src/sim/bossquarry.js';
 import { barrel } from '../src/sim/pivots.js';
 import { messageFor } from '../src/ui/messages.js';
-import { rocketGeometry } from '../src/render/bargerocket.js';
+import { DRUM_TRAIL, FLAME, rocketGeometry } from '../src/render/bargerocket.js';
 import { flyBoss } from './bossquarrykit.js';
 import { DT, arena, controls } from './simkit.js';
 
@@ -284,7 +284,7 @@ test('they go for your squadmates too, who see it is for them; and it is said wh
 });
 
 test('a rocket in flight is the one that lay in the tube: as long, every face of it outward, its nose before the point the sim has it by', () => {
-  const g = rocketGeometry(), p = g.attributes.position, box = g.computeBoundingBox() ?? g.boundingBox, long = 10.6 * DRUM.s * UNIT;
+  const g = rocketGeometry(), p = g.attributes.position, box = g.computeBoundingBox() ?? g.boundingBox, long = 7.95 * DRUM.s * UNIT;
   assert.ok(Math.abs(box.max.z - box.min.z - long) < 0.15 * long, `${box.max.z - box.min.z}`);
   assert.ok(box.max.z > 0 && box.max.z < 0.3 * long);
   let out = 0, n = 0;
@@ -297,4 +297,18 @@ test('a rocket in flight is the one that lay in the tube: as long, every face of
     if (way.dot(V(mid.x, mid.y, 0)) > 0) out++;
   }
   assert.ok(n > 100 && out === n, `${out} of ${n}`);
+});
+
+test('her drums are a turret on her deck, sized by one number, and what leaves them is plainly smaller than the tube: body, fins, flame and smoke', () => {
+  assert.ok(Math.abs(DRUM.s - 0.9 * 0.65) < 1e-9, `${DRUM.s}`);
+  assert.ok(Math.abs(RADII.rocketdrum - 9.4 * DRUM.s * UNIT) < 1e-9);
+  const rings = SOLIDS.filter((b) => DRUMS.some(({ at }) => Math.abs(b.center[0] - at[0] * UNIT) < 1e-9 && Math.abs(b.center[2] - at[2] * UNIT) < 1e-9));
+  assert.ok(rings.length === 3 && rings.every((b) => Math.abs(b.half[0] - 8.7 * DRUM.s * UNIT) < 1e-9), 'their rings');
+  const bore = 1.62 * DRUM.s * UNIT, g = rocketGeometry(), p = g.attributes.position;
+  let wide = 0;
+  for (let i = 0; i < p.count; i++) wide = Math.max(wide, Math.hypot(p.getX(i), p.getY(i)));
+  assert.ok(wide <= bore, `fins to ${wide}, bore ${bore}`);
+  assert.ok(Math.max(...ROCKET.map(([, r]) => r)) <= 0.55 * 1.62);
+  assert.ok(FLAME < 2 * bore, 'its flame and the flash at the mouth');
+  assert.ok(2 * 1.8 * DRUM_TRAIL < bore, 'its smoke at its widest'); // ribbons.js: half as wide at its tail as 1.8 of an Arsenal's
 });
