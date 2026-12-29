@@ -15,7 +15,7 @@ function made(a, kind, x, z, yaw, out = 0) {
   const [one] = driven.place(0, () => 3), { ship, wall } = one;
   army.kinds = was;
   driven.list.pop();
-  if (wall) wall.id = sim.groundFight.armies[a].driven.list[0]?.ship.id ?? wall.id; // (whose it is goes by a vehicle the battle knows)
+  if (wall) wall.id = sim.groundFight.places.flatMap((p) => [p.gun, p.bunker]).find((e) => e?.side === army.side)?.id ?? wall.id; // (a wall takes its colour as it is first seen, by an id the battle knows: `settle`)
   Object.assign(one, { army: a, yaw });
   Object.assign(ship.ai, { out, charge: kind === 'rack' ? 1 : out }); // (a rack's rockets stand in it by its charge)
   ship.flight.position.set(x, sim.terrain.surfaceAt(x, z) + one.high, z);
@@ -52,7 +52,7 @@ function settle(who) {
     step.apply(sim, of);
     for (const { one } of mine) g.armies[one.army].driven.list.push(one);
   };
-  for (let t = 0; t < 1.5; t += 1 / 60) { stand(); sw.advance(1 / 60); }
+  for (let t = 0; t < 1.5; t += 1 / 60) { stand(); sw.advance(1 / 60); for (const { one: { ship, wall } } of mine) if (wall?.up) wall.id = ship.id; }
 }
 /** The place `u` along the strip and `w` across it. */
 const over = (u, w) => { const x = field.at.x(u, w), z = field.at.z(u, w); return v(x, sim.terrain.surfaceAt(x, z), z); };

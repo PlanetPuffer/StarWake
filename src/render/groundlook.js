@@ -98,8 +98,8 @@ function bandVehicle(u, { side, kind, bands }) {
 
 /** A vehicle's look: its navy's paint and its kind's, its side's colour in bands over it, its coils brighter as its gun charges. */
 function vehicleLook(palette, def) {
-  const paints = vehiclePaints(palette, def), given = SLOTS.map((slot) => (GIVEN.has(slot) ? palette.give : 0)), hottest = def.side === 'compact' ? 2.9 : 3.6;
-  given[SLOTS.indexOf(MOUNT.accent)] = vehiclePaint(def.side, def.kind)?.weapon.shine ?? palette.give;
+  const worn = vehiclePaint(def.side, def.kind), give = worn?.band.give ?? palette.give, paints = vehiclePaints(palette, def), given = SLOTS.map((slot) => (GIVEN.has(slot) ? give : 0)), hottest = def.side === 'compact' ? 2.9 : 3.6;
+  given[SLOTS.indexOf(MOUNT.accent)] = worn?.weapon.shine ?? give;
   return {
     paints,
     dress(v) {

@@ -654,7 +654,7 @@ space fight. That step counts bosses and money a run (`tests/tools/clears.mjs`, 
 
 | | |
 |---|---|
-| Colour | the navies' own: pale stone and blue, or iron and red. Each vehicle stands in a pool of its side's light on the ground, its hull and turret dark against it |
+| Colour | the navies' own: pale stone and blue, or iron and red. Each vehicle has its side's colour in two bands across a calm hull, and a weapon in its kind's own paint, whoever's it is (section 7e) |
 | Fire | the Compact's blue, the Hegemony's orange, and each weapon its own shot ("Built", PR 3b). It comes in exchanges at two or three places, with lulls, and crosses the line, never along it |
 | Direction | armies face each other, dust behind them |
 | Masts | 25 high, a lamp in the holder's colour, and a thin smoke of that colour from a post that is being fought over |
@@ -1092,7 +1092,7 @@ Behind the same key. Cairn fights to the bit as before (`simtrace`, its six atta
 A vehicle that goes up has a third of the fireball it had, and the earth goes up with it: the old one hid the fight behind a white disc four or five times a minute.
 
 - **All drawn fire is gone** (`warfire.js`): every round comes from a vehicle or a bunker, at what it aims at. Drawn still: shells that throw up earth, the barrage and the store, their flash smaller and duller; fire far beyond the hills (`farwar.js`).
-- **The light** a vehicle, gun or bunker stands in lies on the ground under it, tilted as it is, brightest at the hull's edge and fainter the nearer you are.
+- **The light** a vehicle, gun or bunker stands in lies on the ground under it, tilted as it is, brightest at the hull's edge and fainter the nearer you are. *(Since: a shadow and an engine's light, "Colours, choice 3".)*
 - **Smoke** stands in pits, where nobody drives.
 
 **Measured** by `tests/tools/warform.mjs`, 200 seconds a seed:
@@ -1381,8 +1381,8 @@ Before the ground near it left you be, a weak hand at sector 8 won far less ofte
   and the walls burst a third to a half as often. The turret now stands 2.8 further forward and the wall 3.2 clear, as the Compact's does, and all shells stop at it again.
 - **What is left of that** (`warform`, against the build before). With nobody marking them their walls burst as often as before: 3.29 a battle at sector 5 (3.33), 2.25 at sector 8 (2.17). With two of theirs marked all the time, 2.13 for 2.58 over 96 battles at sector 5, 1.25 for 1.67 over 24 at sector 8:
   a fifth less, about twice what chance alone gives. Likely reasons, not proven: a long hull keeps some three units more from who drives before it, and the wall stands further forward, so that a siege gun's shell from near by comes down behind it. The front goes 145 for 140 at sector 5. Left so.
-- **Wrecks** break by the hull's own length and width (`fitted`, `shipplan.js`), and the hulks are the battle's forms. **A great rocket** is as long in flight as on its rails. **The light** under each is as large as its kind (`POOL.by`).
-- **Paint by kind** has one place, `FIELD_PAINTS` (`palettes.js`), empty until the colours of 7e are chosen.
+- **Wrecks** break by the hull's own length and width (`fitted`, `shipplan.js`), and the hulks are the battle's forms. **A great rocket** is as long in flight as on its rails. What lies under each is as large as its kind.
+- **Paint by kind** came after: "Colours, choice 3".
 - **Two tests asked of single battles what is only true of several.** *Nobody is left standing for want of a way:* one battle in some fifty has a tank wait its turn past 100 s, before this and after (mean of the longest wait 49 s in both, 48 battles). It now asks the thing itself: barred, no one backs off more than three times on one spot
   (12 to 35 times with the old fault put back), and of five battles one at the most past 100 s, none past 126. *Their great rockets land on your crawler:* 88 hits in 24 battles, 87 before, but none at all in a quarter of the battles, before as after. It now asks for a landing in three battles of eight, and that at most two of those flown send none.
 - **How light they read** (`modelcheck`): as the ones before, a little under what is asked under the dark sky, as they were; the shield vehicle least of all. The colours of 7e are the place for it.
@@ -1394,8 +1394,8 @@ Before the ground near it left you be, a weak hand at sector 8 won far less ofte
 - **On the ground** (`wararound.js`): the shadow of the hull's size (`FEET`), the engine's light behind, from far off a light all round. One quad a vehicle, as the pool was.
 - **Cairn wears the same**, by day and night, by its own forms' bands (the heavy hull is shorter there). No shadow or light on the ground was added there: there was no pool.
 - **The Garage is not in the game yet** (section 13d is a design): there are no vehicles of the player's own and no page of it to paint. As the paint goes by the vehicle's design and not by who made it, they will wear it by themselves.
-- **Two things made stronger than drawn**, after looking and measuring:
-  the Hegemony's bands on the light hull are a little wider (2.6 and 1.3 for 2.3 and 1.0) and its vehicles give off 0.46 of their paint for 0.42, since its darker hulls stood out some 4% less at midnight than before (`nightfoes`); and the Compact's light all round comes in from 340 to 760 off, not 380 to 900, for the ice, which is as blue as it is.
+- **Three things stronger than drawn**, after looking and measuring:
+  the bands are as large as their hull is, so on the flak tank, the smallest and hardest to place, they cover a third of the hull and not a quarter; the Hegemony's on the light hull are a little wider (2.6 and 1.3 for 2.3 and 1.0) and these kinds of its vehicles give off 0.46 of their paint for 0.42, since its darker hulls stood out some 4% less at midnight than before (`nightfoes`); and the Compact's light all round comes in from 340 to 760 off, not 380 to 900, for the ice, which is as blue as it is.
 - **How far they stand out at Cairn** (`nightfoes`, 0 to 255, 60, 150, 300 and 500 off, before and after): the Hegemony's at midnight 97, 94, 88, 82 and now 101, 94, 90, 87; the Compact's 129, 127, 119, 113 and now 126, 126, 121, 114. At noon both are up by a tenth to a quarter.
-- **Rulings.** The command crawler and the walkers keep their navy's paint: there is one of each a side, no other has its shape, and neither was in the choice; the crawler has the shadow and the light. Posts' guns and bunkers are as they were, but the pool under them is the thin ring of light the choice was drawn with. Burnt hulks are the same browns to the last bit.
+- **Rulings.** The command crawler and the walkers keep their navy's paint: there is one of each a side, no other has its shape, and neither was in the choice; the crawler has the shadow and the light. A great rocket in flight is a shot and stays as it was, its head in its side's colour, though on its rails it is now white and red: whose it is matters most as it comes at you. Posts' guns and bunkers are as they were, but the pool under them is the thin ring of light the choice was drawn with. Burnt hulks are the same browns to the last bit.
 - `sw.groundWar(role, sector, walker, biome)` (the console and films) puts the battle on another ground, to look at paint on it.

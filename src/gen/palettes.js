@@ -177,16 +177,16 @@ export const BASE_SHIP_PAINT = Object.freeze({ body: 0xefe6da, ...Object.fromEnt
  * `give` off this share of their paint as light, to be read from the air on their shaded side.
  */
 export const VEHICLE_PAINTS = Object.freeze({
-  hegemony: Object.freeze({ body: 0x9b9da0, accent: 0xea7426, patch: 0x72777f, dark: 0x40454f, glow: 0xff7a1c, charge: 0xffa030, give: 0.46, rim: null, finish: 'clean', glare: 0.55 }),
+  hegemony: Object.freeze({ body: 0x9b9da0, accent: 0xea7426, patch: 0x72777f, dark: 0x40454f, glow: 0xff7a1c, charge: 0xffa030, give: 0.42, rim: null, finish: 'clean', glare: 0.55 }),
   compact: Object.freeze({ body: 0xd3d9de, accent: 0x2468c4, patch: 0x93a3b5, dark: 0x343d4a, glow: 0x49b4ff, charge: 0x2f9dff, give: 0.2, rim: null, finish: 'clean', glare: 0.55 }),
 });
 /**
  * Whose a vehicle is, and which kind (the ground war's design, section 7e): `BANDS` its side's colour, lit `lit` times over, on two bands across its hull
- * (gen/shipkit/vehicles.js `bands`); `HULLS` the hull's own body, second plates and frame, calm, the Hegemony's the darker; `WEAPONS` what stands on it, by
+ * (gen/shipkit/vehicles.js `bands`), and the share of all its paint it gives off as light (`give`: the Hegemony's hulls are dark by night); `HULLS` the hull's own body, second plates and frame, calm, the Hegemony's the darker; `WEAPONS` what stands on it, by
  * kind and the same in both navies: its body (null: its side's colour, on the one with hardly any hull to show it), second plates and tips, the
  * light in it (`vein`, else its side's) and how much of the tips' paint is given off as light (`shine`). A tank's is all its navy's. None is near blue or orange.
  */
-const BANDS = Object.freeze({ compact: Object.freeze({ color: 0x1f6fe0, lit: 1.5 }), hegemony: Object.freeze({ color: 0xff6a10, lit: 2.5 }) });
+const BANDS = Object.freeze({ compact: Object.freeze({ color: 0x1f6fe0, lit: 1.5, give: VEHICLE_PAINTS.compact.give }), hegemony: Object.freeze({ color: 0xff6a10, lit: 2.5, give: 0.46 }) });
 const HULLS = Object.freeze({
   compact: { all: [0xd3d9de, 0x8d9bab, 0x343d4a], flaktank: [0x9dabb9, 0x66747f, 0x2a323c], siegegun: [0xb9c0c8, 0x7f8b98, 0x2f3742], heavy: [0xc6cdd4, 0x39434f, 0x262e38] },
   hegemony: { all: [0x85888d, 0x5f646c, 0x33373f], flaktank: [0x6b6e74, 0x4c5057, 0x26282d], siegegun: [0x777a80, 0x55595f, 0x2b2e34], heavy: [0x7b7e84, 0x2e3137, 0x202227] },

@@ -1,7 +1,8 @@
 // What a ground vehicle is painted (the ground war's design, section 7e): a hull that says little, a weapon in its kind's own paint whoever's it is, and
-// its side's colour in two bands across the hull; and what is drawn for it on the ground and once it is burnt out.
+// its side's colour in two bands across the hull; and its shadow on the ground. (Its hulk: wararound.test.js.)
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Color } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { vehiclePaint, VEHICLE_PAINTS } from '../src/gen/palettes.js';
 import { planVehicle } from '../src/gen/shipplan.js';
@@ -14,6 +15,7 @@ const SIDES = ['compact', 'hegemony'], KINDS = ['flaktank', 'tank', 'rack', 'sie
 const FORMS = SIDES.flatMap((side) => KINDS.flatMap((kind) => [...new Set([kind, onField(side, kind)])].map((form) => ({ side, kind, form, id: `${side} ${form}` }))));
 const rgb = (hex) => [hex >> 16, (hex >> 8) & 255, hex & 255], apart = (a, b) => Math.hypot(...rgb(a).map((v, i) => v - rgb(b)[i]));
 const hue = (hex) => { const [r, g, b] = rgb(hex), hi = Math.max(r, g, b), d = hi - Math.min(r, g, b); return d < 60 ? null : 60 * (hi === r ? ((g - b) / d + 6) % 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4); }; // (null: no colour to speak of)
+const hullOf = (mesh) => { let hull = null; mesh.traverse((m) => { if (m.userData.paintOf) hull ??= m; }); return hull; };
 const drawn = (id) => { const k = createKit(); ATTACKERS[id].draw(k); return k.finish().attributes; };
 
 test('each kind has a weapon in paint of its own, the same in both navies, and none of it could be taken for a side\'s colour', () => {
@@ -45,14 +47,32 @@ test('what stands on a hull is drawn in its own paint, at a base and in a battle
   for (const id of ['compact crawler', 'hegemony crawler', 'compact stalker', 'hegemony stalker']) for (const slot of Object.values(MOUNT)) assert.ok(!new Set(drawn(id).slot.array).has(SLOTS.indexOf(slot)), `${id}: ${slot}`);
 });
 
-test("its side's colour lies across it twice, over the stern and over the bow, on a tenth of its hull or more", () => {
-  for (const { side, form, id } of FORMS) {
-    const mesh = buildShipMesh(planVehicle(createRng(1), side, form), { ...VEHICLE_PAINTS[side] }, { ground: true }), hull = mesh.getObjectByProperty('isMesh', true), found = [];
+test("it is painted as its kind is, and its side's colour lies across it twice, over the stern and over the bow, on a tenth of its hull or more", () => {
+  let moving = 0;
+  for (const { side, kind, form, id } of FORMS) {
+    const mesh = buildShipMesh(planVehicle(createRng(1), side, form), { ...VEHICLE_PAINTS[side] }, { ground: true }), found = [];
     mesh.traverse((m) => { if (m.material?.userData?.u?.uBand) found.push(m.material.userData.u); });
-    assert.ok(hull && found.length >= 1, id);
+    assert.ok(found.length >= 1, id);
     const [{ uBand, uMark, uWhole }] = found, [stern, wide, bow, thin] = uBand.value.toArray();
     assert.ok(stern > 0 && bow < 0 && wide > thin && thin > 0 && uWhole.value === 1, `${id}: ${uBand.value.toArray()}`);
     assert.ok(side === 'compact' ? uMark.value.b > 2 * uMark.value.r : uMark.value.r > 2 * uMark.value.b, `${id}: whose it is`);
+    // What it is told to paint them: its own hull, its own weapon, and the light they give off.
+    const [{ uPaint, uShare }] = found, { hull: own, weapon } = vehiclePaint(side, kind), at = (name) => SLOTS.indexOf(name), is = (name, hex) => assert.equal(uPaint.value[at(name)].getHex(), hex, `${id} ${name}`);
+    is('body', own.body); is('patch', own.patch); is('accent', own.accent);
+    for (const part of ['body', 'patch', 'accent']) is(MOUNT[part], weapon[part]);
+    if (weapon.vein) is(MOUNT.vein, weapon.vein);
+    if (weapon.shine) assert.equal(uShare.value[at(MOUNT.accent)], weapon.shine);
+    for (const name of ['body', 'patch', MOUNT.body, MOUNT.patch]) assert.ok(uShare.value[at(name)] > 0, `${id}: no light of its own on ${name}`);
+    // Pieces of its fans and tracks keep the band as it breaks up (wreckage.js).
+    const { geometry, userData: { paintOf } } = hullOf(mesh), out = new Color(), { part, position: q, slot: slots } = geometry.attributes;
+    let kept = 0;
+    for (let t = 0; t < slots.count / 3; t++) {
+      const z = (q.getZ(3 * t) + q.getZ(3 * t + 1) + q.getZ(3 * t + 2)) / 3;
+      if (part.getX(3 * t) < 0 || slots.getX(3 * t) > at('patch') || Math.abs(z - stern) >= wide || !paintOf(t, out)) continue;
+      assert.ok(out.equals(uMark.value), `${id}: a moving piece without its band`);
+      kept++;
+    }
+    moving += kept;
     const { position: p, slot } = drawn(id), over = [0, 0];
     let all = 0;
     for (let v = 0; v < slot.count; v += 3) {
@@ -64,6 +84,7 @@ test("its side's colour lies across it twice, over the stern and over the bow, o
     assert.ok(over[0] / all > 0.1 && over[1] / all > 0.03, `${id}: ${over.map((x) => (x / all).toFixed(3))}`);
     mesh.userData.dispose?.();
   }
+  assert.ok(moving > 50, `${moving} pieces of fans and tracks in a band`);
 });
 
 test('the shadow under a vehicle is as large as its hull', () => {
