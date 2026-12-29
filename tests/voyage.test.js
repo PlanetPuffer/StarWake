@@ -67,7 +67,7 @@ test('the next recording is always the next in order, and waits for its chapter'
   assert.equal(nextRecording({ heard: 4, done: 1, rank: 10 }), 4);
   assert.equal(nextRecording({ heard: 8, done: 2, rank: 10 }), 8);
   assert.equal(nextRecording({ heard: 12, done: 3, rank: 10 }), 12);
-  assert.equal(nextRecording({ heard: 16, done: 4, rank: 10 }), null, 'as the game is now, four chapters are all there is');
+  assert.equal(nextRecording({ heard: 16, done: 4, rank: 10 }), 16, 'as the game is now, all five');
 });
 
 test("the story's rank is your highest standing with a side, or your ships' mastery added up where that is more", () => {

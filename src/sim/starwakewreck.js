@@ -4,8 +4,8 @@
 // that closes when nobody hits it; and the way out, as they fly apart and the jump is torn open. starwakefight.js flies the ship by it.
 import { CatmullRomCurve3, Matrix4, Quaternion, Vector3 } from 'three';
 
-/** It ends `to` this share of its hull. The pieces take `gathers` s to come from the broken Gate. Their middle keeps within `free` of where you will be in `ahead` s, so that some of them stand before you: it drifts there at `follows` of what is over, `drift` a second at the most. It leads you to a gap for `leads` s at the most, faces you for `front` s at a time, and its main gun does `harm` of what it does later: it answers less here. Its `dash` comes sooner than later on, and does more. */
-export const WRECK = Object.freeze({ to: 0.75, gathers: 5, free: 450, follows: 0.35, drift: 100, ahead: 4.5, leads: 3.5, front: 5.5, harm: 1.1, dash: Object.freeze({ first: 6, every: 6, harm: 0.4 }) });
+/** It ends `to` this share of its hull. The pieces take `gathers` s to come from the broken Gate. Their middle keeps within `free` of where you will be in `ahead` s, so that some of them stand before you: it drifts there at `follows` of what is over, `drift` a second at the most. It leads you to a gap for `leads` s at the most, faces you for `front` s at a time, and its main gun does `harm` of what it does later: there is less room here. Its `dash` comes sooner than later on, and does more. */
+export const WRECK = Object.freeze({ to: 0.75, gathers: 5, free: 450, follows: 0.35, drift: 100, ahead: 4.5, leads: 3.5, front: 5.5, harm: 0.85, dash: Object.freeze({ first: 6, every: 6, harm: 0.4 }) });
 /** Unhurt for `after` s a plate shuts, and `back` of its hull is back; from `shows` on it is seen to be closing. */
 export const WOUND = Object.freeze({ after: 8, shows: 2.5, back: 0.04 });
 /** Needle and thread: the first `first` s in, then `every` s apart; it sews at `speed`, and the pieces are shut `shuts` s after its thread whitens, stay so `stays` and go back in `parts`. Harm in shares of a stock hull: `between` them as they shut, which crushes your shield too, that is not back for `crushed` s; `stitch` for touching the thread. */

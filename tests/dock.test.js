@@ -1,6 +1,7 @@
 // The dock's pure parts: the ship the preview shows, the tabs, and where the blueprint pins each slot's label.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { STAGES } from '../src/gen/warships/gate/rig.js';
 import { playerLook } from '../src/gen/playerlook.js';
 import {
   PIN_GAP, blueprintSlots, bossPhases, colorChip, damageKinds, destroyedLine, dockTabs, encounterHeader, encounterPage, encounterPageTabs, focusKey, pinLayout,
@@ -204,10 +205,11 @@ test('the arrows wrap round the variants', () => {
   assert.equal(stepVariant(0, 1, 1), 0);
 });
 
-test('a boss has a phase stepper of its three phases; nothing else has one', () => {
+test('a boss has a phase stepper of its three phases, the Gate of its five stages; nothing else has one', () => {
   const bosses = ENCOUNTER_SECTIONS.find((s) => s.title === 'Bosses').ids;
   assert.ok(bosses.length >= 5);
-  for (const id of ENCOUNTER_IDS) assert.deepEqual(bossPhases(id), bosses.includes(id) ? [1, 2, 3] : [], id);
+  for (const id of ENCOUNTER_IDS) assert.deepEqual(bossPhases(id), !bosses.includes(id) ? [] : id === 'greatgate' ? STAGES.map((_, i) => i + 1) : [1, 2, 3], id);
+  assert.equal(STAGES.length, 5);
 });
 
 /** The labels of `layout` on `side`, top to bottom. */

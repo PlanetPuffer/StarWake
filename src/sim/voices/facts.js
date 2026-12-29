@@ -115,7 +115,7 @@ export const FACTS = Object.freeze({
   fallsBack: ({ w }) => Boolean(w.rally),
   /** No fight yet: the sector's quiet arrival, nobody here but you. */
   quiet: ({ sim }) => sim.phase === 'arrive' && !sim.enemies.some((e) => e.alive && !e.friendly),
-  longRun: ({ sim }) => sim.sector >= LONG_RUN,
+  longRun: ({ sim, air }) => sim.sector - (air.skipped ?? 0) >= LONG_RUN,
   // You
   youHurt: ({ sim }) => hullShare(sim.player) < HURT,
   yourHullSound: ({ sim }) => hullShare(sim.player) >= SOUND,

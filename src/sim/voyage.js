@@ -13,7 +13,7 @@ import { CHAPTERS, NOTES, RECORDINGS } from './voyagewords.js';
  * How many chapters are in the game, from the first: the one switch. One not out has no recordings, and the log says
  * nothing of it. A build that adds a chapter's sector turns it (the design's build plan).
  */
-export const CHAPTERS_OUT = 4;
+export const CHAPTERS_OUT = 5;
 /** Recordings a chapter. */
 export const EACH = 4;
 /** The rank that opens chapter `n` (1 the first): 2, 4, 6, 8, 10. */
@@ -33,7 +33,7 @@ export const PLAY_TIME = 7;
 /** An exchange with a line still to come holds the air this long at most. */
 const TALK_MOST = 8;
 
-/** What is saved of the story: how many recordings you have opened (they come in order) and how many chapters are done; and `ship: true` once it has given you the Starwake (giveShip), `seen: true` once the hangar has unveiled it (ui/mystery.js), `amos` the lines the old guard has said as he helped you (guardlines.js), each absent until then. */
+/** What is saved of the story: how many recordings you have opened (they come in order) and how many chapters are done; and `ship: true` once it has given you the Starwake (giveShip), `seen: true` once the hangar has unveiled it (ui/mystery.js), `ends` the endings you have had (ENDS), `amos` the lines the old guard has said as he helped you (guardlines.js), each absent until then. */
 export const newVoyage = () => ({ heard: 0, done: 0 });
 
 /** The same from whatever was saved: whole counts within the story, no chapter done with a recording of it unheard. */
@@ -42,14 +42,23 @@ export function mergeVoyage(saved) {
   const heard = count(saved?.heard, RECORDINGS.length);
   return { heard, done: count(saved?.done, Math.floor(heard / EACH)), ...given(saved) };
 }
-/** Of `voyage`, `ship` where the ship is given, `seen` where it is unveiled, and `amos` where the old guard has said anything; else nothing. */
-const given = (voyage) => ({ ...(voyage?.ship === true && { ship: true }), ...(voyage?.ship === true && voyage.seen === true && { seen: true }), ...(cleanSaid(voyage?.amos).length > 0 && { amos: cleanSaid(voyage.amos) }) });
+/** Of `voyage`, `ship` where the ship is given, `seen` where it is unveiled, `ends` where the story has ended, and `amos` where the old guard has said anything; else nothing. */
+function given(voyage) {
+  const owned = voyage?.ship === true, ends = owned && Array.isArray(voyage.ends) ? ENDS.filter((e) => voyage.ends.includes(e)) : [], amos = cleanSaid(voyage?.amos);
+  return { ...(owned && { ship: true }), ...(owned && voyage.seen === true && { seen: true }), ...(ends.length > 0 && { ends }), ...(amos.length > 0 && { amos }) };
+}
 
-/**
- * The story's end: `voyage` with the Starwake yours, for good (progress.js ownsShip). Chapter 5 calls it as its last
- * sector is won; until that is built only the debug key does.
- */
+/** `voyage` with the Starwake yours, for good (progress.js ownsShip). */
 export const giveShip = (voyage) => ({ ...voyage, ship: true });
+
+/** The story's endings (voyagewords.js ENDINGS), by the side flown for in the last sector. */
+export const ENDS = Object.freeze(['compact', 'hegemony', 'bloom', 'none']);
+/** The ending of whoever flies for `side`. */
+export const endOf = (side) => (ENDS.includes(side) ? side : 'none');
+/** Whether the story has ended, but not for `side`, whose ending you have not had: its last sector is offered again (storycard.js). */
+export const endLeft = (voyage, side) => (voyage?.done ?? 0) >= SECTORS.length && !voyage.ends?.includes(endOf(side));
+/** The story's end: `voyage` with the ship yours and the ending of `side` had, once however often it is. */
+export const tookHome = (voyage, side) => ({ ...giveShip(voyage), ends: [...new Set([...(voyage.ends ?? []), endOf(side)])] });
 
 /** The rank the story goes by: your highest standing with any side, or all your ships' mastery added up on the same ladder, whichever is more. */
 export function voyageRank({ standing, mastery }) {
@@ -101,12 +110,15 @@ export function voyageHere(run) {
 }
 
 /** The kind of mission that is each chapter's sector, the first at index 0. */
-const SECTORS = ['beacon', 'wound', 'standoff', 'lastwatch'];
+const SECTORS = ['beacon', 'wound', 'standoff', 'lastwatch', 'starwake'];
 
-/** The run's story after what `sim` did with it: a chapter is done the moment its sector is won, whatever comes of you after. */
-export function voyageAfter({ voyage: had, sector }, sim) {
-  const now = sim.voyage, due = chapterDue(had);
-  const voyage = due !== null && sim.mission?.won === true && sim.mission.kind === SECTORS[due - 1] ? { ...had, done: due } : had;
+/** Whether `sim` is the story's last sector, won (voyageend.js); a debug key's duel is not. */
+export const endsStory = (sim) => sim.mix?.story === true && sim.mission?.won === true;
+
+/** The run's story after what `sim` did with it: a chapter is done the moment its sector is won, whatever comes of you after; and its last sector won again is one more ending. */
+export function voyageAfter({ voyage: had, sector, side }, sim, out = CHAPTERS_OUT) {
+  const now = sim.voyage, due = chapterDue(had, out), won = due !== null && sim.mission?.won === true && sim.mission.kind === SECTORS[due - 1] && (due < SECTORS.length || endsStory(sim));
+  const done = won ? { ...had, done: due } : had, voyage = endsStory(sim) && done?.done === SECTORS.length ? tookHome(done, side) : done;
   if (!voyage) return null;
   const on = { ...voyage, ...(sim.said?.length > 0 && { said: [...sim.said] }), ...sim.guardHelp?.carried };
   if (!now) return on;

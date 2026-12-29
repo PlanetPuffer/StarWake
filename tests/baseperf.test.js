@@ -3,11 +3,11 @@
 // ships come, eight fliers over it, dropships coming down and vehicles on the ground, all of it firing.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BUSIEST_BOSS, benchHeld, yardstick } from './benchkit.js';
+import { BUSIEST_BOSS, benchHeld, held, yardstick } from './benchkit.js';
 import { DT, controls } from './simkit.js';
 import { fullAttack } from './baseattackkit.js';
 import { BASES, baseSim, baseWith } from './basefightkit.js';
-import { RAIDERS_MOST } from '../src/sim/basespace.js';
+import { RAIDERS_MOST } from '../src/sim/baseraiders.js';
 import { OUTPOSTS, SPOTS } from '../src/gen/baseplan.js';
 import { GUNS } from '../src/sim/baseguns.js';
 
@@ -40,7 +40,7 @@ function attacks(posts, awake = (sim) => sim) {
 
 test(`the attack on your base at its fullest steps within ${MARGIN * 100}% of the ${BUSIEST_BOSS}'s fight, the dearest of ${ATTACKS} attacks`, () => {
   benchHeld([yardstick, ...attacks()], ({ ms: [b, ...all] }) => {
-    assert.ok(Math.max(...all) <= b * (1 + MARGIN), `${all.map((t) => (t / b).toFixed(2)).join(' ')} times ${b.toFixed(3)} ms a step`);
+    held('the attack on your base', Math.max(...all) / b, 1 + MARGIN, `${all.map((t) => (t / b).toFixed(2)).join(' ')} times ${b.toFixed(3)} ms a step`);
   });
 });
 
@@ -61,7 +61,7 @@ function allAwake(sim) {
 test(`and with four outposts at IV, all of their guns awake, within ${MARGIN * 100}% of it too`, () => {
   const posts = Object.fromEntries(OUTPOSTS.map(({ id }) => [id, { level: 4 }]));
   benchHeld([yardstick, ...attacks(posts, allAwake)], ({ ms: [b, ...all] }) => {
-    assert.ok(Math.max(...all) <= b * (1 + MARGIN), `${all.map((t) => (t / b).toFixed(2)).join(' ')} times ${b.toFixed(3)} ms a step`);
+    held('the attack on your base, four outposts at IV', Math.max(...all) / b, 1 + MARGIN, `${all.map((t) => (t / b).toFixed(2)).join(' ')} times ${b.toFixed(3)} ms a step`);
   });
 });
 
@@ -81,6 +81,6 @@ test(`and one fought in space over it, its cruiser there, within ${MARGIN * 100}
   const seeds = Array.from({ length: 12 }, (_, i) => i + 1).filter((seed) => overhead(seed)).slice(0, 4);
   assert.equal(seeds.length, 4);
   benchHeld([yardstick, ...seeds.map((seed) => () => overhead(seed))], ({ ms: [b, ...all] }) => {
-    assert.ok(Math.max(...all) <= b * (1 + MARGIN), `${all.map((t) => (t / b).toFixed(2)).join(' ')} times ${b.toFixed(3)} ms a step`);
+    held('the attack on your base in space', Math.max(...all) / b, 1 + MARGIN, `${all.map((t) => (t / b).toFixed(2)).join(' ')} times ${b.toFixed(3)} ms a step`);
   });
 });

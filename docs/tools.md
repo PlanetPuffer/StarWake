@@ -23,6 +23,8 @@ whole. Each tool's own header says more.
   seeds, or (`--hurt`) single wreck fields begun hurt, for a change to either number (see that file).
 - `node tests/tools/guardboss.mjs [<boss> ...] [--sector N] [--seeds 3] [--loadout half,rail]`: how much sooner a boss falls with the old guard
   beside you from the first shot, against the same fights without him, for a change to his guns (10% at the most).
+- `node tests/tools/berth.mjs [--runs first,berth] [--hands average] [--most 14] [--seeds 1-12] [--warp 20] [--dock 60] [--each]`: what the story's fifth relic, the berth,
+  which begins a run at sector 4, is worth against an ordinary run: sectors won, credits and mastery a run and an hour. For a change to it or to what a sector pays.
 - `node tests/tools/clears.mjs [--sectors 6,8] [--wing 3] [--tail]`: how sectors go for a scripted pilot (won, died,
   clear time, what the last few alive are doing), an incursion beside ordinary sectors (see that file).
 - `node tests/tools/incursion.mjs ['<json>'] [unaligned compact hegemony] [--gear] [--brief]`: Bloom incursions against
@@ -132,7 +134,7 @@ whole. Each tool's own header says more.
   alive, with how much hull, after how long, what did them harm, how near it flies, touches of the wall and seconds in the dark. `mix.jump: true` begins the duel there. The way out of each attack, for hands and film: `tests/jumpways.js`.
   `npm run film -- starwake-jump <out folder> --stills`; `npm run gpuframe -- --scenes starwakejump,jumpround,jumpstair,jumpremembers`.
 - `node tests/tools/starwakefight.mjs [--hands weak,average,good,straight,far] [--each ships|guns|seconds] [--level 1-5] [--seeds N] [--saves] [--time 120]`: the last duel, the Starwake against you
-  (`src/sim/starwakefight.js`): how many fights each hand wins, how long they last, how often and why it boosts, what it answers with and what its guns take; `--saves`, how much its answers save it. It says too in which round of the end of the road the lost were lost, and how long that half took. For a change to it.
+  (`src/sim/starwakefight.js`): how many fights each hand wins, how long they last, how often and why it boosts, what it answers with and what its guns take; `--saves`, how much its answers save it; `--noboost`, you never boost. It says too in which round of the end of the road the lost were lost, and how long that half took. For a change to it.
 - `node tests/tools/watchduel.mjs [--hands weak,average,good] [--sectors 8] [--each ships|guns] [--level 1-5] [--gun 1-5] [--seeds N]`: the story's duel with the old guard (`src/sim/lastwatch.js`): how many fights a weak,
   an average and a good hand win, how long they last and what he lands, by sector, ship or gun (`tests/watchduel.test.js` holds the terms). For a change to him.
 - `node tests/tools/duelfight.mjs [--n 24] [--side s] [--hands good|average|weak] [--roster 0-3] [--from 1] [--sworn]`, `--log
@@ -322,6 +324,7 @@ whole. Each tool's own header says more.
 - `npm run film -- gate-heart <out folder>`: the Gate's last two stages as a pilot fights them, its two changes and its end. `npm run gpuframe -- --scenes gategeysers,gatemills,gateflower,gatewhole` times its fires.
 - `npm run film -- last-boss <out folder>`: the Gate, the story's last boss: its five shapes, the changes between them (the first two at twice their speed), the wall and both barrels, 34 s. `npm run shot -- last-boss --gpu --sheet`: each stage
   as its design is drawn, its gaps closing, far off, and its great fires.
+- `npm run film -- last-sector <out folder> --sound`: the story's last sector as its pilot sees it won, from their seat in one take: the last pass, the hatch, aboard, the beacons, the gate, the ending's page and on, 58 s. `npm run shot -- lastsector --gpu`: the same in stills, with its card, the Gate's page and the log (`NOSIDE=1`: the page of a pilot of no side). `story-shape` and `story-title`: drawings of what the story might leave in the sky and behind the title, not in the game. `npm run gpuframe -- --scenes lastsectorroad` times its road out.
 - `npm run film -- rival-cruisers <out folder>`: a navy's cruiser at the head of a wave, the Bombard then the Vigil, 56 s (each alone: `bombard-wave`, `vigil-wave`).
 - `node tests/tools/surfacefight.mjs [--hands weak,average,good] [--biomes ...] [--sectors 5,8,12] [--seeds 12] [--from 1] [--held rival1] [--wing] [--straight] [--airfield none|first|last|comes] [--rows] [--read <file>] [--against <file>] [--by]`:
   whole ordinary planet surfaces, a gas giant's (`--biomes gas`) too, flown by scripted hands to their last target: time, what lands, how often it would down them, ships met, by biome
@@ -366,6 +369,7 @@ whole. Each tool's own header says more.
 - `npm run film -- cairn-port <out folder>`: the trade port, 56 s: its five levels, the piers, the bulker, night, a raid. `npm run gpuframe -- --scenes basecity,portcity,basedrop,portdrop,portbare,portview,basefight,portfight`:
   the frame of the base with a port at V beside the same without; `npm run shot -- cairnport --gpu --sheet`: its stills, whole and broken, by day and night.
 - `npm run film -- cairn-space <out folder>`: the attack on Cairn fought in space, 49 s: the way in, its ships rising, a dropship shot down, the cruiser's shot spoiled and landing, one that gets past, the end. `npm run shot -- basespace --gpu --sector 8 --sheet`: its moments from your seat and beside it (`BY=compact`: the Vigil). `npm run gpuframe -- --scenes overcairn,overcairnlow`: its frame, from where you fly and low over the island. `tests/tools/basefight.mjs --kind space`: how hard it is.
+- `npm run film -- cairn-forces <out folder>`: who fights in that attack, 60 s: two of your base's ships with you, the rest on guard, their fighters and each heavy ship near, those beside the dropships, the cruiser firing on Cairn. `npm run gpuframe -- --scenes overcairnfull`: its frame as the most of them are up.
 - `node tests/tools/yardpaper.mjs [--sectors 6,8] [--off]`: the walker yard on paper (the ground war's design, section 8): how long each way of taking
   it lasts and how many gun-seconds of the ring it meets, low and high, for two ships; for a change to the yard's hulls, shutters or what sees you.
 - `node tests/tools/nightfoes.mjs [--side compact] [--hours 0,18.6] [--far 60,150,300,500] [--foes 4] [--shots <dir>]`: how far the enemies attacking your base
@@ -420,6 +424,9 @@ whole. Each tool's own header says more.
   (`--regrow`: one fallen and bought back, in minutes, with an 8 GB heap), for tuning its numbers (see that file); `tests/broodbands-*.test.js` (and `broodregrow-*`) stay the authority.
 - `npm run t -- <test file or pattern> ... [node --test options]`: those test files, each in its own process, side by side; only a summary, every
   failure in full and a log's path. A test file slow here (over a minute) is said, with the GitHub way, and run all the same.
+- A timing test holds each figure to its limit with `held(name, figure, limit, detail)` (`tests/benchkit.js`), which prints both on a pass or
+  not. `npm run t`, `test:queue` and `scripts/land.sh` (in its last lines, merged or not) name those within 5% of their limit, a line each,
+  one over in a first round and under in a later one among them: look at those before they stop a landing.
 - The pool of test slots (`scripts/test-slots.mjs`): one for every checkout on the machine, two fewer slots than cores (`STARWAKE_SLOTS`).
   `t`, `test:quick`, `test:queue` and check-pr take one a test file; a timing test has the pool to itself; a landing's (branch `land-<n>`) go
   first; a dead process's slot is taken back. A run waiting says who holds it. Plain `node --test` takes none.

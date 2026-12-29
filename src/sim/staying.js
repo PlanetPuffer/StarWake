@@ -3,7 +3,7 @@
 // damage.js reads where damage reaches the hull: past the shield, and before the hit's matchup against the hull.
 //
 // Hardening: damage up to its `free` share of the full hull a second lands in full (what goes unused is kept, up to a
-// second's worth). Past that each further point counts for less, the more the harder it was hit of late: with `heat`
+// second's worth, or its own `keeps` seconds'). Past that each further point counts for less, the more the harder it was hit of late: with `heat`
 // its recent damage past the free part (fading over FADE), a further `a` passes as K·ln((K + heat + a) / (K + heat)), K
 // being FADE × the boss's knee (its role's `knee`, a share of its full hull a second) × its
 // full hull. However hard it is hit, no more than about its knee and its free share a second passes, before the weapon's
@@ -26,10 +26,10 @@ const SOFT_AT = 0.35;
 
 /**
  * What keeps a boss of full hull `hullMax` up: its `knee` and `free` shares of that a second, and the `marks` its hull
- * stops at (shares, highest first).
+ * stops at (shares, highest first); `keeps`: how many seconds' worth of its free part it keeps unused.
  */
-export function createStaying(hullMax, knee, marks, free = FREE) {
-  return { full: hullMax, knee, marks, free, spare: free * hullMax, heat: 0, hard: false, seal: 0, torn: 0 };
+export function createStaying(hullMax, knee, marks, free = FREE, keeps = 1) {
+  return { full: hullMax, knee, marks, free, keeps, spare: keeps * free * hullMax, heat: 0, hard: false, seal: 0, torn: 0 };
 }
 
 const kneeOf = (s) => FADE * s.knee * s.full;
@@ -66,7 +66,7 @@ export function seal(s) {
 /** `dt` on: its recent damage fades, its free part comes back and its seal runs down. True as the seal ends. */
 export function stepStaying(s, dt) {
   s.heat *= Math.exp(-dt / FADE);
-  s.spare = Math.min(s.free * s.full, s.spare + s.free * s.full * dt);
+  s.spare = Math.min(s.keeps * s.free * s.full, s.spare + s.free * s.full * dt);
   if (s.hard && hardness(s) < SOFT_AT) s.hard = false;
   if (s.seal <= 0) return false;
   s.seal = Math.max(0, s.seal - dt);

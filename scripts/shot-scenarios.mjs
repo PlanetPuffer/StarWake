@@ -25,6 +25,7 @@ import { BOSS_PHASES } from '../src/sim/boss.js';
 import { ENEMY_MINE } from '../src/sim/world.js';
 import { planCity } from '../src/gen/city.js';
 import { OUTPOSTS, POST_FLOOR, onPost } from '../src/gen/baseplan.js';
+import { STRIP_VIEW } from '../src/render/base.js';
 
 const SIDE_CHOICE = (side) => `#sides button[data-side="${side}"]`;
 
@@ -4627,6 +4628,78 @@ const OVER_CAIRN = (() => {
   return { air, from };
 })();
 
+
+/** Drawings for the owner, laid over the game's picture and under its words: a sheet of paper as large as the screen, `draw(c, w, h, grab)` on it, `grab()` the game's picture now. */
+const DRAWN_OVER = (draw) => `(() => {
+  const sw = starwake, gl = document.getElementById('game'), w = innerWidth, h = innerHeight;
+  document.getElementById('drawn-over')?.remove();
+  const paper = document.createElement('canvas'), c = paper.getContext('2d');
+  paper.id = 'drawn-over'; paper.width = w; paper.height = h; paper.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+  gl.after(paper);
+  const grab = () => { const g = document.createElement('canvas'); g.width = w; g.height = h; sw.view.redraw(); sw.gfx.render(); const x = g.getContext('2d', { willReadFrequently: true }); x.drawImage(gl, 0, 0, w, h); return x; };
+  ${draw}
+  return 'ok';
+})()`;
+/** The Gate broken open as the last sector leaves it, cut out of the game's own picture as a black shape: kept as `window.__shape` ({ canvas, ratio }). */
+const GATE_SHAPE = `(() => {
+  const { sim, boss } = window.__lastBoss, sw = starwake, me = sim.player.flight, V = me.position.constructor, cam = sw.gfx.camera;
+  for (let i = 0; i < 400 && !sim.gateWreck; i++) {
+    boss.dmg.hull = 0; boss.dmg.staying.heat = 0;
+    sim.projectiles.spawn({ pos: (boss.parts.find((p) => p.alive) ?? boss).flight.position.clone(), vel: new V(), damage: 1e6, owner: 'player', life: 0.1, radius: 2 });
+    me.position.set(4000, 4000, 4000); me.velocity.set(0, 0, 0);
+    sw.advance(1 / 60);
+  }
+  if (!sim.gateWreck) return 'FAIL: it did not break';
+  for (let t = 0; t < 14; t += 1 / 30) { me.position.set(4000, 4000, 4000); me.velocity.set(0, 0, 0); sw.advance(1 / 30); }
+  const f = sim.gateWreck.flight, gl = document.getElementById('game'), w = gl.width, h = gl.height, its = [];
+  sw.gfx.scene.traverse((o) => { if (o.isGroup && o.children.length > 3 && o.position.distanceTo(f.position) < 5 && o.userData.dispose) its.push(o); });
+  if (its.length === 0) return 'FAIL: it stands nowhere';
+  const look = (away) => {
+    cam.position.set(0.42, 0.3, -1).applyQuaternion(f.quaternion).multiplyScalar(2300).add(f.position); cam.fov = 40; cam.updateProjectionMatrix(); cam.up.set(0, 1, 0); cam.lookAt(f.position); cam.updateMatrixWorld();
+    for (const o of its) o.visible = !away;
+    sw.view.redraw(); sw.gfx.render();
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d'); x.drawImage(gl, 0, 0); return x;
+  };
+  const a = look(false), b = look(true), one = a.getImageData(0, 0, w, h), two = b.getImageData(0, 0, w, h);
+  let n = 0, x0 = w, x1 = 0, y0 = h, y1 = 0;
+  for (let i = 0; i < one.data.length; i += 4) {
+    const d = Math.abs(one.data[i] - two.data[i]) + Math.abs(one.data[i + 1] - two.data[i + 1]) + Math.abs(one.data[i + 2] - two.data[i + 2]), on = d > 14, x = (i / 4) % w, y = Math.floor(i / 4 / w);
+    one.data[i] = one.data[i + 1] = one.data[i + 2] = 0; one.data[i + 3] = on ? 255 : 0;
+    if (on) { n++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  }
+  if (n < 2000) return 'FAIL: nothing of it seen, ' + n + ' of ' + its.length;
+  a.putImageData(one, 0, 0);
+  const cut = document.createElement('canvas'); cut.width = x1 - x0 + 1; cut.height = y1 - y0 + 1;
+  cut.getContext('2d').drawImage(a.canvas, -x0, -y0);
+  window.__shape = cut;
+  return 'cut ' + cut.width + ' by ' + cut.height;
+})()`;
+/** That shape in the sky of the sector you are in, `wide` of the picture's width, its middle at `at` (shares of the picture), turned by `turn`: the sky's own colour there times `dark`, and a white light at its way in (`light` px). */
+const SHAPE_IN_SKY = ({ wide, at: [x, y], turn = 0, dark, light, hazed = 0 }) => DRAWN_OVER(`
+  const sky = grab(), W = ${wide} * w, H = W * __shape.height / __shape.width, X = ${x} * w, Y = ${y} * h;
+  const px = sky.getImageData(Math.max(0, X - W / 2), Math.max(0, Y - H / 2), Math.min(w, W), Math.min(h, H)).data, mean = [0, 0, 0];
+  for (let i = 0; i < px.length; i += 4) for (let k = 0; k < 3; k++) mean[k] += px[i + k] / (px.length / 4);
+  const cut = document.createElement('canvas'), x2 = cut.getContext('2d'); cut.width = Math.ceil(W); cut.height = Math.ceil(H);
+  x2.drawImage(__shape, 0, 0, W, H); x2.globalCompositeOperation = 'source-in';
+  const fall = x2.createLinearGradient(0, 0, W * 0.4, H), tone = (m) => 'rgb(' + mean.map((v) => Math.round(v * m)).join(',') + ')';
+  fall.addColorStop(0, tone(${dark} * 1.35)); fall.addColorStop(1, tone(${dark} * 0.8)); x2.fillStyle = fall; x2.fillRect(0, 0, W, H);
+  c.translate(X, Y); c.rotate(${turn}); c.globalAlpha = ${1 - hazed}; c.drawImage(cut, -W / 2, -H / 2); c.globalAlpha = 1;
+  const glow = c.createRadialGradient(0, 0, 0, 0, 0, ${light} * 5); glow.addColorStop(0, 'rgba(255,255,255,1)'); glow.addColorStop(0.16, 'rgba(245,250,255,0.85)'); glow.addColorStop(0.35, 'rgba(220,232,255,0.18)'); glow.addColorStop(1, 'rgba(220,232,255,0)');
+  c.fillStyle = glow; c.beginPath(); c.arc(0, 0, ${light} * 5, 0, 7); c.fill();`);
+/** The Bloom's space under sky \`seed\`, nobody in it, you turned by `yaw` and `pitch` and flying on. */
+const BLOOM_SKY = (seed, yaw, pitch = 0) => [
+  { call: `document.getElementById('drawn-over')?.remove() ?? 'ok'` },
+  { call: JUMP(8, `{ territory: ${JSON.stringify(INCURSION_SPACE)}, sectorSeed: ${seed}, planet: false, twist: null, capital: null, battle: null, boss: null, mix: { kind: 'solo', wing: 0 } }`, 'true') },
+  { call: `(() => { const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, Q = f.quaternion.constructor;
+    sim.invincible = true; for (const e of sim.enemies) e.alive = false; for (const a of sim.asteroids) a.pos.y -= 9000;
+    f.quaternion.setFromAxisAngle(new V(0, 1, 0), ${yaw}).multiply(new Q().setFromAxisAngle(new V(1, 0, 0), ${pitch})); sw.aim.reset(f.quaternion);
+    for (let i = 0; i < 100; i++) { for (const e of sim.enemies) e.alive = false; sw.advance(1 / 60); } return 'ok'; })()` },
+];
+/** The title's words, kept before they are clicked away, and put back over whatever is on screen. */
+const KEEP_TITLE = { call: `(() => { const s = document.getElementById('screen'); window.__title = [s.className, s.innerHTML]; return 'ok'; })()` };
+const TITLE_BACK = { call: `(() => { const s = document.getElementById('screen'); [s.className, s.innerHTML] = window.__title; s.hidden = false; s.style.display = ''; document.getElementById('hud').style.display = 'none'; for (const id of ['dock', 'sides']) document.getElementById(id)?.style.setProperty('display', 'none'); return 'ok'; })()` };
+
 export const SCENARIOS = {
   switchblade: {
     describe: "the Switchblade: its Shop card and Loadout with both stances' numbers, then under a dark and a bright sky, High and Low, folded, half way and open, from the chase camera and all round, firing folded and open, a boost and a brake as they swing it, and with its biggest weapons (--side compact|hegemony|bloom)",
@@ -5292,6 +5365,40 @@ export const SCENARIOS = {
       ...runOvers('white'),
     ],
   },
+  'story-shape': {
+    describe: 'DRAWINGS for the owner, not in the game: the Gate, broken open, as a dark shape in the sky of the Bloom\'s space with one white light at its way in, three ways (--gpu)',
+    sheet: { columns: 3, kb: 700 },
+    steps: () => [
+      ...launchRun('compact', 1), { call: LAST_BOSS(5) }, { call: GATE_SHAPE },
+      ...BLOOM_SKY(SKIES.red, 0), { call: SHAPE_IN_SKY({ wide: 0.085, at: [0.66, 0.46], turn: 0.2, dark: 0.15, light: 1.7 }) }, { shot: 'a', say: 'A. Far off: small, near black' },
+      ...BLOOM_SKY(SKIES.dark, 0), { call: SHAPE_IN_SKY({ wide: 0.22, at: [0.62, 0.4], turn: -0.15, dark: 0.12, light: 2.4 }) }, { shot: 'b', say: 'B. As large as a planet, dark' },
+      ...BLOOM_SKY(SKIES.bright, 0), { call: SHAPE_IN_SKY({ wide: 0.62, at: [0.72, 0.26], turn: 0.1, dark: 0.62, light: 3 }) }, { shot: 'c', say: 'C. Half the sky, faint' },
+    ],
+  },
+  'story-title': {
+    describe: 'DRAWINGS for the owner, not in the game: the Starwake behind the title once it is won, three ways (--gpu --fonts)',
+    sheet: { columns: 3, kb: 700 },
+    steps: () => [
+      { wait: 600 }, KEEP_TITLE, { click: '#screen' }, { click: SIDE_CHOICE('compact') }, { wait: 900 }, { key: 'Shift+KeyW' }, { call: `starwake.showBase('full') && 'ok'` }, { wait: 800 },
+      TITLE_BACK, { wait: 300 }, { shot: 'a', say: 'A. On your strip, where your ship stands today' },
+      { call: `(() => { document.getElementById('dock').style.removeProperty('display'); document.getElementById('screen').style.display = 'none'; document.querySelector('.dock-launch').click(); starwake.loop.setPaused(true); const sw = starwake; for (let i = 0; i < 1500 && sw.takeoff?.phase !== 'air'; i++) sw.advance(1 / 60); return sw.takeoff?.phase === 'air' ? 'ok' : 'FAIL: still ' + sw.takeoff?.phase; })()` },
+      { call: `(() => { const sw = starwake, f = sw.sim.player.flight, cam = sw.gfx.camera, V = cam.position.constructor, M = cam.matrix.constructor, Q = f.quaternion.constructor;
+        const eye = new V(...${JSON.stringify(STRIP_VIEW.eye)}), look = new V(...${JSON.stringify(STRIP_VIEW.look)}), way = look.clone().sub(eye).setY(0).normalize(), side = new V(-way.z, 0, way.x);
+        const at = eye.clone().addScaledVector(way, 33).addScaledVector(side, 23).add(new V(0, 0, 0)), to = at.clone().addScaledVector(way, 60).addScaledVector(side, -70).add(new V(0, 14, 0));
+        const hold = () => { f.position.copy(at); f.velocity.set(0, 0, 0); f.quaternion.setFromRotationMatrix(new M().lookAt(at, to, new V(0, 1, 0))).multiply(new Q().setFromAxisAngle(new V(0, 0, 1), 0.55)); sw.aim.reset(f.quaternion); };
+        for (let i = 0; i < 6; i++) { hold(); sw.advance(1 / 60); } hold();
+        cam.position.copy(eye); cam.up.set(0, 1, 0); cam.fov = ${STRIP_VIEW.fov}; cam.updateProjectionMatrix(); cam.lookAt(look); cam.updateMatrixWorld(); sw.view.redraw(); sw.gfx.render();
+        const p = at.clone().project(cam); window.__ship = [(p.x + 1) / 2, (1 - p.y) / 2]; return JSON.stringify(window.__ship); })()` },
+      { call: DRAWN_OVER(`const [x, y] = window.__ship; c.lineCap = 'round'; c.filter = 'blur(5px)';
+        for (const [wide, tone] of [[60, 'rgba(130,210,255,0.5)'], [22, 'rgba(180,235,255,0.8)'], [5, 'rgba(255,255,255,1)']]) { const g = c.createLinearGradient(w * (x + 0.07), 0, w * 1.15, 0); g.addColorStop(0, tone); g.addColorStop(1, 'rgba(150,215,255,0)'); c.strokeStyle = g; c.lineWidth = wide; c.beginPath(); c.moveTo(w * (x + 0.075), h * (y + 0.012)); c.bezierCurveTo(w * (x + 0.1), h * (y + 0.04), w * 0.97, h * (y + 0.05), w * 1.02, h * (y - 0.03)); c.stroke(); }`) },
+      TITLE_BACK, { wait: 300 }, { shot: 'b', say: 'B. Over your base, its wake across the sky' },
+      { call: `document.getElementById('drawn-over')?.remove() ?? 'ok'` }, { call: `(() => { document.getElementById('screen').style.display = 'none'; starwake.settleJump(); return 'ok'; })()` },
+      { call: JUMP(4, `{ territory: { kind: 'open', sides: ['rogue'] }, sectorSeed: ${SKIES.dark}, planet: false, twist: null, capital: null, battle: null, boss: null, mix: { kind: 'solo', wing: 0 } }`, 'true') },
+      { call: `(() => { const sw = starwake, sim = sw.sim, f = sim.player.flight; sim.invincible = true; for (const a of sim.asteroids) a.pos.y -= 9000;
+        for (let i = 0; i < 420; i++) { for (const e of sim.enemies) e.alive = false; sw.aim.reset(f.quaternion.multiply(f.quaternion.clone().setFromAxisAngle(f.position.clone().set(0.2, 1, 0).normalize(), 0.0035))); sw.input.keys?.add?.('KeyW'); sw.advance(1 / 60); } return 'ok'; })()` },
+      { call: STARLIT }, FRAMES(3), { call: FROM(4.2, 1.5, 5.6) }, { call: `(() => { const sw = starwake, cam = sw.gfx.camera; cam.rotateY(0.62); cam.rotateX(0.04); cam.updateMatrixWorld(); sw.view.redraw(); sw.gfx.render(); return 'aside'; })()` }, TITLE_BACK, { wait: 300 }, { shot: 'c', say: 'C. Out in the dark, coming toward you' },
+    ],
+  },
   title: {
     describe: 'the title screen',
     steps: () => [{ wait: 600 }, { shot: 'title' }],
@@ -5729,6 +5836,35 @@ export const SCENARIOS = {
         by(-12, 4, 20), { call: `(() => { const sw = starwake, s = sw.sim, e = s.enemies.find((x) => x.plan.role === 'oldguard'); for (let i = 0; i < 900 && !(e.guarding.glows > 0.8); i++) sw.advance(1 / 60); return e.guarding.glows > 0.8 ? 'ok' : 'FAIL: no thorns'; })()` }, by(-12, 4, 20), { shot: '6b-thorns' },
         { call: `(() => { const s = starwake.sim, e = s.enemies.find((x) => x.plan.role === 'oldguard'); s.projectiles.spawn({ pos: e.flight.position.clone().add({ x: 0, y: 7, z: 0 }), vel: e.flight.velocity.clone().add({ x: 0, y: -420, z: 0 }), damage: 1e6, owner: 'player', life: 1, radius: 0.6 }); return 'ok'; })()` },
         FRAMES(200), by(-10, 5, 26), { shot: '7-voice' }, FRAMES(420), by(-10, 5, 26), { shot: '8-free' }, FRAMES(180), { shot: '9-lit' },
+      ];
+    },
+  },
+  lastsector: {
+    describe: "the story's last sector (--gpu): its card on the route map, the Gate standing ahead as you arrive, the duel's bar, stopped, on the road out, its warp gate, the ending's page for --side (NOSIDE=1: of a pilot of no side), the next cards after it, and the Gate's page in Encounters",
+    steps: ({ side }) => {
+      const none = process.env.NOSIDE === '1'; // the page of a pilot of no side: no door offers one, so the run's side is put away at the warp gate
+      const steps = (n, until = 'false') => `for (let i = 0; i < ${n} && !(${until}); i++) sw.advance(1 / 60);`;
+      const call = (body) => ({ call: `(() => { const sw = starwake, s = () => sw.sim; ${body} })()` });
+      const down = (what) => call(`const V = s().player.flight.position.constructor, M = sw.gfx.camera.matrix.constructor; s().step = ((step) => (dt, c) => step.call(s(), dt, { ...c, aimDir: s().starwake.ending.gate.pos.clone().sub(s().player.flight.position).normalize(), throttle: 1, boost: false }))(s().step); ${what}`);
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 },
+        call(`sw.progress.voyage = { heard: 20, done: 5, ship: true, ends: [${none ? "'none'" : 'sw.progress.side'}] }; sw.progress.defeated.greatgate = 1; return 'ok';`), // the dock as it is with the story over: the Gate's page, and the log with its ending
+        { click: '.dock-tab[data-tab="encounters"]' }, { wait: 600 }, call(`document.querySelector('.enc-page-tab[data-page="bosses"]').click(); document.querySelector('.enc-tile[data-id="greatgate"]').click(); return 'ok';`), { settle: 6 }, { wait: 9000 }, { shot: '0-guide' },
+        ...[2, 3, 4, 5].flatMap((n) => [{ click: `[data-act="phase"][data-phase="${n}"]` }, { settle: 6 }, { wait: 5000 }, { shot: `0-guide-${n}` }]), // each of its stages
+        { click: '.dock-tab[data-tab="log"]' }, { wait: 600 }, call(`for (const e of document.querySelectorAll('.dock-box *')) if (e.scrollHeight > e.clientHeight) e.scrollTop = e.scrollHeight; return 'ok';`), { wait: 200 }, { shot: '0-log' },
+        call(`sw.progress.voyage = { heard: 20, done: 4 }; return 'ok';`), { click: '.dock-tab[data-tab="loadout"]' }, { wait: 300 }, { click: '.dock-tab[data-tab="log"]' }, { wait: 600 }, { shot: '0-log-unwon' }, // its fifth chapter has no name yet
+        call(`sw.progress.voyage = { heard: 20, done: 4 }; sw.progress.standing = { [sw.progress.side ?? 'compact']: { points: 1e6 } }; return 'ok';`), { click: '.dock-tab[data-tab="loadout"]' }, { wait: 300 }, ...launchFromDock(6),
+        call(`sw.run.bossless = 0; sw.run.sector = 7; return sw.warpToRoute() ? 'ok' : 'FAIL: no route';`), FRAMES(95), { wait: 2600 },
+        call(`const i = [...document.querySelectorAll('.route-dest')].findIndex((b) => /Gate/i.test(b.textContent + b.getAttribute('aria-label'))); if (i < 0) return 'FAIL: no card of the story'; document.querySelectorAll('.route-dest')[i].focus(); window.__card = i; return 'ok';`), { wait: 300 }, { shot: '1-card' },
+        call(`document.querySelectorAll('.route-dest')[window.__card].click(); sw.settleJump(); s().invincible = true; return s().mix.story ? 'ok' : 'FAIL: not its sector';`), FRAMES(120), { shot: '2-gate' },
+        call(`const g = s().boss; s().wearGate(5, true); ${steps(4000, 's().starwake.waits === false || (s().boss && (s().boss.dmg.hull = 0, s().boss.dmg.staying.heat = 0, s().projectiles.spawn({ pos: s().boss.parts.find((p) => p.alive)?.flight.position.clone() ?? s().boss.flight.position.clone(), vel: s().player.flight.velocity.clone(), damage: 1e6, owner: "player", life: 0.1, radius: 2 }), false))')} return s().starwake.waits ? 'FAIL: it never opened' : 'ok';`), FRAMES(300), { shot: '3-duel' },
+        call(`s().starwake.beaten(); return 'ok';`), FRAMES(300), { shot: '4-stopped' }, FRAMES(700),
+        down(`${steps(200, 's().starwake.ending.lit >= 1')} return s().ship.id === 'starwake' && sw.progress.voyage.ship ? 'ok' : 'FAIL: not aboard';`), FRAMES(30), { shot: '5-road' },
+        FRAMES(280), { shot: '6-lit' }, call(`${steps(1200, 's().gate && s().gate.pos.distanceTo(s().player.flight.position) < 260')} return s().gate ? 'ok' : 'FAIL: no gate';`), { shot: '7-gate' },
+        ...(none ? [call(`sw.run.side = null; return 'ok';`)] : []), // (no door offers a pilot of no side: the page goes by the run's)
+        call(`${steps(600, "sw.mode === 'route'")} return sw.mode === 'route' ? 'ok' : 'FAIL: not through, ' + sw.mode;`), FRAMES(100), { wait: 1400 }, { shot: '8-page' },
+        { click: '.ending-on' }, FRAMES(120), { wait: 2600 }, { shot: '9-cards' },
+        call(`document.querySelectorAll('.route-dest')[0].click(); sw.settleJump(); return s().ship.id === 'starwake' ? 'ok' : 'FAIL: not in it';`), FRAMES(200), { shot: '10-on' },
       ];
     },
   },
@@ -6875,6 +7011,18 @@ export const SCENARIOS = {
       { click: '.dock-tab[data-tab="shop"]' }, { click: '.dock-tab[data-tab="loadout"]' }, { wait: 500 },
       { click: '.relics .card:nth-child(3)' }, { wait: 500 }, { shot: 'fitted' },
       { click: '#dock-tab-shop' }, { wait: 600 }, { click: '.shop-cat[data-cat="ships"]' }, { wait: 1600 }, { shot: 'hangar' },
+    ],
+  },
+  berth: {
+    describe: "the last chapter's relic: the five relics in Loadout with the berth fitted, the sector a run then begins in, and the last sector's card offered again for a side whose ending is not had",
+    steps: () => [
+      { click: '#screen' }, { click: SIDE_CHOICE('hegemony') }, { wait: 600 },
+      { call: `(() => { starwake.progress.voyage = { heard: 20, done: 5, ship: true, seen: true, ends: ['compact'] }; return 'ok'; })()` },
+      { click: '.dock-tab[data-tab="shop"]' }, { click: '.dock-tab[data-tab="loadout"]' }, { wait: 500 },
+      { click: '.relics .card:nth-child(5)' }, { wait: 700 }, { shot: 'loadout' },
+      ...launchFromDock(1), ...invincible, { call: `starwake.run.sector === 4 && starwake.run.skipped === 3 ? 'ok' : 'FAIL: sector ' + starwake.run.sector` }, { shot: 'begins' },
+      { call: `starwake.jumpToSector(5) || 'FAIL'` }, { settle: 1 }, { call: `starwake.warpToRoute() ? 'ok' : 'FAIL: no route'` }, { wait: 200 }, FRAMES(95), { wait: 2200 },
+      { call: `/An ending you have not had/i.test(document.getElementById('route').innerText) ? 'ok' : 'FAIL: it is not offered'` }, { shot: 'again' },
     ],
   },
   relic: {

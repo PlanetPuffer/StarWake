@@ -29,6 +29,13 @@ const ship = (name, tone, x, y, w, h = w, back = false) => {
   const s = SHAPES[name], k = Math.min(w / s.w, h / s.h);
   return { ship: name, tone, x, y, w: s.w * k, h: s.h * k, back };
 };
+/** The Gate face on: six arcs of a ring, a horn standing off every other one and a swallowed ship lying along each between, its hole dark. Flat shapes in the Bloom's tones. */
+const GATE_RING = Array.from({ length: 6 }, (_, i) => {
+  const at = (r, q) => { const a = ((i + q) * Math.PI) / 3; return `${(r * Math.sin(a)).toFixed(1)} ${(-r * Math.cos(a)).toFixed(1)}`; };
+  const arc = `M${at(41, 0.05)}A41 41 0 0 1 ${at(41, 0.95)}L${at(28, 0.93)}A28 28 0 0 0 ${at(28, 0.07)}Z`;
+  const on = i % 2 ? `M${at(41, 0.36)}L${at(56, 0.5)}L${at(41, 0.64)}Z` : `M${at(37, 0.12)}L${at(47, 0.3)}L${at(47, 0.72)}L${at(38, 0.9)}L${at(35, 0.5)}Z`;
+  return [{ path: arc, fill: TONES.bloom[0], x: 0 }, { path: on, fill: TONES.bloom[1], x: 0 }];
+}).flat();
 /** Your base: its tower over the town, on its rock. Flat shapes, each a path and its colour. */
 const BASE = [
   ['M-47 6L46 6L38 15L29 17L22 33L8 31L-2 38L-15 32L-24 34L-33 17L-43 14Z', '#6d6377'], ['M-47 6L46 6L38 11L-40 11Z', '#8f8299'],
@@ -78,6 +85,7 @@ export function symbolOf(card, side) {
   if (mix.kind === 'beacon') return say('Beacon', 78, 104, [ship('gatebeacon', 'rogue', 0, 0, 40, 104)], 'An old tender');
   if (mix.kind === 'wound') return say('Wound', 104, 70, [ship('livinghull', 'rogue', 0, 0, 104, 70)], 'A living hull');
   if (mix.kind === 'standoff') return say('Standoff', 200, 52, [ship('meridian', 'compact', -54, 0, 92, 48, true), ship('bastion', 'hegemony', 54, 0, 92, 48)], 'Two warships');
+  if (mix.kind === 'starwake') return say('The Gate', 104, 104, GATE_RING, mix.again ? 'An ending you have not had' : "The Bloom's great ring");
   if (mix.kind === 'lastwatch') return say('Last watch', 96, 104, [ship('gatebeacon', 'rogue', -24, 0, 40, 104), ship('oldguard', 'rogue', 26, 20, 40, 30)], 'One old guard');
   if (mix.kind === 'defend') return say('Defend', 96, 78, [ship(`station-${own}`, own, 0, 0, 96, 78)], 'Your station');
   if (mix.kind === 'intercept') return say('Intercept', 104, 48, [ship(`courier-${foe}`, foe, 0, 0, 104, 48, true)], 'Courier');

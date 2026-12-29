@@ -2,13 +2,13 @@
 // how, to the look of Cairn from up there (src/render/cairnbelow.js), or to the cruiser that fires on it.
 import { attackBase, cam, eye, f, fight, nose, sim, sw, v } from '../kit.js';
 
-const CAIRN = () => v(-93.6, -301, -173.9), OUT = () => v(0.26, 0.836, 0.483), up = OUT;
+export const CAIRN = () => v(-93.6, -301, -173.9), OUT = () => v(0.26, 0.836, 0.483), up = OUT;
 let foe = null, held = null;
 const turnTo = (to) => f.quaternion.clone().setFromRotationMatrix(new cam.matrix.constructor().lookAt(f.position, to, OUT()));
 /** Your nose brought round to `to`, by this share of the way a frame. */
 const bear = (to, ease = 0.06) => sw.aim.reset(f.quaternion.clone().slerp(turnTo(to), ease));
 /** You, `far` from `e` on your own side of it, `high` over it, your nose on it. */
-function before(e, far, high = 0) {
+export function before(e, far, high = 0) {
   const p = e.flight.position, back = v(0, 0, 0).sub(p).addScaledVector(OUT(), -v(0, 0, 0).sub(p).dot(OUT())).normalize();
   f.position.copy(p).addScaledVector(back, far).addScaledVector(OUT(), high);
   f.quaternion.copy(turnTo(p));
@@ -16,7 +16,7 @@ function before(e, far, high = 0) {
   f.velocity.copy(nose()).multiplyScalar(45);
 }
 /** At `e`: led, and firing once your nose is on it. */
-function at(e) {
+export function at(e) {
   const p = e.flight.position, far = p.distanceTo(f.position), lead = p.clone().addScaledVector(e.flight.velocity, far / 420);
   bear(lead, 0.16);
   sw.input.fire = e.alive && nose().angleTo(lead.sub(f.position)) < 0.05;
@@ -24,7 +24,7 @@ function at(e) {
 /** Off to `to`, your guns still. */
 const off = (to, ease = 0.03) => { sw.input.fire = false; bear(to, ease); };
 /** The attack on to `done()`, you held where you came out; `slain`: raiders and dropships fall as they come. */
-const on = (done, { slain = false } = {}) => {
+export const on = (done, { slain = false } = {}) => {
   held = f.position.clone();
   for (let t = 0; !done(); t += 1 / 30) {
     if (t > 240) throw new Error(`never came: ${done}`);
@@ -34,7 +34,7 @@ const on = (done, { slain = false } = {}) => {
     sw.advance(1 / 30);
   }
 };
-const begin = (how = {}) => attackBase({ n: 8, how: 'full', kind: 'space', by: 'hegemony', ...how });
+export const begin = (how = {}) => attackBase({ n: 8, how: 'full', kind: 'space', by: 'hegemony', ...how });
 const lens = () => fight.cruiser.parts.find((p) => p.role === 'breech' || p.role === 'keellens');
 const crossing = () => fight.landings.filter((k) => k.phase === 'crosses' && k.ship.alive);
 const behind = (back, high) => eye.lerp(f.position.clone().addScaledVector(nose(), -back).addScaledVector(OUT(), high), 0.09);
@@ -45,7 +45,7 @@ export const SCENES = {
     set: () => { begin(); on(() => sim.time > 0.6); }, fly: () => bear(CAIRN().multiplyScalar(0.55), 0.01),
   },
   rise: {
-    words: 'Your base\'s own ships come up to fight beside you', seconds: 6, seat: true,
+    words: 'Your base\'s own ships come up: two stay with you', seconds: 6, seat: true,
     set: () => { begin(); on(() => sim.time > 10); }, fly: () => bear(v(0, 0, 0), 0.02),
   },
   drop: {

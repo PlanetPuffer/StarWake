@@ -37,8 +37,8 @@ See `CLAUDE.md` (the coordinating session) and `docs/build-rules.md` (a build). 
   nine buildings, the store, defences and ships bought, attacks in raid, assault and siege sizes and in waves, on the ground or in space, breakers,
   lances, stalkers and, in sieges, the shield vehicle, the Compact's new ground hull, a moving city that reacts, day and night, the trade port (five
   levels), four outposts (four levels).
-- **Story and the Starwake** (`starwake-story`, `old-guard`, `standoff`): chapters 1 to 4, the two guns, Amos (the old
-  pilot). The Starwake shows as a mystery ship with "???"; it is **not yet earnable** (chapter 5). Its ability,
+- **Story and the Starwake** (`starwake-story`, `old-guard`, `standoff`): chapters 1 to 5, the two guns, Amos (the old
+  pilot). The Starwake shows as a mystery ship with "???" until it is won in chapter 5's last sector (`story-gate`). Its ability,
   Starfall, comes with it (`starwake-own-ability`).
 
 ## In main behind a debug key
@@ -74,7 +74,7 @@ The owner's approved queue, in order. The first items are those above.
    flown together, even out their lengths by hull marks (stage 2 is short of 2:00).
 3. **Ground war** (`ground-war` §14): its place in a run (row 5). The spec's other rows (lost defences, towns, sieges, the
    Garage, your own vehicles and walker, the walker yard, hired pilots) follow; no start is named.
-4. **Chapter 5's sector:** the Gate, then the duel, and the Starwake won there.
+4. **Chapter 5, after its sector:** the berth and the sector offered again for the other sides are built (`story-berth`); the shape in the sky and the ship behind the title wait for the owner's pick of the drawings.
 5. **A defending satellite** over Cairn, and enemy ones over planets you attack: the owner's idea, a proposal is with
    them; nothing is written until they answer.
 6. **Meeting your old capital**, and the rival's scars (`capital-tab` PR 4).
