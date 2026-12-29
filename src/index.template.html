@@ -705,6 +705,16 @@ body[data-mode="docked"] #btn-sound { top: 8px; }
 .bm-top b.bm-credits { color: #ffd49a; }
 .bm-panel .bm-do.leave { flex: none; margin-top: auto; padding: 12px; position: sticky; bottom: 0; } /* (the list goes under it) */
 .bm-panel .bm-note + .bm-do.leave { margin-top: 10px; }
+.bm-end { display: flex; flex-direction: column; flex: none; margin-top: auto; padding-top: 12px; position: sticky; bottom: 0; background: #151b29; } /* where you begin, and Go under it */
+.bm-panel .bm-note + .bm-end { margin-top: 0; }
+.bm-panel .bm-end .bm-do.leave { margin-top: 10px; position: static; }
+.bm-first { display: grid; grid-template-columns: 1fr 1fr; }
+.bm-first span, .bm-first small { grid-column: 1 / -1; color: #a79fb0; }
+.bm-first .bm-do span { color: inherit; }
+.bm-first span:first-child { margin-bottom: 6px; }
+.bm-first small { margin-top: 6px; font: inherit; font-size: 13px; }
+.bm-panel .bm-first .bm-do { padding: 10px 8px; color: #a79fb0; background: none; border: 1px solid var(--accent-dim); }
+.bm-panel .bm-first .bm-do.on { color: var(--ink); background: #232b3e; border-color: var(--accent); }
 .bm-open { padding: 6px 12px; font: inherit; font-weight: 600; text-transform: none; letter-spacing: 0; color: inherit; background: none; border: 1px solid var(--accent-dim); cursor: pointer; }
 .bm-open.on { background: #232b3e; border-color: var(--accent); }
 .bm-open:hover b { color: var(--accent); }

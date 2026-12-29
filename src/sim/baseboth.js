@@ -6,17 +6,16 @@
 import { createRng } from '../core/rng.js';
 import { WAYS } from '../gen/baseplan.js';
 import { breakAt, fall, onDuty } from './base.js';
-import { breaks, drawBroken, drops, forceAt, guardOf, landingOrder, postFor, postLost, wavesOf } from './baseattack.js';
+import { ABOVE_WORTH, bothDrops, breaks, drawBroken, forceAt, guardOf, landingOrder, postFor, postLost, wavesOf } from './baseattack.js';
 import { REPAIR_TIME } from './capitalraid.js';
-import { ABOVE, ABOVE_WORTH, FLIES } from './cruiserabove.js';
+import { ABOVE, FLIES } from './cruiserabove.js';
 import { BASE_REPAIR, REPAIR } from './groundcrew.js';
 import { STOP_DOWN, recover } from './stops.js';
 import { CRUISER_OF } from '../gen/cruiserplan.js';
 
-/** Its dropships, by size, beside the cruiser (at sector 7 three, where two fewer than an attack's would leave two), and in how many waves. */
-const LEAST = 3, WAVES = Object.freeze({ assault: 3, siege: 4 });
-export const bothDrops = (s, size) => Math.max(LEAST, drops(s, size) - ABOVE_WORTH);
-/** …its dropships by wave: an assault's heaviest last, as in any attack; a siege's lightest. */
+/** In how many waves its dropships come. */
+const WAVES = Object.freeze({ assault: 3, siege: 4 });
+/** Its dropships by wave: an assault's heaviest last, as in any attack; a siege's lightest. */
 export function bothWaves(s, size, n = bothDrops(s, size)) {
   const waves = wavesOf(s, size, PACE.next[size], n, WAVES[size]);
   return size === 'siege' ? waves.reverse() : waves;

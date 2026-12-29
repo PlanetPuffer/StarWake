@@ -314,6 +314,37 @@ test('before you defend it the map says who comes, numbers the landing grounds t
   assert.doesNotMatch(words(), /dropships/);
 });
 
+test('before an attack fought above and below you choose where you begin, by mouse or by keyboard, on the ground if you choose nothing', () => {
+  const root = new FakeElement('section'), went = [], progress = { ...mergeProgress(null, 7), credits: 1234 }, quote = { missing: 0, points: 0, price: 0, toFull: 0 };
+  root.hidden = true;
+  const screen = createBaseVisit(root, { onAct: () => {}, onRefused: () => {}, onLeave: () => {}, onGo: (first) => went.push(first) }), open = () => { screen.hide(); screen.show(progress, quote, { by: 'compact', size: 'assault', minutes: 6, both: true }); };
+  const button = (label) => root.querySelector('.bm-panel').querySelectorAll('button').find((b) => b.children.some((c) => c.textContent === label)), on = () => ['On the ground', 'Above'].map((l) => button(l).getAttribute('aria-pressed'));
+  const go = (e) => button('Go').dispatch('click', e), key = (k) => document.activeElement.dispatch('keydown', { key: k, code: k });
+  open();
+  assert.deepEqual(on(), ['true', 'false']);
+  go({ detail: 1 });
+  button('Above').dispatch('click', { detail: 1 }); // by mouse
+  assert.deepEqual(on(), ['false', 'true']);
+  go({ detail: 1 });
+  open();
+  assert.deepEqual(on(), ['true', 'false'], 'opened again, as at first');
+  button('On the ground').focus(); // by keys: along to the other, Enter, along to Go, Enter
+  key('ArrowRight');
+  assert.equal(document.activeElement, button('Above'));
+  document.activeElement.dispatch('click', { detail: 0 });
+  assert.equal(document.activeElement, button('Above'), 'the keys stay on it');
+  assert.deepEqual(on(), ['false', 'true']);
+  key('ArrowDown');
+  assert.equal(document.activeElement, button('Go'));
+  document.activeElement.dispatch('click', { detail: 0 });
+  assert.deepEqual(went, ['ground', 'space', 'space']);
+  screen.show(progress, quote, { by: 'compact', both: true }); // drawn again, as something is bought
+  assert.deepEqual(on(), ['false', 'true']);
+  screen.hide();
+  screen.show(progress, quote, { by: 'compact', size: 'assault', minutes: 5 });
+  assert.equal(button('Above'), undefined, 'an attack in one place asks nothing');
+});
+
 test('on a visit the map is the whole screen: the credits along the top, the hull\'s mending, Take off, and Esc takes off once there is nothing to go back from', () => {
   const root = new FakeElement('section'), acts = [];
   let refused = 0, left = 0;

@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { SIZES, drops } from '../src/sim/baseattack.js';
-import { ALONE, FOLLOWS, MENDS, PACE, SHOTS_STOPPED, beginBoth, bothDrops, bothWaves, createGroundAlone, setOut, settleBoth, shotsLeft } from '../src/sim/baseboth.js';
+import { SIZES, bothDrops, drops } from '../src/sim/baseattack.js';
+import { ALONE, FOLLOWS, MENDS, PACE, SHOTS_STOPPED, beginBoth, bothWaves, createGroundAlone, setOut, settleBoth, shotsLeft } from '../src/sim/baseboth.js';
 import { ABOVE } from '../src/sim/cruiserabove.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
 import { CRUISER_PLANS } from '../src/gen/cruiserplan.js';

@@ -458,6 +458,7 @@ export function arrivalMessage(sim, opens = false) {
     lines.push(news('plain', role === 'DEFENCE' ? `THE ${holder} ATTACKS` : `ATTACK INTO ${holder} SPACE`));
   }
   if (twistNote(sim.twist)) lines.push(news(TWIST_TONES[sim.twist], twistNote(sim.twist)));
+  if (sim.baseFight?.handBack) lines.push(news('plain', sim.baseFight.inSpace ? 'DIVE AT CAIRN TO GO DOWN' : 'CLIMB TO GO ABOVE')); // (an attack fought in both places)
   return lines.length > 0 ? { turn: head, news: lines } : { turn: head };
 }
 
