@@ -351,7 +351,7 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken, withYo
       o.at = 'up';
       seen(o, false);
     }
-    if (more > 0) emit({ type: 'yourSat', what: 'saw', count: more, pos: sat().place.clone() });
+    if (more > 0 && sat().first) emit({ type: 'yourSat', what: 'saw', count: more, pos: sat().place.clone() });
   }
   /** `o` lies in its berth up there, `dt` more, as in space (baseshipsup.js lead); mended, or as it is with the satellite broken, it comes down to the fight. */
   function lies(o, dt) {

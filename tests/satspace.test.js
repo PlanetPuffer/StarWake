@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { onDuty } from '../src/sim/base.js';
 import { SAT_BREAKS, attackCard, forceAt, knownOf, settleAlone } from '../src/sim/baseattack.js';
 import { CRUISER, SAT_STANDS } from '../src/sim/basespace.js';
-import { DOCK, GREAT_SHOT, SAT_LEVELS, SHIELD_BACK, STRIKE } from '../src/sim/satellite.js';
+import { DOCK, GREAT_SHOT, SAT_LEVELS, STRIKE, shieldBack } from '../src/sim/satellite.js';
 import { hullGap, shipHit } from '../src/sim/boss.js';
 import { GREAT } from '../src/gen/satplan.js';
 import { inOneGo } from '../src/core/steps.js';
@@ -72,7 +72,7 @@ test('at III and IV its shield is back when no shot of the cruiser\'s has hit it
     const f = fly({ base: withSat(level, BARE), quiet: true }), { sat } = f;
     sat.strike('bombard');
     assert.equal(sat.dmg.shield, 0);
-    on(f, SHIELD_BACK - 1);
+    on(f, shieldBack() - 1);
     assert.equal(sat.dmg.shield, 0);
     on(f, 2);
     assert.equal(sat.dmg.shield > 0, back);
@@ -82,10 +82,10 @@ test('at III and IV its shield is back when no shot of the cruiser\'s has hit it
 test('its shield back, raiders wear it down again: it is not made whole by their next hit', () => {
   const f = fly({ base: withSat(3, BARE), quiet: true }), { sat } = f, full = sat.dmg.shieldMax;
   sat.strike('bombard');
-  on(f, SHIELD_BACK + 1);
+  on(f, shieldBack() + 1);
   assert.equal(its(f.events, 'shield').length, 1);
   sat.dmg.shield = 0.5 * full;
-  on(f, SHIELD_BACK - 2);
+  on(f, shieldBack() - 2);
   assert.equal(sat.dmg.shield, 0.5 * full);
   assert.equal(its(f.events, 'shield').length, 1);
 });

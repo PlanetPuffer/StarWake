@@ -7,7 +7,7 @@ import { LANDINGS, wallAt } from '../src/gen/baseplan.js';
 import { MEDICAL } from '../src/sim/base.js';
 import { settleBoth, shotsLeft } from '../src/sim/baseboth.js';
 import { ABOVE } from '../src/sim/cruiserabove.js';
-import { DOCK, GREAT_SHOT, HEARD, SAT_LEVELS, SHIELD_BACK } from '../src/sim/satellite.js';
+import { DOCK, GREAT_SHOT, HEARD, SAT_LEVELS, shieldBack } from '../src/sim/satellite.js';
 import { RETREAT_AT } from '../src/sim/capitalraid.js';
 import { rosterRows } from '../src/ui/hud.js';
 import { messageFor } from '../src/ui/messages.js';
@@ -52,7 +52,7 @@ test('the alert: as you arrive on the ground 2, 4, 6 and 8 of your ships are up 
   assert.equal(flying(few.baseFight), 2, 'never more than there are');
 });
 
-test('…once: those already up with you as you first come down count among them, and coming back puts nobody up anew', () => {
+test('…once an attack: those already up with you as you first come down count among them, and coming back puts nobody up anew', () => {
   const o = { kind: 'both', base: withSat(3), quiet: true, above: true };
   let sim = baseSim(o);
   fly(sim, 30);
@@ -60,7 +60,7 @@ test('…once: those already up with you as you first come down count among them
   sim = crossed(sim, o);
   const events = fly(sim, DT);
   assert.equal(flying(sim.baseFight), 6);
-  assert.deepEqual(its(events, 'saw').map((e) => e.count), [4]);
+  assert.equal(its(events, 'saw').length, 0, 'its alert was given above');
   sim = crossed(crossed(sim, o), o, (both) => { for (const s of both.ships) if (s.at === 'up') Object.assign(s, { at: 'mends', left: 9 }); });
   const again = fly(sim, DT);
   assert.equal(flying(sim.baseFight), 0);
@@ -218,7 +218,7 @@ test('to and fro makes no shield, hull or shot anew: it stands as many of the cr
   }
 });
 
-test('its shield comes back once 35 s have gone by without a shot, wherever you were in them, and not sooner', () => {
+test('its shield comes back once the cruiser has missed a shot, wherever you were in them, and not sooner', () => {
   const o = { kind: 'both', base: withSat(3, BARE), quiet: true };
   let sim = baseSim(o), told = 0;
   sim.baseFight.sat.strike('bombard');
@@ -228,7 +228,7 @@ test('its shield comes back once 35 s have gone by without a shot, wherever you 
   }
   assert.equal(told, 0);
   assert.equal(sim.baseFight.sat.dmg.shield, 0);
-  assert.equal(its(fly(sim, SHIELD_BACK - 33 + 0.2), 'shield').length, 1);
+  assert.equal(its(fly(sim, shieldBack(ABOVE.every.assault) - 33 + 0.2), 'shield').length, 1);
 });
 
 test('the great gun has three shots a fight and no more, 10 s apart at the least, however often you cross, and says once that it is ready', () => {
@@ -416,4 +416,35 @@ test('the radar has no mark for it on the ground, where it is no place you could
   const one = baseSim({ kind: 'both', base: withSat(4, BARE), quiet: true }), none = baseSim({ kind: 'both', base: BARE, quiet: true });
   fly(one, DT); fly(none, DT);
   assert.equal(blips(one), blips(none));
+});
+
+test('left alone their cruiser breaks it at every level, in an assault and in a siege, with shots left for Cairn: its shield is not back before the next shot, only after one that is spoiled', () => {
+  for (const size of ['assault', 'siege']) {
+    const every = ABOVE.every[size];
+    assert.ok(shieldBack(every) > every + 5 && shieldBack(every) < 2 * every, size);
+    for (const [level, takes] of [[1, 2], [2, 3], [3, 3], [4, 4]]) {
+      const sim = baseSim({ kind: 'both', base: withSat(level), size }), shots = [];
+      while (sim.baseFight.sat.whole && sim.time < ABOVE.first + every * takes) shots.push(...fly(sim, 1).filter((e) => e.type === 'yourSat' && ['struck', 'broken', 'shield'].includes(e.what)).map((e) => e.what));
+      assert.deepEqual(shots, [...Array(takes - 1).fill('struck'), 'broken'], `level ${level}, ${size}`);
+      assert.equal(sim.baseFight.above.left, ABOVE.shots[size] - takes);
+    }
+  }
+  assert.equal(shieldBack(), 35);
+});
+
+test('a shot at it that you spoil up there is no marker told of: the first marker on Cairn after it still says what to do', () => {
+  const o = { kind: 'both', base: withSat(1, BARE), above: true };
+  let sim = baseSim(o);
+  for (let t = 0; sim.baseFight.handBack().cruiser.gone < 1; t++) {
+    assert.ok(t < 2000);
+    const c = sim.baseFight.cruiser, gun = c?.alive && c.parts.find((p) => p.role === 'breech' || p.role === 'keellens');
+    if (gun && c.volley?.shells[0].state === 'laid') gun.dmg.hull = Math.min(gun.dmg.hull, gun.dmg.hullMax * 0.6);
+    fly(sim, 0.1);
+  }
+  assert.equal(sim.baseFight.cruiser.spoilt, 1);
+  assert.equal(sim.baseFight.handBack().cruiser.told, 0);
+  sim = crossed(sim, o);
+  const marks = fly(sim, 200).filter((e) => e.type === 'cruiserAbove' && e.what === 'marks' && e.at !== 'sat');
+  assert.ok(marks.length > 0);
+  assert.deepEqual(marks.slice(0, 2).map((e) => e.first), [true, false].slice(0, marks.length));
 });

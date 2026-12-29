@@ -64,7 +64,7 @@ some fall (base §13, "A fight of two forces"), so guns make it safer near the s
 
 - **The cruiser first.** Its `errand.mark` is the satellite till that is broken; then Cairn, as today. A shot that lands takes 300, times `difficulty.hull` as its hull and shield are, so the count is the same in every sector: the shield first, then the hull. Its shots come at the pace they have (every 20 s in space, every 30 in both). It can be spoiled at its gun as ever.
 - **Raiders:** two at a time at most, of those that are up and not on you *(Ruling: none are added: how strong an attack is never goes by what you built)*. Left alone two take 75 a minute off it (one number, `SAT_RAIDER`, on what their shots do to it; it grows as its hull does): over a whole assault one shot's worth.
-- **III and IV mend their shield** when no shot of the cruiser has hit for 35 s. Its shots come every 20 or 30 s, so left alone it never does: each one you spoil gives it back a shot's worth.
+- **III and IV mend their shield** when no shot of the cruiser has hit for 1.75 times as long as it takes from one to the next: 35 s in space, where they come every 20 *(corrected with PR 3: above and below they come every 36 or 54, not 30, so there it is 63 or 94.5; at 35 it never broke)*. So left alone it never does: each one you spoil gives it back a shot's worth.
 - **A raid** has no cruiser and cannot break it. **An attack on the ground alone:** nobody fights for the sky, it cannot be hurt; its alert and its great gun work.
 - **Broken, it is out for the rest of that fight:** dark, no guns, no berths, no alert; those in its berths fly out as they are. Its top level lies in pieces, some burn down through the air. **After the fight the level under it works again**, and the broken one is
   fixed for a quarter of its price or by the Builders' yard, as an outpost is. One level at the most is broken in an attack.
@@ -283,11 +283,11 @@ for a target four times a second in the foes' own list, no list made.
 **PR 3, `sat-both`, 29 December 2026.** Its part in an attack above and below at once, and on the ground (§2, §3, §5, §6). `createSatelliteFar` in `sim/satellite.js` is the rule it is from the ground; `both.sat` is what goes with you at a crossing.
 
 - *(Ruling)* **Their cruiser's shots are 8 in an assault and 5 in a siege,** as `baseboth.js` has them, not the ten and eleven of §5. Those at the satellite are among them: IV leaves 4 and 1 for Cairn.
-- *(Ruling)* **Up already on the ground:** 2, 4, 6 and 8 ships, by level (`SAT_LEVELS.fly`). The alert is given once an attack, and counts them.
+- *(Ruling)* **Up already on the ground:** 2, 4, 6 and 8 ships, by level (`SAT_LEVELS.fly`). The alert is given once an attack, and counts them; begun above, it is given there.
 - *(Ruling)* **The great gun on the ground** goes for the vehicle you hit and those within 35 of it: half the hull, never the last of it, and 6 s still. It holds its fire with a ship of yours within 60 or the wall within 45. Three shots an attack, above and below together.
 - *(Ruling)* **An attack on the ground alone** has no cruiser, so nothing can hurt it there: no line on the HUD. From the ground it has no ring on the radar, being no place you could fly to. A shot at it has no marker on Cairn, and is told once: `AIMS AT THE SATELLITE`.
 - **Crossing renews nothing:** its hull and shield as they were, to the last figure, the great gun's shots and wait, your dock. A ship in a berth keeps its place among the eight, and comes down when it is mended, or as it is if the satellite breaks.
-- *(Ruling)* **A top level broken** is drawn in the sky as the level under it once the attack is over, as in space. A skipped attack above and below can break it too (`satBreaks`).
+- *(Ruling)* **A top level broken** hangs dark over Cairn till it is fixed, as PR 1 has it; in the next attack the level under it is what stands and is drawn. A skipped attack above and below can break it too (`satBreaks`).
 - **Mended on the way:** a cruiser's shot that landed in the very step you crossed landed again in the other place (`basespace.js`).
 - **Seen** (`createSkySatellite`): its shield as it is struck, heard 3 s after; the light in its great gun and the line down; the flash and the five pieces, below the horizon in 6 s.
 - **Figures.** `gpuframe`, High and Low: the attack on the ground with the satellite in view 6.7 and 2.7 ms (6.7 and 2.8 without), its fall 6.7 and 2.6, above in both 5.4 and 2.0. Without a satellite, 25 attacks and bases the same to the last bit (`simtrace`). MEASURED
