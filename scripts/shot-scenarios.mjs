@@ -4905,6 +4905,20 @@ export const SCENARIOS = {
     describe: "a Bloom pilot's home sector: the Hive-ark as it arrives, its flank, the approach to its maw, close to its sacs and spitters, aboard and the launch, over a dark and a bright sky at High and Low",
     steps: (o) => [...launchRun('bloom', o.sector), ...invincible, ...ARK_HOME_SHOTS],
   },
+  'ark-grown': {
+    describe: "the Hive-ark in a Bloom pilot's home sector plain and grown in every part: its flank, from far off, from behind, the approach to its maw and close by its sacs, its bladders and its back, over a dark and a bright sky; then grown at Low",
+    steps: ({ sector }) => [
+      ...launchRun('bloom', sector), ...invincible,
+      ...[['dark', 'plain', 'high'], ['dark', 'grown', 'high'], ['bright', 'plain', 'high'], ['bright', 'grown', 'high'], ['dark', 'grown', 'low']].flatMap(([sky, state, quality]) => [
+        { call: `(() => { starwake.gfx.setQuality('${quality}'); starwake.run.home.levels = ${JSON.stringify(state === 'grown' ? { sacs: 2, bladders: 1, gut: 2 } : {})}; return 'ok'; })()` },
+        HOME_ARK(seedFor('belt', sky === 'dark' ? 4248 : 4242)), { call: `(starwake.sim.invincible = true, starwake.advance(1.5), 'ok')` }, { wait: 1500 },
+        ...Object.entries({
+          flank: [[620, 200, -520], [0, -20, -60]], far: [[1700, 420, -900], [0, 0, 0]], behind: [[-560, 170, 760], [0, 0, 60]], approach: [[60, 0, -640], [0, -30, -295]],
+          sacs: [[330, 40, 40], [130, -20, 60]], bladders: [[300, 60, 500], [60, 20, 330]], back: [[110, 260, -260], [0, 130, -60]],
+        }).flatMap(([name, [eye, to]]) => [AT_ARK(eye, to, { frames: 20 }), { shot: `${sky}-${quality}-${state}-${name}` }]),
+      ]),
+    ],
+  },
   mines: {
     describe: "a minelayer's mine and one of yours as you fly: theirs asleep 130 ahead, waking, close, and coming from behind (the warning and the radar's blip), then yours after a dart, over a dark and a bright sky at High and Low",
     steps: ({ side, sector }) => [
@@ -5269,14 +5283,24 @@ export const SCENARIOS = {
     },
   },
   'capital-tab': {
-    describe: "the hangar's Capital tab: your side's ship whole, hurt, a part being fixed and all of it broken; an improvement on offer, once bought, the second still closed, all of them, and one asleep; the defences' and the engines' first, second and both bought; each part's third; the run's end naming what broke, and the tab its line opens (--side bloom: the Hive-ark, whole)",
+    describe: "the hangar's Capital tab: your side's ship whole, hurt, a part being fixed and all of it broken; an improvement on offer, once bought, the second still closed, all of them, and one asleep; the defences' and the engines' first, second and both bought; each part's third; the run's end naming what broke, and the tab its line opens (--side bloom: the Hive-ark's three parts, hurt, healed and grown)",
     steps: ({ side }) => {
       const left = (parts, levels = {}, won = 0) => ({ call: `(() => { starwake.progress.capitals = ${JSON.stringify({ [side]: { broken: parts, levels } })}; starwake.progress.warsWon = { '${side}': ${won} }; starwake.progress.credits = 18420; return 'ok'; })()` });
       const tab = (id) => ({ click: `#dock-tab-${id}` });
       const again = (parts, shot, levels, won, pick) => [tab('shop'), left(parts, levels, won), tab('capital'), ...(pick ? [{ click: `.cap-part.${pick}` }] : []), { wait: 1200 }, { shot }]; // the tab draws what it is opened on
       const each = (level) => ({ bays: level, defences: level, engines: level, decks: level }), every = each(3);
       const open = [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 400 }];
-      if (side === 'bloom') return [...open, tab('capital'), { wait: 1200 }, { shot: 'whole' }];
+      if (side === 'bloom') {
+        const all = { sacs: 2, bladders: 1, gut: 2 };
+        return [
+          ...open, tab('capital'), { wait: 1200 }, { shot: 'whole' },
+          ...again(['sacs', 'gut'], 'hurt'), { click: '.cap-told .cap-buy' }, { wait: 900 }, { shot: 'healing' }, { wait: 5000 }, { shot: 'healed' },
+          ...again(['sacs', 'bladders', 'gut'], 'all-broken'),
+          ...again([], 'offered', {}, 0, 'sacs'), { click: '.cap-told .cap-buy' }, { wait: 1200 }, { shot: 'grown-one' },
+          ...[['sacs', 2], ['bladders', 1], ['gut', 1], ['gut', 2]].flatMap(([id, n]) => again([], `${id}-${n}`, { [id]: n }, 0, id)),
+          ...again([], 'all-grown', all, 0, 'gut'), ...again(['sacs', 'gut'], 'asleep', all, 0, 'sacs'),
+        ];
+      }
       return [
         ...open, tab('capital'), { wait: 1200 }, { shot: 'whole' },
         ...again(['bays', 'defences'], 'hurt'),

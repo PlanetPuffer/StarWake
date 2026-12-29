@@ -1250,6 +1250,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
       button(none, null, 'Choose a side', { act: 'switch' }).setAttribute('aria-haspopup', 'dialog');
       return;
     }
+    lay.dataset.side = progress.side;
     const view = el('div', 'cap-stage', lay);
     view.dataset.preview = '';
     svg('svg', view, { class: 'cap-leads', 'aria-hidden': 'true' });

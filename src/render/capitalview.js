@@ -2,7 +2,7 @@
 // for the dock's preview to play (see preview.js): the game's own model of it lying still, seen from above its left side
 // with its nose to the left. What is broken is gone, dark and burning as a battle leaves it (see breach.js), on the side
 // seen; what is fixed is worked on for a moment by its crew, and its fire goes out. What is improved is built on it (see
-// capitallook.js), its lights out while its part is broken; and what its defences put out stands round it as in a battle,
+// capitallook.js, hivegrowth.js), its lights out while its part is broken; and what its defences put out stands round it as in a battle,
 // the enemy to this side of it (see sim/capitalguard.js),
 // with its tug and its drones out.
 import * as THREE from 'three';
@@ -12,7 +12,7 @@ import { createCapital } from '../sim/capital.js';
 import { OUT_TIME, createGuards } from '../sim/capitalguard.js';
 import { bossParts, mountOn } from '../sim/bossparts.js';
 import { createMount, pin } from '../sim/boss.js';
-import { works } from '../sim/capitalraid.js';
+import { BAY, ENGINE, works } from '../sim/capitalraid.js';
 import { capitalPerks, partOf } from '../sim/capitalstate.js';
 import { BURNING, BURN_OUT, CATCH, CREW_AFTER, CREW_IN } from './breach.js';
 import { createCapitals } from './capital.js';
@@ -33,7 +33,7 @@ const FIXING = 2.5;
 const LOOK = 7;
 
 /**
- * Each navy's ship as it is seen here. `at`: the place on it each part's name points to. `fires`: where each part burns
+ * Each side's ship as it is seen here. `at`: the place on it each part's name points to. `fires`: where each part burns
  * once broken, the first of each before the second (BURNING are drawn at most): by its part's place in the plan's
  * partMounts, or, for what has no working part on the side seen, a place on its hull `[pos, normal]`. `crew`: where its
  * tug flies and its drones stand.
@@ -49,10 +49,17 @@ export const VIEWS = Object.freeze({
     fires: { bays: [17, 19], defences: [0, 13], engines: [[[-191, -20, 345], [-1, 0, 0]]], decks: [[[-41, 150, 262], [-1, 0, 0]], [[-60, 90, 130], [0, 1, 0]]] },
     crew: { tug: [-320, 20, 200], drones: [[-160, 28, 104], [-160, 28, 164], [-178, 28, 186]] },
   },
-  hiveark: { at: {}, fires: {}, crew: {} },
+  hiveark: {
+    at: { sacs: [-180, -64, -70], bladders: [-168, -66, 345], gut: [-62, 10, -312] },
+    fires: { sacs: [15, 17], bladders: [[[-168, -61, 345], [-1, 0, 0]], [[-41, 109, 340], [-1, 0, 0]]], gut: [[[-58, 19, -112], [-0.8, 0.4, -0.4]], [[-107, 61, 30], [-0.87, 0.5, 0]]] },
+    crew: {},
+  },
 });
 
-/** The parts of a ship in the tab's design by what they are: `kind` of the tab's four, burning where it breaks or not. */
+/** Which of the tab's parts a working part `p` of the ship of `design` belongs to; of the Hive-ark's, its sacs and its bladders alone. */
+const kindOf = (design, p) => (design === 'hiveark' ? { [BAY]: 'sacs', [ENGINE]: 'bladders' }[p.role] ?? null : partOf(p));
+
+/** The parts of a ship in the tab's design by what they are: `kind` of the tab's, burning where it breaks or not. */
 const partFrom = (kind, role, plan, burns) => ({ kind, role, plan, burns, alive: true, mending: false, radius: plan?.radius ?? 0, flight: { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), velocity: new THREE.Vector3() } });
 
 /** The ship of `design`, whole, with its working parts pinned on it and the places its hull burns at (`role` null). */
@@ -63,7 +70,7 @@ function shipOf(design) {
   const burning = new Set(Object.values(fires).flat().filter((f) => typeof f === 'number'));
   cap.parts = [];
   bossParts(plan, LOOK).forEach((p, i) => {
-    const part = partFrom(partOf(p), p.role, p.plan, burning.has(i));
+    const part = partFrom(kindOf(design, p), p.role, p.plan, burning.has(i));
     part.mount = createMount(cap, mountOn(p.mount, cap.parts));
     pin(part);
     cap.parts.push(part);
