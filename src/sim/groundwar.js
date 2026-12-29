@@ -32,20 +32,20 @@ export const BUNKER = Object.freeze({ hull: 260, reach: 300, every: 0.4, damage:
 export const POST_GUN = Object.freeze({ shots: 3, rest: 2.6, hits: 2.6, lives: 1.6, reach: 420 });
 /** …and what a bunker fires at whoever is on the ground: the same, drawn as its own (render/warshots.js). */
 const RATTLE = Object.freeze({ ...BUNKER, arm: 'rattle' });
-/** How much of its damage a gun does (they fire less than half the time, so it may be more than the whole): yours at what you hit a moment ago, and at the rest (`air`: at whoever flies, or your flak would win the sky for you); theirs at what is yours. Your command crawler takes the whole of it, or their few lots never bring it down; what stands in a scrape takes this much of either's. */
-export const FIRE = Object.freeze({ air: Object.freeze({ spotted: 1.9, yours: 0.45 }), spotted: 5, yours: 2, theirs: 1.6, crawler: 2, dugIn: 0.6 });
+/** How much of its damage a gun does (they fire less than half the time, so it may be more than the whole): yours at what you hit a moment ago, at anyone while the place before them stands open by your hand (`opened`), and at the rest (`air`: at whoever flies, or your flak would win the sky for you); theirs at what is yours. Your command crawler takes the whole of it, or their few lots never bring it down; what stands in a scrape takes this much of either's. */
+export const FIRE = Object.freeze({ air: Object.freeze({ spotted: 1.9, yours: 0.45 }), spotted: 6, opened: 4, yours: 1.5, theirs: 1.6, crawler: 2, dugIn: 0.6 });
 /** From sector 3, 5, 8 and 12 on: how many times its hull each vehicle of a squad has, of either army… */
 export const TOUGH = Object.freeze([3, 2.2, 1.4, 1.2]);
 /** …and each gun and bunker of a post… */
 export const POSTS = Object.freeze([3, 2.2, 1.4, 1.2]);
 /** …and how much of a hit you and your wing take, whoever of theirs it is from. */
-export const HITS_YOU = Object.freeze([1.35, 0.9, 0.6, 0.55]);
+export const HITS_YOU = Object.freeze([1.2, 0.7, 0.5, 0.45]);
 /** A place falls with its guns gone and a vehicle of the other side within `near` of its mast along the strip, none of its own there, for `for` seconds. */
 export const TAKES = Object.freeze({ near: 60, for: 4 });
 /** The battle won with their army spent, or lost, the places left with no gun or bunker standing turn to whoever has it, one so long after another (s): four at the most. */
 export const TURNS = 1;
 
-/** The next place before your army has lost its last gun to you, your wing or a bombing run you earned: whoever of theirs is on the ground gives ground for so long (s), and yours pushes on without a halt till it has it (warsquads.js `presses`). The same as the one before it falls, if you had broken it already. */
+/** The next place before your army has no gun left, one of them at least broken by you, your wing or a bombing run you earned: whoever of theirs is on the ground gives ground for so long (s), and yours pushes on without a halt till it has it (warsquads.js `presses`). The same as the one before it falls, if you had broken it already. */
 export const OPENED = 14;
 
 const PAST = 24;                 // they go this far past the mast of the place they are to take
@@ -397,7 +397,7 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
         air.sting(ship, source);
         return gunFire(ship, sim.time, FIRE.air.spotted, FIRE.air.yours);
       }
-      return (by === yours ? gunFire(ship, sim.time, FIRE.spotted, FIRE.yours) : ofCrawler(ship) ? FIRE.crawler : FIRE.theirs) * (ship.ai?.war?.dug ? FIRE.dugIn : 1);
+      return (by === yours ? gunFire(ship, sim.time, FIRE.spotted, armies[0].presses ? FIRE.opened : FIRE.yours) : ofCrawler(ship) ? FIRE.crawler : FIRE.theirs) * (ship.ai?.war?.dug ? FIRE.dugIn : 1);
     },
     worth: () => 0,
     /** The deck of dropship `ship` is shot off it by `by`, and its load with it; it pays nothing yet. */
@@ -412,9 +412,9 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
       const aboard = drops.fell(ship);
       if (aboard) words.say(worths.has(ship.id) ? SAID.ferryShot : SAID.ferryLost);
       const yours = by ?? (ship.bombedAt === sim.time ? 'wing' : null), p = postOf(ship); // (what a bombing run you earned breaks is yours)
-      if (p && p.side === theirs && ![p.gun, p.bunker].some((e) => e !== ship && e?.alive)) {
-        p.opened = yours === 'player' || yours === 'wing';
-        if (p === asked.next) { words.say(SAID.open); gives(p); }
+      if (p?.side === theirs) {
+        p.opened ||= yours === 'player' || yours === 'wing';
+        if (p === asked.next && !guarded(p)) { words.say(SAID.open); gives(p); }
       }
       if (worths.has(ship.id)) reckoning.fell(worths.get(ship.id) + aboard, yours, sim.time);
     },

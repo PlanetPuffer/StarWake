@@ -32,8 +32,8 @@ export const SALVOS = Object.freeze({ dart: Object.freeze({ shots: 3, rest: 1, h
 export const LOAD = 8, BOMB = Object.freeze({ ...RAIDS.bomb, falls: true });
 /** A bombing run of yours: how many strafers, how many shells each and what one does (OURS_FIRE of it), how low they come (over the ground), from how far behind you, and the most and least they fly to it. */
 export const RUN = Object.freeze({ ships: 2, shells: 5, low: 46, behind: 300, way: [520, 1000], drops: 120, apart: 7, aside: 13, bomb: { damage: 80, blast: 16, flies: 1.1, lob: 4, falls: true }, leaves: 9 });
-/** Every second lot of theirs that you broke brings one, one run at a time: half of it at least shot down by you or your wing, or by anyone just after you hit it, and you had a hand in it. */
-export const WINS = 2;
+/** Each lot of theirs that you broke brings one, one run at a time: half of it at least shot down by you or your wing, or by anyone just after you hit it, and you had a hand in it. */
+export const WINS = 1;
 /** Their dropships have so many darts with them from this sector on, that fly so far ahead. */
 export const GUARD = Object.freeze({ from: 5, ships: 2, ahead: 90 });
 /** The most ships that are up in all, beside your wing. */
