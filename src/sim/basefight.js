@@ -432,14 +432,14 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
       } else if (waves.next !== null) posts.next(waves.next, grounds[0], landings.length, room(1));
       waves.step(dt, standing, both ? () => true : room);
       const done = waves.spent && landings.every(spent) && (!both || crossing(both) === 0) && (!above || above.settled);
-      if (done && (!both || (fliers.length === 0 && both.raiders.length === 0))) {
+      if (done) {
         over = 'won';
         posts.over();
         sim.standing.length = 0; // nothing of it breaks any more (see the world's hurt), and whoever still flies there leaves it be
         lots.leaveOff();
         return;
       }
-      if (done) return; // (nobody else comes: those that are here are the last of them)
+      if (both?.raiders.length) return; // (nobody new before those that come after you)
       if (waves.breath && !as.always && !lots.pending) lots.hold(waves.next);
       else lots.next(dt);
     },

@@ -22,8 +22,8 @@ export const bothWaves = (s, size, n = bothDrops(s, size)) => wavesOf(s, size, P
 export const PACE = Object.freeze({ crosses: 46, first: 2, begun: 0.35, lasts: 88, breath: 12, next: 8 });
 /** s that raiders who fought you take to come after you. */
 export const FOLLOWS = 6;
-/** A squad left to the base: s from its dropship's coming through till it drives, and then till the base has settled it; and the part of the tower one that stood at it takes as well. */
-export const ALONE = Object.freeze({ lands: 27, takes: 40, tower: 1 / ABOVE.fells });
+/** A squad left to the base: s from its dropship's coming through till it drives, and then till the base has settled it; the part of the tower one that stood at it takes as well; and the most of it a whole squad takes, of which it takes the less as more stands guard: below, too, one nobody fights drives on to the tower. */
+export const ALONE = Object.freeze({ lands: 27, takes: 40, tower: 1 / ABOVE.fells, most: 0.5 });
 /** Of the cruiser's shots while you are above, how many a base stops by its guns alone: `most` of them where it stands guard as one with everything built (`guard`), as measured below with nobody firing; and how many a dome that stands takes of the rest. */
 export const SHOTS_STOPPED = Object.freeze({ most: 0.5, guard: 81, dome: 0.5 });
 const SQUAD = 3;
@@ -66,9 +66,9 @@ function brokenBy(both, base, units, draw, guard) {
 export function createGroundAlone(both, { emit, broken, withYou }) {
   const rng = (what) => createRng(both.seed).fork(`both ${what}`), now = () => broken.reduce(breakAt, baseNow(both)), guard = () => { const up = withYou(); return both.duty.filter((at) => !up.includes(at)); };
   function settle(d) {
-    const keys = brokenBy(both, now(), loadLeft(d), rng(`squad ${d.n}`), guard());
+    const base = now(), keys = brokenBy(both, base, loadLeft(d), rng(`squad ${d.n}`), guard()), force = forceAt(both.sector, both.size), past = force / (force + 1.5 * guardOf(base, guard()));
     broken.push(...keys);
-    if (d.tower) both.tower = Math.max(0, both.tower - ALONE.tower);
+    both.tower = Math.max(0, both.tower - ALONE.most * past * loadLeft(d) - (d.tower ? ALONE.tower : 0));
     d.at = 'gone';
     emit({ type: 'squadAlone', stopped: keys.length === 0 && !d.tower });
   }

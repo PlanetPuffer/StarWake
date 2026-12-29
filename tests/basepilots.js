@@ -12,7 +12,7 @@ import { mergeLoadout } from '../src/sim/loadout.js';
 import { GLIDE_TIME } from '../src/sim/dropships.js';
 import { shipStats, startingProgress, trackIds } from '../src/sim/progress.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
-import { OVER as PLANET } from '../src/sim/basespace.js';
+import { DOWN_TO, OVER as PLANET } from '../src/sim/basespace.js';
 import { HEAVIES, MANY, ON_YOU } from '../src/sim/baseraiders.js';
 import { errandGun } from '../src/sim/cruiserwave.js';
 import { PILOTS, baseSim, crossed } from './basefightkit.js';
@@ -124,7 +124,7 @@ export function defender({ wander, lag, cone, reach }, seed, stays = false, { gu
 /** In space: what they go for first, as WANT; the cruiser's gun once its lane is lit, whose six seconds they are told of; and how they pass its hull. */
 const WANT_UP = Object.freeze({ charging: 0.25, dropship: 0.5, gun: 0.8, cruiser: 1.1, near: 1.2, flier: 4 }), SHIP = { from: 480, off: 230, most: 2.5 };
 const HIGH_UP = 700; // units over the way down: where one who is out of it all is kept
-const AIR_OVER = 90; // units over the planet's surface they turn up at
+const AIR_OVER = 90; // units over the planet's surface they turn up at, and higher where a dive lets them through to the ground
 const DOWN = 260;    // …and with a foe lower than this over it they dive at it from above and climb out again, as at what is on the ground
 const CIRCLE = Object.freeze({ within: 260, off: 4, most: 4, out: 5, far: 480 }); // a near foe whose lead keeps so many degrees off their nose for `most` s they leave be, boosting straight on for `out` s or till it is `far` off, and come at anew
 /** The controls of a shooting hand in the fight over your base: it goes for the dropships, the cruiser's gun as it charges, the cruiser and whoever flies near, breaks off and comes round, and jinks as `defender` does. */
@@ -174,7 +174,7 @@ export function skyDefender({ wander, lag, cone, reach }, seed) {
     const wave = (a, b, k) => (Math.sin(a * t + phase[k]) + Math.sin(b * t + phase[k + 1])) / 2;
     if (!away && jink <= 0) want.addScaledVector(side, Math.tan(wander * DEG * wave(1.7, 0.6, 0))).addScaledVector(over, Math.tan(wander * DEG * wave(1.3, 0.8, 2))).normalize();
     rel.copy(f.position).addScaledVector(f.velocity, 1.5).sub(middle);
-    if (rel.length() < PLANET.radius + AIR_OVER) want.addScaledVector(rel.normalize(), 1.2).normalize();
+    if (rel.length() < (fight.places ? PLANET.radius + DOWN_TO.under + 40 : PLANET.radius + AIR_OVER)) want.addScaledVector(rel.normalize(), 1.2).normalize();
     if (!started) forwardOf(f.quaternion, aim);
     started = true;
     aim.lerp(want, 1 - Math.exp(-DT / lag)).normalize();

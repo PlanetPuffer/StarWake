@@ -35,6 +35,10 @@ const COMES = Object.freeze({ spread: 0.7, far: 1580, high: 0.24 }); // units ou
 const YOU = Object.freeze({ back: 860, over: 40 });
 const AIR = 240;                    // units over the planet that a raider keeps: lower, nobody could get under or over it, and it would never be shot
 const ROCKS = 750;                  // units round the way down and the lanes to it with no rocks in them
+/** In an attack fought on the ground too you go down by flying so near the planet with your nose so much its way (a cosine): lower than its raiders keep, so that nobody is taken there by a turn in the fight. */
+export const DOWN_TO = Object.freeze({ under: 150, steep: 0.6 });
+/** s the last raiders fight on over an attack fought on the ground too, with nothing left of its force in either place: below they leave off at once. */
+const LAST = 30;
 const PAIR = 70;                    // units each of two that cross together keeps to its own side
 const PACE = 36;                    // u/s: a dropship's own speed
 /** How tough one is, of one over the ground: you have their raiders to deal with all the while. */
@@ -89,7 +93,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
   const way = sideOf(seed), across = new Vector3().crossVectors(OUT, way), total = both ? bothDrops(sector, size) : drops(sector, size), list = both ? bothWaves(sector, size) : wavesOf(sector, size, pace.next), force = forceAt(sector, size);
   const mix = roleMix(sector, null, 1, { [by]: 1 }), due = as.light ? 0 : CRUISER.worth, breaking = rng.fork('what breaks');
   const ships = createShipsUp(world, { rng: rng.fork('base ships'), base, broken, out: OUT, home: CAIRN, over: at(330), way, duty: both?.duty, from: both?.legs ? both.ships : null, two: both !== null });
-  let over = null, falling = 0, hits = 0, cruiser = null, called = both?.called ?? false, clock = both?.t ?? 0, back = both !== null && both.legs > 0, follow = FOLLOWS;
+  let over = null, falling = 0, hits = 0, cruiser = null, called = both?.called ?? false, clock = both?.t ?? 0, back = both !== null && both.legs > 0, follow = FOLLOWS, last = 0;
   const hitsLeft = () => (both ? both.tower : Math.max(0, 1 - hits / CRUISER.shots));
   const ground = both && createGroundAlone(both, { emit, broken, withYou: () => ships.own.filter((o) => o.w).map((o) => `ship${o.i}`) });
   const telling = createTelling({ emit, base, broken, towerShare: hitsLeft });
@@ -305,11 +309,12 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
       }
       waves.step(dt, up() + (both ? ground.left() : 0), () => true);
       const more = forceLeft();
-      if (!more && up() === 0 && fliers.length === 0 && !both?.raiders.length) {
+      if (both && !more && up() === 0) last += dt;
+      if (!more && up() === 0 && ((fliers.length === 0 && !both?.raiders.length) || last >= LAST)) {
         over = 'won';
         return;
       }
-      if (more) raiders.next(dt); // (with none of the force left nobody else comes: those that are here are the last of them)
+      if (more && !both?.raiders.length) raiders.next(dt); // (with none of the force left nobody else comes: those that are here are the last of them)
     },
   };
 }

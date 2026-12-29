@@ -76,7 +76,7 @@ import { tear, tornFrom } from './lander.js';
 import { tearLeg } from './stalkers.js';
 import { baseThink } from './baseships.js';
 import { beginBoth } from './baseboth.js';
-import { createBaseSpace, overCairn, spaceStart } from './basespace.js';
+import { DOWN_TO, createBaseSpace, overCairn, spaceStart } from './basespace.js';
 import { DROPSHIP_FIRE, DROPSHIP_HULL, DROPSHIP_SHIELD, FIGHT_START, createBaseFight, towerFire } from './basefight.js';
 import { FLAK_GROUND, SIEGE, fallTo, siegeSpot } from './baseguns.js';
 import { APART, FLIER_GAP, NESTS, SPITTERS, createLandingForce, planLanding, planSpots } from './landingforce.js';
@@ -11441,7 +11441,7 @@ export function createSim({
     }
     if (overhead) { // your base's, over it: its own waves, and its end
       if (sim.phase === 'wave' && sim.baseFight.over === 'won') clearBase();
-      else if (sim.phase === 'wave' && climbsAway() && divingIn()) leaveLeg(true);
+      else if (sim.phase === 'wave' && climbsAway() && divesHome()) leaveLeg(true);
       return;
     }
     if (sim.phase === 'descend') {
@@ -12134,6 +12134,12 @@ export function createSim({
 
   /** Over your base in an attack fought in both places, till it has ended: its sky and the planet under it let you through. */
   const climbsAway = () => attack?.kind === 'both' && sim.phase !== 'gate' && sim.baseFight.over === null;
+
+  /** …the player low over the planet and flying at it. */
+  function divesHome() {
+    const { pos, radius } = plan.planets[plan.descent], f = player.flight, far = _v.set(...pos).sub(f.position).length();
+    return far < radius + DOWN_TO.under && f.velocity.dot(_v) > DOWN_TO.steep * far * f.velocity.length();
+  }
 
   /** The player is inside the descent planet's atmosphere, closing on the planet. */
   function divingIn() {
