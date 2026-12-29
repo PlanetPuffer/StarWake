@@ -248,7 +248,7 @@ export function* buildBase(gfx, clock) {
       yield;
     }
     // The Garage's vehicles, drawn anew only as they change: the old are there, on their way or not, till the new stand in for them.
-    const inside = garaged(state), line = JSON.stringify(inside), stay = (line === lined && !driving.stale) || Boolean(driving.busy && state.fight && state.lots[GARAGE.id]?.broken), made = [];
+    const inside = garaged(state), line = JSON.stringify([inside, state.vehicles?.map((v) => v.ready)]), stay = (line === lined && !driving.stale) || Boolean(driving.busy && state.fight && state.lots[GARAGE.id]?.broken), made = [];
     if (!stay) for (const v of inside) { made[v.i] = parkedVehicle(v); yield; }
     if (!stay) { clear(garageCars); garageCars.clear(); for (const { ship } of made.filter(Boolean)) garageCars.add(ship); lined = line; } // (one that broke with some of them out: they stay as they are, driving.js)
     driving.stand(state, stay ? null : made, Object.entries(MOVING).flatMap(([name, by]) => (pieces.get(name)?.meshes ?? []).map((mesh) => ({ by, mesh }))));

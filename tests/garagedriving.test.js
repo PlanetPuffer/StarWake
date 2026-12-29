@@ -207,6 +207,46 @@ test('home, and the same state shown again: they stand as it has them, not as th
   assert.deepEqual(flat(cars()), starts);
 });
 
+test('who never left a Garage that broke is not to be seen on the road later, though all were called home', () => {
+  const { base, cars, at } = whole(FIGHT);
+  at(0);
+  const lasts = base.rollOut('west');
+  at(5);
+  base.rollHome();
+  base.show(RUIN);
+  const left = cars().length;
+  assert.ok(left > 0 && left < 5);
+  at(lasts + 1); at(lasts + 60);
+  base.show({ ...RUIN, lots: { ...RUIN.lots, l3: { ...RUIN.lots.l3, broken: true } } });
+  assert.equal(cars().length, left);
+});
+
+test('the others home, a wreck still lies where it fell as more breaks, the Garage too, till the fight is over', () => {
+  const { base, cars, at } = whole(FIGHT);
+  at(0);
+  const lasts = base.rollOut('west');
+  at(lasts + 1);
+  const post = flat(cars())[1], home = base.rollHome(LEFT);
+  at(lasts + 2); at(lasts + home + 10);
+  base.show({ ...HIT, vehicles: LEFT });
+  assert.deepEqual(flat(cars())[1], post);
+  base.show({ ...RUIN, vehicles: LEFT });
+  assert.deepEqual(flat(cars()), [post]);
+  const peace = { ...FIGHT, vehicles: LEFT, fight: false };
+  base.react(null);
+  base.show(peace);
+  assert.deepEqual(flat(cars()), fresh(peace));
+});
+
+test('one no longer ready stays in at the next alarm, though it stands as it did', () => {
+  const { base, cars, at } = whole(BASE_STATES.garagehurt), { vehicles } = BASE_STATES.garagehurt, k = vehicles.findIndex((v) => v.hull < 1 && !v.broken);
+  const now = { ...BASE_STATES.garagehurt, vehicles: vehicles.map((v, i) => (i === k ? { ...v, ready: !v.ready } : v)) }, went = (b) => { const was = flat(b.cars()); b.at(0); b.base.rollOut('west'); b.at(90); return flat(b.cars()).filter((p, i) => p[0] !== was[i][0]).length; };
+  assert.ok(k >= 0);
+  base.show(now);
+  assert.equal(went({ base, cars, at }), went(whole(now)));
+  assert.notEqual(went(whole(now)), went(whole(BASE_STATES.garagehurt)));
+});
+
 test('they raise dust in the open only, and are heard: each as it wakes, the lift, the gate', () => {
   const base = stood(BASE_STATES.garagehurt), heard = { wakes: 0, rolls: 0, lift: 0, gate: 0 }, ears = Object.fromEntries(Object.keys(heard).map((k) => [k, (at) => { assert.ok(Number.isFinite(at.x + at.y + at.z)); heard[k]++; }]));
   let puffs = 0;

@@ -55,7 +55,8 @@ then (57 s at the latest, on the east). **Still short: the last of them.** To th
 ## Left to the second half of row 19
 
 The state shown during and after the fight must hold the vehicles as the fight has left them (`hull`, `broken`, `ready`): what is drawn anew is drawn from it. A vehicle broken in the fight is only
-laid down by `rollHome`; one that falls before that needs a call of its own. The drive home waits while the Garage is broken.
+laid down by `rollHome`; one that falls before that needs a call of its own, and a wreck
+in the middle of the road is driven through (at its post it is in nobody's way): the ways are laid at the alarm and know of none. The drive home waits while the Garage is broken.
 
 Who calls `rollOut` and `rollHome` in an attack, and in steps (the ways take 40 to 120 ms to lay, too long for one frame); their fighting; the crew before the doors and by the
 lift, who do not step aside at peace (in a fight they are under cover); what the gate's solid does while it stands open (shots stop in it as if it were shut).
