@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { BANKS } from '../src/gen/warships/bargelayout.js';
-import { HOLD_BEAM, SCRAP, beamOn, emitterOf } from '../src/sim/bargefight.js';
+import { HOLD_BEAM, SCRAP, TURNS_IN, beamOn, emitterOf } from '../src/sim/bargefight.js';
 import { DEBUG_ROWS } from '../src/input/debugkeys.js';
 import { BOSS_DRAW, bossPool } from '../src/sim/run.js';
 import { tractorWarning } from '../src/ui/hud.js';
@@ -115,6 +115,31 @@ test('her scrap comes after a second of heat, at one off her bow: near it hurts 
   assert.ok(nigh > 20 && nigh < 90, `near: ${nigh}`);
   assert.ok(off > 0 && off < nigh * 0.4, `far: ${off}, near: ${nigh}`);
   assert.equal(blast(460, 3).pieces, 0);
+});
+
+test('her scrap meets one who circles her: she turns her bow round to them, and fires for where they will be; far off her bow she holds it', () => {
+  for (const [ring, speed, way] of [[500, 140, 1], [700, 100, -1]]) {
+    const m = meet(V(0, 0, -ring)), { boss } = m, f = m.sim.player.flight, met = new Set();
+    m.sim.invincible = true;
+    boss.ai.scrap.wait = SCRAP.first;
+    boss.ai.turnIn.wait = TURNS_IN.first;
+    let a = 0;
+    on(m, 120, () => {
+      for (const { pieces } of boss.ai.scrap.blasts) for (const p of pieces) if (p.gone && p.at.distanceTo(f.position) < p.r + 14) met.add(p);
+      return false;
+    }, {}, () => {
+      a += (way * speed * DT) / ring;
+      f.position.set(Math.sin(a), 0, -Math.cos(a)).multiplyScalar(ring).add(boss.flight.position);
+      f.velocity.set(Math.cos(a), 0, Math.sin(a)).multiplyScalar(way * speed).add(boss.flight.velocity);
+    });
+    const blasts = m.events.filter((e) => e.what === 'scrap').length;
+    assert.ok(blasts >= 3, `${ring} off: ${blasts} blasts in two minutes`);
+    assert.ok(met.size >= blasts, `${ring} off: ${met.size} plates met them in ${blasts} blasts`);
+  }
+  const m = meet(V(180, 0, -900));
+  m.boss.ai.scrap.wait = 0;
+  on(m, 1, () => false, {}, still(m));
+  assert.equal(m.boss.ai.scrap.tell, 0);
 });
 
 /** Round and round her, `ring` off her middle. */

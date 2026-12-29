@@ -6,7 +6,9 @@ import { CATCH, mouthAt } from '../gen/warships/bargelayout.js';
 import { HOLD_BEAM, SCRAP, emitterOf } from '../sim/bargefight.js';
 
 const COLD = new Color(0.3, 0.95, 1.7), LAID = new Color(0.7, 1.5, 2.2), CORE = new Color(1.9, 2.4, 2.6);
-const NEAR = 60, WIDE = 11, HEART = 3.2, RINGS = 3, SIDES = 12; // half as wide as the beam's glow and its core; the ice's rings, of so many sides
+const NEAR = 60, RINGS = 3, SIDES = 12; // the ice's rings, of so many sides
+/** The beam, from its glow in to its core: half as wide, its colour, how strong. Faint enough to see the ship it holds, and the sky, through it; within FADES of your eye it thins away, for held, you look up along it. */
+const LAYERS = [[11, COLD, 0.2], [5.5, COLD, 0.26], [1.6, CORE, 0.5]], FADES = 420;
 const DARK = 0.12, HOT = new Color(1, 0.42, 0.12), COLDSTEEL = new Color(1, 1, 1), COOLS = 1.2; // what her lamps show at rest; a plate is hot from the barrel for so long
 
 /** Her fittings' lamps: the emitter's as its line lights and beams, the scrap guns' barrels as they heat, a drum's while it is on someone. */
@@ -19,7 +21,7 @@ export function poseBarge(fittings, rows, { ai }) {
   }
 }
 
-const MOST = SCRAP.each * 3 * 2; // two blasts in the air
+const MOST = SCRAP.each * 3 * 2, AFTER = 1.2; // two blasts in the air; once she is dead they fly on so long, burning down to nothing
 const _q = new Quaternion(), _spin = new Vector3(), _s = new Vector3(), _m = new Matrix4(), _c = new Color(), _from = new Vector3(), _to = new Vector3(), _a = new Vector3(), _b = new Vector3(), _x = new Vector3(), _y = new Vector3(), _z = new Vector3();
 
 export function createBargeFire(group) {
@@ -30,22 +32,26 @@ export function createBargeFire(group) {
   mesh.visible = false;
   mesh.setColorAt(0, COLDSTEEL);
   group.add(mesh);
+  let last = null, ended = 0; // the barge drawn last, and when she was gone
   return {
-    /** Everything it shows of `sim`'s boss, once its ships stand where `poseOf` has them; the light into `lines`. */
+    /** Everything it shows of `sim`'s barge, once its ships stand where `poseOf` has them; the light into `lines`. */
     sync(sim, time, poseOf, lines) {
       const barge = sim.boss?.role === 'barge' ? sim.boss : null;
+      if (barge) [last, ended] = [barge, time];
+      const after = time - ended, left = 1 - after / AFTER;
       let n = 0;
-      if (barge) {
-        for (const { t, pieces, serial } of barge.ai.scrap.blasts) for (const p of pieces) {
+      if (last && left <= 0) last = null;
+      if (last) {
+        for (const { t: flown, pieces, serial } of last.ai.scrap.blasts) for (const p of pieces) {
           if (p.gone || n >= MOST) continue;
-          const wide = 2 * p.r;
+          const wide = 2 * p.r * left, t = flown + after;
           _spin.set(Math.sin(p.salt * 7.1), Math.sin(p.salt * 3.7 + serial), Math.cos(p.salt * 5.3)).normalize();
-          _m.compose(p.at, _q.setFromAxisAngle(_spin, p.salt + t * (2 + (p.salt % 5))), _s.set(wide, wide * (0.5 + 0.1 * (p.salt % 5)), wide * 0.13));
+          _m.compose(_a.copy(p.at).addScaledVector(p.vel, after), _q.setFromAxisAngle(_spin, p.salt + t * (2 + (p.salt % 5))), _s.set(wide, wide * (0.5 + 0.1 * (p.salt % 5)), wide * 0.13));
           mesh.setMatrixAt(n, _m);
           mesh.setColorAt(n++, _c.copy(COLDSTEEL).lerp(HOT, Math.max(0, 1 - t / COOLS)).multiplyScalar(1 + 2 * Math.max(0, 1 - t / COOLS)));
         }
-        beam(barge, time, poseOf, lines);
       }
+      if (barge) beam(barge, time, poseOf, lines);
       mesh.count = n;
       mesh.visible = n > 0;
       if (n > 0) {
@@ -74,9 +80,8 @@ function beam(barge, time, poseOf, lines) {
     lines.add(_from, _to, _c.copy(laid ? LAID : COLD).multiplyScalar(laid ? 1.1 + 0.4 * Math.sin(time * 40) : 0.35 + 0.5 * (b.t / HOLD_BEAM.tell)), laid ? 1.6 : 0.6, NEAR);
     return;
   }
-  const strong = b.mode === 'holds' ? 0.75 + 0.12 * Math.sin(time * 34) : b.fade * 0.7;
-  lines.add(_from, _to, _c.copy(COLD).multiplyScalar(strong), WIDE, NEAR * 2);
-  lines.add(_from, _to, _c.copy(CORE).multiplyScalar(strong), HEART, NEAR * 2);
+  const strong = b.mode === 'holds' ? 1 + 0.15 * Math.sin(time * 34) : b.fade;
+  for (const [wide, color, share] of LAYERS) lines.add(_from, _to, _c.copy(color).multiplyScalar(strong * share), wide, FADES);
   if (b.held) ice(b.held.radius ?? 4, time, lines);
 }
 /** Rings of ice about whoever it holds, turning slowly, tightening as the seconds go: you see out between them. */
@@ -92,7 +97,7 @@ function ice(radius, time, lines) {
         const a = turn + (at / SIDES) * Math.PI * 2;
         out.copy(_to).addScaledVector(_z, off).addScaledVector(_x, Math.cos(a) * wide).addScaledVector(_y, Math.sin(a) * wide);
       }
-      lines.add(_a, _b, _c.copy(LAID).multiplyScalar(0.55), 0.35, 6);
+      lines.add(_a, _b, _c.copy(LAID).multiplyScalar(0.3), 0.14, 6);
     }
   }
 }

@@ -9899,7 +9899,7 @@ export function createSim({
     stop: (from, to, out) => stormIo.stopped(from, to, out),
     may: (s) => holdBar(s) === null,
     holds: (s) => !heldNow(s) && holdBar(s) === null,
-    ahead: (s, turn, t, out) => curveAhead(s.flight.position, s.flight.velocity, turn, t, out),
+    ahead: curveAhead,
     emit: (what, pos, who, more) => emit({ type: 'barge', what, pos, ...more, ...(who === player ? sim.boss && firstTime(sim.boss, what) && { first: true } : meantFor(who)) }),
   };
   /** …the Ovarch's acid (ovarchfight.js stepAcid)… */
