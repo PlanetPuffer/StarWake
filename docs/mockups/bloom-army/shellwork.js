@@ -115,7 +115,7 @@ function shade(g) {
  * What it wears, in the game's own light: `inner` its light, `size` a middling plate's width (what its lines are measured by). `beat` how full its light is,
  * `charge` how far that has run up it before it acts, `dead` (0 or 1), and where it was struck: `hit` ([x, y, z]), the ripple of light `ripple` off it, the plates cracked within `crack` of it.
  */
-function coat({ size = 1, inner = 0xff7428, second = 0xffb060, charge = 0, beat = 1, dead = 0, hit = [0, 0, 0], ripple = 0, crack = 0, seed = 0, fill = 0.2 } = {}) {
+export function coat({ size = 1, inner = 0xff7428, second = 0xffb060, charge = 0, beat = 1, dead = 0, hit = [0, 0, 0], ripple = 0, crack = 0, seed = 0, fill = 0.2 } = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0, side: THREE.DoubleSide, emissive: 0xffffff });
   const u = { uSize: { value: size }, uInner: { value: new THREE.Color(inner) }, uSecond: { value: new THREE.Color(second) }, uState: { value: new THREE.Vector4(charge, beat, fill, dead) }, uHit: { value: new THREE.Vector4(...hit, ripple) }, uCrack: { value: crack }, uSeed: { value: seed } };
   m.onBeforeCompile = (s) => {

@@ -2,25 +2,13 @@
 // ground (scripts/studio/round.mjs), its sound laid under it from the game's own by sound.mjs beside this.
 //   npm run round -- docs/mockups/bloom-army/shell-pods.js <out> --stills | --film
 import { MODELS as ALL } from '../../../scripts/studio/kitmodels.js';
-import { topAt } from '../../../src/gen/baseplan.js';
 import { ARMY_A } from './army-a.js';
 import { STEPS } from './beast.js';
+import { EARTH, FLAK, G, GUN, GUNS, add, barrage, clamp, dust, ease, facing, lands, len, less, mix, notch, on, rnd, round, shaken, shock, unit, upright } from './field.js';
 import { PODS } from './pod.js';
 
-const EARTH = 0xb08a62, GUN = 'defence quad', FLAK = 'defence flak';
 export const MODELS = [...ARMY_A, ...PODS, ...ALL.filter((m) => m.name === GUN || m.name === FLAK)];
 
-// ---------- the ground, the sky, and what moves on them ----------
-const HERE = topAt(420, -10), G = (x, z) => topAt(420 + x, -10 + z) - HERE, on = (x, z, up = 0) => [x, G(x, z) + up, z];
-const add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k), len = (a) => Math.hypot(...a), less = (a, b) => add(a, b, -1), mix = (a, b, t) => (Array.isArray(a) ? a.map((v, i) => v + (b[i] - v) * t) : a + (b - a) * t);
-const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ease = (t) => { const x = clamp(t); return x * x * (3 - 2 * x); }, rnd = (n) => { const x = Math.sin(n * 91.7 + 3.1) * 43758.5; return x - Math.floor(x); };
-const unit = (v) => v.map((x) => x / len(v)), notch = (v, n) => Math.round(clamp(v) * n) / n;
-/** Turned so that its own up lies along `up`. */
-const upright = (up) => { const [x, y, z] = unit(up); return { pitch: Math.acos(clamp(y, -1, 1)), yaw: Math.atan2(x, z) }; };
-/** Turned to look along `way`, on the level or not. */
-const facing = (way) => ({ yaw: Math.atan2(-way[0], -way[2]), pitch: Math.atan2(way[1], Math.hypot(way[0], way[2])) });
-/** Where a camera is that is shaken by `hits` ([[second, how hard], ...]). */
-const shaken = (eye, t, hits) => { const k = hits.reduce((s, [at, hard]) => s + (t > at ? hard * Math.exp(-(t - at) * 3.2) : 0), 0); return add(eye, [Math.sin(t * 71), Math.sin(t * 83 + 1), Math.sin(t * 64 + 2)], k); };
 const FIRE = [0xfff2d0, 0xffc060, 0xff8a30, 0xf25a18, 0xb03410];
 
 /** A pod on its way down to `land`, there at second `hits`: `from` the way it comes from, at `speed`. */
@@ -37,23 +25,8 @@ function falling(land, hits, from, speed = 210) {
 /** What the ground does as a pod lands at `p`: the flash, earth thrown up and out, a wall of dust. */
 const impact = (t, p, big = 1) => [[t, { do: 'explosion', at: add(p, [0, 4, 0]), size: 6 * big }], [t + 0.05, { do: 'debris', at: add(p, [0, 5, 0]), size: 16 * big }], [t + 0.1, { do: 'explosion', at: add(p, [6, 7, -4]), size: 4 * big }],
   ...Array.from({ length: 26 }, (_, i) => { const a = i * 0.2417 * 2 * Math.PI, r = 9 + 6 * rnd(i); return [t + 0.02 + 0.012 * i, { do: 'billow', at: add(p, [Math.cos(a) * r, 3 + 3 * rnd(i + 3), Math.sin(a) * r]), way: [Math.cos(a) * 22, 5 + 8 * rnd(i + 7), Math.sin(a) * 22], size: 11 * big, life: 2.6 }]; })];
-const shock = (t, at, p, wide = 130) => { const q = (t - at) / 0.75; return q > 0 && q < 1 ? [{ at: add(p, [0, 1.6, 0]), radius: 12 + wide * (1 - (1 - q) ** 2), color: 0xffd9a8, light: 0.8 * (1 - q) ** 2, turn: [Math.PI / 2, 0, 0], thick: 0.012 }] : []; };
-/** A shot from `from` at `to`, left at `t0`, `speed` fast: where it is at `t` (nothing before it leaves and after it lands). */
-const round = (t, t0, from, to, speed, look) => { const way = unit(less(to, from)), d = (t - t0) * speed; return d >= 0 && d < len(less(to, from)) ? [{ at: add(from, way, d), way, ...look }] : []; };
-const lands = (t0, from, to, speed) => t0 + len(less(to, from)) / speed;
-const dust = (t, p, big = 1) => [[t, { do: 'billow', at: add(p, [0, 1, 0]), way: [0, 7, 0], size: 4 * big, life: 1.0 }], [t, { do: 'debris', at: add(p, [0, 1, 0]), size: 2.4 * big }], [t, { do: 'flame', at: add(p, [0, 1.5, 0]), color: 0xffc070, size: 6 * big, life: 0.16 }]];
 /** A walker on the ground, `far` along the straight line from `a` to `b`, its feet going by how far it has come. */
 const walking = (model, a, b, far, stride, more = {}) => { const way = less(b, a), L = len(way), p = mix(a, b, far / L), e = 5, tilt = Math.atan2(G(p[0] + (way[0] / L) * e, p[2] + (way[2] / L) * e) - G(p[0] - (way[0] / L) * e, p[2] - (way[2] / L) * e), 2 * e); return { model, at: on(p[0], p[2], more.up ?? 0), yaw: Math.atan2(-way[0], -way[2]), pitch: tilt + (more.pitch ?? 0), roll: more.roll ?? 0, state: { step: Math.floor((far / stride) * STEPS + 1e6 * STEPS) % STEPS } }; };
-
-// ---------- the wall's guns ----------
-const POSTS = [[-154, 122], [-128, -40], [-180, -140]], TOP = 17;
-const GUNS = POSTS.map(([x, z], i) => ({ model: i % 2 ? FLAK : GUN, at: on(x, z, TOP), yaw: -Math.PI / 2, scale: 1.25 }));
-const muzzle = (i) => on(POSTS[i][0] + 8, POSTS[i][1], TOP + 9), SHELL = { kind: 'turret', owner: 'player' };
-/** The wall's fire from second `a` to `b` at what `target(t, n)` says, a shot each `every` seconds from post after post: what flies at `t`, and what bursts. */
-function barrage(a, b, every, target, posts = [0, 1, 2]) {
-  const shots = []; for (let t = a, n = 0; t < b; t += every, n++) { const from = add(muzzle(posts[n % posts.length]), [0, rnd(n) * 2, (rnd(n + 4) - 0.5) * 5]), to = target(t + 0.35, n); if (to) shots.push([t, from, to]); }
-  return { at: (t) => shots.flatMap(([t0, from, to]) => round(t, t0, from, to, 330, SHELL)), events: shots.flatMap(([t0, from, to]) => [[t0, { do: 'muzzle', at: from, color: 0xffd28a, light: 3 }], ...dust(lands(t0, from, to, 330), to, 1.2)]) };
-}
 
 // ---------- the scenes ----------
 // 1. They fall on all sides.
