@@ -142,7 +142,7 @@ export function createOrders(sim, { mix, rng, hires = [], hooks }) {
     if (sim.battleOver || sim.cleared || (o.battle && sim.finisher)) return 'late'; // a capital already beaten is nothing to bomb
     // Orders are counted over all your landings in a sector; neither the shuttle nor hurrying the crews is one.
     const where = now.battle ? 'battle' : 'sector', most = sim.yours.orders[where];
-    if (sent.size >= most) return most < ORDERS.built[where] ? 'bays' : 'limit'; // fewer: its bays are broken
+    if (sent.size >= most) return most >= ORDERS.built[where] ? 'limit' : shop() === SOLD.maw ? 'sacs' : 'bays'; // fewer: those are broken
     if (!now.battle && sent.has(o.not)) return 'other';
     if (o.wing && now.allowed <= 0) return now.room <= 0 ? 'full' : 'late';
     return o.refused?.(now) ?? null;
@@ -208,11 +208,12 @@ export function createOrders(sim, { mix, rng, hires = [], hooks }) {
     step() {
       if (queue.length === 0) return;
       const cap = sim.home.cap, gone = !cap.alive || Boolean(cap.core), over = Boolean(sim.battleOver) || sim.cleared;
-      let refund = 0;
+      let refund = 0, stayed = false;
       queue = queue.filter((q) => {
         const { id, lift, named } = q.order;
         if (gone || (over && id !== 'shuttle') || !hooks.bayStanding(q.bay)) {
           refund += q.share;
+          stayed = true;
           if (++q.order.refunded === q.order.ships) sent.delete(id);
           if (id === 'shuttle') hooks.shuttleBack(q.spec);
           return false;
@@ -224,7 +225,7 @@ export function createOrders(sim, { mix, rng, hires = [], hooks }) {
         q.order.away = true;
         return false;
       });
-      if (refund > 0) hooks.emit({ type: 'orderRefunded', amount: refund });
+      if (stayed) hooks.emit({ type: 'orderRefunded', amount: refund });
     },
 
     /** What was paid for the ships still inside, owed back should the run end now (a won fight's shuttle has still done its work: see rescue.js). */

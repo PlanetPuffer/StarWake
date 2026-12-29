@@ -75,7 +75,7 @@ The owner's approved queue, in order. The first items are those above.
    The owner, 28 December: the upright look (A, the Lantern); with everything built and level IV the base wins 20 to 22 of 24
    assaults by itself (18 to 20 without one, sieges 10 to 14).
 4. **Meeting your old capital**, and the rival's scars (`capital-tab` PR 4): built in PR #676.
-5. **The Hive-ark's page** (`capital-tab`).
+5. **The Hive-ark's page** (`capital-tab` PR 9): built on `hiveark-page`, not merged.
 
 **Parked**
 

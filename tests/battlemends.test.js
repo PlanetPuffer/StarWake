@@ -2,7 +2,7 @@
 // your capital, nobody flying, wins no battle by itself. The ships alone are in orderskit.js's tests.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LEVELS_MOST } from '../src/sim/capitalstate.js';
+import { allLevels } from '../src/sim/capitalstate.js';
 import { flyBattle } from './battlepilots.js';
 
 const SEEDS = [1, 2, 3, 4, 5, 6];
@@ -31,7 +31,7 @@ for (const way of ['attack', 'cover']) for (const side of ['compact', 'hegemony'
 // order), three patches on top. Each side flies the way that gains it most.
 for (const [side, way] of [['compact', 'attack'], ['hegemony', 'cover']]) {
   test(`a capital improved in every part, three orders and three patches, and nobody flying, for the ${side}, the ships flying ${way}: no walkover either`, (t) => {
-    const runs = SEEDS.map((seed) => flyBattle({ side, seed, rank: RANK, buy: ['elite', 'veteran', ...BUY.slice(1)], way, levels: LEVELS_MOST }));
+    const runs = SEEDS.map((seed) => flyBattle({ side, seed, rank: RANK, buy: ['elite', 'veteran', ...BUY.slice(1)], way, levels: allLevels(side) }));
     t.diagnostic(runs.map(said).join('; '));
     const margin = mean(runs.map((r) => r.margin));
     assert.ok(margin <= 0.25, `mean margin ${margin.toFixed(3)}`);
