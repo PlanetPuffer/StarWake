@@ -68,6 +68,7 @@ test('whoever it comes at falls: it turns on you', () => {
 test('what burns on one goes round its plate', () => {
   const m = meet(AT, { wants: ['line'] });
   stands(m);
+  assert.ok(on(m, 15, () => m.ai.line.way.angleTo(m.sim.player.flight.position.clone().sub(m.ai.line.at)) < 0.2), 'its plates toward you');
   const [s] = line(m), { plate } = s.riot, had = s.dmg.hull + s.dmg.shield;
   s.burn = { dps: 5, left: 0.5, puff: 1, kind: null };
   on(m, 0.6);
