@@ -15,6 +15,7 @@ import { L, P, cliffs, corners, createSite, gateDoor, hang, hash, heart, mast, m
 import { SECTION, TAU, upright } from './soup.js';
 import { FRONTS, LEVELS, among, taxiways } from './taxiways.js';
 import { offPlates } from './traffic.js';
+import { offRoads } from '../../sim/garageways.js';
 
 const FACING = 0.62, RAIL = 3.4; // the launch rails lie this far either side of the strip's middle
 
@@ -33,7 +34,7 @@ export function piecesOf(state) {
   const has = lots[GARAGE.id] ?? null, by = walls[GARAGE_GATE.section], leaf = has && by && !by.broken ? { level: by.level } : null;
   const reach = SECTIONS.map(({ id }) => levelOf(walls[id]) > 1 && !walls[id].broken);
   return {
-    land: {},
+    land: has ? { roads: true } : {},
     cliff: {},
     port: state.port ?? null, cranes: state.port ?? null,
     tower: { hurt: Boolean(tower.hurt), armour: levelOf(tower), mending: Boolean(tower.mending) },
@@ -49,7 +50,8 @@ export function piecesOf(state) {
 }
 
 const DRAW = {
-  land(c, _, free) { cliffs(c, createRng(12), (x, z, w) => free(x, z, w) && offPlates(x, z, w)); slot(c); taxiways(c); },
+  land(c, { roads }, free) { cliffs(c, createRng(12), (x, z, w) => free(x, z, w) && offPlates(x, z, w) && !(roads && offRoads(x, z) < 11 + w * 1.5)); // (a Garage's vehicles have their roads clear)
+    slot(c); taxiways(c); },
   cliff(c) { lift(c); spout(c); },
   port(c, has) { if (has) port(c, has); },
   cranes(c, has) { if (has) cranes(c, has); }, // (where nothing moves: else they swing, see life.js)

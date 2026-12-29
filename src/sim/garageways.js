@@ -26,7 +26,7 @@ export const throughGate = (x, z) => [(x - GATE_X) * GO[0] + (z - GATE_Z) * GO[1
 /** How high the floor is at (x, z) of the plateau for who drives by the Garage at `level`: `high`, by its upper floor and its ramp. The lift is down. */
 export function floorAt(level, x, z, high = false) {
   const dx = x - GARAGE.x, dz = z - GARAGE.z, u = dx * GC - dz * GS, v = dx * GS + dz * GC;
-  if (high && v < RAMP.foot && u > RAMP.x - RAMP.half - 2) return BASE + (u > HALL.x - HALL.side - 2 ? FLOORS[1] : rampAt(v));
+  if (high && v < RAMP.foot && v > HALL.back - 10 && u > RAMP.x - RAMP.half - 2 && u < hallEnd(level) + 3) return BASE + (u > HALL.x - HALL.side - 2 ? FLOORS[1] : rampAt(v));
   let y = topAt(x, z);
   const [out, by] = throughGate(x, z);
   if (Math.abs(by) < 17) y = Math.max(y, mix(LEVEL + 0.7, y, Math.max(-19 - out, out - 20) / 4));
@@ -112,7 +112,7 @@ function lay(level, from, legs, body, shut = null) {
     else rests(level, px, pz, last, body, a.high, rest);
     poses.set([px, rest.y, pz, last, rest.pitch, rest.roll, mix(a.far, b.far, u), up], i * FIELDS);
     const [out, by] = throughGate(px, pz);
-    if (Math.abs(by) < 30 && out > -46 && out < 24) { gate[0] = Math.min(gate[0], now); gate[1] = Math.max(gate[1], now); }
+    if (Math.abs(by) < 30 && Math.abs(out) < 46) { gate[0] = Math.min(gate[0], now); gate[1] = Math.max(gate[1], now); }
   }
   return {
     lasts, gate, poses,

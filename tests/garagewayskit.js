@@ -14,7 +14,7 @@ export function drawnOf(ship) {
   ship.updateMatrixWorld(true);
   const back = ship.matrixWorld.clone().invert(), m = new THREE.Matrix4();
   ship.traverse((mesh) => {
-    const { geometry, material } = mesh, at = geometry?.attributes.position, part = geometry?.attributes.part, round = geometry?.attributes.round, u = material?.userData?.u;
+    const { geometry, material } = mesh, at = geometry?.attributes.position, part = geometry?.attributes.part, u = material?.userData?.u;
     if (!mesh.isMesh || !at || !u?.uAt) return;
     m.multiplyMatrices(back, mesh.matrixWorld);
     const n = geometry.index ? geometry.index.count : at.count;
@@ -32,7 +32,6 @@ export function drawnOf(ship) {
       p.applyMatrix4(m);
       out.push(p.x, p.y, p.z);
     }
-    void round;
   });
   return out;
 }

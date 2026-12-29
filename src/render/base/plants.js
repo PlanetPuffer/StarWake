@@ -120,7 +120,7 @@ export function createPlants(terrain) {
     },
     /** The outposts that stand (base.js `posts`) have their hilltops clear, and the `garage`, if it stands, the ground it is on. */
     round(theirs = {}, garage = false) {
-      const now = `${Object.keys(theirs).join()} ${garage}`, cut = (t, w) => garage && (offGarage(t.x, t.z) < w || offWay(ROUND_IT, t.x, t.z) < 20 || offRoads(t.x, t.z) < 14); // (its ground, the way their vehicles take round it, and its own drive out)
+      const now = `${Object.keys(theirs).join()} ${garage}`, cut = (t, w) => garage && (offGarage(t.x, t.z) < w || offWay(ROUND_IT, t.x, t.z) < 20 || offRoads(t.x, t.z) < 10 + t.size * 0.6); // (its ground, the way their vehicles take round it, and its own drive out)
       if (now === posts) return;
       posts = now;
       for (const t of top) t.felled = (onHill(t) && inWay(theirs, t.x, t.z, t.size * 0.6)) || cut(t, 16 + t.size * 0.5);
