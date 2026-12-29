@@ -1706,6 +1706,8 @@ Step 3 of 14.6, by the debug key alone (Tab+A twice). No attack in a run has it.
 | Not firing, everything built: won | 88 / 81% | 88 / 88% | | 100 / 94% |
 | …a siege | 50 / 31% | 50 / 25% | | 44 / 38% |
 
+- **Not held: stock ships above.** A good pilot in the stock Wayfarer with the pulse gun (12 seeds, sectors 8 / 12) wins 100 / 92% below, 8 / 25% above and 17 / 67% going up once: the raiders there and the cruiser at twice its hull are too much for a stock gun. To be put right before this is in any run.
+- **A usual base under a siege**, average pilot (12 seeds, 8 / 12): 100 / 100% below, 75 / 75% above, 58 / 83% up once, 42 / 67% to and fro. **Everything built, an average pilot**: 100% below, 92% above, 100% up once; his own part 31 / 24% below (40% asked), 76 / 60% above.
 - **Not held, by little:** with everything built and nobody firing 21 of 24 above, not 18 to 20, and a siege at sector 12 6 to 9 of 24, not 10 to 14; the weak pilot going to and fro at 12 breaks 5.6, not 4.8 at most. A siege nobody fights ends at 8 minutes and a half below.
 - **Checked**: attacks of one place, 140 of 140 of `simtrace` the same to the last bit; `gpuframe` on High 6.7 ms below with the cruiser, 5.2 above; a step with four outposts at IV 1.83 and 1.81 of a limit of 2, main 1.83 and 1.81; `jumpframes --cairn` loses no frame, the first dive too.
 
