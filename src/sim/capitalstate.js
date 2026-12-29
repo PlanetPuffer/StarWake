@@ -3,11 +3,10 @@
 // record is the list of its broken parts and the levels bought, kept by side in the save (progress.js `capitals`) and by
 // the run while one is flown (run.js `home`); the sim is handed the numbers alone (capitalPerks). Pure: every draw is
 // from the stream it is handed.
+import { CAPITAL_PARTS, partsIn } from './capitalparts.js';
 import { BAY, ENGINE, works } from './capitalraid.js';
 import { PLAYABLE_SIDES, SIDE_IDS } from './sides.js';
 
-/** The four parts, in the order its crews mend them. */
-export const CAPITAL_PARTS = Object.freeze(['bays', 'defences', 'engines', 'decks']);
 /** What fixing one part costs, whichever it is. */
 export const FIX_PRICE = 800;
 /** What a part's first improvement costs, its second and its third, whichever part it is. */
@@ -77,14 +76,12 @@ export function readyShip(cap, { tough, hulls, improved }) {
   }
 }
 
-/** The parts in any of `lists`, once each, in CAPITAL_PARTS' order. */
-export const partsIn = (...lists) => CAPITAL_PARTS.filter((id) => lists.some((l) => l.includes(id)));
-
-/** The parts of `cap` a battle ending now would leave broken: every one with its bar down; what its crews are still on is down. */
+/** The parts of `cap` a battle ending now would leave broken: every one with its bar down; what its crews are still on is down. One in a raid has no hull bar, so its decks never are. */
 export function brokenBy(cap) {
-  if (!cap.alive || cap.hullBar.hp <= 0) return [...CAPITAL_PARTS];
+  const bar = cap.hullBar;
+  if (!cap.alive || bar?.hp <= 0) return [...CAPITAL_PARTS];
   return CAPITAL_PARTS.filter((id) => {
-    if (id === 'decks') return cap.hullBar.hp < DECKS_BAR * cap.hullBar.max;
+    if (id === 'decks') return bar !== null && bar.hp < DECKS_BAR * bar.max;
     const own = cap.parts.filter((p) => partOf(p) === id);
     return own.filter((p) => !works(p)).length >= PART_DOWN * own.length;
   });
@@ -167,6 +164,40 @@ export const shipIn = (capitals, side) => ({ ...AS_BUILT, ...capitals[side] });
 
 /** The save `capitals` with side `side`'s ship left with `broken` parts, what was bought for it kept; the other side's as it was. */
 export const withBroken = (capitals, side, broken) => mergeCapitals({ ...capitals, [side]: { ...capitals[side], broken } });
+
+/**
+ * What a run for `progress`'s side knows of the navies' ships it may fight: `ships`, `{ [side]: { levels, own } }` for each navy it
+ * once flew for, what was bought for that ship; and `scars`, what earlier battles of this campaign broke of the rival's (see
+ * scarsAfter), or null. For the look and the radio alone: such a ship fights whole and as built (see meetShip).
+ */
+export function foesOf({ side, standing, capitals, war }) {
+  const ships = {};
+  for (const id of SIDE_IDS) {
+    if (id === side || !(standing[id]?.points > 0 || Object.hasOwn(capitals, id))) continue;
+    const { levels, own } = shipIn(capitals, id);
+    ships[id] = { levels, own };
+  }
+  return { ships, scars: war.campaign.scars ?? null };
+}
+
+/** The enemy's capital `cap` as `foes` (see foesOf; null: a sim with no run) has it: whether its crew `knows` you, and what it shows. None of it is a number it fights by. */
+export function meetShip(cap, foes) {
+  const ship = foes?.ships[cap.side], dark = foes?.scars?.side === cap.side ? foes.scars.broken : [];
+  cap.knows = Boolean(ship);
+  if (ship || dark.length > 0) cap.improved = { levels: ship?.levels ?? {}, own: ship?.own ?? [], laidUp: true, dark, scars: dark };
+}
+
+/**
+ * The `scars` (`{ side, broken }`, or null) a rival's capital carries after a sector whose enemy capital was `cap` (the sim's `foeShip`,
+ * kept there once it is gone). A navy's that went home, or will: the parts broken now and any before, all of them once
+ * crippled. Destroyed, or its bar down, none: the next is another ship. No navy's there: as they were.
+ */
+export function scarsAfter(scars, cap) {
+  if (!cap || !SIDE_IDS.includes(cap.side)) return scars;
+  if (cap.finishedBy || cap.hullBar?.hp <= 0) return null;
+  const broken = partsIn(scars?.side === cap.side ? scars.broken : [], cap.crippled ? CAPITAL_PARTS : brokenBy(cap));
+  return broken.length > 0 ? { side: cap.side, broken } : null;
+}
 
 /** The levels of a saved ship's parts, each whole and one of those sold (LEVELS_MOST); a part not improved is left out. */
 function mergeLevels(saved) {

@@ -516,6 +516,7 @@ export function createDock(root, { tuning, onBuy, onRefused, onChooseShip, onCho
       el('span', 'card-effect', card, c.effect);
       el('span', 'card-level', card, c.standing);
       if (c.war) el('span', 'card-effect card-war', card, c.war);
+      if (c.ship) el('span', 'card-effect', card, c.ship);
       const b = button(card, 'hcard-buy', c.label, { act: c.action ?? 'none', key: c.key });
       b.disabled = c.action === null;
     }
