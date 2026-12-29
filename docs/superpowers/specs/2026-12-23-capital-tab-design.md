@@ -841,3 +841,7 @@ codes. The ark is no navy's ship, and a navy pilot who raids it meets it as any 
 - **A raid's ship loses it all as it is crippled**, so no drone brings back what you broke.
 - **The comms** name each thing the first time it is used, 5 s apart at least, never in the middle of the screen: "ITS SHIELD PLATES ARE OUT - YOUR OLD ONES".
 
+**Measured, a raid** (`raid.mjs --foe`, sector 8, nine seeds; seconds to cripple it, with nothing / half / everything bought): the Meridian by a first ship
+98 / 101 / 101, a middling one 68 / 69 / 70, the best 61 / 64 / 63; the Bastion 152 / 152 / 153, 104 / 105 / 105, 98 / 98 / 98. So a raid is hardly
+harder: that pilot flies round the plates, and most of what was bought is for fighters and pilots a raid has few of. The pilot is given a hull
+that cannot run out, so this says how long, not how often it is won.
