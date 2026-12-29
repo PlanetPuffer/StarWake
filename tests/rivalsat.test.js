@@ -122,6 +122,25 @@ test('its dish can be broken in time with a gun whose shots burst: what a blast 
   }
 });
 
+test('a hit on its dish excuses nothing you fire at the rest of it after', () => {
+  const sim = above();
+  run(sim, 0.5, still(sim));
+  hit(sim, part(sim, 'satdish'), 100);
+  run(sim, 0.5, still(sim));
+  assert.ok(!sim.rivalSat.calls);
+  assert.equal(seen(hit(sim, part(sim, 'pdturret'), 100), 'satCalls')?.early, true);
+});
+
+test('a raider in your clamp is taken to no berth', () => {
+  const sim = above();
+  sim.player.flight.position.set(0, 3000, 0);
+  const dart = sim.spawnEnemy('dart', sim.rivalSat.berths[0].off.clone(), new THREE.Quaternion());
+  dart.dmg.hull = dart.dmg.hullMax * 0.2;
+  sim.player.ability = { ...sim.player.ability, held: dart, stats: { ...sim.player.ability?.stats, reel: 1 } };
+  run(sim, 1, still(sim));
+  assert.ok(!dart.satSeen);
+});
+
 test('a blast is on one part of it, however many stand in it', () => {
   const sim = above(), c = sim.rivalSat, heart = part(sim, 'satheart'), was = heart.dmg.hull;
   run(sim, 0.2, still(sim));

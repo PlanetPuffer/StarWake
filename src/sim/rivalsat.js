@@ -32,7 +32,8 @@ export const SAT_PAY = 1 / 4;
 const STANDS = Object.freeze({ off: 700, lean: 0.36, aside: 0.16, clear: 160 });
 const OUT = 90, NEAR = 26, GRIP = 0.9; // a raider makes for a point this far out from its berth, then in, is held this near it, and drawn in by this share a second…
 const CLEAR = 40;                       // it flies round the satellite this far clear of it
-const SPLASH = 4;                       // a blast at the dish does this many times as much to what is round it, and is still no attack on that
+const SPLASH = 4;                       // a blast at the dish does this many times as much to what is round it, and is still no attack on that…
+const PARDON = 0.2;                     // …nor is what goes through it, so long after
 const LETS_GO = 45;                    // …and leaves at this speed
 const DISH_TURNS = 1.1;                // radians a second its dish turns
 const CRUISER = Object.freeze({ hegemony: 'bombard', compact: 'vigil' });
@@ -101,7 +102,7 @@ export function createRivalSat(world, plan, stand) {
   c.fireEvery = { pdturret: FIRES[CRUISER[plan.side]].pdturret * SAT_GUNS.rests };
   for (const p of c.parts) p.wave = null;
   const dish = c.parts.find((p) => p.role === 'satdish'), clear = c.hull.reach + CLEAR;
-  let atDish = 0, elsewhere = 0; // the harm you have done its dish, and the rest of it
+  let elsewhere = 0, now = 0, pardon = 0, pardonTill = 0; // the harm you have done all but its dish; this step's; how much a hit on the dish excuses of it, and till when
   let looks = 0, met = false, told = false;
   c.berths = plan.berths.map((b) => {
     const pos = new Vector3(...b.pos).applyQuaternion(stand.quaternion).add(stand.pos), out = new Vector3(...b.out).applyQuaternion(stand.quaternion);
@@ -154,7 +155,7 @@ export function createRivalSat(world, plan, stand) {
   function wear() { c.dmg.hull = c.vital.reduce(left, 0); }
 
   /** Whether raider `e` may go to a berth: hurt enough, free to fly, and not mended here before. */
-  const wants = (e) => e.alive && MENDS.has(e.role) && e.side === c.side && !e.friendly && !e.mount && !e.ace && !e.satBerth && !e.satSeen && !arriving(e) && !e.latch && !e.hidden && !e.terms && !e.taken && !(e.stun > 0)
+  const wants = (e) => e.alive && MENDS.has(e.role) && e.side === c.side && !e.friendly && !e.mount && !e.ace && !e.satBerth && !e.satSeen && sim.player.ability?.held !== e && !arriving(e) && !e.latch && !e.hidden && !e.terms && !e.taken && !(e.stun > 0)
     && e.dmg.hull < BERTHS.below * e.dmg.hullMax && e.flight.position.distanceToSquared(c.flight.position) < BERTHS.reach ** 2;
 
   /** Where to fly from `at` for `to`: there, or past its side where it stands in the way. Read at once: a scratch vector. */
@@ -228,7 +229,10 @@ export function createRivalSat(world, plan, stand) {
       return makeFor(e, sim, b.held || b.in ? b.pos : clearOf(e.flight.position, b.off), b.held ? 0 : 6, false);
     },
     /** You did `harm` to its part `part`: fired on anywhere but at its dish, it calls. */
-    touched(part, harm) { if (part === dish) atDish += harm; else elsewhere += harm; },
+    touched(part, harm) {
+      if (part !== dish) now += harm;
+      else [pardon, pardonTill] = [pardon + SPLASH * harm, sim.time + PARDON];
+    },
     /** Its part `part` is down, by `by`. */
     partDown(_, part, by) {
       if (!c.alive || isSmallGun(part)) return;
@@ -259,7 +263,12 @@ export function createRivalSat(world, plan, stand) {
       }
       wear();
       if (c.unspoken) {
-        if (elsewhere > CALL.stray * sim.difficulty.hull + SPLASH * atDish) call(true);
+        if (sim.time > pardonTill) pardon = 0;
+        const free = Math.min(pardon, now);
+        elsewhere += now - free;
+        pardon -= free;
+        now = 0;
+        if (elsewhere > CALL.stray * sim.difficulty.hull) call(true);
         else if (sim.time >= c.callAt - 1e-9) call(false);
       }
       stepDish(dt);

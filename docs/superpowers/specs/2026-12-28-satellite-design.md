@@ -232,7 +232,7 @@ for a target four times a second in the foes' own list, no list made.
 - **It stands** 700 off beside the planet, upright and leaning to you, and you arrive facing it.
 - **Hull and dish** 700, 1,300 and 2,300, and 200, 240 and 240, not the first figures of §7: those hulls fell in 3, 6 and 10 s of an average pilot's fire, these in 7, 14 and 28 (10, 18 and 30 asked).
 - *(Ruling)* **The hull takes every hit,** on the nearest of the parts it is broken by: one at the small and middling, three at the great.
-- *(Ruling)* **Only your own fire sets the alarm off,** past 20 harm (times `difficulty.hull`) to anything but the dish. A mate's shots, a drone's or a turret's do not, and a blast at the dish may do four times as much to what is round it. Until it has called, your wing goes only for what you target or what shoots at them.
+- *(Ruling)* **Only your own fire sets the alarm off,** past 20 harm (times `difficulty.hull`) to anything but the dish. A mate's shots, a drone's or a turret's do not, and the same blast or slug that hits the dish may do four times as much to what is round it. Until it has called, your wing goes only for what you target or what shoots at them.
 - *(Ruling)* **The lighter wave** spares elites, aces, a rogue raid, a rival flight and a trap's fighters.
 - *(Ruling)* **A berth** takes light raiders and frigates only, each once; they fly round the hull to it. Stun or your clamp frees one that lies there.
 - **Pay** as §7. The encounters' pages: Iron star, Lens station.
