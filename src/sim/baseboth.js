@@ -5,14 +5,15 @@
 // comes down before you. Every draw here is on a fork named by the squad or the shot, never by when you crossed. What settles so is never paid.
 import { createRng } from '../core/rng.js';
 import { WAYS } from '../gen/baseplan.js';
-import { breakAt, fall, onDuty } from './base.js';
-import { ABOVE_WORTH, bothDrops, breaks, drawBroken, forceAt, guardOf, landingOrder, postFor, postLost, wavesOf } from './baseattack.js';
+import { breakAt, fall, levelStands, onDuty } from './base.js';
+import { ABOVE_WORTH, bothDrops, breaks, drawBroken, forceAt, guardOf, landingOrder, postFor, postLost, satBreaks, wavesOf } from './baseattack.js';
 import { REPAIR_TIME } from './capitalraid.js';
 import { ABOVE, FLIES } from './cruiserabove.js';
 import { BASE_REPAIR, REPAIR } from './groundcrew.js';
 import { BURNS, LEGS } from './stalkers.js';
 import { STOP_DOWN, recover } from './stops.js';
 import { sharesOf } from './baseships.js';
+import { satBegins } from './satellite.js';
 import { CRUISER_OF } from '../gen/cruiserplan.js';
 
 /** In how many waves its dropships come. */
@@ -55,7 +56,7 @@ export function beginBoth({ by, size, base, from = null, posts = null }, { seed,
     rigs: Object.fromEntries(Object.entries(base.spots).filter(([, { id, broken }]) => id === 'repairrig' && !broken).map(([at]) => [at, REPAIR.charges])), stood: { t: 0, hulls: {}, domes: {} }, taken: [], mends: 0,
     waves: null, sent: 0, drops: [],
     cruiser: { here: false, gone: 0, due: ABOVE.first, every: ABOVE.every[size], hull: 1, parts: {}, told: 0 },
-    raiders: [], owed: null, ships: null, posted: null, fell: null,
+    raiders: [], owed: null, ships: null, posted: null, fell: null, sat: levelStands(base.sat) > 0 ? satBegins(levelStands(base.sat)) : null,
   };
 }
 
@@ -198,11 +199,15 @@ export function raiderAgain(e, { hull, shield }) {
   e.dmg.shield = e.dmg.shieldMax * shield;
 }
 
-/** The base's own ships, for the record, from a roster's: one on its way is up, one that lands or dives is mended from now on. */
-export const shipKept = ({ i, at, left, again, w, kept }) => {
-  const up = w?.alive && ['sent', 'rises', 'up', 'home'].includes(at), mends = at === 'in' || at === 'dives';
+/** Whether your satellite works in `both`: it has one, whole. */
+export const satOf = ({ sat }) => (sat && !sat.broken ? sat : null);
+
+/** The base's own ships, for the record, from a roster's: one on its way is up, one that lands or dives is mended from now on, and one in a berth of your satellite's, its `berth`, or drawn into it lies there `left` s more, wherever you are. */
+export const shipKept = ({ i, at, left, again, w, kept, berth = null, slot = berth?.slot ?? null, takes = 0, t = 0 }) => {
+  if (['docks', 'lies', 'berth'].includes(at)) return { i, at: 'berth', left: left + (at === 'docks' ? takes - t : 0), again, ...(w ? sharesOf(w) : kept), withYou: null, slot };
+  const up = w?.alive && ['sent', 'rises', 'up', 'home', 'berths', 'leaves'].includes(at), mends = at === 'in' || at === 'dives';
   if (at === 'holds') return { i, at: 'up', left, again, hull: kept.hull, shield: kept.shield, withYou: null };
-  return { i, at: up ? 'up' : mends ? 'mends' : at === 'waits' || w ? 'stands' : at, left: mends ? REPAIR_TIME : left, again, hull: up ? w.dmg.hull / w.dmg.hullMax : 1, shield: up && w.dmg.shieldMax > 0 ? w.dmg.shield / w.dmg.shieldMax : 1, withYou: up ? w.withYou ?? null : null };
+  return { i, at: up ? 'up' : mends ? 'mends' : at === 'waits' || w ? 'stands' : at, left: mends ? REPAIR_TIME : left, again, hull: up ? w.dmg.hull / w.dmg.hullMax : 1, shield: up && w.dmg.shieldMax > 0 ? w.dmg.shield / w.dmg.shieldMax : 1, withYou: up && at !== 'berths' ? w.withYou ?? null : null };
 };
 
 /** The Beacon's ships of a roster's `ships`, for the record. */
@@ -220,6 +225,6 @@ export function settleBoth(both, over, quiet = false) {
   if (over === 'won' || quiet) return { by, fell: false, broken: both.broken.length, base: now };
   const units = bothDrops(sector, size) - both.sent + both.drops.reduce((n, d) => n + loadLeft(d), 0) + (shotsLeft(both) > 0 ? ABOVE_WORTH : 0), force = forceAt(sector, size);
   const alone = Math.min(breaks((force * units) / unitsOf(both), guardOf(now, duty)), breaks(force, guardOf(base)));
-  const more = drawBroken(now, alone, createRng(seed).fork('base left'), duty, postLost(base, postFor(base, both.posts), seed));
+  const drawn = drawBroken(now, alone, createRng(seed).fork('base left'), duty, postLost(base, postFor(base, both.posts), seed)), more = satOf(both) && shotsLeft(both) > 0 ? satBreaks(now, drawn, { kind: 'both', size, seed }) : drawn;
   return { by, fell: false, broken: both.broken.length + more.length, base: more.reduce(breakAt, now) };
 }

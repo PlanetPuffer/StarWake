@@ -1,0 +1,363 @@
+// Your satellite in an attack on Cairn fought above and below at once, and in one fought on the ground (src/sim/satellite.js createSatelliteFar; docs/superpowers/specs/2026-12-28-satellite-design.md §2, §3 and §5): what it does there,
+// and that nobody gains by crossing to and fro. In space alone: tests/satspace.test.js. How often a base with one wins: tests/basebandssat.test.js.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
+import { LANDINGS, wallAt } from '../src/gen/baseplan.js';
+import { MEDICAL } from '../src/sim/base.js';
+import { settleBoth, shotsLeft } from '../src/sim/baseboth.js';
+import { ABOVE } from '../src/sim/cruiserabove.js';
+import { DOCK, GREAT_SHOT, HEARD, SAT_LEVELS, SHIELD_BACK } from '../src/sim/satellite.js';
+import { RETREAT_AT } from '../src/sim/capitalraid.js';
+import { rosterRows } from '../src/ui/hud.js';
+import { messageFor } from '../src/ui/messages.js';
+import { DT, controls } from './simkit.js';
+import { BARE, BASES, baseSim, crossed } from './basefightkit.js';
+
+const withSat = (level, base = BASES.full, broken = false) => ({ ...base, sat: { level, ...(broken && { broken: true }) } });
+const HIGH = [new Vector3(0, 840, 0), new Vector3(0, 700, 0)];
+/** `sim` flown for `s` seconds or till `until()`, the pilot held out of it all (`held`), `each()` after every step: what was told. */
+function fly(sim, s, { until = () => false, each = () => {}, held = true } = {}) {
+  const out = [];
+  for (let i = 0; i < Math.round(s / DT) && !until(); i++) {
+    if (held) sim.player.flight.position.copy(HIGH[sim.baseFight.inSpace ? 1 : 0]);
+    sim.step(DT, controls(sim));
+    out.push(...sim.drainEvents());
+    each();
+  }
+  return out;
+}
+const its = (events, what) => events.filter((e) => e.type === 'yourSat' && e.what === what);
+const upNow = ({ ships }) => ships.own.filter((o) => ['up', 'sent'].includes(o.at)).length, flying = ({ ships }) => ships.own.filter((o) => o.at === 'up').length;
+const record = (sim) => sim.baseFight.handBack();
+/** Both kinds of attack that have a ground, begun on it. */
+const KINDS = ['ground', 'both'];
+const hurt = (o, share = RETREAT_AT * 0.9) => { o.w.dmg.hull = o.w.dmg.hullMax * share; };
+
+// ---------- the alert ----------
+
+test('the alert: as you arrive on the ground 2, 4, 6 and 8 of your ships are up already by level, none without it, none with it broken, and it is told', () => {
+  for (const kind of KINDS) for (const level of [0, 1, 2, 3, 4]) {
+    const sim = baseSim({ kind, base: level ? withSat(level) : BASES.full, quiet: true }), events = fly(sim, DT), saw = its(events, 'saw');
+    assert.equal(flying(sim.baseFight), level * 2, `${kind} ${level}`);
+    assert.deepEqual(saw.map((e) => e.count), level ? [level * 2] : []);
+    if (level) assert.equal(messageFor(saw[0], sim).news.text, `THE SATELLITE SAW THEM · ${level * 2} SHIPS OF OURS ARE UP`);
+  }
+  assert.equal(flying(baseSim({ base: withSat(1, BASES.full, true), quiet: true }).baseFight), 0);
+  const few = baseSim({ base: withSat(4, BASES.tenth), quiet: true });
+  fly(few, DT);
+  assert.equal(flying(few.baseFight), 2, 'never more than there are');
+});
+
+test('…once: those already up with you as you first come down count among them, and coming back puts nobody up anew', () => {
+  const o = { kind: 'both', base: withSat(3), quiet: true, above: true };
+  let sim = baseSim(o);
+  fly(sim, 30);
+  assert.equal(flying(sim.baseFight), 2);
+  sim = crossed(sim, o);
+  const events = fly(sim, DT);
+  assert.equal(flying(sim.baseFight), 6);
+  assert.deepEqual(its(events, 'saw').map((e) => e.count), [4]);
+  sim = crossed(crossed(sim, o), o, (both) => { for (const s of both.ships) if (s.at === 'up') Object.assign(s, { at: 'mends', left: 9 }); });
+  const again = fly(sim, DT);
+  assert.equal(flying(sim.baseFight), 0);
+  assert.equal(its(again, 'saw').length, 0);
+});
+
+test('while it is whole the Medical bay is quicker and the Beacon calls sooner on the ground too', () => {
+  for (const [level, bay, calls] of [[0, 1, 0.49], [4, SAT_LEVELS[3].bay, 0.64]]) {
+    const sim = baseSim({ base: level ? withSat(level) : BASES.full, quiet: true }), { ships, stands } = sim.baseFight;
+    fly(sim, 25);
+    const o = ships.own.find((k) => k.at === 'up');
+    o.w.alive = false;
+    fly(sim, DT);
+    assert.equal(o.at, 'bay');
+    assert.ok(Math.abs(o.left - MEDICAL[3] * bay) < 0.1, `${o.left}`);
+    stands.tower.dmg.hull = stands.tower.dmg.hullMax * (calls + 0.02);
+    assert.equal(fly(sim, DT).filter((e) => e.type === 'baseShips').length, 0);
+    stands.tower.dmg.hull = stands.tower.dmg.hullMax * calls;
+    assert.equal(fly(sim, DT).filter((e) => e.type === 'baseShips').length, 1);
+  }
+});
+
+// ---------- the cruiser over Cairn ----------
+
+test('over the ground the cruiser\'s first shots are for it, with no marker; they are of its eight, and the first marker comes as long after the last of them as ever', () => {
+  const sim = baseSim({ kind: 'both', base: withSat(2, BARE), sector: 8 }), { sat, above } = sim.baseFight, broke = () => !sat.whole;
+  const events = fly(sim, 400, { until: broke });
+  assert.deepEqual(its(events, 'struck').map((e) => e.left), [2, 1]);
+  assert.equal(its(events, 'broken').length, 1);
+  assert.equal(above.left, ABOVE.shots.assault - 3);
+  assert.equal(events.filter((e) => e.type === 'cruiserAbove' && ['lands', 'lost'].includes(e.what)).length, 0);
+  assert.ok(above.marker === null && !sim.enemies.some((e) => e.role === 'marker'));
+  assert.deepEqual(events.filter((e) => e.type === 'cruiserAbove' && e.what === 'marks').map((e) => [e.at, e.first]), [['sat', true], ['sat', false], ['sat', false]]);
+  assert.ok(sim.baseFight.towerShare() > 0.7, 'none of them hurt the tower');
+  let s = 0;
+  const after = fly(sim, 60, { until: () => above.marker !== null, each: () => { s += DT; } });
+  assert.ok(Math.abs(s - (ABOVE.every.assault - ABOVE.marks)) < 0.1, `${s}`);
+  const [mark] = after.filter((e) => e.type === 'cruiserAbove' && e.what === 'marks');
+  assert.ok(mark.first && mark.at !== 'sat', 'and how a marker is met is told with the first of those');
+  assert.deepEqual(sim.baseFight.settle().base.sat, { level: 2, broken: true });
+});
+
+test('…heard some seconds late, told in the comms and nowhere else', () => {
+  const sim = baseSim({ kind: 'both', base: withSat(1, BARE), quiet: true }), { sat } = sim.baseFight;
+  sat.strike('bombard');
+  const first = fly(sim, HEARD - 0.1), late = fly(sim, 0.2);
+  assert.deepEqual([its(first, 'heard').length, its(late, 'heard').map((e) => e.of)], [0, ['struck']]);
+  for (const ev of [{ what: 'struck', left: 1 }, { what: 'broken' }, { what: 'heard', of: 'broken' }, { what: 'saw', count: 1 }, { what: 'fires', on: 'vehicle', count: 1 }, { what: 'fires', on: 'vehicle', count: 3 }]) {
+    const said = messageFor({ type: 'yourSat', ...ev }, sim);
+    if (ev.what === 'heard') assert.equal(said, null);
+    else assert.deepEqual(Object.keys(said), ['news']);
+  }
+  assert.equal(messageFor({ type: 'yourSat', what: 'fires', on: 'vehicle', count: 3 }, sim).news.text, 'GREAT GUN HIT 3 VEHICLES');
+  assert.equal(messageFor({ type: 'cruiserAbove', what: 'marks', at: 'sat', thing: 'sat', design: 'vigil', first: true }, sim).news.text, 'THE VIGIL AIMS AT THE SATELLITE · CLIMB TO STOP IT');
+  assert.equal(messageFor({ type: 'cruiserAbove', what: 'marks', at: 'sat', thing: 'sat', design: 'vigil', first: false }, sim), null);
+});
+
+test('its line stands under your squadron\'s wherever it can be hurt: above and below, not in an attack on the ground alone, and not once it is broken', () => {
+  const line = (sim) => rosterRows(sim).filter((r) => r.callsign === 'SATELLITE').length;
+  assert.equal(line(baseSim({ kind: 'ground', base: withSat(4), quiet: true })), 0);
+  const o = { kind: 'both', base: withSat(1, BARE), quiet: true }, sim = baseSim(o);
+  assert.equal(line(sim), 1);
+  assert.equal(line(crossed(sim, o)), 1);
+  for (let i = 0; i < 2; i++) sim.baseFight.sat.strike('bombard');
+  assert.equal(line(sim), 0);
+  fly(sim, DT);
+  assert.equal(line(crossed(sim, o)), 0);
+});
+
+test('an attack on the ground alone cannot hurt it: nothing there breaks it, fought or left', () => {
+  const sim = baseSim({ kind: 'ground', base: withSat(1), sector: 12 });
+  fly(sim, 120);
+  assert.ok(sim.baseFight.sat.whole && sim.baseFight.above === null);
+  assert.deepEqual(sim.baseFight.settle().base.sat, { level: 1 });
+});
+
+// ---------- the great gun ----------
+
+/** A fight on the ground with a squad down, `t` s into it; where its first vehicle stands. */
+function squadAt(t, { base = withSat(4, BARE), ...o } = {}) {
+  const sim = baseSim({ kind: 'ground', base, quiet: true, ...o });
+  fly(sim, t);
+  const on = LANDINGS.find(({ id }) => id === 'east'), squad = sim.baseFight.driven.setDown('east', on);
+  for (const { ship } of squad) ship.dmg.hull = ship.dmg.hullMax = 1e6;
+  return { sim, squad, fight: sim.baseFight };
+}
+
+test('the great gun comes down where you hit: on that vehicle and those near it, half their hull, never under a quarter, and they stand still', () => {
+  const { sim, squad, fight } = squadAt(GREAT_SHOT.at[0] - 4), [a, b] = squad;
+  assert.equal(its(fly(sim, 6), 'ready').length, 1);
+  assert.equal(its(fly(sim, 5), 'fires').length, 0, 'it waits for you');
+  b.ship.dmg.hull = 0.3 * 1e6;
+  const near = squad.filter(({ ship }) => ship.flight.position.distanceTo(a.ship.flight.position) < GREAT_SHOT.wide);
+  assert.ok(near.includes(b));
+  const others = squad.filter((v) => !near.includes(v)).map((v) => v.ship.dmg.hull);
+  fight.mark(a.ship);
+  const [shot] = its(fly(sim, DT), 'fires');
+  assert.deepEqual([shot.on, shot.count, shot.left], ['vehicle', near.length, 2]);
+  assert.ok(Math.abs(a.ship.dmg.hull - 0.5e6) < 1e4 && Math.abs(b.ship.dmg.hull - 0.25e6) < 1e4, `${a.ship.dmg.hull} ${b.ship.dmg.hull}`);
+  assert.deepEqual(squad.filter((v) => !near.includes(v)).map((v) => v.ship.dmg.hull), others);
+  const at = a.ship.flight.position.clone();
+  fly(sim, GREAT_SHOT.stops - 0.5);
+  assert.ok(a.ship.flight.position.distanceTo(at) < 1.5, 'still');
+  fly(sim, 5);
+  assert.ok(a.ship.flight.position.distanceTo(at) > 2, 'and on again');
+});
+
+test('…not near a ship of yours or the wall, nor for a raider or a dropship; the shot is kept', () => {
+  const { sim, squad: [a], fight } = squadAt(GREAT_SHOT.at[0] + 1), p = a.ship.flight.position, tries = (events) => its(events, 'fires').length;
+  const by = () => { sim.player.flight.position.copy(p).y += GREAT_SHOT.spares - 5; fight.mark(a.ship); };
+  by();
+  assert.equal(tries(fly(sim, 2, { held: false, each: by })), 0);
+  const wall = new Vector3(1, 0, 0.2).normalize(), r = wallAt(Math.atan2(wall.z, wall.x));
+  a.ship.flight.position.copy(wall).multiplyScalar(r + GREAT_SHOT.wall - 10).setY(p.y);
+  fight.sat.hit(a.ship);
+  fight.sat.step(DT);
+  assert.equal(tries(sim.drainEvents()), 0);
+  fight.sat.hit({ alive: true, ofLanding: true, role: 'dropship', flight: { position: new Vector3(900, 0, 0) } });
+  a.ship.flight.position.copy(wall).multiplyScalar(r + GREAT_SHOT.wall + 200).setY(p.y);
+  fight.sat.hit(a.ship);
+  fight.sat.step(DT);
+  assert.equal(tries(sim.drainEvents()), 1);
+});
+
+test('with nobody firing it never fires on the ground: it adds nothing to what the base does alone', () => {
+  const sim = baseSim({ kind: 'ground', base: withSat(4, BASES.third), sector: 8 });
+  assert.equal(its(fly(sim, 160), 'fires').length, 0);
+});
+
+// ---------- to and fro ----------
+
+test('crossing with nothing done between changes nothing of it', () => {
+  const o = { kind: 'both', base: withSat(4), quiet: true };
+  let sim = baseSim(o);
+  fly(sim, 5);
+  sim.baseFight.sat.strike('vigil');
+  sim.baseFight.sat.dmg.hull = 1;
+  sim.baseFight.sat.dmg.shield = 0.1;
+  const was = record(sim).sat;
+  for (let i = 0; i < 6; i++) sim = crossed(sim, o);
+  assert.deepEqual(record(sim).sat, was);
+  assert.deepEqual(JSON.parse(JSON.stringify(was)), was, 'plain');
+});
+
+test('to and fro makes no shield, hull or shot anew: it stands as many of the cruiser\'s shots, wherever each of them lands', () => {
+  for (const [level, stands] of [[1, 2], [2, 3], [3, 3], [4, 4]]) {
+    const o = { kind: 'both', base: withSat(level, BARE), quiet: true };
+    let sim = baseSim(o), shots = 0;
+    while (sim.baseFight.sat?.whole) {
+      sim.baseFight.sat.strike('bombard');
+      shots++;
+      if (sim.baseFight.sat.whole) sim = crossed(sim, o);
+    }
+    assert.equal(shots, stands, `${level}`);
+  }
+});
+
+test('its shield comes back once 35 s have gone by without a shot, wherever you were in them, and not sooner', () => {
+  const o = { kind: 'both', base: withSat(3, BARE), quiet: true };
+  let sim = baseSim(o), told = 0;
+  sim.baseFight.sat.strike('bombard');
+  for (let i = 0; i < 3; i++) {
+    told += its(fly(sim, 11), 'shield').length;
+    sim = crossed(sim, o);
+  }
+  assert.equal(told, 0);
+  assert.equal(sim.baseFight.sat.dmg.shield, 0);
+  assert.equal(its(fly(sim, SHIELD_BACK - 33 + 0.2), 'shield').length, 1);
+});
+
+test('the great gun has three shots a fight and no more, 10 s apart at the least, however often you cross, and says once that it is ready', () => {
+  const o = { kind: 'both', base: withSat(4, BARE), quiet: true };
+  let sim = baseSim(o), ready = 0, t = 0;
+  const times = [], mine = () => {
+    const f = sim.baseFight;
+    if (f.inSpace) return;
+    if (f.vehicles.length === 0) for (const { ship } of f.driven.setDown('east', LANDINGS.find(({ id }) => id === 'east'))) ship.dmg.hull = ship.dmg.hullMax = 1e6;
+    f.mark(f.vehicles[0].ship);
+  };
+  while (t < 290) {
+    mine();
+    const events = fly(sim, 2, { each: mine });
+    t += 2;
+    times.push(...its(events, 'fires').map(() => t));
+    ready += its(events, 'ready').length;
+    if (t % 14 === 0) sim = crossed(sim, o);
+  }
+  assert.equal(times.length, 3, times.join());
+  assert.equal(ready, 3);
+  assert.ok(times.every((at, i) => at >= GREAT_SHOT.at[i]), times.join());
+  assert.equal(record(sim).sat.fired, 3);
+});
+
+test('your dock is once a fight, and its missiles wait as long as if you had stayed', () => {
+  const o = { kind: 'both', base: withSat(3, BARE), quiet: true, above: true };
+  let sim = baseSim(o);
+  const { sat } = sim.baseFight, b = sat.berths[0], still = () => { sim.player.flight.position.copy(b.off).lerp(b.pos, 0.6); sim.player.flight.velocity.set(0, 0, 0); sim.player.dmg.hull = Math.min(sim.player.dmg.hull, sim.player.dmg.hullMax * 0.4); };
+  still();
+  assert.equal(its(fly(sim, DOCK.held + 0.5, { held: false, each: still }), 'docked').length, 1);
+  const { salvo } = record(sim).sat;
+  sim = crossed(sim, o);
+  fly(sim, 2);
+  assert.ok(Math.abs(record(sim).sat.salvo - Math.max(0, salvo - 2)) < 0.05);
+  sim = crossed(sim, o);
+  assert.equal(sim.baseFight.sat.open, false);
+});
+
+test('a ship in a berth stays there while you are below: it is none of the two that go with you, comes down whole when its time is up, and no other takes its place meanwhile', () => {
+  const o = { kind: 'both', base: withSat(4), quiet: true };
+  let sim = baseSim({ ...o, above: true });
+  fly(sim, 6);
+  const sick = sim.baseFight.ships.own.find((k) => k.at === 'up');
+  hurt(sick);
+  fly(sim, 30, { until: () => sick.at === 'lies' });
+  assert.equal(sick.at, 'lies');
+  fly(sim, 2);
+  const left = sick.left, kept = record(sim).ships.find((s) => s.i === sick.i);
+  assert.deepEqual([kept.at, kept.withYou, kept.left], ['berth', null, left]);
+  sim = crossed(sim, o);
+  const there = () => sim.baseFight.ships.own.find((k) => k.i === sick.i);
+  fly(sim, left / 2);
+  assert.equal(there().at, 'berth');
+  assert.equal(upNow(sim.baseFight), 7, 'it keeps its place among the eight');
+  // Up again: it lies there still, as long as it would have.
+  sim = crossed(sim, o);
+  fly(sim, DT);
+  assert.equal(there().at, 'lies');
+  assert.ok(Math.abs(there().left - left / 2) < 0.05, `${there().left} of ${left}`);
+  assert.equal(sim.baseFight.sat.berths.filter((b) => b.ship === there().w && b.held).length, 1);
+  assert.ok(there().w.dmg.hull < there().w.dmg.hullMax);
+  sim = crossed(sim, o);
+  fly(sim, left / 2 + 0.1);
+  assert.equal(there().at, 'up');
+  assert.equal(there().w.dmg.hull, there().w.dmg.hullMax);
+});
+
+test('…and as it breaks over the ground, they come down as hurt as they are; one on its way to a berth as you cross gets nothing of it', () => {
+  const o = { kind: 'both', base: withSat(1), quiet: true };
+  let sim = baseSim({ ...o, above: true });
+  fly(sim, 15);
+  const [sick, other] = sim.baseFight.ships.own.filter((k) => k.at === 'up');
+  hurt(sick, 0.2);
+  fly(sim, 30, { until: () => sick.at === 'lies' });
+  sim = crossed(sim, o, (both) => { both.ships.find((s) => s.i === other.i).hull = 0.9; });
+  for (let i = 0; i < 2; i++) sim.baseFight.sat.strike('bombard');
+  fly(sim, DT);
+  const down = sim.baseFight.ships.own.find((k) => k.i === sick.i);
+  assert.ok(['up', 'home'].includes(down.at) && down.w.dmg.hull < 0.3 * down.w.dmg.hullMax, `${down.at}`);
+  sim = baseSim({ ...o, above: true });
+  fly(sim, 15);
+  const far = sim.baseFight.ships.own.find((k) => k.at === 'up');
+  hurt(far);
+  fly(sim, 2 * DT);
+  assert.equal(far.at, 'berths');
+  const kept = record(sim).ships.find((s) => s.i === far.i);
+  assert.deepEqual([kept.at, kept.withYou, kept.hull < 0.4], ['up', null, true]);
+});
+
+test('broken in one place it is broken in the other, out for the fight, and its wreck is drawn at the level it fought at', () => {
+  const o = { kind: 'both', base: withSat(2, BARE), quiet: true };
+  let sim = baseSim(o);
+  for (let i = 0; i < 3; i++) sim.baseFight.sat.strike('bombard');
+  fly(sim, DT);
+  sim = crossed(sim, o);
+  assert.equal(sim.baseFight.sat, null);
+  assert.deepEqual([sim.baseFight.satShown.level, sim.baseFight.satShown.broken], [2, true]);
+  sim = crossed(sim, o);
+  assert.equal(sim.baseFight.sat, null);
+  assert.deepEqual(record(sim).broken, ['sat']);
+  // One whose top level was broken before fights, and is drawn, as the level under it.
+  const old = baseSim({ ...o, base: withSat(3, BARE, true) });
+  assert.deepEqual([old.baseFight.sat.level, old.baseFight.satShown.level, old.baseFight.satShown.broken], [2, 2, false]);
+  assert.equal(baseSim({ ...o, base: withSat(1, BARE, true) }).baseFight.sat, null);
+});
+
+test('above, in an attack fought below as well, their cruiser aims at it first, and goes on at it after a crossing, till it breaks', () => {
+  const o = { kind: 'both', base: withSat(1, BARE), sector: 8 };
+  let sim = baseSim(o);
+  fly(sim, ABOVE.first + 1);
+  assert.equal(record(sim).sat.struck, 1);
+  sim = crossed(sim, o);
+  assert.equal(sim.baseFight.sat.left, 1);
+  const events = fly(sim, 90, { until: () => !sim.baseFight.sat.whole });
+  assert.equal(its(events, 'broken').length, 1);
+  assert.equal(events.filter((e) => ['baseStruck', 'baseSpared'].includes(e.type)).length, 0);
+  assert.equal(record(sim).cruiser.gone, 2);
+  assert.ok(record(sim).broken.includes('sat'));
+});
+
+test('left with it undecided its top level may break in the place of another thing, while the cruiser has a shot left', () => {
+  const o = { kind: 'both', base: withSat(1), size: 'siege', sector: 12, quiet: false };
+  let broke = 0, none = 0;
+  for (let seed = 1; seed <= 60; seed++) {
+    const both = record(baseSim({ ...o, seed })), a = settleBoth(both, null), b = settleBoth({ ...both, sat: null }, null);
+    assert.equal(a.broken, b.broken, 'no more is broken');
+    if (a.base.sat.broken) broke++;
+    const spent = { ...both, cruiser: { ...both.cruiser, gone: ABOVE.shots.siege } };
+    assert.equal(shotsLeft(spent), 0);
+    if (settleBoth(spent, null).base.sat.broken) none++;
+  }
+  assert.ok(broke >= 8 && broke <= 30, `${broke} of 60`);
+  assert.equal(none, 0);
+});

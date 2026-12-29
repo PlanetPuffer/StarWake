@@ -10,7 +10,7 @@ import { ATMOSPHERE_SHELL } from '../gen/scene.js';
 import { CRUISER_OF } from '../gen/cruiserplan.js';
 import { BEACON_SHIPS, breakAt, fall, levelLeft, levelStands, onDuty } from './base.js';
 import { SIZES, bothDrops, breaks, drawBroken, drops, forceAt, guardOf, satBreaks, wavesOf } from './baseattack.js';
-import { BY_CLOCK, FOLLOWS, baseNow, bothWaves, createGroundAlone, raiderKept, setOut, settleBoth, shipKept, shotFlies, shotsLeft, vehiclesDown, wavesAt } from './baseboth.js';
+import { BY_CLOCK, FOLLOWS, baseNow, bothWaves, createGroundAlone, raiderKept, satOf, setOut, settleBoth, shipKept, shotFlies, shotsLeft, vehiclesDown, wavesAt } from './baseboth.js';
 import { FALLING, comeAfter, createTelling } from './basefight.js';
 import { CAPITAL_ARRIVAL } from './capital.js';
 import { waitOf } from './cruiser.js';
@@ -18,7 +18,7 @@ import { errandGun } from './cruiserwave.js';
 import { ABOVE } from './cruiserabove.js';
 import { createRaiders } from './baseraiders.js';
 import { createShipsUp } from './baseshipsup.js';
-import { createSatellite } from './satellite.js';
+import { createSatellite, satBegins } from './satellite.js';
 import { fitOut, shieldFails } from './lander.js';
 import { roleMix } from './run.js';
 import { createWaves } from './waves.js';
@@ -96,8 +96,8 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
   const { sim, emit } = world, rng = createRng(seed).fork('base space'), broken = [], landings = [], as = SIZES[size], pace = SPACE_PACE[size];
   const way = sideOf(seed), across = new Vector3().crossVectors(OUT, way), total = both ? bothDrops(sector, size) : drops(sector, size), list = both ? bothWaves(sector, size) : wavesOf(sector, size, pace.next), force = forceAt(sector, size);
   const mix = roleMix(sector, null, 1, { [by]: 1 }), due = as.light ? 0 : CRUISER.worth, breaking = rng.fork('what breaks');
-  const satLevel = both ? 0 : levelStands(attacked.sat), lots = []; // (one fought on the ground too: it stands there to be seen, and has no part in it yet)
-  const sat = satLevel > 0 ? createSatellite({ sim, emit, ...world.satellite }, { level: satLevel, stands: SAT_STANDS, raiders: () => fliers, force: () => lots, cruiser: () => (cruiser?.alive ? cruiser : null) }) : null;
+  const lots = [], satFrom = both ? satOf(both) : levelStands(attacked.sat) > 0 ? satBegins(levelStands(attacked.sat)) : null; // (as it was left, in an attack fought on the ground too)
+  const sat = satFrom ? createSatellite({ sim, emit, ...world.satellite }, { level: satFrom.level, from: satFrom, t: both?.t ?? 0, stands: SAT_STANDS, raiders: () => fliers, force: () => lots, cruiser: () => (cruiser?.alive ? cruiser : null) }) : null;
   const ships = createShipsUp(world, { rng: rng.fork('base ships'), base, broken, out: OUT, home: CAIRN, over: at(330), way, duty: both?.duty, from: both?.legs ? both.ships : null, two: both !== null, sat });
   let over = both?.fell ? 'fell' : null, falling = both?.fell ?? 0, hits = 0, cruiser = null, called = both?.called ?? false, clock = both?.t ?? 0, back = both !== null && both.legs > 0, follow = FOLLOWS, last = 0;
   const hitsLeft = () => (both ? both.tower : Math.max(0, 1 - hits / CRUISER.shots));
@@ -234,10 +234,10 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
   function cruiserAsIs() {
     if (!cruiser) return { due: both.t + both.cruiser.due - clock };
     if (!cruiser.alive) return { gone: ABOVE.shots[size] };
-    const v = cruiser.volley, shell = v?.shells[0], flying = shell && shell.state !== 'laid', all = errandGun(cruiser).alive ? both.cruiser.gone + cruiser.shots + cruiser.spoilt : ABOVE.shots[size], gone = all - (flying ? 1 : 0); // (with no gun left it has no more shots)
+    const v = cruiser.volley, shell = v?.shells[0], flying = shell?.state === 'away', all = errandGun(cruiser).alive ? both.cruiser.gone + cruiser.shots + cruiser.spoilt : ABOVE.shots[size], gone = all - (flying ? 1 : 0); // (with no gun left it has no more shots)
     return {
       here: true, gone, due: flying ? Math.max(0.05, shell.at + shell.travel - v.t) : cruiser.wait + shotFlies(both), every: waitOf(cruiser, ABOVE.every[size]), hull: cruiser.dmg.hull / cruiser.dmg.hullMax,
-      parts: Object.fromEntries(cruiser.parts.map((p) => [p.of, p.alive ? p.dmg.hull / p.dmg.hullMax : 0])), told: Math.max(both.cruiser.told, gone),
+      parts: Object.fromEntries(cruiser.parts.map((p) => [p.of, p.alive ? p.dmg.hull / p.dmg.hullMax : 0])), told: Math.max(both.cruiser.told, gone - (sat?.kept.struck ?? both.sat?.struck ?? 0)), // (those at your satellite show nobody a marker)
     };
   }
   /** The attack's record as it stands, to go on from below (baseboth.js). */
@@ -250,7 +250,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
     }
     return structuredClone({
       ...both, legs: both.legs + 1, t: clock, broken: [...both.broken, ...broken], called, fell: over === 'fell' ? falling : null, waves: waves.state, beacons: ships.beacons,
-      cruiser: { ...both.cruiser, ...(comes && cruiserAsIs()) }, raiders: [...both.raiders, ...fliers.filter((e) => e.alive).map(raiderKept)], ships: ships.own.map((o, n) => (o.at === 'up' && !o.w ? both.ships[n] : shipKept(o))),
+      cruiser: { ...both.cruiser, ...(comes && cruiserAsIs()) }, raiders: [...both.raiders, ...fliers.filter((e) => e.alive).map(raiderKept)], ships: ships.own.map((o, n) => (o.at === 'up' && !o.w ? both.ships[n] : shipKept(o))), sat: sat?.kept ?? both.sat,
     });
   }
 
@@ -284,8 +284,8 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
     get over() { return over; },
     get down() { return over === 'fell' ? 1 - falling / FALLING : 0; },
     holds: (ship) => ship.ofBase,
-    /** Your satellite over it (satellite.js), or null. */
-    sat,
+    /** Your satellite over it (satellite.js), or null; and how it is drawn there, whole or broken: at the level it fights at. */
+    sat, satShown: both?.sat ?? satFrom ?? base.sat ?? null,
     mark(ship) {
       ship.spottedAt = sim.time;
       sat?.hit(ship);

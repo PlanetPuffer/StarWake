@@ -5,8 +5,8 @@
 import { Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { LANDINGS, LEVEL, WAYS } from '../gen/baseplan.js';
-import { BEACON_SHIPS, breakAt, fall, levelLeft, onDuty, thingAt } from './base.js';
-import { BY_CLOCK, beaconsKept, bothWaves, baseNow, crossAlone, crossing, groundOfWave, FOLLOWS, PACE as BOTH_PACE, RAIDS as BOTH_RAIDS, raiderAgain, raiderKept, setOut, settleBoth, shipKept, shotsLeft, standsAgain, standsAt, standsKept, vehicleKept, wavesAt } from './baseboth.js';
+import { BEACON_SHIPS, breakAt, fall, levelLeft, levelStands, onDuty, thingAt } from './base.js';
+import { BY_CLOCK, beaconsKept, bothWaves, baseNow, crossAlone, crossing, groundOfWave, FOLLOWS, PACE as BOTH_PACE, RAIDS as BOTH_RAIDS, raiderAgain, raiderKept, satOf, setOut, settleBoth, shipKept, shotsLeft, standsAgain, standsAt, standsKept, vehicleKept, wavesAt } from './baseboth.js';
 import { ABOVE_WORTH, DROPS_MOST, SIZES, bothDrops, breaks, drawBroken, drops, forceAt, guardOf, landingOrder, postLost, shieldsAmong, wavesOf } from './baseattack.js';
 import { BASE_FIRE, MARKER_FIRE, SPOTTED_FIRE, createBaseGuns, createPostGuns } from './baseguns.js';
 import { asRaider } from './baseraiders.js';
@@ -14,6 +14,7 @@ import { SHIP_ON_FORCE, createBaseShips } from './baseships.js';
 import { SPIRE_SPAN, createBaseStands } from './basestands.js';
 import { SOONER, createBasePosts } from './baseposts.js';
 import { baseGround } from './basevehicles.js';
+import { createSatelliteFar, satBegins } from './satellite.js';
 import { CRUISER_OF } from '../gen/cruiserplan.js';
 import { createCruiserAbove } from './cruiserabove.js';
 import { createDropships, createLanding } from './dropships.js';
@@ -102,11 +103,12 @@ const PRESS = Object.freeze([0, LEVEL + 130, 0]); // where a dropship circles on
  * comes. `both`: the attack is fought over it as well (baseboth.js), this its record so far, which is changed: their cruiser stands over it and fires down (cruiserabove.js), for two of the dropships, and two of the base's ships keep by you. `step(dt)` each step.
  */
 export function createBaseFight(world, { seed, sector, by, base: attacked, size = 'assault', from = null, posts: goes = null, quiet = false, both = null }) {
-  const base = both ? baseNow(both) : attacked;
+  const base = both ? baseNow(both) : attacked, satFrom = both ? satOf(both) : levelStands(attacked.sat) > 0 ? satBegins(levelStands(attacked.sat)) : null;
   const { sim, emit, clear, dropship } = world, rng = createRng(seed).fork('base fight');
-  const ground = (x, z) => sim.terrain.surfaceAt(x, z), broken = [], stands = createBaseStands(world, { base, broken }), tower = () => sim.standing[0], guns = createBaseGuns(world, { base, broken, tower }), postGuns = createPostGuns(world, { base, broken, tower }), ships = createBaseShips(world, { rng: rng.fork('base ships'), base, broken, withYou: both !== null, duty: both?.duty, from: both?.ships, posted: both?.posted });
+  const ground = (x, z) => sim.terrain.surfaceAt(x, z), broken = [], stands = createBaseStands(world, { base, broken }), tower = () => sim.standing[0], guns = createBaseGuns(world, { base, broken, tower }), postGuns = createPostGuns(world, { base, broken, tower }), ships = createBaseShips(world, { rng: rng.fork('base ships'), base, broken, withYou: both !== null, duty: both?.duty, from: both?.ships, posted: both?.posted, sat: () => sat });
   const mix = roleMix(sector, null, 1, { [by]: 1 }), landings = [], as = SIZES[size], asDrops = both ? ABOVE_WORTH : 0, total = both ? bothDrops(sector, size) : drops(sector, size), list = both ? bothWaves(sector, size) : wavesOf(sector, size);
-  const above = both && shotsLeft(both) > 0 ? createCruiserAbove(world, { from: { ...both.cruiser, t: both.t }, rng: createRng(seed).fork('cruiser above'), by, size, base, broken, guns, side: () => landings[0]?.on ?? LANDINGS[0] }) : null;
+  const sat = satFrom ? createSatelliteFar({ sim, emit }, { level: satFrom.level, vehicles: () => vehicles, cruisers: both !== null, from: satFrom, t: both?.t ?? 0 }) : null; // your satellite, a light in the sky: its alert, their cruiser's shots, its great gun
+  const above = both && shotsLeft(both) > 0 ? createCruiserAbove(world, { from: { ...both.cruiser, t: both.t }, rng: createRng(seed).fork('cruiser above'), by, size, base, broken, guns, sat, side: () => landings[0]?.on ?? LANDINGS[0] }) : null;
   const raids = both ? BOTH_RAIDS : RAIDS.groups(sector); // groups that go for the base with each wave
   const force = forceAt(sector, size), order = both?.order ?? from ?? landingOrder(rng.fork('landings'));
   let over = both?.fell ? 'fell' : null, falling = both?.fell ?? 0, called = both?.called ?? false; // (the tower that fell as you left goes on falling, and is told of no more)
@@ -311,13 +313,13 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
     return structuredClone({
       ...both, legs: both.legs + 1, t: clock, broken: [...both.broken, ...broken, ...(lost ? [lost] : [])], tower: towerShare(), called, fell: over === 'fell' ? falling : null, waves: waves.state, posts: posts.waits ? both.posts : null,
       ...standsKept(clock, { guns: guns.guns, standing: sim.standing, domes: sim.domes }), taken: posts.taken,
-      beacons: beaconsKept(ships.ships), cruiser: { ...both.cruiser, ...above?.state },
+      beacons: beaconsKept(ships.ships), cruiser: { ...both.cruiser, ...above?.state }, sat: sat?.kept ?? both.sat,
       raiders: [...both.raiders, ...fliers.filter((e) => e.alive && !lots.raiding(e)).map(raiderKept)], owed: lots.owed, ships: ships.own.map((o, n) => (o.at === 'up' && !o.w ? both.ships[n] : shipKept(o))), posted: ships.posted,
     });
   }
   /** The Beacon, while it stands, brings its ships as the tower falls under half, once. */
   function beacon() {
-    if (called || over || towerShare() >= BEACON_AT) return;
+    if (called || over || towerShare() >= (sat?.whole ? sat.as.beacon : BEACON_AT)) return;
     called = true;
     const n = BEACON_SHIPS[levelLeft(base, 'beacon', broken)];
     if (n > 0) ships.call(n);
@@ -343,6 +345,8 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
     vehicles, driven, by, dropsLeft, towerShare,
     /** Their cruiser over it (see cruiserabove.js), or null. */
     above,
+    /** Your satellite as the ground has it (satellite.js), or null; and how it is drawn, whole or broken: at the level it fights at. */
+    sat, satShown: both?.sat ?? satFrom ?? base.sat ?? null,
     /** In an attack fought in both places: how many had broken in it as you came here, what is where, for the HUD, and its record to go on from above. */
     before: both?.broken.length ?? 0,
     whereabouts: both && (() => ({ above: { drops: waves.left + crossing(both), cruiser: Boolean(above && !above.settled) }, ground: { drops: landings.filter((k) => k.ship.alive).length, vehicles: vehicles.length } })),
@@ -360,7 +364,10 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
     /** What of it ships and shots meet. */
     solid: stands.solid,
     /** A hit of yours on `ship`: your guns lay on it (spotted.js), and a tank or a dropship at the tower is no longer left alone (see towerFire). */
-    mark(ship) { ship.spottedAt = sim.time; },
+    mark(ship) {
+      ship.spottedAt = sim.time;
+      sat?.hit(ship);
+    },
     /**
      * What a hit on `ship` by gun or ship `source` of the base's is worth: more of a gun's on a dropship or a vehicle that you have marked, and of an outpost's gun nothing on one you have not (so
      * that outposts win no fight at the tower); of any of the base's a little on a marker of the cruiser over it, and as much more once you have hit that; a flier takes it whole.
@@ -410,6 +417,10 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
       clock += dt;
       if (back) comeBack();
       if (!quiet) above?.step(dt, over !== null); // (before what has fallen is told: its last shot may take the tower)
+      if (sat) {
+        if (!sat.whole && !broken.includes('sat')) broken.push('sat');
+        sat.step(dt, over !== null, over === 'won');
+      }
       lettingGo();
       if (felled && !over) {
         over = 'fell';

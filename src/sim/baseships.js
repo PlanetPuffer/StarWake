@@ -202,12 +202,13 @@ export function baseThink(w, sim) {
  * by its key in the save; one lost for good is added. `world`: `{ sim, emit, ship(spec, at, to, launched) (one of them made at `at`, its nose to
  * `to`: warping in, or `launched`, standing there) }`. `withYou`: the first two of those that fly keep by you (see createDuties), and the rest hold the ground as ever.
  * `duty`: the keys of those on duty as the attack began, `from` how each was left (baseboth.js shipKept) and `posted` how the outposts' were (`posted` here), for an attack you come back to.
+ * `sat()`: your satellite as the ground has it (satellite.js), or null: while it is whole so many are up as you first arrive, and the Medical bay is quicker; one that lay in a berth of its as you came down comes after you once it is mended, or as it is when that breaks.
  */
-export function createBaseShips({ sim, emit, ship }, { rng, base, broken, withYou = false, duty = undefined, from = null, posted = null }) {
+export function createBaseShips({ sim, emit, ship }, { rng, base, broken, withYou = false, duty = undefined, from = null, posted = null, sat = () => null }) {
   const share = withYou ? createDuties() : null, free = [];
   const ships = [], ids = new Set(), _in = new Vector3(), _at = new Vector3(), _to = new Vector3(), _q = new Quaternion(), _turn = new Quaternion(), AHEAD = new Vector3(0, 0, -1);
   // One of the base's own: `at` 'stands', 'sent' (on its way to the air), 'up', 'home' (making for the strip), 'in' (down on it, to its berth),
-  // 'mends', 'bay' (shot down, a new hull coming) or 'gone'; `left` seconds of a mend or a wait; `again`: the Medical bay has sent it up once.
+  // 'mends', 'berth' (in one of the satellite's, over it), 'bay' (shot down, a new hull coming) or 'gone'; `left` seconds of a mend or a wait; `again`: the Medical bay has sent it up once.
   // `i`: its place in the line, its key in the save; `n`: its place on duty, whose berth it has.
   const own = onLine(base, duty).map((o) => {
     const { n } = o;
@@ -216,9 +217,9 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken, withYo
   const turn = [...own];        // those that stand whole, whoever goes next first
   const stands = base.ships.map(() => false); // what is seen at its berth, by its place in the line: all that have one, at first
   for (const { i } of berthsOf(base)) stands[i] = true;
-  if (from) for (const [n, { i, at, left, again }] of from.entries()) { // (those up are made with the first step)
-    Object.assign(own[n], { at, left, again });
-    stands[i] = at !== 'up' && at !== 'bay' && at !== 'gone';
+  if (from) for (const [n, { i, at, left, again, slot = null, hull, shield }] of from.entries()) { // (those up are made with the first step)
+    Object.assign(own[n], { at, left, again, slot, kept: at === 'berth' ? { hull, shield } : null });
+    stands[i] = at !== 'up' && at !== 'berth' && at !== 'bay' && at !== 'gone';
     if (at !== 'stands') turn.splice(turn.indexOf(own[n]), 1);
   }
   let changed = 0, strip = null, last = null, now = 0, landed = false; // who comes down on the strip, and has it to itself; who set out last; s; whether the strip's last use was a landing
@@ -321,7 +322,7 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken, withYo
   function lose(o) {
     if (strip === o) strip = null;
     o.w = null;
-    if (!o.again && bay() > 0) Object.assign(o, { at: 'bay', again: true, left: MEDICAL[bay()] });
+    if (!o.again && bay() > 0) Object.assign(o, { at: 'bay', again: true, left: MEDICAL[bay()] * (sat()?.whole ? sat().as.bay : 1) });
     else {
       o.at = 'gone';
       broken.push(`ship${o.i}`);
@@ -329,20 +330,48 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken, withYo
   }
   /** Those shot down since the last step are told of. */
   function count() { for (const o of own) if (o.w && !o.w.alive) lose(o); }
-  let back = from !== null;
+  let back = from !== null, greeted = false;
+  /** `o` is up over the base, one place of eight round it, flying on: its ship. */
+  function aloft(o, n) {
+    const a = (n * 2 * Math.PI) / UP_MOST;
+    _at.set(Math.cos(a) * BEAT.out[1], BEAT.high[1], Math.sin(a) * BEAT.out[1]);
+    o.w = enrol(ship(ownSpec(o), _at, _to.set(-Math.sin(a), 0, Math.cos(a)).add(_at), true), o.n);
+    o.w.pressShy = PRESS_SHY;
+    return o.w;
+  }
+  /** Your satellite saw them come: as you first arrive so many are up already, those that came down with you among them. */
+  function met() {
+    greeted = true;
+    if (!sat()?.whole || sat().met) return;
+    let up = 0, more = 0;
+    for (const o of own) if (flies(o)) up++;
+    for (; up < sat().as.fly && turn.length > 0; up++, more++) {
+      const o = turn.shift();
+      aloft(o, o.n);
+      o.at = 'up';
+      seen(o, false);
+    }
+    if (more > 0) emit({ type: 'yourSat', what: 'saw', count: more, pos: sat().place.clone() });
+  }
+  /** `o` lies in its berth up there, `dt` more, as in space (baseshipsup.js lead); mended, or as it is with the satellite broken, it comes down to the fight. */
+  function lies(o, dt) {
+    const { kept } = o, gone = Math.min(dt, o.left), works = sat()?.whole;
+    if (works) kept.hull += ((1 - kept.hull) * gone) / o.left;
+    if (works && (o.left -= dt) > 1e-6) return;
+    asKept(aloft(o, o.n), works ? 1 : kept.hull, works ? 1 : kept.shield);
+    Object.assign(o, { at: 'up', kept: null, slot: null });
+  }
   /** Those that were up as you left: the two that fly with you at your side, the others round the tower. */
   function comeBack() {
     back = false;
     own.forEach((o, n) => {
       if (o.at !== 'up') return;
-      const { hull, shield, withYou: side } = from[n], a = (n * 2 * Math.PI) / UP_MOST, f = sim.player.flight;
-      if (side) _at.set((side === 'left' ? -1 : 1) * WITH_YOU.off, 4, 20).applyQuaternion(f.quaternion).add(f.position);
-      else _at.set(Math.cos(a) * BEAT.out[1], BEAT.high[1], Math.sin(a) * BEAT.out[1]);
-      _to.copy(side ? AHEAD : _in.set(-Math.sin(a), 0, Math.cos(a)));
-      if (side) _to.applyQuaternion(f.quaternion);
-      o.w = asKept(enrol(ship(ownSpec(o), _at, _to.add(_at), true), o.n), hull, shield);
+      const { hull, shield, withYou: side } = from[n], f = sim.player.flight;
+      if (!side) return void asKept(aloft(o, n), hull, shield);
+      _at.set((side === 'left' ? -1 : 1) * WITH_YOU.off, 4, 20).applyQuaternion(f.quaternion).add(f.position);
+      o.w = asKept(enrol(ship(ownSpec(o), _at, _to.copy(AHEAD).applyQuaternion(f.quaternion).add(_at), true), o.n), hull, shield);
       o.w.pressShy = PRESS_SHY;
-      if (side) goesWith(o.w, side);
+      goesWith(o.w, side);
     });
     for (const o of theirs) if (o.at === 'up') {
       const { x, z, top } = o.o, a = o.n * Math.PI;
@@ -350,7 +379,7 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken, withYo
       asKept(postShip(o, _at, _to.set(-Math.sin(a), 0, Math.cos(a)).add(_at)), o.hull, o.shield);
     }
   }
-  const flies = (o) => o.at === 'sent' || o.at === 'up' || o.at === 'home' || o.at === 'in';
+  const flies = (o) => o.at === 'sent' || o.at === 'up' || o.at === 'home' || o.at === 'in' || o.at === 'berth'; // (one in a berth keeps its place among them)
 
   /** What each of them does next. */
   function stepOwn(dt, over) {
@@ -361,6 +390,7 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken, withYo
     for (const o of own) {
       if (o.w && !o.w.alive) lose(o);
       if (o.at === 'bay' && bay() === 0) lose(o);
+      if (o.at === 'berth') lies(o, dt);
       if (o.at === 'mends' && Math.floor(o.left / WELDS) !== Math.floor((o.left - dt) / WELDS)) emit({ type: 'weld', pos: new Vector3(rng.range(-3, 3), rng.range(0.5, 1.8), rng.range(-3, 3)).add(_at.set(...o.berth.at)) });
       if ((o.at === 'mends' || o.at === 'bay') && (o.left -= dt) <= 0) {
         if (o.at === 'bay') seen(o, true);
@@ -440,6 +470,7 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken, withYo
     /** `ground`: where the attack's first dropship comes down, once it has set out. */
     step(dt, over = false, ground = null) {
       if (back) comeBack();
+      if (!greeted) met();
       stepOwn(dt, over);
       stepTheirs(ground, over);
       if (share) {

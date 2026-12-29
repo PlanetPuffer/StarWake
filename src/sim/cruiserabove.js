@@ -2,7 +2,7 @@
 // gun's reach. Before each shot it lets a marker down through the clouds over one thing of the base, since it cannot see through them itself: the
 // marker shot down, by whoever it is, that shot is lost. A shot that lands breaks what is marked and takes an eighth of the tower, unless a dome
 // that is up takes it all. Its shots run out, and then it turns away. What it aims at is a place (`mark`), whatever stands there. Its clock and
-// what it does are here; how it is drawn: render/cruiserabove.js. The world makes the marker and does the harm.
+// what it does are here, too; while your satellite stands (satellite.js) its shots are for that, with no marker, and nobody below can stop them; how it is drawn: render/cruiserabove.js. The world makes the marker and does the harm.
 import { Vector3 } from 'three';
 import { CRUISER_OF } from '../gen/cruiserplan.js';
 import { SPOTS } from '../gen/baseplan.js';
@@ -30,9 +30,10 @@ const smooth = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3
 /**
  * The cruiser of navy `by` over `base` in an attack of `size`; `broken` what has broken in it, `guns` its guns (baseguns.js), `rng` its own stream, `side()` where they land, `{ x, z }`. `world`: `{ sim, emit, marker(at) (their marker made there), gone(ship) (it goes, unhurt), down(ship) (a thing of the
  * base's destroyed), quake(share) (so much of the tower's hull), ring(at, reach, harm) (whoever is there hurt), burst(dome, at) (a dome broken by what it took) }`. `step(dt, over)` each step, `over` once the fight is.
+ * `sat`: your satellite as the ground has it, or null.
  * `from`: how it stood as you left the ground or the space over it (baseboth.js `cruiser`, with the clock `t`), to go on from there; `state` gives that.
  */
-export function createCruiserAbove(world, { rng, by, size, base, broken, guns, side, from = null }) {
+export function createCruiserAbove(world, { rng, by, size, base, broken, guns, side, sat = null, from = null }) {
   const { sim, emit } = world, began = from?.gone ?? 0, firstDue = from ? from.t + from.due : ABOVE.first, every = from?.every ?? ABOVE.every[size], design = CRUISER_OF[by], shots = ABOVE.shots[size], flies = FLIES[design], place = new Vector3();
   let t = from?.t ?? 0, n = began, here = false, mark = null, last = null, marker = null, marked = false, aimed = false, fired = false, lost = null, told = from?.told ?? 0;
   /** s from now till shot `n` lands. */
@@ -46,6 +47,7 @@ export function createCruiserAbove(world, { rng, by, size, base, broken, guns, s
   }
   /** What shot `n` is for: the next kind in turn of which something stands, what stands outside the likelier (as in an attack skipped); with nothing left, the town. */
   function choose(draw) {
+    if (sat?.whole) return { at: 'sat', thing: 'sat', nth: null, ship: null, sat: true, pos: sat.place.clone() };
     for (let i = 0; i < KINDS.length; i++) {
       const all = standing(KINDS[(n + i) % KINDS.length]);
       if (all.length === 0) continue;
@@ -59,7 +61,7 @@ export function createCruiserAbove(world, { rng, by, size, base, broken, guns, s
   function next() {
     [marked, aimed, fired, lost] = [false, false, false, null];
     mark = choose(rng.fork(`mark ${n}`));
-    if (levelLeft(base, 'radar', broken) >= 2) emit({ type: 'cruiserAbove', what: 'next', ...said(mark) });
+    if (!mark.sat && levelLeft(base, 'radar', broken) >= 2) emit({ type: 'cruiserAbove', what: 'next', ...said(mark) });
   }
   /** How high its marker hangs over `mark`: over its roof, and clear of a dome's shell, up or down. */
   function hangsAt({ pos, ship }) {
@@ -76,8 +78,9 @@ export function createCruiserAbove(world, { rng, by, size, base, broken, guns, s
     place.set(Math.sin(a) * flat, Math.sin(ABOVE.high) * ABOVE.far, Math.cos(a) * flat);
   }
   function letDown() {
-    if (mark.ship && !mark.ship.alive) mark = choose(rng.fork(`mark ${n} again`)); // (gone since it was drawn)
     marked = true;
+    if (mark.sat) return void emit({ type: 'cruiserAbove', what: 'marks', ...said(mark), first: sat.kept.struck === 0, left: sat.left, pos: mark.pos.clone() });
+    if (mark.ship && !mark.ship.alive) mark = choose(rng.fork(`mark ${n} again`)); // (gone since it was drawn)
     mark.high = hangsAt(mark);
     marker = world.marker(new Vector3(mark.pos.x, mark.high + ABOVE.from, mark.pos.z));
     emit({ type: 'cruiserAbove', what: 'marks', ...said(mark), first: told++ === 0, id: marker.id, pos: mark.pos.clone() });
@@ -93,7 +96,12 @@ export function createCruiserAbove(world, { rng, by, size, base, broken, guns, s
     f.position.y = y;
   }
   function land() {
-    const { pos, ship } = mark, dome = domeOver(sim, pos);
+    const { pos, ship } = mark;
+    if (mark.sat) {
+      last = { pos, t, dome: null, sat: true };
+      return void sat.strike(design);
+    }
+    const dome = domeOver(sim, pos);
     if (dome) world.burst(dome, pos);
     else {
       if (ship?.alive) world.down(ship);
@@ -116,12 +124,12 @@ export function createCruiserAbove(world, { rng, by, size, base, broken, guns, s
     get left() { return shots - n; },
     /** For the record: a shot whose marker is down is gone. */
     get state() { const gone = lost !== null && !settled() ? 1 : 0; return { here: here || Boolean(from?.here), gone: n + gone, due: due() + every * gone, told }; },
-    /** What it aims at now, `{ at (its key in the save, or null: the town), thing, nth, ship, pos }`; its marker while that hangs; s till the shot lands, and since the marker was shot down (null: it was not). */
+    /** What it aims at now, `{ at (its key in the save, or null: the town), thing, nth, ship, pos, sat (it is your satellite) }`; its marker while that hangs; s till the shot lands, and since the marker was shot down (null: it was not). */
     get mark() { return marked ? mark : null; },
     get marker() { return marker; },
     get due() { return due(); },
     get lost() { return lost === null ? null : t - lost; },
-    /** Its last shot that was not lost, `{ pos, at (s since it landed), dome (the one that took it, or null) }`, or null. */
+    /** Its last shot that was not lost, `{ pos, at (s since it landed), dome (the one that took it, or null), sat (it hit your satellite) }`, or null. */
     get landed() { return last && { ...last, at: t - last.t }; },
     /** How far its light has gathered, 0 to 1. */
     get gathered() { return !here || settled() || lost !== null ? 0 : Math.min(1, Math.max(0, (ABOVE.gathers - due()) / (ABOVE.gathers - ABOVE.full))); },

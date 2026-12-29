@@ -303,37 +303,16 @@ test('those on guard go round it: no place on the round of one that leads is wit
   }
 });
 
-/** The fight of `o` with and without a satellite at `base.sat`: every ship, shot and event of its first `s` seconds, as text. */
-function trace(o, s) {
-  const sim = baseSim({ sector: 8, seed: 3, ...o }), out = [];
-  for (let t = 0; t < s; t += DT) {
-    sim.step(DT, controls(sim));
-    for (const e of sim.drainEvents()) out.push(`${e.type}${e.id ?? ''}`);
-    out.push(...[sim.player, ...sim.wing, ...sim.enemies].map((e) => `${e.id}:${e.flight.position.toArray().join()}:${e.dmg.hull}`));
-  }
-  return { text: out.join('\n'), sim };
-}
-
-test('in an attack fought above and below it stands there to be seen and has no part yet: nothing in it, or in one on the ground, comes out otherwise, and nothing there breaks it', () => {
-  for (const o of [{ kind: 'both' }, { kind: 'both', above: true }, { kind: 'ground' }]) {
-    const none = trace({ ...o, base: BASES.full }, 70), one = trace({ ...o, base: withSat(4) }, 70);
-    assert.ok(none.text === one.text, `${JSON.stringify(o)}: the same to the last bit`);
-    assert.equal(one.sim.baseFight.sat ?? null, null);
-    assert.deepEqual(one.sim.baseFight.settle().base.sat, { level: 4 });
-    assert.equal(rosterRows(one.sim).some((r) => r.callsign === 'SATELLITE'), false);
-  }
-});
-
-test('skipped, its top level breaks now and then in an attack in space with a cruiser, in the place of another thing, and in no other', () => {
+test('skipped, its top level breaks now and then in an attack with a cruiser, in space or above and below, in the place of another thing, and in no other', () => {
   for (const [i, chance] of SAT_BREAKS.entries()) {
     const base = withSat(i + 1), n = 1200;
     let broke = 0, could = 0;
     for (let seed = 1; seed <= n; seed++) {
-      const fight = { by: 'hegemony', kind: 'space', size: 'assault', force: forceAt(12, 'siege') * 3, seed, posts: null }, a = settleAlone(base, fight), b = settleAlone({ ...base, sat: null }, fight);
+      const fight = { by: 'hegemony', kind: seed % 2 ? 'space' : 'both', size: 'assault', force: forceAt(12, 'siege') * 3, seed, posts: null }, a = settleAlone(base, fight), b = settleAlone({ ...base, sat: null }, fight);
       assert.equal(a.broken, b.broken, 'no more is broken');
       if (a.broken > 0) could++;
       if (a.base.sat.broken) broke++;
-      for (const more of [{ size: 'raid' }, { kind: 'both' }, { kind: 'ground' }]) if (seed < 60) assert.deepEqual(settleAlone(base, { ...fight, ...more }).base.sat, { level: i + 1 });
+      for (const more of [{ size: 'raid' }, { kind: 'ground' }]) if (seed < 60) assert.deepEqual(settleAlone(base, { ...fight, ...more }).base.sat, { level: i + 1 });
     }
     assert.ok(Math.abs(broke / could - chance) < 0.05, `${i + 1}: ${(broke / could).toFixed(2)}`);
   }
@@ -343,10 +322,10 @@ test('skipped, its top level breaks now and then in an attack in space with a cr
   }
 });
 
-test('the town\'s Radar at II tells of it, for an attack in space with a cruiser', () => {
+test('the town\'s Radar at II tells of it, for an attack with a cruiser', () => {
   const known = (kind, size, base) => knownOf(base, { ...attackCard({ seed: 1, k: 9, curve: 9, by: 'hegemony', last: 'raid' }).fight, kind, size }).sat;
-  assert.equal(known('space', 'assault', withSat(1)), true);
-  for (const [kind, size, base] of [['space', 'raid', withSat(1)], ['both', 'assault', withSat(1)], ['ground', 'assault', withSat(1)], ['space', 'assault', BASES.full], ['space', 'assault', withSat(1, BASES.start)]]) assert.equal(known(kind, size, base), undefined);
+  for (const kind of ['space', 'both']) assert.equal(known(kind, 'assault', withSat(1)), true);
+  for (const [kind, size, base] of [['space', 'raid', withSat(1)], ['ground', 'assault', withSat(1)], ['space', 'assault', BASES.full], ['space', 'assault', withSat(1, BASES.start)]]) assert.equal(known(kind, size, base), undefined);
 });
 
 test('…and the card says so', () => assert.equal(attackText({ drops: 6, sat: true }), '6 dropships, their cruiser for the satellite first'));

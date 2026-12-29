@@ -65,3 +65,6 @@ export const SAT_PLANS = Object.freeze(LEVELS.map(({ solids, berths, guns, racks
     berths: berths.map(({ pos, out }) => ({ pos: world(pos), out })), guns: guns.map((g) => ({ ...g, pos: world(g.pos), long: g.long * unit })), racks: racks.map(world), great: n === 3 ? { pos: world(GREAT.pivot), long: GREAT.long * unit } : null,
   });
 }));
+
+/** Where it is in Cairn's sky, as the ground sees it: `round` from south by east and `high` over level (radians), `far` off. */
+export const SAT_SKY = Object.freeze({ round: 2.42, high: 0.593, far: 2250 });
