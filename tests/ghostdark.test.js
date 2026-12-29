@@ -479,7 +479,7 @@ test('it is told in the comms alone: the first fade, and which side a strike com
   assert.equal(said.filter((x) => x === 'fade: GONE DARK · WATCH FOR ITS WISPS').length, SEEDS.length);
   assert.ok(said.filter((x) => x.startsWith('strike: THREE GHOSTS · ')).length >= 2 * SEEDS.length);
   const { sim, boss } = met({}), alone = { type: 'ghost', what: 'strike', id: boss.id, pos: boss.flight.position.clone() }; // in plain sight, its masts gone
-  assert.match(messageFor(alone, sim).news.text, /^GHOST · AHEAD/);
+  assert.match(messageFor(alone, sim).news.text, /^GHOST AHEAD/);
   assert.ok(said.filter((x) => x.startsWith('wall') || x.startsWith('forced')).every((x) => x.endsWith(': ')));
   const from = { position: new Vector3(), quaternion: openSpace(arena()).player.flight.quaternion.clone().identity() };
   assert.deepEqual([[-9, 9, -9], [9, 0, 0], [0, -9, 0], [0, 0, 9], [1, 1, -9], [-9, 1, 9], [2, 9, 9], [1, -9, 9]].map((p) => wayTo(new Vector3(...p), from)), ['HIGH LEFT', 'RIGHT', 'LOW', 'BEHIND', 'AHEAD', 'BEHIND LEFT', 'HIGH BEHIND', 'LOW BEHIND']);
