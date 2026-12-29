@@ -186,7 +186,7 @@ export function rack(r, at, turn, s = 1, cols = 3) {
 
 /** Where berth `i`'s jaws stand for the state: 0 open for a ship, 1 shut on it. */
 const JAWS = ['jaw0', 'jaw1', 'jaw2', 'jaw3'];
-const OPEN = -0.32, HELD = 0.2; // radians a jaw stands out, and in
+const OPEN = -0.32, HELD = 0.3; // radians a jaw stands out, and in
 /** Repair berth `i` out along -z from `at`: an arm to a lit cradle, two jaws hinged on it that shut on a ship, a lamp run along each. `jaws`: which a wreck still has (-1 left, 1 right). */
 export function berth(r, i, at, turn, long = 2.2, s = 1, { jaws = [-1, 1] } = {}) {
   const { k } = r, key = JAWS[i];

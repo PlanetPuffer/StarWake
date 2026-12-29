@@ -10,6 +10,10 @@
   - An attack on the ground alone cannot hurt it.
 - Skipped attacks above and below can break its top level now, as those in space do. The Radar's card says there too that their cruiser goes for the satellite first.
 
+### Changed
+
+- Your satellite is a quarter smaller up close in space, and its claws fit the ships they hold.
+
 ### Fixed
 
 - In an attack above and below, with you above, the last squad could take the last of Cairn's tower and the attack still counted as won. It counts as lost now. So that sieges stay as hard as they were meant to be, squads you leave to the base there take a tenth less of the tower.
