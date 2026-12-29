@@ -69,7 +69,7 @@ const RUNS = [[0.1, [30, 6, -40], 13], [0.45, [-32, 4, -10], 14], [0.8, [8, 20, 
 /** The ball that holds her, about her middle. */
 export const REACHES = 566;
 /** What the sim hits of each kind of part: a ball about a drum's or the emitter's trunnions; a bank by its box. */
-export const RADII = { rocketdrum: 9.4 * DRUM.s * UNIT, catchbeam: CATCH.round * UNIT, scrapbank: 48 };
+export const RADII = { rocketdrum: 59.22, catchbeam: CATCH.round * UNIT, scrapbank: 48 };
 
 /** What she is planned from, for shipplan.js to finish: a mount for each fitting the sim has a part at, in their order. */
 export const bargePlan = () => ({
