@@ -89,3 +89,20 @@ test('hurried, a wave that is all out counts as over: the breath before the next
   run(5);
   assert.ok(waves.spent);
 });
+
+test('it goes on from where it stood (`state`, through a save), as if nobody had crossed: in a breath, between two lots and while one waits for room', () => {
+  const list = [[one(1), one(1, 8)], [one(2)], [one(1), one(1, 5)]], room = (t) => t < 118 || t > 150, sent = (handed) => {
+    const out = [];
+    let t = 0, waves, from = null;
+    const made = (seed) => createWaves(list, { ...RULE, breath: [12, 12], from }, createRng(seed), { send: ({ count }, w) => out.push([t, w, count]), told: (w) => out.push([t, w, 'told']) });
+    for (waves = made(1); t < 300; t += DT) {
+      if (handed && t % 7 === 0) { from = JSON.parse(JSON.stringify(waves.state)); waves = made(t); }
+      waves.step(DT, Infinity, () => room(t));
+    }
+    return out;
+  };
+  const whole = sent(false);
+  assert.equal(whole.filter(([, , what]) => what !== 'told').length, 5);
+  assert.ok(whole.some(([t]) => t > 150 && t < 152), JSON.stringify(whole));
+  assert.deepEqual(sent(true), whole);
+});
