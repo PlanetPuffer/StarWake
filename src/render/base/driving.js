@@ -27,7 +27,7 @@ const _pose = {}, _tint = new THREE.Color(), _at = new THREE.Vector3(), _tail = 
 
 /** `stand` tells it who is parked, `out` and `home` send them, `step` drives them, `halt` has them all parked again at once. */
 export function createDriving() {
-  let cars = [], pieces = [], kind = '', level = 1, vehicles = [], fought = false, ruined = false; // cars: `{ ship, foot, aside, id, lamps, run, parked, … }` by their place in the line, null for one not shown; kind: whose they are, '' with none; fought: whether the base was last stood in a fight; ruined: its Garage broken
+  let cars = [], pieces = [], kind = '', level = 1, vehicles = [], fought = false, ruined = false, stale = false; // cars: `{ ship, foot, aside, id, lamps, run, down, parked, … }` (down: a wreck where it fell) by their place in the line, null for one not shown; kind: whose they are, '' with none; fought: whether the base was last stood in a fight; ruined: its Garage broken; stale: whether they are drawn otherwise than the state last stood has them
   let drive = null, posts = null, next = null, homeward = false, t = 0, was = null; // drive: the way they are on, and at `t` of it; posts: the last way out, for the way home; next: that way, asked for before all had come to their posts
   let lift = 1, leaves = 0, lifting = false, sliding = false, lifts = false, slides = false; // where those stand (garageways.js driven), whether they moved a frame ago, and whether they have begun to since last heard
 
@@ -67,25 +67,24 @@ export function createDriving() {
   }
   function send(way, home) {
     drive = way; homeward = home; t = 0;
-    for (const c of cars) if (c) c.run = null;
+    for (const c of cars) if (c && !c.down) c.run = null;
     for (const run of way.runs) {
       const c = cars[run.i];
-      if (!c || run.leaves === Infinity) continue;
+      if (!c || c.down || run.leaves === Infinity) continue;
       way.at(run.i, 0, _pose);
       Object.assign(c, { run, speed: 0, far: _pose.far, yaw: _pose.yaw, nods: 0, rocks: 0, dust: 0, next: run.leaves + ROLLS / 2, woke: false, wakes: false, rolls: false });
     }
     return way.over;
   }
-  const parkedNow = (c) => { c.parked = { at: c.ship.position.clone(), turn: c.ship.rotation.clone() }; };
   /** Over: nobody is on the way, the lift is up and the gate half open. */
   function end() {
     drive = posts = next = null; homeward = lifting = sliding = false; lift = 1; leaves = 0;
-    for (const c of cars) if (c) c.run = null;
+    for (const c of cars) if (c) { c.run = null; c.down = false; }
     place();
   }
-  /** …and before its time: each stands parked where it last did. */
+  /** …and before its time: each stands parked where the state has it, unseen if the Garage is broken. Whether any was out. */
   function halt() {
-    if (!drive) return;
+    if (!drive) return false;
     for (const c of cars) if (c?.run) {
       const { userData, position, rotation } = c.ship;
       position.copy(c.parked.at); rotation.copy(c.parked.turn);
@@ -93,34 +92,45 @@ export function createDriving() {
       if (c.aside !== null) userData.setPivot(0, c.aside, RESTS, 0);
       userData.setEngines(IDLES);
       for (const u of c.lamps) u.uLamp.value = COLD;
+      if (ruined) c.ship.visible = false;
     }
     end();
+    return true;
   }
 
   return {
     /** Whether any is out or on its way. */
     get busy() { return drive !== null; },
+    /** Whether, with none out, its vehicles are drawn otherwise than the state last stood has them, hurt or parked elsewhere since, so that they want drawing anew. */
+    get stale() { return stale && !drive; },
     /**
      * The base has been stood as `state` (render/base.js) has it: `parked` its vehicles as drawn anew, `{ ship, foot, aside }` by their place in the line (garaged.js), or null if they are as they were, and `moving`,
-     * `[{ by, mesh }]` of MOVING. While that fight goes on who is on the way stays on it; if the Garage breaks, those who have left it do, and the others are lost to sight in it.
+     * `[{ by, mesh }]` of MOVING. While that fight goes on who is on the way stays on it, and a wreck where it fell; if the Garage breaks, those who are out of
+     * it stay out, those on the way home where they are, and the others are lost to sight in it.
      */
     stand(state, parked, moving) {
       const garage = state.lots[GARAGE.id], now = garage ? `${garage.level} ${state.vehicles?.map((v) => `${v.make} ${v.id}`)}` : '', before = cars, fight = Boolean(state.fight);
       pieces = moving; level = garage?.level ?? 1; ruined = Boolean(garage?.broken);
-      if (now !== kind || fight !== fought || (ruined && homeward)) halt();
-      kind = now; fought = fight; vehicles = state.vehicles ?? [];
-      if (parked) cars = vehicles.map((v, i) => {
+      if (now !== kind || fight !== fought) halt();
+      kind = now; fought = fight;
+      if (parked) cars = (vehicles = state.vehicles ?? []).map((v, i) => {
         if (!parked[i]) return null;
-        const lamps = [], c = { run: null, ...before[i], ...parked[i], lamps, id: v.id };
+        const lamps = [], c = { run: null, down: false, ...before[i], ...parked[i], lamps, id: v.id };
         c.ship.traverse(({ material }) => { if (material?.userData.u) lamps.push(material.userData.u); });
-        parkedNow(c);
+        c.parked = { at: c.ship.position.clone(), turn: c.ship.rotation.clone() };
+        if (c.down) { // it lies as the old one drawn did
+          if (!v.broken) wreck(c.ship, i);
+          c.ship.position.copy(before[i].ship.position); c.ship.rotation.copy(before[i].ship.rotation);
+        }
         return c;
       });
+      if (parked) stale = Boolean(next || homeward);
       place();
       for (let i = 0; i < cars.length; i++) if (cars[i]) {
-        const c = cars[i];
-        if (ruined && !(c.run && t > c.run.leaves)) { c.ship.visible = false; c.run = null; }
-        if (c.run) move(c, i, 0);
+        const c = cars[i], within = !c.down && !(c.run && (homeward ? t < c.run.arrives : t > c.run.leaves));
+        c.ship.visible = !(ruined && within);
+        if (ruined && within) c.run = null;
+        if (c.run && !c.down) move(c, i, 0);
       }
     },
     halt,
@@ -134,11 +144,12 @@ export function createDriving() {
     home(now = vehicles) {
       if (!posts || homeward || next || ruined) return 0;
       vehicles = now;
+      stale = true;
       now.forEach(({ hull = 1, broken }, i) => {
         const c = cars[i];
         if (!c) return;
         c.ship.userData.setHurt(hurtOf(broken ? 0 : hull), 9);
-        if (broken && c.run) { c.ship.userData.setEngines(0); wreck(c.ship, i); c.run = null; }
+        if (broken && c.run) { c.ship.userData.setEngines(0); wreck(c.ship, i); c.down = true; }
       });
       next = rollHome(level, now, posts);
       return Math.max(0, drive.over - t) + next.over;
@@ -147,17 +158,17 @@ export function createDriving() {
     step(time) {
       const dt = Math.max(0, time - (was ?? time));
       was = time;
-      if (!drive || dt === 0) return false;
+      if (!drive || dt === 0 || (ruined && homeward)) return false;
       let moved = false;
       t += dt;
       if (next && t >= drive.over) { const over = t - drive.over; send(next, true); next = null; t = Math.min(over, dt); }
-      for (let i = 0; i < cars.length; i++) if (cars[i]?.run && move(cars[i], i, dt)) moved = true;
+      for (let i = 0; i < cars.length; i++) if (cars[i]?.run && !cars[i].down && move(cars[i], i, dt)) moved = true;
       const l = drive.lift(t), g = drive.gate(t), up = l !== lift, wide = g !== leaves;
       if (up && !lifting) lifts = true;
       if (wide && !sliding) slides = pieces.some(gates);
       lifting = up; sliding = wide; lift = l; leaves = g;
       if (up || wide) { place(); moved = true; }
-      if (homeward && t > drive.over + DRIVE.gate + 1) { cars.forEach((c) => { if (c?.run) parkedNow(c); }); end(); }
+      if (homeward && t > drive.over + DRIVE.gate + 1) end();
       return moved;
     },
     /** The dust they have raised since last asked, by `puff` (effects.js dustUp), in the light `tone`. */

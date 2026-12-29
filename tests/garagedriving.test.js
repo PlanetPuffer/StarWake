@@ -141,6 +141,72 @@ test('a wreck stays where it fell, dark; and with all of them wrecks the gate op
   assert.ok(base.pieces.every(({ mesh }) => mesh.position.length() < 1e-6));
 });
 
+const LEFT = BASE_STATES.garage3.vehicles.map((v, i) => (i === 1 ? { ...v, ready: false, broken: true } : i === 2 ? { ...v, hull: 0.4 } : v));
+const flat = (list) => list.map(({ x, z }) => [+x.toFixed(2), +z.toFixed(2)]), fresh = (state) => flat(whole(state).cars());
+
+test('the Garage broken with some still in it: those are lost to sight, and there again once it stands', () => {
+  const { base, cars, at } = whole(FIGHT);
+  at(0);
+  base.rollOut('west');
+  const gone = rollOut(3, FIGHT.vehicles, 'west').runs.filter((r) => r.leaves < 5).length;
+  at(5);
+  assert.ok(gone > 0 && gone < 5);
+  base.show(RUIN);
+  assert.equal(cars().length, gone);
+  at(40);
+  base.show(FIGHT);
+  assert.equal(cars().length, 5);
+});
+
+test('the Garage broken as they drive home: who is on the road stays there; called home but not yet on the way, they stay at their posts', () => {
+  const { base, cars, at } = whole(FIGHT);
+  at(0);
+  const lasts = base.rollOut('west');
+  at(lasts + 1);
+  const home = base.rollHome(LEFT);
+  at(lasts + 2); at(lasts + 1 + home * 0.4);
+  const road = flat(cars());
+  base.show(RUIN);
+  assert.deepEqual(flat(cars()), road);
+  at(lasts + home * 3);
+  assert.deepEqual(flat(cars()), road);
+  const early = whole(FIGHT);
+  early.at(0);
+  early.base.rollOut('west'); early.at(lasts - 1); early.base.rollHome(LEFT);
+  early.base.show(RUIN);
+  early.at(lasts + 1);
+  const posts = flat(early.cars());
+  early.at(lasts + 60);
+  assert.deepEqual([posts.length, flat(early.cars())], [5, posts]);
+});
+
+test('one wreck lies where it fell, drawn anew too, till the fight is over; the others all come home, and the next state shown finds each where it has it', () => {
+  const { base, cars, at } = whole(FIGHT), state = { ...FIGHT, vehicles: LEFT };
+  at(0);
+  const lasts = base.rollOut('north');
+  at(lasts + 1);
+  const post = flat(cars())[1], home = base.rollHome(LEFT);
+  base.show(state);
+  assert.deepEqual(flat(cars())[1], post);
+  at(lasts + 1 + home / 2); at(lasts + 1 + home + 6);
+  const own = fresh(state);
+  flat(cars()).forEach((p, i) => (i === 1 ? assert.deepEqual(p, post) : near(p, own[i], 0.02, `car ${i}`)));
+  base.show({ ...state, fight: false });
+  assert.deepEqual(flat(cars()), own);
+});
+
+test('home, and the same state shown again: they stand as it has them, not as they came home', () => {
+  const { base, cars, at } = whole(FIGHT), starts = flat(cars());
+  at(0);
+  const lasts = base.rollOut('west');
+  at(lasts + 1);
+  const home = base.rollHome(LEFT);
+  at(lasts + 2); at(lasts + home + 10);
+  assert.notDeepEqual(flat(cars()), starts);
+  base.show(FIGHT);
+  assert.deepEqual(flat(cars()), starts);
+});
+
 test('they raise dust in the open only, and are heard: each as it wakes, the lift, the gate', () => {
   const base = stood(BASE_STATES.garagehurt), heard = { wakes: 0, rolls: 0, lift: 0, gate: 0 }, ears = Object.fromEntries(Object.keys(heard).map((k) => [k, (at) => { assert.ok(Number.isFinite(at.x + at.y + at.z)); heard[k]++; }]));
   let puffs = 0;

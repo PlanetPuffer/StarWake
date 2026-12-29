@@ -320,6 +320,6 @@ export function rollHome(level, vehicles, out) {
   const all = standing(level, vehicles), posts = new Map(out.runs.map((r) => [r.i, r.post])), goes = all.filter((a) => a.goes && posts.has(a.i));
   const go = goes.sort((a, b) => RANK[b.stand.on] - RANK[a.stand.on] || b.stand.at[0] - a.stand.at[0]);
   const runs = go.map(({ v, i, stand }) => ({ i, id: v.id, on: stand.on, post: posts.get(i), body: bodyOf(v.id), way: wayHome(level, stand, posts.get(i), v.id) }));
-  const stay = all.filter((a) => !goes.includes(a)).map((a) => still(level, a));
+  const stay = all.filter((a) => !posts.has(a.i)).map((a) => still(level, a));
   return driven(inTurn(homeOrder(runs, stay), stay), [LEAF.shut, 0]);
 }

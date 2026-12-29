@@ -248,10 +248,9 @@ export function* buildBase(gfx, clock) {
       yield;
     }
     // The Garage's vehicles, drawn anew only as they change: the old are there, on their way or not, till the new stand in for them.
-    const inside = garaged(state), line = JSON.stringify(inside), stay = line === lined || (Boolean(state.lots[GARAGE.id]?.broken) && Boolean(state.fight) && driving.busy), made = [];
+    const inside = garaged(state), line = JSON.stringify(inside), stay = (line === lined && !driving.stale) || Boolean(driving.busy && state.fight && state.lots[GARAGE.id]?.broken), made = [];
     if (!stay) for (const v of inside) { made[v.i] = parkedVehicle(v); yield; }
-    if (!stay) { clear(garageCars); garageCars.clear(); for (const { ship } of made.filter(Boolean)) garageCars.add(ship); }
-    lined = stay && line !== lined ? null : line; // (in a Garage that broke with some of them out, those within are no more to be seen)
+    if (!stay) { clear(garageCars); garageCars.clear(); for (const { ship } of made.filter(Boolean)) garageCars.add(ship); lined = line; } // (one that broke with some of them out: they stay as they are, driving.js)
     driving.stand(state, stay ? null : made, Object.entries(MOVING).flatMap(([name, by]) => (pieces.get(name)?.meshes ?? []).map((mesh) => ({ by, mesh }))));
     const berths = JSON.stringify(parkedIn(state)), here = state.fight && stood ? stood : atHome(state); // (those that fly are not drawn at their berths too)
     if (berths !== parked?.of) {
@@ -276,7 +275,7 @@ export function* buildBase(gfx, clock) {
   /** What is under way, finished now. What moves is laid as frames go by (life.js). */
   const finish = () => { while (under && !under.stands) if (under.steps.next().done) under = null; };
   function* stand(state, me) {
-    const { renderer } = gfx, fresh = JSON.stringify(state) !== JSON.stringify(shown);
+    const { renderer } = gfx, fresh = JSON.stringify(state) !== JSON.stringify(shown) || driving.stale;
     if (fresh) yield* build(state);
     if (rested) for (const d of bakes) { d(renderer); yield; }
     if (!awake) {
@@ -324,7 +323,7 @@ export function* buildBase(gfx, clock) {
     show(state) { this.showing(state); finish(); },
     showing(state) {
       flown = false;
-      if (under?.stands && under.state === state) return under.steps;
+      if (under?.stands && under.state === state && !driving.stale) return under.steps;
       finish();
       under?.steps.return(); // what it was still laying is out of date
       under = { state, stands: false };
@@ -356,7 +355,7 @@ export function* buildBase(gfx, clock) {
       strips.update(time, attack, LAMPS.value, gfx.renderer.domElement.height);
     },
     /** The attack on it that is flown now (sim/basefight.js), or null: the city takes it as base/mood.js says; `hear` what that sounds like. */
-    react(fight) { if (attack && fight !== attack) driving.halt(); life.react(attack = fight); }, hear(siren, rocket, garage) { life.hear(siren, rocket); driving.hear(garage); },
+    react(fight) { if (attack && fight !== attack && driving.halt()) cast = true; life.react(attack = fight); }, hear(siren, rocket, garage) { life.hear(siren, rocket); driving.hear(garage); },
     /** The Garage's vehicles go out against the side `side` (gen/baseplan.js LANDINGS), and home as a fight has left them; and the dust they raise, by effects.js dustUp (base/driving.js). */
     rollOut: (side) => driving.out(side), rollHome: (vehicles) => driving.home(vehicles), raise(puff) { driving.raise(puff, smoke.tone); },
     /** How an enemy is drawn to stand out in this light as at noon: { dark, pale } (see playership.js setNight). */

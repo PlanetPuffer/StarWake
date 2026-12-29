@@ -125,3 +125,19 @@ test('a base without a Garage is drawn as it was: its gate in its wall, and no p
   const parts = piecesOf(BASE_STATES.full);
   assert.ok(!('garagelift' in parts) && !('gateleft' in parts) && !('drives' in parts[`wall${GARAGE_GATE.section}`]));
 });
+
+test('whoever lives comes home, and goes out again at the next alarm, whatever was hurt or wrecked and in whatever line they are kept', () => {
+  const LIGHT = ['tank', 'flaktank', 'siegegun', 'rack'], BIG = ['shield', 'arcgun', 'greatrockets'], wrong = [];
+  for (const [level, line] of [[2, 'HLL'], [2, 'LH'], [3, 'HLLLL'], [3, 'LLHLL'], [3, 'LHLH']]) {
+    let h = 0, l = 0;
+    const whole = [...line].map((c) => ({ id: c === 'H' ? BIG[h++] : LIGHT[l++], ready: true, hull: 1 })), out = rollOut(level, whole, 'west'), all = whole.map((_, i) => i);
+    for (let mix = 0; mix < 3 ** line.length; mix += line.length > 4 ? 4 : 1) {
+      const how = all.map((i) => Math.floor(mix / 3 ** i) % 3), now = whole.map((v, i) => ({ ...v, hull: how[i] === 1 ? 0.4 : 1, ready: how[i] < 2, broken: how[i] === 2 })); // whole, hurt, a wreck
+      for (const [way, { runs }] of [['home', rollHome(level, now, out)], ['out again', rollOut(level, now, 'west')]]) {
+        const left = all.filter((i) => how[i] < 2 && !(runs.find((r) => r.i === i)?.leaves < Infinity));
+        if (left.length) wrong.push(`${level} ${line} ${how.join('')} ${way}: ${left}`);
+      }
+    }
+  }
+  assert.deepEqual(wrong, []);
+});

@@ -63,14 +63,15 @@ export function garagePlaces(level) {
 /**
  * Where each of `parked` stands in peace, `[{ at: [x, y, z] in the Garage's frame, turn (from its front, about the upright), on: 'bay', 'upper' (its upper floor), 'apron', 'lift' or 'pad' }]`, null for
  * one there is no room to show. Each is `{ heavy, hurt, ready }`: something hurt goes on the lift, a heavy one before any other, and a light one by it on the pad; of the rest those that are `ready` stand in the
- * bays and some before them, never in one row. A heavy one stands neither on the pad nor upstairs, where it could not turn (sim/garageways.js): a third of them waits on the lift.
+ * bays and some before them, never in one row; the bay beside the lift is the last to be taken while a heavy one is on it, as neither could come in past the other, and none that is
+ * `ready` stands on the pad by a heavy wreck there, which it could not come out past. A heavy one stands neither on the pad nor upstairs, where it could not turn (sim/garageways.js): a third of them waits on the lift.
  */
 export function garageStands(level, parked) {
   const [across, floors] = BAYS[level], { heavy, light } = garagePlaces(level), all = parked.map((_, i) => i), out = parked.map(() => null), free = new Set();
   for (let f = 0; f < floors; f++) for (let i = 0; i < across; i++) free.add(i + f * across);
   const take = (...keys) => keys.every((k) => free.has(k)) && keys.every((k) => free.delete(k));
   const hurt = all.filter((i) => parked[i].hurt), big = hurt.find((i) => parked[i].heavy), full = all.filter((i) => parked[i].heavy && parked[i].ready).length > 2; // (three heavy ones: one of them needs the lift)
-  const up = big ?? (full ? undefined : hurt[0]), by = hurt.find((i) => !parked[i].heavy && i !== up);
+  const up = big ?? (full ? undefined : hurt[0]), by = hurt.find((i) => !parked[i].heavy && i !== up && !(parked[i].ready && big !== undefined && !parked[big].ready));
   if (up !== undefined) out[up] = parked[up].heavy ? heavy[2] : light.at(-2);
   if (by !== undefined) out[by] = light.at(-1);
   const left = all.filter((i) => parked[i].ready && !out[i]), outside = light.filter((s) => s?.on === 'apron');
@@ -79,7 +80,7 @@ export function garageStands(level, parked) {
     else if (n === 1) { out[i] = heavy[1]; outside.length = 0; }
     else out[i] = heavy[2];
   });
-  const bays = [[0, 1], [across - 1, 0], [1, 1], [0, 0], [1, 0]].map(([a, f]) => a + f * across).filter((k) => light[k]?.on === (k < across ? 'bay' : 'upper'));
+  const beside = [across - 1, 0], bays = [[0, 1], ...(big === undefined ? [beside] : []), [1, 1], [0, 0], [1, 0], beside].map(([a, f]) => a + f * across).filter((k) => light[k]?.on === (k < across ? 'bay' : 'upper'));
   left.filter((k) => !parked[k].heavy).forEach((i, n) => {
     const bay = n % 3 === 1 && outside.length ? undefined : bays.find((k) => take(k)); // one in three stands out before the doors
     out[i] = bay === undefined ? outside.shift() ?? null : light[bay];
