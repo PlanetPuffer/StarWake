@@ -1,14 +1,25 @@
-# The Bloom's middle-sized flyers, second round (December 2026)
+# The Bloom's flyers and its basic soldier, third round (December 2026)
 
-Mockups only. This takes the place of what the README here says of `sky.js` and `sheet-4`: the cradle is gone (the pods come down and dig in by themselves), the
-shutter has been given something to do, and the owner turned down a splitter ("just something that fills the role of a med size ship"), so the third is a plain
-fighting ship. After "too mechy and less creature like now", all three are grown rather than built: lapping plates with pointed lips and hooks, light burning
-from under them, dark cords within, an eye that follows you, shells that rise and settle. None needs a ground under it.
+Mockups only. The owner, 29 December: "The three bloom airship look way too big. Tone them down a bit." "Make the gunner shoot more relentless. Striker blast is
+proximity too." "I like the bell but I don't like the sac look on it. I don't want this unit to be a biped."
 
-- The shutter gets between your guns and those it guards, soaks up what is fired at it, glows, and when full opens and throws it all back; its eye is then bare for three seconds.
-- The striker draws apart, shows its line, and fires one great shot along it.
-- The gunner holds off your side and fires bursts from three guns that swing. Nothing covers its belly and its left side.
+**The flyers** (`sky.js`, `flyers-sheet.js`): half as large, 30 to 37 long where a navy gunboat is 16 (`FIT`). Redrawn for it: fewer and thicker plates, fewer and stouter
+hooks, stubbier guns, a cowl behind each eye. 10,700 to 12,400 triangles each. `flyers-before.jpg` is the second round's three at the same scale (`sky.js` in commit 12967598e).
 
-`sky.js` draws them, `flyers-sheet.js` their sheet (`flyers-sheet.jpg`), `flight.js` what the films move by. The film is in two halves, for a round has one place:
-`npm run round -- docs/mockups/bloom-army/flyers-space.js <out> --film`, the same with `flyers-ground.js`, the two joined with ffmpeg, then
-`node docs/mockups/bloom-army/flyers-sound.mjs <joined.mp4> <out.mp4>`. The film itself is not in the repository.
+- The gunner's fire (`battery` in `flight.js`): three twin guns in turn, each a run of 0.85 s at fifteen shots a second, the next begun before the last is done, a breath of 0.2 s
+  every 3.6 s. It turns to keep all three on you. Nothing covers its belly and its left side, as before.
+- The striker's shot (`strike`): its line warns for a second and a half as before, now with rings along it as wide as the blast. It goes off where it passes nearest to you or a wingman, if that
+  is within its reach (`REACH`, 18): a round ball of light out to that reach and no further.
+- The shutter as it was.
+
+**The soldier, the bell** (`bells.js`, `bell-sheet.js`, `bell-crowd.js`): what read as a sac was the neck its top was tied in and the glowing bulb inside. Now a hard dome of thick staves, a flared rim
+with a lit trough round it, three plates wound shut at the crown. No part hangs, swells or swings. Some 6 high beside a tank's 9. Three ways of standing, each foot on the ground as it lies there:
+
+1. On three legs, one ahead and two behind, one foot at a time. 2,492 triangles, 20 parts of 12 shapes. From some sides two of the legs stand in line and its outline shows only two.
+2. On four legs, flat crowned; front and back step together, then the two sides. 2,750 triangles, 23 parts of 12 shapes.
+3. **Our pick:** on its own skirt, four walls of plate, which can never meet as they step. No outline of it has legs. Its bore turns in the lit slit, any way. 2,202 triangles, 17 parts of 11 shapes.
+
+Drawn instanced, a crowd costs a draw for each shape, whatever its number. Dying, it drops on its rim, its staves part and it lies where it fell.
+
+The film is in two parts, for a round has one place: `npm run round -- docs/mockups/bloom-army/flyers-space.js <out> --film`, the same with `army-cairn.js`, the two joined with ffmpeg, then
+`node docs/mockups/bloom-army/army-sound.mjs <joined.mp4> <out.mp4>`. It is not in the repository. `try.js`: the bells step by step, and what `modelcheck --from` reads.

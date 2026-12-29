@@ -3,15 +3,14 @@
 Mockups only: nothing here is in the game. The Bloom's creatures are an old ship's repair drones gone wild, so each is shell and
 bone grown over a machine, whose joints, pistons and engines show at the seams.
 
-- `trooper-sheet.js` (`trooper-sheet.jpg`, `-1-2`, `-3-4`), `trooper-film.js`, `trooper-sound.mjs`: **the latest round: the common soldier, in four takes.** The owner turned the three armies below down
-  ("too mechy and less creature like now") and asked for "a base of base, many that we can see". So one plain unit, hatched from the shelled creatures that stay put (their plates, hooks and light), on two or
-  three thick legs, with an eye that follows, a bore grown into an arm and one blow. 1, the hooded, is the first choice, and the film's. Drawn in `troopers.js`, some 2,500 triangles each; the crowd is `trooper-crowd.js`.
-  Watch for in any redraw: a hook curled up ahead reads as a rhino from the air, two blades over the hood as ears, a mouth with lips as a snout. No limb of a blow may pass through how it hangs (`swung`).
+- **The latest round is in `FLYERS.md`: the flyers at half the size, and the basic soldier, the bell, in three ways of standing.**
+- `trooper-sheet.jpg`, `-1-2`, `-3-4`: the round before, the common soldier in four takes; the owner took the second, the bell, with changes. Their sources are in commit e71d748b4 (`troopers.js`).
+  Watch for in any redraw: a hook curled up ahead reads as a rhino from the air, two blades over the hood as ears, a mouth with lips as a snout, a round dome on four corner legs as a tortoise.
 - `shell-pods.js`, `sound.mjs`: the first film, the pods at Cairn, which the owner took ("Yes pods is good").
 - `ground-sheet.js` (`ground-sheet.jpg`, and `-a`, `-b`, `-c`): the round before, stills only, turned down: three armies that are not animals, a runner, a bulwark and a sky guard in each, with
   their outlines beside a navy's tank. The owner turned the animal bodies down ("too animal oriented", "rhinos, pumas, etc") and machines merely taken over ("fully adapted for blooms
   feeling of otherworldly"). The test is the outline: nobody may name an animal from it. A, the rollers, is the first choice: the flyers' own thick unlike shells, turning round a lit core.
-  Drawn in `otherworld.js`, with `shells.js` (the flyers' kit, copied from `sky.js` on the branch `bloom-army`) and `pieces.js` (long shells along a curve).
+  Drawn in `otherworld.js`, with `shells.js` (the flyers' first kit) and `pieces.js` (long shells along a curve).
 - Everything below draws the animal bodies, set aside with them; what carries over is their timing: the runner's attack (`biting.js`), the flares, which take 20 seconds to refill
   (`REFILL` in `movers.js`), the digger on foot and boring into a wall (`digging.js`, `wall.js`), and a guard that aims ahead or up. `army-moves.js` and `sheet-3` still show the older guard and its quills.
 - `army-moves.js`, `moves-sound.mjs`: the second film, army A on the move and firing, after the owner's notes on it. A film is made with
@@ -22,12 +21,8 @@ bone grown over a machine, whose joints, pistons and engines show at the seams.
 - `digging.js`, `ground.js`: the digger in, along, up and thrown out by a rocket; the ground it breaks, whose every piece stays in its own place.
 - `field.js`: Cairn's plain, the wall's guns and their fire, for both films. `dub.mjs`: what lays the game's sounds under either.
 - `sheet-1`: the pod, and the runner, the ram and the burrower in two makes. `sheet-3`: the three that shoot from the ground, the longhorn, the lobber and the sky guard.
-- `sky.js`, `sheet-4`: the three middle-sized flyers, as the owner asked on 29 December: neither an animal nor a ship with shell on it, but a hull in a few
-  great parts that hang apart, held by light. The cradle carries a pod, the shutter is a roof over those on the ground, the striker hunts ships. A fifth of each at most is
-  found (a cargo keel and an engine; a broken shield ring; a cruiser's gun and an engine). Its two earlier tries, both turned down: animals in outline (the yoke, the visor,
-  the hammerhead) with a film's scenes, in commit 016c1e212; navy ships with shell on them were never kept. No film until the army's own direction is chosen.
+- `sheet-4.jpg`: the first round of the three middle-sized flyers (`sky.js` in commit 6baf53992); now see `FLYERS.md`.
 - `army-a.js`: the shellbacks, four legs under lapped pale plates, amber light. `army-b.js`: the blackhorns, not gone on with. `pod.js`: the pod, its crater, a jaw broken off.
 - `beast.js` (legs, joints, pistons, bells, jaws, lames) and `shellwork.js` (plates, horns, their light) are what they are drawn with.
-- `try.js`: the digger's moves in tiles, to look at while drawing.
 
 The owner has turned down the giant ("No giant"), and growth on buildings.

@@ -36,14 +36,14 @@ const stave = (line, n, { over = false, foot = 0.55, twist = 0.24 } = {}) => (s)
   const w = PI / n; leaf(s, 0, line, [w * 0.88, w * 0.92, w * 0.97, w], { t: 0.36, nu: 2, nv: 2, keel: 0.34, foot, twist, paint: HEM });
   if (over) leaf(s, 0.04, [1, 2, 3].map((i) => plus(line[i], [[0.4, -0.1], [0.32, 0], [0.12, 0.15]][i - 1])), [w * 0.62, w * 0.72, w * 0.7], { t: 0.32, nu: 2, nv: 1, keel: 0.34, foot, twist: twist * 0.7 });
 };
-/** Its rim, `r` out at `y`: one hard flared ring, open by `gap` (radians either way) at its front, light on its underside, `barbs` ([angle, ...]) of thick horn on it; and over it the lit band that the staves' points hang before. */
-function rim(s, r, y, { gap = 0, barbs = [], n = 15, band = 0.95 } = {}) {
-  const [a0, a1] = [gap, 2 * PI - gap]; turned(s, [[r - 0.85, y + 0.2], [r - 0.12, y - 0.12], [r + 0.08, y + 0.1], [r - 0.12, y + 0.36], [r - 0.78, y + 0.62]], { a0, a1, n, paint: [LIGHT, IVORY, BONE, BONE] });
-  turned(s, [[r - 0.86, y + 0.55], [r - 0.96, y + band + 0.3]], { n: 12, paint: LIGHT, flow: 1 });
-  for (const a of barbs) hook(s, [round(a, r - 0.35, y + 0.32), round(a, r + 0.55, y + 0.42), round(a, r + 0.95, y - 0.5)], 0.46);
+/** Its rim, `r` out at `y`: one hard flared ring, open by `gap` (radians either way) at its front, `barbs` ([angle, ...]) of thick horn on it; light on its underside, and a lit trough between it and the staves, seen from the air. */
+function rim(s, r, y, { gap = 0, barbs = [], n = 15, band = 0.95, deep = 1.05 } = {}) {
+  const [a0, a1] = [gap, 2 * PI - gap]; turned(s, [[r - 0.85, y + 0.2], [r - 0.14, y - 0.14], [r + 0.08, y + 0.1], [r - 0.06, y + 0.42], [r - 0.36, y + 0.42], [r - deep, y + 0.5]], { a0, a1, n, paint: [LIGHT, IVORY, BONE, BONE, LIGHT] });
+  turned(s, [[r - deep, y + 0.45], [r - deep - 0.1, y + band + 0.3]], { n: 12, paint: LIGHT, flow: 1 });
+  for (const a of barbs) hook(s, [round(a, r - 0.3, y + 0.24), round(a, r + 0.4, y + 0.3), round(a, r + 0.62, y - 0.35)], 0.46);
 }
 /** What shuts it at the top: three plates wound to its crown, the light between them seen from the air. `line` from their lips up. */
-const crown = (line, { twist = 0.6, foot = 0.45 } = {}) => (s) => { turned(s, [[line[0][0] - 0.6, line[0][1]], ...line.slice(1, 3).map(([r, y]) => [r - 0.42, y - 0.12]), [max(0.03, line[3][0] - 0.35), line[3][1] - 0.25], [0.03, line[3][1] - 0.45]], { n: 9, paint: LIGHT }); each(3, (a, i) => leaf(s, a, line.map(([r, y]) => [r, y + 0.12 * i]), [0.99, 0.97, 0.9, 0.84], { t: 0.36, nu: 3, nv: 3, keel: 0.3, twist, foot })); };
+const crown = (line, { twist = 0.6, foot = 0.45 } = {}) => (s) => { turned(s, [[line[0][0] - 0.6, line[0][1]], ...line.slice(1, 3).map(([r, y]) => [r - 0.42, y - 0.12]), [max(0.03, line[3][0] - 0.35), line[3][1] - 0.25], [0.03, line[3][1] - 0.45]], { n: 9, paint: LIGHT }); each(3, (a, i) => leaf(s, a, line.map(([r, y]) => [r, y + 0.12 * i]), [0.9, 0.9, 0.86, 0.8], { t: 0.36, nu: 3, nv: 3, keel: 0.3, twist, foot })); };
 /** What a leg goes in: a stout post, a flared sleeve of shell round it, and a foot that is a small bell itself, light under the sleeve's edge. Drawn from the joint (0) down -y. */
 const thigh = (l, w) => (s) => { turned(s, [[w * 0.8, -l], [w, 0], [w * 0.7, 0.35]], { n: 6, paint: PLUM }); };
 const shin = (l, w) => (s) => {
@@ -86,12 +86,12 @@ const capOf = (own, fall, high, side) => { if (fall === null) return own; const 
 const A = { rim: [3.0, 3.1], line: [[3.02, 3.3], [2.72, 3.85], [2.42, 4.7], [2.0, 5.85]], n: 5 };
 const three = {
   body(s) { // its rim and its floor; and (core) the lining under the staves, lit in their seams, with the socket of its eye
-    rim(s, 3.55, 2.2, { gap: 0.62, barbs: [1.45, 2.55, -2.4, -1.35] }); turned(s, [[0.05, 2.5], [2.7, 2.4]], { paint: DARK, n: 10 });
+    rim(s, 3.85, 2.2, { gap: 0.62, barbs: [1.45, 2.55, -2.4, -1.35] }); turned(s, [[0.05, 2.5], [2.7, 2.4]], { paint: DARK, n: 10 });
   },
   core(s) { turned(s, [[2.45, 3.0], [2.02, 4.5], [1.6, 5.8]], { paint: LIGHT, n: 10 }); s.core([0, 4.2, -1.3], [1.4, 1.15, 1.15], { nu: 8, nv: 4, paint: DARK });
   },
   stave: stave(A.line, A.n), lapped: stave(A.line, A.n, { over: true }),
-  brow: (s) => { leaf(s, 0, [[2.95, 5.1], [2.6, 5.35], [2.3, 5.65], [2.05, 5.95]], [0.72, 0.66, 0.62, 0.6], { t: 0.38, nu: 4, nv: 1, keel: 0.4, foot: 0.25 }); for (const k of [1, -1]) leaf(s, k * 0.6, [[3.65, 2.1], [2.95, 2.95], [2.6, 4.0], [2.4, 5.2]], [0.08, 0.1, 0.11, 0.12], { t: 0.38, nu: 1, nv: 2, foot: 0.3 }); },
+  brow: (s) => { leaf(s, 0, [[2.95, 5.1], [2.6, 5.35], [2.3, 5.65], [2.05, 5.95]], [0.72, 0.66, 0.62, 0.6], { t: 0.38, nu: 4, nv: 1, keel: 0.4, foot: 0.25 }); for (const k of [1, -1]) leaf(s, k * 0.6, [[3.9, 2.1], [3.05, 2.95], [2.6, 4.0], [2.4, 5.2]], [0.08, 0.1, 0.11, 0.12], { t: 0.38, nu: 1, nv: 2, foot: 0.3 }); },
   cap: crown([[2.42, 5.4], [2.08, 6.2], [1.2, 7.2], [0.26, 7.75]]),
   ...eyeParts(1.0, 0.36), bore: bore(2.8, 0.64), thigh: thigh(1.5, 0.72), shin: shin(1.65, 0.6), foot: foot(0.75, 0.72),
 };
@@ -105,12 +105,12 @@ function threePose(st) {
 const B = { rim: [3.4, 3.0], line: [[3.42, 3.2], [3.12, 3.8], [2.85, 4.6], [2.45, 5.6]], n: 5 };
 const four = {
   body(s) {
-    rim(s, 3.95, 2.1, { gap: 0.6, barbs: [0.95, 2.3, -2.3, -0.95] }); turned(s, [[0.05, 2.4], [3.1, 2.3]], { paint: DARK, n: 10 });
+    rim(s, 4.3, 2.1, { gap: 0.6, barbs: [0.95, 2.3, -2.3, -0.95] }); turned(s, [[0.05, 2.4], [3.1, 2.3]], { paint: DARK, n: 10 });
   },
   core(s) { turned(s, [[2.8, 3.1], [2.45, 4.4], [2.0, 5.6]], { paint: LIGHT, n: 10 }); s.core([-0.1, 3.75, -1.7], [1.8, 1.15, 1.25], { nu: 8, nv: 4, paint: DARK });
   },
   stave: stave(B.line, B.n), lapped: stave(B.line, B.n, { over: true }),
-  brow: (s) => { leaf(s, 0, [[3.35, 4.75], [3.05, 5.05], [2.8, 5.35], [2.5, 5.7]], [0.66, 0.6, 0.52, 0.5], { t: 0.4, nu: 4, nv: 1, keel: 0.4, foot: 0.25 }); for (const k of [1, -1]) leaf(s, k * 0.6, [[4.05, 2.0], [3.4, 2.85], [3.05, 3.8], [2.85, 4.9]], [0.07, 0.08, 0.08, 0.08], { t: 0.34, nu: 1, nv: 2, foot: 0.3 }); },
+  brow: (s) => { leaf(s, 0, [[3.35, 4.75], [3.05, 5.05], [2.8, 5.35], [2.5, 5.7]], [0.66, 0.6, 0.52, 0.5], { t: 0.4, nu: 4, nv: 1, keel: 0.4, foot: 0.25 }); for (const k of [1, -1]) leaf(s, k * 0.6, [[4.35, 2.0], [3.5, 2.85], [3.05, 3.8], [2.85, 4.9]], [0.07, 0.08, 0.08, 0.08], { t: 0.34, nu: 1, nv: 2, foot: 0.3 }); },
   cap: crown([[2.8, 5.3], [2.6, 6.0], [2.15, 6.7], [1.05, 7.0]], { twist: -0.6 }),
   ...eyeParts(0.6, 0.42), bore: bore(3.0, 0.8), thigh: thigh(1.2, 0.8), shin: shin(1.3, 0.66), foot: foot(0.75, 0.8),
 };
@@ -123,14 +123,14 @@ function fourPose(st) {
 // ---------- 3. on its own skirt: four great walls of plate, front with back and side with side; the bore looks out of the lit slit round it ----------
 const C = { rim: [2.8, 5.0], line: [[2.8, 5.15], [2.55, 5.6], [2.3, 6.0], [1.95, 6.6]], n: 5, stride: 4.0, duty: 0.6, lift: 0.7, top: 3.2 };
 const skirt = {
-  body(s) { rim(s, 3.35, 4.2, { barbs: [1.2, 2.5, -2.5, -1.2], band: 0.8 }); },
+  body(s) { rim(s, 3.62, 4.2, { barbs: [1.2, 2.5, -2.5, -1.2], band: 0.8 }); },
   post(s) { turned(s, [[1.9, 1.6], [2.35, 2.2], [2.2, 2.9], [2.66, 3.0], [2.5, 4.45]], { n: 12, paint: [PLUM, LIGHT, DARK, LIGHT] }); turned(s, [[0.05, 1.7], [1.9, 1.6]], { paint: LIGHT, n: 10 }); }, // what the walls hang on, lit in the slit between them and the bell
   core: (s) => turned(s, [[2.3, 4.9], [1.6, 6.5]], { n: 10, paint: LIGHT }),
   stave: stave(C.line, C.n, { foot: 0.45 }),
   cap: crown([[2.35, 6.15], [2.0, 6.8], [1.2, 7.55], [0.26, 8.0]]),
   wall: (s) => { leaf(s, 0, [[3.75, 0.45], [3.1, 1.1], [2.8, 2.1], [2.75, C.top]], [0.62, 0.68, 0.72, 0.66], { t: 0.36, nu: 4, nv: 4, keel: 0.4, foot: 0.4, paint: HEM }); hook(s, [[0, 1.5, -3.2], [0, 1.6, -4.15], [0, 0.75, -4.55]], 0.42); },
   side: (s) => { leaf(s, PI / 2, [[3.75, 0.45], [3.1, 1.1], [2.8, 2.1], [2.75, C.top]], [0.72, 0.76, 0.78, 0.7], { t: 0.36, nu: 4, nv: 4, keel: 0.4, foot: 0.4, paint: HEM }); hook(s, [[3.2, 1.5, 0], [4.15, 1.6, 0], [4.5, 0.75, 0]], 0.42, { side: [0, 0, 1] }); },
-  ...eyeParts(0.5, 0.36), socket: (s) => { s.core([0, 0, 0], [1.15, 1.05, 0.7], { nu: 8, nv: 4, paint: DARK }); leaf(s, 0, [[0.95, 0.62], [0.72, 1.0], [0.4, 1.2]], [1.1, 1.0, 0.8], { t: 0.2, nu: 3, nv: 1, keel: 0.2, paint: PLUM }); }, bore: bore(2.9, 0.66),
+  ...eyeParts(0.46, 0.4), socket: (s) => { s.core([-0.2, 0, -0.1], [1.75, 0.72, 0.85], { nu: 8, nv: 4, paint: DARK }); for (const k of [1, -1]) s.horn([[-1.75, 0.1 * k, -0.5], [-0.95, 0.52 * k, -1.0], [-0.15, 0.4 * k, -0.95]], [[0.1, 0.1], [0.3, 0.2], [0.08, 0.08]], { side: [0, 0, 1], n: 4, rows: 3 }); }, bore: bore(2.9, 0.66),
 };
 /** A wall of the skirt that turns on its top (`[y, z]`) about the way across, its foot (at rest `z0` ahead) `dz` along and `y` up. */
 const walls = ([y1, z1], z0, dz, y) => { const L = hypot(z0 - z1, y1), rest = asin((z0 - z1) / L), to = asin(max(-0.95, min(0.95, (z0 + dz - z1) / L))), low = y1 - L * cos(to); return hinged(frame([0, y - low, 0]), [0, y1, z1], [rest - to, 0, 0]); };
@@ -142,7 +142,7 @@ function skirtPose(st) {
     return [name, f.multiply(frame([0, 0, 0], [0, turn, 0]))];
   });
   const q = fall === null ? 0 : clamp(fall / 0.32) ** 2;
-  return [['body', own], ['post', fall === null ? own : frame([0, -1.4 * q, 0]).multiply(new Matrix4().makeScale(1 - 0.1 * q, 1 - 0.7 * q, 1 - 0.1 * q))], ['core', sunk(own, fall, 4.9)], ...staves(own, C.n, C.rim, fall, () => 'stave'), ['cap', capOf(own, fall, 2.8, 1)], ['socket', on], ['slit', on.clone().multiply(frame([0, 0.5, -0.62]))], ['pupil', on.clone().multiply(frame([0.2 * (st.look ?? 0), 0.5, -0.72]))], ['bore', on.clone().multiply(frame([0, -0.3, 0.1 + 0.55 * (st.kick ?? 0)], [aim[1], 0, 0]))], ...stands];
+  return [['body', own], ['post', fall === null ? own : frame([0, -1.4 * q, 0]).multiply(new Matrix4().makeScale(1 - 0.1 * q, 1 - 0.7 * q, 1 - 0.1 * q))], ['core', sunk(own, fall, 4.9)], ...staves(own, C.n, C.rim, fall, () => 'stave'), ['cap', capOf(own, fall, 2.8, 1)], ['socket', on], ['slit', on.clone().multiply(frame([-0.92, 0, -0.82]))], ['pupil', on.clone().multiply(frame([-0.92 + 0.2 * (st.look ?? 0), 0, -0.92]))], ['bore', on.clone().multiply(frame([0.5, -0.12, 0.1 + 0.5 * (st.kick ?? 0)], [aim[1], 0, 0]))], ...stands];
 }
 
 export const IDS = ['three', 'four', 'skirt'], STRIDE = { three: THREE_LEGS.stride, four: FOUR_LEGS.stride, skirt: C.stride };
@@ -151,7 +151,7 @@ export const feet = (id, walk) => { const { stands, beats, duty, stride, lift } 
 /** How large each stands beside a navy's tank (9 high): some 6. */
 export const SCALE = { three: 0.78, four: 0.8, skirt: 0.78 };
 /** Where a shot leaves it, its bore straight ahead, in its own drawing. */
-export const MOUTH = { three: [0, 2.95, -4.7], four: [0.6, 3.6, -5.3], skirt: [0, 3.3, -5.2] };
+export const MOUTH = { three: [0, 2.95, -4.7], four: [0.6, 3.6, -5.3], skirt: [0.5, 3.48, -5.2] };
 // Up in the dark under the bell, where nobody looks, a thigh may brush the lining, and the bore runs back into its socket as it fires.
 const why = 'up in the dark under the bell', MEANT = { three: [['thigh (11)', 'core (1)'], ['thigh (11)', 'bore (10)']], four: [['thigh (11)', 'core (1)'], ['thigh (11)', 'bore (10)'], ['bore (10)', 'core (1)']], skirt: [['bore (12)', 'socket (9)'], ['bore (12)', 'pupil (11)'], ['wall (13)', 'socket (9)']] };
 const travel = { walk: [0, 1], kick: [0, 1], jolt: [0, 0.6] };

@@ -157,7 +157,7 @@ whole. Each tool's own header says more.
   paint, part and pose), for a change that moves drawing code and must change nothing seen; mechanisms to share are in
   `src/gen/shipkit/shelf.js` (`docs/drawing.md` "The parts shelf").
 - `node tests/tools/modelcheck.mjs --from scripts/studio/cairnlife.js --no-tones`: the check on what moves over Cairn and stands on its brink (`src/render/base/craft.js`,
-  `cliff.js`). A model with `soup` instead of `draw` is drawn from the base's own shapes. `npm run shot -- baselife --gpu` shows it all from where you fly, two shots a second apart; `npm run film -- cairn-life <out>` films it.
+  `cliff.js`). A model with `soup` instead of `draw` is drawn from the base's own shapes. One with `stood` (state) gives its parts and where each stands: a mockup's own jointed rig (`docs/mockups/bloom-army/rig.js`). `npm run shot -- baselife --gpu` shows it all from where you fly, two shots a second apart; `npm run film -- cairn-life <out>` films it.
 - `node tests/tools/hiddenfaces.mjs <src/gen/warships/x.js> <EXPORT> [--top 25] [--ways 160] [--clear 8]`: what of a warship's drawing nobody
   can ever see, by the function that draws it, to take triangles out with the look unchanged (`kit.js` `without`, a rod's `ends: false`). One to three minutes.
 - `node scripts/skygate-shape.mjs`: traces the broken Gate as the game draws it into `src/gen/skygateshape.js`, the mask the sky shows once the story is won. Run it after the Gate is redrawn (see that file); `npm run shot -- sky-gate --gpu --sheet` shows it.

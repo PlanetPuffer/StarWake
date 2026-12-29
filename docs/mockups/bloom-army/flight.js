@@ -1,7 +1,7 @@
 // What the flyers' two films move by: a ship flown by hand, the eye behind it, guns, rockets, bursts, and a flyer stood where it is with its lights.
 import { add, clamp, ease, facing, lands, len, less, mix, rnd, round, shaken, unit } from './field.js';
 import { frame, point } from './rig.js';
-import { gunMouth } from './sky.js';
+import { MUZZLE, gunMouth } from './sky.js';
 
 const { sin, cos, PI } = Math;
 export const YOU = 'your ship', MATE = 'interceptor', AMBER = 0xff8a30, HOT = 0xffd8a0, PULSE = { kind: 'pulse', owner: 'player' }, HEAVY = { kind: 'bolt', owner: 'enemy' };
@@ -36,7 +36,7 @@ export const boom = (t, p, size) => [[t, { do: 'explosion', at: p, size }], [t, 
 // ---------- the flyers ----------
 const glow = (i, at, size) => [{ on: i, at, color: AMBER, size: size * 1.5 }, { on: i, at, color: 0xffe6c0, size: size * 0.6 }];
 /** The light of each one's fires, and the shutter's eye when it is bare. */
-export const BURNS = { shutter: (i, { open = 0, glow: g = 0 }) => [...glow(i, [0, 0, 24], 9), ...(open > 0.3 ? glow(i, [0, 0, -7], 11 * open * (0.5 + g)) : [])], striker: (i) => [...glow(i, [0, 0, 28], 11), ...glow(i, [8.2, 8.2, 28], 5)], gunner: (i) => [...glow(i, [12.5, -2.5, 36], 11), ...glow(i, [-12.5, -0.5, 30], 9)] };
+export const BURNS = { shutter: (i, { open = 0, glow: g = 0 }) => [...glow(i, [0, 0, 12.4], 5), ...(open > 0.3 ? glow(i, [0, 0, -4], 6.5 * open * (0.5 + g)) : [])], striker: (i) => glow(i, [0, 0, 13.6], 6), gunner: (i) => [...glow(i, [6, -1.2, 17.4], 6), ...glow(i, [-6, -0.2, 14.4], 5)] };
 /** `things`, and the lights of the fires of those of them that are flyers. */
 export const lit = (things) => ({ things, lights: things.flatMap((m, i) => (BURNS[m.model] && !m.state?.dead ? BURNS[m.model](i, m.state ?? {}) : [])) });
 /** Places on a thing told in the world's, and the world's told in its own. */
@@ -45,21 +45,46 @@ export const placeOn = (thing, p) => point(stand(thing), p), placeIn = (thing, p
 /** What the shutter throws back at `t0` from `from` along `way`: `n` heavy bolts, spread `half` (radians) about it; `end(bolt)` how long one flies. */
 export function thrown(t0, from, way, { n = 54, half = 0.55, speed = 165, life = 2.0, end = () => Infinity } = {}) {
   const side = unit([way[2], 0, -way[0]]), up = [way[1] * side[2] - way[2] * side[1], way[2] * side[0] - way[0] * side[2], way[0] * side[1] - way[1] * side[0]];
-  const all = list(n, (i) => { const a = i * 2.39996, r = half * Math.sqrt((i + 0.5) / n), w = unit(add(add(way, side, Math.tan(r) * cos(a)), up, Math.tan(r) * sin(a))); return { way: w, t: t0 + 0.12 * rnd(i), v: speed * (0.88 + 0.24 * rnd(i + 9)), from: add(from, w, 9) }; }).map((b) => ({ ...b, stop: Math.min(life, end(b)) }));
+  const all = list(n, (i) => { const a = i * 2.39996, r = half * Math.sqrt((i + 0.5) / n), w = unit(add(add(way, side, Math.tan(r) * cos(a)), up, Math.tan(r) * sin(a))); return { way: w, t: t0 + 0.12 * rnd(i), v: speed * (0.88 + 0.24 * rnd(i + 9)), from: add(from, w, 5) }; }).map((b) => ({ ...b, stop: Math.min(life, end(b)) }));
   const where = (t) => all.flatMap(({ way: w, t: t1, v, from: a, stop }) => { const d = t - t1; return d > 0 && d < stop ? [{ at: add(a, w, d * v), way: w }] : []; });
-  return { all, bolts: (t) => where(t).map((b) => ({ ...b, ...HEAVY })), lights: (t) => where(t).flatMap(({ at, way: w }) => [{ at, color: AMBER, size: 9 }, { at: add(at, w, -4), color: 0xff5a20, size: 6 }]) };
+  return { all, bolts: (t) => where(t).map((b) => ({ ...b, ...HEAVY })), lights: (t) => where(t).flatMap(({ at, way: w }) => [{ at, color: AMBER, size: 6 }, { at: add(at, w, -3), color: 0xff5a20, size: 4 }]) };
 }
-/** The gunner's fire: bursts of four from gun after gun from `a` to `b`, `thing(t)` the gunner, `aims(t)` what its guns look at and `mark(t, n, i, from)` where a shot of gun `i` ends; `every` seconds between bursts of one gun, `stops` when each is shot off. */
-export function battery(a, b, thing, aims, mark, { guns = [0, 1, 2], every = 1.0, speed = 250, stops = [99, 99, 99] } = {}) {
-  const shots = guns.flatMap((i, g) => { const out = []; for (let t = a + g * 0.31, n = g * 7; t < b; t += every) for (let k = 0; k < 4; k++, n++) { const t0 = t + k * 0.11, own = thing(t0), from = placeOn(own, gunMouth(i, placeIn(own, aims(t0)), k % 2 ? 1 : -1)), to = mark(t0, n, i, from); out.push({ i, t: t0, from, to, end: lands(t0, from, to, speed) }); } return out.filter((s) => s.t < stops[i]); });
-  return { shots, kick: (t) => [0, 1, 2].map((i) => { const last = shots.filter((s) => s.i === i && s.t <= t).at(-1); return last ? Math.round(10 * Math.exp(-(t - last.t) * 16)) / 10 : 0; }), bolts: (t) => shots.flatMap((s) => round(t, s.t, s.from, s.to, speed, HEAVY)), lights: (t) => shots.flatMap((s) => [...round(t, s.t, s.from, s.to, speed, { color: AMBER, size: 10 }), ...(t >= s.t && t < s.t + 0.08 ? [{ at: s.from, color: HOT, size: 17 }] : [])]), events: shots.map((s) => [s.t, { do: 'muzzle', at: s.from, color: 0xffa050, light: 3 }]) };
+/**
+ * The gunner's fire from `a` to `b`, without a gap: its three twin guns in turn, each a run of `run` seconds, barrel after barrel, the next begun before the last is done; every `long` seconds
+ * a `breath` for all of them. `thing(t)` is the gunner, `aims(t)` what its guns look at, `mark(t, n, i, from)` where a shot of gun `i` ends; `stops`: when each is shot off.
+ */
+export function battery(a, b, thing, aims, mark, { gap = 0.065, run = 0.85, turn = 0.6, long = 3.6, breath: rest = 0.2, speed = 165, stops = [99, 99, 99] } = {}) {
+  const shots = []; let n = 0;
+  for (let from = a, k = 0; from < b; k++) {
+    const i = k % 3, fresh = (k + 1) % Math.round(long / turn) === 0;
+    for (let t = from; t < Math.min(b, from + run); t += gap, n++) if (t < stops[i]) { const own = thing(t), at = placeOn(own, gunMouth(i, placeIn(own, aims(t)), n % 2 ? 1 : -1)), to = mark(t, n, i, at); shots.push({ i, t, from: at, to, end: lands(t, at, to, speed) }); }
+    from += turn + (fresh ? rest + run - turn : 0);
+  }
+  shots.sort((p, q) => p.t - q.t);
+  return { shots, kick: (t) => [0, 1, 2].map((i) => { const last = shots.filter((s) => s.i === i && s.t <= t).at(-1); return last ? Math.round(10 * Math.exp(-(t - last.t) * 16)) / 10 : 0; }), bolts: (t) => shots.flatMap((s) => round(t, s.t, s.from, s.to, speed, HEAVY)), lights: (t) => shots.flatMap((s) => [...round(t, s.t, s.from, s.to, speed, { color: AMBER, size: 6.5 }), ...(t >= s.t && t < s.t + 0.06 ? [{ at: s.from, color: HOT, size: 10 }] : [])]), events: shots.map((s) => [s.t, { do: 'muzzle', at: s.from, color: 0xffa050, light: 2.4 }]) };
 }
-/** The striker's shot: its line shows from `aims` on, it fires at `go` from where `thing(go)` has its muzzle at `mark`, and `past` beyond. */
-export function strike({ aims, go, thing, mark, speed = 480, past = 0 }) {
-  const mouth = (t) => placeOn(thing(t), [0, 0, -37]), a = mouth(go), way = unit(less(mark(go), a)), far = len(less(mark(go), a)) + past, end = go + far / speed;
+/** How near to somebody the striker's shot goes off, and how far its blast reaches. */
+export const REACH = 18;
+/** The blast at `at` from `t0`: a round ball of light out to its reach and no further, its edge a bright ring to whoever looks `from(t)`, one more laid flat; gone in `life` seconds. */
+export function blast(t0, at, { reach = REACH, life = 0.95, from = () => [0, 0, 0] } = {}) {
+  const q = (t) => (t - t0) / life, wide = (x) => reach * (1 - (1 - Math.min(1, x / 0.3)) ** 3);
+  return { t0, at, lights: (t) => { const x = q(t); return x < 0 || x > 1 ? [] : [{ at, color: AMBER, size: 2.7 * wide(x) * (1 - 0.3 * x) * (x < 0.3 ? 1 : 1 - (x - 0.3) / 0.7) }, { at, color: HOT, size: 1.1 * wide(x) * Math.max(0, 1 - x * 1.6) }, ...list(26, (i) => { const y = 1 - (2 * (i + 0.5)) / 26, r = Math.sqrt(1 - y * y), g = i * 2.39996, w = [cos(g) * r, y, sin(g) * r]; return { at: add(at, w, wide(x) * 0.94), color: i % 3 ? AMBER : HOT, size: 7 * (1 - x) }; })]; },
+    rings: (t) => { const x = q(t); if (x < 0 || x > 1) return []; const f = facing(unit(less(from(t), at))), k = x < 0.35 ? 1 : 1 - (x - 0.35) / 0.65; return [{ at, radius: wide(x), color: 0xffc080, light: 1.7 * k, thick: 0.05, turn: [f.pitch, f.yaw, 0] }, { at, radius: wide(x) * 0.99, color: 0xff8a40, light: 0.9 * k, thick: 0.03, turn: [PI / 2, 0, 0] }]; },
+    events: [[t0, { do: 'explosion', at, size: 2.6 }], [t0 + 0.05, { do: 'flame', at, color: 0xffc070, size: 16, life: 0.25, light: 3 }]] };
+}
+/**
+ * The striker's shot: from `aims` on its line shows, with rings about it as wide as its blast (whoever is inside them is too near); it fires at `go` from where `thing(go)` has its muzzle, at `mark`,
+ * and goes off where it comes nearest to `near(t)`, if its blast would reach it there, or else `past` beyond its mark. `from(t)`: the eye.
+ */
+export function strike({ aims, go, thing, mark, near = null, speed = 420, past = 120, from }) {
+  const mouth = (t) => placeOn(thing(t), MUZZLE), a = mouth(go), way = unit(less(mark(go), a)), far = len(less(mark(go), a)) + past;
+  let stop = far, best = 60; if (near) for (let d = 0; d < far; d += 2) { const off = len(less(near(go + d / speed), add(a, way, d))); if (off < best) { best = off; if (off < REACH) stop = d; } }
+  const end = go + stop / speed, burst = blast(end, add(a, way, stop), { from });
   const state = (t) => ({ draw: Math.round(20 * (t < go ? span(t, aims, go - 0.25) : t < go + 0.12 ? mix(1, -0.5, (t - go) / 0.12) : mix(-0.5, 0, span(t, go + 0.5, go + 1.4)))) / 20, charge: t < go ? clamp((t - aims) / (go - aims)) : clamp(1 - (t - go) * 2), kick: t < go ? 0 : Math.exp(-(t - go) * 3) });
-  const line = (t) => { if (t < aims || t > go) return []; const from = mouth(t), to = mark(t), w = unit(less(to, from)), L = len(less(to, from)) + past, q = clamp((t - aims) / (go - aims - 0.35)), n = Math.floor(L / 2.8); return list(n, (i) => ({ at: add(from, w, i * 2.8), color: i % 4 ? 0xff5a20 : 0xffc080, size: t > go - 0.3 ? 8 : 5 })).filter((_, i) => i / n < q); };
-  const flash = (t) => { const d = t - go; return d >= 0 && d < 0.3 ? [{ at: a, color: HOT, size: 60 * (1 - d / 0.3) }, { at: a, color: AMBER, size: 90 * (1 - d / 0.3) }] : []; };
-  const slug = (t) => { const d = (t - go) * speed; return d > 0 && d < far ? list(14, (i) => ({ at: add(a, way, Math.max(0, d - i * 5)), color: i ? AMBER : HOT, size: 22 - i * 1.2 })) : []; };
-  return { go, end, way, hit: add(a, way, far), state, lights: (t) => [...line(t), ...flash(t), ...slug(t)], rings: (t) => { const d = (t - go) / 0.45, f = facing(way); return d > 0 && d < 1 ? [[14, 20], [26, 34]].map(([k, w]) => ({ at: add(a, way, k * d), radius: 5 + w * d, color: 0xff8a40, light: 1.1 * (1 - d), thick: 0.04, turn: [f.pitch, f.yaw, 0] })) : []; } };
+  const told = (t) => { const at = mouth(t), to = mark(t), w = unit(less(to, at)); return { at, w, L: len(less(to, at)) + past }; };
+  const line = (t) => { if (t < aims || t > go) return []; const { at, w, L } = told(t), q = clamp((t - aims) / 0.5), n = Math.floor(L / 2.4); return list(n, (i) => ({ at: add(at, w, i * 2.4), color: i % 4 ? 0xff5a20 : 0xffc080, size: t > go - 0.3 ? 5 : 3 })).filter((_, i) => i / n < q); };
+  const flash = (t) => { const d = t - go; return d >= 0 && d < 0.3 ? [{ at: a, color: HOT, size: 32 * (1 - d / 0.3) }, { at: a, color: AMBER, size: 50 * (1 - d / 0.3) }] : []; };
+  const slug = (t) => { const d = (t - go) * speed; return d > 0 && d < stop ? list(16, (i) => ({ at: add(a, way, Math.max(0, d - i * 3.4)), color: i ? AMBER : HOT, size: 17 - i })) : []; };
+  const warns = (t) => { if (t < aims + 0.4 || t > go) return []; const { at, w, L } = told(t), f = facing(w), k = clamp((t - aims - 0.4) / 0.4) * (t > go - 0.3 ? 1.5 : 1); return list(Math.floor(L / 34), (i) => ({ at: add(at, w, 26 + 34 * i + ((t * 40) % 34)), radius: REACH, color: 0xff6a28, light: 0.5 * k, thick: 0.018, turn: [f.pitch, f.yaw, 0] })); };
+  return { go, end, way, hit: burst.at, best, state, lights: (t) => [...line(t), ...flash(t), ...slug(t), ...burst.lights(t)], rings: (t) => { const d = (t - go) / 0.45, f = facing(way); return [...warns(t), ...burst.rings(t), ...(d > 0 && d < 1 ? [[7, 11], [13, 18]].map(([k, w]) => ({ at: add(a, way, k * d), radius: 3 + w * d, color: 0xff8a40, light: 1.1 * (1 - d), thick: 0.04, turn: [f.pitch, f.yaw, 0] })) : [])]; }, events: [[go, { do: 'muzzle', at: a, color: 0xffa050, light: 6 }], ...burst.events] };
 }

@@ -1,10 +1,13 @@
-// What is being drawn, in tiles, to look at: the flyers.  npm run round -- docs/mockups/bloom-army/try.js <out>
-import { MODELS as ALL } from '../../../scripts/studio/kitmodels.js';
-import { BELLS } from './bells.js';
+// What is being drawn, in tiles, to look at: the bells as they stand, step, fire, are struck and fall; and all six for modelcheck (--from this).  npm run round -- docs/mockups/bloom-army/try.js <out>
+import { BELLS, IDS } from './bells.js';
+import { trooper } from './bell-crowd.js';
+import { on } from './field.js';
 import { SKY } from './sky.js';
-const GUNBOAT = 'gunboat hegemony', H = 115, up = ([x, y, z]) => [x, y + H, z];
-export const MODELS = [...BELLS, ...SKY, ...ALL.filter((m) => m.name === GUNBOAT)];
-const one = (id, label, eye, state = {}) => ({ label, things: [{ model: id, at: [0, H, 0], state }, { model: 'your ship', at: up([-20, -9, -14]), yaw: 0.4, scale: 1.25, state: { burn: 10 } }], eye: up(eye), look: up([0, 0, 0]), fov: 38 });
-const row = (id, b) => ({ height: 330, shots: [one(id, id, [-36, 12, -46]), one(id, 'side', [58, 5, 0]), one(id, 'behind', [28, 18, 48]), one(id, 'at work', [-36, 12, -46], b)] });
-export const ROUND = { place: 'space', wide: 1900, rows: [row('shutter', { open: 1 }), row('striker', { draw: 1, charge: 0.8 }), row('gunner', { aim: [-40, -10, -60], kick: [1, 0, 0], charge: 0.4 })] };
-if (typeof process !== 'undefined') for (const b of SKY) console.log(b.name, JSON.stringify(b.cost()));
+export const MODELS = [...BELLS, ...SKY];
+const SPOT = [30, 40], C = { x: SPOT[0], z: SPOT[1], turn: 0, beat: 0, pace: 1, breath: 0, big: 1 };
+const tile = (label, id, t, o, eye) => { const x = trooper(id, C, t, o), [a, , b] = x.at; return { label, things: [x], eye: on(a + eye[0], b + eye[2], eye[1]), look: on(a, b, 2.9), fov: 34, near: [SPOT, 30] }; };
+const F = [-13.4, 4.6, 5.2], D = [-3, 5, 15], row = (id) => [
+  { height: 250, shots: [tile('front', id, 0, {}, F), tile('behind, above', id, 0.1, {}, [11, 9, -8]), ...[0, 0.3, 0.6, 0.9].map((t) => tile(`walks ${t}`, id, t, {}, D))] },
+  { height: 250, shots: [tile('fires', id, 1, { shots: [0.95] }, F), tile('struck', id, 1, { hits: [0.97] }, F), ...[0.25, 0.7, 1.1, 2].map((t) => tile(`dies ${t}`, id, 1 + t, { end: 1 }, D))] }];
+export const ROUND = { place: 'cairn', wide: 1900, rows: IDS.flatMap(row) };
+if (typeof process !== 'undefined') for (const b of MODELS) console.log(b.name, JSON.stringify(b.cost()));
