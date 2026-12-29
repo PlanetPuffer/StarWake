@@ -2,7 +2,7 @@
 // inside the jump (4), the end of the road (5), Communion and the last pass (6). The ending that follows is
 // last-sector.mjs. Each scene is one of the other films' (gate-fight, gate-heart, starwake-*), cut and named anew.
 //
-//   for p in 1 2 3 4 5 6; do npm run film -- last-fight <out>/$p --part $p --sound --mb 10; done
+//   for p in 1 2 3 4 5 6; do npm run film -- last-fight <out>/$p --part $p --sound --mb 9.5; done
 import { ITEMS } from '../../../src/sim/arsenal.js';
 import { f, nose, overlay, say, sim, steer, sw, v } from '../kit.js';
 import { SCENES as FIGHT, wide } from './gate-fight.mjs';
