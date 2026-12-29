@@ -6,7 +6,7 @@ import { Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { LANDINGS, LEVEL, WAYS } from '../gen/baseplan.js';
 import { BEACON_SHIPS, breakAt, fall, levelLeft, onDuty, thingAt } from './base.js';
-import { bothDrops, bothWaves, baseNow, crossAlone, crossing, groundOfWave, FOLLOWS, PACE as BOTH_PACE, raiderAgain, raiderKept, setOut, settleBoth, shipKept, shotsLeft, vehicleKept } from './baseboth.js';
+import { bothDrops, bothWaves, baseNow, crossAlone, crossing, groundOfWave, FOLLOWS, PACE as BOTH_PACE, raiderAgain, raiderKept, setOut, settleBoth, shipKept, shotsLeft, standsAgain, standsAt, standsKept, vehicleKept } from './baseboth.js';
 import { DROPS_MOST, SIZES, breaks, drawBroken, drops, forceAt, guardOf, landingOrder, postLost, shieldsAmong, wavesOf } from './baseattack.js';
 import { BASE_FIRE, MARKER_FIRE, SPOTTED_FIRE, createBaseGuns, createPostGuns } from './baseguns.js';
 import { SHIP_ON_FORCE, createBaseShips } from './baseships.js';
@@ -106,7 +106,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
   const force = forceAt(sector, size), order = both?.order ?? from ?? landingOrder(rng.fork('landings'));
   let over = null, falling = 0, called = both?.called ?? false;
   let laid = false;
-  const posts = createBasePosts(world, { base, broken, posts: both ? both.posts : goes, stands, landings, rng: rng.fork('outposts') });
+  const posts = createBasePosts(world, { base, broken, posts: both ? both.posts : goes, taken: both?.taken, stands, landings, rng: rng.fork('outposts') });
   const atPort = rng.fork('raids at the port'); // its own stream: the fight is the same without a port
   const stalkers = as.light ? new Set() : stalkersAmong(createRng(seed).fork('stalkers'), sector, total);
   const shields = shieldsAmong(createRng(seed).fork('shields'), sector, size, stalkers, total), squad = (n) => (as.light ? LIGHT : shields.has(n) ? sheltered(n) : squadOf(n));
@@ -141,7 +141,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
     if (k.phase !== 'landed' || ship.presses || !ship.alive || !alone(k)) return;
     ship.presses = stands.tower;
     ship.spire = SPIRE_SPAN;
-    ship.atTower = sim.time;
+    ship.atTower ??= sim.time;
     ship.bound = new Vector3(...PRESS);
   }
 
@@ -189,6 +189,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
       carriers.landed(k, carriers.over(k.spot));
       asLeft(k.ship, d);
       Object.assign(k.ship.lander, { cargo: null, shielded: false });
+      if (d.stands !== null) k.ship.atTower = sim.time - d.stands - d.went;
     }
     k.squad = driven.again(d.n, d.squad, d.went, on.id);
     landings.push(k);
@@ -268,6 +269,7 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
     const { dmg } = stands.tower;
     dmg.hull = dmg.hullMax * both.tower;
     if (both.legs === 0) return;
+    standsAgain(both, { guns: guns.guns, standing: sim.standing, domes: sim.domes });
     for (const d of both.drops) {
       if (d.at === 'lands') comeThrough(d, d.t);
       else if (d.at === 'down') stillThere(d);
@@ -287,10 +289,11 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
       const d = k.drop, { ship } = k, squad = k.out ? (k.squad ?? []).filter((v) => v.ship.alive) : null, up = ship.alive;
       if (d.at === 'gone') continue;
       if (spent(k) || (!up && !k.out)) { d.at = 'gone'; continue; }
-      Object.assign(d, { at: k.out ? 'down' : 'lands', t: k.out ? 0 : carriers.since(k), went: 0, hull: up ? ship.dmg.hull / ship.dmg.hullMax : 0, shield: up && ship.dmg.shieldMax > 0 ? ship.dmg.shield / ship.dmg.shieldMax : 0, pace: up ? ship.lander.pace : 1, squad: squad?.map(vehicleKept) ?? null, tower: (up && ship.atTower !== undefined) || Boolean(squad?.some((v) => v.ship.atTower !== undefined)) });
+      Object.assign(d, { at: k.out ? 'down' : 'lands', t: k.out ? 0 : carriers.since(k), went: 0, hull: up ? ship.dmg.hull / ship.dmg.hullMax : 0, shield: up && ship.dmg.shieldMax > 0 ? ship.dmg.shield / ship.dmg.shieldMax : 0, pace: up ? ship.lander.pace : 1, squad: squad?.map((v) => vehicleKept(v, sim.time)) ?? null, stands: up ? standsAt(ship, sim.time) : null });
     }
     return structuredClone({
       ...both, legs: both.legs + 1, t: clock, broken: [...both.broken, ...broken, ...(lost ? [lost] : [])], tower: towerShare(), called, waves: waves.state, posts: posts.waits ? both.posts : null,
+      ...standsKept(clock, { guns: guns.guns, standing: sim.standing, domes: sim.domes }), taken: posts.taken,
       beacons: ships.ships.filter((w) => w.alive && w.beat >= 16 && w.beat < 40).length, cruiser: { ...both.cruiser, ...above?.state },
       raiders: [...both.raiders, ...fliers.filter((e) => e.alive && !(e.raid && !e.raid.far)).map(raiderKept)], owed: lots.owed, ships: ships.own.map((o, n) => (o.at === 'up' && !o.w ? both.ships[n] : shipKept(o))),
     });

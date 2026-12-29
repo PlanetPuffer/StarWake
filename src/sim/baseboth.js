@@ -9,6 +9,8 @@ import { breakAt, fall, onDuty } from './base.js';
 import { breaks, drawBroken, drops, forceAt, guardOf, landingOrder, postLost, wavesOf } from './baseattack.js';
 import { REPAIR_TIME } from './capitalraid.js';
 import { ABOVE, ABOVE_WORTH, FLIES } from './cruiserabove.js';
+import { BASE_REPAIR, REPAIR } from './groundcrew.js';
+import { recover } from './stops.js';
 import { CRUISER_OF } from '../gen/cruiserplan.js';
 
 /** Its dropships, by size, beside the cruiser (at sector 7 three, where two fewer than an attack's would leave two), and in how many waves. */
@@ -26,6 +28,8 @@ export const FOLLOWS = 6;
 export const ALONE = Object.freeze({ lands: 27, takes: 40, tower: 1 / ABOVE.fells, most: 0.5 });
 /** Of the cruiser's shots while you are above, how many a base stops by its guns alone: `most` of them where it stands guard as one with everything built (`guard`), as measured below with nobody firing; and how many a dome that stands takes of the rest. */
 export const SHOTS_STOPPED = Object.freeze({ most: 0.5, guard: 81, dome: 0.5 });
+/** The base's rigs mend the tower while you are above as they do below (groundcrew.js BASE_REPAIR): once it is `under` that a charge gives it `tower` of its hull, one charge each `every` s, the drive and the setting up with it. */
+export const MENDS = Object.freeze({ under: BASE_REPAIR.towerUnder, tower: BASE_REPAIR.tower, every: BASE_REPAIR.most + 3 });
 const SQUAD = 3;
 
 /** The attack `fight` (`{ by, size, base, from, posts }`) as it begins, for the fight from `seed` at `sector`. */
@@ -33,6 +37,7 @@ export function beginBoth({ by, size, base, from = null, posts = null }, { seed,
   return {
     seed, sector, by, size, base, posts, order: from ?? landingOrder(createRng(seed).fork('landings')), duty: onDuty(base),
     legs: 0, t: 0, broken: [], tower: 1, called: 0, beacons: 0,
+    rigs: Object.fromEntries(Object.entries(base.spots).filter(([, { id, broken }]) => id === 'repairrig' && !broken).map(([at]) => [at, REPAIR.charges])), stood: { t: 0, hulls: {}, domes: {} }, taken: [], mends: 0,
     waves: null, sent: 0, drops: [],
     cruiser: { here: false, gone: 0, due: ABOVE.first, every: ABOVE.every, down: false, hull: 1, parts: {}, told: 0 },
     raiders: [], owed: null, ships: null,
@@ -48,6 +53,8 @@ export const unitsOf = ({ sector, size }) => bothDrops(sector, size) + ABOVE_WOR
 export const shotsLeft = ({ size, cruiser }) => (cruiser.down ? 0 : ABOVE.shots[size] - cruiser.gone);
 /** How much of dropship `d`'s load is left, of a whole squad. */
 const loadLeft = (d) => (d.at === 'gone' ? 0 : d.squad ? d.squad.reduce((n, v) => n + v.counts, 0) / SQUAD : 1);
+/** Whether any of it stood at the tower as you left it. */
+const atTower = ({ stands, squad }) => stands !== null || Boolean(squad?.some((v) => v.stands !== null));
 /** …and so many vehicles are on the ground. */
 export const vehiclesDown = (both) => both.drops.reduce((n, d) => n + (d.at === 'down' ? (d.squad ? d.squad.length : SQUAD) : 0), 0);
 /** The landing ground the `n`th dropship's wave comes down on first. */
@@ -68,13 +75,24 @@ export function createGroundAlone(both, { emit, broken, withYou }) {
   function settle(d) {
     const base = now(), keys = brokenBy(both, base, loadLeft(d), rng(`squad ${d.n}`), guard()), force = forceAt(both.sector, both.size), past = force / (force + 1.5 * guardOf(base, guard()));
     broken.push(...keys);
-    both.tower = Math.max(0, both.tower - ALONE.most * past * loadLeft(d) - (d.tower ? ALONE.tower : 0));
+    both.tower = Math.max(0, both.tower - ALONE.most * past * loadLeft(d) - (atTower(d) ? ALONE.tower : 0));
     d.at = 'gone';
-    emit({ type: 'squadAlone', stopped: keys.length === 0 && !d.tower });
+    emit({ type: 'squadAlone', stopped: keys.length === 0 && !atTower(d) });
+  }
+  /** The rigs that stand mend the tower, a charge of the one that has the most at a time. */
+  function mend(dt) {
+    both.mends = Math.max(0, both.mends - dt);
+    if (both.mends > 0 || both.tower >= MENDS.under) return;
+    const { spots } = now(), [at, left] = Object.entries(both.rigs).filter(([at]) => !spots[at].broken).sort((a, b) => b[1] - a[1])[0] ?? [];
+    if (!left) return;
+    both.rigs[at]--;
+    both.mends = MENDS.every;
+    both.tower = Math.min(1, both.tower + MENDS.tower);
   }
   return {
     left: () => both.drops.filter((d) => d.at === 'lands' || d.at === 'down').length,
     step(dt) {
+      mend(dt);
       for (const d of both.drops) {
         if (d.at === 'lands' && (d.t += dt) >= ALONE.lands) Object.assign(d, { at: 'down', shield: 0 });
         else if (d.at === 'down') {
@@ -109,13 +127,34 @@ export const crossing = (both) => both.drops.reduce((n, d) => n + (d.at === 'cro
 
 /** The next dropship of `both` sets out, of wave `w`. */
 export function setOut(both, w) {
-  const d = { n: both.sent++, w, i: both.drops.filter((o) => o.w === w).length, at: 'crosses', gone: w === 0 ? PACE.begun : 0, t: 0, alone: 0, went: 0, hull: 1, shield: 1, pace: 1, on: null, squad: null, tower: false };
+  const d = { n: both.sent++, w, i: both.drops.filter((o) => o.w === w).length, at: 'crosses', gone: w === 0 ? PACE.begun : 0, t: 0, alone: 0, went: 0, hull: 1, shield: 1, pace: 1, on: null, squad: null, stands: null };
   both.drops.push(d);
   return d;
 }
 
-/** A vehicle of `list`'s for the record: `{ kind, i (its place in its squad), way, left (units to its lane's end), hull, counts }`. */
-export const vehicleKept = (v) => ({ kind: v.kind, i: v.i, way: WAYS.indexOf(v.lane.way), left: v.lane.left[Math.min(v.next, v.lane.left.length - 1)], hull: v.ship.dmg.hull / v.ship.dmg.hullMax, counts: v.counts });
+/** The hulls and domes of what stands on the ground for the record, at `t` of its clock: `guns` and `standing` the fight's, `domes` the sim's; only what is hurt is named. `rigs`: their charges. */
+export function standsKept(t, { guns, standing, domes }) {
+  const things = [...guns, ...standing.filter((ship) => ship.stand.kind !== 'tower').map((ship) => ({ at: ship.stand.at, ship }))].filter(({ ship }) => ship.alive), hulls = {}, kept = {};
+  for (const { at, ship: { id, dmg } } of things) {
+    if (dmg.hull < dmg.hullMax) hulls[at] = dmg.hull / dmg.hullMax;
+    const dome = domes.find((d) => d.yours && d.sources[0].id === id);
+    if (dome && (!dome.up || dome.strain > 0)) kept[at] = { up: dome.up, strain: dome.strain, down: dome.down };
+  }
+  return { stood: { t, hulls, domes: kept }, rigs: Object.fromEntries(guns.filter(({ ship }) => ship.alive && ship.role === 'repairrig').map(({ at, ship }) => [at, ship.ai.left])) };
+}
+/** …and what stands, made anew, as `both` has it: a dome's strain and its wait have run on. */
+export function standsAgain({ t, stood, rigs }, { guns, standing, domes }) {
+  for (const { at, ship } of [...guns, ...standing.map((ship) => ({ at: ship.stand.at, ship }))]) {
+    if (at in stood.hulls) ship.dmg.hull = ship.dmg.hullMax * stood.hulls[at];
+    if (at in rigs) ship.ai.left = rigs[at];
+    if (at in stood.domes) recover(Object.assign(domes.find((d) => d.sources[0].id === ship.id), stood.domes[at]), t - stood.t, false);
+  }
+}
+
+/** s that `ship` has been at the tower left alone (basefight.js towerFire), or null where it is not at it. */
+export const standsAt = ({ atTower, spottedAt = -Infinity }, now) => (atTower === undefined ? null : now - Math.max(atTower, spottedAt));
+/** A vehicle of `list`'s for the record: `{ kind, i (its place in its squad), way, left (units to its lane's end), hull, counts, stands (s at the tower's foot with none of you at it, or null) }`; `now`: the sim's time. */
+export const vehicleKept = (v, now) => ({ stands: standsAt(v.ship, now), kind: v.kind, i: v.i, way: WAYS.indexOf(v.lane.way), left: v.lane.left[Math.min(v.next, v.lane.left.length - 1)], hull: v.ship.dmg.hull / v.ship.dmg.hullMax, counts: v.counts });
 
 /** A raider for the record, and `ships` as they come after you. */
 export const raiderKept = (e) => ({ role: e.role, hull: e.dmg.hull / e.dmg.hullMax, shield: e.dmg.shieldMax > 0 ? e.dmg.shield / e.dmg.shieldMax : 0 });

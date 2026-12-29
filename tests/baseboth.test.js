@@ -2,12 +2,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SIZES, drops } from '../src/sim/baseattack.js';
-import { ALONE, FOLLOWS, PACE, SHOTS_STOPPED, beginBoth, bothDrops, bothWaves, createGroundAlone, settleBoth, shotsLeft } from '../src/sim/baseboth.js';
+import { ALONE, FOLLOWS, MENDS, PACE, SHOTS_STOPPED, beginBoth, bothDrops, bothWaves, createGroundAlone, settleBoth, shotsLeft } from '../src/sim/baseboth.js';
 import { ABOVE } from '../src/sim/cruiserabove.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
 import { DT, controls } from './simkit.js';
-import { crossed } from './basefightkit.js';
-import { BASES, baseSim, usualAt } from './basefightkit.js';
+import { BASES, baseSim, crossed, usualAt, withPosts } from './basefightkit.js';
 
 const begun = (o = {}) => baseSim({ kind: 'both', ...o });
 /** `sim` flown for `seconds`, the pilot held out of it all; `each` after every step. What was told. */
@@ -146,4 +145,53 @@ test('left with it undecided, all that is left in both places counts, never more
   assert.equal(settleBoth({ ...both, tower: 0.49 }, null).fell, true);
   assert.equal(shotsLeft({ ...both, cruiser: { ...both.cruiser, down: true } }), 0);
   assert.ok(SHOTS_STOPPED.most <= 0.5 && typeof createGroundAlone === 'function' && BASE_STATES.full);
+});
+
+test('what stands is as you left it when you come back: a hurt gun and wall, a rig\'s charges, a broken dome, a shield fetched from an outpost', () => {
+  const o = { base: withPosts(BASES.full, ['west'], 1), seed: 1 };
+  let sim = begun(o);
+  fly(sim, 2);
+  const its = (s) => ({ gun: s.baseFight.guns.guns.find((g) => g.at === 'o1').ship, rig: s.baseFight.guns.guns.find((g) => g.at === 'i6').ship, wall: s.standing.find((e) => e.stand.at === 'wall3'), home: s.standing.find((e) => e.stand.at === 'l1') });
+  const share = (e) => e.dmg.hull / e.dmg.hullMax, a = its(sim);
+  a.gun.dmg.hull *= 0.95;
+  a.wall.dmg.hull *= 0.93;
+  a.home.dmg.hull *= 0.92;
+  a.rig.ai.left = 2;
+  const was = { gun: share(a.gun), wall: share(a.wall), home: share(a.home) };
+  Object.assign(sim.domes[0], { up: false, down: 9 });
+  sim = crossed(crossed(sim, o, (r) => { r.taken = ['west']; }), o);
+  fly(sim, DT);
+  const b = its(sim);
+  for (const at of ['gun', 'wall', 'home']) assert.ok(Math.abs(share(b[at]) - was[at]) < 0.01, `${at}: ${share(b[at])}, not ${was[at]}`);
+  assert.equal(b.rig.ai.left, 2);
+  assert.equal(sim.domes[0].up, false);
+  assert.ok(sim.domes[1].up);
+  assert.equal(sim.baseFight.posts.lit('west'), false);
+});
+
+test('the rigs mend the tower while you are above as they do below, a charge at a time, and never more than they have', () => {
+  const o = { base: BASES.full, seed: 1 };
+  const sim = begun({ ...o, above: true, quiet: true });
+  fly(sim, 1);
+  const both = record(sim), alone = createGroundAlone(both, { emit: () => {}, broken: [], withYou: () => [] });
+  both.tower = 0.3;
+  for (let t = 0; t < MENDS.every * 1.5; t += DT) alone.step(DT);
+  assert.ok(both.tower > 0.3 && both.tower < 0.3 + 2.01 * MENDS.tower, `${both.tower}`);
+  for (let i = 0; i < 4000; i++) { alone.step(DT * 4); both.tower = 0.3; }
+  assert.deepEqual(Object.values(both.rigs), [0, 0]);
+});
+
+test('a squad at the tower has stood there as long when you come back', () => {
+  const o = { base: BASES.start, seed: 1 };
+  let sim = begun(o);
+  const at = () => sim.baseFight.vehicles.find((v) => v.ship.atTower !== undefined);
+  fly(sim, 200, { until: () => at() });
+  assert.ok(at());
+  fly(sim, 12);
+  const before = sim.time - at().ship.atTower;
+  sim = crossed(sim, o);
+  fly(sim, 3);
+  sim = crossed(sim, o);
+  fly(sim, DT);
+  assert.ok(Math.abs(sim.time - at().ship.atTower - before - 3) < 0.2, `${sim.time - at()?.ship.atTower} after ${before}`);
 });
