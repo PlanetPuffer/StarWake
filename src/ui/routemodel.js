@@ -39,7 +39,7 @@ export function attackText({ size, drops, from, post }) {
 
 /** What the warp to sector `sector` says of an attack on your base: one offered now (`card`, a defendCard), one your Radar station sees coming after it, or null. */
 export function warningOf({ card, base, run, sector }) {
-  if (card.known) return { by: card.known.by, text: [`The ${SIDES[card.known.by].short} is coming for ${BASE_NAME}${card.known.space ? ', in space' : ''}`, attackText(card.known)].filter(Boolean).join(' · ') };
+  if (card.known) return { by: card.known.by, text: [`The ${SIDES[card.known.by].short} is coming for ${BASE_NAME}${card.known.space ? ', in space' : card.known.both ? ', above and below' : ''}`, attackText(card.known)].filter(Boolean).join(' · ') };
   const by = base && seenSooner(base, run, sector);
   return by ? { by, text: `The ${SIDES[by].short} is coming for ${BASE_NAME} after the next sector` } : null;
 }
@@ -160,7 +160,7 @@ export function cardLines(card, sector, aligned = true) {
   if (card.known) {
     const { known } = card;
     return [
-      { kind: 'attacker', text: `${attackName(known).toUpperCase()} · ${sideName(known.by)}` }, { kind: 'environment', text: `${known.space ? 'IN SPACE' : 'ON THE GROUND'} · ABOUT ${known.minutes} MINUTES` }, ...(known.drops ? [{ kind: 'environment', text: attackText(known).toUpperCase() }] : []),
+      { kind: 'attacker', text: `${attackName(known).toUpperCase()} · ${sideName(known.by)}` }, { kind: 'environment', text: `${known.space ? 'IN SPACE' : known.both ? 'ABOVE AND BELOW' : 'ON THE GROUND'} · ABOUT ${known.minutes} MINUTES` }, ...(known.drops ? [{ kind: 'environment', text: attackText(known).toUpperCase() }] : []),
       { kind: 'reward', text: `${scoreText(attackPay(sector, known.size))} CREDITS TO HOLD IT` }, { kind: 'attacker', text: 'ITS TOWER FALLS, THE RUN IS OVER' },
       { kind: 'environment', text: 'GO ELSEWHERE AND IT FIGHTS ALONE' },
     ];

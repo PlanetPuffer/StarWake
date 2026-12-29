@@ -52,7 +52,7 @@ export const BOSS_PHASE_NOTES = {
   dreadnought: { 1: 'BREAK ITS ARMOUR', 2: 'RACKS ON ITS SPINE', 3: 'ITS BEAM IS OUT' },
   devilfish: { 1: 'GUNS, HORNS AND TAIL', 2: 'IT COMES FROM BELOW', 3: 'ITS HORNS BURN' },
   organ: { 1: 'HORNS', 2: 'SATELLITES OUT', 3: 'KEEL OPEN' },
-  stormfort: { 2: 'WALLS UP', 3: 'RING SPINNING UP' },
+  stormfort: { 2: 'CHAIN LIGHTNING', 3: 'THUNDERHEAD' },
   ovarch: { 2: 'CLUTCH SWELLING', 3: 'CARAPACE SHED' },
   ironmaw: { 2: 'RAIL OVERCHARGED', 3: 'JAWS UNLOCKED' },
   prism: { 2: 'SPLIT' },
@@ -238,14 +238,18 @@ function oldShipNews(ev) {
 /** What a Storm Fort's doings mean, each said once a fight, as it first comes at you. */
 const STORM_FIRST = Object.freeze({
   gas: 'LAYING GAS · LIGHTNING FOLLOWS IT',
+  feel: 'THAT GAS IS FEELING FOR SHIPS · SPREAD OUT, OR PUT A ROCK IN ITS WAY',
   speared: 'WIRED TO IT · PULL TILL IT SNAPS, OR SHOOT THE GUN',
   wall: "RODS OUT AHEAD OF YOU · THAT'LL BE A WALL",
   spin: "ITS RING'S SPINNING UP · GO OVER IT OR UNDER IT",
   coil: "COIL DOWN · ITS BUBBLE'S WEAKER",
-  inside: 'UNDER ITS BUBBLE · FULL DAMAGE IN HERE',
+  vent: 'STORM COMING OUT OF IT · FLY BETWEEN THE GLOWING PATHS, OR GET IN CLOSE',
+  spent: "IT'S SPENT AND GONE COLD · HIT IT NOW",
+  wakes: 'COILS LIGHTING AGAIN · ITS BUBBLE IS COMING BACK',
+  inside: 'UNDER ITS BUBBLE · YOU HIT HARDEST FROM IN HERE',
 });
 /** …and what of its is on a wingman. */
-const STORM_ON = Object.freeze({ glint: 'DART', gas: 'BOLT', wall: 'WALL' });
+const STORM_ON = Object.freeze({ glint: 'DART', gas: 'BOLT', feel: 'CHAIN LIGHTNING', wall: 'WALL', gather: 'THE GREAT STRIKE' });
 
 /** What each of the Gate's attacks asks of you, the first time it comes. */
 const GATE_FIRST = {
@@ -471,6 +475,7 @@ export function arrivalMessage(sim, opens = false) {
     lines.push(news('plain', role === 'DEFENCE' ? `THE ${holder} ATTACKS` : `ATTACK INTO ${holder} SPACE`));
   }
   if (twistNote(sim.twist)) lines.push(news(TWIST_TONES[sim.twist], twistNote(sim.twist)));
+  if (sim.baseFight?.handBack) lines.push(news('plain', sim.baseFight.inSpace ? 'DIVE AT CAIRN TO GO DOWN' : 'CLIMB TO GO ABOVE')); // (an attack fought in both places)
   return lines.length > 0 ? { turn: head, news: lines } : { turn: head };
 }
 
@@ -854,7 +859,7 @@ export function messageFor(ev, sim) {
       return DIVER_SAYS[ev.what] && ev.first !== false ? { news: news(...DIVER_SAYS[ev.what]) } : null;
     case 'storm':
       if (ev.mate) return STORM_ON[ev.what] ? onMate(ev, sim, STORM_ON[ev.what]) : null;
-      return ev.first && STORM_FIRST[ev.what] ? { news: news(ev.what === 'coil' ? 'good' : 'plain', STORM_FIRST[ev.what]) } : null;
+      return ev.first && STORM_FIRST[ev.what] ? { news: news(ev.what === 'coil' || ev.what === 'spent' ? 'good' : 'plain', STORM_FIRST[ev.what]) } : null;
     case 'ray': // a Devilfish's: its great move, and its hold on you, are all that is said in the centre
       if (ev.mate) return RAY_ON[ev.what] ? onMate(ev, sim, RAY_ON[ev.what]) : null;
       if (ev.what === 'wrap') return { centre: windUp(sim, ev.id, 'CLOSING ON YOU', { over: BOSS_NAMES.devilfish, under: 'Out over its back' }) };

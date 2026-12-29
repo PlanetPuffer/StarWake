@@ -109,7 +109,8 @@ whole. Each tool's own header says more.
   how often a Ghost jumps in a fight, alone and three running, how often one is broken, how often it comes out of the dark as three, and how long
   the fight lasts with its jumps and without (`--both`), for a change to its numbers (see that file).
 - `node tests/tools/stormfight.mjs [--pilots ace,strafer,far] [--sectors 5,8,12] [--rounds 2]`: what each of a Storm Fort's attacks takes
-  off a pilot a minute by phase, from many starts, for a change to its round or its numbers; `--ways stock,half,rail`: how long each way to beat it takes (see that file).
+  off a pilot a minute by phase, from many starts, for a change to its round or its numbers; `--ways stock,half,rail`: how long each way to beat it takes; `--seen all`: each loadout at its hull, how long,
+  when its hull falls to each of its stages and when each attack first comes (see that file).
 - `node tests/tools/organfight.mjs <held|ships> [--sectors 6,8] [--seeds 1-20] [--ships all|a,b] [--misses 0,0.25,never] [--root <checkout>]`: what each part of
   the Organ takes off a pilot a minute by stage, and whole fights by every stock ship (won, seconds, hull left), for a change to its numbers (see that file).
 - `node tests/tools/organways.mjs [--ships a,b] [--only chord,lone,both,shell]`: whether each of the Organ's warned blows, alone and several at a time,
@@ -394,7 +395,7 @@ whole. Each tool's own header says more.
 - `npm run film -- cairn-port <out folder>`: the trade port, 56 s: its five levels, the piers, the bulker, night, a raid. `npm run gpuframe -- --scenes basecity,portcity,basedrop,portdrop,portbare,portview,basefight,portfight`:
   the frame of the base with a port at V beside the same without; `npm run shot -- cairnport --gpu --sheet`: its stills, whole and broken, by day and night.
 - `npm run film -- cairn-cruiser <out folder> --only comes,marks,shoot,gathers,lands,night,light --sound --mb 12`: their cruiser over Cairn seen from the ground, both navies, by day and by night: it comes, its marker, one shot down, one that lands. `npm run gpuframe -- --scenes basefight,basefightabove`: its frame. `tests/tools/basefight.mjs --kind both`: how many of its shots a base stops, and you.
-- `npm run film -- cairn-both <out folder> --sound --mb 12`: that attack fought in both places: the ground, the climb, the cruiser's gun, the dive back.
+- `npm run film -- cairn-both <out folder> --sound --mb 12`: that attack fought in both places: the ground, the climb, the cruiser's gun, the dive back. `cairn-both-run`: as a run comes to it: its card, where you begin, the fight begun above, the dive; `npm run shot -- basebothrun --gpu --sheet`: the same in stills. `node tests/tools/jumpframes.mjs --begin ground|space|alone`: the frames of the jump into it.
 - `npm run film -- cairn-space <out folder>`: the attack on Cairn fought in space, 49 s: the way in, its ships rising, a dropship shot down, the cruiser's shot spoiled and landing, one that gets past, the end. `npm run shot -- basespace --gpu --sector 8 --sheet`: its moments from your seat and beside it (`BY=compact`: the Vigil). `npm run gpuframe -- --scenes overcairn,overcairnlow`: its frame, from where you fly and low over the island. `tests/tools/basefight.mjs --kind space`: how hard it is.
 - `npm run film -- cairn-forces <out folder>`: who fights in that attack, 60 s: two of your base's ships with you, the rest on guard, their fighters and each heavy ship near, those beside the dropships, the cruiser firing on Cairn. `npm run gpuframe -- --scenes overcairnfull`: its frame as the most of them are up.
 - `node tests/tools/yardpaper.mjs [--sectors 6,8] [--off]`: the walker yard on paper (the ground war's design, section 8): how long each way of taking
@@ -465,6 +466,9 @@ whole. Each tool's own header says more.
   did not reach their state, exit code 1 if any. For a change that could stop the picture in a state no test draws (a material, a shader).
 - `node scripts/check-pr.mjs <n>`'s line "clashes with open PRs": the other open PRs a merge with this one would conflict in, and the
   files, leaving out those that conflict with main already.
+- `node scripts/check-pr.mjs <n>`'s related tests: first, past its two minutes, the quick files that walk a table the PR changes
+  (`Object.keys(ROLE_STATS)` and the like) and, where it changes `view.js`, what `buildView` calls or what those draw with under
+  `src/render`, `tests/warmup.test.js`; then the changed test files and the nearest importers.
 - `node scripts/check-pr.mjs <n> --slow`: the longer test files that read an exported name the PR changes (a name gone, a table with a new row that
   a test walks), the eight most telling, run on GitHub and waited for: before a landing. Without `--slow` they are only named.
   A PR that lays a planet's surface out anew runs every test file that makes one (`surfaceTests`, found by what they build): the

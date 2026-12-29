@@ -300,7 +300,7 @@ function panelOf(progress, { pick = null, move = null, ask = null }, readOnly, f
     return { ...panel, title: `Move the ${nameOf(base, move)}`, sub: 'Pick a lit spot. Esc keeps it where it is.', line: taken ? 'On a dashed one, the gun there goes into the store.' : '' };
   }
   if (!pick) {
-    const coming = foe && { line: `The ${SIDES[foe.by].short} is coming. ${foe.drops ? `${foe.drops} dropships.` : ''}${foe.post ? ` They will go for the ${foe.post} outpost.` : ''}`.trim(), note: 'Esc goes back to the choices.' };
+    const coming = foe && { line: `The ${SIDES[foe.by].short} is coming${foe.both ? ', above and below' : ''}. ${foe.drops ? `${foe.drops} dropships.` : ''}${foe.post ? ` They will go for the ${foe.post} outpost.` : ''}`.trim(), note: 'Esc goes back to the choices.' };
     const broken = keysOf(base).filter((at) => placeOf(at) !== 'store' && thingAt(base, at).broken);
     const stored = inStore(base).map(({ at, t, all, next }) => ownRow(base, at, t, { all, next, go: at, btn: rowFix(progress, at, readOnly) }));
     return {
@@ -441,6 +441,9 @@ export function baseMapModel(progress, asked = {}, { readOnly = false, foe = nul
     places: [...spots, ...lots, place('tower', 0, 0, 'tower', base, ui, lit), place('port', ...PORT_AT, 'port', base, ui, lit), ...POSTS_AT.map(({ at, x, z, out }) => ({ ...place(at, x, z, 'post', base, ui, lit), out })), ...(SATELLITE.forSale ? [place('sat', ...SAT_AT, 'sat', base, ui, lit)] : []), shipsPlace(base, ui)], walls, panel: panelOf(progress, ui, readOnly, foe),
   };
 }
+
+/** Where you may begin in an attack fought on the ground and over it: a button each before Go, the first the one you begin at if you choose nothing; and what they are called. */
+export const BEGINS = Object.freeze({ title: 'Begin', at: Object.freeze([['ground', 'On the ground'], ['space', 'Above']]), note: 'Climb or dive to cross at any time.' });
 
 const WAYS = Object.freeze({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] });
 

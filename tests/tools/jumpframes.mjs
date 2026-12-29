@@ -12,6 +12,7 @@
 //   --ground             from a planet's ground, a biome further each jump, instead of from space
 //   --descent gas,ice    the way down through the atmosphere of a planet sector instead, to each of these grounds in turn, the first of a page told apart
 //   --cairn              the way up from your base's ground and down to it again in an attack fought in both places (src/sim/baseboth.js), --jumps of them in turn
+//   --begin ground|space  that attack come to in a run, by its card and the build map, begun there: the jump into it, then the ways over; `alone`: the jump into one on the ground alone, to set beside it
 //   --wreck              every plain space sector jumped to (no planet, raid, battle or duel) has a dead ship adrift (see src/sim/deadship.js), then the same jumps without
 //   --why                under each late frame, what the page's code was at: each function that held it for 3 ms or more, its callers first, and
 //                        the garbage collector; from a build with its functions' names in it (or --html's), so not for the figures themselves
@@ -30,7 +31,7 @@ import { snareAhead, throughGate } from './snarepage.mjs';
 import { planSector } from '../../src/gen/scene.js';
 
 function options(argv) {
-  const o = { jumps: 8, from: 3, quality: ['high'], html: null, size: [1728, 1000], ratio: 2, late: 25, launch: false, visit: false, card: '', ground: false, trap: false, wreck: false, way: '', why: false, cairn: false, descent: [] };
+  const o = { jumps: 8, from: 3, quality: ['high'], html: null, size: [1728, 1000], ratio: 2, late: 25, launch: false, visit: false, card: '', ground: false, trap: false, wreck: false, way: '', why: false, cairn: false, begin: '', descent: [] };
   for (let i = 0; i < argv.length; i++) {
     const flag = argv[i], value = () => argv[++i] ?? (() => { throw new Error(`${flag} needs a value`); })();
     if (flag === '--jumps') o.jumps = Number(value());
@@ -43,6 +44,7 @@ function options(argv) {
     else if (flag === '--launch') o.launch = true;
     else if (flag === '--visit') o.visit = true;
     else if (flag === '--cairn') o.cairn = true;
+    else if (flag === '--begin') [o.cairn, o.begin] = [true, value()];
     else if (flag === '--ground') o.ground = true;
     else if (flag === '--trap') o.trap = true;
     else if (flag === '--wreck') o.wreck = true;
@@ -158,11 +160,36 @@ try {
     console.log(`${name}, ${quality}: frames over ${o.late} ms, as length@ms since the gate (in) or the card (out)`);
     const tab = await openPage(browser, resolve(file), page);
     await toDock(tab);
+    if (o.begin) await tab.evaluate(() => { Object.assign(starwake.progress.base, { last: 'raid', walls: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, { level: 2 }])) }); });
     await tab.evaluate((seed) => __shotReseed(seed), SEED); // the same run in every build, however many things each has made (three draws their ids from Math.random too)
     await launch(tab);
     if (quality === 'low') await tab.evaluate(() => starwake.gfx.setQuality('low'));
     if (o.cairn) {
-      await tab.evaluate(() => { starwake.attackBase('full', 'hegemony', 'assault', null, 'both'); starwake.sim.invincible = true; starwake.loop.setPaused(false); });
+      if (o.begin) {
+        const from = await tab.evaluate((says) => { // the first sector from 8 on whose card says so
+          for (let n = 8; n < 40; n++) {
+            starwake.jumpToSector(n, { planet: false, battle: null, capital: null, warped: false });
+            starwake.advance(1 / 60);
+            if (!starwake.anger(starwake.run.side === 'compact' ? 'hegemony' : 'compact') || !starwake.warpToRoute()) return null;
+            const card = document.querySelector('.route-dest[data-base]');
+            card.focus();
+            if (card.getAttribute('aria-label').includes(says)) return n;
+          }
+          return null;
+        }, o.begin === 'alone' ? 'ON THE GROUND' : 'ABOVE AND BELOW');
+        if (!from) throw new Error('no such attack in reach');
+        await tab.evaluate(() => starwake.loop.setPaused(false));
+        await tab.waitForTimeout(3000);
+        await tab.evaluate((label) => { document.querySelector('.route-dest[data-base]').click(); [...document.querySelectorAll('.bm-panel .bm-do')].find((b) => b.textContent === label)?.click(); }, o.begin === 'space' ? 'Above' : 'On the ground');
+        await tab.waitForTimeout(500);
+        await taken(tab);
+        const zero = await tab.evaluate(() => { const t = performance.now(); document.querySelector('.bm-do.leave').click(); return t; });
+        await tab.waitForFunction(() => starwake.mode === 'playing' && !starwake.jump.moving, null, { timeout: 60000 });
+        const took = await tab.evaluate((t) => performance.now() - t, zero);
+        await tab.evaluate(() => { starwake.sim.invincible = true; });
+        report(`from sector ${from} into it, begun ${o.begin === 'space' ? 'above' : 'on the ground'}, there in ${(took / 1000).toFixed(1)} s`, lengths(await taken(tab), zero).filter((f) => f.at + f.ms > 0), o.late);
+      } else await tab.evaluate(() => { starwake.attackBase('full', 'hegemony', 'assault', null, 'both'); starwake.sim.invincible = true; starwake.loop.setPaused(false); });
+      if (o.begin === 'alone') { await tab.context().close(); continue; }
       await tab.waitForTimeout(3000);
       for (let j = 0; j < o.jumps; j++) {
         await taken(tab);

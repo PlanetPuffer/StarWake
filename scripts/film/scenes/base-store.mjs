@@ -31,7 +31,14 @@ function arrow() {
 function point(to) {
   at = to;
   pointer.style.transform = `translate(${to[0] - 2}px,${to[1] - 2}px)`;
-  send($('.bm'), 'pointermove', to, held ? { buttons: 1 } : {});
+  if ($('.bm')) send($('.bm'), 'pointermove', to, held ? { buttons: 1 } : {});
+}
+/** `steps` to do on the screen that is up, the pointer at rest: see tab. */
+export function hand(steps) {
+  todo = steps.map((s) => [...s]);
+  held = null;
+  arrow();
+  point([640, 420]);
 }
 /** The dock open on Cairn with `base`, the pointer at rest, `steps` to do: `[second, 'click', what]` or `[second, 'drag', what, onto, till]`. */
 export function tab(steps, base = BASE()) {
@@ -43,13 +50,11 @@ export function tab(steps, base = BASE()) {
   sw.showRunOver({ sector: 9 }, { still: true });
   $('#btn-continue').click();
   $('.dock-tab[data-tab="cairn"]').click();
-  todo = steps.map((s) => [...s]);
-  held = null;
-  arrow();
-  point([640, 420]);
+  hand(steps);
 }
 /** Out of the dock, for a scene of another kind that may come after: the pointer away, and a run under way. */
-export const leaveDock = () => { pointer?.remove(); if (sw.run?.over) $('.dock-launch').click(); };
+export const away = () => pointer?.remove();
+export const leaveDock = () => { away(); if (sw.run?.over) $('.dock-launch').click(); };
 /** What of tab's steps is due at share `u` of a scene of `seconds`. */
 export function work(seconds, u) {
   const now = u * seconds, step = todo[0];

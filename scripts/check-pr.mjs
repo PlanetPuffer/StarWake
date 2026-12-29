@@ -2,7 +2,7 @@
 // the other open PRs it conflicts with and in which files (not those in which either
 // conflicts with main already), files by area, commit authors, attribution lines, any difficulty band or performance limit changed (as the changed
 // lines), lines added that must not be public (home and scratch paths, email addresses), changed tests whose numbers
-// against a limit moved, the changelog fragment and checklist line, tests added and changed, the quick test files that relate to it run, with those of every change (imports, run; three at a time, two minutes, the slow ones named), the few longer
+// against a limit moved, the changelog fragment and checklist line, tests added and changed, the quick test files that relate to it run, with those of every change (imports, run, and first the quick ones that walk a changed table and, for what a view is made of, warmup; three at a time, two minutes, the slow ones named), the few longer
 // files left out that read an exported name the PR changes (`--slow`: run those on GitHub, `npm run remote -- testfiles`,
 // and wait, or none where they are so many that the whole suite is sooner done; where the PR changes how a planet's surface
 // is laid out, every quick test file that makes one runs, and the slow ones are named first; where it changes the ship kit, kitgame and kitgpu), what the
@@ -18,7 +18,7 @@ import { ownCheckFiles, suiteLine } from './ci-lib.mjs';
 import { github } from './github.mjs';
 import { lengthOf } from './test-queue-lib.mjs';
 import { poolEnv, runsAlone, watchWait } from './test-slots.mjs';
-import { TELLING, alwaysRun, areas, attribution, bandsRange, bearing, changedExports, clashes, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, laysOutSurface, relatedTests, report, runTest, runWithin, slowRun, surfaceTests, timesCarried, unpushed } from './check-pr-lib.mjs';
+import { TELLING, alwaysRun, areas, attribution, bandsRange, bearing, changedExports, clashes, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, laysOutSurface, relatedTests, report, runTest, runWithin, slowRun, surfaceTests, timesCarried, unpushed, walkerTests } from './check-pr-lib.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SLOTS = 3, MINUTES = 2, LIMIT = 60; // the related tests: side by side, how long more are begun, and the seconds one may take
@@ -100,7 +100,11 @@ try {
   const laid = laysOutSurface(changes);
   const surface = laid ? surfaceTests(Object.fromEntries(['tests', 'tests/tools'].flatMap((dir) => readdirSync(join(tree, dir))
     .filter((f) => /\.m?js$/.test(f)).map((f) => [`${dir}/${f}`, readFileSync(join(tree, dir, f), 'utf8')])))) : [];
-  const always = alwaysRun([...status.keys()]), must = [...surface, ...always];
+  const code = changes.filter((c) => /^(src|scripts)\/.*\.m?js$/.test(c.file)), paths = [...new Set(code.map((c) => posix.normalize(c.file)))];
+  const at = (rev) => Object.fromEntries(paths.filter((p) => status.get(p) !== (rev === base ? 'A' : 'D')).map((p) => [p, show(rev, p)]));
+  const names = changedExports(at(base), at(head), code);
+  const read = (p) => (existsSync(join(tree, p)) ? readFileSync(join(tree, p), 'utf8') : '');
+  const always = [...alwaysRun([...status.keys()], read), ...walkerTests(sources, names, times)], must = [...surface, ...always];
   const { run, slow } = relatedTests(sources, changed, changedTests, times, surface, always);
   grounds = slow.filter((f) => surface.includes(f));
   const unwatch = watchWait(JSON.parse(process.env.STARWAKE_POOL), process.pid, (line) => console.error(`check-pr ${line}`));
@@ -108,9 +112,7 @@ try {
   const { results, left } = await runWithin(run, (f) => runTest(tree, f, limit(f)), { slots: SLOTS, must, until: Date.now() + MINUTES * 60000 });
   unwatch();
   const ran = results.filter((r) => !r.stopped), sum = (k) => ran.reduce((all, r) => all + r.counts[k], 0);
-  const code = changes.filter((c) => /^(src|scripts)\/.*\.m?js$/.test(c.file)), paths = [...new Set(code.map((c) => posix.normalize(c.file)))];
-  const at = (rev) => Object.fromEntries(paths.filter((p) => status.get(p) !== (rev === base ? 'A' : 'D')).map((p) => [p, show(rev, p)]));
-  telling = bearing(sources, changedExports(at(base), at(head), code), times, ran.map((r) => r.file))
+  telling = bearing(sources, names, times, ran.map((r) => r.file))
     .map((t) => ({ ...t, seconds: Math.round(lengthOf(times[t.file] ?? 0)) }));
   related = [...(laid ? [`a planet's surface is laid out anew: all ${surface.length} test files that make one run (${grounds.length} slow: below)`] : []),
     `ran ${ran.length} of ${run.length + slow.length} files: ${sum('pass')} pass, ${sum('fail')} fail of ${sum('tests')}`,
