@@ -1,0 +1,96 @@
+// Where everything on the prison barge stands (docs/superpowers/specs/2026-12-29-prison-barge-design.md): her drums, her holding beam, her
+// scrap guns, the solids a shot, a ship or her own beam meets, and what she breaks into. In the units she is drawn in, UNIT of the
+// world's; forward is -z, up +y. What draws her (barge.js) and what flies and fires her (sim/bargefight.js) both read it here.
+import { Euler, Quaternion, Vector3 } from 'three';
+import { part } from '../parts.js';
+
+export const UNIT = 7;
+const SIDES = [-1, 1], DEG = Math.PI / 180;
+const world = (p) => p.map((v) => v * UNIT);
+
+/** A turret's frame on her roof (`up` 1) or hung under her (-1): its right, up and aft in hers. */
+const frameOf = (up) => [[up, 0, 0], [0, up, 0], [0, 0, 1]];
+/** Her three rocket drums: where each one's foot stands, and which way up. `high`: its trunnions over its foot; `s`: its size. */
+export const DRUM = { s: 0.9, high: 13.8, round: 13.2, pitch: [-8 * DEG, 78 * DEG], rate: [0.5, 0.4], mouth: [0, 4.3, -14.6] };
+export const DRUMS = [{ at: [25, 9.6, -26], up: 1 }, { at: [-25, 9.6, -12], up: 1 }, { at: [0, -12.6, 18], up: -1 }].map((d) => ({ ...d, frame: frameOf(d.up), pivot: [d.at[0], d.at[1] + d.up * DRUM.high * DRUM.s, d.at[2]] }));
+/**
+ * Her holding beam's emitter, on a tower at her stern that lifts it over her own gantries and drums: the tower's foot and head, the
+ * trunnions, how low and high it tips and how fast it turns and tips (radians a second), and its mouth, clear of its jaws.
+ */
+export const CATCH = { foot: [8, 9.6, 57], at: [8, 22, 57], high: 13, round: 7, pitch: [-32 * DEG, 80 * DEG], rate: [0.9, 0.7], mouth: [0, 0, -21.4], frame: frameOf(1), pivot: [8, 35, 57] };
+/** Her scrap guns, nine short fat barrels across the head of her yard: each one's mouth, and the three banks they stand in, any of which can be shot off. */
+export const BARRELS = [0, 1].flatMap((row) => Array.from({ length: 5 - row }, (_, i) => [(i - (4 - row) / 2) * 6.6, -7.6 + row * 6, -52 + row * 2]));
+export const BANKS = [{ at: [-11, -5, -49.6], half: [5.2, 6, 3.6], barrels: [0, 1, 5] }, { at: [0, -4, -49.6], half: [5.6, 7, 3.6], barrels: [2, 6, 7] }, { at: [11, -5, -49.6], half: [5.2, 6, 3.6], barrels: [3, 4, 8] }];
+/** Her engines' mouths, and how wide. */
+export const BELLS = [-21, -7, 7, 21].map((x) => [x, 0, 74]);
+/** Where fuel drum `i` stands in her yard. */
+export const FUEL = 72;
+
+// ---------- her solids ----------
+
+const box = ([x0, x1], [y0, y1], [z0, z1], turn = null) => ({ type: 'box', center: world([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2]), half: world([(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2]), turn });
+const both = (s, [a, b]) => (s > 0 ? [a, b] : [-b, -a]);
+export const SOLIDS = [
+  ...SIDES.flatMap((s) => [
+    box(both(s, [15.2, 36.6]), [-9.4, 11.6], [-41, 48.6]), // a cell block, its ribs with it
+    box(both(s, [16, 34.8]), [-10.7, 11], [-60, -41]), box(both(s, [21, 32.4]), [-7.4, 8.2], [-67.6, -60]), // its prow
+    ...[15, 39].map((z) => box(both(s, [10.6, 18.4]), [9, 20], [z - 1.5, z + 1.5])), // a gantry's legs
+  ]),
+  ...DRUMS.map(({ at: [x, y, z], up }) => box([x - 7.8, x + 7.8], up > 0 ? [y - 1, y + 2] : [y - 2, y + 1], [z - 7.8, z + 7.8])), // a drum's ring
+  box([-16.8, 16.8], [-12.8, -7.2], [-44, 48]),   // the yard's floor
+  box([-16.9, 16.9], [-11.6, 3.2], [-46.4, -33.6]), // what her scrap guns stand in, and the heap and chutes behind
+  box([-14, 14], [-8, 5.4], [-33.6, -17]),
+  ...[15, 39].map((z) => box([-14, 14], [17.2, 21.8], [z - 1.7, z + 1.7])), // her gantries
+  box([-32.6, 32.6], [-10.4, 10.6], [43.4, 68.6]), box([-26.6, 26.6], [-5.6, 5.6], [68.6, 80]), // her stern, her engines
+  box([-27.4, -10.4], [8, 15.8], [45.6, 68]), box([-26.8, -9.6], [15.8, 31.8], [46.4, 65.8]), box([-27, -19], [31.8, 45], [56, 62]), // her bridge, its masts
+  box([0.4, 15.6], [9, 22], [50, 64]), box([-0.6, 16.6], [21.4, 24], [48.4, 65.6]), // her emitter's tower, and its ring
+];
+
+// ---------- what works or can be shot off her ----------
+
+const burns = (at, out, r, long, smoke = 0) => ({ at: world(at), out, r, long, smoke });
+/** In the order the sim has a part at each: her drums, her holding beam, her scrap guns' banks; then what only shows where she breaks. */
+export const FITTINGS = [
+  ...DRUMS.map(({ at, pivot, frame }, i) => ({ name: `drum-${i + 1}`, kind: 'rocketdrum', at: world(pivot), normal: frame[1], frame, size: [120, 120], wound: burns([at[0], at[1] + frame[1][1] * 4, at[2]], frame[1], 40, 60, 260) })),
+  { name: 'emitter', kind: 'catchbeam', at: world(CATCH.pivot), normal: [0, 1, 0], frame: CATCH.frame, size: [100, 120], wound: burns([8, 25, 57], [0, 1, 0], 36, 60, 260) },
+  ...BANKS.map(({ at, barrels }, i) => ({ name: `bank-${i + 1}`, kind: 'scrapbank', at: world(at), normal: [0, 0, -1], size: [80, 90], barrels, wound: burns([at[0], at[1], -46], [0, 0.2, -1], 34, 40, i === 1 ? 0 : 200) })),
+  ...SIDES.map((s) => ({ name: `break-${s < 0 ? 'left' : 'right'}`, kind: 'break', at: world([s * 16, 0, 6]), normal: [0, 1, 0], size: [200, 90], wound: burns([s * 16, 4, 6], [0, 1, 0], 60, 70, 300) })),
+];
+/** Where her hull itself opens as she is worn down. */
+export const SCARS = [['prow', [-26, 3, -56], [-0.8, 0.5, -0.2], 34, 40, 0], ['flank', [36, 1, 22], [1, 0.1, 0], 38, 44, 260], ['cells', [-36, 2, -20], [-1, 0.1, 0], 38, 44, 0], ['roof', [24, 11, 34], [0, 1, 0], 34, 50, 280], ['stern', [30, 6, 58], [0.8, 0.6, 0], 40, 50, 260], ['bridge', [-18, 28, 47], [0, 0.3, -1], 34, 50, 300]].map(([name, ...w]) => ({ name, wound: burns(...w) }));
+
+/** What she falls into: her two cell blocks, and her stern with the yard; each its middle, the way it goes, and the spheres that stand for it. */
+const PIECES = [
+  ...SIDES.map((s) => ({ at: [s * 26, 0, -8], out: [s * 1.2, 0.15 * s, -0.1], spheres: [[s * 26, 0, -52, 9], [s * 26, 0, -28, 10], [s * 26, 0, 0, 10], [s * 26, 0, 26, 10]] })),
+  { at: [0, 0, 44], out: [0, -0.2, 1], spheres: [[0, -8, -26, 9], [0, -9, 10, 9], [0, 0, 56, 14], [-19, 20, 56, 10]] },
+];
+export const pieceOf = ([x, , z]) => (z > 48 * UNIT || Math.abs(x) < 16 * UNIT ? 2 : x < 0 ? 0 : 1);
+const RUNS = [[0.1, [30, 6, -40], 13], [0.45, [-32, 4, -10], 14], [0.8, [8, 20, 40], 12], [1.1, [-24, 10, 30], 15], [1.45, [34, 0, 12], 14], [1.8, [-12, -6, -44], 15], [2.1, [-19, 24, 56], 16]].map(([t, at, r]) => [t, world(at), r]);
+/** The ball that holds her, about her middle. */
+export const REACHES = 566;
+/** What the sim hits of each kind of part: a ball about a drum's or the emitter's trunnions; a bank by its box. */
+export const RADII = { rocketdrum: 9.4 * DRUM.s * UNIT, catchbeam: CATCH.round * UNIT, scrapbank: 48 };
+
+/** What she is planned from, for shipplan.js to finish: a mount for each fitting the sim has a part at, in their order. */
+export const bargePlan = () => ({
+  design: 'barge', reach: REACHES, warship: 1, solids: SOLIDS, guns: [], engines: [],
+  mounts: FITTINGS.filter((f) => f.kind in RADII).map((f) => ({ kind: f.kind, variant: 'warship', pos: [...f.at], normal: [...f.normal], size: RADII[f.kind] / REACHES })),
+  parts: SOLIDS.map(({ center, half }) => part('hull', 'box', half.map((v) => 2 * v), center)),
+  breaks: PIECES.map(({ at, out, spheres }) => ({ center: world(at), out, spheres: spheres.map(world) })), falls: { runs: RUNS, at: [world([-18, 2, 0]), world([18, 2, 0]), world([0, 4, 54])], large: 20 },
+});
+const swivel = (design, radius, unit, { mouth, pitch, rate }) => ({
+  design, reach: radius, engines: [], parts: [part('turret', 'chamfer', [1.3 * radius, 1.3 * radius, 1.3 * radius], [0, 0, 0]), part('barrel', 'box', [0.4 * radius, 0.4 * radius, radius], [0, mouth[1] * unit, -radius])],
+  guns: [mouth.map((v) => v * unit)], pivots: [{ at: [0, 0, 0], guns: [0], yaw: null, pitch, rate, kick: 0 }],
+});
+/** A rocket drum, its emitter and a bank of scrap guns as the sim has them. */
+export const drumPlan = () => swivel('rocketdrum', RADII.rocketdrum, DRUM.s * UNIT, DRUM);
+export const catchPlan = () => swivel('catchbeam', RADII.catchbeam, UNIT, CATCH);
+export const bankPlan = () => ({ design: 'scrapbank', reach: RADII.scrapbank, engines: [], guns: [], parts: [part('case', 'box', [70, 80, 50], [0, 0, 0])], boxes: [[0, 0, 0, 5.2 * UNIT, 6.4 * UNIT, 3.6 * UNIT]] });
+
+const _q = new Quaternion(), _e = new Euler();
+/** Where the mouth of a swivel of hers is with it turned `yaw` and tipped `pitch`, in her own frame, in the world's units. */
+export function mouthAt({ pivot, frame, mouth, s = 1 }, yaw, pitch, out = new Vector3()) {
+  out.fromArray(mouth).multiplyScalar(s * UNIT).applyQuaternion(_q.setFromEuler(_e.set(pitch, yaw, 0, 'YXZ')));
+  if (frame[1][1] < 0) out.set(-out.x, -out.y, out.z);
+  return out.add({ x: pivot[0] * UNIT, y: pivot[1] * UNIT, z: pivot[2] * UNIT });
+}
