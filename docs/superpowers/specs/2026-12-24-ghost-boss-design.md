@@ -532,7 +532,7 @@ Sector 12, 18 fights a row, two and a half minutes at most (`tests/tools/ghostju
 
 So it hurts an average pilot a fifth more, and whoever answers it is through sooner: they meet it soft, without its shield, and where they look. A fully upgraded ship met the three jumps in 40 fights of 40 and the three ghosts in 39.
 **Seekers alone** win none in that time, as before: eight to twelve are fired a minute, two of them are spent on false ghosts, its flares throw off two more, and half land. No ship carries seekers alone: with the
-gun every ship has fired as well, average hands win 5 of 6 and good ones 6 of 6.
+gun every ship has fired as well, average hands win 3 of 6 and good ones 6 of 6.
 
 # Built
 

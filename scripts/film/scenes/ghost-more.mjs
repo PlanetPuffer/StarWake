@@ -59,10 +59,10 @@ function round(of, [shows, hit, after]) {
   if (t > 1.2 && !seen) { seen = 'dark'; comesOut(230); }
   if (seen === 'dark' && falses().length === 2) { seen = 'three'; pick = of(); pick.was = pick.dmg.hull; say(shows); fires = false; round.at = t; }
   if (seen === 'three' && t - round.at > 0.25) slow(0.45); // long enough to look
-  if (seen === 'three' && t - round.at > 0.9) fires = true;
+  if (seen === 'three' && t - round.at > 0.7) fires = true;
   if (seen === 'three' && (!pick.alive || pick.dmg.hull < pick.was)) { seen = 'hit'; round.at = t; slow(0.6); say(hit); right = pick === g; fires = right; pick = g; }
   if (seen === 'hit' && t - round.at > 1.6) { seen = 'after'; slow(1); say(after); fires = true; }
-  hunt(pick, 12, 0.12);
+  hunt(pick, 12, seen === 'three' ? 0.25 : 0.12);
 }
 
 export const SCENES = {

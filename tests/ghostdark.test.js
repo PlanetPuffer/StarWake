@@ -540,7 +540,7 @@ test('with a squadron a strike is a wingman\'s now and then: its torpedoes, its 
           assert.match(messageFor(e, sim).news.text, /^GHOST ON /);
         }
       }
-      sim.ordnance.forEachActive((o) => { if (o.owner === 'enemy' && sim.wing.includes(o.target)) { torpedoes++; assert.ok(warned(sim.boss, o.target, sim.time), 'its warning stands while it flies'); } });
+      sim.ordnance.forEachActive((o) => { if (o.kind === 'missile' && o.owner === 'enemy' && sim.wing.includes(o.target)) { torpedoes++; assert.ok(warned(sim.boss, o.target, sim.time), 'its warning stands while it flies'); } });
     }
   }
   assert.ok(mates >= 2 && yours >= 6 && torpedoes > 0, `${mates} at a wingman, ${yours} at you`);

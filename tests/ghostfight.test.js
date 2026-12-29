@@ -30,8 +30,9 @@ test('it flies the whole round: it hunts, passes, chases, overshoots, runs, goes
 
 test('a chase is never over four seconds, never comes again at once, and always ends out in front of you, soft', () => {
   for (const hand of HANDS) for (const seed of SEEDS) {
-    let since = Infinity, was = 'hunt', chases = 0;
+    let since = Infinity, was = 'hunt', chases = 0, time = 0;
     dogfight({ hand, seed, each: (sim, { ai }) => {
+      time = sim.time;
       if (ai.mode === 'chase') {
         if (was !== 'chase') {
           assert.ok(since > 4, `again after ${since.toFixed(1)} s`);
@@ -45,7 +46,7 @@ test('a chase is never over four seconds, never comes again at once, and always 
       }
       was = ai.mode;
     } });
-    assert.ok(chases >= 3, `${hand}, ${seed}: ${chases} chases in 90 s`);
+    assert.ok(chases >= Math.floor(time / 30), `${hand}, ${seed}: ${chases} chases in ${time.toFixed(0)} s`); // some fights are won before the 90 s are up
   }
 });
 
