@@ -186,8 +186,10 @@ export function createSquads({ field, armies, rng, on, passed = () => null, walk
     squad.came = -Infinity;
     const far = Math.max(0, over) + PASSED.aside * Math.abs(squad.turns - squad.across) + PASSED.room;
     for (const v of squad.all) if (v.ship.alive) wayBack(a, v, far);
-    begin(squad, 'yield', Math.min(PASSED.most, far / (BACKS.speed * squad.all[0].st.speed)));
+    begin(squad, 'yield', Math.min(PASSED.most, far / (givesAt(squad) * squad.all[0].st.speed)));
   }
+  /** How many times its speed `squad` gives ground at: the last of a battle that turn go back as fast as they come on. */
+  const givesAt = ({ a, turns: to }) => BACKS.speed * (to !== null && a.lasts ? UP_TO : 1);
   function turned(a, squad) {
     const to = squad.turns;
     Object.assign(squad, { turns: null, flank: null, wish: () => to });
@@ -295,7 +297,7 @@ export function createSquads({ field, armies, rng, on, passed = () => null, walk
       war.backs = BARRED.by * war.bars;
       return -BACKS.speed;
     }
-    if (squad.order === 'yield' && (war.late -= dt) <= 0) { war.dug = war.still = false; return -BACKS.speed; }
+    if (squad.order === 'yield' && (war.late -= dt) <= 0) { war.dug = war.still = false; return -givesAt(squad); }
     // The next scrape on its way: cover, if it is to stop.
     let s = war.scrapes[war.next];
     while (s && s.along < war.u - 0.5) {
