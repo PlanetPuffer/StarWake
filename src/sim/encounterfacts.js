@@ -30,6 +30,8 @@ import { ENDS_FROM } from './storycard.js';
 import { CAPITAL_PLANS } from '../gen/capitalplan.js';
 import { CRESCENT_PLAN, PART_ROLES } from '../gen/crescentplan.js';
 import { CRUISER_PLANS, PART_ROLES as NAVY_ROLES } from '../gen/cruiserplan.js';
+import { RIVAL_SATS } from '../gen/rivalsatplan.js';
+import { BERTHS, CALL, SATS_FROM, SAT_PAY } from './rivalsat.js';
 import { AT_ONCE, CRESCENT_FROM, IN_ALL } from './crescent.js';
 import { PACK } from './crescentbrood.js';
 import { HULL, NAVY_FROM, PAYS } from './cruiserwave.js';
@@ -66,6 +68,10 @@ export function shareWords(x) {
 /** The creatures that come with the Bloom's raider groups (see run.js planWaves), each from its first sector. */
 const WITH_RAIDERS = Object.freeze({ skimmer: BORDER_FROM, rider: RIDER_FROM });
 
+/** A navy's satellite by the name the encounters have for it, its three sizes; none for anything else. */
+const satelliteOf = (id) => Object.values(RIVAL_SATS).find((set) => set[0].known === id) ?? null;
+const SAT_DOES = `It is there before the first wave. Its dish turns on you and calls ${CALL.at} seconds after you arrive, and the first wave waits for that. While the dish stands the next wave comes sooner, and a badly hurt raider flies to one of its berths and is whole ${BERTHS.takes} seconds later. The way down to the planet opens when the waves are over, whether it stands or not.`;
+const SAT_TIP = 'Break its dish before it calls and the first wave comes later and a third smaller. Shoot at anything else of it and it calls at once. Leave it alone and you have only its waves to fight: its guns do not reach far. Until it has called your squadron leaves it to you, unless you target it or it shoots at them; only your own fire makes it call.';
 /** Each encounter's (and each boss part's) name, what it is and how it fights, and a tip for beating it. */
 const ENTRIES = {
   dart: {
@@ -399,6 +405,14 @@ const ENTRIES = {
     name: 'Bombard', description: `The Hegemony's cruiser, ${CRUISER_PLANS.bombard.length} long: one great gun with a ship built round it. Leading a wave, it goes round you and swings its whole length after you or a squadmate. Its breech opens and glows for ${countWords(GREAT_GUN.charge)} seconds, and a lane lights from its muzzle. The lane follows its mark, then lies still, then the shot goes down it, the length of the sector, through rocks but not through a planet. Four twin guns fire at whoever is near. In a fleet battle its gun is for the other side's capital ship.`,
     tip: 'Once the lane lies still, get out of it: the shot goes nowhere else. Or go for the breech while it glows: enough harm to it and the shot is spoiled. Break the breech and the gun is silent; break a recoil ram and its shots come slower. Close in, it cannot turn fast enough to follow you.',
   },
+  ironstar: {
+    name: 'Iron star', description: `The Hegemony's satellite over a planet of its own: a star of iron wedges round a keep, small, middling or great by the sector. ${SAT_DOES}`,
+    tip: SAT_TIP,
+  },
+  lensstation: {
+    name: 'Lens station', description: `The Compact's satellite over a planet of its own: a hull in crescents, a dish over it and a lens under it, small, middling or great by the sector. ${SAT_DOES}`,
+    tip: SAT_TIP,
+  },
   ironmaw: {
     name: 'Ironmaw', description: 'The biggest thing out here: a mining engine with a railgun on its back. It never stands: it trudges round you, its front on you, and every so often its engines roar and it hauls in at you. Its capacitor banks light one by one down its spine as its rail charges; with the last lit it locks onto where you will be, its line showing, and fires one huge shot that nearly kills. Shock machines ride its flanks and back, pulsing waves that hurt and shove you and set off missiles early; it launches them to hunt you, more as it is hurt. A blade launcher on each flank spins a blade up in its mouth, then throws three, straight, to where you will be, from a rack of nine it feeds up again between bursts. When you are before its bow, the two halves part: its intake pulls you, rocks, wreckage and drops into the furnace inside, then it spits them back molten, harder for what it has chewed; the drops it took spill out again when it dies. Nearly broken, the halves become jaws: they swing wide, glowing, then slam shut on whatever is between them.',
     tip: 'It is armoured while a vent in its belly stands. Break its banks: each one lost slows the charge, and with none left it cannot fire. When the line shows, change course hard, or put a rock between you. Boost away from a machine whose dish glows, or shoot it first; and fire missiles past its waves, not through them. Turn or boost across a burst after its first blade, or break a launcher off. Keep off its front: when the furnace whitens, get out of the spit\'s way; cruise out of the intake\'s pull, and get out from before its jaws when they open wide. Shoot a gear on its flank to jam the launcher or the jaws it drives for a few seconds.',
@@ -444,6 +458,8 @@ const ENTRIES = {
   lampgun: { name: 'Lamp gun', description: "One of the Vigil's six. In a fleet battle it burns down missiles, one every three seconds; where the Vigil leads a wave it covers a ship of it, or burns you or a squadmate if it has none to cover, and never touches your missiles. With all six broken the ship breaks up." },
   breech: { name: 'Breech', description: "The Bombard's: it opens and glows for six seconds before each shot. Hurt it then and the shot is spoiled; break it and the gun is silent." },
   keellens: { name: 'Keel lens', description: 'The long lens a Vigil brings against a base. It gathers light, then burns down at it.' },
+  satdish: { name: 'Dish', description: 'It turns on you as you arrive, and lights up as its call comes near. Broken, the satellite calls nobody.' },
+  satheart: { name: 'Keep', description: 'The middle of a satellite, which every shot on its hull wears down. A great one has three such parts: with all three broken it comes apart.' },
   recoilram: { name: 'Recoil ram', description: "One of the two that run the Bombard's great gun out again. Each broken makes its shots slower to come." },
   hornpeak: { name: 'Peak', description: "The end of one of the Crescent's horns, where its beam leaves it as it charges. Broken, that horn has no beam." },
   sterndrive: { name: 'Engine', description: 'One of the two engines of the Crescent that can be shot off. Each one gone, it goes and charges slower.' },
@@ -481,6 +497,8 @@ function statsOf(id) {
   }
   if (id === CRESCENT_PLAN.design) return { class: ROLE_STATS[id].class, hull: CRESCENT_PLAN.hull, shield: 0, explodes: false, points: CRESCENT_PLAN.parts.filter((p) => p.vital).length * POINTS[PART_ROLES.winch] }; // its winches', which go with it
   if (Object.hasOwn(CRUISER_PLANS, id)) return { class: ROLE_STATS[id].class, hull: HULL[id], shield: 0, explodes: false, points: Math.round(CRUISER_PLANS[id].parts.filter((p) => p.vital).reduce((n, p) => n + POINTS[NAVY_ROLES[p.kind]], 0) * PAYS[id]) };
+  const sat = satelliteOf(id);
+  if (sat) return { class: ROLE_STATS.rivalsat.class, hull: sat[0].hull, shield: 0, explodes: false, points: Math.round(10 * walkerPay(SATS_FROM) * SAT_PAY) }; // a small one's, where it is first met
   if (id === 'derelict') return { class: 'structure', hull: Math.round(rockHp(SATELLITE_MIDDLE)), shield: 0, explodes: false, points: 0 };
   if (Object.hasOwn(STRUCTURES, id)) {
     const s = STRUCTURES[id];
@@ -564,6 +582,7 @@ const LANDING_ROLES = ['dropship', 'burner']; // a landing force's own (see land
 function foundOf(id, section) {
   if (id === 'relay') return { from: RELAY_FROM, places: ['Any space sector, in about a third of them', `Standing ${HOSTILE_RANGE.relay.join('–')} from where you arrive`] };
   if (id === 'tender') return { from: TENDER_FROM, places: [`In ${TENDER_FIELDS.map((e) => ENVIRONMENT_NAMES[e].toLowerCase()).join(' and ')} sectors, about a quarter of those without a relay`, 'Out where the fight passes, nearer than a relay stands'] };
+  if (satelliteOf(id)) return { from: SATS_FROM, places: [`Over a planet in ${SIDES[satelliteOf(id)[0].side].short} space with a fight above it`, 'There before the first wave; larger from sectors 6 and 10'] };
   if (section === 'Satellites') {
     const byCount = Object.keys(SATELLITE_COUNTS).sort((a, b) => SATELLITE_COUNTS[b][1] - SATELLITE_COUNTS[a][1]);
     return { from: 1, places: ['Every environment', `Most in a ${ENVIRONMENT_NAMES[byCount[0]].toLowerCase()}, fewest in a ${ENVIRONMENT_NAMES[byCount.at(-1)].toLowerCase()}`, 'Twice as many in a salvage field'] };
@@ -688,6 +707,8 @@ const planOf = (id) => CAPITAL_PLANS[id] ?? planRole(createRng(0), id, buildersO
 const PARTS_OF = Object.freeze({
   crescent: Object.freeze({ pdturret: { name: 'Spitter', description: 'One of its six small acid guns: one over its stern and one under it, and two on the flanks of each horn. It turns on whoever is near, or is hurting the ship.' } }),
   vigil: Object.freeze({ pdturret: { name: 'Twin gun', description: 'One of its four small guns, two over its hull and two under it. It fires at whoever is near, or is hurting the ship.' } }),
+  ironstar: Object.freeze({ pdturret: { name: 'Twin gun', description: 'One on each wedge. It fires at you and your wing, whoever is near.' } }),
+  lensstation: Object.freeze({ pdturret: { name: 'Lamp gun', description: 'They stand on its first crescent. They fire at you and your wing, whoever is near.' } }),
   bombard: Object.freeze({ pdturret: { name: 'Twin gun', description: 'One of its four small guns, all on its deck. It fires at whoever is near, or is hurting the ship.' } }),
   hiveark: Object.freeze({
     pdturret: { name: 'Spitter', description: "One of the Hive-ark's rooted acid guns. It goes dark with its section's nerve knot." },
@@ -709,7 +730,7 @@ function partsOf(id) {
   if (id === 'divercore') return [{ role: 'divergun', ...ENTRIES.divergun, weaknesses: weaknessesOf(ROLE_STATS.divergun) }];
   if (id === 'walkercore') return [['walkerknee'], ['walkergun'], ...GANTRY_GUNS.map((entry) => ['walkergun', entry])].map(([role, entry = ENTRIES[role]]) => ({ role, ...entry, weaknesses: weaknessesOf(ROLE_STATS[role]) }));
   const { shatter, bodies, plating: hide } = ROLE_STATS[id] ?? {}, ships = shatter?.into ?? (bodies ? [bodies.into] : []), plating = hide?.into;
-  const roles = [...new Set(id === CRESCENT_PLAN.design ? CRESCENT_PLAN.parts.map((p) => PART_ROLES[p.kind]) : Object.hasOwn(CRUISER_PLANS, id) ? CRUISER_PLANS[id].parts.map((p) => NAVY_ROLES[p.kind]) : bossParts(planOf(id), 0).map((p) => p.role)), ...ships, ...(plating ? [plating] : [])];
+  const roles = [...new Set(id === CRESCENT_PLAN.design ? CRESCENT_PLAN.parts.map((p) => PART_ROLES[p.kind]) : satelliteOf(id) ? satelliteOf(id)[0].parts.map((p) => NAVY_ROLES[p.kind]) : Object.hasOwn(CRUISER_PLANS, id) ? CRUISER_PLANS[id].parts.map((p) => NAVY_ROLES[p.kind]) : bossParts(planOf(id), 0).map((p) => p.role)), ...ships, ...(plating ? [plating] : [])];
   return roles.map((role) => ({ role, ...ENTRIES[role], ...PARTS_OF[id]?.[role], weaknesses: weaknessesOf(ROLE_STATS[role]) }));
 }
 
@@ -743,7 +764,7 @@ export function encounterFacts(id) {
     id, section, ...ENTRIES[id], class: stats.class, traits, color: typeColor(id), hull: stats.hull, shield: stats.shield,
     // a boss's pay grows with the sector (see bosspay.js), and a capital ship's
     points: section === 'Bosses' ? 10 * bossPay(id, found.from) : section === 'Capital ships' ? 10 * capitalPay(found.from) : stats.points,
-    weaknesses: weaknessesOf(stats), staying: section === 'Bosses' ? stayingOf(id) : null, found, parts: section === 'Capital ships' || section === 'Cruisers' || id === 'walkercore' || id === 'divercore' || id === 'fortcore' || (ROLE_STATS[id] && (hostsParts(planOf(id)) || ROLE_STATS[id].plating || ROLE_STATS[id].bodies)) ? partsOf(id) : [],
+    weaknesses: weaknessesOf(stats), staying: section === 'Bosses' ? stayingOf(id) : null, found, parts: section === 'Capital ships' || section === 'Cruisers' || satelliteOf(id) || id === 'walkercore' || id === 'divercore' || id === 'fortcore' || (ROLE_STATS[id] && (hostsParts(planOf(id)) || ROLE_STATS[id].plating || ROLE_STATS[id].bodies)) ? partsOf(id) : [],
     elite: eliteOf(id),
   };
 }

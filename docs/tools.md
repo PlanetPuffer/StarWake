@@ -177,7 +177,7 @@ whole. Each tool's own header says more.
   poses; on Cairn, in space or on a planet. A finished model says its own pictures (`rows`) and film (`scenes`) instead, as
   `docs/mockups/starwake-built/design.js` does. `--stills`: three pictures of each scene on a sheet, before filming. The design file is described in `scripts/studio/round.mjs`. A finished model's shot may be its black `outline`, or a `picture` from an earlier round. A row's `font` is how large its labels are; a scene's `up` tilts the picture.
   In a scene a thing may fly a `path`, and a capital stands with its bays open (`show: { kind: 'capital', id: 'bastion' }`): `docs/mockups/bolt-on-armour/design.js`. Or the scene
-  moves its own things: `play(t)` gives what stands where, the shots (`bolts`) and `rings`, and `events` the game's own bursts. A picture in `rows` may name its own `place`, 'gas' (the gas giant) too: `docs/mockups/sky-fortress/sheet.js`. For great models: `seat: [300, 800]`, `lens`, `high`, `tall`, `strip` (`docs/mockups/walkers/walkers.js`); the row of all has no haze.
+  moves its own things: `play(t)` gives what stands where, the shots (`bolts`) and `rings`, and `events` the game's own bursts. A picture in `rows` may name its own `place`, 'gas' (the gas giant) or another sky (`['dark', 1]`) too, and a thing in it its own `scale`: `docs/mockups/sky-fortress/sheet.js`. For great models: `seat: [300, 800]`, `lens`, `high`, `tall`, `strip` (`docs/mockups/walkers/walkers.js`); the row of all has no haze.
 - `node scripts/file-design.mjs <file> --in "<folder>" --name "<name>" --row "<what it is>" --state "<sent, chosen, built>"`: a
   picture or film into the designs folder beside the repository, with its row in that folder's README (see that file).
 - `node scripts/studio/draw.mjs <design.js> <out dir> [name ...] [--before <design.js>] [--no-films] [--no-tones]`: **show a
@@ -286,6 +286,9 @@ whole. Each tool's own header says more.
 - `node tests/tools/siteclear.mjs [<src folder>] [biome,...]`: planet surfaces' sites, how far a tour of their targets is, the
   guards round them and the seconds on the trigger to clear them, by biome (see that file); pass another checkout's
   `src` to compare.
+- `node tests/tools/satfight.mjs [--sectors 4,8,12] [--hands weak,average,good] [--ways none,alone,dish,all] [--stock] [--late s] [--seeds n]`:
+  how the fight above a planet goes with a navy's satellite over it, left alone, its dish broken or all of it, beside the same
+  sector without: wins, hull left, seconds, how often the dish was broken in time. For a change to `src/sim/rivalsat.js`.
 - `node tests/tools/walkerfight.mjs [--who never,average,good] [--sectors 5,8,12] [--fights 24] [--from 1 or 2000,3000 (pooled)] [--biomes desert,ice] [--ships a,b] [--guns a,b] [--by] [--hits n] [--wing]
   [--walker siege|keep|gantry] [--plan 2] [--launchers seeker,swarm] [--set sweep.damage=130] | --spots [--down]`: a planet's great walker fought by scripted pilots: won, died, the lowest a middle won fight got to and how long; `--spots`: what
   a ship held circling at each of 28 places round it loses in a minute, standing or (`--down`) on its knees, for "no safe spot"; `--hits`: its damage scale, to try another; `--wing`: with a wing called; `--plan`: so many of the Keep's guns, or the gantry's beam gun (1) and a turret (2), shot out first; `--launchers`: the secondaries flown (one seeker); `--set`: numbers of its own attacks tried without touching the source. For any change to
@@ -306,6 +309,9 @@ whole. Each tool's own header says more.
 - `node tests/tools/wardenfight.mjs [--how chase,round,over] [--guns pulse,scatter] [--second seeker] [--hands average,good] [--sector 8] [--seeds 8] [--try hull=80,turn=0.3]`:
   one warden fought alone by a scripted hand that flies straight at it, round it or over it: how long it lasts and what it lands; `--shots`: the share of
   its bolts that land on somebody who flies straight and who turns, by distance (`--role gunboat` for another's); `--wing`: what a beacon's wing does to it. For any change to its numbers.
+- `npm run film -- small-space <out folder> --sound`: a mine asleep, awake and blowing, the pickups, a warp gate from afar to through it, a convoy with
+  both freighters, each shot up, 53 s. `npm run shot -- small-things --gpu` (mines, yours too, pickups, the gate open, dead and as a hole) and `-- convoy-look --gpu`
+  (the freighters, shot up and lost); `npm run gpuframe -- --scenes gate,freighters`; the two freighters alone: `docs/mockups/freighter/built.js` (draw.mjs).
 - `npm run film -- old-capital <out folder>`: the ship you left fighting you with all you bought for it, 47 s: the side screen, its jump in and its crew's line, its
   plates and platforms, a plate shot off, its drones, its fall. `npm run shot -- old-capital` (it beside one nobody improved and a scarred one), `-- old-armed` (in a
   battle, all of it out); `npm run gpuframe -- --scenes raidnearbastion,raidold,raidscarred,oldbattle`; what it is worth against you: `--foe none|half|all` of `fleetwar` and `raid`.
@@ -443,6 +449,9 @@ whole. Each tool's own header says more.
   A tool that flies fights takes one too, for each process that flies them (`await holdSlot()` at its top, or `fightSlot()` in what
   spawns its `--one` children; a new such tool does the same); none on GitHub or under a test. A tool may hold for long, so once a
   timing test has waited two minutes no further tool starts, while tests go on until the tools there are have ended.
+- `npm run shot -- --check [scenario ...] [--side ...] [--sector N] [--size WxH]`: every scenario of `scripts/shot-scenarios.mjs` (or those
+  named) played through with no picture, on the real GPU, three browsers side by side; ends with those that threw, wrote `console.error` or
+  did not reach their state, exit code 1 if any. For a change that could stop the picture in a state no test draws (a material, a shader).
 - `node scripts/check-pr.mjs <n>`'s line "clashes with open PRs": the other open PRs a merge with this one would conflict in, and the
   files, leaving out those that conflict with main already.
 - `node scripts/check-pr.mjs <n> --slow`: the longer test files that read an exported name the PR changes (a name gone, a table with a new row that

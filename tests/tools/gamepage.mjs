@@ -15,6 +15,8 @@ export const SEED = 7, SECTOR = 9;
 const SPACE = (environment, seconds, then = '', changes = '') => `
   if (!sw.jumpToSector(${SECTOR}, { planet: false, twist: null, battle: null, capital: null, sectorSeed: ${seedFor(environment, 4242)}${changes} })) throw new Error('no sector');
   sw.sim.invincible = true; sw.advance(${seconds}); ${then}`;
+/** Page code: from `eye` to `to`, `ball` the middle ball of the field's first dead warship. */
+const HULKS = (eye, to) => `{ const s = sw.sim, V = s.player.flight.position.constructor, [d] = s.derelictHulks, ball = d.spheres[d.spheres.length >> 1]; ${FACE(eye, to)} }`;
 /** Page code: navy's cruiser `design` here for `till` (seconds, and what may end them), the ships of a last wave called about it. */
 const NAVY_WAVE = (design, side, till) => `${SPACE('belt', 1)} {
     const s = sw.sim, V = s.player.flight.position.constructor, c = s.callCruiser('${design}', new V(0, 0, -1)), at = (x, y, z) => new V(x, y, z).applyQuaternion(c.flight.quaternion).add(c.flight.position);
@@ -454,6 +456,10 @@ const GATE = () => `if (!sw.jumpToSector(5, { planet: false, twist: null, battle
     { const s = sw.sim; s.invincible = true; for (let i = 0; i < 150 && !s.gate; i++) { s.killAllEnemies(); sw.advance(2); } if (!s.gate) throw new Error('no gate'); for (let i = 0; i < 150; i++) sw.advance(1 / 60);
       const g = s.gate, n = g.normal;
       ${FACE('{ x: g.pos.x + n.x * 95, y: g.pos.y + n.y * 95, z: g.pos.z + n.z * 95 }', 'g.pos')} }`;
+/** Page code: an escort's convoy of three, both kinds of freighter in it, from close beside its lead. */
+const FREIGHTERS = () => `if (!sw.jumpToSector(5, { planet: false, twist: null, battle: null, capital: null, boss: null, sectorSeed: ${seedFor('belt', 4248)}, mix: { kind: 'escort', wing: 0 } })) throw new Error('no sector');
+    { const s = sw.sim; s.invincible = true; for (let i = 0; i < 240; i++) sw.advance(1 / 60); const [a] = s.freighters, V = a.flight.position.constructor, by = (x, y, z) => new V(x, y, z).applyQuaternion(a.flight.quaternion).add(a.flight.position);
+      ${FACE('by(-34, 12, -24)', 'by(6, 0, 22)')} }`;
 /** Page code: the air over two armies filled, all of it round the front, and five more shot down. */
 const FULL_AIR = `{ const { sim } = sw, { air, theirs, field: { at } } = sim.groundFight, up = () => [...air.theirs, ...air.ours].filter((e) => e.alive);
     for (let t = 0; t < 200 && (air.theirs.length < 7 || air.ours.length < 4); t++) { for (const e of up()) e.dmg.hull = e.dmg.hullMax = 1e5; sw.advance(1); }
@@ -509,6 +515,7 @@ export const SCENES = {
   lastwatch: LASTWATCH, // the story's old guard close to, his star up
   helped: HELPED(true), // he beside you in a fight; `unhelped`: the same without him
   unhelped: HELPED(false),
+  freighters: FREIGHTERS(), // an escort's three freighters, from beside the lead
   gate: GATE(), // an ordinary sector's gate open and lit, filling the picture
   menders: MENDERS, // a wreck close by, its drones at your hull
   brood: SPACE('belt', 6, `{ // an elder brood close round you and a dozen wild creatures ahead: their hides at their largest on screen
@@ -526,6 +533,8 @@ export const SCENES = {
     for (let k = 0; k < 30; k++) { for (const [ship, p] of pose) { ship.flight.position.copy(p); ship.flight.velocity.set(0, 0, 0); } sw.advance(1 / 60); }
   }`),
   wrecks: SPACE('wrecks', 8),
+  hulks: SPACE('wrecks', 1, HULKS('ball.pos.clone().multiplyScalar(-1).setLength(760).add(ball.pos)', 'ball.pos')), // the field's dead warships, most of them in view
+  hulknear: SPACE('wrecks', 1, HULKS('ball.pos.clone().add(new V(0.4, 0.5, 1).setLength(2.3 * ball.radius))', 'ball.pos')), // one across the whole view
   snare: SNARED(450), // a jump trap: the Snare where you drop in, its tear, lines and first wave
   snarenear: SNARED(130), // by one of its joints: the machine filling the view
   wreck: WRECK('new V(330, 300, -520)', 'new V(0, 0, 0)'), // the dead ship, the whole of it in view
@@ -1005,6 +1014,10 @@ export const SCENES = {
       while (fight.broken.length < 9) fight.broken.push(fight.broken[0] ?? 'wall1');
       const at = new V().copy(${at}), to = fight.town.flight.position.clone(); to.lerp(fight.cruiser.flight.position, ${1 - down});
       f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, to, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`])),
+  // A great satellite of the Hegemony's over the planet you attack (sim/rivalsat.js), filling the view, its wave about it.
+  rivalsat: `if (!sw.jumpToSector(12, { territory: { kind: 'rival', sides: ['hegemony'] }, mix: { kind: 'solo', wing: 0 }, planet: true, spaceWaves: 2, boss: null, capital: null, battle: null, sectorSeed: 4245 })) throw new Error('no sector');
+    { const { sim } = sw, c = sim.rivalSat, f = sim.player.flight, M = sw.gfx.camera.matrix.constructor, V = f.position.constructor; if (!c) throw new Error('no satellite'); sim.invincible = true; sw.advance(16);
+      f.position.copy(new V(-130, 90, -300).applyQuaternion(c.flight.quaternion).add(c.flight.position)); f.velocity.set(0, 0, 0); f.throttle = 0; sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, c.flight.position, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`,
   // …and a siege of it as the most of them are up: raiders, two dropships, the cruiser and your base's ships, all before you.
   overcairnfull: `if (!sw.attackBase('full', 'hegemony', 'siege', null, 'space')) throw new Error('no attack');
     { const { sim } = sw, f = sim.player.flight, fight = sim.baseFight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, at = fight.way.clone().multiplyScalar(-420).add(new V(0, 120, 0)); sim.invincible = true;

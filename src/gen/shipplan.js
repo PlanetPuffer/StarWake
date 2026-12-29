@@ -12,6 +12,7 @@ import { HULL_REACH, livingHullDesign } from './hullplan.js';
 import { SINK, cannon, pair, part, shell, tube } from './parts.js';
 import { hardwareParts } from './hardware.js';
 import { DROPSHIPS } from './shipkit/dropships.js';
+import { FREIGHTER_LOOKS } from './shipkit/freighters.js';
 import { KIT_DESIGNS, fittedOf } from './shipkit/fit.js';
 import { AIRFIELD_REACH, GROUND } from './shipkit/ground.js';
 import { ATTACKERS } from './shipkit/vehicles.js';
@@ -70,7 +71,7 @@ export const ROLE_RADIUS = {
   // (tests/partsfit.test.js).
   pdturret: [6.4, 7.2], bay: [12, 13], engine: [16, 18], emitter: [7, 8], terracegun: [15, 16.5], firenode: [11, 12], coolant: [12, 13], coupling: [15, 16], forge: [22, 24],
   crawlerrack: [6, 7], crawlergun: [5, 9.5], // …and a command crawler's, whose size its own drawing gives (shipkit/crawlers.js)
-  lampgun: [6.4, 7.2], breech: [11, 12], recoilram: [9, 10], keellens: [10, 11], linewinch: [13, 14], sterngate: [20, 21], hornpeak: [12, 13], sterndrive: [15, 16], // a cruiser's parts (gen/cruiserplan.js), as big to a shot as they are drawn
+  lampgun: [6.4, 7.2], breech: [11, 12], recoilram: [9, 10], keellens: [10, 11], satdish: [16, 17], satheart: [15, 16], linewinch: [13, 14], sterngate: [20, 21], hornpeak: [12, 13], sterndrive: [15, 16], // a cruiser's parts (gen/cruiserplan.js), as big to a shot as they are drawn
   leech: [1.4, 1.8], jelly: [3.5, 4.5], spore: [0.7, 0.9], mimic: [6, 8], needlefin: [1.1, 1.4], veilwing: [3.6, 4.4], skimmer: [2, 2.5], rider: [1.8, 2.2],
   husk: [1.5, 3], // the Bloom's growth on a wreck, planned at the wreck's size (see gen/fusion.js growthPlan)
   barbshell: [3.2, 4],
@@ -1394,11 +1395,11 @@ function tenderDesign(r) {
 // ---------- the allied freighter (see sim/distress.js) ----------
 
 /**
- * An allied freighter: a long cargo spine with a bridge at its nose, rows of cargo pods clamped down both flanks (and,
- * stacked, along its back too), and a block of four heavy engines at its tail. Worn like your ships, with a patched
- * pod or two. No guns.
+ * An allied freighter as the sim has it and as it breaks: a long cargo spine, pods down both flanks (and, stacked, along its back
+ * too), a block of engines at its tail. No guns. It is drawn by shipkit/freighters.js as `look`, one of FREIGHTER_LOOKS, or as its
+ * seed has it, from a stream of its own: what this draws from `r` comes before its radius and its paint, so it stays as it is.
  */
-function freighterDesign(r) {
+function freighterDesign(r, _, look = r.fork('look').pick(FREIGHTER_LOOKS)) {
   const L = r.range(15, 17), W = 1.2, H = 1.1;
   const spine = part('spine', 'chamfer', [W, H, L], [0, 0, 0], { taper: [0.85, 0.85] });
   const bridgeZ = -L / 2 + 0.9;
@@ -1430,7 +1431,7 @@ function freighterDesign(r) {
   const mast = r.range(0.9, 1.3), side = r.chance(0.5) ? 1 : -1;
   parts.push(part('antenna', 'cylinder', [0.06, 0.06, mast], [side * W * 0.5, H * 1.15 + mast / 2, bridgeZ + 0.5], { rot: [Math.PI / 2, 0, 0], material: 'dark' }));
   parts.push(part('lamp', 'sphere', [0.22, 0.22, 0.22], [side * W * 0.5, H * 1.15 + mast, bridgeZ + 0.5], { material: 'glow' }));
-  return { design: stacked ? 'stacked' : 'flat', parts, engines, guns: [] };
+  return { design: look, parts, engines, guns: [] };
 }
 
 // ---------- a navy's landing force (see sim/landingforce.js) ----------
@@ -1949,7 +1950,7 @@ const DESIGNS = {
   carrier: [(r, loadout, form = 3) => carrierPlan(form)], turret: [turretDesign], hangar: [hangarDesign],
   deckgun: [WARSHIP_PARTS.deckgun],
   pdturret: [turretDesign], terracegun: [turretDesign], bay: [hangarDesign], engine: [ventDesign], emitter: [emitterDesign], firenode: [nodeDesign], coolant: [capacitorDesign], coupling: [capacitorDesign], forge: [nodeDesign], root: [rootDesign], // a capital ship's parts, in its bosses' parts' designs
-  crawlerrack: [nodeDesign], crawlergun: [nodeDesign], lampgun: [nodeDesign], breech: [capacitorDesign], recoilram: [capacitorDesign], keellens: [capacitorDesign], linewinch: [capacitorDesign], sterngate: [capacitorDesign], hornpeak: [capacitorDesign], sterndrive: [capacitorDesign], // a cruiser's: sized here, drawn by its own mesh (render/cruiser.js)
+  crawlerrack: [nodeDesign], crawlergun: [nodeDesign], lampgun: [nodeDesign], breech: [capacitorDesign], recoilram: [capacitorDesign], keellens: [capacitorDesign], satdish: [capacitorDesign], satheart: [capacitorDesign], linewinch: [capacitorDesign], sterngate: [capacitorDesign], hornpeak: [capacitorDesign], sterndrive: [capacitorDesign], // a cruiser's: sized here, drawn by its own mesh (render/cruiser.js)
   dreadnought: [(r, loadout, form = 3) => dreadnoughtPlan(form)], vent: [ventDesign],
   broadside: [WARSHIP_PARTS.broadside], slab: [WARSHIP_PARTS.slab], rack: [WARSHIP_PARTS.rack], core: [WARSHIP_PARTS.core], // the Dreadnought's (gen/warships)
   bridge: [WARSHIP_PARTS.bridge], // the Carrier's
@@ -1992,7 +1993,7 @@ const scaleSolid = (b, s) => ({ ...b, center: scale3(b.center, s), ...(b.type ==
  * stock guns alone; the ship is never sized by it, so neither its hull nor its radius depends on what you fit. A
  * design is sized by how far its parts reach, or by its own `reach` (a
  * vehicle, whose trims size nothing).
- * A boss with forms (sim/boss.js BOSS_FORMS) is planned as its `form`, counted from 1, says; its last if none is given.
+ * A boss with forms (sim/boss.js BOSS_FORMS) is planned as its `form`, counted from 1, says; its last if none is given. A freighter's `form` is its look (shipkit/freighters.js).
  * A raider role has no design here (a side builds it: see sidekits.js), so planning one throws.
  */
 export function planShip(rng, role, radius = null, loadout = null, grow = 1, form = undefined) {

@@ -201,7 +201,7 @@ const fairFor = (w, e) => !(w.bought && e.mount?.host.capital) && fair(e) && !sp
  * Whether `e` is yours to take: a bounty's ace or an intercept's courier (see intercept.js). A wingman goes for one only
  * as your target or when it shot the wingman (see huntable); a called strike and a formation wingman's shots pass it by.
  */
-export const yoursToTake = (e) => Boolean(e.ace) || e.role === 'courier';
+export const yoursToTake = (e) => Boolean(e.ace) || e.role === 'courier' || e.mount?.host.unspoken === true;
 
 /**
  * May wingman `w` go for `e` (`sim`'s): fair game, and if it is yours to take (see yoursToTake), your target or the one

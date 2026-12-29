@@ -2294,3 +2294,8 @@ it), and add new deferred findings here in the PR that defers them.
 
 - A hit that holds its wound, and a thread cut at both ends, make no sound of their own (`starwakeWreck` `held`, `falls`).
 - The clear way out of the wreck is found for your line only: with a planet between, the Starwake can graze it on its way to the tear and leave with a few hundredths less hull.
+
+## Dead warships (space-wrecks)
+
+- Where a dead warship is torn deepest you hit it 0.29 of a radius (10 to 19 units) outside what is drawn; a shallower wound would close it, and look flatter.
+- One step of 4 to 5 ms is left when a wreck in two pieces is stripped: the first of `finishSteps` in `src/gen/shipkit/kit.js`, which copies every triangle before it yields.
