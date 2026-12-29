@@ -41,7 +41,7 @@ const TRIES = 14;
 const FALLEN = 24;                                 // the last so many that fell here are driven round
 const LIES = 9;
 
-/** The squads of a battle's `armies` over `field` (battlefield.js): `rng` their own stream, `on(a, u)` how far along its way what stands at `u` is for army `a`; `a.bar` the gun or bunker that keeps the place it is to take from falling, or null, and `a.lasts` whether nobody is to come on either side; `passed(a, u)` with nobody to come on either side, the nearest of the other army's that has got by whoever is `u` along its way, or null; `walked`: a great walker has the strip's wide side to itself. */
+/** The squads of a battle's `armies` over `field` (battlefield.js): `rng` their own stream, `on(a, u)` how far along its way what stands at `u` is for army `a`; `a.bar` the gun or bunker that keeps the place it is to take from falling, or null, `a.lasts` whether nobody is to come on either side, and `a.presses` whether that place is open to it, by you: it goes on without a halt; `passed(a, u)` with nobody to come on either side, the nearest of the other army's that has got by whoever is `u` along its way, or null; `walked`: a great walker has the strip's wide side to itself. */
 export function createSquads({ field, armies, rng, on, passed = () => null, walked = false }) {
   const { at, ways } = field, fallen = [], stands = [];
   const uAt = (a, along) => (a.way > 0 ? along : on(a, along)); // (it is its own way back)
@@ -227,6 +227,7 @@ export function createSquads({ field, armies, rng, on, passed = () => null, walk
     squad.stuck = past && gone < squad.came + PASSED.by ? squad.stuck + dt : 0;
     if (squad.stuck === 0) squad.came = gone;
     if (squad.stuck > PASSED.after) turns(a, squad, mark, over);
+    else if (a.presses && squad.turns === null && fights && squad.order !== 'yield' && (squad.order !== 'rush' || squad.left <= 0)) begin(squad, 'rush', rng.range(...RUSH.takes));
     else if (squad.order === 'drive') { if (fights) begin(squad, 'hold', rng.range(...HOLDS)); }
     else if (squad.left > 0) return true;
     else if (squad.turns !== null) turned(a, squad);
@@ -302,7 +303,7 @@ export function createSquads({ field, armies, rng, on, passed = () => null, walk
     let s = war.scrapes[war.next];
     while (s && s.along < war.u - 0.5) {
       s = war.scrapes[++war.next];
-      if (foeAhead(a, v) < FIGHTS && squad.order !== 'yield') { war.holds = rng.range(...SITS); return halts(v); }
+      if (foeAhead(a, v) < FIGHTS && squad.order !== 'yield' && !a.presses) { war.holds = rng.range(...SITS); return halts(v); }
     }
     const before = war.scrapes[war.next - 1];
     war.dug = Boolean((s && Math.hypot(s.x - p.x, s.z - p.z) < 14) || (before && Math.hypot(before.x - p.x, before.z - p.z) < 14));
@@ -332,8 +333,6 @@ export function createSquads({ field, armies, rng, on, passed = () => null, walk
     muster, letOut, finds, joins, pace,
     /** All of army `a` gives ground for `takes` seconds. */
     yields(a, takes) { for (const squad of a.squads) begin(squad, 'yield', takes); },
-    /** …and all of `a` that holds or drives pushes on for as long. */
-    pushes(a, takes) { for (const squad of a.squads) if (squad.turns === null) begin(squad, 'rush', takes); },
     /** Whether `v` may turn its gun to `e`: it lies across the line from it, not along it. What keeps the place it is to take, and the last of theirs, it fires at wherever they are: they may stand beside it. */
     bears(a, v, e) {
       if (a.lasts || e === a.bar) return true;

@@ -45,7 +45,7 @@ export const TAKES = Object.freeze({ near: 60, for: 4 });
 /** The battle won with their army spent, or lost, the places left with no gun or bunker standing turn to whoever has it, one so long after another (s): four at the most. */
 export const TURNS = 1;
 
-/** The next place before your army has lost its last gun to you, your wing or a bombing run you earned: whoever of theirs is on the ground gives ground for so long (s), and yours pushes on for as long. The same again as the one before it falls, if you had broken it already. */
+/** The next place before your army has lost its last gun to you, your wing or a bombing run you earned: whoever of theirs is on the ground gives ground for so long (s), and yours pushes on without a halt till it has it (warsquads.js `presses`). The same as the one before it falls, if you had broken it already. */
 export const OPENED = 14;
 
 const PAST = 24;                 // they go this far past the mast of the place they are to take
@@ -70,7 +70,7 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
   const { sim, emit } = world, rng = createRng(seed).fork('ground war'), { at } = field, [mine, open] = ROLES[role], thirds = thirdsAt(sector), stage = stageOf(sector);
   const along = (ship) => at.u(ship.flight.position.x, ship.flight.position.z);
   const places = field.places.map((p, i) => ({ ...p, n: i, side: i < mine ? yours : i < mine + open ? null : theirs, held: 0, by: null, gun: null, bunker: null, opened: false, spot: p.mast, from: { gun: p.gun, bunker: p.bunker } }));
-  const armies = [yours, theirs].map((side, k) => ({ side, way: k ? -1 : 1, fore: -Infinity, kinds: null, marks: [], prey: null, foe: null, driven: null, squads: [], paths: null, forces: null, skips: 0, alone: false, lasts: false, bar: null, slow: 1, shaken: 0, ways: [{ from: 'end', points: null, breach: 0 }] }));
+  const armies = [yours, theirs].map((side, k) => ({ side, way: k ? -1 : 1, fore: -Infinity, kinds: null, marks: [], prey: null, foe: null, driven: null, squads: [], paths: null, forces: null, skips: 0, alone: false, lasts: false, bar: null, slow: 1, shaken: 0, presses: false, ways: [{ from: 'end', points: null, breach: 0 }] }));
   armies[0].foe = armies[1];
   armies[1].foe = armies[0];
   armies[0].prey = []; // (theirs go for you and your wing, as at Cairn, and their flak tanks, with neither in reach, for your navy's fliers)
@@ -199,11 +199,10 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
     turns(p, a);
     if (a.prey) gives(goal(a));
   }
-  /** `p` is the next before your army, and you have broken what held it: theirs falls back from it, yours pushes on. */
+  /** `p` is the next before your army, and you have broken what held it: theirs falls back from it. */
   function gives(p) {
     if (!p?.opened || guarded(p)) return;
     squads.yields(armies[1], OPENED);
-    squads.pushes(armies[0], OPENED);
   }
   /** Place `p` is `a`'s from now on. */
   function turns(p, a) {
@@ -231,6 +230,7 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
       if (a.fore === -Infinity) a.fore = 0;
       const p = goal(a);
       a.limit = (p ? on(a, p.u) : (PLACES - 1) * APART) + PAST;
+      a.presses = Boolean(a.prey && p?.opened && !guarded(p));
       a.bar = p?.gun?.alive ? p.gun : p?.bunker?.alive ? p.bunker : null;
     }
   }
