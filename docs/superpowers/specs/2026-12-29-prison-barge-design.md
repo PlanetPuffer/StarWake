@@ -58,8 +58,8 @@ begins on somebody she holds.
 - **Scrap guns**: every 8 to 6 s, up to 900 away; the barrels glow for 1 s, then 27 torn plates a bank, 18 damage each before the sector's scale.
   Murderous close in, thin far out. The barrels are fast in her bow, so she aims with her whole hull: she fires only when where you will be as the plates
   come is within 4 degrees across and 5 over of her bow. Fly on as you are and they meet you; turn as the barrels glow and they do not. Not begun on one
-  she holds nearer than 380. Every 18 s, as they come ready, she turns in for up to 26 s or two blasts, by whichever side meets you sooner (against you, if
-  you circle faster than she turns), at 26 a second and no faster round than ever.
+  she holds nearer than 380. Every 20 s, as they come ready, she turns in for one blast, at 14 a second, by whichever side meets you sooner (against you, if
+  you circle faster than she turns), for as long as that takes and 7 s more; where there is room (see Built, her course).
 - **Rocket drums** (PR 2): eight rockets a drum, one after another, that can be shot down; a drum refills in 9 s.
 - **Broadside** (PR 3): the windows of one side light from bow to stern, then fire in that order; the gap between two decks is the way through.
 - **Corkscrew** (PR 2): a drum's eight at once, winding round one line; through the middle or wide of it.
@@ -114,17 +114,28 @@ PR 5), met by a route card from sector 4. Until then a debug key alone brings he
 see and hold their fire. Her stages come and quicken both attacks. She is in no pool and on no encounter page. Rulings and figures:
 
 - Her size stays as on the film, the emitter on its tower (the coordinating session's rulings).
-- **A frame** at 1728x1000, ratio 2: 6.4 ms on High and 2.3 on Low, held in her beam with scrap in the air 6.5 and 2.4 (the Organ 5.9 and 1.6; 12 is the
+- **A frame** at 1728x1000, ratio 2: 6.4 ms on High and 2.3 on Low, held in her beam with scrap in the air 6.5 and 2.4, and 5.9 and 2.2 as the beam is drawn now (the Organ 5.9 and 1.6; 12 is the
   most). Her 148,904 triangles cost some 0.5 ms more than the Organ's 69,384, so she is drawn whole at any distance. Her hull is built in smaller steps on
   her way in; warned of as a wave does it, no frame is late as she comes, fires or holds you (`node tests/tools/bossframes.mjs barge`).
-- **The beam** is a faint glow round a thin core and thins away within 420 of your eye, so what it holds and the sky show through.
+- **The beam** reaches the ship it holds from every camera. It used to thin away within 420 of your eye, and your ship is 11 off it: so it seemed to end on her
+  own flank. Now it is a cone, 11 to each side at her emitter and 1.5 at the ship held, no less than two fifths as bright near your eye, with its light about the
+  ship. The line that finds you, and the one that stands, are seen all the way too.
 - **The scrap went low and wide** because she steered her middle at where you were and fired at anyone within 22 degrees, while the barrels are fast, 32
   below her middle and spread their plates over 9 across and 7 over. She now steers the guns' own line at where the plates will meet you, her turn
-  while they glow counted in. Their glow could not be seen at all (the breeches faced backwards): now it can. Flown round
-  steadily for 200 s, from 500 to 850 off at 100 to 140 a second: 3 to 10 blasts, 3 plates of each on you (before: none to 7 blasts, and past 500 off never a plate).
+  while they glow counted in. Their glow could not be seen at all (the breeches faced backwards): now it can. Her aim also
+  shook every other step, for where her guns will be hung on the turn she had made the step before: that is read steadily now. Flown round for 200 s, her beam
+  off, at a steady 100 to 140 a second, 500 to 850 off: 2 to 7 blasts, 5 at the middle, 3 plates of each on you. By a pilot at a cruise, her beam on, from five sides: 600 to 850 off
+  2 to 5 (3.7 at the middle; before, 0 to 8 and 3.2), and 500 off, where her prows pass, 0 to 6 (0 to 1).
+- **Her course** (`tests/bosscourse.test.js`, the limits of every other boss): it was set for a ship half as wide as she is, and shorter. Her half beam is 250; her legs
+  end 860 off you, not 520, for a leg that ends within her own length brings her prows round through you; 34 a second, and she brakes at 9. She steered round every
+  rock within half a kilometre and so never flew the leg she had chosen: she asks 150 of them (she breaks what she touches). A leg is asked for room between her bow, middle and stern as
+  well. Worst figures, without a turn-in and before: 177 from one parked at the arena's edge (-39; the limit 90), 83 clear of a body one hides by (-76; 0).
+- **Her turn-in** needs 110 round the whole of her, whichever way she lies, from a body, the edge and one who stands still, and is left when that runs out. One who flies (35 a second and up) passes
+  her bow by himself. Her rows in that test: parked from 150 before her prows (the others' from 86 to 120: a hull this long, at the speed of her legs, can neither stop
+  nor turn off somebody put 100 before it), circled 700 off (at 400 a pilot is inside her), 75 degrees round you a minute, her legs watched for 180 s.
 - **The dying light** of a beam stays on the emitter's line and is out at once where her own hull or a rock cuts it. A wingman sees that the line or the
   scrap is for him, and boosts when held; a beam at him is over and above yours, as every boss's. Each way you come loose is said once.
 - **Her end**: the beam, the ice and the warning go with her at once; plates in the air fly on, harmless, and burn out in 1.2 s; she breaks in three.
-- **A first idea of the length**, `bossfights.mjs`, 2 seeds: at sector 4, 45 to 62 s with a full kit, 58 half, 86 stock; at sector 8, 59 to 96, 87 and 156. The full
+- **A first idea of the length**, `bossfights.mjs`, 2 seeds: at sector 4, 46 to 63 s with a full kit, 58 half, 81 stock; at sector 8, 64 to 82, 83 and 135. The full
   kits at 8 are over the 30 to 60 meant: PRs 2 to 5 set her hull, no band holds her yet. The scripted pilots do not know how long she is and fly into her,
   so what they take says little of her guns.
