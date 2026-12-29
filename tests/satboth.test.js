@@ -253,6 +253,28 @@ test('crossing with nothing done between changes nothing of it', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(was)), was, 'plain');
 });
 
+test('broken above and below, their cruiser makes up for what it spent on it: more shots, sooner each, over no later than ever, wherever you are and however often you cross', () => {
+  for (const size of ['assault', 'siege']) for (const above of [false, true]) for (const crosses of [false, true]) {
+    const o = { kind: 'both', base: withSat(4, BARE), quiet: true, size, above };
+    let sim = baseSim(o), t = 0;
+    const pass = (s) => { fly(sim, s); t += s; };
+    while (!record(sim).sat.broken) pass(1);
+    const { cruiser, sat } = record(sim), left = shotsLeft(record(sim));
+    assert.equal(sat.struck, 4);
+    assert.equal(cruiser.gone, 4);
+    assert.equal(left, ABOVE.shots[size] - 4 + ABOVE.again[size]);
+    assert.ok(cruiser.due <= ABOVE.every[size] - ABOVE.sooner[size] + 0.1 && cruiser.due > 14, `${size} ${above} ${cruiser.due}`);
+    if (crosses) {
+      sim = crossed(sim, o);
+      assert.equal(shotsLeft(record(sim)), left, 'as many after a crossing');
+    }
+    const had = shotsLeft(record(sim));
+    pass(cruiser.due + ABOVE.every[size] - ABOVE.sooner[size] + 1);
+    assert.equal(had - shotsLeft(record(sim)), 2, `${size} ${above} ${crosses}: two more by then`);
+    assert.ok(t + record(sim).cruiser.due + (had - 3) * record(sim).cruiser.every < 420, 'over in seven minutes');
+  }
+});
+
 test('to and fro makes no shield, hull or shot anew: it stands as many of the cruiser\'s shots, wherever each of them lands', () => {
   for (const [level, stands] of [[1, 2], [2, 3], [3, 3], [4, 4]]) {
     const o = { kind: 'both', base: withSat(level, BARE), quiet: true };

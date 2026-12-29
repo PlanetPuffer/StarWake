@@ -31,7 +31,7 @@ export const SAT_GUNS = Object.freeze({ damage: 8, every: 0.8, reach: 600, speed
 export const SAT_MISSILES = Object.freeze({ count: 4, every: 12, damage: 30, reach: 700, speed: 150, turn: 1.9, life: 7 });
 /** Your own dock: so near a free berth, slower than `slow` u/s, for `held` s; `gives` of your hull, and all your shield. Within `near` of one you are told of it and within `shows` it is marked, if you need it. */
 export const DOCK = Object.freeze({ near: 170, shows: 700, within: 40, slow: 15, held: 3, gives: 0.5 });
-/** The great gun: ready at each of `at` s and no sooner than `gathers` s after its last shot; at what you or your wing hit within `lately` s. A shot ready for `waits` s with nothing hit by you in them is its own to place: at the heaviest of what the base's guns and ships hit within `lately` s. `cruiser`, `dropship`: the share of its hull it takes, and none is left under `least`.
+/** The great gun: ready at each of `at` s and no sooner than `gathers` s after its last shot; at what you or your wing hit within `lately` s. A shot ready for `waits` s with nothing hit by you in them is its own to place: at the heaviest of what the base's guns and ships hit within `lately` s; that spoils no shot of the cruiser's. `cruiser`, `dropship`: the share of its hull it takes, and none is left under `least`.
  * On the ground: `vehicle`, of each within `wide` of its mark, and they stand still for `stops` s; never so near a ship of yours as `spares`, nor the wall as `wall`.
  */
 export const GREAT_SHOT = Object.freeze({ at: Object.freeze([100, 150, 200]), gathers: 10, lately: 10, waits: 20, cruiser: 0.1, dropship: 0.25, vehicle: 0.5, least: 0.25, turns: 0.9, aims: 0.04, wide: 35, stops: 6, spares: 60, wall: 45 });
@@ -55,7 +55,7 @@ export const satBegins = (level) => ({ level, broken: false, hull: null, shield:
 
 /**
  * What it is wherever you are in the attack, over Cairn or on its ground, told of as at `place`: its hull and shield, what the cruiser's shots do to it, and when its great gun may fire. `from`: its record as you came, `t` s into the attack.
- * `every`: s from one of their cruiser's shots to the next. `marks(ship)`: what the great gun goes for of what is hit, or null; `clear(mark)`: whether its shot may land there.
+ * `every`: s from one of their cruiser's shots to the next, in an attack above and below (there it fires `faster` at Cairn once this is broken: cruiserabove.js). `marks(ship)`: what the great gun goes for of what is hit, or null; `clear(mark)`: whether its shot may land there.
  */
 function createStation({ sim, emit }, { level, place, from, t, every, marks, clear = () => true }) {
   const as = SAT_LEVELS[level - 1], scale = sim.difficulty.hull, { at: times, gathers, lately, waits, least } = GREAT_SHOT;
@@ -97,7 +97,7 @@ function createStation({ sim, emit }, { level, place, from, t, every, marks, cle
       }
       dmg.hull = 0;
       alive = false;
-      emit({ type: 'yourSat', what: 'broken', design, level, pos: place.clone() });
+      emit({ type: 'yourSat', what: 'broken', design, level, faster: every !== undefined, pos: place.clone() });
       return true;
     },
     /** `dt` more of the attack. */
@@ -150,7 +150,7 @@ function createStation({ sim, emit }, { level, place, from, t, every, marks, cle
 
 /**
  * The satellite at `level` (1 to 4) standing at `stands` ({ place, up, faces }). `world`: `{ sim, emit, body(plan, at, quaternion, struck) (its solid hull), bolt(from, vel, damage, life, body), missile(from, dir, target, spec, body),
- * cripple(share, least) (their cruiser: cruiserwave.js) }`. `raiders()`: theirs that fly; `force()`: their dropships, up here or gone; `cruiser()`: theirs, or null. `from`: its record as you came, `t` s into the attack (baseboth.js), which `kept` gives again.
+ * cripple(share, least, spoils) (their cruiser: cruiserwave.js) }`. `raiders()`: theirs that fly; `force()`: their dropships, up here or gone; `cruiser()`: theirs, or null. `from`: its record as you came, `t` s into the attack (baseboth.js), which `kept` gives again.
  */
 export function createSatellite({ sim, emit, body: solid, bolt, missile, cripple }, { level, stands, raiders, force, cruiser, every, from = satBegins(level), t = 0 }) {
   const plan = SAT_PLANS[level - 1], inverse = new Quaternion();
@@ -270,7 +270,7 @@ export function createSatellite({ sim, emit, body: solid, bolt, missile, cripple
     if (!g.ready || Math.abs(wrap(to - g.turn)) > GREAT_SHOT.aims || Math.abs(aim - g.aim) > GREAT_SHOT.aims) return;
     const mouth = new Vector3().copy(g.at).addScaledVector(_a, g.long), on = foe === cruiser() ? 'cruiser' : 'dropship';
     let spoilt = false;
-    if (on === 'cruiser') spoilt = cripple(GREAT_SHOT.cruiser, GREAT_SHOT.least);
+    if (on === 'cruiser') spoilt = cripple(GREAT_SHOT.cruiser, GREAT_SHOT.least, !great.own);
     else cripples(foe.dmg, GREAT_SHOT.dropship, GREAT_SHOT.least);
     g.kick = 1;
     station.fires({ on, spoilt, design: foe.design ?? null, from: mouth, pos: foe.flight.position.clone() });

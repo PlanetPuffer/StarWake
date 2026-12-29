@@ -236,7 +236,7 @@ test('left alone it picks for itself: the cruiser before a dropship, of what the
   assert.equal(its(f.events, 'fires').length, 0);
   on(f, 6, { until: () => its(f.events, 'fires').length > 0, each: () => { fight.takes(ship, -9); fight.takes(cruiser.vital[0], -9); } });
   const [shot] = its(f.events, 'fires');
-  assert.deepEqual([shot.on, shot.own], ['cruiser', true]);
+  assert.deepEqual([shot.on, shot.own, shot.spoilt], ['cruiser', true, false]);
   assert.match(messageFor(shot, sim).news.text, /^CAIRN'S MARK · GREAT GUN HIT THE /);
 });
 
