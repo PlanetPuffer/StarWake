@@ -207,7 +207,7 @@ test('a boss stays in its staged phase for 30 s, alive, in every phase, at every
       });
       assert.equal(left, null, `${id} ${variant.key} phase ${phase}: left it at ${left?.toFixed(1)} s`);
       assert.equal(shattered, phase > 1 && id === 'prism', `${id} ${variant.key} phase ${phase}: shattered only in a phase that shatters`);
-      if (!shattered && id !== 'greatgate') assert.ok(show.staged.ships.filter((e) => e.mount).every((p) => p.alive), `${id} ${variant.key} phase ${phase}: a part died`); // a shatter breaks its parts off; the Gate throws pieces of its own ring from its fourth stage
+      if (!shattered && (id !== 'greatgate' || phase !== 4)) assert.ok(show.staged.ships.filter((e) => e.mount).every((p) => p.alive), `${id} ${variant.key} phase ${phase}: a part died`); // a shatter breaks its parts off; the Gate throws pieces of its own ring in its fourth stage
     }
   }
 });
@@ -394,6 +394,10 @@ test("a boss under fire that would kill it stops at its floor, in its phase, in 
       const over = (e) => e.dmg.hull > e.dmg.floor * e.dmg.hullMax + 1e-6;
       for (let k = 0; k < 150 && hit.some(over); k++) {
         pound(show.sim, hit.find(over), 1e9);
+        play(show, 0.25);
+      }
+      if (id === 'greatgate') for (let k = 0; k < 60; k++) { // and stays there: its last stand, which ends its floor, is no part of a show
+        pound(show.sim, boss, 1e9);
         play(show, 0.25);
       }
       for (const e of hit) {
