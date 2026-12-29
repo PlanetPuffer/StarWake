@@ -43,7 +43,7 @@ export const SCENES = {
     set: () => { begin(); on(() => fight.above.here && fight.above.due < 30 && fight.sat.kept.struck > 0); f.position.set(0, sim.terrain.ceiling - 250, 300); climb(95); }, fly: () => climb(95),
   },
   above: {
-    words: 'Up there you can hit its gun as it takes aim', seconds: 8, up: OUT, fov: 50,
+    words: 'Up there, hit their gun as it takes aim on your satellite', seconds: 8, up: OUT, fov: 50,
     set: () => { begin(); on(() => fight.above.here && fight.above.due < 32 && fight.sat.kept.struck > 0); cross(); on(() => fight.cruiser?.volley && fight.cruiser.wait < 4); },
     fly: () => { f.position.copy(off(0, 700, 900)); f.velocity.setLength(1); }, eye: (u) => off(-330 + 50 * u, 120, -430), at: () => off(0, -20, 0),
   },
@@ -54,7 +54,7 @@ export const SCENES = {
     eye: (u) => from(foe, 160 - 20 * u, 46), at: () => foe.flight.position.clone().add(v(0, 24, 0)),
   },
   falls: {
-    words: 'Broken, it burns down behind the hills. You fix it after', seconds: 9, seat: true,
+    words: 'Broken, it comes down burning. You fix it after', seconds: 9, seat: true,
     set: () => { begin(1); on(() => fight.sat.left === 1 && fight.above.due < 2.2); watch(); }, fly: () => watch(),
   },
   next: {
