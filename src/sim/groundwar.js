@@ -36,8 +36,8 @@ const RATTLE = Object.freeze({ ...BUNKER, arm: 'rattle' });
 export const FIRE = Object.freeze({ spotted: 5, yours: 1.7, theirs: 1.9, crawler: 2, dugIn: 0.6 });
 /** From sector 3, 5, 8 and 12 on: how many times its hull each vehicle of a squad has, of either army, and each gun and bunker… */
 export const TOUGH = Object.freeze([3, 2.5, 1.4, 1.2]);
-/** …and how much of a hit you and your wing take. */
-export const HITS_YOU = Object.freeze([1.5, 1.2, 0.65, 0.6]);
+/** …and how much of a hit you and your wing take, whoever of theirs it is from. */
+export const HITS_YOU = Object.freeze([1.5, 1, 0.65, 0.6]);
 /** A place falls with its guns gone and a vehicle of the other side within `near` of its mast along the strip, none of its own there, for `for` seconds. */
 export const TAKES = Object.freeze({ near: 60, for: 4 });
 /** The battle won with their army spent, or lost, the places left with no gun or bunker standing turn to whoever has it, one so long after another (s): four at the most. */
@@ -377,8 +377,8 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
       const by = sideOf(source);
       if (air.bombs(source)) ship.bombedAt = sim.time;
       if (air.bombs(source)) return ship.grounded ? TOUGH[stage] : 1; // (it breaks as much from any sector on)
+      if (ship === sim.player || ship.wing) return HITS_YOU[stage]; // (their walker's too)
       if (by === undefined) return 1;
-      if (ship === sim.player || ship.wing) return HITS_YOU[stage];
       if (!ship.grounded && by === yours) air.sting(ship, source);
       if (!ship.grounded && by !== yours) return 1;
       return (by === yours ? gunFire(ship, sim.time, FIRE.spotted, FIRE.yours) : ofCrawler(ship) ? FIRE.crawler : FIRE.theirs) * (ship.ai?.war?.dug ? FIRE.dugIn : 1);

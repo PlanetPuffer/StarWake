@@ -9,7 +9,7 @@ export const SQUAD = 3;
 /** Squads in all, theirs and yours, by the role you have, from sector 3, 5, 8 and 12 on. */
 export const SQUADS = Object.freeze({
   attack: Object.freeze({ theirs: [8, 8, 8, 9], yours: [8, 8, 8, 9] }),
-  push: Object.freeze({ theirs: [8, 8, 9, 10], yours: [7, 7, 8, 9] }),
+  push: Object.freeze({ theirs: [8, 8, 8, 9], yours: [7, 7, 8, 9] }),
   defend: Object.freeze({ theirs: [8, 9, 10, 11], yours: [6, 6, 7, 8] }),
 });
 const STAGES = [5, 8, 12];
