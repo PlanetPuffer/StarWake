@@ -3,11 +3,10 @@
 // record is the list of its broken parts and the levels bought, kept by side in the save (progress.js `capitals`) and by
 // the run while one is flown (run.js `home`); the sim is handed the numbers alone (capitalPerks). Pure: every draw is
 // from the stream it is handed.
+import { CAPITAL_PARTS, partsIn } from './capitalparts.js';
 import { BAY, ENGINE, works } from './capitalraid.js';
 import { PLAYABLE_SIDES, SIDE_IDS } from './sides.js';
 
-/** The four parts, in the order its crews mend them. */
-export const CAPITAL_PARTS = Object.freeze(['bays', 'defences', 'engines', 'decks']);
 /** What fixing one part costs, whichever it is. */
 export const FIX_PRICE = 800;
 /** What a part's first improvement costs, its second and its third, whichever part it is. */
@@ -76,9 +75,6 @@ export function readyShip(cap, { tough, hulls, improved }) {
     p.dmg.hull = hulls[partOf(p)] * p.dmg.hullMax;
   }
 }
-
-/** The parts in any of `lists`, once each, in CAPITAL_PARTS' order. */
-export const partsIn = (...lists) => CAPITAL_PARTS.filter((id) => lists.some((l) => l.includes(id)));
 
 /** The parts of `cap` a battle ending now would leave broken: every one with its bar down; what its crews are still on is down. One in a raid has no hull bar, so its decks never are. */
 export function brokenBy(cap) {
@@ -201,12 +197,6 @@ export function scarsAfter(scars, cap) {
   if (cap.finishedBy || cap.hullBar?.hp <= 0) return null;
   const broken = partsIn(scars?.side === cap.side ? scars.broken : [], cap.crippled ? CAPITAL_PARTS : brokenBy(cap));
   return broken.length > 0 ? { side: cap.side, broken } : null;
-}
-
-/** The scars saved, or null for none: a navy's, with a part or more there is. */
-export function mergeScars(saved) {
-  const broken = SIDE_IDS.includes(saved?.side) && Array.isArray(saved.broken) ? partsIn(saved.broken) : [];
-  return broken.length > 0 ? { side: saved.side, broken } : null;
 }
 
 /** The levels of a saved ship's parts, each whole and one of those sold (LEVELS_MOST); a part not improved is left out. */

@@ -11,7 +11,8 @@ import { SCARS } from '../src/render/breach.js';
 import { scarsOf } from '../src/render/capitalscars.js';
 import { hullOf } from '../src/sim/boss.js';
 import { solidGap } from '../src/sim/solids.js';
-import { CAPITAL_PARTS, LEVELS_MOST, OWN_UPGRADES } from '../src/sim/capitalstate.js';
+import { CAPITAL_PARTS } from '../src/sim/capitalparts.js';
+import { LEVELS_MOST, OWN_UPGRADES } from '../src/sim/capitalstate.js';
 import { squadron, battle } from './baykit.js';
 import { capitalsOf } from './battlekit.js';
 

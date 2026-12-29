@@ -21,7 +21,8 @@ import { BATTLE_DUE, BATTLE_FROM, BATTLE_MIX, BATTLE_STANDING, battleCard, isBat
 import { SOLO, drawMix, homeMix, isSquadron, waveScale } from './sectormix.js';
 import { NO_TALLY, bankWar, mergeWarLine, tallySector } from './campaign.js';
 import { CAPITALS, RAIDED, raidAt, raidCard } from './capitalraid.js';
-import { AS_BUILT, battleEnd, capitalPerks, homeAfter, launchHome, leftBeside, mended, partsIn, scarsAfter, withBroken } from './capitalstate.js';
+import { partsIn } from './capitalparts.js';
+import { AS_BUILT, battleEnd, capitalPerks, homeAfter, launchHome, leftBeside, mended, scarsAfter, withBroken } from './capitalstate.js';
 import { withCapital, yourCapital } from './yourcapital.js';
 import { foldMet } from './pilots.js';
 import { offerStory } from './storycard.js';
