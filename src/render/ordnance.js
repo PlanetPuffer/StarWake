@@ -55,6 +55,7 @@ const BLADE_SPIN = 24;   // rad/s an Ironmaw's blade spins, end over end as it f
 const BLADE_TUMBLE = 5;  // …and tumbles past its reach, shrinking away as it fades
 const BLADE_STEEL = new THREE.Color(0x6d7582), BLADE_HOT = new THREE.Color(1.0, 0.5, 0.2); // dark steel, its edges hot
 const DRUM_TRAIL = 4.5;  // a prison barge's rocket's ribbon beside an Arsenal's missile's
+const DRUM_FIRE = new THREE.Color(1.0, 0.55, 0.22).multiplyScalar(1.8); // …and the light at its tail
 const X = new THREE.Vector3(1, 0, 0);
 const Y = new THREE.Vector3(0, 1, 0);
 
@@ -411,7 +412,8 @@ export function createOrdnanceView(scene, effects, max) {
         if (o.drum) { // a prison barge's, turning slowly as it flies, its fire and smoke out of its tail
           m.compose(o.pos, q.multiply(spin.setFromAxisAngle(Z, time * 2.5 + o.index)), s.setScalar(1));
           rockets.setMatrixAt(nr++, m);
-          ribbons.follow(o, tail.copy(o.pos).addScaledVector(d, -ROCKET_TAIL), DRUM_TRAIL);
+          effects.flame(tail.copy(o.pos).addScaledVector(d, -ROCKET_TAIL), DRUM_FIRE, 11, 0.05); // seen round it as it comes at you, nose on
+          ribbons.follow(o, tail, DRUM_TRAIL);
           return;
         }
         m.compose(o.pos, q, s.setScalar(o.bomb ? BOMB : o.kind === 'shell' ? MORTAR_SHELL : o.size)); // a mortar's shell: a flak shell, bigger
