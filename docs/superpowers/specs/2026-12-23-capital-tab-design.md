@@ -858,6 +858,14 @@ the mean length and in how many you were shot down (such a battle is not won).
 | strong, Compact | 35 (6.6, 0) | 37 (6.6, 1) | 33 (7.4, 1) |
 | strong, Hegemony | 39 (5.3, 0) | 28 (5.1, 2) | 30 (4.9, 4) |
 
+With orders given (its elite pilot and fighters sent out with you, `--buy elite+fighters`), average hands, sector 8, 48 seeds a cell:
+
+| Flying for | against an ordinary rival | old ship with everything, yours with nothing | yours half improved | yours fully improved |
+|---|---|---|---|---|
+| Compact | 32 of 48 | 19 | 19 | 20 |
+| Hegemony | 37 | 18 | 27 | 23 |
+| both | 72% | 39% | 48% | 45% |
+
 **Open with the owner**: an average pilot wins 29% against everything bought (28 of 96), from 54% with nothing (52 of 96) and 48% with half. That is
 far under the half asked for, so nothing was tuned. Strong hands still win 66%. Not measured: the same with your own ship improved and orders given.
 
