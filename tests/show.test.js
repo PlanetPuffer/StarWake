@@ -1,6 +1,7 @@
 // The encounters show's sim (see docs/superpowers/specs/2026-11-24-encounters-show-design.md): every encounter at
 // every variant stages, acts, and lives through its show unless dying is its act; a show is the same every time and
 // never touches a run.
+import { WAR_UNITS } from '../src/sim/warunits.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
@@ -53,7 +54,7 @@ const ACTS = new Set(['airfieldScramble',
 ]);
 const SOURCE_NEAR = 15; // an act event with no id (a missile, a mine, flak, a beam) is its source's when it starts this near it
 /** The encounter's own ships among the staged: those of its role, and a boss's parts (not a shield drone's darts). */
-const ownShips = (id, show) => show.staged.ships.filter((e) => e.role === id || e.mount);
+const ownShips = (id, show) => show.staged.ships.filter((e) => e.role === (WAR_UNITS[id] ? 'vehicle' : id) || e.mount);
 /**
  * Whether an event is one of the encounter's own (`own`) acting: an act it sends by its id, or that starts at it, or
  * a launch (a ship spawned whose parent it is: a hive's spore).
@@ -68,7 +69,7 @@ function isAct(ev, own) {
   return ev.owner === 'enemy' && Boolean(at) && own.some((e) => e.flight.position.distanceTo(at) < e.radius + SOURCE_NEAR);
 }
 /** The encounters with no weapon: their act is to be hit (a 'hit' on them, or hp lost). */
-const UNARMED = new Set(['generator', 'radar', 'relay', 'mast', 'silo', 'truck', 'railcar', 'crawler', 'burner', 'waybuoy', 'balloon']); // a convoy's vehicles: their gun rides apart
+const UNARMED = new Set(['generator', 'radar', 'relay', 'mast', 'silo', 'truck', 'railcar', 'crawler', 'burner', 'waybuoy', 'balloon', ...Object.keys(WAR_UNITS)]); // a convoy's vehicles: their gun rides apart; an army's stand there with no army to fire for
 /**
  * The encounters whose act is to die: a rammer's blast, spores popping or withering, a row going up, a derelict
  * cracking, a rider consumed as the ship it holds becomes the Bloom's.

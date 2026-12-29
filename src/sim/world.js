@@ -3091,7 +3091,7 @@ export function createSim({
    */
   function placeWalker() {
     const asked = surface.walker ?? null;
-    if (asked === 'diver' || asked === 'fort' || overCloud || !asked && (!ground || home || convoyPlan || bloomHeld(territory) || sim.landmark?.kind === 'walker' || !hasWalker(seed, curve, surface.biome))) return;
+    if (asked === 'diver' || asked === 'fort' || overCloud || !asked && (!ground || home || convoyPlan || bloomHeld(territory) || !hasWalker(seed, curve, surface.biome))) return;
     const targets = sim.enemies.filter((e) => e.required).map((e) => e.flight.position);
     const side = miniSide();
     const beat = planBeat(terrain, seed, asked ? [asked] : shapesFor(seed, side, surface.biome), { start: { x: 0, z: 0 }, targets, clear: sim.clearings });

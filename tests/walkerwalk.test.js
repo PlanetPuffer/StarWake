@@ -50,16 +50,6 @@ test('never with a convoy, nor on ground the Bloom holds; and all else on the pl
   assert.ok(convoys > 0 && walkers > 4, `${convoys} with convoys, ${walkers} with walkers`);
 });
 
-test('never on a planet where a dead one lies', () => {
-  let live = 0, dead = 0;
-  for (let seed = 1; seed <= 40; seed++) {
-    if (!hasWalker(seed, 8, 'forest')) continue;
-    const sim = surface(seed, 'forest');
-    if (sim.landmark?.kind === 'walker') { dead++; assert.equal(sim.walker, null, `seed ${seed}`); } else if (sim.walker) live++;
-  }
-  assert.ok(live > 4 && dead > 2, `${live} live, ${dead} dead`);
-});
-
 test('its beat keeps its distances: from where you arrive, from every target, from all that stands there', () => {
   for (const biome of ['rocky', 'forest', 'ice']) for (const sim of walked(biome, 6)) {
     const { beat } = sim.walker, at = { x: 0, z: 0 };
