@@ -5840,7 +5840,7 @@ export const SCENARIOS = {
     },
   },
   satfight: {
-    describe: 'your satellite in the attack on your base in space (--gpu --sheet): each level with its guns firing and a ship in a berth (no berth to see from there at I), then at IV its shield hit, the great gun on the cruiser, it broken, and your own seat (its words on the base\'s screen: `satellite`, SATVIEW=map); `BY=compact` for the Vigil, `SATS=4` for some, `PARTS=levels,gun,seat` for a few',
+    describe: 'your satellite in the attack on your base in space (--gpu --sheet): each level with its guns firing and a ship in a berth (no berth to see from there at I), then at IV its shield hit, the great gun on the cruiser, it broken, and your own seat (its words on the base\'s screen: `satellite`, SATVIEW=map); `BY=compact` for the Vigil, `SATS=4` for some, `PARTS=levels,gun,seat` for a few, `claws` for a ship held in its jaws, 60 off at every level',
     sheet: { columns: 3, kb: 900 },
     steps: ({ side, sector }) => {
       const { BY: by = 'hegemony', SATS = '1,2,3,4', PARTS = 'levels,gun,seat' } = process.env, parts = PARTS.split(','), D = [135, 180, 330, 430];
@@ -5855,6 +5855,9 @@ export const SCENARIOS = {
       return [
         { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, ...launchFromDock(sector > 1 ? sector : 8),
         ...(parts.includes('levels') ? SATS.split(',').map(Number).flatMap((l) => [...start(l), ...till('s.time > 12', `${l}-0`, ''), hurtOne, ...till(l > 1 ? 'sat.berths.some((b) => b.held) && sat.guns.some((g) => g.kick > 0.95)' : 'sat.berths.some((b) => b.held)', `level-${l}`, ['Level I: a berth', 'Level II: four guns', 'Level III: four berths, missiles, your dock', 'Level IV: eight guns, the great gun'][l - 1], [-0.55 * D[l - 1], 0.3 * D[l - 1], -D[l - 1]])]).filter((st) => !st.shot?.endsWith('-0')) : []),
+        ...(parts.includes('claws') ? SATS.split(',').map(Number).flatMap((l) => [...start(l), ...till('s.time > 12', 'up', '').slice(0, 1), hurtOne, ...till("(sw.lies = sat.berths.find((b) => b.held && b.jaw === 1 && b.ship.taxi?.at === 'lies'))", 'held', '').slice(0, 1),
+          { call: `(() => { const sw = starwake, c = sw.gfx.camera, b = sw.lies, o = sw.gfx.scene.getObjectByName('satellite'), up = b.pos.clone().set(0, 1, 0).applyQuaternion(o.quaternion), side = up.clone().cross(b.out);
+            for (const id of ['hud', 'btn-sound']) document.getElementById(id)?.style.setProperty('visibility', 'hidden'); c.position.copy(b.pos).addScaledVector(b.out, 34).addScaledVector(up, 40).addScaledVector(side, 28); c.up.copy(up); c.lookAt(b.pos); c.fov = 40; c.updateProjectionMatrix(); c.updateMatrixWorld(); sw.view.redraw(); return 'ok'; })()` }, { shot: `claws-${l}`, say: `Level ${['I', 'II', 'III', 'IV'][l - 1]}: a ship in its claws` }]) : []),
         ...(parts.includes('gun') ? [...start(4),
           ...till("(s.drainedStruck ??= f.cruiser?.volley?.shells[0].state === 'away' ? s.time : null) && sat.dmg.shield === 0", 'shield', 'Its shield takes the first shot', [-260, 120, -420], [0, -20, 0]),
           ...till("(sat.great.fired > 0 ? (sw.fired ??= s.time) < s.time - 0.12 : (f.cruiser && s.time > 101 && f.cruiser.volley && f.mark(f.cruiser.vital.find((x) => x.alive)), false))", 'gun', 'The great gun, on their cruiser', [430, 60, 260], [-60, 70, -300], 66),

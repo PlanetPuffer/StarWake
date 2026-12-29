@@ -4,7 +4,9 @@ import { Euler, Matrix4, Quaternion, Vector3 } from 'three';
 
 const TAU = Math.PI * 2;
 /** The world's units to one of level I to IV's own. */
-export const SAT_UNIT = Object.freeze([6.5, 8, 10, 10]);
+export const SAT_UNIT = Object.freeze([5, 6.2, 7.7, 7.7]);
+/** The size of each level's berths, in its own units: 4.5 of the world's at each, for the ships they hold are as big at any level. */
+export const BERTH_SIZE = Object.freeze(SAT_UNIT.map((unit) => 4.5 / unit));
 /** The great gun: the pivot it hangs by and its mouth's distance from that, in the drawing's own units; how far over level it lifts and under level it drops (radians). */
 export const GREAT = Object.freeze({ pivot: Object.freeze([0, -9.1, 0]), long: 15.4, up: 0.75, down: Math.PI / 2 });
 /** How far its yoke is let down on its column, in those units, with the gun `aim` under level (raised: under 0): so its barrel clears the ring and the guns under the keeps, whichever way it points. */
@@ -30,19 +32,19 @@ const arms = (q, y) => [0, 1, 2, 3].map((i) => spar(polar(quarter(i), 1.5, y), p
 const ring = (q, y, w, h) => Array.from({ length: 16 }, (_, i) => spar(polar((i / 16) * TAU, q, y), polar(((i + 1) / 16) * TAU, q, y), w, h));
 
 /** A ship held in the jaws of the berth that stands at `from`, its arm `long` out at angle `a` and `s` its size: its place, and the way out of it. */
-const held = (from, a, long, s) => ({ pos: polar(a, long + 1.45 * s).map((v, k) => v + from[k]), out: polar(a, 1) });
+const held = (from, a, long, s) => ({ pos: polar(a, long + 1.6 * s).map((v, k) => v + from[k]), out: polar(a, 1) });
 /** Gun `i`: its muzzles' turning point, which way is up for it, the angle its house faces at rest and its size; `lifts`: its barrels do too. */
 const gun = (at, a, s, up = 1) => ({ pos: [at[0], at[1] + up * 0.72 * s, at[2]], up, faces: a, long: 2.6 * s, lifts: up > 0 });
 
 const LEVELS = [
-  { solids: [post(-4.1, -1.5, 1.1), post(-1.7, 1.6, 2), post(1.6, 3.4, 0.9), post(3.4, 5.6, 1.8), ...sails(0, 2.7, 6.2, 3.5, 0)], berths: [held([0, -2.1, -0.6], 0, 2.2, 1.2)], guns: [], racks: [] },
+  { solids: [post(-4.1, -1.5, 1.1), post(-1.7, 1.6, 2), post(1.6, 3.4, 0.9), post(3.4, 5.6, 1.8), ...sails(0, 2.7, 6.2, 3.5, 0)], berths: [held([0, -2.1, -0.6], 0, 2.2, BERTH_SIZE[0])], guns: [], racks: [] },
   {
     solids: [post(-4.7, -1.5, 1.3), post(-1.7, 1.9, 2.4), post(1.9, 4.4, 1), post(4.4, 6.6, 1.9), ...arms(6.2, -0.2), ...sails(3.4, 0.9, 6.6, 3.2, 0.42)],
-    berths: [held([0, -2.7, -0.8], 0, 2.6, 1.1), held([0, -2.7, 0.8], Math.PI, 2.6, 1.1)], guns: [0, 1, 2, 3].map((i) => gun(polar(quarter(i), 5.4, 0.52), quarter(i), 1)), racks: [],
+    berths: [held([0, -2.7, -0.8], 0, 2.6, BERTH_SIZE[1]), held([0, -2.7, 0.8], Math.PI, 2.6, BERTH_SIZE[1])], guns: [0, 1, 2, 3].map((i) => gun(polar(quarter(i), 5.4, 0.52), quarter(i), 1)), racks: [],
   },
   {
     solids: [post(-5.3, -1.5, 1.5), post(-1.7, 2.3, 2.8), post(2.3, 5.8, 1.1), post(5.8, 8.2, 2.1), ...arms(8.2, -0.2), ...ring(9, -0.2, 1.7, 2.1), ...sails(4.2, 1, 7.6, 3.4, 0.4)],
-    berths: [0, 1, 2, 3].map((i) => held(polar(quarter(i, 0), 9.4, -0.2), quarter(i, 0), 1.6, 1.15)), guns: [0, 1, 2, 3].map((i) => gun(polar(quarter(i), 9, 0.85), quarter(i), 1.15)),
+    berths: [0, 1, 2, 3].map((i) => held(polar(quarter(i, 0), 9.4, -0.2), quarter(i, 0), 1.6, BERTH_SIZE[2])), guns: [0, 1, 2, 3].map((i) => gun(polar(quarter(i), 9, 0.85), quarter(i), 1.15)),
     racks: [0, 1, 2, 3].map((i) => polar(quarter(i, 0) + 0.36, 9, 1.8)),
   },
   {
@@ -50,7 +52,7 @@ const LEVELS = [
       post(-4.9, -1.5, 1.9), post(-1.7, 2.6, 3.5), post(2.6, 5.7, 2.3), post(5.7, 7.6, 1.2), post(7.4, 9.9, 2.3), post(-9.9, -4.7, 2.5), ...arms(9.6, -0.2), ...ring(10.6, -0.2, 2.1, 2.7),
       ...[0, 1, 2, 3].map((i) => { const [x, , z] = polar(quarter(i), 10.6); return post(-2.6, 3.4, 1.7, x, z); }), ...sails(6.2, 1.2, 8.6, 3.8, 0.24),
     ],
-    berths: [0, 1, 2, 3].map((i) => held(polar(quarter(i, 0), 11.2, -0.2), quarter(i, 0), 1.6, 1.15)),
+    berths: [0, 1, 2, 3].map((i) => held(polar(quarter(i, 0), 11.2, -0.2), quarter(i, 0), 1.6, BERTH_SIZE[3])),
     guns: [...[0, 1, 2, 3].map((i) => gun(polar(quarter(i), 10.6, 3.35), quarter(i), 1.25)), ...[0, 1, 2, 3].map((i) => gun(polar(quarter(i), 10.6, -2.55), quarter(i), 0.8, -1))],
     racks: [0, 1, 2, 3].map((i) => polar(quarter(i, 0) + 0.33, 10.6, 2.2)),
   },
@@ -65,3 +67,6 @@ export const SAT_PLANS = Object.freeze(LEVELS.map(({ solids, berths, guns, racks
     berths: berths.map(({ pos, out }) => ({ pos: world(pos), out })), guns: guns.map((g) => ({ ...g, pos: world(g.pos), long: g.long * unit })), racks: racks.map(world), great: n === 3 ? { pos: world(GREAT.pivot), long: GREAT.long * unit } : null,
   });
 }));
+
+/** Where it is in Cairn's sky, as the ground sees it: `round` from south by east and `high` over level (radians), `far` off. */
+export const SAT_SKY = Object.freeze({ round: 2.42, high: 0.593, far: 2250 });

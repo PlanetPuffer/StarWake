@@ -2832,7 +2832,7 @@ export function createSim({
       sim, emit, ...bothSides(createRng(seed).fork('base looks')),
       cruiser: (design, errand, hull) => callCruiser(design, null, null, { errand, hull }), cruiserLeaves: () => waveCruisers.leave(),
       satellite: { // your satellite over it (see satellite.js): its body, solid and yours, and what it fires, your side's
-        cripple: (share, least) => waveCruisers.cripple(share, least),
+        cripple: (share, least, spoils) => waveCruisers.cripple(share, least, spoils),
         body: (plan, at, turn, struck) => Object.assign(makeShip('satellite', plan, null, STATION_FLIGHT, createDamageable({ hull: 1, shield: 0 }), at.clone(), turn.clone(), { side: ship.side ?? UNALIGNED, class: 'structure' }), { friendly: true, struck }),
         bolt(from, vel, damage, life, body) {
           if (sim.projectiles.spawn({ pos: from, vel, damage, owner: 'wing', side: body.side, life, radius: BOLT_RADIUS, source: body.id, clearOf: body })) emit({ type: 'shot', owner: 'wing', id: body.id, kind: 'kinetic', pos: from.clone(), dir: vel.clone().normalize() });

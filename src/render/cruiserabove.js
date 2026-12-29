@@ -87,10 +87,10 @@ export function createMarkerMesh(side) {
 }
 
 /**
- * All of it under `root` for `sim`'s fight; `effects` the view's blasts, `meshOf(ship)` where the actors have a ship. `handle(ev)` its events, `sync(dt, time)` each frame. As made all of it shows, too small to see, till the first of those: the
+ * All of it under `root` for `sim`'s fight; `effects` the view's blasts, `meshOf(ship)` where the actors have a ship; `skyAt`: where your satellite is seen in the sky, which goes with the eye. `handle(ev)` its events, `sync(dt, time)` each frame. As made all of it shows, too small to see, till the first of those: the
  * warming of the view draws it so (warmup.js).
  */
-export function createCruiserAboveView(sim, root, effects, meshOf) {
+export function createCruiserAboveView(sim, root, effects, meshOf, skyAt = null) {
   const { above, by } = sim.baseFight, look = LOOKS[above.design], group = new THREE.Group();
   group.name = 'cruiser above';
   root.add(group);
@@ -148,15 +148,16 @@ export function createCruiserAboveView(sim, root, effects, meshOf) {
   /** `m`, a length of light, from `a` to `b`, `wide`. */
   const lay = (m, a, b, wide) => { way.copy(b).sub(a); m.position.copy(a); m.scale.set(wide, way.length(), wide); m.quaternion.setFromUnitVectors(UP, way.normalize()); };
 
-  /** Where what comes down on `pos` from its gun ends, into `end`: there, or on the shell of a dome over it (`dome`). */
-  function endOf(pos, dome) {
-    end.copy(pos);
+  /** Where what comes down on `pos` from its gun ends, into `end`: there, or on the shell of a dome over it (`dome`), or at your satellite, in the sky (`atSat`). */
+  function endOf(pos, dome, atSat = false) {
+    end.copy(atSat && skyAt ? skyAt : pos);
     if (!dome) return;
     way.copy(from).sub(pos).normalize();
     s3.copy(pos).sub(dome.center);
     const b = s3.dot(way);
     end.addScaledVector(way, -b + Math.sqrt(Math.max(0, b * b - s3.lengthSq() + dome.radius ** 2)));
   }
+  const aimedAt = (at) => (at?.sat && skyAt ? skyAt : at?.pos ?? end);
   /** Its paint in the air of the hour, and its own lights. */
   function relight() {
     const n = LAMPS.value;
@@ -200,7 +201,7 @@ export function createCruiserAboveView(sim, root, effects, meshOf) {
       if (gone < 4 + STANDS.comes) {
         object.visible = true;
         const swing = Math.max(down && lost === null ? smoothstep(-due, -10, -2.5) : 0, after !== null ? 1 - smoothstep(after, 2, 9) : 0, down && lost !== null ? smoothstep(-(due + lost), -10, -2.5) * (1 - smoothstep(lost, 1, 6)) : 0);
-        stand(came, swing, (down ? mark : landed ?? mark)?.pos ?? end, time);
+        stand(came, swing, aimedAt(down ? mark : landed ?? mark), time);
         // Its light: gathered for a shot, and going out after it, or as its marker is lost.
         const full = clamp((ABOVE.gathers - due - (lost ?? 0)) / (ABOVE.gathers - ABOVE.full), 0, 1), charge = Math.max(down ? full * (lost === null ? 1 : Math.max(0, 1 - lost * 2.5)) : 0, after !== null ? Math.max(0, 1 - after * 0.8) : 0);
         cruiser.state.charge = charge;
@@ -222,10 +223,12 @@ export function createCruiserAboveView(sim, root, effects, meshOf) {
           set(ring, near).position.copy(mark.pos).y += 1.2;
           ring.scale.setScalar(ABOVE.reach * 2 * lit);
         }
+      }
+      if (ship || mark?.sat) {
         // Its shot on the way: the shell with its tail of fire, till it lands or its marker is gone.
         const falls = due / flies;
         if (falls < 1) {
-          endOf(mark.pos, domeOver(sim, mark.pos));
+          endOf(mark.pos, mark.sat ? null : domeOver(sim, mark.pos), mark.sat);
           if (above.design === 'bombard') {
             set(head, 0).position.copy(end).lerp(from, falls);
             set(tail, 0);
@@ -235,18 +238,19 @@ export function createCruiserAboveView(sim, root, effects, meshOf) {
             set(beam, 1 - falls); set(halo, 1 - falls);
             lay(beam, end, from, 4.5); lay(halo, end, from, 15);
           }
-          set(hole, clamp((flies - due) / (flies + 1.6), 0, 1)).position.copy(end).lerp(from, 0.8);
+          if (!mark.sat) set(hole, clamp((flies - due) / (flies + 1.6), 0, 1)).position.copy(end).lerp(from, 0.8);
         }
       }
       if (after === null) return;
-      const { pos, dome } = landed;
-      endOf(pos, dome);
-      if (after < 1.6) set(hole, clamp((flies + after) / (flies + 1.6), 0, 1)).position.copy(end).lerp(from, 0.8);
+      const { pos, dome, sat } = landed;
+      endOf(pos, dome, sat);
+      if (after < 1.6 && !sat) set(hole, clamp((flies + after) / (flies + 1.6), 0, 1)).position.copy(end).lerp(from, 0.8);
       if (above.design === 'vigil' && after < BURNS) {
         const k = clamp((BURNS - after) / 0.4, 0, 1);
         set(beam, k); set(halo, k);
         lay(beam, end, from, 4.5); lay(halo, end, from, 15);
       }
+      if (sat) return; // (how it takes that: base/satellite.js)
       if (after < BLAST) set(flash, after / BLAST).position.copy(end).y += dome ? 0 : 12;
       if (dome) return; // (its shell took it: nothing under it is broken)
       if (after < SHOCK) {

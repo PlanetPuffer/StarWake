@@ -6,9 +6,7 @@
   - From II it has guns, from III missiles too. They hold raiders off.
   - From III you can mend there once in a fight: slow down at a free berth, marked `BERTH`, for all your shield and half your hull.
   - At IV it has a great gun, three shots in a fight. It fires on the cruiser or dropship you hit. It cripples it and never kills it.
-  - Their cruiser fires on it before it fires on Cairn. It takes 2, 3, 3 or 4 shots, by level, before it breaks. From III its shield comes back after 35 seconds without one.
+  - Their cruiser fires on it before it fires on Cairn. It takes 2, 3, 3 or 4 shots, by level, before it breaks. From III its shield comes back if you spoil one.
   - Raiders go for it too, but cannot break it.
 - Broken, it is out for the rest of the fight. Mending costs a quarter of its level's price, and till then it works as the level under it.
 - With a level II Radar the card of an attack in space says that their cruiser goes for the satellite first.
-
-An attack above and below at once, or on the ground, goes as before: the satellite is only seen there for now. Nothing there hits it, and it does not help.

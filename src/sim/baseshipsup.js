@@ -34,13 +34,12 @@ export function createShipsUp({ sim, emit, ship }, { rng, base, broken, out, hom
   const ships = [], ids = new Set(), side = new Vector3().crossVectors(out, way), _at = new Vector3(), _way = new Vector3(), _q = new Quaternion(), _m = new Matrix4();
   // One of the base's own: `at` 'waits', 'rises', 'up', 'berths' (making for a berth of the satellite's), 'docks' (drawn into it), 'lies' (in it), 'leaves' (let out), 'home' (making for the way down), 'dives', 'mends', 'bay' (shot down, a new hull coming) or 'gone'.
   const own = onLine(base, duty).map((o) => ({ ...o, kept: null, at: 'waits', left: 0, again: false, w: null, t: 0, takes: 0, from: new Vector3(), out: new Vector3(), to: new Vector3(), on: new Vector3(), joins: false, by: new Vector3(), berth: null })); // (`joins`: on its way up to you, wherever you are, to `by` from you)
-  if (from) from.forEach(({ at, left, again, hull, shield, withYou }, n) => Object.assign(own[n], { at: at === 'stands' ? 'waits' : at === 'up' && !withYou ? 'holds' : at, left, again, kept: at === 'up' ? { hull, shield, withYou } : null }));
+  if (from) from.forEach(({ at, left, again, hull, shield, withYou, slot }, n) => Object.assign(own[n], { at: at === 'stands' ? 'waits' : at === 'up' && !withYou ? 'holds' : at, left, again, kept: at === 'up' || at === 'berth' ? { hull, shield, withYou, slot } : null }));
   const turn = own.filter(({ at }) => at === 'waits' || at === 'holds'), most = two ? WITH_YOU.ships : UP_MOST;
   const guards = Object.freeze({ at: over, r: GUARD });
   const free = [], shareDuties = createDuties(two);
   const soon = sat?.as.alert ?? { sets: FIRST, takes: RISE.takes };
   let wait = soon.sets, first = from === null, shares = 0, back = from !== null;
-  let lain = false; // whether one has lain in a berth of the satellite's yet
   const bay = () => levelLeft(base, 'medical', broken);
   /** With nobody to fight: the next place on ship `w`'s round, its `n`th, `some(k)` a draw of its own. */
   const beat = { there: BEAT.there, next(w, n, some, to) {
@@ -67,11 +66,18 @@ export function createShipsUp({ sim, emit, ship }, { rng, base, broken, out, hom
     ships.push(w);
     return w;
   }
-  /** Those who flew with you below are at your side. */
+  /** Those who flew with you below are at your side; and who lay in a berth as you went down lies there. */
   function comeBack() {
     back = false;
     const f = sim.player.flight;
     for (const o of own) {
+      if (o.at === 'berth') {
+        const b = sat.berths[o.kept.slot];
+        o.w = asKept(enrol(ship(ownSpec(o), b.pos, _at.copy(b.pos).add(b.out), true), o.n), o.kept.hull, o.kept.shield);
+        Object.assign(b, { ship: o.w, held: true, jaw: 1 });
+        o.w.flight.quaternion.copy(b.quaternion);
+        o.w.taxi = Object.assign(o, { at: 'lies', berth: b, kept: null });
+      }
       if (o.at !== 'up') continue;
       _at.set((o.kept.withYou === 'left' ? -1 : 1) * WITH_YOU.off, 4, 20).applyQuaternion(f.quaternion).add(f.position);
       o.w = asKept(enrol(ship(ownSpec(o), _at, _way.set(0, 0, -1).applyQuaternion(f.quaternion).add(_at), true), o.n), o.kept.hull, o.kept.shield);
@@ -119,6 +125,7 @@ export function createShipsUp({ sim, emit, ship }, { rng, base, broken, out, hom
     if (o.at !== 'berths') return;
     w.dock.point.copy(sat.wayTo(b, f.position));
     if (f.position.distanceTo(b.off) > BERTH.from || !w.dock.point.equals(b.off)) return;
+    o.left = sat.as.repair;
     path(o, 'docks', BERTH.takes, f.position, f.velocity, b.pos, _way.copy(b.out).multiplyScalar(-12));
     w.dock = null;
     w.taxi = o;
@@ -199,10 +206,8 @@ export function createShipsUp({ sim, emit, ship }, { rng, base, broken, out, hom
       if (s < 1) return;
       if (o.at === 'docks') {
         o.berth.held = true;
-        const mended = lain;
-        lain = true;
-        Object.assign(o, { at: 'lies', left: sat.as.repair });
-        return void emit({ type: 'yourSat', what: 'mends', first: !mended, id: w.id, takes: o.left, pos: o.berth.pos.clone() });
+        o.at = 'lies';
+        return void emit({ type: 'yourSat', what: 'mends', first: !sat.lies(), id: w.id, takes: o.left, pos: o.berth.pos.clone() });
       }
       w.taxi = null;
       if (o.at === 'leaves') return void Object.assign(o, { at: 'up', berth: null });

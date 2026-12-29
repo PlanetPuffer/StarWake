@@ -99,7 +99,7 @@ const markedName = ({ thing, nth }) => (thing === 'town' ? 'TOWN' : `${nameOfThi
 /** That cruiser's lines (cruiserabove.js), by `what` it does; its shot, as it leaves and as it lands, is seen and not said. */
 const ABOVE_SAYS = Object.freeze({
   comes: (ev, name) => ['bad', `THE ${name} IS OVER CAIRN · CLIMB TO FIGHT IT`],
-  marks: (ev, name) => ['bad', ev.first ? `THE ${name} MARKS ${ev.nth ? '' : 'THE '}${markedName(ev)} · SHOOT ITS MARKER DOWN` : `MARKED: ${markedName(ev)}`],
+  marks: (ev, name) => (ev.at === 'sat' ? ev.first && ['bad', `THE ${name} AIMS AT THE SATELLITE · CLIMB TO STOP IT`] : ['bad', ev.first ? `THE ${name} MARKS ${ev.nth ? '' : 'THE '}${markedName(ev)} · SHOOT ITS MARKER DOWN` : `MARKED: ${markedName(ev)}`]),
   next: (ev) => ['bad', `NEXT MARK: ${markedName(ev)}`],
   lost: () => ['good', 'MARKER DOWN · ITS SHOT IS LOST'],
   lands: (ev) => (ev.dome ? ['good', 'THE DOME TOOK THE SHOT · IT IS DOWN'] : null),
@@ -119,13 +119,14 @@ function satelliteSays(ev) {
   const its = { key: 'cairn cruiser' };
   switch (ev.what) {
     case 'struck': return { news: news('bad', `THE SATELLITE IS HIT · ${ev.left} MORE AND IT BREAKS`, its) };
-    case 'broken': return { news: news('bad', 'SATELLITE BROKEN · REPAIRS GO HOME AGAIN', its) };
+    case 'broken': return { news: news('bad', `SATELLITE BROKEN · ${ev.faster ? 'THEY FIRE FASTER ON CAIRN' : 'REPAIRS GO HOME AGAIN'}`, its) };
     case 'shield': return { news: news('good', "THE SATELLITE'S SHIELD IS BACK", { key: 'satellite' }) };
     case 'mends': return ev.first ? { news: news('good', 'A SHIP OF OURS MENDS AT THE SATELLITE', { key: 'satellite' }) } : null;
     case 'free': return { news: news('plain', 'BERTH FREE · SLOW DOWN TO DOCK', { key: 'satellite' }) };
     case 'docked': return { news: news('good', 'SHIELD FULL · HALF YOUR HULL BACK', { key: 'satellite' }) };
     case 'ready': return { news: news('good', ev.first ? 'GREAT GUN READY · IT FIRES WHERE YOU HIT' : 'GREAT GUN READY', { key: 'great gun' }) };
-    case 'fires': return { news: news('good', `GREAT GUN HIT ${ev.on === 'cruiser' ? `THE ${ev.design.toUpperCase()}` : 'A DROPSHIP'}`, { key: 'great gun' }) };
+    case 'fires': return { news: news('good', `${ev.own ? "CAIRN'S" : 'YOUR'} MARK · GREAT GUN HIT ${ev.on === 'cruiser' ? `THE ${ev.design.toUpperCase()}` : ev.on === 'dropship' ? 'A DROPSHIP' : ev.count > 1 ? `${ev.count} VEHICLES` : 'A VEHICLE'}`, { key: 'great gun' }) };
+    case 'saw': return { news: news('good', `THE SATELLITE SAW THEM · ${ev.count === 1 ? 'A SHIP OF OURS IS' : `${ev.count} SHIPS OF OURS ARE`} UP`, { key: 'satellite' }) };
     case 'held': return { news: news('good', 'THE SATELLITE HELD', { key: 'satellite' }) };
     default: return null;
   }

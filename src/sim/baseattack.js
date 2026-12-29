@@ -162,10 +162,10 @@ export function attackCard({ seed, k, curve, by, line = 0, last = null }) {
   };
 }
 
-/** What `base`'s Radar station tells of `fight` as it is offered: who, of what size, whether in space or in both places, and how long; from level I how many dropships; from II the landing grounds, in turn, and the outpost it goes for, if any; or, in space, whether its cruiser has your satellite to go for first. */
+/** What `base`'s Radar station tells of `fight` as it is offered: who, of what size, whether in space or in both places, and how long; from level I how many dropships; from II the landing grounds, in turn, and the outpost it goes for, if any, and whether its cruiser has your satellite to go for first. */
 export function knownOf(base, { by, size, kind, minutes, drops: n, from, posts }) {
   const radar = levelOf(base, 'radar'), post = radar >= 2 ? postFor(base, posts) : null;
-  return { by, size, minutes, ...(kind === 'space' && { space: true }), ...(kind === 'both' && { both: true }), ...(radar >= 1 && { drops: n }), ...(radar >= 2 && from && { from }), ...(post && { post }), ...(radar >= 2 && kind === 'space' && !SIZES[size].light && levelStands(base.sat) > 0 && { sat: true }) };
+  return { by, size, minutes, ...(kind === 'space' && { space: true }), ...(kind === 'both' && { both: true }), ...(radar >= 1 && { drops: n }), ...(radar >= 2 && from && { from }), ...(post && { post }), ...(radar >= 2 && firedOn(kind, size) && levelStands(base.sat) > 0 && { sat: true }) };
 }
 /** The navy `base`'s Radar station sees coming, at level III, a sector before its attack is offered at the warp to sector `k` (`run`'s `wrath` and `due`), or null. */
 export const seenSooner = (base, { wrath, due }, k) => (wrath && due === k + 1 && levelOf(base, 'radar') >= 3 && worthTaking(base) ? wrath.by : null);
@@ -225,12 +225,14 @@ export function drawBroken(base, n, rng, duty = onDuty(base), post = null) {
 /** Whether `base`'s outpost on `side`, whole (null: none is gone for), breaks in the attack settled by `seed` with nobody to see it out: its key, or null. */
 export const postLost = (base, side, seed) => (side && createRng(seed).fork('outpost').chance(POST_BREAKS[base.posts[side].level - 1]) ? postKey(side) : null);
 
-/** The chance that the top level of your satellite, I to IV, breaks in an attack in space with a cruiser that nobody sees out. */
+/** The chance that the top level of your satellite, I to IV, breaks in an attack with a cruiser that nobody sees out. */
 export const SAT_BREAKS = Object.freeze([0.3, 0.2, 0.08, 0.04]);
+/** Whether an attack of `kind` and `size` has a cruiser, which goes for your satellite before Cairn: one of the ground alone fights for no sky, and a raid brings none. */
+const firedOn = (kind, size) => (kind === 'space' || kind === 'both') && !SIZES[size].light;
 /** `keys`, what an attack of `kind` and `size` settled by `seed` breaks of `base` with nobody to see it out: with your satellite in the place of the last of them, now and then. It breaks nothing more, and a gun still goes down with its section. */
 export function satBreaks(base, keys, { kind, size, seed }) {
   const level = levelStands(base.sat);
-  if (kind !== 'space' || SIZES[size].light || level === 0 || !createRng(seed).fork('satellite').chance(SAT_BREAKS[level - 1])) return keys;
+  if (!firedOn(kind, size) || level === 0 || !createRng(seed).fork('satellite').chance(SAT_BREAKS[level - 1])) return keys;
   const last = keys.findLastIndex((at) => !(at[0] === 'w' && keys.includes(`wall${at.slice(1)}`)));
   return last < 0 ? keys : keys.with(last, 'sat');
 }
