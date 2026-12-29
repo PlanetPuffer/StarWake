@@ -73,7 +73,7 @@ export const SCENES = {
   plain: { words: 'The Hive-ark as it is', seconds: 3, set: () => { home({}, true, 6); aside(); }, fly: aside, ...along([560, 190, -620], [600, 190, -560], [0, -10, -40], [0, -10, -30]) },
   grown: { words: 'All of it grown', seconds: 4, set: () => { home(ALL, true, 6); aside(); }, fly: aside, ...along([600, 190, -560], [640, 180, -480], [0, -10, -30], [0, -10, -10]) },
   sacs: { words: 'Sacs: creatures ready sooner, and Regrow free', seconds: 5, set: () => { home(ALL, true, 6); aside(); }, fly: aside, ...along([330, -10, -190], [320, 50, 150], [120, -50, -110], [100, 0, 130]) },
-  bladders: { words: 'Bladders: it joins every home defence', seconds: 4, set: () => { home(ALL, true, 6); aside(); }, fly: aside, ...along([330, 60, 260], [300, 130, 540], [110, -20, 310], [70, 20, 340]) },
+  bladders: { words: 'Bladders: it joins every home defence in space', seconds: 4, set: () => { home(ALL, true, 6); aside(); }, fly: aside, ...along([330, 60, 260], [300, 130, 540], [110, -20, 310], [70, 20, 340]) },
   gut: { words: 'Gut: a fallen creature back sooner, repair and rearm for half', seconds: 5, set: () => { home(ALL, true, 6); aside(); }, fly: aside, ...along([170, 280, -40], [170, 30, -590], [0, 130, -190], [0, -30, -330]) },
   fight: {
     words: '', seconds: 10, seat: true, top: 150,
