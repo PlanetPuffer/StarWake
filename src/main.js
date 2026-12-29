@@ -2541,7 +2541,7 @@ window.starwake = {
   },
   /** Debug (the same): the attack on your base (Tab+A), from the run, on a base in one of BASE_STATES, by the other navy or `by`, of `size` (an assault), going for the first that is whole of the outposts `posts`. */
   attackBase(how, by, size, posts, kind = 'ground') { debugBaseFight(how, by, size, posts, kind); return Boolean(sim.baseFight); },
-  /** Debug (the same): a satellite of `level`, whole or `broken`, over your base from the next `showBase` or `attackBase` on (0: none); `sold`: as if it were for sale. */
+  /** Debug (the same): a satellite of `level`, whole or `broken`, over your base from the next `showBase` or `attackBase` on (0: none). */
   satellite(level, broken = false) { debugSat = level ? { level, ...(broken && { broken }) } : null; },
   /** Debug (the same): the two armies (Tab+PgUp), `role` as groundwar.js ROLES, `walker` a great walker's shape (walkerplan.js), or false for none. */
   groundWar(role, sector, walker, biome) { debugGroundWar(role, sector, walker, biome); return Boolean(sim.groundFight?.places); },

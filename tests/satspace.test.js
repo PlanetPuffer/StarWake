@@ -7,6 +7,7 @@ import { SAT_BREAKS, attackCard, forceAt, knownOf, settleAlone } from '../src/si
 import { CRUISER, SAT_STANDS } from '../src/sim/basespace.js';
 import { DOCK, GREAT_SHOT, SAT_LEVELS, SHIELD_BACK, STRIKE } from '../src/sim/satellite.js';
 import { hullGap, shipHit } from '../src/sim/boss.js';
+import { GREAT } from '../src/gen/satplan.js';
 import { inOneGo } from '../src/core/steps.js';
 import { createSatelliteOver } from '../src/render/base/satellite.js';
 import { objectiveName, objectiveShips, rosterRows } from '../src/ui/hud.js';
@@ -75,6 +76,28 @@ test('at III and IV its shield is back when no shot of the cruiser\'s has hit it
     assert.equal(sat.dmg.shield, 0);
     on(f, 2);
     assert.equal(sat.dmg.shield > 0, back);
+  }
+});
+
+test('its shield back, raiders wear it down again: it is not made whole by their next hit', () => {
+  const f = fly({ base: withSat(3, BARE), quiet: true }), { sat } = f, full = sat.dmg.shieldMax;
+  sat.strike('bombard');
+  on(f, SHIELD_BACK + 1);
+  assert.equal(its(f.events, 'shield').length, 1);
+  sat.dmg.shield = 0.5 * full;
+  on(f, SHIELD_BACK - 2);
+  assert.equal(sat.dmg.shield, 0.5 * full);
+  assert.equal(its(f.events, 'shield').length, 1);
+});
+
+test('what is told of the shots it still stands is so, worn down by raiders or not', () => {
+  for (const [level, hull, shield, stands] of [[3, 1, 300, 1], [3, 301, 0, 1], [3, 302, 0, 2], [4, 900, 300, 4], [2, 450, 300, 3], [1, 1, 0, 0]]) {
+    const { sat } = fly({ base: withSat(level, BARE), quiet: true }), k = sat.dmg.shieldMax ? sat.dmg.shieldMax / 300 : sat.dmg.hullMax / 600;
+    sat.dmg.hull = hull === 1 ? 1 : 1 + (hull - 1) * k;
+    sat.dmg.shield = shield * k;
+    assert.equal(sat.left, stands, `${level}: ${hull} and ${shield}`);
+    for (let n = 0; n < Math.max(1, stands); n++) { assert.ok(sat.whole); sat.strike('bombard'); }
+    assert.ok(!sat.whole);
   }
 });
 
@@ -224,6 +247,30 @@ test('your own dock, from III, once a fight: slow by a free berth for 3 s, all y
   }
 });
 
+test('the attack over, no berth is offered and no light stays in its gun', () => {
+  const f = fly({ base: withSat(4, BARE), quiet: true }), { sat, sim } = f, b = sat.berths[0], { dmg, flight } = sim.player;
+  for (let t = 0; t < GREAT_SHOT.at[0] - 5; t += DT) sat.step(DT);
+  dmg.hull = 0.2 * dmg.hullMax;
+  flight.position.copy(b.pos).addScaledVector(b.out, 25);
+  flight.velocity.set(0, 0, 0);
+  for (let t = 0; t < 1; t += DT) sat.step(DT);
+  assert.ok(sat.offers && sat.great.light > 0);
+  sat.step(DT, true, true);
+  assert.deepEqual([sat.offers, sat.great.light], [null, 0]);
+});
+
+test('its great gun is raised no higher than its ring lets it, and waits for what is over that', () => {
+  const f = fly({ base: withSat(4, BARE), sector: 8 }), { sat, fight } = f;
+  on(f, GREAT_SHOT.at[0] + 1);
+  const { cruiser } = fight, [part] = cruiser.vital, place = (high) => cruiser.flight.position.copy(sat.great.at).addScaledVector(SAT_STANDS.faces, 700 * Math.cos(high)).addScaledVector(SAT_STANDS.up, 700 * Math.sin(high));
+  let top = 0;
+  on(f, 8, { each: () => { place(GREAT.up + 0.2); fight.mark(part); top = Math.max(top, -sat.great.aim); } });
+  assert.equal(its(f.events, 'fires').length, 0);
+  assert.ok(top > GREAT.up - 0.02 && top <= GREAT.up + 1e-9, `${top}`);
+  on(f, 4, { each: () => { place(GREAT.up - 0.1); fight.mark(part); } });
+  assert.equal(its(f.events, 'fires').length, 1);
+});
+
 test('nothing of yours runs through it: the rise, the round of those on guard, the dive home and the Beacon\'s way in, wherever you are', () => {
   for (const seed of [1, 5, 9]) for (const beside of [false, true]) {
     const f = fly({ base: withSat(4), quiet: true, seed }), { sim, fight, sat } = f, gaps = { rises: Infinity, up: Infinity, dives: Infinity, home: Infinity, beacon: Infinity };
@@ -244,10 +291,13 @@ test('nothing of yours runs through it: the rise, the round of those on guard, t
   }
 });
 
-test('those on guard go round it: no place on their beat is within 220 of it', () => {
-  const f = fly({ base: withSat(4), quiet: true, seed: 5 }), posts = new Set();
-  on(f, 90, { each: () => { for (const w of f.fight.ships.ships) if (w.post && !w.withYou) { posts.add(w.post.toArray().join()); if (w.beat % 2 === 0) assert.ok(w.post.distanceTo(at) >= 220 - 1e-6); } } });
-  assert.ok(posts.size > 6);
+test('those on guard go round it: no place on the round of one that leads is within 220 of it', () => {
+  for (const seed of [3, 5, 7]) {
+    const f = fly({ base: withSat(4), quiet: true, seed }), posts = new Map();
+    on(f, 120, { each: () => { for (const w of f.fight.ships.ships) if (w.post && !w.withYou && w.beat % 2 === 0) posts.set(w.post.toArray().join(), w.post.distanceTo(at)); } });
+    assert.ok(posts.size > 6);
+    assert.ok(Math.min(...posts.values()) >= 220 - 1e-6, `${seed}: ${Math.min(...posts.values()).toFixed(0)}`);
+  }
 });
 
 /** The fight of `o` with and without a satellite at `base.sat`: every ship, shot and event of its first `s` seconds, as text. */

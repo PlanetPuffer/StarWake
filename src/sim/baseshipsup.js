@@ -44,8 +44,10 @@ export function createShipsUp({ sim, emit, ship }, { rng, base, broken, out, hom
   const bay = () => levelLeft(base, 'medical', broken);
   /** With nobody to fight: the next place on ship `w`'s round, its `n`th, `some(k)` a draw of its own. */
   const beat = { there: BEAT.there, next(w, n, some, to) {
-    for (let k = 0; k < 5; k++) if (!sat || beatPoint(w, n, (i) => some(i + 3 * k), to).distanceTo(sat.body.flight.position) >= BEAT.clear) break;
-    if (!sat) beatPoint(w, n, some, to);
+    beatPoint(w, n, some, to);
+    if (!sat) return;
+    const { position: mid } = sat.body.flight, d = to.distanceTo(mid);
+    if (d < BEAT.clear) to.sub(mid).multiplyScalar(BEAT.clear / d).add(mid); // (out of the satellite's way)
   } };
   function beatPoint(w, n, some, to) {
     const a = (w.beat % 4 < 2 ? 1 : -1) * (n % 2 ? 1 : -1) * BEAT.arc * some(1), r = BEAT.out[0] + (BEAT.out[1] - BEAT.out[0]) * some(2);

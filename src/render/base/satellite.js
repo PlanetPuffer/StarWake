@@ -36,6 +36,7 @@ function* assembled(sat, fine) {
   return { ...ship, state, u: ship.hull.material.userData.u, dispose() { ship.hull.geometry.dispose(); ship.hull.material.dispose(); } }; // (its geometry is kept for the next: only what the GPU holds goes)
 }
 
+const JAWS = Object.freeze([0, 1, 2, 3].map((i) => `jaw${i}`)); // the state of a berth's jaws, by berth
 const SHOWS = 0.7, FALL = 6, PIECES = 5; // s its shield shows after a hit; s its pieces burn on their way down, and how many
 const BEAM = Object.freeze({ lasts: 0.7, wide: 5, color: 0xfff2d8 }), CHARGE = Object.freeze({ color: 0xffd9a0, wide: 26 }), SPARK = 0.35; // the great gun's shot; the light that gathers in its mouth; s between two sparks over a ship in a berth
 /** What it breaks with: a blast `at` s after, so large, so far from its middle (shares of its own reach). */
@@ -84,8 +85,8 @@ export function* createSatelliteOver(sat, root, fight = null, effects = null) {
 
   function syncFight(dt) {
     const L = live, { great, guns, berths, whole: stands } = fight;
-    guns.forEach((g, i) => { const to = state.guns[i]; to.yaw = g.yaw; to.pitch = g.pitch; to.kick = g.kick; });
-    berths.forEach((b, i) => { state[`jaw${i}`] = b.jaw; });
+    for (let i = 0; i < guns.length; i++) { const g = guns[i], to = state.guns[i]; to.yaw = g.yaw; to.pitch = g.pitch; to.kick = g.kick; }
+    for (let i = 0; i < berths.length; i++) state[JAWS[i]] = berths[i].jaw;
     if (great) { state.greatTurn = great.turn; state.greatAim = great.aim; state.greatKick = great.kick; }
     L.hit += dt; L.shot += dt;
     L.shield.visible = stands && L.hit < SHOWS;

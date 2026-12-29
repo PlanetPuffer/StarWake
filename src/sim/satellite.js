@@ -1,8 +1,8 @@
 // Your satellite over Cairn in an attack fought in space (docs/superpowers/specs/2026-12-28-satellite-design.md §2 and §3; its measures gen/satplan.js). While it is whole your ships come sooner and mend at
 // its berths (baseshipsup.js), its guns fire on raiders, and their cruiser fires on it before it fires on Cairn (basespace.js). From III you may dock; at IV its great gun fires where you hit: it cripples
-// and never kills. What it adds to a base that fights alone is held by the ships' own shot, which does a little less up here while it stands (`shot`).
+// and never kills. The ships' own shot does what it does without one: a base with everything built and level IV wins the 20 to 22 of 24 it is to all the same (tests/basebandssat.test.js).
 import { Matrix4, Quaternion, Vector3 } from 'three';
-import { SAT_PLANS } from '../gen/satplan.js';
+import { GREAT, SAT_PLANS } from '../gen/satplan.js';
 import { leadTarget } from './ai.js';
 import { shipHit } from './boss.js';
 import { past } from './berthway.js';
@@ -19,8 +19,6 @@ export const SAT_LEVELS = Object.freeze([
   { hull: 600, shield: 300, mends: true, alert: { sets: 0, takes: 4 }, bay: 0.6, beacon: 0.6, repair: 7, dock: true },
   { hull: 900, shield: 300, mends: true, alert: { sets: 0, takes: 0 }, bay: 0.5, beacon: 0.65, repair: 6, dock: true },
 ].map(Object.freeze));
-/** What a base ship's shot does up here while the satellite stands, of what it does without one, by level: so that a base with all of it wins no more alone than it is to (the design's §4). */
-export const SAT_SHOT = Object.freeze([1, 1, 1, 1]);
 /** s without a shot of the cruiser's on it till its shield is back. */
 export const SHIELD_BACK = 35;
 /** What a raider's shot does to it, of what it does to you, for each time as tough as in sector 1 it is: so that two of them left alone take some 75 a minute. They wear it down to its `last` and no further: the cruiser breaks it. */
@@ -73,7 +71,7 @@ export function createSatellite({ sim, emit, body: solid, bolt, missile, cripple
     dmg.hull = Math.max(0, dmg.hull - (harm - off));
   }
   /** How many more of the cruiser's shots it stands: with the last of them it breaks. */
-  const stood = () => Math.ceil((dmg.hull + dmg.shield) / (STRIKE * scale) - 1e-6);
+  const stood = () => Math.max(0, Math.ceil((dmg.hull - LAST + dmg.shield) / (STRIKE * scale))); // (all that raiders leave of a hull is as good as gone)
   /** A shot of the cruiser's, a `design`, lands on it. */
   function strike(design) {
     if (!body.alive) return;
@@ -81,7 +79,7 @@ export function createSatellite({ sim, emit, body: solid, bolt, missile, cripple
     struck++;
     const shield = dmg.shield > 0;
     take(STRIKE * scale);
-    if (dmg.hull > LAST * 1.5) return void emit({ type: 'yourSat', what: 'struck', design, left: stood(), shield, pos: stands.place.clone() });
+    if (stood() > 0) return void emit({ type: 'yourSat', what: 'struck', design, left: stood(), shield, pos: stands.place.clone() });
     dmg.hull = 0;
     body.alive = false;
     for (const b of berths) b.ship = null;
@@ -173,9 +171,9 @@ export function createSatellite({ sim, emit, body: solid, bolt, missile, cripple
     const foe = marked();
     if (!foe || g.light <= 0) return;
     _b.copy(_a.copy(foe.flight.position).sub(g.at).normalize()).applyQuaternion(inverse);
-    const to = -Math.atan2(_b.x, -_b.z), aim = -Math.asin(_b.y), by = GREAT_SHOT.turns * dt;
+    const to = -Math.atan2(_b.x, -_b.z), aim = Math.min(GREAT.down, -Math.asin(_b.y)), by = GREAT_SHOT.turns * dt;
     g.turn = wrap(g.turn + Math.max(-by, Math.min(by, wrap(to - g.turn))));
-    g.aim = toward(g.aim, aim, by);
+    g.aim = toward(g.aim, Math.max(-GREAT.up, aim), by); // (no higher, or its barrel is in the ring: it waits)
     if (!g.ready || Math.abs(wrap(to - g.turn)) > GREAT_SHOT.aims || Math.abs(aim - g.aim) > GREAT_SHOT.aims) return;
     const mouth = new Vector3().copy(g.at).addScaledVector(_a, g.long), on = foe === cruiser() ? 'cruiser' : 'dropship';
     let spoilt = false;
@@ -186,7 +184,7 @@ export function createSatellite({ sim, emit, body: solid, bolt, missile, cripple
   }
 
   return {
-    body, dmg, berths, guns, great, level, as, shot: SAT_SHOT[level - 1],
+    body, dmg, berths, guns, great, level, as,
     /** It stands and works. */
     get whole() { return body.alive; },
     /** How many more of the cruiser's shots it stands. */
@@ -228,10 +226,13 @@ export function createSatellite({ sim, emit, body: solid, bolt, missile, cripple
       if (over) {
         if (won && struck > 0 && !told) emit({ type: 'yourSat', what: 'held', pos: stands.place.clone() });
         told = true;
+        lit = null;
+        if (great) great.light = 0;
         return;
       }
       if (as.mends && dmg.shield < dmg.shieldMax && (since += dt) >= SHIELD_BACK) {
         dmg.shield = dmg.shieldMax;
+        since = 0;
         emit({ type: 'yourSat', what: 'shield', pos: stands.place.clone() });
       }
       for (const g of guns) stepGun(g, dt);
