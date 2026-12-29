@@ -694,7 +694,7 @@ export function* buildActors(sim, root, shade = null, bake = null) {
   const trails = createSlugTrails(group);
   const carbine = createCarbineBeam(group);
   const fins = createFins(); // a needlefin's entry holds only its pose; the fins draw together
-  const droneSwarm = createDroneSwarmView(sim, group, effects, { meshOf: (ship) => ships.get(ship.id)?.mesh ?? null, ripple: (pos, radius) => ordnance.ripple(pos, radius) });
+  const droneSwarm = createDroneSwarmView(sim, group, effects, { meshOf: (ship) => ships.get(ship.id)?.mesh ?? null, ordnance });
   group.add(fins.object);
   const raiderPlates = createRaiderPlates(group);
   const stalkers = sim.groundFight ? createStalkerLook(group, effects) : null, landerShields = sim.groundFight ? createLanderShields(group) : null;
@@ -727,7 +727,7 @@ export function* buildActors(sim, root, shade = null, bake = null) {
       ships.set(ship.id, { ship, mesh: pose, prevPos: ship.flight.position.clone(), prevQuat: ship.flight.quaternion.clone(), prevArrival: ship.arrival, streak: null, carry: 0, own: {} });
       return;
     }
-    const mesh = ship.role === 'greatgate' ? gate.add(ship, PLACE) : isWarship(ship) ? warships.add(ship) : onWarship(ship) ? warshipPart() : ship.role === 'commanddrone' ? commandDroneMesh(ship.side) : meshFor(ship);
+    const mesh = ship.role === 'greatgate' ? gate.add(ship, PLACE) : isWarship(ship) ? warships.add(ship) : onWarship(ship) ? warshipPart() : ship.role === 'commanddrone' || ship.role === 'flagdrone' ? commandDroneMesh(ship.side, ship.role === 'flagdrone') : meshFor(ship);
     group.add(mesh);
     ships.set(ship.id, {
       ship, mesh, whole: isWarship(ship) || onWarship(ship), // drawn as a warship (warshipview.js), which shows its own hurt
@@ -1082,6 +1082,7 @@ export function* buildActors(sim, root, shade = null, bake = null) {
         else if (ev.what === 'fired') for (let i = 0; i < 20; i++) effects.spray(ev.pos, (Math.random() - 0.5) * 12, 4 + 4.4 * i, (Math.random() - 0.5) * 12, (ev.wet ? 6 : 4) * (1.2 - 0.035 * i), 0.4 + 0.4 * Math.random());
         else if (ev.what === 'gun') effects.explosion(ev.pos, 3.4);
         break;
+      case 'swarm': droneSwarm.told(ev); break;
       case 'shockRing': ordnance.jellyRing(ev.pos, ev.max, ev.speed); break;
       default: break;
     }

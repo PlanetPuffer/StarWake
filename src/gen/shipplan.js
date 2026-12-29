@@ -57,7 +57,7 @@ export const ROLE_RADIUS = {
   turret: [3.4, 3.9], hangar: [8, 9.6], carrier: [222, 222], deckgun: [12, 12], vent: [6.4, 7.4],
   dreadnought: [235, 235], broadside: [16, 16], slab: [24, 24], rack: [13, 13], core: [14, 14], bridge: [12, 12], // one size, as they are drawn (gen/warships)…
   arsenal: [141, 141], frame: [20, 20], hatch: [14, 14], rockets: [12, 12], // …the Arsenal's…
-  droneswarm: [8, 8], commanddrone: [9, 9], marker: [MARKER_R, MARKER_R], // the Swarm, never drawn as one ship, and its command drones (drawn by render/droneswarmview.js); what a cruiser lets down over your base (render/cruiserabove.js)
+  droneswarm: [8, 8], commanddrone: [9, 9], flagdrone: [14, 14], marker: [MARKER_R, MARKER_R], // the Swarm, never drawn as one ship, and its command drones (drawn by render/droneswarmview.js); what a cruiser lets down over your base (render/cruiserabove.js)
   stormfort: [224, 224], stormcoil: [38, 38], speargun: [16, 16], stormrod: [53, 53], // …the Storm Fort's…
   organ: [ORGAN_REACHES, ORGAN_REACHES], organgun: [ORGAN_GUN.radius, ORGAN_GUN.radius], organsat: [SAT_RADIUS, SAT_RADIUS], organbay: [BAY_RADIUS, BAY_RADIUS], fork: [GUARD_RADIUS.fork, GUARD_RADIUS.fork], anvil: [GUARD_RADIUS.anvil, GUARD_RADIUS.anvil], // …the Organ's…
   devilfish: [125, 125], rayhorn: [60, 60], raywing: [60, 60], raytail: [60, 60], // …the Devilfish's, its parts sized by the rig that bends them…
@@ -1943,7 +1943,7 @@ function gearDesign(r) {
 }
 
 const DESIGNS = {
-  droneswarm: [droneSwarmDesign], commanddrone: [commandDroneDesign], marker: [markerDesign],
+  droneswarm: [droneSwarmDesign], commanddrone: [commandDroneDesign], flagdrone: [commandDroneDesign], marker: [markerDesign],
   wayfarer: [wayfarerDesign], interceptor: [interceptorDesign], gunship: [gunshipDesign],
   tendership: [tendershipDesign], nightjar: [nightjarDesign], mattock: [mattockDesign], shepherd: [shepherdDesign], ironclad: [ironcladDesign], grafter: [grafterDesign], switchblade: [switchbladeDesign], starwake: [starwakeDesign],
   // The shared raider roles (dart to buzzsaw) and the side-unique ones have no designs here: only a side builds them (see sidekits.js).

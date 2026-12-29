@@ -1773,7 +1773,9 @@ function callCruiserAhead() {
 }
 
 /** Debug: a boss of `role` ahead, unless a boss already flies. */
+let swarmsBrought = 0;
 function spawnBossAhead(role) {
+  if (role === 'droneswarm' && !sim.boss) sim.swarmWay = ['surprise', 'four', 'three'][swarmsBrought++ % 3];
   const p = sim.player;
   if (!p.alive) return;
   const at = forwardOf(p.flight.quaternion, new Vector3()).multiplyScalar(role === 'greatgate' ? GATE_AHEAD_DEBUG : BOSS_AHEAD_DEBUG).add(p.flight.position);

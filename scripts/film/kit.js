@@ -93,8 +93,9 @@ export function moverBy(at, s) {
   return () => place(best);
 }
 /** Boss `role` (maelstrom, stormfort, ghost, ...) ahead of you in space. */
-export function boss(role, { n = 12, ahead = 400, ...changes } = {}) {
+export function boss(role, { n = 12, ahead = 400, way = null, ...changes } = {}) {
   sector(n, { boss: role, ...changes });
+  sim.swarmWay = way;
   if (!sim.spawnBoss(nose().multiplyScalar(ahead).add(f.position), role)) throw new Error(`no ${role}`);
 }
 const navies = () => { const side = sw.run.side === 'hegemony' ? 'hegemony' : 'compact'; return [side, side === 'compact' ? 'hegemony' : 'compact']; };

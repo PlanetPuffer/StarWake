@@ -205,10 +205,10 @@ test('the arrows wrap round the variants', () => {
   assert.equal(stepVariant(0, 1, 1), 0);
 });
 
-test('a boss has a phase stepper of its three phases, the Gate of its five stages; nothing else has one', () => {
+test('a boss has a phase stepper of its three phases, the Swarm of its four stages, the Gate of its five; nothing else has one', () => {
   const bosses = ENCOUNTER_SECTIONS.find((s) => s.title === 'Bosses').ids;
   assert.ok(bosses.length >= 5);
-  for (const id of ENCOUNTER_IDS) assert.deepEqual(bossPhases(id), !bosses.includes(id) ? [] : id === 'greatgate' ? STAGES.map((_, i) => i + 1) : [1, 2, 3], id);
+  for (const id of ENCOUNTER_IDS) assert.deepEqual(bossPhases(id), !bosses.includes(id) ? [] : id === 'greatgate' ? STAGES.map((_, i) => i + 1) : id === 'droneswarm' ? [1, 2, 3, 4] : [1, 2, 3], id);
   assert.equal(STAGES.length, 5);
 });
 
