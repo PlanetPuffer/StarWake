@@ -3,10 +3,10 @@
 import * as THREE from 'three';
 import { grain } from './stones.js';
 
-/** A piece's two colours in each stuff: crust, and heart. */
+/** A piece's two colours in each stuff: crust, and heart; none so pale that it glows under a near star, as a pickup does. */
 const TONES = {
-  rock: [[0.34, 0.30, 0.26], [0.50, 0.33, 0.20]], ice: [[0.75, 0.86, 0.92], [0.30, 0.52, 0.66]],
-  metal: [[0.30, 0.26, 0.24], [0.62, 0.62, 0.64]], carbon: [[0.15, 0.145, 0.15], [0.28, 0.25, 0.22]],
+  rock: [[0.34, 0.30, 0.26], [0.50, 0.33, 0.20]], ice: [[0.42, 0.50, 0.55], [0.17, 0.34, 0.46]],
+  metal: [[0.30, 0.26, 0.24], [0.40, 0.40, 0.42]], carbon: [[0.15, 0.145, 0.15], [0.28, 0.25, 0.22]],
 };
 
 /** A piece's shape: a shard, a ball of twenty faces with its corners pulled out of true and one side of it sheared off. */
@@ -43,7 +43,7 @@ export function createPieces(count, stuff, rng, { attributes = {}, uniforms = {}
         vec3 p; float size, spin = aOwn.w * 40.0 + uTime * (aOwn.x - 0.5) * 1.6;
         ${place}
         float off = distance(p, cameraPosition);
-        size *= smoothstep(${far.toFixed(1)}, ${(far * 0.6).toFixed(1)}, off) * smoothstep(5.0 + size * 2.0, 15.0 + size * 3.0, distance(p, uShip)) * smoothstep(4.0, 12.0, off);
+        size *= smoothstep(${far.toFixed(1)}, ${(far * 0.6).toFixed(1)}, off) * smoothstep(5.0 + size * 2.0, 15.0 + size * 3.0, distance(p, uShip)) * smoothstep(4.0 + size * 2.0, 12.0 + size * 6.0, off);
         vec3 transformed = p + turnBy(normalize(aOwn.xyz - 0.5), spin) * (position * vec3(1.0, 0.6 + 0.7 * aOwn.y, 0.7 + 0.5 * aOwn.z) * size);
         vPiece = vec4(position, size); vHeart = aOwn.z; vShade = 0.65 + 0.7 * aOwn.y;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uGrain; varying vec4 vPiece; varying float vHeart, vShade;')

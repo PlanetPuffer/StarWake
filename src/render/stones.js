@@ -244,7 +244,7 @@ function stoneMaterial(stuff, comet, { skin, looks }, more) {
         float rim = pow(1.0 - max(dot(normal, V), 0.0), 3.0), soft = 1.0 - rough;
         vec3 L = directionalLights[0].direction, sun = ${SUN('directionalLights[0].color', pale)};
         // a sky to be seen in what shines: cold over it, dim under it, and a wide glow about the star
-        vec3 sky = mix(vec3(0.02, 0.022, 0.03), vec3(0.11, 0.14, 0.20), smoothstep(-0.5, 0.9, dot(back, up))) + sun * 0.16 * pow(max(dot(back, L), 0.0), 5.0);
+        vec3 sky = mix(vec3(0.02, 0.022, 0.03), vec3(0.11, 0.14, 0.20), smoothstep(-0.5, 0.9, dot(back, up))) + min(sun * 0.16, vec3(0.12)) * pow(max(dot(back, L), 0.0), 5.0);
         totalEmissiveRadiance += sky * mix(vec3(0.04 + 0.4 * rim), diffuseColor.rgb, metalnessFactor) * soft * soft * 2.2 * shut;
         ${cold ? /* glsl */ `// light that goes in and comes out: round its dark side, and through toward the eye
         float wrap = 0.5 + 0.5 * dot(normal, L), thru = pow(max(dot(V, -L), 0.0), 4.0);
@@ -252,7 +252,7 @@ function stoneMaterial(stuff, comet, { skin, looks }, more) {
         ${stuff === 'carbon' ? /* glsl */ `float s = step(0.965, fract(sin(dot(floor(vAt * vOwn.w * 5.0), vec3(12.9898, 78.233, 37.719))) * 43758.5453));
         totalEmissiveRadiance += glint * s * smoothstep(120.0, 30.0, length(vViewPosition)) * sun * 0.35 * max(dot(normal, L), 0.0);` : ''}
       }`);
-    f = swap(f, 'vec3 totalSpecular = reflectedLight.directSpecular', `vec3 totalSpecular = min(reflectedLight.directSpecular, vec3(${{ metal: '0.32', carbon: '0.2' }[stuff] ?? '0.5'}))`); // (its glint under the glare of a shot)
+    f = swap(f, 'vec3 totalSpecular = reflectedLight.directSpecular', `vec3 totalSpecular = min(reflectedLight.directSpecular, vec3(${{ metal: '0.24', carbon: '0.2' }[stuff] ?? '0.5'}))`); // (its glint under the glare of a shot)
     s.fragmentShader = swap(f, '#include <lights_fragment_begin>', swap(THREE.ShaderChunk.lights_fragment_begin, 'getDirectionalLightInfo( directionalLight, directLight );', `getDirectionalLightInfo( directionalLight, directLight ); directLight.color = ${SUN('directLight.color', pale)} * mix(0.55, 1.0, shut);`));
   };
   material.customProgramCacheKey = () => `stone ${stuff} ${comet}`;
