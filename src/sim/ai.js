@@ -393,7 +393,7 @@ export const ROLE_STATS = {
   // The Ghost: a fighter 54 long that dogfights you and hides (see ghostfight.js); its nose guns, engines, tail gun and
   // veil masts can be shot off it, and guard nothing.
   ghost: {
-    class: 'armoured', big: true, hull: 1200, shield: 220, fireInterval: Infinity, knee: 0.0097, free: 0.01,
+    class: 'armoured', big: true, hull: 1050, shield: 200, fireInterval: Infinity, knee: 0.0068, free: 0.0125,
     holds: true, // it is flown clear of the bodies' pull
     arrives: Object.freeze({ near: 500, far: 700, room: 60 }),
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 68, minSpeed: 12, accel: 42, boostSpeed: 135, pitchRate: 0.85, yawRate: 0.85, rollRate: 1.8, alignRate: 1.6, boostDrain: 30, boostRefill: 16, boostMinStart: 15 },
@@ -402,6 +402,7 @@ export const ROLE_STATS = {
   drive: { class: 'armoured', big: true, hull: 40, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   tailgun: { class: 'armoured', big: true, hull: 50, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   veilmast: { class: 'armoured', big: true, hull: 90, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  falseghost: { class: 'armoured', big: true, moored: true, hull: 1, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // an image of it, which flies as it does (ghostfalse.js)
   // The ovarch: a creature that hangs off the player, its maw on them, birthing needlefin shoals from its sac. Its
   // carapace plates each cover a gland (its guards), which is hidden under the plate until the plate breaks.
   ovarch: {
@@ -2902,7 +2903,7 @@ const BEHAVIOURS = {
   pdturret: capitalGun, terracegun: capitalGun, bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, firenode: () => HOLD, coolant: () => HOLD, coupling: () => HOLD, forge: () => HOLD, root: () => HOLD, crawlerrack: () => HOLD, crawlergun: () => HOLD, lampgun: () => HOLD, breech: () => HOLD, recoilram: () => HOLD, keellens: () => HOLD, linewinch: () => HOLD, sterngate: () => HOLD, hornpeak: () => HOLD, sterndrive: () => HOLD,
   devilfish: (ship, sim, dt) => devilfish(ship, sim, dt, HELM), rayhorn: () => HOLD, raywing: () => HOLD, raytail: () => HOLD,
   greatgate: (ship, sim, dt) => gate(ship, sim, dt, HELM), gatebow: () => HOLD, gategun: () => HOLD, gatehood: () => HOLD, gatehorn: () => HOLD, gatepetal: () => HOLD, gateeye: () => HOLD, gateheart: () => HOLD,
-  ghost: (ship, sim, dt) => ghost(ship, sim, dt, HELM), nose: () => HOLD, drive: () => HOLD, tailgun: () => HOLD, veilmast: () => HOLD,
+  ghost: (ship, sim, dt) => ghost(ship, sim, dt, HELM), nose: () => HOLD, drive: () => HOLD, tailgun: () => HOLD, veilmast: () => HOLD, falseghost: () => HOLD,
   stormfort: (ship, sim, dt) => stormfort(ship, sim, dt, HELM), stormcoil: () => HOLD, speargun: () => HOLD, stormrod: () => HOLD,
   organ: (ship, sim, dt) => organ(ship, sim, dt, HELM), organgun, organsat, organbay: () => HOLD, fork, anvil,
   droneswarm: () => HOLD, commanddrone: () => HOLD, marker: () => HOLD,

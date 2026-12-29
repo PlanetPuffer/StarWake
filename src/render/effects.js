@@ -886,13 +886,13 @@ export function createEffects(scene) {
       f.mesh.material.color.copy(color).multiplyScalar(2.5);
       f.mesh.visible = true;
     },
-    /** `offset(bolt, out)`: whether `bolt` is drawn off its place, and by how much (a kit ship's, leaving its drawn gun). `shell`: the shots a Starfall holds about `from` (sim/starfall.js), or null. */
-    syncBolts(projectiles, offset = null, shell = null, from = null) {
+    /** `offset(bolt, out)`: whether `bolt` is drawn off its place, and by how much (a kit ship's, leaving its drawn gun). `shell`: the shots a Starfall holds about `from` (sim/starfall.js), or null. `falses`: a Ghost's false ghosts', drawn as any (sim/ghostfalse.js), or null. */
+    syncBolts(projectiles, offset = null, shell = null, from = null, falses = null) {
       if (!wake || wake.serials.length !== projectiles.max) {
         wake = { last: Array.from({ length: projectiles.max }, () => new THREE.Vector3()), carry: new Float32Array(projectiles.max), serials: new Uint32Array(projectiles.max) };
       }
       let n = 0;
-      projectiles.forEachActive((b) => {
+      const draw = (b) => {
         if (n >= MAX_BOLTS) return;
         if (b.kind === 'beamlet' && b.owner === 'player' && !b.turned) return; // your carbine's tick: its beam is drawn (carbinebeam.js)
         if (b.kind === 'dart') return; // the Starwake's breath: starwakeroad.js's, thin where it passes your eye
@@ -920,7 +920,9 @@ export function createEffects(scene) {
         }
         wake.carry[i] = emitAlong(wake.last[i], b.pos, WAKE_SPACING, wake.carry[i], wakeSpark);
         wake.last[i].copy(b.pos);
-      });
+      };
+      projectiles.forEachActive(draw);
+      falses?.forEachActive(draw);
       for (let k = 0; shell && k < shell.count && n < MAX_BOLTS; k++) {
         const s = shell.shots[k], grown = Math.min(1, s.aged / HANG_IN);
         boltOff.copy(from).add(s.off);

@@ -2041,18 +2041,18 @@ export function createHud(root) {
         const e = enemies[i] ?? sim.boss;
         const scan = scanning ? scanMark(e) : null;
         if (e === sim.courier || e.claim?.hauled || (!scan && (riding(e) || e.grounded || e.hidden || (e.objective && !groundSettled(sim)))) || shown >= arrows.length) continue; // the courier and a dropship have their own marks; what the Crescent hauls is found by its arrow
-        const arrow = arrows[shown++];
+        const arrow = arrows[shown++], as = e.falseOf ?? e; // a false ghost's is the Ghost's
         const at = view.poseOf(e).position;
         const s = projectToScreen(at, camera, width, height);
         const seen = onScreen(s, width, height);
-        if (!seen && (scan || at.distanceTo(me.position) < arrowRange(e)) && p.alive) {
+        if (!seen && (scan || at.distanceTo(me.position) < arrowRange(as)) && p.alive) {
           edgeArrow(arrow, s, cx, cy);
           arrow.style.display = '';
           tint(arrow, markOf(e, sim));
-          arrow.classList.toggle('arrow-danger', dangerous(e));
+          arrow.classList.toggle('arrow-danger', dangerous(as));
           arrow.classList.toggle('arrow-warned', e === warned);
-          arrow.classList.toggle('arrow-boss', e === sim.boss);
-          arrow.classList.toggle('arrow-tail', onYourTail(e) || justJumped(e, sim.time) || windingUp(e));
+          arrow.classList.toggle('arrow-boss', as === sim.boss);
+          arrow.classList.toggle('arrow-tail', onYourTail(as) || justJumped(as, sim.time) || windingUp(as));
           arrow.classList.toggle('arrow-hidden', scan === 'hidden');
         } else {
           arrow.style.display = 'none';

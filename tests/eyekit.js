@@ -62,6 +62,17 @@ export function createEye(hand) {
   };
 }
 
+/** Which of a Ghost and its false ghosts (src/sim/ghostfalse.js) they shoot at, for they cannot tell: the one nearest their nose, till it tears. */
+export function takenFor(sim, boss) {
+  const f = sim.player.flight, nose = forwardOf(f.quaternion, _nose);
+  let best = boss, least = Infinity;
+  for (const s of [boss, ...boss.ai.falses.out]) {
+    const off = _to.copy(s.flight.position).sub(f.position).angleTo(nose);
+    if (off < least) [best, least] = [s, off];
+  }
+  return best;
+}
+
 /** Where a shot of anybody's last landed on `boss` or a part of it among `events`, or null. */
 export function landedOn(boss, events) {
   let at = null;

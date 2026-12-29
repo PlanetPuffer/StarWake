@@ -154,7 +154,7 @@ test('the scoring events are known', () => {
     sterngate: 150,
     stormcoil: 200,
     stormfort: 3000,
-    stormrod: 0,
+    stormrod: 0, falseghost: 0,
     strafer: 150,
     tailgun: 150,
     tender: 250,

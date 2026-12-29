@@ -89,6 +89,10 @@ export function radarBlips(sim, me, incoming, out, taken = null) {
   if (sim.starwake?.road.again.hunting && !add(sim.starwake.road.again.position, 'dot', AFTER_YOU, true)) return n; // your violet self, a light yet
   for (const e of sim.enemies) {
     if (!e.alive || e.ofPost || riding(e) || e.role === 'walkerknee' || e.role === 'walkergun' || e.role === 'divergun' || e.role === 'fortfan' || e.role === 'fortgun' || e === sim.boss || e === courier || (e.hidden && !scanning)) continue;
+    if (e.falseOf) { // marked as the Ghost it is the image of
+      if (!add(e.flight.position, 'diamond', e.palette.glow, true)) return n;
+      continue;
+    }
     const mark = markOf(e, sim);
     const left = leftAtTower(e, sim.time);
     const own = mark === null; // the boss's part or ship, or a ground target: in its flame (a dome's generator in the dome's colour)

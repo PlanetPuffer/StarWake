@@ -56,7 +56,7 @@ test('while it is dark it and its parts are out of sight, and only then', () => 
     sim.drainEvents();
     dark += boss.ai.mode === 'dark';
     assert.equal(Boolean(boss.hidden), boss.ai.mode === 'dark');
-    for (const p of boss.parts) if (p.alive) assert.equal(Boolean(p.hidden), Boolean(boss.hidden));
+    for (const p of boss.parts) if (p.alive) assert.equal(Boolean(p.hidden), Boolean(boss.hidden) || boss.ai.falses.out.length > 0, 'and while false ghosts, which have none, fly beside it');
   }
   assert.ok(dark > 0);
 });
@@ -221,10 +221,10 @@ test('it is made ahead while it is on its way, its lines with it, and only one o
     while (pending() > 0) buildSlices(100);
     draw(4);
   }
-  assert.equal(named('exhaust'), 2, 'its lines and its wisps, made before it is here');
+  assert.equal(named('exhaust'), 6, 'its lines and its wisps, and its two false ghosts\', made before it is here');
   landed(sim.spawnBoss(new Vector3(0, 0, -200), 'ghost'));
   draw(4);
-  assert.equal(named('exhaust'), 2, 'the same ones once it is');
+  assert.equal(named('exhaust'), 6, 'the same ones once it is');
   actors.dispose();
   assert.equal(named('exhaust'), 0);
 });

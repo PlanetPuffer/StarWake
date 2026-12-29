@@ -208,6 +208,7 @@ export const SHEET = Object.freeze({
   ghostWarms: 1,
   ghostPasses: 1,
   ghostForced: 1,
+  ghostTears: 1,
   ghostEnds: 1,
   swarmHum: 0.62,
   swarmOrders: 1.4,

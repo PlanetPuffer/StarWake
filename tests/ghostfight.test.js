@@ -6,7 +6,7 @@ import { PerspectiveCamera, Vector3 } from 'three';
 import { ROLE_STATS, flightOf } from '../src/sim/ai.js';
 import { shipGap } from '../src/sim/boss.js';
 import { forwardOf } from '../src/sim/flight.js';
-import { GHOST_TEARS, GUNS, GUN_TELL, onYourTail } from '../src/sim/ghostfight.js';
+import { GHOST_TEARS, GUNS, GUN_TELL, SOFT, TRIPLE, onYourTail } from '../src/sim/ghostfight.js';
 import { messageFor } from '../src/ui/messages.js';
 import { bossSim } from './bossquarrykit.js';
 import { ANSWERS, chased, dogfight, fromNose, hunted, met } from './ghostkit.js';
@@ -97,7 +97,7 @@ test('its nose guns glow before every burst, and nothing fires as it fades, in t
     if (shots) {
       assert.ok(!['fade', 'dark', 'strike'].includes(ai.mode), `it fired in ${ai.mode}`);
       if (!lit) {
-        assert.ok(glowed >= GUN_TELL - 2 * DT, `lit for ${glowed.toFixed(2)} s`);
+        assert.ok(glowed >= (ai.mode === 'landed' ? TRIPLE.tell : GUN_TELL) - 2 * DT, `lit for ${glowed.toFixed(2)} s`);
         bursts++;
       }
       lit = true;
@@ -221,7 +221,7 @@ test("its guns swing after you no faster than they may, and never far off its no
 test('while it is soft its hull hardens nearly half as much', () => {
   let soft = false, turns = 0;
   dogfight({ seconds: 40, each: (sim, { ai, dmg }) => {
-    const times = soft && ai.soft > 0 ? 1.8 : 1;
+    const times = soft && ai.soft > 0 ? SOFT.times : 1;
     if ((soft && ai.soft > 0) !== (ai.soft > 0)) { // it starts to be soft within a step, and is from the next
       soft = ai.soft > 0;
       turns++;

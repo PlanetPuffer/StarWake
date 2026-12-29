@@ -177,7 +177,7 @@ test('in its last phase a strike is two walls, 0.9 s apart, not the same place e
   for (let t = 0; t < 4; t += DT) {
     sim.step(DT, controls(sim));
     for (const did of boss.ai.did) if (did.what === 'wall') gaps.push(did.gap);
-    for (const e of sim.drainEvents()) if (e.type === 'ghost' && e.what === 'wall') at.push(t);
+    for (const e of sim.drainEvents()) if (e.type === 'ghost' && e.what === 'wall' && e.id === boss.id) at.push(t);
   }
   assert.equal(at.length, 2);
   assert.ok(Math.abs(at[1] - at[0] - STRIKE.again) < 2 * DT);
@@ -471,7 +471,7 @@ test('it is told in the comms alone: the first fade, and which side a strike com
     }
   } });
   assert.equal(said.filter((x) => x === 'fade: GONE DARK · WATCH FOR ITS WISPS').length, SEEDS.length);
-  assert.ok(said.filter((x) => x.startsWith('strike: GHOST ')).length >= 2 * SEEDS.length);
+  assert.ok(said.filter((x) => x.startsWith('strike: THREE GHOSTS · ')).length >= 2 * SEEDS.length);
   assert.ok(said.filter((x) => x.startsWith('wall') || x.startsWith('forced')).every((x) => x.endsWith(': ')));
   const from = { position: new Vector3(), quaternion: openSpace(arena()).player.flight.quaternion.clone().identity() };
   assert.deepEqual([[-9, 9, -9], [9, 0, 0], [0, -9, 0], [0, 0, 9], [1, 1, -9], [-9, 1, 9], [2, 9, 9], [1, -9, 9]].map((p) => wayTo(new Vector3(...p), from)), ['HIGH LEFT', 'RIGHT', 'LOW', 'BEHIND', 'AHEAD', 'BEHIND LEFT', 'HIGH BEHIND', 'LOW BEHIND']);

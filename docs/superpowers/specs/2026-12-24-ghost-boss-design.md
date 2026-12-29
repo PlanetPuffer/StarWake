@@ -463,6 +463,55 @@ What main has gained since this was first written, and each PR should use:
 **The owner should fly PR 2 before the rest is built**: if being chased and turning the tables is not fun in plain sight, no veil will save it. Then PR 3, for the dark: too hard to find, or still too easy?
 For the release that carries it: a **minor** version. Its `world.js` PRs and the other bosses' go one at a time.
 
+# 13. Three of it, and three jumps
+
+*(Owner, 29 December)* "Why is storm fort, ghost, and swarm so easy? [...] Add more ways they attack." Then, of what was offered: "Yes to point 3 and 4. Triple jump happens
+after stage two, more frequently when health lowers. And shoots more after the jump too." And of the false ghosts: "False ghosts shoot too - but it doesn't hurt so it confuses the player with who's the real one."
+*(Not picked: a wake that cuts.)*
+
+**False ghosts** (`src/sim/ghostfalse.js`). Out of every dark it was not forced from, it comes as **three**, in every phase. With its masts gone it strikes in plain sight, alone.
+
+| | |
+|---|---|
+| How they stand | As far from its mark as the real one, 36° apart about it on a line leaning up to 26° from level; the real one is the first, the middle or the last by its own draw. A place that is not clear (rock, a hull) is left empty |
+| The sign | Three hulls draw out of their veils together, all noses alight, one rising hum from the middle of them, for **1.8 s** (1.2 s alone). The comms, never the centre: "THREE GHOSTS · TWO ARE FALSE · A HIT TEARS THEM", later "THREE GHOSTS · BEHIND LEFT" |
+| What they do | All that it does, at the same moment and with the same glow, sound and shots: its wall of shells (two in phase 3), its bursts, its tail gun |
+| What theirs do | **Nothing.** They fly in a pool of their own (`sim.falseShots`), which nothing in the sim meets: no hurt to you, your squadron or anyone, no hit taken, no red edge, no shield held back, no spark |
+| How long | 5 s at most; sooner once it overshoots, runs, jumps, fades, is stunned or goes for another |
+
+**Told apart by three small signs** *(Ruling)*; no aid and no mark says it:
+1. **A hit.** The first shot of anything tears a false one: it is pulled out thin and gone in half a second, with a sound of cloth. The real one sparks, or flares its shield, and its bar falls. One quick shot at each is the sure way, and any weapon has it.
+2. **The stars.** They go on bending in the small patch round the real one alone while the false ones fly.
+3. **The shots.** Only the real one's strike a spark off rock or ship, and only its hurt.
+
+**Answers**: tap each with a shot in the 1.8 s and turn on the one that sparks; or read the stars; or get off the line of all three (a wall is 52 across); or force it out of the dark, and it comes alone. The real one is soft for 3.2 s from when it shows, as ever: that is what finding it pays.
+
+**What the aids make of them** *(Ruling)*: a false one is a ship like any other to all that aims, and wears the Ghost's marks. No aid gives the answer away, and none is useless, for whatever it goes for is torn by its first hit.
+
+| | |
+|---|---|
+| Target ring, lead, warm sight, bent shots | on whichever you point at. The real one's parts are not marked meanwhile, for the false ones have none; they can still be hit |
+| Radar and edge arrow | three of the boss's marks, alike; the arrows of all three blink if it is on your tail |
+| Missiles | lock on whichever you point at. One is spent on a false one, and tears it |
+| Turrets, drones, wingmen, a swarm's paint | go for them as for any ship: they are fooled too, and clear the false ones as they are |
+| Your score, kills, contracts, pay | nothing: a false one is no kill |
+
+**Not the last boss's many**: the Starwake's 130 copies are only drawn, shots pass through them, they fire nothing, and finding the one is a chapter of its own that waits for you. These are two, are hit, fire as it fires, and are over in 5 s.
+
+**Three jumps running** (`TRIPLE`), from its second phase to its end, by a clock of its own: it needs no steady fire on it and no boost. The first comes 1 s of hunting or running into that phase, and then every 12 s with 60% of its hull left down to 6 s with none, counted only while it is in plain sight. Not while its guns are at work, while it brakes, or while it is soft for more than 1.5 s yet.
+
+| | Its sign | Where | Then |
+|---|---|---|---|
+| First | a light, 0.7 s | beside you, 160 to 180 off | its guns glow 0.6 s and fire 10 |
+| Second | a light, 0.7 s | on your other side | the same |
+| Third | a light, 0.7 s | **ahead of you**, 170 to 210 off | two bursts of 14, each after 0.8 s of glow; it is **soft for 3 s**, slow, with no boost, no hard turn and no slip |
+
+**Where a pilot gets their shots in**: as it gathers, for 0.7 s each time it hangs straight and silent (hit it for 15% of its hull in one and it is stunned for 1.2 s, and the rest of the three are off; an EMP does it too); as it stands and fires for 1.5 s, slow; and above all after the third, which always comes out ahead of you. **Answers**: turn to the light, not to where it was; or fly on, for its guns swing slowly; or break one.
+
+**More shots after the single jump too**: two bursts running, from 0.8 s after it lands, where it had one at 1.2 s at the soonest.
+
+**Its hull**: 1,050 (was 1,200), shield 200 (220), `knee` 0.0068 (0.0097), `free` 0.0125 (0.01), 1.5 times while soft (1.8): a strong ship is worn down by it a little slower, a stock ship no slower than §9 allows.
+
 # Built
 
 **PR 1, the hull** (25 December). Tab+S brings it in; no run draws it.
