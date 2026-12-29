@@ -33,9 +33,9 @@ export const wavesAt = (size) => ({ first: PACE.first, lasts: PACE.lasts[size], 
 export const FOLLOWS = 6;
 /**
  * A squad left to the base: s from its dropship's coming through till it drives, and then till the base has settled it. Till then it takes so much of the tower: `most` of it with nothing in its way, and the less the more stands guard (`past`: where a guard of `unit / past` halves
- * it, `unit` what each dropship is of the attack's force), and one that stood at it as you left, `tower` more. Below, too, one nobody fights drives on to the tower, and its dropship over it: with that alone left it is a vehicle more. No two go alike: each takes so many times its share as is drawn within `luck`.
+ * it, `unit` what each dropship is of the attack's force), and one that stood at it as you left, `tower` more. Below, too, one nobody fights drives on to the tower, and its dropship over it, which does most of the harm: one still up takes `over` of a whole squad's share at the least, whatever has become of its squad: the most in a siege, where several are over it at once. No two go alike: each takes so many times its share as is drawn within `luck`.
  */
-export const ALONE = Object.freeze({ lands: 27, takes: 40, tower: 1 / ABOVE.fells, most: Object.freeze({ assault: 0.255, siege: 0.21 }), past: 0.005, luck: Object.freeze([0.5, 1.5]) });
+export const ALONE = Object.freeze({ lands: 27, takes: 40, tower: 1 / ABOVE.fells, most: Object.freeze({ assault: 0.255, siege: 0.235 }), over: Object.freeze({ assault: 1 / 3, siege: 0.5 }), past: 0.005, luck: Object.freeze([0.5, 1.5]) });
 /** Of the cruiser's shots while you are above, how many a base stops by its guns alone: `most` of them where it stands guard as one with everything built (`guard`), as measured below with nobody firing; and how many a dome that stands takes of the rest. */
 export const SHOTS_STOPPED = Object.freeze({ most: 0.35, guard: 81, dome: 0.35 });
 /** The base's rigs mend the tower while you are above as they do below (groundcrew.js BASE_REPAIR): once it is `under` that a charge gives it `tower` of its hull, one each `every` s, the drive and the setting up with it. It `costs` so many: the others go to the guns and the wall. */
@@ -89,7 +89,7 @@ export function createGroundAlone(both, { emit, broken, withYou, lost }) {
   const rng = (what) => createRng(both.seed).fork(`both ${what}`), now = () => broken.reduce(breakAt, baseNow(both)), guard = () => { const up = withYou(); return both.duty.filter((at) => !up.includes(at)); };
   function settle(d) {
     const base = now(), on = guard(), draw = rng(`squad ${d.n}`), luck = draw.range(...ALONE.luck), keys = brokenBy(both, base, loadLeft(d), draw, on), unit = forceAt(both.sector, both.size) / unitsOf(both), through = unit / (unit + ALONE.past * guardOf(base, on));
-    const took = ALONE.most[both.size] * through * luck * Math.max(loadLeft(d), d.hull > 0 ? 1 / SQUAD : 0) + (atTower(d) ? ALONE.tower : 0);
+    const took = ALONE.most[both.size] * through * luck * Math.max(loadLeft(d), d.hull > 0 ? ALONE.over[both.size] : 0) + (atTower(d) ? ALONE.tower : 0);
     broken.push(...keys);
     lost(keys);
     both.tower = Math.max(0, both.tower - took);
