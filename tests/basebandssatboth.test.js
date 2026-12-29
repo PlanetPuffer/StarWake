@@ -13,8 +13,12 @@ const assault = flown('satellite alone', 'away', 36), siege = flown('satellite s
 for (const [place, sector, all] of assault) test(`${place}, everything built with a satellite at IV and the pilot not firing wins 20 to 22 assaults of 24 at sector ${sector}`, () => { atLeast(all(), won, 0.75); atMost(all(), won, 0.99); });
 for (const [place, sector, all] of siege) test(`…and, ${place}, 10 to 14 sieges of 24 at sector ${sector}`, () => { atLeast(all(), won, 0.33); atMost(all(), won, 0.67); });
 
-for (const [place] of PLACES) test(`${place}, an average pilot over a full base with a satellite still wins and destroys 40% of the force himself`, () => {
-  const all = full.filter(([p]) => p === place).flatMap(([, , f]) => f());
-  atLeast(all, won, 0.9);
-  atLeast(all, (r) => r.yours, 0.4);
-});
+// The owner, 29 December 2026: from the ground of an attack above and below, his 40% is of what is destroyed, as in tests/basebandsboth.test.js (what flies above is out of his reach there); everywhere else it is of the whole force.
+for (const [place, { kind, way }] of PLACES) {
+  const ofDestroyed = kind === 'both' && way === 'ground';
+  test(`${place}, an average pilot over a full base with a satellite still wins and destroys 40% of ${ofDestroyed ? 'what is destroyed' : 'the force'} himself`, () => {
+    const all = full.filter(([p]) => p === place).flatMap(([, , f]) => f());
+    atLeast(all, won, 0.9);
+    atLeast(all, (r) => (ofDestroyed ? r.yours / (r.yours + r.base) : r.yours), 0.4);
+  });
+}

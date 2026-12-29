@@ -168,7 +168,7 @@ up, and its body comes down in rags near a nest and takes that.
 |---|---|---|
 | Base alone, everything built and IV, in space, on the ground and in both, 8 and 12 | 20 to 22 of 24 assaults (18 to 20 without a satellite), 10 to 14 sieges | `basefight.mjs --sat 0,1,2,3,4` *(new option)*, 96 fights a cell by `npm run remote` |
 | The same with everything but the satellite | today's, to the last bit | `simtrace` |
-| Average pilot, everything built and IV | at least 40% of the force his own | the same |
+| Average pilot, everything built and IV | at least 40% of the force his own; above and below, from the ground, 40% of what is destroyed (the owner, 29 December 2026) | the same |
 | Usual base with I or II | its part 35% at most; never more broken than without it | the same |
 | Worth its price, usual base, average and weak pilot, over space and both | at least one thing fewer broken than without it, at every level; III and up: a weak pilot shot down half as often | the same |
 | It breaks, average pilot, usual base | in at most 4, 2, 2 and 1 of ten attacks with a cruiser, I to IV | the same |
