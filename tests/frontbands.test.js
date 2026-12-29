@@ -4,7 +4,7 @@ import { LIMITS, SECTORS, armyIn, averaging, between, flown, lengths, middling, 
 
 const average = SECTORS.map((sector) => flown(`average ${sector}`, 3, { hands: 'average', sectors: [sector] })), good = flown('good', 1, { hands: 'good' });
 
-test('an average pilot wins eight battles in ten, in the first sectors as in the last', () => { // (and 95 in 100 at the most, which takes hundreds of battles to tell from all of them: warfight.mjs)
+test('an average pilot wins eight battles in ten, in the first sectors as in the last, as far as 24 can tell', () => { // (and 95 in 100 at the most, which takes hundreds of battles to tell from all of them: warfight.mjs)
   const rows = average.map((all) => all());
   winning(rows.flat(), LIMITS.average, 'won in all');
   rows.forEach((all, i) => winning(all, [LIMITS.average[0], 1], `won at sector ${SECTORS[i]}`));
@@ -17,6 +17,6 @@ test('…in four to six minutes, none of them past eight in the middle, a quarte
   averaging(armyIn(rows.flat()), LIMITS.army, "the army's share", rows.flat());
 });
 
-test('a good pilot wins 93 in 100', () => winning(good(), LIMITS.good, 'won'));
+test('a good pilot wins 93 in 100, as far as eight battles can tell', () => winning(good(), LIMITS.good, 'won'));
 
 test('every battle ends', () => { const all = [...average, good].flatMap((of) => of()); between(Math.max(...all.map((r) => r.seconds)), 0, 899, 's the longest', all); });

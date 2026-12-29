@@ -341,6 +341,7 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
     for (const p of places) for (const e of [p.gun, p.bunker]) if (e) e.beaten = true;
     for (const c of crawlers?.list ?? []) for (const e of [c.ship, ...c.parts, ...c.guard.map((v) => v.ship)]) e.beaten = true;
     squads.yields(armies[over === 'won' ? 1 : 0], Infinity);
+    walker?.ends();
     air.ends(over);
     drops.ends();
     after = TURNS;

@@ -4,8 +4,8 @@ import assert from 'node:assert/strict';
 import { createRng } from '../src/core/rng.js';
 import { DRY, createReckoning } from '../src/sim/warend.js';
 import { DROPS, PACE, SQUAD, createForces, forcesOf } from '../src/sim/warforces.js';
-import { thirdsAt } from '../src/sim/vehicles.js';
-import { ARMY, FIRE, MORE, OPENED } from '../src/sim/groundwar.js';
+import { VEHICLES, thirdsAt } from '../src/sim/vehicles.js';
+import { ARMY, BUNKER, FIRE, LAST_ONES, MORE, OPENED, POSTS, TAKES, TOUGH } from '../src/sim/groundwar.js';
 import { SAID } from '../src/sim/warwords.js';
 import { warSim } from './groundwarkit.js';
 import { DT, controls, landed } from './simkit.js';
@@ -153,6 +153,111 @@ test('over, nobody on the ground fires or can be shot, who lost drives back, and
   assert.ok(they.filter(([v, from]) => u(v) > from + 15).length >= they.length / 2, 'they go back');
   assert.equal(g.air.theirs.filter((e) => e.alive).length, 0, 'their ships are gone');
   assert.ok(g.armies.every((a) => a.driven.list.length <= ARMY));
+});
+
+test('over, their walker is out of it too, whoever won: it lets you go, walks home, fires no more and takes no harm, so nothing of it starts the battle again', () => {
+  for (const won of [true, false]) {
+    const sim = warSim({ seed: 3, role: 'attack', sector: 8, walker: 'keep', forces: null }), g = sim.groundFight, w = sim.walker, high = (t) => { for (const all = []; ;) { if (t <= 0) return all; sim.player.flight.position.set(w.body.flight.position.x, w.body.flight.position.y + 250, w.body.flight.position.z); sim.player.flight.velocity.set(0, 0, 0); sim.step(DT, controls(sim)); all.push(...sim.drainEvents()); t -= DT; } };
+    sim.invincible = true;
+    high(5);
+    for (const p of g.places.slice(1, 3)) p.side = g.yours; // (two of theirs lost: it sets out)
+    high(12);
+    w.takes(w.knees[0], 'player', 1e4);
+    high(0.1);
+    assert.equal(w.mode, 'fight');
+    for (const p of g.places) p.side = won ? g.yours : g.theirs;
+    high(0.1);
+    assert.equal(g.over, won ? 'won' : 'lost');
+    assert.equal(w.mode, 'work');
+    for (const part of [w.core, ...w.knees, ...w.guns.filter(Boolean)]) assert.ok(part.beaten && !w.takes(part, 'player', 1e4), 'nothing hurts it any more');
+    const along = w.along, sides = g.places.map((p) => p.side), after = high(40), own = new Set([w.core, w.body, ...w.guns.filter(Boolean)].map((e) => e.id));
+    assert.equal(w.mode, 'work');
+    assert.ok(w.along < along || along === 0, 'it goes home');
+    assert.equal(after.filter((e) => (e.type === 'walker' && ['lays', 'fired', 'woken'].includes(e.what)) || (e.type === 'shot' && own.has(e.id))).length, 0);
+    assert.ok(g.armies.every((a) => a.shaken > 1e6));
+    assert.deepEqual(g.places.map((p) => p.side), sides);
+  }
+  // …and felled by the very shot that ends it, nothing follows from that either.
+  const sim = warSim({ seed: 3, role: 'push', sector: 8, walker: 'keep', forces: null }), g = sim.groundFight;
+  for (let i = 0; i < 5 / DT; i++) sim.step(DT, controls(sim));
+  sim.walker.down(sim.walker.core, 'player');
+  for (const p of g.places) p.side = g.theirs;
+  g.walker.ends();
+  assert.equal(g.walker.step(DT), false);
+});
+
+test('the hull of every vehicle, gun and bunker is so many times as thick by the sector, and a gun\'s shield never mends', () => {
+  for (const [i, sector] of [3, 5, 8, 12].entries()) {
+    const sim = warSim({ sector, role: 'attack', forces: null }), { armies, places } = sim.groundFight, { hull } = sim.difficulty;
+    for (const a of armies) for (const { ship, kind } of a.driven.list) assert.ok(Math.abs(ship.dmg.hullMax - VEHICLES[kind].hull * TOUGH[i] * hull) < 1e-6, `${kind} at ${sector}`);
+    for (const { bunker } of places) if (bunker) assert.ok(Math.abs(bunker.dmg.hullMax - BUNKER.hull * POSTS[i] * hull) < 1e-6);
+    const { gun } = places[1];
+    gun.dmg.shield = 1;
+    sim.invincible = true;
+    for (let t = 0; t < 12; t += DT) { gun.dmg.hull = gun.dmg.hullMax; const was = gun.dmg.shield; sim.step(DT, controls(sim)); assert.ok(gun.dmg.shield <= was); }
+  }
+});
+
+/** Nobody is to come any more for any of `all`. */
+const dry = (...all) => { for (const a of all) Object.defineProperty(a.forces, 'left', { value: 0 }); };
+
+test('with nobody to come on either side what one army hits the other for counts three times, not before', () => {
+  const sim = warSim({ role: 'attack', forces: null }), g = sim.groundFight, [mine, theirs] = g.armies, own = mine.driven.list[0].ship, tank = theirs.driven.list[0].ship;
+  tank.ai.war.dug = own.ai.war.dug = false;
+  dry(theirs);
+  sim.step(DT, controls(sim));
+  assert.deepEqual([g.takes(tank, own.id), g.takes(own, tank.id)], [FIRE.yours, FIRE.theirs]);
+  dry(mine);
+  sim.step(DT, controls(sim));
+  tank.ai.war.dug = own.ai.war.dug = false;
+  assert.deepEqual([g.takes(tank, own.id), g.takes(own, tank.id)], [FIRE.yours * LAST_ONES, FIRE.theirs * LAST_ONES]);
+});
+
+test('with only their last place left their next wave does not wait', () => {
+  const sim = warSim({ role: 'attack', forces: null }), g = sim.groundFight, [mine, theirs] = g.armies, { waves } = theirs.forces, { hurry } = waves;
+  let hurried = 0;
+  waves.hurry = () => { hurried++; hurry(); };
+  for (const n of [1, 2, 3]) {
+    const p = g.places[n];
+    for (const e of [p.gun, p.bunker]) e.alive = false;
+    for (const { ship } of theirs.driven.list) if (Math.abs(g.field.at.u(ship.flight.position.x, ship.flight.position.z) - p.u) < TAKES.near + 20) ship.alive = false;
+    const { ship } = mine.driven.list.find((v) => v.ship.alive), x = p.mast.x + 12, z = p.mast.z + 12;
+    ship.flight.position.set(x, sim.terrain.surfaceAt(x, z) + 2, z);
+    Object.assign(p, { by: g.yours, held: TAKES.for });
+    sim.step(DT, controls(sim));
+    assert.equal(p.side, g.yours, `place ${n}`);
+    assert.equal(hurried, n === 3 ? 1 : 0);
+  }
+});
+
+test('their army spent, their walker walks home', () => {
+  const sim = warSim({ seed: 3, role: 'attack', sector: 8, walker: 'keep', forces: null }), g = sim.groundFight, w = sim.walker, [, theirs] = g.armies;
+  sim.invincible = true;
+  for (const p of g.places.slice(1, 3)) p.side = g.yours;
+  for (let t = 0; t < 8; t += DT) sim.step(DT, controls(sim));
+  assert.ok(w.army.out && w.army.to() > 0, 'on its way');
+  dry(theirs);
+  for (const { ship } of theirs.driven.list) ship.alive = false;
+  sim.step(DT, controls(sim));
+  sim.step(DT, controls(sim));
+  assert.equal(g.over, null);
+  assert.equal(w.army.to(), 0);
+});
+
+test('in the breath between two waves of theirs no more of their fliers come', () => {
+  const came = (breath) => {
+    const sim = warSim({ sector: 8, seed: 2, forces: null }), g = sim.groundFight, seen = new Set(g.air.theirs);
+    Object.defineProperty(g.armies[1].forces.waves, 'breath', { get: () => breath });
+    sim.invincible = true;
+    let more = 0;
+    for (let t = 0; t < 40; t += DT) {
+      for (const e of g.air.theirs) { if (!seen.has(e)) { seen.add(e); more++; } if (e.alive) e.alive = false; }
+      sim.step(DT, controls(sim));
+    }
+    return more;
+  };
+  assert.equal(came(true), 0);
+  assert.ok(came(false) > 0);
 });
 
 test('won by breaking their army, the places nobody holds turn yours one after another within four seconds, and only then is it said', () => {

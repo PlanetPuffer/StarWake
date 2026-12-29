@@ -3,6 +3,6 @@ import { test } from 'node:test';
 import { LIMITS, flown, winning } from './frontbands.js';
 
 const WAYS = { stands: ['only their guns and bunkers', 2], vehicles: ['only their vehicles', 1], fliers: ['only whoever flies', 1], high: ['never under 300 up', 1] }; // (the first is the hardest)
-const all = Object.entries(WAYS).map(([plan, [what, n]]) => ({ plan, what, of: flown(plan, n, { hands: 'average', plan }) }));
-for (const { plan, what, of } of all) test(`${what}: an average pilot wins ${plan === 'fliers' ? 'six in ten' : 'two in three'}`, () => winning(of(), LIMITS[plan], 'won'));
+const all = Object.entries(WAYS).map(([plan, [what, n]]) => ({ plan, what, n, of: flown(plan, n, { hands: 'average', plan }) }));
+for (const { plan, what, n, of } of all) test(`${what}: an average pilot wins ${plan === 'fliers' ? 'six in ten' : 'two in three'}, as far as ${8 * n} can tell`, () => winning(of(), LIMITS[plan], 'won'));
 test('…and all of these ways together', () => winning(all.flatMap(({ of }) => of()), LIMITS.stands, 'won'));

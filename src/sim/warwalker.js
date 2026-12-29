@@ -44,7 +44,7 @@ export function createWarWalker(world, { armies, places, field, rng, called, alo
   const spec = { damage: WAR_WALKER.damage * sim.difficulty.hull * tough, air: WAR_WALKER.air * sim.difficulty.damage, blast: WAR_WALKER.blast };
   const from = new Vector3(), way = new Vector3(), spot = new Vector3(), _at = [0, 0, 0], _dir = [0, 0, 0], _aim = { yaw: 0, pitch: 0, run: 0 };
   const held = places.filter((p) => p.side === theirs.side).length;
-  let out = false, front = null, goes = 0, next = 0, hurt = 0, mourned = false;
+  let ended = false, out = false, front = null, goes = 0, next = 0, hurt = 0, mourned = false;
   const army = {
     /** What it is about to do to your army, or doing: `{ kind, phase ('turns', 'lays', 'sends', 'burns'), t (s it has been at it), who, at (the spot), held, from, to (its line), a, b (the ends of a beam's way) }`, or null. */
     shot: null,
@@ -83,7 +83,7 @@ export function createWarWalker(world, { armies, places, field, rng, called, alo
     const now = last - Math.max(0, theirs.fore);
     front = front === null ? now : front + ((now - front) * dt) / SMOOTH;
     if (!out) return;
-    if (places.every((p) => p.side === mine.side) || alone()) return void (goes = 0);
+    if (places.every((p) => p.side === mine.side) || ended || alone()) return void (goes = 0);
     const to = wayTo(Math.max(front + WAR_WALKER.behind, mine.fore + WAR_WALKER.off));
     if (to > goes || to < goes - WAR_WALKER.again) goes = to;
   }
@@ -221,11 +221,13 @@ export function createWarWalker(world, { armies, places, field, rng, called, alo
   const tell = (what, pos, more) => emit({ type: 'walker', id: w.body.id, what, pos: pos.clone(), ...more });
 
   function step(_, dt) {
-    return out ? works(dt) : false;
+    return out && !ended ? works(dt) : false;
   }
 
   return {
     w,
+    /** The battle is over: it walks home, out of it; fallen just now, nothing follows from that. */
+    ends() { ended = mourned = true; army.shot = null; w.retires(); },
     /** Whether it is at you, and `ship` of its army near it: then you are left to it. */
     busy: (ship = null) => w.mode === 'fight' && (!ship || ship.flight.position.distanceTo(w.body.flight.position) < WAR_WALKER.near),
     /** Once a step, before the armies; whether it has just fallen. */

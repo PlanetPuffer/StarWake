@@ -71,9 +71,9 @@ export function hullGap(v, o) {
 }
 
 /** A battle stilled round one vehicle of `kind` of army `a`, which stands and fires while nobody else does anything: `{ sim, it (the vehicle), foes (`n` tanks of the other army), before(d, aside, up) (a place d before it), run(seconds, each) (its events) }`. */
-export function alone(kind, a = 1, { n = 3, first = 1, sector = 8, side = 'compact' } = {}) {
+export function alone(kind, a = 1, { n = 3, sector = 8, side = 'compact' } = {}) {
   let sim = null, it = null;
-  for (let seed = first; seed < 60 && !it; seed++) {
+  for (let seed = 1; seed < 60 && !it; seed++) {
     sim = warSim({ sector, seed, side });
     it = sim.groundFight.armies[a].driven.list.find((v) => v.kind === kind);
   }
