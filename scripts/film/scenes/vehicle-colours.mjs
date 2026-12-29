@@ -74,15 +74,15 @@ const cairn = (words, seconds, h, by) => ({
 });
 
 export const SCENES = {
-  low: front('Low over the front: each weapon has a colour of its own', 7, { up: 62, off: 165, fov: 58, wants: 4 }),
+  low: front('Low over the front: each weapon has a colour of its own', 7, { up: 70, off: 95, fov: 60, wants: 4, back: 1.7, along: 70 }),
+  arc: near('Violet: an arc gun. Whose it is: the bands', 4, 0, 'arcgun', () => true, [-40, 24, 32], 6),
   high: front('From as high as you come in', 7, { up: 190, off: 420, fov: 40, wants: 4, along: 120 }),
   rockets: near('White with red heads: great rockets', 4, null, 'greatrockets', (x) => drives(x) && x.salvo.mode === 'pack' && x.salvo.timer === 0, [40, 26, 34]),
-  arc: near('Violet: an arc gun. Whose it is: the bands', 4, null, 'arcgun', drives, [-40, 24, 32], 6),
   seat: {
     words: 'From your seat', seconds: 6, seat: true, hud: false, cut: true,
     set: () => {
       const [u, w] = meeting(3), y = mid.y;
-      path = (t) => over(u - 330 + 45 * t, w - 70 + 8 * t).setY(y + 120 - 4 * t);
+      path = (t) => over(u - 400 + 50 * t, w - 40 + 4 * t).setY(y + 215 - 21 * t);
       ride(path, 0); point(over(u + 40, w)); for (let i = 0; i < 40; i++) { ride(path, 0); sw.advance(1 / 60); }
     },
     fly: (u) => ride(path, 6 * u),

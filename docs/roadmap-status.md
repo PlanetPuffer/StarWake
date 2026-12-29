@@ -61,7 +61,7 @@ Check `gh pr list` first: these move fast.
 | `space-busier` | the attack on Cairn in space: 4 to 6 of their ships up at a time, heavy ones among them; two of the base's ships with you, the rest guard the way down | being built |
 | `duel-balance` | the duel's last step: an average pilot at some 5 wins of 60, ships and guns evened by their causes | being built |
 | `vehicle-sizes` | ground vehicles in the sizes and shapes the owner picked (B), on the battlefield only (`ground-war` 7d) | being built |
-| `vehicle-colours` | calmer colours, so that the kinds show: 1, 2 or 3 (7e on that branch) | pictures sent, **waits for the owner's pick** |
+| `vehicle-colours` | calmer colours, so that the kinds show: a colour for each weapon (7e of the ground war design) | the owner picked 3 on 28 December; **built**, its PR waits for the merge |
 | `story-harder` | story missions 1 and 2 harder ("Yes harder to win") | being built |
 | `base-both` | the cruiser over Cairn seen from the ground and fought above, going up and down at will (`home-planet` §14 on that branch) | design and film sent, **waits for the owner's yes** |
 
