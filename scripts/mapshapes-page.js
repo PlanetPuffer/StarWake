@@ -109,7 +109,7 @@ export const SHAPES = {
     [`courier-${side}`, { make: () => raider('courier', side), view: ABOVE }],
   ])),
   ...Object.fromEntries(['compact', 'hegemony'].map((side) => [`station-${side}`, { make: () => mesh(planStation(createRng(5), side), side), view: STATIONS[side] }])),
-  freighter: { make: () => mesh(planShip(createRng(5), 'freighter')), view: ABOVE },
+  freighter: { make: () => mesh(planShip(createRng(5), 'freighter', null, null, 1, 'tanker')), view: ABOVE },
   oldguard: { make: () => mesh(planShip(createRng(5), 'oldguard')), view: ABOVE },
   gatebeacon: { make: gateBeacon, view: SIDE },
   livinghull: { make: livingHull, view: FRONT },

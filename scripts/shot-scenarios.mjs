@@ -15,6 +15,8 @@
 // A scenario's own `sheet`, `{ columns, kb }`: more than two shots to a row of its `--sheet`, a larger file (for a sheet the owner is shown).
 // `fail` in a `call`'s result string (a thrown error, or a returned string starting "FAIL") stops the run.
 
+import { hulkSide } from '../src/gen/hulks.js';
+import { SATELLITE_DESIGNS } from '../src/gen/satellites.js';
 import { CITY_FROM, planSector, seedFor } from '../src/gen/scene.js'; // the first sector with a city biome
 import { fillTerritory } from '../src/sim/territory.js';
 import * as palettes from '../src/gen/palettes.js';
@@ -1849,8 +1851,10 @@ const STOOD = {
   struck: 'u.setStruck(new V(...{ spitter: [-0.32, 0.25, -0.2], eggsac: [-0.3, 0.35, -0.45], broadhive: [-0.5, 0.14, -0.44], tallhive: [-0.13, 0.22, -0.2] }[ship.role === "hive" ? (ship.plan.design === "spire" ? "tallhive" : "broadhive") : ship.role].map((x) => x * r))); u.fly(0.12, u.state);',
 };
 
-/** The first seed from `from` whose sector in `env` has rocks of `material` (any, when null). */
-const seedWith = (env, material, from = 1) => { for (let s = from; ; s++) { const seed = seedFor(env, s); if (!material || planSector(seed, env).material === material) return seed; } };
+/** The first seed from `from` whose sector in `env` is as `wanted(plan)` says. */
+const seedWith = (env, wanted, from = 1) => { for (let s = from; ; s++) { const seed = seedFor(env, s); if (wanted(planSector(seed, env))) return seed; } };
+/** The middle of the first dead warship of `navy` (null: either), in two if `broken`. */
+const HULK = (navy, broken = false) => `(() => { const i = sim.derelictHulks.findIndex((d, n) => ${broken ? 'sim.plan.wrecks[n].pieces.length > 1 && ' : ''}${navy ? `d.side === '${navy}'` : 'true'}), w = sim.plan.wrecks[i], p = w?.pieces[0]; return p && { pos: ${broken} ? p.centers.at(-1) : p.centers[p.centers.length >> 1], radius: p.radius }; })()`;
 
 /** The first standing structure of `kind`, seen from `out` times its near view. */
 const AT_BUILDING = (kind, out) => `(() => {
@@ -7028,23 +7032,30 @@ export const SCENARIOS = {
     ],
   },
   floating: {
-    describe: 'what floats in space (--gpu --sheet): the five kinds of sector whole, a rock of each stuff near and close by, the three dead satellites, a dead capital ship; KINDS=sectors,rocks,satellites,hulks for some',
+    describe: 'what floats in space (--gpu --sheet): the five kinds of sector whole, a rock of each stuff near and close by, the six dead satellites, the dead warships near, close by, far and stripped, under another sky with --seed; KINDS=sectors,rocks,satellites,hulks for some, SKY=nebula (or belt, ringed, corona) for the satellites there, QUALITY=low',
     sheet: { columns: 4, kb: 1400 },
     steps: ({ side, seed }) => {
-      const { KINDS = 'sectors,rocks,satellites,hulks' } = process.env, kinds = KINDS.split(',');
-      const go = (env, material = null) => [
+      const { KINDS = 'sectors,rocks,satellites,hulks', SKY = 'wrecks', QUALITY = 'high' } = process.env, kinds = KINDS.split(',');
+      const go = (env, wanted = () => true) => [
         { call: `(starwake.loop.setPaused(false), 'ok')` },
-        { call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedWith(env, material, seed ?? 5) }), `starwake.sim.plan.environment === '${env}'`) },
+        { call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedWith(env, wanted, seed ?? 5) }), `starwake.sim.plan.environment === '${env}'`) },
         { settle: 5 }, { call: `(starwake.loop.setPaused(true), 'ok')` },
       ];
       const ROCK = (least) => `sim.asteroids.filter((a) => a.alive && a.satellite === null && a.radius > ${least}).sort((a, b) => b.radius - a.radius)[2]`;
       const look = (shot, ...how) => [{ call: BY_FLOATING(...how) }, { shot }];
+      /** A wreck field with all of it; under another sky, where no more than two to six satellites are, one of three kinds. */
+      const dead = (plan) => { const has = new Set(plan.satellites.map((q) => q.design)).size; return SKY !== 'wrecks' ? has >= 3 : has === SATELLITE_DESIGNS.length && new Set(plan.wrecks.map((w) => hulkSide(w.seed))).size === 2 && plan.wrecks.some((w) => w.pieces.length > 1); };
       return [
-        ...launchRun(side, 1), ...invincible,
+        ...launchRun(side, 1), ...invincible, { call: `(starwake.gfx.setQuality('${QUALITY}'), 'ok')` },
         ...(kinds.includes('sectors') ? ['belt', 'ringed', 'corona', 'nebula', 'wrecks'].flatMap((env) => [...go(env), ...look(`sector-${env}`, '{ pos: [0, 0, 0], radius: 900 }', 0.9, 1.2)]) : []),
-        ...(kinds.includes('rocks') ? [['belt', 'rock'], ['belt', 'metal'], ['ringed', 'ice'], ['corona', 'carbon']].flatMap(([env, stuff]) => [...go(env, stuff), ...look(`${stuff}-near`, ROCK(10), 3.4), ...look(`${stuff}-close`, ROCK(10), 1.5)]) : []),
-        ...(kinds.includes('satellites') ? [...go('wrecks'), ...['bus', 'dish', 'boom'].flatMap((d) => look(`satellite-${d}`, `sim.asteroids.filter((a) => a.satellite === '${d}').sort((a, b) => b.radius - a.radius)[0]`, 3))] : []),
-        ...(kinds.includes('hulks') ? [...go('wrecks'), ...look('hulk-near', '(() => { const p = sim.plan.wrecks[0].pieces[0]; return { pos: p.centers[p.centers.length >> 1], radius: p.radius * 4 }; })()', 2.4), ...look('hulk-close', '(() => { const p = sim.plan.wrecks[0].pieces[0]; return { pos: p.centers[p.centers.length >> 1], radius: p.radius }; })()', 3)] : []),
+        ...(kinds.includes('rocks') ? [['belt', 'rock'], ['belt', 'metal'], ['ringed', 'ice'], ['corona', 'carbon']].flatMap(([env, stuff]) => [...go(env, (plan) => plan.material === stuff), ...look(`${stuff}-near`, ROCK(10), 3.4), ...look(`${stuff}-close`, ROCK(10), 1.5)]) : []),
+        ...(kinds.includes('satellites') || kinds.includes('hulks') ? go(SKY, dead) : []),
+        ...(kinds.includes('satellites') ? SATELLITE_DESIGNS.filter((d) => planSector(seedWith(SKY, dead, seed ?? 5), SKY).satellites.some((q) => q.design === d)).flatMap((d) => look(`satellite-${d}`, `sim.asteroids.filter((a) => a.satellite === '${d}').sort((a, b) => b.radius - a.radius)[0]`, 2.2)) : []),
+        ...(kinds.includes('hulks') ? [
+          ...['compact', 'hegemony'].flatMap((navy) => [['near', 6], ['close', 2.1], ['far', 13]].flatMap(([shot, off]) => look(`hulk-${navy}-${shot}`, HULK(navy), off, 1))),
+          ...look('hulk-broken', HULK(null, true), 8, 1), ...look('hulk-end', HULK(null, true), 4, 2.4),
+          { call: "(() => { for (const d of starwake.sim.derelictHulks) d.stripped = true; for (let i = 0; i < 300; i++) starwake.view.redraw(); return 'ok'; })()" }, ...['compact', 'hegemony'].flatMap((navy) => look(`hulk-${navy}-stripped`, HULK(navy), 6, 1)),
+        ] : []),
       ];
     },
   },
@@ -7057,7 +7068,7 @@ export const SCENARIOS = {
       return [
         ...launchRun(side, 9), ...invincible,
         ...(kinds.includes('ground') ? [...SURFACE('alien'), CALM, { call: STILL_ROW }, { settle: 1.5 }, { call: `(starwake.loop.setPaused(true), 'ok')` }, ...both(['spitter', 'eggsac', 'broadhive', 'tallhive', 'pod', 'spire']), { call: BY_FLOATING(`window.__still.pod`, 26) }, HUD_OFF, { shot: 'nest' }, { call: `(starwake.loop.setPaused(false), 'ok')` }] : []),
-        ...(kinds.includes('space') ? [{ call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedWith('belt', 'rock', seed ?? 5) }), `starwake.sim.plan.environment === 'belt'`) }, { settle: 3 }, { call: STILL_SPACE }, { call: MANY_FRAMES }, ...both(['mimic', 'jelly', 'spore', 'awake'])] : []),
+        ...(kinds.includes('space') ? [{ call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedWith('belt', (plan) => plan.material === 'rock', seed ?? 5) }), `starwake.sim.plan.environment === 'belt'`) }, { settle: 3 }, { call: STILL_SPACE }, { call: MANY_FRAMES }, ...both(['mimic', 'jelly', 'spore', 'awake'])] : []),
       ];
     },
   },
@@ -7083,7 +7094,7 @@ export const SCENARIOS = {
       return [
         ...launchRun(side, 9), ...invincible,
         ...(kinds.includes('ground') ? (process.env.BIOMES ?? 'alien,lava').split(',').flatMap((biome) => [...SURFACE(biome), CALM, { call: STILL_ROW }, { call: MANY_FRAMES }, ...['spitter', 'eggsac', 'broadhive', 'tallhive', ...(biome === 'alien' ? ['pod', 'spire'] : [])].flatMap(seen), { shot: biome }]) : []),
-        ...(kinds.includes('space') ? [{ call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedWith('belt', 'rock', seed ?? 5) }), `starwake.sim.plan.environment === 'belt'`) }, { settle: 3 }, { call: STILL_SPACE }, { call: `(window.__still.mimic = window.__still.awake, 'ok')` }, { call: MANY_FRAMES }, ...['spore', 'mimic'].flatMap(seen), { shot: 'space' }] : []),
+        ...(kinds.includes('space') ? [{ call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedWith('belt', (plan) => plan.material === 'rock', seed ?? 5) }), `starwake.sim.plan.environment === 'belt'`) }, { settle: 3 }, { call: STILL_SPACE }, { call: `(window.__still.mimic = window.__still.awake, 'ok')` }, { call: MANY_FRAMES }, ...['spore', 'mimic'].flatMap(seen), { shot: 'space' }] : []),
       ];
     },
   },
@@ -7097,7 +7108,7 @@ export const SCENARIOS = {
       };
       return [
         ...launchRun(side, 9), ...invincible,
-        { call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedWith(env, stuff, seed ?? 5) }), `starwake.sim.plan.environment === '${env}'`) },
+        { call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedWith(env, (plan) => plan.material === stuff, seed ?? 5) }), `starwake.sim.plan.environment === '${env}'`) },
         { settle: 3 }, { call: STILL_SPACE }, { call: MANY_FRAMES }, { call: `(starwake.loop.setPaused(true), 'ok')` },
         ...Object.entries(shots).flatMap(([shot, how]) => [{ call: MIMIC(...how) }, HUD_OFF, { shot }]),
       ];
@@ -7304,13 +7315,65 @@ export const SCENARIOS = {
     steps: ({ side }) => {
       const story = (done) => `voyage: { ...starwake.run.voyage, heard: 4, done: ${done} }`;
       const opens = { call: `(() => { const sw = starwake; for (let i = 0; i < 150 && !sw.sim.gate; i++) { sw.sim.killAllEnemies(); sw.advance(2); } const { gate, player: { flight: f } } = sw.sim; if (!gate) return 'FAIL: no gate, ' + sw.sim.phase;
-        f.position.copy(gate.pos).addScaledVector(gate.normal, 110); f.velocity.set(0, 0, 0); f.throttle = 0; f.quaternion.setFromUnitVectors(new f.position.constructor(0, 0, -1), gate.normal.clone().negate()); return 'ok'; })()` };
+        f.position.copy(gate.pos).addScaledVector(gate.normal, 110); f.velocity.set(0, 0, 0); f.throttle = 0; f.quaternion.setFromUnitVectors(new f.position.constructor(0, 0, -1), gate.normal.clone().negate()); sw.aim.reset(f.quaternion); return 'ok'; })()` };
       return [
         ...launchRun(side, 5), ...invincible,
         ...Object.entries(SKIES).flatMap(([sky, seed]) => (sky === 'dark' ? [0, 1] : [1]).flatMap((done) => [
           { call: JUMP(5, `{ boss: null, planet: false, twist: null, battle: null, capital: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: ${seed}, ${story(done)} }`, `starwake.sim.lit === ${done === 1}`) },
           opens, ...(done ? [FRAMES(34), { shot: `${sky}-third` }, FRAMES(50), { shot: `${sky}-round` }, FRAMES(120), { shot: `${sky}-stays` }] : [FRAMES(60), { shot: `${sky}-before` }]),
         ])),
+      ];
+    },
+  },
+  'small-things': {
+    describe: 'what floats and is small: enemy mines asleep, awake and about to blow, close by, 60 and 200 off, the three pickups and a seed near and at 60, and the gate from 110, 350 and 700 off and as a warp hole, over a dark, a bright and a red sky at High and (dark) Low',
+    sheet: { columns: 3, kb: 900 },
+    steps: ({ side }) => {
+      const clear = `const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor; for (const e of sim.enemies) e.alive = false; for (const a of sim.asteroids) if (a.pos.y > -5000) a.pos.y -= 9000; sim.phaseTimer = Infinity; sim.ordnance.forEachActive((o) => { Object.defineProperty(o, 'target', { configurable: true, writable: true, enumerable: true, value: null }); sim.ordnance.kill(o); }); for (const p of sim.pickups) p.alive = false; sim.gate = null; for (let k = 0; k < 90; k++) sw.advance(1 / 60);
+        f.velocity.set(0, 0, 0); f.throttle = 0; const fwd = new V(0, 0, -1).applyQuaternion(f.quaternion), right = new V(1, 0, 0).applyQuaternion(f.quaternion), up = new V(0, 1, 0).applyQuaternion(f.quaternion), at = (d, x, y) => f.position.clone().addScaledVector(fwd, d).addScaledVector(right, x).addScaledVector(up, y);`;
+      const mines = (d, gap, owner = 'enemy') => ({ call: `(() => { ${clear}
+        const mark = { id: -7, alive: true, radius: 2, flight: { position: null, velocity: new V() } }, lay = (x, target, near) => { const pos = at(${d}, x, ${gap} * 0.55), o = sim.ordnance.spawn({ kind: 'mine', pos, vel: new V(), damage: 0, blast: 18, fuse: 12, arm: 0, life: 25, reach: 0, speed: 0, accel: 0, chase: 0, owner: '${owner}', source: -1 }); const after = target ? { ...mark, flight: { position: pos.clone().addScaledVector(up, near ? 20 : 80), velocity: new V() } } : null; Object.defineProperty(o, 'target', { configurable: true, get: () => after, set() {} }); };
+        lay(-${gap}, false); lay(0, true, false); lay(${gap}, true, true); sw.advance(1 / 60); return 'ok'; })()` });
+      const drops = (d, gap) => ({ call: `(() => { ${clear} ['hull', 'credits', 'consumable', 'seed'].forEach((kind, i) => sim.addPickup(kind, at(${d}, (i - 1.5) * ${gap}, ${gap} * 0.6), new V(), false, kind === 'consumable' ? 'scanner' : null)); sw.advance(1 / 60); return 'ok'; })()` });
+      const gate = (d, how = 'show') => ({ call: `(() => { ${clear} const g = { pos: at(${d}, 0, ${d} * 0.04), normal: fwd.clone().negate().addScaledVector(right, 0.45).normalize(), radius: 30, hole: ${how === 'hole'}, lit: false }; sim.gate = g; const drain = sim.drainEvents; sim.drainEvents = () => { sim.drainEvents = drain; return [...drain.call(sim), { type: 'gateOpen', pos: g.pos.clone(), hole: g.hole }]; }; for (let k = 0; k < 150; k++) sw.advance(1 / 60); return 'ok'; })()` });
+      const all = (name) => [
+        mines(26, 7), { shot: `${name}-mines-26` }, mines(60, 9), { shot: `${name}-mines-60` }, mines(200, 22), { shot: `${name}-mines-200` },
+        drops(22, 5), { shot: `${name}-drops-22` }, drops(60, 9), { shot: `${name}-drops-60` },
+        gate(110), { shot: `${name}-gate-110` }, gate(350), { shot: `${name}-gate-350` }, gate(700), { shot: `${name}-gate-700` },
+        ...(name === 'dark' ? [gate(110, 'hole'), { shot: `${name}-gate-hole` }] : []),
+      ];
+      const into = (seed) => ({ call: JUMP(5, `{ boss: null, planet: false, twist: null, battle: null, capital: null, mix: { kind: 'solo', wing: 0 }, sectorSeed: ${seed} }`, 'true') }); // (a gate once open stands till the next sector: it comes last in each)
+      return [
+        ...launchRun(side, 5), ...invincible,
+        ...Object.entries(SKIES).flatMap(([sky, seed]) => [
+          into(seed), FRAMES(240), ...all(sky),
+        ]),
+        into(SKIES.dark), FRAMES(240), mines(26, 7, 'player'), { shot: 'yours-26' }, mines(60, 9, 'player'), { shot: 'yours-60' }, // your own mines, then a gate that stands dead (the road's end)
+        ...[45, 110, 350].flatMap((d) => [into(SKIES.dark), FRAMES(240), { call: `(() => { ${clear} const was = sim.starwake, { mission } = sim; sim.mission ??= { beaten: 0 }; sim.starwake = { dark: 0, road: { again: { near: 0, hunting: false }, communion: null, stars: { window: { front: 0 } } }, ending: { goesOn: 0, gate: { pos: at(${d}, 0, ${d} * 0.04), normal: fwd.clone().negate().addScaledVector(right, 0.45).normalize(), radius: 30 } } }; try { sw.advance(1 / 60); } catch (e) { return 'FAIL: ' + e.message; } finally { sim.starwake = was; sim.mission = mission; } sw.advance(1 / 60); return 'ok'; })()` }, { shot: `dead-${d}` }]),
+        into(SKIES.dark), FRAMES(240), { call: `starwake.gfx.setQuality('low') ?? 'ok'` },
+        mines(60, 9), { shot: 'low-mines-60' }, drops(22, 5), { shot: 'low-drops-22' }, gate(110), { shot: 'low-gate-110' },
+      ];
+    },
+  },
+  'convoy-look': {
+    describe: "an escort's convoy, near, from beside it as you start, and far, over a dark, a bright and a red sky at High and (dark) Low; then two of it shot up, and one as it is lost (SKY=dark for one sky)",
+    sheet: { columns: 3, kb: 900 },
+    steps: ({ side }) => {
+      const only = process.env.SKY?.split(',') ?? Object.keys(SKIES);
+      // Beside freighter `n`, `x` to its right, `y` over it and `z` behind it, looking at `to` in the same frame, all else gone.
+      const by = (n, [x, y, z], to = [0, 0, 0]) => ({ call: `(() => { const sw = starwake, sim = sw.sim, f = sim.player.flight, V = f.position.constructor, ship = sim.freighters[${n}]; for (const e of sim.enemies) e.alive = false; for (const a of sim.asteroids) if (a.pos.y > -5000) a.pos.y -= 9000; sim.phaseTimer = Infinity;
+        const at = (p) => new V(...p).applyQuaternion(ship.flight.quaternion).add(ship.flight.position), M = sw.gfx.camera.matrix.constructor;
+        for (let k = 0; k < 20; k++) { f.position.copy(at([${x}, ${y}, ${z}])); f.velocity.set(0, 0, 0); f.throttle = 0; f.quaternion.setFromRotationMatrix(new M().lookAt(f.position, at([${to}]), new V(0, 1, 0))); sw.aim.reset(f.quaternion); sw.advance(1 / 60); }
+        return sim.freighters.map((s) => s.plan.design + ' ' + s.radius.toFixed(2)).join(', '); })()` });
+      const into = (seed) => [{ call: JUMP(5, `{ boss: null, planet: false, twist: null, battle: null, capital: null, mix: { kind: 'escort', wing: 0 }, sectorSeed: ${seed} }`, 'starwake.sim.freighters.length === 3') }, FRAMES(300)];
+      const hull = (share) => ({ call: `(() => { starwake.sim.freighters.forEach((s, i) => { if (i < 2) { s.dmg.shield = 0; s.dmg.hull = s.dmg.hullMax * ${share}; } }); starwake.advance(1 / 30); return 'ok'; })()` });
+      const views = (name) => [by(0, [-26, 11, -24], [0, 0, 2]), { shot: `${name}-near` }, by(0, [-110, 16, 10], [0, 0, 34]), { shot: `${name}-beside` }, by(0, [-330, 60, 150], [0, 0, 34]), { shot: `${name}-far` }];
+      return [
+        ...launchRun(side, 5), ...invincible,
+        ...only.flatMap((sky) => [...into(SKIES[sky]), ...views(sky)]),
+        ...[55, 35, 15].flatMap((share) => [hull(share / 100), FRAMES(24), by(0, [-24, 15, 20]), { shot: `hurt-${share}-lead` }, by(1, [-24, 15, 20]), { shot: `hurt-${share}-second` }]),
+        by(0, [-30, 15, 24]), { call: `starwake.sim.wakeWreck(starwake.sim.freighters[0]) ?? 'ok'` }, FRAMES(20), { shot: 'lost' }, FRAMES(70), { shot: 'lost-later' },
+        ...into(SKIES.dark), { call: `starwake.gfx.setQuality('low') ?? 'ok'` }, ...views('low').slice(0, 4),
       ];
     },
   },

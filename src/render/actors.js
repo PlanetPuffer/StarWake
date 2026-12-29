@@ -63,7 +63,9 @@ import { flashes, rippleLands } from './warshots.js';
 import { bankLevels } from './organview.js';
 import { createThrusters, easeLevels, jetLevels, shipMotion } from './thrusters.js';
 import { createDamageLook } from './damagelook.js';
+import { createFreighterLook } from './freighterlook.js';
 import { createTrafficFalls } from './trafficfalls.js';
+import { brokenSatellite, scorchedIn } from './satellites.js';
 import { createWreckage } from './wreckage.js';
 import { createHusks } from './husks.js';
 import { createOrdnanceView } from './ordnance.js';
@@ -451,6 +453,7 @@ export function* buildActors(sim, root, shade = null, bake = null) {
   const cooks = []; // blasts still to come, { pos, wait }
   const wreckage = createWreckage(group, effects, new THREE.Vector3().fromArray(sim.plan.star.pos), warships);
   const husks = createHusks(group, effects);
+  const freighters = createFreighterLook(effects, wreckage);
   yield;
   const ordnance = createOrdnanceView(group, effects, sim.ordnance.max);
   let fumes = 0; // until the acid on you next fumes
@@ -773,6 +776,7 @@ export function* buildActors(sim, root, shade = null, bake = null) {
   // satellite, an orbit's boss) included: the first frame drains them, or `read` before it.
   const read = []; // the events `read` has handled, for the next sync to return
 
+  let now = 0; // the view's time, as of this frame
   function handle(ev, quality) {
     switch (ev.type) {
       case 'spawn': addShip(ev.ship); break;
@@ -925,7 +929,15 @@ export function* buildActors(sim, root, shade = null, bake = null) {
         break;
       }
       case 'asteroidBreak':
-        if (ev.satellite) effects.sparks(ev.pos, false, 'strong'); // a derelict cracks open
+        if (ev.satellite) { // a derelict cracks open, and flies apart in pieces of itself
+          const rock = sim.asteroids[ev.index]; // none for a dead ship's crate (sim/wreckinside.js)
+          effects.sparks(ev.pos, false, 'strong');
+          if (rock) {
+            const { root: broken, cells } = brokenSatellite(rock, now, scorchedIn(sim));
+            wreckage.burst(broken, cells, ev.radius);
+          }
+          if (rock?.satellite === 'depot') effects.explosion(ev.pos, ev.radius * 0.3); // what was left in its tanks
+        }
         effects.debris(ev.pos, ev.satellite ? ev.radius * 0.5 : ev.radius, ev.satellite ? null : sim.plan.material);
         break;
       case 'debrisBreak': effects.debris(ev.pos, ev.radius); break; // a piece of a host's debris breaks to dust
@@ -1119,6 +1131,7 @@ export function* buildActors(sim, root, shade = null, bake = null) {
       stepFrom = sim.time;
     },
     sync(dt, alpha, time, quality = 'high') {
+      now = time;
       const events = sim.drainEvents();
       for (const ev of events) handle(ev, quality);
       events.unshift(...read.splice(0));
@@ -1155,6 +1168,7 @@ export function* buildActors(sim, root, shade = null, bake = null) {
         if (ship.star) showStar(entry, sim.player.flight.position, sim.time, effects);
         if (ship.required || ship.caller) mesh.userData.setBeacon(time + ship.id * 0.618);
         if (ship.dmg.staying) braceLook(entry, dt);
+        if (ship.role === 'freighter') freighters.update(entry);
         if (ship.role === 'ironmaw') {
           mawOf(ship, _maw);
           mawRings(ship, ringOnMaw);

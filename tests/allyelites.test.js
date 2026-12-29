@@ -620,7 +620,7 @@ test("an elite wingman's tell is in the ally colour: azure strobes, where an ene
 });
 
 test("the wing's mines and lance beam have a look of their own", async () => {
-  const { MINE_LOOKS, BEAM_LOOKS } = await import('../src/render/ordnance.js');
+  const { BEAM_LOOKS } = await import('../src/render/ordnance.js'), { MINE_LOOKS } = await import('../src/render/mine.js');
   for (const looks of [MINE_LOOKS, BEAM_LOOKS]) {
     assert.ok(looks.wing, 'a wing look');
     assert.notEqual(looks.wing, looks.player);

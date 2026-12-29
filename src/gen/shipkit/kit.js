@@ -311,8 +311,11 @@ export function createKit({ fine = true } = {}) {
     const steps = finishSteps(o);
     for (;;) { const { done, value } = steps.next(); if (done) return value; }
   }
-  /** `finish` a slice at a time: a generator that yields between slices of a few milliseconds and returns the geometry. */
-  function* finishSteps({ shade = fine } = {}) {
+  /**
+   * `finish` a slice at a time: a generator that yields between slices of a few milliseconds and returns the geometry. `flat`: each face
+   * its own way, no edge of it worn, for scenery all of flat plates, made as a sector is: a tenth of the time.
+   */
+  function* finishSteps({ shade = fine, flat = false } = {}) {
     const n = tris.length, g = new THREE.BufferGeometry(), position = new Float32Array(n * 9), uv = new Float32Array(n * 6), slot = new Float32Array(n * 3), part = new Float32Array(n * 3), rounds = new Float32Array(n * 3), hot = new Float32Array(n * 3).fill(1);
     tris.forEach((t, i) => { position.set(t.p, i * 9); uv.set(t.uv, i * 6); slot.fill(t.slot, i * 3, i * 3 + 3); part.fill(t.part, i * 3, i * 3 + 3); rounds.fill(t.round, i * 3, i * 3 + 3); if (t.hot) hot.set(t.hot, i * 3); });
     g.setAttribute('position', new THREE.BufferAttribute(position, 3));
@@ -328,7 +331,8 @@ export function createKit({ fine = true } = {}) {
     yield;
     // Creases and worn edges a few pieces at a time, cut where one piece ends and the next begins.
     const normals = new Float32Array(n * 9), worn = new Float32Array(n * 9);
-    for (let from = 0, c = 0; from < n;) {
+    if (flat) { worn.fill(9); facing(position, normals); }
+    for (let from = flat ? n : 0, c = 0; from < n;) {
       let to = from;
       for (; c < cuts.length && (to === from || cuts[c] - from <= CHUNK); c++) to = Math.max(to, cuts[c]);
       if (c === cuts.length) to = n;
@@ -480,6 +484,15 @@ export function pieceOf(geometry, parts, k) {
 function turner([rx, ry, rz], [px, py, pz]) {
   const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)), v = new THREE.Vector3();
   return ([x, y, z]) => { v.set(x - px, y - py, z - pz).applyMatrix4(m); return [v.x + px, v.y + py, v.z + pz]; };
+}
+
+/** The way each triangle of `p` faces, at each of its corners, into `out`. */
+function facing(p, out) {
+  for (let t = 0; t < p.length; t += 9) {
+    const ax = p[t + 3] - p[t], ay = p[t + 4] - p[t + 1], az = p[t + 5] - p[t + 2], bx = p[t + 6] - p[t], by = p[t + 7] - p[t + 1], bz = p[t + 8] - p[t + 2];
+    const x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, l = Math.hypot(x, y, z) || 1;
+    for (let v = t; v < t + 9; v += 3) { out[v] = x / l; out[v + 1] = y / l; out[v + 2] = z / l; }
+  }
 }
 
 /**

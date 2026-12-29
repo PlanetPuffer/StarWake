@@ -50,6 +50,43 @@ test('each kind of pickup has its own colour: a hull patch, a credit chip and a 
   assert.equal(new Set(colours).size, 3, colours.join(' '));
 });
 
+test('each kind of pickup has its own shape, in the same shell: a canister taller than wide, a flat chip, a cell drawn in at its waist', async () => {
+  const { createPickups } = await import('../src/render/pickups.js');
+  const { Vector3 } = await import('three');
+  const pickups = createPickups(4), kinds = ['hull', 'credits', 'consumable', 'seed'];
+  pickups.sync(kinds.map((kind) => ({ alive: true, kind, life: 20, pos: new Vector3() })), 0);
+  const [hull, credits, consumable, seed] = pickups.object.children.map(({ userData: { core } }) => { core.geometry.computeBoundingBox(); return { g: core.geometry, size: core.geometry.boundingBox.getSize(new Vector3()) }; });
+  assert.equal(new Set([hull, credits, consumable, seed].map(({ g }) => g)).size, 4);
+  assert.ok(hull.size.y > 1.6 * hull.size.x, `${hull.size.toArray()}`);
+  assert.ok(credits.size.z < 0.3 * credits.size.y);
+  const wide = (g, y0, y1) => { const p = g.attributes.position, c = g.attributes.color; let r = 0; for (let i = 0; i < p.count; i++) if (c.getX(i) === 1 && p.getY(i) >= y0 && p.getY(i) <= y1) r = Math.max(r, Math.hypot(p.getX(i), p.getZ(i))); return r; };
+  assert.ok(wide(consumable.g, -0.1, 0.1) < 0.5 * wide(consumable.g, 0.8, 1));
+  for (const { g } of [hull, credits, consumable]) { // none larger than its glow, whose corners are 2.47 out
+    g.computeBoundingSphere();
+    assert.ok(g.boundingSphere.radius < 1.9);
+  }
+  const shells = pickups.object.children.map((m) => m.userData.shell);
+  assert.ok(shells[0].geometry === shells[1].geometry && shells[1].geometry === shells[2].geometry && shells[0].scale.x === 1.9);
+});
+
+test('a pickup is lit from whichever side you see it', async () => {
+  const { Mesh, MeshBasicMaterial, Raycaster, Vector3 } = await import('three');
+  const { SHAPES } = await import('../src/render/pickups.js'), ray = new Raycaster(), STEP = 0.22;
+  for (const [kind, draw] of Object.entries(SHAPES)) {
+    const mesh = new Mesh(draw(), new MeshBasicMaterial()), share = mesh.geometry.attributes.color;
+    for (const from of [-1, 0, 1].flatMap((x) => [-1, 0, 1].flatMap((y) => [-1, 0, 1].map((z) => new Vector3(x, y, z)))).filter((d) => d.lengthSq())) {
+      const eye = from.normalize(), u = new Vector3(0.3, 0.5, 0.8).cross(eye).normalize(), v = eye.clone().cross(u), along = eye.clone().negate();
+      let lit = 0;
+      for (let i = -8; i <= 8; i++) for (let j = -8; j <= 8; j++) {
+        ray.set(eye.clone().multiplyScalar(9).addScaledVector(u, i * STEP).addScaledVector(v, j * STEP), along);
+        const [hit] = ray.intersectObject(mesh);
+        if (hit) lit += share.getX(hit.face.a) * STEP * STEP;
+      }
+      assert.ok(lit > (kind === 'hull' ? 1 : 0.35), `${kind} from ${eye.toArray().map((n) => n.toFixed(1))}: ${lit.toFixed(2)} of it lit`);
+    }
+  }
+});
+
 test('pickups blink only in their last 4 seconds', async () => {
   const { pickupAlpha } = await import('../src/render/pickups.js');
   assert.equal(pickupAlpha(20), 1);
@@ -99,13 +136,13 @@ test('a gate is drawn once, too small to see, as its sector is made ready, and t
 
 test('a lit gate has a light run once round its ring and stay; any other has none', async () => {
   const { createGate } = await import('../src/render/gate.js');
-  const { Vector3 } = await import('three');
+  const { Color, Vector3 } = await import('three');
   const at = { pos: new Vector3(), normal: new Vector3(0, 0, 1), radius: 30 }, gate = createGate();
   gate.show({ ...at, lit: true }, 5);
-  const warm = () => gate.object.children[2].children.filter((m) => m.material.color.r > m.material.color.b).length;
+  const c = new Color(), warm = () => [0, 1, 2, 3, 4, 5].filter((i) => { gate.lamps.getColorAt(i, c); return c.r > c.b; }).length;
   const seen = [5, 6.1, 9, 60].map((t) => { for (let k = 0; k < 9; k++) gate.update(t - 0.01 * (8 - k)); return [gate.round, warm()]; });
   assert.ok(seen[0][1] === 0 && seen[1][0] > 0.4 && seen[1][0] < 0.6 && seen[1][1] >= 2 && seen[1][1] <= 4, `${seen}`);
-  assert.ok(seen[2][0] > 1 && seen[2][1] === 6 && seen[3][1] === 6, `every strut it went by stays warm: ${seen}`);
+  assert.ok(seen[2][0] > 1 && seen[2][1] === 6 && seen[3][1] === 6, `every coil it went by stays warm: ${seen}`);
   assert.equal(gate.object.children.length, 3, 'nothing beside it');
   for (const other of [{ ...at, lit: false }, { ...at, hole: true, lit: false }]) {
     gate.show(other, 61);
@@ -115,19 +152,19 @@ test('a lit gate has a light run once round its ring and stay; any other has non
   }
 });
 
-test("a fleet battle's warp hole is drawn apart from a gate: another colour, no struts", async () => {
+test("a fleet battle's warp hole is drawn apart from a gate: another colour, no built ring round it", async () => {
   const { createGate } = await import('../src/render/gate.js');
   const { Vector3 } = await import('three');
   const look = (hole) => {
     const gate = createGate();
     gate.show({ pos: new Vector3(), normal: new Vector3(0, 0, 1), radius: 30, hole });
     gate.update(1);
-    const [ring, , spokes] = gate.object.children;
-    return { color: ring.material.color.getHex(), struts: spokes.visible };
+    const [ring, , frame] = gate.object.children;
+    return { color: ring.material.color.getHex(), built: frame.visible };
   };
   const gate = look(false), hole = look(true);
-  assert.equal(gate.struts, true);
-  assert.equal(hole.struts, false);
+  assert.equal(gate.built, true);
+  assert.equal(hole.built, false);
   assert.notEqual(hole.color, gate.color);
 });
 
@@ -596,19 +633,22 @@ test('a landmark bar is closed by its end domes alone: no end caps, no gap where
 test('a drawn landmark is what the sim meets: nothing drawn past its spheres, no sphere above the ground far past what is drawn', async () => {
   const THREE = await import('three');
   const { landmarkGeometry, createLandmark } = await import('../src/render/landmarks.js');
+  const { hulkGeometry, standHulk } = await import('../src/render/wrecks.js');
   const { LANDMARKS, planLandmark } = await import('../src/gen/landmarks.js');
   const { BIOMES, createTerrain, planSurface } = await import('../src/gen/terrain.js');
   const { createSim } = await import('../src/sim/world.js');
   const POKE = 1; // how far a drawn point may stand outside every sphere…
   const collar = (r) => Math.max(1.5, 0.25 * r); // …and a sphere's point outside what is drawn
   const near = new THREE.Vector3(), box = new THREE.Box3(), probe = new THREE.Vector3();
+  const crashed = (wreck) => { const mesh = standHulk(new THREE.Mesh(hulkGeometry(wreck)), wreck); mesh.updateMatrix(); return mesh.geometry.applyMatrix4(mesh.matrix); };
   for (const biome of BIOMES) for (const seed of [1, 2, 3]) {
     // Those built of bars, balls or a hulk, each biome's first kind; a city's and an alien world's are all of the ship kit (tests/relics.test.js).
     const terrain = createTerrain(planSurface(seed, biome)), l = planLandmark(terrain, seed, { start: { x: 0, z: 0 }, sites: [], kinds: LANDMARKS[biome].slice(0, 1) });
     if (l.relic) continue;
     // A helipad is drawn on the deck but is not solid (a disc that thin has no fair sphere fit), so it is left out here.
-    const geo = landmarkGeometry({ ...l, pads: [] }), pos = geo.attributes.position, where = `${biome} seed ${seed} (${l.kind})`;
-    for (const name of ['normal', 'color']) assert.equal(geo.attributes[name].count, pos.count, `${where}: ${name}`);
+    const geo = l.wreck ? crashed(l.wreck) : landmarkGeometry({ ...l, pads: [] }), where = `${biome} seed ${seed} (${l.kind})`;
+    const pos = geo.attributes.position;
+    for (const name of l.wreck ? [] : ['normal', 'color']) assert.equal(geo.attributes[name].count, pos.count, `${where}: ${name}`);
     const spheres = l.spheres.map((q) => ({ c: new THREE.Vector3(...q.pos), r: q.radius }));
     const tris = [];
     for (let i = 0; i < pos.count; i += 3) {
@@ -632,7 +672,7 @@ test('a drawn landmark is what the sim meets: nothing drawn past its spheres, no
       }
     }
   }
-  // The view's landmark is one flat-shaded mesh (faceted like the space hulks its wreck is one of), and goes with dispose.
+  // The view's landmark is one flat-shaded mesh, and goes with dispose.
   const sim = createSim({ seed: 3, surface: { biome: 'ice' } }), root = new THREE.Group(), drawn = createLandmark(sim, root);
   assert.equal(sim.landmark.kind, 'ribcage');
   assert.equal(root.children.length, 1);

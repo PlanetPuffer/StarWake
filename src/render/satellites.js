@@ -1,16 +1,18 @@
-// Derelict satellites: three dead designs, each drawn as one InstancedMesh, and their slow-blinking white lights as one
-// more. Every part sits inside the unit sphere, the sim's collision sphere before instance scaling, so what you see is
+// Derelict satellites (their drawings: gen/shipkit/deadsatellites.js): each kind a sector has is one InstancedMesh, and their slow-blinking
+// white lights one more. Every part sits inside the unit sphere, the sim's collision sphere before instance scaling, so what you see is
 // what you hit. Instances follow the sim's derelicts (the rocks with a `satellite` design) and vanish once broken. The one
 // that holds a recording (sim/voyage.js) has a slow amber light in place of its white one, one mesh more where there is one.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { createRng } from '../core/rng.js';
 import { SATELLITE_DESIGNS } from '../gen/satellites.js';
+import { DEAD_PAINTS, LIGHTS, SHARDS, UNIT, drawDeadSatellite } from '../gen/shipkit/deadsatellites.js';
+import { SLOTS, createKit } from '../gen/shipkit/kit.js';
+import { createMoves, restState } from '../gen/shipkit/motion.js';
+import { shipMaterial } from './kitship.js';
 
-const HULL = new THREE.Color(0x6a6e74), DARK = new THREE.Color(0x3a3d42), FOIL = new THREE.Color(0x8a7342), PANEL = new THREE.Color(0x2c3550);
-const SCORCH = new THREE.Color(0x2a2522); // a corona's derelicts are burnt nearly black
+const CLEAN = new THREE.Color(0xffffff), SCORCH = new THREE.Color(0x4a413c); // a corona's derelicts are burnt nearly black
 export const BLINK_EVERY = 2.4, BLINK_ON = 0.25; // seconds: each light flashes this briefly once a cycle…
 export const BLINK_STAGGER = 0.37; // …each derelict's this much later than the one before
+const FILL = 0.18;                         // the share of its paint a derelict gives off, so its shaded side can be made out
 const LIGHT_SIZE = 0.09;                  // in the satellite's radius
 const AMBER = 0xffb24a;                   // the HUD's --hull, which its bracket wears
 const AMBER_EVERY = 3.6, AMBER_ON = 1.8;  // seconds: it swells and dies away over the second, once every first
@@ -54,93 +56,62 @@ function createAmberLight() {
   };
 }
 
-/** `geometry` (made non-indexed) painted `shade`, each triangle varied a little by `rng`, its uvs dropped. */
-function paint(geometry, shade, rng) {
-  const g = geometry.index ? geometry.toNonIndexed() : geometry;
-  const colors = new Float32Array(g.attributes.position.count * 3);
-  const c = new THREE.Color();
-  for (let i = 0; i < g.attributes.position.count; i += 3) {
-    c.copy(shade).multiplyScalar(rng.range(0.8, 1.1));
-    for (let k = 0; k < 3; k++) c.toArray(colors, (i + k) * 3);
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  g.deleteAttribute('uv');
-  return g;
-}
-
-const placed = (g, x, y, z, rx = 0, ry = 0, rz = 0) => g.rotateX(rx).rotateY(ry).rotateZ(rz).translate(x, y, z);
-
-/** The parts of one design, each inside the unit sphere, and where its light sits. */
-function designParts(design, rng) {
-  switch (design) {
-    case 'bus': return { // a foil-wrapped box with two panel wings folded half shut, and a stub antenna
-      parts: [
-        paint(new THREE.BoxGeometry(0.62, 0.5, 0.5), FOIL, rng),
-        paint(placed(new THREE.BoxGeometry(0.42, 0.02, 0.36), 0.52, 0.1, 0, 0, 0, 0.7), PANEL, rng),
-        paint(placed(new THREE.BoxGeometry(0.42, 0.02, 0.36), -0.52, -0.05, 0, 0, 0, 2.6), PANEL, rng),
-        paint(placed(new THREE.CylinderGeometry(0.02, 0.02, 0.4, 5), 0, 0.42, 0.1), DARK, rng),
-      ],
-      light: [0, 0.64, 0.1],
-    };
-    case 'dish': return { // an open dish on a lattice truss, tipped off its mount
-      parts: [
-        paint(placed(new THREE.SphereGeometry(0.62, 14, 5, 0, Math.PI * 2, 0, 0.75), 0, 0.2, 0, 0.35), HULL, rng),
-        paint(placed(new THREE.CylinderGeometry(0.07, 0.1, 0.95, 6), 0, -0.3, 0), DARK, rng),
-        paint(placed(new THREE.BoxGeometry(0.34, 0.24, 0.34), 0, -0.72, 0), FOIL, rng),
-      ],
-      light: [0, -0.86, 0.12],
-    };
-    default: { // a long boom with a cracked sphere at one end and a small block at the other
-      const sphere = new THREE.IcosahedronGeometry(0.34, 1);
-      const pos = sphere.attributes.position, v = new THREE.Vector3();
-      for (let i = 0; i < pos.count; i++) { // a few dents for the crack
-        v.fromBufferAttribute(pos, i);
-        if (v.x > 0.15 && v.y > 0) v.multiplyScalar(0.72);
-        pos.setXYZ(i, v.x, v.y, v.z);
-      }
-      return {
-        parts: [
-          paint(placed(new THREE.CylinderGeometry(0.04, 0.04, 1.3, 5), 0, 0, 0, 0, 0, Math.PI / 2), DARK, rng),
-          paint(placed(sphere, 0.6, 0, 0), HULL, rng),
-          paint(placed(new THREE.BoxGeometry(0.2, 0.16, 0.16), -0.72, 0, 0), FOIL, rng),
-        ],
-        light: [-0.84, 0.06, 0],
-      };
-    }
-  }
-}
-
-/** One design's geometry (merged) and where its light sits. */
+const paints = Object.fromEntries(Object.entries(DEAD_PAINTS).map(([name, hex]) => [name, new THREE.Color(hex)])), still = createMoves([]);
+still.set(restState());
+const geometries = new Map(); // by design, kept: every sector's are the same
+/** Design `design`'s one geometry, UNIT to its radius. */
 export function satelliteGeometry(design) {
-  const { parts, light } = designParts(design, createRng(SATELLITE_DESIGNS.indexOf(design) + 1));
-  const geo = mergeGeometries(parts);
-  for (const p of parts) p.dispose();
-  geo.computeVertexNormals();
-  return { geometry: geo, light: new THREE.Vector3(...light) };
+  if (!geometries.has(design)) {
+    const k = createKit();
+    drawDeadSatellite(k, design);
+    geometries.set(design, k.finish());
+  }
+  return geometries.get(design);
 }
 
-export function createSatellites(sim) {
+const _turn = new THREE.Quaternion(), _axis = new THREE.Vector3();
+/** How derelict `rock` stands at `time`, into `q`. */
+const turnOf = (rock, time, q) => q.setFromAxisAngle(_axis.fromArray(rock.axis), rock.spin * time + rock.index);
+
+/** Whether the derelicts of `sim` are burnt. */
+export const scorchedIn = (sim) => sim.plan.environment === 'corona';
+
+/** Derelict `rock` as it stands at `time`, by itself (`scorched`: a corona's), and the `cells` it comes apart in: for its pieces to fly off it (wreckage.js `burst`). */
+export function brokenSatellite(rock, time, scorched) {
+  const geometry = satelliteGeometry(rock.satellite), { slot } = geometry.attributes, scale = rock.radius / UNIT, root = new THREE.Group();
+  const hull = new THREE.Mesh(geometry);
+  hull.userData.paintOf = (t, out) => out.copy(paints[SLOTS[slot.getX(t * 3)]]).multiply(scorched ? SCORCH : CLEAN);
+  hull.scale.setScalar(scale);
+  root.add(hull);
+  root.position.copy(rock.pos);
+  turnOf(rock, time, root.quaternion);
+  return { root, cells: SHARDS[rock.satellite].map((at) => { const seed = new THREE.Vector3(...at).multiplyScalar(rock.radius); return { seed, center: seed }; }) };
+}
+
+/** The derelicts of `sim`, made in steps, a kind at a time: `object` for the scene, `update(time, camera)` each frame. */
+export function* buildSatellites(sim) {
   const group = new THREE.Group();
   const derelicts = sim.asteroids.filter((a) => a.satellite !== null); // they keep their slots: no piece ever takes one
-  const scorched = sim.plan.environment === 'corona';
-  const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.45, side: THREE.DoubleSide });
-  const designs = SATELLITE_DESIGNS.map((design) => {
-    const { geometry, light } = satelliteGeometry(design);
+  const scorched = scorchedIn(sim);
+  const material = shipMaterial(paints, { moves: still, fill: FILL });
+  const designs = [];
+  for (const design of SATELLITE_DESIGNS) {
     const mine = derelicts.filter((a) => a.satellite === design);
-    const mesh = new THREE.InstancedMesh(geometry, material, Math.max(1, mine.length));
-    mesh.count = mine.length;
+    if (!mine.length) continue;
+    const mesh = new THREE.InstancedMesh(satelliteGeometry(design), material, mine.length);
     mesh.frustumCulled = false;
-    if (scorched) for (let i = 0; i < mine.length; i++) mesh.setColorAt(i, SCORCH);
+    for (let i = 0; i < mine.length; i++) mesh.setColorAt(i, scorched ? SCORCH : CLEAN);
     group.add(mesh);
-    return { mesh, light, mine };
-  });
+    designs.push({ mesh, light: new THREE.Vector3(...LIGHTS[design]).multiplyScalar(UNIT), mine });
+    yield;
+  }
   const lights = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 6, 4), new THREE.MeshBasicMaterial({ color: 0xffffff }), Math.max(1, derelicts.length));
   lights.count = derelicts.length;
   lights.frustumCulled = false;
   group.add(lights);
   const amber = sim.voyage?.amber ? createAmberLight() : null;
   if (amber) group.add(amber.mesh);
-  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), axis = new THREE.Vector3(), at = new THREE.Vector3();
+  const m = new THREE.Matrix4(), q = _turn, s = new THREE.Vector3(), at = new THREE.Vector3();
   const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
   return {
     object: group,
@@ -155,9 +126,8 @@ export function createSatellites(sim) {
             if (amber && a === sim.voyage.amber) amber.mesh.visible = false;
             return;
           }
-          axis.fromArray(a.axis);
-          q.setFromAxisAngle(axis, a.spin * time + a.index);
-          s.setScalar(a.radius);
+          turnOf(a, time, q);
+          s.setScalar(a.radius / UNIT);
           m.compose(a.pos, q, s);
           mesh.setMatrixAt(i, m);
           const on = (time + a.index * BLINK_STAGGER) % BLINK_EVERY < BLINK_ON;
@@ -174,10 +144,7 @@ export function createSatellites(sim) {
       lights.instanceMatrix.needsUpdate = true;
     },
     dispose() {
-      for (const { mesh } of designs) {
-        mesh.geometry.dispose();
-        mesh.dispose();
-      }
+      for (const { mesh } of designs) mesh.dispose();
       lights.geometry.dispose();
       lights.material.dispose();
       lights.dispose();
@@ -185,4 +152,10 @@ export function createSatellites(sim) {
       material.dispose();
     },
   };
+}
+
+/** `buildSatellites` in one go. */
+export function createSatellites(sim) {
+  const steps = buildSatellites(sim);
+  for (;;) { const { done, value } = steps.next(); if (done) return value; }
 }

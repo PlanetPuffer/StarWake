@@ -290,6 +290,9 @@ PR 2 here share one rule: whichever lands second reuses it. Each PR gets its own
 
 ## Built
 
+**Redrawn (space-wrecks, December 2026, the owner's picks):** six kinds of dead satellite in place of the three below (`SATELLITE_NAMES`), each
+breaking into its own pieces, and the hulks drawn as either navy's warships, torn open. Counts, places, hit points and drops are as they were.
+
 ### PR 1: derelict satellites
 
 - Numbers as above; none moved in the build.

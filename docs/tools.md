@@ -180,7 +180,7 @@ whole. Each tool's own header says more.
   poses; on Cairn, in space or on a planet. A finished model says its own pictures (`rows`) and film (`scenes`) instead, as
   `docs/mockups/starwake-built/design.js` does. `--stills`: three pictures of each scene on a sheet, before filming. The design file is described in `scripts/studio/round.mjs`. A finished model's shot may be its black `outline`, or a `picture` from an earlier round. A row's `font` is how large its labels are; a scene's `up` tilts the picture.
   In a scene a thing may fly a `path`, and a capital stands with its bays open (`show: { kind: 'capital', id: 'bastion' }`): `docs/mockups/bolt-on-armour/design.js`. Or the scene
-  moves its own things: `play(t)` gives what stands where, the shots (`bolts`) and `rings`, and `events` the game's own bursts. A picture in `rows` may name its own `place`, 'gas' (the gas giant) too: `docs/mockups/sky-fortress/sheet.js`. For great models: `seat: [300, 800]`, `lens`, `high`, `tall`, `strip` (`docs/mockups/walkers/walkers.js`); the row of all has no haze.
+  moves its own things: `play(t)` gives what stands where, the shots (`bolts`) and `rings`, and `events` the game's own bursts. A picture in `rows` may name its own `place`, 'gas' (the gas giant) or another sky (`['dark', 1]`) too, and a thing in it its own `scale`: `docs/mockups/sky-fortress/sheet.js`. For great models: `seat: [300, 800]`, `lens`, `high`, `tall`, `strip` (`docs/mockups/walkers/walkers.js`); the row of all has no haze.
 - `node scripts/file-design.mjs <file> --in "<folder>" --name "<name>" --row "<what it is>" --state "<sent, chosen, built>"`: a
   picture or film into the designs folder beside the repository, with its row in that folder's README (see that file).
 - `node scripts/studio/draw.mjs <design.js> <out dir> [name ...] [--before <design.js>] [--no-films] [--no-tones]`: **show a
@@ -312,6 +312,9 @@ whole. Each tool's own header says more.
 - `node tests/tools/wardenfight.mjs [--how chase,round,over] [--guns pulse,scatter] [--second seeker] [--hands average,good] [--sector 8] [--seeds 8] [--try hull=80,turn=0.3]`:
   one warden fought alone by a scripted hand that flies straight at it, round it or over it: how long it lasts and what it lands; `--shots`: the share of
   its bolts that land on somebody who flies straight and who turns, by distance (`--role gunboat` for another's); `--wing`: what a beacon's wing does to it. For any change to its numbers.
+- `npm run film -- small-space <out folder> --sound`: a mine asleep, awake and blowing, the pickups, a warp gate from afar to through it, a convoy with
+  both freighters, each shot up, 53 s. `npm run shot -- small-things --gpu` (mines, yours too, pickups, the gate open, dead and as a hole) and `-- convoy-look --gpu`
+  (the freighters, shot up and lost); `npm run gpuframe -- --scenes gate,freighters`; the two freighters alone: `docs/mockups/freighter/built.js` (draw.mjs).
 - `npm run film -- old-capital <out folder>`: the ship you left fighting you with all you bought for it, 47 s: the side screen, its jump in and its crew's line, its
   plates and platforms, a plate shot off, its drones, its fall. `npm run shot -- old-capital` (it beside one nobody improved and a scarred one), `-- old-armed` (in a
   battle, all of it out); `npm run gpuframe -- --scenes raidnearbastion,raidold,raidscarred,oldbattle`; what it is worth against you: `--foe none|half|all` of `fleetwar` and `raid`.

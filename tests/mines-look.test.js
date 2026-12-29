@@ -1,9 +1,10 @@
-// The mines' look (docs/superpowers/specs/2026-11-25-mines-redraw-design.md): a dark horned mine with lit tips that
-// must never read as a drop's glowing, bobbing gem.
+// The mines' look (src/render/mine.js): a burr of blades that must never read as a drop's glowing, bobbing gem; an
+// enemy's says how near it is to going off.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { MINE_LOOKS, createOrdnanceView, enemyMineGeometry, lampBlink, mineFlash, mineGeometry } from '../src/render/ordnance.js';
+import { HEATS, MINE_LOOKS, enemyMineGeometry, lampBlink, mineFlash, mineGeometry } from '../src/render/mine.js';
+import { createOrdnanceView } from '../src/render/ordnance.js';
 import { PICKUP_COLORS } from '../src/render/pickups.js';
 
 const vertices = (geometry) => {
@@ -14,50 +15,44 @@ const vertices = (geometry) => {
   }));
 };
 
-test("a mine's outline is horned: six tips reaching twice as far as anything else, where a drop's gem has none", () => {
-  const vs = vertices(mineGeometry());
-  const reach = Math.max(...vs.map((v) => v.r));
-  const tips = vs.filter((v) => v.r > reach - 1e-6);
-  const rest = vs.filter((v) => v.r <= reach - 1e-6);
-  assert.ok(tips.length >= 6, `${tips.length} tip vertices`);
-  const apexes = new Set();
-  const pos = mineGeometry().attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const p = new THREE.Vector3().fromBufferAttribute(pos, i);
-    if (p.length() > reach - 1e-6) apexes.add(p.toArray().map((c) => Math.round(c * 100)).join());
-  }
-  assert.equal(apexes.size, 6, 'six horns');
-  assert.ok(reach >= 2 * Math.max(...rest.map((v) => v.r)), 'the horns stand out twice the body');
-  // The drop's gem: every vertex at one radius, so no point stands out from the rest.
-  const gem = new THREE.OctahedronGeometry(1.3).attributes.position;
-  const radii = Array.from({ length: gem.count }, (_, i) => Math.hypot(gem.getX(i), gem.getY(i), gem.getZ(i)));
-  assert.ok(Math.max(...radii) - Math.min(...radii) < 1e-6);
-});
+/** A geometry's triangles, each as its three corners. */
+const facets = (g) => { const p = g.attributes.position; return Array.from({ length: p.count / 3 }, (_, t) => [0, 1, 2].map((i) => new THREE.Vector3().fromBufferAttribute(p, t * 3 + i))); };
+const REACH = 1.9, HEART = 0.75;
 
-test("a horn's root sits inside the body: no see-through slit where an open cone meets the ball", () => {
-  const pos = mineGeometry().attributes.position;
-  const body = 60; // the icosahedron's 20 facets come first in the merge
-  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), p = new THREE.Vector3();
-  const planes = [];
-  for (let i = 0; i < body; i += 3) {
-    a.fromBufferAttribute(pos, i); b.fromBufferAttribute(pos, i + 1); c.fromBufferAttribute(pos, i + 2);
-    n.subVectors(c, b).cross(a.clone().sub(b)).normalize(); // three's winding: outward
-    planes.push([n.clone(), n.dot(a)]);
-  }
-  const reach = Math.max(...vertices(mineGeometry()).map((v) => v.r));
-  for (let i = body; i < pos.count; i++) {
-    p.fromBufferAttribute(pos, i);
-    if (p.length() > reach - 1e-6) continue; // a tip
-    for (const [normal, d] of planes) assert.ok(normal.dot(p) <= d + 1e-9, `horn vertex ${i} pokes out of the body by ${(normal.dot(p) - d).toFixed(3)}`);
+test("a mine's outline is a burr: ten blades' tips twice as far out as its heart, where a drop's has none", () => {
+  for (const g of [mineGeometry(), enemyMineGeometry()]) {
+    const tips = new Set(), heart = facets(g).filter((f) => f.every((p) => p.length() < HEART + 0.05));
+    for (const p of facets(g).flat()) if (p.length() > REACH - 1e-4) tips.add(p.toArray().map((c) => Math.round(c * 100)).join());
+    assert.equal(tips.size, 10);
+    assert.ok(Math.max(...vertices(g).map((v) => v.r)) < REACH + 1e-4, 'nothing reaches past them');
+    assert.ok(heart.length > 40);
   }
 });
 
-test("a mine is dark but for its horn tips: the body below the bloom even armed, only the tips at full", () => {
+test('its faces are turned out and its blades rooted in its heart: nothing is seen through', () => {
+  const g = enemyMineGeometry(), along = g.attributes.along, n = new THREE.Vector3(), mid = new THREE.Vector3();
+  facets(g).forEach(([a, b, c], t) => {
+    n.subVectors(b, a).cross(mid.subVectors(c, a));
+    assert.ok(n.length() > 1e-5, `facet ${t} has no area`);
+    mid.copy(a).add(b).add(c).divideScalar(3);
+    if (along.getX(t * 3) > 1) { // the heart and its bands, but the bands' two faces that lie flat
+      if (Math.abs(n.y) < 0.6 * n.length()) assert.ok(n.dot(mid.setY(0)) > 0, `facet ${t} faces in`);
+      return;
+    }
+    const tip = [a, b, c].reduce((far, p) => (p.length() > far.length() ? p : far)), out = tip.clone().normalize();
+    const axis = [...facets(g).flat()].filter((p) => p.length() > REACH - 1e-4).map((p) => p.clone().normalize()).reduce((best, d) => (d.dot(out) > best.dot(out) ? d : best));
+    assert.ok(n.dot(mid.addScaledVector(axis, -mid.dot(axis))) > 0, `blade facet ${t} faces in`);
+  });
+  const roots = facets(g).flat().filter((p, i) => along.getX(i) === 0);
+  assert.ok(roots.length > 0 && Math.max(...roots.map((p) => p.length())) < 0.6, 'every root lies inside the heart');
+});
+
+test("yours is dark but for its blades' tips: the body below the bloom even armed, only the tips at full", () => {
   const vs = vertices(mineGeometry());
   const reach = Math.max(...vs.map((v) => v.r));
   for (const v of vs) {
     if (v.r > reach - 1e-6) assert.equal(v.light, 1, 'a tip is lit full');
-    else assert.ok(v.light <= 0.26, `a body or horn-base vertex at ${v.light}`);
+    else assert.ok(v.light <= 0.26, `a heart or blade vertex at ${v.light}`);
   }
   const brightest = Math.max(...Object.values(MINE_LOOKS).map((l) => Math.max(l.armed.r, l.armed.g, l.armed.b)));
   assert.ok(brightest * 0.26 < 0.72, 'the body stays under the bloom threshold (renderer.js) when flashed full');
@@ -121,11 +116,11 @@ test('the ordnance view draws your mines as one solid instanced mesh, held at th
   view.dispose();
 });
 
-test("an enemy's mine wears a pale casing and lamps in the danger colour, where yours has a dark body", () => {
+test("an enemy's mine has pale blades round a heart in the danger colour, where yours is dark", () => {
   const g = enemyMineGeometry(), col = g.attributes.color, lamp = g.attributes.lamp;
   const casing = [], lit = [];
   for (let i = 0; i < col.count; i++) (lamp.getX(i) === 1 ? lit : casing).push(Math.max(col.getX(i), col.getY(i), col.getZ(i)));
-  assert.ok(lit.length > 6 * 3, 'lamps beyond the six tips');
+  assert.ok(lit.length >= 48 * 3 / 2, 'its whole heart is its lamp');
   assert.ok(Math.max(...casing) >= 0.55, 'its lit facets are pale, twice your mine’s brightest');
   assert.ok(Math.max(...casing) < 0.72, 'and under the bloom');
   g.dispose();
@@ -170,8 +165,9 @@ test('a mine that hunts blinks fast and trails a flame in its owner’s colour, 
   const view = createOrdnanceView(scene, { flame: (p, colour) => flames.push([p.clone(), colour.clone()]) }, 4);
   const [mines] = scene.children.filter((c) => c.name === 'mine');
   const [theirs] = scene.children.filter((c) => c.name === 'enemyMine');
-  const at = (owner, index, target) => ({ kind: 'mine', pos: new THREE.Vector3(index * 100, 0, 0), prev: new THREE.Vector3(index * 100, 0, 0), arm: 0, owner, index, serial: 1, size: 1, target });
-  const list = [at('enemy', 0, {}), at('player', 1, {}), at('enemy', 2, null)];
+  const at = (owner, index, target) => ({ kind: 'mine', pos: new THREE.Vector3(index * 100, 0, 0), prev: new THREE.Vector3(index * 100, 0, 0), arm: 0, fuse: 12, owner, index, serial: 1, size: 1, target });
+  const far = { radius: 2, flight: { position: new THREE.Vector3(0, 0, 200) } };
+  const list = [at('enemy', 0, far), at('player', 1, far), at('enemy', 2, null)];
   const ordnance = { forEachActive: (fn) => list.forEach(fn) };
   for (let k = 0; k < 10; k++) {
     for (const o of list) if (o.target) o.pos.z += 2;
@@ -188,15 +184,36 @@ test('a mine that hunts blinks fast and trails a flame in its owner’s colour, 
   view.dispose();
 });
 
-test("an enemy mine's shader takes the casing's own colour, the instance's only on the lamps, and grows far off", () => {
+test("an enemy mine's shader takes its blades' own colour, the instance's on its heart and as far up them as its heat, and grows far off", () => {
   const scene = new THREE.Group();
   const view = createOrdnanceView(scene, {}, 4);
   const [fort] = scene.children.filter((c) => c.name === 'enemyMine');
   const shader = { vertexShader: THREE.ShaderLib.basic.vertexShader };
   fort.material.onBeforeCompile(shader);
   // three renaming a chunk would drop a patch in silence, and the casing would be tinted dark red again
-  assert.match(shader.vertexShader, /#include <color_vertex>\nvColor\.rgb = mix\(color\.rgb, instanceColor\.rgb, lamp\);/);
+  assert.match(shader.vertexShader, /#include <color_vertex>\nvColor\.rgb = mix\(color\.rgb, instanceColor\.rgb, max\(lamp, clamp\(heat - along, 0\.0, 1\.0\)\)\);/);
   assert.match(shader.vertexShader, /#include <begin_vertex>\ntransformed \*= clamp\(/);
-  assert.match(shader.vertexShader, /^attribute float lamp;/);
+  for (const name of ['lamp', 'along', 'heat']) assert.match(shader.vertexShader, new RegExp(`attribute float ${name};`));
+  view.dispose();
+});
+
+test('an enemy mine asleep, awake and about to blow are three looks, and drawn larger far off it stays inside its fuse', () => {
+  const scene = new THREE.Group(), view = createOrdnanceView(scene, { flame() {} }, 4), [mesh] = scene.children.filter((c) => c.name === 'enemyMine');
+  const you = { radius: 2, flight: { position: new THREE.Vector3() } }, c = new THREE.Color();
+  const at = (index, z, target, arm = 0) => ({ kind: 'mine', pos: new THREE.Vector3(0, 0, z), prev: new THREE.Vector3(0, 0, z), arm, fuse: 12, owner: 'enemy', index, serial: 1, size: 1, target });
+  const list = [at(0, 60, null), at(1, 60, you), at(2, 20, you), at(3, 20, null, 1)], seen = [0, 1, 2, 3].map(() => new Set());
+  for (let t = 0; t < 2; t += 0.05) {
+    view.sync({ forEachActive: (fn) => list.forEach(fn) }, t);
+    seen.forEach((s, i) => { mesh.getColorAt(i, c); s.add(+c.r.toFixed(3)); });
+  }
+  const heat = mesh.geometry.attributes.heat;
+  assert.deepEqual([0, 1, 2, 3].map((i) => heat.getX(i)), [HEATS.asleep, HEATS.awake, HEATS.soon, HEATS.asleep].map(Math.fround));
+  assert.deepEqual(seen.map((s) => s.size), [2, 2, 1, 1], 'asleep and awake blink, about to blow and arming are steady');
+  assert.ok(Math.min(...seen[2]) > 2 * Math.max(...seen[0], ...seen[1]), 'about to blow it burns');
+  const shader = { vertexShader: THREE.ShaderLib.basic.vertexShader };
+  mesh.material.onBeforeCompile(shader);
+  const [from, most] = shader.vertexShader.match(/\.z \/ ([\d.]+), 1\.0, ([\d.]+)\)/).slice(1).map(Number);
+  assert.ok(200 / from >= 1.8 && 200 / from < 1.85, `${200 / from} times at 200`);
+  assert.ok(REACH * most < 12 * 0.4, 'far inside what sets it off');
   view.dispose();
 });
