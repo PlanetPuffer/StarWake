@@ -1,12 +1,15 @@
 // The prison barge's end (sim/bargefight.js, render/bargeview.js): brought down by your own shot while her beam holds you and her scrap
-// flies, she is drawn on to her end, and nothing of her fight is left: no beam, no hold, no warning, no plate. Nor if you leave.
+// flies, she is drawn on to her end, and nothing of her fight is left: no beam, no hold, no warning, no plate. Nor of her riot line, her
+// fire drums or her broadside, brought down in the middle of those. Nor if you leave.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { mouthOf } from '../src/sim/bargebeam.js';
 import { HOLD_BEAM, beamOn, emitterOf } from '../src/sim/bargefight.js';
+import { FIRE_DRUMS } from '../src/sim/bargefuel.js';
 import { FALLS } from '../src/sim/breakup.js';
 import { tractorWarning } from '../src/ui/hud.js';
+import { V, bolts, meet, on as onFor, said } from './bargelinekit.js';
 import { DT, arena, controls } from './simkit.js';
 
 const ctx = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => ctx), set: (t, k, v) => { t[k] = v; return true; } }); // enough of a canvas (actors.test.js)
@@ -86,6 +89,73 @@ test('killed by your own shot as she holds you and her scrap flies, she is drawn
   assert.equal(pieces.length, 3);
   assert.ok(pieces.every((p) => p.toArray().every(Number.isFinite)));
   assert.ok(!events.some((e) => e.type === 'barge'), 'nor a word of hers after');
+});
+
+const WAVES = ['barge plates', 'barge drums', 'barge fires'];
+/** She in the middle of her line, her fire drums or her broadside, drawn: `m` of bargelinekit.js, `on` that draws it too, and what of hers shows. */
+function amid(what) {
+  const m = meet(what === 'broadside' ? V(420, -20, 0) : V(0, 60, 800), { stage: 3, wants: [what === 'broadside' ? what : 'line'] });
+  const scene = new THREE.Group(), actors = createActors(m.sim, scene);
+  const on = (seconds, done) => onFor(m, seconds, () => { actors.sync(DT, 1, m.sim.time); actors.draw(DT, camera, 800); return done?.() ?? false; }, { each: () => actors.beforeStep() });
+  if (what === 'broadside') assert.ok(on(15, () => m.ai.broadside.next > 20));
+  else {
+    assert.ok(on(25, () => m.ai.line.mode === 'stands'));
+    m.ai.fuel.wait = 0;
+    assert.ok(on(15, () => m.ai.fuel.out.length === FIRE_DRUMS.each && m.ai.fuel.out[2].wide > 20 && m.ai.line.mode === 'stands'), 'both at once');
+  }
+  return { ...m, m, on, actors, scene, shows: () => [...WAVES, 'barge light'].filter((name) => { const o = scene.getObjectByName(name); return o?.visible && (o.count ?? o.geometry.instanceCount) > 0; }) };
+}
+/** Your own shot, the last she takes. */
+function fells({ sim, boss, on }) {
+  boss.dmg.hull = 1;
+  boss.phase = 4;
+  if (boss.dmg.staying) Object.assign(boss.dmg.staying, { marks: [], seal: 0 });
+  const inHer = (x, y, z) => V(x, y, z).applyQuaternion(boss.flight.quaternion);
+  sim.projectiles.spawn({ pos: inHer(180, 250, 150).add(boss.flight.position), vel: inHer(0, -700, 0), damage: 1e5, owner: 'player', life: 1, radius: 2 });
+  assert.ok(on(0.6, () => !boss.alive) && sim.boss === null, 'your shot killed her');
+}
+
+test('killed as her line stands and her fire drums burn: the drums go with her at once, her line goes dark and bursts, and none of it is drawn or burns over the store', () => {
+  const it = amid('line'), { sim, m, on, shows } = it, ships = [...it.ai.line.ships];
+  assert.deepEqual(shows().slice(0, 3), WAVES);
+  fells(it);
+  let mines = 0;
+  sim.ordnance.forEachActive((o) => { if (o.fuel) mines++; });
+  assert.equal(mines, 0, 'not one drum');
+  on(0.5);
+  m.at = null;
+  sim.player.flight.position.copy(it.ai.fuel.out[0].pos); // where one burned
+  m.hurt = 0;
+  m.events.length = 0;
+  on(1);
+  assert.ok(!shows().includes('barge fires') && !shows().includes('barge drums'), `${shows()}`);
+  assert.ok(ships.every((s) => !s.riot?.fires || !s.alive || s.disarmed), 'those of her line fire no more');
+  assert.ok(on(12, () => ships.every((s) => !s.alive)), 'and burst, one after another');
+  on(1.5);
+  assert.deepEqual(shows(), []);
+  assert.equal(m.hurt, 0);
+  assert.equal(m.events.length, 0, 'nor a word');
+});
+
+test('killed in the middle of her broadside: not another window fires, and none stays lit', () => {
+  const it = amid('broadside'), { sim, m, on, shows } = it;
+  assert.ok(shows().includes('barge light'));
+  fells(it);
+  const flying = bolts(sim).length;
+  m.events.length = 0;
+  on(DT);
+  assert.ok(bolts(sim).length <= flying);
+  assert.ok(!shows().includes('barge light'), 'dark');
+  on(3);
+  assert.equal(said(m, 'window').length, 0);
+  assert.equal(bolts(sim).length, 0, 'what was in the air has flown out');
+});
+
+test('left behind with her line standing and her drums burning, all of it goes with the sector', () => {
+  const { scene, actors } = amid('line'), left = [];
+  actors.dispose();
+  scene.traverse((o) => { if (/barge/.test(o.name)) left.push(o.name); });
+  assert.deepEqual(left, []);
 });
 
 test('left behind while she holds you, everything she had drawn goes with the sector', () => {

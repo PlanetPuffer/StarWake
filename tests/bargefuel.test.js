@@ -54,14 +54,29 @@ test('one in a fire is hurt, by a little at a time; one beside it is not', () =>
   }
 });
 
-test('one shot goes off early, sets off those beside it, and hurts her own there', () => {
+test('one shot goes off early, and one beside it with it', () => {
   const m = meet(ASTERN, { stage: 3, wants });
   assert.ok(on(m, 12, () => m.ai.fuel.out.length >= 3 && m.ai.fuel.out[2].t > 0.2));
-  const own = m.sim.enemies.length, d = m.ai.fuel.out[0];
-  assert.ok(own > 0);
+  const d = m.ai.fuel.out[0], next = m.ai.fuel.out.slice(1).filter((e) => e.pos.distanceTo(d.pos) < FIRE_DRUMS.blast * 0.9);
   let n = 0;
+  assert.ok(next.length > 0);
   assert.ok(on(m, 2, () => said(m, 'early').length > 0, { each: () => { if (n++ % 6 === 0) shoot(m, d.pos.clone().add(V(0, 60, 0)), d.pos, d.o.vel); } }));
-  assert.ok(!m.ai.fuel.out.includes(d));
+  assert.ok(!m.ai.fuel.out.includes(d) && next.some((e) => m.ai.fuel.out.includes(e)), 'by itself at first');
+  on(m, FIRE_DRUMS.chain + 0.1);
+  assert.ok(next.every((e) => !m.ai.fuel.out.includes(e)), 'then those beside it');
+});
+
+test('one that goes off early hurts what of hers is beside it: a rogue, and her own hull if it is still by her stern', () => {
+  const m = meet(ASTERN, { stage: 3, wants });
+  assert.ok(on(m, 12, () => m.ai.fuel.out.length > 0 && m.ai.fuel.out[0].t > 0.05));
+  const { boss, sim } = m, [d] = m.ai.fuel.out, own = sim.spawnEnemy('strafer', d.pos.clone().add(V(0, 30, 0)), undefined, 0, { fenced: true }), far = sim.spawnEnemy('strafer', d.pos.clone().add(V(0, 400, 0)), undefined, 0, { fenced: true });
+  const was = [own, far, boss].map((s) => s.dmg.hull + s.dmg.shield);
+  d.goes = 0; // as another beside it sets it off
+  on(m, 0.02);
+  assert.equal(said(m, 'early').length, 1);
+  const took = [own, far, boss].map((s, i) => was[i] - (s.alive ? s.dmg.hull + s.dmg.shield : 0));
+  assert.ok(took[0] > 0 && took[2] > 0, `${took}`);
+  assert.equal(took[1], 0, 'one farther off is not');
 });
 
 test('nowhere by her is a place to sit: astern of her tower and hard by her flank, something comes at you within each half minute', () => {

@@ -88,7 +88,7 @@ export function createBargeWave(group) {
             putDrum(_a.set(x, y, z).multiplyScalar(UNIT).applyQuaternion(quaternion).add(position), quaternion, (z * UNIT) / ROUND);
           }
         }
-        fuel.out.forEach((d) => {
+        if (left > 0) fuel.out.forEach((d) => {
           const slow = Math.min(1, d.t / FIRE_DRUMS.rolls), gone = d.from.distanceTo(d.to) * (1 - (1 - slow) ** 2);
           _turn.setFromUnitVectors(ACROSS, _ahead.copy(d.to).sub(d.from).cross(light.up).normalize());
           if (left > 0.4) putDrum(d.pos, _q.copy(_turn), gone / ROUND / 2);

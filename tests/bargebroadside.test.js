@@ -2,7 +2,10 @@
 // the gap between the two sheets is safe and the sheets are not; whom it is for, and when it may not begin.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Ray } from 'three';
+import { BARGE } from '../src/gen/warships/barge.js';
 import { FLANK, UNIT, WINDOWS } from '../src/gen/warships/bargelayout.js';
+import { get } from '../src/render/kitbuild.js';
 import { clearLine } from '../src/sim/bargebeam.js';
 import { BROADSIDE, LIGHTS, SHOTS, flankTo } from '../src/sim/bargebroadside.js';
 import { HOLD_BEAM } from '../src/sim/bargefight.js';
@@ -20,6 +23,26 @@ test('the windows light from bow to stern, and fire in that order', () => {
     for (const a of lights) for (const b of lights) if (a.at[2] < b.at[2]) assert.ok(a.t < b.t);
     for (const s of SHOTS[side]) assert.ok(s.t + BROADSIDE.tell >= lights[s.i].t + BROADSIDE.tell, 'never before its window has been lit as long as the warning');
     assert.equal(SHOTS[side].length, lights.length * BROADSIDE.rounds);
+  }
+});
+
+test('each stands where a pane is drawn, and the pane can be seen from outside: nothing of her is before it', () => {
+  const { position } = get({ warship: BARGE }, true).geometry.attributes, sides = { 1: [], [-1]: [] };
+  for (let v = 0; v < position.count; v += 3) {
+    const t = [0, 1, 2].map((i) => V().fromBufferAttribute(position, v + i));
+    for (const s of [1, -1]) if (t.some((p) => p.x * s > 33)) sides[s].push(t);
+  }
+  const ray = new Ray(), hit = V();
+  for (const s of [1, -1]) for (const { at: [x, y, z] } of WINDOWS[s]) {
+    // Looked at from outside, between two of its bars, high and low: what is met first is glass, 1.6 wide and 2.6 tall.
+    for (const [up, along] of [[0.8, 0.26], [-0.8, 0.26], [0, -0.26]]) {
+      ray.set(V(s * 60, y + up, z + along), V(-s, 0, 0));
+      let first = Infinity, tri = null;
+      for (const t of sides[s]) if (ray.intersectTriangle(...t, false, hit) && 60 - hit.x * s < first) { first = 60 - hit.x * s; tri = t; }
+      assert.ok(Math.abs(60 - first - x * s) < 0.05, `window ${x}, ${y}, ${z.toFixed(1)}: what is seen there stands ${(60 - first).toFixed(2)} out`);
+      const wide = [1, 2].map((i) => Math.max(...tri.map((p) => p.getComponent(i))) - Math.min(...tri.map((p) => p.getComponent(i))));
+      assert.ok(Math.abs(wide[0] - 2.6) < 0.05 && Math.abs(wide[1] - 1.6) < 0.05, `${wide}`);
+    }
   }
 });
 
