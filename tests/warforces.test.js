@@ -121,6 +121,20 @@ test('both armies spent: a minute with nothing broken ends it, for whoever holds
   assert.equal(run(4, 2, 3), 'lost');
 });
 
+test('neither with a squad to come, and for two minutes nothing broken on either side nor a place taken: it is over by the same count; anything broken starts them again', () => {
+  const yours = 'compact', theirs = 'hegemony', state = (more) => ({ held: (s) => (s === yours ? 3 : 2), spent: () => false, guarded: true, home: yours, lasts: true, ...more });
+  for (const did of [0, 2]) {
+    const r = createReckoning({ yours, theirs, squads: 2, stands: 4 });
+    for (let i = 0; i < did; i++) r.fell(1, 'player', 5);
+    assert.equal(r.settle(500, state({ lasts: false })), null, 'squads to come: they wait');
+    assert.equal(r.settle(500 + DRY.still - 1, state()), null);
+    r.stirs(500 + DRY.still - 1);
+    assert.equal(r.settle(499 + 2 * DRY.still, state()), null);
+    assert.equal(r.settle(501 + 2 * DRY.still, state()), did ? 'won' : 'lost');
+    assert.equal(r.dry, true);
+  }
+});
+
 test('over, nobody on the ground fires or can be shot, who lost drives back, and the way out opens over your end', () => {
   const sim = warSim({ seed: 3, role: 'attack', forces: null }), g = sim.groundFight, { at } = g.field, u = (v) => at.u(v.ship.flight.position.x, v.ship.flight.position.z);
   sim.invincible = true;

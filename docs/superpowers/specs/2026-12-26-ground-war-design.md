@@ -112,7 +112,7 @@ The mast stands 15 to 60 off the middle, the bunker and the gun 95 to 175 to eit
 
 | The share of its damage a gun does | |
 |---|---|
-| Yours, at what you have hit in the last 8 seconds | 1.9 *(built: 2, and 6.5 at anyone while the place before them stands open by your hand; 1.9 at whoever flies)* |
+| Yours, at what you have hit in the last 8 seconds | 1.9 *(built: 2, and 4.5 at anyone while the way to the next place stands open by your hand; 1.9 at whoever flies)* |
 | Yours, at anything else (Cairn: 0.05; an army must look like one) | 0.45 *(built: 1.5, and 0.45 at whoever flies)* |
 | Theirs, at your vehicles and stands | 0.52 *(built: 1.6; hulls are 1.2 to 3 times as thick, see "Built")* |
 | Either's, with nobody to come on either side | three times as much *(built)*: the last few of both are soon done with one another |
@@ -1424,6 +1424,7 @@ Behind the same key (Tab+PgUp). Not finished: the bands, the tuning and the pay.
 - **A siege gun between two marks as far off as each other** turned from one to the other and never fired: in 54 of 160 set-ups. In a battle it now lays on one till that shell is away. At Cairn it is as it was (backlog).
 - **What the pilot does turns it; the army by itself loses the ground slowly.** Four things follow the pilot, and none of them is harm of theirs to anyone:
   a post of theirs broken by you, your wing or a bombing run you earned (one of its two at least) is **open**: theirs on the ground gives ground for `OPENED` seconds as it is the next before your army, yours goes on without a halt till it has the place and fires harder while it does (`FIRE.opened`), and two squads more than your waves have come for it (`MORE`), wherever the post is.
+  Before a place that has no guns of theirs (the middle one of a push, nobody's as it begins; one of yours they took) it is the first post behind that opens the way: by the place's own guns alone, who broke both posts first and then saw the middle place lost had done nothing for his army, and that was every battle lost of a pilot who only bombs stands.
   Broken before its turn, it counts as the one before it falls; behind their last place there is nowhere to fall back to. What you hit is fired at harder than the rest, as before (`FIRE.spotted`). Each lot of theirs in the air that you break brings a bombing run, where it was every second one.
   With only their last place left they do not wait to send their next wave (`waves.js` `hurry`), so a push is not over in its first two minutes.
 - **Two more causes of a battle without an end, both mended.** *Wrecks shut the strip:* the last 24 to fall are driven round, and a way that found every gap taken went through a trench instead, which counts as no way at all, so nobody more of either army found a way in and "both spent" could never be so (squads still to come). What nobody can cross now always costs more than a wreck, which can be driven over.

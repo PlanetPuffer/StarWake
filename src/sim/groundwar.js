@@ -222,6 +222,7 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
   function turns(p, a) {
     const was = p.side;
     Object.assign(p, { side: a.side, held: 0, by: null });
+    reckoning.stirs(sim.time);
     emit({ type: 'placeTaken', n: p.n, by: a.side, from: was, pos: new Vector3(p.mast.x, sim.terrain.surfaceAt(p.mast.x, p.mast.z), p.mast.z) });
   }
   /** Their walker is down: they hold their fire and give ground for a while, and the next place before your army is yours, its guns blown up. */
@@ -322,12 +323,13 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
   });
   let over = null;
   words.say(SAID[role]);
-  const asked = { held: (side) => { let n = 0; for (const p of places) if (p.side === side) n++; return n; }, spent: (side) => spent(side === yours ? armies[0] : armies[1]), guarded: false, home: null, next: null };
+  const asked = { held: (side) => { let n = 0; for (const p of places) if (p.side === side) n++; return n; }, spent: (side) => spent(side === yours ? armies[0] : armies[1]), guarded: false, home: null, next: null, lasts: false };
   /** Whether it has just ended: then nobody on the ground fires any more or can be shot, and who lost drives back to its end. */
   function ends() {
     asked.guarded = places.some((p) => p.side === theirs && guarded(p));
     asked.home = places[0].side;
     asked.next = goal(armies[0]);
+    asked.lasts = armies[0].lasts;
     over = reckoning.settle(sim.time, asked);
     if (!over) return;
     for (const a of armies) {
@@ -423,6 +425,7 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
     },
     fell(ship, by) {
       air.fell(ship, by);
+      if (ship.grounded && sides.has(ship.id)) reckoning.stirs(sim.time);
       const aboard = drops.fell(ship);
       if (aboard) words.say(worths.has(ship.id) ? SAID.ferryShot : SAID.ferryLost);
       const yours = by ?? (ship.bombedAt === sim.time ? 'wing' : null), p = postOf(ship); // (what a bombing run you earned breaks is yours)

@@ -10,36 +10,28 @@ Spec: `docs/superpowers/specs/2026-12-26-ground-war-design.md`, sections 3, 3b, 
 6. **What is told**: the comms (`src/sim/warwords.js`, one line in 8 s), five marks at the top, the line on the radar, the horn.
 7. **Pilots** (`tests/warpilots.js`, `tests/tools/warfight.mjs`) that measure section 10's table; the limits held in `tests/frontbands.test.js`.
 
-## Measured, 28 December (warfight, 40 battles a row, seeds 1 to 40; commit 'your army holds its own')
+## The numbers, 29 December: what each does, and what was found
 
-Won / shot down / middle length won / the army's share of what fell.
+- **Length comes from how many stand there at once, not from how many squads there are or how hard they are hit.** With two squads a side at the start a battle was over in 2:20 to 3:40 whatever `FIRE.spotted` was (4, 2.7: the same); a push was won before their second wave had come. Three squads a side at the start (nine of the twelve vehicles there may be), a minute a wave and 12 to 20 s of breath: 3:10 to 4:50.
+- **A pilot who only bombs stands lost every battle in which theirs took the middle place first.** He had broken both posts behind it, and it counted for nothing, as that place has no guns of its own to be opened by. The way to a place is opened by the first post of theirs from there on (`postAt`, groundwar.js). At push 5, 24 battles: 58% before, 100% after, with `FIRE.opened` at 6.5; so that came down to 4.5.
+- **A battle nobody comes to and that never ends** was the last few of both armies, minutes apart and slow to meet. With nobody to come on either side what one hits the other for counts three times (`LAST_ONES`).
+- Knobs: `SQUADS` 12 of theirs and 10 of yours in an attack and a push; `PACE` 60 s, breath 12 to 20; `FIRE` spotted 2, opened 4.5, yours 1.5, theirs 1.6; `POSTS` 2.5, 1.9, 1.4, 1.2; `HITS_YOU` 1, 0.6, 0.5, 0.45; `OPENED` 22, `MORE` 2; `LAST_ONES` 3.
+- What to turn: length, `SQUADS` and `PACE`; only stands, `FIRE.opened` and `MORE`; only vehicles, `HITS_YOU` (they lose only by being shot down).
 
-| | weak | average | good |
-|---|---|---|---|
-| attack 3 | 65% / 35% / 5:59 / 37% | 87% / 13% / 4:50 / 25% | 97% / 3% / 3:04 / 10% |
-| attack 5 | 35% / 43% / 6:27 / 38% | 77% / 23% / 5:23 / 25% | 100% / 0% / 2:60 / 15% |
-| attack 8 | 45% / 15% / 5:59 / 46% | 75% / 5% / 5:11 / 35% | 97% / 3% / 3:35 / 19% |
-| attack 12 | 37% / 23% / 6:12 / 52% | 80% / 8% / 5:52 / 36% | 97% / 3% / 4:08 / 20% |
-| push 3 | 70% / 30% / 5:55 / 34% | 92% / 8% / 4:24 / 21% | 100% / 0% / 2:40 / 8% |
-| push 5 | 40% / 38% / 6:06 / 38% | 72% / 25% / 4:47 / 26% | 97% / 3% / 2:46 / 13% |
-| push 8 | 45% / 30% / 5:60 / 44% | 82% / 13% / 5:27 / 30% | 100% / 0% / 3:28 / 15% |
-| push 12 | 45% / 30% / 6:36 / 48% | 92% / 3% / 5:44 / 36% | 100% / 0% / 3:54 / 14% |
+## Measured, 29 December (warfight, 40 battles a row, seeds 1 to 40, commit a1817ef; won / middle length won / the army's share)
 
-With slightly harder numbers (`FIRE` yours 1.7, theirs 1.9), 16 a row, average: only fliers 0 to 87%, only vehicles 56 to 87%, the walker first 25 to 62%, **only stands 0 to 6%, never under 300 up 0%** (from that high the hand breaks 1 to 3% of them: look whether it is the hand that misses). Circling and never firing: 0% everywhere. Away, 20 a row: 0 to 5% with the walker, 0 to 30% without.
+| | weak | average | good | only stands | only vehicles | only fliers | over 300 | staying out: won, lost in | the same, no walker |
+|---|---|---|---|---|---|---|---|---|---|
+| attack 3 | 82.5% 5:13 57% | 97.5% 4:18 47% | 100% 3:07 28% | 80% 5:44 73% | 70% 7:13 30% | 100% 5:55 70% | 97.5% 5:27 57% | 0%, 7:27 | 0%, 7:27 |
+| attack 5 | 85% 5:46 58% | 85% 4:54 47% | 95% 3:17 31% | 67.5% 7:09 75% | 77.5% 6:35 32% | 90% 6:14 85% | 100% 6:02 51% | 0%, 6:00 | 0%, 7:32 |
+| attack 8 | 75% 4:47 71% | 95% 4:33 61% | 97.5% 3:28 44% | 85% 5:12 74% | 92.5% 5:59 37% | 95% 5:19 88% | 100% 4:49 61% | 0%, 5:39 | 12.5%, 6:19 |
+| attack 12 | 82.5% 4:44 71% | 90% 4:30 63% | 97.5% 3:37 45% | 90% 4:47 73% | 82.5% 5:37 39% | 92.5% 5:33 89% | 100% 4:44 62% | 0%, 5:37 | 15%, 6:19 |
+| push 3 | 85% 4:18 62% | 97.5% 3:27 51% | 100% 1:52 29% | 77.5% 4:58 84% | 65% 5:37 22% | 100% 4:08 71% | 97.5% 4:54 59% | 0%, 9:44 | 0%, 9:44 |
+| push 5 | 77.5% 5:02 65% | 87.5% 4:03 51% | 100% 1:55 32% | 67.5% 5:22 79% | 80% 5:26 24% | 92.5% 5:04 87% | 100% 5:13 55% | 0%, 7:03 | 5%, 9:10 |
+| push 8 | 85% 4:12 73% | 97.5% 4:03 65% | 100% 2:57 46% | 85% 4:06 80% | 82.5% 4:46 31% | 92.5% 4:26 88% | 100% 4:26 67% | 0%, 6:38 | 12.5%, 7:28 |
+| push 12 | 90% 4:22 76% | 97.5% 3:49 65% | 100% 3:01 47% | 90% 4:00 81% | 85% 5:06 32% | 92.5% 4:37 90% | 100% 4:19 67% | 2.5%, 6:25 | 5%, 7:50 |
 
-## Balance, 28 December, second round (16 battles a row, seeds 1 to 16; won / middle length won / the army's share)
+- Holds: weak 60 (75 to 90), average 80 and at most 95 over all (299 of 320, 93%; 97.5% in four rows), good 93 (95 to 100), only stands 65 (67 to 90), only vehicles 65 (65 to 92), only fliers 60 (90 to 100), over 300 65 (97 to 100), 8 minutes at the most.
+- **Does not:** the average's length is under 4:00 in two rows of a push (3:27 at sector 3, 3:49 at 12; 4:03 to 4:54 in the rest). The army's share is over half where the average fights at 8 and 12 (61 to 65%) and 51% in a push at 3 and 5. Without a walker, which only happens at 3 in the game, staying out wins 12 to 15% at 8 and 12 (3% of all 640 battles nobody flew). Such a battle is lost in 5:37 to 9:44 where 3 to 7 minutes are wanted. Closest to its limit: only vehicles in a push at 3 (26 of 40), only stands at 5 (27 of 40).
 
-The settings in the code: `FIRE` spotted 4, opened 5, yours 1.5, theirs 1.6; `HITS_YOU` 1.2, 0.7, 0.5, 0.45; `OPENED` 22, `MORE` 1; a bombing run for each lot. Rows of only vehicles, only fliers and never under 300 are from the commit before `MORE`, which can only have raised them; good likewise. **Not final:** the average is over 95 in places and battles are short.
-
-| | weak | average | good | only stands | only vehicles | only fliers | over 300 | staying out, no walker |
-|---|---|---|---|---|---|---|---|---|
-| attack 3 | 87% 3:50 45% | 87% 3:01 38% | 100% | 100% | 68% | 100% | 100% | 0% |
-| attack 5 | 81% 4:52 48% | 93% 3:35 43% | 100% | 68% | 93% | 81% | 87% | 6% |
-| attack 8 | 87% 4:02 60% | 93% 3:20 54% | 100% | 100% | 93% | 93% | 87% | 6% |
-| attack 12 | 75% 4:30 58% | 93% 3:40 55% | 100% | 100% | 100% | 100% | 93% | 6% |
-| push 3 | 81% 2:44 46% | 93% 2:26 31% | 100% | 75% | 87% | 100% | 100% | 0% |
-| push 5 | 93% 3:29 50% | 100% 2:59 39% | 100% | 68% | 75% | 87% | 87% | 0% |
-| push 8 | 87% 3:14 62% | 100% 2:29 53% | 100% | 81% | 87% | 87% | 75% | 12% |
-| push 12 | 100% 3:33 64% | 100% 2:45 57% | 100% | 81% | 81% | 87% | 81% | 12% |
-
-Tried after it: spotted 3.5, opened 3.5, `OPENED` 12, with one squad more of theirs in an attack and two in a push: average 93 to 100% and 3:05 to 4:27 long, weak 43 to 93%, but only stands falls to 25 to 68% in a push and 50% at attack 5. So what an open place gives (`OPENED`, `FIRE.opened`, `MORE`) is what the stands hand lives on and stays; what brings the average down and the length up without touching it is `FIRE.spotted`, which that hand never uses.
+A defence was not tuned, and is over too soon: an average pilot won 32 of 32 in 1:36 to 3:18 (8 battles a sector, before the way was opened by the post behind): theirs have one post, and breaking it is enough. Twelve squads of theirs in place of 8 to 11 made it no longer.
