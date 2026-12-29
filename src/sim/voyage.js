@@ -55,8 +55,10 @@ export const giveShip = (voyage) => ({ ...voyage, ship: true });
 export const ENDS = Object.freeze(['compact', 'hegemony', 'bloom', 'none']);
 /** The ending of whoever flies for `side`. */
 export const endOf = (side) => (ENDS.includes(side) ? side : 'none');
+/** Whether the story is won in `voyage`: its last chapter done. From then the sky and the title show what it left. */
+export const storyWon = (voyage) => (voyage?.done ?? 0) >= SECTORS.length;
 /** Whether the story has ended, but not for `side`, whose ending you have not had: its last sector is offered again (storycard.js). */
-export const endLeft = (voyage, side) => (voyage?.done ?? 0) >= SECTORS.length && !voyage.ends?.includes(endOf(side));
+export const endLeft = (voyage, side) => storyWon(voyage) && !voyage.ends?.includes(endOf(side));
 /** The story's end: `voyage` with the ship yours and the ending of `side` had, once however often it is. */
 export const tookHome = (voyage, side) => ({ ...giveShip(voyage), ends: [...new Set([...(voyage.ends ?? []), endOf(side)])] });
 

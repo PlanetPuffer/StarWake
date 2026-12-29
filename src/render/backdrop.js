@@ -5,6 +5,7 @@
 // scene's fog exactly as three fogs its own materials, so distant things fade into it seamlessly at either quality.
 import * as THREE from 'three';
 import { createCubeBake } from './cubebake.js';
+import { createSkyGate } from './skygate.js';
 import { NOISE_GLSL } from './glsl.js';
 
 const LAST = 100; // renderOrder: after every other opaque thing (the see-through ones come after those whatever theirs)
@@ -17,7 +18,7 @@ void main() {
   gl_Position = p.xyww; // pin to the far plane
 }`;
 
-/** The nebula and its dust in linear light, and in alpha how thick the cloud is, which dims the stars behind it. */
+/** The nebula and its dust in linear light, and in alpha how thick the cloud is (1 at most), which dims the stars behind it. */
 const nebulaShader = /* glsl */ `
 uniform vec3 uColorA;
 uniform vec3 uColorB;
@@ -75,7 +76,7 @@ void main() {
   }
   vec4 nebula = textureCube(uNebula, dir);
   vec3 stars = starLayer(dir, 140.0, 0.93, 2.2) * 1.4 + starLayer(dir, 320.0, 0.965, 2.6) + starLayer(dir, 60.0, 0.985, 2.0) * 3.0;
-  stars *= 1.0 - clamp(nebula.a * 0.8, 0.0, 0.7);
+  stars *= 1.0 - max(clamp(nebula.a * 0.8, 0.0, 0.7), nebula.a - 1.0); // (over 1: something solid painted there, and none behind it: skygate.js)
 #ifdef USE_FOG
   float fogged = fogDensity > 0.0 ? SKY_FOG : 0.0;
   stars *= 1.0 - 0.75 * fogged;
@@ -94,10 +95,12 @@ void main() {
  * The sky of `nebula` (a sector plan's), `seed` picking its clouds: `object` goes in the scene, taking its fog from it (a
  * nebula's FogExp2) as every fogged material does. `bake(renderer)` draws the nebula, before the first frame and again if
  * the GPU loses it; `bend` is where its stars are bent, if anywhere; `dispose()` frees what it drew (the scene's owner frees the rest).
+ * The broken Gate is painted into it at `gate`, a direction, once the story is won (null for none).
  */
-export function createBackdrop(nebula, seed) {
+export function createBackdrop(nebula, seed, gate = null) {
   const offset = new THREE.Vector3((seed % 97) * 1.37, (seed % 89) * 2.11, (seed % 83) * 0.71);
   const geometry = new THREE.SphereGeometry(1000, 64, 32);
+  const painted = gate && createSkyGate(gate);
   const map = createCubeBake(geometry, {
     vertexShader, fragmentShader: nebulaShader,
     uniforms: {
@@ -106,7 +109,7 @@ export function createBackdrop(nebula, seed) {
       uDensity: { value: nebula.density },
       uOffset: { value: offset },
     },
-  });
+  }, painted);
   const bend = new THREE.Vector4(0, 0, 0, 0);
   const object = new THREE.Mesh(geometry, new THREE.ShaderMaterial({
     vertexShader, fragmentShader: skyShader, side: THREE.BackSide, depthWrite: false, fog: true,
