@@ -7,6 +7,7 @@ import { ALONE, FOLLOWS, MENDS, PACE, SHOTS_STOPPED, beginBoth, bothDrops, bothW
 import { ABOVE } from '../src/sim/cruiserabove.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
 import { DOWN_TO, OVER } from '../src/sim/basespace.js';
+import { DISARMED, errandGun } from '../src/sim/cruiserwave.js';
 import { advanceRun, createRun, restartSector, routeCards, sectorOptions } from '../src/sim/run.js';
 import { createSim } from '../src/sim/world.js';
 import { phaseLabel } from '../src/ui/hud.js';
@@ -28,6 +29,7 @@ function fly(sim, seconds, { each = () => {}, until = () => false } = {}) {
   return out;
 }
 const record = (sim) => sim.baseFight.handBack();
+const down = (e) => { e.dmg.hull = 0; e.alive = false; };
 
 test('who comes: three dropships beside the cruiser at sector 7, four from 8 on, seven in a siege, in three waves and four; an attack in one place has its own', () => {
   assert.deepEqual([7, 8, 12].map((s) => bothDrops(s, 'assault')), [3, 4, 4]);
@@ -133,6 +135,36 @@ test('its shots are seven wherever they are fired, one every 36 s, and it leaves
   assert.equal(landed, ABOVE.shots.assault);
   assert.ok(leaves <= 1);
   assert.equal(shotsLeft(record(sim)), 0);
+});
+
+test('its great gun broken, it has no more shots, above or below, and is gone DISARMED s later; in space alone it stays', () => {
+  const o = { base: BASES.full, seed: 3 }, gunless = (sim) => { fly(sim, ABOVE.at + 12); down(errandGun(sim.baseFight.cruiser)); return sim; };
+  let sim = gunless(begun({ ...o, above: true }));
+  assert.equal(shotsLeft(record(sim)), 0);
+  const events = fly(sim, DISARMED - 1);
+  assert.ok(sim.baseFight.cruiser.alive, 'you have that long to break it up');
+  events.push(...fly(sim, 1.2));
+  assert.ok(!sim.baseFight.cruiser.alive);
+  assert.equal(events.filter((e) => e.type === 'cruiserAbove' && e.what === 'leaves').length, 1);
+  assert.equal(sim.baseFight.whereabouts().above.cruiser, false);
+  sim = crossed(gunless(begun({ ...o, above: true })), o);
+  assert.equal(events.concat(fly(sim, 60)).filter((e) => e.what === 'marks').length, 0);
+  const alone = gunless(baseSim({ ...o, kind: 'space' }));
+  fly(alone, DISARMED + 2);
+  assert.ok(alone.baseFight.cruiser.alive);
+});
+
+test('nobody new of theirs comes up above with none of their dropships crossing and no cruiser there', () => {
+  const sim = begun({ base: BASES.full, seed: 3, above: true });
+  let quiet = 0, came = 0, had = 0;
+  fly(sim, 60, { each: () => {
+    for (const e of sim.enemies) if (e.alive && e.role === 'dropship') down(e);
+    const { fliers, landings, cruiser } = sim.baseFight, n = fliers.filter((e) => e.alive).length;
+    if (!landings.some((k) => k.ship.alive) && !cruiser) { quiet++; came += Math.max(0, n - had); }
+    had = n;
+  } });
+  assert.ok(quiet > 600);
+  assert.equal(came, 0);
 });
 
 test('the same crossings at the same steps give the same end', () => {
