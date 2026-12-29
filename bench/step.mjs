@@ -6,7 +6,7 @@
 // each of them breaking up, against the baseline and the same sector without them; and a full fleet battle, both
 // fleets out, against the baseline; and a city's surface (its buildings' spheres) against it. `npm run bench`.
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
-import { BENCH_BOSSES, BUSIEST_BOSS, benchInTurn, bossFight, capitalExchange, capitalRaid, capitalSector, citySurface, fleetBattle, yardstick } from '../tests/benchkit.js';
+import { BENCH_BOSSES, BUSIEST_BOSS, benchInTurn, bossFight, busiestFight, capitalExchange, capitalRaid, capitalSector, citySurface, fleetBattle, yardstick } from '../tests/benchkit.js';
 
 const { ms: each, sims: fights } = benchInTurn(BENCH_BOSSES.map((boss) => () => bossFight(boss)), 10, 60);
 BENCH_BOSSES.forEach((boss, i) => console.log(`${boss.padEnd(12)} ${each[i].toFixed(3)} ms/step  (${fights[i].enemies.length} ships)`));
@@ -17,9 +17,9 @@ const { ms: [base, sector, bastion, without] } = benchInTurn([yardstick, () => c
 console.log(`baseline (${BUSIEST_BOSS}'s fight) ${base.toFixed(3)} ms/step; a sector with the Meridian carrier ${sector.toFixed(3)} ms/step (${pct(sector, base)}), with the Bastion ${bastion.toFixed(3)} (${pct(bastion, base)}), ${without.toFixed(3)} without either (they add ${(sector - without).toFixed(3)} and ${(bastion - without).toFixed(3)}, ${((sector - without) / base * 100).toFixed(0)}% and ${((bastion - without) / base * 100).toFixed(0)}% of the baseline)`);
 const { ms: [base3, raid, raidB] } = benchInTurn([yardstick, () => capitalRaid(), () => capitalRaid({ holder: 'hegemony' })], 20, 60);
 console.log(`a capital raid (every part, its fighters out): the Meridian's ${raid.toFixed(3)} ms/step (${pct(raid, base3)}), the Bastion's ${raidB.toFixed(3)} (${pct(raidB, base3)}) against the baseline's ${base3.toFixed(3)}`);
-const { ms: [alone, stacked, stackedB] } = benchInTurn([() => bossFight(BUSIEST_BOSS), () => bossFight(BUSIEST_BOSS, { capital: 'meridian' }), () => bossFight(BUSIEST_BOSS, { capital: 'bastion' })], 20, 60);
+const { ms: [alone, stacked, stackedB] } = benchInTurn([() => busiestFight(), () => busiestFight({ capital: 'meridian' }), () => busiestFight({ capital: 'bastion' })], 20, 60);
 console.log(`a capital on top of the ${BUSIEST_BOSS}'s fight: ${alone.toFixed(3)} → the Meridian ${stacked.toFixed(3)} ms/step (${pct(stacked, alone)}), the Bastion ${stackedB.toFixed(3)} (${pct(stackedB, alone)})`);
-const { ms: [normal, battle] } = benchInTurn([() => bossFight(BUSIEST_BOSS), () => bossFight(BUSIEST_BOSS, { arena: BATTLE_ARENA_RADIUS })], 20, 60);
+const { ms: [normal, battle] } = benchInTurn([() => busiestFight(), () => busiestFight({ arena: BATTLE_ARENA_RADIUS })], 20, 60);
 console.log(`the ${BUSIEST_BOSS}'s sector at the battle arena's size (fleet battles): ${normal.toFixed(3)} → ${battle.toFixed(3)} ms/step (${pct(battle, normal)})`);
 const { ms: [base2, exchange, breakUp, breakB, bare] } = benchInTurn([yardstick, () => capitalExchange(), () => capitalExchange({ breakUp: true }), () => capitalExchange({ breakUp: true, near: 'hegemony' }), () => capitalExchange({ capitals: false })], 20, 60);
 console.log(`a Meridian and a Bastion trading broadsides: ${exchange.toFixed(3)} ms/step (${pct(exchange, base2)} against the baseline's ${base2.toFixed(3)}), the Meridian breaking up ${breakUp.toFixed(3)} (${pct(breakUp, base2)}), the Bastion ${breakB.toFixed(3)} (${pct(breakB, base2)}); the sector without them ${bare.toFixed(3)} (they add ${(exchange - bare).toFixed(3)}, ${(breakUp - bare).toFixed(3)} and ${(breakB - bare).toFixed(3)}: ${((exchange - bare) / base2 * 100).toFixed(0)}%, ${((breakUp - bare) / base2 * 100).toFixed(0)}% and ${((breakB - bare) / base2 * 100).toFixed(0)}% of the baseline)`);

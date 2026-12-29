@@ -5,9 +5,10 @@
 // The houses are never a target and never break (the home-planet design's §2).
 import { Quaternion, Vector3 } from 'three';
 import { postKey } from './base.js';
-import { GARAGE, HALL, RAMP, hallEnd, liftAt } from '../gen/garageplan.js';
+import { CROWN } from './baseground.js';
+import { GARAGE, GARAGE_GATE, HALL, LANDING, RAMP, hallEnd, liftAt, rampAt } from '../gen/garageplan.js';
 import { DECK, LEAN, PORT_YAW, onPier, padAt, padWide, portAt, portPlan, rim, standAt } from '../gen/baseport.js';
-import { BASTION, FILL, LEVEL, LOTS, OUTPOSTS, POST_FLOOR, POST_GUNS, POST_PADS, POST_WALL, SECTIONS, WALL, grownBy, onPost, sideOf, wallHigh } from '../gen/baseplan.js';
+import { BASTION, FILL, GATE_WAY, LEVEL, LOTS, OUTPOSTS, POST_FLOOR, POST_GUNS, POST_PADS, POST_WALL, SECTIONS, WALL, bridgeOver, grownBy, onPost, sideOf, wallHigh } from '../gen/baseplan.js';
 
 /** The hull of the tower, a building and a section of wall, by level, before the sector's growth. */
 export const STAND_HULL = Object.freeze({ tower: [3000, 4000, 5000], building: [400, 600, 900], wall: [600, 1000, 1600], port: [400, 500, 600, 750, 900] });
@@ -32,12 +33,12 @@ const BODIES = Object.freeze({
   medical: [[[24, 19, 11]], [[23, 18, 12], [11, 8, 17, -9, -3]], [[24, 19, 12], [13, 8, 17, -7, -3]]],
   builders: [[[23, 19, 12], [10, 9, 33, 2, -2]], [[23, 19, 16], [12, 11, 42, 3, -2]], [[24, 19, 18], [16, 12, 60, 2, 0]]],
 });
-/** The Garage's, as BODIES: its hall and roof, its watch tower, its ramp in steps from level II, and the lift with the foot of its gantry on either side. */
+/** The Garage's, as BODIES: its hall and roof, its watch tower, its ramp in steps and the landing at its head from level II, and the lift with the foot of its gantry on either side. */
 const GARAGE_BODIES = [1, 2, 3].map((level) => {
   const x1 = hallEnd(level), lift = liftAt(level), long = RAMP.foot - RAMP.top, high = [22, 38, 38][level - 1], steps = level > 1 ? [0, 1, 2, 3] : [];
   return [
-    [(x1 - HALL.x) / 2 + HALL.side + 1, (HALL.front - HALL.back) / 2 + 1, high, (x1 + HALL.x) / 2, (HALL.front + HALL.back) / 2], [6, 6, [26, 42, 46][level - 1], HALL.x - 3.2, HALL.back + 5.4],
-    ...steps.map((k) => [RAMP.half + 1, long / 8, 4 + (15.6 * (k + 1)) / 4, RAMP.x, RAMP.foot - (long * (k + 0.5)) / 4]), ...(level > 1 ? [[RAMP.half + 1, (RAMP.top - HALL.back) / 2, 20, RAMP.x, (RAMP.top + HALL.back) / 2]] : []),
+    [(x1 - HALL.x) / 2 + HALL.side + 1, (HALL.front - HALL.back) / 2 + 1, high, (x1 + HALL.x) / 2, (HALL.front + HALL.back) / 2], [6, 6, [26, 42, 46][level - 1], HALL.x + 2.5, HALL.back - 3],
+    ...steps.map((k) => { const z = RAMP.foot - (long * (k + 0.5)) / 4; return [RAMP.half + 1, long / 8, rampAt(z - long / 8) + 1.5, RAMP.x, z]; }), ...(level > 1 ? [[LANDING.r * 0.86, LANDING.r * 0.86, 20, LANDING.x, LANDING.z]] : []),
     [11.4, 11.4, 6, lift.x, lift.z], ...[-1, 1].map((e) => [2.6, 3, 17, lift.x + e * (lift.r + 1.2), lift.z - 7]), [9, 2.6, 24, lift.x, lift.z - 5.4],
   ];
 });
@@ -55,14 +56,15 @@ const bodyOf = (bodies, { x, z, yaw }) => bodies.map(([hx, hz, h, cx = 0, cz = 0
   return box(x + cx * c + cz * s, z - cx * s + cz * c, hx, hz, h, yaw + turn, x, z);
 });
 
-/** The solids of wall section `s` at `level`, about (mx, mz): its sides, and the head at the corner each starts from. */
-function wallSolids(s, level, mx, mz) {
+/** The solids of wall section `s` at `level`, about (mx, mz): its sides, and the head at the corner each starts from; and the raised bridge of the gate your vehicles go out by (`drives`). */
+function wallSolids(s, level, mx, mz, drives) {
   return s.sides.flatMap((i) => {
     const [[ax, az], [bx, bz]] = sideOf(i), long = Math.hypot(bx - ax, bz - az) / 2, yaw = Math.atan2(az - bz, bx - ax), x = (ax + bx) / 2, z = (az + bz) / 2;
     return [
       box(x, z, long, WALL_HALF, wallHigh(level, WALL_BANK), yaw, mx, mz),
       box(x, z, long, WALL_THIN, wallHigh(level, WALL_TOP), yaw, mx, mz),
       drum(ax, az, HEAD, FOOT, wallHigh(level, BASTION), mx, mz),
+      ...(drives && i === GARAGE_GATE.side && bridgeOver(level) ? [box(x, z, GATE_WAY + 1, 6.5, wallHigh(level, 22.8) + bridgeOver(level), yaw, mx, mz)] : []),
     ];
   });
 }
@@ -143,7 +145,7 @@ export function standsOf(base) {
     const w = base.walls[s.id];
     if (!w || w.broken) continue;
     const [x, z] = WALL[s.gun];
-    out.push({ at: `wall${s.id}`, kind: 'wall', id: 'wall', x, z, hull: STAND_HULL.wall[w.level - 1], solids: wallSolids(s, w.level, x, z) });
+    out.push({ at: `wall${s.id}`, kind: 'wall', id: 'wall', x, z, hull: STAND_HULL.wall[w.level - 1], solids: wallSolids(s, w.level, x, z, Boolean(garage) && s.id === GARAGE_GATE.section) });
   }
   if (base.port) out.push(portStand(base.port));
   for (const o of OUTPOSTS) if (base.posts?.[o.id]) out.push(postStand(o, base.posts[o.id]));
@@ -177,6 +179,9 @@ export function createTops(terrain) {
     }
   }
   let posts = [], highest = terrain.highest;
+  const crowns = new Float32Array(CROWN.across * CROWN.across); // how high the ground or what stands on it comes, by the squares of baseground.js's
+  const square = (c) => Math.floor((c + CROWN.half) / CROWN.wide), bare = () => (terrain.crowns ? crowns.set(terrain.crowns) : crowns.fill(terrain.highest));
+  bare();
   const surfaceAt = (x, z) => {
     const i = Math.round((x + HALF) / CELL), j = Math.round((z + HALF) / CELL), g = terrain.surfaceAt(x, z);
     if (i >= 0 && j >= 0 && i < N && j < N) return Math.max(g, top[j * N + i]);
@@ -189,13 +194,28 @@ export function createTops(terrain) {
   return {
     surfaceAt,
     get highest() { return highest; },
+    /** What nothing from (x0, z0) to (x1, z1) is higher than: the highest of the squares it lies in; all there is, where it leaves the grid. */
+    highestIn(x0, z0, x1, z1) {
+      const i0 = square(x0), i1 = square(x1), j0 = square(z0), j1 = square(z1);
+      if (!(i0 >= 0 && j0 >= 0 && i1 < CROWN.across && j1 < CROWN.across)) return highest;
+      let most = -Infinity;
+      for (let j = j0; j <= j1; j++) for (let k = j * CROWN.across + i0; k <= j * CROWN.across + i1; k++) if (crowns[k] > most) most = crowns[k];
+      return most;
+    },
     normalAt: (x, z, out) => out.set(surfaceAt(x - EPS, z) - surfaceAt(x + EPS, z), 2 * EPS, surfaceAt(x, z - EPS) - surfaceAt(x, z + EPS)).normalize(),
     lay(stands) {
       top.fill(0);
       posts = stands.filter(({ kind }) => kind === 'post');
       for (const stand of stands) if (stand.kind !== 'post') for (const s of stand.solids) if (!(stand.kind === 'tower' && s.center[1] - s.half > 0)) mark(stand, s);
       highest = Math.max(terrain.highest, ...posts.map(({ y, level }) => y + POST_HIGH[level - 1]));
-      for (const y of top) if (y > highest) highest = y;
+      bare();
+      for (let n = 0; n < top.length; n++) {
+        const y = top[n];
+        if (y === 0) continue;
+        if (y > highest) highest = y;
+        const x = (n % N) * CELL - HALF, z = Math.floor(n / N) * CELL - HALF; // (it is told of half a cell round it: see surfaceAt)
+        for (let j = square(z - CELL / 2); j <= square(z + CELL / 2); j++) for (let i = square(x - CELL / 2); i <= square(x + CELL / 2); i++) crowns[j * CROWN.across + i] = Math.max(crowns[j * CROWN.across + i], y);
+      }
     },
   };
 }

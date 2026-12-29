@@ -287,7 +287,10 @@ export function nearestFoe(was, foes, w, far, sim) {
   let foe = still < Infinity ? was : null, near = SWITCH * still; // another only when it is this much nearer
   for (const e of foes) {
     const d = far(w, e, sim, near);
-    if (d < near) [foe, near] = [e, d];
+    if (d < near) {
+      foe = e;
+      near = d;
+    }
   }
   return foe;
 }

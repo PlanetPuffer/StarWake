@@ -74,10 +74,14 @@ test('times are read from whole runs only: a folder that lacks a shard is refuse
   for (const f of readdirSync(join(root, 'scripts')).filter((f) => /^(ci|test)-.*mjs$/.test(f))) cpSync(join(root, 'scripts', f), join(dir, 'scripts', f));
   writeFileSync(join(dir, 'tests/a.test.js'), '');
   for (let i = 1; i <= SHARDS; i++) for (const run of i === 3 ? ['whole'] : ['whole', 'part']) writeFileSync(join(dir, run, `shard-${i}.json`), JSON.stringify({ shard: i, files: i === 1 ? [{ file: 'tests/a.test.js', seconds: 7, took: [6], flown: 0 }] : [] }));
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;
+  assert.equal(spawnSync(process.execPath, [join(dir, 'scripts/ci-suite.mjs'), 'shard', '3', '3'], { env }).status, 0);
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, 'ci-results/shard-3.json'), 'utf8')).files, [], 'a shard with nothing to run has results too');
   const times = (...dirs) => spawnSync(process.execPath, [join(dir, 'scripts/ci-suite.mjs'), 'times', ...dirs.map((d) => join(dir, d))], { encoding: 'utf8' }), written = join(dir, 'scripts/test-times.json');
   const r = times('whole', 'part');
   assert.equal(r.status, 1, r.stdout);
-  assert.match(r.stderr, /part lacks shard 3 of 16/);
+  assert.match(r.stderr, new RegExp(`part lacks shard 3 of ${SHARDS}`));
   assert.ok(!existsSync(written));
   assert.equal(times('whole').status, 0);
   assert.deepEqual(JSON.parse(readFileSync(written, 'utf8')), { 'tests/a.test.js': 7 });

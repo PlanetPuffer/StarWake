@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Quaternion, Vector3 } from 'three';
-import { GUN, RING, layGun } from '../src/sim/droneship.js';
+import { GUN, HULL, RING, layGun } from '../src/sim/droneship.js';
 import { SWARM } from '../src/sim/droneswarm.js';
 import { DT } from './simkit.js';
 import { broadsideWarning } from '../src/ui/hud.js';
@@ -85,6 +85,11 @@ test('its cannon has a thick breech, a long barrel and a wide muzzle, for as man
   }
 });
 
+test('it is a gun on a ship: under a third of its length and two fifths of its beam, clear of its deck', () => {
+  assert.ok(GUN.long + GUN.back < HULL.length / 3, `${GUN.long + GUN.back} of ${HULL.length}`);
+  assert.ok(Math.max(GUN.breech, GUN.muzzle) < 0.4 * HULL.beam && GUN.lift > GUN.breech);
+});
+
 /** Its cannon at you from where `at` puts you, `input` flown or held still, till the last it threw is home: what it took, and its events. */
 function cannon(input = null, { at = (t) => t.beside(230), seed = 3, each = null } = {}) {
   const t = third({ seed }), { sim, s, events } = t, p = sim.player;
@@ -144,7 +149,7 @@ test('one shot on its way is gone for good, and does not burst', () => {
   assert.ok(a.was - a.left >= a.thrown, `${a.was - a.left} gone`);
 });
 
-test('a quarter of the gun shot away as it forms, it scatters and throws nothing; one bolt does not do it', () => {
+test('a fifth of the gun shot away as it forms, it scatters and throws nothing; one bolt does not do it', () => {
   const kills = (n) => { let left = n; return ({ s }) => { for (const { i, j } of s.ship.crew) if (left > 0 && s.state[i] === 1 && s.rank[i] === j) { s.state[i] = 0; s.alive--; s.killed++; left--; } }; };
   const one = cannon(null, { each: kills(1) });
   assert.equal(one.thrown, C.shells[0]);

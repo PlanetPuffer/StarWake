@@ -457,7 +457,7 @@ test('the outposts\' ships are as you left them: one shot down is gone for good,
   const back = theirs(sim), one = back.find((w) => w.beat === is);
   assert.ok(!back.some((w) => w.beat === lost.beat), 'the one shot down');
   assert.ok(Math.abs(one.dmg.hull / one.dmg.hullMax - 0.4) < 0.05 && !one.taxi, `${one.dmg.hull / one.dmg.hullMax}`);
-  assert.ok(Math.hypot(one.flight.position.x - one.keeps.x, one.flight.position.z - one.keeps.z) < one.keeps.r);
+  assert.ok(Math.hypot(one.flight.position.x - one.keeps.about.x, one.flight.position.z - one.keeps.about.z) < one.keeps.within);
   const seen = new Set([lost.beat]);
   for (let i = 0; i < 12; i++) { // every one of them shot down as it is up, crossing between: eight in all, however often
     for (const w of theirs(sim)) { seen.add(w.beat); down(w); }

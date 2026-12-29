@@ -440,6 +440,7 @@ export function* buildView(sim, gfx, base = null) {
     fort?.sync(dt, time, gfx.quality, camera.position);
     casters?.sync(gfx.quality);
     world.update(time, camera, gfx.quality, hazards?.dust, alpha);
+    base?.raise(effects.dustUp);
     casters?.lay(gfx.quality);
     deadShip?.sync(camera, gfx.quality, time);
     spaceEvents.update(time, gfx.quality, alpha);

@@ -19,6 +19,7 @@ import { inOneGo } from '../src/core/steps.js';
 import { FREE_START, ON_STRIP, STRIP_VIEW, buildBase } from '../src/render/base.js';
 import { createView } from '../src/render/view.js';
 import { createDayClock } from '../src/core/dayclock.js';
+import { stubGfx } from './stubgfx.js';
 import { createSim } from '../src/sim/world.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
 
@@ -28,12 +29,6 @@ document.createElement = () => ({ getContext: () => ctx, style: {}, width: 300, 
 const height = (site) => { let y = -Infinity; for (let i = 1; i < site.s.pos.length; i += 3) y = Math.max(y, site.s.pos[i]); return y; };
 const drawn = (state, name) => drawPiece(name, piecesOf(state)[name], bare);
 const sound = (site) => site.s.pos.length > 0 && [site.s, site.glow, site.vines].every((s) => s.pos.every(Number.isFinite));
-/** The page's renderer as far as the base asks of it. */
-function stubGfx() {
-  const passes = [], baked = new Set();
-  const renderer = { capabilities: { maxTextureSize: 4096 }, shadowMap: {}, target: null, domElement: { height: 800 }, getRenderTarget() { return this.target; }, setRenderTarget(t) { this.target = t; }, render() { passes.push(this.target); } };
-  return { gfx: { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), quality: 'high', renderer, bake(draw) { baked.add(draw); draw(renderer); return () => baked.delete(draw); }, compile() {}, render() {} }, passes, lose() { for (const draw of baked) draw(renderer); } };
-}
 /** The geometries under `object`, and those of them freed from now on. */
 const shapes = (object) => { const all = new Set(); object.traverse((o) => { if (o.geometry) all.add(o.geometry); }); return all; };
 const freed = (object) => { const list = new Set(); for (const g of shapes(object)) g.addEventListener('dispose', () => list.add(g)); return list; };

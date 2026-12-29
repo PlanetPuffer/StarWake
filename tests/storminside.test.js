@@ -78,9 +78,10 @@ test('whose fire it is decides it by where they fly; what nobody is known to hav
 });
 
 test("a wingman's fire counts by where the wingman flies, not where you do", () => {
+  const LIGHT = 8; // within what its hull takes freely (staying.js), so that only the bubble's share tells
   const harm = (mateAt, youAt) => {
     const { sim, boss, player, mate } = paired(), top = boss.flight.position.clone().add(new Vector3(0, 100, 1)), was = boss.dmg.hull;
-    sim.projectiles.spawn({ pos: top, vel: new Vector3(0, -600, 0), damage: 10, owner: 'wing', source: mate.id, life: 0.2, radius: 0.6 });
+    sim.projectiles.spawn({ pos: top, vel: new Vector3(0, -600, 0), damage: LIGHT, owner: 'wing', source: mate.id, life: 0.2, radius: 0.6 });
     run(sim, 0.2, () => { for (const [s, at] of [[player, youAt], [mate, mateAt]]) { s.flight.position.copy(boss.flight.position).add(at); s.flight.velocity.set(0, 0, 0); } return controls(sim, { throttle: -1 }); });
     return was - boss.dmg.hull;
   };

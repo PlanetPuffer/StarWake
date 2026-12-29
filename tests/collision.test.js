@@ -55,6 +55,20 @@ test('a box query finds what overlaps the box and nothing far from it', () => {
   assert.ok(!found.includes(c));
 });
 
+test('a line query finds whatever the line meets, wherever it runs, and leaves out most of what a query round it takes in', () => {
+  const g = createSpatialGrid(90), rng = createRng(7), rocks = Array.from({ length: 300 }, (_, id) => ({ id, pos: v(...[0, 1, 2].map(() => rng.range(-900, 900))), radius: rng.range(3, 60) }));
+  for (const r of rocks) g.insert(r, r.pos, r.radius);
+  let met = 0, found = 0, round = 0;
+  for (let i = 0; i < 400; i++) {
+    const [a, b] = [0, 1].map(() => v(...[0, 1, 2].map(() => rng.range(-1100, 1100)))), near = g.queryLine(a, b);
+    assert.equal(new Set(near).size, near.length, 'each once');
+    for (const r of rocks) if (segmentSphereHit(a, b, r.pos, r.radius) !== null) { met++; assert.ok(near.includes(r)); }
+    found += near.length;
+    round += g.query(a.clone().add(b).multiplyScalar(0.5), a.distanceTo(b) / 2).length;
+  }
+  assert.ok(met > 60 && found < round / 2, `${met} met, ${found} found, ${round} round it`);
+});
+
 test('reachesSphere says whether segmentSphereHit finds a hit', () => {
   const rng = createRng(5).fork('reaches');
   const at = (r) => new Vector3(rng.range(-r, r), rng.range(-r, r), rng.range(-r, r));

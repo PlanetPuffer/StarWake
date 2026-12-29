@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { BASE_PLAN, FILL, LEVEL, LOTS, OUTPOSTS, POST_FLOOR, POST_STRIP, SPOTS, TOWN_FOOT, WAYS, WAYS_BY_GARAGE, bare, onPost } from '../src/gen/baseplan.js';
+import { createBaseTerrain } from '../src/sim/baseground.js';
 import { createTerrain } from '../src/gen/terrain.js';
 import { portAt, portPlan } from '../src/gen/baseport.js';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
@@ -81,6 +82,21 @@ test('the tops: the ground outside, the town and the wall as high as they stand,
   assert.ok(up.y > 0.999);
 });
 
+test('nothing is higher than what its squares tell of, on the laid ground with everything built, the Garage at III too, and as it breaks', () => {
+  const tops = createTops(createBaseTerrain(true)), full = BASE_STATES.full, stands = standsOf({ ...full, lots: { ...full.lots, l10: { id: 'garage', level: 3 } } }), garage = stands.find((s) => s.id === 'garage');
+  for (const left of [stands, stands.filter((s) => s !== garage), []]) {
+    tops.lay(left);
+    let lower = 0, n = 0;
+    for (let x = -838; x <= 838; x += 4) for (let z = -838; z <= 838; z += 4, n++) {
+      const most = tops.highestIn(x, z, x, z);
+      assert.ok(tops.surfaceAt(x, z) <= most + 0.05, `${x}, ${z}`);
+      if (most < tops.highest - 1) lower++;
+    }
+    assert.ok(lower > n / 2, 'and it tells more than the highest of all');
+    if (left === stands) assert.ok(tops.highestIn(garage.x, garage.z, garage.x, garage.z) > LEVEL + 30);
+  }
+});
+
 test('nothing over the base is higher than the highest it tells of: the land, the town, the outposts, and what is left as they break', () => {
   const land = createTerrain(BASE_PLAN), tops = createTops(land), posts = Object.fromEntries(OUTPOSTS.map(({ id }) => [id, { level: 4 }])), stands = standsOf({ ...BASE_STATES.full, posts });
   let most = -Infinity;
@@ -89,7 +105,7 @@ test('nothing over the base is higher than the highest it tells of: the land, th
   for (const left of [stands, stands.filter(({ kind }) => kind !== 'post'), []]) {
     tops.lay(left);
     for (const o of OUTPOSTS) for (let a = 0; a < 6; a += 0.4) for (const r of [0, 40, 90, 130]) assert.ok(tops.surfaceAt(o.x + r * Math.cos(a), o.z + r * Math.sin(a)) <= tops.highest);
-    for (let x = -700; x <= 700; x += 5) for (let z = -700; z <= 700; z += 5) assert.ok(tops.surfaceAt(x, z) <= tops.highest);
+    for (let x = -700; x <= 700; x += 5) for (let z = -700; z <= 700; z += 5) { const y = tops.surfaceAt(x, z); assert.ok(y <= tops.highest && y <= tops.highestIn(x, z, x, z) + 0.05, `${x}, ${z}`); }
   }
   assert.equal(tops.highest, land.highest, 'as low again as the land with all of it gone');
 });
