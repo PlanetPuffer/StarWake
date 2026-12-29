@@ -171,7 +171,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
       emit({ type: 'baseStruck', from: c.id, design: c.design, pos: CAIRN.clone(), left: CRUISER.shots - hits });
       if (hits >= CRUISER.shots) fallen();
     },
-    ...(both && { every: ABOVE.every, shots: shotsLeft(both), disarmed: () => emit({ type: 'cruiserAbove', what: 'disarmed', design: CRUISER_OF[by] }),
+    ...(both && { every: ABOVE.every[size], shots: shotsLeft(both), disarmed: () => emit({ type: 'cruiserAbove', what: 'disarmed', design: CRUISER_OF[by] }),
       out() {
         const armed = errandGun(cruiser).alive;
         world.cruiserLeaves();
@@ -224,7 +224,7 @@ export function createBaseSpace(world, { seed, sector, by, base: attacked, size 
     if (!cruiser.alive) return { gone: ABOVE.shots[size] };
     const v = cruiser.volley, shell = v?.shells[0], flying = shell && shell.state !== 'laid', all = errandGun(cruiser).alive ? both.cruiser.gone + cruiser.shots + cruiser.spoilt : ABOVE.shots[size], gone = all - (flying ? 1 : 0); // (with no gun left it has no more shots)
     return {
-      here: true, gone, due: flying ? Math.max(0.05, shell.at + shell.travel - v.t) : cruiser.wait + shotFlies(both), every: waitOf(cruiser, ABOVE.every), hull: cruiser.dmg.hull / cruiser.dmg.hullMax,
+      here: true, gone, due: flying ? Math.max(0.05, shell.at + shell.travel - v.t) : cruiser.wait + shotFlies(both), every: waitOf(cruiser, ABOVE.every[size]), hull: cruiser.dmg.hull / cruiser.dmg.hullMax,
       parts: Object.fromEntries(cruiser.parts.map((p) => [p.of, p.alive ? p.dmg.hull / p.dmg.hullMax : 0])), told: Math.max(both.cruiser.told, gone),
     };
   }

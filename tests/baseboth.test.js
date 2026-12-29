@@ -386,6 +386,21 @@ test('a squad at the tower has stood there as long when you come back', () => {
   assert.ok(Math.abs(sim.time - at().ship.atTower - before - 3) < 0.2, `${sim.time - at()?.ship.atTower} after ${before}`);
 });
 
+test('a tank is found again where it would have stopped before a wall that stands, or where it stood if nearer, and stops where it would have', () => {
+  const o = { base: BASES.full, seed: 2 };
+  let sim = begun({ ...o, above: true });
+  fly(sim, 12);
+  const at = (left) => { // (a squad of three, so far from the end of their lanes, a while on)
+    const s = crossed(sim, o, (both) => { both.drops = [{ n: 0, w: 0, i: 0, at: 'down', gone: 1, t: 0, alone: 0, went: 60, hull: 0, shield: 0, pace: 1, on: null, stands: null, squad: [0, 1].map((i) => ({ kind: 'tank', i, way: 0, left, hull: 1, counts: 1, stands: null })) }]; });
+    fly(s, DT);
+    return s.baseFight.vehicles.filter((v) => v.kind === 'tank').map(({ lane, next, halt }) => ({ togo: lane.left[Math.max(0, next - 1)] - lane.left[lane.breach], halt }));
+  };
+  const far = at(480), near = at(206);
+  for (const [n, v] of far.entries()) assert.ok(v.togo > v.halt - 12 && v.togo < v.halt + 12, `tank ${n} at ${v.togo}, stops at ${v.halt}`);
+  for (const v of near) assert.ok(v.togo > 48 && v.togo < 72, `found at ${v.togo}`);
+  assert.deepEqual(near.map((v) => v.halt), far.map((v) => v.halt));
+});
+
 const said = (ev) => messageFor(ev, null)?.news?.text;
 
 test('the comms say what goes on in the place you left, and nothing twice of a cruiser that was there', () => {

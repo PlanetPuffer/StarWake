@@ -35,7 +35,7 @@ const smooth = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3
  * `from`: how it stood as you left the ground or the space over it (baseboth.js `cruiser`, with the clock `t`), to go on from there; `state` gives that.
  */
 export function createCruiserAbove(world, { rng, by, size, base, broken, guns, side, from = null }) {
-  const { sim, emit } = world, began = from?.gone ?? 0, firstDue = from ? from.t + from.due : ABOVE.first, every = from?.every ?? ABOVE.every, design = CRUISER_OF[by], shots = ABOVE.shots[size], flies = FLIES[design], place = new Vector3();
+  const { sim, emit } = world, began = from?.gone ?? 0, firstDue = from ? from.t + from.due : ABOVE.first, every = from?.every ?? ABOVE.every[size], design = CRUISER_OF[by], shots = ABOVE.shots[size], flies = FLIES[design], place = new Vector3();
   let t = from?.t ?? 0, n = began, here = false, mark = null, last = null, marker = null, marked = false, aimed = false, fired = false, lost = null, told = from?.told ?? 0;
   /** s from now till shot `n` lands. */
   const due = () => firstDue + every * (n - began) - t;
