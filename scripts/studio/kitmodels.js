@@ -12,6 +12,7 @@ import { DRAW } from '../../src/gen/shipkit/ships.js';
 import { PRIMARIES, SECONDARIES, arm } from '../../src/gen/shipkit/arsenal.js';
 import { DRAW_CRUISER } from '../../src/gen/shipkit/cruisers.js';
 import { DRAW_MARKER, MARKER_PAINTS } from '../../src/gen/shipkit/marker.js';
+import { ADRIFT, SAT_PAINTS, SAT_UNIT, drawSatellite } from '../../src/gen/shipkit/satellites.js';
 import { FLAME, GUN_PAINT, UNIT as GUN_UNIT, drawHalf } from '../../src/gen/shipkit/twoguns.js';
 import { GROUND } from '../../src/gen/shipkit/ground.js';
 import { DRAW_GUARD } from '../../src/gen/shipkit/guards.js';
@@ -94,6 +95,10 @@ const turns = (house, barrels, { ring = true, dips = false } = {}) => {
     ...(dips ? [{ kind: 'cuts', part: b, into: 'the hull', why: 'laid right down its barrels dip to the collar of its ring' }] : []),
   ];
 };
+
+/** What moves on the satellite over Cairn: its dish, sails, berths and guns, and the great gun from level to straight down, all the way round. */
+const SAT_TRAVEL = { dish: [0, 6], fold: [0, 1], jaw0: [0, 1], jaw1: [0, 1], jaw2: [0, 1], jaw3: [0, 1], greatTurn: [0, 6], greatAim: [0, Math.PI / 2], greatKick: [0, 1], turretYaw: [-3.1, 3.1], turretPitch: [-0.2, 0.9] };
+const SAT_REST = Object.fromEntries(Object.keys(SAT_TRAVEL).map((d) => [d, 0]));
 
 /** What is meant to stand free, or to pass into what it rides: by model, each part by the name the check gives it, and why. */
 const MEANT = {
@@ -193,6 +198,10 @@ const ALL = [
   ...GUNS,
   ...['compact', 'hegemony'].map((side, i) => ({ name: `two guns ${side}`, draw: (k) => drawHalf(k, i), unit: GUN_UNIT, palette: GUN_PAINT[i], flame: FLAME, base: { act: 1 }, allow: [{ kind: 'carried', part: 'light', why: 'a ring of light that runs along round the coils' }], poses: { Folded: { act: 0 }, 'As it fires': { act: 1, kick: 1, recoil: 1, feed: 0.5 } } })),
   ...Object.entries(DRAW_MARKER).map(([side, draw]) => ({ name: `marker ${side}`, draw, paints: MARKER_PAINTS[side] })),
+  ...[1, 2, 3, 4].flatMap((level) => [false, true].map((broken) => ({
+    name: `satellite ${level}${broken ? ' broken' : ''}`, draw: (k) => drawSatellite(k, level, broken), unit: SAT_UNIT[level - 1], palette: SAT_PAINTS, paints: { glass: SAT_PAINTS.glass, heat: SAT_PAINTS.heat }, travel: SAT_TRAVEL, base: SAT_REST,
+    ...(broken && { allow: ADRIFT[level - 1].map(([at]) => ({ kind: 'loose', part: 'the hull', at, why: 'a piece torn off it, adrift beside it' })) }),
+  }))),
   ...Object.entries(DRAW_CRUISER).map(([id, draw]) => ({ name: `cruiser ${id}`, draw, show: { kind: 'cruiser', id } })),
   ...Object.entries(DRAW_GUARD).flatMap(([side, kinds]) => Object.entries(kinds).map(([kind, draw]) => ({ name: `guard ${side} ${kind}`, draw, show: { kind: 'guard', side, id: kind } }))),
   ...TOPS.map((top) => ({ name: `gas ${top}`, draw: (k) => drawWorks(k, top) })),

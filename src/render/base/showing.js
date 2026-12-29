@@ -84,6 +84,7 @@ export const BASE_VIEWS = Object.freeze({
   pads: { eye: [38, LEVEL + 24, 372], look: [-40, LEVEL - 14, 310], fov: 48 }, // the ships that stand by the strip
   halls: { eye: [34, LEVEL + 9, 316], look: [-14, LEVEL - 4, 250], fov: 56 }, // …and those in the Hangar's halls
   port: { eye: portAt([-70, 26, 330]), look: portAt([0, -30, 20]), fov: 50 },
+  sky: { eye: [-120, LEVEL + 26, 372], look: [110, LEVEL + 230, -300], fov: 62 }, // up past the tower from the strip, at the satellite
   cityfar: cityFar(),
   ...Object.fromEntries(LOTS.map(({ x, z, yaw }, i) => [ORDER[i], { eye: [x + Math.sin(yaw + 0.3) * 78, LEVEL + 45, z + Math.cos(yaw + 0.3) * 78], look: [x, LEVEL + 17, z], fov: 48 }])),
 });

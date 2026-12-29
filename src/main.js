@@ -22,8 +22,9 @@ import { buildView, createView, warmSpace } from './render/view.js';
 import { ON_STRIP, STRIP_VIEW, buildBase } from './render/base.js';
 import { BASE_STATES, BASE_VIEWS } from './render/base/showing.js';
 import { LEVEL } from './gen/baseplan.js';
+import { ROMAN } from './ui/basemodel.js';
 import { createCityView } from './ui/cityview.js';
-import { CITY, portRound } from './render/base/orbit.js';
+import { CITY, SKY_ROUND, portRound } from './render/base/orbit.js';
 import { createJump } from './render/jump.js';
 import { warmUp, workOn } from './render/warmup.js';
 import { burnerRoar } from './render/burners.js';
@@ -56,7 +57,7 @@ import { createEndingPage } from './ui/endingpage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
 import { standsNow } from './sim/baseboth.js';
 import { FIGHT_START } from './sim/basefight.js';
-import { TAUGHT, baseAct, brokenIn, sceneOf, thingAt, tookOff } from './sim/base.js';
+import { SATELLITE, TAUGHT, baseAct, brokenIn, sceneOf, thingAt, tookOff } from './sim/base.js';
 import { knownOf } from './sim/baseattack.js';
 import { baseOf, hullQuote, mendAtBase, visitAct } from './sim/visit.js';
 import { COMING, SPACE_OVER, createTakeoff, spaceOver } from './sim/takeoff.js';
@@ -377,7 +378,7 @@ function stoodNow() {
 }
 
 /** Your ship there, behind the title and the hangar. */
-function showBackdrop(state = sceneOf(progress.base)) {
+function showBackdrop(state = withSat(sceneOf(progress.base))) {
   if (opening) raiseBackdrop(true);
   dropCrossing();
   base.show(state);
@@ -1548,7 +1549,7 @@ function visitBase() {
 
 /** Your base as the run has it, your ship out before its strip, made ready to be seen in steps. */
 function* makeVisit() {
-  yield* base.showing(sceneOf(baseOf(run, progress)));
+  yield* base.showing(withSat(sceneOf(baseOf(run, progress))));
   yield* base.settling(COMING.from);
   const at = shipAtBase(), { flight, radius } = at.player;
   const flown = createTakeoff({ flight, params: at.playerParams, solids: () => takeoff.solids, coming: radius });
@@ -1602,7 +1603,7 @@ function actAtBase(act) {
     audio.mend();
   } else {
     soundAct(act, run.base);
-    if (visit) standAs(sceneOf(run.base)); // what was built stands there as you take off
+    if (visit) standAs(withSat(sceneOf(run.base))); // what was built stands there as you take off
   }
   showVisit();
 }
@@ -1861,7 +1862,7 @@ function debugBaseFight(how = 'fight', who = null, size = 'assault', posts = nul
   if (!sim.player.alive || !base) return;
   dropCrossing();
   run = foldLeg({ ...run, side: who && who === run.side ? SIDE_IDS.find((id) => id !== who && id !== 'bloom') : run.side, planet: true, snared: false, deadShip: false }, behind(), kind === 'space' ? 'space' : 'surface');
-  const state = { ...BASE_STATES[how], shields: false, fight: true }, options = sectorOptions(run), by = who ?? (run.side === 'compact' ? 'hegemony' : 'compact');
+  const state = { ...withSat(BASE_STATES[how]), shields: false, fight: true }, options = sectorOptions(run), by = who ?? (run.side === 'compact' ? 'hegemony' : 'compact');
   visit = null;
   if (kind !== 'space') {
     base.show(state);
@@ -2095,7 +2096,7 @@ function debugSpaceEvent() {
 
 // The hangar's View city: the dock hidden (by the mode, so it keeps its tab and place) and the camera over your base.
 const city = createCityView(document.getElementById('cityview'), {
-  places: () => [{ name: 'City', of: CITY }, ...(base.state.port ? [{ name: 'Port', of: portRound(base.state.port.level) }] : [])],
+  places: () => [{ name: 'City', of: CITY }, ...(base.state.port ? [{ name: 'Port', of: portRound(base.state.port.level) }] : []), ...(base.state.sat ? [{ name: 'Satellite', of: SKY_ROUND }] : [])],
   calm: () => lessMotion.matches,
   rate: () => rate(true), // the dock's cap
   draw(seen, dt) {
@@ -2125,8 +2126,20 @@ window.addEventListener('resize', () => city.redraw());
 
 /** Debug: the base behind the dock at the next point of its life. */
 function debugBase() {
-  const names = ['start', 'middle', 'full', 'broken'], at = names.findIndex((n) => BASE_STATES[n] === base.state);
-  showBackdrop(BASE_STATES[names[(at + 1) % names.length]]);
+  const names = ['start', 'middle', 'full', 'broken'], at = names.findIndex((n) => BASE_STATES[n].lots === base.state.lots && BASE_STATES[n].tower === base.state.tower);
+  showBackdrop(withSat(BASE_STATES[names[(at + 1) % names.length]]));
+}
+
+let debugSat = null; // the satellite the debug key puts over your base, `{ level, broken }`; it is only seen, and never saved
+/** What is drawn of a base in `state`, that satellite over it. */
+function withSat(state) { return debugSat ? { ...state, sat: debugSat } : state; }
+const SATS = [null, ...[1, 2, 3, 4].map((level) => ({ level })), ...[1, 2, 3, 4].map((level) => ({ level, broken: true }))];
+/** Debug: the next satellite over your base (or `sat`), four levels whole, then broken, then none: in the dock behind it (View city shows it), in flight over an attack on it, begun anew. */
+function debugSatellite(sat = SATS[(SATS.findIndex((s) => s?.level === debugSat?.level && Boolean(s?.broken) === Boolean(debugSat?.broken)) + 1) % SATS.length]) {
+  debugSat = sat;
+  if (mode === 'hangar') return showBackdrop(withSat({ ...base.state, sat: null }));
+  debugBaseFight('fight', null, 'assault', null, sim.baseFight && !sim.baseFight.inSpace ? 'ground' : 'space');
+  hud.debug(sat ? `SATELLITE ${ROMAN[sat.level]}${sat.broken ? ' BROKEN' : ''}` : 'NO SATELLITE');
 }
 
 function debugInvincible() {
@@ -2171,6 +2184,7 @@ const DEBUG_COMMANDS = {
   credits: debugCredits,
   given: debugGiven,
   base: debugBase,
+  satellite: () => debugSatellite(),
   fill: debugFill,
   beacon: debugBeacon,
   distress: debugDistress,
@@ -2302,7 +2316,7 @@ const dock = createDock(document.getElementById('dock'), {
     soundAct(act, progress.base);
     saveProgress();
     dock.refresh(progress, loadouts);
-    standAs(sceneOf(progress.base));
+    standAs(withSat(sceneOf(progress.base)));
   },
   onFix(part) { // a broken part of your capital, or all of them: between runs only, as the Shop
     if (liveRun()) return;
@@ -2497,14 +2511,16 @@ window.starwake = {
   get landWhole() { return base.whole; },
   /** Debug (the screenshot tool, gpuframe): your base in one of BASE_STATES, from the strip or one of BASE_VIEWS. */
   showBase(state, from = null) {
-    showBackdrop(BASE_STATES[state]);
+    showBackdrop(withSat(BASE_STATES[state]));
     base.view = BASE_VIEWS[from] ?? STRIP_VIEW;
-    inOneGo(base.showing(BASE_STATES[state])); // what moves there too
+    inOneGo(base.showing(base.state)); // what moves there too
     frame(0, 1);
     return true;
   },
   /** Debug (the same): the attack on your base (Tab+A), from the run, on a base in one of BASE_STATES, by the other navy or `by`, of `size` (an assault), going for the first that is whole of the outposts `posts`. */
   attackBase(how, by, size, posts, kind = 'ground') { debugBaseFight(how, by, size, posts, kind); return Boolean(sim.baseFight); },
+  /** Debug (the same): a satellite of `level`, whole or `broken`, over your base from the next `showBase` or `attackBase` on (0: none); `sold`: as if it were for sale. */
+  satellite(level, broken = false, sold = false) { SATELLITE.forSale ||= sold; debugSat = level ? { level, ...(broken && { broken }) } : null; },
   /** Debug (the same): the two armies (Tab+PgUp), `role` as groundwar.js ROLES, `walker` a great walker's shape (walkerplan.js), or false for none. */
   groundWar(role, sector, walker, biome) { debugGroundWar(role, sector, walker, biome); return Boolean(sim.groundFight?.places); },
   /** Debug (the same): navy `by` comes for your base at the next warp, as if you had hurt it two sectors ago. */

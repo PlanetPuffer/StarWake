@@ -1,7 +1,7 @@
 // Their cruiser over your base, seen from the ground: what it marks and when, its marker, what a shot of its does, and what stops one (the home-planet design's §14.1, §14.2).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Group, Matrix4, Vector3 } from 'three';
+import { Box3, Group, Matrix4, Vector3 } from 'three';
 import { createRng } from '../src/core/rng.js';
 import { planVehicle } from '../src/gen/shipplan.js';
 import { ABOVE, ABOVE_WORTH } from '../src/sim/cruiserabove.js';
@@ -231,6 +231,9 @@ test('it is all drawn as the view is made ready, before it comes, and hidden fro
   fly(sim, 90.8);
   view.sync(DT, 1);
   assert.ok(shown() >= 6, `${shown()}`); // the cruiser, its light, its marker, cone and ring, the shell with its tail
+  const { object, hull } = view.cruiser, across = (Math.atan(new Box3().setFromObject(hull).getSize(new Vector3()).length() / object.position.length()) * 180) / Math.PI;
+  assert.ok(across > 12 && across < 32, `it is ${across.toFixed(1)} degrees from corner to corner, its parts as they are drawn: far off, and still a shape`);
+  assert.ok(hull.material.userData.u.uThick.value > 0.5, 'and more of the sky than of itself');
   view.dispose();
 });
 
