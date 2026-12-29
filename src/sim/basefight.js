@@ -4,7 +4,8 @@
 // The world stands and flies the ships, and pays (see its clearBase and payForce).
 import { Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
-import { LANDINGS, LEVEL, WAYS } from '../gen/baseplan.js';
+import { LANDINGS, LEVEL } from '../gen/baseplan.js';
+import { GARAGE } from '../gen/garageplan.js';
 import { BEACON_SHIPS, breakAt, fall, levelLeft, onDuty, thingAt } from './base.js';
 import { BY_CLOCK, beaconsKept, bothWaves, baseNow, crossAlone, crossing, groundOfWave, FOLLOWS, PACE as BOTH_PACE, RAIDS as BOTH_RAIDS, raiderAgain, raiderKept, setOut, settleBoth, shipKept, shotsLeft, standsAgain, standsAt, standsKept, vehicleKept, wavesAt } from './baseboth.js';
 import { ABOVE_WORTH, DROPS_MOST, SIZES, bothDrops, breaks, drawBroken, drops, forceAt, guardOf, landingOrder, postLost, shieldsAmong, wavesOf } from './baseattack.js';
@@ -115,12 +116,12 @@ export function createBaseFight(world, { seed, sector, by, base: attacked, size 
   const atPort = rng.fork('raids at the port'); // its own stream: the fight is the same without a port
   const stalkers = as.light ? new Set() : stalkersAmong(createRng(seed).fork('stalkers'), sector, total);
   const shields = shieldsAmong(createRng(seed).fork('shields'), size, stalkers, list), squad = (n) => (as.light ? LIGHT : shields.has(n) ? sheltered(n) : squadOf(n));
-  const driven = createVehicles({ sim, emit, spent: world.spent, drawn: world.drawn, vehicle: world.vehicle, arms: world.arms, clear: world.open }, { ground: baseGround(sim, guns), rng, stalkers, squad }), vehicles = driven.list;
+  const drives = baseGround(sim, guns, GARAGE.id in base.lots), driven = createVehicles({ sim, emit, spent: world.spent, drawn: world.drawn, vehicle: world.vehicle, arms: world.arms, clear: world.open }, { ground: drives, rng, stalkers, squad }), vehicles = driven.list;
 
   /** A dropship stands with its nose along the way its squad takes, `k.way`, so that they drive straight out onto it; open till the last is out. */
   function faces(k, out) {
     k.way = driven.wayFrom(k.on.id);
-    const [[ax, az], [bx, bz]] = WAYS[k.way].points;
+    const [[ax, az], [bx, bz]] = drives.ways[k.way].points;
     return out.set(bx - ax, 0, bz - az);
   }
   const stand = { opens: OPENS, shut: SHUT, pose: setAct, inside: (k) => k.squad.some(driven.aboard), faces };
