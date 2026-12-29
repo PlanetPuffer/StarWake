@@ -5,3 +5,7 @@
 ### Changed
 
 - **Great walkers no longer stand alone on rocky and icy worlds.** There, as on deserts, they come at the head of their army, in a battle from sector 5. On forests one may still walk alone.
+
+### Fixed
+
+- **The warp screen's map on a very small window.** Where the choices hardly fit, a wide one no longer stands a little over the edge.

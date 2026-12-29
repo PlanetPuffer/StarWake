@@ -107,7 +107,7 @@ export function choose(cards, L, v, long) {
     const spots = spotsFor(sized, L, { way, seed: hashSeed(v.seed, v.runSeed), ahead, homes, over, apart });
     if (spots) return sized.map((c, i) => ({ ...c, ...spots[i] }));
   }
-  return sized.map((c, i) => ({ ...c, x: (i % 2 ? 0.75 : 0.25) * L.w, y: ((Math.floor(i / 2) + 0.5) / Math.ceil(sized.length / 2)) * L.h })); // nothing fits: two by two, so that all can still be picked
+  return sized.map((c, i) => ({ ...c, x: i % 2 ? Math.min(0.75 * L.w, L.w - c.w / 2) : Math.max(0.25 * L.w, c.w / 2), y: ((Math.floor(i / 2) + 0.5) / Math.ceil(sized.length / 2)) * L.h })); // nothing fits: two by two and none over the edge, so that all can still be picked
 }
 
 /** Where the sectors flown stood as shares of the map, your home first (of no side, open space): `v.way`, or as the run's first sector is left, that one placed alone. */
