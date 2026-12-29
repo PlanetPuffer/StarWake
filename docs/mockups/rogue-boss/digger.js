@@ -3,7 +3,7 @@
 // stolen turret on it, crawler tracks to climb round a rock, a slewing boom that throws the slag out, and engines of both navies.
 import { figures, tinyGun } from '../../../src/gen/capitals/works.js';
 import { mainGun } from '../capital-look/parts.js';
-import { PAINTS, TAU, armoured, beam, cabin, cable, crosswise, cutBox, flood, hash, hazard, lampOf, lights, litter, loft, louvres, lump, mix, panel, pipes, pitched, plates, rolled, throat, truss } from './parts.js';
+import { PAINTS, TAU, armoured, beam, cabin, crosswise, cutBox, flood, hash, hazard, lampOf, loft, louvres, lump, panel, pipes, pitched, plates, rolled, throat, truss } from './parts.js';
 
 export const HUB = [0, -2, -32], RIM = 11.6, TIP = 16.4, BUCKETS = 12, SLAG = [-7.5, 11.2, -1], SLAG_LONG = 27;
 const STEEL = [['body', 0.7], ['patch', 0.2], ['primer', 0.06], ['iron', 0.04]], PLANT = [['accent', 0.8], ['patch', 0.12], ['dark', 0.08]];

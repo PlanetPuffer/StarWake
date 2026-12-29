@@ -108,7 +108,7 @@ export const lampOf = (hex, power, reach, at = [0, 0, 0]) => () => { const l = n
 // ---------- rock ----------
 
 /** Stone: grain, layers and dark hollows worked out in the shader, broken into the light by its slope. `ore`: veins that show in a `cut` face (its vertex's `raw`). */
-export function stone({ base = 0x7d7268, dark = 0x3a332e, raw = 0x5b4a40, ore = 0xd8a24a, scale = 0.22 } = {}) {
+export function stone({ base = 0x7d7268, dark = 0x3a332e, raw = 0x5b4a40, ore = 0xd8a24a, scale = 0.22, bump = 3.2 } = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: 0.94, metalness: 0.03 });
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uA: { value: new THREE.Color(base) }, uB: { value: new THREE.Color(dark) }, uC: { value: new THREE.Color(raw) }, uD: { value: new THREE.Color(ore) } });
@@ -120,7 +120,7 @@ export function stone({ base = 0x7d7268, dark = 0x3a332e, raw = 0x5b4a40, ore = 
         float seam = smoothstep(0.05, 0.0, abs(fbm(vAt * 0.21 + 3.0, 4))) * smoothstep(0.0, 0.3, fbm(vAt * 0.09, 2) + 0.1);
         in_ = mix(in_, uD, seam * 0.55); diffuseColor.rgb = mix(out_, in_, vRaw);`)
       .replace('#include <normal_fragment_maps>', `vec3 dx = dFdx(vViewPosition), dy = dFdy(vViewPosition); float hx = dFdx(gR), hy = dFdy(gR); vec3 r1 = cross(dy, normal), r2 = cross(normal, dx); float det = dot(dx, r1) * 1.0;
-        vec3 g3 = sign(det) * (hx * r1 + hy * r2); normal = normalize(abs(det) * normal - g3 * 3.2);`)
+        vec3 g3 = sign(det) * (hx * r1 + hy * r2); normal = normalize(abs(det) * normal - g3 * ${bump.toFixed(1)});`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += vec3(1.0, 0.32, 0.06) * vGlow * vGlow * (1.4 + 1.6 * gR);');
   };
   return m;
@@ -139,4 +139,4 @@ export function rockOf(seed, detail, shape) {
 /** How far out the skin of a rock 1 across is along `v`: great facets, ridges, bites. */
 export const skinOf = (v, n) => { const big = n(v.x * 1.1, v.y * 1.1, v.z * 1.1, 3), ridge = 1 - Math.abs(n(v.x * 2.1 + 5, v.y * 2.1, v.z * 2.1, 4)) * 2, bite = Math.max(0, n(v.x * 1.7 + 9, v.y * 1.7, v.z * 1.7, 2) - 0.18); return 1 + big * 0.34 + ridge * 0.1 + n(v.x * 6, v.y * 6, v.z * 6, 4) * 0.04 - bite * 0.75; };
 /** A plain rock of the field, `r` its size in the model's lengths. */
-export const plainRock = (seed, r, look) => () => new THREE.Mesh(rockOf(seed, 40, (v, n) => ({ p: v.clone().multiplyScalar(r * skinOf(v, n)).toArray() })), stone({ scale: 2.4 / r, ...look }));
+export const plainRock = (seed, r, look) => () => new THREE.Mesh(rockOf(seed, 40, (v, n) => ({ p: v.clone().multiplyScalar(r * (1 + (skinOf(v, n) - 1) * 0.8) / (1 + 0.25 * Math.abs(v.y))).toArray() })), stone({ scale: 1.3 / r, bump: 24 / r, ...look }));

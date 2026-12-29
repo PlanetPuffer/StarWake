@@ -1,9 +1,8 @@
 // 3. The hideout: a hollowed asteroid under way on stolen engines, split across by an old wound. Its two halves are held together by
 // great steel staples; between them lie decks cut into the stone, cranes, docks with ships in them, and at the bottom a warship's reactor.
 import * as THREE from 'three';
-import { tinyGun } from '../../../src/gen/capitals/works.js';
 import { mainGun, terraceGun } from '../capital-look/parts.js';
-import { PAINTS, TAU, armoured, beam, cabin, cable, clamp, cutBox, flood, hash, hazard, lampOf, lights, litter, loft, louvres, mix, noiseOf, panel, pipes, rockOf, skinOf, stone, stood, truss } from './parts.js';
+import { PAINTS, TAU, armoured, beam, cabin, cable, clamp, cutBox, flood, hash, hazard, lampOf, mix, noiseOf, rockOf, skinOf, stone, stood, truss } from './parts.js';
 
 const STEEL = [['body', 0.62], ['patch', 0.22], ['primer', 0.1], ['iron', 0.06]];
 const SEED = 47, NOISE = noiseOf(SEED), SIZE = [47, 36, 41], FLOOR = 5.2; // half its length, height, depth; how high a deck is
@@ -44,20 +43,20 @@ function works(k, s) {
   }
   // Slips that stand out into the wound, each with a cradle and lamps.
   for (const [y, z, l] of s > 0 ? [[7.2, -26, 9], [-7.6, -20, 8]] : [[1.6, -27, 8], [13.4, -20, 8]]) { const X = seamAt(y, z) + s * (gapAt(y, z) + 1); truss(k, [X + s * 6, y - 1.6, z], [X - s * l, y - 1.6, z], 3.4, 1.4, 6, { r: 0.24 }); k.box([l + 6, 0.3, 3], [X + s * (6 - l) / 2, y - 0.8, z], { paint: 'dark', both: false }); for (let i = 0; i < 5; i++) for (const e of [-1, 1]) k.box([0.4, 0.3, 0.4], [X + s * 4 - s * i * (l / 5 + 0.8), y - 0.55, z + e * 1.4], { paint: 'vein', both: false, cut: 0 }); flood(k, [X, y + 3.4, z + 2.4], [-s, -0.7, 0], 0.7); k.rod([X + s * 1, y - 1, z + 2.6], [X, y + 3.6, z + 2.6], 0.22, { seg: 4, paint: 'accent' }); }
-  // Guns in the stone, each in a steel frame with its shutters slid back; ports lit behind them.
+  // Guns in the stone, each on a steel drum.
   const skin = (yaw, pitch) => { const v = new THREE.Vector3(Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch), -Math.cos(pitch) * Math.cos(yaw)), q = v.clone().multiply(new THREE.Vector3(...SIZE)).multiplyScalar(skinOf(v, NOISE)); return [q, v.clone().divide(new THREE.Vector3(...SIZE)).normalize()]; };
-  for (const [yaw, pitch, r] of s > 0 ? [[0.8, 0.12, 1.7], [0.98, -0.34, 1.5], [0.72, 0.62, 1.4], [1.25, 0.2, 1.6], [1.7, -0.1, 1.6]] : [[-0.62, 0.02, 1.8], [-0.8, 0.42, 1.5], [-0.7, -0.42, 1.5], [-1.1, 0.1, 1.6], [-1.6, 0.2, 1.6]]) {
+  for (const [yaw, pitch, r] of s > 0 ? [[0.8, 0.12, 1.7], [0.98, -0.34, 1.5], [0.72, 0.62, 1.4], [1.25, 0.2, 1.6], [1.7, -0.1, 1.6]] : [[-0.95, -0.02, 1.7], [-1.02, 0.5, 1.4], [-0.98, -0.5, 1.4], [-1.45, 0.16, 1.5]]) {
     const [q, n] = skin(yaw, pitch), at = q.clone().multiplyScalar(0.97);
-    stood(k, at.toArray(), n.toArray(), [0, 1, 0], r, () => {
-      for (const e of [-1, 1]) { k.box([0.8, 3, 6.4], [e * 2.7, -0.4, 0], { paint: 'body', both: false }); k.box([6.2, 3, 0.8], [0, -0.4, e * 2.9], { paint: 'body', both: false }); k.box([0.4, 0.3, 5.6], [e * 2.7, 1.2, 0], { paint: 'accent', both: false }); k.box([2.1, 0.5, 5], [e * 4.1, 0.9, 0], { paint: e > 0 ? 'patch' : 'primer', both: false }); k.box([1.5, 0.3, 0.5], [e * 4.1, 1.3, 1.2], { paint: 'dark', both: false }); }
-      k.box([5, 0.4, 5.2], [0, -0.6, 0], { paint: 'dark', both: false }); for (const e of [-1, 1]) k.box([4, 0.3, 0.3], [0, 0.1, e * 2.3], { paint: 'lamp', both: false, cut: 0 });
+    stood(k, at.toArray(), n.toArray(), [0, 1, 0], r, () => { // a drum of armour sunk in the stone, a slab of plate on either side of it, its lamps
+      k.drum([0, 0], [[-3.4, 2.9, 2.9, 'dark'], [-0.2, 2.6, 2.6, 'body'], [0.1, 2.5, 2.5, 'accent'], [0.25, 2.3, 2.3, 'dark'], [0.25, 0.01, 0.01, 'dark']], { stand: [0, 0], seg: 22, both: false });
+      for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; k.turned(([x, y, z]) => [x * Math.cos(a) + z * Math.sin(a), y, z * Math.cos(a) - x * Math.sin(a)], () => { k.box([1.35, 3, 0.7], [0, -1.7, 2.95], { paint: i % 5 === 1 ? 'primer' : i % 5 === 3 ? 'patch' : 'body', both: false }); if (i % 2) k.box([0.5, 0.2, 0.2], [0, 0.02, 3.1], { paint: 'lamp', both: false, cut: 0 }); }); }
     });
-    (hash(yaw) > 0.5 ? mainGun : terraceGun)(k, at.clone().addScaledVector(n, r * 0.4).toArray(), n.toArray(), { r: r * 1.25, yaw: s * 1.2, pitch: 0.12 });
+    (hash(yaw) > 0.5 ? mainGun : terraceGun)(k, at.clone().addScaledVector(n, r * 0.4).toArray(), n.toArray(), { r: r * 1.75, yaw: s * 1.2, pitch: 0.12 });
   }
   // A plate off a dead ship over an old hole, lit windows cut in the stone, masts.
   for (let i = 0; i < 46; i++) { const yaw = s * (0.35 + 1.5 * hash(i, 11)), pitch = (hash(i, 12) - 0.5) * 1.5, [q, n] = skin(yaw, pitch); stood(k, q.multiplyScalar(0.985).toArray(), n.toArray(), [0, 1, 0], 1, () => { const l = 1 + 2.4 * hash(i, 13); k.box([l * 1.5 + 0.7, 1.4, 1.3], [0, 0, 0], { paint: 'body', both: false }); for (let c = 0; c < l * 1.5; c++) k.box([0.62, 0.2, 0.6], [(c - l * 0.75 + 0.5) * 0.98, 0.72, 0], { paint: 'vein', both: false, cut: 0 }); }); }
   for (let i = 0; i < 5; i++) { const [q, n] = skin(s * (0.4 + 0.3 * i), 0.95 - 0.2 * i); stood(k, q.multiplyScalar(0.98).toArray(), n.toArray(), [0, 0, -1], 1, () => { k.box([2.6, 1.6, 2.6], [0, 0.3, 0], { paint: 'dark', both: false }); k.rod([0, 0, 0], [0, 7 + 4 * hash(i, s), 0], 0.24, { r1: 0.07, seg: 5, paint: 'metal' }); k.box([0.5, 0.5, 0.5], [0, 7 + 4 * hash(i, s), 0], { paint: 'lamp', both: false }); }); }
-  const [q, n] = skin(s * (s > 0 ? 1.25 : 1.1), s > 0 ? 0.62 : -0.1); stood(k, q.multiplyScalar(0.99).toArray(), n.toArray(), [0, 1, 0], 1, () => { armoured(k, [[-7, cutBox(5.5, 1.4, 0.5)], [7, cutBox(4.6, 1.2, 0.5)]], { faces: [0, 2, 6], across: 4, long: 3, of: s > 0 ? [['iron', 0.85], ['patch', 0.15]] : [['primer', 0.8], ['patch', 0.2]], salt: 7 }); });
+  const [q, n] = skin(s * (s > 0 ? 1.05 : 1.7), s > 0 ? 0.5 : -0.4); stood(k, q.multiplyScalar(0.95).toArray(), n.toArray(), [0, 1, 0], 1, () => { armoured(k, [[-7, cutBox(5.5, 1.4, 0.5)], [7, cutBox(4.6, 1.2, 0.5)]], { faces: [0, 2, 6], across: 4, long: 3, of: s > 0 ? [['iron', 0.85], ['patch', 0.15]] : [['primer', 0.8], ['patch', 0.2]], salt: 7 }); });
   if (s < 0) engines(k);
 }
 /** Three great drives let into its back, none of them a pair. */
@@ -77,7 +76,7 @@ function staple(k, i) {
 }
 /** What hangs between the halves: gangways, a crane on rails, cables, and at the bottom the heart. */
 function between(k) {
-  for (const [y, z, r] of [[-1, -18, 0.3], [9, -10, 0.26], [-11, -10, 0.26], [17, -14, 0.26]]) { const c = seamAt(y, z), g = gapAt(y, z) + 7; truss(k, [c - g, y, z], [c + g, y + 1.5, z + 2], 2, 1.8, 8, { r, paint: hash(y) > 0.5 ? 'accent' : 'patch' }); }
+  for (const [y, z, r] of [[10, -9, 0.26], [-12, -12, 0.26], [18, -16, 0.26]]) { const c = seamAt(y, z), g = gapAt(y, z) + 7; truss(k, [c - g, y, z], [c + g, y + 1.5, z + 2], 2, 1.8, 8, { r, paint: hash(y) > 0.5 ? 'accent' : 'patch' }); }
   for (let i = 0; i < 12; i++) { const y = -18 + i * 3.6, z = -26 + 20 * hash(i, 2), c = seamAt(y, z), g = gapAt(y, z) + 6; cable(k, [c - g, y + 2 * hash(i, 3), z], [c + g, y + 2 * hash(i, 4), z + 3], 2 + 2 * hash(i, 5), [0, -1, 0], { r: 0.13, n: 6 }); }
 }
 function heart(k) { // the reactor out of a warship, in its cradle
@@ -96,8 +95,9 @@ export const DEN = {
     ...Object.fromEntries(STAPLES.map((_, i) => [`staple${i}`, { draw: (k) => staple(k, i), on: 'body' }])),
     warm: { object: lampOf(0xffa050, 22, 520, [seamAt(6, -14), 8, -14]), on: 'body' }, low: { object: lampOf(0xff9440, 18, 460, [seamAt(-10, -18), -11, -18]), on: 'body' }, cold: { object: lampOf(0x70d8ff, 16, 380, [HEART[0], HEART[1], HEART[2] - 7]), on: 'body' },
   },
-  /** `split`: how far the wound has torn open, its halves turning about the back of it; `lost`: staples gone. */
-  pose({ split = 0, lost = [], drift = 0 }, p) {
+  /** `split`: how far the wound has torn open, its halves turning about the back of it; `lost`: staples gone; `lamps`: how bright it is lit. */
+  pose({ split = 0, lost = [], drift = 0, lamps = 1 }, p) {
+    for (const [name, power] of [['warm', 22], ['low', 18], ['cold', 16]]) p[name].children[0].intensity = power * 100 * lamps;
     for (const s of [-1, 1]) { const o = p[s < 0 ? 'left' : 'right'], a = -s * 0.42 * split; o.rotation.y = a; o.position.set(-Math.sin(a) * HINGE_Z + s * drift, 0, HINGE_Z - Math.cos(a) * HINGE_Z); }
     STAPLES.forEach((_, i) => { p[`staple${i}`].visible = !lost.includes(i); }); p.between.visible = split < 0.25;
   },
