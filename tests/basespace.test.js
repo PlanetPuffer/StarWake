@@ -132,8 +132,9 @@ test('a dropship that gets down breaks one thing, never the tower, and one shot 
 });
 
 for (const by of ['hegemony', 'compact']) {
-  test(`the ${by}'s cruiser fires on Cairn from its place, each shot breaks one thing and takes an eighth of the tower, and the eighth fells it`, () => {
-    const { sim, fight, go, of } = over({ by, side: null, base: BASES.start });
+  for (const land of ['open', 'rival']) test(`the ${by}'s cruiser fires on Cairn from its place, each shot breaks one thing and takes an eighth of the tower, and the eighth fells it: ${land} space`, () => {
+    const { sim, fight, go, of } = over({ by, side: null, base: BASES.start, land });
+    assert.equal(sim.rivalSat, null, 'no satellite of theirs over your base');
     const clear = alone(sim, (e) => e.mount?.host === fight.cruiser);
     fight.landings.push = () => 0;
     go(CRUISER.at + 1, clear);

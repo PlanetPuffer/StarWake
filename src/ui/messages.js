@@ -85,15 +85,23 @@ export const SWARM_SAYS = Object.freeze({
 const markedName = ({ thing, nth }) => (thing === 'town' ? 'TOWN' : `${nameOfThing(thing).toUpperCase()}${nth ? ` ${nth}` : ''}`);
 /** That cruiser's lines (cruiserabove.js), by `what` it does; its shot, as it leaves and as it lands, is seen and not said. */
 const ABOVE_SAYS = Object.freeze({
-  comes: (ev, name) => ['bad', `THE ${name} IS OVER CAIRN · IT FIRES DOWN`],
+  comes: (ev, name) => ['bad', `THE ${name} IS OVER CAIRN · CLIMB TO FIGHT IT`],
   marks: (ev, name) => ['bad', ev.first ? `THE ${name} MARKS ${ev.nth ? '' : 'THE '}${markedName(ev)} · SHOOT ITS MARKER DOWN` : `MARKED: ${markedName(ev)}`],
   next: (ev) => ['bad', `NEXT MARK: ${markedName(ev)}`],
   lost: () => ['good', 'MARKER DOWN · ITS SHOT IS LOST'],
   lands: (ev) => (ev.dome ? ['good', 'THE DOME TOOK THE SHOT · IT IS DOWN'] : null),
-  leaves: (ev, name) => ['good', `THE ${name} IS OUT OF SHOTS · IT TURNS AWAY`],
+  disarmed: (ev, name) => ['good', `THE ${name}'S ${ev.design === 'vigil' ? 'LENS' : 'BREECH'} IS BROKEN · IT TURNS AWAY`],
+  leaves: (ev, name) => (ev.armed === false ? null : ['good', `THE ${name} IS OUT OF SHOTS · IT TURNS AWAY`]), // (its gun broken, that was said)
 });
+/** What goes on in the place of the attack you have just left (baseboth.js), as you come to the other. */
+function crossedSays({ to, vehicles, drops, design, shots, here }) {
+  const n = (k, word) => `${k} ${word}${k === 1 ? '' : 'S'}`;
+  if (to === 'space') return news(vehicles + drops > 0 ? 'bad' : 'plain', `THE GROUND HOLDS ITSELF${vehicles > 0 ? ` · ${n(vehicles, 'VEHICLE')} THERE` : drops > 0 ? ` · ${n(drops, 'DROPSHIP')} LANDING` : ''}`);
+  const name = CRUISER_PLANS[design].name.toUpperCase();
+  return shots === 0 ? news('good', 'THE SKY IS CLEAR OF THEIR CRUISER') : news('bad', here ? `THE ${name} IS STILL UP THERE · ${n(shots, 'SHOT')} LEFT` : `A ${name} IS ON ITS WAY`);
+}
 /** …each in the place of the one before it of its kind, and of no other said in the same step. */
-const ABOVE_KEYS = Object.freeze({ comes: 'cruiser above', leaves: 'cruiser above', next: 'its mark', marks: 'its mark', lost: 'its shot', lands: 'its shot' });
+const ABOVE_KEYS = Object.freeze({ comes: 'cruiser above', leaves: 'cruiser above', disarmed: 'cruiser above', next: 'its mark', marks: 'its mark', lost: 'its shot', lands: 'its shot' });
 function aboveSays(ev) {
   const said = ABOVE_SAYS[ev.what]?.(ev, CRUISER_PLANS[ev.design].name.toUpperCase());
   return said ? { news: news(...said, { key: ABOVE_KEYS[ev.what] }) } : null;
@@ -895,7 +903,8 @@ export function messageFor(ev, sim) {
     case 'satSilenced': return { news: news('good', ev.inTime ? 'ITS DISH IS DOWN · IT NEVER CALLED' : 'ITS DISH IS DOWN · IT CALLS NO MORE', { key: 'their satellite' }) };
     case 'satMends': return { news: news('bad', 'THEIR SATELLITE MENDS THEIR HURT SHIPS') };
     case 'satPart': return { news: news('good', `PART OF THEIR SATELLITE IS GONE · ${ev.left} LEFT`, { key: 'their satellite' }) };
-    case 'cruiserIn': if (ev.errand) return { news: news('bad', `A ${ev.design.toUpperCase()} IS HERE · IT WILL FIRE ON CAIRN`, { key: 'cairn cruiser' }) };
+    case 'cruiserIn': if (ev.again) return null; // (it was there before you came: baseboth.js)
+      if (ev.errand) return { news: news('bad', `A ${ev.design.toUpperCase()} IS HERE · IT WILL FIRE ON CAIRN`, { key: 'cairn cruiser' }) };
       return { news: news('bad', ev.design === 'vigil' ? 'A VIGIL LEADS THEM · ITS LAMPS COVER THEIR SHIPS' : 'A BOMBARD LEADS THEM · KEEP OUT OF ITS LANE') };
     case 'cruiserCharge': if (ev.errand) return { news: news('bad', `THE ${ev.design.toUpperCase()} TAKES AIM AT CAIRN · HIT ITS ${ev.design === 'vigil' ? 'LENS' : 'BREECH'}`, { key: 'cairn cruiser' }) };
       if (!ev.leads) return null; // a fleet battle's is said by nobody
@@ -906,7 +915,7 @@ export function messageFor(ev, sim) {
       return ev.design === 'crescent' || ev.leads ? { news: news('good', `THE ${ev.design.toUpperCase()} IS BREAKING UP`, { ends: true }) } : null;
     case 'gunTaken': return ev.place < 0 ? null : { news: news('good', ev.kind.toUpperCase()) }; // a Grafter's new gun, by name
     case 'targetDown': return ev.left > 0 ? { news: news('good', `${LANDING_DOWN[ev.role] ?? 'TARGET DESTROYED'} · ${ev.left} LEFT`, { key: 'target' }) } : null;
-    case 'dropship': return ev.by ? null : { // (two armies' are told of in the comms: sim/warwords.js)
+    case 'dropship': return ev.again || ev.by ? null : { // (two armies' are told of in the comms: sim/warwords.js)
       news: news('bad', 'DROPSHIP COMING DOWN', { key: 'dropship' }) };
     case 'beachhead': return { news: news('bad', 'BEACHHEAD SET DOWN · KILL ITS BURNER', { key: 'beachhead' }) };
     case 'nestBurning': return { news: news('bad', 'A NEST IS BURNING', { key: 'nest' }) };
@@ -949,6 +958,9 @@ export function messageFor(ev, sim) {
     case 'baseRise': return { news: news('good', "CAIRN'S SHIPS ARE COMING UP TO YOU") };
     case 'baseStruck': return { news: news('bad', `CAIRN IS HIT · ITS TOWER TAKES ${ev.left > 0 ? `${ev.left} MORE` : 'NO MORE'}`, { key: 'cairn cruiser' }) };
     case 'cruiserAbove': return aboveSays(ev);
+    case 'bothCrossed': return { news: crossedSays(ev) };
+    case 'squadAlone': return { news: news(ev.stopped ? 'good' : 'bad', ev.stopped ? 'GROUND: A SQUAD IS STOPPED AT THE WALL' : `GROUND: A SQUAD GOT IN · TOWER AT ${ev.tower}%`, { key: 'squad alone' }) };
+    case 'baseSpared': return { news: news('good', ev.how === 'dome' ? 'GROUND: THE DOME TOOK THE SHOT' : "GROUND: CAIRN'S GUNS STOPPED THE SHOT", { key: 'cairn cruiser' }) };
     case 'dropshipPast': return { news: news('bad', 'A DROPSHIP GOT DOWN TO CAIRN', { key: 'dropship' }) };
     case 'towerWarn': return { news: news('bad', `TOWER AT ${Math.round(100 * ev.share)}%`, { key: 'tower' }) };
     case 'towerLeft': return { news: news('bad', `${ev.what.toUpperCase()} AT THE TOWER · DRIVE IT OFF`, { key: 'tower left' }) };

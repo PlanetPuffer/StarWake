@@ -66,14 +66,21 @@ const GEAR = Object.freeze([
 /** What the base's ship of number `look` (its own for good, see base.js), at `level`, is drawn from, standing or flying: `{ look, loadout }`. */
 export const drawnAs = (look, level) => ({ look: 7001 + 13 * look, loadout: GEAR[level - 1] });
 const gunOf = (level = 1) => ({ rate: WING_GUN.rate, damage: WING_GUN.damage * BASE_SHIP_FIRE * FIRE[level - 1] });
-/** The ships of `base` on duty, in the order of its line: `{ i (its place there, its key in the save), n (its place on duty), id, level, look }`. */
-export const onLine = (base) => onDuty(base).map((key, n) => {
+/** The ships of `base` on `duty`, in the order of its line: `{ i (its place there, its key in the save), n (its place on duty), id, level, look }`. */
+export const onLine = (base, duty = onDuty(base)) => duty.map((key, n) => {
   const i = Number(key.slice(4)), { ship: id, level, look } = base.ships[i];
   return { i, n, id, level, look };
 });
 /** What the world makes one of them from; and the `i`th the Beacon brings. */
 export const ownSpec = ({ id, level, look }) => ({ ship: id, ...drawnAs(look, level), callsign: '', temper: TEMPER, gun: gunOf(level), tough: BASE_SHIP_HULL * SHIPS[id].hull * TOUGH[level - 1], ofBase: true });
 export const beaconSpec = (i, rng) => ({ ship: FLOWN[i % FLOWN.length], look: rng.int(0, 0xffffffff), callsign: '', temper: TEMPER, gun: gunOf(), ofBase: true });
+/** Base ship `w`, made anew, with the shares of its hull and shield it was left with, and flying. */
+export function asKept(w, hull, shield) {
+  w.dmg.hull = w.dmg.hullMax * hull;
+  w.dmg.shield = w.dmg.shieldMax * shield;
+  w.flight.velocity.set(0, 0, -w.params.maxSpeed).applyQuaternion(w.flight.quaternion);
+  return w;
+}
 const TEMPER = Object.freeze({ spot: 'above', roam: Infinity, repick: 0, linger: 0 });
 const POST_BEATS = 40, PAD_HIGH = 0.7; // the beat of the first of the outposts' ships, a pair's own for each outpost; and how high a pad stands over its outpost's ground
 /** The place in `stands` of the ship on pad `n` of the outpost on `side`, past any in the line of those bought; and that ship's own look. */
@@ -106,15 +113,20 @@ const STAY = 3; // one in so many of those on guard
 const SIDES = Object.freeze(['left', 'right']);
 /** How many of `n` ships that fly go with you: never more than stay on guard. */
 export const withYouOf = (n) => Math.min(WITH_YOU.ships, Math.floor(n / 2));
+/** `w` flies on `side` of you from now on. */
+export function goesWith(w, side) {
+  Object.assign(w, { withYou: side, guards: null, firstFor: null, post: null });
+  Object.assign(w.mind, { spot: side, range: WITH_YOU.off, foe: null, pass: 0 });
+}
 /**
  * Shares the duties out for one roster: `(ships, guards, dt)`, every `dt` s, over those of its ships that may have one, first in line first. Whoever is with you stays so, and one that is gone from the list is followed by the first that is not.
  * With fewer up than that many may go with (withYouOf), whoever is with you beyond it goes on guard at once, the last in line first; with more up again another comes only once there have been enough for WITH_YOU.again s together, so that
- * one that goes home to be mended as the next comes up sends nobody to and fro.
+ * one that goes home to be mended as the next comes up sends nobody to and fro. `all`: two go with you whoever else is up: the rest guard elsewhere (baseboth.js).
  */
-export function createDuties() {
+export function createDuties(all = false) {
   let most = null, enough = 0; // how many go with you now (null: nobody has flown yet, and the first go at once), and for how long there have been enough up for more
   return function shareDuties(ships, guards, dt) {
-    const may = withYouOf(ships.length);
+    const may = all ? Math.min(WITH_YOU.ships, ships.length) : withYouOf(ships.length);
     enough = may > most ? enough + dt : 0;
     if (may < most || enough >= WITH_YOU.again || (most === null && ships.length > 0)) { most = may; enough = 0; }
     let mine = 0;
@@ -123,8 +135,7 @@ export function createDuties() {
       if (mine >= most) break;
       if (ships.some((w) => w.withYou === side)) continue;
       const w = ships.find((o) => !o.withYou);
-      Object.assign(w, { withYou: side, guards: null, firstFor: null, post: null });
-      Object.assign(w.mind, { spot: side, range: WITH_YOU.off, foe: null, pass: 0 });
+      goesWith(w, side);
       mine++;
     }
     let stay = 0, rest = 0;
@@ -188,20 +199,26 @@ export function baseThink(w, sim) {
  * The roster of the base's ships in a fight over it: those of `base` on duty, in the order of its line, and the Beacon's. `broken`: what has broken in the fight,
  * by its key in the save; one lost for good is added. `world`: `{ sim, emit, ship(spec, at, to, launched) (one of them made at `at`, its nose to
  * `to`: warping in, or `launched`, standing there) }`. `withYou`: the first two of those that fly keep by you (see createDuties), and the rest hold the ground as ever.
+ * `duty`: the keys of those on duty as the attack began, and `from` how each was left (baseboth.js shipKept), for an attack you come back to.
  */
-export function createBaseShips({ sim, emit, ship }, { rng, base, broken, withYou = false }) {
+export function createBaseShips({ sim, emit, ship }, { rng, base, broken, withYou = false, duty = undefined, from = null }) {
   const share = withYou ? createDuties() : null, free = [];
   const ships = [], ids = new Set(), _in = new Vector3(), _at = new Vector3(), _to = new Vector3(), _q = new Quaternion(), _turn = new Quaternion(), AHEAD = new Vector3(0, 0, -1);
   // One of the base's own: `at` 'stands', 'sent' (on its way to the air), 'up', 'home' (making for the strip), 'in' (down on it, to its berth),
   // 'mends', 'bay' (shot down, a new hull coming) or 'gone'; `left` seconds of a mend or a wait; `again`: the Medical bay has sent it up once.
   // `i`: its place in the line, its key in the save; `n`: its place on duty, whose berth it has.
-  const own = onLine(base).map((o) => {
+  const own = onLine(base, duty).map((o) => {
     const { n } = o;
     return { ...o, at: 'stands', left: 0, again: false, w: null, way: null, t: 0, set: 0, berth: berthOf(n), out: wayOut(n) };
   });
   const turn = [...own];        // those that stand whole, whoever goes next first
   const stands = base.ships.map(() => false); // what is seen at its berth, by its place in the line: all that have one, at first
   for (const { i } of berthsOf(base)) stands[i] = true;
+  if (from) for (const [n, { i, at, left, again }] of from.entries()) { // (those up are made with the first step)
+    Object.assign(own[n], { at, left, again });
+    stands[i] = at !== 'up' && at !== 'bay' && at !== 'gone';
+    if (at !== 'stands') turn.splice(turn.indexOf(own[n]), 1);
+  }
   let changed = 0, strip = null, last = null, now = 0, landed = false; // who comes down on the strip, and has it to itself; who set out last; s; whether the strip's last use was a landing
   const seen = (o, yes) => { stands[o.i] = yes; changed++; };
   const bay = () => levelLeft(base, 'medical', broken);
@@ -304,6 +321,24 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken, withYo
       broken.push(`ship${o.i}`);
     }
   }
+  /** Those shot down since the last step are told of. */
+  function count() { for (const o of own) if (o.w && !o.w.alive) lose(o); }
+  let back = from !== null;
+  /** Those that were up as you left: the two that fly with you at your side, the others round the tower. */
+  function comeBack() {
+    back = false;
+    own.forEach((o, n) => {
+      if (o.at !== 'up') return;
+      const { hull, shield, withYou: side } = from[n], a = (n * 2 * Math.PI) / UP_MOST, f = sim.player.flight;
+      if (side) _at.set((side === 'left' ? -1 : 1) * WITH_YOU.off, 4, 20).applyQuaternion(f.quaternion).add(f.position);
+      else _at.set(Math.cos(a) * BEAT.out[1], BEAT.high[1], Math.sin(a) * BEAT.out[1]);
+      _to.copy(side ? AHEAD : _in.set(-Math.sin(a), 0, Math.cos(a)));
+      if (side) _to.applyQuaternion(f.quaternion);
+      o.w = asKept(enrol(ship(ownSpec(o), _at, _to.add(_at), true), o.n), hull, shield);
+      o.w.pressShy = PRESS_SHY;
+      if (side) goesWith(o.w, side);
+    });
+  }
   const flies = (o) => o.at === 'sent' || o.at === 'up' || o.at === 'home' || o.at === 'in';
 
   /** What each of them does next. */
@@ -347,19 +382,23 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken, withYo
   return {
     /** Those that fly. */
     ships,
+    /** Those of the base's own, and what each is at. */
+    own, count,
     /** Whether ship `id` is, or was, one of them. */
     has: (id) => ids.has(id),
     /** What stands at its berth now, by its place in the line, or on its pad (padOf); `changed` counts up whenever that does. */
     stands,
     get changed() { return changed; },
-    call(n) {
+    /** `kept`: as they were left, of those that were called already. */
+    call(n, kept = null) {
       const p = sim.player.flight.position, a = Math.atan2(p.z, p.x) + (rng.chance(0.5) ? COME.off : -COME.off), way = new Vector3(-Math.sin(a), 0, Math.cos(a));
       _in.set(0, COME.high, 0);
       for (let i = 0; i < n; i++) {
         const at = new Vector3(Math.cos(a) * COME.out, COME.high, Math.sin(a) * COME.out).addScaledVector(way, (i - (n - 1) / 2) * COME.apart);
-        enrol(ship(beaconSpec(i, rng), at, _in), 16 + i);
+        const w = enrol(ship(beaconSpec(i, rng), at, _in), 16 + i);
+        if (kept) asKept(w, kept[i].hull, kept[i].shield);
       }
-      emit({ type: 'baseShips', count: n });
+      if (!kept) emit({ type: 'baseShips', count: n });
     },
     /** `w`, one on its way between its berth and the air (`w.taxi`), `dt` further along it. */
     lead(w, dt) {
@@ -387,6 +426,7 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken, withYo
     },
     /** `ground`: where the attack's first dropship comes down, once it has set out. */
     step(dt, over = false, ground = null) {
+      if (back) comeBack();
       stepOwn(dt, over);
       stepTheirs(ground, over);
       if (share) {

@@ -902,6 +902,7 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     yardMended: null, // what its yard mended as the last sector was cleared, `{ at, thing }`, or null
     warped: false, // this sector is left through its gate, and what it leads to is known (see atWarp)
     attack: null,  // the attack on your base offered at this warp: its card (see baseattack.js attackCard), or null
+    both: null,    // …and the record of one fought on its ground and over it, from one crossing to the next (see baseboth.js), or null
     fight: null,   // the attack on your base this sector is (its card's `fight`), till it is settled
     held: null,    // how the last attack on it ended, `{ by, fell, broken }`, told in this sector, or null
     attacksHeld: 0, // attacks on your base beaten, each a point of mastery and two of standing more than the clear
@@ -974,13 +975,13 @@ const BANKED = ['kills', 'defeated', 'elites', 'sideDefeats', 'chips', 'stowed',
 /** `run` as it enters its sector, with `entry`: what it had banked then (BANKED), for restartSector. */
 const entering = (run) => ({ ...run, entry: Object.fromEntries(BANKED.map((k) => [k, run[k]])) });
 
-/** Whether `run`'s sector is an attack on your base fought on its ground, and not in space over it. */
-export const onBase = (run) => Boolean(run.fight) && !inSpace(run.fight);
+/** Whether `run`'s sector is an attack on your base and you are on its ground (one fought in both places: its record is `both`, see baseboth.js), and not in space over it. */
+export const onBase = (run) => (run.both ? run.leg === 'surface' : Boolean(run.fight) && !inSpace(run.fight));
 /**
  * The run back at the start of its sector, on its space leg, with `changes` (a twist, a seed: debug): what its legs
  * since banked (see foldLeg) is dropped, so a sector flown again counts once.
  */
-export const restartSector = (run, changes) => ({ ...run, ...run.entry, score: run.sectorScore, leg: onBase(run) ? 'surface' : 'space', carry: null, snared: false, deadShip: false, ...changes });
+export const restartSector = (run, changes) => ({ ...run, ...run.entry, score: run.sectorScore, leg: onBase({ ...run, both: null }) ? 'surface' : 'space', both: null, carry: null, snared: false, deadShip: false, ...changes });
 
 /** A jump trap (the jump trap design) comes only from this sector… */
 export const TRAP_FROM = 4;
@@ -1101,6 +1102,7 @@ export function advanceRun(flown, sim, card) {
     warped: false,
     attack: null,
     fight: card.fight ?? null,
+    both: null,
     wrath: run.attack ? null : run.wrath, // spent once it has come; till then no other is owed
     attacksHeld: attacksHeld(run, sim),
     brood: settled(run, sim, true),
@@ -1169,6 +1171,7 @@ export function foldLeg(run, sim, leg) {
   return {
     ...run,
     leg,
+    both: null,
     score: sim.score,
     kills: run.kills + sim.kills,
     defeated: addCounts(run.defeated, sim.defeated),
@@ -1215,6 +1218,9 @@ export function foldLeg(run, sim, leg) {
   };
 }
 
+/** The run as you cross between the ground of your base and the space over it, in an attack fought in both (baseboth.js): `sim` goes on in the other, on `leg`. */
+export const crossLeg = (run, sim, leg) => ({ ...foldLeg(run, sim, leg), both: sim.baseFight.handBack() });
+
 /**
  * What `createSim` needs to build the run's sector as it stands (its leg, in a planet sector): the sector's seed,
  * the sector with what the run carries into it, and on the surface leg the descent planet's biome and palette (or
@@ -1228,7 +1234,7 @@ export function foldLeg(run, sim, leg) {
 export function sectorOptions(run, { biome = null, walker = null, airfield } = {}) {
   const seed = run.sectorSeed, voyage = voyageHere(run);
   let surface = onBase(run) ? { biome: 'base' } : null;
-  if (!run.fight && run.planet && run.leg === 'surface') {
+  if (!run.fight && !run.both && run.planet && run.leg === 'surface') {
     const plan = planSector(seed, null, { descent: true, sector: run.sector, arena: run.arena, alien: alienWorld(run.territory, run.side) });
     const planet = plan.planets[plan.descent];
     surface = biome ? { biome, ground: null } : { biome: planet.type, ground: planet.ground };
@@ -1253,6 +1259,7 @@ export function sectorOptions(run, { biome = null, walker = null, airfield } = {
       // A capital raid is flown solo: the brood stays out of it, as a squadron does.
       brood: run.brood && !run.capital ? sectorBrood(run.brood.members, run.brood.slots) : null,
       ...(run.fight && { fight: { ...run.fight, base: run.base } }),
+      ...(run.both && { fight: { by: run.both.by, base: run.both.base, size: run.both.size, kind: 'both', both: run.both }, boss: null }),
       seeded: run.seeds.length > 0, // a run with a pod in hand finds no more
       rack: run.rack,
       plates: run.plates,

@@ -10,11 +10,11 @@ import { levelLeft, thingAt } from './base.js';
 import { likely } from './baseattack.js';
 
 /**
- * It stands `far` units from the tower, `high` radians over level, `round` radians round from the side they land on. It comes at `at` s of the attack. Its shots land at `first` s and `every` s from then on, so many of them by the attack's size; its light gathers from `gathers` s before one lands till `full` s before it.
+ * It stands `far` units from the tower, `high` radians over level, `round` radians round from the side they land on. It comes at `at` s of the attack. Its shots land at `first` s and `every` s from then on, so many of them, both by the attack's size: a siege, with more dropships beside it, has fewer, over the same time; its light gathers from `gathers` s before one lands till `full` s before it.
  * Its marker comes `marks` s before, from `from` over where it hangs, in `down` s, and hangs `hangs` over what it marks, `over` at least over a dome. The last `aims` s before a shot leaves are heard. A shot takes one of `fells` parts of the tower, and whoever is within `reach` of it takes `harm`.
  */
 export const ABOVE = Object.freeze({
-  far: 2250, high: 0.52, round: 0.5, at: 60, first: 92, every: 30, shots: Object.freeze({ assault: 10, siege: 11 }), gathers: 12, full: 2, marks: 14, down: 3, from: 320, hangs: 95, over: 26, fells: 8, reach: 30, harm: 60, aims: 4,
+  far: 2250, high: 0.52, round: 0.5, at: 60, first: 92, every: Object.freeze({ assault: 36, siege: 54 }), shots: Object.freeze({ assault: 8, siege: 5 }), gathers: 12, full: 2, marks: 14, down: 3, from: 320, hangs: 95, over: 26, fells: 8, reach: 30, harm: 60, aims: 4,
 });
 /** s its shot takes from its gun to the ground, by design: the Bombard's shell, the Vigil's light. */
 export const FLIES = Object.freeze({ bombard: 1.7, vigil: 0.25 });
@@ -32,12 +32,13 @@ const smooth = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3
 /**
  * The cruiser of navy `by` over `base` in an attack of `size`; `broken` what has broken in it, `guns` its guns (baseguns.js), `rng` its own stream, `side()` where they land, `{ x, z }`. `world`: `{ sim, emit, marker(at) (their marker made there), gone(ship) (it goes, unhurt), down(ship) (a thing of the
  * base's destroyed), quake(share) (so much of the tower's hull), ring(at, reach, harm) (whoever is there hurt), burst(dome, at) (a dome broken by what it took) }`. `step(dt, over)` each step, `over` once the fight is.
+ * `from`: how it stood as you left the ground or the space over it (baseboth.js `cruiser`, with the clock `t`), to go on from there; `state` gives that.
  */
-export function createCruiserAbove(world, { rng, by, size, base, broken, guns, side }) {
-  const { sim, emit } = world, design = CRUISER_OF[by], shots = ABOVE.shots[size], flies = FLIES[design], place = new Vector3();
-  let t = 0, n = 0, here = false, mark = null, last = null, marker = null, marked = false, aimed = false, fired = false, lost = null, told = 0;
+export function createCruiserAbove(world, { rng, by, size, base, broken, guns, side, from = null }) {
+  const { sim, emit } = world, began = from?.gone ?? 0, firstDue = from ? from.t + from.due : ABOVE.first, every = from?.every ?? ABOVE.every[size], design = CRUISER_OF[by], shots = ABOVE.shots[size], flies = FLIES[design], place = new Vector3();
+  let t = from?.t ?? 0, n = began, here = false, mark = null, last = null, marker = null, marked = false, aimed = false, fired = false, lost = null, told = from?.told ?? 0;
   /** s from now till shot `n` lands. */
-  const due = () => ABOVE.first + ABOVE.every * n - t;
+  const due = () => firstDue + every * (n - began) - t;
   const settled = () => n >= shots;
 
   /** All of `kind` that stands: `{ at, ship }`. */
@@ -115,6 +116,8 @@ export function createCruiserAbove(world, { rng, by, size, base, broken, guns, s
     /** Whether it has no shots left: it turns away, and counts for nothing any more. */
     get settled() { return settled(); },
     get left() { return shots - n; },
+    /** For the record: a shot whose marker is down is gone. */
+    get state() { const gone = lost !== null && !settled() ? 1 : 0; return { here: here || Boolean(from?.here), gone: n + gone, due: due() + every * gone, told }; },
     /** What it aims at now, `{ at (its key in the save, or null: the town), thing, nth, ship, pos }`; its marker while that hangs; s till the shot lands, and since the marker was shot down (null: it was not). */
     get mark() { return marked ? mark : null; },
     get marker() { return marker; },
@@ -130,8 +133,8 @@ export function createCruiserAbove(world, { rng, by, size, base, broken, guns, s
       if (!here && t >= ABOVE.at) {
         here = true;
         takePlace();
-        emit({ type: 'cruiserAbove', what: 'comes', design, pos: place.clone() });
-        next();
+        if (!from?.here) emit({ type: 'cruiserAbove', what: 'comes', design, pos: place.clone() });
+        if (!settled()) next();
       }
       if (!here || settled()) return;
       if (!marked && due() <= ABOVE.marks) letDown();
