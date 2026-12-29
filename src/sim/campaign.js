@@ -18,7 +18,7 @@ import { NO_PERKS } from './ranks.js';
 import { NAME_MAX, ROSTER_SIZE, TIERS, TIER_XP, flewWith, fullName, hasHistory, kitOf, mergeRoster, newRoster, settlePilots, tierOf, traitsOf } from './pilots.js';
 import { flownOf, recordDeeds } from './memory.js';
 import { objectiveMove } from './objectives.js';
-import { mergeScars } from './capitalstate.js';
+import { mergeScars } from './capitalparts.js';
 import { BEATEN_MAX, isTitle, nameNemesis, owes } from './story.js';
 
 /** The line's ends: at LINE_END the first side has won, at −LINE_END the second. */

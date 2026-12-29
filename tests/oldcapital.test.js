@@ -4,7 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bankWar, mergeWar, newWar, nextCampaign } from '../src/sim/campaign.js';
-import { AS_BUILT, CAPITAL_PARTS, foesOf, scarsAfter } from '../src/sim/capitalstate.js';
+import { CAPITAL_PARTS } from '../src/sim/capitalparts.js';
+import { AS_BUILT, foesOf, scarsAfter } from '../src/sim/capitalstate.js';
 import { chooseSide, mergeProgress, startingProgress } from '../src/sim/progress.js';
 import { createRun, endRun, sectorOptions } from '../src/sim/run.js';
 import { RIVAL_LINES } from '../src/sim/voices/rivals.js';

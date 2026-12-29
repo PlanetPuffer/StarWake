@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { chromium } from 'playwright-core';
 import { findChrome } from '../scripts/shot-lib.mjs';
-import { OWN_UPGRADES, SHIP_PARTS } from '../src/sim/capitalstate.js';
+import { SHIP_PARTS } from '../src/sim/capitalparts.js';
+import { OWN_UPGRADES } from '../src/sim/capitalstate.js';
 
 const template = readFileSync(new URL('../src/index.template.html', import.meta.url), 'utf8').replace(/<script[\s\S]*?<\/script>/g, '');
 let chrome = null;

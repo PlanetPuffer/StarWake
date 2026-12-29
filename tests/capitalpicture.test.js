@@ -13,7 +13,8 @@ globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 const { VIEWS, createCapitalView } = await import('../src/render/capitalview.js');
 const { createPreview } = await import('../src/render/preview.js');
 const { CAPITAL_PLANS } = await import('../src/gen/capitalplan.js');
-const { CAPITAL_PARTS, partOf } = await import('../src/sim/capitalstate.js');
+const { CAPITAL_PARTS } = await import('../src/sim/capitalparts.js');
+const { partOf } = await import('../src/sim/capitalstate.js');
 const { hullGap, hullOf } = await import('../src/sim/boss.js');
 
 const NAVY = ['meridian', 'bastion'];

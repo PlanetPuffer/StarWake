@@ -1,9 +1,9 @@
-// The Hive-ark's own parts (src/sim/capitalstate.js ARK_PARTS): its page in the hangar, a part healed, two grown and seen to grow on the
+// The Hive-ark's own parts (src/sim/capitalparts.js ARK_PARTS): its page in the hangar, a part healed, two grown and seen to grow on the
 // ship, close along everything it grew, and the ark in a fight with all of it.
 import { seedFor } from '../../../src/gen/scene.js';
 import { RANKS } from '../../../src/sim/ranks.js';
 import { ARK_RANK } from '../../../src/sim/capitalstate.js';
-import { engage, f, inShip, point, run, sector, sim, sw, v } from '../kit.js';
+import { engage, f, inShip, point, run, sector, sim, steer, sw, v } from '../kit.js';
 
 const ALL = { sacs: 2, bladders: 1, gut: 2 };
 const click = (s) => document.querySelector(s).click();
@@ -46,11 +46,21 @@ const along = (a, b, p, q) => {
   const on = (x, y) => (u) => by(...x.map((k, i) => k + (y[i] - k) * u * u * (3 - 2 * u)));
   return { eye: on(a, b), at: on(p, q) };
 };
-/** You turn on the nearest enemy and fire. */
+/** The enemies left, the nearest first. */
+const foes = () => sim.enemies.filter((e) => e.alive && !e.friendly).sort((a, b) => a.flight.position.distanceTo(f.position) - b.flight.position.distanceTo(f.position));
+/** You off the ark's lit bow, the enemies brought in between you and it, along its flank. */
+function closeIn() {
+  f.position.copy(by(700, 130, -620));
+  point(by(60, 0, -40));
+  foes().forEach((e, i) => { e.flight.position.copy(by(300 + 50 * (i % 2), 60 - 40 * (i % 3), -300 + 130 * i)); e.flight.velocity.set(0, 0, 0); });
+}
+/** You fly along the ark's flank and fire on whatever is before it. */
 function hunt() {
-  const foes = sim.enemies.filter((e) => e.alive && !e.friendly).sort((a, b) => a.flight.position.distanceTo(f.position) - b.flight.position.distanceTo(f.position));
-  if (foes[0]) engage(foes[0]);
-  else { sw.input.fire = false; f.throttle = 0.3; }
+  const on = by(210, 40, 60).sub(f.position).normalize(), foe = foes().find((e) => e.flight.position.clone().sub(f.position).normalize().dot(on) > 0.8);
+  if (foe) return engage(foe);
+  sw.input.fire = false;
+  f.throttle = 0.3;
+  steer(by(210, 40, 60), 0.05);
 }
 const page = { eye: () => f.position.clone().add(v(0, 5, 20)), at: () => f.position };
 
@@ -67,6 +77,6 @@ export const SCENES = {
   gut: { words: 'Gut: a fallen creature back sooner, repair and rearm for half', seconds: 5, set: () => { home(ALL, true, 6); aside(); }, fly: aside, ...along([170, 280, -40], [170, 30, -590], [0, 130, -190], [0, -30, -330]) },
   fight: {
     words: '', seconds: 10, seat: true, top: 150,
-    set: () => { home(ALL, false, 0.2); for (let t = 0; t < 60 && sim.enemies.filter((e) => e.alive && !e.friendly).length < 5; t += 0.5) run(0.5); f.position.copy(by(520, 120, -620)); point(by(0, 0, -40)); }, fly: hunt,
+    set: () => { home(ALL, false, 0.2); for (let t = 0; t < 60 && foes().length < 5; t += 0.5) run(0.5); closeIn(); }, fly: hunt,
   },
 };

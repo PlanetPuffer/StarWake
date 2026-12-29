@@ -3,7 +3,8 @@
 // what a broken one costs you or an improvement does, and the prices of both. Pure; src/ui/dock.js and runover.js draw it, render/capitalview.js
 // its ship.
 import { RAIDED } from '../sim/capitalraid.js';
-import { ARK_RANK, FIX_PRICE, LEVELS_MOST, OWN_PRICE, OWN_UPGRADES, SHIP_PARTS, nextLevel, shipIn } from '../sim/capitalstate.js';
+import { SHIP_PARTS } from '../sim/capitalparts.js';
+import { ARK_RANK, FIX_PRICE, LEVELS_MOST, OWN_PRICE, OWN_UPGRADES, nextLevel, shipIn } from '../sim/capitalstate.js';
 import { RANK_TITLES, SIDES, SIDE_IDS } from '../sim/sides.js';
 
 /** Each design in a word (its plan's name says what it is besides: `Meridian carrier`). */

@@ -326,7 +326,7 @@ test('advanceRun carries score, kills and hull with the warp repair (a Wayfarer:
     war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], squadron: [], hires: [], met: {}, forced: false },
     radio: { heard: '', said: '', turns: {} },
     voyage: null,
-    brood: null, seeds: [], rack: null, plates: null, home: null,
+    brood: null, seeds: [], rack: null, plates: null, home: null, foes: null,
     entry: { brood: null, seeds: [], rack: null, plates: null, kills: 0, defeated: {}, elites: {}, sideDefeats: {}, chips: 0, stowed: {}, twistCredits: 0, rescueCredits: 0, hull: null, slot: 0, consumables: [], pick: 0, war: { line: null, rivalCleared: 0, borderCleared: 0, frontLost: 0, pilots: [], squadron: [], hires: [], met: {}, forced: false }, voyage: null },
   });
   const card = routeCards(run)[1];
@@ -699,7 +699,7 @@ test("sectorOptions builds a sector's legs from the run, on the sector's seed: a
   assert.deepEqual(o.sector, {
     number: 4, curve: 4, boss: run.boss, twist: run.twist, mix: SOLO, territory: run.territory, hull: null, score: 0, slot: 0, capital: null, battle: null, planet: true, stage: 'surface', carry: run.carry, arena: 1600,
     spaceWaves: 1, // a planet run made without its flow flies one wave
-    consumables: [], pick: 0, pilots: null, squadron: [], hires: [], yours: null,
+    consumables: [], pick: 0, pilots: null, squadron: [], hires: [], yours: null, foes: null,
     radio: { heard: '', said: '', turns: {}, line: null, met: {}, squadron: [], lost: 0 },
       brood: null, seeded: false, rack: null, plates: null,
   });

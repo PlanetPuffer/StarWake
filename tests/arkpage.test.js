@@ -4,9 +4,8 @@
 // the time in its maw: regrow.test.js; how it looks: arklook.test.js.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  ARK_PARTS, ARK_RANK, FIX_PRICE, IMPROVE_PRICES, LEVELS_MOST, SHIP_PARTS, WHOLE_PERKS, YOUR_CAPITAL_ODDS, buyOwn, capitalPerks, fixCapital, improveCapital, launchHome, leftBeside, mended, mergeCapitals, mergeScars, nextLevel,
-} from '../src/sim/capitalstate.js';
+import { ARK_PARTS, SHIP_PARTS, mergeScars } from '../src/sim/capitalparts.js';
+import { ARK_RANK, FIX_PRICE, IMPROVE_PRICES, LEVELS_MOST, WHOLE_PERKS, YOUR_CAPITAL_ODDS, buyOwn, capitalPerks, fixCapital, improveCapital, launchHome, leftBeside, mended, mergeCapitals, nextLevel } from '../src/sim/capitalstate.js';
 import { createRng } from '../src/core/rng.js';
 import { sanitizeSave } from '../src/platform/savemerge.js';
 import { advanceRun, createRun, endRun, mergeSummary, routeCards, sectorOptions } from '../src/sim/run.js';

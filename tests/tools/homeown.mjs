@@ -9,7 +9,8 @@
 // `average` is tests/handskit.js's, `weak` slower, on a level 2 ship, firing four tenths of the time; `--near` flies them as a pilot who comes back to the ark whenever over 600 off it.
 import { HANDS, PILOTS, shooter, squadronSim } from '../handskit.js';
 import { hullGap } from '../../src/sim/boss.js';
-import { ARK_PARTS, LEVELS_MOST } from '../../src/sim/capitalstate.js';
+import { ARK_PARTS } from '../../src/sim/capitalparts.js';
+import { LEVELS_MOST } from '../../src/sim/capitalstate.js';
 import { DT } from '../simkit.js';
 import { holdSlot } from '../../scripts/test-slots.mjs';
 
