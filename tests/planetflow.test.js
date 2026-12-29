@@ -1,6 +1,7 @@
 // Planet flow variants (docs/superpowers/specs/2026-12-07-boss-odds-design.md §4, PR 2): each planet card draws its
 // flow on its own boss odds stream after its boss draw: straight down from orbit, or 1–3 space waves capped under an
 // ordinary sector's; with no boss the sector ends on its surface, a gate opening over the ground.
+import { FRONT_WAVES } from '../src/sim/fronts.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Matrix4, Vector3 } from 'three';
@@ -74,6 +75,7 @@ test('a planet card draws its flow on its own stream after its boss draw, capped
         continue;
       }
       planets++;
+      if (c.front) { assert.equal(c.spaceWaves, FRONT_WAVES); continue; } // a battle on its ground: always a real fight above
       const { down, n } = flowOf(run, c.index);
       const want = down && !needsSpace(c) ? 0 : Math.min(n, cap);
       assert.equal(c.spaceWaves, want, `seed ${run.seed} sector ${run.sector + 1} card ${c.index}`);
@@ -128,7 +130,7 @@ test('a planet card keeps its boss only as any ordinary card does (PR 1\'s overr
   let planets = 0, bossless = 0;
   for (const { run, cards } of ALL) {
     const due = run.bossless >= BOSSLESS_MAX;
-    for (const c of cards.filter((x) => x.planet)) {
+    for (const c of cards.filter((x) => x.planet && !x.front)) {
       assert.ok(isOrdinary(c));
       planets++;
       if (!c.boss) bossless++;

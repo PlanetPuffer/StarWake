@@ -54,7 +54,7 @@ test('no gunboat comes to a planet from sector 5, warden or none, where before i
 });
 
 test('where a great walker walks or a diving warship sails, and over a gas giant, no warden stands and the gunboats come as they did', () => {
-  for (const over of [{ biome: 'desert', walker: true }, { biome: 'ocean', walker: true }, { biome: 'gas' }]) {
+  for (const over of [{ biome: 'forest', walker: true }, { biome: 'ocean', walker: true }, { biome: 'gas' }]) {
     let came = 0, walked = 0;
     for (const seed of seeds(6)) {
       const sim = surfaceSim({ number: 8, seed, ...over });

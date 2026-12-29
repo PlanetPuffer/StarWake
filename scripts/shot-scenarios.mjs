@@ -25,6 +25,7 @@ import { ITEMS } from '../src/sim/arsenal.js';
 import { OWN_UPGRADES } from '../src/sim/capitalstate.js';
 import { BOSS_PHASES } from '../src/sim/boss.js';
 import { ENEMY_MINE } from '../src/sim/world.js';
+import { WAR_UNITS } from '../src/sim/warunits.js';
 import { planCity } from '../src/gen/city.js';
 import { OUTPOSTS, POST_FLOOR, onPost } from '../src/gen/baseplan.js';
 
@@ -5911,7 +5912,7 @@ export const SCENARIOS = {
     },
   },
   groundlook: {
-    describe: "How a battle on the ground looks (--gpu --sheet; --side, BIOME=desert|forest, SUN=low|high, QUALITY=low): from the pilot's seat and from above as the lines meet, a post fought over with its smoke, the dust before their next wave, and later on",
+    describe: "How a battle on the ground looks (--gpu --sheet; --side, BIOME=desert|forest|lava|ice|rocky, SUN=low|high, QUALITY=low): from the pilot's seat and from above as the lines meet, a post fought over with its smoke, the dust before their next wave, and later on; BIOMES=lava,ice,...: each of those from low down, from 200 and from 400 up instead (PITS=1: and at a great pit)",
     sheet: { columns: 3, kb: 1300 },
     steps: ({ side, sector }) => {
       const biome = process.env.BIOME ?? 'desert', seeds = { desert: { low: 9, high: 5 }, forest: { low: 9, high: 5 } }, seed = seeds[biome]?.[process.env.SUN ?? 'high'] ?? 5; // (the ground's own seeds with the sun as low and as high as it gets there)
@@ -5922,6 +5923,15 @@ export const SCENARIOS = {
         shots = () => { let n = 0; sim.projectiles.forEachActive(() => n++); return n; }, atIt = () => shots() > 9 && g.exchanges.length > 1;
         ${body}; return 'ok'; })()` });
       const hud = (on) => ({ call: `(() => { document.getElementById('hud').style.display = '${on ? '' : 'none'}'; return 'ok'; })()` });
+      const navy = side === 'hegemony' ? 'Hegemony' : 'Compact';
+      const heights = (biome) => [
+        { call: `(() => { starwake.run.sectorSeed = ${Number(process.env.SEED ?? 5)}; return starwake.groundWar('push', ${Math.max(8, sector ?? 8)}, true, '${biome}') ? 'ok' : 'FAIL'; })()` }, { wait: 400 }, ...invincible, hud(false),
+        run('till(() => sim.time > 24 && atIt(), 60); look(on(front() - 130, across() * 0.6, 26), on(front() + 60, across(), 10))'), { shot: `${biome}-low`, say: `${biome}, you fly for the ${navy}: near the ground` },
+        run('till(atIt, 30); look(on(front() - 250, across() * 0.5, 200), on(front() + 60, across() * 0.5, 0))'), { shot: `${biome}-200`, say: `${biome}, you fly for the ${navy}: from 200 up` },
+        run('till(atIt, 30); look(on(front() - 420, 0, 400), on(front() + 60, 0, 0))'), { shot: `${biome}-400`, say: `${biome}, you fly for the ${navy}: from 400 up` },
+        ...(process.env.PITS ? [run('const p = g.field.pits.filter((o) => Math.abs(o.v) < 240).reduce((a, b) => (Math.abs(b.u - front()) - 12 * b.r < Math.abs(a.u - front()) - 12 * a.r ? b : a)); look(on(p.u - 95, p.v + 20, 42), on(p.u, p.v, 0))'), { shot: `${biome}-pit`, say: `${biome}: a great pit` }] : []),
+      ];
+      if (process.env.BIOMES) return [...launchRun(side, sector), ...process.env.BIOMES.split(',').flatMap(heights)];
       return [
         ...launchRun(side, sector), ...(process.env.QUALITY === 'low' ? [{ call: `(() => { starwake.gfx.setQuality('low'); return 'ok'; })()` }] : []),
         { call: `(() => { starwake.run.sectorSeed = ${seed}; return starwake.groundWar('push', ${Math.max(8, sector ?? 8)}, true, '${biome}') ? 'ok' : 'FAIL'; })()` }, { wait: 400 }, ...invincible,
@@ -7702,6 +7712,25 @@ export const SCENARIOS = {
   'forest-card': {
     describe: 'a forest on the route: its symbol on the map and its card',
     steps: ({ side, sector }) => [...launchRun(side, sector), ...invincible, { call: CARD_SAYING(Math.max(sector, 4), '/PLANET · FOREST/') }, { settle: 4 }, { wait: 1200 }, { shot: 'card' }],
+  },
+  'front-run': {
+    describe: 'a battle on a planet\'s ground in a run: its card and its mark on the map, the goal line on the way down, the comms as it is won and lost, the run\'s books and the guide\'s pages (add --fonts --sheet)',
+    steps: ({ side, sector }) => {
+      const war = Math.max(sector, 5), ends = (whose) => `(() => { const g = starwake.sim.groundFight; for (const p of g.places) p.side = g.${whose}; starwake.advance(0.5); return g.over ? 'ok' : 'FAIL: not over'; })()`;
+      const books = { ...RUN_OVERS.full, fronts: { won: 1, lost: 1 }, war: { ...RUN_OVERS.full.war, reasons: [{ key: 'groundWon', count: 1, move: 5 }, ...RUN_OVERS.full.war.reasons] } };
+      const open = (id) => [{ call: `(() => { document.querySelector('.enc-page-tab[data-page="ground-war"]').click(); const t = document.querySelector('.enc-tile[data-id="${id}"]'); if (!t) return 'FAIL: no tile'; t.click(); return 'ok'; })()` }, { settle: 6 }, { wait: 4000 }, { shot: id }];
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 600 },
+        { call: `(() => { for (const id of ${JSON.stringify(Object.keys(WAR_UNITS))}) starwake.progress.defeated[id] = 1; return 'ok'; })()` },
+        { click: '.dock-tab[data-tab="encounters"]' }, { wait: 600 }, ...Object.keys(WAR_UNITS).flatMap(open),
+        ...launchFromDock(war), ...invincible,
+        { call: `(starwake.jumpToSector(${war}, { planet: true, boss: null, spaceWaves: 2, front: { theirs: '${side === 'hegemony' ? 'compact' : 'hegemony'}', role: 'attack' } }), starwake.advance(3), 'ok')` }, { wait: 500 }, { shot: 'above' },
+        ...['yours', 'theirs'].flatMap((whose) => [{ call: `starwake.groundWar('attack', ${war}) ? 'ok' : 'FAIL: no battle'` }, { call: 'starwake.advance(6)' }, { call: ends(whose) }, { settle: 3 }, { shot: whose === 'yours' ? 'won' : 'lost' }]),
+        { call: `starwake.jumpToSector(${war}, { planet: false })` }, { call: CARD_SAYING(war, '/FRONT LINE/') }, { settle: 4 }, { wait: 1200 }, { shot: 'map' },
+        { call: `(() => { window.dispatchEvent(new Event('pagehide')); return starwake.mode === 'route' ? 'FAIL: the map is still up' : 'ok'; })()` }, { wait: 600 }, // (the run ends: the map goes)
+        { call: `starwake.showRunOver(${JSON.stringify(books)}, { still: true }) ?? 'ok'` }, { wait: 300 }, { call: `document.querySelector('#btn-details').click() ?? 'ok'` }, { wait: 300 }, { shot: 'books' },
+      ];
+    },
   },
   forest: {
     describe: 'the forest world from three heights, along its valley towards the sun and away, and a site in its clearing; High and then Low (BIOMES=rocky for the same places of another; add --gpu)',

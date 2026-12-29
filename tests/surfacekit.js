@@ -27,16 +27,18 @@ const POOL = 1e6;                       // held over their own hull, so that no 
 
 /** The sim of a `biome` surface at sector `number`, seed `seed`, in open space or `held` a rival's ('rival1', the other navy's; 'rival2', the Bloom's); `wing`: with a beacon's wing beside you, the only one there is over a planet; `airfield`: one with an airfield wherever it fits (true) or with none (false), else as it comes; `walker`: one that a great walker walks, else never. */
 export function surfaceSim({ biome, number = 8, seed = 1, hands = 'average', side = 'compact', held = null, wing = false, walker = false, airfield, ...over }) {
+  const natural = walker === true; // (a shape by its name is asked of the surface itself, as a debug key does)
   const level = DUEL_HANDS[hands]?.level ?? 3, item = (id) => ({ id, level });
   let sectorSeed = seed * 7919 + number;
-  while ((hasWalker(sectorSeed, number, biome) || hasDiver(sectorSeed, number, biome) || hasFort(sectorSeed, number, biome)) !== walker) sectorSeed += 104729;
+  const lot = !natural && ['desert', 'rocky', 'ice'].includes(biome) ? 'forest' : biome; // (the surfaces of these are still those they had while walkers walked alone there, by the same lot)
+  for (let tries = 0; (hasWalker(sectorSeed, number, lot) || hasDiver(sectorSeed, number, biome) || hasFort(sectorSeed, number, biome)) !== natural; sectorSeed += 104729) if (tries++ > 500) throw new Error(`no ${biome} world at sector ${number} ${natural ? 'has' : 'is without'} a walker of its own`);
   const run = {
     ...createRun(seed, [], 'wayfarer', side, {}, 0, []), sector: number, sectorSeed, boss: null, planet: true, leg: 'surface', spaceWaves: 0,
     twist: null, capital: null, battle: null, territory: held ? fillTerritory(held, side, side === 'hegemony' ? 'compact' : 'hegemony') : null,
     mix: { kind: 'solo' },
   };
   const sim = createSim({
-    ...sectorOptions(run, { biome, airfield }), ship: squadronSim({ side, number, wing: 0, level, seed }).ship, tuning: { ...TUNING_DEFAULTS },
+    ...sectorOptions(run, { biome, airfield, ...(typeof walker === 'string' && { walker }) }), ship: squadronSim({ side, number, wing: 0, level, seed }).ship, tuning: { ...TUNING_DEFAULTS },
     loadout: mergeLoadout({ primary: item('pulse'), secondaries: [item('seeker')], shield: item('standard'), modules: [] }), ...over,
   });
   if (wing) landed(sim.callWing({ elite: false }));

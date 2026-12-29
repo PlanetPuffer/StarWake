@@ -30,6 +30,8 @@ export const LINE_END = 100;
  * - `rivalCleared`: a sector of the rival's space cleared;
  * - `borderCleared`: a border cleared, the rival's space shared with the rogues, so half of it;
  * - `frontLost`: your space (a squadron's defence) entered and not cleared: you died there, or left it;
+ * - `groundWon`, `groundPushed`: a battle on a planet's ground won (the ground war design, §9), in the rival's space as a sector of it cleared, in
+ *   open space half of that; one lost moves nothing;
  * - `fleetWon`, `fleetLost`: a fleet battle won or lost (the fleet battles design, §6), the largest steps of all;
  * - `rivalDowned`: a named rival you shot down (the rival flights design, §8: the owner's of 2026-12-08, a rival shot
  *   down counts for more in the war), banked from what the run met rather than sector by sector (see bankWar). Rivals
@@ -53,6 +55,7 @@ export const LINE_END = 100;
  */
 export const MOVES = Object.freeze({
   rivalCleared: 5, borderCleared: 2.5, frontLost: -9,
+  groundWon: 5, groundPushed: 2.5, // a battle on the ground of the rival's space, or of open space
   capitalRaid: 0, fleetWon: 12, fleetLost: -12, warpHole: 0,
   duelWon: 6, duelLost: -6, duelLeft: -3,
   rivalDowned: 6, rivalLet: 3, // letting one go is half a downing (the radio voices design, §4.3)
@@ -286,6 +289,10 @@ export function tallySector(tally, territory, cleared, outcome = null) {
   if (outcome?.kind === 'battle') { // a fleet battle over, won (cleared) or lost (never cleared), whatever its space
     const move = outcome.won ? 'fleetWon' : 'fleetLost';
     return { ...tally, [move]: (tally[move] ?? 0) + 1 };
+  }
+  if (outcome?.kind === 'front') { // a battle on the ground, won or lost; lost it moves nothing
+    const move = outcome.won ? (territory?.kind === 'open' ? 'groundPushed' : 'groundWon') : null;
+    return move ? { ...tally, [move]: (tally[move] ?? 0) + 1 } : tally;
   }
   if (outcome?.kind === 'duel') { // a squadron duel, by how it ended, whatever its space; a draw moves nothing
     const move = { won: 'duelWon', lost: 'duelLost', left: 'duelLeft' }[outcome.result];

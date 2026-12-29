@@ -9,7 +9,7 @@ import { OWN_WALKER, WALKERS } from './walkerplan.js';
 
 export const WALKER_FROM = 5;    // the first sector (its place on the curve) with one…
 export const WALKER_ODDS = 0.5;  // …on this share of the surfaces that have no convoy
-const GROUNDS = new Set(['rocky', 'forest', 'desert', 'ice']);
+const GROUNDS = new Set(['forest']); // everywhere else they come at the head of an army alone (sim/warwalker.js)
 /** The shapes the lot is drawn from on `biome`, in the order they are tried in. No gantry on ice: pale on snow it looks like a film's walker. Its share there goes to the others evenly. */
 export const drawnOn = (biome) => (biome === 'ice' ? ICY : DRAWN);
 const DRAWN = Object.freeze(['siege', 'gantry', 'keep']), ICY = Object.freeze(DRAWN.filter((id) => id !== 'gantry'));
@@ -67,7 +67,7 @@ export function planBeat(terrain, seed, shapes, { start, targets, clear }) {
  */
 export function planMarch(terrain, shapes, road, least) {
   for (const id of shapes) {
-    const stands = footing(terrain, id), places = [];
+    const stands = footing(terrain, id, middleOf(WALKERS[id])), places = [];
     for (let i = 0; i + 1 < road.length; i++) {
       const { x, z } = road[i], yaw = Math.atan2(x - road[i + 1].x, z - road[i + 1].z);
       if (!stands(x, z, yaw)) break;
@@ -78,8 +78,14 @@ export function planMarch(terrain, shapes, road, least) {
   return null;
 }
 
-/** `(x, z, yaw) =>` whether walker `id` can stand and turn there on `terrain`, looking `yaw`. */
-function footing(terrain, id) {
+/** The middle of the feet of `plan`, `[x, z]` on its body. */
+const middleOf = ({ legs: { feet } }) => [0, 1].map((k) => feet.reduce((sum, foot) => sum + foot[k], 0) / feet.length);
+
+/**
+ * `(x, z, yaw) =>` whether walker `id` can stand and turn there on `terrain`, looking `yaw`. The slope under it is told from the middle of its feet, `[midX, midZ]`: left at 0, as a beat has it (beatFor),
+ * the siege gun's ground seems the steeper the higher it lies, for its feet are not even round its body (docs/backlog.md: mending it there moves beats on forests).
+ */
+function footing(terrain, id, [midX, midZ] = [0, 0]) {
   const plan = WALKERS[id], g = createGait(plan), steep = Math.tan(plan.slope * DEG);
   const barrel = plan.barrel ? -(plan.guns[0].at[2] + plan.guns[0].mouths[0][2]) : 0;
   /** Whether the ground there holds its feet, looking `yaw`. */
@@ -87,7 +93,7 @@ function footing(terrain, id) {
     placeGait(g, terrain.surfaceAt, x, z, yaw);
     let xx = 0, zz = 0, gx = 0, gz = 0;
     const L = plan.legs, n = g.legs.length;
-    g.legs.forEach((leg, i) => { const [fx, fz] = L.feet[i]; xx += fx * fx; zz += fz * fz; gx += leg.foot[1] * fx; gz += leg.foot[1] * fz; });
+    g.legs.forEach((leg, i) => { const fx = L.feet[i][0] - midX, fz = L.feet[i][1] - midZ; xx += fx * fx; zz += fz * fz; gx += leg.foot[1] * fx; gz += leg.foot[1] * fz; });
     gx /= xx; gz /= zz;
     if (hypot2(gx, gz) > steep || g.lifted > plan.rides) return false;
     for (let i = 0; i < n; i++) {
