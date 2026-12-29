@@ -31,7 +31,7 @@ test('no way is the only one: the quickest is not three times as quick as the sl
 });
 
 test('nor is it the quickest of the ways outside with every gun fully upgraded, whose shots reach that far', (t) => {
-  const strong = (way) => [1, 2, 3].map((seed) => flyStorm(way, { name: 'rail', sector: 12, seed, misses: LATE, limit: LONGEST })), far = strong('sniper'), near = strong('outside');
+  const strong = (way) => [1, 2, 3, 4, 5, 6, 7, 8, 9].map((seed) => flyStorm(way, { name: 'rail', sector: 12, seed, misses: LATE, limit: LONGEST })), far = strong('sniper'), near = strong('outside');
   t.diagnostic(`${say(far)} against ${say(near)}`);
   assert.ok(mean(far) > mean(near), `${say(far)} against ${say(near)}`);
 });

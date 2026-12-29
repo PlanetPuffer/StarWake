@@ -48,7 +48,7 @@ comes a second after (`bossquarry.js`).
 | Hull left | Round | Spears | Bolts | Chain | Balls | Wall starts | Surge |
 |---|---|---|---|---|---|---|---|
 | All to 2/3 | 19.2 s | 0, 6.8 | 8.8, 14.2, 16.6 | none | two at 12.6 | 10.8 | 2.4 |
-| 2/3 to 1/3 | 19.4 s | 4.4, 11.8 | 6.4, 13.6 | 0, 9.6 | two at 8.2 | 2.6 | 15 |
+| 2/3 to 1/3 | 19.4 s | 7.4, 14.8 | 9.4, 16.6 | 0, 12.6 | two at 11.2 | 5.6 | 2.6 |
 | Under 1/3 | 11.4 s once, then 16.4 and 15.9 by turns | all of it under its Thunderhead, on one clock with its strikes: §8 | | | | | |
 
 *(Ruling)* A dart runs its course in about four and a half seconds, more if its gun has to come round, and a ship has one in it at a time, so
