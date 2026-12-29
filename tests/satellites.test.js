@@ -1,6 +1,7 @@
 // Derelict satellites: planned from the sector seed, clear of everything, per environment; broken open for one drop.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Color } from 'three';
 import { ENVIRONMENTS, STAR_HEAT_RANGE, planSector } from '../src/gen/scene.js';
 import { CLEAR_RADIUS, FIELD_RADIUS, ROCK_EXTENT } from '../src/gen/field.js';
 import { hulkSpheres } from '../src/gen/hulks.js';
@@ -186,6 +187,15 @@ test('shot open, a derelict comes apart in pieces of itself, which fly off it an
     assert.equal(wreckage.visual, 0);
     wreckage.dispose();
   }
+});
+
+test("a corona's burnt derelict comes apart in burnt pieces", async () => {
+  const { brokenSatellite, scorchedIn } = await import('../src/render/satellites.js');
+  const bright = (environment) => {
+    const sim = createSim({ seed: 9, environment }), { root } = brokenSatellite({ ...derelicts(sim)[0], satellite: 'station' }, 0, scorchedIn(sim)), c = root.children[0].userData.paintOf(0, new Color());
+    return c.r + c.g + c.b;
+  };
+  assert.ok(bright('corona') < 0.2 * bright('wrecks'), `${bright('corona')} against ${bright('wrecks')}`);
 });
 
 /** What a derelict (or, with `target` 'rock', a big rock) of seed 4's wreck field loses to `fire`, given the sim and it. */

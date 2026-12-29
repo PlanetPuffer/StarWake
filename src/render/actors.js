@@ -63,7 +63,7 @@ import { bankLevels } from './organview.js';
 import { createThrusters, easeLevels, jetLevels, shipMotion } from './thrusters.js';
 import { createDamageLook } from './damagelook.js';
 import { createTrafficFalls } from './trafficfalls.js';
-import { brokenSatellite } from './satellites.js';
+import { brokenSatellite, scorchedIn } from './satellites.js';
 import { createWreckage } from './wreckage.js';
 import { createOrdnanceView } from './ordnance.js';
 import { createBurstWalls } from './burstwall.js';
@@ -911,7 +911,7 @@ export function* buildActors(sim, root, shade = null) {
           const rock = sim.asteroids[ev.index]; // none for a dead ship's crate (sim/wreckinside.js)
           effects.sparks(ev.pos, false, 'strong');
           if (rock) {
-            const { root: broken, cells } = brokenSatellite(rock, now);
+            const { root: broken, cells } = brokenSatellite(rock, now, scorchedIn(sim));
             wreckage.burst(broken, cells, ev.radius);
           }
           if (rock?.satellite === 'depot') effects.explosion(ev.pos, ev.radius * 0.3); // what was left in its tanks

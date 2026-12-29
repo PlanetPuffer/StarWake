@@ -8,6 +8,7 @@ import { hash } from './growparts.js';
 import { TAU, block, faces, pipe, plate, run, solid, stand } from './groundparts.js';
 
 export const R = 6;
+const STEP = 4; // the rows or columns of plates drawn between two yields: a Reaver strips one in the middle of a fight
 const ROWS = 3;     // rows of plates from one ball's middle to the next
 const NOSE = 0.88, STERN = 0.6, TORN = 0.54; // how far its hull runs on past the middle of its last ball: a bow, a stern, and a break
 const SKIN = 0.98;  // its plates' feet, of the section below: what they rise by is over that
@@ -102,11 +103,11 @@ function* hulk(k, { half: H, bay: BAY, n, side, wounds, bow, stern, stripped, se
   const stripe = (i, j) => { const z = Z(i + 0.5), up = ring[j][1] > 0.1 && ring[(j + 1) % m][1] > 0.1; return heg ? (j === 4 || j === m - 5) && [0.1, 0.84].some((f) => Math.abs(z - (f * 2 - 1) * H) < BAY * 0.52) : up && [0.2, 0.5, 0.8].some((f) => Math.abs(z - (f * 2 - 1) * H) < dz * 0.6); };
 
   // Its plating: every plate a slab with a back, burnt round each wound and bent at its edge. From afar, its face alone.
-  yield within(tube, () => {
-    const backs = [], far = new Map();
-    const bent = (i, j) => { const e = [gone(i - 1, j), gone(i + 1, j), gone(i, j - 1), gone(i, j + 1)]; return (di, dj) => ((di ? e[1] : e[0]) || (dj ? e[3] : e[2]) ? (S(i + di, j * 3 + dj) - 0.35) * 0.1 : 0) * (cell(i, j).d < 1.8 ? 1 : 0.2); };
-    const whole = (i, j) => i < rows && !gone(i, j) && !stripe(i, j) && cell(i, j).d > 1.9 && ![[-1, 0], [1, 0], [0, 1], [0, -1]].some(([u, v]) => gone(i + u, j + v)) && Z(i + 1) < H + 0.02;
-    for (let j = 0; j < m; j++) for (let i = 0; i < rows;) {
+  const backs = [], far = new Map();
+  const bent = (i, j) => { const e = [gone(i - 1, j), gone(i + 1, j), gone(i, j - 1), gone(i, j + 1)]; return (di, dj) => ((di ? e[1] : e[0]) || (dj ? e[3] : e[2]) ? (S(i + di, j * 3 + dj) - 0.35) * 0.1 : 0) * (cell(i, j).d < 1.8 ? 1 : 0.2); };
+  const whole = (i, j) => i < rows && !gone(i, j) && !stripe(i, j) && cell(i, j).d > 1.9 && ![[-1, 0], [1, 0], [0, 1], [0, -1]].some(([u, v]) => gone(i + u, j + v)) && Z(i + 1) < H + 0.02;
+  for (let from = 0; from < m; from += STEP) yield within(tube, () => {
+    for (let j = from; j < Math.min(m, from + STEP); j++) for (let i = 0; i < rows;) {
       if (gone(i, j)) { i++; continue; }
       let e = i + 1; // whole plates run two to five rows, their seams nowhere in line; at a wound they are small and burnt
       if (whole(i, j)) { const nose = Z(i + 0.5) < -H, most = nose ? 3 : 2 + Math.floor(S(i * 0.7, j * 3.1) * 4); while (e - i < most && whole(e, j) && (nose ? Z(e + 0.5) < -H : size(Z(e + 0.5))[1] === size(Z(i + 0.5))[1])) e++; }
@@ -122,24 +123,27 @@ function* hulk(k, { half: H, bay: BAY, n, side, wounds, bow, stern, stripped, se
       backs.push(q.map((p) => p.map((x, c) => (c < 2 ? x * 0.985 : x))).reverse());
       i = e;
     }
+  });
+  yield within(tube, () => {
     for (const [paint, list] of far) faces(k, list, paint);
     if (bow === 'whole') faces(k, ring.map((_, j) => [[0, 0, z0 * R], at(z0, j + 1), at(z0, j)]), 'dark'); // its nose, shut behind the ram
     if (fine) { faces(k, backs, 'dark'); faces(k, backs.map((q) => q.toReversed().map(([x, y, z]) => [x * 1.01, y * 1.01, z])), 'dark'); } // (the second lies under its seams)
-    if (!stripped) return;
+  });
+  if (stripped) for (let from = 0; from < rows; from += STEP) yield within(tube, () => {
     // Under the armour cut away its bare inner hull shows, its frames standing on it, bright where they were cut.
     const bare = { iron: [], metal: [] };
-    for (let i = 0; i < rows; i++) for (let j = 0; j < m; j++) {
+    for (let i = from; i < Math.min(rows, from + STEP); i++) for (let j = 0; j < m; j++) {
       if (open(i, j)) continue;
-      const s = 0.925;
+      const s = 0.955;
       bare[S(i, j) > 0.55 ? 'iron' : 'metal'].push([at(Z(i), j + 1, s), at(Z(i), j, s), at(Z(i + 1), j, s), at(Z(i + 1), j + 1, s)]);
       if (fine && cell(i, j).cut) for (const e of [0, 1]) if (!gone(i, j + (e ? 1 : -1))) pipe(k, at(Z(i), j + e, 0.985), at(Z(i + 1), j + e, 0.985), 0.07, { n: 4, paint: 'keen', ends: [false, false] });
     }
     for (const [paint, list] of Object.entries(bare)) faces(k, list, paint);
   });
   // The frames its plates were on: a hoop at every bay's ends and middle and its longitudinals, wherever the plating is off.
-  yield within(tube, () => {
-    const list = [];
-    for (let i = 1; i < rows; i++) {
+  for (let from = 0; from < rows; from += STEP) yield within(tube, () => {
+    const list = [], to = Math.min(rows, from + STEP);
+    for (let i = Math.max(1, from); i < to; i++) {
       if (i % (fine ? 2 : 4)) continue;
       const z = Z(i), t = (i % 4 ? 0.018 : 0.026) * R;
       for (let j = 0; j < m; j++) {
@@ -149,11 +153,11 @@ function* hulk(k, { half: H, bay: BAY, n, side, wounds, bow, stern, stripped, se
       }
     }
     faces(k, list, 'metal');
-    if (fine) for (let i = 0; i < rows; i++) for (let j = 0; j < m; j++) if (gone(i, j) && gone(i, j - 1) && S(i * 2.2, j) > 0.35) pipe(k, at(Z(i), j, 0.95), at(Z(i + 1), j, 0.95), 0.1, { n: 4, paint: 'patch', ends: [false, false] });
+    if (fine) for (let i = from; i < to; i++) for (let j = 0; j < m; j++) if (gone(i, j) && gone(i, j - 1) && S(i * 2.2, j) > 0.35) pipe(k, at(Z(i), j, 0.95), at(Z(i + 1), j, 0.95), 0.1, { n: 4, paint: 'patch', ends: [false, false] });
   });
   // What lies in its wounds: decks, walls and what stood on them, round a dark core.
+  const shows = Array.from({ length: rows }, (_, i) => [-1, 0, 1].some((d) => ring.some((_, j) => open(i + d, j)))), floor = (z, a) => Math.min(FLOOR, 0.94 * Math.hypot(...at(z, a).slice(0, 2)) / R);
   yield within(tube, () => {
-    const shows = Array.from({ length: rows }, (_, i) => [-1, 0, 1].some((d) => ring.some((_, j) => open(i + d, j)))), floor = (z, a) => Math.min(FLOOR, 0.94 * Math.hypot(...at(z, a).slice(0, 2)) / R);
     for (let i = 0; i < rows; i++) {
       if (!shows[i] || shows[i - 1]) continue;
       let e = i;
@@ -161,8 +165,10 @@ function* hulk(k, { half: H, bay: BAY, n, side, wounds, bow, stern, stripped, se
       const from = i === 0 && bow === 'broken' ? Z(0.6) : Z(i), to = e === rows - 1 && stern === 'broken' ? Z(rows - 0.6) : Z(e + 1), steps = Math.max(1, Math.round((e - i) / 3));
       solid(k, Array.from({ length: steps + 1 }, (_, s) => { const z = from + ((to - from) * s) / steps; return ring.map(([x, y], j) => { const f = floor(z, j) / Math.hypot(x, y); return [x * f * R, y * f * R, z * R]; }); }), { paint: (b, j) => (S(b + i, j) > 0.6 ? 'dark' : 'soot'), ends: ['soot', 'soot'] });
     }
-    const run4 = 2 + (S(5) > 0.5 ? 1 : 0);
-    for (let i = 0; i < rows; i++) {
+  });
+  const run4 = 2 + (S(5) > 0.5 ? 1 : 0);
+  for (let from = 0; from < rows; from += STEP) yield within(tube, () => {
+    for (let i = from; i < Math.min(rows, from + STEP); i++) {
       if (!shows[i]) continue;
       const z = Z(i + 0.5), end = (bow === 'broken' && i === 0) || (stern === 'broken' && i === rows - 1), way = i === 0 ? -1 : 1;
       DECKS.forEach((y, l) => {
@@ -192,17 +198,17 @@ function* hulk(k, { half: H, bay: BAY, n, side, wounds, bow, stern, stripped, se
         block(k, [(0.5 + 0.5 * S(j, i)) * Math.abs(a[0] - b[0]), 0.9, dz * R * (0.5 + 0.4 * S(i, j * 2))], [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - (a[1] > 0 ? 0.55 : 0.35), z * R], { paint: ['iron', 'dark', 'patch', 'soot'][Math.floor(S(i, j * 5.1) * 4)] });
       }
     }
+  });
+  yield within(tube, () => {
     // Torn ends: its beams and pipes run on out of a break.
     for (const [on, z, way] of [[bow === 'broken', z0, -1], [stern === 'broken', z1, 1]]) if (on) for (let i = 0; i < (fine ? 22 : 8); i++) {
       const a = i * 2.4, q = 0.2 + 0.6 * S(i, 5), p = [Math.sin(a) * q, Math.cos(a) * q], l = 0.14 + 0.32 * S(i, 8), b = (S(i, 9) - 0.5) * 0.24;
       run(k, [[p[0] * R, p[1] * R, (z - way * 0.3) * R], [p[0] * R, p[1] * R, z * R], [(p[0] + b * 0.4) * R, (p[1] + b * 0.6) * R, (z + way * l * 0.6) * R], [(p[0] + b) * R, (p[1] + b * 1.4) * R, (z + way * l) * R]], 0.05 + 0.12 * S(i, 2), { paint: ['metal', 'soot', 'patch'][i % 3], ends: [false, true] });
     }
   });
-  yield within(ball, () => {
-    if (stern === 'whole') engines(k, H, heg);
-    if (bow === 'whole') prow(k, H, heg);
-    if (!stripped) fittings(k, { H, BAY, heg, S, size, hurt });
-  });
+  if (stern === 'whole') yield within(ball, () => engines(k, H, heg));
+  if (bow === 'whole') yield within(ball, () => prow(k, H, heg));
+  if (!stripped) yield within(ball, () => fittings(k, { H, BAY, heg, S, size, hurt }));
 }
 
 /** Its dead engines: a plate shut across the stern and the bells in it, one torn off. */

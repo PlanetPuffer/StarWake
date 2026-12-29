@@ -1,7 +1,7 @@
 // The dead warships of a wreck field as they are drawn: inside the balls they are hit by, and nearly filling them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Box3, Mesh, PerspectiveCamera, Triangle, Vector3 } from 'three';
+import { Box3, DoubleSide, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Triangle, Vector3 } from 'three';
 import { hulkSide } from '../src/gen/hulks.js';
 import { planSector } from '../src/gen/scene.js';
 import { SLOTS } from '../src/gen/shipkit/kit.js';
@@ -43,6 +43,26 @@ test('a hulk nearly fills its spheres, wounds and all: nothing it is hit by is f
   }
 });
 
+test('a ray square to its keel meets a hulk well out, in its wounds too (no invisible walls)', () => {
+  const ray = new Raycaster(); // (the balls' own surface is 0.92 to 1 radii out)
+  for (const wreck of SAMPLE) for (const [name, how] of LOOKS) {
+    const mesh = standHulk(new Mesh(hulkGeometry(wreck, how), new MeshBasicMaterial({ side: DoubleSide })), wreck), outs = [];
+    mesh.updateMatrixWorld();
+    for (const { axis, centers, radius } of wreck.pieces) {
+      const keel = new Vector3(...axis), side = new Vector3().crossVectors(keel, Math.abs(keel.y) < 0.9 ? new Vector3(0, 1, 0) : new Vector3(1, 0, 0)).normalize();
+      for (const c of centers) for (let k = 0; k < 16; k++) {
+        const dir = side.clone().applyAxisAngle(keel, (k / 16) * Math.PI * 2);
+        ray.set(new Vector3(...c).addScaledVector(dir, 2 * radius), dir.clone().negate());
+        const [hit] = ray.intersectObject(mesh);
+        outs.push(hit ? (2 * radius - hit.distance) / radius : 0);
+      }
+    }
+    outs.sort((a, b) => a - b);
+    assert.ok(outs[0] >= 0.7, `${name}: only ${outs[0].toFixed(2)} radii out at its deepest`);
+    assert.ok(outs[outs.length >> 1] >= 0.8, `${name}: ${outs[outs.length >> 1].toFixed(2)} at the middling place`);
+  }
+});
+
 test('a hulk a Reaver stripped has lost its armour, and its bare hull shows', () => {
   for (const wreck of SAMPLE) {
     /** The share of `g`'s faces, by their size, in `names`' paints. */
@@ -79,8 +99,9 @@ test('the view redraws a derelict bare once its record is stripped, a little of 
   assert.deepEqual(view.object.children.map((m) => m.geometry), before, 'whole: as it was');
   records[0].stripped = true;
   view.update(camera);
-  assert.equal(view.object.children[0].geometry, before[0], 'not all at once');
-  for (let i = 0; i < 90; i++) view.update(camera);
+  let frames = 1;
+  for (; view.object.children[0].geometry === before[0] && frames < 90; frames++) view.update(camera);
+  assert.ok(frames > 30, `spread thin, so no frame of a fight waits for it: ${frames}`);
   const bare = hulkGeometry(wrecks[0], { stripped: true });
   assert.equal(view.object.children[0].geometry.attributes.position.count, bare.attributes.position.count, 'stripped: redrawn within a second and a half');
   assert.notEqual(view.object.children[1].geometry, before[1], 'and from afar');

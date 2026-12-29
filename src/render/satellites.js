@@ -73,11 +73,14 @@ const _turn = new THREE.Quaternion(), _axis = new THREE.Vector3();
 /** How derelict `rock` stands at `time`, into `q`. */
 const turnOf = (rock, time, q) => q.setFromAxisAngle(_axis.fromArray(rock.axis), rock.spin * time + rock.index);
 
-/** Derelict `rock` as it stands at `time`, by itself, and the `cells` it comes apart in: for its pieces to fly off it (wreckage.js `burst`). */
-export function brokenSatellite(rock, time) {
+/** Whether the derelicts of `sim` are burnt. */
+export const scorchedIn = (sim) => sim.plan.environment === 'corona';
+
+/** Derelict `rock` as it stands at `time`, by itself (`scorched`: a corona's), and the `cells` it comes apart in: for its pieces to fly off it (wreckage.js `burst`). */
+export function brokenSatellite(rock, time, scorched) {
   const geometry = satelliteGeometry(rock.satellite), { slot } = geometry.attributes, scale = rock.radius / UNIT, root = new THREE.Group();
   const hull = new THREE.Mesh(geometry);
-  hull.userData.paintOf = (t, out) => out.copy(paints[SLOTS[slot.getX(t * 3)]]);
+  hull.userData.paintOf = (t, out) => out.copy(paints[SLOTS[slot.getX(t * 3)]]).multiply(scorched ? SCORCH : CLEAN);
   hull.scale.setScalar(scale);
   root.add(hull);
   root.position.copy(rock.pos);
@@ -89,7 +92,7 @@ export function brokenSatellite(rock, time) {
 export function* buildSatellites(sim) {
   const group = new THREE.Group();
   const derelicts = sim.asteroids.filter((a) => a.satellite !== null); // they keep their slots: no piece ever takes one
-  const scorched = sim.plan.environment === 'corona';
+  const scorched = scorchedIn(sim);
   const material = shipMaterial(paints, { moves: still, fill: FILL });
   const designs = [];
   for (const design of SATELLITE_DESIGNS) {

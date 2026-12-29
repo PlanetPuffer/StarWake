@@ -19,15 +19,17 @@ export function* hulkSteps(wreck, { stripped = false, fine = true } = {}) {
   const k = createKit({ fine });
   yield* drawDeadWarship(k, wreck, hulkSide(wreck.seed), stripped);
   const g = yield* k.finishSteps({ shade: false, flat: true });
-  shadeWounds(g, wreck);
+  yield* shadeWounds(g, wreck);
   return g;
 }
+const SLICE = 6000; // the corners shaded between two yields
 const _b = new THREE.Vector3(), _p = new THREE.Vector3(), _l = new THREE.Line3();
 /** Its corners' shade, by how deep in the hull each is: so a wound is dark at its bottom. */
-function shadeWounds({ attributes: { position, lit } }, { pieces }) {
+function* shadeWounds({ attributes: { position, lit } }, { pieces }) {
   const { centers, radius } = pieces[0], home = new THREE.Vector3(...centers[0]).add(_b.fromArray(centers.at(-1))).multiplyScalar(0.5);
   const axes = pieces.map((p) => [p.centers[0], p.centers.at(-1)].map((c) => new THREE.Vector3(...c).sub(home).multiplyScalar(R / radius)));
   for (let i = 0; i < position.count; i++) {
+    if (i && i % SLICE === 0) yield;
     _p.fromBufferAttribute(position, i);
     let r = Infinity;
     for (const [a, b] of axes) r = Math.min(r, _l.set(a, b).closestPointToPoint(_p, true, _b).distanceTo(_p));
