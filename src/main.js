@@ -1866,7 +1866,7 @@ function debugAirfield() {
 function debugBaseFight(how = 'fight', who = null, size = 'assault', posts = null, kind = sim.baseFight && !sim.baseFight.inSpace && !sim.baseFight.above ? 'both' : 'ground') {
   if (!sim.player.alive || !base) return;
   dropCrossing();
-  run = foldLeg({ ...run, side: who && who === run.side ? SIDE_IDS.find((id) => id !== who && id !== 'bloom') : run.side, planet: true, snared: false, deadShip: false }, behind(), kind === 'space' ? 'space' : 'surface');
+  run = foldLeg({ ...run, side: who && who === run.side ? SIDE_IDS.find((id) => id !== who && id !== 'bloom') : run.side, planet: true, snared: false, deadShip: false, fight: null, both: null }, behind(), kind === 'space' ? 'space' : 'surface');
   const state = { ...withSat(BASE_STATES[how]), shields: false, fight: true }, by = who ?? (run.side === 'compact' ? 'hegemony' : 'compact');
   const options = sectorOptions({ ...run, fight: { by, size, kind, posts }, base: state });
   visit = null;

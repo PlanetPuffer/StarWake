@@ -268,7 +268,7 @@ export function roll(scenes, rate) {
       const hud = c.seat && c.hud !== false;
       document.body.dataset.film = hud ? 'on' : c.hud || '';
       c.set();
-      Object.assign(words.style, hud ? { top: `${c.top ?? (sw.sim.boss ? 92 : 84)}px`, bottom: 'auto' } : { top: 'auto', bottom: '40px' }); // (clear of the HUD, a boss's bar on it; a battle's bars are taller: its scene says `top`)
+      Object.assign(words.style, { left: '0', right: '0' }, hud ? { top: `${c.top ?? (sw.sim.boss ? 92 : 84)}px`, bottom: 'auto' } : { top: 'auto', bottom: '40px' }, c.place); // (clear of the HUD, a boss's bar on it; a battle's bars are taller: its scene says `top`; one on a screen of its own may say `place`, any of the four sides)
       sw.loop.setPaused(true);
       look(c, 0, true);
     },
