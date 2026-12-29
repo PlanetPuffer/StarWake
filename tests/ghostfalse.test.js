@@ -46,15 +46,15 @@ test('it comes out of the dark as three, as far from you and turned to you as ea
   for (const seed of SEEDS) {
     const { sim, boss, falses, go } = out({ seed }), f = sim.player.flight;
     assert.equal(falses.out.length, 2, `seed ${seed}`);
+    const all = [boss, ...falses.out].map((s) => s.flight.position), apart = all.map((p) => all.reduce((sum, q) => sum + p.distanceTo(q), 0));
+    places.add(apart[0] === Math.min(...apart) ? 'middle' : 'end');
+    assert.ok(all[1].distanceTo(all[2]) > 60 && all[0].distanceTo(all[1]) > 60, 'three ships, not one');
     go(1.5, () => {
       const [d, ...others] = [boss, ...falses.out].map((s) => s.flight.position.distanceTo(f.position));
       for (const o of others) assert.ok(Math.abs(o - d) < 3, `${others} beside ${d}`);
       const [turned, ...theirs] = [boss, ...falses.out].map((s) => forwardOf(s.flight.quaternion, new Vector3()).angleTo(f.position.clone().sub(s.flight.position)));
       for (const o of theirs) assert.ok(Math.abs(o - turned) < 0.03);
     });
-    const all = [boss, ...falses.out].map((s) => s.flight.position), apart = all.map((p) => all.reduce((sum, q) => sum + p.distanceTo(q), 0));
-    places.add(apart[0] === Math.min(...apart) ? 'middle' : 'end');
-    assert.ok(all[1].distanceTo(all[2]) > 60 && all[0].distanceTo(all[1]) > 60, 'three ships, not one');
   }
   assert.equal(places.size, 2);
   assert.equal(out({ masts: false }).falses.out.length, 0);

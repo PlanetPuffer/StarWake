@@ -42,7 +42,7 @@ export const GHOST_SOUNDS = Object.freeze({
     k.burst(t, 0.16, 0.34, 'bandpass', 1500, 400, out, { q: 0.7 });
     k.burst(t + 0.05, 0.85, 0.12, 'bandpass', 900, 260, out, { a: 0.08 }); } },
   /** A false ghost torn by a shot: cloth ripped, thin and quick, and nothing behind it. */
-  ghostTears: { bus: 'ships', takes: 2, dur: 0.5, play(k, t, out) {
+  ghostTears: { bus: 'ships', takes: 0, dur: 0.5, play(k, t, out) {
     k.burst(t, 0.12, 0.2, 'bandpass', 5200, 1800, out, { q: 1.4 });
     k.burst(t + 0.05, 0.42, 0.14, 'bandpass', 2600, 420, out, { q: 1.8, a: 0.02 });
     k.tone('sine', 610, 150, t, 0.4, 0.05, out, { a: 0.02 }); } },

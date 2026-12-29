@@ -9,7 +9,7 @@ import { Quaternion, Vector3 } from 'three';
  * It is warned of for `tell` as the three show themselves, `apart` from each other about whom it is after (radians), on a
  * line leaning up to `lean` from level. They go out after `most`, or as soon as it leaves the modes they fly `with` it.
  */
-export const FALSE = Object.freeze({ tell: 1.8, apart: 0.62, lean: 0.45, most: 5, with: Object.freeze(['strike', 'hunt', 'chase', 'pass']) });
+export const FALSE = Object.freeze({ tell: 1.8, apart: 0.42, lean: 0.45, most: 5, with: Object.freeze(['strike', 'hunt', 'chase', 'pass']) });
 const PLACED = [[-2, -1], [-1, 1], [1, 2]]; // where the two stand from the real one, by turns of `apart`: it is the first of the three, the middle or the last
 
 const _p = new Vector3(), _axis = new Vector3(), _up = new Vector3(), _to = new Vector3();

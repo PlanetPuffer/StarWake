@@ -473,7 +473,7 @@ after stage two, more frequently when health lowers. And shoots more after the j
 
 | | |
 |---|---|
-| How they stand | As far from its mark as the real one, 36° apart about it on a line leaning up to 26° from level; the real one is the first, the middle or the last by its own draw. A place that is not clear (rock, a hull) is left empty |
+| How they stand | As far from its mark as the real one, 24° apart about it (all three in your view at once) on a line leaning up to 26° from level; the real one is the first, the middle or the last by its own draw. A place that is not clear (rock, a hull) is left empty |
 | The sign | Three hulls draw out of their veils together, all noses alight, one rising hum from the middle of them, for **1.8 s** (1.2 s alone). The comms, never the centre: "THREE GHOSTS · TWO ARE FALSE · A HIT TEARS THEM", later "THREE GHOSTS · BEHIND LEFT" |
 | What they do | All that it does, at the same moment and with the same glow, sound and shots: its wall of shells (two in phase 3), its bursts, its tail gun |
 | What theirs do | **Nothing.** They fly in a pool of their own (`sim.falseShots`), which nothing in the sim meets: no hurt to you, your squadron or anyone, no hit taken, no red edge, no shield held back, no spark |
