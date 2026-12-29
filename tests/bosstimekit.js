@@ -2,7 +2,7 @@
 // §1), a boss fought from the first shot to the last in open space. Read by tests/bosstime.test.js and
 // tests/tools/bossfights.mjs.
 import { Vector3 } from 'three';
-import { createEye, landedOn } from './eyekit.js';
+import { createEye, landedOn, takenFor } from './eyekit.js';
 import { offTheSound } from './organkit.js';
 
 /** The gap the pilot closes to, off the hull it shoots (less for a gun that reaches less, see STAND)… */
@@ -213,7 +213,7 @@ export function bossFights({ world, boss: B, ai, run, loadout: L, progress, guns
       const t = i * dt;
       if (first >= 0 && t - first >= limit) return { time: Infinity, taken, guarded };
       if (first < 0 && t > 30) return { time: Infinity, taken, guarded };
-      const target = targetOf(sim, boss, guards, kind, order), body = target.mount && !target.mount.free ? boss : target;
+      const target = boss.ai.falses?.out.length > 0 ? takenFor(sim, boss) : targetOf(sim, boss, guards, kind, order), body = target.mount && !target.mount.free ? boss : target;
       eye.see(sim, boss, dt, hitAt);
       if (boss.hidden) eye.aim(sim, _aim);
       else markOn(target, f.position, _aim);

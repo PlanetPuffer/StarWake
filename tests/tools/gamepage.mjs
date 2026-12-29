@@ -15,6 +15,8 @@ export const SEED = 7, SECTOR = 9;
 const SPACE = (environment, seconds, then = '', changes = '') => `
   if (!sw.jumpToSector(${SECTOR}, { planet: false, twist: null, battle: null, capital: null, sectorSeed: ${seedFor(environment, 4242)}${changes} })) throw new Error('no sector');
   sw.sim.invincible = true; sw.advance(${seconds}); ${then}`;
+/** Page code: from `eye` to `to`, `ball` the middle ball of the field's first dead warship. */
+const HULKS = (eye, to) => `{ const s = sw.sim, V = s.player.flight.position.constructor, [d] = s.derelictHulks, ball = d.spheres[d.spheres.length >> 1]; ${FACE(eye, to)} }`;
 /** Page code: navy's cruiser `design` here for `till` (seconds, and what may end them), the ships of a last wave called about it. */
 const NAVY_WAVE = (design, side, till) => `${SPACE('belt', 1)} {
     const s = sw.sim, V = s.player.flight.position.constructor, c = s.callCruiser('${design}', new V(0, 0, -1)), at = (x, y, z) => new V(x, y, z).applyQuaternion(c.flight.quaternion).add(c.flight.position);
@@ -262,6 +264,20 @@ const PILOTS = (seeds, { hull = 1, far = 1 } = {}) => SPACE('belt', 1, `{
 
 const COMMON = ['dart', 'strafer', 'rammer', 'sniper', 'minelayer', 'frigate', 'gunboat'];
 const ODD = ['shielder', 'pulsedrone', 'scavenger', 'buzzsaw', 'courier', 'aegis', 'tether', 'reaver'];
+/** A Ghost `far` ahead of you as it has just come out of the dark, with its two false ghosts beside it (src/sim/ghostfalse.js). */
+const THREE_GHOSTS = (far) => SPACE('belt', 8, `{
+  const s = sw.sim, f = s.player.flight, V = f.position.constructor;
+  s.invincible = true;
+  s.killAllEnemies();
+  const g = s.spawnBoss(new V(0, 0, -${far}).applyQuaternion(f.quaternion).add(f.position), 'ghost'), place = () => { g.flight.position.set(0, 0, -${far}).applyQuaternion(f.quaternion).add(f.position); g.flight.velocity.set(0, 0, 0); f.velocity.set(0, 0, 0); };
+  for (const e of [g, ...g.parts]) e.arrival = 0;
+  sw.advance(1 / 60);
+  Object.assign(g.ai, { mode: 'dark', t: 99, veil: 60 });
+  Object.assign(g.ai.dark, { turnsIn: true, cold: 9 });
+  for (let k = 0; k < 60; k++) { place(); sw.advance(1 / 60); }
+  if (g.ai.falses.out.length !== 2) throw new Error('false ghosts: ' + g.ai.falses.out.length);
+}`);
+
 /** You and a full field of raiders ahead of you, the kinds of `roles` that fly in space, by the sides that build them in turn: the nearest 45 off, times `far`. */
 const RAIDERS = (far, roles = COMMON) => SPACE('belt', 4, `{
   const s = sw.sim, f = s.player.flight, V = f.position.constructor;
@@ -440,6 +456,10 @@ const GATE = () => `if (!sw.jumpToSector(5, { planet: false, twist: null, battle
     { const s = sw.sim; s.invincible = true; for (let i = 0; i < 150 && !s.gate; i++) { s.killAllEnemies(); sw.advance(2); } if (!s.gate) throw new Error('no gate'); for (let i = 0; i < 150; i++) sw.advance(1 / 60);
       const g = s.gate, n = g.normal;
       ${FACE('{ x: g.pos.x + n.x * 95, y: g.pos.y + n.y * 95, z: g.pos.z + n.z * 95 }', 'g.pos')} }`;
+/** Page code: an escort's convoy of three, both kinds of freighter in it, from close beside its lead. */
+const FREIGHTERS = () => `if (!sw.jumpToSector(5, { planet: false, twist: null, battle: null, capital: null, boss: null, sectorSeed: ${seedFor('belt', 4248)}, mix: { kind: 'escort', wing: 0 } })) throw new Error('no sector');
+    { const s = sw.sim; s.invincible = true; for (let i = 0; i < 240; i++) sw.advance(1 / 60); const [a] = s.freighters, V = a.flight.position.constructor, by = (x, y, z) => new V(x, y, z).applyQuaternion(a.flight.quaternion).add(a.flight.position);
+      ${FACE('by(-34, 12, -24)', 'by(6, 0, 22)')} }`;
 /** Page code: the air over two armies filled, all of it round the front, and five more shot down. */
 const FULL_AIR = `{ const { sim } = sw, { air, theirs, field: { at } } = sim.groundFight, up = () => [...air.theirs, ...air.ours].filter((e) => e.alive);
     for (let t = 0; t < 200 && (air.theirs.length < 7 || air.ours.length < 4); t++) { for (const e of up()) e.dmg.hull = e.dmg.hullMax = 1e5; sw.advance(1); }
@@ -495,6 +515,7 @@ export const SCENES = {
   lastwatch: LASTWATCH, // the story's old guard close to, his star up
   helped: HELPED(true), // he beside you in a fight; `unhelped`: the same without him
   unhelped: HELPED(false),
+  freighters: FREIGHTERS(), // an escort's three freighters, from beside the lead
   gate: GATE(), // an ordinary sector's gate open and lit, filling the picture
   menders: MENDERS, // a wreck close by, its drones at your hull
   brood: SPACE('belt', 6, `{ // an elder brood close round you and a dozen wild creatures ahead: their hides at their largest on screen
@@ -512,6 +533,8 @@ export const SCENES = {
     for (let k = 0; k < 30; k++) { for (const [ship, p] of pose) { ship.flight.position.copy(p); ship.flight.velocity.set(0, 0, 0); } sw.advance(1 / 60); }
   }`),
   wrecks: SPACE('wrecks', 8),
+  hulks: SPACE('wrecks', 1, HULKS('ball.pos.clone().multiplyScalar(-1).setLength(760).add(ball.pos)', 'ball.pos')), // the field's dead warships, most of them in view
+  hulknear: SPACE('wrecks', 1, HULKS('ball.pos.clone().add(new V(0.4, 0.5, 1).setLength(2.3 * ball.radius))', 'ball.pos')), // one across the whole view
   snare: SNARED(450), // a jump trap: the Snare where you drop in, its tear, lines and first wave
   snarenear: SNARED(130), // by one of its joints: the machine filling the view
   wreck: WRECK('new V(330, 300, -520)', 'new V(0, 0, 0)'), // the dead ship, the whole of it in view
@@ -531,6 +554,7 @@ export const SCENES = {
     }`,
   raiders: RAIDERS(1),
   raidersfar: RAIDERS(4), // the same four times as far off, at fighting distance
+  ghosts: THREE_GHOSTS(130), // a Ghost and its two false ghosts, close by
   starwake: STARWAKE(SPACE('belt', 1, LOOK_BACK)), // the Starwake, its wake at its longest across the view
   starwakefight: STARWAKE(RAIDERS(1)), // …and in a full fight, to set beside `raiders`
   starfall: STARWAKE(`sw.progress.items.scatter = 5; sw.progress.items.starfall = 5; sw.run.loadouts.starwake = { ...sw.run.loadouts.starwake, primary: { id: 'scatter', level: 5 } }; ${RAIDERS(1)} // …and with a full shell of its own ability's shots hanging about it

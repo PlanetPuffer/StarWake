@@ -12,6 +12,7 @@ import { HULL_REACH, livingHullDesign } from './hullplan.js';
 import { SINK, cannon, pair, part, shell, tube } from './parts.js';
 import { hardwareParts } from './hardware.js';
 import { DROPSHIPS } from './shipkit/dropships.js';
+import { FREIGHTER_LOOKS } from './shipkit/freighters.js';
 import { KIT_DESIGNS, fittedOf } from './shipkit/fit.js';
 import { AIRFIELD_REACH, GROUND } from './shipkit/ground.js';
 import { ATTACKERS } from './shipkit/vehicles.js';
@@ -61,7 +62,7 @@ export const ROLE_RADIUS = {
   organ: [ORGAN_REACHES, ORGAN_REACHES], organgun: [ORGAN_GUN.radius, ORGAN_GUN.radius], organsat: [SAT_RADIUS, SAT_RADIUS], organbay: [BAY_RADIUS, BAY_RADIUS], fork: [GUARD_RADIUS.fork, GUARD_RADIUS.fork], anvil: [GUARD_RADIUS.anvil, GUARD_RADIUS.anvil], // …the Organ's…
   devilfish: [125, 125], rayhorn: [60, 60], raywing: [60, 60], raytail: [60, 60], // …the Devilfish's, its parts sized by the rig that bends them…
   greatgate: [820, 820], gatebow: [120, 120], gategun: [120, 120], gatehood: [120, 120], gatehorn: [120, 120], gatepetal: [120, 120], gateeye: [60, 60], gateheart: [120, 120], // …the Gate's, asleep, and what can be shot off it (gen/warships/gate/body.js)…
-  ghost: [27, 27], nose: [2.9, 3], drive: [4.5, 5.1], veilmast: [2.2, 2.3], tailgun: [4, 4.1], // …and the Ghost's, a fighter
+  ghost: [27, 27], falseghost: [27, 27], nose: [2.9, 3], drive: [4.5, 5.1], veilmast: [2.2, 2.3], tailgun: [4, 4.1], // …and the Ghost's, a fighter
   // A capital ship's parts (see gen/capitalplan.js, whose gun mounts take their size from here): a point-defence turret,
   // a bay at the back of a hangar slot 36 tall, an engine in a nozzle 52 across, a shield emitter on a ring 30 thick,
   // the Bastion's terrace battery on a shelf over its bays, a fire-control node and a coolant line. Its guns are few
@@ -1394,11 +1395,11 @@ function tenderDesign(r) {
 // ---------- the allied freighter (see sim/distress.js) ----------
 
 /**
- * An allied freighter: a long cargo spine with a bridge at its nose, rows of cargo pods clamped down both flanks (and,
- * stacked, along its back too), and a block of four heavy engines at its tail. Worn like your ships, with a patched
- * pod or two. No guns.
+ * An allied freighter as the sim has it and as it breaks: a long cargo spine, pods down both flanks (and, stacked, along its back
+ * too), a block of engines at its tail. No guns. It is drawn by shipkit/freighters.js as `look`, one of FREIGHTER_LOOKS, or as its
+ * seed has it, from a stream of its own: what this draws from `r` comes before its radius and its paint, so it stays as it is.
  */
-function freighterDesign(r) {
+function freighterDesign(r, _, look = r.fork('look').pick(FREIGHTER_LOOKS)) {
   const L = r.range(15, 17), W = 1.2, H = 1.1;
   const spine = part('spine', 'chamfer', [W, H, L], [0, 0, 0], { taper: [0.85, 0.85] });
   const bridgeZ = -L / 2 + 0.9;
@@ -1430,7 +1431,7 @@ function freighterDesign(r) {
   const mast = r.range(0.9, 1.3), side = r.chance(0.5) ? 1 : -1;
   parts.push(part('antenna', 'cylinder', [0.06, 0.06, mast], [side * W * 0.5, H * 1.15 + mast / 2, bridgeZ + 0.5], { rot: [Math.PI / 2, 0, 0], material: 'dark' }));
   parts.push(part('lamp', 'sphere', [0.22, 0.22, 0.22], [side * W * 0.5, H * 1.15 + mast, bridgeZ + 0.5], { material: 'glow' }));
-  return { design: stacked ? 'stacked' : 'flat', parts, engines, guns: [] };
+  return { design: look, parts, engines, guns: [] };
 }
 
 // ---------- a navy's landing force (see sim/landingforce.js) ----------
@@ -1484,18 +1485,18 @@ function dropshipDesign(r) {
   return { design: 'dropship', parts, engines, guns, pivots, foot: 2.35 };
 }
 
-/** How big the dropship of an attack on your base is, and how fast its guns turn and lift (radians a second). */
+/** How big the dropship of an attack on your base is (a battle on the ground has a larger one: sim/wardrops.js), and how fast its guns turn and lift (radians a second). */
 export const LANDER_RADIUS = 45;
 const LANDER_LAYS = Object.freeze([1.8, 1.4]);
-/** The dropship of an attack on your base as `side` builds it, as big as it is drawn (shipkit/dropships.js): its guns turn as far as they are drawn to. What is hit of it, as it flies and as it stands open: sim/lander.js. */
-export function planLander(rng, side) {
+/** The dropship of an attack on your base as `side` builds it, `size` times as big as it is drawn (shipkit/dropships.js): its guns turn as far as they are drawn to. What is hit of it, as it flies and as it stands open: sim/lander.js. */
+export function planLander(rng, side, size = 1) {
   const { foot, guns, solids, breaks } = DROPSHIPS[side];
   return { ...finishPlan(rng, 'dropship', {
     design: `${side}-lander`, foot, reach: LANDER_RADIUS, engines: [],
     parts: solids.hull.map(([x, y, z, ...half]) => part('hull', 'box', half.map((v) => 2 * v), [x, y, z])),
     guns: guns.flatMap((g) => g.muzzles),
     pivots: guns.map(({ at, hinge, yaw, pitch }, n) => ({ at: [at[0], hinge[1], at[2]], trunnion: at[2] - hinge[2], yaw, pitch, rate: LANDER_LAYS, kick: 1, guns: [2 * n, 2 * n + 1] })),
-  }, LANDER_RADIUS), cuts: breaks };
+  }, LANDER_RADIUS * size), cuts: breaks.map((z) => z * size) };
 }
 
 /**
@@ -1955,7 +1956,7 @@ const DESIGNS = {
   bridge: [WARSHIP_PARTS.bridge], // the Carrier's
   arsenal: [() => arsenalPlan()], frame: [WARSHIP_PARTS.frame], hatch: [WARSHIP_PARTS.hatch], rockets: [WARSHIP_PARTS.rockets], // the Arsenal's
   greatgate: [() => gatePlan()], gatebow: [gatePart(0)], gategun: [gatePart(3)], gatehood: [gatePart(6)], gatehorn: [gatePart(9)], gatepetal: [gatePart(12)], gateeye: [gatePart(18)], gateheart: [gatePart(19)], // the Gate's
-  ghost: [() => ghostPlan()], nose: [WARSHIP_PARTS.nose], drive: [WARSHIP_PARTS.drive], veilmast: [WARSHIP_PARTS.veilmast], tailgun: [WARSHIP_PARTS.tailgun], // the Ghost's
+  ghost: [() => ghostPlan()], falseghost: [() => ghostPlan()], nose: [WARSHIP_PARTS.nose], drive: [WARSHIP_PARTS.drive], veilmast: [WARSHIP_PARTS.veilmast], tailgun: [WARSHIP_PARTS.tailgun], // the Ghost's
   stormfort: [() => stormfortPlan()], stormcoil: [WARSHIP_PARTS.stormcoil], speargun: [WARSHIP_PARTS.speargun], stormrod: [WARSHIP_PARTS.stormrod], // the Storm Fort's
   organ: [() => organPlan()], organgun: [WARSHIP_PARTS.organgun], organsat: [WARSHIP_PARTS.organsat], organbay: [WARSHIP_PARTS.organbay], fork: [forkPlan], anvil: [anvilPlan], // the Organ's
   leech: [leechDesign], rider: [riderDesign], husk: [growthDesign], jelly: [jellyDesign], spore: [sporeDesign], mimic: [mimicDesign], needlefin: [needlefinDesign], veilwing: [veilwingDesign], barbshell: [barbshellDesign], skimmer: [skimmerDesign],
@@ -1992,7 +1993,7 @@ const scaleSolid = (b, s) => ({ ...b, center: scale3(b.center, s), ...(b.type ==
  * stock guns alone; the ship is never sized by it, so neither its hull nor its radius depends on what you fit. A
  * design is sized by how far its parts reach, or by its own `reach` (a
  * vehicle, whose trims size nothing).
- * A boss with forms (sim/boss.js BOSS_FORMS) is planned as its `form`, counted from 1, says; its last if none is given.
+ * A boss with forms (sim/boss.js BOSS_FORMS) is planned as its `form`, counted from 1, says; its last if none is given. A freighter's `form` is its look (shipkit/freighters.js).
  * A raider role has no design here (a side builds it: see sidekits.js), so planning one throws.
  */
 export function planShip(rng, role, radius = null, loadout = null, grow = 1, form = undefined) {

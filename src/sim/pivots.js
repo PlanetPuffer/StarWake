@@ -133,20 +133,27 @@ function between(yaw, pitch, yaw2, pitch2) {
   return Math.acos(dot > 1 ? 1 : dot < -1 ? -1 : dot);
 }
 
+/** Turns pivot `k` toward world direction `want` for `dt`, from its frame at rest `seat`. */
+function swing(ship, k, want, dt, seat) {
+  const spec = ship.plan.pivots[k], p = ship.pivots[k], aim = anglesFor(ship, k, want, _angles, seat), yaw = aim[0], pitch = aim[1];
+  const dy = spec.yaw ? yaw - p.yaw : wrap(yaw - p.yaw), most = spec.rate[0] * dt;
+  p.yaw = spec.yaw ? p.yaw + within(dy, -most, most) : wrap(p.yaw + within(dy, -most, most));
+  const dp = pitch - p.pitch, up = spec.rate[1] * dt;
+  p.pitch += within(dp, -up, up);
+}
+
 /**
  * Turn pivot `k` toward world direction `want` (a unit vector) for `dt`: each of its yaw and pitch at most its rate,
  * inside its limits, an unlimited yaw the short way round. Returns the angle left between its barrel and `want`: a
  * `want` outside its limits stays that far off, however long it turns.
  */
 export function turnPivot(ship, k, want, dt) {
-  const spec = ship.plan.pivots[k], p = ship.pivots[k];
-  const seat = seatOf(ship, k, _f), aim = anglesFor(ship, k, want, _angles, seat), yaw = aim[0], pitch = aim[1];
-  const dy = spec.yaw ? yaw - p.yaw : wrap(yaw - p.yaw), most = spec.rate[0] * dt;
-  p.yaw = spec.yaw ? p.yaw + within(dy, -most, most) : wrap(p.yaw + within(dy, -most, most));
-  const dp = pitch - p.pitch, up = spec.rate[1] * dt;
-  p.pitch += within(dp, -up, up);
+  const seat = seatOf(ship, k, _f);
+  swing(ship, k, want, dt, seat);
   return barrelFrom(seat, ship, k, _b).angleTo(want);
 }
+/** The same, for one with nothing to fire at: how far off it is left is not worked out. */
+export const easePivot = (ship, k, want, dt) => swing(ship, k, want, dt, seatOf(ship, k, _f));
 
 /**
  * The angle left between pivot `k`'s barrel and the nearest aim inside its limits to world direction `want`: what it

@@ -7,6 +7,7 @@ import { groundLook } from '../../src/render/groundlook.js';
 import { createRng } from '../../src/core/rng.js';
 import { planShip } from '../../src/gen/shipplan.js';
 import { SIDE_ROLES, planSideShip } from '../../src/gen/sidekits.js';
+import { DRAWN_RADIUS } from '../../src/gen/shipkit/freighters.js';
 import { ownSide } from '../../src/sim/sides.js';
 import { oldGuardPalette, starwakePalette, wornPalette, pickPalette } from '../../src/gen/palettes.js';
 import { pickSidePalette } from '../../src/gen/sidepaints.js';
@@ -44,6 +45,11 @@ function drawn(model, draw) {
 function build(model) {
   const { show } = model, still = (object) => ({ object, set() {} });
   if (show?.kind === 'ship') return still(buildShipMesh(planShip(createRng(3), show.role, null, show.fitted), show.role === 'starwake' ? starwakePalette('compact') : wornPalette(createRng(3), 'compact')));
+  if (show?.kind === 'freighter') { // `side`'s, drawn as `look`; `lost`: less the parts named
+    const ship = buildShipMesh(planShip(createRng(3), 'freighter', DRAWN_RADIUS, null, 1, show.look), wornPalette(createRng(3), show.side, true));
+    ship.userData.lose(show.lost ?? []);
+    return still(ship);
+  }
   if (show?.kind === 'raider') {
     const { role, side } = show, sided = SIDE_ROLES.has(role) || ownSide(role) !== null;
     const plan = sided ? planSideShip(createRng(2), role, side) : planShip(createRng(2), role);

@@ -81,7 +81,7 @@ export function symbolOf(card, side) {
     const pieces = [...wing(`raider-${own}`, own, mix.wing, -40, 0, 30), ...wing(raiders(foe), foe, mix.duel.theirs, 40, 0, 30, true)];
     return say('Duel', Math.max(...pieces.map((p) => 2 * Math.abs(p.x) + p.w)), 74, pieces, `${mix.wing} against ${mix.duel.theirs}`);
   }
-  if (mix.kind === 'escort') return say('Escort', 124, 66, [ship('freighter', own, 10, -22, 96), ship('freighter', own, -12, 0, 96), ship('freighter', own, 10, 22, 96)], 'Three freighters');
+  if (mix.kind === 'escort') return say('Escort', 124, 66, [ship('freighter', own, 32, 0, 60), ship('freighter', own, -32, -19, 60), ship('freighter', own, -32, 19, 60)], 'Three freighters');
   if (mix.kind === 'beacon') return say('Beacon', 78, 104, [ship('gatebeacon', 'rogue', 0, 0, 40, 104)], 'An old tender');
   if (mix.kind === 'wound') return say('Wound', 104, 70, [ship('livinghull', 'rogue', 0, 0, 104, 70)], 'A living hull');
   if (mix.kind === 'standoff') return say('Standoff', 200, 52, [ship('meridian', 'compact', -54, 0, 92, 48, true), ship('bastion', 'hegemony', 54, 0, 92, 48)], 'Two warships');

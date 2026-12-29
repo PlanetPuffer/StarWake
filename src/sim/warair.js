@@ -10,6 +10,7 @@ import { createFlierLots } from './groundfliers.js';
 import { roleMix } from './run.js';
 import { hostile } from './sides.js';
 import { SPOTTED_FOR } from './spotted.js';
+import { SAID } from './warwords.js';
 import { CROWD, nearestFoe } from './wing.js';
 
 /** The most of theirs at once, and of yours; a lot of theirs comes this often (s), the first as you arrive. */
@@ -29,10 +30,10 @@ export const OURS_HULL = 0.28;
 export const SALVOS = Object.freeze({ dart: Object.freeze({ shots: 3, rest: 1, hits: 2, lives: 1.3 }), strafer: Object.freeze({ shots: 6, rest: 0.7, hits: 1.8, lives: 1.3 }), gunboat: Object.freeze({ shots: 3, rest: 2.8, hits: 3, lives: 1.7 }) });
 /** A raid of theirs drops so many shells, each doing what those that fall on your base do, but dark, and let go of without a flash: they fall from a ship you can see. */
 export const LOAD = 8, BOMB = Object.freeze({ ...RAIDS.bomb, falls: true });
-/** A bombing run of yours: how many strafers, how many shells each and what one does (OURS_FIRE of it), how low they come (over the ground), from how far behind you, and the most and least they fly to it. */
+/** A bombing run of yours, for each lot of theirs that you broke, one run at a time (half of it at least shot down by you or your wing, or by anyone just after you hit it, and you had a hand in it): how many strafers, how many shells each and what one does (OURS_FIRE of it), how low they come (over the ground), from how far behind you, and the most and least they fly to it. */
 export const RUN = Object.freeze({ ships: 2, shells: 5, low: 46, behind: 300, way: [520, 1000], drops: 120, apart: 7, aside: 13, bomb: { damage: 80, blast: 16, flies: 1.1, lob: 4, falls: true }, leaves: 9 });
-/** Every second lot of theirs that you broke brings one, one run at a time: half of it at least shot down by you or your wing, or by anyone just after you hit it, and you had a hand in it. */
-export const WINS = 2;
+/** Their dropships have so many darts with them from this sector on, that fly so far ahead. */
+export const GUARD = Object.freeze({ from: 5, ships: 2, ahead: 90 });
 /** The most ships that are up in all, beside your wing. */
 export const AIR_MOST = THEIRS + YOURS + RUN.ships;
 
@@ -40,6 +41,7 @@ const HIGH = Object.freeze({ gunboat: [210, 260], frigate: [230, 300], sniper: [
 const DEEP = 90, UNDER = 230; // …and no more than this above that; the rest fight under this
 const TO_CRAWLER = 3, HOME = Object.freeze({ behind: [100, 420], aside: 200 }); // one lot of theirs in three goes for your command crawler; and where a lot that a crawler calls for comes from, behind it and to either side
 const COMES = Object.freeze({ light: [70, 190], ahead: [560, 760], ours: [240, 420], aside: 270, clear: 380 }); // over the ground, how far behind its own front a lot begins, how far aside, and no nearer to you than this
+const OUT = [0.3, 1.2];  // the battle won, theirs jump out one so long after another (s)
 const LOOK = 0.5;        // s between two looks for whom to fight
 const TURNS = 6;         // s one of theirs that one of your navy's has hit goes for that one
 const ON_YOU = 4;        // …and one you hit, for you
@@ -50,9 +52,9 @@ const FOREMOST = 5;      // a raid picks among so many of your foremost vehicles
 const _way = new Vector3(), _at = new Vector3(), _to = new Vector3();
 
 /**
- * `war`: `{ armies (yours first), places, field }` as groundwar.js has them. `world`: `{ sim, emit, lob, open(p) (is there room at p), fly(side, role, count, at, to) (a lot made at `at`, its nose to `to`), leave(ship) }`.
+ * `war`: `{ armies (yours first), places, field, crawlers, walker, quiet() (whether it is the breath between two waves of theirs), landed() (your dropship while it is on the ground or just off it, or null) }` as groundwar.js has them. `world`: `{ sim, emit, say(text) (a line in the comms), lob, open(p) (is there room at p), fly(side, role, count, at, to) (a lot made at `at`, its nose to `to`), leave(ship), flee(ship) (it jumps out) }`.
  */
-export function createWarAir({ sim, emit, lob, open, fly, leave }, { armies, places, field, crawlers = null, walker = null }, { rng, sector }) {
+export function createWarAir({ sim, emit, say, lob, open, fly, leave, flee }, { armies, places, field, crawlers = null, walker = null, quiet = () => false, landed = () => null }, { rng, sector }) {
   const { at } = field, [mine, foe] = armies, ground = (x, z) => sim.terrain.surfaceAt(x, z), p = sim.player;
   const along = (a, u) => (a.way > 0 ? u : (PLACES - 1) * APART - u); // (each army counts from its own end)
   const lots = [], bombers = [], bombing = new Set(), mix = roleMix(sector, null, 1, { [foe.side]: 1 });
@@ -85,8 +87,10 @@ export function createWarAir({ sim, emit, lob, open, fly, leave }, { armies, pla
 
   // ---------- theirs ----------
 
-  /** What raider `e` goes for: one of your foremost vehicles, or, one raid in three, a gun or bunker of your foremost post; whichever is nearest. */
+  /** What raider `e` goes for: your dropship while it is down; else one of your foremost vehicles, or, one raid in three, a gun or bunker of your foremost post; whichever is nearest. */
   function aim(e) {
+    const ferry = landed();
+    if (ferry) return ferry;
     if (e.lot?.crawls) { const c = crawlers.of(mine); if (c) return c.ship; }
     const posts = e.raid.job % 3 === 2;
     let best = null, least = Infinity;
@@ -112,14 +116,16 @@ export function createWarAir({ sim, emit, lob, open, fly, leave }, { armies, pla
       if (home) calls.delete(foe);
       lots.push(lot);
       ships.forEach((e, i) => { e.lot = lot; e.loose = (i + theirs.fliers.length) % 2 === 0; });
-      if (raid) emit({ type: 'armourRaid' });
+      if (raid) { emit({ type: 'armourRaid' }); say(SAID.raid); }
       else if (!home) theirs.owe(1); // one in two
     },
   });
   /** Whom each of theirs that is no raider goes for: you, or one in four one of your wing; one of your navy's that has just hit it; and while you hit nobody, half of them your navy's, or your armour with none of those up. */
   function marks() {
     const idle = sim.time - hitAt > IDLE;
+    const ferry = landed();
     armoured.length = 0;
+    if (ferry) for (const e of theirs.fliers) if (e.raid) e.raids = ferry;
     if (idle) for (const v of mine.driven.list) armoured.push(v.ship);
     for (const e of theirs.fliers) {
       if (e.raid || !e.alive) continue;
@@ -181,7 +187,14 @@ export function createWarAir({ sim, emit, lob, open, fly, leave }, { armies, pla
     for (const q of places) if (q.side === foe.side) for (const e of [q.gun, q.bunker]) if (e?.alive) return e;
     return null;
   }
-  let owed = 0;
+  let owed = 0, over = null, outs = 1;
+  /** Those of theirs that are left jump out, one after another. */
+  function goHome(dt) {
+    if ((outs -= dt) > 0) return;
+    outs = rng.range(...OUT);
+    const e = theirs.fliers.find((o) => o.alive);
+    if (e) flee(e);
+  }
   /** Two strafers set out from behind you for `on`, low. */
   function set(on) {
     const to = on.flight.position, dir = _way.copy(to).sub(p.flight.position).setY(0), off = dir.length();
@@ -198,7 +211,7 @@ export function createWarAir({ sim, emit, lob, open, fly, leave }, { armies, pla
       bombing.add(ship.id);
       bombers.push({ ship, way, k, spot: to.clone(), left: RUN.shells, past: 0 });
     }
-    if (ships.length) emit({ type: 'bombRun' });
+    if (ships.length) { emit({ type: 'bombRun' }); say(SAID.bombers); }
     return ships.length > 0;
   }
   function bombs(dt) {
@@ -239,6 +252,18 @@ export function createWarAir({ sim, emit, lob, open, fly, leave }, { armies, pla
     brings: [...mix.map(([role]) => ({ role, side: foe.side })), ...['strafer', ...ours.map(({ role }) => role)].map((role) => ({ role, side: mine.side }))],
     /** Whether ship `id` is, or was, one of your bombers. */
     bombs: (id) => bombing.has(id),
+    /** Dropship `ship` of theirs has set out: it has its darts with it, where there is room for them. */
+    guards(ship) {
+      if (sector < GUARD.from || theirs.fliers.length + GUARD.ships > THEIRS) return;
+      _at.copy(ship.flight.position).addScaledVector(_way.set(0, 0, -1).applyQuaternion(ship.flight.quaternion), GUARD.ahead);
+      _at.y = Math.min(_at.y, ground(_at.x, _at.z) + UNDER);
+      if (!open(_at)) return;
+      const lot = { ships: stays(fly(foe.side, 'dart', GUARD.ships, _at, _to.copy(p.flight.position).setY(_at.y))), guard: true, downed: 0, yours: false, home: null, crawls: false }; // (`guard`: breaking it wins no bombing run)
+      for (const e of lot.ships) e.lot = lot;
+      theirs.fliers.push(...lot.ships);
+    },
+    /** Your dropship has set out: one of their next lots is a raid. */
+    lures() { theirs.owe(1); },
     /** Crawler `c` (warcrawler.js) of army `a` asks for the next of its fliers. */
     call(a, c) { calls.set(a, c); },
     /** `ship` was hit by you. */
@@ -253,18 +278,26 @@ export function createWarAir({ sim, emit, lob, open, fly, leave }, { armies, pla
     /** `ship` is shot down, `by` 'player', 'wing' or anyone else. */
     fell(ship, by) {
       const { lot } = ship;
-      if (!lot) return;
+      if (!lot || lot.guard) return;
       if (by === 'player') lot.yours = true;
       if (by === 'player' || by === 'wing' || sim.time - ship.spottedAt <= SPOTTED_FOR) lot.downed++;
       if (lot.ships.some((e) => e !== ship && e.alive)) return;
       lots.splice(lots.indexOf(lot), 1);
       if (!lot.yours || lot.downed * 2 < lot.ships.length) return;
       spare++;
-      if (++broken % WINS === 0) owed++;
+      broken++;
+      owed++;
+    },
+    /** The battle is over: no more come, nobody bombs anything, and theirs go home if they lost it. */
+    ends(how) {
+      over = how;
+      theirs.leaveOff();
+      owed = 0;
     },
     step(dt) {
       theirs.step(dt);
-      if (!walker?.busy()) theirs.next(dt); // (while their walker is at you no more of them come)
+      if (over) { if (over === 'won') goHome(dt); return void bombs(dt); }
+      if (!walker?.busy() && !quiet()) theirs.next(dt); // (while their walker is at you no more of them come, nor in the breath between two waves)
       send(dt);
       if (owed > 0 && !bombers.length) { const on = foremost(); if (on && set(on)) owed--; }
       bombs(dt);

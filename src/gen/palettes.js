@@ -130,7 +130,7 @@ const FINISH = {
   raider: RAIDER_FINISH,
   creature: { finish: 'flesh', glare: 0.4 },
 };
-/** The finishes a rimmed hull can wear (the worn paint of your station and freighters, and every enemy faction's): the view keeps a rimmed hull of each ready. */
+/** The finishes a rimmed hull can wear (the worn paint of your station, and every enemy faction's): the view keeps a rimmed hull of each ready. */
 export const RIMMED_FINISHES = Object.freeze([...new Set([WORN_FINISH.finish, ...Object.values(FINISH).map((v) => v.finish)])]);
 
 /** The enemy types' light colours, grouped by what the type does: its name and that, for the Encounters tab. */
@@ -148,7 +148,7 @@ export const TYPE_COLORS = Object.freeze({
 // Each coloured type's group. A boss's parts wear the boss's palette; ground targets keep their own markers.
 const TYPE_GROUP = {
   dart: 'red', strafer: 'red', grazer: 'red', fork: 'red', anvil: 'red', gunboat: 'red', warden: 'red', dropship: 'red', rammer: 'amber', mimic: 'amber', sniper: 'violet',
-  frigate: 'orange', minelayer: 'orange', shielder: 'green', carrier: 'gold', dreadnought: 'gold', arsenal: 'gold', devilfish: 'gold', greatgate: 'gold', stormfort: 'gold', organ: 'gold', droneswarm: 'gold', commanddrone: 'gold', marker: 'orange', ghost: 'gold', maelstrom: 'gold', ovarch: 'gold', ironmaw: 'gold', prism: 'gold',
+  frigate: 'orange', minelayer: 'orange', shielder: 'green', carrier: 'gold', dreadnought: 'gold', arsenal: 'gold', devilfish: 'gold', greatgate: 'gold', stormfort: 'gold', organ: 'gold', droneswarm: 'gold', commanddrone: 'gold', marker: 'orange', ghost: 'gold', falseghost: 'gold', maelstrom: 'gold', ovarch: 'gold', ironmaw: 'gold', prism: 'gold',
   leech: 'lime', rider: 'lime', jelly: 'pink', spore: 'pink', relay: 'green', tender: 'orange', needlefin: 'amber', veilwing: 'amber', barbshell: 'red',
   pulsedrone: 'pink', // a pulse drone pulses a shockwave, as a jelly does
   scavenger: 'red', // a scavenger's spit is bolts

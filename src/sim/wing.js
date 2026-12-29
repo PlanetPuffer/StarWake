@@ -182,11 +182,11 @@ const atCharge = (sim, e) => (sim.station?.alive && sim.station.flight.position.
   || sim.freighters.some((f) => f.alive && f.convoy !== undefined && f.flight.position.distanceTo(e.flight.position) <= CONVOY_GUARD);
 
 /**
- * Fair game for a wingman: alive, targetable (never hidden, nor a jammed gear: see targeting.js sound), flying (never a ground target or a boss's pinned part), and
+ * Fair game for a wingman: alive, targetable (never hidden, nor a jammed gear: see targeting.js sound), flying (never a ground target, but one you have just hit in a battle on the ground: groundwar.js `forWing`; nor a boss's pinned part), and
  * not of your side (a fleet battle's fighters of your capital, see the world's makeShip `friendly`), nor a rival you have
  * agreed terms with (`terms`, see parley.js).
  */
-export const fair = (e) => !e.grounded && !e.friendly && !e.terms && sound(e); // (the dearest last)
+export const fair = (e) => (!e.grounded || e.forWing) && !e.friendly && !e.terms && sound(e); // (the dearest last)
 
 /**
  * Whether wingman `w` leaves `e` alone: an ally your side's capital launched (its `carrier`, see the world's
@@ -212,6 +212,7 @@ export const huntable = (w, e, sim) => fairFor(w, e) && (!yoursToTake(e) || e ==
 /** The enemy `w` fights now (its attacker or its hunt), while it is fair game; null while it flies with you. */
 export const foeOf = (w) => (w.mind.foe && fairFor(w, w.mind.foe) ? w.mind.foe : null);
 
+const FLIERS_FIRST = 400; // units: what is on the ground (see fair) counts as so much farther than whoever flies
 /**
  * How far `e` counts as from wingman `w`, hunting (see hunt), or Infinity when `w` would not hunt it: out of its roam
  * of you, or an ace that is neither your target nor its attacker. Your target counts nearer, and so does an enemy on
@@ -224,6 +225,7 @@ function weighed(w, e, sim, crew = sim.wing, mark = sim.player.target) {
   let d = e.flight.position.distanceTo(w.flight.position);
   if (!facing(e, w.flight.position)) d *= FACING_AWAY; // its hull is in the way from here
   if (e === mark) d *= habit === 'hunter' ? NUDGE * NUDGE : NUDGE;
+  if (e.grounded) d += FLIERS_FIRST;
   if (sideQuarry(e, sim)?.freighter) d *= RESCUE; // not while a decoy has it
   for (const o of crew) {
     if (o === w || !o.alive || o.mind.foe !== e) continue;

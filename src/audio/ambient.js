@@ -1,5 +1,5 @@
 // What the place itself does to be heard: the wind of a planet's air and of a comet's trail (one held sound, audio.js
-// setWind), and a dead ship's hull giving as you fly close to it.
+// setWind), a battle on the ground (setGuns), and a dead ship's hull giving as you fly close to it.
 import { Vector3 } from 'three';
 import { hullGap, nearHull } from '../sim/boss.js';
 import { gustStrength } from '../sim/hazards.js';
@@ -22,6 +22,14 @@ export function windOn({ player, playerParams, terrain, hazards, space }) {
   if (!player.alive) return 0;
   if (terrain) return Math.max(Math.min(1, player.flight.velocity.length() / playerParams.boostSpeed), gustStrength(hazards)); // its gusts rise on the same wind
   return space?.kind === 'comet' && shows(space) ? RUSH * trailNear(space, player.flight.position) : 0;
+}
+
+const LINE = [90, 700]; // units from where two armies meet, along the ground and up: right in it, and out of its own noise
+/** Over a battle on the ground (sim/groundwar.js) that is not over yet: how near you are to where the two armies meet, 0 to 1; null with none. */
+export function lineNear({ player, groundFight: g, terrain }) {
+  if (!player.alive || !g?.reckoning || g.over) return null;
+  const { x, y, z } = player.flight.position, off = Math.hypot(g.field.at.u(x, z) - g.front, y - terrain.surfaceAt(x, z));
+  return 1 - Math.min(1, Math.max(0, (off - LINE[0]) / (LINE[1] - LINE[0])));
 }
 
 const CLOSE = 120, GROANS = 2, APART = 40; // units from its hull, how many times in all, and seconds between them

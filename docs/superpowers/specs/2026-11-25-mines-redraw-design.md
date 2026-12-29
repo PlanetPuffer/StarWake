@@ -79,3 +79,12 @@ its outline is spiky where the drop's octahedron is not (its tips reach twice as
 horn's open root sits inside the body, so no slit shows; the beacon flash's duty and the arming glow; each owner's mine hue away from every drop hue; and the ordnance view still builds one `mine` mesh
 with normal (not additive) blending, placed at the mine's own position (no bob). One browser check of a mine beside
 a drop.
+
+## Redrawn again (space-small, December 2026)
+
+The owner picked mine B of `docs/mockups/space-wrecks/minesgate.jpg`: `src/render/mine.js`, ten blades round a banded heart.
+Every mine wears it: the minelayer's, the mortar's, the tender's, the courier's, a carrier's keel mines and the Ghost's (all one drawing, an
+enemy's), and, dark with lit tips as before, yours and the wing's, so there is one shape to learn and the colours say whose. A
+Bloom pilot's spore pods, the Starwake's stars and an ovarch's eggs are not mines and keep their own looks. An enemy's is drawn
+larger past 110 off, 1.8 times at 200 and 2.2 at most (4.2 out, well inside its fuse of 12); the red climbs its blades by
+`heat`: asleep, awake (it has a target), and within 2.2 fuses of it, about to blow.

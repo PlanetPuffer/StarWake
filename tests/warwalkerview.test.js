@@ -10,12 +10,12 @@ globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 
 const { createActors } = await import('../src/render/actors.js');
 const { createWalkerView } = await import('../src/render/walkerview.js');
-const { warSim } = await import('./groundwarkit.js');
+const { ENDLESS, warSim } = await import('./groundwarkit.js');
 const { DT, controls } = await import('./simkit.js');
 
 for (const id of ['siege', 'keep', 'gantry']) {
   test(`${id}: killed by your own shot as it strikes at your army, the frames after are drawn`, () => {
-    const sim = warSim({ seed: 1, walker: id }), w = sim.walker, scene = new Scene(), actors = createActors(sim, scene);
+    const sim = warSim({ seed: 1, walker: id, forces: { ...ENDLESS, theirs: [3, 1, 90] } }), w = sim.walker, scene = new Scene(), actors = createActors(sim, scene);
     const view = createWalkerView(sim, scene, new Vector3(300, 800, 200), actors.effects), eye = new Vector3();
     sim.invincible = true;
     const step = () => {

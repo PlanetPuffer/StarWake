@@ -2286,11 +2286,17 @@ it), and add new deferred findings here in the PR that defers them.
 
 ## The shield vehicle at Cairn
 
-- A siege gun with two of your guns as far off as each other may turn from one to the other and back for good, and never fire: its pivot moves as it turns, so each look finds the other nearer (`vehicles.js` `fire`, `pick`). Mended for one behind a shield vehicle, which lays on one till its shell is away; the same for every siege gun is the proper mend, but changes attacks before sector 6 and wants the balance measured.
-- A siege gun or flak tank that waits for another's place on a bend may stand so near the lane beside it that a tank behind it waits for as long as it lives (`vehicles.js` `held`; seen with three squads set down on one way in, east to section 2 and north to section 6, before this change as after).
+- A siege gun with two of your guns as far off as each other may turn from one to the other and back for good, and never fire: its pivot moves as it turns, so each look finds the other nearer (`vehicles.js` `fire`, `pick`). Mended for one behind a shield vehicle, which lays on one till its shell is away, and for every one in a battle of two armies; the same at Cairn is the proper mend, but changes attacks before sector 6 and wants the balance measured.
+- A siege gun or flak tank that waits for another's place on a bend may stand so near the lane beside it that a tank behind it waits for as long as it lives (`vehicles.js` `held`; seen with three squads set down on one way in, east to section 2 and north to section 6, before this change as after). In a battle on the ground it holds nobody for good: one barred there backs off and finds another way after 2.5 s (`warsquads.js` `BARRED`). Cairn still has it.
+- At Cairn a tank let out of a dropship that changes its way (`vehicles.js` `reroute`) may count as leaving the ship again, and fire at nothing for some points: `next` goes back to 1 with `exits` still set. Read, not seen.
   The mend is a queue that stops where the way is straight, its own change: it moves the balance, of raids and of sectors before 6 too. A shield vehicle and what it covers hold up none that would have got by without them (`baseshield.test.js`).
 
 ## The breaking wreck (duel-wreck)
 
 - A hit that holds its wound, and a thread cut at both ends, make no sound of their own (`starwakeWreck` `held`, `falls`).
 - The clear way out of the wreck is found for your line only: with a planet between, the Starwake can graze it on its way to the tear and leave with a few hundredths less hull.
+
+## Dead warships (space-wrecks)
+
+- Where a dead warship is torn deepest you hit it 0.29 of a radius (10 to 19 units) outside what is drawn; a shallower wound would close it, and look flatter.
+- One step of 4 to 5 ms is left when a wreck in two pieces is stripped: the first of `finishSteps` in `src/gen/shipkit/kit.js`, which copies every triangle before it yields.
