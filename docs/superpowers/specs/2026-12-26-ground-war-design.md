@@ -503,7 +503,7 @@ It drives in with the first squads and stands **behind its side's last place, of
 ### 7e. Colours (3 of three choices, built)
 
 *(Owner, 28 December: "Let's do B for the ground units. Maybe it's the fact that there's so much of blue or orange that make it seem so blended?")* Yes, and most of it is not paint: it is the pool of light each vehicle stands in.
-The two choices not taken are deleted (`git log -- docs/mockups/ground-war/sizes/colours.js` finds them); `scenes.mjs` there still takes the same pictures of the game (`battle`, `far`, `mixed-rocky`, `mixedfar-ice` and the like).
+The two choices not taken are deleted, their drawings with them; `scenes.mjs` in `docs/mockups/ground-war/sizes/` still takes the same pictures of the game (`battle`, `far`, `mixed-rocky`, `mixedfar-ice` and the like).
 
 **What the blue and orange are made of**: B in the battle's moment, one thing left out at a time, the share of the picture that is clearly blue or clearly orange (6.57% and 0.70% as it is):
 
