@@ -51,7 +51,7 @@ import { WALKER_FROM } from '../gen/walkerpath.js';
 import { FRONT_FROM } from './fronts.js';
 import { thirdsAt } from './vehicles.js';
 import { CRAWLER } from './warcrawler.js';
-import { WAR_UNITS, unitHull } from './warunits.js';
+import { WAR_UNITS, unitHull, unitPoints } from './warunits.js';
 import { walkerPay } from './walkerfight.js';
 
 /** A count as the prose writes it. */
@@ -528,7 +528,7 @@ function statsOf(id) {
   const sat = satelliteOf(id);
   if (sat) return { class: ROLE_STATS.rivalsat.class, hull: sat[0].hull, shield: 0, explodes: false, points: Math.round(10 * walkerPay(SATS_FROM) * SAT_PAY) }; // a small one's, where it is first met
   if (id === 'derelict') return { class: 'structure', hull: Math.round(rockHp(SATELLITE_MIDDLE)), shield: 0, explodes: false, points: 0 };
-  if (Object.hasOwn(WAR_UNITS, id)) return { class: ROLE_STATS.vehicle.class, hull: unitHull(id), shield: 0, explodes: false, points: 0 }; // (paid by its share of the battle)
+  if (Object.hasOwn(WAR_UNITS, id)) return { class: ROLE_STATS.vehicle.class, hull: unitHull(id), shield: 0, explodes: false, points: unitPoints(id, frontFrom(WAR_UNITS[id][0])) }; // (its share of the battle's pay, where it is first met)
   if (Object.hasOwn(STRUCTURES, id)) {
     const s = STRUCTURES[id];
     return { class: s.class, hull: s.hp, shield: 0, explodes: s.blast !== null, points: s.points };

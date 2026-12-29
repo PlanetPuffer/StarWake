@@ -123,6 +123,7 @@ export function flyFront({ role = 'attack', sector = 5, seed = 1, hands = 'avera
     watch?.(sim, out);
   }
   for (const e of mine) if (!e.alive) out.lost++;
+  if (g.over && p.alive) sim.step(DT, controls(sim)); // (the sector's clear is paid a step after)
   const { broken, force } = g.reckoning;
-  return { ...out, won: g.over === 'won', stuck: p.alive && !g.over, died: !p.alive, killer: p.alive ? null : sim.enemies.find((e) => e.id === sim.hurtYou.by)?.role ?? 'crash', dry: g.reckoning.dry, taken: (60 * out.taken) / out.seconds, you: broken.you / force, wing: broken.wing / force, army: broken.army / force, held: g.places.filter((q) => q.side === g.yours).length };
+  return { ...out, paid: Math.round(sim.score / 10), won: g.over === 'won', stuck: p.alive && !g.over, died: !p.alive, killer: p.alive ? null : sim.enemies.find((e) => e.id === sim.hurtYou.by)?.role ?? 'crash', dry: g.reckoning.dry, taken: (60 * out.taken) / out.seconds, you: broken.you / force, wing: broken.wing / force, army: broken.army / force, held: g.places.filter((q) => q.side === g.yours).length };
 }

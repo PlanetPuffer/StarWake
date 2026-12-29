@@ -918,6 +918,8 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     warped: false, // this sector is left through its gate, and what it leads to is known (see atWarp)
     attack: null,  // the attack on your base offered at this warp: its card (see baseattack.js attackCard), or null
     both: null,    // …and the record of one fought on its ground and over it, from one crossing to the next (see baseboth.js), or null
+    front: null,   // the battle on its planet's ground (its card's `front`), or null
+    fronts: NO_FRONTS, // …and how many the run has won and lost
     fight: null,   // the attack on your base this sector is (its card's `fight`), till it is settled
     held: null,    // how the last attack on it ended, `{ by, fell, broken }`, told in this sector, or null
     attacksHeld: 0, // attacks on your base beaten, each a point of mastery and two of standing more than the clear
@@ -1402,8 +1404,8 @@ const attacksHeld = (run, sim) => run.attacksHeld + (sim.cleared && isBaseFight(
 const frontEnd = (sim) => (sim.front ? sim.groundFight?.over ?? null : null);
 /** The battles on the ground the run has won and lost if it ends now in `sim`'s sector: `{ won, lost }`. */
 function frontsFought(run, sim) {
-  const fought = run.fronts ?? NO_FRONTS, end = frontEnd(sim);
-  return end ? { ...fought, [end]: fought[end] + 1 } : fought;
+  const end = frontEnd(sim);
+  return end ? { ...run.fronts, [end]: run.fronts[end] + 1 } : run.fronts;
 }
 
 /** The squadron sectors the run has cleared if it ends now in `sim`'s sector: those behind, and this one once cleared. */

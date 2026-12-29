@@ -96,6 +96,7 @@ const HELD = {
     walkercore: 250,
     waybuoy: 241,
   },
+  'Ground war': { frontline: 1, bunker: 2, shieldvehicle: 3, greatrockets: 4, arcgun: 5, commandcrawler: 6 },
   Guards: {
     anvil: 20,
     fork: 10,
@@ -127,7 +128,7 @@ const HELD = {
   },
 };
 
-test('the encounters are in nine sections, each in its own, none lost and each once', () => {
+test('the encounters are in ten sections, each in its own, none lost and each once', () => {
   assert.deepEqual(ENCOUNTER_SECTIONS.map((s) => s.title), Object.keys(HELD));
   assert.deepEqual(ENCOUNTER_IDS, ENCOUNTER_SECTIONS.flatMap((s) => s.ids));
   assert.equal(new Set(ENCOUNTER_IDS).size, ENCOUNTER_IDS.length);
