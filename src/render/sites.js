@@ -13,7 +13,7 @@ import { BLOOM_PAINT, DEFENCE_PAINTS } from '../gen/palettes.js';
 import { createKit, SLOTS } from '../gen/shipkit/kit.js';
 import { FIT, WORKS } from '../gen/shipkit/works.js';
 import { NESTLINGS, NEST_SHELL } from '../gen/shipkit/bloomshells.js';
-import { groundPaints, shares } from './groundlook.js';
+import { groundPaints, shares, shellShares } from './groundlook.js';
 import { createMoves } from '../gen/shipkit/motion.js';
 import { shipMaterial } from './kitship.js';
 import { shellMaterial, shellPaints } from './shellcoat.js';
@@ -152,7 +152,11 @@ function worksMaterial(paints, rim) {
   return onGround(material);
 }
 /** What the shell's shader draws of a nest. */
-const nestMaterial = (paints) => onGround(shellMaterial(shipMaterial(paints, { moves: createMoves([]) }).userData.u, { inner: BLOOM_PAINT[NEST_SHELL.inner], size: NEST_SHELL.size }));
+function nestMaterial(paints) {
+  const { u } = shipMaterial(paints, { moves: createMoves([]) }).userData;
+  u.uShare.value = shellShares(paints);
+  return onGround(shellMaterial(u, { inner: BLOOM_PAINT[NEST_SHELL.inner], size: NEST_SHELL.size }));
+}
 
 /** `material` in the radial fog the ground under it wears, over its own shader: a program of its own. */
 function onGround(material) {

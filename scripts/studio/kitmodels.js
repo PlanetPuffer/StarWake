@@ -109,8 +109,8 @@ const MEANT = {
   'turret pd compact': turns(-0.42, 1.69), 'turret pd hegemony': turns(-0.42, 1.69),
   'turret heavy compact': turns(1.37, 3.92, { ring: false, dips: true }), 'turret heavy hegemony': turns(1.37, 3.92, { dips: true }),
   'creature spitter': [
-    { kind: 'carried', part: 'moving part 7 (hinge 0, 3, -0.3)', why: 'the light in its throat, shut in by its jaws' },
-    { kind: 'cuts', part: 'moving part 7 (hinge 0, 3, -0.3)', why: 'the same light, down its neck as its head lifts' },
+    { kind: 'carried', part: 'moving part 7 (hinge 0, 3, -0.29)', why: 'the light in its throat, shut in by its jaws' },
+    { kind: 'cuts', part: 'moving part 7 (hinge 0, 3, -0.29)', why: 'the same light, down its neck as its head lifts' },
   ],
   arsenal: ['hatch-1', 'hatch-2', 'reload'].map((part) => ({ kind: 'loose', part, why: 'a missile rising out of its cell as it is launched' })),
   'defence popup': [

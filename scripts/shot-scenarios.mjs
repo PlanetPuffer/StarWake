@@ -6977,7 +6977,7 @@ export const SCENARIOS = {
       return [
         ...launchRun(side, 9), ...invincible,
         ...(kinds.includes('ground') ? [...SURFACE('alien'), CALM, { call: STILL_ROW }, { settle: 1.5 }, { call: `(starwake.loop.setPaused(true), 'ok')` }, ...both(['spitter', 'eggsac', 'broadhive', 'tallhive', 'pod', 'spire']), { call: BY_FLOATING(`window.__still.pod`, 26) }, HUD_OFF, { shot: 'nest' }, { call: `(starwake.loop.setPaused(false), 'ok')` }] : []),
-        ...(kinds.includes('space') ? [{ call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedWith('belt', 'rock', seed ?? 5) }), `starwake.sim.plan.environment === 'belt'`) }, { settle: 3 }, { call: STILL_SPACE }, { settle: 0.3 }, { call: `(starwake.loop.setPaused(true), 'ok')` }, ...both(['mimic', 'jelly', 'spore', 'awake'])] : []),
+        ...(kinds.includes('space') ? [{ call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedWith('belt', 'rock', seed ?? 5) }), `starwake.sim.plan.environment === 'belt'`) }, { settle: 3 }, { call: STILL_SPACE }, { settle: 1.5 }, { call: `(starwake.loop.setPaused(true), 'ok')` }, ...both(['mimic', 'jelly', 'spore', 'awake'])] : []),
       ];
     },
   },

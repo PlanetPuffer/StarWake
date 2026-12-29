@@ -893,6 +893,15 @@ export const SCENES = {
   cityday: `${SURFACE('city', 60)} chord('KeyL'); sw.advance(1 / 60);`, // the next palette: by day (the city scenes' own is a night one)
   dome: SURFACE('city', 0, `{ const d = sw.sim.domes[0]; ${FACE('{ x: d.center.x, y: d.center.y + d.radius * 0.2, z: d.center.z }', '{ x: d.center.x + 400, y: d.center.y + d.radius * 0.2, z: d.center.z }')} }`), // a shield dome round the view
   alien: SURFACE('alien', 60),
+  nest: SURFACE('alien', 0, `{ // the Bloom's rooted creatures, more than stand about any one nest, all in view
+    const s = sw.sim, f = s.player.flight, h = (x, z) => s.terrain.surfaceAt(x, z);
+    for (const e of s.enemies) e.alive = false;
+    s.invincible = true;
+    for (let i = 0; i < 4; i++) { s.spawnGround('spitter', i * 34 - 51, -90, 5 + i, { objective: false }); s.spawnGround('hive', i * 50 - 75, -210, 977 * (i + 1), { objective: false }); }
+    for (let i = 0; i < 3; i++) s.spawnGround('eggsac', i * 50 - 50, -145, 5 + i, { objective: false });
+    sw.advance(1 / 60);
+    f.position.set(0, h(0, 0) + 55, 0); f.velocity.set(0, 0, -1);
+  }`),
   wall: SURFACE('ice', 0, `{ // four flak batteries and four pop-up guns at their dearest, two walls' rings before you (flak guns where a build has neither)
     const s = sw.sim, f = s.player.flight, V = f.position.constructor, put = (role, x, z) => { try { return s.spawnGround(role, x, z, 7, { objective: false }); } catch { return s.spawnGround('flak', x, z, 7, { objective: false }); } };
     for (const e of s.enemies) e.alive = false;

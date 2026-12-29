@@ -371,6 +371,9 @@ export function wantRaiders(groups, holder) {
   }
 }
 
+/** Ask for the spore, which a jelly or a hive sends out at you with no warning. */
+export const wantSpore = () => { for (const fine of [false, true]) want({ ground: 'spore' }, fine); };
+
 /** Ask for boss `role`'s hull and all it carries, those that are drawn with the kit, ahead of its arrival. */
 export function wantBoss(role) {
   for (const part of BOSS_PARTS[role] ?? []) for (const fine of [false, true]) want(raiderSpec(part, 'alone'), fine);

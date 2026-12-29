@@ -14,7 +14,7 @@ const PAINT = { body: 0xb9ae95, patch: 0xd0c7b0, metal: 0x94876d, accent: 0x7438
 /** The paints of a creature whose light is `inner`. */
 export const shellPaints = (inner) => ({ ...Object.fromEntries(Object.entries(PAINT).map(([slot, hex]) => [slot, new THREE.Color(hex)])), vein: new THREE.Color(inner) });
 
-const FILL = 0.2;        // the share of its paint it gives off, so it reads in the dark
+export const SHELL_FILL = 0.2; // the share of its paint it gives off, so it reads in the dark: the least (groundlook.js shellShares)
 const RIPPLE = 0.7;      // the light runs out from where it was struck for this long (s)…
 const RUNS = 3.4;        // …this many plates' widths a second…
 const SPLIT = 1.75;      // …and the plates crack this many widths round it, and round each wound that is wide open
@@ -22,11 +22,12 @@ const is = (...names) => names.map((name) => `k == ${SLOTS.indexOf(name)}`).join
 
 const VERTEX = `
 attribute float slot; attribute float lit; attribute vec4 laid; attribute vec2 flow;${MOVES}
-uniform vec3 uPaint[${SLOTS.length}];
+uniform vec3 uPaint[${SLOTS.length}]; uniform float uShare[${SLOTS.length}];
+varying float vShare;
 varying vec3 vPaint, vAt, vNow, vEye; varying vec4 vLaid; varying vec3 vFlow; varying float vKind;
 void main() {
   int k = int(slot + 0.5);
-  vPaint = uPaint[k]; vLaid = laid; vFlow = vec3(flow, clamp((lit - 0.25) / 0.75, 0.0, 1.0)); vAt = position;
+  vPaint = uPaint[k]; vShare = uShare[k]; vLaid = laid; vFlow = vec3(flow, clamp((lit - 0.25) / 0.75, 0.0, 1.0)); vAt = position;
   vKind = ${is(LIGHT)} ? 3.0 : ${is(GLASS)} ? 4.0 : ${is(STONE)} ? 2.0 : ${is(PLUM, DARK)} ? 0.0 : 1.0;
   vec3 movedAt = position, movedNormal = normal;
   if (part > -0.5) carry(movedAt, movedNormal);
@@ -34,6 +35,7 @@ void main() {
   vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz;`;
 
 const PARS = `
+varying float vShare;
 varying vec3 vPaint, vAt, vNow, vEye; varying vec4 vLaid; varying vec3 vFlow; varying float vKind;
 uniform vec3 uInner, uRim, uWound[${WOUNDS}]; uniform float uOpen[${WOUNDS}], uVein; uniform vec4 uShell, uStruck; // uShell: how far the light has run up it before it acts, how dead it is, its middling plate's width; uStruck: where it was hit, and how long ago (0 to 1; 1: long since)
 float hiveRidge = 0.0, kBone, kStone, kLight, kGlass, kDark, cracked, inside, broken, near;
@@ -79,7 +81,7 @@ const LIT = `
     float facing = saturate( abs( dot( normal, normalize( vViewPosition ) ) ) ), alive = 1.0 - uShell.y, full = uVein, shade = vFlow.z;
     float run = uShell.x > 0.0 ? exp( -pow( ( vFlow.x - uShell.x * 1.1 ) / 0.2, 2.0 ) ) + 0.6 * step( vFlow.x, uShell.x ) : 0.0;
     vec3 hot = uInner * vec3( 1.1, 1.7, 1.4 ) + vec3( 0.06, 0.05, 0.02 ), leak = uInner * vec3( 1.0, 1.9, 1.2 ) + vec3( 0.0, 0.05, 0.02 );
-    totalEmissiveRadiance = diffuseColor.rgb * ${FILL.toFixed(2)} * ( 0.5 + 0.5 * shade );
+    totalEmissiveRadiance = diffuseColor.rgb * vShare * ( 0.5 + 0.5 * shade );
     // What light gets out between the plates lies on whatever is deep among them.
     float deep = pow( 1.0 - shade, 2.0 );
     totalEmissiveRadiance += leak * diffuseColor.rgb * ( 1.5 * deep + inside * 2.2 ) * full * ( 1.0 + 0.8 * run ) * ( kBone + kDark ) * alive;

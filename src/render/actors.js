@@ -27,7 +27,7 @@ import { createLanderShields } from './landershield.js';
 import { createRaiderPlates } from './raiderplates.js';
 import { createStalkerLook } from './stalkerlook.js';
 import { raiderTell } from './raidertells.js';
-import { buildSlices, pending, specOf, want, wantBoss, wantPilot, wantPlated, wantRaiders } from './kitbuild.js';
+import { buildSlices, pending, specOf, want, wantBoss, wantPilot, wantPlated, wantRaiders, wantSpore } from './kitbuild.js';
 import { createPackView } from './pack.js';
 import { wantDiver } from './diverview.js';
 import { wantFort } from './fortview.js';
@@ -1097,6 +1097,7 @@ export function* buildActors(sim, root, shade = null) {
       let hurry = false;
       for (; pending(hurry) > 0; hurry = yield) buildSlices(BUILD_MS);
       wantRaiders(raidersAhead(sim, read), sim.raiders);
+      wantSpore();
       wantDiver(sim);
       wantFort(sim);
       for (; !hurry && pending() > 0; hurry = yield) buildSlices(BUILD_MS);
