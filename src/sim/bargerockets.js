@@ -28,6 +28,7 @@ export const ROCKETS = Object.freeze({ first: 4, tell: 0.9, apart: 0.42, rest: O
  */
 export const CORKSCREW = Object.freeze({ from: 3, first: 1, every: Object.freeze([0, 0, 16, 12]), tell: 1.9, stands: 0.6, apart: 0.09, near: 300, reach: 950, winds: 3, round: 55, opens: 0.9, speed: 230, long: 1150, fuse: 16, damage: 24 });
 const SPUN = 12 / 9, PER_SECOND = Object.freeze({ notch: 4, spin: 14 }); // how fast a drum turns, a notch at a time and let go (radians a second)
+const COMES = 8;     // a drum that is not round to its mark in so long gives it up
 const LEAVES = 0.24; // seconds a corkscrew's rocket flies straight, out of its tube, before it winds
 const OWN = 1.2;     // for so long a rocket is not asked about the drum it left
 const PLATE = 5;     // half as thick as a rocket is where it meets her
@@ -162,21 +163,21 @@ export function stepRockets(ship, sim, dt, io, { lay, heldBy, told, turnOf }) {
   /** A salvo a step on. */
   function fire() {
     const p = r.part, { who } = r, d = p.ai, R = ROCKETS;
-    if (!who.alive || !io.may(who) || (who === sim.player && !ai.seen) || (d.left === 0 && r.next <= 0)) return over();
+    if (!who.alive || !io.may(who) || (who === sim.player && !ai.seen)) return over();
     r.t += dt;
     r.next -= dt;
     const off = lay(ship, p, who.flight.position, dt), from = tubeOf(p, _to, _way), far = who.flight.position.distanceTo(from);
-    if (r.t < R.tell || r.next > 0 || d.left === 0) return undefined;
+    if (r.t < R.tell || r.next > 0) return undefined;
     const round = Math.abs((TUBES - d.left) * NOTCH - d.turned) < 0.02;
     if (off > R.aim || !round || !within(p, who.flight, R) || !clearLine(ship, from, _b.copy(from).addScaledVector(_way, far), R.pad, r.own)) {
-      if (off > R.aim || !round || (r.blocked += dt) < R.gives) { if (r.t > R.tell + 12) over(); return undefined; } // it is coming round, or waits for its way to clear
+      if (off > R.aim || !round || (r.blocked += dt) < R.gives) { if (r.t > COMES + 8 * R.apart) over(); return undefined; } // it is coming round, or waits for its way to clear
       return over();
     }
     r.blocked = 0;
     r.next = R.apart;
     const odd = 1 + R.differs * Math.sin(r.flying.length * 2.4 + d.left * 1.7), f = send(R.speed, { damage: R.damage, life: R.life, target: who, targetId: who.id }, 'rocket');
     if (f) Object.assign(f, { turn: R.turn * odd, speed: R.speed * (2 - odd) });
-    return undefined;
+    return d.left === 0 ? over() : undefined;
   }
 
   /** A corkscrew a step on: the drum spinning, its line laid, then all eight. */
@@ -188,7 +189,7 @@ export function stepRockets(ship, sim, dt, io, { lay, heldBy, told, turnOf }) {
       if (d.left === 0) return over();
       if ((r.next -= dt) > 0) return undefined;
       r.next += C.apart;
-      const i = TUBES - d.left, f = send(C.speed, { damage: C.damage, fuse: C.fuse, life: C.long / C.speed + LEAVES }, 'winds');
+      const i = TUBES - d.left, f = send(C.speed, { damage: C.damage, fuse: C.fuse, life: C.long / C.speed + LEAVES }, 'uncoils');
       if (!f) return over(); // no room for one more in the air
       d.turned = (i + 1) * NOTCH;
       f.wind = { start: f.o.pos.clone(), way: _way.clone(), on: _a.copy(f.o.pos).sub(screw.from).dot(screw.dir), from: screw.from.clone(), dir: screw.dir.clone(), at: i * NOTCH };
@@ -203,12 +204,12 @@ export function stepRockets(ship, sim, dt, io, { lay, heldBy, told, turnOf }) {
     screw.dir.copy(screw.aim).sub(screw.from);
     screw.far = screw.dir.length();
     screw.dir.divideScalar(screw.far);
-    const clear = off <= ROCKETS.aim && windsClear(ship, screw.from, screw.dir, screw.far + 120, r.own);
+    const round = off <= ROCKETS.aim, clear = round && windsClear(ship, screw.from, screw.dir, screw.far + 120, r.own);
     if (screw.mode === 'spins' && screw.t >= C.tell - C.stands && clear) {
       screw.mode = 'laid';
       screw.t = C.tell - C.stands;
       told(ai, 'laid', screw.from, who);
-    } else if (!clear && ((r.blocked += dt) > ROCKETS.gives || screw.mode === 'laid')) return over();
+    } else if (!clear && (screw.mode === 'laid' || (round && (r.blocked += dt) > ROCKETS.gives) || r.t > COMES)) return over();
     if (screw.mode === 'spins' || screw.t < C.tell) return undefined;
     Object.assign(screw, { mode: 'flies', left: C.long / C.speed + TUBES * C.apart });
     d.turned = 0;

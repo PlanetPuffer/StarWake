@@ -11,7 +11,7 @@ const world = (p) => p.map((v) => v * UNIT);
 /** A turret's frame on her roof (`up` 1) or hung under her (-1): its right, up and aft in hers. */
 const frameOf = (up) => [[up, 0, 0], [0, up, 0], [0, 0, 1]];
 /** Her three rocket drums: where each one's foot stands, and which way up. `high`: its trunnions over its foot; `s`: its size; `tubes`: how many are bored in it; `rests`: how far along it the head of a rocket in one lies. */
-export const DRUM = { s: 0.9, high: 13.8, round: 13.2, pitch: [-8 * DEG, 78 * DEG], rate: [0.5, 0.4], mouth: [0, 4.3, -14.6], tubes: 8, rests: -5.8 };
+export const DRUM = { s: 0.9, high: 13.8, round: 13.2, pitch: [-20 * DEG, 78 * DEG], rate: [0.5, 0.4], mouth: [0, 4.3, -14.6], tubes: 8, rests: -5.8 };
 export const DRUMS = [{ at: [25, 9.6, -26], up: 1 }, { at: [-25, 9.6, -12], up: 1 }, { at: [0, -12.6, 18], up: -1 }].map((d) => ({ ...d, frame: frameOf(d.up), pivot: [d.at[0], d.at[1] + d.up * DRUM.high * DRUM.s, d.at[2]] }));
 /**
  * Her holding beam's emitter, on a tower at her stern that lifts it over her own gantries and drums: the tower's foot and head, the

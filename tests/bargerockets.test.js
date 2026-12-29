@@ -9,22 +9,24 @@ import { CORKSCREW, ROCKETS } from '../src/sim/bargerockets.js';
 import { warned } from '../src/sim/bossquarry.js';
 import { barrel } from '../src/sim/pivots.js';
 import { messageFor } from '../src/ui/messages.js';
+import { flyBoss } from './bossquarrykit.js';
 import { DT, arena, controls } from './simkit.js';
 
 const V = (...p) => new Vector3(...p);
 /** She at rest in the middle, you `at`; only her drums at work, the first `wait` seconds from now. */
-function meet(at = V(560, 160, 120), { wait = 0.1, stage = 1, wing = 0, still = true } = {}) {
-  const sim = arena({}, wing ? { wingmen: wing } : {}, 3);
+function meet(at = V(560, 160, 120), { wait = 0.1, stage = 1, loadout = {}, still = true } = {}) {
+  const sim = arena(loadout, {}, 3);
   sim.player.flight.position.copy(at);
   const boss = sim.spawnBoss(V(), 'barge');
   for (const s of [boss, ...boss.parts]) s.arrival = 0;
   boss.flight.quaternion.identity();
   sim.invincible = false;
   sim.player.flight.throttle = 0;
-  sim.player.dmg.shield = 0;
+  Object.assign(sim.player.dmg, { shield: 0, shieldMax: 0 });
   boss.ai.turnIn.wait = boss.ai.scrap.wait = boss.ai.grip.wait = 1e9;
   boss.ai.rockets.wait = wait;
   boss.ai.rockets.winds = stage >= CORKSCREW.from ? 0 : 1e9;
+  boss.phase = stage;
   if (stage > 1) boss.dmg.hull = boss.dmg.hullMax * (1 - (stage - 1) / 4 - 0.01);
   const m = { sim, boss, r: boss.ai.rockets, drums: boss.parts.filter((p) => p.role === 'rocketdrum'), events: [], hits: [], at: at.clone(), still };
   return m;
@@ -74,11 +76,12 @@ test('a drum sends its eight one after another, each from the tube it lay in and
 test('an empty drum fills again tube by tube in nine seconds, and fires again; the others have their turn between', () => {
   const m = meet();
   let drum = null;
+  m.sim.invincible = true;
   assert.ok(on(m, 20, () => (drum ??= m.r.part) && drum.ai.left === 0));
   const counts = new Set();
   let t = 0;
   assert.ok(on(m, 12, () => drum.ai.left === 8, { each: () => { t += DT; counts.add(drum.ai.left); } }));
-  assert.ok(Math.abs(t - ROCKETS.refill) < 0.3, `${t.toFixed(2)} s`);
+  assert.ok(Math.abs(t - ROCKETS.refill) < 0.1, `${t.toFixed(2)} s`);
   assert.equal(counts.size, 8);
   const fired = new Set();
   on(m, 60, () => false, { each: () => { if (m.r.part) fired.add(drumOf(m)); } });
@@ -101,7 +104,7 @@ test('all round her, no rocket passes through any of her, and most places are fi
     } });
     if (!n) blind.push([...place, stage]);
   }
-  assert.ok(blind.length <= 2, `not fired at: ${blind.join(' | ')}`);
+  assert.ok(blind.every(([x, y, z]) => (x === 0 && z === 750) || (x === 380 && y === -30)), `only dead astern of her tower, and hard by her flank, does no drum see you:: ${blind.join(' | ')}`);
 });
 
 test('a drum that cannot see you holds its fire: with her other drums gone, one on the roof fires at nobody right under her', () => {
@@ -125,8 +128,7 @@ test('a rocket is shot down by one bolt, and does no harm then', () => {
   assert.ok(m.events.filter((e) => e.what === 'rocket').length >= 8);
   assert.equal(m.sim.player.dmg.hull, hull);
   const hit = meet(V(620, 200, 0)); // …and left alone they hurt
-  on(hit, 12, () => hit.sim.player.dmg.hull < hull);
-  assert.ok(hit.sim.player.dmg.hull < hull);
+  assert.ok(on(hit, 14, () => hit.sim.player.dmg.hull < hull));
 });
 
 test('a drum broken fires no more, mid-salvo too; the others go on; with all three gone there are no more rockets', () => {
@@ -134,6 +136,7 @@ test('a drum broken fires no more, mid-salvo too; the others go on; with all thr
   assert.ok(on(m, 12, () => m.r.part && m.r.part.ai.left === 5));
   const drum = m.r.part;
   drum.alive = false;
+  on(m, 2 * DT);
   let more = 0;
   on(m, 30, () => false, { each: () => { if (m.r.part === drum) more++; } });
   assert.equal(more, 0);
@@ -146,16 +149,21 @@ test('a drum broken fires no more, mid-salvo too; the others go on; with all thr
   assert.equal(m.events.length, 0);
 });
 
-test('cloaked, they lose you and none is sent; a decoy draws those that come', () => {
-  const m = meet();
+test('cloaked, you are sent no more of them (what flies finds you still, as any missile does); a decoy draws those that come', () => {
+  const m = meet(undefined, { loadout: { modules: [{ id: 'cloak', level: 5 }] } });
   assert.ok(on(m, 12, () => hers(m).length >= 3));
-  m.sim.player.cloaked = true;
-  m.sim.player.unseen = true;
-  on(m, 0.2);
-  const n = m.events.filter((e) => e.what === 'rocket').length;
-  assert.ok(hers(m).every((o) => o.target === null), 'they fly on straight');
-  on(m, 6, () => false, { each: () => { m.sim.player.cloaked = m.sim.player.unseen = true; } });
-  assert.equal(m.events.filter((e) => e.what === 'rocket').length, n);
+  on(m, 0.1, () => false, { keys: { modules: [true, false] } });
+  assert.ok(m.sim.player.unseen, 'you are cloaked');
+  const sent = () => m.events.filter((e) => e.what === 'rocket').length, n = sent();
+  on(m, 1.5);
+  assert.ok(m.sim.player.unseen);
+  assert.equal(sent(), n);
+  const d = meet();
+  d.sim.player.consumables = [{ id: 'decoy', count: 1 }];
+  assert.ok(on(d, 12, () => hers(d).some((o) => o.pos.distanceTo(d.at) < 200)));
+  on(d, 0.05, () => false, { keys: { useConsumable: true } });
+  assert.ok(d.sim.decoy, 'a decoy out');
+  assert.ok(on(d, 2, () => hers(d).some((o) => o.target === d.sim.decoy)), 'one goes for it');
 });
 
 /** You at `off` from the line of a corkscrew aimed at one who stands at `at`, once it is laid: what it took off you. */
@@ -165,6 +173,7 @@ function wound(off, at = V(640, 260, 0)) {
   const { from, dir } = r.screw, along = V().copy(m.at).sub(from).dot(dir), side = V(0, 1, 0).addScaledVector(dir, -dir.y).normalize();
   m.at.copy(from).addScaledVector(dir, along).addScaledVector(side, off);
   assert.ok(on(m, 3, () => hers(m).length === 8), 'eight of them, all at once');
+  on(m, 2 * DT);
   r.wait = 1e9;
   on(m, 9, () => hers(m).length === 0);
   assert.equal(hers(m).length, 0, 'they burn out');
@@ -179,7 +188,7 @@ test('the corkscrew: its middle is safe, and wide of it; its wall is not, wherev
 
 test('it is told of before it comes, in the comms alone; it begins on nobody she holds, and not before her third stage', () => {
   const { m } = wound(0), { sim, boss } = m, ev = m.events.find((e) => e.what === 'spins');
-  assert.ok(ev && m.events.findIndex((e) => e.what === 'spins') < m.events.findIndex((e) => e.what === 'winds round'));
+  assert.ok(ev && m.events.findIndex((e) => e.what === 'spins') < m.events.findIndex((e) => e.what === 'uncoils'));
   const said = messageFor(ev, sim);
   assert.match(said.news.text, /MIDDLE/);
   assert.equal(said.centre, undefined);
@@ -200,22 +209,22 @@ test('shot at as it comes, the corkscrew has a hole in it to go through', () => 
   const { from, dir } = m.r.screw, along = V().copy(m.at).sub(from).dot(dir), side = V(0, 1, 0).addScaledVector(dir, -dir.y).normalize();
   m.at.copy(from).addScaledVector(dir, along).addScaledVector(side, CORKSCREW.round);
   on(m, 3, () => hers(m).length === 8);
+  on(m, 2 * DT);
+  m.r.wait = 1e9;
   for (const o of hers(m)) m.sim.projectiles.spawn({ pos: o.pos.clone().addScaledVector(dir, 20), vel: dir.clone().multiplyScalar(-600), damage: 1, owner: 'player', life: 0.2, radius: 2 });
   on(m, 8);
   assert.equal(m.sim.player.dmg.hull, hull);
 });
 
 test('they go for your squadmates too, who see it is for them; and it is said whose it is', () => {
-  const m = meet(V(620, 200, 0), { wing: 2 });
-  m.sim.invincible = true;
-  let at = 0, seen = 0;
-  on(m, 90, () => false, { each: () => {
-    for (const w of m.sim.wing) w.dmg.hull = w.dmg.hullMax;
-    const { who } = m.r;
-    if (who && who !== m.sim.player && m.sim.wing.includes(who)) { at++; if (warned(m.boss, who, m.sim.time)) seen++; }
+  let at = 0, seen = 0, said = 0, yours = 0;
+  for (const seed of [1, 2]) flyBoss({ boss: 'barge', number: 8, wing: 3, mates: 3, seed, seconds: 90, hands: () => (sim) => controls(sim, { throttle: 0 }), watch(sim, events) {
+    const { who } = sim.boss.ai.rockets;
+    if (who === sim.player) yours++;
+    else if (who) { at++; if (warned(sim.boss, who, sim.time)) seen++; }
+    for (const e of events) if (e.type === 'barge' && e.what === 'opens' && e.mate && /^ROCKETS ON /.test(messageFor(e, sim)?.news.text)) said++;
   } });
-  assert.ok(at > 0, 'a salvo at a wingman');
-  assert.ok(seen > at * 0.9, `${seen} of ${at}`);
-  const ev = m.events.find((e) => e.what === 'opens' && e.mate);
-  assert.match(messageFor(ev, m.sim).news.text, /^ROCKETS ON /);
+  assert.ok(at > 0 && yours > 0, `${at} steps at a wingman, ${yours} at you`);
+  assert.ok(seen > at * 0.95, `${seen} of ${at}`);
+  assert.ok(said > 0);
 });
