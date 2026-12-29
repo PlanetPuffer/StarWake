@@ -29,7 +29,8 @@ const POOL = 1e6;                       // held over their own hull, so that no 
 export function surfaceSim({ biome, number = 8, seed = 1, hands = 'average', side = 'compact', held = null, wing = false, walker = false, airfield, ...over }) {
   const level = DUEL_HANDS[hands]?.level ?? 3, item = (id) => ({ id, level });
   let sectorSeed = seed * 7919 + number;
-  while ((hasWalker(sectorSeed, number, biome) || hasDiver(sectorSeed, number, biome) || hasFort(sectorSeed, number, biome)) !== walker) sectorSeed += 104729;
+  const lot = biome === 'desert' ? 'rocky' : biome; // (a desert's surfaces are still those it had while walkers walked alone there, by the same lot)
+  while ((hasWalker(sectorSeed, number, lot) || hasDiver(sectorSeed, number, biome) || hasFort(sectorSeed, number, biome)) !== walker) sectorSeed += 104729;
   const run = {
     ...createRun(seed, [], 'wayfarer', side, {}, 0, []), sector: number, sectorSeed, boss: null, planet: true, leg: 'surface', spaceWaves: 0,
     twist: null, capital: null, battle: null, territory: held ? fillTerritory(held, side, side === 'hegemony' ? 'compact' : 'hegemony') : null,
