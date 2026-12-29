@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 import { LEVEL, gateAt, gateYaw, topAt } from '../../gen/baseplan.js';
 import { GARAGE, GARAGE_GATE, HALL, garageAt, liftAt } from '../../gen/garageplan.js';
-import { bodyOf, rollHome, rollOut } from '../../sim/garageways.js';
+import { DRIVE, bodyOf, rollHome, rollOut } from '../../sim/garageways.js';
 import { hurtOf } from '../damagelook.js';
+import { wreck } from './garaged.js';
 
 const COLD = 1.5, LIT = 2.6, COILS = 0.15; // its lamps as it stands parked (groundlook.js), and as it drives; and how far its coils wake
 const IDLES = 1.2, DRIVES = 14; // its engines' flame at rest; and the speed they are full at
@@ -20,13 +21,14 @@ const GATE = (([x, z]) => Object.freeze([x, LEVEL + 8, z]))(gateAt(GARAGE_GATE.s
 export const MOVING = Object.freeze({ garagelift: 0, gateleft: -1, gateright: 1 });
 
 const ease = (u) => { const w = Math.min(1, Math.max(0, u)); return w * w * (3 - 2 * w); };
+const gates = ({ by }) => by !== 0;
 const held = (v, most) => Math.min(most, Math.max(-most, v));
 const _pose = {}, _tint = new THREE.Color(), _at = new THREE.Vector3(), _tail = new THREE.Vector3();
 
-/** `stand` tells it who is parked, `out` and `home` send them, `step` drives them. */
+/** `stand` tells it who is parked, `out` and `home` send them, `step` drives them, `halt` has them all parked again at once. */
 export function createDriving() {
-  let cars = [], pieces = [], kind = '', level = 1, vehicles = []; // cars: `{ ship, foot, aside, id, lamps, run, … }` by their place in the line, null for one not shown; kind: whose they are, '' with none
-  let drive = null, posts = null, homeward = false, t = 0, was = null; // drive: the way they are on, and at `t` of it; posts: the last way out, for the way home
+  let cars = [], pieces = [], kind = '', level = 1, vehicles = [], fought = false, ruined = false; // cars: `{ ship, foot, aside, id, lamps, run, parked, … }` by their place in the line, null for one not shown; kind: whose they are, '' with none; fought: whether the base was last stood in a fight; ruined: its Garage broken
+  let drive = null, posts = null, next = null, homeward = false, t = 0, was = null; // drive: the way they are on, and at `t` of it; posts: the last way out, for the way home; next: that way, asked for before all had come to their posts
   let lift = 1, leaves = 0, lifting = false, sliding = false, lifts = false, slides = false; // where those stand (garageways.js driven), whether they moved a frame ago, and whether they have begun to since last heard
 
   function place() {
@@ -74,39 +76,72 @@ export function createDriving() {
     }
     return way.over;
   }
+  const parkedNow = (c) => { c.parked = { at: c.ship.position.clone(), turn: c.ship.rotation.clone() }; };
+  /** Over: nobody is on the way, the lift is up and the gate half open. */
   function end() {
-    drive = posts = null; homeward = false; lift = 1; leaves = 0;
+    drive = posts = next = null; homeward = lifting = sliding = false; lift = 1; leaves = 0;
     for (const c of cars) if (c) c.run = null;
+    place();
+  }
+  /** …and before its time: each stands parked where it last did. */
+  function halt() {
+    if (!drive) return;
+    for (const c of cars) if (c?.run) {
+      const { userData, position, rotation } = c.ship;
+      position.copy(c.parked.at); rotation.copy(c.parked.turn);
+      userData.setAct(0); userData.setGlow(0);
+      if (c.aside !== null) userData.setPivot(0, c.aside, RESTS, 0);
+      userData.setEngines(IDLES);
+      for (const u of c.lamps) u.uLamp.value = COLD;
+    }
+    end();
   }
 
   return {
-    /** The base has been stood as `state` (render/base.js) has it: `parked` its vehicles as drawn, `{ ship, foot, aside }` by their place in the line (garaged.js), and `moving`, `[{ by, mesh }]` of MOVING. Who is on the way stays on it, while the Garage and its vehicles are the same. */
+    /** Whether any is out or on its way. */
+    get busy() { return drive !== null; },
+    /**
+     * The base has been stood as `state` (render/base.js) has it: `parked` its vehicles as drawn anew, `{ ship, foot, aside }` by their place in the line (garaged.js), or null if they are as they were, and `moving`,
+     * `[{ by, mesh }]` of MOVING. While that fight goes on who is on the way stays on it; if the Garage breaks, those who have left it do, and the others are lost to sight in it.
+     */
     stand(state, parked, moving) {
-      const garage = state.lots[GARAGE.id], now = garage && !garage.broken ? `${garage.level} ${state.vehicles?.map((v) => `${v.make} ${v.id}`)}` : '', before = cars;
-      if (now !== kind) end();
-      kind = now; level = garage?.level ?? 1; vehicles = state.vehicles ?? [];
-      pieces = moving;
-      cars = vehicles.map((v, i) => {
+      const garage = state.lots[GARAGE.id], now = garage ? `${garage.level} ${state.vehicles?.map((v) => `${v.make} ${v.id}`)}` : '', before = cars, fight = Boolean(state.fight);
+      pieces = moving; level = garage?.level ?? 1; ruined = Boolean(garage?.broken);
+      if (now !== kind || fight !== fought || (ruined && homeward)) halt();
+      kind = now; fought = fight; vehicles = state.vehicles ?? [];
+      if (parked) cars = vehicles.map((v, i) => {
         if (!parked[i]) return null;
-        const lamps = [];
-        parked[i].ship.traverse(({ material }) => { if (material?.userData.u) lamps.push(material.userData.u); });
-        return { run: null, ...before[i], ...parked[i], lamps, id: v.id };
+        const lamps = [], c = { run: null, ...before[i], ...parked[i], lamps, id: v.id };
+        c.ship.traverse(({ material }) => { if (material?.userData.u) lamps.push(material.userData.u); });
+        parkedNow(c);
+        return c;
       });
       place();
-      if (drive) for (let i = 0; i < cars.length; i++) if (cars[i]?.run) move(cars[i], i, 0);
+      for (let i = 0; i < cars.length; i++) if (cars[i]) {
+        const c = cars[i];
+        if (ruined && !(c.run && t > c.run.leaves)) { c.ship.visible = false; c.run = null; }
+        if (c.run) move(c, i, 0);
+      }
     },
-    /** The alarm: all that stand ready go to their posts against the side `side` (baseplan.js LANDINGS). Gives the s till the last is there, 0 if none goes. */
+    halt,
+    /** The alarm: all that stand ready go to their posts against the side `side` (baseplan.js LANDINGS), from where they are parked. Gives the s till the last is there, 0 if none goes. */
     out(side) {
-      if (!kind) return 0;
-      end();
+      if (!kind || ruined) return 0;
+      halt();
       return send(posts = rollOut(level, vehicles, side), false);
     },
-    /** Home again, the vehicles `now` as the fight has left them (a state's `vehicles`). Gives the s till the last has parked. */
+    /** Home again once all have come to their posts, the vehicles `now` as the fight has left them (a state's `vehicles`): a wreck stays where it is. Gives the s till the last has parked, 0 if they are not out or the Garage is broken. */
     home(now = vehicles) {
-      if (!posts) return 0;
+      if (!posts || homeward || next || ruined) return 0;
       vehicles = now;
-      now.forEach(({ hull = 1, broken }, i) => { if (hull < 1 || broken) cars[i]?.ship.userData.setHurt(hurtOf(broken ? 0 : hull), 9); });
-      return send(rollHome(level, now, posts), true);
+      now.forEach(({ hull = 1, broken }, i) => {
+        const c = cars[i];
+        if (!c) return;
+        c.ship.userData.setHurt(hurtOf(broken ? 0 : hull), 9);
+        if (broken && c.run) { c.ship.userData.setEngines(0); wreck(c.ship, i); c.run = null; }
+      });
+      next = rollHome(level, now, posts);
+      return Math.max(0, drive.over - t) + next.over;
     },
     /** Each frame drawn, at `time`: whether anything that throws a shadow has moved. */
     step(time) {
@@ -115,13 +150,14 @@ export function createDriving() {
       if (!drive || dt === 0) return false;
       let moved = false;
       t += dt;
+      if (next && t >= drive.over) { const over = t - drive.over; send(next, true); next = null; t = Math.min(over, dt); }
       for (let i = 0; i < cars.length; i++) if (cars[i]?.run && move(cars[i], i, dt)) moved = true;
       const l = drive.lift(t), g = drive.gate(t), up = l !== lift, wide = g !== leaves;
       if (up && !lifting) lifts = true;
-      if (wide && !sliding) slides = true;
+      if (wide && !sliding) slides = pieces.some(gates);
       lifting = up; sliding = wide; lift = l; leaves = g;
       if (up || wide) { place(); moved = true; }
-      if (homeward && t > drive.over + WAKES + 1) end();
+      if (homeward && t > drive.over + DRIVE.gate + 1) { cars.forEach((c) => { if (c?.run) parkedNow(c); }); end(); }
       return moved;
     },
     /** The dust they have raised since last asked, by `puff` (effects.js dustUp), in the light `tone`. */

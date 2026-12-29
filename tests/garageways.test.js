@@ -96,7 +96,7 @@ test('a wreck stays, one in store is not there, and none goes from a Garage noth
   assert.deepEqual(out.runs.map((r) => r.i), [1]);
   assert.equal(out.at(0, 5, {}), null);
   const none = rollOut(3, [], 'west');
-  assert.deepEqual([none.over, none.gate(3), none.lift(3)], [0, 0, 1]);
+  assert.deepEqual([none.over, none.gate(0), none.gate(3), none.lift(3)], [0, 0, LEAF.shut, 1]);
 });
 
 test('on every side the first out takes the post nearest where the enemy drives, and two stand at theirs within a minute of the alarm', () => {

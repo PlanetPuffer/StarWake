@@ -1,7 +1,7 @@
 // How the Garage's vehicles drive from where they are parked to their posts before the wall, and home again (the ground war's design, §13d): out of
 // its doors, off its lift or down its ramp, over the yard, out by the west gate and round outside the wall by the north. All of it is laid when it is
 // asked for, as poses a tenth of a second apart, so that a frame only looks one up. Pure: nothing here knows a fight; who asks says who goes and
-// against which side. render/base/garaged.js drives the drawn ones by it, and tests/garageways.test.js holds it to what is drawn.
+// against which side. render/base/driving.js drives the drawn ones by it, and tests/garageways.test.js holds it to what is drawn.
 import { LANDINGS, LEVEL, WALL, gateAt, gateYaw, topAt } from '../gen/baseplan.js';
 import { FLOORS, GARAGE, GARAGE_GATE, HALL, LANDING, PAVED, RAMP, UPPER_LANE, garageAt, garageStands, hallEnd, liftAt, padAt, rampAt } from '../gen/garageplan.js';
 
@@ -38,7 +38,7 @@ export function floorAt(level, x, z, high = false) {
   return Math.max(paved, ring(lift, lift.down), ring(pad, 0.55));
 }
 const PARTS = [-1, -0.8, -0.6, -0.4, -0.2, 0, 0.2, 0.4, 0.6, 0.8, 1], ACROSS = [-1, 0, 1];
-/** How a hull `long` to either end and `wide` to either side rests at (x, z), its nose toward `yaw`: written to `out` as `{ y, pitch (its nose up), roll (its left up) }`. */
+/** How a body (BODY) rests at (x, z), its nose toward `yaw`, on the upper floor and its ramp if `high`: written to `out` as `{ y, pitch (its nose up), roll (its left up) }`. */
 function rests(level, x, z, yaw, [half, front, back], high, out) {
   const long = Math.min(front, back) * 0.9, wide = half * 0.95, s = Math.sin(yaw), c = Math.cos(yaw), at = (d, b = 0) => floorAt(level, x + s * d + c * b, z + c * d - s * b, high);
   const lean = (at(long) - at(-long)) / (2 * long), tip = high ? 0 : (at(0, wide) - at(0, -wide)) / (2 * wide);
@@ -67,7 +67,7 @@ function lined(points, back) {
   }
   return out;
 }
-const FIELDS = 8; // of a pose kept: x, y, z, yaw, pitch, roll, how far it has gone (its treads and fans), what it backed taken off, and the lift's height (1 up)
+const NAMES = ['x', 'y', 'z', 'yaw', 'pitch', 'roll', 'far', 'lift'], FIELDS = NAMES.length; // of a pose kept: its place, its yaw, pitch and roll, how far it has gone (its treads and fans), what it backed taken off, and the lift's height (1 up)
 /**
  * A way laid from `legs`, each `{ turn: yaw }`, `{ drive: points, back, high }` or `{ lift: to }` (the lift under it goes there), from pose `{ x, z, yaw, lift }`, for `body`: `{ lasts (s), at(t, out), gate: [from, to] (s it wants
  * the gate open for it), poses }`. `at` writes `{ x, y, z, yaw, pitch, roll, far, lift, going }`.
@@ -117,8 +117,9 @@ function lay(level, from, legs, body, shut = null) {
   return {
     lasts, gate, poses,
     at(time, out) {
-      const w = Math.min(n, Math.max(0, time / DT)), i = Math.min(n - 1, Math.floor(w)) * FIELDS, u = w - i / FIELDS, p = (j) => poses[i + j] + (poses[i + j + FIELDS] - poses[i + j]) * u;
-      out.x = p(0); out.y = p(1); out.z = p(2); out.yaw = p(3); out.pitch = p(4); out.roll = p(5); out.far = p(6); out.lift = p(7); out.going = time > 0 && time < lasts;
+      const w = Math.min(n, Math.max(0, time / DT)), i = Math.min(n - 1, Math.floor(w)) * FIELDS, u = w - i / FIELDS;
+      for (let j = 0; j < FIELDS; j++) out[NAMES[j]] = poses[i + j] + (poses[i + j + FIELDS] - poses[i + j]) * u;
+      out.going = time > 0 && time < lasts;
       return out;
     },
   };
@@ -134,7 +135,7 @@ const gateBy = (out, r, v) => [GATE_X + GO[0] * out, GATE_Z + GO[1] * out, r, v]
 /** The line they pass along before the doors, between the ramp's foot and the gun's stand over the way from it: how far out it is at `u` along the front; the narrowest of it, `NARROW`; round to the yard at `AROUND`, and from it at `BACK`; and to the gate. */
 const front = (u) => (u > 4 ? Math.max(21.6, 24.7 - 0.2 * Math.max(0, u - 19)) : 34.6 - 0.38 * (u + 23.4)), NARROW = [-23.4, front(-23.4), 30], AROUND = [-43.5, front(-43.5), 10], BACK = [-47, front(-47) - 2, 10], TO_GATE = [[-63.5, 16, 16]];
 const OPEN = [-61.5, 18.6]; // where there is room in the yard to turn right round, on that way
-/** From the stand `s` (garageStands) to that point, its legs; `back` home into it, its ways in the order they are driven. */
+/** The legs from the stand `s` (garageStands) to TO_GATE, `out`, and from there `home` into it, for a light or a `heavy` one. */
 function byDoor(s, heavy) {
   const [x, , z] = s.at, turned = GARAGE.yaw + s.turn, west = GARAGE.yaw - Math.PI / 2;
   if (s.on === 'upper') {
@@ -289,7 +290,7 @@ function driven(runs, [before, after]) {
     /** Where vehicle `i` of those asked for is at `t`, written to `out` (see lay), `there` whether it has come where it goes; null for one that does not drive. */
     at(i, t, out) { const run = byIndex.get(i); if (!run) return null; run.way.at(t - run.leaves, out); out.there = t >= run.arrives; return out; },
     lift: (t) => (onLift ? Math.max(onLift.way.at(t - onLift.leaves, _a).lift, 1 - ease(t / DRIVE.lift)) : 1),
-    gate: (t) => (going.length ? before + (LEAF.open - before) * ease((t - opens) / DRIVE.gate) + (after - LEAF.open) * ease((t - shuts) / DRIVE.gate) : before),
+    gate: (t) => (going.length ? before + (LEAF.open - before) * ease((t - opens) / DRIVE.gate) + (after - LEAF.open) * ease((t - shuts) / DRIVE.gate) : before + (after - before) * ease(t / DRIVE.gate)),
   };
 }
 const RANK = Object.freeze({ apron: 0, bay: 1, lift: 2, pad: 3, upper: 4 });

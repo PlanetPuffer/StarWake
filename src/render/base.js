@@ -157,10 +157,11 @@ export function* buildBase(gfx, clock) {
   }
 
   const pieces = new Map(); // by name: { key, site, points, meshes }: what it was drawn from, what else it asks for (build.js), its triangles, and them drawn
-  const works = new THREE.Group(), own = new THREE.Group(), top = new THREE.Mesh(earth, skinMaterial(noise.map.texture, picture.map.texture));
+  const works = new THREE.Group(), own = new THREE.Group(), garageCars = new THREE.Group(), top = new THREE.Mesh(earth, skinMaterial(noise.map.texture, picture.map.texture));
   top.receiveShadow = true;
-  object.add(works, own, top);
+  object.add(works, own, garageCars, top);
   const skin = skinMaterial(noise.map.texture);
+  let lined = null; // the Garage's vehicles as last drawn (garaged.js), for whether they have changed
   let parked = null, stood = null, shown = null, awake = false, rested = false, painting = false, heartLight = null, burnt = null; // burnt: where fire has been, as last drawn
 
   let kept = null, bared = false, flown = false; // kept: where shuttles come down. bared: nothing moves, as on Low, and the lift and the waterfall's spout are gone but for a fight, where they are solid; `flown` over, it stays as it began, so that what is seen is what is solid
@@ -246,9 +247,12 @@ export function* buildBase(gfx, clock) {
       works.add(gun);
       yield;
     }
-    const cars = [];
-    for (const v of garaged(state)) { works.add((cars[v.i] = parkedVehicle(v)).ship); yield; }
-    driving.stand(state, cars, Object.entries(MOVING).flatMap(([name, by]) => (pieces.get(name)?.meshes ?? []).map((mesh) => ({ by, mesh }))));
+    // The Garage's vehicles, drawn anew only as they change: the old are there, on their way or not, till the new stand in for them.
+    const inside = garaged(state), line = JSON.stringify(inside), stay = line === lined || (Boolean(state.lots[GARAGE.id]?.broken) && Boolean(state.fight) && driving.busy), made = [];
+    if (!stay) for (const v of inside) { made[v.i] = parkedVehicle(v); yield; }
+    if (!stay) { clear(garageCars); garageCars.clear(); for (const { ship } of made.filter(Boolean)) garageCars.add(ship); }
+    lined = stay && line !== lined ? null : line; // (in a Garage that broke with some of them out, those within are no more to be seen)
+    driving.stand(state, stay ? null : made, Object.entries(MOVING).flatMap(([name, by]) => (pieces.get(name)?.meshes ?? []).map((mesh) => ({ by, mesh }))));
     const berths = JSON.stringify(parkedIn(state)), here = state.fight && stood ? stood : atHome(state); // (those that fly are not drawn at their berths too)
     if (berths !== parked?.of) {
       const made = yield* createParked(state);
@@ -352,7 +356,7 @@ export function* buildBase(gfx, clock) {
       strips.update(time, attack, LAMPS.value, gfx.renderer.domElement.height);
     },
     /** The attack on it that is flown now (sim/basefight.js), or null: the city takes it as base/mood.js says; `hear` what that sounds like. */
-    react(fight) { life.react(attack = fight); }, hear(siren, rocket, garage) { life.hear(siren, rocket); driving.hear(garage); },
+    react(fight) { if (attack && fight !== attack) driving.halt(); life.react(attack = fight); }, hear(siren, rocket, garage) { life.hear(siren, rocket); driving.hear(garage); },
     /** The Garage's vehicles go out against the side `side` (gen/baseplan.js LANDINGS), and home as a fight has left them; and the dust they raise, by effects.js dustUp (base/driving.js). */
     rollOut: (side) => driving.out(side), rollHome: (vehicles) => driving.home(vehicles), raise(puff) { driving.raise(puff, smoke.tone); },
     /** How an enemy is drawn to stand out in this light as at noon: { dark, pale } (see playership.js setNight). */
@@ -364,6 +368,7 @@ export function* buildBase(gfx, clock) {
       finish();
       under = null;
       if (!awake) return;
+      driving.halt();
       awake = false;
       rested = true;
       world.rest();

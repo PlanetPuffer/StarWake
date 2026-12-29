@@ -13,24 +13,24 @@ export const TOWN_SOUNDS = Object.freeze({
     k.burst(t, 0.3, 0.07, 'lowpass', 900, 240, out);
     k.burst(t + 0.22, 0.7, 0.022, 'bandpass', 3600, 2200, out, { q: 0.8, a: 0.12 }); } },
   /** One of the Garage's vehicles wakes: its engine turns over twice and catches, deeper for a `heavy` one. */
-  motorWakes: { bus: 'guns', takes: 1, dur: 1.5, gap: 0.3, play(k, t, out, heavy = false) {
+  motorWakes: { bus: 'guns', takes: 1, dur: 1.42, gap: 0.3, play(k, t, out, heavy = false) {
     const f = heavy ? 38 : 56;
     for (const at of [0, 0.16]) k.burst(t + at, 0.12, 0.1, 'bandpass', 420, 260, out, { q: 1.4 });
     k.buzz('sawtooth', f * 0.7, f * 1.9, 1.015, 0.5, t + 0.3, 1.1, 0.12, out, { a: 0.12 });
     k.burst(t + 0.3, 1.1, 0.08, 'lowpass', 300, 700, out, { a: 0.2 }); } },
   /** …and drives: its engine under load and its tracks or fans over the stone, long enough to run on into the next of these. */
-  motorRolls: { bus: 'guns', takes: 1, dur: 3, gap: 0.45, play(k, t, out, heavy = false) {
+  motorRolls: { bus: 'guns', takes: 1, dur: 2.92, gap: 0.45, play(k, t, out, heavy = false) {
     const f = heavy ? 41 : 62;
     k.buzz('sawtooth', f, f * 1.06, 1.012, 0.5, t, 2.9, 0.075, out, { a: 0.8 });
     k.burst(t, 2.9, 0.06, 'lowpass', heavy ? 180 : 260, heavy ? 220 : 340, out, { a: 0.9, deep: true });
     k.burst(t, 2.8, 0.022, 'bandpass', 1500, 1700, out, { a: 0.9, q: 1.6 }); } },
   /** The Garage's lift going down or up: a pump taking the load, and a soft knock as it seats. */
-  garageLift: { bus: 'guns', takes: 0, dur: 3.2, play(k, t, out) {
+  garageLift: { bus: 'guns', takes: 0, dur: 3.17, play(k, t, out) {
     k.tone('triangle', 96, 128, t, 2.8, 0.09, out, { a: 0.3 });
     k.burst(t, 2.8, 0.03, 'bandpass', 900, 1200, out, { a: 0.4, q: 2 });
     k.tone('thump', 90, 46, t + 2.85, 0.3, 0.16, out, { slide: 0.15 }); } },
   /** The gate's two leaves drawn open or shut: heavy stone and steel on rails, and the blow as they stop. */
-  garageGate: { bus: 'guns', takes: 0, dur: 3, play(k, t, out) {
+  garageGate: { bus: 'guns', takes: 0, dur: 2.97, play(k, t, out) {
     k.burst(t, 2.5, 0.17, 'lowpass', 150, 240, out, { a: 0.35, deep: true });
     k.tone('sawtooth', 47, 40, t, 2.5, 0.06, out, { a: 0.3 });
     k.burst(t + 0.1, 2.3, 0.02, 'bandpass', 1900, 1500, out, { a: 0.4, q: 5 });

@@ -3,10 +3,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { createDayClock } from '../src/core/dayclock.js';
+import { inOneGo } from '../src/core/steps.js';
+import { buildBase } from '../src/render/base.js';
 import { createDriving } from '../src/render/base/driving.js';
 import { garaged, parkedVehicle } from '../src/render/base/garaged.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
 import { LEAF, rollHome, rollOut } from '../src/sim/garageways.js';
+import { stubGfx } from './stubgfx.js';
 
 const DT = 1 / 30, WHITE = new THREE.Color(1, 1, 1);
 /** `state` stood, with its `cars` by their place in the line, its three moving pieces, and `run(seconds)`, that says how many frames had anything move. */
@@ -74,21 +78,67 @@ test('its treads run the way it goes, its lamps come up before it leaves and go 
   assert.ok(Math.abs(lampOf(c) - 1.5) < 1e-6);
 });
 
-test('what is drawn anew on the way stays on it; a Garage broken or gone ends it, with its pieces where they were', () => {
-  const base = stood();
-  base.driving.out('east');
-  base.run(20);
-  const was = base.cars.map(where);
-  base.stand(BASE_STATES.garage3);
-  base.cars.forEach((c, i) => near(where(c), was[i], 0.6, `car ${i}`));
-  assert.ok(base.run(1) > 0);
-  base.stand(BASE_STATES.garagebroken);
-  assert.equal(base.run(1), 0);
-  assert.ok(base.pieces.every(({ mesh }) => mesh.position.length() < 1e-6));
-  assert.equal(base.driving.out('east'), 0);
+const FIGHT = { ...BASE_STATES.garage3, shields: false, fight: true }, HIT = { ...FIGHT, lots: { ...FIGHT.lots, l3: { ...FIGHT.lots.l3, broken: true } } }, RUIN = { ...FIGHT, lots: { ...FIGHT.lots, l10: { ...FIGHT.lots.l10, broken: true } } };
+/** The base itself in `state`, `at(time)` drawn; `cars()` its vehicles that are to be seen, as places. */
+function whole(state) {
+  const base = inOneGo(buildBase(stubGfx().gfx, createDayClock())), camera = new THREE.PerspectiveCamera();
+  camera.position.set(0, 500, 0);
+  base.show(state);
+  const cars = () => { const out = []; base.object.traverse((o) => { if (o.userData.kit && o.rotation.order === 'YXZ' && o.visible) out.push(o.position.clone()); }); return out; };
+  return { base, cars, at: (time) => base.update(time, camera, 'high') };
+}
+
+test('what breaks in the fight takes nobody off the road, at no step of its being drawn; nor does the Garage itself, but for those still in it', () => {
+  const { base, cars, at } = whole(FIGHT);
+  at(0);
+  const lasts = base.rollOut('north-west');
+  at(20);
+  const out = cars();
+  assert.equal(out.length, 5);
+  let steps = 0;
+  for (const _ of base.showing(HIT)) { steps++; assert.deepEqual(cars().map(({ x, z }) => [x, z]), out.map(({ x, z }) => [x, z])); }
+  assert.ok(steps > 3);
+  at(lasts + 1);
+  const posts = cars();
+  base.show(RUIN);
+  assert.deepEqual(cars().map(({ x }) => x), posts.map(({ x }) => x), 'they stand at their posts still');
+  base.show({ ...RUIN, lots: { ...RUIN.lots, l3: { ...RUIN.lots.l3, broken: true } } });
+  assert.equal(cars().length, 5);
+  assert.equal(base.rollHome(), 0, 'and have no way into the ruin');
+  base.show(FIGHT);
+  base.show({ ...FIGHT, fight: false });
+  near(cars()[0].toArray(), whole(BASE_STATES.garage3).cars()[0].toArray(), 0.01, 'at peace again they are parked');
+});
+
+test('a fight over or another begun, or the base left, finds them parked, the lift up and the gate as it was', () => {
+  const attack = () => ({ over: null, wave: 1, towerShare: () => 1 }), { base, cars, at } = whole(FIGHT), starts = cars(), first = attack(), second = attack(), parked = (why) => cars().forEach((p, i) => near(p.toArray(), starts[i].toArray(), 0.01, why));
+  const drive = (fight) => { base.react(fight); base.rollOut('west'); at(time += 1 / 60); at(time += 40); assert.ok(cars().every((p, i) => p.distanceTo(starts[i]) > 60)); };
+  let time = 0;
+  at(time);
+  drive(first); base.react(second); parked('another fight');
+  drive(second); base.react(null); parked('none');
+  drive(first); base.rest(); parked('left');
+});
+
+test('called home before all are there, they go on to their posts first; a second call changes nothing', () => {
+  const base = stood(), { vehicles } = BASE_STATES.garage3, lasts = base.driving.out('north'), way = rollOut(3, vehicles, 'north');
+  base.run(12);
+  const was = base.cars.map(where), back = base.driving.home();
+  assert.ok(Math.abs(back - (lasts - 12 + rollHome(3, vehicles, way).over)) < 0.1);
   assert.equal(base.driving.home(), 0);
-  base.stand(BASE_STATES.full);
-  assert.equal(base.driving.out('west'), 0, 'a base without one sends nobody');
+  let last = was;
+  for (let t = 0; t < back + 4; t += 0.1) { base.run(0.1); const now = base.cars.map(where); now.forEach((p, i) => near(p, last[i], 4.2, `car ${i} at ${t.toFixed(1)}`)); last = now; }
+  garaged(BASE_STATES.garage3).forEach((v) => near(where(base.cars[v.i]), [v.at[0], v.at[1] + base.cars[v.i].foot, v.at[2]], 0.01, v.id));
+});
+
+test('a wreck stays where it fell, dark; and with all of them wrecks the gate opens again for the peace', () => {
+  const base = stood(), { vehicles } = BASE_STATES.garage3, lasts = base.driving.out('west');
+  base.run(lasts + 4);
+  const was = base.cars.map(where), back = base.driving.home(vehicles.map((v) => ({ ...v, ready: false, broken: true })));
+  assert.equal(back, 0);
+  base.run(5);
+  base.cars.forEach((c, i) => { near(where(c), was[i], 0.6, `car ${i}`); c.ship.traverse(({ material }) => { if (material?.userData.u) assert.equal(material.userData.u.uLamp.value, 0); }); });
+  assert.ok(base.pieces.every(({ mesh }) => mesh.position.length() < 1e-6));
 });
 
 test('they raise dust in the open only, and are heard: each as it wakes, the lift, the gate', () => {
@@ -103,4 +153,9 @@ test('they raise dust in the open only, and are heard: each as it wakes, the lif
   assert.deepEqual([heard.wakes, heard.gate], [way.runs.length, 2]);
   assert.ok(heard.rolls > way.runs.length * 4);
   base.driving.hear(silent);
+  const open = stood(); // its wall by the gate down: no leaves to hear
+  open.driving.stand(BASE_STATES.garage3, null, open.pieces.slice(0, 1));
+  heard.gate = 0;
+  for (let t = open.driving.out('west') + 4; t > 0; t -= 0.1) { open.run(0.1); open.driving.hear(ears); }
+  assert.equal(heard.gate, 0);
 });

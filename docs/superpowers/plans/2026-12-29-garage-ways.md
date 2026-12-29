@@ -54,5 +54,5 @@ then (57 s at the latest, on the east). **Still short: the last of them.** To th
 
 ## Left to the second half of row 19
 
-Who calls `rollOut` and `rollHome` in an attack, and in steps (the ways take 40 to 120 ms to lay, too long for one frame); their fighting; the crew before the doors, who do not step aside at
-peace; what the gate's solid does while it stands open (shots stop in it as if it were shut).
+Who calls `rollOut` and `rollHome` in an attack, and in steps (the ways take 40 to 120 ms to lay, too long for one frame); their fighting; the crew before the doors and by the
+lift, who do not step aside at peace (in a fight they are under cover); what the gate's solid does while it stands open (shots stop in it as if it were shut).

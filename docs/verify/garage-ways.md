@@ -6,4 +6,4 @@ In flight press Tab+A for an attack on a usual base, or in the console `starwake
 - [ ] The west gate opens before the first and shuts behind the last; the lift goes down for who stands on it and up again.
 - [ ] `starwake.garageHome([1, 0.4, 1])`: they come home and park, the second, hurt, on the lift, which goes up with it.
 - [ ] By ear: each engine as it wakes, the column driving, the lift, the gate; nothing louder than the fight.
-- [ ] They do not fight yet, and at peace the crew before the Garage's doors does not step aside for them.
+- [ ] They do not fight yet, and at peace the crew before the Garage’s doors and on its lift does not step aside for them.
