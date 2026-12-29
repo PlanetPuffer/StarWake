@@ -6,15 +6,16 @@ import { createRng } from '../../core/rng.js';
 import { FILL, HALLS, LEVEL, LOTS, OUTPOSTS, SECTIONS, SPOTS, STRIP, STRIP_DECK, WALL, brink, edgeX, grownBy, sideOf, spotHigh, topAt, wallAt } from '../../gen/baseplan.js';
 import { BUILDINGS, HIGH, TOWN, emptyLot } from './buildings.js';
 import { lift, spout } from './cliff.js';
-import { GARAGE, HALL, garageAt, hallEnd, liftAt } from '../../gen/garageplan.js';
-import { GARAGE_HIGH, garage } from './garage.js';
+import { GARAGE, GARAGE_GATE, HALL, garageAt, hallEnd, liftAt } from '../../gen/garageplan.js';
+import { GARAGE_HIGH, garage, garageLift } from './garage.js';
 import { berthsIn } from './parked.js';
 import { farGuns, outpost } from './outpost.js';
 import { cranes, port } from './port.js';
-import { L, P, cliffs, corners, createSite, hang, hash, heart, mast, mix3, rubble, scaffold, spot, terraceTop, wall, within } from './parts.js';
+import { L, P, cliffs, corners, createSite, gateDoor, hang, hash, heart, mast, mix3, rubble, scaffold, spot, terraceTop, wall, within } from './parts.js';
 import { SECTION, TAU, upright } from './soup.js';
 import { FRONTS, LEVELS, among, taxiways } from './taxiways.js';
 import { offPlates } from './traffic.js';
+import { offRoads } from '../../sim/garageways.js';
 
 const FACING = 0.62, RAIL = 3.4; // the launch rails lie this far either side of the strip's middle
 
@@ -29,24 +30,28 @@ export function piecesOf(state) {
   const stands = (zone) => SPOTS.filter((s) => s.zone === zone).map(({ id }) => spots[id] ?? null);
   const berths = berthsIn(state).map(({ berth, level, broken, mending }) => ({ berth, level, broken: Boolean(broken), mending: Boolean(mending) }));
   // A bridge from the town reaches the wall where its section is whole and at level II or more.
+  // With a Garage its lift and the doors of the gate its vehicles go out by are pieces of their own, for they move.
+  const has = lots[GARAGE.id] ?? null, by = walls[GARAGE_GATE.section], leaf = has && by && !by.broken ? { level: by.level } : null;
   const reach = SECTIONS.map(({ id }) => levelOf(walls[id]) > 1 && !walls[id].broken);
   return {
-    land: {},
+    land: has ? { roads: true } : {},
     cliff: {},
     port: state.port ?? null, cranes: state.port ?? null,
     tower: { hurt: Boolean(tower.hurt), armour: levelOf(tower), mending: Boolean(tower.mending) },
     town: { homes, reach },
     yard: { lots: LOTS.map(({ id }) => lots[id] ?? null), inside: stands('inside') },
     fill: { owned },
-    garage: lots[GARAGE.id] ? { level: lots[GARAGE.id].level, bay: lots[GARAGE.id].bay ?? 1, broken: Boolean(lots[GARAGE.id].broken), mending: Boolean(lots[GARAGE.id].mending) } : null,
+    garage: has && { level: has.level, bay: has.bay ?? 1, broken: Boolean(has.broken), mending: Boolean(has.mending) },
+    ...(has && !has.broken && { garagelift: { level: has.level } }), ...(leaf && { gateleft: leaf, gateright: leaf }),
     outside: { outside: stands('outside'), strip: stands('strip'), berths },
-    ...Object.fromEntries(SECTIONS.map(({ id }) => [`wall${id}`, { level: levelOf(walls[id]), broken: Boolean(walls[id]?.broken), mending: Boolean(walls[id]?.mending), on: spots[`w${id}`] ?? null }])),
+    ...Object.fromEntries(SECTIONS.map(({ id }) => [`wall${id}`, { level: levelOf(walls[id]), broken: Boolean(walls[id]?.broken), mending: Boolean(walls[id]?.mending), on: spots[`w${id}`] ?? null, ...(has && id === GARAGE_GATE.section && { drives: true }) }])),
     ...Object.fromEntries(OUTPOSTS.map(({ id }) => [`post${id}`, state.posts?.[id] ?? null])),
   };
 }
 
 const DRAW = {
-  land(c, _, free) { cliffs(c, createRng(12), (x, z, w) => free(x, z, w) && offPlates(x, z, w)); slot(c); taxiways(c); },
+  land(c, { roads }, free) { cliffs(c, createRng(12), (x, z, w) => free(x, z, w) && offPlates(x, z, w) && !(roads && offRoads(x, z) < 11 + w * 1.5)); // (a Garage's vehicles have their roads clear)
+    slot(c); taxiways(c); },
   cliff(c) { lift(c); spout(c); },
   port(c, has) { if (has) port(c, has); },
   cranes(c, has) { if (has) cranes(c, has); }, // (where nothing moves: else they swing, see life.js)
@@ -67,6 +72,8 @@ const DRAW = {
    
   },
   garage(c, has) { if (has) garageLot(c, has); },
+  garagelift(c, { level }) { within(c, [GARAGE.x, LEVEL + 0.3, GARAGE.z], GARAGE.yaw, () => garageLift(c, level)); },
+  gateleft(c, { level }) { gateDoor(c, GARAGE_GATE.side, -1, level); }, gateright(c, { level }) { gateDoor(c, GARAGE_GATE.side, 1, level); },
   outside(c, { outside, strip, berths }) {
     for (const [zone, on] of Object.entries({ outside, strip })) SPOTS.filter((s) => s.zone === zone).forEach((s, i) => stand(c, s, on[i], i + 8));
     berths.forEach((b) => atBerth(c, b));
@@ -83,7 +90,7 @@ export function drawPiece(name, part, free) {
   else if (isPost(name)) { if (part) outpost(c, OUTPOSTS.find(({ id }) => name === `post${id}`), part); }
   else {
     const section = SECTIONS[Number(name.slice(4)) - 1];
-    wall(c, section, part.level, part.on && !part.on.broken ? part.on.id : null, part.broken);
+    wall(c, section, part.level, part.on && !part.on.broken ? part.on.id : null, part.broken, part.drives);
     if (part.mending) wallWorks(c, section);
   }
   return c;
@@ -118,8 +125,8 @@ function garageLot(c, { level, bay, broken, mending }) {
   const x1 = hallEnd(level), torn = (p, q) => 0.5 + 0.34 * Math.sin(p * 0.31 + 1.3) * Math.cos(q * 0.27 + 0.4) + 0.12 * Math.sin(p * 0.9 + q * 0.7);
   c.s.wreck(from, (p, q) => {
     const dx = p - x, dz = q - z, a = dx * Math.cos(yaw) - dz * Math.sin(yaw), b = dx * Math.sin(yaw) + dz * Math.cos(yaw), t = torn(p, q);
-    if (a < HALL.x && b < -6) return LEVEL + 6 + h * 0.6 * t; // the tower
-    if (b < HALL.back + 2.4 && a < x1 + 3) return LEVEL + 4 + h * 0.72 * t;
+    if (Math.hypot(a - HALL.x - 2.5, b - HALL.back + 3) < 9) return LEVEL + 6 + h * 0.6 * t; // the tower
+    if (b < HALL.back + 2.4 && a > HALL.x - 3 && a < x1 + 3) return LEVEL + 4 + h * 0.72 * t;
     if (b < HALL.front - 1 && (Math.abs(a - HALL.x + 1.5) < 2.6 || Math.abs(a - x1 - 1.5) < 2.6)) return LEVEL + 4 + h * 0.6 * t;
     return LEVEL + 3 + (a > lift.x + 16 ? 5 : a > x1 + 5 ? 15 : 11.5) * t; // the piers, the ramp and the gantry's legs; the crane's hook is down
   }); c.glow.wreck(lit, none); c.vines.wreck(leaves, none);

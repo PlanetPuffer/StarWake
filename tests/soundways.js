@@ -87,6 +87,8 @@ export const WAYS = {
   lockWarn: { starting: [0], landing: [1] },
   lockingUp: { long: [5] },
   missileWarn: { far: [false], urgent: [true] },
+  motorRolls: { light: [false], heavy: [true] },
+  motorWakes: { light: [false], heavy: [true] },
   orbsDrawn: { drawn: [1.5] },
   pickup: { hull: ['hull'], credits: ['credits'] },
   rackEmpties: { rack: [0.91] },
