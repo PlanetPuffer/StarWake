@@ -103,6 +103,8 @@ const TETHER_TRACTOR = Object.freeze({ aim: 1.2, reach: 350, hold: 5, reel: 1.5,
 const PRISM_SHIP_FLIGHT = Object.freeze({ ...FLIGHT_DEFAULTS, maxSpeed: 45, minSpeed: 0, accel: 30, boostSpeed: 110, pitchRate: 0.9, yawRate: 0.9, rollRate: 1, alignRate: 1.2 });
 /** The Carrier's legs round you (see course.js): shorter than the Dreadnought's, closer in and turning a little faster. */
 const CARRIER_COURSE = Object.freeze({ about: true, reach: 480, round: (65 * Math.PI) / 180, moved: 1000, run: 42, turn: 22, slow: 12, swing: 200, wide: 60, deck: Object.freeze([60, 40, 220]), heel: 0.04 }); // it comes about between legs, level, as the Arsenal does; a long `moved`, so a pilot can fly round it to its far bay
+/** How tough the marker is that a cruiser over your base lets down (cruiserabove.js), before the sector's growth: the one number that sets how many of its shots a base stops by itself. */
+export const MARKER_HULL = 60;
 /** The Dreadnought's legs round you (see course.js and dreadnought.js sail): long and slow, turning wide. */
 const DREADNOUGHT_COURSE = Object.freeze({ reach: 580, round: (70 * Math.PI) / 180, moved: 560, run: 38, turn: 25, slow: 12, swing: 200, wide: 60, deck: Object.freeze([60, 140, 230]) });
 // `class`: what a role is to the player's weapons (see matchups.js). `wave`: the shell of the shockwave it pulses
@@ -534,6 +536,7 @@ export const ROLE_STATS = {
   // A hive `sends` its spores at you while it stands (see the world's brood act).
   hive: HIVE_STATS,
   eggsac: HIVE_STATS,
+  marker: { class: 'structure', moored: true, hull: MARKER_HULL, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // what a cruiser over your base lets down over its mark, held as that has it (cruiserabove.js)
   // The hostile satellites stand outside the waves, `moored`: held where they stand in space, never counted toward
   // MAX_ENEMIES. A role that `calls` speeds the reinforcements while it stands (the radar dish on a surface too).
   relay: { class: 'structure', big: true, hull: 75, shield: 15, fireInterval: Infinity, calls: true, moored: true, flight: FLIGHT_DEFAULTS },
@@ -2902,7 +2905,7 @@ const BEHAVIOURS = {
   ghost: (ship, sim, dt) => ghost(ship, sim, dt, HELM), nose: () => HOLD, drive: () => HOLD, tailgun: () => HOLD, veilmast: () => HOLD,
   stormfort: (ship, sim, dt) => stormfort(ship, sim, dt, HELM), stormcoil: () => HOLD, speargun: () => HOLD, stormrod: () => HOLD,
   organ: (ship, sim, dt) => organ(ship, sim, dt, HELM), organgun, organsat, organbay: () => HOLD, fork, anvil,
-  droneswarm: () => HOLD, commanddrone: () => HOLD,
+  droneswarm: () => HOLD, commanddrone: () => HOLD, marker: () => HOLD,
   ovarch: (ship, sim, dt) => ovarch(ship, sim, dt, HELM), plate: () => HOLD, gland: () => HOLD,
   ironmaw: (ship, sim, dt) => ironmaw(ship, sim, dt, HELM), launcher: (ship, sim, dt) => launcher(ship, sim, dt, HELM), capacitor: () => HOLD, pulser, gear: () => HOLD,
   maelstrom: (ship, sim, dt) => maelstrom(ship, sim, dt, HELM), clamp: () => HOLD,

@@ -1,0 +1,147 @@
+// Their cruiser over your base, seen from the ground (the home-planet design's §14.1 and §14.2). It stands far off over the horizon, out of every
+// gun's reach. Before each shot it lets a marker down through the clouds over one thing of the base, since it cannot see through them itself: the
+// marker shot down, by whoever it is, that shot is lost. A shot that lands breaks what is marked and takes an eighth of the tower, unless a dome
+// that is up takes it all. Its shots run out, and then it turns away. What it aims at is a place (`mark`), whatever stands there. Its clock and
+// what it does are here; how it is drawn: render/cruiserabove.js. The world makes the marker and does the harm.
+import { Vector3 } from 'three';
+import { CRUISER_OF } from '../gen/cruiserplan.js';
+import { SPOTS } from '../gen/baseplan.js';
+import { levelLeft, thingAt } from './base.js';
+import { likely } from './baseattack.js';
+
+/**
+ * It comes at `at` s of the attack. Its shots land at `first` s and `every` s from then on, so many of them by the attack's size; its light gathers from `gathers` s before one lands till `full` s before it.
+ * Its marker comes `marks` s before, from `from` over where it hangs, in `down` s, and hangs `hangs` over what it marks, `over` at least over a dome. A shot takes one of `fells` parts of the tower, and whoever is within `reach` of it takes `harm`.
+ */
+export const ABOVE = Object.freeze({
+  at: 60, first: 92, every: 30, shots: Object.freeze({ assault: 10, siege: 11 }), gathers: 12, full: 2, marks: 14, down: 3, from: 320, hangs: 95, over: 26, fells: 8, reach: 30, harm: 60,
+});
+/** s its shot takes from its gun to the ground, by design: the Bombard's shell, the Vigil's light. */
+export const FLIES = Object.freeze({ bombard: 1.7, vigil: 0.25 });
+/** How many dropships of the attack's force it stands for, as in space. */
+export const ABOVE_WORTH = 2;
+/** With nothing left to mark it aims at the town, here. */
+const TOWN = Object.freeze([0, 150]);
+const KINDS = Object.freeze(['gun', 'generator', 'building']); // what it marks, in turn
+const SWAYS = 1.5; // units its marker rises and sinks as it hangs
+
+const smooth = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
+
+/**
+ * The cruiser of navy `by` over `base` in an attack of `size`; `broken` what has broken in it, `guns` its guns (baseguns.js), `rng` its own stream. `world`: `{ sim, emit, marker(at) (their marker made there), gone(ship) (it goes, unhurt), down(ship) (a thing of the
+ * base's destroyed), quake(share) (so much of the tower's hull), ring(at, reach, harm) (whoever is there hurt), burst(dome, at) (a dome broken by what it took) }`. `step(dt, over)` each step, `over` once the fight is.
+ */
+export function createCruiserAbove(world, { rng, by, size, base, broken, guns }) {
+  const { sim, emit } = world, design = CRUISER_OF[by], shots = ABOVE.shots[size], flies = FLIES[design];
+  let t = 0, n = 0, here = false, mark = null, last = null, marker = null, marked = false, fired = false, lost = null, told = 0;
+  /** s from now till shot `n` lands. */
+  const due = () => ABOVE.first + ABOVE.every * n - t;
+  const settled = () => n >= shots;
+
+  /** All of `kind` that stands: `{ at, ship }`. */
+  function standing(kind) {
+    if (kind === 'building') return sim.standing.filter((s) => s.alive && s.stand.kind === 'building').map((ship) => ({ at: ship.stand.at, ship }));
+    return guns.guns.filter(({ ship }) => ship.alive && (ship.role === 'generator') === (kind === 'generator'));
+  }
+  /** What shot `n` is for: the next kind in turn of which something stands, what stands outside the likelier (as in an attack skipped); with nothing left, the town. */
+  function choose(draw) {
+    for (let i = 0; i < KINDS.length; i++) {
+      const all = standing(KINDS[(n + i) % KINDS.length]);
+      if (all.length === 0) continue;
+      const { at, ship } = draw.pick(all.flatMap((o) => Array(likely(o.at)).fill(o))), { id } = thingAt(base, at), alike = SPOTS.filter((s) => base.spots[s.id]?.id === id).map((s) => s.id);
+      return { at, thing: id, nth: alike.length > 1 ? alike.indexOf(at) + 1 : null, ship, pos: ship.flight.position.clone() };
+    }
+    return { at: null, thing: 'town', nth: null, ship: null, pos: new Vector3(TOWN[0], sim.terrain.surfaceAt(...TOWN), TOWN[1]) };
+  }
+  const said = ({ at, thing, nth }) => ({ design, at, thing, nth });
+  /** Shot `n`'s mark is drawn as the last one lands; a Radar station at II tells of it then. */
+  function next() {
+    [marked, fired, lost] = [false, false, null];
+    mark = choose(rng.fork(`mark ${n}`));
+    if (levelLeft(base, 'radar', broken) >= 2) emit({ type: 'cruiserAbove', what: 'next', ...said(mark) });
+  }
+  /** How high its marker hangs over `mark`: over its roof, and clear of a dome's shell, up or down. */
+  function hangsAt({ pos, ship }) {
+    let y = Math.max(pos.y, ship?.stand ? ship.roof : pos.y) + ABOVE.hangs;
+    for (const d of sim.domes) {
+      const off = Math.hypot(pos.x - d.center.x, pos.z - d.center.z);
+      if (d.yours && off < d.radius + ABOVE.over) y = Math.max(y, d.center.y + Math.sqrt(Math.max(0, d.radius ** 2 - off ** 2)) + ABOVE.over);
+    }
+    return y;
+  }
+  function letDown() {
+    if (mark.ship && !mark.ship.alive) mark = choose(rng.fork(`mark ${n} again`)); // (gone since it was drawn)
+    marked = true;
+    mark.high = hangsAt(mark);
+    marker = world.marker(new Vector3(mark.pos.x, mark.high + ABOVE.from, mark.pos.z));
+    emit({ type: 'cruiserAbove', what: 'marks', ...said(mark), first: told++ === 0, id: marker.id, pos: mark.pos.clone() });
+  }
+  function dismiss() {
+    if (marker?.alive) world.gone(marker);
+    marker = null;
+  }
+  /** The marker as it comes down and hangs. */
+  function hang(dt) {
+    const f = marker.flight, came = smooth((ABOVE.marks - due()) / ABOVE.down), y = mark.high + (1 - came) * ABOVE.from + SWAYS * Math.sin(2 * t);
+    f.velocity.set(0, (y - f.position.y) / dt, 0);
+    f.position.y = y;
+  }
+  function land() {
+    const { pos, ship } = mark, dome = sim.domes.find((d) => d.yours && d.up && pos.distanceTo(d.center) < d.radius) ?? null;
+    if (dome) world.burst(dome, pos);
+    else {
+      if (ship?.alive) world.down(ship);
+      world.ring(pos, ABOVE.reach, ABOVE.harm);
+      world.quake(1 / ABOVE.fells);
+    }
+    last = { pos, t, dome: dome !== null };
+    emit({ type: 'cruiserAbove', what: 'lands', ...said(mark), pos: pos.clone(), dome: last.dome });
+  }
+
+  return {
+    design, flies, shots,
+    /** Whether it has come; and s since. */
+    get here() { return here; },
+    get since() { return t - ABOVE.at; },
+    /** Whether it has no shots left: it turns away, and counts for nothing any more. */
+    get settled() { return settled(); },
+    get left() { return shots - n; },
+    /** What it aims at now, `{ at (its key in the save, or null: the town), thing, nth, ship, pos }`; its marker while that hangs; s till the shot lands, and since the marker was shot down (null: it was not). */
+    get mark() { return marked ? mark : null; },
+    get marker() { return marker; },
+    get due() { return due(); },
+    get lost() { return lost === null ? null : t - lost; },
+    /** Its last shot that was not lost, `{ pos, at (s since it landed), dome }`, or null. */
+    get landed() { return last && { ...last, at: t - last.t }; },
+    /** How far its light has gathered, 0 to 1. */
+    get gathered() { return !here || settled() || lost !== null ? 0 : Math.min(1, Math.max(0, (ABOVE.gathers - due()) / (ABOVE.gathers - ABOVE.full))); },
+    step(dt, over) {
+      t += dt;
+      if (over) return void dismiss();
+      if (!here && t >= ABOVE.at) {
+        here = true;
+        emit({ type: 'cruiserAbove', what: 'comes', design });
+        next();
+      }
+      if (!here || settled()) return;
+      if (!marked && due() <= ABOVE.marks) letDown();
+      if (marker && !marker.alive) {
+        marker = null;
+        lost = t;
+        emit({ type: 'cruiserAbove', what: 'lost', ...said(mark), pos: mark.pos.clone(), flying: fired });
+      }
+      if (marker) hang(dt);
+      if (!fired && lost === null && due() <= flies) {
+        fired = true;
+        emit({ type: 'cruiserAbove', what: 'fires', design, pos: mark.pos.clone() });
+      }
+      if (due() > 0) return;
+      dismiss();
+      if (lost === null) land();
+      n++;
+      if (!settled()) return void next();
+      [mark, marked] = [null, false];
+      emit({ type: 'cruiserAbove', what: 'leaves', design });
+    },
+  };
+}

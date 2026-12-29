@@ -12,6 +12,7 @@ import { SHIP_ON_FORCE, createBaseShips } from './baseships.js';
 import { SPIRE_SPAN, createBaseStands } from './basestands.js';
 import { SOONER, createBasePosts } from './baseposts.js';
 import { baseGround } from './basevehicles.js';
+import { ABOVE_WORTH, createCruiserAbove } from './cruiserabove.js';
 import { createDropships, createLanding } from './dropships.js';
 import { OPENS, SHUT, fitOut, setAct, shieldFails } from './lander.js';
 import { createFlierLots } from './groundfliers.js';
@@ -82,12 +83,13 @@ const PRESS = Object.freeze([0, LEVEL + 130, 0]); // where a dropship circles on
 /**
  * The attack of `size` (baseattack.js SIZES) on `base` by navy `by` at `sector`; `from`: the landing grounds its waves' first dropships come down on, in turn; `posts`: the outposts it goes for (baseattack.js drawPosts). `world`: `{ sim, emit, clear, dropship, fly(role, count, far) (a group of theirs, the ships that came; from `far.from` towards `far.to` where given),
  * down(ship) (one destroyed) }` and what createBaseGuns, createBaseStands and createVehicles ask for (`open` is the last's `clear`). `quiet`: nobody
- * comes. `step(dt)` each step.
+ * comes. `above`: their cruiser stands over it and fires down (cruiserabove.js), for two of the dropships, and two of the base's ships keep by you. `step(dt)` each step.
  */
-export function createBaseFight(world, { seed, sector, by, base, size = 'assault', from = null, posts: goes = null, quiet = false }) {
+export function createBaseFight(world, { seed, sector, by, base, size = 'assault', from = null, posts: goes = null, quiet = false, above: comes = false }) {
   const { sim, emit, clear, dropship } = world, rng = createRng(seed).fork('base fight');
-  const ground = (x, z) => sim.terrain.surfaceAt(x, z), broken = [], stands = createBaseStands(world, { base, broken }), tower = () => sim.standing[0], guns = createBaseGuns(world, { base, broken, tower }), postGuns = createPostGuns(world, { base, broken, tower }), ships = createBaseShips(world, { rng: rng.fork('base ships'), base, broken });
-  const mix = roleMix(sector, null, 1, { [by]: 1 }), landings = [], as = SIZES[size], total = drops(sector, size), list = wavesOf(sector, size);
+  const ground = (x, z) => sim.terrain.surfaceAt(x, z), broken = [], stands = createBaseStands(world, { base, broken }), tower = () => sim.standing[0], guns = createBaseGuns(world, { base, broken, tower }), postGuns = createPostGuns(world, { base, broken, tower }), ships = createBaseShips(world, { rng: rng.fork('base ships'), base, broken, withYou: comes });
+  const mix = roleMix(sector, null, 1, { [by]: 1 }), landings = [], as = SIZES[size], asDrops = comes ? ABOVE_WORTH : 0, total = drops(sector, size) - asDrops, list = wavesOf(sector, size, undefined, total);
+  const above = comes ? createCruiserAbove(world, { rng: createRng(seed).fork('cruiser above'), by, size, base, broken, guns }) : null;
   const force = forceAt(sector, size), order = from ?? landingOrder(rng.fork('landings'));
   let over = null, falling = 0, called = false;
   let laid = false;
@@ -237,11 +239,13 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
     broken,
     /** The vehicles that still drive. */
     vehicles, driven, by, dropsLeft, towerShare,
+    /** Their cruiser over it (see cruiserabove.js), or null. */
+    above,
     /** Which of its waves is on, or comes after the breath, from 0. */
     get wave() { return waves.wave; },
     /** Whether it is the breath between two of them. */
     get breath() { return waves.breath; },
-    /** 'won' with every dropship and vehicle of theirs destroyed, 'fell' as the tower goes down, or null. */
+    /** 'won' with every dropship and vehicle of theirs destroyed and their cruiser, if there is one, out of shots, 'fell' as the tower goes down, or null. */
     get over() { return over; },
     /** How far the tower has come down, 0 to 1. */
     get down() { return over === 'fell' ? 1 - falling / FALLING : 0; },
@@ -264,7 +268,7 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
     },
     /** The share of what the attack pays for its force that destroying `ship` pays: a dropship shot down loaded, its squad's with it. */
     worth(ship) {
-      const all = total * (1 + SQUAD), k = landings.find((l) => l.ship === ship);
+      const all = (total + asDrops) * (1 + SQUAD), k = landings.find((l) => l.ship === ship);
       if (k) return (1 + (k.out ? k.lost ?? 0 : SQUAD)) / all;
       return (vehicles.find((v) => v.ship === ship) ?? landings.flatMap((l) => l.squad ?? []).find((v) => v.ship === ship))?.counts / all || 0;
     },
@@ -279,7 +283,7 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
       if (k.out) return 0;
       const lost = unload(k);
       carriers.leave(k);
-      return lost / (total * (1 + SQUAD));
+      return lost / ((total + asDrops) * (1 + SQUAD));
     },
     /**
      * The base as the fight leaves it were you gone from it now, `{ by, fell, broken (how many things), base }`: with it undecided the tower falls if
@@ -289,9 +293,9 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
       const now = broken.reduce(breakAt, base), duty = onDuty(base); // (the reserve steps up for the next attack, not in this one)
       if (over === 'fell' || (over === null && towerShare() < 0.5)) return { by, fell: true, broken: broken.length, base: fall(now, by, duty) };
       if (over === 'won' || quiet) return { by, fell: false, broken: broken.length, base: now };
-      let left = waves.left;
+      let left = waves.left + (above && !above.settled ? asDrops : 0);
       for (const k of landings) if (k.ship.alive && !k.out) left++;
-      const alone = Math.min(breaks((force * (left + load() / SQUAD)) / total, guardOf(now, duty)), breaks(force, guardOf(base)));
+      const alone = Math.min(breaks((force * (left + load() / SQUAD)) / (total + asDrops), guardOf(now, duty)), breaks(force, guardOf(base)));
       const more = drawBroken(now, alone, createRng(seed).fork('base left'), duty, postLost(base, posts.undecided, seed));
       return { by, fell: false, broken: broken.length + more.length, base: more.reduce(breakAt, now) };
     },
@@ -315,6 +319,7 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
       report();
       if (over === null) posts.step(dt);
       if (quiet) return;
+      above?.step(dt, over !== null);
       lots.step(dt);
       for (const k of landings) {
         carriers.step(k, dt);
@@ -331,7 +336,7 @@ export function createBaseFight(world, { seed, sector, by, base, size = 'assault
       const room = (n) => up + n <= DROPS_MOST && load() + aboard + n * SQUAD <= VEHICLES_MOST;
       if (waves.next !== null) posts.next(waves.next, grounds[0], landings.length, room(1));
       waves.step(dt, standing, room);
-      if (waves.spent && landings.every(spent)) {
+      if (waves.spent && landings.every(spent) && (!above || above.settled)) {
         over = 'won';
         posts.over();
         sim.standing.length = 0; // nothing of it breaks any more (see the world's hurt), and whoever still flies there leaves it be

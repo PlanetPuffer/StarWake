@@ -154,7 +154,7 @@ const pull = (w, e) => (w.firstFor === 'cruiser' && e.mount?.host.errand ? (e ==
 /** How far `e` counts as for base ship `w`: as it is, farther with another of the base's on it; Infinity where `w` may not go for it, or it does not count as within `most`. */
 function far(w, e, sim, most = Infinity) {
   const as = e.flight.position.distanceTo(w.flight.position) * pull(w, e); // (weighed before `most` is: that is what another weighed)
-  if (as >= most || !fair(e) || e.arrival > 0 || (w.keeps && hypot2(e.flight.position.x - w.keeps.x, e.flight.position.z - w.keeps.z) > w.keeps.r) || offDuty(w, e, sim)) return Infinity;
+  if (as >= most || !fair(e) || e.arrival > 0 || (w.keeps && !w.withYou && hypot2(e.flight.position.x - w.keeps.x, e.flight.position.z - w.keeps.z) > w.keeps.r) || offDuty(w, e, sim)) return Infinity;
   return sim.wing.some((o) => o !== w && o.ofBase && o.alive && o.mind.foe === e) ? as * CROWD : as;
 }
 
@@ -186,9 +186,10 @@ export function baseThink(w, sim) {
 /**
  * The roster of the base's ships in a fight over it: those of `base` on duty, in the order of its line, and the Beacon's. `broken`: what has broken in the fight,
  * by its key in the save; one lost for good is added. `world`: `{ sim, emit, ship(spec, at, to, launched) (one of them made at `at`, its nose to
- * `to`: warping in, or `launched`, standing there) }`.
+ * `to`: warping in, or `launched`, standing there) }`. `withYou`: the first two of those that fly keep by you (see createDuties), and the rest hold the ground as ever.
  */
-export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
+export function createBaseShips({ sim, emit, ship }, { rng, base, broken, withYou = false }) {
+  const share = withYou ? createDuties() : null;
   const ships = [], ids = new Set(), _in = new Vector3(), _at = new Vector3(), _to = new Vector3(), _q = new Quaternion(), _turn = new Quaternion(), AHEAD = new Vector3(0, 0, -1);
   // One of the base's own: `at` 'stands', 'sent' (on its way to the air), 'up', 'home' (making for the strip), 'in' (down on it, to its berth),
   // 'mends', 'bay' (shot down, a new hull coming) or 'gone'; `left` seconds of a mend or a wait; `again`: the Medical bay has sent it up once.
@@ -387,6 +388,7 @@ export function createBaseShips({ sim, emit, ship }, { rng, base, broken }) {
     step(dt, over = false, ground = null) {
       stepOwn(dt, over);
       stepTheirs(ground, over);
+      share?.(own.filter((o) => o.at === 'up' && o.w?.alive).map((o) => o.w), null, dt);
       for (let i = ships.length - 1; i >= 0; i--) if (!ships[i].alive) ships.splice(i, 1);
     },
   };
