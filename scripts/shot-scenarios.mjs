@@ -7091,7 +7091,7 @@ export const SCENARIOS = {
       const kinds = (process.env.ROOTED ?? 'spitter,eggsac,broadhive,tallhive').split(','), by = (name, off, up) => ({ call: BY_FLOATING(`window.__still.${name}`, off, 1.1, up) });
       return [
         ...launchRun(side, 9), ...invincible, { call: `(starwake.gfx.setQuality('${process.env.QUALITY ?? 'high'}'), 'ok')` }, ...SURFACE(process.env.BIOME ?? 'alien'), CALM, { call: STILL_ROW }, { settle: 1.5 }, { call: `(starwake.loop.setPaused(true), 'ok')` },
-        ...kinds.flatMap((name) => [
+        ...kinds.flatMap((name) => process.env.PLAIN ? [by(name, 2.7, 0.62), HUD_OFF, { shot: `${name}-rest` }] : [ // (PLAIN=1: as each stands, which a build from before the shells can too)
           ...Object.entries(STOOD).flatMap(([as, say]) => [by(name, 2.7, 0.62), { call: STANDS(name, say) }, by(name, 2.7, 0.62), HUD_OFF, { shot: `${name}-${as}` }]),
           { call: STANDS(name, '') }, by(name, 14, 0.5), HUD_OFF, { shot: `${name}-far` },
         ]),
