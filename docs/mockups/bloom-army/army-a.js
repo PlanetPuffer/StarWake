@@ -63,7 +63,7 @@ export function mortarThroat(s) {
   }, 0.5);
   for (const y of [2.6, 5.4]) cyl(s, [0, y, 0], [0, y + 0.5, 0], 3.12 - y * 0.07, 3.12 - y * 0.07, { n: 12, paint: STEEL });
 }
-/** The mortar, but for its throat: four legs braced wide, its powder in two cages of bone behind. */
+/** The mortar's body, but for its throat and legs: its powder in two cages of bone behind. */
 export function mortarBody(s) {
   const spine = [[0, 3.6, 7.2], [0, 4.6, 4.2], [0, 4.6, 0], [0, 4.1, -4.2], [0, 3.5, -6.2]];
   body(s, spine, { r: [1.7, 3.3, 3.9, 3.2, 1.9], h: [1.5, 2.3, 2.4, 2.1, 1.4], n: 6, t: 0.36, keel: 0.14 });
@@ -77,41 +77,19 @@ s.core([k * 2.3, 6.2, 5.2], [1.35, 1.6, 1.9], { paint: PLUM, nu: 10, nv: 6 }); /
     cyl(s, [k * 2.3, 6.2, 5.0], [k * 2.3, 6.2, 5.35], 1.62, 1.62, { n: 10, paint: FIRE });
     s.plate((u, v) => [k * mix(0.9, 3.9, u), mix(4.9, 8.0 - 0.8 * (2 * u - 1) ** 2, v), 7.5 + 0.5 * Math.sin(Math.PI * u)], { t: 0.35, nu: 4, nv: 3, out: [0, 0, 1], paint: BONE });
     for (const z of [4.4, 5.6, 6.8]) s.horn([[k * 3.7, 5.0, z], [k * 4.2, 7.0, z + 0.1], [k * 2.6, 8.5, z + 0.2], [k * 0.9, 8.4, z + 0.3]], [[0.32, 0.36], [0.36, 0.4], [0.3, 0.3], [0.03, 0.03]], { side: [0, 0, 1], n: 5, rows: 6 });
-    leg(s, { hip: [k * 3.4, 4.3, -3.2], knee: [k * 6.6, 4.8, -5.0], ankle: [k * 7.6, 1.1, -6.6], w: 1.3, out: [0.45, 0, 0.9 * k], cap: 1.1 });
-    leg(s, { hip: [k * 3.4, 4.3, 3.8], knee: [k * 6.6, 4.8, 6.0], ankle: [k * 7.6, 1.1, 7.8], w: 1.35, out: [-0.45, 0, 0.9 * k], cap: 1.1 });
   });
 }
 
 /** The mortar: its throat laid `tilt` ahead of straight up. */
 export const MORTAR_FOOT = [0, 6.0, 1.6], MORTAR_TILT = 0.62;
-export function mortar(s) { mortarBody(s); s.within(turnAbout([0, 0, 0], [1, 0, 0], -MORTAR_TILT, MORTAR_FOOT), () => mortarThroat(s)); }
-
-/** The quills, but for their fan. */
-export function quillsBody(s) {
-  const spine = [[0, 4.0, 5.8], [0, 5.0, 3.0], [0, 5.3, -0.6], [0, 4.6, -3.8]];
-  body(s, spine, { r: [1.3, 2.3, 2.6, 1.9], h: [1.2, 1.9, 2.2, 1.7], n: 4, t: 0.28 });
-  maw(s, [0, 4.4, -4.2], { w: 1.25, long: 3.3, tip: 0.12, open: 0.25, fangs: 2 });
-  cyl(s, [0, 6.6, 0.6], [0, 7.7, 0.6], 2.5, 2.2, { n: 14, paint: IRON }); cyl(s, [0, 7.0, 0.6], [0, 7.3, 0.6], 2.75, 2.75, { n: 14 });
+export function mortar(s) {
+  mortarBody(s);
   both((k) => {
-    leg(s, { hip: [k * 2.1, 4.8, -2.2], knee: [k * 3.7, 3.6, -3.5], ankle: [k * 3.8, 1.0, -2.8 - k * 0.8], w: 0.95 });
-    leg(s, { hip: [k * 1.9, 4.6, 3.6], knee: [k * 3.5, 3.6, 2.7], ankle: [k * 3.6, 1.0, 4.6 + k * 0.7], w: 0.95, cap: 0.8 });
-    bell(s, [k * 0.8, 4.4, 5.9], [k * 0.2, 0.1, 1], 0.6, 1.2, { petals: 3 });
+    leg(s, { hip: [k * 3.4, 4.3, -3.2], knee: [k * 6.6, 4.8, -5.0], ankle: [k * 7.6, 1.1, -6.6], w: 1.3, out: [0.45, 0, 0.9 * k], cap: 1.1 });
+    leg(s, { hip: [k * 3.4, 4.3, 3.8], knee: [k * 6.6, 4.8, 6.0], ankle: [k * 7.6, 1.1, 7.8], w: 1.35, out: [-0.45, 0, 0.9 * k], cap: 1.1 });
   });
+  s.within(turnAbout([0, 0, 0], [1, 0, 0], -MORTAR_TILT, MORTAR_FOOT), () => mortarThroat(s));
 }
-
-/** The quills' fan: six thick barrels, each two broad blades shut on a run of light. */
-export function quillsFan(s) {
-  both((k) => {
-    [[0.2, -1.3, 10.4, 1], [0.66, 0.7, 9.4, 0.95], [1.12, 2.6, 7.6, 0.85]].forEach(([lean, z, l, w]) => { // each two broad blades shut on a run of light, hollow at the tip
-      const o = [k * Math.cos(lean), -Math.sin(lean), 0], d = [k * Math.sin(lean), Math.cos(lean), 0], at = (y, x, f) => [k * (0.5 + lean * 0.9) + d[0] * y + o[0] * x, 7.0 + d[1] * y + o[1] * x, z - 0.16 * y + 0.035 * y * y - f];
-      s.horn([at(0, 0, 0), at(l * 0.5, 0, 0), at(l * 0.95, 0, 0)], [[0.5 * w, 1.25 * w], [0.5 * w, 1.15 * w], [0.4 * w, 0.62 * w]], { side: o, n: 8, rows: 5, paint: FIRE, tip: null, flow: [0, 1] });
-      for (const e of [1, -1]) s.plate((u, v) => { const q = 2 * u - 1, wide = along([1.05, 1.5, 1.42, 1.1, 0.5], v) * w; return at(mix(-0.4, l * (1 - 0.13 * q * q), v), e * (0.34 + 0.52 * Math.cos(q * 1.35)) * w * (1 - 0.3 * v), q * wide); }, { t: 0.26, nu: 4, nv: 5, out: o.map((x) => x * e), paint: (u, v) => (v < 0.3 ? PLUM : BONE) });
-      cyl(s, at(l * 0.8, 0, 0), at(l * 1.06, 0, 0), 0.62 * w, 0.72 * w, { n: 8, paint: STEEL, caps: [true, false] }); cyl(s, at(l * 0.94, 0, 0), at(l * 0.97, 0, 0), 0.6 * w, 0.6 * w, { n: 8, paint: FIRE });
-    });
-  });
-}
-/** The quills: a fan of six thick barrels stands up off its back; they light from the root before it fires. */
-export function quills(s) { quillsBody(s); quillsFan(s); }
 
 /** The digger: shoulders like a wall and two spades for hands, its snout three blades that turn. `under`: the mound it goes along as. */
 export function digger(s, { under = 0, whole = 0, swing = null, earth }) {
@@ -156,6 +134,5 @@ export const ARMY_A = [
   beast('hound', [4.5, 6.8, 14], hound, look(0.9)),
   beast('bulwark', [18, 15, 23], bulwark, look(2.4)),
   beast('mortar', [18, 16, 22], mortar, look(2.2, { second: ACID })),
-  beast('quills', [16, 16.5, 16], quills, look(1.8, { second: ACID })),
   beast('digger', [20, 13, 22], digger, look(2.6)),
 ];
