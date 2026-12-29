@@ -1,0 +1,83 @@
+# The rogues' sector: their littered space, and the Breaking Shore under it
+
+**First draft, 29 December 2026.** *(Owner)* marks the owner's word, *(Proposal)* what they have not answered yet, *(Open)* a question for them. Every figure is a first one, to be measured in its PR.
+Pictures and their models: `docs/mockups/rogue-space/` (`rogue-space.jpg`, `breaking-shore.jpg`; `run.mjs` draws, films and times them).
+
+The owner's words, in order: "The space should just be littered space. I don't want you to construct a town out of it?" "I like the planet. I don't like how it's all so gloomy. / Same for the sector, too yellowy gloomy. I like thin and your idea of rogues working on things as well as a couple thick pieces." "Breaking shore - option C. / Rogue space B - fill it up more without being messy." Of space in general: "Can we reduce the rock pebble effect a bit? It now looks too messy in space."
+
+**In short.** A sector the rogues hold: big ships come apart, adrift over a blue world, with the gangs at work on them; below, a shore where ships are run aground and cut up, at sunrise. You may take it or pass it on the route. The prison barge is its boss.
+
+## 1. How it comes into a run *(Proposal, told to the owner, not answered)*
+
+- **A route card, "Rogue space", from sector 4.** You may take it or pass it: another way on is always dealt beside it. At most once a run; first odds one route in four.
+- Of its three layers one is the space, one the shore, one the boss; space only when the run has had its planet.
+- It pays as open space does: every rogue carries its bounty (`ROGUE_BOUNTY`), the gangs' ships too, and what they were hauling.
+- **The prison barge is its boss.** It gets a spec of its own; here it is only named.
+- Built as an environment of its own beside `ENVIRONMENTS` (`src/gen/scene.js`) with a territory kind `rogue` (`src/sim/territory.js`), its card drawn from a stream of its own, so no run dealt today changes. `raiderSide` already gives the rogues.
+
+## 2. The space
+
+- *(Owner)* Littered space, no town. Sky B, over the shore's own world. Fuller, not messy. Thin, with a couple of thick places. Not gloomy, not yellow.
+- **How it stays tidy** *(Proposal: "2, clearly fuller" on the sheet)*: no piece lies alone. Every great piece is part of one ship come apart: its bow, rings, frames and engines in line, a little out of true, in that ship's one paint. Four such ships, one great wreck half stripped, six whole hulks far off and pale. Small scrap only at a fresh cut, at most five pieces to one. No pebbles, no even sprinkle.
+- **Lanes:** at least 250 open between one ship's line and the next, and one lane right through from where you come in. *(Ruling)* The generator lays the lanes first, then the ships beside them, and throws away a layout whose lanes are not clear.
+- **Two thick places,** each a ship whose rings stand close enough to fly through (54 clear either side of the middle).
+- Each sector draws its own: which ships, where, their paints, where the gangs are.
+
+## 3. What is solid, and what can be shot
+
+- **What you see is what you hit.** A ring is a hoop of spheres with its middle open, a bow and a hull a chain of them, as the wreck field's hulks are (`src/gen/hulks.js`); a loose plate one flat box of three.
+- Great pieces stop shots and ships, and never break. **Loose things break** *(Proposal)*: plates, tanks and girders as asteroids do; a tank goes up and hurts what is near, yours and theirs alike. A plate on a crane's hook or under a carrier drops if its line or its carrier is shot.
+- Cover slows a fight and never blocks it: no place in the sector is out of reach from more than two sides, and no fight needs you to hide.
+- Far hulks are sky: never reached.
+
+## 4. Who fights there
+
+- The rogues' own: darts, strafers, gunboats, and from sector 8 Reavers, by the waves' usual weights. No creatures of the field *(Proposal)*.
+- They come **out of the wrecks**: a wave starts behind the great pieces and through the rings, not from empty space.
+- They fight the whole squadron: small guns at whoever is near or hurting them, the player first; what is big says whom it is meant for.
+- **Any order, any weapon, any ship can win.** Going round the thick places is always open.
+
+## 5. The gangs, and what they do when shot at *(Proposal)*
+
+| Who | At work | When you shoot at one, or come within 120 |
+|---|---|---|
+| Cutters, two or three to a cut | a beam from the nose, sparks, a lamp | they drop the work: the cutter is a short, strong beam now, and they fly at you as plain raiders |
+| Tugs, two on lines | haul a ring of hull across the lanes | they let go: the ring drifts on along its way, solid, slowly; the tugs run, then join the next wave |
+| Carriers | a plate from a wreck to the hauler, and back | they let the plate fall and run for the hauler |
+| The hauler, under the crane | takes plates on | it casts off and leaves. Stopped before it is gone, it pays as a freighter does |
+
+- Left alone they go on working and count for nothing: the sector is cleared without them. Those you stir are not taken off the waves: one gang at a time, at most three ships.
+- Every one of them is going somewhere: no rings, rows or strings of lights.
+
+## 6. The Breaking Shore
+
+- *(Owner)* Light C, just after sunrise. Finished as: the sun low over the sea, gold on the hulls, long shadows inland, rose round it and lilac to clear blue behind, the wet sand a mirror, the moon still up. The night is drawn too and is used only if a run comes there at night *(Open)*.
+- Ships aground in a row along a bay, their engines to the sea; one open from end to end, to fly through; behind them the huts, winches and cranes of those who cut them up.
+- **The fights** *(Proposal)*: rogues come along the row from both ends and out of the open hulls; two or three yards with guns on the hulls' backs are the ground targets, each where you can come at it from the sea or from inland; the last wave goes for whoever is over the sea.
+- **Who lives there is left alone:** huts and boats are scenery that cannot be hurt and pay nothing.
+- Solid: ground, hulls, cranes' masts, chimneys. Not solid: cloth, flags, chains, smoke.
+- A biome of its own, `shore`, met only in this sector.
+
+## 7. What it may cost
+
+- Limit: 12 ms a frame on High in every scene, `npm run gpuframe`.
+- **Measured, the mockup** (1728x1000 at 2x, frames back to back as `gpuframe` does, the machine busy, load 8 to 12, old and new taken in turns; best, median): the space from your seat 5.2, 5.4 (the round before 5.7, 5.9); in a thick place 5.2, 5.4; the shore from above 6.7, 6.8 (before 9.2, 9.4); inside the hull 6.2, 6.3. The dearest moment of the film 6.8, 7.0. The game's own scenes in the same minutes: space 6.2, a city 8.3. The 13 to 21 ms told of the round before came from a timer that let the GPU slow down between frames.
+- Not in those figures: the HUD, a full wave, shots and blasts, the squadron. Room is left for them; PR 1 and PR 3 measure with them.
+- **How:** every kind of piece one instanced draw, near and far; far ones with a tenth of the triangles; stars as points and the sky painted once; every lamp worked out once into one small volume of light, so any number costs one read; shadows drawn once.
+- Low: the volume of light and the shadows off, scrap halved. *(Not measured.)*
+- Loading: the shapes are cut once and kept. The mockup's building is not timed; the limit is 300 ms on top of a sector's own.
+
+## 8. The PRs, in order
+
+1. **The space:** the pieces, the lanes, spheres and drawing, as an environment met by a debug key only. `shot`, `gpuframe`, `modelcheck`.
+2. **The gangs:** at work and stirred, their ships on the raiders' own AI. The bands held.
+3. **The shore:** its ground, hulls, light, yards; the way down.
+4. **The card:** the territory, its odds, waves out of the wrecks, bounties, words for the squad. The curve and economy measured over many runs.
+5. **The prison barge:** by its own spec. Until it is in, the sector draws its boss from the usual ones.
+
+## 9. Open with the owner
+
+1. Is a card you may take or pass, from about sector 4, right? *(My pick: yes.)*
+2. The space at 2, clearly fuller, or 1? *(My pick: 2.)*
+3. May gangs be left in peace, as here, or should they count toward clearing the sector? *(My pick: left in peace.)*
+4. Does the shore have a night as well? *(My pick: sunrise always, at first.)*
