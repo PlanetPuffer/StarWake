@@ -75,6 +75,7 @@ export const WAYS = {
   hit: { shield: ['shield'], hull: ['light'], flesh: ['creature'], 'strong shield': ['shield', 'strong'], 'strong hull': ['light', 'strong'], weak: ['light', 'weak'], sealed: ['light', 'sealed'] },
   hitYou: { shield: [true], hull: [false] },
   communionName: { one: [0, 1], three: [1, 3] },
+  horn: { yours: [true], theirs: [false] },
   hornsSwell: { chord: ['chord'], horns: ['horns'], satellites: ['satellites'] },
   hullRings: { first: [1], sixth: [6] },
   inbound: { compact: ['compact'], hegemony: ['hegemony'], bloom: ['bloom'], rogue: ['rogue'] },

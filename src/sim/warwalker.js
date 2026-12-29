@@ -8,11 +8,11 @@ import { WALKERS } from '../gen/walkerplan.js';
 import { hypot2 } from './hypot.js';
 
 /**
- * From which sector there is one; it sets out with `taken` places lost to its army or `after` so many s, whichever is first, stands `behind` its army's first tanks and never nearer than `off` to yours, and goes back only from more than `again` too far on.
+ * From which sector there is one; it sets out with its army's wave number `wave` (from 0) or with `taken` places lost to it, whichever is first, stands `behind` its army's first tanks and never nearer than `off` to yours, and goes back only from more than `again` too far on.
  * Every so often (`every`, s) it goes for the thickest knot of yours within `reach`: its line lies there for `lays`, still for the last `holds`, and what comes down does `damage` in the middle of `blast`, half at its edge, times the sector's hull, and `air` to whoever flies in it.
  * It turns on you once you have done it `wakes` (times the sector's hull too) `within` so many s, and then their flak tanks within `near` of it leave you to it. Lost, its army holds its fire and gives ground for `shaken` s, and a place falls.
  */
-export const WAR_WALKER = Object.freeze({ from: 5, taken: 2, after: 100, behind: 150, off: 130, again: 70, every: Object.freeze([17, 24]), reach: 1000, lays: 3, holds: 0.7, damage: 155, blast: 22, air: 60, wakes: 40, within: 5, near: 400, shaken: 10 });
+export const WAR_WALKER = Object.freeze({ from: 5, taken: 2, wave: 2, behind: 150, off: 130, again: 70, every: Object.freeze([17, 24]), reach: 1000, lays: 3, holds: 0.7, damage: 155, blast: 22, air: 60, wakes: 40, within: 5, near: 400, shaken: 10 });
 /** What each does it with: the siege gun's great shell, so fast; so many of the keep's missiles, one every `every` s, climbing at least `rise` above its crown and all down together at one spot, `takes` s or more after the first; the gantry's beam, drawn `long` over the ground in `lasts`, which does `share` of that to all it goes over, `wide` to either side. */
 export const SHOTS = Object.freeze({ siege: Object.freeze({ speed: 420 }), keep: Object.freeze({ count: 5, every: 0.16, speed: 320, loft: 0.75, takes: 2.2, rise: 100 }), gantry: Object.freeze({ long: 110, lasts: 1.5, wide: 13, share: 0.7 }) });
 
@@ -37,14 +37,14 @@ export function roadOf({ at, road }) {
 }
 
 /**
- * The walker of `armies[1]` over `field`, or null where the ground has no way for one. `world` is groundwar.js's, with `walker(road, least, army)` besides, which makes it (walkerfight.js createWalker, `army` this file's), `clear(from, to)`, and `strikes`: `{ shell(w, from, at, speed, spec), missile(w, from, at, shot, spec), beam(w, from, to, wide, met, spec) }`.
+ * The walker of `armies[1]` over `field` (`called()`: whether that wave is on; `alone()`: whether its army is spent, and it walks home; `tough`: how many times its hull each vehicle has), or null where the ground has no way for one. `world` is groundwar.js's, with `walker(road, least, army)` besides, which makes it (walkerfight.js createWalker, `army` this file's), `clear(from, to)`, and `strikes`: `{ shell(w, from, at, speed, spec), missile(w, from, at, shot, spec), beam(w, from, to, wide, met, spec) }`.
  */
-export function createWarWalker(world, { armies, places, field, rng }) {
+export function createWarWalker(world, { armies, places, field, rng, called, alone, tough = 1 }) {
   const { sim, emit } = world, [mine, theirs] = armies, { at } = field, ground = sim.terrain.surfaceAt, last = (PLACES - 1) * APART;
-  const spec = { damage: WAR_WALKER.damage * sim.difficulty.hull, air: WAR_WALKER.air * sim.difficulty.damage, blast: WAR_WALKER.blast };
+  const spec = { damage: WAR_WALKER.damage * sim.difficulty.hull * tough, air: WAR_WALKER.air * sim.difficulty.damage, blast: WAR_WALKER.blast };
   const from = new Vector3(), way = new Vector3(), spot = new Vector3(), _at = [0, 0, 0], _dir = [0, 0, 0], _aim = { yaw: 0, pitch: 0, run: 0 };
   const held = places.filter((p) => p.side === theirs.side).length;
-  let out = false, front = null, goes = 0, next = 0, hurt = 0, mourned = false;
+  let ended = false, out = false, front = null, goes = 0, next = 0, hurt = 0, mourned = false;
   const army = {
     /** What it is about to do to your army, or doing: `{ kind, phase ('turns', 'lays', 'sends', 'burns'), t (s it has been at it), who, at (the spot), held, from, to (its line), a, b (the ends of a beam's way) }`, or null. */
     shot: null,
@@ -75,15 +75,15 @@ export function createWarWalker(world, { armies, places, field, rng }) {
   /** Where its army has it: behind their first tanks, clear of yours; with nothing left to lead, home. */
   function follows(dt) {
     const lost = held - places.filter((p) => p.side === theirs.side).length;
-    if (!out && (lost >= WAR_WALKER.taken || sim.time >= WAR_WALKER.after)) {
+    if (!out && (lost >= WAR_WALKER.taken || called())) {
       out = true;
       next = 1;
-      world.say(SAYS.out);
+      world.say(SAYS.out, true);
     }
     const now = last - Math.max(0, theirs.fore);
     front = front === null ? now : front + ((now - front) * dt) / SMOOTH;
     if (!out) return;
-    if (places.every((p) => p.side === mine.side)) return void (goes = 0);
+    if (places.every((p) => p.side === mine.side) || ended || alone()) return void (goes = 0);
     const to = wayTo(Math.max(front + WAR_WALKER.behind, mine.fore + WAR_WALKER.off));
     if (to > goes || to < goes - WAR_WALKER.again) goes = to;
   }
@@ -221,17 +221,19 @@ export function createWarWalker(world, { armies, places, field, rng }) {
   const tell = (what, pos, more) => emit({ type: 'walker', id: w.body.id, what, pos: pos.clone(), ...more });
 
   function step(_, dt) {
-    return out ? works(dt) : false;
+    return out && !ended ? works(dt) : false;
   }
 
   return {
     w,
+    /** The battle is over: it walks home, out of it; fallen just now, nothing follows from that. */
+    ends() { ended = mourned = true; army.shot = null; w.retires(); },
     /** Whether it is at you, and `ship` of its army near it: then you are left to it. */
     busy: (ship = null) => w.mode === 'fight' && (!ship || ship.flight.position.distanceTo(w.body.flight.position) < WAR_WALKER.near),
     /** Once a step, before the armies; whether it has just fallen. */
     step(dt) {
       if (army.landing && (army.landing.left -= dt) <= 0) army.landing = null;
-      if (w.mode === 'dead') { army.shot = null; if (mourned) return false; mourned = true; world.say(SAYS.felled); return true; }
+      if (w.mode === 'dead') { army.shot = null; if (mourned) return false; mourned = true; world.say(SAYS.felled, true); return true; }
       if (w.mode === 'fight') { army.shot = null; next = WAR_WALKER.every[0]; }
       follows(dt);
       return false;

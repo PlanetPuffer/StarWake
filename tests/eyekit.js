@@ -15,9 +15,16 @@ const _to = new Vector3(), _nose = new Vector3();
 /** The eye of a pilot of `hand` ('average' or 'good') on a boss: `see` it each step; `pos` and `vel` are where they think it is and goes. */
 export function createEye(hand) {
   const E = EYES[hand], pos = new Vector3(), vel = new Vector3(), told = [];
-  let age = 0, kicking = false;
+  let age = 0, kicking = false, lit = null, since = 0;
   return {
     pos, vel,
+    /** The light where it is about to come out of a jump, once they have seen that open before them (they turn to it), or null. */
+    light(sim, { ai: { mode, jump } }) {
+      if (mode !== 'jump') return (lit = null);
+      const f = sim.player.flight, off = _to.copy(jump.at).sub(f.position).angleTo(forwardOf(f.quaternion, _nose));
+      if (!lit && off < VIEW) [lit, since] = [jump.at, sim.time];
+      return lit && sim.time - since >= E.late ? lit : null;
+    },
     /** Whether they still shoot at where they think it is. */
     get sure() { return age < E.fires; },
     /** A step of `dt` on: `hitAt` is where a shot of theirs landed on it in the last, or null. */
@@ -60,6 +67,17 @@ export function createEye(hand) {
       return out.set(Math.sin(1.9 * t), Math.cos(1.3 * t), Math.sin(1.1 * t + 2)).multiplyScalar(E.wander + 14 * Math.min(3, age)).add(pos);
     },
   };
+}
+
+/** Which of a Ghost and its false ghosts (src/sim/ghostfalse.js) they shoot at, for they cannot tell: the one nearest their nose, till it tears. */
+export function takenFor(sim, boss) {
+  const f = sim.player.flight, nose = forwardOf(f.quaternion, _nose);
+  let best = boss, least = Infinity;
+  for (const s of [boss, ...boss.ai.falses.out]) {
+    const off = _to.copy(s.flight.position).sub(f.position).angleTo(nose);
+    if (off < least) [best, least] = [s, off];
+  }
+  return best;
 }
 
 /** Where a shot of anybody's last landed on `boss` or a part of it among `events`, or null. */

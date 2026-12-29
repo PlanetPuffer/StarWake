@@ -1,7 +1,7 @@
 // How two armies on the ground (src/sim/groundwar.js) stand, fire and fall, by seed: what a film shows and a test cannot say in a word.
 //
-//   node tests/tools/warform.mjs [--seeds 1-6] [--seconds 200] [--role push] [--side compact] [--sector 5] [--calm] [--over] [--marks n] [--walker siege|keep|gantry|any [--busy] [--fell s]]
-// `--calm`: with nobody in the air over them; `--over`: you go round over the front, 130 up, for all to fire at, and do nothing (else you stay where you came in); `--marks`: so many of theirs hit by you all the time, the foremost.
+//   node tests/tools/warform.mjs [--seeds 1-6] [--seconds 200] [--role push] [--side compact] [--sector 5] [--calm] [--over] [--marks n] [--walker siege|keep|gantry|any [--busy] [--fell s]] [--waves]
+// `--calm`: with nobody in the air over them; `--over`: you go round over the front, 130 up, for all to fire at, and do nothing (else you stay where you came in); `--waves`: the squads and waves the game sends, not armies without end; `--marks`: so many of theirs hit by you all the time, the foremost.
 //
 // A line a seed: how much they are `lined` up (of the pairs of one army within 180 of each other, the share that lies within 7 degrees of straight along or straight across the strip: 0.16 is chance),
 // the rounds in the air (the mean, and what 1 moment in 20 has more than; of the mean, what the armies fire at each other, `up` at whoever flies, and what the ships fire and drop, `sky`; `mines` lie apart; how many ships `fly`), great shells aloft at the most, pairs of great rockets (`lots`, from sector 7) and those `blown` up on their rails, an arc gun's `strokes` and their `jumps` (from 8), salvos of rockets a minute (from sector 6) and the most racks of one army firing at once, shots a minute, the share of moments with nothing in the air, vehicles lost (yours, theirs), the least room between
@@ -14,12 +14,12 @@ import { circle, hullGap, warSim } from '../groundwarkit.js';
 import { DT, controls } from '../simkit.js';
 
 const arg = (name, usual) => { const i = process.argv.indexOf(`--${name}`); return i < 0 ? usual : process.argv[i + 1]; };
-const [from, to = from] = arg('seeds', '1-6').split('-').map(Number), seconds = Number(arg('seconds', 200)), role = arg('role', 'push'), calm = process.argv.includes('--calm'), over = process.argv.includes('--over'), side = arg('side', 'compact'), sector = Number(arg('sector', 5)), marks = Number(arg('marks', 0)), shape = arg('walker', null), busy = process.argv.includes('--busy'), fell = Number(arg('fell', Infinity));
+const [from, to = from] = arg('seeds', '1-6').split('-').map(Number), seconds = Number(arg('seconds', 200)), role = arg('role', 'push'), calm = process.argv.includes('--calm'), over = process.argv.includes('--over'), side = arg('side', 'compact'), sector = Number(arg('sector', 5)), marks = Number(arg('marks', 0)), shape = arg('walker', null), busy = process.argv.includes('--busy'), waves = process.argv.includes('--waves'), fell = Number(arg('fell', Infinity));
 const ALONG = /^(cannon|light|rattle) /; // what one army fires at the other
 const mean = (a) => a.reduce((n, x) => n + x, 0) / Math.max(1, a.length), sums = [];
 
 for (let seed = from; seed <= to; seed++) {
-  const sim = warSim({ seed, role, side, sector, walker: shape === 'any' ? true : shape ?? false });
+  const sim = warSim({ seed, role, side, sector, ...(waves && { forces: null }), walker: shape === 'any' ? true : shape ?? false });
   sim.invincible = true;
   if (calm) sim.groundFight.air.step = () => {}; // nobody flies but you
   const { armies, field: { at } } = sim.groundFight, line = createWarLine(sim), air = [], waits = new Map(), firing = new Map(), sides = new Map(), lost = [0, 0], up = new Vector3();

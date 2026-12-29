@@ -5770,6 +5770,54 @@ export const SCENARIOS = {
       ];
     },
   },
+  groundfront: {
+    describe: "The front line as a battle won or lost (Tab+PgUp; --gpu --fonts --sheet), with the display: as you come down on it, a dropship of theirs from 300, 150 and 60 up, one of yours, a place that falls, and the end won and lost with the gate",
+    sheet: { columns: 3, kb: 1200 },
+    steps: ({ side, sector }) => {
+      const own = `const sw = starwake, { sim } = sw, g = sim.groundFight, { at } = g.field, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor,
+        on = (u, v, up) => { const x = at.x(u, v), z = at.z(u, v); return new V(x, sim.terrain.surfaceAt(x, z) + up, z); }, F = (g.armies[0].fore + 1200 - g.armies[1].fore) / 2,
+        look = (from, to, frames = 20) => { for (let i = 0; i < frames; i++) { f.position.copy(from); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, to, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); } },
+        till = (cond, most) => { for (let i = 0; i < most * 60 && !cond(); i++) { f.position.copy(on(F - 200, 0, 300)); f.velocity.set(0, 0, 0); sw.advance(1 / 60); } if (!cond()) throw new Error('it never came'); },
+        ship = (hers) => g.landings.find((k) => k.ship.alive && Boolean(k.ship.friendly) !== hers)?.ship, low = (hers) => { const s = ship(hers); return s && s.flight.position.y - sim.terrain.surfaceAt(s.flight.position.x, s.flight.position.z) < 26; }`;
+      const run = (body) => ({ call: `(() => { try { ${own}; ${body}; } catch (e) { return 'FAIL: ' + e.message; } return 'ok'; })()` });
+      const battle = () => [{ call: `(() => starwake.groundWar('push', ${Math.max(5, sector ?? 5)}) ? 'ok' : 'FAIL')()` }, { wait: 400 }, ...invincible];
+      const near = (hers, back, up) => run(`const q = ship(${hers}).flight.position, u = at.u(q.x, q.z), v = at.v(q.x, q.z); look(on(u ${hers ? '-' : '+'} ${back}, v * 0.5, ${up}), q, 2)`);
+      // Won: their armour gone and their posts open. Lost: both armies spent, and you have broken too little of theirs.
+      const ends = (won) => run(`const gone = ${won ? '[g.armies[1]]' : 'g.armies'}; for (const a of gone) Object.defineProperty(a.forces, 'left', { value: 0 }); if (${won}) for (const p of g.places) if (p.side === g.theirs) for (const e of [p.gun, p.bunker]) if (e) e.alive = false; till(() => { for (const a of gone) for (const v of a.driven.list) v.ship.alive = false; return g.over !== null; }, 150); if (g.over !== '${won ? 'won' : 'lost'}') throw new Error(g.over)`);
+      return [
+        ...launchRun(side, sector), ...battle(), FRAMES(60), { shot: '1-start', say: 'As you come down on it' },
+        run('till(() => low(true), 200)'), near(true, 420, 300), { shot: '2-lands-300', say: 'A dropship of theirs, from 300 up' }, near(true, 260, 150), { shot: '3-lands-150', say: 'From 150' }, near(true, 110, 60), { shot: '4-lands-60', say: 'From 60' },
+        run('till(() => low(false), 300)'), near(false, 120, 60), { shot: '5-yours', say: 'One of yours, from 60 up' },
+        run('const held = () => g.places.filter((p) => p.side === g.yours).length, was = held(); for (const p of g.places) if (p.side === g.theirs && p.n === was) for (const e of [p.gun, p.bunker]) if (e) e.alive = false; till(() => held() !== was, 300); look(on(F - 260, 0, 150), on(F + 60, 0, 0), 40)'), { shot: '6-falls', say: 'A place changes hands' },
+        ends(true), run('look(on(F - 260, 0, 150), on(F + 100, 0, 60), 120)'), { shot: '7-won', say: 'Won' },
+        ...battle(), FRAMES(300), ends(false), run('look(on(F - 260, 0, 150), on(F + 100, 0, 60), 120)'), { shot: '8-lost', say: 'Lost' },
+      ];
+    },
+  },
+  groundlook: {
+    describe: "How a battle on the ground looks (--gpu --sheet; --side, BIOME=desert|forest, SUN=low|high, QUALITY=low): from the pilot's seat and from above as the lines meet, a post fought over with its smoke, the dust before their next wave, and later on",
+    sheet: { columns: 3, kb: 1300 },
+    steps: ({ side, sector }) => {
+      const biome = process.env.BIOME ?? 'desert', seeds = { desert: { low: 9, high: 5 }, forest: { low: 9, high: 5 } }, seed = seeds[biome]?.[process.env.SUN ?? 'high'] ?? 5; // (the ground's own seeds with the sun as low and as high as it gets there)
+      const run = (body) => ({ call: `(() => { const sw = starwake, { sim } = sw, g = sim.groundFight, { at } = g.field, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor,
+        on = (u, v, up) => { const x = at.x(u, v), z = at.z(u, v); return new V(x, sim.terrain.surfaceAt(x, z) + up, z); }, front = () => (g.armies[0].fore + 1200 - g.armies[1].fore) / 2, across = () => g.exchanges[0]?.across ?? 0,
+        look = (from, to, frames = 24) => { for (let i = 0; i < frames; i++) { f.position.copy(from); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, to, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sw.advance(1 / 60); } },
+        till = (cond, most) => { for (let i = 0; i < most * 60 && !cond(); i++) { f.position.copy(on(front() - 260, 0, 320)); f.velocity.set(0, 0, 0); sw.advance(1 / 60); } return cond(); },
+        shots = () => { let n = 0; sim.projectiles.forEachActive(() => n++); return n; }, atIt = () => shots() > 9 && g.exchanges.length > 1;
+        ${body}; return 'ok'; })()` });
+      const hud = (on) => ({ call: `(() => { document.getElementById('hud').style.display = '${on ? '' : 'none'}'; return 'ok'; })()` });
+      return [
+        ...launchRun(side, sector), ...(process.env.QUALITY === 'low' ? [{ call: `(() => { starwake.gfx.setQuality('low'); return 'ok'; })()` }] : []),
+        { call: `(() => { starwake.run.sectorSeed = ${seed}; return starwake.groundWar('push', ${Math.max(8, sector ?? 8)}, true, '${biome}') ? 'ok' : 'FAIL'; })()` }, { wait: 400 }, ...invincible,
+        run('till(() => sim.time > 16 && atIt(), 60); look(on(front() - 210, across() * 0.7, 75), on(front() + 40, across(), 12))'), { shot: '1-seat', say: 'From the seat, as the lines meet' }, hud(false),
+        run('till(atIt, 30); look(on(front() - 330, 0, 330), on(front() + 20, 0, 0))'), { shot: '2-above', say: 'From above' },
+        run('till(atIt, 30); look(on(front() - 90, across() - 45, 24), on(front() + 60, across(), 8))'), { shot: '3-low', say: 'Low, among them' },
+        run('till(() => g.armies[1].forces.waves.breath && g.armies[1].forces.waves.wave >= 1, 120); look(on(front() - 200, 40, 110), on(front() + 500, 0, 30), 560)'), { shot: '4-dust', say: 'Their next wave gathers' },
+        run('const p = g.places.reduce((a, b) => (Math.abs(b.u - front()) < Math.abs(a.u - front()) ? b : a)), v = at.v(p.mast.x, p.mast.z); look(on(p.u - 190, v - 60, 80), on(p.u, v, 35), 60)'), { shot: '5-post', say: 'A post fought over' },
+        run('till(() => g.over !== null || (sim.time > 150 && atIt()), 120); look(on(front() - 230, across() * 0.5, 120), on(front() + 60, across() * 0.8, 5))'), { shot: '6-later', say: 'Later on' },
+      ];
+    },
+  },
   groundwalker: {
     describe: 'The great walker that leads their army (Tab+PgUp; --gpu --sheet; WALKER=siege|keep|gantry): out of the haze, its line on your tanks and its strike, you at its knees with the battle behind, its end and what their army does',
     sheet: { columns: 2, kb: 1100 },

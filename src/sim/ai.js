@@ -397,7 +397,7 @@ export const ROLE_STATS = {
   // The Ghost: a fighter 54 long that dogfights you and hides (see ghostfight.js); its nose guns, engines, tail gun and
   // veil masts can be shot off it, and guard nothing.
   ghost: {
-    class: 'armoured', big: true, hull: 1200, shield: 220, fireInterval: Infinity, knee: 0.0097, free: 0.01,
+    class: 'armoured', big: true, hull: 950, shield: 200, fireInterval: Infinity, knee: 0.0068, free: 0.0125,
     holds: true, // it is flown clear of the bodies' pull
     arrives: Object.freeze({ near: 500, far: 700, room: 60 }),
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 68, minSpeed: 12, accel: 42, boostSpeed: 135, pitchRate: 0.85, yawRate: 0.85, rollRate: 1.8, alignRate: 1.6, boostDrain: 30, boostRefill: 16, boostMinStart: 15 },
@@ -406,6 +406,7 @@ export const ROLE_STATS = {
   drive: { class: 'armoured', big: true, hull: 40, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   tailgun: { class: 'armoured', big: true, hull: 50, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   veilmast: { class: 'armoured', big: true, hull: 90, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  falseghost: { class: 'armoured', big: true, moored: true, hull: 1, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // an image of it, which flies as it does (ghostfalse.js)
   // The ovarch: a creature that hangs off the player, its maw on them, birthing needlefin shoals from its sac. Its
   // carapace plates each cover a gland (its guards), which is hidden under the plate until the plate breaks.
   ovarch: {
@@ -2716,8 +2717,8 @@ function endRake(ai) {
 
 /** A ship guns, locks, paint and missiles may take as their target: alive, not hiding, not still jumping in, and not a boss in several bodies (they are). */
 export const targetable = (ship) => markable(ship) && !isShut(ship) && (!ship.mount?.host.capital || open(ship)); // a capital's closed part is nothing to lock, nor a boss's shut one
-/** A ship there to be seen and pointed at, open or not (see targeting.js); a mirror on a Guard that flies free is the Guard's. */
-export const markable = (ship) => ship.alive && !ship.hidden && !arriving(ship) && bodily(ship) && !ROLE_STATS[ship.role]?.untargeted && !ship.mount?.on?.mount?.free;
+/** A ship there to be seen and pointed at, open or not (see targeting.js), and no part of an army whose battle is over (groundwar.js `beaten`); a mirror on a Guard that flies free is the Guard's. */
+export const markable = (ship) => ship.alive && !ship.hidden && !ship.beaten && !arriving(ship) && bodily(ship) && !ROLE_STATS[ship.role]?.untargeted && !ship.mount?.on?.mount?.free;
 
 /** A mimic lying dormant: hidden and held still until the world wakes it. */
 export const dormant = (ship) => ship.role === 'mimic' && ship.ai.mode === 'dormant';
@@ -2908,7 +2909,7 @@ const BEHAVIOURS = {
   pdturret: capitalGun, terracegun: capitalGun, bay: () => HOLD, engine: () => HOLD, emitter: () => HOLD, firenode: () => HOLD, coolant: () => HOLD, coupling: () => HOLD, forge: () => HOLD, root: () => HOLD, crawlerrack: () => HOLD, crawlergun: () => HOLD, lampgun: () => HOLD, breech: () => HOLD, recoilram: () => HOLD, keellens: () => HOLD, satdish: () => HOLD, satheart: () => HOLD, linewinch: () => HOLD, sterngate: () => HOLD, hornpeak: () => HOLD, sterndrive: () => HOLD,
   devilfish: (ship, sim, dt) => devilfish(ship, sim, dt, HELM), rayhorn: () => HOLD, raywing: () => HOLD, raytail: () => HOLD,
   greatgate: (ship, sim, dt) => gate(ship, sim, dt, HELM), gatebow: () => HOLD, gategun: () => HOLD, gatehood: () => HOLD, gatehorn: () => HOLD, gatepetal: () => HOLD, gateeye: () => HOLD, gateheart: () => HOLD,
-  ghost: (ship, sim, dt) => ghost(ship, sim, dt, HELM), nose: () => HOLD, drive: () => HOLD, tailgun: () => HOLD, veilmast: () => HOLD,
+  ghost: (ship, sim, dt) => ghost(ship, sim, dt, HELM), nose: () => HOLD, drive: () => HOLD, tailgun: () => HOLD, veilmast: () => HOLD, falseghost: () => HOLD,
   stormfort: (ship, sim, dt) => stormfort(ship, sim, dt, HELM), stormcoil: () => HOLD, speargun: () => HOLD, stormrod: () => HOLD,
   organ: (ship, sim, dt) => organ(ship, sim, dt, HELM), organgun, organsat, organbay: () => HOLD, fork, anvil,
   droneswarm: () => HOLD, commanddrone: () => HOLD, flagdrone: () => HOLD, marker: () => HOLD,
@@ -3037,10 +3038,6 @@ export function aiControls(ship, sim, dt, dodge = null) {
  */
 export function pullUp(ship, sim, c, { params, goal, floats = false, way = null }) {
   const f = ship.flight, terrain = sim.terrain.air ?? sim.terrain; // over your base, its houses and wall too (see basestands.js)
-  const ahead = goal ? Math.min(LOOK_AHEAD, timeToMeet(ship, goal.position, goal.reach)) : LOOK_AHEAD;
-  const gp = goal?.position, under = goal ? gp.y - terrain.surfaceAt(gp.x, gp.z) - ship.radius : Infinity; // its level by the goal
-  const clear = goal ? Math.max(goal.floor, Math.min(CLEARANCE, under)) : CLEARANCE;
-  const low = pathLow(ship, terrain, ahead, _c);
   const floor = params.maxSpeed * ATMOSPHERE.stall * STALL_MARGIN;
   const throttle = floats ? c.throttle
     : Math.max(c.throttle, f.velocity.length() < floor ? 1 : throttleFor(f, params, floor));
@@ -3048,6 +3045,10 @@ export function pullUp(ship, sim, c, { params, goal, floats = false, way = null 
   const reach = f.velocity.length() * ESCAPE_TIME + LOW_CLEARANCE + ESCAPE_MARGIN;
   const out = ship.climbOut;
   if (sim.time < out.until) return { ...c, ...steerTo(f, out.dir, SKY_UP, STEER_GAIN, ATMOSPHERE.bank), throttle, boost: false };
+  const ahead = goal ? Math.min(LOOK_AHEAD, timeToMeet(ship, goal.position, goal.reach)) : LOOK_AHEAD;
+  const gp = goal?.position, under = goal ? gp.y - terrain.surfaceAt(gp.x, gp.z) - ship.radius : Infinity; // its level by the goal
+  const clear = goal ? Math.max(goal.floor, Math.min(CLEARANCE, under)) : CLEARANCE;
+  const low = pathLow(ship, terrain, ahead, _c);
   const found = sim.time < out.found && low > f.velocity.length() * CLEAR_FOR;
   if (!found && (low < reach || (ahead < LOOK_AHEAD && pathLow(ship, terrain, LOOK_AHEAD, _escAt) < reach))) {
     if (mustEscape(ship, sim, c, params, floats, throttle, way)) {

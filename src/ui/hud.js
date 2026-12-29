@@ -49,7 +49,8 @@ import { encounterName } from '../sim/encounterfacts.js';
 import { timeToImpact } from '../sim/ordnance.js';
 import { BROOD_SIZE } from '../sim/brood.js';
 import { MAX_WING } from '../sim/wing.js';
-import { createBlips, createLinks, createPlace, radarBlips, radarLinks, radarPlace } from './radarmodel.js';
+import { PLACES } from '../gen/battlefield.js';
+import { createBlips, createFront, createLinks, createPlace, radarBlips, radarFront, radarLinks, radarPlace } from './radarmodel.js';
 import { createRadar } from './radar.js';
 import { TAKEN_PLACE, createTaken, takenNow } from './taken.js';
 import { setAttr, setHidden, setText } from './write.js';
@@ -69,7 +70,7 @@ import { goingIn } from '../sim/pairs.js';
 import { drifting } from '../sim/rescue.js';
 import { menaces } from '../sim/prismfight.js';
 import { isGuarded } from '../sim/stages.js';
-import { goneDark, justJumped, onYourTail, scannedAt } from '../sim/ghostfight.js';
+import { comesOutAt, goneDark, justJumped, onYourTail, scannedAt } from '../sim/ghostfight.js';
 import { soundFor } from '../sim/organfront.js';
 import { inBubble } from '../sim/stormfortfight.js';
 import { WAKE_CAP, WAKE_TIME } from '../sim/wake.js';
@@ -886,6 +887,9 @@ export function groundSteps(sim) {
   ];
 }
 
+/** Whether the line between two armies runs before place `i` of a battle's five (sim/groundwar.js `places`): there it changes hands, so a place that nobody holds has it to either side. */
+export const lineBefore = (places, i) => i > 0 && places[i].side !== places[i - 1].side;
+
 /** What each step of a section asks, as the goal line says it, of `total` things. */
 const STEP_ASKS = Object.freeze({
   shield: () => 'BREAK THE SHIELD', batteries: () => 'SILENCE THE BATTERIES', coolant: () => 'CUT THE COOLANT',
@@ -1271,11 +1275,11 @@ const groundSettled = (sim) => sim.landing != null && sim.objective.done;
  * Whether enemy `e` has a ground marker of `kind` (one of MARK_ORDER): 'target' a surface's objective, 'relay' one
  * powering a dome over a target still standing (see relayGuarding, asked only for a relay), 'radar' a guard that calls
  * reinforcements (see sim/world.js spawnGround), 'nest' one of yours on your own ground. A beachhead has one, on its
- * burner while that stands.
+ * burner while that stands. In a battle on the ground a dropship with its load aboard has one, 'target' or, yours, 'nest'.
  */
 export function groundMark(sim, e, kind) {
   if (groundSettled(sim) && (e.nest || e.objective)) return false;
-  const of = !e.alive || e.beside?.alive ? null : e.nest ? 'nest' : e.objective ? 'target' : e.relay ? 'relay' : e.caller ? 'radar' : null;
+  const of = !e.alive || e.beside?.alive ? null : e.nest || (e.loaded && e.friendly) ? 'nest' : e.objective || e.loaded ? 'target' : e.relay ? 'relay' : e.caller ? 'radar' : null;
   return of === kind && (kind !== 'relay' || relayGuarding(sim, e));
 }
 /** What a landing force's marked ship is called on its marker, by its role; a beachhead's gun with its burner down, only its distance. */
@@ -1287,7 +1291,7 @@ const LANDING_NAMES = Object.freeze({ dropship: 'DROPSHIP', burner: 'BURNER' });
 export function groundText(e, kind, distance) {
   if (kind === 'radar') return radarText(distance);
   const share = hullShare(e.dmg);
-  if (kind === 'nest') return share < 1 ? `NEST ${Math.round(100 * share)}%` : `NEST ${Math.round(distance)}`;
+  if (kind === 'nest' && !e.loaded) return share < 1 ? `NEST ${Math.round(100 * share)}%` : `NEST ${Math.round(distance)}`;
   const name = LANDING_NAMES[e.role];
   return name ? `${name} ${Math.round(distance)}` : targetText(distance);
 }
@@ -1605,7 +1609,7 @@ export function createHud(root) {
   const leftColumn = el('div', 'left-column', root);
   const radar = createRadar(leftColumn); // at its foot, the roster and the log over it
   const blips = createBlips();
-  const links = createLinks(), place = createPlace();
+  const links = createLinks(), place = createPlace(), front = createFront();
   let blinkIds = [], blinkUntil = -Infinity; // the ships whose objective markers blink, until this sim time (see blinkTarget)
 
   const topEl = el('div', 'top', root); // the goal at its left, the bars in its middle, the score and the enemy's cards at its right
@@ -1656,6 +1660,8 @@ export function createHud(root) {
   const stepsEl = el('div', 'status-steps', status); // a capital raid's section's steps, under its goal (see raidSteps)
   const stepEls = [0, 1, 2].map(() => el('span', 'status-step', stepsEl));
   stepsEl.hidden = true;
+  const postsEl = el('div', 'status-posts', status), postEls = Array.from({ length: PLACES }, () => ({ ui: el('i', '', postsEl), held: undefined })); // a battle on the ground's five places, from your end, in their holders' colours, with a gap where the line runs
+  postsEl.hidden = true;
   const twist = el('div', 'status-twist', status);
   const callsEl = el('div', 'status-calls', status);
   const bayEl = el('div', 'status-bay', status);
@@ -1930,6 +1936,17 @@ export function createHud(root) {
         setText(ui, steps[i].text);
         setAttr(ui, 'data-state', steps[i].state);
       });
+      const posts = p.alive ? sim.groundFight?.places ?? null : null;
+      setHidden(postsEl, posts === null);
+      if (posts) for (let i = 0; i < posts.length; i++) {
+        const { ui, held } = postEls[i], { side } = posts[i];
+        if (side !== held) {
+          postEls[i].held = side;
+          setAttr(ui, 'data-held', side ?? 'none');
+          ui.style.color = side ? `#${SIDE_MARKS[side].color.toString(16).padStart(6, '0')}` : '';
+        }
+        ui.classList.toggle('gap', lineBefore(posts, i));
+      }
       setText(twist, twistTag(sim));
       setText(callsEl, callsText(sim));
       const bay = bayLine(sim);
@@ -2036,6 +2053,7 @@ export function createHud(root) {
       // range, ground guns and hidden ones too, and a ring while it is in view.
       const me = view.poseOf(p);
       radar.place(radarPlace(sim, me, place));
+      radar.front(radarFront(sim, me, front));
       radar.update(blips, radarBlips(sim, me, incoming, blips, taken), sidesPresent(sim), p.side, links, radarLinks(sim, me, links), taken.named);
       const scanning = sim.scan > 0 && p.alive, warned = sim.aid?.warned?.ship ?? null;
       const { enemies } = sim, arrowed = enemies.length + (swarming(sim) ? 1 : 0); // a Swarm's middle too, no ship of its own
@@ -2044,18 +2062,18 @@ export function createHud(root) {
         const e = enemies[i] ?? sim.boss;
         const scan = scanning ? scanMark(e) : null;
         if (e === sim.courier || e.claim?.hauled || (!scan && (riding(e) || e.grounded || e.hidden || (e.objective && !groundSettled(sim)))) || shown >= arrows.length) continue; // the courier and a dropship have their own marks; what the Crescent hauls is found by its arrow
-        const arrow = arrows[shown++];
-        const at = view.poseOf(e).position;
+        const arrow = arrows[shown++], as = e.falseOf ?? e; // a false ghost's is the Ghost's
+        const light = scan ? null : comesOutAt(e), at = light ?? view.poseOf(e).position; // one about to jump: where its light is
         const s = projectToScreen(at, camera, width, height);
         const seen = onScreen(s, width, height);
-        if (!seen && (scan || at.distanceTo(me.position) < arrowRange(e)) && p.alive) {
+        if (!seen && (scan || at.distanceTo(me.position) < arrowRange(as)) && p.alive) {
           edgeArrow(arrow, s, cx, cy);
           arrow.style.display = '';
           tint(arrow, markOf(e, sim));
-          arrow.classList.toggle('arrow-danger', dangerous(e));
+          arrow.classList.toggle('arrow-danger', dangerous(as));
           arrow.classList.toggle('arrow-warned', e === warned);
-          arrow.classList.toggle('arrow-boss', e === sim.boss);
-          arrow.classList.toggle('arrow-tail', onYourTail(e) || justJumped(e, sim.time) || windingUp(e));
+          arrow.classList.toggle('arrow-boss', as === sim.boss);
+          arrow.classList.toggle('arrow-tail', onYourTail(as) || light !== null || justJumped(as, sim.time) || windingUp(as));
           arrow.classList.toggle('arrow-hidden', scan === 'hidden');
         } else {
           arrow.style.display = 'none';
@@ -2144,7 +2162,7 @@ export function createHud(root) {
         if (!p.alive || marked >= targetMarks.length || !groundMark(sim, e, kind)) continue;
         const { mark, label, arrow } = targetMarks[marked++];
         const blink = (blinkIds.includes(e.id) && sim.time < blinkUntil) || e.burning === true;
-        const ours = kind === 'nest', foe = kind === 'target' && sim.landing !== null;
+        const ours = kind === 'nest', foe = kind === 'target' && (sim.landing !== null || e.loaded === true);
         mark.classList.toggle('ours', ours); arrow.classList.toggle('ours', ours);
         mark.classList.toggle('foe', foe); arrow.classList.toggle('foe', foe);
         if (mark.classList.contains('blink') !== blink) { mark.classList.toggle('blink', blink); arrow.classList.toggle('blink', blink); }

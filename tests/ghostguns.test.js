@@ -21,6 +21,7 @@ function held({ mode = 'run', back = 150, side = 0, seconds = 6, phase = 1, read
   sim.step(DT, controls(sim));
   sim.drainEvents();
   boss.phase = ai.phase = phase;
+  ai.jump.next = 99; // no jump of its own
   ready(sim, boss);
   for (let t = 0; t < seconds; t += DT) {
     Object.assign(ai, { mode, t: Math.min(ai.t, 0.9), runs: 99, veil: 99, gun: 99, flares: Math.max(ai.flares, was.flares ?? 99) });
@@ -155,6 +156,7 @@ test('braking, it turns on you the moment you have gone by, or are out of its si
     const { sim, boss } = met({}), { ai, flight: f } = boss;
     sim.step(DT, controls(sim));
     boss.phase = ai.phase = 2;
+    ai.jump.next = 99;
     Object.assign(ai, { mode: 'run', t: 2, runs: 99, veil: 99, soft: 0, brake: 1.7 });
     let t = 0;
     for (; t < 3 && ai.mode === 'run'; t += DT) {

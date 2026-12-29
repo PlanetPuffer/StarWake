@@ -37,7 +37,7 @@ export const markKey = (side, yours) => (side === yours ? 'ally' : side);
  * wears its host's. A fenced ship, which comes for you whatever your side, wears its own side's, even your side's.
  */
 export function markOf(ship, sim) {
-  const owner = ship.mount?.host ?? ship;
+  const owner = ship.mount?.host ?? ship.falseOf ?? ship; // a false ghost wears the Ghost's
   if ((owner.grounded && !sim.landing && !sim.groundFight) || (sim.boss && owner === sim.boss)) return null;
   return SIDE_MARKS[markKey(owner.side, owner.fenced ? null : sim.player.side)]; // a fenced ship (a boss's brood, a hive's spores) is on no one's side but its own: never yours
 }
