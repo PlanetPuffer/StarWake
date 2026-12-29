@@ -97,7 +97,7 @@ export const SCENES = {
     fly: hang, eye: (u) => path(u), at: () => one.flight.position.clone().add(v(0, 4, 0)),
   },
   sky: {
-    words: 'Fliers go for the armour on both sides', seconds: 6, seat: true,
+    words: 'Their fliers go for your armour', seconds: 6, seat: true,
     set: () => {
       const near = () => alive(g.air.theirs).filter((e) => e.role !== 'gunboat' && e.role !== 'frigate' && Math.abs(uOf(e.flight.position) - front()) < 330 && Math.abs(vOf(e.flight.position)) < 230 && e.flight.position.y - over(uOf(e.flight.position), vOf(e.flight.position)).y > 50);
       begin(); wait(() => sim.time > 30 && near().length > 1, 90); one = near()[0] ?? g.air.theirs[0];
