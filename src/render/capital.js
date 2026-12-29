@@ -224,7 +224,7 @@ const DETAIL = { meridian: MERIDIAN_DETAIL, bastion: BASTION_DETAIL, hiveark: HI
  * counts its `windows` and gun `mounts` drawn and holds the `uniforms` its life is drawn with. Without `pd`,
  * it carries its parts (see sim/capitalraid.js): its point-defence and terrace mounts are left bare, live turrets drawn
  * apart there, and its bays hold no craft. `improved` says what of it is (`{ levels, dark }`, and of a ship met
- * as an enemy `{ own, laidUp, scars }`: see capitallook.js, capitalscars.js), in the same draws, or null.
+ * as an enemy `{ own, scars }`: see capitallook.js, capitalscars.js), in the same draws, or null.
  */
 export const buildCapitalMesh = (plan, quality, pd, improved) => inOneGo(capitalMeshSteps(plan, quality, pd, improved));
 

@@ -233,6 +233,7 @@ export function* buildView(sim, gfx, base = null) {
      crewLook = createCrewLook(root, effects);
   if (sim.yours.crew.drones) readyCrew(sim.ship.side, ['drone']);
   if (sim.yours.crew.tug) readyCrew(sim.ship.side, ['tug']);
+  if (sim.foeShip?.improved?.own) readyCrew(sim.foeShip.side, ['plate', 'platform', 'drone', 'tug']); // one you improved has its own out
   const capitalFight = createCapitalFight(sim, root, effects, capitals);
   const scramble = createScramble(sim, root, poseOf);
   const finisher = createFinisherView(sim, root);

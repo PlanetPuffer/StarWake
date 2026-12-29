@@ -168,7 +168,7 @@ export const withBroken = (capitals, side, broken) => mergeCapitals({ ...capital
 /**
  * What a run for `progress`'s side knows of the navies' ships it may fight: `ships`, `{ [side]: { levels, own } }` for each navy it
  * once flew for, what was bought for that ship; and `scars`, what earlier battles of this campaign broke of the rival's (see
- * scarsAfter), or null. For the look and the radio alone: such a ship fights whole and as built (see meetShip).
+ * scarsAfter), or null. Such a ship fights whole, with everything bought (see meetShip).
  */
 export function foesOf({ side, standing, capitals, war }) {
   const ships = {};
@@ -180,11 +180,19 @@ export function foesOf({ side, standing, capitals, war }) {
   return { ships, scars: war.campaign.scars ?? null };
 }
 
-/** The enemy's capital `cap` as `foes` (see foesOf; null: a sim with no run) has it: whether its crew `knows` you, and what it shows. None of it is a number it fights by. */
+/**
+ * The enemy's capital `cap` as `foes` (see foesOf; null: a sim with no run) has it: whether its crew `knows` you, what it shows,
+ * its parts as tough as you made them, and the numbers it fights by (capitalPerks), which are returned: a whole ship's with all you
+ * bought (what was broken as you left is mended for them), or as one is built.
+ */
 export function meetShip(cap, foes) {
   const ship = foes?.ships[cap.side], dark = foes?.scars?.side === cap.side ? foes.scars.broken : [];
   cap.knows = Boolean(ship);
-  if (ship || dark.length > 0) cap.improved = { levels: ship?.levels ?? {}, own: ship?.own ?? [], laidUp: true, dark, scars: dark };
+  if (ship || dark.length > 0) cap.improved = { levels: ship?.levels ?? {}, own: ship?.own ?? [], dark, scars: dark };
+  if (!ship) return WHOLE_PERKS;
+  const has = capitalPerks({ broken: [], ...ship });
+  for (const p of cap.parts) p.dmg.hull = p.dmg.hullMax *= has.tough;
+  return has;
 }
 
 /**

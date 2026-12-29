@@ -6,6 +6,7 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { hullPoint, shipHit, toLocal } from './boss.js';
 import { openDoor } from './capitaldoors.js';
+import { firedAt } from './capitalflares.js';
 import { segmentSphereHit } from './collision.js';
 import { bayOpen, depthOf } from './landing.js';
 import { HULK_DRAG, HULK_FADE, HULK_FILL, HULK_MOMENTUM, createHulk, hulkRadius } from './wreck.js';
@@ -22,6 +23,8 @@ export const TAKE_TIME = 1.5;
 export const GIVE_UP = 40;
 /** It leaves this long after a sector's first wreck, or after it was last home. */
 export const TUG_REST = 4;
+/** An old ship of yours pays nobody: its crews patch it with the wreck (`home`, oldship.js); and yours is the fire that ends its tug, once it has taken this much before the sector grows hulls. */
+export const TUG_HULL = 40;
 /** What a wreck pays, in credits: a tenth of what a sector pays by itself, over the three or four it brings home… */
 export const SALVAGE_PAY = 30;
 /** …and never more, all told, than this share of what the sector has paid so far: its score and chips, and… */
@@ -29,6 +32,7 @@ export const SALVAGE_MOST = 0.2;
 /** …what clearing it pays (run.js SECTOR_CREDITS). */
 export const CLEARING = 100;
 
+const TUG_SIZE = 7;        // what a shot at it must meet
 const CLAWS = 8.5;         // a wreck's edge is held this far ahead of its middle
 const PAD = 9;             // its way keeps this clear of a hull
 const OUT = 150;           // it goes this far straight out of a bay before it turns
@@ -41,8 +45,8 @@ const MOST = 4.5;          // …and the largest it takes hold of
 
 const _to = new Vector3(), _a = new Vector3(), _b = new Vector3(), _m = new Matrix4(), _q = new Quaternion(), ORIGIN = new Vector3(), UP = new Vector3(0, 1, 0);
 
-/** `cap`'s tug in `sim`, `emit` its events: `fell(ship, wreck)` for each ship destroyed, `step(dt)` each step. */
-export function createTug(cap, { sim, emit, newId }) {
+/** `cap`'s tug in `sim`, `emit` its events: `fell(ship, wreck)` for each ship destroyed, `step(dt)` each step. `home()`: an old ship's of yours has brought a wreck in. */
+export function createTug(cap, { sim, emit, newId, home = null }) {
   const waiting = []; // oldest first
   let tug = null, rest = TUG_REST, homes = 0, paid = 0;
   const from = sim.score;
@@ -107,7 +111,7 @@ export function createTug(cap, { sim, emit, newId }) {
   }
 
   function leave(wreck, bay) {
-    tug = { id: newId(), kind: 'tug', alive: true, wreck, bay, phase: 'out', t: 0, go: new Vector3(), kept: { phase: null, to: new Vector3(), pace: new Vector3() }, flight: { position: mouth(bay, -depthOf(cap.plan.bays[bay]), new Vector3()), quaternion: new Quaternion(), velocity: new Vector3() } };
+    tug = { id: newId(), kind: 'tug', alive: true, hull: TUG_HULL, wreck, bay, phase: 'out', t: 0, go: new Vector3(), kept: { phase: null, to: new Vector3(), pace: new Vector3() }, flight: { position: mouth(bay, -depthOf(cap.plan.bays[bay]), new Vector3()), quaternion: new Quaternion(), velocity: new Vector3() } };
     face(_to.fromArray(cap.plan.bays[bay].open).applyQuaternion(cap.flight.quaternion), 1e3);
     wreck.life = Infinity; // it waits for the tug now, however long
     cap.crew.push(tug);
@@ -173,6 +177,11 @@ export function createTug(cap, { sim, emit, newId }) {
   }
   /** Its wreck is sold. */
   function paidFor() {
+    if (home) {
+      drop(tug.wreck);
+      home();
+      return;
+    }
     const own = (sim.score - from) / 10 + sim.chips - paid + CLEARING, credits = Math.min(SALVAGE_PAY, Math.floor(SALVAGE_MOST * own) - paid);
     drop(tug.wreck);
     sim.chips += credits;
@@ -185,11 +194,28 @@ export function createTug(cap, { sim, emit, newId }) {
     waiting.splice(waiting.indexOf(w), 1);
   }
 
+  /** What of your fire meets an old ship's tug this step: spent on it, it drops what it holds. */
+  function shotAt(dt) {
+    sim.projectiles.forEachActive((b) => {
+      if (!tug || !firedAt(cap, sim, b) || segmentSphereHit(b.pos, _b.copy(b.pos).addScaledVector(b.vel, dt), tug.flight.position, TUG_SIZE + b.radius) === null) return;
+      if ((tug.hull -= b.damage / (b.owner === 'enemy' ? sim.difficulty.damage : sim.difficulty.hull)) <= 0) end();
+      sim.projectiles.kill(b, _b);
+    });
+  }
+  /** The tug is destroyed, and what it was bringing fades. */
+  function end() {
+    tug.wreck.life = Math.min(tug.wreck.life, HULK_FADE);
+    tug.alive = false;
+    emit({ type: 'explode', pos: tug.flight.position.clone(), size: 5, id: tug.id, role: 'tug' });
+    tug = null;
+    rest = Infinity; // its only one
+  }
+
   return {
     /** Ship `ship` fell, breaking up as `wreck` (see the world's breakUp): the largest loose piece of a machine near enough that the tug can hold waits. */
     fell(ship, wreck) {
       const loose = (wreck?.stays ? [] : wreck?.cells ?? []).filter((c) => !c.hulk && c.reach > 0 && c.reach * HULK_FILL <= MOST);
-      if (loose.length === 0 || ship.mount || ship.palette?.finish === 'flesh') return;
+      if (loose.length === 0 || loose.some((c) => c.salvage) || ship.mount || ship.palette?.finish === 'flesh') return;
       const cell = loose.reduce((a, b) => (b.reach > a.reach ? b : a)), pos = cell.center.clone().applyQuaternion(wreck.quaternion).add(ship.flight.position);
       if (pos.distanceTo(cap.flight.position) > WRECK_NEAR || hullIn(pos, pos)) return;
       const own = cell.reach * HULK_FILL, radius = Math.max(LEAST, own);
@@ -218,6 +244,8 @@ export function createTug(cap, { sim, emit, newId }) {
         }
         return;
       }
+      if (home) shotAt(dt);
+      if (!tug) return;
       phases[tug.phase](dt);
       if (!tug?.held) return;
       const { flight: f, wreck: w } = tug;

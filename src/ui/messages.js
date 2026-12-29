@@ -191,6 +191,31 @@ const kit = (text, more) => ({ key: text, text, ...more });
 /** The first plate and the first platform your capital loses in a battle (see capitalguard.js), by role. */
 const GUARDS_LOST = Object.freeze({ shieldplate: 'OUR CAPITAL LOST A SHIELD PLATE', gunplatform: 'OUR CAPITAL LOST A GUN PLATFORM' });
 
+/** What the ship you left does with what you bought for it (sim/oldship.js), told as it first does it. */
+const OLD_SHIP = Object.freeze({
+  plates: ['bad', 'ITS SHIELD PLATES ARE OUT · YOUR OLD ONES'],
+  platforms: ['bad', 'ITS GUN PLATFORMS FIRE ON US · YOU PAID FOR THEM'],
+  rails: ['bad', 'ITS SHIPS COME OFF YOUR LAUNCH RAILS'],
+  quick: ['bad', 'YOUR OLD CREWS MEND ITS SHIPS FAST'],
+  foundry: ['bad', 'YOUR OLD FOUNDRY ARMS THEIR SHIPS AS THEY LAND'],
+  armour: ['bad', 'ITS LEADERS WEAR YOUR AXE PLATES'],
+  shelter: ['bad', 'NEAR IT, THEIR SHIELDS COME BACK FASTER'],
+  tug: ['bad', 'YOUR OLD TUG BROUGHT IT A WRECK TO PATCH WITH'],
+});
+/** …and what of it you shoot off, the first of each, by role. */
+const OLD_SHIP_LOST = Object.freeze({ shieldplate: 'YOUR OLD SHIELD PLATE IS SHOT OFF', gunplatform: 'YOUR OLD GUN PLATFORM IS DOWN', menddrone: 'ITS REPAIR DRONES ARE GONE', tug: 'YOUR OLD TUG IS DOWN' });
+const OLD_SHIP_SAYS = new Set(['explode', 'decoysOut', 'flaresOut', 'dronesMended']);
+/** The words of `ev`, an event of what your old ship has out (its `foe` set), or null. */
+function oldShipNews(ev) {
+  switch (ev.type) {
+    case 'explode': return (ev.role === 'tug' || ev.first || ev.last) && OLD_SHIP_LOST[ev.role] ? { news: news('good', OLD_SHIP_LOST[ev.role]) } : null;
+    case 'decoysOut': return ev.first ? { news: news('bad', 'ITS DECOYS DRAW OFF OUR BOMBERS · YOUR OLD ONES') } : null;
+    case 'flaresOut': return ev.first ? { news: news('bad', 'ITS FLARES STOP OUR MISSILES · YOU PAID FOR THEM') } : null;
+    case 'dronesMended': return ev.first ? { news: news('bad', `YOUR OLD DRONES MENDED ITS ${ev.role === BAY ? 'BAY' : 'GUN'}`) } : null;
+    default: return null;
+  }
+}
+
 /** What a Storm Fort's doings mean, each said once a fight, as it first comes at you. */
 const STORM_FIRST = Object.freeze({
   gas: 'LAYING GAS · LIGHTNING FOLLOWS IT',
@@ -681,6 +706,7 @@ function launchNews(ev, sim) {
  * (the screen says it some other way).
  */
 export function messageFor(ev, sim) {
+  if (ev.foe && OLD_SHIP_SAYS.has(ev.type)) return oldShipNews(ev);
   switch (ev.type) {
     case 'explode': {
       const lines = fightNews(ev, sim);
@@ -721,6 +747,11 @@ export function messageFor(ev, sim) {
     case 'pulledBack': return { news: news('bad', 'SHOT DOWN · OUR CAPITAL PULLED YOU INTO ITS BAY') };
     case 'veiled': return ev.first ? { news: news('good', 'NEAR OUR ARK · THEIR MISSILES LOSE YOU') } : null;
     case 'falseOrder': return { news: news('good', `OLD CODES · A FALSE ORDER HOLDS THEIR NEXT GROUP FOR ${ev.seconds} S`) };
+    case 'oldShipUses': {
+      if (ev.what === 'ward') return { news: news('plain', `YOUR OLD WARD HAS ${ev.callsign} · THEY WILL BE BACK`) };
+      if (ev.what === 'pullback') return { news: news('bad', `SHOT DOWN · YOUR OLD SHIP PULLED ${ev.callsign ?? 'IT'} INTO ITS BAY`) };
+      return { news: news(...OLD_SHIP[ev.what]) };
+    }
     case 'sheltered': return { news: news('good', 'NEAR OUR CAPITAL · YOUR SHIELD COMES BACK FASTER') };
     case 'dronesMended': return ev.first ? { news: news('good', `OUR DRONES MENDED A ${ev.role === BAY ? 'BAY' : 'GUN'}`) } : null;
     case 'rivalHeals': return { news: news('plain', 'THEIR CREWS MEND DAMAGED PARTS') };

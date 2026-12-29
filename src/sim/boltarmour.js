@@ -24,16 +24,22 @@ const SET_TAKES = 0.48;
 /** …and on no hull less than this for a plate, a little over an ordinary bolt at its worst (a kinetic one on a navy's hull, from sector 6 on): a stray one takes no plate. */
 const PLATE_LEAST = 10;
 
+/** Where a raider's stand (a leader's of your old Bastion's, oldship.js), as shares of its radius, the right-hand ones: it takes the same share of its hull, on however light a one. */
+export const RAIDER_PLATES = Object.freeze([[0.3, -0.3], [0.34, 0.32]]);
+
 const ON_MIDDLE = 0.4; // a plate drawn from the middle line out has its own middle this far out
 const _local = new Vector3();
 
 /** A whole set for ship `id`: how much of each plate is left (1 to 0, shot off), the right one of each pair first. */
 export const wholeSet = (id) => PLATES[id].flatMap(() => [1, 1]);
+/** …and for a raider. */
+export const raiderSet = () => RAIDER_PLATES.flatMap(() => [1, 1]);
 /** `left`, a set as a run has it, if it is one of ship `id`'s, else null. */
 export const setFor = (id, left) => (Array.isArray(left) && left.length === PLATES[id]?.length * 2 ? [...left] : null);
 
-/** Where plate `i` of ship `id`, `radius` in size, stands in its own frame: `[x, z]`. */
+/** Where plate `i` of ship `id` (null: a raider), `radius` in size, stands in its own frame: `[x, z]`. */
 export function placeOf(id, radius, i) {
+  if (id === null) return [RAIDER_PLATES[i >> 1][0] * (i % 2 ? -1 : 1) * radius, RAIDER_PLATES[i >> 1][1] * radius];
   const [x, z] = PLATES[id][i >> 1], [least, most] = ROLE_RADIUS[id], unit = (2 * radius) / (least + most);
   return [(x || ON_MIDDLE) * (i % 2 ? -1 : 1) * unit, z * unit];
 }
@@ -52,8 +58,8 @@ function nearest(ship, id, at, from) {
   return best;
 }
 
-/** What one plate of a ship `id` takes before it is shot off, its hull `hullMax`. */
-export const plateTakes = (id, hullMax) => Math.max(PLATE_LEAST, (SET_TAKES / (2 * PLATES[id].length)) * hullMax);
+/** What one plate of a ship `id` (null: a raider) takes before it is shot off, its hull `hullMax`. */
+export const plateTakes = (id, hullMax) => id === null ? (SET_TAKES / (2 * RAIDER_PLATES.length)) * hullMax : Math.max(PLATE_LEAST, (SET_TAKES / (2 * PLATES[id].length)) * hullMax);
 
 /**
  * A blow of `amount` on the hull of `ship`, a ship `id` with `plates`, landing `at` a point or come `from` a way: what of
