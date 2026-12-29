@@ -142,7 +142,7 @@ missile, mine, squad, ace, event, story, radio, model, picture, frame, load, jum
 - **Changelog fragments:** builds write `changes/<branch>.md`, not `CHANGELOG.md` directly, so parallel PRs do not
   conflict. Fold them when cutting a release.
 - **Checklist fragments:** likewise, builds write `docs/verify/<slug>.md`, not `docs/verify-checklist.md`.
-- **Do not poll.** Background agents and `npm run test:queue` notify when done.
+- **Do not poll.** Background agents and `test:queue` tell you.
 - No check, test or review is dropped to save tokens.
 
 ## Build tools into the codebase
