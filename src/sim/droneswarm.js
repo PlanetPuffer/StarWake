@@ -101,9 +101,9 @@ export const SWARM = Object.freeze({
     // `radius`. Then it flies home. With `breaks` of the gun's drones shot away it scatters.
     cannon: { every: 3, forms: 1.5, swings: 1.1, gathers: 1.1, turn: 1.7, shells: [4, 5], gap: 0.42, speed: 170, leads: 50, bends: 0.6, life: 3.6, arms: 95, quick: 0.55, touch: 14, radius: 42, damage: 14, breaks: 0.25, reach: 520, top: 300, accel: 1100 },
   },
-  // With nobody hidden the command drones are harder to kill, so that no way of its fight is the short one: each of four from the start, and the last of three once it is
-  // alone (as hard as a fourth is). So many times its hull, and what of it a second lands freely and before it hardens, and where it seals (staying.js); and of four, those left are sealed for `shuts` as one falls.
-  braced: { four: { knee: 0.04, free: 0.03, marks: [0.5], shuts: 4 }, three: { times: 3.3, knee: 0.02, free: 0.02, marks: [0.5, 0.2] } },
+  // With nobody hidden the command drones last longer under heavy fire, so that no way of its fight is the short one: each of four from the start, and the last of three once it is
+  // alone (as long as a fourth does). So many times its hull, and what of it a second lands freely and before it hardens, and where it seals (staying.js); and of four, those left are sealed for `shuts` as one falls.
+  braced: { four: { times: 0.85, knee: 0.04, free: 0.03, marks: [0.5], shuts: 4 }, three: { times: 3.3, knee: 0.02, free: 0.02, marks: [0.5, 0.2] } },
   // With three and no more, `share` of its drones again come in to its last one: half as the second falls, half as it is down to half its hull, from both sides of it
   // as you look at it (`side` radians off the way you look) and `off` from it, in two files, each drone `apart` behind the one before. It is sealed for `seals` as they come.
   swell: { share: 1 / 3, off: 400, side: 1.2, apart: 8, seals: 6 },
@@ -240,7 +240,7 @@ export function createDroneSwarm(sim, boss, { sector, rng, io, way = 'surprise' 
   s.commands = boss.split.bodies.map(command);
   /** A command drone's hull `dmg` made as strong as this way of the fight has it, what it has lost of it kept as a share. */
   function brace(dmg) {
-    const { times = 1, shuts, ...holds } = S.braced[way];
+    const { times, shuts, ...holds } = S.braced[way];
     dmg.hull *= times;
     dmg.hullMax *= times;
     Object.assign(dmg.staying, { full: dmg.hullMax, ...holds });
