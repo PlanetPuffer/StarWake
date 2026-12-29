@@ -513,7 +513,7 @@ test('a stalker with two legs shot off lies there still when you come back, and 
 });
 
 test('one of theirs that came up after you from the ground goes down again as it was there', () => {
-  const o = { base: usualAt(8), seed: 1 }, hulls = () => sim.baseFight.fliers.filter((e) => e.alive && !e.raid).map(({ role, dmg }) => `${role} ${Math.round(dmg.hullMax)}`).sort();
+  const o = { base: usualAt(8), seed: 3 }, hulls = () => sim.baseFight.fliers.filter((e) => e.alive && !e.raid).map(({ role, dmg }) => `${role} ${Math.round(dmg.hullMax)}`).sort();
   let sim = begun(o);
   fly(sim, 60, { until: () => hulls().length > 0 });
   const was = hulls(), n = record(sim).raiders.length;
@@ -526,7 +526,7 @@ test('one of theirs that came up after you from the ground goes down again as it
 });
 
 test('the raids at the base go on where they were: the next goes for what it would have, and one that was here has the shells it had left', () => {
-  const o = { base: usualAt(8), seed: 1 }, raid = () => sim.baseFight.fliers.filter((e) => e.alive && e.raid && !e.raid.far);
+  const o = { base: usualAt(8), seed: 4 }, raid = () => sim.baseFight.fliers.filter((e) => e.alive && e.raid && !e.raid.far);
   let sim = begun(o);
   fly(sim, 120, { until: () => raid().length > 1 && raid().length === raid()[0].raid.of });
   const job = raid()[0].raid.job, n = raid().length;
