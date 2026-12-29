@@ -157,5 +157,6 @@ test('the side screen says how the ship you leave waits, and that you will meet 
   const compact = says({ ...startingProgress(1), side: 'compact' });
   assert.equal(compact['side:hegemony'], 'Your Meridian waits as you left it, whole. You will meet it in battle at ordinary strength.');
   assert.ok(says(left({ side: 'hegemony', broken: [...CAPITAL_PARTS] }))['side:compact'].includes('every part broken'));
-  assert.deepEqual(Object.values(says(left({ side: 'bloom' }))), [null, null, null], 'the Hive-ark is not in the war');
+  const ark = 'Your Hive-ark waits as you left it, whole.';
+  assert.deepEqual(Object.values(says(left({ side: 'bloom' }))).sort(), [ark, ark, null].sort(), 'the Hive-ark waits too, and is not in the war');
 });

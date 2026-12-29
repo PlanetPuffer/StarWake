@@ -4,6 +4,7 @@ import { BOUGHT, STAGE_FOOD, broodFlies, broodOf, regrowOf, stageOf } from '../s
 import { BROOD_TRACKS, broodQuote, broodRoom } from '../sim/broodshop.js';
 import { ARMOUR_STEP } from '../sim/squadron.js';
 import { shipStats } from '../sim/progress.js';
+import { capitalPerks, shipIn } from '../sim/capitalstate.js';
 
 const HOW = Object.freeze({
   ravenous: 'Goes after your target first', territorial: 'Stays by you and turns on whoever hits you',
@@ -42,6 +43,7 @@ export function broodPage(progress) {
 export function broodFile(progress, id) {
   const m = broodOf(progress).find((x) => x.id === id);
   if (!m) return null;
+  const out = regrowOf(m, capitalPerks(shipIn(progress.capitals, 'bloom')).sooner);
   const stage = stageOf(m), next = stage === 'hatchling' ? ['grown', STAGE_FOOD.grown] : stage === 'grown' ? ['elder', STAGE_FOOD.elder] : null;
   return {
     name: m.name,
@@ -50,7 +52,7 @@ export function broodFile(progress, id) {
       ['Stage', next ? `${capital(stage)} · ${next[1] - m.xp} more to ${next[0]}` : capital(stage)],
       ['Temperament', `${capital(m.temperament)}. ${HOW[m.temperament]}.`],
       ['Feeds', 'A sector flown with you, and more if it eats there'],
-      ['Falls', `Regrows a hatchling after ${sectors(regrowOf(m))}`],
+      ['Falls', out > 0 ? `Regrows a hatchling after ${sectors(out)}` : 'Regrows a hatchling for the next sector'],
       ['Record', [`${m.kills} kill${m.kills === 1 ? '' : 's'}`, `${sectors(m.sectors)} flown`, m.fallen === 0 ? 'never fallen' : m.fallen === 1 ? 'fallen once' : `fallen ${m.fallen} times`]],
     ],
   };
