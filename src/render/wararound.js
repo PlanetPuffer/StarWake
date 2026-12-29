@@ -1,12 +1,12 @@
 // The war round two armies as it is drawn (the ground war design, §3c; where it lies is warline.js): smoke that stands on the front,
-// shells that throw the ground up and leave it black, tank traps, wire and stakes, the hulks of days before and of this hour, and a
-// light in its navy's colour under every vehicle. A draw each, moved by their shaders; every buffer is made once. But for
+// shells that throw the ground up and leave it black, tank traps, wire and stakes, the hulks of days before and of this hour, and the
+// shadow under every vehicle with its engine's light behind it. A draw each, moved by their shaders; every buffer is made once. But for
 // those lights and a shell's flash it is brown, black and grey; the armies' own fire is warshots.js's.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createRng } from '../core/rng.js';
 import { STRIP } from '../gen/battlefield.js';
-import { ATTACKERS, onField } from '../gen/shipkit/vehicles.js';
+import { ATTACKERS, MOUNT, onField } from '../gen/shipkit/vehicles.js';
 import { block, pipe, stand } from '../gen/shipkit/groundparts.js';
 import { LARGER } from '../sim/groundwar.js';
 import { radialFog } from './fog.js';
@@ -24,9 +24,56 @@ const HULKS = 12;                 // of each kind of a side's vehicles, the last
 const KINDS = Object.freeze(['tank', 'siegegun', 'flaktank', 'rack', 'shield', 'greatrockets', 'arcgun']);
 const LEAVES = 24;               // a vehicle's own wreck lies this long (fallen.js, which shrinks away over its last two seconds); then its hulk does, in the same place, and burns on (groundwar.js)
 const STREWN = 300;              // pieces of what bars a tank's way, in the clumps the ground has
-const POOL = Object.freeze({ wide: 15, long: 19, far: 0.034, over: 1.1, post: 1.25, by: Object.freeze({ flaktank: 0.72, tank: 1, rack: 1.12, siegegun: 1.45, shield: 1.75, greatrockets: 1.75, arcgun: 1.75, crawler: 1 }) }), POOLS = 40; // the light a vehicle stands in: its half width and length, never less than this share of how far it is, how high over the ground it lies; a gun's and a bunker's so much larger, and a vehicle's `by` its kind
-const LIT = Object.freeze({ compact: [0.14, 0.5, 1.5], hegemony: [1.6, 0.42, 0.05] });
-const BURNT = Object.freeze({ body: 0x3a322d, patch: 0x4a3f37, metal: 0x2c2826, dark: 0x1a1715, lamp: 0x0c0b0a, glass: 0x0c0b0a, flesh: 0x231f1c }), IRON = Object.freeze({ metal: 0x3a3430, dark: 0x1d1a18, patch: 0x4a3f35 });
+/**
+ * What lies on the ground under a vehicle: its hull's own shadow and, behind it, its engine's light in its side's colour; from far off, where no outline is
+ * to be seen, a weaker light all round it. `FEET`: half its hull's width and length as its drawing has it, and how far its middle is behind the vehicle's.
+ * `far` [from, all of it at] (units off; orange sinks into dust, so the Hegemony's is there sooner), `back` and `round` how strong the two lights are. A
+ * post's gun or bunker has a thin ring of light, so wide.
+ */
+export const FEET = Object.freeze({
+  compact: { flaktank: [4.3, 4.9, 0], tank: [5.9, 8.6, 0], rack: [8.3, 8.5, 0], siegegun: [6.8, 13.9, 0], heavy: [8.3, 17, 0], crawler: [20.5, 35.9, 0] },
+  hegemony: { flaktank: [3.8, 4.8, -0.7], tank: [5.2, 8.2, -1.4], rack: [7.4, 8.3, -1.1], siegegun: [6.1, 13.2, -1.7], heavy: [7.4, 17, -0.6], crawler: [15, 29.4, -8.4] },
+}), RINGS = Object.freeze({ gun: 6.5, bunker: 11 }), LIGHTS = 40;
+const LIGHT = Object.freeze({ compact: { color: 0x1f6fe0, far: [340, 760], back: 0.78, round: 0.78 }, hegemony: { color: 0xff6a10, far: [320, 640], back: 1.2, round: 0.7 } });
+const GROUND_VERTEX = /* glsl */ `
+attribute vec4 aAt, aLies; // where it stands, and whose it is (1 the Compact's, -1 the Hegemony's); how it is turned
+attribute vec3 aFoot; // half its hull's width and length (0: a ring), and how far behind it the middle of that is
+varying vec2 vP;
+varying vec4 vFoot; // half its width and length, whose it is, and whether it is a ring
+varying float vFar;
+void main() {
+  float far = distance(aAt.xyz, cameraPosition), ring = 1.0 - step(0.001, aFoot.y);
+  vFoot = vec4(aFoot.x, mix(aFoot.y, aFoot.x, ring), aAt.w, ring);
+  vFar = (1.0 - ring) * (aAt.w > 0.0 ? smoothstep(${LIGHT.compact.far.map((v) => v.toFixed(1))}, far) : smoothstep(${LIGHT.hegemony.far.map((v) => v.toFixed(1))}, far));
+  vP = position.xy * 2.0 * (vFoot.xy + 9.0 + 0.014 * far * vFar);
+  vec3 p = vec3(vP.x, 1.1, vP.y + aFoot.z);
+  p += 2.0 * cross(aLies.xyz, cross(aLies.xyz, p) + aLies.w * p);
+  gl_Position = projectionMatrix * viewMatrix * vec4(aAt.xyz + p, 1.0);
+}`;
+const linear = (hex) => { const c = new THREE.Color(hex).multiplyScalar(0.9); return `vec3(${[c.r, c.g, c.b].map((v) => v.toFixed(3))})`; };
+// Its colour is laid on and what lies under it darkened, in one draw.
+const GROUND_FRAGMENT = /* glsl */ `
+varying vec2 vP;
+varying vec4 vFoot;
+varying float vFar;
+void main() {
+  float r = vFoot.w > 0.5 ? vFoot.x : 2.0;
+  vec2 q = abs(vP) - vFoot.xy + r;
+  float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r, wide = max(0.28, 0.6 * fwidth(d)), glow = 0.0, dark = 0.0; // so far outside its hull's outline
+  if (vFoot.w > 0.5) {
+    glow = 1.0 - smoothstep(wide, 2.0 * wide, abs(d - 0.7));
+    dark = 0.8 * glow;
+  } else {
+    float back = length((vP - vec2(0.0, vFoot.y - 0.5)) / vec2(vFoot.x * 0.95, 6.5)), all = length(vP / (vFoot.xy + 8.0 + 8.0 * vFar));
+    glow = vFoot.z > 0.0 ? max(${LIGHT.compact.back.toFixed(2)} * smoothstep(1.0, 0.1, back), vFar * ${LIGHT.compact.round.toFixed(2)} * smoothstep(1.0, 0.3, all)) : max(${LIGHT.hegemony.back.toFixed(2)} * smoothstep(1.0, 0.1, back), vFar * ${LIGHT.hegemony.round.toFixed(2)} * smoothstep(1.0, 0.3, all));
+    dark = 0.82 * (1.0 - smoothstep(-1.0, 4.5, d)) * (1.0 - max(vFar, 0.7 * smoothstep(1.0, 0.3, back)));
+  }
+  if (max(glow, dark) < 0.004) discard;
+  gl_FragColor = vec4((vFoot.z > 0.0 ? ${linear(LIGHT.compact.color)} : ${linear(LIGHT.hegemony.color)}) * glow, dark);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+const BURNT = Object.freeze({ body: 0x3a322d, patch: 0x4a3f37, [MOUNT.body]: 0x3a322d, [MOUNT.patch]: 0x4a3f37, metal: 0x2c2826, dark: 0x1a1715, lamp: 0x0c0b0a, glass: 0x0c0b0a, flesh: 0x231f1c }), IRON = Object.freeze({ metal: 0x3a3430, dark: 0x1d1a18, patch: 0x4a3f35 });
 
 const NOISE = 'float hash(float x) { return fract(sin(x * 127.1 + 31.7) * 43758.5453); }';
 const VERTEX = /* glsl */ `
@@ -277,22 +324,18 @@ export function createWarAround(sim, root, { sheet, air }) {
     scar(field.at.x(u, v), field.at.z(u, v), r.range(0.8, 1.5));
   }
 
-  // The light each vehicle, gun and bunker stands in: whose it is, from as far as you fly. It lies on the ground, brightest at the hull's edge, so the hull and what stands on it are dark against it.
-  const pool = quads([[0, 0, 0, 0]]), attribute = (name, n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(POOLS * n), n).setUsage(THREE.DynamicDrawUsage); pool.setAttribute(name, a); return a; };
-  pool.deleteAttribute('aHow');
-  const poolAt = attribute('aAt', 4), poolLies = attribute('aLies', 4), poolOf = attribute('aColor', 3); // where, and how large; how it is turned; its light
-  add(new THREE.Mesh(pool, new THREE.ShaderMaterial({
-    vertexShader: `attribute vec4 aAt, aLies; attribute vec3 aColor; varying vec2 vP; varying vec3 vColor; void main() { vP = position.xy * 2.0; float far = distance(aAt.xyz, cameraPosition); vColor = aColor * mix(0.16, 0.8, smoothstep(50.0, 320.0, far)); vec2 size = aAt.w * max(vec2(${POOL.wide.toFixed(1)}, ${POOL.long.toFixed(1)}), far * vec2(${(POOL.far * POOL.wide / POOL.long).toFixed(4)}, ${POOL.far})); vec3 p = vec3(vP.x * size.x, ${POOL.over}, vP.y * size.y); p += 2.0 * cross(aLies.xyz, cross(aLies.xyz, p) + aLies.w * p); gl_Position = projectionMatrix * viewMatrix * vec4(aAt.xyz + p, 1.0); }`,
-    fragmentShader: 'varying vec2 vP; varying vec3 vColor; void main() { float d = length(vP), k = smoothstep(1.0, 0.45, d); k = k * k * k * (0.5 + 0.3 * smoothstep(0.2, 0.5, d)); if (k <= 0.004) discard; gl_FragColor = vec4(vColor * k, 1.0);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}',
-    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
-  })), 'war lights', -1);
+  // The shadow and the light under each vehicle, and the ring round each gun and bunker.
+  const marks = quads([[0, 0, 0, 0]]), attribute = (name, n) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(LIGHTS * n), n).setUsage(THREE.DynamicDrawUsage); marks.setAttribute(name, a); return a; };
+  marks.deleteAttribute('aHow');
+  const markAt = attribute('aAt', 4), markLies = attribute('aLies', 4), markFoot = attribute('aFoot', 3);
+  add(new THREE.Mesh(marks, new THREE.ShaderMaterial({ vertexShader: GROUND_VERTEX, fragmentShader: GROUND_FRAGMENT, ...over })), 'war lights', -1);
   let lit = 0;
-  function light(ship, side, size) {
-    if (lit === POOLS) return;
-    const { position: p, quaternion: q } = ship.flight, c = LIT[side], n = lit++;
-    poolAt.setXYZW(n, p.x, ground(p.x, p.z), p.z, size);
-    poolLies.setXYZW(n, q.x, q.y, q.z, q.w);
-    poolOf.setXYZ(n, c[0], c[1], c[2]);
+  function light(ship, side, wide, long, back) {
+    if (lit === LIGHTS) return;
+    const { position: p, quaternion: q } = ship.flight, n = lit++;
+    markAt.setXYZW(n, p.x, ground(p.x, p.z), p.z, side === 'compact' ? 1 : -1);
+    markLies.setXYZW(n, q.x, q.y, q.z, q.w);
+    markFoot.setXYZ(n, wide * LARGER, long * LARGER, back * LARGER);
   }
 
   /** One comes down at (x, z), `size` large: the ground goes up, and is left black. */
@@ -323,7 +366,8 @@ export function createWarAround(sim, root, { sheet, air }) {
         for (let i = 0; i < driven.length; i++) {
           const { ship, yaw, kind } = driven[i], p = ship.flight.position;
           if (!ship.alive) continue;
-          light(ship, a.side, POOL.by[kind]);
+          const [wide, long, back] = FEET[a.side][kind] ?? FEET[a.side].heavy;
+          light(ship, a.side, wide, long, back);
           let was = known.get(ship);
           if (!was) known.set(ship, (was = { k: k * KINDS.length + KINDS.indexOf(kind), x: p.x, z: p.z, yaw, px: p.x, pz: p.z }));
           was.x = p.x; was.z = p.z; was.yaw = yaw;
@@ -333,9 +377,9 @@ export function createWarAround(sim, root, { sheet, air }) {
           was.px = p.x; was.pz = p.z;
         }
       });
-      for (const p of places) for (const e of [p.gun, p.bunker]) if (e?.alive) light(e, e.side, POOL.post);
-      pool.instanceCount = lit;
-      poolAt.needsUpdate = poolLies.needsUpdate = poolOf.needsUpdate = true;
+      for (const p of places) for (const post of ['gun', 'bunker']) if (p[post]?.alive) light(p[post], p[post].side, RINGS[post], 0, 0);
+      marks.instanceCount = lit;
+      markAt.needsUpdate = markLies.needsUpdate = markFoot.needsUpdate = true;
       for (const [ship, was] of known) if (!ship.alive) { known.delete(ship); downs.push({ ...was, at: line.time + LEAVES }); }
       while (downs.length && downs[0].at <= line.time) {
         const d = downs.shift();

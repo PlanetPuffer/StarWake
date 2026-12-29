@@ -472,8 +472,8 @@ It drives in with the first squads and stands **behind its side's last place, of
 
 ### 7d. Sizes by kind (B, built)
 
-*(Owner, of the vehicles from above: "I'm thinking changing up the sizes so it's more clear? Right now they all seem the same size.")* They are: tank, siege gun, flak tank and rack stand on one hull. Two choices, in `docs/mockups/ground-war/sizes/`
-(`pages.mjs` builds the game with each in it, `scenes.mjs` is the scene, `sheets.mjs` the sheets). So many times a tank's size, today's heavy hull being 1.58 (Hegemony) and 1.52 (Compact) already:
+*(Owner, of the vehicles from above: "I'm thinking changing up the sizes so it's more clear? Right now they all seem the same size.")* They are: tank, siege gun, flak tank and rack stand on one hull. Two choices (their pages are deleted; `models.js` and `scenes.mjs` in
+`docs/mockups/ground-war/sizes/` show what was built). So many times a tank's size, today's heavy hull being 1.58 (Hegemony) and 1.52 (Compact) already:
 
 | | Flak tank | Tank | Rack | Siege gun | The three heavy ones |
 |---|---|---|---|---|---|
@@ -499,6 +499,41 @@ It drives in with the first squads and stands **behind its side's last place, of
 - **Tests**: `groundwar`, `walloflight`, `greatrockets`, `rocketrack`, `warcrawler`, `lightvehicles`, `wararound`, `wreckage`; `HULL` in `groundwarkit.js` (one size for all) by kind; for B `groundkit` and `modelcheck` too, and the 29 moving parts a model may have.
 
 **B, on the strip only.** *(Owner, 28 December: "Let's do B for the ground units.")* Built: see "Sizes by kind" under Built.
+
+### 7e. Colours (3 of three choices, built)
+
+*(Owner, 28 December: "Let's do B for the ground units. Maybe it's the fact that there's so much of blue or orange that make it seem so blended?")* Yes, and most of it is not paint: it is the pool of light each vehicle stands in.
+The two choices not taken are deleted, their drawings with them; `scenes.mjs` in `docs/mockups/ground-war/sizes/` still takes the same pictures of the game (`battle`, `far`, `mixed-rocky`, `mixedfar-ice` and the like).
+
+**What the blue and orange are made of**: B in the battle's moment, one thing left out at a time, the share of the picture that is clearly blue or clearly orange (6.57% and 0.70% as it is):
+
+| Left out | Blue | Orange | |
+|---|---|---|---|
+| The pools under the vehicles | 4.34 | 0.21 | a third of the blue, 70% of the orange |
+| The lamps on the masts | 4.70 | - | two lamps, off by themselves: they join nothing |
+| The shield's wall and the shots | 5.22 | 0.70 | all of it the wall |
+| The paint on tips, fans and stripes | 5.72 | 0.48 | an eighth and a third |
+| Lamps, coils and engines | 6.29 | 0.69 | next to nothing |
+
+So the pools matter most, and they are the only one of these that covers a hull's outline and runs into the next one's.
+
+- **1, no pools.** A dark shadow the shape of the hull, a thin line of its side's light round it. The outlines are back; every hull of a navy is still the same white or grey with the same tips, and the line looks a little like a chosen piece in a board game.
+- **2, a tone for each kind.** 1 without the line; hulls in tones of their own (tank as today, flak tank dark, rack green-grey, siege gun sand, great rockets lilac-grey or green-grey, arc gun slate), the side's colour in one broad band over the stern's roof, no coloured tips. Calm, but dull:
+  the weapons are what tells a kind, and they are now the darkest thing on it, and in smoke the Hegemony's sink into the ground.
+- **3, a colour for each weapon. The pick.** Hulls stay near today's tone (the Hegemony's a step darker, so that pale is a friend's or a foe's too), and what stands on them has paint of its own, the same in both navies: flak guns pale yellow on a mount in the side's colour (the one with hardly any hull to show it), rack dark with white rockets, siege gun black with a white muzzle, great rockets white with red heads, arc gun black with violet coils, the shield's arms dark; the tank, the plain one, is all its navy's.
+  The side's colour is a broad band over the stern and a stripe over the bow (you mostly meet the enemy head on, and there the weapon hides the stern), lit a little, and its engine's light on the ground behind it. None of the weapon colours is near blue or orange. Far off, where outlines are lost, a weaker light all round comes in again (the Hegemony's from 320 to 640 off, since orange sinks into dust, the Compact's from 380 to 900).
+
+The posts' guns and bunkers have the thin line of 1 in all three. Masts, walls and shots stay as they are.
+
+In that same moment the clearly blue and orange shares are 5.09% and 0.34% in 1, 4.69% and 0.16% in 2, 5.15% and 0.42% in 3 (6.57% and 0.70% today): 3 has about as much colour as 1, but it lies on the hulls and not between them.
+
+**Read blind**, one picture at a time, by two fresh readers (the first saw 3 as it was first drawn). Both counted all 17 vehicles of the battle and all 14 of a mixed crowd right in every choice, but for one stray, and told right whose nearly every one was; close by, "side is instant" in today's, "sides clear" in 3.
+Which kind, close by: 16 of 17 named right in 3, 14 in today's and 14 in 2. By their own ranking 3 first ("purple arc, red rockets, black barrel ... name the kind at once", "crisp; least dull"), then 2 ("kinds differ ... muted and somewhat dull"), then today's ("samey ... like pieces on a board"), and 1 last ("nearly all alike white lumps ... dull and toylike").
+Whose it is: today's pools first, 1 next, 3 after it, 2 last. From far (190 up, 460 off) kinds are mostly guesses in all of them, a little better in 3, and in 3 "blue told at once, orange slower and lost in dust". So the Hegemony has a wider and brighter band in 3 than the Compact, a brighter light behind, and gets its light all round sooner; that last came after the readings and only I have looked at it.
+The flak tank first "belonged to neither side at a glance"; hence its mount in the side's colour. The small ones still "look toylike" to a reader, in every choice.
+3 mixed close together was looked at on sand, on green rock, in the forest's mist and on ice, with smoke over part of it: whose is whose holds on all four.
+
+*(Owner, 28 December: "colors pick 3.")* **Built**: see "Colours, choice 3" under Built.
 
 ## 8. The walker yard
 
@@ -619,7 +654,7 @@ space fight. That step counts bosses and money a run (`tests/tools/clears.mjs`, 
 
 | | |
 |---|---|
-| Colour | the navies' own: pale stone and blue, or iron and red. Each vehicle stands in a pool of its side's light on the ground, its hull and turret dark against it |
+| Colour | the navies' own: pale stone and blue, or iron and red. Each vehicle has its side's colour in two bands across a calm hull, and a weapon in its kind's own paint, whoever's it is (section 7e) |
 | Fire | the Compact's blue, the Hegemony's orange, and each weapon its own shot ("Built", PR 3b). It comes in exchanges at two or three places, with lulls, and crosses the line, never along it |
 | Direction | armies face each other, dust behind them |
 | Masts | 25 high, a lamp in the holder's colour, and a thin smoke of that colour from a post that is being fought over |
@@ -1057,7 +1092,7 @@ Behind the same key. Cairn fights to the bit as before (`simtrace`, its six atta
 A vehicle that goes up has a third of the fireball it had, and the earth goes up with it: the old one hid the fight behind a white disc four or five times a minute.
 
 - **All drawn fire is gone** (`warfire.js`): every round comes from a vehicle or a bunker, at what it aims at. Drawn still: shells that throw up earth, the barrage and the store, their flash smaller and duller; fire far beyond the hills (`farwar.js`).
-- **The light** a vehicle, gun or bunker stands in lies on the ground under it, tilted as it is, brightest at the hull's edge and fainter the nearer you are.
+- **The light** a vehicle, gun or bunker stands in lies on the ground under it, tilted as it is, brightest at the hull's edge and fainter the nearer you are. *(Since: a shadow and an engine's light, "Colours, choice 3".)*
 - **Smoke** stands in pits, where nobody drives.
 
 **Measured** by `tests/tools/warform.mjs`, 200 seconds a seed:
@@ -1346,11 +1381,28 @@ Before the ground near it left you be, a weak hand at sector 8 won far less ofte
   and the walls burst a third to a half as often. The turret now stands 2.8 further forward and the wall 3.2 clear, as the Compact's does, and all shells stop at it again.
 - **What is left of that** (`warform`, against the build before). With nobody marking them their walls burst as often as before: 3.29 a battle at sector 5 (3.33), 2.25 at sector 8 (2.17). With two of theirs marked all the time, 2.13 for 2.58 over 96 battles at sector 5, 1.25 for 1.67 over 24 at sector 8:
   a fifth less, about twice what chance alone gives. Likely reasons, not proven: a long hull keeps some three units more from who drives before it, and the wall stands further forward, so that a siege gun's shell from near by comes down behind it. The front goes 145 for 140 at sector 5. Left so.
-- **Wrecks** break by the hull's own length and width (`fitted`, `shipplan.js`), and the hulks are the battle's forms. **A great rocket** is as long in flight as on its rails. **The light** under each is as large as its kind (`POOL.by`).
-- **Paint by kind** has one place, `FIELD_PAINTS` (`palettes.js`), empty until the colours of 7e are chosen.
+- **Wrecks** break by the hull's own length and width (`fitted`, `shipplan.js`), and the hulks are the battle's forms. **A great rocket** is as long in flight as on its rails. What lies under each is as large as its kind.
+- **Paint by kind** came after: "Colours, choice 3".
 - **Two tests asked of single battles what is only true of several.** *Nobody is left standing for want of a way:* one battle in some fifty has a tank wait its turn past 100 s, before this and after (mean of the longest wait 49 s in both, 48 battles). It now asks the thing itself: barred, no one backs off more than three times on one spot
   (12 to 35 times with the old fault put back), and of five battles one at the most past 100 s, none past 126. *Their great rockets land on your crawler:* 88 hits in 24 battles, 87 before, but none at all in a quarter of the battles, before as after. It now asks for a landing in three battles of eight, and that at most two of those flown send none.
 - **How light they read** (`modelcheck`): as the ones before, a little under what is asked under the dark sky, as they were; the shield vehicle least of all. The colours of 7e are the place for it.
+
+### Colours, choice 3 (vehicle-colours)
+
+- **Where the paints are**: `vehiclePaint(side, kind)` in `palettes.js` (`HULLS`, `WEAPONS`, `BANDS`), the values as drawn for the choice. What stands on a hull is drawn in slots of its own (`MOUNT`, `vehicles.js`; `repainted`, `kit.js`), so a hull and its weapon are still one draw. `groundlook.js` puts them on, whoever built the vehicle: nothing in `src/sim/` is changed.
+- **The bands** are each hull's own (`bands`, beside its drawing in `breakers.js` and `lances.js`) and go over its fans and tracks too (`uWhole`, `kitship.js`).
+- **On the ground** (`wararound.js`): the shadow of the hull's size (`FEET`), the engine's light behind, from far off a light all round. One quad a vehicle, as the pool was.
+- **Cairn wears the same**, by day and night, by its own forms' bands (the heavy hull is shorter there). No shadow or light on the ground was added there: there was no pool.
+- **The Garage is not in the game yet** (section 13d is a design): there are no vehicles of the player's own and no page of it to paint. As the paint goes by the vehicle's design and not by who made it, they will wear it by themselves.
+- **The bands on the small hulls are narrow** (tank, flak tank, rack, and at Cairn the siege gun on the tank's hull), after the first build had the Hegemony's look solid orange, above all from behind at Cairn: in bands they are a quarter of what
+  is seen of a hull at the most from any way (from above, the Hegemony's rack 0.19 and tank 0.12, the Compact's 0.11 and 0.09), so the grey or white hull is plainly the larger part. With a flak tank's mount, which keeps its side's colour as drawn, it is under 0.35 from the front, a side and above. The large hulls'
+  bands are as before. Less colour stands out less at night, so its vehicles with narrow bands give off 0.74 of their paint (those with broad ones, the battle's siege gun among them, 0.46; its navy 0.42), their bands lit 1.6 times over for 2.5, which leaves a band's own light as it was.
+- **One thing stronger than drawn:** the Compact's light all round comes in from 340 to 760 off, not 380 to 900, for the ice, which is as blue as it is.
+- **How far they stand out at Cairn** (`nightfoes`, 0 to 255, 60, 150, 300 and 500 off, before and after): the Hegemony's at midnight 97, 94, 88, 82 and now 97, 95, 91, 87; the Compact's 129, 127, 119, 113 and now 125, 125, 118, 111. At noon both are up, by 3 to 15%.
+- **Rulings.** The command crawler and the walkers keep their navy's paint: there is one of each a side, no other has its shape, and neither was in the choice; the crawler has the shadow and the light. A great rocket in flight is a shot and stays as it was, its head in its side's colour, though on its rails it is now white and red: whose it is matters most as it comes at you. Posts' guns and bunkers are as they were, but the pool under them is the thin ring of light the choice was drawn with. Burnt hulks are the same browns to the last bit.
+- **How light they read alone** (`modelcheck`, which now paints a vehicle as the game does; half of each over L*, blue sky, before and after): the weapons painted dark bring theirs down, as the choice is: the Compact's siege gun 34 to 20, arc gun 41 to 20, rack 45 to 26, shield vehicle 25 to 13, the Hegemony's siege gun 40 to 28, arc gun 42 to 25, shield vehicle 35 to 25; its flak tank, tank and rack are up. The tool asks 32 of a warship against the sky; these are seen from above on lit ground, with a light band at either end. The Compact's shield vehicle is the one to look at if any is found too dark.
+- **The frame** (`gpuframe`, High, before and after): `groundwar` 8.4 and 8.4 ms, `groundcrawler` 6.8 and 6.8, `groundheavy` 8.8 and 8.9, `basefight` 7.0 and 7.0; no draw more in any.
+- `sw.groundWar(role, sector, walker, biome)` (the console and films) puts the battle on another ground, to look at paint on it.
 
 ### Row 5, first half: the front line is won and lost (ground-front, under way)
 
