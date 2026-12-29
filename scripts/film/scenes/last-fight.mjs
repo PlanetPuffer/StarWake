@@ -2,7 +2,7 @@
 // inside the jump (4), the end of the road (5), Communion and the last pass (6). The ending that follows is
 // last-sector.mjs. Each scene is one of the other films' (gate-fight, gate-heart, starwake-*), cut and named anew.
 //
-//   for p in 1 2 3 4 5 6; do npm run film -- last-fight <out>/$p --part $p --sound --mb 12; done
+//   for p in 1 2 3 4 5 6; do npm run film -- last-fight <out>/$p --part $p --sound --mb 10; done
 import { ITEMS } from '../../../src/sim/arsenal.js';
 import { f, nose, overlay, say, sim, steer, sw, v } from '../kit.js';
 import { SCENES as FIGHT, wide } from './gate-fight.mjs';
@@ -32,7 +32,7 @@ function caption() {
 const tell = (text) => { told = text; until = n + 2.2 * RATE; };
 const state = () => {
   const duel = sim.starwake;
-  return duel ? { used: { ...duel.answers.used }, boost: duel.drive.on, guns: duel.gun.main, light: Boolean(duel.great.lights?.some((l) => l.on)) } : null;
+  return duel ? { used: { ...duel.answers.used }, boost: duel.drive.on, guns: duel.gun.main } : null;
 };
 const ANSWERED = { cloak: 'It cloaks', phaseblink: 'It blinks aside', flares: 'It throws flares' };
 /** What the Starwake does of its own, named as it does it. */
@@ -70,9 +70,10 @@ const duel = (scene, what, seconds, more) => cut(scene, what, seconds, { ...more
 /** `scene` flown on, its hull held, until the Starwake's change of guns number `k` of it is coming. */
 const changing = (scene, k) => ({ ...scene, set() {
   scene.set();
-  const { gun, foe } = sim.starwake, hull = foe.dmg.hull;
+  const { gun, foe, jump } = sim.starwake, hull = foe.dmg.hull, station = jump?.station;
   let changes = 0, held = gun.main;
   for (let t = 0; t < 150 * RATE && !(changes >= k - 1 && gun.next); t++) {
+    if (jump) Object.assign(jump, { station, stationT: 0 }); // (it stays where the scene put it)
     scene.fly(0.5);
     sw.advance(1 / RATE);
     foe.dmg.hull = hull;
@@ -145,13 +146,13 @@ const PARTS = {
   3: {
     out: duel(WRECK.gate, () => (sim.starwake?.waits === false ? 'The Starwake comes out of its heart' : 'The Gate dies'), 10, { say: '' }),
     fight: duel(changing(WRECK.fight, 2), 'Among the pieces', 6, { say: 'answers guns boost' }),
-    needle: duel(WRECK.needle, 'Needle and thread: up, out of the gap'),
+    needle: duel(WRECK.needle, 'Needle and thread: up, out of the gap', 8.5),
     blink: blinks,
     guns: duel(changing(WRECK.fight, 3), 'It changes its guns', 6, { say: 'answers guns boost' }),
     dash: dashes,
     flares,
     wound: duel(WRECK.wound, 'Unhurt, its wound closes. A hit holds it', 6),
-    leaves: duel(WRECK.leaves, 'It tears the jump open'),
+    leaves: duel(WRECK.leaves, 'It tears the jump open', 6.5),
   },
   4: {
     comes: duel(JUMP.comes, 'Inside the jump', 4),
