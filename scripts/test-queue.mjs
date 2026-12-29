@@ -5,7 +5,7 @@
 //   npm run test:queue -- --files tests/a.test.js ...  only those files, at once, no waiting
 //   npm run test:queue -- --wait --files ...           only those files, but in the queue
 //   npm run t -- <file or pattern> ... [node --test options]   (--t) those files, at once; every failure in full
-//   npm run test:quick                                 (--quick) the files that take under three seconds, the new ones,
+//   npm run test:quick                                 (--quick) the files that take about three seconds here, the new ones,
 //                                                      and ALWAYS (test-queue-lib.mjs), never timing tests or bands: what a small slip
 //                                                      breaks, before a landing does. Four at once, one such run at a
 //                                                      time, in a queue of its own (a landing's waits for none); first

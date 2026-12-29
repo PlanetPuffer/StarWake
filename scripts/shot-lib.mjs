@@ -6,12 +6,11 @@ import { join } from 'node:path';
 
 /** The owner's dev server and bench builds: a shot never opens, reloads or serves on these. */
 export const OWNER_PORTS = Object.freeze([5173, 5182, 5183]);
-export const DEFAULT_PORT = 5290;
 export const SIDES = Object.freeze(['compact', 'hegemony', 'bloom']);
-const PORT_SEARCH = 100; // how many ports past the first are tried
 
 export const USAGE = `usage: npm run shot -- <scenario> [--side compact|hegemony|bloom] [--seed N] [--sector N] [--size WxH] [--hour H] [--out dir]
        [--port N] [--gpu] [--fonts] [--sheet] [--before dir]
+       npm run shot -- --check [scenario ...] [--side ...] [--seed N] [--sector N] [--size WxH] [--hour H]
        npm run shot -- --list`;
 
 const int = (text, what, min, max) => {
@@ -26,10 +25,11 @@ export const isOwnerPort = (port) => OWNER_PORTS.includes(port);
 
 /**
  * `argv` (the words after the script name) as options: `{ scenario, side, seed, sector, size: {width, height}, out,
- * port, gpu, fonts, list, sheet, before, hour }` (`--before <dir>` implies `sheet`). Throws an Error naming the problem for anything unknown or malformed; the message is for the user.
+ * port, gpu, fonts, list, sheet, before, hour, check, names }` (`--before <dir>` implies `sheet`; with `--check`, `names`
+ * are the scenarios to check, none for all). Throws an Error naming the problem for anything unknown or malformed; the message is for the user.
  */
 export function parseArgs(argv) {
-  const o = { scenario: null, side: 'compact', seed: null, sector: 1, size: { width: 1280, height: 720 }, out: 'shots', port: null, gpu: false, fonts: false, list: false, sheet: false, before: null, hour: 12 };
+  const o = { scenario: null, side: 'compact', seed: null, sector: 1, size: { width: 1280, height: 720 }, out: 'shots', port: null, gpu: false, fonts: false, list: false, sheet: false, before: null, hour: 12, check: false, names: [] };
   const list = [...argv];
   const value = (flag) => {
     const v = list.shift();
@@ -78,26 +78,22 @@ export function parseArgs(argv) {
         o.sheet = true;
         break;
       case '--list': o.list = true; break;
+      case '--check': o.check = true; break;
       default:
         if (flag.startsWith('-')) throw new Error(`unknown option ${flag}`);
-        if (o.scenario !== null) throw new Error(`one scenario at a time (got "${o.scenario}" and "${flag}")`);
-        o.scenario = flag;
+        o.names.push(flag);
     }
   }
+  if (o.check) {
+    const pictures = ['--sheet', '--before', '--out', '--port'].find((f) => argv.some((a) => a === f || a.startsWith(`${f}=`)));
+    if (pictures) throw new Error(`--check takes no pictures and picks its own ports: not ${pictures}`);
+    return o;
+  }
+  if (o.names.length > 1) throw new Error(`one scenario at a time (got "${o.names.join('" and "')}")`);
+  [o.scenario = null] = o.names;
+  o.names = [];
   if (!o.list && o.scenario === null) throw new Error('name a scenario (npm run shot -- --list shows them)');
   return o;
-}
-
-/**
- * The first port from `start` (default 5290) that `isFree(port)` (async) calls free, never an owner's port, looking at
- * most PORT_SEARCH ports on. Throws if none.
- */
-export async function pickPort(isFree, start = DEFAULT_PORT) {
-  for (let port = start; port < start + PORT_SEARCH && port <= 65535; port++) {
-    if (isOwnerPort(port)) continue;
-    if (await isFree(port)) return port;
-  }
-  throw new Error(`no free port from ${start}`);
 }
 
 /** Where Chrome usually is, for `platform` and the environment `env`, most likely first (a CHROME override comes before them). */
@@ -214,3 +210,24 @@ export function sheetLayout(count, size, paired = false, most = 2) {
 
 /** The JPEG settings to try, best first, until the sheet is under SHEET.bytes: lower quality, then a smaller picture. */
 export const sheetTries = () => [1, 0.8, 0.64, 0.5, 0.4, 0.3].flatMap((scale) => [0.82, 0.68, 0.54, 0.4].map((quality) => ({ scale, quality })));
+
+/** Whether a console error is only one of the page's web fonts, which a shot refuses (`url`: what the message is about). */
+export const isBlockedFont = (text, url) => text.includes('net::ERR_FAILED') && /^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(url);
+
+const PROBLEMS_SHOWN = 3;
+const spent = (seconds) => (seconds < 60 ? `${Math.round(seconds)} s` : `${Math.floor(seconds / 60)} min ${Math.round(seconds % 60)} s`);
+
+/**
+ * The end of `--check`: `{ text, code }` of `results`, each `{ name, problems, failed }` (`failed`: why its state was not
+ * reached), checked in `seconds`. `code` is 1 when any has a problem or failed.
+ */
+export function checkReport(results, seconds) {
+  const bad = results.filter((r) => r.failed || r.problems.length);
+  const lines = bad.flatMap(({ name, problems, failed }) => {
+    const said = [...new Set(problems)];
+    return [name, ...said.slice(0, PROBLEMS_SHOWN).map((p) => `  ${p}`), ...(said.length > PROBLEMS_SHOWN ? [`  and ${said.length - PROBLEMS_SHOWN} more`] : []),
+      ...(failed ? [`  not reached: ${failed}`] : [])];
+  });
+  const head = `${results.length} scenario${results.length === 1 ? '' : 's'} in ${spent(seconds)}: ${bad.length ? `${bad.length} failed` : 'none failed'}`;
+  return { text: [head, ...lines].join('\n'), code: bad.length ? 1 : 0 };
+}

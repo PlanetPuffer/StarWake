@@ -140,6 +140,7 @@ test('the scoring events are known', () => {
     rocketcarrier: 325,
     rockets: 150,
     root: 0,
+    satdish: 0, satheart: 0,
     scavenger: 220,
     scrap: 50,
     shielder: 200,
