@@ -1692,24 +1692,17 @@ Step 3 of 14.6, by the debug key alone (Tab+A twice). No attack in a run has it.
 - **`sim/baseboth.js`** has the record that crosses (plain data) and what goes on where you are not; `basefight.js` and `basespace.js` are made from it and hand it back, `run.js` `crossLeg` folds the leg, `main.js` makes the other place 6 ms a frame under the clouds. You climb through the ceiling, and dive at the planet lower than its raiders keep (`DOWN_TO`).
 - **A pilot who did nothing gained by crossing** (won 11 of 12 to and fro, 0 below, 3 above). What the ground is made anew with was whole again each time: above all a repair rig's five charges, each 8% of the tower; also hurt guns, buildings and walls, broken domes, a shield fetched from an outpost, and the 25 s a tank may stand at the tower before its
   hits count sixfold. All of that is in the record now. The rigs mend the tower while you are above too, from the same charges. And a squad settled by the clock took far less of the tower than one that nobody fights below: `ALONE` is set by that.
-- **Rulings, against 14.3 and 14.4**: the waves come by the clock alone, whatever has become of the last one (`BY_CLOCK`), so that the attack is as long above as below; seven shots in an assault and eight in a siege, one every 36 s (14.4's own way out for the weak pilot, who broke 6 things); a squad left alone takes about a quarter of the tower, nearly the same whoever stands guard, no two alike
-  (`luck`), what it breaks is 14.3's share still; the cruiser is twice as tough as in space alone (`CRUISER_HOLDS`: it was gone 50 s after it came); one group of raiders at the base with a wave below, not two (`RAIDS`); at most 35 in 100 of the shots you do not see are stopped by guns, and a dome takes 35 of the rest; `MARKER_FIRE` 0.034.
-- **Measured** (`basefight --kind both`; average and weak 24 seeds, the rest 16; assaults but for the last row, sector 8 / 12):
-
-| | Below | Above | Up once | To and fro every 40 s |
-|---|---|---|---|---|
-| Average, usual base: won | 100 / 100% | 92 / 100% | 92 / 92% | 75 / 96% |
-| …the middle won fight; things broken | 317 / 312 s; 2.4 / 2.2 | 253 / 248 s; 2.1 / 2.5 | 311 / 313 s; 2.4 / 2.2 | 358 / 359 s; 4.2 / 4.8 |
-| …the base's own part | 14 / 34% | 4 / 8% | 16 / 29% | 15 / 27% |
-| Weak, usual base: won; broken (skipped: 3.8) | 92 / 100%; 4.6 / 3.8 | 67 / 75%; 2.9 / 2.9 | | 79 / 88%; 4.8 / 5.6 |
-| Not firing, usual base: won | 0 / 0% | 0 / 19% | | 0 / 25% |
-| Not firing, everything built: won | 88 / 81% | 88 / 88% | | 100 / 94% |
-| …a siege | 50 / 31% | 50 / 25% | | 44 / 38% |
-
-- **Not held: stock ships above.** A good pilot in the stock Wayfarer with the pulse gun (12 seeds, sectors 8 / 12) wins 100 / 92% below, 8 / 25% above and 17 / 67% going up once: the raiders there and the cruiser at twice its hull are too much for a stock gun. To be put right before this is in any run.
-- **A usual base under a siege**, average pilot (12 seeds, 8 / 12): 100 / 100% below, 75 / 75% above, 58 / 83% up once, 42 / 67% to and fro. **Everything built, an average pilot**: 100% below, 92% above, 100% up once; his own part 31 / 24% below (40% asked), 76 / 60% above.
-- **Not held, by little:** with everything built and nobody firing 21 of 24 above, not 18 to 20, and a siege at sector 12 6 to 9 of 24, not 10 to 14; the weak pilot going to and fro at 12 breaks 5.6, not 4.8 at most. A siege nobody fights ends at 8 minutes and a half below.
-- **Checked**: attacks of one place, 140 of 140 of `simtrace` the same to the last bit; `gpuframe` on High 6.7 ms below with the cruiser, 5.2 above; a step with four outposts at IV 1.83 and 1.81 of a limit of 2, main 1.83 and 1.81; `jumpframes --cairn` loses no frame, the first dive too.
+- **Rulings, against 14.3 and 14.4**: the waves come by the clock alone, whatever has become of the last one (`BY_CLOCK`), so that the attack is as long above as below; eight shots in an assault and seven in a siege, one every 36 s (the film had 10 and 11, one
+  every 30 s; ten broke 6 things of the weak pilot's); a squad left alone takes about a quarter of the tower, nearly the same whoever stands guard, no two alike (`luck`), what it breaks is 14.3's share still; one group of raiders at the base with a wave below, not two (`RAIDS`);
+  at most 35 in 100 of the shots you do not see are stopped by guns, and a dome that is up takes 35 of the rest and is down for it; `MARKER_FIRE` 0.034.
+- **Its gun is what holds the cruiser there.** It is as tough as in space alone. With its breech or its lens broken it has no shots left, above or below, and jumps out `DISARMED` (10) s later; break it up in that time and it pays for all its parts. A weak gun can do that in time: twice as tough,
+  as it was at first, a good pilot in the stock ship won 8 and 25% above. In an attack in space alone nothing of this is so.
+- **Nobody new of theirs comes up above** while no dropship crosses and no cruiser is there. Fewer raiders at once (four at most, not six) was tried and changed nothing for the stock ship.
+- **What the review found, mended**: a ship of the base's that the ground lost while you were above flew on; the Beacon's ships came back whole and were called anew at each crossing; a squad that landed without you began its drive as you came; a raid shot down to its last ship came back whole (it is a raid
+  no more once it has lost one, and who is left comes after you); an attack drawn to go for outposts could not be settled undecided.
+- **Everything built, an average pilot below: the 40% is of what stands on the ground.** Main's attack on the ground alone: 50 / 47% his own, 50 / 53% the base's (24 seeds, 8 / 12). Here it is 31 / 24% and 35 / 43%, and the third that is left is the cruiser's, which runs out of shots and leaves: of what was
+  destroyed 47 / 36% is his.
+- **Checked**: attacks of one place, `simtrace` the same to the last bit; `gpuframe` on High 6.7 ms below with the cruiser, 5.8 for the crossing's own view above (`overcairnboth`; the space attack's fullest, `overcairnfull`, 7.2); a step with four outposts at IV 1.83 and 1.81 of a limit of 2, main 1.83 and 1.81; `jumpframes --cairn` loses no frame, the first dive too.
 
 ## 14. Above and below at once: the cruiser over Cairn
 
