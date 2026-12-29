@@ -254,7 +254,7 @@ The owner, 29 December 2026: "Storm fort yes to 80s." Its own band in `tests/bos
 - *(Ruling)* Its hull is 1400 and its knee 0.018 (1450 and 0.037): heavy fire is held back longer, and a stock ship's hardly at all, which leaves it inside its five minutes. A larger hull would not.
 - *(Ruling)* Its second stage begins at 0.7 of its hull and its last at 0.4 (two thirds and a third), so that most of the added time is under its cloud.
 - *(Ruling)* The first round under the cloud lays its great strike at 5.4 s (5.9) and the second at 9.6 (10.9), every other attack kept: so every fully upgraded ship meets it twice at least, at sectors 4, 8 and 12
-  (`tests/stormways.test.js`); before, most met it once.
+  (`tests/stormways.test.js`); before, most met it once. The quickest, the ricochet at sector 4, falls a quarter of a second after its second.
 - *(Ruling)* From the eye of the cloud fire does 0.65 of what it would (0.55): the lane, the slowest way, would otherwise have been slower still.
 
 | The survey's pilot, never dodging, sector 12 | Before | Now |
