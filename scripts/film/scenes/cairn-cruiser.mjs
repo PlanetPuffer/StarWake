@@ -1,6 +1,6 @@
 // Their cruiser over Cairn, seen from the ground (src/sim/cruiserabove.js): it comes up over the horizon, lights up, lets its marker down over a gun; one marker is shot down and the next shot lands; then the Vigil by night. For a change to how it looks, or
 // what it does. The stills `bombard*` and `vigil*` are the design's own pictures again (docs/mockups/cairn-both), from the game.
-import { attackBase, f, fight, hour, nose, park, point, steer, sw, v } from '../kit.js';
+import { attackBase, f, fight, hour, nose, park, point, sw, v } from '../kit.js';
 
 let was = null, foe = null;
 /** The attack by `by` at `at` o'clock on a base with everything built, till its first shot is `due` s from landing: the mark of this seed is the rocket carrier outside the wall, the tower and the cruiser beyond it. Nothing but your own fire takes its marker. */
@@ -39,8 +39,8 @@ export const SCENES = {
   },
   shoot: {
     words: 'Shoot the marker down, and that shot is lost', seconds: 7, seat: true,
-    set: () => { begin({ at: 11, due: 9.5 }); foe = fight.above.marker; f.position.copy(behind(230, -50, 80)); point(foe.flight.position); f.velocity.copy(nose()).multiplyScalar(40); },
-    fly: (u) => { f.throttle = 0.2; sw.input.fire = u > 0.15 && foe.alive; if (foe.alive) steer(foe.flight.position, 0.3); guard(u > 0.15); },
+    set: () => { begin({ at: 11, due: 9.5 }); foe = fight.above.marker; f.position.copy(behind(330, -60, 100)); point(foe.flight.position); f.velocity.copy(nose()).multiplyScalar(40); },
+    fly: (u) => { f.throttle = 0.15; sw.input.fire = u > 0.2 && foe.alive; if (foe.alive) point(foe.flight.position); guard(u > 0.15); },
   },
   gathers: { words: 'Leave it, and its light gathers', seconds: 5, fov: 36, rigid: true, set: () => begin({ at: 11, due: 8 }), fly: away, eye: () => behind(110, -60, 40), at: () => fight.above.place },
   lands: { words: 'The shot breaks what is marked, and the tower takes an eighth', seconds: 6.5, hud: 'comms', fov: 66, rigid: true, set: () => begin({ at: 11, due: 3 }), fly: away, eye: () => behind(150, -46, 34), at: () => v(was.x, was.y + 50, was.z) },

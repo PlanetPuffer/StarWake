@@ -536,7 +536,7 @@ export const ROLE_STATS = {
   // A hive `sends` its spores at you while it stands (see the world's brood act).
   hive: HIVE_STATS,
   eggsac: HIVE_STATS,
-  marker: { class: 'structure', moored: true, hull: MARKER_HULL, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // what a cruiser over your base lets down over its mark, held as that has it (cruiserabove.js)
+  marker: { class: 'structure', moored: true, blast: 0.5, hull: MARKER_HULL, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS }, // what a cruiser over your base lets down over its mark, held as that has it (cruiserabove.js); wide but light, it goes up as one of half its size (`blast`)
   // The hostile satellites stand outside the waves, `moored`: held where they stand in space, never counted toward
   // MAX_ENEMIES. A role that `calls` speeds the reinforcements while it stands (the radar dish on a surface too).
   relay: { class: 'structure', big: true, hull: 75, shield: 15, fireInterval: Infinity, calls: true, moored: true, flight: FLIGHT_DEFAULTS },

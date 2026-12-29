@@ -186,7 +186,7 @@ test('its last shot can fell the tower too: then the base has fallen, and nothin
 });
 
 test('left undecided it counts as two dropships more to come', () => {
-  const sim = over({ base: BASES.start }), fight = sim.baseFight, { above, stands: { tower } } = fight;
+  const sim = over({ base: BASES.small }), fight = sim.baseFight, { above, stands: { tower } } = fight;
   fly(sim, 330, { until: () => fight.dropsLeft() === 0 && fight.vehicles.length === 0, each: () => { tower.dmg.hull = tower.dmg.hullMax; for (const { ship } of fight.guns.guns) ship.dmg.hull = ship.dmg.hullMax; } });
   assert.equal(above.settled, false);
   const { broken } = fight.settle();

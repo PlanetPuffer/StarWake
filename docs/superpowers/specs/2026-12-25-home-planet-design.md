@@ -1668,6 +1668,22 @@ trial's film, with more daylight and enemies as easy to see by night as by day.
   150% (148), its vehicles 92% (78), 92% (76), 91% (77); the Compact's fliers 74% (64), 95% (83), 143% (134), its vehicles 118% (88), 124% (89), 133% (92). The Compact's
   fliers at 100 are short of the 10% asked for: more light than this makes white hulls shine.
 
+### PR 11, first part: the cruiser over Cairn, seen from the ground (base-both)
+
+Steps 1 and 2 of 14.6, by the debug key alone (Tab+A, and again). No attack in a run has it: `asBuilt` still turns "both" into the ground attack, and `kind: 'both'` reaches the world from the key and the tests only.
+
+- **`sim/cruiserabove.js`** has the clock, the marks, the marker, the shot; `basefight.js` steps it, wins only once it has settled, and counts it as two dropships fewer. What it aims at is any place with a ship or a thing on it (`mark`), so that something else may be put there later.
+- **Two with you**: `createDuties` of the space attack, now over the ground too, in this attack alone. The rest hold the ground as ever.
+- **Two numbers, not one** *(Ruling, measured)*: a marker tough enough that a usual base stops one in eight by itself was out of reach of every stock gun of yours in the time there is (`MARKER_HULL` 600: missed by all). It hangs still, so no shot of the base's misses it. So its
+  hull is two seconds or so of your plainest gun (`MARKER_HULL` 100), and what the base's guns do to it is a number beside `BASE_FIRE` (`MARKER_FIRE`); once you have hit it they do more, as with whatever you hit.
+@@MEASURED@@
+- **Rulings**: the marker can be shot down till the shot lands, and a shell on its way then bursts in the air; the next mark is drawn as the last shot lands, and again if it has fallen since; with nothing left to mark it is the town; the marker hangs clear of a dome, up or down; a dome
+  that is up takes the shot, the ring's harm and the tower's eighth; the base's own guns within the ring are not hurt but for the marked one; a vehicle in it is destroyed and pays nothing; a marker shot down scores 100; its last shot may take the tower, and then the base has fallen.
+- **Drawn** (`render/cruiserabove.js`): the game's own two models, 4.4 times as large as their models' measure, which comes to what the pictures showed. All of it is made with the view and drawn once, too small to see, as the view is warmed: no program is new when it comes, for either
+  navy. The light of a shot is dimmer than in the pictures. The marker is a kit model of each navy (`modelcheck` clean).
+@@FRAME@@
+- **Left for steps 3 and 4**: `sim/baseboth.js`, the crossing, when it comes, the card, saving. By 14.4's table sector 7 has three dropships beside it, where two fewer than today's leaves two; and a siege four waves, where today's rule gives five.
+
 ## 14. Above and below at once: the cruiser over Cairn
 
 **Settled.** The owner, 28 December 2026, of its pictures and film: "the fight looks good. Pick the cruisers as per film." Steps 1 and 2 of 14.6 are built (§13), by the debug key alone. Replaces §4 "Both" and PR 11 of §12. Rough pictures and film: `docs/mockups/cairn-both/`. Every figure here is a first one, to be measured.
