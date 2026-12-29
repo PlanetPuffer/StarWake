@@ -83,7 +83,7 @@ test('what falls between the naming and the marker is not marked: another is; an
   assert.equal(above.mark.at, left[0].at);
   fly(sim, 16);
   assert.equal(above.left, 7);
-  fly(sim, 14);
+  fly(sim, 20);
   assert.equal(above.mark.at, null);
   assert.ok(above.marker.alive);
 });

@@ -1,10 +1,16 @@
 // One attack on your base fought in two places (the home-planet design's §14.3): what crosses with you, what goes on where you are not, and that nobody gains by it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { Vector3 } from 'three';
 import { SIZES, drops } from '../src/sim/baseattack.js';
 import { ALONE, FOLLOWS, MENDS, PACE, SHOTS_STOPPED, beginBoth, bothDrops, bothWaves, createGroundAlone, settleBoth, shotsLeft } from '../src/sim/baseboth.js';
 import { ABOVE } from '../src/sim/cruiserabove.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
+import { DOWN_TO, OVER } from '../src/sim/basespace.js';
+import { advanceRun, createRun, restartSector, routeCards, sectorOptions } from '../src/sim/run.js';
+import { createSim } from '../src/sim/world.js';
+import { phaseLabel } from '../src/ui/hud.js';
+import { messageFor } from '../src/ui/messages.js';
 import { DT, controls } from './simkit.js';
 import { BASES, baseSim, crossed, usualAt, withPosts } from './basefightkit.js';
 
@@ -194,4 +200,76 @@ test('a squad at the tower has stood there as long when you come back', () => {
   sim = crossed(sim, o);
   fly(sim, DT);
   assert.ok(Math.abs(sim.time - at().ship.atTower - before - 3) < 0.2, `${sim.time - at()?.ship.atTower} after ${before}`);
+});
+
+const said = (ev) => messageFor(ev, null)?.news?.text;
+
+test('the comms say what goes on in the place you left, and nothing twice of a cruiser that was there', () => {
+  const crossedTo = (rest) => said({ type: 'bothCrossed', design: 'bombard', vehicles: 0, drops: 0, shots: 3, here: true, ...rest });
+  assert.equal(crossedTo({ to: 'space', vehicles: 5 }), 'THE GROUND HOLDS ITSELF · 5 VEHICLES THERE');
+  assert.equal(crossedTo({ to: 'space', drops: 1 }), 'THE GROUND HOLDS ITSELF · 1 DROPSHIP LANDING');
+  assert.equal(crossedTo({ to: 'ground' }), 'THE BOMBARD IS STILL UP THERE · 3 SHOTS LEFT');
+  assert.equal(crossedTo({ to: 'ground', here: false }), 'A BOMBARD IS ON ITS WAY');
+  assert.equal(crossedTo({ to: 'ground', shots: 0 }), 'THE SKY IS CLEAR OF THEIR CRUISER');
+  assert.equal(said({ type: 'squadAlone', stopped: true }), 'GROUND: A SQUAD IS STOPPED AT THE WALL');
+  assert.equal(said({ type: 'squadAlone', stopped: false }), 'GROUND: A SQUAD GOT IN');
+  assert.equal(said({ type: 'baseSpared', how: 'dome', design: 'vigil' }), 'GROUND: THE DOME TOOK THE SHOT');
+  assert.equal(said({ type: 'baseSpared', how: 'stopped', design: 'vigil' }), "GROUND: CAIRN'S GUNS STOPPED THE SHOT");
+  assert.equal(messageFor({ type: 'cruiserIn', design: 'vigil', errand: true, again: true }, null), null);
+});
+
+test('the goal line counts what is left in both places', () => {
+  const o = { base: BASES.full, seed: 1 };
+  let sim = begun(o);
+  fly(sim, 62);
+  assert.match(phaseLabel(sim), /^DEFEND CAIRN · ABOVE: 3 DROPSHIPS, 1 CRUISER · GROUND: 1 DROPSHIP(, \d VEHICLES?)?$/);
+  sim = crossed(sim, o);
+  fly(sim, 1);
+  assert.match(phaseLabel(sim), /^DEFEND CAIRN · ABOVE: 3 DROPSHIPS, 1 CRUISER · GROUND: (1 DROPSHIP|3 VEHICLES)$/);
+});
+
+test('you go down by flying low over the planet and at it, not by passing it low, nor from high up; up by the ceiling; and an attack in space alone lets nobody down', () => {
+  const goes = (o, { over, at }) => {
+    const sim = baseSim({ base: BASES.start, seed: 1, quiet: true, ...o }), mid = new Vector3(...OVER.middle), f = sim.player.flight, out = f.position.clone().sub(mid).normalize(), side = new Vector3().crossVectors(out, new Vector3(0, 1, 0)).normalize();
+    fly(sim, 0.1);
+    const way = out.clone().multiplyScalar(-at).addScaledVector(side, Math.sqrt(1 - at * at));
+    f.position.copy(mid).addScaledVector(out, OVER.radius + over);
+    f.velocity.copy(way).multiplyScalar(60);
+    f.quaternion.setFromUnitVectors(new Vector3(0, 0, -1), way);
+    sim.step(DT, controls(sim));
+    return sim.phase === 'leaving';
+  };
+  const above = { kind: 'both', above: true };
+  assert.equal(goes(above, { over: DOWN_TO.under - 20, at: 1 }), true);
+  assert.equal(goes(above, { over: DOWN_TO.under - 20, at: DOWN_TO.steep - 0.2 }), false);
+  assert.equal(goes(above, { over: DOWN_TO.under + 60, at: 1 }), false);
+  assert.equal(goes({ kind: 'space' }, { over: DOWN_TO.under - 20, at: 1 }), false);
+  const sim = begun({ base: BASES.start, seed: 1, quiet: true });
+  sim.player.flight.position.set(0, sim.terrain.ceiling + 5, 0);
+  sim.step(DT, controls(sim));
+  assert.equal(sim.phase, 'leaving');
+});
+
+test('with nothing left of the attack in either place its last raiders fight on a while, and it is won with them still there', () => {
+  const o = { base: BASES.full, seed: 1 }, was = begun({ ...o, above: true });
+  fly(was, 12);
+  const sim = crossed(crossed(was, o), o, (r) => {
+    Object.assign(r.cruiser, { down: true });
+    r.waves = { wave: bothWaves(8, 'assault').length - 1, lot: 9, wait: 0, since: 0, out: bothDrops(8, 'assault') };
+    r.sent = 4;
+    for (const d of r.drops) d.at = 'gone';
+  });
+  assert.ok(sim.baseFight.inSpace);
+  fly(sim, FOLLOWS + 1);
+  assert.ok(sim.baseFight.fliers.length > 0 && sim.baseFight.over === null);
+  const before = sim.time;
+  fly(sim, 60, { until: () => sim.baseFight.over, each: () => { for (const e of sim.baseFight.fliers) e.dmg.hull = e.dmg.hullMax; } });
+  assert.equal(sim.baseFight.over, 'won');
+  assert.ok(sim.baseFight.fliers.length > 0 && sim.time - before > 15, `${sim.time - before}`);
+});
+
+test('the run lets go of the attack\'s record as you warp on, or begin the sector again', () => {
+  const run = { ...createRun(3), both: record(begun({ quiet: true })) }, sim = { ...createSim(sectorOptions({ ...run, both: null })) };
+  assert.equal(advanceRun(run, sim, routeCards(run)[0]).both, null);
+  assert.equal(restartSector({ ...run, entry: {} }, {}).both, null);
 });
