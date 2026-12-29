@@ -151,7 +151,7 @@ test('flares: missiles alone, the enemy\'s alone, set off only while one burns, 
   let id = 1;
   const at = hullPoint(ours, new Vector3(200, 30, 312), new Vector3()), target = { mount: { host: ours }, flight: { position: hullPoint(ours, new Vector3(80, 30, 312), new Vector3()) } };
   const put = (over = {}) => { const o = { kind: 'missile', owner: 'enemy', side: 'hegemony', target, active: true, index: slots.length, speed: 90, pos: at.clone(), prev: at.clone(), vel: new Vector3(), ...over }; slots.push(o); return o; };
-  const sim = { ordnance: { forEachActive(fn) { for (const o of slots) if (o.active) fn(o); }, kill(o) { o.active = false; } } };
+  const sim = { ship: { side: 'compact' }, ordnance: { forEachActive(fn) { for (const o of slots) if (o.active) fn(o); }, kill(o) { o.active = false; } } };
   const flares = createFlares(ours, { sim, emit: (e) => events.push(e.type), newId: () => id++ }), run = (s) => { for (let t = 0; t < s; t += DT) flares.step(DT); }, throws = () => events.filter((e) => e === 'flaresOut').length;
   for (let i = 0; i < 4; i++) put({ kind: 'mine' }), put({ owner: 'player', side: 'compact' });
   run(1);

@@ -2,8 +2,9 @@
 // the Meridian, the Bastion and the Hive-ark at sector 8, and what hurt the pilot on the way.
 //
 //   node tests/tools/raid.mjs [--src <folder>] [--seeds n] [--loadout a,b] [--design meridian,bastion,hiveark] [--sector n] [--taken]
-//                            [--fighters] [--missile id]
+//                            [--fighters] [--missile id] [--foe none|half|all]
 //
+// `--foe`: a navy's ship is one you improved and left, with that bought for it (tests/oldship.js).
 // `--missile` has every ship carry that one secondary, at its level, in place of its rack.
 // The pilot flies to the nearest thing that counts (the open parts of each section's current step; on a checkout with
 // no steps, the turrets while the crippled rule still needs them, the emitters and the bays), where it has a clear line
@@ -20,6 +21,7 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Vector3 } from 'three';
 import { LIGHTER, LOADOUTS } from '../bosstimekit.js';
+import { foesWith } from '../oldship.js';
 import { holdSlot } from '../../scripts/test-slots.mjs';
 
 await holdSlot();
@@ -140,7 +142,7 @@ function fly(design, name, seed, sector) {
   const holder = HOLDER[design];
   const sim = createSim({
     seed, environment: 'belt', ship: shipAt(level, side), loadout: mergeLoadout(loadout),
-    sector: { number: sector, boss: 'carrier', hull: null, score: 0, slot: 0, capital: design, mix: SOLO, territory: { kind: 'rival', sides: [holder] } },
+    sector: { number: sector, boss: 'carrier', hull: null, score: 0, slot: 0, capital: design, mix: SOLO, territory: { kind: 'rival', sides: [holder] }, foes: foesWith(holder, opts.foe) },
   });
   sim.difficulty = run.difficulty(sector);
   const me = sim.player, d = me.dmg, f = me.flight;

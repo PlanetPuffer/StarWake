@@ -832,7 +832,7 @@ function route(ev, cleared, arrivals) {
       else enterRoute();
       break;
     case 'pickup': audio.pickup(ev.kind); break;
-    case 'dronesMended': if (ev.first) audio.mend(); break;
+    case 'dronesMended': if (ev.first && !ev.foe) audio.mend(); break;
     case 'sheltered': audio.mend(); break;
     case 'veiled': if (ev.first) audio.cloak(); break; // each after it is seen: its sparks
     case 'falseOrder': audio.swarmOrders(); break; // the ticks of an order, sent by your ark

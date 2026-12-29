@@ -126,7 +126,7 @@ export const QUIET = Object.freeze({
   bladeHit: 'the hurt it does is heard as a hit on you', playerDestroyed: 'its explosion is heard', contact: HEARD, boostRefill: 'the kill that refills it is heard; the HUD shows the bar',
   drop: 'heard when it is picked up', bounty: 'the kill that paid it is heard',
   trailMend: WAKE, trailShake: WAKE,
-  foundryIdle: SPOKEN,
+  foundryIdle: SPOKEN, oldShipUses: SPOKEN, raiderPlateOff: SHOWN,
   lampBurn: CRUISERS, cruiserOut: CRUISERS,
   bothCrossed: 'your way through the clouds is heard (atmosphere)', squadAlone: SPOKEN, baseSpared: SPOKEN,
   arcBurst: ASKED, blink: ASKED, clamp: ASKED, aegis: ASKED, siegeLock: ASKED, riderLaunch: ASKED, wreckRaised: ASKED, shoalCall: ASKED, regrow: ASKED, acidGout: ASKED, shedSkin: ASKED,

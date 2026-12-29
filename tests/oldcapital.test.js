@@ -1,6 +1,6 @@
 // The ship you left when you changed sides, met as an enemy, and the rival's scars (docs/superpowers/specs/2026-12-23-capital-tab-design.md,
-// "What if you switch sides?"): it shows what you bought and says it knows you, and fights to the last bit as one nobody
-// improved; the parts you broke of a rival's capital that went home stay burnt till it is destroyed, the war ends or you leave.
+// "What if you switch sides?"): it says it knows you and shows what you bought, all of it at work (tests/oldship.test.js), and with
+// nothing bought it fights to the last bit as one nobody improved; the parts you broke of a rival's capital that went home stay burnt till it is destroyed, the war ends or you leave.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bankWar, mergeWar, newWar, nextCampaign } from '../src/sim/campaign.js';
@@ -38,26 +38,32 @@ function state(sim) {
 }
 const met = (progress) => ({ ...foesOf(progress) });
 
-test('your old ship fights a battle to the last bit as one nobody improved, scarred or not; only its look and its crew differ', () => {
-  const plain = battleSector({ seed: 5 }), old = battleSector({ seed: 5, foes: met(left({ scars: SCARS })) });
+/** One you left with nothing bought for it. */
+const bare = (more = {}) => met({ ...left({ scars: SCARS, ...more }), capitals: {} });
+
+test('one you bought nothing for fights a battle to the last bit as any, scarred or not; only its look and its crew differ', () => {
+  const plain = battleSector({ seed: 5 }), old = battleSector({ seed: 5, foes: bare() });
   for (let i = 0; i < 45; i++) {
     for (const sim of [plain, old]) fly(sim, 1);
     assert.equal(state(old), state(plain), `after ${i + 1} s`);
   }
   const a = capitalsOf(plain).theirs, b = capitalsOf(old).theirs;
   assert.deepEqual([a.improved, a.knows], [null, false]);
-  assert.deepEqual(b.improved, { levels: LEVELS, own: OWN, laidUp: true, dark: SCARS.broken, scars: SCARS.broken });
-  assert.deepEqual([b.guards, b.crew], [[], []], 'nothing of what it was sold is out');
+  assert.deepEqual([b.improved, b.knows], [{ levels: {}, own: [], dark: SCARS.broken, scars: SCARS.broken }, true]);
+  assert.deepEqual([b.guards, b.crew], [[], []]);
 });
 
-test('a raid on it, the same', () => {
-  const plain = raidSector(3, 8, 'hegemony'), old = raidSector(3, 8, 'hegemony', met(left()));
+test('a raid on it, the same; and one you improved shows and has all of it, whole, whatever was broken as you left', () => {
+  const plain = raidSector(3, 8, 'hegemony'), old = raidSector(3, 8, 'hegemony', bare());
   for (let i = 0; i < 20; i++) {
     for (const sim of [plain, old]) fly(sim, 1);
     assert.equal(state(old), state(plain));
   }
-  assert.equal(old.capitals[0].improved.laidUp, true);
-  assert.deepEqual(old.capitals[0].improved.levels, LEVELS);
+  const paid = battleSector({ seed: 5, foes: met(left({ scars: SCARS })) });
+  fly(paid, 12);
+  const { theirs } = capitalsOf(paid);
+  assert.deepEqual(theirs.improved, { levels: LEVELS, own: OWN, dark: SCARS.broken, scars: SCARS.broken });
+  assert.equal(theirs.guards.filter((g) => g.solid).length, 4, 'broken as you left it, its defences are at work');
 });
 
 test('its crew say once on the radio that they know you, under its name, once you are out of your bay; a stranger\'s say nothing', () => {
@@ -150,12 +156,12 @@ test('a save from before has no scars, and a bad one none', () => {
 test('the side screen says how the ship you leave waits, and that you will meet it', () => {
   const says = (progress) => Object.fromEntries(switchCards(progress).map((c) => [c.key, c.ship]));
   assert.deepEqual(says(left({ side: 'hegemony' })), {
-    'side:compact': 'Your Bastion waits as you left it, two parts broken. You will meet it in battle at ordinary strength.',
+    'side:compact': 'Your Bastion waits as you left it, two parts broken. You will meet it in battle, with everything you bought.',
     'side:hegemony': null,
     'side:bloom': 'Your Bastion waits as you left it, two parts broken.',
   });
   const compact = says({ ...startingProgress(1), side: 'compact' });
-  assert.equal(compact['side:hegemony'], 'Your Meridian waits as you left it, whole. You will meet it in battle at ordinary strength.');
+  assert.equal(compact['side:hegemony'], 'Your Meridian waits as you left it, whole. You will meet it in battle, with everything you bought.');
   assert.ok(says(left({ side: 'hegemony', broken: [...CAPITAL_PARTS] }))['side:compact'].includes('every part broken'));
   const ark = 'Your Hive-ark waits as you left it, whole.';
   assert.deepEqual(Object.values(says(left({ side: 'bloom' }))).sort(), [ark, ark, null].sort(), 'the Hive-ark waits too, and is not in the war');
