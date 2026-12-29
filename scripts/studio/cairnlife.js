@@ -1,6 +1,7 @@
 // What moves over Cairn and what stands on its brink, for the model check: node tests/tools/modelcheck.mjs --from scripts/studio/cairnlife.js
 import { COATS, ammunition, bulker, cart, cutter, fireCart, freight, freighter, gear, hand, hauler, liftCar, mender, pad, parts, party, plane, shuttle, siren, skiff, trader, tug, weld } from '../../src/render/base/craft.js';
 import { lift, spout } from '../../src/render/base/cliff.js';
+import { garage } from '../../src/render/base/garage.js';
 import { cranes, port } from '../../src/render/base/port.js';
 
 const TWO_SIDED = { kind: 'inside-out', part: 'the hull', why: "the base's skin is drawn and lit from both sides" };
@@ -11,5 +12,6 @@ const models = [
   { name: 'hand', soup: hand(COATS[0]) }, { name: 'party', soup: party }, { name: 'gear', soup: gear }, { name: 'lift car', soup: liftCar }, { name: 'lift', soup: lift }, { name: 'spout', soup: spout },
   ...[0, 1, 2].map((k) => ({ name: `trader ${k}`, soup: trader(k) })), { name: 'bulker', soup: bulker },
   ...[1, 2, 3, 4, 5].flatMap((level) => [false, true].flatMap((broken) => [{ name: `port ${level}${broken ? ' broken' : ''}`, soup: (c) => port(c, { level, broken }) }, { name: `port ${level}${broken ? ' broken' : ''} cranes`, soup: (c) => cranes(c, { level, broken }) }])),
+  ...[1, 2, 3].map((level) => ({ name: `garage ${level}`, soup: (c) => garage(c, level, level) })),
 ];
-export const MODELS = models.map((m) => ({ ...m, allow: [...(/skiff|freighter|hauler|cutter|shuttle|mender|plane|parts|^lift$|trader|bulker|^port/.test(m.name) ? [TWO_SIDED] : []), ...[WHY[m.name.replace(/ (\d|broken)/g, '')] ?? WHY[m.name]].filter(Boolean).map(sunk)] }));
+export const MODELS = models.map((m) => ({ ...m, allow: [...(/skiff|freighter|hauler|cutter|shuttle|mender|plane|parts|^lift$|trader|bulker|^port|^garage/.test(m.name) ? [TWO_SIDED] : []), ...[WHY[m.name.replace(/ (\d|broken)/g, '')] ?? WHY[m.name]].filter(Boolean).map(sunk)] }));

@@ -5720,6 +5720,22 @@ export const SCENARIOS = {
         ...hours.flatMap(([h, hour]) => GARAGEVIEW.split(',').flatMap((view, i) => { const { eye, look, fov } = BASE_VIEWS[view]; return from(`${state}-${h}-${view.replace('garage', '') || 'front'}`, hour, eye.join(), look.join(), fov, i ? 0 : 14); }))])];
     },
   },
+  cairngaragescreen: {
+    describe: "the Garage on the base's screen among everything else (--gpu --sheet, --size 900x620 for a small window): not built, built, with vehicles of all kinds ready, hurt, broken and in store, one opened, one on sale told of, the Garage broken, and with no vehicle's place free",
+    sheet: { columns: 3, kb: 1400 },
+    steps: ({ side }) => {
+      const tap = (at) => ({ call: `(() => { const b = document.querySelector('${at}'); b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); return 'ok'; })()` });
+      const has = (garage, vehicles = []) => [{ call: `(() => { const { base } = starwake.progress; base.lots.l10 = ${garage}; base.vehicles = ${JSON.stringify(vehicles)}; return 'ok'; })()` }, tap('.bm-at[data-at="l1"]'), tap('.bm-at[data-at="l10"]'), { wait: 100 }];
+      const own = side === 'hegemony' ? 'hegemony' : 'compact', v = (id, level = 1, more = {}) => ({ id, make: own, level, ...more }), all = [v('tank', 2), v('shield', 1, { hull: 0.55 }), v('flaktank'), v('rack', 1, { broken: true }), v('arcgun', 3), v('siegegun')];
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, { call: `starwake.showBase('full') && 'ok'` },
+        { call: `(() => { starwake.garage(); starwake.progress.credits = 9000; const { base } = starwake.progress; ['hangar', 'power', 'workshop', 'radar', 'builders', 'gunnery', 'beacon', 'medical'].forEach((id, i) => { base.lots['l' + (i + 2)] = { id, level: 1 + (i % 3) }; }); return 'ok'; })()` },
+        { click: '.dock-tab[data-tab="cairn"]' }, { wait: 300 }, tap('.bm-at[data-at="l10"]'), { wait: 100 }, { shot: 'none' },
+        ...has("{ id: 'garage', level: 1 }"), { shot: 'built' }, ...has("{ id: 'garage', level: 2, bay: 2 }", all), { shot: 'all' }, tap('.bm-pick[data-go="veh0"]'), { wait: 100 }, { shot: 'opened' }, tap('.bm-pick[data-row="rack"]'), { wait: 100 }, { shot: 'sale' },
+        ...has("{ id: 'garage', level: 3, bay: 3, broken: true }", all), { shot: 'broken' },
+      ];
+    },
+  },
   cairnoutposts: {
     describe: 'the west outpost of your base (--gpu --sheet): from Cairn, 300 up, from its near side and low along its strip, whole, burnt and being mended, by day and at night; the four of them; POST=whole,burnt,mended,2,2burnt,3,3burnt,4,4burnt for some (else the first three), POSTVIEW=near,strip, POSTHOURS=day, POSTAT=north',
     sheet: { columns: 4, kb: 1400 },

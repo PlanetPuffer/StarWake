@@ -38,12 +38,12 @@ function floorOf(c, level, f) {
     for (let q = 0; q < 4; q++) s.box([2.4, ROOF - 1, 1.7], [k + e * (SIDE + 0.5), y, B + 3 + q * (deep - 7) / 3], P.shell, { cut: 0.4, top: [0.4, 0.8], shift: [-e * 0.6, 0] });
   }
   const doors = f === 0 ? [[0, 2], ...(across > 2 ? [[2, 3]] : [])] : Array.from({ length: across }, (_, i) => [i, i + 1]); // below, a door two bays wide: the heavy ones' own
-  doors.forEach(([a, b], n) => doorway(c, x0 + a * BAY + (a ? 0.9 : 0), x0 + b * BAY - (b < across ? 0.9 : 0), y + 0.5, n + 1 + (f ? doors.length - (across > 2 ? 1 : 1) : 0)));
+  doors.forEach(([a, b], n) => doorway(c, x0 + a * BAY + (a ? 0.9 : 0), x0 + b * BAY - (b < across ? 0.9 : 0), y + 0.5, n + 1 + (f ? doors.length - 1 : 0)));
   for (const [, b] of doors.slice(0, -1)) { // the piers between, wide at the foot
     const at = x0 + b * BAY; s.box([4.4, ROOF - 1, 4.4], [at, y, F - 0.1], P.white, { cut: 1, top: [0.44, 0.62], shift: [0, -0.5] }); s.box([4.7, 1.5, 4.7], [at, y, F - 0.1], P.rose, { cut: 1, top: [0.94, 0.94] }); s.box([1, ROOF - 1.4, deep - 6], [at, y, mid - 2], P.shell);
   }
   for (const [k, e] of [[x0, -1], [x1, 1]]) { s.box([4.6, ROOF - 0.6, 4.8], [k + e * 1.6, y, F - 0.1], P.white, { cut: 1.1, top: [0.6, 0.62], shift: [e * 0.2, -0.5] }); s.box([4.9, 1.5, 5.1], [k + e * 1.6, y, F - 0.1], P.rose, { cut: 1.1, top: [0.94, 0.94] }); }
-  for (let i = 0; i < across; i++) { const m = x0 + (i + 0.5) * BAY; gear(c, m, y + 0.5, i + f * 2 + level); for (const e of [-1, 1]) glow.box([0.45, 0.3, deep - 8], [m + e * 4.6, y + ROOF - 0.9, mid], L.lamp); for (const e of [-1, 1]) s.box([0.5, 0.08, deep - 6], [m + e * 6.6, y + 0.5, mid + 1.5], P.rose); }
+  for (let i = 0; i < across; i++) { const m = x0 + (i + 0.5) * BAY; gear(c, m, y + 0.5, i + f * 2 + level); for (const e of [-1, 1]) glow.box([0.45, 0.3, deep - 8], [m + e * 4.6, y + UP - 1, mid], L.lamp); s.box([1.1, 0.7, deep - 7.4], [m, y + UP - 0.7, mid], P.steel); for (const k of [-1, 0, 1]) s.box([10.4, 1.1, 0.5], [m, y + UP - 0.75, mid + k * 7], P.steel); for (const e of [-1, 1]) s.box([0.5, 0.08, deep - 6], [m + e * 6.6, y + 0.5, mid + 1.5], P.rose); }
   // Its brow, a long soft fold of stone that runs round both corners, a band of rose under it.
   const brow = y + ROOF - 1.6, line = [[0, 0], [2.2, 0.5], [3, 1.6], [2.7, 3], [1.2, 3.9], [-1.6, 4]], q = 3.2, r0 = x0 - SIDE + q, r1 = x1 + SIDE - q;
   const run = [[r0 - q, B + 2, -1, 0], [r0 - q, F - q, -1, 0], ...[1, 2, 3].map((k) => { const a = (k / 4) * (TAU / 4); return [r0 - q * Math.cos(a), F - q + q * Math.sin(a), -Math.cos(a), Math.sin(a)]; }), [r0, F, 0, 1], [r1, F, 0, 1], ...[1, 2, 3].map((k) => { const a = (k / 4) * (TAU / 4); return [r1 + q * Math.sin(a), F - q + q * Math.cos(a), Math.sin(a), Math.cos(a)]; }), [r1 + q, F - q, 1, 0], [r1 + q, B + 2, 1, 0]];
@@ -130,7 +130,7 @@ export function garage(c, level, bay = 1) {
   for (let f = 0; f < BAYS[level][1]; f++) floorOf(c, level, f);
   roof(c, level); tower(c, level); if (level > 1) ramp(c);
   repairBay(c, level, bay);
-  for (const [a, b, size] of [[HALL.x - SIDE - 0.5, F + 6, 13], [x1 + SIDE + 0.5, F + 6, 13], [padAt(level).x + 7, 15.5, 11]]) { s.box([0.8, 7, 0.8], [a, 0, b], P.steel, { top: [0.6, 0.6] }); lampAt(c, [a, 7, b], L.gold, size); }
+  for (const [a, b, size] of [[HALL.x - SIDE - 0.5, F + 6, 13], [x1 + SIDE + 0.5, F + 6, 13], [padAt(level).x + 5.4, padAt(level).z + 8.2, 11]]) { s.box([0.8, 7, 0.8], [a, 0, b], P.steel, { top: [0.6, 0.6] }); lampAt(c, [a, 7, b], L.gold, size); }
   s.stand([HALL.x - 0.5, 0.3, 16.4], 0, () => litter(c, [5, 3.4], 0, 4, level + Math.round(hash(level, 3) * 5)));
 }
 /** How high it stands at each level. */

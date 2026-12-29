@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { ON_PADS } from '../../gen/baseberths.js';
 import { LEVEL, PADS, grownBy, topAt } from '../../gen/baseplan.js';
-import { GARAGE, HALL, garageAt, hallEnd, liftAt } from '../../gen/garageplan.js';
+import { GARAGE, HALL, garageAt, liftAt } from '../../gen/garageplan.js';
 import { flock, glowSkin, glowsOf } from './air.js';
 import { CARS, water } from './cliff.js';
 import { COVER, LAMP, cover, sirensOn } from './cover.js';
@@ -43,18 +43,17 @@ function crew(m, { ships }) {
   const MOVES = [[31, 0.36], [142, 0.19], [297, 0.45]], tow = (behind) => (u) => line(MOVES.reduce((d, [from, far]) => d + far * ease((u * ROUND - from) / (far * 62)), 0) - behind / LONG); // [when, how much of the line]
   m.add('tug', tow(0), { period: ROUND, size: 0.8, rows: 2 }); m.add('plane', tow(9), { period: ROUND, size: 0.8, rows: 2 });
 }
-/** At the Garage, a crew: two by what stands before its doors, one with a cart, one on the watch; and while something hurt is on the lift, the sparks of the work on it, and one more by it. */
+/** At the Garage, a crew of two before its doors; and while something hurt is on the lift, the sparks of the work on it, and one more by it. */
 function garageCrew(m, state) {
   const { level, broken: down } = state.lots[GARAGE.id] ?? {};
   if (!level || down) return;
   const lift = liftAt(level), on = (a, b, up = 0.75) => { const [x, z] = garageAt([a, b]); return [x, LEVEL + up, z]; };
-  people(m); m.shape('weld', weld); m.shape('cart 0', cart(0));
+  people(m); m.shape('weld', weld);
   const walk = (list, i) => list.forEach(([a, b, coat], j) => m.add(`hand ${coat}`, road([[...a, 0], [...b, 0.24], [...b, 0.52], [...a, 0.76], [...a, 1]]), { period: 17 + 4 * j + i, phase: 0.37 * j, step: 8, size: 0.72 }));
-  walk([[on(-19, 19), on(-2, 14.5), 1], [on(9, 17), on(hallEnd(level) + 6, 18.5), 2], [on(lift.x - 11, 17.5), on(lift.x + 9, 17.2), 0]], 0);
-  m.add('cart 0', () => ({ at: on(hallEnd(level) + 4.4, 17.6), yaw: GARAGE.yaw + 1.2 }), { size: 0.85 });
+  walk([[on(-3, 25, 0.3), on(9, 24, 0.3), 1], [on(26, 21), on(lift.x + 6, 20.5), 2]], 0);
   const [up] = garaged(state).filter((v) => v.on === 'lift' && v.hurt > 0);
   if (!up) return;
-  for (const [a, b] of [[-5, 3.4], [5.4, 2.6], [0.6, -5]]) m.add('weld', () => ({ at: on(lift.x + a, lift.z + b, HALL.floor + lift.up + 4.4) }), { size: 1.3 });
+  for (const [a, b] of [[-5, 3.4], [5.4, 2.6]]) m.add('weld', () => ({ at: on(lift.x + a, lift.z + b, HALL.floor + lift.up + 4.4) }), { size: 1.3 });
   walk([[on(lift.x - 6, lift.z + 7, HALL.floor + lift.up + 0.4), on(lift.x + 5, lift.z + 7.4, HALL.floor + lift.up + 0.4), 3]], 5);
 }
 /** At each of the dearest things broken: a repair craft over it that lets parts down, the sparks of the work, and on level ground by it, off the carts' way, the yard's fire cart; at the dearest another with it. */

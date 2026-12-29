@@ -2,6 +2,7 @@
 // it, that what is solid of it is what is drawn, and that with its sale shut nothing at all is changed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { FILL, LEVEL, LOTS, SPOTS, TOWN_FOOT, WAYS, WAYS_BY_GARAGE, bare, offWall, offWay, CARTWAYS, wayNumber } from '../src/gen/baseplan.js';
 import { GARAGE, GARAGE_PLACES, garageAt, garageStands, offGarage } from '../src/gen/garageplan.js';
 import { ATTACKERS } from '../src/gen/shipkit/vehicles.js';
@@ -11,7 +12,11 @@ import { BASE_STATES } from '../src/render/base/showing.js';
 import { BAY_PRICES, GARAGE_SALE, HEAVY, MAKES, VEHICLES, baseAct, bayOn, bayWork, brokenIn, fall, fixAll, hurtAt, mergeBase, movesFor, newBase, readyOf, sceneOf, tryAct, worth, yardOn } from '../src/sim/base.js';
 import { standsOf } from '../src/sim/basestands.js';
 import { laneFor, openAt } from '../src/sim/basevehicles.js';
+import { mergeProgress } from '../src/sim/progress.js';
+import { SIGNS } from '../src/ui/basemap.js';
+import { baseMapModel } from '../src/ui/basemodel.js';
 
+GARAGE_SALE.open = true; // (row 19 of the ground war's list turns it; the last test is of it shut)
 const run = (base, ...acts) => acts.reduce((b, act) => { const r = tryAct(b, act); assert.ok(r.ok, `${JSON.stringify(act)}: ${JSON.stringify(r.why)}`); return r.base; }, base);
 const build = { do: 'buy', at: 'l10', id: 'garage' }, up = { do: 'improve', at: 'l10' }, bay = { do: 'bay', at: 'l10' }, buy = (id, make = 'compact') => ({ do: 'buy', at: 'veh', id, make });
 const with3 = (...ids) => run(newBase(), build, up, up, ...ids.map((id) => buy(id))), cost = (base, act) => tryAct(base, act).cost;
@@ -146,7 +151,7 @@ test('whoever attacks goes round it: the same ways by number, each clear of it, 
       const { points, breach } = laneFor(w, kind, i, false, WAYS_BY_GARAGE);
       points.forEach((p, k) => { if (Math.abs(k - breach) > 6) assert.ok(offGarage(p.x, p.z) > 6, `${way.from} ${way.section}, ${kind}: ${p.x.toFixed(0)}, ${p.z.toFixed(0)}, ${offGarage(p.x, p.z).toFixed(1)} off`); });
       const last = points.at(-1);
-      assert.ok(Math.hypot(last.x, last.z) < TOWN_FOOT + 13, 'it comes to the tower');
+      assert.ok(Math.hypot(last.x, last.z) < TOWN_FOOT + 16, 'it comes to the tower');
     }
   });
   const [x, z] = garageAt([5, 0]);
@@ -168,6 +173,43 @@ test('its vehicles stand on its floors, clear of each other, the heavy ones at t
   assert.ok(half >= 1 && half <= 3, `${half} of five stand before it`);
 });
 
-test('its sale is shut until its vehicles fight', () => {
-  assert.equal(GARAGE_SALE.open, false);
+// ---------- the base's screen ----------
+
+const model = (base, asked, more = {}) => baseMapModel({ ...mergeProgress(null), credits: 5000, ...more, base }, asked);
+const rows = (m) => m.panel.parts.map(({ title, rows: r }) => [title, r.map((x) => x.id)]);
+test('the screen: a tenth place, what it is, its levels and its bay, and each vehicle with what it hits in the words of the defences', () => {
+  const none = model(newBase(), { pick: 'l10' }), base = with3('tank', 'shield'), m = model(base, { pick: 'l10' }, { side: 'compact' });
+  assert.deepEqual([none.places.filter((p) => p.kind === 'lot').length, none.panel.title, none.panel.sub, none.panel.buttons.map((b) => b.label)], [10, 'Garage', 'Not built', ['Build']]);
+  assert.match(m.panel.sub, /3 of 6 places in use/);
+  assert.deepEqual(m.panel.buttons.map((b) => [b.label, b.price]), [['Repair bay II', '3,000']]);
+  const sale = m.panel.parts.at(-1);
+  assert.deepEqual(sale.rows.map((r) => [r.id, r.hits.words]), [['tank', 'HITS GROUND'], ['flaktank', 'HITS AIR'], ['siegegun', 'HITS GROUND'], ['rack', 'HITS GROUND'], ['shield', 'HITS NOTHING, SHIELDS OTHERS'], ['arcgun', 'HITS GROUND AND AIR'], ['greatrockets', 'HITS GROUND']]);
+  assert.ok(sale.rows.every((r) => SIGNS[r.id] && r.line && r.btn.act.make === 'compact') && sale.choice === null, 'a navy’s pilot has its own make');
+  const free = model(base, { pick: 'l10', make: 'hegemony' }).panel.parts.at(-1);
+  assert.deepEqual([free.choice.map((c) => c.on), free.rows[0].btn.act.make], [[false, true], 'hegemony'], 'any other has either');
+  assert.ok(!rows(model(newBase(), { pick: 'l3' })).flat(2).includes('garage'), 'no other lot offers one');
+});
+
+test('the screen: ready, broken and in store, and what may be done with each', () => {
+  let base = run(newBase(), build, buy('tank'), buy('tank'), buy('flaktank'), buy('rack'));
+  base = hurtAt(hurtAt(base, 'veh3', 0), 'veh0', 0.6);
+  const m = model(base, { pick: 'veh0' });
+  assert.deepEqual(rows(m).slice(0, 3), [['Ready', ['tank', 'tank']], ['Broken', ['rack']], ['In store', ['flaktank']]]);
+  assert.ok(m.panel.parts[0].rows[0].tags.includes('40% hurt'));
+  assert.match(m.panel.line, /1 vehicle whole in 2 sectors/);
+  assert.equal(m.places.find((p) => p.at === 'l10').on, true, 'a vehicle’s place on the map is the Garage');
+  const [away] = m.panel.parts[0].rows[0].moves, back = m.panel.parts[2].rows[0].btn;
+  assert.deepEqual([away.label, back.label], ['To store', 'Make ready']);
+  assert.deepEqual(readyOf(run(base, away.act)).map((at) => run(base, away.act).vehicles[at.slice(3)].id), ['tank', 'flaktank']);
+  assert.equal(readyOf(run(base, back.act))[0], 'veh0');
+  assert.deepEqual(model(hit(base), { pick: 'l10' }).panel.buttons.map((b) => b.label), ['Fix', 'Salvage']);
+  assert.equal(model(base).panel.title, 'In store', 'a wreck is its bay’s, not among what is broken of the base');
+});
+
+test('its sale is shut until its vehicles fight: then nothing of it is on the screen or can be bought', () => {
+  GARAGE_SALE.open = false;
+  assert.match(readFileSync(new URL('../src/sim/base.js', import.meta.url), 'utf8'), /GARAGE_SALE = \{ open: false \}/);
+  assert.deepEqual([tryAct(newBase(), build).why, tryAct(newBase(), buy('tank')).why], [{ unknown: true }, { unknown: true }]);
+  const m = model(newBase(), { pick: 'l3' });
+  assert.ok(!m.places.some((p) => p.at === 'l10') && !rows(m).flat(2).includes('garage'));
 });

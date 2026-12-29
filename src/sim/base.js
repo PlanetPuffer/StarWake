@@ -183,6 +183,8 @@ export function berthsOf(base) {
 export const garageOf = (base) => base.lots[GARAGE.id] ?? null;
 export const placesOf = (base) => GARAGE_PLACES[garageOf(base)?.level ?? 0];
 export const takesPlaces = (id) => (HEAVY.includes(id) ? 2 : 1);
+/** How many of its places are taken. */
+export const placesTaken = (base) => readyOf(base).reduce((n, at) => n + takesPlaces(keptAt(base, at).id), 0);
 /** The keys of the vehicles that stand ready, in turn: of those that drive, each that the places left have room for. The rest wait in the store. */
 export function readyOf(base) {
   let left = placesOf(base);
@@ -315,6 +317,7 @@ const noHangar = (base) => (Object.values(base.lots).some((t) => t.id === 'hanga
 const ACTS = {
   buy(base, { at, id, make }) {
     const kind = placeOf(at);
+    if ((kind === 'veh' || id === 'garage') && !GARAGE_SALE.open) return no({ unknown: true });
     if (kind === 'wall' || kind === 'tower' || IN_LEVELS.includes(kind)) {
       if (keptAt(base, at)) return no({ taken: true });
       const level = kind === 'tower' ? 2 : 1;
