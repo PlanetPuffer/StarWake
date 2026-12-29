@@ -1,7 +1,7 @@
 // A warden (src/sim/warden.js) at its site on a real surface, for its tests and tools/wardenflight.mjs (not a test file).
 import { Vector3 } from 'three';
 import { DT, controls } from './simkit.js';
-import { surfaceSim } from './surfacekit.js';
+import { clearWay, surfaceSim } from './surfacekit.js';
 
 const AHEAD = new Vector3(0, 0, -1);
 export const wardenOf = (sim) => sim.enemies.find((e) => e.role === 'warden');
@@ -41,3 +41,15 @@ export const roundIt = (sim, one, { r = 250, up = 45, rate = 0.3, from = 0, c = 
   const a = from + rate * t, x = c.x + Math.cos(a) * r, z = c.z + Math.sin(a) * r;
   return { at: new Vector3(x, Math.max(sim.terrain.surfaceAt(x, z) + up, 0), z), vel: new Vector3(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(r * rate), look: c };
 };
+
+/** `at` (changed), raised as far as it takes for `one` to see it over the ground. */
+export function inSight(sim, one, at) {
+  while (!clearWay(sim, one.flight.position, at, 0, 1, one)) at.y += 10;
+  return at;
+}
+/** A place `r` off `one`, `turn` radians round from where it looks, `up` over it and in its sight. */
+export function before(sim, one, { r = 210, turn = 0, up = 40 } = {}) {
+  const at = AHEAD.clone().applyQuaternion(one.flight.quaternion).setY(0).normalize().applyAxisAngle(new Vector3(0, 1, 0), turn).multiplyScalar(r).add(one.flight.position);
+  at.y = Math.max(at.y + up, sim.terrain.surfaceAt(at.x, at.z) + 25);
+  return inSight(sim, one, at);
+}
