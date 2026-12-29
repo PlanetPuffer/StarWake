@@ -199,3 +199,17 @@ test('the last tank of each army, gone by one another on the two sides of the st
     assert.ok(g.over || !a.ship.alive || !b.ship.alive, `seed ${seed}: at ${Math.round(a.war.u)} and ${Math.round(b.war.u)} after ${Math.round(sim.time)} s`);
   }
 });
+
+test('a tank stops for one of theirs only where it can hit it: for one abreast of it but too far aside it does not, and goes on', () => {
+  for (const aside of [150, 200, 250]) {
+    const { g, theirs, fly } = unopposed(2, 2), [mine] = g.armies, { at } = g.field, tank = (a) => a.driven.list.find((v) => v.kind === 'tank');
+    for (const v of mine.driven.list) v.ship.alive = true;
+    fly(1);
+    const [a, b] = [tank(mine), tank(theirs)];
+    for (const v of [...mine.driven.list, ...theirs.driven.list]) if (v !== a && v !== b) v.ship.alive = false;
+    const p = a.ship.flight.position, side = at.v(p.x, p.z) > 0 ? -aside : aside, q = b.ship.flight.position, from = a.war.u, keeps = () => { const u = from + 70, v = at.v(p.x, p.z) + side; q.x = at.x(u, v); q.z = at.z(u, v); };
+    b.war.holds = Infinity;
+    fly(30, () => { keeps(); return a.war.u > from + 60; });
+    assert.ok(a.war.u > from + 60, `${aside} aside: ${Math.round(a.war.u - from)} on in 30 s`);
+  }
+});

@@ -3,7 +3,7 @@
 // then rushes on and stops again, or gives ground. Some go round by a flank, the hurt back off, and one whose way is barred looks for another.
 import { STRIP } from '../gen/battlefield.js';
 import { WAY, through } from '../gen/battleways.js';
-import { leftOf } from './vehicles.js';
+import { VEHICLES, leftOf } from './vehicles.js';
 
 /** Where a squad's tanks and its third stand: so far `back` from its foremost, so far to one `side`. */
 export const SHAPES = Object.freeze({
@@ -29,7 +29,8 @@ const FIGHTS = 190, SITS = [5, 12];                // …and one that comes to a
 const CLOSES = 125;                                // an arc gun goes on alone while the others hold, till one of theirs is this near: it reaches no further than 160
 const COVER = 75;                                  // one that is to stop goes on to a scrape on its way this near
 const SEES = 230;                                  // a squad is in the fight with one of theirs this far ahead
-const STAND_OFF = Object.freeze({ vehicle: 75, stand: 95 }), ABREAST = 260; // it goes no nearer than this, along the strip, to any of theirs that is not further aside than that, or to a stand it shoots at
+const BEARS = 0.6, ABREAST = 260;                  // it fires across the line, not along it: at what is further ahead of it than this share of how far aside; and it minds none of theirs further aside than that
+const STAND_OFF = Object.freeze({ vehicle: 75, stand: 95, edge: 15, reach: 0.95 }); // it goes no nearer than this, along the strip, to a stand it shoots at, or to any of theirs it can hit from there: one within so much of its reach, and, far aside, from so much before it would lose it (`BEARS`)
 const STATION = Object.freeze({ off: 13, slow: 0.45, quick: 1.35 }); // one so far ahead of its place in the squad slows down, one so far behind it hurries
 const BACKS = Object.freeze({ odds: 0.5, under: 0.5, by: 55, speed: 0.7, waits: 12 }); // one in two, hurt under so much of its hull, backs off so far, at this share of its speed, and holds there for so long (s)
 const BARRED = Object.freeze({ after: 2.5, by: 22, most: 3, room: 20, near: 40, keeps: 4, waits: [6, 12], shut: 60 }); // one that has waited so long (s) for another goes back so far, and round whoever stands there with as much room as it must leave them (groundwar.js BESIDE); twice and thrice (`most`) as far when it is barred again this near, and after that it waits a while where it is (s); and it knows so many points of the way it came; one that keeps behind its tanks drives on where it has one shut in so near behind it (`shut`)
@@ -152,16 +153,24 @@ export function createSquads({ field, armies, rng, on, bars = () => null, passed
   /** `v` is on `lane` from now on, where it stands, with `came` behind it. */
   const sets = (v, lane, came) => { v.lane = lane; v.next = came.length + 1; v.exits = v.war.next = 0; };
 
-  /** How far ahead of `v` the nearest of the other army is, of those not far aside: Infinity with none. */
-  function foeAhead(a, { war }) {
-    const { list } = a.foe.driven;
+  /** How far ahead of `v` the nearest of the other army is, of those before it and not far aside: Infinity with none. Into `stops` whether it is as near to any of them as it goes. */
+  let stops = false;
+  function foeAhead(a, { war, st }) {
+    const { list } = a.foe.driven, reach = STAND_OFF.reach * (st.reach ?? VEHICLES.tank.reach); // (a shield vehicle stops for the tanks behind it)
     let least = Infinity;
+    stops = false;
     for (let i = 0; i < list.length; i++) {
-      const { ship, war: w } = list[i];
-      if (ship.alive && Math.abs(w.v - war.v) < ABREAST) { const d = on(a, uAt(a.foe, w.u)) - war.u; if (d > -STAND_OFF.vehicle) least = Math.min(least, d); }
+      const { ship, war: w } = list[i], aside = Math.abs(w.v - war.v);
+      if (!ship.alive || aside > ABREAST) continue;
+      const d = on(a, uAt(a.foe, w.u)) - war.u;
+      if (d <= aside * BEARS) continue;
+      least = Math.min(least, d);
+      if (d < Math.max(STAND_OFF.vehicle, aside * BEARS + STAND_OFF.edge) && Math.hypot(d, aside) < reach) stops = true;
     }
     return least;
   }
+  /** Whether `v` is as near as it goes to one of theirs it can fire at from there. */
+  const stopsFor = (a, v) => { foeAhead(a, v); return stops; };
 
   // ---------- what a squad is about ----------
 
@@ -297,7 +306,7 @@ export function createSquads({ field, armies, rng, on, bars = () => null, passed
     war.dug = Boolean((s && Math.hypot(s.x - p.x, s.z - p.z) < 14) || (before && Math.hypot(before.x - p.x, before.z - p.z) < 14));
     const trails = TRAILS[v.kind] ?? (v.kind === 'shield' && squad.lead === Infinity ? ALONE : undefined);
     if (trails && comeBack(v)) return -BACKS.speed;
-    if (war.u >= a.limit || foeAhead(a, v) < STAND_OFF.vehicle) return halts(v);
+    if (war.u >= a.limit || stopsFor(a, v)) return halts(v);
     if (!trails && v.aim?.e.alive && v.aim.kind === 'stand') { const q = v.aim.e.flight.position; if (on(a, at.u(q.x, q.z)) - war.u < STAND_OFF.stand) return halts(v); }
     war.late -= dt;
     let times = a.fore - war.u > BEHIND ? UP_TO : 1;
@@ -324,7 +333,7 @@ export function createSquads({ field, armies, rng, on, bars = () => null, passed
     /** Whether `e` lies across the line from `v`, not along it. */
     bears(a, v, e) {
       const q = e.flight.position, { war } = v;
-      return on(a, at.u(q.x, q.z)) - war.u > Math.abs(at.v(q.x, q.z) - war.v) * 0.6;
+      return on(a, at.u(q.x, q.z)) - war.u > Math.abs(at.v(q.x, q.z) - war.v) * BEARS;
     },
     /** Where each stands, and what each squad is about, before they are driven. */
     step(dt) {
