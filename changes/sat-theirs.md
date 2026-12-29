@@ -5,7 +5,7 @@
 - **Its alarm.** Its dish turns on you and calls 14 seconds after you arrive, and the first wave waits for that. Break the dish before
   it calls and the first wave comes at 26 seconds and a third smaller. Shoot at anything else of it and it calls at once.
 - While its dish stands the next wave comes sooner, and a badly hurt raider flies to one of its berths and leaves whole, once each. Its
-  guns fire at you, your wing and your capital, close by only.
+  guns fire at you and your wing, close by only.
 - Broken, it comes apart and pays a quarter of what that sector's great walker would. The way down opens when the waves are over,
   whether it stands or not.
 - The encounters have two new pages: the Iron star and the Lens station.

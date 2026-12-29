@@ -20,6 +20,7 @@ const LIT_FAR = 0.0012, BURN_FAR = 0.002;
 const BEAM = new THREE.Color(0.7, 1.7, 2.6), LIT_SHARE = 0.45, BURN_SHARE = 0.8;
 const MOST = 24;                 // beams drawn at once
 const STREAK = 9, FLASH = 60;    // as it drops out of warp: its streak's width, and its flash
+const JAW = ['jaw0', 'jaw1', 'jaw2'];
 const JAWS = 1.6;                // a satellite's jaws shut at this rate (of their way a second)
 const SPOIL = 4;                 // the blast in a breech whose shot is spoiled (effects.explosion)
 const Z = new THREE.Vector3(0, 0, 1);
@@ -85,8 +86,10 @@ export function createCruiserFight(sim, root, effects, cruisers) {
   function work({ c, ship }, state, dt) {
     state.dish = c.dish.yaw;
     state.charge = c.unspoken ? c.dish.charge * (0.75 + 0.25 * Math.sin(sim.time * (3 + 9 * c.dish.charge))) : c.dish.charge;
-    c.berths.forEach((b, i) => { const at = `jaw${i}`, by = JAWS * dt; state[at] += THREE.MathUtils.clamp((b.held ? 1 : 0) - state[at], -by, by); });
-    c.plan.scars.forEach(({ left }, i) => { if (c.dmg.hull < left * c.dmg.hullMax) ship.scar(i); });
+    const by = JAWS * dt;
+    for (let i = 0; i < c.berths.length; i++) state[JAW[i]] += THREE.MathUtils.clamp((c.berths[i].held ? 1 : 0) - state[JAW[i]], -by, by);
+    const next = c.plan.scars[ship.scars];
+    if (c.alive && next && c.dmg.hull < next.left * c.dmg.hullMax) ship.scar();
   }
 
   /** Cruiser `d` as the sim has it. */

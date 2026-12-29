@@ -68,11 +68,11 @@ export function shareWords(x) {
 /** The creatures that come with the Bloom's raider groups (see run.js planWaves), each from its first sector. */
 const WITH_RAIDERS = Object.freeze({ skimmer: BORDER_FROM, rider: RIDER_FROM });
 
-/** Each encounter's (and each boss part's) name, what it is and how it fights, and a tip for beating it. */
 /** A navy's satellite by the name the encounters have for it, its three sizes; none for anything else. */
 const satelliteOf = (id) => Object.values(RIVAL_SATS).find((set) => set[0].known === id) ?? null;
 const SAT_DOES = `It is there before the first wave. Its dish turns on you and calls ${CALL.at} seconds after you arrive, and the first wave waits for that. While the dish stands the next wave comes sooner, and a badly hurt raider flies to one of its berths and is whole ${BERTHS.takes} seconds later. The way down to the planet opens when the waves are over, whether it stands or not.`;
-const SAT_TIP = 'Break its dish before it calls and the first wave comes later and a third smaller. Shoot at anything else of it and it calls at once. Leave it alone and you have only its waves to fight: its guns do not reach far. Your squadron leaves it to you until it has called, unless you target it.';
+const SAT_TIP = 'Break its dish before it calls and the first wave comes later and a third smaller. Shoot at anything else of it and it calls at once. Leave it alone and you have only its waves to fight: its guns do not reach far. Until it has called your squadron leaves it to you, unless you target it or it shoots at them.';
+/** Each encounter's (and each boss part's) name, what it is and how it fights, and a tip for beating it. */
 const ENTRIES = {
   dart: {
     name: 'Dart', description: `Raider fighters that come in packs of ${countWords(DART_PACK)}. They dive in, fire a burst, then break away and swing round for another pass.`,
@@ -706,8 +706,8 @@ const planOf = (id) => CAPITAL_PLANS[id] ?? planRole(createRng(0), id, buildersO
 const PARTS_OF = Object.freeze({
   crescent: Object.freeze({ pdturret: { name: 'Spitter', description: 'One of its six small acid guns: one over its stern and one under it, and two on the flanks of each horn. It turns on whoever is near, or is hurting the ship.' } }),
   vigil: Object.freeze({ pdturret: { name: 'Twin gun', description: 'One of its four small guns, two over its hull and two under it. It fires at whoever is near, or is hurting the ship.' } }),
-  ironstar: Object.freeze({ pdturret: { name: 'Twin gun', description: 'One on each wedge. It fires at you, your wing or your capital, whoever is near.' } }),
-  lensstation: Object.freeze({ pdturret: { name: 'Lamp gun', description: 'They stand on its first crescent. They fire at you, your wing or your capital, whoever is near.' } }),
+  ironstar: Object.freeze({ pdturret: { name: 'Twin gun', description: 'One on each wedge. It fires at you and your wing, whoever is near.' } }),
+  lensstation: Object.freeze({ pdturret: { name: 'Lamp gun', description: 'They stand on its first crescent. They fire at you and your wing, whoever is near.' } }),
   bombard: Object.freeze({ pdturret: { name: 'Twin gun', description: 'One of its four small guns, all on its deck. It fires at whoever is near, or is hurting the ship.' } }),
   hiveark: Object.freeze({
     pdturret: { name: 'Spitter', description: "One of the Hive-ark's rooted acid guns. It goes dark with its section's nerve knot." },

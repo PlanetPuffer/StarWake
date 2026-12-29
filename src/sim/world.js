@@ -2105,7 +2105,7 @@ export function createSim({
   /** Whether enemy `e` is among the foes of `owner`'s fire for `side` (see foesOf). */
   const enemyFoe = (owner, side, e) => (owner === 'player' ? !passedBy(e)
     : owner === 'wing' ? !e.grounded && !passedBy(e)
-      : owner === 'cover' ? !e.fenced && !leftToYou(e) && !e.grounded && !passedBy(e) && hostile(side, e.side) // see stepCover
+      : owner === 'cover' ? !e.fenced && !e.ace && !e.grounded && !passedBy(e) && hostile(side, e.side) // see stepCover
         : side !== null && e.alive && !e.fenced && !e.ofPost && !arriving(e) && hostile(side, e.side) && !(leftToYou(e) && hostile(side, player.side)));
 
   /** `owner` fires for your side: you, the wing or your capital's turrets. */
@@ -6625,6 +6625,7 @@ export function createSim({
     const of = ship.mount?.host;
     if (of?.battle && of.hullBar) noteHarm(of, by === 'player' ? player.id : source, r.shieldDamage + r.hullDamage, sim.time); // whom its extra wave goes for (see callWave)
     if (sim.waveCruiser && (of === sim.waveCruiser || ship === sim.waveCruiser) && (by === 'player' || by === 'wing')) noteHarm(sim.waveCruiser, by === 'player' ? player.id : source, r.shieldDamage + r.hullDamage, sim.time);
+    if (of?.unspoken && by === 'player' && !BY_ITSELF.has(source)) rivalSat.touched(ship, r.shieldDamage + r.hullDamage); // (what you fire: a mate's shots, or a drone's, are no attack of yours)
     if (of?.split?.bodies.includes(ship)) { // a body's hit is its boss's
       if (by === 'wing') noteHarm(ship, source, r.hullDamage, sim.time); // which of them your wing is on (see prismfight.js toCover)
       sealAtMark(ship);
@@ -8135,7 +8136,7 @@ export function createSim({
       const at = hullPoint(cap, t.pos, _coverAt).addScaledVector(up, COVER_MUZZLE);
       let foe = null, best = guns.reach;
       for (const e of sim.enemies) {
-        if (!e.alive || e.fenced || leftToYou(e) || e.grounded || e.terms || arriving(e) || !hostile(ship.side, e.side)) continue;
+        if (!e.alive || e.fenced || e.ace || e.grounded || e.terms || arriving(e) || !hostile(ship.side, e.side)) continue;
         _coverRel.copy(e.flight.position).sub(at);
         const d = _coverRel.length();
         if (d < best && _coverRel.dot(up) >= cos * d && !capitalEntry(at, e.flight.position, BOLT_RADIUS)) [foe, best] = [e, d];
@@ -11338,7 +11339,7 @@ export function createSim({
     sim.waveIndex = index;
     sim.spawnTimer = 0;
     queue = waves[index].map((g) => ({ ...g }));
-    if (index === firstWave && sim.rivalSat?.silenced) queue = lighter(queue); // nobody called it
+    if (index === firstWave && sim.rivalSat?.silenced) queue = lighter(queue, sector.carry?.survivors?.length); // nobody called it
     if (sim.calls) { // a standing relay calls one more group
       queue.push(extraGroup(hostileRng, roleMix(curve, fieldOf(plan.environment)), queue)); // never a Bloom pilot's own creature
       flashCallers();
@@ -12845,7 +12846,7 @@ export function createSim({
   function strike(hits, by, kind = null, source = -1) {
     const best = new Map();
     for (const h of hits) {
-      const weight = h.amount * (ROLE_STATS[h.ship.role]?.relay ?? 1) * (ROLE_STATS[h.ship.role]?.weak ?? 1), body = oneBody(h.ship);
+      const weight = h.amount * (ROLE_STATS[h.ship.role]?.relay ?? 1) * (ROLE_STATS[h.ship.role]?.weak ?? 1), body = h.ship.sat ? rivalSat.struck(h.at) : oneBody(h.ship); // (a hit on a satellite's hull is on the part of it nearest)
       if (!(best.get(body)?.weight >= weight)) best.set(body, { ...h, weight });
     }
     sweep = ++sweeps;
@@ -13283,7 +13284,7 @@ export function createSim({
     const shaking = (s, c) => ((ridden.has(s) || reeled.has(s)) && !(s.stun > 0) ? { ...c, boost: true } : c);
     stepSquads(dt);
     const crew = sim.capitals.length > 0 || sim.boss?.deck || sim.waveCruiser || sim.airfield || sim.fort ? sim.enemies.filter((e) => !e.idle) : sim.enemies; // who thinks, flies and fires this step (a list of its own over a fortress too: it launches in mid-step)
-    const enemyControls = crew.map((e) => (arriving(e) ? holdCourse(e) : e.satBerth ? rivalSat.controls(e) : e.lift ? liftControls(e) : shaking(e, e.role === 'rival' ? rivalControls(e, dt) : aiControls(e, sim, dt * (e.ai?.haste ?? 1), e.flying?.dodge ? dodgeControls : null))));
+    const enemyControls = crew.map((e) => (arriving(e) ? holdCourse(e) : e.satBerth && !(e.stun > 0) ? rivalSat.controls(e) : e.lift ? liftControls(e) : shaking(e, e.role === 'rival' ? rivalControls(e, dt) : aiControls(e, sim, dt * (e.ai?.haste ?? 1), e.flying?.dodge ? dodgeControls : null))));
     if (sim.lead) stepTurns(sim, dt, hasPrey);
     const wingmenControls = sim.wing.map((w) => {
       if (arriving(w) || w.taxi) return holdCourse(w); // (taxi: one of the base's ships, on its way to its strip or from it)

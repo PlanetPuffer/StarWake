@@ -12,6 +12,7 @@ import { armCruiser, breakUp, comeApart, isSmallGun, makeCruiser } from './cruis
 import { FIRES, GUN_CONE } from './cruiserwave.js';
 import { createDamageable } from './damage.js';
 import { arriving } from './hyperspace.js';
+import { spare } from './snare.js';
 import { bloomHeld } from './territory.js';
 import { walkerPay } from './walkerfight.js';
 import { makeFor } from './wing.js';
@@ -30,6 +31,8 @@ export const SAT_PAY = 1 / 4;
 /** It stands this far from where you arrive, on the way to the planet, its head leant this far to you (a tangent), and you arrive looking so far past it (radians). */
 const STANDS = Object.freeze({ off: 700, lean: 0.36, aside: 0.16, clear: 160 });
 const OUT = 90, NEAR = 26, GRIP = 0.9; // a raider makes for a point this far out from its berth, then in, is held this near it, and drawn in by this share a second…
+const CLEAR = 40;                       // it flies round the satellite this far clear of it
+const SPLASH = 4;                       // a blast at the dish does this many times as much to what is round it, and is still no attack on that
 const LETS_GO = 45;                    // …and leaves at this speed
 const DISH_TURNS = 1.1;                // radians a second its dish turns
 const CRUISER = Object.freeze({ hegemony: 'bombard', compact: 'vigil' });
@@ -65,11 +68,11 @@ export function satelliteStand(plan, scene, seed) {
   return { pos, quaternion: new Quaternion().setFromRotationMatrix(_m.lookAt(_a.set(0, 0, 0), _to, head)), facing: way.clone().applyAxisAngle(up, STANDS.aside * side) };
 }
 
-/** `groups` (a wave's, run.js planWaves) with `share` of its ships left out, the lightest first; an elite's, an ace's and a rogue raid's stay. */
-export function lighter(groups, share = CALL.fewer) {
-  const tough = ({ role }) => ROLE_STATS[role].hull + ROLE_STATS[role].shield, out = groups.map((g) => ({ ...g }));
-  let left = Math.min(Math.round(out.reduce((n, g) => n + g.count, 0) * share), out.reduce((n, g) => n + g.count, 0) - 1);
-  for (const g of out.filter((o) => !(o.lead || o.elite || o.ace || o.raid || o.finale)).sort((a, b) => tough(a) - tough(b))) {
+/** `groups` (a wave's, run.js planWaves) with a third of its ships left out, the lightest first, but nobody in particular (snare.js spare), nor any of the first `kept` groups (a trap's fighters, already met). */
+export function lighter(groups, kept = 0) {
+  const tough = ({ role }) => ROLE_STATS[role].hull + ROLE_STATS[role].shield, out = groups.map((g) => ({ ...g })), all = out.reduce((n, g) => n + g.count, 0);
+  let left = Math.min(Math.round(all * CALL.fewer), all - 1);
+  for (const g of out.slice(kept).filter(spare).sort((a, b) => tough(a) - tough(b))) {
     const off = Math.min(left, g.count);
     g.count -= off;
     left -= off;
@@ -97,7 +100,8 @@ export function createRivalSat(world, plan, stand) {
   armCruiser(world, c, rng, { cone: GUN_CONE, paid: true });
   c.fireEvery = { pdturret: FIRES[CRUISER[plan.side]].pdturret * SAT_GUNS.rests };
   for (const p of c.parts) p.wave = null;
-  const dish = c.parts.find((p) => p.role === 'satdish'), whole = c.parts.reduce((n, p) => n + (p === dish ? 0 : p.dmg.hull), 0);
+  const dish = c.parts.find((p) => p.role === 'satdish'), clear = c.hull.reach + CLEAR;
+  let atDish = 0, elsewhere = 0; // the harm you have done its dish, and the rest of it
   let looks = 0, met = false, told = false;
   c.berths = plan.berths.map((b) => {
     const pos = new Vector3(...b.pos).applyQuaternion(stand.quaternion).add(stand.pos), out = new Vector3(...b.out).applyQuaternion(stand.quaternion);
@@ -153,11 +157,21 @@ export function createRivalSat(world, plan, stand) {
   const wants = (e) => e.alive && MENDS.has(e.role) && e.side === c.side && !e.friendly && !e.mount && !e.ace && !e.satBerth && !e.satSeen && !arriving(e) && !e.latch && !e.hidden && !e.terms && !e.taken && !(e.stun > 0)
     && e.dmg.hull < BERTHS.below * e.dmg.hullMax && e.flight.position.distanceToSquared(c.flight.position) < BERTHS.reach ** 2;
 
+  /** Where to fly from `at` for `to`: there, or past its side where it stands in the way. Read at once: a scratch vector. */
+  function clearOf(at, to) {
+    const way = _a.copy(to).sub(at), far = way.length(), along = _to.copy(c.flight.position).sub(at).dot(way.divideScalar(far || 1));
+    if (along <= 0 || along >= far) return to;
+    const side = way.multiplyScalar(along).add(at).sub(c.flight.position), gap = side.length();
+    if (gap >= clear) return to;
+    if (gap < 1) side.set(0, 1, 0); else side.divideScalar(gap);
+    return side.multiplyScalar(clear * 1.25).add(c.flight.position);
+  }
+
   function stepBerths(dt) {
     for (const b of c.berths) {
       const e = b.ship;
       if (!e) continue;
-      if (!e.alive || e.latch || e.taken || e.terms) { letGo(b); continue; }
+      if (!e.alive || e.latch || e.taken || e.terms || (e.stun > 0 && b.in) || sim.player.ability?.held === e) { letGo(b); continue; }
       const f = e.flight;
       if (!b.held) {
         if (!b.in && f.position.distanceTo(b.off) < NEAR) b.in = true;
@@ -208,11 +222,13 @@ export function createRivalSat(world, plan, stand) {
       }
       return best;
     },
-    /** `e`'s controls on its way to its berth, or held in it; null for a ship with none. */
+    /** `e`'s controls on its way to its berth, or held in it. */
     controls(e) {
       const b = e.satBerth;
-      return b ? makeFor(e, sim, b.held || b.in ? b.pos : b.off, b.held ? 0 : 6, false) : null;
+      return makeFor(e, sim, b.held || b.in ? b.pos : clearOf(e.flight.position, b.off), b.held ? 0 : 6, false);
     },
+    /** You did `harm` to its part `part`: fired on anywhere but at its dish, it calls. */
+    touched(part, harm) { if (part === dish) atDish += harm; else elsewhere += harm; },
     /** Its part `part` is down, by `by`. */
     partDown(_, part, by) {
       if (!c.alive || isSmallGun(part)) return;
@@ -243,7 +259,7 @@ export function createRivalSat(world, plan, stand) {
       }
       wear();
       if (c.unspoken) {
-        if (whole - c.parts.reduce((n, p) => (p === dish ? n : left(n, p)), 0) > CALL.stray * sim.difficulty.hull) call(true);
+        if (elsewhere > CALL.stray * sim.difficulty.hull + SPLASH * atDish) call(true);
         else if (sim.time >= c.callAt - 1e-9) call(false);
       }
       stepDish(dt);

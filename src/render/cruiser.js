@@ -200,7 +200,7 @@ export function createCruiser(design, { paints = RIVAL_SAT_PAINTS[RIVAL_SAT_PLAN
   object.scale.setScalar(UNIT);
   object.add(hull, flame);
   const pieces = [], fires = [], broken = new Set();
-  let dying = -1, wounds = 0;
+  let dying = -1, wounds = 0, scars = 0;
 
   /** Fire at `at` (the ship's own frame, units) at the hearth `on`: `long` its flames' length, `trail` its smoke's. */
   function burn(on, at, out, long, trail, seed) {
@@ -250,11 +250,10 @@ export function createCruiser(design, { paints = RIVAL_SAT_PAINTS[RIVAL_SAT_PLAN
       if (!whole.tongues.length) whole.age = 0; // its fire stands up from now
       burn(whole, p.pos, p.normal, p.vital ? 20 : 12, p.vital && broken.size % 2 ? 260 : 0, broken.size * 0.23);
     },
-    /** Place `i` of its plan's `scars` burns, once: a satellite's hull is worn. */
-    scar(i) {
-      const key = `scar ${i}`, { at, out } = plan.scars[i];
-      if (broken.has(key) || pieces.length) return;
-      broken.add(key);
+    /** How many of its plan's `scars` burn, and the next of them: a satellite's hull is worn. */
+    get scars() { return scars; },
+    scar() {
+      const i = scars++, { at, out } = plan.scars[i];
       wound(at, 16);
       burn(whole, at, out, 16, i ? 0 : 200, 0.4 + i * 0.3);
     },

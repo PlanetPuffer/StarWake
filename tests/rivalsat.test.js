@@ -8,20 +8,23 @@ import { createKit } from '../src/gen/shipkit/kit.js';
 import { DRAW_RIVAL_SAT } from '../src/gen/shipkit/theirsatellites.js';
 import { hullPoint } from '../src/sim/boss.js';
 import { BERTHS, CALL, lighter, satSize, satelliteOver } from '../src/sim/rivalsat.js';
+import { mergeLoadout } from '../src/sim/loadout.js';
 import { createRun, sectorOptions } from '../src/sim/run.js';
 import { walkerPay } from '../src/sim/walkerfight.js';
 import { huntable } from '../src/sim/wing.js';
 import { RELAY_BREATHER, createSim } from '../src/sim/world.js';
+import { matesAt } from './handskit.js';
 import { DT, controls, run, shoot } from './simkit.js';
 
 const THEIRS = (side) => ({ kind: 'rival', sides: [side] });
 const over = (o = {}) => ({ planet: true, leg: 'space', spaceWaves: 2, twist: null, sector: 8, territory: THEIRS('hegemony'), ...o });
 /** The space over a planet of sector `sector` a pilot of the other navy attacks. */
-function above({ sector = 8, side = 'hegemony', waves = 2, seed = 77, without = false, mix = { kind: 'solo' } } = {}) {
-  const base = createRun({ seed: 3, ship: { id: 'wayfarer', side: side === 'hegemony' ? 'compact' : 'hegemony' } });
+function above({ sector = 8, side = 'hegemony', waves = 2, seed = 77, without = false, mix = { kind: 'solo' }, primary = 'pulse', mates = 0 } = {}) {
+  const you = side === 'hegemony' ? 'compact' : 'hegemony', base = createRun(3, [], 'wayfarer', you, {}, 0, [], matesAt(you, 'regular', mates));
+  if (mates) mix = { kind: 'squadron', role: 'attack', wing: mates };
   const options = sectorOptions({ ...base, ...over({ sector, spaceWaves: waves, territory: THEIRS(side) }), boss: null, mix, sectorSeed: seed });
   if (without) delete options.sector.satellite;
-  const sim = createSim(options);
+  const sim = createSim({ ...options, loadout: mergeLoadout({ primary: { id: primary, level: 1 }, secondaries: [], shield: { id: 'standard', level: 1 }, modules: [] }) });
   sim.invincible = true;
   return sim;
 }
@@ -99,6 +102,51 @@ test('a wave a third smaller loses its lightest first, keeps its elites and is n
   assert.equal(wave[1].count, 3);
 });
 
+test('nobody in particular is left out of a lighter wave: a rival flight stays, and a trap\'s fighters', () => {
+  const flight = { role: 'rival', count: 2, flight: { id: 'x' } };
+  assert.deepEqual(lighter([{ role: 'gunboat', count: 1 }, flight]).find((g) => g.role === 'rival'), flight);
+  assert.deepEqual(lighter([{ role: 'dart', count: 1 }, { role: 'dart', count: 5 }], 1), [{ role: 'dart', count: 1 }, { role: 'dart', count: 3 }]);
+});
+
+test('its dish can be broken in time with a gun whose shots burst: what a blast does round it is no attack', () => {
+  for (const primary of ['flak', 'mortar']) for (const [side, sector] of ['hegemony', 'compact'].flatMap((o) => [4, 8, 12].map((n) => [o, n]))) {
+    const sim = above({ side, sector, primary }), dish = part(sim, 'satdish');
+    const events = run(sim, CALL.at - 0.5, () => {
+      const f = sim.player.flight, to = dish.flight.position.clone().sub(f.position);
+      f.position.copy(dish.flight.position).addScaledVector(to.normalize(), -250);
+      f.velocity.set(0, 0, 0);
+      return controls(sim, { aimDir: to, fire: dish.alive });
+    });
+    assert.ok(!seen(events, 'satCalls'), `${primary}, ${side} ${sector}`);
+    assert.equal(seen(events, 'satSilenced')?.inTime, true, `${primary}, ${side} ${sector}`);
+  }
+});
+
+test('a blast is on one part of it, however many stand in it', () => {
+  const sim = above(), c = sim.rivalSat, heart = part(sim, 'satheart'), was = heart.dmg.hull;
+  run(sim, 0.2, still(sim));
+  sim.ordnance.spawn({ kind: 'mine', pos: heart.flight.position.clone().addScaledVector(heart.mount.up, 20), vel: new THREE.Vector3(), damage: 100, blast: 60, fuse: 400, arm: 0, life: 5, owner: 'player' });
+  run(sim, 0.3, still(sim));
+  assert.ok(was - heart.dmg.hull <= 100 && was > heart.dmg.hull, `${was - heart.dmg.hull}`);
+  assert.ok(c.alive);
+});
+
+test('its guns go for your squadron too, who shoot back: only what you fire yourself sets it off', () => {
+  let shotAt = 0;
+  for (const side of ['hegemony', 'compact']) for (let seed = 1; seed <= 4; seed++) {
+    const sim = above({ side, sector: 12, seed, mates: 3 }), c = sim.rivalSat;
+    let hits = 0;
+    const events = run(sim, CALL.at - 0.2, () => {
+      hits += sim.wing.filter((w) => c.parts.some((p) => p.id === w.attacker)).length;
+      const to = c.flight.position.clone().sub(sim.player.flight.position); // you fly at it, and round close by
+      return controls(sim, { aimDir: to, throttle: to.length() > 200 ? 1 : 0 });
+    });
+    shotAt += hits;
+    assert.ok(!seen(events, 'satCalls'), `${side} ${seed}`);
+  }
+  assert.ok(shotAt > 0, 'it shot at none of them');
+});
+
 test('while its dish stands the next wave comes sooner; broken later, the breathers are the sector\'s again', () => {
   for (const broken of [false, true]) {
     const sim = above();
@@ -145,6 +193,32 @@ test('a raider badly hurt flies to a berth, is whole 8 s after, and goes; each o
   dart.dmg.hull = dart.dmg.hullMax * 0.3;
   run(sim, 1, still(sim));
   assert.equal(dart.satBerth, null);
+});
+
+test('a raider reaches a berth from any side of it, of any of the six, past its hull and not through it', () => {
+  for (const design of Object.keys(RIVAL_SAT_PLANS)) for (const way of [[0, 0, 1], [0, 0, -1], [1, 0, 0], [-1, 0.2, 0]]) {
+    const sim = above({ side: RIVAL_SAT_PLANS[design].side, sector: { small: 4, middling: 8, great: 12 }[RIVAL_SAT_PLANS[design].size] }), c = sim.rivalSat;
+    assert.equal(c.design, design);
+    sim.player.flight.position.set(0, 3000, 0);
+    const from = new THREE.Vector3(...way).applyQuaternion(c.flight.quaternion).setLength(380).add(c.flight.position);
+    const dart = sim.spawnEnemy('dart', from, new THREE.Quaternion());
+    dart.dmg.hull = dart.dmg.hullMax * 0.35;
+    let held = false, least = 1;
+    run(sim, 30, (i) => { held ||= dart.satBerth?.held === true; if (dart.satBerth && !dart.satBerth.in) least = Math.min(least, dart.dmg.hull / dart.dmg.hullMax); return still(sim)(i); });
+    assert.ok(dart.alive && held && least > 0.34, `${design} from ${way}: alive ${dart.alive}, held ${held}, ${least}`);
+  }
+});
+
+test('stunned, a raider makes for no berth, and one in it is let go', () => {
+  const sim = above(), c = sim.rivalSat;
+  sim.player.flight.position.set(0, 3000, 0);
+  const dart = sim.spawnEnemy('dart', c.berths[0].off.clone(), new THREE.Quaternion());
+  dart.dmg.hull = dart.dmg.hullMax * 0.2;
+  dart.stun = 2;
+  run(sim, 1.5, still(sim));
+  assert.ok(!dart.satBerth);
+  run(sim, 20, (i) => { if (dart.satBerth?.held) dart.stun = 2; return still(sim)(i); });
+  assert.ok(dart.satSeen && !dart.satBerth && dart.dmg.hull < dart.dmg.hullMax / 2);
 });
 
 test('broken, its guns fall silent, what it held is let go, and it pays a quarter of what the walker does', () => {
