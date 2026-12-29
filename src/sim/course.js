@@ -6,7 +6,7 @@
 // them (radians); `moved`, how far they may go from where a leg found them; `run` and `turn`, its speeds along a leg and
 // in the turn between (its top speed is kept for catching up); `swing`, the room its turn asks of a body, for a great
 // ship that turns wider than most; `wide`, half its beam, for a ship far longer than it is wide, whose room is then
-// asked at its bow, middle and stern instead of of a ball round it all; `slow`, the speed it turns at where no way has room at `turn`; `deck`, how wide, high and long the room over its deck is, for one so big that a
+// asked at its bow, middle and stern (and between, see HULL) instead of of a ball round it all; `slow`, the speed it turns at where no way has room at `turn`; `deck`, how wide, high and long the room over its deck is, for one so big that a
 // player flies low over it (see aboard). Pure but for the ship's own `ai.course`: ai.js steers by
 // its `dir` and `speed`. With `about`, a leg flown out it comes about (see begin), turning about the upright and
 // heeling `heel` radians into the turn (flight.js uprightTo).
@@ -24,6 +24,7 @@ const YIELD = 5;       // …and with no way that has room, being short of that 
 const SWING = 100;     // …nor a body's harm than this: the turn's room, unless its spec's `swing` asks more
 const EDGE = 120;      // a leg ends this far inside the arena
 const OVERRUN = 250;   // …and leaves all that room this far straight on past its end too: the turn off it swings as wide
+const HULL = 200;      // a ship far longer than it is wide is asked at its bow, middle and stern, and at no more than this between them: it hides nobody beside it
 const REST = 3;        // s it keeps a leg the player has come into the way of before it looks for another
 const WAYS = [1, 0.7, 1.35, 0.4, 1.7]; // shares of `round` tried, the first with room each way taken…
 const REACHES = [1];                   // …at these shares of `reach` from the player:
@@ -133,12 +134,12 @@ export function flyAhead(ship, to, mark, spec, params, see, steps = STEPS, turni
  * over `steps` of it.
  */
 function roomFor(ship, to, mark, spec, params, sim, steps, turning) {
-  const wide = halfBeam(ship, spec), long = ship.radius - wide;
+  const wide = halfBeam(ship, spec), long = ship.radius - wide, each = Math.ceil(long / HULL);
   let least = Infinity;
   const asks = (at, nose) => {
     let room = Infinity, berth = Infinity;
-    for (let along = -long; along <= long; along += long || 1) {
-      _w.copy(at).addScaledVector(nose, along);
+    for (let k = -each; k <= each; k++) {
+      _w.copy(at).addScaledVector(nose, k && (k / each) * long);
       room = Math.min(room, sim.plan.arena - EDGE - _w.length());
       for (const b of sim.bodies) room = Math.min(room, _w.distanceTo(b.pos) - b.harm - (spec.swing ?? SWING));
       if (mark) berth = Math.min(berth, _w.distanceTo(mark) - BERTH - wide);

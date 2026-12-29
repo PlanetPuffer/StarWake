@@ -6,6 +6,7 @@ import { rayPart } from './devilfish.js';
 import { part } from '../parts.js';
 import { CLAMP } from './maelstrom.js';
 import { GUN as MAEL_GUN, GUN_UNIT, HOUSE, PITCH } from './maelstromgun.js';
+import { bankPlan, catchPlan, drumPlan } from './bargelayout.js';
 import { organBay, organGun, organSat } from './organ.js';
 import { GLAND_R, PLATE_R } from './ovarch.js';
 import { MIRROR_R, mirrorSolids } from './prism.js';
@@ -107,6 +108,7 @@ export const WARSHIP_PARTS = Object.freeze({
   stormcoil: cased('stormcoil', COIL.radius, COIL.half, -COIL.down),
   speargun: spearGun,
   organgun: organGun,
+  rocketdrum: drumPlan, catchbeam: catchPlan, scrapbank: bankPlan, // the prison barge's (bargelayout.js)
   organsat: organSat,
   organbay: organBay,
   stormrod: cased('stormrod', 53, ROD),

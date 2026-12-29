@@ -368,6 +368,13 @@ const ENTRIES = {
     name: 'Organ', description: "A Hegemony fort that fights with sound. It stands off from you with a bank of great horns to you, and the sound they throw goes past shields and bites the hull; the satellites in its berths sound with them. Its turrets fire one after another. Hurt, it lets its satellites go, and they sound at you from the sides. At half its hull, its keel opens and sends out guards five at a time, and a sound that passes over a guard sets it firing twice as fast.",
     tip: 'Its horns shake for a second before each sound: climb, dive or turn away, out of the line they point down. Sound comes at whoever they face, your squadron too. Shoot the satellites, in their berths or loose: each one gone leaves fewer sounds. Once its keel is open, fire in there does more. Shoot its guards down as they come: no more come while two of them fly.',
   },
+  barge: {
+    name: 'Prison barge', description: "A prison ship the rogues took over: two cell blocks with a yard between, three drums of rockets on its decks, a beam on a tower that holds a ship where it is, and at its bow a heap of scrap to fire. It runs past you on long slow legs and turns its bow in for its scrap guns. The beam comes only from its own mouth: with its hull in the way it holds its fire and rolls to see you.",
+    tip: 'A thin cold line finds you before the beam. It stops moving for half a second, then fires: be off it by then, or have a rock or the ship itself between. Held, you can still turn and shoot. Boost to strain loose, or hit the emitter on its tower; it lets go by itself soon after. It takes your squadron too. Stay off its bow when that glows. Each bank of its scrap guns, and the emitter, can be shot off for good.',
+  },
+  rocketdrum: { name: 'Rocket drum', description: "One of a prison barge's three, a ring of rockets in a cradle that turns after whoever it can see past its own hull." },
+  catchbeam: { name: 'Holding beam', description: "A prison barge's, on a tower at its stern. It holds whoever its beam meets where they are. Hit hard, it lets go; destroyed, there are no more beams." },
+  scrapbank: { name: 'Scrap guns', description: "One of a prison barge's three banks of three barrels at its bow. Each bank destroyed takes a third out of every blast." },
   greatgate: {
     name: 'The Gate', description: 'A ring of the Bloom\'s that has swallowed three warships and fires their guns as its own. It turns its face to you, and its great fires come from its rim, its hole and its ships.',
     tip: 'Its great fires go past your shield: a fifth of every hit burns the hull, however full the shield is. Each shows before it burns, and each has a way out of it.',

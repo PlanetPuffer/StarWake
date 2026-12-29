@@ -35,6 +35,7 @@ import { createCourse, roomAlong, stepCourse } from './course.js';
 import { SALVO_FIRST, SHELL_GAP, createBroadsides, createRoll, dreadnought, greatGun, sideOn } from './dreadnought.js';
 import { arsenal, createArsenal, deckGun } from './arsenalfight.js';
 import { createGhost, ghost, ghostFlight } from './ghostfight.js';
+import { barge, createBarge } from './bargefight.js';
 import { createOrgan, createSat, organ } from './organfight.js';
 import { FAR as GUARDS_FAR, RINGS, createGuard } from './organwave.js';
 import { AVENGED, postOf, roundOf } from './worksguard.js';
@@ -107,6 +108,12 @@ const CARRIER_COURSE = Object.freeze({ about: true, reach: 480, round: (65 * Mat
 export const MARKER_HULL = 100;
 /** The Dreadnought's legs round you (see course.js and dreadnought.js sail): long and slow, turning wide. */
 const DREADNOUGHT_COURSE = Object.freeze({ reach: 580, round: (70 * Math.PI) / 180, moved: 560, run: 38, turn: 25, slow: 12, swing: 200, wide: 60, deck: Object.freeze([60, 140, 230]) });
+/**
+ * The prison barge's: the longest of all, and the widest, round you and past you (see course.js and bargefight.js). Her legs end well
+ * past her own length off you, or her prows would come round through you. And how she flies while she turns her bow in on you.
+ */
+const BARGE_COURSE = Object.freeze({ about: true, heel: 0.04, reach: 860, round: 0.8, moved: 500, run: 34, turn: 14, slow: 10, swing: 220, wide: 250, deck: Object.freeze([250, 160, 500]) });
+const BARGE_TURN_IN = Object.freeze({ speed: 14, heel: 0.05 });
 // `class`: what a role is to the player's weapons (see matchups.js). `wave`: the shell of the shockwave it pulses
 // (see JELLY_WAVE). `big`: a penetration missile's breach on it
 // is timed, not for good (see breach.js). `boltSpeed`, `spread` (degrees) and `boltRadius`: a role whose bolts fly faster,
@@ -384,6 +391,21 @@ export const ROLE_STATS = {
   organgun: { class: 'structure', big: true, hull: 70, shield: 0, fireInterval: 0.2, boltSpeed: 340, spread: 0.6, flight: FLIGHT_DEFAULTS }, // one bolt on its turn, whatever this says, and well aimed
   organsat: { class: 'structure', big: true, hull: 90, shield: 0, fireInterval: 6, boltDamage: 4, spread: 0.6, flight: FLIGHT_DEFAULTS },
   organbay: { class: 'structure', big: true, hull: 1, shield: 0, fireInterval: Infinity, relay: 1, weak: 1.5, flight: FLIGHT_DEFAULTS }, // the bay in its keel, open: a hit in it is a hit on the fort, and more
+  // The prison barge, the rogues' own: a hull as long as a capital that runs past you on slow legs and turns its bow in for its
+  // scrap guns (bargefight.js); its hull and knee are its form's (boss.js BOSS_FORMS). Its rocket drums, the emitter of its holding
+  // beam and its three banks of scrap guns guard nothing, and each lost is lost for good.
+  barge: {
+    class: 'armoured', big: true, shield: 0, fireInterval: Infinity,
+    holds: true, // its engines hold it against the bodies' pull
+    arrives: Object.freeze({ near: 900, far: 1050, room: 560 }), // the whole of it in view
+    course: BARGE_COURSE,
+    turnsIn: BARGE_TURN_IN,
+    girth: 150, // the room she steers round rocks by: by her length she would shy at every one half a kilometre off, all the time, and never fly the leg she chose
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 40, minSpeed: 4, accel: 9, pitchRate: 0.1, yawRate: 0.14, rollRate: 0.2, alignRate: 0.8 },
+  },
+  rocketdrum: { class: 'structure', big: true, hull: 130, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  catchbeam: { class: 'structure', big: true, hull: 170, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  scrapbank: { class: 'structure', big: true, hull: 110, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   // Its guards (organwave.js): the Fork, light and quick, flies as a strafer, both its guns together; the Anvil, heavy and
   // slow, as a gunboat, its belly turret throwing one great shell at a time, slow enough to turn out of the way of.
   fork: {
@@ -891,29 +913,30 @@ function lineUp(flight, q) {
 /**
  * Sum of pushes away from rocks, hulks, props and big bodies on the ship's path over the next LOOKAHEAD seconds, and
  * from any obstacles `also` names, each of the same shape (`{ pos, radius }`); and off a capital ship's hull, or a
- * broken one's sections, by their solids (see capital.js hullAvoidance).
+ * broken one's sections, by their solids (see capital.js hullAvoidance). `round`: the room it asks of
+ * rocks, hulks and props to every side: not all its length, for one that is far longer than it is wide and ploughs through rocks.
  */
-export function avoidance(ship, sim, out, also = NO_OBSTACLES) {
+export function avoidance(ship, sim, out, also = NO_OBSTACLES, round = ship.radius) {
   out.set(0, 0, 0);
   const pos = ship.flight.position, vel = ship.flight.velocity;
   const travel = vel.length() * LOOKAHEAD;
   if (travel < 1e-6) return out;
   _a.copy(vel).multiplyScalar(LOOKAHEAD * 0.5).add(pos);
   _near.length = 0;
-  sim.obstacleGrid.query(_a, travel * 0.5 + ship.radius + AVOID_MARGIN, _near);
+  sim.obstacleGrid.query(_a, travel * 0.5 + round + AVOID_MARGIN, _near);
   const lump = sim.space?.rock; // a comet's, among the rocks but under way: weighed wherever it is, for it may be coming at one who hardly moves
-  for (const o of _near) if (o !== lump) push(ship, o, out);
-  if (lump) push(ship, lump, out);
+  for (const o of _near) if (o !== lump) push(ship, o, out, round);
+  if (lump) push(ship, lump, out, round);
   for (const o of sim.bodies) bodyPush(ship, o, out);
   if (sim.space?.kind === 'flare' && shows(sim.space)) flarePush(ship, sim, out);
-  for (const o of also) push(ship, o, out);
+  for (const o of also) push(ship, o, out, round);
   const low = Math.min(pos.y, pos.y + vel.y * LOOKAHEAD) - (ship.radius + AVOID_MARGIN) * SQRT3;
   for (const cap of sim.solidHulls) if (!(low > cap.roof)) hullAvoidance(ship, cap, LOOKAHEAD, AVOID_MARGIN, AVOID_STRENGTH, out); // by its solids (a capital's or a section's): a sphere would shut its gaps
   return out;
 }
 
 /** The push off obstacle `o` (`{ pos, radius }`, `velocity` for one under way) on `ship`'s path by it, added to `out` (see avoidance). */
-function push(ship, o, out) {
+function push(ship, o, out, round) {
   if (o.alive === false) return;
   // In plain numbers, a vector only for a push: every ship weighs every obstacle near it every step, nearly all of
   // them clear of its path.
@@ -922,7 +945,7 @@ function push(ship, o, out) {
   const t = Math.max(0, Math.min(1, ((at.x - pos.x) * vx + (at.y - pos.y) * vy + (at.z - pos.z) * vz) / ((vx * vx + vy * vy + vz * vz) * LOOKAHEAD || 1)));
   const ahead = t * LOOKAHEAD;
   const x = vx * ahead + pos.x - at.x, y = vy * ahead + pos.y - at.y, z = vz * ahead + pos.z - at.z; // off it, from the closest point on the path
-  const clearance = o.radius + ship.radius + AVOID_MARGIN;
+  const clearance = o.radius + round + AVOID_MARGIN;
   const d = Math.sqrt(x * x + y * y + z * z);
   if (d >= clearance) return;
   _b.set(x, y, z);
@@ -1831,10 +1854,10 @@ function onCircle(ship, t, range, sway = 0) {
 
 /**
  * The helm of a great ship that comes about (see flight.js uprightTo), toward `dir`: what is in its way it goes round,
- * or over on the same shallow climb.
+ * or over on the same shallow climb, by its role's `girth` if it has one (see avoidance).
  */
 function uprightHelm(ship, sim, dir, params, heel) {
-  const way = _steer.copy(dir).addScaledVector(avoidance(ship, sim, _avoid), 0.5);
+  const way = _steer.copy(dir).addScaledVector(avoidance(ship, sim, _avoid, NO_OBSTACLES, ROLE_STATS[ship.role].girth), 0.5);
   if (way.lengthSq() < 1e-12) way.copy(dir);
   return uprightTo(ship.flight.quaternion, way.normalize(), params, heel);
 }
@@ -2862,6 +2885,7 @@ function roleState(role, rng) {
   if (role === 'ghost') return createGhost();
   if (role === 'stormfort') return createStormfort();
   if (role === 'organ') return createOrgan();
+  if (role === 'barge') return { axis: randomUnit(rng, new Vector3()), ...createBarge() };
   if (role === 'organsat') return createSat();
   if (role === 'fork') return { ...createAiState('strafer', rng), ...createGuard() };
   if (role === 'anvil') return { ...createAiState('gunboat', rng), ...createGuard() };
@@ -2915,6 +2939,7 @@ const BEHAVIOURS = {
   ghost: (ship, sim, dt) => ghost(ship, sim, dt, HELM), nose: () => HOLD, drive: () => HOLD, tailgun: () => HOLD, veilmast: () => HOLD, falseghost: () => HOLD,
   stormfort: (ship, sim, dt) => stormfort(ship, sim, dt, HELM), stormcoil: () => HOLD, speargun: () => HOLD, stormrod: () => HOLD,
   organ: (ship, sim, dt) => organ(ship, sim, dt, HELM), organgun, organsat, organbay: () => HOLD, fork, anvil,
+  barge: (ship, sim, dt) => barge(ship, sim, dt, HELM), rocketdrum: () => HOLD, catchbeam: () => HOLD, scrapbank: () => HOLD,
   droneswarm: () => HOLD, commanddrone: () => HOLD, flagdrone: () => HOLD, marker: () => HOLD,
   ovarch: (ship, sim, dt) => ovarch(ship, sim, dt, HELM), plate: () => HOLD, gland: () => HOLD,
   ironmaw: (ship, sim, dt) => ironmaw(ship, sim, dt, HELM), launcher: (ship, sim, dt) => launcher(ship, sim, dt, HELM), capacitor: () => HOLD, pulser, gear: () => HOLD,

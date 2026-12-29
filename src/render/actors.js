@@ -36,6 +36,7 @@ import { createTwoGunsView, twoGunShapes } from './twoguns.js';
 import { createLash } from './lash.js';
 import { buildGate, createGateView } from './gateview.js';
 import { PLACE, createWarshipViews, isWarship, onWarship, rollLevels, warshipPart } from './warshipview.js';
+import { createBargeFire } from './bargeview.js';
 import { createStormLight } from './stormlight.js';
 import { flankOf } from '../sim/batteries.js';
 import { createFlaresView } from './flares.js';
@@ -448,6 +449,7 @@ export function* buildActors(sim, root, shade = null, bake = null) {
   if (sim.gateWreck) gate.want('greatgate'); // (the last duel, laid in what is left of one)
   if (sim.starwake?.waits) want(specOf(sim.starwake.foe.plan), false); // (it comes out of the Gate you fight)
   let late = 0; // how far behind the sim this frame is drawn (s)
+  const bargeFire = createBargeFire(group); // a prison barge's beam and scrap
   const stormlight = createStormLight(group); // what a Storm Fort throws
   const floor = sim.terrain ? (sim.terrain.cloud === null ? sim.terrain.surfaceAt : () => -Infinity) : null; // into a gas giant's cloud they sink out of sight
   const cooks = []; // blasts still to come, { pos, wait }
@@ -1239,6 +1241,7 @@ export function* buildActors(sim, root, shade = null, bake = null) {
       gantryLines(lines, sim);
       fortLines(lines, sim);
       rayLight.sync(sim, time, poseOf, lines);
+      bargeFire.sync(sim, time, poseOf, lines);
       lines.end();
       beams.sync(sim.lines, time);
       const shell = filling(player) ? player.ability.shell : null; // a Starfall's, about your ship as it is drawn
@@ -1342,6 +1345,7 @@ export function* buildActors(sim, root, shade = null, bake = null) {
       husks.dispose();
       warships.dispose();
       gate.dispose();
+      bargeFire.dispose();
       stormlight.dispose();
       organSound.dispose();
       organRing.dispose();

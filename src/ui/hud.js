@@ -72,6 +72,7 @@ import { drifting } from '../sim/rescue.js';
 import { menaces } from '../sim/prismfight.js';
 import { isGuarded } from '../sim/stages.js';
 import { comesOutAt, goneDark, justJumped, onYourTail, scannedAt } from '../sim/ghostfight.js';
+import { beamOn } from '../sim/bargefight.js';
 import { soundFor } from '../sim/organfront.js';
 import { bubbleTakes } from '../sim/stormfortfight.js';
 import { WAKE_CAP, WAKE_TIME } from '../sim/wake.js';
@@ -560,10 +561,10 @@ export function lockWarning(sim) {
   return sim.lockingPlayer.length > 0 ? 'LOCK' : '';
 }
 
-/** The warning under the reticle while a Tether's tractor holds you (see the world's stepTethers), or ''. */
+/** The warning under the reticle while a Tether's tractor holds you (see the world's stepTethers), or a prison barge's beam (bargefight.js), or ''. */
 export function tractorWarning(sim) {
   for (const e of sim.enemies) if (e.alive && e.ai?.held === sim.player) return 'TRACTOR LOCK · BOOST TO BREAK FREE';
-  return '';
+  return beamOn(sim.boss, sim.player)?.held ? 'HELD · BOOST OR HIT ITS EMITTER' : '';
 }
 
 const WARSHIP_WARNS = Object.freeze({ side: 'BROADSIDE', bow: 'BOW GUN', drive: 'BREAK ASIDE', cannon: 'DRONE CANNON' }); // (the stream off its deck is seen, as every rammer is)
