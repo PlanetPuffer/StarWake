@@ -43,7 +43,7 @@ const MENDS = new Set(['dart', 'strafer', 'sniper', 'minelayer', 'frigate', 'shi
 /** The size of a navy's satellite in sector `number`: 0 small, 1 middling, 2 great. */
 export const satSize = (number) => LARGER.filter((from) => number >= from).length;
 
-/** The design of the satellite over the planet of `run`'s sector as you fly the space over it, or null: a navy's own planet, from SATS_FROM, with a fight above it that is not on you already, as an ambush is (the Bloom's: not yet). Never over your own base, whoever holds the space it is in: an attack on it (`fight`, or `both` once you have crossed) brings a cruiser of its own. */
+/** The design of the satellite over the planet of `run`'s sector as you fly the space over it, or null: a navy's own planet, from SATS_FROM, with a fight above it that is not on you already, as an ambush is (the Bloom's: not yet). Never over your own base, whoever holds the space it is in: an attack on it (`fight`, or `both` once you have crossed) has a force of its own. */
 export function satelliteOver({ planet, leg, spaceWaves, territory, sector, twist, fight, both }) {
   if (!planet || leg !== 'space' || fight || both || twist === 'ambush' || !((spaceWaves ?? 1) >= 1) || sector < SATS_FROM || territory?.kind !== 'rival' || bloomHeld(territory)) return null;
   return RIVAL_SATS[territory.sides[0]]?.[satSize(sector)].design ?? null;

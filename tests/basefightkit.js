@@ -99,7 +99,7 @@ export function withMore(base, id, n, level = 1) {
 
 /** The attack of `sim`, one fought in both places (src/sim/baseboth.js), gone on with in the other, as the run takes it there (run.js crossLeg), `o` as baseSim's; `also(record)` may change its record first. */
 export function crossed(sim, o, also = () => {}) {
-  const leg = sim.baseFight.inSpace ? 'surface' : 'space', run = crossLeg(runOf(o, leg), sim, leg);
+  const leg = sim.baseFight.inSpace ? 'surface' : 'space', run = crossLeg({ ...runOf(o, leg), fight: null }, sim, leg); // (only the record says what is fought, as by the debug key)
   also(run.both);
   return simOf(run, o, { quiet: withDefaults(o).quiet });
 }
