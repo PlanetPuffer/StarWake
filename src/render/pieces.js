@@ -1,5 +1,6 @@
 // Broken pieces of a stuff, from crumbs to boulders none of which is wider than a ship's wing: one instanced mesh, each
-// piece placed in its vertex shader. It shrinks to nothing as your ship comes to it, so none is flown through.
+// piece placed in its vertex shader. It shrinks to nothing as your ship comes near it, so none is flown through or crosses close by, and so far off
+// that it would be a speck.
 import * as THREE from 'three';
 import { grain } from './stones.js';
 
@@ -43,7 +44,8 @@ export function createPieces(count, stuff, rng, { attributes = {}, uniforms = {}
         vec3 p; float size, spin = aOwn.w * 40.0 + uTime * (aOwn.x - 0.5) * 1.6;
         ${place}
         float off = distance(p, cameraPosition);
-        size *= smoothstep(${far.toFixed(1)}, ${(far * 0.6).toFixed(1)}, off) * smoothstep(5.0 + size * 2.0, 15.0 + size * 3.0, distance(p, uShip)) * smoothstep(4.0 + size * 2.0, 12.0 + size * 6.0, off);
+        size *= smoothstep(off * 0.0015, off * 0.0035, size) // none so far off that it is only a speck
+          * smoothstep(${far.toFixed(1)}, ${(far * 0.6).toFixed(1)}, off) * smoothstep(10.0 + size * 3.0, 30.0 + size * 5.0, distance(p, uShip)) * smoothstep(8.0 + size * 3.0, 24.0 + size * 6.0, off);
         vec3 transformed = p + turnBy(normalize(aOwn.xyz - 0.5), spin) * (position * vec3(1.0, 0.6 + 0.7 * aOwn.y, 0.7 + 0.5 * aOwn.z) * size);
         vPiece = vec4(position, size); vHeart = aOwn.z; vShade = 0.65 + 0.7 * aOwn.y;`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uGrain; varying vec4 vPiece; varying float vHeart, vShade;')

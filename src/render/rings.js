@@ -6,7 +6,8 @@ import { RING_INNER, RING_OUTER } from '../gen/scene.js';
 import { NOISE_GLSL } from './glsl.js';
 import { createPieces } from './pieces.js';
 
-const PIECES = 3600, WIDE = 420, THICK = 7; // so many pieces, in a slab this wide round the camera, this far to each side of the rings
+const PIECES = 900, WIDE = 420, THICK = 7; // so many pieces, in a slab this wide round the camera, this far to each side of the rings
+const CLUMPS = 90, CLUMP = 45;             // in so many clumps, this wide, with clear gaps between
 
 const VERTEX = 'varying vec3 vAt, vEye; void main() { vAt = position; vEye = (inverse(modelMatrix) * vec4(cameraPosition, 1.0)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 const FRAGMENT = /* glsl */ `
@@ -46,7 +47,7 @@ p = cameraPosition + mod(aAt - cameraPosition + ${WIDE / 2}.0, ${WIDE}.0) - ${WI
 float up = dot(p - uHub, uUp);
 p += uUp * ((fract(up / ${WIDE}.0) - 0.5) * ${2 * THICK}.0 - up);
 float out_ = length(p - uHub);
-size = (0.35 + 1.6 * pow(max(aOwn.x, 0.0), 5.0)) * smoothstep(uSpan.x, uSpan.x + 30.0, out_) * smoothstep(uSpan.y, uSpan.y - 30.0, out_);`;
+size = (0.3 + 2.4 * pow(max(aOwn.x, 0.0), 4.0)) * smoothstep(uSpan.x, uSpan.x + 30.0, out_) * smoothstep(uSpan.y, uSpan.y - 30.0, out_);`;
 
 /**
  * The rings of `planet` (a sector plan's), of its colours `c0` to `c1`, its star at `starPos` and of `starColor`: `object`,
@@ -66,8 +67,11 @@ export function createRings(planet, [c0, c1], starPos, starColor) {
   const sheet = new THREE.Mesh(geometry, material);
   sheet.position.copy(hub);
   sheet.quaternion.copy(turn);
-  const rng = createRng(Math.round(planet.radius * 1000)).fork('rings'), pieces = createPieces(PIECES, 'ice', rng, {
-    attributes: { aAt: [Array.from({ length: PIECES * 3 }, () => rng.range(0, WIDE)), 3] },
+  const rng = createRng(Math.round(planet.radius * 1000)).fork('rings');
+  const clumps = Array.from({ length: CLUMPS }, () => [rng.range(0, WIDE), rng.range(0, WIDE), rng.range(0, WIDE)]);
+  const places = Array.from({ length: PIECES }, () => clumps[Math.floor(rng.range(0, CLUMPS))].map((c) => c + CLUMP * (rng.range(0, 1) - rng.range(0, 1)))).flat();
+  const pieces = createPieces(PIECES, 'ice', rng, {
+    attributes: { aAt: [places, 3] },
     uniforms: { uHub: { value: hub }, uUp: { value: up }, uSpan: { value: new THREE.Vector2(inner, outer) } }, pars: PARS, place: PLACE, far: WIDE / 2,
   });
   const object = new THREE.Group(), away = new THREE.Vector3();
