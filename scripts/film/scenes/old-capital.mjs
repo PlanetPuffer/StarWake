@@ -77,7 +77,7 @@ export const SCENES = {
   },
   fall: {
     words: 'It is harder than any other of its kind, and it falls like one', seconds: 9,
-    set: () => { meet(OLD, 40); aside(); const c = cap(); for (const [i, p] of c.parts.entries()) if (i % 3 === 0) p.alive = false; c.hullBar.hp = 1; c.core = { hp: 400, left: 1.5, foe: sim.capitals.find((o) => o !== c).id }; for (let i = 0; i < 60 && !c.breakup; i++) { aside(); run(1); } },
+    set: () => { meet(OLD, 40); aside(); const c = cap(); for (const [i, p] of c.parts.entries()) if (i % 3 === 0) p.alive = false; c.hullBar.hp = 1; c.core = { hp: 400, left: 20, foe: sim.capitals.find((o) => o !== c).id }; for (let i = 0; i < 40 && !c.fall; i++) { aside(); run(0.5); } c.fall.finish(); run(4); },
     fly: aside, ...along([720, 200, -620], [820, 260, -520], [0, 0, 0], [0, 0, 0]),
   },
 };
