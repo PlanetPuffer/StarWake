@@ -57,12 +57,12 @@ test("it is painted as its kind is, and its side's colour lies across it twice, 
     assert.ok(stern > 0 && bow < 0 && wide > thin && thin > 0 && uWhole.value === 1, `${id}: ${uBand.value.toArray()}`);
     assert.ok(side === 'compact' ? uMark.value.b > 2 * uMark.value.r : uMark.value.r > 2 * uMark.value.b, `${id}: whose it is`);
     // What it is told to paint them: its own hull, its own weapon, and the light they give off.
-    const [{ uPaint, uShare }] = found, { hull: own, weapon } = vehiclePaint(side, kind), at = (name) => SLOTS.indexOf(name), is = (name, hex) => assert.equal(uPaint.value[at(name)].getHex(), hex, `${id} ${name}`);
+    const [{ uPaint, uShare }] = found, { hull: own, weapon, band: { give } } = vehiclePaint(side, kind), at = (name) => SLOTS.indexOf(name), is = (name, hex) => assert.equal(uPaint.value[at(name)].getHex(), hex, `${id} ${name}`);
     is('body', own.body); is('patch', own.patch); is('accent', own.accent);
     for (const part of ['body', 'patch', 'accent']) is(MOUNT[part], weapon[part]);
     if (weapon.vein) is(MOUNT.vein, weapon.vein);
     if (weapon.shine) assert.equal(uShare.value[at(MOUNT.accent)], weapon.shine);
-    for (const name of ['body', 'patch', MOUNT.body, MOUNT.patch]) assert.ok(uShare.value[at(name)] > 0, `${id}: no light of its own on ${name}`);
+    for (const name of ['body', 'patch', MOUNT.body, MOUNT.patch]) assert.equal(uShare.value[at(name)], give, `${id}: the light of its own on ${name}`);
     // Pieces of its fans and tracks keep the band as it breaks up (wreckage.js).
     const { geometry, userData: { paintOf } } = hullOf(mesh), out = new Color(), { part, position: q, slot: slots } = geometry.attributes;
     let kept = 0;

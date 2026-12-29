@@ -30,10 +30,13 @@ test('a hulk is left where each vehicle fell, each that lives has its shadow and
   assert.ok(fell.size > 6 && hulks.some((m, k) => m.count > old[k]), 'hulks of this hour');
   assert.ok(burning >= 3);
   for (const m of hulks) for (const v of m.instanceMatrix.array) assert.ok(Number.isFinite(v));
-  // Burnt out, a weapon is the brown its hull is.
-  const count = (list, is) => { let n = 0; for (let i = 0; i < list.count; i++) if (is(list.getX(i))) n++; return n; }, brown = new THREE.Color(0x3a322d).r;
-  const bodies = ['compact', 'hegemony'].flatMap((side) => ['tank', 'siegegun', 'flaktank', 'rack', 'shield', 'greatrockets', 'arcgun'].map((kind) => { const k = createKit(); ATTACKERS[`${side} ${onField(side, kind)}`].draw(k); return count(k.finish().attributes.slot, (n) => SLOTS[n] === 'body' || SLOTS[n] === MOUNT.body); }));
-  assert.deepEqual(hulks.map((m) => count(m.geometry.attributes.color, (r) => Math.abs(r - brown) < 1e-6)).sort((a, b) => a - b), bodies.sort((a, b) => a - b));
+  // Burnt out, a weapon is the browns its hull is.
+  const count = (list, is) => { let n = 0; for (let i = 0; i < list.count; i++) if (is(list.getX(i))) n++; return n; }, rising = (list) => list.sort((a, b) => a - b);
+  const forms = ['compact', 'hegemony'].flatMap((side) => ['tank', 'siegegun', 'flaktank', 'rack', 'shield', 'greatrockets', 'arcgun'].map((kind) => { const k = createKit(); ATTACKERS[`${side} ${onField(side, kind)}`].draw(k); return k.finish().attributes.slot; }));
+  for (const [own, hex] of [['body', 0x3a322d], ['patch', 0x4a3f37]]) {
+    const brown = new THREE.Color(hex).r;
+    assert.deepEqual(rising(hulks.map((m) => count(m.geometry.attributes.color, (r) => Math.abs(r - brown) < 1e-6))), rising(forms.map((slot) => count(slot, (n) => SLOTS[n] === own || SLOTS[n] === MOUNT[own]))), own);
+  }
   const { armies, places } = sim.groundFight, alive = armies.reduce((n, a) => n + a.driven.list.filter((v) => v.ship.alive).length, 0) + places.flatMap((p) => [p.gun, p.bunker]).filter((e) => e?.alive).length;
   assert.equal(lights.geometry.instanceCount, alive);
   // Whose each is, and as large as what stands in it: a flak tank's the smallest, a heavy one's the largest; a post's is a ring.
