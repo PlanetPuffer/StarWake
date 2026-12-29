@@ -53,7 +53,7 @@ function garageCrew(m, state) {
   walk([[on(-3, 25, 0.3), on(9, 24, 0.3), 1], [on(26, 21), on(lift.x + 6, 20.5), 2]], 0);
   const [up] = garaged(state).filter((v) => v.on === 'lift' && v.hurt > 0);
   if (!up) return;
-  for (const [a, b] of [[-5, 3.4], [5.4, 2.6]]) m.add('weld', () => ({ at: on(lift.x + a, lift.z + b, HALL.floor + lift.up + 4.4) }), { size: 1.3 });
+  for (const [a, b] of [[-5, 3.4], [5.4, 2.6]]) { const here = { at: on(lift.x + a, lift.z + b, HALL.floor + lift.up + 4.4) }; m.add('weld', () => here, { size: 1.3 }); }
   walk([[on(lift.x - 6, lift.z + 7, HALL.floor + lift.up + 0.4), on(lift.x + 5, lift.z + 7.4, HALL.floor + lift.up + 0.4), 3]], 5);
 }
 /** At each of the dearest things broken: a repair craft over it that lets parts down, the sparks of the work, and on level ground by it, off the carts' way, the yard's fire cart; at the dearest another with it. */

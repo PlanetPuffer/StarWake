@@ -1,5 +1,5 @@
 // The Garage at Cairn (the ground war's design, §13d and §13e): its rules and money, its bay's repairs, its save, where its vehicles stand, that all drive round
-// it, that what is solid of it is what is drawn, and that with its sale shut nothing at all is changed.
+// it, that what is solid of it is what is drawn, and that with its sale shut none of it can be bought or seen.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -15,6 +15,8 @@ import { laneFor, openAt } from '../src/sim/basevehicles.js';
 import { mergeProgress } from '../src/sim/progress.js';
 import { SIGNS } from '../src/ui/basemap.js';
 import { baseMapModel } from '../src/ui/basemodel.js';
+import { baseSim } from './basefightkit.js';
+import { controls } from './simkit.js';
 
 GARAGE_SALE.open = true; // (row 19 of the ground war's list turns it; the last test is of it shut)
 const run = (base, ...acts) => acts.reduce((b, act) => { const r = tryAct(b, act); assert.ok(r.ok, `${JSON.stringify(act)}: ${JSON.stringify(r.why)}`); return r.base; }, base);
@@ -95,6 +97,13 @@ test('a wreck is made whole at once for a quarter of its price, or given up for 
   assert.equal(tryAct({ ...base, lots: { ...base.lots, l1: { id: 'builders', level: 1 } } }, { do: 'mark', at: 'veh0' }).ok, false, 'the yard is not for them');
 });
 
+test('what the bay was on paid for or given up, it begins anew with the next', () => {
+  const on = bayOn(hurtAt(with3('tank', 'tank'), 'veh0', 0));
+  assert.equal(on.lots.l10.cleared, 1);
+  for (const act of ['fix', 'salvage']) assert.equal(bayWork(hurtAt(run(on, { do: act, at: 'veh0' }), 'veh0', 0.5)).left, 2, act);
+  assert.equal(run(hurtAt(on, 'veh1', 0), { do: 'fix', at: 'veh0' }).lots.l10.cleared, 1, 'with another wreck it goes on');
+});
+
 test('as the tower falls the Garage and those that stood ready are broken, and those in its store are not', () => {
   const base = run(newBase(), build, buy('tank'), buy('tank'), buy('rack')), fell = fall(base, 'hegemony');
   assert.deepEqual([fell.lots.l10.broken, ...fell.vehicles.map((v) => v.broken)], ['fell', 'fell', 'fell', undefined]);
@@ -156,7 +165,18 @@ test('whoever attacks goes round it: the same ways by number, each clear of it, 
   });
   const [x, z] = garageAt([5, 0]);
   assert.ok(openAt(x, z) && !openAt(x, z, 7, true), 'where there is none its ground is open, as it was');
-  assert.deepEqual(laneFor(9, 'tank', 0).points[3], laneFor(9, 'tank', 0, false, WAYS).points[3]);
+  assert.notDeepEqual(laneFor(9, 'tank', 0).points.at(-9), laneFor(9, 'tank', 0, false, WAYS_BY_GARAGE).points.at(-9), 'each set has lanes of its own');
+});
+
+test('a fight on a base with a Garage has it on the ground, broken or not; one without has not', () => {
+  const [x, z] = garageAt([5, 0]), fought = (base) => baseSim({ base, by: 'compact' }), lots = { l10: { id: 'garage', level: 3 } }, on = { ...BASE_STATES.fight, lots: { ...BASE_STATES.fight.lots, ...lots } };
+  for (const [base, has] of [[BASE_STATES.fight, false], [on, true], [hit(on), true]]) {
+    const sim = fought(base);
+    assert.equal(sim.terrain.open(x, z, 4), !has, 'the rigs’ ground');
+    for (let t = 0; t < 90 && !sim.baseFight.vehicles.length; t += 1 / 30) sim.step(1 / 30, controls(sim));
+    assert.ok(sim.baseFight.vehicles.length > 0);
+    assert.ok(sim.baseFight.vehicles.every((v) => Boolean(v.lane.way.garage) === has), 'the ways they come by');
+  }
 });
 
 test('its vehicles stand on its floors, clear of each other, the heavy ones at the wide door; the hurt are on the lift and by it', () => {

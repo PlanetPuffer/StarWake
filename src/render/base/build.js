@@ -6,7 +6,7 @@ import { createRng } from '../../core/rng.js';
 import { FILL, HALLS, LEVEL, LOTS, OUTPOSTS, SECTIONS, SPOTS, STRIP, STRIP_DECK, WALL, brink, edgeX, grownBy, sideOf, spotHigh, topAt, wallAt } from '../../gen/baseplan.js';
 import { BUILDINGS, HIGH, TOWN, emptyLot } from './buildings.js';
 import { lift, spout } from './cliff.js';
-import { GARAGE, HALL, hallEnd, liftAt } from '../../gen/garageplan.js';
+import { GARAGE, HALL, garageAt, hallEnd, liftAt } from '../../gen/garageplan.js';
 import { GARAGE_HIGH, garage } from './garage.js';
 import { berthsIn } from './parked.js';
 import { farGuns, outpost } from './outpost.js';
@@ -113,7 +113,7 @@ function garageLot(c, { level, bay, broken, mending }) {
   const { x, z, yaw } = GARAGE, from = c.s.mark(), lit = c.glow.mark(), leaves = c.vines.mark(), mid = (hallEnd(level) - 22) / 2, h = GARAGE_HIGH[level - 1], lift = liftAt(level);
   within(c, [x, LEVEL + 0.3, z], yaw, () => garage(c, level, bay));
   if (!broken) return;
-  const none = () => -1e6, at = (a, b) => [x + a * Math.cos(yaw) + b * Math.sin(yaw), z - a * Math.sin(yaw) + b * Math.cos(yaw)];
+  const none = () => -1e6, at = (a, b) => garageAt([a, b]);
   // Its back wall, its two ends and its watch tower stand yet, torn off at uneven heights; what those walls held up between them is down: a floor kept there would hang on nothing.
   const x1 = hallEnd(level), torn = (p, q) => 0.5 + 0.34 * Math.sin(p * 0.31 + 1.3) * Math.cos(q * 0.27 + 0.4) + 0.12 * Math.sin(p * 0.9 + q * 0.7);
   c.s.wreck(from, (p, q) => {

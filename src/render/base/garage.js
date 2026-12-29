@@ -85,12 +85,12 @@ function ramp(c) {
       s.quad([k, u, z0], [k, v, z1], [k, v + 1.5, z1], [k, u + 1.5, z0], P.edge); s.quad([k + e * 0.9, low(u), z0], [k + e * 0.9, u + 1.5, z0], [k + e * 0.9, v + 1.5, z1], [k + e * 0.9, low(v), z1], P.white);
       if (i % 2) glow.box([0.5, 0.45, 0.9], [k + e * 0.45, u + 1.5, z0], L.gold);
     }
-    if (i % 3 === 1) for (const e of [-1, 1]) s.quad([x + e * 0.2, u + 0.09, z0], [x + e * 3.4, u + 0.09, z0 + 2], [x + e * 3.4, u + 0.09 - (v - u) * 0.0, z0 + 2.8], [x + e * 0.2, u + 0.09 + (v - u) * 0.27, z0 - 0.8], P.edge);
+    if (i % 3 === 1) for (const e of [-1, 1]) s.quad([x + e * 0.2, u + 0.09, z0], [x + e * 3.4, u + 0.09, z0 + 2], [x + e * 3.4, u + 0.09, z0 + 2.8], [x + e * 0.2, u + 0.09 + (v - u) * 0.27, z0 - 0.8], P.edge);
   }
   for (const e of [a - 0.9, b + 0.9]) s.quad([e, -4, foot], [e, y0 + 1.5, foot], [e + (e < x ? 0.9 : -0.9), y0 + 1.5, foot], [e + (e < x ? 0.9 : -0.9), -4, foot], P.white);
   for (const t of [0.42, 0.62, 0.82, 1]) { const [, z] = at(t), y = lie(t); s.box([half * 2 + 1.4, y + 4.4, 1.7], [x, -6, z], P.shell, { cut: 0.4 }); s.box([half * 2 + 3, 1.2, 2.6], [x, Math.max(0.2, y - 3), z], P.edge, { cut: 0.5 }); }
   const deck = B - top; s.box([half * 2 + 1.8, 2, -deck + 0.6], [x, h - 2, (B + top) / 2], P.edge, { cut: 1.2, cap: P.deck }); // the landing at its head, and the way in behind the bays
-  s.box([half * 2 - 1, 1.5, 0.9], [x - 0.3, h, B + 0.6], P.white, { cut: 0.2, cap: P.rose }); s.box([0.9, 1.5, -deck], [a - 0.3, h, (B + top) / 2], P.white, { cap: P.rose }); for (const z of [B + 1.4]) s.box([half * 2, h + 4, 1.8], [x, -6, z], P.shell);
+  s.box([half * 2 - 1, 1.5, 0.9], [x - 0.3, h, B + 0.6], P.white, { cut: 0.2, cap: P.rose }); s.box([0.9, 1.5, -deck], [a - 0.3, h, (B + top) / 2], P.white, { cap: P.rose }); s.box([half * 2, h + 4, 1.8], [x, -6, B + 1.4], P.shell);
   hang(c, [a - 0.9, h + 0.4, top], [a - 0.9, h + 0.4, B + 0.6], 7, 0.3);
 }
 /** The repair bay: a round lift on a ram under a curved gantry whose two arms reach over what stands on it, a marked pad for the next, and at level II a crane over that one too; at III a second pair of arms. */

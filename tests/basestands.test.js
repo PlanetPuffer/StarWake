@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { BASE_PLAN, FILL, LEVEL, LOTS, OUTPOSTS, POST_FLOOR, POST_STRIP, SPOTS, TOWN_FOOT, WAYS_BY_GARAGE, bare, onPost } from '../src/gen/baseplan.js';
+import { BASE_PLAN, FILL, LEVEL, LOTS, OUTPOSTS, POST_FLOOR, POST_STRIP, SPOTS, TOWN_FOOT, WAYS, WAYS_BY_GARAGE, bare, onPost } from '../src/gen/baseplan.js';
 import { createTerrain } from '../src/gen/terrain.js';
 import { portAt, portPlan } from '../src/gen/baseport.js';
 import { drawPiece, piecesOf } from '../src/render/base/build.js';
@@ -58,12 +58,12 @@ test('the houses of the town are solid and never break; what is broken or not bo
 test('no gun of yours stands inside a solid, and every way in is open but at its own section of wall', () => {
   const stands = standing(levels(3));
   for (const spot of SPOTS) if (spot.zone !== 'wall') for (const s of stands) assert.ok(gapTo(s, new Vector3(spot.x, LEVEL + 5, spot.z)) > 4, `${spot.id} in ${s.id} ${s.at}`);
-  for (const way of WAYS_BY_GARAGE) way.points.forEach(([ax, az], i) => {
+  for (const way of [...WAYS, ...WAYS_BY_GARAGE]) way.points.forEach(([ax, az], i) => {
     if (i === way.points.length - 1) return;
     const [bx, bz] = way.points[i + 1], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 4);
     for (let k = 0; k <= n; k++) {
       const p = new Vector3(ax + ((bx - ax) * k) / n, LEVEL + 4, az + ((bz - az) * k) / n);
-      for (const s of stands) if (s.at !== `wall${way.section}`) assert.ok(gapTo(s, p) > 2, `the way to ${way.section} meets ${s.id} ${s.at} at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`);
+      for (const s of stands) if (s.at !== `wall${way.section}` && (way.garage || s.id !== 'garage')) assert.ok(gapTo(s, p) > 2, `the way to ${way.section} meets ${s.id} ${s.at} at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`);
     }
   });
 });

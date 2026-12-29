@@ -365,7 +365,7 @@ const ACTS = {
     if (!t?.broken) return no({ unknown: true });
     const after = put(base, at, record(at, t, { broken: false }));
     const why = kind === 'spot' ? noSection(base, at) ?? over(base, after) : kind === 'ship' ? noHangar(base) : kind === 'veh' ? noGarage(base) : null;
-    return why ? no(why) : done(base, after, fixPrice(base, t));
+    return why ? no(why) : done(base, rested(after), fixPrice(base, t));
   },
   /** What is broken given up where it is (never the port, an outpost or the satellite: what is under its top level still stands), or a defence sold out of the store. */
   salvage(base, { at }) {
@@ -373,7 +373,7 @@ const ACTS = {
     if (!t || (!t.broken && !stored) || IN_LEVELS.includes(placeOf(at))) return no({ unknown: true });
     if (stored && sellsFor(base, at) === null) return no({ given: true });
     if (placeOf(at) === 'wall' && base.spots[`w${at.slice(4)}`]) return no({ gunOn: true });
-    return done(base, put(base, at, null), -salvageOf(t));
+    return done(base, rested(put(base, at, null)), -salvageOf(t));
   },
   /** The yard's next, or (marked already) the cheapest again. */
   mark(base, { at }) {
@@ -438,7 +438,6 @@ export function baseAct(progress, act) {
 export function breakAt(base, at) {
   const t = thingAt(base, at);
   if (!t || t.broken || at === 'tower') return base;
-  if (placeOf(at) === 'veh') return hurtAt(base, at, 0);
   const next = put(base, at, record(at, t, { broken: true }));
   return placeOf(at) === 'wall' ? breakAt(next, `w${at.slice(4)}`) : next;
 }
@@ -493,6 +492,14 @@ export function bayWork(base) {
   const { bay = 1, cleared = 0 } = garageOf(base), all = vehKeys(base), hurt = all.filter((at) => keptAt(base, at).hull !== undefined);
   const at = hurt.length ? hurt : all.filter((k) => keptAt(base, k).broken).slice(0, BAY_WRECKS[bay - 1]);
   return at.length ? { at, left: Math.max(1, BAY_EVERY[bay - 1] - cleared) } : null;
+}
+
+/** `base` with the bay's count begun anew where nothing is left for it: what it was on was paid for, or given up. */
+function rested(base) {
+  const garage = garageOf(base);
+  if (!garage?.cleared || garage.broken || bayWork(base)) return base;
+  const { cleared, ...kept } = garage;
+  return put(base, GARAGE.id, kept);
 }
 
 /** `base` with one more sector cleared: what the bay is on nearer to whole, or whole, for nothing. */

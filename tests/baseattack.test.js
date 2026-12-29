@@ -435,6 +435,13 @@ test('what the take-off calls broken is what the build map lists: the armour, no
   assert.equal(brokenIn(fall(armoured, 'hegemony')), keysOf(armoured).length);
 });
 
+test('a sector cleared is one for the Garage’s bay too, once', () => {
+  const base = { ...newBase(), lots: { l10: { id: 'garage', level: 1 } }, vehicles: [{ id: 'tank', make: 'compact', level: 1, hull: 0.5 }] }, run = { ...at(1, { base }), ...PLAIN };
+  assert.equal(atWarp(atWarp(run, over()), over()).base.lots.l10.cleared, 1);
+  const next = atWarp(on(run), over()).base;
+  assert.deepEqual([next.vehicles, next.lots.l10], [[{ id: 'tank', make: 'compact', level: 1 }], { id: 'garage', level: 1 }]);
+});
+
 test('the yard counts sectors cleared, over runs, once each, and a visit counts none', () => {
   const base = breakAt(breakAt({ ...newBase(), lots: { l1: { id: 'builders', level: 1 }, l2: { id: 'radar', level: 1 } } }, 's1'), 'l2'); // 75 and 200 to fix, three sectors each
   const progress = { ...startingProgress(1), base }, broken = (b) => keysOf(b).filter((k) => thingAt(b, k).broken);

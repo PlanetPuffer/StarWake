@@ -579,7 +579,7 @@ export function createBaseMap({ onAct, onRefused = () => {}, onLeave = () => {},
     const does = (act) => (letter === 'down' ? act.do === 'move' && act.to === 'store' : act.do === letter);
     const panel = move ? null : baseMapModel(progress, { ...ui(), move: null, pick: target }, { readOnly }).panel;
     const acts = panel ? [...panel.buttons, ...panel.parts.flatMap((p) => p.rows).filter((r) => r.key === target).flatMap((r) => [r.btn, ...(r.moves ?? [])]).filter(Boolean)] : [];
-    const b = acts.find((x) => does(x.act));
+    const b = acts.find((x) => x.act.at === target && does(x.act)); // (a vehicle's panel is its Garage's, whose own buttons are not the vehicle's)
     if (!b) {
       if (!move && thingAt(progress.base, target)?.broken) onRefused();
       return;

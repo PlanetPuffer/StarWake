@@ -2,11 +2,12 @@
 // off, and tall grass. Each kind is one draw. They stand where nothing ever will, so what is bought moves none of them.
 import * as THREE from 'three';
 import { createRng } from '../../core/rng.js';
-import { CARTWAYS, LOWER, OUTPOSTS, bare, baseNoise as f, brink, inWall, lowerBrink, offWay, topAt } from '../../gen/baseplan.js';
+import { CARTWAYS, LOWER, OUTPOSTS, WAYS_BY_GARAGE, bare, baseNoise as f, brink, inWall, lowerBrink, offWay, topAt } from '../../gen/baseplan.js';
 import { radialFog } from '../fog.js';
 import { CLEAR } from './cliff.js';
 import { inWay } from './outpost.js';
 import { offGarage } from '../../gen/garageplan.js';
+const ROUND_IT = WAYS_BY_GARAGE.filter((w) => w.from === 'north-west').flatMap(({ points, breach }) => { const inside = points.slice(breach); return [...inside, ...inside.toReversed()]; }); // (there and back: offWay goes round)
 import { hash } from './parts.js';
 import { TAU, createSoup } from './soup.js';
 import { BAY, offPlates } from './traffic.js';
@@ -117,7 +118,7 @@ export function createPlants(terrain) {
     },
     /** The outposts that stand (base.js `posts`) have their hilltops clear, and the `garage`, if it stands, the ground it is on. */
     round(theirs = {}, garage = false) {
-      const now = `${Object.keys(theirs).join()} ${garage}`, cut = (t, w) => garage && offGarage(t.x, t.z) < w;
+      const now = `${Object.keys(theirs).join()} ${garage}`, cut = (t, w) => garage && (offGarage(t.x, t.z) < w || offWay(ROUND_IT, t.x, t.z) < 12); // (its ground, and the way their vehicles take round it)
       if (now === posts) return;
       posts = now;
       for (const t of top) t.felled = (onHill(t) && inWay(theirs, t.x, t.z, t.size * 0.6)) || cut(t, 16 + t.size * 0.5);
