@@ -469,7 +469,7 @@ side, `src/render/capitallook.js` what shows.
   wall stands at the after end of each, with its arm over it, not across the mouth as the mockup drew it. The ward runs along the
   edges of the Meridian's back, and along the Bastion's upper terraces.
 - **Broken**, what was built stays on the ship with its lights out and its engines cold, and is lit again as the part is fixed.
-- **The rival's capital** never shows any of it: that is PR 4.
+- **The rival's capital** never shows any of it, but for one you left (PR 4, below).
 
 **Measured** (`fleetwar.mjs --levels`, sector 8, both navies, the same battles for each column; bays, engines and decks at two)
 
@@ -774,3 +774,31 @@ by about 5). You fly on your own hull.
   are the same to the last bit. No band or limit was changed.
 
 **Not checked**: by a person at the keyboard; whether 10,000 feels fair; the clang, heard in a fight. The ship shown in the hangar has no plates.
+
+## PR 4, your old ship and the rival's scars (2026-12-28)
+`src/sim/capitalstate.js` has all of it that is known (`foesOf`), shown (`meetShip`) and left (`scarsAfter`); `src/render/capitallook.js` and
+`capitalscars.js` how it looks. The Hive-ark's page is a PR of its own.
+
+**Rulings**
+- **What works round the ship is laid up on it.** Shield plates and platforms stop shots and fire, drones mend and the tug pays, so an old ship
+  with them out would not be of ordinary strength, and drawn without that they would be a lie: your shots would pass through a plate. So they
+  are folded on its hull: plates against its flanks, platforms on its bow, drones and tug on its back. You see all you bought, and that it is
+  not at work. Its own upgrades show nothing on the ship while it is yours; on the old one what they work with stands by
+  (Shelter's projectors and Pull-back's winches; the Foundry's shop and racks of axe plates). All are pieces of the hull's mesh: no draw more.
+- **Whose ship it is**: any navy's you have standing with, or a ship of yours on record. Its crew know you with nothing bought too.
+- **The line** comes a second after it is in, or as you leave your bay in a battle, from the ship by its name: one of four, "That pilot flew from
+  our deck." the first. Text in the comms, as every line in the game is: none is a recording.
+- **The side screen** says "whole" or how many parts are broken. On the Bloom's card it leaves out that you will meet it: a Bloom
+  pilot meets no navy's capital. A Bloom pilot leaving is told nothing: the ark is not in the war.
+- **Scars** are kept by the campaign, added to by each battle or raid the ship comes home from, and carried from sector to sector in a run. Gone: as
+  it is destroyed, as its bar falls, with the campaign, and as you change sides. One crippled in a raid and never finished jumps away and is burnt
+  all over. Three burns to a part on each flank, its lights out there, in the shaders its fires are drawn by.
+- An old ship of yours can carry scars too: they are of the war you now fight, not the damage you left it with.
+
+**Measured**
+- `simtrace` against the PR's base: every fight the same to the last bit. A battle and a raid against an old ship, scarred or not, are the
+  same to the last bit as against one nobody improved (`tests/oldcapital.test.js`).
+- `gpuframe`, High, a raided Bastion filling the view: plain 5.1 ms, your old ship 5.2, one burnt in all four parts 6.3; 95 draws each. The burns
+  are paid for only by a ship that has them.
+
+**Not checked**: by a person at the keyboard; how soon in play a rival's ship is met twice in one war.

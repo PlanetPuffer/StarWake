@@ -306,6 +306,8 @@ whole. Each tool's own header says more.
 - `node tests/tools/wardenfight.mjs [--how chase,round,over] [--guns pulse,scatter] [--second seeker] [--hands average,good] [--sector 8] [--seeds 8] [--try hull=80,turn=0.3]`:
   one warden fought alone by a scripted hand that flies straight at it, round it or over it: how long it lasts and what it lands; `--shots`: the share of
   its bolts that land on somebody who flies straight and who turns, by distance (`--role gunboat` for another's); `--wing`: what a beacon's wing does to it. For any change to its numbers.
+- `npm run film -- old-capital <out folder>`: the ship you left met as an enemy, 48 s: the side screen, its jump in and its crew's line, what is laid up on it, and a rival's
+  scars. `npm run shot -- old-capital`: it beside one nobody improved and a scarred one; `npm run gpuframe -- --scenes raidnearbastion,raidold,raidscarred`.
 - `npm run film -- planet-warden <out folder>`: a warden waiting, rising, its plough struck, gone over, felled, and the other two sides', 48 s.
 - `node tests/tools/grazerflight.mjs [--biomes rocky,ice,...] [--planets 35] [--from 1] [--seconds 60]`: pairs of grazers flown over many planets,
   with somebody passing over and with somebody on their tail: how many flew into the ground (it fails on one), the least room under them, how

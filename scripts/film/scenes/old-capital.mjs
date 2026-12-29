@@ -35,7 +35,7 @@ const along = (a, b, p, q) => {
 
 export const SCENES = {
   side: {
-    words: 'Before you change sides', seconds: 9,
+    words: 'Before you change sides', seconds: 8,
     set: () => {
       inShip('wayfarer', { side: 'hegemony' });
       sector();
@@ -47,11 +47,11 @@ export const SCENES = {
     fly: (u) => at(u, 0.25, 'open', () => click('.dock-switch')), eye: () => f.position.clone().add(v(0, 5, 20)), at: () => f.position,
   },
   jump: { words: 'You meet your old ship', seconds: 5, set: () => { meet(OLD, 0.1); aside(); }, fly: aside, ...along([620, 120, -760], [560, 150, -640], [0, 0, -60], [0, 0, 0]) },
-  line: { words: '', seconds: 8, seat: true, top: 150, set: () => meet(OLD, 4) },
+  line: { words: '', seconds: 7, seat: true, top: 150, set: () => meet(OLD, 4) },
   flank: { words: 'All you bought for it: the shield plates and platforms laid up on its hull', seconds: 7, set: () => { meet(OLD, 14); aside(); }, fly: aside, ...along([330, 60, -420], [330, 70, 60], [120, 0, -220], [130, 0, 60]) },
   bow: { words: 'It fights whole and at ordinary strength, and uses none of it', seconds: 6, set: () => { meet(OLD, 14); aside(); }, fly: aside, ...along([170, 190, -560], [210, 230, -160], [10, 40, -340], [20, 50, 0]) },
   broke: {
-    words: 'Break a rival’s ship, and it goes home', seconds: 5,
+    words: 'Break parts of a rival’s ship, and it goes home', seconds: 4,
     set: () => { meet({ ships: {}, scars: null }, 14); aside(); for (const p of cap().parts.filter((q) => q.role === 'bay').slice(0, 4)) p.alive = false; run(3); }, fly: aside, ...along([420, 90, -420], [400, 100, -300], [150, -10, -170], [150, -10, -150]),
   },
   again: { words: 'Meet it again in the same war, and the scars are there', seconds: 7, set: () => { meet({ ships: {}, scars: { side: 'hegemony', broken: ALL } }, 14); aside(); }, fly: aside, ...along([400, 90, -420], [390, 120, 260], [150, -10, -170], [130, 10, 220]) },

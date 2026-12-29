@@ -72,14 +72,14 @@ vec4 breachAt( vec3 at, float time ) {
   if ( uScars > 0.5 ) { // old burns, cold: soot and a torn hole, no fire
     vec3 side = vec3( abs( at.x ), at.yz );
     vec2 grain = vec2( at.z, at.x + at.y );
-    float rough = -1.0;
+    float rough = -1.0, less = at.x < 0.0 ? 0.8 : 1.0; // never quite the same to port
     for ( int i = 0; i < ${SCARS}; i ++ ) {
       if ( float( i ) >= uScars ) break;
-      vec3 d = ( side - uScar[ i ].xyz ) / ( uScar[ i ].w * ( at.x < 0.0 ? 0.8 : 1.0 ) ); // never quite the same to port
-      float r2 = dot( d, d );
-      if ( r2 > ${(SCAR * SCAR).toFixed(1)} ) continue;
+      vec3 d = side - uScar[ i ].xyz;
+      float r2 = dot( d, d ), size = uScar[ i ].w * less;
+      if ( r2 > ${(SCAR * SCAR).toFixed(1)} * size * size ) continue;
       if ( rough < 0.0 ) rough = breachNoise( grain * 0.09 ) * 0.65 + breachNoise( grain * 0.31 ) * 0.35;
-      float r = sqrt( r2 ) + 26.0 * ( rough - 0.5 );
+      float r = sqrt( r2 ) / size + 26.0 * ( rough - 0.5 );
       all.x = max( all.x, 1.0 - smoothstep( ${(SCAR * 0.45).toFixed(1)}, ${(SCAR * 0.9).toFixed(1)}, r ) );
       all.y = max( all.y, 0.9 * ( 1.0 - smoothstep( ${(SCAR_HOLE - 2).toFixed(1)}, ${SCAR_HOLE.toFixed(1)}, r ) ) );
     }
