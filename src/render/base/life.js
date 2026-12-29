@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { ON_PADS } from '../../gen/baseberths.js';
 import { LEVEL, PADS, grownBy, topAt } from '../../gen/baseplan.js';
-import { GARAGE, HALL, garageAt, liftAt } from '../../gen/garageplan.js';
+import { GARAGE, HALL, garageAt, liftAt, offGarage } from '../../gen/garageplan.js';
 import { flock, glowSkin, glowsOf } from './air.js';
 import { CARS, water } from './cliff.js';
 import { COVER, LAMP, cover, sirensOn } from './cover.js';
@@ -25,11 +25,14 @@ const FLOCKS = [[-60, LEVEL - 24, 470, 95], [500, LEVEL + 12, 335, 62]]; // by t
 const onGround = (x, z, up = 0.3) => [x, topAt(x, z) + up, z];
 
 const people = (m) => COATS.forEach((coat, k) => m.shape(`hand ${k}`, hand(coat)));
-/** By the strip: a crew at the second pad, behind and before the ships that stand there or, with none, round a small plane; a cart; and a tug that tows another plane round. */
-function crew(m, { ships }) {
+/** What the Garage's crew is at: null with none that stands, else whether something hurt is on its lift. */
+const mends = (state) => { const g = state.lots[GARAGE.id]; return !g || g.broken ? null : garaged(state).some((v) => v.on === 'lift' && v.hurt > 0); };
+/** By the strip: a crew at the second pad (with a Garage two or three of them are over there: there are no more movers than there were), behind and before the ships that stand there or, with none, round a small plane; a cart; and a tug that tows another plane round. */
+function crew(m, state) {
+  const { ships } = state, mended = mends(state), here = 7 - (mended === null ? 0 : mended ? 3 : 2);
   const [x, z] = PADS[1], y = topAt(x, z) + 1, K = 0.62;
   people(m); m.shape('plane', plane); m.shape('tug', tug); m.shape('cart 0', cart(0));
-  const work = (spot, jobs) => jobs.forEach(([a, b, coat], i) => m.add(`hand ${coat}`, road([[...spot(a), 0], [...spot(b), 0.2], [...spot(b), 0.5], [...spot(a), 0.7], [...spot(a), 1]]), { period: 13 + 3 * i, phase: i * 0.29, step: 8, size: 0.72 }));
+  const work = (spot, jobs) => jobs.slice(0, here).forEach(([a, b, coat], i) => m.add(`hand ${coat}`, road([[...spot(a), 0], [...spot(b), 0.2], [...spot(b), 0.5], [...spot(a), 0.7], [...spot(a), 1]]), { period: 13 + 3 * i, phase: i * 0.29, step: 8, size: 0.72 }));
   if (!ships[1]) {
     m.shape('gear', gear); m.add('gear', () => ({ at: [x, y, z], yaw: Math.PI / 2 }), { size: K }); m.add('plane', () => ({ at: [x, y, z], yaw: Math.PI / 2 }), { size: 0.9 });
     work(([a, b]) => [x + b * K, y, z - a * K], [[[3.4, -1.6], [3.4, -2.6], 1], [[-2.6, -3], [-2.6, -4], 0], [[-5.4, -2], [-2.8, 1.4], 2], [[4.6, 3.6], [2.6, 4.4], 1], [[-5.2, 3], [-5.4, -6], 3], [[7.5, -1], [7.8, 5], 2], [[0.6, 7.4], [-1.4, 7.2], 0]]);
@@ -45,15 +48,15 @@ function crew(m, { ships }) {
 }
 /** At the Garage, a crew of two before its doors; and while something hurt is on the lift, the sparks of the work on it, and one more by it. */
 function garageCrew(m, state) {
-  const { level, broken: down } = state.lots[GARAGE.id] ?? {};
-  if (!level || down) return;
+  const mended = mends(state), { level } = state.lots[GARAGE.id];
+  if (mended === null) return;
   const lift = liftAt(level), on = (a, b, up = 0.75) => { const [x, z] = garageAt([a, b]); return [x, LEVEL + up, z]; };
   people(m); m.shape('weld', weld);
   const walk = (list, i) => list.forEach(([a, b, coat], j) => m.add(`hand ${coat}`, road([[...a, 0], [...b, 0.24], [...b, 0.52], [...a, 0.76], [...a, 1]]), { period: 17 + 4 * j + i, phase: 0.37 * j, step: 8, size: 0.72 }));
   walk([[on(-3, 25, 0.3), on(9, 24, 0.3), 1], [on(26, 21), on(lift.x + 6, 20.5), 2]], 0);
-  const [up] = garaged(state).filter((v) => v.on === 'lift' && v.hurt > 0);
-  if (!up) return;
-  for (const [a, b] of [[-5, 3.4], [5.4, 2.6]]) { const here = { at: on(lift.x + a, lift.z + b, HALL.floor + lift.up + 4.4) }; m.add('weld', () => here, { size: 1.3 }); }
+  if (!mended) return;
+  const spark = { at: on(lift.x - 5, lift.z + 3.4, HALL.floor + lift.up + 4.4) };
+  m.add('weld', () => spark, { size: 1.3 });
   walk([[on(lift.x - 6, lift.z + 7, HALL.floor + lift.up + 0.4), on(lift.x + 5, lift.z + 7.4, HALL.floor + lift.up + 0.4), 3]], 5);
 }
 /** At each of the dearest things broken: a repair craft over it that lets parts down, the sparks of the work, and on level ground by it, off the carts' way, the yard's fire cart; at the dearest another with it. */
@@ -67,7 +70,7 @@ function mending(m, state, top) {
   for (const [n, [x, z, wide]] of broken(state).slice(0, MOST).entries()) {
     const taken = [], carts = n ? 1 : 2;
     for (let d = wide + 6; d < wide + 40 && taken.length < carts; d += 4) for (let k = 0; k < 24 && taken.length < carts; k++) { // on the south side first, where it is seen
-      const a = 90 * DEG + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 15 * DEG, p = [x + Math.cos(a) * d, z + Math.sin(a) * d], y = offWays(p, 9) && taken.every((q) => Math.hypot(q[0] - p[0], q[2] - p[1]) > 12) ? level(top, p, 6) : null;
+      const a = 90 * DEG + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 15 * DEG, p = [x + Math.cos(a) * d, z + Math.sin(a) * d], y = offWays(p, 9) && (!state.lots[GARAGE.id] || offGarage(...p) > 9) && taken.every((q) => Math.hypot(q[0] - p[0], q[2] - p[1]) > 12) ? level(top, p, 6) : null;
       if (y !== null && Math.abs(y - topAt(...p)) < 1) taken.push([p[0], y, p[1]]);
     }
     taken.forEach((at, i) => m.add(i ? 'cart 0' : 'fire cart', () => ({ at, yaw: Math.atan2(x - at[0], z - at[2]) + 0.5 + i }), { size: 1.3 }));

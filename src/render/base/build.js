@@ -126,7 +126,7 @@ function garageLot(c, { level, bay, broken, mending }) {
   for (const [k, [a, b, R]] of [[mid, 6, 12], [mid - 13, -4, 9], [mid + 14, 2, 10], [lift.x, lift.z, 8]].entries()) { const [p, q] = at(a, b); rubble(c, [p, LEVEL + 2.6, q], R, 4.5 + 3 * hash(k, 5), k + 50); }
   const [p, q] = at(mid, -4), [u, v] = at(lift.x - 8, 0);
   c.burns.push([p, LEVEL + 5, q, 40], [u, LEVEL + 4, v, 24]);
-  if (mending) within(c, [p, LEVEL + 2.5, q], yaw, () => scaffold(c, [44, Math.min(28, h * 0.8), 30]));
+  if (mending) within(c, [p, LEVEL + 2.5, q], yaw, () => scaffold(c, [44, Math.min(23, h * 0.8), 30]));
   else { const [k, m] = at(mid + 9, 3); c.smoke.push([p, LEVEL + 9, q, 1.7], [u, LEVEL + 5, v, 0.8]); c.fires.push([k, LEVEL + 6, m, 6]); }
 }
 /** Before a ship at home as many lamps as its level; where a broken one stands, soot and a thin smoke; what the yard is on, in scaffolding. */

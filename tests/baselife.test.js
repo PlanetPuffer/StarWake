@@ -35,7 +35,7 @@ function standing(state) {
   m.finish();
   plants.terraces(shade.top, landings(state, shade.top));
   plants.round({});
-  plants.round(state.posts);
+  plants.round(state.posts, 'l10' in state.lots);
   const trees = [], [near, , wild, , town] = plants.group.children, at = new THREE.Matrix4(), size = new THREE.Vector3(), foot = new THREE.Vector3(), q = new THREE.Quaternion();
   for (const mesh of [near, wild, town]) for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, at); at.decompose(foot, q, size); if (mesh !== wild || (Math.hypot(foot.x + 80, foot.z - 420) < 150)) trees.push([...foot.toArray(), size.x, size.y]); }
   return { pieces: [...pieces.filter(([name]) => name !== 'cranes'), ...ships], m, sky, // (the port's cranes stand only while nothing moves)
