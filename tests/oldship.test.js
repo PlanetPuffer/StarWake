@@ -126,11 +126,12 @@ test('a leader leaves its bay in plates, which take the blow before its hull; a 
   assert.equal(seen.filter((x) => x.type === 'oldShipUses' && x.what === 'armour').length, 1);
   assert.ok(seen.some((x) => x.type === 'spawn' && x.ship.berth?.lead && x.ship.plates));
   assert.ok(!seen.some((x) => x.type === 'spawn' && x.ship.berth?.kind === 'swarm' && !x.ship.berth.lead && x.ship.plates));
-  const e = sim.enemies.find((x) => x.alive && x.carrier === sim.foeShip.id && !x.mount && !(x.arrival > 0));
+  const e = sim.enemies.find((x) => x.alive && x.carrier === sim.foeShip.id && !x.mount && !x.dock && !(x.arrival > 0));
   e.plates = raiderSet();
   e.dmg.shield = e.dmg.shieldMax = 0;
   e.dmg.hull = e.dmg.hullMax = 400;
-  const out = breakPart(sim, e, 60);
+  const out = [];
+  for (let i = 0; i < 20 && !out.some((x) => x.type === 'hit' && x.targetId === e.id); i++) out.push(...breakPart(sim, e, 60)); // it flies
   assert.ok(out.some((x) => x.type === 'hit' && x.targetId === e.id));
   assert.ok(e.dmg.hull > 340 && e.plates.some((l) => l < 1), `${e.dmg.hull} ${e.plates}`);
 });

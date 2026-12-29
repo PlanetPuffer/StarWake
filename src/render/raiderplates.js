@@ -29,7 +29,10 @@ function plateGeometry() {
   return out.rotateX(-Math.PI / 2);
 }
 
-const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _n = new THREE.Vector3(), _back = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0);
+const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _n = new THREE.Vector3(), _back = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), ABOUT = new THREE.Quaternion(0, 1, 0, 0);
+
+/** `turn`, a plate's on the right, for plate `i`: the left ones lie the other way about, their edges outward too. */
+const outward = (turn, i) => (i % 2 ? turn.multiply(ABOUT) : turn);
 
 /** The plates of the sector's raiders, under `root`: `sync(enemies, meshOf, dt)` each frame, and `off(ship, plate)` as one is shot off. */
 export function createRaiderPlates(root) {
@@ -56,14 +59,14 @@ export function createRaiderPlates(root) {
     if (n.y < 0) n.negate();
     n.lerp(UP, 0.5).normalize(); // it bridges what is uneven under it
     at.addScaledVector(n, 0.03 * ship.radius);
-    return { at, turn: new THREE.Quaternion().setFromUnitVectors(UP, n), side: i % 2 ? -1 : 1 };
+    return { at, turn: outward(new THREE.Quaternion().setFromUnitVectors(UP, n), i) };
   }
   /** Where a plate `i` with no hull under it would lie: just over its middle. */
-  const middle = (ship, i) => { const [x, z] = placeOf(null, ship.radius, i); return { at: new THREE.Vector3(x, 0.2 * ship.radius, z), turn: new THREE.Quaternion(), side: i % 2 ? -1 : 1 }; };
-  const pose = ({ at, turn, side }, ship, drawn) => {
+  const middle = (ship, i) => { const [x, z] = placeOf(null, ship.radius, i); return { at: new THREE.Vector3(x, 0.2 * ship.radius, z), turn: outward(new THREE.Quaternion(), i) }; };
+  const pose = ({ at, turn }, ship, drawn) => {
     _q.copy(drawn.quaternion).multiply(turn);
     _p.copy(at).applyQuaternion(drawn.quaternion).add(drawn.position);
-    _s.setScalar(SIZE * ship.radius).setX(side * SIZE * ship.radius);
+    _s.setScalar(SIZE * ship.radius);
   };
 
   return {

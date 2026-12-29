@@ -6632,6 +6632,19 @@ export const SCENARIOS = {
       ];
     },
   },
+  'old-armed': {
+    describe: "the ship you left fighting you with all you bought for it (--side compact: the Bastion, hegemony: the Meridian; --sector 8): in a battle its plates and platforms out, and of the Bastion's a leader in axe plates from two sides",
+    steps: ({ side, sector }) => {
+      const n = Math.max(sector, 8), other = side === 'compact' ? 'hegemony' : 'compact', foes = { ships: { [other]: { levels: { bays: 3, defences: 3, engines: 3, decks: 3 }, own: OWN_UPGRADES[other] } }, scars: null };
+      const changes = JSON.stringify({ territory: fillTerritory('rival1', side, other), mix: { kind: 'battle', wing: 0 }, planet: false, twist: null, capital: null, battle: { rival: other } });
+      const its = 'sim.capitals.find((c) => c.side !== sim.ship.side)', leader = "(sim.enemies.find((e) => e.alive && e.plates?.every((l) => l > 0) && !e.dock) ?? sim.player)";
+      return [
+        ...launchRun(side, n), ...invincible, { call: `(starwake.run.foes = ${JSON.stringify(foes)}, 'ok')` }, { call: JUMP(n, changes, 'true') }, PASS(20, 'sim.home && !sim.opening'), PASS(12, 'false'), { wait: 2000 },
+        ...[['all', [760, 210, -560], [60, 20, 0]], ['plates', [560, 60, -470], [230, 0, -250]], ['platforms', [330, 160, -90], [240, 112, 10]]].flatMap(([name, eye, at]) => [{ call: LOOK_FROM(eye, at, its, '') }, { shot: name }]),
+        ...(other === 'hegemony' ? [['leader-behind', [6, 9, 16], [0, 0, 0]], ['leader-side', [15, 8, -6], [0, 0, 0]]].flatMap(([name, eye, at]) => [{ call: LOOK_FROM(eye, at, leader, '') }, { shot: name }]) : []),
+      ];
+    },
+  },
   'capital-guards': {
     describe: "what your own capital puts out once improved (--side compact: the Meridian, hegemony: the Bastion): its shield plates, gun platforms and decoys, the whole ship, then each close by, and its decoy launchers",
     steps: ({ side, sector }) => [
