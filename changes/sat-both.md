@@ -2,7 +2,7 @@
 
 - **Your satellite works in every attack on your base**, not only in space.
   - On the ground 2, 4, 6 or 8 of your ships are up already as you arrive, by its level. Without one they have to roll out first.
-  - In an attack above and below at once their cruiser fires on it before it fires on Cairn, wherever you are. From the ground you see each shot strike it. Climb to stop one. Once it breaks, they fire faster on Cairn to make up for it.
+  - In an attack above and below at once their cruiser fires on it before it fires on Cairn, wherever you are. From the ground you see each shot strike it. Climb to stop one. Those shots hit harder than in an attack in space alone: it breaks at the first at I, at the second above that.
   - If it breaks, you see it fall: a flash, and burning pieces that come down behind the hills. They hit nothing.
   - At IV its great gun fires down at the vehicle you hit on the ground, and at those near it. They lose half their hull and stand still for 6 seconds. It never kills, and holds its fire near your ships and the wall.
   - Hit nothing for 20 seconds and the great gun picks for itself, here and in space: the heaviest thing Cairn's own guns or ships are hitting. The comms say whose mark it was, yours or Cairn's.
