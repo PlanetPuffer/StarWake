@@ -201,7 +201,7 @@ whole. Each tool's own header says more.
   hurt, a film of its parts moving, and how light it reads (`tones`, of the ships `--of` names), for a change to a warship's hull or its shader (see that file);
   `npm run gpuframe -- --stage` says what it costs beside the Dreadnought a run meets.
 - `node tests/tools/capitallook.mjs <out dir> [views] [tones] [--of bastion,meridian] [--shots side,shade] [--levels '{"bays":3}']`: a capital
-  alone in the real game on the GPU, nothing before it: from the front, the side, behind, below, at a bay, over its middle and from its
+  alone in the real game on the GPU, nothing before it: from the front, the side, behind, below, at a bay, its mouth, stern and back, over its middle and from its
   shaded side, and how light it reads (`tones`), for a change to its hull, paint or light (see that file).
 - `node scripts/picture-sheet.mjs <out.jpg> [--cols n] [--width px] <label=file.png> ...`: any shots side by side, labelled,
   when what to compare is not one scenario's before and after (another ship from the same distance; see that file).
