@@ -27,7 +27,7 @@ import { foldMet } from './pilots.js';
 import { offerStory } from './storycard.js';
 import { beginsAt, crewsMend, guardComes, gunsFly } from './storyrelics.js';
 import { lampOf } from './guardhelp.js';
-import { bankVoyage, dronesTame, launchVoyage, peaceKept, roadLit, voyageAfter, voyageHere } from './voyage.js';
+import { bankVoyage, dronesTame, launchVoyage, peaceKept, storyWon, roadLit, voyageAfter, voyageHere } from './voyage.js';
 import { DUEL, duelDue, duelTier, theirShips } from './duel.js';
 import { bankHeard } from './voices/heard.js';
 import { isObjective, objectiveCard } from './objectives.js';
@@ -1255,6 +1255,7 @@ export function sectorOptions(run, { biome = null, walker = null, airfield } = {
       ...(roadLit(run.voyage) && { lit: true }),
       ...(dronesTame(run.voyage) && { tame: true }),
       ...(peaceKept(run.voyage) && { kept: true }),
+      ...(storyWon(run.voyage) && { gateBroken: true }),
       ...(crewsMend(run.voyage) && { mends: true }),
       ...(gunsFly(run.voyage) && { twoGuns: true }),
       ...(guardComes(run.voyage) && { lamp: lampOf(run.voyage) }),

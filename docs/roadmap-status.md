@@ -58,27 +58,23 @@ Check `gh pr list` first: these move fast.
 
 | Branch / PR | What | State |
 |---|---|---|
-| `space-busier` | the attack on Cairn in space: 4 to 6 of their ships up at a time, heavy ones among them; two of the base's ships with you, the rest guard the way down | being built |
-| `duel-balance` | the duel's last step: an average pilot at some 5 wins of 60, ships and guns evened by their causes | being built |
-| `vehicle-sizes` | ground vehicles in the sizes and shapes the owner picked (B), on the battlefield only (`ground-war` 7d) | being built |
-| `vehicle-colours` | calmer colours, so that the kinds show: a colour for each weapon (7e of the ground war design) | the owner picked 3 on 28 December; **built**, its PR waits for the merge |
-| `story-harder` | story missions 1 and 2 harder ("Yes harder to win") | being built |
-| `base-both` | the cruiser over Cairn seen from the ground and fought above, going up and down at will (`home-planet` §14 on that branch) | design and film sent, **waits for the owner's yes** |
+| `ground-front` | the ground war's front line is won and lost: waves, dropships, five places (row 5, first half) | tuning, then its PR |
+| `vehicle-colours` | the owner's pick 3, a colour for each weapon (`ground-war` 7e), Cairn's attackers too; your own vehicles once there is a Garage | built in PR #674 |
+| `base-both` | the cruiser over Cairn seen from the ground (`home-planet` §14, steps 1 and 2 of four) | approved, being built |
+| `satellite` | spec and rough drawings of the defending satellite, yours and theirs | being designed; the drawings go to the owner before any build |
+| `sky-and-title` | the broken Gate in the sky and the Starwake behind the title, once the story is won | picked (B and C), being built |
 
 ## Next
 
 The owner's approved queue, in order. The first items are those above.
 
-1. **Cairn above and below at once** (`base-both`, four PRs, in the place of PR 11), once the owner says yes.
-2. **The last duel:** balance, then films of the whole last fight in parts for the owner. Once all five Gate stages are
-   flown together, even out their lengths by hull marks (stage 2 is short of 2:00).
-3. **Ground war** (`ground-war` §14): its place in a run (row 5). The spec's other rows (lost defences, towns, sieges, the
+1. **Cairn above and below at once** (`base-both`, four PRs, in the place of PR 11): approved.
+2. **Ground war** (`ground-war` §14): its place in a run (row 5). The spec's other rows (lost defences, towns, sieges, the
    Garage, your own vehicles and walker, the walker yard, hired pilots) follow; no start is named.
-4. **Chapter 5, after its sector:** the berth and the sector offered again for the other sides are built (`story-berth`); the shape in the sky and the ship behind the title wait for the owner's pick of the drawings.
-5. **A defending satellite** over Cairn, and enemy ones over planets you attack: the owner's idea, a proposal is with
-   them; nothing is written until they answer.
-6. **Meeting your old capital**, and the rival's scars (`capital-tab` PR 4).
-7. **The Hive-ark's page** (`capital-tab`).
+3. **A defending satellite** over Cairn, and enemy ones over planets you attack: approved in outline, four levels
+   (Lookout, Armed, Station, Fortress); built once the owner has picked from the drawings.
+4. **Meeting your old capital**, and the rival's scars (`capital-tab` PR 4).
+5. **The Hive-ark's page** (`capital-tab`).
 
 **Parked**
 
@@ -105,6 +101,8 @@ A full branching route map was never asked for.
 | 28 Dec | The sky fortress launches until its core can be reached (two fans gone), smaller groups after the eighth. |
 | 28 Dec | Cairn attacked from space: the base's guns do nothing there; owner told, no objection. The base's ships guard the ground first and only a couple go with the owner. The cruiser is to be seen firing on Cairn from the ground, and how to meet it is the player's choice. |
 | 28 Dec | Ruled by the coordinating session, owner told: the shield vehicle comes to Cairn in sieges only, as it made assaults easier for the base. |
+| 28 Dec | The whole last fight, seen in six films from the game: "the fight looks good". The four ending pages stay as written. |
+| 28 Dec | The attack above and below at once is built as its film shows: half of all assaults and sieges from sector 7, the cruiser may run out of shots and leave, you choose where to begin. |
 | 28 Dec | Ruled by the coordinating session, owner told: in the duel the Organ catches the Mattock and Ironclad unless they boost. |
 
 ## Open with the owner
