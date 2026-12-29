@@ -53,7 +53,7 @@ function siteOf(a, field, high) {
 
 /**
  * The crawlers of `armies` (yours first) over `field`. `world` is groundwar.js's, with `addPart(host, role, { at, normal, hull, radius })` and `say(text)` besides; `ground`, what its own vehicles are handed that the army's are too (vehicles.js):
- * `{ weapons(a), also(a), spares(ship), aimUp, size, beside, wide, known(e, side) }`; `call(a, crawler)` asks for the next lot of `a`'s fliers. `list`: `{ a, ship, v, parts, guard, foe (who last hit it) }`, one an army.
+ * `{ weapons(a), also(a), spares(ship), aimUp, size, beside, wide, known(e, side, kind) }`; `call(a, crawler)` asks for the next lot of `a`'s fliers. `list`: `{ a, ship, v, parts, guard, foe (who last hit it) }`, one an army.
  */
 export function createWarCrawlers(world, { armies, field, ground, call, rng }) {
   const { sim, emit } = world, high = (x, z) => sim.terrain.surfaceAt(x, z), list = armies.map(make);

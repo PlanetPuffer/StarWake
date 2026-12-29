@@ -22,7 +22,7 @@ const { createSim } = await from('src/sim/world.js'), { hasWalker } = await from
 const RUNS = Number(opts.runs), SECTORS = Number(opts.sectors), sides = opts.sides.split(','), CLEAR = 50, BATTLE_GROUND = (await from('src/sim/fronts.js')).FRONT_GROUNDS;
 
 /** What an average pilot was paid for a battle over 24 attacks (`warfight --roles attack --hands average`), won or not, the fliers in it counted, the sector's clear and the walker (they leave it alone) not: by sector, the nearest below. */
-const BATTLES = { 3: 526, 5: 684, 8: 1113, 12: 1473 };
+const BATTLES = { 3: 526, 5: 684, 8: 1055, 12: 1479 };
 /** The share of the walkers there are that a pilot is reckoned to fight and fell. */
 const WALKED = 0.5;
 const nearest = (table, k) => table[Object.keys(table).map(Number).filter((s) => s <= k).at(-1)];
