@@ -248,6 +248,14 @@ export function createCruiser(design, { paints = RIVAL_SAT_PAINTS[RIVAL_SAT_PLAN
       if (!whole.tongues.length) whole.age = 0; // its fire stands up from now
       burn(whole, p.pos, p.normal, p.vital ? 20 : 12, p.vital && broken.size % 2 ? 260 : 0, broken.size * 0.23);
     },
+    /** Place `i` of its plan's `scars` burns, once: a satellite's hull is worn. */
+    scar(i) {
+      const key = `scar ${i}`, { at, out } = plan.scars[i];
+      if (broken.has(key) || pieces.length) return;
+      broken.add(key);
+      wound(at, 16);
+      burn(whole, at, out, 16, i ? 0 : 200, 0.4 + i * 0.3);
+    },
     breakUp() { if (dying < 0) dying = 0; },
     update(dt, eye, blast) {
       u.uTime.value = (u.uTime.value + dt) % 1000;

@@ -5556,6 +5556,22 @@ export const SCENARIOS = {
         .flatMap(([name, state]) => [{ call: `starwake.showBase('${state}', 'strip') && 'ok'` }, ...hours.flatMap(([h, hour]) => Object.entries(AT).filter(([at]) => POSTVIEW.split(',').includes(at)).flatMap(([at, view], i) => from(`${name}-${h}-${at}`, hour, ...view, i ? 0 : 14)))])];
     },
   },
+  rivalsat: {
+    describe: "a navy's satellite over the planet you attack (--gpu --sheet, --side for whose; RIVALSAT=4,8,12 the sectors): as you arrive, close with its dish on you, without its dish and two guns and burning, and broken apart",
+    sheet: { columns: 4, kb: 1400 },
+    steps: ({ side }) => [...launchRun(side, 1), ...(process.env.RIVALSAT ?? '4,8,12').split(',').flatMap((n) => {
+      const far = [165, 260, 430][n < 6 ? 0 : n < 10 ? 1 : 2], eye = (x, y, z) => CRUISER_EYE('sat', [x * far, y * far, z * far], [0, 0, 0], 45);
+      const shoot = (which, damage = 1e6) => ({ call: `(() => { const { sim } = starwake; for (const p of sim.rivalSat.parts.filter((q) => q.alive && ${which})) sim.projectiles.spawn({ pos: p.flight.position.clone().addScaledVector(p.mount.up, p.radius + 4), vel: p.mount.up.clone().multiplyScalar(-400), damage: ${damage}, owner: 'player', life: 1, radius: 0.6 }); return 'ok'; })()` });
+      return [
+        { call: JUMP(n, JSON.stringify({ territory: { kind: 'rival', sides: [side === 'compact' ? 'hegemony' : 'compact'] }, mix: { kind: 'solo' }, planet: true, spaceWaves: 2, boss: null, twist: null, capital: null, battle: null, sectorSeed: seedFor('belt', 4242) }), 'Boolean(starwake.sim.rivalSat)') },
+        { call: "(() => { const sw = starwake; sw.settleJump(); sw.loop.setPaused(true); sw.sim.invincible = true; window.__of = { sat: sw.sim.rivalSat }; return 'ok'; })()" },
+        FRAMES(90), { shot: `${n}-1-arrive` },
+        FRAMES(570), eye(-0.42, 0.32, -0.85), { shot: `${n}-2-near` },
+        shoot("(q.of === 'dish' || q.of === 'gun-1' || q.of === 'gun-2')"), FRAMES(30), shoot("q.of === 'store-1' || q.of === 'horn'"), shoot("q.of === 'keep' || q.of === 'hull'", 700), FRAMES(60), eye(-0.42, 0.32, -0.85), { shot: `${n}-3-hurt` },
+        shoot("q.role === 'satheart'"), FRAMES(6), shoot("q.role === 'satheart'"), FRAMES(420), eye(-0.42, 0.32, -0.85), { shot: `${n}-4-broken` },
+      ];
+    })],
+  },
   satellite: {
     describe: 'the satellite over your base (--gpu --sheet): from the strip by day and by night, each level and one broken; in View city; its place on the base\'s screen. SAT=1,2,3,4,1broken,... for some, or SATVIEW=near,far: over Cairn in space, SATHOURS=day',
     sheet: { columns: 4, kb: 1400 },

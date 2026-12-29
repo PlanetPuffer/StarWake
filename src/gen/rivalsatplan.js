@@ -63,9 +63,11 @@ const heldAt = ([a, from, y, long, s]) => ({ pos: world(polar(a, from + long + 1
 const gunAt = (name, pos, rest, size) => ({ name, kind: 'twin', pos: world(pos), up: [0, 1, 0], rest, size: size * 11.5 });
 const partOf = (m) => ({ name: m.name, kind: m.kind, mount: m.name, pos: m.pos, normal: m.up, hull: GUN_HULL, vital: false, wound: m.size * 1.3 });
 const dishAt = (y, r, hull) => ({ name: 'dish', kind: 'dish', mount: null, pos: world([0, y, 0]), normal: [0, 1, 0], hull, vital: false, wound: r * 6 });
-/** One of the three parts a great one is broken by: a third of its hull each. */
-const heart = (name, pos, normal, wound) => ({ name, kind: 'heart', mount: null, pos: world(pos), normal, hull: SAT_SIZES.great.hull / 3, vital: true, wound });
+/** What it is broken by: the middle of it, or the three parts of a great one, a third of its hull each. */
+const heart = (name, pos, normal, wound, hull = SAT_SIZES.great.hull / 3) => ({ name, kind: 'heart', mount: null, pos: world(pos), normal, hull, vital: true, wound });
 
+/** Where its hull burns once it has no more than `left` of it, `out` the way the fire stands. */
+const scars = (list) => list.map(([left, at, out]) => ({ left, at: world(at), out }));
 /** The pieces it comes apart in, `reach` how wide it is: three, along its front. */
 const apart = (reach) => ({
   breaks: [-reach * 0.3, reach * 0.26],
@@ -80,7 +82,7 @@ function starPlan(m, i) {
   const size = SIZES[i], { hull, dish } = SAT_SIZES[size], mid = m.r0 + (m.r1 - m.r0) * 0.5, reach = m.r1 * UNIT;
   const mounts = around(m.n, m.off, (a, j) => gunAt(`gun-${j + 1}`, polar(a, mid, m.up + GUN_FOOT), -a, m.gun));
   return freeze({
-    design: `ironstar${i + 1}`, side: 'hegemony', size, name: 'Iron star', length: 2 * reach, hull, fireEvery: { pdturret: 1 },
+    design: `ironstar${i + 1}`, known: 'ironstar', side: 'hegemony', size, name: 'Iron star', length: 2 * reach, hull, fireEvery: { pdturret: 1 },
     solids: [
       ...m.core.map(([y0, y1, r]) => post('core', y0, y1, r)),
       ...around(m.n, m.off, (a) => spar('wedge', polar(a, m.r0 * 0.7, (m.up - m.down) / 2), polar(a, m.r1 * 0.96, (m.up - m.down) / 2), m.w * 1.6, m.up + m.down)),
@@ -89,9 +91,9 @@ function starPlan(m, i) {
     mounts,
     parts: [
       dishAt(m.ear.at[1] + m.ear.h * 0.55 + 0.45, m.ear.w * 0.5, dish), ...mounts.map(partOf),
-      ...(m.shaft ? [heart('gun', [0, m.shaft.y1 + 3, 0], [0, -1, 0], 34), ...m.stores.map(([a, r], j) => heart(j ? 'store-2' : 'store-1', polar(a, r, m.up + 2.2), [0, 1, 0], 30))] : []),
+      ...(!m.shaft ? [heart('keep', [0, m.up, 0], [0, 1, 0], 24, hull)] : [heart('gun', [0, m.shaft.y1 + 3, 0], [0, -1, 0], 34), ...m.stores.map(([a, r], j) => heart(j ? 'store-2' : 'store-1', polar(a, r, m.up + 2.2), [0, 1, 0], 30))]),
     ],
-    berths: m.berths.map(heldAt), ...apart(reach),
+    berths: m.berths.map(heldAt), scars: scars([[0.66, polar(m.off ? 0.8 : 0.3, m.r0 + 0.6, m.up * 0.7), [0.4, 1, -0.6]], [0.33, polar(-2.4, m.r0 + 0.8, m.up * 0.6), [-0.5, 1, 0.5]]]), ...apart(reach),
   });
 }
 
@@ -100,7 +102,7 @@ function lensPlan(m, i) {
   const mounts = m.guns.map((a, j) => gunAt(`gun-${j + 1}`, polar(a, r, y), -a, s));
   const waist = (h) => crescentAt(h.r, h.open, h.turn, Math.PI * 0.62).toArray(), out = (h) => new Vector3(...waist(h)).normalize().toArray();
   return freeze({
-    design: `lensstation${i + 1}`, side: 'compact', size, name: 'Lens station', length: 2 * reach, hull, fireEvery: { pdturret: 1 },
+    design: `lensstation${i + 1}`, known: 'lensstation', side: 'compact', size, name: 'Lens station', length: 2 * reach, hull, fireEvery: { pdturret: 1 },
     solids: [
       post('vessel', -m.down * m.s, 0.9 * m.s, 1.5 * m.s), post('vessel', 0.9 * m.s, m.up * m.s, 0.95 * m.s),
       ...m.horns.flatMap((h) => crescentSolids(h.name ?? 'crescent', h)),
@@ -110,12 +112,12 @@ function lensPlan(m, i) {
     mounts,
     parts: [
       dishAt(m.dish[0] + m.dish[1] * 0.2, m.dish[1], dish), ...mounts.map(partOf),
-      ...(m.lens ? [heart('lens', [0, (m.lens.y0 + m.lens.y1) / 2, 0], [0, -1, 0], 34), ...m.horns.slice(1).map((h) => heart(h.name, waist(h), out(h), 26))] : []),
+      ...(!m.lens ? [heart('hull', [0, 0.3 * m.s, 0], [0, 1, 0], 24, hull)] : [heart('lens', [0, (m.lens.y0 + m.lens.y1) / 2, 0], [0, -1, 0], 34), ...m.horns.slice(1).map((h) => heart(h.name, waist(h), out(h), 26))]),
     ],
-    berths: m.berths.map(heldAt), ...apart(reach),
+    berths: m.berths.map(heldAt), scars: scars([[0.66, polar(0.5, 1.5 * m.s, 0.4 * m.s), [0.4, 0.6, -0.9]], [0.33, polar(-2.2, 1.4 * m.s, 0.8 * m.s), [-0.8, 0.6, 0.6]]]), ...apart(reach),
   });
 }
 
-/** Every one by its design, and a side's three, small first. */
+/** Every one by its design (`known`: what the encounters call all three sizes), and a side's three, small first. */
 export const RIVAL_SATS = Object.freeze({ hegemony: Object.freeze(STAR.map(starPlan)), compact: Object.freeze(LENS.map(lensPlan)) });
 export const RIVAL_SAT_PLANS = Object.freeze(Object.fromEntries(Object.values(RIVAL_SATS).flat().map((p) => [p.design, p])));
