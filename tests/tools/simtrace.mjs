@@ -3,7 +3,7 @@
 // and shot in the air, and every event), to the last bit. For a change meant only to make the step cheaper.
 //   node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s] [--ignore type.field,type,...]
 // --ignore: event fields, or all events of a type, left out of the comparison, for a change that tells the sim's events more.
-// The six attacks on Cairn, each without a trade port and with one, and the two on a base with its outposts fly 200 s each whatever --seconds says, or no vehicle of theirs drives, and the six whole ones 500.
+// The six attacks on Cairn, each without a trade port and with one, the two on a base with its outposts, and the six fought in space or above and below fly 200 s each whatever --seconds says, or no vehicle of theirs drives, and the six whole ones 500.
 // The other checkout (a `git worktree` of the base, with `npm ci` run in it) flies its own sim, kits and pilot. It
 // prints a line a scenario and exits 1 if any differs; a filter runs those whose name holds it, so parts can run at
 // once. Three seeds of every scenario, 40 s each, take some twenty-five minutes in one process, a third of it the whole attacks.
@@ -149,6 +149,10 @@ add('your base at its fullest, its outposts awake', (k, seed) => {
 });
 for (const [side, by] of [['compact', 'hegemony'], ['hegemony', 'compact']]) add(`your base and its outposts ${side}`, (k, seed) => k.attack.baseSim({ seed, sector: 12, side, by, size: 'siege', base: { ...k.attack.BASES.full, posts: POSTS } }), TRACED.seconds);
 // And from its start as it goes: squads ashore, a wall down, the base's guns on whom you hit (tests/simtrace.test.js counts them).
+// The attack fought in space, and one above and below from where you come out over it: every ship of the base's up, the raiders, the dropships and the cruiser that fires on it.
+for (const [kind, words] of [['space', 'in space'], ['both', 'above and below']]) for (const [side, by, sector, size] of [['compact', 'hegemony', 8, 'assault'], ['hegemony', 'compact', 12, 'siege'], ['compact', 'hegemony', 12, 'raid']]) {
+  add(`attack on Cairn ${words} ${by} ${sector}`, (k, seed) => k.attack.baseSim({ seed, sector, side, by, size, kind, above: kind === 'both', base: k.attack.BASES.full }), TRACED.seconds);
+}
 for (const [port, words] of [[0, ''], [4, ' and its port']]) for (const a of TRACED.attacks) add(`attack on Cairn${words} ${a.by} ${a.sector}`, (k, seed) => tracedAttack(k.attack, { ...a, port }, seed), TRACED.seconds);
 // Whole attacks in all three sizes, nobody firing for the base, as the longest samples of tests/basebandsships.test.js fly them: on everything built (all twelve kinds of gun, sixteen ships, the trade port) and on a flak gun on every spot.
 for (const size of ['raid', 'assault', 'siege']) for (const built of ['everything', 'flak']) add(`whole ${size} on ${built}`, (k, seed) => {
