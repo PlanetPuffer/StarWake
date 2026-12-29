@@ -192,14 +192,14 @@ export function meetShip(cap, foes) {
 }
 
 /**
- * The `scars` (`{ side, broken }`, or null) a rival's capital carries after `sim`'s sector: with the ship of a navy fought in it still
- * whole enough to go home, the parts broken now and any before; destroyed, none, the next being another. No such ship there: as they were.
+ * The `scars` (`{ side, broken }`, or null) a rival's capital carries after a sector whose enemy capital was `cap` (the sim's `foeShip`,
+ * kept there once it is gone). A navy's that went home, or will: the parts broken now and any before, all of them once
+ * crippled. Destroyed, or its bar down, none: the next is another ship. No navy's there: as they were.
  */
-export function scarsAfter(scars, sim) {
-  const cap = sim.capitals.find((c) => c.parts && c.side !== sim.ship.side && SIDE_IDS.includes(c.side));
-  if (!cap) return scars;
-  if (!cap.alive || cap.crippled || cap.hullBar?.hp <= 0) return null;
-  const broken = partsIn(scars?.side === cap.side ? scars.broken : [], brokenBy(cap));
+export function scarsAfter(scars, cap) {
+  if (!cap || !SIDE_IDS.includes(cap.side)) return scars;
+  if (cap.finishedBy || cap.hullBar?.hp <= 0) return null;
+  const broken = partsIn(scars?.side === cap.side ? scars.broken : [], cap.crippled ? CAPITAL_PARTS : brokenBy(cap));
   return broken.length > 0 ? { side: cap.side, broken } : null;
 }
 

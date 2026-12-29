@@ -1583,7 +1583,7 @@ export function endRun(flown, sim, progress) {
 }
 
 /** The navies' ships as `run` knows them after `sim`'s sector: the rival's with what was broken of it there. */
-const foesAfter = (run, sim) => run.foes && { ...run.foes, scars: scarsAfter(run.foes.scars, sim) };
+const foesAfter = (run, sim) => run.foes && { ...run.foes, scars: scarsAfter(run.foes.scars, sim.foeShip) };
 
 /** The run's capital, a navy's, as it ends in `sim`'s sector: what the sector did to it, and a part of it broken by leaving it there uncleared. */
 function homeAtEnd(run, sim) {
