@@ -1808,8 +1808,8 @@ export function aiGuns(ship, sim, dt) {
 }
 
 /**
- * A pinned part's controls when it does nothing: it never flies, so only `fire` and `act` matter. (`still` is read by nobody. It keeps this and STUNNED off the
- * layout of every other ship's controls: those have fractions where these have whole numbers, which outdates it, and what reads them would be compiled anew all through a fight; see tests/tools/stepcost.mjs --loops.)
+ * A pinned part's controls when it does nothing: it never flies, so only `fire` and `act` matter. (`still` is read by nobody. It keeps this off the
+ * layout of every other ship's controls: those have fractions where this has whole numbers, which outdates it, and what reads them would be compiled anew all through a fight; see tests/tools/stepcost.mjs --loops.)
  */
 const HOLD = Object.freeze({ still: true, pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false });
 const FIRE = Object.freeze({ ...HOLD, fire: true }); // a pinned part firing its mounted guns: each along its own barrel
@@ -2986,7 +2986,7 @@ export const GUARD_TIME = 4;
 export const JINK = 0.6, JINK_RATE = 3, JINK_RANGE = 350, JINK_CONE = Math.cos((40 * Math.PI) / 180);
 
 /** A stunned ship drifts: no turning, its throttle left where it was, no boost, no fire (a wingman too, see the world). */
-export const STUNNED = Object.freeze({ still: true, pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false });
+export const STUNNED = Object.freeze({ pitch: 0, yaw: 0, roll: 0, throttle: 0, boost: false, fire: false });
 
 /**
  * Enemy `ship`'s controls this step: its role's behaviour (see BEHAVIOURS), a stunned one's STUNNED. `dodge` (wing.js

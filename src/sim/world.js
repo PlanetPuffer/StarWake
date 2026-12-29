@@ -10032,7 +10032,7 @@ export function createSim({
    * An enemy the world holds in place rather than flies: a boss's part, a ground target, a hostile satellite, a latched
    * ship (a leech), a dormant mimic, a clamped barbshell.
    */
-  const anchored = (e) => riding(e) || Boolean(e.onStrip) || e.grounded || e.stats.moored === true || dormant(e) || clamped(e) || e.latch !== null || e.landing === true;
+  const anchored = (e) => riding(e) || Boolean(e.onStrip) || e.grounded || ROLE_STATS[e.role].moored === true || dormant(e) || clamped(e) || e.latch !== null || e.landing === true;
 
   /**
    * The ships creature `e` would hunt (see ai.js hunts), as its side's fire hurts them (see foesOf); one that does not
