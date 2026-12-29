@@ -54,7 +54,8 @@ export const SCENES = {
     words: 'Level IV: hit their cruiser, and its great gun fires too', seconds: 9, up, fov: 60,
     set: () => { start(4); on(() => sim.time > 98.4 && fight.cruiser?.alive, { each: whole }); whole(); },
     fly: (u) => { stay(); if (u > 0.3 && vital() && !satellite().great.fired) fight.mark(vital()); },
-    eye: (u) => off(330 - 30 * u, 30 + 20 * u, 220), at: () => off(-30, 50, -180),
+    // (from behind it, their cruiser past it)
+    eye: (u) => { const to = fight.cruiser.flight.position.clone().sub(SAT).normalize(); return SAT.clone().addScaledVector(to, -250).add(to.clone().cross(OUT()).normalize().multiplyScalar(-430 + 30 * u)).addScaledVector(OUT(), -10); }, at: () => SAT.clone().lerp(fight.cruiser.flight.position, 0.36),
   },
   seat: {
     words: 'It cripples a cruiser. The kill is yours', seconds: 7, up,

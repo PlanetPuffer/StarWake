@@ -10,6 +10,7 @@ import { hullGap, shipHit } from '../src/sim/boss.js';
 import { inOneGo } from '../src/core/steps.js';
 import { createSatelliteOver } from '../src/render/base/satellite.js';
 import { objectiveName, objectiveShips, rosterRows } from '../src/ui/hud.js';
+import { attackText } from '../src/ui/routemodel.js';
 import { messageFor } from '../src/ui/messages.js';
 import { BARE, BASES, baseSim } from './basefightkit.js';
 import { DT, controls } from './simkit.js';
@@ -294,6 +295,8 @@ test('the town\'s Radar at II tells of it, for an attack in space with a cruiser
   assert.equal(known('space', 'assault', withSat(1)), true);
   for (const [kind, size, base] of [['space', 'raid', withSat(1)], ['both', 'assault', withSat(1)], ['ground', 'assault', withSat(1)], ['space', 'assault', BASES.full], ['space', 'assault', withSat(1, BASES.start)]]) assert.equal(known(kind, size, base), undefined);
 });
+
+test('…and the card says so', () => assert.equal(attackText({ drops: 6, sat: true }), '6 dropships, their cruiser for the satellite first'));
 
 test('what is told: in the comms, in few words, and a line for it under the tower\'s', () => {
   const f = fly({ base: withSat(4), quiet: true }), says = (ev) => messageFor(ev, f.sim)?.news?.text;

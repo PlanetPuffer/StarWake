@@ -110,7 +110,7 @@ function satelliteSays(ev) {
     case 'shield': return { news: news('good', "THE SATELLITE'S SHIELD IS BACK", { key: 'satellite' }) };
     case 'mends': return ev.first ? { news: news('good', 'A SHIP OF OURS MENDS AT THE SATELLITE', { key: 'satellite' }) } : null;
     case 'free': return { news: news('plain', 'BERTH FREE · SLOW DOWN TO DOCK', { key: 'satellite' }) };
-    case 'docked': return { news: news('good', 'SHIELD FULL · HULL MENDED', { key: 'satellite' }) };
+    case 'docked': return { news: news('good', 'SHIELD FULL · HALF YOUR HULL BACK', { key: 'satellite' }) };
     case 'ready': return { news: news('good', ev.first ? 'GREAT GUN READY · IT FIRES WHERE YOU HIT' : 'GREAT GUN READY', { key: 'great gun' }) };
     case 'fires': return { news: news('good', `GREAT GUN HIT ${ev.on === 'cruiser' ? `THE ${ev.design.toUpperCase()}` : 'A DROPSHIP'}`, { key: 'great gun' }) };
     case 'held': return { news: news('good', 'THE SATELLITE HELD', { key: 'satellite' }) };

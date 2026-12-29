@@ -1040,6 +1040,12 @@ export const SCENES = {
       const full = () => fight.cruiser?.alive && fight.fliers.length >= 6 && fight.landings.filter((k) => k.ship.alive && k.gone > 500).length >= 2;
       for (let i = 0; i < 6000 && !full(); i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.advance(1 / 60); }
       f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, fight.way.clone().multiplyScalar(500), new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`,
+  // …and that siege with your satellite at IV there: it near and before you, its guns firing, its shield just struck (sim/satellite.js).
+  satfight: `sw.satellite(4); if (!sw.attackBase('full', 'hegemony', 'siege', null, 'space')) throw new Error('no attack');
+    { const { sim } = sw, f = sim.player.flight, fight = sim.baseFight, { sat } = fight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, c = sat.body.flight, at = new V(-210, 90, -330).applyQuaternion(c.quaternion).add(c.position); sim.invincible = true;
+      const full = () => fight.cruiser?.alive && fight.fliers.length >= 6 && sat.guns.some((g) => g.kick > 0.5);
+      for (let i = 0; i < 6000 && !full(); i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.advance(1 / 60); }
+      f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, c.position, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); sat.strike('bombard'); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`,
   // …and the siege that is fought on the ground as well, once you have climbed to it out of the clouds: what is above of it, as the most of them are up.
   overcairnboth: `if (!sw.attackBase('full', 'hegemony', 'siege', null, 'both')) throw new Error('no attack'); sw.sim.invincible = true;
     for (let i = 0; i < 3600 && sw.sim.time < 60; i++) { sw.sim.player.flight.position.set(0, 840, 0); sw.sim.player.flight.velocity.set(0, 0, 0); sw.advance(1 / 60); }
