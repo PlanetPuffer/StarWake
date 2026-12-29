@@ -21,6 +21,9 @@ export const FLARE_TIME = 2.5;
 export const FLARE_SPEED = 130;
 export const FLARE_REACH = 16;
 
+/** Whether `shot` is an enemy's of `cap`'s, yours or one you left (oldship.js). */
+export const firedAt = (cap, sim, shot) => (shot.owner === 'enemy' ? Boolean(shot.side) && hostile(shot.side, cap.side) : cap.side !== sim.ship.side);
+
 const _at = new Vector3(), _local = new Vector3(), UPRIGHT = Object.freeze(new Quaternion());
 
 /** The mouth of the rack of capital `cap` nearest to where `first` comes from, on that side. */
@@ -35,7 +38,7 @@ function rackOf(cap, first) {
  */
 export function createFlares(cap, { sim, emit, newId }, {
   throws = FLARE_THROWS, from = FLARES_FOR, gap = FLARE_GAP, mouth: mouthFor = (first) => rackOf(cap, first), aimed = (o) => o.target?.mount?.host === cap,
-  theirs = (o) => o.kind === 'missile' && o.owner === 'enemy' && o.side && hostile(o.side, cap.side),
+  theirs = (o) => o.kind === 'missile' && firedAt(cap, sim, o),
 } = {}) {
   const burning = [], coming = [];
   let wait = 0;

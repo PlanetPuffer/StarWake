@@ -37,6 +37,7 @@ import { GAS } from '../gen/terrain.js';
 import { ROMAN, thingName as nameOfThing } from './basemodel.js';
 import { PORT_PAYS } from '../sim/base.js';
 import { CRUISER_PLANS } from '../gen/cruiserplan.js';
+import { RIVAL_SAT_PLANS } from '../gen/rivalsatplan.js';
 import { SIDE_MARKS } from './sidemarks.js';
 import { scoreText, signedText } from './figures.js';
 
@@ -190,6 +191,31 @@ const kit = (text, more) => ({ key: text, text, ...more });
 
 /** The first plate and the first platform your capital loses in a battle (see capitalguard.js), by role. */
 const GUARDS_LOST = Object.freeze({ shieldplate: 'OUR CAPITAL LOST A SHIELD PLATE', gunplatform: 'OUR CAPITAL LOST A GUN PLATFORM' });
+
+/** What the ship you left does with what you bought for it (sim/oldship.js), told as it first does it. */
+const OLD_SHIP = Object.freeze({
+  plates: ['bad', 'ITS SHIELD PLATES ARE OUT · YOUR OLD ONES'],
+  platforms: ['bad', 'ITS GUN PLATFORMS FIRE ON US · YOU PAID FOR THEM'],
+  rails: ['bad', 'ITS SHIPS COME OFF YOUR LAUNCH RAILS'],
+  quick: ['bad', 'YOUR OLD CREWS MEND ITS SHIPS FAST'],
+  foundry: ['bad', 'YOUR OLD FOUNDRY GIVES THEIR SHIPS SHIELD CELLS'],
+  armour: ['bad', 'ITS LEADERS WEAR YOUR AXE PLATES'],
+  shelter: ['bad', 'NEAR IT, THEIR SHIELDS COME BACK FASTER'],
+  tug: ['bad', 'YOUR OLD TUG BROUGHT IT A WRECK TO PATCH WITH'],
+});
+/** …and what of it you shoot off, the first of each, by role. */
+const OLD_SHIP_LOST = Object.freeze({ shieldplate: 'YOUR OLD SHIELD PLATE IS SHOT OFF', gunplatform: 'YOUR OLD GUN PLATFORM IS DOWN', menddrone: 'ITS REPAIR DRONES ARE GONE', tug: 'YOUR OLD TUG IS DOWN' });
+const OLD_SHIP_SAYS = new Set(['explode', 'decoysOut', 'flaresOut', 'dronesMended']);
+/** The words of `ev`, an event of what your old ship has out (its `foe` set), or null. */
+function oldShipNews(ev) {
+  switch (ev.type) {
+    case 'explode': return (ev.first || ev.last) && OLD_SHIP_LOST[ev.role] ? { news: news('good', OLD_SHIP_LOST[ev.role]) } : null;
+    case 'decoysOut': return ev.first ? { news: news('bad', 'ITS DECOYS DRAW OFF OUR BOMBERS · YOUR OLD ONES') } : null;
+    case 'flaresOut': return ev.first ? { news: news('bad', 'ITS FLARES STOP OUR MISSILES · YOU PAID FOR THEM') } : null;
+    case 'dronesMended': return ev.first ? { news: news('bad', `YOUR OLD DRONES MENDED ITS ${ev.role === BAY ? 'BAY' : 'GUN'}`) } : null;
+    default: return null;
+  }
+}
 
 /** What a Storm Fort's doings mean, each said once a fight, as it first comes at you. */
 const STORM_FIRST = Object.freeze({
@@ -684,6 +710,7 @@ function launchNews(ev, sim) {
  * (the screen says it some other way).
  */
 export function messageFor(ev, sim) {
+  if (ev.foe && OLD_SHIP_SAYS.has(ev.type)) return oldShipNews(ev);
   switch (ev.type) {
     case 'explode': {
       const lines = fightNews(ev, sim);
@@ -724,6 +751,11 @@ export function messageFor(ev, sim) {
     case 'pulledBack': return { news: news('bad', 'SHOT DOWN · OUR CAPITAL PULLED YOU INTO ITS BAY') };
     case 'veiled': return ev.first ? { news: news('good', 'NEAR OUR ARK · THEIR MISSILES LOSE YOU') } : null;
     case 'falseOrder': return { news: news('good', `OLD CODES · A FALSE ORDER HOLDS THEIR NEXT GROUP FOR ${ev.seconds} S`) };
+    case 'oldShipUses': {
+      if (ev.what === 'ward') return { news: news('plain', `YOUR OLD WARD HAS ${ev.callsign} · THEY WILL BE BACK`) };
+      if (ev.what === 'pullback') return { news: news('bad', `SHOT DOWN · YOUR OLD SHIP PULLED ${ev.callsign ?? 'IT'} INTO ITS BAY`) };
+      return { news: news(...OLD_SHIP[ev.what]) };
+    }
     case 'sheltered': return { news: news('good', 'NEAR OUR CAPITAL · YOUR SHIELD COMES BACK FASTER') };
     case 'dronesMended': return ev.first ? { news: news('good', `OUR DRONES MENDED A ${ev.role === BAY ? 'BAY' : 'GUN'}`) } : null;
     case 'rivalHeals': return { news: news('plain', 'THEIR CREWS MEND DAMAGED PARTS') };
@@ -858,6 +890,11 @@ export function messageFor(ev, sim) {
     case 'broodStirs': return ev.first ? { news: news('bad', 'NO WRECKS LEFT TO HAUL · THE CRESCENT BREEDS ITS OWN') } : null;
     case 'crescentIn': return { news: news('bad', 'THE CRESCENT IS HERE · IT WAKES WHAT DIES NEAR IT') };
     case 'raiderOut': return ev.first ? { news: news('bad', "THE DEAD COME OUT AT ITS STERN · HIT THEM IN THE GATE") } : null;
+    case 'satSees': return { news: news('bad', 'THEIR SATELLITE HAS SEEN US · BREAK ITS DISH BEFORE IT CALLS', { key: 'their satellite' }) };
+    case 'satCalls': return { news: news('bad', ev.early ? 'WE FIRED ON THEIR SATELLITE · IT CALLS THEM NOW' : 'THEIR SATELLITE CALLS · THEIR SHIPS ARE COMING', { key: 'their satellite' }) };
+    case 'satSilenced': return { news: news('good', ev.inTime ? 'ITS DISH IS DOWN · IT NEVER CALLED' : 'ITS DISH IS DOWN · IT CALLS NO MORE', { key: 'their satellite' }) };
+    case 'satMends': return { news: news('bad', 'THEIR SATELLITE MENDS THEIR HURT SHIPS') };
+    case 'satPart': return { news: news('good', `PART OF THEIR SATELLITE IS GONE · ${ev.left} LEFT`, { key: 'their satellite' }) };
     case 'cruiserIn': if (ev.errand) return { news: news('bad', `A ${ev.design.toUpperCase()} IS HERE · IT WILL FIRE ON CAIRN`, { key: 'cairn cruiser' }) };
       return { news: news('bad', ev.design === 'vigil' ? 'A VIGIL LEADS THEM · ITS LAMPS COVER THEIR SHIPS' : 'A BOMBARD LEADS THEM · KEEP OUT OF ITS LANE') };
     case 'cruiserCharge': if (ev.errand) return { news: news('bad', `THE ${ev.design.toUpperCase()} TAKES AIM AT CAIRN · HIT ITS ${ev.design === 'vigil' ? 'LENS' : 'BREECH'}`, { key: 'cairn cruiser' }) };
@@ -865,7 +902,8 @@ export function messageFor(ev, sim) {
       return ev.mate !== undefined ? onMate(ev, sim, 'THE BOMBARD') : ev.first ? { news: news('bad', 'THE BOMBARD IS CHARGING · HIT ITS BREECH TO SPOIL THE SHOT') } : null;
     case 'shotSpoiled': return ev.errand ? { news: news('good', 'ITS SHOT IS SPOILED', { key: 'cairn cruiser' }) } : ev.leads && ev.first ? { news: news('good', 'ITS SHOT IS SPOILED') } : null;
     case 'lampTurns': return ev.first && ev.mate === undefined ? { news: news('bad', 'ITS FREE LAMPS ARE TURNING ON YOU') } : null;
-    case 'cruiserDown': return ev.design === 'crescent' || ev.leads ? { news: news('good', `THE ${ev.design.toUpperCase()} IS BREAKING UP`, { ends: true }) } : null;
+    case 'cruiserDown': if (RIVAL_SAT_PLANS[ev.design]) return { news: news('good', 'THEIR SATELLITE IS BREAKING UP', { key: 'their satellite', ends: true }) };
+      return ev.design === 'crescent' || ev.leads ? { news: news('good', `THE ${ev.design.toUpperCase()} IS BREAKING UP`, { ends: true }) } : null;
     case 'gunTaken': return ev.place < 0 ? null : { news: news('good', ev.kind.toUpperCase()) }; // a Grafter's new gun, by name
     case 'targetDown': return ev.left > 0 ? { news: news('good', `${LANDING_DOWN[ev.role] ?? 'TARGET DESTROYED'} · ${ev.left} LEFT`, { key: 'target' }) } : null;
     case 'dropship': return { news: news('bad', 'DROPSHIP COMING DOWN', { key: 'dropship' }) };

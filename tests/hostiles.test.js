@@ -265,7 +265,7 @@ test('the relay and the tender: green and orange, entries in the Satellites sect
   const { encounterFacts } = await import('../src/sim/encounterfacts.js');
     assert.equal(typeColor('relay').name, 'Green');
   assert.equal(typeColor('tender').name, 'Orange');
-  assert.deepEqual(ENCOUNTER_SECTIONS.find((s) => s.title === 'Satellites').ids, ['derelict', 'relay', 'tender']);
+  assert.deepEqual(ENCOUNTER_SECTIONS.find((s) => s.title === 'Satellites').ids, ['derelict', 'relay', 'tender', 'ironstar', 'lensstation']);
   const relay = encounterFacts('relay'), tender = encounterFacts('tender');
   assert.deepEqual([relay.hull, relay.shield, relay.points, relay.found.from], [75, 15, 300, 3]);
   assert.deepEqual([tender.hull, tender.shield, tender.points, tender.found.from], [60, 10, 250, 5]);

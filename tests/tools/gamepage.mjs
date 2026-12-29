@@ -793,6 +793,8 @@ export const SCENES = {
   raidnear: `${RAIDED('meridian', 'compact')} ${BY_CAPITAL('(c) => !c.battle', 170)}`, // a raided Meridian from close by, its plate filling the screen
   raidnearbastion: `${RAIDED('bastion', 'hegemony')} ${BY_CAPITAL('(c) => !c.battle', 270)}`, // …and a raided Bastion
   raidold: `sw.run.foes = { ships: { hegemony: { levels: { bays: 3, defences: 3, engines: 3, decks: 3 }, own: ['foundry', 'armour'] } }, scars: null }; ${RAIDED('bastion', 'hegemony')} ${BY_CAPITAL('(c) => !c.battle', 270)}`, // …the same, once yours and all of it improved
+  oldbattle: `sw.run.home.levels = { bays: 3, defences: 3, engines: 3, decks: 3 }; sw.run.foes = { ships: { hegemony: { levels: sw.run.home.levels, own: ['foundry', 'armour'] } }, scars: null }; ${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(35);
+    ${BY_CAPITAL('(c) => c.battle && c.side !== sw.sim.ship.side', 420)}`, // a fleet battle between two improved ships, yours and the one you left, everything out on both sides
   raidscarred: `sw.run.foes = { ships: {}, scars: { side: 'hegemony', broken: ['bays', 'defences', 'engines', 'decks'] } }; ${RAIDED('bastion', 'hegemony')} ${BY_CAPITAL('(c) => !c.battle', 270)}`, // …and one burnt all over in the battle before
   burning: `${RAIDED('bastion', 'hegemony')} ${FELL_FORE} sw.advance(12); // a raided Bastion's dead section burning, from 130 off its two bays' breaches, crews and smoke and all
     ${FACE(`(() => { const c = sw.sim.capitals[0]; return c.flight.position.clone().set(320, 30, -170).applyQuaternion(c.flight.quaternion).add(c.flight.position); })()`, `(() => { const c = sw.sim.capitals[0]; return c.flight.position.clone().set(190, -20, -170).applyQuaternion(c.flight.quaternion).add(c.flight.position); })()`)}`,
@@ -988,6 +990,10 @@ export const SCENES = {
       while (fight.broken.length < 9) fight.broken.push(fight.broken[0] ?? 'wall1');
       const at = new V().copy(${at}), to = fight.town.flight.position.clone(); to.lerp(fight.cruiser.flight.position, ${1 - down});
       f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, to, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`])),
+  // A great satellite of the Hegemony's over the planet you attack (sim/rivalsat.js), filling the view, its wave about it.
+  rivalsat: `if (!sw.jumpToSector(12, { territory: { kind: 'rival', sides: ['hegemony'] }, mix: { kind: 'solo', wing: 0 }, planet: true, spaceWaves: 2, boss: null, capital: null, battle: null, sectorSeed: 4245 })) throw new Error('no sector');
+    { const { sim } = sw, c = sim.rivalSat, f = sim.player.flight, M = sw.gfx.camera.matrix.constructor, V = f.position.constructor; if (!c) throw new Error('no satellite'); sim.invincible = true; sw.advance(16);
+      f.position.copy(new V(-130, 90, -300).applyQuaternion(c.flight.quaternion).add(c.flight.position)); f.velocity.set(0, 0, 0); f.throttle = 0; sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(f.position, c.flight.position, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`,
   // …and a siege of it as the most of them are up: raiders, two dropships, the cruiser and your base's ships, all before you.
   overcairnfull: `if (!sw.attackBase('full', 'hegemony', 'siege', null, 'space')) throw new Error('no attack');
     { const { sim } = sw, f = sim.player.flight, fight = sim.baseFight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, at = fight.way.clone().multiplyScalar(-420).add(new V(0, 120, 0)); sim.invincible = true;

@@ -158,6 +158,8 @@ import { CAPITAL_GRIND, capitalDrift, capitalHull, clearBroadside, createCapital
 import { sectionDrift } from './capitalbreak.js';
 import { createCruisers } from './cruiser.js';
 import { createWaveCruiser, leadsLast } from './cruiserwave.js';
+import { createRivalSat, lighter, satelliteStand } from './rivalsat.js';
+import { RIVAL_SAT_PLANS } from '../gen/rivalsatplan.js';
 import { IN_ALL, IN_THE_GATE, bringsFor, createCrescents } from './crescent.js';
 import { CHARGE, fromLine, isSpent, runsDown } from './crescentcharge.js';
 import {
@@ -168,6 +170,7 @@ import { WHOLE_PERKS, brokenBy, meetShip, readyShip } from './capitalstate.js';
 import { createGuards } from './capitalguard.js';
 import { createCrew } from './capitalcrew.js';
 import { createOwn, wear } from './capitalown.js';
+import { MORE_BOMBERS, MORE_RAIDERS, bought, createOldShip } from './oldship.js';
 import { setFor } from './boltarmour.js';
 import { FORGE, isFinisherPart, openFinisher } from './finisher.js';
 import { createHive, mendPlace } from './hiveark.js';
@@ -254,6 +257,7 @@ import {
 } from './landing.js';
 
 export const EVENT_TYPES = [
+  'satSees', 'satCalls', 'satSilenced', 'satMends', 'satPart', // a navy's satellite over a planet (rivalsat.js): it has seen you, calls, has lost its dish, takes a raider in, has lost a part
   'walker', // a planet's great walker's (walkerfight.js): `what` of it
   'diver', // an ocean's diving warship's (diverfight.js), likewise
   'fort', // a sky fortress's (fortfight.js), likewise
@@ -271,6 +275,7 @@ export const EVENT_TYPES = [
   'domeHit', 'domeBreak', 'domeBack', 'domeDown', 'wallHit', 'wallBreak', 'wallUp',
   'lock', 'paint', 'overcharged', 'missile', 'ordnanceHit', 'beam', 'intercept', 'flakFire', 'flakMark', 'flakWall', 'weld', 'trailMend', 'trailShake', 'smokeMark', 'smokeFire', 'mortarFire', 'podFire', 'spores', 'refract', 'burst', 'mineDrop', 'mineArm', 'mineWake', 'emp', 'module', 'cloak', 'wings', 'flares', 'flareOut', 'breach',
   'consumable', 'consumableRefused', 'supply', 'sporeBurst', 'brood',
+  'oldShipUses', 'raiderPlateOff',
   'pulledBack', 'sheltered', 'foundryIdle', 'plateOff', 'veiled', 'falseOrder', 'orderAway', 'orderRefunded', 'enemyAnswers', 'rivalHeals', 'podAboard', 'podFetched', 'shuttleLost',
   'ability', 'abilityRefused', 'arcBurst', 'blink', 'clamp', 'strikeMark', 'aegis', 'barrierStop', 'ram', 'screenShot', 'siegeLock', 'starfall',
   'riderLaunch', 'wreckRaised', 'shoalCall', 'calledGone', 'regrow', 'acidGout', 'burning', 'shedSkin',
@@ -345,7 +350,7 @@ export const POINTS = Object.freeze({
   reaver: 400, scrap: 50, // the rogues' frigate, above a gunboat; a plate it bolted on
   pdturret: 60, terracegun: 150, bay: 300, engine: 300, emitter: 250, firenode: 400, coolant: 200, // a capital ship's parts, paid as a boss's are (see capitalPay)
   crawlerrack: 0, crawlergun: 0, // a command crawler's (warcrawler.js), which pay nothing yet
-  lampgun: 150, breech: 500, recoilram: 250, keellens: 0, linewinch: 150, sterngate: 150, hornpeak: 50, sterndrive: 50, // a cruiser's (see cruiser.js, crescent.js)
+  lampgun: 150, breech: 500, recoilram: 250, keellens: 0, satdish: 0, satheart: 0, linewinch: 150, sterngate: 150, hornpeak: 50, sterndrive: 50, // a cruiser's (see cruiser.js, crescent.js)
   coupling: 0, forge: 0, // its finisher's: the finishing bonus pays for them (see finisher.js)
   root: 0, // a Hive-ark sac's, bared: its sac paid
   wingman: 150, // a wingman the Bloom has fused (see fuseHost), paid as the fighter it now is: a strafer's; yours pays nothing
@@ -1094,7 +1099,7 @@ export function createSim({
       callsign: undefined, temper: undefined, beacon: undefined, wing: undefined, brood: undefined, spore: undefined,
       leaving: undefined, escaped: undefined, ace: undefined, nature: undefined, terms: undefined,
       holdUntil: undefined, asked: undefined, arrivedAt: undefined, rally: undefined, rallyAt: undefined,
-      attacker: undefined, attackedAt: undefined, keeps: undefined, raider: undefined, quarry: undefined, screenT: undefined, escorts: undefined, led: undefined,
+      attacker: undefined, attackedAt: undefined, keeps: undefined, raider: undefined, quarry: undefined, screenT: undefined, escorts: undefined, led: undefined, fits: undefined, // (what your old ship's crews have on it: see oldship.js)
     };
   }
 
@@ -1212,6 +1217,7 @@ export function createSim({
   const eventful = ordinary && !sector.afterEvent && !trapped && !deadShip && !firstWave && !TWISTS_APART.includes(twist) && !flown?.flight && !distress && !bloomHeld(territory);
   const spaceDrawn = eventful ? drawSpaceEvent(createRng(seed).fork('space event'), { number: sector.number, environment: plan.environment, waves: waves.length, side: ship.side }) : null;
   let salvageTimer = SALVAGE_EVERY;
+  let rivalSat = null; // a navy's satellite over the planet you attack (see rivalsat.js)
   let ambushSide = 1; // the side of the ship an ambush's next group comes from
   let raided = false; // a rogue raid has jumped in (see direct)
   const fleets = []; // the capitals' fleets (see createFleet): a capital raid's one, a fleet battle's two
@@ -1223,6 +1229,8 @@ export function createSim({
   let orders = null; // what you send out from your capital's bay (see bayorders.js)
   let guards = null;  // what your capital puts out round itself, improved (see capitalguard.js)
   let smallCraft = null; // …and its drones, flares and tug (see capitalcrew.js)
+  /** The enemy's capital, if it is one you improved and left: what works against you (see oldship.js), what it has out and its small craft; null: another. */
+  let old = null;
   let repairs = null; // what its crews mend of it in a fleet battle (see battlerepairs.js)
   let roomGrown = 0; // what the ships you bought have added to the field (see answerWing)
   let answeredMates = flying; // the named mates the sector is sized for: your squadron's here, and a pilot hired (see answerWing)
@@ -1245,8 +1253,9 @@ export function createSim({
   const above = overhead && spaceStart(seed); // where you come out over your base
   const startPoint = onBase ? new Vector3(...FIGHT_START) : terrain ? new Vector3(0, terrain.surfaceAt(0, 0) + START_HEIGHT, 0) : new Vector3();
   const offCourier = courierRoute ? courierRoute.start.clone().add(courierRoute.end).multiplyScalar(0.5).addScaledVector(courierRoute.across, -START_OFF) : null;
+  const satPlan = sector?.satellite && !terrain ? RIVAL_SAT_PLANS[sector.satellite] : null, satStand = satPlan && satelliteStand(satPlan, plan, seed); // their satellite over the planet you attack (see rivalsat.js)
   const drift = wounded ? woundStart(stationAt, defend.heading, plan.star.pos) : null;
-  const facing = field ? new Vector3(Math.sin(field.facing), 0, -Math.cos(field.facing)) : route ?? watchRoad ? (route ?? watchRoad).dir : drift ? drift.facing : lay ? lay.facing : defend ? routeAt(defend.heading).dir : courierRoute ? courierRoute.start.clone().sub(offCourier).normalize() : null; // the first attack's bearing, as a route's heading
+  const facing = field ? new Vector3(Math.sin(field.facing), 0, -Math.cos(field.facing)) : route ?? watchRoad ? (route ?? watchRoad).dir : drift ? drift.facing : lay ? lay.facing : defend ? routeAt(defend.heading).dir : courierRoute ? courierRoute.start.clone().sub(offCourier).normalize() : satStand ? satStand.facing : null; // the first attack's bearing, as a route's heading
   const youStart = above ? above.pos : route ? laneStart(route, 0).addScaledVector(route.across, -BESIDE) : watchRoad ? watchRoad.end.clone().addScaledVector(watchRoad.dir, -ROAD) : drift ? drift.pos : lay ? lay.start.clone() : defend ? stationAt.clone().addScaledVector(facing, BY_STATION) : offCourier ?? startPoint;
   const startHeading = above ? above.quaternion : facing ? lookRotation(youStart, youStart.clone().add(facing), new Quaternion()) : new Quaternion();
   const armed = sector?.carry?.loadout ?? loadout; // a later leg of a planet sector goes on with the sector's (see takeCarry)
@@ -1385,6 +1394,7 @@ export function createSim({
     capitals: [],       // the capital ships in the sector (see capital.js): not enemies; only a fleet battle's fight hurts one (see capitalfight.js)
     cruisers: [],       // a fleet battle's, one a side (see cruiser.js), each till the battle is over, a wreck once it has come apart
     cruiserDue,         // the cruiser that leads this sector's last wave, its design, or null; read only
+    rivalSat: null,     // a navy's satellite over the planet below (see rivalsat.js), a wreck once it has come apart; one of `cruisers`, and `waveCruiser`, too
     waveCruiser: null,  // …itself from its jump in, a wreck once it has come apart: the Crescent, or a navy's (see cruiserwave.js), one of `cruisers` too
     crescent: null,     // the Bloom's cruiser (see crescent.js), from its jump in, a wreck once it has come apart
     capitalWrecks: [],  // the sections of a capital broken up (see capitalbreak.js), solid as its hull while they last
@@ -1404,6 +1414,7 @@ export function createSim({
     cleared: false,     // every wave of this sector was cleared (a fleet battle: won)
     battleOver: null,   // a fleet battle's end, 'won' or 'lost' (see endBattle): what the run books it by (see run.js)
     battleLeft: null,   // what it left broken of your capital, read as a bar fell (see capitalstate.js brokenBy), or null
+    foes: sector?.battle || sector?.capital ? sector.foes ?? null : null, // what is known of the navies' ships, with one of them to fight here (see capitalstate.js foesOf)
     yours: sector?.yours ?? WHOLE_PERKS, // the numbers of your side's capital as the run has it (see capitalstate.js capitalPerks)
     foeShip: null,      // the enemy's capital in a battle or a raid, kept once it is gone (see capitalstate.js scarsAfter)
     opening: null,      // a fleet battle's opening while it runs, `{ phase: 'warp' | 'bay', t, held }` (see stepOpening), else null
@@ -1836,6 +1847,8 @@ export function createSim({
     },
     /** Debug: the Crescent jumps in from the way of `from` (a direction from the sector's middle), or null (see callCrescent). */
     callCrescent: (from) => callCrescent(from),
+    /** Show only: a navy's satellite of `design` (rivalsat.js) as it stands over a planet, in the middle's way of `stand`. */
+    showSatellite(design, stand) { rivalSat = standRivalSat(RIVAL_SAT_PLANS[design], stand); },
     /** Debug: navy's cruiser `design` jumps in likewise (see callCruiser). */
     callCruiser: (design, from) => callCruiser(design, from),
     /** Debug: `ship` is destroyed (unscored) and the Bloom claims its wreck, anywhere in space and whenever, past WAKE_CAP. */
@@ -2300,6 +2313,7 @@ export function createSim({
   if (homeDesign) sim.home = standYourCapital(homeDesign);
   if (sim.home?.cap.plan.maw) sim.home.hive = standHive(sim.home); // the Hive-ark's skimmers, and your brood in its maw
   if (defend) sim.station = standStation(); // a defend's station, there before its wing arrives to guard it
+  rivalSat = satPlan ? standRivalSat(satPlan, satStand) : null; // …there as you arrive
   if (dueling) duel = createDuelFight(sim, duelWorld(), dueling); // before the wing arrives: it flies the duel's mates
   if (winged && (stage ?? 'space') === 'space') { // the sector's first leg: your side's wing (your squadron first) is here as you arrive, or launches from your capital
     const came = squadronArrival(wingOf(mix), true, sim.home ? { carrier: sim.home.cap.id } : {});
@@ -4903,6 +4917,20 @@ export function createSim({
     defeat: (design) => defeat(design), answer: (cap) => broke(fleetOf(cap).commander, sim.time), lost: () => battle?.over === 'lost',
   });
 
+  /** Their satellite over the planet you attack takes its place (see rivalsat.js), in their capital's paint. */
+  function standRivalSat(satPlan, stand) {
+    return createRivalSat({
+      sim, seed, emit, grind, addPart, newId: () => nextId++, withdraw: withdrawPart, destroy: (ship, by) => destroy(ship, by), defeat: (id) => defeat(id),
+      palette: { ...CAPITAL_PLANS[battleDesign(satPlan.side)].partColors, ...RAIDER_FINISH },
+      blast: (pos, { damage, radius }) => blastShips([player, ...sim.wing, ...sim.enemies.filter((e) => !e.mount)], pos, radius, damage, null),
+      pay(points, pos, by) {
+        sim.score += points;
+        sim.killScore += points;
+        emit({ type: 'kill', role: 'rivalsat', points, combo: 1, by: by ?? 'wing', pos: pos.clone() });
+      },
+    }, satPlan, stand);
+  }
+
   /** What breaks the rocks within `wide` of the line `from` to `to`. */
   function cutRocks(from, to, wide) {
     _near.length = 0;
@@ -5898,6 +5926,7 @@ export function createSim({
     if (!hauls && !noteClaim(ship, wreck)) {
       noteFallen(ship, wreck);
       smallCraft?.fell(ship, wreck);
+      old?.craft.fell(ship, wreck);
     }
     if (ship.role === 'husk') {
       stopClaim(ship, by);
@@ -5964,7 +5993,7 @@ export function createSim({
         const f = player.flight;
         if (f.boosting) f.boost = Math.min(playerParams.boostMax, f.boost + sim.ship.slipstream * playerParams.boostMax); // Slipstream
         sim.kills++;
-        if (ship.kit) sim.elites[ship.role] = (sim.elites[ship.role] ?? 0) + 1;
+        if (ship.kit && !ship.pilot?.back) sim.elites[ship.role] = (sim.elites[ship.role] ?? 0) + 1;
         scoreKill(ship);
         yourKill(ship);
       }
@@ -6017,6 +6046,7 @@ export function createSim({
   function capitalPartDown(cap, part, by) {
     if (cap === sim.crescent) return void crescents.partDown(cap, part, by);
     if (cap.flagship) return void cruisers.partDown(cap, part, by);
+    if (cap.sat) return void rivalSat.partDown(cap, part, by);
     if (cap.leads) return void waveCruisers.partDown(cap, part, by);
     if (!cap.alive) return; // broken up: its parts went down with it
     cap.drive = driveOf(cap);
@@ -6459,6 +6489,7 @@ export function createSim({
    */
   function hurt(ship, amount, hitPos, fromDir, by, kind = null, source = -1, weak = 1, pastShield = false, vel = null, burns = false) {
     if (!ship.alive || arriving(ship) || ship.claim?.shutIn) return; // nothing hurts a ship still jumping in, nor a wreck shut in the Crescent
+    if (ship.sat && !(ship = rivalSat.struck(hitPos))) return; // on its hull: what stands nearest of what it is broken by takes it
     if (ship.onStrip?.host === sim.crescent && sim.crescent) amount *= IN_THE_GATE;
     if (sim.crescent && (ship === sim.crescent || ship.mount?.host === sim.crescent) && isSpent(sim.crescent)) amount *= CHARGE.opens;
     if (BY_ITSELF.has(source) && !pack.mayHit(ship)) return; // nothing that fires by itself takes a challenge, quarter or one on one from you
@@ -6578,8 +6609,9 @@ export function createSim({
     struckGlowing(ship, amount);
     const passed = pastShield ? dealt : soakBubble(ship, dealt, mult.shield); // an aegis bubble over it takes the hit first
     const hullWas = ship.dmg.hull;
-    let r = applyDamage(ship.dmg, passed, mult, (ship.form ? armour : 1) * weak, pastShield, ship === player ? capitalOwn.plated(hitPos, fromDir, burns) : null);
+    let r = applyDamage(ship.dmg, passed, mult, (ship.form ? armour : 1) * weak, pastShield, ship === player ? capitalOwn.plated(hitPos, fromDir, burns) : ship.fits ? old.ship.plated(ship, hitPos, fromDir, burns) : null);
     if (ship === player) r = capitalOwn.spare(r);
+    else if (old && r.destroyed && !ship.mount && !ship.wing) r = old.ship.spare(ship, r);
     ship.hurtAt = sim.time;
     if (ship.star) ship.star.struck(r.hullDamage, hitPos !== null);
     else if (ship === player && kind === 'acid' && source === starFight?.foe.id) starFight.seared();
@@ -6600,6 +6632,7 @@ export function createSim({
     const of = ship.mount?.host;
     if (of?.battle && of.hullBar) noteHarm(of, by === 'player' ? player.id : source, r.shieldDamage + r.hullDamage, sim.time); // whom its extra wave goes for (see callWave)
     if (sim.waveCruiser && (of === sim.waveCruiser || ship === sim.waveCruiser) && (by === 'player' || by === 'wing')) noteHarm(sim.waveCruiser, by === 'player' ? player.id : source, r.shieldDamage + r.hullDamage, sim.time);
+    if (of?.unspoken && by === 'player' && !BY_ITSELF.has(source)) rivalSat.touched(ship, r.shieldDamage + r.hullDamage); // (what you fire: a mate's shots, or a drone's, are no attack of yours)
     if (of?.split?.bodies.includes(ship)) { // a body's hit is its boss's
       if (by === 'wing') noteHarm(ship, source, r.hullDamage, sim.time); // which of them your wing is on (see prismfight.js toCover)
       sealAtMark(ship);
@@ -6680,14 +6713,17 @@ export function createSim({
   function downPilot(e, share, by, last) {
     // A mate is your own pilot: one you shot down was a rider's (turned), never your rival's, so the Bloom's doing.
     // Your capital's ward (capitalstate.js) takes a mate in however their ship went: they got out, and are home already.
-    const p = e.pilot, warded = Boolean(e.mate) && sim.yours.ward && fetches();
+    // So does your old one's for its own (oldship.js), who are out again in another ship.
+    const p = e.pilot, again = !e.mate && Boolean(battle?.squad?.ships.includes(e)) && old !== null && old.ship.wards(p), warded = e.mate ? sim.yours.ward && fetches() : again;
     const downed = { how: warded ? 'gotOut' : share >= BREAKUP_SHARE ? 'brokeUp' : 'burned', ...(warded ? { fetched: true } : {}), by: by === 'player' && !e.mate ? 'you' : 'other', ...(duel ? { duel: true } : {}), ...(battle && !e.mate ? { battle: true } : {}), ...last };
-    if (warded) rescue.took(e);
+    if (warded && e.mate) rescue.took(e);
+    if (again) battle.squad.stowed.push({ ship: e, bay: rivalBay(old.cap, e.flight.position), wait: old.ship.homeTime, again });
     squadLost(squads, e);
     settled(p.id);
     const single = !e.mate && parley.downed(e, by === 'player');
     const spared = duel?.downed(e) === true; // a duel puts out two a side at most: a third got out
-    if (!spared) sim.pilotLog[p.id].downed = downed;
+    if (!spared && !(p.warded && sim.pilotLog[p.id].downed?.by === 'you')) sim.pilotLog[p.id].downed = downed; // one its ward sent out again stays your victory
+    if (again) p.warded = true;
     if (e.mate) return; // a mate's wingDown says it (see destroy)
     // A nemesis goes down by their title, and a victory of yours over them by its count, as the bank will have it (story.js).
     const victory = p.nemesis && !spared && !downed.battle && downed.by === 'you' ? { falls: p.nemesis.falls + 1 } : {};
@@ -7547,7 +7583,7 @@ export function createSim({
     const [{ position, quaternion }] = clearBroadside(player.flight, [{ distance: RAID_AHEAD, hull: capitalHull(CAPITAL_PLANS[design]) }], bodies);
     const cap = sim.warpCapital(position, quaternion, design, { side, parts: true });
     if (!cap) return null;
-    meetShip(sim.foeShip = cap, sector?.foes);
+    const has = meetShip(sim.foeShip = cap, sector?.foes);
     const rival = SIDE_IDS.find((id) => id !== sim.ship.side); // whose wrecks the Bloom's fusions are
     const looked = (g) => ({ ...g, look: raidFighterRng.int(0, 0xffffffff), ...(g.fusion && { host: rival }) });
     const [patrol, ...alarms] = SCRAMBLE.map((_, k) => scrambleOf(k, cap.side).map(looked));
@@ -7562,6 +7598,8 @@ export function createSim({
       mend: mendPlace(cap.plan), // where its hurt go instead of a bay (see hiveark.js)
       finisher: null, // its finisher, once it is crippled and the win paid (see finisher.js)
     });
+    old = oldShipOf(cap, has, player);
+    if (has.flatOrders) alarms.at(-1).push(looked(MORE_RAIDERS));
     const toward = player.flight.position.clone().sub(position).normalize(), along = forwardOf(quaternion, new Vector3());
     const ships = shipsOfGroups(patrol);
     ships.forEach((ship, i) => {
@@ -7713,7 +7751,10 @@ export function createSim({
     if (call.flare > 1e-9 || fleet.gap > 1e-9 || doorShut(fleet.cap, part.mount.bay)) return;
     const ship = call.ships[0], e = launchFighter(fleet, part, ship);
     if (!e) return; // no room after all: it stays aboard and goes next step
-    if (ship.elite) makeElite(e);
+    if (ship.elite) {
+      makeElite(e);
+      old?.ship.dressed(e);
+    }
     e.scrambled = sim.time;
     fleet.out++;
     fleet.gap = ship.role === 'skimmer' && call.ships[1]?.role === 'skimmer' ? LAUNCH_RIPPLE : LAUNCH_GAP; // a sac bursts its clump
@@ -7741,10 +7782,11 @@ export function createSim({
     const ours = sim.warpCapital(a.position, a.quaternion, battleDesign(side), { side, hull: 1, parts: 'battle' });
     readyShip(ours, sim.yours);
     const theirs = sim.warpCapital(b.position, b.quaternion, battleDesign(rival), { side: rival, hull: 1, parts: 'battle' });
-    meetShip(sim.foeShip = theirs, sector.foes);
+    const has = meetShip(sim.foeShip = theirs, sector.foes);
     soundAsIs(ours);
     soundAsIs(theirs);
     guards = guardsOf(ours, theirs);
+    old = oldShipOf(theirs, has, ours);
     const perks = sim.ship.perks ?? null;
     const looked = (groups) => groups.map((g) => {
       const looks = new Map(); // one design a role in a group, as a wave's
@@ -7753,7 +7795,7 @@ export function createSim({
     });
     battle = { ships: new Map(), over: null, scatter: [], look: 0, ours: null, theirs: null, war: null, squad: null, healed: false }; // `healed`: whether a part of theirs has yet, which is said once
     battle.ours = createFleet(ours, looked(fleetGroups(ours.side, perks?.extraSquads ?? 0)), { most: FLEET_OUT, fit: fitFor(ours, theirs, perks), commander: createCommander(ours.side) });
-    battle.theirs = createFleet(theirs, looked(fleetGroups(theirs.side)), { most: FLEET_OUT, fit: fitFor(theirs, ours, null), commander: createCommander(theirs.side) });
+    battle.theirs = createFleet(theirs, looked([...fleetGroups(theirs.side), ...(has.flatOrders ? [MORE_BOMBERS] : [])]), { most: FLEET_OUT, fit: fitFor(theirs, ours, null), commander: createCommander(theirs.side) });
     battle.war = createWar(battle.ours, battle.theirs);
     cruisers.stand(ours, theirs);
     cruisers.stand(theirs, ours);
@@ -7837,6 +7879,26 @@ export function createSim({
   function guardsOf(cap, foe) {
     smallCraft = createCrew(cap, sim.yours.crew, { sim, emit, newId: () => nextId++ });
     return createGuards(cap, sim.yours.guards, foe, { sim, emit, newId: () => nextId++, cover: stepCover });
+  }
+
+  /** What works against you on the enemy's capital `cap`, with the numbers `has` (capitalstate.js meetShip), its plates toward `foe`; null with nothing bought for it. */
+  function oldShipOf(cap, has, foe) {
+    if (!bought(cap.improved)) return null;
+    const ship = createOldShip(cap, has, { sim, emit, takeIn });
+    const world = { sim, newId: () => nextId++, cover: coverAgainst, emit: (ev) => emit({ ...ev, foe: true }), home: ship.salvaged };
+    return { cap, ship, craft: createCrew(cap, has.crew, world), guards: createGuards(cap, has.guards, foe, world) };
+  }
+
+  /** Ship `e` of your old capital's, shot down, is off the mouth of its bay nearest it, on its way in (see oldship.js spare); false with none standing. */
+  function takeIn(e) {
+    const cap = sim.foeShip, index = rivalBay(cap, e.flight.position);
+    if (index === null) return false;
+    const bay = e.pilot ? index : fleetOf(cap).bays.find((b) => b.part.mount.bay === index);
+    leap(e, mouthPoint(cap, cap.plan.bays[index], APPROACH, new Vector3()));
+    e.dock = { cap, bay, phase: 'approach', point: new Vector3() };
+    e.flight.velocity.copy(cap.flight.velocity);
+    interrupt(e);
+    return true;
   }
 
   /** What the Hive-ark, your capital `home`, does beyond the others (see hivehome.js). */
@@ -8121,11 +8183,43 @@ export function createSim({
     }
   }
 
-  /** A turret of your side's `cap` fires from `from` at `foe`, led: a bolt of `damage` (grown as the wing's guns are) of your side's kind, owner `'cover'`, paying nothing. */
-  function fireCover(cap, from, foe, damage) {
+  /** The same for the platforms of an old ship of yours (see oldship.js): at the nearest of you, your wing and your fleet, as an enemy's fire. */
+  function coverAgainst(cap, turrets, guns, dt) {
+    const cos = Math.cos(COVER_CONE);
+    for (const t of turrets) {
+      if ((t.wait -= dt) > 0) continue;
+      const up = _coverUp.copy(t.up).applyQuaternion(cap.flight.quaternion);
+      const at = hullPoint(cap, t.pos, _coverAt).addScaledVector(up, COVER_MUZZLE);
+      let foe = null, best = guns.reach;
+      for (const e of foesOf('enemy', cap.side)) {
+        if (e.mount || (e === player && (player.unseen || sheltered()))) continue;
+        _coverRel.copy(e.flight.position).sub(at);
+        const d = _coverRel.length();
+        if (d < best && _coverRel.dot(up) >= cos * d && !capitalEntry(at, e.flight.position, BOLT_RADIUS)) [foe, best] = [e, d];
+      }
+      t.wait = foe ? guns.every : COVER_IDLE;
+      t.foe = foe;
+      if (!foe) continue;
+      const dir = coverAim(cap, at, foe);
+      const vel = dir.clone().multiplyScalar(tuning.boltSpeed).add(cap.flight.velocity);
+      const kind = fireKind(cap.side, 'pdturret');
+      if (sim.projectiles.spawn({ pos: at, vel, damage: guns.damage * sim.difficulty.damage, owner: 'enemy', life: tuning.boltLife, radius: BOLT_RADIUS, damageKind: kind, source: cap.id, side: cap.side })) {
+        emit({ type: 'shot', owner: 'enemy', id: cap.id, kind, pos: at.clone(), dir: dir.clone() });
+        old.ship.told('platforms');
+      }
+    }
+  }
+
+  /** The way from `from`, on `cap`, to where `foe` will be. */
+  function coverAim(cap, from, foe) {
     _coverRel.copy(foe.flight.velocity).sub(cap.flight.velocity);
     const dir = leadTarget(from, foe.flight.position, _coverRel, tuning.boltSpeed, _coverAim) ? _coverAim.sub(from) : _coverAim.copy(foe.flight.position).sub(from);
-    dir.normalize();
+    return dir.normalize();
+  }
+
+  /** A turret of your side's `cap` fires from `from` at `foe`, led: a bolt of `damage` (grown as the wing's guns are) of your side's kind, owner `'cover'`, paying nothing. */
+  function fireCover(cap, from, foe, damage) {
+    const dir = coverAim(cap, from, foe);
     const vel = dir.clone().multiplyScalar(tuning.boltSpeed).add(cap.flight.velocity);
     if (sim.projectiles.spawn({ pos: from, vel, damage: damage * wingGrowth(sim.difficulty.damage), owner: 'cover', life: tuning.boltLife, radius: BOLT_RADIUS, damageKind: fireKind(ship.side, 'pdturret'), source: cap.id, side: ship.side })) {
       emit({ type: 'shot', owner: 'cover', id: cap.id, pos: from.clone(), dir: dir.clone() });
@@ -8265,7 +8359,7 @@ export function createSim({
       const s = q.stowed[i];
       if (!docks || !bayOpen(cap, s.bay)) { // the bay, and whoever is aboard it, lost
         q.stowed.splice(i, 1);
-        if (docks) downPilot(s.ship, 0, null);
+        if (docks && !s.again) downPilot(s.ship, 0, null);
       } else if ((s.wait -= dt) <= 0) {
         q.stowed.splice(i, 1);
         relaunchRival(s.ship, cap, s.bay);
@@ -8274,7 +8368,7 @@ export function createSim({
     for (const e of q.ships) {
       if (!e.alive || arriving(e)) continue;
       if (e.dock && (!docks || !bayOpen(cap, e.dock.bay))) e.dock = null;
-      if (!e.dock && docks && !e.pilot.sworn && e.dmg.hull <= RETREAT_AT * e.dmg.hullMax) {
+      if (!e.dock && docks && !e.pilot.sworn && e.dmg.hull <= (old?.ship.retreatAt ?? RETREAT_AT) * e.dmg.hullMax) {
         const bay = rivalBay(cap, e.flight.position);
         if (bay !== null) {
           e.dock = { cap, bay, phase: 'approach', point: new Vector3() };
@@ -8285,7 +8379,7 @@ export function createSim({
       }
       if (e.dock) {
         if (!flyIn(e, cap, cap.plan.bays[e.dock.bay], e.dock.bay)) continue;
-        q.stowed.push({ ship: e, bay: e.dock.bay, wait: HOME_TIME });
+        q.stowed.push({ ship: e, bay: e.dock.bay, wait: old?.ship.homeTime ?? HOME_TIME });
         e.alive = false;
         e.dock = null;
         emit({ type: 'despawn', id: e.id });
@@ -8328,6 +8422,10 @@ export function createSim({
     Object.assign(e.dmg, { hull: e.dmg.hullMax, shield: e.dmg.shieldMax, dead: false });
     Object.assign(e, { alive: true, stun: 0, mind: createMind(), order: null });
     e.pilot.pulled = false;
+    if (e.pilot.warded) { // in their second ship (see oldship.js wards): to fight, and it counts for no elite more
+      e.pilot.back = true;
+      Object.assign(e, { dock: null, terms: undefined });
+    }
     if (e.strike) e.strike = createStrike();
     e.ai.quarry = null;
     armKit(e, e.kit.plan);
@@ -8335,6 +8433,8 @@ export function createSim({
     e.flight.quaternion.copy(lookRotation(pos, pos.clone().add(out), new Quaternion()));
     e.flight.velocity.copy(out).multiplyScalar(LAUNCH_SPEED).add(cap.flight.velocity);
     e.flight.throttle = 1;
+    old?.ship.launched(e, null, out);
+    old?.ship.dressed(e);
     sim.enemies.push(e);
     emit({ type: 'spawn', ship: e });
   }
@@ -8492,7 +8592,7 @@ export function createSim({
   function dockFighter(fleet, e) {
     const cap = fleet.cap;
     if (!e.dock) {
-      if (e.dmg.hull > RETREAT_AT * e.dmg.hullMax) return;
+      if (e.dmg.hull > (old && cap === sim.foeShip ? old.ship.retreatAt : RETREAT_AT) * e.dmg.hullMax) return;
       const bay = (!cap.crippled && fleet.mend) || nearestBay(fleet, e.flight.position);
       if (!bay) return;
       e.dock = { cap, bay, phase: 'approach', point: new Vector3() };
@@ -8525,9 +8625,9 @@ export function createSim({
 
   /** Fighter `e` of `fleet`'s is aboard its bay, gone from the field: it is repaired and rearmed there over REPAIR_TIME, and leaves again as what it was. */
   function stow(fleet, e) {
-    const cap = fleet.cap;
+    const cap = fleet.cap, its = cap === sim.foeShip ? old?.ship : undefined;
     fleet.stowed.push({ ...(e.berth ?? { role: e.role, look: e.look, elite: e.elite === true, host: e.fusion ?? null }), bay: e.dock.bay.slot ? null : e.dock.bay, // mended in the maw, it leaves by a sac
-      repair: fleet === sim.home?.fleet ? repairTime() : REPAIR_TIME, bought: e.bought === true });
+      repair: fleet === sim.home?.fleet ? repairTime() : its?.repair ?? REPAIR_TIME, bought: e.bought === true, ...(its && { mended: true, item: its.landed(e) }) });
     fleet.docked++;
     e.alive = false;
     emit({ type: 'fighterDocked', id: e.id, capital: cap.id, first: fleet.docked === 1, pos: e.flight.position.clone() });
@@ -8618,6 +8718,10 @@ export function createSim({
     e.carrier = cap.id;
     e.elite = false;
     fleet.fit?.(e, ship);
+    if (old && cap === sim.foeShip) {
+      old.ship.launched(e, ship, out);
+      old.ship.dressed(e);
+    }
     return e;
   }
 
@@ -11318,6 +11422,7 @@ export function createSim({
     sim.waveIndex = index;
     sim.spawnTimer = 0;
     queue = waves[index].map((g) => ({ ...g }));
+    if (index === firstWave && sim.rivalSat?.silenced) queue = lighter(queue, sector.carry?.survivors?.length); // nobody called it
     if (sim.calls) { // a standing relay calls one more group
       queue.push(extraGroup(hostileRng, roleMix(curve, fieldOf(plan.environment)), queue)); // never a Bloom pilot's own creature
       flashCallers();
@@ -11498,7 +11603,7 @@ export function createSim({
       return;
     }
     if (sim.phase === 'arrive' || sim.phase === 'breather') {
-      sim.phaseTimer -= sim.phase === 'breather' && sim.calls ? (dt * BREATHER) / RELAY_BREATHER : dt; // a relay hurries the breather
+      sim.phaseTimer -= sim.phase === 'breather' && (sim.calls || sim.rivalSat?.calls) ? (dt * BREATHER) / RELAY_BREATHER : dt; // a relay hurries the breather, or a satellite whose dish stands
       if (sim.phaseTimer <= 0) startWave(sim.phase === 'arrive' ? firstWave : sim.waveIndex + 1);
       return;
     }
@@ -12477,6 +12582,8 @@ export function createSim({
       worn = met = null;
     } else _to.lerp(_from, 1 - reach);
     if (owner !== 'enemy' && sim.works?.includes(met)) hurtOn(met, shooter.id, sim.time);
+    if (owner !== 'enemy' && (met?.kind === 'plate' || met?.kind === 'platform')) met.struck({ owner, damage }); // one of a capital's (capitalguard.js)
+    if (owner !== 'enemy') old?.ship.meets(_from, _to, st.beamRadius, { owner, damage });
     if (owner !== 'enemy') sim.swarm?.beam(_from, _to, damage, shooter.id);
     sim.traffic?.beam(_from, _to, st.beamRadius, damage);
     const hits = [];
@@ -12824,7 +12931,7 @@ export function createSim({
   function strike(hits, by, kind = null, source = -1) {
     const best = new Map();
     for (const h of hits) {
-      const weight = h.amount * (ROLE_STATS[h.ship.role]?.relay ?? 1) * (ROLE_STATS[h.ship.role]?.weak ?? 1), body = oneBody(h.ship);
+      const weight = h.amount * (ROLE_STATS[h.ship.role]?.relay ?? 1) * (ROLE_STATS[h.ship.role]?.weak ?? 1), body = h.ship.sat ? rivalSat.struck(h.at) : oneBody(h.ship); // (a hit on a satellite's hull is on the part of it nearest)
       if (!(best.get(body)?.weight >= weight)) best.set(body, { ...h, weight });
     }
     sweep = ++sweeps;
@@ -13236,9 +13343,13 @@ export function createSim({
     floats?.step(sim.time, dt);
     crescents.step(dt);
     waveCruisers.step(dt);
+    rivalSat?.step(dt);
     stepCapitals(dt);
     guards?.step(dt);
     smallCraft?.step(dt);
+    old?.guards.step(dt);
+    old?.craft.step(dt);
+    old?.ship.step(dt);
     stepFleets(dt); // before the enemies' controls, so a fighter breaking off for its bay flies for it this step
     stepBattle(dt); // so does a bomber on its run
     stepHome(dt); // and an ally of your capital's for its bay
@@ -13261,7 +13372,7 @@ export function createSim({
     const shaking = (s, c) => ((ridden.has(s) || reeled.has(s)) && !(s.stun > 0) ? { ...c, boost: true } : c);
     stepSquads(dt);
     const crew = sim.capitals.length > 0 || sim.boss?.deck || sim.waveCruiser || sim.airfield || sim.fort ? sim.enemies.filter((e) => !e.idle) : sim.enemies; // who thinks, flies and fires this step (a list of its own over a fortress too: it launches in mid-step)
-    const enemyControls = crew.map((e) => (arriving(e) ? holdCourse(e) : e.lift ? liftControls(e) : shaking(e, e.role === 'rival' ? rivalControls(e, dt) : aiControls(e, sim, dt * (e.ai?.haste ?? 1), e.flying?.dodge ? dodgeControls : null))));
+    const enemyControls = crew.map((e) => (arriving(e) ? holdCourse(e) : e.satBerth && !(e.stun > 0) ? rivalSat.controls(e) : e.lift ? liftControls(e) : shaking(e, e.role === 'rival' ? rivalControls(e, dt) : aiControls(e, sim, dt * (e.ai?.haste ?? 1), e.flying?.dodge ? dodgeControls : null))));
     if (sim.lead) stepTurns(sim, dt, hasPrey);
     const wingmenControls = sim.wing.map((w) => {
       if (arriving(w) || w.taxi) return holdCourse(w); // (taxi: one of the base's ships, on its way to its strip or from it)
