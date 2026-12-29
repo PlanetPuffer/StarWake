@@ -312,3 +312,12 @@ test('her drums are a turret on her deck, sized by one number, and what leaves t
   assert.ok(FLAME < 2 * bore, 'its flame and the flash at the mouth');
   assert.ok(2 * 1.8 * DRUM_TRAIL < bore, 'its smoke at its widest'); // ribbons.js: half as wide at its tail as 1.8 of an Arsenal's
 });
+
+test('small as it is, a drum is shot off by bolts, a rail and a beam alike', () => {
+  for (const primary of ['pulse', 'rail', 'beam']) {
+    const m = meet(V(380, 270, -340), { wait: 1e9, loadout: { primary: { id: primary, level: 1 } } }), drum = m.drums[0], aim = V();
+    const keys = { fire: true, get aimDir() { return aim.copy(drum.flight.position).sub(m.sim.player.flight.position).normalize(); } };
+    m.sim.player.flight.quaternion.setFromUnitVectors(V(0, 0, -1), keys.aimDir);
+    assert.ok(on(m, 60, () => !drum.alive, { keys }), `${primary}: ${drum.dmg.hull} of ${drum.dmg.hullMax} left`);
+  }
+});
