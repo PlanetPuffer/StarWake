@@ -143,7 +143,7 @@ export function cutMesh(root, cells, scorch = SCORCH, only = null) {
  * The wrecks under `group`, smoking through `effects`, lit by the star at `sun`; the `warships`' fires burn with theirs (warshipview.js). `break(entry, ev)` cuts drawn ship `entry` (its mesh) by an
  * `explode` event's `wreck`, a machine's throwing embers; `update(dt, ground, capitals, quality)` flies every chunk a frame on
  * (`ground(x, z)`: the surface's height there, on which chunks fall and come to rest; null in space), the burning
- * wrecks clear of `capitals`; `shed` takes one part off a ship that flies on; `raise(id)` takes a burning wreck away; `visual`, `hulks` and `fallen` count the chunks of
+ * wrecks clear of `capitals`; `burst` breaks what drifted dead; `shed` takes one part off a ship that flies on; `raise(id)` takes a burning wreck away; `visual`, `hulks` and `fallen` count the chunks of
  * each kind and the wrecks burning; `dispose()` frees them all.
  */
 export function createWreckage(group, effects, sun, warships) {
@@ -230,6 +230,20 @@ export function createWreckage(group, effects, sun, warships) {
         if (out.lengthSq() < 1e-9) out.copy(spinAxis());
         const vel = out.setLength(range(KICK) + ev.size * KICK_RADII).add(w.velocity).clone();
         fling(mesh, vel, entry.ship.violet ? 0 : Math.max(0.8, ev.size * 0.3), flesh);
+      });
+    },
+    /** What drifts dead, drawn as `root` where it stands, `radius` across the half of it, comes apart in `cells`. */
+    burst(root, cells, radius) {
+      cutMesh(root, cells, PIECE_SCORCH).forEach((geometry, i) => {
+        if (!geometry) return;
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.name = 'chunk';
+        mesh.quaternion.copy(root.quaternion);
+        mesh.position.copy(cells[i].center).applyQuaternion(root.quaternion);
+        const vel = mesh.position.clone().setLength(range(KICK) + radius * KICK_RADII);
+        mesh.position.add(root.position);
+        group.add(mesh);
+        fling(mesh, vel, radius * 0.08, false);
       });
     },
     /** What `takes` of drawn ship `entry`'s triangles (playership.js piece, plate) comes off it, from `at` in the ship's frame, trailing puffs `size` across (0: none): cut before the ship is drawn without it. */

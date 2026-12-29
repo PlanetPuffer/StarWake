@@ -15,6 +15,8 @@
 // A scenario's own `sheet`, `{ columns, kb }`: more than two shots to a row of its `--sheet`, a larger file (for a sheet the owner is shown).
 // `fail` in a `call`'s result string (a thrown error, or a returned string starting "FAIL") stops the run.
 
+import { hulkSide } from '../src/gen/hulks.js';
+import { SATELLITE_DESIGNS } from '../src/gen/satellites.js';
 import { CITY_FROM, planSector, seedFor } from '../src/gen/scene.js'; // the first sector with a city biome
 import { fillTerritory } from '../src/sim/territory.js';
 import * as palettes from '../src/gen/palettes.js';
@@ -1756,8 +1758,10 @@ const BY_FLOATING = (pick, off, turn = 0.7) => `(() => {
   c.up.set(0, 1, 0); c.lookAt(at); c.updateMatrixWorld(); sw.view.redraw();
   return 'radius ' + it.radius.toFixed(0);
 })()`;
-/** The first seed from `from` whose sector in `env` has rocks of `material` (any, when null). */
-const seedWith = (env, material, from = 1) => { for (let s = from; ; s++) { const seed = seedFor(env, s); if (!material || planSector(seed, env).material === material) return seed; } };
+/** The first seed from `from` whose sector in `env` is as `wanted(plan)` says. */
+const seedWith = (env, wanted, from = 1) => { for (let s = from; ; s++) { const seed = seedFor(env, s); if (wanted(planSector(seed, env))) return seed; } };
+/** The middle of the first dead warship of `navy` (null: either), in two if `broken`. */
+const HULK = (navy, broken = false) => `(() => { const i = sim.derelictHulks.findIndex((d, n) => ${broken ? 'sim.plan.wrecks[n].pieces.length > 1 && ' : ''}${navy ? `d.side === '${navy}'` : 'true'}), w = sim.plan.wrecks[i], p = w?.pieces[0]; return p && { pos: ${broken} ? p.centers.at(-1) : p.centers[p.centers.length >> 1], radius: p.radius }; })()`;
 
 /** The first standing structure of `kind`, seen from `out` times its near view. */
 const AT_BUILDING = (kind, out) => `(() => {
@@ -6890,13 +6894,13 @@ export const SCENARIOS = {
     ],
   },
   floating: {
-    describe: 'what floats in space (--gpu --sheet): the five kinds of sector whole, a rock of each stuff near and close by, the three dead satellites, a dead capital ship; KINDS=sectors,rocks,satellites,hulks for some',
+    describe: 'what floats in space (--gpu --sheet): the five kinds of sector whole, a rock of each stuff near and close by, the six dead satellites, the dead warships near, close by, far and stripped, under another sky with --seed; KINDS=sectors,rocks,satellites,hulks for some',
     sheet: { columns: 4, kb: 1400 },
     steps: ({ side, seed }) => {
       const { KINDS = 'sectors,rocks,satellites,hulks' } = process.env, kinds = KINDS.split(',');
-      const go = (env, material = null) => [
+      const go = (env, wanted = () => true) => [
         { call: `(starwake.loop.setPaused(false), 'ok')` },
-        { call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedWith(env, material, seed ?? 5) }), `starwake.sim.plan.environment === '${env}'`) },
+        { call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedWith(env, wanted, seed ?? 5) }), `starwake.sim.plan.environment === '${env}'`) },
         { settle: 5 }, { call: `(starwake.loop.setPaused(true), 'ok')` },
       ];
       const ROCK = (least) => `sim.asteroids.filter((a) => a.alive && a.satellite === null && a.radius > ${least}).sort((a, b) => b.radius - a.radius)[2]`;
@@ -6904,9 +6908,14 @@ export const SCENARIOS = {
       return [
         ...launchRun(side, 1), ...invincible,
         ...(kinds.includes('sectors') ? ['belt', 'ringed', 'corona', 'nebula', 'wrecks'].flatMap((env) => [...go(env), ...look(`sector-${env}`, '{ pos: [0, 0, 0], radius: 900 }', 0.9, 1.2)]) : []),
-        ...(kinds.includes('rocks') ? [['belt', 'rock'], ['belt', 'metal'], ['ringed', 'ice'], ['corona', 'carbon']].flatMap(([env, stuff]) => [...go(env, stuff), ...look(`${stuff}-near`, ROCK(10), 3.4), ...look(`${stuff}-close`, ROCK(10), 1.5)]) : []),
-        ...(kinds.includes('satellites') ? [...go('wrecks'), ...['bus', 'dish', 'boom'].flatMap((d) => look(`satellite-${d}`, `sim.asteroids.filter((a) => a.satellite === '${d}').sort((a, b) => b.radius - a.radius)[0]`, 3))] : []),
-        ...(kinds.includes('hulks') ? [...go('wrecks'), ...look('hulk-near', '(() => { const p = sim.plan.wrecks[0].pieces[0]; return { pos: p.centers[p.centers.length >> 1], radius: p.radius * 4 }; })()', 2.4), ...look('hulk-close', '(() => { const p = sim.plan.wrecks[0].pieces[0]; return { pos: p.centers[p.centers.length >> 1], radius: p.radius }; })()', 3)] : []),
+        ...(kinds.includes('rocks') ? [['belt', 'rock'], ['belt', 'metal'], ['ringed', 'ice'], ['corona', 'carbon']].flatMap(([env, stuff]) => [...go(env, (plan) => plan.material === stuff), ...look(`${stuff}-near`, ROCK(10), 3.4), ...look(`${stuff}-close`, ROCK(10), 1.5)]) : []),
+        ...(kinds.includes('satellites') || kinds.includes('hulks') ? go('wrecks', (plan) => SATELLITE_DESIGNS.every((d) => plan.satellites.some((q) => q.design === d)) && new Set(plan.wrecks.map((w) => hulkSide(w.seed))).size === 2 && plan.wrecks.some((w) => w.pieces.length > 1)) : []),
+        ...(kinds.includes('satellites') ? SATELLITE_DESIGNS.flatMap((d) => look(`satellite-${d}`, `sim.asteroids.filter((a) => a.satellite === '${d}').sort((a, b) => b.radius - a.radius)[0]`, 2.2)) : []),
+        ...(kinds.includes('hulks') ? [
+          ...['compact', 'hegemony'].flatMap((navy) => [['near', 6], ['close', 2.1], ['far', 13]].flatMap(([shot, off]) => look(`hulk-${navy}-${shot}`, HULK(navy), off, 1))),
+          ...look('hulk-broken', HULK(null, true), 8, 1), ...look('hulk-end', HULK(null, true), 4, 2.4),
+          { call: "(() => { for (const d of starwake.sim.derelictHulks) d.stripped = true; for (let i = 0; i < 60; i++) starwake.view.redraw(); return 'ok'; })()" }, ...['compact', 'hegemony'].flatMap((navy) => look(`hulk-${navy}-stripped`, HULK(navy), 6, 1)),
+        ] : []),
       ];
     },
   },

@@ -4,7 +4,7 @@
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { planSector, ATMOSPHERE_SHELL, CLEAR_RADIUS, STAR_HEAT_RANGE } from '../gen/scene.js';
-import { hulkSpheres } from '../gen/hulks.js';
+import { hulkSide, hulkSpheres } from '../gen/hulks.js';
 import { LANDER_RADIUS, OVARCH_GROWN, ROLE_RADIUS, planAirfieldFor, planBaseFlak, planLander, planShip, planStation, planVehicle } from '../gen/shipplan.js';
 import { BASE_SHIP_PAINT, DEFENCE_PAINTS, DROPSHIP_PAINTS, RAIDER_FINISH, VEHICLE_PAINTS, broodPaint, convoyPaint, fieldPaint, markPaint, pickPalette, hullPalette, starwakeFoePalette, violetPalette, tenderPalette, wornPalette } from '../gen/palettes.js';
 import { SIDE_ROLES, buildersOf, planSideShip, withoutBounty } from '../gen/sidekits.js';
@@ -951,13 +951,13 @@ export function createSim({
   const maxAsteroids = asteroids.length + EXTRA_ASTEROIDS;
   const deadRocks = []; // indices of broken rocks, reused by later fragments (each keeps the slot's variant)
   // The field's derelict hulks (see gen/hulks.js), one record each: its plan's `seed`, its `spheres`, and what a Reaver
-  // strips (see stepStrips): `stripped`, `left` and `side`, the side whose capital it was, drawn evenly between the
-  // playable two from its own seed (its stolen turret's kind once stripped). A hulk's spheres are unbreakable rocks:
+  // strips (see stepStrips): `stripped`, `left` and `side`, the side whose capital it was (hulkSide: how it is
+  // drawn, and its stolen turret's kind once stripped). A hulk's spheres are unbreakable rocks:
   // they never lose hp, so everything that meets a rock meets them the same way, stripped or not (scenery).
   const derelictHulks = terrain || bare ? [] : plan.wrecks.map((w) => ({
     seed: w.seed,
     spheres: hulkSpheres([w]).map((s) => ({ pos: new Vector3(...s.pos), radius: s.radius, hp: Infinity, hpMax: Infinity, alive: true })),
-    side: createRng(w.seed).fork('side').chance(0.5) ? 'compact' : 'hegemony', alive: true, stripped: false, left: 1,
+    side: hulkSide(w.seed), alive: true, stripped: false, left: 1,
   }));
   const hulks = derelictHulks.flatMap((d) => d.spheres);
   for (const d of derelictHulks) for (const s of d.spheres) s.whole = d; // one thing to a close call (see closecall.js)

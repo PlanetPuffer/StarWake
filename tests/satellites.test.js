@@ -4,13 +4,14 @@ import assert from 'node:assert/strict';
 import { ENVIRONMENTS, STAR_HEAT_RANGE, planSector } from '../src/gen/scene.js';
 import { CLEAR_RADIUS, FIELD_RADIUS, ROCK_EXTENT } from '../src/gen/field.js';
 import { hulkSpheres } from '../src/gen/hulks.js';
-import { SATELLITE_COUNTS, SATELLITE_DESIGNS, SATELLITE_RADIUS } from '../src/gen/satellites.js';
+import { SATELLITE_COUNTS, SATELLITE_DESIGNS, SATELLITE_NAMES, SATELLITE_RADIUS } from '../src/gen/satellites.js';
 
 const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 const len = (a) => Math.hypot(...a);
 
-test('three designs, and a count range for every environment', () => {
-  assert.deepEqual(SATELLITE_DESIGNS, ['bus', 'dish', 'boom']);
+test('six designs, each named, and a count range for every environment', () => {
+  assert.deepEqual(SATELLITE_DESIGNS, ['comsat', 'dish', 'telescope', 'sentry', 'station', 'depot']);
+  assert.ok(SATELLITE_DESIGNS.every((d) => SATELLITE_NAMES[d]));
   assert.deepEqual(SATELLITE_COUNTS, { wrecks: [6, 9], ringed: [4, 6], belt: [3, 5], nebula: [2, 4], corona: [2, 3] });
   assert.deepEqual(Object.keys(SATELLITE_COUNTS).sort(), [...ENVIRONMENTS].sort());
   assert.deepEqual(SATELLITE_RADIUS, [8, 20], 'twice the size they first came at (4 to 10)');
@@ -149,17 +150,41 @@ test("a rock's pieces never take a broken derelict's slot", () => {
   for (const a of d) assert.equal(sim.asteroids[a.index], a, 'a piece took a derelict slot');
 });
 
-test("each design's geometry and light sit inside the collision sphere, so what you see is what you hit", async () => {
+test("each design's geometry and light sit inside the collision sphere, so what you see is what you hit, and nothing on it is lit", async () => {
   const { satelliteGeometry } = await import('../src/render/satellites.js');
+  const { LIGHTS, UNIT } = await import('../src/gen/shipkit/deadsatellites.js');
+  const { SLOTS } = await import('../src/gen/shipkit/kit.js');
   for (const design of SATELLITE_DESIGNS) {
-    const { geometry, light } = satelliteGeometry(design);
-    const p = geometry.attributes.position;
+    const { position: p, slot } = satelliteGeometry(design).attributes;
     let far = 0;
-    for (let i = 0; i < p.count; i++) far = Math.max(far, Math.hypot(p.getX(i), p.getY(i), p.getZ(i)));
+    for (let i = 0; i < p.count; i++) {
+      far = Math.max(far, Math.hypot(p.getX(i), p.getY(i), p.getZ(i)) / UNIT);
+      assert.ok(!['lamp', 'fire', 'vein', 'fibre'].includes(SLOTS[slot.getX(i)]), `${design}: a light on it, as on a live one`);
+    }
     assert.ok(far <= 1, `${design}: a vertex at ${far.toFixed(3)}`);
-    assert.ok(far >= 0.7, `${design}: it fills too little of its sphere (${far.toFixed(3)})`);
-    assert.ok(light.length() + 0.09 <= 1, `${design}: its light pokes out`);
-    assert.ok(geometry.attributes.color, `${design}: unpainted`);
+    assert.ok(far >= 0.9, `${design}: it fills too little of its sphere (${far.toFixed(3)})`);
+    assert.ok(Math.hypot(...LIGHTS[design]) + 0.09 <= 1, `${design}: its light pokes out`);
+    const { count } = p;
+    assert.ok(count / 3 < 2600, `${design}: ${count / 3} triangles`);
+  }
+});
+
+test('shot open, a derelict comes apart in pieces of itself, which fly off it and are gone', async () => {
+  const { Group } = await import('three');
+  const { brokenSatellite } = await import('../src/render/satellites.js');
+  const { cutMesh, createWreckage } = await import('../src/render/wreckage.js');
+  const sim = createSim({ seed: 9, environment: 'wrecks' });
+  for (const design of SATELLITE_DESIGNS) {
+    const rock = { ...derelicts(sim)[0], satellite: design }, { root, cells } = brokenSatellite(rock, 3);
+    const pieces = cutMesh(root, cells);
+    assert.ok(pieces.length >= 5 && pieces.every((g) => g && g.attributes.position.count > 30), `${design}: ${pieces.map((g) => g?.attributes.position.count)}`);
+    const group = new Group(), wreckage = createWreckage(group, { smoke() {}, sparks() {}, room: () => 0 }, new Vector3(), { fires: [] }), before = group.children.length;
+    wreckage.burst(root, cells, rock.radius);
+    assert.equal(wreckage.visual, cells.length);
+    for (const c of group.children.slice(before)) assert.ok(c.position.distanceTo(rock.pos) <= rock.radius, 'it starts where it was');
+    for (let i = 0; i < 80; i++) wreckage.update(0.05, null);
+    assert.equal(wreckage.visual, 0);
+    wreckage.dispose();
   }
 });
 

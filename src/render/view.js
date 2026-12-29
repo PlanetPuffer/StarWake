@@ -6,8 +6,8 @@ import { inOneGo } from '../core/steps.js';
 import { createBackdrop } from './backdrop.js';
 import { createPlanet, createStar } from './bodies.js';
 import { buildAsteroids } from './asteroids.js';
-import { createSatellites } from './satellites.js';
-import { createWrecks } from './wrecks.js';
+import { buildSatellites } from './satellites.js';
+import { buildWrecks } from './wrecks.js';
 import { createClouds } from './nebula.js';
 import { warmCreatures } from './creature.js';
 import { rimSwatches } from './ships.js';
@@ -119,10 +119,10 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
   const asteroids = yield* buildAsteroids(sim);
   root.add(asteroids.object);
   yield;
-  const satellites = createSatellites(sim);
+  const satellites = yield* buildSatellites(sim);
   root.add(satellites.object);
   yield;
-  const wrecks = createWrecks(sim.plan.wrecks, sim.derelictHulks);
+  const wrecks = yield* buildWrecks(sim.plan.wrecks, sim.derelictHulks);
   root.add(wrecks.object);
   const dust = createSpaceDust();
   root.add(dust.object);
@@ -146,7 +146,7 @@ function* buildSpaceWorld(sim, root, scene, gfx) {
       star.update(time);
       asteroids.update(time);
       satellites.update(time, camera);
-      wrecks.update();
+      wrecks.update(camera);
       clouds.update(time);
       dust.update(camera);
     },
