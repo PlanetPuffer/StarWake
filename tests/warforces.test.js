@@ -186,3 +186,16 @@ test('with their tanks gone and none to come, a siege gun or a rack goes on by i
   fly(1);
   assert.equal(g.over, 'won');
 });
+
+test('the last tank of each army, gone by one another on the two sides of the strip, turn and fight it out', () => {
+  for (const seed of [1, 2, 4]) {
+    const { sim, g, theirs, fly } = unopposed(seed, 2), [mine] = g.armies, tank = (a) => a.driven.list.filter((v) => v.kind === 'tank');
+    for (const v of mine.driven.list) v.ship.alive = true;
+    fly(1);
+    const [a] = tank(mine), [b] = tank(theirs);
+    if (!a || !b) continue;
+    for (const v of [...mine.driven.list, ...theirs.driven.list]) if (v !== a && v !== b) v.ship.alive = false;
+    fly(900, () => g.over || !a.ship.alive || !b.ship.alive);
+    assert.ok(g.over || !a.ship.alive || !b.ship.alive, `seed ${seed}: at ${Math.round(a.war.u)} and ${Math.round(b.war.u)} after ${Math.round(sim.time)} s`);
+  }
+});

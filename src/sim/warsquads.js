@@ -187,7 +187,7 @@ export function createSquads({ field, armies, rng, on, bars = () => null, passed
   }
   function command(a, squad, dt) {
     const { all } = squad;
-    let gone = -Infinity, lead = 0, across = 0, n = 0, tanks = 0, led = 0, fights = false, near = Infinity;
+    let gone = -Infinity, lead = 0, across = 0, n = 0, tanks = 0, led = 0, fights = false, aims = false, near = Infinity;
     for (let i = 0; i < all.length; i++) {
       const v = all[i];
       if (!v.ship.alive) continue;
@@ -199,14 +199,15 @@ export function createSquads({ field, armies, rng, on, bars = () => null, passed
       lead += v.war.u + v.war.back;
       led++;
       near = Math.min(near, foeAhead(a, v));
-      if (v.aim?.e.alive || near < SEES) fights = true;
+      if (v.aim?.e.alive) aims = true;
+      if (aims || near < SEES) fights = true;
     }
     if (n === 0) return false;
     squad.across = across / n;
     squad.lead = tanks ? lead / led : Infinity;
     squad.left -= dt;
     let mark = null, over = gone - a.limit, past = false;
-    if (led > 0 && !fights && squad.order === 'drive') {
+    if (led > 0 && !aims && squad.turns === null) { // (one of theirs may be near, and too far aside to fire at)
       mark = bars(a);
       past = over > (mark ? -PASSED.short : PASSED.room);
       const by = mark ? null : passed(a, gone);
