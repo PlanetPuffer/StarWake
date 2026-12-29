@@ -464,6 +464,9 @@ whole. Each tool's own header says more.
   did not reach their state, exit code 1 if any. For a change that could stop the picture in a state no test draws (a material, a shader).
 - `node scripts/check-pr.mjs <n>`'s line "clashes with open PRs": the other open PRs a merge with this one would conflict in, and the
   files, leaving out those that conflict with main already.
+- `node scripts/check-pr.mjs <n>`'s related tests: first, past its two minutes, the quick files that walk a table the PR changes
+  (`Object.keys(ROLE_STATS)` and the like) and, where it changes `view.js`, what `buildView` calls or what those draw with under
+  `src/render`, `tests/warmup.test.js`; then the changed test files and the nearest importers.
 - `node scripts/check-pr.mjs <n> --slow`: the longer test files that read an exported name the PR changes (a name gone, a table with a new row that
   a test walks), the eight most telling, run on GitHub and waited for: before a landing. Without `--slow` they are only named.
   A PR that lays a planet's surface out anew runs every test file that makes one (`surfaceTests`, found by what they build): the

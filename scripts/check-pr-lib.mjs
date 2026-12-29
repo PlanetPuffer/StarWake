@@ -123,8 +123,34 @@ export const laysOutSurface = (changes) => changes.some((c) => !COMMENT.test(c.t
 
 /** The tests that draw every kit ship, for a change (of the files `changed`) to the kit or to how it is drawn: run however long they take, as a landing (#636) was lost on them. */
 export const kitTests = (changed) => (changed.some((f) => /^src\/(gen\/shipkit\/.*|render\/kitship)\.js$/.test(f)) ? ['tests/kitgame.test.js', 'tests/kitgpu.test.js'] : []);
-/** The test files check-pr runs for any change of `changed` paths, whether or not one of them is imported: GUARDS, and the kit's. */
-export const alwaysRun = (changed) => [...GUARDS, ...kitTests(changed)];
+const VIEW = 'src/render/view.js';
+/**
+ * The source files that make a view: view.js, what buildView (and what it uses of view.js) calls or hands on of its imports,
+ * constants aside, and what those are drawn with under src/render. `read(path)` gives a file of the PR's head.
+ */
+function viewMakers(read) {
+  const source = bare(read(VIEW)), own = new Map(declarations(source)), used = new Set(['buildView']);
+  const text = () => [...used].map((name) => own.get(name) ?? '').join('\n');
+  for (let size = 0; size < used.size;) {
+    size = used.size;
+    const so = text();
+    for (const name of own.keys()) if (says(so, name)) used.add(name);
+  }
+  const all = text(), called = reads(source, posix.dirname(VIEW)).filter(([, name, local]) => !/^[A-Z0-9_]+$/.test(name) && says(all, local));
+  const found = new Set([VIEW, ...called.map(([from]) => from)]);
+  for (const file of found) { // (a Set is walked to its end, the ones added on the way too)
+    if (file !== VIEW) for (const next of imports(read(file), posix.dirname(file))) if (next.startsWith('src/render/')) found.add(next);
+  }
+  return found;
+}
+/** The test that has everything a view makes compiled before it is seen: a landing (#689) was lost on it, a little over the quick limit. */
+const warmTests = (changed, read) => {
+  const makers = viewMakers(read);
+  return changed.some((f) => makers.has(f)) ? ['tests/warmup.test.js'] : [];
+};
+
+/** The test files check-pr runs for any change of `changed` paths, whether or not one of them is imported: GUARDS, the kit's and the view's warm-up. */
+export const alwaysRun = (changed, read) => [...GUARDS, ...kitTests(changed), ...warmTests(changed, read)];
 
 /** What source that makes a planet's surface says: a sim asked for one (or a run's planet leg), or its ground built. */
 const MAKES = /\bsurface\s*:\s*(\{|\w+\s*[?&|,}])|[{,]\s*surface\s*[,}]|\bstage:\s*'surface'|\bplanet:\s*true|\bcreate\w*Terrain\(|\bplanSurface\(|\bbuildBase\(|\bstageShow\b/;
@@ -173,7 +199,7 @@ export function surfaceTests(sources) {
  * The tests to run for a change, in order: of the changed test files (`changedTests`) and those of `sources` (`{path: text}`)
  * that import a changed file, first the short ones (as in the quick step), then the changed, then the nearest: a changed file
  * counts for less the more tests import it. Those that `times` puts over RELATED_SECONDS, the curves and the timing tests
- * are only named (`slow`), but not those of `always`, which run before the others.
+ * are only named (`slow`), but not those of `always`, which run before the others (check-pr puts walkerTests among them).
  */
 export function relatedTests(sources, changed, changedTests, times, surface = [], always = []) {
   const importers = Object.entries(sources).filter(([f]) => !changedTests.includes(f))
@@ -190,7 +216,7 @@ export function relatedTests(sources, changed, changedTests, times, surface = []
 const DECLARED = /^(export\s+)?(?:default\s+)?(?:async\s+)?(?:const|let|var|class|function)\b\s*\*?\s*([A-Za-z_$][\w$]*)/;
 const TOP = /^(?:export|import|const|let|var|class|function|async|\/\/|\/\*)\b|^\/[/*]/;
 
-/** The exported declarations of a module, by name: the lines each takes, and whether it is a table (an object or array written out). */
+/** The exported declarations of a module, by name: the lines each takes, and whether it is a table (an object or array written out, frozen or not). */
 export function exportsOf(source) {
   const lines = source.split('\n'), found = new Map();
   const listed = new Set([...source.matchAll(/^export\s*\{([^}]*)\}(?!\s*from)/gm)].flatMap((m) => m[1].split(',').map((n) => n.trim().split(/\s+as\s+/)[0])));
@@ -199,7 +225,7 @@ export function exportsOf(source) {
     if (!m || (!m[1] && !listed.has(m[2]))) continue;
     let to = i + 1;
     while (to < lines.length && !TOP.test(lines[to])) to += 1;
-    found.set(m[2], { from: i + 1, to, table: /=\s*(?:Object\.freeze\(\s*)?[[{]/.test(line) });
+    found.set(m[2], { from: i + 1, to, table: /=\s*(?:(?:Object\.)?\w*[fF]reeze\w*\(\s*)?[[{]/.test(line) });
   }
   return found;
 }
@@ -244,6 +270,27 @@ const walks = (source, local) => {
   return new RegExp(`Object\\.(?:keys|values|entries)\\(\\s*${n}(?![\\w$.[])|\\bof\\s+${n}(?![\\w$.[(])|(?<![\\w$.])${n}\\.(?:map|filter|every|some|forEach|reduce|flatMap|entries)\\(`).test(source);
 };
 
+/** Who of `sources` (`{path: text}`) reads which of `names` (see changedExports): for each file, `file name` to whether it walks that table. */
+function readersOf(sources, names) {
+  const byKey = new Map(names.map((n) => [`${n.file} ${n.name}`, n])), found = new Map();
+  for (const [file, text] of Object.entries(sources)) {
+    for (const [from, name, local] of reads(text, posix.dirname(file))) {
+      const key = `${from} ${name}`;
+      if (!byKey.has(key)) continue;
+      const mine = found.get(file) ?? found.set(file, new Map()).get(file);
+      mine.set(key, mine.get(key) || (byKey.get(key).table && walks(text, local)));
+    }
+  }
+  return found;
+}
+
+/**
+ * The quick tests of `sources` that walk a table among `names` that changed: a list of its rows (every role, every item) is
+ * out of date as soon as one is added or gone, however many other tests import its module (#687 landed on that).
+ */
+export const walkerTests = (sources, names, times) => [...readersOf(sources, names)]
+  .filter(([file, mine]) => [...mine.values()].some(Boolean) && isQuick(file, times)).map(([file]) => file);
+
 /** A name that more tests than this read says little of any one of them. */
 const COMMON = 30;
 /** How many of the files the change bears on are named (and run by `--slow`). */
@@ -255,19 +302,11 @@ export const TELLING = 8;
  * table that moved and is walked, then the rarer the name the more.
  */
 export function bearing(sources, names, times, ran = []) {
-  const byKey = new Map(names.map((n) => [`${n.file} ${n.name}`, n])), readers = new Map(), found = new Map();
-  for (const [file, text] of Object.entries(sources)) {
-    for (const [from, name, local] of reads(text, posix.dirname(file))) {
-      const key = `${from} ${name}`;
-      if (!byKey.has(key)) continue;
-      readers.set(key, (readers.get(key) ?? new Set()).add(file));
-      const mine = found.get(file) ?? found.set(file, new Map()).get(file);
-      mine.set(key, mine.get(key) || (byKey.get(key).table && walks(text, local)));
-    }
-  }
+  const byKey = new Map(names.map((n) => [`${n.file} ${n.name}`, n])), found = readersOf(sources, names), readers = new Map();
+  for (const mine of found.values()) for (const key of mine.keys()) readers.set(key, (readers.get(key) ?? 0) + 1);
   return [...found].filter(([file]) => !ran.includes(file) && !(file in times && isQuick(file, times))).map(([file, mine]) => {
     const why = [...mine].map(([key, walked]) => {
-      const { name, gone } = byKey.get(key), n = readers.get(key).size;
+      const { name, gone } = byKey.get(key), n = readers.get(key);
       const score = gone ? 100 + 1 / n : walked ? 10 + 1 / n : n > COMMON ? 0 : 1 / n;
       return { score, says: `${name}${gone ? ' (gone)' : walked ? ' (walked)' : ''}` };
     }).filter((w) => w.score).sort((a, b) => b.score - a.score);
