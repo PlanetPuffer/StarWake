@@ -3170,6 +3170,15 @@ const UNDER = (ctx, boss, seed) => [
 ];
 /** Every other clock of an Ironmaw's put off, so one attack is seen alone: its rail, spit, jaws, blades and haul. */
 const IRONMAW_QUIET = `ai.haul = 99; ai.hauling = 0; ai.spew = 99; ai.slam = 99; ai.jaws = 0; ai.launch = 99; ai.charge.mode = 'idle'; ai.charge.timer = 99; for (const p of boss.parts) { if (p.role === 'launcher') Object.assign(p.ai, { mode: 'reload', clock: 99 }); }`;
+/** A loose shock machine of the boss's brought ahead of you, on your way to it: on its own it may stand behind the camera, and one riding is out of its wave's reach, unlit. */
+const MACHINE_BEFORE = `(() => {
+  const sim = starwake.sim, p = sim.boss.parts.find((q) => q.role === 'pulser' && q.alive && q.mount.free);
+  if (!p) return 'FAIL: no loose machine';
+  p.flight.position.copy(sim.player.flight.position).lerp(sim.boss.flight.position, 0.3);
+  p.flight.position.y += 8;
+  p.flight.velocity.set(0, 0, 0);
+  return 'ok';
+})()`;
 const ORDNANCE = (kind) => `(() => { let n = 0; sim.ordnance.forEachActive((o) => { if (o.kind === '${kind}') n++; }); return n; })()`;
 
 const IRONMAW_SHOTS = (seed) => (ctx) => [
@@ -3183,7 +3192,8 @@ const IRONMAW_SHOTS = (seed) => (ctx) => [
   { call: FACING({ first: IRONMAW_QUIET + '; boss.dmg.hull = boss.dmg.hullMax * 0.29; boss.phase = 3; ai.slam = 0', until: 'ai.jaws > 0', more: 1, off: 170, aside: 0 }) }, { shot: 'jaws-warning' },
   { call: FACING({ off: 0, until: 'ai.jaws === 0', more: 0.08 }) }, { shot: 'jaws-slam' },
   { call: FACING({ first: IRONMAW_QUIET + `; boss.dmg.hull = boss.dmg.hullMax * 0.29; boss.phase = 3; for (const p of boss.parts) if (p.role === 'launcher') p.ai.clock = 0.3`, until: ORDNANCE('blade'), more: 0.7, off: 300, aside: 0.9 }) }, { shot: 'blades' },
-  { call: FACING({ first: IRONMAW_QUIET + `; for (const p of boss.parts) if (p.role === 'pulser') p.ai.pulse = 0.8`, more: 0.6, off: 200 }) }, { shot: 'pulse-warning' },
+  { call: FACING({ first: IRONMAW_QUIET, more: 2, off: 200 }) }, { call: MACHINE_BEFORE },
+  { call: FACING({ first: IRONMAW_QUIET + `; for (const p of boss.parts) if (p.role === 'pulser') p.ai.pulse = 0.8`, more: 0.6, off: 0 }) }, { shot: 'pulse-warning' },
   { call: FACING({ off: 0, more: 0.55 }) }, { shot: 'pulse' },
   { call: FACING({ first: IRONMAW_QUIET + '; ai.haul = 0', until: 'ai.hauling > 0', more: 2, off: 600 }) }, { shot: 'haul' },
 ];
