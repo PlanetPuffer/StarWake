@@ -217,7 +217,7 @@ export const ROLE_STATS = {
   // and hulks in and chewing up what reaches its bite; a shrapnel `spew` from its maw (see the world's spew; its
   // phases give its clock), more for what it has chewed; and its crusher `jaws` (see jawsClock and the world's slam).
   ironmaw: {
-    class: 'armoured', big: true, hull: 2000, shield: 200, fireInterval: Infinity, knee: 0.024,
+    class: 'armoured', big: true, hull: 950, shield: 200, fireInterval: Infinity, knee: 0.024,
     // It never stands (see ai.js ironmaw): it trudges round you at `trudge`, its front on you, and `haul.every` seconds
     // its engines roar and it hauls in at `haul.speed` for `haul.time`, stopping `haul.short` inside its phase's range.
     holds: true, // its engines hold it against the bodies' pull, which at its rim is nearly all its thrust
@@ -393,7 +393,7 @@ export const ROLE_STATS = {
   // The Ghost: a fighter 54 long that dogfights you and hides (see ghostfight.js); its nose guns, engines, tail gun and
   // veil masts can be shot off it, and guard nothing.
   ghost: {
-    class: 'armoured', big: true, hull: 1050, shield: 200, fireInterval: Infinity, knee: 0.0068, free: 0.0125,
+    class: 'armoured', big: true, hull: 950, shield: 200, fireInterval: Infinity, knee: 0.0068, free: 0.0125,
     holds: true, // it is flown clear of the bodies' pull
     arrives: Object.freeze({ near: 500, far: 700, room: 60 }),
     flight: { ...FLIGHT_DEFAULTS, maxSpeed: 68, minSpeed: 12, accel: 42, boostSpeed: 135, pitchRate: 0.85, yawRate: 0.85, rollRate: 1.8, alignRate: 1.6, boostDrain: 30, boostRefill: 16, boostMinStart: 15 },

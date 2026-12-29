@@ -120,7 +120,7 @@ About 4,330 triangles; still one draw, its pieces turned in the shader as the Ar
 # 3. The fight
 
 You chase it, it chases you, and every quarter of a minute or so it goes dark. **Whose turn it is, is always plain**: it is ahead of you with
-its engines showing, or behind you with a mark at the edge of the screen. **Soft**, below, means heavy fire wears it down nearly twice as fast.
+its engines showing, or behind you with a mark at the edge of the screen. **Soft**, below, means heavy fire wears it down half as fast again.
 
 | Moment | How long | What it does | What you do |
 |---|---|---|---|
@@ -130,7 +130,8 @@ its engines showing, or behind you with a mark at the edge of the screen. **Soft
 | **Run** | about 4 s | Slips away ahead at 40; you cruise at 60 | Close and shoot, but not from dead behind: the tail gun |
 | **Fade** | 1 s | Masts up, veil runs down it, four torpedoes | Break a mast; deal with the torpedoes |
 | **Dark** | 6 s at most (5, then 3) | Coasts cold, kicking itself round behind or beside you | Search, shoot where you think it is, deal with what it left |
-| **Strike** | 1.2 s of warning | Nose glows, veil draws off, twelve shells | Get into the gap or off its nose; it is soft for 3.2 s |
+| **Strike** | 1.8 s of warning (1.2 s when it comes alone) | It comes as three (§13): noses glow, veils draw off, twelve shells each, two rounds of which are nothing | Tap each; get into the gap or off its nose; it is soft for 3.2 s |
+| **Three jumps**, from phase 2 | about 7 s | §13 | Turn to each light; the last is your shot |
 
 It is soft after every overshoot, strike and close pass, and when you force it out of the dark (§6). **It flies on the rules you do**: one tank of
 boost pays for its bursts of speed, its hard turns on turned nozzles and its sideslips, so a pilot who makes it spend has a slower Ghost.
@@ -141,10 +142,10 @@ It slips aside when it sees your shots coming, but not in a burst, not for 3 s a
 | Hull left | It flies | New |
 |---|---|---|
 | **1. Hunting**, 100 to 60% | the whole round above, unhurried | |
-| **2. Mined wake**, 60 to 30% | it brakes in front of you to make **you** go past | mines behind it as it runs, and in the dark |
+| **2. Mined wake**, 60 to 30% | it brakes in front of you to make **you** go past | begins with three jumps running (§13), and more every 12 s or less; mines behind it as it runs, and in the dark |
 | **3. No rest**, under 30% | it runs only just after it has gone past you, and from a strike comes straight back in, turning harder | dark for 3 s at most, two bursts of twelve a strike, 0.9 s apart |
 
-It fades as each phase ends while a mast stands, so the few seconds in which any boss's hull is sealed there are a chase. The bar says `MINED WAKE` and `VEIL FAILING`.
+As its first phase ends it jumps three times, then fades; as its second ends it fades at once, while a mast stands: so the few seconds in which any boss's hull is sealed there are a chase. The bar says `MINED WAKE` and `VEIL FAILING`.
 
 # 4. On your tail
 
@@ -193,8 +194,8 @@ the first time and then no oftener than every 20 s.
 
 | Attack | How often | Damage | You see it coming by | The answer, with any ship |
 |---|---|---|---|---|
-| **Nose guns**, 12 shots (14 from phase 2) in 1.1 s | every 3 s (then 2) when it points at you within 420 | 6 a shot | the three mouths glow for 0.8 s | change direction: they swing after you slowly |
-| **Twelve shells** at a strike, a round wall 52 across with thirteen places and one empty | each time it comes out of the dark; twice in phase 3 | 15 a shell | 1.2 s of glow and hum, the comms call the side | the gap, or off its nose. A different place is empty each time |
+| **Nose guns**, 12 shots (14 from phase 2) in 1.1 s | every 3 s (then 2) when it points at you within 420; and after each jump (§13) | 6 a shot; **11** out of a jump, and larger | the three mouths glow for 0.8 s | change direction: they swing after you slowly |
+| **Twelve shells** at a strike, a round wall 52 across with thirteen places and one empty | each time it comes out of the dark; twice in phase 3 | 15 a shell; the false ghosts' (§13) none | 1.8 s of glow and hum, 1.2 s when it is alone; the comms call the side | the gap, or off its nose. A different place is empty each time |
 | **Four torpedoes** | at every fade | 24 | they drop from its belly; the game's own `MISSILE` warning | shoot them, a flare, or turn across them |
 | **Tail gun**, 5 small shots | every 2.6 s (2.2, 1.8) | 5 a shot | a panel slides back and glows for 0.7 s | sit off to a side: it covers 35° round dead astern, to 330 |
 | **Mines in its wake**, from phase 2 | one every 0.9 s of a run, and of phase 2's dark; 7 at once, none in phase 3's dark | 18 a blast | small red lamps. A fresh one says it was just here | fly beside them; shoot them |
@@ -202,7 +203,7 @@ the first time and then no oftener than every 20 s.
 
 - **How fast**: nose shots 330, shells 230, torpedoes 88, tail shots 300. A mine lasts 14 s, a torpedo 9.
 - **Nothing fires from the dark.** Only what it dropped before can hurt you there.
-- **It works round behind or beside you**, to the other side each time, and shows itself wherever it has got to: 88 to 361 off, half of them within 115. After the 1.2 s of warning it is 92 or more off as it fires its shells.
+- **It works round behind or beside you**, to the other side each time, and shows itself wherever it has got to: 88 to 361 off, half of them within 115. After 1.2 s of warning it is 92 or more off as it fires its shells.
 - **It does not mean to ram.** On a way that would bring it within 60 of you it slides aside, 100 in the dark. Measured: four light touches in 24 flights of 90 s
   against pilots who fight it, none in the dark; 60 is what it aims for; you turn too, and it ends up passing 33 off at the nearest, half the time within about 50, centre to centre. A light touch costs what brushing any ship does.
 - **No spot is safe and none is needed.** Far away, it comes to you or goes for a squadmate (§8).
@@ -348,16 +349,18 @@ Measured with three wingmen at sector 8, four tries each, up to 240 s: a pilot w
 - **To check in PR 5: how soon a player can get it.** The Dreadnought is met from sector 1 and is half of the bosses there, about one ordinary sector in four. The Ghost is met from sector 5, about one in nine there
   and one in twelve from sector 8. So the ship comes later, and to some players much later. If that is too rare, its first sector or its weight is what to change.
 
-**Length** in seconds, the ten fully upgraded loadouts and a stock ship, six tries each, every one of them, the band being 30 to 60, by the game's own timing pilot, who knows in the
-dark only what §6 lets a person know. For the build: hull 1,200, shield 220, `knee` 0.0097, `free` 0.01, both 1.8 times while soft.
+**Length** in seconds, the ten fully upgraded loadouts and a stock ship, six tries each, every one of them, the band being 30 to 60 for the middle of a loadout's tries, by the game's own timing pilot, who knows in the
+dark only what §6 lets a person know, cannot tell a false ghost from the real one, and never dodges. Hull 950, shield 200, `knee` 0.0068, `free` 0.0125, both 1.5 times while soft (§13; before it 1,200, 220, 0.0097, 0.01 and 1.8 times).
 
-| Sector | Ten upgraded loadouts | A stock ship (limit 150) |
-|---|---|---|
-| 5, where it is first met | 33 to 55 | 91 to 111 |
-| 8 | 33 to 49 | 96 to 123 |
-| 12 | 34 to 50 | 100 to 131 |
+| Sector | Ten upgraded loadouts | The middle of them all (before §13) | A stock ship (limit 150) |
+|---|---|---|---|
+| 5, where it is first met | 34 to 66 | 46 (37) | 88 to 103 |
+| 8 | 34 to 66 | 48 (39) | 89 to 104 |
+| 12 | 37 to 67 | 49 (41) | 97 to 107 |
 
-33 is near the floor (the Ricochet gun and the rail). The game's own test would look at sectors 8 and 12, so the Ghost's own test adds sector 5. **The build has it draw its own times** (when it fades, which side, how long it
+*(The aim for fully upgraded ships was 60 to 75 s at sector 12. The band's 60 s ceiling, `tests/bosstime.test.js`, stands in its way: the Pulse is at 58 and 59 of it, so the rest cannot be made longer by its hull alone.)*
+
+The shortest are the Ricochet gun's and the rail's. The game's own test would look at sectors 8 and 12, so the Ghost's own test adds sector 5. **The build has it draw its own times** (when it fades, which side, how long it
 coasts) from the sector's seed: without that every try of a loadout is the same fight, and one lucky length stands for all. Small changes to how it flies still move single loadouts by 5 to 10 s, so
 measure again after each.
 
@@ -365,7 +368,7 @@ measure again after each.
 
 | Pilot | Ghost | Others |
 |---|---|---|
-| Circles, never dodges | 678, 769, 1,173 | today's Carrier 304 to 603, Prism 431 to 763, Maelstrom 313 to 478 |
+| Circles, never dodges | 678, 769, 1,173 before §13; 693, 1,131, 1,300 with it (`tests/ghosttime.test.js`) | today's Carrier 304 to 603, Prism 431 to 763, Maelstrom 313 to 478 |
 | The timing pilot, never dodges | 472 | Prism 1,120, Maelstrom 2,830, others 330 to 1,125 |
 | A good pilot who dodges | 93, 28, 47 (mean 56, no hull lost) | Prism 44, Maelstrom 42, today's Carrier 97, the rest 6 and up |
 
@@ -383,7 +386,7 @@ off**, which is what a dogfight should do. The good pilot's figures move a lot w
 
 It is in your sights 18 to 29% of the time and within 150 of you 69 to 86%.
 
-**The difficulty model** (for the build): `bossSoak` counts hull, shield and parts already. New terms: the share of the fight it is dark (few shots land), and `knee` and `free` 1.8 times
+**The difficulty model** (for the build): `bossSoak` counts hull, shield and parts already. New terms: the share of the fight it is dark (few shots land), and `knee` and `free` 1.5 times
 while soft.
 
 **Frame cost**: the first shape took 7.9 ms at 1728 by 1000 and ratio 2 on High (budget 12), the same as the Dreadnought of that day. This one has fewer triangles and the same draws: one for the hull, one more
@@ -481,10 +484,12 @@ after stage two, more frequently when health lowers. And shoots more after the j
 
 **Told apart by three small signs** *(Ruling)*; no aid and no mark says it:
 1. **A hit.** The first shot of anything tears a false one: it is pulled out thin and gone in half a second, with a sound of cloth. The real one sparks, or flares its shield, and its bar falls. One quick shot at each is the sure way, and any weapon has it.
-2. **The stars.** They go on bending in the small patch round the real one alone while the false ones fly.
+2. **A light over the hull.** Half a second after they show, and every 1.3 s from then, a pale blue light runs over a false one from its middle to its ends. The real one stays grey, its guns and fires orange. *(First it was the stars, bent round the real one alone: in no picture could that be seen.)*
 3. **The shots.** Only the real one's strike a spark off rock or ship, and only its hurt.
 
-**Answers**: tap each with a shot in the 1.8 s and turn on the one that sparks; or read the stars; or get off the line of all three (a wall is 52 across); or force it out of the dark, and it comes alone. The real one is soft for 3.2 s from when it shows, as ever: that is what finding it pays.
+**Answers**: tap each with a shot in the 1.8 s and turn on the one that sparks; or look which hull stays dark as the light runs; or get off the line of all three (a wall is 52 across); or force it out of the dark, and it comes alone. The real one is soft for 3.2 s from when it shows, as ever, and **its shield is spent on them**: it has none as it shows, and none comes back while they fly nor for 5 s after. That is what finding it pays.
+
+Beside them it does not take your tail straight out of the strike, as it does alone: they stay before you, and fire on.
 
 **What the aids make of them** *(Ruling)*: a false one is a ship like any other to all that aims, and wears the Ghost's marks. No aid gives the answer away, and none is useless, for whatever it goes for is torn by its first hit.
 
@@ -498,19 +503,36 @@ after stage two, more frequently when health lowers. And shoots more after the j
 
 **Not the last boss's many**: the Starwake's 130 copies are only drawn, shots pass through them, they fire nothing, and finding the one is a chapter of its own that waits for you. These are two, are hit, fire as it fires, and are over in 5 s.
 
-**Three jumps running** (`TRIPLE`), from its second phase to its end, by a clock of its own: it needs no steady fire on it and no boost. The first comes 1 s of hunting or running into that phase, and then every 12 s with 60% of its hull left down to 6 s with none, counted only while it is in plain sight. Not while its guns are at work, while it brakes, or while it is soft for more than 1.5 s yet.
+**Three jumps running** (`TRIPLE`), from its second phase to its end, by a clock of its own: it needs no steady fire on it and no boost. The first comes as that phase begins, before its dark (it waits up to 6 s for them; the hull is sealed meanwhile), and then every 12 s with 60% of its hull left down to 6 s with none, counted only while it is in plain sight. Not while its guns are at work, while it brakes, or while it is soft for more than 1.5 s yet.
 
 | | Its sign | Where | Then |
 |---|---|---|---|
-| First | a light, 0.7 s | beside you, 160 to 180 off | its guns glow 0.6 s and fire 10 |
-| Second | a light, 0.7 s | on your other side | the same |
-| Third | a light, 0.7 s | **ahead of you**, 170 to 210 off | two bursts of 14, each after 0.8 s of glow; it is **soft for 3 s**, slow, with no boost, no hard turn and no slip |
+| First | a light, 0.7 s | beside you, 160 to 180 off | its guns glow 0.6 s and fire 14 |
+| Second | a light, 0.7 s | on your other side, 55 to 75° off your nose | the same |
+| Third | a light, 0.7 s | **where you look**, whether you flew on or are turning to it: on the way from it to your nose, 45° round you from it at least, 240 to 270 off | two bursts of 14, each after 0.8 s of glow; it is **soft for 3 s**, stands where it is, with no boost, no hard turn and no slip |
 
-**Where a pilot gets their shots in**: as it gathers, for 0.7 s each time it hangs straight and silent (hit it for 15% of its hull in one and it is stunned for 1.2 s, and the rest of the three are off; an EMP does it too); as it stands and fires for 1.5 s, slow; and above all after the third, which always comes out ahead of you. **Answers**: turn to the light, not to where it was; or fly on, for its guns swing slowly; or break one.
+**Where a pilot gets their shots in**: as it gathers, for 0.7 s each time it hangs straight and silent (hit it for 15% of its hull in one and it is stunned for 1.2 s, and the rest of the three are off; an EMP does it too); as it stands and fires for 1.5 s, slow; and above all after the third, which always comes out ahead of you, and far enough off that you have three seconds of it before you are past. **Its shield does not come back** from its first light until 5 s after it is done. **Answers**: turn to the light, not to where it was; or fly on, for its guns swing slowly; or break one.
 
-**More shots after the single jump too**: two bursts running, from 0.8 s after it lands, where it had one at 1.2 s at the soonest.
+**Every shot out of a jump is hot** (`HOT`): half as large again, 11 where the nose guns otherwise do 6. **More of them after the single jump too**: two bursts running, from 0.8 s after it lands, where it had one at 1.2 s at the soonest.
 
-**Its hull**: 1,050 (was 1,200), shield 200 (220), `knee` 0.0068 (0.0097), `free` 0.0125 (0.01), 1.5 times while soft (1.8): a strong ship is worn down by it a little slower, a stock ship no slower than §9 allows.
+**Finding its light**: a streak lies across the light from the first, it never looks smaller than 8.5% of how far off it is, and while it gathers the Ghost's own arrow at the edge of the screen points to where it will come out, blinking, and not to where it is.
+
+**Its hull**: 950 (was 1,200), shield 200 (220), `knee` 0.0068 (0.0097), `free` 0.0125 (0.01), 1.5 times while soft (1.8): a strong ship is worn down by it a little slower, a stock ship no slower than §9 allows.
+
+**What changed under it as it was built** *(Rulings)*. The first build of this made average hands' fights longer and less dangerous at once: 0 to 3 wins of 6 at sector 12 in two and a half minutes, where they had 2 to 6, and half the hull lost.
+Three causes, each mended where it was: its shield came back faster than they shot the hull (so it is spent on its images and its jumps); its last jump came out 90° off the nose of whoever had turned to the second (so it goes where they look);
+and its false ghosts sat out of sight behind them, on their tail (so three of it stay in front).
+
+Sector 12, 18 fights a row, two and a half minutes at most (`tests/tools/ghostjumps.mjs --hands`):
+
+| | won, before and now | seconds, the middle | hull lost a minute |
+|---|---|---|---|
+| Average: Pulse, beam carbine, Mass driver, Scatter | 8, 14, 11, 18; **13, 15, 15, 18** | 150, 137, 134, 120; **137, 134, 118, 97** | 101, 76, 94, 104; **125, 118, 110, 102** |
+| Good: the same | 16, 18, 16, 18; **18, 18, 18, 18** | 112, 97, 106, 91; **96, 90, 90, 69** | 48, 37, 21, 29; **30, 25, 46, 15** |
+
+So it hurts an average pilot a fifth more, and whoever answers it is through sooner: they meet it soft, without its shield, and where they look. A fully upgraded ship met the three jumps in 40 fights of 40 and the three ghosts in 39.
+**Seekers alone** win none in that time, as before: eight to twelve are fired a minute, two of them are spent on false ghosts, its flares throw off two more, and half land. No ship carries seekers alone: with the
+gun every ship has fired as well, average hands win 5 of 6 and good ones 6 of 6.
 
 # Built
 

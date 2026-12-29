@@ -44,6 +44,8 @@ const PLACES = [[0, 0], ...[0.5, 1.5, 2.5, 3.5].map((i) => [Math.cos((i * Math.P
 const SCANNED = 1;             // a scanner's pulse shows where it was in the dark for so long
 /** Its nose guns: `shots`, `gap` apart, at `speed`, its mark within `reach` and `off` of its nose. They swing after it at `swing` a second, `cone` off the nose at most. */
 export const GUNS = Object.freeze({ every: [3, 2, 2], shots: [12, 14, 14], gap: 0.09, speed: 330, damage: 6, life: 1.7, size: 0.6, reach: 420, off: 0.3, swing: 0.7, cone: 0.16 });
+/** Out of a jump they fire hot: larger shots, which hurt more. */
+export const HOT = Object.freeze({ ...GUNS, damage: 11, size: 0.9 });
 /** Its tail gun, a small one: a panel slides back and it glows for `tell`, then `shots`, `gap` apart, at whoever is within `reach` and `cone` of dead astern. */
 export const TAIL_GUN = Object.freeze({ tell: 0.7, every: [2.6, 2.2, 1.8], shots: 5, gap: 0.12, speed: 300, damage: 5, life: 1.4, size: 0.6, reach: 330, cone: 0.62 });
 /** Its mines, from its second phase: one `every` so long as it runs with them `behind` it (a cosine) and `within`, and all through that phase's dark; `most` of them at once. The game's enemy mine otherwise (world.js). */
@@ -70,7 +72,7 @@ export const JUMP = { share: 0.05, steady: 3, needs: 50, tell: 0.7, breaks: 0.08
  * the rest. They land by `spots` (as JUMP's: the first beside them, the second on their other side), the last where they look (`last`: so far `off`
  * that, `turns` round them from where it was at least, and `far` from them: `ahead`), all of them `far` from where it was. It stands where the last left it. After the first two its guns glow for `tell` and fire `shots`; after the last `bursts`, and it is soft for `ends`.
  */
-export const TRIPLE = { first: 0.2, before: 6, every: [12, 6], jumps: 3, soft: 1.5, breaks: 0.15, far: [110, 420], runs: 2.6, tell: 0.6, shots: 10, bursts: 2, ends: 3, spots: [[[1.8, 0.1, 170], [2, -0.1, 180], [1.6, 0.25, 160]], [[2, 0.2, 170], [2.2, -0.1, 180], [1.8, 0.1, 165]]], last: { off: [0.3, 0.1, 0.45, 0], turns: 0.75, far: [250, 270, 260, 240] } };
+export const TRIPLE = { first: 0.2, before: 6, every: [12, 6], jumps: 3, soft: 1.5, breaks: 0.15, far: [110, 420], runs: 2.6, tell: 0.6, shots: 14, bursts: 2, ends: 3, spots: [[[1.8, 0.1, 170], [2, -0.1, 180], [1.6, 0.25, 160]], [[2, 0.2, 170], [2.2, -0.1, 180], [1.8, 0.1, 165]]], last: { off: [0.3, 0.1, 0.45, 0], turns: 0.75, far: [250, 270, 260, 240] } };
 const SLOTS = { count: 6, long: 0.5 }; // the fire it has taken lately, by the half second
 const LOSES = 0.13;            // each engine gone: this share of its speed, boost and turn
 const HUNT = { close: 75, most: 8, boost: 330, keeps: 25 }; // it passes them this near, or runs after so long; it boosts from farther off than this; behind them and near, it flies this much slower than they do
@@ -210,7 +212,7 @@ function guns(ship, dt) {
     if (ai.shot % 2 && left(ship, 'nose') === 0) continue;
     const wide = now.nose.angleTo(ai.point), dir = ai.point.clone();
     if (wide > GUNS.cone) dir.lerp(now.nose, 1 - GUNS.cone / wide).normalize();
-    ai.did.push({ what: 'shot', dir, mouth: ai.shot % NOSE_MOUTHS.length });
+    ai.did.push({ what: 'shot', dir, mouth: ai.shot % NOSE_MOUTHS.length, gun: ai.mode === 'landed' ? HOT : GUNS });
   }
   if (ai.burst === 0) ai.gun = GUNS.every[now.phase];
 }
@@ -879,10 +881,10 @@ function looses(ship, pos, vel, dir, gun, { sim, emit, scale, kind, side, voice,
 }
 
 /** A shot of its nose guns. */
-function shoots(ship, { dir, mouth }, world) {
+function shoots(ship, { dir, mouth, gun }, world) {
   const { flight: f } = ship, pos = new Vector3().fromArray(NOSE_MOUTHS[mouth]).applyQuaternion(f.quaternion).add(f.position);
   const vel = dir.clone().multiplyScalar(GUNS.speed).add(f.velocity);
-  looses(ship, pos, vel, dir, GUNS, world);
+  looses(ship, pos, vel, dir, gun, world);
 }
 
 /** A shot of its tail gun, at `q`. */

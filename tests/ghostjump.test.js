@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { forwardOf, rightOf, upOf } from '../src/sim/flight.js';
-import { GUNS, GUN_TELL, JUMP, TRIPLE, justJumped } from '../src/sim/ghostfight.js';
+import { GUNS, GUN_TELL, HOT, JUMP, TRIPLE, justJumped } from '../src/sim/ghostfight.js';
 import { messageFor } from '../src/ui/messages.js';
 import { bossSim } from './bossquarrykit.js';
 import { dogfight, fromNose, met } from './ghostkit.js';
@@ -284,7 +284,7 @@ test('from its second phase on it jumps three times running by its own clock, wi
   for (const seed of [1, 2, 3, 4, 5]) for (const turns of [false, true]) { // flying straight on, and turning to it all the while
     const { sim, boss } = running({ seed, three: 0 }), landings = [], opened = [], shots = [];
     boss.flight.boost = 0;
-    under(sim, boss, 0, 12, (es, t) => {
+    under(sim, boss, 0, 14, (es, t) => {
       for (const e of did(es, 'opens')) opened.push({ t, pos: e.pos, off: offNose(sim, e.pos) });
       for (const e of did(es, 'jumped')) landings.push({ t, pos: e.pos, soft: boss.ai.soft, off: offNose(sim, e.pos) });
       if (es.some((e) => fromNose(boss, e))) shots.push(t);
@@ -316,6 +316,14 @@ test('its shield does not come back while it jumps, nor for 5 s after', () => {
     return back === null;
   });
   assert.ok(back >= JUMP.spent, `${back} s after the last`);
+});
+
+test('what it fires out of a jump is larger and hurts more than any other burst of its nose guns', () => {
+  const { sim, boss } = running({ three: 0 }), sizes = new Set();
+  under(sim, boss, 0, 5, () => { sim.projectiles.forEachActive((b) => { if (b.source === boss.id) sizes.add(`${b.radius} ${b.damage / GUNS.damage}`); }); });
+  assert.equal(sizes.size, 1);
+  const [radius, times] = [...sizes][0].split(' ').map(Number);
+  assert.ok(radius === HOT.size && radius > GUNS.size && times > 1.5, `${radius}, ${times}`);
 });
 
 test('never in its first phase; and hit hard as it gathers for one of the three, it is stunned and makes none of the rest', () => {
