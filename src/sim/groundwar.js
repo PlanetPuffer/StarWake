@@ -34,6 +34,8 @@ export const POST_GUN = Object.freeze({ shots: 3, rest: 2.6, hits: 2.6, lives: 1
 const RATTLE = Object.freeze({ ...BUNKER, arm: 'rattle' });
 /** How much of its damage a gun does (they fire less than half the time, so it may be more than the whole): yours at what you hit a moment ago, at anyone while the place before them stands open by your hand (`opened`), and at the rest (`air`: at whoever flies, or your flak would win the sky for you); theirs at what is yours. Your command crawler takes the whole of it, or their few lots never bring it down; what stands in a scrape takes this much of either's. */
 export const FIRE = Object.freeze({ air: Object.freeze({ spotted: 1.9, yours: 0.45 }), spotted: 2, opened: 6.5, yours: 1.5, theirs: 1.6, crawler: 2, dugIn: 0.6 });
+/** With nobody to come on either side every hit of one army on the other counts so many times: the last few of each are soon done with one another, whoever wins it. */
+export const LAST_ONES = 3;
 /** From sector 3, 5, 8 and 12 on: how many times its hull each vehicle of a squad has, of either army… */
 export const TOUGH = Object.freeze([3, 2.2, 1.4, 1.2]);
 /** …and each gun and bunker of a post… */
@@ -402,7 +404,7 @@ export function createGroundWar(outside, { seed, sector, yours, theirs, role = '
         air.sting(ship, source);
         return gunFire(ship, sim.time, FIRE.air.spotted, FIRE.air.yours);
       }
-      return (by === yours ? gunFire(ship, sim.time, FIRE.spotted, armies[0].presses ? FIRE.opened : FIRE.yours) : ofCrawler(ship) ? FIRE.crawler : FIRE.theirs) * (ship.ai?.war?.dug ? FIRE.dugIn : 1);
+      return (by === yours ? gunFire(ship, sim.time, FIRE.spotted, armies[0].presses ? FIRE.opened : FIRE.yours) : ofCrawler(ship) ? FIRE.crawler : FIRE.theirs) * (ship.ai?.war?.dug ? FIRE.dugIn : 1) * (armies[0].lasts ? LAST_ONES : 1);
     },
     worth: () => 0,
     /** The deck of dropship `ship` is shot off it by `by`, and its load with it; it pays nothing yet. */
