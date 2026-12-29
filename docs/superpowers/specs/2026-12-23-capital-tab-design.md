@@ -868,7 +868,4 @@ With orders given (its elite pilot and fighters sent out with you, `--buy elite+
 
 **Decided** (the owner, 29 December, with these figures before them): "keep it this hard". It is the one drawback of switching sides, so it is not to be softened.
 
-**Open with the owner**: an average pilot wins 29% against everything bought (28 of 96), from 54% with nothing (52 of 96) and 48% with half. That is
-far under the half asked for, so nothing was tuned. Strong hands still win 66%. Not measured: the same with your own ship improved and orders given.
-
 **Not checked**: by a person at the keyboard.
