@@ -31,6 +31,15 @@ export const portRound = (level) => Object.freeze({
   way: 2.6, turn: 60, rate: 1.4 * DEG,
 });
 
+/** …and up from the strip at your satellite beside the tower, as CITY: what it goes round is over the city, and it looks up at that from below. */
+export const SKY_ROUND = Object.freeze({
+  middle: Object.freeze([120, LEVEL + 250, -300]), fov: 62, bearings: Object.freeze([98 * DEG, 120 * DEG]),
+  start: Object.freeze({ bearing: 104 * DEG, rise: -17 * DEG, range: 740 }),
+  rise: Object.freeze([-18 * DEG, -13 * DEG]), range: Object.freeze([640, 780]), high: 230,
+  near: Object.freeze({ from: 0, out: 0, down: 0, rise: -18 * DEG }),
+  way: 2.6, turn: 60, rate: 0.2 * DEG,
+});
+
 const clamp = (v, [low, high]) => Math.min(high, Math.max(low, v));
 const smoothstep = (t) => t * t * (3 - 2 * t);
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);

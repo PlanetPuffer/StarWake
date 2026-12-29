@@ -1,4 +1,4 @@
-// The pictures of this round: `npm run round -- docs/mockups/satellite/<this or another file> <out>`. `yoursSheet(which)` a direction of Cairn's, `THEIR_ROUND` the enemies'.
+// The pictures of this round: `npm run round -- docs/mockups/satellite/<this or another file> <out>`. `YOUR_ROUND` Cairn's, as the game has it; `THEIR_ROUND` the enemies', as drawn for the design.
 import { CRESCENT, DRIFT } from '../../../src/gen/warships/crescent.js';
 import { THEIRS, YOURS } from './models.js';
 
@@ -6,16 +6,20 @@ const EYE = [-0.42, 0.32, -0.85], LEVELS = ['Level I: Lookout', 'Level II: Armed
 const seen = (model, label, far, up = 0, fov = 40) => ({ label, model, eye: EYE.map((v, i) => v * far + (i === 1 ? up : 0)), look: [0, up, 0], fov, state: {} });
 /** `things` ([model, place along the line]) to one scale from the side they look to, `far` off. */
 const line = (label, list, far, fov, up = 0) => ({ label, things: list.map(([model, x, y = 0]) => ({ model, at: [x, y, 0], yaw: ['bombard', 'vigil', 'crescent'].includes(model) ? -1.1 : 0, state: {} })), eye: [0, far * 0.22 + up, -far], look: [0, up, 0], fov });
-export const yoursSheet = (d, says) => ({
-  place: 'space', sky: ['blue', 1], wide: 1280,
+const REST = { dish: 0, fold: 0, jaw0: 0, jaw1: 0, jaw2: 0, jaw3: 0, greatTurn: 0.55, greatAim: 0.75, greatKick: 0 };
+const FAR_OFF = [150, 200, 350, 640], state = (o) => ({ ...REST, ...o });
+/** Cairn's satellite as the game draws it: each level large, worked by its dials, broken, and all four at one scale. */
+export const YOUR_ROUND = {
+  place: 'space', sky: ['blue', 1], wide: 1600,
   rows: [
-    { title: says, height: 520, font: 34, shots: [seen(`${d}1`, LEVELS[0], 150), seen(`${d}2`, LEVELS[1], 200)] },
-    { height: 520, font: 34, shots: [seen(`${d}3`, LEVELS[2], 350), seen(`${d}4`, LEVELS[3], d === 'a' ? 530 : 480)] },
-    { title: 'All four at one scale', height: 380, font: 34, shots: [line('', [[`${d}4`, -255], [`${d}3`, 20], [`${d}2`, 212], [`${d}1`, 352]], 900, 40)] },
-    { title: 'Your ship, coming to Level I to be repaired', height: 460, font: 34, shots: [{ label: '', things: [{ model: `${d}1`, at: [0, 0, 0], yaw: d === 'a' ? 0 : Math.PI, state: {} }, { model: 'your ship', at: d === 'a' ? [-3, -24, -50] : [-3, -10, -58], yaw: Math.PI, state: {} }], eye: [-50, 0, -112], look: [2, -8, -12], fov: 50 }] },
+    { height: 640, font: 34, shots: [0, 1].map((i) => ({ ...seen(`yours${i + 1}`, LEVELS[i], FAR_OFF[i]), state: state() })) },
+    { height: 640, font: 34, shots: [2, 3].map((i) => ({ ...seen(`yours${i + 1}`, LEVELS[i], FAR_OFF[i], i === 3 ? -45 : 0), state: state() })) },
+    { title: 'Broken', height: 420, font: 28, shots: [0, 1, 2, 3].map((i) => ({ ...seen(`yours${i + 1}broken`, LEVELS[i], FAR_OFF[i]), state: state() })) },
+    { title: 'Its jaws, its sails and its great gun', height: 420, font: 28, shots: [{ ...seen('yours1', 'Jaws shut, sails folded', 130), state: state({ jaw0: 1, fold: 1 }) }, { ...seen('yours4', 'The great gun level', 560), state: state({ greatAim: 0 }) }, { ...seen('yours4', 'Straight down', 560, -40), state: state({ greatAim: Math.PI / 2 }) }] },
+    { title: 'All four at one scale', height: 380, font: 34, shots: [{ ...line('', [['yours4', -255], ['yours3', 20], ['yours2', 212], ['yours1', 352]], 900, 40), }] },
   ],
-});
-export const YOUR_MODELS = (d) => YOURS.filter((m) => m.name.startsWith(d));
+};
+export const YOUR_MODELS = YOURS;
 
 const SIDES = { hegemony: 'The Hegemony: a star fort of iron', compact: 'The Compact: crescents round a lens', bloom: 'The Bloom: grown, and awake' };
 const FAR = { hegemony: [200, 300, 480], compact: [200, 330, 520], bloom: [230, 370, 620] };

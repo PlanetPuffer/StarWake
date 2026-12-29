@@ -5556,6 +5556,31 @@ export const SCENARIOS = {
         .flatMap(([name, state]) => [{ call: `starwake.showBase('${state}', 'strip') && 'ok'` }, ...hours.flatMap(([h, hour]) => Object.entries(AT).filter(([at]) => POSTVIEW.split(',').includes(at)).flatMap(([at, view], i) => from(`${name}-${h}-${at}`, hour, ...view, i ? 0 : 14)))])];
     },
   },
+  satellite: {
+    describe: 'the satellite over your base (--gpu --sheet): each level over Cairn near and far, by day and by night, broken; from the strip and in View city; its place on the base\'s screen. SAT=1,2,3,4,1broken,... for some, SATVIEW=near,far,below,strip,map,city, SATHOURS=day',
+    sheet: { columns: 4, kb: 1400 },
+    steps: ({ side }) => {
+      const { air, from } = OVER_CAIRN, { SAT = '1,2,3,4,4broken', SATVIEW = 'near,far,strip,map,city', SATHOURS = 'day,night' } = process.env, views = SATVIEW.split(','), sats = SAT.split(',').map((s) => [s, `${s[0]}, ${s.endsWith('broken')}`]);
+      const hours = Object.entries({ day: 12, night: 23 }).filter(([name]) => SATHOURS.includes(name)), tap = (selector) => ({ call: `(() => { const b = document.querySelector('${selector}'); if (!b) return 'FAIL: nothing at ${selector.replaceAll("'", '')}'; b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); return 'ok'; })()` });
+      const NEAR = [150, 190, 340, 520], OFF = { near: [-0.5, 0.3, 1], far: [-1.4, 0.7, 2.6], below: [-0.5, -0.8, 1] };
+      /** It in space, seen from `way` (right, up, toward them) of it. */
+      const over = (shot, level, [x, y, z]) => [{ call: `(() => { const sw = starwake, c = sw.gfx.camera, s = sw.gfx.scene.getObjectByName('satellite'), V = c.position.constructor, d = ${NEAR[level - 1]}; if (!s) return 'FAIL: no satellite';
+        for (const id of ['hud', 'btn-sound']) document.getElementById(id)?.style.setProperty('display', 'none');
+        const at = (p) => new V(...p).applyQuaternion(s.quaternion).add(s.position), l = ${level === 4 ? -45 : 0}; c.position.copy(at([${x} * d, ${y} * d + l, ${-z} * d])); c.up.copy(new V(0, 1, 0).applyQuaternion(s.quaternion)); c.lookAt(at([0, l, 0])); c.fov = 42; c.updateProjectionMatrix(); c.updateMatrixWorld(); sw.view.redraw(); return 'ok'; })()` }, { shot }];
+      const space = sats.flatMap(([name, sat]) => hours.flatMap(([h, hour]) => [
+        { call: `(() => { starwake.loop.setPaused(true); starwake.day.set(${hour}); starwake.satellite(${sat}); return starwake.attackBase('full', 'hegemony', 'assault', null, 'space') ? 'ok' : 'FAIL'; })()` }, { call: "(() => { for (let i = 0; i < 40; i++) starwake.advance(1 / 60); return 'ok'; })()" },
+        ...Object.entries(OFF).filter(([v]) => views.includes(v)).flatMap(([v, way]) => over(`${name}-${v}-${h}`, Number(name[0]), way)),
+      ]));
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 },
+        ...(views.includes('map') ? [{ call: `(() => { starwake.satellite(0, false, true); starwake.progress.credits = 20000; return 'ok'; })()` }, { click: '.dock-tab[data-tab="cairn"]' }, { wait: 300 }, tap('.bm-at[data-at="sat"]'), { wait: 100 }, { shot: 'map-none' }, tap('.bm-panel .bm-do'), tap('.bm-panel .bm-do'), { wait: 100 }, { shot: 'map-two' },
+          { call: `(() => { starwake.progress.base.sat.broken = true; return 'ok'; })()` }, tap('.bm-at[data-at="l1"]'), tap('.bm-at[data-at="sat"]'), { wait: 100 }, { shot: 'map-broken' }, { call: `(() => { starwake.progress.base.sat = null; return 'ok'; })()` }] : []),
+        ...(views.includes('city') ? hours.flatMap(([h, hour]) => [{ call: `(() => { starwake.day.set(${hour}); starwake.satellite(4); starwake.showBase('full'); return 'ok'; })()` }, { click: '.dock-view' }, { wait: 300 }, { call: `(() => { [...document.querySelectorAll('.cityview-names button')].find((b) => b.textContent === 'Satellite').click(); return 'ok'; })()` }, { wait: 4000 }, { shot: `city-${h}` }, { click: '.cityview-back' }, { wait: 200 }]) : []),
+        ...(views.includes('strip') ? [air('full'), ...sats.flatMap(([name, sat], i) => [{ call: `(() => { starwake.satellite(${sat}); return starwake.showBase('full', 'strip') && 'ok'; })()` }, ...hours.flatMap(([h, hour]) => from(`${name}-strip-${h}`, hour, '-120, 226, 372', '110, 430, -300', 62, i ? 0 : 14))])] : []),
+        ...(['near', 'far', 'below'].some((v) => views.includes(v)) ? [...launchRun(side, 10), ...invincible, ...space] : []),
+      ];
+    },
+  },
   cairnreacts: {
     describe: 'the moods of your base from your height (--gpu), by day and night: calm, the feast after an attack won and its last sector, hurt, and with its tower fallen; cairnalarm has the attack',
     steps: ({ side }) => {

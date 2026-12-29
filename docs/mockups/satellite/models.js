@@ -1,16 +1,12 @@
-// The satellites of this round as models, in their paints.
+// Cairn's satellite as the game draws it, and this round's of the navies and the Bloom, as models in their paints.
 import { DEFENCE_PAINTS } from '../../../src/gen/palettes.js';
-import * as A from './yours-a.js';
-import * as B from './yours-b.js';
+import { SAT_PAINTS, SAT_UNIT, drawSatellite, satState } from '../../../src/gen/shipkit/satellites.js';
 import { compact, hegemony } from './theirs.js';
 import { bloom } from './bloom.js';
 import { UNIT } from './parts.js';
 
-const GLASS = { glass: 0x27466e };
-export const CAIRN = { ...DEFENCE_PAINTS.base, body: 0xefe6da };
-const SIZES = [6.5, 8, UNIT, UNIT]; // world units to one of the drawing's: the first two stand smaller
-const mine = (id, set) => ['one', 'two', 'three', 'four'].map((n, i) => ({ name: `${id}${i + 1}`, draw: set[n], unit: SIZES[i], palette: CAIRN, paints: GLASS }));
-export const YOURS = [...mine('a', A), ...mine('b', B)];
+/** Cairn's four levels, the game's own (src/gen/shipkit/satellites.js), whole and broken. */
+export const YOURS = [1, 2, 3, 4].flatMap((level) => [false, true].map((broken) => ({ name: `yours${level}${broken ? 'broken' : ''}`, draw: (k) => drawSatellite(k, level, broken), unit: SAT_UNIT[level - 1], palette: SAT_PAINTS, paints: { glass: SAT_PAINTS.glass, heat: SAT_PAINTS.heat }, base: satState() })));
 /** The navies' in their cruisers' paints, the Bloom's in its own. */
 const PAINTS = {
   hegemony: { body: 0x646b74, accent: 0x9a7040, patch: 0x7a8088, dark: 0x2c3036, metal: 0x80868e, lamp: 0xffb45c, fire: 0xff7a24 },
