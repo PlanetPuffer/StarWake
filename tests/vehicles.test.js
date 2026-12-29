@@ -86,13 +86,47 @@ for (const [name, wall] of [['with no wall', () => ({})], ['with the whole wall'
   });
 }
 
-test('two tanks of a squad stop before a whole wall one behind the other, not side by side', () => {
-  const wall = Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, { level: 3 }]));
-  for (const from of ['east', 'north', 'west']) {
-    const { sim, squads: [[first, second]] } = field({ base: { ...BASE_STATES.full, spots: {}, walls: wall }, from: [from] }), apart = [];
-    run(sim, 48, { each: () => { for (const s of sim.standing) s.dmg.hull = s.dmg.hullMax; } });
-    for (const v of [first, second]) { const p = v.ship.flight.position; apart.push(offWall(p.x, p.z)); assert.ok(v.aim, `${from}: it shoots from there`); }
-    assert.ok(apart[1] - apart[0] > 15, `${from}: ${apart.map(Math.round)} off the wall`);
+/** How far the outline of `v` is from the wall's line. */
+const nearest = (v) => Math.min(...plotOf(v).map(([x, z]) => offWall(x, z)));
+/** The attackers' `loads`th squad set down for way `w` of a base whose guns are out and whose wall stands (`whole` once a step: nothing in it breaks till it is let). */
+function before(w, seed, base = BASE_STATES.full) {
+  const { sim } = field({ base: { ...base, ships: [], walls: Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map((n) => [n, { ...base.walls[n], level: 3, broken: false }])) }, seed, by: seed % 2 ? 'hegemony' : 'compact', side: seed % 2 ? 'compact' : 'hegemony' }), { driven, guns } = sim.baseFight;
+  for (const g of guns.guns) g.ship.stun = Infinity;
+  for (let n = 0; n < seed; n++) driven.load(false); // (which squad it is says how far off it stops)
+  const squad = driven.setDown(WAYS[w].from, LANDINGS.find(({ id }) => id === WAYS[w].from), null, null, w);
+  return { sim, squad, whole() { for (const s of sim.standing) s.dmg.hull = s.dmg.hullMax; for (const g of guns.guns) g.ship.dmg.hull = g.ship.dmg.hullMax; } };
+}
+
+test('before a wall that stands a tank stops well short of it, on every way in, shoots it from there, and drives in once it breaks: nobody has his nose at it, and nobody jams', () => {
+  const offs = [];
+  for (const base of [BASE_STATES.full, { ...BASE_STATES.full, spots: {} }]) for (let w = 0; w < WAYS.length; w++) for (const seed of [1, 2, 3, 4]) {
+    const { sim, squad, whole } = before(w, seed, base), tanks = squad.filter(({ kind }) => kind === 'tank'), name = `way ${w}, squad ${seed}${base.spots === BASE_STATES.full.spots ? '' : ', no guns'}`, own = sim.standing.find((s) => s.stand.at === `wall${WAYS[w].section}`);
+    let near = Infinity;
+    run(sim, 60, { each: () => { whole(); for (const v of tanks) near = Math.min(near, nearest(v)); } });
+    assert.ok(near >= 70, `${name}: a tank's front came within ${near.toFixed(0)} of the wall`);
+    for (const v of squad) if (v.kind === 'flaktank') assert.ok(nearest(v) >= 45, `${name}: a flak tank's front is ${nearest(v).toFixed(0)} off the wall`);
+    const shots = tanks.map((v) => v.ship.ai.shots);
+    run(sim, 10, { each: whole });
+    tanks.forEach((v, i) => {
+      assert.equal(v.ship.flight.velocity.length(), 0, `${name}: it stands`);
+      assert.equal(v.aim?.e, own, `${name}: it is laid on the section its way goes through`);
+      assert.ok(v.ship.ai.shots - shots[i] >= 3, `${name}: and fires`);
+    });
+    offs.push(tanks.map(nearest));
+    own.alive = false;
+    run(sim, 45, { each: whole, until: () => tanks.every((v) => v.next > v.lane.breach) });
+    for (const v of tanks) assert.ok(v.next > v.lane.breach, `${name}: ${v.kind} ${v.i} is not in, ${nearest(v).toFixed(0)} off`);
+  }
+  assert.ok(offs.every(([a, b]) => b - a > 5 && b < 130), 'the second stands further back, not beyond its reach');
+  assert.ok(new Set(offs.map(([a]) => Math.round(a))).size > 4, `not all at one distance: ${offs.map(([a]) => Math.round(a))}`);
+});
+
+test('what tanks fire from there breaks the wall (with no dome over it), on every way', () => {
+  for (let w = 0; w < WAYS.length; w++) {
+    const { sim, squad } = before(w, 1, { ...BASE_STATES.full, spots: {} }), own = sim.standing.find((s) => s.stand.at === `wall${WAYS[w].section}`);
+    own.dmg.hull = own.dmg.hullMax / 3;
+    run(sim, 120, { until: () => !own.alive });
+    assert.ok(!own.alive, `way ${w}: ${Math.round(own.dmg.hull)} of ${own.dmg.hullMax} left, ${squad.map((v) => v.ship.ai.shots)} shots`);
   }
 });
 
