@@ -1692,14 +1692,15 @@ Step 3 of 14.6, by the debug key alone (Tab+A twice). No attack in a run has it.
 - **`sim/baseboth.js`** has the record that crosses (plain data) and what goes on where you are not; `basefight.js` and `basespace.js` are made from it and hand it back, `run.js` `crossLeg` folds the leg, `main.js` makes the other place 6 ms a frame under the clouds. You climb through the ceiling, and dive at the planet lower than its raiders keep (`DOWN_TO`).
 - **A pilot who did nothing gained by crossing** (won 11 of 12 to and fro, 0 below, 3 above). What the ground is made anew with was whole again each time: above all a repair rig's five charges, each 8% of the tower; also hurt guns, buildings and walls, broken domes, a shield fetched from an outpost, and the 25 s a tank may stand at the tower before its
   hits count sixfold. All of that is in the record now. The rigs mend the tower while you are above too, from the same charges. And a squad settled by the clock took far less of the tower than one that nobody fights below: `ALONE` is set by that.
-- **Rulings, against 14.3 and 14.4**: the waves come by the clock alone, whatever has become of the last one (`BY_CLOCK`), so that the attack is as long above as below; eight shots in an assault and seven in a siege, one every 36 s (the film had 10 and 11, one
+- **Rulings, against 14.3 and 14.4**: the waves come by the clock alone, whatever has become of the last one (`BY_CLOCK`), so that the attack is as long above as below; eight shots in an assault, one every 36 s, and five in a siege, one every 54: a siege has seven dropships beside it, and its cruiser stays as long (the film had 10 and 11, one
   every 30 s; ten broke 6 things of the weak pilot's); a squad left alone takes about a quarter of the tower, nearly the same whoever stands guard, no two alike (`luck`), what it breaks is 14.3's share still; one group of raiders at the base with a wave below, not two (`RAIDS`);
   at most 35 in 100 of the shots you do not see are stopped by guns, and a dome that is up takes 35 of the rest and is down for it; `MARKER_FIRE` 0.034.
 - **Its gun is what holds the cruiser there.** It is as tough as in space alone. With its breech or its lens broken it has no shots left, above or below, and jumps out `DISARMED` (10) s later; break it up in that time and it pays for all its parts. A weak gun can do that in time: twice as tough,
   as it was at first, a good pilot in the stock ship won 8 and 25% above. In an attack in space alone nothing of this is so.
 - **Nobody new of theirs comes up above** while no dropship crosses and no cruiser is there. Fewer raiders at once (four at most, not six) was tried and changed nothing for the stock ship.
 - **What the review found, mended**: a ship of the base's that the ground lost while you were above flew on; the Beacon's ships came back whole and were called anew at each crossing; a squad that landed without you began its drive as you came; a raid shot down to its last ship came back whole (it is a raid
-  no more once it has lost one, and who is left comes after you); an attack drawn to go for outposts could not be settled undecided.
+  no more once it has lost one, and who is left comes after you); an attack drawn to go for outposts could not be settled undecided. At a second look: the tower's warning came again each time you came down; a gun, a wall or a building broken in the very step you crossed was whole again; a rig could mend a tower whose last hull a shot had just
+  taken; and a tower that fell in the 0.6 s of a crossing was told of twice (it now goes on falling in the other place). With `tanks-stand-off` a tank left on its way is found again no nearer than where it would stop before a wall.
 - **Everything built, an average pilot below: the 40% is of what stands on the ground.** Main's attack on the ground alone: 50 / 47% his own, 50 / 53% the base's (24 seeds, 8 / 12). Here it is 31 / 24% and 35 / 43%, and the third that is left is the cruiser's, which runs out of shots and leaves: of what was
   destroyed 47 / 36% is his.
 - **Checked**: attacks of one place, `simtrace` the same to the last bit; `gpuframe` on High 6.7 ms below with the cruiser, 5.8 for the crossing's own view above (`overcairnboth`; the space attack's fullest, `overcairnfull`, 7.2); a step with four outposts at IV 1.83 and 1.81 of a limit of 2, main 1.83 and 1.81; `jumpframes --cairn` loses no frame, the first dive too.
@@ -1841,7 +1842,7 @@ Not taken: a gun of yours that reaches space, or an order to send your ships up 
 | Holding the ground to the end, never climbing, an average pilot | wins 70 in 100 or more, an assault |
 | Each stock ship with each first gun, a good pilot, each way | 80 in 100 |
 | Going to and fro every 40 s without firing | never better than staying where you began |
-| Length | 7 minutes at the most, a siege too |
+| Length | 7 minutes at the most; a siege in which you cross 7.5 on average (ruled as it was built) |
 
 By the clock, before any measuring: the last shot of an assault falls at 362 s and of a siege at 392. With everything built and half the shots stopped, eight of ten land once in eighteen fights; with a usual base, one in eight stopped, nearly nine times in ten.
 
