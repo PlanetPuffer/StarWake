@@ -17,9 +17,11 @@ test('each line once, at most one in eight seconds, none that has waited too lon
   assert.deepEqual(out, [[0, 'a'], [APART, 'b']], `the others waited past ${WAITS} s`);
   w.say('a'); w.say(['b', 'd', 'e']);
   till(62);
-  w.say('f'); w.last('end');
+  w.say('f'); w.say('g', true);
+  till(70);
+  w.last('end');
   till(90);
-  assert.deepEqual(out.slice(2), [[60, 'e'], [68, 'end']].map(([at, l]) => [at, l]));
+  assert.deepEqual(out.slice(2), [[60, 'e'], [68, 'g'], [76, 'end']].map(([at, l]) => [at, l]));
 });
 
 test('a whole battle is told so: the start, every wave of theirs, the dropships, and how it ended with the gate', () => {
@@ -37,7 +39,7 @@ test('a whole battle is told so: the start, every wave of theirs, the dropships,
     assert.ok(texts.includes(waveLine(1, 2)), `${texts}`);
     assert.ok([SAID.won, SAID.lostAll, SAID.dryLost, SAID.dryWon].includes(texts.at(-1)), texts.at(-1));
     assert.equal(new Set(texts).size, texts.length, 'each once');
-    said.forEach((s, i) => assert.ok(i === 0 || s.t - said[i - 1].t >= APART - 0.1, `${s.text} ${s.t - said[i - 1].t} s after`));
+    said.slice(1).forEach((s, i) => assert.ok(s.t - said[i].t >= APART - 0.1, `${s.text} ${s.t - said[i].t} s after`));
   }
 });
 

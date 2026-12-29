@@ -30,12 +30,12 @@ export function createWords(say, now) {
   const said = new Set(), queue = [];
   let next = 0;
   return {
-    /** `text` has its turn next, or soon: never twice in one battle. Of a list the first not said yet. */
-    say(text) {
+    /** `text` has its turn next, or soon: never twice in one battle. Of a list the first not said yet. `first`: before all that wait. */
+    say(text, first = false) {
       const line = Array.isArray(text) ? text.find((one) => !said.has(one)) : text;
       if (!line || said.has(line)) return;
       said.add(line);
-      queue.push({ line, till: now() + WAITS });
+      queue[first ? 'unshift' : 'push']({ line, till: now() + WAITS });
     },
     /** …and that is the last: nothing that still waited is said. */
     last(text) { queue.length = 0; queue.push({ line: text, till: Infinity }); },

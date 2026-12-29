@@ -5596,12 +5596,13 @@ export const SCENARIOS = {
       const run = (body) => ({ call: `(() => { try { ${own}; ${body}; } catch (e) { return 'FAIL: ' + e.message; } return 'ok'; })()` });
       const battle = () => [{ call: `(() => starwake.groundWar('push', ${Math.max(5, sector ?? 5)}) ? 'ok' : 'FAIL')()` }, { wait: 400 }, ...invincible];
       const near = (hers, back, up) => run(`const q = ship(${hers}).flight.position, u = at.u(q.x, q.z), v = at.v(q.x, q.z); look(on(u ${hers ? '-' : '+'} ${back}, v * 0.5, ${up}), q, 2)`);
-      const ends = (won) => run(`const a = g.armies[${won ? 1 : 0}]; till(() => { a.forces.left = 0; for (const v of a.driven.list) if (v.ship.alive) v.ship.alive = false; return g.over !== null; }, 60)`);
+      // Won: their armour gone and their posts open. Lost: both armies spent, and you have broken too little of theirs.
+      const ends = (won) => run(`const gone = ${won ? '[g.armies[1]]' : 'g.armies'}; for (const a of gone) Object.defineProperty(a.forces, 'left', { value: 0 }); if (${won}) for (const p of g.places) if (p.side === g.theirs) for (const e of [p.gun, p.bunker]) if (e) e.alive = false; till(() => { for (const a of gone) for (const v of a.driven.list) v.ship.alive = false; return g.over !== null; }, 150); if (g.over !== '${won ? 'won' : 'lost'}') throw new Error(g.over)`);
       return [
         ...launchRun(side, sector), ...battle(), FRAMES(60), { shot: '1-start', say: 'As you come down on it' },
         run('till(() => low(true), 200)'), near(true, 420, 300), { shot: '2-lands-300', say: 'A dropship of theirs, from 300 up' }, near(true, 260, 150), { shot: '3-lands-150', say: 'From 150' }, near(true, 110, 60), { shot: '4-lands-60', say: 'From 60' },
         run('till(() => low(false), 300)'), near(false, 120, 60), { shot: '5-yours', say: 'One of yours, from 60 up' },
-        run('const held = () => g.places.filter((p) => p.side === g.yours).length, was = held(); for (const p of g.places) if (p.side === g.theirs && p.n === was) for (const e of [p.gun, p.bunker]) if (e) e.alive = false; till(() => held() !== was, 300); look(on(F - 260, 0, 150), on(F + 60, 0, 0), 40)'), { shot: '6-falls', say: 'A place falls' },
+        run('const held = () => g.places.filter((p) => p.side === g.yours).length, was = held(); for (const p of g.places) if (p.side === g.theirs && p.n === was) for (const e of [p.gun, p.bunker]) if (e) e.alive = false; till(() => held() !== was, 300); look(on(F - 260, 0, 150), on(F + 60, 0, 0), 40)'), { shot: '6-falls', say: 'A place changes hands' },
         ends(true), run('look(on(F - 260, 0, 150), on(F + 100, 0, 60), 120)'), { shot: '7-won', say: 'Won' },
         ...battle(), FRAMES(300), ends(false), run('look(on(F - 260, 0, 150), on(F + 100, 0, 60), 120)'), { shot: '8-lost', say: 'Lost' },
       ];

@@ -78,7 +78,7 @@ export function createWarWalker(world, { armies, places, field, rng, called, alo
     if (!out && (lost >= WAR_WALKER.taken || called())) {
       out = true;
       next = 1;
-      world.say(SAYS.out);
+      world.say(SAYS.out, true);
     }
     const now = last - Math.max(0, theirs.fore);
     front = front === null ? now : front + ((now - front) * dt) / SMOOTH;
@@ -231,7 +231,7 @@ export function createWarWalker(world, { armies, places, field, rng, called, alo
     /** Once a step, before the armies; whether it has just fallen. */
     step(dt) {
       if (army.landing && (army.landing.left -= dt) <= 0) army.landing = null;
-      if (w.mode === 'dead') { army.shot = null; if (mourned) return false; mourned = true; world.say(SAYS.felled); return true; }
+      if (w.mode === 'dead') { army.shot = null; if (mourned) return false; mourned = true; world.say(SAYS.felled, true); return true; }
       if (w.mode === 'fight') { army.shot = null; next = WAR_WALKER.every[0]; }
       follows(dt);
       return false;
