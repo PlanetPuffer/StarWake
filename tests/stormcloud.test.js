@@ -294,3 +294,15 @@ test('a pulse swelling as it goes cold comes to nothing', () => {
   boss.ai.pulse = { t: -1, met: new Set(), serial: 99 };
   assert.equal(did(fly(high, 2.5).events, 'pulse').length, 0);
 });
+
+test('whoever faces the fort sees each strike meant for them laid ahead, well inside the view', () => {
+  const { boss, me, fly } = met(), widest = [];
+  fly(OUT, LONGEST, () => {
+    for (const s of boss.ai.thunder.strikes) if (!s.great && !s.seen && s.who === me) {
+      s.seen = true;
+      const in_ = boss.flight.position.clone().sub(me.flight.position), ends = s.limbs.slice(0, s.n).map(([, b]) => b.clone().sub(me.flight.position)).filter((p) => p.length() > 60);
+      widest.push(Math.min(...ends.map((p) => p.angleTo(in_))));
+    }
+  });
+  assert.ok(widest.length >= 8 && widest.every((a) => a < 0.7), widest.map((a) => a.toFixed(2)).join(' '));
+});

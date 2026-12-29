@@ -127,7 +127,7 @@ it has, be creative whilst being realistic."
 | Attack | At | What you see, then what lands | How to beat it |
 |---|---|---|---|
 | **Chain lightning** | the same as a bolt, from its second stage | Gas follows you ≈1.2 s and holds still ≈1.35 s (every ship gets off its end taking off 0.3 s after), and from its end glowing threads feel their way on, up to six times: to whoever is within 42 of its end, then to the nearest ship or rock within 135 of that one, and so on. Then lightning runs all of it: ≈14, and 4 more to each ship after | Off its end as it holds still; spread out; a rock in its way, or one 13 or more across its half nearer than the next ship, takes it into the ground |
-| **Thunderhead** (its ultimate, and all of its last stage) | everyone | Its ring stops and it lets go all its gas: in 3 s a cloud is out to 840 all round, and there it hangs till the fort falls. Strikes run through the cloud between its other attacks, each laid 1.35 to 1 s before in glowing gas, with forks and a second beside it: 15. Round and round it comes to the great one, out of the fort in every direction, a sheaf of its ways round you: follows you 1.1 s, holds still 1.6 s: 32 | Fly between the paths; the calm eye, within 285 of its middle, under its spear guns and its pulse; out past the edge, where its bolts still reach; or break coils: each one gone takes its turns with it, and with none the great one does 0.4 of its harm |
+| **Thunderhead** (its ultimate, and all of its last stage) | everyone | Its ring stops and it lets go all its gas: in 3 s a cloud is out to 840 all round, and there it hangs till the fort falls. Strikes run through the cloud between its other attacks, each laid 1.35 to 1 s before in glowing gas, coming at you from the fort's side so that you see it ahead, with forks and a second beside it: 15. Round and round it comes to the great one, out of the fort in every direction, a sheaf of its ways round you: follows you 1.1 s, holds still 1.6 s: 32 | Fly between the paths; the calm eye, within 285 of its middle, under its spear guns and its pulse; out past the edge, where its bolts still reach; or break coils: each one gone takes its turns with it, and with none the great one does 0.4 of its harm |
 
 - *(Ruling)* The wall, the surge and all it had come from its first stage; the second adds the chain, the third the Thunderhead and darts in pairs.
 - *(Owner, 29 December, on the first film)* The Thunderhead "lasts the entire last stage", the fort "still does the other attacks", the great strike "happens a few times too", and it "goes cold not for too long before it's up again".
@@ -135,7 +135,7 @@ it has, be creative whilst being realistic."
 
 | Round | Strikes | Its other attacks | Great strike laid, lands | Up again |
 |---|---|---|---|---|
-| First, 3 s after it vents | 0, 1.6, 3.2, 4.1 | balls 0.8, bolt 2.2 | 5.9, 8.6 (11.6 s into the stage) | 11.4 |
+| First, 3 s after it vents | 0, 1.6, 3.2, 4.1 | balls 0.8, dart 2.2 | 5.9, 8.6 (11.6 s into the stage) | 11.4 |
 | Second | 1.3, 4.2, 5.2, 7.8, 9 | wall 0, dart 0.4, chain 2.2, two bolts 5.9, two darts 8.2 | 10.9, 13.6 | 16.4 |
 | Third | 1, 5.3, 8.1, 9.4 | surge 0, balls 3.4, two bolts 6.2, two darts 8.6 | 10.4, 13.1 | 15.9 |
 
@@ -146,7 +146,7 @@ it has, be creative whilst being realistic."
 - One in four of its strikes is meant for a wingman; any of them hits whoever is in its way.
 - *(Ruling)* The cloud hides the stars, and never a ship, a path or the fort: going dark is the Ghost's.
 - *(Ruling)* Its strikes flash the cloud less than twice a second, and with Reduce flashing on they come up softly at less than half the light.
-- A frame inside it on High: 8.3 ms with its strikes at their quickest, 9.2 as the great one comes, 6.9 the fight without it (Low 2.4, 2.6, 1.9).
+- A frame inside it on High: 7.8 ms with its wall, bolts and darts on, 7.7 as the great one comes, 9.8 as its surge goes out under it, 6.2 the fight without it (Low 2.3, 2.3, 2.5, 1.7).
 
 # Pictures
 

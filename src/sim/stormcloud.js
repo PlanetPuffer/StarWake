@@ -11,7 +11,7 @@ import { Vector3 } from 'three';
  */
 export const THUNDER = Object.freeze({ vent: 3, from: 200, wide: 840, eye: 285, shade: 0.17, calm: 0.55, spent: 2.8, wakes: 1.2, thins: 0.45, lifts: 1, clears: 3 });
 /** A strike: its ways show for `tell` (at the start of a round, and by its great strike), then lightning runs down them, `width` to each side. The one through them is `long` each way, and there is one beside it, `beside` away. */
-export const STRIKE = Object.freeze({ tell: [1.35, 1], damage: 15, width: 9, long: 250, beside: 150, fork: 150, fades: 0.55 });
+export const STRIKE = Object.freeze({ tell: [1.35, 1], damage: 15, width: 9, long: 250, leans: 0.68, beside: 150, fork: 150, fades: 0.55 });
 /** The great strike: its ways follow them for `grow` and hold still for `hold`: one through them, and one for each great coil that stands round it, `apart` where they are; the others, of `rest` spread all round the fort, go where nobody is asked for. It does `damage` with all its coils, down to `least` of that with none. */
 export const GREAT = Object.freeze({ grow: 1.1, hold: 1.6, damage: 32, least: 0.4, width: 13, apart: 125, rest: 11, fork: 170, fades: 1.1 });
 
@@ -57,11 +57,11 @@ function limb(ship, s, from, way, long, kinks, seed) {
   return was;
 }
 
-/** A strike's way across the cloud through `at`, square to the way out so that it never runs into the eye, and its forks. */
+/** A strike's way across the cloud through `at`, leaning in at the fort by `STRIKE.leans` of a right angle, so that whoever faces that sees it laid ahead of them, and its forks. */
 function across(ship, s, at, seed) {
   const out = _out.copy(at).sub(ship.flight.position).normalize();
   square(out);
-  const way = _a.clone().multiplyScalar(Math.cos(seed * GOLD)).addScaledVector(_b, Math.sin(seed * GOLD)), first = s.n;
+  const lean = (STRIKE.leans * Math.PI) / 2, way = _a.clone().multiplyScalar(Math.cos(seed * GOLD)).addScaledVector(_b, Math.sin(seed * GOLD)).multiplyScalar(Math.cos(lean)).addScaledVector(out, -Math.sin(lean)), first = s.n;
   limb(ship, s, at, way, STRIKE.long, 2, seed);
   limb(ship, s, at, way.clone().negate(), STRIKE.long, 2, seed + 5);
   for (const [k, sign] of [[first, 1], [first + 2, -1]]) limb(ship, s, s.limbs[k][1].clone(), out.clone().addScaledVector(way, sign).normalize(), STRIKE.fork, 2, seed + 9 * sign);

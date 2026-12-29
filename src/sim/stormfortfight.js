@@ -29,7 +29,7 @@ const stormRound = (great, at) => {
 export const ROUNDS = Object.freeze([
   { long: 18.4, at: [[0, 'spear'], [2.4, 'surge'], [6.8, 'spear'], [8.8, 'bolt'], [10.8, 'wall'], [12.6, 'balls'], [14, 'bolt'], [16.2, 'bolt']] },
   { long: 19.4, at: [[0, 'chain'], [2.6, 'wall'], [4.4, 'spear'], [6.4, 'bolt'], [8.2, 'balls'], [9.6, 'chain'], [11.8, 'spear'], [13.6, 'bolt'], [15, 'surge']] },
-  stormRound(5.9, [[0, 'strike'], [0.8, 'balls'], [1.6, 'strike'], [2.2, 'bolt'], [3.2, 'strike'], [4.1, 'strike']]),
+  stormRound(5.9, [[0, 'strike'], [0.8, 'balls'], [1.6, 'strike'], [2.2, 'spear'], [3.2, 'strike'], [4.1, 'strike']]),
   stormRound(10.9, [[0, 'wall'], [0.4, 'spear'], [1.3, 'strike'], [2.2, 'chain'], [4.2, 'strike'], [5.2, 'strike'], [5.9, 'bolt', 2], [7.8, 'strike'], [8.2, 'spear', 2], [9, 'strike']]),
   stormRound(10.4, [[0, 'surge'], [1, 'strike'], [3.4, 'balls'], [5.3, 'strike'], [6.2, 'bolt', 2], [8.1, 'strike'], [8.6, 'spear', 2], [9.4, 'strike']]),
 ]);
