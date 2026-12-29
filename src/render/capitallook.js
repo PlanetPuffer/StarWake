@@ -2,7 +2,8 @@
 // §9): lit landing decks and crane walls at its bays, armour over its engines and its bays, launchers of decoys on its back,
 // racks of flares on its flanks, a lit ward along it and gantries over it. They are pieces of the ship's own meshes (see capital.js capitalMeshSteps),
 // so they add no draw; and nothing solid, as its small guns are: each keeps clear of the way in and out of a bay, which a
-// ship flies through. What its defences put out round it is drawn apart (see capitalguards.js).
+// ship flies through. What its defences put out round it is drawn apart (see capitalguards.js). The ship you left when you
+// changed sides fights with all of it, and what its own upgrades work with shows on it too (OWN_LOOKS).
 // Plain data in the ship's own frame, its nose along -Z; `color` names one of the plan's.
 import { LAUNCHERS } from '../sim/capitalguard.js';
 import { FLARE_RACKS } from '../sim/capitalflares.js';
@@ -121,17 +122,36 @@ const LOOKS = Object.freeze({
   },
 });
 
+/** A projector of Shelter's at `(x, y, z)`: a drum on a foot, its face dark. */
+const projector = (x, y, z) => ({ hull: [box('trim', [x, y + 4, z], [6, 5, 6]), box('hull', [x, y + 15, z], [10, 6.5, 10]), box('stripe', [x, y + 22, z], [7, 0.8, 7]), box('gun', [x, y + 23.5, z], [4.5, 1, 4.5])], lit: [] });
+/** The winch Pull-back hauls you in by, at `(x, y, z)`: a drum between two cheeks. */
+const winch = (x, y, z) => ({ hull: [box('trim', [x, y + 2, z], [9, 3, 13]), ...[-11, 11].map((o) => box('hull', [x, y + 10, z + o], [7, 8, 1.8])), box('gun', [x, y + 11, z], [5, 5, 9]), box('stripe', [x, y + 11, z], [5.4, 5.4, 1.4])], lit: [] });
+/** The Foundry's shop at `(x, y, z)`: a shed with a stack, its door still warm, what it made in crates beside it. */
+const foundry = (x, y, z) => ({
+  hull: [box('hull', [x, y + 9, z], [16, 9, 15]), box('trim', [x, y + 19, z], [17, 1.5, 16]), box('gun', [x + 8, y + 27, z - 6], [3, 8, 3]), ...[[-9, 24], [3, 24], [-3, 33]].map(([dx, dz]) => box('stripe', [x + dx, y + 4, z + dz], [4.5, 4, 3.6]))],
+  lit: [box(DECK_LAMP.bastion, [x, y + 6, z + 15.4], [7, 4, 0.4])],
+});
+/** Axe plates for your ship's hull in a rack at `(x, y, z)`: six stood on edge. */
+const plateRack = (x, y, z) => ({ hull: [box('trim', [x, y + 2, z], [20, 2, 11]), ...Array.from({ length: 6 }, (_, i) => box(i % 2 ? 'hull' : 'stripe', [x - 15 + 6 * i, y + 13, z], [1.2, 10, 9]))], lit: [] });
+
+/** What each design's own upgrades (capitalstate.js OWN_UPGRADES) stand by with on a ship met as an enemy; on yours, they show nothing. */
+const OWN_LOOKS = Object.freeze({
+  meridian: { shelter: pair((s) => projector(s * 110, 90, 196)), pullback: pair((s) => winch(s * 88, 57, -186)) },
+  bastion: { foundry: [foundry(62, 22, -14)], armour: [plateRack(-62, 22, -20), plateRack(-62, 22, 14)] },
+});
+
 /**
  * What `levels` (`{ [part]: 1 to 3 }`: capitalstate.js) show on the ship of `design`, each `of` its part: `hull` and `lit`,
  * its solid-looking pieces and its lights (`{ of, color, at, half, on }`, a box's three half-sizes, and where what it is fitted to
- * stands: its first box's middle, by which all of it comes away with one piece of a ship that breaks up).
+ * stands: its first box's middle, by which all of it comes away with one piece of a ship that breaks up). `own`: the upgrades
+ * only its side's has, of a ship met as an enemy: what they work with.
  */
-export function lookOf(design, levels) {
+export function lookOf(design, levels, { own = [] } = {}) {
   const out = { hull: [], lit: [] };
-  for (const [of, looks] of Object.entries(LOOKS[design] ?? {})) {
-    for (const piece of looks.slice(0, levels[of] ?? 0).flat(2)) {
-      for (const kind of Object.keys(out)) out[kind].push(...piece[kind].map((p) => ({ of, ...p, on: piece.hull[0].at })));
-    }
-  }
+  const show = (of, pieces) => {
+    for (const piece of pieces) for (const kind of Object.keys(out)) out[kind].push(...piece[kind].map((p) => ({ of, ...p, on: piece.hull[0].at })));
+  };
+  for (const [of, looks] of Object.entries(LOOKS[design] ?? {})) show(of, looks.slice(0, levels[of] ?? 0).flat(2));
+  for (const of of own) show(of, OWN_LOOKS[design]?.[of] ?? []);
   return out;
 }

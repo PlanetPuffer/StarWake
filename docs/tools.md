@@ -201,7 +201,7 @@ whole. Each tool's own header says more.
   hurt, a film of its parts moving, and how light it reads (`tones`, of the ships `--of` names), for a change to a warship's hull or its shader (see that file);
   `npm run gpuframe -- --stage` says what it costs beside the Dreadnought a run meets.
 - `node tests/tools/capitallook.mjs <out dir> [views] [tones] [--of bastion,meridian] [--shots side,shade] [--levels '{"bays":3}']`: a capital
-  alone in the real game on the GPU, nothing before it: from the front, the side, behind, below, at a bay, over its middle and from its
+  alone in the real game on the GPU, nothing before it: from the front, the side, behind, below, at a bay, its mouth, stern and back, over its middle and from its
   shaded side, and how light it reads (`tones`), for a change to its hull, paint or light (see that file).
 - `node scripts/picture-sheet.mjs <out.jpg> [--cols n] [--width px] <label=file.png> ...`: any shots side by side, labelled,
   when what to compare is not one scenario's before and after (another ship from the same distance; see that file).
@@ -306,6 +306,9 @@ whole. Each tool's own header says more.
 - `node tests/tools/wardenfight.mjs [--how chase,round,over] [--guns pulse,scatter] [--second seeker] [--hands average,good] [--sector 8] [--seeds 8] [--try hull=80,turn=0.3]`:
   one warden fought alone by a scripted hand that flies straight at it, round it or over it: how long it lasts and what it lands; `--shots`: the share of
   its bolts that land on somebody who flies straight and who turns, by distance (`--role gunboat` for another's); `--wing`: what a beacon's wing does to it. For any change to its numbers.
+- `npm run film -- old-capital <out folder>`: the ship you left fighting you with all you bought for it, 47 s: the side screen, its jump in and its crew's line, its
+  plates and platforms, a plate shot off, its drones, its fall. `npm run shot -- old-capital` (it beside one nobody improved and a scarred one), `-- old-armed` (in a
+  battle, all of it out); `npm run gpuframe -- --scenes raidnearbastion,raidold,raidscarred,oldbattle`; what it is worth against you: `--foe none|half|all` of `fleetwar` and `raid`.
 - `npm run film -- planet-warden <out folder>`: a warden waiting, rising, its plough struck, gone over, felled, and the other two sides', 48 s.
 - `node tests/tools/grazerflight.mjs [--biomes rocky,ice,...] [--planets 35] [--from 1] [--seconds 60]`: pairs of grazers flown over many planets,
   with somebody passing over and with somebody on their tail: how many flew into the ground (it fails on one), the least room under them, how
@@ -349,6 +352,7 @@ whole. Each tool's own header says more.
   armies from 150 up with a number and no name, for somebody who has not seen them to say what each is: add a kind there with each new vehicle.
 - `npm run film -- ground-rockets <out folder>`: the great rockets and the arc guns of both navies: rising, landing, shot on their rails, one turned inside, two strokes and one broken from behind, 46 s.
 - `npm run film -- ground-war <out folder>`: two armies over a strip of desert and the war round them, from the haze down to among the tanks, you on a column, a post falling, 51 s. `npm run shot -- groundwar --gpu --sheet`: the same in six stills.
+- `npm run film -- cairn-tanks <out folder> --sound --mb 12`: a squad out of its dropship, stopping short of your wall, shooting it, breaking it, driving in and stopping at the tower, 43 s; `--stills --only wall,side,seat,tower`: where they stand, there and at the tower, for a change to that.
 - `npm run film -- cairn-shield <out folder> --mb 12`: the shield vehicle in an attack on your base: out of each navy's dropship, on its way up with a siege gun behind the light, before your wall, from the front, from above and from the
   side as you fly, your guns on what it stood before, and by night. `npm run gpuframe -- --scenes baseshield,baseshieldbare`: its wall so near that it fills the view, and the same with none, for a change to how it is drawn (`src/render/walls.js`).
 - `npm run film -- ground-war-air <out folder> --mb 11`: ground and air as one battle, mostly from the seat: down through the fight for the sky, one falling, a bombing run of each side, low over the armies, 53 s. `npm run gpuframe -- --scenes groundair,groundairlow`: a frame with that air full and five going down. `--scenes groundheavy`: a great rocket leaving near by as an arc gun strikes. `--scenes groundcrawler,groundcrawlersmoke`: their command crawler near by, its guard's wall up, and in its smoke.
@@ -368,6 +372,8 @@ whole. Each tool's own header says more.
 - `npm run film -- cairn-reacts <out folder>`: the city as an attack begins, in it, won, in feast and hurt, 52 s. `npm run shot -- cairnalarm --gpu`: the first 30 s of an attack and after it is won, by day and night, from two places; `cairnreacts`: calm,
   feast, hurt, fallen. `npm run gpuframe -- --scenes basefight,basealarm,portfight,portalarm,portcity,portfeast`: what the sirens' beams and a feast cost a frame.
 - `npm run film -- outpost-levels <out folder>`: the same at levels II to IV, 48 s: each, one improved, a ship rising, the guns at raiders, a level lost, by night (`npm run shot -- cairnoutposts` with `POST=2,3,4,4burnt`).
+- `npm run film -- satellite <out folder>`: the satellite over Cairn, 37 s: round each level, its great gun, its jaws, from the strip by day and night. `npm run shot -- satellite --gpu --sheet`: each level in Cairn's
+  sky, View city and its place on the base's screen (`SATVIEW=near,far`: in space). `npm run gpuframe -- --scenes basesky,basesat,skyfight,satfight,nosatspace,satspace`: what it costs, each pair without and with it.
 - `npm run film -- cairn-outposts <out folder>`: the outposts, 48 s: the four hills, one bought, its plane to Cairn and back, the shield, a raid, burnt, mended. `npm run shot -- cairnoutposts --gpu --sheet`: one
   whole, burnt and mended by day and night; `cairnmap`: on the build map. `npm run gpuframe -- --scenes postcity,postfight,postnear,postbare`: four of them, one burnt; `postbare` is `postnear` without.
 - `npm run film -- cairn-port <out folder>`: the trade port, 56 s: its five levels, the piers, the bulker, night, a raid. `npm run gpuframe -- --scenes basecity,portcity,basedrop,portdrop,portbare,portview,basefight,portfight`:
@@ -421,8 +427,8 @@ whole. Each tool's own header says more.
 - `node tests/tools/broodfeed.mjs [--broods h,g,e,hh,...] [--hands average,good] [--seeds n] [--from n]`, `--report <files>`:
   what feeding a creature does to a Bloom pilot's sector, by stage and number, paired flight by flight (clear time,
   falls, share of kills, hull lost), for a change to the brood's numbers (see that file).
-- `node tests/tools/homeown.mjs [--own none,veil,oldcodes,veil+oldcodes] [--hands average,weak] [--sectors 5,8,12] [--seeds 16] [--near]`: what the
-  upgrades only the Hive-ark has do in a Bloom pilot's home sector, the same flights with each set (cleared, shot down, what is lost a minute, missiles that lost you).
+- `node tests/tools/homeown.mjs [--own none,veil,oldcodes,veil+oldcodes,grown] [--hands average,weak] [--sectors 5,8,12] [--seeds 16] [--near]`: what the
+  upgrades only the Hive-ark has, or its parts `grown`, do in a Bloom pilot's home sector, the same flights with each set (cleared, shot down, what is lost a minute, missiles that lost you).
 - `node tests/tools/regrowth.mjs [--broods h,hh,...] [--hands average,good] [--sectors 5,8,12] [--seeds n]`: what buying a
   fallen creature back does in a Bloom pilot's home sector, paired flight by flight (time its creatures are out, falls, kills).
 - `node tests/tools/broodmargins.mjs [--held a,b] [--each] [--regrow same|late|never]`: how near each difficulty band every brood comes, in seconds

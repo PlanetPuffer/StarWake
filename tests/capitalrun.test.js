@@ -4,7 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { advanceRun, createRun, endRun, leavingLoses, mergeSummary, routeCards, sectorOptions } from '../src/sim/run.js';
 import { startingProgress } from '../src/sim/progress.js';
-import { CAPITAL_PARTS, WHOLE_PERKS, capitalPerks, homeAfter, launchHome } from '../src/sim/capitalstate.js';
+import { CAPITAL_PARTS } from '../src/sim/capitalparts.js';
+import { WHOLE_PERKS, capitalPerks, homeAfter, launchHome } from '../src/sim/capitalstate.js';
 import { BATTLE_DUE, isBattle } from '../src/sim/battleroute.js';
 import { capitalOf } from '../src/sim/yourcapital.js';
 import { NO_PERKS } from '../src/sim/ranks.js';
@@ -28,7 +29,7 @@ test("the run takes the state of its own side's ship at launch, and hands its se
   assert.deepEqual(sectorOptions(run).sector.yours, numbers('bays', 'decks'));
   assert.deepEqual(sectorOptions(launch(1)).sector.yours, WHOLE_PERKS);
   assert.equal(launch(1, null).home, null, 'no side, no ship');
-  assert.deepEqual([launch(1, 'bloom').home, sectorOptions(launch(1, 'bloom')).sector.yours], [launchHome({ broken: [], levels: {} }), WHOLE_PERKS], 'the Hive-ark is always whole');
+  assert.deepEqual([launch(1, 'bloom').home, sectorOptions(launch(1, 'bloom')).sector.yours], [launchHome({ broken: [], levels: {} }), WHOLE_PERKS], 'the Hive-ark as any');
   assert.equal(sectorOptions(launch(1, null)).sector.yours, null);
 });
 
@@ -114,8 +115,6 @@ test('a run that ends in an uncleared sector beside it breaks one part of it; cl
   assert.deepEqual(end({ ...run, mix: { kind: 'solo' } }, flownIn({ cleared: false })), [], 'it was not there');
   assert.deepEqual(end({ ...run, battle: BATTLE }, flownIn({ battleOver: 'won', battleLeft: [], home: { cap: { alive: true }, fleet: {} } })), []);
   assert.deepEqual(end({ ...run, battle: BATTLE }, flownIn({ cleared: false, battleOver: 'won', battleLeft: ['bays'], home: { cap: { alive: true }, fleet: {} } })), ['bays'], 'and one won but not left by the gate is the battle\'s alone');
-  const bloom = launch(5, 'bloom', [], { sector: 5, mix: { ...SQUAD, capital: 'hiveark' } });
-  assert.deepEqual(endRun(bloom, flownIn({ cleared: false, home: beside }), save('bloom')).progress.capitals, {});
 });
 
 test('a battle left before it is decided breaks the defences and the decks', () => {

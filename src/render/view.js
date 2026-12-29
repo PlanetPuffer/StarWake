@@ -40,6 +40,7 @@ import { createCruiserAboveView } from './cruiserabove.js';
 import { createCruiserFight } from './cruiserfight.js';
 import { drawnAs, errandPlan } from '../gen/cruiserplan.js';
 import { createCairnBelow } from './cairnbelow.js';
+import { createSatelliteOver } from './base/satellite.js';
 import { createCrescentView } from './crescentview.js';
 import { createPickups } from './pickups.js';
 import { createLostPods } from './lostpods.js';
@@ -71,6 +72,7 @@ import { SHELLS } from '../sim/starwakewindow.js';
 import { STAYS } from '../sim/trail.js';
 import { createTrailView } from './trail.js';
 import { bakeStormNoise } from './storm.js';
+import { bought } from '../sim/oldship.js';
 import { breakAt, placeOf } from '../sim/base.js';
 const ITS_WAKE = Object.freeze({ points: STAYS.points, strength: 0.55, slim: Object.freeze({ to: 0.35, eye: 160, ship: 1.2 }) }); // you fly through the wake of the Starwake you fight, close: it leads to the ship, and never hides it
 
@@ -233,6 +235,7 @@ export function* buildView(sim, gfx, base = null) {
      crewLook = createCrewLook(root, effects);
   if (sim.yours.crew.drones) readyCrew(sim.ship.side, ['drone']);
   if (sim.yours.crew.tug) readyCrew(sim.ship.side, ['tug']);
+  for (const [side, ship] of Object.entries(sim.foes?.ships ?? {})) if (bought(ship)) readyCrew(side, ['plate', 'platform', 'decoy', 'drone', 'tug']); // one you improved and left has its own out
   const capitalFight = createCapitalFight(sim, root, effects, capitals);
   const scramble = createScramble(sim, root, poseOf);
   const finisher = createFinisherView(sim, root);
@@ -262,6 +265,7 @@ export function* buildView(sim, gfx, base = null) {
   if (deadShip) yield* deadShip.build(gfx);
   const cruisers = createCruisers(root, effects, new THREE.Vector3(...sim.plan.star.pos)), cruiserFight = createCruiserFight(sim, root, effects, cruisers);
   const cairn = sim.baseFight?.inSpace ? createCairnBelow(sim, root, effects) : null; // your base, far below the fight over it
+  const satellite = cairn && sim.baseFight.base.sat ? yield* createSatelliteOver(sim.baseFight.base.sat, root) : null; // …and yours beside it
   const above = sim.baseFight?.above ? createCruiserAboveView(sim, root, effects, (ship) => actors.meshOf(ship)) : null; // their cruiser, far over the fight on its ground
   const crescent = createCrescentView(sim, root, effects, new THREE.Vector3(...sim.plan.star.pos));
   const pickups = createPickups(sim.pickups.length);
@@ -390,6 +394,7 @@ export function* buildView(sim, gfx, base = null) {
     crewLook.sync(dt, sim.capitals, camera.position);
     cruiserFight.sync(dt, alpha, camera.position);
     cairn?.sync(dt, time);
+    satellite?.sync(time);
     above?.sync(dt, time);
     cruisers.update(dt, time, gfx.quality, camera.position);
     crescent.sync(dt, alpha, camera.position, gfx.quality);
@@ -478,6 +483,7 @@ export function* buildView(sim, gfx, base = null) {
     shelled: war?.struck ?? null,
     cruisers,
     crescent,
+    satellite,
     poseOf,
     /** The wrecks that came down on the ground this frame, each `{ pos, size }`: whoever hears them empties it. */
     struck: actors.struck,
@@ -573,6 +579,7 @@ export function* buildView(sim, gfx, base = null) {
       capitalFight.dispose();
       cruiserFight.dispose();
       cairn?.dispose();
+      satellite?.dispose();
       crescent.dispose();
       cruisers.dispose();
       guards.dispose();

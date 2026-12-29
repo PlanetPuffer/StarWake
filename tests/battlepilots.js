@@ -19,6 +19,7 @@ import { mergeLoadout } from '../src/sim/loadout.js';
 import { shipStats, startingProgress } from '../src/sim/progress.js';
 import { RANKS } from '../src/sim/ranks.js';
 import { TUNING_DEFAULTS } from '../src/sim/tuning.js';
+import { foesWith } from './oldship.js';
 import { createSim } from '../src/sim/world.js';
 import { BATTLE_ARENA_RADIUS } from '../src/gen/scene.js';
 import { toHire } from './baykit.js';
@@ -60,15 +61,15 @@ function shipAt(level, side, rank = 0) {
   });
 }
 
-/** Fleet battle sector `number` of `seed` for a pilot of `side`, `hands` one of BATTLE_PILOTS, `levels` what your capital is improved to and `own` the upgrades only it has (capitalstate.js), `mates` how many you bring and `rivals` whether their squadron comes (none of either unaided). */
-export function battleFor({ side = 'compact', hands = 'unaided', seed = 1, number = 8, rank = 0, secondary = null, hires = [], levels = {}, own = [], mates = 2, rivals = true } = {}) {
+/** Fleet battle sector `number` of `seed` for a pilot of `side`, `hands` one of BATTLE_PILOTS, `levels` what your capital is improved to and `own` the upgrades only it has (capitalstate.js), `foe` what was bought for the rival's, once yours (oldship.js foesWith), `mates` how many you bring and `rivals` whether their squadron comes (none of either unaided). */
+export function battleFor({ side = 'compact', hands = 'unaided', seed = 1, number = 8, rank = 0, secondary = null, hires = [], levels = {}, own = [], foe = null, mates = 2, rivals = true } = {}) {
   const rival = side === 'compact' ? 'hegemony' : 'compact', kit = BATTLE_PILOTS[hands], item = (id) => ({ id, level: kit.level });
   const sim = createSim({
     seed, environment: 'belt', ship: shipAt(kit?.level ?? 0, side, rank),
     loadout: mergeLoadout(kit ? { primary: item('pulse'), secondaries: secondary ? [item(secondary)] : [], shield: item('standard'), modules: [] } : {}),
     sector: {
       number, boss: 'carrier', hull: null, score: 0, slot: 0, arena: BATTLE_ARENA_RADIUS, battle: { rival },
-      territory: { kind: 'rival', sides: [rival], wing: 0 }, squadron: kit && mates > 0 ? matesAt(side, 'regular', mates, seed) : [], hires, yours: capitalPerks({ broken: [], levels, own }),
+      territory: { kind: 'rival', sides: [rival], wing: 0 }, squadron: kit && mates > 0 ? matesAt(side, 'regular', mates, seed) : [], hires, yours: capitalPerks({ broken: [], levels, own }), foes: foesWith(rival, foe),
       pilots: kit && rivals ? { cast: castFor(newWar(seed).campaign, side), due: [], forced: false } : null, // the war's rivals: unaided, none
     },
   });

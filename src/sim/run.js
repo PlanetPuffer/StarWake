@@ -20,8 +20,9 @@ import { BORDER_FROM, INCURSION_PAY, alienWorld, bloomHeld, bloomIn, drawSlot, d
 import { BATTLE_DUE, BATTLE_FROM, BATTLE_MIX, BATTLE_STANDING, battleCard, isBattle } from './battleroute.js';
 import { SOLO, drawMix, homeMix, isSquadron, waveScale } from './sectormix.js';
 import { NO_TALLY, bankWar, mergeWarLine, tallySector } from './campaign.js';
-import { CAPITALS, RAIDED, raidAt, raidCard } from './capitalraid.js';
-import { AS_BUILT, battleEnd, capitalPerks, homeAfter, launchHome, leftBeside, mended, partsIn, withBroken } from './capitalstate.js';
+import { RAIDED, raidAt, raidCard } from './capitalraid.js';
+import { partsOf } from './capitalparts.js';
+import { AS_BUILT, battleEnd, capitalPerks, homeAfter, launchHome, leftBeside, mended, scarsAfter, withBroken } from './capitalstate.js';
 import { withCapital, yourCapital } from './yourcapital.js';
 import { foldMet } from './pilots.js';
 import { offerStory } from './storycard.js';
@@ -844,9 +845,9 @@ export function planWaves(rng, s, environment = null, {
  * `hires` is who else of your side's roster may be hired for a sector from your capital's bay (squadron.js hiresFor).
  * `capital` is your side's capital as it was left (capitalstate.js shipIn): the run holds its state from here (`home`).
  * `heard` is what you have heard on the radio in the runs before (progress.js `heard`): what is said in this one is added as
- * it banks. `past` is what the radio takes of the war's memory (warpast.js pastFor). `voyage` is the story as you have it (voyage.js voyageFor). `base` is your base as saved (base.js), the run's own from launch as `home` is; with none nobody comes for it. What it took is recorded, so the stock is settled only when the run banks (see endRun).
+ * it banks. `past` is what the radio takes of the war's memory (warpast.js pastFor). `foes` is what it knows of the navies' ships it may fight (capitalstate.js foesOf). `voyage` is the story as you have it (voyage.js voyageFor). `base` is your base as saved (base.js), the run's own from launch as `home` is; with none nobody comes for it. What it took is recorded, so the stock is settled only when the run banks (see endRun).
  */
-export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE, squadron = NONE, heard = '', past = null, brood = null, hires = NONE, capital = AS_BUILT, voyage = null, base = null) {
+export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = null, loadouts = {}, line = null, cast = NONE, squadron = NONE, heard = '', past = null, brood = null, hires = NONE, capital = AS_BUILT, voyage = null, base = null, foes = null) {
   const rng = createRng(hashSeed(seed, 'opening'));
   const opening = rng.pick(OPENING);
   const run = {
@@ -909,7 +910,8 @@ export function createRun(seed, consumables = NONE, ship = 'wayfarer', side = nu
     side,          // the side it was launched for, which its standing goes to (see endRun), or null
     loadouts: structuredClone(loadouts), // the run's own loadout of each ship, as saved at launch
     mastery: {},   // `{ [ship]: points }`: what the sectors behind have credited, each to the ship flying as it ended
-    home: side ? launchHome(capital) : null, // your side's capital as this run has it (see capitalstate.js homeAfter); the Bloom's is never broken
+    home: side ? launchHome(capital) : null, // your side's capital as this run has it (see capitalstate.js homeAfter); the Bloom's fights no battle: only a run that ends beside it breaks it
+    foes, // the navies' ships it may fight, as it knows them (capitalstate.js foesOf), or null
     war: { line, ...NO_TALLY, pilots: cast, squadron, hires, met: {}, forced: false, ...(past ? { past } : {}) }, // the front line at launch, what the sectors behind did to it (see campaign.js), the rival pilots it may meet, your squadron, what became of both, and whether its forced rival flight has flown (see seating.js), and what the radio takes of the war's memory (warpast.js pastFor)
     radio: { heard, said: '', turns: {} }, // what you had heard on the radio at launch, what you have heard since, and how often each mate has spoken (see radio.js createRadio)
     voyage: launchVoyage(voyage), // the story as this run has it (see voyage.js), or null
@@ -1100,7 +1102,7 @@ export function advanceRun(flown, sim, card) {
     fight: card.fight ?? null,
     wrath: run.attack ? null : run.wrath, // spent once it has come; till then no other is owed
     attacksHeld: attacksHeld(run, sim),
-    brood: settled(run.brood, sim, true),
+    brood: settled(run, sim, true),
     seeds: [...run.seeds, ...(sim.seeds ?? [])],
     rack: sim.rack?.guns ?? run.rack ?? null,
     plates: sim.player.plates,
@@ -1128,6 +1130,7 @@ export function advanceRun(flown, sim, card) {
     objectivesWon: objectivesWon(run, sim),
     battlesWon: battlesWon(run, sim),
     home: homeAfter(run.home, run.battle, sim),
+    foes: foesAfter(run, sim),
     war: { ...tallied(run, sim), met: metWith(run, sim), forced: forcedWith(run, sim) },
     radio: { ...run.radio, ...sim.radio?.carried },
     voyage: voyageAfter(run, sim),
@@ -1177,7 +1180,7 @@ export function foldLeg(run, sim, leg) {
     war: { ...run.war, met: metWith(run, sim), forced: forcedWith(run, sim) }, // …and what it met of the named pilots, and whether its forced flight has flown
     radio: { ...run.radio, ...sim.radio?.carried },
     voyage: voyageAfter(run, sim),
-    brood: settled(run.brood, sim, false),
+    brood: settled(run, sim, false),
     seeds: [...run.seeds, ...(sim.seeds ?? [])],
     rack: sim.rack?.guns ?? run.rack ?? null,
     plates: sim.player.plates,
@@ -1235,7 +1238,7 @@ export function sectorOptions(run, { biome = null, walker = null, airfield } = {
     seed,
     sector: {
       number: run.sector, curve: curveOf(run), boss: run.boss, twist: run.twist, mix: run.mix, territory: run.territory, hull: run.hull, score: run.score, slot: run.slot,
-      capital: run.capital, battle: run.battle, yours: run.home ? capitalPerks(run.home) : null,
+      capital: run.capital, battle: run.battle, yours: run.home ? capitalPerks(run.home) : null, foes: run.foes ?? null,
       planet: run.planet, stage: run.leg === 'trap' ? 'trap' : run.planet ? run.leg : null, carry: run.carry, arena: run.arena,
       ...(run.snared && run.leg !== 'trap' && { snared: true }), // its first wave met in the trap
       ...(run.deadShip && run.leg !== 'trap' && { deadShip: true }),
@@ -1290,15 +1293,15 @@ function hatchPods(run, sim, progress, brood) {
 /** The run's brood as it banks, each creature picked as the Brood page has it now (it may have changed since the launch). */
 function bankBrood(run, sim, progress) {
   if (!run.brood) return progress.brood;
-  const banked = mergeBrood(settled(run.brood, sim, sim.cleared).members, progress.shipSeed);
+  const banked = mergeBrood(settled(run, sim, sim.cleared).members, progress.shipSeed);
   return banked.map((m) => { // what you chose and bought since the launch is the saved one's
     const now = progress.brood?.find((x) => x.id === m.id);
     return now ? { ...m, picked: now.picked, ...Object.fromEntries(Object.keys(BOUGHT).filter((k) => now[k]).map((k) => [k, now[k]])) } : m;
   }).concat((progress.brood ?? []).filter((m) => !banked.some((b) => b.id === m.id)));
 }
 
-/** The run's brood after what `sim` did with it, and at a sector's end (`ends`) its feeding and regrowing. */
-const settled = (brood, sim, ends) => (brood ? { ...brood, members: settleBrood(brood.members, sim.brood ?? null, ends) } : null);
+/** `run`'s brood after what `sim` did with it, and at a sector's end (`ends`) its feeding and regrowing, a sector `sooner` with the ark's gut improved (capitalstate.js capitalPerks). */
+const settled = ({ brood, home }, sim, ends) => (brood ? { ...brood, members: settleBrood(brood.members, sim.brood ?? null, ends, capitalPerks(home ?? AS_BUILT).sooner) } : null);
 
 /**
  * What the run brings a sector's radio (radio.js createRadio) and the facts its lines need (voices/facts.js): what was
@@ -1537,7 +1540,7 @@ export function endRun(flown, sim, progress) {
   const run = here.attack ? skipped(here) : here; // an attack offered and not flown is skipped
   const score = sim.score;
   const e = earnings(run, sim);
-  const war = bankWar(progress.war, run, tallied(run, sim), metWith(run, sim), perksOf(progress, run.side), sim.player.alive === false);
+  const war = bankWar(progress.war, { ...run, foes: foesAfter(run, sim) }, tallied(run, sim), metWith(run, sim), perksOf(progress, run.side), sim.player.alive === false);
   const credits = net(e) + war.pay.credits;
   const ownBest = run.given ? 'bestGiven' : 'best', was = progress[ownBest] ?? 0, newBest = score > was, best = Math.max(score, was);
   const gains = Object.entries(creditMastery(run, sim)).filter(([ship, gain]) => gain > 0 && SHIP_IDS.includes(ship));
@@ -1545,8 +1548,7 @@ export function endRun(flown, sim, progress) {
   const stood = standingGained(run, sim) + war.pay.standing;
   const standing = addStanding(progress.standing, run.side, stood);
   const pods = hatchPods(run, sim, { ...progress, standing }, bankBrood(run, sim, progress));
-  const navy = SIDE_IDS.includes(run.side); // only theirs is ever broken: the Hive-ark heals itself
-  const sectorsCleared = run.sectorsCleared + (sim.cleared ? 1 : 0), broken = navy ? mended(homeAtEnd(run, sim), sectorsCleared) : NONE;
+  const sectorsCleared = run.sectorsCleared + (sim.cleared ? 1 : 0), broken = run.home ? mended(homeAtEnd(run, sim), sectorsCleared) : NONE;
   return {
     run: { ...run, over: true },
     progress: {
@@ -1559,7 +1561,7 @@ export function endRun(flown, sim, progress) {
       elites: addCounts(progress.elites, addCounts(run.elites, sim.elites)),
       sideDefeats: addSideCounts(progress.sideDefeats, addSideCounts(run.sideDefeats, sim.sideDefeats)),
       battlesWon: addCounts(progress.battlesWon, battlesWon(run, sim)),
-      capitals: navy ? withBroken(progress.capitals, run.side, broken) : progress.capitals,
+      capitals: run.home ? withBroken(progress.capitals, run.side, broken) : progress.capitals,
       warsWon: war.line?.resolved?.won ? { ...progress.warsWon, [run.side]: (progress.warsWon[run.side] ?? 0) + 1 } : progress.warsWon,
       heard: bankHeard(progress.heard ?? '', (sim.radio?.carried ?? run.radio)?.said),
       voyage: bankVoyage(progress.voyage, voyageAfter(run, sim)),
@@ -1574,17 +1576,20 @@ export function endRun(flown, sim, progress) {
       war: war.line,
       word: wordOf(run, sim),
       pods: pods.lines,
-      capital: broken.length > 0 ? { design: CAPITALS[run.side], broken } : null,
+      capital: broken.length > 0 ? { design: RAIDED[run.side], broken } : null,
       ...((run.held ?? sim.baseFight) && { base: run.held ?? toldOf(sim.baseFight) }),
     },
   };
 }
 
-/** The run's capital, a navy's, as it ends in `sim`'s sector: what the sector did to it, and a part of it broken by leaving it there uncleared. */
+/** The navies' ships as `run` knows them after `sim`'s sector: the rival's with what was broken of it there. */
+const foesAfter = (run, sim) => run.foes && { ...run.foes, scars: scarsAfter(run.foes.scars, sim.foeShip) };
+
+/** The run's capital as it ends in `sim`'s sector: what the sector did to it, and a part of it broken by leaving it there uncleared. */
 function homeAtEnd(run, sim) {
   const home = homeAfter(run.home, run.battle, sim);
   if (run.battle || sim.cleared || !sim.home) return home;
-  return leftBeside(home, createRng(hashSeed(run.seed, 'left beside your capital', run.sector, run.route.join('.'))));
+  return leftBeside(home, run.side, createRng(hashSeed(run.seed, 'left beside your capital', run.sector, run.route.join('.'))));
 }
 
 /**
@@ -1622,10 +1627,10 @@ function mergeStandingLine(saved) {
 /** A whole number from whatever was saved, toward 0, or 0 when it is not a finite number. */
 const cleanWhole = (n) => (typeof n === 'number' && Number.isFinite(n) ? Math.trunc(n) : 0);
 
-/** A saved summary's `{ design, broken }`, a navy's capital and its broken parts, or null when either is missing or unknown. */
+/** A saved summary's `{ design, broken }`, your side's capital and its broken parts, or null when either is missing or unknown. */
 function mergeCapitalLine(saved) {
-  const broken = Array.isArray(saved?.broken) ? partsIn(saved.broken) : NONE;
-  return Object.values(CAPITALS).includes(saved?.design) && broken.length > 0 ? { design: saved.design, broken } : null;
+  const side = saved ? PLAYABLE_SIDES.find((id) => RAIDED[id] === saved.design) : undefined, broken = side ? partsOf(side, saved.broken) : NONE;
+  return broken.length > 0 ? { design: saved.design, broken } : null;
 }
 
 /** A saved summary's pilot's line `{ callsign, side, text }`, or null when any of it is missing or unknown. */

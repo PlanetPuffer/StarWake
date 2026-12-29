@@ -9,7 +9,7 @@ const raider = () => fight.fliers.find((e) => e.alive && e.raids?.alive && e.rai
 const squadOf = (w) => fight.landings.find((k) => k.squad?.includes(w))?.squad ?? [w];
 const section = (w) => sim.standing.find((s) => s.stand.at === 'wall' + w.lane.way.section);
 const wallBy = (w) => { const p = w.lane.points[w.lane.breach]; return v(p.x, 215, p.z); };
-const atWall = () => fight.vehicles.find((w) => w.lane.way.from !== 'east' && w.kind === 'tank' && section(w) && Math.hypot(w.ship.flight.position.x - wallBy(w).x, w.ship.flight.position.z - wallBy(w).z) < 34);
+const atWall = () => fight.vehicles.find((w) => w.lane.way.from !== 'east' && w.kind === 'tank' && section(w) && w.aim?.kind === 'wall' && w.ship.flight.velocity.lengthSq() === 0);
 /** Every wall section taken down, and the first of theirs to reach the tower. */
 const tankIn = () => {
   for (let i = 1; i <= 8; i++) { const wall = sim.standing.find((e) => e.stand.at === `wall${i}`); if (wall) { wall.alive = false; wall.dmg.hull = 0; } }
@@ -68,7 +68,7 @@ export const SCENES = {
   wall: {
     words: 'What lands goes for the wall', seconds: 8,
     set: () => { attackBase(); keep(); until(atWall, 400); tank = atWall(); for (const w of squadOf(tank)) tough(w.ship, 8); },
-    eye: (u) => beside(tank, 84 - 14 * u, 72 - 8 * u, 50 - 20 * u), at: () => tank.ship.flight.position.clone().lerp(wallBy(tank), 0.45),
+    eye: (u) => beside(tank, 116 - 16 * u, 66 - 8 * u, 60 - 20 * u), at: () => tank.ship.flight.position.clone().lerp(wallBy(tank), 0.2),
   },
   tank: {
     words: 'A tank left at the tower brings it down', seconds: 8, hud: 'comms',

@@ -13,7 +13,8 @@ globalThis.document ??= { createElement: canvas, createElementNS: canvas };
 const { VIEWS, createCapitalView } = await import('../src/render/capitalview.js');
 const { createPreview } = await import('../src/render/preview.js');
 const { CAPITAL_PLANS } = await import('../src/gen/capitalplan.js');
-const { CAPITAL_PARTS, partOf } = await import('../src/sim/capitalstate.js');
+const { CAPITAL_PARTS } = await import('../src/sim/capitalparts.js');
+const { partOf } = await import('../src/sim/capitalstate.js');
 const { hullGap, hullOf } = await import('../src/sim/boss.js');
 
 const NAVY = ['meridian', 'bastion'];
@@ -132,6 +133,19 @@ test('improved in every part it is still wholly in view, on a wide pane and a ph
   assert.deepEqual(dark(), ['engines', 'decks'], 'its crew is still at it');
   run(view, 5);
   assert.deepEqual(dark(), ['decks']);
+  view.dispose();
+});
+
+test("the Hive-ark's broken sacs, bladders and gut burn on the side seen, and what is healed goes out", () => {
+  const view = createCapitalView({ design: 'hiveark', broken: ['sacs', 'bladders', 'gut'], levels: { sacs: 2, bladders: 1, gut: 2 } });
+  run(view, 0.2);
+  assert.ok(fires(view).length >= 3, `${fires(view).length} fires`);
+  assert.equal(view.mend(['gut']), true);
+  run(view, 2);
+  const { uCrew } = view.model.children.find((o) => o.userData.uniforms).userData.uniforms;
+  assert.ok(uCrew.value.every((c) => c.w === 0), 'it heals: no crew welds at it');
+  run(view, 6);
+  assert.ok(fires(view).length > 0 && fires(view).length <= 2, `${fires(view).length} still burn`);
   view.dispose();
 });
 

@@ -1,7 +1,7 @@
-// What the upgrades only the Bloom's Hive-ark has (src/sim/capitalown.js: Veil, Old codes) do in the one place it stands with you:
+// What the upgrades only the Bloom's Hive-ark has (src/sim/capitalown.js: Veil, Old codes), and its parts `grown` (capitalstate.js: all five improvements), do in the one place it stands with you:
 // a home sector a navy attacks, flown to its end by scripted pilots on their own hull, the same seeds with each set of them.
 //
-//   node tests/tools/homeown.mjs [--own none,veil,oldcodes,veil+oldcodes] [--hands average,weak] [--sectors 5,8,12]
+//   node tests/tools/homeown.mjs [--own none,veil,oldcodes,veil+oldcodes,grown,veil+oldcodes+grown] [--hands average,weak] [--sectors 5,8,12]
 //        [--attackers compact,hegemony] [--seeds 16] [--from 1] [--brood 1] [--near] [--seconds 420]
 //
 // A row a pilot and set: sectors cleared, times shot down (which ends the flight), the mean seconds to clear, the hull and shield lost a
@@ -9,6 +9,7 @@
 // `average` is tests/handskit.js's, `weak` slower, on a level 2 ship, firing four tenths of the time; `--near` flies them as a pilot who comes back to the ark whenever over 600 off it.
 import { HANDS, PILOTS, shooter, squadronSim } from '../handskit.js';
 import { hullGap } from '../../src/sim/boss.js';
+import { allLevels } from '../../src/sim/capitalstate.js';
 import { DT } from '../simkit.js';
 import { holdSlot } from '../../scripts/test-slots.mjs';
 
@@ -21,6 +22,8 @@ const sets = list('--own', 'none,veil,oldcodes,veil+oldcodes'), hands = list('--
 const seeds = Number(option('--seeds', 16)), from = Number(option('--from', 1)), brood = Number(option('--brood', 1)), most = Number(option('--seconds', 420)), near = args.includes('--near');
 const LEAVES = 600, BACK = 250; // `--near`: they turn back this far off the hull, and fight again this near it
 const LEVEL = { average: HANDS.average.level, weak: 2 };
+
+const GROWN = allLevels('bloom');
 
 /** The controls of pilot `hand` for `seed`. */
 function pilotOf(hand, seed) {
@@ -37,7 +40,7 @@ function pilotOf(hand, seed) {
 }
 
 function flight({ own, hand, number, attacker, seed }) {
-  const sim = squadronSim({ side: 'bloom', number, wing: 0, attacker, seed, level: LEVEL[hand], brood, own: own === 'none' ? [] : own.split('+') });
+  const sim = squadronSim({ side: 'bloom', number, wing: 0, attacker, seed, level: LEVEL[hand], brood, own: own.split('+').filter((id) => id !== 'none' && id !== 'grown'), levels: own.includes('grown') ? GROWN : {} });
   const fly = pilotOf(hand, seed), { dmg } = sim.player, out = { taken: 0, lost: 0, order: null };
   while (sim.time < most && !sim.cleared && sim.player.alive) {
     const was = dmg.hull + dmg.shield;

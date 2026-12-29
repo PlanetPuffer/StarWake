@@ -503,6 +503,7 @@ uniform float uBayOn[ ${MAX_BAYS} ];${POWER}${BREACH}`);
     diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.85, 0.17, 0.11 ) * lum, 0.7 * uRed );
     float on = uBayOn[ int( vBay.y + 0.5 ) ];
     diffuseColor.rgb *= mix( 0.07, 1.0, sectionPower( vShipAt.z ) * on );
+    if ( uScars > 0.5 ) diffuseColor.rgb *= 1.0 - 0.8 * breachAt( vShipAt, uTime ).x; // burnt in an earlier battle
     if ( on < 0.5 ) diffuseColor.rgb += paint * ${FIRE_LIGHT} * 1.3 * breachAt( vShipAt, uTime ).w; // gutted, and burning
   }`);
 }
@@ -787,7 +788,7 @@ export function createLife(cap, uniforms, { atRest = false } = {}) {
       uniforms.uRed.value = state === 'stations' ? Math.min(1, uniforms.uRed.value + 2 * dt) : Math.min(uniforms.uRed.value, uniforms.uShut.value);
 
       // Crews are out at its breaches while it fights on; crippled or falling, nobody is.
-      if (!atRest) breaches.step(time, dt, state !== 'crippled' && state !== 'falling' && !cap.plan.living); // a living one has no crew
+      if (!atRest) breaches.step(time, dt, state !== 'crippled' && state !== 'falling');
 
       hurt.fill(0);
       let any = false;

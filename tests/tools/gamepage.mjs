@@ -241,6 +241,13 @@ const YOURS = (design, far) => `
   if (!sw.sim.home) throw new Error('no capital of yours');
   ${BY_CAPITAL('(c) => c === sw.sim.home.cap', far)}`;
 
+/** Page code: a Bloom pilot's home sector, its attackers held off, the Hive-ark improved to `levels` lying `far` off. */
+const YOUR_ARK = (levels, far) => `sw.progress.side = 'bloom'; for (const r of [sw.run, sw.run.entry ?? {}]) { r.side = 'bloom'; r.home = { broken: [], hit: [], lost: false, levels: ${JSON.stringify(levels)}, own: [] }; }
+  if (!sw.jumpToSector(${SECTOR}, { planet: false, twist: null, battle: null, capital: null, territory: { kind: 'yours', sides: ['compact'] }, mix: { kind: 'squadron', role: 'defence', wing: 0, capital: 'hiveark' }, sectorSeed: ${seedFor('belt', 4242)} })) throw new Error('no sector');
+  if (sw.sim.home?.cap.design !== 'hiveark') throw new Error('not the ark');
+  sw.sim.invincible = true; sw.sim.phaseTimer = 1e9; sw.advance(4);
+  ${BY_CAPITAL('(c) => c === sw.sim.home.cap', far)}`;
+
 /** You and eight player ships ahead of you, as many as a fight holds (a squadron's wing and a rival flight): those pilots of `seeds` fly (squadron.js mateShip), every ship with `hull` of its hull left, `far` times as far off. */
 const PILOTS = (seeds, { hull = 1, far = 1 } = {}) => SPACE('belt', 1, `{
   const s = sw.sim, f = s.player.flight, V = f.position.constructor, pilot = sw.run.war.pilots[0];
@@ -757,6 +764,8 @@ export const SCENES = {
   flank: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(12); ${BY_CAPITAL('(c) => c.side === sw.sim.player.side', 130)}`,
   yours: YOURS('meridian', 220), // your own capital at rest, its traffic out
   yoursbastion: YOURS('bastion', 420),
+  yoursark: YOUR_ARK({}, 420), // the Bloom's, as it is and grown in every part (the capital tab)
+  yoursarkgrown: YOUR_ARK({ sacs: 2, bladders: 1, gut: 2 }, 420),
   raid: `${SPACE('belt', 1)} chord('KeyZ'); sw.sim.invincible = true; sw.advance(6); ${BY_CAPITAL('(c) => !c.battle', 260)}
     { // the first alarm rung, its bay flaring and the first fighters out with their trails
       const cap = sw.sim.capitals[0], p = cap.parts.find((q) => q.alive && ['emitter', 'terracegun'].includes(q.role));
@@ -783,6 +792,10 @@ export const SCENES = {
   wreckedbastion: WRECKED('bastion', 'hegemony', [520, 300, -550]), // …and a raided Bastion, from 810 off
   raidnear: `${RAIDED('meridian', 'compact')} ${BY_CAPITAL('(c) => !c.battle', 170)}`, // a raided Meridian from close by, its plate filling the screen
   raidnearbastion: `${RAIDED('bastion', 'hegemony')} ${BY_CAPITAL('(c) => !c.battle', 270)}`, // …and a raided Bastion
+  raidold: `sw.run.foes = { ships: { hegemony: { levels: { bays: 3, defences: 3, engines: 3, decks: 3 }, own: ['foundry', 'armour'] } }, scars: null }; ${RAIDED('bastion', 'hegemony')} ${BY_CAPITAL('(c) => !c.battle', 270)}`, // …the same, once yours and all of it improved
+  oldbattle: `sw.run.home.levels = { bays: 3, defences: 3, engines: 3, decks: 3 }; sw.run.foes = { ships: { hegemony: { levels: sw.run.home.levels, own: ['foundry', 'armour'] } }, scars: null }; ${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(35);
+    ${BY_CAPITAL('(c) => c.battle && c.side !== sw.sim.ship.side', 420)}`, // a fleet battle between two improved ships, yours and the one you left, everything out on both sides
+  raidscarred: `sw.run.foes = { ships: {}, scars: { side: 'hegemony', broken: ['bays', 'defences', 'engines', 'decks'] } }; ${RAIDED('bastion', 'hegemony')} ${BY_CAPITAL('(c) => !c.battle', 270)}`, // …and one burnt all over in the battle before
   burning: `${RAIDED('bastion', 'hegemony')} ${FELL_FORE} sw.advance(12); // a raided Bastion's dead section burning, from 130 off its two bays' breaches, crews and smoke and all
     ${FACE(`(() => { const c = sw.sim.capitals[0]; return c.flight.position.clone().set(320, 30, -170).applyQuaternion(c.flight.quaternion).add(c.flight.position); })()`, `(() => { const c = sw.sim.capitals[0]; return c.flight.position.clone().set(190, -20, -170).applyQuaternion(c.flight.quaternion).add(c.flight.position); })()`)}`,
   falling: `${SPACE('belt', 1)} chord('KeyX'); sw.sim.invincible = true; sw.advance(60); // a battle at its fullest, both capitals burning, the rival's core exposed and its pods streaming
@@ -983,6 +996,14 @@ export const SCENES = {
       const full = () => fight.cruiser?.alive && fight.fliers.length >= 6 && fight.landings.filter((k) => k.ship.alive && k.gone > 500).length >= 2;
       for (let i = 0; i < 6000 && !full(); i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.advance(1 / 60); }
       f.position.copy(at); f.velocity.set(0, 0, 0); sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, fight.way.clone().multiplyScalar(500), new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`,
+  // …its satellite: from the strip, up past the tower, without one and at IV; the whole attack with it at IV, on the ground and in space, there straight before you.
+  basesky: `sw.showBase('full', 'sky');`, basesat: `sw.satellite(4); sw.showBase('full', 'sky'); sw.satellite(0);`,
+  satfight: `sw.satellite(4); ${ATTACKED('{ x: -120, y: 240, z: 372 }', '{ x: 110, y: 430, z: -300 }')} sw.satellite(0);`,
+  skyfight: ATTACKED('{ x: -120, y: 240, z: 372 }', '{ x: 110, y: 430, z: -300 }'),
+  ...Object.fromEntries([['satspace', true], ['nosatspace', false]].map(([name, seen]) => [name, `sw.satellite(4); if (!sw.attackBase('full', 'hegemony', 'siege', null, 'space')) throw new Error('no attack'); sw.satellite(0);
+    { const { sim } = sw, f = sim.player.flight, V = f.position.constructor, M = sw.gfx.camera.matrix.constructor, at = sim.baseFight.way.clone().multiplyScalar(-420).add(new V(0, 60, 0)), { object } = sw.view.satellite; sim.invincible = true;
+      for (let i = 0; i < 1800; i++) { f.position.copy(at); f.velocity.set(0, 0, 0); sw.advance(1 / 60); }
+      object.visible = ${seen}; sw.aim.quaternion.setFromRotationMatrix(new M().lookAt(at, object.position, new V(0, 1, 0))); f.quaternion.copy(sw.aim.quaternion); for (let i = 0; i < 6; i++) sw.advance(1 / 60); }`])),
   basestreet: `sw.showBase('full', 'low');`, // …low among its buildings…
   basedrop: `sw.showBase('full', 'drop');`, // …and from out over the drop, as it is flown over
   basemending: `sw.showBase('mending', 'wall');`, // …and hurt, what its yard is on in scaffolding

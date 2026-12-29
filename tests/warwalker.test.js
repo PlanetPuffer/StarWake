@@ -1,5 +1,5 @@
 // The great walker that leads their army in the ground war (src/sim/warwalker.js; the ground war design, section 6): where it walks and when, what it does to your army and what turns it on you, and what its end is worth.
-import test from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
 import { APART, PLACES, ROAD } from '../src/gen/battlefield.js';

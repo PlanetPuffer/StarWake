@@ -1312,7 +1312,7 @@ Rulings:
 - **The siege mortar reaches 830**, not 700: every landing ground from anywhere in the yard, as before. The other guns reach what they did, so each of them covers
   fewer landing grounds: a squad is met on its way, not as it sets down.
 - **The build map shows all of the land.** Its marks keep their size against the land, so they are a sixth smaller across the sheet and about a quarter on the screen.
-- **Tanks** (`vehicles.js`): the second of a squad stops before a whole wall 24 behind the first, one waits a little sooner beside another (`BESIDE` 13, not 11), and one
+- **Tanks** (`vehicles.js`): the second of a squad stops before a whole wall 24 behind the first (both much further off since: "Tanks stand off the wall"), one waits a little sooner beside another (`BESIDE` 13, not 11), and one
   that turns to a gap joins that lane past whoever has dug in beside it, and no longer turns back first. With longer lanes two came abreast more often and
   touched; they did on main too, on seeds its tests do not fly. Now none touch in 36 fights of four squads, looked at every step.
 - **No speed or timing was changed**: the fight is as long as it was.
@@ -1680,10 +1680,52 @@ Steps 1 and 2 of 14.6, by the debug key alone (Tab+A, and again). No attack in a
   eighth and a half: it is **0.04**, for the half, as a full base that stops nine in ten leaves you nothing to stay for. The dome takes half of what a usual base is shot with (48 to 52%), so it is still felt there. An average pilot who stays shoots down 69 to 76% of them, and 0 to 8% land.
 - **Rulings**: the marker can be shot down till the shot lands, and a shell on its way then bursts in the air; the next mark is drawn as the last shot lands, and again if it has fallen since; with nothing left to mark it is the town; the marker hangs clear of a dome, up or down; a dome
   that is up takes the shot, the ring's harm and the tower's eighth; the base's own guns within the ring are not hurt but for the marked one; a vehicle in it is destroyed and pays nothing; a marker shot down scores 100; its last shot may take the tower, and then the base has fallen.
-- **Drawn** (`render/cruiserabove.js`): the game's own two models, 4.4 times as large as their models' measure, which comes to what the pictures showed. All of it is made with the view and drawn once, too small to see, as the view is warmed: no program is new when it comes, for either
+- **Drawn** (`render/cruiserabove.js`): the game's own two models, 4.4 times as large as their models' measure, which comes to what the pictures showed; 2.6 times since 29 December, and pale through the air, as the owner asked (`2026-12-28-satellite-design.md`, Built). All of it is made with the view and drawn once, too small to see, as the view is warmed: no program is new when it comes, for either
   navy. The light of a shot is dimmer than in the pictures. The marker is a kit model of each navy (`modelcheck` clean).
 - **Frame** (`gpuframe`, High and Low, 1728 by 1000 at 2): `basefight` 7.6 and 3.3 ms; `basefightabove` (new: its gun full of light, its marker lit, before the camera) 6.9 and 2.4 ms, of 10.5. Without it, 140 of 140 fights of `simtrace` are the same to the last bit. A step of the attack with four outposts at IV, of a limit of 2: main 1.73 to 1.76, here 1.72 to 1.80, with the cruiser over it and a marker always up 1.78 to 1.84.
 - **Left for steps 3 and 4**: `sim/baseboth.js`, the crossing, when it comes, the card, saving. By 14.4's table sector 7 has three dropships beside it, where two fewer than today's leaves two; and a siege four waves, where today's rule gives five.
+
+### Tanks stand off the wall (tanks-stand-off)
+
+The owner, 28 December: "The tanks are firing at the walls while being right up against the wall. Is that correct? Shouldn't they be a bit away?"
+
+| Its front to the wall, before a section that stands | Before | Now |
+|---|---|---|
+| The first tank of a squad | 13 to 16 | 76 to 94 |
+| The second | 30 to 39 | 85 to 120 |
+| It begins to fire at the wall from | 40 to 74 | 95 to 140 |
+| A flak tank | 22 on three ways, else 34 to 102 | 52 to 109 |
+
+Rulings:
+
+- **Where a tank stops is the ground's to say** (`basevehicles.js` `halt`, `HALTS`): where its lane first comes within 86 to 106 of the wall, any of it, the second 8 to 32 further
+  back; anywhere in between, by which squad it is. It was so far along its lane, for all alike, and lanes that come at the wall aslant run near it long before they are through.
+- **It stops only where it sees the wall** (`vehicles.js` `faced`), looked at twice a second; till it does it drives on, 24 short of the section at the nearest. With the place its way goes through hidden behind the next section
+  it lays on the nearest piece of its own that shows (`through`). So on every way both see it from where they stop.
+- **A way in that opens is turned to from there too**, if it is nearer than its own.
+- **A flak tank keeps 60 off the wall** (`STANDS`), where a tank on its way in goes by it. Tanks used to have passed that place before it came; now they pass it after, and one would have waited behind it for good.
+- **`goesBy` took a bend in a lane too easily**: it asked how far ahead one stood from the lane's points, not from between them. Put right, which moves one stop of the shield vehicle, and of the siege gun or flak tank that comes behind it: 60 further out, on the way from the north-east.
+- **The others stay**: siege guns that come without a shield vehicle hold where they did, a shield vehicle with 73 to 170 to the wall and who it covers behind it. A stalker without its legs lies where it fell and shoots from there. No arc gun comes to Cairn.
+  At the tower a tank stops as it did, its ram at the foot.
+- **A section under a shield dome is safe from tanks alone now.** A dome stops what is fired from outside its 96, and the first of a squad used to stand 95 from its middle: just inside, by chance. Now both stand outside, and what a squad does is far less than what leaks from a dome's strain:
+  a squad on one of the two ways it covers (east, sections 2 and 3, with the generator on the first spot) shoots at it till it is shot or a nearer way in opens. For the owner: it is what a dome is for, or they should drive in under it, which is up to the wall again.
+- **Two armies' ground war is untouched**: nothing closes a way there. The same battles, step for step, end alike to the last bit.
+
+**Balance**, the same seeds on main and here (`basefight`); before, then now:
+
+| Hands, base, size, sector | Won | Destroyed by the base | Tower left | Broken in a fight won (all, where none is) |
+|---|---|---|---|---|
+| Nobody, everything, assault, 8 | 83, 76 of 96 | 99, 97% | 46, 42% | 1.9, 1.8 |
+| Nobody, everything, assault, 12 | 75, 77 of 96 | 95, 95% | 40, 41% | 2.2, 2.1 |
+| Nobody, everything, siege, 8 | 21, 18 of 48 | 86, 85% | 21, 18% | 4.2, 4.4 |
+| Nobody, everything, siege, 12 | 21, 22 of 48 | 84, 86% | 19, 17% | 4.4, 3.4 |
+| Nobody, usual, assault, 5, 8, 12 | none of 144 | 19, 24, 29; 18, 24, 28% | 0% | 6.4, 6.1, 4.4; 6.8, 6.9, 4.1 |
+| Average, usual, assault, 5, 8, 12 | 144, 141 of 144 | 7, 28, 49; 8, 27, 45% | 97, 76, 85; 98, 75, 84% | 2.2, 3.3, 2.6; 2.2, 3.2, 2.6 |
+| Weak, usual, assault, 5 | 96, 95 of 96 | 19, 19% | 86, 85% | 4.5, 4.5 |
+| Weak, usual, assault, 8 | 66, 78 of 96 | 39, 39% | 48, 55% | 5.1, 5.4 |
+| Weak, usual, assault, 12 | 91, 94 of 96 | 59, 60% | 79, 80% | 4.0, 4.4 |
+
+Of 24, everything built holds alone 19.8 assaults before and 19.1 now, 11.4 sieges and 11.3 (224 of them each). The weak pilot at 8 and 12 over 288 fights each: 495 won of 576 before and 511 now, 4.3 and 4.5 things broken in one won (skipping breaks 3.8; one more is the most). Nothing of a tank's was tuned: neither its damage nor its rest.
 
 ## 14. Above and below at once: the cruiser over Cairn
 
