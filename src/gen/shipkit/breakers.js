@@ -355,7 +355,7 @@ const LONG_BOXES = [[0, 2.7, -1.4, 6.9, 2.7, 18.1], [0, 6.2, 12.7, 2.9, 1.5, 3.7
  * and the mounts, what stands on a hull's ring: each kind's drawing, and where its guns hinge and fire from (vehicles.js).
  */
 export const BREAKERS = Object.freeze({
-  hulls: { light: { draw: body(LIGHT.tank), foot: 3.4, reach: 8.6, bands: [4.4, 2.3, -5.9, 1.0] }, heavy: { draw: heavy(HEAVY), foot: 4.4, reach: 13.6, light: trackerAt(HEAVY.light, HEAVY.lightSize), bands: [7.6, 3.2, -9.7, 1.3] } },
+  hulls: { light: { draw: body(LIGHT.tank), foot: 3.4, reach: 8.6, bands: [4.4, 2.6, -5.9, 1.3] }, heavy: { draw: heavy(HEAVY), foot: 4.4, reach: 13.6, light: trackerAt(HEAVY.light, HEAVY.lightSize), bands: [7.6, 3.2, -9.7, 1.3] } },
   mounts: {
     shield: { hull: 'heavy', draw: shield, gun: [0, HEAVY.deck + 3, HEAVY.ring], muzzles: [] },
     greatrockets: { hull: 'heavy', draw: greatrockets, gun: [0, RAILS.y, RAILS.z], muzzles: railMuzzles('hegemony'), plates: LAMPS },

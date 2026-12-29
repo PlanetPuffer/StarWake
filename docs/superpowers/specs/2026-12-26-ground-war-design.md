@@ -472,8 +472,8 @@ It drives in with the first squads and stands **behind its side's last place, of
 
 ### 7d. Sizes by kind (B, built)
 
-*(Owner, of the vehicles from above: "I'm thinking changing up the sizes so it's more clear? Right now they all seem the same size.")* They are: tank, siege gun, flak tank and rack stand on one hull. Two choices, in `docs/mockups/ground-war/sizes/`
-(`pages.mjs` builds the game with each in it, `scenes.mjs` is the scene, `sheets.mjs` the sheets). So many times a tank's size, today's heavy hull being 1.58 (Hegemony) and 1.52 (Compact) already:
+*(Owner, of the vehicles from above: "I'm thinking changing up the sizes so it's more clear? Right now they all seem the same size.")* They are: tank, siege gun, flak tank and rack stand on one hull. Two choices (their pages are deleted; `models.js` and `scenes.mjs` in
+`docs/mockups/ground-war/sizes/` show what was built). So many times a tank's size, today's heavy hull being 1.58 (Hegemony) and 1.52 (Compact) already:
 
 | | Flak tank | Tank | Rack | Siege gun | The three heavy ones |
 |---|---|---|---|---|---|
@@ -500,10 +500,10 @@ It drives in with the first squads and stands **behind its side's last place, of
 
 **B, on the strip only.** *(Owner, 28 December: "Let's do B for the ground units.")* Built: see "Sizes by kind" under Built.
 
-### 7e. Colours (three choices drawn on B, none built)
+### 7e. Colours (3 of three choices, built)
 
 *(Owner, 28 December: "Let's do B for the ground units. Maybe it's the fact that there's so much of blue or orange that make it seem so blended?")* Yes, and most of it is not paint: it is the pool of light each vehicle stands in.
-`colours.js` beside the sizes in `docs/mockups/ground-war/sizes/` has the choices, the same scene and page take the pictures (`battle0` to `battle3`, `far0` to `far3`, `mixed3rocky` and the like), `sheets.mjs <folder> colours` makes the sheets.
+The two choices not taken are deleted (`git log -- docs/mockups/ground-war/sizes/colours.js` finds them); `scenes.mjs` there still takes the same pictures of the game (`battle`, `far`, `mixed-rocky`, `mixedfar-ice` and the like).
 
 **What the blue and orange are made of**: B in the battle's moment, one thing left out at a time, the share of the picture that is clearly blue or clearly orange (6.57% and 0.70% as it is):
 
@@ -533,8 +533,7 @@ Whose it is: today's pools first, 1 next, 3 after it, 2 last. From far (190 up, 
 The flak tank first "belonged to neither side at a glance"; hence its mount in the side's colour. The small ones still "look toylike" to a reader, in every choice.
 3 mixed close together was looked at on sand, on green rock, in the forest's mist and on ice, with smoke over part of it: whose is whose holds on all four.
 
-**What a build of it takes**: one builder's step, best in the same PR as B's hulls. Nothing is drawn that is not drawn now: the pool's one quad a vehicle becomes the shadow and the engine's light (`wararound.js`), about as large as it is today; the band is the one every hull's shader can already draw (`kitship.js` `uBand`), let onto moving parts of a vehicle; the weapon's paints are slots of the kit no vehicle uses (`groundlook.js`, and the mounts drawn into them).
-`VEHICLE_PAINTS` gets a paint a kind. To settle there: Cairn's attackers and the vehicles you own wear the same paints and should follow; the burnt hulks stay as they are; `groundlit`, `modelcheck` and the vehicle tests; the frame's cost with `gpuframe` (not measured here), and the thin line and the band's edges in motion (seen only in stills).
+*(Owner, 28 December: "colors pick 3.")* **Built**: see "Colours, choice 3" under Built.
 
 ## 8. The walker yard
 
@@ -1387,3 +1386,16 @@ Before the ground near it left you be, a weak hand at sector 8 won far less ofte
 - **Two tests asked of single battles what is only true of several.** *Nobody is left standing for want of a way:* one battle in some fifty has a tank wait its turn past 100 s, before this and after (mean of the longest wait 49 s in both, 48 battles). It now asks the thing itself: barred, no one backs off more than three times on one spot
   (12 to 35 times with the old fault put back), and of five battles one at the most past 100 s, none past 126. *Their great rockets land on your crawler:* 88 hits in 24 battles, 87 before, but none at all in a quarter of the battles, before as after. It now asks for a landing in three battles of eight, and that at most two of those flown send none.
 - **How light they read** (`modelcheck`): as the ones before, a little under what is asked under the dark sky, as they were; the shield vehicle least of all. The colours of 7e are the place for it.
+
+### Colours, choice 3 (vehicle-colours)
+
+- **Where the paints are**: `vehiclePaint(side, kind)` in `palettes.js` (`HULLS`, `WEAPONS`, `BANDS`), the values as drawn for the choice. What stands on a hull is drawn in slots of its own (`MOUNT`, `vehicles.js`; `repainted`, `kit.js`), so a hull and its weapon are still one draw. `groundlook.js` puts them on, whoever built the vehicle: nothing in `src/sim/` is changed.
+- **The bands** are each hull's own (`bands`, beside its drawing in `breakers.js` and `lances.js`) and go over its fans and tracks too (`uWhole`, `kitship.js`).
+- **On the ground** (`wararound.js`): the shadow of the hull's size (`FEET`), the engine's light behind, from far off a light all round. One quad a vehicle, as the pool was.
+- **Cairn wears the same**, by day and night, by its own forms' bands (the heavy hull is shorter there). No shadow or light on the ground was added there: there was no pool.
+- **The Garage is not in the game yet** (section 13d is a design): there are no vehicles of the player's own and no page of it to paint. As the paint goes by the vehicle's design and not by who made it, they will wear it by themselves.
+- **Two things made stronger than drawn**, after looking and measuring:
+  the Hegemony's bands on the light hull are a little wider (2.6 and 1.3 for 2.3 and 1.0) and its vehicles give off 0.46 of their paint for 0.42, since its darker hulls stood out some 4% less at midnight than before (`nightfoes`); and the Compact's light all round comes in from 340 to 760 off, not 380 to 900, for the ice, which is as blue as it is.
+- **How far they stand out at Cairn** (`nightfoes`, 0 to 255, 60, 150, 300 and 500 off, before and after): the Hegemony's at midnight 97, 94, 88, 82 and now 101, 94, 90, 87; the Compact's 129, 127, 119, 113 and now 126, 126, 121, 114. At noon both are up by a tenth to a quarter.
+- **Rulings.** The command crawler and the walkers keep their navy's paint: there is one of each a side, no other has its shape, and neither was in the choice; the crawler has the shadow and the light. Posts' guns and bunkers are as they were, but the pool under them is the thin ring of light the choice was drawn with. Burnt hulks are the same browns to the last bit.
+- `sw.groundWar(role, sector, walker, biome)` (the console and films) puts the battle on another ground, to look at paint on it.

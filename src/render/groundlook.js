@@ -82,13 +82,13 @@ const LIGHTS = {
 
 const GIVEN = new Set(['body', 'accent', 'patch', 'dark', 'metal', MOUNT.body, MOUNT.patch, MOUNT.accent]); // the paints a vehicle gives off some of as light
 /** The paints of vehicle `def` in its navy's `palette`, by the kit's slots: its hull's, and those of what stands on it (palettes.js vehiclePaint). */
-export function vehiclePaints(palette, { side, kind }) {
+function vehiclePaints(palette, { side, kind }) {
   const worn = vehiclePaint(side, kind), paints = { ...paintsOf({ ...palette, ...worn?.hull }), vein: new THREE.Color(palette.charge) };
   for (const [own, slot] of Object.entries(MOUNT)) paints[slot] = worn?.weapon[own] === undefined ? paints[own] : new THREE.Color(worn.weapon[own]);
   return paints;
 }
 /** Lays the side's bands over the hull whose dials are `u`: over its fans and tracks as well. */
-export function bandVehicle(u, { side, kind, bands }) {
+function bandVehicle(u, { side, kind, bands }) {
   const worn = vehiclePaint(side, kind);
   if (!worn) return;
   u.uBand.value.fromArray(bands);
