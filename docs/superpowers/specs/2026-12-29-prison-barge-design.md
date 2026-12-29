@@ -175,7 +175,7 @@ see and hold their fire. Her stages come and quicken both attacks. She is in no 
   often a line comes. If whoever it comes at falls, it turns on you. Her fall ends them as an Organ's guards are ended: dark, each bursting in its turn.
 - **A plate slows, never blocks**: from above, from the side and from behind it does nothing, a heavy shot goes on through what is left of it, and what burns on the ship goes round it.
 - **The broadside covers her flanks** close in, where no drum sees, and the fire drums her stern, behind the tower: at rest dead astern, off a flank or hard against it, what is meant for there comes every cycle of it (touching her ribs, most of the shots pass by). Two places are left where only the riot line comes, and nothing in her
-  last stage, to one who could stay there as she turns: close under her (120 to 300 below), and off the quarter of her stern, by the end of her cell block. Every shot leaves a window you see lit and passes through
+  last stage, to one who could stay there as she turns: close under her (120 to 300 below), and off the left quarter of her stern, by the end of her cell block (off the right one her beam finds you). Every shot leaves a window you see lit and passes through
   nothing of hers. Each window the sim fires from is a pane of glass that is drawn and can be seen from outside (tested against her triangles).
 - **A fire drum is one of the world's mines**, so that any shot finds it. It hurts her own as well, the riot line and her hull.
 - **Whom they go for**: a squadmate one time in four, as every boss's attacks; he is told, and it is said in the comms whose it is. None begins at one she cannot see; a broadside or fire drums not yet gone are called off as you cloak, and
