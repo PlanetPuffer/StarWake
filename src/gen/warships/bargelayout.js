@@ -8,6 +8,10 @@ export const UNIT = 7;
 const SIDES = [-1, 1], DEG = Math.PI / 180;
 const world = (p) => p.map((v) => v * UNIT);
 
+/** One of her drums' rockets, its nose toward -z, its middle at the origin: rows as kit.js `drum` has them, [z, half width, paint of the band that follows]. */
+export const ROCKET = [[-6, 0.01, 'primer'], [-5.6, 0.45, 'primer'], [-4.2, 1.1, 'primer'], [-3, 1.36, 'mark'], [-2.3, 1.38, 'patch'], [2.6, 1.38, 'accent'], [3.2, 1.38, 'patch'], [4.6, 1.2, 'dark'], [4.6, 0.8, 'soot'], [4.2, 0.01, 'lamp']];
+/** How far along its tube its middle lies, and out from the drum's own. */
+export const LIES = [-1.6, 4.3];
 /** A turret's frame on her roof (`up` 1) or hung under her (-1): its right, up and aft in hers. */
 const frameOf = (up) => [[up, 0, 0], [0, up, 0], [0, 0, 1]];
 /** Her three rocket drums: where each one's foot stands, and which way up. `high`: its trunnions over its foot; `s`: its size; `tubes`: how many are bored in it; `rests`: how far along it the head of a rocket in one lies. */

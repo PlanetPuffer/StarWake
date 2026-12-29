@@ -54,7 +54,7 @@ function tubeOf(p, out, way) {
 const within = (p, f, { near, reach }) => { const d = f.position.distanceTo(p.flight.position); return d >= near && d <= reach; };
 
 /** How far off its line a corkscrew's rocket is, `t` seconds out. */
-const openAt = (t) => CORKSCREW.round * smooth((t - LEAVES) / CORKSCREW.opens);
+export const openAt = (t) => CORKSCREW.round * smooth((t - LEAVES) / CORKSCREW.opens);
 /** Whether a corkscrew from `from` along `way` for `far` winds clear of all of her, as wide as it is by then. */
 function windsClear(ship, from, way, far, own) {
   let at = 0;

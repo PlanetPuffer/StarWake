@@ -3,9 +3,9 @@
 // her stern; a battery of scrap guns at the head of the yard. `BARGE` is her design, as render/warship.js builds it. Where everything stands,
 // and what the sim flies: bargelayout.js. What she is built of: bargeparts.js.
 import { BLACK, GREY, TAU, WHITE, armoured, bars, beam, box, cabin, cable, cutBox, flood, hash, hazard, lights, loft, louvres, mainGun, pipes, placed, rolled, smallGun, tinyGun, truss } from './bargeparts.js';
-import { BANKS, BARRELS, BELLS, CATCH, DRUM, DRUMS, FITTINGS, FUEL, SCARS, UNIT, pieceOf } from './bargelayout.js';
+import { BANKS, BARRELS, BELLS, CATCH, DRUM, DRUMS, FITTINGS, FUEL, LIES, ROCKET, SCARS, UNIT, pieceOf } from './bargelayout.js';
 
-const CHAMBERS = 8, BORE = 4.3; // a drum's chambers, and how far out from its middle they are bored
+const CHAMBERS = DRUM.tubes, BORE = LIES[1]; // a drum's chambers, and how far out from its middle they are bored
 
 /** A turret's foot: a barbette, a turntable, and two cheeks that hold what turns between them at `high`. */
 function foot(k, wide, high, of) {
@@ -30,9 +30,7 @@ function drum(k) {
   k.drum([0, 0], [[5.7, 3, 3, 'dark'], [5.7, 6, 6, 'metal'], [7.1, 6, 6, 'dark'], [7.1, 3, 3, 'dark']], { seg: 24, both: false });
 }
 /** One of its rockets, its nose toward -z, its middle at the origin. */
-export function rocket(k) {
-  k.drum([0, 0], [[-6, 0.01, 0.01, 'primer'], [-5.6, 0.45, 0.45, 'primer'], [-4.2, 1.1, 1.1, 'primer'], [-3, 1.36, 1.36, 'mark'], [-2.3, 1.38, 1.38, 'patch'], [2.6, 1.38, 1.38, 'accent'], [3.2, 1.38, 1.38, 'patch'], [4.6, 1.2, 1.2, 'dark'], [4.6, 0.8, 0.8, 'soot'], [4.2, 0.01, 0.01, 'lamp']], { seg: 10, both: false });
-}
+const rocket = (k) => k.drum([0, 0], ROCKET.map(([z, r, paint]) => [z, r, r, paint]), { seg: 10, both: false });
 /** The catch-beam: a navy's white housing, a stack of coils out of it, and four long jaws that close in on the beam. */
 function catcher(k) {
   armoured(k, [[2, cutBox(4.4, 4.2, 1.2)], [3, cutBox(5, 4.8, 1.5)], [9, cutBox(5, 4.8, 1.5)], [11, cutBox(3.8, 3.8, 1.2)]], { of: WHITE, salt: 4, across: 2, long: 2.6, faces: [0, 1, 2, 3, 4, 5, 6, 7], ends: ['dark', 'dark'], small: 0.8 }); hazard(k, loft(k, [[4, cutBox(5.1, 4.9, 1.5)], [6, cutBox(5.1, 4.9, 1.5)]], { paint: () => 'dark' }), 0, [4.1, 5.9], [0.06, 0.94], { bar: 0.4 });
@@ -100,12 +98,15 @@ const burst = (k, [x, y, z], i) => { for (let j = 0; j < 6; j++) { const a = (j 
 /** `draw` in the frame of a swivel at `at`, `up` 1 or -1, `s` its size. */
 const seated = (k, [x, y, z], up, s, draw) => k.turned(([a, b, c]) => [x + up * s * a, y + up * s * b, z + s * c], draw);
 const by = (v, d) => v.map((x) => x * d);
-/** A swivel called `name`: `stand` turns about its foot with its yaw, `head`, drawn about its trunnions, tips with its pitch as well; `wreck` is what is left. */
-function swivel(k, rig, name, { at, pivot, frame, s }, stand, head, wreck) {
+/** A swivel called `name`: `stand` turns about its foot with its yaw, `head`, drawn about its trunnions, tips with its pitch as well, and `spins`, if it has one, turns in that about the way it looks; `wreck` is what is left. */
+function swivel(k, rig, name, { at, pivot, frame, s }, stand, head, wreck, spins = null) {
   const up = frame[1][1], [right, over] = frame;
   rig.act(name, {}, () => k.move(at, ({ fittings }) => ({ turn: by(over, fittings[name].yaw) }), () => {
     seated(k, at, up, s, () => stand(k));
-    k.move(pivot, ({ fittings }) => ({ turn: by(right, fittings[name].pitch) }), () => seated(k, pivot, up, s, () => head(k)));
+    k.move(pivot, ({ fittings }) => ({ turn: by(right, fittings[name].pitch) }), () => {
+      seated(k, pivot, up, s, () => head(k));
+      if (spins) k.move(pivot, ({ fittings }) => ({ turn: [0, 0, fittings[name].turned ?? 0] }), () => seated(k, pivot, up, s, () => spins(k)));
+    });
   }));
   rig.act(name, { when: 'gone' }, () => seated(k, at, up, s, () => wreck(k)));
 }
@@ -139,7 +140,10 @@ function* draw(k, rig) {
   mast(k);
   yield;
   for (const [i, d] of DRUMS.entries()) {
-    swivel(k, rig, `drum-${i + 1}`, { ...d, s: DRUM.s }, () => foot(k, 9.6, DRUM.high, BLACK), () => { cradle(k); drum(k); for (let j = 0; j < CHAMBERS; j++) rolled(k, [0, 0, 0], -(j / CHAMBERS) * TAU, () => k.turned(([x, y, z]) => [x, y + BORE, z - 1.6], () => rocket(k))); }, stumps(9.6));
+    swivel(k, rig, `drum-${i + 1}`, { ...d, s: DRUM.s }, () => foot(k, 9.6, DRUM.high, BLACK), () => { cradle(k); for (const s of [-1, 1]) box(k, [0.5, 1, 3], [s * 8.4, 2, -5], 'lamp', { cut: 0.1 }); }, stumps(9.6), () => {
+      drum(k);
+      for (let j = 0; j < CHAMBERS; j++) rig.act(`drum-${i + 1}`, { how: 'round', way: [0, 0, 0], delay: j / CHAMBERS }, () => rolled(k, [0, 0, 0], -(j / CHAMBERS) * TAU, () => k.turned(([x, y, z]) => [x, y + BORE, z + LIES[0]], () => rocket(k))));
+    });
     yield;
   }
   swivel(k, rig, 'emitter', { ...CATCH, s: 1 }, () => foot(k, 7.4, CATCH.high, WHITE), () => catcher(k), stumps(7.4));

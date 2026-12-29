@@ -3,12 +3,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { DRUM, UNIT } from '../src/gen/warships/bargelayout.js';
+import { DRUM, ROCKET, UNIT } from '../src/gen/warships/bargelayout.js';
 import { clearLine, mouthOf } from '../src/sim/bargebeam.js';
 import { CORKSCREW, ROCKETS } from '../src/sim/bargerockets.js';
 import { warned } from '../src/sim/bossquarry.js';
 import { barrel } from '../src/sim/pivots.js';
 import { messageFor } from '../src/ui/messages.js';
+import { rocketGeometry } from '../src/render/bargerocket.js';
 import { flyBoss } from './bossquarrykit.js';
 import { DT, arena, controls } from './simkit.js';
 
@@ -227,4 +228,20 @@ test('they go for your squadmates too, who see it is for them; and it is said wh
   assert.ok(at > 0 && yours > 0, `${at} steps at a wingman, ${yours} at you`);
   assert.ok(seen > at * 0.95, `${seen} of ${at}`);
   assert.ok(said > 0);
+});
+
+test('a rocket in flight is the one that lay in the tube: as long, every face of it outward, its nose before the point the sim has it by', () => {
+  const g = rocketGeometry(), p = g.attributes.position, box = g.computeBoundingBox() ?? g.boundingBox, long = 10.6 * DRUM.s * UNIT;
+  assert.ok(Math.abs(box.max.z - box.min.z - long) < 0.15 * long, `${box.max.z - box.min.z}`);
+  assert.ok(box.max.z > 0 && box.max.z < 0.3 * long);
+  let out = 0, n = 0;
+  const a = V(), b = V(), c = V();
+  for (let i = 0; i < (ROCKET.length - 3) * 12 * 6; i += 3) { // the round of it, looked at from its middle line
+    [a, b, c].forEach((v, k) => v.fromBufferAttribute(p, i + k));
+    const mid = a.clone().add(b).add(c).divideScalar(3), way = b.clone().sub(a).cross(c.clone().sub(a));
+    if (way.length() < 1e-6 || Math.abs(way.normalize().dot(V(mid.x, mid.y, 0).normalize())) < 0.3) continue; // its ends
+    n++;
+    if (way.dot(V(mid.x, mid.y, 0)) > 0) out++;
+  }
+  assert.ok(n > 100 && out === n, `${out} of ${n}`);
 });
