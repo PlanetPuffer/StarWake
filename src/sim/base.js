@@ -2,7 +2,7 @@
 // is all here: what each thing costs, how many may be had, what a broken one costs to fix or gives when salvaged. An act
 // is `{ do, at, id, to }`, `at` a key of the thing: a spot ('i1', 'w3', 'o2', 's1'), a building lot ('l1' to 'l9'), a
 // section of wall ('wall1' to 'wall8'), a ship by its place in the line ('ship0'; bought at 'ship'), a defence in the store by
-// its place there ('store0'; bought at 'store'), the trade port on the cliff ('port'), an outpost by its side ('postwest', 'postnorth', 'posteast', 'postsouth') or the tower ('tower': its armour). `do`: 'buy', 'improve', 'move' (to `to`, a
+// its place there ('store0'; bought at 'store'), the trade port on the cliff ('port'), an outpost by its side ('postwest', 'postnorth', 'posteast', 'postsouth'), the satellite over it ('sat') or the tower ('tower': its armour). `do`: 'buy', 'improve', 'move' (to `to`, a
 // place or 'store'), 'line' (a ship to place `to` of the line), 'fix', 'salvage', 'mark' (for the yard to mend next), 'fixAll'.
 //
 // What you own is not what stands (§12a): any number of defences and ships may be had, the buildings limit how many stand and
@@ -42,6 +42,10 @@ export const PORT_PRICES = Object.freeze([800, 1800, 4000, 6000, 9000]);
 export const PORT_PAYS = Object.freeze([0, 10, 25, 50, 75, 100]);
 /** An outpost (the same design's §4): what each of its four levels costs. */
 export const POST_PRICES = Object.freeze([5000, 8000, 14000, 24000]);
+/** The satellite over it (docs/superpowers/specs/2026-12-28-satellite-design.md §1): what each of its four levels costs. */
+export const SAT_PRICES = Object.freeze([5000, 9000, 16000, 28000]);
+/** Whether it can be bought and is on the base's screen: not before it does something (the same design's PR 2). A test turns it on. */
+export const SATELLITE = { forSale: false };
 /** The tower as it stands is level I, free; II and III are its armour. */
 export const TOWER_PRICES = Object.freeze([0, 4000, 12000]);
 /** What each defending ship costs at first. */
@@ -74,11 +78,11 @@ export const postKey = (side) => `post${side}`;
 const given = () => ({ s1: { id: 'flak', level: 1, free: true }, s3: { id: 'flak', level: 1, free: true } });
 
 /** The base every pilot starts with. */
-export const newBase = () => ({ spots: given(), lots: {}, walls: {}, store: [], ships: [], tower: {}, port: null, posts: {}, feast: 0, quiet: 0, last: null, yard: { cleared: 0, next: null }, fell: null, starts: 0 });
+export const newBase = () => ({ spots: given(), lots: {}, walls: {}, store: [], ships: [], tower: {}, port: null, posts: {}, sat: null, feast: 0, quiet: 0, last: null, yard: { cleared: 0, next: null }, fell: null, starts: 0 });
 
 // ---------- what is there ----------
 
-/** The kind of place key `at` is: 'spot', 'lot', 'wall', 'ship', 'store', 'port', 'post', 'tower', or null. */
+/** The kind of place key `at` is: 'spot', 'lot', 'wall', 'ship', 'store', 'port', 'post', 'sat', 'tower', or null. */
 export function placeOf(at) {
   if (Object.hasOwn(SPOT_AT, at)) return 'spot';
   if (LOT_IDS.includes(at)) return 'lot';
@@ -86,7 +90,7 @@ export function placeOf(at) {
   if (/^ship(\d+)?$/.test(at)) return 'ship';
   if (/^store(\d+)?$/.test(at)) return 'store';
   if (typeof at === 'string' && at.startsWith('post') && POST_IDS.includes(at.slice(4))) return 'post';
-  return at === 'tower' || at === 'port' ? at : null;
+  return ['tower', 'port', 'sat'].includes(at) ? at : null;
 }
 
 /** What the save keeps at `at` itself, or null. */
@@ -100,6 +104,7 @@ function keptAt(base, at) {
     case 'tower': return base.tower.level ? base.tower : null;
     case 'port': return base.port ?? null;
     case 'post': return base.posts?.[at.slice(4)] ?? null;
+    case 'sat': return base.sat ?? null;
     default: return null;
   }
 }
@@ -113,8 +118,8 @@ export function thingAt(base, at) {
 const shipKeys = (base) => base.ships.map((_, i) => `ship${i}`), storeKeys = (base) => base.store.map((_, i) => `store${i}`);
 /** Every key a building, a wall, a gun on its spot, the port, an outpost or the armour is at. */
 const placed = (base) => [...Object.keys(base.spots), ...Object.keys(base.lots), ...Object.keys(base.walls).map((n) => `wall${n}`), ...(base.port ? ['port'] : []), ...Object.keys(base.posts ?? {}).map(postKey), ...(base.tower.level ? ['tower'] : [])];
-/** Every key of all that is owned but the store. */
-const outOfStore = (base) => [...placed(base), ...shipKeys(base)];
+/** Every key of all that is owned but the store. The satellite is no part of what stands at the base (`placed`): neither a hit on that nor its fall takes it. */
+const outOfStore = (base) => [...placed(base), ...(base.sat ? ['sat'] : []), ...shipKeys(base)];
 /** Every key of all that is owned: what stands, every ship and the store. */
 export const keysOf = (base) => [...outOfStore(base), ...storeKeys(base)];
 
@@ -122,14 +127,14 @@ export const keysOf = (base) => [...outOfStore(base), ...storeKeys(base)];
 function pricesOf(id) {
   if (Object.hasOwn(DEFENCES, id)) return LEVELS.map((k) => DEFENCES[id] * k);
   if (Object.hasOwn(SHIP_PRICES, id)) return LEVELS.map((k) => SHIP_PRICES[id] * k);
-  return id === 'wall' ? WALL_PRICES : id === 'tower' ? TOWER_PRICES : id === 'port' ? PORT_PRICES : id === 'post' ? POST_PRICES : BUILDINGS[id];
+  return id === 'wall' ? WALL_PRICES : id === 'tower' ? TOWER_PRICES : id === 'port' ? PORT_PRICES : id === 'post' ? POST_PRICES : id === 'sat' ? SAT_PRICES : BUILDINGS[id];
 }
 
 /** All a thing costs as it stands: every level of it. */
 export const worth = ({ id, level }) => pricesOf(id).slice(0, level).reduce((sum, p) => sum + p, 0);
 
-/** What stands in levels of which a hit breaks only the top one: the port and the outposts. */
-const IN_LEVELS = Object.freeze(['port', 'post']);
+/** What stands in levels of which a hit breaks only the top one: the port, the outposts and the satellite. */
+const IN_LEVELS = Object.freeze(['port', 'post', 'sat']);
 /** The level such a one (null: none) works at: one less while broken. */
 export const levelStands = (t) => (t ? t.level - (t.broken ? 1 : 0) : 0);
 /** What `base`'s port pays for a sector cleared, as it stands. */
@@ -202,7 +207,7 @@ function takes(at, id) {
   return kind === 'lot' && Object.hasOwn(BUILDINGS, id);
 }
 
-/** What of the broken thing `t` is to mend: all of it, but of the port or an outpost its top level alone. */
+/** What of the broken thing `t` is to mend: all of it, but of the port, an outpost or the satellite its top level alone. */
 const harmed = (t) => (IN_LEVELS.includes(t.id) ? pricesOf(t.id)[t.level - 1] : worth(t));
 /** What mending the broken thing `t` costs, less the Workshop's share. */
 const fixPrice = (base, t) => Math.ceil((harmed(t) * (t.broken === 'fell' ? SHARE.fell : SHARE.fix) * (100 - WORKSHOP_OFF[levelOf(base, 'workshop')])) / 100);
@@ -228,6 +233,7 @@ function put(base, at, thing) {
     case 'ship': return { ...base, ships: listed(base.ships, at.slice(4), thing) };
     case 'store': return { ...base, store: listed(base.store, at.slice(5), thing) };
     case 'port': return { ...base, port: thing };
+    case 'sat': return { ...base, sat: thing };
     case 'post': return { ...base, posts: without(base.posts ?? {}, at.slice(4)) };
     default: return { ...base, tower: thing ?? {} };
   }
@@ -277,6 +283,7 @@ const noHangar = (base) => (Object.values(base.lots).some((t) => t.id === 'hanga
 const ACTS = {
   buy(base, { at, id }) {
     const kind = placeOf(at);
+    if (kind === 'sat' && !SATELLITE.forSale) return no({ unknown: true });
     if (kind === 'wall' || kind === 'tower' || IN_LEVELS.includes(kind)) {
       if (keptAt(base, at)) return no({ taken: true });
       const level = kind === 'tower' ? 2 : 1;
@@ -294,7 +301,7 @@ const ACTS = {
   },
   improve(base, { at }) {
     const t = thingAt(base, at);
-    if (!t) return no({ unknown: true });
+    if (!t || (at === 'sat' && !SATELLITE.forSale)) return no({ unknown: true });
     if (t.broken) return no({ fixFirst: true });
     const price = pricesOf(t.id)[t.level];
     return price === undefined ? no({ most: true }) : done(base, put(base, at, record(at, t, { level: t.level + 1 })), price);
@@ -313,7 +320,7 @@ const ACTS = {
     const why = kind === 'spot' ? noSection(base, at) ?? over(base, after) : kind === 'ship' ? noHangar(base) : null;
     return why ? no(why) : done(base, after, fixPrice(base, t));
   },
-  /** What is broken given up where it is (never the port or an outpost: what is under its top level still stands), or a defence sold out of the store. */
+  /** What is broken given up where it is (never the port, an outpost or the satellite: what is under its top level still stands), or a defence sold out of the store. */
   salvage(base, { at }) {
     const t = thingAt(base, at), stored = placeOf(at) === 'store';
     if (!t || (!t.broken && !stored) || IN_LEVELS.includes(placeOf(at))) return no({ unknown: true });
@@ -380,7 +387,7 @@ export function baseAct(progress, act) {
 
 // ---------- breaking ----------
 
-/** `base` with what stands at `at` broken, of the port or an outpost its top level; a section of wall takes the gun on it down with it. The tower's armour breaks only as the tower falls. */
+/** `base` with what stands at `at` broken, of the port, an outpost or the satellite its top level; a section of wall takes the gun on it down with it. The tower's armour breaks only as the tower falls. */
 export function breakAt(base, at) {
   const t = thingAt(base, at);
   if (!t || t.broken || at === 'tower') return base;
@@ -491,6 +498,7 @@ export function mergeBase(saved) {
     const o = isObject(src.posts) ? src.posts[side] : null;
     if (levelIn(o?.level, 1, POST_PRICES.length)) base.posts[side] = { level: o.level, ...(damage(o.broken) && { broken: damage(o.broken) }) };
   }
+  if (levelIn(src.sat?.level, 1, SAT_PRICES.length)) base.sat = { level: src.sat.level, ...(src.sat.broken && { broken: true }) };
   base.feast = count(src.feast, FEAST);
   base.quiet = count(src.quiet, QUIET);
   base.last = ATTACKS.includes(src.last) ? src.last : null;
@@ -506,9 +514,9 @@ export const tookOff = (base) => ({ ...base, starts: Math.min(TAUGHT, base.start
 /** `base` as the scene draws it (render/base.js): of its ships those that have a berth, `i` their place in the line, broken or whole; the tower in its armour, or in scaffolding while quiet follows its fall, and what the yard is on in scaffolding too (`mending`). */
 export function sceneOf(base) {
   const { fell } = base, { at } = yardWork(base) ?? {}, on = at ? thingAt(base, at) : null;
-  const { spots, lots, walls, store, ships, port, posts } = on && at !== 'tower' ? put(base, at, record(at, on, { mending: true })) : base;
+  const { spots, lots, walls, store, ships, port, posts, sat } = on && at !== 'tower' ? put(base, at, record(at, on, { mending: true })) : base;
   const tower = fell ? { hurt: true } : { ...(base.tower.level && !base.tower.broken && { level: base.tower.level }), ...(at === 'tower' && { mending: true }) };
-  return { spots, lots, walls, store, ships: berthsOf(base).map(({ i, berth }) => ({ ...ships[i], i, berth })), tower, port: port ?? null, posts: posts ?? {}, feast: base.feast };
+  return { spots, lots, walls, store, ships: berthsOf(base).map(({ i, berth }) => ({ ...ships[i], i, berth })), tower, port: port ?? null, posts: posts ?? {}, ...(sat && { sat }), feast: base.feast };
 }
 
 /** How many things of `base` are broken, but for the store's: what the build map offers to fix. */

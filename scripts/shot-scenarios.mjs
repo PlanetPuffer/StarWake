@@ -4905,6 +4905,20 @@ export const SCENARIOS = {
     describe: "a Bloom pilot's home sector: the Hive-ark as it arrives, its flank, the approach to its maw, close to its sacs and spitters, aboard and the launch, over a dark and a bright sky at High and Low",
     steps: (o) => [...launchRun('bloom', o.sector), ...invincible, ...ARK_HOME_SHOTS],
   },
+  'ark-grown': {
+    describe: "the Hive-ark in a Bloom pilot's home sector plain and grown in every part: its flank, from far off, from behind, the approach to its maw and close by its sacs, its bladders and its back, over a dark and a bright sky; then grown at Low",
+    steps: ({ sector }) => [
+      ...launchRun('bloom', sector), ...invincible,
+      ...[['dark', 'plain', 'high'], ['dark', 'grown', 'high'], ['bright', 'plain', 'high'], ['bright', 'grown', 'high'], ['dark', 'grown', 'low']].flatMap(([sky, state, quality]) => [
+        { call: `(() => { starwake.gfx.setQuality('${quality}'); starwake.run.home.levels = ${JSON.stringify(state === 'grown' ? { sacs: 2, bladders: 1, gut: 2 } : {})}; return 'ok'; })()` },
+        HOME_ARK(seedFor('belt', sky === 'dark' ? 4248 : 4242)), { call: `(starwake.sim.invincible = true, starwake.advance(1.5), 'ok')` }, { wait: 1500 },
+        ...Object.entries({
+          flank: [[620, 200, -520], [0, -20, -60]], far: [[1700, 420, -900], [0, 0, 0]], behind: [[-560, 170, 760], [0, 0, 60]], approach: [[60, 0, -640], [0, -30, -295]],
+          sacs: [[330, 40, 40], [130, -20, 60]], bladders: [[300, 60, 500], [60, 20, 330]], back: [[110, 260, -260], [0, 130, -60]],
+        }).flatMap(([name, [eye, to]]) => [AT_ARK(eye, to, { frames: 20 }), { shot: `${sky}-${quality}-${state}-${name}` }]),
+      ]),
+    ],
+  },
   mines: {
     describe: "a minelayer's mine and one of yours as you fly: theirs asleep 130 ahead, waking, close, and coming from behind (the warning and the radar's blip), then yours after a dart, over a dark and a bright sky at High and Low",
     steps: ({ side, sector }) => [
@@ -5269,14 +5283,24 @@ export const SCENARIOS = {
     },
   },
   'capital-tab': {
-    describe: "the hangar's Capital tab: your side's ship whole, hurt, a part being fixed and all of it broken; an improvement on offer, once bought, the second still closed, all of them, and one asleep; the defences' and the engines' first, second and both bought; each part's third; the run's end naming what broke, and the tab its line opens (--side bloom: the Hive-ark, whole)",
+    describe: "the hangar's Capital tab: your side's ship whole, hurt, a part being fixed and all of it broken; an improvement on offer, once bought, the second still closed, all of them, and one asleep; the defences' and the engines' first, second and both bought; each part's third; the run's end naming what broke, and the tab its line opens (--side bloom: the Hive-ark's three parts, hurt, healed and grown)",
     steps: ({ side }) => {
       const left = (parts, levels = {}, won = 0) => ({ call: `(() => { starwake.progress.capitals = ${JSON.stringify({ [side]: { broken: parts, levels } })}; starwake.progress.warsWon = { '${side}': ${won} }; starwake.progress.credits = 18420; return 'ok'; })()` });
       const tab = (id) => ({ click: `#dock-tab-${id}` });
       const again = (parts, shot, levels, won, pick) => [tab('shop'), left(parts, levels, won), tab('capital'), ...(pick ? [{ click: `.cap-part.${pick}` }] : []), { wait: 1200 }, { shot }]; // the tab draws what it is opened on
       const each = (level) => ({ bays: level, defences: level, engines: level, decks: level }), every = each(3);
       const open = [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 400 }];
-      if (side === 'bloom') return [...open, tab('capital'), { wait: 1200 }, { shot: 'whole' }];
+      if (side === 'bloom') {
+        const all = { sacs: 2, bladders: 1, gut: 2 };
+        return [
+          ...open, tab('capital'), { wait: 1200 }, { shot: 'whole' },
+          ...again(['sacs', 'gut'], 'hurt'), { click: '.cap-told .cap-buy' }, { wait: 900 }, { shot: 'healing' }, { wait: 5000 }, { shot: 'healed' },
+          ...again(['sacs', 'bladders', 'gut'], 'all-broken'),
+          ...again([], 'offered', {}, 0, 'sacs'), { click: '.cap-told .cap-buy' }, { wait: 1200 }, { shot: 'grown-one' },
+          ...[['sacs', 2], ['bladders', 1], ['gut', 1], ['gut', 2]].flatMap(([id, n]) => again([], `${id}-${n}`, { [id]: n }, 0, id)),
+          ...again([], 'all-grown', all, 0, 'gut'), ...again(['sacs', 'gut'], 'asleep', all, 0, 'sacs'),
+        ];
+      }
       return [
         ...open, tab('capital'), { wait: 1200 }, { shot: 'whole' },
         ...again(['bays', 'defences'], 'hurt'),
@@ -5554,6 +5578,31 @@ export const SCENARIOS = {
       const AT = { cairn: [`${o.x * k}, 300, ${o.z * k}`, `${o.x}, ${o.top + 5}, ${o.z}`, 50], over: [on(-60, 300, 200), on(0, 0, 0), 46], near: [on(70, 44, 92), on(-4, 2, 2), 52], strip: [on(-108, 16, 34), on(20, 3, 16), 62] };
       return [{ click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 }, air('outposts'), ...Object.entries({ whole: 'outposts', burnt: 'outpostburnt', mended: 'outpostmended', ...Object.fromEntries([2, 3, 4].flatMap((n) => [[`${n}`, `outposts${n}`], [`${n}burnt`, `outposts${n}burnt`]])) }).filter(([name]) => POST.split(',').includes(name))
         .flatMap(([name, state]) => [{ call: `starwake.showBase('${state}', 'strip') && 'ok'` }, ...hours.flatMap(([h, hour]) => Object.entries(AT).filter(([at]) => POSTVIEW.split(',').includes(at)).flatMap(([at, view], i) => from(`${name}-${h}-${at}`, hour, ...view, i ? 0 : 14)))])];
+    },
+  },
+  satellite: {
+    describe: 'the satellite over your base (--gpu --sheet): from the strip by day and by night, each level and one broken; in View city; its place on the base\'s screen. SAT=1,2,3,4,1broken,... for some, or SATVIEW=near,far: over Cairn in space, SATHOURS=day',
+    sheet: { columns: 4, kb: 1400 },
+    steps: ({ side }) => {
+      const { air, from } = OVER_CAIRN, { SAT = '1,2,3,4,4broken', SATVIEW = 'strip,map,city', SATHOURS = 'day,night' } = process.env, views = SATVIEW.split(','), sats = SAT.split(',').map((s) => [s, `${s[0]}, ${s.endsWith('broken')}`]);
+      const hours = Object.entries({ day: 12, night: 23 }).filter(([name]) => SATHOURS.includes(name)), tap = (selector) => ({ call: `(() => { const b = document.querySelector('${selector}'); if (!b) return 'FAIL: nothing at ${selector.replaceAll("'", '')}'; b.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1 })); return 'ok'; })()` });
+      const NEAR = [150, 190, 340, 520], OFF = { near: [-0.5, 0.3, 1], far: [-1.4, 0.7, 2.6] };
+      /** It in space, seen from `way` (right, up, toward them) of it. */
+      const over = (shot, level, [x, y, z]) => [{ call: `(() => { const sw = starwake, c = sw.gfx.camera, s = sw.gfx.scene.getObjectByName('satellite'), V = c.position.constructor, d = ${NEAR[level - 1]}; if (!s) return 'FAIL: no satellite';
+        for (const id of ['hud', 'btn-sound']) document.getElementById(id)?.style.setProperty('display', 'none');
+        const at = (p) => new V(...p).applyQuaternion(s.quaternion).add(s.position), l = ${level === 4 ? -45 : 0}; c.position.copy(at([${x} * d, ${y} * d + l, ${-z} * d])); c.up.copy(new V(0, 1, 0).applyQuaternion(s.quaternion)); c.lookAt(at([0, l, 0])); c.fov = 42; c.updateProjectionMatrix(); c.updateMatrixWorld(); sw.view.redraw(); return 'ok'; })()` }, { shot }];
+      const space = sats.flatMap(([name, sat]) => hours.flatMap(([h, hour]) => [
+        { call: `(() => { starwake.loop.setPaused(true); starwake.day.set(${hour}); starwake.satellite(${sat}); return starwake.attackBase('full', 'hegemony', 'assault', null, 'space') ? 'ok' : 'FAIL'; })()` }, { call: "(() => { for (let i = 0; i < 40; i++) starwake.advance(1 / 60); return 'ok'; })()" },
+        ...Object.entries(OFF).filter(([v]) => views.includes(v) && (v !== 'far' || h === 'day')).flatMap(([v, way]) => over(`${name}-${v}-${h}`, Number(name[0]), way)),
+      ]));
+      if (['near', 'far'].some((v) => views.includes(v))) return [...launchRun(side, 10), ...invincible, ...space];
+      return [
+        { click: '#screen' }, { click: SIDE_CHOICE(side) }, { wait: 900 },
+        ...(views.includes('map') ? [{ call: `(() => { starwake.satellite(0, false, true); starwake.progress.credits = 20000; return 'ok'; })()` }, { click: '.dock-tab[data-tab="cairn"]' }, { wait: 300 }, tap('.bm-at[data-at="sat"]'), { wait: 100 }, { shot: 'map-none' }, tap('.bm-panel .bm-do'), tap('.bm-panel .bm-do'), { wait: 100 }, { shot: 'map-two' },
+          { call: `(() => { starwake.progress.base.sat.broken = true; return 'ok'; })()` }, tap('.bm-at[data-at="l1"]'), tap('.bm-at[data-at="sat"]'), { wait: 100 }, { shot: 'map-broken' }, { call: `(() => { starwake.progress.base.sat = null; return 'ok'; })()` }] : []),
+        ...(views.includes('city') ? hours.flatMap(([h, hour]) => [{ call: `(() => { starwake.day.set(${hour}); starwake.satellite(4); starwake.showBase('full'); return 'ok'; })()` }, { click: '.dock-view' }, { wait: 300 }, { call: `(() => { [...document.querySelectorAll('.cityview-names button')].find((b) => b.textContent === 'Satellite').click(); return 'ok'; })()` }, { wait: 4000 }, { shot: `city-${h}` }, { click: '.cityview-back' }, { wait: 200 }]) : []),
+        ...(views.includes('strip') ? [air('full'), ...sats.flatMap(([name, sat], i) => [{ call: `(() => { starwake.satellite(${sat}); return starwake.showBase('full', 'strip') && 'ok'; })()` }, ...hours.flatMap(([h, hour]) => from(`${name}-strip-${h}`, hour, '-120, 226, 372', '110, 430, -300', 62, i ? 0 : 14))])] : []),
+      ];
     },
   },
   cairnreacts: {

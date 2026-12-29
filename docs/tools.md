@@ -201,7 +201,7 @@ whole. Each tool's own header says more.
   hurt, a film of its parts moving, and how light it reads (`tones`, of the ships `--of` names), for a change to a warship's hull or its shader (see that file);
   `npm run gpuframe -- --stage` says what it costs beside the Dreadnought a run meets.
 - `node tests/tools/capitallook.mjs <out dir> [views] [tones] [--of bastion,meridian] [--shots side,shade] [--levels '{"bays":3}']`: a capital
-  alone in the real game on the GPU, nothing before it: from the front, the side, behind, below, at a bay, over its middle and from its
+  alone in the real game on the GPU, nothing before it: from the front, the side, behind, below, at a bay, its mouth, stern and back, over its middle and from its
   shaded side, and how light it reads (`tones`), for a change to its hull, paint or light (see that file).
 - `node scripts/picture-sheet.mjs <out.jpg> [--cols n] [--width px] <label=file.png> ...`: any shots side by side, labelled,
   when what to compare is not one scenario's before and after (another ship from the same distance; see that file).
@@ -370,6 +370,8 @@ whole. Each tool's own header says more.
 - `npm run film -- cairn-reacts <out folder>`: the city as an attack begins, in it, won, in feast and hurt, 52 s. `npm run shot -- cairnalarm --gpu`: the first 30 s of an attack and after it is won, by day and night, from two places; `cairnreacts`: calm,
   feast, hurt, fallen. `npm run gpuframe -- --scenes basefight,basealarm,portfight,portalarm,portcity,portfeast`: what the sirens' beams and a feast cost a frame.
 - `npm run film -- outpost-levels <out folder>`: the same at levels II to IV, 48 s: each, one improved, a ship rising, the guns at raiders, a level lost, by night (`npm run shot -- cairnoutposts` with `POST=2,3,4,4burnt`).
+- `npm run film -- satellite <out folder>`: the satellite over Cairn, 37 s: round each level, its great gun, its jaws, from the strip by day and night. `npm run shot -- satellite --gpu --sheet`: each level in Cairn's
+  sky, View city and its place on the base's screen (`SATVIEW=near,far`: in space). `npm run gpuframe -- --scenes basesky,basesat,skyfight,satfight,nosatspace,satspace`: what it costs, each pair without and with it.
 - `npm run film -- cairn-outposts <out folder>`: the outposts, 48 s: the four hills, one bought, its plane to Cairn and back, the shield, a raid, burnt, mended. `npm run shot -- cairnoutposts --gpu --sheet`: one
   whole, burnt and mended by day and night; `cairnmap`: on the build map. `npm run gpuframe -- --scenes postcity,postfight,postnear,postbare`: four of them, one burnt; `postbare` is `postnear` without.
 - `npm run film -- cairn-port <out folder>`: the trade port, 56 s: its five levels, the piers, the bulker, night, a raid. `npm run gpuframe -- --scenes basecity,portcity,basedrop,portdrop,portbare,portview,basefight,portfight`:
@@ -423,8 +425,8 @@ whole. Each tool's own header says more.
 - `node tests/tools/broodfeed.mjs [--broods h,g,e,hh,...] [--hands average,good] [--seeds n] [--from n]`, `--report <files>`:
   what feeding a creature does to a Bloom pilot's sector, by stage and number, paired flight by flight (clear time,
   falls, share of kills, hull lost), for a change to the brood's numbers (see that file).
-- `node tests/tools/homeown.mjs [--own none,veil,oldcodes,veil+oldcodes] [--hands average,weak] [--sectors 5,8,12] [--seeds 16] [--near]`: what the
-  upgrades only the Hive-ark has do in a Bloom pilot's home sector, the same flights with each set (cleared, shot down, what is lost a minute, missiles that lost you).
+- `node tests/tools/homeown.mjs [--own none,veil,oldcodes,veil+oldcodes,grown] [--hands average,weak] [--sectors 5,8,12] [--seeds 16] [--near]`: what the
+  upgrades only the Hive-ark has, or its parts `grown`, do in a Bloom pilot's home sector, the same flights with each set (cleared, shot down, what is lost a minute, missiles that lost you).
 - `node tests/tools/regrowth.mjs [--broods h,hh,...] [--hands average,good] [--sectors 5,8,12] [--seeds n]`: what buying a
   fallen creature back does in a Bloom pilot's home sector, paired flight by flight (time its creatures are out, falls, kills).
 - `node tests/tools/broodmargins.mjs [--held a,b] [--each] [--regrow same|late|never]`: how near each difficulty band every brood comes, in seconds

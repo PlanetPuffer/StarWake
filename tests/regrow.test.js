@@ -15,12 +15,12 @@ import { flyIn, headIn } from './landingkit.js';
 import { DT, controls, run } from './simkit.js';
 
 const NAMES = ['Thresh', 'Sisk', 'Vael', 'Mott'];
-/** A run in a Bloom pilot's home sector with the Hive-ark, `n` grown creatures flying (no brood at 0). */
-function homeRun({ n = 2, kinds = ['veilwing', 'skimmer', 'needlefin', 'mimic'], sector = 8, seed = 3, xp = 6, attacker = 'compact', regrowth } = {}) {
+/** A run in a Bloom pilot's home sector with the Hive-ark (`ark`: its `broken` parts and `levels`), `n` grown creatures flying (no brood at 0). */
+function homeRun({ n = 2, kinds = ['veilwing', 'skimmer', 'needlefin', 'mimic'], sector = 8, seed = 3, xp = 6, attacker = 'compact', regrowth, ark = {} } = {}) {
   const { members, slots } = broodAt('regular', n, 8, kinds);
   const brood = n > 0 ? { slots, members: members.map((m, i) => ({ ...m, name: NAMES[i], xp, hide: 3, ...(regrowth ? { regrowth } : {}) })) } : null;
   return {
-    ...createRun(seed, [], 'wayfarer', 'bloom', {}, null, [], [], '', null, brood),
+    ...createRun(seed, [], 'wayfarer', 'bloom', {}, null, [], [], '', null, brood, [], { broken: [], levels: {}, ...ark }),
     sector, planet: false, twist: null, territory: { kind: 'yours', sides: [attacker] }, mix: { kind: 'squadron', role: 'defence', wing: 0, capital: 'hiveark' },
   };
 }
@@ -266,4 +266,38 @@ test('ending the run with it still in the maw pays the price back, and it regrow
   assert.equal(banked.progress.credits, unsold);
   assert.equal(banked.summary.spent, 0);
   assert.equal(banked.progress.brood.find((m) => m.name === 'Thresh').regrow, 3);
+});
+
+test('with its sacs broken it sells none, and says why; with them grown twice it is free, to one with no credits too', () => {
+  const card = (sim, credits) => { const [r, p] = bank(sim, credits); return bayModel(r, sim, p).send.orders[0]; };
+  const broken = aboard({ ark: { broken: ['sacs'] } }), free = aboard({ ark: { levels: { sacs: 2 } } }), asleep = aboard({ ark: { broken: ['sacs'], levels: { sacs: 2 } } });
+  for (const sim of [broken, asleep]) {
+    assert.equal(status(sim, 'regrow').reason, 'sacs');
+    assert.deepEqual([card(sim, 1e5).price, card(sim, 1e5).disabled, send(sim, 'regrow')], ['Sacs broken', true, false]);
+  }
+  assert.equal(orderPrice(free, 'regrow'), 0);
+  assert.deepEqual([card(free, 0).price, card(free, 0).disabled], ['Free', false]);
+  const [r, progress] = bank(free, 0), sent = orderAboard(r, free, progress, 'regrow', 'with');
+  assert.deepEqual([sent.ok, sent.run.spent], [true, r.spent]);
+  calm(free, LIFT_AFTER + 0.1);
+  assert.ok(named(free, 'Thresh'), 'on its way');
+});
+
+test('creatures taken in are ready in 4 seconds with its sacs grown, not 9', () => {
+  const seconds = (ark) => {
+    const sim = homeSim(homeRun({ ark })), w = named(sim, 'Thresh');
+    w.dmg.hull = 0.6 * w.dmg.hullMax;
+    assert.ok(sim.callHome(w.id));
+    for (let t = 0; t < 90 && w.alive; t += DT) calm(sim, DT);
+    return sim.homeStatus().rows.find((r) => r.callsign === 'Thresh').seconds;
+  };
+  assert.deepEqual([seconds({}), seconds({ levels: { sacs: 1 } }), seconds({ broken: ['sacs'], levels: { sacs: 1 } })], [9, 4, 9]);
+});
+
+test('a free one too late to leave says it was not sent, and gives nothing back', () => {
+  const sim = aboard({ ark: { levels: { sacs: 2 } } });
+  send(sim, 'regrow');
+  sim.cleared = true;
+  const events = calm(sim, LIFT_AFTER + 1);
+  assert.deepEqual(typed(events, 'orderRefunded').map((e) => [e.amount, messageFor(e, sim).news.text]), [[0, 'NOT SENT']]);
 });

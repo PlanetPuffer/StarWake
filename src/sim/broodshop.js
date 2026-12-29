@@ -34,7 +34,7 @@ export function buySeed(progress, kind) {
 export const BROOD_TRACKS = Object.freeze({
   feeding: Object.freeze({ name: 'Feeding', blurb: 'Food to its next stage: tougher and hits harder. Lost if it falls.', max: STAGES.length }),
   hide: Object.freeze({ name: 'Hide', blurb: `+${ARMOUR_STEP * 100}% hull a level. Kept when it regrows.`, max: BOUGHT.hide }),
-  regrowth: Object.freeze({ name: 'Regrowth', blurb: 'A sector less to regrow a level, never under one. Kept when it regrows.', max: BOUGHT.regrowth }),
+  regrowth: Object.freeze({ name: 'Regrowth', blurb: 'A sector less to regrow a level. Kept when it regrows.', max: BOUGHT.regrowth }),
 });
 /** Feeding's price by the stage fed from: the squadron's training from a rookie and from a regular. */
 const FEED_PRICE = Object.freeze({ hatchling: TRAIN_PRICE.rookie, grown: TRAIN_PRICE.regular });

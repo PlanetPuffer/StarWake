@@ -26,6 +26,8 @@ const at = (up) => new Vector3(...OVER.middle).addScaledVector(OUT, RADIUS + up)
 export const CAIRN_UP = 4, CAIRN = Object.freeze(at(CAIRN_UP)), THROUGH = Object.freeze(at(120));
 /** The base's giant stands out from Cairn that way, level: they come from within `spread` radians of it, so that its light is behind them. */
 const GIANT = (() => { const g = new Vector3(...fromBase([-0.16, 0.098, -0.98], OVER.middle)); return g.addScaledVector(OUT, -g.dot(OUT)).normalize(); })();
+/** Where your satellite stands over Cairn (the satellite's design §1): `up` its own way up, 300 to the right of the way down as you come out, 60 over the sector's middle, its front to where they come from. */
+export const SAT_STANDS = Object.freeze({ place: Object.freeze(OUT.clone().multiplyScalar(60).addScaledVector(new Vector3().crossVectors(GIANT, OUT), 300)), up: OUT, faces: GIANT });
 const COMES = Object.freeze({ spread: 0.7, far: 1580, high: 0.24 }); // units out from the way down a dropship sets out, some 1,800 from the planet's air; and how steeply it comes down to it (radians)
 /** You come out here: this far back from the way down and over it, Cairn below before you and they beyond it. */
 const YOU = Object.freeze({ back: 860, over: 40 });

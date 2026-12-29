@@ -201,7 +201,7 @@ One list serves both fixing and improving, so there is one thing to learn. Each 
 | Part | Broken | First, 5,000 | Second, 10,000 (a Captain of the Bloom) |
 |---|---|---|---|
 | **Sacs** | No Regrow in the maw | Creatures taken in are ready in 4 seconds, not 9 | Regrow is free |
-| **Bladders** | 60% of home defences, not 85% | It joins every home defence | |
+| **Bladders** | 60% of home defences, not 85% | It joins every home defence in space | |
 | **Gut** | Repair and rearm cost half as much again | A fallen creature is back a sector sooner | Repair and rearm cost half |
 
 - The story being written on `starwake-story` does not depend on this tab; its crews may use the same radio lines.
@@ -394,7 +394,7 @@ As the Compact's: 10,000 credits each, once, for good, whatever is broken, in th
 - **The one kind of battle the ark flies in** is a home sector a navy attacks (squadron, defence), in 85% of them. It is in no fleet battle.
 - It needs the ark standing, as Veil does. It is said in the comms, with the ticks of a radio order.
 
-**In the tab** *(Ruling)*: the Hive-ark has no parts to fix or improve yet (§7), so it shows the whole ship, its one line and this row.
+**In the tab** *(Ruling)*: the Hive-ark's row stands under its own three parts (§7; built in PR 9).
 
 # Built
 
@@ -781,7 +781,7 @@ by about 5). You fly on your own hull.
 `capitalscars.js` how it looks. The Hive-ark's page is a PR of its own.
 
 **Rulings**
-- **What works round the ship is laid up on it.** *(Superseded by PR 9: it is all out, and works.)* Shield plates and platforms stop shots and fire, drones mend and the tug pays, so an old ship
+- **What works round the ship is laid up on it.** *(Superseded by PR 10: it is all out, and works.)* Shield plates and platforms stop shots and fire, drones mend and the tug pays, so an old ship
   with them out would not be of ordinary strength, and drawn without that they would be a lie: your shots would pass through a plate. So they
   are folded on its hull: plates against its flanks, platforms on its bow, drones and tug on its back. You see all you bought, and that it is
   not at work. Its own upgrades show nothing on the ship while it is yours; on the old one what they work with stands by
@@ -807,7 +807,28 @@ by about 5). You fly on your own hull.
 
 **Not checked**: by a person at the keyboard; how soon in play a rival's ship is met twice in one war.
 
-## PR 9, your old ship armed (2026-12-28)
+## PR 9, the Hive-ark's parts (2026-12-28)
+
+Built as §7 has it: the sacs, the bladders and the gut, broken only by a run that ends beside it, `Heal 800`, five things to grow for
+35,000. Every figure of §7 was read against the code as it is now, and none had to change. A save from before is whole and has grown nothing.
+
+- **Mending for free:** as the navies' ships, one part for each run of two sectors or more, the first broken first.
+- **The second growths** of the sacs and the gut open at Captain of the Bloom, where the navies' open with a war won.
+- **Gut, grown once:** a sector sooner counts on top of a creature's own Regrowth, so one with all of it flies again in the next sector.
+- **Bladders:** "every home defence" is every one in space. No capital ship comes to a planet's, whoever's it is (yourcapital.js); the page says so.
+- **The side screen** says how the ark waits when you leave the Bloom. It is never met in battle, so it says no more.
+- **On the ship** (`src/render/hivegrowth.js`): sacs between the bays of its two lower hulls, then larger ones on its waist's shoulders; gas bags
+  on its three sterns; two rows of lights along its back; twelve feelers round its mouth. They lie in the draws it had, go dark with their
+  part, are made a piece at a time, and are not solid. A sac with no room beside a working part is left out (two of 18).
+- **Healing** shows no welders at it, as a living ship has no crew.
+
+Measured: unhurt and with nothing grown, 140 of 140 `simtrace` scenarios are the same to the last bit (flown before the review's fixes). `gpuframe` on High, the ark 420 off:
+5.0 ms as it is, 5.1 ms with all grown, 43 draws both. `homeown.mjs`, 288 home flights a pilot, as it is and with all grown: `average` cleared 149 and 152, shot down 84 and 84; `weak` cleared 53 and 49, shot
+down 185 and 176. No difference that chance does not explain. The Regrow and home bands of the Bloom (`broodregrow-*`, `broodbands-home-*`) hold unmoved.
+
+Not checked: how it feels to earn the 35,000 over a career; the look on another screen than the one the pictures were made on.
+
+## PR 10, your old ship armed (2026-12-28)
 The owner: "I want to have it so everything we paid IS used against us." `src/sim/oldship.js` has what is the old ship's alone; its plates, platforms,
 decoys, flares, drones and tug are the same code as your own ship's (`capitalguard.js`, `capitalcrew.js`), which work for either navy now.
 
