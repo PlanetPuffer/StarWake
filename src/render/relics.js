@@ -171,11 +171,13 @@ function colours(kind, look) {
   return paints;
 }
 
-/** The kit ships' material in the ground's fog. */
-function relicMaterial(kind, look) {
-  const { fill, grown = false, lamp = 0 } = CIVIC[kind]?.(look) ?? WORN[kind], moves = createMoves([]);
+const relicMaterial = (kind, look) => fieldMaterial(colours(kind, look), CIVIC[kind]?.(look) ?? WORN[kind]);
+
+/** The kit ships' material in `paints` in the ground's fog, its engines out: `fill` the share of its paint it gives off, `lamp` its lamps' light, `grown` as WORN says. */
+export function fieldMaterial(paints, { fill, grown = false, lamp = 0 }) {
+  const moves = createMoves([]);
   moves.set(restState());
-  const material = shipMaterial(colours(kind, look), { moves, rim: 0x8a8f98 }), painted = material.onBeforeCompile, { u } = material.userData;
+  const material = shipMaterial(paints, { moves, rim: 0x8a8f98 }), painted = material.onBeforeCompile, { u } = material.userData;
   u.uFill.value = fill;
   u.uFire.value = 0;
   u.uLamp.value = lamp;

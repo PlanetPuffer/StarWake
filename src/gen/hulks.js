@@ -1,6 +1,7 @@
 // Dead capital ships for the wreck field. A hulk is one piece, or two where it
 // broke in half; each piece is a straight chain of overlapping spheres. The
-// sim collides with the spheres and the renderer draws a hull inside them.
+// sim collides with the spheres and the renderer draws a warship inside them (gen/shipkit/deadwarships.js).
+import { createRng } from '../core/rng.js';
 import { len, dist, add, scale, normalize, unitVector, basis } from './geom.js';
 import { FIELD_RADIUS, ROCK_EXTENT } from './field.js';
 
@@ -14,6 +15,9 @@ const TRIES = 30;
 
 /** Every collision sphere of `wrecks`, flattened: [{ pos, radius }]. */
 export const hulkSpheres = (wrecks) => wrecks.flatMap((w) => w.pieces.flatMap((p) => p.centers.map((pos) => ({ pos, radius: p.radius }))));
+
+/** The side whose capital the hulk of `seed` was, drawn evenly between the playable two. */
+export const hulkSide = (seed) => (createRng(seed).fork('side').chance(0.5) ? 'compact' : 'hegemony');
 
 const chain = (start, axis, radius, n) => Array.from({ length: n }, (_, i) => add(start, scale(axis, i * HULK_SPACING * radius)));
 

@@ -37,10 +37,10 @@
 //     scenes: [{ words: ['Boost', 'its plates lift in turn'], model: 'starwake', eye: [[0, 5, 22], [4, 5, 21]], look: [0, 0, 0], fov: 60, keys: [[0, {…}], [1.2, {…}]], seconds: 3 }],
 //   };
 //
-// A picture in `rows` or `alone` may name its own `place` ('space' or a biome) where it is not the round's, and is drawn with the others there; not in a round on Cairn, and a scene to film may not.
+// A picture in `rows` or `alone` may name its own `place` ('space', a biome, or another sky as `sky` has it: one array for all its pictures) where it is not the round's, and is drawn with the others there; not in a round on Cairn, and a scene to film may not.
 // `wide`: a sheet of rows as wide as that (pixels), not 1400; `alone` ({ name: rows }) are pictures of their own beside it, `<design>-<name>.jpg`.
 // `eye` and `look` are places in the model's own drawing (a scene's eye goes from one to the other, and its look if it has two); `things` ([{ model, at }])
-// in place of `model` stands several, at one scale (a scene's may fly instead of `at`: `path`, [[second, place, { yaw, pitch, roll }], ...], there only from its first second to its last); a shot with `outline: true` is their shape alone,
+// in place of `model` stands several, at one scale but for one's own `scale` (a scene's may fly instead of `at`: `path`, [[second, place, { yaw, pitch, roll }], ...], there only from its first second to its last); a shot with `outline: true` is their shape alone,
 // black on a pale sky, and one with `picture` (a JPEG's path, cut to the cell's shape already) is that picture; a row's `font` is how large its labels are, a shot's its own; `keys` are the states it moves through, by the second. What a model's `load`
 // gives rides in it here too. A shot's `lights` ([{ at, color, size, on }]) are soft glows, `on` a thing (its index) in that one's drawing. `blasts` ([[second, place, size]]) are the game's own explosions; its `bolts`, `rings` and `effects`
 // are yard.js shot's. A scene may move its things itself: `play(t)` gives such a shot at each moment (`up`: the way up in it), and `events` ([[second, effect]]) are the bursts on its way. `--stills` draws three pictures of
@@ -104,7 +104,7 @@ export function seated(models, sizes, name, pose, yaw, seat) {
 const posesFor = ({ ROUND, MODELS }, name) => { const m = MODELS.find((x) => x.name === name); return m.shows ?? ROUND.poses ?? Object.entries(m.poses ?? { '': {} }).map(([label, state]) => ({ label, state })); };
 /** What stands in a picture of a finished model, one of `models`, with what rides in each. */
 function stood({ things, model, state = {} }, models) {
-  const hosts = (things ?? [{ model, at: [0, 0, 0] }]).map(({ model: name, at, yaw = 0, pitch = 0, roll = 0, state: own }) => ({ name, at, yaw, pitch, roll, state: { ...state, ...own } }));
+  const hosts = (things ?? [{ model, at: [0, 0, 0] }]).map(({ model: name, at, yaw = 0, pitch = 0, roll = 0, scale = 1, state: own }) => ({ name, at, yaw, pitch, roll, scale, state: { ...state, ...own } }));
   return [...hosts, ...hosts.flatMap((h, on) => (models.find((m) => m.name === h.name)?.load?.(h.state) ?? []).map(({ model: name, ...r }) => ({ ...r, name, on })))];
 }
 /** A finished model's sheet: its rows of pictures, as `layout` gives a round's. */
@@ -215,7 +215,7 @@ async function main([file, out, flag]) {
   if (ROUND.scenes?.some((s) => s.place) || cairn && [ROUND.rows ?? [], ...Object.values(ROUND.alone ?? {})].flat().some((r) => r.shots.some((s) => s.place))) throw new Error(`${file}: only a picture in rows or alone, in a round that is not on Cairn, may name its own place`);
   const names = ROUND.rows ? [] : [...new Set([...ROUND.choices.flatMap((c) => c.models.map((m) => m.model)), ...(ROUND.beside ?? []).map((b) => b.model), ...ROUND.choices.flatMap((c) => c.models.flatMap((m) => posesFor(design, m.model).flatMap((p) => p.model ?? [])))])];
   let at = null, stage = null; // where the stage now is, and the studio it is in
-  const goTo = (studio, place) => (place === 'space' ? studio.sky(...(ROUND.sky ?? ['blue', 1.0])) : studio.ground(place));
+  const goTo = (studio, place) => (place === 'space' ? studio.sky(...(ROUND.sky ?? ['blue', 1.0])) : Array.isArray(place) ? studio.sky(...place) : studio.ground(place));
   // A Chrome that stalls or crashes is ended and the picture drawn again in a fresh one (scripts/chrome.mjs).
   const camera = keeper(async (browser) => {
     const studio = await openStudio(file, { size: [1280, 720], ratio: 2, extra: fileURLToPath(new URL('yard.js', import.meta.url)), dock: cairn, browser });
