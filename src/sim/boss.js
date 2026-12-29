@@ -86,7 +86,7 @@ export const BOSS_PHASES = Object.freeze({
   ]),
   ghost: Object.freeze([{ at: 1, fire: 1 }, { at: 0.6, fire: 0.85 }, { at: 0.3, fire: 0.7 }].map(Object.freeze)), // (ghostfight.js)
   // The Swarm's stages are its command drones': `fallen` of them down, `at` its hull at the most then.
-  droneswarm: Object.freeze([1, 2 / 3, 1 / 3].map((at, fallen) => Object.freeze({ at, fallen, fire: 1 }))),
+  droneswarm: Object.freeze([1, 3 / 4, 1 / 2, 1 / 4].map((at, fallen) => Object.freeze({ at, fallen, fire: 1 }))),
   stormfort: Object.freeze([1, 2 / 3, 1 / 3].map((at) => Object.freeze({ at, fire: 1, range: 480 }))),
   organ: Object.freeze([1, 0.8, 0.5].map((at) => Object.freeze({ at, fire: 1, range: 600 }))),
   maelstrom: Object.freeze([

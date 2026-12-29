@@ -12,7 +12,7 @@ const SNAPS = 4;                 // drones heard hit at once, at most
 const TORN = 3;                  // so many down to one blow is a hole, and rips
 const BEND = 1.5, TURN = 0.55;   // as they change shape the hum bends up to so many times its note, over this share of the change, and settles over the rest
 /** Its pitch, times its note, once they have locked into each shape. */
-const SETTLES = Object.freeze({ arrive: 1, wall: 1, guns: 1.19, run: 0.89, spear: 1, cage: 1, defend: 1.33, loose: 0.75 });
+const SETTLES = Object.freeze({ arrive: 1, wall: 1, guns: 1.19, run: 0.89, spear: 1, cage: 1, defend: 1.33, loose: 0.75, wake: 0.75, ship: 0.67 });
 
 /** How many of its drones fly to its orders. */
 function flying({ state, N }) {
@@ -40,6 +40,9 @@ export function createSwarmEar(audio, heard) {
       else audio.swarmOrders(heard(was?.commands.find((c) => c.ship.id === ev.id)?.pos ?? ev.pos, YOURS)); // from the one that gives it
     },
     lights: (ev) => audio.wallLights(SWARM.wall.tell, warned(ev)),
+    wakes: (ev) => audio.swarmRallies(heard(ev.pos, YOURS)), // the fourth
+    lays: (ev) => audio.wallLights(SWARM.ship.tell, warned(ev)), // the warship's side, bow to stern
+    salvo: (ev) => { audio.broadside(warned(ev)); audio.wallCracks(warned(ev)); },
     volley: (ev) => audio.wallCracks(warned(ev)),
     light: (ev) => audio.droneTap(warned(ev)),
     shot: (ev) => audio.droneShot(heard(ev.pos)),

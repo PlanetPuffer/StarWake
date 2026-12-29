@@ -5,7 +5,7 @@
 import { Sphere, Vector3 } from 'three';
 import { createRng } from '../core/rng.js';
 import { DRAW, overgrow } from '../gen/shipkit/ships.js';
-import { drawCommand, drawDrone } from '../gen/warships/swarm.js';
+import { drawCommand, drawDrone, drawFlag } from '../gen/warships/swarm.js';
 import { CARRIED, RAIDER_ROLES, altOf, buildersFor, drawRaider, raiderSteps, layoutsOf } from '../gen/shipkit/raiders.js';
 import { DROPSHIPS, UNIT } from '../gen/shipkit/dropships.js';
 import { BOSS_DRAW, BOSS_PARTS, BOSS_WEAR, DRAWN, HOSTED, unitOf } from '../gen/shipkit/bosses.js';
@@ -158,8 +158,8 @@ function build(spec, fine) {
   return spec.raider ? buildRaider(spec, fine) : buildFitted(spec, fine);
 }
 
-const SWARM = { drone: drawDrone, command: drawCommand };
-/** One of the Swarm's machines (`{ swarm: 'drone' }`, or 'command'), which render/swarmlook.js paints and lights: its geometry alone. */
+const SWARM = { drone: drawDrone, command: drawCommand, flag: drawFlag };
+/** One of the Swarm's machines (`{ swarm: 'drone' }`, or 'command', or 'flag'), which render/swarmlook.js paints and lights: its geometry alone. */
 function* buildSwarm({ swarm }) {
   const k = createKit();
   SWARM[swarm](k);

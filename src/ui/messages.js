@@ -77,6 +77,9 @@ export const SWARM_SAYS = Object.freeze({
   two: ["THAT'S ONE · ITS DRONES ARE COMING TO RAM", 'ONE DOWN · ITS WHOLE WING IS DIVING IN', 'FIRST ONE GONE · DODGE, ITS DRONES WILL RAM'],
   twoLeft: ["THAT'S ONE · ITS DRONES ARE ALL GONE", 'ONE DOWN, AND NONE LEFT TO RAM · TWO TO GO', 'FIRST ONE GONE · TWO STILL GIVE THE ORDERS'],
   one: ["THAT'S TWO · MORE COMING TO RAM · ONE LEFT", 'TWO DOWN · DODGE THEM, THEN FINISH THE LAST', 'ONE LEFT · NOW IT THROWS ITS OWN DRONES'],
+  three: ["THAT'S THREE · THEY'RE GOING DARK", 'THREE DOWN · THE LIGHTS ARE GOING OUT', "THAT'S THE THIRD · THEY'VE STOPPED"],
+  wakes: ["WAIT · ONE MORE JUST LIT UP IN THERE", "IT'S NOT OVER · A FOURTH ONE, A BIG ONE", 'HOLD ON · A FOURTH WAS HIDING IN THERE'],
+  ship: ['LAUNCH SHIP IS BACK · THEY ARE BUILDING A WARSHIP', "MORE DRONES · THEY'RE MAKING A WARSHIP OF THEMSELVES", 'THEY ARE LINING UP INTO A WARSHIP'],
   oneLeft: ["THAT'S TWO · ONE STILL GIVES THE ORDERS", 'TWO DOWN · ONE BIG ONE TO GO', 'ONE LEFT · FINISH IT'],
 });
 
@@ -856,8 +859,10 @@ export function messageFor(ev, sim) {
     case 'bossArrive': return ev.role === 'droneswarm' ? swarmSays('arrive', sim) : stageNote(ev.role, 1);
     case 'swarm':
       if (ev.what === 'burst') return ev.mate ? onMate(ev, sim, 'DRONES') : null;
-      if (ev.what === 'fell') return swarmSays(`${ev.left === 2 ? 'two' : 'one'}${ev.rams ? '' : 'Left'}`, sim, 'good');
-      return ev.what === 'change' && ev.first ? swarmSays(ev.shape === 'defend' ? 'cover' : 'orders', sim) : null;
+      if (ev.what === 'lays') return ev.mate ? onMate(ev, sim, 'BROADSIDE') : null; // yours is under the reticle
+      if (ev.what === 'wakes') return swarmSays('wakes', sim, 'bad');
+      if (ev.what === 'fell') return swarmSays(ev.left === 0 ? 'three' : `${ev.left === 2 ? 'two' : 'one'}${ev.rams ? '' : 'Left'}`, sim, 'good');
+      return ev.what === 'change' && ev.first ? swarmSays({ defend: 'cover', ship: 'ship' }[ev.shape] ?? 'orders', sim) : null;
     case 'bossPhase': return stageNote(ev.role, ev.phase);
     case 'gunsLaid': return ev.mate ? onMate(ev, sim, 'BROADSIDE') : null; // yours is under the reticle (see hud.js broadsideWarning)
     case 'beamCharge': return ev.mate ? onMate(ev, sim, 'BEAM') : { centre: windUp(sim, ev.id, 'BEAM CHARGING', { over: ev.role.toUpperCase() }) };

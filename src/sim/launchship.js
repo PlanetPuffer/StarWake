@@ -32,9 +32,9 @@ export function createLaunchShip(N, position, quaternion, side) {
   const turned = (out) => out.applyQuaternion(flight.quaternion).add(flight.position);
 
   return {
-    id: null, design: LAUNCH_SHIP.id, side, alive: true, arrival: 0, hull, radius: hull.reach, flight, t: 0,
+    id: null, design: LAUNCH_SHIP.id, side, alive: true, arrival: 0, hull, radius: hull.reach, flight, t: 0, // (its clock: under 0 it is still jumping in, when it comes back)
     /** Whether it is still there to run into: not once it is jumping out. */
-    get solid() { return this.t < LAUNCH.leaves; },
+    get solid() { return this.t >= 0 && this.t < LAUNCH.leaves; },
     get gone() { return this.t >= LAUNCH.gone; },
     /** Where drone `i` hangs in its cell now, into `out`, and which way it looks, into `nose`. */
     cell(i, out, nose = null) {

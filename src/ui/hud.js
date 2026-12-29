@@ -567,7 +567,7 @@ export function broadsideWarning(sim) {
   const p = sim.player;
   const at = p.flight.position, laned = inLane(sim.capitals, at, p.radius) || inLane(sim.cruisers, at, p.radius);
   if (p.alive && !p.landing && sim.crescent && inTheWay(sim.crescent, at, CHARGE_WARNS)) return 'BREAK ASIDE';
-  return p.alive && !p.landing && (laned || (sim.boss?.role === 'dreadnought' && broadsideWarns(sim.boss, sim.time))) ? 'BROADSIDE' : '';
+  return p.alive && !p.landing && (laned || (sim.swarm?.ship?.side && !sim.swarm.done && sim.swarm.ship.meant === p) || (sim.boss?.role === 'dreadnought' && broadsideWarns(sim.boss, sim.time))) ? 'BROADSIDE' : '';
 }
 
 /** Seconds to impact inside which a missile homing on the player is urgent: its marker and the warning quicken. */
@@ -1094,7 +1094,7 @@ export function bossBar(sim, taken = null) {
   const d = b.dmg, bodies = b.split?.bodies.filter((x) => x.alive), swarm = sim.swarm?.boss === b ? sim.swarm : null;
   return {
     name: BOSS_NAMES[b.role],
-    hull: swarm ? swarm.bar() : d.hull / d.hullMax, // the Swarm's: a third to each command drone, its hull and its drones
+    hull: swarm ? swarm.bar() : d.hull / d.hullMax, // the Swarm's: a quarter to each command drone, its hull and its drones, the hidden one's too
     shield: d.shieldMax > 0 ? d.shield / d.shieldMax : 0,
     armored: isGuarded(b) && !(b.role === 'stormfort' && inBubble(b, sim.player.flight.position)), // under its bubble all your fire lands
     hardened: bodies ? bodies.every((x) => x.dmg.staying?.hard) : d.staying.hard, // in bodies, they are all there is to hit

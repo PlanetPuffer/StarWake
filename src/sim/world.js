@@ -332,7 +332,7 @@ export const GATE_CLEAR = 60;
  */
 export const POINTS = Object.freeze({
   dart: 100, strafer: 150, grazer: 150, rammer: 120, sniper: 175, minelayer: 150, courier: 400, frigate: 200, shielder: 200, gunboat: 300, warden: 300, aegis: 350, aegisring: 100, tether: 375, tetherarm: 75, pulsedrone: 180, scavenger: 220, buzzsaw: 160,
-  carrier: 2000, droneswarm: 0, commanddrone: 800, turret: 100, deckgun: 100, hangar: 250, dreadnought: 2500, vent: 250, broadside: 150, slab: 250, rack: 250, arsenal: 2500, frame: 250, hatch: 150, rockets: 150,
+  carrier: 2000, droneswarm: 0, commanddrone: 800, flagdrone: 1600, turret: 100, deckgun: 100, hangar: 250, dreadnought: 2500, vent: 250, broadside: 150, slab: 250, rack: 250, arsenal: 2500, frame: 250, hatch: 150, rockets: 150,
   leech: 90, rider: 140, jelly: 160, spore: 20, mimic: 200, devilfish: 3000, rayhorn: 200, raywing: 200, raytail: 200, greatgate: 4000, gatebow: 250, gategun: 200, gatehood: 100, gatehorn: 250, gatepetal: 50, gateeye: 0, gateheart: 0,
   generator: 300, airfield: 300, flak: 250, hive: 350,
   dropship: 450, burner: 250, // the landing force on a Bloom pilot's own ground
@@ -946,6 +946,7 @@ export function createSim({
     hurt: (ship, amount, dir) => hurt(ship, amount, null, dir, null),
     goesOff: (o, at) => (o.kind === 'mine' ? (burst(o, at, 'mine'), true) : goesOff(o, at)),
     emit: (event) => emit(event),
+    seal: (ship) => sealHull(ship),
   };
   const wreckRng = createRng(seed).fork('wrecks'); // how a destroyed ship breaks, so a wreck shifts no other draw
   const capitalBreakRng = createRng(seed).fork('capital break-ups'); // how a capital breaks up (see capitalbreak.js)
@@ -1524,7 +1525,7 @@ export function createSim({
       if (bodies) embody(host, bodies);
       // its kill, its parts' (mounted as it spawned, see mountParts; its bodies) and (as a fight goes through them) one
       // shattering's ships' share its pay less the clear's, by their POINTS (a part that never dies has none)
-      const shatter = ROLE_STATS[role].shatter, ships = shatter ? shatter.into.reduce((n, r) => n + POINTS[r], 0) : 0;
+      const shatter = ROLE_STATS[role].shatter, ships = shatter ? shatter.into.reduce((n, r) => n + POINTS[r], 0) : bodies?.last ? POINTS[bodies.last] : 0;
       host.payScale = (10 * pay * (1 - BOSS_CLEAR_SHARE)) / host.parts.reduce((n, p) => n + (POINTS[p.role] ?? 0), POINTS[role] + ships);
       sim.boss = host;
       if (ROLE_STATS[role].swarm) sim.swarm = createDroneSwarm(sim, host, { sector: sim.curve || sim.sector || 1, rng: swarmRng, io: swarmIo });
@@ -5747,21 +5748,24 @@ export function createSim({
   /**
    * A boss whose role has `bodies` (`{ into, at }`) is from its arrival ships of role `into`, one at each place of `at`
    * in its own frame, none of them ever joining: each with its own hull, hardening (`knee`, `free`) and seals (`marks`,
-   * shares of that hull, highest first). Its own hull is theirs, summed, so its bar and its phases follow them.
+   * shares of that hull, highest first). Its own hull is theirs, summed, so its bar and its phases follow them. With a
+   * `last`, one more of that role is counted in from the start, and shows itself only when the rest are down (see stepSplit).
    */
-  function embody(boss, { into, at }) {
+  function embody(boss, { into, at, last = null }) {
     boss.parts = [];
     boss.sockets = [];
-    const looks = createRng(boss.look).fork('bodies'), { knee, free, marks } = ROLE_STATS[into], f = boss.flight;
-    const bodies = at.map((spot) => {
-      const pos = new Vector3(...spot).applyQuaternion(f.quaternion).add(f.position);
-      const body = addEnemy(into, pos, f.quaternion.clone(), looks.int(0, 0xffffffff), { fenced: boss.fenced, side: boss.side });
-      body.dmg.staying = createStaying(body.dmg.hullMax, knee, marks, free);
-      body.phase = 1;
-      return body;
-    });
-    boss.dmg.hull = boss.dmg.hullMax = pooledHull(bodies);
-    splitInto(boss, bodies);
+    const looks = createRng(boss.look).fork('bodies'), f = boss.flight;
+    const bodies = at.map((spot) => addBody(boss, into, new Vector3(...spot).applyQuaternion(f.quaternion).add(f.position), looks.int(0, 0xffffffff)));
+    boss.dmg.hull = boss.dmg.hullMax = pooledHull(bodies) + (last ? ROLE_STATS[last].hull * sim.difficulty.hull : 0);
+    splitInto(boss, bodies, last && { last });
+  }
+
+  /** A body of `boss`'s, a ship of `role` at `pos`, that hardens and seals as it does. */
+  function addBody(boss, role, pos, look) {
+    const { knee, free, marks } = ROLE_STATS[role], body = addEnemy(role, pos, boss.flight.quaternion.clone(), look, { fenced: boss.fenced, side: boss.side });
+    body.dmg.staying = createStaying(body.dmg.hullMax, knee, marks, free);
+    body.phase = 1;
+    return body;
   }
 
   /**
@@ -6055,9 +6059,12 @@ export function createSim({
     emit({ type: 'capitalCrippled', id: cap.id, design: cap.design, by, pos: cap.flight.position.clone() });
   }
 
+  /** Whether `boss`'s last body has yet to show itself (see embody). */
+  const oneMore = (boss) => Boolean(boss.split.last) && boss.split.bodies.at(-1).role !== boss.split.last;
+
   /** A body of `boss`'s is down, by `by`: its hull is what is left of theirs, and its last body takes it down, where it fell. */
   function bodyDown(boss, body, by) {
-    if (boss.split.bodies.some((b) => b.alive)) return void poolBodies(boss);
+    if (oneMore(boss) || boss.split.bodies.some((b) => b.alive)) return void poolBodies(boss);
     boss.dmg.hull = 0;
     boss.flight.position.copy(body.flight.position);
     destroy(boss, by);
@@ -6065,7 +6072,7 @@ export function createSim({
 
   /** `boss`'s hull is its bodies', summed, and its phase follows it. */
   function poolBodies(boss) {
-    boss.dmg.hull = pooledHull(boss.split.bodies);
+    boss.dmg.hull = pooledHull(boss.split.bodies) + (oneMore(boss) ? ROLE_STATS[boss.split.last].hull * sim.difficulty.hull : 0);
     if (boss.dmg.hull > 0) updatePhase(boss); // the last body's fall is its end, not a phase
   }
 
@@ -8966,6 +8973,13 @@ export function createSim({
       boss.whole = Math.max(0, boss.whole - dt);
       if (boss.whole === 0) shatterBoss(boss, rule);
       return;
+    }
+    if (oneMore(boss) && !split.bodies.some((s) => s.alive)) { // all it showed are down: here is the one it did not (the Swarm says where: droneswarm.js)
+      const body = addBody(boss, split.last, split.bodies.at(-1).flight.position.clone(), createRng(boss.look).fork('last body').int(0, 0xffffffff));
+      body.wave = null;
+      body.mount = { host: boss, free: true };
+      boss.parts.push(body);
+      split.bodies.push(body);
     }
     const ships = split.bodies.filter((s) => s.alive);
     const f = boss.flight;
