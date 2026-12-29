@@ -139,7 +139,7 @@ it has, be creative whilst being realistic."
 | Second | 1.3, 4.2, 5.2, 7.8, 9 | wall 0, dart 0.4, chain 2.2, two bolts 5.9, two darts 8.2 | 10.9, 13.6 | 16.4 |
 | Third | 1, 5.3, 8.1, 9.4 | surge 0, balls 3.4, two bolts 6.2, two darts 8.6 | 10.4, 13.1 | 15.9 |
 
-- *(Ruling)* What lands (strikes, bolts, the chain, the great one) lands half a second apart or more, nothing out of the cloud or a coil lands while the surge goes by, and its walls let go as the great one is laid: there is always a way out. For you in the eye, under a loaded spear gun, a strike's turn is a dart.
+- *(Ruling)* What lands (strikes, bolts, the chain, the great one) lands half a second apart or more (but past 480 from its middle, where its bolts come in threes), nothing out of the cloud or a coil lands while the surge goes by, and its walls let go as the great one is laid: there is always a way out. For you in the eye, under a loaded spear gun, a strike's turn is a dart.
 - **Spent**: as each great strike lands its bubble tears open, its coils go cold, the cloud thins by nearly half, and it throws nothing for 2.8 s: fire lands whole from within 480 of its middle, and less from farther, down to a quarter at 580. For the last 1.2 s its coils light again one by one, each with a note, and the bubble closes.
 - While the cloud hangs, fire from outside the bubble does 0.17 of what it would, and from the eye, under the bubble, 0.55. It is never shut to you, and each time it goes cold is worth a rush in.
 - With all six coils broken there is no bubble, so the cloud shades nothing. Spent, a hit never lands less than it did with the bubble up.

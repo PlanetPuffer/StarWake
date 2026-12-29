@@ -155,7 +155,7 @@ export const SCENES = {
     },
   },
   storm: {
-    words: 'Its last stage. It lets go all its gas, and the storm stays to the end', seconds: 32.4, seat: true, set: () => stage(640, v(0.2, 0.2, 1)),
+    words: 'Its last stage. It lets go all its gas, and the storm stays to the end', seconds: 31.2, seat: true, set: () => stage(640, v(0.2, 0.2, 1)),
     fly() {
       if (t > 0.7) g.phase = 3;
       const s = cloud(), { ai } = g, first = ai.round === 2, great = s?.strikes.some((x) => x.great && !x.struck);

@@ -306,3 +306,12 @@ test('whoever faces the fort sees each strike meant for them laid ahead, well in
   });
   assert.ok(widest.length >= 8 && widest.every((a) => a < 0.7), widest.map((a) => a.toFixed(2)).join(' '));
 });
+
+test('none of its ways is laid out past the cloud, whoever it is for', () => {
+  for (const off of [450, 800]) {
+    const { boss, fly } = met();
+    let most = 0;
+    fly(() => new Vector3(0, 0, off), LONGEST, () => { for (const s of boss.ai.thunder.strikes) if (-s.t > s.tell - 2 * DT) for (let i = 0; i < s.n; i++) most = Math.max(most, s.limbs[i][1].distanceTo(boss.flight.position)); });
+    assert.ok(most > off && most <= THUNDER.wide, `${most.toFixed(0)} out, for one at ${off}`);
+  }
+});

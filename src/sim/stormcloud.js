@@ -38,7 +38,13 @@ function square(out) {
   _b.crossVectors(out, _a).normalize();
 }
 
-/** Lays a limb of `s` from `from` along `way` for `long`, `kinks` pieces bent a little off its line: the next of its places, and where it ends. Never into the eye. */
+/** Puts `p` no nearer `middle` than `least`, and no farther than the cloud's edge. */
+function within(middle, p, least) {
+  const d = p.distanceTo(middle), to = Math.min(THUNDER.wide - GREAT.width, Math.max(least, d));
+  if (to !== d) p.sub(middle).multiplyScalar(to / Math.max(1, d)).add(middle);
+}
+
+/** Lays a limb of `s` from `from` along `way` for `long`, `kinks` pieces bent a little off its line: the next of its places, and where it ends. Never into the eye, nor out of the cloud. */
 function limb(ship, s, from, way, long, kinks, seed) {
   const middle = ship.flight.position;
   let was = from;
@@ -49,8 +55,7 @@ function limb(ship, s, from, way, long, kinks, seed) {
     piece[1].x += swing * Math.sin(seed * 3.1 + k * 2.3);
     piece[1].y += swing * Math.sin(seed * 1.7 + k * 4.1);
     piece[1].z += swing * Math.cos(seed * 2.3 + k * 3.7);
-    const d = piece[1].distanceTo(middle), least = THUNDER.eye + 25;
-    if (d < least) piece[1].sub(middle).multiplyScalar(least / Math.max(1, d)).add(middle);
+    within(middle, piece[1], THUNDER.eye + 25);
     was = piece[1];
     s.n++;
   }
@@ -108,8 +113,7 @@ export function layStrike(ship, great, u, { who, near, wayTo, coils, serial: k }
   if (!own && !(part.alive && !(part.stun > 0))) return null;
   const tell = great ? GREAT.grow + GREAT.hold : mix(...STRIKE.tell, u);
   const at = who ? wayTo(who, tell).clone() : near.clone().sub(middle).normalize().add(_p.set(Math.sin(k * GOLD), 0.4 * Math.sin(k * 1.3), Math.cos(k * GOLD)).multiplyScalar(0.8)).setLength(430).add(middle); // with nobody in the cloud, about where you see it
-  const off = at.distanceTo(middle), least = THUNDER.eye + 30;
-  if (off < least) at.sub(middle).multiplyScalar(least / Math.max(1, off)).add(middle);
+  within(middle, at, THUNDER.eye + 30);
   const { width, fades, damage } = great ? GREAT : STRIKE, standing = coils.filter((c) => c.alive).length;
   const strike = { great, part, who, t: -tell, tell, at, limbs: [], n: 0, arms: standing, harm: great ? damage * mix(GREAT.least, 1, standing / coils.length) : damage, width, fades, struck: false, serial: k };
   if (great) outward(ship, strike);
