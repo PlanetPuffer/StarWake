@@ -6618,7 +6618,7 @@ export const SCENARIOS = {
     ],
   },
   'old-capital': {
-    describe: "the rival's capital in a raid (--side compact: the Bastion, hegemony: the Meridian): one nobody improved, your old ship with all you bought for it, and a ship scarred in all four parts, each 600, 220 and 55 off its lit flank and 450 off its shaded one, then from above its bow; then your old ship close at what is laid up on it",
+    describe: "the rival's capital in a raid (--side compact: the Bastion, hegemony: the Meridian): one nobody improved, your old ship with all you bought for it, and a ship scarred in all four parts, each 600, 220 and 55 off its lit flank and 450 off its shaded one, then from above its bow",
     steps: ({ side, sector }) => {
       const other = side === 'compact' ? 'hegemony' : 'compact', ships = { [other]: { levels: { bays: 3, defences: 3, engines: 3, decks: 3 }, own: OWN_UPGRADES[other] } };
       const at = (name, eye, to) => [{ call: LOOK_FROM(eye, to, THEIRS, CLEAR_FIELD) }, { shot: name }];
@@ -6626,7 +6626,6 @@ export const SCENARIOS = {
         ...launchRun(side, sector), ...invincible,
         ...[['plain', { ships: {}, scars: null }], ['old', { ships, scars: null }], ['scarred', { ships: {}, scars: { side: other, broken: ['bays', 'defences', 'engines', 'decks'] } }]].flatMap(([name, foes]) => [
           { call: `(starwake.run.foes = ${JSON.stringify(foes)}, 'ok')` }, ...RAID(side), { settle: 2 }, { wait: 3000 }, ...STATE_SHOTS(name, THEIRS, CLEAR_FIELD), ...at(`${name}-above`, [330, 330, -520], [20, 20, -60]),
-          ...(name === 'old' ? [...at('old-plate', [300, 60, -90], [140, 0, 0]), ...at('old-bow', [130, 150, -500], [0, 50, -350]), ...at('old-back', [170, 230, -130], [40, 80, 10])] : []),
           ...(name === 'scarred' ? at('scarred-stern', [420, 160, 480], [120, 40, 280]) : []),
         ]),
       ];
