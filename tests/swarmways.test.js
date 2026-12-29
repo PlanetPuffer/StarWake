@@ -3,7 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
-import { WAYS, wayOf } from '../src/sim/droneswarm.js';
+import { SWARM, WAYS, wayOf } from '../src/sim/droneswarm.js';
 import { bossBar } from '../src/ui/hud.js';
 import { SWARM_SAYS, messageFor } from '../src/ui/messages.js';
 import { DT, arena, controls } from './simkit.js';
@@ -89,7 +89,7 @@ test('three and no more: the third fall is the end, at once, and it is shown as 
   assert.equal(events.filter((e) => e.type === 'swarm' && e.what === 'wakes').length, 0);
 });
 
-test('till the third falls nobody can tell the surprise from the three: the same bar, marks, words, pay and drones, step for step', () => {
+test('till the second falls nobody can tell the surprise from the three: the same bar, marks, words, pay and drones, step for step', () => {
   const [a, b] = ['surprise', 'three'].map((way) => {
     const sim = swarmSim(7, 8, 'droneswarm', way), seen = [];
     sim.invincible = true;
@@ -104,11 +104,60 @@ test('till the third falls nobody can tell the surprise from the three: the same
     run(12);
     fell(sim, 0);
     run(12);
-    fell(sim, 1);
-    run(8);
     return seen;
   });
   assert.deepEqual(a, b);
+});
+
+test('the three: a third more drones come in to the last, half as the second falls and half as it is hurt to half its hull, from both sides and far off, and it is sealed meanwhile', () => {
+  const sim = swarmSim(6, 8, 'droneswarm', 'three'), s = sim.swarm, { swell: W } = SWARM, came = [];
+  sim.invincible = true;
+  const more = Math.round((s.flock * W.share) / 2);
+  assert.equal(s.N, s.flock + 2 * more);
+  assert.equal(s.flying(0) + s.flying(1) + s.flying(2), s.flock, 'none of them at first');
+  const run = (seconds) => { for (let t = 0; t < seconds; t += DT) { sim.step(DT, controls(sim)); came.push(...sim.drainEvents().filter((e) => e.type === 'swarm' && e.what === 'more')); } };
+  /** What comes as `now` is done: how many, on how many sides of the last one as you look at it, how far off the nearest. */
+  const comes = (now) => {
+    const were = [...s.state], n = came.length;
+    now();
+    came.push(...sim.drainEvents().filter((e) => e.type === 'swarm' && e.what === 'more'));
+    for (let k = 0; k < 60 && came.length === n; k++) run(DT);
+    const at = sim.player.flight.position, to = s.commands[2].pos.clone().sub(at), sides = new Set();
+    let count = 0, near = Infinity;
+    for (let i = s.flock; i < s.N; i++) {
+      if (were[i] || !s.state[i]) continue;
+      count++;
+      near = Math.min(near, Math.hypot(s.px[i] - at.x, s.py[i] - at.y, s.pz[i] - at.z));
+      sides.add(Math.sign(to.x * (s.pz[i] - at.z) - to.z * (s.px[i] - at.x)));
+    }
+    return { count, near, sides: sides.size };
+  };
+  run(4);
+  fell(sim, 0);
+  run(5);
+  assert.equal(came.length, 0);
+  const last = s.commands[2].ship, dmg = last.dmg;
+  for (const now of [() => fell(sim, 1), () => { run(6); Object.assign(dmg.staying, { seal: 0, heat: 0 }); dmg.hull = dmg.hullMax / 2; last.phase = 2; }]) {
+    const { count, near, sides } = comes(now);
+    assert.equal(count, more);
+    assert.ok(near > W.off - 60, `${near.toFixed(0)} off`);
+    assert.equal(sides, 2);
+    assert.ok(dmg.staying.seal > W.seals - 1);
+  }
+  assert.equal(came.length, 2);
+  const bar = s.bar();
+  run(5);
+  assert.ok(s.flying(2) > s.flock * 0.8 && s.bar() <= bar, 'its wing the bigger, its bar no fuller for it');
+  let gathered = 0;
+  for (let i = s.flock; i < s.N; i++) if (s.state[i] === 1 && s.commands[2].pos.distanceTo(new Vector3(s.px[i], s.py[i], s.pz[i])) < 250) gathered++;
+  assert.ok(gathered > more, `${gathered} of them with it`);
+});
+
+test('of the four, those left are sealed a while as one falls', () => {
+  const sim = swarmSim(6, 8, 'droneswarm', 'four'), s = sim.swarm;
+  sim.invincible = true;
+  fell(sim, 1);
+  for (const w of [0, 2, 3]) assert.ok(s.commands[w].ship.dmg.staying.seal > SWARM.braced.four.shuts - 0.5);
 });
 
 test('the last of the three is as hard to kill as a fourth, its bar no fuller for it, and at half its hull it brings the rounds of a fourth', () => {

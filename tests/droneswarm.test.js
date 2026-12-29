@@ -346,7 +346,7 @@ test("the Encounters page stages it with three, two and one command drones, and 
     const { sim } = show;
     assert.equal(show.staged.ships.length, 4 - phase);
     assert.equal(sim.boss.phase, phase);
-    assert.equal(sim.swarm.alive, ((4 - phase) * sim.swarm.N) / 3);
+    assert.equal(sim.swarm.alive, ((4 - phase) * sim.swarm.flock) / 3);
     while (sim.swarm.launch) show.step(DT);
     assert.ok(!sim.swarm.state.includes(3) && flying(sim.swarm) === sim.swarm.alive, 'every cell emptied');
     for (let i = 0; i < 20 / DT && sim.swarm.shots === 0; i++) show.step(DT);

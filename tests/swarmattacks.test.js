@@ -240,7 +240,7 @@ test('a wingman gets them too, is slowed, sees to it, and the others are told', 
     const { who } = s.clamps, from = sim.time;
     assert.ok(sim.wing.includes(who));
     while (s.dragOn(who) < 1) t.step({ throttle: 0 });
-    assert.ok(sim.time - from < L.mate + 1);
+    assert.ok(sim.time - from < L.holds + 1);
     const told = t.said('peels').find((e) => e.mate === who.id);
     assert.match(messageFor(told, sim).news.text, /^CLAMPS ON /);
   }

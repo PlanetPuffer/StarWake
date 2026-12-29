@@ -577,6 +577,7 @@ test('in a run its boss stage is heard at every stage: its coming, its orders, e
       step(DT);
     }
     assert.ok(!ship.alive);
+    if (k === 2) for (let i = 0; i < swarm.N; i += 2) if (swarm.state[i] === 2) swarm.state[i] = 0; // few enough left that its launch ship brings more
     stage(12);
   }
   assert.ok(!boss.alive);
