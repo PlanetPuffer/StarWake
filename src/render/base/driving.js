@@ -10,7 +10,7 @@ const COLD = 1.5, LIT = 2.6, COILS = 0.15; // its lamps as it stands parked (gro
 const IDLES = 1.2, DRIVES = 14; // its engines' flame at rest; and the speed they are full at
 const WAKES = 0.9, FOLDS = 0.8, SETS = 2.6; // s before it leaves that its lamps and engines come up; that its guns take to lie straight for the way, and to stand up at its post
 const LOOKS = 0.34, RESTS = 0.06; // how far its guns look to either side at its post; and how high they lie (radians)
-const NODS = 0.0042, ROCKS = 0.0011, MOST = 0.03, SOON = 0.22; // how far it dips as it gathers way or stops, and leans out of a bend (radians by units a second squared), at most, and s it takes to
+const NODS = 0.003, ROCKS = 0.0011, MOST = 0.022, SOON = 0.22; // how far it dips as it gathers way or stops, and leans out of a bend (radians by units a second squared), at most, and s it takes to
 const DUST = Object.freeze({ from: 4, every: 0.075, size: 2.4 }), EARTH = new THREE.Color(0.6, 0.54, 0.45); // it raises dust from this speed on, a puff so often when it is quick, so big; its colour by noon
 const MOST_DUE = 0.3; // s of dust owed at most, after a frame that took long
 const ROLLS = 2.2; // s between two sounds of one that drives

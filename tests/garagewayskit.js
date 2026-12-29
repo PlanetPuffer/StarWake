@@ -2,9 +2,16 @@
 // over its own floor, and the base as it is drawn, as points, so that "does it pass through anything" is asked of the pictures and not of a plan.
 import * as THREE from 'three';
 import { createRng } from '../src/core/rng.js';
+import { BASE_PLAN, bare, gateYaw } from '../src/gen/baseplan.js';
+import { GARAGE_GATE, HALL, liftAt } from '../src/gen/garageplan.js';
 import { VEHICLE_PAINTS } from '../src/gen/palettes.js';
 import { planVehicle } from '../src/gen/shipplan.js';
+import { drawPiece, piecesOf } from '../src/render/base/build.js';
+import { createPlants } from '../src/render/base/plants.js';
+import { BASE_STATES } from '../src/render/base/showing.js';
 import { buildShipMesh } from '../src/render/ships.js';
+import { LEAF } from '../src/sim/garageways.js';
+import { createTerrain } from '../src/gen/terrain.js';
 
 const _q = new THREE.Vector3(), _c = new THREE.Vector3();
 const turned = (v, q) => { _q.set(q.x, q.y, q.z); _c.crossVectors(_q, v).addScaledVector(v, q.w); return v.add(_c.crossVectors(_q, _c.clone()).multiplyScalar(2)); };
@@ -94,3 +101,37 @@ export function drawnBase(pieces, near) {
   }
   return { add, strike };
 }
+
+const gx = Math.cos(gateYaw(GARAGE_GATE.side)) * LEAF.open, gz = -Math.sin(gateYaw(GARAGE_GATE.side)) * LEAF.open;
+const MOVED = { garagelift: [0, liftAt(1).down - HALL.floor - liftAt(1).up, 0], gateleft: [-gx, 0, -gz], gateright: [gx, 0, gz] };
+/** The near trees of the plateau as they stand with a Garage there: a list of corners. */
+function trees() {
+  const plants = createPlants(createTerrain(BASE_PLAN)), [full] = plants.group.children, m = new THREE.Matrix4(), p = new THREE.Vector3(), out = [];
+  plants.round({}, true);
+  const { index, attributes: { position } } = full.geometry;
+  for (let i = 0; i < full.count; i++) { full.getMatrixAt(i, m); for (let k = 0; k < (index ?? position).count; k++) { p.fromBufferAttribute(position, index ? index.getX(k) : k).applyMatrix4(m); out.push(p.x, p.y, p.z); } }
+  return out;
+}
+/** All that is drawn of a base with everything and a Garage at `level` near where they drive, its trees and boulders too, its lift down and its gate open. */
+export function drawn(level, near) {
+  const state = BASE_STATES[`garage${level}`];
+  const parts = piecesOf(state), pieces = {};
+  for (const [name, part] of Object.entries(parts)) if (part && !/^(post|port|cranes|cliff)/.test(name)) { const { s, glow } = drawPiece(name, part, bare); pieces[name] = { tris: [...s.pos, ...glow.pos], move: MOVED[name] }; }
+  pieces.trees = { tris: trees() };
+  return drawnBase(pieces, near);
+}
+const SLACK = 0.4; // units a skirt or a tread rides over: a lamp in the paving, the lift's ring
+/** Drives `way` as `shape` through `base`, looking every `step` s, and says what it strikes first, or null. */
+export function struck(base, way, shape, lifted, step, near) {
+  const o = {};
+  for (let t = 0; t <= way.lasts; t += step) {
+    way.at(t, o);
+    if (!near(o.x, o.z, 0) || (lifted && o.lift > 0.02 && o.y > 201.4)) continue; // (on the lift as it goes up or down, it stands as it was parked)
+    const hit = base.strike(shape, o, SLACK);
+    if (hit.deep > 0.12) return `${hit.name} ${hit.deep.toFixed(2)} deep at ${t.toFixed(1)} s, (${o.x.toFixed(1)}, ${o.z.toFixed(1)})`;
+    if (hit.rest !== null && hit.rest < -0.7) return `it hangs ${(-hit.rest).toFixed(2)} over the floor at ${t.toFixed(1)} s, (${o.x.toFixed(1)}, ${o.z.toFixed(1)})`;
+  }
+  return null;
+}
+/** Whether (x, z) is by the Garage, or within `r` of it: inside the wall and before the gate. */
+export const yard = (x, z, r) => Math.hypot(x + 262, z + 30) < 100 + r;

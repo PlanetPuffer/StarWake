@@ -2,39 +2,17 @@
 // is drawn, against all that is drawn; six at once without a jam; and nothing of it there for a base without a Garage.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GATES, LANDINGS, SPOTS, WAYS_BY_GARAGE, bare, brink, gateYaw, offWall } from '../src/gen/baseplan.js';
-import { GARAGE_GATE, GARAGE_PLACES, HALL, garagePlaces, liftAt } from '../src/gen/garageplan.js';
-import { drawPiece, piecesOf } from '../src/render/base/build.js';
+import { GATES, LANDINGS, SPOTS, WAYS_BY_GARAGE, brink, offWall } from '../src/gen/baseplan.js';
+import { GARAGE_GATE, GARAGE_PLACES, garagePlaces } from '../src/gen/garageplan.js';
+import { piecesOf } from '../src/render/base/build.js';
 import { BASE_STATES } from '../src/render/base/showing.js';
 import { HEAVY, MAKES, VEHICLES } from '../src/sim/base.js';
 import { COLUMNS, DRIVE, LEAF, bodyOf, offRoads, postFor, rollHome, rollOut, throughGate, wayHome, wayOut } from '../src/sim/garageways.js';
-import { CELL, drawnBase, vehicleShape } from './garagewayskit.js';
+import { CELL, drawn, struck, vehicleShape, yard } from './garagewayskit.js';
 
-const SIDES = LANDINGS.map(({ id }) => id), DOWN = liftAt(1).down - HALL.floor - liftAt(1).up;
-const gx = Math.cos(gateYaw(GARAGE_GATE.side)) * LEAF.open, gz = -Math.sin(gateYaw(GARAGE_GATE.side)) * LEAF.open;
-const MOVED = { garagelift: [0, DOWN, 0], gateleft: [-gx, 0, -gz], gateright: [gx, 0, gz] };
-/** All that is drawn of a base with everything and a Garage at `level` near where they drive, its lift down and its gate open. */
-function drawn(level, near, state = BASE_STATES[`garage${level}`]) {
-  const parts = piecesOf(state), pieces = {};
-  for (const [name, part] of Object.entries(parts)) if (part && !/^(post|port|cranes|cliff)/.test(name)) { const { s, glow } = drawPiece(name, part, bare); pieces[name] = { tris: [...s.pos, ...glow.pos], move: MOVED[name] }; }
-  return drawnBase(pieces, near);
-}
-const SLACK = 0.4; // units a skirt or a tread rides over: a lamp in the paving, the lift's ring
-/** Drives `way` as `shape` through `base`, looking every `step` s, and says what it strikes first, or null. */
-function struck(base, way, shape, lifted, step, near) {
-  const o = {};
-  for (let t = 0; t <= way.lasts; t += step) {
-    way.at(t, o);
-    if (!near(o.x, o.z, 0) || (lifted && o.lift > 0.02 && o.y > 201.4)) continue; // (on the lift as it goes up or down, it stands as it was parked)
-    const hit = base.strike(shape, o, SLACK);
-    if (hit.deep > 0.12) return `${hit.name} ${hit.deep.toFixed(2)} deep at ${t.toFixed(1)} s, (${o.x.toFixed(1)}, ${o.z.toFixed(1)})`;
-    if (hit.rest !== null && hit.rest < -0.7) return `it hangs ${(-hit.rest).toFixed(2)} over the floor at ${t.toFixed(1)} s, (${o.x.toFixed(1)}, ${o.z.toFixed(1)})`;
-  }
-  return null;
-}
+const SIDES = LANDINGS.map(({ id }) => id);
 /** How far (x, z) is from the line through `points`. */
 const along = (points, x, z) => Math.min(...points.slice(1).map(([bx, bz], i) => { const [ax, az] = points[i], ex = bx - ax, ez = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez))); return Math.hypot(x - ax - t * ex, z - az - t * ez); }));
-const yard = (x, z, r) => Math.hypot(x + 262, z + 30) < 100 + r;
 
 test('what each is taken to be is no less than what is drawn of it', () => {
   for (const make of MAKES) for (const id of Object.keys(VEHICLES)) {

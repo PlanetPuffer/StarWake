@@ -197,12 +197,13 @@ export function postFor(side, k, id) {
   return { x, z, yaw: yaw + Math.min(TOWARD, Math.max(-TOWARD, Math.atan2(Math.sin(by), Math.cos(by)))), out: yaw, s, off };
 }
 const YARD = [...here([NARROW, AROUND, ...TO_GATE]), gateBy(0)].map(([x, z]) => [x, z]), OUT = Object.freeze([...ROUND, ...Object.values(COLUMNS).flat().flatMap(([s, most]) => { const a = roundAt(s), b = roundAt(s, most); return [[a.x, a.z, true], [b.x, b.z]]; })]);
-/** How far (x, z) is from any way they drive in the open: what grows there leaves it free. */
+const ROUND_AT = garageAt(OPEN);
+/** How far (x, z) is from any way they drive in the open, and off the wider room where a heavy one turns right round: what grows there leaves it free. */
 export const offRoads = (x, z) => [YARD, OUT].reduce((least, way) => way.reduce((d, [bx, bz, begins], i) => {
   if (!i || begins) return d;
   const [ax, az] = way[i - 1], ex = bx - ax, ez = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez)));
   return Math.min(d, Math.hypot(x - ax - t * ex, z - az - t * ez));
-}, least), Infinity);
+}, least), Math.hypot(x - ROUND_AT[0], z - ROUND_AT[1]) - 8);
 /** The corners of the road round from the gate up to `s`, there and on by `more`. */
 const roadTo = (s) => { const { i } = roundAt(s); return ROUND.slice(1, i + 1).map(([x, z]) => [x, z, 26, road]); };
 
