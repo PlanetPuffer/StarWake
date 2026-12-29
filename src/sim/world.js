@@ -355,7 +355,7 @@ export const POINTS = Object.freeze({
   reflector: 200,
   reaver: 400, scrap: 50, // the rogues' frigate, above a gunboat; a plate it bolted on
   pdturret: 60, terracegun: 150, bay: 300, engine: 300, emitter: 250, firenode: 400, coolant: 200, // a capital ship's parts, paid as a boss's are (see capitalPay)
-  crawlerrack: 0, crawlergun: 0, // a command crawler's (warcrawler.js), which pay nothing yet
+  crawlerrack: 0, crawlergun: 0, // a command crawler's (warcrawler.js), which pay nothing
   lampgun: 150, breech: 500, recoilram: 250, keellens: 0, satdish: 0, satheart: 0, linewinch: 150, sterngate: 150, hornpeak: 50, sterndrive: 50, // a cruiser's (see cruiser.js, crescent.js)
   coupling: 0, forge: 0, // its finisher's: the finishing bonus pays for them (see finisher.js)
   root: 0, // a Hive-ark sac's, bared: its sac paid
@@ -3104,7 +3104,7 @@ export function createSim({
   }
 
   /**
-   * A surface's great walker (see gen/walkerpath.js): on a planet in a run that has no convoy, is nobody's home, has no dead one lying on it and is not held by the
+   * A surface's great walker (see gen/walkerpath.js): on a planet in a run that has no convoy, is nobody's home, and is not held by the
    * Bloom, or the shape `surface.walker` asks for anywhere. Placed after all else but the props, which keep off its beat; nothing is drawn for it but its own.
    */
   function placeWalker() {

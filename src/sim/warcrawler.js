@@ -94,7 +94,7 @@ export function createWarCrawlers(world, { armies, field, ground, call, rng }) {
       return rack.alive ? hullPoint(ship, rack.mouth, new Vector3()) : null;
     };
     c.flares = createFlares(ship, { sim, emit, newId: world.newId }, { ...CRAWLER_FLARES, theirs: (o) => against(c, o), aimed: (o) => isAt(c, o), mouth });
-    for (const g of [v, ...guard]) ground.known(g.ship, a.side);
+    for (const g of [v, ...guard]) ground.known(g.ship, a.side, g.kind);
     return Object.assign(c, { ship, v, guard, driven });
   }
 

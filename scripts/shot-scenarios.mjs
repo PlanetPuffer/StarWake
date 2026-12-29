@@ -7673,7 +7673,7 @@ export const SCENARIOS = {
         { call: `(starwake.jumpToSector(${war}, { planet: true, boss: null, spaceWaves: 2, front: { theirs: '${side === 'hegemony' ? 'compact' : 'hegemony'}', role: 'attack' } }), starwake.advance(3), 'ok')` }, { wait: 500 }, { shot: 'above' },
         ...['yours', 'theirs'].flatMap((whose) => [{ call: `starwake.groundWar('attack', ${war}) ? 'ok' : 'FAIL: no battle'` }, { call: 'starwake.advance(6)' }, { call: ends(whose) }, { settle: 3 }, { shot: whose === 'yours' ? 'won' : 'lost' }]),
         { call: `starwake.jumpToSector(${war}, { planet: false })` }, { call: CARD_SAYING(war, '/FRONT LINE/') }, { settle: 4 }, { wait: 1200 }, { shot: 'map' },
-        { call: `starwake.jumpToSector(${war}) || 'FAIL: jumpToSector refused'` }, { settle: 1 },
+        { call: `(() => { window.dispatchEvent(new Event('pagehide')); return starwake.mode === 'route' ? 'FAIL: the map is still up' : 'ok'; })()` }, { wait: 600 }, // (the run ends: the map goes)
         { call: `starwake.showRunOver(${JSON.stringify(books)}, { still: true }) ?? 'ok'` }, { wait: 300 }, { call: `document.querySelector('#btn-details').click() ?? 'ok'` }, { wait: 300 }, { shot: 'books' },
       ];
     },
