@@ -1800,6 +1800,18 @@ const STILL_SPACE = `(() => {
   return 'ok';
 })()`;
 
+/** A mimic lying on the ground, as a sector of an alien world has them. */
+const GROUND_MIMIC = `(() => {
+  const sw = starwake, { sim } = sw;
+  sim.invincible = true;
+  for (const e of sim.enemies) if (e.alive) e.alive = false;
+  const V = sim.player.flight.position.constructor, e = sim.spawnEnemy('mimic', new V(260, sim.terrain.surfaceAt(260, 260), 260)); // (spawnGround is for what stands on a foot)
+  e.flight.position.y += e.radius * 0.4;
+  e.flight.velocity.set(0, 0, 0);
+  (window.__still = {}).mimic = { pos: e.flight.position, radius: e.radius, ship: e };
+  return 'ok';
+})()`;
+
 /** Still creature `name` of STILL_ROW (all as they are) stood as `say` (a body given its handle `u` and its radius `r`) says, on the drawn frame. */
 const STANDS = (name, say) => `(() => {
   const sw = starwake, { ship } = window.__still['${name}'];
@@ -7066,9 +7078,9 @@ export const SCENARIOS = {
       const kinds = (process.env.KINDS ?? 'ground,space').split(','), near = (name, off, shot) => [{ call: BY_FLOATING(`window.__still['${name}']`, off) }, HUD_OFF, { shot: `${name}-${shot}` }];
       const both = (names) => names.flatMap((name) => [...near(name, 3, 'near'), ...near(name, name === 'spore' ? 40 : 14, 'usual')]);
       return [
-        ...launchRun(side, 9), ...invincible,
+        ...launchRun(side, 9), ...invincible, { call: `(starwake.gfx.setQuality('${process.env.QUALITY ?? 'high'}'), 'ok')` },
         ...(kinds.includes('ground') ? [...SURFACE('alien'), CALM, { call: STILL_ROW }, { settle: 1.5 }, { call: `(starwake.loop.setPaused(true), 'ok')` }, ...both(['spitter', 'eggsac', 'broadhive', 'tallhive', 'pod', 'spire']), { call: BY_FLOATING(`window.__still.pod`, 26) }, HUD_OFF, { shot: 'nest' }, { call: `(starwake.loop.setPaused(false), 'ok')` }] : []),
-        ...(kinds.includes('space') ? [{ call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedWith('belt', (plan) => plan.material === 'rock', seed ?? 5) }), `starwake.sim.plan.environment === 'belt'`) }, { settle: 3 }, { call: STILL_SPACE }, { call: MANY_FRAMES }, ...both(['mimic', 'jelly', 'spore', 'awake'])] : []),
+        ...(kinds.includes('space') ? [{ call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedWith(process.env.SKY ?? 'belt', (plan) => plan.material === 'rock', seed ?? 5) }), `starwake.sim.plan.environment === '${process.env.SKY ?? 'belt'}'`) }, { settle: 3 }, { call: STILL_SPACE }, { call: MANY_FRAMES }, ...both(['mimic', 'jelly', 'spore', 'awake'])] : []),
       ];
     },
   },
@@ -7078,7 +7090,7 @@ export const SCENARIOS = {
     steps: ({ side }) => {
       const kinds = (process.env.ROOTED ?? 'spitter,eggsac,broadhive,tallhive').split(','), by = (name, off, up) => ({ call: BY_FLOATING(`window.__still.${name}`, off, 1.1, up) });
       return [
-        ...launchRun(side, 9), ...invincible, ...SURFACE(process.env.BIOME ?? 'alien'), CALM, { call: STILL_ROW }, { settle: 1.5 }, { call: `(starwake.loop.setPaused(true), 'ok')` },
+        ...launchRun(side, 9), ...invincible, { call: `(starwake.gfx.setQuality('${process.env.QUALITY ?? 'high'}'), 'ok')` }, ...SURFACE(process.env.BIOME ?? 'alien'), CALM, { call: STILL_ROW }, { settle: 1.5 }, { call: `(starwake.loop.setPaused(true), 'ok')` },
         ...kinds.flatMap((name) => [
           ...Object.entries(STOOD).flatMap(([as, say]) => [by(name, 2.7, 0.62), { call: STANDS(name, say) }, by(name, 2.7, 0.62), HUD_OFF, { shot: `${name}-${as}` }]),
           { call: STANDS(name, '') }, by(name, 14, 0.5), HUD_OFF, { shot: `${name}-far` },
@@ -7099,7 +7111,7 @@ export const SCENARIOS = {
     },
   },
   mimic: {
-    describe: 'a wild mimic among its field (--gpu --sheet): asleep, bursting, awake, about to bite, struck, from beside and behind and from the usual distance asleep and awake; STUFF=rock (ice, metal, carbon), ENV=belt (ringed, nebula, corona)',
+    describe: 'a wild mimic among its field, or with GROUND=alien one lying on a world (--gpu --sheet; QUALITY=low): asleep, bursting, awake, about to bite, struck, from beside and behind and from the usual distance asleep and awake; STUFF=rock (ice, metal, carbon), ENV=belt (ringed, nebula, corona)',
     sheet: { columns: 5, kb: 900 },
     steps: ({ side, seed }) => {
       const stuff = process.env.STUFF ?? 'rock', env = process.env.ENV ?? 'belt', shots = {
@@ -7107,10 +7119,12 @@ export const SCENARIOS = {
         beside: [0.8, 3.2, 1.6], behind: [0.8, 3.2, 2.7], 'asleep-usual': [0, 16, 0.6], 'awake-usual': [0.8, 16, 0.6], 'biting-usual': [1, 16, 0.3],
       };
       return [
-        ...launchRun(side, 9), ...invincible,
+        ...launchRun(side, 9), ...invincible, { call: `(starwake.gfx.setQuality('${process.env.QUALITY ?? 'high'}'), 'ok')` },
+        ...(process.env.GROUND ? [...SURFACE(process.env.GROUND), CALM, { call: GROUND_MIMIC }, { call: MANY_FRAMES }, ...['asleep', 'awake', 'asleep-usual', 'awake-usual'].flatMap((shot) => [{ call: MIMIC(...shots[shot]) }, HUD_OFF, { shot: `ground-${shot}` }])] : [
         { call: JUMP(6, JSON.stringify({ planet: false, twist: null, battle: null, capital: null, boss: null, mix: { kind: 'solo', wing: 0 }, territory: null, sectorSeed: seedWith(env, (plan) => plan.material === stuff, seed ?? 5) }), `starwake.sim.plan.environment === '${env}'`) },
         { settle: 3 }, { call: STILL_SPACE }, { call: MANY_FRAMES }, { call: `(starwake.loop.setPaused(true), 'ok')` },
         ...Object.entries(shots).flatMap(([shot, how]) => [{ call: MIMIC(...how) }, HUD_OFF, { shot }]),
+        ]),
       ];
     },
   },
