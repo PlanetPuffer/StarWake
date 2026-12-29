@@ -41,6 +41,9 @@ import { MIRROR_R, PRISM_REACH, SHIP_REACH, prismPlan, prismShipPlan } from './w
  */
 export const OVARCH_GROWN = 33;
 
+/** How far a cruiser's marker reaches (cruiserabove.js): big, so that any gun meets it. */
+export const MARKER_R = 14;
+
 export const ROLE_RADIUS = {
   wayfarer: [2.6, 3.2], interceptor: [2.3, 2.8], gunship: [3.3, 3.9], tendership: [2.8, 3.4], nightjar: [2.2, 2.6], mattock: [3.6, 4.2], shepherd: [3, 3.6], ironclad: [3.8, 4.4], grafter: [2.8, 3.4], switchblade: [3.8, 4.3], starwake: [9.8, 9.8], // there is one
   dart: [1.5, 2.5], strafer: [3, 4.5], grazer: [3.2, 3.8], rammer: [2, 3],
@@ -53,7 +56,7 @@ export const ROLE_RADIUS = {
   turret: [3.4, 3.9], hangar: [8, 9.6], carrier: [222, 222], deckgun: [12, 12], vent: [6.4, 7.4],
   dreadnought: [235, 235], broadside: [16, 16], slab: [24, 24], rack: [13, 13], core: [14, 14], bridge: [12, 12], // one size, as they are drawn (gen/warships)…
   arsenal: [141, 141], frame: [20, 20], hatch: [14, 14], rockets: [12, 12], // …the Arsenal's…
-  droneswarm: [8, 8], commanddrone: [9, 9], // the Swarm, never drawn as one ship, and its command drones (drawn by render/droneswarmview.js)
+  droneswarm: [8, 8], commanddrone: [9, 9], marker: [MARKER_R, MARKER_R], // the Swarm, never drawn as one ship, and its command drones (drawn by render/droneswarmview.js); what a cruiser lets down over your base (render/cruiserabove.js)
   stormfort: [224, 224], stormcoil: [38, 38], speargun: [16, 16], stormrod: [53, 53], // …the Storm Fort's…
   organ: [ORGAN_REACHES, ORGAN_REACHES], organgun: [ORGAN_GUN.radius, ORGAN_GUN.radius], organsat: [SAT_RADIUS, SAT_RADIUS], organbay: [BAY_RADIUS, BAY_RADIUS], fork: [GUARD_RADIUS.fork, GUARD_RADIUS.fork], anvil: [GUARD_RADIUS.anvil, GUARD_RADIUS.anvil], // …the Organ's…
   devilfish: [125, 125], rayhorn: [60, 60], raywing: [60, 60], raytail: [60, 60], // …the Devilfish's, its parts sized by the rig that bends them…
@@ -1695,6 +1698,11 @@ function droneSwarmDesign() {
   return { design: 'ranks', parts, engines: [], guns: [] };
 }
 
+/** A cruiser's marker, as it is hit: its drum or lens, with the claws or the ring round it (its drawing: gen/shipkit/marker.js). */
+function markerDesign() {
+  return { design: 'marker', parts: [part('body', 'box', [12, 15, 12], [0, 0, 0]), part('claws', 'box', [24, 8, 24], [0, 1.5, 0], { material: 'metal' })], engines: [], guns: [] };
+}
+
 /** A command drone: a lantern between two plates, a big pod at each corner and a mast above and below. */
 function commandDroneDesign() {
   const parts = [
@@ -1933,7 +1941,7 @@ function gearDesign(r) {
 }
 
 const DESIGNS = {
-  droneswarm: [droneSwarmDesign], commanddrone: [commandDroneDesign],
+  droneswarm: [droneSwarmDesign], commanddrone: [commandDroneDesign], marker: [markerDesign],
   wayfarer: [wayfarerDesign], interceptor: [interceptorDesign], gunship: [gunshipDesign],
   tendership: [tendershipDesign], nightjar: [nightjarDesign], mattock: [mattockDesign], shepherd: [shepherdDesign], ironclad: [ironcladDesign], grafter: [grafterDesign], switchblade: [switchbladeDesign], starwake: [starwakeDesign],
   // The shared raider roles (dart to buzzsaw) and the side-unique ones have no designs here: only a side builds them (see sidekits.js).

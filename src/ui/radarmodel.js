@@ -104,6 +104,8 @@ export function radarBlips(sim, me, incoming, out, taken = null) {
   if (sim.station?.alive && !add(sim.station.flight.position, 'square', sim.station.palette.glow, true)) return n; // a defend's, as a freighter
   if (sim.decoy?.alive && !add(sim.decoy.flight.position, 'dot', ALLY_COLOR, false, false, true)) return n;
   if (sim.baseFight) for (const { at, what } of sim.baseFight.posts.marks) if (!add(at, 'square', what === 'post' ? ALLY_COLOR : SIDE_MARKS[sim.baseFight.by].color, true, what === 'landing')) return n;
+  const marked = sim.baseFight?.above?.mark; // what their cruiser's next shot is for, while its marker is out: it pulses in a ring, as one left at the tower does
+  if (marked && sim.baseFight.above.lost === null && !add(marked.pos, 'square', SIDE_MARKS[sim.baseFight.by].color, true, false, true, true)) return n;
   for (const p of sim.pods) if (drifting(p) && !add(p.pos, 'plus', ALLY_COLOR, true)) return n;
   for (const p of sim.pickups) if (p.alive && !add(p.pos, 'plus', DROP_COLORS[p.kind], false)) return n;
   sim.ordnance.forEachActive((o) => {
