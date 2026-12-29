@@ -39,6 +39,7 @@ import { FORTS } from '../../src/gen/forts/index.js';
 import { WALKER_DESIGNS, WALKER_ROOM } from '../../src/gen/walkers/index.js';
 import { CARRIERS } from '../../src/gen/warships/carrier.js';
 import { BARGE } from '../../src/gen/warships/barge.js';
+import { PLATE_UNIT, fireDrum, riotPlate } from '../../src/gen/warships/bargesmall.js';
 import { ORGAN } from '../../src/gen/warships/organ.js';
 import { ORGAN_RACKS, ROWS } from '../../src/gen/warships/organracks.js';
 import { ORGAN_SATS } from '../../src/gen/warships/organsats.js';
@@ -247,6 +248,7 @@ const ALL = [
   { name: 'arsenal', warship: ARSENAL, show: { kind: 'warship', id: 'arsenal' } },
   ...[1, 2, 3].map((n) => ({ name: `carrier ${n}`, warship: CARRIERS[n], show: { kind: 'warship', id: `carrier ${n}` } })),
   { name: 'barge', warship: BARGE, show: { kind: 'warship', id: 'barge' } },
+  { name: 'barge riot plate', draw: riotPlate, unit: PLATE_UNIT, paints: BARGE.look.paints }, { name: 'barge fire drum', draw: fireDrum, unit: BARGE.unit, paints: BARGE.look.paints },
   { name: 'organ', warship: ORGAN, show: { kind: 'warship', id: 'organ' }, allow: ['other', 'box', 'rod'].map((part) => ({ kind: 'flat', part, why: 'all of it buried in the hull, and left out (organparts.js buriedIn)' })).concat({ kind: 'inside-out', part: 'the hull', why: 'open where a face nobody sees is left out, which reads as its back' }) },
   { name: 'organ satellites', warship: ORGAN_SATS, allow: [1, 2, 3, 4, 5].map((n) => ({ kind: 'loose', part: `sat-${n}`, why: 'six that fly apart, in one drawing' })) },
   { name: 'organ racks', warship: ORGAN_RACKS, allow: [...ROWS, 'ladders'].map((part) => ({ kind: 'loose', part, why: 'guards that hang apart, their diamonds free between their prongs, on ladders the fort\'s own roof holds' })) },

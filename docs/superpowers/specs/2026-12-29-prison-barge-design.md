@@ -1,6 +1,6 @@
 # The prison barge: the rogues' boss
 
-Status: design approved on its film (29 Dec 2026); PRs 1 and 2 built (see Built). The film's design is `docs/mockups/rogue-boss/barge-sheet.js`.
+Status: design approved on its film (29 Dec 2026); PRs 1 to 3 built (see Built). The film's design is `docs/mockups/rogue-boss/barge-sheet.js`.
 
 ## 1. The owner's words
 
@@ -62,10 +62,13 @@ begins on somebody she holds.
   you circle faster than she turns), for as long as that takes and 7 s more; where there is room (see Built, her course).
 - **Rocket drums** (PR 2): eight rockets a drum, one after another, that can be shot down; a drum refills in 9 s. The drums take turns: 0.9 s to bear, a rocket every 0.42 s, 3.4 to 2.2 s
   by stage to the next one's. 215 a second, turning at 1 radian a second for 6.5 s; 12 damage each before the sector's scale; from 150 to 1,100 off.
-- **Broadside** (PR 3): the windows of one side light from bow to stern, then fire in that order; the gap between two decks is the way through.
+- **Broadside** (PR 3): from stage 2, every 13, 11, 9 s, at one off either flank, up to 620 out from it and within 34 degrees over or under. The cell windows of that side light from bow to stern, 2 s before
+  each fires, over 1.3 s; then they fire in that order, three rounds each, 330 a second, 15 damage each before the sector's scale. Two sheets, one from each deck: one is laid where you will be half a second before the first
+  shot, the other opens away from it; the gap between the two is the way through.
 - **Corkscrew** (PR 2): a drum's eight at once, winding round one line; through the middle or wide of it. In place of a salvo every 16 s, 12 in her last stage, at one 300 to 950 off. The drum spins
   1.9 s while its way is seen, and that stands still for the last 0.6; 55 round, 230 a second, 24 damage each.
-- **Fire drums** (PR 3): rolled off the stern, burning where they stop; shot early they go off among her own.
+- **Fire drums** (PR 3): from stage 3, every 14 and 11 s, at one astern of her, 40 to 640 from the rack. It rattles 1.2 s, then six roll off, 0.32 s apart. Each stops 1.9 s later near where you are bound and burns 7 s, 40 round, 5 damage each
+  0.4 s. Shot, one goes off early: 20 to you and yours within 75, 60 to what is hers, and another within 75 goes with it.
 - **Scrap storm** (PR 4): what broke off swirls round her for the last stage, with holes that pass over you.
 
 ### Ways out of the beam, any one enough
@@ -77,7 +80,9 @@ And the emitter can be shot off for good.
 
 ## 5. Her waves
 
-- **The riot line** (PR 3): six to nine small rogue ships side by side with plates before them, that walk at you and break up when three are down.
+- **The riot line** (PR 3): in stages 2 and 3, the first 1 to 3.5 s into stage 2, another 34 s after the last has none left. Six or seven small rogue ships, up to nine from sector 8 where the field has room, come out of the hatch at the back of her yard three
+  abreast, draw up side by side over her, 20 apart, and come on at 62 a second behind riot plates, turning slowly (0.32 a second), firing within 480. A plate stops 65% of what comes from within 65 degrees of its ship's nose, up to 26 before the sector's
+  scale, and breaks. With three down, or 18 s after it drew up, the line breaks up, the plates are let go, and those left fight as any rogue does.
 - **The elites** (PR 4): two, flying as a pair, their ships drawn from the rogues' own pool each time. (The pair is our pick, for the owner to confirm.)
 
 ## 6. The whole squadron
@@ -160,4 +165,25 @@ see and hold their fire. Her stages come and quicken both attacks. She is in no 
 - **A salvo's rockets** are missiles as any other's: flares, decoys, a shot, an EMP and point defence do to them what they do elsewhere; cloaked, you are sent no more. One salvo in four is for a wingman, as
   every boss's attacks (`bossquarry.js`), told him and said in the comms. As she goes down they lose you and fly on, as an Arsenal's do.
 - **Her length**, `bossfights.mjs`, 2 seeds, full kits: 43 to 60 s at each of sectors 4, 8 and 12, half 53 to 61, stock 80, 91 and 101. Less hull alone did not do it at sector 8 (2,700 of 3,800 gave 57 to 76): most of her length was what
-  she lets through a second, so from sector 8 she has 2,400, and hardens later; before that 1,900. All her attacks are kept.
+  she lets through a second, so from sector 8 she has 2,200 (2,400 before her riot line came), and hardens later; before that 1,800 (1,900). All her attacks are kept.
+
+**PR 3** (branch `barge-line`): the riot line of section 5 (`src/sim/bargeriot.js`), the broadside (`bargebroadside.js`) and the fire drums (`bargefuel.js`) of section 4. Rulings and figures:
+
+- **One at a time** (`bargeturns.js`): the holding beam, the corkscrew, the broadside, the fire drums and the riot line as it comes out take turns, 1.2 s apart, and none comes twice running at the same ship while another could come between (after 9 s it may).
+  One called off before it fired took no turn. Nothing that holds or closes a way begins at one with a fire or the line close by. Her scrap guns and salvos keep clocks of their own.
+- **How many ride in the line** (the coordinating session's ruling): six or seven in a plain sector, eight or nine now and then from sector 8 where the field has room; the most ships in a fight stays as it is, and the line's places in it are kept from when the hatch opens. Darts, and from sector 6 strafers two times in five. Killed for points once each, however
+  often a line comes. If whoever it comes at falls, it turns on you. Her fall ends them as an Organ's guards are ended: dark, each bursting in its turn.
+- **A plate slows, never blocks**: from above, from the side and from behind it does nothing, a heavy shot goes on through what is left of it, and what burns on the ship goes round it.
+- **The broadside covers her flanks** close in, where no drum sees, and the fire drums her stern, behind the tower: at rest dead astern, off a flank or hard against it, what is meant for there comes every cycle of it (within some 15 of her ribs nearly all the shots pass by: she fires there and seldom hits). Two places are left where only the riot line comes, and nothing in her
+  last stage, to one who could stay there as she turns: close under her (120 to 300 below), and off either quarter of her stern, by the end of her cell block (off the right one her beam looks for you and does not catch you). Every shot leaves a window you see lit and passes through
+  nothing of hers. Each window the sim fires from is a pane of glass that is drawn and can be seen from outside (tested against her triangles).
+- **A fire drum is one of the world's mines**, so that any shot finds it. It hurts her own as well, the riot line and her hull.
+- **Whom they go for**: a squadmate one time in four, as every boss's attacks; he is told, and it is said in the comms whose it is. None begins at one she cannot see; a broadside or fire drums not yet gone are called off as you cloak, and
+  those of the line hold their fire. All three go for a decoy while one flies.
+- **Heard and said** (`src/audio/bargeear.js`, `messages.js`): a siren as the hatch opens, the windows' whine as they light, the drums coughing alight on the rack; each its own, over by the time it can hurt. One line each in the comms, shorter after the first
+  time. Nothing in the middle of the screen.
+- **Her end**: the drums go with her at once, and no fire is left over the store or the jump; not another window fires.
+- **Her length**, `bossfights.mjs`, 2 seeds at sectors 4 and 8: full kits 40 to 61 s (acid 61 at sector 4, the arc gun 61 at 8, the rest 58 or under), stock 79 and 88, with 1,800 of hull and 2,200 from sector 8.
+- **A frame** at 1728x1000, ratio 2: 5.8 ms on High and 2.2 on Low with her line out and her broadside in the air, 6.5 and 2.3 with your eye among six fires (whole and quiet, 5.8 and 2.3; 12 is the most). No frame is late as the first line, broadside or fire
+  drums come (`bossframes`, High and Low). Every other fight is the same to the last bit (`simtrace`).
+- **Rocks**: in 20 real sectors with nobody shooting, 4 of 132 in the line were lost to rocks on their way at you, and no line broke up for it.

@@ -3,7 +3,8 @@
 // her stern; a battery of scrap guns at the head of the yard. `BARGE` is her design, as render/warship.js builds it. Where everything stands,
 // and what the sim flies: bargelayout.js. What she is built of: bargeparts.js.
 import { BLACK, GREY, TAU, WHITE, armoured, bars, beam, box, cabin, cable, cutBox, flood, hash, hazard, lights, loft, louvres, mainGun, pipes, placed, rolled, smallGun, tinyGun, truss } from './bargeparts.js';
-import { BANKS, BARRELS, BELLS, CATCH, DRUM, DRUMS, FITTINGS, FUEL, LIES, ROCKET, SCARS, UNIT, pieceOf } from './bargelayout.js';
+import { fuel } from './bargesmall.js';
+import { BANKS, BARRELS, BELLS, BOARDS, CATCH, CELLS, DRUM, DRUMS, FITTINGS, FUEL, HATCH, LIES, RACK, RIBS, ROCKET, SCARS, UNIT, pieceOf } from './bargelayout.js';
 
 const CHAMBERS = DRUM.tubes, BORE = LIES[1]; // a drum's chambers, and how far out from its middle they are bored
 
@@ -55,14 +56,14 @@ function tower(k) {
 function* block(k, s) {
   const x = s * 25; armoured(k, [[-40, cutBox(8, 9, 1.8, x, 0)], [46, cutBox(8, 9, 1.8, x, 0)]], { of: GREY, salt: 7 + s, across: 3, long: 4.6, faces: [0, 1, 7, 3, 4, 5], ends: ['dark', 'dark'], rise: 0.26 });
   yield;
-  placed(k, [x + s * 8.6, -6.4, 3], s > 0 ? 0 : Math.PI, () => bars(k, 2, 28, 5 + s)); placed(k, [x - s * 8.6, -6.4, 8], s > 0 ? Math.PI : 0, () => bars(k, 2, 24, 9 + s));
+  placed(k, [x + s * 8.6, -6.4, 3], s > 0 ? 0 : Math.PI, () => bars(k, CELLS.decks, CELLS.across, 5 + s)); placed(k, [x - s * 8.6, -6.4, 8], s > 0 ? Math.PI : 0, () => bars(k, 2, 24, 9 + s));
   yield;
-  for (const [i, z] of [-41, -19.5, 3, 25.5, 47].entries()) { beam(k, [x + s * 9.8, 8.4, z], [x + s * 9.8, -8.6, z], 1.5, 2.2, { up: [0, 0, 1], of: i % 2 ? BLACK : GREY, salt: i, small: 0.3 }); beam(k, [x + s * 9.6, 8.6, z], [x + s * 2, 11, z], 1.2, 2, { up: [0, 0, 1], of: BLACK, salt: i + 9 }); for (const y of [7, -7]) box(k, [3.6, 1.8, 5], [x + s * 10, y, z], 'dark', { cut: 0.3 }); }
+  for (const [i, z] of RIBS.entries()) { beam(k, [x + s * 9.8, 8.4, z], [x + s * 9.8, -8.6, z], 1.5, 2.2, { up: [0, 0, 1], of: i % 2 ? BLACK : GREY, salt: i, small: 0.3 }); beam(k, [x + s * 9.6, 8.6, z], [x + s * 2, 11, z], 1.2, 2, { up: [0, 0, 1], of: BLACK, salt: i + 9 }); for (const y of [7, -7]) box(k, [3.6, 1.8, 5], [x + s * 10, y, z], 'dark', { cut: 0.3 }); }
   // Her two prows, blunt and burnt black, that hold the yard's mouth between them.
   yield;
   const p = armoured(k, [[-66, cutBox(4.4, 6.6, 1.6, x + s * 1.6, 0.4)], [-60, cutBox(7, 9, 2, x + s * 0.6, 0)], [-40, cutBox(8.8, 10.4, 2.2, x, 0)]], { of: s > 0 ? BLACK : GREY, salt: 21 + s, across: 3, long: 4, faces: [0, 1, 2, 3, 4, 5, 6, 7], ends: ['dark', 'dark'], rise: 0.3 }); hazard(k, p, 0, [-48, -43], [0.04, 0.96], { bar: 0.7 }); for (const j of [2, 6]) lights(k, p, j, 0.55, [-58, -42], { gap: 1.4, wide: 0.5, tall: 0.4, off: 0.3, on: 0.5, salt: j }); box(k, [9, 11, 1.6], [x + s * 1.4, 0.2, -66.6], 'patch', { cut: 1.4 });
   yield;
-  if (s < 0) { [[2, -4, 8, 9, 'accent', 0.1], [-2.6, 3, 7, 8, 'primer', -0.12], [3, 6, 6, 6, 'patch', 0.2]].forEach(([y, z, h, l, paint, a], q) => box(k, [0.7, h, l], [x - 10.4 - q * 0.2, y, 14 + z], paint, { cut: 0.15, rot: [a, 0, 0] })); }
+  if (s < 0) { BOARDS.forEach(([y, z, h, l, paint, a], q) => box(k, [0.7, h, l], [x - 10.4 - q * 0.2, y, z], paint, { cut: 0.15, rot: [a, 0, 0] })); }
   yield;
   for (const z of s > 0 ? [-11, 16, 34] : [-32, 6, 40]) tinyGun(k, [x + s * 4, 9.4, z], [0, 1, 0], s * 0.8, 1.7); k.repainted(s > 0 ? { body: 'iron', patch: 'keen' } : {}, () => mainGun(k, [x, 9.6, s > 0 ? 4 : 28], [0, 1, 0], { r: 2.4, yaw: 0.6, pitch: 0.12, square: true })); pipes(k, [[x - s * 5, 9.8, -36], [x - s * 5, 9.8, 44]], 0.34, 2, { side: [0, 1, 0] });
 }
@@ -122,8 +123,37 @@ function mast(k) {
   k.turned(([a, b, c]) => [x + a, top + b, z + c], () => k.drum([0, 0], [[-3, 5, 5, 'dark'], [-2, 8.6, 8.6, 'patch'], [-0.6, 8.6, 8.6, 'metal'], [-0.4, 8.5, 8.5, 'dark'], [-0.4, 0.01, 0.01, 'dark']], { stand: [0, 0], seg: 26, both: false }));
   for (const a of [-1, 1]) for (const b of [-1, 1]) k.rod([x + a * 5.2, y, z + b * 6], [x + a * 5.4, top - 2.6, z + b * 4.4], 0.5, { seg: 6, paint: 'metal' });
 }
-/** A fuel drum standing at the origin: red, two ribs, a yellow band. */
-const fuel = (k) => k.drum([0, 0], [[-1.9, 1.3, 1.3, 'primer'], [-0.66, 1.3, 1.3, 'primer'], [-0.56, 1.42, 1.42, 'accent'], [0.56, 1.42, 1.42, 'accent'], [0.66, 1.3, 1.3, 'primer'], [1.8, 1.3, 1.3, 'metal'], [1.8, 0.01, 0.01, 'dark']], { stand: [0, 0], seg: 10, both: false });
+/** The hatch at the back of her yard: a frame of striped beams with lamps in it that light as it opens, dark behind, and a slatted door that swings up out of the way. */
+function hatch(k, rig) {
+  const { wide, sill, head, face, back } = HATCH, z = (face + back) / 2, long = back - face, high = head - sill;
+  for (const s of [-1, 1]) {
+    armoured(k, [[face, cutBox(1.1, (head + 9) / 2, 0.3, s * (wide + 1.1), (head - 5.4) / 2)], [back, cutBox(1.1, (head + 9) / 2, 0.3, s * (wide + 1.1), (head - 5.4) / 2)]], { of: BLACK, salt: 61 + s, across: 2, long: 2.4, small: 0.2, rise: 0.12 });
+    for (let i = 0; i < 4; i++) box(k, [0.3, high / 4 - 0.5, 0.3], [s * (wide + 1.1), sill + (i + 0.5) * high / 4, face - 0.05], 'accent', { cut: 0.05 });
+    k.rod([s * (wide - 0.3), sill, back - 1], [s * (wide - 0.3), head, back - 1], 0.3, { seg: 6, paint: 'metal' });
+  }
+  const top = armoured(k, [[face, cutBox(wide + 2.2, 0.9, 0.3, 0, head + 0.9)], [back, cutBox(wide + 2.2, 0.9, 0.3, 0, head + 0.9)]], { of: BLACK, salt: 64, across: 4, long: 2.4, small: 0.2, rise: 0.12 });
+  hazard(k, top, 0, [face + 0.5, back - 0.6], [0.05, 0.95], { bar: 0.6 });
+  box(k, [2 * wide, sill + 7.4, long], [0, (sill - 7.4) / 2, z], 'dark', { cut: 0.2 });
+  box(k, [2 * wide, 0.16, long - 0.6], [0, sill + 0.05, z], 'metal', { cut: 0 });
+  box(k, [2 * wide, high, 0.3], [0, (sill + head) / 2, back + 0.2], 'soot', { cut: 0 });
+  rig.act('hatch', {}, () => {
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) box(k, [0.8, 0.8, 0.4], [s * (wide + 1.1), sill + 0.6 + i * (high - 1.2) / 2, face - 0.5], 'lamp', { cut: 0.1 });
+    for (let i = 0; i < 5; i++) box(k, [0.24, 0.2, long - 1.4], [(i - 2) * wide * 0.42, sill + 0.2, z], 'lamp', { cut: 0 });
+  });
+  rig.act('hatch', { how: 'turn', hinge: [0, head - 0.2, face + 0.3], axis: [1, 0, 0], turn: 1.6 }, () => {
+    for (let i = 0; i < 6; i++) box(k, [2 * wide - 0.3, high / 6 - 0.12, 0.5], [0, sill + 0.1 + (i + 0.5) * (high - 0.3) / 6, face + 0.35], i % 3 === 1 ? 'accent' : i % 2 ? 'patch' : 'primer', { cut: 0.12 });
+    for (const s of [-1, 1]) box(k, [0.7, high - 0.6, 0.3], [s * wide * 0.55, (sill + head) / 2 - 0.1, face], 'metal', { cut: 0.08 });
+  });
+}
+/** The rack on her stern, two rails on posts aft over its edge, and the house her fire drums roll out of. */
+function rack(k) {
+  const { x, y, end, house: [z0, z1] } = RACK, low = y - 1.42;
+  for (const s of [-1, 1]) { beam(k, [x + s * 1.5, low - 0.35, z1 - 1], [x + s * 1.5, low - 0.35, end], 0.3, 0.34, { of: BLACK, long: 3, small: 0.2, salt: 70 + s }); k.rod([x + s * 2.3, y - 0.2, z1], [x + s * 2.3, y - 0.2, end], 0.16, { seg: 6, paint: 'accent' }); for (let i = 0; i < 4; i++) k.rod([x + s * 2.3, 9.6, z1 + 1 + i * 5.2], [x + s * 2.3, y - 0.1, z1 + 1 + i * 5.2], 0.2, { seg: 6, paint: 'metal' }); }
+  for (let i = 0; i < 4; i++) box(k, [4.4, 0.4, 0.6], [x, low - 0.8, z1 + 1 + i * 5.2], 'dark', { cut: 0.1 });
+  const roof = armoured(k, [[z0, cutBox(3, 2.8, 0.7, x, 12.6)], [z1, cutBox(3, 2.8, 0.7, x, 12.6)]], { of: [['primer', 0.6], ['patch', 0.4]], salt: 77, across: 2, long: 2.4, faces: [0, 1, 2, 6, 7], ends: ['dark', 'dark'], rise: 0.16 });
+  hazard(k, roof, 0, [z0 + 0.4, z1 - 0.4], [0.06, 0.94], { bar: 0.5 });
+  box(k, [4.4, 3.3, 0.3], [x, y, z1 + 0.05], 'soot', { cut: 0.3 });
+}
 /** Where drum `i` stands in her yard. */
 const fuelAt = (i) => [((i % 8) - 3.5) * 3.35 + (hash(i, 1) - 0.5) * 0.4, -5.4, -8 + Math.floor(i / 8) * 5 + (hash(i, 2) - 0.5) * 0.7];
 
@@ -138,6 +168,9 @@ function* draw(k, rig) {
     rig.act(`bank-${i + 1}`, { when: 'gone' }, () => { for (const b of barrels) burst(k, BARRELS[b], b); });
   });
   mast(k);
+  rack(k);
+  yield;
+  hatch(k, rig);
   yield;
   for (const [i, d] of DRUMS.entries()) {
     swivel(k, rig, `drum-${i + 1}`, { ...d, s: DRUM.s }, () => foot(k, 9.6, DRUM.high, BLACK), () => { cradle(k); for (const s of [-1, 1]) box(k, [0.5, 1, 3], [s * 8.4, 2, -5], 'lamp', { cut: 0.1 }); }, stumps(9.6), () => {
