@@ -12,7 +12,7 @@ import { DT, arena, controls, landed, openSpace } from './simkit.js';
 
 const did = (events, what) => events.filter((e) => e.type === 'storm' && e.what === what);
 const layers = (ship) => ship.dmg.hull + ship.dmg.shield;
-const FIRST = 11.6; // its first great strike lands this long after its cloud begins
+const FIRST = 11.1; // its first great strike lands this long after its cloud begins
 const LONGEST = 47; // three great strikes, and the fort up again
 
 /** A Storm Fort whose hull has just fallen to its last stage, and `fly(at(t), seconds)`: you kept `at` from its middle, what happened and what you lost. */

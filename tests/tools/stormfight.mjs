@@ -10,7 +10,7 @@
 // then how often each thing happened, all a minute. `--rounds`: times over the six seeds.
 // `--ways` flies each way to win (tests/stormways.js) to its end with those loadouts of bosstimekit.js, once a round: seconds, or the
 // hull left on it after 400; when you would have fallen; and hull and shield, then hull, lost a minute. `--misses`: the share of attacks seen too late.
-// `--seen` flies those loadouts at its hull as tests/bosstime.test.js does, with their own hull: how long it took (or when they fell), when its hull was at 2/3, 1/3 and
+// `--seen` flies those loadouts at its hull as tests/bosstime.test.js does, with their own hull: how long it took (or when they fell), when its hull was at its second and third stages' and
 // 1/8, and when each of its attacks first came. `--misses all`: a pilot who never dodges, whose hull does not run out.
 import { averaged } from '../fightkit.js';
 import { LIGHTER, LOADOUTS } from '../bosstimekit.js';

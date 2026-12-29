@@ -38,7 +38,7 @@ test('the debug key brings it in, with its name, six great coils that guard it a
   assert.deepEqual(debugCommand({ code: 'KeyT', shiftKey: false }, 'playing', true), ['boss', 'stormfort']);
   assert.equal(BOSS_NAMES.stormfort, 'STORM FORT');
   const { boss } = met();
-  assert.deepEqual([bossStats('stormfort', 1).hull, bossStats('stormfort', 1).shield], [1450, 0]);
+  assert.deepEqual([bossStats('stormfort', 1).hull, bossStats('stormfort', 1).shield], [1400, 0]);
   assert.deepEqual(['stormcoil', 'speargun'].map((role) => kindOf(boss, role).length), [6, 6]);
   for (const [role, name] of [['stormfort', 'Storm Fort'], ['stormcoil', 'Storm coil'], ['speargun', 'Spear gun']]) assert.equal(encounterName(role), name);
   assert.equal(isGuarded(boss), true);
