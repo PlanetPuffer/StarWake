@@ -2,7 +2,7 @@
 // No browser here: `npm run shot` is run by hand.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { OWNER_PORTS, SHEET, chromeCandidates, findChrome, holdHour, imageStats, isOwnerPort, parseArgs, pickPort, sheetLayout, sheetTries } from '../scripts/shot-lib.mjs';
+import { OWNER_PORTS, SHEET, checkReport, chromeCandidates, findChrome, holdHour, imageStats, isBlockedFont, isOwnerPort, parseArgs, sheetLayout, sheetTries } from '../scripts/shot-lib.mjs';
 import { SCENARIOS } from '../scripts/shot-scenarios.mjs';
 
 test('parseArgs: defaults and every option', () => {
@@ -42,19 +42,6 @@ test('the owner ports are never used or accepted', () => {
     assert.throws(() => parseArgs(['x', '--port', String(p)]), /owner/);
   }
   assert.deepEqual([...OWNER_PORTS], [5173, 5182, 5183]);
-});
-
-test('pickPort: the first free port from the start, skipping owner ports even when "free"', async () => {
-  const tried = [];
-  assert.equal(await pickPort(async (p) => { tried.push(p); return p >= 5292; }), 5292);
-  assert.deepEqual(tried, [5290, 5291, 5292]);
-  for (const owner of OWNER_PORTS) {
-    const seen = [];
-    const got = await pickPort(async (p) => { seen.push(p); return true; }, owner - 1);
-    assert.ok(!OWNER_PORTS.includes(got));
-    assert.ok(!seen.some(isOwnerPort), 'an owner port was even probed');
-  }
-  await assert.rejects(pickPort(async () => false), /no free port/);
 });
 
 test('findChrome: CHROME first, then the usual places per platform, a clear error if none', () => {
@@ -105,4 +92,36 @@ test('a contact sheet is at most 1600 wide, two to a row, or before beside after
   const wide = sheetLayout(7, size, false, 3);
   assert.deepEqual([wide.width, wide.cells[2].x, wide.cells[3].x, wide.cells[6].y > wide.cells[5].y], [1599, 1066, 0, true]);
   assert.ok(sheetTries()[0].scale === 1 && sheetTries().at(-1).scale < 0.5);
+});
+
+test('--check takes any number of scenarios, or none for all, and no pictures', () => {
+  assert.deepEqual([parseArgs(['--check']).check, parseArgs(['--check']).names], [true, []]);
+  assert.deepEqual(parseArgs(['--check', 'boss', 'route', '--side', 'bloom']).names, ['boss', 'route']);
+  assert.equal(parseArgs(['boss']).check, false);
+  assert.throws(() => parseArgs(['boss', 'route']), /one scenario at a time/);
+  for (const flags of [['--sheet'], ['--before', 'x'], ['--out', 'x'], ['--port', '5300']]) assert.throws(() => parseArgs(['--check', ...flags]), /--check/);
+});
+
+test('a refused web font is no error; any other failed load or console error is', () => {
+  const said = 'Failed to load resource: net::ERR_FAILED';
+  assert.equal(isBlockedFont(said, 'https://fonts.googleapis.com/css2?family=Orbitron'), true);
+  assert.equal(isBlockedFont(said, 'https://fonts.gstatic.com/s/a.woff2'), true);
+  assert.equal(isBlockedFont(said, 'https://cdn.jsdelivr.net/npm/three@0.170.0/addons/x.js'), false);
+  assert.equal(isBlockedFont('a material has no colour', 'https://fonts.googleapis.com/'), false);
+});
+
+test('the check ends with each scenario that failed and what it said, and exit code 1 if there is any', () => {
+  const good = checkReport([{ name: 'boss', problems: [], seconds: 4 }], 61);
+  assert.equal(good.code, 0);
+  assert.match(good.text, /1 scenario in 1 min 1 s: none failed/);
+  const bad = checkReport([
+    { name: 'boss', problems: [], seconds: 4 },
+    { name: 'route', problems: ['page error: x is null', 'page error: x is null', 'console: a', 'console: b', 'console: c'], seconds: 4 },
+    { name: 'yard', problems: [], failed: 'at step {"click":"#go"}: Timeout', seconds: 9 },
+  ], 40);
+  assert.equal(bad.code, 1);
+  assert.match(bad.text, /3 scenarios in 40 s: 2 failed/);
+  assert.doesNotMatch(bad.text, /boss/);
+  assert.equal(bad.text.match(/x is null/g).length, 1); // the same said every frame is said once
+  assert.match(bad.text, /route\n  page error: x is null\n  console: a\n  console: b\n  and 1 more\nyard\n  not reached: at step/);
 });

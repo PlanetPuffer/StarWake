@@ -2,7 +2,7 @@
 // the other open PRs it conflicts with and in which files (not those in which either
 // conflicts with main already), files by area, commit authors, attribution lines, any difficulty band or performance limit changed (as the changed
 // lines), lines added that must not be public (home and scratch paths, email addresses), changed tests whose numbers
-// against a limit moved, the changelog fragment and checklist line, tests added and changed, the quick test files that relate to it run (three at a time, two minutes, the slow ones named), the few longer
+// against a limit moved, the changelog fragment and checklist line, tests added and changed, the quick test files that relate to it run, with those of every change (imports, run; three at a time, two minutes, the slow ones named), the few longer
 // files left out that read an exported name the PR changes (`--slow`: run those on GitHub, `npm run remote -- testfiles`,
 // and wait, or none where they are so many that the whole suite is sooner done; where the PR changes how a planet's surface
 // is laid out, every quick test file that makes one runs, and the slow ones are named first; where it changes the ship kit, kitgame and kitgpu), what the
@@ -18,7 +18,7 @@ import { ownCheckFiles, suiteLine } from './ci-lib.mjs';
 import { github } from './github.mjs';
 import { lengthOf } from './test-queue-lib.mjs';
 import { poolEnv, runsAlone, watchWait } from './test-slots.mjs';
-import { TELLING, areas, attribution, bandsRange, bearing, changedExports, clashes, kitTests, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, laysOutSurface, relatedTests, report, runTest, runWithin, slowRun, surfaceTests, timesCarried, unpushed } from './check-pr-lib.mjs';
+import { TELLING, alwaysRun, areas, attribution, bandsRange, bearing, changedExports, clashes, limitChanges, movedLimits, named, notChecked, parseDiff, privateLines, laysOutSurface, relatedTests, report, runTest, runWithin, slowRun, surfaceTests, timesCarried, unpushed } from './check-pr-lib.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SLOTS = 3, MINUTES = 2, LIMIT = 60; // the related tests: side by side, how long more are begun, and the seconds one may take
@@ -100,8 +100,8 @@ try {
   const laid = laysOutSurface(changes);
   const surface = laid ? surfaceTests(Object.fromEntries(['tests', 'tests/tools'].flatMap((dir) => readdirSync(join(tree, dir))
     .filter((f) => /\.m?js$/.test(f)).map((f) => [`${dir}/${f}`, readFileSync(join(tree, dir, f), 'utf8')])))) : [];
-  const kit = kitTests([...status.keys()]), must = [...surface, ...kit];
-  const { run, slow } = relatedTests(sources, changed, changedTests, times, surface, kit);
+  const always = alwaysRun([...status.keys()]), must = [...surface, ...always];
+  const { run, slow } = relatedTests(sources, changed, changedTests, times, surface, always);
   grounds = slow.filter((f) => surface.includes(f));
   const unwatch = watchWait(JSON.parse(process.env.STARWAKE_POOL), process.pid, (line) => console.error(`check-pr ${line}`));
   const limit = (f) => (must.includes(f) ? Math.max(LIMIT, 4 * lengthOf(times[f] ?? 0)) : LIMIT); // 40 s files, three side by side
