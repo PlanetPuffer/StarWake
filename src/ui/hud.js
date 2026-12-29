@@ -72,7 +72,7 @@ import { menaces } from '../sim/prismfight.js';
 import { isGuarded } from '../sim/stages.js';
 import { comesOutAt, goneDark, justJumped, onYourTail, scannedAt } from '../sim/ghostfight.js';
 import { soundFor } from '../sim/organfront.js';
-import { inBubble } from '../sim/stormfortfight.js';
+import { bubbleTakes } from '../sim/stormfortfight.js';
 import { WAKE_CAP, WAKE_TIME } from '../sim/wake.js';
 import { arriving } from '../sim/hyperspace.js';
 import { stationHealth } from '../sim/defend.js';
@@ -1109,7 +1109,7 @@ export function bossBar(sim, taken = null) {
     name: BOSS_NAMES[b.role],
     hull: swarm ? swarm.bar() : d.hull / d.hullMax, // the Swarm's: its command drones', the hidden one's once it wakes
     shield: d.shieldMax > 0 ? d.shield / d.shieldMax : 0,
-    armored: isGuarded(b) && !(b.role === 'stormfort' && inBubble(b, sim.player.flight.position)), // under its bubble all your fire lands
+    armored: isGuarded(b) && !(b.role === 'stormfort' && bubbleTakes(b, sim.player.flight.position) >= 1), // under its bubble, or near with that down, all your fire lands
     hardened: bodies ? bodies.every((x) => x.dmg.staying?.hard) : d.staying.hard, // in bodies, they are all there is to hit
     sealed: bodies ? Math.min(...bodies.map((x) => x.dmg.staying?.seal ?? 0)) : d.staying.seal,
     veiled: goneDark(b),

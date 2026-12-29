@@ -20,6 +20,7 @@ import { guardsNow } from '../src/sim/stages.js';
 import { TAIL_GUN } from '../src/sim/ghostfight.js';
 import { createEye } from './eyekit.js';
 import { offTheSound } from './organkit.js';
+import { dodgeStorm } from './stormhands.js';
 import { DT, controls, inPhase, landed } from './simkit.js';
 
 /** Each boss is fought at the damage scale of the first sector it can come in (run.js's BOSS_FROM)… */
@@ -40,7 +41,6 @@ const DECK_NEAR = 200;          // …and off a dreadnought, whose hull is far l
 const FIRE_CONE = 0.998;        // …and fires with its nose this near its target (the cosine)
 const FLARE_NEAR = 160;         // it throws flares at a missile homing on it this close
 const ACE_LOADOUT = Object.freeze({ moduleSlots: 1, modules: [{ id: 'flares', level: 1 }, null] });
-const STORM_ROOM = 450;         // the ace, this near a Storm Fort's middle, breaks away from its hull
 const JINK = 1.5;               // the ace, as a dreadnought's barrels stop, turns off their line and boosts this long
 const HIT_SCALE = 0.9;          // a blast reaches a ship this far into its radius (world.js's)
 const TURNS = 0.7;              // the ace reckons on its velocity coming round to a new way over this long
@@ -372,31 +372,6 @@ function aceOnArsenal(sim, boss, mind) {
   return controls(sim, { aimDir: at.aimDir.add(weave).normalize(), throttle: 1, fire: at.fire });
 }
 
-/**
- * How the ace gets out of what a Storm Fort throws at it, or null with nothing to get out of: a wire in it, it boosts away
- * from the gun; as a dart leaves for it, and as the gas of a bolt or an arc stops where it would be, it boosts square to its own motion. `mind.slow`, if there is one, says of each whether it was seen too late.
- */
-export function dodgeStorm(sim, boss, mind) {
-  const p = sim.player.flight, { spears, bolts } = boss.ai;
-  const mine = spears.find((s) => s.who === sim.player && s.mode === 'in');
-  if (mine) return controls(sim, { aimDir: p.position.clone().sub(mine.part.flight.position).normalize(), throttle: 1, boost: true });
-  const seen = (mind.seen ??= new Set());
-  const jink = (what, line, time) => {
-    if (seen.has(what)) return;
-    seen.add(what);
-    if (mind.slow?.()) return;
-    const square = p.velocity.clone().cross(line).normalize();
-    const out = p.position.clone().sub(boss.flight.position);
-    const side = out.length() < STORM_ROOM ? out : mind.jink; // off its hull when near it, else the same side as its last
-    mind.jink = side?.dot(square) < 0 ? square.negate() : square;
-    mind.until = sim.time + time;
-  };
-  for (const s of spears) if (s.who === sim.player && s.mode === 'fly') jink(s, s.vel, 1);
-  for (const b of bolts) if (b.who === sim.player && b.t >= -b.hold && b.t < 0) jink(b, b.mark.clone().sub(b.from), b.hold);
-  if (sim.time < (mind.until ?? -Infinity)) return controls(sim, { aimDir: mind.jink, throttle: 1, boost: true });
-  return null;
-}
-
 const HEARS = 0.35; // the ace hears an Organ's sound coming for this long before it turns
 /** The ace against an Organ (see PILOTS): out of a sound's way (organkit.js) once it has heard it; else at its hull, turning back to the ring NEAR it. */
 function aceOnOrgan(sim, boss, mind) {
@@ -408,7 +383,7 @@ function aceOnOrgan(sim, boss, mind) {
   return controls(sim, { aimDir: toward, throttle: 1, fire: toward.dot(forwardOf(p.quaternion, new Vector3())) > FIRE_CONE });
 }
 
-/** The ace against a Storm Fort (see PILOTS): out of its attacks' way first (dodgeStorm); else it shoots a ball near it, then the nearest great coil, turning back to the ring NEAR its middle. */
+/** The ace against a Storm Fort (see PILOTS): out of its attacks' way first (stormhands.js); else it shoots a ball near it, then the nearest great coil, turning back to the ring NEAR its middle. */
 function aceOnStorm(sim, boss, mind) {
   const out = dodgeStorm(sim, boss, mind);
   if (out) return out;

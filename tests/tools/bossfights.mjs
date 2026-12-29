@@ -12,8 +12,8 @@
 // hull and gives, after the time, how many of the seeds it won (the rest it died in). One boss takes about a minute.
 // `--share 0.5` lands only that part of every hit, a stand-in for a pilot who dodges the rest.
 // `--ships all` (or named): instead of the loadouts, every ship you can fly, stock, with its own hull: seconds, how many of the
-// seeds it won, and the hull left on it (the median's). `--misses 0.25`: the pilot gets out of an Organ's sound, but for that
-// share of them, which it never notices.
+// seeds it won, and the hull left on it (the median's). `--misses 0.25`: the pilot gets out of an Organ's sound and of what a
+// Storm Fort throws, but for that share of them, which it never notices.
 // `--orders`: a boss that comes apart (a Prism), a row for each order of shooting its ships down. The last columns are the
 // poorest loadout over the best of the eight. tests/bosstime.test.js holds the limits.
 import { join, resolve } from 'node:path';
