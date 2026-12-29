@@ -1474,7 +1474,7 @@ A battle is now dealt on every ground section 9 counts on (`FRONT_GROUNDS`). Def
   The army's share is over section 10's half on the new grounds as on the desert (the miss recorded above): it is no worse there, and the new test does not ask for it. Weak hands won 68 of 80 on lava and 70 of 80 on ice; weak hands on rock, and strong ones, were not measured.
   A rocky world was harder at first, 133 wins of 160 where the desert has 152 on the same seeds (144 since): ridges close to the strip shut a pilot in. So the ridges were moved off (the 600 above), not the band. `tests/frontbandsgrounds.test.js` holds a small sample of each.
 - **Walkers on their own have left rocky ground and ice too** (`GROUNDS` in `walkerpath.js`); forests keep theirs. An airfield and a lone walker no longer meet, so the test of that pair is gone.
-- **How often** (`groundruns`, 1,500 runs, both navies alike; no odds are changed here):
+- **How often** (`groundruns`, 1,500 runs, both navies alike), by the odds of section 9:
 
 | | A run of 10 sectors, before | now | A run of 14, before | now |
 |---|---|---|---|---|
@@ -1485,7 +1485,7 @@ A battle is now dealt on every ground section 9 counts on (`FRONT_GROUNDS`). Def
 | Walkers on their own, and with an army | 0.18, 0.12 | 0.03, 0.30 | 0.30, 0.19 | 0.06, 0.49 |
 | Credits a run | 6,825 | 6,840 | 12,504 | 12,525 |
 
-- **Proposed, not set: one planet in three.** Measured with `FRONT_ODDS` 1 in the rival's space and 2/3 in open space, none in yours: 34.5% of planets at 10 sectors and 32.0% at 14, 0.76 and 1.06 battles a run, 3.56 and 4.87 bosses, 6,875 and 12,596 credits. Then every planet of the rival's with the ground for it is a battle, unless the run is owed a boss.
-  With the odds as they are, your own space at the design's 1 would by reckoning bring it to about 29% once a defence is made.
+- **One planet in three** *(Owner; the odds are the coordinating session's ruling)*. The table is by the odds of section 9, which fell short of it with your own space at none. `FRONT_ODDS` is now 0.85 in the rival's space and 0.95 in open space, so that some planets of the rival's keep their sites and airfields. Measured as above, for runs of 10 and of 14 sectors:
+  32.4% and 30.6% of planets, 0.72 and 1.02 battles a run, one run in 1.8 and in 1.5 with one; 3.59 and 4.89 bosses a run (3.98 and 5.45 before there were battles), 6,868 and 12,591 credits. Once your own space deals defences these come down again: by reckoning, all three at 0.75.
 - **A frame** (`gpuframe`, full air, ratio 2): on High 7.8 ms on lava, 8.5 on ice, 7.9 on rock from 150 up, beside the desert's 8.5, and no more from 60 up; on Low 3.1 to 3.4 (limit 12).
 - **The film:** `npm run film -- ground-lands <out>`, 48 s.

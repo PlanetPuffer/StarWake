@@ -4,6 +4,7 @@
 
 ### Changed
 
+- **A ground battle on about one planet in three**, from sector 3. It was one in twelve while only deserts and forests had them.
 - **Great walkers no longer stand alone on rocky and icy worlds.** There, as on deserts, they come at the head of their army, in a battle from sector 5. On forests one may still walk alone.
 
 ### Fixed

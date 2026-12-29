@@ -15,7 +15,7 @@ export const FRONT_FROM = 3;
 /** The ground a battle is built for. */
 export const FRONT_GROUNDS = Object.freeze(['desert', 'forest', 'lava', 'ice', 'rocky']);
 /** How often such a planet has one, by what you do there (FRONT_PLACES). A defence is not tuned: at its design's 1 every planet of your own space with the ground would have one. */
-export const FRONT_ODDS = Object.freeze({ attack: 2 / 3, push: 1 / 3, defend: 0 });
+export const FRONT_ODDS = Object.freeze({ attack: 0.85, push: 0.95, defend: 0 });
 /** The waves fought above it first: always a real fight, and no boss (no fleet battle is over a planet). */
 export const FRONT_WAVES = 2;
 
