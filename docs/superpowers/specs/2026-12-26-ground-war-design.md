@@ -97,8 +97,8 @@ The mast stands 15 to 60 off the middle, the bunker and the gun 95 to 175 to eit
 
 | Role | Whose space | Yours at the start | Theirs | Squads: theirs, yours (sector 3, 5, 8, 12) |
 |---|---|---|---|---|
-| Attack | the rival's | 1 | 2, 3, 4, 5 | 6, 7, 8, 9 and 8, 8, 9, 10 |
-| Both push | open | 1, 2 | 4, 5 (3 is nobody's) | 7, 8, 9, 10 and 7, 7, 8, 9 |
+| Attack | the rival's | 1 | 2, 3, 4, 5 | 8, 8, 8, 9 and 8, 8, 8, 9 *(as measured; it was 6, 7, 8, 9 and 8, 8, 9, 10)* |
+| Both push | open | 1, 2 | 4, 5 (3 is nobody's) | 8, 8, 8, 9 and 7, 7, 8, 9 *(as measured; theirs were 7, 8, 9, 10)* |
 | Defend | yours | 1, 2, 3, 4 | 5 | 8, 9, 10, 11 and 6, 6, 7, 8 |
 
 - **A place falls** when its gun and bunker are broken and a vehicle of the other side, anywhere across the strip, has been level with its mast (within 60 along the strip) for 4 seconds, with none of its own there.
@@ -112,9 +112,9 @@ The mast stands 15 to 60 off the middle, the bunker and the gun 95 to 175 to eit
 
 | The share of its damage a gun does | |
 |---|---|
-| Yours, at what you have hit in the last 8 seconds | 1.9 |
-| Yours, at anything else (Cairn: 0.05; an army must look like one) | 0.45 |
-| Theirs, at your vehicles and stands | 0.52 |
+| Yours, at what you have hit in the last 8 seconds | 1.9 *(built: 5, and 1.9 at whoever flies)* |
+| Yours, at anything else (Cairn: 0.05; an army must look like one) | 0.45 *(built: 1.7, and 0.45 at whoever flies)* |
+| Theirs, at your vehicles and stands | 0.52 *(built: 1.9; hulls are 1.2 to 3 times as thick, see "Built")* |
 | Either, at a wall or gate | 0.5 |
 | Anyone's at you or your wing | whole |
 | Their great rockets, arc gun and walker; a bombing run | their figures are what arrives: no share is taken |
@@ -199,7 +199,7 @@ torn ground, the wrecks or the fliers: they cost little and carry it.
 
 - **A wave ends** when fewer than a third of its vehicles are left, or 75 seconds after it came, whichever is first. **Then a breath of 15 to 25 seconds**, by the battle's own draw: no new vehicles and no new lot of fliers. What is left of theirs fights on, so it is never silent. In it you mend, turn, take the post that stands open, or strike deeper.
 - **Each wave is heavier than the last, or of another make.** First tanks and flak tanks; then siege guns and rocket racks with them; from the third the heavy ones, behind the wall of light. A new kind is met alone before it is met among others.
-- **The squads of section 3's table, in waves:** 6 are 2, 2, 2 (the first wave stands on the ground at the start); 7 are 2, 2, 3; 8 are 2, 3, 3; 9 are 2, 3, 4; 10 are 2, 2, 3, 3; 11 are 2, 3, 3, 3. A wave past what the 12 have room for goes on arriving as room is made. On paper, every wave running its whole 75 seconds, three are 4:45 and four 6:20; most end sooner, as they are shot down to a third. **The length aimed at stays 4 to 6 minutes** in the middle fight, 8 at the most (section 10).
+- **The squads of section 3's table, in waves:** 6 are 2, 2, 2 (the first wave stands on the ground at the start); 7 are 2, 2, 3; 8 are 2, 2, 2, 2; 9 are 2, 2, 2, 3 *(as measured: four waves, not three)*; 10 are 2, 2, 3, 3; 11 are 2, 3, 3, 3. A wave past what the 12 have room for goes on arriving as room is made. On paper, every wave running its whole 75 seconds, three are 4:45 and four 6:20; most end sooner, as they are shot down to a third. **The length aimed at stays 4 to 6 minutes** in the middle fight, 8 at the most (section 10).
 - **Their dropships.** From the second wave one squad, two from sector 8, comes by dropship; the others drive in from the haze. It is let down **150 to 250 behind their foremost place, off the lanes**, where your army cannot shoot: the first ones in the breath's last 10 seconds, all of them within the wave's first 20. At most two at once. Unloaded, a dropship lifts off and leaves (at Cairn it stays and presses the tower).
 - **Hunt them, or hold the line.** One shot down loaded takes its three vehicles with it. The price: past the line you are in their flak and out of your own, and your guns stand idle, for they fire at what you hit. Staying is as good: a test holds that a pilot who never goes past the line wins as often, within 5 in 100.
 - **Your own side's reinforcements come the same way**: in waves, by the same rule on their own count, one squad of each by a dropship of yours behind your foremost place. One lot of their fliers in two goes for it while it is down, or for one of your wing beside it; cover it, or lose three tanks.
@@ -1361,7 +1361,10 @@ Behind the same key (Tab+PgUp). Not finished: the bands, the tuning and the pay.
 - **The end** (`src/sim/warend.js`): won, lost and both spent as section 3 has it. *(Rulings: a crawler and its guard do not keep an army from being spent, as the walker does not. Their force is counted a light vehicle 1, a heavy one 2, a gun 1, a bunker 2, a crawler 4; what your bombing run breaks counts with your wing.)*
   Over, nobody on the ground fires or can be hurt, the losers back off to their end, their ships jump out if they lost, and the gate opens over your end. Nothing is paid; `warOver` carries the sums.
 - **Dropships** (`src/sim/wardrops.js`): from the second wave, one of theirs a wave (two from sector 8) and one of yours, 150 to 250 behind the foremost place and off the lanes. *(Rulings: the load is two tanks and a flak tank, since nothing longer fits beside two tanks; siege guns drive in. It sets out 20 s before its wave. With no level ground for it, the squad drives in. It keeps Cairn's hull and shield. From sector 5 two darts come with each of theirs, and win no bombing run; one more raid comes for yours.)* The hull is 1.25 of Cairn's by one size, `lander.size`, 1 at Cairn.
-- **A battle does not wait for good, but for one case still open.** A squad only ever drove forward, so one that had gone by a gun on the strip's other side, by a place that fell behind it, or by the last of the other army, stood there for good. It now gives ground and crosses to it (`warsquads.js` `turns`); whoever trails close behind goes back too, or on if it has a tank shut in; a siege gun or rack with no tank left goes on alone; flak tanks, shield vehicles, arc guns and great rockets alone are an army spent. A post's flak gun mends no shield. **Open:** a tank stops for any of theirs up to 260 aside (`ABREAST`) and fires at none more than about 125 aside as it stands 75 before it (`bears`): the last of each army can stand like that for good (attack, sector 8, seed 3, no walker, nobody flying: no end after 40 minutes; `tests/warwords.test.js` fails on it).
+- **A battle does not wait for good.** A squad only ever drove forward, so one that had gone by a gun on the strip's other side, by a place that fell behind it, or by the last of the other army, stood there for good. Five causes, each mended where it lay:
+  a vehicle stops only for one of theirs it can hit from where it stops (within its reach, and before it by more than 0.6 of how far aside), where it had stopped for any up to 260 aside; the gun or bunker that keeps the place it is to take, and with nobody to come on either side any of theirs, it fires at wherever they stand, not only across the line *(ruling: "never along it" is for a line, and there is none by then)*;
+  one that keeps behind its tanks drives on for a tank that waits for it, whichever side of it that stands; one that backs off never backs up the ramp of its dropship, where it counted as aboard again and let nobody by; and the last of a battle drive at twice their speed with nobody before them. What was there before stays: a squad gives ground and crosses to what it has gone by (`turns`), a siege gun or rack with no tank left goes on alone, flak tanks, shield vehicles, arc guns and great rockets alone are an army spent.
+- **Won by breaking their army**, the places nobody holds turn yours one a second, and the last line is said after the last; so with a battle lost. Both armies spent, there is nobody to go there and they stay as they are.
 - **What you see and hear** (`src/sim/warwords.js`): every line in the comms, once, 8 s apart, the walker's two before the rest. Five squares under the goal, in their holders' colours, hollow for nobody's, a gap where the line runs; the line across the whole radar; the ground targets' own bracket on a loaded dropship; a horn as a place falls, high for yours, low for theirs.
 - **The walker** sets out with their third wave, or as two of their places are lost, in place of its 100 s; with its army spent it walks home.
 - **The wing** goes for what you have hit on the ground in the last 8 seconds, whoever flies first (counted 400 nearer), by one mark on the ship (`forWing`), which only a battle sets.
