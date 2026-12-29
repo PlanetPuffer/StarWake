@@ -279,7 +279,7 @@ export const flameMaterial = (color) => new THREE.MeshBasicMaterial({
 
 /**
  * A palette's materials. A flesh palette's skin is smooth (no hull panels); a palette with a `rock` kind (a mimic)
- * draws its rock parts like the field's rocks of that kind.
+ * draws its rock parts as a lump in that kind's colour (mimicrock.js).
  */
 export function materialsFor(palette) {
   const painted = (color) => paintedMaterial(palette.finish, color, palette.rim);

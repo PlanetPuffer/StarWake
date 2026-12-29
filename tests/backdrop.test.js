@@ -7,7 +7,7 @@ import { createView } from '../src/render/view.js';
 import { seedFor } from '../src/gen/scene.js';
 import { createGasSky } from '../src/render/gas.js';
 import { createClouds } from '../src/render/nebula.js';
-import { STONES } from '../src/render/stones.js';
+import { STONES, createStone, takeStones } from '../src/render/stones.js';
 import { createSim } from '../src/sim/world.js';
 
 // Enough of a 2D canvas for the glow textures (see showview.test.js).
@@ -64,9 +64,10 @@ test('the nebula is drawn into the six faces of a map, and the sky reads it and 
 });
 
 test("a bake's shader stays compiled when its sector is gone, one of each, so the next sector's bake waits for nothing", () => {
+  const renderer = recorder();
   const gone = [];
   for (let sector = 0; sector < 3; sector++) {
-    const renderer = recorder(), bake = createCubeBake(new THREE.SphereGeometry(1), { vertexShader: 'v', fragmentShader: 'only here', uniforms: {} });
+    const bake = createCubeBake(new THREE.SphereGeometry(1), { vertexShader: 'v', fragmentShader: 'only here', uniforms: {} });
     renderer.render = ({ material }) => material.addEventListener('dispose', () => { if (!gone.includes(sector)) gone.push(sector); });
     bake.bake(renderer);
     bake.dispose();
@@ -173,4 +174,59 @@ test('a nebula without banks draws none, and one with them hides no more of what
   const { object } = createClouds([{ pos: [0, 0, 0], radius: 200, opacity: 0.2 }], [0xff0000, 0xff], [0, 0, 900]), own = object.geometry.attributes.aOwn;
   assert.equal(own.count, 4);
   for (let i = 0; i < 4; i++) assert.ok(own.getZ(i) <= 0.2 * 2.6 + 1e-6);
+});
+
+/** A view of a new sector, on `renderer`, its bakes kept by `bakes`. */
+const viewOf = (env, material, from, renderer, bakes) => {
+  for (let i = from; ; i++) {
+    const sim = createSim({ seed: seedFor(env, i) });
+    if (sim.plan.material === material) return createView(sim, { scene: new THREE.Scene(), camera: new THREE.PerspectiveCamera(), renderer, quality: 'high', compile() {}, render() {}, bake: bakes.add });
+  }
+};
+
+for (const [env, material] of [['belt', 'rock'], ['nebula', 'ice']]) {
+  test(`a jump from ${env} to ${env} leaves the next its stones and gas: kept for a lost context, and none let go`, () => {
+    const canvas = new EventTarget(), renderer = { ...recorder(), domElement: { height: 400 } }, bakes = createBakes(canvas, renderer);
+    const known = renderer.properties.get, drawnBack = () => {
+      const from = renderer.draws.length, get = new Map();
+      renderer.properties.get = (o) => get.get(o) ?? get.set(o, {}).get(o); // nothing of the old context is there
+      canvas.dispatchEvent(new Event('webglcontextrestored'));
+      renderer.properties.get = known;
+      return renderer.draws.length - from;
+    };
+    const last = viewOf(env, material, 1, renderer, bakes), next = viewOf(env, material, 40, renderer, bakes);
+    next.frame(1 / 60, 1, new THREE.Quaternion());
+    let gone = 0;
+    const { stones, release } = takeStones(material);
+    for (const s of stones) for (const kept of [s.material, s.fine, s.plain]) kept.addEventListener('dispose', () => gone++);
+    last.dispose();
+    assert.equal(gone, 0, 'the next would compile its stones again in its first frame');
+    const both = drawnBack();
+    next.dispose();
+    assert.equal(drawnBack(), 0, 'a sector that is gone is still drawn');
+    const alone = viewOf(env, material, 40, renderer, bakes);
+    assert.equal(both, drawnBack(), 'a lost context would leave some of it black');
+    alone.dispose();
+    release();
+  });
+}
+
+test('a stone baked while the context is lost is shaped when it is back', () => {
+  const renderer = recorder(), stone = createStone('ice', 3, { details: [2] }), [g] = stone.geometries;
+  stone.bake(renderer); // (reads nothing back)
+  assert.ok(g.attributes.position.array.every(Number.isFinite), 'the rock would be there and not be seen');
+  renderer.readRenderTargetPixels = (t, x, y, w, h, out) => out.fill(0.5);
+  stone.bake(renderer);
+  assert.ok(g.attributes.position.array.every(Number.isFinite));
+  assert.ok(g.boundingSphere.radius > 0.5);
+});
+
+test("each renderer keeps its own bakes' programs", () => {
+  const gone = [], bake = createCubeBake(new THREE.SphereGeometry(1), { vertexShader: 'v', fragmentShader: 'for two', uniforms: {} });
+  for (const which of ['game', 'preview']) {
+    const renderer = recorder();
+    renderer.render = ({ material }) => material.addEventListener('dispose', () => { if (!gone.includes(which)) gone.push(which); });
+    bake.bake(renderer);
+  }
+  assert.deepEqual(gone, [], 'the second would compile it for every bake');
 });

@@ -16,6 +16,7 @@ const NEAR = 14;      // a rock is drawn fine within so many of its radii
  * each frame. `bake` is gfx's (see createBakes).
  */
 export function* buildAsteroids(sim, bake) {
+  if (sim.asteroids.every((a) => a.satellite !== null)) return { object: new THREE.Group(), update() {}, dispose() {} }; // (a rock comes only of another)
   const group = new THREE.Group(), field = takeStones(sim.plan.material), forget = [];
   const counts = new Array(field.stones.length).fill(HEADROOM);
   for (const a of sim.asteroids) if (a.satellite === null) counts[a.variant]++;
@@ -67,7 +68,7 @@ export function* buildAsteroids(sim, bake) {
     },
     dispose() {
       for (const f of forget) f();
-      for (const mesh of drawn) mesh.dispose(); // frees the instance buffers on the GPU
+      for (const mesh of drawn) { mesh.dispose(); mesh.removeFromParent(); } // its instances freed; its stone is kept, and may be the next sector's too
       rubble.dispose();
       field.release();
     },

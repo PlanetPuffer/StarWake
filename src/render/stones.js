@@ -131,6 +131,7 @@ export function createStone(stuff, seed, { details, face = FACE, comet = false, 
   let shaped = false;
   function shape(renderer, sculpted) {
     const far = details.map((detail) => cornersOf(renderer, sculpted, detail)), sorted = far[0].slice().sort(), outer = sorted[Math.floor(sorted.length * OUTER)];
+    if (!(outer > 0)) return; // nothing to read back from a lost context: it is shaped as it is baked again
     geometries.forEach((g, k) => {
       const { position, normal } = g.attributes;
       for (let i = 0; i < position.count; i++) {
