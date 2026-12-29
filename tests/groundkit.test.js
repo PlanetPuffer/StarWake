@@ -16,7 +16,7 @@ const { buildShipMesh } = await import('../src/render/ships.js');
 /** A plan of each defence's and each convoy vehicle's model, by its id. */
 const PLANS = (() => {
   const found = {};
-  for (const role of ['flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'generator', 'truck', 'railcar', 'spitter', 'eggsac', 'hive', 'crawler', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig', 'smokegun', 'fieldgun', 'spore']) {
+  for (const role of ['flak', 'battery', 'beamtower', 'mortar', 'pointdef', 'radar', 'generator', 'truck', 'railcar', 'spitter', 'eggsac', 'hive', 'crawler', 'popup', 'flakbattery', 'rocketcarrier', 'repairrig', 'smokegun', 'fieldgun', 'spore', 'mimic']) {
     for (let seed = 1; seed < 40; seed++) {
       const plan = planShip(createRng(seed), role);
       found[groundOf(plan)] ??= plan;
@@ -44,7 +44,7 @@ const moved = (a, b) => a.filter((p, v) => p.distanceTo(b[v]) > 1e-4).length;
 
 test('every defence and vehicle has a model, drawn once', () => {
   assert.deepEqual(Object.keys(PLANS).sort(), Object.keys(GROUND).sort());
-  for (const id of Object.keys(GROUND)) {
+  for (const id of Object.keys(GROUND).filter((id) => id !== 'mimic')) { // (a wild mimic is its field's stone, whole and in petals: geodestone.test.js)
     let meshes = 0;
     build(id).traverse((o) => { if (o.isMesh) meshes++; });
     assert.equal(meshes, 1, id);
@@ -115,7 +115,7 @@ test("a generator's core goes round, and a radar's dish where it is told", () =>
 });
 
 test('however it turns, lifts and opens, it is inside the sphere it is culled by', () => {
-  for (const [id, plan] of Object.entries(PLANS)) {
+  for (const [id, plan] of Object.entries(PLANS).filter(([id]) => id !== 'mimic')) {
     const mesh = build(id), object = hull(mesh), { center, radius } = object.geometry.boundingSphere;
     const poses = plan.pivots ? plan.pivots[0].pitch.flatMap((pitch) => [0, 1.57, 3.14, 4.71].map((yaw) => [yaw, pitch])) : [null];
     for (const glow of [0, 1]) for (const pose of poses) {

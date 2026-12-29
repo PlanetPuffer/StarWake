@@ -18,7 +18,7 @@ const openOf = (s) => ease(s.charge ?? 0) * (1 - (s.dead ?? 0)), loose = (s, k =
 /** `draw(s)`, a creature in the world's units, into a kit whose own unit is `unit` of them. */
 const inWorld = (unit, size, draw) => (k) => k.sized([1 / unit, 1 / unit, 1 / unit], [0, 0], () => draw(shellwork(k, { size, unit })));
 
-const SMALLER = 1.03, NECK = 5 * SMALLER; // its head's hinge, over the ground: where the sim's gun mount turns
+const SMALLER = 1.05, NECK = 5 * SMALLER; // its head's hinge, over the ground: where the sim's gun mount turns
 /** The spitter: a hunched back of lames on six claws, its head a beak of four jaws that opens at you. Its neck turns with its aim, its head lifts. */
 function spitter(s) {
   const spine = [[0, 0.8, 1.2], [0, 3.0, 2.3], [0, 4.7, 1.9], [0, NECK + 0.1, 0.5]];
@@ -34,7 +34,7 @@ function spitter(s) {
       const r = (t) => mix(2.5, 1.55, t), h = (t) => mix(2.1, 1.35, t), stops = [0.96, 0.74, 0.52, 0.3, 0.06];
       for (let i = 0; i < 4; i++) {
         const [a, b] = [stops[i], stops[i + 1]], mid = (a + b) / 2;
-        s.moving(along(spine, mid), [1, 0, 0], (state) => ({ size: EVEN(1 + 0.025 * loose(state, i) + 0.13 * open(state)) }), () => {
+        s.moving(along(spine, mid), [1, 0, 0], (state) => ({ size: EVEN(1 + 0.025 * loose(state, i) + 0.09 * open(state)) }), () => {
           s.lame(spine, a, b + (b - a) * 0.2, { r, h, span: 1.75, back: [0, 0.6, 1], lift: 0.35, t: 0.24, nu: 6, nv: 3, keel: 0.34, paint: FLANK });
           const t = mid, p = along(spine, t), q = h(t) * 1.35;
           s.horn([p, [0, p[1] + q * 0.75 * t, p[2] + q * (0.8 - 0.3 * t)]], [[0.5, 0.5], [0.4, 0.4]], { rows: 1, n: 4, paint: PLUM, tip: null }); // the rib that carries it
@@ -45,7 +45,7 @@ function spitter(s) {
       s.moving([0, NECK, 0], [1, 0, 0], (state) => ({ turn: gun(state).pitch * (1 - (state.dead ?? 0)) - 0.25 * (state.dead ?? 0), slide: [0, 0, 0.5 * gun(state).kick] }), () => s.within(turnAbout([0, 0, 0], [1, 0, 0], -Math.PI / 2, [0, NECK, 0]), () => {
         s.horn([[0, -1.5, 0], [0, 0.35, 0]], [[1.0, 1.0], [1.8, 1.8]], { n: 8, rows: 1, paint: PLUM, tip: null });
         s.moving([0, 0.5, 0], UP, (state) => ({ size: EVEN(1 + 0.03 * breathOf(state, 1.9) + 0.24 * open(state) - 0.75 * (state.dead ?? 0)) }), () => s.core([0, 0.8, 0], [1.1, 1.7, 1.1], { nu: 10, nv: 5, flow: 1 }));
-        each(4, (a, i) => s.petal(a, [[1.5, 0.0], [1.9, 1.05], [1.5, 2.55], [0.82, 3.7], [0.1, 4.6]], [0.62, 0.66, 0.6, 0.5, 0.2], (state) => 0.03 + 0.03 * loose(state, i) + 0.46 * open(state) + 0.45 * FALL[i] * (state.dead ?? 0), { t: 0.26, nu: 4, nv: 6, keel: 0.4, flow: [0.7, 1] }, () => {
+        each(4, (a, i) => s.petal(a, [[1.5, 0.0], [1.9, 1.05], [1.5, 2.5], [0.82, 3.5], [0.1, 4.25]], [0.62, 0.66, 0.6, 0.5, 0.2], (state) => 0.03 + 0.03 * loose(state, i) + 0.38 * open(state) + 0.45 * FALL[i] * (state.dead ?? 0), { t: 0.26, nu: 4, nv: 6, keel: 0.4, flow: [0.7, 1] }, () => {
           for (const x of [-1, 1]) for (const [y, r1, l] of [[1.3, 1.72, 0.85], [2.25, 1.45, 0.75], [3.1, 1.05, 0.5]]) s.horn([round(a + x * 0.56, r1, y), round(a + x * 0.34, r1 - l, y + 0.35)], [[0.2, 0.2], [0.02, 0.02]], { rows: 1, n: 4, paint: IVORY, tip: null });
         }), 0.5);
       }));
@@ -58,9 +58,9 @@ function eggsac(s) {
   const wind = 0.85, n = 5, bud = [[6.0, 1.4], [7.2, 4.6], [6.3, 8.4], [3.9, 11.8], [1.7, 13.4], [1.3, 14.7]], inner = [[5.4, 1.4], [6.4, 4.6], [5.5, 8.4], [3.3, 11.4], [1.4, 12.8]];
   each(7, (a) => s.claw(a, 7.0, 2.2, 13.5, 1.35), 0.2);
   s.core([0, 0.6, 0], [8.0, 2.6, 8.0], { nu: 14, nv: 5, paint: DARK, from: 0.45 });
-  s.moving([0, 0.6, 0], UP, (state) => { const d = state.dead ?? 0, q = 1 + 0.02 * breathOf(state, 1.4) + 0.05 * openOf(state) - 0.1 * d; return { size: [q, q - 0.62 * d, q] }; }, () => s.core([0, 6.9, 0], [4.7, 6.4, 4.7], { nu: 14, nv: 9, flow: 0.8 }));
-  each(n, (a, i) => s.petal(a, inner, [0.13, 0.13, 0.13, 0.1, 0.02], (state) => 0.08 * openOf(state) + 0.24 * FALL[i + 1] * (state.dead ?? 0), { t: 0.3, nu: 2, nv: 6, twist: wind, keel: 0.35, paint: PLUM, rim: HORN, flow: [0.3, 1] }), 0.75);
-  each(n, (a, i) => s.petal(a, bud, [0.34, 0.36, 0.37, 0.36, 0.3, 0.05], (state) => 0.03 + 0.025 * loose(state, i) + 0.125 * openOf(state) + 0.42 * FALL[i] * (state.dead ?? 0), { t: 0.45, nu: 4, nv: 7, twist: wind, keel: 0.9, flow: [0.3, 1] }), 0.25);
+  s.moving([0, 0.6, 0], UP, (state) => { const d = state.dead ?? 0, q = 1 + 0.02 * breathOf(state, 1.4) + 0.05 * openOf(state) - 0.1 * d; return { size: [q, q - 0.62 * d, q] }; }, () => s.core([0, 6.9, 0], [4.95, 6.6, 4.95], { nu: 14, nv: 9, flow: 0.8 }));
+  each(n, (a, i) => s.petal(a, inner, [0.09, 0.09, 0.09, 0.08, 0.02], (state) => 0.08 * openOf(state) + 0.24 * FALL[i + 1] * (state.dead ?? 0), { t: 0.3, nu: 2, nv: 6, twist: wind, keel: 0.35, paint: PLUM, rim: HORN, flow: [0.3, 1] }), 0.75);
+  each(n, (a, i) => s.petal(a, bud, [0.33, 0.35, 0.36, 0.35, 0.29, 0.05], (state) => 0.03 + 0.025 * loose(state, i) + 0.125 * openOf(state) + 0.42 * FALL[i] * (state.dead ?? 0), { t: 0.45, nu: 4, nv: 7, twist: wind, keel: 0.9, flow: [0.3, 1] }), 0.25);
   each(7, (a, i) => s.petal(a, [[9.1, 0.2], [9.3, 2.6], [8.4, 4.5], [8.8, 6.4 - 1.0 * (i % 2)]], [0.4, 0.43, 0.3, 0.02], (state) => 0.13 * openOf(state) + 0.28 * FALL[i] * (state.dead ?? 0), { t: 0.45, nu: 2, nv: 5, keel: 1.1, paint: HEM }), 0.7);
 }
 

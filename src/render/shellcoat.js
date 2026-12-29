@@ -61,7 +61,7 @@ const SURFACE = `
     float broad = hiveNoise( q * 0.9 ), mid = hiveNoise( q * 3.1 ), fine = near > 0.0 ? hiveNoise( q * 11.0 ) : 0.5;
     // Bone: laid down in bands, each a fine cut line, a cut run round inside its edge, its lip worn pale.
     float W = vLaid.z, L = abs( vLaid.w ), e = W > 0.0 ? min( min( vLaid.x, 1.0 - vLaid.x ) * W, min( vLaid.y, 1.0 - vLaid.y ) * L ) : 9.0;
-    float grown = pow( max( vLaid.y, 0.0 ), 0.75 ) * L * 2.1 - ( W > 0.0 ? 0.9 * W * pow( abs( 2.0 * vLaid.x - 1.0 ), 2.0 ) : 0.0 ) + 8.0, wide = min( fwidth( grown ), 0.5 );
+    float grown = pow( max( vLaid.y, 0.0 ), 0.75 ) * L * 2.1 - ( W > 0.0 ? 0.9 * W * ( 2.0 * vLaid.x - 1.0 ) * ( 2.0 * vLaid.x - 1.0 ) : 0.0 ) + 8.0, wide = min( fwidth( grown ), 0.5 );
     float band = L > 0.0 ? line( fract( grown ) - 0.5, 0.025, wide ) * near * ( 1.0 - smoothstep( 0.15, 0.4, wide ) ) : 0.0, tone = L > 0.0 ? hiveHash( vec3( floor( grown + 0.5 ), 3.0, floor( L * 7.0 ) ) ) : 0.5, groove = line( e - 0.17, 0.014, fwidth( e ) ) * near;
     c *= mix( 1.0, ( 0.88 + 0.16 * broad ) * ( 0.94 + 0.1 * tone ) * ( 0.97 + 0.06 * fine ) * ( 1.0 - 0.2 * band ) * ( 1.0 - 0.5 * groove ), kBone );
     c = mix( c, c * ( 0.62 + 0.55 * broad ) * ( 0.75 + 0.45 * mid ) * ( 0.8 + 0.4 * fine ), kStone );
@@ -80,11 +80,11 @@ const SURFACE = `
 const LIT = `
   {
     float facing = saturate( abs( dot( normal, normalize( vViewPosition ) ) ) ), alive = 1.0 - uShell.y, full = uVein, shade = vFlow.z;
-    float run = uShell.x > 0.0 ? exp( -pow( ( vFlow.x - uShell.x * 1.1 ) / 0.2, 2.0 ) ) + 0.6 * step( vFlow.x, uShell.x ) : 0.0;
+    float past = ( vFlow.x - uShell.x * 1.1 ) / 0.2, run = uShell.x > 0.0 ? exp( - past * past ) + 0.6 * step( vFlow.x, uShell.x ) : 0.0;
     vec3 hot = uInner * vec3( 1.1, 1.7, 1.4 ) + vec3( 0.06, 0.05, 0.02 ), leak = uInner * vec3( 1.0, 1.9, 1.2 ) + vec3( 0.0, 0.05, 0.02 );
     totalEmissiveRadiance = diffuseColor.rgb * vShare * ( 0.5 + 0.5 * shade );
     // What light gets out between the plates lies on whatever is deep among them.
-    float deep = pow( 1.0 - shade, 2.0 );
+    float deep = pow( max( 0.0, 1.0 - shade ), 2.0 );
     totalEmissiveRadiance += leak * diffuseColor.rgb * ( 1.5 * deep + inside * 2.2 ) * full * ( 1.0 + 0.8 * run ) * ( kBone + kDark ) * alive;
     // The light itself: brightest where it faces you, its edges deep, dark laths across it.
     if ( kLight > 0.5 ) {
@@ -97,14 +97,14 @@ const LIT = `
       vec3 p = vAt * vFlow.y + refract( view, n0 * -sign( dot( view, n0 ) ), 0.66 ) * 0.55;
       float flaw = abs( hiveNoise( p * 1.6 + 9.0 ) - 0.5 ) * 2.0, cut = 1.0 - smoothstep( 0.02, 0.05, min( vLaid.x, 1.0 - vLaid.x ) );
       float glow = ( 0.34 + 0.55 * tone * tone + 0.6 * heart * heart + 0.35 * smoothstep( 0.5, 0.95, flaw ) ) * ( 0.6 + 0.4 * shade );
-      totalEmissiveRadiance = mix( uInner * vec3( 0.75, 0.4, 0.35 ), mix( uInner, hot, 0.4 * heart ), saturate( glow * 1.3 ) ) * glow * full * ( 1.0 + 0.6 * run ) * alive + mix( uInner, vec3( 1.0 ), 0.55 ) * ( 0.32 * cut + 0.3 * pow( 1.0 - facing, 3.0 ) ) * ( 0.25 + 0.75 * alive ) * mix( 1.0, 0.3, uShell.y );
+      totalEmissiveRadiance = mix( uInner * vec3( 0.75, 0.4, 0.35 ), mix( uInner, hot, 0.4 * heart ), saturate( glow * 1.3 ) ) * glow * full * ( 1.0 + 0.6 * run ) * alive + mix( uInner, vec3( 1.0 ), 0.55 ) * ( 0.32 * cut + 0.3 * pow( max( 0.0, 1.0 - facing ), 3.0 ) ) * ( 0.25 + 0.75 * alive ) * mix( 1.0, 0.3, uShell.y );
       diffuseColor.rgb = mix( uInner * 0.10 + 0.02, vec3( 0.06, 0.055, 0.06 ) * ( 0.6 + tone ), uShell.y );
     }
     if ( uStruck.w < 1.0 ) { // the light running out from where it was struck, and dying away
-      float within = distance( vNow, uStruck.xyz ) / uShell.z, ago = uStruck.w * ${MENDS.toFixed(2)}, fades = max( 0.0, 1.0 - ago / ${RIPPLE.toFixed(2)} ), ring = exp( -pow( ( within - ago * ${RUNS.toFixed(2)} ) / 0.16, 2.0 ) ), core = exp( - within / 0.3 );
+      float within = distance( vNow, uStruck.xyz ) / uShell.z, ago = uStruck.w * ${MENDS.toFixed(2)}, fades = max( 0.0, 1.0 - ago / ${RIPPLE.toFixed(2)} ), off = ( within - ago * ${RUNS.toFixed(2)} ) / 0.16, ring = exp( - off * off ), core = exp( - within / 0.3 );
       totalEmissiveRadiance += mix( uInner, hot, 0.5 ) * ( ring * ( 0.34 + 0.5 * deep + 0.12 * kGlass ) + ( 0.9 - 0.6 * kLight ) * core ) * alive * fades;
     }
-    totalEmissiveRadiance += mix( uInner, hot, 0.4 ) * cracked * ( 0.6 + 1.3 * exp( - broken / 0.45 ) ) * max( full, 1.0 ) * alive + uRim * pow( 1.0 - facing, 2.5 );
+    totalEmissiveRadiance += mix( uInner, hot, 0.4 ) * cracked * ( 0.6 + 1.3 * exp( - broken / 0.45 ) ) * max( full, 1.0 ) * alive + uRim * pow( max( 0.0, 1.0 - facing ), 2.5 );
   }`;
 
 function patch(shader) {
