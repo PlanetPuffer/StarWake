@@ -5,6 +5,8 @@
 // ragged edge, with the decks inside laid bare. All their fire and smoke is one draw (wreckfire.js).
 import * as THREE from 'three';
 import { CRUISER_PLANS, DYING, UNIT, VIGIL_LENSED } from '../gen/cruiserplan.js';
+import { RIVAL_SAT_PLANS } from '../gen/rivalsatplan.js';
+import { DRAW_RIVAL_SAT } from '../gen/shipkit/theirsatellites.js';
 import { SLOTS, createKit } from '../gen/shipkit/kit.js';
 import { DRAW_CRUISER } from '../gen/shipkit/cruisers.js';
 import { createMoves, restState } from '../gen/shipkit/motion.js';
@@ -37,6 +39,8 @@ const LOOKS = {
   compact: { fill: 0.1, flame: 0x9fd8ff, paints: { body: 0xd9d3c2, accent: 0x2b68b0, patch: 0xaaa595, dark: 0x343a44, metal: 0x8b929b, glass: 0x0a1118, soot: 0x07080a, fire: 0x9fd8ff, lamp: 0x58c8ff, vein: 0xffd9a0, heat: 0x58c8ff } },
   hegemony: { fill: 0.34, flame: 0xffc860, paints: { body: 0x646b74, accent: 0x9a7040, patch: 0x4b5058, dark: 0x26292e, metal: 0x80868d, glass: 0x0b0d10, soot: 0x07080a, fire: 0xff7a1c, lamp: 0xffa21e, vein: 0xffc070, heat: 0xff5a10 } },
 };
+/** A navy's satellite's over those: its iron is paler, or its star is lost against the dark (the tones' rule), and the cells of its ear and the heart of its dish are the light it calls with. */
+const RIVAL_SAT_PAINTS = { hegemony: { body: 0x7b838e, accent: 0xa87a45, patch: 0x929aa4, dark: 0x363b43, metal: 0x98a0a8, lamp: 0xffb45c, heat: 0xff9a30 }, compact: { body: 0xe4decd, patch: 0xb4af9f, lamp: 0x4f98c8, heat: 0x8fd4ff } };
 /** Where it is blackened besides behind its engines (worn.js): the mouth of the Bombard's great gun. */
 const SOOT = { bombard: [{ at: [0, 3.5, -183], r: 14, along: [0, 0, 1], long: 70, dark: 0.9 }] };
 /** Each paint's roughness and metalness, how strongly the panel lines show on it, and how easily its edges wear. */
@@ -134,7 +138,7 @@ function* shapeSteps(design, fine) {
   const key = `${design} ${fine}`;
   if (!shapes.has(key)) {
     const k = createKit({ fine });
-    DRAW_CRUISER[design](k);
+    (DRAW_CRUISER[design] ?? DRAW_RIVAL_SAT[design])(k);
     yield;
     const geometry = yield* k.finishSteps();
     geometry.computeBoundingSphere();
@@ -166,7 +170,7 @@ function stretch(geometry, [from, to]) {
 /** What a cruiser of `plan` is doing, at rest: where its lamps and guns look (radians, about the way each stands), how its great gun is charged and how far it has run back. */
 const restOf = (plan) => {
   const kind = (k) => plan.mounts.filter((m) => m.kind === k).map((m) => ({ yaw: m.rest, pitch: 0.12, kick: 0 }));
-  return { ...restState(), lamps: kind('lamp'), guns: kind('twin'), charge: 0, recoil: 0 };
+  return { ...restState(), lamps: kind('lamp'), guns: kind('twin'), charge: 0, recoil: 0, ...(plan.berths && { dish: 0, jaw0: 0, jaw1: 0, jaw2: 0 }) };
 };
 
 /**
@@ -176,8 +180,8 @@ const restOf = (plan) => {
  * then due (in the world); `fires` what of it burns, as wreckfire.js reads it. `draws` how many meshes it is drawn in.
  * `paints` are over its side's own.
  */
-export function createCruiser(design, { paints = {} } = {}) {
-  const plan = design === VIGIL_LENSED.drawn ? VIGIL_LENSED : CRUISER_PLANS[design], look = LOOKS[plan.side], all = { ...look.paints, ...paints }, fine = shapeOf(design, true), far = shapeOf(design, false);
+export function createCruiser(design, { paints = RIVAL_SAT_PAINTS[RIVAL_SAT_PLANS[design]?.side] ?? {} } = {}) {
+  const plan = design === VIGIL_LENSED.drawn ? VIGIL_LENSED : CRUISER_PLANS[design] ?? RIVAL_SAT_PLANS[design], look = LOOKS[plan.side], all = { ...look.paints, ...paints }, fine = shapeOf(design, true), far = shapeOf(design, false);
   const moves = createMoves(fine.parts), state = restOf(plan);
   moves.stock(0, 0); // the decks inside, not drawn till it is open
   const u = {
