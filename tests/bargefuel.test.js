@@ -2,6 +2,7 @@
 // go off early when shot, hers with them; and none is left once she is gone. And that nobody finds a place by her where nothing comes.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { BROADSIDE } from '../src/sim/bargebroadside.js';
 import { FIRE_DRUMS, asternOf, fireAt, rackEnd } from '../src/sim/bargefuel.js';
 import { TURNS } from '../src/sim/bargeturns.js';
 import { V, meet, on, said, shoot } from './bargelinekit.js';
@@ -79,15 +80,12 @@ test('one that goes off early hurts what of hers is beside it: a rogue, and her 
   assert.equal(took[1], 0, 'one farther off is not');
 });
 
-test('nowhere by her is a place to sit: astern of her tower and hard by her flank, something comes at you within each half minute', () => {
-  for (const at of [ASTERN, V(400, -20, 40), V(-400, -20, 40)]) {
-    const m = meet(at, { stage: 3, wants: ['grip', 'broadside', 'fuel', 'rockets', 'scrap'] });
-    let quiet = 0, most = 0;
-    const begins = new Set(['lights', 'rattles', 'stands', 'scrap', 'opens', 'riot']);
-    let had = 0;
-    on(m, 60, () => false, { each: () => { const now = m.events.filter((e) => begins.has(e.what)).length; quiet = now > had ? 0 : quiet + 1 / 60; had = now; most = Math.max(most, quiet); m.boss.dmg.hull = m.boss.dmg.hullMax * 0.49; m.boss.phase = 3; } });
-    assert.ok(most < 30, `${at.toArray()}: ${most.toFixed(0)} s of nothing`);
-    assert.ok(said(m, at === ASTERN ? 'rattles' : 'lights').length > 0, `${at.toArray()}`);
+test('nowhere by her is a place to sit: dead astern of her tower and hard on either flank, what is meant for there comes every cycle of it', () => {
+  for (const [at, what, { every }] of [[ASTERN, 'rattles', FIRE_DRUMS], [V(400, -20, 40), 'lights', BROADSIDE], [V(-400, -20, 40), 'lights', BROADSIDE]]) for (const stage of [3, 4]) {
+    const m = meet(at, { stage, wants: ['grip', 'broadside', 'fuel', 'rockets', 'scrap'] }), came = [0];
+    on(m, 50, () => false, { each: (t) => { if (said(m, what).length >= came.length) came.push(t); m.boss.dmg.hull = m.boss.dmg.hullMax * (1 - (stage - 1) / 4 - 0.01); m.boss.phase = stage; } });
+    const gaps = [...came.slice(1), 50].map((t, i) => t - came[i]), cycle = every[stage - 1] + 6; // (its rest, its warning, and as long as it flies or rolls)
+    assert.ok(came.length > 3 && gaps.every((g) => g < cycle), `${at.toArray()}, stage ${stage}: ${gaps.map((g) => g.toFixed(0))}, of ${cycle}`);
   }
 });
 
