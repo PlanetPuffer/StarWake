@@ -222,3 +222,14 @@ far off, over three seeds at each of sectors 5, 8 and 12 it never fell in four m
 have died in 7 and 9 of 9. What it takes off a pilot outside, a minute by phase: always dodging 73, 131, 178 at sector 5, 71, 149, 201 at 8, 112, 152, 215 at 12; never dodging
 459, 657, 765, then 511, 732, 851, then 571, 816, 950.
 A frame on High: 6.1 ms from the lane with an arc and the pulse, 6.2 in the fight, 6.3 with a wall across the view, the Dreadnought's 6.0, the empty stage's 5.7.
+
+## Built (§8, `storm-more`)
+
+The table above, built: `src/sim/stormchain.js`, `src/sim/stormcloud.js`, the rounds in `stormfortfight.js`, their look in `render/stormlight.js` and
+`render/stormcloud.js`, the bar's phases (`CHAIN LIGHTNING`, `THUNDERHEAD`), the comms, the guide's page and sounds. The film: `npm run film -- storm-fort-more <out> --sound`.
+
+- *(Ruling)* The hull, the bubble's share far off and its hardening were tuned so that the fight keeps inside the bands of §5 with these attacks in it, and whoever keeps past its range gets three bolts in a row.
+- *(Ruling)* The test pilots answer the attacks (`tests/stormhands.js`): between the cloud's ways, off a chain's end, over or under the surge, shooting on until its front is 1.5 s off; the one outside fires while the fort is spent.
+- Sector 12, the survey's pilot with its own hull over 3 seeds. Never dodging, 60% of hits landing: fully upgraded 43 to 57 s, half 58, stock 123. Getting out of three attacks in four: fully upgraded 55 to 70 s (the aim was 60 to 75), half 110, stock 200 and 2 wins of 3.
+- Three wingmen, sectors 5, 8 and 12, four minutes: with you hanging back or far off it never fell (81% and 85% of its hull left), and you would have died in 9 of 9 either way.
+- At sector 12 the spread between loadouts in the never-dodging table rests on the arc caster alone: the other nine end within three seconds of each other.
