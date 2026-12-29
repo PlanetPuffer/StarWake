@@ -5,12 +5,13 @@
 //   npm run film -- ground-front <out folder> [--stills] [--sound --mb 12.5]
 import { engage, f, groundWar, nose, point, sim, steer, sw, v } from '../kit.js';
 
-let g, at, prey, one, post, from, path; // the battle, its ground, who you fire at, who is followed, the post gone for, what is looked at, the camera's way
+let g, at, prey, one, post, from; // the battle, its ground, who you fire at, who is followed, the post gone for, what is looked at
+let path; // the camera's way
 const over = (u, w, up = 0) => { const x = at.x(u, w), z = at.z(u, w); return v(x, sim.terrain.surfaceAt(x, z) + up, z); };
 const front = () => (g.armies[0].fore + 1200 - g.armies[1].fore) / 2;
 const hot = () => g.exchanges[0]?.across ?? 0;
 const alive = (list) => list.filter((e) => e.alive);
-const [uOf, vOf] = [(p) => at.u(p.x, p.z), (p) => at.v(p.x, p.z)];
+const uOf = (p) => at.u(p.x, p.z), vOf = (p) => at.v(p.x, p.z);
 
 const high = (p) => p.y - sim.terrain.surfaceAt(p.x, p.z);
 const ahead = (e) => e.flight.position.clone().sub(f.position).normalize().dot(nose());
@@ -27,7 +28,7 @@ function fly() {
 /** The battle from its start. */
 function begin() { groundWar('attack', { n: 8 }); g = sim.groundFight; ({ at } = g.field); prey = null; }
 /** On till `done()`, `most` seconds at the most, you high over your own end. */
-function wait(done, most = 120) { for (let t = 0; t < most && !done() && !g.over; t += 0.1) { hang(); sw.advance(0.1); } }
+const wait = (done, most = 120) => { for (let t = 0; t < most && !done() && !g.over; t += 0.1) { hang(); sw.advance(0.1); } };
 /** …till only `n` posts are theirs: the guns of the next to fall are shot by you as your army has come on. */
 function fallen(n) {
   const left = () => g.places.filter((p) => p.side === g.theirs).length;
