@@ -40,13 +40,13 @@ const things = ({ broken }) => broken.filter((at) => !at.startsWith('ship'));
 /** The marker shot down by you. */
 const shoot = (sim) => { const m = sim.baseFight.above.marker; sim.projectiles.spawn({ pos: m.flight.position.clone().add(new Vector3(0, 0, 40)), vel: new Vector3(0, 0, -900), damage: 1e6, life: 1, radius: 2, owner: 'player' }); };
 
-test('it is there by its own clock alone: at 60 s, its first shot at 92, one every 36 s, eight in an assault and seven in a siege, and an attack without it has none of it', () => {
+test('it is there by its own clock alone: at 60 s, its first shot at 92, eight in an assault, one every 36 s, and five in a siege, one every 54, and an attack without it has none of it', () => {
   assert.equal(baseSim({}).baseFight.above, null);
-  for (const [size, shots] of [['assault', 8], ['siege', 7]]) {
+  for (const [size, shots, every] of [['assault', 8, 36], ['siege', 5, 54]]) {
     const sim = over({ size, base: BASE_STATES.full }), { stands: { tower }, above } = sim.baseFight, events = fly(sim, 420, { until: () => above.settled, each: () => { tower.dmg.hull = tower.dmg.hullMax; } });
     assert.ok(Math.abs(of(events, 'comes')[0].t - 60) < 0.1);
     const lands = of(events, 'lands');
-    assert.deepEqual(lands.map((e) => Math.round(e.t)), Array.from({ length: shots }, (_, i) => 92 + 36 * i));
+    assert.deepEqual(lands.map((e) => Math.round(e.t)), Array.from({ length: shots }, (_, i) => 92 + every * i));
     assert.equal(of(events, 'leaves').length, 1);
     assert.equal(sim.baseFight.above.left, 0);
   }
