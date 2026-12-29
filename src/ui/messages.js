@@ -116,7 +116,7 @@ function satelliteSays(ev) {
   const its = { key: 'cairn cruiser' };
   switch (ev.what) {
     case 'struck': return { news: news('bad', `THE SATELLITE IS HIT · ${ev.left} MORE AND IT BREAKS`, its) };
-    case 'broken': return { news: news('bad', `SATELLITE BROKEN · ${ev.faster ? 'THEY FIRE FASTER ON CAIRN' : 'REPAIRS GO HOME AGAIN'}`, its) };
+    case 'broken': return { news: news('bad', 'SATELLITE BROKEN · REPAIRS GO HOME AGAIN', its) };
     case 'shield': return { news: news('good', "THE SATELLITE'S SHIELD IS BACK", { key: 'satellite' }) };
     case 'mends': return ev.first ? { news: news('good', 'A SHIP OF OURS MENDS AT THE SATELLITE', { key: 'satellite' }) } : null;
     case 'free': return { news: news('plain', 'BERTH FREE · SLOW DOWN TO DOCK', { key: 'satellite' }) };

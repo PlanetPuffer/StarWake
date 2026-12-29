@@ -378,7 +378,7 @@ test('in the picture: its guns, jaws and great gun go as the fight has them; bro
 });
 
 test('its figures: what a shot takes is a third of the hull and shield of II, III; the levels never do less than the one under them', () => {
-  assert.deepEqual(SAT_LEVELS.map((l) => Math.ceil((l.hull + l.shield) / STRIKE)), [2, 3, 3, 4]);
+  assert.deepEqual(SAT_LEVELS.map((l) => Math.ceil((l.hull + l.shield) / STRIKE.space)), [2, 3, 3, 4]);
   assert.ok(SAT_LEVELS.every((l, i) => i === 0 || (l.repair <= SAT_LEVELS[i - 1].repair && l.bay <= SAT_LEVELS[i - 1].bay && l.alert.takes <= SAT_LEVELS[i - 1].alert.takes)));
   assert.equal(onDuty(withSat(4)).length, onDuty(BASES.full).length);
 });
