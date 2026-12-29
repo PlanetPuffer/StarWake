@@ -29,7 +29,7 @@ const SHIPS = new Set(ENCOUNTER_SECTIONS.find((s) => s.title === 'Ships').ids);
  * What a host is called in its label (a hull unless named here), and each kind of part.
  */
 const HOST_NOUNS = { stormfort: 'keep' };
-const PART_NOUNS = { turret: 'turrets', deckgun: 'deck guns', hangar: 'bays', vent: 'vents', broadside: 'guns', slab: 'slabs', rack: 'racks', frame: 'doors', stormcoil: 'coils', speargun: 'spear guns', organgun: 'turrets', organsat: 'satellites', organbay: 'bay', nose: 'nose guns', drive: 'engines', veilmast: 'masts', tailgun: 'tail gun', hatch: 'hatches', rockets: 'rocket boxes', core: 'core', bridge: 'bridge', coil: 'body', node: 'nodes', capacitor: 'banks', pulser: 'machines', launcher: 'launchers', buzzblade: 'saw', gear: 'gears', reflector: 'mirrors', aegisring: 'ring', tetherarm: 'arms' };
+const PART_NOUNS = { turret: 'turrets', deckgun: 'deck guns', hangar: 'bays', vent: 'vents', broadside: 'guns', slab: 'slabs', rack: 'racks', frame: 'doors', stormcoil: 'coils', speargun: 'spear guns', organgun: 'turrets', organsat: 'satellites', organbay: 'bay', rocketdrum: 'rocket drums', catchbeam: 'beam', scrapbank: 'scrap guns', nose: 'nose guns', drive: 'engines', veilmast: 'masts', tailgun: 'tail gun', hatch: 'hatches', rockets: 'rocket boxes', core: 'core', bridge: 'bridge', coil: 'body', node: 'nodes', capacitor: 'banks', pulser: 'machines', launcher: 'launchers', buzzblade: 'saw', gear: 'gears', reflector: 'mirrors', aegisring: 'ring', tetherarm: 'arms' };
 /** Whether ship `id` (as `side` builds it, if a side does) carries parts of its own (a boss, a buzzsaw), so its variants are its combinations. */
 const hosts = (id, side) => hostsParts(planRole(createRng(0), id, side));
 

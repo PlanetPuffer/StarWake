@@ -35,6 +35,7 @@ import { createCourse, roomAlong, stepCourse } from './course.js';
 import { SALVO_FIRST, SHELL_GAP, createBroadsides, createRoll, dreadnought, greatGun, sideOn } from './dreadnought.js';
 import { arsenal, createArsenal, deckGun } from './arsenalfight.js';
 import { createGhost, ghost, ghostFlight } from './ghostfight.js';
+import { barge, createBarge } from './bargefight.js';
 import { createOrgan, createSat, organ } from './organfight.js';
 import { FAR as GUARDS_FAR, RINGS, createGuard } from './organwave.js';
 import { AVENGED, postOf, roundOf } from './worksguard.js';
@@ -107,6 +108,8 @@ const CARRIER_COURSE = Object.freeze({ about: true, reach: 480, round: (65 * Mat
 export const MARKER_HULL = 100;
 /** The Dreadnought's legs round you (see course.js and dreadnought.js sail): long and slow, turning wide. */
 const DREADNOUGHT_COURSE = Object.freeze({ reach: 580, round: (70 * Math.PI) / 180, moved: 560, run: 38, turn: 25, slow: 12, swing: 200, wide: 60, deck: Object.freeze([60, 140, 230]) });
+/** The prison barge's: the longest of all, round you and past you (see course.js and bargefight.js). */
+const BARGE_COURSE = Object.freeze({ about: true, heel: 0.04, reach: 640, round: (70 * Math.PI) / 180, moved: 700, run: 38, turn: 24, slow: 12, swing: 240, wide: 100, deck: Object.freeze([120, 160, 420]) });
 // `class`: what a role is to the player's weapons (see matchups.js). `wave`: the shell of the shockwave it pulses
 // (see JELLY_WAVE). `big`: a penetration missile's breach on it
 // is timed, not for good (see breach.js). `boltSpeed`, `spread` (degrees) and `boltRadius`: a role whose bolts fly faster,
@@ -384,6 +387,19 @@ export const ROLE_STATS = {
   organgun: { class: 'structure', big: true, hull: 70, shield: 0, fireInterval: 0.2, boltSpeed: 340, spread: 0.6, flight: FLIGHT_DEFAULTS }, // one bolt on its turn, whatever this says, and well aimed
   organsat: { class: 'structure', big: true, hull: 90, shield: 0, fireInterval: 6, boltDamage: 4, spread: 0.6, flight: FLIGHT_DEFAULTS },
   organbay: { class: 'structure', big: true, hull: 1, shield: 0, fireInterval: Infinity, relay: 1, weak: 1.5, flight: FLIGHT_DEFAULTS }, // the bay in its keel, open: a hit in it is a hit on the fort, and more
+  // The prison barge, the rogues' own: a hull as long as a capital that runs past you on slow legs and turns its bow in for its
+  // scrap guns (bargefight.js); its hull and knee are its form's (boss.js BOSS_FORMS). Its rocket drums, the emitter of its holding
+  // beam and its three banks of scrap guns guard nothing, and each lost is lost for good.
+  barge: {
+    class: 'armoured', big: true, shield: 0, fireInterval: Infinity,
+    holds: true, // its engines hold it against the bodies' pull
+    arrives: Object.freeze({ near: 900, far: 1050, room: 560 }), // the whole of it in view
+    course: BARGE_COURSE,
+    flight: { ...FLIGHT_DEFAULTS, maxSpeed: 40, minSpeed: 4, accel: 7, pitchRate: 0.1, yawRate: 0.11, rollRate: 0.2, alignRate: 0.5 },
+  },
+  rocketdrum: { class: 'structure', big: true, hull: 130, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  catchbeam: { class: 'structure', big: true, hull: 170, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
+  scrapbank: { class: 'structure', big: true, hull: 110, shield: 0, fireInterval: Infinity, flight: FLIGHT_DEFAULTS },
   // Its guards (organwave.js): the Fork, light and quick, flies as a strafer, both its guns together; the Anvil, heavy and
   // slow, as a gunboat, its belly turret throwing one great shell at a time, slow enough to turn out of the way of.
   fork: {
@@ -2859,6 +2875,7 @@ function roleState(role, rng) {
   if (role === 'ghost') return createGhost();
   if (role === 'stormfort') return createStormfort();
   if (role === 'organ') return createOrgan();
+  if (role === 'barge') return { axis: randomUnit(rng, new Vector3()), ...createBarge() };
   if (role === 'organsat') return createSat();
   if (role === 'fork') return { ...createAiState('strafer', rng), ...createGuard() };
   if (role === 'anvil') return { ...createAiState('gunboat', rng), ...createGuard() };
@@ -2912,6 +2929,7 @@ const BEHAVIOURS = {
   ghost: (ship, sim, dt) => ghost(ship, sim, dt, HELM), nose: () => HOLD, drive: () => HOLD, tailgun: () => HOLD, veilmast: () => HOLD, falseghost: () => HOLD,
   stormfort: (ship, sim, dt) => stormfort(ship, sim, dt, HELM), stormcoil: () => HOLD, speargun: () => HOLD, stormrod: () => HOLD,
   organ: (ship, sim, dt) => organ(ship, sim, dt, HELM), organgun, organsat, organbay: () => HOLD, fork, anvil,
+  barge: (ship, sim, dt) => barge(ship, sim, dt, HELM), rocketdrum: () => HOLD, catchbeam: () => HOLD, scrapbank: () => HOLD,
   droneswarm: () => HOLD, commanddrone: () => HOLD, flagdrone: () => HOLD, marker: () => HOLD,
   ovarch: (ship, sim, dt) => ovarch(ship, sim, dt, HELM), plate: () => HOLD, gland: () => HOLD,
   ironmaw: (ship, sim, dt) => ironmaw(ship, sim, dt, HELM), launcher: (ship, sim, dt) => launcher(ship, sim, dt, HELM), capacitor: () => HOLD, pulser, gear: () => HOLD,

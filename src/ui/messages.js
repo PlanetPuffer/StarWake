@@ -41,7 +41,9 @@ import { RIVAL_SAT_PLANS } from '../gen/rivalsatplan.js';
 import { SIDE_MARKS } from './sidemarks.js';
 import { scoreText, signedText } from './figures.js';
 
-export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', arsenal: 'ARSENAL', devilfish: 'DEVILFISH', greatgate: 'GATE', stormfort: 'STORM FORT', organ: 'ORGAN', droneswarm: 'SWARM', ghost: 'GHOST', maelstrom: 'MAELSTROM', ovarch: 'OVARCH', ironmaw: 'IRONMAW', prism: 'PRISM' };
+/** What let go of you, of a prison barge's holding beam. */
+const FREED = Object.freeze({ strain: 'LOOSE · YOUR BOOST BROKE IT', hurt: 'LOOSE · ITS EMITTER WAS HIT', emitter: 'ITS EMITTER IS GONE · NO MORE BEAMS', hull: 'LOOSE · ITS OWN HULL CUT THE BEAM', between: 'LOOSE · THE BEAM IS CUT' });
+export const BOSS_NAMES = { carrier: 'CARRIER', dreadnought: 'DREADNOUGHT', arsenal: 'ARSENAL', devilfish: 'DEVILFISH', greatgate: 'GATE', stormfort: 'STORM FORT', organ: 'ORGAN', barge: 'PRISON BARGE', droneswarm: 'SWARM', ghost: 'GHOST', maelstrom: 'MAELSTROM', ovarch: 'OVARCH', ironmaw: 'IRONMAW', prism: 'PRISM' };
 /** A capital ship's name as the HUD says it (see gen/capitalplan.js). */
 export const CAPITAL_NAMES = { meridian: 'MERIDIAN CARRIER', bastion: 'BASTION', hiveark: 'HIVE-ARK' };
 /** The counts a capital raid's cards say in words. */
@@ -51,6 +53,7 @@ export const BOSS_PHASE_NOTES = {
   carrier: { 1: 'TAKE ITS GUNS', 2: 'ITS BAYS ARE OPEN', 3: 'ITS BRIDGE IS BARE' },
   dreadnought: { 1: 'BREAK ITS ARMOUR', 2: 'RACKS ON ITS SPINE', 3: 'ITS BEAM IS OUT' },
   devilfish: { 1: 'GUNS, HORNS AND TAIL', 2: 'IT COMES FROM BELOW', 3: 'ITS HORNS BURN' },
+  barge: { 1: 'HOLDING BEAM', 2: 'NO TRUCE', 3: 'CORNERED', 4: 'LAST STAND' },
   organ: { 1: 'HORNS', 2: 'SATELLITES OUT', 3: 'KEEL OPEN' },
   stormfort: { 2: 'CHAIN LIGHTNING', 3: 'THUNDERHEAD' },
   ovarch: { 2: 'CLUTCH SWELLING', 3: 'CARAPACE SHED' },
@@ -887,6 +890,11 @@ export function messageFor(ev, sim) {
       if (ev.mate) return onMate(ev, sim, 'FIRE');
       if (ev.of === 'door') return { centre: windUp(sim, ev.id, 'COMING OVER YOU', { over: BOSS_NAMES.greatgate, under: 'Through its door' }) };
       return ev.first ? { news: news('plain', GATE_FIRST[ev.of === 'barrel' ? ev.kind : ev.of]) } : null;
+    case 'barge': // held, by its warning under the reticle too (hud.js tractorWarning)
+      if (ev.what === 'finds') return ev.mate ? onMate(ev, sim, 'HOLDING BEAM') : ev.first ? { news: news('plain', 'A COLD LINE ON YOU · SWERVE OFF IT AS IT STOPS') } : null;
+      if (ev.what === 'winds') return ev.mate ? onMate(ev, sim, 'SCRAP GUNS') : ev.first ? { news: news('plain', 'ITS BOW IS GLOWING · SCRAP GUNS · GET OFF ITS NOSE') } : null;
+      if (ev.what === 'free') return !ev.mate && ev.first ? { news: news('good', FREED[ev.why] ?? "YOU'RE LOOSE") } : null;
+      return null;
     case 'organ':
       if (ev.what === 'leave') return { news: news('plain', 'SATELLITES OUT · SOUND FROM THE SIDES') };
       if (ev.what === 'keel') return { news: news('plain', "ITS UNDERSIDE'S OPEN · GUARDS · SHOOT IN THERE FOR MORE") };

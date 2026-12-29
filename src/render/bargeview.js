@@ -1,0 +1,98 @@
+// How the prison barge is drawn in a fight, by what the sim says of her (sim/bargefight.js): her lamps by her stage of an attack, her
+// holding beam's line and light out of the emitter's mouth as it is drawn, the ice about whoever it holds, and the torn plates her
+// scrap guns throw. The light is of the lines every line shot is drawn with (lines.js); the plates are one draw call.
+import { BoxGeometry, Color, InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from 'three';
+import { CATCH, mouthAt } from '../gen/warships/bargelayout.js';
+import { HOLD_BEAM, SCRAP, emitterOf } from '../sim/bargefight.js';
+
+const COLD = new Color(0.3, 0.95, 1.7), LAID = new Color(0.7, 1.5, 2.2), CORE = new Color(1.9, 2.4, 2.6);
+const NEAR = 60, WIDE = 11, HEART = 3.2, RINGS = 3, SIDES = 12; // half as wide as the beam's glow and its core; the ice's rings, of so many sides
+const DARK = 0.12, HOT = new Color(1, 0.42, 0.12), COLDSTEEL = new Color(1, 1, 1), COOLS = 1.2; // what her lamps show at rest; a plate is hot from the barrel for so long
+
+/** Her fittings' lamps: the emitter's as its line lights and beams, the scrap guns' barrels as they heat, a drum's while it is on someone. */
+export function poseBarge(fittings, rows, { ai }) {
+  const { beam, scrap } = ai, charge = beam.mode === 'finds' || beam.mode === 'stands' ? 0.35 + 0.65 * (beam.t / HOLD_BEAM.tell) : beam.mode === 'holds' ? 1 : beam.fade;
+  for (const { part, state } of rows) {
+    if (part.role === 'catchbeam') state.heat = Math.max(DARK, charge);
+    else if (part.role === 'scrapbank') state.heat = scrap.tell > 0 ? 1 - scrap.tell / SCRAP.tell : 0;
+    else if (part.role === 'rocketdrum') state.heat = part.ai.on ? 0.6 : DARK;
+  }
+}
+
+const MOST = SCRAP.each * 3 * 2; // two blasts in the air
+const _q = new Quaternion(), _spin = new Vector3(), _s = new Vector3(), _m = new Matrix4(), _c = new Color(), _from = new Vector3(), _to = new Vector3(), _a = new Vector3(), _b = new Vector3(), _x = new Vector3(), _y = new Vector3(), _z = new Vector3();
+
+export function createBargeFire(group) {
+  const mesh = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshStandardMaterial({ color: 0x8f8a84, roughness: 0.7, metalness: 0.5 }), MOST);
+  mesh.name = 'barge scrap';
+  mesh.frustumCulled = false;
+  mesh.count = 0;
+  mesh.visible = false;
+  mesh.setColorAt(0, COLDSTEEL);
+  group.add(mesh);
+  return {
+    /** Everything it shows of `sim`'s boss, once its ships stand where `poseOf` has them; the light into `lines`. */
+    sync(sim, time, poseOf, lines) {
+      const barge = sim.boss?.role === 'barge' ? sim.boss : null;
+      let n = 0;
+      if (barge) {
+        for (const { t, pieces, serial } of barge.ai.scrap.blasts) for (const p of pieces) {
+          if (p.gone || n >= MOST) continue;
+          const wide = 2 * p.r;
+          _spin.set(Math.sin(p.salt * 7.1), Math.sin(p.salt * 3.7 + serial), Math.cos(p.salt * 5.3)).normalize();
+          _m.compose(p.at, _q.setFromAxisAngle(_spin, p.salt + t * (2 + (p.salt % 5))), _s.set(wide, wide * (0.5 + 0.1 * (p.salt % 5)), wide * 0.13));
+          mesh.setMatrixAt(n, _m);
+          mesh.setColorAt(n++, _c.copy(COLDSTEEL).lerp(HOT, Math.max(0, 1 - t / COOLS)).multiplyScalar(1 + 2 * Math.max(0, 1 - t / COOLS)));
+        }
+        beam(barge, time, poseOf, lines);
+      }
+      mesh.count = n;
+      mesh.visible = n > 0;
+      if (n > 0) {
+        mesh.instanceMatrix.needsUpdate = true;
+        mesh.instanceColor.needsUpdate = true;
+      }
+    },
+    dispose() {
+      group.remove(mesh);
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+      mesh.dispose();
+    },
+  };
+}
+
+/** Her holding beam as it is now: from where its mouth is drawn, whatever step of the sim that lies between. */
+function beam(barge, time, poseOf, lines) {
+  const { beam: b } = barge.ai, part = emitterOf(barge);
+  if ((b.mode === 'rest' && b.fade <= 0) || !part.alive) return;
+  const { position, quaternion } = poseOf(barge), [{ yaw, pitch }] = part.pivots;
+  mouthAt(CATCH, yaw, pitch, _from).applyQuaternion(quaternion).add(position);
+  _to.copy(b.held ? poseOf(b.held).position : b.to);
+  if (b.mode === 'finds' || b.mode === 'stands') {
+    const laid = b.mode === 'stands';
+    lines.add(_from, _to, _c.copy(laid ? LAID : COLD).multiplyScalar(laid ? 1.1 + 0.4 * Math.sin(time * 40) : 0.35 + 0.5 * (b.t / HOLD_BEAM.tell)), laid ? 1.6 : 0.6, NEAR);
+    return;
+  }
+  const strong = b.mode === 'holds' ? 0.75 + 0.12 * Math.sin(time * 34) : b.fade * 0.7;
+  lines.add(_from, _to, _c.copy(COLD).multiplyScalar(strong), WIDE, NEAR * 2);
+  lines.add(_from, _to, _c.copy(CORE).multiplyScalar(strong), HEART, NEAR * 2);
+  if (b.held) ice(b.held.radius ?? 4, time, lines);
+}
+/** Rings of ice about whoever it holds, turning slowly, tightening as the seconds go: you see out between them. */
+function ice(radius, time, lines) {
+  _z.copy(_to).sub(_from).normalize();
+  _x.set(0, 1, 0).cross(_z).normalize();
+  _y.crossVectors(_z, _x);
+  const r = radius * 1.9 + 3;
+  for (let k = 0; k < RINGS; k++) {
+    const off = (k - (RINGS - 1) / 2) * r * 0.75, turn = time * (k % 2 ? 0.7 : -0.7), wide = Math.sqrt(Math.max(0.2, 1 - (off / (r * 1.3)) ** 2)) * r;
+    for (let i = 0; i < SIDES; i++) {
+      for (const [at, out] of [[i, _a], [i + 1, _b]]) {
+        const a = turn + (at / SIDES) * Math.PI * 2;
+        out.copy(_to).addScaledVector(_z, off).addScaledVector(_x, Math.cos(a) * wide).addScaledVector(_y, Math.sin(a) * wide);
+      }
+      lines.add(_a, _b, _c.copy(LAID).multiplyScalar(0.55), 0.35, 6);
+    }
+  }
+}

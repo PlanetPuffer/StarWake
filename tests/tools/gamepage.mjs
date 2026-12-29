@@ -1156,6 +1156,7 @@ const STORMED = (what, phase, n, eye) => `${STAGE(SKIES.blue, 1.0)} { warships.b
     const at = f.position.clone(), way = b.flight.position.clone().sub(at).setLength(20), fly = (k) => { for (let i = 0; i < k; i++) { f.position.copy(at); f.velocity.copy(way); starwake.advance(1 / 60); } };
     b.phase = ${phase}; Object.assign(b.ai, { phase: ${phase}, round: ${phase - 1}, next: ${what}, wait: 0 }); fly(1); b.ai.wait = Infinity; fly(${n}); warships.view({ eye: ${eye}, look, fov: 62 }); }`;
 /** Page code: the Organ met on the stage, `then` done to it (`b`). */
+const BARGE = (then, eye) => `${STAGE(SKIES.blue, 1.0)} { warships.boss('barge'); const b = starwake.sim.boss, me = [120, 90, -640], look = [0, 0, 0]; starwake.sim.invincible = true; b.ai.beam.wait = 1e9; ${then} warships.hold(me, look, 5); warships.view({ eye: ${eye}, look, fov: 50 }); }`;
 const ORGAN = (then) => `${STAGE(SKIES.blue, 1.0)} { warships.boss('organ'); const b = starwake.sim.boss; starwake.sim.invincible = true; ${then} } warships.hold([200, 120, -560], [0, 0, 0], 40); warships.view({ eye: [380, 170, -500], look: [0, 0, 0], fov: 50 });`;
 /** Page code: the Ghost met on the stage flying past in `mind`, filling the view from `eye`. */
 const GHOST = (mind, eye) => `${STAGE(SKIES.blue, 1.0)} warships.ghost(() => (${mind}), (t) => ({ at: [0, 0, -60 * t], turn: [0.1, 0.3, 0.5] }), 1.6, [44, 20, 40], [0, 0, 0]); warships.view({ eye: ${eye}, look: [0, 0, 0], fov: 62 });`;
@@ -1199,6 +1200,8 @@ export const STAGED = {
     for (let i = 0; i < 146; i++) { f.position.copy(at); f.velocity.set(0, 0, 0); if (i === 90) b.ai.arcT = 0; starwake.advance(1 / 60); }
     warships.view({ eye: [-60, 130, -215], look: [20, 20, -60], fov: 65 }); }`,
   stormfortnear: `${FORT('')} warships.view({ eye: [-96, 26, -84], look: [0, 6, 30], fov: 62 });`, // …and from the lane inside it
+  barge: BARGE('', '[620, 260, -720]'), // the prison barge, the whole of her…
+  bargefight: BARGE('b.ai.beam.wait = 0; for (let n = 0; n < 900 && !b.ai.beam.held; n++) warships.hold(me, look, 1); if (!b.ai.beam.held) throw new Error("not held"); b.ai.scrap.tell = 0.01; warships.hold(me, look, 24);', '[132, 96, -664]'), // …and you in her beam, two banks of scrap on their way, from your seat
   organ: ORGAN(''), // the Organ as a run would meet it, about as wide on the screen as the Storm Fort above, a jet of its banks firing…
   organhurt: ORGAN('b.dmg.hull = 0.1 * b.dmg.hullMax;'), // …near its end…
   organnear: `${ORGAN('')} warships.view({ eye: [-60, 130, -330], look: [10, 20, 0], fov: 62 });`, // …filling the view…

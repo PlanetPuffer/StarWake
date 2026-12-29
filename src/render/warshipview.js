@@ -11,6 +11,7 @@ import { CARRIERS, CARRIER_PAINTS } from '../gen/warships/carrier.js';
 import { DEVILFISH } from '../gen/warships/devilfish.js';
 import { GHOST } from '../gen/warships/ghost.js';
 import { STORMFORT } from '../gen/warships/stormfort.js';
+import { BARGE } from '../gen/warships/barge.js';
 import { ORGAN, ORGAN_PAINTS } from '../gen/warships/organ.js';
 import { ORGAN_RACKS } from '../gen/warships/organracks.js';
 import { ORGAN_SATS } from '../gen/warships/organsats.js';
@@ -30,6 +31,7 @@ import { peek, want } from './kitbuild.js';
 import { HARD_GLOW, SEAL_GLOW } from './tells.js';
 import { poseCarrier } from './carrierview.js';
 import { createMaelstromView, maelstromDies, poseMaelstrom } from './maelstromview.js';
+import { poseBarge } from './bargeview.js';
 import { createOrganMore, organDies, poseOrgan, rockOrgan } from './organview.js';
 import { poseOvarch } from './ovarchview.js';
 import { posePrism } from './prismview.js';
@@ -49,6 +51,7 @@ const WARSHIPS = {
   ovarch: { designs: { 1: OVARCH }, paints: {}, worn: [['flank', 0.7], ['flank-left', 0.55], ['bow', 0.4], ['bow-left', 0.3], ['stern', 0.2], ['stern-left', 0.1]], pose: poseOvarch }, // the Bloom's: one paint
   maelstrom: { designs: { 1: MAELSTROM }, paints: {}, worn: [['belt', 0.75], ['belt-left', 0.6], ['shoulder', 0.45], ['shoulder-left', 0.3], ['stern', 0.2], ['stern-left', 0.1]], pose: poseMaelstrom, more: createMaelstromView, dies: maelstromDies }, // nobody's
   stormfort: { designs: { 1: STORMFORT }, paints: {}, worn: [['wall-1', 0.8], ['bastion-2', 0.66], ['wall-3', 0.52], ['keep', 0.4], ['bastion-1', 0.3], ['wall-2', 0.2], ['bastion-3', 0.1]], pose: poseStormfort },
+  barge: { designs: { 1: BARGE }, paints: {}, worn: [['prow', 0.85], ['flank', 0.7], ['cells', 0.55], ['roof', 0.4], ['stern', 0.27], ['bridge', 0.14]], pose: poseBarge }, // the rogues': one paint
   organ: { designs: { 1: ORGAN }, paints: ORGAN_PAINTS, worn: [['blade', 0.88], ['stern', 0.7], ['cheek', 0.56], ['flank', 0.42], ['tower', 0.26], ['fang', 0.12]], pose: poseOrgan, rock: rockOrgan, more: createOrganMore, with: [ORGAN_SATS, ORGAN_RACKS], dies: organDies },
   prism: { designs: { 1: PRISM }, paints: {}, worn: PRISM_WORN, pose: posePrism, apart: Object.keys(PRISM_SHIPS) }, // nobody's
   ...Object.fromEntries(Object.entries(PRISM_SHIPS).map(([role, design]) => [role, { designs: { 1: design }, paints: {}, worn: PRISM_WORN, pose: posePrism }])),
