@@ -1526,8 +1526,6 @@ export function createSim({
       if (!host) return null;
       host.phase = 1;
       if (role === 'ghost') host.flying = createFlying(...GHOST_PILOT);
-      const { knee, free } = host.form ?? ROLE_STATS[role];
-      host.dmg.staying = createStaying(host.dmg.hullMax, knee, BOSS_PHASES[role].slice(1).map((p) => p.at), free); // its hull hardens and seals
       host.fighters = 0;
       host.fighterLook = rng.int(0, 0xffffffff); // its fighters share a design and livery
       host.split = null; // in several bodies: `{ bodies }`, and a shattered one's `timer` and `fusing` (see stepSplit); null while one ship
@@ -1535,6 +1533,8 @@ export function createSim({
       host.whole = 0; // seconds whole before it may shatter again
       const { bodies } = ROLE_STATS[role];
       if (bodies) embody(host, bodies);
+      const { knee, free } = host.form ?? ROLE_STATS[role];
+      host.dmg.staying = createStaying(host.dmg.hullMax, knee, BOSS_PHASES[role].slice(1).map((p) => p.at), free); // its hull hardens and seals
       // its kill, its parts' (mounted as it spawned, see mountParts; its bodies) and (as a fight goes through them) one
       // shattering's ships' share its pay less the clear's, by their POINTS (a part that never dies has none)
       const shatter = ROLE_STATS[role].shatter, ships = shatter ? shatter.into.reduce((n, r) => n + POINTS[r], 0) : bodies?.last ? POINTS[bodies.last] : 0;

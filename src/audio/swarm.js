@@ -102,14 +102,14 @@ export const SWARM_SOUNDS = Object.freeze({
     held(k, 'triangle', 21 * LOW, 21 * LOW, t, 0.5, 0.05, out);
     for (let i = 0; i < 4; i++) k.burst(t + i * 0.125, 0.07, chews ? 0.34 : 0.14, 'bandpass', chews ? 340 : 1500, chews ? 180 : 1200, out, { q: chews ? 0.6 : 1.6 }); } },
   /** The few that mean to clamp on, blinking: two quick low notes, twice. */
-  clampsBlink: { bus: 'warn', takes: 0, sure: true, dur: 0.75, gap: 0.4, play(k, t, out) {
+  clampsBlink: { bus: 'warn', takes: 0, sure: true, dur: 0.58, gap: 0.4, play(k, t, out) {
     for (const d of [0, 0.36]) for (const e of [0, 0.12]) k.tone('square', e ? 440 : 587, e ? 440 : 587, t + d + e, 0.08, 0.08, out, { a: 0.004 }); } },
   /** One taking hold of your hull: a magnet's thud and its latch. */
   clampTakes: { bus: 'hits', takes: 0, sure: true, dur: 0.3, gap: 0.08, play(k, t, out) {
     k.tone('thump', 150, 70, t, 0.12, 0.3, out);
     k.clang(310, t + 0.05, 0.22, 0.1, out); } },
   /** They let go all at once. */
-  clampsOff: { bus: 'hits', takes: 0, sure: true, dur: 0.4, play(k, t, out) {
+  clampsOff: { bus: 'hits', takes: 0, sure: true, dur: 0.32, play(k, t, out) {
     k.burst(t, 0.3, 0.28, 'bandpass', 700, 2400, out, { q: 0.9 });
     k.clang(420, t, 0.3, 0.08, out); } },
   /** The rest called back to one that is hurt: one sharp alarm chirp, then their rush. */

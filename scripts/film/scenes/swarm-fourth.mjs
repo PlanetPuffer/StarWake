@@ -162,6 +162,17 @@ const PARTS = [
   }],
 ];
 
+const last = {
+  eye: () => (tale.eye ??= f.position.clone().sub(s.bound).setY(0).setLength(230).add(s.bound).add(v(0, 70, 0))),
+  at: () => (tale.at ??= s.bound.clone()),
+};
+/** The warship comes apart, seen from off it. */
+function over() {
+  outside = last;
+  say('Its heart gone, the ship comes apart');
+  f.throttle = 0; sw.input.fire = false; key('Space', false);
+}
+
 export const SCENES = {
   fourth: {
     words: '', seconds: 51, hud: 'comms',
@@ -171,7 +182,7 @@ export const SCENES = {
       t += 1 / 60;
       alone();
       document.body.dataset.film = outside ? '' : 'on'; // the HUD with the seat alone
-      if (lost()) { this.ends(); return; }
+      if (lost()) { over(); return; }
       if (!PARTS[part][2](t - since0) && part < PARTS.length - 1) {
         part++;
         since0 = t;
@@ -179,12 +190,6 @@ export const SCENES = {
         PARTS[part][1]();
       }
     },
-    ends() {
-      outside = this.last;
-      say('Its heart gone, the ship comes apart');
-      f.throttle = 0; sw.input.fire = false; key('Space', false);
-    },
-    last: { eye: () => { tale.eye ??= f.position.clone().sub(s.bound).setY(0).setLength(230).add(s.bound).add(v(0, 70, 0)); return tale.eye; }, at: () => { tale.at ??= s.bound.clone(); return tale.at; } },
     eye: (u) => outside.eye(u), at: (u) => outside.at(u), rigid: true,
   },
 };

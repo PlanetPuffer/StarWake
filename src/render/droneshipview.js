@@ -28,7 +28,7 @@ function material(paints) {
       .replace('#include <emissivemap_fragment>', `
         float line = 1.0 - smoothstep(0.012, 0.02 + fine, rim), run = (1.0 - smoothstep(0.0, 0.07, front - rim)) * step(vSheet.x, 0.97);
         totalEmissiveRadiance += diffuseColor.rgb * 0.22 + uEdge * (0.32 * line + 1.6 * run);
-        totalEmissiveRadiance += uTell * vSheet.y * (0.10 + 0.9 * pow(1.0 - min(1.0, rim * 2.4), 3.0));`);
+        totalEmissiveRadiance += uTell * vSheet.y * (0.10 + 0.9 * pow(max(0.0, 1.0 - rim * 2.4), 3.0));`);
   };
   m.customProgramCacheKey = () => 'swarm sheet';
   return m;
