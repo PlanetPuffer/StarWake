@@ -57,7 +57,7 @@ import { createEndingPage } from './ui/endingpage.js';
 import { forwardOf, rightOf, speedShare } from './sim/flight.js';
 import { standsNow } from './sim/baseboth.js';
 import { FIGHT_START } from './sim/basefight.js';
-import { GARAGE_SALE, TAUGHT, baseAct, brokenIn, sceneOf, thingAt, tookOff } from './sim/base.js';
+import { GARAGE_SALE, HEAVY, TAUGHT, baseAct, brokenIn, sceneOf, thingAt, tookOff } from './sim/base.js';
 import { begunAt, knownOf } from './sim/baseattack.js';
 import { baseOf, hullQuote, mendAtBase, visitAct } from './sim/visit.js';
 import { COMING, SPACE_OVER, createTakeoff, spaceOver } from './sim/takeoff.js';
@@ -962,6 +962,8 @@ function route(ev, cleared, arrivals) {
 
 /** What your town is heard to do: its sirens as an attack begins, loud wherever you are, and the rockets of its feast. */
 const townSirens = () => audio.townSiren(heard(_shell.set(0, LEVEL, 0), FULL)), townRocket = ([x, y, z]) => audio.rocket(heard(_shell.set(x, y, z)));
+/** …and the Garage's vehicles: one waking, and driving, its lift and the gate. */
+const garageHeard = { wakes: (at, id) => audio.motorWakes(HEAVY.includes(id), heard(at)), rolls: (at, id) => audio.motorRolls(HEAVY.includes(id), heard(at)), lift: (at) => audio.garageLift(heard(at)), gate: (at) => audio.garageGate(heard(at)) };
 /** `interval` is the uncapped seconds since the last frame drawn; frames drawn outside the loop have none. */
 function frame(dt, alpha, interval = null) {
   const t0 = probe ? performance.now() : 0;
@@ -983,7 +985,7 @@ function frame(dt, alpha, interval = null) {
   for (const ev of events) route(ev, cleared, arrivals);
   for (const { pos, size } of view.struck) audio.explosion(size * CRASHES, heard(pos)); // a wreck comes down on the ground
   view.struck.length = 0; // each heard once, though a frame draws no wreck
-  base?.hear(townSirens, townRocket);
+  base?.hear(townSirens, townRocket, garageHeard);
   if (view.shelled) {
     for (const { x, y, z, size } of view.shelled) audio.explosion(size * SHELLED, heard(_shell.set(x, y, z)));
     view.shelled.length = 0;
@@ -2557,6 +2559,9 @@ window.starwake = {
   attackBase(how, by, size, posts, kind = 'ground') { debugBaseFight(how, by, size, posts, kind); return Boolean(sim.baseFight); },
   /** Debug: the Garage and its vehicles for sale on the base's screen, or not (`showBase('garage3')` and the like show one: render/base/showing.js). */
   garage(open = true) { GARAGE_SALE.open = open; },
+  /** Debug (the same): the Garage's vehicles drive out to their posts against the side `side` (gen/baseplan.js LANDINGS); and home, `hulls` by their place in the line the share of its hull each has left (none: whole). Both give the seconds it takes. */
+  garageOut: (side = 'west') => base.rollOut(side),
+  garageHome: (hulls = []) => base.rollHome(base.state.vehicles?.map((v, i) => (hulls[i] === undefined ? v : { ...v, hull: hulls[i] }))),
   /** Debug (the same): a satellite of `level`, whole or `broken`, over your base from the next `showBase` or `attackBase` on (0: none). */
   satellite(level, broken = false) { debugSat = level ? { level, ...(broken && { broken }) } : null; },
   /** Debug (the same): the two armies (Tab+PgUp), `role` as fronts.js FRONT_PLACES, `walker` a great walker's shape (walkerplan.js), or false for none. */

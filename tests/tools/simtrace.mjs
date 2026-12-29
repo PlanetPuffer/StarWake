@@ -3,7 +3,7 @@
 // and shot in the air, and every event), to the last bit. For a change meant only to make the step cheaper.
 //   node tests/tools/simtrace.mjs <other checkout> [name filter] [--seeds n] [--seconds s] [--ignore type.field,type,...]
 // --ignore: event fields, or all events of a type, left out of the comparison, for a change that tells the sim's events more.
-// The six attacks on Cairn, each without a trade port and with one, the two on a base with its outposts, and the six fought in space or above and below fly 200 s each whatever --seconds says, or no vehicle of theirs drives, and the six whole ones 500.
+// The six attacks on Cairn, each without a trade port and with one, the two on a base with its outposts, and the six fought in space or above and below fly 200 s each whatever --seconds says, or no vehicle of theirs drives, and the ten whole ones 500.
 // The other checkout (a `git worktree` of the base, with `npm ci` run in it) flies its own sim, kits and pilot. It
 // prints a line a scenario and exits 1 if any differs; a filter runs those whose name holds it, so parts can run at
 // once. Three seeds of every scenario, 40 s each, take some twenty-five minutes in one process, a third of it the whole attacks.
@@ -161,6 +161,13 @@ for (const size of ['raid', 'assault', 'siege']) for (const built of ['everythin
   const { PILOTS, BASES, allOf, baseSim, LEVEL } = k.attack, [side, by] = PILOTS[seed % PILOTS.length];
   const sim = baseSim({ seed, sector: 12, side, by, size, base: built === 'flak' ? allOf('flak') : { ...BASES.full, port: { level: 5 } } });
   sim.benchPilot = (s) => { s.player.flight.position.set(0, LEVEL + 640, 0); return k.simkit.controls(s); };
+  return sim;
+}, WHOLE);
+// …and in space over it with a satellite at IV, and above it with the ground fought over too, from above to its end, an average hand firing: everything built, its outposts too.
+for (const [kind, words] of [['space', 'in space, with a satellite'], ['both', 'above and below at once']]) for (const size of ['assault', 'siege']) add(`whole ${size} ${words}`, (k, seed) => {
+  const { PILOTS, HANDS, BASES, baseSim, defender, skyDefender } = k.attack, [side, by] = PILOTS[seed % PILOTS.length], base = { ...BASES.full, posts: POSTS, ...(kind === 'space' && { sat: { level: 4 } }) };
+  const sim = baseSim({ seed, sector: 12, side, by, size, kind, base, above: kind === 'both' }), up = skyDefender(HANDS.average, seed), below = defender(HANDS.average, seed);
+  sim.benchPilot = (s) => (s.baseFight.inSpace ? up : below)(s);
   return sim;
 }, WHOLE);
 add('surface squadron', (k, seed) => sector(k, seed, { number: 12, biome: 'rocky', mix: { kind: 'squadron', role: 'attack', wing: 3 }, mates: 3, more: { planet: true, leg: 'surface' } }));

@@ -397,7 +397,7 @@ whole. Each tool's own header says more.
 - `npm run film -- cairn-outposts <out folder>`: the outposts, 48 s: the four hills, one bought, its plane to Cairn and back, the shield, a raid, burnt, mended. `npm run shot -- cairnoutposts --gpu --sheet`: one
   whole, burnt and mended by day and night; `cairnmap`: on the build map. `npm run gpuframe -- --scenes postcity,postfight,postnear,postbare`: four of them, one burnt; `postbare` is `postnear` without.
 - `npm run shot -- cairngarage --gpu --sheet`: the Garage at Cairn, its levels, hurt, broken and mended, by day and night, from five places (`GARAGE`, `GARAGEVIEW`, `GARAGEHOURS` for some); `npm run shot -- cairngaragescreen --gpu --sheet` (`--size 900x620`): its panel on the base's
-  screen. `npm run film -- garage <out folder>`: 58 s of it. `npm run gpuframe -- --scenes garage,garagelift,garagecity,garagebare`: its frame, six vehicles in, beside the same view without. In the dock Shift+G puts it on sale.
+  screen. `npm run film -- garage <out folder>`: 58 s of it. `npm run gpuframe -- --scenes garage,garagelift,garagecity,garagebare`: its frame, six vehicles in, beside the same view without. `garagedrive,garagedrivenear` with `--passes`: all six driving out. `npm run film -- garage-out <out folder> --sound --mb 12`: they drive out and home, 58 s; in the console `starwake.garageOut('west')` and `starwake.garageHome([1, 0.4])` send them. In the dock Shift+G puts it on sale.
 - `npm run film -- cairn-port <out folder>`: the trade port, 56 s: its five levels, the piers, the bulker, night, a raid. `npm run gpuframe -- --scenes basecity,portcity,basedrop,portdrop,portbare,portview,basefight,portfight`:
   the frame of the base with a port at V beside the same without; `npm run shot -- cairnport --gpu --sheet`: its stills, whole and broken, by day and night.
 - `npm run film -- cairn-cruiser <out folder> --only comes,marks,shoot,gathers,lands,night,light --sound --mb 12`: their cruiser over Cairn seen from the ground, both navies, by day and by night: it comes, its marker, one shot down, one that lands. `npm run gpuframe -- --scenes basefight,basefightabove`: its frame. `tests/tools/basefight.mjs --kind both`: how many of its shots a base stops, and you.
@@ -476,7 +476,9 @@ whole. Each tool's own header says more.
   files, leaving out those that conflict with main already.
 - `node scripts/check-pr.mjs <n>`'s related tests: first, past its two minutes, the quick files that walk a table the PR changes
   (`Object.keys(ROLE_STATS)` and the like) and, where it changes `view.js`, what `buildView` calls or what those draw with under
-  `src/render`, `tests/warmup.test.js`; then the changed test files and the nearest importers.
+  `src/render`, `tests/warmup.test.js`; then those that name a role, boss or item whose row or own file of `src/sim` it
+  changes (quoted or as a property or key; a name over 40 test files use is passed over, and said so; those not run are listed: "compares
+  what this PR changes"), the changed test files ahead of them; then the nearest importers.
 - `node scripts/check-pr.mjs <n> --slow`: the longer test files that read an exported name the PR changes (a name gone, a table with a new row that
   a test walks), the eight most telling, run on GitHub and waited for: before a landing. Without `--slow` they are only named.
   A PR that lays a planet's surface out anew runs every test file that makes one (`surfaceTests`, found by what they build): the
@@ -484,7 +486,8 @@ whole. Each tool's own header says more.
   Past twelve files `--slow` runs none and says so: the whole suite (`npm run test:queue -- --remote`, in the PR's checkout) is sooner done.
 - `npm run remote -- testfiles --branch <b> -- tests/<name>.test.js [...] [--times n] [--only <pattern>]`: a few test files on GitHub without the
   whole suite, for one that passes here and fails there (a timing test, a layout; see `tests/tools/testfiles.mjs`).
-- `node scripts/ci-suite.mjs times <dir> ...`: how the suite is split over GitHub's machines (`scripts/test-times.json`, and
+- `node scripts/ci-suite.mjs times <dir> ...`: how the suite is split over GitHub's jobs (64 shards, 16 at a time, the longest
+  first and the last the shortest; by `scripts/test-times.json`, and
   `scripts/test-runs.json`, the runs each sample asked then, by which a sample made larger since gets more shares), afresh from the results of
   landing runs, five or so as machines differ by twice (`gh run download <run> -D <dir>`, kept three days), in a PR of its own: no other changes it. A file over four minutes is run in
   parts, cut between its tests; one whose time goes on samples (`tests/sample.js`: battles by seed, asked of as a whole) has
@@ -495,7 +498,7 @@ whole. Each tool's own header says more.
   landed on it, and how often something falls that a repair mends, for a change to where a capital's parts stand (see that file; many seeds on GitHub).
 - `node tests/tools/stepcost.mjs [--fight bought|battle|prism|meridian|bastion|base|ground] [--seeds 7,1] [--steps n] [--top n] [--lines f,g] [--under f,g]`, `--against <checkout or
   sha>`: what a fleet battle's step (or a squadron sector's with your capital, at its boss, or the attack on your base) goes on (its dearest functions, those of `--lines` line by line and what those of `--under` call, what allocates, how much there is of each thing), or
-  the step timed here and there in turn beside the prism's fight, for a change meant to make it cheaper, or with `--whole <n> [--guns flak] [--size siege]` whole attacks on your base, in seconds a fight (see that file).
+  the step timed here and there in turn beside the prism's fight, for a change meant to make it cheaper, or with `--whole <n> [--guns flak] [--size siege] [--kind both|space] [--way above] [--sat 4] [--hands average]` whole attacks on your base, in seconds a fight (without `--against`: what they go on); `--loops`: the functions compiled and thrown out over and over, which no profile shows (see that file).
   The times are for GitHub (`npm run remote -- stepcost`) or a quiet machine; run `simtrace.mjs` first.
 - `scripts/restack.sh <worktree> <squash commit>`: for a branch stacked on a PR since squashed into main, merges main
   in without the false clashes (see that file). `scripts/land.sh A B` needs none: it takes a whole stack in one run.
